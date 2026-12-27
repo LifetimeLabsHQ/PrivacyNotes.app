@@ -68,8 +68,7 @@ const COLOR_THEMES = [
 export type ColorTheme = (typeof COLOR_THEMES)[number];
 
 /** Display names for the picker UI. */
-export const THEME_DISPLAY_NAME: Record<ColorTheme, string> = {
-  'default': 'Default',
+const NAMED_THEMES: Record<Exclude<ColorTheme, 'default'>, string> = {
   'warm-cream': 'Cream',
   'slate': 'Slate',
   'sage': 'Sage',
@@ -78,13 +77,18 @@ export const THEME_DISPLAY_NAME: Record<ColorTheme, string> = {
   'oled': 'OLED',
 };
 
+export function themeDisplayName(ct: ColorTheme, mode: Theme): string {
+  if (ct === 'default') return mode === 'dark' ? 'Alps Night' : 'Alps Day';
+  return NAMED_THEMES[ct];
+}
+
 /** Swatch colors per theme - 3 vertical stripes: sidebar tone, accent,
     text. Stripe one is the sidebar (`--pn-surface-0`), never the list or
     the editor tone: it is the widest spread the palettes have, so it is
     what makes one chip read as a different theme from the next.
     The Design pane's cards and Ninja's theme rows draw it. */
 const SWATCH: Record<ColorTheme, [string, string, string]> = {
-  'default': ['#F5F5F5', '#1E40AF', '#0A0A0A'],
+  'default': ['#F1F6FE', '#2858D9', '#101B2D'],
   'warm-cream': ['#E1D8C4', '#1840B1', '#2D2416'],
   'slate': ['#DDE1E8', '#4338CA', '#121524'],
   'soft-dark': ['#1C1F26', '#89B7E6', '#CDD3DE'],
@@ -93,10 +97,10 @@ const SWATCH: Record<ColorTheme, [string, string, string]> = {
   'oled': ['#000000', '#4A90D9', '#E8E8E8'],
 };
 
-/** The Default card stands for whichever palette the painted mode uses, so
+/** The default slot stands for whichever palette the painted mode uses, so
     unlike a named theme it has one set of stripes per mode. The table above
     holds the light one. */
-const SWATCH_DEFAULT_DARK: [string, string, string] = ['#171514', '#4A90D9', '#D9D4CC'];
+const SWATCH_DEFAULT_DARK: [string, string, string] = ['#171514', '#96B7FF', '#E4E0D9'];
 
 export function themeSwatch(ct: ColorTheme, dark: boolean): [string, string, string] {
   return ct === 'default' && dark ? SWATCH_DEFAULT_DARK : SWATCH[ct];
@@ -291,13 +295,13 @@ export function spaceThemeInfo(space: SpaceView, mode: Theme): {
     const c = snap?.colors;
     return {
       choice,
-      name: snap?.code.split(':')[1] ?? THEME_DISPLAY_NAME.default,
+      name: snap?.code.split(':')[1] ?? themeDisplayName('default', mode),
       swatch: [c?.['surface-0'] ?? themeSwatch('default', mode === 'dark')[0], c?.accent ?? themeSwatch('default', mode === 'dark')[1], c?.text ?? themeSwatch('default', mode === 'dark')[2]],
       inherited,
     };
   }
   const ct = choice as ColorTheme;
-  return { choice, name: THEME_DISPLAY_NAME[ct], swatch: themeSwatch(ct, mode === 'dark'), inherited };
+  return { choice, name: themeDisplayName(ct, mode), swatch: themeSwatch(ct, mode === 'dark'), inherited };
 }
 
 /** The palette shown in each slot (may differ from storage during a preview). */

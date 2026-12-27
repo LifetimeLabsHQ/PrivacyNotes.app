@@ -238,6 +238,8 @@ const DATE_STYLES = {
   tileTime: { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' },
   /** One moment in full: the Details lines, note history, a conflict, a printed note. */
   dateTime: { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' },
+  /** Password replacements can happen within the same minute. */
+  dateTimeSeconds: { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', second: '2-digit' },
   /** One day in full: a plan date, a release, a stats tooltip, a medication change. */
   date: { day: 'numeric', month: 'short', year: 'numeric' },
   /** A day in a short list or under a chart. */
@@ -416,7 +418,7 @@ export function formatInstantWith(prefs: DatePrefs, value: string | Date, style:
     : dateFormatter(r, DATE_STYLES.time, 'time')).format(d);
   // Standalone labels have no date order. The event tile asks for its month
   // and weekday separately; replacing either with a full ISO date breaks it.
-  if (r.iso && style !== 'time' && style !== 'weekday' && style !== 'monthShort' && style !== 'weekdayShort') {
+  if (r.iso && 'day' in DATE_STYLES[style]) {
     const day = toLocalIso(d);
     switch (style) {
       // A tile and a compact row drop the current year here too, the way
@@ -429,6 +431,8 @@ export function formatInstantWith(prefs: DatePrefs, value: string | Date, style:
         return `${dateFormatter(r, { weekday: 'short' }, 'weekdayShort').format(d)} ${day} ${time()}`;
       case 'dateTime':
         return `${day} ${time()}`;
+      case 'dateTimeSeconds':
+        return `${day} ${dateFormatter(r, { ...DATE_STYLES.time, second: '2-digit' }, 'timeSeconds').format(d)}`;
       case 'dayMonth':
         return day.slice(5);
       case 'weekdayDate':
@@ -439,7 +443,7 @@ export function formatInstantWith(prefs: DatePrefs, value: string | Date, style:
   }
   const withYear = YEAR_WHEN_OLD.has(style) && d.getFullYear() !== new Date().getFullYear();
   const opts: Intl.DateTimeFormatOptions = { ...DATE_STYLES[style], ...(withYear ? { year: 'numeric' } : {}) };
-  const short = fullHour && 'minute' in opts;
+  const short = fullHour && 'minute' in opts && !opts.second;
   if (short) delete opts.minute;
   const fmt = dateFormatter(r, opts, `${style}:${withYear}:${short}`);
   return style === 'numeric' && r.reorder ? reordered(fmt, d, r.reorder) : fmt.format(d);

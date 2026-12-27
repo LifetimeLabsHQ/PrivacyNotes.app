@@ -8,7 +8,7 @@
 //! goes through `queue_args` or `queue_urls`, which keep the paths the
 //! bundle registers and never a `privacynotes://` link (the deep-link
 //! plugin's); `notify` tells the page, and `take_pending_opens` hands the
-//! paths over and grants the one the page opens (`take`). lib.rs keeps one
+//! paths over. Only editable files get a filesystem grant. lib.rs keeps one
 //! call for each way in.
 //!
 //! The read: the fs plugin can only stat a path and then read it, which is
@@ -18,10 +18,8 @@
 //! read are on one opened handle, and the read stops one byte past the
 //! limit, so no file can make it run long or large.
 //!
-//! The path is held to the same scope the plugin's read holds it to: the
-//! runtime scope the picker, the folder pick and `take_pending_opens`
-//! widened, and the deny list the capability puts on this command
-//! (app-commands.json, the same list as every fs grant).
+//! All reads honor the capability deny list. A viewer file gets one
+//! read outside the shared fs scope so opening it cannot grant write access.
 
 use std::fs::File;
 use std::io::Read;
@@ -112,8 +110,7 @@ pub fn read_capped(path: &Path, max: u64) -> Result<Vec<u8>, Refusal> {
     Ok(bytes)
 }
 
-/// Read one opened file, raw bytes out. `max` is the page's limit
-/// (`TEXT_READ_MAX_BYTES`).
+/// The viewer and the text editor pass different read limits.
 #[tauri::command(async)]
 pub fn read_opened_file(
     app: tauri::AppHandle,
@@ -121,19 +118,19 @@ pub fn read_opened_file(
     path: String,
     max: u64,
 ) -> Result<tauri::ipc::Response, String> {
-    let path = PathBuf::from(path);
+    let path = Path::new(&path);
     if !path.is_absolute() {
         return Err("forbidden path".to_owned());
     }
     let denied = deny_scope(&app, &deny).ok_or_else(|| "forbidden path".to_owned())?;
-    if !in_fs_scope(&app, &path) || denied.is_forbidden(&path) {
+    if !(take_viewer_read(path) || in_fs_scope(&app, path)) || denied.is_forbidden(path) {
         return Err("forbidden path".to_owned());
     }
-    read_capped(&path, max).map(tauri::ipc::Response::new).map_err(Refusal::code)
+    read_capped(path, max).map(tauri::ipc::Response::new).map_err(Refusal::code)
 }
 
 /// The deny list a command's grant carries (app-commands.json), as a scope.
-pub fn deny_scope(app: &tauri::AppHandle, deny: &CommandScope<DenyPath>) -> Option<tauri::scope::fs::Scope> {
+pub fn deny_scope<R: tauri::Runtime>(app: &tauri::AppHandle<R>, deny: &CommandScope<DenyPath>) -> Option<tauri::scope::fs::Scope> {
     tauri::scope::fs::Scope::new(
         app,
         &FsScope::Scope {
@@ -148,7 +145,7 @@ pub fn deny_scope(app: &tauri::AppHandle, deny: &CommandScope<DenyPath>) -> Opti
 }
 
 /// True when the runtime fs scope holds `path`: a file or folder the person opened.
-pub fn in_fs_scope(app: &tauri::AppHandle, path: &Path) -> bool {
+pub fn in_fs_scope<R: tauri::Runtime>(app: &tauri::AppHandle<R>, path: &Path) -> bool {
     app.try_fs_scope().is_some_and(|scope| scope.is_allowed(path))
 }
 
@@ -161,10 +158,23 @@ pub fn in_fs_scope(app: &tauri::AppHandle, path: &Path) -> bool {
 /// the path waits here until the frontend says it is listening.
 static INBOX: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
 
-/// Extensions the bundle registers. Kept in step with `fileAssociations` in
-/// tauri.conf.json, and checked here because argv carries anything the shell
-/// felt like passing - flags, a deep link, a file we never claimed.
-const OPENABLE_EXT: [&str; 5] = ["md", "markdown", "mdown", "mkd", "txt"];
+// A plugin grant persists and enables writes. Keep the last viewer file separate,
+// consume it once and discard it when the next batch arrives.
+static PENDING_VIEWER: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+
+fn take_viewer_read(path: &Path) -> bool {
+    PENDING_VIEWER
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .take_if(|pending| pending.as_str() == path.as_os_str())
+        .is_some()
+}
+
+// Only editable formats may reach Markdown trash and picture grants.
+const EDITABLE_EXT: [&str; 5] = ["md", "markdown", "mdown", "mkd", "txt"];
+fn is_viewer(path: &str) -> bool {
+    Path::new(path).extension().is_some_and(crate::file_assoc::is_viewer_extension)
+}
 
 /// The URL scheme the bundle registers, kept in step with `plugins.deep-link`
 /// in tauri.conf.json and asserted against it by
@@ -185,11 +195,15 @@ fn announces_app_scheme(arg: &str) -> bool {
         .is_some_and(|head| head.eq_ignore_ascii_case(APP_SCHEME.as_bytes()))
 }
 
-pub fn is_openable(path: &str) -> bool {
+fn is_openable(path: &str) -> bool {
+    is_editable_text(path) || is_viewer(path)
+}
+
+pub fn is_editable_text(path: &str) -> bool {
     std::path::Path::new(path)
         .extension()
         .and_then(|e| e.to_str())
-        .map(|e| OPENABLE_EXT.contains(&e.to_ascii_lowercase().as_str()))
+        .map(|e| EDITABLE_EXT.contains(&e.to_ascii_lowercase().as_str()))
         .unwrap_or(false)
 }
 
@@ -349,28 +363,28 @@ pub fn notify<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
     let _ = app.emit("markdown-open-pending", ());
 }
 
-/// Drain the queue, every path in the order it came. `grant` gets the last
-/// path and its staging path beside it, and nothing else.
-///
-/// The fs scope has no static allow, and the only other runtime widening is
-/// the one the dialog plugin gives a picker; a double-click never goes
-/// through a picker, so without the grant every double-clicked file is
-/// ACL-denied the instant the frontend reads it. The staging path
-/// (`stagingPath` in markdownFolder/fileAccess.ts) lets a save be staged and
-/// renamed over the file rather than written in place. The last one only,
-/// which is the one the frontend opens (`usePendingFileOpens.ts`): a
-/// multi-select hands over several, and the widening is process-wide and
-/// permanent, so granting the rest keeps whatever they name reachable for the
-/// life of the run and buys nothing. A path that cannot be granted is still
-/// returned: the read then fails with the frontend's own error state rather
-/// than being dropped here.
-pub fn take(mut grant: impl FnMut(&str)) -> Vec<String> {
+fn take_with_probe(
+    mut grant: impl FnMut(&str),
+    probe: impl FnOnce(&Path) -> std::io::Result<()>,
+) -> Vec<String> {
     let paths = std::mem::take(&mut *INBOX.lock().unwrap_or_else(std::sync::PoisonError::into_inner));
-    if let Some(path) = paths.last() {
+    let last = paths.last();
+    *PENDING_VIEWER.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = last.filter(|p| is_viewer(p)).cloned();
+    if let Some(path) = last.filter(|p| is_editable_text(p)) {
         grant(path);
-        grant(&format!("{path}.pn-tmp"));
+        let tmp = format!("{path}.pn-tmp");
+        // An existing sibling or symlink can belong to another app; only grant a free staging path.
+        if matches!(probe(Path::new(&tmp)), Err(err) if err.kind() == std::io::ErrorKind::NotFound) {
+            grant(&tmp);
+        }
     }
     paths
+}
+
+/// Multi-select can deliver more paths than the page opens. Only the last
+/// needs access, including a staging path for atomic text saves.
+pub fn take(grant: impl FnMut(&str)) -> Vec<String> {
+    take_with_probe(grant, |sibling| sibling.symlink_metadata().map(|_| ()))
 }
 
 /// Drain the queue. Called by the frontend once it is ready to act on a path,
@@ -382,7 +396,10 @@ pub fn take_pending_opens(app: tauri::AppHandle) -> Vec<String> {
     let scope = app.try_fs_scope();
     take(|path| {
         if let Some(scope) = &scope {
-            let _ = scope.allow_file(path);
+            let selected = Path::new(path);
+            if crate::folder_scope::allow(&app, scope, selected, None, false).is_ok() {
+                crate::file_pictures::remember_open(selected);
+            }
         }
     })
 }
@@ -487,7 +504,10 @@ mod inbox_tests {
         assert_eq!(openable_path("/tmp/a.md").as_deref(), Some("/tmp/a.md"));
         assert_eq!(openable_path("/tmp/a.MD").as_deref(), Some("/tmp/a.MD"));
         assert_eq!(openable_path("/tmp/a.txt").as_deref(), Some("/tmp/a.txt"));
-        assert!(openable_path("/tmp/a.pdf").is_none());
+        assert_eq!(openable_path("/tmp/a.PDF").as_deref(), Some("/tmp/a.PDF"));
+        assert!(!is_editable_text("/tmp/a.pdf"));
+        assert!(openable_path("https://example.com/a.pdf").is_none());
+        assert!(openable_path("/tmp/a.zip").is_none());
         assert!(openable_path("--flag").is_none());
         assert!(openable_path("/tmp/noextension").is_none());
     }
@@ -689,21 +709,13 @@ mod inbox_tests {
         assert_eq!(from_cwd(vec!["p".into(), "a.md".into()], ""), vec!["p".to_string(), "a.md".into()]);
     }
 
-    // The three ways a file or a link reaches the launch queue. Only these
-    // three adapters name the code under test; the table below them is the
-    // characterization and did not change when the queue moved. The second
-    // launch and the cold start are the same now: both go through
-    // `queue_args`, as lib.rs calls it for each.
-    fn second_launch(args: &[&str], cwd: &str) -> Vec<String> {
+    // Cold starts and second launches both feed queue_args.
+    fn opened_from_args(args: &[&str], cwd: &str) -> Vec<String> {
         INBOX.lock().unwrap().clear();
         queue_args(args.iter().map(std::ffi::OsString::from), Some(std::path::PathBuf::from(cwd)));
         take(|_| {})
     }
-    fn cold_start(args: &[&str], cwd: &str) -> Vec<String> {
-        INBOX.lock().unwrap().clear();
-        queue_args(args.iter().map(std::ffi::OsString::from), Some(std::path::PathBuf::from(cwd)));
-        take(|_| {})
-    }
+
     fn macos_opened(urls: &[&str]) -> Vec<String> {
         INBOX.lock().unwrap().clear();
         let urls: Vec<tauri::Url> = urls.iter().map(|u| tauri::Url::parse(u).unwrap()).collect();
@@ -722,22 +734,32 @@ mod inbox_tests {
         } else {
             ("/home/a/work", "/x/a.md", "/home/a/work/b.md")
         };
-        for way in [second_launch, cold_start] {
-            assert_eq!(way(&["privacynotes", abs], cwd), [abs]);
-            assert_eq!(way(&["privacynotes", "b.md"], cwd), [rel]);
-            assert_eq!(way(&["privacynotes", abs, "--flag", "c.pdf"], cwd), [abs]);
-            assert!(way(&["privacynotes", "privacynotes://note/1"], cwd).is_empty());
-            assert!(way(&["privacynotes", "privacynotes://x/y.md"], cwd).is_empty());
-            assert!(way(&["privacynotes", "PrivacyNotes:x", abs], cwd).is_empty());
-            assert!(way(&["privacynotes", abs, "privacynotes://auth-callback"], cwd).is_empty());
-        }
+        assert_eq!(opened_from_args(&["privacynotes", abs], cwd), [abs]);
+        let pdf = format!("{abs}.pdf");
+        assert_eq!(opened_from_args(&["privacynotes", &pdf], cwd), [pdf]);
+        assert_eq!(opened_from_args(&["privacynotes", "b.md"], cwd), [rel]);
+        assert_eq!(opened_from_args(&["privacynotes", abs, "--flag", "c.zip"], cwd), [abs]);
+        assert!(opened_from_args(&["privacynotes", "privacynotes://note/1"], cwd).is_empty());
+        assert!(opened_from_args(&["privacynotes", "privacynotes://x/y.md"], cwd).is_empty());
+        assert!(opened_from_args(&["privacynotes", "PrivacyNotes:x", abs], cwd).is_empty());
+        assert!(opened_from_args(&["privacynotes", abs, "privacynotes://auth-callback"], cwd).is_empty());
+
         assert_eq!(macos_opened(&["file:///tmp/a.md"]), ["/tmp/a.md"]);
-        assert_eq!(macos_opened(&["file:///tmp/my%20note.MD", "file:///tmp/b.pdf"]), ["/tmp/my note.MD"]);
+        assert_eq!(macos_opened(&["file:///tmp/my%20note.MD", "file:///tmp/b.pdf"]), ["/tmp/my note.MD", "/tmp/b.pdf"]);
         assert!(macos_opened(&["privacynotes://note/1"]).is_empty());
         assert!(macos_opened(&["privacynotes://x/y.md"]).is_empty());
         // Each URL of the event on its own: a link beside a file drops only itself.
         assert_eq!(macos_opened(&["privacynotes://x/y.md", "file:///tmp/a.md"]), ["/tmp/a.md"]);
         assert!(macos_opened(&["https://example.com/a.md"]).is_empty());
+    }
+
+    #[test]
+    fn finder_queues_txt_but_skips_an_extensionless_readme() {
+        let _queue = QUEUE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        assert_eq!(
+            macos_opened(&["file:///tmp/README", "file:///tmp/README.txt", "file:///tmp/Plain%20text.TXT"]),
+            ["/tmp/README.txt", "/tmp/Plain text.TXT"]
+        );
     }
 
     /// Beta issue 200 (1): a cold start from a terminal reads a relative path
@@ -768,6 +790,115 @@ mod inbox_tests {
         assert!(take(|p| panic!("granted {p}")).is_empty());
     }
 
+    fn inbox_temp(tag: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("pn-opened-inbox-{}-{tag}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("temp folder");
+        dir
+    }
+
+    #[test]
+    fn take_skips_staging_grant_when_sibling_exists() {
+        let _queue = QUEUE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let dir = inbox_temp("sibling-regular");
+        let target = dir.join("note.md");
+        let tmp = dir.join("note.md.pn-tmp");
+        std::fs::write(&target, b"hi").expect("target");
+        let target_str = target.to_string_lossy().into_owned();
+        let tmp_str = tmp.to_string_lossy().into_owned();
+
+        // Missing sibling grants both target and staging path.
+        INBOX.lock().unwrap().clear();
+        queue_args(["privacynotes", &target_str].map(std::ffi::OsString::from), None);
+        let mut granted = Vec::new();
+        assert_eq!(take(|p| granted.push(p.to_owned())), [target_str.clone()]);
+        assert_eq!(granted, [target_str.clone(), tmp_str]);
+
+        // Pre-existing regular sibling grants only the target.
+        std::fs::write(&tmp, b"other").expect("existing sibling");
+        INBOX.lock().unwrap().clear();
+        queue_args(["privacynotes", &target_str].map(std::ffi::OsString::from), None);
+        let mut granted = Vec::new();
+        assert_eq!(take(|p| granted.push(p.to_owned())), [target_str.clone()]);
+        assert_eq!(granted, [target_str]);
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn take_skips_staging_grant_when_sibling_is_a_symlink() {
+        let _queue = QUEUE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let dir = inbox_temp("sibling-symlink");
+        let target = dir.join("note.md");
+        let tmp = dir.join("note.md.pn-tmp");
+        let real = dir.join("other.txt");
+        std::fs::write(&target, b"hi").expect("target");
+        std::fs::write(&real, b"other").expect("other");
+        let target_str = target.to_string_lossy().into_owned();
+
+        // Live symlink at the staging path.
+        std::os::unix::fs::symlink(&real, &tmp).expect("live symlink");
+        INBOX.lock().unwrap().clear();
+        queue_args(["privacynotes", &target_str].map(std::ffi::OsString::from), None);
+        let mut granted = Vec::new();
+        assert_eq!(take(|p| granted.push(p.to_owned())), [target_str.clone()]);
+        assert_eq!(granted, [target_str.clone()]);
+        std::fs::remove_file(&tmp).expect("remove live symlink");
+
+        // Dangling symlink at the staging path.
+        std::os::unix::fs::symlink(dir.join("missing.txt"), &tmp).expect("dangling symlink");
+        INBOX.lock().unwrap().clear();
+        queue_args(["privacynotes", &target_str].map(std::ffi::OsString::from), None);
+        let mut granted = Vec::new();
+        assert_eq!(take(|p| granted.push(p.to_owned())), [target_str.clone()]);
+        assert_eq!(granted, [target_str]);
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn take_skips_staging_grant_on_non_not_found_probe_error() {
+        let _queue = QUEUE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let target = if cfg!(windows) { "C:\\x\\note.md" } else { "/x/note.md" };
+        INBOX.lock().unwrap().clear();
+        queue_args(["privacynotes", target].map(std::ffi::OsString::from), None);
+        let mut granted = Vec::new();
+        let taken = take_with_probe(
+            |p| granted.push(p.to_owned()),
+            |_| Err(std::io::Error::new(std::io::ErrorKind::PermissionDenied, "denied")),
+        );
+        assert_eq!(taken, [target]);
+        assert_eq!(granted, [target]);
+    }
+
+    #[test]
+    fn viewers_get_one_exact_read_and_no_fs_grant() {
+        let _queue = QUEUE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        for ext in viewer_extensions() {
+            let path = format!("/tmp/report.{}", ext.to_uppercase());
+            assert!(!is_editable_text(&path));
+            INBOX.lock().unwrap().clear();
+            queue_args(["privacynotes", "/tmp/a.md", &path].map(std::ffi::OsString::from), None);
+            assert_eq!(take(|p| panic!("granted {p}")), ["/tmp/a.md", &path]);
+            assert!(!take_viewer_read(Path::new("/tmp/a.md")));
+            assert!(!take_viewer_read(Path::new("/tmp/other.pdf")));
+            assert!(take_viewer_read(Path::new(&path)));
+            assert!(!take_viewer_read(Path::new(&path)));
+            opened_from_args(&["privacynotes", &path], "");
+            opened_from_args(&["privacynotes", "/tmp/a.txt"], "");
+            assert!(!take_viewer_read(Path::new(&path)));
+            assert_eq!(macos_opened(&[&format!("file://{path}")]), [path]);
+        }
+    }
+
+    fn viewer_extensions() -> Vec<String> {
+        conf()["bundle"]["fileAssociations"].as_array().unwrap().iter()
+            .filter(|a| a["role"] == "Viewer")
+            .flat_map(|a| a["ext"].as_array().unwrap().iter().map(|e| e.as_str().unwrap().to_owned()))
+            .collect()
+    }
+
     fn conf() -> serde_json::Value {
         serde_json::from_str(include_str!("../tauri.conf.json")).unwrap()
     }
@@ -793,7 +924,8 @@ mod inbox_tests {
             .iter()
             .flat_map(|a| a["ext"].as_array().unwrap().iter().map(|e| e.as_str().unwrap().to_owned()))
             .collect();
-        let mut ours: Vec<String> = OPENABLE_EXT.iter().map(|e| e.to_string()).collect();
+        let mut ours: Vec<String> = EDITABLE_EXT.iter().map(|e| e.to_string()).collect();
+        ours.extend(viewer_extensions());
         bundle.sort();
         ours.sort();
         assert_eq!(bundle, ours);

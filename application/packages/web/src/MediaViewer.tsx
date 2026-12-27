@@ -3,17 +3,18 @@
  * arrows are pinned to the window so they hold still under the pointer; on a
  * phone zoom and list navigation move to a bottom bar so Close stays unclipped.
  */
+import { listenForMediaWipe, mediaWipeSignal, useMediaRevision } from './mediaWipe';
 import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { MAC_DRAG_PROPS } from './macTitlebar';
 import { lazyPart } from './chunkLoad';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
-import { ArrowsInSimple, ArrowsOutSimple, CaretLeft, CaretRight, Download, MagnifyingGlassMinus, MagnifyingGlassPlus, SlidersHorizontal, TextT, X, iconCopy, iconDownload } from './icons';
+import { ArrowsInSimple, ArrowsOutSimple, CaretLeft, CaretRight, Download, Lock, MagnifyingGlassMinus, MagnifyingGlassPlus, SlidersHorizontal, TextT, X, iconCopy, iconDownload } from './icons';
 import { startOsFullScreen } from './fullScreen';
 import { pluginsShown } from './onDeviceAi';
 import { openPluginSheet } from './plugins/pluginDoors';
 import { planIsPro } from './plugins/pluginState';
-import { openPdfEditor } from './pdf/pdfEditorBridge';
+import { openPdfEditor, type PdfSaveOutcome } from './pdf/pdfEditorBridge';
 import { ContextMenu, isTouchContextMenu, useContextMenu } from './ContextMenu';
 import { copyPictureToClipboard } from './EncryptedImage';
 import { detectPlatform } from './devices';
@@ -23,7 +24,8 @@ import { loadAttachmentData, ownPictureMiss } from './EncryptedAttachment';
 import { isBlobDamaged } from './blobDamaged';
 import { canSaveMedia, loadPictureUrl, readPictureUrl, saveMedia } from './mediaUrls';
 import { saveFailureText } from './saveFile';
-import { FILE_REF_PREFIX, isDocumentRef, isMailRef, isPdfRef, isTextRef, type MediaRef } from './mediaRefs';
+import { Button } from './ui/Button';
+import { FILE_REF_PREFIX, isDocumentRef, isMailRef, isPdfRef, isRichDocRef, isTextRef, type MediaRef } from './mediaRefs';
 import { clampPan, clampViewerZoom, fittedBase, toTransform, wheelZoomFactor, zoomAround, type Size, type ZoomView } from './viewerZoom';
 
 const PdfPages = lazyPart(() => import('./PdfPages').then((m) => m.PdfPages));
@@ -65,16 +67,20 @@ function isBackdrop(target: EventTarget | null): boolean {
   return target instanceof HTMLElement && target.dataset.backdrop !== undefined;
 }
 
-export function MediaViewer({ items, index: startIndex, onClose }: {
+export function MediaViewer({ items, index: startIndex, onClose, onSaveNewFile }: {
   items: MediaRef[];
   index: number;
   /** Told which item was on screen when the viewer closed. */
   onClose: (index: number) => void;
+  onSaveNewFile?: (file: File) => Promise<PdfSaveOutcome>;
 }) {
   const { t } = useTranslation('media');
   const [index, setIndex] = useState(startIndex);
   const [zoom, setZoom] = useState(1);
-  const [saving, setSaving] = useState(false);
+  const download = useRef<AbortController | null>(null);
+  const [session] = useState(() => items[startIndex]?.localFile ? null : mediaWipeSignal());
+  useEffect(() => listenForMediaWipe(() => download.current?.abort()), []);
+  const [saving, setSaving] = useState<{ src: string; fraction?: number } | null>(null);
   const [fullScreen, setFullScreen] = useState(false);
   const [fsChrome, setFsChrome] = useState(false);
   const fsPinnedRef = useRef(false);
@@ -90,10 +96,12 @@ export function MediaViewer({ items, index: startIndex, onClose }: {
   const swipe = useRef<{ x: number; y: number; id: number } | null>(null);
 
   const item = items[index]!;
+  const source = item.localFile ?? item.src.slice(FILE_REF_PREFIX.length);
   const count = items.length;
   const pdf = isPdfRef(item);
   const mail = isMailRef(item);
-  const text = isTextRef(item);
+  const richDoc = isRichDocRef(item);
+  const text = isTextRef(item) || richDoc;
   const title = item.name || (pdf ? 'PDF' : text ? t('text') : t('attachment.imageAlt'));
 
   const clearFsTimer = useCallback(() => {
@@ -159,8 +167,8 @@ export function MediaViewer({ items, index: startIndex, onClose }: {
   const close = useCallback(() => {
     osFullScreenStopRef.current?.();
     osFullScreenStopRef.current = null;
-    onClose(index);
-  }, [onClose, index]);
+    if (!session?.aborted) onClose(index);
+  }, [onClose, index, session]);
   const handleEscape = useCallback(() => {
     if (fullScreen) exitFullScreen();
     else close();
@@ -229,22 +237,48 @@ export function MediaViewer({ items, index: startIndex, onClose }: {
   }, [index, items]);
 
   const loadPdf = useCallback(async () => {
-    if (!item.src.startsWith(FILE_REF_PREFIX)) return null;
+    if (item.localFile) return new Uint8Array(await item.localFile.arrayBuffer());
+    if (session?.aborted || !item.src.startsWith(FILE_REF_PREFIX)) return null;
     const att = await loadAttachmentData(item.src.slice(FILE_REF_PREFIX.length));
     // pdf.js takes ownership of the bytes it is given, so it gets a copy.
-    return att ? new Uint8Array(att.data) : null;
-  }, [item.src]);
+    return att && !session?.aborted ? new Uint8Array(att.data) : null;
+  }, [item.src, item.localFile, session]);
 
+  const progress = saving?.src === item.src ? saving.fraction : undefined;
+  const canCancel = progress !== undefined && progress < 1;
   const save = useCallback(async () => {
-    setSaving(true);
+    if (session?.aborted || download.current) return;
+    const controller = new AbortController();
+    download.current = controller;
+    const src = item.src;
+    setSaving({ src });
+    const failed = (text: string) => setFailedSave({ src, text });
     try {
-      const saved = await saveMedia(item);
+      if (item.localFile && onSaveNewFile) {
+        const result = await onSaveNewFile(item.localFile);
+        if (!result.ok) failed(result.error);
+        else if (stageRef.current) close();
+        return;
+      }
+      const saved = await saveMedia(item, {
+        signal: controller.signal,
+        onProgress: fraction => { if (!controller.signal.aborted) setSaving({ src, fraction }); },
+      });
       if (saved?.ok) setFailedSave(null);
-      else if (saved?.reason === 'failed') setFailedSave({ src: item.src, text: saveFailureText(saved, t('viewer.saveFailed')) });
+      else if (controller.signal.aborted) failed(t('attachment.downloadStopped'));
+      else if (!saved) failed(ownPictureMiss(false) ?? t('attachment.fileNotFound'));
+      else if (saved.reason === 'failed') {
+        failed(isBlobDamaged(saved.error) ? t('attachment.damaged') : saveFailureText(saved, t('viewer.saveFailed')));
+      }
+    } catch (err) {
+      if (item.localFile) failed(t('viewer.saveToNotesFailed'));
+      else if (controller.signal.aborted) failed(t('attachment.downloadStopped'));
+      else failed(isBlobDamaged(err) ? t('attachment.damaged') : ownPictureMiss(true) ?? t('attachment.downloadFailed'));
     } finally {
-      setSaving(false);
+      download.current = null;
+      setSaving(null);
     }
-  }, [item]);
+  }, [item, onSaveNewFile, close, t, session]);
 
   // In the desktop app a right click on the picture opens the same menu as
   // in the note, not the webview's, whose Copy image pastes a blank box in
@@ -269,7 +303,7 @@ export function MediaViewer({ items, index: startIndex, onClose }: {
             label: t('copyText'),
             icon: <TextT size={14} />,
             pro: !planIsPro(),
-            onSelect: () => openPluginSheet({ kind: 'ocr', source: 'picture', primary: 'copy', load: async () => new Uint8Array(await (await fetch(url)).arrayBuffer()) }),
+            onSelect: () => openPluginSheet({ kind: 'ocr', noteId: item.noteId, source: 'picture', primary: 'copy', load: async () => new Uint8Array(await (await fetch(url)).arrayBuffer()) }),
           }]
         : []),
     ]);
@@ -408,6 +442,7 @@ export function MediaViewer({ items, index: startIndex, onClose }: {
               <StageButton
                 label={t('pdfEdit.title')}
                 onClick={() => {
+                  if (session?.aborted) return;
                   const editFn = item.onEdit;
                   const uuid = item.src.slice(FILE_REF_PREFIX.length);
                   const filename = item.name || 'document.pdf';
@@ -428,8 +463,13 @@ export function MediaViewer({ items, index: startIndex, onClose }: {
                 <SlidersHorizontal />
               </StageButton>
             )}
+            {item.localFile && onSaveNewFile && (
+              <StageButton label={t('shell:markdown.saveToNotes')} tip="below-end" disabled={!!saving} onClick={() => void save()}>
+                <Lock />
+              </StageButton>
+            )}
             {canSaveMedia(item) && (
-              <StageButton label={t('common:updateToast.download')} disabled={saving} onClick={() => void save()}>
+              <StageButton label={t('common:updateToast.download')} disabled={!!saving} onClick={() => void save()}>
                 <Download />
               </StageButton>
             )}
@@ -437,8 +477,14 @@ export function MediaViewer({ items, index: startIndex, onClose }: {
               <X size={20} />
             </StageButton>
           </div>
+          {progress !== undefined && (
+            <div className="flex items-center gap-3 px-4 pb-2 text-small tabular-nums text-white/80">
+              <span>{t('attachment.downloadingStatus')} {Math.floor(progress * 100)}%</span>
+              {canCancel && <Button action="cancel" className="bg-surface-2" onClick={() => download.current?.abort()} />}
+            </div>
+          )}
           {failedSave?.src === item.src && (
-            <p className="px-4 pb-2 text-small text-red-400">{failedSave.text}</p>
+            <p role="alert" className="px-4 pb-2 text-small text-red-400">{failedSave.text}</p>
           )}
           {failedCopy === item.src && (
             <p className="px-4 pb-2 text-small text-red-400">{t('image.copyFailed')}</p>
@@ -457,17 +503,24 @@ export function MediaViewer({ items, index: startIndex, onClose }: {
         <div data-backdrop="" className="flex-1 min-w-0 min-h-0">
           {mail ? (
             <Suspense fallback={<Notice text={t('mail.loading')} />}>
-              <MailView key={item.src} uuid={item.src.slice(FILE_REF_PREFIX.length)} />
+              <MailView key={item.src} source={source} />
             </Suspense>
           ) : text ? (
             <Suspense fallback={<Notice text={t('textView.loading')} />}>
-              <TextView key={item.src} uuid={item.src.slice(FILE_REF_PREFIX.length)} />
+              <TextView
+                key={item.src}
+                source={source}
+                rich={richDoc}
+                filename={item.name}
+                mime={item.mime}
+              />
             </Suspense>
           ) : pdf ? (
             <Suspense fallback={<Notice text={t('viewer.pdfLoading')} />}>
               <PdfPages
                 key={item.src}
                 load={loadPdf}
+                localFile={!!item.localFile}
                 zoom={zoom}
                 onZoom={setZoom}
                 maxZoom={MAX_ZOOM}
@@ -581,10 +634,12 @@ function Picture({ src, alt, zoom, onZoom, onPointerDown, onPointerUp, onPointer
   onPointerCancel: () => void;
 }) {
   const { t } = useTranslation('media');
+  const revision = useMediaRevision();
+  const [session] = useState(mediaWipeSignal);
   const [url, setUrl] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   // The read failed, as against a picture that is not there: in own storage they read differently (fig 9).
-  const [readFailed, setReadFailed] = useState(false);
+  const [missLine, setMissLine] = useState<string | null>(null);
   // Bytes that came but do not open: neither a storage that did not answer nor a picture not there.
   const [damaged, setDamaged] = useState(false);
   const boxRef = useRef<HTMLDivElement>(null);
@@ -620,19 +675,23 @@ function Picture({ src, alt, zoom, onZoom, onPointerDown, onPointerUp, onPointer
   };
 
   useEffect(() => {
+    if (session.aborted) return;
     let alive = true;
     void readPictureUrl(src).then((u) => {
       if (!alive) return;
       if (u) setUrl(u);
-      else setFailed(true);
+      else {
+        setMissLine(ownPictureMiss(false));
+        setFailed(true);
+      }
     }, (err: unknown) => {
       if (!alive) return;
       if (isBlobDamaged(err)) setDamaged(true);
-      else setReadFailed(true);
+      else setMissLine(ownPictureMiss(true, err));
       setFailed(true);
     });
     return () => { alive = false; };
-  }, [src]);
+  }, [src, revision, session]);
 
   useEffect(() => {
     const el = boxRef.current;
@@ -816,7 +875,7 @@ function Picture({ src, alt, zoom, onZoom, onPointerDown, onPointerUp, onPointer
           draggable={false}
         />
       ) : (
-        <Notice text={failed ? (damaged ? t('attachment.damaged') : ownPictureMiss(readFailed) ?? t('image.notFound')) : t('image.loading')} />
+        <Notice text={failed ? (damaged ? t('attachment.damaged') : missLine ?? t('image.notFound')) : t('image.loading')} />
       )}
     </div>
   );

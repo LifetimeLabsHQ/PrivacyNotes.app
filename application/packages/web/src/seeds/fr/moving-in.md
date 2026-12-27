@@ -7,16 +7,16 @@ title: L'emménagement
 
 Tu peux faire venir quatre sortes de choses : des notes, des entrées de journal, des signets et des mots de passe.
 
-Tout commence au même endroit : **Paramètres > Transfert**.
+Ouvre **Paramètres > Sauvegarde et stockage** et choisis **Importer depuis une autre app**.
 
 ## Ce que tu peux faire venir
 
 | Tu as | Ça arrive comme | Ça garde |
 | --- | --- | --- |
-| Des notes d'une autre application | Des notes | Les tags, dossiers, liens entre notes, pièces jointes |
+| Des notes d'une autre application | Des notes | Les étiquettes, dossiers, liens de note, pièces jointes |
 | Un export Apple Journal | Des entrées de journal | Photos, vidéos, mémos vocaux, lieux |
 | Des signets du navigateur | Des signets | Les titres et les icônes des sites |
-| Un export de mots de passe | Des éléments du coffre | Comptes, cartes, clés, codes 2FA |
+| Un export de mots de passe | Des éléments du coffre | Identifiants, cartes, clés, codes 2FA |
 
 ## Notes
 
@@ -41,7 +41,7 @@ Une entrée de journal contient plus que du texte. Au-dessus de la zone d'écrit
 ## Signets
 
 - [ ] Exporte les signets de ton navigateur dans un fichier `.html`
-- [ ] Importe ce fichier : **Paramètres > Transfert > Importer > Signets du navigateur**
+- [ ] Importe ce fichier : **Paramètres > Sauvegarde et stockage > Importer depuis une autre app > Signets du navigateur**
 
 Tu peux aussi coller un lien dans une note vide. Le titre et l'icône du site arrivent tout seuls : [privacynotes.app/fr/help/import/browser-bookmarks](https://privacynotes.app/fr/help/import/browser-bookmarks)
 
@@ -55,4 +55,4 @@ Comment importer les mots de passe du navigateur : [privacynotes.app/fr/help/imp
 > [!warning] Un export de mots de passe est en clair
 > Qui ouvre ce fichier lit tous les mots de passe qu'il contient. Importe-le, vérifie le **Coffre**, puis supprime le fichier et vide ta corbeille.
 
-Le coffre contient comptes, cartes, clés SSH et codes 2FA. Il utilise la même serrure que tes notes, décrite dans [[Comment tes notes sont protégées]].
+Le Coffre contient des identifiants, des cartes, des clés SSH et des codes 2FA. Il utilise la même serrure que tes notes, décrite dans [[Comment tes notes sont protégées]].

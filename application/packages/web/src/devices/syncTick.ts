@@ -1,3 +1,5 @@
+import { accountAuthorization } from '../sessionAccount';
+import { diagnosticWriter } from '../syncDiagnostics';
 import type { SupabaseClient } from '@notes/shared';
 import { isDemoMode } from '../demo';
 import { isRecord } from '../isRecord';
@@ -52,7 +54,9 @@ export async function heartbeat(
    *  visibilitychange so revoked devices discover revocation the
    *  instant the user switches to the tab. */
   force = false,
+  account?: string,
 ): Promise<boolean | 'phrase_replaced' | 'mfa_required' | 'session_unbound'> {
+  const reportFault = diagnosticWriter(recordSyncFault);
   // Demo mode has no server-side device row - never call the server,
   // and report "still registered" so nothing triggers a sign-out.
   if (isDemoMode()) return true;
@@ -61,13 +65,16 @@ export async function heartbeat(
     return true; // skip - too soon since last heartbeat
   }
   const signedInAt = signInStamp();
+  const authorization = account === undefined ? null : await accountAuthorization(supabase, account).catch(() => null);
+  if (account !== undefined && (!authorization || signedOutSince(signedInAt))) return true;
   lastHeartbeatAt = now;
-  const { data, error, status } = await supabase.rpc('device_heartbeat', {
+  const request = supabase.rpc('device_heartbeat', {
     p_device_id: deviceId,
     p_app_version: VERSION,
   });
+  const { data, error, status } = await (authorization ? request.setHeader('Authorization', authorization) : request);
   if (error) {
-    recordSyncFault({ step: 'device', status, code: error.code || undefined });
+    reportFault({ step: 'device', status, code: error.code || undefined });
     // Fail open. This covers network blips AND the "pubkey not linked"
     // RAISE (migration 0064): a caller that cannot prove who it is has
     // learned nothing about whether its device was revoked, and a
@@ -89,6 +96,10 @@ export async function heartbeat(
   if (data === 'phrase_replaced') {
     if (!signedOutSince(signedInAt)) reportPhraseReplaced('heartbeat');
     return 'phrase_replaced';
+  }
+  if (data === false && account !== undefined) {
+    const current = await accountAuthorization(supabase, account).catch(() => null);
+    if (!current || signedOutSince(signedInAt)) return true;
   }
   return data !== false;
 }
@@ -112,6 +123,7 @@ type SyncTickData = {
   notes_changed: boolean;
   settings_nonce: string | null;
   settings_key_epoch: number | null;
+  own_storage_nonce?: string | null;
   inbox_count: number;
   inbox_max_at: string | null;
   ext_key_tag: string | null;
@@ -120,6 +132,7 @@ type SyncTickData = {
   ext_copy_max_at: string | null;
   is_pro: boolean;
   pro_amount_cents: number | null;
+  pro_early?: boolean;
   storage_past_due: boolean;
   quota: SyncTickQuota;
   custodial_release_id: string | null;
@@ -142,7 +155,7 @@ let lastSyncTickRecord: { pubkey: string; data: SyncTickData; wantCustodial: boo
 let lastSyncTickStamp: { pubkey: string; at: number } | null = null;
 let lastCustodialTickStamp: { pubkey: string; at: number } | null = null;
 
-type ProTickEvent = { pubkey: string; isPro: boolean; amountCents: number | null };
+type ProTickEvent = { pubkey: string; isPro: boolean; early?: boolean };
 type CustodialTickEvent = { pubkey: string; id: string | null; until: string | null };
 type QuotaTickEvent = { pubkey: string; quota: QuotaUsage; at: number };
 
@@ -234,6 +247,9 @@ function parseSyncTickOk(raw: unknown): SyncTickData | null {
   if (typeof raw.notes_changed !== 'boolean') return null;
   if (raw.settings_nonce !== null && typeof raw.settings_nonce !== 'string') return null;
   if (raw.settings_key_epoch !== null && typeof raw.settings_key_epoch !== 'number') return null;
+  if ('own_storage_nonce' in raw && raw.own_storage_nonce !== null && typeof raw.own_storage_nonce !== 'string') {
+    return null;
+  }
   if (typeof raw.inbox_count !== 'number' || !Number.isFinite(raw.inbox_count)) return null;
   if (raw.inbox_max_at !== null && typeof raw.inbox_max_at !== 'string') return null;
   if (raw.ext_key_tag !== null && typeof raw.ext_key_tag !== 'string') return null;
@@ -263,6 +279,7 @@ function parseSyncTickOk(raw: unknown): SyncTickData | null {
     notes_changed: raw.notes_changed,
     settings_nonce: raw.settings_nonce,
     settings_key_epoch: raw.settings_key_epoch,
+    ...('own_storage_nonce' in raw ? { own_storage_nonce: raw.own_storage_nonce as string | null } : {}),
     inbox_count: raw.inbox_count,
     inbox_max_at: raw.inbox_max_at,
     ext_key_tag: raw.ext_key_tag,
@@ -271,6 +288,7 @@ function parseSyncTickOk(raw: unknown): SyncTickData | null {
     ext_copy_max_at: raw.ext_copy_max_at,
     is_pro: raw.is_pro,
     pro_amount_cents: raw.pro_amount_cents,
+    ...(typeof raw.pro_early === 'boolean' ? { pro_early: raw.pro_early } : {}),
     storage_past_due: raw.storage_past_due,
     quota: {
       max_notes: q.max_notes,
@@ -307,17 +325,21 @@ export async function callSyncTick(
   deviceId: string,
   opts: { notesAt: string | null; notesId: string | null; wantCustodial: boolean },
 ): Promise<SyncTickOutcome> {
+  const reportFault = diagnosticWriter(recordSyncFault, pubkey);
   lastSyncTickRecord = null;
   if (isDemoMode()) return { kind: 'fallback' };
+  const signedInAt = signInStamp();
+  const authorization = await accountAuthorization(supabase, pubkey).catch(() => null);
+  if (!authorization || signedOutSince(signedInAt)) return { kind: 'fallback' };
   const { data, error, status } = await supabase.rpc('sync_tick', {
     p_device_id: deviceId,
     p_notes_at: opts.notesAt,
     p_notes_id: opts.notesId,
     p_app_version: VERSION,
     p_want_custodial: opts.wantCustodial,
-  });
+  }).setHeader('Authorization', authorization);
   if (error) {
-    recordSyncFault({ step: 'device', status, code: error.code || undefined });
+    reportFault({ step: 'device', status, code: error.code || undefined });
     if (isSessionUnboundRefusal(error)) return { kind: 'session_unbound' };
     if (isMfaRefusal(error)) return { kind: 'mfa_required' };
     if (isTickAuthError(error, status)) return { kind: 'session_expired' };
@@ -336,7 +358,10 @@ export async function callSyncTick(
     return { kind: 'fallback' };
   }
   if (isRecord(data)) {
-    if (data.status === 'revoked') return { kind: 'revoked' };
+    if (data.status === 'revoked') {
+      const current = await accountAuthorization(supabase, pubkey).catch(() => null);
+      return current && !signedOutSince(signedInAt) ? { kind: 'revoked' } : { kind: 'fallback' };
+    }
     if (data.status === 'phrase_replaced') return { kind: 'phrase_replaced' };
   }
   const parsed = parseSyncTickOk(data);

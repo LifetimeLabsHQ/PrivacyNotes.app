@@ -1,0 +1,91 @@
+{
+  "write": {
+    "saved": "Guardado.",
+    "autosaved": "Já guardado automaticamente.",
+    "changedOnDisk": "Não guardado: o ficheiro mudou no disco.",
+    "failed": "Não guardado. O teu texto continua aqui."
+  },
+  "clipboard": {
+    "readFailed": "O Vim não conseguiu ler a área de transferência. Cola da forma habitual.",
+    "reading": "O Vim está à espera para ler a área de transferência. Esc cancela.",
+    "pasteDropped": "A área de transferência não foi colada: o texto de destino foi alterado entretanto.",
+    "writeFailed": "O Vim não conseguiu escrever na área de transferência. O texto continua no registo.",
+    "inNormal": "O Vim não lê a área de transferência em :normal."
+  },
+  "map": {
+    "invalid": "Mapeamento inválido: {{input}}",
+    "none": "Mapeamento inexistente: {{input}}",
+    "empty": "Nenhum mapeamento encontrado",
+    "noKey": "Não adicionado, nenhuma tecla aqui envia {{input}}"
+  },
+  "unsupported": "Não suportado: {{input}}",
+  "noFormatted": "Sem vista formatada aqui",
+  "nestedGlobal": "Não executado: um :g ou :v dentro de outro :g ou :v.",
+  "interrupted": "Interrompido",
+  "err": {
+    "address": "E14: Endereço inválido",
+    "expr": "E15: Expressão inválida",
+    "range": "E16: Intervalo inválido",
+    "noInsert": "E29: Ainda não há texto inserido",
+    "noPrevSub": "E33: Sem expressão regular de substituição anterior",
+    "noPrevRe": "E35: Sem expressão regular anterior",
+    "moveIntoSelf": "E134: Não é possível mover um intervalo de linhas para dentro de si próprio",
+    "markName": "E191: O argumento tem de ser uma letra ou plica/acento grave",
+    "hitTop": "E384: A pesquisa chegou ao TOPO sem correspondência para: {{pattern}}",
+    "hitBottom": "E385: A pesquisa chegou ao FUNDO sem correspondência para: {{pattern}}",
+    "argRequired": "E471: Argumento obrigatório",
+    "positive": "E487: O argumento tem de ser positivo",
+    "noBang": "E477: Não é permitido !",
+    "noRange": "E481: Não é permitido intervalo",
+    "trailing": "E488: Caracteres a mais no final: {{input}}",
+    "markNotSet": "Erro: Marca não definida",
+    "delmarksArg": "Argumento obrigatório"
+  },
+  "substituted_other": "{{subs}} substituições em {{count}} linhas",
+  "matchedOne": "1 correspondência em 1 linha",
+  "matched_other": "{{subs}} correspondências em {{count}} linhas",
+  "patternNotFound": "E486: Padrão não encontrado: {{pattern}}",
+  "regex": {
+    "unmatched": "{{code}}: {{atom}} sem par",
+    "brace": "E554: Erro de sintaxe em \\{...}",
+    "backref": "E65: Referência anterior ilegal",
+    "multi": "E871: (NFA regexp) Não é possível ter um quantificador a seguir a outro",
+    "misplaced": "E866: (NFA regexp) {{char}} fora do sítio",
+    "invalid": "E383: Texto de pesquisa inválido: {{pattern}}"
+  },
+  "nothingIn": "E353: Nada no registo {{name}}",
+  "wrapBottom": "a pesquisa chegou ao FUNDO, a continuar no TOPO",
+  "wrapTop": "a pesquisa chegou ao TOPO, a continuar no FUNDO",
+  "yanked": "{{n}} linhas copiadas{{into}}",
+  "yankedBlock": "bloco de {{n}} linhas copiado{{into}}",
+  "yankedInto": " para \"{{name}}",
+  "moreLines": "mais {{n}} linhas",
+  "fewerLines": "menos {{n}} linhas",
+  "shifted_other": "{{n}} linhas deslocadas ({{dir}}) {{count}} vezes",
+  "registersHeader": "Tipo Nome Conteúdo",
+  "mode": {
+    "insert": "-- INSERÇÃO --",
+    "insertOne": "-- (inserção) --",
+    "replace": "-- SUBSTITUIÇÃO --",
+    "visual": "-- VISUAL --",
+    "visualLine": "-- VISUAL LINHA --",
+    "visualBlock": "-- VISUAL BLOCO --"
+  },
+  "recording": "a gravar @{{name}}",
+  "set": {
+    "unknown": "Opção desconhecida: {{input}}",
+    "value": "Argumento inválido: {{input}}",
+    "number": "É necessário um número após =: {{input}}",
+    "positive": "O argumento tem de ser positivo: {{input}}",
+    "trailing": "Caracteres a mais no fim: {{input}}",
+    "character": "Carácter inválido <{{character}}>: {{input}}",
+    "noEffect": "Sem efeito aqui: {{input}}"
+  },
+  "vimrc": {
+    "unknown": "Comando desconhecido: {{input}}",
+    "tooBig": "O vimrc tem mais de 64 KB, por isso nada foi aplicado."
+  },
+  "shifted_one": "{{n}} linhas deslocadas ({{dir}}) {{count}} vez",
+  "matched_one": "{{subs}} correspondências em {{count}} linha",
+  "substituted_one": "{{subs}} substituições em {{count}} linha"
+}

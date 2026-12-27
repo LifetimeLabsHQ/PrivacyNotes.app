@@ -11,16 +11,6 @@ export async function usesOwnStorage(account: string): Promise<boolean> {
   await ownStorageChoice(account);
   // As the checks that cannot wait read it: a record that did not answer
   // counts as what was last known, and as our store when nothing was.
-  return usesOwnStorageNow(account);
-}
-
-/**
- * The same without waiting, for a check or a line that cannot wait: false
- * until the choice is known, and false for a record our server did not
- * answer, which may be any account's (one offline, say): our room checks and
- * our words stand then, while its store stays closed (T4).
- */
-export function usesOwnStorageNow(account: string): boolean {
   return filesInOwnStorage(account);
 }
 
@@ -30,7 +20,7 @@ export function usesOwnStorageNow(account: string): boolean {
  * (maxBytes, which picks the per-file tier) stays (O2).
  */
 export function quotaForFiles<Q extends { usedBytes: number; maxBytes: number }>(q: Q | null, account: string): Q | null {
-  return q && usesOwnStorageNow(account) ? { ...q, usedBytes: 0 } : q;
+  return q && filesInOwnStorage(account) ? { ...q, usedBytes: 0 } : q;
 }
 
 /** Whether the account's files are in its own storage, as far as this device knows now: the support report's line. */

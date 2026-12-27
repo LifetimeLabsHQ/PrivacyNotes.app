@@ -71,7 +71,7 @@ Pressione `/` em qualquer nota para inserir um bloco. Pressione `⌘K` para cheg
 > - **Arquivos** - arquivos grandes com envios que retomam de onde pararam, e um editor de PDF que roda no seu dispositivo.
 > - **Calendário** - dia, semana e mês, números de semana e calendários Webcal.
 > - **Contatos** - aniversários, fotos, e importação e exportação vCard.
-> - **Marcadores** - ícones de sites privados, importação do navegador e um localizador de duplicados.
+> - **Marcadores** - ícones privados de sites, importação do navegador e um localizador de duplicados.
 > - **Início** - widgets que você organiza, e espaços que guardam cada um suas próprias pastas e tema.
 
 > [!fold]+ Acesse de qualquer lugar
@@ -82,7 +82,7 @@ Pressione `/` em qualquer nota para inserir um bloco. Pressione `⌘K` para cheg
 > - :icon[desktop] **Computador** - abra ao iniciar sessão, continue rodando na bandeja e abra arquivos `.md` com o PrivacyNotes.
 
 > [!fold]+ Plugins no dispositivo
-> Baixe cada um em Configurações > Downloads. Ele roda no seu dispositivo, sem nuvem.
+> Baixe cada um em Configurações > Apps e plugins > Gerenciar plugins. Ele roda no seu dispositivo, sem nuvem.
 >
 > - **Conexões inteligentes** (Pro) - notas relacionadas pelo significado, sugestões de etiquetas e pastas, e um localizador de notas e marcadores duplicados.
 > - **Texto em imagens** (Pro) - OCR para fotos e PDFs digitalizados, nas escritas latina, CJK, cirílica, árabe, tailandesa e coreana.
@@ -99,13 +99,13 @@ Pressione `/` em qualquer nota para inserir um bloco. Pressione `⌘K` para cheg
 > - **Armazenamento próprio** (Beta) - guarde suas notas e arquivos criptografados num armazenamento que você mesmo mantém.
 
 > [!fold]+ Do seu jeito
-> - **Temas** - temas próprios, da equipe e da comunidade, alguns com ícone de app próprio, neve ou fogos de artifício. Crie o seu no Criador de temas e compartilhe como um código `pn1:`.
+> - **Temas** - temas próprios, da equipe e da comunidade, alguns com ícone de app próprio, neve ou fogos de artifício. Crie o seu no Editor de temas e compartilhe como um código `pn1:`.
 > - **Layout** - abas fixadas que sincronizam, painéis lado a lado, modo zen, zoom do app, números de página.
 > - **Barras de ferramentas** - organize a Barra de formatação e a Barra de desenho.
 > - **Tipografia** - suas próprias fontes, tamanho do texto, espaçamento entre linhas e largura do editor.
 > - **Cores** - uma cor e um ícone para qualquer pasta ou etiqueta.
 > - **Atalhos** - para digitar, desenhar e usar o Ninja, com atalhos de uma tecla só e uma folha de atalhos para imprimir.
-> - **Idioma** - o app fala o seu. Escolha em Configurações > Idioma.
+> - **Idioma** - o app fala o seu. Escolha em Configurações > Este dispositivo > Idioma.
 
 &nbsp;
 
@@ -121,12 +121,12 @@ Abra uma: [[Tokyo Trip Mind Map]] · [[How Encryption Works]] · [[Morning Ballo
 
 ## :icon[check-circle] Tarefas
 
-- [ ] Anote sua frase de recuperação, em **Configurações > Segurança > Frase** :p[1] :remind[{{day+1}} 09:00]
+- [ ] Anote sua frase de recuperação, em **Configurações > Privacidade e segurança > Frase** :p[1] :remind[{{day+1}} 09:00]
 - [ ] Traga suas notas antigas :p[2] :remind[{{day+2}}..{{day+4}} 09:00]
   - [ ] Pressione Tab para criar uma subtarefa
 - [ ] Revisão semanal :p[3] :remind[{{day+7}} 09:00 weekly]
 - [ ] Marque aqui para ver uma animação
-- [ ] Marque esta também. Escolha suas favoritas ou desative em Configurações > Tarefas > Caixas de seleção
+- [ ] Marque esta também. Escolha suas favoritas ou desative em Configurações > Tarefas
 - [x] Abra seu espaço privado :done[{{day+0}} 09:00]
 
 > [!fold|completed]- Concluídas
@@ -380,9 +380,9 @@ Clique no fim desta linha e digite uma palavra. A nota se salva sozinha.
 
 **Negrito**, *itálico*, ***os dois***, <u>sublinhado</u>, ~~tachado~~, H<sub>2</sub>O, E = mc<sup>2</sup> e `código em linha`.
 
-<span style="font-size: 0.85em">Pequeno</span> · Normal · <span style="font-size: 1.25em">Grande</span> · <span style="font-size: 1.6em">Enorme</span> · <span style="font-family: ui-sans-serif, system-ui, sans-serif">Sem serifa</span> · <span style="font-family: ui-serif, Georgia, Cambria, serif">Serifa</span> · <span style="font-family: ui-monospace, SFMono-Regular, Menlo, monospace">Mono</span>
+<span style="font-size: 0.85em">Pequeno</span> · Normal · <span style="font-size: 1.25em">Grande</span> · <span style="font-size: 1.6em">Muito grande</span> · <span style="font-family: ui-sans-serif, system-ui, sans-serif">Sem serifa</span> · <span style="font-family: ui-serif, Georgia, Cambria, serif">Serifa</span> · <span style="font-family: ui-monospace, SFMono-Regular, Menlo, monospace">Mono</span>
 
-<span style="color: #868e96">Cinza</span> · <span style="color: #e03131">Vermelho</span> · <span style="color: #e8590c">Laranja</span> · <span style="color: #f08c00">Amarelo</span> · <span style="color: #66a80f">Lima</span> · <span style="color: #2f9e44">Verde</span> · <span style="color: #0c8599">Verde-azulado</span> · <span style="color: #1971c2">Azul</span> · <span style="color: #4263eb">Índigo</span> · <span style="color: #7048e8">Roxo</span> · <span style="color: #ae3ec9">Uva</span> · <span style="color: #c2255c">Rosa</span>
+<span style="color: #868e96">Cinza</span> · <span style="color: #e03131">Vermelho</span> · <span style="color: #e8590c">Laranja</span> · <span style="color: #f08c00">Amarelo</span> · <span style="color: #66a80f">Verde-limão</span> · <span style="color: #2f9e44">Verde</span> · <span style="color: #0c8599">Verde-azulado</span> · <span style="color: #1971c2">Azul</span> · <span style="color: #4263eb">Índigo</span> · <span style="color: #7048e8">Roxo</span> · <span style="color: #ae3ec9">Uva</span> · <span style="color: #c2255c">Rosa</span>
 
 - Um marcador
   - Pressione Tab para aninhá-lo
@@ -411,7 +411,7 @@ Um link pode abrir [[Como suas notas são protegidas#Quem tem a sua chave|um tí
 > - **Links entre notas** - digite `[[` para criar um link para outra nota, ou para um dos títulos dela.
 > - **Localização** - coloque um lugar no mapa em qualquer nota, pelo menu Inserir.
 > - **Modelos** - notas reutilizáveis com datas automáticas, um ponto `{{cursor}}` e campos a preencher.
-> - **Localizar e substituir**, um **sumário** e uma contagem de palavras e páginas.
+> - **Buscar e substituir**, uma **estrutura** e uma contagem de palavras e páginas.
 > - **Datas** - `⌘;` insere a data de hoje.
 > - **Recolha uma seção** - passe o mouse sobre um título e clique na seta dele.
 > - **Copie** código em linha e filtre por uma etiqueta com `⌘` + clique.

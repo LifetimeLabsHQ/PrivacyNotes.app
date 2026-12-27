@@ -2,6 +2,15 @@ import { PillShell } from './PillShell';
 import { TRACKER_ICONS } from './icons';
 import { NumberStepper, PanelQuestion, Segmented } from './panelUI';
 
+export type NumberPillProps = {
+  value?: number;
+  expanded: boolean;
+  onToggle: () => void;
+  /** `undefined` removes the value. */
+  onChange: (v: number | undefined) => void;
+  readOnly?: boolean;
+};
+
 /**
  * Generic number pill: a stepper with quick picks and a unit. With
  * `unitOptions` the unit becomes a segmented picker. The pill does no
@@ -28,19 +37,13 @@ export function NumberInputPill({
   unitOptions,
   activeUnit,
   onUnitChange,
-}: {
+}: NumberPillProps & {
   id: string;
   label: string;
   /** The question over the stepper; the label when absent. */
   prompt?: string;
   /** The logged pill's text; the value and the unit when absent. */
   filledText?: string;
-  value?: number;
-  expanded: boolean;
-  onToggle: () => void;
-  /** `undefined` removes the value. */
-  onChange: (v: number | undefined) => void;
-  readOnly?: boolean;
   unit: string;
   placeholder?: string;
   min?: number;

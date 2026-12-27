@@ -1,0 +1,27 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    style="@style/PnWidgetCard" android:id="@+id/widget_card" android:padding="8dp">
+    <LinearLayout style="@style/PnWidgetPadRow">
+        <LinearLayout android:id="@+id/widget_note" style="@style/PnWidgetPadTile">
+            <ImageView style="@style/PnWidgetBarIcon" android:src="@drawable/widget_ic_note"
+                android:importantForAccessibility="no" />
+            <TextView style="@style/PnWidgetBarLabel" android:text="@string/widget_note" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/widget_task" style="@style/PnWidgetPadTile">
+            <ImageView style="@style/PnWidgetBarIcon" android:src="@drawable/widget_ic_task"
+                android:importantForAccessibility="no" />
+            <TextView style="@style/PnWidgetBarLabel" android:text="@string/widget_task" />
+        </LinearLayout>
+    </LinearLayout>
+    <LinearLayout style="@style/PnWidgetPadRow">
+        <LinearLayout android:id="@+id/widget_journal" style="@style/PnWidgetPadTile">
+            <ImageView style="@style/PnWidgetBarIcon" android:src="@drawable/widget_ic_journal"
+                android:importantForAccessibility="no" />
+            <TextView style="@style/PnWidgetBarLabel" android:text="@string/widget_journal" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/widget_voice" style="@style/PnWidgetPadTile">
+            <ImageView style="@style/PnWidgetBarIcon" android:src="@drawable/widget_ic_voice"
+                android:importantForAccessibility="no" />
+            <TextView style="@style/PnWidgetBarLabel" android:text="@string/widget_voice" />
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>

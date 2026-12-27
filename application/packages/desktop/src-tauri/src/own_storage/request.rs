@@ -2,8 +2,8 @@
 //! typed values only. Nothing the web view sends becomes part of a URL except
 //! a name of the right shape (`names`), a version ID and a list token, each
 //! checked and encoded here; the path and host are compared with the pin once
-//! more after building. The web view's headers: on a PUT only, `if-none-match: *`
-//! or `if-match` with one strong tag (a step 3 object takes only the first).
+//! more after building. Step 3 objects and WebDAV pieces are create-only.
+//! A WebDAV file root can also require a strong tag for replacement or removal.
 
 use url::Url;
 
@@ -40,6 +40,7 @@ pub enum Op {
     Head { name: Name },
     Put { name: Name, cond: Cond },
     Delete { name: Name },
+    DeleteIfMatch { name: Name, tag: String },
     /// S3: initiate a multipart upload (`POST ?uploads=`) for a format 2 file.
     MpCreate { name: Name },
     /// S3: upload one part (`PUT ?partNumber=N&uploadId=ID`) of a format 2 file.
@@ -56,8 +57,8 @@ pub enum Op {
     Mkcol { folder: Folder },
     /// WebDAV: read a folder.
     Propfind { depth: Depth, folder: Folder },
-    /// WebDAV: remove a step 3 kind's folder with all it holds (an emptying, O3 and S10).
-    DeleteFolder { kind: Kind },
+    /// Only a step 3 kind or a file generation can be removed as a folder.
+    DeleteFolder { folder: Folder },
     /// The storage's top level, one level down: a restore's search for the
     /// account's folder (S6). Built by `build_restore` alone, for a storage
     /// with no account; `build` refuses it for a pin.
@@ -198,20 +199,8 @@ fn read_only(built: &Built) -> Result<(), &'static str> {
 /// After building the top level's request: the scheme, host, port and path
 /// are the storage's own, with nothing after the bucket or the folder.
 fn check_top(pin: &RestorePin, built: &Built) -> Result<(), &'static str> {
-    let url = &built.url;
-    let (host, path, query) = match &pin.target {
-        Target::S3 { bucket, style: Style::Path, .. } => (pin.host.clone(), format!("/{bucket}/"), true),
-        Target::S3 { bucket, style: Style::Host, .. } => (format!("{bucket}.{}", pin.host), "/".to_string(), true),
-        Target::Webdav { folder, .. } => (pin.host.clone(), folder.clone(), false),
-    };
-    let host_ok = url.host_str() == Some(host.as_str());
-    if url.scheme() != "https" || !host_ok || url.port() != pin.port || url.path() != path || !url.username().is_empty() || url.password().is_some() || url.fragment().is_some() {
-        return Err("bad-url");
-    }
-    if url.query().is_some() != query {
-        return Err("bad-url");
-    }
-    Ok(())
+    let query = matches!(pin.target, Target::S3 { .. });
+    check_url(&built.url, &pin.host, pin.port, &pin.target, "", query)
 }
 
 fn put_headers(name: &Name, cond: &Cond) -> Result<Vec<(String, String)>, &'static str> {
@@ -237,7 +226,10 @@ fn build_s3(pin: &Pin, bucket: &str, style: Style, op: &Op) -> Result<Built, &'s
         Style::Path => (format!("https://{}", pin.authority()), format!("/{bucket}/")),
         Style::Host => (format!("https://{bucket}.{}", pin.authority()), "/".to_string()),
     };
-    let object = |name: &Name| -> Result<Url, &'static str> { parse(&format!("{base}{bucket_path}{}", name.key(&pin.account)?)) };
+    let object = |name: &Name| -> Result<Url, &'static str> {
+        if matches!(name, Name::DavPart { .. }) { return Err("wrong-kind"); }
+        parse(&format!("{base}{bucket_path}{}", name.key(&pin.account)?))
+    };
     Ok(match op {
         Op::Get { name, version_id } => {
             let mut url = object(name)?;
@@ -328,6 +320,7 @@ fn build_s3(pin: &Pin, bucket: &str, style: Style, op: &Op) -> Result<Built, &'s
             let (prefix, delimiter) = match scope {
                 Scope::Files => (Folder::Account.key(&pin.account)?, true),
                 Scope::Folder(Folder::Account) => return Err("bad-query"),
+                Scope::Folder(Folder::DavParts { .. }) => return Err("wrong-kind"),
                 Scope::Folder(folder) => (folder.key(&pin.account)?, true),
                 Scope::Everything => (Folder::Account.key(&pin.account)?, false),
             };
@@ -350,7 +343,7 @@ fn build_s3(pin: &Pin, bucket: &str, style: Style, op: &Op) -> Result<Built, &'s
             Built { method: "GET", url, headers: vec![], body: None }
         }
         Op::BucketHead => Built { method: "HEAD", url: parse(&format!("{base}{bucket_path}"))?, headers: vec![], body: None },
-        Op::Mkcol { .. } | Op::Propfind { .. } | Op::DeleteFolder { .. } => return Err("wrong-kind"),
+        Op::Mkcol { .. } | Op::Propfind { .. } | Op::DeleteFolder { .. } | Op::DeleteIfMatch { .. } => return Err("wrong-kind"),
         // A pinned storage never lists the top level: that is a restore's, with no account.
         Op::Top { .. } => return Err("wrong-kind"),
     })
@@ -364,10 +357,16 @@ fn build_webdav(pin: &Pin, root: &str, op: &Op) -> Result<Built, &'static str> {
         Op::Get { name, version_id: None } => Built { method: "GET", url: object(name)?, headers: vec![], body: None },
         // WebDAV has no version IDs; a step 3 object has no older copy to name on either kind.
         Op::Get { name, version_id: Some(_) } => return Err(if name.is_file() { "wrong-kind" } else { "bad-query" }),
+        Op::Head { name: Name::DavPart { .. } } => return Err("wrong-kind"),
         Op::Head { name } => Built { method: "HEAD", url: object(name)?, headers: vec![], body: None },
         Op::Put { name, cond } => Built { method: "PUT", url: object(name)?, headers: put_headers(name, cond)?, body: None },
         Op::Delete { name } => Built { method: "DELETE", url: object(name)?, headers: vec![], body: None },
+        Op::DeleteIfMatch { name, tag } => {
+            if !name.is_file() || !is_strong_etag(tag) { return Err("bad-header"); }
+            Built { method: "DELETE", url: object(name)?, headers: vec![("if-match".into(), tag.clone())], body: None }
+        }
         Op::Mkcol { folder } => Built { method: "MKCOL", url: folder_url(folder)?, headers: vec![], body: None },
+        Op::Propfind { depth: Depth::Zero, folder: Folder::DavParts { .. } } => return Err("bad-query"),
         Op::Propfind { depth, folder } => Built {
             method: "PROPFIND",
             url: folder_url(folder)?,
@@ -377,7 +376,10 @@ fn build_webdav(pin: &Pin, root: &str, op: &Op) -> Result<Built, &'static str> {
             ],
             body: Some(PROPFIND_BODY.to_string()),
         },
-        Op::DeleteFolder { kind } => Built { method: "DELETE", url: folder_url(&Folder::Kind(*kind))?, headers: vec![], body: None },
+        Op::DeleteFolder { folder: folder @ (Folder::Kind(_) | Folder::DavParts { .. }) } => {
+            Built { method: "DELETE", url: folder_url(folder)?, headers: vec![], body: None }
+        }
+        Op::DeleteFolder { .. } => return Err("wrong-kind"),
         Op::GetRange { .. }
         | Op::MpCreate { .. }
         | Op::MpPart { .. }
@@ -404,31 +406,21 @@ fn set_query(url: &mut Url, pairs: &[(&str, String)]) {
 /// After building: the scheme, host, port and path are exactly what the pin
 /// and the operation allow, whatever the URL parser made of the parts.
 fn check_built(pin: &Pin, op: &Op, built: &Built) -> Result<(), &'static str> {
-    let url = &built.url;
-    let (host, prefix) = match &pin.target {
-        Target::S3 { bucket, style: Style::Path, .. } => (pin.host.clone(), format!("/{bucket}/")),
-        Target::S3 { bucket, style: Style::Host, .. } => (format!("{bucket}.{}", pin.host), "/".to_string()),
-        Target::Webdav { folder, .. } => (pin.host.clone(), folder.clone()),
-    };
     let rest = match op {
         Op::Get { name, .. }
         | Op::GetRange { name, .. }
         | Op::Head { name }
         | Op::Put { name, .. }
         | Op::Delete { name }
+        | Op::DeleteIfMatch { name, .. }
         | Op::MpCreate { name }
         | Op::MpPart { name, .. }
         | Op::MpComplete { name, .. }
         | Op::MpAbort { name, .. } => name.key(&pin.account)?,
         Op::List { .. } | Op::BucketHead => String::new(),
-        Op::Mkcol { folder } | Op::Propfind { folder, .. } => folder.key(&pin.account)?,
-        Op::DeleteFolder { kind } => Folder::Kind(*kind).key(&pin.account)?,
+        Op::Mkcol { folder } | Op::Propfind { folder, .. } | Op::DeleteFolder { folder } => folder.key(&pin.account)?,
         Op::Top { .. } => return Err("wrong-kind"),
     };
-    let host_ok = url.host_str() == Some(host.as_str());
-    if url.scheme() != "https" || !host_ok || url.port() != pin.port || url.path() != format!("{prefix}{rest}") || !url.username().is_empty() || url.password().is_some() || url.fragment().is_some() {
-        return Err("bad-url");
-    }
     let query_allowed = matches!(
         op,
         Op::List { .. }
@@ -438,13 +430,26 @@ fn check_built(pin: &Pin, op: &Op, built: &Built) -> Result<(), &'static str> {
             | Op::MpComplete { .. }
             | Op::MpAbort { .. }
     );
-    if url.query().is_some() != query_allowed {
+    check_url(&built.url, &pin.host, pin.port, &pin.target, &rest, query_allowed)
+}
+
+fn check_url(url: &Url, host: &str, port: Option<u16>, target: &Target, rest: &str, query: bool) -> Result<(), &'static str> {
+    let (host, path) = match target {
+        Target::S3 { bucket, style: Style::Path, .. } => (host.to_owned(), format!("/{bucket}/{rest}")),
+        Target::S3 { bucket, style: Style::Host, .. } => (format!("{bucket}.{host}"), format!("/{rest}")),
+        Target::Webdav { folder, .. } => (host.to_owned(), format!("{folder}{rest}")),
+    };
+    let host_ok = url.host_str() == Some(host.as_str());
+    if url.scheme() != "https" || !host_ok || url.port() != port || url.path() != path
+        || !url.username().is_empty() || url.password().is_some() || url.fragment().is_some()
+        || url.query().is_some() != query
+    {
         return Err("bad-url");
     }
     Ok(())
 }
 
-fn is_token(s: &str) -> bool {
+pub(super) fn is_token(s: &str) -> bool {
     !s.is_empty() && s.len() <= MAX_TOKEN_BYTES && s.bytes().all(|b| (0x21..=0x7e).contains(&b))
 }
 
@@ -693,9 +698,12 @@ mod tests {
 
     #[test]
     fn webdav_deletes_a_kind_folder_and_nothing_else() {
-        let b = build(&dav(), &Op::DeleteFolder { kind: Kind::Notes }).unwrap();
+        let b = build(&dav(), &Op::DeleteFolder { folder: Folder::Kind(Kind::Notes) }).unwrap();
         assert_eq!((b.method, b.url.as_str().to_string(), b.body), ("DELETE", format!("{}n/", dav_folder()), None));
-        assert_eq!(build(&s3(Style::Path), &Op::DeleteFolder { kind: Kind::Settings }), Err("wrong-kind"));
+        assert_eq!(build(&s3(Style::Path), &Op::DeleteFolder { folder: Folder::Kind(Kind::Settings) }), Err("wrong-kind"));
+        for folder in [Folder::Account, Folder::Shard(Kind::Notes, "3f".into())] {
+            assert_eq!(build(&dav(), &Op::DeleteFolder { folder }), Err("wrong-kind"));
+        }
     }
 
     #[test]

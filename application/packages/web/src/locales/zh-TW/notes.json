@@ -42,6 +42,7 @@
   "vaultNew": {
     "ariaLabel": "新增保險庫項目",
     "sshKey": "SSH 金鑰",
+    "custom": "自訂",
     "generator": "產生器"
   },
   "totpAttach": {
@@ -50,7 +51,7 @@
     "searchPlaceholder": "篩選登入資訊…",
     "suggestedHeading": "建議的登入資訊",
     "otherLoginsHeading": "其他登入資訊",
-    "allLoginsHeading": "選擇一筆登入資訊",
+    "allLoginsHeading": "選擇登入資訊",
     "noMatchingLogins": "沒有符合篩選條件的登入資訊。",
     "hasTotpBadge": "已有 2FA",
     "pinLockedHint": "用 PIN 碼解鎖後即可附加",
@@ -86,18 +87,31 @@
     "bookmark": "書籤",
     "clipPage": "擷取網頁",
     "contact": "聯絡人",
-    "event": "活動"
+    "event": "活動",
+    "moreVaultItems": "更多保險庫項目",
+    "moreCanvases": "更多繪圖",
+    "vaultItemsTitle": "保險庫項目",
+    "canvasesTitle": "繪圖"
   },
   "vaultFilter": {
+    "ratingFailed": "部分密碼無法檢查。",
+    "ratingPending": "正在檢查密碼強度",
+    "expiring": "即將到期",
+    "http": "HTTP 網站",
+    "noCode": "這裡未儲存驗證碼或密碼金鑰",
     "label": "按類型篩選保險庫",
     "all": "全部",
     "logins": "登入資訊",
     "passkeys": "密碼金鑰",
+    "totp": "2FA 驗證碼",
     "cards": "卡片",
     "personas": "人設",
     "identities": "身分",
     "keys": "金鑰",
     "wifi": "Wi-Fi 網路",
+    "custom": "自訂項目",
+    "softwareLicenses": "軟體授權",
+    "healthChecks": "安全性檢查",
     "weak": "弱密碼",
     "leaked": "外洩的密碼",
     "reused": "重複使用的密碼"
@@ -114,6 +128,9 @@
     "autoDelete": "30 天後自動刪除",
     "replacedTitle": "已刪除筆記的副本"
   },
+  "smartViews": {
+    "title": "智慧檢視"
+  },
   "search": {
     "sortOptions": "排序與檢視選項",
     "placeholderAll": "搜尋全部…",
@@ -125,7 +142,30 @@
     "placeholderNotes": "搜尋筆記…",
     "placeholderEvents": "搜尋活動…",
     "placeholderDrawings": "搜尋繪圖…",
-    "resultCount_other": "{{formatted}} 個結果"
+    "resultCount_other": "{{formatted}} 個結果",
+    "clearFilter": "清除「{{filter}}」篩選條件",
+    "closeMatches": "顯示「{{words}}」的近似結果",
+    "modeLabel": "搜尋模式",
+    "modeSmart": "智慧",
+    "modeExact": "精確",
+    "matchedByMeaning": "依語意相符",
+    "filters": "篩選條件",
+    "saveView": "儲存檢視",
+    "editView": "編輯檢視",
+    "replaceAcross": "跨筆記取代",
+    "files": {
+      "title": "搜尋檔案內容",
+      "saveFailed": "無法儲存你的檔案搜尋偏好設定。請再試一次。",
+      "clearFailed": "無法刪除檔案索引。請將檔案搜尋開啟再關閉以重試。",
+      "desc": "開啟時，可搜尋儲存在這台裝置上的 PDF，以及你從圖片與錄音中擷取的文字。搜尋索引會在你的裝置上加密。保險庫項目、受 PIN 碼保護的筆記和受保護區段會略過。關閉後會刪除索引。",
+      "reading": "正在讀取 PDF {{current}} / {{total}}",
+      "searchable_other": "有 {{count}} 個檔案可搜尋",
+      "none": "這台裝置上還沒有可搜尋的檔案",
+      "pdfPage": "PDF · 第 {{page}} 頁",
+      "ocr": "OCR · {{name}}",
+      "ocrPicture": "OCR · 圖片",
+      "transcript": "逐字稿 · {{name}}"
+    }
   },
   "selection": {
     "countOf": "已選取 {{selected}}/{{total}} 項",
@@ -143,7 +183,7 @@
     "journal": "還沒有日誌。",
     "journalLine": "記下每天的想法、心情和回憶。",
     "drawings": "還沒有繪圖。",
-    "drawingsLine": "整理想法、規劃流程、畫張繪圖或隨手塗鴉。繪圖可以連結到你的筆記，但不會顯示鎖定的內容。",
+    "drawingsLine": "整理想法、規劃流程、畫張草圖或隨手塗鴉。繪圖可以連結到你的筆記，但不會顯示鎖定的內容。",
     "archive": "沒有封存的項目。",
     "trash": "垃圾桶是空的。",
     "filtered": "沒有項目符合篩選條件。",
@@ -170,6 +210,7 @@
     "files_other": "檔案",
     "lists_other": "清單",
     "tasks_other": "任務",
+    "openTotal": "項未完成",
     "today": "今天"
   },
   "toast": {
@@ -177,7 +218,7 @@
     "imageError": "圖片錯誤：{{error}}",
     "uploadFailedFor": "「{{filename}}」上傳失敗：{{error}}",
     "uploadsHeld": "你已達到今天的上傳上限。你的圖片和檔案安全地保存在這台裝置上，將於 {{time}} 後上傳。",
-    "importedSyncing_other": "已匯入 {{count}} 篇筆記。同步中…",
+    "importedSyncing_other": "已匯入 {{count}} 個項目。",
     "addedTag_other": "已將 #{{tag}} 加入 {{count}} 個項目",
     "restoreSummary": "已還原。新增 {{added}} 個，更新 {{updated}} 個，{{unchanged}} 個已是最新。"
   },
@@ -198,12 +239,14 @@
       "partial": "已收到部分加密貨幣付款。請在連結過期前於付款頁面上補足餘額。",
       "ended": "你的加密貨幣付款連結在收到全額付款前已過期。",
       "paid": "你的加密貨幣付款已確認。Pro 已啟用。",
+      "seatWaiting": "正在等待你的加密貨幣席次付款。確認後就會啟用你的席次。",
+      "seatSeen": "已偵測到加密貨幣席次付款。網路確認後就會啟用你的席次，Bitcoin 通常在一小時內完成。",
+      "seatPaid": "你的加密貨幣席次付款已確認。你的新席次已在「設定 > 帳號與同步」準備就緒。",
       "openPayment": "付款頁面"
     },
     "snapshotPaused": "筆記歷史已暫停。你的 Pro 方案看起來未生效，在 Pro 恢復前，新的編輯不會建立快照。",
     "restorePro": "恢復 Pro",
-    "storagePastDue": "你的儲存空間訂閱扣款失敗。請到 Paddle 更新卡片資料，以免失去額外容量。",
-    "updateCard": "更新卡片"
+    "storagePastDue": "你的儲存空間款項已逾期未付。請更新你的付款方式，以保留額外空間。"
   },
   "sidebar": {
     "collapse": "收合側邊欄"
@@ -228,6 +271,7 @@
     "selectFile": "選擇要預覽的檔案",
     "uploadFiles": "或上傳新檔案到你的加密保險庫。",
     "selectNote": "選擇一篇筆記，或建立新筆記。",
+    "selectVaultItem": "選擇一個項目，或選擇「{{action}}」以新增登入資訊、卡片或金鑰。",
     "selectMarkdown": "開啟一個 Markdown 檔，就能在這裡閱讀。"
   },
   "zen": {
@@ -246,6 +290,8 @@
   },
   "editor": {
     "backToList": "回到筆記清單",
+    "navigationHistory": "瀏覽記錄",
+    "removeVisit": "移除此筆記錄",
     "pageNumber": "第 {{value}} 頁",
     "backToGrid": "回到格狀檢視",
     "closeSide": "關閉這一側",
@@ -255,6 +301,7 @@
     "titlePlaceholderIdentity": "例如：個人",
     "titlePlaceholderWifi": "例如：家裡的 Wi-Fi",
     "titlePlaceholderPersona": "例如：購物",
+    "titlePlaceholderLicense": "App 或軟體名稱",
     "unlocked": "已解鎖",
     "lock": "鎖定",
     "lockNow": "立即鎖定",
@@ -276,7 +323,9 @@
     "footerMore": "檢視選項",
     "footerDivider": "分隔線",
     "footerAlwaysShow": "一律顯示",
+    "listTotals": "清單總計",
     "charCount": "字元數",
+    "taskProgress": "任務進度",
     "undo": "復原",
     "redo": "重做",
     "hide": "隱藏",
@@ -307,6 +356,7 @@
     "printTitle": "列印／另存為 PDF",
     "burnTitle": "分享與 Burn After Reading",
     "burnDesc": "會自動銷毀的一次性連結。",
+    "drawingPngLimit": "PNG 單邊最高支援 {{size}} 像素。若需要完整尺寸，請選擇 SVG。",
     "drawingExportBackground": "包含背景",
     "drawingExportDarkMode": "深色配色",
     "formatJson": "JSON"
@@ -321,7 +371,7 @@
     "settings": "設定",
     "newNote": "新增",
     "openStats": "開啟統計",
-    "journalCalendar": "日誌行事曆",
+    "journalCalendar": "日誌日曆",
     "words_other": "字",
     "graph": "關聯圖",
     "graphHover": "開啟關聯圖與地點",
@@ -383,6 +433,8 @@
   "personaTrash_other": "{{name}}被 {{count}} 筆登入資訊使用：{{logins}}。它們會保留所有詳細資料，只有連結會被移除。從垃圾桶還原{{name}}，連結就會恢復。",
   "personaTrashMore": "還有 {{count}} 筆",
   "bulkTrash": {
+    "checked_other": "要刪除 <highlight>{{count}} 個已勾選的項目</highlight>嗎？移至垃圾桶之後仍可還原，或者永久刪除。",
+    "hidden_other": "有 {{count}} 個已勾選的項目不在目前的篩選條件中。",
     "body_other": "要刪除 <highlight>{{count}} 個項目</highlight>嗎？移至垃圾桶之後仍可還原，或者永久刪除。",
     "confirm": "移至垃圾桶",
     "keys": "在這個視窗以外，<kbd>{{trash}}</kbd> 會立即將項目移至垃圾桶，而 <kbd>{{ask}}</kbd> 即使在選擇「不再詢問」之後也會開啟這個視窗。",
@@ -397,6 +449,7 @@
   },
   "tagConfirm": {
     "mergeTitle": "合併標籤",
+    "exactSpelling": "有多個標籤相符。請依照側邊欄顯示的完整名稱輸入該標籤。",
     "mergeConfirm": "合併",
     "mergeBody_other": "標籤 <highlight>「{{targetTag}}」</highlight>已存在。要將目前標記為「{{tag}}」的 <highlight>{{count}} 篇筆記</highlight>併入嗎？",
     "deleteBody_other": "要從 <highlight>{{count}} 篇筆記</highlight>移除標籤 <highlight>「{{tag}}」</highlight>嗎？筆記本身不會被刪除。",
@@ -433,7 +486,7 @@
     "relatedMention": "提到 {{name}}",
     "meaningDoor": "智慧關聯：用離線 AI 找出意思相同的筆記",
     "meaningDoorNo": "不再顯示",
-    "meaningDoorHidden": "已在所有筆記中隱藏。智慧關聯仍在「設定 > 下載 > 外掛」中。",
+    "meaningDoorHidden": "已在所有筆記中隱藏。智慧關聯仍在「設定 > 應用程式與外掛 > 管理外掛」中。",
     "hideSuggestions": "隱藏建議的關聯",
     "notRelated": "不相關",
     "notRelatedDone": "不會再建議",
@@ -516,7 +569,7 @@
     "pickTrackFormats": ".gpx、.kml、.kmz 或 .geojson",
     "pickTrackHint": "提示：你也可以直接把任何路線檔案拖進筆記裡。",
     "trackError": "無法從該檔案讀取路線或地點。",
-    "alsoSetNotePlace": "同時設為這則筆記的地點",
+    "alsoSetNotePlace": "同時設為筆記地點",
     "elevationProfile": "海拔剖面圖",
     "trackStats": "軌跡統計與圖表",
     "statMovingTime": "移動時間",
@@ -563,7 +616,7 @@
     "to": "目標語言",
     "saveAsNote": "存成新筆記",
     "needPair": "下載{{language}} · {{size}}",
-    "noModel": "目前還無法翻譯這種語言。",
+    "noModel": "不支援翻譯這種語言。",
     "nothing": "這則筆記沒有可翻譯的文字。",
     "turnOn": "開啟{{language}}",
     "failed": "無法翻譯這則筆記。請再試一次。",
@@ -662,6 +715,7 @@
     "dismissedToast": "已隱藏「{{source}}」與「{{target}}」之間的建議",
     "showMoreRows": "再顯示 {{count}} 筆",
     "townsLoadFailed": "無法載入離線城鎮清單。",
+    "placesMapFailed": "無法載入地圖。請檢查你的網路連線後再試一次。",
     "lockLayout": "鎖定版面配置",
     "unlockLayout": "解鎖版面配置",
     "layoutLocked": "已鎖定",
@@ -932,7 +986,7 @@
       "timelineResearch": "目標與研究",
       "timelinePrototype": "核心原型",
       "timelineBeta": "Beta 測試",
-      "timelineFeedback": "回饋與打磨",
+      "timelineFeedback": "回饋與微調",
       "timelineLaunch": "上線",
       "timelineRelease": "發布日",
       "timelineW1": "第 1 週",

@@ -1,0 +1,52 @@
+{
+  "filter": {
+    "status": "Statut",
+    "overdue": "En retard",
+    "codeBlocks": "Blocs de code",
+    "last7": "7 derniers jours",
+    "thisMonth": "Ce mois-ci",
+    "thisYear": "Cette année",
+    "since": "Depuis"
+  },
+  "editor": {
+    "titleNew": "Nouvelle vue intelligente",
+    "titleEdit": "Modifier la vue intelligente",
+    "opensIn": "S'ouvre dans",
+    "limit": "Tu peux conserver jusqu'à {{max}} vues intelligentes.",
+    "tooLong": "Cette vue intelligente est trop longue pour être enregistrée. Raccourcis son nom ou sa recherche."
+  },
+  "replace": {
+    "find": "Rechercher",
+    "scope": "Uniquement les notes correspondant à",
+    "scopeHint": "Inclut les notes archivées dans cet espace. Filtre avec tag:travail ou une autre recherche.",
+    "resultsHint": "Uniquement ces résultats. Affine-les avec un filtre comme tag:travail.",
+    "wholeWord": "Mot entier",
+    "regex": "Expression régulière",
+    "errorTooLong": "Limite le motif à {{max}} caractères.",
+    "errorInvalid": "Cette expression régulière n'est pas valide.",
+    "errorUnsafe": "Ce motif risque de prendre trop de temps. Évite les répétitions imbriquées et les références arrière.",
+    "errorSlow": "Cette recherche a pris trop de temps. Simplifie le motif ou réduis le nombre de notes.",
+    "matches": "Correspondances : {{n}}",
+    "notes": "Notes : {{n}}",
+    "capped": "Affichage des {{max}} premières correspondances. Affine ta recherche pour les remplacer.",
+    "leftAlone": "Ignorés : {{list}}",
+    "skipLocked": "{{n}} en lecture seule",
+    "skipGated": "{{n}} sous protection PIN",
+    "skipOther_one": "un autre élément",
+    "skipOther_other": "{{n}} autres éléments",
+    "skipTrashed": "{{n}} dans la corbeille",
+    "errorWorker": "Les expressions régulières ne sont pas disponibles. Essaie une recherche en texte brut.",
+    "errorWrite": "La modification n'a pas pu être vérifiée. Vérifie tes notes avant de réessayer.",
+    "omitted": "Ignorées en raison de la limite de taille d'une note ou d'une référence de pièce jointe : {{n}}",
+    "confirm_one": "Remplacer les correspondances sélectionnées dans une note ?",
+    "confirm_other": "Remplacer les correspondances sélectionnées dans {{formatted}} notes ?",
+    "confirmRemoval_one": "Le texte de remplacement est vide. Retirer le texte sélectionné d'une note ?",
+    "confirmRemoval_other": "Le texte de remplacement est vide. Retirer le texte sélectionné de {{formatted}} notes ?",
+    "replaced": "Notes modifiées : {{n}}",
+    "restored": "Notes restaurées : {{n}}",
+    "changedSince": "Modifiées depuis l'aperçu, laissées intactes : {{n}}",
+    "undoHint_one": "Tu peux annuler la dernière modification d'une note jusqu'au verrouillage de l'app.",
+    "undoHint_other": "Tu peux annuler les dernières modifications de {{formatted}} notes jusqu'au verrouillage de l'app.",
+    "undoUntilLock": "Tu peux annuler cette action jusqu'au verrouillage de l'app."
+  }
+}

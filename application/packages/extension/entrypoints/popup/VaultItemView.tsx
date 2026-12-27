@@ -5,15 +5,17 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { browser } from 'wxt/browser';
 import { generateTotpCode, parseTotpInput, totpSecondsRemaining } from '@notes/shared';
 import { identityAddressText, identityFullName } from '@web/identityBody';
+import { vendorWebHref } from '@web/customBody';
+import { singleLicenseKeyField } from '@web/customPresets';
 import { isImeComposing } from '@web/imeComposing';
 import { toLocalIso } from '@web/localDate';
 import { APP_KEYS, KEY_OS, matchesKey } from '@web/shortcutMatch';
 import { cardExpiryDayFromParts, vaultExpiryStatus } from '@web/vaultExpiry';
-import { ArrowCounterClockwise, ArrowSquareOut, Lock, NotePencil, PencilSimple, PushPin, Textbox, UserCircleDashed } from '@web/icons';
+import { ArrowSquareOut, Copy, Key, Lock, NotePencil, PencilSimple, PushPin, Textbox, UserCircleDashed } from '@web/icons';
 import { Button, IconButton } from '@web/ui/Button';
-import { Callout } from '@web/ui/feedback';
 import { Kbd } from '@web/ui/misc';
 import { HoverLabel } from '@web/HoverLabel';
 import { VaultFieldAction } from '@web/ui/VaultFieldAction';
@@ -22,11 +24,14 @@ import { displayHost } from '../../src/favicon';
 import { secure } from '../../src/fill/choose';
 import { APP_URL } from '../../src/config';
 import { isUnlocked, shortcutUrl } from '../../src/logins';
+import type { BackgroundMessage } from '../../src/messages';
+import { promptAllowed } from '../../src/notifyDecision';
+import { readPrefs } from '../../src/prefs';
 import { isPendingItem, type PendingSyncState } from '../../src/pending';
 import { VaultItemCustomFields, ViewRow, type VaultCopyEntry } from '../../src/popup/vaultItemCore';
 import { IdentityDetailFields } from '../../src/popup/vaultItemIdentityFields';
-import { CardDetailFields, LoginDetailFields, SshDetailFields } from '../../src/popup/vaultItemPrimaryFields';
-import { openUrl } from '../../src/popup/vaultShared';
+import { CardDetailFields, CustomDetailFields, LoginDetailFields, SshDetailFields } from '../../src/popup/vaultItemPrimaryFields';
+import { openUrl, SyncWait } from '../../src/popup/vaultShared';
 import { useNotify } from './Footer';
 import { useViewPrefs } from './SettingsView';
 import { SheetHeader } from './Sheet';
@@ -67,6 +72,17 @@ export function VaultItemView({
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [filling, setFilling] = useState(false);
   const [confirmMismatch, setConfirmMismatch] = useState(false);
+  const changeSite = entry.kind === 'login' && entry.password && !isPendingItem(entry.item)
+    ? entry.urls.find((url) => /^https:\/\//i.test(url)) : undefined;
+  const [allowedSite, setAllowedSite] = useState<string>();
+
+  useEffect(() => {
+    let current = true;
+    if (changeSite) void readPrefs().then((prefs) => {
+      if (current) setAllowedSite(prefs.askToUpdatePasswords && promptAllowed(prefs, changeSite, changeSite) ? changeSite : undefined);
+    });
+    return () => { current = false; };
+  }, [changeSite]);
 
   useEffect(() => setConfirmMismatch(false), [entry.item, domainMismatch]);
 
@@ -139,7 +155,11 @@ export function VaultItemView({
               ? [item.number ? 'cardNumber' : '', item.cvv ? 'cvv' : ''].filter(Boolean)
               : item.kind === 'identity'
                 ? [item.ssn ? 'ssn' : '', item.passportNumber ? 'passport' : ''].filter(Boolean)
-                : [];
+                : item.kind === 'custom'
+                  ? (item.fields ?? [])
+                    .map((f, idx) => ((f.type === 'hidden' || f.type === 'question') && f.value ? `field-${idx}` : ''))
+                    .filter(Boolean)
+                  : [];
           if (keys.length === 0) return prev;
           const allShown = keys.every((k) => prev[k]);
           const next = { ...prev };
@@ -199,6 +219,19 @@ export function VaultItemView({
           e.preventDefault();
           void cur.copyValue('address', addr, cur.t('vault.addressCopied'), false);
         }
+      } else if (item.kind === 'custom') {
+        const licenseKey = singleLicenseKeyField(item.preset, item.fields ?? []);
+        const href = item.website ? vendorWebHref(item.website) : null;
+        if (matchesKey(e, APP_KEYS.vaultCopySecret) && licenseKey) {
+          e.preventDefault();
+          void cur.copyValue('licenseKey', licenseKey.value, cur.t('vault.licenseKeyCopied'), true);
+        } else if (matchesKey(e, APP_KEYS.vaultCopyUrl) && item.website) {
+          e.preventDefault();
+          void cur.copyValue('website', item.website, cur.t('shell:vaultItem.copied'), false);
+        } else if (matchesKey(e, APP_KEYS.vaultOpenUrl) && href) {
+          e.preventDefault();
+          openUrl(href);
+        }
       }
     };
     const onKeyUp = (e: KeyboardEvent) => {
@@ -226,7 +259,10 @@ export function VaultItemView({
         ? entry.holder
         : entry.kind === 'identity'
           ? (identityFullName(entry) || entry.company || entry.email || t('shell:vaultItem.untitledIdentity'))
-          : '');
+          : entry.kind === 'custom'
+            ? t('shell:vaultItem.untitledCustom')
+            : '');
+  const singleLicenseKey = entry.kind === 'custom' ? singleLicenseKeyField(entry.preset, entry.fields ?? []) : null;
   const pending = isPendingItem(entry.item);
   const expiryDay = entry.kind === 'card'
     ? cardExpiryDayFromParts(entry.expMonth, entry.expYear)
@@ -268,27 +304,9 @@ export function VaultItemView({
 
       <div className="space-y-3 px-3 pt-3">
         {pendingState === 'waiting' ? (
-          <Callout
-            look="card"
-            tone="info"
-            title={t('vault.waitingForApp')}
-            action={
-              <>
-                <Button icon={<ArrowSquareOut aria-hidden="true" />} onClick={() => openUrl(pending ? APP_URL : shortcutUrl(entry.item))}>
-                  {t('manifest.commandOpen')}
-                </Button>
-                {onRefresh && (
-                  <Button icon={<ArrowCounterClockwise aria-hidden="true" />} disabled={pulling} onClick={onRefresh}>
-                    {t('common:updateToast.refresh')}
-                  </Button>
-                )}
-              </>
-            }
-          >
-            {t('vault.waitingForAppBody')}
-          </Callout>
+          <SyncWait url={pending ? APP_URL : shortcutUrl(entry.item)} pulling={pulling} onRefresh={onRefresh} />
         ) : (pending || pendingState === 'saving') && (
-          <Callout look="card" tone="info">{t('notice.vaultNextSync')}</Callout>
+          <p className="text-meta text-pn-muted" role="status">{t('notice.vaultNextSync')}</p>
         )}
         {canFill && onFill && (
           (entry.kind === 'login' && hasLoginFillValues(entry)) ||
@@ -331,6 +349,38 @@ export function VaultItemView({
               {fillKeys && !domainMismatch && <span className="ms-1"><Kbd>{fillKeys}</Kbd></span>}
             </Button>
           )
+        )}
+
+        {changeSite && changeSite === allowedSite && (
+          <div className="space-y-1">
+            <Button
+              icon={<ArrowSquareOut aria-hidden="true" />}
+              className="w-full justify-center"
+              disabled={filling}
+              onClick={async () => {
+                setFilling(true);
+                const started = await browser.runtime.sendMessage({
+                  type: 'startPasswordChange', item: entry.item, site: changeSite,
+                } satisfies BackgroundMessage).catch(() => false);
+                setFilling(false);
+                if (!started) notify({ tone: 'danger', title: t('notify.updateFailed') });
+              }}
+            >
+              {t('vault.changeOnSite', { site: displayHost(changeSite) })}
+            </Button>
+            <p className="text-meta text-pn-muted">{t('vault.changeHint')}</p>
+          </div>
+        )}
+        {singleLicenseKey && (
+          <Button
+            variant="primary"
+            icon={copiedKey === 'licenseKey' ? <Copy aria-hidden="true" /> : <Key aria-hidden="true" />}
+            onClick={() => void copyValue('licenseKey', singleLicenseKey.value, t('vault.licenseKeyCopied'), true)}
+            className="w-full justify-center"
+          >
+            <span>{t('common:customForm.copyLicenseKey')}</span>
+            <span className="ms-1"><Kbd>P</Kbd></span>
+          </Button>
         )}
 
         <div className="rounded-lg border border-divider bg-surface-2 divide-y divide-divider shadow-xs">
@@ -387,7 +437,16 @@ export function VaultItemView({
             copyValue={copyValue}
             isShownKey={isShownKey}
             toggleReveal={toggleReveal}
-          />
+          >
+            {entry.kind === 'custom' && (
+              <CustomDetailFields
+                entry={entry}
+                copiedKey={copiedKey}
+                copyValue={copyValue}
+                expiryStatus={expiryStatus}
+              />
+            )}
+          </VaultItemCustomFields>
 
           {/* The persona this login was made with, as the app's login view
               names it: its title with a lock when it is behind the app's PIN;
@@ -426,8 +485,8 @@ export function VaultItemView({
                 onClick={() => void copyValue('notes', entry.notes!, t('shell:vaultItem.copied'), true)}
               />
             </div>
-            <div className="mt-1.5 text-body text-pn whitespace-pre-wrap break-words" dir="auto">
-              {entry.notes}
+            <div className="mt-1.5 text-body text-pn whitespace-pre-wrap wrap-anywhere">
+              <bdi>{entry.notes}</bdi>
             </div>
           </div>
         )}

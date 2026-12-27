@@ -1,5 +1,6 @@
-import { useSyncExternalStore } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
 import { toLocalIso } from './intlFormat';
+import { isLocalIsoDay } from './notesViewUtils/journalDates';
 import { isDemoMode } from './demo';
 import { readJson, writeJson } from './localStore';
 import { dayNumber, lastOccurrence, nextOccurrence, occurrencesOf, shiftDay, type Alert, type Schedule } from './schedule';
@@ -37,6 +38,7 @@ export type ReminderItem = {
   /** A task list note's own schedule reminder, governed by the Tasks chip in
    *  Settings > Calendar > Show titles in reminders. */
   taskList?: boolean;
+  alarmRevision?: string;
 };
 
 /** One alert the device is to fire. `key` is stable: item, occurrence, offset. */
@@ -124,6 +126,25 @@ export function notificationId(key: string): number {
   return (h >>> 1) || 1;
 }
 
+// A second press overwrites the firing record. Only a trigger later than
+// the last delivery or press can be ruled out from legacy timestamps.
+function legacyMatches(original: number, delayed: number, last: number | undefined, alert: Alert): boolean {
+  const pressed = delayed - SNOOZE_MINUTES * 60_000;
+  if (!('before' in alert)) return original <= pressed;
+  return original <= (last ?? pressed);
+}
+
+function snoozeOrigins(snoozes: Readonly<Record<string, number>>) {
+  const origins = new Map<string, { occurrence: string; at: number }>();
+  for (const [key, at] of Object.entries(snoozes)) {
+    if (!key.startsWith('|')) continue;
+    const end = key.lastIndexOf('|');
+    if (end === key.length - 1) continue;
+    origins.set(key.slice(1, end), { occurrence: key.slice(end + 1), at });
+  }
+  return origins;
+}
+
 /**
  * The next alerts of every item, soonest first, `limit` at most. An alert in
  * the past never fires (no storm after a week offline), except one that came
@@ -134,53 +155,54 @@ export function planAlerts(items: readonly ReminderItem[], now: number, snoozes:
   const from = shiftDay(today, -28);
   const to = shiftDay(today, HORIZON_DAYS);
   const out: PlannedAlert[] = [];
-  const keys = new Set<string>();
+  let zone: string | undefined;
+  const origins = snoozeOrigins(snoozes);
   for (const item of items) {
     const s = item.schedule;
     if (!s.alerts?.length) continue;
-    let kept = 0;
-    const relativeAlerts = s.alerts.filter((a) => !('on' in a));
-    const fixedAlerts = s.alerts.filter((a): a is { on: string; at: string } => 'on' in a);
-    for (const alert of fixedAlerts) {
-      if (kept >= limit) break;
-      const key = alertKey(item.id, alert.on, alert);
-      const at = snoozes[key] ?? alertInstant(alert.on, s.time, alert);
-      if (at < now - GRACE_MS) continue;
-      keys.add(key);
-      const occurrence = fixedAlertOccurrence(s, alert.on);
-      const startsAt = localMoment(occurrence, s.time ?? '00:00').getTime();
-      out.push({ key, nid: notificationId(key), itemId: item.id, occurrence, at, startsAt });
-      kept++;
-    }
-    if (relativeAlerts.length === 0 || kept >= limit) continue;
-    const days = item.birthday ? birthdayDays(item.birthday, from, to) : occurrencesOf(s.day, s.repeat, from, to);
-    for (const day of days) {
-      const startsAt = localMoment(day, s.time ?? '00:00').getTime();
-      for (const alert of relativeAlerts) {
-        const key = alertKey(item.id, day, alert);
-        const at = snoozes[key] ?? alertInstant(day, s.time, alert);
-        if (at < now - GRACE_MS) continue;
-        keys.add(key);
-        out.push({ key, nid: notificationId(key), itemId: item.id, occurrence: day, at, startsAt });
-        kept++;
+    let days: string[] | undefined;
+    for (const alert of s.alerts) {
+      const fixed = 'on' in alert;
+      const candidates = fixed ? [alert.on] : (days ??= item.birthday
+        ? birthdayDays(item.birthday, from, to) : occurrencesOf(s.day, s.repeat, from, to));
+      // Each offset is chronological until a snooze delays one. Count only
+      // undelayed triggers against its window, then sort all offsets together.
+      let kept = 0;
+      for (const day of candidates) {
+        const original = alertInstant(day, s.time, alert);
+        let key = alertKey(item.id, day, alert);
+        if (item.alarmRevision) {
+          zone ??= Intl.DateTimeFormat().resolvedOptions().timeZone;
+          key += '|' + [item.alarmRevision, zone, original, s.day].join('/');
+        }
+        const delayed = snoozes[key];
+        const occurrence = fixed ? fixedAlertOccurrence(s, day) : day;
+        const source = origins.get(key);
+        if (fixed && delayed !== undefined && s.repeat?.skip?.length && !source) {
+          // Legacy fixed keys name the alert date, not the occurrence.
+          const nominal = fixedAlertOccurrence({ ...s, repeat: { ...s.repeat, skip: undefined } }, day);
+          if (s.repeat.skip.includes(nominal)) continue;
+        }
+        if (fixed && source && source.occurrence !== occurrence && source.at === original) continue;
+        const matches = delayed !== undefined && (source
+          ? source.at === original && source.occurrence === occurrence
+          : legacyMatches(original, delayed, snoozes['|' + key + '|'], alert));
+        const at = matches ? delayed : original;
+        if (at < now - GRACE_MS || (fixed && s.repeat?.skip?.includes(occurrence))) continue;
+        const startsAt = localMoment(occurrence, s.time ?? '00:00').getTime();
+        out.push({ key, nid: notificationId(key), itemId: item.id, occurrence, at, startsAt });
+        if (!matches && ++kept >= limit) break;
       }
-      // Enough alerts of one item: the plan only keeps the soonest.
-      if (kept >= limit) break;
     }
   }
-  // A snooze of an alert the plan no longer holds (its day passed) still fires.
-  for (const [key, at] of Object.entries(snoozes)) {
-    if (keys.has(key) || at < now - GRACE_MS) continue;
-    const [itemId = '', rawDay = '', kind = ''] = key.split('|');
-    const item = items.find((i) => i.id === itemId);
-    if (!item) continue;
-    const day = kind.startsWith('on@') ? fixedAlertOccurrence(item.schedule, rawDay) : rawDay;
-    // An occurrence the series took out (deleted, detached, or a medication
-    // dose already logged) never rings again, snoozed or not.
-    if (item.schedule.repeat?.skip?.includes(day)) continue;
-    out.push({ key, nid: notificationId(key), itemId, occurrence: day, at, startsAt: localMoment(day, item.schedule.time ?? '00:00').getTime() });
+  const plan = out.sort((a, b) => a.at - b.at || a.key.localeCompare(b.key)).slice(0, limit);
+  // A native request ID names exactly one entry, including on hash collision.
+  const used = new Set<number>();
+  for (const a of plan) {
+    while (used.has(a.nid)) a.nid = a.nid === 0x7fffffff ? 1 : a.nid + 1;
+    used.add(a.nid);
   }
-  return out.sort((a, b) => a.at - b.at || a.key.localeCompare(b.key)).slice(0, limit);
+  return plan;
 }
 
 /** The day the plan reaches, for "Reminders scheduled through …": the day of
@@ -213,77 +235,159 @@ export function vaultExpiryReminderText(
   const generic = { title: opts.genericTitle, body: when };
   if (!opts.titles || item.gated) return { plain: true, ...generic, locked: generic };
   const titled = { title: item.title || opts.untitled, body: when };
-  return { plain: false, ...titled, locked: titled };
+  return { plain: false, ...titled, locked: generic };
 }
 
 // ── Device state: snoozes and the unseen badge ─────────────────────────
 
 // The demo runs on the same origin as a real install, so it keeps its own keys.
+export const firedKey = () => (isDemoMode() ? 'privacynotes.demo.reminderFired' : 'privacynotes.reminderFired');
 const snoozeKey = () => (isDemoMode() ? 'privacynotes.demo.reminderSnoozes' : 'privacynotes.reminderSnoozes');
 const unseenKey = () => (isDemoMode() ? 'privacynotes.demo.calendarUnseenAlerts' : 'privacynotes.calendarUnseenAlerts');
 
-export function readSnoozes(now = Date.now()): Record<string, number> {
+function storedSnoozes(now: number): Record<string, number> {
   const all = readJson<Record<string, number>>(snoozeKey(), {});
   // A snooze that fired more than a day ago is spent.
-  return Object.fromEntries(Object.entries(all).filter(([, at]) => typeof at === 'number' && at > now - 86_400_000));
+  return Object.fromEntries(Object.entries(all).filter(([key, at]) => {
+    const until = key.startsWith('|') ? all[key.slice(1, key.lastIndexOf('|'))] : at;
+    return typeof at === 'number' && typeof until === 'number' && until > now - 86_400_000;
+  }));
+}
+
+export function readSnoozes(now = Date.now()): Record<string, number> {
+  const live = storedSnoozes(now);
+  // An empty occurrence holds a last delivery, never a persisted origin.
+  let fired: Record<string, number> | undefined;
+  for (const [key, at] of Object.entries(live)) {
+    if (key.startsWith('|') || !key.includes('|b')) continue;
+    fired ??= readJson<Record<string, number>>(firedKey(), {});
+    const when = fired[key];
+    if (typeof when === 'number' && when <= at - SNOOZE_MINUTES * 60_000) live['|' + key + '|'] = when;
+  }
+  return live;
 }
 
 /** Snooze one alert: it fires again ten minutes from now. */
-export function snooze(key: string, now = Date.now()): number {
+export function snooze(key: string, now = Date.now(), fired = now, occurrence = key.split('|')[1]): number {
   const at = now + SNOOZE_MINUTES * 60_000;
-  writeJson(snoozeKey(), { ...readSnoozes(now), [key]: at });
+  const all = storedSnoozes(now);
+  // Keep the numeric map and the notification key readable by older builds.
+  // An empty item id cannot name a second alarm. Repeated snoozes retain the first instant.
+  const origin = '|' + key + '|' + occurrence;
+  // A repeat press on an old plan tells us only the delayed time.
+  if (all[key] !== fired) {
+    for (const name of Object.keys(all)) if (name.startsWith('|' + key + '|')) delete all[name];
+    all[origin] = fired;
+  }
+  writeJson(snoozeKey(), { ...all, [key]: at });
   return at;
 }
 
-const unseenListeners = new Set<() => void>();
-type Unseen = { day: string; ids: string[] };
-
-function readUnseen(): Unseen {
-  const v = readJson<Unseen>(unseenKey(), { day: '', ids: [] });
-  // The next day clears it.
-  return v.day === toLocalIso(new Date()) && Array.isArray(v.ids) ? v : { day: '', ids: [] };
+export function pruneSnoozes(items: readonly ReminderItem[]) {
+  const stored = readSnoozes();
+  let changed = false;
+  for (const [key, at] of Object.entries(stored)) {
+    if (key.startsWith('|')) continue;
+    const id = key.split('|', 1)[0];
+    const item = items.find((i) => i.id === id);
+    // Test this alarm at its own minute, independent of the current device window.
+    if (item && planAlerts([item], at, stored).some((a) => a.key === key && a.at === at)) continue;
+    delete stored[key];
+    for (const origin of Object.keys(stored)) {
+      if (origin.startsWith('|' + key + '|')) delete stored[origin];
+    }
+    changed = true;
+  }
+  if (changed) writeJson(snoozeKey(), Object.fromEntries(Object.entries(stored).filter(([k]) => !k.endsWith('|'))));
 }
-let unseenCache = '';
-function unseenSnapshot(): string {
-  const v = readUnseen().ids.join(',');
-  if (v !== unseenCache) unseenCache = v;
+
+const unseenListeners = new Set<() => void>();
+type UnseenAlert = { id: string; occurrence?: string; taskAt?: number };
+type Unseen = { day: string; alerts?: UnseenAlert[]; ids?: string[] };
+
+function readUnseen(): UnseenAlert[] {
+  const v = readJson<Unseen | null>(unseenKey(), null);
+  if (v?.day !== toLocalIso(new Date())) return [];
+  if (Array.isArray(v.alerts)) return v.alerts.filter(a => typeof a?.id === 'string'
+    && (a.taskAt === undefined || Number.isFinite(a.taskAt))
+    && (a.occurrence === undefined || (typeof a.occurrence === 'string' && isLocalIsoDay(a.occurrence))));
+  // Older installations remember just the item, without a date for a repeat.
+  return Array.isArray(v.ids) ? v.ids.filter(id => typeof id === 'string').map(id => ({ id })) : [];
+}
+
+function writeUnseen(alerts: UnseenAlert[]) {
+  writeJson(unseenKey(), { day: toLocalIso(new Date()), alerts });
+  unseenListeners.forEach(l => l());
+}
+
+export function markUnseen(id: string, occurrence?: string, task?: Pick<PlannedAlert, 'key' | 'at'>) {
+  // A task can move within the same day. A snooze still belongs to its original minute.
+  let taskAt = task?.at;
+  if (task) {
+    const snoozes = readSnoozes();
+    if (snoozes[task.key] === task.at) taskAt = snoozeOrigins(snoozes).get(task.key)?.at ?? task.at;
+  }
+  const alerts = readUnseen();
+  const existing = alerts.find(a => a.id === id && (!occurrence || !a.occurrence || a.occurrence === occurrence));
+  if (!existing) alerts.push({ id, occurrence, taskAt });
+  else if ((!existing.occurrence && occurrence) || existing.taskAt !== taskAt) {
+    existing.occurrence ??= occurrence;
+    existing.taskAt = taskAt;
+  } else return;
+  writeUnseen(alerts);
+}
+
+export function markSeen(itemId: string) {
+  const alerts = readUnseen();
+  if (alerts.some(a => a.id === itemId)) writeUnseen(alerts.filter(a => a.id !== itemId));
+}
+
+export function markAllSeen() {
+  writeUnseen([]);
+}
+
+/** A skipped date leaves the series in the plan. The occurrence, not the day
+ * the alert rang, decides which mark survives a sync. */
+export function keepUnseen(items: ReadonlyMap<string, ReminderItem>) {
+  const alerts = readUnseen();
+  const kept = alerts.filter(({ id, occurrence, taskAt }) => {
+    const item = items.get(id);
+    if (!item) return false;
+    const { day, repeat, time } = item.schedule;
+    if (taskAt !== undefined && !item.schedule.alerts?.some(a => alertInstant(day, time, a) === taskAt)) return false;
+    if (!occurrence || item.birthday) return true;
+    return occurrencesOf(day, repeat, occurrence, occurrence).length > 0;
+  });
+  if (kept.length !== alerts.length) writeUnseen(kept);
+}
+
+function subscribeUnseen(listener: () => void) {
+  const changed = (e: StorageEvent) => { if (e.key === unseenKey() || !e.key) listener(); };
+  unseenListeners.add(listener);
+  window.addEventListener('storage', changed);
+  return () => {
+    unseenListeners.delete(listener);
+    window.removeEventListener('storage', changed);
+  };
+}
+
+let unseenCache: UnseenAlert[] = [];
+function unseenSnapshot() {
+  const next = readUnseen();
+  if (next.length !== unseenCache.length || next.some((a, i) =>
+    a.id !== unseenCache[i]?.id || a.occurrence !== unseenCache[i]?.occurrence || a.taskAt !== unseenCache[i]?.taskAt)) unseenCache = next;
   return unseenCache;
 }
 
-/** An alert fired for an item nobody has opened yet: the Calendar row takes the bell. */
-export function markUnseen(itemId: string) {
-  const v = readUnseen();
-  if (v.ids.includes(itemId)) return;
-  writeJson(unseenKey(), { day: toLocalIso(new Date()), ids: [...v.ids, itemId] });
-  unseenListeners.forEach((l) => l());
+export function useUnseenItems(items: ReadonlyMap<string, ReminderItem> | null) {
+  const unseen = useSyncExternalStore(subscribeUnseen, unseenSnapshot);
+  // A first read still in progress has no plan to prune against.
+  useEffect(() => {
+    if (items && unseen.length) keepUnseen(items);
+  }, [items, unseen]);
+  return unseen;
 }
 
-/** Opening the item clears its bell. */
-export function markSeen(itemId: string) {
-  const v = readUnseen();
-  if (!v.ids.includes(itemId)) return;
-  writeJson(unseenKey(), { day: v.day, ids: v.ids.filter((id) => id !== itemId) });
-  unseenListeners.forEach((l) => l());
-}
-
-/** Drop the bell of every item that can no longer ring here: deleted,
- *  trashed or archived (on this device or another), or its alert removed.
- *  Nobody can open such an item from the bell. `ids` are the items that can
- *  ring. */
-export function keepUnseen(ids: ReadonlySet<string>) {
-  const v = readUnseen();
-  const kept = v.ids.filter((id) => ids.has(id));
-  if (kept.length === v.ids.length) return;
-  writeJson(unseenKey(), { day: v.day, ids: kept });
-  unseenListeners.forEach((l) => l());
-}
-
-/** Whether a fired alert's item is still unopened today. */
 export function useUnseenAlerts(): boolean {
-  const ids = useSyncExternalStore(
-    (l) => { unseenListeners.add(l); return () => { unseenListeners.delete(l); }; },
-    unseenSnapshot,
-  );
-  return ids !== '';
+  return useSyncExternalStore(subscribeUnseen, unseenSnapshot).length > 0;
 }
-

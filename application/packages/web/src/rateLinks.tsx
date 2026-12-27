@@ -1,12 +1,71 @@
 import { useTranslation } from 'react-i18next';
 import type { ModalLink } from './LinksList';
 import { useCopyToClipboard } from './clipboard';
+import { detectPlatform, isNativeStoreBuild } from './devices';
 import { APEX_ORIGIN, APP_STORE_URL, PLAY_STORE_URL } from './hosts';
-import { activeLocale } from './i18n';
-import { META } from './marketingMeta';
 import { AppleLogo, ArrowsLeftRight, ChatsCircle, Export, GithubLogo, GooglePlayLogo, Heart, ShieldCheck, SquaresFour, Star } from './icons';
+import { openExternal } from './openExternal';
+import { RatingStar } from './RatingStar';
 import { Button, ButtonRow, SectionEyebrow } from './ui';
 import { useIsMobile } from './useIsMobile';
+
+type NativeStoreChannel = 'ios' | 'play';
+
+/**
+ * Which mobile store distributed this build, or null on web, desktop and the
+ * direct Android APK. Drives the store-first rating card and hides mobile
+ * store rows from the secondary list.
+ */
+export function nativeStoreChannel(): NativeStoreChannel | null {
+  const platform = detectPlatform();
+  if (platform === 'ios') return 'ios';
+  if (platform === 'android' && isNativeStoreBuild()) return 'play';
+  return null;
+}
+
+/** Direct store review destination for a native store build. */
+function storeReviewUrl(store: NativeStoreChannel): string {
+  return store === 'ios' ? `${APP_STORE_URL}?action=write-review` : PLAY_STORE_URL;
+}
+
+/**
+ * Primary rating card shown at the top of the Rate window and About > Rate or
+ * share tab on iOS App Store and Google Play builds. Uses `{ browser: true }`
+ * so iOS hands off directly to the App Store write-review sheet rather than
+ * trapping the listing inside SFSafariViewController.
+ */
+export function StoreRateHero({ onRated }: { onRated?: () => void } = {}) {
+  const { t } = useTranslation('landing');
+  const store = nativeStoreChannel();
+  if (!store) return null;
+
+  const isIos = store === 'ios';
+  const openStore = () => {
+    openExternal(storeReviewUrl(store), { browser: true });
+    onRated?.();
+  };
+
+  return (
+    <div className="mb-5 rounded-lg border border-divider bg-track/50 p-4 text-center">
+      <div className="mb-2 flex items-center justify-center gap-1" aria-hidden="true">
+        {[1, 2, 3, 4, 5].map((n) => (
+          <RatingStar key={n} size={20} />
+        ))}
+      </div>
+      <p className="mb-3 text-small text-pn-soft">
+        {t(isIos ? 'rate.descAppStore' : 'rate.descPlay')}
+      </p>
+      <Button
+        variant="primary"
+        icon={isIos ? <AppleLogo weight="fill" aria-hidden="true" /> : <GooglePlayLogo weight="fill" aria-hidden="true" />}
+        onClick={openStore}
+        className="w-full"
+      >
+        {t(isIos ? 'rate.ctaAppStore' : 'rate.ctaPlay')}
+      </Button>
+    </div>
+  );
+}
 
 /**
  * The review platforms where a public rating helps discovery.
@@ -17,8 +76,9 @@ import { useIsMobile } from './useIsMobile';
  */
 export function useRateLinks(): ModalLink[] {
   const { t } = useTranslation('landing');
+  const store = nativeStoreChannel();
 
-  return [
+  const all: ModalLink[] = [
     {
       href: 'https://alternativeto.net/software/privacynotes/about/',
       label: 'AlternativeTo.net',
@@ -41,6 +101,7 @@ export function useRateLinks(): ModalLink[] {
       desc: t('rate.descPlay'),
       rel: 'noopener noreferrer',
       icon: <GooglePlayLogo weight="fill" className="shrink-0" />,
+      openInBrowser: true,
     },
     {
       // `action=write-review` opens the review sheet straight away on iOS;
@@ -50,6 +111,7 @@ export function useRateLinks(): ModalLink[] {
       desc: t('rate.descAppStore'),
       rel: 'noopener noreferrer',
       icon: <AppleLogo weight="fill" className="shrink-0" />,
+      openInBrowser: true,
     },
     {
       href: 'https://privacytools.io/app/privacynotes',
@@ -73,6 +135,13 @@ export function useRateLinks(): ModalLink[] {
       icon: <Star weight="fill" className="shrink-0" />,
     },
   ];
+
+  // Store builds lead with StoreRateHero above, so drop both mobile store
+  // rows from the secondary grid (no duplicate, and no Google Play link on iOS).
+  if (store !== null) {
+    return all.filter((l) => l.href !== PLAY_STORE_URL && l.href !== `${APP_STORE_URL}?action=write-review`);
+  }
+  return all;
 }
 
 /**
@@ -90,7 +159,7 @@ export function RateOutro() {
       {t('rate.outro')}
       <Heart
         weight="fill"
-        className="ms-1.5 inline-block align-[-0.1em] text-red-500"
+        className="ms-1.5 inline-block align-[-0.1em] text-danger"
         aria-hidden="true"
       />
     </>
@@ -98,22 +167,20 @@ export function RateOutro() {
 }
 
 /**
- * "Tell a friend", above the rating cards on both surfaces: the homepage's
- * browser title in the app language and the site link, to copy or to hand to
- * the phone's share sheet. The title comes from `marketingMeta.ts`, so the
- * message is already in every language and never drifts from the homepage.
- * A phone with a share sheet gets Share and Copy (a canceled sheet stays
- * silent, any other failure copies instead); everywhere else one Copy
- * message. It ends with the heading of the rating cards that follow, so the
- * two surfaces stack the sections the same way. A share or a copy counts as
- * giving back, like opening a rating link (`onShared`).
+ * "Tell a friend", above the rating cards on both surfaces: a short share
+ * message in the app language (`rate.shareMessage`) and the site link, to copy
+ * or to hand to the phone's share sheet. A phone with a share sheet gets Share
+ * and Copy (a canceled sheet stays silent, any other failure copies instead);
+ * everywhere else one Copy message. It ends with the heading of the rating
+ * cards that follow, so the two surfaces stack the sections the same way. A
+ * share or a copy counts as giving back, like opening a rating link (`onShared`).
  */
-export function TellAFriend({ onShared }: { onShared?: () => void } = {}) {
+export function TellAFriend({ onShared, secondary = false }: { onShared?: () => void; secondary?: boolean } = {}) {
   const { t } = useTranslation('landing');
   // The phone test of the Burn after reading share (BurnShareModal).
   const canShare = useIsMobile() && typeof navigator.share === 'function';
   const { copy, copied } = useCopyToClipboard();
-  const line = (META[activeLocale()] ?? META.en!).title;
+  const line = t('rate.shareMessage');
   const copyMessage = () => {
     copy(`${line} ${APEX_ORIGIN}`, 'message');
     onShared?.();
@@ -130,6 +197,7 @@ export function TellAFriend({ onShared }: { onShared?: () => void } = {}) {
   }
 
   const copiedLabel = copied ? t('auth:createPhrase.copied') : undefined;
+  const actionVariant = secondary ? 'secondary' : 'primary';
   return (
     <>
       <SectionEyebrow icon={ChatsCircle} className="mb-2">{t('rate.shareHeading')}</SectionEyebrow>
@@ -140,18 +208,20 @@ export function TellAFriend({ onShared }: { onShared?: () => void } = {}) {
       <ButtonRow className="mt-2">
         {canShare ? (
           <>
-            <Button variant="primary" icon={<Export aria-hidden="true" />} onClick={() => void share()}>
+            <Button variant={actionVariant} icon={<Export aria-hidden="true" />} onClick={() => void share()}>
               {t('shell:noteOptionsMenu.share')}
             </Button>
             <Button action="copy" onClick={copyMessage}>{copiedLabel}</Button>
           </>
         ) : (
-          <Button action="copy" variant="primary" onClick={copyMessage}>
+          <Button action="copy" variant={actionVariant} onClick={copyMessage}>
             {copiedLabel ?? t('rate.copyMessage')}
           </Button>
         )}
       </ButtonRow>
-      <SectionEyebrow icon={Star} className="mt-5 mb-2">{t('rate.ratingsHeading')}</SectionEyebrow>
+      <SectionEyebrow icon={Star} className="mt-5 mb-2">
+        {t(secondary ? 'rate.moreRatingsHeading' : 'rate.ratingsHeading')}
+      </SectionEyebrow>
     </>
   );
 }

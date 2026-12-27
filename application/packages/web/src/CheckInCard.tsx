@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import { setCheckInCardShown } from './checkInCardSwitch';
 import { useSteppedWidth } from './useElementSize';
+import { proUnlocked } from './demo';
 import { useTranslation } from 'react-i18next';
 import type { LocalNote } from './db';
 import { closedMenuJustNow, type ContextMenuItem } from './ContextMenu';
@@ -20,9 +21,11 @@ import { MoodMark } from './moodMark';
 import { checkInEntry, checkInParts, checkInStreak, moodWord, setCheckInSkipped, useCheckInSkipped } from './checkIn';
 import { rainConfetti } from './confettiRain';
 import {
-  BOOKKEEPING_KEYS,
+  activeCustomTrackers,
+  isCheckInKey,
   hasLoggedTrackers,
   hasManualTrackers,
+  isLoggedValue,
   type FactorDef,
   type JournalTrackerData,
   type MedicationTemplate,
@@ -111,8 +114,7 @@ export function CheckInCard(p: Props) {
     setLocalDay(next);
     p.onDayChange?.(next);
   };
-  // `guided`: fresh check-in pass after picking a mood; `edit`: free-tap update
-  // mode (reopening later in the day, or editing synced/no-mood trackers).
+  // Keep a guided check-in open through its first save until the person finishes.
   const [flowMode, setFlowMode] = useState<'guided' | 'edit' | null>(null);
   // The tiles, reopened under the summary line with Change.
   const [scaleOpen, setScaleOpen] = useState(false);
@@ -229,7 +231,10 @@ export function CheckInCard(p: Props) {
 
   const entry = p.entryOn ? p.entryOn(day) : checkInEntry(p.notes, day);
   const guarded = !!entry && (p.isGated(entry) || entry.locked === 1);
-  const data = (entry && !guarded ? (entry.trackers as JournalTrackerData | undefined) : undefined) ?? {};
+  const moodEnabled = p.trackerSettings.activeBuiltins.includes('mood');
+  const data: JournalTrackerData = entry && !guarded ? { ...entry.trackers } : {};
+  // A previous mood stays on the journal, outside this card's edits and Start over.
+  if (!moodEnabled) delete data.mood;
   // While the medication card shows, the doses are that card's: a dose
   // logged there neither folds this card nor shows in its line, and Start
   // over leaves it.
@@ -244,7 +249,9 @@ export function CheckInCard(p: Props) {
   // The pass needs at least one tracker besides the mood (and the
   // medication, while its own card shows).
   const outOfPass: string[] = p.medicationCard ? ['mood', 'medication'] : ['mood'];
-  const hasPass = p.trackerSettings.activeBuiltins.some((id) => !outOfPass.includes(id));
+  const custom = proUnlocked(p.isPro) ? activeCustomTrackers(p.trackerSettings.customTrackers).filter(t => !t.stoppedAt) : [];
+  const hasPass = custom.length > 0 || p.trackerSettings.activeBuiltins.some((id) => !outOfPass.includes(id));
+  const setupOnly = !moodEnabled && !hasPass;
 
   const hasWrittenBody = Boolean(
     entry
@@ -273,7 +280,7 @@ export function CheckInCard(p: Props) {
     // Only a check-in of today earns the reward: a day logged after the
     // fact builds the run but never celebrates it. The reward folds the
     // card itself, once the confetti has fallen.
-    if (isToday && logged) {
+    if (isToday && manualLogged) {
       setCelebration((n) => n + 1);
       if (rootRef.current) rainConfetti(rootRef.current.getBoundingClientRect());
       return;
@@ -291,15 +298,14 @@ export function CheckInCard(p: Props) {
     // it back.
     const items: ContextMenuItem[] = [
       { label: t('checkIn.skipToday'), icon: <SkipForward />, onSelect: () => { fold(); setCheckInSkipped(true); setNotice('skipped'); } },
-      { label: t('checkIn.anotherDay'), icon: <CalendarPlus />, onSelect: () => setCalOpen(true) },
+      ...(!setupOnly ? [{ label: t('checkIn.anotherDay'), icon: <CalendarPlus />, onSelect: () => setCalOpen(true) }] : []),
       { label: t('checkIn.chooseTrackers'), icon: <SlidersHorizontal />, onSelect: () => p.onOpenTrackers('trackers') },
-      // Clears the mood and every tracker value of the day; the entry's text
-      // and its bookkeeping (the date) stay. The notice offers Undo, which writes them back.
-      ...(logged ? [{ label: t('checkIn.startOver'), icon: <ArrowCounterClockwise />, onSelect: () => {
+      // Undo must not write an old schedule or reflection over a later edit.
+      ...(logged && !setupOnly ? [{ label: t('checkIn.startOver'), icon: <ArrowCounterClockwise />, onSelect: () => {
         const keep = { ...own };
         const patch: JournalTrackerData = {};
         for (const key of Object.keys(own)) {
-          if (BOOKKEEPING_KEYS.has(key)) delete (keep as Record<string, unknown>)[key];
+          if (!isCheckInKey(key)) delete (keep as Record<string, unknown>)[key];
           else (patch as Record<string, unknown>)[key] = undefined;
         }
         cleared.current = { day, data: keep };
@@ -374,7 +380,7 @@ export function CheckInCard(p: Props) {
     </div>
   );
 
-  const scale = (
+  const scale = moodEnabled && (
     <MoodScale
       value={mood}
       onPick={(n) => void pick(n)}
@@ -420,10 +426,13 @@ export function CheckInCard(p: Props) {
     </span>
   );
 
-  // Folded: what was logged, on one line, with an explicit Update button so
-  // morning check-ins never read as finished or locked for the rest of the day.
-  // A tap anywhere on the summary also opens free-edit mode (even with no mood).
+  // An explicit Edit button keeps a morning check-in open to later changes.
   const parts = logged ? checkInParts(own, p.trackerSettings, p.factors) : [];
+  // Some answers, including custom trackers, have no short label for the folded card.
+  if (!moodEnabled && manualLogged && !parts.length && (
+    p.trackerSettings.activeBuiltins.some(id => isLoggedValue(own[id === 'medication' ? 'medications' : id]))
+    || custom.some(t => own.customTrackers?.some(c => c.trackerId === t.id))
+  )) parts.push(t('dashboard.w.checkIn.name'));
   if (flowMode === null && manualLogged && (mood !== null || parts.length > 0)) {
     return shell(
       <>
@@ -480,10 +489,20 @@ export function CheckInCard(p: Props) {
     );
   }
 
-  // At rest the scale is there to tap; when updating or in a pass, the link
-  // opens the day's married journal entry (saying "Open" once text exists).
-  const inPass = flowMode !== null && (mood !== null || flowMode === 'edit');
+  if (setupOnly) {
+    return shell(
+      <div className="flex items-center justify-between gap-2">
+        <Button icon={<SlidersHorizontal />} variant="secondary" onClick={() => p.onOpenTrackers('trackers')}>
+          {t('checkIn.chooseTrackers')}
+        </Button>
+        {gear}
+      </div>,
+      true,
+    );
+  }
+
   const isEdit = flowMode === 'edit';
+  const inPass = !moodEnabled || isEdit || (flowMode === 'guided' && mood !== null);
   const writeLink = inPass && (
     <button
       type="button"
@@ -519,7 +538,9 @@ export function CheckInCard(p: Props) {
   const promptLine = <span className="min-w-0 text-compact font-medium text-pn leading-snug">{prompt}</span>;
   const summary = inPass && (
     <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 min-h-8">
-      {mood !== null ? (
+      {!moodEnabled ? (
+        <span className="text-compact font-medium text-pn">{t('dashboard.w.checkIn.name')}</span>
+      ) : mood !== null ? (
         <div className="min-w-[7rem] flex-1 flex items-center gap-2">
           <button
             type="button"
@@ -555,7 +576,7 @@ export function CheckInCard(p: Props) {
         </div>
       )}
       <span className="ms-auto flex shrink-0 items-center gap-0.5">
-        {!isToday && dayControls}
+        {(!moodEnabled || !isToday) && dayControls}
         {gear}
       </span>
     </div>
@@ -623,11 +644,15 @@ export function CheckInCard(p: Props) {
         // While the success state shows, the pills are there to look at only.
         <div className="pt-2.5" inert={cheering || undefined}>
           <TrackerPills
-            key={`${day}:${flowMode}`}
+            key={`${day}:${isEdit ? 'edit' : 'guided'}`}
             variant="card"
             exclude={outOfPass}
             data={data}
-            onChange={(next) => void p.onSave(day, next)}
+            onChange={(next) => {
+              if (notice === 'cleared') setNotice(null);
+              if (!isEdit) setFlowMode('guided');
+              void p.onSave(day, next);
+            }}
             trackerSettings={p.trackerSettings}
             onSettingsChange={p.onTrackerSettingsChange}
             medications={p.medications}

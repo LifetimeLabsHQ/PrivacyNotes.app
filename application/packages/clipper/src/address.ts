@@ -6,7 +6,7 @@
  * a name up), and the extension's picture and linked-page downloads
  * (packages/extension/src/publicFetch.ts, which cannot). It imports nothing,
  * so the Worker bundles it without the clip engine. The desktop's
- * `clip_fetch` (clip_fetch.rs `is_blocked`) refuses the same ranges, but goes
+ * `is_blocked` in `clip_fetch.rs` refuses the same ranges, but goes
  * by the resolved address alone (no name list) and reads `::a.b.c.d` as the
  * IPv4 address inside, which this file refuses outright.
  */
@@ -59,7 +59,7 @@ export function parseIp(text: string): Ip | null {
   return { v: 6, parts: groups.map((g) => parseInt(g, 16)) };
 }
 
-/** The same ranges `clip_fetch` refuses (clip_fetch.rs `is_blocked`). */
+/** Matches the ranges in the desktop reader's `clip_fetch.rs`. */
 export function isBlockedIp(ip: Ip): boolean {
   if (ip.v === 4) {
     const [a, b, c] = ip.parts as [number, number, number, number];

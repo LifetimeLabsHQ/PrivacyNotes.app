@@ -2,8 +2,12 @@
  * The contract of the Import, Export and Backup window (`../ImportModal.tsx`):
  * its tabs, the phases an import or a restore goes through, and its props.
  */
+import type { importSession } from '../importSession';
+import type { SignInStamp } from '../../liveSignIn';
 import type { ComponentProps } from 'react';
-import type { ImporterEntry, ImporterId, ParsedImport, RestoreCounts } from '../types';
+import type { ImporterEntry, ImporterId, ImportedNote, ParsedImport, RestoreCounts } from '../types';
+import type { MergeRestoredSettings } from '../../notesView/useExports';
+import type { RestoreEffects } from './restoreEffects';
 import type { LocalNote } from '../../db';
 import type { FolderDef } from '../../folders';
 import type { SpaceId } from '../../spaces';
@@ -16,21 +20,32 @@ import type { WellnessExportTab } from '../../stats/WellnessExport';
 /** Every tab of the window; each Settings page shows its own subset. */
 export type ImportTab = 'import' | 'export' | 'wellness' | 'manual' | 'automatic' | 'restore';
 
+/** Post-import navigation target offered after a completed Proton Pass Custom import. */
+export type ImportResultTarget =
+  | { kind: 'item'; id: string }
+  | { kind: 'custom-category' };
+
 /** Where the window is: picking, reading a file, asking for the phrase of a
- *  backup from another vault, the check step, writing, or an error. */
+ *  backup from another vault, the check step, writing, completion, or an error.
+ *  A recovery preview carries the selected copies and their media map
+ *  together so confirmation uses the same set as the quota check. */
 export type Phase =
   | { kind: 'pick' }
   | { kind: 'parsing'; importer: ImporterEntry; status: string }
   | { kind: 'foreignPhrase'; importer: ImporterEntry; file: File; format: 'pnbackupz' | 'pnbackup' }
-  | { kind: 'preview'; importer: ImporterEntry; parsed: ParsedImport; file: { name: string; size: number } }
+  | { kind: 'preview'; importer: ImporterEntry; parsed: ParsedImport; file: { name: string; size: number }; alreadyImported?: number; newNotes?: ImportedNote[] }
+  | { kind: 'reviewSettings'; revision: number; effects: RestoreEffects; decide: (apply: boolean) => void }
   | { kind: 'settingsPreview'; parsed: ParsedSettingsBackup; file: { name: string; size: number } }
-  | { kind: 'applying'; importer: ImporterEntry }
-  | { kind: 'error'; importer: ImporterEntry; message: string; detail?: string };
+  | { kind: 'applying'; importer: ImporterEntry; status?: string }
+  | { kind: 'done'; importer: ImporterEntry; imported: number; skippedDuplicates: number; customIds: string[]; pubkey: string | null; notice?: string; warningOnly?: boolean }
+  | { kind: 'error'; importer: ImporterEntry; message: string; detail?: string; warning?: boolean };
 
 /** The props of `ImportModal`. */
 export type ImportModalProps = {
   onClose: () => void;
   onImported: (count: number, skippedDuplicates?: number, repaired?: RestoreCounts) => void;
+  /** Optional post-import navigation after a Proton Pass run creates Custom items. */
+  onOpenImportResult?: (target: ImportResultTarget) => void;
   /** Render inline as a settings pane (no overlay, no own header/escape). */
   embedded?: boolean;
   /** The tracker data for the Wellness tab; without it the tab is not shown. */
@@ -74,7 +89,7 @@ export type ImportModalProps = {
   onExportDrawings?: (ns: LocalNote[]) => void;
   /** Only the notes, as Markdown files in one .zip. */
   onExportNotesMdZip: (ns: LocalNote[]) => void;
-  onImportEncrypted: (file: File, foreignPhrase?: string) => Promise<RestoreCounts & { imported: number }>;
+  onImportEncrypted: (file: File, foreignPhrase?: string, session?: ReturnType<typeof importSession>) => Promise<RestoreCounts & { imported: number }>;
   onExportEncryptedZip: (ns: LocalNote[]) => void;
   onExportSettingsBackup?: () => Promise<boolean | void> | void;
   onRestoreSettingsBackup?: (parsed: ParsedSettingsBackup) => Promise<void> | void;
@@ -107,13 +122,10 @@ export type ImportModalProps = {
   onCreateImportFolder?: (name: string) => { id: string; created: boolean } | null;
   /** Give imported tags their colors (Google Keep's note colors): tag ->
    *  color key. The parent colors only a tag that has no color yet. */
-  onImportTagColors?: (colors: Map<string, string>) => void;
+  onImportTagColors?: (colors: Map<string, string>, since?: SignInStamp) => void;
   /** Our own full backup: merge the settings it carries, with each folder look
    *  and folder reference remapped from its saved folder id to the final one. */
-  onImportSettings?: (
-    settings: NonNullable<ParsedImport['settings']>,
-    savedToFinal: ReadonlyMap<string, string>,
-  ) => void;
+  onImportSettings?: MergeRestoredSettings;
   /** The subscribed calendars and their one writer, for the Webcal panel. */
   calendarFeeds?: FeedsControl;
 };

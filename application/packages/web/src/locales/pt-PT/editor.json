@@ -19,7 +19,7 @@
     "pickColor": "Escolher uma cor do texto",
     "table": "Tabela",
     "quote": "Citação",
-    "callout": "Aviso",
+    "callout": "Avisos e distintivos",
     "inlineCode": "Código inline",
     "strikethrough": "Rasurado",
     "codeBlock": "Bloco de código",
@@ -47,7 +47,9 @@
     "footnote": "Nota de rodapé",
     "spoiler": "Spoiler",
     "copyBox": "Caixa de cópia",
-    "customize": "Personalizar a barra de formatação"
+    "formatPainter": "Pincel de formatação",
+    "formatPainterLocked": "Pincel de formatação (fixo)",
+    "customize": "Personalizar barra"
   },
   "align": {
     "left": "Alinhar à esquerda",
@@ -72,10 +74,24 @@
   },
   "heading": {
     "normalText": "Texto normal",
-    "level": "Título {{level}}"
+    "level": "Título {{level}}",
+    "size": "Tamanho de H{{level}}",
+    "sizeScope": "Todos os H{{level}} desta nota"
+  },
+  "badge": {
+    "tab": "Distintivos",
+    "edit": "Editar distintivo",
+    "text": "Texto do distintivo",
+    "defaultIcon": "Ícone predefinido",
+    "remove": "Remover distintivo",
+    "noIcon": "Sem ícone",
+    "select": "Coloca o cursor no texto ou seleciona um rótulo com formatação uniforme."
   },
   "callout": {
+    "label": "Aviso",
+    "tab": "Avisos",
     "pickerLabel": "Inserir aviso",
+    "customIcon": "Ícone personalizado",
     "remove": "Remover aviso",
     "collapse": "Recolher aviso",
     "expand": "Expandir aviso",
@@ -145,7 +161,7 @@
     "addRowBelow": "Adicionar linha abaixo",
     "addColumnLeft": "Adicionar coluna à esquerda",
     "addColumnRight": "Adicionar coluna à direita",
-    "toggleHeaderRow": "Ativar ou desativar a linha de cabeçalho",
+    "toggleHeaderRow": "Alternar linha de cabeçalho",
     "equalColumnWidths": "Igualar colunas",
     "cellColor": "Cor da célula",
     "sortAscending": "Ordenar de A a Z",
@@ -159,8 +175,8 @@
     "formula": {
       "SUM": "Adicionar os valores",
       "PRODUCT": "Multiplicar os valores",
-      "AVG": "Valor médio dos valores",
-      "AVERAGE": "Valor médio dos valores",
+      "AVG": "Média dos valores",
+      "AVERAGE": "Média dos valores",
       "MEDIAN": "Valor do meio",
       "MIN": "O menor valor",
       "MAX": "O maior valor",
@@ -197,6 +213,46 @@
     "replacedCount_one": "{{count}} substituída",
     "replacedCount_other": "{{count}} substituídas"
   },
+  "vim": {
+    "settings": {
+      "title": "Teclas Vim na vista Markdown",
+      "configTitle": "Configuração Vim (vimrc)",
+      "tabIntro": "Edição modal centrada no teclado: navega, seleciona, edita e executa comandos sem tocar no rato. Novo no Vim? Carrega em <kbd>i</kbd> para escrever e em <kbd>Esc</kbd> para navegar.",
+      "toggleFrom": "Alternar a partir de:",
+      "doorNoteMenu": "... Menu da nota",
+      "doorFooter": "Rodapé Markdown",
+      "doorNinja": "Ninja ({{key}})",
+      "useExample": "Usar exemplo",
+      "proTeaser": "O modo Vim e um vimrc personalizado estão incluídos no Pro.",
+      "help": "Remover o mapeamento de uma tecla integrada desativa-a.",
+      "browserKeys": "Os navegadores reservam <kbd>Ctrl+W</kbd>, <kbd>Ctrl+N</kbd> e <kbd>Ctrl+T</kbd>.",
+      "vimrc": "vimrc",
+      "line": "Linha {{line}}: {{message}}",
+      "more": "Tab escreve quatro espaços (usa set noexpandtab para tabulações). :normal não consegue ler a área de transferência. xmap equivale a vmap: não existe modo de seleção. compatible, syntax e filetype não têm efeito.",
+      "refBasics": "Noções básicas (começa aqui)",
+      "refPower": "Atalhos avançados",
+      "ref": {
+        "insert": "Escrever texto (modo de inserção)",
+        "normal": "Voltar ao modo normal",
+        "move": "Mover o cursor",
+        "deleteUndo": "Eliminar linha / Anular / Refazer",
+        "saveClose": "Guardar nota / Fechar nota",
+        "textObjects": "Alterar palavra / eliminar aspas",
+        "visual": "Seleção visual / de linha / de bloco",
+        "macros": "Gravar e reproduzir macro",
+        "searchReplace": "Procurar / Substituir tudo",
+        "markdown": "Saltar títulos / Reformatar parágrafo",
+        "formatted": "Mudar para a vista formatada"
+      }
+    },
+    "door": {
+      "label": "Vim",
+      "on": "ATIVO",
+      "toggleOn": "Ativar teclas Vim",
+      "toggleOff": "Desativar teclas Vim",
+      "ninjaDetail": "Edição modal e vimrc na vista Markdown"
+    }
+  },
   "outline": {
     "show": "Mostrar estrutura",
     "showTitle": "Estrutura (Cmd/Ctrl+Shift+O)",
@@ -213,12 +269,12 @@
     "copyAsPlain": "Copiar como texto simples",
     "copyAsMarkdown": "Copiar como Markdown",
     "paste": "Colar",
-    "pasteAsPlain": "Colar como texto simples",
+    "pasteAsPlain": "Colar sem formatação",
     "pasteWithFormatting": "Colar com formatação",
     "searchWeb": "Procurar na web",
     "clearFormatting": "Limpar formatação",
-    "sortAsc": "Ordenar linhas de A a Z",
-    "sortDesc": "Ordenar linhas de Z a A"
+    "sortAsc": "Ordenar linhas A-Z",
+    "sortDesc": "Ordenar linhas Z-A"
   },
   "topRow": {
     "add": "Adicionar uma linha no topo"
@@ -286,7 +342,7 @@
     "filterHint": "Escreve para filtrar…",
     "basic": "Blocos básicos",
     "smartDate": "Data inteligente",
-    "askNinja": "Perguntar ao Ninja por “{{query}}”",
+    "askNinja": "Pedir “{{query}}” ao Ninja",
     "noMatches": "Nenhum bloco correspondente"
   },
   "copyBox": {
@@ -299,6 +355,9 @@
     "filter": "Filtrar por etiqueta"
   },
   "codeBlock": {
+    "diagramAlt": "Diagrama Mermaid",
+    "diagramFailed": "Não é possível pré-visualizar este diagrama. Verifica a sintaxe ou tenta um fluxograma, diagrama de sequência ou diagrama ER mais pequeno.",
+    "diagramUnavailable": "Não foi possível carregar a pré-visualização do Mermaid. Verifica a ligação e tenta novamente.",
     "copyFailed": "Falhou",
     "wrap": "Quebrar linhas longas",
     "showAll_one": "Mostrar {{count}} linha",
@@ -353,6 +412,7 @@
     "back": "Voltar ao texto",
     "unused": "Não usada no texto",
     "remove": "Remover nota",
+    "pasteTooLarge": "Texto da nota de rodapé demasiado grande para colar. Copia uma seleção mais pequena e tenta novamente.",
     "missing": "A nota não tem texto. Clica para o adicionar.",
     "ariaRef": "Nota {{n}}",
     "ariaSection": "Notas de rodapé"

@@ -1,44 +1,11 @@
-/**
- * The trash auto-purge ("Auto-delete after 30 days" in the Trash view).
- *
- * Each device purges its own copy, because the trashed flag and the day count
- * both live inside encrypted data. A purge tombstone is final on every device:
- * the tombstone push carries no stamp guard and a pulled tombstone overrides
- * any local edit. So the purge starts only on state that has pulled:
- *  - It waits for a sync pass in this app session that ran, finished its pull,
- *    and read the settings from the server in that same pass, so the settings
- *    cache has read the server's row in this pass. Before that, the local copy
- *    can still hold a note another device restored, and the cached day count
- *    can be a fresh device's default or an old value another device has changed.
- *    Once open, the gate stays open for the session: a session left open and
- *    offline later purges on the copy it last pulled.
- *  - It reads the rows inside the transaction that writes the tombstones.
- *  - It skips a row with an unpushed change: the pull never replaces a dirty
- *    row, so that copy is not what the server holds.
- * Demo mode has no sync, so its local state is the whole truth: there the
- * purge neither waits nor skips dirty rows.
- *
- * updatedAt is the age signal: every writer of trashed=1 stamps it at trash time,
- * or the next run purges it with no undo.
- * The other way round is safe and happens: a write that stamps a row already
- * in the trash restarts its countdown. A tag
- * rename or delete does that to the trashed notes carrying the tag, and a
- * folder delete to the trashed notes it moves out of the removed folders.
- *
- * updatedAt is written by whichever device trashed the note, on its clock, and
- * the cutoff is read on this device's clock, so one wrong clock emptied the
- * Trash on every device: a device 45 days fast purged a note trashed a minute
- * earlier, and a note trashed on a device 40 days slow was purged by the next
- * correct one (external report, 2026-10-24). So a row must also have sat in
- * this device's Trash for the day count, by this device's own clock, from the
- * first purge run that saw it there (`db.kv`, TRASH_SEEN_KEY). That clock is
- * the one reading the cutoff, so no other device's clock can shorten it. The
- * record keeps the row's stamp beside the time and starts the count again when
- * the stamp differs: a note restored and trashed again elsewhere while no
- * purge ran here is a new stay in the Trash, not the one this device saw. A
- * sign-out wipe deletes the record (notesRepo.ts clearLocalDatabase).
- */
+/** A synced purge is final. Wait for a clean pull with settings and skip
+ *  dirty rows so a stale copy cannot undo a restore. Every trash write
+ *  stamps updatedAt. Also time the stay
+ *  under that stamp locally so another device's clock cannot shorten it */
+import { hasLiveSignIn, signedOutSince, signInStamp } from './liveSignIn';
 import { db, type LocalNote } from './db';
+import { unopenedRowIds } from './unopenedRows';
+import { waitingCount } from './waitingVersions';
 import { healthDeleteTokensOf, nextStamp, rememberDeletedHealthSyncIds } from './notesRepo';
 
 const DAY_MS = 86_400_000;
@@ -49,7 +16,7 @@ const DAY_MS = 86_400_000;
  *  starts again. */
 const TRASH_SEEN_KEY = 'trashSeenAt';
 
-type Seen = { at: number; stamp: string };
+type Seen = { at: number; stamp: string; pendingNonce?: string };
 
 /** The rows a purge with this day count takes at `now`. `seenAt`, when given,
  *  also holds each row back until this device has seen it in the Trash for
@@ -77,8 +44,10 @@ function readSeenAt(raw: unknown): Record<string, Seen> {
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
     const out: Record<string, Seen> = {};
     for (const [id, entry] of Object.entries(parsed as Record<string, unknown>)) {
-      const { at, stamp } = (entry ?? {}) as { at?: unknown; stamp?: unknown };
-      if (typeof at === 'number' && Number.isFinite(at) && typeof stamp === 'string') out[id] = { at, stamp };
+      const { at, stamp, pendingNonce } = (entry ?? {}) as Partial<Seen>;
+      if (typeof at === 'number' && Number.isFinite(at) && typeof stamp === 'string') {
+        out[id] = { at, stamp, pendingNonce: typeof pendingNonce === 'string' ? pendingNonce : undefined };
+      }
     }
     return out;
   } catch {
@@ -101,16 +70,45 @@ export function trashPurgeMayRun(opened: boolean, demo: boolean): boolean {
   return opened || demo;
 }
 
-/**
- * Tombstone every expired trashed row, reading and writing in one
- * transaction. Returns the rows it tombstoned, for the blob GC.
- */
+// Keep the intent off the note. An older tab treats every dirty tombstone
+// as a manual delete, and a normal pull must still be able to apply a restore.
+export async function pendingTrashPurges(): Promise<{ notes: LocalNote[]; days: number } | null> {
+  const seen = readSeenAt((await db.kv.get(TRASH_SEEN_KEY))?.value);
+  const ids = Object.keys(seen).filter((id) => seen[id]!.pendingNonce);
+  if (!ids.length) return null;
+  const { loadLocalSettings } = await import('./userSettings');
+  const days = loadLocalSettings().autoDeleteTrashDays;
+  const rows = await db.notes.bulkGet(ids);
+  const unchanged = rows.filter((n): n is LocalNote => !!n && n.updatedAt === seen[n.id]?.stamp &&
+    n.syncedNonce === seen[n.id]?.pendingNonce);
+  const ages = Object.fromEntries(ids.map((id) => [id, seen[id]!.at]));
+  return { notes: selectExpiredTrash(unchanged, days, Date.now(), false, ages), days };
+}
+
+// Retire a confirmed batch together so idle pulls do not keep looking up
+// missing notes. A newer stay recorded by another tab still owns its clock.
+export async function forgetPurgedTrash(notes: LocalNote[]): Promise<void> {
+  await db.transaction('rw', db.kv, async () => {
+    const seen = readSeenAt((await db.kv.get(TRASH_SEEN_KEY))?.value);
+    for (const n of notes) {
+      if (seen[n.id]?.pendingNonce === n.syncedNonce) delete seen[n.id];
+    }
+    await db.kv.put({ key: TRASH_SEEN_KEY, value: JSON.stringify(seen) });
+  });
+}
+
+type PurgeRows = Array<{ id: string; body: string }>;
+
+/** A blocked check purges nothing. Notify the hook so it can retry on a later pull. */
 export async function purgeExpiredTrash(
   days: number,
   demo: boolean,
   now: number = Date.now(),
-): Promise<Array<{ id: string; body: string }>> {
+  onBlocked?: () => void,
+): Promise<PurgeRows> {
   if (!(days > 0)) return [];
+  const stamp = signInStamp();
+  const settings = demo ? null : await import('./userSettings');
   const purged = await db.transaction('rw', db.notes, db.kv, async () => {
     const trashed = await db.notes.where('trashed').equals(1).toArray();
     const before = readSeenAt((await db.kv.get(TRASH_SEEN_KEY))?.value);
@@ -123,21 +121,30 @@ export async function purgeExpiredTrash(
       seen[n.id] = was && was.stamp === n.updatedAt ? was : { at: now, stamp: n.updatedAt };
     }
     const seenAt = Object.fromEntries(Object.entries(seen).map(([id, e]) => [id, e.at]));
-    const expired = selectExpiredTrash(trashed, days, now, demo, seenAt);
+    if (settings && ((await unopenedRowIds()).length || await waitingCount() ||
+        settings.trashPolicyNonce(days) === undefined)) return null;
+    const expired = selectExpiredTrash(trashed, days, now, demo, seenAt).filter((n) => demo || !!n.syncedNonce);
     const healthTokens: string[] = [];
     for (const n of expired) {
-      healthTokens.push(...healthDeleteTokensOf(n));
-      if (demo && n.syncedNonce == null) {
-        await db.notes.delete(n.id);
-      } else {
-        await db.notes.update(n.id, { deleted: 1, updatedAt: nextStamp(n.updatedAt), dirty: 1 });
+      if (!demo) {
+        seen[n.id]!.pendingNonce = n.syncedNonce;
+        continue;
       }
       delete seen[n.id];
+      healthTokens.push(...healthDeleteTokensOf(n));
+      if (n.syncedNonce == null) await db.notes.delete(n.id);
+      else await db.notes.update(n.id, { deleted: 1, updatedAt: nextStamp(n.updatedAt), dirty: 1 });
     }
     if (healthTokens.length > 0) await rememberDeletedHealthSyncIds(healthTokens);
+    if (!demo && (!hasLiveSignIn() || signedOutSince(stamp))) return [];
     await db.kv.put({ key: TRASH_SEEN_KEY, value: JSON.stringify(seen) });
     return expired.map((n) => ({ id: n.id, body: n.body }));
   });
+  if (!purged) {
+    onBlocked?.();
+    return [];
+  }
+  if (!demo) return purged;
   // Parsed-doc cache rows are disposable, so they go outside the transaction.
   await db.editorDocCache.bulkDelete(purged.map((n) => n.id)).catch(() => { /* best-effort */ });
   return purged;

@@ -1,13 +1,20 @@
-import { useEffect, useMemo, useSyncExternalStore, type Dispatch, type SetStateAction } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore, type Dispatch, type SetStateAction } from 'react';
 import type { TFunction } from 'i18next';
 import type { LocalNote } from '../db';
-import { branchPathLabels, folderPathLabels, UNFILED_ID } from '../folders';
+import { type FolderDef, branchPathLabels, folderSearchPaths, folderPathLabels, UNFILED_ID } from '../folders';
+import { hasAdvancedQuerySyntax, positiveSearchText, requestSearchFuzzy, searchFuzzyModule, isSearchPending, searchQueryModule, useLazySearchVersion } from '../search/lazySearch';
+import type { FuzzyCorrection } from '../searchFuzzy';
+import { useMeaningMerge } from '../search/searchMode';
+import { useAttachmentMerge } from '../search/attachmentSearch';
+import { onSessionWipe } from '../localKey';
 import { setFolderGroupLabels } from '../folderNames';
 import { textTermsMatcher } from '../textMatch';
 import { noteSpace, type SpaceId } from '../spaces';
+import { isStandaloneType } from '../tasks/standaloneType';
 import { selectTaskNotes, type TaskItem } from '../tasks';
 import { VIEW_NOTE_TYPES, type CanvasFilter, type VaultFilter, type View } from '../views';
-import { loginsToRate, matchesVaultFilter, vaultKindCounts } from '../loginBody';
+import { createVaultLogins } from '../reusedLogins';
+import { matchesVaultFilter, vaultKindCounts } from '../loginBody';
 import { rateVaultLogins, subscribeWeakLogins, weakLoginsVersion } from '../passwordStrength';
 import type { FileItem } from '../FilesList';
 import { orderNotesForGroup, useToday } from '../ListGroupHeader';
@@ -21,7 +28,13 @@ import type { useNoteLists } from './useNoteLists';
 import type { useListScope } from './useListScope';
 import type { useTrackerFocusList } from './useTrackerFocusList';
 
-const GATED_FILTERS = new Set<VaultFilter>(['passkey', 'weak', 'leaked', 'reused', 'expired']);
+const GATED_FILTERS = new Set<VaultFilter>(['software-license', 'passkey', 'totp', 'oauth', 'weak', 'leaked', 'reused', 'expired', 'expiring', 'http', 'noCode']);
+/** No list: the pillars that draw their own surface, and a list that is not searched. */
+const NO_LIST: { notes: LocalNote[]; pool: readonly LocalNote[] } = { notes: [], pool: [] };
+const NO_FOLDERS: FolderDef[] = [];
+const NO_CORRECTIONS: readonly FuzzyCorrection[] = [];
+/** The pillars whose list the notes list draws, with its close-match line; the others draw their own. */
+const OWN_LISTS = new Set<View>(['bookmarks', 'contacts', 'calendar']);
 
 /**
  * The display list derivation for every pillar: counts, folder labels, filtered and grouped displayNotes,
@@ -71,14 +84,21 @@ export function useDisplayNotes(args: {
   // logins it lists (never one behind the PIN) in the background, and count
   // and filter again as each batch of ratings lands.
   const weakVersion = useSyncExternalStore(subscribeWeakLogins, weakLoginsVersion);
+  // Sign-out can leave this list mounted while the last writes finish.
+  const [session] = useState(() => new AbortController());
+  const vaultLogins = useMemo(() => createVaultLogins(listedNotes, gatedIdsKey, session.signal), [listedNotes, gatedIdsKey, session]);
   useEffect(() => {
-    if (view !== 'vault') return;
-    const shut = new Set(gatedIdsKey.split(' '));
-    rateVaultLogins(loginsToRate(listedNotes, (id) => shut.has(id)));
-  }, [view, listedNotes, gatedIdsKey]);
+    if (view !== 'vault' || session.signal.aborted) return;
+    const stop = rateVaultLogins(vaultLogins.read());
+    return () => {
+      stop();
+      vaultLogins.release();
+    };
+  }, [view, vaultLogins, session]);
 
   // The counts on the Vault's kind chips: the list the view filters, with
   // the same scope and Other toggles, before the kind.
+  const listToday = useToday();
   const vaultCounts = useMemo(() => {
     if (view !== 'vault') return null;
     void weakVersion; // the Weak passwords count reads ratings that land later
@@ -87,8 +107,8 @@ export function useDisplayNotes(args: {
     if (!listPrefs.showLocked) pool = pool.filter((n) => n.locked !== 1);
     if (!listPrefs.showProtected) pool = pool.filter((n) => n.pinProtected !== 1);
     const shut = new Set(gatedIdsKey.split(' '));
-    return vaultKindCounts(pool, (n) => shut.has(n.id));
-  }, [view, listedNotes, selectedTag, selectedFolder, inScope, listPrefs, gatedIdsKey, weakVersion]);
+    return vaultKindCounts(pool, (n) => shut.has(n.id), listToday);
+  }, [view, listedNotes, selectedTag, selectedFolder, inScope, listPrefs, gatedIdsKey, weakVersion, listToday]);
 
   const canvasCounts = useMemo((): Partial<Record<CanvasFilter, number>> | null => {
     if (view !== 'drawings') return null;
@@ -110,41 +130,52 @@ export function useDisplayNotes(args: {
   // its path below that folder instead, so two subfolders that share a name
   // read apart. Safe only because TagChips, inside the list panes, is the one
   // reader of `folderNames`.
+  const folders = session.signal.aborted ? NO_FOLDERS : userSettings.folders;
   const folderNames = useMemo(() => {
-    const names = new Map(userSettings.folders.map((f) => [f.id, f.name]));
+    const names = new Map(folders.map((f) => [f.id, f.name]));
     if (selectedFolder && selectedFolder !== UNFILED_ID && userSettings.includeSubfolders) {
-      for (const [id, path] of branchPathLabels(userSettings.folders, selectedFolder)) names.set(id, path);
+      for (const [id, path] of branchPathLabels(folders, selectedFolder)) names.set(id, path);
     }
     return names;
-  }, [userSettings.folders, selectedFolder, userSettings.includeSubfolders]);
+  }, [folders, selectedFolder, userSettings.includeSubfolders]);
   // Full parent paths for Group by Folder headers ("Prose / Arabic", "Short / Arabic")
   // so sibling subtrees sharing leaf names never render duplicate headers.
   const folderGroupLabels = useMemo(() => {
     const openBranch =
       selectedFolder && selectedFolder !== UNFILED_ID && userSettings.includeSubfolders ? selectedFolder : null;
-    const labels = folderPathLabels(userSettings.folders, openBranch);
+    const labels = folderPathLabels(folders, openBranch);
     if (openBranch) {
-      const root = userSettings.folders.find((f) => f.id === openBranch);
+      const root = folders.find((f) => f.id === openBranch);
       if (root) labels.set(root.id, root.name);
     }
     return labels;
-  }, [userSettings.folders, selectedFolder, userSettings.includeSubfolders]);
-  setFolderGroupLabels(folderGroupLabels);
-  const listToday = useToday();
+  }, [folders, selectedFolder, userSettings.includeSubfolders]);
+  useLayoutEffect(() => onSessionWipe(() => {
+    session.abort();
+    vaultLogins.release();
+    folderNames.clear();
+    folderGroupLabels.clear();
+  }), [session, vaultLogins, folderNames, folderGroupLabels]);
+  if (!session.signal.aborted) setFolderGroupLabels(folderGroupLabels);
+  // Each folder's whole path of names ("Work/Projects"), for the folder: filter.
+  const folderPaths = useMemo(
+    () => folderSearchPaths(folders),
+    [folders],
+  );
+  // Moves when the structured or close-match engine lands, so the memos that read one run again.
+  const lazySearchVersion = useLazySearchVersion();
 
-  const displayNotes = useMemo(() => {
-    // Tasks view is not a notes list - the middle column renders its
-    // own UI. Return an empty list so the auto-select effect below
-    // clears any stale selection.
-    if (view === 'tasks') return [];
-    if (view === 'files') return [];
-    // Home draws widgets, not a list.
-    if (view === 'dashboard') return [];
-    // The Markdown pillar reads from the user's disk, never from the encrypted
-    // store. Falling through would compute the whole Notes list for a pane that
-    // cannot display it, and worse, would put encrypted notes one wiring
-    // mistake away from a plaintext surface.
-    if (view === 'markdown') return [];
+  // Split scope filtering and unsearched sorting from `deferredSearch` so typing
+  // or clearing a search never re-filters 200k notes, rebuilds the 200k lookup map,
+  // or re-sorts the whole list. Only `home` with `archivedInAll` off widens its
+  // pool when a search starts.
+  const activeSearchQuery = deferredSearch.trim();
+  const activeSearchIndexVersion = activeSearchQuery ? searchIndexVersion : 0;
+  const activeLazySearchVersion = activeSearchQuery ? lazySearchVersion : 0;
+  const homeIncludesArchived = view === 'home' && (userSettings.archivedInAll || activeSearchQuery.length > 0);
+
+  const scopedList = useMemo((): LocalNote[] | null => {
+    if (view === 'tasks' || view === 'files' || view === 'dashboard' || view === 'markdown') return null;
     let list: LocalNote[];
     if (view === 'trash') {
       list = trashedNotes;
@@ -154,12 +185,11 @@ export function useDisplayNotes(args: {
       // filter itself (the Vault list would hide the vault), Trash is exempt so
       // nothing is marooned there, and Pinned answers to the pin, not to this.
       // A search of All also finds archived items; the All switch can let them in.
-      const pool = deferredSearch.trim() || userSettings.archivedInAll ? activeNotes : listedNotes;
+      const pool = homeIncludesArchived ? activeNotes : listedNotes;
       list = hiddenTypesInAll.size
         ? pool.filter((n) => !hiddenTypesInAll.has(n.type))
         : pool;
     } else if (view === 'archive') {
-      // Every type, pinned first through compareNotes like any list.
       list = archivedNotes;
     } else if (view === 'starred') {
       list = listedNotes.filter((n) => n.starred === 1);
@@ -167,9 +197,8 @@ export function useDisplayNotes(args: {
       list = listedNotes.filter((n) => n.type === 'journal');
     } else if (view === 'vault') {
       void weakVersion; // the Weak passwords filter reads ratings that land later
-      // The filters that read a body or a rating leave out what the PIN keeps.
       const shut = GATED_FILTERS.has(vaultFilter) ? new Set(gatedIdsKey.split(' ')) : null;
-      list = listedNotes.filter((n) => matchesVaultFilter(vaultFilter, n, shut?.has(n.id)));
+      list = listedNotes.filter((n) => matchesVaultFilter(vaultFilter, n, shut?.has(n.id), listToday));
     } else if (view === 'bookmarks') {
       list = listedNotes.filter((n) => n.type === 'link');
     } else if (view === 'contacts') {
@@ -183,43 +212,39 @@ export function useDisplayNotes(args: {
         return canvasItemKindOf(n) === canvasFilter;
       });
     } else if (view === 'calendar') {
-      // The agenda draws from the calendar index; this list holds the events
-      // for the footer and the keys.
       list = listedNotes.filter((n) => n.type === 'event');
     } else {
-      // Notes pillar - only plain notes (excludes journals, files, vault types).
       list = listedNotes.filter((n) => n.type === 'note');
     }
-    // Tag + folder scope. Both apply in every view, and to each other.
     if (selectedTag || selectedFolder) list = list.filter(inScope);
     if (listFocus && focusEngine) list = list.filter((n) => focusEngine.matches(n, listFocus));
     if (!focusShowsCheckIns && healthOnlyIds.size > 0 && view !== 'trash') {
       list = list.filter((n) => !healthOnlyIds.has(n.id));
     }
     if (hideCheckIns) list = list.filter((n) => !checkInIds.has(n.id));
-    // Hide locked / protected notes per the user's "Other" toggles.
-    // Trash bypasses both filters so nothing gets marooned there.
     if (view !== 'trash') {
       if (!listPrefs.showLocked) list = list.filter((n) => n.locked !== 1);
       if (!listPrefs.showProtected) list = list.filter((n) => n.pinProtected !== 1);
     }
-    if (deferredSearch.trim()) {
-      // When the user is actively searching, prioritise relevance:
-      // shared list search replays MiniSearch hits first, followed by
-      // substring (`notesHolding`) and dated hits in list sort order, then
-      // narrows multi-term queries to exact phrase matches.
-      const shut = new Set(gatedIdsKey.split(' '));
-      const isGated = (n: LocalNote) => shut.has(n.id);
-      const dated = itemsDatedAs(deferredSearch, list, isGated);
-      return filterNotesByListSearch(deferredSearch, list, {
-        dated,
-        isGated,
-        compareFallback: (a, b) => compareNotes(a, b, listPrefs, view === 'journal', isGated),
-      });
+    return list;
+  }, [view, trashedNotes, homeIncludesArchived, activeNotes, listedNotes, hiddenTypesInAll, archivedNotes, weakVersion, vaultFilter, listToday, gatedIdsKey, canvasFilter, selectedTag, selectedFolder, inScope, listFocus, focusEngine, focusShowsCheckIns, healthOnlyIds, hideCheckIns, checkInIds, listPrefs.showLocked, listPrefs.showProtected]);
+
+  // Cached O(1) lookup map for active searches, rebuilt only when the scoped pool changes.
+  const hasActiveSearch = activeSearchQuery.length > 0;
+  const scopedById = useMemo(() => {
+    if (!scopedList || !hasActiveSearch) return null;
+    const map = new Map<string, LocalNote>();
+    for (let i = 0; i < scopedList.length; i++) {
+      const n = scopedList[i]!;
+      map.set(n.id, n);
     }
-    // No search active - apply the user's sort pref, then order into the active
-    // Group by buckets while keeping that sort intact inside each bucket.
-    const sorted = list.slice();
+    return map;
+  }, [scopedList, hasActiveSearch]);
+
+  // Cached sorted+grouped browse order: kept intact across search typing and clearing.
+  const unsearchedNotes = useMemo((): LocalNote[] => {
+    if (!scopedList) return NO_LIST.notes;
+    const sorted = scopedList.slice();
     const shut = new Set(gatedIdsKey.split(' '));
     sorted.sort((a, b) => compareNotes(a, b, listPrefs, view === 'journal', (n) => shut.has(n.id)));
     return orderNotesForGroup(sorted, {
@@ -230,10 +255,70 @@ export function useDisplayNotes(args: {
       viewOrder: userSettings.viewOrder,
       folderNames: folderGroupLabels,
     });
-  // searchIndexVersion: searchNotes reads a module-level index that
-  // updates AFTER the render a state change triggers - the version bump
-  // is what re-runs this memo against the fresh index.
-  }, [activeNotes, listedNotes, archivedNotes, userSettings.archivedInAll, userSettings.viewOrder, trashedNotes, deferredSearch, inScope, selectedTag, selectedFolder, view, listPrefs, vaultFilter, canvasFilter, hiddenTypesInAll, searchIndexVersion, gatedIdsKey, hideCheckIns, checkInIds, healthOnlyIds, focusShowsCheckIns, listFocus, focusEngine, folderGroupLabels, listToday, weakVersion]);
+  }, [scopedList, gatedIdsKey, listPrefs, view, listToday, userSettings.viewOrder, folderGroupLabels]);
+
+  // The list the view shows, and while searched, the scoped pool the search read.
+  const listed = useMemo((): { notes: LocalNote[]; pool: readonly LocalNote[] } => {
+    void listToday;
+    void activeLazySearchVersion;
+    void activeSearchIndexVersion;
+    if (!scopedList) return NO_LIST;
+    const list = scopedList;
+    if (activeSearchQuery) {
+      const shut = new Set(gatedIdsKey.split(' '));
+      const isGated = (n: LocalNote) => shut.has(n.id);
+      const dated = itemsDatedAs(deferredSearch, list, isGated);
+      const notes = filterNotesByListSearch(deferredSearch, list, {
+        dated,
+        isGated,
+        compareFallback: (a, b) => compareNotes(a, b, listPrefs, view === 'journal', isGated),
+        allowAdvanced: true,
+        folderPaths,
+        byId: scopedById ?? undefined,
+      });
+      return { notes, pool: list };
+    }
+    return { notes: unsearchedNotes, pool: NO_LIST.pool };
+  }, [listToday, activeLazySearchVersion, activeSearchIndexVersion, scopedList, activeSearchQuery, deferredSearch, gatedIdsKey, listPrefs, view, folderPaths, scopedById, unsearchedNotes]);
+  const exact = useAttachmentMerge(
+    deferredSearch, listed.pool, listed.notes, liveNotes, gatedIdsKey, folderPaths, settingsBag.protectedViews, !OWN_LISTS.has(view),
+  );
+  // A search that found nothing as typed tries close matches: the close-match
+  // engine loads then, reads only the scoped pool the search read, and its
+  // answer is worked out again from the current inputs whenever it lands.
+  const structured = hasAdvancedQuerySyntax(deferredSearch);
+  const fuzzyWanted = exact.length === 0 && listed.pool.length > 0 && !OWN_LISTS.has(view)
+    && deferredSearch.length >= 5 && (!structured || !!searchQueryModule());
+  const searchPending = search !== deferredSearch || isSearchPending(deferredSearch, fuzzyWanted);
+  useEffect(() => {
+    if (fuzzyWanted) requestSearchFuzzy();
+  }, [fuzzyWanted]);
+  const fuzzyHits = useMemo(() => {
+    void listToday;
+    void lazySearchVersion;
+    const engine = fuzzyWanted ? searchFuzzyModule() : null;
+    if (!engine) return null;
+    const shut = new Set(gatedIdsKey.split(' '));
+    const isGated = (n: LocalNote) => shut.has(n.id);
+    return engine.recoverFuzzy(deferredSearch, listed.pool, {
+      isGated,
+      folderPaths,
+      compareFallback: (a, b) => compareNotes(a, b, listPrefs, view === 'journal', isGated),
+    });
+  }, [listToday, fuzzyWanted, lazySearchVersion, deferredSearch, listed.pool, gatedIdsKey, folderPaths, listPrefs, view]);
+  // Smart search: the notes found by meaning merge after the word matches,
+  // from the same pool and never a gated note (search/searchMode.ts).
+  const displayNotes = useMeaningMerge(
+    deferredSearch, listed.pool, fuzzyHits ? fuzzyHits.notes : exact, liveNotes, gatedIdsKey, folderPaths, !OWN_LISTS.has(view), listToday,
+  );
+  const fuzzyCorrections = fuzzyHits ? fuzzyHits.corrections : NO_CORRECTIONS;
+  // The words the rows mark: the query's own, or the words it was read as.
+  const words = fuzzyHits?.query ?? deferredSearch;
+  const searchHighlight = useMemo(() => {
+    void activeLazySearchVersion;
+    if (!hasAdvancedQuerySyntax(words)) return { query: words.trim() };
+    return { query: positiveSearchText(words), title: positiveSearchText(words, 'title'), tag: positiveSearchText(words, 'tag') };
+  }, [words, activeLazySearchVersion]);
   // How many items this view would show in the other space, so an empty list
   // says where they are: a user took items in the other space for lost data.
   // Only while the list is empty. A folder belongs to one space, and a search
@@ -310,15 +395,22 @@ export function useDisplayNotes(args: {
   // renders from. It feeds displayNotesRef, so anything this list and the
   // rendered one disagree on - a filter, the folder scope, the order -
   // lets multi-select address rows the user cannot see.
+  const opened = view === 'tasks' && shell.selectedId
+    ? settingsBag.notes.find(n => n.id === shell.selectedId) : undefined;
+  const taskBrowser = view === 'tasks' && (opened ? !isStandaloneType(opened.type) : shell.taskSources);
   const taskContainingNotes = useMemo(
-    () => selectTaskNotes(scopedActiveNotes, scopedAllTasks, deferredSearch, listPrefs, isNoteLocked, userSettings.tasksShowDone),
+    () =>
+      taskBrowser
+        ? selectTaskNotes(scopedActiveNotes, scopedAllTasks, deferredSearch, listPrefs, isNoteLocked, userSettings.tasksShowDone, true)
+        : NO_LIST.notes,
     // gatedIdsKey: the lock predicate is a fresh function each render, and
     // this is the value that changes when its answer does.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [scopedActiveNotes, scopedAllTasks, deferredSearch, listPrefs, gatedIdsKey, userSettings.tasksShowDone, userSettings.viewOrder, folderGroupLabels, listToday]
+    [taskBrowser, scopedActiveNotes, scopedAllTasks, deferredSearch, listPrefs, gatedIdsKey, userSettings.tasksShowDone, userSettings.viewOrder, folderGroupLabels, listToday]
   );
+  const reusedLogins = vaultLogins.matches;
   return {
-    hiddenInAllCount, vaultCounts, canvasCounts, folderNames, folderGroupLabels, displayNotes, otherSpaceLine, scopedAllTasks,
-    scopedActiveNotes, markdownBridge, scopedFileItems, taskContainingNotes,
+    reusedLogins, hiddenInAllCount, vaultCounts, canvasCounts, folderNames, folderGroupLabels, displayNotes, otherSpaceLine, scopedAllTasks,
+    scopedActiveNotes, markdownBridge, scopedFileItems, taskContainingNotes, taskBrowser, fuzzyCorrections, searchHighlight, searchPending,
   };
 }

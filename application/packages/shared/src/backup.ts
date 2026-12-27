@@ -58,6 +58,8 @@ export interface BackupPayload {
   /** User-uploaded custom icons, the `customIcons` settings map. Optional in
    *  the same way; the restore validates it with validateCustomIcons(). */
   customIcons?: unknown;
+  /** Artwork keyed by custom theme id, independent of folder and tag icons. */
+  themeIcons?: unknown;
   /** The person's own factor names, the `factors` settings list. Optional in
    *  the same way; the restore reads it with readFactors(). */
   factors?: unknown;
@@ -84,6 +86,7 @@ export function buildBackupPayload(
   customHabits: unknown[] = [],
   customIcons: Record<string, unknown> = {},
   spaceSlots: Record<string, unknown> = {},
+  themeIcons: Record<string, unknown> = {},
 ): BackupPayload {
   return {
     version: BACKUP_VERSION,
@@ -109,6 +112,7 @@ export function buildBackupPayload(
     ...(Object.keys(itemStyles).length > 0 ? { itemStyles } : {}),
     ...(Object.keys(customThemes).length > 0 ? { customThemes } : {}),
     ...(Object.keys(customIcons).length > 0 ? { customIcons } : {}),
+    ...(Object.keys(themeIcons).length > 0 ? { themeIcons } : {}),
     ...(factors.length > 0 ? { factors } : {}),
     ...(customHabits.length > 0 ? { customHabits } : {}),
     ...(Object.keys(spaceSlots).length > 0 ? { spaceSlots } : {}),

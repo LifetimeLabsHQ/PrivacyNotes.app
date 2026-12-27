@@ -19,7 +19,7 @@
     "pickColor": "選擇文字顏色",
     "table": "表格",
     "quote": "引言",
-    "callout": "標註",
+    "callout": "標註與徽章",
     "inlineCode": "行內程式碼",
     "strikethrough": "刪除線",
     "codeBlock": "程式碼區塊",
@@ -47,6 +47,8 @@
     "footnote": "註腳",
     "spoiler": "防雷文字",
     "copyBox": "複製框",
+    "formatPainter": "複製格式",
+    "formatPainterLocked": "複製格式（已鎖定）",
     "customize": "自訂工具列"
   },
   "align": {
@@ -72,10 +74,24 @@
   },
   "heading": {
     "normalText": "一般文字",
-    "level": "標題 {{level}}"
+    "level": "標題 {{level}}",
+    "size": "H{{level}} 大小",
+    "sizeScope": "這篇筆記的所有 H{{level}} 標題"
+  },
+  "badge": {
+    "tab": "徽章",
+    "edit": "編輯徽章",
+    "text": "徽章文字",
+    "defaultIcon": "預設圖示",
+    "remove": "移除徽章",
+    "noIcon": "無圖示",
+    "select": "將游標放在文字中，或選取格式一致的標籤文字。"
   },
   "callout": {
+    "label": "標註",
+    "tab": "標註",
     "pickerLabel": "插入標註",
+    "customIcon": "自訂圖示",
     "remove": "移除標註",
     "collapse": "收合標註",
     "expand": "展開標註",
@@ -196,6 +212,46 @@
     "hideReplace": "隱藏取代",
     "replacedCount_other": "已取代 {{count}} 項"
   },
+  "vim": {
+    "settings": {
+      "title": "Markdown 檢視中的 Vim 按鍵",
+      "configTitle": "Vim 設定（vimrc）",
+      "tabIntro": "以鍵盤為主的模式編輯：不用碰滑鼠即可移動、選取、編輯與執行指令。剛接觸 Vim 嗎？按 <kbd>i</kbd> 開始輸入，按 <kbd>Esc</kbd> 切換回移動模式。",
+      "toggleFrom": "可從這裡切換：",
+      "doorNoteMenu": "... 筆記選單",
+      "doorFooter": "Markdown 頁尾",
+      "doorNinja": "Ninja（{{key}}）",
+      "useExample": "使用範例",
+      "proTeaser": "Vim 模式與自訂 vimrc 包含在 Pro 中。",
+      "help": "取消對應內建按鍵就會將它停用。",
+      "browserKeys": "瀏覽器會保留 <kbd>Ctrl+W</kbd>、<kbd>Ctrl+N</kbd> 與 <kbd>Ctrl+T</kbd>。",
+      "vimrc": "vimrc",
+      "line": "第 {{line}} 行：{{message}}",
+      "more": "Tab 會輸入四個空格（要改用 Tab 字元請用 set noexpandtab）。:normal 無法讀取剪貼簿。xmap 等同於 vmap，沒有選取模式。compatible、syntax 與 filetype 不會產生作用。",
+      "refBasics": "基礎操作（從這裡開始）",
+      "refPower": "進階操作",
+      "ref": {
+        "insert": "輸入文字（插入模式）",
+        "normal": "回到一般模式",
+        "move": "移動游標",
+        "deleteUndo": "刪除行／復原／重做",
+        "saveClose": "儲存筆記／關閉筆記",
+        "textObjects": "修改單字／刪除引號內容",
+        "visual": "視覺／整行／區塊選取",
+        "macros": "錄製與重播巨集",
+        "searchReplace": "搜尋／全部取代",
+        "markdown": "跳至標題／重排段落",
+        "formatted": "切換至排版檢視"
+      }
+    },
+    "door": {
+      "label": "Vim",
+      "on": "開啟",
+      "toggleOn": "開啟 Vim 按鍵",
+      "toggleOff": "關閉 Vim 按鍵",
+      "ninjaDetail": "Markdown 檢視中的模式編輯與 vimrc"
+    }
+  },
   "outline": {
     "show": "顯示大綱",
     "showTitle": "大綱（Cmd/Ctrl+Shift+O）",
@@ -291,6 +347,9 @@
     "filter": "依標籤篩選"
   },
   "codeBlock": {
+    "diagramAlt": "Mermaid 圖表",
+    "diagramFailed": "無法預覽這張圖表。請檢查語法，或改用較小的流程圖、循序圖或實體關聯圖。",
+    "diagramUnavailable": "無法載入 Mermaid 預覽。請檢查網路連線後再試一次。",
     "copyFailed": "失敗",
     "wrap": "長行自動換行",
     "showAll_other": "顯示全部 {{count}} 行",
@@ -343,6 +402,7 @@
     "back": "回到正文",
     "unused": "正文中未使用",
     "remove": "移除註腳",
+    "pasteTooLarge": "要貼上的註腳文字過長。請複製較小範圍的內容後再試一次。",
     "missing": "這個註腳沒有內容。按一下即可新增。",
     "ariaRef": "註腳 {{n}}",
     "ariaSection": "註腳"

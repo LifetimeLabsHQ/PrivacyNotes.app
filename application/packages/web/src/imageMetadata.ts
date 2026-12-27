@@ -470,7 +470,7 @@ function pngChunk(type: string, data: Uint8Array): Uint8Array {
 
 let crcTable: Uint32Array | null = null;
 
-function crc32(bytes: Uint8Array): number {
+export function crc32(bytes: Uint8Array, previous = 0): number {
   if (!crcTable) {
     crcTable = new Uint32Array(256);
     for (let n = 0; n < 256; n++) {
@@ -479,7 +479,7 @@ function crc32(bytes: Uint8Array): number {
       crcTable[n] = c;
     }
   }
-  let crc = 0xffffffff;
+  let crc = previous ^ 0xffffffff;
   for (let i = 0; i < bytes.length; i++) {
     crc = crcTable[(crc ^ bytes[i]!) & 0xff]! ^ (crc >>> 8);
   }
@@ -579,7 +579,7 @@ function locateOrientation(tiff: Uint8Array): { offset: number; le: boolean } | 
   return null;
 }
 
-function readOrientation(tiff: Uint8Array): number | null {
+export function readOrientation(tiff: Uint8Array): number | null {
   const found = locateOrientation(tiff);
   return found ? readTiff16(tiff, found.offset, found.le) : null;
 }

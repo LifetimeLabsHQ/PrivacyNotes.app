@@ -1,0 +1,91 @@
+{
+  "write": {
+    "saved": "Salvo.",
+    "autosaved": "Já salvo automaticamente.",
+    "changedOnDisk": "Não salvo: o arquivo mudou no disco.",
+    "failed": "Não salvo. Seu texto continua aqui."
+  },
+  "clipboard": {
+    "readFailed": "O Vim não conseguiu ler a área de transferência. Cole como de costume.",
+    "reading": "O Vim está aguardando para ler a área de transferência. Esc cancela.",
+    "pasteDropped": "A área de transferência não foi colada: o texto de destino mudou nesse meio tempo.",
+    "writeFailed": "O Vim não conseguiu gravar na área de transferência. O texto continua no registrador.",
+    "inNormal": "O Vim não lê a área de transferência em :normal."
+  },
+  "map": {
+    "invalid": "Mapeamento inválido: {{input}}",
+    "none": "Mapeamento inexistente: {{input}}",
+    "empty": "Nenhum mapeamento encontrado",
+    "noKey": "Não adicionado, nenhuma tecla aqui envia {{input}}"
+  },
+  "unsupported": "Não suportado: {{input}}",
+  "noFormatted": "Não há visualização formatada aqui",
+  "nestedGlobal": "Não executado: um :g ou :v dentro de outro :g ou :v.",
+  "interrupted": "Interrompido",
+  "err": {
+    "address": "E14: Endereço inválido",
+    "expr": "E15: Expressão inválida",
+    "range": "E16: Intervalo inválido",
+    "noInsert": "E29: Nenhum texto inserido ainda",
+    "noPrevSub": "E33: Nenhuma expressão regular de substituição anterior",
+    "noPrevRe": "E35: Nenhuma expressão regular anterior",
+    "moveIntoSelf": "E134: Não é possível mover um intervalo de linhas para dentro dele mesmo",
+    "markName": "E191: O argumento deve ser uma letra ou aspa simples/crase",
+    "hitTop": "E384: A busca atingiu o TOPO sem correspondência para: {{pattern}}",
+    "hitBottom": "E385: A busca atingiu o FIM sem correspondência para: {{pattern}}",
+    "argRequired": "E471: Argumento obrigatório",
+    "positive": "E487: O argumento deve ser positivo",
+    "noBang": "E477: ! não permitido",
+    "noRange": "E481: Intervalo não permitido",
+    "trailing": "E488: Caracteres sobrando: {{input}}",
+    "markNotSet": "Erro: Marca não definida",
+    "delmarksArg": "Argumento obrigatório"
+  },
+  "substituted_one": "{{subs}} substituições em {{count}} linha",
+  "substituted_other": "{{subs}} substituições em {{count}} linhas",
+  "matchedOne": "1 correspondência em 1 linha",
+  "matched_one": "{{subs}} correspondências em {{count}} linha",
+  "matched_other": "{{subs}} correspondências em {{count}} linhas",
+  "patternNotFound": "E486: Padrão não encontrado: {{pattern}}",
+  "regex": {
+    "unmatched": "{{code}}: {{atom}} sem par",
+    "brace": "E554: Erro de sintaxe em \\{...}",
+    "backref": "E65: Referência anterior inválida",
+    "multi": "E871: (NFA regexp) Não pode haver um quantificador seguido de outro",
+    "misplaced": "E866: (NFA regexp) {{char}} fora de posição",
+    "invalid": "E383: String de busca inválida: {{pattern}}"
+  },
+  "nothingIn": "E353: Nada no registrador {{name}}",
+  "wrapBottom": "a busca atingiu o FIM, continuando no TOPO",
+  "wrapTop": "a busca atingiu o TOPO, continuando no FIM",
+  "yanked": "{{n}} linhas copiadas{{into}}",
+  "yankedBlock": "bloco de {{n}} linhas copiado{{into}}",
+  "yankedInto": " para \"{{name}}",
+  "moreLines": "{{n}} linhas a mais",
+  "fewerLines": "{{n}} linhas a menos",
+  "shifted_one": "{{n}} linhas deslocadas ({{dir}}) {{count}} vez",
+  "shifted_other": "{{n}} linhas deslocadas ({{dir}}) {{count}} vezes",
+  "registersHeader": "Tipo Nome Conteúdo",
+  "mode": {
+    "insert": "-- INSERÇÃO --",
+    "insertOne": "-- (inserção) --",
+    "replace": "-- SUBSTITUIÇÃO --",
+    "visual": "-- VISUAL --",
+    "visualLine": "-- VISUAL LINHA --",
+    "visualBlock": "-- VISUAL BLOCO --"
+  },
+  "recording": "gravando @{{name}}",
+  "set": {
+    "unknown": "Opção desconhecida: {{input}}",
+    "value": "Argumento inválido: {{input}}",
+    "number": "É preciso informar um número após =: {{input}}",
+    "positive": "O argumento deve ser positivo: {{input}}",
+    "trailing": "Caracteres extras no final: {{input}}",
+    "character": "Caractere inválido <{{character}}>: {{input}}",
+    "noEffect": "Sem efeito aqui: {{input}}"
+  },
+  "vimrc": {
+    "unknown": "Comando desconhecido: {{input}}",
+    "tooBig": "O vimrc tem mais de 64 KB, então nada dele foi aplicado."
+  }
+}

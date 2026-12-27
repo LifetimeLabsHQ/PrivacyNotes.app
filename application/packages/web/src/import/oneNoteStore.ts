@@ -164,9 +164,10 @@ class Reader {
   }
 
   /** StringInStorageBuffer ([MS-ONESTORE] 2.2.3): a count of UTF-16 units, then the units. */
-  storageString(): string {
+  storageString(store: Store): string {
     const cch = this.u32();
     if (cch > 0x100000) throw corrupt('string too long');
+    store.chargeStorage(cch * 2);
     const raw = this.bytes(cch * 2);
     return new TextDecoder('utf-16le').decode(raw);
   }
@@ -199,7 +200,7 @@ const FRAGMENT_FOOTER_LO = 0x8233ba4b;
 const FRAGMENT_FOOTER_HI = 0x8bc215c3;
 
 /** Per-store bounds far above a real file. */
-const FRAGMENT_LIMIT = 1_000_000;
+const STORE_LIMITS = { fragments: 1_000_000, transactions: 1_000_000, storageBytes: 64 * 1024 * 1024 };
 const NODE_LIMIT = 20_000_000;
 const GID_LIMIT = 1_000_000;
 const PROP_LIMIT = 1_000_000;
@@ -209,13 +210,22 @@ class Store {
   /** Committed FileNode count by FileNodeListID, from the transaction log. */
   private readonly committed = new Map<number, number>();
   private readonly propSets = new WeakMap<GidTable, Map<string, PropSet>>();
+  private storageBytes = 0;
   private fragmentsRead = 0;
   private nodesRead = 0;
   private gidOps = 0;
   private propsRead = 0;
 
-  constructor(bytes: Uint8Array) {
+  private readonly limits: typeof STORE_LIMITS;
+
+  constructor(bytes: Uint8Array, limits: typeof STORE_LIMITS) {
+    this.limits = limits;
     this.b = bytes;
+  }
+
+  chargeStorage(bytes: number): void {
+    this.storageBytes += bytes;
+    if (this.storageBytes > this.limits.storageBytes) throw new OneNoteError('store-too-large', 'too much file metadata');
   }
 
   chargeGid(n: number): void {
@@ -256,15 +266,17 @@ class Store {
   readTransactionLog(first: ChunkRef, transactions: number): void {
     let ref = first;
     let done = 0;
+    let scanned = 0;
     const seen = new Set<number>();
     while (done < transactions) {
       if (ref.nil || seen.has(ref.stp)) throw corrupt('transaction log ends early');
       if (ref.cb < 12) throw corrupt('transaction log too small');
       seen.add(ref.stp);
-      if (seen.size > FRAGMENT_LIMIT) throw corrupt('transaction log too long');
+      if (++this.fragmentsRead > this.limits.fragments) throw new OneNoteError('store-too-large', 'too many fragments');
       const r = new Reader(this.b, ref.stp, ref.stp + ref.cb);
       const entries = Math.floor((ref.cb - 12) / 8);
       for (let i = 0; i < entries && done < transactions; i++) {
+        if (++scanned > this.limits.transactions) throw new OneNoteError('store-too-large', 'transaction log too long');
         const src = r.u32();
         const sw = r.u32();
         if (src === 1) done++;
@@ -334,9 +346,8 @@ class Store {
     let limit = Infinity;
     const seen = new Set<number>();
     for (;;) {
-      if (seen.has(ref.stp) || seen.size > FRAGMENT_LIMIT || ++this.fragmentsRead > FRAGMENT_LIMIT) {
-        throw corrupt('fragment loop');
-      }
+      if (seen.has(ref.stp)) throw corrupt('fragment loop');
+      if (++this.fragmentsRead > this.limits.fragments) throw new OneNoteError('store-too-large', 'too many fragments');
       seen.add(ref.stp);
       if (ref.cb < 16 + 20) throw corrupt('fragment too small');
       const r = new Reader(this.b, ref.stp, ref.stp + ref.cb);
@@ -590,8 +601,9 @@ function readSpace(store: Store, gosid: ExGuid, listRef: ChunkRef): ObjectSpace 
   const seen = new Set<string>();
   for (let rev: Revision | undefined = chosen; rev && !seen.has(rev.rid); rev = rev.dependent ? revisions.get(rev.dependent) : undefined) {
     seen.add(rev.rid);
-    chain.unshift(rev);
+    chain.push(rev);
   }
+  chain.reverse();
   if (chain.some((rev) => rev.encrypted)) {
     space.encrypted = true;
     return space;
@@ -659,8 +671,8 @@ function readObjectGroup(store: Store, ref: ChunkRef, declare: (d: Declaration) 
         const jcid = r.u32();
         if (node.id === 0x072) r.u8();
         else r.u32();
-        const fileRef = r.storageString();
-        const ext = r.storageString();
+        const fileRef = r.storageString(store);
+        const ext = r.storageString(store);
         const id = resolveCompact(cid, table);
         if (id && jcid & JCID_IS_FILE_DATA) declare({ id, jcid, blob: null, table, file: { ref: fileRef, ext } });
         break;
@@ -815,7 +827,7 @@ function readValue(r: Reader, s: Streams, type: number, boolValue: boolean, dept
 // ---------------------------------------------------------------------------
 
 /** Reads one `.one` or `.onetoc2` file. Throws `OneNoteError` on a file it cannot read. */
-export function readRevisionStore(bytes: Uint8Array): RevisionStore {
+export function readRevisionStore(bytes: Uint8Array, limits: Partial<typeof STORE_LIMITS> = {}): RevisionStore {
   if (bytes.length < 1024) throw new OneNoteError('store-not-revision-store');
   const fileType = readGuid(bytes, 0);
   const format = readGuid(bytes, 48);
@@ -823,7 +835,7 @@ export function readRevisionStore(bytes: Uint8Array): RevisionStore {
   if (format !== GUID_FILE_FORMAT || (fileType !== GUID_FILE_TYPE_ONE && fileType !== GUID_FILE_TYPE_ONETOC2)) {
     throw new OneNoteError('store-not-revision-store');
   }
-  const store = new Store(bytes);
+  const store = new Store(bytes, { ...STORE_LIMITS, ...limits });
   const h = new Reader(bytes, 0, 1024);
   h.pos = 96;
   const transactions = h.u32();

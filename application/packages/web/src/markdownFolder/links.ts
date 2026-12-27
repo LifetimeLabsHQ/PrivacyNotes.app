@@ -41,16 +41,23 @@ export function decodePath(path: string): string {
   }
 }
 
-/** The first of `candidates` present in the scan, compared case-blind, as a
- *  Mac or Windows disk compares them. */
+// One index for all titles in a scan. Only explicit paths override the scan order.
+const scans = new WeakMap<readonly string[], { exact: Set<string>; folded: Map<string, string> }>();
+
 function findIn(relPaths: readonly string[], candidates: string[]): string | null {
-  const byKey = new Map<string, string>();
-  for (const p of relPaths) {
-    const key = p.toLowerCase();
-    if (!byKey.has(key)) byKey.set(key, p);
+  let scan = scans.get(relPaths);
+  if (!scan) {
+    const folded = new Map<string, string>();
+    for (const path of relPaths) {
+      const key = path.toLowerCase();
+      if (!folded.has(key)) folded.set(key, path);
+    }
+    scan = { exact: new Set(relPaths), folded };
+    scans.set(relPaths, scan);
   }
+  if (candidates.length === 1 && scan.exact.has(candidates[0]!)) return candidates[0]!;
   for (const c of candidates) {
-    const hit = byKey.get(c.toLowerCase());
+    const hit = scan.folded.get(c.toLowerCase());
     if (hit) return hit;
   }
   return null;
@@ -97,6 +104,8 @@ export function resolveRelativeLinkPath(
 
 /** The `[[` menu entry for a file: its full path from the top, so the link
  *  always resolves, extension dropped for markdown the way Obsidian writes it. */
-export function noteLinkPathFor(relPath: string): string {
-  return relPath.replace(/\.(md|markdown|mdown|mkd)$/i, '');
+export function noteLinkPathFor(relPath: string, paths: readonly string[] = [relPath]): string {
+  const short = relPath.replace(/\.(md|markdown|mdown|mkd)$/i, '');
+  if (short === relPath || HAS_SUPPORTED_EXT.test(short)) return relPath;
+  return findIn(paths, withExtensions(short)) === relPath ? short : relPath;
 }

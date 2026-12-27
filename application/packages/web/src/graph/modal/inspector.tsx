@@ -63,6 +63,7 @@ export interface GraphInspectorContext {
   isPro: boolean;
   units: TrackUnits;
   checkInUnits: CheckInUnitsValue;
+  trackersVisible: boolean;
   selectedMissing: MissingTargetResult;
   selectedGraphNode: GraphNode | null;
   selectedRealNote: LocalNote | null;
@@ -102,6 +103,7 @@ export function renderGraphInspector(
     isPro,
     units,
     checkInUnits,
+    trackersVisible,
     selectedMissing,
     selectedGraphNode,
     selectedRealNote,
@@ -253,7 +255,7 @@ export function renderGraphInspector(
   const contactSub = contact ? contactSecondLine(contact) : '';
   const firstAddr = contact?.addresses.find((a) => !isAddressEmpty(a));
   const addressSummary = placedMatch?.addressSummary ?? (firstAddr ? formatAddressLines(firstAddr).join(', ') : '');
-  const checkIn = isCheckIn(note) ? checkInSummary((note.trackers ?? {}) as JournalTrackerData, checkInUnits) : null;
+  const checkIn = trackersVisible && isCheckIn(note) ? checkInSummary((note.trackers ?? {}) as JournalTrackerData, checkInUnits) : null;
   const excerpt = isContact ? contactSub : deriveExcerpt(note, false) || checkIn?.text || '';
   const isFocused = focusNodeId === note.id;
   const isPinned = Boolean(savedPositions[note.id]?.pinned);
@@ -497,13 +499,16 @@ export function renderGraphInspector(
         selectedConnections.suggested.length > 0
       ) && (
         <div className="flex flex-col gap-2.5 border-t border-divider pt-2.5">
-          {selectedConnections.from.length > 0 && (
-            <div className="flex flex-col gap-1">
-              <SectionEyebrow icon={ArrowsIn}>
-                {t('notes:connections.linkedFrom')} ({selectedConnections.from.length})
+          {[
+            { direction: 'from', notes: selectedConnections.from, icon: ArrowsIn, label: t('notes:connections.linkedFrom') },
+            { direction: 'to', notes: selectedConnections.to, icon: ArrowsOut, label: t('notes:connections.linksTo') },
+          ].map(({ direction, notes, icon, label }) => notes.length > 0 && (
+            <div key={direction} className="flex flex-col gap-1">
+              <SectionEyebrow icon={icon}>
+                {label} ({notes.length})
               </SectionEyebrow>
               <ul className="flex flex-col gap-0.5">
-                {selectedConnections.from.slice(0, 6).map((n) => (
+                {notes.slice(0, 6).map((n) => (
                   <li key={n.id}>
                     <button
                       type="button"
@@ -519,31 +524,7 @@ export function renderGraphInspector(
                 ))}
               </ul>
             </div>
-          )}
-
-          {selectedConnections.to.length > 0 && (
-            <div className="flex flex-col gap-1">
-              <SectionEyebrow icon={ArrowsOut}>
-                {t('notes:connections.linksTo')} ({selectedConnections.to.length})
-              </SectionEyebrow>
-              <ul className="flex flex-col gap-0.5">
-                {selectedConnections.to.slice(0, 6).map((n) => (
-                  <li key={n.id}>
-                    <button
-                      type="button"
-                      onClick={() => setSelectedId(n.id)}
-                      className="-mx-1.5 flex w-[calc(100%+0.75rem)] items-center gap-2 rounded-md px-1.5 py-1 text-start text-small text-pn-soft transition hover:bg-pn/5 hover:text-pn"
-                    >
-                      <NoteGlyph note={n} />
-                      <span className="min-w-0 flex-1 truncate" dir="auto">
-                        {deriveDisplayTitle(n, false)}
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
+          ))}
 
           {selectedConnections.suggested.length > 0 && (
             <div className="flex flex-col gap-1.5">

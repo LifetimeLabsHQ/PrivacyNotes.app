@@ -22,7 +22,7 @@ import { CheckInUnitsContext } from '../checkIn';
 import { deriveDisplayTitle } from '../notesViewUtils';
 import { meaningHits } from '../onDeviceAi';
 import { loadPlaces } from '../placeSearch';
-import { folderSpaces, foldersIn, inSpace, type SpaceView } from '../spaces';
+import { areTrackersVisibleInView, folderSpaces, foldersIn, inSpace, type SpaceView } from '../spaces';
 import { useSpaces } from '../SpacesContext';
 import { SpaceMenu } from '../SpaceSwitch';
 import { useTheme } from '../theme';
@@ -124,7 +124,7 @@ export function GraphModal({
   const locale = activeLocale();
   const isTouch = useIsTouchDevice();
   const placesUnlocked = proUnlocked(isPro);
-  const { liveIds, liveSpaces } = useSpaces();
+  const { liveIds, liveSpaces, spaceSlots } = useSpaces();
 
   const canvasRef = useRef<GraphCanvasHandle | null>(null);
   const focusPinNonceRef = useRef(1);
@@ -141,6 +141,7 @@ export function GraphModal({
     return activeSpace;
   });
   const effectiveSpace: SpaceView = spacesEnabled ? spaceFilter : 'all';
+  const graphTrackersVisible = areTrackersVisibleInView(spaceSlots, effectiveSpace, spacesEnabled);
 
   // Keep spaceFilter in sync when the app's open space or Spaces setting changes (e.g. while docked).
   const prevSpacePropsRef = useRef({ spacesEnabled, activeSpace });
@@ -309,7 +310,7 @@ export function GraphModal({
   // Load offline place list when Places lens opens (reloads on locale change or manual retry).
   useEffect(() => {
     if (lens !== 'places') return;
-    if (placesState.locale === locale && (placesState.status === 'ready' || placesState.status === 'loading')) return;
+    if (placesState.locale === locale && placesState.status === 'ready') return;
     let live = true;
     setPlacesState({ locale, status: 'loading', rows: null });
     loadPlaces(locale).then(
@@ -480,9 +481,10 @@ export function GraphModal({
   useEffect(() => {
     if (lens !== 'graph' || !pendingCanvasFocusId) return;
     if (!snapshot.nodes.some((n) => n.id === pendingCanvasFocusId)) return;
-    const id = pendingCanvasFocusId;
-    setPendingCanvasFocusId(null);
-    const frame = requestAnimationFrame(() => canvasRef.current?.focusNode(id, true));
+    const frame = requestAnimationFrame(() => {
+      canvasRef.current?.focusNode(pendingCanvasFocusId, true);
+      setPendingCanvasFocusId(null);
+    });
     return () => cancelAnimationFrame(frame);
   }, [lens, pendingCanvasFocusId, snapshot.nodes]);
 
@@ -645,13 +647,12 @@ export function GraphModal({
         targetId,
         allowUndo,
         onUnlinkNotes,
-        onLinkNotes,
         notesById,
         isNoteLocked,
         setToast,
         t,
       }),
-    [onUnlinkNotes, onLinkNotes, notesById, isNoteLocked, t],
+    [onUnlinkNotes, notesById, isNoteLocked, t],
   );
 
   const handleLinkNotes = useCallback(
@@ -846,6 +847,7 @@ export function GraphModal({
       isPro,
       units,
       checkInUnits,
+      trackersVisible: graphTrackersVisible,
       selectedMissing,
       selectedGraphNode,
       selectedRealNote,
@@ -1178,7 +1180,7 @@ export function GraphModal({
               onPickCandidate: (srcId, candId) => void handleLinkNotes(srcId, candId, false),
               t,
             })}
-            {renderGraphToastPortal({ toast, setToast, t })}
+            {renderGraphToastPortal({ toast, setToast, t, onUnlinkNotes })}
           </>
         );
       }}

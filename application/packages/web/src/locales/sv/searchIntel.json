@@ -1,0 +1,52 @@
+{
+  "filter": {
+    "status": "Status",
+    "overdue": "Försenade",
+    "codeBlocks": "Kodblock",
+    "last7": "Senaste 7 dagarna",
+    "thisMonth": "Den här månaden",
+    "thisYear": "Det här året",
+    "since": "Sedan"
+  },
+  "editor": {
+    "titleNew": "Ny smart vy",
+    "titleEdit": "Redigera smart vy",
+    "opensIn": "Öppnas i",
+    "limit": "Du kan spara upp till {{max}} smarta vyer.",
+    "tooLong": "Den här smarta vyn är för lång för att sparas. Korta ner namnet eller sökningen."
+  },
+  "replace": {
+    "find": "Sök",
+    "scope": "Bara anteckningar som matchar",
+    "scopeHint": "Inkluderar arkiverade anteckningar i det här utrymmet. Filtrera med tag:work eller en annan sökning.",
+    "resultsHint": "Bara de här resultaten. Avgränsa dem med ett filter som tag:work.",
+    "wholeWord": "Hela ord",
+    "regex": "Reguljärt uttryck",
+    "errorTooLong": "Håll mönstret till högst {{max}} tecken.",
+    "errorInvalid": "Det här är inte ett giltigt reguljärt uttryck.",
+    "errorUnsafe": "Det här mönstret kan ta för lång tid att köra. Utelämna upprepningar i upprepningar och bakåtreferenser.",
+    "errorSlow": "Den här sökningen tog för lång tid. Gör mönstret enklare eller avgränsa anteckningarna.",
+    "matches": "Träffar: {{n}}",
+    "notes": "Anteckningar: {{n}}",
+    "capped": "Visar de första {{max}} träffarna. Avgränsa sökningen för att ersätta dem.",
+    "leftAlone": "Hoppade över {{list}}",
+    "skipLocked": "{{n}} skrivskyddade",
+    "skipGated": "{{n}} bakom PIN",
+    "skipOther_other": "{{n}} andra objekt",
+    "skipTrashed": "{{n}} i papperskorgen",
+    "errorWorker": "Reguljära uttryck är inte tillgängliga. Testa en vanlig textsökning.",
+    "errorWrite": "Ändringen kunde inte verifieras. Kontrollera dina anteckningar innan du försöker igen.",
+    "omitted": "Överhoppade på grund av anteckningens storleksgräns eller en bilagereferens: {{n}}",
+    "confirm_other": "Ersätta de markerade träffarna i {{formatted}} anteckningar?",
+    "confirmRemoval_other": "Ersättningen är tom. Ta bort den markerade texten från {{formatted}} anteckningar?",
+    "replaced": "Ändrade anteckningar: {{n}}",
+    "restored": "Återställda anteckningar: {{n}}",
+    "changedSince": "Ändrade sedan förhandsgranskningen, lämnades orörda: {{n}}",
+    "undoHint_other": "Du kan ångra de senaste ändringarna i {{formatted}} anteckningar tills appen låses.",
+    "undoUntilLock": "Du kan ångra det här tills appen låses.",
+    "undoHint_one": "Du kan ångra den senaste ändringen i en anteckning tills appen låses.",
+    "confirmRemoval_one": "Ersättningen är tom. Ta bort den markerade texten från en anteckning?",
+    "confirm_one": "Ersätta de markerade träffarna i en anteckning?",
+    "skipOther_one": "ett annat objekt"
+  }
+}

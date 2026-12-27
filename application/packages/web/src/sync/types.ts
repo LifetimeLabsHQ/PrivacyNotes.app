@@ -4,7 +4,7 @@ import { fieldsEqual, fieldsOfLocal, serverStamp, type MergeSide, type SyncBase 
 
 /* ── Conflict types ─────────────────────────────────────────────── */
 
-/** A note conflict that couldn't be auto-merged (both sides changed body). */
+/** A body or custom field needs a choice between the two versions. */
 export interface NoteConflict {
   noteId: string;
   localNote: LocalNote;
@@ -13,6 +13,8 @@ export interface NoteConflict {
   serverBody: string;
   serverTags: string[];
   serverTrackers?: Record<string, unknown>;
+  /** Empty when the older base cannot identify the affected custom fields. */
+  fieldConflicts?: string[];
   serverStarred: boolean;
   serverTrashed: boolean;
   serverLocked: boolean;
@@ -25,11 +27,13 @@ export interface NoteConflict {
    *  leaves it out (archiveUnknownOf). */
   serverArchiveAbsent?: boolean;
   serverUpdatedAt: string;
+  /** The server version's creation timestamp (`notes.created_at`). */
+  serverCreatedAt?: string;
   /** The server version's "last edited" stamp, when its payload carries one. */
   serverEditedAt?: string;
   /** The encrypted row from the server (for re-push after resolution). */
   /** `ciphertext` is null for a version in the person's own storage (step 3). */
-  serverRow: { ciphertext: string | null; nonce: string; updated_at: string; changed_at?: string };
+  serverRow: { ciphertext: string | null; nonce: string; created_at?: string; updated_at: string; changed_at?: string; key_epoch?: number };
 }
 
 /**
@@ -65,7 +69,7 @@ export function formatCursor(at: string, id: string | null): string {
  * derived title), and the pass would mark such a row clean unsent.
  */
 export function unchangedSince(current: LocalNote, read: LocalNote): boolean {
-  return current.updatedAt === read.updatedAt && fieldsEqual(fieldsOfLocal(current), fieldsOfLocal(read));
+  return current.updatedAt === read.updatedAt && current.createdAt === read.createdAt && fieldsEqual(fieldsOfLocal(current), fieldsOfLocal(read));
 }
 
 export function copyUnderNewId(local: LocalNote): LocalNote {
@@ -82,7 +86,10 @@ export const KEPT_GENERATION = 'kept';
 
 /** A local row as one side of a merge. */
 export function localSide(row: LocalNote): MergeSide {
-  return { fields: fieldsOfLocal(row), updatedAt: row.updatedAt, editedAt: row.editedAt };
+  const newJournal = row.type === 'journal' && row.dirty === 1
+    && (row.autoUpdatedAt ?? row.createdAt) === row.updatedAt
+    && row.syncedNonce === undefined && row.syncBase === undefined;
+  return { fields: fieldsOfLocal(row), updatedAt: row.updatedAt, editedAt: row.editedAt, newJournal };
 }
 
 /** Whether this device writes the note without an archive flag: it took
@@ -99,7 +106,7 @@ export function archiveUnknownOf(note: Pick<LocalNote, 'archived' | 'archivedUnk
 export const NOTE_MAX_STORED_BYTES = 1_048_576;
 
 /** What the push's conflict read selects of the server's row (in the person's storage, `in_storage` too). */
-export const CONFLICT_READ = 'ciphertext, nonce, updated_at, deleted_at, changed_at';
+export const CONFLICT_READ = 'ciphertext, nonce, created_at, updated_at, deleted_at, changed_at, key_epoch, delete_seal';
 
 /** What a push encrypts for a note: the one place the row's payload is built. */
 export function rowPayloadOf(note: LocalNote) {
@@ -183,6 +190,10 @@ export type SyncResult = {
   /** False when the call was a no-op (demo mode, below the release floor,
    *  deletion in flight, or another sync already running). */
   ran: boolean;
+  /** A flush returned before the push phase. A flush never performs a pull. */
+  pushSkipped?: true;
+  busy?: true;
+  importDeferred?: boolean;
   /** True when the pull phase completed without errors. Only meaningful
    *  when `ran` is true. */
   pullOk: boolean;
@@ -209,6 +220,12 @@ export type SyncResult = {
   quotaRefused?: true;
   /** Which quota refused the write when `quotaRefused` is true. */
   quotaRefusedReason?: 'storage' | 'noteCount';
+  /** Up to 500 note ids written locally during this pass, so the UI can patch
+   *  those rows in place instead of re-reading and unsealing the whole vault. */
+  touchedIds?: string[];
+  /** True when more than 500 rows (or a tombstone/conflict fork) changed,
+   *  telling the caller to do a full `refresh()`. */
+  touchedOverflow?: boolean;
 };
 
 /** How a push phase stopped short of its queue. */

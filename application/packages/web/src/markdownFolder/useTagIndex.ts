@@ -4,9 +4,9 @@
  * was already read, so one new file does not blank every row.
  */
 import { useEffect, useRef, useState } from 'react';
-import { adaptFile } from './adapter';
+import { fileContents } from './adapter';
 import { countWords } from '../wordCountUtils';
-import { stampsMatch, type DirectoryEntry, type FileStamp } from './fileAccess';
+import { stampsMatch, type DirectoryEntry, type FileStamp, type OpenedDirectoryRef } from './fileAccess';
 
 /** Files read at once. High enough to keep the disk busy, low enough that the
  *  reads never starve the editor's own saves - both go through the same handle
@@ -75,8 +75,9 @@ function countTags(byPath: Map<string, FileMeta>): Map<string, number> {
   return counts;
 }
 
-export function useTagIndex(entries: DirectoryEntry[] | null): TagIndex {
+export function useTagIndex(entries: DirectoryEntry[] | null, root: OpenedDirectoryRef | undefined): TagIndex {
   const [index, setIndex] = useState<TagIndex>(EMPTY);
+  const rootRef = useRef(root);
   /** What every pass so far has read, keyed by path and kept ACROSS effect
    *  runs. This is what makes a rescan incremental instead of a restart. */
   const readRef = useRef(new Map<string, FileMeta>());
@@ -88,6 +89,10 @@ export function useTagIndex(entries: DirectoryEntry[] | null): TagIndex {
 
   useEffect(() => {
     const read = readRef.current;
+    if (rootRef.current !== root) {
+      rootRef.current = root;
+      read.clear();
+    }
     if (!entries || entries.length === 0) {
       read.clear();
       doneRef.current = false;
@@ -134,7 +139,7 @@ export function useTagIndex(entries: DirectoryEntry[] | null): TagIndex {
           } else if (!known || !stampsMatch(stampOf(known), stamp)) {
             const raw = await entry.ref.read();
             if (cancelled) return;
-            const { tags, body } = adaptFile(entry.ref.name, raw);
+            const { tags, body } = fileContents(raw);
             read.set(entry.relPath, {
               tags,
               excerpt: body.slice(0, EXCERPT_CHARS),
@@ -160,7 +165,7 @@ export function useTagIndex(entries: DirectoryEntry[] | null): TagIndex {
       .then(() => publish(true));
 
     return () => { cancelled = true; };
-  }, [entries]);
+  }, [entries, root]);
 
-  return index;
+  return rootRef.current === root ? index : EMPTY;
 }

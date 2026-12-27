@@ -24,24 +24,32 @@
 
 import type JSZip from 'jszip';
 import i18n from '../i18n';
-import { zipEntryMedia, zipEntryText } from './zipEntry';
-import { openZip } from './zipOpen';
+import { ImportTooLargeError, ZIP_MEDIA_ENTRY_LIMIT, zipEntryMedia, zipEntryText } from './zipEntry';
+import { isZipHeader, readHeadBytes } from './officeCommon';
+import { inspectZip } from './zipOpen';
+import { backupFile, openBackupZip, restoreStoredFile, sameCachedMedia, verifyStoredFile } from './backupMedia';
 import type { BackupManifest, MissingBlob } from '../export';
-import { stripFrontMatterPadding, unescapeQuotes, unescapeSingleQuotes } from '../noteMarkdown';
+import { parseTrackers, stripFrontMatterPadding, unescapeQuotes, unescapeSingleQuotes } from '../noteMarkdown';
 import { FRONT_MATTER_LOCATION, FRONT_MATTER_LOCATION_NAME, LOCATION_KEY, parseFrontMatterLocation, type NoteLocation } from '../noteLocation';
 import { FRONT_MATTER, SUPPORTED_EXT } from '../markdownFolder/adapter';
 import type { ParsedImport, ImportedNote } from './types';
 import type { NoteType, SupabaseClient } from '@notes/shared';
-import { db } from '../db';
+import { attachmentCacheKeys, attachmentCacheUuid, cachedMediaCount, db } from '../db';
+import { importSession } from './importSession';
 import { uploadAgainAfterRestore, uploadAgainWhatThePurgeTook } from '../imageGC';
 import type { AttachmentMeta } from '../attachmentStore';
 import { sha256Hex } from '../sha256Hex';
 import { formatBytes } from '../formatBytes';
 import { hasVaultFiles } from '../vaultBody';
+import { isStandaloneType } from '../tasks/standaloneType';
 import { isJunkEntry, normalizeTagList } from './importHelpers';
 import { isUuid } from '../uuid';
 import { cleanFileName, cleanMimeType } from '../fileNames';
+import { mapOutsideCode } from './codeSegments';
+import { mapPictures } from '../pictureTargets';
+import { escapeHtml } from '../escapeHtml';
 import { mimeFromExt } from './blobImport';
+import { loadLocalSettings } from '../userSettings';
 import { createFolder, validateFolders, type FolderDef } from '../folders';
 import { commonRootPrefix, IMPORT_FOLDER_LIMIT, parseFolderPath } from './folderImport';
 
@@ -83,7 +91,7 @@ function parseFrontmatter(md: string): { meta: Record<string, unknown>; body: st
     // Handle booleans
     else if (val === 'true') meta[key] = true;
     else if (val === 'false') meta[key] = false;
-    // Handle JSON (for trackers)
+    else if (key === 'trackers' && val.startsWith('{')) meta[key] = parseTrackers(val);
     else if (val.startsWith('{')) {
       try { meta[key] = JSON.parse(val); } catch { meta[key] = val; }
     }
@@ -107,17 +115,6 @@ function withPlace(
 
 // ─── Body rewriting (import direction) ────────────────────────────────
 
-/** Rewrite relative paths back to pn:img/<uuid> refs: the inverse of the
- *  exporter's `pn:img/<uuid>` -> `images/<uuid>.<ext>`. Only a path that
- *  starts at `images/` (a web address that holds `/images/<uuid>.png` is
- *  not one) and names a picture the manifest lists is the exporter's. */
-function rewriteImagesForImport(body: string, manifest: BackupManifest): string {
-  const images = manifest.images || {};
-  return body.replace(/(?<![\w./-])images\/([0-9a-f-]{36})\.[a-z]+/g, (match, uuid: string) =>
-    Object.hasOwn(images, uuid) ? `pn:img/${uuid}` : match,
-  );
-}
-
 /**
  * Rewrite relative attachment paths back to [name|size|mime](pn:file/<uuid>) refs.
  * Uses manifest attachment metadata to reconstruct the full link syntax.
@@ -135,19 +132,26 @@ function rewriteAttachmentsForImport(
     const file = info.file ?? `${uuid}.${extFromName(info.name)}`;
     pathToUuid.set(`${info.folder}/${file}`, uuid);
   }
+  const htmlPaths = new Map<string, string>();
+  if (/<img\s/i.test(body)) for (const [path, id] of pathToUuid) htmlPaths.set(escapeHtml(path), id);
+  body = mapPictures(body, (ref, kind, src) => {
+    const path = src ?? ref;
+    const image = /^images\/([0-9a-f-]{36})\.[a-z]+$/.exec(path)?.[1];
+    const file = (kind === 'html' ? htmlPaths : pathToUuid).get(path);
+    const next = image && Object.hasOwn(manifest.images ?? {}, image) ? 'pn:img/' + image : file ? 'pn:file/' + file : null;
+    return !src || ref === path || ref === next ? next : null;
+  });
+  if (!pathToUuid.size) return body;
   // Match [name](target) or [name](<target>); the angle-bracket form carries
   // names with spaces or parens. target points into an attachment folder.
-  // A leading `!` is a picture placed from Files, which shows the file
-  // rather than listing it, so it goes back to a picture of the same blob.
   // The name may hold escaped brackets: the editor writes `scan \[1\].pdf`.
-  return body.replace(
-    /(!?)\[((?:\\.|[^\]\\])*)\]\((?:<((?:audio|video|docs|files)\/[^>]+)>|((?:audio|video|docs|files)\/[^)\s]+))\)/g,
-    (match, bang: string, name: string, bracketed: string | undefined, bare: string | undefined) => {
+  return mapOutsideCode(body, (text) => text.replace(
+    /(?<!!)\[((?:\\.|[^\]\\])*)\]\((?:<((?:audio|video|docs|files)\/[^>]+)>|((?:audio|video|docs|files)\/[^)\s]+))\)/g,
+    (match, name: string, bracketed: string | undefined, bare: string | undefined) => {
       const target = bracketed ?? bare;
       if (!target) return match;
       const uuid = pathToUuid.get(target);
       if (!uuid) return match;
-      if (bang) return `![${name}](pn:file/${uuid})`;
       const info = manifest.attachments[uuid]!;
       const fallbackName = cleanFileName(typeof info.name === 'string' ? info.name : '', 'Attachment');
       const sizeStr = formatBytes(info.size);
@@ -156,7 +160,7 @@ function rewriteAttachmentsForImport(
       // two names, and the manifest holds room for only one of them.
       return `[${name || fallbackName}|${sizeStr}|${mime}](pn:file/${uuid})`;
     },
-  );
+  ), 'links');
 }
 
 /** File extension from a name, lowercased; 'bin' when absent. Mirrors the
@@ -209,14 +213,25 @@ function ancestorSavedIds(
   return ids;
 }
 
-function rebuildFolders(notes: ImportedNote[], manifestFolders: readonly FolderDef[] = []): {
+export function rebuildFolders(notes: ImportedNote[], manifestFolders: readonly FolderDef[] = []): {
   folders: FolderDef[];
   originalIds: Map<string, string>;
+  overflow: number;
 } {
+  let overflow = 0;
   let folders: FolderDef[] = [];
   const known = new Map<string, string>();
   const originalIds = new Map<string, string>();
+  let existing: Set<string> | undefined;
   const manifestById = new Map(manifestFolders.map((f) => [f.id, f]));
+  // Note paths have first claim on the same folder budget as empty branches.
+  function addFolder(name: string, parentId: string | null): string | null {
+    if (folders.length >= IMPORT_FOLDER_LIMIT) return null;
+    const result = createFolder(folders, name, parentId);
+    if (!result) return null;
+    folders = result.folders;
+    return result.created.id;
+  }
   // Sorted by path, so siblings land in a stable, predictable order.
   const byPath = notes
     .map((note) => ({ note, key: (note.folderPath ?? []).join('/') }))
@@ -236,19 +251,43 @@ function rebuildFolders(notes: ImportedNote[], manifestFolders: readonly FolderD
         id = known.get(key);
       }
       if (!id) {
-        if (folders.length >= IMPORT_FOLDER_LIMIT) break;
-        const res = createFolder(folders, name, parentId);
-        if (!res) break;
-        folders = res.folders;
-        id = res.created.id;
+        const created = addFolder(name, parentId);
+        if (!created) {
+          // A renamed folder can still be live even when the path budget is exhausted.
+          existing ??= new Set(loadLocalSettings().folders.map((folder) => folder.id));
+          if (note.folderId && existing.has(note.folderId)) parentId = note.folderId;
+          else if (folders.length >= IMPORT_FOLDER_LIMIT) overflow++;
+          break;
+        }
+        id = created;
         known.set(key, id);
       }
       if (saved && !originalIds.has(id)) originalIds.set(id, saved);
       parentId = id;
     }
-    if (parentId) note.folderId = parentId;
+    if (path.length) note.folderId = parentId;
   }
-  return { folders, originalIds };
+  // Notes give no path to an empty folder. Append missing branches parent
+  // first without spending the import budget ahead of the notes themselves.
+  const rebuilt = new Map([...originalIds].map(([id, saved]) => [saved, id]));
+  const children = new Map<string | null, FolderDef[]>();
+  for (const folder of manifestFolders) {
+    const list = children.get(folder.parentId) ?? [];
+    list.push(folder);
+    children.set(folder.parentId, list);
+  }
+  const queue = children.get(null) ?? [];
+  for (const folder of queue) {
+    if (!rebuilt.has(folder.id)) {
+      const parent = folder.parentId ? rebuilt.get(folder.parentId) ?? null : null;
+      const id = addFolder(folder.name, parent);
+      if (!id) continue;
+      originalIds.set(id, folder.id);
+      rebuilt.set(folder.id, id);
+    }
+    for (const child of children.get(folder.id) ?? []) queue.push(child);
+  }
+  return { folders, originalIds, overflow };
 }
 
 // ─── Detection (for Files upload routing and importer guards) ──────────
@@ -263,6 +302,12 @@ function backupRootPrefix(zip: JSZip): string {
   return commonRootPrefix(paths);
 }
 
+function isBackupManifest(text: string): boolean {
+  const manifest: unknown = JSON.parse(text);
+  return typeof manifest === 'object' && manifest !== null &&
+    (manifest as { format?: unknown }).format === 'privacynotes-backup';
+}
+
 /** True when an already-opened zip carries a PrivacyNotes backup manifest at
  *  its root (or inside a single wrapper directory). Uses the bounded text
  *  reader and swallows errors on corrupt or unrelated archives. */
@@ -273,12 +318,7 @@ async function hasPrivacyNotesBackupManifest(
   const manifestFile = zip.file(`${prefix}manifest.json`);
   if (!manifestFile) return false;
   try {
-    const manifest: unknown = JSON.parse(await zipEntryText(manifestFile));
-    return (
-      typeof manifest === 'object' &&
-      manifest !== null &&
-      (manifest as { format?: unknown }).format === 'privacynotes-backup'
-    );
+    return isBackupManifest(await zipEntryText(manifestFile));
   } catch {
     return false;
   }
@@ -304,23 +344,27 @@ export async function refusePrivacyNotesBackupZip(
 export async function classifyFilesZip(
   file: File,
 ): Promise<'backup' | 'markdown' | 'attachment'> {
-  if (!file.name.toLowerCase().endsWith('.zip') && file.type !== 'application/zip') {
-    return 'attachment';
-  }
   try {
-    const zip = await openZip(file);
-    const prefix = backupRootPrefix(zip);
-    if (await hasPrivacyNotesBackupManifest(zip, prefix)) return 'backup';
-    let hasMarkdown = false;
-    zip.forEach((path, entry) => {
-      if (hasMarkdown || entry.dir || isJunkEntry(path)) return;
-      const rel = prefix ? path.slice(prefix.length) : path;
-      if (SUPPORTED_EXT.test(rel)) hasMarkdown = true;
-    });
-    return hasMarkdown ? 'markdown' : 'attachment';
+    if (!/\.zip$/i.test(file.name) && !/\bzip\b/i.test(file.type) && !isZipHeader(await readHeadBytes(file, 4))) {
+      return 'attachment';
+    }
+    const index = await inspectZip(file);
+    const paths = index.names.filter((name) => !name.endsWith('/') && !isJunkEntry(name));
+    const prefix = commonRootPrefix(paths);
+    const manifest = await index.text(`${prefix}manifest.json`);
+    if (manifest !== undefined && isBackupManifest(manifest)) return 'backup';
+    return paths.some((name) => SUPPORTED_EXT.test(name.slice(prefix.length))) ? 'markdown' : 'attachment';
   } catch {
     return 'attachment';
   }
+}
+
+function mediaLimitError(name: string, limit = ZIP_MEDIA_ENTRY_LIMIT) {
+  return msg('oversizeMedia', { name, limit: formatBytes(limit) });
+}
+
+function entrySize(entry: JSZip.JSZipObject | null) {
+  return (entry as unknown as { _data?: { uncompressedSize?: number } } | null)?._data?.uncompressedSize;
 }
 
 // ─── Parse function (returns ParsedImport for applyImport) ────────────
@@ -330,7 +374,7 @@ export async function parsePrivacyNotesBackup(
   onProgress?: (msg: string) => void,
 ): Promise<ParsedImport> {
   onProgress?.(msg('readingBackup'));
-  const zip = await openZip(file);
+  const zip = await openBackupZip(file, mediaLimitError);
   const prefix = backupRootPrefix(zip);
 
   // Validate manifest
@@ -339,7 +383,7 @@ export async function parsePrivacyNotesBackup(
     throw new Error(msg('noManifest'));
   }
 
-  const rawManifest: unknown = JSON.parse(await zipEntryText(manifestFile));
+  const rawManifest: unknown = JSON.parse(await zipEntryText(manifestFile, undefined, 'checksum'));
   if (typeof rawManifest !== 'object' || rawManifest === null) {
     throw new Error(msg('unrecognizedFormat', { format: String(rawManifest) }));
   }
@@ -363,7 +407,7 @@ export async function parsePrivacyNotesBackup(
 
   for (const zipPath of mdFiles) {
     const filename = prefix ? zipPath.slice(prefix.length) : zipPath;
-    const content = await zipEntryText(zip.file(zipPath)!);
+    const content = await zipEntryText(zip.file(zipPath)!, undefined, 'checksum');
     const { meta, body } = parseFrontmatter(content);
 
     // The KEY decides, not its value. A backup always writes a `title` line,
@@ -381,12 +425,11 @@ export async function parsePrivacyNotesBackup(
       : [];
     const stamp = (v: unknown) => (typeof v === 'string' && !Number.isNaN(Date.parse(v)) ? v : new Date().toISOString());
 
-    // Rewrite body refs back to internal format. The exporter leaves a
-    // vault item's JSON body as it is, so its pictures have nothing to undo
-    // (a login's address can hold `images/<uuid>.png`).
-    const vaultJson = hasVaultFiles(typeof meta.type === 'string' ? meta.type : undefined);
-    let importBody = vaultJson ? body : rewriteImagesForImport(body, manifest);
-    importBody = rewriteAttachmentsForImport(importBody, manifest);
+    // Rewrite body refs back to internal format. The exporter leaves vault
+    // and standalone task JSON bodies as they are, so their refs stay intact.
+    const noteType = typeof meta.type === 'string' ? meta.type : undefined;
+    const rawJson = hasVaultFiles(noteType) || isStandaloneType(noteType);
+    const importBody = rawJson ? body : rewriteAttachmentsForImport(body, manifest);
 
     const note: ImportedNote = {
       ...(typeof meta.id === 'string' && meta.id ? { id: meta.id } : {}),
@@ -424,9 +467,10 @@ export async function parsePrivacyNotesBackup(
   }
 
   const manifestFolders = manifest.folders !== undefined ? validateFolders(manifest.folders) : [];
-  const { folders: rebuiltFolders, originalIds } = rebuildFolders(notes, manifestFolders);
+  const { folders: rebuiltFolders, originalIds, overflow } = rebuildFolders(notes, manifestFolders);
+  if (overflow) warnings.push(msg('folderOverflow', { count: overflow, limit: IMPORT_FOLDER_LIMIT }));
 
-  if (notes.length === 0) {
+  if (notes.length === 0 && manifest.noteCount !== 0) {
     throw new Error(msg('noMarkdownFiles'));
   }
 
@@ -436,39 +480,53 @@ export async function parsePrivacyNotesBackup(
     );
   }
 
+  // Restore writes notes before opening the media again. Check the media
+  // first, one bounded stream at a time, while the library is untouched.
+  const verified = new Set<JSZip.JSZipObject>();
+  const cachedMedia: NonNullable<ParsedImport['cachedMedia']> = [];
+  const verifyMedia = async (entry: JSZip.JSZipObject | null, id: string, image: boolean) => {
+    if (!entry || verified.has(entry)) return;
+    if (await zipEntryMedia(entry, 'verifyOnly')) {
+      verified.add(entry);
+      return;
+    }
+    const error = mediaLimitError(entry.name);
+    if (!await cachedMediaCount(id, image)) throw new ImportTooLargeError(error);
+    cachedMedia.push({ id, image, error });
+  };
+
   // Sum blob sizes for the quota preflight, from the zip entries rather than
   // from the manifest. jszip checks an entry's declared size only after it
   // has inflated every byte, so this sum is a warning and not a bound; the
-  // bounded read in readBlobEntry is what stops a forged entry. The
+  // bounded read in zipEntryMedia is what stops a forged entry. The
   // manifest's own `size` field is whatever the file says. The declared
   // number is the fallback for an entry that is missing, where the restore
   // will skip the blob anyway.
   let blobBytes = 0;
   const blobSizes: Record<string, number> = {};
   for (const [uuid, att] of Object.entries(manifest.attachments || {})) {
-    const relPath = att.file
-      ? `${att.folder}/${att.file}`
-      : `${att.folder}/${uuid}.${extFromName(att.name)}`;
-    const entry = zip.files[`${prefix}${relPath}`] as unknown as
-      | { _data?: { uncompressedSize?: number } }
-      | undefined;
-    const size = entry?._data?.uncompressedSize ?? att.size;
-    blobBytes += size;
-    if (isUuid(uuid) && typeof size === 'number') blobSizes[uuid] = size;
-  }
-  // For images, sum uncompressed sizes from zip entry metadata.
-  for (const [path, entry] of Object.entries(zip.files)) {
-    if (entry.dir || isJunkEntry(path)) continue;
-    if (prefix && !path.startsWith(prefix)) continue;
-    const rel = prefix ? path.slice(prefix.length) : path;
-    if (rel.startsWith('images/')) {
-      const internal = (entry as unknown as { _data?: { uncompressedSize?: number } })._data;
-      // Fallback: conservative estimate per image (200 KB average JPEG).
-      const size = internal?.uncompressedSize || 200 * 1024;
-      blobBytes += size;
-      const uuid = rel.slice('images/'.length).replace(/\.[^.]*$/, '');
-      if (isUuid(uuid)) blobSizes[uuid] = size;
+    if (!isUuid(uuid) || !att || typeof att.name !== 'string') continue;
+    const entry = backupAttachment(zip, prefix, uuid, att);
+    let size: number;
+    if (entry && 'read' in entry) {
+      await verifyStoredFile(entry, percent => onProgress?.(msg('checkingLargeFile', { percent })));
+      size = entry.size;
+    } else {
+      await verifyMedia(entry, uuid, false);
+      size = entrySize(entry) ?? att.size;
     }
+    if (!Number.isSafeInteger(size) || size < 0) continue;
+    blobBytes += size;
+    blobSizes[uuid] = size;
+  }
+  for (const uuid of Object.keys(manifest.images || {})) {
+    if (!isUuid(uuid)) continue;
+    const entry = backupPicture(zip, prefix, uuid);
+    if (!entry) continue;
+    await verifyMedia(entry, uuid, true);
+    const size = entrySize(entry) || 200 * 1024;
+    blobBytes += size;
+    blobSizes[uuid] = size;
   }
 
   // The looks and custom themes travel opaque here; the restore validates
@@ -483,38 +541,95 @@ export async function parsePrivacyNotesBackup(
     transforms: [],
     source: 'privacynotes',
     blobBytes,
+    ...(cachedMedia.length ? { cachedMedia } : {}),
     blobSizes,
   };
 }
 
 /**
  * What a restore of our own backup adds to the account, for the quota
- * preflight: the notes whose id the vault lacks and the files in neither
+ * preflight: the notes the writer would add and the files in neither
  * cache. The restore adds only what is missing (applyImport, restoreBlobs),
  * so counting the whole backup as new kept a full backup from fitting an
  * account more than half full (beta #197 item 7).
  */
 export async function restoreAdds(parsed: ParsedImport): Promise<{ notes: ImportedNote[]; blobBytes: number }> {
+  const { restoreAdditions } = await import('./apply');
+  const notes = await restoreAdditions(parsed.notes);
+  const uuids = Object.keys(parsed.blobSizes ?? {});
+  if (!uuids.length) return { notes, blobBytes: 0 };
+  const [images, files] = await Promise.all([
+    db.imageCache.where(':id').anyOf(uuids).primaryKeys(),
+    db.attachmentCache.where(':id').anyOf(uuids.flatMap(attachmentCacheKeys)).primaryKeys(),
+  ]);
+  const cached = new Set([...images, ...files.map(attachmentCacheUuid)]);
+  let blobBytes = 0;
+  for (const uuid of uuids) if (!cached.has(uuid)) blobBytes += parsed.blobSizes![uuid]!;
+  return { notes, blobBytes };
+}
+
+function backupPicture(zip: JSZip, prefix: string, uuid: string) {
+  for (const ext of ['webp', 'jpg', 'jpeg', 'png', 'gif', 'bmp']) {
+    const entry = zip.file(`${prefix}images/${uuid}.${ext}`);
+    if (entry) return entry;
+  }
+  return null;
+}
+
+function backupAttachment(zip: JSZip, prefix: string, uuid: string, info: BackupManifest['attachments'][string]) {
+  const name = info.file || `${uuid}.${extFromName(info.name)}`;
+  return backupFile(zip, `${prefix}${info.folder}/${name}`, uuid);
+}
+
+// Recovery is additive. The same id can already point at different bytes,
+// including a copy restored under an account-derived id.
+export async function recoverNoteCopies(file: File, parsed: ParsedImport): Promise<ParsedImport> {
   const { localAccount, restoredId } = await import('./apply');
   const account = localAccount();
-  const ids = parsed.notes.map((n) => n.id).filter((id): id is string => !!id);
-  // A note an earlier restore brought back sits under its derived id.
-  const derived = account ? await Promise.all(ids.map((id) => restoredId(account, id))) : [];
-  const [own, again] = await Promise.all([db.notes.bulkGet(ids), db.notes.bulkGet(derived)]);
-  const held = new Set<string>();
-  ids.forEach((id, i) => {
-    const row = own[i] ?? again[i];
-    if (row && row.deleted !== 1) held.add(id);
-  });
-  const notes = parsed.notes.filter((n) => !n.id || !held.has(n.id));
-  const uuids = Object.keys(parsed.blobSizes ?? {});
-  const cachedImg = await db.imageCache.bulkGet(uuids);
-  const cachedAtt = await db.attachmentCache.bulkGet(uuids);
-  let blobBytes = 0;
-  uuids.forEach((uuid, i) => {
-    if (!cachedImg[i] && !cachedAtt[i]) blobBytes += parsed.blobSizes![uuid]!;
-  });
-  return { notes, blobBytes };
+  const zip = await openBackupZip(file, mediaLimitError);
+  const prefix = backupRootPrefix(zip);
+  const manifest: BackupManifest = JSON.parse(await zipEntryText(zip.file(`${prefix}manifest.json`)!));
+  const attachments = new Map(Object.entries(manifest.attachments ?? {}));
+  const notes: ImportedNote[] = [];
+  const recovery = new Map<string, string>();
+  const checked = new Map<string, { different: boolean; id: string; size: number }>();
+  const blobSizes: Record<string, number> = {};
+  for (const note of parsed.notes) {
+    if (!note.id || note.trashed || (note.type ?? 'note') !== 'note') continue;
+    let local = await db.notes.get(note.id);
+    if (account && (!local || local.deleted)) local = await db.notes.get(await restoredId(account, note.id));
+    if (!local || local.deleted || local.trashed || (local.type ?? 'note') !== 'note') continue;
+    let different = note.title !== local.title || note.body !== local.body;
+    const refs = new Set<string>();
+    for (const [uri, kind, id] of note.body.matchAll(/pn:(img|file)\/([a-f0-9-]{36})/g)) {
+      if (!id || !isUuid(id)) continue;
+      refs.add(uri);
+      if (!checked.has(uri)) {
+        const image = kind === 'img';
+        const info = attachments.get(id);
+        const entry = image
+          ? Object.hasOwn(manifest.images ?? {}, id) && backupPicture(zip, prefix, id)
+          : info && backupAttachment(zip, prefix, id, info);
+        const data = entry && 'read' in entry ? entry : entry ? await zipEntryMedia(entry, 'checksum') : null;
+        const same = data && await sameCachedMedia(id, image, data);
+        checked.set(uri, { different: same === false, id: same || !data ? id : crypto.randomUUID(), size: data && 'read' in data ? data.size : data?.length ?? 0 });
+      }
+      if (checked.get(uri)!.different) different = true;
+    }
+    if (!different) continue;
+    for (const uri of refs) {
+      const media = checked.get(uri)!;
+      recovery.set(uri, media.id);
+      blobSizes[media.id] = media.size;
+    }
+    const body = note.body.replace(/pn:(img|file)\/[a-f0-9-]{36}/g, (uri, kind) =>
+      recovery.has(uri) ? `pn:${kind}/${recovery.get(uri)}` : uri);
+    notes.push({
+      ...note, id: undefined, body, folderId: local.folderId, folderPath: undefined,
+      locked: note.locked || local.locked === 1, pinProtected: note.pinProtected || local.pinProtected === 1,
+    });
+  }
+  return { source: 'privacynotes', notes, recovery, blobSizes, warnings: [], transforms: [] };
 }
 
 // ─── Blob restoration (called after applyImport) ─────────────────────
@@ -537,13 +652,15 @@ export async function restoreBlobs(
   /** The signed-in account: a blob this device already caches that the
    *  server lacks goes up again (`uploadAgainAfterRestore`). */
   account?: { supabase: SupabaseClient; pubkey: string },
+  recovery?: ReadonlyMap<string, string>,
+  session = importSession(),
 ): Promise<{ images: number; attachments: number; missing: Pick<MissingBlob, 'id' | 'kind'>[] }> {
-  const zip = await openZip(file);
+  const zip = await openBackupZip(file, mediaLimitError);
   const prefix = backupRootPrefix(zip);
   const manifestFile = zip.file(`${prefix}manifest.json`);
   if (!manifestFile) return { images: 0, attachments: 0, missing: [] };
 
-  const rawManifest: unknown = JSON.parse(await zipEntryText(manifestFile));
+  const rawManifest: unknown = JSON.parse(await zipEntryText(manifestFile, undefined, 'checksum'));
   if (typeof rawManifest !== 'object' || rawManifest === null) {
     return { images: 0, attachments: 0, missing: [] };
   }
@@ -555,19 +672,11 @@ export async function restoreBlobs(
 
   // Restore images
   const imageUuids = Object.keys(manifest.images || {});
-  for (const uuid of imageUuids) {
-    // The id becomes a store key and a `pn:img/` reference: only a uuid,
-    // which is all the exporter writes.
-    if (!isUuid(uuid)) continue;
-    // Try multiple extensions - the exporter names the file after the
-    // stored format (.jpg, .png, or the source's own format when the space
-    // saver was off); older backups used .webp.
-    const imgFile = zip.file(`${prefix}images/${uuid}.webp`)
-      || zip.file(`${prefix}images/${uuid}.jpg`)
-      || zip.file(`${prefix}images/${uuid}.jpeg`)
-      || zip.file(`${prefix}images/${uuid}.png`)
-      || zip.file(`${prefix}images/${uuid}.gif`)
-      || zip.file(`${prefix}images/${uuid}.bmp`);
+  for (const sourceId of imageUuids) {
+    session.check();
+    const uuid = recovery ? recovery.get(`pn:img/${sourceId}`) : sourceId;
+    if (!uuid || !isUuid(sourceId) || !isUuid(uuid)) continue;
+    const imgFile = backupPicture(zip, prefix, sourceId);
     if (!imgFile) {
       missing.push({ id: uuid, kind: 'image' });
       continue;
@@ -577,8 +686,8 @@ export async function restoreBlobs(
     // account already holds is left alone here rather than swapped for
     // whatever the file carries under the same name. Restoring your own
     // backup finds the identical bytes and loses nothing.
-    if (await db.imageCache.get(uuid)) continue;
-    const data = await zipEntryMedia(imgFile);
+    if (await db.imageCache.where(':id').equals(uuid).count()) continue;
+    const data = await zipEntryMedia(imgFile, 'checksum');
     if (!data) {
       missing.push({ id: uuid, kind: 'image' });
       continue;
@@ -588,7 +697,8 @@ export async function restoreBlobs(
     // The bytes and their upload row in one transaction: a restore that
     // stopped between two writes left bytes no upload row named, and the
     // next restore skipped the id as cached (beta #197 item 1).
-    await db.transaction('rw', [db.imageCache, db.imageDedup, db.attachmentCache, db.attachmentDedup], async () => {
+    session.check();
+    await db.transaction('rw', [db.imageCache, db.imageDedup, db.attachmentCache, db.attachmentDedup], async (tx) => session.write(tx, async () => {
       await db.imageCache.put({ id: uuid, data, cachedAt: now });
       // Keyed by hash, so the same rule applies one table over: a dedup row
       // the account already has points at a blob it can actually read. When
@@ -601,66 +711,64 @@ export async function restoreBlobs(
       } else if (known.uuid !== uuid) {
         await uploadAgainWhatThePurgeTook([uuid]);
       }
-    });
+    }));
     imgCount++;
     onProgress?.(msg('restoringImages', { done: imgCount, total: imageUuids.length }));
   }
 
   // Restore attachments
   const attEntries = Object.entries(manifest.attachments || {});
-  for (const [uuid, info] of attEntries) {
-    if (!isUuid(uuid) || !info || typeof info.name !== 'string') continue;
-    // v2 backups store the on-disk filename; v1 named files <uuid>.<ext>.
-    const zipPath = info.file
-      ? `${prefix}${info.folder}/${info.file}`
-      : `${prefix}${info.folder}/${uuid}.${extFromName(info.name)}`;
-
-    const attFile = zip.file(zipPath);
+  for (const [sourceId, info] of attEntries) {
+    session.check();
+    const uuid = recovery ? recovery.get(`pn:file/${sourceId}`) : sourceId;
+    if (!uuid || !isUuid(sourceId) || !isUuid(uuid)) continue;
+    if (!info || typeof info.name !== 'string') continue;
+    const attFile = backupAttachment(zip, prefix, sourceId, info);
     if (!attFile) {
       missing.push({ id: uuid, kind: 'file' });
       continue;
     }
-    if (await db.attachmentCache.get(uuid)) continue;
-    const data = await zipEntryMedia(attFile);
+    if (await cachedMediaCount(uuid, false)) continue;
+    const name = cleanFileName(info.name, 'Attachment');
+    const mime = cleanMimeType(info.mime) || mimeFromExt(name);
+    if ('read' in attFile) {
+      const progress = (percent: number) => onProgress?.(msg('restoringLargeFile', { percent }));
+      if (await restoreStoredFile(uuid, attFile, { name, mime, size: attFile.size }, session, progress)) attCount++;
+      onProgress?.(msg('restoringFiles', { done: attCount, total: attEntries.length }));
+      continue;
+    }
+    const data = await zipEntryMedia(attFile, 'checksum');
     if (!data) {
       missing.push({ id: uuid, kind: 'file' });
       continue;
     }
     const hash = await sha256Hex(data);
-    // The size is measured, not read from the manifest: the quota preflight
-    // and the per-file ceiling both consume it, and the archive declares its
-    // own number. `blobImport` measures the bytes it just read for the same
-    // reason.
-    // The name and type are the manifest's word: the name is cleaned as
-    // every imported file name is (blobImport), and a type that is not text
-    // is none.
-    const cleanName = cleanFileName(info.name, 'Attachment');
-    const meta: AttachmentMeta = {
-      name: cleanName,
-      mime: cleanMimeType(info.mime) || mimeFromExt(cleanName),
-      size: data.length,
-    };
+    const meta: AttachmentMeta = { name, mime, size: data.length };
 
-    await db.transaction('rw', [db.imageCache, db.imageDedup, db.attachmentCache, db.attachmentDedup], async () => {
-      await db.attachmentCache.put({ id: uuid, meta, data, cachedAt: now });
+    session.check();
+    await db.transaction('rw', [db.imageCache, db.imageDedup, db.attachmentCache, db.attachmentDedup], async (tx) => session.write(tx, async () => {
+      if (await cachedMediaCount(uuid, false)) return;
+      await db.attachmentCache.add({ id: uuid, meta, data, cachedAt: now });
       const known = await db.attachmentDedup.get(hash);
       if (!known) {
         await db.attachmentDedup.put({ hash, uuid, encryptedSize: 0, pendingUpload: 1 });
       } else if (known.uuid !== uuid) {
         await uploadAgainWhatThePurgeTook([uuid]);
       }
-    });
-    attCount++;
+      attCount++;
+    }));
     onProgress?.(msg('restoringFiles', { done: attCount, total: attEntries.length }));
   }
 
   // The manifest comes from the file, so only well-formed entries count.
   for (const entry of Array.isArray(manifest.missing) ? manifest.missing : []) {
     if (typeof entry?.id === 'string' && (entry.kind === 'image' || entry.kind === 'file')) {
+      if (recovery && !recovery.has(`pn:${entry.kind === 'image' ? 'img' : 'file'}/${entry.id}`)) continue;
       missing.push({ id: entry.id, kind: entry.kind });
     }
   }
 
-  if (account) await uploadAgainAfterRestore(account.supabase, account.pubkey);
+  session.check();
+  if (account) await uploadAgainAfterRestore(account.supabase, account.pubkey, session.current);
   return { images: imgCount, attachments: attCount, missing };
 }

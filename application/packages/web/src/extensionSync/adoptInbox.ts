@@ -1,21 +1,22 @@
-import { inboxRowVersion, inboxTabItemId, parseInboxCard, parseInboxCardEdit, parseInboxIdentity, parseInboxIdentityEdit, parseInboxKeyHalf, parseInboxLoginEdit, parseInboxNote, parseInboxSshKey, parseInboxSshKeyEdit, parseInboxTabs, SIGNED_INBOX_VERSION, type InboxTabs } from '@notes/shared/extension';
+import { IDENTITY_BODY_FIELDS, inboxRowVersion, inboxTabItemId, parseInboxCard, parseInboxCardEdit, parseInboxClip, parseInboxCustom, parseInboxCustomEdit, parseInboxIdentity, parseInboxIdentityEdit, parseInboxKeyHalf, parseInboxLoginEdit, parseInboxNote, parseInboxSshKey, parseInboxSshKeyEdit, parseInboxTabs, SIGNED_INBOX_VERSION, type InboxTabs } from '@notes/shared/extension';
 import { db } from '../db';
 import { findNamedFolder } from '../folders';
 import { createNote, normalizeTag } from '../notesRepo';
 import { buildLinkBody, linkDomain } from '../linkBody';
 import { serializeLoginBody } from '../loginBody';
-import { withCardExtras, withIdentityExtras, withLoginExtras, withSshExtras } from '../loginExtras';
+import { withCardExtras, withCustomExtras, withIdentityExtras, withSshExtras } from '../loginExtras';
 import { withVaultExpiry } from '../vaultExpiry';
 import { serializeCardBody } from '../cardBody';
+import { emptyCustomData, serializeCustomBody } from '../customBody';
 import { deriveIdentityTitle, emptyIdentityData, serializeIdentityBody } from '../identityBody';
 import { serializeSshKeyBody } from '../sshKeyBody';
 import { hasPin } from '../pin';
 import { unsyncedDeletes } from '../unsyncedDeletes';
 import { IMPORT_FOLDER_LIMIT } from '../import/folderImport';
-import { adoptClip, createInboxNote, parseClip, parsePicture, resolveInboxFolderTarget } from './clipAndPictures';
+import { adoptClip, createInboxNote, parsePicture, resolveInboxFolderTarget } from './clipAndPictures';
 import { openRow, pageReader, type OpenedRow } from './inboxOpen';
 import { decodeJson, EDIT_KINDS, INBOX_PAGE, INBOX_PAGES, TABS_GROUP_FOLDER_LIMIT, type AdoptDeps, type FreshHalf, type InboxRow } from './store';
-import { derivedCardTitle, onServer, parseLogin, planEdit, runEdit, toVaultFields, vaultEditTrust, type EditPlan, type EditTrust, type ParsedVaultEdit } from './vaultEdits';
+import { buildInboxLoginTrackers, derivedCardTitle, onServer, parseLogin, planEdit, runEdit, toCustomVaultFields, toVaultFields, vaultEditTrust, type EditPlan, type EditTrust, type ParsedVaultEdit } from './vaultEdits';
 
 // ── Adoption ───────────────────────────────────────────────────────
 
@@ -183,7 +184,9 @@ async function adoptPage(
             ? (() => { const e = parseInboxCardEdit(raw, id); return e ? { kind: 'cardedit', edit: e } : null; })()
             : row.kind === 'identityedit'
               ? (() => { const e = parseInboxIdentityEdit(raw, id); return e ? { kind: 'identityedit', edit: e } : null; })()
-              : (() => { const e = parseInboxSshKeyEdit(raw, id); return e ? { kind: 'sshedit', edit: e } : null; })();
+              : row.kind === 'customedit'
+                ? (() => { const e = parseInboxCustomEdit(raw, id); return e ? { kind: 'customedit', edit: e } : null; })()
+                : (() => { const e = parseInboxSshKeyEdit(raw, id); return e ? { kind: 'sshedit', edit: e } : null; })();
     const replayed = parsed?.edit.queuedAt !== undefined
       ? Date.parse(row.created_at) - parsed.edit.queuedAt > EDIT_REPLAY_MS
       : Number.isFinite(requiredFrom) && !(Date.parse(row.created_at) < requiredFrom);
@@ -395,10 +398,7 @@ async function adoptPage(
       if (login.pinProtected && pinUnknown()) continue;
       const body = serializeLoginBody({ url: login.url, username: login.username, password: login.password, totp: login.totp, notes: login.notes });
       const tags = [...new Set(login.tags.map(normalizeTag).filter(Boolean))];
-      const baseTrackers = (login.extraUrls.length || login.fields.length)
-        ? withLoginExtras(undefined, { extraUrls: login.extraUrls, fields: toVaultFields(login.fields) })
-        : undefined;
-      const trackers = login.expires ? withVaultExpiry(baseTrackers, { day: login.expires }) : baseTrackers;
+      const trackers = buildInboxLoginTrackers(login);
       await createNote(login.name || login.url || login.username, body, tags, login.pinned, 'login', resolveInboxFolderTarget(login.folder, login.newFolder, deps), {
         id: itemId,
         counted: false,
@@ -485,31 +485,11 @@ async function adoptPage(
       }
       if (!mine.has(id) || !deps.isCurrent()) continue;
       if (ident.pinProtected === true && pinUnknown()) continue;
-      const data = {
-        ...emptyIdentityData(),
-        ...(ident.title ? { title: ident.title } : {}),
-        ...(ident.firstName ? { firstName: ident.firstName } : {}),
-        ...(ident.middleName ? { middleName: ident.middleName } : {}),
-        ...(ident.lastName ? { lastName: ident.lastName } : {}),
-        ...(ident.suffix ? { suffix: ident.suffix } : {}),
-        ...(ident.birthDate ? { birthDate: ident.birthDate } : {}),
-        ...(ident.username ? { username: ident.username } : {}),
-        ...(ident.company ? { company: ident.company } : {}),
-        ...(ident.jobTitle ? { jobTitle: ident.jobTitle } : {}),
-        ...(ident.ssn ? { ssn: ident.ssn } : {}),
-        ...(ident.passportNumber ? { passportNumber: ident.passportNumber } : {}),
-        ...(ident.licenseNumber ? { licenseNumber: ident.licenseNumber } : {}),
-        ...(ident.email ? { email: ident.email } : {}),
-        ...(ident.phone ? { phone: ident.phone } : {}),
-        ...(ident.address1 ? { address1: ident.address1 } : {}),
-        ...(ident.address2 ? { address2: ident.address2 } : {}),
-        ...(ident.address3 ? { address3: ident.address3 } : {}),
-        ...(ident.city ? { city: ident.city } : {}),
-        ...(ident.state ? { state: ident.state } : {}),
-        ...(ident.postalCode ? { postalCode: ident.postalCode } : {}),
-        ...(ident.country ? { country: ident.country } : {}),
-        ...(ident.notes ? { notes: ident.notes } : {}),
-      };
+      const data = emptyIdentityData();
+      for (const key of IDENTITY_BODY_FIELDS) {
+        if (ident[key]) data[key] = ident[key];
+      }
+      if (ident.notes) data.notes = ident.notes;
       const body = serializeIdentityBody(data);
       const tags = [...new Set((ident.tags ?? []).map(normalizeTag).filter(Boolean))];
       const baseTrackers = ident.fields?.length ? withIdentityExtras(undefined, { fields: toVaultFields(ident.fields) }) : undefined;
@@ -523,10 +503,42 @@ async function adoptPage(
       adopted += 1;
       continue;
     }
+    if (row.kind === 'custom') {
+      const custom = parseInboxCustom(decode(plain), id);
+      if (!custom) {
+        refuse.push(id);
+        continue;
+      }
+      if (existing) {
+        if (onServer(existing)) settled.push(id);
+        continue;
+      }
+      if (!mine.has(id) || !deps.isCurrent()) continue;
+      if (custom.pinProtected === true && pinUnknown()) continue;
+      const body = serializeCustomBody({
+        ...emptyCustomData(),
+        ...(custom.preset ? { preset: custom.preset } : {}),
+        ...(custom.website ? { website: custom.website } : {}),
+        ...(custom.notes ? { notes: custom.notes } : {}),
+      });
+      const tags = [...new Set((custom.tags ?? []).map(normalizeTag).filter(Boolean))];
+      const baseTrackers = custom.fields?.length
+        ? withCustomExtras(undefined, { fields: toCustomVaultFields(custom.fields) })
+        : undefined;
+      const trackers = custom.expires ? withVaultExpiry(baseTrackers, { day: custom.expires }) : baseTrackers;
+      await createNote(custom.name, body, tags, custom.pinned === true, 'custom', resolveInboxFolderTarget(custom.folder, custom.newFolder, deps), {
+        id: itemId,
+        counted: false,
+        pinProtected: custom.pinProtected === true && canPinProtect(),
+        trackers,
+      });
+      adopted += 1;
+      continue;
+    }
     // A picture row names its clip; one that names another clip is not this
     // one's. The rows that name this clip go with it, used or not.
     const rowsOf = [...pictures].filter(([, p]) => p.clip === id).map(([pid]) => pid);
-    const clip = parseClip(decode(plain), id);
+    const clip = parseInboxClip(decode(plain), id);
     if (!clip) {
       refuse.push(id, ...rowsOf);
       continue;

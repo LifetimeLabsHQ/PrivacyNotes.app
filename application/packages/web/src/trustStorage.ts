@@ -6,23 +6,44 @@
 
 import { logAuthEvent } from './authDiag';
 import { isDemoMode } from './demo';
-import { assertSessionWrite } from './sessionWriteGuard';
+import { createListeners } from './listeners';
+import { assertSessionWrite, sameStoredSession } from './sessionWriteGuard';
 import {
+  awaitingSessionSeal,
+  pendingSession,
+  stageSession,
   hasSealKey,
   isSessionName,
   openSession,
   sealedName,
   sealSession,
+  sealRefresh,
   sealsNow,
   setSessionStore,
 } from './sessionSeal';
 
-const TRUST_KEY = 'privacynotes.trusted';
+export const TRUST_KEY = 'privacynotes.trusted';
 // This tab's own answer. The shared flag is one key for the whole browser, so a
 // click in a second tab would move the first tab's PIN wrap and session to disk.
 // A tab takes its answer once, at its first read or from its own sign-in, and
 // keeps it in its own sessionStorage, which a reload keeps.
 const TAB_TRUST_KEY = 'privacynotes.tabTrusted';
+const trustListeners = createListeners();
+
+/** Calls `cb` whenever this tab's trust mode flips via `setTabTrust` or `setTrustedDevice`. */
+export const subscribeTrustChange = trustListeners.subscribe;
+
+function writeTabTrust(trusted: boolean, emit: boolean): void {
+  const next = trusted ? '1' : '0';
+  let prev: string | null = null;
+  try {
+    prev = sessionStorage.getItem(TAB_TRUST_KEY);
+    sessionStorage.setItem(TAB_TRUST_KEY, next);
+  } catch {
+    /* no sessionStorage */
+  }
+  if (emit && prev !== next) trustListeners.notify();
+}
 
 /** Defaults to untrusted when unset (safe for shared/public machines). */
 export function isTrustedDevice(): boolean {
@@ -38,7 +59,7 @@ export function isTrustedDevice(): boolean {
   } catch {
     return false;
   }
-  setTabTrust(shared);
+  writeTabTrust(shared, false);
   return shared;
 }
 
@@ -52,12 +73,12 @@ export const UNTRUSTED_IN_MEMORY = '0m';
 
 /** The trust answer of this tab and of the browser: a sign-in this tab made. */
 export function setTrustedDevice(trusted: boolean): void {
-  setTabTrust(trusted);
   try {
     localStorage.setItem(TRUST_KEY, trusted ? '1' : UNTRUSTED_IN_MEMORY);
   } catch {
     /* storage unavailable - nothing to persist, caller still gets in-memory session */
   }
+  writeTabTrust(trusted, true);
 }
 
 /**
@@ -66,11 +87,7 @@ export function setTrustedDevice(trusted: boolean): void {
  * once its return is accepted (`hydrateFromOAuthSession`).
  */
 export function setTabTrust(trusted: boolean): void {
-  try {
-    sessionStorage.setItem(TAB_TRUST_KEY, trusted ? '1' : '0');
-  } catch {
-    /* no sessionStorage */
-  }
+  writeTabTrust(trusted, true);
 }
 
 
@@ -180,6 +197,7 @@ export const trustAwareStorage: Storage = {
       demoAuthKeys.clear();
       return;
     }
+    stageSession(undefined);
     // Scoped to the auth library's own keys (sb-*) on purpose. This object is
     // handed to supabase-js as its Storage backing; a literal clear() would also
     // destroy the phrase, the wrapped-phrase blobs and the device secret.
@@ -206,6 +224,8 @@ export const trustAwareStorage: Storage = {
   },
   getItem(key: string): string | null {
     if (isDemoAuthKey(key)) return demoAuthKeys.get(key) ?? null;
+    const staged = isSessionName(key) ? pendingSession() : undefined;
+    if (staged !== undefined) return staged;
     const plain = readEither(key);
     if (plain !== null || !isSessionName(key)) return plain;
     // The session sealed under the app lock (sessionSeal.ts): opened with a
@@ -219,7 +239,8 @@ export const trustAwareStorage: Storage = {
     // here, outside the quota-error catch and before removing either copy.
     if (key.startsWith('sb-')) {
       const current = trustAwareStorage.getItem(key);
-      assertSessionWrite(key, current, value);
+      const opaque = current === null && isSessionName(key) ? readEither(sealedName(key)) : null;
+      assertSessionWrite(key, current, value, opaque);
     }
     if (isDemoAuthKey(key)) {
       demoAuthKeys.set(key, value);
@@ -229,6 +250,27 @@ export const trustAwareStorage: Storage = {
     if (isSessionName(key)) {
       // A tab that is not trusted keeps its session in memory and never seals.
       const sealing = trusted && sealsNow();
+      // Keep a new login in memory. A rotation of the shared session must
+      // replace its stale copy even on a failed unlock.
+      if (awaitingSessionSeal()) {
+        const plain = readShared(key);
+        const name = plain === null ? sealedName(key) : key;
+        const raw = plain ?? readShared(name);
+        // An older plain session stays in its existing slot until a proven key can seal it.
+        const refreshed = raw && (plain === null
+          ? sealRefresh(key, raw, value)
+          : sameStoredSession(plain, value) ? value : null);
+        if (refreshed && raw === readShared(name)) {
+          tabSecrets.removeItem(key);
+          if (writeOne(true, name, refreshed)) {
+            stageSession(undefined);
+            return;
+          }
+          if (raw === readShared(name)) removeEverywhere(name);
+        }
+        stageSession(value);
+        return;
+      }
       const sealed = sealing ? sealSession(key, value) : null;
       if (sealed !== null) {
         // Both older copies die first, in every store: a sealed write that
@@ -253,18 +295,15 @@ export const trustAwareStorage: Storage = {
     } catch {
       /* ignore */
     }
-    try {
-      (trusted ? localStorage : tabSecrets).setItem(key, value);
-    } catch {
-      // Quota exceeded or storage disabled. The write is lost and the
-      // caller cannot tell - leave the one trace that makes this
-      // debuggable when a session or phrase later comes up missing.
-      logAuthEvent('storage:setItem-dropped', { key });
-    }
+    writeOne(trusted, key, value);
   },
   removeItem(key: string): void {
     if (isDemoAuthKey(key)) {
       demoAuthKeys.delete(key);
+      return;
+    }
+    if (isSessionName(key) && awaitingSessionSeal()) {
+      stageSession(null);
       return;
     }
     removeEverywhere(key);
@@ -279,6 +318,10 @@ function readEither(key: string): string | null {
   } catch {
     /* ignore */
   }
+  return readShared(key);
+}
+
+export function readShared(key: string): string | null {
   try {
     return localStorage.getItem(key);
   } catch {
@@ -305,6 +348,7 @@ function writeOne(trusted: boolean, key: string, value: string): boolean {
     (trusted ? localStorage : tabSecrets).setItem(key, value);
     return true;
   } catch {
+    // A quota or storage refusal can leave a session or phrase missing.
     logAuthEvent('storage:setItem-dropped', { key });
     return false;
   }
@@ -313,6 +357,7 @@ function writeOne(trusted: boolean, key: string, value: string): boolean {
 // The settle of sessionSeal.ts writes in the same stores, and never through
 // the MFA write guard: it writes the value already stored.
 setSessionStore({
+  commit: (key, value) => trustAwareStorage.setItem(key, value),
   trusted: isTrustedDevice,
   readPlain: readEither,
   readSealed: (key) => readEither(sealedName(key)),

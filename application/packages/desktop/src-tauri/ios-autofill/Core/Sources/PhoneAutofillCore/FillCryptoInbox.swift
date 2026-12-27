@@ -112,6 +112,34 @@ extension FillCrypto {
     return aad
   }
 
+  private static func deriveInboxSealKey(
+    privateKey: Curve25519.KeyAgreement.PrivateKey, peer: Data, epk: Data, inboxPublic: Data
+  ) throws -> Data {
+    let peerPub = try Curve25519.KeyAgreement.PublicKey(rawRepresentation: peer)
+    let shared: SharedSecret
+    do {
+      shared = try privateKey.sharedSecretFromKeyAgreement(with: peerPub)
+    } catch {
+      throw FillCryptoError.lowOrderPeerKey
+    }
+    var sharedBytes = shared.withUnsafeBytes { Data($0) }
+    defer { zeroize(&sharedBytes) }
+    if sharedBytes.allSatisfy({ $0 == 0 }) {
+      throw FillCryptoError.lowOrderPeerKey
+    }
+
+    var salt = Data(capacity: 64)
+    salt.append(epk)
+    salt.append(inboxPublic)
+    let symKey = HKDF<SHA256>.deriveKey(
+      inputKeyMaterial: SymmetricKey(data: sharedBytes),
+      salt: salt,
+      info: inboxSealInfo,
+      outputByteCount: 32
+    )
+    return symKey.withUnsafeBytes { Data($0) }
+  }
+
   public static func sealInbox(
     plaintext: Data,
     inboxPublic: Data,
@@ -132,29 +160,7 @@ extension FillCrypto {
       ephemeral = Curve25519.KeyAgreement.PrivateKey()
     }
     let epk = ephemeral.publicKey.rawRepresentation
-    let peerPub = try Curve25519.KeyAgreement.PublicKey(rawRepresentation: inboxPublic)
-    let shared: SharedSecret
-    do {
-      shared = try ephemeral.sharedSecretFromKeyAgreement(with: peerPub)
-    } catch {
-      throw FillCryptoError.lowOrderPeerKey
-    }
-    var sharedBytes = shared.withUnsafeBytes { Data($0) }
-    defer { zeroize(&sharedBytes) }
-    if sharedBytes.allSatisfy({ $0 == 0 }) {
-      throw FillCryptoError.lowOrderPeerKey
-    }
-
-    var salt = Data(capacity: 64)
-    salt.append(epk)
-    salt.append(inboxPublic)
-    let symKey = HKDF<SHA256>.deriveKey(
-      inputKeyMaterial: SymmetricKey(data: sharedBytes),
-      salt: salt,
-      info: inboxSealInfo,
-      outputByteCount: 32
-    )
-    var sealKeyBytes = symKey.withUnsafeBytes { Data($0) }
+    var sealKeyBytes = try deriveInboxSealKey(privateKey: ephemeral, peer: inboxPublic, epk: epk, inboxPublic: inboxPublic)
     defer { zeroize(&sealKeyBytes) }
 
     let nonce = try fixedNonce ?? randomBytes(24)
@@ -191,29 +197,7 @@ extension FillCrypto {
 
     let priv = try Curve25519.KeyAgreement.PrivateKey(rawRepresentation: inboxSecret)
     let inboxPublic = priv.publicKey.rawRepresentation
-    let peer = try Curve25519.KeyAgreement.PublicKey(rawRepresentation: epk)
-    let shared: SharedSecret
-    do {
-      shared = try priv.sharedSecretFromKeyAgreement(with: peer)
-    } catch {
-      throw FillCryptoError.lowOrderPeerKey
-    }
-    var sharedBytes = shared.withUnsafeBytes { Data($0) }
-    defer { zeroize(&sharedBytes) }
-    if sharedBytes.allSatisfy({ $0 == 0 }) {
-      throw FillCryptoError.lowOrderPeerKey
-    }
-
-    var salt = Data(capacity: 64)
-    salt.append(epk)
-    salt.append(inboxPublic)
-    let symKey = HKDF<SHA256>.deriveKey(
-      inputKeyMaterial: SymmetricKey(data: sharedBytes),
-      salt: salt,
-      info: inboxSealInfo,
-      outputByteCount: 32
-    )
-    var sealKeyBytes = symKey.withUnsafeBytes { Data($0) }
+    var sealKeyBytes = try deriveInboxSealKey(privateKey: priv, peer: epk, epk: epk, inboxPublic: inboxPublic)
     defer { zeroize(&sealKeyBytes) }
 
     let aad = inboxAad(version: version, account: account, kind: kind, rowId: rowId, epk: epk)

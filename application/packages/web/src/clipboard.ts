@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { onLockWipe, wipeGeneration } from './lockWipe';
 import { createListeners } from './listeners';
 
 declare global {
   interface Window {
     /** Installed by MainActivity.kt in the Android app; absent everywhere else. */
-    __pnClipboard?: { copySecret: (text: string, clearAfterSecs: number) => void };
+    __pnClipboard?: { copySecret: (text: string, clearAfterSecs: number) => boolean; clearPending?: () => void };
   }
 }
 
@@ -37,6 +38,7 @@ export function clearClipboardSupported(build: string = __PN_BUILD_PLATFORM__): 
 }
 
 export function normalizeClearClipboard(value: unknown): ClearClipboardSeconds {
+  if (typeof value !== 'number' && (typeof value !== 'string' || !/^\d+$/.test(value.trim()))) return DEFAULT_CLEAR_CLIPBOARD;
   const n = typeof value === 'number' ? value : Number(value);
   return (CLEAR_CLIPBOARD_CHOICES as readonly number[]).includes(n)
     ? (n as ClearClipboardSeconds)
@@ -69,25 +71,49 @@ export function setClearClipboard(secs: ClearClipboardSeconds): void {
   notify();
 }
 
+let sessionRequest: Promise<number | null> | undefined;
+let clearPending: (() => void) | undefined;
+
+onLockWipe(() => {
+  const clear = clearPending;
+  sessionRequest = undefined;
+  clearPending = undefined;
+  clear?.();
+  if (typeof window !== 'undefined') window.__pnClipboard?.clearPending?.();
+});
+
 export function useClearClipboard(): ClearClipboardSeconds {
   return useSyncExternalStore(subscribe, getClearClipboard);
 }
 
-async function writeSecretNative(text: string, clearAfterSecs: number): Promise<boolean> {
-  if (typeof window !== 'undefined' && window.__pnClipboard) {
+async function writeSecretNative(text: string, clearAfterSecs: number, build: string): Promise<boolean> {
+  if (build === 'android') {
     try {
-      window.__pnClipboard.copySecret(text, clearAfterSecs);
-      return true;
+      return window.__pnClipboard?.copySecret(text, clearAfterSecs) === true;
     } catch {
       return false;
     }
   }
-  if (!clearClipboardSupported()) return false;
+  const epoch = wipeGeneration();
   try {
     const { invoke } = await import('@tauri-apps/api/core');
-    await invoke('pasteboard_copy_secret', { text, clearAfterSecs });
+    if (epoch !== wipeGeneration()) throw new Error('Copy canceled');
+    const args = { text, clearAfterSecs };
+    if ((build === 'darwin' || build === 'windows') && (clearAfterSecs || sessionRequest)) {
+      // A lock reload can discard the write reply. Arm the wipe before dispatch (clipboardWipe.test.ts).
+      sessionRequest ??= invoke<number>('pasteboard_begin_secret_session').catch(() => null);
+      const session = await sessionRequest;
+      if (epoch !== wipeGeneration()) throw new Error('Copy canceled');
+      if (typeof session === 'number' && Number.isSafeInteger(session) && session > 0) {
+        clearPending = () => { void invoke('pasteboard_clear_pending_secret', { session }).catch(() => {}); };
+        await invoke('pasteboard_copy_secret', { ...args, session });
+        return true;
+      }
+    }
+    await invoke('pasteboard_copy_secret', args);
     return true;
-  } catch {
+  } catch (error) {
+    if (error === 'clipboard-busy') throw error;
     return false;
   }
 }
@@ -95,33 +121,58 @@ async function writeSecretNative(text: string, clearAfterSecs: number): Promise<
 /**
  * A secret's copy (a Vault secret, the recovery phrase, the 2FA key): on a
  * native build through the OS pasteboard, marked and cleared after the
- * chosen timeout; on web, or when the native write fails, a plain write.
- * `build` is for tests only.
+ * chosen timeout. Retrying a refusal on the web clipboard loses both
+ * protections. See clipboard.test.ts.
  */
-export function copySecretText(text: string, build?: string): Promise<void> {
-  return clearClipboardSupported(build)
-    ? writeSecretNative(text, getClearClipboard()).then((ok) => (ok ? undefined : navigator.clipboard.writeText(text)))
-    : navigator.clipboard.writeText(text);
+export async function copySecretText(text: string, build: string = __PN_BUILD_PLATFORM__): Promise<void> {
+  if (!clearClipboardSupported(build)) return navigator.clipboard.writeText(text);
+  if (!await writeSecretNative(text, getClearClipboard(), build)) throw new Error('Copy refused');
+}
+
+// Vault forms have separate copy hooks. A dialog owns its warning because it covers the Vault.
+const secretFailure = createListeners();
+let failureTimer: ReturnType<typeof setTimeout> | undefined;
+
+function dismissFailure(): void {
+  if (!failureTimer) return;
+  clearTimeout(failureTimer);
+  failureTimer = undefined;
+  secretFailure.notify();
+}
+
+export function useSecretCopyFailure(): boolean {
+  return useSyncExternalStore(secretFailure.subscribe, () => failureTimer !== undefined);
 }
 
 export type CopyFn = (text: string, label: string, opts?: { secret?: boolean }) => void;
 
-export function useCopyToClipboard() {
+export function useCopyToClipboard(setInlineFailure?: (failed: boolean) => void) {
   const feedbackTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [copied, setCopied] = useState<string | null>(null);
 
   const copy: CopyFn = useCallback((text: string, label: string, opts?: { secret?: boolean }) => {
     const write = opts?.secret ? copySecretText(text) : navigator.clipboard.writeText(text);
     write.then(() => {
+      if (opts?.secret) {
+        setInlineFailure?.(false);
+        dismissFailure();
+      }
       setCopied(label);
       if (feedbackTimer.current) clearTimeout(feedbackTimer.current);
       feedbackTimer.current = setTimeout(() => setCopied(null), 2000);
     }).catch(() => {
-      // Clipboard write denied (revoked permission, sandboxed embed).
-      // No "Copied" feedback is the honest signal; without this catch
-      // the rejection surfaces as an uncaught error in the console.
+      if (opts?.secret && clearClipboardSupported()) {
+        setCopied(null);
+        if (setInlineFailure) {
+          setInlineFailure(true);
+          return;
+        }
+        clearTimeout(failureTimer);
+        failureTimer = setTimeout(dismissFailure, 3000);
+        secretFailure.notify();
+      }
     });
-  }, []);
+  }, [setInlineFailure]);
 
   useEffect(() => () => {
     if (feedbackTimer.current) clearTimeout(feedbackTimer.current);

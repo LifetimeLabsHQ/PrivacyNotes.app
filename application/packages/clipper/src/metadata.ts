@@ -5,6 +5,8 @@
  * then the document title.
  */
 
+import { cleanClipText, domPrototype } from './clean';
+
 export interface PageMeta {
   title: string;
   byline: string;
@@ -20,8 +22,12 @@ export interface PageMeta {
 
 type Source = Partial<Omit<PageMeta, 'isArticle'>>;
 
-export function readMetadata(doc: Document): PageMeta {
-  const sources: Source[] = [citation(doc), openGraph(doc), jsonLd(doc), dublinCore(doc), { title: doc.title }];
+export type ArticleFields = Pick<PageMeta, 'title' | 'byline'>;
+
+export function readMetadata(doc: Document, article?: ArticleFields): PageMeta {
+  const title = Reflect.get(domPrototype(doc), 'title', doc);
+  const ld = jsonLd(doc);
+  const sources: Source[] = [citation(doc), openGraph(doc), article ?? ld, dublinCore(doc), { title }];
   const pick = (key: Exclude<keyof PageMeta, 'isArticle'>): string => {
     for (const s of sources) {
       const v = clean(s[key], key === 'image' ? 2000 : 300);
@@ -39,19 +45,19 @@ export function readMetadata(doc: Document): PageMeta {
     published,
     description: pick('description'),
     image: pick('image'),
-    isArticle: ogType === 'article' || Boolean(published) || hasArticleLd(doc),
+    isArticle: ogType === 'article' || Boolean(published) || ld.isArticle,
   };
 }
 
 /** One line of plain text, at most `max` characters. */
 function clean(v: string | undefined, max: number): string {
-  return (v ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
+  return cleanClipText(typeof v === 'string' ? v : '').replace(/\s+/g, ' ').trim().slice(0, max);
 }
 
 function meta(doc: Document, ...names: string[]): string {
   for (const name of names) {
     const lower = name.toLowerCase();
-    for (const el of Array.from(doc.querySelectorAll('meta'))) {
+    for (const el of Array.from(domPrototype(doc).querySelectorAll.call(doc, 'meta'))) {
       const key = (el.getAttribute('name') ?? el.getAttribute('property') ?? '').toLowerCase();
       const content = el.getAttribute('content');
       if (key === lower && content?.trim()) return content;
@@ -90,60 +96,48 @@ function dublinCore(doc: Document): Source {
   };
 }
 
-const ARTICLE_TYPES = /^(?:Article|NewsArticle|BlogPosting|Report|ScholarlyArticle|TechArticle|Recipe|WebPage|HowTo)$/;
-
-const NEWS_TYPES = /^(?:Article|NewsArticle|BlogPosting|Report|ScholarlyArticle|TechArticle|Recipe|HowTo|ReportageNewsArticle|AnalysisNewsArticle|OpinionNewsArticle)$/;
-
-function hasArticleLd(doc: Document): boolean {
-  for (const script of Array.from(doc.querySelectorAll('script[type="application/ld+json"]'))) {
-    try {
-      const node = findArticle(JSON.parse(script.textContent ?? ''), 0);
-      const types = node ? (Array.isArray(node['@type']) ? node['@type'] : [node['@type']]) : [];
-      if (types.some((t) => typeof t === 'string' && NEWS_TYPES.test(t))) return true;
-    } catch {
-      // Not JSON: the next script.
-    }
-  }
-  return false;
-}
-
-function jsonLd(doc: Document): Source {
-  for (const script of Array.from(doc.querySelectorAll('script[type="application/ld+json"]'))) {
-    let data: unknown;
-    try {
-      data = JSON.parse(script.textContent ?? '');
-    } catch {
-      continue;
-    }
-    const node = findArticle(data, 0);
-    if (!node) continue;
-    return {
-      title: text(node.headline) || text(node.name),
-      byline: names(node.author),
-      siteName: names(node.publisher),
-      published: text(node.datePublished),
-      description: text(node.description),
-      image: imageUrl(node.image),
-    };
-  }
-  return {};
-}
+const ARTICLE_TYPES = /^(?:Article|NewsArticle|BlogPosting|Report|ScholarlyArticle|TechArticle|Recipe|HowTo|ReportageNewsArticle|AnalysisNewsArticle|OpinionNewsArticle)$/;
 
 type Obj = Record<string, unknown>;
 
-function findArticle(data: unknown, depth: number): Obj | null {
-  if (depth > 4 || !data || typeof data !== 'object') return null;
-  if (Array.isArray(data)) {
-    for (const item of data) {
-      const found = findArticle(item, depth + 1);
-      if (found) return found;
+function jsonLd(doc: Document): Source & { isArticle: boolean } {
+  let page: Obj | undefined;
+  function findArticle(data: unknown, depth: number): Obj | undefined {
+    if (depth > 4 || !data || typeof data !== 'object') return;
+    if (Array.isArray(data)) {
+      for (const item of data) {
+        const found = findArticle(item, depth + 1);
+        if (found) return found;
+      }
+      return;
     }
-    return null;
+    const obj = data as Obj;
+    const types = Array.isArray(obj['@type']) ? obj['@type'] : [obj['@type']];
+    if (types.some((t) => typeof t === 'string' && ARTICLE_TYPES.test(t))) return obj;
+    if (types.includes('WebPage')) page ??= obj;
+    return findArticle(obj['@graph'], depth + 1);
   }
-  const obj = data as Obj;
-  const types = Array.isArray(obj['@type']) ? obj['@type'] : [obj['@type']];
-  if (types.some((t) => typeof t === 'string' && ARTICLE_TYPES.test(t))) return obj;
-  return findArticle(obj['@graph'], depth + 1);
+
+  let article: Obj | undefined;
+  for (const script of Array.from(domPrototype(doc).querySelectorAll.call(doc, 'script[type="application/ld+json"]'))) {
+    try {
+      article = findArticle(JSON.parse(script.textContent ?? ''), 0);
+      if (article) break;
+    } catch {
+      continue;
+    }
+  }
+  const node = article ?? page;
+  if (!node) return { isArticle: false };
+  return {
+    isArticle: Boolean(article),
+    title: text(node.headline) || text(node.name),
+    byline: names(node.author),
+    siteName: names(node.publisher),
+    published: text(node.datePublished),
+    description: text(node.description),
+    image: imageUrl(node.image),
+  };
 }
 
 function text(v: unknown): string {

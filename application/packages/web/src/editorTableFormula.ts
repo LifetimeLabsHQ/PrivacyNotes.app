@@ -7,7 +7,7 @@ import { TableMap } from '@tiptap/pm/tables';
 import { activeLocale } from './i18n';
 import { blockContains, touchesTopBlock } from './editorDirection';
 import { evaluateTable, formatFormulaValue, isFormulaText } from './tableFormula';
-import { tableCells } from './tableCells';
+import { formulaCellText, fitsTableGrid, tableCells } from './tableCells';
 
 /**
  * Draw a table formula's result over the formula. The cell text stays `=SUM(B2:B7)`
@@ -52,6 +52,7 @@ function plainTextRange(cell: ProseMirrorNode, cellRelPos: number): { relFrom: n
 
 /** Every formula cell of one table, with the grid it must be evaluated against. */
 function tableTargets(table: ProseMirrorNode): { grid: string[][]; targets: Target[] } {
+  if (!fitsTableGrid(table)) return { grid: [], targets: [] };
   const map = TableMap.get(table);
   const byPos = tableCells(table);
   const grid: string[][] = [];
@@ -70,7 +71,7 @@ function tableTargets(table: ProseMirrorNode): { grid: string[][]; targets: Targ
         cells.push('');
         continue;
       }
-      cells.push(cell.textContent);
+      cells.push(formulaCellText(cell));
       const range = plainTextRange(cell, cellPos);
       if (!range || !isFormulaText(range.text) || painted.has(cellPos)) continue;
       painted.add(cellPos);

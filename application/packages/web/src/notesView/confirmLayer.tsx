@@ -29,13 +29,13 @@ import type { useSettingsDoors } from './useSettingsDoors';
 export function renderFolderPicker(args: {
   spacesBag: ReturnType<typeof useSpacesState>;
   settingsDoors: ReturnType<typeof useSettingsDoors>;
-  folderPicker: { mode: 'note'; noteIds: string[]; currentFolderId: string | null | undefined; space?: SpaceId; } | { mode: 'folder'; folderId: string; } | null;
+  folderPicker: ReturnType<typeof useFolderActions>['folderPicker'];
   userSettings: UserSettings;
   spaceMoveLabel: (to: SpaceId) => string;
   allSpacesFolderCounts: Map<string, number>;
   folderCounts: Map<string, number>;
   setFolderPicker: ReturnType<typeof useFolderActions>['setFolderPicker'];
-  handleMoveNotesToFolder: (noteIds: string[], folderId: string | null) => Promise<void>;
+  handleMoveNotesToFolder: ReturnType<typeof useFolderActions>['handleMoveNotesToFolder'];
   flashToast: (message: string) => void;
   t: TFunction<"notes", undefined>;
   handleMoveFolder: (id: string, newParentId: string | null) => void;
@@ -59,21 +59,23 @@ export function renderFolderPicker(args: {
         label: s.name,
         icon: <SpaceGlyph space={s.id} />,
         folders: foldersIn(userSettings.folders, spaceOfFolder, s.id),
-        unfiled: s.id === 'personal',
+        unfiled: s.id === 'personal' || folderPicker.onlyTasks,
       })).filter((sec) => !folderPicker.space || sec.key === folderPicker.space) : undefined}
       title={folderPicker.mode === 'note' && folderPicker.space ? spaceMoveLabel(folderPicker.space) : undefined}
       mode={folderPicker.mode}
+      currentSpace={folderPicker.currentSpace}
       currentFolderId={folderPicker.mode === 'note' ? folderPicker.currentFolderId : undefined}
       movingFolderId={folderPicker.mode === 'folder' ? folderPicker.folderId : undefined}
       counts={spacesOn ? allSpacesFolderCounts : folderCounts}
       sortField={folderSortField}
       sortDir={folderSortDir}
-      onPick={(target) => {
+      onPick={(target, space) => {
         const p = folderPicker;
         setFolderPicker(null);
         if (p.mode === 'note') {
-          void handleMoveNotesToFolder(p.noteIds, target);
-          if (p.space) flashToast(t('shell:spaces.itemMovedToSpace', { space: spaceName(p.space) }));
+          void handleMoveNotesToFolder(p.noteIds, target, space).then(saved => {
+            if (saved && p.space) flashToast(t('shell:spaces.itemMovedToSpace', { space: spaceName(p.space) }));
+          });
         } else handleMoveFolder(p.folderId, target);
       }}
       onCreateFolder={(name, parentId) => handleCreateFolder(name, parentId, folderPicker.mode === 'note' ? folderPicker.space : undefined)}
@@ -148,8 +150,12 @@ export function renderCalendarQuestion(args: {
         onClose={calendarActions.dismissQuestion}
         choices={[
           { label: t('shell:repeat.thisOccurrence'), onSelect: () => q.answer('this') },
-          { label: t('shell:repeat.thisAndFollowing'), onSelect: () => q.answer('following') },
-          { label: t('shell:repeat.allOccurrences'), onSelect: () => q.answer('all') },
+          ...(q.allowFollowing === false ? [] : [
+            { label: t('shell:repeat.thisAndFollowing'), onSelect: () => q.answer('following') },
+          ]),
+          ...(q.allowAll === false ? [] : [
+            { label: t('shell:repeat.allOccurrences'), onSelect: () => q.answer('all') },
+          ]),
         ]}
       >
         <span dir="auto" className="font-medium text-pn">{q.title || t('common:state.untitled')}</span>
@@ -190,8 +196,12 @@ export function renderBulkTrashEmpty(args: {
 /**
  * The bulk trash confirm.
  */
+function bulkTrashAsk(personas: readonly unknown[], pending: { checked?: boolean }) {
+  return personaTrashAsk(personas.length > 0 || !!pending.checked);
+}
+
 export function renderBulkTrash(args: {
-  bulkTrashPending: { ids: string[]; skipped: number; } | null;
+  bulkTrashPending: { ids: string[]; skipped: number; hidden?: number; checked?: boolean; } | null;
   t: TFunction<"notes", undefined>;
   setSkipTrashConfirm: Dispatch<SetStateAction<boolean>>;
   executeBulkDeleteForever: () => Promise<void>;
@@ -213,15 +223,15 @@ export function renderBulkTrash(args: {
       variant="warning"
       confirmIcon={PILLAR_GLYPHS.trash}
       titleIcon={PILLAR_GLYPHS.trash}
-      enterConfirms={personaTrashAsk(personaLines.length > 0).enterConfirms}
-      focusCancel={personaLines.length > 0}
+      enterConfirms={bulkTrashAsk(personaLines, bulkTrashPending).enterConfirms}
+      focusCancel={!bulkTrashAsk(personaLines, bulkTrashPending).enterConfirms}
       extra={{
         label: t('shell:contextMenu.deleteForever'),
         // "Don't ask again" is about the Trash step, so this answer
         // leaves the setting as it is.
         onSelect: () => { setSkipTrashConfirm(false); void executeBulkDeleteForever(); },
       }}
-      footnote={personaTrashAsk(personaLines.length > 0).keyHint && (
+      footnote={bulkTrashAsk(personaLines, bulkTrashPending).keyHint && (
         <Trans
           i18nKey="notes:bulkTrash.keys"
           values={{ trash: keyText('moveToTrash'), ask: keyText('deleteAsk') }}
@@ -232,25 +242,26 @@ export function renderBulkTrash(args: {
       onConfirm={() => {
         // "Don't ask again" turns the question off on every device; the
         // Editor settings turn it back on.
-        if (skipTrashConfirm) mutateSettings((prev) => ({ ...prev, confirmTrash: false }));
+        if (skipTrashConfirm && bulkTrashAsk(personaLines, bulkTrashPending).dontAskAgain) mutateSettings((prev) => ({ ...prev, confirmTrash: false }));
         setSkipTrashConfirm(false);
         void executeBulkTrash();
       }}
       onClose={() => { setSkipTrashConfirm(false); dismissBulkTrash(); }}
     >
       <Trans
-        i18nKey="notes:bulkTrash.body"
+        i18nKey={bulkTrashPending.checked ? 'notes:bulkTrash.checked' : 'notes:bulkTrash.body'}
         count={bulkTrashPending.ids.length}
         values={{ count: bulkTrashPending.ids.length }}
         components={{ highlight: <span className="font-medium text-pn" /> }}
       />
+      {!!bulkTrashPending.hidden && <p className="mt-3">{t('bulkTrash.hidden', { count: bulkTrashPending.hidden })}</p>}
       <ReadOnlySkipNotice count={bulkTrashPending.skipped} />
       {personaLines.map((p) => (
         <p key={p.id} className="mt-3">
           {personaTrashLines(p, (titles, more, users, sites) => personaLoginList(t, titles, more, activeLocale(), users, sites)).map((l) => t(l.key, l.opts)).join(' ')}
         </p>
       ))}
-      {personaTrashAsk(personaLines.length > 0).dontAskAgain && <Checkbox
+      {bulkTrashAsk(personaLines, bulkTrashPending).dontAskAgain && <Checkbox
         label={t('bulkTrash.dontAskAgain')}
         checked={skipTrashConfirm}
         onChange={(e) => setSkipTrashConfirm(e.target.checked)}
@@ -310,10 +321,10 @@ export function renderArchiveConfirm(args: {
  * The duplicate confirm.
  */
 export function renderDuplicateConfirm(args: {
-  duplicatePending: number | null;
+  duplicatePending: string[] | null;
   t: TFunction<"notes", undefined>;
-  setDuplicatePending: Dispatch<SetStateAction<number | null>>;
-  handleBulkDuplicate: () => Promise<void>;
+  setDuplicatePending: Dispatch<SetStateAction<string[] | null>>;
+  handleBulkDuplicate: (ids: string[]) => Promise<void>;
 }) {
   const { duplicatePending, t, setDuplicatePending, handleBulkDuplicate } = args;
   return duplicatePending !== null && (
@@ -326,14 +337,14 @@ export function renderDuplicateConfirm(args: {
       enterConfirms
       onConfirm={() => {
         setDuplicatePending(null);
-        void handleBulkDuplicate();
+        void handleBulkDuplicate(duplicatePending);
       }}
       onClose={() => setDuplicatePending(null)}
     >
       <Trans
         i18nKey="notes:duplicateConfirm.body"
-        count={duplicatePending}
-        values={{ count: duplicatePending }}
+        count={duplicatePending.length}
+        values={{ count: duplicatePending.length }}
         components={{ highlight: <span className="font-medium text-pn" /> }}
       />
     </ConfirmModal>

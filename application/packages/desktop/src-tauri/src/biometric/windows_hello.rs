@@ -86,8 +86,10 @@ const CHALLENGE_BYTES: u32 = 32;
 const MIN_SIGNATURE_BYTES: usize = 32;
 
 fn random(count: u32) -> Result<Vec<u8>, KeyFailure> {
-    let buffer = CryptographicBuffer::GenerateRandom(count).map_err(|_| KeyFailure::Unsupported)?;
-    bytes_of(&buffer).ok_or(KeyFailure::Unsupported)
+    use ring::rand::{SecureRandom, SystemRandom};
+    let mut bytes = vec![0; count as usize];
+    SystemRandom::new().fill(&mut bytes).map_err(|_| KeyFailure::Unsupported)?;
+    Ok(bytes)
 }
 
 fn bytes_of(buffer: &IBuffer) -> Option<Vec<u8>> {
@@ -275,7 +277,7 @@ pub fn key_delete(_app: &tauri::AppHandle, handle: String) {
 // that runs as this user can use both, as it can use the app itself. A
 // cleared TPM loses the key: the open answers `failed`, and the app asks
 // for the phrase once.
-use windows::Win32::Foundation::{LocalFree, HLOCAL, NTE_BAD_KEYSET, TBS_E_TPM_NOT_FOUND};
+use windows::Win32::Foundation::{LocalFree, HLOCAL, NTE_BAD_KEYSET, NTE_EXISTS, TBS_E_TPM_NOT_FOUND};
 use windows::Win32::System::TpmBaseServices::{Tbsi_GetDeviceInfo, TPM_DEVICE_INFO};
 use windows::Win32::Security::Cryptography::{
     CryptProtectData, CryptUnprotectData, NCryptCreatePersistedKey, NCryptDecrypt, NCryptDeleteKey,
@@ -417,22 +419,51 @@ pub fn tpm_missing() -> bool {
     found == TBS_E_TPM_NOT_FOUND.0 as u32 || platform_provider().is_none()
 }
 
+static CREATE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+fn with_creation_lock<T>(create: impl FnOnce() -> T) -> T {
+    let _guard = CREATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    create()
+}
+
+fn created_or_reopened<T>(
+    result: Result<(), windows::core::HRESULT>,
+    reopen: impl FnOnce() -> Result<T, KeyFailure>,
+) -> Result<Option<T>, KeyFailure> {
+    match result {
+        Ok(()) => Ok(None),
+        Err(NTE_EXISTS) => reopen().map(Some),
+        Err(_) => Err(KeyFailure::Unsupported),
+    }
+}
+
+fn open_tpm_key(purpose: &Purpose, provider: &NCrypt) -> Result<NCrypt, windows::core::HRESULT> {
+    let mut key = NCRYPT_KEY_HANDLE::default();
+    // SAFETY: the provider and name stay live and the key out-pointer is exclusive.
+    unsafe { NCryptOpenKey(NCRYPT_PROV_HANDLE(provider.0), &mut key, purpose.tpm_key_name, CERT_KEY_SPEC(0), NCRYPT_SILENT_FLAG) }
+        .map_err(|e| e.code())?;
+    Ok(NCrypt(key.0))
+}
+
 /// The account's TPM key, made on first use. `made` says whether this
 /// call made it, so a key that fails its first read-back can go.
 fn tpm_key(purpose: &Purpose, provider: &NCrypt) -> Result<(NCrypt, bool), KeyFailure> {
-    let prov = NCRYPT_PROV_HANDLE(provider.0);
-    let mut key = NCRYPT_KEY_HANDLE::default();
-    // SAFETY: prov is a live NCrypt provider handle, key is a valid out-pointer, and tpm_key_name is static wide text.
-    match unsafe { NCryptOpenKey(prov, &mut key, purpose.tpm_key_name, CERT_KEY_SPEC(0), NCRYPT_SILENT_FLAG) } {
-        Ok(()) => return Ok((NCrypt(key.0), false)),
-        Err(e) if e.code() == NTE_BAD_KEYSET => {}
+    let reopen = || open_tpm_key(purpose, provider).map_err(|_| KeyFailure::Unsupported);
+    match open_tpm_key(purpose, provider) {
+        Ok(key) => return Ok((key, false)),
+        Err(NTE_BAD_KEYSET) => {}
         Err(_) => return Err(KeyFailure::Unsupported),
     }
+    let prov = NCRYPT_PROV_HANDLE(provider.0);
+    let mut key = NCRYPT_KEY_HANDLE::default();
     // SAFETY: prov is a live NCrypt provider handle and key, algorithm, and key name pointers are valid for the call.
-    unsafe {
+    let created = unsafe {
         NCryptCreatePersistedKey(prov, &mut key, BCRYPT_RSA_ALGORITHM, purpose.tpm_key_name, CERT_KEY_SPEC(0), NCRYPT_FLAGS(0))
     }
-    .map_err(|_| KeyFailure::Unsupported)?;
+    .map_err(|e| e.code());
+    if let Some(existing) = created_or_reopened(created, reopen)? {
+        return Ok((existing, false));
+    }
     let key = NCrypt(key.0);
     let handle = NCRYPT_KEY_HANDLE(key.0);
     // SAFETY: key is an unfinalized owned NCrypt key handle and the 4-byte length slice stays live for the call.
@@ -441,7 +472,10 @@ fn tpm_key(purpose: &Purpose, provider: &NCrypt) -> Result<(NCrypt, bool), KeyFa
     }
     .map_err(|_| KeyFailure::Unsupported)?;
     // SAFETY: handle is an owned unfinalized NCrypt key handle finalized once here.
-    unsafe { NCryptFinalizeKey(handle, NCRYPT_SILENT_FLAG) }.map_err(|_| KeyFailure::Unsupported)?;
+    let finalized = unsafe { NCryptFinalizeKey(handle, NCRYPT_SILENT_FLAG) }.map_err(|e| e.code());
+    if let Some(existing) = created_or_reopened(finalized, reopen)? {
+        return Ok((existing, false));
+    }
     Ok((key, true))
 }
 
@@ -472,9 +506,14 @@ fn rsa(key: &NCrypt, input: &[u8], decrypt: bool) -> Option<Vec<u8>> {
 }
 
 fn tpm_create(purpose: &Purpose) -> Result<(String, String), KeyFailure> {
+    // A second writer must not use a fresh key until its first read-back can no longer delete it.
+    with_creation_lock(|| create_checked(purpose))
+}
+
+fn create_checked(purpose: &Purpose) -> Result<(String, String), KeyFailure> {
     let provider = platform_provider().ok_or(KeyFailure::Unsupported)?;
-    let (key, made) = tpm_key(purpose, &provider)?;
     let secret = random(DEVICE_SECRET_BYTES as u32)?;
+    let (key, made) = tpm_key(purpose, &provider)?;
     let sealed = rsa(&key, &secret, false);
     // The read-back: a key that cannot open what it sealed is no key. A
     // key this call made and that fails here holds no envelope yet, so
@@ -498,11 +537,7 @@ fn tpm_create(purpose: &Purpose) -> Result<(String, String), KeyFailure> {
 
 fn tpm_open(purpose: &Purpose, sealed: &[u8]) -> Result<Vec<u8>, KeyFailure> {
     let provider = platform_provider().ok_or(KeyFailure::Failed)?;
-    let mut key = NCRYPT_KEY_HANDLE::default();
-    // SAFETY: provider is a live NCrypt provider handle, key is a valid out-pointer, and tpm_key_name is static wide text.
-    unsafe { NCryptOpenKey(NCRYPT_PROV_HANDLE(provider.0), &mut key, purpose.tpm_key_name, CERT_KEY_SPEC(0), NCRYPT_SILENT_FLAG) }
-        .map_err(|_| KeyFailure::Failed)?;
-    let key = NCrypt(key.0);
+    let key = open_tpm_key(purpose, &provider).map_err(|_| KeyFailure::Failed)?;
     rsa(&key, sealed, true).ok_or(KeyFailure::Failed)
 }
 
@@ -562,4 +597,23 @@ mod own_storage_key {
             assert_ne!(open_for(&DEVICE_WRAP, &relabelled), Ok(secret), "relabelled, it still does not open");
         }
     }
+}
+
+#[test]
+fn random_bytes_on_a_fresh_worker() {
+    std::thread::spawn(|| {
+        let first = random(32).unwrap();
+        assert_eq!(first.len(), 32);
+        assert_ne!(first, random(32).unwrap());
+        assert_eq!(random(16).unwrap().len(), 16);
+    }).join().unwrap();
+}
+
+#[test]
+fn the_first_writer_keeps_ownership_through_read_back() {
+    with_creation_lock(|| assert!(CREATE.try_lock().is_err()));
+    assert_eq!(with_creation_lock(|| 42), 42);
+    assert_eq!(created_or_reopened(Err(NTE_EXISTS), || Ok(42)), Ok(Some(42)));
+    assert_eq!(created_or_reopened(Ok(()), || Ok(42)), Ok(None));
+    assert_eq!(created_or_reopened(Err(NTE_BAD_KEYSET), || Ok(42)), Err(KeyFailure::Unsupported));
 }

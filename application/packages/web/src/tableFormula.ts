@@ -79,12 +79,12 @@ const AGGREGATES: Record<string, (values: number[]) => number | null> = {
   AVERAGE: (v) => (v.length ? v.reduce((a, b) => a + b, 0) / v.length : null),
   MEDIAN: (v) => {
     if (!v.length) return null;
-    const sorted = [...v].sort((a, b) => a - b);
+    const sorted = v.sort((a, b) => a - b);
     const mid = sorted.length >> 1;
     return sorted.length % 2 ? sorted[mid]! : (sorted[mid - 1]! + sorted[mid]!) / 2;
   },
-  MIN: (v) => (v.length ? Math.min(...v) : null),
-  MAX: (v) => (v.length ? Math.max(...v) : null),
+  MIN: (v) => (v.length ? v.reduce((a, b) => Math.min(a, b)) : null),
+  MAX: (v) => (v.length ? v.reduce((a, b) => Math.max(a, b)) : null),
   COUNT: (v) => v.length,
 };
 
@@ -196,6 +196,12 @@ function columnIndex(letters: string): number {
   return index - 1;
 }
 
+const MAX_SOURCE = 8192;
+const MAX_TOKENS = 2048;
+const MAX_ARGS = 256;
+const MAX_DEPTH = 64;
+const MAX_VISITS = 100_000;
+
 type Token = { kind: 'num'; value: number } | { kind: 'ref'; row: number; col: number } | { kind: 'name'; value: string } | { kind: 'op'; value: string };
 
 /**
@@ -214,6 +220,7 @@ function tokenize(source: string): Token[] | null {
       i++;
       continue;
     }
+    if (tokens.length >= MAX_TOKENS) throw new FormulaLimit();
     if ('+-*/^(),:'.includes(ch)) {
       tokens.push({ kind: 'op', value: ch });
       i++;
@@ -240,16 +247,8 @@ function tokenize(source: string): Token[] | null {
 /** Thrown inside the parser and the walk, never out of this module. */
 class FormulaFailure extends Error {}
 
-/**
- * A cycle, which is deliberately NOT a FormulaFailure.
- *
- * Every other failure stops at the cell that caused it, so a neighbour's
- * broken formula is skipped by a range and the rest of the column still
- * totals. A cycle cannot work that way: the cell that closes the loop would
- * be skipped as "not a number" and the cell that opened it would print a
- * confident total with one row silently missing. So this one travels all the
- * way out, and every cell in the loop shows its own text instead.
- */
+// A limit must reach dependent totals so they cannot skip a failed input.
+class FormulaLimit extends Error {}
 class CycleError extends Error {}
 
 /**
@@ -267,6 +266,7 @@ class Evaluator {
     private readonly scalar: (row: number, col: number) => number,
     private readonly range: (a: { row: number; col: number }, b: { row: number; col: number }) => number[],
     private readonly random: () => number,
+    private readonly budget: { depth: number },
   ) {}
 
   run(): number {
@@ -312,9 +312,15 @@ class Evaluator {
   }
 
   private factor(): number {
-    if (this.eatOp('-')) return -this.factor();
-    if (this.eatOp('+')) return this.factor();
-    return this.power();
+    if (this.budget.depth >= MAX_DEPTH) throw new FormulaLimit();
+    this.budget.depth++;
+    try {
+      if (this.eatOp('-')) return -this.factor();
+      if (this.eatOp('+')) return this.factor();
+      return this.power();
+    } finally {
+      this.budget.depth--;
+    }
   }
 
   /** `^` binds tighter than `*` and to the right: `2^3^2` is 2^9. */
@@ -350,30 +356,34 @@ class Evaluator {
   }
 
   private call(name: string): number {
-    const constant = CONSTANTS[name];
+    const constant = Object.hasOwn(CONSTANTS, name) ? CONSTANTS[name] : undefined;
     if (constant !== undefined) {
       // `PI` and `PI()` are the same thing. An argument is not.
       if (this.eatOp('(') && !this.eatOp(')')) throw new FormulaFailure();
       return constant;
     }
 
-    const aggregate = AGGREGATES[name];
+    const aggregate = Object.hasOwn(AGGREGATES, name) ? AGGREGATES[name] : undefined;
     if (aggregate) {
       if (!this.eatOp('(')) throw new FormulaFailure();
       const values: number[] = [];
       if (!this.eatOp(')')) {
-        do values.push(...this.argument());
-        while (this.eatOp(','));
+        let count = 0;
+        do {
+          if (++count > MAX_ARGS) throw new FormulaLimit();
+          for (const value of this.argument()) values.push(value);
+        } while (this.eatOp(','));
         if (!this.eatOp(')')) throw new FormulaFailure();
       }
       return this.finish(aggregate(values));
     }
 
-    const scalar = SCALARS[name];
+    const scalar = Object.hasOwn(SCALARS, name) ? SCALARS[name] : undefined;
     if (!scalar || !this.eatOp('(')) throw new FormulaFailure();
     const args: number[] = [];
     if (!this.eatOp(')')) {
       do {
+        if (args.length >= scalar.max) throw new FormulaFailure();
         const values = this.argument();
         // A range inside ABS or ROUND is a mistake, not a shorthand for its
         // first cell. Failing here shows the formula, which says so.
@@ -428,14 +438,21 @@ class Evaluator {
  * each cell and marks the ones it is inside, so a cycle fails rather than
  * recursing until the stack ends.
  */
-export function evaluateTable(grid: readonly (readonly string[])[]): (FormulaResult | null)[][] {
+export function evaluateTable(
+  grid: readonly (readonly string[])[],
+  visits?: { remaining: number },
+): (FormulaResult | null)[][] {
+  const budget = { depth: 0 };
+  // A workbook supplies the same allowance across sheets and passes.
+  const ranges = visits ?? { remaining: MAX_VISITS };
   const cached = new Map<string, number | null>();
+  // Repeated totals over the same inputs need one walk. RAND and a range
+  // that skips its own cell give a result specific to its position.
+  const totals = new Map<string, number>();
+  let selfSkips = 0;
   const visiting = new Set<string>();
-  // Cells whose walk ended in a cycle. Every later walk through one ends in
-  // the same cycle, so it fails at once: before this, nothing on a chain that
-  // ended in a cycle was remembered, and a loop of formulas that also total a
-  // column cost about n cubed walks, half a minute for 400 rows on every
-  // change and caret move (external report, 2026-10-24, bug report 22).
+  // Every path through a known cycle fails. Remember it so column totals
+  // do not retrace the same loop for each cell.
   const cycled = new Set<string>();
   // The cells whose formulas we are inside, innermost last. `visiting` answers
   // "is this a cycle"; the last entry answers "is this the cell that wrote the
@@ -480,6 +497,7 @@ export function evaluateTable(grid: readonly (readonly string[])[]): (FormulaRes
    * the rule that lets a column with a header and a note in it still total.
    */
   const scalar = (row: number, col: number): number => {
+    if (visits && --visits.remaining < 0) throw new FormulaLimit();
     const text = textAt(row, col);
     if (text === undefined) throw new FormulaFailure();
     if (text.trim() === '') return 0;
@@ -500,25 +518,41 @@ export function evaluateTable(grid: readonly (readonly string[])[]): (FormulaRes
     const lastRow = Math.min(Math.max(a.row, b.row), grid.length - 1);
     for (let row = Math.max(0, Math.min(a.row, b.row)); row <= lastRow; row++) {
       const lastCol = Math.min(Math.max(a.col, b.col), (grid[row]?.length ?? 0) - 1);
-      for (let col = Math.max(0, Math.min(a.col, b.col)); col <= lastCol; col++) {
-        if (textAt(row, col) === undefined || `${row}:${col}` === self) continue;
+      const firstCol = Math.max(0, Math.min(a.col, b.col));
+      // A row beyond the referenced column still costs a visit, even in a ragged table.
+      ranges.remaining -= Math.max(1, lastCol - firstCol + 1);
+      if (ranges.remaining < 0) throw new FormulaLimit();
+      for (let col = firstCol; col <= lastCol; col++) {
+        if (textAt(row, col) === undefined) continue;
+        if (`${row}:${col}` === self) {
+          selfSkips++;
+          continue;
+        }
         const value = valueAt(row, col);
         if (value !== null) values.push(value);
+        else if (isFormulaText(textAt(row, col)!)) throw new FormulaFailure();
       }
     }
     return values;
   };
 
   const compute = (text: string, cellKey: string): number | null => {
+    if (text.length > MAX_SOURCE) throw new FormulaLimit();
+    const previous = totals.get(text);
+    if (previous !== undefined) return previous;
+    const before = selfSkips;
+    const remaining = ranges.remaining;
     const tokens = tokenize(text.trim().slice(1));
     if (!tokens || tokens.length === 0) return null;
     let roll = 0;
     const random = () => stableRandom(`${cellKey}|${text}|${roll++}`);
     try {
-      const value = new Evaluator(tokens, scalar, range, random).run();
-      return Number.isFinite(value) ? value : null;
+      const value = new Evaluator(tokens, scalar, range, random, budget).run();
+      if (!Number.isFinite(value)) return null;
+      if (!visits && remaining !== ranges.remaining && before === selfSkips && roll === 0) totals.set(text, value);
+      return value;
     } catch (err) {
-      if (err instanceof CycleError) throw err;
+      if (err instanceof CycleError || err instanceof FormulaLimit) throw err;
       return null;
     }
   };
@@ -530,7 +564,7 @@ export function evaluateTable(grid: readonly (readonly string[])[]): (FormulaRes
         const value = valueAt(rowIndex, colIndex);
         return value === null ? { error: true } : { value };
       } catch {
-        // A cycle, the one failure that reaches this far.
+        // Neither a cycle nor an interrupted range can contribute a partial total.
         return { error: true } as const;
       }
     }),

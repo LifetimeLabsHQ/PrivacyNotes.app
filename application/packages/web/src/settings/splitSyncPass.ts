@@ -5,7 +5,8 @@
 // point.
 import type { SupabaseClient } from '@notes/shared';
 import { isDemoMode } from '../demo';
-import { recordSyncFault } from '../syncFaults';
+import { isServerWriteBlocked } from '../syncPause';
+import type { recordSyncFault } from '../syncFaults';
 import { currentKeyEpoch, ringKeyCopies } from '../keyRing';
 import type { LocalCache } from './cacheShape';
 import { blobOf } from './hydrate';
@@ -14,6 +15,7 @@ import { ptrEpochUnknown } from './cache';
 
 /** What the helpers below share of one settings pass (syncUserSettings). */
 export type SplitPassCtx = {
+  reportFault: typeof recordSyncFault;
   supabase: SupabaseClient;
   pubkey: string;
   /** The pass's own copy of the key. */
@@ -107,7 +109,7 @@ export async function resolveServerSplitRow(
 }
 
 // Helper to read + open a server row and (when split) its s/<hex> object in storage mode.
-export type OpenedRowResult =
+type OpenedRowResult =
   | { status: 'defer' }
   | { status: 'epoch-unknown' }
   | {
@@ -120,6 +122,25 @@ export type OpenedRowResult =
       rowOpenedByRing: boolean;
       objOpenedByRing: boolean;
     };
+
+export async function openServerRowForPush(ctx: SplitPassCtx, row: RemoteRow, cache: LocalCache): Promise<OpenedRowResult> {
+  const { value, ring } = openSettingsRowAt(row, ctx.passKey);
+  let raw = value;
+  let rev = revOfRaw(value);
+  if (hasSettingsObjectMark(value)) {
+    const ptr = parseSettingsObjectRef(value);
+    if (!ptr) throw new Error('settings row: malformed settings object pointer');
+    if (ptrEpochUnknown(ptr.epoch)) return { status: 'epoch-unknown' };
+    const healed = await resolveServerSplitRow(ctx, value as Record<string, unknown>, ptr, rev, cache);
+    if (healed.status !== 'ok') return { status: 'defer' };
+    raw = healed.combinedRaw;
+    rev = healed.nextRev;
+  }
+  return {
+    status: 'ok', combinedRaw: raw, objRaw: raw, ptr: null, remoteRowRev: rev, remoteObjRev: rev,
+    rowOpenedByRing: ring, objOpenedByRing: ring,
+  };
+}
 
 export async function openMaybeSplitRow(ctx: SplitPassCtx, row: RemoteRow): Promise<OpenedRowResult> {
   const { passKey, notesAt, step3 } = ctx;
@@ -138,11 +159,11 @@ export async function openMaybeSplitRow(ctx: SplitPassCtx, row: RemoteRow): Prom
     try {
       objBytes = await notesAt.objects.get(objTarget);
     } catch {
-      recordSyncFault({ step: 'settings', code: 'storage' });
+      ctx.reportFault({ step: 'settings', code: 'storage' });
       return { status: 'defer' };
     }
     if (objBytes === null) {
-      recordSyncFault({ step: 'settings', code: 'storage-missing' });
+      ctx.reportFault({ step: 'settings', code: 'storage-missing' });
       return { status: 'defer' };
     }
     const { value: objRaw, ring: objOpenedByRing } = openSettingsObjectAt(objBytes, ptr, passKey);
@@ -168,4 +189,19 @@ export async function openMaybeSplitRow(ctx: SplitPassCtx, row: RemoteRow): Prom
     rowOpenedByRing,
     objOpenedByRing: rowOpenedByRing,
   };
+}
+
+export async function putSettingsObject(ctx: SplitPassCtx, split: { objNonce: string; objCiphertext: Uint8Array }): Promise<boolean> {
+  const { step3, notesAt } = ctx;
+  const target = step3?.settingsObject(split.objNonce);
+  if (target && notesAt.where === 'storage') {
+    if (isServerWriteBlocked()) return false;
+    try {
+      if (await notesAt.objects.put(target, split.objCiphertext) === 'created') return true;
+    } catch {
+      // A lost reply cannot prove the object exists under this nonce.
+    }
+  }
+  ctx.reportFault({ step: 'settings', code: 'storage-put' });
+  return false;
 }

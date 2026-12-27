@@ -1,6 +1,8 @@
 "saved" = "Opgeslagen in PrivacyNotes";
 "failed" = "Opslaan in PrivacyNotes is mislukt";
-"tooLarge" = "Te groot. Maximaal {{limit}} MB per bestand.";
+"tooLarge" = "Je plan staat maximaal {{limit}} MB per bestand toe.";
+"shareLimit" = "Deel tot 5 MB per bestand met Gratis of 100 MB met Pro. Open voor een groter bestand met Pro Bestanden in PrivacyNotes en controleer je uploadlimiet voordat je op + (Uploaden) tikt.";
+"partial" = "{{saved}} van {{total}} opgeslagen. Deze items zijn overgeslagen.";
 "save" = "Opslaan";
 "cancel" = "Annuleren";
 "note" = "Notitie";
@@ -22,3 +24,5 @@
 "addTagPlaceholder" = "Tag toevoegen...";
 "photoCount" = "{{count}} foto's";
 "fileCount" = "{{count}} bestanden";
+"chooseTask" = "Kiezen in PrivacyNotes";
+"pendingTask" = "Open PrivacyNotes om het opslaan van deze taak af te ronden.";

@@ -29,8 +29,9 @@
  */
 
 import { useEffect, useRef, useState, type RefObject } from 'react';
-import { detectPlatform } from './devices';
-import { setSoftKeyboardUp } from './softKeyboard';
+import { detectPlatform } from './devices/platform';
+import { scrollParentOf } from './scrollParent';
+import { isSoftKeyboardUp, setSoftKeyboardUp } from './softKeyboard';
 
 /**
  * True on Android (native app or Android browser), where
@@ -82,7 +83,7 @@ function textareaCaretRect(el: HTMLTextAreaElement): { top: number; bottom: numb
   const mirror = document.createElement('div');
   for (const p of MIRROR_STYLES) mirror.style.setProperty(p, cs.getPropertyValue(p));
   mirror.style.cssText += ';position:absolute;top:0;left:-9999px;visibility:hidden;white-space:pre-wrap;overflow-wrap:break-word;border-style:solid';
-  mirror.textContent = el.value.slice(0, el.selectionEnd);
+  mirror.textContent = el.value.slice(0, el.selectionDirection === 'backward' ? el.selectionStart : el.selectionEnd);
   const mark = document.createElement('span');
   mark.textContent = '​';
   mirror.appendChild(mark);
@@ -94,13 +95,43 @@ function textareaCaretRect(el: HTMLTextAreaElement): { top: number; bottom: numb
   return { top, bottom: top + line.height };
 }
 
-/**
- * Scroll the caret's own column, never the page, so the caret clears the keyboard.
- * Nothing here may scroll the window: a window scroll fires the viewport's
- * scroll event, which calls this again on the next frame, and the page shakes
- * (GitHub #509, where `scrollIntoView` on the Markdown view's textarea did it).
- */
+const STICKY_BAR_VARS = ['--pn-tagrow-h', '--pn-editor-toolbar-h', '--pn-notice-h'] as const;
+
+// Only sticky bars written on wrappers strictly inside `col` cover `col`
+// (outer pane bars do not cover nested scrollers such as split preview).
+// Sticky or fixed descendants of `col` stay put when `col` scrolls, so skip them.
+export function scrollKeyboardCaret(el: HTMLElement, rect: { top: number; bottom: number }) {
+  if (!el.parentElement) return;
+  const col = scrollParentOf(el.parentElement);
+  // Scrolling the page fires another visualViewport scroll and shakes the page.
+  if (col === document.scrollingElement || col === document.documentElement || col === document.body) return;
+  const heights: Partial<Record<(typeof STICKY_BAR_VARS)[number], number>> = {};
+  for (let node: HTMLElement | null = el; node && node !== col; node = node.parentElement) {
+    const pos = getComputedStyle(node).position;
+    if (pos === 'sticky' || pos === 'fixed') return;
+    for (const name of STICKY_BAR_VARS) {
+      if (heights[name] !== undefined) continue;
+      const value = node.style.getPropertyValue(name).trim();
+      if (value) heights[name] = parseFloat(value) || 0;
+    }
+  }
+  const box = col.getBoundingClientRect();
+  const top = box.top
+    + (heights['--pn-tagrow-h'] ?? 0)
+    + (heights['--pn-editor-toolbar-h'] ?? 0)
+    + (heights['--pn-notice-h'] ?? 0);
+  if (top >= box.bottom || rect.bottom <= rect.top) return;
+
+  // Leave room for the line itself even in a one-line pane. Round away from
+  // the covered edge because WebKit can quantize scrollTop to whole pixels.
+  const spare = box.bottom - top - (rect.bottom - rect.top);
+  const margin = Math.max(0, Math.min(24, Math.floor(spare / 2)));
+  if (rect.top < top || spare < 1) col.scrollTop = Math.max(0, col.scrollTop + Math.floor(rect.top - top - margin));
+  else if (rect.bottom > box.bottom - margin) col.scrollTop += Math.ceil(rect.bottom - box.bottom + margin);
+}
+
 function keepCaretVisible() {
+  if (!isSoftKeyboardUp()) return;
   const el = document.activeElement as HTMLElement | null;
   if (!el) return;
   let rect: { top: number; bottom: number };
@@ -110,8 +141,12 @@ function keepCaretVisible() {
     rect = el.getBoundingClientRect();
   } else if (el.isContentEditable) {
     const sel = window.getSelection();
-    if (!sel?.rangeCount) return;
-    let caret = sel.getRangeAt(0).getBoundingClientRect();
+    if (!sel?.rangeCount || !sel.focusNode || !el.contains(sel.focusNode)) return;
+    // A selection can span the entire note. Only its moving end needs to fit.
+    const range = document.createRange();
+    range.setStart(sel.focusNode, sel.focusOffset);
+    range.collapse(true);
+    let caret = range.getBoundingClientRect();
     // A caret on an empty line has no box, so the line's own element is
     // measured instead: its `<br>`, or the node the caret sits in (GitHub #624).
     if (!caret.height) {
@@ -127,14 +162,7 @@ function keepCaretVisible() {
   } else {
     return;
   }
-  // The first ancestor that really scrolls up and down. An element that only
-  // scrolls sideways (overflow-x: auto) computes overflow-y as auto too.
-  let col = el.parentElement;
-  while (col && !(col.scrollHeight > col.clientHeight && /(auto|scroll)/.test(getComputedStyle(col).overflowY))) col = col.parentElement;
-  if (!col) return;
-  const box = col.getBoundingClientRect();
-  const margin = 24;
-  if (rect.bottom > box.bottom - margin) col.scrollTop += rect.bottom - box.bottom + margin;
+  scrollKeyboardCaret(el, rect);
 }
 
 export function useKeyboardOpen(): boolean {
@@ -212,7 +240,12 @@ export function useKeyboardOpen(): boolean {
       setOpen(false);
       return true;
     };
-    const onResize = () => { if (zoomed()) return; check(); fit(false); };
+    const onResize = () => {
+      if (zoomed()) return;
+      const widthChanged = vv.width !== lastWidth.current;
+      check();
+      fit(widthChanged);
+    };
     const onScroll = () => { if (zoomed()) return; fit(true); };
     // Focus moving to another field while the keyboard stays up (the next
     // PIN box, the confirm row) changes no viewport size, so it is asked here.

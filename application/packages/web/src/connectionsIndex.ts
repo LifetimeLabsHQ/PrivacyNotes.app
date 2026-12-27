@@ -1,3 +1,4 @@
+import { formNotesText } from './vaultBody';
 import { noteLinkEntries, noteLinkKey, noteLinkTargets, parseNoteLinkTarget } from './noteLinks';
 import { extractAttachmentIds } from './mediaRefs';
 
@@ -18,32 +19,59 @@ export type LinkIndex = {
   outgoing: Map<string, { ids: string[]; missing: string[] }>;
 };
 
+export type LinkResolver<T = { id: string }> = {
+  hasNote: (name: string) => boolean;
+  resolve: (note: string) => T[];
+};
+
+export type LinkResolverSnapshot<T extends Item = Item> = {
+  readonly items: readonly T[];
+  readonly gatedKey: string;
+  readonly nameScheme: 'noteLinkName';
+  readonly resolver: LinkResolver<T>;
+};
+
+let resolverBuilds = 0;
+
+/** Number of title resolvers constructed; exported for unit tests. */
+export function linkResolverBuildCount(): number {
+  return resolverBuilds;
+}
+
 /**
  * The resolver a click runs, built once over the items: the exact title (any
  * case) first, then the key. A scan of every item per link costs half a
- * second on a library of a few thousand notes, so it is two lookup maps.
+ * second on a library of a few thousand notes. Keep extra groups only for
+ * titles whose link key differs from the exact spelling.
  */
-export function linkResolver<T extends Item>(items: readonly T[], nameOf: (item: T) => string) {
+export function linkResolver<T>(items: readonly T[], nameOf: (item: T) => string): LinkResolver<T> {
+  resolverBuilds++;
   const byExact = new Map<string, T[]>();
   const byKey = new Map<string, T[]>();
-  const add = (map: Map<string, T[]>, k: string, n: T) => {
-    const list = map.get(k);
-    if (list) list.push(n);
-    else map.set(k, [n]);
-  };
-  for (const n of items) {
-    const name = nameOf(n);
-    add(byExact, name.toLowerCase(), n);
+  for (const item of items) {
+    const name = nameOf(item);
+    const exact = name.toLowerCase();
+    const matches = byExact.get(exact);
+    if (matches) matches.push(item);
+    else byExact.set(exact, [item]);
+
+    // Most titles are already their own key. The first spelling that folds
+    // differently starts a separate group, including earlier exact matches.
     const key = noteLinkKey(name);
-    if (key) add(byKey, key, n);
+    if (!key) continue;
+    const group = byKey.get(key);
+    if (group) group.push(item);
+    else if (key !== exact) {
+      const earlier = byExact.get(key);
+      byKey.set(key, earlier ? [...earlier, item] : [item]);
+    }
   }
-  const hasNote = (name: string) => byKey.has(noteLinkKey(name));
-  const resolve = (note: string): T[] => {
-    const exact = byExact.get(note.toLowerCase());
-    if (exact) return exact;
-    const key = noteLinkKey(note);
-    return key ? byKey.get(key) ?? [] : [];
-  };
+  function normalized(name: string) {
+    const key = noteLinkKey(name);
+    return key ? byKey.get(key) ?? byExact.get(key) : undefined;
+  }
+  const hasNote = (name: string) => normalized(name) !== undefined;
+  const resolve = (note: string): T[] => byExact.get(note.toLowerCase()) ?? normalized(note) ?? [];
   return { hasNote, resolve };
 }
 
@@ -98,7 +126,7 @@ export function suggestedLinksInBody<T extends Item>(
   return out;
 }
 
-export function buildLinkIndex<T extends Item>(
+export function buildLinkIndexWithResolver<T extends Item>(
   items: readonly T[],
   {
     nameOf,
@@ -112,16 +140,22 @@ export function buildLinkIndex<T extends Item>(
     /** The text that holds its links: the body (the default), or a form's notes field. */
     textOf?: (item: T) => string;
   },
-): LinkIndex {
+): { index: LinkIndex; resolver: LinkResolver<T> | null } {
   const incoming = new Map<string, string[]>();
   const protectedIncoming = new Map<string, number>();
   const outgoing = new Map<string, { ids: string[]; missing: string[] }>();
-  const resolver = linkResolver(items, nameOf);
-
+  // Fast scan: if no source holds `[[`, skip building the title resolver.
+  const sources: Array<{ source: T; text: string }> = [];
   for (const source of items) {
     if (!isSource(source)) continue;
     const text = textOf ? textOf(source) : source.body;
     if (!text.includes('[[')) continue;
+    sources.push({ source, text });
+  }
+  if (sources.length === 0) return { index: { incoming, protectedIncoming, outgoing }, resolver: null };
+  const resolver = linkResolver(items, nameOf);
+
+  for (const { source, text } of sources) {
     const isProtected = source.pinProtected === 1;
     const out = linksInBody(text, source.id, resolver);
     outgoing.set(source.id, out);
@@ -135,7 +169,21 @@ export function buildLinkIndex<T extends Item>(
       }
     }
   }
-  return { incoming, protectedIncoming, outgoing };
+  return { index: { incoming, protectedIncoming, outgoing }, resolver };
+}
+
+export function buildLinkIndex<T extends Item>(
+  items: readonly T[],
+  opts: {
+    /** The name a note-link finds the item by (`noteLinkName`). */
+    nameOf: (item: T) => string;
+    /** False for an item that holds no text a note-link can sit in. */
+    isSource: (item: T) => boolean;
+    /** The text that holds its links: the body (the default), or a form's notes field. */
+    textOf?: (item: T) => string;
+  },
+): LinkIndex {
+  return buildLinkIndexWithResolver(items, opts).index;
 }
 
 /** The notes that use one file item, PIN-protected counts, and template ids referencing it. */
@@ -169,8 +217,9 @@ export function buildFileUses<T extends Item & { type?: string }>(
   }
   if (uses.size === 0) return new Map();
   for (const item of items) {
-    if (!item.body.includes('pn:file/')) continue;
-    for (const uuid of extractAttachmentIds(item.body)) {
+    if (item.type === 'taskGroup' || !item.body.includes('pn:file/')) continue;
+    const text = item.type === 'taskItem' ? formNotesText(item) : item.body;
+    for (const uuid of extractAttachmentIds(text)) {
       for (const fileId of filesOf.get(uuid) ?? []) {
         if (fileId === item.id) continue;
         const use = uses.get(fileId)!;

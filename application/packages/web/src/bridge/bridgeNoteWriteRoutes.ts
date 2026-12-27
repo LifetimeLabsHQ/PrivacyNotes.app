@@ -1,4 +1,4 @@
-import { inboxNoteTitle } from '@notes/shared/extension';
+import { BRIDGE_TRASH_SPLIT, inboxNoteTitle } from '@notes/shared/extension';
 import { db, type LocalNote } from '../db';
 import { extractInlineTags } from '../inlineTags';
 import { createNote, nextStamp, normalizeTag } from '../notesRepo';
@@ -9,6 +9,7 @@ import {
   BLOB_SCHEME_RE,
   bodyRev,
   BridgeError,
+  finishNoteAccess,
   resolveFolderParam,
   utf8Bytes,
   wireFolder,
@@ -19,6 +20,7 @@ import {
   BRIDGE_MAX_BATCH_IDS,
   BRIDGE_MAX_BODY_BYTES,
   BRIDGE_MAX_TAGS_PER_NOTE,
+  BRIDGE_TRASH_PER_10_MIN,
 } from './bridgeLimits';
 import {
   allowedFolderIds,
@@ -27,7 +29,21 @@ import {
   usableNote,
   type BridgeRoute,
 } from './bridgePolicy';
-import { appendBridgeLog } from './bridgeStore';
+
+async function replyFolder(ctx: CallCtx, ids: string[], folderId: string | null) {
+  return db.transaction('r', db.notes, db.kv, async () => {
+    const rows = await db.notes.bulkGet(ids);
+    const { app, settings } = await ctx.host.livePolicy(ctx.req);
+    const allowed = allowedFolderIds(settings, app.folders);
+    if (!folderInScope(folderId, settings, app.folders, allowed) ||
+      (ctx.req.method === 'notes.create' && ctx.req.params.folder == null && folderId !== settings.home) ||
+      rows.some((row) => !row || (row.folderId ?? null) !== folderId ||
+        !usableNote(row, settings, app.folders, app.protectedViews ?? [], allowed))) {
+      throw new BridgeError('not_found');
+    }
+    return wireFolder(folderId, app.folders);
+  });
+}
 
 export const BRIDGE_NOTE_WRITE_ROUTES: readonly BridgeRoute<CallCtx>[] = [
   {
@@ -78,24 +94,24 @@ export const BRIDGE_NOTE_WRITE_ROUTES: readonly BridgeRoute<CallCtx>[] = [
       ctx.host.assertAlive(ctx.req);
       let created: LocalNote | null = null;
       await db.transaction('rw', db.notes, db.kv, async () => {
+        const { app, settings } = await ctx.host.livePolicy(ctx.req);
+        if (
+          !folderInScope(folderId, settings, app.folders) ||
+          (params.folder == null && folderId !== settings.home) ||
+          inSection({ type: 'note', trashed: 0 }, app.protectedViews ?? [])
+        ) throw new BridgeError('not_found');
         created = await createNote(title, body, tags, false, 'note', folderId, { counted: false });
-        await appendBridgeLog(ctx.host.cb.account, {
-          at: new Date(ctx.now).toISOString(),
-          method: 'notes.create',
-          ids: [created.id],
-          outcome: 'ok',
-          client: ctx.req.client,
-        });
+        await finishNoteAccess(ctx, [created], folderId);
       });
 
-      ctx.host.recordWriteRate(ctx.now, 1);
+      ctx.host.recordCommittedWrite(ctx);
       await ctx.host.afterWrite();
       const note = created!;
       return {
         noteId: note.id,
         title: note.title,
         tags: note.tags,
-        folder: wireFolder(note.folderId ?? null, ctx.app.folders),
+        folder: await replyFolder(ctx, [note.id], folderId),
         rev: bodyRev(note.body),
         bytes: utf8Bytes(note.body),
         via: 'app',
@@ -112,19 +128,21 @@ export const BRIDGE_NOTE_WRITE_ROUTES: readonly BridgeRoute<CallCtx>[] = [
         throw new BridgeError('bad_request');
       }
       const uniqueIds = [...new Set(ids)];
-      const allowed = allowedFolderIds(ctx.settings, ctx.app.folders);
-      const protectedViews = ctx.app.protectedViews ?? [];
-      const targetFolder = resolveFolderParam(to, ctx.settings, ctx.app.folders, allowed);
+      const targetFolder = resolveFolderParam(to, ctx.settings, ctx.app.folders, allowedFolderIds(ctx.settings, ctx.app.folders));
       ctx.host.checkWriteRate(ctx.now, 1);
 
       ctx.host.assertAlive(ctx.req);
       const failed: string[] = [];
       await db.transaction('rw', db.notes, db.kv, async () => {
         const fetched = await db.notes.bulkGet(uniqueIds);
+        const { app, settings } = await ctx.host.livePolicy(ctx.req);
+        const allowed = allowedFolderIds(settings, app.folders);
+        const protectedViews = app.protectedViews ?? [];
+        if (!folderInScope(targetFolder, settings, app.folders, allowed)) throw new BridgeError('not_found');
         const live: LocalNote[] = [];
         for (let i = 0; i < uniqueIds.length; i++) {
           const row = fetched[i];
-          if (!row || !usableNote(row, ctx.settings, ctx.app.folders, protectedViews, allowed)) {
+          if (!row || !usableNote(row, settings, app.folders, protectedViews, allowed)) {
             failed.push(uniqueIds[i]!);
           } else {
             live.push(row);
@@ -140,18 +158,12 @@ export const BRIDGE_NOTE_WRITE_ROUTES: readonly BridgeRoute<CallCtx>[] = [
             dirty: 1,
           });
         }
-        await appendBridgeLog(ctx.host.cb.account, {
-          at: new Date(ctx.now).toISOString(),
-          method: 'notes.move',
-          ids: uniqueIds,
-          outcome: 'ok',
-          client: ctx.req.client,
-        });
+        await finishNoteAccess(ctx, live, targetFolder);
       });
 
-      ctx.host.recordWriteRate(ctx.now, 1);
+      ctx.host.recordCommittedWrite(ctx);
       await ctx.host.afterWrite();
-      return { ids: uniqueIds, folder: wireFolder(targetFolder, ctx.app.folders) };
+      return { ids: uniqueIds, folder: await replyFolder(ctx, uniqueIds, targetFolder) };
     },
   },
   {
@@ -169,19 +181,20 @@ export const BRIDGE_NOTE_WRITE_ROUTES: readonly BridgeRoute<CallCtx>[] = [
       if (addTags.length === 0 && removeLower.size === 0) throw new BridgeError('bad_request');
 
       const uniqueIds = [...new Set(ids)];
-      const allowed = allowedFolderIds(ctx.settings, ctx.app.folders);
-      const protectedViews = ctx.app.protectedViews ?? [];
       ctx.host.checkWriteRate(ctx.now, 1);
 
       ctx.host.assertAlive(ctx.req);
       const inlineKept = new Set<string>();
       await db.transaction('rw', db.notes, db.kv, async () => {
         const fetched = await db.notes.bulkGet(uniqueIds);
+        const { app, settings } = await ctx.host.livePolicy(ctx.req);
+        const allowed = allowedFolderIds(settings, app.folders);
+        const protectedViews = app.protectedViews ?? [];
         const failed: string[] = [];
         const updates: { row: LocalNote; nextTags: string[] }[] = [];
         for (let i = 0; i < uniqueIds.length; i++) {
           const row = fetched[i];
-          if (!row || !usableNote(row, ctx.settings, ctx.app.folders, protectedViews, allowed)) {
+          if (!row || !usableNote(row, settings, app.folders, protectedViews, allowed)) {
             failed.push(uniqueIds[i]!);
             continue;
           }
@@ -222,16 +235,10 @@ export const BRIDGE_NOTE_WRITE_ROUTES: readonly BridgeRoute<CallCtx>[] = [
             dirty: 1,
           });
         }
-        await appendBridgeLog(ctx.host.cb.account, {
-          at: new Date(ctx.now).toISOString(),
-          method: 'notes.tag',
-          ids: uniqueIds,
-          outcome: 'ok',
-          client: ctx.req.client,
-        });
+        await finishNoteAccess(ctx, updates.map(({ row }) => row));
       });
 
-      ctx.host.recordWriteRate(ctx.now, 1);
+      ctx.host.recordCommittedWrite(ctx);
       await ctx.host.afterWrite();
       return { ids: uniqueIds, ...(inlineKept.size ? { inline: [...inlineKept] } : {}) };
     },
@@ -258,8 +265,6 @@ export const BRIDGE_NOTE_WRITE_ROUTES: readonly BridgeRoute<CallCtx>[] = [
 
       // Dynamic import outside the Dexie transaction.
       const { editKeeps, appendKeeps } = await import('@notes/clipper');
-      const allowed = allowedFolderIds(ctx.settings, ctx.app.folders);
-      const protectedViews = ctx.app.protectedViews ?? [];
 
       ctx.host.assertAlive(ctx.req);
       let beforeRow: LocalNote | undefined;
@@ -268,7 +273,10 @@ export const BRIDGE_NOTE_WRITE_ROUTES: readonly BridgeRoute<CallCtx>[] = [
 
       await db.transaction('rw', db.notes, db.replacedCopies, db.kv, async () => {
         const row = await db.notes.get(id);
-        if (!row || !usableNote(row, ctx.settings, ctx.app.folders, protectedViews, allowed)) {
+        const { app, settings } = await ctx.host.livePolicy(ctx.req);
+        const allowed = allowedFolderIds(settings, app.folders);
+        const protectedViews = app.protectedViews ?? [];
+        if (!row || !usableNote(row, settings, app.folders, protectedViews, allowed)) {
           throw new BridgeError('not_found');
         }
         // Check open/buffered state AFTER usableNote so out-of-scope or protected
@@ -293,17 +301,11 @@ export const BRIDGE_NOTE_WRITE_ROUTES: readonly BridgeRoute<CallCtx>[] = [
 
         beforeRow = { ...row };
         nextRev = await writeBridgeNoteBody(ctx.host.cb.account, row, nextBody, ctx.now);
-        await appendBridgeLog(ctx.host.cb.account, {
-          at: new Date(ctx.now).toISOString(),
-          method: 'notes.edit',
-          ids: [id],
-          outcome: 'ok',
-          client: ctx.req.client,
-        });
+        await finishNoteAccess(ctx, [row]);
       });
 
       // Step 7: server version schedule + UI refresh + sync.
-      ctx.host.recordWriteRate(ctx.now, 1);
+      ctx.host.recordCommittedWrite(ctx);
       ctx.host.cb.recordEdit(id, beforeRow, nextBody);
       await ctx.host.afterWrite();
       return { id, rev: nextRev, bytes: utf8Bytes(nextBody) };
@@ -316,16 +318,19 @@ export const BRIDGE_NOTE_WRITE_ROUTES: readonly BridgeRoute<CallCtx>[] = [
       const ids = asStringArray(params.ids);
       if (!ids || ids.length === 0 || ids.length > BRIDGE_MAX_BATCH_IDS) throw new BridgeError('bad_request');
       const uniqueIds = [...new Set(ids)];
+      if (uniqueIds.length > BRIDGE_TRASH_PER_10_MIN) {
+        throw new BridgeError('rate_limited', { message: BRIDGE_TRASH_SPLIT });
+      }
 
       ctx.host.checkWriteRate(ctx.now, 1);
       ctx.host.checkTrashRate(ctx.now, uniqueIds.length);
 
-      const allowed = allowedFolderIds(ctx.settings, ctx.app.folders);
-      const protectedViews = ctx.app.protectedViews ?? [];
-
       ctx.host.assertAlive(ctx.req);
       await db.transaction('rw', db.notes, db.kv, async () => {
         const fetched = await db.notes.bulkGet(uniqueIds);
+        const { app, settings } = await ctx.host.livePolicy(ctx.req);
+        const allowed = allowedFolderIds(settings, app.folders);
+        const protectedViews = app.protectedViews ?? [];
         const open = ctx.host.cb.openNoteIds();
         const notFound: string[] = [];
         const openHit: string[] = [];
@@ -337,7 +342,7 @@ export const BRIDGE_NOTE_WRITE_ROUTES: readonly BridgeRoute<CallCtx>[] = [
           // Trash is a protected section (plan L6).
           if (
             !row ||
-            !usableNote(row, ctx.settings, ctx.app.folders, protectedViews, allowed) ||
+            !usableNote(row, settings, app.folders, protectedViews, allowed) ||
             inSection({ type: row.type, trashed: 1 }, protectedViews)
           ) {
             notFound.push(uniqueIds[i]!);
@@ -360,16 +365,10 @@ export const BRIDGE_NOTE_WRITE_ROUTES: readonly BridgeRoute<CallCtx>[] = [
             dirty: 1,
           });
         }
-        await appendBridgeLog(ctx.host.cb.account, {
-          at: new Date(ctx.now).toISOString(),
-          method: 'notes.trash',
-          ids: uniqueIds,
-          outcome: 'ok',
-          client: ctx.req.client,
-        });
+        await finishNoteAccess(ctx, live);
       });
 
-      ctx.host.recordWriteRate(ctx.now, 1);
+      ctx.host.recordCommittedWrite(ctx);
       ctx.host.recordTrashRate(ctx.now, uniqueIds.length);
       await ctx.host.afterWrite();
       return { ids: uniqueIds };
@@ -384,17 +383,17 @@ export const BRIDGE_NOTE_WRITE_ROUTES: readonly BridgeRoute<CallCtx>[] = [
       const uniqueIds = [...new Set(ids)];
       ctx.host.checkWriteRate(ctx.now, 1);
 
-      const allowed = allowedFolderIds(ctx.settings, ctx.app.folders);
-      const protectedViews = ctx.app.protectedViews ?? [];
-
       ctx.host.assertAlive(ctx.req);
       await db.transaction('rw', db.notes, db.kv, async () => {
         const fetched = await db.notes.bulkGet(uniqueIds);
+        const { app, settings } = await ctx.host.livePolicy(ctx.req);
+        const allowed = allowedFolderIds(settings, app.folders);
+        const protectedViews = app.protectedViews ?? [];
         const notFound: string[] = [];
         const rows: LocalNote[] = [];
         for (let i = 0; i < uniqueIds.length; i++) {
           const row = fetched[i];
-          if (!row || !restorableNote(row, ctx.settings, ctx.app.folders, protectedViews, allowed)) {
+          if (!row || !restorableNote(row, settings, app.folders, protectedViews, allowed)) {
             notFound.push(uniqueIds[i]!);
           } else {
             rows.push(row);
@@ -409,16 +408,10 @@ export const BRIDGE_NOTE_WRITE_ROUTES: readonly BridgeRoute<CallCtx>[] = [
             dirty: 1,
           });
         }
-        await appendBridgeLog(ctx.host.cb.account, {
-          at: new Date(ctx.now).toISOString(),
-          method: 'notes.restore',
-          ids: uniqueIds,
-          outcome: 'ok',
-          client: ctx.req.client,
-        });
+        await finishNoteAccess(ctx, rows);
       });
 
-      ctx.host.recordWriteRate(ctx.now, 1);
+      ctx.host.recordCommittedWrite(ctx);
       await ctx.host.afterWrite();
       return { ids: uniqueIds };
     },

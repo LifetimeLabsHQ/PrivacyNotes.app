@@ -3,11 +3,12 @@
  * becomes a new login (a sibling app in the iOS App Group can write here).
  * `db.appliedInbox` is recorded BEFORE the file is removed: a crash never duplicates.
  */
-import { parseInboxLoginEdit, type InboxKind } from '@notes/shared/extension';
-import { phoneLoginEditProofOk } from '@notes/shared/phone-fill';
+import { LOGIN_EDIT_FIELDS, parseInboxLoginEdit, type InboxKind } from '@notes/shared/extension';
+import { phoneLoginEditProofOk, verifyPendingPhoneEdit } from '@notes/shared/phone-fill';
 import { db } from './db';
 import { isDemoMode } from './demo';
 import {
+  buildInboxLoginTrackers,
   carriesLoginEdit,
   decodeJson,
   editableLogin,
@@ -19,11 +20,12 @@ import {
 } from './extensionSync';
 import { holdsEveryEpoch } from './keyRing';
 import { parseLoginBody, serializeLoginBody } from './loginBody';
-import { withLoginExtras } from './loginExtras';
 import { createNote, normalizeTag, updateNoteFrom } from './notesRepo';
 import {
   isPhoneAutofillSupported,
   listPhoneFillOutbox,
+  pendingPhoneVerifiers,
+  retirePhoneVerifiers,
   readPhoneFillOutbox,
   removePhoneFillOutbox,
   unwrapPhoneFillKey,
@@ -75,41 +77,57 @@ export async function drainPhoneFillOutbox(deps: DrainFillOutboxDeps): Promise<F
 }
 
 async function runDrain(deps: DrainFillOutboxDeps): Promise<{ result: FillOutboxDrainResult; aborted: boolean }> {
+  const account = deps.account.toLowerCase();
   const summaries = await listPhoneFillOutbox();
   if (!summaries.length) {
+    if (deps.isCurrent()) await retirePhoneVerifiers(account, deps.isCurrent).catch(() => {});
     return { result: { adopted: 0, removed: 0, kept: 0 }, aborted: false };
   }
   if (!deps.isCurrent()) {
     return { result: { adopted: 0, removed: 0, kept: summaries.length }, aborted: true };
   }
 
-  const account = deps.account.toLowerCase();
   const inboxSecret = deps.inboxSecret ?? (deps.phrase ? inboxSecretOf(account, deps.phrase) : null);
   if (!inboxSecret) {
     return { result: { adopted: 0, removed: 0, kept: summaries.length }, aborted: false };
   }
 
   const needsFillKey = summaries.some((s) => s.kind === 'loginedit');
-  const fillKey = needsFillKey ? await unwrapPhoneFillKey(account, deps.localDataKey) : null;
 
   const now = deps.now?.() ?? Date.now();
   let adopted = 0;
   let removed = 0;
   let kept = 0;
-  let aborted = false;
-
-  try {
-    for (let idx = 0; idx < summaries.length; idx++) {
-      if (!deps.isCurrent()) {
-        kept += summaries.length - idx;
-        aborted = true;
-        break;
+  const interrupted = (idx: number) => ({
+    result: { adopted, removed, kept: kept + summaries.length - idx }, aborted: true,
+  });
+  const latest = new Map<string, Map<string, number>>();
+  if (needsFillKey) {
+    const rows = await db.appliedInbox.where('account').equals(account).toArray();
+    for (const { item, phoneEdit } of rows) {
+      if (!phoneEdit) continue;
+      const fields = latest.get(item) ?? new Map<string, number>();
+      for (const field of phoneEdit.fields) {
+        fields.set(field, Math.max(fields.get(field) ?? 0, phoneEdit.sequence));
       }
+      latest.set(item, fields);
+    }
+  }
+
+  const fillKey = needsFillKey ? await unwrapPhoneFillKey(account, deps.localDataKey) : null;
+  try {
+    // Disable saves the verifier before removing app.wrap. Read after
+    // unwrapping in case the provider was cleared or set up again mid-drain.
+    const verifiers = await pendingPhoneVerifiers(account).toArray();
+    for (let idx = 0; idx < summaries.length; idx++) {
+      if (!deps.isCurrent()) return interrupted(idx);
       const summary = summaries[idx]!;
       const entry = await readPhoneFillOutbox(summary.id);
+      if (!deps.isCurrent()) return interrupted(idx);
       if (!entry) {
-        kept += 1;
-        continue;
+        // Legacy edits have no sequence. A retry must not run behind a newer edit.
+        kept += summaries.length - idx;
+        break;
       }
 
       if (entry.kind !== 'login' && entry.kind !== 'loginedit') {
@@ -161,12 +179,8 @@ async function runDrain(deps: DrainFillOutboxDeps): Promise<{ result: FillOutbox
           removed += 1;
           continue;
         }
-        if (!deps.isCurrent()) {
-          kept += summaries.length - idx;
-          aborted = true;
-          break;
-        }
         const existing = await db.notes.get(opened.itemId);
+        if (!deps.isCurrent()) return interrupted(idx);
         if (!existing) {
           const body = serializeLoginBody({
             url: login.url,
@@ -176,11 +190,9 @@ async function runDrain(deps: DrainFillOutboxDeps): Promise<{ result: FillOutbox
             notes: login.notes,
           });
           const tags = [...new Set(login.tags.map(normalizeTag).filter(Boolean))];
-          // Extra URLs (an app's cert-bound URI) go in the same write as the
-          // body: a split write could lose them and leave the login web-bound.
-          const trackers = login.extraUrls.length
-            ? withLoginExtras(undefined, { extraUrls: login.extraUrls, fields: [] })
-            : undefined;
+          // Extra URLs (including cert-bound app URIs), custom fields, signIn,
+          // and expiry go in the same write as the body via the shared inbox helper.
+          const trackers = buildInboxLoginTrackers(login);
           await createNote(
             login.name || login.url || login.username,
             body,
@@ -192,6 +204,7 @@ async function runDrain(deps: DrainFillOutboxDeps): Promise<{ result: FillOutbox
           );
           adopted += 1;
         }
+        if (!deps.isCurrent()) return interrupted(idx);
         await removePhoneFillOutbox(entry.id, false);
         removed += 1;
         continue;
@@ -227,6 +240,7 @@ async function runDrain(deps: DrainFillOutboxDeps): Promise<{ result: FillOutbox
       }
 
       const prior = await db.appliedInbox.get(entry.id);
+      if (!deps.isCurrent()) return interrupted(idx);
       if (prior && prior.account === account) {
         await removePhoneFillOutbox(entry.id, false);
         removed += 1;
@@ -234,72 +248,85 @@ async function runDrain(deps: DrainFillOutboxDeps): Promise<{ result: FillOutbox
       }
 
       const rawObj = raw as Record<string, unknown>;
-      const proofValid = !!(
+      let proofValid = !!(
         edit.item &&
         edit.phoneProof &&
         fillKey &&
         phoneLoginEditProofOk(edit.phoneProof, fillKey, account, entry.id, edit.item, rawObj)
       );
 
+      if (!proofValid && edit.item && edit.phoneProof) {
+        for (const { value } of verifiers) {
+          if (typeof value === 'string') continue;
+          if (await verifyPendingPhoneEdit(value, edit.phoneProof, account, entry.id, edit.item, rawObj)) {
+            proofValid = true;
+            break;
+          }
+        }
+      }
+
       const target = proofValid && edit.item ? await db.notes.get(edit.item) : undefined;
       const canMutate = proofValid && editableLogin(target);
 
-      if (!deps.isCurrent()) {
-        kept += summaries.length - idx;
-        aborted = true;
-        break;
-      }
+      if (!deps.isCurrent()) return interrupted(idx);
 
+      let appliedTo: string | undefined;
+      let phoneEdit: { sequence: number; fields: string[] } | undefined;
       if (canMutate && target) {
-        if (!carriesLoginEdit(target, edit)) {
-          await keepCurrentText(target, now);
+        // A delayed row may still add a passkey, app binding or independent field.
+        // Compare only after checking the proof over the complete original row.
+        const fields = latest.get(target.id) ?? new Map<string, number>();
+        const sequence = edit.queuedAt ?? 0;
+        for (const field of LOGIN_EDIT_FIELDS) {
+          if ((fields.get(field) ?? -1) >= sequence) delete edit.set[field];
+        }
+        let applied = carriesLoginEdit(target, edit);
+        if (!applied) {
+          await keepCurrentText(target, now, { isCurrent: deps.isCurrent });
+          if (!deps.isCurrent()) return interrupted(idx);
           const written = await updateNoteFrom(target.id, (current) => {
-            if (!editableLogin(current)) return null;
-            const body = editedLoginBody(current.body, edit);
+            if (!deps.isCurrent() || !editableLogin(current)) return null;
+            const body = editedLoginBody(current.body, edit, current.trackers);
             const title = edit.set.name ?? current.title;
             const trackers = editedLoginTrackers(current.trackers, edit, parseLoginBody(current.body).url);
             if (body === current.body && title === current.title && trackers === current.trackers) return null;
             return { body, title, ...(trackers !== current.trackers ? { trackers } : {}) };
           });
-          if (written) {
-            adopted += 1;
-          } else {
-            // Note became PIN-protected, locked, or changed concurrently; fall back to safe new login below.
-            if (!(await createSafeFallbackLogin(edit, opened.itemId, account, now, deps))) {
-              kept += summaries.length - idx;
-              aborted = true;
-              break;
-            }
-            adopted += 1;
-            await removePhoneFillOutbox(entry.id, false);
-            removed += 1;
-            continue;
+          if (written) adopted++;
+          if (!deps.isCurrent()) return interrupted(idx);
+          applied = !!written;
+        }
+        if (applied) {
+          appliedTo = target.id;
+          const changed = Object.keys(edit.set);
+          if (sequence && changed.length) {
+            for (const field of changed) fields.set(field, sequence);
+            latest.set(target.id, fields);
+            phoneEdit = { sequence, fields: changed };
           }
         }
-        await db.appliedInbox.put({
-          id: entry.id,
-          account,
-          item: target.id,
-          at: new Date(now).toISOString(),
-        });
-        await removePhoneFillOutbox(entry.id, false);
-        removed += 1;
-      } else {
-        if (!(await createSafeFallbackLogin(edit, opened.itemId, account, now, deps))) {
-          kept += summaries.length - idx;
-          aborted = true;
-          break;
-        }
-        adopted += 1;
-        await removePhoneFillOutbox(entry.id, false);
-        removed += 1;
       }
+      if (!appliedTo) {
+        if (!(await createSafeFallbackLogin(edit, opened.itemId, deps))) return interrupted(idx);
+        adopted++;
+      }
+      if (!deps.isCurrent()) return interrupted(idx);
+      await db.appliedInbox.put({
+        id: entry.id, ...(phoneEdit ? { phoneEdit } : {}), account, item: appliedTo ?? opened.itemId, at: new Date(now).toISOString(),
+      });
+      if (!deps.isCurrent()) return interrupted(idx);
+      await removePhoneFillOutbox(entry.id, false);
+      removed++;
     }
 
+    // Native lists are capped. Acknowledging a complete page need not empty the queue.
+    if (verifiers.length && kept === 0 && deps.isCurrent()) {
+      await retirePhoneVerifiers(account, deps.isCurrent).catch(() => {});
+    }
     if (adopted > 0 && deps.isCurrent()) {
       await deps.onAdopted?.();
     }
-    return { result: { adopted, removed, kept }, aborted };
+    return { result: { adopted, removed, kept }, aborted: false };
   } finally {
     fillKey?.fill(0);
   }
@@ -308,14 +335,12 @@ async function runDrain(deps: DrainFillOutboxDeps): Promise<{ result: FillOutbox
 async function createSafeFallbackLogin(
   edit: NonNullable<ReturnType<typeof parseInboxLoginEdit>>,
   itemId: string,
-  account: string,
-  now: number,
   deps: DrainFillOutboxDeps,
 ): Promise<boolean> {
   const existing = await db.notes.get(itemId);
   // The session ended during the read: keep the outbox file (it holds a new
   // passkey's private key) for the next drain instead of marking it applied.
-  if (!existing && !deps.isCurrent()) return false;
+  if (!deps.isCurrent()) return false;
   if (!existing) {
     const base = edit.base ?? { name: '', username: '', url: '' };
     const body = editedLoginBody(
@@ -337,11 +362,5 @@ async function createSafeFallbackLogin(
       { id: itemId, counted: false, ...(trackers ? { trackers } : {}) },
     );
   }
-  await db.appliedInbox.put({
-    id: edit.id,
-    account,
-    item: itemId,
-    at: new Date(now).toISOString(),
-  });
   return true;
 }

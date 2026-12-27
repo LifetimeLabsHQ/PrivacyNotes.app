@@ -12,8 +12,9 @@ import {
   bytesToBase64,
   base64ToBytes,
 } from '@notes/shared';
-import { localDataKeyCopy, onLocalDataKeyCleared } from './localKey';
-import { currentKeyEpoch, epochMarker, epochOf, holdsEpoch, KeyEpochUnknown, openWithRing, openWithRingAt } from './keyRing';
+import { hasLocalDataKey, localDataKeyCopy, onLocalDataKeyCleared, onLocalDataKeyReplaced } from './localKey';
+import { onLockWipe } from './lockWipe';
+import { currentKeyEpoch, epochMarker, epochOf, holdsEpoch, KeyEpochUnknown, onKeyEpochChange, openWithRing, openWithRingAt } from './keyRing';
 import { isDemoMode } from './demo';
 import { logAuthEvent } from './authDiag';
 
@@ -23,10 +24,10 @@ const AAD_PREFIX = 'pn-local-v1';
 // The key epoch `e` sits inside each envelope, never at the top of the row: the
 // update path hands mutate a merged row with a stale `sv` and no blob. Each
 // envelope opens with its own epoch's key, so a re-seal cut short still opens.
-type RawRow = Record<string, unknown> & {
+export type RawRow = Record<string, unknown> & {
   sv?: number;
   sealed?: { n: unknown; ct: unknown; e?: unknown };
-  metaSealed?: { n: string; ct: string; e?: unknown };
+  metaSealed?: { n: string; ct: string; e?: unknown; scoped?: true };
 };
 
 interface TableSealConfig {
@@ -62,7 +63,7 @@ const SEALED_TABLES: Record<string, TableSealConfig> = {
     pk: 'id',
     aad: 'notes',
     mode: 'json',
-    fields: ['title', 'body', 'tags', 'trackers'],
+    fields: ['title', 'body', 'tags', 'trackers', 'taskAlertId'],
     fenceDirty: true,
     sideField: 'syncBase',
     lateFields: ['type'],
@@ -71,10 +72,13 @@ const SEALED_TABLES: Record<string, TableSealConfig> = {
   imageCache: { pk: 'id', aad: 'img', mode: 'bytes', bytesField: 'data' },
   attachmentCache: { pk: 'id', aad: 'att', mode: 'bytes', bytesField: 'data', jsonField: 'meta' },
   // The text a sync pull replaced (replacedCopies.ts): the note's own fields.
-  replacedCopies: { pk: 'id', aad: 'replaced', mode: 'json', fields: ['title', 'body', 'tags', 'trackers'], lateFields: ['type'] },
+  replacedCopies: { pk: 'id', aad: 'replaced', mode: 'json', fields: ['title', 'body', 'tags', 'trackers', 'locked'], lateFields: ['type'] },
   // The day ledger (dayLedger.ts): the counts of writing over time. Only the
   // day stays readable, as the key the queries walk.
   dayLedger: { pk: 'date', aad: 'ledger', mode: 'json', fields: ['words', 'edits', 'creates', 'hours', 'estimated'] },
+  // The text read out of files for search inside them: only the blob id and
+  // the time stay readable.
+  attachmentTextCache: { pk: 'blobId', aad: 'attText', mode: 'json', fields: ['text', 'pages', 'source', 'filename'] },
 };
 
 /** Thrown when a sealed row is read and no usable key is registered: loud,
@@ -102,18 +106,30 @@ export class LocalSealEpochUnknown extends LocalSealKeyMissing {
 
 /** Open one envelope with the local key of its epoch. A missing current key
  *  throws LocalSealKeyMissing, an epoch this device does not hold throws
- *  LocalSealEpochUnknown, and anything else is the decrypt error itself. */
-function openLocal<T>(table: string, id: unknown, marker: unknown, open: (key: Uint8Array) => T): T {
-  const key = requireKey();
+ *  LocalSealEpochUnknown, and anything else is the decrypt error itself.
+ *  Callers holding a batch-scoped key copy may pass `sharedKey` to avoid
+ *  copying and zeroing the key once per row across 200k rows. */
+function openLocal<T>(
+  table: string,
+  id: unknown,
+  marker: unknown,
+  open: (key: Uint8Array) => T,
+  sharedKey?: Uint8Array,
+  onStale?: () => void,
+): T {
+  const key = sharedKey ?? requireKey();
   try {
     const opened = openWithRingAt('local', key, open, epochOf(marker));
-    if (opened.epoch !== currentKeyEpoch()) noteStaleRead();
+    if (opened.epoch !== currentKeyEpoch()) {
+      onStale?.();
+      noteStaleRead();
+    }
     return opened.value;
   } catch (err) {
     if (err instanceof KeyEpochUnknown) throw new LocalSealEpochUnknown(table, id);
     throw err;
   } finally {
-    key.fill(0);
+    if (!sharedKey) key.fill(0);
   }
 }
 
@@ -203,38 +219,56 @@ export function rowTypeSealActive(): boolean {
   return rowTypeSealed && !olderBundleIndex;
 }
 
-// Unseal memo, JSON tables only: it spares the full-list unseal on tab focus
-// and after a sync; bytes tables would pin whole blobs. Bounded by ciphertext,
-// and full means "cache no more": a full read walks rows in the same order, so
-// evicting the oldest would evict exactly the rows the next read wants first.
+// Bounded O(1) LRU unseal memo, JSON tables only: keeps hot/recently-edited
+// notes instant without pinning ~100 MB of duplicate base64 ciphertext on a
+// 200k-item vault (which matters on iOS WebKit's tight jetsam ceiling).
 // The plaintext sits at the trust level of the React notes state beside it.
-const MEMO_MAX_CT_CHARS = 48 * 1024 * 1024;
+const MEMO_MAX_CT_CHARS = 24 * 1024 * 1024;
+const MEMO_MAX_ENTRIES = 5_000;
 const memo = new Map<string, { n: string; ct: string; payload: Record<string, unknown> }>();
 let memoChars = 0;
+let sealLifetime = 0;
+export function localSealLifetime(): number { return sealLifetime; }
+
+let memoGeneration = 0;
 
 function memoKey(table: string, id: unknown): string {
   return `${table}:${String(id)}`;
 }
 
-function memoSet(table: string, id: unknown, n: string, ct: string, payload: Record<string, unknown>): void {
-  const key = memoKey(table, id);
+function evictMemo(key: string): void {
   const prev = memo.get(key);
   if (prev) {
     memoChars -= prev.ct.length;
     memo.delete(key);
   }
-  if (memoChars + ct.length > MEMO_MAX_CT_CHARS) return;
-  memo.set(key, { n, ct, payload });
+}
+
+function memoSet(table: string, id: unknown, n: string, ct: string, payload: Record<string, unknown>): void {
+  const key = memoKey(table, id);
+  evictMemo(key);
+  if (ct.length > MEMO_MAX_CT_CHARS) return;
+  while (memo.size >= MEMO_MAX_ENTRIES || memoChars + ct.length > MEMO_MAX_CT_CHARS) {
+    const oldestKey = memo.keys().next().value;
+    if (oldestKey === undefined) break;
+    evictMemo(oldestKey);
+  }
+  memo.set(key, { n, ct, payload: structuredClone(payload) });
   memoChars += ct.length;
 }
 
 /** Plaintext leaves memory with the key - wired below via the key
  *  registry's cleared-callback, so no call site can forget it. */
 function clearUnsealMemo(): void {
+  sealLifetime++;
+  memoGeneration++;
   memo.clear();
   memoChars = 0;
 }
 onLocalDataKeyCleared(clearUnsealMemo);
+onLocalDataKeyReplaced(clearUnsealMemo);
+onKeyEpochChange(clearUnsealMemo);
+onLockWipe(clearUnsealMemo);
 
 /** The AAD of one sealed record: the table tag and the record id, so a
  *  ciphertext moved onto another row or table fails to open. Also the
@@ -264,7 +298,7 @@ function sideAad(cfg: TableSealConfig, id: unknown): string {
 
 /** Move a plain side value into its envelope; a row without one comes
  *  back as it is. An explicit undefined drops the envelope as well. */
-function sealSideField(cfg: TableSealConfig, row: RawRow): RawRow {
+function sealSideField(cfg: TableSealConfig, row: RawRow, sharedKey?: Uint8Array): RawRow {
   const f = cfg.sideField;
   if (!f || !(f in row)) return row;
   const out: RawRow = { ...row };
@@ -274,12 +308,12 @@ function sealSideField(cfg: TableSealConfig, row: RawRow): RawRow {
     delete out[sideSlot(f)];
     return out;
   }
-  const key = requireKey();
+  const key = sharedKey ?? requireKey();
   try {
     const { ciphertext, nonce } = encryptJsonAad(value, key, sideAad(cfg, row[cfg.pk]));
     out[sideSlot(f)] = { n: bytesToBase64(nonce), ct: bytesToBase64(ciphertext), ...epochMarker() };
   } finally {
-    key.fill(0);
+    if (!sharedKey) key.fill(0);
   }
   return out;
 }
@@ -295,6 +329,7 @@ function sealJsonPayload(
   cfg: TableSealConfig,
   row: RawRow,
   merged: Record<string, unknown>,
+  sharedKey?: Uint8Array,
 ): RawRow {
   // A late field goes inside while the move is on, and beside the blob,
   // where every bundle reads it, while it is off.
@@ -308,9 +343,14 @@ function sealJsonPayload(
       delete payload[f];
     }
   }
-  const key = requireKey();
-  const { ciphertext, nonce } = encryptJsonAad(payload, key, aadFor(cfg, row[cfg.pk]));
-  key.fill(0);
+  const key = sharedKey ?? requireKey();
+  let ciphertext: Uint8Array;
+  let nonce: Uint8Array;
+  try {
+    ({ ciphertext, nonce } = encryptJsonAad(payload, key, aadFor(cfg, row[cfg.pk])));
+  } finally {
+    if (!sharedKey) key.fill(0);
+  }
   const n = bytesToBase64(nonce);
   const ct = bytesToBase64(ciphertext);
   const out: RawRow = { ...row, sv: SEAL_VERSION, sealed: { n, ct, ...epochMarker() } };
@@ -318,24 +358,44 @@ function sealJsonPayload(
   if (inside) for (const f of cfg.lateFields ?? []) delete out[f];
   Object.assign(out, beside);
   if (cfg.fenceDirty && out.dirty === 1) out.dirty = 2;
-  memoSet(table, row[cfg.pk], n, ct, payload);
+  if (hasLocalDataKey(sharedKey)) memoSet(table, row[cfg.pk], n, ct, payload);
   return out;
 }
 
-function openJsonPayload(table: string, cfg: TableSealConfig, row: RawRow): Record<string, unknown> {
+function openJsonPayload(
+  table: string,
+  cfg: TableSealConfig,
+  row: RawRow,
+  sharedKey?: Uint8Array,
+  generation = memoGeneration,
+): Record<string, unknown> {
   const n = row.sealed!.n as string;
   const ct = row.sealed!.ct as string;
   // A hit must match nonce AND ciphertext: a tampered ct under a kept
   // nonce must fail like any tamper, never be papered over by a cache.
-  const cached = memo.get(memoKey(table, row[cfg.pk]));
-  if (cached && cached.n === n && cached.ct === ct) return cached.payload;
+  const key = memoKey(table, row[cfg.pk]);
+  let cacheable = generation === memoGeneration && epochOf(row.sealed!.e) === currentKeyEpoch() && hasLocalDataKey(sharedKey);
+  const cached = cacheable && memo.get(key);
+  if (cached && cached.n === n && cached.ct === ct) {
+    // Refresh LRU recency in O(1).
+    memo.delete(key);
+    memo.set(key, cached);
+    return structuredClone(cached.payload);
+  }
   try {
-    const payload = openLocal(table, row[cfg.pk], row.sealed!.e, (key) => decryptJsonAad<Record<string, unknown>>(
-      base64ToBytes(row.sealed!.ct as string),
-      base64ToBytes(n),
-      key,
-      aadFor(cfg, row[cfg.pk]),
-    ));
+    const payload = openLocal(
+      table,
+      row[cfg.pk],
+      row.sealed!.e,
+      (k) => decryptJsonAad<Record<string, unknown>>(
+        base64ToBytes(ct),
+        base64ToBytes(n),
+        k,
+        aadFor(cfg, row[cfg.pk]),
+      ),
+      sharedKey,
+      () => { cacheable = false; },
+    );
     // A payload that decrypts but does not fit this table's shape is a
     // read failure, never a bag of foreign fields spread onto the row.
     if (
@@ -346,7 +406,7 @@ function openJsonPayload(table: string, cfg: TableSealConfig, row: RawRow): Reco
     ) {
       throw new Error('payload shape does not match table');
     }
-    memoSet(table, row[cfg.pk], n, ct, payload);
+    if (cacheable) memoSet(table, row[cfg.pk], n, ct, payload);
     return payload;
   } catch (err) {
     if (err instanceof LocalSealKeyMissing) throw err;
@@ -359,8 +419,8 @@ function openJsonPayload(table: string, cfg: TableSealConfig, row: RawRow): Reco
 // ------------------------------------------------------------------
 
 // The bytes seal raw: a JSON detour would multiply a large blob several-fold.
-function sealBytesRow(cfg: TableSealConfig, row: RawRow): RawRow {
-  const key = requireKey();
+function sealBytesRow(cfg: TableSealConfig, row: RawRow, sharedKey?: Uint8Array): RawRow {
+  const key = sharedKey ?? requireKey();
   try {
     const out: RawRow = { ...row, sv: SEAL_VERSION };
     const data = row[cfg.bytesField!] as Uint8Array;
@@ -374,29 +434,41 @@ function sealBytesRow(cfg: TableSealConfig, row: RawRow): RawRow {
     }
     return out;
   } finally {
-    key.fill(0);
+    if (!sharedKey) key.fill(0);
   }
 }
 
-function unsealBytesRow(table: string, cfg: TableSealConfig, row: RawRow): RawRow {
+function unsealBytesRow(table: string, cfg: TableSealConfig, row: RawRow, sharedKey?: Uint8Array): RawRow {
   const id = row[cfg.pk];
   try {
     const out: RawRow = { ...row };
-    out[cfg.bytesField!] = openLocal(table, id, row.sealed!.e, (key) => decryptBytesAad(
-      row.sealed!.ct as Uint8Array,
-      row.sealed!.n as Uint8Array,
-      key,
-      aadFor(cfg, id),
-    ));
+    out[cfg.bytesField!] = openLocal(
+      table,
+      id,
+      row.sealed!.e,
+      (key) => decryptBytesAad(
+        row.sealed!.ct as Uint8Array,
+        row.sealed!.n as Uint8Array,
+        key,
+        aadFor(cfg, id),
+      ),
+      sharedKey,
+    );
     delete out.sealed;
     const meta = row.metaSealed;
     if (cfg.jsonField && meta) {
-      out[cfg.jsonField!] = openLocal(table, id, meta.e, (key) => decryptJsonAad(
-        base64ToBytes(meta.ct),
-        base64ToBytes(meta.n),
-        key,
-        aadFor(cfg, id),
-      ));
+      out[cfg.jsonField!] = openLocal(
+        table,
+        id,
+        meta.e,
+        (key) => decryptJsonAad(
+          base64ToBytes(meta.ct),
+          base64ToBytes(meta.n),
+          key,
+          meta.scoped === true ? localAad(`${cfg.aad}.${cfg.jsonField}`, id) : aadFor(cfg, id),
+        ),
+        sharedKey,
+      );
       delete out.metaSealed;
     }
     delete out.sv;
@@ -419,14 +491,14 @@ export function isSealedRow(row: unknown): boolean {
 
 /** Seal one row for storage into a copy: the caller's object and Dexie's
  *  frozen cache rows are never mutated. Also the sweep's conversion primitive. */
-export function sealRow(table: string, row: RawRow): RawRow {
+export function sealRow(table: string, row: RawRow, sharedKey?: Uint8Array): RawRow {
   const cfg = SEALED_TABLES[table];
   if (!cfg) return row;
   if (cfg.mode === 'bytes') {
     if (isSealedRow(row)) return row;
-    return sealBytesRow(cfg, row);
+    return sealBytesRow(cfg, row, sharedKey);
   }
-  const r = sealSideField(cfg, row);
+  const r = sealSideField(cfg, row, sharedKey);
   const present = cfg.fields!.filter((f) => f in r);
   // A late field beside the blob is either a lower layer's patch or the
   // earlier format; it has to move in only while the move is on.
@@ -435,17 +507,17 @@ export function sealRow(table: string, row: RawRow): RawRow {
     // A genuinely sealed raw row. Plaintext fields beside the blob mean
     // a lower layer patched the stored value: merge and re-seal.
     if (present.length === 0 && (late.length === 0 || !rowTypeSealActive())) return r;
-    const payload = openJsonPayload(table, cfg, r);
+    const payload = openJsonPayload(table, cfg, r, sharedKey);
     const merged = { ...payload };
     for (const f of [...present, ...late]) merged[f] = r[f];
-    return sealJsonPayload(table, cfg, r, merged);
+    return sealJsonPayload(table, cfg, r, merged, sharedKey);
   }
   // Plaintext row - including modify/update values, which carry a stale
   // sv marker and no blob. The blob decides, never the marker.
   const payload: Record<string, unknown> = {};
   for (const f of cfg.fields!) payload[f] = r[f];
   for (const f of late) payload[f] = r[f];
-  return sealJsonPayload(table, cfg, r, payload);
+  return sealJsonPayload(table, cfg, r, payload, sharedKey);
 }
 
 /**
@@ -506,11 +578,11 @@ export function readSideField(table: string, row: object): unknown {
 }
 
 /** Open one raw row into the plaintext shape. Throws; never partial. */
-export function unsealRow(table: string, row: RawRow): RawRow {
+export function unsealRow(table: string, row: RawRow, sharedKey?: Uint8Array, generation = memoGeneration): RawRow {
   const cfg = SEALED_TABLES[table];
   if (!cfg || !isSealedRow(row)) return row;
-  if (cfg.mode === 'bytes') return unsealBytesRow(table, cfg, row);
-  const payload = openJsonPayload(table, cfg, row);
+  if (cfg.mode === 'bytes') return unsealBytesRow(table, cfg, row, sharedKey);
+  const payload = openJsonPayload(table, cfg, row, sharedKey, generation);
   const out: RawRow = { ...row, ...payload };
   // A late field beside the blob is newer than the one inside (3.1).
   for (const f of cfg.lateFields ?? []) if (row[f] !== undefined) out[f] = row[f];
@@ -559,6 +631,14 @@ export function sealedTableNames(): string[] {
   return Object.keys(SEALED_TABLES);
 }
 
+// A skipped row still occupies a slot in the raw page. Follow its cursor
+// and count failures across the whole list, separately for concurrent readers.
+type NotePage = { failures: number; sealed: number; size: number; lastId: string };
+const notePages = new WeakMap<object, NotePage>();
+export function trackNotePage(transaction: IDBTransaction, page: NotePage): void {
+  notePages.set(transaction, page);
+}
+
 /**
  * Drop an isolated bad row with a breadcrumb; throw when a dirty row fails
  * (it exists nowhere else) or failures correlate (the key or format is wrong).
@@ -568,35 +648,52 @@ export function sealedTableNames(): string[] {
 function unsealList(
   table: string,
   rows: (RawRow | undefined)[],
-  keyed = false,
+  keyed: boolean,
+  generation: number,
+  page?: NotePage,
 ): (RawRow | undefined)[] {
   const out: (RawRow | undefined)[] = [];
   let failures = 0;
-  for (const row of rows) {
-    if (!row || !isSealedRow(row)) {
-      out.push(row);
-      continue;
-    }
-    try {
-      out.push(unsealRow(table, row));
-    } catch (err) {
-      if (err instanceof LocalSealKeyMissing) throw err;
-      if ((row as { dirty?: number }).dirty === 1 || (row as { dirty?: number }).dirty === 2) {
-        throw err;
+  let sealedCount = 0;
+  let sharedKey: Uint8Array | undefined;
+  try {
+    for (let i = 0; i < rows.length; i++) {
+      const row = rows[i];
+      if (!row || !isSealedRow(row)) {
+        out.push(row);
+        continue;
       }
-      failures++;
-      if (keyed) out.push(undefined);
-      // The table rides in `message`: a console read shows it, the public
-      // support report does not, because one local name matches a server one.
-      logAuthEvent('seal:row-open-failed', {
-        ref: String(row[SEALED_TABLES[table]!.pk]).slice(0, 8),
-        message: table,
-      });
+      sealedCount++;
+      // Acquire the local key copy once for the whole batch rather than once per row.
+      if (!sharedKey) sharedKey = localDataKeyCopy() ?? undefined;
+      try {
+        out.push(unsealRow(table, row, sharedKey, generation));
+      } catch (err) {
+        if (err instanceof LocalSealKeyMissing) throw err;
+        if ((row as { dirty?: number }).dirty === 1 || (row as { dirty?: number }).dirty === 2) {
+          throw err;
+        }
+        failures++;
+        if (keyed) out.push(undefined);
+        // The table rides in `message`: a console read shows it, the public
+        // support report does not, because one local name matches a server one.
+        logAuthEvent('seal:row-open-failed', {
+          ref: String(row[SEALED_TABLES[table]!.pk]).slice(0, 8),
+          message: table,
+        });
+      }
     }
+  } finally {
+    if (sharedKey) sharedKey.fill(0);
   }
-  const sealedCount = rows.filter((r) => isSealedRow(r)).length;
-  if (failures > 5 || (sealedCount > 0 && failures / sealedCount > 0.1)) {
-    throw new LocalSealReadError(table, `${failures} of ${sealedCount} rows`, undefined);
+  if (page) {
+    page.failures += failures;
+    page.sealed += sealedCount;
+    page.size = rows.length;
+    page.lastId = String(rows[rows.length - 1]?.id ?? '');
+  }
+  if ((page?.failures ?? failures) > 5 || (sealedCount > 0 && failures / sealedCount > 0.1)) {
+    throw new LocalSealReadError(table, `${page?.failures ?? failures} of ${page?.sealed ?? sealedCount} rows`, undefined);
   }
   return out;
 }
@@ -623,20 +720,26 @@ export function localSealMiddleware(): Middleware<DBCore> {
           return {
             ...t,
             async get(req) {
+              const generation = memoGeneration;
               const row = (await t.get(req)) as RawRow | undefined;
               if (!row || !isSealedRow(row)) return row;
-              return unsealRow(name, row);
+              return unsealRow(name, row, undefined, generation);
             },
             async getMany(req) {
+              const generation = memoGeneration;
               const rows = (await t.getMany(req)) as (RawRow | undefined)[];
-              return unsealList(name, rows, true);
+              return unsealList(name, rows, true, generation);
             },
             async query(req) {
+              const generation = memoGeneration;
               const res = await t.query(req);
               if (!req.values) return res;
-              return { ...res, result: unsealList(name, res.result as RawRow[]) };
+              const page = name === 'notes' ? notePages.get(req.trans) : undefined;
+              if (page) notePages.delete(req.trans);
+              return { ...res, result: unsealList(name, res.result as RawRow[], false, generation, page) };
             },
             async openCursor(req) {
+              const generation = memoGeneration;
               const cursor = await t.openCursor(req);
               if (!cursor) return cursor;
               // A Proxy with method binding, not Object.create: browsers
@@ -648,7 +751,7 @@ export function localSealMiddleware(): Middleware<DBCore> {
                   if (prop === 'value') {
                     const row = target.value as RawRow;
                     if (!isSealedRow(row)) return row;
-                    return unsealRow(name, row);
+                    return unsealRow(name, row, undefined, generation);
                   }
                   const v = Reflect.get(target, prop, target);
                   return typeof v === 'function' ? v.bind(target) : v;
@@ -656,11 +759,37 @@ export function localSealMiddleware(): Middleware<DBCore> {
               });
             },
             async mutate(req) {
+              if (req.type === 'delete' || req.type === 'deleteRange') {
+                // A read can finish during the delete or after it. Fence both
+                // sides so neither read can refill a deleted row's cache entry.
+                const evict = () => {
+                  memoGeneration++;
+                  if (req.type === 'delete') {
+                    for (const id of req.keys) evictMemo(memoKey(name, id));
+                  } else {
+                    for (const key of memo.keys()) if (key.startsWith(name + ':')) evictMemo(key);
+                  }
+                };
+                evict();
+                try { return await t.mutate(req); } finally { evict(); }
+              }
               if (!sealedWrites) return t.mutate(req);
               if (req.type === 'add' || req.type === 'put') {
+                const rawValues = req.values as RawRow[];
+                let values: RawRow[];
+                if (rawValues.length > 1) {
+                  const batchKey = localDataKeyCopy() ?? undefined;
+                  try {
+                    values = rawValues.map((v) => sealRow(name, v, batchKey));
+                  } finally {
+                    if (batchKey) batchKey.fill(0);
+                  }
+                } else {
+                  values = rawValues.map((v) => sealRow(name, v));
+                }
                 const sealedReq = {
                   ...req,
-                  values: (req.values as RawRow[]).map((v) => sealRow(name, v)),
+                  values,
                 } as typeof req & { criteria?: unknown; changeSpec?: unknown };
                 // A lower layer would re-apply these as plaintext.
                 delete sealedReq.criteria;

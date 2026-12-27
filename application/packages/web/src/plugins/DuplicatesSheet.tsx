@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CaretDown, Copy } from '../icons';
 import type { LocalNote } from '../db';
@@ -13,10 +13,11 @@ import { suggestionPairKey } from '../relatedLoader';
 import { Badge, Button, ButtonRow, EmptyState, PluginSheet, StatusLine } from '../ui';
 import {
   DUPLICATE_PAGE_SIZE,
+  type DuplicatePage,
   filterLiveDuplicatePairs,
-  isLiveDuplicateNote,
+  useDuplicateScan,
 } from './duplicatesSession';
-import { findBookmarkDuplicates, type DuplicatePair } from './smartSuggest';
+import { findBookmarkDuplicates } from './smartSuggest';
 
 /**
  * Find duplicate notes and bookmarks: exact-URL bookmark pairs, plus notes that say
@@ -43,14 +44,14 @@ export function DuplicatesSheet({
   onOpenBoth: (a: string, b: string) => void;
   onClose: () => void;
   /** Cached scan results from `duplicatesSession` when returning after "Open both". */
-  initialNotePairs?: DuplicatePair[] | null;
-  onScanned?: (pairs: DuplicatePair[]) => void;
+  initialNotePairs?: DuplicatePage | null;
+  onScanned?: (pairs: DuplicatePage) => void;
   visibleCount?: number;
   onShowMore?: () => void;
   scanId?: number;
 }) {
   const { t } = useTranslation('settings');
-  const [localNotePairs, setLocalNotePairs] = useState<DuplicatePair[] | null>(initialNotePairs);
+  const [localNotePairs, setLocalNotePairs] = useState<DuplicatePage | null>(initialNotePairs);
   const [localVisible, setLocalVisible] = useState(DUPLICATE_PAGE_SIZE);
   const notePairs = initialNotePairs !== null ? initialNotePairs : localNotePairs;
   const effectiveVisible = visibleCount ?? localVisible;
@@ -58,52 +59,27 @@ export function DuplicatesSheet({
 
   const byId = useMemo(() => new Map(notes.map((n) => [n.id, n])), [notes]);
   const hidden = useMemo(() => hiddenPairs(dismissed), [dismissed]);
-  const bookmarkPairs = useMemo(
-    () => findBookmarkDuplicates(notes, (a, b) => hidden.has(suggestionPairKey(a, b))),
-    [notes, hidden],
-  );
-
-  useEffect(() => {
-    if (initialNotePairs !== null) {
-      setLocalNotePairs(initialNotePairs);
-      return;
-    }
-    const stop = new AbortController();
-    setLocalNotePairs(null);
-    const take = (id: string) => {
-      const n = byId.get(id);
-      return isLiveDuplicateNote(n) && n.type !== 'journal' && n.type !== 'link';
-    };
-    void import('../onDeviceAiModel')
-      .then((m) => m.findDuplicates(take, (a, b) => hidden.has(suggestionPairKey(a, b)), stop.signal))
-      .then((found) => {
-        if (stop.signal.aborted) return;
-        const tagged: DuplicatePair[] = found.map((p) => ({ ...p, kind: 'note' as const }));
-        setLocalNotePairs(tagged);
-        onScanned?.(tagged);
-      })
-      .catch(() => {
-        if (stop.signal.aborted) return;
-        setLocalNotePairs([]);
-        onScanned?.([]);
-      });
-    return () => stop.abort();
-    // Run a scan only when opening fresh (or when no cached results exist);
-    // dismissals and trashed notes filter out live below without re-scanning.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [scanId, initialNotePairs === null]);
+  const bookmarks = useMemo(() => {
+    let total = 0;
+    const pairs = findBookmarkDuplicates(notes, (a, b) => hidden.has(suggestionPairKey(a, b)), effectiveVisible, (n) => { total = n; });
+    return { pairs, total };
+  }, [notes, hidden, effectiveVisible]);
+  const savePage = useCallback((page: DuplicatePage) => {
+    setLocalNotePairs(page);
+    onScanned?.(page);
+  }, [onScanned]);
+  useDuplicateScan(notes, hidden, notePairs, effectiveVisible, scanId, savePage);
 
   const pairs = useMemo(() => {
-    if (notePairs === null) return null;
-    const liveNotes = filterLiveDuplicatePairs(notePairs, byId, hidden);
-    return [...bookmarkPairs, ...liveNotes];
-  }, [notePairs, bookmarkPairs, byId, hidden]);
-
-  const shown = useMemo(
-    () => (pairs ? pairs.slice(0, effectiveVisible) : null),
-    [pairs, effectiveVisible],
-  );
-  const remaining = pairs && shown ? pairs.length - shown.length : 0;
+    if (!notePairs) return null;
+    const live = filterLiveDuplicatePairs(notePairs.pairs, byId, hidden);
+    return {
+      shown: [...bookmarks.pairs, ...live].slice(0, effectiveVisible),
+      total: bookmarks.total + notePairs.total - notePairs.pairs.length + live.length,
+    };
+  }, [notePairs, bookmarks, byId, hidden, effectiveVisible]);
+  const shown = pairs?.shown ?? null;
+  const remaining = pairs ? pairs.total - pairs.shown.length : 0;
   const nextBatch = Math.min(DUPLICATE_PAGE_SIZE, remaining);
   const locale = activeLocale();
 
@@ -130,7 +106,7 @@ export function DuplicatesSheet({
     >
       {pairs === null || shown === null ? (
         <StatusLine busy>{t('plugins.smart.reading')}</StatusLine>
-      ) : pairs.length === 0 ? (
+      ) : pairs.total === 0 ? (
         <EmptyState icon={<Copy />} title={t('plugins.smart.noDuplicates')} />
       ) : (
         <div className="flex flex-col gap-3">
@@ -138,11 +114,11 @@ export function DuplicatesSheet({
             {remaining > 0
               ? t('plugins.smart.duplicatesShowing', {
                   shown: shown.length.toLocaleString(locale),
-                  total: pairs.length.toLocaleString(locale),
+                  total: pairs.total.toLocaleString(locale),
                 })
               : t('plugins.smart.duplicatesCount', {
-                  count: pairs.length,
-                  formatted: pairs.length.toLocaleString(locale),
+                  count: pairs.total,
+                  formatted: pairs.total.toLocaleString(locale),
                 })}
           </p>
           <ul className="flex max-h-[60vh] flex-col gap-3 overflow-y-auto">

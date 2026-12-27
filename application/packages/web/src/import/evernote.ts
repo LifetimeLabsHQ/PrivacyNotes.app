@@ -1,10 +1,13 @@
+import { escapeMarkdownText } from '../markdownEscape';
+import { stripUrlControls } from '../markdownRender/safeValues';
+import { markdownCodeSpan } from './standardNotesSuper';
 import { zipEntryText } from './zipEntry';
 import { openZip } from './zipOpen';
 import { normalizeTag } from '../notesRepo';
 import { buildFolderTree } from './folderImport';
 import { withBareLinks } from './bareLinks';
 import type { ImportedNote, ParsedImport } from './types';
-import { escapeTypedTags, isJunkEntry, noteLink } from './importHelpers';
+import { codeTicks, escapeTypedTags, formatMarkdownLinkTarget, isJunkEntry, isUnsafeUrl, noteLink } from './importHelpers';
 import { toLocalIso } from '../notesViewUtils';
 import i18n from '../i18n';
 import { LOCATION_KEY, importedLocation, type NoteLocation } from '../noteLocation';
@@ -49,11 +52,6 @@ function parseEnexDate(raw: string | null | undefined): string | null {
   const iso = `${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6]}Z`;
   const t = Date.parse(iso);
   return Number.isNaN(t) ? null : new Date(t).toISOString();
-}
-
-/** Local-date label (YYYY-MM-DD) for a reminder line. */
-function dueLabel(iso: string): string {
-  return toLocalIso(new Date(iso));
 }
 
 /** Blob placeholder token. Fixed width so no key is a prefix of another. */
@@ -114,7 +112,8 @@ function extFromMime(mime: string): string {
     'video/mp4': 'mp4', 'video/webm': 'webm', 'video/quicktime': 'mov',
     'text/plain': 'txt', 'text/csv': 'csv', 'text/html': 'html',
   };
-  return map[mime.toLowerCase()] ?? 'bin';
+  const key = mime.toLowerCase();
+  return Object.hasOwn(map, key) ? map[key]! : 'bin';
 }
 
 /**
@@ -327,6 +326,7 @@ function flatText(el: Element): string {
 
 function enmlToMarkdown(bodyEl: Element, ctx: ConvCtx): string {
   let depth = 0;
+  let tableDepth = 0;
   function inlineOnly(text: string): string {
     return text.replace(/\s*\n+\s*/g, ' ').trim();
   }
@@ -382,7 +382,7 @@ function enmlToMarkdown(bodyEl: Element, ctx: ConvCtx): string {
             ? (child as Element).tagName.toLowerCase()
             : '';
         if (tag === 'ul' || tag === 'ol') {
-          nested.push(renderList(child as Element, `${indent}  `));
+          nested.push(walk(child, `${indent}  `));
         } else {
           inline += walk(child, indent);
         }
@@ -404,7 +404,9 @@ function enmlToMarkdown(bodyEl: Element, ctx: ConvCtx): string {
    * is a worse default than occasionally promoting a data row.
    */
   function renderTable(el: Element): string {
-    const rows = Array.from(el.querySelectorAll('tr'));
+    const rows = Array.from(el.children).flatMap((part) =>
+      /^tr$/i.test(part.tagName) ? [part] : /^(thead|tbody|tfoot)$/i.test(part.tagName)
+        ? Array.from(part.children).filter((row) => /^tr$/i.test(row.tagName)) : []);
     if (rows.length === 0) return '';
     ctx.flags.tables++;
 
@@ -415,9 +417,12 @@ function enmlToMarkdown(bodyEl: Element, ctx: ConvCtx): string {
           inlineOnly(walk(c, '')).replace(/\|/g, '\\|').replace(/^$/, ' ')
         );
 
+    tableDepth++;
     const grid = rows.map(cellsOf).filter((r) => r.length > 0);
+    tableDepth--;
+    if (tableDepth) return grid.map((row) => row.join(' ')).join(' ');
     if (grid.length === 0) return '';
-    const width = Math.max(...grid.map((r) => r.length));
+    const width = grid.reduce((max, row) => Math.max(max, row.length), 0);
     const pad = (r: string[]) => {
       const copy = [...r];
       while (copy.length < width) copy.push(' ');
@@ -452,9 +457,10 @@ function enmlToMarkdown(bodyEl: Element, ctx: ConvCtx): string {
       return noteLink(label, label);
     }
 
-    const label = inner || href;
-    if (!href) return label;
-    return `[${label}](${href})`;
+    const label = inner || escapeMarkdownText(href);
+    if (!href || isUnsafeUrl(href) || /^pn:/i.test(stripUrlControls(href).trim())) return label;
+    const target = formatMarkdownLinkTarget(href);
+    return target ? `[${label}](${target})` : label;
   }
 
   /** An `<en-media>` reference, resolved through the MD5 -> token map. */
@@ -480,7 +486,7 @@ function enmlToMarkdown(bodyEl: Element, ctx: ConvCtx): string {
     const transcript = transcriptOf(style);
     if (transcript) {
       ctx.flags.transcripts++;
-      out += `> ${transcript}\n\n`;
+      out += transcript.split(/\r\n?|\n/).map((line) => `> ${escapeMarkdownText(line)}`).join('\n') + '\n\n';
     }
     return out;
   }
@@ -524,7 +530,8 @@ function enmlToMarkdown(bodyEl: Element, ctx: ConvCtx): string {
       const code = blockText(el);
       if (!code.trim()) return '';
       ctx.flags.codeBlocks++;
-      return `\n\`\`\`\n${code}\n\`\`\`\n\n`;
+      const fence = codeTicks(code);
+      return `\n${fence}\n${code}\n${fence}\n\n`;
     }
 
     if (/--en-formulablock:\s*true/i.test(style)) {
@@ -616,14 +623,15 @@ function enmlToMarkdown(bodyEl: Element, ctx: ConvCtx): string {
       case 'code': {
         // The raw text: a code span shows an escape as a backslash.
         const inner = inlineOnly(el.textContent ?? '');
-        return inner ? `\`${inner}\`` : '';
+        return inner ? markdownCodeSpan(inner) : '';
       }
 
       case 'pre': {
         const code = (el.textContent ?? '').replace(/\n+$/, '');
         if (!code.trim()) return '';
         ctx.flags.codeBlocks++;
-        return `\n\`\`\`\n${code}\n\`\`\`\n\n`;
+        const fence = codeTicks(code);
+        return `\n${fence}\n${code}\n${fence}\n\n`;
       }
 
       case 'br':
@@ -635,8 +643,9 @@ function enmlToMarkdown(bodyEl: Element, ctx: ConvCtx): string {
       case 'img': {
         if (el.hasAttribute('data-en-media')) return renderMedia(el, style);
         const src = el.getAttribute('src') ?? '';
-        const alt = (el.getAttribute('alt') ?? '').replace(/[[\]]/g, '');
-        return src ? `\n\n![${alt}](${src})\n\n` : '';
+        const alt = escapeMarkdownText(inlineOnly(el.getAttribute('alt') ?? '').replace(/[[\]]/g, ''));
+        const target = isUnsafeUrl(src) || /^pn:/i.test(stripUrlControls(src).trim()) ? '' : formatMarkdownLinkTarget(src);
+        return target ? `\n\n![${alt}](${target})\n\n` : '';
       }
 
       case 'input': {
@@ -774,6 +783,7 @@ interface EnexResource {
 }
 
 interface EnexNote {
+  guid: string;
   title: string;
   enml: string;
   tags: string[];
@@ -830,6 +840,7 @@ function parseNoteChunk(chunk: string): EnexNote | null {
   }
 
   return {
+    guid: text('guid'),
     title: text('title'),
     enml: (note.querySelector('content')?.textContent ?? '').trim(),
     tags: Array.from(note.querySelectorAll('tag'))
@@ -956,7 +967,7 @@ async function readEvernote(
       if (parsed.reminderTime || parsed.reminderOrder) {
         const done = Boolean(parsed.reminderDone);
         const due = parsed.reminderTime
-          ? ` (due ${dueLabel(parsed.reminderTime)})`
+          ? ` (due ${toLocalIso(new Date(parsed.reminderTime))})`
           : '';
         const label = parsed.title.trim() || 'Reminder';
         flags.reminders++;
@@ -965,7 +976,10 @@ async function readEvernote(
 
       if (parsed.sourceUrl) {
         flags.sourceUrls++;
-        body = `${body}\n\nSource: ${parsed.sourceUrl}`;
+        const source = parsed.sourceUrl;
+        const safeUrl = /^https?:\/\/[^\s<>]+$/i.test(source) && stripUrlControls(source) === source;
+        const reference = safeUrl ? `<${source}>` : escapeMarkdownText(source.replace(/[\r\n]+/g, ' '));
+        body = `${body}\n\nSource: ${reference}`;
       }
 
       // Bare URLs become links after the parse (withBareLinks).
@@ -979,6 +993,7 @@ async function readEvernote(
         tags: parsed.tags,
         createdAt,
         updatedAt: parsed.updatedAt ?? createdAt,
+        ...(parsed.guid ? { sourceKey: parsed.guid } : {}),
         ...(parsed.place ? { trackers: { [LOCATION_KEY]: parsed.place } } : {}),
       };
       if (parsed.place) flags.places++;

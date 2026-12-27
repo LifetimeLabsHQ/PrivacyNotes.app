@@ -2,9 +2,9 @@
   "page": {
     "importTitle": "Import do PrivacyNotes",
     "importSteps": [
-      "Otevři PrivacyNotes a jdi do Nastavení > Přenos.",
+      "Otevři PrivacyNotes a jdi do Nastavení > Záloha a úložiště > Importovat z jiné aplikace.",
       "Vyber jako zdroj **{{app}}**.",
-      "Přetáhni sem soubor, který jsi právě vyexportoval, nebo klikni a vyber ho.",
+      "Přetáhni sem právě vyexportovaný soubor, nebo klikni a vyber ho.",
       "Podívej se v náhledu, co dorazí, a pak spusť import."
     ],
     "otherGuides": "Další návody k importu"
@@ -35,6 +35,306 @@
           "p": [
             "Každá položka s přihlašovacími údaji se stane [přihlašovacími údaji v Trezoru](/cs/help/vault) i s klíčem 2FA, takže [tvoje kódy fungují dál](/cs/help/vault-totp), a přenesou se i další weby a vlastní pole. Karta se stane kartou, identita identitou a bezdrátový router sítí Wi-Fi. Zabezpečená poznámka nebo jakákoli jiná položka, třeba pas, se stane poznámkou. Značky zůstanou značkami, i vnořené, oblíbené položky dorazí připnuté a archivované půjdou do archivu. Přiložené soubory se nepřenesou: ulož si je z 1Password a připoj je tady.",
             "Export obsahuje tvoje hesla v čitelné podobě. Naimportuj ho, zkontroluj, že všechno dorazilo, a pak soubor smaž."
+          ]
+        }
+      ]
+    },
+    "aliasvault": {
+      "app": "AliasVault",
+      "title": "Exportuj hesla z aplikace AliasVault",
+      "metaTitle": "Jak exportovat hesla z aplikace AliasVault - PrivacyNotes",
+      "lead": "Z webové aplikace AliasVault exportuj nešifrovaný soubor .avux. Přeneseš tak do PrivacyNotes svá hesla, poznámky, složky a přílohy.",
+      "sections": [
+        {
+          "h": "Ulož si z webové aplikace jeden soubor",
+          "steps": [
+            "Na důvěryhodném počítači odemkni AliasVault.",
+            "Vpravo nahoře otevři nabídku svého účtu a zvol **Import / Export**.",
+            "V části **Export Vault** vyber **Export unencrypted vault (.avux)**.",
+            "Přečti si varování, zvol **Confirm**, zadej hlavní heslo k účtu AliasVault a potvrď export. Stažený soubor nijak neupravuj."
+          ],
+          "img": {
+            "src": "/help/img/aliasvault-export.webp",
+            "alt": "Možnosti exportu v aplikaci AliasVault. Uprostřed je Export unencrypted vault (.avux) a pod ním Export to CSV.",
+            "width": 1576,
+            "height": 501
+          },
+          "p": [
+            "Každý, kdo má k souboru přístup, si může přečíst tvoje hesla. Ulož ho na místo, kam máš přístup jen ty. Pokud máš šifrovanou zálohu .avex, otevři ji v aplikaci AliasVault a exportuj novou kopii ve formátu .avux."
+          ]
+        },
+        {
+          "h": "Pokud už máš soubor CSV",
+          "p": [
+            "I pro soubor .csv zvol v PrivacyNotes jako zdroj AliasVault. Přihlašovací údaje si zachovají aktuální heslo, weby, poznámky a první klíč 2FA. Přenesou se i karty a poznámky.",
+            "Pro přenos identit, sítí Wi-Fi, přístupových klíčů, souborů, značek a vlastních polí použij .avux. V CSV chybí i výjimky z automatického vyplňování."
+          ]
+        },
+        {
+          "h": "Před přechodem si zkontroluj položky",
+          "p": [
+            "V [Trezoru](/cs/help/vault) otevři položku s přihlašovacími údaji. Pokud obsahovala uživatelské jméno i e-mailový alias, hledej adresu v dalších polích. Přeposílání e-mailů dál zajišťuje AliasVault. Přenesou se jen aktuální hodnoty, takže pokud potřebuješ historii hesel, ponech si AliasVault.",
+            "V náhledu zkontroluj, jestli se nepřeskočily některé přístupové klíče nebo soubory. Vyzkoušej přihlášení a porovnej své kódy 2FA. Další klíče zůstanou ve skrytých polích. Zabezpečené poznámky najdeš v Poznámkách. Pokud mají další pole, najdeš je v Trezoru jako vlastní položky."
+          ]
+        }
+      ],
+      "importSteps": [
+        "V PrivacyNotes otevři **Nastavení > Záloha a úložiště > Importovat z jiné aplikace**.",
+        "Zvol **AliasVault** a vyber soubor .avux nebo .csv.",
+        "Zkontroluj náhled i případná varování a pak spusť import.",
+        "Až položky zkontroluješ, smaž nešifrovaný soubor s exportem a odstraň ho i z koše."
+      ]
+    },
+    "aegis": {
+      "app": "Aegis Authenticator",
+      "title": "Exportuj kódy z Aegis Authenticatoru",
+      "metaTitle": "Jak exportovat kódy z Aegis Authenticatoru - PrivacyNotes",
+      "lead": "Exportuj kódy z Aegis Authenticatoru do obyčejného souboru JSON. PrivacyNotes vytvoří pro každý časový kód novou položku přihlašovacích údajů v Trezoru.",
+      "sections": [
+        {
+          "h": "Ulož trezor Aegis na Androidu",
+          "steps": [
+            "V Aegis otevři nabídku a klepni na **Settings**. Zvol **Import & Export > Export**.",
+            "Zvol **Aegis (.JSON)**. Zahrň všechny skupiny, aby se přesunul celý trezor.",
+            "Pro tuto kopii vypni **Encrypt the vault**. Přečti si varování, zvol **I understand the risk** a pak **OK**. Ulož soubor do svého zařízení."
+          ],
+          "p": [
+            "Kdokoli s tímto nezašifrovaným souborem může generovat tvoje kódy. Nech ho ve svém zařízení a po kontrole importu dočasnou kopii smaž.",
+            "PrivacyNotes čte trezor Aegis verze 1 s databází verze 3. Ze skupin budou značky. Poznámky a oblíbené se přenesou. Ikony a pořadí zobrazení zůstanou v Aegis."
+          ]
+        }
+      ],
+      "importSteps": [
+        "V PrivacyNotes otevři **Nastavení > Záloha a úložiště > Importovat z jiné aplikace**.",
+        "V části **Autentizátory** vyber **Aegis Authenticator**. Zvol **Import** a vyber soubor .json.",
+        "Zkontroluj náhled a případné přeskočené položky. Potvrď jednou. Další import vytvoří samostatné přihlašovací údaje.",
+        "Otevři **Trezor** a změň filtr z **Vše** na **Kódy 2FA**. Porovnej nové kódy s Aegis Authenticatorem. Původní aplikaci si nech, dokud neověříš přístup ke každému účtu, včetně případných přeskočených položek."
+      ]
+    },
+    "bitwarden-authenticator": {
+      "app": "Bitwarden Authenticator",
+      "title": "Exportuj kódy z Bitwarden Authenticatoru",
+      "metaTitle": "Jak exportovat kódy z Bitwarden Authenticatoru - PrivacyNotes",
+      "lead": "Exportuj kódy z Bitwarden Authenticatoru do obyčejného souboru JSON. PrivacyNotes vytvoří pro každý časový kód novou položku přihlašovacích údajů v Trezoru.",
+      "sections": [
+        {
+          "h": "Exportuj kódy uložené na tomto zařízení",
+          "steps": [
+            "V Bitwarden Authenticatoru otevři **Settings > Export**.",
+            "V části **File format** zvol **.json**.",
+            "Zvol **Export items**, potvrď export a ulož soubor lokálně."
+          ],
+          "p": [
+            "Kdokoli s tímto nezašifrovaným souborem může generovat tvoje kódy. Nech ho ve svém zařízení a po kontrole importu dočasnou kopii smaž.",
+            "Synchronizované kódy v tomto souboru chybí. Pro jejich přesun spolu s hesly použij [průvodce pro správce hesel Bitwarden](/cs/help/import/bitwarden)."
+          ]
+        }
+      ],
+      "importSteps": [
+        "V PrivacyNotes otevři **Nastavení > Záloha a úložiště > Importovat z jiné aplikace**.",
+        "V části **Autentizátory** vyber **Bitwarden Authenticator**. Zvol **Import** a vyber soubor .json.",
+        "Zkontroluj náhled a případné přeskočené položky. Potvrď jednou. Další import vytvoří samostatné přihlašovací údaje.",
+        "Otevři **Trezor** a změň filtr z **Vše** na **Kódy 2FA**. Porovnej nové kódy s Bitwarden Authenticatorem. Původní aplikaci si nech, dokud neověříš přístup ke každému účtu, včetně případných přeskočených položek."
+      ]
+    },
+    "ente-auth": {
+      "app": "Ente Auth",
+      "title": "Exportuj kódy z Ente Auth",
+      "metaTitle": "Jak exportovat kódy z Ente Auth - PrivacyNotes",
+      "lead": "Exportuj kódy z Ente Auth do obyčejného souboru TXT. PrivacyNotes vytvoří pro každý časový kód novou položku přihlašovacích údajů v Trezoru.",
+      "sections": [
+        {
+          "h": "Zvol prostý text v Ente Auth",
+          "steps": [
+            "V Ente Auth otevři **Settings** a zvol **Data > Export codes**.",
+            "Zvol **Plain text**. Přečti si varování a zvol **I understand**.",
+            "Zvol **Save** a vyber lokální složku."
+          ],
+          "p": [
+            "Kdokoli s tímto nezašifrovaným souborem může generovat tvoje kódy. Nech ho ve svém zařízení a po kontrole importu dočasnou kopii smaž.",
+            "Použij soubor TXT. HTML a šifrované zálohy tu nejdou přečíst. Zkontroluj seznam účtů proti Ente Auth. Poznámky, značky a připnutí se přenesou, pokud jsou v souboru obsažené."
+          ]
+        }
+      ],
+      "importSteps": [
+        "V PrivacyNotes otevři **Nastavení > Záloha a úložiště > Importovat z jiné aplikace**.",
+        "V části **Autentizátory** vyber **Ente Auth**. Zvol **Import** a vyber soubor .txt.",
+        "Zkontroluj náhled a případné přeskočené položky. Potvrď jednou. Další import vytvoří samostatné přihlašovací údaje.",
+        "Otevři **Trezor** a změň filtr z **Vše** na **Kódy 2FA**. Porovnej nové kódy s Ente Auth. Původní aplikaci si nech, dokud neověříš přístup ke každému účtu, včetně případných přeskočených položek."
+      ]
+    },
+    "google-authenticator": {
+      "app": "Google Authenticator",
+      "title": "Exportuj kódy z Google Authenticatoru",
+      "metaTitle": "Jak exportovat kódy z Google Authenticatoru - PrivacyNotes",
+      "lead": "Exportuj kódy z Google Authenticatoru jako přenosové QR kódy. PrivacyNotes vytvoří pro každý časový kód novou položku přihlašovacích údajů v Trezoru.",
+      "sections": [
+        {
+          "h": "Zobraz přenos na svém telefonu",
+          "steps": [
+            "V Google Authenticatoru otevři nabídku > **Transfer codes > Export codes**. Pokud aplikace požádá, odemkni ji.",
+            "Vyber účty, které chceš přesunout, a klepni na **Next**. Nech první QR kód na obrazovce."
+          ],
+          "p": [
+            "Otevři PrivacyNotes na jiném zařízení s kamerou. Kdokoli tento přenos naskenuje, může generovat tvoje kódy. Chraň ho v soukromí."
+          ]
+        }
+      ],
+      "importSteps": [
+        "V PrivacyNotes otevři **Nastavení > Záloha a úložiště > Importovat z jiné aplikace**.",
+        "V části **Autentizátory** vyber **Google Authenticator**. Zvol **Naskenovat QR kódy**. Naskenuj každý QR kód v tomto přenosu a na výzvu posuň na telefonu na další. Pokud začneš jiný přenos, skener zavři a znovu otevři.",
+        "Zkontroluj náhled a případné přeskočené položky. Potvrď jednou. Další import vytvoří samostatné přihlašovací údaje.",
+        "Otevři **Trezor** a změň filtr z **Vše** na **Kódy 2FA**. Porovnej nové kódy s Google Authenticatorem. Původní aplikaci si nech, dokud neověříš přístup ke každému účtu, včetně případných přeskočených položek."
+      ]
+    },
+    "proton-authenticator": {
+      "app": "Proton Authenticator",
+      "title": "Exportuj kódy z Proton Authenticatoru",
+      "metaTitle": "Jak exportovat kódy z Proton Authenticatoru - PrivacyNotes",
+      "lead": "Exportuj kódy z Proton Authenticatoru do obyčejného souboru JSON. PrivacyNotes vytvoří pro každý časový kód novou položku přihlašovacích údajů v Trezoru.",
+      "sections": [
+        {
+          "h": "Ulož dočasnou kopii na Androidu",
+          "steps": [
+            "Otevři Proton Authenticator a klepni na ozubené kolo nastavení.",
+            "V části **Manage your data** vyber **Export**.",
+            "Zvol **Export data without password**. Ulož soubor **proton_authenticator_backup.json** do svého zařízení."
+          ],
+          "img": {
+            "src": "/help/img/proton-authenticator-export.webp",
+            "width": 1576,
+            "height": 1040,
+            "alt": "Proton Authenticator nabízí pod polem pro heslo volbu Export data without password."
+          },
+          "p": [
+            "Kdokoli s tímto nezašifrovaným souborem může generovat tvoje kódy. Nech ho ve svém zařízení a po kontrole importu dočasnou kopii smaž.",
+            "Použij soubor JSON verze 1. Poznámky se přenesou. Pro kódy Steam si nech Proton Authenticator. Pro hesla se podívej na [průvodce pro Proton Pass](/cs/help/import/proton-pass)."
+          ]
+        }
+      ],
+      "importSteps": [
+        "V PrivacyNotes otevři **Nastavení > Záloha a úložiště > Importovat z jiné aplikace**.",
+        "V části **Autentizátory** vyber **Proton Authenticator**. Zvol **Import** a vyber soubor .json.",
+        "Zkontroluj náhled a případné přeskočené položky. Potvrď jednou. Další import vytvoří samostatné přihlašovací údaje.",
+        "Otevři **Trezor** a změň filtr z **Vše** na **Kódy 2FA**. Porovnej nové kódy s Proton Authenticatorem. Původní aplikaci si nech, dokud neověříš přístup ke každému účtu, včetně případných přeskočených položek."
+      ]
+    },
+    "authy": {
+      "app": "Authy",
+      "title": "Přechod z Authy bez exportu",
+      "metaTitle": "Přechod z Authy bez exportu",
+      "lead": "Authy nemá přenosný export ověřovacích kódů. Podporované účty přesuň do PrivacyNotes po jednom přes každý web.",
+      "sections": [
+        {
+          "h": "Zkontroluj, které účty lze přesunout",
+          "p": [
+            "Záloha a synchronizace Authy fungují jen uvnitř Authy. Web, který vyžaduje Authy, nemusí nabízet jiný autentizátor. Pro takové účty si Authy ponech.",
+            "Ponech si nainstalovanou stávající aplikaci. Než cokoli změníš, ověř, že máš obnovovací kódy nebo jiný způsob přihlášení."
+          ]
+        },
+        {
+          "h": "Připoj jeden účet",
+          "steps": [
+            "Přihlas se na web svým stávajícím způsobem. Během zkoušení se z účtu neodhlašuj.",
+            "Otevři jeho nastavení zabezpečení. V části dvoufaktorového ověření zvol přidání nebo změnu aplikace autentizátoru.",
+            "Když web zobrazí nový nastavovací QR kód, otevři nebo vytvoř jeho přihlašovací údaje v **Trezoru** PrivacyNotes.",
+            "V poli **Ověřovací klíč (2FA)** zvol **Naskenovat QR**. Naskenuj nastavovací QR kód a ulož přihlašovací údaje.",
+            "Zadej měnící se kód z PrivacyNotes na webu a dokonči nastavení."
+          ]
+        },
+        {
+          "h": "Před přepnutím vyzkoušej přístup",
+          "p": [
+            "Zkus se přihlásit v samostatném okně prohlížeče. Ponech si funkční způsob obnovení. Starý způsob odeber až poté, co nový funguje. Postup zopakuj u každého zbývajícího účtu.",
+            "Uchovej si způsob přihlášení do PrivacyNotes mimo svůj Trezor, aby šlo účet odemknout i na novém zařízení."
+          ]
+        }
+      ]
+    },
+    "microsoft-authenticator": {
+      "app": "Microsoft Authenticator",
+      "title": "Přechod z Microsoft Authenticatoru bez exportu",
+      "metaTitle": "Přechod z Microsoft Authenticatoru bez exportu",
+      "lead": "Microsoft Authenticator nemá přenosný export ověřovacích kódů. Podporované účty přesuň do PrivacyNotes po jednom přes každý web.",
+      "sections": [
+        {
+          "h": "Zkontroluj, které účty lze přesunout",
+          "p": [
+            "Cloudová záloha Microsoftu obnovuje kódy jen uvnitř Microsoft Authenticatoru. Export hesel tyto kódy neobsahuje.",
+            "Ponech si Microsoft Authenticator pro push schvalování, párování čísel a přihlášení bez hesla. Pokud ho vyžaduje pracovní nebo školní účet, zeptej se správce, jaké způsoby jsou povolené.",
+            "Ponech si nainstalovanou stávající aplikaci. Než cokoli změníš, ověř, že máš obnovovací kódy nebo jiný způsob přihlášení."
+          ]
+        },
+        {
+          "h": "Připoj jeden účet",
+          "steps": [
+            "Přihlas se na web svým stávajícím způsobem. Během zkoušení se z účtu neodhlašuj.",
+            "Otevři jeho nastavení zabezpečení. V části dvoufaktorového ověření zvol přidání nebo změnu aplikace autentizátoru. Pokud se nabídne, vyber **Set up a different Authenticator app**.",
+            "Když web zobrazí nový nastavovací QR kód, otevři nebo vytvoř jeho přihlašovací údaje v **Trezoru** PrivacyNotes.",
+            "V poli **Ověřovací klíč (2FA)** zvol **Naskenovat QR**. Naskenuj nastavovací QR kód a ulož přihlašovací údaje.",
+            "Zadej měnící se kód z PrivacyNotes na webu a dokonči nastavení."
+          ]
+        },
+        {
+          "h": "Před přepnutím vyzkoušej přístup",
+          "p": [
+            "Zkus se přihlásit v samostatném okně prohlížeče. Ponech si funkční způsob obnovení. Starý způsob odeber až poté, co nový funguje. Postup zopakuj u každého zbývajícího účtu.",
+            "Uchovej si způsob přihlášení do PrivacyNotes mimo svůj Trezor, aby šlo účet odemknout i na novém zařízení."
+          ]
+        }
+      ]
+    },
+    "2fas": {
+      "app": "2FAS Auth",
+      "title": "Exportuj tokeny z 2FAS Auth",
+      "metaTitle": "Jak exportovat tokeny z 2FAS Auth - PrivacyNotes",
+      "lead": "Exportuj zálohu .2fas bez hesla. PrivacyNotes vytvoří pro každý časový token samostatné přihlašovací údaje v Trezoru. Otevři je a uvidíš měnící se kód.",
+      "importSteps": [
+        "V PrivacyNotes jdi do Nastavení > Záloha a úložiště > Importovat z jiné aplikace.",
+        "V části **Autentizátory** vyber **2FAS Auth**. Zvol **Import** a vyber svůj soubor .2fas.",
+        "Zkontroluj v náhledu případné přeskočené tokeny. Nech zapnutou volbu **Označit každou poznámku značkou #2fas**, ať naimportované přihlašovací údaje najdeš pohromadě, a potvrď import.",
+        "Otevři **Trezor** v postranním panelu. Každý token je samostatná položka přihlašovacích údajů. Pro zúžení seznamu změň filtr z **Vše** na **Kódy 2FA**.",
+        "Otevři nové přihlašovací údaje s názvem služby použitým v 2FAS Auth. Porovnej jejich **Kód 2FA** s kódem v 2FAS Auth. K přihlášení použij **Kopírovat kód**."
+      ],
+      "sections": [
+        {
+          "h": "Najdi export v 2FAS Auth",
+          "p": [
+            "Na iPhonu otevři 2FAS Auth a klepni na **Settings**. Na Androidu otevři nabídku v 2FAS Auth."
+          ],
+          "steps": [
+            "Klepni na **2FAS Backup**.",
+            "V části **File Backup** klepni na **Export**."
+          ],
+          "img": {
+            "src": "/help/img/2fas-backup.webp",
+            "alt": "Karta Settings v 2FAS Auth na iPhonu ukazuje 2FAS Backup. V části File Backup je řádek Export.",
+            "width": 1576,
+            "height": 1114
+          }
+        },
+        {
+          "h": "Ulož soukromou kopii do svého zařízení",
+          "p": [
+            "Kdokoli s tímto souborem může generovat tvoje kódy. Nech ho ve svém zařízení a po kontrole importu dočasnou kopii smaž."
+          ],
+          "steps": [
+            "Nech vypnutou volbu **Set a password for this backup file**. PrivacyNotes nedokáže otevřít zálohu 2FAS chráněnou heslem.",
+            "Klepni na **Export to file**.",
+            "Na iPhonu klepni na **Uložit do Souborů** a vyber složku v části **V mém iPhonu**. Na Androidu ulož soubor do svého zařízení."
+          ],
+          "img": {
+            "src": "/help/img/2fas-export.webp",
+            "alt": "Přepínač hesla nad tlačítkem Export to file je vypnutý. V nabídce sdílení iPhonu je vidět Uložit do Souborů.",
+            "width": 1576,
+            "height": 1066
+          }
+        },
+        {
+          "h": "Co se stane se stávajícími přihlašovacími údaji?",
+          "p": [
+            "Stávající přihlašovací údaje zůstanou beze změny. I když už máš pro stejnou službu heslo, [kód 2FA](/cs/help/vault-totp) se uloží do nových [přihlašovacích údajů v Trezoru](/cs/help/vault) s prázdným heslem. Ze skupin budou značky. Dvojitý import vytvoří duplikáty.",
+            "PrivacyNotes čte zálohy verze 4. Pro tokeny založené na počítadle (HOTP), kódy Steam a jakékoli další tokeny, o kterých náhled řekne, že je přeskočil, si 2FAS Auth ponech."
           ]
         }
       ]
@@ -97,6 +397,40 @@
           "p": [
             "Názvy, text poznámek i formátování dorazí neporušené. Zaškrtávací seznamy z Keepu se převedou na [nativní seznamy úkolů v PrivacyNotes](/cs/help/tasks) a popisky z Keepu dorazí jako značky.",
             "Do importu přetáhni celý .zip z Takeoutu. Pokud už je rozbalený, funguje i jednotlivý soubor .json s poznámkou ze složky Takeout/Keep."
+          ]
+        }
+      ]
+    },
+    "google-maps": {
+      "app": "Google Maps",
+      "title": "Exportuj uložená místa z Google Maps",
+      "metaTitle": "Jak exportovat uložená místa z Google Maps - PrivacyNotes",
+      "lead": "Přes Google Takeout exportuj místa označená hvězdičkou a uložené seznamy. PrivacyNotes přečte soubor .zip přímo. Pro vlastní mapu z My Maps použij KML nebo KMZ.",
+      "sections": [
+        {
+          "h": "Stáhni seznamy i místa s hvězdičkou najednou",
+          "steps": [
+            "Přihlas se do Google Takeout účtem, který používáš pro Google Maps.",
+            "Klikni na „Deselect all“.",
+            "Pro seznamy vyber „Saved“ a pro místa s hvězdičkou „Maps (your places)“.",
+            "Klikni na „Next step“ a vyber jednorázový export do souboru .zip.",
+            "Klikni na „Create export“.",
+            "Stáhni soubor .zip přes odkaz, který ti Google pošle e-mailem."
+          ]
+        },
+        {
+          "h": "Exportuj vlastní mapu z My Maps",
+          "steps": [
+            "Na počítači otevři svou mapu v Google My Maps.",
+            "V levém panelu zvol Menu > Export to KML/KMZ.",
+            "Vyber celou mapu nebo jednu vrstvu a stáhni soubor .kmz nebo .kml."
+          ]
+        },
+        {
+          "h": "Najdi místo v příslušném seznamu",
+          "p": [
+            "Pokud už máš archiv rozbalený, můžeš importovat Saved Places.json, soubor .geojson nebo jeden soubor .csv ze složky Saved. Z každého seznamu vznikne složka v Poznámkách. Třeba kavárny ze souboru Cafes.csv najdeš ve složce Cafes.",
+            "U každého místa se zachová adresa i komentáře, pokud jsou k dispozici. Když souřadnice chybí v řádku CSV i v jeho odkazu, vznikne poznámka s odkazem a komentáři, ale bez špendlíku. Jednotlivé mapy si v poznámkách zobrazíš zdarma. S Pro uvidíš všechny špendlíky pohromadě v části [Graf > Místa](/cs/help/places-map)."
           ]
         }
       ]
@@ -188,6 +522,35 @@
         }
       ]
     },
+    "obsidian-canvas": {
+      "app": "Obsidian Canvas",
+      "title": "Exportuj plátna (Canvas) z Obsidianu",
+      "metaTitle": "Jak exportovat soubory Obsidian Canvas - PrivacyNotes",
+      "lead": "Obsidian Canvas nevyžaduje žádný export. V PrivacyNotes vyber jeden soubor .canvas nebo zabal celý vault do souboru .zip, aby se přenesla všechna plátna i s obrázky.",
+      "sections": [
+        {
+          "h": "Vyber jedno plátno nebo celý vault",
+          "steps": [
+            "Otevři složku svého vaultu z Obsidianu ve Finderu nebo v Průzkumníku souborů.",
+            "Pro jedno plátno bez obrázků najdi soubor s názvem plátna a příponou .canvas.",
+            "Pro víc pláten nebo jedno plátno s obrázky zabal celou složku vaultu do souboru .zip. Obrázky nech v původních složkách."
+          ]
+        },
+        {
+          "h": "Zachovej obrázky na kartách",
+          "p": [
+            "Soubor .canvas odkazuje na obrázky uložené jinde ve vaultu. Pokud obrázek v archivu .zip chybí nebo importuješ jen soubor .canvas, na kartě se místo obrázku zobrazí název souboru.",
+            "Z každého plátna vznikne kresba, kterou můžeš upravovat. Karty si zachovají polohu, skupiny, šipky i barvy. Text se zobrazí bez formátování. Karta s poznámkou v Markdownu odkazuje na poznámku podle názvu. Pokud chceš přenést i poznámky, použij místo toho v části Poznámky [import vaultu z Obsidianu](/cs/help/import/obsidian)."
+          ]
+        }
+      ],
+      "importSteps": [
+        "V PrivacyNotes otevři Nastavení > Záloha a úložiště > Importovat z jiné aplikace.",
+        "V části Plátno zvol Obsidian Canvas a vyber soubor .canvas nebo archiv .zip s vaultem.",
+        "V náhledu zkontroluj, jestli nechybí obrázky, a pak import potvrď.",
+        "V postranním panelu otevři [Plátno](/cs/help/canvas) a najdi kresbu podle názvu souboru."
+      ]
+    },
     "siyuan": {
       "app": "SiYuan",
       "title": "Export poznámek ze SiYuan",
@@ -229,7 +592,7 @@
           "h": "Co se přenese",
           "p": [
             "Každý zápisník se změní na složku a vnořené dokumenty na vnořené složky. Dokument, který má poddokumenty i vlastní text, se stane poznámkou uvnitř složky téhož jména. Každá poznámka si ponechá své značky a data vytvoření a úpravy, která SiYuan uložil.",
-            "Nadpisy, seznamy, zaškrtávací seznamy, citace, kód s jazykem, tabulky se zarovnáním, matematika, calloutty, zvýraznění a barvy textu se přenesou beze změny. [Odkazy na bloky se změní na odkazy na poznámky](/cs/help/note-links), obrázky a soubory se naimportují do tvého úložiště a dokumenty v záložkách dorazí připnuté.",
+            "Nadpisy, seznamy, zaškrtávací seznamy, citace, kód s jazykem, tabulky se zarovnáním, matematika, callouty, zvýraznění a barvy textu se přenesou beze změny. [Odkazy na bloky se změní na odkazy na poznámky](/cs/help/note-links), obrázky a soubory se naimportují do tvého úložiště a dokumenty v záložkách dorazí připnuté.",
             "Databáze se změní na tabulku z viditelných sloupců, karty na sbalitelné sekce a myšlenková mapa na vnořený seznam. Kartičky zůstanou prostým textem a dotaz na vložení se uloží jako kód. SiYuan ve svých exportech koš nemá, smazané dokumenty proto zůstanou v jeho historii."
           ]
         }
@@ -262,6 +625,40 @@
           "p": [
             "Šifrovaná záloha ze Standard Notes je šifrovaný text, který otevře jedině tvoje heslo ke Standard Notes, takže ji PrivacyNotes nepřečte. Pokud ti vznikla šifrovaná varianta, exportuj znovu a zvol dešifrovanou. Soubor obsahuje tvoje poznámky v čitelné podobě, takže ho po dokončení importu smaž.",
             "Do importu přetáhni celý .zip, nebo jen soubor .txt, pokud už je rozbalený."
+          ]
+        }
+      ]
+    },
+    "strava": {
+      "app": "Strava",
+      "title": "Exportuj své aktivity ze Stravy",
+      "metaTitle": "Jak exportovat aktivity ze Stravy - PrivacyNotes",
+      "lead": "Pro export všech aktivit si na webu Stravy vyžádej archiv .zip. Pro jednu trasu zvol Export GPX. PrivacyNotes přečte oba formáty.",
+      "sections": [
+        {
+          "h": "Vyžádej si archiv ze Stravy",
+          "steps": [
+            "Přihlas se na webu Stravy a otevři nabídku svého profilu.",
+            "Otevři Settings a pak My Account.",
+            "V části pro stažení dat účtu klikni na „Get Started“.",
+            "Klikni na „Request download“.",
+            "Přes odkaz, který ti Strava pošle e-mailem, si stáhni soubor .zip. Soubor activities.csv a složku activities v něm nech pohromadě."
+          ]
+        },
+        {
+          "h": "Zkontroluj, které aktivity mají mapu",
+          "p": [
+            "Z každého řádku v activities.csv vznikne poznámka ve složce Strava. V poznámce zůstane název, datum, popis i vybavení a ze sportu se stane značka. PrivacyNotes ke každému řádku přiřadí odpovídající soubor .gpx nebo .gpx.gz a podle něj vykreslí trasu.",
+            "U souborů .fit a .tcx zůstane v poznámce přehled aktivity a dostupné statistiky bez mapy. Trasu přidáš tak, že aktivitu exportuješ jako GPX a [soubor přetáhneš do příslušné poznámky](/cs/help/gpx-tracks)."
+          ]
+        },
+        {
+          "h": "Ulož jednu trasu jako GPX",
+          "steps": [
+            "Na webu Stravy otevři aktivitu s údaji GPS.",
+            "Kliknutím na tři tečky otevři nabídku More.",
+            "Zvol „Export GPX“.",
+            "Ulož soubor .gpx. Můžeš ho taky importovat samostatně jako novou poznámku."
           ]
         }
       ]
@@ -414,6 +811,35 @@
             "Evernote má tvoje poznámky na svých serverech a stahuje si je, teprve když export zapisuje, takže velký zápisník se může zastavit na 13 %, pak na 40 % a doběhnout až napotřetí. Spusť ten samý export znovu: každý pokus si toho lokálně do mezipaměti uloží víc a dostane se dál než ten předchozí."
           ]
         }
+      ]
+    },
+    "excalidraw": {
+      "app": "Excalidraw",
+      "title": "Exportuj kresby z Excalidraw",
+      "metaTitle": "Jak exportovat kresby z Excalidraw - PrivacyNotes",
+      "lead": "Exportuj kresbu jako soubor .excalidraw, ať ji můžeš v PrivacyNotes dál upravovat. Pokud máš víc kreseb, zabal soubory do jednoho archivu .zip.",
+      "sections": [
+        {
+          "h": "Ulož kresbu pro další úpravy",
+          "steps": [
+            "Na počítači otevři kresbu v Excalidraw.",
+            "Na Macu stiskni Cmd+Shift+S, ve Windows nebo Linuxu Ctrl+Shift+S.",
+            "Soubor pojmenuj a ulož s příponou .excalidraw. Při importu se exporty ve formátech PNG a SVG přeskočí."
+          ]
+        },
+        {
+          "h": "Zkontroluj kresby z pluginu pro Obsidian",
+          "p": [
+            "PrivacyNotes čte soubory .excalidraw.md s blokem prostého JSON pod nadpisem Drawing. Kresby označené jako compressed-json přeskočí. V nastavení pluginu Excalidraw vypni „Compress Excalidraw JSON in Markdown“ a pak každou přeskočenou kresbu znovu otevři a ulož.",
+            "PrivacyNotes zachová obrázky vložené přímo do kresby. Pokud vidíš prázdný obdélník, obrázek byl uložený zvlášť nebo v nepodporovaném formátu, třeba SVG. V Excalidraw vlož do kresby obrázek PNG nebo JPEG a ulož nový soubor .excalidraw."
+          ]
+        }
+      ],
+      "importSteps": [
+        "V PrivacyNotes otevři Nastavení > Záloha a úložiště > Importovat z jiné aplikace.",
+        "V části Plátno zvol Excalidraw a vyber kresbu nebo soubor .zip.",
+        "V náhledu zkontroluj, které kresby a obrázky se přeskočí, a pak spusť import.",
+        "V postranním panelu otevři [Plátno](/cs/help/canvas). Každá kresba převezme název souboru a zůstane ve své podsložce z archivu .zip."
       ]
     },
     "markdown": {
@@ -586,7 +1012,7 @@
         {
           "h": "Stav mysli",
           "p": [
-            "Pokud máš záznam z funkce State of Mind, PrivacyNotes u toho záznamu [vyplní sledované hodnoty nálady a emocí](/cs/help/choose-trackers) všude tam, kde se Applova formulace shoduje s některou z našich. Cokoli, co se nepodaří spárovat, a životní oblasti, které jsi označil, zůstanou zachované jako řádek textu, aby se nic neztratilo."
+            "Pokud máš záznam z funkce State of Mind, PrivacyNotes u toho záznamu [vyplní sledované hodnoty nálady a emocí](/cs/help/choose-trackers) všude tam, kde se Applova formulace shoduje s některou z našich. Cokoli, co se nepodaří spárovat, a označené životní oblasti zůstanou zachované jako řádek textu, aby se nic neztratilo."
           ]
         },
         {
@@ -674,7 +1100,7 @@
       "app": "Joplin",
       "title": "Vyexportuj si poznámky z Joplin",
       "metaTitle": "Export poznámek z Joplin ve formátu JEX - PrivacyNotes",
-      "lead": "Joplin exportuje všechny zápisníky najednou jako jeden soubor JEX. Poznámky přenese i s jejich zápisníky, značkami, úkoly, odkazy na poznámky a přílohy.",
+      "lead": "Joplin exportuje všechny zápisníky najednou jako jeden soubor JEX. Poznámky přenese i s jejich zápisníky, značkami, úkoly, odkazy na poznámky a přílohami.",
       "sections": [
         {
           "h": "Vyexportuj všechno jako JEX",
@@ -716,6 +1142,12 @@
       "title": "Vyexportuj si záložky z prohlížeče",
       "metaTitle": "Export záložek z libovolného prohlížeče - PrivacyNotes",
       "lead": "Každý prohlížeč na počítači exportuje stejný soubor se záložkami (.html) a PrivacyNotes ho přečte i s tvými složkami a daty. Safari ten soubor zabalí do .zip, který můžeš přetáhnout, aniž bys ho rozbaloval. Žádný prohlížeč na telefonu exportovat neumí, tak si tam zapni synchronizaci prohlížeče a exportuj z počítače.",
+      "importSteps": [
+        "Otevři PrivacyNotes a jdi do Nastavení > Záloha a úložiště > Importovat z jiné aplikace.",
+        "V části **Záložky** vyber **Brave**, **Chrome**, **Edge**, **Firefox**, **Safari** nebo **Vivaldi**. Pro exporty z Opery vyber **Chrome**.",
+        "Vyber vyexportovaný soubor.",
+        "Zkontroluj náhled a spusť import."
+      ],
       "sections": [
         {
           "h": "Export z Chromu, Edge, Brave, Opery nebo Vivaldi",
@@ -745,7 +1177,8 @@
             "V řádku nabídek zvol File > „Export Browsing Data to File...“.",
             "Vypni všechno kromě Bookmarks a klikni na Export.",
             "Safari uloží .zip. Přetáhni sem ten .zip tak, jak je, nebo Bookmarks.html z jeho nitra. Funguje obojí.",
-            "Starší verze Safari ukazují místo toho File > Export > „Bookmarks...“ a uloží obyčejný soubor .html."
+            "Starší verze Safari ukazují místo toho File > Export > „Bookmarks...“ a uloží obyčejný soubor .html.",
+            "Pokud má soubor záložek uvnitř zipu neznámý název, zkontroluj před importem náhled a potvrď ho."
           ]
         },
         {
@@ -763,9 +1196,9 @@
         {
           "h": "Co přijde s nimi",
           "p": [
-            "Každá složka, kterou jsi měl, přijde s nimi a zůstane zanořená přesně tak, jak jsi ji nechal, uvnitř jedné nové složky s názvem Bookmarks. Lišta záložek je výjimka: její obsah se posune o úroveň výš, místo aby se z něj stala složka, protože každý prohlížeč tu lištu v každém jazyce pojmenuje jinak. Safari neoznačuje nic, takže jeho Favorites opravdu přijde jako složka.",
-            "Den, kdy jsi každou záložku uložil, přijde s ní. Safari je jediný prohlížeč, který data nezapisuje vůbec, takže export ze Safari dorazí s dnešním datem.",
-            "Firefox je zároveň jediný, který k záložce ukládá štítky a klíčové slovo pro adresní řádek. Když je tvůj soubor obsahuje, náhled nabídne zaškrtávátko, aby zůstaly, a obojí sem dorazí jako značky.",
+            "Každá tvoje složka přijde s nimi a zůstane zanořená přesně tak, jak byla, uvnitř jedné nové složky s názvem Bookmarks. Lišta záložek je výjimka: její obsah se posune o úroveň výš, místo aby se z něj stala složka, protože každý prohlížeč tu lištu v každém jazyce pojmenuje jinak. Safari neoznačuje nic, takže jeho Favorites opravdu přijde jako složka.",
+            "Den uložení každé záložky přijde s ní. Safari je jediný prohlížeč, který data nezapisuje vůbec, takže export ze Safari dorazí s dnešním datem.",
+            "Firefox je zároveň jediný prohlížeč, který k záložce ukládá značky a klíčové slovo pro adresní řádek. Když je tvůj soubor obsahuje, náhled nabídne zaškrtávátko, aby zůstaly, a obojí sem dorazí jako značky.",
             "Tři věci zůstanou záměrně stranou. Vnitřní zkratky prohlížeče jako Most Visited nejsou skutečné odkazy, takže se spočítají a přeskočí. Ikony webů se ze souboru také nečtou, protože kopie uložená uvnitř zastarává; [PrivacyNotes si stáhne čerstvou](/cs/help/bookmarks). A složka, ve které žádná záložka nebyla, se znovu nevytvoří.",
             "Naimportovat stejný soubor dvakrát je bezpečné. Záložka, jejíž adresu už máš uloženou, se přeskočí místo toho, aby se přidala znovu, a náhled ti řekne, kolik jich bylo."
           ]
@@ -773,7 +1206,7 @@
         {
           "h": "Jak si je odnést",
           "p": [
-            "Jdi do Nastavení > Přenos > Export a vyber „Soubor záložek (.html)“. Dostaneš stejný standardní soubor i se složkami, který přečte každý prohlížeč. Tvoje záložky tu nikdy nejsou zamčené."
+            "Jdi do Nastavení > Záloha a úložiště > Exportuj svoje data a vyber „Soubor záložek (.html)“. Dostaneš stejný standardní soubor i se složkami, který přečte každý prohlížeč. Tvoje záložky tu nikdy nejsou zamčené."
           ]
         }
       ]
@@ -783,6 +1216,12 @@
       "title": "Vyexportuj si hesla z prohlížeče",
       "metaTitle": "Export uložených hesel z prohlížeče - PrivacyNotes",
       "lead": "Chrome, Edge, Firefox i Safari exportují uložená hesla jako obyčejný soubor .csv a PrivacyNotes přečte každý z nich, jedny přihlašovací údaje na řádek. Safari svůj .csv zabalí do .zip, který můžeš přetáhnout, aniž bys ho rozbaloval.",
+      "importSteps": [
+        "Otevři PrivacyNotes a jdi do Nastavení > Záloha a úložiště > Importovat z jiné aplikace.",
+        "V části **Hesla** vyber **Brave**, **Chrome**, **Edge**, **Firefox**, **Safari** nebo **Vivaldi**. Pro exporty z Opery vyber **Chrome**. Pokud pochází export z aplikace Hesla, vyber **Apple Passwords**.",
+        "Vyber vyexportovaný soubor.",
+        "Zkontroluj náhled a spusť import."
+      ],
       "sections": [
         {
           "h": "Export z Chrome, Edge, Brave, Opera nebo Vivaldi",
@@ -830,7 +1269,7 @@
         {
           "h": "Co přijde s sebou",
           "p": [
-            "Z každého řádku vzniknou přihlašovací údaje se stránkou, uživatelským jménem a heslem, a k tomu poznámka, kterou u nich prohlížeč držel. Datum zapisuje jako jediný z těch tří Firefox, takže jeho přihlašovací údaje si nesou den, kdy jsi je uložil, a ostatní přijdou s dnešním datem. Ověřovací klíč exportuje jako jediné Safari, a jen když jsi v něm kódy měl - [pak kód funguje dál i tady](/cs/help/vault-totp).",
+            "Z každého řádku vzniknou přihlašovací údaje se stránkou, uživatelským jménem a heslem, a k tomu poznámka, kterou u nich prohlížeč držel. Datum zapisuje jako jediný z těch tří Firefox, takže jeho přihlašovací údaje si nesou den svého prvního uložení a ostatní přijdou s dnešním datem. Ověřovací klíč exportuje jako jediné Safari, a jen když jsou v něm ověřovací kódy uložené - [pak kód funguje dál i tady](/cs/help/vault-totp).",
             "Prohlížeče ukládají zvláštní záznam pro každou přihlašovací stránku, takže velký export často obsahuje víc řádků pro jednu firmu. Naimportují se všechny a potom je můžeš spojit nebo smazat.",
             "Prohlížeč drží hesla v jednom plochém seznamu, takže není žádná struktura složek, kterou by šlo obnovit. Místo toho dorazí všechny přihlašovací údaje označené značkou, což ti celou dávku vytáhne na jedno kliknutí."
           ]
@@ -1088,7 +1527,7 @@
         {
           "h": "Zvol Any-Block JSON, ne Markdown ani Protobuf",
           "p": [
-            "Export do Markdownu zachová text, ale vynechá podtržení, barvy, calloutty, zarovnání a jazyky kódu a kolekce do něj nepatří. Přečteme ho, pokud nemáš nic jiného, a náhled importu napíše, o co jsi přišel.",
+            "Export do Markdownu zachová text, ale vynechá podtržení, barvy, callouty, zarovnání, jazyky kódu i kolekce. Přečteme ho, pokud nemáš nic jiného, a náhled importu napíše, co se ztratilo.",
             "Any-Block nabízí i formát souboru Protobuf. Obsahuje stejná data v binární podobě, kterou nečteme, proto chceme export do JSON. Any-Block v2 Anytype označuje jako náhled a není to záloha."
           ]
         },
@@ -1096,7 +1535,7 @@
           "h": "Co se přenese",
           "p": [
             "Stránky, poznámky, úkoly a záložky se změní na poznámky se svými značkami a daty vytvoření a úpravy, která Anytype uložil. Anytype složky nemá, takže stránka v kolekci skončí ve složce pojmenované podle kolekce a každá další stránka na nejvyšší úrovni.",
-            "Nadpisy, seznamy, zaškrtávací seznamy, citace, kód s jazykem, tabulky, matematika a diagramy Mermaid se přenesou beze změny. Přepínače se změní na sbalitelné sekce a calloutty na calloutty. [Odkazy a zmínky mezi stránkami se změní na odkazy na poznámky](/cs/help/note-links), obrázky a soubory se naimportují do tvého úložiště.",
+            "Nadpisy, seznamy, zaškrtávací seznamy, citace, kód s jazykem, tabulky, matematika a diagramy Mermaid se přenesou beze změny. Přepínače se změní na sbalitelné sekce a callouty na callouty. [Odkazy a zmínky mezi stránkami se změní na odkazy na poznámky](/cs/help/note-links), obrázky a soubory se naimportují do tvého úložiště.",
             "Úkol dorazí jako poznámka s úkolem, splněný, pokud byl hotový. Vlastní vlastnosti se zapíšou jako krátký seznam na začátku poznámky. Stránky z koše Anytype skončí v tvém koši, takže je tam můžeš obnovit nebo smazat.",
             "Ikony a obálky stránek zůstanou pozadu a náhled importu napíše, kolik jich bylo. Oblíbené součástí exportu nejsou, proto ty poznámky po importu znovu připni."
           ]
@@ -1260,27 +1699,29 @@
       "app": "Proton Pass",
       "title": "Vyexportuj si trezor z Proton Pass",
       "metaTitle": "Export trezoru z Proton Pass - PrivacyNotes",
-      "lead": "Proton Pass exportuje tvoje trezory jako .zip, .csv nebo soubor šifrovaný PGP. PrivacyNotes přečte .zip i .csv a .zip zachová nejvíc.",
+      "lead": "Proton Pass exportuje tvoje trezory jako .zip, .csv nebo soubor šifrovaný pomocí PGP. PrivacyNotes přečte .zip i .csv. Formát .zip zachová vlastní položky, zamaskovaná pole, složky i přiložené soubory.",
       "sections": [
         {
-          "h": "Vyexportuj data z Proton Pass",
+          "h": "Export z Proton Passu",
           "steps": [
             "Otevři Proton Pass a přejdi do Settings > Export.",
-            "V části File format zvol ZIP.",
+            "V části File format vyber ZIP. Pokud chceš přenést i přiložené soubory, zapni Include file attachments.",
             "Klikni na Export a potvrď heslem k účtu Proton."
           ]
         },
         {
-          "h": "Zvol ZIP, ne soubor šifrovaný PGP",
+          "h": "Vyber ZIP místo souboru šifrovaného pomocí PGP",
           "p": [
-            "Soubor šifrovaný PGP je zamčený tvou přístupovou frází, takže ho PrivacyNotes přečíst nemůže, a import to řekne. Funguje i .csv, ale nemá vlastní pole ani přístupové klíče."
+            "Soubor šifrovaný pomocí PGP je zamčený tvou přístupovou frází, takže ho PrivacyNotes nedokáže přečíst. Při importu se o tom zobrazí zpráva. Funguje i .csv, ale při exportu do CSV Proton Pass vynechá pole vlastních položek, samotný obsah SSH klíčů, složky, přílohy i přístupové klíče."
           ]
         },
         {
           "h": "Kam se co uloží",
           "p": [
-            "Každá položka s přihlašovacími údaji se stane [přihlašovacími údaji v Trezoru](/cs/help/vault) se svými dalšími weby, vlastními poli a daty. Klíč 2FA se přenese, takže [tvoje kódy fungují dál](/cs/help/vault-totp), stejně jako přístupové klíče, které máš uložené v Proton Pass. Když má položka e-mail i uživatelské jméno, uživatelské jméno vyplní přihlašovací údaje a e-mail se stane polem. Poznámky dorazí jako poznámky, karty jako karty, identity jako identity, klíče SSH jako klíče SSH a sítě Wi-Fi jako sítě Wi-Fi. Každý alias hide-my-email se stane poznámkou s jeho adresou, takže ti zůstane přehled, který web dostal kterou adresu; Proton dál přeposílá poštu z těchto aliasů, dokud je tvůj účet Proton aktivní. Při více trezorech se každý trezor stane značkou. Položky v koši se nepřenesou.",
-            "Export obsahuje tvoje hesla v čitelné podobě. Naimportuj ho, zkontroluj, že všechno dorazilo, a pak soubor smaž."
+            "Všechny [přihlašovací údaje se uloží do Trezoru](/cs/help/vault) i s dalšími weby, vlastními poli a daty. Přenese se i klíč 2FA, takže [tvoje kódy fungují dál](/cs/help/vault-totp), stejně jako přístupové klíče uložené v Proton Passu. Pokud položka obsahuje e-mail i uživatelské jméno, k přihlášení se použije uživatelské jméno a e-mail se uloží do samostatného pole. Přísnější pravidla pro porovnávání adres URL zůstanou ve skrytých polích, aby se nerozšířil okruh webů, pro které přihlašovací údaje platí.",
+            "Vlastní položky se do Trezoru přenesou jako vlastní položky. Skrytá pole zůstanou zamaskovaná, textová pole i pole s datem se zachovají a názvy sekcí se přidají před popisky polí. Pokud jsou v souboru ZIP i přílohy, připojí se k příslušným položkám. Složky se v aplikaci obnoví včetně vnoření. Při více trezorech se z každého stane značka nebo složka nejvyšší úrovně. Poznámky, karty, identity, SSH klíče i sítě Wi-Fi si zachovají svůj typ. Aliasy hide-my-email se uloží jako poznámky s adresou, nebo jako vlastní položky, pokud mají další pole. Položky z koše se nepřenesou.",
+            "Už máš data z Proton Passu naimportovaná? Starší verze importovaly vlastní položky jako obyčejné poznámky. Soubor ZIP z Proton Passu můžeš importovat znovu. Položky se přidají jako vlastní položky se zamaskovanými hodnotami. Zkontroluj je a pak můžeš starší poznámky bez samostatných polí smazat.",
+            "Export obsahuje tvoje hesla a další citlivé údaje v nešifrovaném textu. Naimportuj ho, zkontroluj, že se všechno přeneslo, a pak soubor smaž."
           ]
         }
       ]
@@ -1560,6 +2001,30 @@
             "Zápisník se změní na složku a v ní bude složka pro každou skupinu sekcí a každou sekci. Každá stránka se změní na poznámku ve složce své sekce s datem, kdy ji OneNote vytvořil, a podstránka následuje svou stránku ve stejné složce.",
             "Nadpisy, tučné písmo, kurzíva, podtržení, barvy, zvýraznění, odrážkové a číslované seznamy, tabulky a odstavce s kódem se přenesou beze změny. Značka To Do se změní na položku seznamu úkolů, zaškrtnutou, když byla hotová, a ostatní značky poznámek, například Important nebo Question, se změní na značky poznámky. [Odkazy mezi stránkami se změní na odkazy na poznámky](/cs/help/note-links) a obrázky a přiložené soubory se naimportují do tvého úložiště.",
             "Funguje i samotný soubor sekce (.one) nebo zazipovaná složka zápisníku. Kresby perem, zvukové nahrávky a rovnice tu žádnou podobu nemají, takže je náhled importu spočítá, a stránky v koši OneNotu součástí balíčku nejsou."
+          ]
+        }
+      ]
+    },
+    "organic-maps": {
+      "app": "Organic Maps",
+      "title": "Exportuj záložky z Organic Maps",
+      "metaTitle": "Export záložek a tras z Organic Maps - PrivacyNotes",
+      "lead": "Pokud chceš do PrivacyNotes přenést záložky a trasy ze seznamu v Organic Maps, zvol u něj Export KMZ. Pro samotnou trasu zvol Export GPX.",
+      "sections": [
+        {
+          "h": "Ulož seznam z Organic Maps",
+          "steps": [
+            "V Organic Maps otevři Bookmarks and Tracks.",
+            "Klepni na tři tečky vedle názvu seznamu.",
+            "Zvol „Export KMZ“ nebo „Export GPX“.",
+            "Přes nabídku sdílení ulož soubor do zařízení."
+          ]
+        },
+        {
+          "h": "Zachovej složky seznamů",
+          "p": [
+            "Soubor .kmz importuj bez rozbalování. Funguje i soubor .kml. Pro import více seznamů najednou zabal jejich soubory .kml nebo .gpx do jednoho archivu .zip. Soubory .kmz uvnitř dalšího archivu .zip se při importu přeskočí.",
+            "PrivacyNotes v Poznámkách znovu vytvoří pojmenované složky z KML. Z každé záložky vznikne poznámka s názvem, popisem a špendlíkem na mapě. Každá trasa má vlastní [mapu trasy](/cs/help/gpx-tracks). Pokud soubor GPX obsahuje trasy i trasové body, body se přidají k první trase. Pokud obsahuje jen trasové body, pro každý vznikne samostatná poznámka."
           ]
         }
       ]

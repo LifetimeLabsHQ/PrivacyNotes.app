@@ -3,7 +3,7 @@ import { pluginState, type PluginKey } from './pluginState';
 import { PLUGIN_FILES } from './files';
 import { pluginEntry, TRANSLATE_MODEL, TRANSLATE_MODELS, type PluginFile } from './registry';
 import { assemble, fromHtml, fromPlain, planTranslation, plainWords, type Plan } from './translateMarkdown';
-import { loadInWorker, runInWorker, unloadInWorker, workerHas } from './workerHost';
+import { endPluginWorker, loadInWorker, runInWorker, unloadInWorker, workerHas } from './workerHost';
 
 /**
  * Translate notes on the main thread: the text's language (eld, in the worker),
@@ -74,11 +74,20 @@ async function ensurePair(from: string, to: string, signal: AbortSignal): Promis
 }
 
 /** The language of a note's Markdown as eld reads it ("de", "zh"), "" when it cannot tell, or null when the note has no words to translate. */
-export async function detectLanguage(md: string): Promise<string | null> {
+export async function detectLanguage(md: string, signal?: AbortSignal): Promise<string | null> {
   const words = plainWords(planTranslation(md));
   if (!words.trim()) return null;
-  if (!workerHas('langid')) await loadInWorker('langid', {});
-  return String(await runInWorker('langid', words));
+  signal?.throwIfAborted();
+  const stop = () => endPluginWorker('translate');
+  signal?.addEventListener('abort', stop, { once: true });
+  try {
+    if (!workerHas('langid')) await loadInWorker('langid', {});
+    signal?.throwIfAborted();
+    return String(await runInWorker('langid', words));
+  } finally {
+    signal?.removeEventListener('abort', stop);
+    if (!signal?.aborted) stop();
+  }
 }
 
 /** Lines per call: a call cannot stop halfway, so a long note goes in steps that Cancel can end between. */

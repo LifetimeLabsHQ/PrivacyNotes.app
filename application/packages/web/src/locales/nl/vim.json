@@ -1,0 +1,91 @@
+{
+  "write": {
+    "saved": "Opgeslagen.",
+    "autosaved": "Al automatisch opgeslagen.",
+    "changedOnDisk": "Niet opgeslagen: het bestand is op schijf gewijzigd.",
+    "failed": "Niet opgeslagen. Je tekst staat er nog."
+  },
+  "clipboard": {
+    "readFailed": "Vim kon het klembord niet lezen. Plak in plaats daarvan op de gewone manier.",
+    "reading": "Vim wacht om het klembord te lezen. Esc annuleert.",
+    "pasteDropped": "Het klembord is niet geplakt: de tekst op die plek is intussen gewijzigd.",
+    "writeFailed": "Vim kon niet naar het klembord schrijven. De tekst staat nog in het register.",
+    "inNormal": "Vim leest het klembord niet in :normal."
+  },
+  "map": {
+    "invalid": "Ongeldige toetskoppeling: {{input}}",
+    "none": "Geen toetskoppeling gevonden: {{input}}",
+    "empty": "Geen toetskoppeling gevonden",
+    "noKey": "Niet toegevoegd, geen enkele toets hier verstuurt {{input}}"
+  },
+  "unsupported": "Niet ondersteund: {{input}}",
+  "noFormatted": "Hier is geen opgemaakte weergave",
+  "nestedGlobal": "Niet uitgevoerd: een :g of :v binnen een andere :g of :v.",
+  "interrupted": "Onderbroken",
+  "err": {
+    "address": "E14: Ongeldig adres",
+    "expr": "E15: Ongeldige uitdrukking",
+    "range": "E16: Ongeldig bereik",
+    "noInsert": "E29: Nog geen ingevoegde tekst",
+    "noPrevSub": "E33: Geen eerdere reguliere uitdrukking voor vervangen",
+    "noPrevRe": "E35: Geen eerdere reguliere uitdrukking",
+    "moveIntoSelf": "E134: Kan een regelbereik niet in zichzelf verplaatsen",
+    "markName": "E191: Argument moet een letter of een enkel/omgekeerd aanhalingsteken zijn",
+    "hitTop": "E384: Zoeken bereikte het BEGIN zonder resultaat voor: {{pattern}}",
+    "hitBottom": "E385: Zoeken bereikte het EINDE zonder resultaat voor: {{pattern}}",
+    "argRequired": "E471: Argument vereist",
+    "positive": "E487: Argument moet positief zijn",
+    "noBang": "E477: Geen ! toegestaan",
+    "noRange": "E481: Geen bereik toegestaan",
+    "trailing": "E488: Overtollige tekens: {{input}}",
+    "markNotSet": "Fout: Markering niet ingesteld",
+    "delmarksArg": "Argument vereist"
+  },
+  "substituted_other": "{{subs}} vervangingen op {{count}} regels",
+  "matchedOne": "1 overeenkomst op 1 regel",
+  "matched_other": "{{subs}} overeenkomsten op {{count}} regels",
+  "patternNotFound": "E486: Patroon niet gevonden: {{pattern}}",
+  "regex": {
+    "unmatched": "{{code}}: Niet-gesloten {{atom}}",
+    "brace": "E554: Syntaxisfout in \\{...}",
+    "backref": "E65: Ongeldige terugverwijzing",
+    "multi": "E871: (NFA-regexp) Een herhaling mag niet direct op een herhaling volgen",
+    "misplaced": "E866: (NFA-regexp) Verkeerd geplaatste {{char}}",
+    "invalid": "E383: Ongeldige zoekreeks: {{pattern}}"
+  },
+  "nothingIn": "E353: Niets in register {{name}}",
+  "wrapBottom": "zoeken bereikte het EINDE, gaat verder vanaf het BEGIN",
+  "wrapTop": "zoeken bereikte het BEGIN, gaat verder vanaf het EINDE",
+  "yanked": "{{n}} regels gekopieerd{{into}}",
+  "yankedBlock": "blok van {{n}} regels gekopieerd{{into}}",
+  "yankedInto": " naar \"{{name}}",
+  "moreLines": "{{n}} regels erbij",
+  "fewerLines": "{{n}} regels minder",
+  "shifted_other": "{{n}} regels ({{dir}}) {{count}} keer verschoven",
+  "registersHeader": "Type Naam Inhoud",
+  "mode": {
+    "insert": "-- INVOEGEN --",
+    "insertOne": "-- (invoegen) --",
+    "replace": "-- VERVANGEN --",
+    "visual": "-- VISUEEL --",
+    "visualLine": "-- VISUELE REGEL --",
+    "visualBlock": "-- VISUEEL BLOK --"
+  },
+  "recording": "opnemen @{{name}}",
+  "set": {
+    "unknown": "Onbekende optie: {{input}}",
+    "value": "Ongeldig argument: {{input}}",
+    "number": "Getal vereist na =: {{input}}",
+    "positive": "Argument moet positief zijn: {{input}}",
+    "trailing": "Overtollige tekens: {{input}}",
+    "character": "Ongeldig teken <{{character}}>: {{input}}",
+    "noEffect": "Geen effect hier: {{input}}"
+  },
+  "vimrc": {
+    "unknown": "Onbekende opdracht: {{input}}",
+    "tooBig": "De vimrc is groter dan 64 KB, dus niets ervan is toegepast."
+  },
+  "shifted_one": "{{n}} regels ({{dir}}) {{count}} keer verschoven",
+  "matched_one": "{{subs}} overeenkomsten op {{count}} regel",
+  "substituted_one": "{{subs}} vervangingen op {{count}} regel"
+}

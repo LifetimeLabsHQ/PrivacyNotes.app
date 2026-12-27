@@ -29,6 +29,7 @@ import {
   type Icon,
 } from './icons';
 import { CALLOUT_PICKER_TYPES, type CalloutType } from './calloutTypes';
+import { badgeSelection } from './editorBadge';
 import { insertPlainText } from './editorCommands';
 import { smartToggleHeading } from './editorToolbarParts';
 import { hasTaskReminderInItem } from './editorTaskReminder';
@@ -95,7 +96,7 @@ type SlashSession = {
 
 /** Format-bar keys that insert inline at the caret instead of starting or converting a block. */
 const INLINE_FORMAT_KEYS: ReadonlySet<string> = new Set([
-  'notelink', 'link', 'date', 'dateTime', 'time', 'icon', 'inlinecode', 'math', 'superscript', 'subscript', 'spoiler', 'footnote',
+  'notelink', 'link', 'badge', 'date', 'dateTime', 'time', 'icon', 'inlinecode', 'math', 'superscript', 'subscript', 'spoiler', 'footnote',
 ]);
 
 /** Format-bar keys promoted to the Basic blocks group at the top of the slash menu. */
@@ -125,7 +126,7 @@ const SLASH_QUERY_LEADS: Readonly<Record<string, string>> = { time: 'dateTime' }
 
 /** Keys allowed inside a table cell (inline items + cell formula; block structures stay out). */
 const TABLE_CELL_ALLOWED_KEYS: ReadonlySet<string> = new Set([
-  'notelink', 'link', 'date', 'dateTime', 'time', 'icon', 'lorem', 'inlinecode', 'math', 'superscript', 'subscript', 'spoiler',
+  'notelink', 'link', 'badge', 'date', 'dateTime', 'time', 'icon', 'lorem', 'inlinecode', 'math', 'superscript', 'subscript', 'spoiler',
 ]);
 
 function isInsideTableCell(state: EditorState, pos: number): boolean {
@@ -299,12 +300,13 @@ export function buildSlashEntries(
 
   const pushFormatKey = (key: string, group: SlashGroup) => {
     if (inCell && !TABLE_CELL_ALLOWED_KEYS.has(key)) return;
+    if (key === 'badge' && !badgeSelection({ state })) return;
     const action = actionsByKey.get(key);
     if (!action) return;
     base.push({
       id: key,
       group,
-      label: action.label,
+      label: key === 'callout' ? i18n.t('editor:callout.label') : action.label,
       shortcut: action.hint,
       icon: action.icon,
       inline: key === 'lorem' ? inCell : INLINE_FORMAT_KEYS.has(key),
@@ -436,7 +438,7 @@ export function buildSlashEntries(
             id: `callout:${type}`,
             group: 'blocks',
             label: typeName,
-            hint: i18n.t('editor:toolbar.callout'),
+            hint: i18n.t('editor:callout.label'),
             shortcut: `[!${type}]`,
             icon: c.icon,
             inline: false,
@@ -909,7 +911,7 @@ export const SlashSuggestion = Extension.create<SlashSuggestionOptions>({
           const onBlur = (e: FocusEvent) => {
             const next = e.relatedTarget as Node | null;
             if (popup && next && popup.contains(next)) return;
-            cleanupPopup();
+            dismiss();
           };
 
           const reposition = () => {

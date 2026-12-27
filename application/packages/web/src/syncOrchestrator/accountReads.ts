@@ -3,9 +3,16 @@ import type { SupabaseClient } from '@notes/shared';
 import { emitQuotaTick, fetchQuotaUsage, quotaFromSyncTick, type QuotaUsage } from '../devices';
 import { hasLiveSignIn, isLivePhrase, signedOutSince, type SignInStamp } from '../liveSignIn';
 import type { SyncResult } from '../sync';
-import { publishShareLimit } from '../useShareInbox';
+import { publishShareLimit } from '../shareCatalog';
 import { FALLBACK_QUOTA_THROTTLE_MS, FALLBACK_SUB_THROTTLE_MS } from './cadence';
 import type { Authed, SyncTickRecord } from './types';
+
+export type QuotaState = {
+  quotaRef: MutableRefObject<{ usedBytes: number; maxBytes: number } | null>;
+  setQuotaExceeded: Dispatch<SetStateAction<boolean>>;
+  setQuotaRefusedReason: Dispatch<SetStateAction<'storage' | 'noteCount'>>;
+  setQuotaExceededSince: Dispatch<SetStateAction<string | null>>;
+};
 
 export function refreshPostSyncAccountState({
   auth,
@@ -15,17 +22,14 @@ export function refreshPostSyncAccountState({
   refusedOnQuota,
   signedInAt,
   liveNow,
-  quotaRef,
   quotaExceededRef,
   lastFallbackQuotaRef,
   storagePastDueRef,
   lastFallbackSubRef,
-  setQuotaExceeded,
-  setQuotaRefusedReason,
-  setQuotaExceededSince,
   setStoragePastDue,
   setStoragePastDueDismissed,
-}: {
+  ...quotaState
+}: QuotaState & {
   auth: Authed;
   supabase: SupabaseClient;
   syncResult: SyncResult;
@@ -33,14 +37,10 @@ export function refreshPostSyncAccountState({
   refusedOnQuota: boolean;
   signedInAt: SignInStamp;
   liveNow: () => boolean;
-  quotaRef: MutableRefObject<{ usedBytes: number; maxBytes: number } | null>;
   quotaExceededRef: MutableRefObject<boolean>;
   lastFallbackQuotaRef: MutableRefObject<{ pubkey: string; at: number } | null>;
   storagePastDueRef: MutableRefObject<boolean>;
   lastFallbackSubRef: MutableRefObject<{ pubkey: string; at: number } | null>;
-  setQuotaExceeded: Dispatch<SetStateAction<boolean>>;
-  setQuotaRefusedReason: Dispatch<SetStateAction<'storage' | 'noteCount'>>;
-  setQuotaExceededSince: Dispatch<SetStateAction<string | null>>;
   setStoragePastDue: Dispatch<SetStateAction<boolean>>;
   setStoragePastDueDismissed: Dispatch<SetStateAction<boolean>>;
 }): void {
@@ -50,20 +50,6 @@ export function refreshPostSyncAccountState({
   // every 30-second tick and be refused every time.
   if (syncResult.ran && syncResult.pullOk) {
     const now = Date.now();
-    const applyQuota = (q: QuotaUsage) => {
-      quotaRef.current = { usedBytes: q.totalBytes + q.imageBytes, maxBytes: q.maxTotalBytes };
-      emitQuotaTick({ pubkey: auth.pubkey, quota: q, at: Date.now() });
-      publishShareLimit(auth.isPro ?? false, q.maxTotalBytes);
-      if (q.quotaExceededSince) {
-        setQuotaExceeded(true);
-        setQuotaRefusedReason('storage');
-        setQuotaExceededSince(q.quotaExceededSince);
-      } else if (!refusedOnQuota) {
-        setQuotaExceeded(false);
-        setQuotaRefusedReason('storage');
-        setQuotaExceededSince(null);
-      }
-    };
     const lastQuotaAt = lastFallbackQuotaRef.current?.pubkey === auth.pubkey ? lastFallbackQuotaRef.current.at : 0;
     const fallbackQuotaDue =
       !tick &&
@@ -75,27 +61,13 @@ export function refreshPostSyncAccountState({
         now - lastQuotaAt >= FALLBACK_QUOTA_THROTTLE_MS
       );
     if (tick && (syncResult.pushed ?? 0) === 0 && !refusedOnQuota) {
-      if (liveNow()) applyQuota(quotaFromSyncTick(tick.data.quota));
+      if (liveNow()) applyQuota(quotaFromSyncTick(tick.data.quota), auth, refusedOnQuota, quotaState);
     } else if ((tick && ((syncResult.pushed ?? 0) > 0 || refusedOnQuota)) || fallbackQuotaDue) {
       if (!tick) lastFallbackQuotaRef.current = { pubkey: auth.pubkey, at: now };
       fetchQuotaUsage(supabase, auth.isPro)
         .then((q) => {
           if (!hasLiveSignIn() || signedOutSince(signedInAt) || !isLivePhrase(auth.phrase)) return;
-          quotaRef.current = { usedBytes: q.totalBytes + q.imageBytes, maxBytes: q.maxTotalBytes };
-          emitQuotaTick({ pubkey: auth.pubkey, quota: q, at: Date.now() });
-          publishShareLimit(auth.isPro ?? false, q.maxTotalBytes);
-          if (q.quotaExceededSince) {
-            setQuotaExceeded(true);
-            setQuotaRefusedReason('storage');
-            setQuotaExceededSince(q.quotaExceededSince);
-          } else if (!refusedOnQuota) {
-            // Storage back under quota - clear the banner. Not
-            // after a pass the server refused a note on: that refusal is
-            // newer news than an unset stamp.
-            setQuotaExceeded(false);
-            setQuotaRefusedReason('storage');
-            setQuotaExceededSince(null);
-          }
+          applyQuota(q, auth, refusedOnQuota, quotaState);
         })
         // A failed read leaves the banner as it stands: a refusal read as
         // zero usage and a null exceeded timestamp would look exactly like
@@ -132,5 +104,22 @@ export function refreshPostSyncAccountState({
           }
         }, () => { /* best-effort */ });
     }
+  }
+}
+
+export function applyQuota(q: QuotaUsage, auth: Authed, refusedOnQuota: boolean, state: QuotaState): void {
+  const { quotaRef, setQuotaExceeded, setQuotaRefusedReason, setQuotaExceededSince } = state;
+  quotaRef.current = { usedBytes: q.totalBytes + q.imageBytes, maxBytes: q.maxTotalBytes };
+  emitQuotaTick({ pubkey: auth.pubkey, quota: q, at: Date.now() });
+  publishShareLimit(auth.isPro ?? false, q.maxTotalBytes);
+  if (q.quotaExceededSince) {
+    setQuotaExceeded(true);
+    setQuotaRefusedReason('storage');
+    setQuotaExceededSince(q.quotaExceededSince);
+  } else if (!refusedOnQuota) {
+    // A refusal on this pass is newer than an unset quota timestamp.
+    setQuotaExceeded(false);
+    setQuotaRefusedReason('storage');
+    setQuotaExceededSince(null);
   }
 }

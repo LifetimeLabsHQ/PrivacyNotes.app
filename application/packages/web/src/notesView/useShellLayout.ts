@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { TFunction } from 'i18next';
+import { useMediaQuery } from '../useIsMobile';
 import type { View } from '../views';
 import {
   usePaneResize,
@@ -59,9 +60,7 @@ export function useShellLayout(view: View, t: TFunction) {
   // Sidebar rests expanded at xl+ (1280) and as the icon rail in the lg-xl band,
   // where the full 240px rail crowds the list + editor. Manual expand below xl is a
   // session override, deliberately not persisted: crossing the xl line resets it.
-  const [xlScreen, setXlScreen] = useState<boolean>(
-    () => typeof window !== 'undefined' && window.matchMedia('(min-width: 1280px)').matches,
-  );
+  const xlScreen = useMediaQuery('(min-width: 1280px)');
   // On a touch screen the sidebar rests open from 1100px, not 1280: the rail is 22
   // unlabeled icons that need more height than a landscape tablet has. From 1100px the
   // editor keeps about 550px (a 1024px tablet keeps the rail). A touch device also
@@ -99,13 +98,9 @@ export function useShellLayout(view: View, t: TFunction) {
   // pane, leaves no handle to bring it back, and persists: a blank app a restart cannot
   // cure. So dropping out of the md band forgets the collapse, and the mount read is
   // gated too, so a stuck device heals on its next launch.
-  const [mdScreen, setMdScreen] = useState<boolean>(
-    () => typeof window !== 'undefined' && window.matchMedia('(min-width: 768px)').matches,
-  );
+  const mdScreen = useMediaQuery('(min-width: 768px)');
   // The Calendar folds its agenda below lg, where the month needs the width.
-  const [lgScreen, setLgScreen] = useState<boolean>(
-    () => typeof window !== 'undefined' && window.matchMedia('(min-width: 1024px)').matches,
-  );
+  const lgScreen = useMediaQuery('(min-width: 1024px)');
   // The tab strip lives where the editor is a pane of its own, the same md
   // step: below it the list and the editor take turns on one screen.
   const tabsShown = mdScreen;
@@ -140,27 +135,6 @@ export function useShellLayout(view: View, t: TFunction) {
     () => readUiPx('privacynotes.ui.editorDockWidth', EDITOR_DOCK_DEFAULT, EDITOR_DOCK_MIN, EDITOR_DOCK_STORE_MAX)
   );
 
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const mq = window.matchMedia('(min-width: 1280px)');
-    const on = () => setXlScreen(mq.matches);
-    mq.addEventListener('change', on);
-    return () => mq.removeEventListener('change', on);
-  }, []);
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const mq = window.matchMedia('(min-width: 768px)');
-    const on = () => setMdScreen(mq.matches);
-    mq.addEventListener('change', on);
-    return () => mq.removeEventListener('change', on);
-  }, []);
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const mq = window.matchMedia('(min-width: 1024px)');
-    const on = () => setLgScreen(mq.matches);
-    mq.addEventListener('change', on);
-    return () => mq.removeEventListener('change', on);
-  }, []);
   useEffect(() => {
     if (!touchScreen) return;
     const mq = window.matchMedia('(min-width: 1100px)');

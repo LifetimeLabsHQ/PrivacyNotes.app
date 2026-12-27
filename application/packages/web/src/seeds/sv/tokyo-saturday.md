@@ -22,7 +22,7 @@ Blomningen var i gång längs sjön. Fuji stod bakom, utan ett moln hela förmid
 
 > Det sitter på varje vykort i landet. Sedan står man framför det, och det funkar ändå.
 
-Gick runt sjön större delen av dagen. Tonkatsu på vägen tillbaka, och en öl. Somnade före elva, vilket aldrig händer.
+Gick runt sjön större delen av dagen. Tonkatsu på vägen tillbaka, och en öl. Somnade före elva, vilket aldrig händer hemma.
 
 Sömnpoäng ==82== i natt, efter ==41== igår. [[Fredag: landat]] var tungt.
 

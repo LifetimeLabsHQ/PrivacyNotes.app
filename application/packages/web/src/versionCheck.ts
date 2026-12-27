@@ -7,13 +7,17 @@
 
 import { VERSION } from './version';
 import { isDemoMode } from './demo';
+import { knownVersionFloor } from './versionFloor';
 
 const VERSION_URL = '/version.json';
 const POLL_INTERVAL_MS = 10 * 60 * 1000; // 10 minutes
 const INITIAL_DELAY_MS = 30 * 1000; // 30s grace after mount
+const FIRST_REPORT_RETRY_MS = 60 * 1000; // quick retry once when unguarded
 const FETCH_TIMEOUT_MS = 30_000;
+const SEMVER_RE = /^\d+\.\d+\.\d+$/;
 
-type VersionInfo = { version: string };
+type VersionInfo = { version?: unknown; minVersion?: unknown };
+type ServerVersionInfo = { version: string; minVersion: string | null };
 
 /**
  * Compare two dotted numeric version strings.
@@ -33,7 +37,7 @@ export function compareSemver(a: string, b: string): number {
   return 0;
 }
 
-async function fetchServerVersion(): Promise<string | null> {
+async function fetchServerVersion(): Promise<ServerVersionInfo | null> {
   try {
     const signal = typeof AbortSignal !== 'undefined' && 'timeout' in AbortSignal
       ? AbortSignal.timeout(FETCH_TIMEOUT_MS)
@@ -47,53 +51,66 @@ async function fetchServerVersion(): Promise<string | null> {
     });
     if (!res.ok) return null;
     const data = (await res.json()) as VersionInfo;
-    return typeof data?.version === 'string' ? data.version : null;
+    if (typeof data?.version !== 'string') return null;
+    const minVersion = typeof data.minVersion === 'string' && SEMVER_RE.test(data.minVersion)
+      ? data.minVersion
+      : null;
+    return { version: data.version, minVersion };
   } catch {
     return null;
   }
 }
 
 /**
- * Start polling the server for newer versions. Calls `onNewer` with the server
- * version string whenever a newer build is detected. Returns a cleanup function
- * that stops polling and removes listeners. The demo polls nothing: it promises
- * that nothing leaves the browser, and a stale demo tab syncs nothing.
+ * Polls /version.json for newer builds (`onNewer`) and any valid release floor
+ * (`onFloor`). Returns a cleanup function; disabled in demo mode.
  */
-export function startVersionPolling(onNewer: (serverVersion: string) => void): () => void {
+export function startVersionPolling(
+  onNewer: (serverVersion: string) => void,
+  onFloor?: (minVersion: string) => void,
+): () => void {
   if (isDemoMode()) return () => {};
   let cancelled = false;
   let inFlight = false;
   let lastCheckAt = 0;
   let pollTimer: ReturnType<typeof setTimeout> | null = null;
 
-  async function check(): Promise<void> {
-    if (cancelled || inFlight) return;
-    if (typeof document !== 'undefined' && document.hidden) return;
+  async function check(): Promise<boolean> {
+    if (cancelled || inFlight) return false;
+    if (typeof document !== 'undefined' && document.hidden) return false;
     inFlight = true;
     try {
       const server = await fetchServerVersion();
-      if (cancelled || !server) return;
+      if (cancelled || !server) return false;
       lastCheckAt = Date.now();
-      if (compareSemver(server, VERSION) > 0) {
-        onNewer(server);
+      if (server.minVersion && onFloor) {
+        onFloor(server.minVersion);
       }
+      if (compareSemver(server.version, VERSION) > 0) {
+        onNewer(server.version);
+      }
+      return true;
     } finally {
       inFlight = false;
     }
   }
 
-  function schedule(): void {
+  function schedule(delayMs = POLL_INTERVAL_MS): void {
     if (cancelled) return;
     pollTimer = setTimeout(async () => {
       await check();
       schedule();
-    }, POLL_INTERVAL_MS);
+    }, delayMs);
   }
 
-  const initialTimer = setTimeout(() => {
-    void check();
-    schedule();
-  }, INITIAL_DELAY_MS);
+  // No floor held yet: check at once on mount and retry quickly once on initial
+  // failure so a fresh tab is not unguarded for a full poll (updaterFloor.test.ts).
+  const initialTimer = setTimeout(async () => {
+    const ok = await check();
+    if (cancelled) return;
+    const retryQuickly = !ok && knownVersionFloor() === null && !(typeof document !== 'undefined' && document.hidden);
+    schedule(retryQuickly ? FIRST_REPORT_RETRY_MS : POLL_INTERVAL_MS);
+  }, knownVersionFloor() === null ? 0 : INITIAL_DELAY_MS);
 
   function onVisibility(): void {
     if (document.visibilityState !== 'visible') return;

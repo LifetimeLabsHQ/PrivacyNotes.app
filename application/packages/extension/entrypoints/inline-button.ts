@@ -3,18 +3,15 @@
  * origin: null). Renders the PrivacyNotes Fold Blue emblem (or locked padlock)
  * and forwards only trusted clicks + pointer hover state to `inline-shell`.
  */
+import { sandboxParent } from '../src/inlineSecurity';
 import { buildBrandSvg, type InlineButtonRender } from '../src/inlineTypes';
 
 export default defineUnlistedScript(() => {
+  if (self.origin !== 'null') return;
   const root = document.getElementById('root');
   if (!root) return;
 
-  let token = '';
-
-  const send = (payload: Record<string, unknown>) => {
-    if (!token) return;
-    window.parent.postMessage({ ...payload, token }, '*');
-  };
+  const { accept, send } = sandboxParent();
 
   const btn = document.createElement('button');
   btn.type = 'button';
@@ -49,13 +46,9 @@ export default defineUnlistedScript(() => {
   }
 
   window.addEventListener('message', (event) => {
-    if (event.source !== window.parent) return;
+    if (!accept(event)) return;
     const msg = event.data as { type?: string; token?: string; data?: InlineButtonRender } | null;
     if (!msg || typeof msg !== 'object') return;
-    if (msg.type === 'init' && typeof msg.token === 'string') {
-      token = msg.token;
-      return;
-    }
     if (msg.type === 'render' && msg.data) {
       render(msg.data);
     }

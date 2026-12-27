@@ -140,10 +140,6 @@ const SCROLL_OR_WRAP = {
   pointer: 'flex-wrap',
 } as const;
 
-function extraSlot(node: ReactNode): ReactNode {
-  return node ?? null;
-}
-
 /** The quick picks of the number trackers, fixed per tracker. */
 const QUICK_STEPS = [5000, 8000, 10000, 12000] as const;
 const QUICK_SCREEN_HOURS = [1, 2, 4, 6] as const;
@@ -303,19 +299,15 @@ export function TrackerPills({
   const weightUnitOptions = WEIGHT_UNITS.map((u) => ({ key: u, label: t(`units.${u}`) }));
   const activeCustom = activeCustomTrackers(customTrackers).filter((t) => !t.stoppedAt);
 
-  // The flow opens on the first tracker with no value yet, once. Declared
-  // before the collapsed branch returns, so the hook count never changes
-  // between a collapsed and an open render.
+  // Keep the current step through saves, unless Settings removed that tracker.
   useEffect(() => {
-    if (!flow || flow.mode === 'free' || flowStarted.current) return;
+    if (!flow || flow.mode === 'free') return;
+    if (flowStarted.current && (!cursor || orderRef.current.includes(cursor))) return;
     flowStarted.current = true;
     const first = orderRef.current.find((key) => !filledRef.current.has(key)) ?? null;
-    if (first) {
-      setExpanded(first);
-      setCursor(first);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on the first render of a flow
-  }, []);
+    setExpanded(first);
+    setCursor(first);
+  }, [flow, cursor, activeBuiltins, customTrackers, exclude]);
 
   // --- Collapsed mode: compact single-row strip with only filled pills ---
   if (collapsed) {
@@ -435,7 +427,7 @@ export function TrackerPills({
   const items: { key: string; filled: boolean; node: ReactNode; label: string }[] = [];
   const add = (key: string, filled: boolean, node: ReactNode, label?: string) => {
     if (exclude?.includes(key)) return;
-    items.push({ key, filled, node, label: label ?? t(`labels.${key === 'medication' ? 'medication' : key}`) });
+    items.push({ key, filled, node, label: label ?? t(`labels.${key}`) });
   };
   if (activeBuiltins.includes('mood')) add('mood', data.mood != null, (
     <MoodPill
@@ -492,7 +484,6 @@ export function TrackerPills({
       onToggle={() => toggle('sleep')}
       onChange={(sleep) => update({ sleep })}
       readOnly={readOnly}
-      skipDefaultHours={healthAvailable && healthSyncedMetrics.includes('sleep')}
     />
   ));
   if (activeBuiltins.includes('sleepScore')) add('sleepScore', data.sleepScore != null, (
@@ -1013,7 +1004,7 @@ export function TrackerPills({
       </div>
     )}
     {/* Under the panel, so the step bar keeps its room for the step count. */}
-    {flow?.extra && <div className="pt-2">{extraSlot(flow.extra)}</div>}
+    {flow?.extra && <div className="pt-2">{flow.extra}</div>}
     </>
   );
 

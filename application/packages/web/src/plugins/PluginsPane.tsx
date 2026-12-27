@@ -11,7 +11,7 @@ import { proUnlocked } from '../demo';
 import { detectPlatform } from '../devices';
 import { MEANING_BYTES, useMeaningIndexReady, useMeaningState } from '../onDeviceAi';
 import { openDuplicatesFresh } from './duplicatesSession';
-import { cancelMeaningDownload, checkKeptModel, removeMeaning, turnMeaningOff, turnMeaningOn } from '../onDeviceAiModel';
+import { cancelMeaningDownload, checkKeptModel, meaningStorage, removeMeaning, turnMeaningOff, turnMeaningOn } from '../onDeviceAiModel';
 import { ConfirmModal } from '../ConfirmModal';
 import { ROW_TITLE, RowTitle, SectionEyebrow, SETTINGS_HELP, SettingsCardIcon } from '../settingsUI';
 import { Switch } from '../Switch';
@@ -21,9 +21,10 @@ import { pluginBusy, stopJobsForPlugin } from './jobs';
 import { cleanupShown } from './pluginDoors';
 import { pluginFlagOn, setPluginFlag, setSuggestionsOn, usePluginState, usePluginStates, useSuggestionsOn, type PluginId, type PluginKey, type PluginState } from './pluginState';
 import { revealPluginFolder } from './pluginStore';
-import { cancelPluginDownload, checkKeptPlugin, checkKeptPlugins, downloadPlugin, engineStorage, pluginStorage, removeAllPlugins, removePlugin, setPluginOn } from './pluginManager';
+import { cancelPluginDownload, checkKeptPlugin, checkKeptPlugins, downloadPlugin, engineStorage, onLatePluginWrite, pluginStorage, removeAllPlugins, removePlugin, setPluginOn } from './pluginManager';
 import { checkAppleSpeech, modelLanguageName, pluginEntry, RUNTIME_FILES, TRANSLATE_MODELS, translateFiles, voiceOffered } from './registry';
 import type { UpgradeTrigger } from '../UpgradeModal';
+import { AttachmentSearchSetting } from '../search/AttachmentSearchSetting';
 
 /**
  * Settings > Plugins: the intro, the storage strip, then the plugins on this device
@@ -243,28 +244,33 @@ export function PluginsPane({ isPro, onUpgrade, linkSuggestions, onLinkSuggestio
   }, [unlocked]);
 
   const [storage, setStorage] = useState<{ key: PluginKey; bytes: number }[]>([]);
+  const [storageRevision, setStorageRevision] = useState(0);
+  const refreshStorage = () => setStorageRevision((revision) => revision + 1);
+  useEffect(() => onLatePluginWrite(refreshStorage), []);
+  const [meaningBytes, setMeaningBytes] = useState(0);
   const [engineBytes, setEngineBytes] = useState(0);
   useEffect(() => {
     let live = true;
-    void Promise.all([pluginStorage(), engineStorage()]).then(([per, engines]) => {
+    void Promise.all([pluginStorage(), engineStorage(), meaningStorage()]).then(([per, engines, smartBytes]) => {
       if (!live) return;
       setStorage(per);
+      setMeaningBytes(smartBytes);
       setEngineBytes(engines);
     });
     return () => {
       live = false;
     };
-  }, [statusKey]);
+  }, [statusKey, storageRevision]);
 
   const meaningHere = meaning.status === 'on' || meaning.status === 'kept' || meaning.status === 'loading' || meaning.status === 'needsPro';
   const lines: { key: string; Icon: Icon; label: string; bytes: number; onRemove?: () => void }[] = [];
-  if (meaningHere) {
+  if (meaningBytes) {
     lines.push({
       key: 'meaning',
       Icon: Sparkle,
       label: t('onDeviceAi.title'),
-      bytes: MEANING_BYTES,
-      onRemove: meaning.status === 'loading' ? undefined : () => void removeMeaning(),
+      bytes: meaningBytes,
+      onRemove: meaning.status === 'loading' ? undefined : () => void removeMeaning().then(refreshStorage),
     });
   }
   for (const { key, bytes } of storage) {
@@ -275,7 +281,7 @@ export function PluginsPane({ isPro, onUpgrade, linkSuggestions, onLinkSuggestio
         Icon: Translate,
         label: t('notes:translate.newTitle', { title: t('plugins.translate.title'), language: modelLanguageName(m, ui) }),
         bytes,
-        onRemove: () => jobConfirm.ask('translate', t('plugins.translate.title'), () => void removePlugin(key)),
+        onRemove: () => jobConfirm.ask('translate', t('plugins.translate.title'), () => void removePlugin(key).then(refreshStorage)),
       });
     } else {
       const id = key as SimpleId;
@@ -286,7 +292,7 @@ export function PluginsPane({ isPro, onUpgrade, linkSuggestions, onLinkSuggestio
         Icon: card.Icon,
         label: name,
         bytes,
-        onRemove: () => jobConfirm.ask(id, name, () => void removePlugin(id)),
+        onRemove: () => jobConfirm.ask(id, name, () => void removePlugin(id).then(refreshStorage)),
       });
     }
   }
@@ -303,7 +309,7 @@ export function PluginsPane({ isPro, onUpgrade, linkSuggestions, onLinkSuggestio
       setting="plugins.smartConnections"
       icon={<Sparkle className="text-accent" />}
       title={t('onDeviceAi.title')}
-      desc={<Trans ns="settings" i18nKey="onDeviceAi.desc" components={{ model: <a href={ENGINE.bekko.href} target="_blank" rel="noopener noreferrer" className={LINK} /> }} />}
+      desc={<Trans ns="settings" i18nKey="onDeviceAi.desc" components={{ model: <a href={ENGINE.bekko.href} target="_blank" rel="noopener noreferrer" className={`${LINK} whitespace-nowrap`} /> }} />}
       meta={
         <span className="inline-flex flex-wrap items-center gap-x-1.5">
           {formatBytes(MEANING_BYTES)} · <GuideLink />
@@ -491,6 +497,7 @@ export function PluginsPane({ isPro, onUpgrade, linkSuggestions, onLinkSuggestio
           {add}
         </section>
       )}
+      <AttachmentSearchSetting />
 
       <p className={SETTINGS_HELP}>
         {(() => {
@@ -507,8 +514,8 @@ export function PluginsPane({ isPro, onUpgrade, linkSuggestions, onLinkSuggestio
           title={t('devices.removeAll')}
           confirmLabel={t('devices.removeAll')}
           onConfirm={() => {
-            void removeMeaning();
-            void removeAllPlugins();
+            void removeMeaning().then(refreshStorage);
+            void removeAllPlugins().then(refreshStorage);
           }}
           onClose={() => setConfirmAll(false)}
         >

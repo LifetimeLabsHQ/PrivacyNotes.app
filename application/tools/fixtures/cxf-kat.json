@@ -776,7 +776,7 @@
               {
                 "type": "passport",
                 "passportNumber": {
-                  "fieldType": "string",
+                  "fieldType": "concealed-string",
                   "value": "X1234567"
                 }
               },

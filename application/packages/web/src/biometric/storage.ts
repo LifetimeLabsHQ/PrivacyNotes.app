@@ -136,31 +136,16 @@ export function readEnrollment(): AnyBoundEnrollment | null {
     const fields = rec?.v === 1 ? ['credentialId', 'prfSalt', 'iv', 'wrapped']
       : rec?.v === 2 ? ['handle', 'iv', 'wrapped']
       : null;
-    if (!rec || !fields) {
-      if (raw !== lastMalformedEnrollment) {
-        lastMalformedEnrollment = raw;
-        logBioEvent('auth:bio-record-malformed');
-      }
-      return null;
+    if (rec && fields?.every((field) => typeof rec[field] === 'string' && rec[field])) {
+      lastMalformedEnrollment = null;
+      return rec as AnyBoundEnrollment;
     }
-    for (const field of fields) {
-      if (typeof rec[field] !== 'string' || !rec[field]) {
-        if (raw !== lastMalformedEnrollment) {
-          lastMalformedEnrollment = raw;
-          logBioEvent('auth:bio-record-malformed');
-        }
-        return null;
-      }
-    }
-    lastMalformedEnrollment = null;
-    return rec as AnyBoundEnrollment;
-  } catch {
-    if (raw !== lastMalformedEnrollment) {
-      lastMalformedEnrollment = raw;
-      logBioEvent('auth:bio-record-malformed');
-    }
-    return null;
+  } catch { /* Invalid JSON is also a malformed enrollment. */ }
+  if (raw !== lastMalformedEnrollment) {
+    lastMalformedEnrollment = raw;
+    logBioEvent('auth:bio-record-malformed');
   }
+  return null;
 }
 
 // The browser whose passkey last gave no PRF here, by its user agent. Set up

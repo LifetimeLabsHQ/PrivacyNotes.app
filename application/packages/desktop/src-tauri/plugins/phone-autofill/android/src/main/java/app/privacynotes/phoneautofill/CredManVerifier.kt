@@ -11,7 +11,12 @@ data class VerifiedCallerOrigin(
     val isNativeApk: Boolean,
     val apkKeyHash: String?,
     val certSha256Hex: String?,
-)
+) {
+    fun appBindings(pkg: String): List<String> {
+        if (!isNativeApk || apkKeyHash.isNullOrBlank() || certSha256Hex.isNullOrBlank()) return emptyList()
+        return listOf(apkKeyHash, "androidapp://$pkg#sha256:$certSha256Hex")
+    }
+}
 
 /**
  * Pure JVM-testable origin, RP ID, and PRF gating helpers for Android
@@ -30,6 +35,22 @@ sealed class OriginResolution {
 }
 
 object CredManVerifier {
+    fun challenge(request: JSONObject?): ByteArray? {
+        val value = request?.opt("challenge") as? String ?: return null
+        return runCatching { PnBase64.decodeUrl(value) }.getOrNull()?.takeIf { it.isNotEmpty() }
+    }
+
+    fun matchesOrigin(origin: String, rpId: String): Boolean {
+        if (origin.startsWith("android:apk-key-hash:")) {
+            val hash = origin.removePrefix("android:apk-key-hash:")
+            return runCatching {
+                val bytes = PnBase64.decodeUrl(hash)
+                bytes.size == 32 && PnBase64.encodeUrl(bytes) == hash
+            }.getOrDefault(false)
+        }
+        return rpIdMatchesBrowserHost(rpId, isValidBrowserOrigin(origin) ?: return false)
+    }
+
     /**
      * Enforces strict separation between privileged browser callers and native APK
      * callers: when `callingAppInfo.isOriginPopulated()` is true, a caller MUST pass
@@ -87,9 +108,8 @@ object CredManVerifier {
         val host = browserHost.lowercase(Locale.US).trimEnd('.')
         if (!PasskeyAuthenticator.isValidRpId(rp) || host.isEmpty()) return false
         if (rp == host) return true
-        // Reject bare public suffixes like "co.uk" or "com"
-        if (SiteMatcher.registrableDomain(rp) == null && rp != "localhost") return false
-        return host.endsWith(".$rp")
+        val tenant = SiteMatcher.registrableDomain(host) ?: return false
+        return host.endsWith(".$rp") && SiteMatcher.registrableDomain(rp) == tenant
     }
 
     /**

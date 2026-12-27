@@ -1,10 +1,13 @@
-import { useEffect, useRef, type Dispatch, type RefObject, type SetStateAction } from 'react';
+import { useEffect, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from 'react';
+import { isStandaloneType } from '../tasks/standaloneType';
 import { rememberOpenNote } from '../appReLock';
 import type { LocalNote } from '../db';
 import type { EditorHandle } from '../Editor';
 import { requestLeaveVaultEdit } from '../editorMergeGuard';
-import { extractFileItems } from '../FilesList';
+import { extractFileItems } from '../filesListModel';
 import { UNFILED_ID } from '../folders';
+import { mayWriteUnstamped, signedOutSince, signInStamp } from '../liveSignIn';
+import { LocalSealKeyMissing } from '../localSeal';
 import { getNote, trashIfEmpty, updateNote } from '../notesRepo';
 import { deriveTitleFromContent, hasStructuredBody, isNoteEmpty } from '../notesViewUtils';
 import { firstRootIn, type SpaceId } from '../spaces';
@@ -13,7 +16,7 @@ import type { TrackerFocus } from '../trackerFocusStore';
 import { hasOpenOverlay } from '../useEscapeToClose';
 import { isFilterExclusiveView, viewForFilterPick, type View } from '../views';
 import { closesOnSpaceSwitch, keepsEmptyPane, keepsOpenItem, listScopeKey } from './closedPane';
-import { clearLastOpen, readLastOpen, rememberSelection, rememberedSelection, writeLastOpen } from './listPlace';
+import { clearLastOpen, readLastOpen, readReopenLastOpen, rememberSelection, rememberedSelection, writeLastOpen } from './listPlace';
 import type { useDisplayNotes } from './useDisplayNotes';
 import type { useEditorPaneState } from './useEditorPaneState';
 import type { useListScope } from './useListScope';
@@ -36,7 +39,7 @@ export function useSelectionFocus(args: {
 }) {
   const { shell, paneState, titleInputRef, patchLocal, scheduleSync } = args;
   const { view, selectedId, allNotes } = shell;
-  const { pendingTaskInputFocus, taskInputRef, pendingFocus, focusBody } = paneState;
+  const { pendingTaskInputFocus, taskInputRef, pendingFocus, pendingNoteFocus, noteFocusTick, focusBody } = paneState;
   // Mirror of pendingFocus for the Tasks quick-add input. Fires after the
   // view swap to 'tasks' renders so the input is already in the DOM by the
   // time we call .focus().
@@ -72,6 +75,41 @@ export function useSelectionFocus(args: {
     });
   }, [selectedId, focusBody]);
 
+  // Focuses the open editor without scrolling after Ninja opens or switches to
+  // a note. Uses timers rather than rAF so an occluded desktop window (e.g.
+  // summoned from global Ninja) still focuses, retries briefly while large
+  // notes resolve editorDocCache, and stops if another field or overlay takes
+  // focus first.
+  useEffect(() => {
+    const targetId = pendingNoteFocus?.current;
+    if (!targetId) return;
+    pendingNoteFocus.current = null;
+    if (selectedId !== targetId) return;
+    let cancelled = false;
+    let moved = false;
+    let timer = 0;
+    let tries = 10;
+    const onFocusIn = () => { moved = true; };
+    const stop = () => document.removeEventListener('focusin', onFocusIn);
+    document.addEventListener('focusin', onFocusIn);
+    const schedule = (ms: number) => { timer = window.setTimeout(attempt, ms); };
+    const attempt = () => {
+      if (cancelled) return;
+      if (moved || hasOpenOverlay()) { stop(); return; }
+      const active = document.activeElement;
+      if (active && active !== document.body && active !== document.documentElement) { stop(); return; }
+      if (focusBody({ preventScroll: true })) { stop(); return; }
+      if (--tries > 0) schedule(16);
+      else stop();
+    };
+    schedule(0);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+      stop();
+    };
+  }, [selectedId, noteFocusTick, focusBody, pendingNoteFocus]);
+
   // Hand the open note to the app lock, which unmounts this whole view when it
   // re-locks and gives the note back on the way in.
   // The same note is also kept on this device for the next cold start.
@@ -82,28 +120,17 @@ export function useSelectionFocus(args: {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only track selection changes; allNotes is read for template exclusion.
   }, [selectedId]);
 
-  // Commit the derived title of an untitled note twice: when it opens, and
-  // when the user leaves it. The write on open means an untitled note that
-  // already has a body shows its first line as its title the first time it
-  // is opened (GitHub #337); the write on leave catches a note that opened
-  // empty, which is every new note. Leaving covers every way selectedId
-  // changes or clears: another note, a new one, a view switch, trash, logout.
-  //
-  // Only fires when the stored title is empty. An explicit title, even
-  // the literal word "Untitled", is respected. If the user later clears
-  // the title and navigates away, derivation kicks back in - that's the
-  // symmetric behavior we want.
-  //
-  // We read fresh from Dexie rather than closing over `notes` so the
-  // check reflects the current state, not whatever was in memory when
-  // selectedId was last set. Cleanup fires before the next effect runs,
-  // so the captured id is the outgoing note, not the incoming one.
+  // Opening names an existing untitled note. Leaving catches a new note
+  // that started empty. Read the stored row so a title typed since opening
+  // wins. Sign-out can unmount the view after the local key is gone.
   useEffect(() => {
     const id = selectedId;
-    if (!id) return;
+    if (!id || !mayWriteUnstamped()) return;
+    const stamp = signInStamp();
+    const ended = () => signedOutSince(stamp);
     const commitDerivedTitle = async () => {
       const n = await getNote(id);
-      if (!n) return;
+      if (!n || ended()) return;
       // Structured notes are named by their own form, or at render time from
       // their own body: a bookmark by its domain, a contact by the name its
       // fields spell, a vault item by what its form derives. Every one of
@@ -127,10 +154,17 @@ export function useSelectionFocus(args: {
       const ts = n.updatedAt ?? new Date().toISOString();
       patchLocal(id, { title: derived }, ts);
       await updateNote(id, { title: derived }, ts);
-      scheduleSync();
+      if (!ended()) scheduleSync();
     };
-    void commitDerivedTitle();
-    return () => { void commitDerivedTitle(); };
+    const commit = () => {
+      if (ended()) return;
+      void commitDerivedTitle().catch((error: unknown) => {
+        // A pending IndexedDB request can finish after sign-out clears the key.
+        if (error?.constructor !== LocalSealKeyMissing || !ended()) throw error;
+      });
+    };
+    commit();
+    return commit;
   }, [selectedId]);
 }
 
@@ -170,7 +204,8 @@ export function useSelectionEffects(args: {
   //     clear a stale selection if the selected note left the list.
   // Closing the last tab empties the pane until the list changes scope.
   const listScope = listScopeKey(view, selectedFolder, selectedTag, filterSpace, search);
-  const closedScopeRef = useRef<string | null>(null);
+  const [initialClosed] = useState(() => selectedId === null && !readReopenLastOpen() ? listScope : null);
+  const closedScopeRef = useRef<string | null>(initialClosed);
   // The same scope without the search, which keeps no place: what a return to
   // this view, folder, tag and space brings back.
   const placeScope = search ? null : listScopeKey(view, selectedFolder, selectedTag, filterSpace, '');
@@ -303,6 +338,8 @@ export function useSelectionEffects(args: {
     }
     const next = notes.find((n) => n.id === selectedId);
     if (!next || next.trashed === 1) return;
+    // A manager overlay never takes over the last document tab.
+    if (next.type === 'taskGroup' || (view === 'tasks' && isStandaloneType(next.type))) return;
     tabFollowRef.current = selectedId;
     if (openTabs.tabIds.has(selectedId)) return;
     // Templates open in their own ephemeral session tab rather than replacing
@@ -334,6 +371,7 @@ export function useSelectionActions(args: {
   shell: ReturnType<typeof useShellState>;
   settingsBag: ReturnType<typeof useSettingsState>;
   spacesBag: ReturnType<typeof useSpacesState>;
+  otherPane?: () => string | null;
   openTabs: ReturnType<typeof useOpenTabs>;
   editorRef: RefObject<EditorHandle | null>;
   tabsShown: boolean;
@@ -345,11 +383,11 @@ export function useSelectionActions(args: {
   flushEditingBodyRef: RefObject<() => void>;
   setZenMode: Dispatch<SetStateAction<boolean>>;
   setNotesListCollapsed: Dispatch<SetStateAction<boolean>>;
-  handleCreateFolder: (name: string, parentId: string | null, space?: SpaceId) => string | null;
+  handleCreateFolder: (name: string, parentId: string | null, space?: SpaceId, firstOnly?: boolean) => string | null;
 }) {
   const {
     shell, settingsBag, spacesBag, openTabs, editorRef, tabsShown, tabFollowRef, refresh, runSync, setPendingFileScroll,
-    setSearchJumpNudge, flushEditingBodyRef, setZenMode, setNotesListCollapsed, handleCreateFolder,
+    setSearchJumpNudge, flushEditingBodyRef, setZenMode, setNotesListCollapsed, handleCreateFolder, otherPane,
   } = args;
   const {
     selectedId, setSelectedId, selectedFolder, setSelectedFolder, selectedTag, setSelectedTag, search, setSearch, view,
@@ -357,23 +395,8 @@ export function useSelectionActions(args: {
   } = shell;
   const { userSettings, notes } = settingsBag;
   const { activeSpace, spaceOfFolder, spaceName } = spacesBag;
-  /**
-   * Called from every code path that moves selection away from a note
-   * that might be an empty draft. Trashes it (trashed=1 + dirty=1) so
-   * the next sync push carries the flag to every device. Safe to call
-   * with any id - non-empty notes are left alone.
-   *
-   * Why trash instead of hard-delete: this is a GUESS about intent,
-   * and it is the only thing in the app that disposes of a note nobody
-   * asked it to. It used to hard-delete, on the reasoning that trash
-   * "would just move clutter from the main list to the trash list -
-   * they'd still have to empty it later". That stopped being true when
-   * autoDeleteTrashDays shipped: it defaults to 30 and the purge effect
-   * above sweeps expired notes on mount, so trash is self-cleaning and
-   * costs the user nothing. A wrong guess is now a row in Trash for 30
-   * days instead of a tombstone synced to every device, which is the
-   * only failure direction a zero-knowledge app can afford. (#122)
-   */
+  // An empty draft is only a guess at intent. Trash lets the user undo a
+  // wrong guess before it becomes a permanent deletion on every device.
   async function discardIfEmpty(id: string | null, evenWithTab = false): Promise<boolean> {
     if (!id) return false;
     // A draft with its own tab is kept on purpose: a person may open a new
@@ -416,16 +439,7 @@ export function useSelectionActions(args: {
     return discarded;
   }
 
-  /**
-   * Close the editor and drop the draft if it was never touched.
-   *
-   * The six navigate-away paths (new note, select note/tag/view/folder)
-   * each call discardIfEmpty, but closing the editor in place did not:
-   * Escape, the mobile back arrow, the grid close X, and the Android
-   * back button all cleared selection directly, so an untouched draft
-   * survived and piled up in the list. Every close path routes through
-   * here now. (#182)
-   */
+  // Closing in place must discard empty drafts just like navigating away.
   async function closeEditorNow() {
     const previousId = selectedId;
     clearLastOpen();
@@ -442,20 +456,19 @@ export function useSelectionActions(args: {
     await closeEditorNow();
   }
 
-  /** The folder a new item files into: the one the user is looking at. The
-   *  Unfiled sentinel is a filter, not a folder, so an item created under it
-   *  stays unfiled, which is also what keeps it visible there. */
-  function inheritedFolderId(): string | null {
-    if (selectedFolder) return selectedFolder === UNFILED_ID ? null : selectedFolder;
-    return spaceFolderForNew();
+  // Documents need a folder outside Personal, even in a space's task-only Unfiled view.
+  function inheritedFolderId(createMissing = true): string | null | false {
+    if (selectedFolder && selectedFolder !== UNFILED_ID) return selectedFolder;
+    return spaceFolderForNew(createMissing);
   }
 
   /** The folder an item made outside any folder lands in. Unfiled is
    *  Personal, so in any other active space it files into the space's first
    *  folder, made on the spot when that space has none. */
-  function spaceFolderForNew(): string | null {
+  function spaceFolderForNew(createMissing = true): string | null | false {
     if (activeSpace === 'personal') return null;
-    return firstRootIn(userSettings.folders, spaceOfFolder, activeSpace) ?? handleCreateFolder(spaceName(activeSpace), null, activeSpace);
+    return firstRootIn(userSettings.folders, spaceOfFolder, activeSpace)
+      ?? (createMissing ? handleCreateFolder(spaceName(activeSpace), null, activeSpace, true) ?? false : null);
   }
 
   /** The tags a new item carries: the tag the list is filtered by, so the item
@@ -500,11 +513,16 @@ export function useSelectionActions(args: {
       }
     };
     // An unsaved vault edit asks before another item takes its place, as closing the editor does.
-    if (requestLeaveVaultEdit(() => void open())) return;
+    if (id !== otherPane?.() && requestLeaveVaultEdit(() => void open(), (leaving) => leaving === selectedId)) return;
     await open();
   }
 
   async function handleSelectTag(tag: string | null) {
+    if (!keepsOpenItem(viewForFilterPick(view, tag !== null)) && requestLeaveVaultEdit(() => void handleSelectTagNow(tag))) return;
+    await handleSelectTagNow(tag);
+  }
+
+  async function handleSelectTagNow(tag: string | null) {
     if (tag && tag !== '__untagged__') {
       // Flush any unsaved inline `#tag` edit so railTagCounts and the filtered
       // list already see it (otherwise a brand-new tag Cmd-clicked before the
@@ -535,9 +553,15 @@ export function useSelectionActions(args: {
     }
   }
 
-  async function handleSelectView(next: View) {
+  async function handleSelectView(next: View, onSelect?: () => void) {
+    if (!keepsOpenItem(next) && requestLeaveVaultEdit(() => void handleSelectViewNow(next, onSelect))) return;
+    await handleSelectViewNow(next, onSelect);
+  }
+
+  async function handleSelectViewNow(next: View, onSelect?: () => void) {
     const previousId = selectedId;
     setView(next);
+    onSelect?.();
     // Both filters intentionally survive view switches: a tag, a folder and
     // a view compose ("Tasks inside Stories tagged #work"). The sidebar
     // shows all of them as active and the list pane draws a chip per filter.
@@ -566,6 +590,11 @@ export function useSelectionActions(args: {
   }
 
   async function selectBookmarkForEdit(id: string) {
+    if (id !== selectedId && id !== otherPane?.() && requestLeaveVaultEdit(() => void selectBookmarkForEditNow(id), (leaving) => leaving === selectedId)) return;
+    await selectBookmarkForEditNow(id);
+  }
+
+  async function selectBookmarkForEditNow(id: string) {
     const previousId = selectedId;
     setSelectedId(id);
     setDrawerOpen(false);
@@ -577,6 +606,6 @@ export function useSelectionActions(args: {
   }
   return {
     discardIfEmpty, discardLeftDraft, handleCloseEditor, inheritedFolderId, spaceFolderForNew, inheritedTags,
-    handleSelectNote, handleSelectTag, handleSelectView, selectBookmarkForEdit,
+    handleSelectNote, handleSelectTag, handleSelectView, selectBookmarkForEdit, selectBookmarkForEditNow,
   };
 }

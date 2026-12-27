@@ -1,6 +1,8 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Suspense, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from './auth';
+import { lazyPart } from './chunkLoad';
+import { collabEnabled } from './collab/collabConfig';
 import {
   listDevices,
   registerDevice,
@@ -20,7 +22,7 @@ import { groupDeviceSlots } from './deviceSlots';
 import { readPanelCache, writePanelCache } from './accountPanelCache';
 import { ArrowsClockwise, CreditCard, Database, Devices, Hourglass, SignIn, Trash, User, Vault, HardDrives } from './icons';
 import type { DeviceLabels } from './deviceLabels';
-import { startStorageUpgrade, openNativeSubscriptionManagement, restoreNativePurchases, type RestoreOutcome } from './billing';
+import { matchesStore, startStorageUpgrade, openNativeSubscriptionManagement, restoreNativePurchases, type RestoreOutcome } from './billing';
 import { useStorePrices } from './storePrices';
 import { SETTINGS_HELP, SettingsTabStrip, settingsTabClass } from './settingsUI';
 import { Button, ButtonRow, Callout, FeedbackButton, Modal } from './ui';
@@ -41,7 +43,8 @@ import { PlanSummary } from './syncOptions/PlanSummary';
 import { StoragePanel } from './syncOptions/StoragePanel';
 import { DevicesSection } from './syncOptions/DevicesSection';
 import { RevokeConfirm, type RevokeTarget } from './syncOptions/DeviceRows';
-export { DeviceRowLabel } from './syncOptions/DeviceRows';
+
+const SharedSeatsSectionLazy = lazyPart(() => import('./i18n').then((i) => i.ensureCollabLoaded()).then(() => import('./collab/SharedSeatsSection')).then((m) => m.default));
 
 type Props = {
   onClose: () => void;
@@ -155,10 +158,8 @@ export function SyncOptionsModal({ onClose, onOpenUpgrade, onSignOut, onSyncNow,
   ) : null;
   // With the files in their own storage the ring counts the notes alone (displayStorageUsedBytes in NotesView.tsx).
   const quotaLabel = ownFiles ? t(ownNotes ? 'ownStorage:app.nothingHere' : 'ownStorage:app.quotaLabelNotes') : t('storage.quotaLabel');
-  // Real App Store / Play prices, already in the user's storefront currency.
-  // Null everywhere else, and every use below falls back to the Paddle USD
-  // figures.
-  const storePrices = useStorePrices({ disabled: localOnly });
+  // Only non-store builds can use the Paddle price when a store quote is absent.
+  const storeQuotes = useStorePrices({ disabled: localOnly || isDemoMode() });
   // Seeded from the last-known figures for this account so the panel paints
   // at once instead of waiting a round-trip; the reads below overwrite them.
   // Null on a first open, in demo, or after a sign-out. See accountPanelCache.ts.
@@ -184,11 +185,19 @@ export function SyncOptionsModal({ onClose, onOpenUpgrade, onSignOut, onSyncNow,
   const [storageBusy, setStorageBusy] = useState(false);
   const [storagePurchaseError, setStoragePurchaseError] = useState<string | null>(null);
   const [restoreBusy, setRestoreBusy] = useState(false);
-  const [restoreOutcome, setRestoreOutcome] = useState<RestoreOutcome | null>(null);
-  const [storageSubs, setStorageSubs] = useState<StorageSubRow[] | null>(cachedPanel?.storageSubs ?? null);
+  const [restore, setRestore] = useState<{
+    account: string;
+    outcome: RestoreOutcome | 'storageRestored' | 'proRestored';
+  } | null>(null);
+  const restoreOutcome = restore && restore.account === authed?.pubkey ? restore.outcome : null;
+  const [subscriptions, setSubscriptions] = useState({ account: cachePubkey, rows: cachedPanel?.storageSubs ?? null });
+  const storageSubs = subscriptions.account === cachePubkey ? subscriptions.rows : cachedPanel?.storageSubs ?? null;
+  // Cached rows can paint the panel. Only the current refresh can authorize checkout.
+  const [emptyLookup, setEmptyLookup] = useState<{ pubkey: string; run: number } | null>(null);
   const [storageActionBusy, setStorageActionBusy] = useState(false);
-  const [confirmingCancel, setConfirmingCancel] = useState(false);
-  const [cancelDone, setCancelDone] = useState(false);
+  const [confirmingCancel, setConfirmingCancel] = useState<string | null>(null);
+  const [refundError, setRefundError] = useState<{ id: string; message: string } | null>(null);
+  const [cancelDone, setCancelDone] = useState<string | null>(null);
   // Pending upgrade awaiting explicit confirmation (prevents one-click charges).
   // priceLabel is the already-formatted renewal price (store string on native,
   // "$4.80" on web), so the confirm step quotes the same figure as the tile.
@@ -197,12 +206,12 @@ export function SyncOptionsModal({ onClose, onOpenUpgrade, onSignOut, onSyncNow,
   const [upgradePreviewFailed, setUpgradePreviewFailed] = useState(false);
   // Bumped by the dialog's retry, which re-runs the preview.
   const [upgradePreviewRun, setUpgradePreviewRun] = useState(0);
-  // One active storage sub per user under the package model. A gated row
-  // (bought without Pro) is never the active one.
-  const activeStorageSub = storageSubs?.find((s) => !s.gated) ?? null;
+  // The list keeps refunded rows manageable on older builds. They
+  // cannot provide capacity or offer an upgrade.
+  const activeStorageSub = storageSubs?.find((s) => !s.gated && s.status !== 'refunded') ?? null;
   // Without Pro an add-on adds no space, gated or not (a refunded Pro keeps
   // its add-on billed), so the free view lists it with a Cancel.
-  const waitingStorageSub = isPro === false ? (storageSubs?.[0] ?? null) : null;
+  const waitingStorageSub = isPro === false ? (storageSubs?.find((s) => s.status !== 'refunded') ?? null) : null;
   // Play and Apple upgrades complete in the store's own sheet, which shows the
   // charge. Every other upgrade goes through manage-storage-sub, which charges
   // the card on file the moment the confirm is pressed, so that confirm waits
@@ -238,6 +247,7 @@ export function SyncOptionsModal({ onClose, onOpenUpgrade, onSignOut, onSyncNow,
     const refresh = async (recount = false) => {
       if (busy || stale) return;
       busy = true;
+      setEmptyLookup(null);
       try {
         // Paint first, heal second: awaiting recalculateQuota before the reads
         // holds the panel empty for four serial round-trips, seconds on a bad
@@ -251,7 +261,8 @@ export function SyncOptionsModal({ onClose, onOpenUpgrade, onSignOut, onSyncNow,
         if (stale) return;
         if (ds) setDevices(ds);
         if (q) setQuota(q);
-        if (subs) setStorageSubs(subs);
+        if (subs) setSubscriptions({ account: authed.pubkey, rows: subs });
+        setEmptyLookup(subs?.length === 0 ? { pubkey: authed.pubkey, run: billingRefresh } : null);
         if (ds && q && subs) writePanelCache(authed.pubkey, { devices: ds, quota: q, storageSubs: subs });
         if (!recount) return;
         // Recompute blob bytes from Storage ground truth so a drifted
@@ -322,21 +333,31 @@ export function SyncOptionsModal({ onClose, onOpenUpgrade, onSignOut, onSyncNow,
   async function handleRestore() {
     if (!authed || restoreBusy) return;
     setRestoreBusy(true);
-    setRestoreOutcome(null);
-    const outcome = await restoreNativePurchases(authed.pubkey);
-    if (!unregisteredLocalOnly && (outcome === 'restored' || outcome === 'none')) {
+    const retry = restoreOutcome === 'partialStorage' ? 'subs' : restoreOutcome === 'partialPro' ? 'inapp' : undefined;
+    if (!retry) setRestore(null);
+    const outcome = await restoreNativePurchases(authed.pubkey, retry);
+    if (!unregisteredLocalOnly && (outcome === 'restored' || outcome === 'none' || outcome === 'partialStorage' || outcome === 'partialPro')) {
       await refreshProStatus({ silent: true, attempts: 1 });
-      if (!localOnly) {
-        const [q, subs] = await Promise.all([
-          fetchQuotaUsage(supabase, true).catch(() => null),
-          fetchMyStorageSubs(supabase).catch(() => null),
-        ]);
-        if (q) setQuota(q);
-        if (subs) setStorageSubs(subs);
-      }
+      if (!localOnly) setBillingRefresh((run) => run + 1);
     }
-    setRestoreOutcome(outcome);
+    // An empty or failed category retry says nothing about the previous grant.
+    const result = retry && restoreOutcome
+      ? outcome !== 'restored' ? restoreOutcome : retry === 'subs' ? 'storageRestored' : 'proRestored'
+      : outcome;
+    setRestore({ account: authed.pubkey, outcome: result });
     setRestoreBusy(false);
+  }
+
+  async function openStoreSettings(sub: StorageSubRow) {
+    if (sub.source !== 'apple' && sub.source !== 'play') return;
+    setError(null);
+    try {
+      await openNativeSubscriptionManagement(sub.source, sub.price_id);
+    } catch (err) {
+      console.error('Storage action error:', err);
+      const detail = err instanceof Error ? err.message : String(err);
+      setError(`${t('errors.storageUpdateFailed')} (${detail})`);
+    }
   }
 
   async function handleStorageAction(
@@ -351,24 +372,8 @@ export function SyncOptionsModal({ onClose, onOpenUpgrade, onSignOut, onSyncNow,
     // so neither action can go through manage-storage-sub (Paddle answers a
     // store purchase token with a 404).
     if (source === 'play' || source === 'apple') {
-      if (action === 'cancel') {
-        // Cancellation happens in the store's subscription center; the
-        // lifecycle notification (play-rtdn / appstore-notifications) writes
-        // the result back to paddle_storage_subs.
-        setError(null);
-        try {
-          await openNativeSubscriptionManagement(source, sub.price_id);
-        } catch (err) {
-          console.error('Storage action error:', err);
-          // Append the raw failure so an on-device report names the failing
-          // layer: release builds expose no console. The detail is data, not
-          // copy, so it stays untranslated.
-          const detail = err instanceof Error ? err.message : String(err);
-          setError(`${t('errors.storageUpdateFailed')} (${detail})`);
-        }
-        return;
-      }
-      if (!target) return;
+      if (action === 'cancel') return openStoreSettings(sub);
+      if (!target || !matchesStore(source)) return;
       setStorageActionBusy(true);
       setError(null);
       try {
@@ -383,10 +388,7 @@ export function SyncOptionsModal({ onClose, onOpenUpgrade, onSignOut, onSyncNow,
           () => { succeeded = true; },
           (reason) => setError(t(`billing:purchaseError.${reason}`)),
         );
-        if (succeeded) {
-          void fetchMyStorageSubs(supabase).then(setStorageSubs);
-          void fetchQuotaUsage(supabase, true).then(setQuota, () => { /* keep the figure on screen */ });
-        }
+        if (succeeded) setBillingRefresh((run) => run + 1);
       } catch (err) {
         console.error('Storage action error:', err);
         setError(t('errors.storageUpdateFailed'));
@@ -398,11 +400,16 @@ export function SyncOptionsModal({ onClose, onOpenUpgrade, onSignOut, onSyncNow,
 
     setStorageActionBusy(true);
     setError(null);
+    setRefundError(null);
+    const showError = (message: string) => {
+      if (sub.status === 'refunded') setRefundError({ id: sub.subscription_id, message });
+      else setError(message);
+    };
     try {
       const { data: sessData } = await supabase.auth.getSession();
       const session = sessData.session;
       if (!session?.access_token || !session.user?.id) {
-        setError(t('errors.noSession'));
+        showError(t('errors.noSession'));
         return;
       }
       await manageStorageSub({
@@ -415,64 +422,65 @@ export function SyncOptionsModal({ onClose, onOpenUpgrade, onSignOut, onSyncNow,
         priceId: target?.priceId,
         quote: target?.quote,
       });
-      if (action === 'cancel') setCancelDone(true);
+      if (action === 'cancel') setCancelDone(sub.subscription_id);
       // The Paddle webhook updates the row; refetch shortly after.
       setTimeout(() => {
-        void fetchMyStorageSubs(supabase).then(setStorageSubs);
-        void fetchQuotaUsage(supabase, true).then(setQuota, () => { /* keep the figure on screen */ });
+        setBillingRefresh((run) => run + 1);
       }, 1500);
     } catch (err) {
       console.error('Storage action error:', err);
-      setError(t(isStorageQuoteRefusal(err) ? 'storage.upgradeAmountChanged' : 'errors.storageUpdateFailed'));
+      showError(t(isStorageQuoteRefusal(err) ? 'storage.upgradeAmountChanged' : 'errors.storageUpdateFailed'));
     } finally {
       setStorageActionBusy(false);
     }
   }
 
-  // Cancel with a confirm step, for the live add-on and for one that waits
-  // for Pro, which differ only in the confirm line.
+  // Confirm, report failures and acknowledge cancellation on the same row.
   function storageCancelControls(sub: StorageSubRow, confirmLine: string) {
     return (
-      cancelDone ? (
-        <div className="mt-3 text-small text-success">
-          {t('storage.cancelScheduled')}
-        </div>
-      ) : confirmingCancel ? (
-        <div className="mt-3 rounded-md border border-danger/40 bg-danger/5 px-3 py-2.5">
-          <div className="text-meta text-pn-soft mb-2 leading-relaxed">
-            {confirmLine}
+      <>
+        {refundError?.id === sub.subscription_id && <div role="alert" className="mt-2 text-small text-danger">{refundError.message}</div>}
+        {cancelDone === sub.subscription_id ? (
+          <div className="mt-3 text-small text-success">
+            {t('storage.cancelScheduled')}
           </div>
-          <ButtonRow>
-            <Button
-              variant="danger"
-              icon={<Trash aria-hidden="true" />}
-              disabled={storageActionBusy}
-              onClick={() => {
-                setConfirmingCancel(false);
-                void handleStorageAction('cancel', undefined, sub);
-              }}
-            >
-              {storageActionBusy ? t('storage.cancelling') : t('storage.yesCancel')}
-            </Button>
-            <Button
-              action="cancel"
-              disabled={storageActionBusy}
-              onClick={() => setConfirmingCancel(false)}
-            >
-              {t('storage.keepStorage')}
-            </Button>
-          </ButtonRow>
-        </div>
-      ) : (
-        <button
-          type="button"
-          disabled={storageActionBusy}
-          onClick={() => setConfirmingCancel(true)}
-          className="mt-3 text-small text-danger hover:underline disabled:opacity-50"
-        >
-          {t('storage.cancelStorage')}
-        </button>
-      )
+        ) : confirmingCancel === sub.subscription_id ? (
+          <div className="mt-3 rounded-md border border-danger/40 bg-danger/5 px-3 py-2.5">
+            <div className="text-meta text-pn-soft mb-2 leading-relaxed">
+              {confirmLine}
+            </div>
+            <ButtonRow>
+              <Button
+                variant="danger"
+                icon={<Trash aria-hidden="true" />}
+                disabled={storageActionBusy}
+                onClick={() => {
+                  setConfirmingCancel(null);
+                  void handleStorageAction('cancel', undefined, sub);
+                }}
+              >
+                {storageActionBusy ? t('storage.cancelling') : t('storage.yesCancel')}
+              </Button>
+              <Button
+                action="cancel"
+                disabled={storageActionBusy}
+                onClick={() => setConfirmingCancel(null)}
+              >
+                {t('storage.keepStorage')}
+              </Button>
+            </ButtonRow>
+          </div>
+        ) : (
+          <button
+            type="button"
+            disabled={storageActionBusy}
+            onClick={() => setConfirmingCancel(sub.subscription_id)}
+            className="mt-3 text-small text-danger hover:underline disabled:opacity-50"
+          >
+            {t('storage.cancelStorage')}
+          </button>
+        )}
+      </>
     );
   }
 
@@ -642,6 +650,10 @@ export function SyncOptionsModal({ onClose, onOpenUpgrade, onSignOut, onSyncNow,
         {tab === 'storage' && (
           <StoragePanel
             activeStorageSub={activeStorageSub}
+            openStoreSettings={openStoreSettings}
+            billingIssues={storageSubs?.filter((sub) => sub.status === 'past_due' || sub.status === 'refunded') ?? []}
+            storeMismatch={storeSheetUpgrade && !matchesStore(activeStorageSub?.source ?? '')}
+            canCheckout={!restoreBusy && !!emptyLookup && emptyLookup.pubkey === authed?.pubkey && emptyLookup.run === billingRefresh && storageSubs?.length === 0}
             authed={authed}
             confirmingUpgrade={confirmingUpgrade}
             error={error}
@@ -665,7 +677,7 @@ export function SyncOptionsModal({ onClose, onOpenUpgrade, onSignOut, onSyncNow,
             storageBusy={storageBusy}
             storageCancelControls={storageCancelControls}
             storagePurchaseError={storagePurchaseError}
-            storePrices={storePrices}
+            storeQuotes={storeQuotes}
             storeSheetUpgrade={storeSheetUpgrade}
             t={t}
             upgradeDue={upgradeDue}
@@ -700,6 +712,18 @@ export function SyncOptionsModal({ onClose, onOpenUpgrade, onSignOut, onSyncNow,
             slots={slots}
             t={t}
           />
+        )}
+
+        {tab === 'plan' && accountSection === 'overview' && collabEnabled() && (
+          <Suspense fallback={null}>
+            <SharedSeatsSectionLazy
+              isPro={Boolean(isPro) || isDemoMode()}
+              onOpenUpgrade={() => {
+                onClose();
+                onOpenUpgrade?.();
+              }}
+            />
+          </Suspense>
         )}
 
         {/* ── Sync tab ── */}

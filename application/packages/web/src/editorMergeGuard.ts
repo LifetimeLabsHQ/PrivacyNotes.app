@@ -28,11 +28,22 @@ const signaledAt = new Map<string, number>();
 const editedElsewhereAt = new Map<string, number>();
 const mergedElsewhere = new Set<(noteId: string) => void>();
 type TabMessage = { edited?: string; merged?: string };
-const tabs: BroadcastChannel | null = (() => {
+// A restricted window can expose the constructor but refuse the channel.
+// In that window the editor still has its in-memory save and copy state.
+export function editorChannel(name: string): BroadcastChannel | null {
   if (typeof window === 'undefined' || typeof BroadcastChannel === 'undefined') return null;
-  const channel = new BroadcastChannel('privacynotes-editor-tabs');
-  // Node (tests) keeps a process alive for an open channel.
-  (channel as unknown as { unref?: () => void }).unref?.();
+  try {
+    const channel = new BroadcastChannel(name);
+    (channel as unknown as { unref?: () => void }).unref?.();
+    return channel;
+  } catch {
+    return null;
+  }
+}
+
+const tabs = (() => {
+  const channel = editorChannel('privacynotes-editor-tabs');
+  if (!channel) return null;
   channel.onmessage = (e: MessageEvent<TabMessage>) => {
     const m = e.data;
     if (typeof m?.edited === 'string') editedElsewhereAt.set(m.edited, Date.now());
@@ -104,16 +115,32 @@ export function settlePending(h: PendingHold, debounceRef: { current: number | n
 }
 
 type VaultLeaveGuard = (proceed: () => void) => boolean;
-let activeVaultLeaveGuard: VaultLeaveGuard | null = null;
+const drafts = new Map<string, { ask: VaultLeaveGuard; discard?: () => void }>();
 
-/** Register or clear the open VaultItem form's unsaved-changes leave guard. */
-export function setVaultLeaveGuard(guard: VaultLeaveGuard | null, match?: VaultLeaveGuard): void {
-  if (guard === null && match && activeVaultLeaveGuard !== match) return;
-  activeVaultLeaveGuard = guard;
+/** Each side can have a dirty form. Cleanup must only remove the registering mount. */
+export function setVaultLeaveGuard(guard: VaultLeaveGuard | null, match?: VaultLeaveGuard, id = '', discard?: () => void): void {
+  if (guard) drafts.set(id, { ask: guard, discard });
+  else if (!match && !id) drafts.clear();
+  else if (!match || drafts.get(id)?.ask === match) drafts.delete(id);
 }
 
-/** Ask the open VaultItem edit form before closing the editor pane. Returns
- *  true when the form intercepted navigation with an unsaved-changes prompt. */
-export function requestLeaveVaultEdit(proceed: () => void): boolean {
-  return activeVaultLeaveGuard ? activeVaultLeaveGuard(proceed) : false;
+/** Wait for all affected panes before discarding either one, so Cancel keeps both. */
+export function requestLeaveVaultEdit(proceed: () => void, leaves?: (id: string) => boolean): boolean {
+  const leaving = [...drafts].filter(([id]) => !id || !leaves || leaves(id));
+  function ask(index: number): boolean {
+    const draft = leaving[index]?.[1];
+    if (draft) return draft.ask(() => { if (!ask(index + 1)) proceed(); });
+    for (const [id, entry] of leaving) {
+      if (drafts.get(id) !== entry) continue;
+      drafts.delete(id);
+      entry.discard?.();
+    }
+    return false;
+  }
+  return ask(0);
+}
+
+/** Run `proceed` immediately when no form is dirty, or wait for the leave guard's confirm. */
+export function runAfterDraftLeave(proceed: () => void, leaves?: (id: string) => boolean): void {
+  if (!requestLeaveVaultEdit(proceed, leaves)) proceed();
 }

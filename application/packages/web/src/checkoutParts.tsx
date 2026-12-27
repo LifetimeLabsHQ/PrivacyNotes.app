@@ -10,7 +10,7 @@
  * app shell read as a warning. The values are the washi light set, which is
  * why these parts carry their own colors instead of the app's theme tokens.
  */
-import { Children, type ReactNode } from 'react';
+import { Children, type MouseEventHandler, type ReactNode } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { ArrowRight, CheckFat, Confetti, Sparkle } from './icons';
 
@@ -92,7 +92,7 @@ export function AccountBlock({ pubkey }: { pubkey: string }) {
 }
 
 /** The white button on the blue footer, with the arrow that nudges on hover. */
-export function CheckoutButton({ onClick, disabled = false, children }: { onClick: () => void; disabled?: boolean; children: ReactNode }) {
+export function CheckoutButton({ onClick, disabled = false, children }: { onClick: MouseEventHandler<HTMLButtonElement>; disabled?: boolean; children: ReactNode }) {
   return (
     <button
       type="button"

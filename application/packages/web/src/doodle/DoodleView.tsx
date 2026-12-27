@@ -11,10 +11,10 @@ import { Modal } from '../ui';
 import { ToolbarBtn } from '../editorToolbarParts';
 import { HoverLabel } from '../HoverLabel';
 import { ArrowsOut, Notches } from '../icons';
-import { setDoodlePen, setFullDoodle, useDoodle } from './doodleStore';
+import { claimFullDoodle, setDoodlePen, setFullDoodle, useDoodle } from './doodleStore';
 import { BOARD_HEIGHT_DEFAULT, BOARD_WIDTH, clampBoardHeight, parseDoodle, serializeDoodle, type DoodleData } from './doodleFormat';
 import { DEFAULT_STYLE } from './doodleStyle';
-import { DoodleBoard, DoodlePenPanel, DoodleTools, fitDoodleView, type DoodleEdit, type DoodleViewBox } from './DoodleBoard';
+import { DoodleBoard, DoodleTools, useDoodleSurface, type DoodleEdit } from './DoodleBoard';
 
 /** A touch screen whose pointer cannot hover: drawing happens full screen. */
 function useTouchOnly(): boolean {
@@ -37,6 +37,7 @@ export function DoodleView({ node, editor, selected, updateAttributes }: NodeVie
   const data = useMemo(() => parseDoodle(text), [text]);
   const height = clampBoardHeight(Number(node.attrs['height'] ?? BOARD_HEIGHT_DEFAULT)) ?? BOARD_HEIGHT_DEFAULT;
   const doodle = useDoodle();
+  const [owner] = useState(() => Symbol());
   const touchOnly = useTouchOnly();
   const [preview, setPreview] = useState(false);
   useEffect(() => {
@@ -49,6 +50,11 @@ export function DoodleView({ node, editor, selected, updateAttributes }: NodeVie
     editor.on('update', sync);
     return () => { editor.off('update', sync); };
   }, [editor]);
+
+  const blockId = data?.id;
+  useEffect(() => {
+    if (blockId && editor.view.dom.closest('.pn-editor-topgapped')) claimFullDoodle(editor, blockId, owner);
+  }, [editor, blockId, owner, doodle.full]);
 
   const dataRef = useRef(data);
   dataRef.current = data;
@@ -75,8 +81,8 @@ export function DoodleView({ node, editor, selected, updateAttributes }: NodeVie
     redo: () => { editor.commands.redo(); },
   };
   if (!data || !edit) return <NodeViewWrapper />;
-  const full = !preview && doodle.fullId === data.id;
-  const open = () => { if (!preview) setFullDoodle(data.id); };
+  const full = !preview && doodle.full?.owner === owner && doodle.full.id === data.id;
+  const open = () => { if (!preview) setFullDoodle({ editor, id: data.id, owner }); };
 
   return (
     <NodeViewWrapper className={`pn-doodle my-6 rounded-lg ${selected ? 'outline outline-2 outline-accent' : ''}`} contentEditable={false}>
@@ -150,16 +156,8 @@ function InlineBoard({ edit, drawable, onTap }: { edit: DoodleEdit; drawable: bo
 }
 
 function DoodleWindow({ edit }: { edit: DoodleEdit }) {
-  const { t } = useTranslation('editor');
   const { pen } = useDoodle();
-  const areaRef = useRef<HTMLDivElement>(null);
-  const [view, setView] = useState<DoodleViewBox | null>(null);
-  const fit = useCallback(() => {
-    const r = areaRef.current?.getBoundingClientRect();
-    if (!r) return;
-    const next = fitDoodleView(r, edit.height);
-    if (next) setView(next);
-  }, [edit.height]);
+  const { areaRef, fit, surface, title } = useDoodleSurface(edit, edit.editable && pen.panel, 'min-h-[10rem] bg-surface-1');
   useEffect(() => {
     fit();
     const el = areaRef.current;
@@ -167,26 +165,16 @@ function DoodleWindow({ edit }: { edit: DoodleEdit }) {
     const ro = new ResizeObserver(fit);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [fit]);
+  }, [areaRef, fit]);
   return (
     <Modal
-      title={t('doodle.title')}
+      title={title}
       header="bar"
       onClose={() => setFullDoodle(null)}
       className="flex h-full max-w-none flex-col overflow-hidden"
     >
       <DoodleTools edit={edit} />
-      <div className="flex min-h-0 flex-1 flex-col md:flex-row">
-        <div ref={areaRef} className="relative min-h-[10rem] flex-1 overflow-hidden bg-surface-1">
-          {view && <DoodleBoard edit={edit} view={view} drawable={edit.editable} onView={setView} label={t('doodle.title')} />}
-        </div>
-        {edit.editable && pen.panel && (
-          <div className="max-h-[45%] shrink-0 overflow-y-auto border-t border-divider p-4 md:max-h-none md:w-80 md:border-s md:border-t-0">
-            <h3 className="mb-4 text-body font-semibold text-pn">{t('doodle.settings')}</h3>
-            <DoodlePenPanel edit={edit} />
-          </div>
-        )}
-      </div>
+      {surface}
     </Modal>
   );
 }

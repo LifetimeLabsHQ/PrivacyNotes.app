@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FilePdf, Image as ImageIcon, Scan, TextT } from '../icons';
+import { Camera, FilePdf, Image as ImageIcon, Scan, TextT } from '../icons';
 import { decodablePicture, IMAGE_FIT_PX, IMAGE_JPEG_QUALITY } from '../imageProcessing';
 import { planIsPro } from '../plugins/pluginState';
 import { Switch } from '../Switch';
@@ -27,7 +27,7 @@ const CLEAN_KEY = 'privacynotes.scan.cleanUp';
 
 /** `page` is the warped page before any clean-up, as a JPEG: OCR reads that one, never the cleaned page. */
 /** A picture or a PDF, with the page for "Also add the text"; or the text alone, read from the page by Text in pictures. */
-export type ScanResult =
+type ScanResult =
   | { kind: 'picture' | 'pdf'; file: File; page: Uint8Array<ArrayBuffer> | null }
   | { kind: 'text'; page: Uint8Array<ArrayBuffer> };
 
@@ -76,21 +76,52 @@ function isConvex(q: Quad): boolean {
   return s.every((v) => v !== 0 && v === s[0]);
 }
 
-export function ScanEditor({ file, flat = false, withTextOffer, onRetake, onDone, onClose }: {
+/** A choice tile: icon, label and line start at the left edge, so the tiles line up; the Pro mark ends the row. */
+const TILE = 'w-full !justify-start';
+
+export type ScanSource = 'camera' | 'library';
+
+type ScanEditorProps = {
   file: File;
   /** The page is already flat (VisionKit's scanner on iOS): no corner editor. */
   flat?: boolean;
   /** Text in pictures is on: the result offers "Also add the text". */
   withTextOffer: boolean;
+  /** The photo is a picture of the note: the page takes its place, and there is no other photo to take. */
+  replace?: boolean;
   onRetake: () => void;
-  onDone: (result: ScanResult) => void;
+  onDone: (result: ScanResult) => void | Promise<void>;
   onClose: () => void;
+};
+
+/**
+ * `file` is null while a phone asks where the photo comes from: its camera
+ * opens with no way to a saved photo, so the choice is ours (#1302).
+ */
+export function ScanEditor({ file, onSource, ...rest }: Omit<ScanEditorProps, 'file'> & {
+  file: File | null;
+  onSource?: (from: ScanSource) => void;
 }) {
+  const { t } = useTranslation('media');
+  if (file) return <ScanPage file={file} {...rest} />;
+  return (
+    <Modal title={t('scanPage')} icon={<Scan />} onClose={rest.onClose} layer="z-[60]" className="max-w-2xl w-full p-6 space-y-4">
+      <div className="grid gap-2 sm:grid-cols-2">
+        <Button icon={<Camera />} variant="secondary" className={TILE} onClick={() => onSource?.('camera')}>{t('takePhoto')}</Button>
+        <Button icon={<ImageIcon />} variant="secondary" className={TILE} onClick={() => onSource?.('library')}>{t('choosePhoto')}</Button>
+      </div>
+    </Modal>
+  );
+}
+
+function ScanPage({ file, flat = false, withTextOffer, replace = false, onRetake, onDone, onClose }: ScanEditorProps) {
   const { t } = useTranslation('media');
   const worker = useRef<Worker | null>(null);
   const [photo, setPhoto] = useState<{ w: number; h: number; url: string; bitmap: ImageBitmap } | null>(null);
   const [quad, setQuad] = useState<Quad | null>(null);
   const [page, setPage] = useState<{ raw: Rgba; shown: Rgba; paper: Paper } | null>(null);
+  const cleanup = useRef<{ version: number; pending: Promise<ScanReply> | null }>({ version: 0, pending: null }).current;
+  const [pendingClean, setPendingClean] = useState(false);
   const [clean, setClean] = useState(readClean);
   const [withText, setWithText] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -100,6 +131,10 @@ export function ScanEditor({ file, flat = false, withTextOffer, onRetake, onDone
     new Promise<ScanReply>((resolve) => {
       if (!w) return resolve({ op: 'error' });
       w.onmessage = (e: MessageEvent<ScanReply>) => resolve(e.data);
+      w.onerror = () => {
+        if (worker.current === w) worker.current = null;
+        resolve({ op: 'error' });
+      };
       w.postMessage(req);
     });
 
@@ -108,21 +143,29 @@ export function ScanEditor({ file, flat = false, withTextOffer, onRetake, onDone
     worker.current = w;
     let live = true;
     let url = '';
+    let preview: ImageBitmap | undefined;
     void (async () => {
       try {
         const { img, bitmap } = await decodePhoto(file);
+        if (!live) {
+          bitmap.close();
+          return;
+        }
+        preview = bitmap;
         url = URL.createObjectURL(file);
         if (flat) {
           const reply = await ask({ op: 'flat', img }, w);
           if (!live) return;
           if (reply.op !== 'clean') throw new Error('scan');
-          setPhoto({ w: img.width, h: img.height, url, bitmap });
-          setQuad([{ x: 0, y: 0 }, { x: img.width, y: 0 }, { x: img.width, y: img.height }, { x: 0, y: img.height }]);
           let shown = img;
           if (readClean()) {
             const c = await ask({ op: 'clean' }, w);
+            if (!live) return;
             if (c.op === 'clean') shown = c.page;
+            else setFailed(true);
           }
+          setPhoto({ w: img.width, h: img.height, url, bitmap });
+          setQuad([{ x: 0, y: 0 }, { x: img.width, y: 0 }, { x: img.width, y: img.height }, { x: 0, y: img.height }]);
           setPage({ raw: img, shown, paper: null });
           return;
         }
@@ -141,15 +184,18 @@ export function ScanEditor({ file, flat = false, withTextOffer, onRetake, onDone
     })();
     return () => {
       live = false;
+      cleanup.version++;
+      cleanup.pending = null;
       w.terminate();
+      preview?.close();
       if (url) URL.revokeObjectURL(url);
     };
     // One editor per photo.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [file]);
+  }, [file, cleanup]);
 
   const applyPage = async () => {
-    if (!quad || !photo || !isConvex(quad)) return;
+    if (busy || !quad || !photo || !isConvex(quad)) return;
     setBusy(true);
     const reply = await ask({ op: 'warp', quad, snap: polyArea(quad) >= SNAP_COVER * photo.w * photo.h, maxPx: IMAGE_FIT_PX });
     if (reply.op !== 'warp') {
@@ -161,6 +207,7 @@ export function ScanEditor({ file, flat = false, withTextOffer, onRetake, onDone
     if (clean) {
       const c = await ask({ op: 'clean' });
       if (c.op === 'clean') shown = c.page;
+      else setFailed(true);
     }
     setPage({ raw: reply.page, shown, paper: reply.paper });
     setBusy(false);
@@ -170,40 +217,49 @@ export function ScanEditor({ file, flat = false, withTextOffer, onRetake, onDone
     setClean(on);
     writeClean(on);
     if (!page) return;
-    if (!on) setPage({ ...page, shown: page.raw });
-    else {
-      const c = await ask({ op: 'clean' });
-      if (c.op === 'clean') setPage({ ...page, shown: c.page });
+    const version = ++cleanup.version;
+    setFailed(false);
+    setPendingClean(on);
+    if (!on) {
+      setPage({ ...page, shown: page.raw });
+      return;
     }
+    // One worker mailbox per photo. Rapid toggles can share the same in-flight copy.
+    cleanup.pending ??= ask({ op: 'clean' });
+    const reply = await cleanup.pending;
+    if (version !== cleanup.version) return;
+    cleanup.pending = null;
+    setPendingClean(false);
+    if (reply.op === 'clean') setPage({ ...page, shown: reply.page });
+    else setFailed(true);
   };
 
   const insert = async (kind: 'picture' | 'pdf' | 'text') => {
-    if (!page) return;
+    if (!page || busy || pendingClean || failed) return;
     setBusy(true);
     // The text is read from the page before Clean up, as "Also add the text" does.
-    if (kind === 'text') return onDone({ kind, page: await encodeJpeg(page.raw) });
+    if (kind === 'text') return void onDone({ kind, page: await encodeJpeg(page.raw) });
     const jpeg = await encodeJpeg(page.shown);
     const stem = file.name.replace(/\.[^.]+$/, '') || 'scan';
     const out = kind === 'picture'
       ? new File([jpeg], `${stem}.jpg`, { type: 'image/jpeg' })
       : new File([jpegToPdf(jpeg, page.paper)], `${stem}.pdf`, { type: 'application/pdf' });
-    onDone({ kind, file: out, page: withText ? (page.shown === page.raw ? jpeg : await encodeJpeg(page.raw)) : null });
+    void onDone({ kind, file: out, page: withText ? (page.shown === page.raw ? jpeg : await encodeJpeg(page.raw)) : null });
   };
 
   return (
     <Modal title={t('scanPage')} icon={<Scan />} onClose={onClose} layer="z-[60]" className="max-w-2xl w-full p-6 space-y-4" escape={!busy}>
-      {failed ? (
-        <StatusLine tone="danger">{t('image.loadFailed')}</StatusLine>
-      ) : !photo || !quad ? (
+      {failed && <StatusLine tone="danger">{t('image.loadFailed')}</StatusLine>}
+      {failed && !page ? null : !photo || !quad ? (
         <StatusLine busy>{t('scanPage')}</StatusLine>
       ) : page ? (
-        <ResultScreen page={page.shown} clean={clean} onClean={(on) => void toggleClean(on)} withTextOffer={withTextOffer} withText={withText} onWithText={setWithText} busy={busy} onInsert={(k) => void insert(k)} />
+        <ResultScreen page={page.shown} clean={clean} onClean={(on) => void toggleClean(on)} withTextOffer={withTextOffer && !replace} withText={withText} onWithText={setWithText} busy={busy} blocked={pendingClean || failed} onInsert={(k) => void insert(k)} onCancel={replace ? onClose : null} />
       ) : (
         <>
           <CornerEditor photo={photo} quad={quad} onChange={setQuad} onEnter={() => void applyPage()} />
           <p className="text-help text-pn-soft">{t('dragCorner')}</p>
           <ModalFooter>
-            <Button action="back" onClick={onRetake}>{t('retake')}</Button>
+            {replace ? <Button action="cancel" onClick={onClose} /> : <Button action="back" onClick={onRetake}>{t('retake')}</Button>}
             <Button action="confirm" disabled={!isConvex(quad) || busy} onClick={() => void applyPage()}>{t('usePage')}</Button>
           </ModalFooter>
         </>
@@ -212,11 +268,8 @@ export function ScanEditor({ file, flat = false, withTextOffer, onRetake, onDone
   );
 }
 
-/** A choice tile: icon, label and line start at the left edge, so the three line up; the Pro mark ends the row. */
-const TILE = 'w-full !justify-start';
-
-/** The flat page, "Clean up", and the three ways to keep it. */
-function ResultScreen({ page, clean, onClean, withTextOffer, withText, onWithText, busy, onInsert }: {
+/** The flat page, "Clean up", and the three ways to keep it; or, with `onCancel`, the one that replaces the note's picture. */
+function ResultScreen({ page, clean, onClean, withTextOffer, withText, onWithText, busy, blocked, onInsert, onCancel }: {
   page: Rgba;
   clean: boolean;
   onClean: (on: boolean) => void;
@@ -224,7 +277,9 @@ function ResultScreen({ page, clean, onClean, withTextOffer, withText, onWithTex
   withText: boolean;
   onWithText: (on: boolean) => void;
   busy: boolean;
+  blocked: boolean;
   onInsert: (kind: 'picture' | 'pdf' | 'text') => void;
+  onCancel: (() => void) | null;
 }) {
   const { t } = useTranslation('media');
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -240,27 +295,34 @@ function ResultScreen({ page, clean, onClean, withTextOffer, withText, onWithTex
       <canvas ref={canvas} className="mx-auto max-h-[50vh] max-w-full rounded-md border border-divider object-contain" />
       <Switch label={t('cleanUp')} checked={clean} onChange={onClean} />
       {withTextOffer && <Switch label={t('alsoText')} checked={withText} onChange={onWithText} />}
-      {/* Three ways to keep the page, each with its own icon: no checkmarks (owner, 2026-11-18). */}
+      {onCancel ? (
+        <ModalFooter>
+          <Button action="cancel" disabled={busy} onClick={onCancel} />
+          <Button action="confirm" disabled={busy || blocked} onClick={() => onInsert('picture')}>{t('replacePicture')}</Button>
+        </ModalFooter>
+      ) : (
+      /* Three ways to keep the page, each with its own icon: no checkmarks (owner, 2026-11-18). */
       <div className="grid gap-2 sm:grid-cols-3">
-        <Button icon={<ImageIcon />} variant="secondary" className={TILE} disabled={busy} onClick={() => onInsert('picture')}>
+        <Button icon={<ImageIcon />} variant="secondary" className={TILE} disabled={busy || blocked} onClick={() => onInsert('picture')}>
           <span className="flex flex-1 flex-col items-start text-start">
             <span>{t('insertPicture')}</span>
             <span className="text-small text-pn-muted">{t('insertPictureDesc')}</span>
           </span>
         </Button>
-        <Button icon={<FilePdf />} variant="secondary" className={TILE} disabled={busy} onClick={() => onInsert('pdf')}>
+        <Button icon={<FilePdf />} variant="secondary" className={TILE} disabled={busy || blocked} onClick={() => onInsert('pdf')}>
           <span className="flex flex-1 flex-col items-start text-start">
             <span>{t('insertPdf')}</span>
             <span className="text-small text-pn-muted">{t('insertPdfDesc')}</span>
           </span>
         </Button>
-        <Button icon={<TextT />} variant="secondary" className={TILE} pro={!planIsPro()} disabled={busy} onClick={() => onInsert('text')}>
+        <Button icon={<TextT />} variant="secondary" className={TILE} pro={!planIsPro()} disabled={busy || blocked} onClick={() => onInsert('text')}>
           <span className="flex flex-1 flex-col items-start text-start">
             <span>{t('insertText')}</span>
             <span className="text-small text-pn-muted">{t('insertTextDesc')}</span>
           </span>
         </Button>
       </div>
+      )}
     </div>
   );
 }

@@ -1,9 +1,10 @@
 import { useRef, useCallback, useMemo, useEffect, type RefObject } from 'react';
 import type { HealthAutoSyncState, HealthAutoSyncMode } from '../healthSyncSchedule';
-import { useRestoreGate, wipeGenerationNow, hasPulledClean } from '../pullState';
+import { restoreGateNow, useRestoreGate, wipeGenerationNow, hasPulledClean } from '../pullState';
 import type { HealthMetricId } from '../healthSyncTypes';
+import { appLockDue, reLockGeneration } from '../appReLock';
 import { canUseHealthSync } from '../healthSyncRelease';
-import { hasLiveSignIn, isLivePhrase } from '../liveSignIn';
+import { hasLiveSignIn, isLivePhrase, signedOutSince, signInStamp } from '../liveSignIn';
 import { activeLocale } from '../languages';
 import { inSpace, type SpaceId } from '../spaces';
 import type { HealthSyncActions } from '../HealthSyncSection';
@@ -55,17 +56,26 @@ export function useHealthSync(args: {
     signal?: AbortSignal;
     onProgress?: (p: import('../healthSyncEngine').HealthSyncProgress) => void;
   }) => {
-    if (!canUseHealthSync() || !auth.encryptionKey || !hasLiveSignIn() || !isLivePhrase(auth.phrase)) {
+    if (!canUseHealthSync() || appLockDue() || restoreGateNow() !== 'open' || !auth.encryptionKey || !hasLiveSignIn() || !isLivePhrase(auth.phrase)) {
       return { status: 'disabled' as const, daysUpdated: 0, daysCreated: 0, daysKept: 0, daysRead: 0, quotaStopped: false };
     }
+    const stamp = signInStamp();
+    const lock = reLockGeneration();
     const gen = wipeGenerationNow(); // Before the engine loads, so a wipe during that load is seen.
     const { runHealthSync } = await import('../healthSyncEngine');
-    const keyCopy = new Uint8Array(auth.encryptionKey);
+    const { healthSyncOwner } = await import('../healthSyncPrefs');
     const isStillActive = () =>
       healthMountedRef.current
-      && hasLiveSignIn()
+      && lock === reLockGeneration() && !appLockDue()
+      && !signedOutSince(stamp)
+      && healthSyncOwner() === auth.pubkey
       && isLivePhrase(auth.phrase)
-      && wipeGenerationNow() === gen;
+      && wipeGenerationNow() === gen
+      && restoreGateNow() === 'open';
+    if (!isStillActive()) {
+      return { status: 'cancelled' as const, daysUpdated: 0, daysCreated: 0, daysKept: 0, daysRead: 0, quotaStopped: false };
+    }
+    const keyCopy = new Uint8Array(auth.encryptionKey);
     const enqueueWrite = <T,>(fn: () => Promise<T>): Promise<T> => {
       const next = checkInQueue.current.then(fn, fn);
       checkInQueue.current = next.catch(() => {});
@@ -87,10 +97,10 @@ export function useHealthSync(args: {
         isPersonal: (n) => inSpace(n, 'personal', storedSpacesRef.current),
         isStillActive,
         enqueueWrite,
-        onCreated: (day, id) => { checkInCreated.current.set(`personal\u0000${day}`, id); },
+        onCreated: (day, id) => { checkInCreated.current.set(`personal\u0000${day}`, { id, folderId: null }); },
         onTombstoned: (day, id) => {
           const k = `personal\u0000${day}`;
-          if (checkInCreated.current.get(k) === id) checkInCreated.current.delete(k);
+          if (checkInCreated.current.get(k)?.id === id) checkInCreated.current.delete(k);
         },
         onChunkCommitted: async (batch) => {
           if (batch.created.length > 0 || batch.tombstoned.length > 0) {
@@ -112,7 +122,7 @@ export function useHealthSync(args: {
     } finally {
       keyCopy.fill(0);
     }
-  }, [auth.encryptionKey, auth.phrase]);
+  }, [auth.encryptionKey, auth.phrase, auth.pubkey]);
 
   const healthSyncActions = useMemo<HealthSyncActions | undefined>(
     () => (canUseHealthSync() ? { runManualSync: executeHealthSync, onOpenStats: () => openStatistics() } : undefined),
@@ -128,7 +138,7 @@ export function useHealthSync(args: {
   const maybeRunAutoHealthSync = useCallback(async (mode: HealthAutoSyncMode) => {
     if (!canUseHealthSync() || healthRestoreGate !== 'open') return;
     const auto = autoHealthRef.current;
-    if (document.hidden || auto.running) return;
+    if (document.hidden || auto.running || appLockDue()) return;
     if (!hasPulledClean() && !isLocalTruthOnly()) return;
     if (!auth.encryptionKey || !hasLiveSignIn() || !isLivePhrase(auth.phrase)) return;
     const now = Date.now();
@@ -139,7 +149,7 @@ export function useHealthSync(args: {
       import('../healthSyncPrefs'),
       import('../healthSyncEngine'),
     ]);
-    if (document.hidden) return;
+    if (document.hidden || appLockDue() || !healthMountedRef.current) return;
     const prefs = readHealthSyncPrefs();
     const plan = planHealthAutoSync(mode, now, toLocalIso(new Date()), prefs, auto);
     if (!plan) return;
@@ -157,7 +167,7 @@ export function useHealthSync(args: {
     } finally {
       auto.running = false;
     }
-  }, [auth.encryptionKey, auth.phrase, executeHealthSync, healthRestoreGate]);
+  }, [auth.encryptionKey, auth.phrase, executeHealthSync, healthMountedRef, healthRestoreGate]);
 
   useEffect(() => {
     if (!canUseHealthSync() || healthRestoreGate !== 'open') return;

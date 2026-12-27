@@ -3,16 +3,16 @@
 import { isMfaRefusal, MfaRequiredError } from '../mfaStep';
 import { encryptJson, bytesToBase64 } from '@notes/shared';
 import { logAuthEvent } from '../authDiag';
-import { recordSyncFault } from '../syncFaults';
+import { isServerWriteBlocked } from '../syncPause';
 import type { UserSettings } from '../userSettingsShape';
 import { isPhraseReplacedRefusal, phraseReplacedStop } from '../phraseReplaced';
 import { mergeDismissedSuggestions } from '../dismissedSuggestions';
 import { type LocalCache, epochField } from './cacheShape';
 import { hydrate, unbasedToMark, holderOverMark, blobOf, unheldToOmit, hydrateOver, olderStamp, withDeviceSettings, PIN_GROUP_KEY } from './hydrate';
 import { pushedViews, viewsBaseOf, fingerprint, pinGroupOf, syncedKeysOf, mergePinGroup, perKeyMerge, type PinWrapFields, pickWrap, pickWrapFields, mergeMedications, mergeTrackerSettings, mergeAtEverySyncPoint, mergeSettings } from './merge';
-import { type RemoteRow, onSameEpoch, onRowRead, hasSettingsObjectMark, parseSettingsObjectRef, buildSplitRowPlain, buildSplitBlobs, revOfRaw, syncedRowRevOf, syncedObjRevOf, localRowRevOf, localObjRevOf, isDirtyRow, isDirtyObj, openSettingsRowAt } from './splitStorage';
+import { type RemoteRow, onSameEpoch, onRowRead, parseSettingsObjectRef, buildSplitRowPlain, buildSplitBlobs, revOfRaw, syncedRowRevOf, syncedObjRevOf, localRowRevOf, localObjRevOf, isDirtyRow, isDirtyObj, openSettingsRowAt } from './splitStorage';
 import { markPinChangeLost, readLocal, savedSince, rowEpochUnknown, ptrEpochUnknown } from './cache';
-import { queueObj, resolveServerSplitRow, type OpenedRowResult, openMaybeSplitRow } from './splitSyncPass';
+import { queueObj, openMaybeSplitRow, openServerRowForPush, putSettingsObject } from './splitSyncPass';
 import { keepDeviceSettings, type SyncPassCtx, type SyncPassEarlyExit, type SyncPassState } from './syncPassShared';
 import { mergeAndPushSettingsConflict } from './syncPassConflict';
 
@@ -52,7 +52,7 @@ export async function pushSettingsPhase(ctx: SyncPassCtx, state: SyncPassState):
         } catch (err) {
           decryptFailed = true;
           console.error('[settings] S5 PIN push decrypt failed:', err);
-          recordSyncFault({ step: 'settings', code: 'decrypt' });
+          splitCtx.reportFault({ step: 'settings', code: 'decrypt' });
           return;
         }
         const ptr = parseSettingsObjectRef(rowRaw);
@@ -77,6 +77,7 @@ export async function pushSettingsPhase(ctx: SyncPassCtx, state: SyncPassState):
         const pinUpdatedAt = new Date(
           Math.max(Date.now(), Number.isFinite(prevUpdatedMs) ? prevUpdatedMs + 1 : 0),
         ).toISOString();
+        if (isServerWriteBlocked()) return;
         const { data: updatedRows, error: pinErr, status: pinStatus } = await onSameEpoch(
           onRowRead(
             supabase
@@ -93,7 +94,7 @@ export async function pushSettingsPhase(ctx: SyncPassCtx, state: SyncPassState):
           ),
           rowToMerge,
         ).select('user_pubkey');
-        if (pinErr) recordSyncFault({ step: 'settings', status: pinStatus, code: pinErr.code || undefined });
+        if (pinErr) splitCtx.reportFault({ step: 'settings', status: pinStatus, code: pinErr.code || undefined });
         if (isMfaRefusal(pinErr)) throw new MfaRequiredError();
         if (isPhraseReplacedRefusal(pinErr)) throw phraseReplacedStop('write');
         if (pinErr) {
@@ -107,7 +108,7 @@ export async function pushSettingsPhase(ctx: SyncPassCtx, state: SyncPassState):
             .select('*')
             .eq('user_pubkey', pubkey)
             .maybeSingle();
-          if (exErr) recordSyncFault({ step: 'settings', status: exStatus, code: exErr.code || undefined });
+          if (exErr) splitCtx.reportFault({ step: 'settings', status: exStatus, code: exErr.code || undefined });
           if (isMfaRefusal(exErr)) throw new MfaRequiredError();
           if (existing) await attemptPinOnlyPush(existing as RemoteRow, false);
           return;
@@ -146,7 +147,7 @@ export async function pushSettingsPhase(ctx: SyncPassCtx, state: SyncPassState):
         .select('*')
         .eq('user_pubkey', pubkey)
         .maybeSingle();
-      if (preErr) recordSyncFault({ step: 'settings', status: preStatus, code: preErr.code || undefined });
+      if (preErr) splitCtx.reportFault({ step: 'settings', status: preStatus, code: preErr.code || undefined });
       if (isMfaRefusal(preErr)) throw new MfaRequiredError();
       if (!preErr && preRow) {
         await attemptPinOnlyPush(preRow as RemoteRow, true);
@@ -174,7 +175,7 @@ export async function pushSettingsPhase(ctx: SyncPassCtx, state: SyncPassState):
       .select('*')
       .eq('user_pubkey', pubkey)
       .maybeSingle();
-    if (preErr) recordSyncFault({ step: 'settings', status: preStatus, code: preErr.code || undefined });
+    if (preErr) splitCtx.reportFault({ step: 'settings', status: preStatus, code: preErr.code || undefined });
     if (isMfaRefusal(preErr)) throw new MfaRequiredError();
     if (preErr) {
       console.error('[settings] pre-push read failed - push deferred:', preErr);
@@ -192,20 +193,7 @@ export async function pushSettingsPhase(ctx: SyncPassCtx, state: SyncPassState):
       try {
         const openedPre = notesAt.where === 'storage'
           ? await openMaybeSplitRow(splitCtx, preRow as RemoteRow)
-          : await (async (): Promise<OpenedRowResult> => {
-              const { value, ring } = openSettingsRowAt(preRow as RemoteRow, passKey);
-              if (hasSettingsObjectMark(value)) {
-                const ptr = parseSettingsObjectRef(value);
-                if (!ptr) throw new Error('settings row: malformed settings object pointer');
-                if (ptrEpochUnknown(ptr.epoch)) return { status: 'epoch-unknown' };
-                const r = revOfRaw(value);
-                const healed = await resolveServerSplitRow(splitCtx, value as Record<string, unknown>, ptr, r, effective);
-                if (healed.status !== 'ok') return { status: 'defer' };
-                return { status: 'ok', combinedRaw: healed.combinedRaw, objRaw: healed.combinedRaw, ptr: null, remoteRowRev: healed.nextRev, remoteObjRev: healed.nextRev, rowOpenedByRing: ring, objOpenedByRing: ring };
-              }
-              const r = revOfRaw(value);
-              return { status: 'ok', combinedRaw: value, objRaw: value, ptr: null, remoteRowRev: r, remoteObjRev: r, rowOpenedByRing: ring, objOpenedByRing: ring };
-            })();
+          : await openServerRowForPush(splitCtx, preRow as RemoteRow, effective);
         if (openedPre.status === 'epoch-unknown' || openedPre.status === 'defer') {
           if (report) report.readServer = false;
           return { earlyReturn: effective.settings };
@@ -276,11 +264,23 @@ export async function pushSettingsPhase(ctx: SyncPassCtx, state: SyncPassState):
               effective.settings.firstSeenAt,
               serverSettings.firstSeenAt
             ),
+            launchFirstSeenAt: olderStamp(
+              effective.settings.launchFirstSeenAt,
+              serverSettings.launchFirstSeenAt
+            ),
+            welcomeNoteSeeded: effective.settings.welcomeNoteSeeded || serverSettings.welcomeNoteSeeded,
+            importHintDismissed: effective.settings.importHintDismissed || serverSettings.importHintDismissed,
             ratingDone: effective.settings.ratingDone || serverSettings.ratingDone,
             importPromptDismissed:
               effective.settings.importPromptDismissed || serverSettings.importPromptDismissed,
             clipperHintDismissed:
               effective.settings.clipperHintDismissed || serverSettings.clipperHintDismissed,
+            dismissedAnnouncements: [
+              ...new Set([
+                ...serverSettings.dismissedAnnouncements,
+                ...effective.settings.dismissedAnnouncements,
+              ]),
+            ],
             dismissedSuggestions: mergeDismissedSuggestions(
               serverSettings.dismissedSuggestions,
               effective.settings.dismissedSuggestions
@@ -320,7 +320,7 @@ export async function pushSettingsPhase(ctx: SyncPassCtx, state: SyncPassState):
         decryptFailed = true;
         preRowUnopened = true;
         console.error('[settings] pre-push merge decrypt failed:', err);
-        recordSyncFault({ step: 'settings', code: 'decrypt' });
+        splitCtx.reportFault({ step: 'settings', code: 'decrypt' });
         if (!effective.everPulled || effective.wrapWithheld || effective.wrapUnknown) {
           return { earlyReturn: effective.settings };
         }
@@ -352,22 +352,7 @@ export async function pushSettingsPhase(ctx: SyncPassCtx, state: SyncPassState):
         passEpoch,
         key: passKey,
       });
-      const objTarget = step3!.settingsObject(split.objNonce);
-      if (!objTarget) {
-        recordSyncFault({ step: 'settings', code: 'storage-put' });
-        if (report) report.readServer = false;
-        return { earlyReturn: effective.settings };
-      }
-      let putRes: 'created' | 'exists';
-      try {
-        putRes = await notesAt.objects.put(objTarget, split.objCiphertext);
-      } catch {
-        recordSyncFault({ step: 'settings', code: 'storage-put' });
-        if (report) report.readServer = false;
-        return { earlyReturn: effective.settings };
-      }
-      if (putRes !== 'created') {
-        recordSyncFault({ step: 'settings', code: 'storage-put' });
+      if (!(await putSettingsObject(splitCtx, split))) {
         if (report) report.readServer = false;
         return { earlyReturn: effective.settings };
       }
@@ -390,6 +375,11 @@ export async function pushSettingsPhase(ctx: SyncPassCtx, state: SyncPassState):
       };
     }
 
+    if (isServerWriteBlocked()) {
+      if (storagePush) queueObj(splitCtx, newObjNonce);
+      if (report) report.readServer = false;
+      return { earlyReturn: effective.settings };
+    }
     const settingsUpdate = supabase
       .from('user_settings')
       .update({
@@ -407,7 +397,7 @@ export async function pushSettingsPhase(ctx: SyncPassCtx, state: SyncPassState):
       preRow as RemoteRow | null,
     ).select('user_pubkey');
 
-    if (updateErr) recordSyncFault({ step: 'settings', status: updateStatus, code: updateErr.code || undefined });
+    if (updateErr) splitCtx.reportFault({ step: 'settings', status: updateStatus, code: updateErr.code || undefined });
     if (isMfaRefusal(updateErr)) throw new MfaRequiredError();
     if (isPhraseReplacedRefusal(updateErr)) throw phraseReplacedStop('write');
     if (updateErr) {
@@ -421,7 +411,7 @@ export async function pushSettingsPhase(ctx: SyncPassCtx, state: SyncPassState):
         .select('*')
         .eq('user_pubkey', pubkey)
         .maybeSingle();
-      if (existingErr) recordSyncFault({ step: 'settings', status: existingStatus, code: existingErr.code || undefined });
+      if (existingErr) splitCtx.reportFault({ step: 'settings', status: existingStatus, code: existingErr.code || undefined });
       if (isMfaRefusal(existingErr)) throw new MfaRequiredError();
 
       if (existingErr) {
@@ -441,10 +431,15 @@ export async function pushSettingsPhase(ctx: SyncPassCtx, state: SyncPassState):
       }
       if (!existing) {
         // No row - first-time insert, reusing the SAME s/<newObjNonce> uploaded above.
+        if (isServerWriteBlocked()) {
+          if (storagePush) queueObj(splitCtx, newObjNonce);
+          if (report) report.readServer = false;
+          return { earlyReturn: effective.settings };
+        }
         const { error: insertErr, status: insertStatus } = await supabase
           .from('user_settings')
           .insert(payload);
-        if (insertErr) recordSyncFault({ step: 'settings', status: insertStatus, code: insertErr.code || undefined });
+        if (insertErr) splitCtx.reportFault({ step: 'settings', status: insertStatus, code: insertErr.code || undefined });
         if (isMfaRefusal(insertErr)) throw new MfaRequiredError();
         if (isPhraseReplacedRefusal(insertErr)) throw phraseReplacedStop('write');
         if (insertErr) {

@@ -16,10 +16,10 @@ import { registerLocalDataKey } from './localKey';
 import { ownIdentity, readIdentityBinding } from './identity';
 import { db } from './db';
 import { adoptSessionSeal, holdSessionSeal } from './sessionSeal';
-import { waitForLocalDataLock } from './localDataLock';
+import { beginLocalDataUse, retainLocalDataLock, waitForLocalDataLock } from './localDataLock';
 import { getDeviceId } from './devices';
 import { flushPendingShareInbox, signOutFinishSettled } from './signOutFinish';
-import { adoptLiveSignIn, signInStamp, type SignInStamp } from './liveSignIn';
+import { adoptLiveSignIn, signInStamp, signedOutSince, type SignInStamp } from './liveSignIn';
 import {
   PUBKEY_OWNER_KEY,
   readCachedAccountFlags,
@@ -55,8 +55,10 @@ export function buildFastBoot(deps: {
     // Same rule as _authenticateWithPhrase: no going live after a sign-out.
     // The boot passes the stamp it took before opening the envelope.
     const since = startedAt ?? signInStamp();
+    let finishUse: (() => void) | undefined;
     try {
       await signOutFinishSettled();
+      finishUse = beginLocalDataUse();
       // As authenticateWithPhrase: the vault opens under the local data lock,
       // and a wipe that holds it long sends the boot to the full sign-in.
       if (!(await waitForLocalDataLock(LOCAL_DATA_LOCK_WAIT_MS))) return false;
@@ -76,17 +78,7 @@ export function buildFastBoot(deps: {
         ?? (await restoredIdentityHere(seed, signingPubkey))
         ?? ownIdentity(signingPubkey);
       const pubkey = identity.accountId;
-      // A changed account opens only with the key ring this device keeps,
-      // installed with its key in one step (keyRingStore.ts); without one the
-      // full sign-in takes it from the server.
-      const localKey = deriveLocalDataKey(seed);
-      if (identity.epoch === 1) {
-        registerLocalDataKey(localKey);
-      } else if (!(await takeCachedKeyRing({ account: pubkey, epoch: identity.epoch, syncKey: encryptionKey, localKey }))) {
-        logAuthEvent('auth:fast-boot-no-key-ring');
-        return false;
-      }
-
+      if (since.expectedOwner && (since.expectedOwner !== pubkey || signedOutSince(since))) return false;
       let owner: string | null = null;
       let ownerReadFailed = false;
       try { owner = localStorage.getItem(PUBKEY_OWNER_KEY); } catch { ownerReadFailed = true; }
@@ -127,14 +119,31 @@ export function buildFastBoot(deps: {
         return false;
       }
 
+      // A protected share or widget outbox can outlive a sign-out while the phone is locked.
       if (!(await flushPendingShareInbox())) {
         return false;
       }
 
-      if (!adoptLiveSignIn(phrase, since)) {
+      let install: ((localKey: Uint8Array) => Promise<void> | void) | undefined;
+      if (identity.epoch !== 1) await takeCachedKeyRing({
+        account: pubkey, epoch: identity.epoch, syncKey: encryptionKey, stage: apply => { install = apply; },
+      });
+      if (identity.epoch !== 1 && !install) {
+        logAuthEvent('auth:fast-boot-no-key-ring');
+        return false;
+      }
+      // The owner can change while the inbox or ring loads (authHandlers.accountSwitch.test.ts).
+      try {
+        const now = localStorage.getItem(PUBKEY_OWNER_KEY);
+        if (now !== null && now !== pubkey) return false;
+      } catch { /* the mirror supplied the owner */ }
+      if (!adoptLiveSignIn(phrase, since, pubkey)) {
         logAuthEvent('auth:signin-overtaken');
         return false;
       }
+      const localKey = deriveLocalDataKey(seed);
+      if (install) void install(localKey);
+      else registerLocalDataKey(localKey);
       adoptSessionSeal(phrase);
       releaseChangeHold();
       // Repair localStorage flags from Dexie mirrors before setAuth so a
@@ -148,6 +157,7 @@ export function buildFastBoot(deps: {
           if (localStorage.getItem('privacynotes.favicons') === null) setFavicons(false);
         } catch { /* ignore */ }
       }
+      retainLocalDataLock();
       setAuth({
         status: 'authenticated',
         method,
@@ -170,6 +180,8 @@ export function buildFastBoot(deps: {
     } catch (err) {
       console.warn('[auth] fast boot failed, falling back to full auth:', err);
       return false;
+    } finally {
+      finishUse?.();
     }
   }
 
@@ -179,8 +191,8 @@ export function buildFastBoot(deps: {
    * security reasoning, and this adds only the breadcrumb, so a report
    * of "the lock let me in with no network" names its own cause.
    */
-  async function unlockLocally(phrase: string): Promise<boolean> {
-    const booted = await tryFastBoot(phrase, 'phrase');
+  async function unlockLocally(phrase: string, startedAt?: SignInStamp): Promise<boolean> {
+    const booted = await tryFastBoot(phrase, 'phrase', startedAt);
     logAuthEvent(booted ? 'auth:applock-local-unlock' : 'auth:applock-local-unlock-unavailable');
     return booted;
   }

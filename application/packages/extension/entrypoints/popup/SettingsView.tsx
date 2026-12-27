@@ -7,7 +7,7 @@ import { createContext, useContext, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ArrowsClockwise, Browsers, CaretDown, CaretRight, Copy, Fingerprint, FloppyDisk, Hourglass, Image, Key, Keyboard, Lightning, LockKey, MagicWand, Password, Prohibit, SignOut, Timer, Trash } from '@web/icons';
 import { Button, IconButton } from '@web/ui/Button';
-import { Callout } from '@web/ui/feedback';
+import { Badge, Callout } from '@web/ui/feedback';
 import { Switch } from '@web/Switch';
 import { ROW_TITLE, SETTINGS_GROUP, SectionEyebrow } from '@web/settingsUI';
 import { CLEAR_CLIPBOARD_DEFAULT, type Prefs } from '../../src/prefs';
@@ -37,25 +37,26 @@ function PickerRow({ icon, label, value, onOpen }: { icon: ReactNode; label: str
   );
 }
 
-/** A row that opens another screen, with the caret that says so. */
 function SampleBar({ off }: { off: boolean }) {
   const now = useSecondTick(!off);
   return <TotpBar period={30} now={now} off={off} className="absolute start-3.5 end-[78px] bottom-[6px]" />;
 }
 
-function NavRow({ icon, label, onClick }: { icon: ReactNode; label: string; onClick: () => void }) {
+function NavRow({ icon, label, badge, onClick }: { icon: ReactNode; label: string; badge?: number; onClick: () => void }) {
   return (
     <button type="button" onClick={onClick} className={`${ROW} w-full text-start transition hover:bg-pn/5`}>
       {icon}
       <span className={`flex-1 min-w-0 ${ROW_TITLE}`}>{label}</span>
+      {badge != null && badge > 0 && <Badge>{badge}</Badge>}
       <CaretRight className="shrink-0 text-pn-muted rtl:-scale-x-100" aria-hidden="true" />
     </button>
   );
 }
 
-export function SettingsView({ prefs, onChange, vault, onShortcuts, onDisconnect, disconnectLoses }: {
+export function SettingsView({ prefs, onChange, vault, locked, onShortcuts, onDisconnect, disconnectLoses }: {
   prefs: ViewPrefs;
   onChange: (patch: Partial<ViewPrefs>) => void;
+  locked?: boolean;
   /** The vault's lock time, its menu, and Change PIN while unlocked; none without the vault. */
   vault?: {
     lockLabel: string;
@@ -75,6 +76,8 @@ export function SettingsView({ prefs, onChange, vault, onShortcuts, onDisconnect
     copyTotp?: { on: boolean; set: (on: boolean) => void };
     /** Domains excluded from post-submit save/update prompts. */
     neverSave?: { domains: readonly string[]; remove: (domain: string) => void };
+    /** Opens the dedicated Excluded sites screen, with a count badge when non-empty. */
+    excluded?: { count: number; open: () => void };
   };
   onShortcuts: () => void;
   /** None before the browser is connected: then the row is not shown. */
@@ -136,30 +139,37 @@ export function SettingsView({ prefs, onChange, vault, onShortcuts, onDisconnect
                   labelClassName={ROW_TITLE}
                   icon={<MagicWand className="text-accent" />}
                   label={t('settings.autofillOnPageLoad')}
-                  description={t('settings.autofillOnPageLoadDesc')}
                   checked={vault.autofillOnPageLoad.on}
                   onChange={vault.autofillOnPageLoad.set}
                 />
               </div>
             )}
+            {vault.excluded && (
+              <NavRow
+                icon={<Prohibit className="shrink-0 text-accent" aria-hidden="true" />}
+                label={t('settings.excludedDomains')}
+                badge={vault.excluded.count}
+                onClick={vault.excluded.open}
+              />
+            )}
             {vault.passkeys && (
               <div className="px-3.5 py-2.5">
-                <Switch labelClassName={ROW_TITLE} icon={<Key className="text-accent" />} label={t('passkey.offer')} description={t('passkey.offerHelp')} checked={vault.passkeys.on} onChange={vault.passkeys.set} />
+                <Switch labelClassName={ROW_TITLE} icon={<Key className="text-accent" />} label={t('passkey.offer')} checked={vault.passkeys.on} onChange={vault.passkeys.set} />
               </div>
             )}
             {vault.askToSave && (
               <div className="px-3.5 py-2.5">
-                <Switch labelClassName={ROW_TITLE} icon={<FloppyDisk className="text-accent" />} label={t('settings.askToSaveLogins')} description={t('settings.askToSaveLoginsDesc')} checked={vault.askToSave.on} onChange={vault.askToSave.set} />
+                <Switch labelClassName={ROW_TITLE} icon={<FloppyDisk className="text-accent" />} label={t('settings.askToSaveLogins')} checked={vault.askToSave.on} onChange={vault.askToSave.set} />
               </div>
             )}
             {vault.askToUpdate && (
               <div className="px-3.5 py-2.5">
-                <Switch labelClassName={ROW_TITLE} icon={<ArrowsClockwise className="text-accent" />} label={t('settings.askToUpdatePasswords')} description={t('settings.askToUpdatePasswordsDesc')} checked={vault.askToUpdate.on} onChange={vault.askToUpdate.set} />
+                <Switch labelClassName={ROW_TITLE} icon={<ArrowsClockwise className="text-accent" />} label={t('settings.askToUpdatePasswords')} checked={vault.askToUpdate.on} onChange={vault.askToUpdate.set} />
               </div>
             )}
             {vault.copyTotp && (
               <div className="px-3.5 py-2.5">
-                <Switch labelClassName={ROW_TITLE} icon={<Copy className="text-accent" />} label={t('settings.copyTotpOnFill')} description={t('settings.copyTotpOnFillDesc')} checked={vault.copyTotp.on} onChange={vault.copyTotp.set} />
+                <Switch labelClassName={ROW_TITLE} icon={<Copy className="text-accent" />} label={t('settings.copyTotpOnFill')} checked={vault.copyTotp.on} onChange={vault.copyTotp.set} />
               </div>
             )}
             {vault.changeSecret && <NavRow icon={<LockKey className="shrink-0 text-accent" aria-hidden="true" />} label={vault.changeSecret.label} onClick={vault.changeSecret.open} />}
@@ -177,7 +187,7 @@ export function SettingsView({ prefs, onChange, vault, onShortcuts, onDisconnect
                     <IconButton
                       label={t('common:actions.remove')}
                       aria-description={domain}
-                      position="above-end"
+                      position="start"
                       onClick={() => vault.neverSave!.remove(domain)}
                       className="shrink-0"
                     >
@@ -190,31 +200,31 @@ export function SettingsView({ prefs, onChange, vault, onShortcuts, onDisconnect
           )}
         </section>
       )}
-      {/* The shortcuts sit above Display, in a card of their own (owner, 2026-11-11). */}
       <div className={`${SETTINGS_GROUP} bg-surface-2 shadow-xs overflow-hidden`}>
           <NavRow icon={<Keyboard className="shrink-0 text-accent" aria-hidden="true" />} label={t('common:palette.commands.help')} onClick={onShortcuts} />
       </div>
-      <section className="flex flex-col gap-2">
-        <SectionEyebrow className="px-1">{t('settings:appearance.editorTabDisplay')}</SectionEyebrow>
-        <div className={`${SETTINGS_GROUP} bg-surface-2 shadow-xs overflow-hidden`}>
-          {vault && (
-            <>
-              <div className="px-3.5 py-2.5">
-                <Switch labelClassName={ROW_TITLE} icon={<Password className="text-accent" />} label={t('settings.codes')} description={t('settings.codesHelp')} checked={prefs.showTotp} onChange={(on) => onChange({ showTotp: on })} />
-              </div>
-              <div className="relative px-3.5 pt-2.5 pb-4">
-                <Switch labelClassName={ROW_TITLE} icon={<Hourglass className="text-accent" />} label={t('settings.bar')} description={t('settings.barHelp')} checked={prefs.totpBar} disabled={!prefs.showTotp} onChange={(on) => onChange({ totpBar: on })} />
-                {/* A live sample of the bar: a 30-second code's, still and dim while off. */}
-                <SampleBar off={!prefs.totpBar || !prefs.showTotp} />
-              </div>
-            </>
-          )}
-          <div className="px-3.5 py-2.5">
-            <Switch labelClassName={ROW_TITLE} icon={<Image className="text-accent" />} label={t('settings:appearance.faviconsTitle')} description={t('settings.iconsHelp')} checked={prefs.favicons} onChange={(on) => onChange({ favicons: on })} />
+      {!locked && (
+        <section className="flex flex-col gap-2">
+          <SectionEyebrow className="px-1">{t('settings:appearance.editorTabDisplay')}</SectionEyebrow>
+          <div className={`${SETTINGS_GROUP} bg-surface-2 shadow-xs overflow-hidden`}>
+            {vault && (
+              <>
+                <div className="px-3.5 py-2.5">
+                  <Switch labelClassName={ROW_TITLE} icon={<Password className="text-accent" />} label={t('notes:vaultFilter.totp')} description={t('settings.codesHelp')} checked={prefs.showTotp} onChange={(on) => onChange({ showTotp: on })} />
+                </div>
+                <div className="relative px-3.5 pt-2.5 pb-4">
+                  <Switch labelClassName={ROW_TITLE} icon={<Hourglass className="text-accent" />} label={t('settings.bar')} checked={prefs.totpBar} disabled={!prefs.showTotp} onChange={(on) => onChange({ totpBar: on })} />
+                  {/* A live sample of the bar: a 30-second code's, still and dim while off. */}
+                  <SampleBar off={!prefs.totpBar || !prefs.showTotp} />
+                </div>
+              </>
+            )}
+            <div className="px-3.5 py-2.5">
+              <Switch labelClassName={ROW_TITLE} icon={<Image className="text-accent" />} label={t('settings:appearance.faviconsTitle')} description={t('settings:appearance.faviconsProxy')} checked={prefs.favicons} onChange={(on) => onChange({ favicons: on })} />
+            </div>
           </div>
-        </div>
-      </section>
-      {/* Disconnect, last and in a card of its own, with no heading (owner, 2026-11-11). */}
+        </section>
+      )}
       {onDisconnect && (
       <div className={`${SETTINGS_GROUP} bg-surface-2 shadow-xs overflow-hidden`}>
         {asking && disconnectLoses && (
@@ -223,23 +233,27 @@ export function SettingsView({ prefs, onChange, vault, onShortcuts, onDisconnect
           </div>
         )}
         {asking ? (
-          <div className={ROW}>
-            <SignOut className="shrink-0 text-danger" aria-hidden="true" />
-            <span className={`flex-1 min-w-0 ${ROW_TITLE}`}>{t('account.confirmDisconnect')}</span>
-            <Button action="cancel" onClick={() => setAsking(false)} disabled={busy} className="shrink-0" />
-            <Button
-              variant="danger"
-              icon={<SignOut aria-hidden="true" />}
-              autoFocus
-              disabled={busy}
-              onClick={() => {
-                setBusy(true);
-                void onDisconnect?.().finally(() => setBusy(false));
-              }}
-              className="shrink-0"
-            >
-              {t('security:connectedAccounts.disconnect')}
-            </Button>
+          <div className={PICKER_ROW}>
+            <span className="flex items-center gap-3 min-w-0 flex-1 basis-36">
+              <SignOut className="shrink-0 text-danger" aria-hidden="true" />
+              <span className={`min-w-0 ${ROW_TITLE}`}>{t('account.confirmDisconnect')}</span>
+            </span>
+            <div className="ms-auto flex items-center gap-2 shrink-0">
+              <Button action="cancel" onClick={() => setAsking(false)} disabled={busy} className="shrink-0" />
+              <Button
+                variant="danger"
+                icon={<SignOut aria-hidden="true" />}
+                autoFocus
+                disabled={busy}
+                onClick={() => {
+                  setBusy(true);
+                  void onDisconnect?.().finally(() => setBusy(false));
+                }}
+                className="shrink-0"
+              >
+                {t('security:connectedAccounts.disconnect')}
+              </Button>
+            </div>
           </div>
         ) : (
           <button type="button" onClick={() => setAsking(true)} className={`${ROW} w-full text-start text-danger transition hover:bg-danger/5`}>

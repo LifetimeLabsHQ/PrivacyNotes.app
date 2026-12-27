@@ -11,10 +11,14 @@
 // reload (`lockReloadsPage`), a curtain: session and decrypted notes stay in memory, UI goes.
 
 import { hasBiometricCredential, hasPinWrappedPhrase } from './biometric';
-import { credentialKey } from './demo';
+import { credentialKey, isDemoMode } from './demo';
+import { detectPlatform } from './devices/platform';
 import { LOCKED_REMINDERS_KEY, REOPEN_NOTE_KEY, REOPEN_VIEW_KEY } from './lockReloadKeys';
+import { markWidgetClearPending } from './mobileWidgets/keys';
 import { hasPin } from './pin';
 import { loadLocalSettings } from './userSettings';
+
+export { markWidgetClearPending, WIDGET_CLEAR_PENDING } from './mobileWidgets/keys';
 
 /**
  * Input that counts as the user still being here, in capture phase so typing in
@@ -141,8 +145,21 @@ export function canLockNow(): boolean {
   return hasBiometricCredential() || hasPinWrappedPhrase() || hasPin();
 }
 
+// The watch fires before the lock screen unmounts the notes view. A job
+// holding the reload can distinguish that unmount from closing its window.
+let locks = 0;
+export function reLockGeneration(): number { return locks; }
+
 /** Set by the running watch, so the Lock app button can lock through it. */
 let lockNowHandler: (() => void) | null = null;
+let idleDue: (() => boolean) | null = null;
+let locking = false;
+
+// A resume listener can run before the watch, and React can unmount the
+// view after a pending read resumes.
+export function appLockDue(): boolean {
+  return locking || manualLockArmed() || (idleDue?.() ?? false);
+}
 
 /**
  * A lock the person asked for holds across a reload: without this mark, a
@@ -179,6 +196,11 @@ export function lockAppNow(): boolean {
     localStorage.setItem(MANUAL_LOCK, '1');
   } catch {
     /* the lock still holds until a reload */
+  }
+  const platform = detectPlatform();
+  if (!isDemoMode() && (platform === 'ios' || platform === 'android')) {
+    markWidgetClearPending();
+    void import('./mobileWidgets').then(m => m.publishWidgetSnapshot(null)).catch(() => {});
   }
   void import('./useShareInbox')
     .then(({ publishShareCatalog }) => publishShareCatalog(null))
@@ -246,14 +268,20 @@ export function startReLockWatch(onLock: (away: boolean) => void): () => void {
   }
 
   function lock(): void {
+    if (locking) return;
+    locking = true;
+    locks++;
     reopenNoteId = openNoteId;
     reopenZenOn = openZen;
     onLock(leftAt > Math.max(lastActivityAt, backFromTrayAt));
   }
 
+  function due(): boolean {
+    return !inTray && shouldReLock(readState(Math.max(lastActivityAt, backFromTrayAt)));
+  }
+
   function check(): void {
-    if (inTray) return;
-    if (shouldReLock(readState(Math.max(lastActivityAt, backFromTrayAt)))) lock();
+    if (due()) lock();
   }
 
   function onVisibility(): void {
@@ -277,11 +305,18 @@ export function startReLockWatch(onLock: (away: boolean) => void): () => void {
   }
   document.addEventListener('visibilitychange', onVisibility);
   window.addEventListener('storage', onStorage);
+  window.addEventListener('focus', check);
   const timer = window.setInterval(check, CHECK_INTERVAL_MS);
+  locking = false;
+  idleDue = due;
   lockNowHandler = lock;
 
   return () => {
-    if (lockNowHandler === lock) lockNowHandler = null;
+    if (lockNowHandler === lock) {
+      lockNowHandler = null;
+      idleDue = null;
+    }
+    window.removeEventListener('focus', check);
     window.clearInterval(timer);
     window.removeEventListener('storage', onStorage);
     for (const type of ACTIVITY_EVENTS) {

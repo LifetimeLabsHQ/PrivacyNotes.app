@@ -1,11 +1,10 @@
-import type { CarriedSettings } from '../backupRestore';
 import type { RegisterMap } from '../registers';
 import type { CustomHabitDef } from '../habitList';
 import { buildBackupPayload, encodeBackup, decodeBackup, encodeZipBackup, decodeZipBackup, BACKUP_TOO_SMALL, phraseToSeed, deriveEncryptionKey, isValidPhrase } from '@notes/shared';
 import type { BackupPayload } from '@notes/shared';
 import i18n from '../i18n';
 import { openWithRing } from '../keyRing';
-import { saveBlob } from '../saveFile';
+import { saveBlob, type SaveSignal } from '../saveFile';
 import type { LocalNote } from '../db';
 import { toLocalIso } from '../notesViewUtils';
 import type { FolderDef } from '../folders';
@@ -15,7 +14,7 @@ import type { CustomIcons } from '../customIcons';
 import type { FactorDef } from '../trackerTypes';
 import type { ImageStore, AttachmentStore, MissingBlob } from './blobs';
 import { downloadBlob, type ExportStep, type BulkExportResult } from './save';
-import { buildFullBackupZip } from './backupZip';
+import { buildFullBackupZip, type BackupSettings } from './backupZip';
 
 /**
  * The sealed backups (.pnbackup and .pnbackupz): build, save and open. The
@@ -36,22 +35,21 @@ export async function exportEncryptedFullBackup(
   onProgress?: (at: ExportStep) => void,
   folders: FolderDef[] = [],
   settings: BackupSettings = {},
-  signal?: AbortSignal,
+  signal?: SaveSignal,
 ): Promise<BulkExportResult> {
   const { sealed, missing } = await buildEncryptedFullBackup(notes, imageStore, attachmentStore, encryptionKey, onProgress, folders, settings, signal);
   const stamp = toLocalIso(new Date());
   // saveBlob, not downloadBlob: the replaced-phrase screen must tell a
   // dismissed Save As dialog from a written file.
+  signal?.throwIfAborted();
   const saved = await saveBlob(
     new Blob([sealed as BlobPart], { type: 'application/octet-stream' }),
     `privacynotes-backup-${stamp}.pnbackupz`,
+    signal,
   );
   if (!saved.ok && saved.reason === 'failed') throw saved.error;
   return saved.ok ? { missing, savedPath: saved.path } : { missing, cancelled: true };
 }
-
-/** The settings a full backup carries beside the items. */
-type BackupSettings = CarriedSettings;
 
 /**
  * The bytes of a .pnbackupz, with no save: the manual export above and the
@@ -67,7 +65,7 @@ export async function buildEncryptedFullBackup(
   onProgress?: (at: ExportStep) => void,
   folders: FolderDef[] = [],
   settings: BackupSettings = {},
-  signal?: AbortSignal,
+  signal?: SaveSignal,
 ): Promise<{ sealed: Uint8Array; zip: Uint8Array; missing: MissingBlob[] }> {
   // The key the app hands out is the account's live array, which a sign-out
   // clears in place while this awaits the zip. Seal with a copy taken now.
@@ -122,8 +120,9 @@ export async function exportEncryptedBackup(
   customIcons: CustomIcons = {},
   /** Space slot customization (userSettings.spaceSlots). */
   spaceSlots: RegisterMap = {},
+  themeIcons: CustomIcons = {},
 ): Promise<void> {
-  const out = buildEncryptedTextBackup(notes, encryptionKey, folders, itemStyles, customThemes, factors, customHabits, customIcons, spaceSlots);
+  const out = buildEncryptedTextBackup(notes, encryptionKey, folders, itemStyles, customThemes, factors, customHabits, customIcons, spaceSlots, themeIcons);
 
   const stamp = toLocalIso(new Date());
   await downloadBlob(
@@ -144,10 +143,11 @@ export function buildEncryptedTextBackup(
   customHabits: CustomHabitDef[] = [],
   customIcons: CustomIcons = {},
   spaceSlots: RegisterMap = {},
+  themeIcons: CustomIcons = {},
 ): Uint8Array {
   const key = sealingKeyCopy(encryptionKey);
   try {
-    return encodeBackup(buildBackupPayload(notes, folders, undefined, itemStyles, customThemes, factors, customHabits, customIcons, spaceSlots), key);
+    return encodeBackup(buildBackupPayload(notes, folders, undefined, itemStyles, customThemes, factors, customHabits, customIcons, spaceSlots, themeIcons), key);
   } finally {
     key.fill(0);
   }
@@ -198,26 +198,8 @@ export function decryptBackupWithForeignPhrase(
   data: Uint8Array,
   phrase: string,
 ): DecryptedBackup {
-  const trimmed = phrase.trim().toLowerCase().replace(/\s+/g, ' ');
-  if (!isValidPhrase(trimmed)) {
-    throw new BackupWrongKeyError(i18n.t('auth:importPhrase.invalidPhrase'));
-  }
-  const seed = phraseToSeed(trimmed);
-  const tempKey = deriveEncryptionKey(seed);
-  try {
-    return decodeBackup(data, tempKey);
-  } catch (e) {
-    const msg = e instanceof Error ? e.message : '';
-    if (msg === BACKUP_TOO_SMALL || msg.includes('tagLength')) {
-      throw new Error(
-        i18n.t('importExport:decryptErrors.tooSmall', { size: data.length }),
-      );
-    }
-    throw new BackupWrongKeyError(i18n.t('importExport:restoreForeign.wrongPhrase'));
-  } finally {
-    seed.fill(0);
-    tempKey.fill(0);
-  }
+  return decryptWithForeignPhrase(data, phrase, decodeBackup,
+    (err) => err.message === BACKUP_TOO_SMALL || err.message.includes('tagLength'));
 }
 
 /** Decrypt a .pnbackupz file into the plain full-backup zip, which the
@@ -242,6 +224,15 @@ export function decryptFullBackupZipWithForeignPhrase(
   bytes: Uint8Array,
   phrase: string,
 ): Uint8Array {
+  return decryptWithForeignPhrase(bytes, phrase, decodeZipBackup, (err) => err.name === BACKUP_TOO_SMALL);
+}
+
+function decryptWithForeignPhrase<T>(
+  bytes: Uint8Array,
+  phrase: string,
+  decode: (bytes: Uint8Array, key: Uint8Array) => T,
+  isTooSmall: (err: Error) => boolean,
+): T {
   const trimmed = phrase.trim().toLowerCase().replace(/\s+/g, ' ');
   if (!isValidPhrase(trimmed)) {
     throw new BackupWrongKeyError(i18n.t('auth:importPhrase.invalidPhrase'));
@@ -249,9 +240,9 @@ export function decryptFullBackupZipWithForeignPhrase(
   const seed = phraseToSeed(trimmed);
   const tempKey = deriveEncryptionKey(seed);
   try {
-    return decodeZipBackup(bytes, tempKey);
+    return decode(bytes, tempKey);
   } catch (err) {
-    if (err instanceof Error && err.name === BACKUP_TOO_SMALL) {
+    if (err instanceof Error && isTooSmall(err)) {
       throw new Error(i18n.t('importExport:decryptErrors.tooSmall', { size: bytes.length }));
     }
     throw new BackupWrongKeyError(i18n.t('importExport:restoreForeign.wrongPhrase'));

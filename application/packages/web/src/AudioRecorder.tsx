@@ -6,7 +6,7 @@ import { HoverLabel } from './HoverLabel';
  * WebM - Safari can't play it.
  */
 
-import { useState, useRef, useCallback, useEffect, type MutableRefObject } from 'react';
+import { useState, useCallback, useEffect, type MutableRefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Microphone as MicIcon } from './icons';
 import { Spinner } from './ui';
@@ -14,12 +14,12 @@ import type { EditorView } from '@tiptap/pm/view';
 import { triggerAttachmentUpload } from './EncryptedAttachment';
 import { formatDuration, recordingStamp } from './formatDuration';
 
+import { useVoiceRecorder, MAX_RECORDING_SECONDS } from './useVoiceRecorder';
+
 export { recordingStamp };
 
 export type AudioRecordingState = 'idle' | 'recording' | 'uploading';
 
-/** Hard cap on recording duration (seconds). Prevents storage bombs and browser memory issues. */
-const MAX_RECORDING_SECONDS = 15 * 60; // 15 minutes
 /** Seconds remaining when the UI shifts to warning colors. */
 const WARNING_THRESHOLD = 60;
 
@@ -43,136 +43,32 @@ export function AudioRecorder({ editorView, tabIndex, onStateChange, stopRef, st
   const { t } = useTranslation('editor');
   const [state, setState] = useState<AudioRecordingState>('idle');
   const [duration, setDuration] = useState(0);
-  const recorderRef = useRef<MediaRecorder | null>(null);
-  const chunksRef = useRef<Blob[]>([]);
-  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const durationRef = useRef(0);
-  // Set when the recorder is stopped because it is going away, so `onstop`
-  // releases the microphone and keeps nothing.
-  const discardRef = useRef(false);
-
-  // The editor is mounted per note, and this recorder with it. Leaving the
-  // note (another note, lock, sign-out, Markdown mode) unmounted a running
-  // recorder without stopping it: the microphone stayed on, the recorder
-  // kept recording, and no Stop control was left anywhere. Stop it here.
-  // The take is dropped: the editor it was meant for is gone.
-  useEffect(() => () => {
-    const recorder = recorderRef.current;
-    if (recorder && recorder.state !== 'inactive') {
-      discardRef.current = true;
-      recorder.stop();
-    }
-    if (timerRef.current) {
-      clearInterval(timerRef.current);
-      timerRef.current = null;
-    }
-  }, []);
-
-  const updateState = useCallback(
-    (next: AudioRecordingState, dur: number) => {
+  const { start, stop } = useVoiceRecorder();
+  const stopRecording = useCallback(() => stop(), [stop]);
+  const startRecording = useCallback(() => {
+    const update = (next: AudioRecordingState, seconds: number) => {
+      setDuration(seconds);
       setState(next);
-      onStateChange?.(next, dur);
-    },
-    [onStateChange],
-  );
-
-  const startRecording = useCallback(async () => {
-    try {
-      // Ask for the voice cleanup explicitly: the defaults differ by browser
-      // and webview, and a voice note wants all three.
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: { noiseSuppression: true, echoCancellation: true, autoGainControl: true },
-      });
-
-      // MP4/AAC: plays on every browser/OS. Records on Chrome 128+, Safari.
-      // OGG/Opus: fallback for desktop Firefox (can't record MP4, but
-      // every browser can play OGG except Safari - acceptable tradeoff
-      // since Firefox share is tiny and Safari users record as MP4).
-      // No WebM: Safari can't play it at all.
-      const candidates = [
-        'audio/mp4',                    // Chrome 128+, Safari 14.5+
-        'audio/ogg;codecs=opus',        // Firefox
-      ];
-      const mimeType = candidates.find((m) => MediaRecorder.isTypeSupported(m));
-
-      const recorder = new MediaRecorder(stream, mimeType ? { mimeType } : {});
-      recorderRef.current = recorder;
-      chunksRef.current = [];
-
-      recorder.ondataavailable = (e) => {
-        if (e.data.size > 0) chunksRef.current.push(e.data);
-      };
-
-      recorder.onstop = () => {
-        // Stop all tracks to release the microphone.
-        stream.getTracks().forEach((t) => t.stop());
-
-        if (timerRef.current) {
-          clearInterval(timerRef.current);
-          timerRef.current = null;
-        }
-
-        const finalDuration = durationRef.current;
-        const actualMime = recorder.mimeType || 'audio/webm';
-        const blob = new Blob(chunksRef.current, { type: actualMime });
-
-        if (blob.size > 0 && editorView && !discardRef.current) {
-          // Show uploading state while the attachment pipeline runs.
-          updateState('uploading', finalDuration);
-
-          const ext = actualMime.includes('mp4') ? 'm4a' : 'ogg';
-          const filename = `recording-${recordingStamp(new Date())}.${ext}`;
-          const file = new File([blob], filename, { type: actualMime });
-          triggerAttachmentUpload(file, editorView).finally(() => {
-            updateState('idle', 0);
-            setDuration(0);
-          });
-        } else {
-          updateState('idle', 0);
-          setDuration(0);
-        }
-      };
-
-      recorder.start(1000); // 1s chunks for smoother stop
-      durationRef.current = 0;
-      setDuration(0);
-      updateState('recording', 0);
-
-      // Duration counter - auto-stops at MAX_RECORDING_SECONDS.
-      // durationRef is the source of truth so no functional updater is
-      // needed; notifying the parent (onStateChange -> Editor setState) from
-      // inside a setDuration updater made React 19 warn "Cannot update
-      // Editor2 while rendering AudioRecorder" - updaters run during render
-      // and must stay pure. Side effects live in the interval callback.
-      timerRef.current = setInterval(() => {
-        const next = durationRef.current + 1;
-        durationRef.current = next;
-        setDuration(next);
-        onStateChange?.('recording', next);
-        if (next >= MAX_RECORDING_SECONDS) {
-          // Hit the cap - stop on next tick, outside this callback.
-          setTimeout(() => {
-            if (recorderRef.current && recorderRef.current.state !== 'inactive') {
-              recorderRef.current.stop();
-            }
-          }, 0);
-        }
-      }, 1000);
-    } catch (err) {
-      console.error('Microphone access denied:', err);
-      updateState('idle', 0);
-    }
-  }, [editorView, updateState, onStateChange]);
-
-  const stopRecording = useCallback(() => {
-    if (recorderRef.current && recorderRef.current.state !== 'inactive') {
-      recorderRef.current.stop();
-    }
-  }, []);
+      onStateChange?.(next, seconds);
+    };
+    const idle = () => update('idle', 0);
+    void start(
+      (seconds) => update('recording', seconds),
+      (file, seconds) => {
+        if (!file || !editorView || editorView.isDestroyed) return idle();
+        update('uploading', seconds);
+        void triggerAttachmentUpload(file, editorView).then(idle, idle);
+      },
+      idle,
+      'audio/webm',
+    );
+  }, [editorView, start, onStateChange]);
 
   // Expose stop function to parent via ref.
   useEffect(() => {
-    if (stopRef) stopRef.current = state === 'recording' ? stopRecording : null;
+    if (!stopRef) return;
+    stopRef.current = state === 'recording' ? stopRecording : null;
+    return () => { stopRef.current = null; };
   }, [stopRef, state, stopRecording]);
   useEffect(() => {
     if (!startRef) return;

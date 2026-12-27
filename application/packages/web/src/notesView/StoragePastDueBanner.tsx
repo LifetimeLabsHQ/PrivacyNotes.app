@@ -3,21 +3,18 @@ import { Banner, FeedbackButton } from '../ui';
 
 export function StoragePastDueBanner({
   onDismiss,
+  onManageStorage,
 }: {
   onDismiss: () => void;
+  onManageStorage: () => void;
 }) {
   const { t } = useTranslation('notes');
   return (
     <Banner
       tone="warning"
       action={
-        <FeedbackButton
-          action="open"
-          href="https://customer.paddle.com"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          {t('banner.updateCard')}
+        <FeedbackButton action="open" onClick={onManageStorage}>
+          {t('common:storageBar.open')}
         </FeedbackButton>
       }
       onDismiss={onDismiss}

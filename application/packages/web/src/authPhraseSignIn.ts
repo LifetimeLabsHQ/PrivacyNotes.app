@@ -9,12 +9,12 @@ import i18n from './i18n';
 import { CaptchaRequiredError } from './sync';
 import { isDemoMode } from './demo';
 import { dismissMfaPrompt } from './mfaStep';
-import { trustAwareStorage, setTrustedDevice } from './trustStorage';
+import { trustAwareStorage, isTrustedDevice, setTabTrust, setTrustedDevice } from './trustStorage';
 import { holdSessionSeal, sealedName } from './sessionSeal';
-import { holdLocalDataLock } from './localDataLock';
+import { beginLocalDataUse } from './localDataLock';
 import { appLockArmed, persistStoredPhrase } from './phraseAtRest';
 import { signOutFinishSettled } from './signOutFinish';
-import { signInStamp } from './liveSignIn';
+import { isLivePhrase, signInStamp, signedOutSince, type SignInStamp } from './liveSignIn';
 import { OAUTH_FLAG_KEY, jwtPayloadPubkey, jwtPayloadAal } from './authStorage';
 import { logAuthEvent } from './authDiag';
 import { isRefusedPhrase } from './refusedPhrases';
@@ -50,6 +50,8 @@ export function buildPhraseSignIn(deps: {
     freshVault = false,
     captchaToken?: string,
     byHand = true,
+    handover?: SignInStamp & { afterLimit?: () => Promise<void> },
+    syncOn?: boolean,
   ) {
     return withBackendNetworkAllowed(async () => {
     // Invariant: the demo never signs in here (a demo app lock unlock can reach it); it would claim
@@ -61,7 +63,13 @@ export function buildPhraseSignIn(deps: {
     // background behind an app that is already open, so a sign-out can land
     // while the key derivation and the session lookup below are still
     // running, and the authentication they lead into must not go live.
-    const startedAt = signInStamp();
+    let clearHandover: (() => void) | undefined;
+    const onProviderProof = (clear: () => void) => { clearHandover = clear; };
+    const startedAt = { ...(handover ?? signInStamp()), afterRegistration: persist, onProviderProof, syncOn };
+    let reusesProviderLogin = false;
+    const current = () => !signedOutSince(startedAt) && isLivePhrase(trimmed);
+    const overtaken = () => handover !== undefined && signedOutSince(handover);
+    const refused = { ok: false as const, error: i18n.t('auth:signIn.failedUnexpectedly') };
     const trimmed = phrase.trim().toLowerCase().replace(/\s+/g, ' ');
     if (!isValidPhrase(trimmed)) {
       return {
@@ -73,23 +81,21 @@ export function buildPhraseSignIn(deps: {
       return { ok: false as const, error: i18n.t('auth:signIn.publicPhrase') };
     }
     await signOutFinishSettled();
+    if (overtaken()) return refused;
     // Before the session lookup below: the phrase opens the session the app
     // lock sealed (sessionSeal.ts). It seals only once this sign-in is live.
-    holdSessionSeal(trimmed);
+    const releaseOpener = holdSessionSeal(trimmed, 'open');
+    const priorTrust = isTrustedDevice();
+    let keepTrust = false;
+    let parked = false;
+    const generation = ++userAuthGen.current;
+    const finishUse = beginLocalDataUse();
     try {
       // Mark this as a user-initiated sign-in so a still-pending OAuth
       // hydration aborts instead of signing out / setAuth-ing over the
       // handshake this call is about to run. See userAuthGen.
       dismissMfaPrompt();
-      userAuthGen.current++;
-      // The local data lock is asked for before the flag is written, so a
-      // start wipe that ends now sees this sign-in waiting and keeps the flag
-      // it is about to write (localDataLock.ts).
-      void holdLocalDataLock();
-      // Flip the trust flag BEFORE we authenticate so every supabase-js
-      // write that happens during sign-in (session row, refresh token)
-      // lands in the correct backing store from the first write.
-      setTrustedDevice(trust);
+      setTabTrust(trust);
       // Keep a live OAuth session when this phrase belongs to it (branch (b)
       // of hydrateFromOAuthSession): without it a device that held another
       // vault signs that session out and falls to signInAnonymously, splitting
@@ -101,7 +107,6 @@ export function buildPhraseSignIn(deps: {
       // phrase session): this is that account signing in, so it signs in as
       // the provider login it is, and its custody stays as the server says.
       // The unlock of a locked custodial device runs here.
-      let reusesProviderLogin = false;
       try {
         const { data } = await supabase.auth.getSession();
         const session = data.session;
@@ -151,37 +156,30 @@ export function buildPhraseSignIn(deps: {
       // still consumes the phraseImport marker separately - that gate is
       // safe because it runs after the pull, when the client knows
       // whether the server actually had data.
+      if (overtaken()) return refused;
       const ran = await authenticateWithPhrase(trimmed, reusesProviderLogin || sealedProviderLost ? 'oauth' : 'phrase', reusesProviderLogin ? undefined : false, oauthSession, freshVault, captchaToken, startedAt, byHand);
+      if (overtaken()) return refused;
       // A swallowed call (another handshake holds the mutex) must not read
       // as success: the persist below would write over that handshake's
       // account, and the QR or domain-move confirm would close over nothing.
-      if (!ran) {
+      if (ran === 'skipped') {
         return {
           ok: false as const,
           error: 'Sign-in is already in progress. Please try again.',
         };
       }
-      // Persist as a wrapped envelope, unless the app lock is armed: arming
-      // strips the stored copy, and writing it back on the post-unlock
-      // sign-in would silently undo the lock. The phrase then stays in
-      // memory and the next boot goes through the lock screen (appLockArmed).
-      if (appLockArmed()) {
-        logAuthEvent('auth:phrase-persist-skipped-applock');
-      } else {
-        // Named because a write landing here AFTER a sign-out is how an
-        // install ends up holding a phrase it is not using, and the log is
-        // the only place that race is visible.
-        logAuthEvent('auth:phrase-persisted', { by: 'authenticate' });
-        await persistStoredPhrase(trimmed);
+      if (ran === 'device_limit_reached') {
+        keepTrust = true;
+        parked = true;
+        return { ok: true as const, parked };
       }
-      // A phrase-sign-in clears any stale OAuth flag - someone can
-      // legitimately sign out of OAuth and back in with the phrase, and
-      // we want the sign-out reminder to come back. A provider login that
-      // reused its own session keeps it.
-      if (reusesProviderLogin) trustAwareStorage.setItem(OAUTH_FLAG_KEY, '1');
-      else trustAwareStorage.removeItem(OAUTH_FLAG_KEY);
+      if (ran !== 'authenticated' || !current()) return refused;
+      keepTrust = true;
+      await persist();
+      if (!current()) return refused;
       return { ok: true as const };
     } catch (err) {
+      if (overtaken()) return refused;
       // The account replaced this phrase: the screen that asks for the new
       // one takes over, with this device's notes kept. A phrase of an account
       // deleted after a change only says so.
@@ -199,6 +197,37 @@ export function buildPhraseSignIn(deps: {
         error: (err as Error).message,
         captchaRequired: err instanceof CaptchaRequiredError,
       };
+    } finally {
+      releaseOpener();
+      if (!keepTrust && generation === userAuthGen.current && !signedOutSince(startedAt)) setTabTrust(priorTrust);
+      finishUse();
+    }
+
+    async function persist() {
+      if (!current()) return;
+      setTrustedDevice(trust);
+      // Persist as a wrapped envelope, unless the app lock is armed: arming
+      // strips the stored copy, and writing it back on the post-unlock
+      // sign-in would silently undo the lock. The phrase then stays in
+      // memory and the next boot goes through the lock screen (appLockArmed).
+      if (appLockArmed()) {
+        logAuthEvent('auth:phrase-persist-skipped-applock');
+      } else {
+        // Named because a write landing here AFTER a sign-out is how an
+        // install ends up holding a phrase it is not using, and the log is
+        // the only place that race is visible.
+        logAuthEvent('auth:phrase-persisted', { by: 'authenticate' });
+        const saved = await persistStoredPhrase(trimmed, { startedAt });
+        if (!current()) return;
+        if (saved) clearHandover?.();
+      }
+      // A phrase-sign-in clears any stale OAuth flag - someone can
+      // legitimately sign out of OAuth and back in with the phrase, and
+      // we want the sign-out reminder to come back. A provider login that
+      // reused its own session keeps it.
+      if (reusesProviderLogin) trustAwareStorage.setItem(OAUTH_FLAG_KEY, '1');
+      else trustAwareStorage.removeItem(OAUTH_FLAG_KEY);
+      if (parked && current()) await handover?.afterLimit?.();
     }
     });
   }

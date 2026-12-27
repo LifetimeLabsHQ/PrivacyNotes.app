@@ -3,7 +3,7 @@ import type { LocalNote } from '../db';
 import type { FolderDef } from '../folders';
 import { readPageNumbers } from '../pageNumbers';
 import { paginateDocumentForPrint, supportsPageMarginBoxes } from '../printPaginate';
-import type { ImageStore, AttachmentStore } from './blobs';
+import type { ImageStore, AttachmentStore, MissingBlob } from './blobs';
 import { type NoteExportColorSettings, prepareSingleNoteHtml } from './noteHtmlExport';
 
 /**
@@ -59,14 +59,6 @@ async function printViaOs(
   }
 }
 
-/**
- * Print a single note (opens the print dialog → "Save as PDF").
- *
- * Renders the same standalone HTML document used by exportSingleHtml, then
- * either hands it to the OS (native Apple apps) or opens it in a hidden iframe
- * and triggers window.print(). The @media print CSS in buildNoteHtmlDocument
- * produces A4-friendly output either way.
- */
 export async function printNote(
   note: LocalNote,
   imageStore?: ImageStore | null,
@@ -74,10 +66,14 @@ export async function printNote(
   attachmentStore?: AttachmentStore | null,
   titleOnly = false,
   colorSettings?: NoteExportColorSettings,
+  confirmIncomplete?: (missing: MissingBlob[]) => Promise<boolean>,
+  includeTrackers = true,
 ): Promise<void> {
-  const { html, pageBg: resolvedBg, localSettings } = await prepareSingleNoteHtml(
-    note, imageStore, folders, attachmentStore, titleOnly, colorSettings,
+  const { html, missing, pageBg: resolvedBg, localSettings } = await prepareSingleNoteHtml(
+    note, imageStore, folders, attachmentStore, titleOnly, colorSettings, includeTrackers,
   );
+
+  if (missing.length && !(await confirmIncomplete?.(missing))) return;
 
   const jobName = note.title.trim() || 'Untitled';
   const pnSetting = readPageNumbers(localSettings.pageNumbers);

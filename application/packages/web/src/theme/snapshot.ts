@@ -54,7 +54,7 @@ import {
   NOTE_FONTS,
   reloadCustomFonts,
   reloadIconWeight,
-  TEXT_SIZES,
+  isTextSize,
 } from './deviceAxes';
 import type { ContentWidth, CopyFormat, CustomFonts, IconWeight, NoteFont, PasteFormat, TextSize } from './deviceAxes';
 import {
@@ -116,7 +116,7 @@ export function resetAppearance(): void {
     setPreviewedThemeSpace(null);
     localStorage.removeItem(THEME_SPACE_KEY);
     applyThemeDefaults();
-    applyStyleDefaults();
+    applyStyleDefaults('all');
     applySpellcheck(true);
     applyCopyFormat('markdown');
     applyPasteFormat('formatted');
@@ -144,29 +144,21 @@ export function resetThemeAxes(): void {
   emitThemeChange();
 }
 
-/** Every device axis outside the theme pair, for the sign-out wipe. The app
- *  size emits on its own store, which this function's callers do not reach. */
-function applyStyleDefaults(): void {
+function applyStyleDefaults(scope: 'editor' | 'all'): void {
   applyTextSize('md');
   for (const font of NOTE_FONTS) applyCustomFont(font, '');
   applyNoteFont('sans');
   applyContentWidth('default');
-  applyFavicons(true);
+  if (scope === 'all') applyFavicons(true);
   applyInvisibles(false);
-  applyAppZoom(DEFAULT_APP_ZOOM);
+  if (scope === 'all') applyAppZoom(DEFAULT_APP_ZOOM);
 }
 
 /** The Editor pane's "Reset to defaults", for the axes this device owns.
  *  Website icons and the app size live on other panes and reset there; the
  *  synced rows go back through the settings blob. */
 export function resetStyleAxes(): void {
-  try {
-    applyTextSize('md');
-    for (const font of NOTE_FONTS) applyCustomFont(font, '');
-    applyNoteFont('sans');
-    applyContentWidth('default');
-    applyInvisibles(false);
-  } catch { /* ignore */ }
+  try { applyStyleDefaults('editor'); } catch { /* ignore */ }
   emitThemeChange();
 }
 
@@ -278,8 +270,8 @@ export function applyThemeSettingsSnapshot(raw: unknown, allowProThemes: boolean
       applyIconWeight(o.iconWeight as IconWeight);
     }
     if (typeof o.themeIconsEnabled === 'boolean') applyThemeIconsEnabled(o.themeIconsEnabled);
-    if (typeof o.textSize === 'string' && (TEXT_SIZES as readonly string[]).includes(o.textSize)) {
-      applyTextSize(o.textSize as TextSize);
+    if (isTextSize(o.textSize)) {
+      applyTextSize(o.textSize);
     }
     if (o.customFonts && typeof o.customFonts === 'object' && !Array.isArray(o.customFonts)) {
       const cf = o.customFonts as Record<string, unknown>;

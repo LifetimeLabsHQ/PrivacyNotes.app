@@ -1,4 +1,15 @@
 {
+  "authenticator": {
+    "invalid": "請選擇所選驗證器應用程式的有效匯出檔。",
+    "protected": "這個檔案已加密。請匯出一份不含密碼的暫時副本，並妥善保管它。",
+    "text": "請選擇每行包含一個以時間為基礎設定連結的純文字匯出檔。",
+    "empty": "這個匯出檔中沒有以時間為基礎的驗證碼。",
+    "large": "請選擇大小不超過 16 MB、最多 10,000 筆項目與 10,000 個群組的檔案。",
+    "vault": "若要匯入密碼庫，請在「密碼」底下選擇 Bitwarden。這個匯入工具只接受 Bitwarden Authenticator 的本機驗證碼。",
+    "group": "找不到一個 Aegis 群組。它的驗證碼不會加上該群組的標籤。",
+    "steam_other": "已略過 {{count}} 個 Steam 驗證碼。請將它們保留在原本的應用程式中。",
+    "skipped_other": "已略過 {{count}} 個不支援、無法讀取或在垃圾桶中的項目。請檢查你原本的應用程式。"
+  },
   "shared": {
     "noteLinks_other": "已將 {{count}} 個內部連結轉換為筆記連結。",
     "checklists_other": "已將 {{count}} 個核取清單轉換為原生任務清單。",
@@ -44,7 +55,8 @@
     "parsed": "已解析 {{done}} 個，共 {{total}} 個...",
     "importedJournalEntries_other": "已將 {{count}} 則項目匯入為日誌紀錄，日期為各自撰寫的那一天。",
     "foundPhotos_other": "找到 {{count}} 張要匯入的照片。",
-    "backupUseRestore": "這是 PrivacyNotes 備份。請到「設定 > 備份 > 還原 > 完整備份（.zip）」還原，這樣你的筆記才會依 ID 比對，保險庫項目也會留在保險庫中。",
+    "backupUseRestore": "這是 PrivacyNotes 備份。請到「設定 > 備份與儲存空間 > 從備份還原 > 完整備份（.zip）」還原，這樣你的筆記才會依 ID 比對，保險庫項目也會留在保險庫中。",
+    "unsupportedCells_other": "已略過 {{count}} 個無法轉換的表格儲存格內容。",
     "partLeftOut": "{{file}} 超過匯入可處理的大小，因此有一部分被略過。"
   },
   "upnote": {
@@ -135,7 +147,7 @@
     "checklistFailed_other": "有 {{count}} 個核取清單使用我們無法辨識的格式，已匯入為純文字，因此沒有任何內容遺失。",
     "superFailed_other": "有 {{count}} 篇 Super 筆記無法讀取，已匯入為純文字，因此沒有任何內容遺失。",
     "sheetFailed_other": "有 {{count}} 個試算表無法讀取，已匯入為純文字，因此沒有任何內容遺失。",
-    "authFailed_other": "有 {{count}} 篇驗證器筆記無法讀取，已匯入為純文字，因此沒有任何內容遺失。",
+    "authEntriesSkipped_other": "已略過 {{count}} 篇驗證器筆記中無法讀取的項目。請檢查原始備份是否有遺漏項目。",
     "missingFiles_other": "有 {{count}} 個上傳的檔案不在備份中，因為 Standard Notes 的備份從不包含檔案內容。每篇筆記都會標出檔案原本的位置。請從 Standard Notes 下載這些檔案，再重新加入。",
     "emptyTags_other": "已略過 {{count}} 個沒有筆記的標籤。PrivacyNotes 的標籤只有在筆記套用時才會顯示。"
   },
@@ -233,11 +245,13 @@
     "importedSshKeys_other": "已將 {{count}} 個 SSH 金鑰匯入為保險庫項目。",
     "importedIdentities_other": "已將 {{count}} 筆身分匯入為保險庫項目。",
     "importedWifis_other": "已將 {{count}} 個 Wi-Fi 網路匯入為保險庫項目。",
+    "importedCustomItems_other": "已將 {{count}} 個自訂項目匯入為保險庫項目。",
     "keptLoginFields_other": "已將 {{count}} 個登入資訊的自訂欄位保留為自訂欄位。",
     "keptExtraUrls_other": "已保留登入資訊上的 {{count}} 個其他網站。",
     "preservedCustomFields_other": "已在筆記區段中保留 {{count}} 個自訂欄位。",
     "keptStarred_other": "已釘選 {{count}} 個最愛。",
     "markedPinProtected_other": "已將 {{count}} 個需重新提示的項目標記為受 PIN 碼保護。",
+    "skippedOrgFiles_other": "已略過 {{count}} 個可能屬於組織密碼庫的附件。若要取回個人檔案，請開啟原始 ZIP 並將它們加入正確的項目中。",
     "skippedOrg_other": "已略過 {{count}} 個組織密碼庫項目（只會匯入個人密碼庫項目）。"
   },
   "googleKeep": {
@@ -285,6 +299,8 @@
     "badDates_other": "有 {{count}} 則項目沒有可讀取的日期，已略過。",
     "skippedGoals_other": "有 {{count}} 個目標沒有匯入：PrivacyNotes 目前還沒有目標功能。",
     "skippedImportantDays_other": "有 {{count}} 個重要日子沒有匯入：如果想在這裡看到它們，請把它們加到你的日曆。",
+    "checkRecords": "請檢查 CSV 紀錄 {{records}}。它們的欄位與標頭不相符，因此部分欄位可能遺漏或位置錯誤。",
+    "factorOverflow": "你最多可追蹤 {{limit}} 個因素。多出的活動會列在日誌紀錄內文中。",
     "csvLimits": "CSV 沒有照片、語音備忘錄，也沒有心情分組，所以你自己命名或重新命名的心情會寫進項目內文，而不是心情追蹤項目。.daylio 備份會保留這一切。",
     "filledMoods_other": "已為 {{count}} 則項目填入心情追蹤項目。",
     "namedMoods_other": "已在 {{count}} 則項目的開頭寫上你自訂心情的名稱。",
@@ -322,6 +338,9 @@
     "fileTooLarge": "這個日曆檔案超過 64 MB。",
     "noIcs": "這個 .zip 裡沒有 .ics 檔案。請使用從 Google Calendar > Settings > Import & export > Export 取得的 .zip，或單一 .ics 檔案。",
     "tooManyEntries": "日曆檔案裡的項目超過 {{max}} 個。",
+    "tooManyProperties": "某個日曆項目包含超過 {{max}} 個欄位。",
+    "tooDeep": "日曆項目的巢狀層級超過 {{max}} 層。",
+    "fieldTooLarge": "某個日曆欄位超過 {{max}} MB。",
     "notCalendar": "這不是日曆檔案 - 預期為含有活動的 BEGIN:VCALENDAR。",
     "readingCalendar": "正在讀取日曆…",
     "readingEvents": "正在讀取活動…",
@@ -373,6 +392,7 @@
     "noCanvasRead": "這個 .zip 裡沒有任何可以讀取的 .canvas 檔案。"
   },
   "samsungNotes": {
+    "skippedWord_other": "已略過 {{count}} 份無法讀取的 Word 文件（{{names}}）。請重新匯出並分別匯入。",
     "invalidDocx": "無效的 .docx：缺少 word/document.xml",
     "parsingWordDocument": "正在解析 Word 文件…",
     "parsingWordDocuments_other": "正在解析 {{count}} 份 Word 文件…",
@@ -387,11 +407,15 @@
     "textLosesFormatting": "文字匯出會失去格式（粗體、斜體等）。若要匯入更完整的內容，請改匯出為 Word（.docx）。"
   },
   "privacynotes": {
+    "oversizeMedia": "{{name}} 超過這類備份項目的 {{limit}} 上限。沒有還原任何內容。請保留原始備份；如果是一般 ZIP，請單獨解壓縮該檔案。",
+    "checkingLargeFile": "正在檢查大型檔案… {{percent}}%",
+    "restoringLargeFile": "正在還原大型檔案… {{percent}}%",
     "readingBackup": "正在讀取備份...",
     "noManifest": "這看起來不像 PrivacyNotes 備份，找不到 manifest.json。如果這是一般的 Markdown zip，請改用「Markdown 檔案」匯入工具。",
     "unrecognizedFormat": "無法辨識的備份格式：「{{format}}」。預期為「privacynotes-backup」。",
     "parsingNotes": "正在解析筆記...",
     "noMarkdownFiles": "備份 zip 裡找不到 Markdown 檔案。",
+    "folderOverflow_other": "匯入已達到 {{limit}} 個資料夾的上限。有 {{count}} 篇筆記會放入最近已還原的資料夾或「未分類」中。",
     "manifestMismatch": "Manifest 寫著 {{manifestCount}} 篇筆記，但找到 {{foundCount}} 個 .md 檔案。",
     "restoringImages": "正在還原圖片... 第 {{done}} 張，共 {{total}} 張",
     "restoringFiles": "正在還原檔案... 第 {{done}} 個，共 {{total}} 個"
@@ -405,7 +429,7 @@
   "passwordCsv": {
     "emptyFile": "這個檔案是空的。請再匯出一次密碼並選擇 .csv 格式。",
     "readingColumns": "正在讀取欄…",
-    "noPasswordColumn": "這個 .csv 沒有密碼欄，所以不是密碼匯出檔。請從瀏覽器或密碼管理工具再以 .csv 匯出一次。",
+    "noPasswordColumn": "這個 .csv 沒有密碼欄，所以不是密碼匯出檔。請從瀏覽器或密碼管理器再以 .csv 匯出一次。",
     "convertingLogins": "正在轉換登入資訊…",
     "noLogins": "這個 .csv 有標題列，但下面沒有任何登入資訊。",
     "readAs": "已將檔案讀取為 {{source}} 密碼匯出檔。",
@@ -416,6 +440,15 @@
   },
   "lastpass": {
     "notLastPass": "這個檔案不是 LastPass 匯出檔。請在 LastPass 中選擇 Advanced options > Export > Export data for use anywhere。"
+  },
+  "twoFas": {
+    "invalid": "請選擇版本 4 格式的 2FAS Auth 備份（.2fas）。",
+    "encrypted": "這份 2FAS 備份受密碼保護。請匯出一份不含密碼的副本並妥善保管它。",
+    "tooLarge": "這份 2FAS 備份過大。上限為 16 MB、10,000 個權杖與 10,000 個群組。",
+    "empty": "這份 2FAS 備份不包含任何權杖。",
+    "skipped_other": "已略過 {{count}} 個無效或不支援的權杖。只支援匯入以時間為基礎的驗證碼（TOTP）。",
+    "missingGroup": "部分權杖沒有對應的群組名稱，因此匯入時未加上群組標籤。",
+    "layout": "保險庫不會保留 2FAS 的圖示、徽章或顯示順序。"
   },
   "onePassword": {
     "notOnePassword": "這個檔案不是 1Password 匯出檔。請在 1Password 應用程式中選擇 File > Export，選取你的帳號與 1PUX 格式。",
@@ -430,6 +463,17 @@
     "notEnpass": "這個檔案不是 Enpass 匯出檔。請在 Enpass 中選擇 File > Export，並選取 .json 格式。",
     "leftFiles_other": "有 {{count}} 個附加檔案沒有帶過來。請從 Enpass 儲存它們，再附加到這裡的項目。"
   },
+  "aliasVault": {
+    "invalid": "請選擇 AliasVault 未加密的保險庫匯出檔（.avux）或原始 CSV 匯出檔。如果是加密的 .avex 備份，請在 AliasVault 中重新匯出為 .avux 檔。",
+    "empty": "這份 AliasVault 匯出檔沒有可匯入的項目。",
+    "tooLarge": "從 AliasVault 匯入時，單次上限為 10,000 個項目和 16 MB 的文字。附件另有上限。",
+    "csv": "AliasVault 的 CSV 匯出檔不含密碼金鑰、檔案、標籤、自訂欄位、身分與 Wi-Fi 詳細資料，也不含自動填入的排除設定。每個項目只會匯出第一把 2FA 金鑰。若要匯入更完整的資料，請使用 .avux 匯出檔。",
+    "history": "只會匯入目前的值。如果你需要先前的密碼或欄位值，請保留 AliasVault。",
+    "codes": "額外或不支援的 2FA 金鑰會保留在隱藏欄位中。停止使用 AliasVault 前，請先核對驗證碼。",
+    "hidden": "在 AliasVault 中排除自動填入的網站會保留在隱藏欄位中。使用自動填入前，請先檢查這些項目。",
+    "review": "請檢查自訂項目和隱藏欄位，看看有哪些資料在 PrivacyNotes 中沒有對應的欄位。",
+    "otherSites": "有一個密碼金鑰與登入資訊分屬不同網站。使用這個密碼金鑰前，請先確認它所屬的網站。"
+  },
   "msecure": {
     "notMSecure": "這個檔案不是 mSecure 匯出檔。請在 mSecure 中選擇 Settings > Backups > Export records to CSV file。",
     "fieldDataOnly": "這個 mSecure 匯出檔沒有欄位名稱，因此無法分辨各個欄位。請關閉「Only export field data」後再匯出一次。"
@@ -440,9 +484,35 @@
   "protonPass": {
     "notProton": "這個檔案不是 Proton Pass 匯出檔。請在 Proton Pass 中選擇 Settings > Export，並選取 ZIP。",
     "encrypted": "這個 Proton Pass 匯出檔以 PGP 加密，因此無法讀取。請再匯出一次並選取 ZIP。",
+    "competingManifests": "這個 ZIP 檔含有多份 Proton Pass 匯出檔，無法安全讀取。請從 Proton Pass 重新匯出單一 ZIP 檔。",
+    "emptyExport": "這份 Proton Pass 匯出檔沒有可匯入的項目。",
+    "onlyTrash_other": "這份 Proton Pass 匯出檔只含垃圾桶中的 {{count}} 個項目，沒有使用中的項目可匯入。",
+    "onlyUnreadable_other": "已略過 {{count}} 個無法讀取的項目，沒有其他項目可匯入。",
+    "unnamedField": "欄位",
+    "unnamedSection": "區段",
+    "websiteRule": "網站規則",
+    "rawRecord": "匯入的紀錄",
     "leftTrash_other": "已略過垃圾桶中的 {{count}} 個項目。",
     "aliasAddress": "別名地址",
     "keptAliases_other": "已將 {{count}} 個 hide-my-email 別名連同地址保留為筆記。只要你的 Proton 帳號仍在使用，Proton 就會繼續轉寄寄到這些別名的郵件。",
+    "rebuiltFolders_other": "已重建 Proton Pass 中的 {{count}} 個資料夾。",
+    "flattenedSections_other": "已將 {{count}} 個自訂區段的名稱加在各欄位名稱前，保留原有的分組資訊。",
+    "emptySections_other": "已略過 {{count}} 個沒有欄位的空白區段。",
+    "invalidDates_other": "有 {{count}} 個日期欄位的日期無效，已保留為隱藏欄位並遮住內容。",
+    "extraTotp_other": "已將 {{count}} 把額外的 2FA 金鑰保留為隱藏欄位。這些金鑰只會儲存，不會即時產生輪替的驗證碼。",
+    "unknownFields_other": "已將 {{count}} 個無法辨識的欄位保留為隱藏欄位並遮住內容。",
+    "unsupportedFieldStructures_other": "已略過 {{count}} 個結構無法讀取的欄位。",
+    "wifiSecurityFallback_other": "匯出檔中有 {{count}} 個 Wi-Fi 網路的安全性類型無法辨識，預設會顯示為 WPA2。",
+    "restrictedUrlRules_other": "有 {{count}} 筆登入資訊的網站規則採用受限的比對模式，不能放寬比對範圍，因此已將規則保留為隱藏欄位並遮住內容。",
+    "malformedAutofillRules_other": "有 {{count}} 筆登入資訊的網站規則無法讀取。為避免放寬比對範圍，已保留並遮住這些網址。",
+    "notesAsCustom_other": "已將 {{count}} 筆含額外欄位的筆記或別名匯入為自訂項目，以保留欄位結構並遮住內容。",
+    "unknownTypeFallback_other": "已將 {{count}} 個類型不明的項目匯入為自訂項目，並遮住無法辨識的值。",
+    "skippedUnrecoverable_other": "已略過 {{count}} 個無法讀取或內容空白的項目。",
+    "folderFallbacks_other": "有 {{count}} 個資料夾路徑無法完整重建，已保留在最接近的安全資料夾或你選擇的目的地中。",
+    "unresolvedFiles_other": "已略過 {{count}} 個檔案參照，因為壓縮檔中的檔案遺失、重複或路徑不安全。",
+    "csvCustomLimited_other": "從 CSV 匯入的 {{count}} 個自訂項目不含欄位。若要一併匯入欄位，請從 Proton Pass 匯出 ZIP 檔。",
+    "csvSshLimited_other": "從 CSV 匯入的 {{count}} 把 SSH 金鑰缺少實際金鑰內容，已匯入為自訂項目。若要包含 SSH 金鑰，請從 Proton Pass 匯出 ZIP 檔。",
+    "csvMalformedJson_other": "CSV 中有 {{count}} 列卡片或身分資料的 JSON 無法讀取，已保留為自訂項目並遮住內容。",
     "wifiCsvLimited_other": "{{count}} 個 Wi-Fi 網路來自 Proton Pass 的 CSV 匯出，這種匯出不包含網路 SSID 和安全性類型。請在 Proton Pass 中改用 ZIP 匯出，把這些資訊也帶過來。"
   },
   "keepass": {
@@ -474,10 +544,11 @@
     "browserOnly_other": "有 {{count}} 個僅限瀏覽器的捷徑沒有匯入。它們是像「最常造訪」這類只能在瀏覽器內使用的項目。"
   },
   "zipEntry": {
-    "mediaTooLarge_other": "已略過 {{count}} 個大於 {{size}} 的檔案，這是所有方案能同步的最大檔案大小。",
+    "mediaTooLarge_other": "已略過 {{count}} 個大於 {{size}} 的檔案，這是壓縮檔匯入的單檔大小上限。",
     "entryTooLarge": "{{name}} 解壓縮後超過單次匯入能讀取的 {{limit}}。請從匯出檔中移除它，再試一次。",
     "entryTooLargeKnown": "{{name}} 解壓縮後為 {{size}}，超過單次匯入能讀取的 {{limit}}。請從匯出檔中移除它，再試一次。",
     "unreadable": "無法開啟這個檔案。它可能不完整或已損毀。請重新匯出，再選取新的檔案。",
+    "mediaBudget": "這次匯入中的圖片與檔案解壓縮後超過 {{limit}}。請分批匯入。",
     "importTooLarge": "這個檔案解壓縮後超過 {{limit}}，比任何真正的匯出檔都大。請重新匯出，再選取新的檔案。",
     "tooManyEntries": "這個 zip 列出超過 {{max}} 個檔案，比任何真正的匯出檔都多。請重新匯出，再選取新的檔案。"
   },
@@ -515,6 +586,7 @@
     "noObjects": "這個 Capacities 匯出檔中找不到任何含有文字的頁面或其他物件。",
     "typeFolders_other": "已將 {{count}} 個物件類型重建為資料夾。",
     "properties_other": "已將 {{count}} 個物件的屬性寫成清單，放在每篇筆記的開頭。",
+    "skippedMedia_other": "已略過 {{count}} 個圖片或檔案物件（{{names}}）。",
     "mediaObjects_other": "已將 {{count}} 張圖片與檔案保留在顯示它們的筆記中，不另外建立筆記。",
     "queries_other": "已略過 {{count}} 個查詢。查詢是 Capacities 中儲存的搜尋，本身沒有文字。",
     "collections_other": "已略過 {{count}} 個集合清單。其中的物件會一起帶過來，但不含集合。",
@@ -545,6 +617,10 @@
     "untitledList": "Microsoft To Do 清單",
     "untitledTask": "未命名任務",
     "dueValue": "到期：{{value}}",
+    "repeatFrom": "自 {{day}} 起",
+    "repeatThrough": "至 {{day}} 止",
+    "repeatCount_other": "共 {{count}} 次",
+    "finiteRepeats_other": "有 {{count}} 項任務設有重複次數上限。它們的排程已寫在任務文字中，這些任務不會自動重複。",
     "repeatsValue": "重複：{{value}}",
     "statusWaiting": "等待他人",
     "statusDeferred": "已延後",
@@ -619,6 +695,8 @@
     "googleCsvNoCoords_other": "有 {{count}} 列 Google Maps CSV 的連結中沒有座標；已連同 Google Maps 連結匯入為筆記。"
   },
   "spreadsheets": {
+    "tooMuchText": "展開後的試算表文字過大，無法匯入。請拆成較小的檔案再分別匯入。",
+    "tooManyCells": "這次匯入需要超過 {{max}} 個儲存格。請將試算表拆成較小的檔案再分別匯入。",
     "legacyXls": "不支援舊版 .xls 檔案。請在 Excel、Google Sheets 或 LibreOffice 中開啟該檔案，並另存為 .xlsx 或 .csv。",
     "encrypted": "這份試算表受密碼保護，無法讀取。請先移除密碼，或匯出為未加密的 .xlsx、.ods 或 .csv。",
     "unsupportedFile": "無法將該檔案讀取為試算表。請拖入 .xlsx、.ods、.csv、.tsv，或包含試算表的 .zip。",

@@ -58,7 +58,7 @@ Bifana 是葡萄牙的豬肉三明治。薄切豬肉用蒜頭、白酒和啤酒�
 
 ## 上桌
 
-<p style="text-align: center"><span style="font-family: ui-serif, Georgia, Cambria, serif">酥脆的麵包。法棍。軟餐包。三種都對。</span></p>
+<p style="text-align: center"><span style="font-family: ui-serif, Georgia, Cambria, serif">酥脆的麵包。長棍麵包。軟餐包。三種都對。</span></p>
 
 配飯可以。配義大利麵也可以。晚上十一點站著用碗跟叉子吃，一樣可以。
 

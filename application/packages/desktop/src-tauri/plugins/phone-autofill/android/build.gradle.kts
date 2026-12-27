@@ -13,6 +13,7 @@ android {
     namespace = "app.privacynotes.phoneautofill"
     compileSdk = 37
     compileSdkMinor = 1
+    sourceSets["main"].resources.srcDir("../../../ios-autofill/Core/Sources/PhoneAutofillCore/Resources")
 
     defaultConfig {
         minSdk = 24

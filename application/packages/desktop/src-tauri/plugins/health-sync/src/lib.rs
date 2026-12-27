@@ -138,18 +138,16 @@ impl<R: Runtime> HealthSync<R> {
 
     pub fn request_permissions(
         &self,
+        _webview: &tauri::Webview<R>,
         metrics: &[String],
         include_history: bool,
     ) -> Result<HealthStatus, String> {
-        self.0
-            .run_mobile_plugin::<HealthStatus>(
-                "requestHealthPermissions",
-                RequestPermissionsArgs {
-                    metrics,
-                    include_history,
-                },
-            )
-            .map_err(code_of)
+        let args = RequestPermissionsArgs { metrics, include_history };
+        #[cfg(target_os = "android")]
+        let result = self.0.run_mobile_plugin_with_webview(_webview, "requestHealthPermissions", args);
+        #[cfg(not(target_os = "android"))]
+        let result = self.0.run_mobile_plugin("requestHealthPermissions", args);
+        result.map_err(code_of)
     }
 
     pub fn read_days(

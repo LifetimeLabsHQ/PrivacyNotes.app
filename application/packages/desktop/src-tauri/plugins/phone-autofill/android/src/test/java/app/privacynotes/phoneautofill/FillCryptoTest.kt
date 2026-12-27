@@ -14,8 +14,12 @@ import java.nio.file.Files
 import java.security.GeneralSecurityException
 import java.security.InvalidKeyException
 import java.security.MessageDigest
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 class FillCryptoTest {
+
     private fun loadKat(): JSONObject {
         var dir = File(System.getProperty("user.dir") ?: ".").absoluteFile
         repeat(10) {
@@ -26,6 +30,14 @@ class FillCryptoTest {
             dir = dir.parentFile ?: return@repeat
         }
         throw IllegalStateException("could not locate tools/fixtures/phone-fill-kat.json from ${System.getProperty("user.dir")}")
+    }
+
+    @Test
+    fun longestListedSuffixDefinesTheTenant() {
+        val suffix = "blob.core.windows.net"
+        assertEquals(null, SiteMatcher.registrableDomain(suffix))
+        assertEquals("tenant.$suffix", SiteMatcher.registrableDomain("tenant.$suffix"))
+        assertEquals("tenant.$suffix", SiteMatcher.registrableDomain("auth.tenant.$suffix"))
     }
 
     @Test
@@ -85,6 +97,10 @@ class FillCryptoTest {
         assertArrayEquals(PnBase64.decode(appWrap.getString("expectedWrapKeyB64")), wrapKey)
         assertArrayEquals(fillKey, FillCrypto.openAppWrap(env, subkey, dApp))
 
+        assertThrows(IllegalArgumentException::class.java) {
+            FillCrypto.openAppWrap(env.copy(ct = PnBase64.encode(ByteArray(47))), subkey, dApp)
+        }
+
         // Tampered keyEpoch must fail AAD verification
         try {
             FillCrypto.openAppWrap(env.copy(keyEpoch = env.keyEpoch + 1), subkey, dApp)
@@ -102,6 +118,9 @@ class FillCryptoTest {
 
         val pinCase = wraps.getJSONObject("pin")
         val pinEnv = SecretWrapEnvelope.fromJson(pinCase.getJSONObject("envelope"))
+        assertThrows(IllegalArgumentException::class.java) {
+            FillCrypto.openSecretWrap(pinEnv.copy(ct = PnBase64.encode(ByteArray(49))), "sample", dSec)
+        }
         val pinWrapKey = FillCrypto.deriveFillSecretWrapKey(
             pinCase.getString("secret"),
             PnBase64.decode(pinEnv.pbkdf2Salt),
@@ -241,6 +260,68 @@ class FillCryptoTest {
     }
 
     @Test
+    fun editSequenceSurvivesReopeningAndClockRollback() {
+        val dir = Files.createTempDirectory("pn-fill-order").toFile()
+        try {
+            val store = FillStore(dir, InMemoryFillKeystore())
+            assertEquals(100L, store.nextEditSequence(100))
+            assertEquals(101L, store.nextEditSequence(100))
+            assertEquals(102L, FillStore(dir, InMemoryFillKeystore()).nextEditSequence(50))
+            val first = "99999999-9999-4999-8999-999999999999"
+            val last = "11111111-1111-4111-8111-111111111111"
+            store.writeOutboxItem(first, "loginedit", "first")
+            store.writeOutboxItem(last, "loginedit", "last")
+            assertTrue(File(store.outboxDir, "$first.json").setLastModified(10_000))
+            assertEquals(listOf(first, last), store.listOutbox().map { it.id })
+            assertEquals(first, store.listOutbox(1).single().id)
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun idleRequiresEveryProviderToFinishEvenAcrossClear() {
+        val dir = Files.createTempDirectory("pn-fill-sessions").toFile()
+        try {
+            val app = FillStore(dir, InMemoryFillKeystore())
+            val provider = FillStore(dir, InMemoryFillKeystore())
+            assertTrue(app.outboxWritersIdle())
+            provider.beginOutboxSession().use {
+                provider.beginOutboxSession().use {
+                    app.clear(keepOutbox = true)
+                    assertTrue(app.listOutbox().isEmpty())
+                    assertFalse(app.outboxWritersIdle())
+                }
+                assertFalse(app.outboxWritersIdle())
+                provider.writeOutboxItem("99999999-9999-4999-8999-999999999999", "loginedit", "late")
+            }
+            assertTrue(app.outboxWritersIdle())
+            assertEquals("loginedit", app.listOutbox().single().kind)
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun disableKeepsTheEditOnlyUntilAcknowledged() {
+        val dir = Files.createTempDirectory("pn-fill-disable").toFile()
+        try {
+            val store = FillStore(dir, InMemoryFillKeystore())
+            val id = "99999999-9999-4999-8999-999999999999"
+            store.writeOutboxItem(id, "loginedit", "queued")
+            val artifacts = listOf(store.copyFile, store.pendingFile, store.appWrapFile, store.secretWrapFile, store.bioWrapFile)
+            artifacts.forEach { it.writeBytes(byteArrayOf(1)) }
+            store.clear(keepOutbox = true)
+            assertFalse(artifacts.any { it.exists() })
+            assertEquals("queued", store.readOutbox(id)?.payload)
+            assertTrue(store.removeOutbox(id, clearPending = false))
+            assertTrue(store.listOutbox().isEmpty())
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
     fun outboxListReadRemoveEnforcesUuidCapAndSymlinkGuards() {
         val tempDir = Files.createTempDirectory("pn-android-outbox-test").toFile()
         try {
@@ -273,6 +354,223 @@ class FillCryptoTest {
             assertFalse(store.pendingFile.exists())
         } finally {
             tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun clearWaitsForAnotherStoresCounterWrite() {
+        val dir = Files.createTempDirectory("pn-store-queue").toFile()
+        val worker = Executors.newFixedThreadPool(2)
+        val sealing = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        try {
+            val keys = InMemoryFillKeystore()
+            val writer = FillStore(dir, object : FillKeystoreProtocol by keys {
+                override fun sealFailCount(count: Int, account: String): ByteArray {
+                    val bytes = keys.sealFailCount(count, account)
+                    sealing.countDown()
+                    check(release.await(5, TimeUnit.SECONDS))
+                    return bytes
+                }
+            })
+            val other = FillStore(dir, keys)
+            val write = worker.submit { writer.writeFailCount(0, "ab".repeat(32)) }
+            assertTrue(sealing.await(5, TimeUnit.SECONDS))
+            val started = CountDownLatch(1)
+            val cleared = CountDownLatch(1)
+            val clear = worker.submit {
+                started.countDown()
+                other.clear(keepOutbox = true)
+                cleared.countDown()
+            }
+            assertTrue(started.await(5, TimeUnit.SECONDS))
+            val interleaved = cleared.await(250, TimeUnit.MILLISECONDS)
+            release.countDown()
+            write.get(5, TimeUnit.SECONDS)
+            clear.get(5, TimeUnit.SECONDS)
+            assertFalse(interleaved)
+            assertFalse(other.counterFile.exists())
+        } finally {
+            release.countDown()
+            worker.shutdownNow()
+            worker.awaitTermination(5, TimeUnit.SECONDS)
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun failedAtomicReplaceKeepsTheDestination() {
+        val dir = Files.createTempDirectory("pn-atomic").toFile()
+        try {
+            val store = FillStore(dir, InMemoryFillKeystore())
+            val destination = File(dir, "occupied")
+            assertTrue(destination.mkdir())
+            assertTrue(runCatching { store.writeAtomic(destination, byteArrayOf(1)) }.isFailure)
+            assertTrue(destination.isDirectory)
+            assertFalse(dir.listFiles().orEmpty().any { it.name.startsWith(".tmp-") })
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun statusWaitsForTheStoreSnapshot() {
+        val queue = Executors.newSingleThreadExecutor()
+        val started = CountDownLatch(1)
+        val read = CountDownLatch(1)
+        try {
+            val worker = FillStore.storeWorker { job ->
+                queue.execute { started.countDown(); job.run() }
+            }
+            synchronized(FillStore.STORE_LOCK) {
+                worker.execute { read.countDown() }
+                assertTrue(started.await(5, TimeUnit.SECONDS))
+                assertFalse(read.await(250, TimeUnit.MILLISECONDS))
+            }
+            assertTrue(read.await(5, TimeUnit.SECONDS))
+        } finally {
+            queue.shutdownNow()
+        }
+    }
+
+    @Test
+    fun pickerCannotUpdateAnotherCopyEvenWithTheSameAccountAndTimestamp() {
+        val dir = Files.createTempDirectory("pn-replacement").toFile()
+        try {
+            val keys = InMemoryFillKeystore()
+            val app = FillStore(dir, keys)
+            val picker = FillStore(dir, keys)
+            val account = "ab".repeat(32)
+            val key = FillCrypto.randomBytes(32)
+            val entry = FillLoginEntry(item = "11111111-1111-4111-8111-111111111111", name = "Example",
+                username = "user", password = "sample", pinned = false, totp = "", urls = listOf("example.org"))
+            val existing = entry.copy(passkeys = listOf(FillSitePasskey(
+                v = 1, credentialId = "cred-1", rpId = "example.org", userHandle = "sample",
+                userName = "user", displayName = "Test", key = "k", prfSecret = "", created = "2026-11-29T00:00:00.000Z",
+            )))
+            val sites = setOf("example.org")
+            fun replace(items: List<FillLoginEntry>) {
+                keys.ensureDeviceHmacKey()
+                app.writeAtomic(app.copyFile, FillCrypto.sealFillCopy(FillCopyPayload(1, account, 1L, items), key))
+                app.writeMeta(FillMeta(v = 1, account = account, updatedAt = 1L))
+            }
+            for (clear in listOf(false, true)) {
+                replace(listOf(existing))
+                assertEquals(listOf(existing), picker.loadUnlockedLogins(key, account))
+                assertEquals(sites, AutofillRequestVault.knownPasskeyRpIds(account, 1L))
+                assertEquals(true, app.hasPasskeyForAnyRpId(account, 1L, sites))
+                if (clear) app.clear(keepOutbox = true)
+                replace(emptyList())
+                assertEquals(null, AutofillRequestVault.knownPasskeyRpIds(account, 1L))
+                assertEquals(null, app.hasPasskeyForAnyRpId(account, 1L, sites))
+                assertTrue(app.loadUnlockedLogins(key, account).isEmpty())
+                picker.upsertPendingLogin(entry, key, account)
+                picker.addPasskeyRpIdTag(account, "example.org")
+                assertFalse(app.pendingFile.exists())
+                assertEquals(false, app.hasPasskeyForAnyRpId(account, 1L, setOf("example.org")))
+                assertEquals(emptySet<String>(), AutofillRequestVault.knownPasskeyRpIds(account, 1L))
+                assertTrue(picker.loadUnlockedLogins(key, account).isEmpty())
+            }
+            picker.upsertPendingLogin(entry, key, account)
+            picker.addPasskeyRpIdTag(account, "example.org")
+            assertEquals(listOf(entry), app.loadUnlockedLogins(key, account))
+            assertEquals(true, app.hasPasskeyForAnyRpId(account, 1L, setOf("example.org")))
+        } finally {
+            AutofillRequestVault.clearAll()
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun latePendingWriteNeedsTheLiveAccountCopy() {
+        val dir = Files.createTempDirectory("pn-pending").toFile()
+        try {
+            val store = FillStore(dir, InMemoryFillKeystore())
+            val account = "ab".repeat(32)
+            val key = FillCrypto.randomBytes(32)
+            val entry = FillLoginEntry(item = "11111111-1111-4111-8111-111111111111", name = "Example",
+                username = "user", password = "sample", pinned = false, totp = "", urls = listOf("example.org"))
+            store.writeMeta(FillMeta(v = 1, account = account))
+            store.writeAtomic(store.copyFile, FillCrypto.sealFillCopy(FillCopyPayload(1, account, 1L, emptyList()), key))
+            store.loadUnlockedLogins(key, account)
+            store.upsertPendingLogin(entry, key, account)
+            assertEquals(listOf(entry), store.loadUnlockedLogins(key, account))
+            store.clear(keepOutbox = true)
+            store.upsertPendingLogin(entry, key, account)
+            assertFalse(store.pendingFile.exists())
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun inboxPublicUpdatesRequireAnOptional32ByteKey() {
+        assertTrue(FillStore.validInboxPublic(null))
+        assertTrue(FillStore.validInboxPublic(PnBase64.encode(ByteArray(32))))
+        assertFalse(FillStore.validInboxPublic(PnBase64.encode(ByteArray(31))))
+        assertFalse(FillStore.validInboxPublic("not base64!"))
+    }
+
+    @Test
+    fun unavailableBiometricsPreserveTheExistingBinding() {
+        val dir = Files.createTempDirectory("pn-rebind").toFile()
+        try {
+            val keys = InMemoryFillKeystore()
+            var deletions = 0
+            val store = FillStore(dir, object : FillKeystoreProtocol by keys {
+                override fun deleteAllBioKeys() {
+                    deletions++
+                    keys.deleteAllBioKeys()
+                }
+            })
+            val meta = FillMeta(account = "ab".repeat(32), biometricEnabled = true)
+            val key = ByteArray(32) { 7 }
+            val wrap = keys.createBioWrap(key).toJson().toString().toByteArray()
+            store.writeAtomic(store.appWrapFile, byteArrayOf(1))
+            store.writeAtomic(store.bioWrapFile, wrap)
+            store.writeMeta(meta)
+
+            assertFalse(store.rebindBiometric(meta, key, enabled = true) { false })
+            assertEquals(0, deletions)
+            assertArrayEquals(wrap, store.bioWrapFile.readBytes())
+            assertTrue(store.readMeta()!!.biometricEnabled)
+
+            assertTrue(store.rebindBiometric(meta, key, enabled = false) { error("No prompt on disable") })
+            assertEquals(1, deletions)
+            assertFalse(store.bioWrapFile.exists())
+            assertFalse(store.readMeta()!!.biometricEnabled)
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun suspensionRequiresTheMatchingAccountAndAppWrap() {
+        val dir = Files.createTempDirectory("pn-ownership").toFile()
+        try {
+            var cleared = 0
+            val store = FillStore(dir, InMemoryFillKeystore(), onCleared = { cleared++ })
+            val account = "ab".repeat(32)
+            val files = listOf(store.copyFile, store.pendingFile, store.secretWrapFile, store.bioWrapFile)
+            files.forEach { store.writeAtomic(it, byteArrayOf(1)) }
+            store.writeFailCount(4, account)
+            store.writeMeta(FillMeta(account = account))
+            store.suspendForPhraseChange(account)
+            store.writeAtomic(store.appWrapFile, byteArrayOf(2))
+            store.suspendForPhraseChange("cd".repeat(32))
+            assertTrue(store.metaFile.delete())
+            store.suspendForPhraseChange(account)
+            assertEquals(0, cleared)
+            assertTrue(files.all { it.isFile })
+            assertEquals(4, store.readFailCount(account))
+            assertFalse(store.metaFile.exists())
+            store.writeMeta(FillMeta(account = account))
+            store.suspendForPhraseChange(account)
+            assertEquals(1, cleared)
+            assertTrue(files.none { it.exists() })
+            assertTrue(store.appWrapFile.isFile && store.readMeta()!!.suspendedByPhraseChange)
+        } finally {
+            dir.deleteRecursively()
         }
     }
 
@@ -459,7 +757,9 @@ class FillCryptoTest {
             assertEquals(null, store.hasPasskeyForAnyRpId(account, 100L, setOf("github.com")))
             assertFalse(store.hasPasskeyRpIdTagsFor(account, 100L))
 
-            store.writePasskeyRpIdTags(account, 100L, items)
+            val key = FillCrypto.randomBytes(32)
+            store.writeAtomic(store.copyFile, FillCrypto.sealFillCopy(FillCopyPayload(1, account, 100L, items), key))
+            store.loadUnlockedLogins(key, account)
             assertTrue(store.passkeyRpIdsFile.isFile)
             assertTrue(store.hasPasskeyRpIdTagsFor(account, 100L))
             assertFalse(store.hasPasskeyRpIdTagsFor(account, 101L))

@@ -20,7 +20,7 @@ import { ensureLevel2 } from './mfaStep';
 import { passkeysReleased } from './passkeysRelease';
 import { sha256Hex } from './sha256Hex';
 import { isUuid } from './uuid';
-import { buf, keyFromPrf, prfOutput, prfResultsOf, signalUnknownCredential } from './webauthn';
+import { buf, isAllZero, keyFromPrf, prfOutput, prfResultsOf, signalUnknownCredential } from './webauthn';
 
 // ── Constants ─────────────────────────────────────────────────────────
 
@@ -153,12 +153,6 @@ export async function openSlotPhrase(ciphertext: string, nonce: string, output: 
   } catch {
     return null;
   }
-}
-
-function isAllZero(bytes: Uint8Array): boolean {
-  let acc = 0;
-  for (let i = 0; i < bytes.length; i++) acc |= bytes[i]!;
-  return acc === 0;
 }
 
 /**

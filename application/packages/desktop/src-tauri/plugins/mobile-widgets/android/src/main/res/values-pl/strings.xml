@@ -1,0 +1,29 @@
+<resources>
+    <string name="widget_capture_bar">Pasek dodawania</string>
+    <string name="widget_quick_pad">Panel skrótów</string>
+    <string name="widget_search">Szukaj lub dodaj...</string>
+    <string name="widget_note">Notatka</string>
+    <string name="widget_task">Zadanie</string>
+    <string name="widget_journal">Dziennik</string>
+    <string name="widget_voice">Głos</string>
+    <string name="widget_streak_mood">Seria i nastrój</string>
+    <string name="widget_streak_one">%1$d dzień</string>
+    <string name="widget_streak">%1$d dni</string>
+    <string name="widget_tasks">Zadania na dziś</string>
+    <string name="widget_no_tasks">Brak zadań na dzisiaj</string>
+    <string name="widget_pinned_note">Przypięta notatka</string>
+    <string name="widget_choose_note">Wybierz notatkę w Ustawienia &gt; To urządzenie &gt; System</string>
+    <string name="widget_sign_in">Zaloguj się do PrivacyNotes</string>
+    <string name="widget_enable">Włącz w Ustawienia &gt; To urządzenie &gt; System</string>
+    <string name="widget_locked">Sejf zablokowany</string>
+    <string name="widget_blind_drop">Zapis bez odblokowania</string>
+    <string name="widget_title">Tytuł (opcjonalnie)</string>
+    <string name="widget_text">Co chodzi ci po głowie?</string>
+    <string name="widget_drop">Zapisz</string>
+    <string name="widget_cancel">Anuluj</string>
+    <string name="widget_drop_sign_in">Zaloguj się do PrivacyNotes, aby korzystać z zapisu bez odblokowania.</string>
+    <string name="widget_full">Otwórz PrivacyNotes, aby zsynchronizować elementy w kolejce</string>
+    <string name="widget_title_limit">Skróć tytuł lub tekst i spróbuj ponownie.</string>
+    <string name="widget_text_limit">Skróć tytuł lub tekst i spróbuj ponownie.</string>
+    <string name="widget_failed">Nie udało się zapisać w PrivacyNotes</string>
+</resources>

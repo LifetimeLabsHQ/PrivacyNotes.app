@@ -11,18 +11,19 @@ import { useCopyToClipboard } from './clipboard';
 import { Badge, Button, ButtonRow, Callout, DeleteButton, FIELD_CLASS, FieldLabel, SETTINGS_BTN_PRIMARY, SETTINGS_HELP, Spinner, Switch } from './ui';
 import { ROW_TITLE, SectionEyebrow, SETTINGS_CARD, SETTINGS_CARD_ON, SETTINGS_CARD_REST, SETTINGS_GROUP, SettingsCardIcon } from './settingsUI';
 import { useAuth } from './auth';
-import { marketingHomeHref } from './siteLinks';
+import { downloadsHref } from './siteLinks';
 import { isTouchOnly } from './touchOnly';
 import { isDemoMode, DEMO_APP_URL, proUnlocked } from './demo';
+import { isServerWriteBlocked, isSyncPaused } from './syncPause';
 import { useUnsyncedLocalVault } from './localOnly';
 import { LocalOnlyNotice } from './LocalOnlyNotice';
-import { ExtensionCallError, loadExtensionState, removeExtension, type ExtensionRow } from './extensionApi';
+import { ExtensionCallError, isExtensionWriteHardBlocked, loadExtensionState, removeExtension, type ExtensionRow } from './extensionApi';
 import { installLinks, type InstallBrowser } from './extensionStores';
-import { hasUnpushedSettings, loadLocalSettings, syncUserSettings, updateLocalSettings } from './userSettings';
+import { hasUnpushedSettings, loadLocalSettings, setPendingSettingsTick, syncUserSettings, updateLocalSettings } from './userSettings';
 import { ensureNamedFolder } from './folders';
 import type { ExtensionKeys } from './extensionKeys';
 import type { DeviceRow } from './devices';
-import { DeviceRowLabel } from './SyncOptionsModal';
+import { DeviceRowLabel } from './syncOptions/DeviceRows';
 import { formatRelative } from './intlFormat';
 import { hasLiveSignIn, signInStamp, signedOutSince } from './liveSignIn';
 
@@ -39,7 +40,7 @@ export interface ExtensionAccess {
 /** Push the synced settings now; true once the server holds every local
  *  change, the extension's key entries included. */
 export async function pushSettingsNow(access: ExtensionAccess): Promise<boolean> {
-  if (isDemoMode()) return false;
+  if (isDemoMode() || isServerWriteBlocked()) return false;
   try {
     await syncUserSettings(access.supabase, access.pubkey, access.contentKey);
   } catch {
@@ -48,12 +49,40 @@ export async function pushSettingsNow(access: ExtensionAccess): Promise<boolean>
   return !hasUnpushedSettings();
 }
 
-/** After Remove: the connection's sender key goes from the synced settings,
+/** Before Remove, the connection's sender key goes from the synced settings,
  *  so a row signed with it is refused from now on. */
 export async function forgetSenderOf(access: ExtensionAccess | null, tokenId: string): Promise<void> {
-  if (!access) return;
+  const failed = new ExtensionCallError('remove_failed');
+  if (!access || isDemoMode() || isExtensionWriteHardBlocked()) throw failed;
+  const since = signInStamp();
+  const current = () => hasLiveSignIn() && !signedOutSince(since) && access.contentKey.some(Boolean) && !isExtensionWriteHardBlocked();
+  const sync = async () => {
+    if (!current()) throw failed;
+    const report = { readServer: false };
+    setPendingSettingsTick(null);
+    const saved = await syncUserSettings(access.supabase, access.pubkey, access.contentKey, report, since, current);
+    if (!current() || !report.readServer) throw failed;
+    return saved.extensionKeys;
+  };
   const { withoutSenderOf } = await import('./extensionKeyring');
+  if (isExtensionWriteHardBlocked()) throw failed;
+  if (isSyncPaused()) {
+    // No released writer creates signed pairings. Once enabled, another
+    // device may hold the only sender record (extensionPairing.test.ts).
+    const { PAIRING_CODE_SIGNED } = await import('./extensionPairing');
+    const local = access.readKeys();
+    if (!current() || PAIRING_CODE_SIGNED || withoutSenderOf(local, access.contentKey, tokenId) !== local) throw failed;
+    return;
+  }
+  const keys = await sync();
+  const removed = withoutSenderOf(keys, access.contentKey, tokenId);
+  if (removed === keys) return;
+  const names = Object.keys(keys).filter((k) => removed[k] !== keys[k]);
   access.saveKeys((k) => withoutSenderOf(k, access.contentKey, tokenId));
+  const local = access.readKeys();
+  if (!names.every((k) => local[k]?.v === null)) throw failed;
+  const saved = await sync();
+  if (!names.every((k) => saved[k]?.v === null)) throw failed;
 }
 
 const ERROR_KEY: Record<string, string> = {
@@ -134,7 +163,7 @@ export function PairingCodeBox({ code, label, busy, onNew }: { code: string; lab
         </Button>
         <Button
           icon={copied ? <Check weight="bold" aria-hidden="true" className="text-success" /> : <Copy aria-hidden="true" />}
-          onClick={() => copy(code, 'code')}
+          onClick={() => copy(code, 'code', { secret: true })}
         >
           {copied ? t('security:twoFactor.copied') : t('common:actions.copy')}
         </Button>
@@ -227,13 +256,10 @@ function ConnectSteps({ access, rows, reload, gated, onUpgrade }: {
  * not login edits, so it first takes the inbox into this Vault; if rows stay,
  * Remove anyway deletes the login edits too, so none arrive after the warning.
  */
-function ConnectedBrowsers({ rows, onRemoved, heading, help, icon = PuzzlePiece }: {
+function ConnectedBrowsers({ rows, access, onRemoved }: {
   rows: ExtensionRow[];
+  access: ExtensionAccess | null;
   onRemoved: (id: string) => void | Promise<void>;
-  /** Settings > Command line names its own list (agent-cli.md section 3.6). */
-  heading?: string;
-  help?: string;
-  icon?: typeof PuzzlePiece;
 }) {
   const { t } = useTranslation('settings');
   const { supabase, auth } = useAuth();
@@ -246,8 +272,8 @@ function ConnectedBrowsers({ rows, onRemoved, heading, help, icon = PuzzlePiece 
     setFailed(false);
     setHeld(null);
     try {
+      await forgetSenderOf(access, id);
       await removeExtension(supabase, pubkey, id, { dropEdits });
-      // A failed revoke of the sender shows as a failed Remove (code review 5).
       await onRemoved(id);
     } catch {
       setFailed(true);
@@ -257,17 +283,18 @@ function ConnectedBrowsers({ rows, onRemoved, heading, help, icon = PuzzlePiece 
    *  sign-in there is nothing to adopt with, so Remove goes ahead as before. */
   const adoptFirst = async (): Promise<boolean> => {
     if (auth.status !== 'authenticated') return true;
+    if (isServerWriteBlocked()) return true;
     const signedInAt = signInStamp();
     try {
       const ext = await import('./extensionSync');
       const { waiting } = await ext.adoptInboxNow({
-        store: ext.supabaseExtensionStore(supabase, auth.pubkey),
+        store: ext.supabaseExtensionStore(supabase, auth.pubkey, auth.phrase),
         pubkey: auth.pubkey,
         inboxSecret: ext.inboxSecretOf(auth.pubkey, auth.phrase),
         contentKey: auth.encryptionKey,
         readKeys: () => loadLocalSettings().extensionKeys,
         deviceId: auth.deviceId,
-        isCurrent: () => hasLiveSignIn() && !signedOutSince(signedInAt),
+        isCurrent: () => hasLiveSignIn() && !signedOutSince(signedInAt) && !isServerWriteBlocked(),
         agentFolder: () => {
           const { agentFolder, folders } = loadLocalSettings();
           return agentFolder && folders.some((f) => f.id === agentFolder) ? agentFolder : null;
@@ -294,6 +321,10 @@ function ConnectedBrowsers({ rows, onRemoved, heading, help, icon = PuzzlePiece 
   };
   const remove = async (id: string) => {
     setFailed(false);
+    if (isExtensionWriteHardBlocked()) {
+      setFailed(true);
+      return;
+    }
     setBusy(id);
     const adopted = await adoptFirst();
     setBusy(null);
@@ -302,12 +333,12 @@ function ConnectedBrowsers({ rows, onRemoved, heading, help, icon = PuzzlePiece 
   };
   return (
     <section className="space-y-2">
-      <SectionEyebrow icon={icon}>{heading ?? t('devices.extensionsHeading')}</SectionEyebrow>
-      <p className={SETTINGS_HELP}>{help ?? t('devices.extensionsNoSlot')}</p>
+      <SectionEyebrow icon={PuzzlePiece}>{t('devices.extensionsHeading')}</SectionEyebrow>
+      <p className={SETTINGS_HELP}>{t('devices.extensionsNoSlot')}</p>
       <ul className="space-y-2">
         {rows.map((r) => {
           const fresh = Date.now() - Date.parse(r.created_at) < NEW_MS;
-          const scopes = r.client === 'cli' ? '' : [r.clips && t('devices.extensionClips'), r.logins && t('notes:vaultFilter.logins')].filter(Boolean).join(', ');
+          const scopes = [r.clips && t('devices.extensionClips'), r.logins && t('notes:vaultFilter.logins')].filter(Boolean).join(', ');
           const row: DeviceRow = {
             device_id: r.id, device_name: r.label, platform: 'web', created_at: r.created_at,
             last_seen_at: r.last_used_at ?? r.created_at, revoked_at: null, device_group: null, app_version: r.version,
@@ -360,6 +391,7 @@ export function BrowserPane({ extensionKeys, isPro, onUpgrade, onOpenSync }: {
   const access: ExtensionAccess | null = isDemoMode() || auth.status !== 'authenticated' || localOnly
     ? null
     : { supabase, pubkey: auth.pubkey, phrase: auth.phrase, contentKey: auth.encryptionKey, ...extensionKeys };
+  const signedInAt = signInStamp();
   const pubkey = access?.pubkey ?? '';
   const [rows, setRows] = useState<ExtensionRow[]>([]);
   const load = useCallback(() => {
@@ -391,17 +423,17 @@ export function BrowserPane({ extensionKeys, isPro, onUpgrade, onOpenSync }: {
 
       <section className="space-y-3">
         <SectionEyebrow icon={DownloadSimple} setting="browser.install">{t('apps.stepInstall')}</SectionEyebrow>
-        {/* Three to a row on a wide pane (the three stores, then Chromium
-            browsers on the Chrome Web Store and Firefox-based browsers on
-            Firefox Add-ons); one column on a phone. */}
-        <div className="grid gap-1.5 @md:grid-cols-3">
+        {/* Three to a row on a wide pane, two on a medium pane, one on a phone
+            (the three stores, then Chromium browsers on the Chrome Web Store
+            and Firefox-based browsers on Firefox Add-ons). */}
+        <div className="grid gap-1.5 @md:grid-cols-2 @2xl:grid-cols-3">
           {installLinks().map(({ browser, icon, url, store }) => {
             const body = (
               <>
                 <SettingsCardIcon src={`/help/icons/${icon}.svg`} />
-                <span className="min-w-0">
-                  <span className="flex items-center gap-1.5 text-body font-medium">
-                    {browser}
+                <span className="min-w-0 flex-1">
+                  <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-body font-medium">
+                    <span>{browser}</span>
                     {browser === mine && <Badge tone="info">{t('apps.thisBrowser')}</Badge>}
                   </span>
                   <span className="block truncate text-small text-pn-soft">{url ? store : t('noteOptionsMenu.comingSoon')}</span>
@@ -433,17 +465,22 @@ export function BrowserPane({ extensionKeys, isPro, onUpgrade, onOpenSync }: {
         </a>
       )}
 
-      {rows.length > 0 && <ConnectedBrowsers rows={rows} onRemoved={async (id) => {
-        // The sender first: a failed clear keeps the row and its error, and a
-        // second Remove tries again (code review round 2).
-        await forgetSenderOf(access, id);
+      {rows.length > 0 && <ConnectedBrowsers rows={rows} access={access} onRemoved={async (id) => {
+        if (access && rows.some((row) => row.id === id && row.logins)) {
+          const ext = await import('./extensionSync');
+          await ext.rekeyAfterRemoval({
+            ...access, store: ext.supabaseExtensionStore(supabase, access.pubkey, access.phrase),
+            isCurrent: () => hasLiveSignIn() && !signedOutSince(signedInAt) && !isServerWriteBlocked(),
+            pushKeys: () => pushSettingsNow(access),
+          }, id);
+        }
         setRows((all) => all.filter((r) => r.id !== id));
       }} />}
       {rows.length > 0 && copyFull && <Callout tone="warning">{t('apps.loginsCopyFull')}</Callout>}
 
       <p className={SETTINGS_HELP}>
         {t('apps.otherApps')}{' '}
-        <a href={`${marketingHomeHref()}#downloads`} target="_blank" rel="noopener noreferrer" className="text-accent hover:underline">
+        <a href={downloadsHref()} target="_blank" rel="noopener noreferrer" className="text-accent hover:underline">
           {t('apps.desktopAll')}
         </a>
       </p>

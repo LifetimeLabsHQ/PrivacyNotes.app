@@ -67,11 +67,12 @@ export type ListPrefs = {
    */
   showTags: boolean;
   /**
-   * Whether a row carries the icon before its title (item icon, mood face,
-   * photo, site icon or type glyph). Off takes every one, so titles start at
-   * one edge. Default true.
+   * The Icon switch controls all icons before titles where offered. Notes
+   * and Journals always keep assigned icons. Default true.
    */
   showIcon: boolean;
+  /** Journals only, independent of the calendar's mood colors. */
+  showMood: boolean;
   /**
    * Whether a row carries its status icons (pinned, protected, read-only,
    * archived, file, picture and reminder counts). A warning (not backed up, on
@@ -95,12 +96,6 @@ export type ListPrefs = {
    * placeholder rows too. Default true.
    */
   showProtected: boolean;
-  /**
-   * Files pillar only: whether to show files that are embedded in
-   * content notes (true) or only standalone file-upload notes (false).
-   * Default true.
-   */
-  showAttachedNotes: boolean;
   /**
    * Bookmarks pillar only: mix in read-only rows derived from URLs found
    * inside note bodies. Computed locally, never stored. Off in Global, on
@@ -186,11 +181,11 @@ const DEFAULT_PREFS: ListPrefs = {
   showSize: true,
   showTags: true,
   showIcon: true,
+  showMood: false,
   showStatus: true,
   showDividers: false,
   showLocked: true,
   showProtected: true,
-  showAttachedNotes: true,
   showNoteLinks: false,
   showNoteTasks: true,
   showGroups: false,
@@ -266,11 +261,11 @@ function hydratePrefs(raw: unknown): ListPrefs {
   if (typeof obj.showSize === 'boolean') base.showSize = obj.showSize;
   if (typeof obj.showTags === 'boolean') base.showTags = obj.showTags;
   if (typeof obj.showIcon === 'boolean') base.showIcon = obj.showIcon;
+  if (typeof obj.showMood === 'boolean') base.showMood = obj.showMood;
   if (typeof obj.showStatus === 'boolean') base.showStatus = obj.showStatus;
   if (typeof obj.showDividers === 'boolean') base.showDividers = obj.showDividers;
   if (typeof obj.showLocked === 'boolean') base.showLocked = obj.showLocked;
   if (typeof obj.showProtected === 'boolean') base.showProtected = obj.showProtected;
-  if (typeof obj.showAttachedNotes === 'boolean') base.showAttachedNotes = obj.showAttachedNotes;
   if (typeof obj.showNoteLinks === 'boolean') base.showNoteLinks = obj.showNoteLinks;
   if (typeof obj.showNoteTasks === 'boolean') base.showNoteTasks = obj.showNoteTasks;
   if (typeof obj.showGroups === 'boolean') base.showGroups = obj.showGroups;

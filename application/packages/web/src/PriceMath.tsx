@@ -3,19 +3,10 @@ import type { CSSProperties } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { Check } from './icons';
 import { Brand } from './Brand';
-import { COMPARE_YEARS, PRO_PRICE, STACK_CHECKED, STACK_GROUPS } from './pricing';
+import { COMPARE_YEARS, PRO_PRICE, STACK_CHECKED, STACK_GROUP_LABELS, STACK_GROUPS } from './pricing';
 import { intlLocale } from './languages';
 import { formatInstant } from './intlFormat';
-
-/** A group's label: the app's own key where one says the same, else the comparison's. */
-const GROUP_LABEL: Record<string, string> = {
-  notes: 'shell:tagsRail.notes',
-  tasks: 'shell:tagsRail.tasks',
-  passwords: 'importExport:shell.tabVault',
-  journal: 'notes:newMenu.journal',
-  medication: 'common:ninja.features.medication.label',
-  calendar: 'shell:tagsRail.calendar',
-};
+import { RECEIPT_CSS } from './landing/fxCss';
 
 /** US dollars, as the prices are: whole dollars for a total, cents where the
  *  price has them, and always two decimals on the receipt. */
@@ -59,7 +50,7 @@ function useGlide(target: number, delay = 0, ms = 650): number {
  * heading, the two bars (COMPARE_YEARS of fees against the one-time Pro
  * price) and the saving. A hook: heading, picker and result sit apart.
  */
-export function usePriceMath(proPrice: number) {
+export function usePriceMath(proPrice: number, displayed: string, early: boolean) {
   const { t } = useTranslation('landing');
   // One app per group at most: the group's key to the ticked app's name.
   const [pick, setPick] = useState<Readonly<Record<string, string>>>(() =>
@@ -90,10 +81,10 @@ export function usePriceMath(proPrice: number) {
     });
   }
   return {
-    heading: proPrice < PRO_PRICE ? (
+    heading: early ? (
       <Trans
         i18nKey="landing:comparison.headingLiveEarly"
-        values={{ amount: usd(Math.round(yearly)), full: usd(PRO_PRICE), pro: usd(proPrice) }}
+        values={{ amount: usd(Math.round(yearly)), full: usd(PRO_PRICE), pro: displayed }}
         components={{
           cost: <span className="text-[var(--wl-cost)] tabular-nums" />,
           free: <span className="text-accent" />,
@@ -103,7 +94,7 @@ export function usePriceMath(proPrice: number) {
     ) : (
       <Trans
         i18nKey="landing:comparison.headingLive"
-        values={{ amount: usd(Math.round(yearly)), pro: usd(proPrice) }}
+        values={{ amount: usd(Math.round(yearly)), pro: displayed }}
         components={{ cost: <span className="text-[var(--wl-cost)] tabular-nums" />, free: <span className="text-accent" /> }}
       />
     ),
@@ -112,11 +103,11 @@ export function usePriceMath(proPrice: number) {
         <div className="font-mono font-semibold text-[var(--wl-sub)] uppercase tracking-[0.18em] text-meta">{t('comparison.pick')}</div>
         {/* One row per group, like a table: the label, then the group's
             apps on one line. On a phone the label sits above and the line
-            scrolls sideways, so nine groups stay short. */}
+            scrolls sideways to keep each group compact. */}
         <div className="mt-3 divide-y divide-[var(--wl-line)]">
           {STACK_GROUPS.map((g) => (
             <div key={g.key} className="flex flex-col gap-1.5 py-2 sm:flex-row sm:items-center sm:gap-4">
-              <div className="shrink-0 text-meta font-bold text-[var(--wl-muted)] sm:w-40">{t(GROUP_LABEL[g.key] ?? `comparison.group.${g.key}`)}</div>
+              <div className="shrink-0 text-meta font-bold text-[var(--wl-muted)] sm:w-40">{t(STACK_GROUP_LABELS[g.key] ?? `comparison.group.${g.key}`)}</div>
               <div className="-mx-6 flex gap-1.5 overflow-x-auto px-6 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 [&::-webkit-scrollbar]:hidden">
                 {g.apps.map((a) => {
                   const ticked = pick[g.key] === a.name;
@@ -142,9 +133,7 @@ export function usePriceMath(proPrice: number) {
     ),
     result: (
       <div className="flex flex-col justify-center gap-5 bg-[var(--wl-card)] p-6 sm:p-7">
-        {/* The bill as a paper receipt: a slip with a torn edge
-            (.pn-receipt in FX_CSS), every ticked app with its yearly price,
-            the total, and the line every subscription prints in small type. */}
+        <style>{RECEIPT_CSS}</style>
         <div
           className="pn-receipt-wrap mx-auto w-full max-w-sm -rotate-1"
           data-cancelled={struck || undefined}
@@ -192,7 +181,7 @@ export function usePriceMath(proPrice: number) {
           <span className="text-end font-bold tabular-nums text-[var(--wl-ink)]">{usd(Math.round(them))}</span>
           <span className="font-semibold text-[var(--wl-ink)]"><Trans i18nKey="landing:comparison.barUs" components={{ brand: <Brand /> }} /></span>
           <span className="rounded-md bg-[var(--wl-tint)]"><span className={`block bg-accent ${bar}`} style={{ width: `${top ? Math.max(3, (proPrice / top) * 100) : 0}%` }} /></span>
-          <span className="text-end font-bold tabular-nums text-[var(--wl-ink)]">{usd(proPrice)}</span>
+          <span className="text-end font-bold tabular-nums text-[var(--wl-ink)]">{usd(proPrice, true)}</span>
         </div>
         {them > proPrice && (
           <div className="rounded-xl bg-[var(--wl-tint-green)] px-4 py-3.5">

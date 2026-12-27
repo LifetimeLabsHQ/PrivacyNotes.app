@@ -19,7 +19,7 @@
     "pickColor": "Vybrat barvu textu",
     "table": "Tabulka",
     "quote": "Citace",
-    "callout": "Callout",
+    "callout": "Callouty a odznaky",
     "inlineCode": "Kód",
     "strikethrough": "Přeškrtnuté",
     "codeBlock": "Blok kódu",
@@ -47,6 +47,8 @@
     "footnote": "Poznámka pod čarou",
     "spoiler": "Spoiler",
     "copyBox": "Pole ke kopírování",
+    "formatPainter": "Kopírovat formát",
+    "formatPainterLocked": "Kopírovat formát (uzamčeno)",
     "customize": "Upravit panel nástrojů"
   },
   "align": {
@@ -72,10 +74,24 @@
   },
   "heading": {
     "normalText": "Normální text",
-    "level": "Nadpis {{level}}"
+    "level": "Nadpis {{level}}",
+    "size": "Velikost H{{level}}",
+    "sizeScope": "Všechny nadpisy H{{level}} v této poznámce"
+  },
+  "badge": {
+    "tab": "Odznaky",
+    "edit": "Upravit odznak",
+    "text": "Text odznaku",
+    "defaultIcon": "Výchozí ikona",
+    "remove": "Odstranit odznak",
+    "noIcon": "Bez ikony",
+    "select": "Umísti kurzor do textu nebo vyber text s jednotným formátováním."
   },
   "callout": {
+    "label": "Callout",
+    "tab": "Callouty",
     "pickerLabel": "Vložit callout",
+    "customIcon": "Vlastní ikona",
     "remove": "Odstranit callout",
     "collapse": "Sbalit callout",
     "expand": "Rozbalit callout",
@@ -145,7 +161,7 @@
     "addRowBelow": "Přidat řádek pod",
     "addColumnLeft": "Přidat sloupec vlevo",
     "addColumnRight": "Přidat sloupec vpravo",
-    "toggleHeaderRow": "Zapnout nebo vypnout řádek záhlaví",
+    "toggleHeaderRow": "Přepnout řádek záhlaví",
     "equalColumnWidths": "Vyrovnat šířku sloupců",
     "cellColor": "Barva buňky",
     "sortAscending": "Seřadit od A do Z",
@@ -198,6 +214,46 @@
     "replacedCount_few": "{{count}} nahrazeny",
     "replacedCount_many": "{{count}} nahrazeno",
     "replacedCount_other": "{{count}} nahrazeno"
+  },
+  "vim": {
+    "settings": {
+      "title": "Klávesy Vim v zobrazení Markdown",
+      "configTitle": "Konfigurace Vim (vimrc)",
+      "tabIntro": "Modální úpravy přímo z klávesnice: pohybuj se, vybírej, upravuj a spouštěj příkazy bez dotyku myši. S Vimem teprve začínáš? Stiskni <kbd>i</kbd> pro psaní, <kbd>Esc</kbd> pro pohyb.",
+      "toggleFrom": "Přepnout přes:",
+      "doorNoteMenu": "... Nabídka poznámky",
+      "doorFooter": "Zápatí Markdownu",
+      "doorNinja": "Ninja ({{key}})",
+      "useExample": "Použít ukázku",
+      "proTeaser": "Režim Vim a vlastní vimrc jsou součástí Pro.",
+      "help": "Zrušení mapování vestavěné klávesy ji vypne.",
+      "browserKeys": "Prohlížeče si nechávají <kbd>Ctrl+W</kbd>, <kbd>Ctrl+N</kbd> a <kbd>Ctrl+T</kbd>.",
+      "vimrc": "vimrc",
+      "line": "Řádek {{line}}: {{message}}",
+      "more": "Tab píše čtyři mezery (pro tabulátory použij set noexpandtab). :normal neumí číst schránku. xmap funguje jako vmap: režim výběru neexistuje. compatible, syntax a filetype nic nedělají.",
+      "refBasics": "Základy (začni tady)",
+      "refPower": "Pokročilé zkratky",
+      "ref": {
+        "insert": "Psaní textu (režim Insert)",
+        "normal": "Zpět do režimu Normal",
+        "move": "Pohyb kurzorem",
+        "deleteUndo": "Smazat řádek / Zpět / Znovu",
+        "saveClose": "Uložit poznámku / Zavřít poznámku",
+        "textObjects": "Změnit slovo / smazat v uvozovkách",
+        "visual": "Vizuální / řádkový / blokový výběr",
+        "macros": "Nahrát a přehrát makro",
+        "searchReplace": "Hledat / Nahradit vše",
+        "markdown": "Skok na nadpisy / Přeformátovat řádky",
+        "formatted": "Přepnout do formátovaného zobrazení"
+      }
+    },
+    "door": {
+      "label": "Vim",
+      "on": "ZAP",
+      "toggleOn": "Zapnout klávesy Vim",
+      "toggleOff": "Vypnout klávesy Vim",
+      "ninjaDetail": "Modální úpravy a vimrc v zobrazení Markdown"
+    }
   },
   "outline": {
     "show": "Zobrazit osnovu",
@@ -271,11 +327,11 @@
     "selectedCharacters_other": "{{selected}} z {{formatted}} znaků",
     "selectedLines_other": "{{selected}} z {{formatted}} řádků",
     "selectedLines_one": "{{selected}} z {{formatted}} řádku",
-    "selectedLines_few": "{{selected}} z {{formatted}} řádků",
+    "selectedLines_few": "{{selected}} ze {{formatted}} řádků",
     "selectedCharacters_one": "{{selected}} z {{formatted}} znaku",
-    "selectedCharacters_few": "{{selected}} z {{formatted}} znaků",
+    "selectedCharacters_few": "{{selected}} ze {{formatted}} znaků",
     "selectedWords_one": "{{selected}} z {{formatted}} slova",
-    "selectedWords_few": "{{selected}} z {{formatted}} slov",
+    "selectedWords_few": "{{selected}} ze {{formatted}} slov",
     "tasksChecked_one": "Zaškrtnuto {{done}} z {{formatted}}",
     "tasksChecked_few": "Zaškrtnuto {{done}} z {{formatted}}",
     "tasksChecked_many": "Zaškrtnuto {{done}} z {{formatted}}",
@@ -311,6 +367,9 @@
     "filter": "Filtrovat podle značky"
   },
   "codeBlock": {
+    "diagramAlt": "Diagram Mermaid",
+    "diagramFailed": "Náhled diagramu nejde zobrazit. Zkontroluj syntaxi nebo zkus menší vývojový, sekvenční či ER diagram.",
+    "diagramUnavailable": "Náhled Mermaid se nepodařilo načíst. Zkontroluj připojení a zkus to znovu.",
     "copyFailed": "Nepovedlo se",
     "wrap": "Zalamovat dlouhé řádky",
     "showAll_one": "Zobrazit {{count}} řádek",
@@ -362,12 +421,13 @@
     "notFound": "Poznámka nenalezena"
   },
   "footnote": {
-    "placeholder": "Text poznámky",
+    "placeholder": "Text poznámky pod čarou",
     "back": "Zpět do textu",
     "unused": "Nepoužitá v textu",
-    "remove": "Odstranit poznámku",
-    "missing": "Poznámka nemá text. Klikni a přidej ho.",
-    "ariaRef": "Poznámka {{n}}",
+    "remove": "Odstranit poznámku pod čarou",
+    "pasteTooLarge": "Text poznámky pod čarou je na vložení příliš dlouhý. Zkopíruj menší výběr a zkus to znovu.",
+    "missing": "Poznámka pod čarou nemá text. Klikni a přidej ho.",
+    "ariaRef": "Poznámka pod čarou {{n}}",
     "ariaSection": "Poznámky pod čarou"
   },
   "formatBar": {

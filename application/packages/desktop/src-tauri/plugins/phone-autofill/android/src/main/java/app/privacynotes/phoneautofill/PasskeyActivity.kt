@@ -28,7 +28,6 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.annotation.RequiresApi
-import androidx.appcompat.app.AppCompatActivity
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
@@ -66,19 +65,31 @@ import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.Executors
 
+internal fun loginTileTitle(
+    entry: FillLoginEntry, fallbackLabel: String, hostHint: String?, isMatchedSite: Boolean, appTitle: String,
+): String = entry.name.ifBlank {
+    hostHint ?: entry.urls.firstNotNullOfOrNull(SiteMatcher::matchableHost)
+        ?: entry.urls.firstOrNull() ?: if (isMatchedSite) fallbackLabel else appTitle
+}
+
+internal fun loginDisplayLabel(entry: FillLoginEntry, fallbackLabel: String, targetWebHost: String?): String {
+    val host = SiteMatcher.nonExactSavedHost(entry, targetWebHost)
+    val title = entry.name.ifBlank { host ?: fallbackLabel }
+    if (host == null || host.equals(title, ignoreCase = true) || host.equals(entry.username, ignoreCase = true)) return title
+    return "$host - $title"
+}
+
 /** Security invariants: browser origins come ONLY from `CallingAppInfo.getOrigin` with the privileged allowlist;
  * a native caller's `android:apk-key-hash:` comes from its single signer (no PackageManager race) and is ALWAYS
  * refused `extensions.prf`, so no app can pose as a site or read its PRF secret. A given `clientDataHash`
  * is signed as `authData || clientDataHash`, never hashed twice.
  */
 @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
-class PasskeyActivity : AppCompatActivity() {
-    companion object {
-        const val EXTRA_FORCE_PASSWORD_PICKER = "pn_cm_force_password_picker"
-    }
-
+class PasskeyActivity : AutofillActivity() {
+    private var forcePasswordPicker = false
     private val worker = Executors.newSingleThreadExecutor()
     private lateinit var store: FillStore
+    private lateinit var outboxSession: java.io.Closeable
     private lateinit var cardContainer: LinearLayout
 
     private var meta: FillMeta? = null
@@ -86,15 +97,14 @@ class PasskeyActivity : AppCompatActivity() {
     private var getRequest: ProviderGetCredentialRequest? = null
     private var createRequest: ProviderCreateCredentialRequest? = null
     private var activeFillKey: ByteArray? = null
+    private var hasUnlockedUi: Boolean = false
     private var busy: Boolean = false
+    private var biometricInFlight: Boolean = false
     private var autoBioAttempted: Boolean = false
     private var pinFallbackInput: EditText? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        window.setFlags(
-            WindowManager.LayoutParams.FLAG_SECURE,
-            WindowManager.LayoutParams.FLAG_SECURE,
-        )
+        applyAutofillFlagSecure(this)
         super.onCreate(savedInstanceState)
 
         onBackPressedDispatcher.addCallback(
@@ -106,7 +116,9 @@ class PasskeyActivity : AppCompatActivity() {
             },
         )
 
+        forcePasswordPicker = PasswordPickerAction.open(intent)
         store = FillStore.forApp(this)
+        outboxSession = store.beginOutboxSession()
         meta = store.readMeta()
         beginGetRequest = PendingIntentHandler.retrieveBeginGetCredentialRequest(intent)
         getRequest = PendingIntentHandler.retrieveProviderGetCredentialRequest(intent)
@@ -132,10 +144,27 @@ class PasskeyActivity : AppCompatActivity() {
         renderInitialState()
     }
 
+    override fun onStop() {
+        super.onStop()
+        if (shouldTearDownOnStop(isChangingConfigurations, hasUnlockedUi, activeFillKey != null, biometricInFlight)) {
+            hasUnlockedUi = false
+            pinFallbackInput?.text?.clear()
+            pinFallbackInput = null
+            if (::cardContainer.isInitialized) cardContainer.removeAllViews()
+            clearActiveFillKey()
+            if (!isFinishing) finishCancelled()
+        }
+    }
+
     override fun onDestroy() {
         super.onDestroy()
+        hasUnlockedUi = false
+        pinFallbackInput?.text?.clear()
+        pinFallbackInput = null
+        if (::cardContainer.isInitialized) cardContainer.removeAllViews()
         clearActiveFillKey()
         worker.shutdownNow()
+        outboxSession.close()
     }
 
     private fun clearActiveFillKey() {
@@ -296,17 +325,11 @@ class PasskeyActivity : AppCompatActivity() {
             ContextCompat.getMainExecutor(this),
             object : BiometricPrompt.AuthenticationCallback() {
                 override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                    biometricInFlight = false
                     val unlockedCipher = result.cryptoObject?.cipher
                     if (unlockedCipher == null) {
                         cardContainer.visibility = View.VISIBLE
-                        renderUnlockForm(
-                            account = account,
-                            isPasscode = isPasscode,
-                            hasSecretWrap = hasSecretWrap,
-                            hasBio = false,
-                            remainingTries = null,
-                            focusInput = hasSecretWrap,
-                        )
+                        renderUnlockForm(account, isPasscode, hasSecretWrap, hasBio = false, remainingTries = null, focusInput = hasSecretWrap)
                         return
                     }
                     busy = true
@@ -331,14 +354,7 @@ class PasskeyActivity : AppCompatActivity() {
                             runOnUiThread {
                                 busy = false
                                 cardContainer.visibility = View.VISIBLE
-                                renderUnlockForm(
-                                    account = account,
-                                    isPasscode = isPasscode,
-                                    hasSecretWrap = hasSecretWrap,
-                                    hasBio = false,
-                                    remainingTries = null,
-                                    focusInput = hasSecretWrap,
-                                )
+                                renderUnlockForm(account, isPasscode, hasSecretWrap, hasBio = false, remainingTries = null, focusInput = hasSecretWrap)
                             }
                         } finally {
                             FillCrypto.zeroize(fillKey)
@@ -347,6 +363,7 @@ class PasskeyActivity : AppCompatActivity() {
                 }
 
                 override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                    biometricInFlight = false
                     if (!hasSecretWrap) {
                         finishCancelled()
                         return
@@ -367,7 +384,13 @@ class PasskeyActivity : AppCompatActivity() {
             .setNegativeButtonText(negativeText)
             .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
             .build()
-        prompt.authenticate(info, BiometricPrompt.CryptoObject(cipher))
+        biometricInFlight = true
+        try {
+            prompt.authenticate(info, BiometricPrompt.CryptoObject(cipher))
+        } catch (e: Exception) {
+            biometricInFlight = false
+            throw e
+        }
     }
 
     private fun submitSecret(account: String, secret: String, isPasscode: Boolean, hasBio: Boolean) {
@@ -375,9 +398,18 @@ class PasskeyActivity : AppCompatActivity() {
         if (!isPasscode && secret.length != 4) return
         busy = true
         worker.execute {
-            var fillKey: ByteArray? = null
-            try {
-                fillKey = store.unlockWithSecret(secret, account)
+            runSecretUnlock(store, secret, account,
+                onRetry = { remaining ->
+                    busy = false
+                    val hasSecret = remaining != null || store.secretWrapFile.isFile
+                    renderUnlockForm(account, isPasscode, hasSecret, hasBio, remaining)
+                },
+                onLockout = {
+                    busy = false
+                    meta = store.readMeta()
+                    renderNotice(getString(R.string.pn_af_locked_out_title), getString(R.string.pn_af_locked_out_body), danger = true)
+                },
+            ) { fillKey ->
                 val items = store.loadUnlockedLogins(fillKey, account)
                 val keyCopy = if (createRequest != null || getRequest != null) fillKey.copyOf() else null
                 runOnUiThread {
@@ -391,28 +423,6 @@ class PasskeyActivity : AppCompatActivity() {
                     activeFillKey = keyCopy
                     handleUnlocked(account, items)
                 }
-            } catch (e: WrongSecretException) {
-                runOnUiThread {
-                    busy = false
-                    renderUnlockForm(account, isPasscode, hasSecretWrap = true, hasBio = hasBio, remainingTries = e.remaining)
-                }
-            } catch (_: LockedOutException) {
-                runOnUiThread {
-                    busy = false
-                    meta = store.readMeta()
-                    renderNotice(
-                        getString(R.string.pn_af_locked_out_title),
-                        getString(R.string.pn_af_locked_out_body),
-                        danger = true,
-                    )
-                }
-            } catch (_: Exception) {
-                runOnUiThread {
-                    busy = false
-                    renderUnlockForm(account, isPasscode, hasSecretWrap = store.secretWrapFile.isFile, hasBio = hasBio, remainingTries = null)
-                }
-            } finally {
-                FillCrypto.zeroize(fillKey)
             }
         }
     }
@@ -420,6 +430,7 @@ class PasskeyActivity : AppCompatActivity() {
     // MARK: - Unlocked Routing
 
     private fun handleUnlocked(account: String, items: List<FillLoginEntry>) {
+        hasUnlockedUi = true
         beginGetRequest?.let { req ->
             handleBeginGetCredential(req, items)
             return
@@ -472,25 +483,8 @@ class PasskeyActivity : AppCompatActivity() {
                         val host = caller.host
                         if (host == null || !CredManVerifier.rpIdMatchesBrowserHost(rpId, host)) continue
                     }
-                    val allowIds = CredManVerifier.parseAllowCredentialIds(reqJson)
-                    for (entry in items) {
-                        if (caller.isNativeApk) {
-                            val bound = CredManVerifier.loginMatchesNativeApk(
-                                entry = entry,
-                                callingPackage = callingPkg,
-                                apkKeyHash = caller.apkKeyHash!!,
-                                certSha256Hex = caller.certSha256Hex!!,
-                            )
-                            if (!bound) continue
-                        } else if (CredManVerifier.isAppBoundLogin(entry)) {
-                            // A passkey an Android app made is that app's alone (D10).
-                            continue
-                        }
-                        for (pk in entry.passkeys) {
-                            if (pk.rpId.lowercase(Locale.US) != rpId) continue
-                            if (allowIds.isNotEmpty() && !allowIds.contains(pk.credentialId)) continue
-                            pendingPasskeyEntries.add(Triple(option, entry, pk))
-                        }
+                    forEachMatchingPasskey(items, caller, callingPkg, rpId, reqJson) { entry, pk ->
+                        pendingPasskeyEntries.add(Triple(option, entry, pk))
                     }
                 }
                 is BeginGetPasswordOption -> {
@@ -614,7 +608,7 @@ class PasskeyActivity : AppCompatActivity() {
                     pendingIntent = pi,
                     beginGetPasswordOption = option,
                 )
-                    .setDisplayName(entry.name.ifBlank { caller.host ?: callingPkg })
+                    .setDisplayName(loginDisplayLabel(entry, caller.host ?: callingPkg, if (caller.isNativeApk) null else caller.host))
                     .setIcon(passwordIcon)
                     .setAutoSelectAllowed(allowAutoSelect)
                     .build()
@@ -622,10 +616,7 @@ class PasskeyActivity : AppCompatActivity() {
         }
 
         val actions = if (hasPasswordOption) {
-            val pickerIntent = Intent(this, PasskeyActivity::class.java).apply {
-                putExtra(PnCredentialProviderService.EXTRA_MODE, PnCredentialProviderService.MODE_GET)
-                putExtra(EXTRA_FORCE_PASSWORD_PICKER, true)
-            }
+            val pickerIntent = PasswordPickerAction.create(this, batchId)
             val pickerPi = PendingIntent.getActivity(
                 this,
                 AutofillRequestVault.nextRequestCode(),
@@ -682,13 +673,42 @@ class PasskeyActivity : AppCompatActivity() {
                     finishGetError(GetCredentialUnknownException("Native caller may not supply clientDataHash"))
                     return true
                 }
-                val challengeStr = reqJson.optString("challenge", "").trim()
-                completePasskeyAssertion(payload.passkey, reqJson, pkOption.clientDataHash, caller, challengeStr)
+                completePasskeyAssertion(payload.passkey, reqJson, pkOption.clientDataHash, caller)
                 true
             }
             is CredManSelectionPayload.Password -> {
                 completePasswordFields(payload.username, payload.password, payload.totp)
                 true
+            }
+        }
+    }
+
+    private fun forEachMatchingPasskey(
+        items: List<FillLoginEntry>,
+        caller: VerifiedCallerOrigin,
+        callingPackage: String,
+        rpId: String,
+        reqJson: JSONObject,
+        accept: (FillLoginEntry, FillSitePasskey) -> Unit,
+    ) {
+        val allowIds = CredManVerifier.parseAllowCredentialIds(reqJson)
+        for (entry in items) {
+            if (caller.isNativeApk) {
+                val bound = CredManVerifier.loginMatchesNativeApk(
+                    entry = entry,
+                    callingPackage = callingPackage,
+                    apkKeyHash = caller.apkKeyHash!!,
+                    certSha256Hex = caller.certSha256Hex!!,
+                )
+                if (!bound) continue
+            } else if (CredManVerifier.isAppBoundLogin(entry)) {
+                // A passkey an Android app made is that app's alone (D10).
+                continue
+            }
+            for (pk in entry.passkeys) {
+                if (pk.rpId.lowercase(Locale.US) != rpId) continue
+                if (allowIds.isNotEmpty() && !allowIds.contains(pk.credentialId)) continue
+                accept(entry, pk)
             }
         }
     }
@@ -700,7 +720,6 @@ class PasskeyActivity : AppCompatActivity() {
             return
         }
 
-        val forcePasswordPicker = intent.getBooleanExtra(EXTRA_FORCE_PASSWORD_PICKER, false)
         val pkOption = req.credentialOptions.filterIsInstance<GetPublicKeyCredentialOption>().firstOrNull()
         val pwOption = req.credentialOptions.filterIsInstance<GetPasswordOption>().firstOrNull()
 
@@ -709,7 +728,6 @@ class PasskeyActivity : AppCompatActivity() {
             val rpId = reqJson?.optString("rpId", "")?.trim()?.lowercase(Locale.US)
                 ?.ifEmpty { caller.host.orEmpty() }
                 .orEmpty()
-            val challengeStr = reqJson?.optString("challenge", "")?.trim().orEmpty()
             debugLog(
                 "handleGet: pkg=${req.callingAppInfo.packageName} host=${caller.host ?: "native-apk"} rpId=${rpId.ifEmpty { "-" }}",
             )
@@ -729,30 +747,13 @@ class PasskeyActivity : AppCompatActivity() {
                 }
             }
 
-            val allowIds = CredManVerifier.parseAllowCredentialIds(reqJson)
             val candidates = mutableListOf<Pair<FillLoginEntry, FillSitePasskey>>()
-            for (entry in items) {
-                if (caller.isNativeApk) {
-                    val bound = CredManVerifier.loginMatchesNativeApk(
-                        entry = entry,
-                        callingPackage = req.callingAppInfo.packageName,
-                        apkKeyHash = caller.apkKeyHash!!,
-                        certSha256Hex = caller.certSha256Hex!!,
-                    )
-                    if (!bound) continue
-                } else if (CredManVerifier.isAppBoundLogin(entry)) {
-                    // A passkey an Android app made is that app's alone (D10).
-                    continue
-                }
-                for (pk in entry.passkeys) {
-                    if (pk.rpId.lowercase(Locale.US) != rpId) continue
-                    if (allowIds.isNotEmpty() && !allowIds.contains(pk.credentialId)) continue
-                    candidates.add(entry to pk)
-                }
+            forEachMatchingPasskey(items, caller, req.callingAppInfo.packageName, rpId, reqJson) { entry, pk ->
+                candidates.add(entry to pk)
             }
 
             if (candidates.size == 1 && pwOption == null) {
-                completePasskeyAssertion(candidates.first().second, reqJson, pkOption.clientDataHash, caller, challengeStr)
+                completePasskeyAssertion(candidates.first().second, reqJson, pkOption.clientDataHash, caller)
                 return
             }
             if (candidates.isNotEmpty()) {
@@ -760,7 +761,7 @@ class PasskeyActivity : AppCompatActivity() {
                     rpId = rpId,
                     candidates = candidates,
                     onSelect = { pk ->
-                        completePasskeyAssertion(pk, reqJson, pkOption.clientDataHash, caller, challengeStr)
+                        completePasskeyAssertion(pk, reqJson, pkOption.clientDataHash, caller)
                     },
                 )
                 return
@@ -810,7 +811,6 @@ class PasskeyActivity : AppCompatActivity() {
         reqJson: JSONObject,
         clientDataHash: ByteArray?,
         caller: VerifiedCallerOrigin,
-        challengeStr: String,
     ) {
         try {
             if (!CredManVerifier.canAcceptClientDataHash(caller, clientDataHash)) {
@@ -824,7 +824,7 @@ class PasskeyActivity : AppCompatActivity() {
                 isNativeApk = caller.isNativeApk,
             )
             val challengeBytes = if (clientDataHash == null) {
-                PnBase64.decodeUrl(challengeStr)
+                requireNotNull(CredManVerifier.challenge(reqJson)) { "Invalid challenge" }
             } else {
                 null
             }
@@ -864,7 +864,7 @@ class PasskeyActivity : AppCompatActivity() {
             return
         }
         if (totp.isNotBlank()) {
-            TotpGenerator.parse(totp)?.let { params ->
+            TotpGenerator.withParams(totp) { params ->
                 val code = TotpGenerator.generateCode(params, System.currentTimeMillis())
                 AutofillUiChrome.copySensitiveTotp(this, code)
             }
@@ -897,12 +897,11 @@ class PasskeyActivity : AppCompatActivity() {
             val userIdStr = userObj?.optString("id", "").orEmpty()
             val userName = userObj?.optString("name", "").orEmpty()
             val displayName = userObj?.optString("displayName", userName).orEmpty()
-            val challengeStr = reqJson?.optString("challenge", "").orEmpty()
 
             if (reqJson == null ||
                 !PasskeyAuthenticator.isValidRpId(rpId) ||
                 userIdStr.isEmpty() ||
-                (callingReq.clientDataHash == null && challengeStr.isEmpty())
+                (callingReq.clientDataHash == null && CredManVerifier.challenge(reqJson) == null)
             ) {
                 finishCreateError(CreateCredentialUnknownException("Invalid passkey creation request"))
                 return
@@ -958,7 +957,6 @@ class PasskeyActivity : AppCompatActivity() {
                         userIdStr = userIdStr,
                         userName = userName,
                         displayName = displayName,
-                        challengeStr = challengeStr,
                         clientDataHash = callingReq.clientDataHash,
                         reqJson = reqJson,
                         caller = caller,
@@ -1009,7 +1007,6 @@ class PasskeyActivity : AppCompatActivity() {
         userIdStr: String,
         userName: String,
         displayName: String,
-        challengeStr: String,
         clientDataHash: ByteArray?,
         reqJson: JSONObject,
         caller: VerifiedCallerOrigin,
@@ -1028,8 +1025,8 @@ class PasskeyActivity : AppCompatActivity() {
             }
             val inboxPublic = PnBase64.decode(inboxPubB64)
             val userHandle = PnBase64.decodeUrl(userIdStr)
-            val challengeBytes = if (clientDataHash == null && challengeStr.isNotEmpty()) {
-                PnBase64.decodeUrl(challengeStr)
+            val challengeBytes = if (clientDataHash == null) {
+                requireNotNull(CredManVerifier.challenge(reqJson)) { "Invalid challenge" }
             } else {
                 null
             }
@@ -1070,6 +1067,7 @@ class PasskeyActivity : AppCompatActivity() {
                 1000,
             )
             val baseUsername = PasskeyAuthenticator.clipUtf16(attachTarget?.username ?: userName, 1000)
+            val bindings = caller.appBindings(callingPackage)
 
             val editJson = JSONObject().apply {
                 put("v", 1)
@@ -1084,9 +1082,7 @@ class PasskeyActivity : AppCompatActivity() {
                         put("url", baseUrl)
                     }
                 )
-                if (caller.isNativeApk && !caller.apkKeyHash.isNullOrBlank()) {
-                    put("addExtraUrls", JSONArray().put(caller.apkKeyHash))
-                }
+                if (bindings.isNotEmpty()) put("addExtraUrls", JSONArray(bindings))
                 if (attachTarget != null) {
                     put("item", attachTarget.item)
                     // A new passkey leaves only sealed into the outbox. The app changes an existing login only with
@@ -1116,21 +1112,12 @@ class PasskeyActivity : AppCompatActivity() {
             store.writeOutboxItem(rowId, "loginedit", wire)
 
             val optimistic = if (targetLogin != null) {
-                val extraUrls = if (caller.isNativeApk && caller.apkKeyHash != null && !targetLogin.urls.contains(caller.apkKeyHash)) {
-                    targetLogin.urls + caller.apkKeyHash
-                } else {
-                    targetLogin.urls
-                }
                 targetLogin.copy(
-                    urls = extraUrls,
+                    urls = targetLogin.urls + bindings.filterNot { it in targetLogin.urls },
                     passkeys = targetLogin.passkeys + reg.passkey,
                 )
             } else {
-                val urls = if (!caller.isNativeApk) {
-                    listOf(caller.origin)
-                } else {
-                    listOfNotNull(caller.apkKeyHash)
-                }
+                val urls = if (caller.isNativeApk) bindings else listOf(caller.origin)
                 FillLoginEntry(
                     item = "pending:$rowId",
                     name = defaultName,
@@ -1145,7 +1132,6 @@ class PasskeyActivity : AppCompatActivity() {
             runCatching { store.upsertPendingLogin(optimistic, fillKey, account) }
             // The rpId index serves browser tabs, which never get an app's own passkey.
             if (!CredManVerifier.isAppBoundLogin(optimistic)) {
-                AutofillRequestVault.addKnownPasskeyRpId(account, rpId)
                 store.addPasskeyRpIdTag(account, rpId)
             }
             clearActiveFillKey()
@@ -1272,17 +1258,7 @@ class PasskeyActivity : AppCompatActivity() {
             )
             val input: EditText
             if (isPasscode) {
-                input = EditText(this).apply {
-                    importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
-                    background = ContextCompat.getDrawable(this@PasskeyActivity, R.drawable.pn_autofill_input_bg)
-                    setPadding(dp(14), dp(12), dp(14), dp(12))
-                    setTextColor(color(R.color.pn_af_text))
-                    setHintTextColor(color(R.color.pn_af_text_muted))
-                    hint = promptLabel
-                    isSingleLine = true
-                    inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-                    imeOptions = EditorInfo.IME_ACTION_GO
-                }
+                input = AutofillUiChrome.buildPasscode(this, promptLabel)
                 cardContainer.addView(input)
             } else {
                 val pinBoxes = AutofillUiChrome.buildPinBoxes(
@@ -1430,6 +1406,7 @@ class PasskeyActivity : AppCompatActivity() {
                     .filter { !matchIds.contains(it.item) }
             ).take(80)
 
+            val targetWebHost = if (!caller.isNativeApk) caller.host ?: caller.origin else null
             var hasSection = false
             if (filteredMatches.isNotEmpty()) {
                 list.addView(
@@ -1437,7 +1414,7 @@ class PasskeyActivity : AppCompatActivity() {
                 )
                 hasSection = true
                 for (entry in filteredMatches) {
-                    list.addView(credManPasswordRow(entry, targetLabel, isMatchedSite = true))
+                    list.addView(credManPasswordRow(entry, targetLabel, targetWebHost, isMatchedSite = true))
                 }
             }
             if (filteredAll.isNotEmpty()) {
@@ -1445,7 +1422,7 @@ class PasskeyActivity : AppCompatActivity() {
                     AutofillUiChrome.buildSectionHeader(this, getString(R.string.pn_af_all_logins), isFirst = !hasSection),
                 )
                 for (entry in filteredAll) {
-                    list.addView(credManPasswordRow(entry, targetLabel, isMatchedSite = false))
+                    list.addView(credManPasswordRow(entry, targetLabel, targetWebHost, isMatchedSite = false))
                 }
             }
             if (filteredMatches.isEmpty() && filteredAll.isEmpty()) {
@@ -1490,18 +1467,21 @@ class PasskeyActivity : AppCompatActivity() {
     private fun credManPasswordRow(
         entry: FillLoginEntry,
         fallbackLabel: String,
+        targetWebHost: String?,
         isMatchedSite: Boolean,
     ): LinearLayout {
         val badges = buildList {
             if (entry.passkeys.isNotEmpty()) add(getString(R.string.pn_af_badge_passkey))
-            if (TotpGenerator.parse(entry.totp) != null) add(getString(R.string.pn_af_badge_totp))
+            if (TotpGenerator.hasCode(entry.totp)) add(getString(R.string.pn_af_badge_totp))
         }
+        val hostHint = SiteMatcher.nonExactSavedHost(entry, targetWebHost)
         return AutofillUiChrome.buildLoginTile(
             context = this,
-            title = entry.name.ifBlank { fallbackLabel },
+            title = loginTileTitle(entry, fallbackLabel, hostHint, isMatchedSite, getString(R.string.pn_af_title)),
             subtitle = entry.username,
             isMatchedSite = isMatchedSite,
             badges = badges,
+            hostHint = hostHint,
             onClick = { completePasswordCredential(entry) },
         )
     }
@@ -1686,6 +1666,7 @@ class PasskeyActivity : AppCompatActivity() {
             )
             val selectorView = buildLoginRadioSelector(
                 fallbackLabel = subtitle,
+                targetWebHost = if (caller.isNativeApk) null else caller.host,
                 matchingLogins = matchingLogins,
                 initialSelection = selectedItemId,
             ) { picked ->
@@ -1832,12 +1813,8 @@ class PasskeyActivity : AppCompatActivity() {
             val clippedUser = PasskeyAuthenticator.clipUtf16(username.ifEmpty { target.username }, 1000)
             val setObj = JSONObject().apply {
                 put("password", password)
-                if (clippedName.isNotEmpty() && clippedName != target.name) {
-                    put("name", clippedName)
-                }
-                if (clippedUser.isNotEmpty() && clippedUser != target.username) {
-                    put("username", clippedUser)
-                }
+                if (clippedName.isNotEmpty() && clippedName != target.name) put("name", clippedName)
+                if (clippedUser.isNotEmpty() && clippedUser != target.username) put("username", clippedUser)
                 val hasWebUrl = target.urls.any {
                     it.startsWith("https://", ignoreCase = true) || it.startsWith("http://", ignoreCase = true)
                 }
@@ -1857,6 +1834,7 @@ class PasskeyActivity : AppCompatActivity() {
                 put("v", 1)
                 put("id", rowId)
                 put("item", target.item)
+                put("queuedAt", store.nextEditSequence())
                 put("set", setObj)
                 put("addPasskeys", JSONArray())
                 if (needsAndroidPin) {
@@ -1906,6 +1884,7 @@ class PasskeyActivity : AppCompatActivity() {
 
     private fun buildLoginRadioSelector(
         fallbackLabel: String,
+        targetWebHost: String?,
         matchingLogins: List<FillLoginEntry>,
         initialSelection: String?,
         onSelectChanged: (String?) -> Unit,
@@ -1941,7 +1920,7 @@ class PasskeyActivity : AppCompatActivity() {
                         }
                         labels.addView(
                             TextView(this@PasskeyActivity).apply {
-                                text = entry.name.ifBlank { fallbackLabel }
+                                text = loginDisplayLabel(entry, fallbackLabel, targetWebHost)
                                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
                                 setTypeface(null, Typeface.BOLD)
                                 setTextColor(color(R.color.pn_af_text))
@@ -2058,6 +2037,7 @@ class PasskeyActivity : AppCompatActivity() {
         if (matchingLogins.isNotEmpty()) {
             val optionsContainer = buildLoginRadioSelector(
                 fallbackLabel = rpId,
+                targetWebHost = if (callingPackage == null) rpId else null,
                 matchingLogins = matchingLogins,
                 initialSelection = selectedItemId,
             ) { picked ->

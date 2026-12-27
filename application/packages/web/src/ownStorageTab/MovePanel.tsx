@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ConfirmModal } from '../ConfirmModal';
 import { ArrowsClockwise, Key, PauseCircle } from '../icons';
 import { Button, ButtonRow, Callout, ProgressBar, SectionEyebrow, Spinner, StatusLine } from '../ui';
 import { SETTINGS_HELP } from '../settingsUI';
@@ -12,7 +13,7 @@ import { FILE_SIZE_LIMIT_PRO_APP, formatFileSize } from '../attachmentValidation
 import type { Fit, MoveCounts, MoveStop } from '../ownStorageMove';
 import type { NotesMoveCounts } from '../ownStorageNotesMove';
 import type { SupabaseClient } from '@notes/shared';
-import { RETIRE_WEEK_MS, SEALED_EXTRA } from './shared';
+import { CLOSED_OBJECTS, moveSessionEnded, RETIRE_WEEK_MS, SEALED_EXTRA } from './shared';
 
 /** What waits on this device to upload: it goes to our storage once the account is back. */
 async function waitingBytes(): Promise<number> {
@@ -52,7 +53,7 @@ async function waitingBytes(): Promise<number> {
  * stay starts at that save (D2), and a row this device cannot open stops the
  * move before anything is copied (D8).
  */
-export function MovePanel({ direction, notesOnly = false, account, supabase, encryptionKey, isPro, loaded, switchTo, hold, onDone, onStale, onSecret, onCancel, onBack }: {
+export function MovePanel({ direction, notesOnly = false, account, supabase, encryptionKey, isPro, loaded, switchTo, hold, onDone, onStale, onSecret, onCancel, onAbort, onBack }: {
   direction: 'in' | 'back';
   /** S1: the notes alone, over a record that stays `active`. */
   notesOnly?: boolean;
@@ -69,6 +70,8 @@ export function MovePanel({ direction, notesOnly = false, account, supabase, enc
   onStale: (started: boolean) => void;
   onSecret: () => void;
   onCancel?: () => void;
+  /** Abort a new setup's move-in (reverts any partial server state, removes the `moving` record and device pin). */
+  onAbort?: (r: LoadedRecord) => Promise<'ok' | 'moved' | 'failed'>;
   /** Fig 6's Back on the move's offer, before anything moved: the save undone. */
   onBack?: () => void;
 }) {
@@ -78,6 +81,8 @@ export function MovePanel({ direction, notesOnly = false, account, supabase, enc
   const [fits, setFits] = useState<{ files: Fit; all: Fit; largest: Fit; history?: Fit; fits: boolean } | null>(null);
   const [phase, setPhase] = useState<'loading' | 'offer' | 'running' | 'paused' | 'switchFailed' | 'done'>('loading');
   const [why, setWhy] = useState<MoveStop | 'closed' | 'unopenable' | null>(null);
+  /** Short, safe storage status/code for the paused screen when a transfer fails. */
+  const [failCode, setFailCode] = useState<string | null>(null);
   /** The notes' numbers once their run began (step 3), and how many rows D8's count found. */
   const [noteCounts, setNoteCounts] = useState<NotesMoveCounts | null>(null);
   const [unopenable, setUnopenable] = useState(0);
@@ -113,13 +118,19 @@ export function MovePanel({ direction, notesOnly = false, account, supabase, enc
   plan.current = isPro;
   /** One run at a time: a Try now in the same turn as going back online starts none twice. */
   const running = useRef(false);
-  /** A Cancel whose switch back to `active` did not save, and one on its way. */
+  /** A Cancel whose switch back or revert did not save, and one on its way. */
   const [cancelFailed, setCancelFailed] = useState(false);
+  const [cancellingUi, setCancellingUi] = useState(false);
+  const [stopping, setStopping] = useState<'pause' | 'cancel' | null>(null);
+  const [askingCancel, setAskingCancel] = useState(false);
   const cancelling = useRef(false);
+  const wantCancel = useRef(false);
+  const cancelRef = useRef<() => Promise<void>>(async () => {});
 
-  const pause = (w: MoveStop | 'closed' | 'unopenable', rows = 0, settingsToo = false) => {
+  const pause = (w: MoveStop | 'closed' | 'unopenable', rows = 0, settingsToo = false, code?: string) => {
     setPhase('paused');
     setWhy(w);
+    setFailCode(code ?? null);
     setUnopenable(rows);
     setUnopenableSettings(settingsToo);
   };
@@ -183,7 +194,12 @@ export function MovePanel({ direction, notesOnly = false, account, supabase, enc
         historyBytes = sizing.historyBytes;
       }
       setCounts({ total: theirs.length, totalBytes: theirs.reduce((n, e) => n + e.size, 0), copied: 0, copiedBytes: 0, copying: 0 });
+      const { transferFit } = await import('../ownStorageMoveFiles');
+      const transfer = await transferFit(choice.backend, ours, theirs, inOurs).catch(() => null);
+      if (!alive.current) return;
+      if (transfer === null) return pause('from');
       setFits(fitsBack(theirs, inOurs, waiting, {
+        transfer,
         notesBytes,
         ...(historyBytes !== undefined ? { historyBytes } : {}),
         // As our storage counts a file: sealed. The listing's sizes are too.
@@ -199,7 +215,9 @@ export function MovePanel({ direction, notesOnly = false, account, supabase, enc
   const run = useCallback(async () => {
     // One run at a time, and none while a Cancel is on its way: a Try now in the same turn as going back online starts none twice.
     if (running.current || cancelling.current) return;
+    const ended = moveSessionEnded(account, encryptionKey);
     running.current = true;
+    let finished = false;
     try {
       /**
        * A switch that did not save: the tab reads the record again (`onStale`).
@@ -224,7 +242,10 @@ export function MovePanel({ direction, notesOnly = false, account, supabase, enc
         return;
       }
       stop.current = false;
+      wantCancel.current = false;
+      setStopping(null);
       setCancelFailed(false);
+      setFailCode(null);
       hold(true);
       setPhase('running');
       setWhy(null);
@@ -234,7 +255,7 @@ export function MovePanel({ direction, notesOnly = false, account, supabase, enc
       const choice = await bucketFor(account, r.record);
       if (!alive.current) return;
       if (choice.use !== 'bucket') return pause('closed');
-      const stopped = () => stop.current || !alive.current;
+      const stopped = () => stop.current || !alive.current || ended();
       const notesDeps = { supabase, pubkey: account, encryptionKey, objects: choice.objects };
       if (!back) {
         // D8: before the first copy, of a file too. A row this device cannot open would never come back, so nothing starts.
@@ -252,10 +273,11 @@ export function MovePanel({ direction, notesOnly = false, account, supabase, enc
       const ours = ourBlobBackend(supabase, account);
       const [from, to] = back ? [choice.backend, ours] : [ours, choice.backend];
       // Back: a name our store lists is our good copy and stays, at any size the storage lists (ownStorageMove.ts).
-      const keep = back ? { replace: false } : {};
+      const keep = { replace: !back, sessionEnded: ended };
       copyBegan.current = true;
       // The move back has a state of its own while it copies: no device retires our copies meanwhile (4.5).
       if (back && r.record.state === 'active') {
+        if (stopped()) return pause('stopped');
         const leaving = await switchTo(r, 'leaving');
         if (!alive.current) return;
         if (!leaving) return switchFailed();
@@ -271,24 +293,27 @@ export function MovePanel({ direction, notesOnly = false, account, supabase, enc
         setMinutesLeft(rate > 0 ? Math.max(1, Math.ceil((c.totalBytes - c.copiedBytes) / rate / 60_000)) : null);
       };
       for (let i = 0; i < (notesOnly ? 0 : 2); i++) {
+        if (stopped()) return pause('stopped');
         const end = await moveRun(from, to, onCounts, stopped, keep);
         if (!alive.current) return;
         setCounts(end.counts);
-        if (!end.done) return pause(end.why);
+        if (!end.done) return pause(end.why, 0, false, end.code);
         if (back && r.record.notes === 'storage') {
+          if (stopped()) return pause('stopped');
           const { moveNotesBackRun } = await import('../ownStorageNotesMove');
           const notesEnd = await moveNotesBackRun({
             supabase,
             pubkey: account,
             encryptionKey,
             objects: choice.objects,
-            stopped: () => stop.current || !alive.current,
+            stopped,
           });
           if (!alive.current) return;
-          if (!notesEnd.done) return pause(notesEnd.why);
+          if (!notesEnd.done) return pause(notesEnd.why, 0, false, notesEnd.why === 'unopenable' ? undefined : notesEnd.code);
         }
       }
       if (!back) {
+        if (stopped()) return pause('stopped');
         // Step 3: the notes, their history and the settings, after the files. Until the save below every device
         // still saves to our server (the record is `moving`, or `active` with no notes yet, D1), so an edit made
         // meanwhile wins: its row moved on, the flip is refused, and the run takes that note again.
@@ -297,8 +322,9 @@ export function MovePanel({ direction, notesOnly = false, account, supabase, enc
         const notesEnd = await moveNotesInRun({ ...notesDeps, stopped, onCounts: (c) => { if (alive.current) setNoteCounts(c); } });
         if (!alive.current) return;
         setNoteCounts(notesEnd.counts);
-        if (!notesEnd.done) return notesEnd.why === 'unopenable' ? pause('unopenable', notesEnd.count, notesEnd.settings === true) : pause(notesEnd.why);
+        if (!notesEnd.done) return notesEnd.why === 'unopenable' ? pause('unopenable', notesEnd.count, notesEnd.settings === true) : pause(notesEnd.why, 0, false, notesEnd.code);
       }
+      if (stopped()) return pause('stopped');
       // Only here, after a notes run that found no row left: the one save that sends every device to the storage.
       const switched = back ? await switchTo(r, 'left') : await switchTo(r, 'active', 'storage');
       if (!alive.current) return;
@@ -310,42 +336,54 @@ export function MovePanel({ direction, notesOnly = false, account, supabase, enc
         await startNotesCopyWeek(supabase, account, switched.nonce).catch(() => undefined);
         // What reached our storage or our server between the last runs and the switch: one more run of each copies only that
         // (a note saved in between is a row of today, which the storage's readers still read from us until it is in).
-        if (!notesOnly) await moveRun(from, to, () => {}, () => !alive.current).catch(() => null);
-        await moveNotesInRun({ ...notesDeps, stopped: () => !alive.current }).catch(() => null);
+        if (!notesOnly) await moveRun(from, to, () => {}, () => !alive.current || ended(), keep).catch(() => null);
+        await moveNotesInRun({ ...notesDeps, stopped: () => !alive.current || ended() }).catch(() => null);
         if (!alive.current) return;
+        finished = true;
+        setAskingCancel(false);
         setPhase('done');
         return;
       }
       // What reached the store being left between the last listing and the switch: one more run copies only that.
-      await moveRun(from, to, () => {}, () => !alive.current, keep).catch(() => null);
-      if (back && r.record.notes === 'storage') {
+      await moveRun(from, to, () => {}, () => !alive.current || ended(), keep).catch(() => null);
+      if (r.record.notes === 'storage') {
         const { moveNotesBackRun } = await import('../ownStorageNotesMove');
         await moveNotesBackRun({
           supabase,
           pubkey: account,
           encryptionKey,
           objects: choice.objects,
-          stopped: () => !alive.current,
+          stopped: () => !alive.current || ended(),
         }).catch(() => null);
       }
       // The files and notes are ours again: our server counts the account's usage anew.
-      if (back) void recalculateQuota(supabase).catch(() => false);
+      void recalculateQuota(supabase).catch(() => false);
       if (!alive.current) return;
+      finished = true;
+      setAskingCancel(false);
       setPhase('done');
     } finally {
       running.current = false;
+      if (alive.current) setStopping(null);
+      if (wantCancel.current && alive.current) {
+        wantCancel.current = false;
+        if (!finished) void cancelRef.current();
+      }
     }
   }, [account, back, notesOnly, encryptionKey, supabase, switchTo, hold, onStale]);
   runRef.current = run;
 
   /**
-   * Cancel: a move back that began copying turns `active` again, and the
-   * copies it made retire with ours. A switch back that does not save leaves
-   * this screen as it was, says so, and has the tab read the record again.
+   * Cancel: a move back that began copying turns `active` again; an S1 notes
+   * move reverts any flipped/split server rows; a new setup's move-in aborts
+   * via `onAbort` (reverts partial server state, removes the `moving` record
+   * and device pin). A cancel that cannot save leaves this screen and says so.
    */
   const cancel = async () => {
     if (cancelling.current || running.current) return;
+    const ended = moveSessionEnded(account, encryptionKey);
     cancelling.current = true;
+    setCancellingUi(true);
     stop.current = true;
     setCancelFailed(false);
     try {
@@ -361,22 +399,88 @@ export function MovePanel({ direction, notesOnly = false, account, supabase, enc
           return;
         }
         rec.current = active;
+      } else if (notesOnly && copyBegan.current) {
+        const choice = await bucketFor(account, r.record).catch(() => ({ use: 'closed' as const, why: 'no-answer' as const }));
+        const { moveNotesBackRun } = await import('../ownStorageNotesMove');
+        const backRes = await moveNotesBackRun({
+          supabase,
+          pubkey: account,
+          encryptionKey,
+          stopped: () => !alive.current || ended(),
+          objects: choice.use === 'bucket' ? choice.objects : CLOSED_OBJECTS,
+        }).catch(() => null);
+        if (!alive.current) return;
+        if (!backRes?.done || ended()) {
+          setCancelFailed(true);
+          return;
+        }
+      } else if (onAbort) {
+        const res = await onAbort(r);
+        if (!alive.current) return;
+        if (res === 'failed') {
+          setCancelFailed(true);
+          return;
+        }
+        if (res === 'moved') {
+          hold(true);
+          onStale(false);
+          return;
+        }
+        hold(false);
+        return;
       }
       hold(false);
       onCancel?.();
     } finally {
       cancelling.current = false;
+      if (alive.current) setCancellingUi(false);
     }
   };
+  cancelRef.current = cancel;
+  const canCancel = Boolean(onCancel || onAbort);
+  const stopAndCancel = () => {
+    if (running.current) {
+      stop.current = true;
+      wantCancel.current = true;
+      setStopping('cancel');
+      return;
+    }
+    void cancel();
+  };
+  const requestCancel = () => {
+    if (cancelling.current || stopping === 'cancel') return;
+    if (onAbort) {
+      setAskingCancel(true);
+      return;
+    }
+    stopAndCancel();
+  };
+  const confirmAbort = () => {
+    setAskingCancel(false);
+    stopAndCancel();
+  };
+  const cancelModal = askingCancel && (
+    <ConfirmModal
+      title={t('move.cancelTitle')}
+      confirmLabel={t('move.cancelConfirm')}
+      cancelLabel={t('move.keepMoving')}
+      variant="warning"
+      onConfirm={confirmAbort}
+      onClose={() => setAskingCancel(false)}
+    >
+      {t('move.cancelBody')}
+    </ConfirmModal>
+  );
+  const cancelBusy = cancellingUi || stopping === 'cancel';
   const cancelLine = cancelFailed && <StatusLine tone="danger">{t('saveFailed')}</StatusLine>;
 
   // Paused for the connection: it goes on by itself once the device is back online.
   useEffect(() => {
-    if (phase !== 'paused' || why !== 'offline') return;
+    if (phase !== 'paused' || why !== 'offline' || askingCancel || cancellingUi) return;
     const resume = () => { void run(); };
     window.addEventListener('online', resume, { once: true });
     return () => window.removeEventListener('online', resume);
-  }, [phase, why, run]);
+  }, [phase, why, askingCancel, cancellingUi, run]);
 
   const pausedTitle = phase === 'switchFailed' ? t(notesOnly ? 'move.notesSwitchFailed' : 'move.switchFailed')
     : why === 'offline' ? t('move.pausedOffline')
@@ -395,10 +499,11 @@ export function MovePanel({ direction, notesOnly = false, account, supabase, enc
           {cancelLine}
         </section>
         <ButtonRow>
-          {onCancel && <Button action="cancel" onClick={() => void cancel()} />}
-          {why === 'closed' && <Button icon={<Key aria-hidden="true" />} onClick={onSecret}>{t('app.enterSecret')}</Button>}
-          <Button variant="primary" icon={<ArrowsClockwise aria-hidden="true" />} onClick={() => { if (cancelling.current) return; setCancelFailed(false); setPhase('loading'); setListTick((n) => n + 1); }}>{t('move.tryNow')}</Button>
+          {canCancel && <Button action="cancel" disabled={cancelBusy} onClick={requestCancel}>{cancelBusy ? t('move.canceling') : undefined}</Button>}
+          {why === 'closed' && <Button icon={<Key aria-hidden="true" />} disabled={cancelBusy} onClick={onSecret}>{t('app.enterSecret')}</Button>}
+          <Button variant="primary" icon={<ArrowsClockwise aria-hidden="true" />} disabled={cancelBusy} onClick={() => { if (cancelling.current) return; setCancelFailed(false); setFailCode(null); setPhase('loading'); setListTick((n) => n + 1); }}>{t('move.tryNow')}</Button>
         </ButtonRow>
+        {cancelModal}
       </div>
     );
   }
@@ -521,11 +626,22 @@ export function MovePanel({ direction, notesOnly = false, account, supabase, enc
           </dl>}
           <p className={`${SETTINGS_HELP} text-pretty`}>{t(back ? 'back.nothingYet' : notesOnly ? 'move.notesNothingYet' : 'move.nothingYet')}</p>
         </section>
-        <Button className="w-full justify-center" icon={<PauseCircle aria-hidden="true" />} onClick={() => { stop.current = true; }}>{t('move.pause')}</Button>
+        <ButtonRow>
+          {canCancel && (
+            <Button className="w-full justify-center" action="cancel" disabled={stopping !== null || cancellingUi} onClick={requestCancel}>
+              {stopping === 'cancel' ? t('move.canceling') : undefined}
+            </Button>
+          )}
+          <Button className="w-full justify-center" icon={<PauseCircle aria-hidden="true" />} disabled={stopping !== null || cancellingUi} onClick={() => { stop.current = true; setStopping('pause'); }}>
+            {stopping === 'pause' ? t('move.pausing') : t('move.pause')}
+          </Button>
+        </ButtonRow>
+        {cancelModal}
       </div>
     );
   }
   if (phase === 'paused' || phase === 'switchFailed') {
+    const showBack = Boolean(onBack && phase === 'paused' && why === 'unopenable' && !copyBegan.current);
     return (
       <div className="space-y-4">
         <section className="rounded-xl border border-divider bg-surface-2 p-4 space-y-3">
@@ -533,16 +649,23 @@ export function MovePanel({ direction, notesOnly = false, account, supabase, enc
           <StatusLine tone={phase === 'switchFailed' || why === 'unopenable' ? 'danger' : undefined}>{pausedTitle}</StatusLine>
           {/* D8: notes and the settings together. Alone, the settings are the title above. */}
           {phase === 'paused' && why === 'unopenable' && unopenable > 0 && unopenableSettings && <StatusLine tone="danger">{t('move.unopenableSettings')}</StatusLine>}
+          {phase === 'paused' && failCode && <p className={`${SETTINGS_HELP} text-pretty`}>{t('test.messages.other', { code: failCode })}</p>}
           {phase === 'paused' && <p className={`${SETTINGS_HELP} text-pretty`}>{t(why === 'unopenable' ? 'move.unopenableBody' : why === 'offline' ? 'move.pausedOfflineBody' : inNotes ? 'move.notesPausedBody' : 'move.pausedBody')}</p>}
           {cancelLine}
         </section>
         <ButtonRow>
-          {onCancel && <Button className="w-full justify-center" action="cancel" onClick={() => void cancel()} />}
           {/* D8 stopped a new setup before anything was copied: fig 6's Back still undoes the save. */}
-          {onBack && phase === 'paused' && why === 'unopenable' && !copyBegan.current && <Button className="w-full justify-center" action="back" onClick={onBack} />}
-          {phase === 'paused' && why === 'closed' && <Button className="w-full justify-center" icon={<Key aria-hidden="true" />} onClick={onSecret}>{t('app.enterSecret')}</Button>}
-          <Button className="w-full justify-center" variant="primary" icon={<ArrowsClockwise aria-hidden="true" />} onClick={() => void run()}>{t('move.tryNow')}</Button>
+          {showBack ? (
+            <Button className="w-full justify-center" action="back" disabled={cancelBusy} onClick={onBack} />
+          ) : canCancel ? (
+            <Button className="w-full justify-center" action="cancel" disabled={cancelBusy} onClick={requestCancel}>
+              {cancelBusy ? t('move.canceling') : undefined}
+            </Button>
+          ) : null}
+          {phase === 'paused' && why === 'closed' && <Button className="w-full justify-center" icon={<Key aria-hidden="true" />} disabled={cancelBusy} onClick={onSecret}>{t('app.enterSecret')}</Button>}
+          <Button className="w-full justify-center" variant="primary" icon={<ArrowsClockwise aria-hidden="true" />} disabled={cancelBusy} onClick={() => void run()}>{t('move.tryNow')}</Button>
         </ButtonRow>
+        {cancelModal}
       </div>
     );
   }

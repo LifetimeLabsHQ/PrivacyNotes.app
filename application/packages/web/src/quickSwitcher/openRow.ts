@@ -2,7 +2,7 @@ import type { Dispatch, SetStateAction } from 'react';
 import type { HelpArticle } from '../helpSearch';
 import type { CommonT, QuickSwitcherProps, Row, ShellT } from './types';
 import { PREFIX_OF } from './types';
-import { CREATE_PREFIX, HELP_PREFIX } from '../switcherQuery';
+import { CALCULATE_PREFIX, CREATE_PREFIX, HELP_PREFIX } from '../switcherQuery';
 import { activeLocale } from '../i18n';
 import { generateLorem } from '../loremIpsum';
 import { helpPath } from '../localeRoutes';
@@ -30,7 +30,8 @@ export type OpenRowContext = {
   quickAdd: QuickSwitcherProps['quickAdd'];
   onGoToDay: QuickSwitcherProps['onGoToDay'];
   onCountDays: QuickSwitcherProps['onCountDays'];
-  lorem: QuickSwitcherProps['lorem'];
+  textTools: QuickSwitcherProps['textTools'];
+  enterSubmenu: (label: string, index: number) => void;
   onOpen: QuickSwitcherProps['onOpen'];
   onEditLink: QuickSwitcherProps['onEditLink'];
   onOpenFile: QuickSwitcherProps['onOpenFile'];
@@ -47,11 +48,20 @@ export function openSwitcherRow(i: number, inTab: boolean, edit: boolean, ctx: O
   const {
     rows, query, q, isTouch, keyboardUp, forceNewTab, canOpenInTab, t, tShell,
     linkAt, hideKeyboard, setQuery, setActive, setCreatingFilter, setHelpPreviewStack,
-    quickAdd, onGoToDay, onCountDays, lorem, onOpen, onEditLink, onOpenFile, onOpenMarkdown,
+    quickAdd, onGoToDay, onCountDays, textTools, enterSubmenu, onOpen, onEditLink, onOpenFile, onOpenMarkdown,
     filters, listSearch, onOpenSetting, onClose,
   } = ctx;
   const row = rows[i];
-  if (!row) return;
+  if (!row || (row.kind === 'calculation' && !textTools)) return;
+  if (row.kind === 'action' && row.item.submenu) {
+    enterSubmenu(row.label, i);
+    return;
+  }
+  if (row.kind === 'formula') {
+    setQuery(CALCULATE_PREFIX + row.expression);
+    setActive(0);
+    return;
+  }
   // A syntax row types its example and keeps the quick add open.
   if (row.kind === 'example') {
     setQuery(`${CREATE_PREFIX}${row.text}`);
@@ -100,28 +110,61 @@ export function openSwitcherRow(i: number, inTab: boolean, edit: boolean, ctx: O
     onClose();
     return;
   }
+  // A switch of space leaves Ninja open on an empty field: its rows are the new space's.
+  if (row.kind === 'command' && row.entry.stay) {
+    noteRecentCommand(row.entry.id);
+    notePick(`>${row.entry.id}`);
+    row.entry.run();
+    setQuery('');
+    setActive(0);
+    return;
+  }
+  // The query and calendar prefill are the retry draft until filing succeeds.
+  if (row.kind === 'create' || row.kind === 'appendNew') {
+    const started = row.kind === 'create'
+      ? quickAdd!.onCreate(row.parsed, row.type)
+      : quickAdd!.onAppendNew(row.title, row.lines);
+    if (started === false) return;
+    if (row.kind === 'create' && row.learn) notePick(`+${row.type}`);
+    onClose();
+    return;
+  }
+  if (row.kind === 'newFilter' && row.scope === 'folders') {
+    if (filters!.onCreateFolder(row.name) !== false) onClose();
+    return;
+  }
+  if (row.kind === 'lorem' && row.action === 'create') {
+    if (textTools!.onCreate(generateLorem(row.spec), t('ninja.features.lorem.label')) !== false) onClose();
+    return;
+  }
   const link = linkAt(i);
   onClose();
   if (row.kind === 'action') row.item.onSelect();
   else if (row.kind === 'day') onGoToDay!(row.day);
   else if (row.kind === 'count') onCountDays!(row.from, row.to);
+  else if (row.kind === 'calculation') {
+    if (row.action === 'copy') textTools!.onCopy(row.result, tShell('vaultItem.copied'));
+    else textTools!.onInsert(row.result);
+  }
   else if (row.kind === 'lorem') {
     const text = generateLorem(row.spec);
     const amount = row.spec.unit === 'words'
       ? t('editor:wordCount.words', { count: row.spec.count, formatted: String(row.spec.count) })
       : t(`ninja.lorem.${row.spec.unit}`, { count: row.spec.count });
-    if (row.action === 'copy') lorem!.onCopy(text, amount);
-    else if (row.action === 'insert') lorem!.onInsert(text);
-    else lorem!.onCreate(text);
+    if (row.action === 'copy') textTools!.onCopy(text, t('ninja.lorem.copied', { amount }));
+    else textTools!.onInsert(text);
   }
   else if (row.kind === 'append') quickAdd!.onAppend(row.n, row.lines, row.asTasks);
-  else if (row.kind === 'appendNew') quickAdd!.onAppendNew(row.title, row.lines);
   else if (row.kind === 'make') quickAdd!.makers[row.maker.id]?.(row.text);
-  else if (row.kind === 'text') onOpen(row.n, (inTab || forceNewTab) && canOpenInTab);
-  else if (link && row.kind === 'item' && !(inTab || forceNewTab)) {
+  else if (row.kind === 'text' && row.blobId && !((inTab || forceNewTab) && canOpenInTab)) {
+    onOpenFile({ noteId: row.n.id, uuid: row.blobId });
+  }
+  else if (link && (row.kind === 'item' || (row.kind === 'text' && !row.blobId)) && !(inTab || forceNewTab)) {
     if (edit && onEditLink) onEditLink(row.n);
     else openExternal(link, { browser: true });
-  } else if (row.kind === 'item') onOpen(row.n, (inTab || forceNewTab) && canOpenInTab);
+  }
+  else if (row.kind === 'text') onOpen(row.n, (inTab || forceNewTab) && canOpenInTab);
+  else if (row.kind === 'item') onOpen(row.n, (inTab || forceNewTab) && canOpenInTab);
   else if (row.kind === 'file') onOpenFile(row.f);
   else if (row.kind === 'markdown') onOpenMarkdown(row.e);
   else if (row.kind === 'command') {
@@ -132,12 +175,8 @@ export function openSwitcherRow(i: number, inTab: boolean, edit: boolean, ctx: O
   else if (row.kind === 'tag') filters!.onTag(row.tag);
   else if (row.kind === 'untagged') filters!.untagged!.onPick();
   else if (row.kind === 'folder') filters!.onFolder(row.id);
-  else if (row.kind === 'newFilter') (row.scope === 'tags' ? filters!.onCreateTag : filters!.onCreateFolder)(row.name);
+  else if (row.kind === 'newFilter') filters!.onCreateTag(row.name);
   else if (row.kind === 'search') listSearch!.run(q, row.everything);
-  else if (row.kind === 'create') {
-    if (row.learn) notePick(`+${row.type}`);
-    quickAdd!.onCreate(row.parsed, row.type);
-  }
   else if (row.kind === 'webSearch') openExternal(webSearchUrl(row.query), { browser: true });
   else if (row.kind === 'helpHit') openExternal(siteHref(`${helpPath(activeLocale())}/${row.hit.id}`));
   else if (row.kind === 'helpExternal') {

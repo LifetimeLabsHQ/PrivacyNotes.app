@@ -86,7 +86,7 @@ Stlač `/` v ktorejkoľvek poznámke a vlož blok. Stlač `⌘K` a cez Ninja sa 
 > - :icon[desktop] **Počítač** - otvorenie pri prihlásení, beh v oblasti oznámení a otváranie súborov `.md` v PrivacyNotes.
 
 > [!fold]+ Pluginy v zariadení
-> Každý získaš v Nastavenia > Na stiahnutie. Beží na tvojom zariadení, bez cloudu.
+> Každý získaš v Nastavenia > Aplikácie a pluginy > Spravovať pluginy. Beží na tvojom zariadení, bez cloudu.
 >
 > - **Inteligentné prepojenia** (Pro) - súvisiace poznámky podľa významu, návrhy značiek a priečinkov a vyhľadávač duplicitných poznámok a záložiek.
 > - **Text v obrázkoch** (Pro) - OCR pre fotky a naskenované PDF v latinke, písmach CJK, cyrilike, arabčine, thajčine a kórejčine.
@@ -109,7 +109,7 @@ Stlač `/` v ktorejkoľvek poznámke a vlož blok. Stlač `⌘K` a cez Ninja sa 
 > - **Písmo** - vlastné písma, veľkosť textu, riadkovanie a šírka editora.
 > - **Farby** - farba a ikona pre ktorýkoľvek priečinok alebo značku.
 > - **Klávesové skratky** - na písanie, kreslenie a Ninja, so skratkami jedného klávesu a ťahákom na vytlačenie.
-> - **Jazyk** - aplikácia hovorí tvojím jazykom. Vyber ho v Nastavenia > Jazyk.
+> - **Jazyk** - aplikácia hovorí tvojím jazykom. Vyber ho v Nastavenia > Toto zariadenie > Jazyk.
 
 &nbsp;
 
@@ -125,12 +125,12 @@ Otvor si jedno: [[Tokyo Trip Mind Map]] · [[How Encryption Works]] · [[Morning
 
 ## :icon[check-circle] Úlohy
 
-- [ ] Zapíš si obnovovaciu frázu, v **Nastavenia > Zabezpečenie > Fráza** :p[1] :remind[{{day+1}} 09:00]
+- [ ] Zapíš si obnovovaciu frázu, v **Nastavenia > Súkromie a zabezpečenie > Fráza** :p[1] :remind[{{day+1}} 09:00]
 - [ ] Prenes si staré poznámky :p[2] :remind[{{day+2}}..{{day+4}} 09:00]
   - [ ] Stlač Tab a vytvor podúlohu
 - [ ] Týždenná revízia :p[3] :remind[{{day+7}} 09:00 weekly]
 - [ ] Odškrtni ma a uvidíš animáciu zaškrtávacieho políčka
-- [ ] Odškrtni aj mňa. Obľúbené vyber alebo ich vypni v Nastavenia > Úlohy > Zaškrtávacie políčka
+- [ ] Odškrtni aj mňa. Obľúbené vyber alebo ich vypni v Nastavenia > Úlohy
 - [x] Otvoriť súkromný pracovný priestor :done[{{day+0}} 09:00]
 
 > [!fold|completed]- Dokončené
@@ -167,8 +167,8 @@ Pozri sa, ako spolu súvisia tvoje poznámky, priečinky a značky.
 
 > [!fold]+ Viac v Grafe
 > - **Kruhy priečinkov** zoskupia každý priečinok a **Zbaliť priečinky** sprehľadní veľký trezor.
-> - **Inteligentné mosty** navrhnú prepojenia medzi poznámkami, ktoré k sebe patria.
-> - **Prehrávanie** nechá trezor rásť v poradí, v akom vznikal.
+> - **Inteligentné premostenia** navrhnú prepojenia medzi poznámkami, ktoré k sebe patria.
+> - **Prehrať znova** nechá trezor rásť v poradí, v akom vznikal.
 > - **Uložené zobrazenia** sa synchronizujú medzi zariadeniami.
 > - **Preskúmať** nájde poznámky, na ktoré nič neodkazuje.
 > - **Lokálny graf** - malý graf v každej poznámke, zadarmo.
@@ -232,7 +232,7 @@ tar -czf "notes-$(date +%F).tar.gz" "$HOME/Notes"
 ssh-keygen -t ed25519 -C "laptop"
 ```
 
-Blok môže mať názov a dá sa zbaliť do jedného riadka. Kopírovacie pole skopíruje jedným kliknutím.
+Blok môže mať názov a dá sa zbaliť do jedného riadka. Pole na kopírovanie skopíruje jedným kliknutím.
 
 &nbsp;
 
@@ -254,7 +254,7 @@ Importuj trasy GPX zo Stravy, Garminu alebo Apple Fitness.
 
 Matematika môže byť vo vete, napríklad $e^{i\pi} + 1 = 0$, alebo na samostatnom riadku.
 
-$\int_{-\infty}^{\infty} e^{-x^2}\,dx = \sqrt{\pi}$
+$$\int_{-\infty}^{\infty} e^{-x^2}\,dx = \sqrt{\pi}$$
 
 ```abc tab
 X:1
@@ -294,7 +294,7 @@ Akýkoľvek súbor, šifrovaný ako tvoje poznámky.
 [PrivacyNotes Quick Guide.pdf|3.4 KB|application/pdf](pn:file/d0000001-0000-4000-8000-000000000001)
 
 > [!fold]+ Viac v Súboroch
-> - **Editor PDF** - zmena poradia, otáčanie, extrakcia, zlučovanie, komprimácia a konverzia strán, na tvojom zariadení.
+> - **Editor PDF** - zmena poradia, otáčanie, extrakcia, zlučovanie, kompresia a konverzia strán, na tvojom zariadení.
 > - **Veľké súbory** - správca nahrávania, ktorý pokračuje tam, kde prestal.
 > - **Šetrič miesta** - zmenší obrázky a odstráni polohu z fotiek.
 > - **Diktafón** - nahrávaj priamo do poznámky.
@@ -325,7 +325,7 @@ Napíš `[!` na prázdny riadok a vyber si jeden. Kliknutím na jeho ikonu ho zb
 > > > Každý druh má vlastnú ikonu.
 >
 > > [!col]+
-> > > [!box]+ Rámik
+> > > [!box]+ Rámček
 > > > Obyčajný okraj a hlavička.
 > >
 > > > [!panel]+ Panel
@@ -370,7 +370,7 @@ Tvoje poznámky sú zašifrované na tvojom zariadení. Ty rozhoduješ, kto drž
 > - Prihlásenie **prístupovým kľúčom**.
 > - **Zamknuté poznámky** - PIN na jednej poznámke alebo na celej sekcii.
 > - **Núdzový PIN** a **spínač mŕtveho muža**.
-> - **Skrytie pred zachytením obrazovky** a ikona aplikácie v prestrojení.
+> - **Skryť pred snímaním obrazovky** a ikona aplikácie v prestrojení.
 > - **Schránka** - skopírované tajomstvá sa samy vymažú.
 > - **Samozničujúce poznámky** - zdieľaj poznámku ako jednorazový odkaz, ktorý sa po prečítaní sám zničí.
 > - **História poznámky** uchováva staršie verzie každej poznámky.
@@ -384,7 +384,7 @@ Klikni na koniec tohto riadka a napíš slovo. Poznámka sa uloží sama.
 
 **Tučné**, *kurzíva*, ***oboje***, <u>podčiarknuté</u>, ~~prečiarknuté~~, H<sub>2</sub>O, E = mc<sup>2</sup> a `inline kód`.
 
-<span style="font-size: 0.85em">Malé</span> · Normálne · <span style="font-size: 1.25em">Veľké</span> · <span style="font-size: 1.6em">Obrovské</span> · <span style="font-family: ui-sans-serif, system-ui, sans-serif">Bezpätkové</span> · <span style="font-family: ui-serif, Georgia, Cambria, serif">Pätkové</span> · <span style="font-family: ui-monospace, SFMono-Regular, Menlo, monospace">Neproporcionálne</span>
+<span style="font-size: 0.85em">Malé</span> · Normálne · <span style="font-size: 1.25em">Veľké</span> · <span style="font-size: 1.6em">Veľmi veľké</span> · <span style="font-family: ui-sans-serif, system-ui, sans-serif">Bezpätkové</span> · <span style="font-family: ui-serif, Georgia, Cambria, serif">Pätkové</span> · <span style="font-family: ui-monospace, SFMono-Regular, Menlo, monospace">Neproporcionálne</span>
 
 <span style="color: #868e96">Sivá</span> · <span style="color: #e03131">Červená</span> · <span style="color: #e8590c">Oranžová</span> · <span style="color: #f08c00">Žltá</span> · <span style="color: #66a80f">Limetková</span> · <span style="color: #2f9e44">Zelená</span> · <span style="color: #0c8599">Modrozelená</span> · <span style="color: #1971c2">Modrá</span> · <span style="color: #4263eb">Indigová</span> · <span style="color: #7048e8">Fialová</span> · <span style="color: #ae3ec9">Hroznová</span> · <span style="color: #c2255c">Ružová</span>
 
@@ -399,7 +399,7 @@ Klikni na koniec tohto riadka a napíš slovo. Poznámka sa uloží sama.
 
 Ikony a logá: :icon[rocket-launch] :icon[coffee] :icon[heart] :icon[campfire] :logo[privacynotes] :logo[github] :logo[obsidian] :logo[markdown]
 
-Spojler sa skrýva, kým naň neklikneš: ||tvoje poznámky sú zašifrované na tvojom zariadení||
+Spoiler sa skrýva, kým naň neklikneš: ||tvoje poznámky sú zašifrované na tvojom zariadení||
 
 Značka môže byť v riadku, napríklad #welcome, a zobrazí sa v bočnom paneli.
 

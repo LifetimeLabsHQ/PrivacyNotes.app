@@ -1,3 +1,5 @@
+import { onDiagnosticsEnd } from './syncDiagnostics';
+import { onLockWipe } from './lockWipe';
 import { useSyncExternalStore } from 'react';
 import { NOTE_TOO_LARGE_MSG, type PushHalt } from './sync';
 
@@ -23,6 +25,15 @@ const EMPTY: ReadonlyMap<string, PushFailure> = new Map();
 let failures: ReadonlyMap<string, PushFailure> = EMPTY;
 let halt: PushHalt | null = null;
 const listeners = new Set<() => void>();
+
+function clearPushFailures(): void {
+  if (failures === EMPTY && !halt) return;
+  failures = EMPTY;
+  halt = null;
+  for (const cb of listeners) cb();
+}
+onDiagnosticsEnd(clearPushFailures);
+onLockWipe(clearPushFailures);
 
 /** The size rejection is the one failure a retry can never turn into a success. */
 export function classifyPushFailure(message: string): PushFailureReason {

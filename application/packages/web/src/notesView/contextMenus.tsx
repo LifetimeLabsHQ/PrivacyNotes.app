@@ -23,14 +23,14 @@ import { isUuid } from '../uuid';
 import type { ContextMenuItem } from '../ContextMenu';
 import type { LocalNote } from '../db';
 import {
-  iconBookmark, iconCheckbox, iconCopy, iconEditPencil,
+  iconCheckbox, iconCopy, iconEditPencil,
   iconExternal, iconFolder, iconHome, iconOpenInTab, iconSideBySide,
-  iconNewJournal, iconNewLogin, iconNewTask,
-  iconArchive, iconNote, iconPin, iconReadOnly, iconRestore, iconSettings, iconTag,
+  iconArchive, iconPin, iconReadOnly, iconRestore, iconSettings, iconTag,
   iconShield, iconSidebar,
-  iconSignOut, iconTrash, iconUpload, iconZen, LinkSimple, NEW_GLYPHS, EXPORT_GLYPHS, Export,
-  ClipboardText, CreditCard, IdentificationCard, Scan, Terminal, Translate, Upload, WifiHigh, UserCircleDashed,
+  SignOut, iconTrash, iconUpload, iconZen, LinkSimple, NEW_GLYPHS, EXPORT_GLYPHS, Export,
+  ClipboardText, CreditCard, IdentificationCard, Scan, SquaresFour, Terminal, Translate, Upload, WifiHigh, UserCircleDashed,
 } from '../icons';
+import type { VaultItemType } from '../vaultExpiry';
 import { ACTIONS } from '../ui/actions';
 import { bulkActionGuards, canTranslate, noteActionGuards } from '../noteActionGuards';
 import { isMac } from '../devices';
@@ -66,7 +66,7 @@ export type ContextMenuDeps = {
   onResetPaneWidths: () => void;
 
   // Creation + app shell
-  handleNew: (vaultType?: 'login' | 'card' | 'identity' | 'ssh-key' | 'wifi' | 'persona', overrideView?: View, overrideFolderId?: string | null, overrideStarred?: boolean, template?: 'kanban') => Promise<unknown> | void;
+  handleNew: (vaultType?: VaultItemType, overrideView?: View, overrideFolderId?: string | null, overrideStarred?: boolean, template?: 'kanban') => Promise<unknown> | void;
   onNewCanvas?: (kind: CanvasItemKind) => void;
   /** Switch to Files and open the OS file picker (upload flow). */
   onNewFile: () => void;
@@ -173,14 +173,11 @@ export type ContextMenuDeps = {
 };
 
 /**
- * Build the two menus for the current render. Returns plain arrays of
- * `ContextMenuItem`; the caller hands them to `ctxMenu.open`. The text
- * editor menu was retired in v0.158.0 - under strategy B (partial
- * suppression) the browser's native menu wins on editable surfaces.
+ * Editable surfaces keep the browser's native menu.
  */
 export function createContextMenuBuilders(deps: ContextMenuDeps): {
   buildGlobalMenu: () => ContextMenuItem[];
-  buildNewList: () => ContextMenuItem[];
+  buildNewList: (scope?: 'vaultKinds') => ContextMenuItem[];
   newForView: (view: View) => ContextMenuItem[];
   buildNoteMenu: (n: LocalNote, opts?: { alone?: boolean }) => ContextMenuItem[];
   buildSelectionMore: () => ContextMenuItem[];
@@ -203,12 +200,12 @@ export function createContextMenuBuilders(deps: ContextMenuDeps): {
   const newEntries = {
     all: {
       label: i18n.t('notes:header.newNote'),
-      icon: iconNote(),
+      icon: <NEW_GLYPHS.note />,
       onSelect: createInPillar('all'),
     },
     tasks: {
       label: i18n.t('shell:contextMenu.newTask'),
-      icon: iconNewTask(),
+      icon: <NEW_GLYPHS.task />,
       onSelect: createInPillar('tasks'),
     },
     drawings: {
@@ -221,7 +218,7 @@ export function createContextMenuBuilders(deps: ContextMenuDeps): {
     },
     vault: {
       label: i18n.t('shell:contextMenu.newLogin'),
-      icon: iconNewLogin(),
+      icon: <NEW_GLYPHS.login />,
       onSelect: createInPillar('vault'),
     },
     files: {
@@ -231,7 +228,7 @@ export function createContextMenuBuilders(deps: ContextMenuDeps): {
     },
     journal: {
       label: i18n.t('shell:contextMenu.newJournal'),
-      icon: iconNewJournal(),
+      icon: <NEW_GLYPHS.journal />,
       onSelect: createInPillar('journal'),
     },
     calendar: {
@@ -247,19 +244,23 @@ export function createContextMenuBuilders(deps: ContextMenuDeps): {
     },
     bookmarks: {
       label: i18n.t('shell:bookmarks.newBookmark'),
-      icon: iconBookmark(),
+      icon: <NEW_GLYPHS.bookmark />,
       onSelect: () => deps.onNewBookmark(),
     },
   } satisfies Partial<Record<View, ContextMenuItem>>;
   // The Vault row offers every type its own New menu offers (NotesList.tsx
   // vaultNewOptions); the global menu keeps the one Login entry.
   const GeneratorIcon = ACTIONS.generate.icon;
-  const vaultExtras: ContextMenuItem[] = [
+  const vaultKinds: ContextMenuItem[] = [
     { label: i18n.t('shell:contextMenu.newCard'), icon: <CreditCard />, onSelect: () => { void deps.handleSelectView('vault'); void deps.handleNew('card', 'vault'); } },
     { label: i18n.t('shell:contextMenu.newIdentity'), icon: <IdentificationCard />, onSelect: () => { void deps.handleSelectView('vault'); void deps.handleNew('identity', 'vault'); } },
     { label: i18n.t('shell:contextMenu.newSshKey'), icon: <Terminal />, onSelect: () => { void deps.handleSelectView('vault'); void deps.handleNew('ssh-key', 'vault'); } },
     { label: i18n.t('shell:contextMenu.newWifi'), icon: <WifiHigh />, onSelect: () => { void deps.handleSelectView('vault'); void deps.handleNew('wifi', 'vault'); } },
     ...(PERSONAS_OFFERED ? [{ label: i18n.t('shell:contextMenu.newPersona'), icon: <UserCircleDashed />, ...(deps.isPro ? {} : { pro: true }), onSelect: () => { void deps.handleSelectView('vault'); void deps.handleNew('persona', 'vault'); } }] : []),
+    { label: i18n.t('shell:vaultItem.badgeCustom'), icon: <SquaresFour />, onSelect: () => { void deps.handleSelectView('vault'); void deps.handleNew('custom', 'vault'); } },
+  ];
+  const vaultExtras = [
+    ...vaultKinds,
     ...(deps.onUploadTotp ? [{ label: i18n.t('auth:importPhrase.uploadQr'), icon: <Upload />, onSelect: () => deps.onUploadTotp?.() }] : []),
     ...(deps.onScanTotp ? [{ label: i18n.t('auth:importPhrase.scanQr'), icon: <Scan />, onSelect: () => deps.onScanTotp?.() }] : []),
     { label: i18n.t('auth:loginForm.generatePassword'), icon: <GeneratorIcon />, onSelect: () => deps.onOpenGenerator() },
@@ -295,7 +296,7 @@ export function createContextMenuBuilders(deps: ContextMenuDeps): {
   };
   /** Every New entry, in the sidebar's order: what the keyboard's New menu
    *  lists with its pick letters (NEW_MENU_PICKS) and what Ninja searches. */
-  const buildNewList = (): ContextMenuItem[] => [
+  const buildNewList = (scope?: 'vaultKinds'): ContextMenuItem[] => scope ? vaultKinds : [
     quickAdd,
     newEntries.all,
     newEntries.tasks,
@@ -339,9 +340,6 @@ export function createContextMenuBuilders(deps: ContextMenuDeps): {
     },
   ];
 
-  // The right-click menu of the shell. It used to repeat the whole New list
-  // above its own rows; it now keeps Quick add and the New of the open view,
-  // and one row opens the full New menu in its place (section 225).
   const buildGlobalMenu = (): ContextMenuItem[] => [
     ...(deps.onOpenNewMenu
       ? [
@@ -383,19 +381,12 @@ export function createContextMenuBuilders(deps: ContextMenuDeps): {
     },
     {
       label: i18n.t('settings:account.signOut'),
-      icon: iconSignOut(),
+      icon: <SignOut />,
       destructive: true,
       onSelect: () => deps.handleSignOutClick(),
     },
   ];
 
-  /**
-   * The menu for a right-click on a row that is one of several selected
-   * ones. Every verb here acts on the whole selection, which is the only
-   * reading of a menu opened over rows that all look picked. It offers
-   * the selection toolbar's actions and takes their labels, so the two
-   * surfaces cannot name the same action differently. (GitHub #188)
-   */
   /**
    * Which items a menu is being built for. Every row reads this instead of
    * closing over one note, which is what lets one list serve both cases.
@@ -551,7 +542,7 @@ export function createContextMenuBuilders(deps: ContextMenuDeps): {
         label: (s) => s.kind === 'one' && deps.clippedNoteFor(s.note)
           ? i18n.t('editor:noteLink.open')
           : i18n.t('shell:contextMenu.saveAsNote'),
-        icon: () => iconNote(),
+        icon: () => <NEW_GLYPHS.note />,
         when: isLink,
         one: (n) => deps.onSaveBookmarkAsNote(n),
         many: oneItemOnly('one bookmark is saved as one note'),
@@ -765,7 +756,7 @@ export function createContextMenuBuilders(deps: ContextMenuDeps): {
       {
         label: () => i18n.t('notes:share.burnTitle'),
         when: notADrawing,
-        icon: () => <span className="text-orange-500"><EXPORT_GLYPHS.burn aria-hidden="true" /></span>,
+        icon: () => <span className="text-warning"><EXPORT_GLYPHS.burn aria-hidden="true" /></span>,
         one: (n) => void deps.handleBurnShare(n),
         many: oneItemOnly('a burn link points at one note'),
       },

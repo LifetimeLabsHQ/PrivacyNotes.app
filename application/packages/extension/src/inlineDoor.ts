@@ -1,9 +1,9 @@
 /**
  * Dynamic registration for the inline autofill content script.
- * Registered only when the browser is connected with logins AND
- * `prefs.inlineMenu !== 'off'`, so idle or opted-out browsers pay no page cost.
+ * The inline menu and save prompts share a script. Either can run alone.
  */
 import { browser } from 'wxt/browser';
+import { isOurOrigin } from './passkeyWire';
 import { clippable } from './clipping';
 import type { InlineMenuMode } from './prefs';
 
@@ -62,7 +62,7 @@ export async function injectInlineIntoActiveTab(allOpenTabs = false): Promise<vo
   try {
     const tabs = await browser.tabs.query(allOpenTabs ? {} : { active: true, lastFocusedWindow: true });
     for (const tab of tabs) {
-      if (!tab?.id || !tab.url || !clippable(tab.url)) continue;
+      if (!tab?.id || !tab.url || !clippable(tab.url) || isOurOrigin(tab.url)) continue;
       await browser.scripting
         .executeScript({
           target: { tabId: tab.id, allFrames: true },
@@ -75,9 +75,15 @@ export async function injectInlineIntoActiveTab(allOpenTabs = false): Promise<vo
   }
 }
 
+// A sleeping worker loses its tab map while mounted page scripts survive.
+export async function openWebTabIds(): Promise<number[]> {
+  const open = await browser.tabs.query?.({ url: INLINE_MATCHES }).catch(() => []) ?? [];
+  return open.flatMap((tab) => typeof tab.id === 'number' && clippable(tab.url) ? [tab.id] : []);
+}
+
 /** Tell every tracked tab to unmount its inline overlay immediately. */
 export async function teardownInlineTabs(tabIds: Iterable<number>): Promise<void> {
-  for (const tabId of tabIds) {
-    await browser.tabs.sendMessage(tabId, { type: 'inline:teardown' }).catch(() => undefined);
-  }
+  await Promise.all(Array.from(tabIds, (tabId) =>
+    browser.tabs.sendMessage(tabId, { type: 'inline:teardown' }).catch(() => undefined),
+  ));
 }

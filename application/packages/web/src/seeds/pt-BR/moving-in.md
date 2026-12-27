@@ -5,9 +5,9 @@ title: A mudança
 
 ![Uma rua tranquila à noite. Uma loja acesa, com uma lanterna de papel ao lado da porta.](/onboarding/moving-in.webp){width=100 cover=50}
 
-Você pode trazer quatro tipos de coisa: notas, entradas de diário, favoritos e senhas.
+Você pode trazer quatro tipos de coisa: notas, entradas de diário, marcadores e senhas.
 
-Todas começam no mesmo lugar: **Configurações > Transferência**.
+Abra **Configurações > Backup e armazenamento** e escolha **Importar de outro app**.
 
 ## O que dá para trazer
 
@@ -15,7 +15,7 @@ Todas começam no mesmo lugar: **Configurações > Transferência**.
 | --- | --- | --- |
 | Notas de outro aplicativo | Notas | Etiquetas, pastas, links entre notas, anexos |
 | Uma exportação do Apple Journal | Entradas de diário | Fotos, vídeos, memorandos de voz, lugares |
-| Favoritos do navegador | Favoritos | Títulos e ícones dos sites |
+| Favoritos do navegador | Marcadores | Títulos e ícones dos sites |
 | Uma exportação de senhas | Itens do cofre | Logins, cartões, chaves, códigos 2FA |
 
 ## Notas
@@ -34,14 +34,14 @@ Nossos guias de importação estão aqui: [privacynotes.app/br/help](https://pri
 - [ ] Coloque a pasta `AppleJournalEntries` em um arquivo zip e solte aqui
 - [ ] Abra a visão **Diário** e escreva sobre hoje
 
-Uma entrada de diário guarda mais do que texto. Acima da área de escrita ficam os registros: humor, sono, energia, passos e outros. Preencha os que te interessam e ignore o resto. Depois de duas semanas o aplicativo começa a mostrar padrões.
+Uma entrada de diário guarda mais do que texto. Acima da área de escrita ficam os rastreadores: humor, sono, energia, passos e outros. Preencha os que te interessam e ignore o resto. Depois de duas semanas o aplicativo começa a mostrar padrões.
 
-[[Sábado: monte Fuji]] é uma entrada pronta, com todos os registros.
+[[Sábado: monte Fuji]] é uma entrada pronta, com todos os rastreadores.
 
-## Favoritos
+## Marcadores
 
 - [ ] Exporte os favoritos do seu navegador como arquivo `.html`
-- [ ] Importe esse arquivo: **Configurações > Transferência > Importar > Favoritos do navegador**
+- [ ] Importe esse arquivo: **Configurações > Backup e armazenamento > Importar de outro app > Favoritos do navegador**
 
 Você também pode colar um link em uma nota vazia. O título e o ícone do site chegam sozinhos: [privacynotes.app/br/help/import/browser-bookmarks](https://privacynotes.app/br/help/import/browser-bookmarks)
 

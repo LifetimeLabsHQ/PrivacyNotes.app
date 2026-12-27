@@ -1,6 +1,8 @@
 import type { FormatBarBoardProps } from '../FormatBarBoard';
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
-import { lazyModal, lazyPart } from '../chunkLoad';
+import { lazyModal } from '../chunkLoad';
+import { PasswordGeneratorModal as Generator } from '../PasswordGenerator';
+import { vimSettings } from '../vim/loadVimChunk';
 import type { TFunction } from 'i18next';
 import type { AuthState } from '../auth';
 import type { AttachmentStore } from '../attachmentStore';
@@ -9,14 +11,16 @@ import { journalOn, type GateExport } from '../notesViewUtils';
 import type { FolderDef } from '../folders';
 import type { Space } from '../spaces';
 import type { ParsedSettingsBackup, SettingsResetScope } from '../settingsBackup';
-import type { RawCarriedSettings } from '../backupRestore';
+import type { MergeRestoredSettings } from './useExports';
 import type { ImportTarget } from '../import/destination';
 import type { ImportTab } from '../import/ImportModal';
+import type { ImportModalProps, ImportResultTarget } from '../import/importModal/types';
 import type { ImageStore } from '../imageStore';
 import type { AppearancePane } from '../AppearanceSheet';
 import { exemptOpts } from '../i18nExempt';
 import { appSizeSupported } from '../appZoom';
-import { Archive, Calendar, ChartBar, CheckSquare, ClipboardText, CreditCard, Database, Desktop, DownloadSimple, Info, Key, Keyboard, Question, Repeat, ListBullets, Palette, Heartbeat, PencilLine, Shield, TerminalWindow, Toolbox, Translate, User, type Icon } from '../icons';
+import { mobileWidgetsAvailable, widgetPinnedCandidate } from '../mobileWidgets/avail';
+import { Archive, Calendar, ChartBar, CheckSquare, ClipboardText, Compass, CreditCard, Database, Desktop, DownloadSimple, Info, Key, Keyboard, Question, Repeat, ListBullets, Palette, Heartbeat, PencilLine, Shield, TerminalWindow, Toolbox, Translate, User, type Icon } from '../icons';
 import { NinjaIcon } from '../NinjaIcon';
 import type { TemplateTargetType } from '../templates/templateMeta';
 import type { StarterTemplateDef } from '../templates/starterTemplates';
@@ -30,6 +34,7 @@ import { isTouchOnly } from '../touchOnly';
 import { activeLocale } from '../languages';
 import { helpPath } from '../localeRoutes';
 import { endExpiredPinWindow } from '../pin';
+import { markRatingDone } from '../ratingPrompt';
 import { weekReflectionFor } from '../notesViewUtils';
 import type { View } from '../views';
 import type { SettingsCategory } from '../SettingsShell';
@@ -37,8 +42,8 @@ import { StoragePane } from './StoragePane';
 import { ownStorageOpen } from '../ownStorageRelease';
 import type { SectionId } from '../settingsSearch/registry';
 import { siteHref } from '../siteLinks';
-import { loadLocalSettings, settingsBinder, withCredentialChanges, type UserSettings } from '../userSettings';
-import { applyNoteColorChoice, noteColorChoice } from '../itemStyles';
+import { loadLocalSettings, settingsBinder, withCredentialChanges, type BindSetting, type UserSettings } from '../userSettings';
+import { applyNoteColorChoice, noteColorChoice, type NoteColorChoice } from '../itemStyles';
 import type { HealthMetricId } from '../healthSyncTypes';
 import type { HealthSyncActions } from '../HealthSyncSection';
 import type { ViewMode } from '../viewMode';
@@ -61,7 +66,9 @@ const CommandLinePane = lazyModal(() => import('../CommandLinePane').then((m) =>
 // Settings > Storage > Your own storage, behind the flag of decision 8 (own-storage.md).
 const OwnStorageTab = lazyModal(() => import('../OwnStorageTab').then((m) => m.default));
 export const SecurityModal = lazyModal(() => import('../SecurityModal').then((m) => m.SecurityModal));
-export const PasswordGeneratorModal = lazyModal(() => import('../PasswordGenerator').then((m) => m.PasswordGeneratorModal));
+// New > Generator must open offline even before the first vault item.
+// Keep the modal boundary and include its implementation with the shell.
+export const PasswordGeneratorModal = lazyModal(async () => Generator);
 export const SyncOptionsModal = lazyModal(() => import('../SyncOptionsModal').then((m) => m.SyncOptionsModal));
 export const ClipPageModal = lazyModal(() => import('../ClipPageModal').then((m) => m.default));
 export const NoteHistoryModal = lazyModal(() => import('../NoteHistoryModal').then((m) => m.NoteHistoryModal));
@@ -78,7 +85,7 @@ const LanguageSheet = lazyModal(() => import('../LanguageSheet').then((m) => m.L
 const DateSheet = lazyModal(() => import('../LanguageSheet').then((m) => m.DateSheet));
 const CalendarSettings = lazyModal(() => import('../CalendarSettings').then((m) => m.CalendarSettings));
 const DateTimePane = lazyModal(() => import('../DateTimePane').then((m) => m.DateTimePane));
-const NinjaEventsTab = lazyPart(() => import('../NinjaGuideTab').then((m) => m.NinjaEventsTab));
+const NinjaPane = lazyModal(() => import('../NinjaGuideTab').then((m) => m.NinjaPane));
 const SystemPane = lazyModal(() => import('../SystemPane').then((m) => m.SystemPane));
 const PhoneAutofillPane = lazyModal(() => import('../security/PhoneAutofillSection').then((m) => m.PhoneAutofillPane));
 const PluginsPane = lazyModal(() => import('../plugins/PluginsPane').then((m) => m.PluginsPane));
@@ -86,7 +93,7 @@ const TrackerSettingsPane = lazyModal(() => import('../TrackerConfig').then((m) 
 
 type Authed = Extract<AuthState, { status: 'authenticated' }>;
 
-/** Each section's rail icon. The quick switcher draws it beside a setting. */
+/** The overview and quick switcher share these section icons. */
 export const SETTINGS_SECTION_ICONS: Record<SectionId, Icon> = {
   stats: ChartBar,
   templates: ClipboardText,
@@ -104,6 +111,7 @@ export const SETTINGS_SECTION_ICONS: Record<SectionId, Icon> = {
   trackers: Heartbeat,
   language: Translate,
   date: Calendar,
+  ninja: Compass,
   hotkeys: Keyboard,
   system: Desktop,
   autofill: Key,
@@ -116,6 +124,80 @@ export const SETTINGS_SECTION_ICONS: Record<SectionId, Icon> = {
 function railIcon(id: SectionId) {
   const RailIcon = SETTINGS_SECTION_ICONS[id];
   return <RailIcon size={18} aria-hidden="true" />;
+}
+
+type MutateSettings = Parameters<typeof settingsBinder>[1];
+
+function credentialProps(userSettings: UserSettings, mutateSettings: MutateSettings) {
+  return {
+    userSettings,
+    onSettingsChange: (next: UserSettings, base: UserSettings) =>
+      mutateSettings((prev) => withCredentialChanges(prev, base, next)),
+  };
+}
+
+export function syncOptionsProps(userSettings: UserSettings, mutateSettings: MutateSettings) {
+  return {
+    custodySettings: {
+      ...credentialProps(userSettings, mutateSettings),
+      hasPin: Boolean(userSettings.pinHash && userSettings.pinSalt),
+      pinCredential: `${userSettings.pinHash ?? ''}:${userSettings.pinSalt ?? ''}`,
+      pinTimeoutMinutes: userSettings.pinTimeoutMinutes,
+    },
+    deviceLabels: userSettings.deviceLabels,
+    onRenameDevice: (deviceId: string, name: string, serverName: string) =>
+      mutateSettings((prev) => ({ ...prev, deviceLabels: setDeviceLabel(prev.deviceLabels, deviceId, name, serverName) })),
+  };
+}
+
+export function securityProps(userSettings: UserSettings, mutateSettings: MutateSettings) {
+  return {
+    ...credentialProps(userSettings, mutateSettings),
+    pinTimeoutMinutes: userSettings.pinTimeoutMinutes,
+    onPinTimeoutChange: (minutes: number) => {
+      endExpiredPinWindow(userSettings.pinTimeoutMinutes);
+      mutateSettings((prev) => ({ ...prev, pinTimeoutMinutes: minutes }));
+    },
+    appLockTimeoutMinutes: userSettings.appLockTimeoutMinutes,
+    onAppLockTimeoutChange: (minutes: number) =>
+      mutateSettings((prev) => ({ ...prev, appLockTimeoutMinutes: minutes })),
+  };
+}
+
+export function appearanceProps(userSettings: UserSettings, mutateSettings: MutateSettings, bind: BindSetting) {
+  return {
+    bind,
+    editorMode: userSettings.editorMode,
+    hiddenViews: userSettings.hiddenViews,
+    hiddenInAll: userSettings.hiddenInAll,
+    archivedInAll: userSettings.archivedInAll,
+    onViewOrderChange: bind('viewOrder').onChange,
+    noteColors: noteColorChoice(userSettings.tintNotes, userSettings.noteColorStyle),
+    onNoteColorsChange: (next: NoteColorChoice) => mutateSettings((prev) => applyNoteColorChoice(prev, next)),
+    customThemes: userSettings.customThemes,
+    themeIcons: userSettings.themeIcons,
+  };
+}
+
+export function importCompletion({ t, setImportToast, mutateSettings, refresh, runSync }: Pick<
+  Parameters<typeof buildSettingsCategories>[0], 't' | 'setImportToast' | 'mutateSettings' | 'refresh' | 'runSync'
+>): ImportModalProps['onImported'] {
+  return async (count, skippedDuplicates, repaired) => {
+    // A restore can update or recognize existing notes without adding any.
+    setImportToast(
+      repaired && (repaired.updated > 0 || repaired.unchanged > 0)
+        ? t('toast.restoreSummary', { added: count, updated: repaired.updated, unchanged: repaired.unchanged })
+        : skippedDuplicates
+          ? [count > 0 ? t('toast.importedSyncing', { count }) : '', t('shell:bookmarks.importSkipped', { count: skippedDuplicates })].filter(Boolean).join(' ')
+          : t('toast.importedSyncing', { count }),
+    );
+    mutateSettings((prev) =>
+      prev.importHintDismissed ? prev : { ...prev, importHintDismissed: true },
+    );
+    await refresh();
+    void runSync();
+    window.setTimeout(() => setImportToast(null), 4000);
+  };
 }
 
 /**
@@ -139,6 +221,8 @@ export function buildSettingsCategories({
   settingsAutoVerify,
   settingsSecurityReason,
   onOpenNote,
+  onOpenRewind,
+  onOpenImportResult,
   setShowSettings,
   setShowUpgrade,
   setImportToast,
@@ -198,6 +282,8 @@ export function buildSettingsCategories({
   healthSyncActions,
   bridgeState,
   templatesPane,
+  trackersVisible = true,
+  sharedSpaceOnly = false,
 }: {
   t: TFunction;
   notes: LocalNote[];
@@ -226,6 +312,9 @@ export function buildSettingsCategories({
   settingsSecurityReason?: 'protect';
   /** ID & Sync's "Open" for a note the last pass could not push. */
   onOpenNote: (id: string) => void;
+  onOpenRewind: () => void;
+  /** Post-import navigation to a new Custom item or the Custom items category. */
+  onOpenImportResult?: (target: ImportResultTarget) => void;
   setShowSettings: Dispatch<SetStateAction<boolean>>;
   setShowUpgrade: (next: { trigger: UpgradeTrigger }) => void;
   setImportToast: Dispatch<SetStateAction<string | null>>;
@@ -240,10 +329,7 @@ export function buildSettingsCategories({
   createImportFolder: (name: string) => { id: string; created: boolean } | null;
   undoImportedFolders: (ids: readonly string[]) => void;
   applyImportedTagColors: (colors: Map<string, string>) => void;
-  mergeRestoredSettings: (
-    settings: RawCarriedSettings,
-    savedToFinal: ReadonlyMap<string, string>,
-  ) => void;
+  mergeRestoredSettings: MergeRestoredSettings;
   exportSettingsBackup: () => Promise<boolean>;
   restoreSettingsBackup: (parsed: ParsedSettingsBackup) => Promise<void>;
   resetAllSettings: (scope: SettingsResetScope) => Promise<void>;
@@ -333,35 +419,30 @@ export function buildSettingsCategories({
     onToggleDefault: (tpl: LocalNote, makeDefault: boolean) => void;
     onDeleteTemplate: (tpl: LocalNote) => void;
   };
+  /** Whether trackers are visible in the current private space view. */
+  trackersVisible?: boolean;
+  /** When a Shared Space is open, expose only harmless global preferences. */
+  sharedSpaceOnly?: boolean;
 }): SettingsCategory[] {
   const bind = settingsBinder(userSettings, mutateSettings);
   // Design, Editor and Lists are three panes of one sheet, one Settings
   // entry each.
-  const appearancePane = (pane: AppearancePane, initialTab?: string, onOpenPlugins?: () => void, onOpenNinjaActions?: () => void) => (
+  const appearancePane = (pane: AppearancePane, initialTab?: string, onOpenPlugins?: () => void, onOpenQuickTasks?: () => void) => (
     <AppearanceSheet
       onOpenPlugins={onOpenPlugins}
-      onOpenNinjaActions={onOpenNinjaActions}
+      onOpenQuickTasks={onOpenQuickTasks}
       embedded
       pane={pane}
       initialTab={initialTab}
       isPro={auth.isPro ?? false}
       viewMode={viewMode}
       onViewModeChange={onViewModeChange}
-      editorMode={userSettings.editorMode}
+      {...appearanceProps(userSettings, mutateSettings, bind)}
       onEditorModeChange={onEditorModeChange}
       formatBar={formatBarBoard}
-      bind={bind}
-      hiddenViews={userSettings.hiddenViews}
-      hiddenInAll={userSettings.hiddenInAll}
-      archivedInAll={userSettings.archivedInAll}
       onToggleHidden={onToggleHiddenView}
-      onViewOrderChange={bind('viewOrder').onChange}
-      noteColors={noteColorChoice(userSettings.tintNotes, userSettings.noteColorStyle)}
-      onNoteColorsChange={(next) => mutateSettings((prev) => applyNoteColorChoice(prev, next))}
       onOpenUpgrade={(trigger) => setShowUpgrade({ trigger: trigger ?? 'theme' })}
       onClose={() => setShowSettings(false)}
-      customThemes={userSettings.customThemes}
-      themeIcons={userSettings.themeIcons}
       onCustomThemesChange={(update) => mutateSettings((prev) => ({ ...prev, customThemes: update(prev.customThemes) }))}
       onThemeIconsChange={(update) => mutateSettings((prev) => ({ ...prev, themeIcons: update(prev.themeIcons) }))}
       onOpenThemeBuilder={openThemeBuilder}
@@ -383,6 +464,7 @@ export function buildSettingsCategories({
       key={section}
       embedded
       onClose={() => setShowSettings(false)}
+      onOpenImportResult={onOpenImportResult}
       section={section}
       initialTab={initialTab as ImportTab | undefined}
       onOpenHealthSync={onOpenHealthSync}
@@ -432,14 +514,14 @@ export function buildSettingsCategories({
       onExportCalendar={exportCalendar}
       onExportDrawings={exportDrawings && ((ns) => void exportDrawings(ns))}
       onExportNotesMdZip={(ns) => void exportNotesMarkdownZip(ns)}
-      wellness={{
+      wellness={trackersVisible ? {
         isNoteLocked,
         trackerSettings: userSettings.trackerSettings,
         factors: userSettings.factors,
         medications: userSettings.medications,
         isPro: auth.isPro,
         onOpenUpgrade: () => setShowUpgrade({ trigger: null }),
-      }}
+      } : undefined}
       onImportEncrypted={importEncryptedBackup}
       onBlobsRestored={() => {
         imageStoreRef.current?.processPendingUploads().catch((err) =>
@@ -449,39 +531,23 @@ export function buildSettingsCategories({
           console.warn('[attachmentStore] post-restore processPendingUploads failed:', err),
         );
       }}
-      onImported={async (count, skippedDuplicates, repaired) => {
-        // A restore of our own backup mostly matches what the
-        // vault already holds, so "imported N" would be true and
-        // useless. Say what it did to the notes it recognised.
-        setImportToast(
-          repaired && (repaired.updated > 0 || repaired.unchanged > 0)
-            ? t('toast.restoreSummary', { added: count, updated: repaired.updated, unchanged: repaired.unchanged })
-            : skippedDuplicates
-              ? [count > 0 ? t('toast.importedSyncing', { count }) : '', t('shell:bookmarks.importSkipped', { count: skippedDuplicates })].filter(Boolean).join(' ')
-              : t('toast.importedSyncing', { count }),
-        );
-        mutateSettings((prev) =>
-          prev.importHintDismissed ? prev : { ...prev, importHintDismissed: true },
-        );
-        await refresh();
-        void runSync();
-        window.setTimeout(() => setImportToast(null), 4000);
-      }}
+      onImported={importCompletion({ t, setImportToast, mutateSettings, refresh, runSync })}
     />
   );
 
-  return [
+  const categories: SettingsCategory[] = [
             {
               id: 'stats',
               label: t('settings.statsLabel'),
-              group: t('settings.groupYourNotes'),
               icon: railIcon('stats'),
               render: ({ initialTab, navigate }) => (
                 <StatsModal
-                  onOpenWellnessExport={() => navigate('import', 'wellness')}
+                  onOpenRewind={onOpenRewind}
+                  onOpenWellnessExport={trackersVisible ? () => navigate('import', 'wellness') : undefined}
                   embedded
+                  trackersVisible={trackersVisible}
                   initialTab={initialTab === 'wellness' || initialTab === 'writing' || initialTab === 'medication' || initialTab === 'mood' ? initialTab : 'overview'}
-                  {...(statsTracker ? { initialTracker: statsTracker } : {})}
+                  {...(trackersVisible && statsTracker ? { initialTracker: statsTracker } : {})}
                   onShowEntries={onShowTrackerEntries}
                   onShowInCalendar={onShowTrackerInCalendar}
                   notes={notes}
@@ -491,6 +557,7 @@ export function buildSettingsCategories({
                   // template nothing can resolve the id back into a name.
                   medications={userSettings.medications}
                   notesCreated={userSettings.notesCreated}
+                  writingDays={userSettings.writingDays?.dates}
                   firstSeenAt={userSettings.firstSeenAt}
                   trackerSettings={userSettings.trackerSettings}
                   factors={userSettings.factors}
@@ -510,7 +577,6 @@ export function buildSettingsCategories({
             {
               id: 'templates',
               label: t('templates.title'),
-              group: t('settings.groupYourNotes'),
               icon: railIcon('templates'),
               render: () => (
                 <TemplatesModal
@@ -533,21 +599,18 @@ export function buildSettingsCategories({
             {
               id: 'import',
               label: t('settings.importLabel'),
-              group: t('settings.groupYourNotes'),
               icon: railIcon('import'),
               render: ({ initialTab, navigate }) => importPane('transfer', initialTab, () => navigate('trackers', 'health')),
             },
             {
               id: 'backup',
               label: t('settings.backupLabel'),
-              group: t('settings.groupYourNotes'),
               icon: railIcon('backup'),
               render: ({ initialTab }) => importPane('backup', initialTab),
             },
             {
               id: 'storage',
               label: t('settings.storageLabel'),
-              group: t('settings.groupYourNotes'),
               icon: railIcon('storage'),
               render: ({ initialTab, navigate }) => (
                 <StoragePane
@@ -610,46 +673,40 @@ export function buildSettingsCategories({
             },
             {
               id: 'design',
-              label: t('settings.appearanceLabel'),
-              group: t('settings.groupPreferences'),
+              label: t('common:palette.groups.themes'),
               icon: railIcon('design'),
               render: () => appearancePane('design'),
             },
             {
               id: 'editor',
               label: t('settings.editorLabel'),
-              group: t('settings.groupPreferences'),
               icon: railIcon('editor'),
               render: ({ initialTab, navigate }) => appearancePane('editor', initialTab, () => navigate('downloads', 'plugins')),
             },
             {
               id: 'tasks',
               label: t('shell:tagsRail.tasks'),
-              group: t('settings.groupPreferences'),
               icon: railIcon('tasks'),
               render: ({ initialTab, navigate }) =>
-                appearancePane('tasks', initialTab, undefined, () => navigate('hotkeys', 'ninja')),
+                appearancePane('tasks', initialTab, undefined, () => navigate('ninja', 'tasks')),
             },
             {
               id: 'formatBar',
               label: t('settings.formatBarLabel'),
-              group: t('settings.groupPreferences'),
               icon: railIcon('formatBar'),
-              render: () => appearancePane('formatBar'),
+              render: ({ initialTab }) => appearancePane('formatBar', initialTab),
             },
             {
               id: 'lists',
               label: t('settings.listsLabel'),
-              group: t('settings.groupPreferences'),
               icon: railIcon('lists'),
               render: ({ initialTab }) => appearancePane('lists', initialTab),
             },
-            {
+            ...(trackersVisible ? [{
               id: 'trackers',
               label: t('settings.trackersLabel'),
-              group: t('settings.groupPreferences'),
               icon: railIcon('trackers'),
-              render: ({ initialTab, navigate }) => (
+              render: ({ initialTab, navigate }: { initialTab?: string; navigate: (id: string, tab?: string, setting?: string) => void }) => (
                 <TrackerSettingsPane
                   initialTab={initialTab}
                   settings={userSettings.trackerSettings}
@@ -668,20 +725,18 @@ export function buildSettingsCategories({
                   healthSyncActions={healthSyncActions}
                 />
               ),
-            },
+            }] : []),
             {
               id: 'language',
               label: t('settings.languageLabel'),
               // No shell description: the language grid's subtitle sits
               // inside LanguageSheet, directly above the grid it describes.
-              group: t('settings.groupPreferences'),
               icon: railIcon('language'),
-              render: () => <LanguageSheet embedded onClose={() => setShowSettings(false)} />,
+              render: () => <LanguageSheet embedded />,
             },
             {
               id: 'date',
               label: t('settings.calendarLabel'),
-              group: t('settings.groupPreferences'),
               icon: railIcon('date'),
               render: ({ initialTab, navigate }) => (
                 <DateTimePane
@@ -708,6 +763,7 @@ export function buildSettingsCategories({
                   }
                   calendar={
                     <CalendarSettings
+                      onOpenQuickEvents={() => navigate('ninja', 'events')}
                       value={userSettings.calendar}
                       onChange={bind('calendar').onChange}
                       weekStart={userSettings.weekStart}
@@ -717,13 +773,7 @@ export function buildSettingsCategories({
                       onUpgrade={() => setShowUpgrade({ trigger: 'alerts' })}
                       feeds={calendarFeeds}
                       appLockEnabled={userSettings.appLockEnabled}
-                    />
-                  }
-                  ninja={
-                    <NinjaEventsTab
-                      setting="date.ninja"
-                      onOpenQuickTasks={() => navigate('tasks', 'ninja')}
-                      onOpenAllActions={() => navigate('hotkeys', 'ninja')}
+                      trackersVisible={trackersVisible}
                     />
                   }
                 />
@@ -732,24 +782,15 @@ export function buildSettingsCategories({
             {
               id: 'plan',
               label: t('settings.planLabel'),
-              group: t('settings.planLabel'),
               icon: railIcon('plan'),
               render: ({ navigate, initialTab }) => (
                 <SyncOptionsModal
                   embedded
                   tab="plan"
                   initialSection={initialTab === 'connectedAccounts' || initialTab === 'keyCustody' ? initialTab : 'overview'}
-                  custodySettings={{ hasPin: Boolean(userSettings.pinHash && userSettings.pinSalt), pinCredential: `${userSettings.pinHash ?? ''}:${userSettings.pinSalt ?? ''}`, pinTimeoutMinutes: userSettings.pinTimeoutMinutes,
-                    userSettings, onSettingsChange: (next, base) => mutateSettings((prev) => withCredentialChanges(prev, base, next)) }}
+                  {...syncOptionsProps(userSettings, mutateSettings)}
                   onOpenPhrase={() => navigate('security', 'phrase')}
                   onOpenSync={() => navigate('me', 'overview')}
-                  deviceLabels={userSettings.deviceLabels}
-                  onRenameDevice={(deviceId, name, serverName) =>
-                    mutateSettings((prev) => ({
-                      ...prev,
-                      deviceLabels: setDeviceLabel(prev.deviceLabels, deviceId, name, serverName),
-                    }))
-                  }
                   onOpenRating={() => navigate('about', 'rating')}
                   onSyncNow={runSync}
                   onOpenNote={onOpenNote}
@@ -762,27 +803,15 @@ export function buildSettingsCategories({
             {
               id: 'security',
               label: t('settings.securityLabel'),
-              group: t('settings.planLabel'),
               icon: railIcon('security'),
               render: ({ initialTab, navigate }) => (
                 <SecurityModal
                   embedded
                   phrase={auth.phrase}
-                  defaultTab={initialTab === 'biometric' || initialTab === 'phrase' || initialTab === 'twoFactor' || initialTab === 'passkeys' ? initialTab : 'pin'}
+                  bind={bind}
+                  defaultTab={initialTab === 'vault' || initialTab === 'biometric' || initialTab === 'phrase' || initialTab === 'twoFactor' || initialTab === 'passkeys' ? initialTab : 'pin'}
                   reason={settingsSecurityReason}
-                  pinTimeoutMinutes={userSettings.pinTimeoutMinutes}
-                  onPinTimeoutChange={(minutes) => {
-                    endExpiredPinWindow(userSettings.pinTimeoutMinutes);
-                    mutateSettings((prev) => ({ ...prev, pinTimeoutMinutes: minutes }));
-                  }}
-                  appLockTimeoutMinutes={userSettings.appLockTimeoutMinutes}
-                  onAppLockTimeoutChange={(minutes) => {
-                    mutateSettings((prev) => ({ ...prev, appLockTimeoutMinutes: minutes }));
-                  }}
-                  userSettings={userSettings}
-                  onSettingsChange={(next, base) => {
-                    mutateSettings((prev) => withCredentialChanges(prev, base, next));
-                  }}
+                  {...securityProps(userSettings, mutateSettings)}
                   onClose={() => setShowSettings(false)}
                   onOpenCustody={() => navigate('plan', 'keyCustody')}
                   onOpenSync={() => navigate('me', 'overview')}
@@ -793,7 +822,6 @@ export function buildSettingsCategories({
             {
               id: 'me',
               label: t('settings.accountLabel', exemptOpts('notes:settings.accountLabel')),
-              group: t('settings.planLabel'),
               icon: railIcon('me'),
               render: ({ initialTab, navigate }) => (
                 <SyncOptionsModal
@@ -813,30 +841,22 @@ export function buildSettingsCategories({
                 />
               ),
             },
-            // On keyboard devices this is Hotkeys (Typing, Drawing, Ninja).
-            // On touch-only devices it opens the Ninja overview guide directly.
-            ...(isTouchOnly() ? [{
-              id: 'hotkeys',
-              label: t('settings:ninjaGuide.overviewTab'),
-              group: t('settings:devices.thisDevice'),
+            {
+              id: 'ninja',
+              label: t('common:quickSwitcher.jumpTo'),
               icon: <NinjaIcon size={18} />,
-              render: ({ initialTab, navigate }: { initialTab?: string; navigate: (id: string, tab?: string) => void }) => (
-                <HotkeysPane
-                  initialTab={initialTab}
-                  onOpenTasksNinja={() => navigate('tasks', 'ninja')}
-                  onOpenCalendarNinja={() => navigate('date', 'ninja')}
-                />
-              ),
-            }] : [{
+              render: ({ initialTab }) => <NinjaPane initialTab={initialTab} />,
+            },
+            ...(isTouchOnly() ? [] : [{
               id: 'hotkeys',
               label: t('landing:about.tabs.hotkeys'),
-              group: t('settings:devices.thisDevice'),
               icon: railIcon('hotkeys'),
-              render: ({ initialTab, navigate }: { initialTab?: string; navigate: (id: string, tab?: string) => void }) => (
+              render: ({ initialTab }: { initialTab?: string }) => (
                 <HotkeysPane
                   initialTab={initialTab}
-                  onOpenTasksNinja={() => navigate('tasks', 'ninja')}
-                  onOpenCalendarNinja={() => navigate('date', 'ninja')}
+                  isPro={auth.isPro ?? false}
+                  onOpenUpgrade={(trigger) => setShowUpgrade({ trigger })}
+                  vim={vimSettings()}
                 />
               ),
             }]),
@@ -844,15 +864,19 @@ export function buildSettingsCategories({
             ...(appSizeSupported() ? [{
               id: 'system',
               label: t('settings:system.railLabel'),
-              group: t('settings:devices.thisDevice'),
               icon: railIcon('system'),
-              render: () => <SystemPane />,
+              render: () => <SystemPane
+                appLockEnabled={userSettings.appLockEnabled}
+                sharedSpaceOnly={sharedSpaceOnly}
+                pinnedNoteCandidates={mobileWidgetsAvailable() && !sharedSpaceOnly ? notes.filter(n => widgetPinnedCandidate(n, {
+                  userSettings, sharedSpaceOnly, protectedViews: userSettings.protectedViews, isItemProtected: isNoteLocked,
+                })) : []}
+              />,
             }] : []),
             // Phone Autofill & Passkeys (iOS & Android only): own top-level entry under This device.
             ...(isPhoneAutofillShown() ? [{
               id: 'autofill',
               label: t('security:phoneAutofill.heading'),
-              group: t('settings:devices.thisDevice'),
               icon: railIcon('autofill'),
               render: ({ navigate }: { navigate: (id: string, tab?: string) => void }) => (
                 <PhoneAutofillPane
@@ -867,7 +891,6 @@ export function buildSettingsCategories({
             {
               id: 'downloads',
               label: t('shell:tagsRail.downloads'),
-              group: t('settings.groupBrand'),
               icon: railIcon('downloads'),
               badgeTip: updateAvailable ? t('common:updateToast.available') : undefined,
               render: ({ initialTab, navigate }) => (
@@ -896,7 +919,6 @@ export function buildSettingsCategories({
               id: 'commandLine',
               label: t('shell:cli.railLabel'),
               title: t('shell:cli.title'),
-              group: t('settings.groupBrand'),
               icon: railIcon('commandLine'),
               render: ({ navigate }: { navigate: (id: string, tab?: string) => void }) => (
                 <CommandLinePane
@@ -917,12 +939,13 @@ export function buildSettingsCategories({
             {
               id: 'about',
               label: t('settings.aboutLabel'),
-              group: t('settings.groupBrand'),
               icon: railIcon('about'),
               badgeTip: updateAvailable ? t('common:updateToast.available') : undefined,
               render: ({ initialTab }) => (
                 <AboutModal
                   embedded
+                  isPro={auth.isPro === true}
+                  onRated={() => mutateSettings(markRatingDone)}
                   onClose={() => setShowSettings(false)}
                   initialTab={initialTab === 'rating' ? initialTab : 'about'}
                 />
@@ -934,9 +957,11 @@ export function buildSettingsCategories({
               // it in-app.
               id: 'help',
               label: t('settings.helpLabel'),
-              group: t('settings.groupBrand'),
               icon: railIcon('help'),
               href: siteHref(helpPath(activeLocale())),
             },
-          ] satisfies SettingsCategory[];
+          ];
+  if (!sharedSpaceOnly) return categories;
+  const GLOBAL_PREF_SECTIONS = new Set(['design', 'editor', 'formatBar', 'language', 'hotkeys', 'system', 'about', 'help']);
+  return categories.filter((c) => GLOBAL_PREF_SECTIONS.has(c.id));
 }

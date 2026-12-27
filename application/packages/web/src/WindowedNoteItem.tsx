@@ -2,12 +2,17 @@ import { memo, useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import NoteRow, { noteRootProps, type NoteRowProps } from './NoteRow';
 import NoteCard from './NoteCard';
+import type { LocalNote } from './db';
+import type { ListPrefs } from './listPrefs';
+import type { ListEntry } from './ListGroupHeader';
+import { deriveExcerpt } from './notesViewUtils';
 import { windowItemSizes } from './notesView/listPlace';
+import { isStandaloneType } from './tasks/standaloneType';
 
 type WindowObserver = {
   observer: IntersectionObserver;
   watchers: Map<Element, (entry: IntersectionObserverEntry) => void>;
-  anchor: { el: Element; top: number; scrollTop: number } | null;
+  capture: () => void;
 };
 const windows = new WeakMap<Element, WindowObserver>();
 
@@ -15,32 +20,39 @@ function scrollRoot(el: Element): HTMLElement {
   return (el.closest('.overflow-y-auto') ?? el.parentElement!) as HTMLElement;
 }
 
-/** The first item at the top edge of the pane, by binary search over the items in order. */
-function topItem(root: HTMLElement): Element | null {
+// A density change can replace every observer in one commit. Keep the
+// position on the pane and verify the item id even if its element changes.
+const anchors = new WeakMap<HTMLElement, { index: number; id: string | null; top: number; scrollTop: number; end: boolean }>();
+function captureAnchor(root: HTMLElement) {
   const items = root.children;
   const edge = root.getBoundingClientRect().top;
-  let lo = 0, hi = items.length - 1, found: Element | null = null;
+  let lo = 0, hi = items.length - 1, found = -1;
   while (lo <= hi) {
     const mid = (lo + hi) >> 1;
     const item = items[mid]!;
-    if (item.getBoundingClientRect().bottom > edge) { found = item; hi = mid - 1; } else lo = mid + 1;
+    if (item.getBoundingClientRect().bottom > edge) { found = mid; hi = mid - 1; } else lo = mid + 1;
   }
-  return found;
+  if (found < 0) return;
+  const el = items[found]!;
+  anchors.set(root, {
+    index: found, id: el.getAttribute('data-item-id'), top: el.getBoundingClientRect().top - edge,
+    scrollTop: root.scrollTop, end: root.scrollTop > 0 && root.scrollHeight - root.clientHeight - root.scrollTop <= 1,
+  });
 }
 
-/* An item swaps its element when it mounts or unmounts, so the pane keeps
- * its own scroll anchor: the top item is noted before the swap and held in
- * place after it. The browser's anchoring is off, because WebKit moved the
- * pane back down on each swap above the view, and a person scrolling up
- * met the same rows again and again. */
+// Browser anchoring can undo upward scrolling in WebKit as rows swap.
 function holdAnchor(el: Element) {
   const root = scrollRoot(el);
-  const window = windows.get(root);
-  const anchor = window?.anchor;
-  if (!window || !anchor) return;
-  window.anchor = null;
-  if (!anchor.el.isConnected || root.scrollTop !== anchor.scrollTop) return;
-  const drift = anchor.el.getBoundingClientRect().top - anchor.top;
+  const anchor = anchors.get(root);
+  if (!anchor) return;
+  anchors.delete(root);
+  const item = root.children[anchor.index];
+  if (!item || item.getAttribute('data-item-id') !== anchor.id) return;
+  const end = root.scrollHeight - root.clientHeight;
+  // A shorter layout can clamp the old offset to the new end before this effect.
+  if (root.scrollTop !== anchor.scrollTop && !(anchor.scrollTop > end && root.scrollTop === end)) return;
+  const drift = anchor.end ? end - root.scrollTop
+    : item.getBoundingClientRect().top - root.getBoundingClientRect().top - anchor.top;
   if (drift) root.scrollTop += drift;
 }
 
@@ -49,15 +61,16 @@ function watch(el: Element, update: (entry: IntersectionObserverEntry) => void) 
   let window = windows.get(root);
   if (!window) {
     const watchers: WindowObserver['watchers'] = new Map();
+    const capture = () => captureAnchor(root);
+    root.addEventListener('scroll', capture);
     const observer = new IntersectionObserver((entries) => {
-      const top = topItem(root);
-      window!.anchor = top && { el: top, top: top.getBoundingClientRect().top, scrollTop: root.scrollTop };
+      capture();
       for (const entry of entries) watchers.get(entry.target)?.(entry);
     }, { root, rootMargin: '800px' });
-    windows.set(root, window = { observer, watchers, anchor: null });
+    windows.set(root, window = { observer, watchers, capture });
     root.style.overflowAnchor = 'none';
   }
-  const { observer, watchers } = window;
+  const { observer, watchers, capture } = window;
   watchers.set(el, update);
   observer.observe(el);
   return () => {
@@ -65,17 +78,56 @@ function watch(el: Element, update: (entry: IntersectionObserverEntry) => void) 
     observer.unobserve(el);
     if (!watchers.size) {
       observer.disconnect();
+      root.removeEventListener('scroll', capture);
       windows.delete(root);
       root.style.overflowAnchor = '';
     }
   };
 }
 
+function rowHasPreview(note: LocalNote, prefs: ListPrefs, locked: boolean): boolean {
+  if (!prefs.showPreview || locked) return false;
+  if (isStandaloneType(note.type) || note.type === 'contact') return deriveExcerpt(note).trim().length > 0;
+  return true;
+}
+
+// Keep fractional line heights: rounding per item compounds over a long list.
+function rowHeight(note: LocalNote, prefs: ListPrefs, locked: boolean) {
+  const title = prefs.showDate || prefs.showTime ? 41 : 38;
+  const lines = prefs.longPreview ? 3 : 1;
+  const preview = rowHasPreview(note, prefs, locked) ? 2 + lines * 20.25 : 0;
+  const chips = prefs.showTags && (note.folderId || note.tags?.length) ? 26 : 0;
+  return title + preview + chips;
+}
+
+// Tags can be concentrated below the first slice. Count each row once so
+// revealing another batch only needs a lookup, even on a jump to the end.
+export function remainingRowHeights(
+  rows: readonly (LocalNote | ListEntry)[],
+  prefs: ListPrefs,
+  locked: (note: LocalNote) => boolean,
+): Float64Array {
+  const tailHeights = new Float64Array(rows.length);
+  let height = 0;
+  for (let i = rows.length - 1; i >= 0; i--) {
+    const row = rows[i]!;
+    if ('kind' in row && row.kind !== 'note') {
+      height += row.kind === 'gap' ? 24 : i === 0 ? 31 : 46;
+    } else {
+      const note = 'kind' in row ? row.note : row;
+      height += rowHeight(note, prefs, locked(note));
+    }
+    tailHeights[i] = height;
+  }
+  return tailHeights;
+}
+
 /** Keep the row's space and keyboard destination while its contents unmount.
  * Grid placement remains CSS-owned, including mixed-width calendar cards.
  */
 function WindowedNoteItem({ grid, ...props }: NoteRowProps & { grid: boolean }) {
-  const key = `${grid}:${JSON.stringify(props.listPrefs)}:${props.isNoteLocked}:${!!props.selectionMode}`;
+  const estimate = grid ? 180 : rowHeight(props.note, props.listPrefs, props.isNoteLocked);
+  const key = `${grid}:${estimate}:${JSON.stringify(props.listPrefs)}:${props.isNoteLocked}:${!!props.selectionMode}`;
   const [near, setNear] = useState(() => typeof IntersectionObserver === 'undefined');
   const root = useRef<HTMLElement | null>(null);
   const focused = useRef(false);
@@ -125,7 +177,7 @@ function WindowedNoteItem({ grid, ...props }: NoteRowProps & { grid: boolean }) 
       data-item-id={props.note.id}
       data-window-placeholder=""
       aria-label={props.note.title || undefined}
-      style={{ height: size?.height ?? (grid ? 180 : 40), listStyle: 'none' }}
+      style={{ height: size?.height ?? estimate, listStyle: 'none' }}
       onFocus={() => {
         focused.current = true;
         flushSync(() => setNear(true));

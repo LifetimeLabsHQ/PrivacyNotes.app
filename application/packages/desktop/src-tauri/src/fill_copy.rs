@@ -128,13 +128,16 @@ fn parse_outbox(expected_id: &str, bytes: &[u8]) -> Option<OutboxEntry> {
 }
 
 #[cfg(any(target_os = "ios", test))]
-pub fn list_outbox_in(dir: &Path) -> Vec<OutboxSummary> {
-    let Ok(entries) = std::fs::read_dir(dir) else {
-        return Vec::new();
+pub fn list_outbox_in(dir: &Path) -> Result<Vec<OutboxSummary>, String> {
+    let entries = match std::fs::read_dir(dir) {
+        Ok(entries) => entries,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(_) => return Err("io".to_owned()),
     };
-    let mut out = Vec::new();
+    let mut files = Vec::new();
     let now = SystemTime::now();
-    for entry in entries.flatten() {
+    for entry in entries {
+        let entry = entry.map_err(|_| "io".to_owned())?;
         let name = entry.file_name();
         let Some(name_str) = name.to_str() else {
             continue;
@@ -159,9 +162,18 @@ pub fn list_outbox_in(dir: &Path) -> Vec<OutboxSummary> {
         if !is_uuid(stem) {
             continue;
         }
+        let meta = entry.metadata().map_err(|_| "io".to_owned())?;
+        if meta.is_file() {
+            files.push((meta.modified().map_err(|_| "io".to_owned())?, stem.to_owned(), path));
+        }
+    }
+    // Older rows have no proof-bound sequence. Apply the cap after ordering them.
+    files.sort_unstable();
+    let mut out = Vec::new();
+    for (_, stem, path) in files {
         match read_capped_regular(&path, MAX_OUTBOX_BYTES) {
             CappedRead::Bytes(bytes) => {
-                if let Some(parsed) = parse_outbox(stem, &bytes) {
+                if let Some(parsed) = parse_outbox(&stem, &bytes) {
                     out.push(OutboxSummary {
                         id: parsed.id,
                         kind: parsed.kind,
@@ -172,11 +184,11 @@ pub fn list_outbox_in(dir: &Path) -> Vec<OutboxSummary> {
                     }
                 }
             }
-            CappedRead::Invalid | CappedRead::Unreadable => {}
+            CappedRead::Invalid => {}
+            CappedRead::Unreadable => return Err("io".to_owned()),
         }
     }
-    out.sort_by(|a, b| a.id.cmp(&b.id));
-    out
+    Ok(out)
 }
 
 #[cfg(any(target_os = "ios", test))]
@@ -472,11 +484,11 @@ pub async fn fill_outbox_list(
     #[cfg(target_os = "ios")]
     {
         let Some((dir, _)) = outbox_and_pending(&app) else {
-            return Ok(Vec::new());
+            return Err("io".to_owned());
         };
         tauri::async_runtime::spawn_blocking(move || list_outbox_in(&dir))
             .await
-            .map_err(|_| "io".to_owned())
+            .map_err(|_| "io".to_owned())?
     }
 }
 
@@ -579,6 +591,7 @@ pub async fn fill_open_os_settings(
     };
     tauri::async_runtime::spawn_blocking(move || {
         use tauri_plugin_phone_autofill::PhoneAutofillExt;
+        let _front = crate::gate::opener();
         app.phone_autofill()
             .open_os_settings(validated_pkg.as_deref())
     })
@@ -703,6 +716,11 @@ pub async fn fill_cxp_export(
     #[cfg(target_os = "ios")]
     {
         use tauri_plugin_phone_autofill::PhoneAutofillExt;
+        let (_beside, _front) = tauri::async_runtime::spawn_blocking(|| {
+            (crate::gate::dialog(), crate::gate::opener())
+        })
+        .await
+        .map_err(|_| "io".to_owned())?;
         app.phone_autofill().cxp_export(window.as_ref(), &cxf_json).await
     }
 }
@@ -725,6 +743,11 @@ pub async fn fill_cxp_import(
     #[cfg(target_os = "android")]
     {
         use tauri_plugin_phone_autofill::PhoneAutofillExt;
+        let (_beside, _front) = tauri::async_runtime::spawn_blocking(|| {
+            (crate::gate::dialog(), crate::gate::opener())
+        })
+        .await
+        .map_err(|_| "io".to_owned())?;
         let imported = app.phone_autofill().cxp_import().await?;
         if imported.cxf_json.len() > MAX_CXP_JSON_BYTES {
             return Err("too-large".to_owned());
@@ -748,6 +771,32 @@ mod tests {
     }
 
     #[test]
+    fn distinguishes_absent_and_unreadable_queues() {
+        let dir = scratch_dir("unreadable");
+        let path = dir.join("outbox");
+        assert!(list_outbox_in(&path).unwrap().is_empty());
+        std::fs::write(&path, b"sample").unwrap();
+        assert!(list_outbox_in(&path).is_err());
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn orders_legacy_files_by_write_time_before_uuid() {
+        let dir = scratch_dir("ordered");
+        let first = "99999999-9999-4999-8999-999999999999";
+        let last = "11111111-1111-4111-8111-111111111111";
+        for (id, seconds) in [(first, 10), (last, 20)] {
+            let file = dir.join(format!("{id}.json"));
+            std::fs::write(&file, format!(r#"{{"v":1,"id":"{id}","kind":"loginedit","payload":"sample"}}"#)).unwrap();
+            std::fs::File::options().write(true).open(file).unwrap()
+                .set_modified(SystemTime::UNIX_EPOCH + Duration::from_secs(seconds)).unwrap();
+        }
+        let ids: Vec<_> = list_outbox_in(&dir).unwrap().into_iter().map(|row| row.id).collect();
+        std::fs::remove_dir_all(dir).unwrap();
+        assert_eq!(ids, [first, last]);
+    }
+
+    #[test]
     fn lists_reads_and_removes_valid_outbox_items_only() {
         let dir = scratch_dir("valid");
         let id = "11111111-1111-4111-8111-111111111111";
@@ -766,7 +815,7 @@ mod tests {
         )
         .unwrap();
 
-        let listed = list_outbox_in(&dir);
+        let listed = list_outbox_in(&dir).unwrap();
         assert_eq!(listed.len(), 1);
         assert_eq!(listed[0].id, id);
         assert_eq!(listed[0].kind, "login");
@@ -798,7 +847,7 @@ mod tests {
         let big_body = format!(r#"{{"v":1,"id":"{big_id}","kind":"loginedit","payload":"{big_payload}"}}"#);
         std::fs::write(dir.join(format!("{big_id}.json")), big_body).unwrap();
         assert_eq!(read_outbox_in(&dir, big_id).unwrap_err(), "invalid");
-        assert!(list_outbox_in(&dir).is_empty());
+        assert!(list_outbox_in(&dir).unwrap().is_empty());
 
         // Symlink refused
         #[cfg(unix)]
@@ -812,7 +861,7 @@ mod tests {
             .unwrap();
             std::os::unix::fs::symlink(&target, dir.join(format!("{sym_id}.json"))).unwrap();
             assert_eq!(read_outbox_in(&dir, sym_id).unwrap_err(), "invalid");
-            assert!(list_outbox_in(&dir).is_empty());
+            assert!(list_outbox_in(&dir).unwrap().is_empty());
         }
 
         let _ = std::fs::remove_dir_all(&dir);

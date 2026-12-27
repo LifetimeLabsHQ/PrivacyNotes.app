@@ -1,7 +1,8 @@
+import { escapeHtml } from './escapeHtml';
 import Highlight from '@tiptap/extension-highlight';
 import type { BlockMathOptions, InlineMathOptions } from '@tiptap/extension-mathematics';
 import { InputRule, Node, mergeAttributes } from '@tiptap/core';
-import { mathNodeView } from './editorMath';
+import { mathEditability, mathNodeView } from './editorMath';
 import { finishSkipDelimiterTrim, skipDelimiterTrim } from './editorTextStyle';
 
 /** Minimal typing for the markdown-it inline state the math rule touches. */
@@ -24,32 +25,9 @@ interface MathBlockState {
   push: (type: string, tag: string, nesting: number) => { content: string; map?: [number, number]; block?: boolean };
 }
 
-/** Escape a latex run for embedding in a data-latex attribute. */
-function escapeLatexAttr(latex: string): string {
-  return latex
-    .replace(/&/g, '&amp;')
-    .replace(/"/g, '&quot;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
-}
-
-/**
- * markdown-it inline rule for `$inline$` math. Emits the
- * span[data-type="inline-math"] HTML that InlineMath's parseHTML rebuilds, so
- * math stored as plain `$...$` markdown renders on load - the extension itself
- * only converts while TYPING (input rules).
- *
- * Currency guards follow markdown-it-katex: the opening $ must be followed by
- * non-space, the closing $ preceded by non-space and not followed by a digit,
- * so "$5 and $10" stays plain text. A literal `\$` never reaches this rule
- * (markdown-it's escape rule runs first).
- *
- * `$$` is explicitly NOT handled here - it is block math now, owned by
- * blockMathRule below. Before the move to @tiptap/extension-mathematics both
- * delimiters produced one inline node distinguished by a `display` attribute;
- * the official extension models them as two node types, which is the more
- * honest schema (a display equation is a block, not a very tall word).
- */
+// Input rules only run while typing, so stored inline math needs a parse rule.
+// The spacing and digit checks keep currency like "$5 and $10" literal.
+// markdown-it handles escaped dollars first, and blockMathRule owns `$$`.
 function inlineMathRule(state: MathParseState, silent: boolean): boolean {
   const { src, pos } = state;
   if (src[pos] !== '$') return false;
@@ -60,7 +38,7 @@ function inlineMathRule(state: MathParseState, silent: boolean): boolean {
   let end = -1;
   while (search < state.posMax) {
     const idx = src.indexOf('$', search);
-    if (idx < 0) break;
+    if (idx < 0 || idx >= state.posMax) break;
     if (src[idx - 1] === '\\') {
       search = idx + 1;
       continue;
@@ -72,10 +50,10 @@ function inlineMathRule(state: MathParseState, silent: boolean): boolean {
   const latex = src.slice(start, end);
   if (/\s/.test(src[end - 1] ?? '')) return false;
   if (/\d/.test(src[end + 1] ?? '')) return false;
-  if (latex.includes('\n')) return false;
+  if (latex.includes('\n') || latex.includes('<span data-type="inline-math"')) return false;
   if (!silent) {
     const token = state.push('html_inline', '', 0);
-    token.content = `<span data-type="inline-math" data-latex="${escapeLatexAttr(latex)}"></span>`;
+    token.content = `<span data-type="inline-math" data-latex="${escapeHtml(latex)}"></span>`;
   }
   state.pos = end + 1;
   return true;
@@ -88,6 +66,10 @@ function inlineMathRule(state: MathParseState, silent: boolean): boolean {
  *
  * Emits div[data-type="block-math"], which BlockMath's parseHTML rebuilds.
  */
+// A failed suffix scan stays valid when quote/list markers move the start
+// offsets: the closing dollars sit at the end of the physical line.
+const missingMathClose = new WeakMap<MathBlockState, { from: number; to: number }>();
+
 function blockMathRule(
   state: MathBlockState,
   startLine: number,
@@ -107,24 +89,28 @@ function blockMathRule(
     // One-line form: $$latex$$
     latex = firstLine.slice(0, -2);
   } else {
-    // Multi-line form: scan forward for the closing $$.
-    const lines: string[] = firstLine ? [firstLine] : [];
-    let found = false;
-    for (let line = startLine + 1; line <= endLine; line++) {
+    const missed = missingMathClose.get(state);
+    if (missed && startLine + 1 >= missed.from && endLine <= missed.to) return false;
+    const lines: string[] | null = silent ? null : firstLine ? [firstLine] : [];
+    let nonempty = !!firstLine.trim();
+    for (let line = startLine + 1; line < endLine; line++) {
       const lStart = state.bMarks[line]! + state.tShift[line]!;
-      const lMax = state.eMarks[line]!;
-      const text = state.src.slice(lStart, lMax).trimEnd();
+      const text = state.src.slice(lStart, state.eMarks[line]!).trimEnd();
       if (text.endsWith('$$')) {
         const head = text.slice(0, -2);
-        if (head) lines.push(head);
+        if (silent) return nonempty || !!head.trim();
+        if (head) lines?.push(head);
         lastLine = line;
-        found = true;
         break;
       }
-      lines.push(text);
+      if (text) nonempty = true;
+      lines?.push(text);
     }
-    if (!found) return false;
-    latex = lines.join('\n');
+    if (lastLine === startLine) {
+      missingMathClose.set(state, { from: startLine + 1, to: endLine });
+      return false;
+    }
+    latex = lines!.join('\n');
   }
 
   latex = latex.trim();
@@ -132,7 +118,7 @@ function blockMathRule(
   if (silent) return true;
 
   const token = state.push('html_block', '', 0);
-  token.content = `<div data-type="block-math" data-latex="${escapeLatexAttr(latex)}"></div>\n`;
+  token.content = `<div data-type="block-math" data-latex="${escapeHtml(latex)}"></div>\n`;
   token.map = [startLine, lastLine + 1];
   token.block = true;
   state.line = lastLine + 1;
@@ -231,6 +217,7 @@ export const InlineMathWithMarkdown = Node.create<InlineMathOptions>({
 
   addStorage() {
     return {
+      views: new Set<(editable: boolean) => void>(),
       markdown: {
         serialize(
           state: { write: (s: string) => void },
@@ -247,9 +234,13 @@ export const InlineMathWithMarkdown = Node.create<InlineMathOptions>({
     };
   },
 
+  addProseMirrorPlugins() {
+    return [mathEditability(this.storage.views)];
+  },
+
   /** Source editing in place - see mathNodeView. */
   addNodeView() {
-    return mathNodeView({ block: false, katexOptions: this.options.katexOptions });
+    return mathNodeView(this.storage.views, { block: false, katexOptions: this.options.katexOptions });
   },
 
   /**
@@ -354,6 +345,7 @@ export const BlockMathWithMarkdown = Node.create<BlockMathOptions>({
 
   addStorage() {
     return {
+      views: new Set<(editable: boolean) => void>(),
       markdown: {
         serialize(
           state: { text: (s: string, escape: boolean) => void; closeBlock: (n: unknown) => void },
@@ -375,9 +367,13 @@ export const BlockMathWithMarkdown = Node.create<BlockMathOptions>({
     };
   },
 
+  addProseMirrorPlugins() {
+    return [mathEditability(this.storage.views)];
+  },
+
   /** Source editing in place - see mathNodeView. */
   addNodeView() {
-    return mathNodeView({ block: true, katexOptions: this.options.katexOptions });
+    return mathNodeView(this.storage.views, { block: true, katexOptions: this.options.katexOptions });
   },
 
   /** Double-dollar input rule, replacing upstream's `$$$x$$$`. See the note on
@@ -417,21 +413,14 @@ export function crossesPlainLine(content: string): boolean {
   return /(^|[^\\])\n/.test(content);
 }
 
-/**
- * markdown-it inline rule for ==highlight== (Obsidian's syntax). Guards
- * mirror the math rule: the run must hug its delimiters (no space just
- * inside), stay on one line (a hard break excepted), and be non-empty - so "a == b" comparisons
- * survive as text. Nested marks inside the run are not re-parsed on
- * load (single escaped token); the typing path (Highlight's own input
- * rule) supports nesting normally.
- */
+// Require tight delimiters so comparisons like "a == b" stay plain text.
 function highlightRule(state: MathParseState, silent: boolean): boolean {
   const { src, pos } = state;
   if (src[pos] !== '=' || src[pos + 1] !== '=') return false;
   const start = pos + 2;
   if (/[\s=]/.test(src[start] ?? '') || start >= state.posMax) return false;
   const end = src.indexOf('==', start);
-  if (end < 0 || end === start) return false;
+  if (end < 0 || end + 2 > state.posMax || end === start) return false;
   const content = src.slice(start, end);
   if (crossesPlainLine(content)) return false;
   if (/\s/.test(src[end - 1] ?? '')) return false;
@@ -439,13 +428,8 @@ function highlightRule(state: MathParseState, silent: boolean): boolean {
     state.pos = end + 2;
     return true;
   }
-  // Emit <mark> as two html_inline tokens and RECURSE over the run between
-  // them, instead of escaping the run into one token. The old single-token
-  // form meant `==text with **bold** inside==` stored the asterisks literally
-  // on load, even though typing the same thing nested correctly - so a note
-  // changed appearance just by being reopened. Narrowing posMax to the closing
-  // delimiter is markdown-it's own idiom for a bounded inline sub-parse; it is
-  // restored immediately after.
+  // Bound the nested parse to the highlight so inner marks survive reopening
+  // without consuming text beyond the closing delimiter.
   const openToken = state.push('html_inline', '', 0);
   openToken.content = '<mark>';
 

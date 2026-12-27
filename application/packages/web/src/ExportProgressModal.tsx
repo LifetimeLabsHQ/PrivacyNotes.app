@@ -89,7 +89,7 @@ export function ExportProgressModal({ status, done, error, savedPath, steps, ste
       footer={
         done || error ? (
           <>
-            {savedPath && !error && detectPlatform() === 'desktop' && (
+            {savedPath && !error && detectPlatform() === 'desktop' && !/^[\\/]{2}/.test(savedPath) && (
               <Button
                 icon={<FolderOpen aria-hidden="true" />}
                 onClick={() => void import('./nativeShell').then(({ revealItemInDir }) => revealItemInDir(savedPath)).catch(() => {})}

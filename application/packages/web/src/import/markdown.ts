@@ -1,22 +1,15 @@
-// Type-only: erased at build time. The runtime module is imported
-// dynamically in parseZip so jszip stays out of the boot-path bundle
-// (NotesView statically imports parseMarkdown for drag-and-drop).
+import { isZipHeader, readHeadBytes } from './officeCommon';
 import type JSZip from 'jszip';
 import i18n from '../i18n';
 import { mediaTooLargeWarning, zipEntryText } from './zipEntry';
 import type { FolderDef } from '../folders';
-import { extractInlineTags, normalizeTag } from '../notesRepo';
-import { oneLineTitle } from '../oneLineTitle';
-import { FRONT_MATTER, SUPPORTED_EXT } from '../markdownFolder/adapter';
-import { isUntitledStem } from '../exportNames';
-import { parseTrackers, stripFrontMatterPadding, unescapeQuotes, unescapeSingleQuotes } from '../noteMarkdown';
-import { ATTACHMENT_EXT } from './blobImport';
-import { FileKeys, fileResolver, keyFileRefs, readKeyedFiles } from './fileRefs';
-import { buildFolderTree, commonRootPrefix, parseFolderPath } from './folderImport';
-import { linkifyNote, withBareLinks } from './bareLinks';
-import { detailsToFold } from './detailsFold';
+import { SUPPORTED_EXT } from '../markdownFolder/adapter';
+import { commonRootPrefix } from './folderImport';
+import { withBareLinks } from './bareLinks';
 import type { ImportedNote, ParsedImport } from './types';
-import { FRONT_MATTER_LOCATION, FRONT_MATTER_LOCATION_NAME, LOCATION_KEY, parseFrontMatterLocation } from '../noteLocation';
+import { parseOneMd, type ParsedOne } from './markdownFile';
+
+export { parseFrontMatterDate, parseMarkdownFile } from './markdownFile';
 
 const msg = (key: string, options: Record<string, unknown> = {}): string => i18n.t(`importLog:markdown.${key}`, options);
 
@@ -26,160 +19,6 @@ const msg = (key: string, options: Record<string, unknown> = {}): string => i18n
  * opens (`.txt` too: Nextcloud Notes writes it by default). A zip's subfolders
  * become folders and linked images and attachments come along.
  */
-
-/** Minimal YAML front-matter parser - just the fields we care about. */
-function parseFrontMatter(content: string): {
-  meta: Record<string, string>;
-  body: string;
-} {
-  const fmMatch = content.match(FRONT_MATTER);
-  if (!fmMatch || !fmMatch[1]) {
-    return { meta: {}, body: content };
-  }
-
-  // No prototype: a `__proto__:` line is then an ordinary key.
-  const meta: Record<string, string> = Object.create(null);
-  for (const line of fmMatch[1].split('\n')) {
-    const colonIdx = line.indexOf(':');
-    if (colonIdx < 0) continue;
-    const key = line.slice(0, colonIdx).trim();
-    const val = line.slice(colonIdx + 1).trim();
-    meta[key] = val;
-  }
-
-  return { meta, body: fmMatch[2] ?? '' };
-}
-
-/** Extract tags from YAML front-matter value like `[tag1, tag2]`. */
-function parseTags(raw: string | undefined): string[] {
-  if (!raw) return [];
-  // Strip brackets and split on comma.
-  const stripped = raw.replace(/^\[/, '').replace(/\]$/, '');
-  return stripped
-    .split(',')
-    .map((t) => normalizeTag(t))
-    .filter(Boolean);
-}
-
-/** A YAML string value without its quotes. Only the outer pair goes, so a
- *  title written as `"'quoted'"` keeps its own single quotes, and a
- *  double-quoted value also loses the writer's escape (`unescapeQuotes`). */
-function unquote(s: string | undefined): string {
-  if (!s) return '';
-  if (s.length < 2) return s;
-  if (s.startsWith('"') && s.endsWith('"')) return unescapeQuotes(s.slice(1, -1));
-  if (s.startsWith("'") && s.endsWith("'")) return unescapeSingleQuotes(s.slice(1, -1));
-  return s;
-}
-
-/**
- * A front-matter date as the instant the app stores. A date-only value is that
- * local day at noon (MonthGrid.tsx), so the note lands on the same day in every
- * zone; midnight UTC is the evening before west of Greenwich. A zoneless
- * date-time is local time. Null when it does not parse. Shared with obsidian.ts.
- */
-export function parseFrontMatterDate(raw: string | undefined): string | null {
-  const value = unquote(raw).trim();
-  if (!value) return null;
-  const local = value.match(/^(\d{4}-\d{2}-\d{2})(?:[ T](\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?))?$/);
-  const at = Date.parse(local ? `${local[1]}T${local[2] ?? '12:00:00'}` : value);
-  return Number.isNaN(at) ? null : new Date(at).toISOString();
-}
-
-/** Derive a title from a filename (strip extension, un-slugify). A default
- * name like "Untitled.md" or "untitled-2.md" is treated as "no title" -
- * see `isUntitledStem`. Returning "" lets the live first-body-line
- * derivation take over. */
-function titleFromFilename(name: string): string {
-  const stripped = name
-    .replace(SUPPORTED_EXT, '')
-    .replace(/[-_]+/g, ' ')
-    .trim();
-  return isUntitledStem(stripped) ? '' : stripped;
-}
-
-/** One file, plus what it turned out to carry - the transforms line has to
- *  say what actually happened, and "it has tags" does not imply "it had
- *  front matter": inline #tags are read here too. */
-interface ParsedOne {
-  note: ImportedNote;
-  hadFrontMatter: boolean;
-  hadInlineTags: boolean;
-}
-
-function parseOneMd(
-  content: string,
-  filename: string,
-  fileDate: Date | null,
-): ParsedOne {
-  const { meta, body } = parseFrontMatter(content);
-  // Plain markdown files often carry no front-matter dates. Fall back to
-  // the file's modified time (from the zip entry, or the dropped file's
-  // lastModified) before resorting to the import time.
-  const fallback =
-    fileDate && !Number.isNaN(fileDate.getTime())
-      ? fileDate.toISOString()
-      : new Date().toISOString();
-
-  const title =
-    unquote(meta['title']) ||
-    titleFromFilename(filename);
-
-  // Front-matter tags plus the ones written inline in the prose: the same
-  // note must import with the same tags whichever importer row the user
-  // clicks. The grammar lives in notesRepo so the two cannot drift.
-  const tags = parseTags(meta['tags']);
-  const inline = extractInlineTags(body);
-  for (const t of inline) {
-    if (!tags.includes(t)) tags.push(t);
-  }
-
-  // Dates - fall back to file/import time if not present or invalid.
-  const createdAt = parseFrontMatterDate(meta['created']) ?? fallback;
-  const updatedAt = parseFrontMatterDate(meta['updated']) ?? fallback;
-
-  // Trackers ride in the front-matter as one JSON line (see noteMarkdown.ts).
-  // Only `journal`, `task`, `event` and `template` are honoured as a type here, the types
-  // whose body is real markdown: a plain .md exported from a VAULT item carries the readable `vaultToMarkdown` prose as its body, so
-  // trusting a `type: login` line would restore that prose as a login and
-  // hide every field. The backup importer, which reads bodies that really are
-  // vault JSON, is the one allowed to rebuild those.
-  const trackers = parseTrackers(meta['trackers']);
-  // `folder: A/B` is the portable membership our own exports write. The zip
-  // branch below sets folderPath from the DIRECTORY a file sat in, so this
-  // only fills the gap for a single dropped .md, which has no directory.
-  const declaredFolder = parseFolderPath(meta['folder']);
-  const isJournal = meta['type'] === 'journal' || (trackers !== undefined && !meta['type']);
-  // The place joins the trackers only after the journal test above: a note
-  // that has a place and nothing else is still a note.
-  const place = parseFrontMatterLocation(meta[FRONT_MATTER_LOCATION], unquote(meta[FRONT_MATTER_LOCATION_NAME]));
-  const carried = place ? { ...trackers, [LOCATION_KEY]: place } : trackers;
-  // A task list, an event and a template name themselves; a note is the default.
-  const isTask = meta['type'] === 'task';
-  const isEvent = meta['type'] === 'event';
-  const isTemplate = meta['type'] === 'template';
-
-  const note: ImportedNote = {
-    ...(declaredFolder.length ? { folderPath: declaredFolder } : {}),
-    ...(carried ? { trackers: carried } : {}),
-    ...(isJournal ? { type: 'journal' as const } : isTask ? { type: 'task' as const } : isEvent ? { type: 'event' as const } : isTemplate ? { type: 'template' as const } : {}),
-    title,
-    // Bare URLs and emails are made links after the parse (`withBareLinks`
-    // on parseMarkdown, `linkifyNote` in parseMarkdownFile). Newline-only,
-    // not `.trim()`: trimming eats the leading spaces of a note that opens
-    // with an indented code block, demoting it to a paragraph. See
-    // stripFrontMatterPadding.
-    body: detailsToFold(stripFrontMatterPadding(body)),
-    tags,
-    createdAt,
-    updatedAt,
-  };
-  return {
-    note,
-    hadFrontMatter: Object.keys(meta).length > 0,
-    hadInlineTags: inline.length > 0,
-  };
-}
 
 /** Directories, hidden files and the junk a Mac leaves in a zip. */
 export function shouldSkip(path: string): boolean {
@@ -191,7 +30,9 @@ export function shouldSkip(path: string): boolean {
 
 async function parseZip(
   file: File,
-  onProgress?: (msg: string) => void
+  onProgress?: (msg: string) => void,
+  links: 'filenames' | 'resolved' = 'filenames',
+  prepared?: JSZip,
 ): Promise<{
   notes: ImportedNote[];
   folders: FolderDef[];
@@ -202,25 +43,25 @@ async function parseZip(
   inlineTagCount: number;
 }> {
   onProgress?.(i18n.t('importLog:shared.readingZip'));
-  const { openZip } = await import('./zipOpen');
-  const buf = await file.arrayBuffer();
-  const zip = await openZip(buf);
+  const [{ openZip }, { ATTACHMENT_EXT }, { FileKeys, fileResolver, keyFileRefs, readKeyedFiles }] =
+    await Promise.all([import('./zipOpen'), import('./blobImport'), import('./fileRefs')]);
+  const zip = prepared ?? await openZip(await file.arrayBuffer());
 
   const allPaths: string[] = [];
   zip.forEach((path, entry) => {
     if (!entry.dir && !shouldSkip(path)) allPaths.push(path);
   });
   const prefix = commonRootPrefix(allPaths);
-  const { refusePrivacyNotesBackupZip } = await import('./privacynotes');
+  const { refusePrivacyNotesBackupZip, rebuildFolders } = await import('./privacynotes');
   await refusePrivacyNotesBackupZip(zip, prefix);
 
   const mdFiles: [string, JSZip.JSZipObject][] = [];
-  const attachments: [string, JSZip.JSZipObject][] = [];
+  const files = new Map<string, JSZip.JSZipObject>();
   zip.forEach((path, entry) => {
     if (entry.dir || shouldSkip(path)) return;
     const rel = prefix ? path.slice(prefix.length) : path;
     if (SUPPORTED_EXT.test(rel)) mdFiles.push([rel, entry]);
-    else if (ATTACHMENT_EXT.test(rel)) attachments.push([rel, entry]);
+    else if (ATTACHMENT_EXT.test(rel)) files.set(rel, entry);
   });
 
   onProgress?.(msg('foundFiles', { count: mdFiles.length }));
@@ -228,43 +69,79 @@ async function parseZip(
   // Subfolders become real folders at any depth. The title still comes from
   // the BASENAME: a file's folder is where it lives, never part of its name.
   const dirOf = (rel: string) => rel.split('/').slice(0, -1).filter(Boolean).join('/');
-  const { folders, dirToFolderId } = buildFolderTree(mdFiles.map(([rel]) => dirOf(rel)));
 
-  const notes: ImportedNote[] = [];
-  let fmCount = 0;
-  let inlineTagCount = 0;
-  for (let i = 0; i < mdFiles.length; i++) {
-    const [rel, entry] = mdFiles[i]!;
+  // The writer may put both a note and its attachments under the only
+  // top-level directory. Match the original paths before removing a wrapper.
+  const { safeAttachmentName } = await import('../export/attachments');
+  const resolve = fileResolver(files.keys());
+  const keys = new FileKeys('mdfile');
+  const parsedByPath = new Map<string, ParsedOne>();
+  const portableRoots = new Map<string, string>();
+  let done = 0;
+  const read = async (rel: string, entry: JSZip.JSZipObject) => {
     const text = await zipEntryText(entry);
     const parsed = parseOneMd(text, rel.split('/').pop() ?? rel, entry.date ?? null);
-    const note = parsed.note;
-    if (parsed.hadFrontMatter) fmCount++;
-    if (parsed.hadInlineTags) inlineTagCount++;
     const dir = dirOf(rel);
-    if (dir) {
-      note.folderId = dirToFolderId.get(dir) ?? null;
-      note.folderPath = dir.split('/').filter(Boolean);
+    if (parsed.readingCopy && /\.md$/i.test(rel)) {
+      const writtenDir = (parsed.note.folderPath ?? []).map((name) => safeAttachmentName(name, '')).join('/');
+      if (writtenDir === dirOf(entry.name)) portableRoots.set(rel, '');
+      else if (writtenDir === dir) portableRoots.set(rel, prefix);
     }
-    notes.push(note);
-    if ((i + 1) % 50 === 0) {
-      onProgress?.(i18n.t('importLog:shared.parsed', { done: i + 1, total: mdFiles.length }));
+    if (dir && !portableRoots.has(rel)) parsed.note.folderPath = dir.split('/').filter(Boolean);
+    parsed.note.sourceKey = rel;
+    parsedByPath.set(rel, parsed);
+    if (++done % 50 === 0) {
+      onProgress?.(i18n.t('importLog:shared.parsed', { done, total: mdFiles.length }));
     }
+  };
+
+  // Only .md entries can be exported notes. Recognize all of them first so
+  // a link between two notes in docs/ cannot claim one as an attachment.
+  for (const [rel, entry] of mdFiles) {
+    if (/\.md$/i.test(rel)) await read(rel, entry);
+  }
+  for (const [rel, root] of portableRoots) {
+    const { note } = parsedByPath.get(rel)!;
+    const up = '../'.repeat(note.folderPath?.length ?? 0);
+    note.body = keyFileRefs(note.body, dirOf(prefix + rel), (target) => {
+      if (!target.startsWith(up)) return null;
+      const path = target.slice(up.length);
+      if (!/^(?:docs|files|audio|video|images)\/[^/]+$/.test(path)) return null;
+      const file = zip.files[root + path];
+      if (!file || file.dir || shouldSkip(file.name)) return null;
+      const key = file.name.slice(prefix.length);
+      if (portableRoots.has(key)) return null;
+      files.set(key, file);
+      return key;
+    }, keys);
+  }
+  for (const [rel, entry] of mdFiles) {
+    if (!files.has(rel) && !parsedByPath.has(rel)) await read(rel, entry);
+  }
+
+  const paths = mdFiles.map(([rel]) => rel).filter((rel) => !files.has(rel));
+  const parsed = paths.map((path) => parsedByPath.get(path)!);
+  const fmCount = parsed.filter((item) => item.hadFrontMatter).length;
+  const inlineTagCount = parsed.filter((item) => item.hadInlineTags).length;
+  const notes = parsed.map((item) => item.note);
+  const { folders } = rebuildFolders(notes);
+  // Some importers have already matched links against the final titles.
+  if (links === 'filenames') {
+    const { rewriteImportedNoteLinks } = await import('./importedNoteLinks');
+    rewriteImportedNoteLinks(notes, paths.map((path) => portableRoots.has(path) ? null : path), prefix);
   }
 
   // Only files a note actually links to, on the same reasoning as obsidian.ts:
   // an unreferenced blob is storage quota spent to render nothing. Each link
   // is resolved from the note's own folder and gets a fixed-width key
   // (fileRefs.ts).
-  const files = new Map(attachments);
-  const resolve = fileResolver(files.keys());
-  const keys = new FileKeys('mdfile');
-  for (const [i, [rel]] of mdFiles.entries()) {
+  for (const [i, rel] of paths.entries()) {
     notes[i]!.body = keyFileRefs(notes[i]!.body, dirOf(rel), resolve, keys);
   }
   const { blobs, tooLarge } = await readKeyedFiles(keys, files, notes, (done, total) =>
     onProgress?.(i18n.t('importLog:shared.readingAttachments', { done, total })),
   );
-  const skippedAttachments = attachments.length - keys.size;
+  const skippedAttachments = files.size - keys.size;
 
   return { notes, folders, blobs, skippedAttachments, tooLarge, fmCount, inlineTagCount };
 }
@@ -274,37 +151,27 @@ function parseSingleMd(file: File, text: string): ParsedOne {
   return parseOneMd(text, file.name, fileDate);
 }
 
-/**
- * One markdown file converted as an IMPORT converts it: front matter becomes
- * title, tags, dates and trackers, and the body comes back without the block.
- * Exported for the Markdown pillar's "Save to notes" button, so both doors give
- * the same note; the raw YAML block would render as a rule plus a setext heading.
- */
-export function parseMarkdownFile(filename: string, content: string): ImportedNote {
-  // The bare-link pass runs here too: this door makes no import run.
-  const note = linkifyNote(parseOneMd(content, filename, null).note);
-  // This door stores through createNote rather than applyImport, so it gives
-  // the title the one-line rule applyImport gives every other import.
-  return { ...note, title: oneLineTitle(note.title) };
-}
-
 export const parseMarkdown = withBareLinks(readMarkdown);
 
 async function readMarkdown(
   file: File,
-  onProgress?: (msg: string) => void
+  onProgress?: (msg: string) => void,
+  links: 'filenames' | 'resolved' = 'filenames',
+  prepared?: JSZip,
 ): Promise<ParsedImport> {
-  const isZip =
+  const isZip = prepared ||
     file.name.toLowerCase().endsWith('.zip') ||
-    file.type === 'application/zip';
+    /\bzip\b/i.test(file.type) || isZipHeader(await readHeadBytes(file, 4));
 
   const { notes, folders, blobs, skippedAttachments, tooLarge, fmCount, inlineTagCount } = isZip
-    ? await parseZip(file, onProgress)
+    ? await parseZip(file, onProgress, links, prepared)
     : await (async () => {
         const one = parseSingleMd(file, await file.text());
+        const notes = [one.note];
+        const folders = one.note.folderPath ? (await import('./privacynotes')).rebuildFolders(notes).folders : [];
         return {
-          notes: [one.note],
-          folders: [] as FolderDef[],
+          notes,
+          folders,
           blobs: new Map<string, { data: Uint8Array; mime: string; name: string }>(),
           skippedAttachments: 0,
           tooLarge: 0,

@@ -23,7 +23,6 @@ const TITLE_LINE = /^T:[ \t]*(.+)$/m;
 
 /** Whether a Markdown document contains at least one ` ```abc ` fence. */
 export function hasAbcFence(markdown: string): boolean {
-  if (!markdown.includes('abc') && !markdown.includes('ABC')) return false;
   return ABC_FENCE_LINE.test(markdown);
 }
 

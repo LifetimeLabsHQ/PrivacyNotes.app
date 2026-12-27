@@ -3,7 +3,7 @@ import type { LocalNote } from './db';
 import { CalendarBlank, Pill } from './icons';
 import { Badge } from './ui';
 import { MoodMark } from './moodMark';
-import { checkInEntry, moodWord, useCheckInSkipped } from './checkIn';
+import { checkInEntry, medicationDay, moodWord, useCheckInSkipped } from './checkIn';
 import { historyDaysOf, medicationRowsOn, takenOfRows } from './medicationDoses';
 import { useTrackerHistory } from './trackerLastLogged';
 import { useToday } from './ListGroupHeader';
@@ -47,8 +47,9 @@ export function TodayRow({ cards, open, grid }: { cards: TodayCards; open: boole
   const trackers = entry && !guarded ? (entry.trackers as JournalTrackerData | undefined) : undefined;
   const mood = typeof trackers?.mood === 'number' ? trackers.mood : null;
   const history = useTrackerHistory();
-  const rows = cards.medication ? medicationRowsOn(cards.medications, trackers?.medications, today, historyDaysOf(history), today) : [];
-  const doses = takenOfRows(rows, trackers?.medications);
+  const logs = cards.medication && !guarded ? medicationDay(cards.notes, today, cards.isGated).logs : undefined;
+  const rows = cards.medication ? medicationRowsOn(cards.medications, logs, today, historyDaysOf(history), today) : [];
+  const doses = takenOfRows(rows, logs);
   return (
     <ListFoldRow label={t('backfillPopover.today')} open={open} onToggle={() => todayFold.set(!open)} grid={grid} bar={!grid} summary="start">
       {cards.checkIn && !skipped && (

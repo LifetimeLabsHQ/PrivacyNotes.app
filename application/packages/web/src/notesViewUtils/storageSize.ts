@@ -2,6 +2,7 @@ import type { LocalNote } from '../db';
 import { formatBytes, parseSizeToBytes } from '../formatBytes';
 import { contactPhotoBytes } from '../contactBody';
 import { attachmentLinks } from '../fileNames';
+import { utf8ByteLength } from '../vaultStorage';
 
 // ── Server-cost estimation ────────────────────────────────────────
 //
@@ -12,7 +13,7 @@ import { attachmentLinks } from '../fileNames';
 /** Estimate base64(encrypt(json)) byte count - what the server stores
  *  in the `ciphertext` text column and measures with octet_length(). */
 function estimateCiphertextBytes(payload: Record<string, unknown>): number {
-  const jsonBytes = new Blob([JSON.stringify(payload)]).size;
+  const jsonBytes = utf8ByteLength(JSON.stringify(payload));
   const encrypted = jsonBytes + 16; // xchacha20poly1305 auth tag
   return Math.ceil(encrypted / 3) * 4; // base64 encoding
 }

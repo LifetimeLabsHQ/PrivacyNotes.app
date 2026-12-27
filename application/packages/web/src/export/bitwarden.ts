@@ -2,13 +2,16 @@ import { base64urlToBytes } from '@notes/shared';
 import type { SitePasskey } from '@notes/shared';
 import type { LocalNote } from '../db';
 import { editedAtOf, toLocalIso } from '../notesViewUtils';
-import { parseLoginBody } from '../LoginForm';
-import { cardExtrasOf, identityExtrasOf, isPublicField, loginExtrasOf, personaExtrasOf, sshExtrasOf, wifiExtrasOf, type LoginField } from '../loginExtras';
-import { parseCardBody, detectCardNetwork } from '../CardForm';
+import { parseLoginBody } from '../loginBody';
+import { cardExtrasOf, customExtrasOf, identityExtrasOf, isPublicField, loginExtrasOf, personaExtrasOf, sshExtrasOf, wifiExtrasOf, type LoginField } from '../loginExtras';
+import { parseCardBody, detectCardNetwork } from '../cardBody';
+import { parseCustomBody } from '../customBody';
 import { parseIdentityBody } from '../identityBody';
 import { parsePersonaBody } from '../personaBody';
-import { parseSshKeyBody } from '../SshKeyForm';
+import { parseSshKeyBody } from '../sshKeyBody';
 import { parseWifiBody } from '../wifiBody';
+import { vaultFiles } from '../vaultBody';
+import { storedVaultExpiryDay, vaultExpiryAlertsOf } from '../vaultExpiry';
 import { ancestorIds, folderNamePath, type FolderDef } from '../folders';
 import { downloadBlob } from './save';
 
@@ -46,6 +49,11 @@ export const BW_OWN_FIELDS = {
   wifiPassword: 'Wi-Fi password',
   wifiSecurity: 'Security',
   wifiHidden: 'Hidden network',
+  custom: 'PrivacyNotes custom item',
+  customPreset: 'PrivacyNotes preset',
+  customWebsite: 'Website',
+  customExpiry: 'Expiry date',
+  customSlots: 'PrivacyNotes field slots',
 } as const;
 
 /** A persona's values Bitwarden's identity has no slot for, as custom fields
@@ -216,10 +224,20 @@ interface BwExportPayload {
  * deleted item as a live one. `folders` is the account's folder tree, which
  * names the folders the items sit in.
  */
-export async function exportVaultBitwarden(notes: LocalNote[], folders: FolderDef[]): Promise<void> {
+export async function exportVaultBitwarden(
+  notes: LocalNote[],
+  folders: FolderDef[],
+): Promise<{ omittedFiles: number; omittedReminders: number }> {
   const vaultNotes = notes.filter(
-    (n) => n.deleted !== 1 && n.trashed !== 1 && (n.type === 'login' || n.type === 'card' || n.type === 'identity' || n.type === 'persona' || n.type === 'ssh-key' || n.type === 'wifi'),
+    (n) => n.deleted !== 1 && n.trashed !== 1 && (n.type === 'login' || n.type === 'card' || n.type === 'identity' || n.type === 'persona' || n.type === 'ssh-key' || n.type === 'wifi' || n.type === 'custom'),
   );
+  let omittedFiles = 0;
+  let omittedReminders = 0;
+  for (const n of vaultNotes) {
+    omittedFiles += vaultFiles(n.body).length;
+    const alerts = vaultExpiryAlertsOf(n.trackers);
+    if (alerts && alerts.length > 0) omittedReminders++;
+  }
 
   // Each folder an item sits in goes out under its full path, with every
   // ancestor beside it: Bitwarden nests by name, and a child whose parent is
@@ -267,6 +285,9 @@ export async function exportVaultBitwarden(notes: LocalNote[], folders: FolderDe
       const extras = loginExtrasOf(note.trackers);
       base.type = 1;
       base.notes = login.notes;
+      for (const u of extras.extraUsernames ?? []) {
+        if (u) userFields.push({ name: 'Username', value: u, type: 0, linkedId: null });
+      }
       pushUserFields(extras.fields);
       base.login = {
         uris: [login.url, ...extras.extraUrls].filter(Boolean).map((uri) => ({ match: null, uri })),
@@ -372,6 +393,22 @@ export async function exportVaultBitwarden(notes: LocalNote[], folders: FolderDe
       addField(BW_OWN_FIELDS.wifiSecurity, wifi.security);
       if (wifi.hidden) addField(BW_OWN_FIELDS.wifiHidden, 'Yes');
       pushUserFields(extras.fields);
+    } else if (note.type === 'custom') {
+      const custom = parseCustomBody(note.body);
+      const extras = customExtrasOf(note.trackers);
+      base.type = 2;
+      base.notes = custom.notes;
+      addField(BW_OWN_FIELDS.custom, '1');
+      addField(BW_OWN_FIELDS.customPreset, custom.preset);
+      addField(BW_OWN_FIELDS.customWebsite, custom.website);
+      const expiry = storedVaultExpiryDay(note.trackers);
+      if (expiry) addField(BW_OWN_FIELDS.customExpiry, expiry);
+      const slots: Record<string, string> = {};
+      extras.fields.forEach((f, idx) => {
+        if (f.slot) slots[String(idx)] = f.slot;
+      });
+      if (Object.keys(slots).length > 0) addField(BW_OWN_FIELDS.customSlots, JSON.stringify(slots));
+      pushUserFields(extras.fields);
     }
 
     // One field for all of them: a tag cannot hold a comma.
@@ -393,4 +430,5 @@ export async function exportVaultBitwarden(notes: LocalNote[], folders: FolderDe
   });
   const stamp = toLocalIso(new Date());
   await downloadBlob(blob, `privacynotes-vault-${stamp}.json`);
+  return { omittedFiles, omittedReminders };
 }

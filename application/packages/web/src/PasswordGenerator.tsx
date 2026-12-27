@@ -4,12 +4,13 @@ import { createPortal } from 'react-dom';
 import { proUnlocked } from './demo';
 import { activeLocale } from './i18n';
 import { loadLocalSettings, saveLocalSettings } from './userSettings';
-import { Modal } from './ui';
+import { HelpChip, Modal } from './ui';
 import { GENERATOR_TAB_ICONS, GENERATOR_TAB_TITLES, PasswordGenerator, initialGeneratorTab, type GeneratorTabs } from './PasswordGeneratorPanel';
-import type { GeneratorTab } from './passwordGen';
+import { mergeSharedPwGenPrefs, neutralSharedPwGen, type GeneratorTab } from './passwordGen';
+import { useSharedSpacesContext } from './collab/SharedSpacesContext';
 
 /** The generator in a centred dialog with a backdrop; Escape and the backdrop close it. */
-export function PasswordGeneratorModal({ isPro, onOpenUpgrade, onGenerate, onClose, initialMode, tabs, siteHint }: {
+export function PasswordGeneratorModal({ isPro, onOpenUpgrade, onGenerate, onClose, initialMode, tabs, siteHint, shared = false }: {
   isPro: boolean | null;
   onOpenUpgrade: () => void;
   onGenerate?: (value: string, kind: 'password' | 'username') => void;
@@ -17,10 +18,16 @@ export function PasswordGeneratorModal({ isPro, onOpenUpgrade, onGenerate, onClo
   initialMode?: GeneratorTab;
   tabs?: GeneratorTabs;
   siteHint?: string;
+  /** True inside a Shared Space: strips personal email/domain aliases while preserving harmless prefs. */
+  shared?: boolean;
 }) {
   const { t } = useTranslation('auth');
-  const initial = loadLocalSettings().pwGen;
-  const [tab, setTab] = useState<GeneratorTab>(() => initialGeneratorTab(initialMode, initial, proUnlocked(isPro), tabs));
+  const { activeSpace } = useSharedSpacesContext();
+  const isShared = Boolean(shared || activeSpace !== null);
+  const rawInitial = loadLocalSettings().pwGen;
+  const initial = isShared ? neutralSharedPwGen(rawInitial) : rawInitial;
+  const effectiveInitialMode = isShared && initialMode === 'alias' ? 'username' : initialMode;
+  const [tab, setTab] = useState<GeneratorTab>(() => initialGeneratorTab(effectiveInitialMode, initial, proUnlocked(isPro), tabs));
   const TabIcon = GENERATOR_TAB_ICONS[tab];
   return createPortal(
     <Modal
@@ -36,12 +43,17 @@ export function PasswordGeneratorModal({ isPro, onOpenUpgrade, onGenerate, onClo
           onOpenUpgrade={onOpenUpgrade}
           onGenerate={onGenerate}
           initial={initial}
-          initialMode={initialMode}
+          initialMode={effectiveInitialMode}
           tabs={tabs}
           siteHint={siteHint}
           locale={activeLocale()}
           onTabChange={setTab}
-          onSave={(pwGen) => saveLocalSettings({ ...loadLocalSettings(), pwGen })}
+          aliasHelp={<HelpChip surface="alias" className="px-1" />}
+          onSave={(pwGen) => {
+            const current = loadLocalSettings();
+            const nextPwGen = isShared ? mergeSharedPwGenPrefs(current.pwGen, pwGen) : pwGen;
+            saveLocalSettings({ ...current, pwGen: nextPwGen });
+          }}
         />
       </div>
     </Modal>,

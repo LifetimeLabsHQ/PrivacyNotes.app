@@ -11,7 +11,13 @@ import { FUNCTIONS_URL } from './config';
 export function faviconOf(url: string): string | null {
   if (!/^https?:\/\//i.test(url)) return null;
   if (!isOfficialSyncUrl(FUNCTIONS_URL)) return null;
-  const path = faviconUrl(displayHost(url));
+  let host: string;
+  try {
+    host = new URL(url).hostname;
+  } catch {
+    return null;
+  }
+  const path = faviconUrl(host);
   if (!path) return null;
   // The app on the web asks its own origin; the extension has none.
   return path.startsWith('/') ? `${APEX_ORIGIN}${path}` : path;
@@ -24,4 +30,10 @@ export function displayHost(url: string): string {
   } catch {
     return url;
   }
+}
+
+/** Fallback monogram letter for a vault row or inline autofill tile. */
+export function letterOf(name: string, fallback: string): string {
+  const src = (name.trim() || fallback.trim() || '?').replace(/^https?:\/\/(www\.)?/i, '');
+  return (src[0] ?? '?').toUpperCase();
 }

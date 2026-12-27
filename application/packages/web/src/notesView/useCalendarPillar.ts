@@ -1,4 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
+import { requestLeaveVaultEdit } from '../editorMergeGuard';
 import { toLocalIso } from '../intlFormat';
 import type { View } from '../views';
 import { useToday } from '../ListGroupHeader';
@@ -81,15 +82,23 @@ export function useCalendarPillar({ view, selectedId, setSelectedId, selectView 
     setSelectedId(null);
   }, [setSelectedId]);
 
+  // Discard and Cancel apply to the whole jump, including focus and day count.
+  const jump = useCallback(async (show: () => void) => {
+    const proceed = async () => {
+      show();
+      await selectView('calendar');
+      setSelectedId(null);
+    };
+    if (!requestLeaveVaultEdit(() => void proceed())) await proceed();
+  }, [selectView, setSelectedId]);
+
   /** The pillar at a day's month (the card's expand button). With `mark`
    *  (the switcher's "Go to day"), the day pulses and takes the keyboard
    *  focus, so the eye and the arrow keys start there. */
-  const openAt = useCallback(async (day: string, opts: { mark?: boolean } = {}) => {
+  const openAt = useCallback((day: string, opts: { mark?: boolean } = {}) => jump(() => {
     setFocus(day);
-    await selectView('calendar');
-    setSelectedId(null);
     if (opts.mark) markDay(day);
-  }, [selectView, setSelectedId]);
+  }), [jump]);
 
   /** The day a new event takes: the focused one in the pillar, else today. */
   const newDay = useCallback(() => (view === 'calendar' ? focus : toLocalIso(new Date())), [view, focus]);
@@ -101,12 +110,10 @@ export function useCalendarPillar({ view, selectedId, setSelectedId, selectView 
   const [countBoth, setCountBoth] = useState(false);
 
   /** The pillar with the counter from `from`, to `to` when given, at `to`'s month (Ninja's count row). */
-  const openCount = useCallback(async (from: string, to: string | null = null) => {
+  const openCount = useCallback((from: string, to: string | null = null) => jump(() => {
     setCount(startCount(from, to));
     if (to) setFocus(to);
-    await selectView('calendar');
-    setSelectedId(null);
-  }, [selectView, setSelectedId]);
+  }), [jump]);
 
   return { mode, setMode, focus, setFocus, todaySignal, goToday, occurrence, openItem, back, openAt, newDay, hourScroll, count, setCount, countBoth, setCountBoth, openCount };
 }

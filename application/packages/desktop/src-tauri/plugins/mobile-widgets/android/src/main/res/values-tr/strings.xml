@@ -1,0 +1,29 @@
+<resources>
+    <string name="widget_capture_bar">Hızlı ekleme çubuğu</string>
+    <string name="widget_quick_pad">Kısayol paneli</string>
+    <string name="widget_search">Arayın veya ekleyin...</string>
+    <string name="widget_note">Not</string>
+    <string name="widget_task">Görev</string>
+    <string name="widget_journal">Günlük</string>
+    <string name="widget_voice">Ses</string>
+    <string name="widget_streak_mood">Seri ve ruh hali</string>
+    <string name="widget_streak_one">%1$d gün</string>
+    <string name="widget_streak">%1$d gün</string>
+    <string name="widget_tasks">Bugünkü görevler</string>
+    <string name="widget_no_tasks">Bugüne ait görev yok</string>
+    <string name="widget_pinned_note">Sabitlenmiş not</string>
+    <string name="widget_choose_note">Ayarlar &gt; Bu cihaz &gt; Sistem bölümünden bir not seçin</string>
+    <string name="widget_sign_in">PrivacyNotes\'a giriş yapın</string>
+    <string name="widget_enable">Ayarlar &gt; Bu cihaz &gt; Sistem bölümünden etkinleştirin</string>
+    <string name="widget_locked">Kasa kilitli</string>
+    <string name="widget_blind_drop">Kilitliyken ekle</string>
+    <string name="widget_title">Başlık (isteğe bağlı)</string>
+    <string name="widget_text">Aklınızda ne var?</string>
+    <string name="widget_drop">Kaydet</string>
+    <string name="widget_cancel">İptal</string>
+    <string name="widget_drop_sign_in">“Kilitliyken ekle” özelliğini kullanmak için PrivacyNotes\'a giriş yapın.</string>
+    <string name="widget_full">Sıradaki öğeleri eşitlemek için PrivacyNotes\'u açın</string>
+    <string name="widget_title_limit">Başlığı veya metni kısaltıp tekrar deneyin.</string>
+    <string name="widget_text_limit">Başlığı veya metni kısaltıp tekrar deneyin.</string>
+    <string name="widget_failed">PrivacyNotes\'a kaydedilemedi</string>
+</resources>

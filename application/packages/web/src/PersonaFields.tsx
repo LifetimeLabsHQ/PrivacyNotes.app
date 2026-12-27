@@ -6,7 +6,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ACTIONS } from './ui/actions';
 import { useTranslation } from 'react-i18next';
-import { FIELD_BUTTON, FIELD_CLASS, FieldLabel, NO_TEXT_ASSIST } from './formFields';
+import { FIELD_BUTTON, FIELD_CLASS, FieldLabel, NO_TEXT_ASSIST, VAULT_MAX } from './formFields';
 import { VaultFieldAction } from './ui/VaultFieldAction';
 import { MenuSelect, type MenuSelectOption } from './ui';
 import { DateInputField } from './VaultExpiryDateField';
@@ -70,6 +70,7 @@ export function TextField({ label, icon, value, onChange, onBlur, disabled, copy
             onChange={(e) => onChange(e.target.value)}
             onBlur={onBlur}
             disabled={disabled}
+            maxLength={VAULT_MAX.value}
             autoComplete="off"
             {...NO_TEXT_ASSIST}
             className={`${FIELD_CLASS}${mono ? ' font-mono' : ''}`}
@@ -146,6 +147,7 @@ export function ChoiceField({ label, icon, value, options, onChange, disabled, o
               setWriting(false);
             }}
             autoComplete="off"
+            maxLength={VAULT_MAX.value}
             {...NO_TEXT_ASSIST}
             className={FIELD_CLASS}
           />

@@ -3,10 +3,11 @@ import { journalDaysIndex, noteLinkName, calendarIndex, toLocalIso } from '../no
 import { noteSpace, setFeedSpace, feedSpace, type SpaceView, type SpaceId } from '../spaces';
 import { useCalendarPillar } from './useCalendarPillar';
 import { liveOccurrence } from '../schedule';
-import { sessionTokenOf } from '../sessionToken';
+import type { SignInStamp } from '../liveSignIn';
+import { useDownloadToken } from '../sessionToken';
 import { useCalendarFeeds } from './useCalendarFeeds';
 import { type CalendarFeeds, setFeedPaused, feedPaused, setFeedsPaused, feedIdOf } from '../calendarFeeds';
-import { setItemLook, feedLookKey, type LookAttr } from '../itemStyles';
+import { setItemLook, feedLookKey, type FeedLookAttr } from '../itemStyles';
 import { proUnlocked } from '../demo';
 import type { LocalNote } from '../db';
 import type { View } from '../views';
@@ -29,7 +30,7 @@ export function useCalendarData(args: {
   handleSelectView: (next: View) => Promise<void>;
   selected: LocalNote | null;
   supabase: SupabaseClient;
-  mutateSettings: (updater: (prev: UserSettings) => UserSettings) => void;
+  mutateSettings: (updater: (prev: UserSettings) => UserSettings, since?: SignInStamp) => void;
   t: TFunction<"notes", undefined>;
   auth: Authed;
   viewCounts: Partial<Record<View, number>>;
@@ -55,9 +56,6 @@ export function useCalendarData(args: {
     [notes, spacesOn, spaceOfFolder, activeSpace, liveSpaces, gatedIdsKey]
   );
 
-  // The Calendar pillar's month, layout and open occurrence. A function
-  // declaration is passed for the view switch: it is hoisted, and only runs
-  // on a click.
   const calendar = useCalendarPillar({ view, selectedId, setSelectedId, selectView: (v) => handleSelectView(v) });
   // The remembered occurrence as one value for the editor header, the Schedule
   // view and both actions: none once the series no longer holds that day (a
@@ -67,29 +65,28 @@ export function useCalendarData(args: {
     : null;
   // The events of the subscribed calendars, downloaded by this device and
   // held in memory only; they join the index read-only and are no items.
-  const feedToken = useMemo(() => sessionTokenOf(supabase), [supabase]);
+  const feedToken = useDownloadToken(supabase, auth.pubkey);
   const calendarFeeds = useCalendarFeeds(userSettings.calendarFeeds, feedToken, userSettings.itemStyles);
-  // A removed calendar drops its space, icon and color, and paused flag.
   const feedsControl = useMemo(
     () => ({
       list: userSettings.calendarFeeds,
-      onChange: (update: (prev: CalendarFeeds) => CalendarFeeds) => mutateSettings((prev) => {
+      onChange: (update: (prev: CalendarFeeds) => CalendarFeeds, since?: SignInStamp) => mutateSettings((prev) => {
         const calendarFeeds = update(prev.calendarFeeds);
         let itemStyles = prev.itemStyles;
         for (const [id, reg] of Object.entries(calendarFeeds)) {
           if (reg.v === null && typeof prev.calendarFeeds[id]?.v === 'string') {
             itemStyles = setFeedPaused(
-              setItemLook(setFeedSpace(itemStyles, id, 'all'), feedLookKey(id), { icon: null, color: null }),
+              setItemLook(setFeedSpace(itemStyles, id, 'all'), feedLookKey(id), { icon: null, color: null, name: null }),
               id,
               false,
             );
           }
         }
         return { ...prev, calendarFeeds, itemStyles };
-      }),
+      }, since),
       looks: {
         styles: userSettings.itemStyles,
-        set: (id: string, patch: Partial<Record<LookAttr, string | null>>) =>
+        set: (id: string, patch: Partial<Record<FeedLookAttr, string | null>>) =>
           mutateSettings((prev) => ({ ...prev, itemStyles: setItemLook(prev.itemStyles, feedLookKey(id), patch) })),
       },
       spaces: spacesOn ? {
@@ -98,8 +95,8 @@ export function useCalendarData(args: {
       } : undefined,
       paused: {
         of: (id: string) => feedPaused(userSettings.itemStyles, id),
-        set: (id: string, paused: boolean) =>
-          mutateSettings((prev) => ({ ...prev, itemStyles: setFeedPaused(prev.itemStyles, id, paused) })),
+        set: (id: string, paused: boolean, since?: SignInStamp) =>
+          mutateSettings((prev) => ({ ...prev, itemStyles: setFeedPaused(prev.itemStyles, id, paused) }), since),
         setAll: (ids: readonly string[], paused: boolean) =>
           mutateSettings((prev) => ({ ...prev, itemStyles: setFeedsPaused(prev.itemStyles, ids, paused) })),
       },
@@ -110,6 +107,7 @@ export function useCalendarData(args: {
   // their day, contacts on their birthday and other dates.
   const calendarDays = useMemo(
     () => calendarIndex(calendarFeeds.items.length && !shutViews.has('calendar') ? [...notes, ...calendarFeeds.items] : notes, {
+      tasksClosed: shutViews.has('tasks'),
       feedOf: calendarFeeds.feedOf,
       titleOf: (n) => noteLinkName(n, isNoteLocked(n)),
       isGated: isNoteLocked,

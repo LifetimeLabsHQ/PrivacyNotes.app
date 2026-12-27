@@ -1,28 +1,27 @@
 {
-  "version": "0.992.0",
+  "version": "1.0.1",
   "measuredOn": {
     "platform": "darwin",
     "envInlined": true
   },
-  "bootPathKb": 1843.45,
-  "bootPathCiKb": 1847.25,
-  "bootPathChunks": 12,
+  "bootPathKb": 1921.39,
+  "bootPathCiKb": 1925.19,
+  "bootPathChunks": 11,
   "chunks": {
-    "(entry)": 2.99,
-    "app-shared": 2.19,
-    "entry-core": 624.04,
+    "(entry)": 3.31,
+    "entry-core": 561.31,
     "heic-to": 784.33,
-    "i18n-en": 125.45,
-    "katex": 76.2,
-    "NoteLocationMap": 2.14,
-    "notes-core": 614.73,
-    "NotesView": 27.31,
-    "PdfPages": 155.33,
+    "i18n-en": 143.22,
+    "katex": 76.04,
+    "NoteLocationMap": 2.15,
+    "notes-core": 716.26,
+    "NotesView": 27.04,
+    "PdfPages": 155.18,
     "rolldown-runtime": 0.65,
-    "route-shared": 5.89,
-    "shared": 70.06,
-    "vendor-db": 30.91,
-    "vendor-editor": 271.96,
-    "vendor-react": 67.26
+    "route-shared": 32.12,
+    "shared": 70.78,
+    "vendor-db": 30.72,
+    "vendor-editor": 268.94,
+    "vendor-react": 67.04
   }
 }

@@ -1,17 +1,17 @@
-import { parseInboxLogin, vaultEditProofOk, type InboxCardEdit, type InboxCustomField, type InboxIdentityEdit, type InboxLoginEdit, type InboxNewFolder, type InboxSshKeyEdit, type VaultEditKind } from '@notes/shared/extension';
+import { isAndroidAppUrl, isAppBoundLogin, parseInboxLogin, validWebUrl as webUrl, vaultEditProofOk, type InboxCardEdit, type InboxCustomEdit, type InboxCustomField, type InboxCustomItemField, type InboxIdentityEdit, type InboxLoginEdit, type InboxNewFolder, type InboxSshKeyEdit, type VaultEditKind } from '@notes/shared/extension';
 import { db, type LocalNote } from '../db';
 import { createNote, updateNoteFrom } from '../notesRepo';
 import { keepCurrentText } from '../replacedCopies';
 import { parseLoginBody, serializeLoginBody } from '../loginBody';
-import { cardExtrasOf, identityExtrasOf, loginExtrasOf, newLoginField, sshExtrasOf, withCardExtras, withIdentityExtras, withLoginExtras, withSshExtras, type LoginField } from '../loginExtras';
+import { cardExtrasOf, customExtrasOf, identityExtrasOf, loginExtrasOf, newLoginField, sshExtrasOf, withCardExtras, withCustomExtras, withIdentityExtras, withLoginExtras, withSshExtras, type LoginField, type SignInProvider } from '../loginExtras';
 import { storedVaultExpiryDay, withVaultExpiry } from '../vaultExpiry';
 import { detectCardNetwork, parseCardBody, serializeCardBody } from '../cardBody';
+import { parseCustomBody, serializeCustomBody } from '../customBody';
 import { parseIdentityBody, serializeIdentityBody } from '../identityBody';
 import { parseSshKeyBody, serializeSshKeyBody } from '../sshKeyBody';
 import { hasPin } from '../pin';
 import { isRetiredLoginsKey } from '../extensionKeys';
 import { loginsKeyFor } from '../extensionKeyring';
-import { webUrl } from './clipAndPictures';
 import type { AdoptDeps } from './store';
 
 /** The shape check of a login payload. */
@@ -22,6 +22,8 @@ export function parseLogin(
   name: string;
   url: string;
   extraUrls: string[];
+  extraUsernames: string[];
+  signIn?: SignInProvider;
   username: string;
   password: string;
   totp: string;
@@ -40,6 +42,8 @@ export function parseLogin(
     name: parsed.name,
     url: parsed.url,
     extraUrls: parsed.extraUrls ?? [],
+    extraUsernames: parsed.extraUsernames ?? [],
+    ...(parsed.signIn ? { signIn: parsed.signIn } : {}),
     username: parsed.username,
     password: parsed.password,
     totp: parsed.totp ?? '',
@@ -76,14 +80,50 @@ export function onServer(n: LocalNote | undefined): boolean {
 type ParsedLoginEdit =
   | { kind: 'loginedit'; edit: InboxLoginEdit }
   | { kind: 'logineditplus'; edit: InboxLoginEdit };
-export type ParsedVaultEdit =
-  | ParsedLoginEdit
+type FieldEdit =
   | { kind: 'cardedit'; edit: InboxCardEdit }
   | { kind: 'sshedit'; edit: InboxSshKeyEdit }
   | { kind: 'identityedit'; edit: InboxIdentityEdit };
+export type ParsedVaultEdit =
+  | ParsedLoginEdit
+  | FieldEdit
+  | { kind: 'customedit'; edit: InboxCustomEdit };
 
 export function toVaultFields(fields: readonly InboxCustomField[]): LoginField[] {
   return fields.map((f) => newLoginField(f.type, f.label, f.value));
+}
+
+export function toCustomVaultFields(fields: readonly InboxCustomItemField[]): LoginField[] {
+  return fields.map((f) => ({
+    id: f.id,
+    label: f.label,
+    value: f.value,
+    type: f.type,
+    ...(f.slot ? { slot: f.slot } : {}),
+  }));
+}
+
+/** Shared tracker map for a newly adopted login from either the extension inbox
+ *  or the phone autofill outbox, so extra URLs, custom fields, OAuth provider,
+ *  and expiry stay identical across both adoption paths. */
+export function buildInboxLoginTrackers(login: {
+  signIn?: SignInProvider;
+  extraUsernames?: readonly string[];
+  extraUrls: readonly string[];
+  fields: readonly InboxCustomField[];
+  expires?: string;
+}): Record<string, unknown> | undefined {
+  const extraUsernames = login.extraUsernames ?? [];
+  const baseTrackers =
+    login.signIn || extraUsernames.length || login.extraUrls.length || login.fields.length
+      ? withLoginExtras(undefined, {
+          signIn: login.signIn,
+          extraUsernames: [...extraUsernames],
+          extraUrls: [...login.extraUrls],
+          fields: toVaultFields(login.fields),
+        })
+      : undefined;
+  return login.expires ? withVaultExpiry(baseTrackers, { day: login.expires }) : baseTrackers;
 }
 
 export function isInboxFieldType(type: string): type is InboxCustomField['type'] {
@@ -152,18 +192,20 @@ export function vaultEditTrust(parsed: ParsedVaultEdit, deps: Pick<AdoptDeps, 'p
   return vaultEditProofOk(edit.proof.mac, p, deps.pubkey, kind, edit.id, edit.item) ? 'proven' : 'unproven';
 }
 
-function expectedNoteType(kind: VaultEditKind): 'login' | 'card' | 'ssh-key' | 'identity' {
+function expectedNoteType(kind: VaultEditKind): 'login' | 'card' | 'ssh-key' | 'identity' | 'custom' {
   return kind === 'loginedit' || kind === 'logineditplus'
     ? 'login'
     : kind === 'cardedit'
       ? 'card'
       : kind === 'identityedit'
         ? 'identity'
-        : 'ssh-key';
+        : kind === 'customedit'
+          ? 'custom'
+          : 'ssh-key';
 }
 
 /** A live vault item that takes edits: matching type, not deleted, trashed, behind PIN, or read-only. */
-function editableVaultItem(n: LocalNote | undefined, type: 'login' | 'card' | 'ssh-key' | 'identity'): n is LocalNote {
+function editableVaultItem(n: LocalNote | undefined, type: 'login' | 'card' | 'ssh-key' | 'identity' | 'custom'): n is LocalNote {
   return !!n && n.type === type && n.deleted !== 1 && n.trashed !== 1 && n.pinProtected !== 1 && n.locked !== 1;
 }
 
@@ -186,7 +228,10 @@ async function settleOn(parsed: ParsedVaultEdit, target: string, record: boolean
               ...parsed.edit,
               set: {},
               addPasskeys: missing,
+              setSignIn: undefined,
+              setExpires: undefined,
               setExtraUrls: undefined,
+              setExtraUsernames: undefined,
               addExtraUrls: undefined,
               pinned: undefined,
               pinProtected: undefined,
@@ -237,7 +282,7 @@ export async function planEdit(
     // passkeys: when their target is deleted, trashed, behind PIN, or unproven,
     // settle (drop) the row so a deleted item never resurrects, a PIN-protected
     // item never gets an open twin, and unproven edits never bypass note quota.
-    if (parsed.kind === 'cardedit' || parsed.kind === 'sshedit' || parsed.kind === 'identityedit') {
+    if (parsed.kind === 'cardedit' || parsed.kind === 'sshedit' || parsed.kind === 'identityedit' || parsed.kind === 'customedit') {
       return { step: 'drop' };
     }
     // A new item made before (by this app, or another app's and pulled).
@@ -255,7 +300,9 @@ export async function planEdit(
         edit: {
           ...parsed.edit,
           set: {},
+          setSignIn: undefined,
           setExtraUrls: undefined,
+          setExtraUsernames: undefined,
           addExtraUrls: undefined,
           pinned: undefined,
           pinProtected: undefined,
@@ -270,6 +317,32 @@ export async function planEdit(
   return { step: 'apply', edit: parsed, target: target.id };
 }
 
+/** Strip web URL writes from edits targeting an app-bound login so an inbox or
+ *  outbox edit cannot lift D10 passkey isolation (vaultEditsAppBound.test.ts). */
+function guardAppBoundLoginEdit(
+  edit: InboxLoginEdit,
+  currentBodyUrl: string,
+  trackers: Record<string, unknown> | undefined,
+): InboxLoginEdit {
+  if (!isAppBoundLogin([currentBodyUrl, ...loginExtrasOf(trackers).extraUrls])) return edit;
+  const dropUrl = edit.set.url !== undefined && (
+    edit.set.url.trim() !== '' ? !/^android(?:app)?:/i.test(edit.set.url.trim()) : isAndroidAppUrl(currentBodyUrl.trim())
+  );
+  const keptExtraUrls = edit.setExtraUrls?.filter((u) => {
+    const trimmed = u.trim();
+    return trimmed !== '' && /^android(?:app)?:/i.test(trimmed);
+  });
+  const dropExtras = edit.setExtraUrls !== undefined && keptExtraUrls!.length !== edit.setExtraUrls.length;
+  if (!dropUrl && !dropExtras) return edit;
+  const nextSet = dropUrl ? { ...edit.set } : edit.set;
+  if (dropUrl) delete nextSet.url;
+  return {
+    ...edit,
+    set: nextSet,
+    ...(dropExtras ? { setExtraUrls: keptExtraUrls!.length ? keptExtraUrls : undefined } : {}),
+  };
+}
+
 /** Whether a login already holds every value an edit sets. */
 export function carriesLoginEdit(
   n: Pick<LocalNote, 'title' | 'body' | 'trackers'> & Partial<Pick<LocalNote, 'starred' | 'pinProtected'>>,
@@ -277,6 +350,7 @@ export function carriesLoginEdit(
   canPinProtect = false,
 ): boolean {
   const l = parseLoginBody(n.body);
+  edit = guardAppBoundLoginEdit(edit, l.url, n.trackers);
   const { name, ...fields } = edit.set;
   if (name !== undefined && n.title !== name) return false;
   for (const [key, value] of Object.entries(fields) as [keyof typeof fields, string][]) {
@@ -295,6 +369,11 @@ export function carriesLoginEdit(
     const have = new Set(extra);
     if (!edit.addExtraUrls.every((u) => have.has(u))) return false;
   }
+  if (edit.setExtraUsernames !== undefined) {
+    const existingUsers = loginExtras.extraUsernames ?? [];
+    if (existingUsers.length !== edit.setExtraUsernames.length) return false;
+    if (existingUsers.some((u, i) => u !== edit.setExtraUsernames![i])) return false;
+  }
   if (!hasAddedFields(loginExtras.fields, edit.addFields)) return false;
   if (!hasExactFields(loginExtras.fields, edit.setFields)) return false;
   if (edit.pinned !== undefined && ((n.starred ?? 0) === 1) !== edit.pinned) return false;
@@ -304,47 +383,37 @@ export function carriesLoginEdit(
   return true;
 }
 
-function carriesCardEdit(n: LocalNote, edit: InboxCardEdit, canPinProtect: boolean): boolean {
-  const c = parseCardBody(n.body);
-  const { name, ...fields } = edit.set;
-  if (name !== undefined && n.title !== name) return false;
-  for (const [key, value] of Object.entries(fields) as [keyof typeof fields, string][]) {
-    if (c[key] !== value) return false;
-  }
-  const cardFields = cardExtrasOf(n.trackers).fields;
-  if (!hasAddedFields(cardFields, edit.addFields)) return false;
-  if (!hasExactFields(cardFields, edit.setFields)) return false;
-  if (edit.pinned !== undefined && (n.starred === 1) !== edit.pinned) return false;
-  if (edit.pinProtected === true && canPinProtect && n.pinProtected !== 1) return false;
-  return true;
-}
+const fieldEditors = {
+  cardedit: { parse: parseCardBody, read: cardExtrasOf, write: withCardExtras },
+  sshedit: { parse: parseSshKeyBody, read: sshExtrasOf, write: withSshExtras },
+  identityedit: { parse: parseIdentityBody, read: identityExtrasOf, write: withIdentityExtras },
+};
 
-function carriesSshEdit(n: LocalNote, edit: InboxSshKeyEdit, canPinProtect: boolean): boolean {
-  const s = parseSshKeyBody(n.body);
+function carriesCustomEdit(n: LocalNote, edit: InboxCustomEdit, canPinProtect: boolean): boolean {
+  const c = parseCustomBody(n.body);
   const { name, ...fields } = edit.set;
   if (name !== undefined && n.title !== name) return false;
-  for (const [key, value] of Object.entries(fields) as [keyof typeof fields, string][]) {
-    if (s[key] !== value) return false;
+  if (fields.website !== undefined && c.website !== fields.website) return false;
+  if (fields.notes !== undefined && c.notes !== fields.notes) return false;
+  if (edit.setPreset !== undefined && (c.preset || null) !== edit.setPreset) return false;
+  const existing = customExtrasOf(n.trackers).fields;
+  const byId = new Map(existing.map((f, idx) => [f.id, { f, idx }] as const));
+  if (edit.removeFieldIds?.some((id) => byId.has(id))) return false;
+  for (const want of edit.upsertFields ?? []) {
+    const hit = byId.get(want.id)?.f;
+    if (!hit || hit.label !== want.label || hit.value !== want.value || hit.type !== want.type || (hit.slot ?? undefined) !== (want.slot ?? undefined)) {
+      return false;
+    }
   }
-  const sshFields = sshExtrasOf(n.trackers).fields;
-  if (!hasAddedFields(sshFields, edit.addFields)) return false;
-  if (!hasExactFields(sshFields, edit.setFields)) return false;
-  if (edit.pinned !== undefined && (n.starred === 1) !== edit.pinned) return false;
-  if (edit.pinProtected === true && canPinProtect && n.pinProtected !== 1) return false;
-  if (edit.setExpires !== undefined && storedVaultExpiryDay(n.trackers) !== edit.setExpires) return false;
-  return true;
-}
-
-function carriesIdentityEdit(n: LocalNote, edit: InboxIdentityEdit, canPinProtect: boolean): boolean {
-  const id = parseIdentityBody(n.body);
-  const { name, ...fields } = edit.set;
-  if (name !== undefined && n.title !== name) return false;
-  for (const [key, value] of Object.entries(fields) as [keyof typeof fields, string][]) {
-    if (id[key] !== value) return false;
+  if (edit.fieldOrder?.length) {
+    let nextIdx = 0;
+    for (const id of edit.fieldOrder) {
+      const hit = byId.get(id);
+      if (!hit) continue;
+      if (hit.idx !== nextIdx) return false;
+      nextIdx++;
+    }
   }
-  const idFields = identityExtrasOf(n.trackers).fields;
-  if (!hasAddedFields(idFields, edit.addFields)) return false;
-  if (!hasExactFields(idFields, edit.setFields)) return false;
   if (edit.pinned !== undefined && (n.starred === 1) !== edit.pinned) return false;
   if (edit.pinProtected === true && canPinProtect && n.pinProtected !== 1) return false;
   if (edit.setExpires !== undefined && storedVaultExpiryDay(n.trackers) !== edit.setExpires) return false;
@@ -353,19 +422,37 @@ function carriesIdentityEdit(n: LocalNote, edit: InboxIdentityEdit, canPinProtec
 
 function carriesVaultEdit(n: LocalNote, parsed: ParsedVaultEdit, canPinProtect: boolean): boolean {
   if (parsed.kind === 'loginedit' || parsed.kind === 'logineditplus') return carriesLoginEdit(n, parsed.edit, canPinProtect);
-  if (parsed.kind === 'cardedit') return carriesCardEdit(n, parsed.edit, canPinProtect);
-  if (parsed.kind === 'identityedit') return carriesIdentityEdit(n, parsed.edit, canPinProtect);
-  return carriesSshEdit(n, parsed.edit, canPinProtect);
+  if (parsed.kind === 'customedit') return carriesCustomEdit(n, parsed.edit, canPinProtect);
+  const { parse, read } = fieldEditors[parsed.kind];
+  const body = parse(n.body);
+  const { edit } = parsed;
+  const { name, ...fields } = edit.set;
+  if (name !== undefined && n.title !== name) return false;
+  for (const [key, value] of Object.entries(fields)) {
+    if (Reflect.get(body, key) !== value) return false;
+  }
+  const existing = read(n.trackers).fields;
+  if (!hasAddedFields(existing, edit.addFields)) return false;
+  if (!hasExactFields(existing, edit.setFields)) return false;
+  if (edit.pinned !== undefined && (n.starred === 1) !== edit.pinned) return false;
+  if (edit.pinProtected === true && canPinProtect && n.pinProtected !== 1) return false;
+  if (parsed.kind !== 'cardedit' && parsed.edit.setExpires !== undefined && storedVaultExpiryDay(n.trackers) !== parsed.edit.setExpires) return false;
+  return true;
 }
 
 /** The login body with an edit applied: each set field, and the passkeys
  *  added by credential id, an equal id replaced. Every other key stays. */
-export function editedLoginBody(body: string, edit: InboxLoginEdit): string {
+export function editedLoginBody(
+  body: string,
+  edit: InboxLoginEdit,
+  trackers?: Record<string, unknown>,
+): string {
   const l = parseLoginBody(body);
-  const { name: _name, ...fields } = edit.set;
-  const added = new Set(edit.addPasskeys.map((p) => p.credentialId));
+  const effective = guardAppBoundLoginEdit(edit, l.url, trackers);
+  const { name: _name, ...fields } = effective.set;
+  const added = new Set(effective.addPasskeys.map((p) => p.credentialId));
   return serializeLoginBody(
-    { ...l, ...fields, passkeys: [...l.passkeys.filter((p) => !added.has(p.credentialId)), ...edit.addPasskeys] },
+    { ...l, ...fields, passkeys: [...l.passkeys.filter((p) => !added.has(p.credentialId)), ...effective.addPasskeys] },
     body,
   );
 }
@@ -390,6 +477,14 @@ function editedIdentityBody(body: string, edit: InboxIdentityEdit): string {
   return serializeIdentityBody({ ...id, ...fields }, body);
 }
 
+/** Preserves app-only files and unknown body keys while updating only changed fields. */
+function editedCustomBody(body: string, edit: InboxCustomEdit): string {
+  const c = parseCustomBody(body);
+  const { name: _name, ...fields } = edit.set;
+  const preset = edit.setPreset !== undefined ? (edit.setPreset ?? '') : c.preset;
+  return serializeCustomBody({ ...c, ...fields, preset }, body);
+}
+
 /** The trackers map with the login's extra URLs and fields applied.
  *  `setExtraUrls` replaces web URLs but keeps non-web phone app bindings
  *  (`androidapp://`, `android:apk-key-hash:`). A non-web primary body URL that
@@ -401,6 +496,7 @@ export function editedLoginTrackers(
   edit: InboxLoginEdit,
   currentBodyUrl?: string,
 ): Record<string, unknown> | undefined {
+  edit = guardAppBoundLoginEdit(edit, currentBodyUrl ?? '', trackers);
   const replacingNonWebPrimary =
     edit.set.url !== undefined &&
     !!currentBodyUrl?.trim() &&
@@ -413,9 +509,11 @@ export function editedLoginTrackers(
     !!edit.base?.url;
   const expiryChanging = edit.setExpires !== undefined && storedVaultExpiryDay(trackers) !== edit.setExpires;
   if (
+    edit.setSignIn === undefined &&
     !replacingNonWebPrimary &&
     !replacingExtraPrimary &&
     edit.setExtraUrls === undefined &&
+    edit.setExtraUsernames === undefined &&
     !edit.addExtraUrls?.length &&
     !edit.addFields?.length &&
     edit.setFields === undefined &&
@@ -456,71 +554,107 @@ export function editedLoginTrackers(
       }
     }
   }
+  const prevUsers = prev.extraUsernames ?? [];
+  const nextUsers = edit.setExtraUsernames !== undefined ? [...edit.setExtraUsernames] : prevUsers;
+  const usersUnchanged = nextUsers.length === prevUsers.length && nextUsers.every((u, i) => u === prevUsers[i]);
   const urlsUnchanged = nextUrls.length === prev.extraUrls.length && nextUrls.every((u, i) => u === prev.extraUrls[i]);
   const fieldsUnchanged = edit.setFields !== undefined
     ? hasExactFields(prev.fields, edit.setFields)
     : !edit.addFields?.length;
-  if (urlsUnchanged && fieldsUnchanged && !expiryChanging) return trackers;
+  const providerChanged = edit.setSignIn !== undefined && edit.setSignIn !== (prev.signIn ?? null);
+  if (usersUnchanged && urlsUnchanged && fieldsUnchanged && !providerChanged && !expiryChanging) return trackers;
   const nextFields = edit.setFields !== undefined
     ? mergeSetFields(prev.fields, edit.setFields)
     : [...prev.fields, ...(edit.addFields?.length ? toVaultFields(edit.addFields) : [])];
-  let out = (!urlsUnchanged || !fieldsUnchanged)
-    ? withLoginExtras(trackers, { extraUrls: nextUrls, fields: nextFields })
+  let out = (!usersUnchanged || !urlsUnchanged || !fieldsUnchanged || providerChanged)
+    ? withLoginExtras(trackers, { extraUsernames: nextUsers, extraUrls: nextUrls, fields: nextFields, ...(providerChanged ? { signIn: edit.setSignIn } : {}) })
     : trackers;
   if (expiryChanging) out = withVaultExpiry(out, { day: edit.setExpires });
   return out;
 }
 
-function editedCardTrackers(
+function editedFieldTrackers(
   trackers: Record<string, unknown> | undefined,
-  edit: InboxCardEdit,
+  parsed: FieldEdit,
 ): Record<string, unknown> | undefined {
-  if (edit.setFields === undefined && !edit.addFields?.length) return trackers;
-  const prev = cardExtrasOf(trackers);
-  if (edit.setFields !== undefined) {
-    if (hasExactFields(prev.fields, edit.setFields)) return trackers;
-    return withCardExtras(trackers, { fields: mergeSetFields(prev.fields, edit.setFields) });
-  }
-  return withCardExtras(trackers, { fields: [...prev.fields, ...toVaultFields(edit.addFields!)] });
-}
-
-function editedSshTrackers(
-  trackers: Record<string, unknown> | undefined,
-  edit: InboxSshKeyEdit,
-): Record<string, unknown> | undefined {
-  const expiryChanging = edit.setExpires !== undefined && storedVaultExpiryDay(trackers) !== edit.setExpires;
-  if (edit.setFields === undefined && !edit.addFields?.length && !expiryChanging) return trackers;
+  const { read, write } = fieldEditors[parsed.kind];
+  const { setFields, addFields } = parsed.edit;
+  const setExpires = parsed.kind === 'cardedit' ? undefined : parsed.edit.setExpires;
+  const expiryChanging = setExpires !== undefined && storedVaultExpiryDay(trackers) !== setExpires;
   let out = trackers;
-  if (edit.setFields !== undefined || edit.addFields?.length) {
-    const prev = sshExtrasOf(out);
-    if (edit.setFields !== undefined) {
-      if (!hasExactFields(prev.fields, edit.setFields)) {
-        out = withSshExtras(out, { fields: mergeSetFields(prev.fields, edit.setFields) });
-      }
-    } else if (edit.addFields?.length) {
-      out = withSshExtras(out, { fields: [...prev.fields, ...toVaultFields(edit.addFields)] });
+  if (setFields !== undefined) {
+    const { fields } = read(trackers);
+    if (!hasExactFields(fields, setFields)) {
+      out = write(trackers, { fields: mergeSetFields(fields, setFields) });
     }
+  } else if (addFields?.length) {
+    out = write(trackers, { fields: [...read(trackers).fields, ...toVaultFields(addFields)] });
   }
-  if (expiryChanging) out = withVaultExpiry(out, { day: edit.setExpires });
+  if (expiryChanging) out = withVaultExpiry(out, { day: setExpires });
   return out;
 }
 
-function editedIdentityTrackers(
+/** Merge Custom item field deltas by stable ID so concurrent edits to distinct rows survive. */
+function mergeCustomEditFields(existing: readonly LoginField[], edit: InboxCustomEdit): LoginField[] {
+  const removed = new Set(edit.removeFieldIds ?? []);
+  const upserts = new Map((edit.upsertFields ?? []).map((f) => [f.id, f] as const));
+  const seen = new Set<string>();
+  let next: LoginField[] = [];
+  for (const field of existing) {
+    if (removed.has(field.id)) continue;
+    const replacement = upserts.get(field.id);
+    if (replacement) {
+      next.push({
+        id: replacement.id,
+        label: replacement.label,
+        value: replacement.value,
+        type: replacement.type,
+        ...(replacement.slot ? { slot: replacement.slot } : {}),
+      });
+      seen.add(field.id);
+    } else {
+      next.push(field);
+    }
+  }
+  for (const field of edit.upsertFields ?? []) {
+    if (seen.has(field.id) || removed.has(field.id)) continue;
+    next.push({
+      id: field.id,
+      label: field.label,
+      value: field.value,
+      type: field.type,
+      ...(field.slot ? { slot: field.slot } : {}),
+    });
+  }
+  if (edit.fieldOrder?.length) {
+    const orderIdx = new Map(edit.fieldOrder.map((id, i) => [id, i]));
+    const ordered = next
+      .filter((f) => orderIdx.has(f.id))
+      .sort((a, b) => orderIdx.get(a.id)! - orderIdx.get(b.id)!);
+    const rest = next.filter((f) => !orderIdx.has(f.id));
+    next = [...ordered, ...rest];
+  }
+  return next;
+}
+
+function editedCustomTrackers(
   trackers: Record<string, unknown> | undefined,
-  edit: InboxIdentityEdit,
+  edit: InboxCustomEdit,
 ): Record<string, unknown> | undefined {
   const expiryChanging = edit.setExpires !== undefined && storedVaultExpiryDay(trackers) !== edit.setExpires;
-  if (!edit.addFields?.length && edit.setFields === undefined && !expiryChanging) return trackers;
+  const hasFieldEdits = Boolean(edit.upsertFields?.length || edit.removeFieldIds?.length || edit.fieldOrder?.length);
+  if (!hasFieldEdits && !expiryChanging) return trackers;
   let out = trackers;
-  if (edit.setFields !== undefined || edit.addFields?.length) {
-    const prev = identityExtrasOf(out);
-    if (edit.setFields !== undefined) {
-      if (!hasExactFields(prev.fields, edit.setFields)) {
-        out = withIdentityExtras(out, { fields: mergeSetFields(prev.fields, edit.setFields) });
-      }
-    } else if (edit.addFields?.length) {
-      out = withIdentityExtras(out, { fields: [...prev.fields, ...toVaultFields(edit.addFields)] });
-    }
+  if (hasFieldEdits) {
+    const prev = customExtrasOf(out).fields;
+    const next = mergeCustomEditFields(prev, edit);
+    const same =
+      prev.length === next.length &&
+      prev.every((p, i) => {
+        const q = next[i]!;
+        return p.id === q.id && p.label === q.label && p.value === q.value && p.type === q.type && (p.slot ?? undefined) === (q.slot ?? undefined);
+      });
+    if (!same) out = withCustomExtras(out, { fields: next });
   }
   if (expiryChanging) out = withVaultExpiry(out, { day: edit.setExpires });
   return out;
@@ -538,21 +672,21 @@ function buildEditPatch(
   if (!editableVaultItem(current, expectedNoteType(parsed.kind))) return null;
   const body =
     parsed.kind === 'loginedit' || parsed.kind === 'logineditplus'
-      ? editedLoginBody(current.body, parsed.edit)
+      ? editedLoginBody(current.body, parsed.edit, current.trackers)
       : parsed.kind === 'cardedit'
         ? editedCardBody(current.body, parsed.edit)
         : parsed.kind === 'identityedit'
           ? editedIdentityBody(current.body, parsed.edit)
-          : editedSshBody(current.body, parsed.edit);
+          : parsed.kind === 'customedit'
+            ? editedCustomBody(current.body, parsed.edit)
+            : editedSshBody(current.body, parsed.edit);
   const title = parsed.edit.set.name ?? current.title;
   const trackers =
     parsed.kind === 'loginedit' || parsed.kind === 'logineditplus'
       ? editedLoginTrackers(current.trackers, parsed.edit, parseLoginBody(current.body).url)
-      : parsed.kind === 'cardedit'
-        ? editedCardTrackers(current.trackers, parsed.edit)
-        : parsed.kind === 'identityedit'
-          ? editedIdentityTrackers(current.trackers, parsed.edit)
-          : editedSshTrackers(current.trackers, parsed.edit);
+      : parsed.kind === 'customedit'
+        ? editedCustomTrackers(current.trackers, parsed.edit)
+        : editedFieldTrackers(current.trackers, parsed);
   const nextStarred = parsed.edit.pinned !== undefined ? (parsed.edit.pinned ? 1 : 0) : current.starred;
   // One-way only: extension edits may enable PIN protection when a PIN exists, never clear it.
   const nextPin = parsed.edit.pinProtected === true && canPinProtect ? 1 : current.pinProtected;

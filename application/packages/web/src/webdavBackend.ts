@@ -4,30 +4,27 @@
  * goes to the native command (`nativeS3Transport`), which builds the URL and writes
  * `Authorization`. A BlobError's message is the HTTP status, never an address or a user.
  */
-import { BlobError, type BlobBackend, type BlobEntry } from './blobStore';
+import { CHUNKED_PART_BYTES, CHUNKED_TRAILER_BYTES } from '@notes/shared/chunked-blob';
+import { diagnosticWriter } from './syncDiagnostics';
+import { BlobError, MAX_WHOLE_BYTES, type BlobBackend, type BlobEntry } from './blobStore';
 import { isDemoMode } from './demo';
 import { isUnsyncedLocalVault, LocalOnlyNetworkBlockedError } from './localOnly';
 import type { StorageAnswer, StorageOp } from './ownStorageNative';
 import { accountRootExists, noAnswer, STRONG_ETAG } from './ownStorageAnswers';
 import { recordStorageFault } from './syncFaults';
 import type { S3Transport } from './s3Transport';
+import { davManifest, davRange, type DavManifest } from './webdavParts';
+import { davRefusal as refusalOf, webdavMultipart } from './webdavMultipart';
 import { filesOf, noteFolderCount, parseMultistatus } from './webdavListing';
 
 /** How long after a write Apache's tag is weak: a second, and a little more. */
 export const WEAK_TAG_WAIT_MS = 1100;
 
-const ok = (status: number) => status >= 200 && status < 300;
+// Earlier Move Back clients may copy only the 80-byte marker to managed
+// storage. Ship readers first and hold all writers until those clients retire.
+const WEBDAV_PART_WRITES_LAUNCHED = false;
 
-/** The refusal of an answer that was not a success; `create` for a create-only put, whose 412 is `exists`. */
-function refusalOf(a: StorageAnswer, create = false): BlobError {
-  const kind = create && a.status === 412 ? 'exists' : a.status === 413 ? 'too_large' : 'transient';
-  return new BlobError(kind, `HTTP ${a.status}`, a.status, { status: a.status });
-}
-
-/** A refusal or no answer as a `bucket` fault: the status of an answer, the transport's code of none. */
-function bucketFault(e: BlobError, uuid: string): void {
-  recordStorageFault('bucket', { status: e.status, code: e.status === undefined ? e.message : undefined }, uuid);
-}
+const ok = (status: number) => status === 200 || status === 201 || status === 204;
 
 export interface WebdavOptions {
   /** Waits before the second read of a weak tag (tests pass their own). */
@@ -35,26 +32,73 @@ export interface WebdavOptions {
 }
 
 export function webdavBackend(account: string, transport: S3Transport, options: WebdavOptions = {}): BlobBackend {
+  const reportFault = diagnosticWriter(recordStorageFault, account);
+  function bucketFault(e: BlobError, uuid: string): void {
+    reportFault('bucket', { status: e.status, code: e.status === undefined ? e.message : undefined }, uuid);
+  }
   const wait = options.wait ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
   /** The last whole listing of the folder, for the pages after the first. */
   let held: BlobEntry[] | null = null;
 
-  async function send(op: StorageOp, body?: Uint8Array): Promise<StorageAnswer> {
+  async function send(op: StorageOp, body?: Uint8Array, beforeSend?: () => void): Promise<StorageAnswer> {
+    const check = () => {
+      if (isDemoMode() || isUnsyncedLocalVault()) throw new LocalOnlyNetworkBlockedError();
+      beforeSend?.();
+    };
+    check();
     try {
-      return await transport.send(op, body);
+      return await transport.send(op, body, check);
     } catch (err) {
+      beforeSend?.();
       throw noAnswer(err);
     }
   }
 
-  async function readFolder(): Promise<BlobEntry[] | null> {
+  async function ensureAccount(check?: () => void) {
+    const made = await send({ kind: 'mkcol' }, undefined, check);
+    if (made.status !== 201 && made.status !== 405 && !(made.status === 403 && (await accountRootExists({ send: op => send(op, undefined, check) })))) throw refusalOf(made);
+  }
+
+  const allowNew = WEBDAV_PART_WRITES_LAUNCHED || import.meta.env.DEV;
+  const parts = webdavMultipart(account, send, ensureAccount, () => wait(WEAK_TAG_WAIT_MS), allowNew);
+
+  async function root(uuid: string) {
+    const a = await send({ kind: 'get', uuid });
+    if (a.status === 404 && await accountRootExists({ send })) return null;
+    if (a.status !== 200) throw refusalOf(a);
+    return a.body;
+  }
+
+  function rangeOf(m: DavManifest, range: string) {
+    return davRange(m, range, async object => {
+      const a = await send({ kind: 'get', object });
+      if (a.status === 404 && await accountRootExists({ send })) return null;
+      if (a.status !== 200) throw refusalOf(a);
+      return a.body;
+    });
+  }
+
+  async function readFolder(namesOnly = false): Promise<BlobEntry[] | null> {
     try {
-      const a = await transport.send({ kind: 'propfind', depth: 1 });
+      const a = await send({ kind: 'propfind', depth: 1 });
       if (a.status !== 207) return null;
       const entries = parseMultistatus(new TextDecoder().decode(a.body));
       const files = entries ? filesOf(entries, account) : null;
       // The count the tab warns by as the folder nears what one listing holds (fig 11b).
-      if (files) noteFolderCount(account, files.length);
+      if (files) {
+        noteFolderCount(account, entries!.length - 1);
+        if (namesOnly) return files;
+        for (const file of files) {
+          if (file.size !== CHUNKED_TRAILER_BYTES) continue;
+          const bytes = await root(file.uuid);
+          if (!bytes || bytes.length !== file.size) return null;
+          const m = davManifest(file.uuid, bytes);
+          if (m) {
+            if (!(await parts.intact(m))) return null;
+            file.size = m.size;
+          }
+        }
+      }
       return files;
     } catch {
       return null;
@@ -65,7 +109,7 @@ export function webdavBackend(account: string, transport: S3Transport, options: 
   async function standing(uuid: string, size: number): Promise<string | undefined> {
     const head = await send({ kind: 'head', uuid });
     if (head.status === 404) {
-      if (await accountRootExists(transport)) throw new BlobError('not_found', 'HTTP 404', 404, { status: 404 });
+      if (await accountRootExists({ send })) throw new BlobError('not_found', 'HTTP 404', 404, { status: 404 });
       throw refusalOf(head);
     }
     if (!ok(head.status)) throw refusalOf(head);
@@ -75,11 +119,16 @@ export function webdavBackend(account: string, transport: S3Transport, options: 
   }
 
   return {
-    async put(uuid, sealed) {
+    moveFormat1Only: !allowNew,
+    multipart: parts.multipart,
+    canMultipart: async () => allowNew,
+    cleanupParts: parts.cleanupParts,
+    listForEmpty: () => readFolder(true),
+    async put(uuid, sealed, beforeSend) {
       if (isDemoMode()) return;
       if (isUnsyncedLocalVault()) throw new LocalOnlyNetworkBlockedError();
       try {
-        let a = await send({ kind: 'put', uuid, cond: 'create' }, sealed);
+        let a = await send({ kind: 'put', uuid, cond: 'create' }, sealed, beforeSend);
         if (a.status === 409 || a.status === 404) {
           // The account's folder is missing (409; Nextcloud answers 404): made on
           // first upload, then the create once more. When an unmounted share's
@@ -87,9 +136,8 @@ export function webdavBackend(account: string, transport: S3Transport, options: 
           // the configured folder is itself an empty mount point, MKCOL creates
           // the account folder there and the 404 anchor only protects until that
           // first write.
-          const made = await send({ kind: 'mkcol' });
-          if (made.status !== 201 && made.status !== 405) throw refusalOf(made);
-          a = await send({ kind: 'put', uuid, cond: 'create' }, sealed);
+          await ensureAccount(beforeSend);
+          a = await send({ kind: 'put', uuid, cond: 'create' }, sealed, beforeSend);
         }
         if (!ok(a.status)) throw refusalOf(a, true);
       } catch (e) {
@@ -109,51 +157,71 @@ export function webdavBackend(account: string, transport: S3Transport, options: 
       }
       // A tag that is not a strong one could not guard the write; with none at all, a plain PUT.
       if (typeof etag === 'string' && !STRONG_ETAG.test(etag)) throw new BlobError('transient', 'weak ETag');
+      if (sealed.length === CHUNKED_TRAILER_BYTES) {
+        // The object can change from a legacy file to a marker during the wait.
+        const prior = await root(uuid);
+        if (prior?.length !== sealed.length || davManifest(uuid, prior)) throw new BlobError('transient', 'size changed');
+      }
       const a = await send({ kind: 'put', uuid, cond: typeof etag === 'string' ? { match: etag } : 'none' }, sealed);
       if (!ok(a.status)) {
         // A 412 is an object that changed since the read: try again later. A 404, one that went meanwhile.
         if (a.status === 412) throw new BlobError('transient', 'HTTP 412', 412);
         if (a.status === 404) {
-          if (await accountRootExists(transport)) throw new BlobError('not_found', 'HTTP 404', 404, { status: 404 });
+          if (await accountRootExists({ send })) throw new BlobError('not_found', 'HTTP 404', 404, { status: 404 });
           throw refusalOf(a);
         }
         throw refusalOf(a);
       }
     },
 
+    async getRange(uuid, range, trailer) {
+      if (isDemoMode()) return null;
+      // A stream pins the published generation from its own probe. Readers
+      // need no shared cache and cannot mix two versions across requests.
+      const bytes = trailer ?? await root(uuid);
+      if (!bytes) return null;
+      const m = davManifest(uuid, bytes);
+      if (m) return rangeOf(m, range);
+      return { bytes, total: bytes.length, format: 1, whole: true };
+    },
+
     async get(uuid) {
       if (isDemoMode()) return null;
-      if (isUnsyncedLocalVault()) throw new LocalOnlyNetworkBlockedError();
-      let a: StorageAnswer;
       try {
-        a = await send({ kind: 'get', uuid });
+        const bytes = await root(uuid);
+        if (!bytes) return null;
+        const m = davManifest(uuid, bytes);
+        const chunks: BlobPart[] = [];
+        if (m) {
+          // Only legacy whole-body callers (such as small moves) come here.
+          if (m.size > MAX_WHOLE_BYTES) throw new BlobError('too_large', 'too_large');
+          for (let start = 0; start < m.size; start += CHUNKED_PART_BYTES) {
+            const end = Math.min(start + CHUNKED_PART_BYTES, m.size);
+            const part = await rangeOf(m, `bytes=${start}-${end - 1}`);
+            chunks.push(part.bytes as Uint8Array<ArrayBuffer>);
+          }
+        } else {
+          chunks.push(bytes as Uint8Array<ArrayBuffer>);
+        }
+        return new Blob(chunks, { type: 'application/octet-stream' });
       } catch (e) {
         if (e instanceof BlobError) bucketFault(e, uuid);
         throw e;
       }
-      if (ok(a.status)) return new Blob([a.body as Uint8Array<ArrayBuffer>], { type: 'application/octet-stream' });
-      if (a.status === 404 && (await accountRootExists(transport))) return null;
-      const refused = refusalOf(a);
-      bucketFault(refused, uuid);
-      throw refused;
     },
 
-    async remove(uuids) {
+    async remove(uuids, beforeSend) {
       if (uuids.length === 0 || isDemoMode()) return { removed: [], failed: [] };
       if (isUnsyncedLocalVault()) throw new LocalOnlyNetworkBlockedError();
       const removed: string[] = [];
       const failed: string[] = [];
       for (const uuid of uuids) {
         try {
-          const a = await transport.send({ kind: 'delete', uuid });
-          if (ok(a.status) || (a.status === 404 && (await accountRootExists(transport)))) removed.push(uuid);
-          else {
-            failed.push(uuid);
-            bucketFault(refusalOf(a), uuid);
-          }
+          await parts.remove(uuid, beforeSend);
+          removed.push(uuid);
         } catch (err) {
           failed.push(uuid);
-          bucketFault(noAnswer(err), uuid);
+          bucketFault(err instanceof BlobError ? err : noAnswer(err), uuid);
         }
       }
       if (failed.length > 0) console.warn('[webdavBackend] removal failed for', failed.length, 'of', uuids.length);
@@ -165,8 +233,16 @@ export function webdavBackend(account: string, transport: S3Transport, options: 
       if (isUnsyncedLocalVault()) throw new LocalOnlyNetworkBlockedError();
       try {
         const a = await transport.send({ kind: 'head', uuid });
-        if (ok(a.status)) return true;
-        if (a.status === 404) return (await accountRootExists(transport)) ? false : null;
+        if (a.status === 200) {
+          const length = Number(a.headers['content-length']);
+          if (!Number.isSafeInteger(length) || length <= 0) return null;
+          if (length !== CHUNKED_TRAILER_BYTES) return true;
+          const bytes = await root(uuid);
+          if (!bytes) return null;
+          const m = davManifest(uuid, bytes);
+          return !m || await parts.intact(m) ? true : null;
+        }
+        if (a.status === 404) return (await accountRootExists({ send })) ? false : null;
         return null;
       } catch {
         return null;

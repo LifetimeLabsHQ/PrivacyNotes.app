@@ -89,10 +89,10 @@ export function medicationReminderItems(
 ): ReminderItem[] {
   if (ringing.length === 0) return [];
   const days = Object.keys(logsByDay).sort();
-  // Merge history with `logsByDay`, letting `logsByDay` win on matching dates.
+  // A mood-only entry cannot erase a dose recorded in another journal.
   const historyByDate = new Map<string, readonly MedicationLogEntry[] | undefined>();
   for (const h of history) if (h.date) historyByDate.set(h.date, h.logs);
-  for (const d of days) historyByDate.set(d, logsByDay[d]);
+  for (const d of days) if (logsByDay[d]) historyByDate.set(d, logsByDay[d]);
   const mergedHistory: MedicationHistoryDay[] = [...historyByDate.entries()].map(([date, logs]) => ({ date, logs }));
 
   const out: ReminderItem[] = [];
@@ -102,11 +102,12 @@ export function medicationReminderItems(
     const medTitle = showNames ? med.name.trim() : '';
     const gated = !showNames;
     const afterMode = isAfterTaken(med);
-    const afterState = afterMode ? afterTakenStateOn(med, today, mergedHistory, logsByDay[today], today) : null;
+    const anchor = med.startedAt > today ? med.startedAt : today;
+    const afterState = afterMode ? afterTakenStateOn(med, anchor, mergedHistory, historyByDate.get(anchor), today) : null;
     for (const dose of dosesOf(med)) {
       if (!dose.time) continue;
       const logId = doseLogId(med.id, dose.id);
-      const skip = days.filter((day) => isLiveOn(med, day) && !asNeededOn(med, day) && (logsByDay[day] ?? []).some((l) => l.medicationId === logId));
+      const skip = days.filter((day) => isLiveOn(med, day) && !asNeededOn(med, day) && (historyByDate.get(day) ?? []).some((l) => l.medicationId === logId));
 
       if (afterMode) {
         if (!afterState) continue;
@@ -114,7 +115,7 @@ export function medicationReminderItems(
         // scheduled dose of the cycle is confirmed taken (`afterState.takenOnDay`).
         // Keeping `skip` for logged doses silences any dose already taken or skipped today.
         const targetDay = afterState.takenOnDay
-          ? shiftDay(today, afterState.interval)
+          ? shiftDay(anchor, afterState.interval)
           : afterState.dueDay < today
             ? today
             : afterState.dueDay;

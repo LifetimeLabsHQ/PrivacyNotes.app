@@ -22,7 +22,7 @@ Els cirerers eren florits vora el llac. El Fuji quedava al darrere, sense un nú
 
 > És a totes les postals del país. Després t'hi plantes davant, i encara funciona.
 
-Vaig caminar al voltant del llac gairebé tot el dia. Tonkatsu al tornar, i una cervesa. Adormit abans de les onze, cosa que no passa mai.
+Vaig caminar al voltant del llac gairebé tot el dia. Tonkatsu en tornar, i una cervesa. Adormit abans de les onze, cosa que no passa mai.
 
 Puntuació de son ==82== aquesta nit, després de ==41== ahir. [[Divendres: aterrat]] va ser dur.
 

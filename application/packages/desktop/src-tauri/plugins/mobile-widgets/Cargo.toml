@@ -1,0 +1,19 @@
+# Mobile OS Widgets native bridge (iOS WidgetKit/AppIntents + Android AppWidgets).
+# Reached from Rust (`src/mobile_widgets.rs`) only: build.rs lists zero commands,
+# so no capability can grant this plugin directly to the web view.
+[package]
+name = "tauri-plugin-mobile-widgets"
+version = "0.1.0"
+description = "Mobile widgets, shortcuts, and Blind Drop bridge, reached from Rust only"
+edition = "2021"
+rust-version = "1.77"
+build = "build.rs"
+links = "tauri-plugin-mobile-widgets"
+publish = false
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+
+[build-dependencies]
+tauri-plugin = { version = "2", features = ["build"] }

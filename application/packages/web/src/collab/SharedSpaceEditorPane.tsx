@@ -1,0 +1,846 @@
+/**
+ * Canonical PrivacyNotes editor host for Shared Spaces, mounting real item
+ * editors, ShareMenu, NoteOptionsMenu, and WordCount against an isolated
+ * Y.Doc with zero private-vault store access.
+ */
+
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import type { Editor as TipTapEditor } from '@tiptap/react';
+import Collaboration from '@tiptap/extension-collaboration';
+import CollaborationCaret from '@tiptap/extension-collaboration-caret';
+import type { LocalNote } from '../db';
+import type { FolderDef } from '../folders';
+import { Editor, type EditorHandle } from '../Editor';
+import { TagInput, type TagInputHandle } from '../TagInput';
+import { WordCount } from '../WordCount';
+import type { SelectionCounts } from '../wordCountUtils';
+import { DrawingItem } from '../drawing/DrawingItem';
+import { lazyPart } from '../chunkLoad';
+import { DETAIL_COLUMN, detailColumn } from '../detailPane';
+import { isVaultItemType } from '../vaultExpiry';
+import type { ContactEdit } from '../useNoteEditing';
+import { parseNoteLinkTarget } from '../noteLinks';
+import { setWikiLinkNavigator } from '../NoteLink';
+import { setWikiLinkNoteContext, setWikiLinkNoteTitles, type NoteTitleEntry } from '../NoteLinkSuggestion';
+import { noteLinkName } from '../notesViewUtils';
+import { NoteOptionsMenu, type NoteOptionsView } from '../NoteOptionsMenu';
+import { ShareMenu } from '../notesView/ShareMenu';
+import { HoverLabel } from '../HoverLabel';
+import { bindingKeyText } from '../shortcutMatch';
+import { NOTE_FONT_KEY, readNoteFont, serializeNoteFont } from '../noteFont';
+import { setNoteSpellcheck, useNoteFullWidth, useNoteSpellcheckOff, useTheme } from '../theme';
+import type { ConvertTarget } from '../noteTypes';
+import {
+  ArrowCounterClockwise,
+  ArrowLeft,
+  CaretDown,
+  DotsThreeOutlineVertical,
+  DownloadSimple,
+  FileArrowUp,
+  Folder,
+  FrameCorners,
+  Hash,
+  MarkdownLogo,
+  PencilSimpleSlash,
+  Trash,
+} from '../icons';
+import { Button, RowChip } from '../ui';
+import {
+  HEADER_BTN,
+  HEADER_BTN_ACTIVE,
+  HEADER_BTN_BASE,
+  HEADER_BTN_COMPACT_BASE,
+  HEADER_BTN_REST,
+  HEADER_ICON,
+} from '../notesView/noteEditorPane/headerButtons';
+import { MAC_DRAG_PROPS } from '../macTitlebar';
+import { TITLE_MAX_LENGTH } from '../useNoteEditing';
+import { saveBlob, saveFailureText } from '../saveFile';
+import { getSharedBlob, putSharedBlob } from './collabStore';
+import type { EncryptedYjsSession } from './encryptedYjsSession';
+import {
+  bodyFragmentName,
+  isMarkdownSharedKind,
+  openSharedFile,
+  readSharedFields,
+  sealSharedFile,
+  writeSharedField,
+} from './sharedSpaceModel';
+import { noteTypeToSharedKind } from './sharedSpaceAdapter';
+import {
+  deleteCheckedSharedXmlTasks,
+  sharedXmlTaskStats,
+  uncheckAllSharedXmlTasks,
+} from './sharedTaskDoc';
+import type { useSharedExports } from './useSharedExports';
+import './collabCarets.css';
+
+const VaultItemLazy = lazyPart(() => import('../VaultItem').then((m) => m.VaultItem));
+const ContactItemLazy = lazyPart(() => import('../ContactItem').then((m) => m.ContactItem));
+const BookmarkItemLazy = lazyPart(() => import('../BookmarkItem').then((m) => m.BookmarkItem));
+const CanvasItemLazy = lazyPart(() => import('../canvas/CanvasItem').then((m) => m.CanvasItem));
+const DoodleItemLazy = lazyPart(() => import('../doodle/DoodleItem').then((m) => m.DoodleItem));
+
+function SharedFileBody({
+  session,
+  note,
+  readOnly,
+  onUploadBlob,
+  onDownloadBlob,
+  onDeleteBlob,
+  onTitleChange,
+}: {
+  session: EncryptedYjsSession;
+  note: LocalNote;
+  readOnly: boolean;
+  onUploadBlob?: (blobId: string, ciphertext: Uint8Array) => Promise<void>;
+  onDownloadBlob?: (blobId: string) => Promise<Uint8Array | null>;
+  onDeleteBlob?: (blobId: string) => Promise<void>;
+  onTitleChange: (id: string, title: string) => void;
+}) {
+  const { t } = useTranslation(['collab', 'shell', 'media']);
+  const [fields, setFields] = useState<Record<string, string>>(() => readSharedFields(session.doc, note.id));
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [statusNote, setStatusNote] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const map = session.doc.getMap<unknown>('fields');
+    const sync = () => setFields(readSharedFields(session.doc, note.id));
+    sync();
+    map.observe(sync);
+    return () => {
+      map.unobserve(sync);
+    };
+  }, [session, note.id]);
+
+  useEffect(() => {
+    let active = true;
+    let url: string | null = null;
+    const blobId = fields.blobId;
+    const fileKeyB64 = fields.fileKeyB64;
+    const mime = fields.mime || 'application/octet-stream';
+    if (!blobId || !fileKeyB64 || !mime.startsWith('image/')) {
+      setPreviewUrl(null);
+      return;
+    }
+    void (async () => {
+      let ct = await getSharedBlob(blobId);
+      if (!ct && onDownloadBlob) {
+        ct = await onDownloadBlob(blobId).catch(() => null);
+        if (ct) await putSharedBlob(session.spaceId, blobId, ct);
+      }
+      if (!ct || !active) return;
+      try {
+        const plain = openSharedFile(ct, fileKeyB64);
+        url = URL.createObjectURL(new Blob([new Uint8Array(plain)], { type: mime }));
+        if (active) setPreviewUrl(url);
+      } catch {
+        if (active) setPreviewUrl(null);
+      }
+    })();
+    return () => {
+      active = false;
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [fields.blobId, fields.fileKeyB64, fields.mime, onDownloadBlob, session.spaceId]);
+
+  const handleUpload = async (file: File) => {
+    setBusy(true);
+    setStatusNote(null);
+    try {
+      const prevBlobId = fields.blobId;
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const { ciphertext, fileKeyB64 } = sealSharedFile(bytes);
+      const blobId = crypto.randomUUID();
+      await putSharedBlob(session.spaceId, blobId, ciphertext);
+      if (onUploadBlob) await onUploadBlob(blobId, ciphertext);
+      session.doc.transact(() => {
+        writeSharedField(session.doc, note.id, 'blobId', blobId);
+        writeSharedField(session.doc, note.id, 'fileKeyB64', fileKeyB64);
+        writeSharedField(session.doc, note.id, 'fileName', file.name);
+        writeSharedField(session.doc, note.id, 'mime', file.type || 'application/octet-stream');
+        writeSharedField(session.doc, note.id, 'size', String(bytes.byteLength));
+      });
+      if (prevBlobId && prevBlobId !== blobId) void onDeleteBlob?.(prevBlobId).catch(() => {});
+      onTitleChange(note.id, file.name);
+      setStatusNote(t('editor.fileSealed', { size: bytes.byteLength.toLocaleString() }));
+    } catch (err) {
+      setStatusNote(err instanceof Error ? err.message : t('errors.actionFailed'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleDownload = async () => {
+    if (!fields.blobId || !fields.fileKeyB64) return;
+    setBusy(true);
+    setStatusNote(null);
+    try {
+      let ct = await getSharedBlob(fields.blobId);
+      if (!ct && onDownloadBlob) {
+        ct = await onDownloadBlob(fields.blobId);
+        if (ct) await putSharedBlob(session.spaceId, fields.blobId, ct);
+      }
+      if (!ct) {
+        setStatusNote(t('editor.blobUnavailable'));
+        return;
+      }
+      const plain = openSharedFile(ct, fields.fileKeyB64);
+      const blob = new Blob([new Uint8Array(plain)], { type: fields.mime || 'application/octet-stream' });
+      const saved = await saveBlob(blob, fields.fileName || note.title || 'shared-file');
+      if (!saved.ok && saved.reason === 'failed') setStatusNote(saveFailureText(saved, t('media:attachment.downloadFailed')));
+    } catch (err) {
+      setStatusNote(err instanceof Error ? err.message : t('errors.actionFailed'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="flex-1 overflow-y-auto p-4 sm:p-6">
+      <div className={`${DETAIL_COLUMN} space-y-4 rounded-xl border border-divider bg-surface-0 p-5`}>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0">
+            <div className="truncate text-title font-semibold text-pn">{fields.fileName || note.title}</div>
+            <div className="text-meta text-pn-muted">
+              {fields.size ? t('editor.fileSizeBytes', { size: Number(fields.size).toLocaleString() }) : t('editor.perFileKeyHint')}
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <input
+              ref={fileRef}
+              type="file"
+              className="hidden"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) void handleUpload(f);
+                e.target.value = '';
+              }}
+            />
+            {!readOnly && (
+              <Button variant="primary" icon={<FileArrowUp aria-hidden="true" />} disabled={busy} onClick={() => fileRef.current?.click()}>
+                {fields.blobId ? t('editor.replaceFile') : t('editor.attachFile')}
+              </Button>
+            )}
+            {fields.blobId && (
+              <Button variant="secondary" icon={<DownloadSimple aria-hidden="true" />} disabled={busy} onClick={() => void handleDownload()}>
+                {t('editor.downloadFile')}
+              </Button>
+            )}
+          </div>
+        </div>
+        {previewUrl && (
+          <img
+            src={previewUrl}
+            alt={fields.fileName || t('editor.imagePreviewAlt')}
+            className="max-h-80 rounded-lg border border-divider bg-surface-1 object-contain"
+          />
+        )}
+        {statusNote && <p className="text-help text-pn-muted">{statusNote}</p>}
+      </div>
+    </div>
+  );
+}
+
+export function SharedSpaceEditorPane({
+  session,
+  note,
+  allNotes,
+  notesById,
+  folders,
+  tagCounts,
+  bookmarkKeys,
+  isTrash = false,
+  readOnly,
+  user,
+  onlinePeers = [],
+  exportsApi,
+  onBack,
+  onSelectNote,
+  onTitleChange,
+  onTagsChange,
+  onTrackersPatch,
+  onToggleStar,
+  onToggleLocked,
+  onConvertType,
+  onDuplicate,
+  onCopyNoteLink,
+  onOpenFolderPicker,
+  onBodySave,
+  onVaultSave,
+  onContactSave,
+  onPreviewChange,
+  onSelectTag,
+  onTrash,
+  onRestore,
+  onDeleteForever,
+  onUploadBlob,
+  onDownloadBlob,
+  onDeleteBlob,
+}: {
+  session: EncryptedYjsSession;
+  note: LocalNote;
+  allNotes: readonly LocalNote[];
+  notesById: ReadonlyMap<string, LocalNote>;
+  folders: readonly FolderDef[];
+  tagCounts: { tags: [string, number][]; untagged: number };
+  bookmarkKeys: Map<string, string>;
+  isTrash?: boolean;
+  readOnly: boolean;
+  user: { name: string; color: string };
+  onlinePeers?: readonly { clientId: number; name: string; color: string }[];
+  exportsApi: ReturnType<typeof useSharedExports>;
+  onBack?: () => void;
+  onSelectNote: (id: string) => void;
+  onTitleChange: (id: string, title: string) => void;
+  onTagsChange: (id: string, tags: string[]) => void;
+  onTrackersPatch: (id: string, patch: Record<string, unknown>) => void;
+  onToggleStar: (id: string, starred: boolean) => void;
+  onToggleLocked: (id: string, locked: boolean) => void;
+  onConvertType: (id: string, target: ConvertTarget) => void;
+  onDuplicate: (id: string) => void;
+  onCopyNoteLink: (note: LocalNote) => void;
+  onOpenFolderPicker: (id: string) => void;
+  onBodySave: (id: string, body: string) => void;
+  onVaultSave: (id: string, body: string, trackers?: Record<string, unknown>) => Promise<boolean>;
+  onContactSave: (id: string, build: ContactEdit) => Promise<boolean>;
+  onPreviewChange: (id: string, markdown: string) => void;
+  onSelectTag: (tag: string) => void;
+  onTrash: () => void;
+  onRestore: () => void;
+  onDeleteForever: () => void;
+  onUploadBlob?: (blobId: string, ciphertext: Uint8Array) => Promise<void>;
+  onDownloadBlob?: (blobId: string) => Promise<Uint8Array | null>;
+  onDeleteBlob?: (blobId: string) => Promise<void>;
+}) {
+  const { t } = useTranslation(['collab', 'common', 'notes', 'shell', 'importExport']);
+  const { theme, contentWidth, cycleContentWidth, spellcheck } = useTheme();
+  const noteFullWidth = useNoteFullWidth(note.id);
+  const noteSpellOff = useNoteSpellcheckOff(note.id);
+
+  const [draftName, setDraftName] = useState('');
+  const [titleFocused, setTitleFocused] = useState(false);
+  const [editorInstance, setEditorInstance] = useState<TipTapEditor | null>(null);
+  const [toolbarVisible, setToolbarVisible] = useState(true);
+  const [tagRowToggled, setTagRowToggled] = useState(false);
+  const [pendingTagFocus, setPendingTagFocus] = useState(false);
+  const [showShareMenu, setShowShareMenu] = useState(false);
+  const [showNoteOptions, setShowNoteOptions] = useState(false);
+  const [optionsStartView, setOptionsStartView] = useState<NoteOptionsView>('main');
+  const [selectionCounts, setSelectionCounts] = useState<SelectionCounts | null>(null);
+  const editorRef = useRef<EditorHandle | null>(null);
+  const tagInputRef = useRef<TagInputHandle | null>(null);
+  const noteOptionsButtonRef = useRef<HTMLButtonElement | null>(null);
+
+  useEffect(() => {
+    setDraftName('');
+    setEditorInstance(null);
+    setTagRowToggled(false);
+    setShowShareMenu(false);
+    setShowNoteOptions(false);
+    setSelectionCounts(null);
+  }, [note.id]);
+
+  // Scope `[[` note-link autocomplete and clicks strictly to this Shared Space.
+  const sharedNoteTitles = useMemo<NoteTitleEntry[]>(
+    () => allNotes.map((n) => ({ id: n.id, title: n.title, type: n.type, archived: n.archived === 1 })),
+    [allNotes],
+  );
+  const currentNoteEntry = useMemo<NoteTitleEntry>(
+    () => ({ id: note.id, title: note.title, type: note.type, archived: note.archived === 1 }),
+    [note.id, note.title, note.type, note.archived],
+  );
+  useEffect(() => {
+    if (!editorInstance) return;
+    setWikiLinkNoteTitles(editorInstance, sharedNoteTitles);
+    setWikiLinkNoteContext(editorInstance, currentNoteEntry);
+    setWikiLinkNavigator(editorInstance, (target) => {
+      const { note: targetTitle } = parseNoteLinkTarget(target);
+      if (!targetTitle) return;
+      const needle = targetTitle.trim().toLowerCase();
+      const hit = sharedNoteTitles.find((entry) => entry.title.trim().toLowerCase() === needle);
+      if (hit) onSelectNote(hit.id);
+    });
+  }, [editorInstance, sharedNoteTitles, currentNoteEntry, onSelectNote]);
+
+  const sharedKind = noteTypeToSharedKind(note.type);
+  const isRichText = isMarkdownSharedKind(sharedKind);
+  const isVault = isVaultItemType(note.type);
+  const isCanvasFamily = note.type === 'drawing' || note.type === 'canvas' || note.type === 'doodle';
+  const column = !isRichText && !isCanvasFamily ? detailColumn(note.type) : 'pn-content-col';
+  const itemLocked = note.locked === 1 && !readOnly;
+  const effectiveReadOnly = readOnly || isTrash || note.locked === 1;
+  const noteFont = readNoteFont(note.trackers as Record<string, unknown> | undefined);
+  const activeFolder = note.folderId ? folders.find((f) => f.id === note.folderId)?.name ?? null : null;
+  const hasTagOrFolder = note.tags.length > 0 || activeFolder !== null;
+  const tagRowShown = note.type !== 'file' && (hasTagOrFolder || tagRowToggled);
+  const canToggleTagRow = note.type !== 'file' && !isTrash;
+  const linkLabel = noteLinkName(note, false);
+
+  const openAndFocusTags = useCallback(() => {
+    setTagRowToggled(true);
+    setPendingTagFocus(true);
+  }, []);
+
+  useEffect(() => {
+    if (!pendingTagFocus || !tagRowShown) return;
+    setPendingTagFocus(false);
+    tagInputRef.current?.focus();
+  }, [pendingTagFocus, tagRowShown]);
+
+  const taskStats = isRichText && !effectiveReadOnly
+    ? sharedXmlTaskStats(session.doc, note.id)
+    : { total: 0, checked: 0, unsorted: false };
+
+  // Memoize Yjs Collaboration extensions per note so Editor mounts once per note id.
+  const userRef = useRef(user);
+  userRef.current = user;
+  const collabBinding = useMemo(() => {
+    if (!isRichText) return undefined;
+    return {
+      extensions: [
+        Collaboration.configure({
+          document: session.doc,
+          field: bodyFragmentName(note.id),
+        }),
+        CollaborationCaret.configure({
+          provider: session,
+          user: userRef.current,
+        }),
+      ],
+    };
+  }, [isRichText, session, note.id]);
+
+  const widthNextLabel =
+    contentWidth === 'default'
+      ? t('notes:editor.widthWide')
+      : contentWidth === 'wide'
+        ? t('notes:editor.widthFull')
+        : t('notes:editor.widthDefault');
+
+  const folderChip = !isTrash && (activeFolder || !effectiveReadOnly) ? (
+    effectiveReadOnly ? (
+      <RowChip icon={<Folder className="shrink-0 text-label" />} empty={!activeFolder}>
+        {activeFolder ?? t('shell:folders.chipUnfiled')}
+      </RowChip>
+    ) : (
+      <HoverLabel label={t('shell:contextMenu.moveToFolder')} position="below" className="inline-flex shrink-0">
+        <RowChip
+          icon={<Folder className="shrink-0 text-label" />}
+          empty={!activeFolder}
+          onClick={() => onOpenFolderPicker(note.id)}
+          label={t('shell:contextMenu.moveToFolder')}
+          trailing={<CaretDown size={9} className="shrink-0 opacity-70" aria-hidden="true" />}
+        >
+          {activeFolder ?? t('shell:folders.chipUnfiled')}
+        </RowChip>
+      </HoverLabel>
+    )
+  ) : null;
+
+  const tagInput = tagRowShown && (
+    <TagInput
+      ref={tagInputRef}
+      key={`tags-${note.id}`}
+      tags={note.tags}
+      allTags={tagCounts.tags}
+      leading={folderChip}
+      onChange={(tags) => onTagsChange(note.id, tags)}
+      onSelectTag={onSelectTag}
+      readOnly={effectiveReadOnly}
+    />
+  );
+
+  return (
+    <div
+      data-note-full-width={noteFullWidth ? '' : undefined}
+      className="flex min-h-0 min-w-0 flex-1 flex-col bg-surface-2"
+    >
+      {/* Matches NoteEditorPane's h-14 borderless title header */}
+      <div
+        {...MAC_DRAG_PROPS}
+        data-pn-editor-header
+        className="pn-mac-editor-head flex justify-center min-h-11 sm:min-h-14 py-1.5 [@media(hover:none)]:py-0 sm:py-0 md:h-14 border-b border-divider shrink-0 select-none"
+      >
+        <div className={`flex items-center gap-0.5 px-2 sm:px-6 min-w-0 ${column}`}>
+          {onBack && (
+            <button
+              type="button"
+              onClick={onBack}
+              aria-label={t('notes:editor.backToList')}
+              className={`md:hidden ${HEADER_BTN} -ms-1`}
+            >
+              <ArrowLeft size={HEADER_ICON} aria-hidden="true" />
+            </button>
+          )}
+          <textarea
+            dir="auto"
+            aria-label={t('editor.itemTitleAria')}
+            value={note.title}
+            placeholder={draftName || t('common:state.untitled')}
+            maxLength={TITLE_MAX_LENGTH}
+            rows={1}
+            wrap="off"
+            disabled={effectiveReadOnly}
+            readOnly={effectiveReadOnly}
+            onFocus={() => setTitleFocused(true)}
+            onBlur={(e) => {
+              e.currentTarget.scrollLeft = 0;
+              setTitleFocused(false);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.metaKey && !e.ctrlKey) {
+                e.preventDefault();
+                return;
+              }
+              if (e.key === 'Tab' && !e.shiftKey && canToggleTagRow) {
+                e.preventDefault();
+                if (tagInputRef.current) tagInputRef.current.focus();
+                else openAndFocusTags();
+              }
+            }}
+            onChange={(e) => onTitleChange(note.id, e.target.value.replace(/\n/g, ''))}
+            className={`pn-note-title${titleFocused ? '' : ' pn-title-fade'} flex-1 min-w-0 me-1.5 bg-transparent text-heading sm:text-display lg:text-display-2 font-semibold tracking-tight focus:outline-none placeholder:text-pn-muted placeholder:font-normal disabled:opacity-60 resize-none overflow-x-auto overflow-y-hidden leading-tight whitespace-nowrap [scrollbar-width:none] [&::-webkit-scrollbar]:hidden${effectiveReadOnly ? ' select-none' : ''}`}
+          />
+
+          {onlinePeers.length > 0 && !isTrash && (
+            <span
+              className="hidden sm:inline-flex shrink-0 items-center -space-x-1 me-1"
+              aria-label={t('workspace.activeCollaboratorsAria')}
+            >
+              {onlinePeers.slice(0, 3).map((peer) => (
+                <HoverLabel key={peer.clientId} label={peer.name} position="below">
+                  <span
+                    className="inline-flex h-5 w-5 items-center justify-center rounded-full text-meta font-semibold text-white ring-1 ring-surface-2"
+                    style={{ backgroundColor: peer.color }}
+                  >
+                    {peer.name.slice(0, 1).toUpperCase()}
+                  </span>
+                </HoverLabel>
+              ))}
+            </span>
+          )}
+
+          {canToggleTagRow && (
+            <HoverLabel label={t('shell:tagsRail.tags')} keys={bindingKeyText({ key: 'Tab' })} position="below">
+              <button
+                type="button"
+                tabIndex={-1}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => {
+                  if (tagRowShown && !hasTagOrFolder) setTagRowToggled(false);
+                  else openAndFocusTags();
+                }}
+                aria-label={t('shell:tagsRail.tags')}
+                aria-pressed={tagRowShown}
+                className={`${HEADER_BTN_COMPACT_BASE} ${tagRowShown ? HEADER_BTN_ACTIVE : HEADER_BTN_REST}`}
+              >
+                <Hash size={HEADER_ICON} aria-hidden="true" />
+              </button>
+            </HoverLabel>
+          )}
+
+          {isTrash ? (
+            <>
+              {!readOnly && (
+                <>
+                  <HoverLabel label={t('shell:contextMenu.restore')} position="below">
+                    <button
+                      type="button"
+                      onClick={onRestore}
+                      aria-label={t('shell:contextMenu.restore')}
+                      className="ms-1 inline-flex items-center gap-1.5 rounded-md px-2.5 py-2 text-body font-medium text-success hover:bg-pn/5 transition shrink-0"
+                    >
+                      <ArrowCounterClockwise aria-hidden="true" />
+                      <span className="hidden sm:inline">{t('shell:contextMenu.restore')}</span>
+                    </button>
+                  </HoverLabel>
+                  <HoverLabel label={t('shell:contextMenu.deleteForever')} position="below">
+                    <button
+                      type="button"
+                      onClick={onDeleteForever}
+                      aria-label={t('shell:contextMenu.deleteForever')}
+                      className="ms-1 inline-flex items-center gap-1.5 rounded-md px-2.5 py-2 text-body font-medium text-danger hover:bg-pn/5 transition shrink-0"
+                    >
+                      <Trash aria-hidden="true" />
+                      <span className="hidden sm:inline">{t('shell:contextMenu.deleteForever')}</span>
+                    </button>
+                  </HoverLabel>
+                </>
+              )}
+            </>
+          ) : (
+            <>
+              <ShareMenu
+                open={showShareMenu}
+                onClose={() => setShowShareMenu(false)}
+                onToggle={() => {
+                  setShowNoteOptions(false);
+                  setShowShareMenu((v) => !v);
+                }}
+                triggerHidden={false}
+                fallbackAnchorRef={noteOptionsButtonRef}
+                selected={note}
+                exportSingleMarkdown={exportsApi.exportSingleMarkdown}
+                exportSingleHtml={exportsApi.exportSingleHtml}
+                exportSingleImage={exportsApi.exportSingleImage}
+                exportSingleDocx={exportsApi.exportSingleDocx}
+                printNote={exportsApi.printNote}
+                exportDrawing={exportsApi.exportDrawing}
+                exportCanvas={exportsApi.exportCanvas}
+                exportDoodle={exportsApi.exportDoodle}
+                isDark={theme === 'dark'}
+                onCopyNoteLink={linkLabel ? onCopyNoteLink : null}
+              />
+
+              {isRichText && (
+                <HoverLabel label={widthNextLabel} position="below-end">
+                  <button
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={cycleContentWidth}
+                    aria-label={widthNextLabel}
+                    aria-pressed={contentWidth !== 'default' || noteFullWidth}
+                    className={`${HEADER_BTN_COMPACT_BASE} ${contentWidth !== 'default' || noteFullWidth ? HEADER_BTN_ACTIVE : HEADER_BTN_REST}`}
+                  >
+                    <FrameCorners size={HEADER_ICON} aria-hidden="true" />
+                  </button>
+                </HoverLabel>
+              )}
+
+              {isRichText && !effectiveReadOnly && (
+                <HoverLabel label={toolbarVisible ? t('notes:editor.hideToolbar') : t('notes:editor.showToolbar')} position="below-end">
+                  <button
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => setToolbarVisible((v) => !v)}
+                    aria-label={toolbarVisible ? t('notes:editor.hideToolbar') : t('notes:editor.showToolbar')}
+                    aria-pressed={toolbarVisible}
+                    className={`${HEADER_BTN_COMPACT_BASE} ${toolbarVisible ? HEADER_BTN_ACTIVE : HEADER_BTN_REST}`}
+                  >
+                    <MarkdownLogo size={20} aria-hidden="true" />
+                  </button>
+                </HoverLabel>
+              )}
+            </>
+          )}
+
+          <div className="relative shrink-0">
+            <HoverLabel label={t('shell:noteOptionsMenu.noteOptions')} position="below-end">
+              <button
+                ref={noteOptionsButtonRef}
+                type="button"
+                onClick={() => {
+                  setShowShareMenu(false);
+                  setOptionsStartView('main');
+                  setShowNoteOptions((v) => !v);
+                }}
+                aria-label={t('shell:noteOptionsMenu.noteOptions')}
+                aria-expanded={showNoteOptions}
+                className={`${HEADER_BTN_BASE} w-8 -me-1 sm:me-0 ${showNoteOptions ? HEADER_BTN_ACTIVE : HEADER_BTN_REST}`}
+              >
+                <DotsThreeOutlineVertical size={HEADER_ICON} aria-hidden="true" />
+              </button>
+            </HoverLabel>
+            {showNoteOptions && (
+              <NoteOptionsMenu
+                shared
+                allowFullWidth={isRichText}
+                note={note}
+                isPro={true}
+                onClose={() => setShowNoteOptions(false)}
+                anchorRef={noteOptionsButtonRef}
+                initialView={optionsStartView}
+                isTrash={isTrash}
+                onRestore={!readOnly ? onRestore : undefined}
+                onDeleteForever={!readOnly ? onDeleteForever : undefined}
+                onToggleStar={!readOnly && !isTrash ? () => onToggleStar(note.id, note.starred !== 1) : undefined}
+                onDuplicate={!readOnly && !isTrash ? () => onDuplicate(note.id) : undefined}
+                onTrash={!readOnly && !isTrash ? onTrash : undefined}
+                onSetLocked={!readOnly && !isTrash ? (locked) => onToggleLocked(note.id, locked) : () => {}}
+                onSetPinProtected={() => {}}
+                onRequestRemoveProtection={() => {}}
+                onOpenUpgrade={() => {}}
+                onSetPin={() => {}}
+                onMoveToFolder={!readOnly && !isTrash ? () => onOpenFolderPicker(note.id) : undefined}
+                onConvertType={!readOnly && !isTrash && isRichText ? (target) => onConvertType(note.id, target) : undefined}
+                noteFont={isRichText ? noteFont : undefined}
+                onSetNoteFont={
+                  isRichText && !effectiveReadOnly
+                    ? (font) => onTrackersPatch(note.id, { [NOTE_FONT_KEY]: serializeNoteFont(font) })
+                    : undefined
+                }
+                spellcheck={
+                  isRichText && !effectiveReadOnly && spellcheck
+                    ? { on: !noteSpellOff, onToggle: () => setNoteSpellcheck(note.id, noteSpellOff) }
+                    : undefined
+                }
+                onFindReplace={isRichText && !effectiveReadOnly ? () => editorRef.current?.toggleReplace() : undefined}
+                onUncheckAllTasks={
+                  isRichText && !effectiveReadOnly && taskStats.total > 1 && taskStats.checked > 0
+                    ? () => uncheckAllSharedXmlTasks(session.doc, note.id)
+                    : undefined
+                }
+                onDeleteCheckedTasks={
+                  isRichText && !effectiveReadOnly && taskStats.checked > 0
+                    ? () => deleteCheckedSharedXmlTasks(session.doc, note.id)
+                    : undefined
+                }
+              />
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Subtle Read-only bar when item is marked read-only (matching Private Spaces) */}
+      {itemLocked && !isTrash && (
+        <div className="shrink-0 border-b border-divider bg-surface-1/70">
+          <div className={`flex items-center justify-between gap-2 px-4 py-1.5 sm:px-6 text-small text-pn-muted ${column}`}>
+            <span className="inline-flex items-center gap-1.5">
+              <PencilSimpleSlash size={14} className="shrink-0 text-accent" aria-hidden="true" />
+              <span>{t('notes:noteRow.readOnly')}</span>
+            </span>
+            <button
+              type="button"
+              onClick={() => onToggleLocked(note.id, false)}
+              className="font-medium text-accent hover:underline"
+            >
+              {t('common:actions.turnOff', { defaultValue: 'Turn off' })}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Body mounted via PrivacyNotes' real item editors */}
+      {isRichText ? (
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden">
+            <div className="pn-content-col flex min-h-full flex-col px-4 pt-2 sm:px-6">
+              {tagInput}
+              <div className="pn-collab-editor flex min-h-0 flex-1 flex-col">
+                <Editor
+                  ref={editorRef}
+                  key={note.id}
+                  value=""
+                  onChange={(md) => onPreviewChange(note.id, md)}
+                  onSelectionChange={setSelectionCounts}
+                  readOnly={effectiveReadOnly}
+                  noSpellcheck={noteSpellOff}
+                  toolbarVisible={toolbarVisible && !effectiveReadOnly}
+                  isPro={true}
+                  hideEncryptedMedia={true}
+                  noteTitle={note.title}
+                  noteFont={noteFont}
+                  onSetNoteFont={
+                    !effectiveReadOnly
+                      ? (font) => onTrackersPatch(note.id, { [NOTE_FONT_KEY]: serializeNoteFont(font) })
+                      : undefined
+                  }
+                  allTags={tagCounts.tags}
+                  onSelectTag={onSelectTag}
+                  onReady={setEditorInstance}
+                  collab={collabBinding}
+                />
+              </div>
+            </div>
+          </div>
+          <div className="shrink-0 border-t border-divider/60 bg-surface-2 px-4 py-1.5 sm:px-6">
+            <div className="pn-content-col flex items-center justify-between gap-2">
+              <WordCount key={note.id} body={note.body} selection={selectionCounts} />
+            </div>
+          </div>
+        </div>
+      ) : isCanvasFamily ? (
+        <div className="flex min-h-0 flex-1 flex-col">
+          {tagInput && (
+            <div className="pn-content-col px-4 pt-2 sm:px-6">{tagInput}</div>
+          )}
+          {note.type === 'drawing' ? (
+            <DrawingItem
+              key={note.id}
+              note={note}
+              readOnly={effectiveReadOnly}
+              onBodyChange={onBodySave}
+            />
+          ) : note.type === 'canvas' ? (
+            <Suspense fallback={null}>
+              <CanvasItemLazy
+                key={note.id}
+                note={note}
+                readOnly={effectiveReadOnly}
+                onBodyChange={onBodySave}
+                lookupNote={() => null}
+                isProtected={false}
+              />
+            </Suspense>
+          ) : (
+            <Suspense fallback={null}>
+              <DoodleItemLazy
+                key={note.id}
+                note={note}
+                readOnly={effectiveReadOnly}
+                onBodyChange={onBodySave}
+              />
+            </Suspense>
+          )}
+        </div>
+      ) : note.type === 'file' ? (
+        <SharedFileBody
+          session={session}
+          note={note}
+          readOnly={effectiveReadOnly}
+          onUploadBlob={onUploadBlob}
+          onDownloadBlob={onDownloadBlob}
+          onDeleteBlob={onDeleteBlob}
+          onTitleChange={onTitleChange}
+        />
+      ) : (
+        <div className="flex-1 overflow-y-auto px-4 py-2 sm:px-6">
+          <div className={`${DETAIL_COLUMN} flex min-h-full flex-col`}>
+            {tagInput}
+            <Suspense fallback={null}>
+              {isVault ? (
+                <VaultItemLazy
+                  key={note.id}
+                  note={note}
+                  isTrash={isTrash}
+                  shared={true}
+                  isPro={true}
+                  onTitleChange={onTitleChange}
+                  onSave={(id, body, trackers) => onVaultSave(id, body, trackers)}
+                  onPinProtectedChange={() => {}}
+                  onOpenUpgrade={() => {}}
+                  onDraftName={setDraftName}
+                />
+              ) : note.type === 'contact' ? (
+                <ContactItemLazy
+                  key={note.id}
+                  note={note}
+                  isTrash={isTrash}
+                  shared={true}
+                  readNote={(id) => notesById.get(id)}
+                  onDraftName={setDraftName}
+                  onBodyChange={(id, build) => onContactSave(id, build)}
+                  onPinProtectedChange={() => {}}
+                />
+              ) : (
+                <BookmarkItemLazy
+                  key={note.id}
+                  note={note}
+                  bookmarkKeys={bookmarkKeys}
+                  isTrash={isTrash}
+                  shared={true}
+                  onBodyChange={onBodySave}
+                  onPinProtectedChange={() => {}}
+                />
+              )}
+            </Suspense>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

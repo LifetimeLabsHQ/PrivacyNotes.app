@@ -15,7 +15,8 @@ import { COLOR_MENU_WIDTH, ColorSwatchRow, IconButton } from './ui';
 import { BackRow } from './ui/BackRow';
 import { ActionItem, Group, OptionsMenu, ToggleItem } from './OptionsMenu';
 import { loadLocalSettings } from './userSettings';
-import type { LookColor } from './itemStyles';
+import { setItemLook, type LookColor } from './itemStyles';
+import { useCustomIconLock } from './editorBadge';
 import {
   ArrowLeft,
   ArrowRight,
@@ -162,6 +163,7 @@ export function KanbanBoardView({ node, editor, getPos, extension }: NodeViewPro
   // A title that holds only its icon still shows the "Kanban board" hint.
   const titleEmpty = node.firstChild?.type.name === 'calloutTitle' && node.firstChild.textContent.trim() === '';
   const editable = editor.isEditable;
+  const onCustomLocked = useCustomIconLock();
   const [pickerOpen, setPickerOpen] = useState(false);
   // An icon that leads the title stands in for the Kanban glyph.
   const ownIcon = leadIconOf(node);
@@ -350,15 +352,10 @@ export function KanbanBoardView({ node, editor, getPos, extension }: NodeViewPro
       {pickerOpen && (
         <Suspense fallback={null}>
           <LookPicker
-            target={{ kind: 'insert', lookKey: '', name: t('callout.types.kanban') }}
-            styles={{}}
-            noteColors="off"
-            onNoteColors={() => {}}
-            onPick={(patch) => {
-              if (patch.icon) edit((tr, pos) => setBoardIcon(tr, pos, patch.icon!));
-              setPickerOpen(false);
-            }}
-            onCancel={() => {}}
+            target={{ kind: 'board', lookKey: 'board', name: t('callout.types.kanban') }}
+            styles={setItemLook({}, 'board', { icon: ownIcon })}
+            onCustomLocked={onCustomLocked}
+            onPick={({ icon }) => { if (icon !== undefined) edit((tr, pos) => setBoardIcon(tr, pos, icon)); }}
             onClose={() => setPickerOpen(false)}
           />
         </Suspense>
@@ -383,14 +380,15 @@ function cardCount(column: PMNode): number {
 
 export function KanbanColumnView({ node, editor, getPos }: NodeViewProps) {
   const { t } = useTranslation('editor');
-  const [menu, setMenu] = useState<null | 'main' | 'color'>(null);
+  const [menu, setMenu] = useState<null | 'main'>(null);
   const closeMenu = () => setMenu(null);
+  const onCustomLocked = useCustomIconLock();
   const [pickerOpen, setPickerOpen] = useState(false);
   const dotsRef = useRef<HTMLSpanElement | null>(null);
   // The theme's label tokens, the colors the swatches show: gray without a color.
   const own = columnColorOf(node.attrs.meta as string | null) as LookColor | null;
   const key = own ?? 'gray';
-  // The icon that leads the title, the one the Icons & logos row sets.
+  // An icon lives at the start of the column title.
   const iconPaths = useLookPaths(leadIconOf(node));
   const titleEmpty = node.firstChild?.type.name === 'calloutTitle' && node.firstChild.content.size === 0;
   const editable = editor.isEditable;
@@ -433,49 +431,19 @@ export function KanbanColumnView({ node, editor, getPos }: NodeViewProps) {
       label={t('formatBar.optionsFor', { item: columnName(node, t) })}
       view={menu ?? 'main'}
       onClose={closeMenu}
-      onEscape={() => (menu === 'main' ? closeMenu() : setMenu('main'))}
-      // The Color view holds a row of ten swatches, as in the board menu.
-      className={menu === 'color' ? COLOR_MENU_WIDTH : 'w-max min-w-48'}
+      onEscape={closeMenu}
+      className="w-max min-w-48"
     >
-      {menu === 'color' ? (
-        <>
-          <BackRow title={t('shell:noteOptionsMenu.color')} onBack={() => setMenu('main')} />
-          <div className="px-4 py-3">
-            <ColorSwatchRow
-              selected={own ?? 'none'}
-              noneLabel={t('color.remove')}
-              colorLabel={(c) => t(`color.names.${c}`)}
-              onPick={(c) => run((tr, b, i) => setColumnColor(tr, b, i, c))}
-            />
-          </div>
-        </>
-      ) : (
-        <>
           <Group>
             <ActionItem
-              label={t('shell:noteOptionsMenu.color')}
+              label={t('shell:looks.menu')}
               icon={<Palette aria-hidden="true" />}
-              value={
-                <span className="inline-flex items-center gap-2 min-w-0">
-                  <span
-                    aria-hidden="true"
-                    className="shrink-0 w-4 h-4 rounded-full border border-divider"
-                    style={own ? { background: `var(--pn-label-${own}-ink)` } : undefined}
-                  />
-                  <span className="truncate">{own ? t(`color.names.${own}`) : t('shell:noteOptionsMenu.colorNone')}</span>
-                </span>
-              }
-              chevron
-              onClick={() => setMenu('color')}
-            />
-            <ActionItem
-              label={t('shell:noteOptionsMenu.icon')}
-              icon={<Shapes aria-hidden="true" />}
-              value={iconPaths ? <PathGlyph paths={iconPaths} size={16} className="text-pn-soft" /> : undefined}
-              onClick={() => {
-                closeMenu();
-                setPickerOpen(true);
-              }}
+              value={<span className="inline-flex items-center gap-2">
+                <span className="w-4 h-4 rounded-full border border-divider"
+                  style={own ? { background: `var(--pn-label-${own}-ink)` } : undefined} />
+                {iconPaths && <PathGlyph paths={iconPaths} size={16} className="text-pn-soft" />}
+              </span>}
+              onClick={() => { closeMenu(); setPickerOpen(true); }}
             />
           </Group>
           {syncDone && (
@@ -511,8 +479,6 @@ export function KanbanColumnView({ node, editor, getPos }: NodeViewProps) {
               onClick={() => pick((tr, b, i) => deleteColumn(tr, b, i))}
             />
           </Group>
-        </>
-      )}
     </OptionsMenu>
   );
 
@@ -551,15 +517,14 @@ export function KanbanColumnView({ node, editor, getPos }: NodeViewProps) {
       {pickerOpen && (
         <Suspense fallback={null}>
           <LookPicker
-            target={{ kind: 'insert', lookKey: '', name: columnName(node, t) }}
-            styles={{}}
-            noteColors="off"
-            onNoteColors={() => {}}
-            onPick={(patch) => {
-              if (patch.icon) run((tr, b, i) => setColumnIcon(tr, b, i, patch.icon!));
-              setPickerOpen(false);
-            }}
-            onCancel={() => {}}
+            target={{ kind: 'column', lookKey: 'column', name: columnName(node, t) }}
+            styles={setItemLook({}, 'column', { icon: leadIconOf(node), color: own })}
+            onCustomLocked={onCustomLocked}
+            onPick={({ icon, color }) => run((tr, b, i) => {
+              if (color !== undefined) setColumnColor(tr, b, i, color);
+              if (icon !== undefined) setColumnIcon(tr, b, i, icon);
+              return tr.docChanged;
+            })}
             onClose={() => setPickerOpen(false)}
           />
         </Suspense>

@@ -4,6 +4,9 @@
  * compares page and canvas positions. Stock left/top live in `data-pn-stock-*`.
  */
 
+import { OPENABLE } from '../externalSchemes';
+import { wholeNoteLink } from '../noteLinks';
+
 const GAP = 8;
 /** Excalidraw's `SPACE_BOTTOM`: its popup top is the shape's top less this. */
 const SPACE_ABOVE = 85;
@@ -27,6 +30,22 @@ function stockOf(popup: HTMLElement): Stock | null {
 function fit(canvas: HTMLElement, shapeHeight: () => number | null): void {
   const popup = canvas.querySelector<HTMLElement>(POPUP);
   if (!popup) return;
+  const link = popup.querySelector<HTMLAnchorElement>('a.excalidraw-hyperlinkContainer-link');
+  if (link) {
+    const href = link.getAttribute('href');
+    if (href !== null) {
+      if (!OPENABLE.test(href.trim())) link.removeAttribute('href');
+      if (wholeNoteLink(href)) {
+        link.tabIndex = 0;
+        link.setAttribute('role', 'link');
+      } else {
+        link.removeAttribute('tabindex');
+        link.removeAttribute('role');
+      }
+    }
+    if (link.target !== '_blank') link.target = '_blank';
+    if (link.rel !== 'noopener noreferrer') link.rel = 'noopener noreferrer';
+  }
   const stock = stockOf(popup);
   if (!stock) return;
   const box = canvas.getBoundingClientRect();
@@ -69,8 +88,21 @@ export function keepLinkPopupInView(host: HTMLElement | null, shapeHeight: () =>
     const canvas = canvasOf();
     if (canvas) fit(canvas, shapeHeight);
   });
-  observer.observe(host, { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'class'] });
+  observer.observe(host, { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'class', 'href'] });
+  const initial = canvasOf();
+  if (initial) fit(initial, shapeHeight);
 
+  // A note has no browser destination. Enter must still reach Excalidraw's onLinkOpen.
+  const onKey = (event: KeyboardEvent) => {
+    const link = event.target;
+    if (event.key !== 'Enter' || !(link instanceof HTMLAnchorElement) ||
+        link.hasAttribute('href') || link.getAttribute('role') !== 'link' ||
+        link !== canvasOf()?.querySelector(POPUP + ' a.excalidraw-hyperlinkContainer-link')) return;
+    event.preventDefault();
+    event.stopPropagation();
+    link.click();
+  };
+  host.addEventListener('keydown', onKey, true);
   const ours = new WeakSet<Event>();
   const onMove = (e: PointerEvent) => {
     if (ours.has(e)) return;
@@ -92,6 +124,7 @@ export function keepLinkPopupInView(host: HTMLElement | null, shapeHeight: () =>
   window.addEventListener('pointermove', onMove, true);
   return () => {
     observer.disconnect();
+    host.removeEventListener('keydown', onKey, true);
     window.removeEventListener('pointermove', onMove, true);
   };
 }

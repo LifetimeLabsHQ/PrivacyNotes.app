@@ -1,3 +1,4 @@
+import { faviconLookupHost } from '../src/faviconHost';
 import { faviconAllowed, readCapped } from '../clipFetchRoute';
 import { APEX_HOST, type Env, type ExecutionContext } from './shared';
 
@@ -25,9 +26,6 @@ const BADGE_UPSTREAM = 'https://privacytools.io/badge/privacynotes/rating-light.
 const BADGE_TTL = 24 * 60 * 60;
 const BADGE_TIMEOUT_MS = 5_000;
 const BADGE_MAX_BYTES = 64 * 1024;
-
-/** Allowed characters for the domain parameter (basic sanitisation). */
-const DOMAIN_RE = /^[a-z0-9.-]+$/i;
 
 /**
  * The only types this proxy serves, mapped to the name it serves them under.
@@ -101,9 +99,8 @@ export async function handleFavicon(request: Request, url: URL, env: Env, ctx: E
   if (request.method !== 'GET' && request.method !== 'HEAD') {
     return new Response(null, { status: 405, headers: { Allow: 'GET, HEAD', 'Cache-Control': 'no-store' } });
   }
-  const domain = url.searchParams.get('domain')?.toLowerCase().trim();
-
-  if (!domain || !DOMAIN_RE.test(domain) || domain.length > 253) {
+  const domain = faviconLookupHost(url.searchParams.get('domain') ?? '');
+  if (!domain) {
     return new Response('Bad domain', { status: 400 });
   }
 

@@ -33,6 +33,7 @@ import { mergeTags } from '../../src/organize';
 import type { LoginEditResult, SaveResult } from '../../src/save';
 import type { OrganizeContext } from './ClipView';
 import type { Notice } from './Footer';
+import type { OrganizeFieldsProps } from './OrganizeFields';
 import { DONE_HOLD_MS, SaveButton } from './SaveButton';
 import { fromInboxCustomFields, sameInboxCustomFields, SheetFooter, toInboxCustomFields } from './Sheet';
 
@@ -95,19 +96,28 @@ export function savedNotice(t: (key: string) => string, savedTitle: string): (st
     : { tone: 'info', title: t('notice.savedHere'), detail: t('notice.goesOutOnline') });
 }
 
-export function useItemSheet({ edit, initialDraft, organize, onDone }: {
-  edit?: SheetEntry;
-  initialDraft?: SheetDraftCommon;
+export function organizeRequest(
+  organize: OrganizeContext | undefined,
+  { tags, tagDraft, folderId, newFolder }: Pick<OrganizeFieldsProps, 'tags' | 'tagDraft' | 'folderId' | 'newFolder'>,
+) {
+  const nextTags = mergeTags(tags, tagDraft);
+  const canFolder = organize?.canFolder && organize.unlocked && organize.pro;
+  const folder = canFolder && !newFolder && folderId && organize.folders.some((f) => f.id === folderId)
+    ? folderId
+    : undefined;
+  return {
+    ...(nextTags.length ? { tags: nextTags } : {}),
+    ...(folder ? { folder } : {}),
+    ...(canFolder && newFolder ? { newFolder } : {}),
+  };
+}
+
+export function useSheetSave({ edit, initialDraft, organize, t }: {
+  edit?: Pick<SheetEntry, 'pinned'>;
+  initialDraft?: Omit<SheetDraftCommon, 'customFields'>;
   organize?: OrganizeContext;
-  onDone: (notice: Notice | null) => void;
+  t: (key: string) => string;
 }) {
-  const { t } = useTranslation('extension');
-  const fieldsOmitted = !!edit?.fieldsOmitted;
-  const notesOmitted = !!edit?.notesOmitted;
-  const initialFields = useMemo<InboxCustomField[]>(() => (edit && !edit.fieldsOmitted ? (edit.fields ?? []) : []), [edit]);
-  const [customFields, setCustomFields] = useState<LoginField[]>(
-    () => initialDraft?.customFields ?? (edit && !edit.fieldsOmitted ? fromInboxCustomFields(edit.fields) : []),
-  );
   const [pinned, setPinned] = useState(initialDraft?.pinned ?? edit?.pinned ?? false);
   const [folderId, setFolderId] = useState<string | null>(initialDraft?.folderId ?? null);
   const [newFolder, setNewFolder] = useState<InboxNewFolder | null>(null);
@@ -124,6 +134,74 @@ export function useItemSheet({ edit, initialDraft, organize, onDone }: {
     }
   }, [hydrated, organize?.canFolder, organize?.unlocked, organize?.pro, folderId]);
 
+  /** The organize part of the draft, after `customFields` and `notes` in every draft. */
+  const draftOrganize = useMemo(() => ({ pinned, folderId, tags, tagDraft }), [pinned, folderId, tags, tagDraft]);
+
+  const organizeProps = {
+    folderId,
+    onFolderChange: setFolderId,
+    newFolder,
+    onNewFolderChange: setNewFolder,
+    tags,
+    onTagsChange: setTags,
+    tagDraft,
+    onTagDraftChange: setTagDraft,
+  };
+
+  const send = async (deliver: () => Promise<SheetResult | null>, onSaved: (state: 'sent' | 'queued') => void) => {
+    setBusy(true);
+    setError(null);
+    let result: SheetResult | null = null;
+    try {
+      result = await deliver();
+    } catch {
+      // A rejected send (no background answer) reads as failed.
+    }
+    setBusy(false);
+    if (result && (result.state === 'sent' || result.state === 'queued')) {
+      setDone(true);
+      void clearPopupDraft();
+      onSaved(result.state);
+      return;
+    }
+    setError(
+      result?.state === 'tooLong'
+        ? t('vault.customItemTooLarge')
+        : result?.state === 'full'
+          ? t('clip.queueFull')
+          : t('clip.failed'),
+    );
+  };
+
+  return {
+    pinned,
+    setPinned,
+    organizeProps,
+    draftOrganize,
+    organizeRequest: () => organizeRequest(organize, organizeProps),
+    busy,
+    done,
+    error,
+    send,
+  };
+}
+
+export function useItemSheet({ edit, initialDraft, organize, onDone }: {
+  edit?: SheetEntry;
+  initialDraft?: SheetDraftCommon;
+  organize?: OrganizeContext;
+  onDone: (notice: Notice | null) => void;
+}) {
+  const { t } = useTranslation('extension');
+  const fieldsOmitted = !!edit?.fieldsOmitted;
+  const notesOmitted = !!edit?.notesOmitted;
+  const initialFields = useMemo<InboxCustomField[]>(() => (edit && !edit.fieldsOmitted ? (edit.fields ?? []) : []), [edit]);
+  const [customFields, setCustomFields] = useState<LoginField[]>(
+    () => initialDraft?.customFields ?? (edit && !edit.fieldsOmitted ? fromInboxCustomFields(edit.fields) : []),
+  );
+  const { send: save, ...sheet } = useSheetSave({ edit, initialDraft, organize, t });
+  const { pinned, folderId, tags, tagDraft } = sheet.draftOrganize;
+
   const parsedCustom = useMemo(() => toInboxCustomFields(customFields), [customFields]);
   const customError = parsedCustom.valid
     ? null
@@ -139,8 +217,6 @@ export function useItemSheet({ edit, initialDraft, organize, onDone }: {
     ? pinned !== edit.pinned || customFields.length !== initialFields.length ||
       customFields.some((f, i) => f.label !== initialFields[i]?.label || f.value !== initialFields[i]?.value || f.type !== initialFields[i]?.type)
     : Boolean(customFields.length || pinned || folderId || tags.length || tagDraft.trim());
-  /** The organize part of the draft, after `customFields` and `notes` in every draft. */
-  const draftOrganize = useMemo(() => ({ pinned, folderId, tags, tagDraft }), [pinned, folderId, tags, tagDraft]);
 
   const cancel = () => {
     void clearPopupDraft();
@@ -153,47 +229,16 @@ export function useItemSheet({ edit, initialDraft, organize, onDone }: {
     ...(fieldsChanged ? (fieldsOmitted ? { addFields: customItems } : { setFields: customItems }) : {}),
   });
 
-  /** Tags, folder and new folder of an add request (folder only when Pro, unlocked and still there). */
-  const organizeRequest = () => {
-    const nextTags = mergeTags(tags, tagDraft);
-    const canFolder = Boolean(organize && organize.canFolder && organize.unlocked && organize.pro);
-    const folder = canFolder && !newFolder && folderId && organize!.folders.some((f) => f.id === folderId)
-      ? folderId
-      : undefined;
-    const pendingNew = canFolder && newFolder ? newFolder : undefined;
-    return {
-      ...(nextTags.length ? { tags: nextTags } : {}),
-      ...(folder ? { folder } : {}),
-      ...(pendingNew ? { newFolder: pendingNew } : {}),
-    };
-  };
-
   /**
    * Sends through `deliver`, then on sent or queued shows Saved for a moment,
    * clears the draft and closes with `notice`; on anything else, a throw or a
    * rejected send included, shows the error and leaves the sheet usable.
    */
-  const send = async (deliver: () => Promise<SheetResult | null>, notice: (state: 'sent' | 'queued') => Notice) => {
-    setBusy(true);
-    setError(null);
-    let result: SheetResult | null = null;
-    try {
-      result = await deliver();
-    } catch {
-      // A rejected send (no background answer) reads as failed.
-    }
-    setBusy(false);
-    if (result && (result.state === 'sent' || result.state === 'queued')) {
-      setDone(true);
-      void clearPopupDraft();
-      const state = result.state;
-      window.setTimeout(() => onDone(notice(state)), DONE_HOLD_MS);
-      return;
-    }
-    setError(result?.state === 'full' ? t('clip.queueFull') : t('clip.failed'));
-  };
+  const send = (deliver: () => Promise<SheetResult | null>, notice: (state: 'sent' | 'queued') => Notice) =>
+    save(deliver, (state) => holdSheetDone(() => onDone(notice(state))));
 
   return {
+    ...sheet,
     fieldsOmitted,
     notesOmitted,
     customFields,
@@ -201,27 +246,10 @@ export function useItemSheet({ edit, initialDraft, organize, onDone }: {
     customItems,
     customError,
     fieldsChanged,
-    pinned,
-    setPinned,
     pinnedChanged,
-    organizeProps: {
-      folderId,
-      onFolderChange: setFolderId,
-      newFolder,
-      onNewFolderChange: setNewFolder,
-      tags,
-      onTagsChange: setTags,
-      tagDraft,
-      onTagDraftChange: setTagDraft,
-    },
     draftCommonDirty,
-    draftOrganize,
-    busy,
-    done,
-    error,
     cancel,
     editExtras,
-    organizeRequest,
     send,
   };
 }
@@ -250,6 +278,11 @@ export function ItemSheetForm({ canSave, onSave, children }: { canSave: boolean;
       {children}
     </form>
   );
+}
+
+/** Hold the saved state briefly before closing a popup sheet. */
+export function holdSheetDone(fn: () => void): void {
+  window.setTimeout(fn, DONE_HOLD_MS);
 }
 
 /** The send error, then the sticky Cancel and Save footer. */

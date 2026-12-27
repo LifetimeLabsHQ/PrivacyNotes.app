@@ -1,4 +1,4 @@
-import { dayNumber, shiftDay } from './schedule';
+import { dayNumber, shiftDay } from './schedule.ts';
 
 /**
  * The calendar's day counter: the earlier day counts and the later one does

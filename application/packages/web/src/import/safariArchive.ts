@@ -18,21 +18,29 @@ function isJunk(path: string): boolean {
 
 /**
  * Read one named file out of the archive as text. `want` is the exact
- * basename Safari writes ('Bookmarks.html'); `ext` decides which entries
- * are candidates at all, so a sole `bookmarks.htm` still works when the
- * name does not match exactly.
+ * basename Safari writes ('Bookmarks.html'); a recognized alias can also
+ * match before the single-file fallback. `ext` limits the candidates.
  */
-export async function readArchiveEntry(file: File, want: string, ext: RegExp): Promise<string> {
-  const zip = await openZip(await file.arrayBuffer());
+export async function readArchiveEntry(file: File, want: string, ext: RegExp, options?: { alternateName?: string; exclude?: RegExp; onFallback?: () => void }): Promise<string> {
+  const zip = await openZip(file);
   const candidates = Object.entries(zip.files).filter(
     ([path, entry]) => !entry.dir && !isJunk(path) && ext.test(path)
   );
   if (candidates.length === 0) {
     throw new Error(msg('noEntry', { want }));
   }
-  const named = candidates.find(([path]) => (path.split('/').pop() ?? '').toLowerCase() === want.toLowerCase());
+  const findNamed = (name: string) => candidates.find(
+    ([path]) => path.split('/').pop()?.toLowerCase() === name.toLowerCase(),
+  );
+  const named = findNamed(want) ?? (options?.alternateName ? findNamed(options.alternateName) : undefined);
   if (!named && candidates.length > 1) {
     throw new Error(msg('ambiguous', { want }));
   }
-  return zipEntryText((named ?? candidates[0]!)[1]);
+  const [path, entry] = named ?? candidates[0]!;
+  if (!named) {
+    const name = path.split('/').pop() ?? '';
+    if (options?.exclude?.test(name)) throw new Error(msg('noEntry', { want }));
+    options?.onFallback?.();
+  }
+  return zipEntryText(entry);
 }

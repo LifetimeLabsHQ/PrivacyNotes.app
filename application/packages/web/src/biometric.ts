@@ -134,42 +134,28 @@ export async function prepareBiometricForPhrase(phrase: string, reason: string, 
       const built = await buildBoundEnrollment(phrase, { kind: 'prf', credentialId: base64urlToBytes(record.credentialId), salt, output });
       return { ok: true, prepared: { kind: 'prf', record: built, startedFrom } };
     }
-    if (record?.v === 2) {
-      let made: NativeKey;
-      try {
-        made = await nativeKeyCreate(reason, cancelLabel);
-      } catch (failure) {
-        if (failure === 'cancelled') return cancelled;
-        return { ok: false, reason: 'error', message: 'Biometric unlock could not be set up on this device.' };
-      }
-      try {
-        const built = await buildNativeEnrollment(phrase, made);
-        return { ok: true, prepared: { kind: 'native', record: built, previousHandle: record.handle, startedFrom } };
-      } catch (err) {
-        nativeKeyDelete(made.handle);
-        throw err;
-      }
-    }
-    let credentialId: string | null;
-    try {
-      credentialId = localStorage.getItem(BIO_WRAPPED) !== null ? localStorage.getItem(BIO_CREDENTIAL_ID) : null;
-    } catch {
-      credentialId = null;
-    }
-    if (!credentialId) return { ok: true, prepared: null };
     const cannotBind = { ok: false, reason: 'cannot_bind', message: 'This biometric unlock cannot be bound.' } as const;
-    if (credentialId !== NATIVE_CREDENTIAL_ID) return cannotBind;
+    if (!record) {
+      let credentialId: string | null;
+      try {
+        credentialId = localStorage.getItem(BIO_WRAPPED) !== null ? localStorage.getItem(BIO_CREDENTIAL_ID) : null;
+      } catch {
+        credentialId = null;
+      }
+      if (!credentialId) return { ok: true, prepared: null };
+      if (credentialId !== NATIVE_CREDENTIAL_ID) return cannotBind;
+    }
     let made: NativeKey;
     try {
       made = await nativeKeyCreate(reason, cancelLabel);
     } catch (failure) {
       if (failure === 'cancelled') return cancelled;
-      if (failure === 'unsupported') return cannotBind;
+      if (!record && failure === 'unsupported') return cannotBind;
       return { ok: false, reason: 'error', message: 'Biometric unlock could not be set up on this device.' };
     }
     try {
       const built = await buildNativeEnrollment(phrase, made);
-      return { ok: true, prepared: { kind: 'native', record: built, previousHandle: null, startedFrom } };
+      return { ok: true, prepared: { kind: 'native', record: built, previousHandle: record?.handle ?? null, startedFrom } };
     } catch (err) {
       nativeKeyDelete(made.handle);
       throw err;

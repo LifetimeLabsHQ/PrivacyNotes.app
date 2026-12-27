@@ -2,7 +2,7 @@ import type { TFunction } from 'i18next';
 import type { LocalNote } from '../db';
 import type { FactorDef, MedicationTemplate, TrackerSettings } from '../trackerTypes';
 import { extractEntries, type JournalEntry } from '../trackerStats';
-import { toLocalIso } from '../notesViewUtils';
+import { addDays, toLocalIso } from '../localDate';
 import { buildRegistry } from '../trackerRegistry';
 import { buildSeries, resolveRange } from '../trackerSeries';
 import type { CompareResult, DaySeries, RangeBounds, RangeId, TrackerDescriptor } from '../wellnessTypes';
@@ -126,8 +126,6 @@ export function formatPlain(d: TrackerDescriptor, v: number, t: TFunction): stri
   return d.clock ? hoursText(v, t) : formatNumber(v);
 }
 
-export { moodColor } from '../moodColors';
-
 /** The rule of a comparison as one translated phrase. */
 export function ruleLabel(r: CompareResult, tracker: TrackerDescriptor, t: TFunction): string {
   const k = r.rule.kind;
@@ -216,11 +214,6 @@ export interface DoseLens {
  */
 export function doseLenses(entries: JournalEntry[], medications: MedicationTemplate[], range: RangeBounds): DoseLens[] {
   const out: DoseLens[] = [];
-  const shift = (date: string, days: number) => {
-    const d = new Date(`${date}T12:00:00`);
-    d.setDate(d.getDate() + days);
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  };
   const moods = (from: string, to: string) => {
     const xs = entries.filter((e) => e.date >= from && e.date <= to && e.data.mood != null).map((e) => e.data.mood!);
     return { n: xs.length, mean: xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null };
@@ -232,16 +225,18 @@ export function doseLenses(entries: JournalEntry[], medications: MedicationTempl
     events.forEach((ev, i) => {
       if (ev.changedAt < range.from || ev.changedAt > range.to) return;
       const next = events[i + 1]?.changedAt;
-      const beforeFrom = shift(ev.changedAt, -DOSE_LENS_DAYS) < range.from ? range.from : shift(ev.changedAt, -DOSE_LENS_DAYS);
-      const afterToRaw = shift(ev.changedAt, DOSE_LENS_DAYS - 1);
+      const beforeFromRaw = addDays(ev.changedAt, -DOSE_LENS_DAYS);
+      const beforeFrom = beforeFromRaw < range.from ? range.from : beforeFromRaw;
+      const afterToRaw = addDays(ev.changedAt, DOSE_LENS_DAYS - 1);
       let afterTo = afterToRaw > until ? until : afterToRaw;
-      if (next && shift(next, -1) < afterTo) afterTo = shift(next, -1);
+      const beforeNext = next && addDays(next, -1);
+      if (beforeNext && beforeNext < afterTo) afterTo = beforeNext;
       out.push({
         medicationId: m.id,
         name: m.name,
         dosage: ev.dosage,
         date: ev.changedAt,
-        before: moods(beforeFrom, shift(ev.changedAt, -1)),
+        before: moods(beforeFrom, addDays(ev.changedAt, -1)),
         after: moods(ev.changedAt, afterTo),
       });
     });

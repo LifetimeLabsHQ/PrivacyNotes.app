@@ -1,6 +1,6 @@
-import { toggleQuickTheme } from './quickThemes';
+import { removeQuickTheme } from './quickThemes';
 import { NO_TEXT_ASSIST } from './formFields';
-import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { parseThemeCode, resolveTheme, serializeThemeCode, themePasses, withoutAuthor, type CustomTheme } from './themeCode';
 import { canSaveCustomTheme, CUSTOM_THEME_MAX, deleteCustomTheme, liveCustomThemes, newCustomThemeId, saveCustomTheme, type CustomThemes } from './customThemes';
@@ -129,7 +129,7 @@ export interface ThemeGalleryCtx {
 /** Your own themes, the team's and the community's of one mode, as gallery
  *  cards: the first EXTRA_COLLAPSED and the one the slot shows, every one
  *  after Show all, or the ones a search finds by name or author. */
-export function ExtraThemeCards({ mode, compact, ctx, query = '', builtinCount = 0, expanded = false, onExpand, only, skipIds }: {
+export function ExtraThemeCards({ mode, compact, ctx, query = '', builtinCount = 0, expanded = false, onExpand, only, emptySlot, skipIds }: {
   mode: Theme;
   compact: boolean;
   ctx: ThemeGalleryCtx;
@@ -142,6 +142,7 @@ export function ExtraThemeCards({ mode, compact, ctx, query = '', builtinCount =
   onExpand?: (open: boolean) => void;
   /** One theme by id, for the quick menu or seasonal slot beside Default; draws nothing when absent. */
   only?: string;
+  emptySlot?: ReactNode;
   /** Exclude theme ids already promoted earlier in the same gallery grid. */
   skipIds?: readonly string[];
 }) {
@@ -158,7 +159,7 @@ export function ExtraThemeCards({ mode, compact, ctx, query = '', builtinCount =
   const collapsedLimit = Math.max(0, EXTRA_COLLAPSED - (skipIds?.length ?? 0));
   const entries = useMemo(() => {
     if (only !== undefined) {
-      const single = [...team, ...own].filter((e) => e.id === only);
+      const single = [...team, ...own].filter((e) => e.id === only && e.snapshot.mode === mode);
       if (!query) return single;
       const match = textMatcher(query);
       return single.filter((e) => match(e.theme.name) || (e.theme.author && match(e.theme.author)));
@@ -169,7 +170,7 @@ export function ExtraThemeCards({ mode, compact, ctx, query = '', builtinCount =
     }
     if (expanded) return all;
     return all.filter((e, i) => i < collapsedLimit || active === customChoice(e.id));
-  }, [team, own, all, only, query, expanded, active, collapsedLimit]);
+  }, [team, own, mode, all, only, query, expanded, active, collapsedLimit]);
 
   function copyCode(entry: CustomThemeEntry) {
     void navigator.clipboard?.writeText(entry.snapshot.code).then(() => ctx.onCopied(entry.theme.name));
@@ -226,10 +227,13 @@ export function ExtraThemeCards({ mode, compact, ctx, query = '', builtinCount =
   function remove(entry: CustomThemeEntry) {
     ctx.onChange?.((prev) => deleteCustomTheme(prev, entry.id));
     ctx.onThemeIconsChange?.((prev) => deleteCustomIcon(prev, entry.id));
-    if (ctx.quickMarks[mode].includes(customChoice(entry.id))) toggleQuickTheme(mode, customChoice(entry.id));
-    clearCustomThemeId(mode, entry.id);
+    for (const slot of ['light', 'dark'] as const) {
+      removeQuickTheme(slot, customChoice(entry.id));
+      clearCustomThemeId(slot, entry.id);
+    }
   }
 
+  if (only !== undefined && entries.length === 0) return emptySlot ?? null;
   return (
     <>
       {entries.map((entry) => (
@@ -398,7 +402,7 @@ export function ThemePasteField({ ctx, onClose }: { ctx: ThemeGalleryCtx; onClos
     // The colors decide, not the credit: a shipped theme pasted without its
     // `by=` (or with another one) is still that theme, credit included.
     const colorsOf = (th: CustomTheme) => serializeThemeCode(withoutAuthor(th));
-    const existing = [...teamThemeEntries(), ...customThemeEntries(ctx.customThemes)].find(
+    const existing = [...teamThemeEntries(), ...customThemeEntries(ctx.customThemes, ctx.themeIcons)].find(
       (e) => colorsOf(e.theme) === colorsOf(entry.theme),
     );
     if (!existing && !canSaveCustomTheme(ctx.customThemes, entry.id)) {

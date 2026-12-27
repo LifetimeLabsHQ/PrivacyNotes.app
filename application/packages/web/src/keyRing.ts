@@ -9,6 +9,7 @@ export type KeyKind = 'sync' | 'local' | 'inbox';
 export type EpochKeys = Record<KeyKind, Uint8Array>;
 
 let current = 1;
+let ringOwner: string | null = null;
 const ring = new Map<number, EpochKeys>();
 // The highest epoch a record showed this device: a server row, or a local
 // record another tab wrote. Above `current`, the account changed its phrase
@@ -50,8 +51,8 @@ export function epochMarker(): { e?: number } {
 /** The `key_epoch` column a server write under the current keys carries:
  *  none for epoch 1, so every row of an unchanged account is written as
  *  before and the column keeps its default. */
-export function keyEpochColumn(): { key_epoch?: number } {
-  return current === 1 ? {} : { key_epoch: current };
+export function keyEpochColumn(epoch = current): { key_epoch?: number } {
+  return epoch === 1 ? {} : { key_epoch: epoch };
 }
 
 /** Whether this device holds the keys of an epoch. */
@@ -86,7 +87,10 @@ export function holdsEveryEpoch(): boolean {
  * change, which seals them with the current epoch's into the next ring. The
  * caller zeroes them.
  */
-export function ringKeyCopies(): Map<number, EpochKeys> {
+export function ringKeyCopies(expectedOwner: string): Map<number, EpochKeys> | null;
+export function ringKeyCopies(): Map<number, EpochKeys>;
+export function ringKeyCopies(expectedOwner?: string): Map<number, EpochKeys> | null {
+  if (expectedOwner !== undefined && ringOwner !== null && ringOwner !== expectedOwner) return null;
   const out = new Map<number, EpochKeys>();
   for (const [e, keys] of ring) out.set(e, { sync: new Uint8Array(keys.sync), local: new Uint8Array(keys.local), inbox: new Uint8Array(keys.inbox) });
   return out;
@@ -138,12 +142,13 @@ export function keyRingRotatedAt(): number | null {
  * earlier epochs only; each key is copied in, and every key held before is
  * zeroed. `at`: when the current epoch began, when the caller knows it.
  */
-export function installKeyRing(epoch: number, entries: ReadonlyMap<number, EpochKeys>, at?: number | null): void {
+export function installKeyRing(epoch: number, entries: ReadonlyMap<number, EpochKeys>, at?: number | null, owner: string | null = null): void {
   if (!Number.isSafeInteger(epoch) || epoch < 1) throw new Error('a key epoch is a whole number from 1');
   for (const e of entries.keys()) {
     if (!Number.isSafeInteger(e) || e < 1 || e >= epoch) throw new Error('a key ring holds earlier epochs only');
   }
   zeroRing();
+  ringOwner = owner;
   if (epoch !== current) rotatedAt = null;
   for (const [e, keys] of entries) {
     ring.set(e, { sync: new Uint8Array(keys.sync), local: new Uint8Array(keys.local), inbox: new Uint8Array(keys.inbox) });
@@ -155,6 +160,7 @@ export function installKeyRing(epoch: number, entries: ReadonlyMap<number, Epoch
 /** Forget the ring and every epoch this device has seen. */
 export function clearKeyRing(): void {
   zeroRing();
+  ringOwner = null;
   seenEpoch = 1;
   rotatedAt = null;
   setEpoch(1);

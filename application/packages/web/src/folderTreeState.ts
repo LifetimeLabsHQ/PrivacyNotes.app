@@ -2,45 +2,12 @@ import { useCallback, useMemo, useSyncExternalStore } from 'react';
 import { ancestorIds, childrenOf, type FolderDef } from './folders';
 import { createListeners } from './listeners';
 
-/**
- * The folder tree's shared state and shape - the ONE source of truth the
- * sidebar (`FolderTree`) and the Move dialog (`FolderPicker`) both read.
- *
- * The two used to keep private copies of the same three ideas (which
- * folders are open, how the tree flattens into rows, how far each row
- * indents) and drifted apart: the dialog had no carets, no guide lines and
- * no memory of what the sidebar had open. Everything shared lives here,
- * everything per-surface (what a click does, the search box, the Pro gate,
- * the counts) stays in the component.
- *
- * Expansion is a module-level store rather than component state because
- * BOTH surfaces are mounted at once while the dialog is open. Two
- * `useState` copies of one localStorage key would drift the moment either
- * side toggled a folder. `useSyncExternalStore` gives them one set and one
- * write path. Per-device, never synced - the same rule as the sidebar
- * collapse flags, because a 13-inch laptop and a 27-inch display do not
- * want the same tree open.
- */
+// The sidebar and Move dialog can both be mounted. They share one store
+// so either can toggle a folder without leaving the other out of date.
+// Expansion stays local because different screens have room for different trees.
 
-/**
- * Ids whose expansion DIFFERS from the default, not the expanded ones.
- *
- * The default is: a top-level folder is open, a nested one is closed. A
- * closed top-level folder hides its whole branch behind a caret nobody
- * asked them to click, which is how a seeded or imported tree can look
- * empty on first sight. Nested folders keep starting closed, because that
- * is what stops a deep tree filling the rail.
- *
- * Storing the exceptions rather than the expanded set is what makes "open
- * by default, and remember it when I close one" a single set: closing a
- * top-level folder ADDS it, opening a nested one ADDS it, and both undo by
- * removal.
- *
- * A new key, because the old one stored the opposite meaning: reusing it
- * would read every folder a user had explicitly opened as one they had
- * explicitly closed. The stale `privacynotes.foldersExpanded` is left in
- * place rather than deleted, so a rollback still finds its state.
- */
+// Store only exceptions. Top-level folders open by default so an imported
+// tree shows its contents. Nested folders start closed to keep deep trees compact.
 const TOGGLED_KEY = 'privacynotes.folderToggles';
 
 /**

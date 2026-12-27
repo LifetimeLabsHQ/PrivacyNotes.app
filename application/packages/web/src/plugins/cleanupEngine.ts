@@ -69,7 +69,10 @@ async function encode(pcm: Float32Array): Promise<CleanupResult> {
       chunk.copyTo(bytes);
       packets.push(bytes);
       const d = meta?.decoderConfig?.description;
-      if (d && !found.description) found.description = d instanceof ArrayBuffer ? new Uint8Array(d.slice(0)) : new Uint8Array((d as ArrayBufferView).buffer.slice(0));
+      if (d && !found.description) {
+        const view = ArrayBuffer.isView(d) ? new Uint8Array(d.buffer, d.byteOffset, d.byteLength) : new Uint8Array(d);
+        found.description = view.slice();
+      }
     },
     error: (e) => {
       failure = e;

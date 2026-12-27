@@ -21,7 +21,7 @@
 
 use super::{from_hex, to_hex, KeyFailure};
 use objc2::msg_send;
-use objc2::rc::Retained;
+use objc2::rc::{autoreleasepool, Allocated, Retained};
 use objc2::runtime::{AnyClass, AnyObject, Bool};
 use objc2_foundation::{NSError, NSString};
 use std::ffi::c_void;
@@ -78,18 +78,24 @@ const PRIVATE_KEY_USAGE: usize = 1 << 30;
 const ACCESS_FLAGS: usize = (1 << 3) | PRIVATE_KEY_USAGE;
 const LA_POLICY_BIOMETRICS: isize = 1;
 const SECRET_BYTES: usize = 32;
-/// The handle's version prefix: `se2.<sealed>.<ciphertext>.<set hash>`.
-/// A handle with neither prefix opens nothing.
-const HANDLE_PREFIX: &str = "se2.";
+/// Read tagged handles, but keep writing the format supported by older shells.
+/// Legacy handles need the silent check before an interactive open.
+const HANDLE_PREFIX: &str = "se3.";
+const LEGACY_CURRENT_SET: &str = "se2.";
+const BIO_TAG: &[u8] = b"pn-bio-v1:";
+const DEVICE_TAG: &[u8] = b"pn-device-v1:";
+const BIO_WRITE: (&str, &[u8]) = (LEGACY_CURRENT_SET, &[]);
+const DEVICE_WRITE: (&str, &[u8]) = (LEGACY_DEVICE, &[]);
 /// A key made under `.biometryAny`, before the current-set rule. It still
 /// opens, and the web side replaces it at its next unlock.
 const ANY_SET_HANDLE_PREFIX: &str = "se1.";
 /// The device key's handle prefix (`device_create`), so neither kind of
 /// handle opens through the other kind's call.
-const DEVICE_HANDLE_PREFIX: &str = "sd1.";
+const DEVICE_HANDLE_PREFIX: &str = "sd2.";
+const LEGACY_DEVICE: &str = "sd1.";
 /// The own storage device key's handle prefix (`own_storage_create`). Its
 /// ECIES-GCM plaintext carries `OWN_STORAGE_PAYLOAD_TAG` in front of the
-/// 32-byte secret, so a handle relabelled between `so1.` and `sd1.` fails
+/// 32-byte secret, so a handle moved between purposes fails
 /// the authenticated tag and length check in `decrypt_with_sealed_key`.
 const OWN_STORAGE_HANDLE_PREFIX: &str = "so1.";
 const OWN_STORAGE_PAYLOAD_TAG: &[u8] = b"pn-own-storage-v1:";
@@ -106,6 +112,7 @@ const LA_APP_CANCEL: isize = -9;
 const LA_NOT_INTERACTIVE: isize = -1004;
 /// errSecUserCanceled
 const SEC_USER_CANCELED: isize = -128;
+const SEC_INTERACTION_NOT_ALLOWED: isize = -25308;
 
 /// A +1 Core Foundation reference, released on drop.
 struct Owned(CFTypeRef);
@@ -154,20 +161,47 @@ fn set(dict: &AnyObject, key: CFTypeRef, value: &AnyObject) {
 
 fn data(bytes: &[u8]) -> Retained<AnyObject> {
     let class = AnyClass::get(c"NSData").expect("Foundation is linked");
-    // SAFETY: bytes is valid for bytes.len() bytes and NSData dataWithBytes:length: copies the buffer.
-    unsafe { msg_send![class, dataWithBytes: bytes.as_ptr() as *const c_void, length: bytes.len()] }
+    // SAFETY: alloc returns an uninitialized NSData. init copies the live slice and consumes the allocation.
+    unsafe {
+        let allocated: Allocated<AnyObject> = msg_send![class, alloc];
+        msg_send![allocated, initWithBytes: bytes.as_ptr() as *const c_void, length: bytes.len()]
+    }
+}
+
+#[derive(PartialEq, Eq)]
+struct SecretBytes<T: AsMut<[u8]> = Vec<u8>>(T);
+
+impl<T: AsMut<[u8]>> Drop for SecretBytes<T> {
+    fn drop(&mut self) {
+        for byte in self.0.as_mut() {
+            // SAFETY: byte is exclusively borrowed and remains live for the volatile store.
+            unsafe { std::ptr::write_volatile(byte, 0) };
+        }
+    }
+}
+
+impl std::ops::Deref for SecretBytes {
+    type Target = [u8];
+    fn deref(&self) -> &[u8] { &self.0 }
+}
+
+#[cfg(test)]
+impl std::fmt::Debug for SecretBytes {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("SecretBytes")
+    }
 }
 
 fn bytes_of(data: &AnyObject) -> Vec<u8> {
     // SAFETY: data is a valid NSData instance and length returns its byte count.
     let len: usize = unsafe { msg_send![data, length] };
-    // SAFETY: data is a valid NSData instance and bytes returns a pointer valid for its length.
-    let ptr: *const u8 = unsafe { msg_send![data, bytes] };
+    // SAFETY: NSData returns const void *, which objc2 checks before the slice cast.
+    let ptr: *const c_void = unsafe { msg_send![data, bytes] };
     if len == 0 || ptr.is_null() {
         return Vec::new();
     }
     // SAFETY: ptr is non-null and points to len initialized bytes owned by data for the duration of this copy.
-    unsafe { std::slice::from_raw_parts(ptr, len) }.to_vec()
+    unsafe { std::slice::from_raw_parts(ptr.cast::<u8>(), len) }.to_vec()
 }
 
 fn number_int(value: i32) -> Retained<AnyObject> {
@@ -182,10 +216,10 @@ fn number_bool(value: bool) -> Retained<AnyObject> {
     unsafe { msg_send![class, numberWithBool: Bool::new(value)] }
 }
 
-fn random_secret() -> Option<[u8; SECRET_BYTES]> {
-    let mut out = [0u8; SECRET_BYTES];
+fn random_secret() -> Option<SecretBytes> {
+    let mut out = SecretBytes(vec![0; SECRET_BYTES]);
     // SAFETY: out is a valid mutable buffer of SECRET_BYTES and null selects kSecRandomDefault.
-    let status = unsafe { SecRandomCopyBytes(std::ptr::null(), SECRET_BYTES, out.as_mut_ptr()) };
+    let status = unsafe { SecRandomCopyBytes(std::ptr::null(), SECRET_BYTES, out.0.as_mut_ptr()) };
     (status == 0).then_some(out)
 }
 
@@ -213,7 +247,7 @@ fn enrolled_set(context: &AnyObject) -> Vec<u8> {
     state.map(|d| bytes_of(&d)).unwrap_or_default()
 }
 
-/// A sealed `se2.` handle with the set hash it was made under appended.
+/// The set hash helps classify a failed open without replacing the enclave check.
 fn with_set(handle: String, set: &[u8]) -> String {
     format!("{handle}.{}", to_hex(set))
 }
@@ -284,32 +318,47 @@ fn key_attributes() -> Retained<AnyObject> {
     attrs
 }
 
+fn creation_error(error: Option<(String, isize)>) -> KeyFailure {
+    match classify(error) {
+        KeyFailure::Cancelled => KeyFailure::Cancelled,
+        _ => KeyFailure::Unsupported,
+    }
+}
+
+fn check_creation(blocker: Option<isize>) -> Result<(), KeyFailure> {
+    match blocker {
+        Some(LA_BIOMETRY_LOCKOUT) => Err(KeyFailure::Cancelled),
+        Some(_) => Err(KeyFailure::Unsupported),
+        None => Ok(()),
+    }
+}
+
 pub fn key_create(
     _app: &tauri::AppHandle,
     reason: String,
     _cancel_label: String,
 ) -> Result<(String, String), KeyFailure> {
-    let context = new_context().ok_or(KeyFailure::Unsupported)?;
-    if biometric_blocker(&context).is_some() {
-        return Err(KeyFailure::Unsupported);
-    }
-    let set = enrolled_set(&context);
-    let (handle, secret) = seal_new_secret(
-        // SAFETY: kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly is an immutable Security framework constant.
-        unsafe { kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly },
-        ACCESS_FLAGS,
-        HANDLE_PREFIX,
-        &[],
-    )?;
-    let handle = with_set(handle, &set);
-    // The read-back: the prompt the person answers, and the proof that the
-    // enclave opens what was sealed to it.
-    match open_secret(&handle, &reason) {
-        Ok(opened) if opened == secret => Ok((handle, to_hex(&secret))),
-        Ok(_) => Err(KeyFailure::Failed),
-        Err(KeyFailure::Cancelled) => Err(KeyFailure::Cancelled),
-        Err(_) => Err(KeyFailure::Failed),
-    }
+    autoreleasepool(|_| {
+        let context = new_context().ok_or(KeyFailure::Unsupported)?;
+        check_creation(biometric_blocker(&context))?;
+        let set = enrolled_set(&context);
+        let (handle, secret) = seal_new_secret(
+            // SAFETY: kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly is an immutable Security framework constant.
+            unsafe { kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly },
+            ACCESS_FLAGS,
+            BIO_WRITE.0,
+            BIO_WRITE.1,
+        )?;
+        let handle = with_set(handle, &set);
+        // The read-back: the prompt the person answers, and the proof that the
+        // enclave opens what was sealed to it.
+        match open_secret(&handle, &reason) {
+            Ok(opened) if opened == secret => Ok((handle, to_hex(&secret))),
+            Ok(_) => Err(KeyFailure::Failed),
+            Err(KeyFailure::Cancelled) => Err(KeyFailure::Cancelled),
+            Err(_) => Err(KeyFailure::Failed),
+        }
+    })
 }
 
 /// A fresh enclave key and a random secret sealed to its public half, as
@@ -321,7 +370,7 @@ fn seal_new_secret(
     flags: usize,
     prefix: &str,
     payload_tag: &[u8],
-) -> Result<(String, [u8; SECRET_BYTES]), KeyFailure> {
+) -> Result<(String, SecretBytes), KeyFailure> {
     let attrs = enclave_key_attributes(protection, flags).ok_or(KeyFailure::Unsupported)?;
     let mut err: CFErrorRef = std::ptr::null_mut();
     // SAFETY: attrs is a valid CFDictionary-bridged NSMutableDictionary and err is a valid out-pointer.
@@ -329,8 +378,7 @@ fn seal_new_secret(
         SecKeyCreateRandomKey(&*attrs as *const AnyObject as CFTypeRef, &mut err)
     });
     let Some(key) = key else {
-        take_error(err);
-        return Err(KeyFailure::Unsupported);
+        return Err(creation_error(take_error(err)));
     };
 
     let sealed = {
@@ -350,9 +398,9 @@ fn seal_new_secret(
     let secret = random_secret().ok_or(KeyFailure::Unsupported)?;
     // SAFETY: key.0 is a live SecKeyRef; SecKeyCopyPublicKey returns a +1 public SecKeyRef or null.
     let public = Owned::new(unsafe { SecKeyCopyPublicKey(key.0) }).ok_or(KeyFailure::Unsupported)?;
-    let mut payload = Vec::with_capacity(payload_tag.len() + SECRET_BYTES);
-    payload.extend_from_slice(payload_tag);
-    payload.extend_from_slice(&secret);
+    let mut payload = SecretBytes(Vec::with_capacity(payload_tag.len() + SECRET_BYTES));
+    payload.0.extend_from_slice(payload_tag);
+    payload.0.extend_from_slice(&secret);
     let plaintext = data(&payload);
     let mut err: CFErrorRef = std::ptr::null_mut();
     // SAFETY: public.0 is a live SecKeyRef, plaintext is a live NSData, algorithm is a valid constant, and err is an out-pointer.
@@ -365,8 +413,7 @@ fn seal_new_secret(
         )
     });
     let Some(ciphertext) = ciphertext else {
-        take_error(err);
-        return Err(KeyFailure::Unsupported);
+        return Err(creation_error(take_error(err)));
     };
     let handle = format!("{prefix}{}.{}", to_hex(&sealed), to_hex(&bytes_of(ciphertext.obj())));
     Ok((handle, secret))
@@ -384,11 +431,11 @@ fn seal_new_secret(
 // the web side keeps its own key.
 
 pub fn device_create(_app: &tauri::AppHandle) -> Result<(String, String), KeyFailure> {
-    create_device_key()
+    autoreleasepool(|_| create_device_key())
 }
 
 pub fn device_open(_app: &tauri::AppHandle, handle: String) -> Result<String, KeyFailure> {
-    device_open_secret(&handle).map(|secret| to_hex(&secret))
+    autoreleasepool(|_| device_open_secret(&handle).map(|secret| to_hex(&secret)))
 }
 
 fn create_device_key() -> Result<(String, String), KeyFailure> {
@@ -396,8 +443,8 @@ fn create_device_key() -> Result<(String, String), KeyFailure> {
         // SAFETY: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly is an immutable Security framework constant.
         unsafe { kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly },
         PRIVATE_KEY_USAGE,
-        DEVICE_HANDLE_PREFIX,
-        &[],
+        DEVICE_WRITE.0,
+        DEVICE_WRITE.1,
     )?;
     // The read-back: a key that cannot open what it sealed is no key.
     match device_open_secret(&handle) {
@@ -410,12 +457,13 @@ fn create_device_key() -> Result<(String, String), KeyFailure> {
 /// no door to lose. A biometric key relabelled `sd1.` meets the context
 /// that may not interact and opens nothing; an own-storage key relabelled
 /// `sd1.` decrypts to a tagged payload longer than `SECRET_BYTES` and fails.
-fn device_open_secret(handle: &str) -> Result<Vec<u8>, KeyFailure> {
-    let (sealed, ciphertext) = parse_handle_with(handle, DEVICE_HANDLE_PREFIX).ok_or(KeyFailure::Failed)?;
+fn device_open_secret(handle: &str) -> Result<SecretBytes, KeyFailure> {
+    let (prefix, tag) = if handle.starts_with(LEGACY_DEVICE) { (LEGACY_DEVICE, &[][..]) } else { (DEVICE_HANDLE_PREFIX, DEVICE_TAG) };
+    let (sealed, ciphertext) = parse_handle_with(handle, prefix).ok_or(KeyFailure::Failed)?;
     let context = new_context().ok_or(KeyFailure::Failed)?;
     // SAFETY: context is a live LAContext and setInteractionNotAllowed: takes a Bool.
     let _: () = unsafe { msg_send![&*context, setInteractionNotAllowed: Bool::YES] };
-    decrypt_with_sealed_key(&sealed, &ciphertext, Some(&*context), &[]).map_err(|_| KeyFailure::Failed)
+    decrypt_with_sealed_key(&sealed, &ciphertext, Some(&*context), tag).map_err(|_| KeyFailure::Failed)
 }
 
 /// Own storage's device key (src/own_storage/store.rs): an enclave key
@@ -423,12 +471,26 @@ fn device_open_secret(handle: &str) -> Result<Vec<u8>, KeyFailure> {
 /// authenticated `OWN_STORAGE_PAYLOAD_TAG`, so `device_key_open` never
 /// opens it even if the handle prefix is rewritten.
 pub fn own_storage_create() -> Result<(String, String), KeyFailure> {
-    let made = own_storage_enclave_create();
-    #[cfg(target_os = "macos")]
-    if made == Err(KeyFailure::Unsupported) && !enclave_present() {
-        return keychain::create().map(|(handle, secret)| (handle, to_hex(&secret)));
+    autoreleasepool(|_| {
+        let made = own_storage_enclave_create();
+        #[cfg(target_os = "macos")]
+        let made = with_keychain_fallback(made, enclave_present, || {
+            keychain::create().map(|(handle, secret)| (handle, to_hex(&secret)))
+        });
+        made
+    })
+}
+
+#[cfg(target_os = "macos")]
+fn with_keychain_fallback<T>(
+    made: Result<T, KeyFailure>,
+    present: impl FnOnce() -> Result<bool, KeyFailure>,
+    create: impl FnOnce() -> Result<T, KeyFailure>,
+) -> Result<T, KeyFailure> {
+    match made {
+        Err(KeyFailure::Unsupported) if !present()? => create(),
+        other => other,
     }
-    made
 }
 
 fn own_storage_enclave_create() -> Result<(String, String), KeyFailure> {
@@ -446,29 +508,35 @@ fn own_storage_enclave_create() -> Result<(String, String), KeyFailure> {
 }
 
 pub fn own_storage_open(handle: &str) -> Result<String, KeyFailure> {
-    #[cfg(target_os = "macos")]
-    if handle.starts_with(keychain::PREFIX) {
-        return keychain::open(handle).map(|secret| to_hex(&secret));
-    }
-    own_storage_open_secret(handle).map(|secret| to_hex(&secret))
+    autoreleasepool(|_| {
+        #[cfg(target_os = "macos")]
+        if handle.starts_with(keychain::PREFIX) {
+            return keychain::open(handle).map(|secret| to_hex(&secret));
+        }
+        own_storage_open_secret(handle).map(|secret| to_hex(&secret))
+    })
 }
 
 /// Whether this Mac can make an enclave key at all: only a Mac that cannot
 /// takes the keychain, so a passing failure never moves a key off the enclave.
 #[cfg(target_os = "macos")]
-fn enclave_present() -> bool {
+fn enclave_present() -> Result<bool, KeyFailure> {
     // SAFETY: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly is an immutable Security framework constant.
     let Some(attrs) = enclave_key_attributes(unsafe { kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly }, PRIVATE_KEY_USAGE) else {
-        return false;
+        return Ok(false);
     };
     let mut err: CFErrorRef = std::ptr::null_mut();
     // SAFETY: attrs is a valid CFDictionary-bridged NSMutableDictionary and err is a valid out-pointer.
     let key = Owned::new(unsafe { SecKeyCreateRandomKey(&*attrs as *const AnyObject as CFTypeRef, &mut err) });
-    take_error(err);
-    key.is_some()
+    let error = take_error(err);
+    if key.is_some() { return Ok(true); }
+    match creation_error(error) {
+        KeyFailure::Unsupported => Ok(false),
+        failure => Err(failure),
+    }
 }
 
-fn own_storage_open_secret(handle: &str) -> Result<Vec<u8>, KeyFailure> {
+fn own_storage_open_secret(handle: &str) -> Result<SecretBytes, KeyFailure> {
     let (sealed, ciphertext) = parse_handle_with(handle, OWN_STORAGE_HANDLE_PREFIX).ok_or(KeyFailure::Failed)?;
     let context = new_context().ok_or(KeyFailure::Failed)?;
     // SAFETY: context is a live LAContext and setInteractionNotAllowed: takes a Bool.
@@ -483,7 +551,7 @@ pub fn key_open(
     reason: String,
     _cancel_label: String,
 ) -> Result<String, KeyFailure> {
-    open_secret(&handle, &reason).map(|secret| to_hex(&secret))
+    autoreleasepool(|_| open_secret(&handle, &reason).map(|secret| to_hex(&secret)))
 }
 
 /// Nothing to delete: the key lives only in the handle the web side drops.
@@ -493,7 +561,7 @@ pub fn key_delete(_app: &tauri::AppHandle, _handle: String) {}
 /// current-set key (None for an `se1.` key, which has no set to compare).
 #[allow(clippy::type_complexity)]
 fn parse_handle(handle: &str) -> Option<(Vec<u8>, Vec<u8>, Option<Vec<u8>>)> {
-    if let Some(rest) = handle.strip_prefix(HANDLE_PREFIX) {
+    if let Some(rest) = handle.strip_prefix(HANDLE_PREFIX).or_else(|| handle.strip_prefix(LEGACY_CURRENT_SET)) {
         let (pair, set) = rest.rsplit_once('.')?;
         let (sealed, ciphertext) = parse_pair(pair)?;
         return Some((sealed, ciphertext, Some(from_hex(set)?)));
@@ -513,10 +581,19 @@ fn parse_pair(pair: &str) -> Option<(Vec<u8>, Vec<u8>)> {
     (!sealed.is_empty() && !ciphertext.is_empty()).then_some((sealed, ciphertext))
 }
 
+fn biometric_tag(handle: &str) -> &'static [u8] {
+    if handle.starts_with(HANDLE_PREFIX) { BIO_TAG } else { &[] }
+}
+
+fn needs_interaction(error: &Option<(String, isize)>) -> bool {
+    matches!(error, Some((domain, LA_NOT_INTERACTIVE)) if domain == "com.apple.LocalAuthentication")
+        || matches!(error, Some((domain, SEC_INTERACTION_NOT_ALLOWED)) if domain == "NSOSStatusErrorDomain")
+}
+
 /// Rebuild the enclave key from its sealed copy and decrypt the secret.
 /// Blocks while the biometric prompt is up, so never on the main thread.
-fn open_secret(handle: &str, reason: &str) -> Result<Vec<u8>, KeyFailure> {
-    let (sealed, ciphertext, made_for) = parse_handle(handle).ok_or(KeyFailure::Failed)?;
+fn open_secret(handle: &str, reason: &str) -> Result<SecretBytes, KeyFailure> {
+    let parsed = parse_handle(handle).ok_or(KeyFailure::Failed)?;
     let context = new_context().ok_or(KeyFailure::Failed)?;
     // No passcode: its removal destroyed the key's protection class. No
     // finger or face enrolled: the key cannot open now; an `se1.` key
@@ -529,16 +606,39 @@ fn open_secret(handle: &str, reason: &str) -> Result<Vec<u8>, KeyFailure> {
         Some(LA_BIOMETRY_LOCKOUT) => return Err(KeyFailure::Cancelled),
         Some(_) => return Err(KeyFailure::Failed),
     }
-    let check = set_check(made_for.as_deref(), &enrolled_set(&context));
-    // SAFETY: context is a live LAContext and both setters accept valid NSString references.
-    unsafe {
-        let _: () = msg_send![&*context, setLocalizedReason: &*NSString::from_str(reason)];
-        // An empty title hides the "Enter Password" button: the app's own
-        // PIN and phrase are the fallback, and the rule refuses a password.
-        let _: () = msg_send![&*context, setLocalizedFallbackTitle: &*NSString::from_str("")];
+    open_biometric(handle, parsed, &enrolled_set(&context), check_legacy_interaction, |sealed, ciphertext, tag| {
+        // SAFETY: context is live and both setters accept valid NSString references.
+        unsafe {
+            let _: () = msg_send![&*context, setLocalizedReason: &*NSString::from_str(reason)];
+            let _: () = msg_send![&*context, setLocalizedFallbackTitle: &*NSString::from_str("")];
+        }
+        decrypt_with_sealed_key(sealed, ciphertext, Some(&context), tag)
+    })
+}
+
+fn check_legacy_interaction(sealed: &[u8], ciphertext: &[u8]) -> Result<Option<Owned>, KeyFailure> {
+    let probe = new_context().ok_or(KeyFailure::Failed)?;
+    // SAFETY: probe is a fresh LAContext. This attempt must never prompt.
+    let _: () = unsafe { msg_send![&*probe, setInteractionNotAllowed: Bool::YES] };
+    decrypt_payload(sealed, ciphertext, Some(&probe), true)
+}
+
+// A silent success must never reach the interactive path. Release the CFData
+// without making a plaintext copy. Only the OS interaction errors yield None.
+fn open_biometric<T>(
+    handle: &str,
+    (sealed, ciphertext, made_for): (Vec<u8>, Vec<u8>, Option<Vec<u8>>),
+    enrolled: &[u8],
+    probe: impl FnOnce(&[u8], &[u8]) -> Result<Option<T>, KeyFailure>,
+    open: impl FnOnce(&[u8], &[u8], &[u8]) -> Result<SecretBytes, KeyFailure>,
+) -> Result<SecretBytes, KeyFailure> {
+    let check = set_check(made_for.as_deref(), enrolled);
+    let classify_failure = |failure| after_set_check(failure, check);
+    let tag = biometric_tag(handle);
+    if tag.is_empty() && probe(&sealed, &ciphertext).map_err(classify_failure)?.is_some() {
+        return Err(KeyFailure::Failed);
     }
-    decrypt_with_sealed_key(&sealed, &ciphertext, Some(&*context), &[])
-        .map_err(|failure| after_set_check(failure, check))
+    open(&sealed, &ciphertext, tag).map_err(classify_failure)
 }
 
 /// Rebuild an enclave key from its sealed copy and decrypt `ciphertext`
@@ -550,7 +650,19 @@ fn decrypt_with_sealed_key(
     ciphertext: &[u8],
     context: Option<&AnyObject>,
     expected_tag: &[u8],
-) -> Result<Vec<u8>, KeyFailure> {
+) -> Result<SecretBytes, KeyFailure> {
+    let plaintext = decrypt_payload(sealed, ciphertext, context, false)?.ok_or(KeyFailure::Failed)?;
+    secret_bytes(&SecretBytes(bytes_of(plaintext.obj())), expected_tag)
+}
+
+fn secret_bytes(plain: &[u8], expected_tag: &[u8]) -> Result<SecretBytes, KeyFailure> {
+    match plain.strip_prefix(expected_tag) {
+        Some(secret) if secret.len() == SECRET_BYTES => Ok(SecretBytes(secret.to_vec())),
+        _ => Err(KeyFailure::Failed),
+    }
+}
+
+fn decrypt_payload(sealed: &[u8], ciphertext: &[u8], context: Option<&AnyObject>, probe: bool) -> Result<Option<Owned>, KeyFailure> {
     let attrs = key_attributes();
     let private = dictionary();
     // SAFETY: attrs and private are live dictionaries, context if Some is a live LAContext, and kSec* statics are valid constants.
@@ -568,12 +680,11 @@ fn decrypt_with_sealed_key(
         SecKeyCreateRandomKey(&*attrs as *const AnyObject as CFTypeRef, &mut err)
     });
     let Some(key) = key else {
-        // The enclave would not take its sealed copy back. That alone does
-        // not prove the key is destroyed, and `gone` removes a door, so
-        // only the checks above (no biometric enrolled, no passcode) say
-        // `gone`; this says `failed`, and the record stays.
-        take_error(err);
-        return Err(KeyFailure::Failed);
+        let error = take_error(err);
+        if probe && needs_interaction(&error) {
+            return Ok(None);
+        }
+        return Err(rebuild_error(error));
     };
 
     let input = data(ciphertext);
@@ -588,14 +699,19 @@ fn decrypt_with_sealed_key(
         )
     });
     match plaintext {
-        Some(plaintext) => {
-            let plain = bytes_of(plaintext.obj());
-            match plain.strip_prefix(expected_tag) {
-                Some(secret) if secret.len() == SECRET_BYTES => Ok(secret.to_vec()),
-                _ => Err(KeyFailure::Failed),
-            }
+        Some(plaintext) => Ok(Some(plaintext)),
+        None => {
+            let error = take_error(err);
+            if probe && needs_interaction(&error) { Ok(None) } else { Err(classify(error)) }
         }
-        None => Err(classify(take_error(err))),
+    }
+}
+
+// A refused rebuild alone cannot establish loss of the passcode or enrollment.
+fn rebuild_error(error: Option<(String, isize)>) -> KeyFailure {
+    match classify(error) {
+        KeyFailure::Cancelled => KeyFailure::Cancelled,
+        _ => KeyFailure::Failed,
     }
 }
 
@@ -610,7 +726,8 @@ fn classify(error: Option<(String, isize)>) -> KeyFailure {
             }
             _ => KeyFailure::Failed,
         },
-        Some((_, SEC_USER_CANCELED)) => KeyFailure::Cancelled,
+        Some((domain, SEC_USER_CANCELED | SEC_INTERACTION_NOT_ALLOWED))
+            if domain == "NSOSStatusErrorDomain" => KeyFailure::Cancelled,
         _ => KeyFailure::Failed,
     }
 }

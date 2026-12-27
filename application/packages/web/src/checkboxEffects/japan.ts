@@ -1,6 +1,7 @@
 import type { CheckboxEffectId } from '../checkboxEffectsCatalog';
 import {
   addP,
+  trace,
   rnd,
   drawStar4,
   shakeElement,
@@ -8,8 +9,10 @@ import {
   smokeSwapCheckbox,
   type EffectContext,
 } from './engine';
+import { accents, smoothStep } from './motion';
 
 export function playJapanEffect(id: CheckboxEffectId, ctx: EffectContext): void {
+  const fx = accents(ctx);
   const { x, y, opts, rowWidth, textStart, light } = ctx;
 
   // 1. Akira bike slide: Kaneda's red cyberpunk motorcycle blasting out of the checkbox into the iconic sideways power-drift with twin plasma tail-light streaks!
@@ -26,19 +29,18 @@ export function playJapanEffect(id: CheckboxEffectId, ctx: EffectContext): void 
           drifted = true;
           shakeElement(opts.rowEl);
         }
-        const alpha = t < 0.8 ? 1 : Math.max(0, (1 - t) / 0.2);
+        const alpha = smoothStep(1 - t, 0.2);
         // Fast launch across row, then hard sideways Neo-Tokyo brake drift slowing to a heroic stop
         const u = t < 0.42 ? (t / 0.42) * 0.72 : 0.72 + (1 - Math.pow(1 - Math.min(1, (t - 0.42) / 0.44), 2.8)) * 0.28;
         const bx = x + 6 + u * span;
         const driftPhase = t < 0.36 ? 0 : Math.min(1, (t - 0.36) / 0.22);
         const by = y + Math.sin(driftPhase * Math.PI * 0.5) * 2.0;
-        const lean = driftPhase * -0.14;
+        const lean = -0.17 * smoothStep(driftPhase, 1) + 0.1 * smoothStep(t - 0.58, 0.22);
 
-        p.trail!.push([bx, by]);
-        if (p.trail!.length > 34) p.trail!.shift();
+        trace(p, bx, by, 34);
 
         c.save();
-        c.globalAlpha = alpha;
+        c.globalAlpha = smoothStep(t, 0.095) * alpha;
 
         // Dual iconic Akira glowing crimson plasma tail-light ribbons curving behind the bike!
         const tr = p.trail!;
@@ -204,6 +206,7 @@ export function playJapanEffect(id: CheckboxEffectId, ctx: EffectContext): void 
     const span = Math.max(24, Math.min(rowWidth - 10, 245));
     let struck = false;
 
+    fx.shine('ice', 0.18, x + span + 10, y - 4, 7.4, 0.22);
     addP({
       life: 1.06,
       draw(c, _p, t) {
@@ -344,11 +347,11 @@ export function playJapanEffect(id: CheckboxEffectId, ctx: EffectContext): void 
       life: 1.42,
       draw(c, _p, t) {
         const walkU = Math.min(1, t / 0.84);
-        const alpha = t < 0.84 ? 1 : Math.max(0, (1 - t) / 0.16);
+        const alpha = smoothStep(1 - t, 0.16);
         const sx = walkStart + walkU * walkDist;
         const stepPhase = walkU * Math.PI * 6;
         const stride = Math.sin(stepPhase);
-        const bob = Math.abs(Math.cos(stepPhase)) * 1.15;
+        const bob = Math.sin(stepPhase) ** 2 * 1.25;
         const sy = y + 2 - bob;
 
         // Subtle impact shake on the 2nd heavy slash
@@ -358,7 +361,7 @@ export function playJapanEffect(id: CheckboxEffectId, ctx: EffectContext): void 
         }
 
         c.save();
-        c.globalAlpha = alpha;
+        c.globalAlpha = smoothStep(t, 0.09) * alpha;
 
         // 1. Residual glowing silver-and-crimson slash arcs sliced cleanly through the text!
         slashTimes.forEach((st, idx) => {
@@ -575,9 +578,9 @@ export function playJapanEffect(id: CheckboxEffectId, ctx: EffectContext): void 
     addP({
       life: 1.1,
       draw(c, _p, t) {
-        const front = Math.min(1, t / 0.56);
-        const tail = Math.max(0, (t - 0.34) / 0.66);
-        const alpha = t < 0.8 ? 1 : Math.max(0, (1 - t) / 0.2);
+        const front = 1 - (1 - Math.min(1, t / 0.56)) ** 1.5;
+        const tail = smoothStep(t - 0.34, 0.66);
+        const alpha = smoothStep(1 - t, 0.2);
 
         c.save();
         c.globalAlpha = alpha;
@@ -729,11 +732,11 @@ export function playJapanEffect(id: CheckboxEffectId, ctx: EffectContext): void 
         update(p, dt, t) {
           p.x! += p.vx! * dt * (1 - t * 0.35);
           p.y! += (p.vy! + Math.sin(t * 7 + p.ph!) * 16 + t * 14) * dt;
-          p.rot! += p.spin! * dt;
+          p.rot! += (p.spin! + Math.sin(t * 7 + p.ph!) * 1.4) * dt;
         },
         draw(c, p, t) {
-          const alpha = t < 0.14 ? t / 0.14 : t < 0.72 ? 0.96 : Math.max(0, (1 - t) / 0.28);
-          const tiltY = 0.35 + 0.65 * Math.abs(Math.cos(t * 6.5 + p.ph!));
+          const alpha = smoothStep(t, 0.14) * smoothStep(1 - t, 0.28) * 0.96;
+          const tiltY = 0.22 + 0.78 * Math.cos(t * 6.5 + p.ph!) ** 2;
           const s = p.sz!;
           c.save();
           c.globalAlpha = alpha;
@@ -769,30 +772,32 @@ export function playJapanEffect(id: CheckboxEffectId, ctx: EffectContext): void 
 
   // 6. Zen sand rake (karesansui): miniature wooden kumade rake gliding across the task text carving tranquil rippled sand grooves around mossy stones!
   if (id === 'zenGarden') {
-    const span = Math.max(24, Math.min(rowWidth - 8, 240));
-    const stoneX = x + 16;
+    const span = Math.max(24, Math.min(rowWidth - textStart, 240));
+    const start = x + textStart;
+    const stoneX = start + 11;
     const stoneY = y + 3;
 
+    fx.arc('gold', 0.23, 0.68, stoneX, stoneY, 13, 6, 0.5, 4.7);
     addP({
       life: 1.18,
       draw(c, _p, t) {
         const rakeU = Math.min(1, t / 0.72);
         const ease = 1 - Math.pow(1 - rakeU, 1.6);
-        const alpha = t < 0.8 ? 1 : Math.max(0, (1 - t) / 0.2);
-        const rakeX = x + 4 + ease * span;
+        const alpha = smoothStep(1 - t, 0.2);
+        const rakeX = start + ease * span;
 
         c.save();
-        c.globalAlpha = alpha;
+        c.globalAlpha = smoothStep(t, 0.115) * alpha;
 
         // Soft warm karesansui sand bed strip gently emerging behind the rake
-        const sandW = Math.max(6, rakeX - x + 4);
-        const sg = c.createLinearGradient(x, y, x + sandW, y);
+        const sandW = Math.max(6, rakeX - start + 4);
+        const sg = c.createLinearGradient(start, y, start + sandW, y);
         sg.addColorStop(0, light ? 'rgba(214, 200, 174, 0.65)' : 'rgba(231, 219, 198, 0.22)');
         sg.addColorStop(0.9, light ? 'rgba(214, 200, 174, 0.55)' : 'rgba(231, 219, 198, 0.18)');
         sg.addColorStop(1, 'rgba(214, 200, 174, 0)');
         c.fillStyle = sg;
         c.beginPath();
-        c.roundRect(x - 2, y - 9.5, sandW + 4, 19, 5);
+        c.roundRect(start - 2, y - 9.5, sandW + 4, 19, 5);
         c.fill();
 
         // 5 crisp parallel tranquil sand grooves curving serenely around the zen stone!
@@ -808,7 +813,7 @@ export function playJapanEffect(id: CheckboxEffectId, ctx: EffectContext): void 
             c.beginPath();
             for (let i = 0; i <= steps; i++) {
               const f = (i / steps) * ease;
-              const gx = x + 4 + f * span;
+              const gx = start + f * span;
               const distStone = gx - stoneX;
               // Gentle deflection wave wrapping around the mossy stone!
               const stoneDeflect = Math.exp(-(distStone * distStone) / 110) * (g <= 0 ? -4.2 : 3.2);
@@ -964,13 +969,21 @@ export function playJapanEffect(id: CheckboxEffectId, ctx: EffectContext): void 
       c.fill();
     };
 
+    if (isGold) {
+      fx.arc('gold', 0.17, 0.69, x, y, 16, 16, -1.9, 5.35);
+      fx.shine('gold', 0.7, x + span, y + 5, 4.2, 0.35);
+    } else if (isCrimson) {
+      fx.sweep('rose', 0.48, 0.51, [x + 8, y + 10], [x + span / 2, y + 16], [x + span, y + 5], 1.7);
+    } else {
+      fx.arc('graphite', 0.07, 0.56, x - 1, y + 1, 15, 15, -2.1, 3.88);
+    }
     addP({
       life: 1.22,
       draw(c, _p, t) {
-        const circleU = Math.min(1, t / 0.42);
+        const circleU = Math.min(1, t / (isGold ? 0.47 : isCrimson ? 0.37 : 0.42));
         const circleEase = 1 - Math.pow(1 - circleU, 2.1);
-        const sweepU = Math.max(0, Math.min(1, (t - 0.34) / 0.34));
-        const alpha = t < 0.8 ? 1 : Math.max(0, (1 - t) / 0.2);
+        const sweepU = smoothStep(t - (isGold ? 0.39 : isCrimson ? 0.3 : 0.34), 0.36);
+        const alpha = smoothStep(1 - t, 0.2);
 
         c.save();
         c.globalAlpha = alpha;
@@ -1048,7 +1061,7 @@ export function playJapanEffect(id: CheckboxEffectId, ctx: EffectContext): void 
 
         // Specular gold-leaf glint riding along the Enso gold circle
         if (isGold && circleEase > 0.3) {
-          const glintA = startAng + Math.min(circleEase, (t * 1.35) % 1) * Math.PI * 1.84;
+          const glintA = startAng + Math.min(circleEase, t * 1.35) * Math.PI * 1.84;
           const gx = x + Math.cos(glintA) * rBase;
           const gy = y + Math.sin(glintA) * rBase;
           c.fillStyle = '#fffbeb';
@@ -1174,13 +1187,14 @@ export function playJapanEffect(id: CheckboxEffectId, ctx: EffectContext): void 
   // 7b. Zen lotus bloom: jade-teal pond ripple beneath the checkbox as a multi-layered
   //     sacred pink-and-ivory lotus unfolds petal by petal with golden stamen & glowing dewdrops!
   if (id === 'zenLotus') {
+    fx.shine('gold', 0.46, x, y - 13, 4.8, 0.51);
     const span = Math.max(44, Math.min(rowWidth, 210));
     addP({
       life: 1.26,
       draw(c, _p, t) {
-        const bloom = Math.min(1, t / 0.48);
+        const bloom = smoothStep(t, 0.54);
         const ease = 1 - Math.pow(1 - bloom, 2.3);
-        const alpha = t < 0.78 ? 1 : Math.max(0, (1 - t) / 0.22);
+        const alpha = smoothStep(1 - t, 0.22);
 
         c.save();
         c.globalAlpha = alpha;
@@ -1304,6 +1318,7 @@ export function playJapanEffect(id: CheckboxEffectId, ctx: EffectContext): void 
     const by = y + 1.5;
     const rippleSpan = Math.max(16, bx - 10 - (x + textStart * 0.5));
     let clacked = false;
+    fx.fan('mint', 0.99, bx + 6, by + 2, -0.68, 1.34, 9);
     addP({
       life: 1.28,
       draw(c, _p, t) {
@@ -1316,11 +1331,11 @@ export function playJapanEffect(id: CheckboxEffectId, ctx: EffectContext): void 
           const u = (t - 0.54) / 0.24;
           tilt = -0.52 + 0.86 * (1 - Math.pow(1 - u, 2.0));
         }
-        if (!clacked && t >= 0.52) {
+        if (!clacked && t >= 0.78) {
           clacked = true;
           recoilCheckbox(opts.boxEl);
         }
-        const alpha = t < 0.1 ? t / 0.1 : t < 0.82 ? 1 : Math.max(0, (1 - t) / 0.18);
+        const alpha = smoothStep(t, 0.1) * smoothStep(1 - t, 0.18);
 
         c.save();
         c.globalAlpha = alpha;
@@ -1413,7 +1428,7 @@ export function playJapanEffect(id: CheckboxEffectId, ctx: EffectContext): void 
     for (let i = 0; i < 8; i++) {
       addP({
         life: rnd(0.38, 0.58),
-        delay: 0.46 + i * 0.02,
+        delay: 1.28 * 0.48 + i * 0.018,
         x: bx - 13,
         y: by + 2.5,
         vx: rnd(-48, -14),
@@ -1450,8 +1465,8 @@ export function playJapanEffect(id: CheckboxEffectId, ctx: EffectContext): void 
     addP({
       life: 1.32,
       draw(c, _p, t) {
-        const env = t < 0.12 ? t / 0.12 : t < 0.78 ? 1 : Math.max(0, (1 - t) / 0.22);
-        const reach = Math.min(1, t / 0.55);
+        const env = smoothStep(t, 0.12) * smoothStep(1 - t, 0.22);
+        const reach = 1 - (1 - Math.min(1, t / 0.64)) ** 1.35;
         const ease = 1 - Math.pow(1 - reach, 2.0);
 
         c.save();
@@ -1471,7 +1486,7 @@ export function playJapanEffect(id: CheckboxEffectId, ctx: EffectContext): void 
         c.stroke();
 
         // Soft glowing warm ember pulse at the incense tip
-        const emberPulse = 0.78 + 0.22 * Math.sin(t * 14);
+        const emberPulse = 0.74 + 0.26 * Math.sin(t * 10);
         const eg = c.createRadialGradient(tipX, tipY, 0.2, tipX, tipY, 4.2 * emberPulse);
         eg.addColorStop(0, '#fef08a');
         eg.addColorStop(0.45, '#f97316');
@@ -1506,8 +1521,8 @@ export function playJapanEffect(id: CheckboxEffectId, ctx: EffectContext): void 
     // Subtle warm meditative incense motes rising peacefully along the drift path
     for (let i = 0; i < 6; i++) {
       addP({
-        life: rnd(0.8, 1.15),
-        delay: 0.1 + i * 0.09,
+        life: rnd(0.77, 0.98),
+        delay: 0.1 + i * 0.07,
         x: tipX - rnd(4, Math.min(driftLen * 0.75, 95)),
         y: tipY + rnd(-4, 2),
         ph: rnd(0, Math.PI * 2),
@@ -1530,6 +1545,8 @@ export function playJapanEffect(id: CheckboxEffectId, ctx: EffectContext): void 
     const bowlX = x + span + 2;
     const waveSpan = Math.max(16, bowlX - 10 - (x + textStart * 0.5));
     let struck = false;
+    fx.shine('gold', 0.13, bowlX - 9, y - 4, 3.7, 0.24);
+    fx.arc('gold', 0.21, 0.78, bowlX, y, 14, 11, -1.6, 4.38);
     addP({
       life: 1.28,
       draw(c, _p, t) {
@@ -1537,7 +1554,7 @@ export function playJapanEffect(id: CheckboxEffectId, ctx: EffectContext): void 
           struck = true;
           recoilCheckbox(opts.boxEl);
         }
-        const env = t < 0.1 ? t / 0.1 : t < 0.8 ? 1 : Math.max(0, (1 - t) / 0.2);
+        const env = smoothStep(t, 0.1) * smoothStep(1 - t, 0.2);
         const vib = t >= 0.18 ? Math.sin((t - 0.18) * 48) * Math.exp(-(t - 0.18) * 3.5) * 0.85 : 0;
         const bx = bowlX + vib;
         const by = y + 0.2;
@@ -1654,7 +1671,7 @@ export function playJapanEffect(id: CheckboxEffectId, ctx: EffectContext): void 
       draw(c, _p, t) {
         const pop = Math.min(1, t / 0.18);
         const ease = 1 - Math.pow(1 - pop, 2.4);
-        const alpha = t < 0.8 ? 1 : Math.max(0, (1 - t) / 0.2);
+        const alpha = smoothStep(1 - t, 0.2);
 
         c.save();
         c.globalAlpha = alpha;
@@ -1733,9 +1750,9 @@ export function playJapanEffect(id: CheckboxEffectId, ctx: EffectContext): void 
         delay: 0.08 + i * 0.075,
         ph: rnd(0, Math.PI * 2),
         draw(c, p, t) {
-          const alpha = t < 0.16 ? t / 0.16 : t < 0.74 ? 1 : Math.max(0, (1 - t) / 0.26);
-          const sway = Math.sin(t * 7 + p.ph!) * 0.14;
-          const cy = ly0 - t * 20;
+          const alpha = smoothStep(t, 0.16) * smoothStep(1 - t, 0.26);
+          const sway = Math.sin(t * 7 + p.ph! - 0.54) * 0.18 * (1 - t * 0.58);
+          const cy = ly0 - t ** 1.38 * 22;
           const cx = lx + Math.sin(t * 5 + p.ph!) * 4;
 
           c.save();
@@ -1834,10 +1851,10 @@ export function playJapanEffect(id: CheckboxEffectId, ctx: EffectContext): void 
           crested = true;
           shakeElement(opts.rowEl);
         }
-        const rise = Math.min(1, t / 0.34);
+        const rise = smoothStep(t, 0.34);
         const riseEase = 1 - Math.pow(1 - rise, 2.3);
-        const roll = Math.min(1, t / 0.82);
-        const alpha = t < 0.8 ? 1 : Math.max(0, (1 - t) / 0.2);
+        const roll = smoothStep(t, 0.82);
+        const alpha = smoothStep(1 - t, 0.2);
         const baseY = y + 9.5;
         const startX = x + Math.max(textStart * 0.75, 8);
         const sceneW = Math.max(54, Math.min(span - 4, 155));
@@ -1956,7 +1973,7 @@ export function playJapanEffect(id: CheckboxEffectId, ctx: EffectContext): void 
 
         // 4. Sweeping organic layered foreground swells rolling across the task line (no boxy bar!)
         const fgShift = roll * 10;
-        const drawSwell = (ox: number, w: number, h: number, fill: string, foamTop: boolean) => {
+        const drawSwell = (ox: number, w: number, h: number, fill: string) => {
           c.save();
           c.fillStyle = fill;
           c.strokeStyle = '#132a44';
@@ -1968,20 +1985,18 @@ export function playJapanEffect(id: CheckboxEffectId, ctx: EffectContext): void 
           c.closePath();
           c.fill();
           c.stroke();
-          if (foamTop) {
-            c.strokeStyle = '#f5efe0';
-            c.lineWidth = 1.45;
-            c.lineCap = 'round';
-            c.beginPath();
-            c.moveTo(ox + w * 0.14, baseY - h * 0.45);
-            c.quadraticCurveTo(ox + w * 0.48, baseY - h * 1.02, ox + w * 0.86, baseY - h * 0.42);
-            c.stroke();
-          }
+          c.strokeStyle = '#f5efe0';
+          c.lineWidth = 1.45;
+          c.lineCap = 'round';
+          c.beginPath();
+          c.moveTo(ox + w * 0.14, baseY - h * 0.45);
+          c.quadraticCurveTo(ox + w * 0.48, baseY - h * 1.02, ox + w * 0.86, baseY - h * 0.42);
+          c.stroke();
           c.restore();
         };
 
-        drawSwell(startX + 4 + fgShift * 0.4, sceneW * 0.52, 8.8 * riseEase, '#16324f', true);
-        drawSwell(startX + sceneW * 0.36 + fgShift * 0.55, sceneW * 0.56, 6.8 * riseEase, '#2b5d83', true);
+        drawSwell(startX + 4 + fgShift * 0.4, sceneW * 0.52, 8.8 * riseEase, '#16324f');
+        drawSwell(startX + sceneW * 0.36 + fgShift * 0.55, sceneW * 0.56, 6.8 * riseEase, '#2b5d83');
         drawFoamCluster(c, startX + sceneW * 0.32 + fgShift * 0.4, baseY - 8.4 * riseEase, 0.2, 2.7 * riseEase);
 
         c.restore();
@@ -2040,10 +2055,11 @@ export function playJapanEffect(id: CheckboxEffectId, ctx: EffectContext): void 
           const runU = Math.min(1, t / 0.72);
           const ease = 1 - Math.pow(1 - runU, 1.85);
           const sx = x + ease * targetX;
-          const hop = runU < 1 ? Math.abs(Math.sin(t * 28 + ph)) * 3.8 : 0;
+          const moving = 1 - smoothStep(runU - 0.71, 0.29);
+          const hop = Math.abs(Math.sin(t * 28 + ph)) * 3.8 * moving;
           const sy = laneY - hop;
           const pop = t < 0.14 ? t / 0.14 : 1;
-          const alpha = t < 0.8 ? 1 : Math.max(0, (1 - t) / 0.2);
+          const alpha = smoothStep(1 - t, 0.2);
 
           c.save();
           c.globalAlpha = alpha;
@@ -2051,7 +2067,7 @@ export function playJapanEffect(id: CheckboxEffectId, ctx: EffectContext): void 
           c.scale(pop, pop);
 
           // Tiny scurrying stick legs + lifted arms holding the konpeito candy!
-          const kick = runU < 1 ? Math.sin(t * 32 + ph) * 2.5 : 0;
+          const kick = Math.sin(t * 32 + ph) * 2.5 * moving;
           c.strokeStyle = '#18181b';
           c.lineWidth = 1.05;
           c.lineCap = 'round';
@@ -2171,13 +2187,12 @@ export function playJapanEffect(id: CheckboxEffectId, ctx: EffectContext): void 
         life: 1.12,
         delay: i * 0.08,
         draw(c, _p, t) {
-          const rise = Math.min(1, t / 0.2);
-          const alpha = t < 0.78 ? rise : Math.max(0, (1 - t) / 0.22);
+          const rise = smoothStep(t, 0.2);
+          const alpha = rise * smoothStep(1 - t, 0.22);
           // Iconic eerie Princess Mononoke head-tilt & rapid clicking rattle!
-          const rattling = t > rattleStart && t < rattleStart + 0.36;
-          const headTilt = rattling
-            ? Math.sin((t - rattleStart) * 58) * 0.42
-            : Math.sin(t * 4 + i * 2) * 0.18;
+          const rattle = Math.max(0, Math.min(1, (t - rattleStart) / 0.36));
+          const headTilt = Math.sin(t * 4 + i * 2) * 0.18
+            + Math.sin(rattle * Math.PI * 6) * Math.sin(rattle * Math.PI) * 0.42;
 
           c.save();
           c.globalAlpha = alpha;
@@ -2229,7 +2244,8 @@ export function playJapanEffect(id: CheckboxEffectId, ctx: EffectContext): void 
           c.fill();
 
           // Subtle clicking rattle motion arcs beside the head while rattling!
-          if (rattling) {
+          if (rattle > 0 && rattle < 1) {
+            c.globalAlpha = alpha * Math.sin(rattle * Math.PI);
             c.strokeStyle = light ? '#059669' : '#6ee7b7';
             c.lineWidth = 0.85;
             c.beginPath();
@@ -2276,13 +2292,14 @@ export function playJapanEffect(id: CheckboxEffectId, ctx: EffectContext): void 
     recoilCheckbox(opts.boxEl);
     const span = Math.max(24, Math.min(rowWidth - 26, 240));
 
+    fx.sweep('gold', 0.19, 0.5, [x, y + 5], [x + span * 0.4, y + 13], [x + span * 0.85, y + 5]);
     addP({
       life: 1.12,
       draw(c, _p, t) {
         const u = Math.min(1, t / 0.88);
-        const alpha = t < 0.1 ? t / 0.1 : t < 0.82 ? 1 : Math.max(0, (1 - t) / 0.18);
+        const alpha = smoothStep(t, 0.1) * smoothStep(1 - t, 0.18);
         const cx = x + 10 + u * span;
-        const bound = Math.abs(Math.sin(t * 18)) * 4.2;
+        const bound = Math.abs(Math.sin(t * 18)) * 4.2 * (1 - smoothStep(t - 0.62, 0.24));
         const cy = y - 2 - bound;
 
         c.save();
@@ -2480,7 +2497,7 @@ export function playJapanEffect(id: CheckboxEffectId, ctx: EffectContext): void 
 
     // 16 crisp white folded katashiro paper figures streaming in an airy spiraling ribbon flock!
     for (let i = 0; i < 16; i++) {
-      const ph = i * 0.95;
+      const ph = i * 0.38;
       const laneAmp = 6 + (i % 4) * 3.4;
       const laneY = ((i % 3) - 1) * 4.5;
       addP({
@@ -2488,11 +2505,11 @@ export function playJapanEffect(id: CheckboxEffectId, ctx: EffectContext): void 
         delay: i * 0.045,
         draw(c, _p, t) {
           const u = Math.min(1, t / 0.88);
-          const alpha = t < 0.12 ? t / 0.12 : t < 0.78 ? 0.96 : Math.max(0, (1 - t) / 0.22);
+          const alpha = smoothStep(t, 0.12) * smoothStep(1 - t, 0.22) * 0.96;
           const px = x + u * span + Math.cos(u * 9 + ph) * 5;
           const py = y + laneY + Math.sin(u * Math.PI * 3.0 + ph) * laneAmp - u * 3.5;
           const flap = Math.sin(t * 22 + ph);
-          const ang = Math.atan2(Math.cos(u * Math.PI * 3.2 + ph) * 0.45, 1) + flap * 0.18;
+          const ang = Math.atan2(Math.cos(u * Math.PI * 3 + ph) * laneAmp * 3 * Math.PI, span) * 0.65 + flap * 0.14;
 
           c.save();
           c.globalAlpha = alpha;
@@ -2538,6 +2555,8 @@ export function playJapanEffect(id: CheckboxEffectId, ctx: EffectContext): void 
 
   // 14. Ninja smoke bomb (Kawarimi no Jutsu!): checkbox puffs invisible in billowing manga smoke leaving a wooden substitution log + glinting kunai zipping across the text!
   if (id === 'ninjaSmoke') {
+    fx.ripple('graphite', 0.03, 0.41, x, y + 5, 19, 5);
+    fx.ripple('graphite', 0.75, 0.38, x, y + 5, 24, 6);
     smokeSwapCheckbox(opts.boxEl);
     shakeElement(opts.rowEl);
     const span = Math.max(24, Math.min(rowWidth - 14, 240));
@@ -2631,7 +2650,7 @@ export function playJapanEffect(id: CheckboxEffectId, ctx: EffectContext): void 
           },
           draw(c, p, t) {
             const rad = Math.max(0.5, p.r0! * (0.55 + t * 0.9));
-            c.globalAlpha = (1 - t) * 0.92;
+            c.globalAlpha = smoothStep(t, 0.12) * ((1 - t) * 0.92);
             c.fillStyle = i % 2 === 0 ? '#ffffff' : '#e2e8f0';
             c.strokeStyle = light ? '#64748b' : '#94a3b8';
             c.lineWidth = 0.8;
@@ -2654,7 +2673,7 @@ export function playJapanEffect(id: CheckboxEffectId, ctx: EffectContext): void 
           const u = Math.min(1, t / 0.55);
           const ease = 1 - Math.pow(1 - u, 2.2);
           const kx = x + 8 + ease * span;
-          const alpha = t < 0.76 ? 1 : Math.max(0, (1 - t) / 0.24);
+          const alpha = smoothStep(1 - t, 0.24);
 
           c.save();
           c.globalAlpha = alpha;
@@ -2826,7 +2845,7 @@ export function playJapanEffect(id: CheckboxEffectId, ctx: EffectContext): void 
       draw(c, _p, t) {
         const dashU = Math.min(1, t / 0.56);
         const ease = 1 - Math.pow(1 - dashU, 2.2);
-        const alpha = t < 0.78 ? 1 : Math.max(0, (1 - t) / 0.22);
+        const alpha = smoothStep(t, 0.1) * (1 - smoothStep(t - 0.78, 0.22));
 
         c.save();
         c.globalAlpha = alpha;
@@ -2841,7 +2860,7 @@ export function playJapanEffect(id: CheckboxEffectId, ctx: EffectContext): void 
           c.strokeStyle = sg;
           c.lineWidth = s % 2 === 0 ? 1.1 : 0.7;
           c.beginPath();
-          c.moveTo(x + 4, sy);
+          c.moveTo(x + 4 + smoothStep(t - 0.46, 0.47) * (4 + span), sy);
           c.lineTo(x + 8 + ease * span, sy);
           c.stroke();
         }
@@ -2851,8 +2870,9 @@ export function playJapanEffect(id: CheckboxEffectId, ctx: EffectContext): void 
         for (let i = 0; i < clones; i++) {
           const cf = i / clones;
           if (ease >= cf) {
-            const age = Math.min(1, (t - cf * 0.42) / 0.62);
-            const cloneAlpha = Math.max(0, (1 - age * 0.78) * 0.55) * alpha;
+            const arrival = 0.56 * (1 - (1 - cf) ** (1 / 2.2));
+            const age = t - arrival;
+            const cloneAlpha = smoothStep(age, 0.068) * (1 - smoothStep(age, 0.56)) * 0.56 * alpha;
             c.save();
             c.globalAlpha = cloneAlpha;
             drawShinobi(

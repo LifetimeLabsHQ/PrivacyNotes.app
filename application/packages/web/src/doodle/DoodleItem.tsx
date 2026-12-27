@@ -13,7 +13,7 @@ import { KEY_OS } from '../shortcutMatch';
 import { BOARD_HEIGHT_DEFAULT, parseDoodle, serializeDoodle, type DoodleData } from './doodleFormat';
 import { DEFAULT_STYLE, type DoodleStroke, type DoodleStyle } from './doodleStyle';
 import { setDoodlePen, useDoodle } from './doodleStore';
-import { DoodleBoard, DoodlePenPanel, DoodleTools, fitDoodleView, type DoodleEdit, type DoodleViewBox } from './DoodleBoard';
+import { DoodleBoard, DoodleTools, useDoodleSurface, type DoodleEdit } from './DoodleBoard';
 
 const SAVE_DEBOUNCE_MS = 500;
 const MAX_UNDO_STEPS = 50;
@@ -303,15 +303,7 @@ export function DoodleItem({
 }
 
 function DoodleSurface({ edit, showSidePanel }: { edit: DoodleEdit; showSidePanel: boolean }) {
-  const { t } = useTranslation('editor');
-  const areaRef = useRef<HTMLDivElement>(null);
-  const [view, setView] = useState<DoodleViewBox | null>(null);
-  const fit = useCallback(() => {
-    const r = areaRef.current?.getBoundingClientRect();
-    if (!r) return;
-    const next = fitDoodleView(r, edit.height);
-    if (next) setView(next);
-  }, [edit.height]);
+  const { areaRef, fit, surface } = useDoodleSurface(edit, showSidePanel, 'min-h-[12rem] bg-surface-0');
 
   useEffect(() => {
     fit();
@@ -328,21 +320,9 @@ function DoodleSurface({ edit, showSidePanel }: { edit: DoodleEdit; showSidePane
       ro.disconnect();
       el.removeEventListener('gesturestart', blockGesture);
     };
-  }, [fit]);
+  }, [areaRef, fit]);
 
-  return (
-    <div className="flex min-h-0 flex-1 flex-col md:flex-row">
-      <div ref={areaRef} className="relative min-h-[12rem] flex-1 overflow-hidden bg-surface-0">
-        {view && <DoodleBoard edit={edit} view={view} drawable={edit.editable} onView={setView} label={t('doodle.title')} />}
-      </div>
-      {showSidePanel && (
-        <div className="max-h-[45%] shrink-0 overflow-y-auto border-t border-divider p-4 md:max-h-none md:w-80 md:border-s md:border-t-0">
-          <h3 className="mb-4 text-body font-semibold text-pn">{t('doodle.settings')}</h3>
-          <DoodlePenPanel edit={edit} />
-        </div>
-      )}
-    </div>
-  );
+  return surface;
 }
 
 function DoodleHotkeysModal({ onClose }: { onClose: () => void }) {

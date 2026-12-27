@@ -1,7 +1,7 @@
 /**
  * A small CBOR encoder (RFC 8949) for what a WebAuthn authenticator writes: integers, byte and text strings and
- * maps, each in its shortest head. Map keys go in the CTAP2 canonical order WebAuthn requires (encoded length,
- * then bytes); RFC 8949 section 4.2.1 sorts by bytes only, and CTAP2 wins where the two differ.
+ * maps, each in its shortest head. Map keys go in the CTAP2 canonical order WebAuthn requires (major type,
+ * then encoded length, then bytes); RFC 8949 section 4.2.1 sorts by bytes only, and CTAP2 wins where they differ.
  */
 
 export type CborKey = number | string;
@@ -31,8 +31,10 @@ function concat(parts: Uint8Array[]): Uint8Array {
   return out;
 }
 
-/** CTAP2 canonical order of two encoded keys: shorter first, then byte by byte. */
+/** CTAP2 Section 6 canonical order of two encoded keys: major type first, then shorter, then byte by byte. */
 function keyOrder(a: Uint8Array, b: Uint8Array): number {
+  const majDiff = ((a[0] ?? 0) >> 5) - ((b[0] ?? 0) >> 5);
+  if (majDiff !== 0) return majDiff;
   if (a.length !== b.length) return a.length - b.length;
   for (let i = 0; i < a.length; i++) {
     if (a[i] !== b[i]) return (a[i] as number) - (b[i] as number);

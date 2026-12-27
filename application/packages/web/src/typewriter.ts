@@ -31,12 +31,6 @@ const TYPE_MS = 30;
 const HOLD_MS = 900;
 
 // ── How a line leaves (every surface) ───────────────────────────
-// Six short exits, none of them a letter-by-letter Backspace (which took a
-// long line one to two seconds), each matched to what its line says (owner,
-// 2026-10-22): select sweep and snap cut, luminous cipher beam that vaporizes
-// behind it, kinetic word pullback, pinch-to-digest hex pill, cross-cut
-// shredder slot, or ink redaction slash and wipe. With reduced motion every
-// line uses select and delete without motion.
 
 type Exit = 'select' | 'encrypt' | 'words' | 'hash' | 'shred' | 'strike';
 /** The fallback when a catalog does not line up with the lists below. */
@@ -222,16 +216,9 @@ export type Typewriter = {
   destroy(): void;
 };
 
-/**
- * Types the pool into `host`, line after line, until destroyed. `running`
- * false holds it before its next step (the loading screen's grace window, a
- * footer out of view). `paused` finishes the line on screen and stops there,
- * with a still caret. `human` swaps the even machine cadence for a person
- * typing (lock screen, owner 2026-10-22; site footer). `once` types every
- * line of the pool one time and stops on the last, with a still caret: a
- * surface that can stay up all night (the lock screen) must not animate all
- * night (issue #643, memory growth on Linux).
- */
+/** Setting running to false holds the next step. Pausing finishes the
+ *  current line and stills the caret. The lock screen uses once to stop
+ *  on the last line because continuous animation grows memory on Linux. */
 export function mountTypewriter(host: HTMLElement, opts: {
   pool: Line[];
   human?: boolean;

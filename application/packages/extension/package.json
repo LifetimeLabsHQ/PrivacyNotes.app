@@ -1,6 +1,6 @@
 {
   "name": "extension",
-  "version": "0.0.1",
+  "version": "1.4.6",
   "private": true,
   "type": "module",
   "scripts": {
@@ -9,30 +9,28 @@
     "build:chrome": "node scripts/gen-locales.mjs && wxt build -b chrome",
     "build:firefox": "node scripts/gen-locales.mjs && wxt build -b firefox --mv3",
     "build:edge": "node scripts/gen-locales.mjs && wxt build -b edge",
-    "zip:firefox": "node scripts/gen-locales.mjs && wxt zip -b firefox --mv3",
-    "check:source-zip": "node scripts/check-source-zip.mjs",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "wxt prepare && tsc --noEmit"
   },
   "dependencies": {
     "@notes/clipper": "workspace:*",
     "@notes/shared": "workspace:*",
     "@phosphor-icons/react": "^2.1.7",
-    "i18next": "^27.2.11",
+    "i18next": "^27.2.16",
     "jsqr": "^1.4.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-i18next": "^18.0.3",
+    "react-i18next": "^18.0.4",
     "tldts": "7.6.4"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "4.3.5",
-    "@types/react": "^19.3.3",
+    "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
-    "postcss": "^8.5.34",
+    "postcss": "^8.5.35",
     "tailwindcss": "^4.3.5",
-    "typescript": "^7.0.2",
-    "vite": "^8.4.1",
+    "typescript": "~7.0.2",
+    "vite": "^8.4.5",
     "wxt": "0.21.5"
   }
 }

@@ -1,0 +1,42 @@
+<main id="main" class="reference feature-page">
+  <header class="mast feature-mast">
+    <div class="wrap mast-in">
+      <div class="mast-text">
+        <h1>{{heading}}</h1>
+        <p class="standfirst">{{t:alpineFeatures.intro}} <span class="js-only">{{hint}}</span></p>
+        <div class="acts"><a class="btn btn-primary btn-small" href="{{demo}}" target="_blank" rel="noopener noreferrer">{{t:alpineTour.demo}} <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a></div>
+      </div>
+      {{overview}}
+    </div>
+  </header>
+  <div class="wrap" data-catalog>
+    {{spotlight}}
+    <div class="feature-filters" hidden>
+      <div class="search">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></svg>
+        <label class="sr" for="feature-search">{{t:alpineFeatures.search}}</label>
+        <input id="feature-search" type="search" placeholder="{{searchAll}}" data-compact="{{t:common:actions.search}}" autocomplete="off" spellcheck="false">
+        <button type="button" class="search-clear" aria-label="{{t:common:actions.clearSearch}}" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+        <kbd>/</kbd>
+      </div>
+      <select aria-label="{{t:alpineFeatures.featureGroup}}"><option value="">{{t:alpineFeatures.allGroups}}</option><option value="@examples">{{t:alpineTour.label}}</option>{{options}}</select>
+      <div class="switch" role="group" aria-label="{{t:alpineFeatures.filter}}">
+        <button type="button" data-tier="" aria-pressed="true" aria-label="{{t:alpineFeatures.allPlans}}">{{t:shell:filesList.filterAll}}</button>
+        <button type="button" data-tier="Free" aria-pressed="false">{{t:shell:filesList.free}}</button>
+        <button type="button" data-tier="Pro" aria-pressed="false">{{t:billing:checkout.stepPro}}</button>
+      </div>
+      <div class="threat-bar" role="group" aria-label="{{t:alpineFeatures.threatFilter}}">
+        <span class="threat-label">{{t:alpineFeatures.threatLabel}}</span>
+        <div class="threat-chips">{{threats}}</div>
+      </div>
+      <div class="filter-status" hidden>
+        <output aria-live="polite" data-results="{{results}}"></output><button type="button" class="plain">{{t:common:palette.commands.clearFilters}}</button>
+      </div>
+    </div>
+    <div class="feature-browser" id="feature-catalog">
+      <div class="feature-groups">{{groups}}</div>
+      <div class="feature-desk"></div>
+    </div>
+    <div class="feature-empty" hidden><h2>{{t:alpineFeatures.noResults}}</h2><p>{{t:alpineFeatures.retry}}</p></div>
+  </div>
+</main>

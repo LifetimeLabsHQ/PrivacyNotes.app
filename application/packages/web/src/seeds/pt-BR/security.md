@@ -29,7 +29,7 @@ Todas as opções mantêm suas notas criptografadas no seu dispositivo. Elas dif
 
 As duas de baixo são de zero conhecimento: não existe nenhuma chave das suas notas no nosso servidor, então uma ordem judicial não consegue abri-las. A primeira troca isso por comodidade: sua frase fica no nosso servidor sob uma chave nossa, então um dispositivo novo não precisa de nada além da sua conta. Se o nosso servidor fosse invadido algum dia, essa chave poderia ficar exposta.
 
-Entrou com Google, Apple ou GitHub? Você pode alternar entre as duas primeiras depois, em **Configurações > Conta > Custódia da chave**. Com uma conta só de frase, a frase fica sempre com você.
+Entrou com Google, Apple ou GitHub? Você pode alternar entre as duas primeiras depois, em **Configurações > Conta e sincronização > Custódia da chave**. Com uma conta só de frase, a frase fica sempre com você.
 
 > [!warning] Tenha sua própria cópia da frase
 > Sua frase abre suas notas. Na autocustódia, ninguém consegue recuperar uma frase perdida. <span style="color: #e03131">Escreva no papel hoje.</span>

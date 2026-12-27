@@ -131,6 +131,7 @@ export function FindBar({ editor, focusTick, initialQuery, initialExactTag = fal
     <div className="pointer-events-auto mt-1 me-2 flex items-center gap-0.5 rounded-lg border border-divider bg-surface-1 shadow-lg px-1.5 py-1">
       <MagnifyingGlass className="text-pn-muted shrink-0 ms-0.5 me-0.5" />
       <input
+        dir="auto"
         ref={inputRef}
         type="text"
         value={query}

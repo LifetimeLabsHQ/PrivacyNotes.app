@@ -20,6 +20,6 @@ Am Ende an der Shibuya-Kreuzung, nach Einbruch der Dunkelheit. Hunderte Leute ge
 > [!success]+ Was ich mitnehme
 > Achteinhalb Stunden Schlaf und ein Schlafwert von **91**. Das ist zu Hause seit Monaten nicht passiert.
 
-Der Flug geht um zehn heute Abend. ~~Ich graue mich davor~~ Ich überlege schon, wann ich wiederkomme.
+Der Flug geht um zehn heute Abend. ~~Mir graut davor~~ Ich überlege schon, wann ich wiederkomme.
 
 Angefangen hat das Wochenende hier: [[Freitag: gelandet]].

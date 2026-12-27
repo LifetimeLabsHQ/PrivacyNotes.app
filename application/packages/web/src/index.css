@@ -7,6 +7,7 @@
 @import './styles/editor-prose.css';
 @import './styles/editor-lists.css';
 @import './styles/editor-features.css';
+@import './styles/inline-badge.css';
 @import './styles/editor-callouts-kanban.css';
 @import './styles/editor-columns.css';
 @import './styles/editor-images.css';

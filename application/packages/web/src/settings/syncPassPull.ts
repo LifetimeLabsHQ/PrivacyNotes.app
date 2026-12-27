@@ -3,7 +3,7 @@
 import { isMfaRefusal, MfaRequiredError } from '../mfaStep';
 import { encryptJson, bytesToBase64 } from '@notes/shared';
 import { logAuthEvent } from '../authDiag';
-import { recordSyncFault } from '../syncFaults';
+import { isServerWriteBlocked } from '../syncPause';
 import { folderTreesEqual } from '../folders';
 import { itemStylesEqual } from '../itemStyles';
 import { deviceLabelsEqual } from '../deviceLabels';
@@ -11,6 +11,7 @@ import { extensionKeysEqual } from '../extensionKeys';
 import { customThemesEqual } from '../customThemes';
 import { customIconsEqual } from '../customIcons';
 import { graphViewsEqual } from '../graphViews';
+import { smartViewsEqual } from '../smartViews';
 import { calendarFeedsEqual } from '../calendarFeeds';
 import { formatBarSettingsEqual } from '../formatBar';
 import { dashboardSettingsEqual } from '../dashboard/dashboardLayout';
@@ -24,7 +25,7 @@ import { type LocalCache, epochField } from './cacheShape';
 import { hydrate, keptNewerScalar, markedLists, templatesOf, hydrateOver, olderStamp, PIN_GROUP_KEY } from './hydrate';
 import { mergeMarkedLists, unbasedAfterPull, unheldAfterPull, fingerprint, pinGroupOf, syncedKeysOf, pickWrap, mergeMedications, mergeTrackerSettings, mergeAtEverySyncPoint } from './merge';
 import { type RemoteRow, onSameEpoch, onRowRead, type SettingsObjectRef, hasSettingsObjectMark, parseSettingsObjectRef, openSettingsObjectAt, revOfRaw, combineSplitRaw, syncedRowRevOf, syncedObjRevOf, isDirtyRow, openSettingsRowAt, SettingsRollbackError } from './splitStorage';
-import { readLocal, savedSince, rowEpochUnknown, ptrEpochUnknown } from './cache';
+import { settingsState, readLocal, savedSince, rowEpochUnknown, ptrEpochUnknown } from './cache';
 import { resolveServerSplitRow } from './splitSyncPass';
 import { keepDeviceSettings, type SyncPassCtx, type SyncPassState } from './syncPassShared';
 
@@ -49,7 +50,7 @@ export async function pullSettingsPhase(ctx: SyncPassCtx, local: LocalCache): Pr
   // must not carry its scalars either (see the push below).
   let pushIsRepair = false;
 
-  if (pullErr) recordSyncFault({ step: 'settings', status: pullStatus, code: pullErr.code || undefined });
+  if (pullErr) splitCtx.reportFault({ step: 'settings', status: pullStatus, code: pullErr.code || undefined });
   if (isMfaRefusal(pullErr)) throw new MfaRequiredError();
   if (pullErr) {
     console.error('[settings] pull failed:', pullErr);
@@ -114,21 +115,19 @@ export async function pullSettingsPhase(ctx: SyncPassCtx, local: LocalCache): Pr
           } else {
             decryptFailed = true;
             console.error('[settings] decrypt failed:', err);
-            recordSyncFault({ step: 'settings', code: 'decrypt' });
+            splitCtx.reportFault({ step: 'settings', code: 'decrypt' });
           }
         }
       }
     } else {
-      // Remote wins iff it is strictly newer than our local copy AND we have no
-      // pending local edit (never clobber dirty local edits). A cache that does
-      // not know the account's wrap is not as fresh as the row whatever its
-      // stamp says: adopting the row puts the wrap back into memory for this
-      // tab. In storage mode a clean cache also opens the row, so a pointer
-      // change always pulls s/<ptr.nonce>.
-      const stampOrWrapDiff = Date.parse(row.updated_at) !== Date.parse(local.updatedAt) || local.wrapWithheld;
+      // Another device can write a different policy at the same millisecond.
+      // Only a locally accepted nonce lets this pass reuse that timestamp.
+      const accepted = settingsState.lastSyncedSettings;
+      const needsRead = Date.parse(row.updated_at) !== Date.parse(local.updatedAt) || local.wrapWithheld ||
+        accepted?.pubkey !== pubkey || accepted.nonce !== row.nonce || accepted.trashDays !== local.settings.autoDeleteTrashDays;
       const shouldInspect =
         !local.dirty &&
-        (stampOrWrapDiff ||
+        (needsRead ||
           ((notesAt.where === 'storage')) ||
           ((notesAt.where === 'server') && local.settingsObjNonce !== undefined));
       if (shouldInspect) {
@@ -139,7 +138,7 @@ export async function pullSettingsPhase(ctx: SyncPassCtx, local: LocalCache): Pr
             throw new Error('settings row: malformed settings object pointer');
           }
           const remoteWins =
-            stampOrWrapDiff ||
+            needsRead ||
             ((ptr !== null) && (local.settingsObjNonce !== ptr.nonce || notesAt.where === 'server'));
           if (remoteWins) {
             let remoteRaw: unknown = rawRowOnly;
@@ -171,6 +170,10 @@ export async function pullSettingsPhase(ctx: SyncPassCtx, local: LocalCache): Pr
                   Math.max(Date.now(), Number.isFinite(prevUpdatedMs) ? prevUpdatedMs + 1 : 0),
                 ).toISOString();
                 const healEnc = encryptJson(healed.combinedRaw, passKey);
+                if (isServerWriteBlocked()) {
+                  if (report) report.readServer = false;
+                  return { kind: 'return', settings: local.settings };
+                }
                 const { data: healedRows, error: healErr, status: healStatus } = await onSameEpoch(
                   onRowRead(
                     supabase
@@ -186,7 +189,7 @@ export async function pullSettingsPhase(ctx: SyncPassCtx, local: LocalCache): Pr
                   ),
                   row,
                 ).select('user_pubkey');
-                if (healErr) recordSyncFault({ step: 'settings', status: healStatus, code: healErr.code || undefined });
+                if (healErr) splitCtx.reportFault({ step: 'settings', status: healStatus, code: healErr.code || undefined });
                 if (isMfaRefusal(healErr)) throw new MfaRequiredError();
                 if (isPhraseReplacedRefusal(healErr)) throw phraseReplacedStop('write');
                 if (healErr || !healedRows || healedRows.length === 0) {
@@ -206,12 +209,12 @@ export async function pullSettingsPhase(ctx: SyncPassCtx, local: LocalCache): Pr
                 try {
                   objBytes = await notesAt.objects.get(objTarget);
                 } catch {
-                  recordSyncFault({ step: 'settings', code: 'storage' });
+                  splitCtx.reportFault({ step: 'settings', code: 'storage' });
                   if (report) report.readServer = false;
                   return { kind: 'return', settings: local.settings };
                 }
                 if (objBytes === null) {
-                  recordSyncFault({ step: 'settings', code: 'storage-missing' });
+                  splitCtx.reportFault({ step: 'settings', code: 'storage-missing' });
                   if (report) report.readServer = false;
                   return { kind: 'return', settings: local.settings };
                 }
@@ -271,6 +274,10 @@ export async function pullSettingsPhase(ctx: SyncPassCtx, local: LocalCache): Pr
               local.settings.firstSeenAt,
               remoteSettings.firstSeenAt
             );
+            remoteSettings.launchFirstSeenAt = olderStamp(
+              local.settings.launchFirstSeenAt,
+              remoteSettings.launchFirstSeenAt
+            );
             if (local.settings.ratingDone) remoteSettings.ratingDone = true;
             if (local.settings.importPromptDismissed) remoteSettings.importPromptDismissed = true;
             if (local.settings.clipperHintDismissed) remoteSettings.clipperHintDismissed = true;
@@ -288,11 +295,13 @@ export async function pullSettingsPhase(ctx: SyncPassCtx, local: LocalCache): Pr
               !customIconsEqual(pulled.customIcons, remoteSettings.customIcons) ||
               !customIconsEqual(pulled.themeIcons, remoteSettings.themeIcons) ||
               !graphViewsEqual(pulled.graphViews, remoteSettings.graphViews) ||
+              !smartViewsEqual(pulled.smartViews, remoteSettings.smartViews) ||
               !calendarFeedsEqual(pulled.calendarFeeds, remoteSettings.calendarFeeds) ||
               !formatBarSettingsEqual(pulled.formatBar, remoteSettings.formatBar) ||
               !dashboardSettingsEqual(pulled.dashboard, remoteSettings.dashboard) ||
               !pinnedTabsEqual(pulled.pinnedTabs, remoteSettings.pinnedTabs) ||
               !defaultTemplatesEqual(pulled.defaultTemplates, remoteSettings.defaultTemplates) ||
+              JSON.stringify(pulled.writingDays) !== JSON.stringify(remoteSettings.writingDays) ||
               JSON.stringify(pulled.factors) !== JSON.stringify(remoteSettings.factors) ||
               JSON.stringify(pulled.customHabits) !== JSON.stringify(remoteSettings.customHabits);
             Object.assign(remoteSettings, pulled);
@@ -351,7 +360,7 @@ export async function pullSettingsPhase(ctx: SyncPassCtx, local: LocalCache): Pr
           } else {
             decryptFailed = true;
             console.error('[settings] decrypt failed:', err);
-            recordSyncFault({ step: 'settings', code: 'decrypt' });
+            splitCtx.reportFault({ step: 'settings', code: 'decrypt' });
           }
         }
       }

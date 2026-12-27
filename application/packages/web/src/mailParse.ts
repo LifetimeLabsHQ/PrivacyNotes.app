@@ -152,13 +152,18 @@ function withoutBlocks(html: string, names: string[]): string {
   let out = html;
   for (const name of names) {
     let lower = out.toLowerCase();
-    let start = lower.indexOf(`<${name}`);
+    const findTag = (tag: string, from: number) => {
+      let at = lower.indexOf(tag, from);
+      while (at !== -1 && !/[\s/>]/.test(lower[at + tag.length] ?? '')) at = lower.indexOf(tag, at + tag.length);
+      return at;
+    };
+    let start = findTag(`<${name}`, 0);
     while (start !== -1) {
-      const close = lower.indexOf(`</${name}`, start);
+      const close = findTag(`</${name}`, start);
       const end = close === -1 ? out.length : (lower.indexOf('>', close) + 1 || out.length);
       out = out.slice(0, start) + out.slice(end);
       lower = out.toLowerCase();
-      start = lower.indexOf(`<${name}`, start);
+      start = findTag(`<${name}`, start);
     }
   }
   return out;
@@ -177,10 +182,8 @@ function withoutTags(html: string): string {
   return out;
 }
 
-/** HTML as text, through an inert document: scripts do not run and images do
- *  not load in a document made by DOMParser. */
 function htmlToText(html: string): string {
-  if (typeof DOMParser === 'undefined') {
+  if (typeof document === 'undefined') {
     // Blocks and tags are cut by index, never by a removing regex: a regex
     // strip can join the pieces of a split tag (`<scr<b>ipt>`) into a new one
     // (CodeQL js/incomplete-multi-character-sanitization). Plain text out.
@@ -191,7 +194,10 @@ function htmlToText(html: string): string {
         .replace(/<\/(p|div|li|tr|table|blockquote|h\d)>/gi, '\n'),
     );
   }
-  const doc = new DOMParser().parseFromString(html, 'text/html');
+  // Template contents stay inert even for tracking pixels. Only text leaves the fragment.
+  const template = document.createElement('template');
+  template.innerHTML = html;
+  const doc = template.content;
   doc.querySelectorAll('script, style, head, title').forEach((el) => el.remove());
   doc.querySelectorAll('br').forEach((el) => el.replaceWith('\n'));
   // Separate adjacent table cells so columns and numbers never run together (SE-46).
@@ -205,7 +211,7 @@ function htmlToText(html: string): string {
     el.prepend('\n');
     el.append('\n\n');
   });
-  return doc.body?.textContent ?? '';
+  return doc.textContent ?? '';
 }
 
 interface Collected {

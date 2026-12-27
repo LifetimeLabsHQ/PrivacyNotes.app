@@ -19,7 +19,7 @@ import type { ContextMenuItem } from './ContextMenu';
 import { SelectionCountStrip } from './SelectionCountStrip';
 import { HoverLabel } from './HoverLabel';
 import { ItemRow, ItemTile, type ListItem } from './listItem';
-import { ItemList, useContextTarget, useItemList, type PillarListProps } from './itemList';
+import { ItemList, suppressShiftTextSelection, useContextTarget, useItemList, type PillarListProps } from './itemList';
 import { ImportPromptEntry, importPromptFor, type ImportOffer } from './ImportPrompt';
 import { normalizeUrl, linkDomain, linkDedupeKey, duplicateBookmarkId } from './linkBody';
 import { queryMatchesFields } from './textMatch';
@@ -78,10 +78,10 @@ interface BookmarksListProps extends PillarListProps {
   /** The view's lock predicate: a gated bookmark's row keeps its name and
    *  draws no address and no favicon. */
   isNoteLocked: (n: LocalNote) => boolean;
-  /** Every saved bookmark URL in the ACCOUNT (buildLinkKeyMap), not just the
-   *  rows above: the quick-add guard and the derived-row dedupe both have to
-   *  see the copy a search or a folder filter is hiding. */
+  /** Quick add warns about copies in any space, even under another folder or tag. */
   bookmarkKeys: Map<string, string>;
+  /** Suggestions use the entire open space, including items outside the current filters. */
+  derivedKeys?: Map<string, string>;
   /** Notes to scan for the derived "links from notes" rows (toggle).
    *  Folder/tag scoped by the owner, exactly like `bookmarks` above: a
    *  derived row that outlives the filter is a row from a note the user
@@ -102,11 +102,13 @@ interface BookmarksListProps extends PillarListProps {
   onOpenNote: (noteId: string) => void;
   /** Enter on the bar: create the bookmark and select it into the
    *  standard editor (title focused), the vault's New Login choreography. */
-  onRequestAdd: (url: string) => void;
+  onRequestAdd: (url: string) => false | void;
   /** Row highlighted while it is the selected note. */
   editingNoteId: string | null;
   /** "Save as bookmark" on a derived row - saved directly, no form. */
   onSaveDerived: (draft: BookmarkDraft) => void;
+  inheritedFolderId?: () => string | null | false;
+  inheritedTags?: () => string[];
   onTrash: (note: LocalNote) => void;
   onRowContextMenu: (note: LocalNote, e: React.MouseEvent) => void;
   onContextMenu?: (e: React.MouseEvent, items: ContextMenuItem[]) => void;
@@ -129,6 +131,7 @@ export function BookmarksList({
   bookmarks,
   isNoteLocked,
   bookmarkKeys,
+  derivedKeys = bookmarkKeys,
   scanNotes,
   listPrefs,
   listPrefsStore,
@@ -152,6 +155,8 @@ export function BookmarksList({
   onRequestAdd,
   editingNoteId,
   onSaveDerived,
+  inheritedFolderId,
+  inheritedTags,
   onTrash,
   onRowContextMenu,
   onContextMenu,
@@ -192,10 +197,6 @@ export function BookmarksList({
   const [urlError, setUrlError] = useState(false);
   const [dupWarn, setDupWarn] = useState(false);
 
-  // Row delete: the attachment pattern - the trash icon arms into a red
-  // "Delete?" pill, a second click within 3s executes.
-
-
   useEffect(() => {
     if (focusSignal > 0) quickInputRef.current?.focus();
   }, [focusSignal]);
@@ -216,8 +217,7 @@ export function BookmarksList({
     }
     setUrlError(false);
     setDupWarn(false);
-    setDraft('');
-    onRequestAdd(url);
+    if (onRequestAdd(url) !== false) setDraft('');
   }
 
   // Derived rows: URLs found inside note bodies (toggle, default off).
@@ -227,17 +227,17 @@ export function BookmarksList({
     const rows: DerivedLink[] = [];
     const seen = new Set<string>();
     for (const n of scanNotes) {
-      if (n.type === 'link' || n.type === 'file' || n.type === 'login' || n.type === 'card' || n.type === 'ssh-key' || n.type === 'identity' || n.type === 'wifi' || n.type === 'persona') continue;
+      if (n.type === 'link' || n.type === 'file' || n.type === 'login' || n.type === 'card' || n.type === 'ssh-key' || n.type === 'identity' || n.type === 'wifi' || n.type === 'persona' || n.type === 'custom') continue;
       if (n.pinProtected === 1) continue; // protected content stays out of a casual list
       for (const l of extractBodyLinks(n.body)) {
         const key = linkDedupeKey(l.url);
-        if (seen.has(key) || bookmarkKeys.has(key)) continue;
+        if (seen.has(key) || derivedKeys.has(key)) continue;
         seen.add(key);
         rows.push({ url: l.url, name: l.name, noteId: n.id, noteType: n.type });
       }
     }
     return rows;
-  }, [listPrefs.showNoteLinks, scanNotes, bookmarkKeys]);
+  }, [listPrefs.showNoteLinks, scanNotes, derivedKeys]);
 
   /* `bookmarks` is NotesView's `displayNotes`: already searched (the shared
      index covers the title, the address and the tags) and already sorted by
@@ -488,7 +488,7 @@ export function BookmarksList({
         />
       )}
 
-      <ItemList list={list} grid={viewMode === 'grid'} pullToSync>
+      <ItemList list={list} grid={viewMode === 'grid'} pullToSync onMouseDown={suppressShiftTextSelection}>
         {empty && !filteredAway ? (
           <li className={viewMode === 'grid' ? 'col-span-full' : ''}>
             <EmptyState
@@ -530,64 +530,35 @@ export function BookmarksList({
               </li>
             )}
             {(() => {
+              const Item = viewMode === 'grid' ? NoteCard : NoteRow;
               const renderBookmark = (n: LocalNote) => (
-              viewMode === 'grid' ? (
-              <NoteCard
-                windowed={bookmarks.length > 100}
-                key={n.id}
-                note={n}
-                isOpen={editingNoteId === n.id && !selectionMode}
-                listPrefs={listPrefs}
-                isNoteLocked={isNoteLocked(n)}
-                onClick={(e) => onRowClick(e, n.id)}
-                onContextMenu={(e) => { setContextTargetId(n.id); onRowContextMenu(n, e); }}
-                isContextTarget={contextTargetId === n.id}
-                onTouchStart={() => onLongPressStart(n.id)}
-                onTouchEnd={onLongPressEnd}
-                onTouchMove={onLongPressEnd}
-                onTouchCancel={onLongPressEnd}
-                selectionMode={selectionMode}
-                itemDrag
-                dragSelection={dragSelection}
-                isMultiSelected={selectedIds.has(n.id)}
-                onToggleSelect={(e) => {
-                  if (e.shiftKey) onRangeSelect(n.id);
-                  else onToggleSelected(n.id);
-                }}
-                showTypeIcons
-                underPinned={grouping.pinnedGroup}
-                sortAwareDate
-                trailing={itemActions(n)}
-              />
-              ) : (
-              <NoteRow
-                windowed={bookmarks.length > 100}
-                key={n.id}
-                note={n}
-                isOpen={editingNoteId === n.id && !selectionMode}
-                listPrefs={listPrefs}
-                isNoteLocked={isNoteLocked(n)}
-                onClick={(e) => onRowClick(e, n.id)}
-                onContextMenu={(e) => { setContextTargetId(n.id); onRowContextMenu(n, e); }}
-                isContextTarget={contextTargetId === n.id}
-                onTouchStart={() => onLongPressStart(n.id)}
-                onTouchEnd={onLongPressEnd}
-                onTouchMove={onLongPressEnd}
-                onTouchCancel={onLongPressEnd}
-                selectionMode={selectionMode}
-                itemDrag
-                dragSelection={dragSelection}
-                isMultiSelected={selectedIds.has(n.id)}
-                onToggleSelect={(e) => {
-                  if (e.shiftKey) onRangeSelect(n.id);
-                  else onToggleSelected(n.id);
-                }}
-                showTypeIcons
-                underPinned={grouping.pinnedGroup}
-                sortAwareDate
-                trailing={itemActions(n)}
-              />
-              )
+                <Item
+                  windowed={bookmarks.length > 100}
+                  key={n.id}
+                  note={n}
+                  isOpen={editingNoteId === n.id && !selectionMode}
+                  listPrefs={listPrefs}
+                  isNoteLocked={isNoteLocked(n)}
+                  onClick={(e) => onRowClick(e, n.id)}
+                  onContextMenu={(e) => { setContextTargetId(n.id); onRowContextMenu(n, e); }}
+                  isContextTarget={contextTargetId === n.id}
+                  onTouchStart={() => onLongPressStart(n.id)}
+                  onTouchEnd={onLongPressEnd}
+                  onTouchMove={onLongPressEnd}
+                  onTouchCancel={onLongPressEnd}
+                  selectionMode={selectionMode}
+                  itemDrag
+                  dragSelection={dragSelection}
+                  isMultiSelected={selectedIds.has(n.id)}
+                  onToggleSelect={(e) => {
+                    if (e.shiftKey) onRangeSelect(n.id);
+                    else onToggleSelected(n.id);
+                  }}
+                  showTypeIcons
+                  underPinned={grouping.pinnedGroup}
+                  sortAwareDate
+                  trailing={itemActions(n)}
+                />
               );
               return grouping.entries
                 ? grouping.entries.slice(0, list.reveal.visible).map((e) =>
@@ -637,7 +608,10 @@ export function BookmarksList({
                 showIcon={listPrefs.showIcon}
                 onOpen={onOpen}
                 onOpenNote={onOpenNote}
-                onSave={onSaveDerived}
+                onSave={(link) => {
+                  const folderId = inheritedFolderId?.() ?? null;
+                  if (folderId !== false) onSaveDerived({ ...link, tags: inheritedTags?.() ?? [], folderId });
+                }}
                 onOpenMenu={onOpenMenu ?? onContextMenu}
                 onContextMenu={onContextMenu}
               />
@@ -661,7 +635,7 @@ function DerivedLinkItem({ link: d, grid, showPreview, showIcon, onOpen, onOpenN
   showIcon: boolean;
   onOpen: (url: string) => void;
   onOpenNote: (noteId: string) => void;
-  onSave: (draft: BookmarkDraft) => void;
+  onSave: (draft: Pick<BookmarkDraft, 'name' | 'url'>) => void;
   onOpenMenu?: (e: React.MouseEvent, items: ContextMenuItem[]) => void;
   onContextMenu?: (e: React.MouseEvent, items: ContextMenuItem[]) => void;
 }) {
@@ -681,7 +655,7 @@ function DerivedLinkItem({ link: d, grid, showPreview, showIcon, onOpen, onOpenN
   const position = grid ? 'above-start' : 'start';
   const button = 'shrink-0 w-7 h-7 rounded-md border border-divider bg-surface-1 inline-flex items-center justify-center transition hover:border-accent';
   const { Icon: SourceGlyph, color: sourceColor } = typeGlyph(d.noteType);
-  const saveDraft = () => onSave({ url: normalizeUrl(d.url) ?? d.url, name: d.name, tags: [], folderId: null });
+  const saveDraft = () => onSave({ url: normalizeUrl(d.url) ?? d.url, name: d.name });
   const menuItems = (): ContextMenuItem[] => [
     {
       label: t('shell:contacts.open'),

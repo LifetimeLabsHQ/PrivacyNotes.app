@@ -1,3 +1,4 @@
+import badgeCss from '../styles/inline-badge.css?inline';
 import { lineHeightCss, paragraphGapCss, readCheckedTaskStyle, readNestedNumbers } from '../theme';
 import { pageNumbersPrintCss, type PageNumbersSetting } from '../pageNumbers';
 
@@ -14,7 +15,8 @@ export function noteDocumentCss({ bodyFontCss, pageBg, isTinted, customFontOverr
   customFontOverrides: string;
   pageNumbers: PageNumbersSetting;
 }): string {
-  return `  *, *::before, *::after {
+  return `${badgeCss}
+  *, *::before, *::after {
     box-sizing: border-box;
   }
   :root {
@@ -146,6 +148,7 @@ ${customFontOverrides}  .content {
      the way it looked on screen. A fixed 1em here reopened every break a
      compact editor closes. */
   .content p {
+    white-space: break-spaces;
     margin: ${paragraphGapCss()} 0;
   }
   /* Logical sides: a list or quote takes its dir from its own text
@@ -410,7 +413,7 @@ ${checkedTaskReminderCss()}  /* Location map card. */
   .content th, .content td {
     border: 1px solid var(--pn-table-border);
     padding: 6px 10px;
-    text-align: left;
+    text-align: start;
     vertical-align: top;
   }
   .content th > p, .content td > p {

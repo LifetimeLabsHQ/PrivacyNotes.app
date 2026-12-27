@@ -1,14 +1,16 @@
 import { PluginKey } from '@tiptap/pm/state';
-import type { ResolvedPos } from '@tiptap/pm/model';
+import type { Node as ProseMirrorNode, ResolvedPos } from '@tiptap/pm/model';
 import type { DecorationSet, EditorView } from '@tiptap/pm/view';
 import { validateAttachment } from '../attachmentValidation';
 import i18n from '../i18n';
 import { IMAGE_FIT_PX, currentImageOptions, processImage, shouldSuggestPhotoLocation, type ImageOptions } from '../imageProcessing';
-import type { ImageStore } from '../imageStore';
+import type { ImageStore, PreparedImage } from '../imageStore';
 import { isBoard, isColumn } from '../kanban';
 import type { MediaRef } from '../mediaRefs';
 import { estimateBlobBytes } from '../notesViewUtils';
 import { PRO_BASE_STORAGE_BYTES } from '../pricing';
+import { liveAccount } from '../liveSignIn';
+import { isDemoMode } from '../demo';
 import { IMAGE_URI_PREFIX } from './store';
 
 // ------------------------------------------------------------------
@@ -32,7 +34,23 @@ type ImageUploadContext = {
 let _uploadContext: ImageUploadContext | null = null;
 
 export function setImageUploadContext(ctx: ImageUploadContext | null) {
+  generation++;
   _uploadContext = ctx;
+}
+
+let generation = 0;
+const viewGenerations = new WeakMap<EditorView, number>();
+
+export function invalidatePictureSession(view: EditorView): void {
+  viewGenerations.set(view, (viewGenerations.get(view) ?? 0) + 1);
+}
+
+export function pictureSession(view?: EditorView): () => boolean {
+  const started = generation;
+  const editorGeneration = view && viewGenerations.get(view);
+  const ctx = _uploadContext;
+  return () => started === generation && _uploadContext === ctx && !ctx?.imageStore.ownershipLost?.()
+    && (!view || (editorGeneration === viewGenerations.get(view) && !view.isDestroyed && view.editable));
 }
 
 export function getUploadContext(): ImageUploadContext | null {
@@ -84,8 +102,11 @@ export async function storePicture(
   file: File,
   opts: ImageOptions,
   onAccepted?: () => void,
-): Promise<{ uuid: string; name: string; bytes: number } | null> {
-  const out = await storePictureWithOutcome(file, opts, onAccepted);
+  deferUntilSave = false,
+  current = pictureSession(),
+): Promise<{ uuid: string; name: string; bytes: number; prepared?: PreparedImage } | null> {
+  const out = await storePictureWithOutcome(file, opts, onAccepted, 0, deferUntilSave, current);
+  if (!current()) return null;
   return 'uuid' in out ? out : null;
 }
 
@@ -100,13 +121,17 @@ export async function storePictureWithOutcome(
   opts: ImageOptions,
   onAccepted?: () => void,
   reserved = 0,
+  deferUntilSave = false,
+  current = pictureSession(),
 ): Promise<PipelineOutcome> {
-  const out = await runPicturePipeline(file, opts, onAccepted, reserved);
+  const ctx = _uploadContext;
+  const out = await runPicturePipeline(file, opts, current, onAccepted, reserved, deferUntilSave);
+  if (!current()) return { failure: 'failed' };
   if ('uuid' in out) return out;
-  if (out.failure === 'storage') _uploadContext?.onQuotaExceeded?.();
+  if (out.failure === 'storage') ctx?.onQuotaExceeded?.();
   else if (out.message) {
     console.error('[image]', out.message);
-    _uploadContext?.onError?.(out.message);
+    ctx?.onError?.(out.message);
   }
   return out;
 }
@@ -120,40 +145,56 @@ export async function storePictureWithOutcome(
 export async function storePictureQuietly(
   file: File,
   reserved: number,
+  active?: () => boolean,
+  origin?: ImageStore | null,
 ): Promise<{ uuid: string; stored: number; bytes?: number; mimeType?: string } | { failure: 'storage' | 'failed' }> {
+  // A Pro refresh rebuilds the editor context. The clip keeps its own store
+  // and sign-in through the cache transaction (clipQuota.test.ts).
+  const session = origin === undefined ? pictureSession() : () => {
+    const live = _uploadContext?.imageStore;
+    if (!origin || !live || origin.ownershipLost()) return false;
+    if (!isDemoMode() && liveAccount() !== origin.mediaOwner) return false;
+    return origin === live || (!!active && origin.mediaOwner === live.mediaOwner && !live.ownershipLost());
+  };
+  const current = () => active?.() !== false && session();
   const opts = currentImageOptions();
-  const out = await runPicturePipeline(file, { ...opts, fitBox: opts.fitBox ?? IMAGE_FIT_PX, redraw: true }, undefined, reserved);
+  const out = await runPicturePipeline(file, { ...opts, fitBox: opts.fitBox ?? IMAGE_FIT_PX, redraw: true }, current, undefined, reserved, false, origin);
+  if (!current()) return { failure: 'failed' };
   return 'uuid' in out
     ? { uuid: out.uuid, stored: estimateBlobBytes(out.bytes), bytes: out.bytes, mimeType: out.mime }
     : { failure: out.failure };
 }
 
 type PipelineOutcome =
-  | { uuid: string; name: string; bytes: number; mime: string }
+  | { uuid: string; name: string; bytes: number; mime: string; prepared?: PreparedImage }
   | { failure: 'storage' | 'failed'; message?: string; refused?: boolean };
 
-async function runPicturePipeline(file: File, opts: ImageOptions, onAccepted?: () => void, reserved = 0): Promise<PipelineOutcome> {
-  if (!_uploadContext) {
+async function runPicturePipeline(file: File, opts: ImageOptions, current: () => boolean, onAccepted?: () => void, reserved = 0, deferUntilSave = false, origin?: ImageStore | null): Promise<PipelineOutcome> {
+  const ctx = _uploadContext;
+  if (!current()) return { failure: 'failed' };
+  if (!ctx) {
     console.error('[image] No upload context - auth not ready?');
     return { failure: 'failed' };
   }
 
+  const store = origin ?? ctx.imageStore;
   // Pre-flight quota check.
-  const q0 = _uploadContext.getQuota?.();
+  const q0 = ctx.getQuota?.();
   if (q0 && q0.usedBytes + reserved >= q0.maxBytes) return { failure: 'storage' };
 
   // The per-file tier cap applies only to a picture stored as it arrived:
   // a space-saved image is a few hundred kilobytes whatever came in, and
   // the module's own ceiling guards that path.
   if (opts.fitBox === null) {
-    const maxBytes = _uploadContext.getQuota?.()?.maxBytes ?? 0;
-    const v = validateAttachment(file, _uploadContext.isPro, maxBytes > PRO_BASE_STORAGE_BYTES);
+    const maxBytes = ctx.getQuota?.()?.maxBytes ?? 0;
+    const v = validateAttachment(file, ctx.isPro, maxBytes > PRO_BASE_STORAGE_BYTES);
     if (!v.ok) return { failure: 'failed', message: v.error, refused: true };
   }
 
   onAccepted?.();
 
   const result = await processImage(file, opts);
+  if (!current()) return { failure: 'failed' };
   if (!result.ok) return { failure: 'failed', message: result.error, refused: true };
 
   // Quota gate with the INCOMING file counted, using the exact bytes about
@@ -161,12 +202,15 @@ async function runPicturePipeline(file: File, opts: ImageOptions, onAccepted?: (
   // so a large paste into a nearly-full account is refused here instead
   // of by the server after a wasted upload. The early gate above only
   // catches accounts already at 100%.
-  const q1 = _uploadContext.getQuota?.();
+  const q1 = ctx.getQuota?.();
   if (q1 && q1.usedBytes + reserved + estimateBlobBytes(result.image.data.length) > q1.maxBytes) return { failure: 'storage' };
 
   try {
-    const uuid = await _uploadContext.imageStore.uploadImage(result.image.data);
-    return { uuid, name: result.image.name, bytes: result.image.data.length, mime: result.image.mime };
+    if (!current()) return { failure: 'failed' };
+    const prepared = deferUntilSave ? await store.prepareImage(result.image.data) : undefined;
+    const uuid = prepared?.uuid ?? await store.uploadImage(result.image.data, current);
+    if (!current()) return { failure: 'failed' };
+    return { uuid, ...(prepared ? { prepared } : {}), name: result.image.name, bytes: result.image.data.length, mime: result.image.mime };
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     if (msg.includes('Quota exceeded')) return { failure: 'storage' };
@@ -185,15 +229,22 @@ export function registerPhotoGpsHandler(
   else photoGpsHandlers.delete(view);
 }
 
+type ImageSibling = {
+  position: () => number | undefined;
+  placed: (node: ProseMirrorNode) => void;
+};
+
 export async function handleImageUpload(
   file: File,
   view: EditorView,
   pos: number,
+  sibling?: ImageSibling,
 ): Promise<string | null> {
   // A Markdown folder note keeps its pictures as files beside it, never in
   // the encrypted store. The guard sits on the upload itself, so every door
   // into it is covered.
-  if (plaintextViews.has(view)) return null;
+  const current = pictureSession(view);
+  if (!current() || plaintextViews.has(view)) return null;
   // Read EXIF GPS on-device BEFORE processImage strips metadata, when the
   // user's "Suggest note location from photos" setting is enabled.
   let detectedGps: { lat: number; lng: number } | null = null;
@@ -203,6 +254,7 @@ export async function handleImageUpload(
         import('../exifGps'),
         file.arrayBuffer(),
       ]);
+      if (!current()) return null;
       detectedGps = extractExifGps(new Uint8Array(buf));
     } catch {
       detectedGps = null;
@@ -211,15 +263,20 @@ export async function handleImageUpload(
   // The placeholder tells the user something is happening while the
   // picture is decoded and encrypted, so it is drawn from inside the
   // pipeline and taken down again however the pipeline ends.
+  if (!current()) return null;
   let placeholderId = '';
   const stored = await storePicture(file, currentImageOptions(), () => {
-    placeholderId = addPlaceholder(view, pos, file.name);
-  });
+    const at = sibling ? sibling.position() : pos;
+    if (at !== undefined && !view.isDestroyed) placeholderId = addPlaceholder(view, at, file.name);
+  }, false, current);
+  if (view.isDestroyed) return null;
   const placeholderPos = placeholderId ? findPlaceholderPos(view, placeholderId) : null;
   if (placeholderId) removePlaceholder(view, placeholderId);
-  if (!stored) return null;
+  if (!stored || !current()) return null;
   const src = `${IMAGE_URI_PREFIX}${stored.uuid}`;
-  const placed = placeImage(view, src, stored.name, placeholderPos ?? view.state.selection.to);
+  const at = sibling ? sibling.position() : placeholderPos ?? view.state.selection.to;
+  if (at === undefined) return null;
+  const placed = placeImage(view, src, stored.name, at, sibling);
   if (placed && detectedGps && !view.isDestroyed) {
     photoGpsHandlers.get(view)?.(detectedGps);
   }
@@ -248,7 +305,7 @@ export function calloutEdgeTarget($pos: ResolvedPos): number | null {
  * the edge of a callout body keeps the picture inside, and anywhere else it
  * goes after the current block. Says whether it placed one.
  */
-export function placeImage(view: EditorView, src: string, alt: string, targetPos: number): boolean {
+export function placeImage(view: EditorView, src: string, alt: string, targetPos: number, sibling?: ImageSibling): boolean {
   // An upload ends after an await, by which time the note may have turned
   // read-only or closed. Nothing is placed then; a picture stored for it is
   // named by no note, and the orphan reconcile (imageGC.ts) reclaims it.
@@ -257,6 +314,16 @@ export function placeImage(view: EditorView, src: string, alt: string, targetPos
   const imageNode = schema.nodes['image'];
   if (!imageNode) return false;
   const node = imageNode.create({ src, alt });
+
+  if (sibling) {
+    // A PDF page has a live block boundary. Caret rules can jump past a paragraph or out of a quote.
+    const at = doc.resolve(targetPos);
+    if (!at.parent.canReplaceWith(at.index(), at.index(), imageNode)) return false;
+    view.dispatch(view.state.tr.insert(targetPos, node).scrollIntoView());
+    if (view.state.doc.nodeAt(targetPos) !== node) return false;
+    sibling.placed(node);
+    return true;
+  }
 
   let $pos = doc.resolve(Math.min(targetPos, doc.content.size));
   const edge = calloutEdgeTarget($pos);
@@ -294,6 +361,7 @@ export function placeImage(view: EditorView, src: string, alt: string, targetPos
     const tr = view.state.tr.insert(insertAfter, node);
     view.dispatch(tr.scrollIntoView());
   }
+  if (view.state.doc === doc) return false;
   return true;
 }
 
@@ -308,18 +376,7 @@ export function insertPictureRef(view: EditorView, ref: MediaRef): void {
   view.focus();
 }
 
-/**
- * Public entry point for the toolbar file picker. Same pipeline as
- * paste/drop - process, encrypt, upload, insert. Gives the placed picture's
- * `src`, or null when none was placed.
- */
-export async function triggerImageUpload(
-  file: File,
-  view: EditorView,
-  pos: number,
-): Promise<string | null> {
-  return handleImageUpload(file, view, pos);
-}
+export { handleImageUpload as triggerImageUpload };
 
 // ------------------------------------------------------------------
 // Helpers

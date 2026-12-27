@@ -110,12 +110,16 @@ export function MfaPrompt({ request, onSubmit, onDismiss, onRepair, repairing = 
         </form>
       )}
       {!request.wrongLogin && <MfaRecoveryHelp />}
-      {request.allowLocalUse && <>
-        {!request.wrongLogin && <p className="text-body text-pn-soft">{t('mfaPrompt.localNotes')}</p>}
-        <Button action="cancel" onClick={onDismiss} className="w-full justify-center">
-          {t('mfaPrompt.useLocalNotes')}
-        </Button>
-      </>}
+      {request.allowLocalUse && (request.freshConfirmation ? (
+        <Button action="cancel" onClick={onDismiss} className="w-full justify-center" />
+      ) : (
+        <>
+          {!request.wrongLogin && <p className="text-body text-pn-soft">{t('mfaPrompt.localNotes')}</p>}
+          <Button action="cancel" onClick={onDismiss} className="w-full justify-center">
+            {t('mfaPrompt.useLocalNotes')}
+          </Button>
+        </>
+      ))}
     </Modal>
   );
 }

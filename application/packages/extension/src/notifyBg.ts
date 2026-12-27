@@ -15,19 +15,21 @@
 import { browser, type Browser } from 'wxt/browser';
 import { clippable } from './clipping';
 import { readConnection } from './connection';
-import { originOf } from './fill/choose';
+import { entryDraftHash } from './draft';
+import { originOf, senderFrameUrl } from './fill/choose';
 import { getInlineCaptureContext, isSubframeAllowed } from './inlineBg';
 import { INLINE_CLICK_GUARD_MS } from './inlineSecurity';
 import type { NotifyFieldMessage } from './inlineTypes';
-import { allEntries, isUnlocked, PENDING_SAVE_KEY, STAGE_USERNAME_KEY } from './logins';
-import { loginsOf } from './match';
+import { allEntries, isUnlocked, PENDING_SAVE_KEY, STAGE_USERNAME_KEY, unlockId } from './logins';
+import { getSiteWarning } from './lookalike';
+import { loginsOf, matchedUsername } from './match';
 import { isOurOrigin } from './passkeyWire';
+import { promptAllowed } from './notifyDecision';
+import { openWebTabIds } from './inlineDoor';
 import { readPrefs } from './prefs';
 import { CAPTURE_TEXT_MAX, isObfuscatedMask } from './saveCapture';
 import { evaluateAndRender } from './notifyBg/render';
 import {
-  MAX_PROMPTS_PER_TAB,
-  RATE_WINDOW_MS,
   SAVE_PROMPT_TTL_MS,
   SPA_SETTLE_MS,
   STAGE_USERNAME_TTL_MS,
@@ -45,6 +47,7 @@ import {
   readAllPending,
   readPendingForTab,
   readStageUsername,
+  reservePrompt,
   sendNotifyHost,
   settleTimers,
   tabRates,
@@ -57,6 +60,29 @@ export { clearNotifyTab, configureNotifyBg } from './notifyBg/state';
 export { editLoginDraftFromEntry } from './notifyBg/render';
 export { onNotifyPortConnect } from './notifyBg/ports';
 
+const CHANGE_WINDOW_MS = 15 * 60_000;
+
+export async function startPasswordChange(item: string, site: string): Promise<boolean> {
+  const gen = lockGeneration;
+  const unlock = await unlockId();
+  if (!unlock) return false;
+  const [found, prefs] = await Promise.all([allEntries(), readPrefs()]);
+  const login = found?.entries.find((l) => l.item === item);
+  if (login?.kind !== 'login' || !login.password || !login.urls.includes(site) || !/^https:\/\//i.test(site) ||
+      !clippable(site) || isOurOrigin(site) || !prefs.askToUpdatePasswords || !promptAllowed(prefs, site, site)) return false;
+  const origin = originOf(site);
+  if (!origin || await unlockId() !== unlock || gen !== lockGeneration) return false;
+  const tab = await browser.tabs.create({ url: origin + '/.well-known/change-password' });
+  if (tab.id == null || await unlockId() !== unlock || gen !== lockGeneration) return false;
+  const now = Date.now();
+  return writePendingForTab(tab.id, {
+    id: crypto.randomUUID(), tabId: tab.id, submittingFrameId: 0, url: origin, tabUrl: origin,
+    username: '', password: '', currentPassword: '', newPassword: '', isSignup: false, formKind: 'change',
+    generatedFilled: false, theme: 'light', state: 'guiding', candidateIds: [], notifyNonce: '', guardUntilMs: 0,
+    createdAt: now, expiresAt: now + CHANGE_WINDOW_MS, guided: { item, hash: entryDraftHash(login), unlock },
+  }, gen, true);
+}
+
 /** Handle `notify:*` runtime messages from `inline-field.content.ts`. */
 export async function onNotifyMessage(
   msg: NotifyFieldMessage,
@@ -66,7 +92,7 @@ export async function onNotifyMessage(
   const tabId = sender.tab?.id;
   const frameId = sender.frameId ?? 0;
   const tabUrl = sender.tab?.url ?? '';
-  const senderUrl = sender.url ?? '';
+  const senderUrl = senderFrameUrl(sender);
   if (typeof tabId !== 'number' || !senderUrl || !tabUrl) return undefined;
   if (!clippable(senderUrl) || !clippable(tabUrl) || isOurOrigin(senderUrl) || isOurOrigin(tabUrl)) {
     return undefined;
@@ -85,8 +111,8 @@ export async function onNotifyMessage(
     case 'notify:stageUsername': {
       const clean = typeof msg.username === 'string' ? msg.username.trim() : '';
       if (!clean || clean.length > CAPTURE_TEXT_MAX) return undefined;
-      const stageUnlocked = await isUnlocked();
-      if (captureGen !== lockGeneration) return undefined;
+      const [conn, prefs, stageUnlocked] = await Promise.all([readConnection(), readPrefs(), isUnlocked()]);
+      if (captureGen !== lockGeneration || !conn?.logins || !promptAllowed(prefs, senderUrl, tabUrl)) return undefined;
       await writeStageUsername(
         tabId,
         {
@@ -103,7 +129,7 @@ export async function onNotifyMessage(
     case 'notify:capture': {
       // Snapshot inline context SYNCHRONOUSLY before any async calls can clear inline state!
       const inlineCtx = getInlineCaptureContext(tabId, frameId);
-      const currentPw = typeof msg.currentPassword === 'string' ? msg.currentPassword : '';
+      const currentPw = msg.currentPasswordTrusted === true && typeof msg.currentPassword === 'string' ? msg.currentPassword : '';
       const newPw = typeof msg.newPassword === 'string' ? msg.newPassword : '';
       if (currentPw.length > CAPTURE_TEXT_MAX || newPw.length > CAPTURE_TEXT_MAX) {
         return undefined;
@@ -126,9 +152,11 @@ export async function onNotifyMessage(
         return undefined;
       }
 
-      const [conn, prefs, captureUnlocked] = await Promise.all([readConnection(), readPrefs(), isUnlocked()]);
+      const [conn, prefs, captureUnlocked, previous] = await Promise.all([
+        readConnection(), readPrefs(), isUnlocked(), readPendingForTab(tabId),
+      ]);
       if (captureGen !== lockGeneration) return undefined;
-      if (!conn?.logins || (!prefs.askToSaveLogins && !prefs.askToUpdatePasswords)) return undefined;
+      if (!conn?.logins || !promptAllowed(prefs, senderUrl, tabUrl)) return undefined;
 
       const now = Date.now();
       let username = typeof msg.username === 'string' ? msg.username.trim() : '';
@@ -139,19 +167,19 @@ export async function onNotifyMessage(
       }
       if (username.length > CAPTURE_TEXT_MAX) return undefined;
 
-      // Per-tab sliding rate limit + identical repeat suppression.
-      const bucket = tabRates.get(tabId) ?? { timestamps: [], lastFingerprint: '' };
-      bucket.timestamps = bucket.timestamps.filter((ts) => now - ts < RATE_WINDOW_MS);
-      const fingerprint = `${originOf(senderUrl) ?? ''}\0${username.toLowerCase()}\0${effectivePw}`;
-      if (bucket.lastFingerprint === fingerprint && bucket.timestamps.length > 0 && now - bucket.timestamps[bucket.timestamps.length - 1]! < 5000) {
-        return undefined;
+      const origin = originOf(senderUrl);
+      if (!origin) return undefined;
+      const guided = previous?.guided;
+      if (guided && previous) {
+        if (frameId !== 0 || msg.formKind !== 'change' || !captureUnlocked || !prefs.askToUpdatePasswords || !newPw ||
+            previous.state === 'confirmed' || origin !== originOf(previous.url) || origin !== originOf(tabUrl)) return undefined;
+        const target = (await allEntries())?.entries.find((l) => l.item === guided.item);
+        if (target?.kind !== 'login' || entryDraftHash(target) !== guided.hash || newPw === target.password ||
+            (username && !matchedUsername(target, username)) || (currentPw && currentPw !== target.password) ||
+            await unlockId() !== guided.unlock || captureGen !== lockGeneration) return undefined;
       }
-      if (bucket.timestamps.length >= MAX_PROMPTS_PER_TAB) {
-        return undefined;
-      }
-      bucket.timestamps.push(now);
-      bucket.lastFingerprint = fingerprint;
-      tabRates.set(tabId, bucket);
+      const fingerprint = `${origin}\0${username.toLowerCase()}\0${effectivePw}`;
+      if (!(await reservePrompt(tabId, origin, fingerprint, now, captureGen)) || captureGen !== lockGeneration) return undefined;
 
       const promptId = crypto.randomUUID();
       const pending: PendingSavePrompt = {
@@ -167,6 +195,7 @@ export async function onNotifyMessage(
         newPassword: newPw,
         isSignup: Boolean(msg.isSignup),
         formKind: msg.formKind,
+        guided,
         generatedFilled: matchesBgGenerated,
         state: 'settling',
         theme: msg.theme === 'dark' ? 'dark' : 'light',
@@ -174,11 +203,11 @@ export async function onNotifyMessage(
         candidateIds: [],
         guardUntilMs: now + INLINE_CLICK_GUARD_MS,
         createdAt: now,
-        expiresAt: now + SAVE_PROMPT_TTL_MS,
+        expiresAt: guided && previous ? Math.min(previous.expiresAt, now + SAVE_PROMPT_TTL_MS) : now + SAVE_PROMPT_TTL_MS,
       };
       clearNotifyTab(tabId);
-      const wrote = await writePendingForTab(tabId, pending, captureGen, captureUnlocked);
-      if (!wrote) return undefined;
+      const wrote = await writePendingForTab(tabId, pending, captureGen, captureUnlocked, guided ? previous?.id : undefined);
+      if (!wrote || captureGen !== lockGeneration) return undefined;
 
       settleTimers.set(
         tabId,
@@ -225,7 +254,7 @@ export async function onNotifyMessage(
     case 'notify:checkTab': {
       if (frameId !== 0) return undefined;
       const pending = await readPendingForTab(tabId);
-      if (!pending || captureGen !== lockGeneration || pending.state === 'confirmed') return undefined;
+      if (!pending || captureGen !== lockGeneration || pending.state === 'confirmed' || pending.state === 'guiding') return undefined;
       if (pending.state === 'settling') {
         // A full navigation to a new document already reached document_end:
         // promote now rather than waiting for slow third-party subresources.
@@ -257,6 +286,11 @@ export async function onNotifyTabUpdated(tabId: number, change: { status?: strin
   if (!pending || gen !== lockGeneration) return;
   const liveUrl = change.url ?? tabUrl ?? '';
   if (!liveUrl) return;
+  if (pending.guided && originOf(liveUrl) !== originOf(pending.url)) {
+    await dropNotifyTab(tabId, pending.id);
+    return;
+  }
+  if (pending.state === 'guiding') return;
   const found = (await isUnlocked()) ? await allEntries() : null;
   if (gen !== lockGeneration) return;
   const logins = found ? loginsOf(found.entries) : [];
@@ -286,14 +320,18 @@ export async function onNotifyTabRemoved(tabId: number): Promise<void> {
 }
 
 /** Tear down any open notify bars on lock; re-evaluate active pending bars on unlock. */
-export async function onNotifySessionChanged(): Promise<void> {
-  const unlocked = await isUnlocked();
-  if (!unlocked) {
+export async function onNotifySessionChanged(disconnected = false): Promise<void> {
+  if (disconnected || !(await isUnlocked())) {
     bumpLockGeneration();
-    for (const tabId of [...livePorts.keys(), ...settleTimers.keys(), ...confirmTimers.keys()]) {
-      clearNotifyTab(tabId);
-    }
+    for (const bucket of tabRates.values()) bucket.lastFingerprint = '';
+    const tracked = new Set([...livePorts.keys(), ...settleTimers.keys(), ...confirmTimers.keys()]);
+    for (const tabId of tracked) clearNotifyTab(tabId);
     await Promise.all([
+      openWebTabIds().then((ids) => {
+        for (const id of ids) {
+          if (!tracked.has(id) && !livePorts.has(id) && !settleTimers.has(id)) clearNotifyTab(id);
+        }
+      }),
       enqueuePendingWrite(() => browser.storage.session.remove(PENDING_SAVE_KEY).catch(() => undefined)),
       enqueueStageWrite(() => browser.storage.session.remove(STAGE_USERNAME_KEY).catch(() => undefined)),
     ]);
@@ -309,7 +347,7 @@ export async function onNotifySessionChanged(): Promise<void> {
     activeTabs.map((tb) => tb.id).filter((id): id is number => typeof id === 'number'),
   );
   for (const pending of Object.values(all)) {
-    if (pending.state === 'confirmed' || pending.state === 'settling') continue;
+    if (pending.state !== 'ready') continue;
     if (!activeIds.has(pending.tabId)) continue;
     const tab = await browser.tabs.get(pending.tabId).catch(() => null);
     if (gen !== lockGeneration) return;
@@ -318,15 +356,20 @@ export async function onNotifySessionChanged(): Promise<void> {
 }
 
 /** Hydrate `addLogin` sheet when opened via `'add-login'` shortcut or toolbar menu. */
-export async function getAddLoginPrefillForTab(tabId: number | null): Promise<{ username: string; password: string } | null> {
-  if (typeof tabId !== 'number') return null;
-  const pending = await readPendingForTab(tabId);
-  if (pending) {
-    return { username: pending.username, password: pending.password };
+export async function getAddLoginPrefillForTab(tabId: number | null): Promise<{ url: string; username: string; password: string } | null> {
+  const gen = lockGeneration;
+  if (typeof tabId !== 'number' || !(await isUnlocked())) return null;
+  const [pending, tab, found] = await Promise.all([readPendingForTab(tabId), browser.tabs.get(tabId).catch(() => null), allEntries()]);
+  const origin = originOf(tab?.url ?? '');
+  if (!found || !tab?.url || await getSiteWarning(tabId, tab.url, loginsOf(found.entries))) return null;
+  if (!origin || !(await isUnlocked()) || gen !== lockGeneration) return null;
+  if (pending?.guided) return null;
+  if (pending && originOf(pending.url) === origin) {
+    return { url: pending.url, username: pending.username, password: pending.password };
   }
   const ctx = getInlineCaptureContext(tabId);
-  if (ctx.generatedPassword || ctx.typedUsername) {
-    return { username: ctx.typedUsername, password: ctx.generatedPassword };
+  if (originOf(ctx.frameUrl) === origin && (ctx.generatedPassword || ctx.typedUsername)) {
+    return { url: ctx.frameUrl, username: ctx.typedUsername, password: ctx.generatedPassword };
   }
   return null;
 }

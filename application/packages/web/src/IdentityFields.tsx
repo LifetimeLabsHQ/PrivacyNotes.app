@@ -7,7 +7,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Buildings, Calendar, Envelope, IdentificationCard, Lock, MapPin, Phone, User } from './icons';
-import { FIELD_CLASS, FieldLabel, GroupHeading, NO_TEXT_ASSIST } from './formFields';
+import { FIELD_CLASS, FieldLabel, GroupHeading, NO_TEXT_ASSIST, VAULT_MAX } from './formFields';
 import { IDENTITY_TITLES, type IdentityData } from './identityBody';
 import { Disclosure } from './ui/Disclosure';
 import { Select } from './ui/fields';
@@ -71,6 +71,38 @@ export function IdentityFields({
   const secGap = compact ? 'space-y-2.5' : 'space-y-3';
   const outerGap = compact ? 'space-y-4' : 'space-y-5';
 
+  const middleNameField = (
+    <div>
+      <FieldLabel>{t('shell:contacts.middleName')}</FieldLabel>
+      <input
+        type="text"
+        value={data.middleName}
+        onChange={(e) => onChange({ middleName: e.target.value })}
+        onBlur={onNameBlur}
+        disabled={disabled}
+        maxLength={VAULT_MAX.value}
+        autoComplete="off"
+        className={FIELD_CLASS}
+      />
+    </div>
+  );
+
+  const suffixField = (
+    <div>
+      <FieldLabel>{t('shell:contacts.suffix')}</FieldLabel>
+      <input
+        type="text"
+        value={data.suffix}
+        onChange={(e) => onChange({ suffix: e.target.value })}
+        onBlur={onNameBlur}
+        disabled={disabled}
+        maxLength={VAULT_MAX.value}
+        autoComplete="off"
+        className={FIELD_CLASS}
+      />
+    </div>
+  );
+
   const birthDateField = (
     <div>
       <FieldLabel icon={<Calendar />}>{t('identityForm.birthDate')}</FieldLabel>
@@ -107,6 +139,7 @@ export function IdentityFields({
             value={data.ssn}
             onChange={(e) => onChange({ ssn: e.target.value })}
             disabled={disabled}
+            maxLength={VAULT_MAX.value}
             autoComplete="off"
             {...NO_TEXT_ASSIST}
             className={`${FIELD_CLASS} font-mono`}
@@ -120,6 +153,7 @@ export function IdentityFields({
           {onCopy && (
             <VaultFieldAction
               kind="copy"
+              disabled={!data.ssn.trim()}
               active={copied === 'ssn'}
               title={t('shell:vaultItem.copyField', { label: t('identityForm.ssn') })}
               onClick={() => onCopy(data.ssn, 'ssn', true)}
@@ -136,6 +170,7 @@ export function IdentityFields({
             value={data.passportNumber}
             onChange={(e) => onChange({ passportNumber: e.target.value })}
             disabled={disabled}
+            maxLength={VAULT_MAX.value}
             autoComplete="off"
             {...NO_TEXT_ASSIST}
             className={`${FIELD_CLASS} font-mono`}
@@ -149,6 +184,7 @@ export function IdentityFields({
           {onCopy && (
             <VaultFieldAction
               kind="copy"
+              disabled={!data.passportNumber.trim()}
               active={copied === 'passport'}
               title={t('shell:vaultItem.copyField', { label: t('identityForm.passportNumber') })}
               onClick={() => onCopy(data.passportNumber, 'passport', true)}
@@ -165,6 +201,7 @@ export function IdentityFields({
             value={data.licenseNumber}
             onChange={(e) => onChange({ licenseNumber: e.target.value })}
             disabled={disabled}
+            maxLength={VAULT_MAX.value}
             autoComplete="off"
             {...NO_TEXT_ASSIST}
             className={`${FIELD_CLASS} font-mono`}
@@ -172,6 +209,7 @@ export function IdentityFields({
           {onCopy && (
             <VaultFieldAction
               kind="copy"
+              disabled={!data.licenseNumber.trim()}
               active={copied === 'license'}
               title={t('shell:vaultItem.copyField', { label: t('identityForm.licenseNumber') })}
               onClick={() => onCopy(data.licenseNumber, 'license', true)}
@@ -192,6 +230,7 @@ export function IdentityFields({
           onChange={(e) => onChange({ email: e.target.value })}
           onBlur={onNameBlur}
           disabled={disabled}
+          maxLength={VAULT_MAX.value}
           autoComplete="off"
           {...NO_TEXT_ASSIST}
           className={FIELD_CLASS}
@@ -204,6 +243,7 @@ export function IdentityFields({
           value={data.phone}
           onChange={(e) => onChange({ phone: e.target.value })}
           disabled={disabled}
+          maxLength={VAULT_MAX.value}
           autoComplete="off"
           {...NO_TEXT_ASSIST}
           className={FIELD_CLASS}
@@ -221,6 +261,7 @@ export function IdentityFields({
           value={data.address1}
           onChange={(e) => onChange({ address1: e.target.value })}
           disabled={disabled}
+          maxLength={VAULT_MAX.value}
           autoComplete="off"
           className={FIELD_CLASS}
         />
@@ -233,6 +274,7 @@ export function IdentityFields({
             value={data.address2}
             onChange={(e) => onChange({ address2: e.target.value })}
             disabled={disabled}
+            maxLength={VAULT_MAX.value}
             autoComplete="off"
             className={FIELD_CLASS}
           />
@@ -244,6 +286,7 @@ export function IdentityFields({
             value={data.address3}
             onChange={(e) => onChange({ address3: e.target.value })}
             disabled={disabled}
+            maxLength={VAULT_MAX.value}
             autoComplete="off"
             className={FIELD_CLASS}
           />
@@ -257,6 +300,7 @@ export function IdentityFields({
             value={data.city}
             onChange={(e) => onChange({ city: e.target.value })}
             disabled={disabled}
+            maxLength={VAULT_MAX.value}
             autoComplete="off"
             className={FIELD_CLASS}
           />
@@ -268,6 +312,7 @@ export function IdentityFields({
             value={data.state}
             onChange={(e) => onChange({ state: e.target.value })}
             disabled={disabled}
+            maxLength={VAULT_MAX.value}
             autoComplete="off"
             className={FIELD_CLASS}
           />
@@ -281,6 +326,7 @@ export function IdentityFields({
             value={data.postalCode}
             onChange={(e) => onChange({ postalCode: e.target.value })}
             disabled={disabled}
+            maxLength={VAULT_MAX.value}
             autoComplete="off"
             {...NO_TEXT_ASSIST}
             className={FIELD_CLASS}
@@ -293,6 +339,7 @@ export function IdentityFields({
             value={data.country}
             onChange={(e) => onChange({ country: e.target.value })}
             disabled={disabled}
+            maxLength={VAULT_MAX.value}
             autoComplete="off"
             className={FIELD_CLASS}
           />
@@ -330,41 +377,16 @@ export function IdentityFields({
               onChange={(e) => onChange({ firstName: e.target.value })}
               onBlur={onNameBlur}
               disabled={disabled}
+              maxLength={VAULT_MAX.value}
               autoComplete="off"
               className={FIELD_CLASS}
             />
           </div>
-          {!compact && (
-            <div>
-              <FieldLabel>{t('shell:contacts.middleName')}</FieldLabel>
-              <input
-                type="text"
-                value={data.middleName}
-                onChange={(e) => onChange({ middleName: e.target.value })}
-                onBlur={onNameBlur}
-                disabled={disabled}
-                autoComplete="off"
-                className={FIELD_CLASS}
-              />
-            </div>
-          )}
+          {!compact && middleNameField}
         </div>
 
         <div className={compact ? grid2 : gridLast}>
-          {compact && (
-            <div>
-              <FieldLabel>{t('shell:contacts.middleName')}</FieldLabel>
-              <input
-                type="text"
-                value={data.middleName}
-                onChange={(e) => onChange({ middleName: e.target.value })}
-                onBlur={onNameBlur}
-                disabled={disabled}
-                autoComplete="off"
-                className={FIELD_CLASS}
-              />
-            </div>
-          )}
+          {compact && middleNameField}
           <div>
             <FieldLabel>{t('shell:contacts.lastName')}</FieldLabel>
             <input
@@ -373,24 +395,14 @@ export function IdentityFields({
               onChange={(e) => onChange({ lastName: e.target.value })}
               onBlur={onNameBlur}
               disabled={disabled}
+              maxLength={VAULT_MAX.value}
               autoComplete="off"
               className={FIELD_CLASS}
             />
           </div>
           {!compact && (
             <>
-              <div>
-                <FieldLabel>{t('shell:contacts.suffix')}</FieldLabel>
-                <input
-                  type="text"
-                  value={data.suffix}
-                  onChange={(e) => onChange({ suffix: e.target.value })}
-                  onBlur={onNameBlur}
-                  disabled={disabled}
-                  autoComplete="off"
-                  className={FIELD_CLASS}
-                />
-              </div>
+              {suffixField}
               {birthDateField}
             </>
           )}
@@ -398,18 +410,7 @@ export function IdentityFields({
 
         {compact && (
           <div className={grid2}>
-            <div>
-              <FieldLabel>{t('shell:contacts.suffix')}</FieldLabel>
-              <input
-                type="text"
-                value={data.suffix}
-                onChange={(e) => onChange({ suffix: e.target.value })}
-                onBlur={onNameBlur}
-                disabled={disabled}
-                autoComplete="off"
-                className={FIELD_CLASS}
-              />
-            </div>
+            {suffixField}
             {birthDateField}
           </div>
         )}
@@ -423,6 +424,7 @@ export function IdentityFields({
               onChange={(e) => onChange({ username: e.target.value })}
               onBlur={onNameBlur}
               disabled={disabled}
+              maxLength={VAULT_MAX.value}
               autoComplete="off"
               {...NO_TEXT_ASSIST}
               className={FIELD_CLASS}
@@ -446,6 +448,7 @@ export function IdentityFields({
               onChange={(e) => onChange({ company: e.target.value })}
               onBlur={onNameBlur}
               disabled={disabled}
+              maxLength={VAULT_MAX.value}
               autoComplete="off"
               className={FIELD_CLASS}
             />
@@ -457,6 +460,7 @@ export function IdentityFields({
               value={data.jobTitle}
               onChange={(e) => onChange({ jobTitle: e.target.value })}
               disabled={disabled}
+              maxLength={VAULT_MAX.value}
               autoComplete="off"
               className={FIELD_CLASS}
             />

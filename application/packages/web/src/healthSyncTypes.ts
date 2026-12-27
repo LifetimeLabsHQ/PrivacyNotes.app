@@ -154,6 +154,16 @@ function syncedValueOf(trackers: Record<string, unknown> | undefined, metric: He
   return trackers?.[metric];
 }
 
+// Older readers can drop hours alone, so only the explicit mark clears sleep.
+export function healthMetricCleared(data: Record<string, unknown>, metric: HealthMetricId): boolean {
+  const entry = isRecord(data.healthSync) ? data.healthSync[metric] : undefined;
+  return syncedValueOf(data, metric) === undefined && isRecord(entry) && (metric !== 'sleep' || entry.c === true);
+}
+
+export function ownsHealthMetric(data: Record<string, unknown> | undefined, metric: HealthMetricId): boolean {
+  return !!data && (syncedValueOf(data, metric) !== undefined || healthMetricCleared(data, metric));
+}
+
 /**
  * `next` with the clear mark (`c: true`) on each synced metric the person removed (no value in
  * `next`, provenance kept, `prev` had it or was marked). Local writes use this

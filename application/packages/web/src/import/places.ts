@@ -5,6 +5,7 @@
  * places become folder-organized pinned notes. Every parser wraps `withBareLinks`.
  */
 import i18n from '../i18n';
+import { trackMapBlocks } from '../geoTrackIO';
 import {
   effectiveAvgSpeedMs,
   formatTrackDistance,
@@ -29,7 +30,8 @@ import {
   type ParsedGeoPlaceItem,
   type ParsedGeoTrackItem,
 } from './geoParse';
-import { escapeTypedTags, isJunkEntry } from './importHelpers';
+import { escapeMarkdownText } from '../markdownEscape';
+import { escapeTypedTags, formatMarkdownLinkTarget, isJunkEntry } from './importHelpers';
 import { readCsvTable } from './passwordCsv';
 import type { ImportedNote, ImporterId, ParsedImport } from './types';
 import { ImportBudget, gunzipText, zipEntryBytes, zipEntryText } from './zipEntry';
@@ -76,7 +78,9 @@ function sanitizeTag(raw: string | undefined): string | null {
 
 function formatTrackNoteBody(item: ParsedGeoTrackItem, extraLines?: string[]): string {
   const parts: string[] = [];
-  parts.push(`\`\`\`${MAP_FENCE}\n${mapFenceBodyWithTrack(item.location, item.track)}\n\`\`\``);
+  for (const { place, track } of trackMapBlocks(item.location, item.track)) {
+    parts.push(`\`\`\`${MAP_FENCE}\n${mapFenceBodyWithTrack(place, track)}\n\`\`\``);
+  }
 
   const stats: string[] = [];
   if (item.track.distanceM !== undefined && item.track.distanceM > 0) {
@@ -126,12 +130,27 @@ function formatTrackNoteBody(item: ParsedGeoTrackItem, extraLines?: string[]): s
   if (namedWaypoints.length > 0) {
     const wpLines = namedWaypoints.map((w) => {
       const ele = w.ele !== undefined ? ` (${formatTrackElevation(w.ele)})` : '';
-      return `- [${w.name}](${osmUrl(w.lat, w.lng)})${ele}`;
+      const name = escapeMarkdownText((w.name ?? '').replace(/[\r\n]+/g, ' '));
+      return `- [${name}](${osmUrl(w.lat, w.lng)})${ele}`;
     });
     parts.push(`## Waypoints\n\n${wpLines.join('\n')}`);
   }
 
   return parts.join('\n\n');
+}
+
+function placeLink(raw: string | undefined): string {
+  if (!raw || !/^https?:\/\//i.test(raw)) return '';
+  try {
+    const url = new URL(raw);
+    if (!url.hostname) return '';
+    const maps = ['maps.google.com', 'maps.app.goo.gl'].includes(url.hostname) ||
+      (['google.com', 'www.google.com', 'goo.gl'].includes(url.hostname) && /^\/maps(?:\/|$)/.test(url.pathname));
+    const label = maps ? 'Google Maps' : escapeMarkdownText(url.hostname);
+    return `[${label}](${formatMarkdownLinkTarget(raw)})`;
+  } catch {
+    return '';
+  }
 }
 
 function formatPlaceNoteBody(item: ParsedGeoPlaceItem): string {
@@ -142,7 +161,7 @@ function formatPlaceNoteBody(item: ParsedGeoPlaceItem): string {
 
   const links: string[] = [
     `[OpenStreetMap](${osmUrl(item.location.lat, item.location.lng)})`,
-    `[Google Maps](${item.url && /^https?:\/\//i.test(item.url) ? item.url : googleMapsUrl(item.location.lat, item.location.lng)})`,
+    placeLink(item.url) || `[Google Maps](${googleMapsUrl(item.location.lat, item.location.lng)})`,
   ];
   parts.push(links.join(' · '));
   return parts.join('\n\n');
@@ -332,20 +351,12 @@ export const parseGpx = withBareLinks(parseGpxRaw);
 // 2. Strava (.zip archive or standalone .gpx)
 // ------------------------------------------------------------------
 
-function parseStravaDate(raw: string | undefined, fallback: string): string {
-  if (!raw) return fallback;
-  const trimmed = raw.trim();
-  if (!trimmed) return fallback;
-  const ms = Date.parse(trimmed);
-  if (Number.isFinite(ms) && ms >= 0 && ms <= 4_102_444_800_000) return new Date(ms).toISOString();
-  return fallback;
-}
-
 function formatStravaActivityLines(row: {
   activityType?: string;
   distanceRaw?: string;
   elevationRaw?: string;
-  movingTimeRaw?: string;
+  timeRaw?: string;
+  elapsed: boolean;
   gear?: string;
 }): string[] {
   const lines: string[] = [];
@@ -359,9 +370,12 @@ function formatStravaActivityLines(row: {
     const m = Number(row.elevationRaw);
     if (Number.isFinite(m) && m > 0) summary.push(`**Elevation gain:** +${formatTrackElevation(m)}`);
   }
-  if (row.movingTimeRaw) {
-    const sec = Number(row.movingTimeRaw);
-    if (Number.isFinite(sec) && sec > 0) summary.push(`**Moving time:** ${formatTrackDuration(sec)}`);
+  if (row.timeRaw) {
+    const sec = Number(row.timeRaw);
+    if (Number.isFinite(sec) && sec > 0) {
+      const label = row.elapsed ? escapeMarkdownText(i18n.t('notes:location.statDuration')) : 'Moving time';
+      summary.push(`**${label}:** ${formatTrackDuration(sec)}`);
+    }
   }
   if (summary.length > 0) lines.push(summary.join(' · '));
   if (row.gear) lines.push(`**Gear:** ${escapeTypedTags(row.gear)}`);
@@ -420,7 +434,8 @@ async function parseStravaRaw(file: File, onProgress?: (s: string) => void): Pro
     const fileIdx = col(['filename', 'file']);
     const distIdx = col(['distance']);
     const eleIdx = col(['elevation gain']);
-    const timeIdx = col(['moving time', 'elapsed time']);
+    const movingIdx = col(['moving time']);
+    const elapsedIdx = col(['elapsed time']);
     const gearIdx = col(['activity gear', 'gear']);
     const calIdx = col(['calories']);
 
@@ -430,7 +445,7 @@ async function parseStravaRaw(file: File, onProgress?: (s: string) => void): Pro
       const title = (nameIdx >= 0 ? row[nameIdx] : '')?.trim() || 'Strava Activity';
       const activityType = (typeIdx >= 0 ? row[typeIdx] : '')?.trim() || undefined;
       const description = (descIdx >= 0 ? row[descIdx] : '')?.trim() || undefined;
-      const createdAt = parseStravaDate(dateIdx >= 0 ? row[dateIdx] : undefined, nowIso);
+      const createdAt = safeIso(dateIdx >= 0 ? row[dateIdx]?.trim() : undefined, nowIso);
       const gear = (gearIdx >= 0 ? row[gearIdx] : '')?.trim() || undefined;
       const calRaw = calIdx >= 0 ? Number((row[calIdx] ?? '').trim()) : NaN;
       const csvCalories = Number.isFinite(calRaw) && calRaw >= 1 && calRaw <= 50000 ? Math.round(calRaw) : undefined;
@@ -483,11 +498,14 @@ async function parseStravaRaw(file: File, onProgress?: (s: string) => void): Pro
         counters.tracks++;
       } else {
         // Still import the Strava activity note even when its binary .fit track is skipped or absent.
+        const moving = movingIdx >= 0 ? Number(row[movingIdx]) : NaN;
+        const timeIdx = Number.isFinite(moving) && moving > 0 ? movingIdx : elapsedIdx;
         const lines = formatStravaActivityLines({
           activityType,
           distanceRaw: distIdx >= 0 ? row[distIdx] : undefined,
           elevationRaw: eleIdx >= 0 ? row[eleIdx] : undefined,
-          movingTimeRaw: timeIdx >= 0 ? row[timeIdx] : undefined,
+          timeRaw: timeIdx >= 0 ? row[timeIdx] : undefined,
+          elapsed: timeIdx === elapsedIdx,
           gear,
         });
         if (description) lines.push(escapeTypedTags(description));
@@ -551,7 +569,8 @@ async function parseGoogleMapsRaw(file: File, onProgress?: (s: string) => void):
       unlocatedCsvCount++;
       const lines: string[] = [];
       if (u.note) lines.push(u.note);
-      if (u.url && /^https?:\/\//i.test(u.url)) lines.push(`[Google Maps](${u.url})`);
+      const link = placeLink(u.url);
+      if (link) lines.push(link);
       notes.push({
         title: u.name,
         body: lines.join('\n\n'),
@@ -568,7 +587,17 @@ async function parseGoogleMapsRaw(file: File, onProgress?: (s: string) => void):
     const budget = new ImportBudget();
     const zip = await openZip(file, budget);
     const entries = Object.keys(zip.files).filter((k) => !zip.files[k]!.dir && !isJunkEntry(k));
-    const geoEntries = entries.filter((k) => /\.(json|geojson|kml|csv)$/i.test(k));
+    // A generic Title column is enough to parse a saved list. In Takeout the
+    // product folder distinguishes it from another product's export.
+    const entriesWithProduct = entries.map((path) => {
+      const folders = dirFolderPath(path).map((part) => part.toLowerCase());
+      const takeout = folders.indexOf('takeout');
+      return { path, product: takeout < 0 ? undefined : folders[takeout + 1] ?? '' };
+    });
+    const geoEntries = entriesWithProduct.filter(({ path, product }) =>
+      /\.(json|geojson|kml)$/i.test(path) || (/\.csv$/i.test(path) && (product === undefined ||
+        /^(?:saved|maps(?: \(.*\))?|google maps(?: \(.*\))?|my maps)$/.test(product))),
+    ).map(({ path }) => path);
     if (geoEntries.length === 0) throw new Error(msg('notGoogleMaps'));
 
     for (let i = 0; i < geoEntries.length; i++) {

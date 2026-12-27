@@ -1,4 +1,4 @@
-import { useCallback, useSyncExternalStore } from 'react';
+import { useSyncExternalStore } from 'react';
 import { seasonalEffectForChoice } from '../seasonalThemes';
 import type { SpaceView } from '../spaces';
 import { emitThemeChange, getThemeRevisionSnapshot, getThemeSpaceSnapshot, subscribeTheme } from './store';
@@ -32,11 +32,11 @@ import {
   getSpellcheckSnapshot,
   getTextSizeSnapshot,
   getThemeIconsEnabledSnapshot,
+  isNoteFullWidth,
   isNoteSpellcheckOff,
 } from './deviceAxes';
-import type { ContentWidth, CopyFormat, IconWeight, NoteFont, PasteFormat, TextSize } from './deviceAxes';
+import type { IconWeight, NoteFont } from './deviceAxes';
 import {
-  applyCustomTheme,
   applyThemeMode,
   getActiveColorTheme,
   getDarkColorThemeSnapshot,
@@ -47,11 +47,15 @@ import {
   slotSnapshot,
   toggle,
 } from './palettes';
-import type { CustomSnapshot, ThemeChoice } from './palettes';
+import type { ThemeChoice } from './palettes';
 
 // ------------------------------------------------------------------
 // React hooks (shared via useSyncExternalStore)
 // ------------------------------------------------------------------
+
+export function useNoteFullWidth(noteId?: string): boolean {
+  return useSyncExternalStore(subscribeTheme, () => !!noteId && isNoteFullWidth(noteId));
+}
 
 /** `isNoteSpellcheckOff`, redrawn when a switch changes. */
 export function useNoteSpellcheckOff(noteId: string): boolean {
@@ -129,6 +133,46 @@ export function useShellAppearance() {
   return { spellcheck, invisibles, setColorTheme, pickTheme, setInvisibles, toggle };
 }
 
+function themeSetter<T>(apply: (next: T) => void) {
+  return (next: T) => {
+    apply(next);
+    emitThemeChange();
+  };
+}
+
+const setTheme = themeSetter<Theme>(applyThemeMode);
+const setTextSize = themeSetter(applyTextSize);
+const setContentWidth = themeSetter(applyContentWidth);
+const setSpellcheck = themeSetter(applySpellcheck);
+const setFavicons = themeSetter(applyFavicons);
+const setThemeIconsEnabled = themeSetter(applyThemeIconsEnabled);
+const setIconWeight = themeSetter(applyIconWeight);
+const setCopyFormat = themeSetter(applyCopyFormat);
+const setPasteFormat = themeSetter(applyPasteFormat);
+const setLinkModifier = themeSetter(applyLinkModifier);
+const setOpenReadOnly = themeSetter(applyOpenReadOnly);
+const setNoteFont = themeSetter(applyNoteFont);
+
+function setThemeMode(next: ThemeMode, space?: SpaceView): void {
+  applyThemeMode(next, space);
+  emitThemeChange();
+}
+
+function cycleContentWidth(): void {
+  const i = CONTENT_WIDTHS.indexOf(getContentWidthSnapshot());
+  setContentWidth(CONTENT_WIDTHS[(i + 1) % CONTENT_WIDTHS.length] ?? 'default');
+}
+
+function setCustomFont(font: NoteFont, name: string): void {
+  applyCustomFont(font, name);
+  emitThemeChange();
+}
+
+function previewColor(mode: Theme, next: ThemeChoice): void {
+  previewColorTheme(mode, next);
+  emitThemeChange();
+}
+
 /**
  * React hook for both axes and their controls. All instances share state via
  * useSyncExternalStore, so a change from any component updates every consumer.
@@ -156,97 +200,5 @@ export function useTheme() {
   const noteFont = useSyncExternalStore(subscribeTheme, getNoteFontSnapshot);
   const customFonts = useSyncExternalStore(subscribeTheme, getCustomFontsSnapshot);
 
-  /** Pin an explicit light/dark choice, replacing 'auto' if it was set. */
-  const setTheme = useCallback((next: Theme) => {
-    applyThemeMode(next);
-    emitThemeChange();
-  }, []);
-
-  const setThemeMode = useCallback((next: ThemeMode, space?: SpaceView) => {
-    applyThemeMode(next, space);
-    emitThemeChange();
-  }, []);
-
-  /** Save a custom theme in the slot of its mode. */
-  const setCustomTheme = useCallback((snap: CustomSnapshot) => {
-    applyCustomTheme(snap);
-    emitThemeChange();
-  }, []);
-
-  const setTextSize = useCallback((next: TextSize) => {
-    applyTextSize(next);
-    emitThemeChange();
-  }, []);
-
-  const setContentWidth = useCallback((next: ContentWidth) => {
-    applyContentWidth(next);
-    emitThemeChange();
-  }, []);
-
-  /** Step to the next width and wrap. The editor's toggle is one button
-   *  with no room for three, so it cycles; the tooltip names the step it
-   *  will move to, and Appearance shows the whole ladder. */
-  const cycleContentWidth = useCallback(() => {
-    const i = CONTENT_WIDTHS.indexOf(getContentWidthSnapshot());
-    applyContentWidth(CONTENT_WIDTHS[(i + 1) % CONTENT_WIDTHS.length] ?? 'default');
-    emitThemeChange();
-  }, []);
-
-  const setSpellcheck = useCallback((next: boolean) => {
-    applySpellcheck(next);
-    emitThemeChange();
-  }, []);
-
-  const setFavicons = useCallback((next: boolean) => {
-    applyFavicons(next);
-    emitThemeChange();
-  }, []);
-
-  const setThemeIconsEnabled = useCallback((next: boolean) => {
-    applyThemeIconsEnabled(next);
-    emitThemeChange();
-  }, []);
-
-  const setIconWeight = useCallback((next: IconWeight) => {
-    applyIconWeight(next);
-    emitThemeChange();
-  }, []);
-
-  const setCopyFormat = useCallback((next: CopyFormat) => {
-    applyCopyFormat(next);
-    emitThemeChange();
-  }, []);
-
-  const setPasteFormat = useCallback((next: PasteFormat) => {
-    applyPasteFormat(next);
-    emitThemeChange();
-  }, []);
-
-  const setLinkModifier = useCallback((next: boolean) => {
-    applyLinkModifier(next);
-    emitThemeChange();
-  }, []);
-
-  const setOpenReadOnly = useCallback((next: boolean) => {
-    applyOpenReadOnly(next);
-    emitThemeChange();
-  }, []);
-
-  const setNoteFont = useCallback((next: NoteFont) => {
-    applyNoteFont(next);
-    emitThemeChange();
-  }, []);
-
-  const setCustomFont = useCallback((font: NoteFont, name: string) => {
-    applyCustomFont(font, name);
-    emitThemeChange();
-  }, []);
-
-  /** Show a palette in one slot without persisting. Reverts on reload. */
-  const previewColor = useCallback((mode: Theme, next: ThemeChoice) => {
-    previewColorTheme(mode, next);
-    emitThemeChange();
-  }, []);
-
-  return { theme, themeMode, toggle, setTheme, setThemeMode, colorTheme, lightTheme, darkTheme, themeSpace, revision, setColorTheme, setCustomTheme, pickTheme, previewColor, textSize, setTextSize, contentWidth, setContentWidth, cycleContentWidth, spellcheck, setSpellcheck, invisibles, setInvisibles, favicons, setFavicons, themeIconsEnabled, setThemeIconsEnabled, iconWeight, setIconWeight, copyFormat, setCopyFormat, pasteFormat, setPasteFormat, linkModifier, setLinkModifier, openReadOnly, setOpenReadOnly, noteFont, setNoteFont, customFonts, setCustomFont };
+  return { theme, themeMode, toggle, setTheme, setThemeMode, colorTheme, lightTheme, darkTheme, themeSpace, revision, setColorTheme, pickTheme, previewColor, textSize, setTextSize, contentWidth, setContentWidth, cycleContentWidth, spellcheck, setSpellcheck, invisibles, setInvisibles, favicons, setFavicons, themeIconsEnabled, setThemeIconsEnabled, iconWeight, setIconWeight, copyFormat, setCopyFormat, pasteFormat, setPasteFormat, linkModifier, setLinkModifier, openReadOnly, setOpenReadOnly, noteFont, setNoteFont, customFonts, setCustomFont };
 }

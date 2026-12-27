@@ -18,7 +18,7 @@ import { useTranslation } from 'react-i18next';
 import { LngLatBounds, Map as MapLibreMap, Marker, type GeoJSONSource } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import type { MapSource } from '../noteLocation';
-import { formatTrackElevation, trackBounds, type GeoTrack } from '../geoTrack';
+import { formatTrackElevation, trackBounds, trackGeometry, type GeoTrack } from '../geoTrack';
 import { createProtomapsStyle, ensureMapLibreReady, isMapAbortEvent } from '../mapLibreSetup';
 import { MagnifyingGlassMinus, MagnifyingGlassPlus } from '../icons';
 import { CanvasControlBar, IconButton } from '../ui';
@@ -89,7 +89,7 @@ export default function NoteLocationMap({
   failRef.current = onFail;
 
   // Serialize track identity so useEffect only tears down MapLibre when the route actually changes.
-  const trackKey = track ? `${track.points.length}:${track.points[0]?.[0] ?? ''}:${track.points[track.points.length - 1]?.[0] ?? ''}:${track.waypoints?.length ?? 0}` : '';
+  const trackKey = track ? `${track.points.length}:${track.points[0]?.[0] ?? ''}:${track.points[track.points.length - 1]?.[0] ?? ''}:${track.waypoints?.length ?? 0}:${track.breaks?.join(',') ?? ''}` : '';
 
   useEffect(() => {
     const el = ref.current;
@@ -169,14 +169,13 @@ export default function NoteLocationMap({
       map.on('load', () => {
         loaded = true;
         if (track && track.points.length >= 2 && map) {
-          const coords = track.points.map((pt) => [pt[1], pt[0]]);
           const lineColor = dark ? '#60a5fa' : '#2563eb';
           map.addSource('pn-track', {
             type: 'geojson',
             data: {
               type: 'Feature',
               properties: {},
-              geometry: { type: 'LineString', coordinates: coords },
+              geometry: trackGeometry(track),
             },
           });
           map.addLayer({

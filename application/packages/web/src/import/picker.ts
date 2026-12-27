@@ -2,7 +2,7 @@ import { textMatcher } from '../textMatch';
 import { IMPORTERS, sourceLabel } from './registry';
 import type { ImporterEntry, ImporterGroup, ImporterIcon, ImporterId } from './types';
 
-export type PickerSectionKey = 'notes' | 'tasks' | 'drawings' | 'places' | 'calendar' | 'bookmarks' | 'passwords';
+export type PickerSectionKey = 'notes' | 'tasks' | 'drawings' | 'places' | 'calendar' | 'bookmarks' | 'passwords' | 'authenticators';
 
 /** Structured picker tile identity (`aliasKey` is `null` for direct importer and Webcal cards). */
 export interface PickerCardKey {
@@ -55,6 +55,7 @@ const SECTION_OF_GROUP: ReadonlyMap<ImporterGroup, PickerSectionKey> = new Map<I
   ['contacts', 'calendar'],
   ['bookmarks', 'bookmarks'],
   ['passwords', 'passwords'],
+  ['authenticators', 'authenticators'],
 ]);
 
 const PICKER_SECTIONS: readonly { key: PickerSectionKey; titleKey: string }[] = [
@@ -65,6 +66,7 @@ const PICKER_SECTIONS: readonly { key: PickerSectionKey; titleKey: string }[] = 
   { key: 'calendar', titleKey: 'importPick.groupCalendar' },
   { key: 'bookmarks', titleKey: 'shell:tagsRail.bookmarks' },
   { key: 'passwords', titleKey: 'shell.tabVault' },
+  { key: 'authenticators', titleKey: 'importPick.groupAuthenticators' },
 ];
 
 const WEBCAL_TYPES = 'webcal://';

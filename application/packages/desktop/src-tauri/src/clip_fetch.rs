@@ -100,13 +100,29 @@ pub struct Guard {
     pub allow: Option<SocketAddr>,
 }
 
+mod interfaces;
+
 impl Guard {
-    fn permits(&self, addr: SocketAddr) -> bool {
+    fn check_hop(&self, addrs: &[SocketAddr], local: Option<&[interfaces::Interface]>) -> Result<SocketAddr, &'static str> {
+        let first = *addrs.first().ok_or("dns")?;
+        let Some(local) = local.filter(|snapshot| !snapshot.is_empty()) else {
+            if addrs.iter().any(|a| !self.permits(*a, &[]) || is_own_address(a.ip())) {
+                return Err("blocked-address");
+            }
+            return Ok(first);
+        };
+        if addrs.iter().any(|a| !self.permits(*a, local)) {
+            return Err("blocked-address");
+        }
+        Ok(first)
+    }
+
+    fn permits(&self, addr: SocketAddr, local: &[interfaces::Interface]) -> bool {
         #[cfg(test)]
         if self.allow == Some(addr) {
             return true;
         }
-        !is_blocked(addr.ip()) && !is_own_address(addr.ip()) && !is_bad_port(addr.port())
+        !is_blocked(addr.ip()) && !is_bad_port(addr.port()) && !local.iter().any(|net| net.contains(addr.ip()))
     }
 }
 
@@ -157,19 +173,15 @@ fn is_blocked_v4(ip: Ipv4Addr) -> bool {
 }
 
 fn is_blocked_v6(ip: Ipv6Addr) -> bool {
-    if let Some(v4) = embedded_v4(ip) {
-        return is_blocked_v4(v4);
+    let s = ip.segments();
+    let mapped = ip.to_ipv4_mapped().is_some() || s[..6] == [0x64, 0xff9b, 0, 0, 0, 0];
+    if !mapped && !(0x2000..=0x3fff).contains(&s[0]) {
+        return true;
     }
-    let first = ip.segments()[0];
-    ip.is_unspecified()
-        || ip.is_loopback()
-        || ip.is_multicast()
-        || (first & 0xfe00) == 0xfc00 // unique local fc00::/7
-        || (first & 0xffc0) == 0xfe80 // link local fe80::/10
-        || (first & 0xffc0) == 0xfec0 // site local fec0::/10
-        || first == 0x2001 && ip.segments()[1] == 0x0db8 // documentation
-        || first == 0x0100 && ip.segments()[1..4] == [0, 0, 0] // discard 100::/64
-        || first == 0x0064 && ip.segments()[1] == 0xff9b && ip.segments()[2] == 0x0001 // local NAT64 64:ff9b:1::/48, any layout
+    (s[0] == 0x2001 && (s[1] < 0x200 || s[1] == 0xdb8))
+        || (s[0] == 0x3fff && s[1] < 0x1000)
+        || (matches!(s[4], 0 | 0x0200) && s[5] == 0x5efe)
+        || embedded_v4(ip).is_some_and(is_blocked_v4)
 }
 
 /// The IPv4 address inside a mapped (`::ffff:a.b.c.d`), translated
@@ -241,17 +253,15 @@ async fn resolve(url: &Url, guard: &Guard) -> Result<SocketAddr, &'static str> {
             .collect(),
         None => return Err("bad-url"),
     };
-    let first = *addrs.first().ok_or("dns")?;
-    if addrs.iter().any(|a| !guard.permits(*a)) {
-        return Err("blocked-address");
-    }
-    Ok(first)
+    guard.check_hop(&addrs, interfaces::snapshot().as_deref())
 }
 
 /// Certificates are checked offline, against the Mozilla root list, on every
 /// platform. A platform verifier may fetch a missing issuer certificate from
 /// an address the site's certificate names, outside every check above.
 pub(crate) fn tls_config() -> Result<rustls::ClientConfig, &'static str> {
+    // Stay on ring across desktop and mobile targets instead of aws-lc-rs's native build toolchain.
+    #[allow(deprecated)]
     let provider = Arc::new(rustls::crypto::ring::default_provider());
     let roots = rustls::RootCertStore { roots: webpki_roots::TLS_SERVER_ROOTS.to_vec() };
     Ok(rustls::ClientConfig::builder_with_provider(provider)
@@ -404,6 +414,19 @@ mod tests {
     }
 
     #[test]
+    fn refuses_special_ipv6_ranges() {
+        for s in [
+            "2001::1", "2001:2::1", "2001:10::1", "2001:20::1", "2001:1ff::1",
+            "3fff:fff::1", "4000::1", "2600::5efe:101:101", "2600::200:5efe:101:101",
+        ] {
+            assert!(is_blocked(ip(s)), "{s} must be refused");
+        }
+        for s in ["2001:200::1", "3fff:1000::1", "2600::200:5eff:101:101"] {
+            assert!(!is_blocked(ip(s)), "{s} should pass");
+        }
+    }
+
+    #[test]
     fn allows_public_ipv6() {
         for s in ["2606:4700:4700::1111", "2a00:1450:4001::200e", "::ffff:1.1.1.1", "64:ff9b::101:101", "2002:0101:0101::1"] {
             assert!(!is_blocked(ip(s)), "{s} is public");
@@ -415,15 +438,11 @@ mod tests {
         assert!(is_bad_port(25) && is_bad_port(22) && is_bad_port(6667) && is_bad_port(10080));
         assert!(!is_bad_port(80) && !is_bad_port(443) && !is_bad_port(8080));
         let guard = Guard::default();
-        assert!(!guard.permits("1.1.1.1:25".parse().unwrap()));
-        assert!(guard.permits("1.1.1.1:443".parse().unwrap()));
-        // Every interface address of this machine binds, so each is refused.
-        let probe = std::net::UdpSocket::bind("0.0.0.0:0").unwrap();
-        if probe.connect("1.1.1.1:53").is_ok() {
-            let own = probe.local_addr().unwrap().ip();
-            assert!(is_own_address(own), "{own} is this device");
-        }
-        assert!(!is_own_address("1.1.1.1".parse().unwrap()));
+        assert!(!guard.permits("1.1.1.1:25".parse().unwrap(), &[]));
+        assert!(guard.permits("1.1.1.1:443".parse().unwrap(), &[]));
+        // The fallback can check its own loopback without making a request.
+        assert!(is_own_address(ip("127.0.0.1")));
+        assert_eq!(guard.check_hop(&["[::1]:443".parse().unwrap()], None), Err("blocked-address"));
     }
 
     #[test]

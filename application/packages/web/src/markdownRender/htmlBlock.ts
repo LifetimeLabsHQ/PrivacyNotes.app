@@ -100,7 +100,7 @@ const REMOVED_ELEMENTS = [
 // The attributes a raw HTML block always loses, besides every `on` handler
 // and the `id` and `name` of the walk. `action` and `formaction` name the
 // address a button or a field sends to, and the editor writes neither.
-const REMOVED_ATTRS = new Set(['usemap', 'action', 'formaction', ...TOP_LAYER_ATTRS]);
+const REMOVED_ATTRS = new Set(['usemap', 'action', 'formaction', 'data-pn-ninja-help', ...TOP_LAYER_ATTRS]);
 
 /**
  * DOMPurify's settings for a raw HTML block: HTML only, our lists of removed
@@ -274,10 +274,10 @@ function cleanEditorHtml(html: string): string {
         el.removeAttribute(attr.name);
       } else if (LOADING_ATTRS.has(name) && !loadingSources(name, attr.value).every(allowedImageSource)) {
         el.removeAttribute(attr.name);
-      } else if ((name === 'href' || name === 'xlink:href') && sanitizeLinkHref(attr.value) === null) {
-        // The same targets as a Markdown link (sanitizeLinkHref). A link
-        // without its target is its text.
-        el.removeAttribute(attr.name);
+      } else if (name === 'href' || name === 'xlink:href') {
+        const href = sanitizeLinkHref(attr.value);
+        if (href === null) el.removeAttribute(attr.name);
+        else if (href !== attr.value) el.setAttribute(attr.name, href);
       } else if (
         name === 'src' &&
         // Test the parser-normalized form, never the raw attribute. See
@@ -321,6 +321,10 @@ function cleanEditorHtml(html: string): string {
         else el.removeAttribute('class');
       }
     }
+    // Inline code inside aligned HTML bypasses the Markdown code renderer.
+    if (el.tagName === 'CODE' && !el.closest('pre') && /[ \t]{2}/.test(el.textContent ?? '')) {
+      (el as HTMLElement).style.whiteSpace = 'break-spaces';
+    }
     // `rel="opener"` hands the page a link opens a handle on this tab, which
     // it can send to a copy of the sign-in. Every link gets the rel the
     // renderer writes on its own.
@@ -334,5 +338,7 @@ function cleanEditorHtml(html: string): string {
       (first as Text).data = '\n' + (first as Text).data;
     }
   });
-  return root.innerHTML;
+  // Character references can decode to internal delimiters during parsing.
+  // Strip them before the next pass or any block restoration (markdownRenderValues.test.ts).
+  return root.innerHTML.replaceAll('\x01', '').replaceAll('\x02', '');
 }

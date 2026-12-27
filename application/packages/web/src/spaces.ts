@@ -1,3 +1,4 @@
+import { isStandaloneType } from './tasks/standaloneType';
 /**
  * Spaces: up to 6 views of one vault (`personal`, `work`, `s1`-`s4`) that only
  * filter lists; sync, backup and export never drop an item by space. Unfiled
@@ -11,11 +12,48 @@ import type { FolderDef } from './folders';
 import { feedLookKey, folderLookKey, renameTagLook, setItemLook, validateItemStyles, type ItemStyles } from './itemStyles';
 import { mergeRegisterMaps, registerMapsEqual, stampAfter, validateRegisterMap, type RegisterMap } from './registers';
 import { foldForMatch } from './textMatch';
+import type { View } from './views';
 
-export const SPACE_SLOTS = ['personal', 'work', 's1', 's2', 's3', 's4'] as const;
+import { ALL_SPACE_IDS, isSpaceId, SPACE_SLOTS, type SpaceId } from './spaceIds';
+export { isSpaceId, SPACE_SLOTS, type SpaceId };
 const SPARE_SLOTS = ['s1', 's2', 's3', 's4'] as const;
-export type SpaceId = (typeof SPACE_SLOTS)[number];
 export type SpareSpaceId = (typeof SPARE_SLOTS)[number];
+/** Content sections that can be toggled per Private or Shared Space. */
+export const SPACE_SECTIONS = [
+  'all',
+  'tasks',
+  'vault',
+  'files',
+  'calendar',
+  'journal',
+  'contacts',
+  'bookmarks',
+  'drawings',
+] as const;
+export type SpaceSection = (typeof SPACE_SECTIONS)[number];
+const SPACE_SECTION_SET: ReadonlySet<string> = new Set(SPACE_SECTIONS);
+
+export function isSpaceSection(v: unknown): v is SpaceSection {
+  return typeof v === 'string' && SPACE_SECTION_SET.has(v);
+}
+
+/** Sentinel stored in `<slot>.hide` when a slot explicitly enables every section
+ *  (distinct from `null`/absent, which inherits legacy `hiddenViews`). Non-empty
+ *  so `validateRegisterMap` on older clients preserves it across sync round-trips. */
+const SPACE_HIDE_NONE = 'none';
+
+/** Parse a comma-separated list of hidden section keys in canonical order.
+ *  Never hides all sections (falls back to empty if every section is listed). */
+export function parseHiddenSpaceSections(raw: string | null | undefined): SpaceSection[] {
+  if (!raw || typeof raw !== 'string' || raw === SPACE_HIDE_NONE) return [];
+  const seen = new Set<SpaceSection>();
+  for (const part of raw.split(',')) {
+    const trimmed = part.trim();
+    if (isSpaceSection(trimmed)) seen.add(trimmed);
+  }
+  if (seen.size === 0 || seen.size >= SPACE_SECTIONS.length) return [];
+  return SPACE_SECTIONS.filter((s) => seen.has(s));
+}
 /** Alias kept for internal callers; prefer SpaceId everywhere. */
 export type Space = SpaceId;
 /** What the switch shows on this device: one space, or every item. All is a
@@ -41,13 +79,7 @@ export interface HiddenSpace extends Omit<ResolvedSpace, 'id'> {
   canRemove: boolean;
 }
 
-const ALL_SPACE_IDS: ReadonlySet<SpaceId> = new Set(SPACE_SLOTS);
-const SPACE_SLOT_SET: ReadonlySet<string> = ALL_SPACE_IDS;
 const SPARE_SLOT_SET: ReadonlySet<string> = new Set(SPARE_SLOTS);
-
-export function isSpaceId(v: unknown): v is SpaceId {
-  return typeof v === 'string' && SPACE_SLOT_SET.has(v);
-}
 
 function isSpareSpaceId(v: unknown): v is SpareSpaceId {
   return typeof v === 'string' && SPARE_SLOT_SET.has(v);
@@ -96,6 +128,28 @@ export function validateSpaceSlots(raw: unknown, now = Date.now()): RegisterMap 
       }
       continue;
     }
+    if (attr === 'trackers') {
+      if (isSpaceId(slot) && (reg.v === null || reg.v === '1' || reg.v === '0')) {
+        out[key] = reg;
+      }
+      continue;
+    }
+    if (attr === 'hide') {
+      if (!isSpaceId(slot)) continue;
+      if (reg.v === null || reg.v === SPACE_HIDE_NONE) {
+        out[key] = reg;
+        continue;
+      }
+      const parts = reg.v.split(',').map((p) => p.trim()).filter(Boolean);
+      const valid = parts.length > 0 && parts.every((p) => isSpaceSection(p));
+      if (valid) {
+        const canonical = parseHiddenSpaceSections(reg.v);
+        if (canonical.length > 0) {
+          out[key] = { v: canonical.join(','), at: reg.at };
+        }
+      }
+      continue;
+    }
     out[key] = reg;
   }
   return out;
@@ -133,6 +187,140 @@ export function isSpaceOn(slots: RegisterMap | undefined, id: SpaceId): boolean 
 
 export function liveSpaceIds(slots: RegisterMap | undefined): SpaceId[] {
   return SPACE_SLOTS.filter((id) => isSpaceOn(slots, id));
+}
+
+/** Whether tracker visibility per private space has been customized. Once true,
+ *  newly created spaces start hidden unless explicitly enabled. */
+export function spaceTrackersCustomized(slots: RegisterMap | undefined, exclude?: SpaceId): boolean {
+  if (!slots) return false;
+  for (const id of SPACE_SLOTS) {
+    if (id === exclude) continue;
+    const v = slots[`${id}.trackers`]?.v;
+    if (v === '1' || v === '0') return true;
+  }
+  return false;
+}
+
+/** Whether trackers are visible in one private space slot. Before any
+ *  customization every space defaults to visible; after customization an unset
+ *  slot starts hidden. */
+export function isSpaceTrackersOn(slots: RegisterMap | undefined, id: SpaceId): boolean {
+  const v = slots?.[`${id}.trackers`]?.v;
+  if (v === '1') return true;
+  if (v === '0') return false;
+  return !spaceTrackersCustomized(slots);
+}
+
+/** Whether trackers are shown for `viewSpace`. `All spaces` is derived: it
+ *  hides trackers whenever any active private space is excluded. */
+export function areTrackersVisibleInView(
+  slots: RegisterMap | undefined,
+  viewSpace: SpaceView,
+  spacesOn: boolean,
+): boolean {
+  if (!spacesOn) return true;
+  if (viewSpace === 'all') {
+    return liveSpaceIds(slots).every((id) => isSpaceTrackersOn(slots, id));
+  }
+  return isSpaceTrackersOn(slots, viewSpace);
+}
+
+/** Whether any active private space currently hides trackers while Spaces is on. */
+export function areTrackersRestricted(slots: RegisterMap | undefined, spacesOn: boolean): boolean {
+  return spacesOn && !areTrackersVisibleInView(slots, 'all', true);
+}
+
+/** Set tracker visibility for one private space slot. First customization stamps
+ *  every live space explicitly so existing visible spaces stay visible while
+ *  future spaces start hidden. */
+export function writeSpaceTrackers(
+  slots: RegisterMap,
+  id: SpaceId,
+  visible: boolean,
+  liveIds: readonly SpaceId[] = liveSpaceIds(slots),
+): RegisterMap {
+  let next = slots;
+  if (!spaceTrackersCustomized(slots)) {
+    for (const liveId of liveIds) {
+      if (liveId === id) continue;
+      next = writeSlotRegister(next, `${liveId}.trackers`, '1');
+    }
+  }
+  return writeSlotRegister(next, `${id}.trackers`, visible ? '1' : '0');
+}
+
+/** Sections hidden in one private space slot. Before a slot is customized, it
+ *  inherits `fallbackHiddenViews` (keeping at least one section visible). */
+export function spaceHiddenSections(
+  slots: RegisterMap | undefined,
+  id: SpaceId,
+  fallbackHiddenViews: readonly View[] = [],
+): SpaceSection[] {
+  const reg = slots?.[`${id}.hide`];
+  if (reg && reg.v !== null) return parseHiddenSpaceSections(reg.v);
+  const inherited = SPACE_SECTIONS.filter((s) => fallbackHiddenViews.includes(s));
+  return inherited.length >= SPACE_SECTIONS.length ? inherited.filter((s) => s !== 'all') : inherited;
+}
+
+/** Whether a content section is enabled in one private space slot. */
+export function isSpaceSectionOn(
+  slots: RegisterMap | undefined,
+  id: SpaceId,
+  section: SpaceSection,
+  fallbackHiddenViews: readonly View[] = [],
+): boolean {
+  return !spaceHiddenSections(slots, id, fallbackHiddenViews).includes(section);
+}
+
+/** Effective hidden sidebar views for the active view space. When Spaces is off
+ *  returns `globalHiddenViews`. When Spaces is on, `All spaces` shows any
+ *  section enabled in at least one live Space. */
+export function effectiveHiddenViewsForSpace(
+  slots: RegisterMap | undefined,
+  viewSpace: SpaceView,
+  spacesOn: boolean,
+  globalHiddenViews: readonly View[],
+): View[] {
+  if (!spacesOn) return [...globalHiddenViews];
+  const out: View[] = globalHiddenViews.filter((v) => !isSpaceSection(v));
+  const live = liveSpaceIds(slots);
+  for (const sec of SPACE_SECTIONS) {
+    const visible = viewSpace === 'all'
+      ? live.some((id) => isSpaceSectionOn(slots, id, sec, globalHiddenViews))
+      : isSpaceSectionOn(slots, viewSpace, sec, globalHiddenViews);
+    if (!visible) out.push(sec);
+  }
+  return out;
+}
+
+/** Set the full hidden sections list for one private space slot. Refuses to
+ *  hide every section so a space always keeps at least one visible section. */
+export function writeSpaceHiddenSections(
+  slots: RegisterMap,
+  id: SpaceId,
+  hidden: readonly SpaceSection[],
+): RegisterMap {
+  const unique = SPACE_SECTIONS.filter((s) => hidden.includes(s));
+  if (unique.length >= SPACE_SECTIONS.length) return slots;
+  return writeSlotRegister(slots, `${id}.hide`, unique.length === 0 ? SPACE_HIDE_NONE : unique.join(','));
+}
+
+/** Toggle one content section for one private space slot. Refuses to turn off
+ *  the last remaining visible section. */
+export function writeSpaceSection(
+  slots: RegisterMap,
+  id: SpaceId,
+  section: SpaceSection,
+  visible: boolean,
+  fallbackHiddenViews: readonly View[] = [],
+): RegisterMap {
+  const current = spaceHiddenSections(slots, id, fallbackHiddenViews);
+  const next = visible
+    ? current.filter((s) => s !== section)
+    : current.includes(section)
+      ? current
+      : [...current, section];
+  return writeSpaceHiddenSections(slots, id, next);
 }
 
 export function defaultSpaceIcon(id: SpaceId): SpaceDefaultIcon {
@@ -221,16 +409,38 @@ export function createSpareSpace(
   id: SpareSpaceId,
   name: string,
   icon?: string | null,
+  opts?: { hiddenSections?: readonly SpaceSection[]; trackersVisible?: boolean },
 ): RegisterMap {
+  // Reused slots must never inherit an older space's visibility. After any
+  // customization a brand new space starts with trackers hidden; before
+  // customization it resets to null so all spaces remain visible by default.
+  const customized = spaceTrackersCustomized(slots, id);
   let next = writeSpaceOn(slots, id, true);
   next = writeSpaceName(next, id, name);
   if (icon !== undefined) next = writeSpaceIcon(next, id, icon);
+  if (opts?.hiddenSections !== undefined) {
+    const clean = SPACE_SECTIONS.filter((s) => opts.hiddenSections!.includes(s));
+    next = writeSlotRegister(
+      next,
+      `${id}.hide`,
+      clean.length > 0 && clean.length < SPACE_SECTIONS.length ? clean.join(',') : null,
+    );
+  } else {
+    next = writeSlotRegister(next, `${id}.hide`, null);
+  }
+  if (typeof opts?.trackersVisible === 'boolean') {
+    next = writeSpaceTrackers(next, id, opts.trackersVisible, liveSpaceIds(next));
+  } else {
+    next = writeSlotRegister(next, `${id}.trackers`, customized ? '0' : null);
+  }
   return next;
 }
 
 export function clearHiddenSpare(slots: RegisterMap, id: SpareSpaceId): RegisterMap {
   let next = writeSpaceName(slots, id, null);
   next = writeSpaceIcon(next, id, null);
+  next = writeSlotRegister(next, `${id}.trackers`, null);
+  next = writeSlotRegister(next, `${id}.hide`, null);
   return next;
 }
 
@@ -294,6 +504,7 @@ export function emptyOffSpare(
   folders: readonly FolderDef[],
   styles: ItemStyles,
   liveFeedIds?: ReadonlySet<string>,
+  occupied?: ReadonlySet<SpaceId>,
 ): SpareSpaceId | null {
   const roots = storedRootCounts(folders, styles);
   const feeds = storedFeedCounts(styles, liveFeedIds);
@@ -302,7 +513,7 @@ export function emptyOffSpare(
     if ((slots?.[`${id}.name`]?.v ?? null) !== null) continue;
     if ((slots?.[`${id}.icon`]?.v ?? null) !== null) continue;
     if ((roots.get(id) ?? 0) > 0) continue;
-    if ((feeds.get(id) ?? 0) > 0) continue;
+    if (occupied?.has(id) || (feeds.get(id) ?? 0) > 0) continue;
     return id;
   }
   return null;
@@ -315,6 +526,7 @@ export function hiddenSpareSpaces(
   styles: ItemStyles,
   t: TFunction,
   liveFeedIds?: ReadonlySet<string>,
+  occupied?: ReadonlySet<SpaceId>,
 ): HiddenSpace[] {
   const roots = storedRootCounts(folders, styles);
   const feeds = storedFeedCounts(styles, liveFeedIds);
@@ -324,13 +536,14 @@ export function hiddenSpareSpaces(
     const resolved = resolveSpace(slots, id, t);
     const folderCount = roots.get(id) ?? 0;
     const feedCount = feeds.get(id) ?? 0;
-    if (resolved.customName === null && resolved.icon === null && folderCount === 0 && feedCount === 0) continue;
+    const canRemove = folderCount === 0 && feedCount === 0 && !occupied?.has(id);
+    if (resolved.customName === null && resolved.icon === null && canRemove) continue;
     out.push({
       ...resolved,
       id,
       folderCount,
       feedCount,
-      canRemove: folderCount === 0 && feedCount === 0,
+      canRemove,
     });
   }
   return out;
@@ -343,8 +556,9 @@ export function canRemoveHiddenSpare(
   folders: readonly FolderDef[],
   styles: ItemStyles,
   liveFeedIds?: ReadonlySet<string>,
+  occupied?: ReadonlySet<SpaceId>,
 ): boolean {
-  if (isSpaceOn(slots, id)) return false;
+  if (isSpaceOn(slots, id) || occupied?.has(id)) return false;
   const folderCount = storedRootCounts(folders, styles).get(id) ?? 0;
   const feedCount = storedFeedCounts(styles, liveFeedIds).get(id) ?? 0;
   return folderCount === 0 && feedCount === 0;
@@ -362,6 +576,27 @@ export function resolveViewSpace(
   return storedSpace === 'all' || liveIds.has(storedSpace) ? storedSpace : 'personal';
 }
 
+/** The space view the switch key opens next: the live spaces in their order, then All. */
+export function nextSpaceView(view: SpaceView, live: readonly SpaceId[]): SpaceView {
+  const order: SpaceView[] = [...live, 'all'];
+  return order[(order.indexOf(view) + 1) % order.length]!;
+}
+
+// Recoverable and shielded items reserve their stored slots too.
+export function taskSpaceIds(notes: readonly LocalNote[]) {
+  const ids = new Set<SpaceId>();
+  for (const n of notes) {
+    const id = n.trackers?.taskSpace;
+    if (isStandaloneType(n.type) && isSpaceId(id)) ids.add(id);
+  }
+  return ids;
+}
+
+export function spacesInUse(liveRootCounts: ReadonlyMap<SpaceId, number>): boolean {
+  for (const [id, count] of liveRootCounts) if (id !== 'personal' && count > 0) return true;
+  return false;
+}
+
 /** The live space a root folder resolves to (hidden spare slots fall back to Personal). */
 function rootSpace(styles: ItemStyles, rootId: string, liveIds: ReadonlySet<SpaceId>): SpaceId {
   const stored = storedRootSpace(styles, rootId);
@@ -374,17 +609,25 @@ export function folderSpaces(
   styles: ItemStyles,
   liveIds: ReadonlySet<SpaceId> = ALL_SPACE_IDS,
 ): Map<string, SpaceId> {
-  return resolveFolderSpaces(folders, (rootId) => rootSpace(styles, rootId, liveIds));
+  const map = resolveFolderSpaces(folders, (rootId) => rootSpace(styles, rootId, liveIds));
+  liveSpaces.set(map, liveIds);
+  return map;
 }
 
-/** The space an item belongs to. A missing folder reads as unfiled (Personal). */
-export function noteSpace(n: Pick<LocalNote, 'folderId'>, spaces: ReadonlyMap<string, SpaceId>): SpaceId {
+// Hidden slots affect the display of unfiled tasks too, including spaces without folders.
+const liveSpaces = new WeakMap<ReadonlyMap<string, SpaceId>, ReadonlySet<SpaceId>>();
+type LocatedItem = Pick<LocalNote, 'folderId'> & { type?: string; trackers?: LocalNote['trackers'] };
+export function noteSpace(n: LocatedItem, spaces: ReadonlyMap<string, SpaceId>): SpaceId {
+  const stored = n.trackers?.taskSpace;
+  if (isStandaloneType(n.type) && isSpaceId(stored)) {
+    return liveSpaces.get(spaces)?.has(stored) === false ? 'personal' : stored;
+  }
   return (n.folderId ? spaces.get(n.folderId) : undefined) ?? 'personal';
 }
 
 /** Whether an item shows in a space. */
 export function inSpace(
-  n: Pick<LocalNote, 'folderId'>,
+  n: LocatedItem,
   space: SpaceId,
   spaces: ReadonlyMap<string, SpaceId>,
 ): boolean {

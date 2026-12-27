@@ -1,3 +1,4 @@
+import { readingNote } from '../tasks/readableTask';
 import i18n, { activeLocale } from '../i18n';
 import { trackerRows, trackerHeading } from '../trackerExport';
 import { loadLocalSettings } from '../userSettings';
@@ -12,7 +13,7 @@ import type { VaultContent } from '../vaultFields';
 import { NOTE_LIGHT_BG, resolveNoteBackgroundColor, type LookColor } from '../itemStyles';
 import { linkExportMarkdown } from '../linkBody';
 import { NOTE_FONTS, noteFontStack, readLineSpacing, type NoteFont } from '../theme';
-import { noteFontExportStack, readNoteFont } from '../noteFont';
+import { headingScale, noteFontExportStack, readHeadingSizes, readNoteFont } from '../noteFont';
 import { contactDisplayName, contactFullName, contactInitialsFor, formatAddressLines, formatContactDate, parseContactBody, telHref, type Contact } from '../contactBody';
 import { escapeHtml } from '../escapeHtml';
 import { readPageNumbers } from '../pageNumbers';
@@ -26,15 +27,6 @@ import { noteDocumentCss } from './noteHtmlCss';
 // The markdown → HTML converter lives in markdownRender.ts and is
 // shared with the Burn-After-Reading viewer.
 
-/**
- * Build a standalone printable HTML document for one note.
- *
- * - White background, black serif body, readable line length.
- * - @media print rules so File → Print produces A4-friendly output
- *   with no browser chrome and a sensible title in the header.
- * - Embedded CSS only (no external fonts, no CDN calls) so the file
- *   works fully offline after download.
- */
 /** Render a vault item's fields as a table instead of its raw JSON body. */
 function renderVaultHtml(vault: VaultContent, locale?: string): string {
   let html = vault.fields.length
@@ -145,13 +137,15 @@ export function buildNoteHtmlDocument(
   folderPath: string[] = [],
   titleOnly = false,
   noteColor?: LookColor | null,
+  includeTrackers = true,
 ): string {
+  note = readingNote(note);
   const title = note.title.trim() || 'Untitled';
   const vault = vaultContent(note);
   const linkMd = linkExportMarkdown(note);
   const contact = note.type === 'contact' ? parseContactBody(note.body) : null;
   const locale = activeLocale();
-  const rendered = linkMd
+  const rendered = linkMd !== null
     ? renderMarkdown(linkMd, locale)
     : contact
       ? renderContactHtml(note.title, contact, locale)
@@ -178,10 +172,6 @@ export function buildNoteHtmlDocument(
     folderPath.length > 0
       ? `<div class="note-folder">${escapeHtml(folderPath.join(' / '))}</div>`
       : '';
-  // A printed journal entry without its mood, sleep and step count is
-  // missing half of what the entry recorded. HTML and print are terminal
-  // formats (nothing reads them back), so this is the readable rendering;
-  // the machine-readable copy rides in the markdown front-matter instead.
   // The schedule under the title: an event's, or a dated note's or task
   // list's, and a journal entry's time when it has one. The day of a journal
   // entry is its title already.
@@ -198,7 +188,9 @@ export function buildNoteHtmlDocument(
   const pageBg = resolvedColor ? NOTE_LIGHT_BG[resolvedColor] : '#ffffff';
   const isTinted = pageBg !== '#ffffff';
   const trackerSettings = settings.trackerSettings;
-  const rows = trackerRows(note.trackers, trackerSettings, trackerSettings.customTrackers, settings.factors);
+  const rows = includeTrackers
+    ? trackerRows(note.trackers, trackerSettings, trackerSettings.customTrackers, settings.factors)
+    : [];
   const trackersHtml =
     rows.length > 0
       ? `<section class="trackers">
@@ -234,6 +226,9 @@ export function buildNoteHtmlDocument(
         ? 'var(--pn-sans)'
         : `${noteFontStack(noteFont, {})}, ${EMOJI_FALLBACK}`;
   const customFontOverrides = [
+    ...Object.entries(readHeadingSizes(note.trackers) ?? {}).map(
+      ([level, px]) => `  .content h${level} { font-size: ${headingScale(px)}em; }\n`,
+    ),
     customSans ? `  .content [style*="ui-sans-serif"] { font-family: ${customSans} !important; }\n` : '',
     customSerif ? `  .content [style*="ui-serif"] { font-family: ${customSerif} !important; }\n` : '',
     customMono ? `  .content [style*="ui-monospace"] { font-family: ${customMono} !important; }\n` : '',

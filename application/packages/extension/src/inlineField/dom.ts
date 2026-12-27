@@ -1,7 +1,6 @@
 import { browser } from 'wxt/browser';
 import type { InlineFieldKind } from '../fill/rules';
 import {
-  accumulateSubframeRect,
   computeButtonRect,
   isClippedByAncestors,
   measureSiteIconShift,
@@ -10,7 +9,6 @@ import {
 } from '../inlinePos';
 import { checkAncestorVisibility } from '../inlineSecurity';
 import {
-  MAX_SUB_FRAME_DEPTH,
   type InlineFieldMessage,
   type InlineRect,
   type InlineTheme,
@@ -82,11 +80,13 @@ export function findModalContainer(el: Element | null): Element {
   return document.body ?? document.documentElement;
 }
 
+export const OVERLAY_EFFECTS = 'opacity:1!important;visibility:visible!important;filter:none!important;backdrop-filter:none!important;mask:none!important;mask-image:none!important;-webkit-mask-image:none!important;clip-path:none!important;mix-blend-mode:normal!important;isolation:isolate!important;transform:none!important;';
+
 export function rectToCss(rect: InlineRect, isList = false): string {
   const shadow = isList
     ? 'border-radius:10px!important;box-shadow:0 10px 28px rgba(15,23,42,0.16),0 2px 6px rgba(15,23,42,0.08)!important;'
     : 'border-radius:6px!important;box-shadow:none!important;';
-  return `position:fixed!important;inset:auto!important;left:${rect.left}px!important;top:${rect.top}px!important;width:${rect.width}px!important;height:${rect.height}px!important;margin:0!important;padding:0!important;border:0!important;background:transparent!important;overflow:hidden!important;z-index:2147483647!important;${shadow}`;
+  return `display:block!important;position:fixed!important;inset:auto!important;left:${rect.left}px!important;top:${rect.top}px!important;width:${rect.width}px!important;height:${rect.height}px!important;margin:0!important;padding:0!important;border:0!important;background:transparent!important;overflow:hidden!important;z-index:2147483647!important;${shadow}${OVERLAY_EFFECTS}`;
 }
 
 export function findTabbables(root: Document): HTMLElement[] {
@@ -99,7 +99,7 @@ export function findTabbables(root: Document): HTMLElement[] {
 
 export function computeInputGeometry(
   input: HTMLInputElement,
-  kind: NonNullable<InlineFieldKind>,
+  kind: NonNullable<InlineFieldKind> | { kind: 'card' | 'identity' | 'alias' | 'custom' },
   isOwned: (el: Element) => boolean,
 ): {
   rect: InlineRect;
@@ -157,92 +157,4 @@ export function computeInputGeometry(
   }
 
   return { rect, buttonRect: btn, rtl };
-}
-
-export function relaySubframeOffset(
-  nonce: string,
-  rect: InlineRect,
-  buttonRect: InlineRect | null,
-  rtl: boolean,
-): void {
-  window.parent.postMessage(
-    { pnOffset: true, nonce, depth: 0, rect, buttonRect, rtl },
-    '*',
-  );
-}
-
-export function handleSubframeOffsetMessage(event: MessageEvent, isTopFrame: boolean): void {
-  const data = event.data as {
-    pnOffset?: boolean;
-    nonce?: unknown;
-    depth?: unknown;
-    rect?: InlineRect;
-    buttonRect?: InlineRect | null;
-    rtl?: boolean;
-  } | null;
-  if (!data || data.pnOffset !== true || typeof data.nonce !== 'string') return;
-  if (typeof data.depth !== 'number' || data.depth >= MAX_SUB_FRAME_DEPTH) return;
-  if (!data.rect) return;
-
-  // Identify child <iframe> strictly by Window object identity (never URL string),
-  // walking open ShadowRoots as well as light DOM.
-  let childFrame: HTMLIFrameElement | null = null;
-  const searchRoot = (root: Document | ShadowRoot): void => {
-    if (childFrame) return;
-    for (const f of root.querySelectorAll('iframe')) {
-      if (f.contentWindow === event.source) {
-        childFrame = f;
-        return;
-      }
-    }
-    for (const el of root.querySelectorAll('*')) {
-      if (el.shadowRoot) {
-        searchRoot(el.shadowRoot);
-        if (childFrame) return;
-      }
-    }
-  };
-  searchRoot(document);
-  if (!childFrame) return;
-  const foundFrame: HTMLIFrameElement = childFrame;
-
-  const fr = toRect(foundFrame.getBoundingClientRect());
-  const cs = getComputedStyle(foundFrame);
-  const bl = parseFloat(cs.borderLeftWidth) || 0;
-  const pl = parseFloat(cs.paddingLeft) || 0;
-  const bt = parseFloat(cs.borderTopWidth) || 0;
-  const pt = parseFloat(cs.paddingTop) || 0;
-  const br = parseFloat(cs.borderRightWidth) || 0;
-  const pr = parseFloat(cs.paddingRight) || 0;
-  const bb = parseFloat(cs.borderBottomWidth) || 0;
-  const pb = parseFloat(cs.paddingBottom) || 0;
-
-  const nextRect = accumulateSubframeRect(data.rect, fr, bl, pl, bt, pt, br, pr, bb, pb);
-  if (!nextRect) return;
-  const nextBtn = data.buttonRect
-    ? accumulateSubframeRect(data.buttonRect, fr, bl, pl, bt, pt, br, pr, bb, pb)
-    : null;
-
-  if (isTopFrame) {
-    void trySend({
-      type: 'inline:subframeRect',
-      nonce: data.nonce,
-      rect: nextRect,
-      buttonRect: nextBtn,
-      viewport: currentViewport(),
-      rtl: Boolean(data.rtl),
-    });
-  } else {
-    window.parent.postMessage(
-      {
-        pnOffset: true,
-        nonce: data.nonce,
-        depth: data.depth + 1,
-        rect: nextRect,
-        buttonRect: nextBtn,
-        rtl: Boolean(data.rtl),
-      },
-      '*',
-    );
-  }
 }

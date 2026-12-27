@@ -1,0 +1,88 @@
+{
+  "write": {
+    "saved": "已儲存。",
+    "autosaved": "已自動儲存。",
+    "changedOnDisk": "未儲存：磁碟上的檔案已變更。",
+    "failed": "未儲存。你的文字都還在。"
+  },
+  "clipboard": {
+    "readFailed": "Vim 無法讀取剪貼簿。請改用一般方式貼上。",
+    "reading": "Vim 正在等待讀取剪貼簿。按 Esc 可取消。",
+    "pasteDropped": "未貼上剪貼簿內容：目標位置的文字在此期間已變更。",
+    "writeFailed": "Vim 無法寫入剪貼簿。文字仍保存在暫存器中。",
+    "inNormal": "Vim 在 :normal 中不會讀取剪貼簿。"
+  },
+  "map": {
+    "invalid": "無效的按鍵對應：{{input}}",
+    "none": "沒有這個按鍵對應：{{input}}",
+    "empty": "找不到按鍵對應",
+    "noKey": "未新增，這裡沒有會送出 {{input}} 的按鍵"
+  },
+  "unsupported": "不支援：{{input}}",
+  "noFormatted": "這裡沒有排版檢視",
+  "nestedGlobal": "未執行：無法在 :g 或 :v 中再執行 :g 或 :v。",
+  "interrupted": "已中斷",
+  "err": {
+    "address": "E14: 無效的位址",
+    "expr": "E15: 無效的運算式",
+    "range": "E16: 無效的範圍",
+    "noInsert": "E29: 尚未插入文字",
+    "noPrevSub": "E33: 沒有上一個取代正規表示式",
+    "noPrevRe": "E35: 沒有上一個正規表示式",
+    "moveIntoSelf": "E134: 無法將行範圍移動到自身內部",
+    "markName": "E191: 參數必須是字母、單引號或反引號",
+    "hitTop": "E384: 搜尋至頂端仍找不到符合項目：{{pattern}}",
+    "hitBottom": "E385: 搜尋至底部仍找不到符合項目：{{pattern}}",
+    "argRequired": "E471: 需要參數",
+    "positive": "E487: 參數必須為正數",
+    "noBang": "E477: 不允許使用 !",
+    "noRange": "E481: 不允許指定範圍",
+    "trailing": "E488: 多餘的尾端字元：{{input}}",
+    "markNotSet": "錯誤：未設定標記",
+    "delmarksArg": "需要參數"
+  },
+  "substituted_other": "在 {{count}} 行中完成 {{subs}} 次取代",
+  "matchedOne": "在 1 行中找到 1 個符合項目",
+  "matched_other": "在 {{count}} 行中找到 {{subs}} 個符合項目",
+  "patternNotFound": "E486: 找不到樣式：{{pattern}}",
+  "regex": {
+    "unmatched": "{{code}}: 未成對的 {{atom}}",
+    "brace": "E554: \\{...} 中發生語法錯誤",
+    "backref": "E65: 無效的反向參照",
+    "multi": "E871: (NFA regexp) 不可連續使用多個量詞",
+    "misplaced": "E866: (NFA regexp) {{char}} 位置錯誤",
+    "invalid": "E383: 無效的搜尋字串：{{pattern}}"
+  },
+  "nothingIn": "E353: 暫存器 {{name}} 中沒有內容",
+  "wrapBottom": "已搜尋至底部，再從頂端繼續",
+  "wrapTop": "已搜尋至頂端，再從底部繼續",
+  "yanked": "已複製 {{n}} 行{{into}}",
+  "yankedBlock": "已複製 {{n}} 行區塊{{into}}",
+  "yankedInto": " 到 \"{{name}}",
+  "moreLines": "多了 {{n}} 行",
+  "fewerLines": "少了 {{n}} 行",
+  "shifted_other": "已位移（{{dir}}）{{n}} 行，共 {{count}} 次",
+  "registersHeader": "類型 名稱 內容",
+  "mode": {
+    "insert": "-- 插入 --",
+    "insertOne": "-- (插入) --",
+    "replace": "-- 取代 --",
+    "visual": "-- 視覺 --",
+    "visualLine": "-- 視覺 行 --",
+    "visualBlock": "-- 視覺 區塊 --"
+  },
+  "recording": "正在錄製 @{{name}}",
+  "set": {
+    "unknown": "未知的選項：{{input}}",
+    "value": "無效的參數：{{input}}",
+    "number": "= 後須接數字：{{input}}",
+    "positive": "參數必須為正數：{{input}}",
+    "trailing": "多餘的尾端字元：{{input}}",
+    "character": "不允許使用字元 <{{character}}>：{{input}}",
+    "noEffect": "在這裡沒有作用：{{input}}"
+  },
+  "vimrc": {
+    "unknown": "未知的指令：{{input}}",
+    "tooBig": "vimrc 超過 64 KB，因此完全未套用。"
+  }
+}

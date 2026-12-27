@@ -14,6 +14,10 @@
       "types": "./dist/chunkedBlob.d.ts",
       "import": "./dist/chunkedBlob.js"
     },
+    "./collab": {
+      "types": "./dist/collab.d.ts",
+      "import": "./dist/collab.js"
+    },
     "./extension": {
       "types": "./dist/extension.d.ts",
       "import": "./dist/extension.js"
@@ -48,15 +52,15 @@
     "clean": "rm -rf dist"
   },
   "dependencies": {
-    "@noble/ciphers": "^2.4.0",
-    "@noble/curves": "^2.4.0",
-    "@noble/ed25519": "^3.2.0",
-    "@noble/hashes": "^2.4.0",
-    "@noble/post-quantum": "0.7.1",
-    "@scure/bip39": "^2.4.0",
-    "@supabase/supabase-js": "^2.120.0"
+    "@noble/ciphers": "^2.5.0",
+    "@noble/curves": "2.5.0",
+    "@noble/ed25519": "^3.3.0",
+    "@noble/hashes": "2.5.0",
+    "@noble/post-quantum": "0.8.0",
+    "@scure/bip39": "2.5.0",
+    "@supabase/supabase-js": "^2.120.1"
   },
   "devDependencies": {
-    "typescript": "^7.0.2"
+    "typescript": "~7.0.2"
   }
 }

@@ -342,6 +342,7 @@ fn a_sign_out_ends_a_restore_too() {
     let (env, now) = (Fake::new(true), Instant::now());
     let mut flow = Flow::load(Disk::default());
     restoring(&mut flow, &env, restore_dav(), "pass word", TOKEN, now);
+    assert!(!flow.can_remove_for("departed"));
     let wipes = WIPES.with(|w| w.get());
     flow.remove(&env).unwrap();
     assert!(!flow.restoring());
@@ -608,4 +609,17 @@ fn one_watch_at_a_time_and_a_watch_that_lost_the_flow_ends_the_restore() {
     assert_eq!(WIPES.with(|w| w.get()), wipes + 1);
     restoring(&mut flow, &env, restore_s3(), "secret", TOKEN, now);
     assert!(flow.restore_watch_begin(), "and the next restore is watched again");
+}
+
+#[test]
+fn signing_wipes_the_prefix_and_derived_keys_on_return() {
+    use crate::own_storage::sigv4::{sign, Key};
+    let key = Key { key_id: "sample", secret: "synthetic", region: "us-east-1" };
+    let url = url::Url::parse("https://example.org/item").unwrap();
+    WIPES.with(|count| {
+        let before = count.get();
+        let signed = sign("GET", &url, &[], &[], &key, std::time::UNIX_EPOCH);
+        assert!(signed.authorization.contains("Signature="));
+        assert_eq!(count.get() - before, 6, "prefix, four keys and signature");
+    });
 }

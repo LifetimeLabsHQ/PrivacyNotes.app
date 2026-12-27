@@ -33,7 +33,7 @@ export async function save(options: { defaultPath?: string; title?: string; filt
 
 /** Desktop: the system's dialog for one file or one folder. The chosen path, or null on a cancel. */
 export async function open(
-  options: { directory?: boolean; recursive?: boolean; defaultPath?: string; title?: string; filters?: DialogFilter[] } = {},
+  options: { directory?: boolean; recursive?: boolean; sessionOnly?: boolean; defaultPath?: string; title?: string; filters?: DialogFilter[] } = {},
 ): Promise<string | null> {
   return invoke<string | null>('open_dialog', { options });
 }

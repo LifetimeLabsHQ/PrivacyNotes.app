@@ -12,6 +12,8 @@ export interface PopupRoute {
   /** The page the menu was opened on: a popup that falls back to a window
    *  has no active tab of its own. */
   url: string;
+  /** The address alone cannot distinguish two tabs on the same page. */
+  tabId?: number;
   /** The words to search for with `search`; the text to start from with `note`;
    *  `'selected'` with `saveTabs` to pre-filter to highlighted tabs. */
   query?: string;

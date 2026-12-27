@@ -9,8 +9,7 @@ import { useState, useMemo, useRef, useEffect, useCallback, useContext, type Dra
 import { MAC_DRAG_PROPS } from './macTitlebar';
 import { useTranslation } from 'react-i18next';
 import type { ContextMenuItem } from './ContextMenu';
-import type { LocalNote } from './db';
-import { resolveGroupBy, resolvePrefs, setPillarPrefs } from './listPrefs';
+import { resolveGroupBy } from './listPrefs';
 import {
   FILE_TYPE_ORDER,
   fileTypeGroupKey,
@@ -21,10 +20,11 @@ import {
 } from './listGroups';
 import { FolderGroupLabelsContext, FolderNamesContext } from './folderNames';
 import { parseDay } from './localDate';
-import { formatBytes, parseSizeToBytes } from './formatBytes';
+import { formatBytes } from './formatBytes';
 import { StorageBar, StorageFold } from './StorageBar';
-import { formatFileSize } from './attachmentValidation';
-import { editedAtOf, mimeToLabel } from './notesViewUtils';
+import { formatFileLimit, formatFileSize, perFileLimit } from './attachmentValidation';
+import { FREE_BASE_STORAGE_BYTES, PRO_BASE_STORAGE_BYTES } from './pricing';
+import { mimeToLabel } from './notesViewUtils';
 import { formatInstant, useDateFormatKey } from './intlFormat';
 import { CardGlyph, TagChips, fileGlyph } from './NoteRow';
 import { ItemFlags, ItemRow, ItemTile, shownFlags, type ItemFlag, type ItemRootProps, type ItemState, type ListItem } from './listItem';
@@ -45,235 +45,39 @@ import { ActiveFilterEntry, ActiveSearchEntry, FilteredEmpty, ListFilterChips, S
 import { ListNav } from './notesView/ListNav';
 import { PullToSyncBar, usePullToSync } from './pullToSync';
 import { ListPrefsPopover } from './ListPrefsPopover';
-import { useItemGroups, useToday } from './ListGroupHeader';
+import { useItemGroups, useSectionFold, useToday } from './ListGroupHeader';
 import { proUnlocked } from './demo';
 import { LazyPdfCover, LazyPicture } from './LazyPicture';
-import { IMAGE_REF_RE, isMail, isPdf, isPictureMime, isText, openMediaViewer, type MediaRef } from './mediaRefs';
+import { isPdf, openMediaViewer } from './mediaRefs';
 import { useQuotaBlockedUuids } from './usePendingUploads';
-import { unescapeMarkdownText } from './fileNames';
-import { noteFileLinks } from './vaultBody';
 import type { FileUse } from './connectionsIndex';
+import { ResultText } from './search/Highlights';
 import { queryMatchesFields } from './textMatch';
 import { setItemDragImage, writeItemDrag } from './itemDrag';
 import { isUuid } from './uuid';
+import {
+  fileCategory,
+  fileDragIds,
+  fileItemMediaRef,
+  getFileTypeLabel,
+  hasCoverFileItem,
+  isFilePinned,
+  isPdfFileItem,
+  isViewableFileItem,
+  visibleFileItems,
+  type FileItem,
+  type FileType,
+} from './filesListModel';
 
-// ── Types ──────────────────────────────────────────────────────────────
-
-/** A type tab, or `unused`: the files no note uses. */
-export type FileType = 'all' | 'image' | 'audio' | 'document' | 'unused';
-
-export interface FileItem {
-  uuid: string;
-  /** 'image' for pn:img/, 'attachment' for pn:file/ */
-  kind: 'image' | 'attachment';
-  /** Original filename (attachments) or 'Image' (images) */
-  name: string;
-  /** What the row shows, sorts and searches by: the note's title when the
-   *  note is one file and nothing else, so renaming either
-   *  name renames the row; otherwise `name`. Type labels and downloads keep
-   *  reading `name`, which carries the extension. */
-  label: string;
-  /** MIME type if known */
-  mime: string;
-  /** Original file size in bytes (0 if unknown) */
-  size: number;
-  /** Pre-formatted size string from the link (e.g. "164.2 KB"), shown as-is
-   *  so the Files tile matches the note excerpt exactly. Empty if unknown. */
-  sizeLabel: string;
-  /** Parent note ID */
-  noteId: string;
-  /** Parent note title */
-  noteTitle: string;
-  /** The parent note's "last edited" date */
-  editedAt: string;
-  /** Parent note createdAt */
-  createdAt: string;
-  /** true when the parent note is a dedicated file container (body is
-   *  just a single pn:file/ link) vs an image/attachment embedded in a
-   *  content note. */
-  standalone: boolean;
-  /** Whether the parent note is starred/pinned. */
-  starred: boolean;
-  /** Parent note's read-only flag. */
-  locked: boolean;
-  /** Parent note's PIN-protected flag. */
-  pinProtected: boolean;
-  /** Parent note's tags. */
-  tags: string[];
-  /** Parent note's folder, or null when unfiled. Feeds the folder chip. */
-  folderId: string | null;
-}
-
-/** Categorize a FileItem into a filter bucket. */
-function fileCategory(item: FileItem): 'image' | 'audio' | 'document' {
-  if (item.kind === 'image') return 'image';
-  if (item.mime.startsWith('audio/')) return 'audio';
-  if (item.mime.startsWith('image/')) return 'image';
-  return 'document';
-}
-
-// Sort types are shared via listPrefs.ts (SortField / SortDir).
-
-// ── Extraction ─────────────────────────────────────────────────────────
-
-/** Extract all file items from a set of notes. */
-export function extractFileItems(notes: LocalNote[]): FileItem[] {
-  const items: FileItem[] = [];
-  for (const note of notes) {
-    if (!note.body) continue;
-    const noteTitle = note.title || 'Untitled';
-    const isStandaloneFile = note.type === 'file';
-    // Images - count per note so we can label "Image 1", "Image 2"
-    let m: RegExpExecArray | null;
-    let imgIdx = 0;
-    IMAGE_REF_RE.lastIndex = 0;
-    while ((m = IMAGE_REF_RE.exec(note.body)) !== null) {
-      imgIdx++;
-      const name = imgIdx === 1 ? `Image, ${noteTitle}` : `Image ${imgIdx}, ${noteTitle}`;
-      items.push({
-        uuid: m[1]!,
-        kind: 'image',
-        name,
-        label: name,
-        mime: 'image/*',
-        size: 0,
-        sizeLabel: '',
-        noteId: note.id,
-        noteTitle,
-        editedAt: editedAtOf(note),
-        createdAt: note.createdAt,
-        standalone: false, // images are always embedded via the editor
-        starred: note.starred === 1,
-        locked: note.locked === 1,
-        pinProtected: note.pinProtected === 1,
-        tags: note.tags ?? [],
-        folderId: note.folderId ?? null,
-      });
-    }
-    // Attachments
-    const links = noteFileLinks(note);
-    // A file item holding one file: its title and its file name are one name
-    // to the person, so the row follows the title. A note of several files
-    // lists each file by its own name.
-    const soleFile = isStandaloneFile && links.length === 1 && imgIdx === 0 && !!note.title;
-    for (const link of links) {
-      const sizeStr = link.size;
-      // The body text is markdown, so a name holding a bracket or an
-      // asterisk arrives escaped. The editor's chip reads the parsed
-      // document and never sees the backslashes; this row reads the raw
-      // body and would show them.
-      const name = unescapeMarkdownText(link.name) || 'Attachment';
-      items.push({
-        uuid: link.uuid,
-        kind: 'attachment',
-        name,
-        label: soleFile ? noteTitle : name,
-        mime: link.mime || 'application/octet-stream',
-        size: parseSizeToBytes(sizeStr),
-        sizeLabel: sizeStr.trim(),
-        noteId: note.id,
-        noteTitle,
-        editedAt: editedAtOf(note),
-        createdAt: note.createdAt,
-        standalone: isStandaloneFile,
-        starred: note.starred === 1,
-        locked: note.locked === 1,
-        pinProtected: note.pinProtected === 1,
-        tags: note.tags ?? [],
-        folderId: note.folderId ?? null,
-      });
-    }
-  }
-  // Sort by the parent note's last edit, newest first
-  items.sort((a, b) => (a.editedAt > b.editedAt ? -1 : a.editedAt < b.editedAt ? 1 : 0));
-  return items;
-}
-
-/**
- * The Files rows of notes the PIN guards right now: one per note, named by the
- * note's title and carrying nothing its body says about the files in it - no
- * file name, size, type or picture, and no count of them. A click opens the
- * gate.
- */
-function listedWhileGated(items: FileItem[], gated: ReadonlySet<string>): FileItem[] {
-  if (gated.size === 0) return items;
-  const seen = new Set<string>();
-  const out: FileItem[] = [];
-  for (const item of items) {
-    if (!gated.has(item.noteId)) out.push(item);
-    else if (!seen.has(item.noteId)) {
-      seen.add(item.noteId);
-      out.push({ ...item, kind: 'attachment', name: item.noteTitle, label: item.noteTitle, mime: '', size: 0, sizeLabel: '' });
-    }
-  }
-  return out;
-}
-
-/** The rows the Files list draws before its type filter, search and sort: the
- *  gate, the "files in other items" switch and the locked and protected
- *  switches. The status bar counts these rows, so the two never disagree. */
-export function visibleFileItems(
-  items: FileItem[],
-  gated: ReadonlySet<string>,
-  prefs: { showAttachedNotes: boolean; showLocked: boolean; showProtected: boolean },
-): FileItem[] {
-  let out = listedWhileGated(items, gated);
-  if (!prefs.showAttachedNotes) out = out.filter((f) => f.standalone);
-  if (!prefs.showLocked) out = out.filter((f) => !f.locked);
-  if (!prefs.showProtected) out = out.filter((f) => !f.pinProtected);
-  return out;
-}
-
-/** Whether a file row is pinned in Files: only a standalone file item
- *  (`type === 'file'`) pins here. Pinning a content note does not pin every
- *  embedded image or attachment inside it to the top of Files. */
-export function isFilePinned(item: Pick<FileItem, 'standalone' | 'starred'>): boolean {
-  return item.standalone && item.starred;
-}
-
-/** A picture the grid can draw and the viewer can show. */
-export function isPictureFileItem(item: FileItem): boolean {
-  return item.kind === 'image' || isPictureMime(item.mime);
-}
-
-/** A stored PDF: the grid draws its first page, and the viewer reads it. */
-function isPdfFileItem(item: FileItem): boolean {
-  return item.kind === 'attachment' && isPdf(item.mime, item.name);
-}
-
-/** A file whose grid tile shows the file itself: a picture or a PDF's first page. */
-function hasCoverFileItem(item: FileItem): boolean {
-  return isPictureFileItem(item) || isPdfFileItem(item);
-}
-
-/** Anything the viewer can open: a picture, a PDF, a saved email or a plain-text file. */
-function isViewableFileItem(item: FileItem): boolean {
-  return hasCoverFileItem(item) || (item.kind === 'attachment' && (isMail(item.mime, item.name) || isText(item.mime, item.name)));
-}
-
-/** The reference a note stores for this file. */
-/**
- * The note ids a drag of `item` carries, or none when it does not drag. Only
- * a standalone file drags; in selection mode only a selected one, and it
- * carries every selected standalone file in `shown`.
- */
-export function fileDragIds(
-  item: FileItem,
-  shown: readonly FileItem[],
-  isSelected: (f: FileItem) => boolean,
-  selecting: boolean,
-): string[] {
-  if (!item.standalone) return [];
-  if (!selecting) return [item.noteId];
-  if (!isSelected(item)) return [];
-  return [...new Set(shown.filter((f) => f.standalone && isSelected(f)).map((f) => f.noteId))];
-}
-
-export function fileItemMediaRef(item: FileItem): MediaRef {
-  return item.kind === 'image'
-    ? { src: `pn:img/${item.uuid}`, name: item.name, mime: '' }
-    : { src: `pn:file/${item.uuid}`, name: item.name, mime: item.mime };
-}
+export {
+  extractFileItems,
+  fileDragIds,
+  fileItemMediaRef,
+  isFilePinned,
+  isPictureFileItem,
+  type FileItem,
+  type FileType,
+} from './filesListModel';
 
 // ── Component ──────────────────────────────────────────────────────────
 
@@ -331,33 +135,15 @@ interface FilesListProps extends PillarListProps {
   gatedNoteIds: () => Set<string>;
 }
 
-/** Derive a short filetype label from mime or filename extension. */
-function getFileTypeLabel(item: FileItem): string {
-  if (item.kind === 'image') return 'image';
-  // Try extension from filename
-  const dot = item.name.lastIndexOf('.');
-  if (dot > 0) {
-    const ext = item.name.slice(dot + 1).toLowerCase();
-    if (ext.length <= 5) return ext;
-  }
-  // Fall back to mime subtype
-  const slash = item.mime.indexOf('/');
-  if (slash > 0) {
-    const sub = item.mime.slice(slash + 1);
-    if (sub !== 'octet-stream' && sub.length <= 10) return sub;
-  }
-  return 'file';
-}
-
 // Free-vs-Pro comparison shown to free users in the Files view, under the
-// storage gauge: each limit as "5 MB -> 50 MB", the Pro value in the accent,
+// storage gauge. The Pro value is in the accent color,
 // so no heading row is needed.
 function ProUpsell({ onUpgrade, perFileOnly = false, className = '' }: { onUpgrade: () => void; perFileOnly?: boolean; className?: string }) {
   const { t } = useTranslation('shell');
   // Files in the person's own storage use none of our room: only the per-file cap applies (fig 8, O2).
   const rows = [
-    { label: t('filesList.perFile'), free: 5, pro: 50 },
-    ...(perFileOnly ? [] : [{ label: t('settings:tabs.storage'), free: 50, pro: 500 }]),
+    { label: t('filesList.perFile'), free: perFileLimit(false), pro: perFileLimit(true) },
+    ...(perFileOnly ? [] : [{ label: t('settings:tabs.storage'), free: FREE_BASE_STORAGE_BYTES, pro: PRO_BASE_STORAGE_BYTES }]),
   ];
   return (
     <div className={`w-full ${className}`}>
@@ -365,7 +151,7 @@ function ProUpsell({ onUpgrade, perFileOnly = false, className = '' }: { onUpgra
         <div key={r.label} className="flex items-baseline justify-between gap-2 text-meta py-0.5">
           <span className="text-pn-muted truncate">{r.label}</span>
           <span className="shrink-0 whitespace-nowrap tabular-nums text-pn-muted">
-            {r.free} MB <span aria-hidden="true">{'→'}</span> <span className="text-accent font-medium">{r.pro} MB</span>
+            {formatFileLimit(r.free)} <span aria-hidden="true">{'→'}</span> <span className="text-accent font-medium">{formatFileLimit(r.pro)}</span>
           </span>
         </div>
       ))}
@@ -431,19 +217,11 @@ export function FilesList({
   gatedNoteIds,
 }: FilesListProps) {
   const { t } = useTranslation(['shell', 'notes', 'media']);
-  // Own storage is a developer build's (decision 8): the literal lets a release build drop the branch and its icon.
-  const own = ownStorage;
   // The rows format their dates inline: a new date setting renders them again.
   useDateFormatKey();
-  const showNote = listPrefs.showAttachedNotes;
   /** Blobs kept local because they do not fit the storage quota - the
    *  rows wear the same amber chip as the attachment card. */
   const quotaBlockedUuids = useQuotaBlockedUuids();
-  const setShowNote = (v: boolean | ((prev: boolean) => boolean)) => {
-    const next = typeof v === 'function' ? v(showNote) : v;
-    const updated = { ...resolvePrefs(listPrefsStore, 'files'), showAttachedNotes: next };
-    onListPrefsChange(setPillarPrefs(listPrefsStore, 'files', updated));
-  };
   const [sortOpen, setSortOpen] = useState(false);
   const [dragOverFiles, setDragOverFiles] = useState(false);
 
@@ -552,12 +330,13 @@ export function FilesList({
    *  back to a plain toggle when there is no usable anchor. */
   function rangeSelectFiles(item: FileItem) {
     const key = fileKey(item);
-    if (!lastFileKey || lastFileKey === key) {
+    const anchor = lastFileKey ?? (selectedFileIds.size === 0 ? activeFileId : null);
+    if (!anchor || anchor === key) {
       toggleFileSelected(item);
       return;
     }
     const keys = filtered.map((f) => fileKey(f));
-    const a = keys.indexOf(lastFileKey);
+    const a = keys.indexOf(anchor);
     const b = keys.indexOf(key);
     if (a < 0 || b < 0) {
       toggleFileSelected(item);
@@ -647,12 +426,6 @@ export function FilesList({
         onSelect: () => setFilter('unused'),
       },
       { type: 'separator' },
-      {
-        label: showNote ? t('filesList.menuHideNoteAttachments') : t('shell:filesList.showNotesWithAttachments'),
-        icon: emptyIcon,
-        onSelect: () => setShowNote((v) => !v),
-      },
-      { type: 'separator' },
       // ── Per-file actions ─────────────────────────────────────────
       // Only a standalone file pins here: pinning an embedded file would pin
       // its whole host note, which is a note action, not a file action.
@@ -702,20 +475,19 @@ export function FilesList({
       },
     ];
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filter, showNote, selectedFileIds, isNoteStarred, onToggleStar, onTrash, onRenameFile, onCopyShortcut]);
+  }, [filter, selectedFileIds, isNoteStarred, onToggleStar, onTrash, onRenameFile, onCopyShortcut]);
 
   /** Notes the PIN guards right now, and a key that changes when they do. */
-  const gatedNow = gatedNoteIds();
-  const gatedKey = [...gatedNow].sort().join(' ');
-  /** Base items after the gate and the three list settings. All three hold
+  const gated = gatedNoteIds();
+  const gatedKey = [...gated].sort().join(' ');
+  /** Base items after the gate and the locked and protected switches. Both hold
    *  on every tab: the type tabs pick which files are listed, not which
-   *  settings apply. `standalone` marks a file that is its own note, so with
-   *  the toggle off only files uploaded as files remain. */
-  const visibleItems = useMemo(
-    () => visibleFileItems(fileItems, gatedNow, listPrefs),
-    // gatedKey stands in for gatedNow, which is a fresh Set on every render.
+   *  settings apply. */
+  const { visibleItems, gatedNow } = useMemo(
+    () => ({ visibleItems: visibleFileItems(fileItems, gated, listPrefs), gatedNow: gated }),
+    // gatedKey stands in for gated, which is a fresh Set on every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [fileItems, gatedKey, showNote, listPrefs.showLocked, listPrefs.showProtected],
+    [fileItems, gatedKey, listPrefs.showLocked, listPrefs.showProtected],
   );
 
   /** A file item no note uses. A file inside a note is in use by that note. */
@@ -740,7 +512,11 @@ export function FilesList({
   const fallbackFolderNames = useContext(FolderNamesContext);
   const folderNames = folderGroupLabels.size > 0 ? folderGroupLabels : fallbackFolderNames;
   const today = useToday();
-  const filtered = useMemo(() => {
+  const searching = search.trim().length > 0;
+  // Split standalone file items and files embedded in other items into two
+  // sections, each sorted and grouped in its own band so "Files in other items"
+  // folds like the Tasks list sections instead of hiding behind a filter chip.
+  const { standaloneFiles, otherFiles, filtered } = useMemo(() => {
     let items = visibleItems;
     if (filter === 'unused') {
       items = items.filter(isUnused);
@@ -753,25 +529,27 @@ export function FilesList({
       const match = queryMatchesFields(q);
       items = items.filter((f) => match([f.label, f.name, f.noteTitle]));
     }
-    // Sort - pinned standalone files always float to top, then user's chosen sort within each group.
     const dir = sortDir === 'asc' ? 1 : -1;
-    items = [...items].sort((a, b) => {
-      const aPinned = isFilePinned(a);
-      const bPinned = isFilePinned(b);
-      if (aPinned !== bPinned) return aPinned ? -1 : 1;
+    const compare = (a: FileItem, b: FileItem, allowPin: boolean) => {
+      if (allowPin) {
+        const aPinned = isFilePinned(a);
+        const bPinned = isFilePinned(b);
+        if (aPinned !== bPinned) return aPinned ? -1 : 1;
+      }
       if (sortField === 'title') return dir * a.label.localeCompare(b.label);
       if (sortField === 'size') return dir * (a.size - b.size);
       if (sortField === 'created') return dir * (a.createdAt > b.createdAt ? 1 : a.createdAt < b.createdAt ? -1 : 0);
       // modified - by the parent note's last edit
       return dir * (a.editedAt > b.editedAt ? 1 : a.editedAt < b.editedAt ? -1 : 0);
-    });
-    if (!q) {
-      return orderItemsForGroup(items, {
+    };
+    const groupOrder = (list: FileItem[], isPinned: (f: FileItem) => boolean) => {
+      if (q) return list;
+      return orderItemsForGroup(list, {
         basis: groupBasisFor(resolveGroupBy(listPrefs), 'files'),
         sortField,
         sortDir,
         now: parseDay(today),
-        isPinned: isFilePinned,
+        isPinned,
         dateOf: (f) => new Date(sortField === 'created' ? f.createdAt : f.editedAt),
         titleOf: (f) => f.label,
         hidesTitle: () => false,
@@ -780,13 +558,25 @@ export function FilesList({
         folderOf: (f) => folderGroupKey(f.folderId, folderNames),
         folderNames,
       });
-    }
-    return items;
+    };
+    const standalone = groupOrder(
+      items.filter((f) => f.standalone).sort((a, b) => compare(a, b, true)),
+      isFilePinned,
+    );
+    const other = groupOrder(
+      items.filter((f) => !f.standalone).sort((a, b) => compare(a, b, false)),
+      () => false,
+    );
+    return {
+      standaloneFiles: standalone,
+      otherFiles: other,
+      filtered: [...standalone, ...other],
+    };
   }, [visibleItems, filter, isUnused, search, sortField, sortDir, listPrefs, folderNames, today]);
   // Group headers (decoupled Group by dropdown + foldable Pinned band whenever
   // pinned standalone files sit above unpinned ones).
-  const grouping = useItemGroups<FileItem>({
-    items: filtered,
+  const standaloneGrouping = useItemGroups<FileItem>({
+    items: standaloneFiles,
     idOf: fileKey,
     dateOf: (f) => new Date(sortField === 'created' ? f.createdAt : f.editedAt),
     titleOf: (f) => f.label,
@@ -803,10 +593,61 @@ export function FilesList({
     onContextMenu,
     as: 'div',
   });
-  const revealTotal = grouping.entries ? grouping.entries.length : filtered.length;
-  // The files arrive in slices of 200; a different list - a new type filter,
-  // search, folder or tag - starts at its top.
-  const list = useItemList([filter, search, activeFolderName, activeTag, showNote], revealTotal, place);
+  const otherGrouping = useItemGroups<FileItem>({
+    items: otherFiles,
+    idOf: fileKey,
+    dateOf: (f) => new Date(sortField === 'created' ? f.createdAt : f.editedAt),
+    titleOf: (f) => f.label,
+    typeOf: (f) => fileTypeGroupKey(fileCategory(f)),
+    folderOf: (f) => folderGroupKey(f.folderId, folderNames),
+    isPinned: () => false,
+    hidesTitle: () => false,
+    listPrefs,
+    search,
+    scope: 'files:other',
+    view: 'files',
+    selectionMode: selectedFileIds.size > 0,
+    selectedId: activeFileId,
+    onContextMenu,
+    as: 'div',
+  });
+  // Foldable top-level sections ("Files" and "Files in other items"), stored in
+  // the group fold store under their own scope, matching Tasks list sections.
+  const sections = useSectionFold('files:sections', selectedFileIds.size > 0 || searching);
+  const showSections = otherFiles.length > 0;
+  const filesFolded = showSections && standaloneFiles.length > 0 && sections.isFolded('files');
+  const otherFolded = showSections && sections.isFolded('other');
+  const standaloneRevealCount = filesFolded
+    ? 0
+    : standaloneGrouping.entries ? standaloneGrouping.entries.length : standaloneFiles.length;
+  const otherRevealCount = otherFolded
+    ? 0
+    : otherGrouping.entries ? otherGrouping.entries.length : otherFiles.length;
+  const revealTotal = standaloneRevealCount + otherRevealCount;
+  // The browser skips layout for offscreen rows. Give those rows and the
+  // unrevealed tail the same estimate, including the lines hidden by settings.
+  const hasChips = useCallback((item: FileItem) => listPrefs.showTags &&
+    (item.tags.length > 0 || (!!item.folderId && fallbackFolderNames.has(item.folderId))), [listPrefs.showTags, fallbackFolderNames]);
+  const rowHeight = useCallback((item: FileItem) => {
+    const preview = listPrefs.showPreview && !gatedNow.has(item.noteId) && (item.standalone || item.noteTitle.trim());
+    // 17px padding and divider, then the date or one 14.5px title at 1.45 line height.
+    return 17 + (listPrefs.showDate || listPrefs.showTime ? 24 : 14.5 * 1.45) + (preview ? 22.25 : 0) + (hasChips(item) ? 26 : 0);
+  }, [listPrefs.showPreview, listPrefs.showDate, listPrefs.showTime, gatedNow, hasChips]);
+  const tailHeights = useMemo(() => {
+    if (viewMode === 'grid') return;
+    const heights = new Float64Array(revealTotal);
+    let height = 0;
+    for (let i = revealTotal - 1; i >= 0; i--) {
+      const first = i < standaloneRevealCount;
+      const at = first ? i : i - standaloneRevealCount;
+      const entry = (first ? standaloneGrouping.entries : otherGrouping.entries)?.[at];
+      height += entry?.kind === 'header' ? (at ? 46 : 31)
+        : rowHeight(entry?.item ?? (first ? standaloneFiles : otherFiles)[at]!);
+      heights[i] = height;
+    }
+    return heights;
+  }, [viewMode, revealTotal, standaloneRevealCount, standaloneGrouping.entries, otherGrouping.entries, standaloneFiles, otherFiles, rowHeight]);
+  const list = useItemList([filter, search, activeFolderName, activeTag], revealTotal, place, tailHeights);
   const pull = usePullToSync(list.ref, true);
 
   /**
@@ -851,7 +692,8 @@ export function FilesList({
     if (!isViewableFileItem(item)) return;
     const gated = gatedNoteIds();
     if (gated.has(item.noteId)) return;
-    const shown = filtered.filter((f) => isViewableFileItem(f) && !gated.has(f.noteId));
+    const visible = [...(filesFolded ? [] : standaloneFiles), ...(otherFolded ? [] : otherFiles)];
+    const shown = visible.filter((f) => isViewableFileItem(f) && !gated.has(f.noteId));
     const index = shown.indexOf(item);
     if (index < 0) return;
     const startKey = fileKey(item);
@@ -1046,12 +888,12 @@ export function FilesList({
           lists: the gauge that opens Settings > Storage, and under it the
           Free-vs-Pro comparison for a free account. The add-ons live in
           Settings only, where somebody goes to look. */}
-      {own ? (
+      {ownStorage ? (
         <>
           <div className="shrink-0 px-4 pt-2 pb-1">
-            <Button icon={<HardDrives aria-hidden="true" />} onClick={own.onOpen}>
-              {own.bytes !== null
-                ? t('ownStorage:app.filesSize', { size: formatFileSize(own.bytes) })
+            <Button icon={<HardDrives aria-hidden="true" />} onClick={ownStorage.onOpen}>
+              {ownStorage.bytes !== null
+                ? t('ownStorage:app.filesSize', { size: formatFileSize(ownStorage.bytes) })
                 : t('ownStorage:app.filesHere')}
             </Button>
           </div>
@@ -1085,7 +927,7 @@ export function FilesList({
       <div
         ref={list.ref as React.RefObject<HTMLDivElement>}
         onScroll={(e) => list.onScroll(e.currentTarget)}
-        className="flex-1 overflow-y-auto overscroll-y-contain"
+        className="flex-1 overflow-y-auto overscroll-y-contain [overflow-anchor:none]"
         onMouseDown={suppressShiftTextSelection}
       >
         {filtered.length === 0 && !search.trim() && (activeFolderName !== null || activeTag !== null) ? (
@@ -1123,11 +965,9 @@ export function FilesList({
                 ) : undefined
               }
             >
-              {/* States the real cap, so it follows proUnlocked (the demo
-                  uploads at the Pro limit). The free-vs-Pro table above
-                  is the upsell and stays keyed off isPro. */}
+              {/* The picker follows the current vault, including demo and local-only limits. */}
               {!search.trim() && filter !== 'unused'
-                ? t('filesList.emptyTypesHint', { max: proUnlocked(isPro) ? (hasStorageSub ? '100' : '50') : '5' })
+                ? t('filesList.emptyTypesHint', { max: formatFileLimit(perFileLimit(proUnlocked(isPro), hasStorageSub)) })
                 : undefined}
             </EmptyState>
             {/* Tile shape in both layouts: an empty pane draws no list and no
@@ -1154,7 +994,8 @@ export function FilesList({
         ) : (
           <div className={itemGridClass(viewMode === 'grid')}>
             {(() => {
-              const renderFileItem = (item: FileItem, idx: number) => {
+              const isGrid = viewMode === 'grid';
+              const renderFileItem = (item: FileItem, idx: number, underPinnedGroup: boolean) => {
               const fk = fileKey(item);
               const isSelected = selectedFileIds.has(fk);
               const isOpen = activeFileId === fk;
@@ -1171,12 +1012,12 @@ export function FilesList({
               // PDF tile shows its first page the same way. A note the PIN
               // still guards shows neither, the way the note list hides its
               // preview: its tiles keep the file icon, like any other file.
-              const isImageBg = viewMode === 'grid' && !gatedNow.has(item.noteId) && hasCoverFileItem(item);
+              const isImageBg = isGrid && !gatedNow.has(item.noteId) && hasCoverFileItem(item);
               // Same amber chip as the attachment card's meta line: the
               // blob is kept local because it does not fit the quota.
               const localOnly = quotaBlockedUuids.has(item.uuid);
               const flags: ItemFlag[] = [];
-              if (isFilePinned(item) && selectedFileIds.size === 0 && !grouping.pinnedGroup) flags.push('pinned');
+              if (isFilePinned(item) && selectedFileIds.size === 0 && !underPinnedGroup) flags.push('pinned');
               if (item.pinProtected) flags.push('pinProtected');
               if (item.locked) flags.push('readOnly');
               if (localOnly) flags.push('localOnly');
@@ -1206,6 +1047,7 @@ export function FilesList({
               if (!isImageBg) {
                 const gated = gatedNow.has(item.noteId);
                 const listItem: Omit<ListItem, 'look'> = {
+                  id: item.noteId,
                   // The kind of file, which a note behind the PIN does not give away.
                   glyph: listPrefs.showIcon ? <CardGlyph type="file" override={gated ? undefined : fileGlyph(item.mime)} /> : null,
                   title: item.label,
@@ -1222,13 +1064,14 @@ export function FilesList({
                   size: listPrefs.showSize && item.size > 0 ? formatBytes(item.size) : null,
                   flags: shownFlags(flags, listPrefs.showStatus),
                   // Null when the row draws no chip, so the row knows its last line.
-                  chips: listPrefs.showTags && (item.tags.length > 0 || (!!item.folderId && fallbackFolderNames.has(item.folderId))) ? <TagChips tags={item.tags} folderId={item.folderId} /> : null,
+                  chips: hasChips(item) ? <TagChips tags={item.tags} folderId={item.folderId} /> : null,
                 };
                 return (
                   <FileEntry
                     key={rowKey}
                     item={listItem}
                     file={item}
+                    height={rowHeight(item)}
                     grid={viewMode === 'grid'}
                     state={{ selectionMode: selectedFileIds.size > 0, selected: isSelected, open: isOpen, contextTarget: contextTargetId === fk }}
                     rootProps={rootProps}
@@ -1245,6 +1088,7 @@ export function FilesList({
                 <button
                   key={rowKey}
                   {...rootProps}
+                  data-item-id={item.noteId}
                   type="button"
                   className={`pn-lazy-card relative overflow-hidden text-start border transition group rounded-xl min-h-[132px] ${
                     isSelected
@@ -1263,10 +1107,10 @@ export function FilesList({
                   <div className="absolute inset-x-0 bottom-0 p-2.5">
                     <div className="text-compact font-semibold text-white truncate flex items-center gap-1.5">
                       <ItemFlags flags={shownFlags(flags, listPrefs.showStatus)} size={11} onImage />
-                      <span data-slot="title" className="truncate" dir="auto">{item.label}</span>
+                      <span data-slot="title" className="truncate" dir="auto"><ResultText text={item.label} /></span>
                     </div>
                     <div className="flex items-center justify-between gap-2 mt-0.5">
-                      <span className="text-meta text-white/85 truncate">{item.standalone ? getFileTypeLabel(item) : item.noteTitle}</span>
+                      <span className="text-meta text-white/85 truncate">{item.standalone ? getFileTypeLabel(item) : <ResultText text={item.noteTitle} />}</span>
                       {listPrefs.showSize && item.size > 0 && <span className="text-meta text-white/85 shrink-0">{formatBytes(item.size)}</span>}
                     </div>
                   </div>
@@ -1289,14 +1133,54 @@ export function FilesList({
                 </button>
               );
               };
-              return grouping.entries
-                ? grouping.entries.slice(0, list.reveal.visible).map((e) =>
-                    e.kind === 'header'
-                      ? grouping.header(e, viewMode === 'grid')
-                      : renderFileItem(e.item, e.index),
-                  )
-                : filtered.slice(0, list.reveal.visible).map((item, idx) => renderFileItem(item, idx));
+              const renderBand = (
+                items: FileItem[],
+                bandGrouping: typeof standaloneGrouping,
+                limit: number,
+                indexOffset: number,
+              ) => {
+                if (limit <= 0) return null;
+                return bandGrouping.entries
+                  ? bandGrouping.entries.slice(0, limit).map((e) =>
+                      e.kind === 'header'
+                        ? bandGrouping.header(e, isGrid)
+                        : renderFileItem(e.item, e.index + indexOffset, bandGrouping.pinnedGroup),
+                    )
+                  : items.slice(0, limit).map((item, idx) => renderFileItem(item, idx + indexOffset, bandGrouping.pinnedGroup));
+              };
+              if (!showSections) {
+                return renderBand(standaloneFiles, standaloneGrouping, list.reveal.visible, 0);
+              }
+              const standaloneBudget = Math.min(list.reveal.visible, standaloneRevealCount);
+              const otherBudget = Math.max(0, list.reveal.visible - standaloneRevealCount);
+              const filesContent = !filesFolded && renderBand(standaloneFiles, standaloneGrouping, standaloneBudget, 0);
+              const otherContent = !otherFolded && renderBand(otherFiles, otherGrouping, otherBudget, standaloneFiles.length);
+              if (isGrid) {
+                return (
+                  <>
+                    {standaloneFiles.length > 0 && sections.header('files', t('shell:tagsRail.files'), standaloneFiles.length, true, true)}
+                    {filesContent}
+                    {sections.header('other', t('filesList.inOtherItems'), otherFiles.length, standaloneFiles.length === 0, true)}
+                    {otherContent}
+                  </>
+                );
+              }
+              return (
+                <>
+                  {standaloneFiles.length > 0 && (
+                    <div>
+                      {sections.header('files', t('shell:tagsRail.files'), standaloneFiles.length, true, false)}
+                      {filesContent}
+                    </div>
+                  )}
+                  <div>
+                    {sections.header('other', t('filesList.inOtherItems'), otherFiles.length, standaloneFiles.length === 0, false)}
+                    {otherContent}
+                  </div>
+                </>
+              );
             })()}
+            {list.reveal.reserved > 0 && <div aria-hidden="true" style={{ height: list.reveal.reserved }} />}
             {/* The standing "a filter is on" entry, shared with the other
                 scoped pillars (ListFilterChips.tsx owns it). `FilteredEmpty`
                 above answers the empty case; this one answers the quiet one,
@@ -1326,9 +1210,10 @@ export function FilesList({
  * A file as a list row or a grid tile: the item the Files pane builds, with
  * the color of the parent note's tags or folder, which a file shares with it.
  */
-function FileEntry({ item, file, grid, state, rootProps, onToggleSelect }: {
+function FileEntry({ item, file, height, grid, state, rootProps, onToggleSelect }: {
   item: Omit<ListItem, 'look'>;
   file: FileItem;
+  height: number;
   grid: boolean;
   state: ItemState;
   rootProps: ItemRootProps;
@@ -1336,12 +1221,14 @@ function FileEntry({ item, file, grid, state, rootProps, onToggleSelect }: {
 }) {
   const look = useNoteLook(file.noteId, file.tags, file.folderId);
   const Layout = grid ? ItemTile : ItemRow;
+  const style = look ? itemLookDraw(look).row : undefined;
   return (
     <Layout
       as="button"
-      item={{ ...item, look: look ? { color: look.color, style: look.style, css: itemLookDraw(look).row } : null }}
+      item={{ ...item, look: look ? { color: look.color, style: look.style, css: style } : null }}
       state={state}
-      rootProps={rootProps}
+      // Intrinsic sizes exclude the 16px of padding and the separator.
+      rootProps={grid ? rootProps : { ...rootProps, style: { ...style, containIntrinsicBlockSize: `auto ${height - 17}px` } }}
       onToggleSelect={onToggleSelect}
     />
   );

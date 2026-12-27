@@ -3,13 +3,13 @@ import { useTranslation } from 'react-i18next';
 import { Fingerprint, Lock, LockKeyOpen, ShieldSlash, Trash } from './icons';
 import { PinInput, type PinInputHandle } from './PinInput';
 import { SecretInput } from './PasscodeInput';
-import { hashPin, hasDuressPin, hasPin, pinCredentialStamp, pinIsPasscode, verifyPin, verifyWithDuress, recordPinFailure, clearPinFailures, getPinLockoutState, stagePinHash } from './pin';
+import { hashPin, hasDuressPin, hasPin, pinIsPasscode, stagePinHash } from './pin';
 import { secretReady, type SecretKind } from './secretKind';
 import { hasBiometricCredential, unlockWithBiometricDetailed } from './biometric';
 import { ForgotPinLink, PinRecoveryForm } from './PinRecoveryForm';
 import { signInStamp, signedOutSince } from './liveSignIn';
 import { saveCredential, type UserSettings } from './userSettings';
-import { executeDuressWipe } from './duressWipe';
+import { usePinVerification } from './security/PhrasePinGate';
 import { Button, ButtonRow, Callout, Divider, GateCard, Modal, ModalFooter, SectionEyebrow } from './ui';
 
 /**
@@ -237,7 +237,8 @@ function BiometricMode({
   const { busy, run } = useBiometricUnlock(setErr);
   const offersRemove = Boolean(onStartRemove && onRemoveProtection);
 
-  const subtitle = removing
+  const changing = purpose === 'protect' || purpose === 'unprotect';
+  const subtitle = removing || changing
     ? t('protectedGate.disableBiometricSubtitle')
     : purpose === 'export'
       ? t('protectedGate.exportBiometricSubtitle')
@@ -263,7 +264,7 @@ function BiometricMode({
                 ? t('protectedGate.disableProtection')
                 : purpose === 'export'
                   ? t('protectedGate.verifyAndExport')
-                  : t('security:lockScreen.unlock')}
+                  : changing ? t('auth:continue') : t('security:lockScreen.unlock')}
           </Button>
         </ButtonRow>
         {showPinFallback && (
@@ -326,6 +327,7 @@ function BiometricMode({
 
 function VerifyMode({
   kind,
+  purpose,
   done,
   removing = false,
   onStartRemove,
@@ -336,7 +338,7 @@ function VerifyMode({
   onDuress,
 }: {
   kind: SecretKind;
-  /** What a correct PIN performs: unlock the note, or take the lock off. */
+  purpose?: PinGatePurpose;
   done: () => void;
   removing?: boolean;
   /** Absent where removing protection is not on offer. */
@@ -353,102 +355,37 @@ function VerifyMode({
 }) {
   const { t } = useTranslation('security');
   const section = useContext(SectionWordsContext);
-  const [value, setValue] = useState('');
-  const [err, setErr] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [lockout, setLockout] = useState(() => getPinLockoutState());
-  const inputRef = useRef<PinInputHandle>(null);
-  const alive = useRef(true);
-  useEffect(() => {
-    alive.current = true;
-    return () => { alive.current = false; };
-  }, []);
+  const { value, setValue, err, setErr, busy, lockout, inputRef, submit } = usePinVerification(kind, done, 'protected', onDuress);
   const bio = useBiometricUnlock(setErr);
 
   // Switching between unlock and remove keeps the same input mounted, so its
   // autoFocus does not fire again and the caret is left wherever the button
   // click put it.
   useEffect(() => {
-    inputRef.current?.focus();
-  }, [removing]);
-
-  // Countdown timer during lockout.
-  useEffect(() => {
-    if (!lockout.locked) return;
-    const id = setInterval(() => {
-      const state = getPinLockoutState();
-      setLockout(state);
-      if (!state.locked) setErr(null);
-    }, 1000);
-    return () => clearInterval(id);
-  }, [lockout.locked]);
-
-  async function submit(candidate: string) {
-    if (!secretReady(kind, candidate) || busy) return;
-    // The counter is shared by every PIN surface, so it is read at submit and
-    // not only from the state this screen mounted with.
-    const current = getPinLockoutState();
-    if (current.locked) {
-      setLockout(current);
-      setErr(t('security:lockScreen.tooManyAttempts', { seconds: current.secondsLeft }));
-      return;
-    }
-    setBusy(true);
-    setErr(null);
-    const stamp = pinCredentialStamp();
-    const checked = await verifyWithDuress(candidate, () => verifyPin(candidate));
-    if (checked.duress) {
-      const wiped = onDuress ? (await onDuress()) !== false : await executeDuressWipe();
-      if (wiped) {
-        clearPinFailures();
-        return;
-      }
-    } else {
-      // The secret changed on another device during the check: the answer is
-      // about a secret the account no longer holds, so it opens nothing.
-      if (pinCredentialStamp() !== stamp) {
-        if (alive.current) {
-          setValue('');
-          setBusy(false);
-          inputRef.current?.clear();
-        }
-        return;
-      }
-      if (checked.main.valid) {
-        if (!alive.current) return;
-        clearPinFailures();
-        done();
-        return;
-      }
-    }
-    const state = recordPinFailure();
-    if (!alive.current) return;
-    setLockout(state);
-    setErr(state.locked
-      ? t('security:lockScreen.tooManyAttempts', { seconds: state.secondsLeft })
-      : kind === 'passcode' ? t('security:lockScreen.incorrectPasscodeRetry') : t('security:lockScreen.incorrectPinRetry'));
-    setValue('');
-    setBusy(false);
-    inputRef.current?.clear();
-  }
+    if (!purpose) inputRef.current?.focus();
+  }, [removing, inputRef, purpose]);
 
   const disabled = busy || lockout.locked;
-
-  return (
-    <GateCard
-      maxWidth="max-w-sm"
-      className="mt-16"
-      tone={removing ? 'danger' : 'info'}
-      icon={removing ? <ShieldSlash aria-hidden="true" /> : <Lock aria-hidden="true" />}
-      title={removing
-        ? kind === 'passcode' ? t('protectedGate.disableTitlePasscode') : t('protectedGate.disableTitle')
-        : section ? t('protectedGate.sectionTitle') : t('protectedGate.protectedItem')}
-      subtitle={removing
-        ? section ? t('protectedGate.sectionDisableSubtitle') : t('protectedGate.disableSubtitle')
-        : section
-          ? kind === 'passcode' ? t('protectedGate.sectionVerifySubtitlePasscode') : t('protectedGate.sectionVerifySubtitle')
-          : kind === 'passcode' ? t('protectedGate.verifySubtitlePasscode') : t('protectedGate.verifySubtitle')}
+  const deleting = purpose === 'delete';
+  const changing = purpose === 'protect' || purpose === 'unprotect';
+  const submitButton = (
+    <Button
+      variant={removing || deleting ? 'danger' : 'primary'}
+      icon={removing ? <ShieldSlash aria-hidden="true" /> : deleting ? <Trash aria-hidden="true" /> : <LockKeyOpen aria-hidden="true" />}
+      onClick={() => void submit(value)}
+      disabled={!secretReady(kind, value) || disabled}
+      className="w-full"
     >
+      {busy ? t('security:lockScreen.checking')
+        : removing ? t('protectedGate.disableProtection')
+        : deleting ? t('protectedGate.confirmDelete')
+        : purpose === 'export' || changing ? t('auth:continue')
+        : t('security:lockScreen.unlock')}
+    </Button>
+  );
+
+  const controls = (
+    <>
       <SecretInput
         kind={kind}
         ref={inputRef}
@@ -471,24 +408,14 @@ function VerifyMode({
         </p>
       )}
       <div className="flex flex-col gap-2">
-        <ButtonRow>
-          {onCancel && !removing && (
-            <Button action="cancel" onClick={onCancel} className="md:hidden w-full" />
-          )}
-          <Button
-            variant={removing ? 'danger' : 'primary'}
-            icon={removing ? <ShieldSlash aria-hidden="true" /> : <LockKeyOpen aria-hidden="true" />}
-            onClick={() => void submit(value)}
-            disabled={!secretReady(kind, value) || disabled}
-            className="w-full"
-          >
-            {busy
-              ? t('security:lockScreen.checking')
-              : removing
-                ? t('protectedGate.disableProtection')
-                : t('security:lockScreen.unlock')}
-          </Button>
-        </ButtonRow>
+        {purpose ? submitButton : (
+          <ButtonRow>
+            {onCancel && !removing && (
+              <Button action="cancel" onClick={onCancel} className="md:hidden w-full" />
+            )}
+            {submitButton}
+          </ButtonRow>
+        )}
         {showBiometric && (
           <Button
             variant="secondary"
@@ -519,6 +446,43 @@ function VerifyMode({
           </>
         )}
       </div>
+    </>
+  );
+
+  // Keep the action visible when a biometric prompt falls back to the PIN.
+  if (purpose) {
+    const subtitle = changing
+      ? kind === 'passcode' ? t('lockScreen.subtitleNoBioPasscode') : t('lockScreen.subtitleNoBio')
+      : deleting
+        ? kind === 'passcode' ? t('protectedGate.deleteSubtitlePasscode') : t('protectedGate.deleteSubtitle')
+        : purpose === 'export'
+          ? kind === 'passcode' ? t('protectedGate.exportSubtitlePasscode') : t('protectedGate.exportSubtitle')
+          : kind === 'passcode' ? t('protectedGate.verifySubtitlePasscode') : t('protectedGate.verifySubtitle');
+
+    return (
+      <div className="space-y-4 text-center">
+        <p className="text-body text-pn-muted leading-relaxed">{subtitle}</p>
+        {controls}
+      </div>
+    );
+  }
+
+  return (
+    <GateCard
+      maxWidth="max-w-sm"
+      className="mt-16"
+      tone={removing ? 'danger' : 'info'}
+      icon={removing ? <ShieldSlash aria-hidden="true" /> : <Lock aria-hidden="true" />}
+      title={removing
+        ? kind === 'passcode' ? t('protectedGate.disableTitlePasscode') : t('protectedGate.disableTitle')
+        : section ? t('protectedGate.sectionTitle') : t('protectedGate.protectedItem')}
+      subtitle={removing
+        ? section ? t('protectedGate.sectionDisableSubtitle') : t('protectedGate.disableSubtitle')
+        : section
+          ? kind === 'passcode' ? t('protectedGate.sectionVerifySubtitlePasscode') : t('protectedGate.sectionVerifySubtitle')
+          : kind === 'passcode' ? t('protectedGate.verifySubtitlePasscode') : t('protectedGate.verifySubtitle')}
+    >
+      {controls}
     </GateCard>
   );
 }
@@ -528,12 +492,14 @@ function VerifyMode({
  * ──────────────────────────────────────────────────────────────── */
 
 function BootstrapMode({
+  settingProtection = false,
   onUnlock,
   onCancel,
   userSettings,
   onSettingsChange,
   compact = false,
 }: {
+  settingProtection?: boolean;
   onUnlock: () => void;
   onCancel?: () => void;
   userSettings: UserSettings;
@@ -589,7 +555,8 @@ function BootstrapMode({
     }
   }
 
-  const subtitle = section ? t('protectedGate.sectionBootstrapSubtitle') : t('protectedGate.bootstrapSubtitle');
+  const subtitle = settingProtection ? t('protectedGate.protectSetup')
+    : section ? t('protectedGate.sectionBootstrapSubtitle') : t('protectedGate.bootstrapSubtitle');
   const fields = (
     <div className="space-y-4 text-start">
       <Callout tone="warning">
@@ -645,7 +612,7 @@ function BootstrapMode({
           disabled={busy || pin.length !== 4 || confirm.length !== 4}
           className="w-full"
         >
-          {busy ? t('common:state.saving') : t('protectedGate.setPinUnlock')}
+          {busy ? t('common:state.saving') : settingProtection ? t('protectedGate.setPinProtect') : t('protectedGate.setPinUnlock')}
         </Button>
       </ButtonRow>
     </div>
@@ -673,14 +640,7 @@ function BootstrapMode({
   );
 }
 
-/* ────────────────────────────────────────────────────────────────
- * PinGateModal - modal overlay for PIN verification before an action on
- * a protected note: a destructive one (delete, shred), a plaintext bulk
- * export carrying protected content (export), or one that reads a single
- * locked note out (unlock).
- * ──────────────────────────────────────────────────────────────── */
-
-export type PinGatePurpose = 'delete' | 'unlock' | 'export';
+export type PinGatePurpose = 'delete' | 'unlock' | 'export' | 'protect' | 'unprotect';
 
 export function PinGateModal({
   onUnlock,
@@ -702,22 +662,21 @@ export function PinGateModal({
   const bioEnrolled = hasBiometricCredential();
   const [usePin, setUsePin] = useState(() => pinIsSet && hasDuressPin());
 
-  const modalTitle = bioEnrolled && !usePin
-    ? purpose === 'export'
-      ? t('protectedGate.exportTitle')
-      : t('protectedGate.protectedItem')
-    : pinIsSet
-      ? purpose === 'delete' || purpose === 'export'
-        ? kind === 'passcode' ? t('protectedGate.passcodeRequired') : t('protectedGate.pinRequired')
-        : t('protectedGate.protectedItem')
-      : t('protectedGate.bootstrapTitle');
+  function title() {
+    if (purpose === 'protect') return t('protectedGate.protectTitle');
+    if (purpose === 'unprotect') return t('protectedGate.disableProtection');
+    if (bioEnrolled && !usePin) return purpose === 'export' ? t('protectedGate.exportTitle') : t('protectedGate.protectedItem');
+    if (!pinIsSet) return t('protectedGate.bootstrapTitle');
+    if (purpose === 'unlock') return t('protectedGate.protectedItem');
+    return kind === 'passcode' ? t('protectedGate.passcodeRequired') : t('protectedGate.pinRequired');
+  }
 
   return (
     <Modal
       onClose={onCancel}
       layer="z-[60]"
       icon={<Lock aria-hidden="true" />}
-      title={modalTitle}
+      title={title()}
       className="max-w-sm p-6 space-y-4"
     >
       {bioEnrolled && !usePin ? (
@@ -730,166 +689,15 @@ export function PinGateModal({
           compact
         />
       ) : pinIsSet ? (
-        <ModalVerifyMode kind={kind} onUnlock={onUnlock} showBiometric={bioEnrolled} purpose={purpose} />
+        <VerifyMode kind={kind} done={onUnlock} showBiometric={bioEnrolled} purpose={purpose} />
       ) : (
         /* No PIN and no fingerprint: set a PIN first, as the read gate on
            the same note asks, and the action runs once it is stored. */
-        <BootstrapMode onUnlock={onUnlock} userSettings={userSettings} onSettingsChange={onSettingsChange} compact />
+        <BootstrapMode settingProtection={purpose === 'protect'} onUnlock={onUnlock} userSettings={userSettings} onSettingsChange={onSettingsChange} compact />
       )}
       <ModalFooter>
         <Button action="cancel" onClick={onCancel} />
       </ModalFooter>
     </Modal>
-  );
-}
-
-/**
- * Compact verify mode for the modal - same logic as VerifyMode but
- * with a shorter subtitle and no top margin. A delete asks in red with the
- * delete wording; anything else asks with the unlock wording the note pane
- * uses, so an export never reads as a deletion.
- */
-function ModalVerifyMode({
-  kind,
-  onUnlock,
-  showBiometric = false,
-  purpose,
-}: {
-  kind: SecretKind;
-  onUnlock: () => void;
-  showBiometric?: boolean;
-  purpose: PinGatePurpose;
-}) {
-  const { t } = useTranslation('security');
-  const [value, setValue] = useState('');
-  const [err, setErr] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [lockout, setLockout] = useState(() => getPinLockoutState());
-  const inputRef = useRef<PinInputHandle>(null);
-  const alive = useRef(true);
-  useEffect(() => {
-    alive.current = true;
-    return () => { alive.current = false; };
-  }, []);
-  const bio = useBiometricUnlock(setErr);
-
-  useEffect(() => {
-    if (!lockout.locked) return;
-    const id = setInterval(() => {
-      const state = getPinLockoutState();
-      setLockout(state);
-      if (!state.locked) setErr(null);
-    }, 1000);
-    return () => clearInterval(id);
-  }, [lockout.locked]);
-
-  async function submit(candidate: string) {
-    if (!secretReady(kind, candidate) || busy) return;
-    // The counter is shared by every PIN surface, so it is read at submit and
-    // not only from the state this screen mounted with.
-    const current = getPinLockoutState();
-    if (current.locked) {
-      setLockout(current);
-      setErr(t('security:lockScreen.tooManyAttempts', { seconds: current.secondsLeft }));
-      return;
-    }
-    setBusy(true);
-    setErr(null);
-    const stamp = pinCredentialStamp();
-    const checked = await verifyWithDuress(candidate, () => verifyPin(candidate));
-    if (checked.duress) {
-      if (await executeDuressWipe()) {
-        clearPinFailures();
-        return;
-      }
-    } else {
-      // The secret changed on another device during the check: the answer is
-      // about a secret the account no longer holds, so it opens nothing.
-      if (pinCredentialStamp() !== stamp) {
-        if (alive.current) {
-          setValue('');
-          setBusy(false);
-          inputRef.current?.clear();
-        }
-        return;
-      }
-      if (checked.main.valid) {
-        if (!alive.current) return;
-        clearPinFailures();
-        onUnlock();
-        return;
-      }
-    }
-    const state = recordPinFailure();
-    if (!alive.current) return;
-    setLockout(state);
-    setErr(state.locked
-      ? t('security:lockScreen.tooManyAttempts', { seconds: state.secondsLeft })
-      : kind === 'passcode' ? t('security:lockScreen.incorrectPasscodeRetry') : t('security:lockScreen.incorrectPinRetry'));
-    setValue('');
-    setBusy(false);
-    inputRef.current?.clear();
-  }
-
-  const disabled = busy || lockout.locked;
-  const subtitle = purpose === 'delete'
-    ? kind === 'passcode' ? t('protectedGate.deleteSubtitlePasscode') : t('protectedGate.deleteSubtitle')
-    : purpose === 'export'
-      ? kind === 'passcode' ? t('protectedGate.exportSubtitlePasscode') : t('protectedGate.exportSubtitle')
-      : kind === 'passcode' ? t('protectedGate.verifySubtitlePasscode') : t('protectedGate.verifySubtitle');
-
-  return (
-    <div className="space-y-4 text-center">
-      <p className="text-body text-pn-muted leading-relaxed">{subtitle}</p>
-      <SecretInput
-        kind={kind}
-        ref={inputRef}
-        value={value}
-        onChange={(v) => {
-          setValue(v);
-          setErr(null);
-        }}
-        onComplete={(v) => void submit(v)}
-        autoFocus
-        fill
-        disabled={disabled}
-      />
-      {err && (
-        <p className="text-body text-danger">{err}</p>
-      )}
-      {lockout.locked && (
-        <p className="text-small text-pn-muted">
-          {t('protectedGate.lockedFor', { seconds: lockout.secondsLeft })}
-        </p>
-      )}
-      <div className="flex flex-col gap-2">
-        <Button
-          variant={purpose === 'delete' ? 'danger' : 'primary'}
-          icon={purpose === 'delete' ? <Trash aria-hidden="true" /> : <LockKeyOpen aria-hidden="true" />}
-          onClick={() => void submit(value)}
-          disabled={!secretReady(kind, value) || disabled}
-          className="w-full"
-        >
-          {busy
-            ? t('security:lockScreen.checking')
-            : purpose === 'delete'
-              ? t('protectedGate.confirmDelete')
-              : purpose === 'export'
-                ? t('auth:continue')
-                : t('security:lockScreen.unlock')}
-        </Button>
-        {showBiometric && (
-          <Button
-            variant="secondary"
-            icon={<Fingerprint aria-hidden="true" />}
-            onClick={() => void bio.run(onUnlock)}
-            disabled={bio.busy}
-            className="w-full"
-          >
-            {bio.busy ? t('security:lockScreen.verifying') : t('protectedGate.useBiometricInstead')}
-          </Button>
-        )}
-      </div>
-    </div>
   );
 }

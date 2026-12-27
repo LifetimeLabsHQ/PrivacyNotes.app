@@ -14,6 +14,7 @@ import { PathGlyph, useFeedLook } from './looks/LookGlyph';
 function linksAsText(html: string): string {
   const tpl = document.createElement('template');
   tpl.innerHTML = html;
+  for (const icon of tpl.content.querySelectorAll('img.pn-favicon')) icon.remove();
   for (const a of tpl.content.querySelectorAll('a')) a.replaceWith(...a.childNodes);
   return tpl.innerHTML;
 }
@@ -40,7 +41,7 @@ export default function FeedEventModal({ item, feed, occurrence, onClose }: {
     const end = s.end ? shiftDay(occurrence, dayNumber(s.end) - dayNumber(s.day)) : undefined;
     return describeSchedule({ ...s, day: occurrence, ...(end ? { end } : {}) }, t);
   }, [item, occurrence, t]);
-  const html = useMemo(() => (item.body.trim() ? linksAsText(renderMarkdownSafe(item.body)) : ''), [item.body]);
+  const html = useMemo(() => (item.body.trim() ? linksAsText(renderMarkdownSafe(item.body, undefined, { favicons: false })) : ''), [item.body]);
   return (
     <Modal
       onClose={onClose}

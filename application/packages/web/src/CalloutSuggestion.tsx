@@ -13,11 +13,10 @@ import { PluginKey, TextSelection, type EditorState } from '@tiptap/pm/state';
 import i18n from './i18n';
 import { textMatcher } from './textMatch';
 import { CALLOUT_PICKER_TYPES, type CalloutType, type CalloutTypeDef } from './calloutTypes';
-import { CalloutGrid } from './CalloutGrid';
+import { CalloutGrid, calloutGridIndex } from './CalloutGrid';
 import { visibleBottom } from './usePopoverPosition';
 
 const TRIGGER = '[!';
-const COLUMNS = 3;
 
 type CalloutItem = { type: CalloutType };
 
@@ -42,20 +41,12 @@ const CalloutMenu = forwardRef<GridRef, GridProps>(({ items, command }, ref) => 
 
   useImperativeHandle(ref, () => ({
     onKeyDown: ({ event }: SuggestionKeyDownProps) => {
-      const last = items.length - 1;
-      const move = (to: number) => {
+      const next = calloutGridIndex(event.key, selectedIndex, items.length, boxRef.current);
+      if (next !== null) {
         event.preventDefault();
-        setSelectedIndex(Math.max(0, Math.min(last, to)));
+        setSelectedIndex(next);
         return true;
-      };
-      // The grid reads right to left in a right-to-left language, so the
-      // arrow that points at the next cell does too.
-      const rtl = boxRef.current ? getComputedStyle(boxRef.current).direction === 'rtl' : false;
-      const step = rtl ? -1 : 1;
-      if (event.key === 'ArrowRight') return move(selectedIndex + step);
-      if (event.key === 'ArrowLeft') return move(selectedIndex - step);
-      if (event.key === 'ArrowDown') return move(selectedIndex + COLUMNS);
-      if (event.key === 'ArrowUp') return move(selectedIndex - COLUMNS);
+      }
       if (event.key === 'Enter' || event.key === 'Tab') {
         const item = items[selectedIndex];
         // Nothing matches: the person is typing a keyword of their own, and
@@ -104,8 +95,9 @@ export function calloutMatches(query: string): CalloutType[] {
   const match = textMatcher(query);
   return CALLOUT_PICKER_TYPES
     .map((c) => {
-      const name = i18n.t(`editor:callout.types.${c.type}`);
-      return { type: c.type, rank: Math.max(match(name)?.rank ?? 0, match(c.type)?.rank ?? 0) };
+      const key = `editor:callout.types.${c.type}`;
+      const names = [c.type, i18n.t(key), i18n.t(key, { context: 'picker' })];
+      return { type: c.type, rank: Math.max(...names.map(name => match(name)?.rank ?? 0)) };
     })
     .filter((r) => r.rank > 0)
     .sort((a, b) => b.rank - a.rank)

@@ -47,6 +47,8 @@
 :root[data-mac-titlebar='on']:not([data-mac-fullscreen='on']) .pn-mac-drawer .pn-mac-sidebar-logo {
   display: none;
 }
+:root[data-mac-titlebar='on']:not([data-mac-fullscreen='on']) .pn-mac-dock-start:dir(ltr),
+:root[data-mac-titlebar='on']:not([data-mac-fullscreen='on']) .pn-mac-dock-end:dir(rtl),
 :root[data-mac-titlebar='on']:not([data-mac-fullscreen='on']) .pn-mac-full-head {
   min-height: calc(56px / var(--pn-mac-zoom, 1));
   padding-left: calc(var(--pn-mac-tl-w) + 0.5rem); /* rtl-ok: physical macOS traffic lights */
@@ -113,6 +115,37 @@
   display: flex;
 }
 
+/* The sticky pins and the scroll fades share the strip's surface. */
+.pn-mac-editor-tabs {
+  --pn-tab-rail: color-mix(in srgb, var(--color-surface-0) 75%, var(--color-divider));
+}
+.dark .pn-mac-editor-tabs {
+  --pn-tab-rail: var(--color-track);
+}
+.pn-mac-editor-tabs[data-zen='on'] {
+  --pn-tab-rail: var(--color-surface-2);
+}
+
+/* Round the join into the editor on both sides, including any item tint. */
+.pn-connected-tab::before,
+.pn-connected-tab::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  width: 8px;
+  height: 8px;
+  background: inherit;
+  mask-image: radial-gradient(circle at top left, transparent 7px, currentColor 8px);
+  pointer-events: none;
+}
+.pn-connected-tab::before {
+  right: 100%; /* rtl-ok: physical left curve */
+}
+.pn-connected-tab::after {
+  left: 100%; /* rtl-ok: mirrored right curve */
+  transform: scaleX(-1);
+}
+
 /* ------------------------------------------------------------------
    Note font. The Note font row in Settings > Editor writes data-note-font
    on <html> (theme.ts); Sans is the default (the .prose-pn rule). The stacks
@@ -120,14 +153,18 @@
    A font mark set in the toolbar is an inline style and still wins, but it
    draws in the reader's own font for that choice (rules below).
    Spec: packages/web/src/theme.ts (Note font axis)
-   Arabic (GitHub #1253): each built-in stack starts with its 'PN Arabic'
-   face (fonts.css), which draws only Arabic letters larger, so
-   Latin falls through to the stack. A font picked by name, in Settings or
-   for one note, draws its own Arabic as it is.
+   WebKitGTK sizes the caret from the first face even outside its Unicode
+   range (#1380). Our bundled fonts have no Arabic, so Arabic still reaches
+   its larger face before the system fallbacks (#1253).
    ------------------------------------------------------------------ */
-.prose.prose-pn { font-family: 'PN Arabic Sans', var(--font-sans); }
-:root[data-note-font='serif'] .ProseMirror { font-family: 'PN Arabic Serif', var(--font-serif); }
-:root[data-note-font='mono'] .ProseMirror { font-family: 'PN Arabic Mono', var(--font-mono); }
+:root {
+  --pn-prose-sans: 'Inter', 'PN Arabic Sans', var(--font-sans);
+  --pn-prose-serif: 'Literata', 'PN Arabic Serif', var(--font-serif);
+  --pn-prose-mono: 'JetBrains Mono', 'PN Arabic Mono', var(--font-mono);
+}
+.prose.prose-pn { font-family: var(--pn-prose-sans); }
+:root[data-note-font='serif'] .ProseMirror { font-family: var(--pn-prose-serif); }
+:root[data-note-font='mono'] .ProseMirror { font-family: var(--pn-prose-mono); }
 /* A font from this device for the chosen note font (GitHub #716). theme.ts
    writes the whole stack, the reader's font first and the stack above
    behind it, so a font that is not installed falls back on its own. */
@@ -141,11 +178,11 @@
 /* Inline toolbar Sans/Serif/Mono marks pick up our bundled Inter / Literata /
    JetBrains Mono stacks by default, while a reader's own custom font below still wins. */
 .ProseMirror [style*='ui-sans-serif'],
-.prose.prose-pn [style*='ui-sans-serif'] { font-family: 'PN Arabic Sans', var(--font-sans) !important; }
+.prose.prose-pn [style*='ui-sans-serif'] { font-family: var(--pn-prose-sans) !important; }
 .ProseMirror [style*='ui-serif'],
-.prose.prose-pn [style*='ui-serif'] { font-family: 'PN Arabic Serif', var(--font-serif) !important; }
+.prose.prose-pn [style*='ui-serif'] { font-family: var(--pn-prose-serif) !important; }
 .ProseMirror [style*='ui-monospace'],
-.prose.prose-pn [style*='ui-monospace'] { font-family: 'PN Arabic Mono', var(--font-mono) !important; }
+.prose.prose-pn [style*='ui-monospace'] { font-family: var(--pn-prose-mono) !important; }
 /* A Sans, Serif or Mono font mark from the toolbar draws in the reader's
    font for that choice (#809). The note keeps the built-in stack from
    FONT_FAMILIES, whose first names tell the three apart; only the screen
@@ -210,11 +247,11 @@
   content: counters(list-item, '.', persian) '. ';
 }
 :root[data-nested-numbers='outline'] .prose ol ol:not(ul ol):not(.footnotes ol),
-.prose[data-nested-numbers='outline'] ol ol:not(ul ol):not(.footnotes ol) { --pn-list-pad: 2.925rem; }
+.prose[data-nested-numbers='outline'] ol ol:not(ul ol):not(.footnotes ol) { --pn-list-pad: 5ch; }
 :root[data-nested-numbers='outline'] .prose ol ol ol:not(ul ol):not(.footnotes ol),
-.prose[data-nested-numbers='outline'] ol ol ol:not(ul ol):not(.footnotes ol) { --pn-list-pad: 3.6rem; }
+.prose[data-nested-numbers='outline'] ol ol ol:not(ul ol):not(.footnotes ol) { --pn-list-pad: 6ch; }
 :root[data-nested-numbers='outline'] .prose ol ol ol ol:not(ul ol):not(.footnotes ol),
-.prose[data-nested-numbers='outline'] ol ol ol ol:not(ul ol):not(.footnotes ol) { --pn-list-pad: 4.275rem; }
+.prose[data-nested-numbers='outline'] ol ol ol ol:not(ul ol):not(.footnotes ol) { --pn-list-pad: 7ch; }
 
 /* ------------------------------------------------------------------
    Checked task style (GitHub #963). Drives how checked items look in
@@ -319,7 +356,7 @@
     --pn-content-max: calc(56rem * var(--pn-content-scale));
   }
   :root[data-content-width='wide'] { --pn-content-scale: 1.5; }
-  :root[data-content-width='full'] { --pn-content-max: none; }
+  :root[data-content-width='full'], [data-note-full-width] { --pn-content-max: none; }
 }
 
 /* ------------------------------------------------------------------
@@ -352,7 +389,6 @@
 .pn-sidebar .text-row:not(.pn-on-tint) { font-weight: 400; }
 .pn-sidebar .text-row.text-pn:not(.pn-on-tint) { color: var(--color-pn-soft); }
 .pn-sidebar .text-row svg[width='20'] { width: var(--ic-row); height: var(--ic-row); }
-.pn-sidebar .text-row .tabular-nums { opacity: 0.7; }
 .pn-sidebar .text-row [class~='text-pn-muted/40'] { visibility: hidden; }
 .pn-sidebar button.text-compact.font-bold { font-weight: 500; }
 
@@ -369,6 +405,7 @@
   background-color: rgb(var(--pn-track));
 }
 @media (hover: hover) {
+  .pn-list-panel .pn-search-wrap { min-height: 2rem; max-height: 2rem; }
   .pn-list-panel .pn-search-well { height: 2rem; }
   .pn-list-panel button.w-10.h-10 { width: 2rem; height: 2rem; }
 }
@@ -383,6 +420,10 @@
   background-color: transparent;
   padding-inline: 0;
   color: var(--color-pn-muted);
+}
+/* The blue selection tint takes muted tags below the contrast target. */
+.pn-list-panel .pn-row.pn-on-tint [data-slot='tags'] .pn-chip {
+  color: var(--color-pn-soft);
 }
 .pn-list-panel .pn-row [data-slot='tags'] .pn-chip svg { color: inherit; }
 .pn-list-panel .pn-row [data-slot='tags'] .pn-chip[data-slot='folder'],

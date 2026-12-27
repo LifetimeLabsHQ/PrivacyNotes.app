@@ -28,11 +28,21 @@ public protocol FillKeychainProtocol: AnyObject {
   func writeFailCount(_ count: Int, account: String) throws
   func deleteFailCount(account: String)
 
-  func readLastCopyAt(account: String) -> Int64?
+  func readLastCopyAt(account: String) throws -> Int64?
   func writeLastCopyAt(_ timestamp: Int64, account: String) throws
   func deleteLastCopyAt(account: String)
 
   func deleteAllFillItems()
+}
+
+extension FillKeychainProtocol {
+  // Only the app's serial store queue advances the floor. Equal timestamps
+  // would let two distinct copies pass the same check (PhoneAutofillCoreTests).
+  func checkCopyAdvance(_ timestamp: Int64, account: String) throws {
+    guard timestamp > (try readLastCopyAt(account: account) ?? -1) else {
+      throw FillKeychainError.invalidData
+    }
+  }
 }
 
 public enum FillKeychainError: Error, Equatable {
@@ -260,14 +270,7 @@ public final class SecurityFillKeychain: FillKeychainProtocol {
   }
 
   public func deleteBioFillKey(account: String) {
-    let query: [String: Any] = [
-      kSecClass as String: kSecClassGenericPassword,
-      kSecAttrService as String: Self.bioService,
-      kSecAttrAccount as String: account.lowercased(),
-      kSecAttrAccessGroup as String: keychainGroup,
-      kSecAttrSynchronizable as String: kCFBooleanFalse as Any,
-    ]
-    SecItemDelete(query as CFDictionary)
+    deleteGenericPassword(service: Self.bioService, account: account)
   }
 
   public func saveInboxPublic(_ pub: Data, account: String) throws {
@@ -307,14 +310,7 @@ public final class SecurityFillKeychain: FillKeychainProtocol {
   }
 
   public func deleteInboxPublic(account: String) {
-    let query: [String: Any] = [
-      kSecClass as String: kSecClassGenericPassword,
-      kSecAttrService as String: Self.inboxPubService,
-      kSecAttrAccount as String: account.lowercased(),
-      kSecAttrAccessGroup as String: keychainGroup,
-      kSecAttrSynchronizable as String: kCFBooleanFalse as Any,
-    ]
-    SecItemDelete(query as CFDictionary)
+    deleteGenericPassword(service: Self.inboxPubService, account: account)
   }
 
   public func readFailCount(account: String) -> Int? {
@@ -343,17 +339,10 @@ public final class SecurityFillKeychain: FillKeychainProtocol {
   }
 
   public func deleteFailCount(account: String) {
-    let query: [String: Any] = [
-      kSecClass as String: kSecClassGenericPassword,
-      kSecAttrService as String: Self.failsService,
-      kSecAttrAccount as String: account.lowercased(),
-      kSecAttrAccessGroup as String: keychainGroup,
-      kSecAttrSynchronizable as String: kCFBooleanFalse as Any,
-    ]
-    SecItemDelete(query as CFDictionary)
+    deleteGenericPassword(service: Self.failsService, account: account)
   }
 
-  public func readLastCopyAt(account: String) -> Int64? {
+  public func readLastCopyAt(account: String) throws -> Int64? {
     let query: [String: Any] = [
       kSecClass as String: kSecClassGenericPassword,
       kSecAttrService as String: Self.lastCopyAtService,
@@ -365,23 +354,32 @@ public final class SecurityFillKeychain: FillKeychainProtocol {
     ]
     var item: CFTypeRef?
     let status = SecItemCopyMatching(query as CFDictionary, &item)
-    guard status == errSecSuccess, let data = item as? Data, data.count == 8 else {
-      return nil
-    }
-    let val = data.withUnsafeBytes { $0.loadUnaligned(as: UInt64.self).bigEndian }
-    return Int64(bitPattern: val)
+    return try Self.decodeCopyFloor(status, item: item)
+  }
+
+  static func decodeCopyFloor(_ status: OSStatus, item: CFTypeRef?) throws -> Int64? {
+    if status == errSecItemNotFound { return nil }
+    guard status == errSecSuccess else { throw FillKeychainError.keychainStatus(status) }
+    guard let data = item as? Data, data.count == 8 else { throw FillKeychainError.invalidData }
+    let value = data.withUnsafeBytes { $0.loadUnaligned(as: Int64.self).bigEndian }
+    guard value >= 0 else { throw FillKeychainError.invalidData }
+    return value
   }
 
   public func writeLastCopyAt(_ timestamp: Int64, account: String) throws {
-    let clamped = UInt64(max(0, timestamp)).bigEndian
-    let data = withUnsafeBytes(of: clamped) { Data($0) }
+    try checkCopyAdvance(timestamp, account: account)
+    let data = withUnsafeBytes(of: timestamp.bigEndian) { Data($0) }
     try upsertGenericPassword(service: Self.lastCopyAtService, account: account.lowercased(), data: data)
   }
 
   public func deleteLastCopyAt(account: String) {
+    deleteGenericPassword(service: Self.lastCopyAtService, account: account)
+  }
+
+  private func deleteGenericPassword(service: String, account: String) {
     let query: [String: Any] = [
       kSecClass as String: kSecClassGenericPassword,
-      kSecAttrService as String: Self.lastCopyAtService,
+      kSecAttrService as String: service,
       kSecAttrAccount as String: account.lowercased(),
       kSecAttrAccessGroup as String: keychainGroup,
       kSecAttrSynchronizable as String: kCFBooleanFalse as Any,
@@ -514,11 +512,14 @@ public final class InMemoryFillKeychain: FillKeychainProtocol {
     failCounts.removeValue(forKey: account.lowercased())
   }
 
-  public func readLastCopyAt(account: String) -> Int64? {
-    lastCopyAt[account.lowercased()]
+  public func readLastCopyAt(account: String) throws -> Int64? {
+    guard let value = lastCopyAt[account.lowercased()] else { return nil }
+    guard value >= 0 else { throw FillKeychainError.invalidData }
+    return value
   }
 
   public func writeLastCopyAt(_ timestamp: Int64, account: String) throws {
+    try checkCopyAdvance(timestamp, account: account)
     lastCopyAt[account.lowercased()] = timestamp
   }
 

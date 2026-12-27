@@ -1,6 +1,9 @@
+import { mediaWipeSignal, onMediaWipe } from '../mediaWipe';
 import { attachmentIdForUrl, cachedAttachmentUrl, readAttachmentUrl } from '../EncryptedAttachment';
-import { drawablePicture } from '../avifDisplay';
+import { cleanFileName, FILE_NAME_MAX_LENGTH, joinFileName, splitFileName } from '../fileNames';
+import { drawablePicture, isAvifBytes } from '../avifDisplay';
 import i18n from '../i18n';
+import { storedImageExtension } from '../imageProcessing';
 import { IMAGE_FORMAT_MIME, sniffImageFormat } from '../imageMetadata';
 import type { ImageStore } from '../imageStore';
 import { FILE_REF_PREFIX } from '../mediaRefs';
@@ -32,6 +35,24 @@ const blobUrlCache = new Map<string, string>();
  */
 export const pendingRetryIds = new Set<string>();
 
+// The registered store belongs to one account. Replacing it or locking it
+// invalidates even a decode still waiting on the native AVIF reader.
+let generation = 0;
+function clearImageUrlCache(): void {
+  generation++;
+  for (const url of blobUrlCache.values()) URL.revokeObjectURL?.(url);
+  blobUrlCache.clear();
+  pendingRetryIds.clear();
+}
+const replaceStore = onMediaWipe(clearImageUrlCache);
+
+function imageSessionCurrent(started = generation): boolean {
+  if (started !== generation) return false;
+  if (!_imageStore?.ownershipLost?.()) return true;
+  clearImageUrlCache();
+  return false;
+}
+
 /** A source that names one of our encrypted blobs, as opposed to a path. */
 export function isBlobRef(src: string): boolean {
   return src.startsWith(IMAGE_URI_PREFIX) || src.startsWith(FILE_REF_PREFIX);
@@ -51,7 +72,7 @@ export function blobSource(src: string): BlobSource | null {
 }
 
 export function cachedSourceUrl(source: BlobSource | null): string | null {
-  if (!source) return null;
+  if (!source || (source.store === 'img' && !imageSessionCurrent())) return null;
   return source.store === 'img'
     ? (blobUrlCache.get(source.uuid) ?? null)
     : cachedAttachmentUrl(source.uuid);
@@ -76,9 +97,11 @@ export async function fetchSourceUrl(source: BlobSource): Promise<string | null>
   if (source.store === 'file') return readAttachmentUrl(source.uuid);
   const store = getImageStore();
   if (!store) throw new Error(i18n.t('media:image.storeUnavailable'));
+  const started = generation;
   const bytes = await store.getImage(source.uuid);
-  if (!bytes) return null;
+  if (!bytes || !imageSessionCurrent(started)) return null;
   const drawable = await drawablePicture(bytes);
+  if (!imageSessionCurrent(started)) return null;
   const existing = blobUrlCache.get(source.uuid);
   if (existing) return existing;
   const url = pictureObjectUrl(drawable);
@@ -115,6 +138,7 @@ export function normalizeCaptionAlign(raw: unknown): CaptionAlign {
 let _imageStore: ImageStore | null = null;
 
 export function setImageStore(store: ImageStore | null) {
+  if (_imageStore !== store) replaceStore(store);
   _imageStore = store;
 }
 
@@ -128,18 +152,28 @@ export function inOwnStorage(): boolean {
 }
 
 /**
- * Save a stored picture under its alt text, or its id when it has none. The
- * upload pipeline stores WebP, so a name without an extension gets that one.
+ * Keep the recorded name but use the stored format after image conversion.
+ * Unrecognized legacy pictures keep their original save behavior.
  * Null when the picture cannot be read.
  */
 export async function saveStoredImage(uuid: string, alt: string): Promise<SaveResult | null> {
   const store = getImageStore();
   if (!store) return null;
+  const started = generation;
+  const signal = mediaWipeSignal();
   const bytes = await store.getImage(uuid);
-  if (!bytes) return null;
+  if (!bytes || !imageSessionCurrent(started)) return null;
   const name = alt || uuid || 'image';
+  const format = isAvifBytes(bytes) ? 'avif' : sniffImageFormat(bytes);
+  if (format !== 'unknown') {
+    const mime = format === 'avif' ? 'image/avif' : (IMAGE_FORMAT_MIME[format] ?? 'image/' + format);
+    const { base, ext } = splitFileName(cleanFileName(name, 'image'));
+    const extension = storedImageExtension(ext, mime);
+    const filename = joinFileName(base.slice(0, FILE_NAME_MAX_LENGTH - extension.length - 1), extension);
+    return saveBlob(new Blob([bytes as BlobPart], { type: mime }), filename, signal);
+  }
   const ext = name.includes('.') ? '' : '.webp';
-  return saveBlob(new Blob([bytes as BlobPart]), `${name}${ext}`);
+  return saveBlob(new Blob([bytes as BlobPart]), `${name}${ext}`, signal);
 }
 
 /**
@@ -169,18 +203,10 @@ export async function loadEncryptedImageUrl(uuid: string): Promise<string | null
 
 /** As loadEncryptedImageUrl, except that a read that failed throws: the viewer tells a storage that did not answer from a picture not there (fig 9). */
 export async function readEncryptedImageUrl(uuid: string): Promise<string | null> {
+  if (!imageSessionCurrent()) return null;
   const cached = blobUrlCache.get(uuid);
   if (cached) return cached;
-  const store = getImageStore();
-  if (!store) return null;
-  const blob = await store.getImage(uuid);
-  if (!blob) return null;
-  const drawable = await drawablePicture(blob);
-  const existing = blobUrlCache.get(uuid);
-  if (existing) return existing;
-  const url = pictureObjectUrl(drawable);
-  blobUrlCache.set(uuid, url);
-  return url;
+  return getImageStore() ? fetchSourceUrl({ store: 'img', uuid }) : null;
 }
 
 /**
@@ -191,7 +217,9 @@ export async function readEncryptedImageUrl(uuid: string): Promise<string | null
  */
 export function refForObjectUrl(url: string): string | null {
   if (!url.startsWith('blob:')) return null;
-  for (const [uuid, cached] of blobUrlCache) if (cached === url) return `${IMAGE_URI_PREFIX}${uuid}`;
+  if (imageSessionCurrent()) {
+    for (const [uuid, cached] of blobUrlCache) if (cached === url) return `${IMAGE_URI_PREFIX}${uuid}`;
+  }
   const file = attachmentIdForUrl(url);
   return file ? `${FILE_REF_PREFIX}${file}` : null;
 }

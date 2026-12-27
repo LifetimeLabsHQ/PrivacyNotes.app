@@ -72,33 +72,7 @@ export function noteActionGuards(d: NoteActionGuardDeps) {
   const unlocked = proUnlocked(d.isPro);
 
   return {
-    toggleLock() {
-      // Turning read-only OFF is free, so an item that arrives read-only from
-      // a Pro backup can still be edited and deleted on Free (#1275).
-      if (!unlocked && d.note.locked !== 1) {
-        d.onOpenUpgrade('lock');
-        return;
-      }
-      d.onSetLocked(d.note.locked !== 1);
-    },
-
-    toggleProtect() {
-      if (!unlocked) {
-        d.onOpenUpgrade('protect');
-        return;
-      }
-      if (d.note.pinProtected === 1) {
-        d.onRequestRemoveProtection();
-        return;
-      }
-      // There is nothing to protect a note with until a PIN exists.
-      if (!hasPin()) {
-        d.onClose();
-        d.onSetPin?.();
-        return;
-      }
-      d.onSetPinProtected(true);
-    },
+    ...toggleGuards(d, unlocked),
 
     openHistory() {
       if (!unlocked && !d.localHistory) {
@@ -145,24 +119,22 @@ export type BulkActionGuardDeps = {
 };
 
 /**
- * The same two gates for a whole selection.
- *
- * It sits beside its single-note twin on purpose: the checks are a Pro
- * boundary and a PIN boundary, and a reader comparing the two functions
- * must be able to see at a glance that they ask for the same things in
- * the same order. A selection that could protect or unlock items the
- * single path refuses would be a hole, not a shortcut.
+ * A selection must never bypass the Pro or PIN check on an individual note.
  */
 export function bulkActionGuards(d: BulkActionGuardDeps) {
-  const unlocked = proUnlocked(d.isPro);
+  return toggleGuards(d, proUnlocked(d.isPro));
+}
 
+function toggleGuards(d: NoteActionGuardDeps | BulkActionGuardDeps, unlocked: boolean) {
   return {
     toggleLock() {
-      if (!unlocked && !d.allLocked) {
+      // Free users must be able to unlock read-only items restored from a Pro backup.
+      const locked = 'note' in d ? d.note.locked === 1 : d.allLocked;
+      if (!unlocked && !locked) {
         d.onOpenUpgrade('lock');
         return;
       }
-      d.onSetLocked(!d.allLocked);
+      d.onSetLocked(!locked);
     },
 
     toggleProtect() {
@@ -170,7 +142,7 @@ export function bulkActionGuards(d: BulkActionGuardDeps) {
         d.onOpenUpgrade('protect');
         return;
       }
-      if (d.allProtected) {
+      if ('note' in d ? d.note.pinProtected === 1 : d.allProtected) {
         d.onRequestRemoveProtection();
         return;
       }

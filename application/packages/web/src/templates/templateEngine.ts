@@ -354,15 +354,18 @@ function normalizePromptKey(label: string): string {
   return label.trim().replace(/\s+/g, ' ').toLowerCase();
 }
 
+const ASK_PREFIXES = [['ask:', 'text'], ['ask-time:', 'time'], ['ask-num:', 'number']] as const;
+
 function parsePromptToken(inner: string): ParsedPromptToken | null {
-  if (inner.startsWith('ask:')) {
-    const rest = inner.slice(4);
+  for (const [prefix, kind] of ASK_PREFIXES) {
+    if (!inner.startsWith(prefix)) continue;
+    const rest = inner.slice(prefix.length);
     const eq = rest.indexOf('=');
     const label = (eq === -1 ? rest : rest.slice(0, eq)).trim();
     if (!label) return null;
     const defaultValue = eq === -1 ? '' : rest.slice(eq + 1).trim();
     return {
-      prompt: { key: normalizePromptKey(label), label, kind: 'text', defaultValue },
+      prompt: { key: normalizePromptKey(label), label, kind, defaultValue },
     };
   }
   if (inner.startsWith('pick:')) {
@@ -390,26 +393,6 @@ function parsePromptToken(inner: string): ParsedPromptToken | null {
     return {
       prompt: { key: normalizePromptKey(label), label, kind: 'date', defaultValue: '' },
       dateFormat,
-    };
-  }
-  if (inner.startsWith('ask-time:')) {
-    const rest = inner.slice(9);
-    const eq = rest.indexOf('=');
-    const label = (eq === -1 ? rest : rest.slice(0, eq)).trim();
-    if (!label) return null;
-    const defaultValue = eq === -1 ? '' : rest.slice(eq + 1).trim();
-    return {
-      prompt: { key: normalizePromptKey(label), label, kind: 'time', defaultValue },
-    };
-  }
-  if (inner.startsWith('ask-num:')) {
-    const rest = inner.slice(8);
-    const eq = rest.indexOf('=');
-    const label = (eq === -1 ? rest : rest.slice(0, eq)).trim();
-    if (!label) return null;
-    const defaultValue = eq === -1 ? '' : rest.slice(eq + 1).trim();
-    return {
-      prompt: { key: normalizePromptKey(label), label, kind: 'number', defaultValue },
     };
   }
   return null;
@@ -603,18 +586,6 @@ function parseIsoLocalDay(iso: string): Date | null {
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
-function formatDefaultDate(d: Date): string {
-  return formatInstant(d, 'date');
-}
-
-function formatDefaultTime(d: Date): string {
-  return formatInstant(d, 'time');
-}
-
-function formatDefaultDateTime(d: Date): string {
-  return formatInstant(d, 'dateTime');
-}
-
 function resolveBuiltInToken(
   inner: string,
   ctx: TemplateContext,
@@ -681,37 +652,37 @@ function resolveBuiltInToken(
   const fmt = colon === -1 ? undefined : inner.slice(colon + 1);
 
   if (head === 'date' || head === 'today') {
-    return { handled: true, value: fmt ? formatTemplateDate(ref, fmt, localeTag) : formatDefaultDate(ref) };
+    return { handled: true, value: fmt ? formatTemplateDate(ref, fmt, localeTag) : formatInstant(ref, 'date') };
   }
   if (head === 'time') {
-    return { handled: true, value: fmt ? formatTemplateDate(ref, fmt, localeTag) : formatDefaultTime(ref) };
+    return { handled: true, value: fmt ? formatTemplateDate(ref, fmt, localeTag) : formatInstant(ref, 'time') };
   }
   if (head === 'datetime') {
-    return { handled: true, value: fmt ? formatTemplateDate(ref, fmt, localeTag) : formatDefaultDateTime(ref) };
+    return { handled: true, value: fmt ? formatTemplateDate(ref, fmt, localeTag) : formatInstant(ref, 'dateTime') };
   }
   if (head === 'tomorrow') {
     const d = addCalendarOffset(ref, 1, 'd');
-    return { handled: true, value: fmt ? formatTemplateDate(d, fmt, localeTag) : formatDefaultDate(d) };
+    return { handled: true, value: fmt ? formatTemplateDate(d, fmt, localeTag) : formatInstant(d, 'date') };
   }
   if (head === 'yesterday') {
     const d = addCalendarOffset(ref, -1, 'd');
-    return { handled: true, value: fmt ? formatTemplateDate(d, fmt, localeTag) : formatDefaultDate(d) };
+    return { handled: true, value: fmt ? formatTemplateDate(d, fmt, localeTag) : formatInstant(d, 'date') };
   }
   if (head === 'bow') {
     const d = startOfWeekDate(ref, wkStart);
-    return { handled: true, value: fmt ? formatTemplateDate(d, fmt, localeTag) : formatDefaultDate(d) };
+    return { handled: true, value: fmt ? formatTemplateDate(d, fmt, localeTag) : formatInstant(d, 'date') };
   }
   if (head === 'eow') {
     const d = addCalendarOffset(startOfWeekDate(ref, wkStart), 6, 'd');
-    return { handled: true, value: fmt ? formatTemplateDate(d, fmt, localeTag) : formatDefaultDate(d) };
+    return { handled: true, value: fmt ? formatTemplateDate(d, fmt, localeTag) : formatInstant(d, 'date') };
   }
   if (head === 'bowm') {
     const d = startOfWeekDate(ref, 1);
-    return { handled: true, value: fmt ? formatTemplateDate(d, fmt, localeTag) : formatDefaultDate(d) };
+    return { handled: true, value: fmt ? formatTemplateDate(d, fmt, localeTag) : formatInstant(d, 'date') };
   }
   if (head === 'bows') {
     const d = startOfWeekDate(ref, 0);
-    return { handled: true, value: fmt ? formatTemplateDate(d, fmt, localeTag) : formatDefaultDate(d) };
+    return { handled: true, value: fmt ? formatTemplateDate(d, fmt, localeTag) : formatInstant(d, 'date') };
   }
   if (head === 'created') {
     const createdDate = ctx.createdAt instanceof Date
@@ -720,7 +691,7 @@ function resolveBuiltInToken(
         ? new Date(ctx.createdAt)
         : ref;
     const valid = Number.isNaN(createdDate.getTime()) ? ref : createdDate;
-    return { handled: true, value: fmt ? formatTemplateDate(valid, fmt, localeTag) : formatDefaultDate(valid) };
+    return { handled: true, value: fmt ? formatTemplateDate(valid, fmt, localeTag) : formatInstant(valid, 'date') };
   }
 
   // Relative date offset: `date+7d`, `date-1w`, `date+2m`, `date+1y` (with optional `:FORMAT`).
@@ -730,7 +701,7 @@ function resolveBuiltInToken(
     const amount = sign * Number(offMatch[2]);
     const unit = offMatch[3]!.toLowerCase() as 'd' | 'w' | 'm' | 'y';
     const d = addCalendarOffset(ref, amount, unit);
-    return { handled: true, value: fmt ? formatTemplateDate(d, fmt, localeTag) : formatDefaultDate(d) };
+    return { handled: true, value: fmt ? formatTemplateDate(d, fmt, localeTag) : formatInstant(d, 'date') };
   }
 
   return { handled: false };
@@ -788,7 +759,7 @@ export function resolveTemplateString(
         if (parsedDay) {
           formatted = promptParsed.dateFormat
             ? formatTemplateDate(parsedDay, promptParsed.dateFormat, localeTag)
-            : formatDefaultDate(parsedDay);
+            : formatInstant(parsedDay, 'date');
         }
       }
       out += sanitizeInsertedValue(formatted, target, lineCtx, MAX_PROMPT_ANSWER_CHARS);

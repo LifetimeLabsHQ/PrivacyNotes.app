@@ -1,0 +1,52 @@
+{
+  "filter": {
+    "status": "Status",
+    "overdue": "Überfällig",
+    "codeBlocks": "Codeblöcke",
+    "last7": "Letzte 7 Tage",
+    "thisMonth": "Dieser Monat",
+    "thisYear": "Dieses Jahr",
+    "since": "Seit"
+  },
+  "editor": {
+    "titleNew": "Neue Intelligente Ansicht",
+    "titleEdit": "Intelligente Ansicht bearbeiten",
+    "opensIn": "Öffnet in",
+    "limit": "Du kannst bis zu {{max}} Intelligente Ansichten behalten.",
+    "tooLong": "Diese Intelligente Ansicht ist zum Speichern zu lang. Kürze ihren Namen oder ihre Suche."
+  },
+  "replace": {
+    "find": "Suchen",
+    "scope": "Nur Notizen passend zu",
+    "scopeHint": "Schließt archivierte Notizen in diesem Bereich ein. Filtere mit tag:work oder einer anderen Suche.",
+    "resultsHint": "Nur diese Ergebnisse. Grenze sie mit einem Filter wie tag:work ein.",
+    "wholeWord": "Ganzes Wort",
+    "regex": "Regulärer Ausdruck",
+    "errorTooLong": "Begrenze das Muster auf {{max}} Zeichen.",
+    "errorInvalid": "Das ist kein gültiger regulärer Ausdruck.",
+    "errorUnsafe": "Dieses Muster könnte zu lange dauern. Lass Wiederholungen in Wiederholungen und Rückverweise weg.",
+    "errorSlow": "Diese Suche hat zu lange gedauert. Mach das Muster einfacher oder grenze die Notizen ein.",
+    "matches": "Treffer: {{n}}",
+    "notes": "Notizen: {{n}}",
+    "capped": "Die ersten {{max}} Treffer werden angezeigt. Grenze deine Suche ein, um sie zu ersetzen.",
+    "leftAlone": "Übersprungen: {{list}}",
+    "skipLocked": "{{n}} schreibgeschützt",
+    "skipGated": "{{n}} PIN-geschützt",
+    "skipOther_other": "{{n}} andere Einträge",
+    "skipTrashed": "{{n}} im Papierkorb",
+    "errorWorker": "Reguläre Ausdrücke sind nicht verfügbar. Versuch eine normale Textsuche.",
+    "errorWrite": "Die Änderung konnte nicht geprüft werden. Prüfe deine Notizen, bevor du es erneut versuchst.",
+    "omitted": "Wegen des Größenlimits einer Notiz oder eines Anhangsverweises übersprungen: {{n}}",
+    "confirm_other": "Ausgewählte Treffer in {{formatted}} Notizen ersetzen?",
+    "confirmRemoval_other": "Der Ersatztext ist leer. Ausgewählten Text aus {{formatted}} Notizen entfernen?",
+    "replaced": "Geänderte Notizen: {{n}}",
+    "restored": "Wiederhergestellte Notizen: {{n}}",
+    "changedSince": "Seit der Vorschau geändert, unverändert gelassen: {{n}}",
+    "undoHint_other": "Du kannst die letzten Änderungen an {{formatted}} Notizen rückgängig machen, bis sich die App sperrt.",
+    "undoUntilLock": "Du kannst das rückgängig machen, bis sich die App sperrt.",
+    "undoHint_one": "Du kannst die letzte Änderung an einer Notiz rückgängig machen, bis sich die App sperrt.",
+    "confirmRemoval_one": "Der Ersatztext ist leer. Ausgewählten Text aus einer Notiz entfernen?",
+    "confirm_one": "Ausgewählte Treffer in einer Notiz ersetzen?",
+    "skipOther_one": "ein anderer Eintrag"
+  }
+}

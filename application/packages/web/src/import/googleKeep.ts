@@ -2,6 +2,7 @@ import type JSZip from 'jszip';
 import { mediaTooLargeWarning, zipEntryMedia, zipEntryText } from './zipEntry';
 import { openZip } from './zipOpen';
 import { withBareLinks } from './bareLinks';
+import { joinPath } from './fileRefs';
 import { mimeFromExt } from './blobImport';
 import type { Importer, ImportedNote, ParsedImport } from './types';
 import i18n from '../i18n';
@@ -80,7 +81,7 @@ const googleKeepImporterBase: Importer = {
 
   async parse(file, onProgress) {
     onProgress?.(i18n.t('importExport:status.readingFile'));
-    const { noteBlobs, imageBlobs, tooLarge = 0 } = await extractKeepNotes(file, onProgress);
+    const { noteBlobs, pictures = new Map<string, JSZip.JSZipObject>() } = await extractKeepNotes(file, onProgress);
 
     if (noteBlobs.length === 0) {
       throw new Error(msg('noNotes'));
@@ -89,7 +90,16 @@ const googleKeepImporterBase: Importer = {
     onProgress?.(i18n.t('importLog:shared.parsingNotes'));
     const notes: ImportedNote[] = [];
     const warnings: string[] = [];
-    if (tooLarge > 0) warnings.push(mediaTooLargeWarning(tooLarge));
+    const byName = new Map<string, string | null>();
+    for (const path of pictures.keys()) {
+      const name = path.slice(path.lastIndexOf('/') + 1);
+      byName.set(name, byName.has(name) ? null : path);
+    }
+    const imageBlobs = new Map<string, { data: Uint8Array; mime: string; name: string }>();
+    const keys = new Map<string, string>();
+    const usedNames = new Set<string>();
+    let tooLarge = 0;
+    if (pictures.size) onProgress?.(msg('extractingImages', { count: pictures.size }));
 
     let missingTitleCount = 0;
     let starredCount = 0;
@@ -182,21 +192,30 @@ const googleKeepImporterBase: Importer = {
         ? `${textPart}\n\n${listPart}`
         : textPart || listPart;
 
-      // Prepend image references for any attachments. Keep displays
-      // images at the top of the note (like a cover image), so we
-      // place them before the text body. Each image gets a markdown
-      // `![](keepimg:{basename})` placeholder that the post-apply
-      // blob import rewrites to `pn:img/{uuid}`.
+      // Keep puts its pictures above the text, beside the JSON in Takeout.
+      const dir = blob.name.slice(0, Math.max(0, blob.name.lastIndexOf('/')));
       const attachments = Array.isArray(raw.attachments) ? raw.attachments : [];
       let imagePart = '';
       for (const att of attachments) {
         const fp = str(att?.filePath).trim();
         if (!fp) continue;
         const basename = fp.split('/').pop() ?? fp;
-        if (imageBlobs.has(`keepimg:${basename}`)) {
-          imagePart = imagePart
-            ? `${imagePart}\n\n![](keepimg:${basename})`
-            : `![](keepimg:${basename})`;
+        const local = joinPath(dir, fp);
+        const path = local && pictures.has(local) ? local
+          : fp.includes('/') && pictures.has(fp) ? fp : byName.get(basename);
+        if (path && !keys.has(path)) {
+          // Preserve the original token unless two different referenced
+          // photos actually need the same name.
+          const key = !usedNames.has(basename) ? `keepimg:${basename}` : `keepimg:#${String(keys.size).padStart(6, '0')}#`;
+          usedNames.add(basename);
+          keys.set(path, key);
+          const data = await zipEntryMedia(pictures.get(path)!);
+          if (data) imageBlobs.set(key, { data, mime: mimeFromExt(basename), name: basename });
+          else tooLarge++;
+        }
+        const key = path && keys.get(path);
+        if (key && imageBlobs.has(key)) {
+          imagePart += `${imagePart ? '\n\n' : ''}![](${key})`;
           imageCount++;
         } else {
           missingImageCount++;
@@ -235,12 +254,6 @@ const googleKeepImporterBase: Importer = {
       const body = rawBody;
 
       notes.push({
-        // Pass title through verbatim - including empty. Google Keep
-        // leaves the title field empty when the user never set one; we
-        // used to fabricate "Untitled" here, which looked like a real
-        // user-set title and masked the live first-line derivation that
-        // handles titleless notes everywhere else. Now an empty source
-        // title stays empty and the derivation in NotesView does its job.
         title: rawTitle,
         body,
         tags: normalizeTagList(rawTags),
@@ -250,6 +263,7 @@ const googleKeepImporterBase: Importer = {
         ),
         starred: pinned,
         trashed,
+        ...(blob.name.includes('/') ? { sourceKey: blob.name } : {}),
         ...(archived ? { archived: true } : {}),
         ...(raw.color && keepColorKey(raw.color) ? { colorKey: keepColorKey(raw.color) } : {}),
       });
@@ -293,6 +307,7 @@ const googleKeepImporterBase: Importer = {
       warnings.push(msg('missingImages', { count: missingImageCount }));
     }
 
+    if (tooLarge) warnings.unshift(mediaTooLargeWarning(tooLarge));
     // Compute blob byte total for quota preflight.
     let blobBytes = 0;
     for (const [, blob] of imageBlobs) blobBytes += blob.data.length;
@@ -321,9 +336,7 @@ const IMAGE_EXT = /\.(png|jpe?g|gif|webp|bmp|svg)$/i;
 
 interface ExtractResult {
   noteBlobs: KeepBlob[];
-  imageBlobs: Map<string, { data: Uint8Array; mime: string; name: string }>;
-  /** Pictures past the largest upload, left out (zipEntryMedia). */
-  tooLarge?: number;
+  pictures?: Map<string, JSZip.JSZipObject>;
 }
 
 /**
@@ -336,22 +349,18 @@ async function extractKeepNotes(
   onProgress?: (m: string) => void
 ): Promise<ExtractResult> {
   const lowerName = file.name.toLowerCase();
-  const imageBlobs = new Map<string, { data: Uint8Array; mime: string; name: string }>();
-
   if (lowerName.endsWith('.zip')) {
     onProgress?.(i18n.t('importLog:shared.unzipping'));
     const zip = await openZip(file);
     const noteBlobs: KeepBlob[] = [];
-    let tooLarge = 0;
-
     // Separate JSON and image entries.
     const jsonEntries: JSZip.JSZipObject[] = [];
-    const imageEntries: JSZip.JSZipObject[] = [];
+    const pictures = new Map<string, JSZip.JSZipObject>();
     for (const entry of Object.values(zip.files)) {
       if (entry.dir) continue;
       const lower = entry.name.toLowerCase();
       if (lower.endsWith('.json')) jsonEntries.push(entry);
-      else if (IMAGE_EXT.test(lower)) imageEntries.push(entry);
+      else if (IMAGE_EXT.test(lower)) pictures.set(entry.name, entry);
     }
 
     onProgress?.(msg('readingJsonFiles', { count: jsonEntries.length }));
@@ -361,36 +370,11 @@ async function extractKeepNotes(
       noteBlobs.push({ name: entry.name, text });
     }
 
-    // Extract image blobs. Key by the basename (what Keep's
-    // attachments[].filePath references, e.g. "12345.67890.png").
-    if (imageEntries.length > 0) {
-      onProgress?.(msg('extractingImages', { count: imageEntries.length }));
-      for (const entry of imageEntries) {
-        const basename = entry.name.split('/').pop() ?? entry.name;
-        const data = await zipEntryMedia(entry);
-        if (!data) {
-          tooLarge++;
-          continue;
-        }
-        imageBlobs.set(`keepimg:${basename}`, {
-          data,
-          mime: mimeFromExt(basename),
-          name: basename,
-        });
-      }
-    }
-
-    return { noteBlobs, imageBlobs, tooLarge };
+    return { noteBlobs, pictures };
   }
 
-  if (lowerName.endsWith('.json')) {
-    const text = await file.text();
-    return { noteBlobs: [{ name: file.name, text }], imageBlobs };
-  }
-
-  // Last resort - try to read as text and parse.
   const text = await file.text();
-  return { noteBlobs: [{ name: file.name, text }], imageBlobs };
+  return { noteBlobs: [{ name: file.name, text }] };
 }
 
 /**

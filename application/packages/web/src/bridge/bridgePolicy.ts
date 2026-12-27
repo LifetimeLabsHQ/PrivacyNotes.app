@@ -7,7 +7,7 @@ import { folderScope, type FolderDef } from '../folders';
 import { inSection } from '../sectionLock';
 import type { View } from '../views';
 
-export type BridgeAction = 'none' | 'read' | 'add' | 'organize' | 'edit' | 'trash' | 'pictures';
+export type BridgeAction = 'none' | 'read' | 'add' | 'organize' | 'edit' | 'trash' | 'pictures' | 'attach';
 
 interface BridgeScope {
   all: boolean;
@@ -59,6 +59,8 @@ type BridgeMethodName =
   | 'folders.rename'
   | 'folders.delete'
   | 'tags.list'
+  | 'tasks.create'
+  | 'tasks.complete'
   | 'notes.create'
   | 'notes.move'
   | 'notes.tag'
@@ -88,13 +90,15 @@ export const BRIDGE_METHOD_TABLE: readonly BridgeMethodDef[] = [
   { method: 'folders.delete', needs: 'organize' },
   { method: 'tags.list', needs: 'read' },
   { method: 'notes.create', needs: 'add' },
+  { method: 'tasks.create', needs: 'add' },
+  { method: 'tasks.complete', needs: 'edit' },
   { method: 'notes.move', needs: 'organize' },
   { method: 'notes.tag', needs: 'organize' },
   { method: 'notes.edit', needs: 'edit' },
   { method: 'notes.trash', needs: 'trash' },
   { method: 'notes.restore', needs: 'trash' },
   { method: 'notes.readImage', needs: 'pictures', isRead: true },
-  { method: 'notes.attachImage', needs: 'pictures' },
+  { method: 'notes.attachImage', needs: 'attach' },
 ] as const;
 
 const READ_METHODS: ReadonlySet<string> = new Set(
@@ -246,6 +250,7 @@ export function actionAllowed(needs: BridgeAction, settings: BridgeSettings): bo
   if (needs === 'organize') return settings.can.organize;
   if (needs === 'edit') return settings.can.edit;
   if (needs === 'trash') return settings.can.trash;
+  if (needs === 'attach') return settings.can.pictures && settings.can.edit;
   if (needs === 'pictures') return settings.can.pictures;
   return false;
 }

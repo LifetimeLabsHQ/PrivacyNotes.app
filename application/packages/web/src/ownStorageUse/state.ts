@@ -1,4 +1,5 @@
 import type { BlobBackend } from '../blobStore';
+import type { S3Transport } from '../s3Transport';
 import type { ObjectStore } from '../ownStorageObjects';
 
 /** Why an account's store is closed. */
@@ -48,6 +49,8 @@ type State = {
   sizeAge: Map<string, number>;
   /** Moved on by each reset and each loader handed in: a lookup that began before one does not drop what came since (rule 10). */
   gen: Map<string, number>;
+  pins: Map<string, symbol>;
+  deleting: Set<Promise<unknown>>;
   /** Step 3: notes of each account that wait on its storage after the last pass (`setNotesWaiting`). */
   notesWaiting: Map<string, number>;
   /** Step 3: deduplicated background straggler copy-back in-flight and completed sets per `(account, recordNonce)` on `left`. */
@@ -68,6 +71,7 @@ export type EmptyJob = { state: StorageEmptying; stopped: boolean; say: (next: S
 let state: State | undefined;
 export const st = (): State => (state ??= {
   loaders: new Map(), held: new Map(), webSecrets: new Map(), sizes: new Map(), words: null, loaderAt: new Map(), shown: new Map(), sizeAge: new Map(), gen: new Map(),
+  pins: new Map(), deleting: new Set(),
   notesWaiting: new Map(), leftBackInFlight: new Set(), leftBackDone: new Set(), emptying: new Map(), emptyingHeard: new Set(),
 });
 const nextGen = (account: string) => st().gen.set(account, (st().gen.get(account) ?? 0) + 1);
@@ -75,10 +79,14 @@ const nextGen = (account: string) => st().gen.set(account, (st().gen.get(account
 /** A view went away, or its account signed out, while its stores may still run: closed, never ours (T4), until a view hands a loader in again. */
 const gone: Loader = async () => closed('no-answer');
 
-/** Hand in how to read this account's record: the store it uses is looked up again on the next file call. */
 /** True when a chooser loader has been registered for `account` (live or closed after view unmount). */
 export function hasOwnStorageLoader(account: string): boolean {
   return st().loaders.has(account);
+}
+
+export function loaderArrivedSince(askedAt: number): boolean {
+  const s = st();
+  return Array.from(s.loaderAt).some(([account, at]) => at >= askedAt && s.loaders.get(account) !== gone);
 }
 
 export function setOwnStorageLoader(account: string, loader: Loader): void {
@@ -132,6 +140,35 @@ export function retryLeftNotesBack(account: string): void {
   resetOwnStorage(account);
 }
 
+// A lookup reset keeps the pin. A replacement must retire even stores held outside the chooser.
+export function bindPinnedStore(account: string, transport: S3Transport): S3Transport {
+  const { pins, deleting } = st();
+  const pin = pins.get(account) ?? Symbol();
+  pins.set(account, pin);
+  return {
+    async send(op, body, beforeSend) {
+      const current = () => {
+        if (pins.get(account) !== pin) throw new Error('no-pin');
+      };
+      current();
+      const request = transport.send(op, body, () => { current(); beforeSend?.(); });
+      if (op.kind !== 'delete' && op.kind !== 'deleteFolder') return request;
+      deleting.add(request);
+      try {
+        return await request;
+      } finally {
+        deleting.delete(request);
+      }
+    },
+  };
+}
+
+// The native request resolves its pin after IPC. Let already dispatched deletes finish on
+// their original pin before replacing it (ownStorageEmpty.test.ts).
+export async function drainPinnedDeletes(): Promise<void> {
+  await Promise.allSettled(st().deleting);
+}
+
 /**
  * A pin or secret of the account is about to change on this device (the
  * setting commits or adopts one): a lookup that began before it must not take
@@ -139,6 +176,7 @@ export function retryLeftNotesBack(account: string): void {
  * the reset after the change does, so no closed store shows in between.
  */
 export function pinChanging(account: string): void {
+  st().pins.delete(account);
   nextGen(account);
   // S10: the storage that comes next is another storage's beginning, and nothing of it is emptied (`startEmptying`).
   stopEmptying(account);
@@ -156,13 +194,14 @@ function sizeOld(account: string): void {
  * after a lazy import, so a view of the arriving account may have handed its
  * loader in since, and that one stays, or its files would go to our store.
  */
-export function forgetOwnStorageMemory(askedAt?: number): void {
+export function forgetOwnStorageMemory(askedAt?: number, expectedAccount?: string | null): void {
   const s = st();
   const kept = new Set<string>();
+  const keep = (account: string) => (!!expectedAccount && account !== expectedAccount) || kept.has(account);
   for (const account of Array.from(s.loaders.keys())) {
     // Handed in since the sign-out asked, the same moment included: the arriving account's.
     const late = askedAt !== undefined && s.loaders.get(account) !== gone && (s.loaderAt.get(account) ?? -Infinity) >= askedAt;
-    if (late) {
+    if (late || keep(account)) {
       kept.add(account);
       continue;
     }
@@ -179,20 +218,21 @@ export function forgetOwnStorageMemory(askedAt?: number): void {
   // A copy-back a pass with no view began (no loader handed in) stops too.
   for (const key of Array.from(s.leftBackInFlight)) {
     const account = key.split(':')[0]!;
-    if (!kept.has(account) && !s.loaders.has(account)) nextGen(account);
+    if (!keep(account) && !s.loaders.has(account)) nextGen(account);
   }
   // Everything of the accounts that left (a held bucket backend of the web
   // dev build carries the secret in its transport); the arriving account
   // keeps its lookup, its answer and its secret.
   for (const m of [s.webSecrets, s.held, s.shown, s.sizes] as Array<Map<string, unknown>>) {
-    for (const account of m.keys()) if (!kept.has(account)) m.delete(account);
+    for (const account of m.keys()) if (!keep(account)) m.delete(account);
   }
+  for (const account of s.pins.keys()) if (!keep(account)) s.pins.delete(account);
   // S10: an emptying of an account that left stops; what its storage still holds stays there.
-  for (const account of Array.from(s.emptying.keys())) if (!kept.has(account)) stopEmptying(account);
+  for (const account of Array.from(s.emptying.keys())) if (!keep(account)) stopEmptying(account);
   for (const set of [s.leftBackInFlight, s.leftBackDone]) {
     for (const key of set) {
       const acct = key.split(':')[0]!;
-      if (!kept.has(acct)) set.delete(key);
+      if (!keep(acct)) set.delete(key);
     }
   }
   // The next account may speak another language: its words are loaded for it.
@@ -331,7 +371,11 @@ export function ownStorageChoice(account: string): Promise<OwnStorageChoice> {
  * server is not the one the choice was made from, the store is looked up again.
  * At most once a minute, and never while a lookup runs.
  */
-export async function recheckOwnStorage(account: string, now = Date.now()): Promise<boolean> {
+export async function recheckOwnStorage(
+  account: string,
+  now = Date.now(),
+  knownVersion?: string | null,
+): Promise<boolean> {
   const loader = st().loaders.get(account);
   const h = st().held.get(account);
   // A choice made while barred, and the vault is not barred any more (Sync on): read now.
@@ -344,7 +388,14 @@ export async function recheckOwnStorage(account: string, now = Date.now()): Prom
     resetOwnStorage(account);
     return true;
   }
-  if (!loader?.version || !h?.settled || h.version === undefined || now - h.checkedAt < RECHECK_MS) return false;
+  if (!loader?.version || !h?.settled || h.version === undefined) return false;
+  if (knownVersion !== undefined) {
+    h.checkedAt = now;
+    if (knownVersion === h.version) return false;
+    resetOwnStorage(account);
+    return true;
+  }
+  if (now - h.checkedAt < RECHECK_MS) return false;
   h.checkedAt = now;
   let version: string | null;
   try {

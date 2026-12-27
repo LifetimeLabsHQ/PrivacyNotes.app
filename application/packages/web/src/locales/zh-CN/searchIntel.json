@@ -1,0 +1,48 @@
+{
+  "filter": {
+    "status": "状态",
+    "overdue": "已逾期",
+    "codeBlocks": "代码块",
+    "last7": "最近 7 天",
+    "thisMonth": "本月",
+    "thisYear": "今年",
+    "since": "自"
+  },
+  "editor": {
+    "titleNew": "新建智能视图",
+    "titleEdit": "编辑智能视图",
+    "opensIn": "打开位置",
+    "limit": "最多可保存 {{max}} 个智能视图。",
+    "tooLong": "此智能视图太长，无法保存。缩短名称或搜索条件。"
+  },
+  "replace": {
+    "find": "查找",
+    "scope": "仅匹配以下条件的笔记",
+    "scopeHint": "包含此空间中的已归档笔记。可使用 tag:work 或其他搜索条件筛选。",
+    "resultsHint": "仅限当前结果。可使用 tag:work 等筛选条件进一步缩小范围。",
+    "wholeWord": "全字匹配",
+    "regex": "正则表达式",
+    "errorTooLong": "表达式最多 {{max}} 个字符。",
+    "errorInvalid": "这不是有效的正则表达式。",
+    "errorUnsafe": "此表达式运行时间可能过长。去掉嵌套重复和反向引用。",
+    "errorSlow": "此次搜索耗时过长。简化表达式或缩小笔记范围。",
+    "matches": "匹配项：{{n}}",
+    "notes": "笔记：{{n}}",
+    "capped": "仅显示前 {{max}} 个匹配项。缩小搜索范围后再替换。",
+    "leftAlone": "已跳过 {{list}}",
+    "skipLocked": "{{n}} 条只读",
+    "skipGated": "{{n}} 条受 PIN 码保护",
+    "skipOther_other": "{{n}} 个其他项目",
+    "skipTrashed": "{{n}} 条在回收站中",
+    "errorWorker": "正则表达式不可用。试试纯文本搜索。",
+    "errorWrite": "无法验证更改。重试前先检查你的笔记。",
+    "omitted": "因笔记大小上限或附件引用而跳过：{{n}}",
+    "confirm_other": "在 {{formatted}} 条笔记中替换所选匹配项？",
+    "confirmRemoval_other": "替换内容为空。从 {{formatted}} 条笔记中移除所选文字？",
+    "replaced": "已更改笔记：{{n}}",
+    "restored": "已恢复笔记：{{n}}",
+    "changedSince": "自预览以来已更改，已跳过：{{n}}",
+    "undoHint_other": "在 App 锁定前，可以撤销对这 {{formatted}} 条笔记的最近更改。",
+    "undoUntilLock": "在 App 锁定前，可以撤销此操作。"
+  }
+}

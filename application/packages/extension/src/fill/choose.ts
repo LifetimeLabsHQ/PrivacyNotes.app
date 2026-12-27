@@ -3,9 +3,12 @@
  * frame whose own address matches the login. The address is the one the
  * browser gave for the frame, never one the page said.
  */
+import { secure, isInsecureHttp } from '@web/loginExtras';
 import type { LoginCopyEntry } from '@notes/shared/extension';
-import { matchLogins, sameDomainTier } from '../match';
+import { loginMatchTier, pageLoadMatch, sameDomainTier, SAME_SITE_TIER, type MatchTier } from '../match';
 import type { FrameReport } from './types';
+
+export { secure, isInsecureHttp };
 
 export interface ProbedFrame {
   frameId: number;
@@ -15,7 +18,20 @@ export interface ProbedFrame {
   report: FrameReport;
 }
 
-export interface ChooseFrameOptions {
+export interface FrameTarget {
+  preferredFrameId?: number;
+  frameUrl?: string;
+}
+
+export function matchesTarget(frame: Pick<ProbedFrame, 'frameId' | 'url'>, options?: FrameTarget): boolean {
+  if (options?.preferredFrameId === undefined) return true;
+  return frame.frameId === options.preferredFrameId && (!options.frameUrl ||
+    (originOf(frame.url) !== null && originOf(frame.url) === originOf(options.frameUrl)));
+}
+
+export interface ChooseFrameOptions extends FrameTarget {
+  codeOnly?: boolean;
+  minTier?: MatchTier;
   /** True only after explicit user confirmation in the popup for a login whose
    *  saved domains do not match the page. Restricts filling strictly to secure
    *  frames sharing `tabOrigin`. */
@@ -38,24 +54,23 @@ export function originOf(url: string): string | null {
   }
 }
 
-/** `https:`, or this computer itself. */
-export function secure(url: string): boolean {
-  try {
-    const u = new URL(url);
-    return u.protocol === 'https:' || u.hostname === 'localhost' || u.hostname === '127.0.0.1' || u.hostname === '[::1]';
-  } catch {
-    return false;
+/** Browser-trusted frame URL from `MessageSender`. Firefox can leave
+ *  `sender.url` at `"about:blank"` on dynamically navigated iframes while
+ *  setting `sender.origin` to the real `http(s)` origin; isolated scripts
+ *  refuse real `about:blank`/`about:srcdoc` documents via `location.protocol`. */
+export function senderFrameUrl(sender: { url?: string; origin?: string; frameId?: number; tab?: { url?: string } }): string {
+  const url = sender.url ?? '';
+  if (url && url !== 'about:blank') return url;
+  if (url === 'about:blank' && typeof sender.origin === 'string') {
+    const orig = originOf(sender.origin);
+    if (orig && /^https?:\/\//i.test(orig)) return `${orig}/`;
   }
+  return sender.frameId === 0 ? (sender.tab?.url ?? '') : url;
 }
 
-/** True when `url` is plaintext HTTP outside localhost/loopback. */
-export function isInsecureHttp(url: string): boolean {
-  try {
-    const u = new URL(url);
-    return u.protocol === 'http:' && !secure(url);
-  } catch {
-    return false;
-  }
+export function permitsLoginTransport(login: LoginCopyEntry, url: string): boolean {
+  return secure(url) || (isInsecureHttp(url) && login.urls.some((u) =>
+    /^http:\/\//i.test(u.trim()) && sameDomainTier(u, url) >= SAME_SITE_TIER));
 }
 
 /** 1 is best. A step this frame may not do has no rank. */
@@ -86,26 +101,29 @@ export function chooseFrame(
   let insecure = false;
   const ranked: { frame: ProbedFrame; rank: number }[] = [];
   for (const frame of frames) {
+    if (!matchesTarget(frame, options)) continue;
+    if (options?.codeOnly && (!canCode || !frame.report.code || (frame.frameId !== 0 && options.preferredFrameId === undefined))) continue;
+    const tier = loginMatchTier(login, frame.url);
     if (allowMismatch) {
       // Manual cross-domain fill stays strictly on the tab's own origin: never
       // fill a third-party iframe when the user confirmed the top-level site.
       if (!tabOrigin || originOf(frame.url) !== tabOrigin) continue;
-    } else if (!matchLogins([login], frame.url).length) {
+    } else if (!tier || (options?.preferredFrameId !== undefined && tier < (options.minTier ?? 1))) {
       continue;
     }
     if (onPageLoad) {
-      if (!tabOrigin || originOf(frame.url) !== tabOrigin) continue;
+      if (!pageLoadMatch(login, frame.url) || !tabOrigin || originOf(frame.url) !== tabOrigin) continue;
       const { step, sure } = frame.report;
       if (step !== 'login' && !(step === 'username' && sure)) continue;
     }
-    const rank = rankOf(frame, onPageLoad ? false : canCode);
+    const rank = options?.codeOnly && !onPageLoad ? 1 : rankOf(frame, onPageLoad ? false : canCode);
     if (rank === null) continue;
     // Saved for plain http only by an http address on the same registrable
     // domain (never an equivalent domain, never on a manual mismatch fill, and
     // never automatically on page load): a printer's http address must not open
     // the shop's https login to a plain page.
-    const savedPlain = !allowMismatch && !onPageLoad && login.urls.some((u) => /^http:\/\//i.test(u.trim()) && sameDomainTier(u, frame.url) >= 2);
-    if (!secure(frame.url) && !savedPlain) {
+    if ((frame.frameId !== 0 && tabOrigin && secure(frame.url) && !secure(tabOrigin)) ||
+        (!secure(frame.url) && (allowMismatch || onPageLoad || !permitsLoginTransport(login, frame.url)))) {
       insecure = true;
       continue;
     }

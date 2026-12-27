@@ -1,3 +1,4 @@
+import { isStandaloneType } from './tasks/standaloneType';
 /**
  * What an edit is, for the "last edited" date (`LocalNote.editedAt`): a change to
  * the title, the body, or a tracker value. The journal day, the backfill mark and
@@ -11,6 +12,8 @@ import { TEMPLATE_KEY } from './templates/templateMeta';
 
 /** What a person wrote into a note. */
 interface Content {
+  id?: string;
+  type?: string;
   title: string;
   body: string;
   trackers?: Record<string, unknown>;
@@ -51,6 +54,7 @@ const SCHEDULE_KEY_SET: ReadonlySet<string> = new Set(SCHEDULE_KEYS);
 export function sameContent(a: Content, b: Content): boolean {
   return (
     a.title === b.title &&
+    (!(isStandaloneType(a.type) || isStandaloneType(b.type)) || a.type === b.type) &&
     a.body === b.body &&
     trackersEqual(trackerContent(a.trackers), trackerContent(b.trackers))
   );

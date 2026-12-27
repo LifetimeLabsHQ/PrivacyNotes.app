@@ -10,7 +10,7 @@ import { atomDeleteKeys } from './editorAtomKeys';
 import { PathGlyph } from './looks/LookGlyph';
 import { emojiChar, useLookPaths } from './looks/lookIconsLoader';
 import { shouldFocusEditorOnAction } from './softKeyboard';
-import { INLINE_ICON_ID, inlineIconId, inlineIconMarkdown } from './editorIconSyntax';
+import { INLINE_ICON_RE, isInlineIconId, inlineIconId, inlineIconMarkdown } from './editorIconSyntax';
 
 /** Minimal typing for the markdown-it inline state the rule touches. */
 interface IconParseState {
@@ -20,7 +20,7 @@ interface IconParseState {
   push: (type: string, tag: string, nesting: number) => { content: string };
 }
 
-const STORED = /^:(icon|logo)\[([a-z0-9][a-z0-9-]*)\]/;
+const STORED = new RegExp(INLINE_ICON_RE.source, 'y');
 
 /** `:icon[name]` or `:logo[name]` -> the span parseHTML reads, right after a
  *  word too: an icon inserted after a letter is stored that way. The same
@@ -28,9 +28,12 @@ const STORED = /^:(icon|logo)\[([a-z0-9][a-z0-9-]*)\]/;
  *  escapes a typed `[`, so they stay text. */
 function inlineIconRule(state: IconParseState, silent: boolean): boolean {
   if (state.src.charCodeAt(state.pos) !== 0x3a) return false;
-  const m = STORED.exec(state.src.slice(state.pos, Math.min(state.posMax, state.pos + 80)));
-  if (!m) return false;
-  if (!silent) state.push('html_inline', '', 0).content = `<span data-pn-inline-icon="${inlineIconId(m[1]!, m[2]!)}"></span>`;
+  STORED.lastIndex = state.pos;
+  const m = STORED.exec(state.src);
+  if (!m || STORED.lastIndex > state.posMax) return false;
+  const id = inlineIconId(m[1]!, m[2]!);
+  if (!isInlineIconId(id)) return false;
+  if (!silent) state.push('html_inline', '', 0).content = `<span data-pn-inline-icon="${id}"></span>`;
   state.pos += m[0].length;
   return true;
 }
@@ -67,7 +70,7 @@ export const InlineIcon = Node.create({
         tag: 'span[data-pn-inline-icon]',
         getAttrs: (el) => {
           const id = (el as HTMLElement).getAttribute('data-pn-inline-icon') ?? '';
-          return INLINE_ICON_ID.test(id) ? { id } : false;
+          return isInlineIconId(id) ? { id } : false;
         },
       },
     ];
@@ -83,7 +86,7 @@ export const InlineIcon = Node.create({
   },
 
   addNodeView() {
-    return ReactNodeViewRenderer(InlineIconView as never);
+    return ReactNodeViewRenderer(InlineIconView);
   },
 
   addKeyboardShortcuts() {

@@ -142,6 +142,50 @@ else
   echo "Share extension target already in project.yml, skipping."
 fi
 
+# AppIntent metadata is extracted from the app and extension targets, not libapp.a.
+WIDGETS="$HERE/src-tauri/ios-widgets"
+if ! grep -q "privacynotes_Widgets:" "$GEN/project.yml"; then
+  python3 - "$GEN/project.yml" "$WIDGETS/target.yml" <<'PYEOF'
+import sys
+p, fragment = sys.argv[1:]
+spec = open(p).read()
+top = [line for line in spec.splitlines() if line and not line[0].isspace()]
+if top[-1] != 'targets:' or '  privacynotes_iOS:\n' not in spec:
+    sys.exit("apply-ios-appearance-icons: unexpected iOS targets")
+before, host = spec.split('  privacynotes_iOS:\n', 1)
+for anchor, insertion in [
+    ('      - path: LaunchScreen.storyboard\n', """      - path: ../../ios-widgets/Host
+      - path: ../../ios-widgets/Shared
+        excludes: [Package.swift, Tests, .build]
+      - path: ../../ios-widgets
+        includes: ["*.lproj/**"]
+"""),
+    ('        ENABLE_BITCODE: false\n', '        SWIFT_VERSION: "5.0"\n'),
+    ('      - framework: libapp.a\n', """      - target: privacynotes_Widgets
+      - sdk: AppIntents.framework
+      - sdk: WidgetKit.framework
+      - sdk: SwiftUI.framework
+"""),
+]:
+    if anchor not in host:
+        sys.exit("apply-ios-appearance-icons: missing widget anchor " + anchor)
+    host = host.replace(anchor, insertion + anchor, 1)
+open(p, "w").write(before + '  privacynotes_iOS:\n' + host.rstrip('\n') + '\n' + open(fragment).read())
+PYEOF
+  SPEC_CHANGED=1
+fi
+PBX="$GEN/privacynotes.xcodeproj/project.pbxproj"
+for f in "$WIDGETS"/{Shared,Host,Extension}/*.swift "$WIDGETS"/*.lproj/Localizable.strings; do
+  [ -f "$f" ] || continue
+  name="$(basename "$f")"
+  [ "$name" = Package.swift ] && continue
+  if [ ! -f "$PBX" ] || ! grep -Fq "$name" "$PBX" || \
+     { [ "$name" = Localizable.strings ] && [ "$f" -nt "$PBX" ]; }; then
+    SPEC_CHANGED=1
+    break
+  fi
+done
+
 # The AutoFill Credential Provider extension (iOS passwords, 2FA, passkeys).
 # Enabled by default; set PN_ENABLE_PHONE_AUTOFILL=0 to strip the extension
 # target and entitlements.
@@ -164,7 +208,9 @@ PYEOF
   else
     echo "AutoFill extension target already in project.yml, skipping."
     if [ -f "$GEN/privacynotes.xcodeproj/project.pbxproj" ]; then
-      for f in "$HERE/src-tauri/ios-autofill"/*.swift "$HERE/src-tauri/ios-autofill/Core/Sources/PhoneAutofillCore"/*.swift; do
+      for f in "$HERE/src-tauri/ios-autofill"/*.swift "$HERE/src-tauri/ios-autofill/Core/Sources/PhoneAutofillCore"/*.swift \
+               "$HERE/src-tauri/ios-autofill/Core/Sources/PhoneAutofillCore/Resources/phone-suffixes.txt" \
+               "$HERE/src-tauri/ios-autofill/Core/Sources/PhoneAutofillCore/Resources/bip39-en.txt"; do
         [ -f "$f" ] || continue
         if ! grep -q "$(basename "$f")" "$GEN/privacynotes.xcodeproj/project.pbxproj"; then
           SPEC_CHANGED=1

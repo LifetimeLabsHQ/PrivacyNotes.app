@@ -2,6 +2,10 @@ import type { MouseEvent as ReactMouseEvent } from 'react';
 
 type HelpOpener = (articleId: string) => void;
 
+export function isHelpArticleId(id: string): boolean {
+  return /^[a-z0-9-]+$/.test(id);
+}
+
 let opener: HelpOpener | null = null;
 
 /** Registered by `NotesView` while the app shell (and Ninja) is mounted. */
@@ -15,7 +19,7 @@ export function registerNinjaHelpOpener(fn: HelpOpener | null): void {
  * (signed-out, onboarding, marketing) so the caller falls back to the URL.
  */
 export function openNinjaHelpArticle(articleId: string): boolean {
-  if (!opener) return false;
+  if (!opener || !isHelpArticleId(articleId)) return false;
   opener(articleId);
   return true;
 }

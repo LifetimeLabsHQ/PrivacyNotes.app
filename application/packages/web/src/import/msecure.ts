@@ -149,21 +149,10 @@ function asField(f: MsField): Field {
 
 /** `label|type|value`, where a `|` inside the label or the value is `||`. */
 function splitField(cell: string): MsField {
-  const parts: string[] = [];
-  let part = '';
-  for (let i = 0; i < cell.length; i++) {
-    if (cell[i] !== '|') part += cell[i];
-    else if (cell[i + 1] === '|') {
-      part += '|';
-      i++;
-    } else {
-      parts.push(part);
-      part = '';
-    }
-  }
-  const [label, type, value] = [...parts, part];
-  if (parts.length !== 2 || label === undefined || type === undefined || value === undefined || !/^\d+$/.test(type)) return { label: '', type: '0', value: cell };
-  return { label: label.trim(), type, value };
+  const match = /^((?:[^|]|\|\|)*)\|(\d+)\|((?:[^|]|\|\|)*)$/.exec(cell);
+  if (!match) return { label: '', type: '0', value: cell };
+  const [, label = '', type = '', value = ''] = match;
+  return { label: unpipe(label).trim(), type, value: unpipe(value) };
 }
 
 function unpipe(text: string): string {

@@ -229,7 +229,6 @@ export function FormatBarBoard({ layout, onUpdate, position = 'top', onPositionC
     // In the menu an item lands in its own group, at the end when the spot is in another.
     if (part === 'menu' && at && groupOf(at) !== item.group) at = null;
     if (homeOf(layout, key) === part && (at === key || at === nextIn(part, key))) return null;
-    if (homeOf(layout, key) === part && at === null && nextIn(part, key) === null) return null;
     return { part, before: at };
   }
 

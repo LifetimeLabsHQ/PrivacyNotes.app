@@ -3,15 +3,17 @@ import type { SupabaseClient } from '@notes/shared';
 import type { AttachmentStore } from '../attachmentStore';
 import { db, type LocalNote } from '../db';
 import { isDemoMode, proUnlocked } from '../demo';
-import { emitQuotaTick, fetchQuotaUsage } from '../devices';
+import { fetchQuotaUsage } from '../devices';
 import { ensureNamedFolder } from '../folders';
 import { reconcileOrphanBlobs, sweepBlobGC } from '../imageGC';
 import type { ImageStore } from '../imageStore';
 import { currentKeyEpoch } from '../keyRing';
-import { hasLiveSignIn, signedOutSince, type SignInStamp } from '../liveSignIn';
+import { sharedPullIntact } from '../pullState';
+import { isServerWriteBlocked } from '../syncPause';
+import { ownsLocalData } from '../authStorage';
+import { hasLiveSignIn, liveDataIntact, signedOutSince, type SignInStamp } from '../liveSignIn';
 import { drainVersionQueue } from '../noteVersions';
 import type { PushHalt, SyncResult } from '../sync';
-import { publishShareLimit } from '../useShareInbox';
 import {
   hasSettingsPulled,
   hasUnpushedSettings,
@@ -20,6 +22,7 @@ import {
   updateLocalSettings,
   type UserSettings,
 } from '../userSettings';
+import { applyQuota, type QuotaState } from './accountReads';
 import { pendingBlobRetryMs } from './cadence';
 import type { Authed, SyncTickRecord } from './types';
 
@@ -40,13 +43,10 @@ export async function runPostPullMaintenance({
   lastTrayActivityAtRef,
   settingsGenRef,
   syncQueuedRef,
-  quotaRef,
   setUserSettings,
-  setQuotaExceeded,
-  setQuotaRefusedReason,
-  setQuotaExceededSince,
   refresh,
-}: {
+  ...quotaState
+}: QuotaState & {
   auth: Authed;
   supabase: SupabaseClient;
   syncResult: SyncResult;
@@ -63,11 +63,7 @@ export async function runPostPullMaintenance({
   lastTrayActivityAtRef: MutableRefObject<number>;
   settingsGenRef: MutableRefObject<number>;
   syncQueuedRef: MutableRefObject<boolean>;
-  quotaRef: MutableRefObject<{ usedBytes: number; maxBytes: number } | null>;
   setUserSettings: Dispatch<SetStateAction<UserSettings>>;
-  setQuotaExceeded: Dispatch<SetStateAction<boolean>>;
-  setQuotaRefusedReason: Dispatch<SetStateAction<'storage' | 'noteCount'>>;
-  setQuotaExceededSince: Dispatch<SetStateAction<string | null>>;
   refresh: () => Promise<LocalNote[]>;
 }): Promise<void> {
   // Retry quota-failed blob uploads beyond just app boot, gated by a
@@ -101,9 +97,10 @@ export async function runPostPullMaintenance({
     // Awaited so Sync now covers extension adoption and copy updates, and
     // any newly adopted items immediately queue one push pass to reach
     // other devices and settle the inbox without waiting 30 seconds.
+    const copyCurrent = () => liveNow() && liveDataIntact() && ownsLocalData(auth.pubkey) && sharedPullIntact() && !isServerWriteBlocked();
     await import('../extensionSync')
       .then(async (ext) => {
-        if (!liveNow()) return;
+        if (!copyCurrent()) return;
         const orgDeps = {
           foldersUnlocked: () => proUnlocked(auth.isPro),
           folders: () => loadLocalSettings().folders,
@@ -137,19 +134,19 @@ export async function runPostPullMaintenance({
           return;
         }
         const result = await ext.runExtensionSync({
-          store: ext.supabaseExtensionStore(supabase, auth.pubkey),
+          store: ext.supabaseExtensionStore(supabase, auth.pubkey, auth.phrase),
           pubkey: auth.pubkey,
           inboxSecret: ext.inboxSecretOf(auth.pubkey, auth.phrase),
           contentKey: auth.encryptionKey,
           deviceId: auth.deviceId,
-          isCurrent: () => hasLiveSignIn() && !signedOutSince(signedInAt),
+          isCurrent: copyCurrent,
           agentFolder: () => {
             const { agentFolder, folders } = loadLocalSettings();
             return agentFolder && folders.some((f) => f.id === agentFolder) ? agentFolder : null;
           },
           hasFolder: (id) => loadLocalSettings().folders.some((f) => f.id === id),
           ensureFolder: (name, parentId) => {
-            if (signedOutSince(signedInAt) || !proUnlocked(auth.isPro)) return null;
+            if (!copyCurrent() || !proUnlocked(auth.isPro)) return null;
             let out: { id: string; created: boolean } | null = null;
             const next = updateLocalSettings((prev) => {
               const res = ensureNamedFolder(prev.folders, name, parentId);
@@ -169,12 +166,12 @@ export async function runPostPullMaintenance({
           // copy does not know yet is never refused (code review 2).
           settingsPulled: () => settingsPass.readServer && hasSettingsPulled(),
           pushKeys: async () => {
-            await syncUserSettings(supabase, auth.pubkey, auth.encryptionKey, undefined, signedInAt);
-            return !hasUnpushedSettings();
+            await syncUserSettings(supabase, auth.pubkey, auth.encryptionKey, undefined, signedInAt, copyCurrent);
+            return copyCurrent() && !hasUnpushedSettings();
           },
           readKeys: () => loadLocalSettings().extensionKeys,
           saveKeys: (update) => {
-            if (signedOutSince(signedInAt)) return;
+            if (!copyCurrent()) return;
             let changed = false;
             const next = updateLocalSettings((prev) => {
               const keys = update(prev.extensionKeys);
@@ -186,7 +183,7 @@ export async function runPostPullMaintenance({
             setUserSettings(next);
           },
         });
-        if (!liveNow()) return;
+        if (!copyCurrent()) return;
         if (extWm) {
           if (result.adopted === 0 && result.settled === 0 && result.copied === 0 && !result.rekeyed) {
             ext.recordExtensionTick(auth.pubkey, extWm, orgDeps, loadLocalSettings().extensionKeys);
@@ -198,11 +195,12 @@ export async function runPostPullMaintenance({
         if (result.adopted > 0) {
           lastTrayActivityAtRef.current = Date.now();
           await refresh();
-          if (!liveNow()) return;
+          if (!copyCurrent()) return;
           if (!refusedOnQuota && !passHalt) syncQueuedRef.current = true;
         }
       })
       .catch((err) => console.warn('[extension] pass failed:', err));
+    if (!copyCurrent()) return;
     // Sweep the deferred blob GC queue. Cheap when the queue is
     // empty (one indexed Dexie query), so no cooldown needed like the
     // pending-upload retry above.
@@ -214,18 +212,7 @@ export async function runPostPullMaintenance({
         void fetchQuotaUsage(supabase, Boolean(auth.isPro))
           .then((q) => {
             if (!liveNow()) return;
-            quotaRef.current = { usedBytes: q.totalBytes + q.imageBytes, maxBytes: q.maxTotalBytes };
-            emitQuotaTick({ pubkey: auth.pubkey, quota: q, at: Date.now() });
-            publishShareLimit(auth.isPro ?? false, q.maxTotalBytes);
-            if (q.quotaExceededSince) {
-              setQuotaExceeded(true);
-              setQuotaRefusedReason('storage');
-              setQuotaExceededSince(q.quotaExceededSince);
-            } else if (!refusedOnQuota) {
-              setQuotaExceeded(false);
-              setQuotaRefusedReason('storage');
-              setQuotaExceededSince(null);
-            }
+            applyQuota(q, auth, refusedOnQuota, quotaState);
           })
           .catch(() => { /* unknown is not under quota */ });
       }).catch((err) =>

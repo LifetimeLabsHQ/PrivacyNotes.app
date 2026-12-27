@@ -5,22 +5,19 @@
 // Copy comes from src/marketingMeta.ts, which seo.ts also reads, so the two cannot drift.
 
 import type { Plugin } from 'vite';
-import fs from 'node:fs';
-import path from 'node:path';
-import { LOCALE_TO_SLUG, RTL_LOCALES } from './src/localeRoutes.ts';
+import { escapeHtml as esc } from './src/escapeHtml.ts';
+import { LOCALE_TO_SLUG, localeFromPath } from './src/localeRoutes.ts';
 import { META, ORIGIN, hreflangPairs, marketingPath, ogLocale, HREFLANG } from './src/marketingMeta.ts';
-import { PRO_PRICE, EARLY_PRICE } from './src/pricing.ts';
+import { fileURLToPath } from 'node:url';
+import { buildClassicScript, buildModuleScripts } from './search-core-script.ts';
+import { EARLY_PRICE, EARLY_PRICE_ENDS_AT } from './src/pricing.ts';
+import { VERSION } from './src/version.ts';
+import { invalidateSiteCopy, siteCopy, siteRoutes, sitePath } from './alpine/shell.ts';
+import { checkFeaturePages } from './alpine/coverage.ts';
+import { featuresMd, featuresPage, widgetGallery } from './alpine/features.ts';
+import { homePage, downloadsPage, cliPage, currentPrice } from './alpine/product.ts';
 
 const OG_IMAGE = `${ORIGIN}/og-image.png`;
-
-/** Attribute-safe text. Titles carry `&`, descriptions carry apostrophes. */
-function esc(s: string): string {
-  return s
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-}
 
 /**
  * Structured data for the homepage. The price comes from pricing.ts and the beta/list
@@ -28,12 +25,10 @@ function esc(s: string): string {
  * contradict the page.
  * No aggregateRating: we have no review corpus, and inventing one risks a manual action.
  */
-function jsonLd(locale: string): string {
+function jsonLd(locale: string, proPrice: number): string {
   const m = META[locale] ?? META.en!;
   const url = ORIGIN + marketingPath(locale);
-  // Mirrors isBetaPricing() in paddle.ts: the discount ID is what decides
-  // which price the page renders, so it decides the offer too.
-  const proPrice = process.env.VITE_PADDLE_BETA_DISCOUNT_ID ? EARLY_PRICE : PRO_PRICE;
+  const copy = siteCopy(locale);
   const publisher = {
     '@type': 'Organization',
     '@id': `${ORIGIN}/#organization`,
@@ -54,6 +49,15 @@ function jsonLd(locale: string): string {
     '@graph': [
       publisher,
       {
+        '@type': 'WebSite',
+        '@id': `${ORIGIN}/#website`,
+        name: 'PrivacyNotes',
+        alternateName: 'PrivacyNotes.app',
+        url: `${ORIGIN}/`,
+        inLanguage: HREFLANG[locale] ?? 'en',
+        publisher: { '@id': `${ORIGIN}/#organization` },
+      },
+      {
         '@type': 'SoftwareApplication',
         '@id': `${ORIGIN}/#app`,
         name: 'PrivacyNotes',
@@ -61,25 +65,31 @@ function jsonLd(locale: string): string {
         description: m.description,
         applicationCategory: 'ProductivityApplication',
         operatingSystem: 'Web, macOS, Windows, Linux, iOS, Android',
+        softwareVersion: VERSION,
+        isAccessibleForFree: true,
+        downloadUrl: ORIGIN + sitePath(locale, '/downloads'),
+        screenshot: `${ORIGIN}/marketing/alpine/alpine-light.png`,
+        featureList: Object.values(copy.t('alpineSite.benefits', { returnObjects: true })),
         inLanguage: HREFLANG[locale] ?? 'en',
         publisher: { '@id': `${ORIGIN}/#organization` },
         offers: [
           {
             '@type': 'Offer',
-            name: 'Free',
+            name: copy.t('shell:filesList.free'),
             price: '0',
             priceCurrency: 'USD',
-            category: 'free',
+            category: copy.t('shell:filesList.free'),
           },
           {
             '@type': 'Offer',
             name: 'Pro',
             price: String(proPrice),
+            ...(proPrice === EARLY_PRICE && { priceValidUntil: new Date(EARLY_PRICE_ENDS_AT - 1).toISOString().slice(0, 10) }),
             priceCurrency: 'USD',
             // One payment, not a subscription - the thing the pricing page
             // exists to say, and the thing a crawler cannot infer from a number.
-            category: 'one-time purchase',
-            url: `${ORIGIN}/checkout`,
+            category: copy.t('alpineSite.purchase'),
+            url: url + '#pricing',
           },
         ],
       },
@@ -89,21 +99,23 @@ function jsonLd(locale: string): string {
 }
 
 /** The head tags that differ per locale, injected in place of the English set. */
-function headFor(locale: string): string {
+function headFor(locale: string, proPrice: number): string {
   const m = META[locale] ?? META.en!;
   const url = ORIGIN + marketingPath(locale);
   const alternates = hreflangPairs()
     .map((p) => `<link rel="alternate" hreflang="${p.hreflang}" href="${ORIGIN}${p.path}" />`)
     .join('\n    ');
+  const llmsAlt = locale === 'en' ? `\n    <link rel="alternate" type="text/markdown" href="${ORIGIN}/llms.txt" />` : '';
   return `<title>${esc(m.title)}</title>
     <meta name="description" content="${esc(m.description)}" />
     <link rel="canonical" href="${url}" />
-    ${alternates}
+    ${alternates}${llmsAlt}
     <meta property="og:title" content="${esc(m.title)}" />
     <meta property="og:description" content="${esc(m.description)}" />
     <meta property="og:image" content="${OG_IMAGE}" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="${esc(m.title)}" />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="${url}" />
     <meta property="og:site_name" content="PrivacyNotes" />
@@ -113,7 +125,8 @@ function headFor(locale: string): string {
     <meta name="twitter:title" content="${esc(m.title)}" />
     <meta name="twitter:description" content="${esc(m.description)}" />
     <meta name="twitter:image" content="${OG_IMAGE}" />
-    ${jsonLd(locale)}`;
+    <meta name="twitter:image:alt" content="${esc(m.title)}" />
+    ${jsonLd(locale, proPrice)}`;
 }
 
 // The block index.html hands over: everything from <title> through the last
@@ -129,21 +142,26 @@ const HEAD_BLOCK = /<title>[\s\S]*?<meta name="twitter:image"[^>]*>/;
  * they cannot go stale. The database schema is NOT published and must not be named here.
  */
 function llmsTxt(): string {
-  const proPrice = process.env.VITE_PADDLE_BETA_DISCOUNT_ID ? EARLY_PRICE : PRO_PRICE;
   return `# PrivacyNotes
 
-> An end-to-end encrypted notes, tasks, journal and vault app: your notes are encrypted on your device, before they are stored or synced. The server holds ciphertext, which under self-custody it cannot read. Hosted in Switzerland and the EU, with no trackers and no analytics of what you write.
+> An end-to-end encrypted workspace for notes, tasks, passwords, a journal, files, a calendar, contacts and bookmarks, with mood and medication tracking: your notes are encrypted on your device, before they are stored or synced. The server holds ciphertext, which under self-custody it cannot read. Hosted in Switzerland and the EU, with no ads, no trackers and no analytics of what you write.
 
-Signing up needs no email address: a new account is a generated recovery phrase and nothing else. Google, Apple and GitHub sign-in are available for people who want them, and the encryption key is still generated on the reader's own device either way.
+Includes canvas (mind maps, flowcharts, boards and Excalidraw drawings), Shared Spaces live collaboration, a free local Markdown folder editor, offline voice-to-text, Ninja (Cmd/Ctrl+K), a browser extension (web clipper and password filler) and a command-line / MCP tool for scripts and AI agents.
 
-The free tier is a real tier, not a trial: 2 devices and 50 MB of storage, with no time limit. Pro is a one-time payment of $${proPrice} for unlimited devices and 1 GB, with extra storage sold separately as a yearly add-on. There is no subscription for the app itself.
+Signing up needs no email address: a new phrase account starts in self-custody with a generated recovery phrase and nothing else. Google, Apple and GitHub sign-in are also available; when you sign up with a provider, you can choose self-custody or custodial mode (custodial mode is preselected, and lets the server store the recovery phrase encrypted under a key it holds so it can help recover access).
+
+The free tier is a real tier, not a trial: 2 devices and 50 MB of storage, with no time limit. Pro is a one-time purchase for unlimited devices and 1 GB, with extra storage sold separately as a yearly add-on. There is no subscription for the app itself.
 
 Available on the web, macOS, Windows, Linux, iOS and Android. The interface and help center are translated into ${Object.keys(LOCALE_TO_SLUG).length} languages.
 
 The app is open source: the web, desktop and mobile clients, the encryption layer and the threat model are all published. The server holds your notes only as ciphertext; [SECURITY.md](https://github.com/LifetimeLabsHQ/PrivacyNotes.app/blob/main/SECURITY.md#what-we-measure) lists what else it keeps.
 
 ## Product
-- [Homepage](${ORIGIN}/en): what it does, what it costs, and where to download it.
+- [Homepage](${ORIGIN}/): what it does, what it costs, and how to get started.
+- [Features](${ORIGIN}/features): browse by topic or plan, with interactive examples and Help articles.
+- [Feature directory in plain text](${ORIGIN}/features.md): every shipped feature with Free or Pro tier and its Help link, in one compact file.
+- [Downloads](${ORIGIN}/downloads): desktop and mobile apps, package managers and browser extensions.
+- [Command line](${ORIGIN}/cli): setup, permissions, scripts and MCP examples.
 - [Try it without signing up](https://try.privacynotes.app): the full app with sample content, running in the browser. Nothing you type is sent: a page you clip or a calendar you subscribe to is downloaded through our server, and a map is read from our map host.
 - [Roadmap](${ORIGIN}/roadmap): what has shipped and what is next.
 - [Changelog](${ORIGIN}/changelog): every release, newest first.
@@ -151,7 +169,7 @@ The app is open source: the web, desktop and mobile clients, the encryption laye
 ## Answers
 - [Help center](${ORIGIN}/help): security, encryption, recovery phrases, sync, pricing, and step-by-step guides for exporting from another app and importing it here.
 - [Question index](${ORIGIN}/llms-index.txt): every help question against the URL that answers it, each one plain text and about 900 bytes. Start here and fetch only what you need.
-- [Every help answer in one file](${ORIGIN}/llms-full.txt): the same content in one fetch, about 17,700 tokens, when a second request is not possible.
+- [Every help answer in one file](${ORIGIN}/llms-full.txt): the same content in one fetch, when a second request is not possible (prefer llms-index.txt first to save context).
 - [Every release in one file](${ORIGIN}/changelog.md): the whole changelog as plain text, newest first. Read it when the question is about what changed, what is new in a version, or where something moved.
 - [Security documentation index](${ORIGIN}/docs/index.md): the published security documents as plain text, with the sections of each. Read it when the question is about the encryption, what the server can read, how to verify any of it, or how sync resolves a conflict.
 - [Source, threat model and encryption code](https://github.com/LifetimeLabsHQ/PrivacyNotes.app): the repository the documents above are published from, with the clients beside them.
@@ -161,60 +179,119 @@ The app is open source: the web, desktop and mobile clients, the encryption laye
 `;
 }
 
+const products = new Map<string, () => string>();
+for (const [path, render] of [['/features', featuresPage], ['/downloads', downloadsPage], ['/cli', cliPage]] as const) {
+  for (const [route, locale] of siteRoutes(path)) products.set(route, () => render(locale));
+}
+const scripts = new Map<string, () => Promise<string>>(['client', 'explore', 'note'].map(name => {
+  const entry = fileURLToPath(new URL(`./alpine/${name}.ts`, import.meta.url));
+  return [`/marketing/alpine/${name}.js`, () => buildClassicScript(entry, `pn_${name}`, name + '.js')] as const;
+}));
+const widgetEntry = fileURLToPath(new URL('./alpine/widgets.ts', import.meta.url));
+let widgetBundleCache: Promise<Map<string, string>> | null = null;
+function widgetBundle(): Promise<Map<string, string>> {
+  return (widgetBundleCache ??= buildModuleScripts(widgetEntry, '/marketing/alpine/', 'widgets.js', 'w'));
+}
+
 export function marketingShellPlugin(): Plugin {
-  // The finished shell, captured after Vite has injected the hashed script and
-  // stylesheet tags. transformIndexHtml is the only hook that sees it: by
-  // generateBundle the HTML is no longer addressable as a bundle entry under
-  // rolldown, and reading dist/index.html back off disk would race the write.
-  let shell = '';
-  let outDir = 'dist';
+  let building = false;
+  let website = false;
+  let discount = false;
+  const homepage = (locale: string) => {
+    const price = currentPrice(discount);
+    return homePage(headFor(locale, price), price, locale);
+  };
   return {
     name: 'pn-marketing-shell',
-    apply: 'build',
     configResolved(config) {
-      outDir = config.build.outDir;
+      building = config.command === 'build';
+      website = config.env.VITE_DEMO_MODE !== 'true';
+      // Beta Pages links to the public checkout and builds without its billing settings.
+      discount = !!config.env.VITE_PADDLE_BETA_DISCOUNT_ID || process.env.CF_PAGES === '1';
+    },
+    configureServer(server) {
+      const invalidate = (file: string) => {
+        invalidateSiteCopy(file);
+        widgetBundleCache = null;
+      };
+      server.watcher.on('change', invalidate).on('add', invalidate);
+      server.middlewares.use((req, res, next) => {
+        if (!req.url || (req.method !== 'GET' && req.method !== 'HEAD')) return next();
+        // Connect keeps originalUrl for the classic renderer. No /old files ship.
+        if (/^\/old\/(?:help|themes|brand|roadmap|licenses|changelog)(?:[/?]|$)/.test(req.url)) {
+          req.url = req.url.slice(4);
+          return next();
+        }
+        const [pathname = '', query] = req.url.split(/\?(.*)/, 2);
+        if (pathname === '/features.md') {
+          res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+          res.setHeader('Cache-Control', 'no-store');
+          return res.end(featuresMd());
+        }
+        if (pathname === '/marketing/alpine/widgets.js' || pathname.startsWith('/marketing/alpine/w/')) {
+          widgetBundle().then(files => {
+            const code = files.get(pathname);
+            if (!code) return next();
+            res.setHeader('Content-Type', 'text/javascript; charset=utf-8');
+            res.end(code);
+          }, next);
+          return;
+        }
+        const script = scripts.get(pathname);
+        if (script) {
+          res.setHeader('Content-Type', 'text/javascript; charset=utf-8');
+          script().then(code => res.end(code), next);
+          return;
+        }
+        const clean = pathname.replace(/\/$/, '');
+        const route = clean === '/download' || clean === '/en/downloads' ? '/downloads' : clean;
+        // Redirect before the other page handlers. Only site slugs can become a Location.
+        if (route !== pathname && /^\/[a-z0-9-]+(?:\/[a-z0-9-]+)*$/i.test(route)) {
+          res.writeHead(301, { Location: route + (query ? '?' + query : '') });
+          return res.end();
+        }
+        const locale = localeFromPath(route);
+        const render = route === '/widgets' ? widgetGallery : website && locale && LOCALE_TO_SLUG[locale] === route ? () => homepage(locale) : products.get(route);
+        if (!render) return next();
+        res.setHeader('Content-Type', 'text/html; charset=utf-8');
+        res.setHeader('Cache-Control', 'no-store');
+        res.end(render());
+      });
+    },
+    async generateBundle() {
+      const english = homepage('en');
+      for (const [locale, slug] of Object.entries(LOCALE_TO_SLUG)) {
+        this.emitFile({ type: 'asset', fileName: slug.slice(1) + '/index.html', source: locale === 'en' ? english : homepage(locale) });
+      }
+      this.emitFile({ type: 'asset', fileName: 'llms.txt', source: llmsTxt() });
+      for (const [route, render] of products) {
+        const source = render();
+        if (route === '/features') checkFeaturePages(english, source);
+        this.emitFile({ type: 'asset', fileName: route.slice(1) + '/index.html', source });
+      }
+      this.emitFile({ type: 'asset', fileName: 'features.md', source: featuresMd() });
+      for (const [route, script] of scripts) {
+        this.emitFile({ type: 'asset', fileName: route.slice(1), source: await script() });
+      }
+      for (const [route, code] of await buildModuleScripts(widgetEntry, '/marketing/alpine/', 'widgets.js', 'w')) {
+        this.emitFile({ type: 'asset', fileName: route.slice(1), source: code });
+      }
     },
     transformIndexHtml: {
-      // After Vite's own injection, so every locale copy carries the same
-      // asset URLs the English one does.
       order: 'post',
       handler(html) {
+        if (website) html = html.replace('src="/theme-boot.js"', 'src="/theme-boot.js" data-website');
+        if (!building) return html;
         if (!HEAD_BLOCK.test(html)) {
           throw new Error(
             'pn-marketing-shell: could not find the <title>...twitter:image block in index.html. ' +
               'The head was reshaped - re-check this plugin before shipping.'
           );
         }
-        shell = html;
         // The apex is English and keeps its own file; it just gains the tags it
         // never had (canonical, hreflang, og:locale/site_name, twitter:site, JSON-LD).
-        return html.replace(HEAD_BLOCK, headFor('en'));
+        return html.replace(HEAD_BLOCK, headFor('en', currentPrice(discount)));
       },
-    },
-    // `writeBundle`, not `closeBundle`: closeBundle runs even when the build FAILED, so an
-    // earlier plugin's throw leaves `shell` empty and the throw below would mask the real
-    // error. writeBundle only runs once the bundle is written, so an empty `shell` here is
-    // a genuine fault in this plugin.
-    writeBundle() {
-      if (!shell) throw new Error('pn-marketing-shell: index.html was never transformed');
-      const root = path.resolve(process.cwd(), outDir);
-      for (const [locale, slug] of Object.entries(LOCALE_TO_SLUG)) {
-        const dir = path.join(root, slug.replace(/^\//, ''));
-        fs.mkdirSync(dir, { recursive: true });
-        fs.writeFileSync(
-          path.join(dir, 'index.html'),
-          shell
-            .replace(
-              '<html lang="en">',
-              `<html lang="${HREFLANG[locale] ?? 'en'}"${(RTL_LOCALES as readonly string[]).includes(locale) ? ' dir="rtl"' : ''}>`
-            )
-            .replace(HEAD_BLOCK, headFor(locale))
-        );
-      }
-      fs.writeFileSync(path.join(root, 'llms.txt'), llmsTxt());
-      this.info(
-        `marketing shells: ${Object.keys(LOCALE_TO_SLUG).length} locales pre-rendered, llms.txt emitted`
-      );
     },
   };
 }

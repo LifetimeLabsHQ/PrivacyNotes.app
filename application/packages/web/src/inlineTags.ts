@@ -6,7 +6,7 @@
 import type { NoteType } from '@notes/shared';
 import { clipGraphemes } from './clipText';
 import { markdownLinks, replaceMatches, type LinkShape } from './linkScan';
-import { nextFence, type Fence } from './markdownFence';
+import { codeSpans } from './markdownFence';
 import { MARKDOWN_NOTE_TYPES } from './noteTypes';
 
 /** Single-pass shape for `[label](target)` and `![alt](target "caption")` spans. */
@@ -17,13 +17,13 @@ const INLINE_TAG_MAX_LENGTH = 30;
 
 /** A tag that can appear inline as `#tag` without breaking at whitespace.
  *  Slash separates segments; trailing or empty segments (`foo/`, `a//b`) are not tags. */
-export const INLINE_TAG_RE = /^[\p{L}_][\p{L}\p{N}_-]*(?:\/[\p{L}\p{N}_-]+)*$/u;
+export const INLINE_TAG_RE = /^[\p{L}_][\p{L}\p{N}\p{M}_-]*(?:\/[\p{L}\p{N}_-][\p{L}\p{N}\p{M}_-]*)*$/u;
 
 /** CSS hex color lengths rejected so `#fff`, `#f46d24` and `#1e40af80` stay colors. */
 const CSS_HEX_RE = /^([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
 
 /** Match candidate `#tag` tokens preceded by start-of-string, whitespace, `(` or `[`. */
-const INLINE_TAG_SCAN_RE = /(^|[\s([])#([\p{L}\p{N}_/-]+)/gu;
+const INLINE_TAG_SCAN_RE = /(^|[\s([])#([\p{L}\p{N}\p{M}_/-]+)/gu;
 
 /** Inline HTML formatting tags that can wrap or precede an inline `#tag`. */
 const INLINE_FORMAT_HTML_TAG_RE = /^<\/?(?:u|s|del|em|strong|mark|span|sup|sub)(?:\s[^>\n]*)?>$/i;
@@ -116,31 +116,19 @@ export function findInlineTagSpansInText(text: string): InlineTagSpan[] {
 /**
  * Replace every region of a Markdown body where `#` is NOT a tag with NUL
  * characters of identical length, preserving every character offset in `body`.
- * Strictly O(n): line-by-line fence tracking (`nextFence`) and linear
- * single-pass link patterns.
+ * Code and note-link edits use the same literal boundaries.
  */
 function maskNonTagRegions(body: string, opts?: { stripComments?: boolean }): string {
-  // 1. Mask fenced code blocks (``` / ~~~) and ATX headings line by line.
-  const lines = body.split('\n');
-  let openFence: Fence | null = null;
-  const maskedLines = Array.from<string>({ length: lines.length });
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i]!;
-    const { fence, isFence } = nextFence(openFence, line);
-    const insideFence = isFence || openFence !== null;
-    openFence = fence;
-    if (insideFence || /^\s{0,3}#{1,6}\s/.test(line)) {
-      maskedLines[i] = '\0'.repeat(line.length);
-    } else {
-      maskedLines[i] = line;
-    }
+  let masked = '';
+  let cursor = 0;
+  for (const { start, end } of codeSpans(body)) {
+    masked += body.slice(cursor, start) + body.slice(start, end).replace(/[^\n]/g, '\0');
+    cursor = end;
   }
-  let masked = maskedLines.join('\n');
+  masked += body.slice(cursor);
+  masked = masked.replace(/^[^\S\n]{0,3}#{1,6}[^\S\n][^\n]*/gm, (line) => '\0'.repeat(line.length));
 
-  // 2. Inline code spans.
-  masked = masked.replace(/`[^`\n]*`/g, (run) => '\0'.repeat(run.length));
-
-  // 3. Markdown links and images (`[label](dest)` and `![alt](src "caption")`),
+  // Markdown links and images (`[label](dest)` and `![alt](src "caption")`),
   // plus any remaining `](...)` destinations (such as outer linked-image hrefs).
   // Both passes are strictly linear.
   if (masked.includes('](')) {
@@ -153,17 +141,17 @@ function maskNonTagRegions(body: string, opts?: { stripComments?: boolean }): st
     );
   }
 
-  // 4. Note-link targets: `[[#Setup]]` and `[[Note#Setup]]`.
+  // Note-link targets: `[[#Setup]]` and `[[Note#Setup]]`.
   masked = masked.replace(/\[\[[^\]\n]*\]\]|(\[\[[^\]\n]*)/g, (run, open?: string) =>
     open === undefined ? '\0'.repeat(run.length) : run,
   );
 
-  // 5. Optional Obsidian comments `%%...%%` (importer only).
+  // Optional Obsidian comments `%%...%%` (importer only).
   if (opts?.stripComments) {
     masked = masked.replace(/%%[\s\S]*?%%/g, (run) => '\0'.repeat(run.length));
   }
 
-  // 6. Treat inline formatting wrappers (`**#tag**`, `*#tag*`, `==#tag==`,
+  // Treat inline formatting wrappers (`**#tag**`, `*#tag*`, `==#tag==`,
   // `~~#tag~~`, `<u>#tag</u>`) as transparent when preceded by a tag boundary,
   // matching `editorInlineTags.ts`.
   masked = clearFormattingBeforeTags(masked);

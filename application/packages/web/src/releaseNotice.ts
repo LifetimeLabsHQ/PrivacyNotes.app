@@ -3,7 +3,7 @@
  * a per-device mark of server time. An empty answer moves it to a minute before
  * the server's time, so a release still being written is not skipped.
  */
-import { bytesToHex, signCustodialDecideChallenge, type SupabaseClient } from '@notes/shared';
+import { bytesToHex, signCustodialDecideChallenge, UUID_SHAPE, type SupabaseClient } from '@notes/shared';
 import { jwtPayloadSessionId } from './authStorage';
 
 const seenKey = (pubkey: string) => `privacynotes.releaseNoticeSeen.${pubkey}`;
@@ -18,7 +18,7 @@ function readMark(pubkey: string): string | null {
   }
 }
 
-function raiseMark(pubkey: string, at: string): void {
+export function markReleaseSeen(pubkey: string, at: string): void {
   const now = readMark(pubkey);
   if (now && Date.parse(now) >= Date.parse(at)) return;
   try {
@@ -49,21 +49,16 @@ export async function nextRelease(supabase: SupabaseClient, pubkey: string): Pro
     const answer = data as { now?: unknown; times?: unknown } | null;
     if (error || typeof answer?.now !== 'string' || Number.isNaN(Date.parse(answer.now)) || !Array.isArray(answer.times)) return undefined;
     if (mark === null) {
-      raiseMark(pubkey, answer.now);
+      markReleaseSeen(pubkey, answer.now);
       return null;
     }
     const first = answer.times[0];
     if (typeof first === 'string' && !Number.isNaN(Date.parse(first))) return first;
-    raiseMark(pubkey, new Date(Date.parse(answer.now) - SETTLE_MS).toISOString());
+    markReleaseSeen(pubkey, new Date(Date.parse(answer.now) - SETTLE_MS).toISOString());
     return null;
   } catch {
     return undefined;
   }
-}
-
-/** The person saw the notice for this release and every older one. */
-export function markReleaseSeen(pubkey: string, at: string): void {
-  raiseMark(pubkey, at);
 }
 
 /** The short code both screens show for one request, so the person allows
@@ -84,7 +79,7 @@ export async function pendingReleaseRequests(supabase: SupabaseClient): Promise<
   try {
     const { data, error } = await supabase.rpc('custodial_release_pending');
     if (error || !Array.isArray(data)) return null;
-    return data.filter((r): r is ReleaseRequest => typeof r?.id === 'string' && typeof r?.at === 'string'
+    return data.filter((r): r is ReleaseRequest => typeof r?.id === 'string' && UUID_SHAPE.test(r.id) && typeof r?.at === 'string'
       && (r.until === null || typeof r.until === 'string'));
   } catch {
     return null;

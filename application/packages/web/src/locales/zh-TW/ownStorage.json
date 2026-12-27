@@ -6,7 +6,7 @@
   "factYoursSub": "我們無法修復它，也無法還原遺失的檔案。",
   "chipS3": "相容 S3（R2、AWS、Hetzner、Wasabi、NAS）",
   "chipWebdav": "WebDAV（Nextcloud、Synology、Apache）",
-  "chipsNote": "適用於任何支援覆寫保護的 S3 或 WebDAV 伺服器。不支援 iCloud、Google Drive、Dropbox 和 Proton Drive 等個人雲端硬碟。",
+  "chipsNote": "設定會檢查覆寫保護。大型 WebDAV 上傳需要支援子資料夾與足夠的空間，驗證每個分段大約會使資料傳輸量加倍。不支援 iCloud、Google Drive、Dropbox 與 Proton Drive 等消費型雲端硬碟。",
   "useAll": "筆記、歷史記錄、設定與檔案都放在你自己的雲端或 NAS",
   "useMove": "隨時可以移入或移回 PrivacyNotes 儲存空間",
   "useSecret": "你的儲存空間私密金鑰只會留在你的裝置上",
@@ -54,7 +54,7 @@
     "riskTitle": "你的儲存空間由你自己維護",
     "riskBody": "如果它遺失了檔案，除非你的某台裝置上還留著，否則檔案就會不見。在它離線期間，圖片與檔案會暫存在裝置上等待。我們無法修復或還原你的儲存空間，我們的備份副本也不涵蓋它。",
     "understand": "我了解，並會自行保管我的儲存空間與私密金鑰。",
-    "platforms": "適用於桌面應用程式（macOS、Windows 與 Linux）以及 iPhone 和 Android 應用程式。網頁版應用程式目前還無法連線到你的儲存空間：它不會顯示這個帳號的筆記、筆記歷史與設定，並會提示原因。",
+    "platforms": "適用於桌面應用程式（macOS、Windows 與 Linux）以及 iPhone 和 Android 應用程式。網頁版應用程式無法連線到你的儲存空間：它不會顯示這個帳號的筆記、筆記歷史與設定，並會提示原因。",
     "devices_other": "你有 {{count}} 台裝置無法連線到你的儲存空間，將不會顯示筆記",
     "showAllDevices": "顯示全部 {{count}} 台裝置",
     "deviceSeen": "{{name}}，上次出現於 {{when}}"
@@ -170,6 +170,12 @@
     "queued": "等待複製",
     "nothingYet": "尚未切換。你的檔案目前仍從 PrivacyNotes 儲存空間開啟。",
     "pause": "暫停移動",
+    "pausing": "正在暫停…",
+    "canceling": "正在取消移動…",
+    "cancelTitle": "要取消移動到你的儲存空間嗎？",
+    "cancelBody": "你的筆記、圖片和檔案會留在 PrivacyNotes 儲存空間。已經複製過去的檔案會留在你的儲存空間裡，直到你在那裡移除它們。",
+    "cancelConfirm": "取消移動",
+    "keepMoving": "繼續移動",
     "pausedOffline": "已暫停：沒有網路連線",
     "pausedTo": "已暫停：你的儲存空間未接受檔案",
     "pausedFrom": "已暫停：PrivacyNotes 儲存空間沒有回應",
@@ -274,7 +280,7 @@
     "pictureNotUploaded": "它仍在當初加入的那台裝置上。等那台裝置把它送到你的儲存空間後，就能在這裡開啟。",
     "fileNotUploadedTip": "這個檔案尚未從當初加入的裝置上傳。等那台裝置把它送到你的儲存空間後，就能在這裡開啟。",
     "uploadKept": "保留在這台裝置上，直到你的儲存空間接收它。",
-    "uploadRefused": "你的儲存空間拒絕了這個檔案。",
+    "uploadRefused": "你的儲存空間供應商拒絕了這個上傳大小。請向你的供應商確認請求大小上限。",
     "dmsTitle": "它無法觸及你自有儲存空間裡的檔案",
     "dmsBody": "你的圖片與檔案會留在那裡，維持加密狀態。",
     "deleteTitle": "這不會動到你的自有儲存空間",
@@ -412,7 +418,7 @@
       "filesMissing_other": "有 {{count}} 個圖片與檔案無法還原。",
       "stays": "這個保險庫會留在這台裝置上。之後登入即可重新同步。",
       "history": "你的筆記歷史保留在你的儲存空間中，並未讀取。",
-      "afterPhraseChange": "更換助憶詞後尚未同步的裝置上僅存在本機的筆記不包含在內。請在該裝置上開啟 PrivacyNotes 以帶回這些筆記。",
+      "afterPhraseChange": "若裝置在更換助憶詞後尚未同步，僅存在該裝置本機的筆記不會包含在內。請在該裝置上開啟 PrivacyNotes 以帶回這些筆記。",
       "openFailed": "你的筆記已在這台裝置上，但應用程式無法開啟它們。請再試一次。"
     }
   }

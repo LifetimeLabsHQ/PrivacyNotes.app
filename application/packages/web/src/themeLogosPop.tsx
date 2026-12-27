@@ -1,14 +1,8 @@
 import { useId, type ComponentType } from 'react';
-import { ThemeTile } from './themeIconTile';
+import { ThemeTile } from './themeIconTile.tsx';
 import type { PopThemeLogoId } from './themeLogoResolver';
 import type { ThemeLogoProps } from './themeLogos';
 
-/**
- * DeLorean DMC-12 (`deloreandmc1`, sidebar `#CFD8E2`):
- * Front-on modded DeLorean Time Machine in brushed stainless steel with open
- * gullwing doors, glowing cyan flux coils, quad headlights, a tiny Flux
- * Capacitor spark in the windshield, and twin 88 MPH flame trails underneath.
- */
 function DeLoreanDmc12Mark({ className = 'w-full h-full' }: ThemeLogoProps) {
   const uid = useId().replace(/:/g, '');
   const aura = `pn-dm-a-${uid}`;
@@ -129,11 +123,6 @@ function DeLoreanDmc12Mark({ className = 'w-full h-full' }: ThemeLogoProps) {
   );
 }
 
-/**
- * Hoth (`hoth00000000`, sidebar `#E0E9F0`):
- * Iconic armored AT-AT walker in crisp side profile striding across an icy
- * snowdrift ridge, sculpted in slate steel so it pops off the frosty sidebar.
- */
 function HothMark({ className = 'w-full h-full' }: ThemeLogoProps) {
   const uid = useId().replace(/:/g, '');
   const hull = `pn-ht-h-${uid}`;
@@ -220,167 +209,79 @@ function HothMark({ className = 'w-full h-full' }: ThemeLogoProps) {
   );
 }
 
-/**
- * Hyrule (`hyrule000000`, sidebar `#102C1B`):
- * Radiant beveled Triforce in forged gold flanked by subtle emerald-and-gold
- * Hylian royal wings, glowing warmly against deep Hyrule Field green.
- */
 function HyruleMark({ className = 'w-full h-full' }: ThemeLogoProps) {
-  const uid = useId().replace(/:/g, '');
-  const aura = `pn-hy-a-${uid}`;
-  const light = `pn-hy-l-${uid}`;
-  const mid = `pn-hy-m-${uid}`;
-  const shade = `pn-hy-s-${uid}`;
-
-  const renderTri = (cx: number, topY: number, halfW: number, h: number) => {
-    const botY = topY + h;
-    const midY = topY + h * 0.62;
-    return (
-      <g>
-        <polygon points={`${cx},${topY} ${cx - halfW},${botY} ${cx},${midY}`} fill={`url(#${light})`} />
-        <polygon points={`${cx},${topY} ${cx + halfW},${botY} ${cx},${midY}`} fill={`url(#${mid})`} />
-        <polygon points={`${cx - halfW},${botY} ${cx + halfW},${botY} ${cx},${midY}`} fill={`url(#${shade})`} />
-        <polygon
-          points={`${cx},${topY} ${cx - halfW},${botY} ${cx + halfW},${botY}`}
-          fill="none"
-          stroke="#FFF3B0"
-          strokeWidth="1.3"
-          strokeLinejoin="round"
-          opacity="0.85"
-        />
-      </g>
-    );
-  };
+  const field = `pn-hyrule-field-${useId().replace(/:/g, '')}`;
 
   return (
     <ThemeTile
-      className={className} top="#1F5033" mid="#133521" bottom="#091D11" dir="v" glow="#ECC046" glowOpacity={0.36} glowY="52%" rim="#ECC046" rimOpacity={0.58} bevel={0.2} shade={0.34} scale={0.98}
+      className={className} top="#A6E8CB" mid="#FFE9A1" bottom="#70AB4F" dir="v"
+      rim="#EED06D" rimOpacity={0.46} bevel={0.12} shade={0.1}
       defs={
-        <>
-        <radialGradient id={aura} cx="50%" cy="54%" r="48%">
-          <stop offset="0%" stopColor="#ECC046" stopOpacity="0.46" />
-          <stop offset="58%" stopColor="#ECC046" stopOpacity="0.14" />
-          <stop offset="100%" stopColor="#102C1B" stopOpacity="0" />
-        </radialGradient>
-        <linearGradient id={light} x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="#FFF7C8" />
-          <stop offset="100%" stopColor="#F2CE5E" />
+        <linearGradient id={field} x2="0.24" y2="1">
+          <stop stopColor="#4B8426" />
+          <stop offset="0.52" stopColor="#245B30" />
+          <stop offset="1" stopColor="#103C34" />
         </linearGradient>
-        <linearGradient id={mid} x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="#E8B938" />
-          <stop offset="100%" stopColor="#B88414" />
-        </linearGradient>
-        <linearGradient id={shade} x1="0%" y1="0%" x2="0%" y2="100%">
-          <stop offset="0%" stopColor="#C9961E" />
-          <stop offset="100%" stopColor="#855E0B" />
-        </linearGradient>
-              </>
       }
     >
-<circle cx="50" cy="54" r="46" fill={`url(#${aura})`} />
-      {/* Subtle royal crest wings behind the golden Triforce */}
-      <path
-        d="M50 56 L22 46 C14 42 8 36 6 29 C13 33 21 36 30 37 L16 55 C24 57 34 59 44 61 Z"
-        fill="#2E7A4A"
-        stroke="#ECC046"
-        strokeWidth="1.4"
-        strokeLinejoin="round"
-        opacity="0.72"
-      />
-      <path
-        d="M50 56 L78 46 C86 42 92 36 94 29 C87 33 79 36 70 37 L84 55 C76 57 66 59 56 61 Z"
-        fill="#2E7A4A"
-        stroke="#ECC046"
-        strokeWidth="1.4"
-        strokeLinejoin="round"
-        opacity="0.72"
-      />
-      {/* Beveled three-piece Triforce */}
-      {renderTri(50, 12, 20, 35)}
-      {renderTri(29, 49, 20, 35)}
-      {renderTri(71, 49, 20, 35)}
+      <circle cx="50" cy="39" r="27" fill="#FFED9E" />
+      <path d="M0 39L15 29L43 55L79 37L100 46V73H0Z" fill="#638F69" />
+      <path d="M0 21L32 18L24 22H0ZM94 27L71 26L100 23Z" fill="#FFFEE4" />
+      <path d="M19 68L28 54V37H24L32 23L39 37H36V48H42V25H38L50 5L62 25H58V45H64V33H61L70 19L78 33H74V55L83 67Z" fill="#174D42" />
+      <path d="M46 24V60H56V24L50 8Z" fill="#0C3932" />
+      <path d="M50 6V23H60ZM32 24V53L36 49V37H39ZM70 20V53L74 51V33H78Z" fill="#23745A" />
+      <path d="M50 29L42 43H58ZM42 43L34 57H50ZM58 43L50 57H66Z" fill="#FFDB4E" />
+      <path d="M50 29V43H42ZM42 43V57H34ZM58 43V57H50Z" fill="#FFF6A4" />
+      <path d="M0 51Q28 52 71 73L100 67V100H0Z" fill="#A6C93F" />
+      <path d="M0 81Q58 51 100 55V100H0Z" fill="#4E913A" />
+      <path d="M0 67L45 81L76 70L100 71V100H0Z" fill={`url(#${field})`} />
+      <path d="M48 62Q88 66 62 75Q29 83 58 100H35Q9 84 56 73Q74 69 48 62" fill="#FFE187" />
+      <path d="M0 70Q15 67 34 75L28 78ZM70 83Q89 70 100 71L100 75Z" fill="#71A738" />
+      <path d="M43 80Q21 87 39 100H44Q24 87 43 80" fill="#FFFAAD" />
     </ThemeTile>
   );
 }
 
-/**
- * Kokiri Forest (`kokiriforest`, sidebar `#0F1F14`):
- * Carved Ocarina of Time Kokiri Deku Shield in warm forest timber with brass
- * rivets, a glowing Kokiri-green forest crest, and fairy-gold rim accents.
- */
 function KokiriForestMark({ className = 'w-full h-full' }: ThemeLogoProps) {
-  const uid = useId().replace(/:/g, '');
-  const glow = `pn-kf-g-${uid}`;
-  const wood = `pn-kf-w-${uid}`;
-  const rim = `pn-kf-r-${uid}`;
-  const crest = `pn-kf-c-${uid}`;
+  const door = `pn-kokiriforest-door-${useId().replace(/:/g, '')}`;
 
   return (
     <ThemeTile
-      className={className} top="#1B3623" mid="#102216" bottom="#07120B" dir="v" glow="#4CC24C" glowOpacity={0.34} glowY="50%" rim="#4CC24C" rimOpacity={0.54} bevel={0.2} shade={0.36} scale={0.96}
+      className={className} top="#164231" mid="#80C54E" bottom="#D0EF85" dir="v"
+      glow="#FFDC62" glowOpacity={0.25} glowY="65%"
+      rim="#7DDD64" rimOpacity={0.46} bevel={0.12} shade={0.1}
       defs={
-        <>
-        <radialGradient id={glow} cx="50%" cy="50%" r="48%">
-          <stop offset="0%" stopColor="#4CC24C" stopOpacity="0.42" />
-          <stop offset="68%" stopColor="#E8C860" stopOpacity="0.14" />
-          <stop offset="100%" stopColor="#0F1F14" stopOpacity="0" />
-        </radialGradient>
-        <linearGradient id={wood} x1="15%" y1="10%" x2="85%" y2="90%">
-          <stop offset="0%" stopColor="#9C6432" />
-          <stop offset="48%" stopColor="#693E1B" />
-          <stop offset="100%" stopColor="#3D220D" />
+        <linearGradient id={door} x2="0.24" y2="1">
+          <stop stopColor="#FFF8BA" />
+          <stop offset="0.52" stopColor="#FFD154" />
+          <stop offset="1" stopColor="#FF932B" />
         </linearGradient>
-        <linearGradient id={rim} x1="10%" y1="8%" x2="90%" y2="92%">
-          <stop offset="0%" stopColor="#FFF0A8" />
-          <stop offset="48%" stopColor="#E8C860" />
-          <stop offset="100%" stopColor="#9E761B" />
-        </linearGradient>
-        <linearGradient id={crest} x1="20%" y1="12%" x2="80%" y2="88%">
-          <stop offset="0%" stopColor="#A8FFA8" />
-          <stop offset="48%" stopColor="#4CC24C" />
-          <stop offset="100%" stopColor="#1E7D28" />
-        </linearGradient>
-              </>
       }
     >
-<circle cx="50" cy="50" r="46" fill={`url(#${glow})`} />
-      {/* Carved wooden Kokiri Deku Shield silhouette */}
-      <path
-        d="M50 8 C66 8 79 13 85 21 C86 43 81 63 70 76 C63 84 56 89 50 93 C44 89 37 84 30 76 C19 63 14 43 15 21 C21 13 34 8 50 8 Z"
-        fill={`url(#${wood})`}
-        stroke={`url(#${rim})`}
-        strokeWidth="3.6"
-        strokeLinejoin="round"
-      />
-      {/* Subtle carved wood plank lines */}
-      <path d="M35 14 V78 M65 14 V78" stroke="#361C0A" strokeWidth="1.6" opacity="0.52" />
-      <path d="M37 15 V77 M67 15 V77" stroke="#B57A45" strokeWidth="1" opacity="0.28" />
-      {/* Fairy-gold shield rivets */}
-      <circle cx="24" cy="26" r="2.6" fill="#FFF0A8" stroke="#6E4D0A" strokeWidth="1" />
-      <circle cx="76" cy="26" r="2.6" fill="#FFF0A8" stroke="#6E4D0A" strokeWidth="1" />
-      <circle cx="50" cy="83" r="2.6" fill="#E8C860" stroke="#6E4D0A" strokeWidth="1" />
-      {/* Bold glowing Kokiri Emerald sprout-and-swirl emblem carved on the shield face */}
-      <path
-        d="M50 22 C63 26 70 37 68 50 C66 61 57 69 50 74 C43 69 34 61 32 50 C30 37 37 26 50 22 Z"
-        fill={`url(#${crest})`}
-        stroke="#13451A"
-        strokeWidth="2.2"
-        strokeLinejoin="round"
-      />
-      {/* Crisp central leaf vein & Kokiri forest spiral flourish */}
-      <path d="M50 28 V68" stroke="#E0FFE0" strokeWidth="2.6" strokeLinecap="round" opacity="0.88" />
-      <path d="M50 42 L61 36 M50 53 L39 46 M50 59 L60 53" stroke="#D2FFD2" strokeWidth="2.2" strokeLinecap="round" opacity="0.78" />
-      {/* Warm fairy-gold glow jewel crowning the shield */}
-      <circle cx="50" cy="18" r="4" fill="#FFF4B8" stroke="#8C6410" strokeWidth="1.3" />
+      <path d="M41 0H90L53 87H17Z" fill="#B9FF9C" />
+      <path d="M0 9L17 4L28 60L48 86H0ZM100 12L85 7L74 68L61 87H100Z" fill="#205638" />
+      <path d="M14 86Q48 76 32 30L13 9L37 20L47 0H57L56 22L86 9L66 35Q58 72 91 88Z" fill="#50291F" />
+      <path d="M35 82Q51 47 41 34Q60 41 51 71L66 86Z" fill="#91502E" />
+      <path d="M0 0H100V23L75 28L65 22L54 32L30 27L15 34L0 27Z" fill="#174428" />
+      <path d="M0 15Q17 5 35 18Q63 4 81 21L66 18L54 29L32 22L12 29Z" fill="#4D993C" />
+      <path d="M34 31L41 36L45 54L37 53ZM63 40L70 30L66 61L60 74Z" fill="#502F1A" opacity={0.7} />
+      <path d="M35 84V62A15 15 0 0 1 65 62V85Z" fill="#332415" />
+      <path d="M40 81V63A10 10 0 0 1 60 63V81Z" fill={`url(#${door})`} />
+      <path d="M13 54Q24 31 51 31Q82 29 84 54Q60 43 44 52Q29 43 13 54" fill="#089053" />
+      <path d="M13 54Q24 31 51 31Q37 35 34 46L28 40Z" fill="#99D745" />
+      <path d="M42 68Q42 52 54 54L44 74Z" fill="#FFEB89" />
+      <circle cx="55" cy="68" r="1.8" fill="#995A25" />
+      <path d="M36 44Q49 28 70 35Q49 34 44 48ZM16 28L31 21L34 24Z" fill="#7BCF58" />
+      <path d="M0 67Q18 66 46 87Q77 66 100 70V100H0Z" fill="#143324" />
+      <path d="M25 100L48 78H55L76 100Z" fill="#A6D862" />
+      <path d="M75 62Q66 48 75 54L78 58Q91 46 86 59L80 62Q87 72 77 65Q66 72 75 62" fill="#E6FFFF" />
+      <circle cx="78" cy="62" r="4" fill="#FFFFFF" />
+      <path d="M33 95L49 79H56L49 85H44L39 92Z" fill="#D7F079" />
+      <path d="M21 59L23 64L28 66L23 67L21 73L19 67L14 66L19 64ZM69 17L71 21L75 22L71 24L69 28L68 24L64 22L68 21Z" fill="#C6FFFF" />
     </ThemeTile>
   );
 }
 
-/**
- * Breath of the Notes (`breathofthen`, sidebar `#F7DEA9`):
- * Glowing blue Silent Princess blossom with pale luminous petal tips and golden
- * stamen heart, anchored by deep forest-teal leaves on warm BotW parchment gold.
- */
 function BreathOfTheNotesMark({ className = 'w-full h-full' }: ThemeLogoProps) {
   const uid = useId().replace(/:/g, '');
   const petal = `pn-bn-p-${uid}`;
@@ -434,295 +335,155 @@ function BreathOfTheNotesMark({ className = 'w-full h-full' }: ThemeLogoProps) {
   );
 }
 
-/**
- * Spellbook (`harrynoter01`, sidebar `#E3D0A4`):
- * Hand-bound leather grimoire with cream deckle pages, brass corner clasps,
- * embossed gold star crest, and a crimson ribbon bookmark trailing below.
- */
 function SpellbookMark({ className = 'w-full h-full' }: ThemeLogoProps) {
   const uid = useId().replace(/:/g, '');
-  const cover = `pn-sb-c-${uid}`;
-  const spine = `pn-sb-s-${uid}`;
-  const gold = `pn-sb-g-${uid}`;
+  const page = `pn-spellbook-page-${uid}`;
 
   return (
     <ThemeTile
-      className={className} top="#F6EBD0" mid="#E4CFA2" bottom="#C8AC78" dir="d" glow="#FFF8E7" glowOpacity={0.45} glowY="44%" rim="#8B1A1A" rimOpacity={0.48} bevel={0.54} shade={0.14} scale={0.96}
+      className={className} top="#FFE4AE" mid="#D88150" bottom="#6A1924" dir="v"
+      rim="#A23B1B" rimOpacity={0.46} bevel={0.12} shade={0.1}
       defs={
-        <>
-        <linearGradient id={cover} x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="#7A2A1E" />
-          <stop offset="48%" stopColor="#521B14" />
-          <stop offset="100%" stopColor="#300E0A" />
+        <linearGradient id={page} x2="0.25" y2="1">
+          <stop stopColor="#FFF9DB" />
+          <stop offset="0.5" stopColor="#F6CF86" />
+          <stop offset="1" stopColor="#C99053" />
         </linearGradient>
-        <linearGradient id={spine} x1="0%" y1="0%" x2="100%" y2="0%">
-          <stop offset="0%" stopColor="#300E0A" />
-          <stop offset="55%" stopColor="#5C2017" />
-          <stop offset="100%" stopColor="#260A07" />
-        </linearGradient>
-        <linearGradient id={gold} x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="#FFF0A8" />
-          <stop offset="50%" stopColor="#DFAD3A" />
-          <stop offset="100%" stopColor="#946812" />
-        </linearGradient>
-              </>
       }
     >
-{/* Crimson satin ribbon bookmark peeking below the pages */}
-      <path d="M56 80 H68 V96 L62 91 L56 96 Z" fill="#A81B1B" stroke="#4D0A0A" strokeWidth="1.5" strokeLinejoin="round" />
-      {/* Cream parchment page block visible on bottom and right edge */}
-      <path
-        d="M21 14 H81 C84 14 86 16 86 19 V80 C86 84 83 87 79 87 H21 C16 87 13 83 13 78 V22 C13 17 16 14 21 14 Z"
-        fill="#FAF2DC"
-        stroke="#4A2E19"
-        strokeWidth="2"
-      />
-      <line x1="25" y1="82.5" x2="82" y2="82.5" stroke="#C9B38A" strokeWidth="1.6" />
-      {/* Rich dark mahogany leather cover */}
-      <path
-        d="M19 9 H82 C85 9 87 11 87 14 V75 C87 78 85 80 82 80 H19 C15 80 13 77 13 73 V15 C13 11 15 9 19 9 Z"
-        fill={`url(#${cover})`}
-        stroke="#240A07"
-        strokeWidth="2"
-      />
-      {/* Raised bound spine with gold spine bands */}
-      <path d="M13 15 C13 11 16 9 20 9 H27 V80 H20 C16 80 13 77 13 73 Z" fill={`url(#${spine})`} />
-      <line x1="14" y1="24" x2="26" y2="24" stroke={`url(#${gold})`} strokeWidth="2.4" />
-      <line x1="14" y1="45" x2="26" y2="45" stroke={`url(#${gold})`} strokeWidth="2.4" />
-      <line x1="14" y1="66" x2="26" y2="66" stroke={`url(#${gold})`} strokeWidth="2.4" />
-      {/* Brass corner fittings & clasp */}
-      <path d="M72 9 H84 C86 9 87 10 87 12 V24 L79 17 Z" fill={`url(#${gold})`} />
-      <path d="M72 80 H84 C86 80 87 79 87 77 V65 L79 72 Z" fill={`url(#${gold})`} />
-      <rect x="78" y="40" width="11" height="10" rx="2.2" fill={`url(#${gold})`} stroke="#4D3206" strokeWidth="1.5" />
-      {/* Embossed gold inner frame and 4-point arcane star */}
-      <rect x="32" y="16.5" width="46" height="56" rx="3" fill="none" stroke={`url(#${gold})`} strokeWidth="1.6" opacity="0.72" />
-      <path
-        d="M55 27 L59 40 L71 44.5 L59 49 L55 62 L51 49 L39 44.5 L51 40 Z"
-        fill={`url(#${gold})`}
-      />
-      <circle cx="55" cy="44.5" r="3.2" fill="#FFF7C8" />
+      <path d="M5 36L43 41H57L95 36V86L57 82Q50 93 43 82L5 86Z" fill="#662139" />
+      <path d="M5 33L50 46L95 33V79H5Z" fill="#BC3022" />
+      <path d="M7 34L49 45L93 34L90 75Q69 72 50 85Q33 73 10 76Z" fill="#FFD99B" />
+      <path d="M9 27Q33 22 50 40Q67 22 91 27L86 72Q66 68 50 80Q34 68 14 72Z" fill={`url(#${page})`} />
+      <path d="M9 27Q38 21 50 40Q29 25 11 31L14 68ZM50 40Q62 21 91 27Q70 27 50 43Z" fill="#FFFDE0" />
+      <path d="M50 43L58 36L55 76L50 80ZM15 69Q33 65 48 77Q26 69 15 72Z" fill="#A25630" opacity={0.37} />
+      <path d="M50 42V79M17 38Q33 35 43 48M16 46L28 45M19 64L29 64M69 63L81 61" fill="none" stroke="#8E4828" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M61 53L68 40L68 46L78 41L69 51L77 54L66 53L61 59Z" fill="#BB3425" />
+      <path d="M32 70L40 72L38 93L33 88L27 90Z" fill="#932520" />
+      <path d="M49 6Q50 23 66 24Q51 25 49 42Q47 25 32 24Q48 23 49 6" fill="#FFF5A6" />
+      <circle cx="25" cy="15" r="3" fill="#FFFFFF" />
+      <circle cx="72" cy="13" r="2" fill="#FFE365" />
+      <path d="M18 53L39 54M71 34L80 32M27 60L35 60" fill="none" stroke="#874320" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M15 15L16 20L20 21L16 22L15 25L14 22L10 21L14 20ZM81 15L82 18L86 19L82 20L81 24L80 20L77 19L80 18Z" fill="#FFFCC9" />
     </ThemeTile>
   );
 }
 
-/**
- * Have a Vice Day (`haveaviceday`, sidebar `#C5EFE7`):
- * Daylight Art Deco twin to Grand Theft Notes - hot flamingo-magenta standing
- * flamingo silhouette poised over a sunlit peach-coral Art Deco sunburst arch.
- */
 function HaveAViceDayMark({ className = 'w-full h-full' }: ThemeLogoProps) {
   const uid = useId().replace(/:/g, '');
-  const sun = `pn-vd-s-${uid}`;
-  const pink = `pn-vd-p-${uid}`;
-  const clip = `pn-vd-c-${uid}`;
+  const pink = `pn-haveaviceday-pink-${uid}`;
 
   return (
     <ThemeTile
-      className={className} top="#E2F9F4" mid="#BEECE3" bottom="#8ED8CC" dir="v" glow="#FFF4F0" glowOpacity={0.55} glowY="38%" rim="#BD1868" rimOpacity={0.48} bevel={0.56} shade={0.12} scale={0.96}
+      className={className} top="#B0F3E0" mid="#FFF2BF" bottom="#FF959A" dir="v"
+      rim="#2C8A8A" rimOpacity={0.46} bevel={0.12} shade={0.1}
       defs={
-        <>
-        <clipPath id={clip}><path d="M12 84 V48 A38 38 0 0 1 88 48 V84 Z" /></clipPath>
-        <linearGradient id={sun} x1="50%" y1="8%" x2="50%" y2="92%">
-          <stop offset="0%" stopColor="#FFF7F2" />
-          <stop offset="52%" stopColor="#FFD2C4" />
-          <stop offset="100%" stopColor="#FF97B7" />
+        <linearGradient id={pink} x2="0.25" y2="1">
+          <stop stopColor="#FF8E9A" />
+          <stop offset="0.5" stopColor="#FD336E" />
+          <stop offset="1" stopColor="#960959" />
         </linearGradient>
-        <linearGradient id={pink} x1="20%" y1="10%" x2="80%" y2="90%">
-          <stop offset="0%" stopColor="#FF3D8E" />
-          <stop offset="55%" stopColor="#BD1868" />
-          <stop offset="100%" stopColor="#850E49" />
-        </linearGradient>
-              </>
       }
     >
-{/* Sunlit Ocean Beach Art Deco arch frame */}
-      <g clipPath={`url(#${clip})`}>
-        <rect x="12" y="10" width="76" height="74" fill={`url(#${sun})`} />
-        {/* Delicate Art Deco sunburst rays */}
-        <g stroke="#085E66" strokeWidth="1.6" opacity="0.22">
-          <line x1="50" y1="84" x2="18" y2="24" />
-          <line x1="50" y1="84" x2="36" y2="12" />
-          <line x1="50" y1="84" x2="64" y2="12" />
-          <line x1="50" y1="84" x2="82" y2="24" />
-        </g>
-        {/* Teal Art Deco ocean horizon stripe & water reflection */}
-        <rect x="12" y="75" width="76" height="9" fill="#085E66" />
-        <line x1="33" y1="79.5" x2="63" y2="79.5" stroke="#85EFE0" strokeWidth="2" strokeLinecap="round" opacity="0.72" />
-        {/* Poised flamingo legs standing cleanly on the waterline inside the arch */}
-        <path d="M47 61 V75 M47 62 L58 69 L50 72" fill="none" stroke="#850E49" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
-      </g>
-      <path d="M12 84 V48 A38 38 0 0 1 88 48 V84 Z" fill="none" stroke="#085E66" strokeWidth="3.4" strokeLinejoin="round" />
-      {/* Bold standing hot-flamingo-magenta silhouette */}
-      <path
-        d="M61 17 C55 15 48 19 47 25 C46 31 53 36 52 43 C51 46 46 46 41 46 C30 46 23 52 25 59 C27 65 39 67 52 63 C61 60 67 54 66 47 C65 42 59 40 58 34 C57 29 60 25 64 25 C67 25 69 27 70 30 C72 27 72 22 68 19 C66 17.5 63.5 17 61 17 Z"
-        fill={`url(#${pink})`}
-        stroke="#6B0A3A"
-        strokeWidth="1.5"
-        strokeLinejoin="round"
-      />
-      {/* Hooked dark beak tip & wing catchlight */}
-      <path d="M67 22 C71 23 73 26 71 30 C69 28 68 26 66 25 Z" fill="#132B34" />
-      <path d="M31 56 C38 54 46 53 55 55" fill="none" stroke="#FF9BC7" strokeWidth="2.2" strokeLinecap="round" opacity="0.78" />
+      <circle cx="29" cy="30" r="18" fill="#FFF8E0" />
+      <path d="M0 66V29H27V40H38V67ZM100 66V30H88V38H78V66Z" fill="#F59691" />
+      <path d="M0 35H22V39H0ZM0 45H22V49H0ZM89 43H100V48H89ZM86 54H100V58H86Z" fill="#23797A" />
+      <path d="M0 67H100V100H0Z" fill="#47BDB9" />
+      <path d="M0 76L46 72L16 78ZM67 78L100 73L84 78ZM18 91L88 86L44 92Z" fill="#E8FFDD" />
+      <path d="M0 82L43 79L28 83ZM48 70L84 69L60 72ZM55 94L91 88L79 93Z" fill="#268E95" />
+      <path d="M43 60V89M55 60L39 75L56 79" fill="none" stroke="#8F2458" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M53 57C77 38 46 37 52 21C55 10 67 14 71 21" fill="none" stroke="#DF1769" strokeWidth="8" strokeLinecap="round" strokeLinejoin="round" />
+      <ellipse cx="65" cy="19" rx="10" ry="8" fill="#FF819E" />
+      <path d="M71 15Q86 15 81 32L68 24Z" fill="#FCE4BE" />
+      <path d="M79 20Q87 29 78 34L74 26Z" fill="#132D40" />
+      <circle cx="66" cy="17" r="2" fill="#14243D" />
+      <path d="M11 62Q25 34 49 45Q72 54 50 66Q32 74 11 62" fill={`url(#${pink})`} />
+      <path d="M14 64L42 50Q46 62 14 64" fill="#9D1757" />
+      <path d="M14 59Q31 31 51 47Q34 39 14 59M55 15Q48 25 59 33L54 23Z" fill="#FFA4B3" />
+      <path d="M20 66Q45 66 53 54Q49 70 20 66Z" fill="#C4225D" />
+      <path d="M63 12Q71 10 74 18L69 14Z" fill="#FFF2D7" />
     </ThemeTile>
   );
 }
 
-/**
- * Bikini Bottom (`bikinibottom`, sidebar `#FFF2A8`):
- * Iconic underwater Pineapple House with lush green crown leaves, woven amber
- * pineapple texture, lagoon-blue porthole window, and rounded ship door.
- */
 function BikiniBottomMark({ className = 'w-full h-full' }: ThemeLogoProps) {
   const uid = useId().replace(/:/g, '');
-  const body = `pn-bb-b-${uid}`;
-  const leaf = `pn-bb-l-${uid}`;
-  const glass = `pn-bb-g-${uid}`;
-  const clip = `pn-bb-c-${uid}`;
+  const fruit = `pn-bikinibottom-fruit-${uid}`;
 
   return (
     <ThemeTile
-      className={className} top="#FFF9C8" mid="#FCEB94" bottom="#E5C954" dir="v" glow="#FFFFFF" glowOpacity={0.48} glowY="40%" rim="#0B70AA" rimOpacity={0.5} bevel={0.56} shade={0.12} scale={0.96}
+      className={className} top="#30ABDA" mid="#58DDD8" bottom="#F9EA83" dir="v"
+      rim="#007C98" rimOpacity={0.46} bevel={0.12} shade={0.1}
       defs={
-        <>
-        <clipPath id={clip}>
-          <path d="M50 32 C31 32 21 47 22 66 C23 82 34 92 50 92 C66 92 77 82 78 66 C79 47 69 32 50 32 Z" />
-        </clipPath>
-        <radialGradient id={body} cx="38%" cy="42%" r="65%">
-          <stop offset="0%" stopColor="#FFB830" />
-          <stop offset="55%" stopColor="#E6820E" />
-          <stop offset="100%" stopColor="#A84C00" />
-        </radialGradient>
-        <linearGradient id={leaf} x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="#48B84E" />
-          <stop offset="100%" stopColor="#1B6627" />
+        <linearGradient id={fruit} x2="0.25" y2="1">
+          <stop stopColor="#FFE855" />
+          <stop offset="0.5" stopColor="#FFAD19" />
+          <stop offset="1" stopColor="#DC6715" />
         </linearGradient>
-        <radialGradient id={glass} cx="36%" cy="32%" r="68%">
-          <stop offset="0%" stopColor="#9CE6FF" />
-          <stop offset="55%" stopColor="#1C94D4" />
-          <stop offset="100%" stopColor="#084C7A" />
-        </radialGradient>
-              </>
       }
     >
-{/* Lush tropical green pineapple crown leaves */}
-      <g fill={`url(#${leaf})`} stroke="#14451C" strokeWidth="1.8" strokeLinejoin="round">
-        <path d="M46 36 C36 24 23 19 14 23 C22 29 31 35 42 39 Z" />
-        <path d="M54 36 C64 24 77 19 86 23 C78 29 69 35 58 39 Z" />
-        <path d="M48 35 C41 21 35 12 31 9 C38 15 44 23 49 34 Z" />
-        <path d="M52 35 C59 21 65 12 69 9 C62 15 56 23 51 34 Z" />
-        <path d="M50 35 C45 21 46 11 50 6 C54 11 55 21 50 35 Z" />
-      </g>
-      {/* Sculpted golden-orange pineapple house */}
-      <g clipPath={`url(#${clip})`}>
-        <rect x="20" y="30" width="60" height="64" fill={`url(#${body})`} />
-        {/* Crisp pineapple diamond crosshatch lines */}
-        <g stroke="#7A3200" strokeWidth="2.1" opacity="0.52">
-          <path d="M18 48 L48 92 M32 32 L72 90 M54 32 L84 76" />
-          <path d="M82 48 L52 92 M68 32 L28 90 M46 32 L16 76" />
-        </g>
-      </g>
-      <path
-        d="M50 32 C31 32 21 47 22 66 C23 82 34 92 50 92 C66 92 77 82 78 66 C79 47 69 32 50 32 Z"
-        fill="none"
-        stroke="#6B2D00"
-        strokeWidth="2.4"
-      />
-      {/* Lagoon-blue circular porthole window */}
-      <circle cx="38" cy="54" r="9.5" fill="#0B70AA" stroke="#073E63" strokeWidth="2" />
-      <circle cx="38" cy="54" r="6" fill={`url(#${glass})`} />
-      <circle cx="35.8" cy="51.8" r="1.8" fill="#FFFFFF" opacity="0.85" />
-      {/* Rounded blue-steel ship door at the bottom right */}
-      <path
-        d="M50 91 V71 C50 64 67 64 67 71 V91 Z"
-        fill="#0B70AA"
-        stroke="#073E63"
-        strokeWidth="2.2"
-        strokeLinejoin="round"
-      />
-      <circle cx="62" cy="79" r="2.2" fill="#FFF2A8" />
+      <path d="M7 34Q0 22 14 23Q12 7 24 17Q38 9 30 24Q45 35 24 32Q16 47 15 33Z" fill="none" stroke="#DFFFEC" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" opacity="0.7" />
+      <path d="M0 60L29 52L67 66L97 50L100 78H0Z" fill="#168E99" />
+      <path d="M0 69Q27 61 56 74Q83 63 100 66V100H0Z" fill="#FFF1A3" />
+      <ellipse cx="52" cy="82" rx="36" ry="5" fill="#FFCA66" />
+      <path d="M45 39Q42 27 25 15Q39 12 48 24L52 4Q61 11 60 25Q66 16 83 15L62 41Z" fill="#1E8058" />
+      <path d="M42 33L35 20L53 31L54 13L59 31L70 23L65 34Z" fill="#8ECE45" />
+      <path d="M26 79C14 48 34 28 54 29Q87 30 79 80Q60 89 26 79" fill={`url(#${fruit})`} />
+      <path d="M26 48L62 83M42 33L80 68M62 32L79 50M22 64L49 32M34 78L75 42M58 83L80 60" fill="none" stroke="#CF5B20" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M26 49Q35 29 52 31Q36 38 26 55ZM54 40L60 33L66 39L59 35Z" fill="#FFEC87" />
+      <path d="M48 85V66A11 11 0 0 1 70 66V83Z" fill="#174068" />
+      <circle cx="59" cy="67" r="7" fill="#26BBD5" />
+      <circle cx="38" cy="51" r="9" fill="#115781" />
+      <circle cx="38" cy="51" r="5" fill="#9CF4F4" />
+      <circle cx="36" cy="49" r="2" fill="#FFFFFF" />
+      <path d="M4 81Q19 77 10 60M10 72L19 65M93 79L91 60" fill="none" stroke="#08699A" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx="86" cy="30" r="4" fill="none" stroke="#FFFFFF" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" opacity="0.8" />
+      <circle cx="81" cy="17" r="2" fill="#FFFFFF" />
+      <path d="M55 68Q54 61 62 62L58 65L58 68Z" fill="#A7FFFF" />
+      <path d="M21 89L32 87L28 91ZM71 88L76 89L73 91Z" fill="#F78653" />
+      <circle cx="72" cy="74" r="1.6" fill="#FDF9CD" />
+      <circle cx="19" cy="42" r="3" fill="none" stroke="#FFFFFF" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" opacity={0.82} />
     </ThemeTile>
   );
 }
 
-/**
- * Krusty Krab (`krustykrab00`, sidebar `#FCE0C2`):
- * Bold, joyful stylized Krabby Patty burger with sesame-seeded golden bun,
- * crisp green lettuce, ketchup-red tomato, melty cheese, and seared patty.
- */
 function KrustyKrabMark({ className = 'w-full h-full' }: ThemeLogoProps) {
   const uid = useId().replace(/:/g, '');
-  const bun = `pn-kk-b-${uid}`;
-  const patty = `pn-kk-p-${uid}`;
+  const bun = `pn-krustykrab-bun-${uid}`;
 
   return (
     <ThemeTile
-      className={className} top="#FFF5E8" mid="#FBE0C0" bottom="#EAB987" dir="v" glow="#FFFFFF" glowOpacity={0.46} glowY="42%" rim="#C8102E" rimOpacity={0.48} bevel={0.56} shade={0.12} scale={0.96}
+      className={className} top="#FFEEC9" mid="#FFC266" bottom="#EB663D" dir="v"
+      rim="#B92023" rimOpacity={0.46} bevel={0.12} shade={0.1}
       defs={
-        <>
-        <linearGradient id={bun} x1="25%" y1="10%" x2="75%" y2="90%">
-          <stop offset="0%" stopColor="#F5B856" />
-          <stop offset="55%" stopColor="#D98324" />
-          <stop offset="100%" stopColor="#A6550A" />
+        <linearGradient id={bun} x2="0.25" y2="1">
+          <stop stopColor="#FFE893" />
+          <stop offset="0.5" stopColor="#FFAD38" />
+          <stop offset="1" stopColor="#B24A19" />
         </linearGradient>
-        <linearGradient id={patty} x1="0%" y1="0%" x2="0%" y2="100%">
-          <stop offset="0%" stopColor="#6E3618" />
-          <stop offset="100%" stopColor="#3B1A09" />
-        </linearGradient>
-              </>
       }
     >
-{/* Toasted bottom bun */}
-      <path
-        d="M15 73 H85 V79 C85 86 78 90 70 90 H30 C22 90 15 86 15 79 Z"
-        fill={`url(#${bun})`}
-        stroke="#3A2410"
-        strokeWidth="2.6"
-        strokeLinejoin="round"
-      />
-      {/* Thick seared patty */}
-      <rect x="11" y="61" width="78" height="14.5" rx="7" fill={`url(#${patty})`} stroke="#2B1206" strokeWidth="2.6" />
-      {/* Melted golden cheddar wedge draping over the patty */}
-      <path
-        d="M15 58 H85 L78 65 L64 62 L50 71 L36 62 L22 65 Z"
-        fill="#FACC15"
-        stroke="#784B00"
-        strokeWidth="2"
-        strokeLinejoin="round"
-      />
-      {/* Bright ketchup-red tomato layer */}
-      <rect x="14" y="50" width="72" height="9.5" rx="4.5" fill="#C8102E" stroke="#6B0818" strokeWidth="2.2" />
-      {/* Crisp ruffled lettuce wave */}
-      <path
-        d="M10 47 Q18 39 27 46 T45 46 T63 46 T81 46 Q89 41 91 49 Q85 55 76 52 T58 52 T40 52 T22 52 Q12 55 10 47 Z"
-        fill="#2E8B42"
-        stroke="#174D23"
-        strokeWidth="2.2"
-        strokeLinejoin="round"
-      />
-      {/* Domed golden sesame top bun */}
-      <path
-        d="M14 44 C14 21 30 12 50 12 C70 12 86 21 86 44 Z"
-        fill={`url(#${bun})`}
-        stroke="#3A2410"
-        strokeWidth="2.6"
-        strokeLinejoin="round"
-      />
-      {/* Glossy top highlight & cream sesame seeds */}
-      <path d="M25 27 C32 19 42 16 53 16" fill="none" stroke="#FFE2A8" strokeWidth="3" strokeLinecap="round" opacity="0.65" />
-      <ellipse cx="36" cy="27" rx="3.4" ry="2" transform="rotate(-18 36 27)" fill="#FFF4DC" />
-      <ellipse cx="52" cy="23" rx="3.4" ry="2" transform="rotate(8 52 23)" fill="#FFF4DC" />
-      <ellipse cx="66" cy="29" rx="3.4" ry="2" transform="rotate(24 66 29)" fill="#FFF4DC" />
-      <ellipse cx="45" cy="35" rx="3.2" ry="1.9" transform="rotate(-8 45 35)" fill="#FFF4DC" />
-      <ellipse cx="61" cy="36" rx="3.2" ry="1.9" transform="rotate(14 61 36)" fill="#FFF4DC" />
+      <ellipse cx="50" cy="83" rx="40" ry="7" fill="#882B20" />
+      <path d="M12 70H88Q87 85 75 85H25Q14 84 12 70" fill={`url(#${bun})`} />
+      <rect x="10" y="58" width="80" height="15" rx="7" fill="#481A21" />
+      <path d="M9 57L93 55L74 74L51 62L26 69Z" fill="#FFCE32" />
+      <rect x="8" y="48" width="84" height="13" rx="6" fill="#63241B" />
+      <path d="M12 41H89V52L21 55Z" fill="#D82A26" />
+      <path d="M19 51L55 50L40 53H18ZM69 50L82 48L81 51H69Z" fill="#FF8361" />
+      <path d="M5 46L19 38H81L95 43L82 49L65 44L51 51L34 46L22 51Z" fill="#528722" />
+      <path d="M10 40C13 2 87 1 90 40Q50 48 10 40" fill={`url(#${bun})`} />
+      <path d="M15 32Q19 12 52 11Q26 15 15 32Z" fill="#FFF3AC" opacity={0.78} />
+      <path d="M11 37Q49 45 86 32L89 40Q52 48 11 40" fill="#AC4521" opacity={0.62} />
+      <path d="M24 31L28 27M39 19L43 20M49 33L52 30M60 19L64 21M71 31L75 34" fill="none" stroke="#FFF6B8" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M19 76H51L27 80ZM66 75L81 73L78 77Z" fill="#FDAB62" />
+      <path d="M33 60H41M52 58H61M69 57H79" fill="none" stroke="#B75827" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M0 65L51 91L100 66V100H0Z" fill="#FFFBE8" />
+      <path d="M0 71L13 78V88L0 82ZM13 88L26 94V100H13ZM87 78L100 71V82L87 88ZM74 94L87 88V100H74Z" fill="#BD1826" />
+      <path d="M0 65L50 91L100 66L53 97H48Z" fill="#FDD8BC" />
     </ThemeTile>
   );
 }
 
-/**
- * Mad Tea Party (`madteaparty0`, sidebar `#150B1C`):
- * Jauntily tilted Mad Hatter purple velvet top hat wrapped in a glowing
- * teacup-turquoise ribbon with the iconic cream "10/6" card tucked in the band.
- */
 function MadTeaPartyMark({ className = 'w-full h-full' }: ThemeLogoProps) {
   const uid = useId().replace(/:/g, '');
   const hat = `pn-mt-h-${uid}`;
@@ -797,555 +558,326 @@ function MadTeaPartyMark({ className = 'w-full h-full' }: ThemeLogoProps) {
   );
 }
 
-/**
- * Central Perk (`centralperk0`, sidebar `#172019`):
- * Oversized glossy cafe-orange ceramic coffee mug on a cream saucer with rich
- * dark roast rim and warm curling cream steam.
- */
 function CentralPerkMark({ className = 'w-full h-full' }: ThemeLogoProps) {
   const uid = useId().replace(/:/g, '');
-  const mug = `pn-cp-m-${uid}`;
-  const saucer = `pn-cp-s-${uid}`;
+  const sofa = `pn-centralperk-sofa-${uid}`;
 
   return (
     <ThemeTile
-      className={className} top="#27382B" mid="#1A251D" bottom="#0E1510" dir="d" glow="#E8823A" glowOpacity={0.34} glowY="52%" rim="#E8823A" rimOpacity={0.54} bevel={0.2} shade={0.36} scale={0.96}
+      className={className} top="#123B39" mid="#377165" bottom="#26162A" dir="v"
+      rim="#F39744" rimOpacity={0.46} bevel={0.12} shade={0.1}
       defs={
-        <>
-        <linearGradient id={mug} x1="15%" y1="15%" x2="85%" y2="85%">
-          <stop offset="0%" stopColor="#FFA85C" />
-          <stop offset="48%" stopColor="#E8823A" />
-          <stop offset="100%" stopColor="#9C4612" />
+        <linearGradient id={sofa} x2="0.25" y2="1">
+          <stop stopColor="#FFAB53" />
+          <stop offset="0.5" stopColor="#C14A15" />
+          <stop offset="1" stopColor="#792323" />
         </linearGradient>
-        <linearGradient id={saucer} x1="0%" y1="0%" x2="0%" y2="100%">
-          <stop offset="0%" stopColor="#FAF3E6" />
-          <stop offset="100%" stopColor="#C2B59B" />
-        </linearGradient>
-              </>
       }
     >
-{/* Rising warm cream coffee steam curls */}
-      <path
-        d="M36 28 C32 22 41 18 37 11"
-        fill="none"
-        stroke="#F3EBDD"
-        strokeWidth="3.6"
-        strokeLinecap="round"
-        opacity="0.88"
-      />
-      <path
-        d="M52 26 C48 19 57 15 53 8"
-        fill="none"
-        stroke="#FFE0B8"
-        strokeWidth="3.8"
-        strokeLinecap="round"
-        opacity="0.95"
-      />
-      {/* Cream ceramic saucer */}
-      <ellipse cx="46" cy="83" rx="39" ry="9" fill={`url(#${saucer})`} stroke="#5E4A36" strokeWidth="1.8" />
-      <ellipse cx="46" cy="81.5" rx="25" ry="4.5" fill="#B5A68C" opacity="0.55" />
-      {/* Bold mug handle */}
-      <path
-        d="M70 43 H78 C86 43 90 48 90 56 C90 64 85 69 77 69 H68"
-        fill="none"
-        stroke="#E8823A"
-        strokeWidth="8"
-        strokeLinecap="round"
-      />
-      <path
-        d="M70 43 H78 C86 43 90 48 90 56 C90 64 85 69 77 69 H68"
-        fill="none"
-        stroke="#FFC68A"
-        strokeWidth="2.2"
-        strokeLinecap="round"
-        opacity="0.65"
-      />
-      {/* Oversized cafe-orange mug body */}
-      <path
-        d="M17 37 H73 V63 C73 75 63 82 45 82 C27 82 17 75 17 63 Z"
-        fill={`url(#${mug})`}
-        stroke="#5C2808"
-        strokeWidth="2.2"
-        strokeLinejoin="round"
-      />
-      {/* Cream cup rim + dark coffee surface */}
-      <ellipse cx="45" cy="37" rx="28" ry="6.5" fill="#F3EBDD" stroke="#5C2808" strokeWidth="1.8" />
-      <ellipse cx="45" cy="37.2" rx="22" ry="3.8" fill="#3B2113" />
-      {/* Glossy ceramic shine on front-left of mug */}
-      <path d="M25 48 V64 C25 69 29 73 34 75" fill="none" stroke="#FFD8B0" strokeWidth="3.2" strokeLinecap="round" opacity="0.65" />
-      {/* Small cream cafe emblem band */}
-      <circle cx="45" cy="59" r="7.5" fill="#F3EBDD" opacity="0.92" />
-      <circle cx="45" cy="59" r="3.6" fill="#2A4D38" />
+      <path d="M0 41V15H22V41ZM78 15H100V41H78Z" fill="#98A275" />
+      <path d="M11 15V41M0 28H22M89 15V41M78 28H100" fill="none" stroke="#254336" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M0 16H8L0 24ZM13 17H21L13 26ZM80 17H88L80 25ZM91 16H99L91 26Z" fill="#FFE3A4" opacity={0.54} />
+      <ellipse cx="50" cy="25" rx="23" ry="14" fill="none" stroke="#FDD685" strokeWidth="3" />
+      <path d="M41 22H56Q56 31 49 31Q41 31 41 22M38 32H60L55 34H43Z" fill="#FFF3CA" />
+      <path d="M46 19Q49 17 47 15M52 19L53 16M55 23Q64 22 57 28H54" fill="none" stroke="#FFF5CF" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M0 68L100 67V100H0Z" fill="#2D1E1C" />
+      <ellipse cx="51" cy="84" rx="47" ry="9" fill="#C76E32" />
+      <path d="M16 67V52Q13 41 27 43Q50 36 74 43Q86 41 84 54V68Z" fill={`url(#${sofa})`} />
+      <path d="M39 44L40 62M61 44L60 62M20 60L79 60" fill="none" stroke="#8C2B1D" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      <rect x="14" y="59" width="72" height="24" rx="6" fill="#702B22" />
+      <rect x="16" y="61" width="68" height="14" rx="5" fill={`url(#${sofa})`} />
+      <path d="M21 63H78M50 65V72M28 46L38 45M62 45L71 46" fill="none" stroke="#FBA453" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" opacity={0.7} />
+      <circle cx="15" cy="60" r="10" fill={`url(#${sofa})`} />
+      <circle cx="85" cy="60" r="10" fill={`url(#${sofa})`} />
+      <path d="M27 46L39 53L32 65L20 58Z" fill="#FFE494" />
+      <path d="M65 47L79 51L75 64L61 60Z" fill="#215342" />
+      <path d="M33 78H67V92L63 86H37L33 92Z" fill="#562623" />
+      <ellipse cx="50" cy="78" rx="21" ry="4" fill="#FFDB99" />
+      <path d="M7 59Q10 48 20 53Q11 53 7 59M78 58Q82 48 90 53Q81 52 78 58M32 77L47 75L61 77Z" fill="#FFE58B" />
+      <path d="M24 58L33 61L37 53L32 65Z" fill="#A65128" />
+      <path d="M62 59L72 60L78 53L75 64Z" fill="#67A182" />
     </ThemeTile>
   );
 }
 
-/**
- * Koi Pond (`koipond00000`, sidebar `#0A1F22`):
- * Tranquil circular teal pond ripple framing a curving koi-orange and white
- * calico Koi fish with flowing tail and a deep-emerald lily pad.
- */
 function KoiPondMark({ className = 'w-full h-full' }: ThemeLogoProps) {
   const uid = useId().replace(/:/g, '');
-  const water = `pn-kp-w-${uid}`;
-  const koi = `pn-kp-k-${uid}`;
-  const clip = `pn-kp-c-${uid}`;
+  const pearl = `pn-kp-p-${uid}`;
+  const red = `pn-kp-r-${uid}`;
 
   return (
     <ThemeTile
-      className={className} top="#153A40" mid="#0C2529" bottom="#051417" dir="d" glow="#F2763B" glowOpacity={0.32} glowY="50%" rim="#F2763B" rimOpacity={0.54} bevel={0.2} shade={0.36} scale={0.96}
+      className={className} top="#176C70" mid="#094348" bottom="#031D27" rim="#79DDD0"
+      glow="#23B8A7" glowOpacity={0.24} glowY="32%" bevel={0.08} shade={0.14}
       defs={
         <>
-        <clipPath id={clip}><circle cx="50" cy="50" r="44" /></clipPath>
-        <radialGradient id={water} cx="45%" cy="42%" r="60%">
-          <stop offset="0%" stopColor="#1E5B63" />
-          <stop offset="68%" stopColor="#11383E" />
-          <stop offset="100%" stopColor="#092125" />
-        </radialGradient>
-        <linearGradient id={koi} x1="20%" y1="15%" x2="80%" y2="85%">
-          <stop offset="0%" stopColor="#FFA15C" />
-          <stop offset="52%" stopColor="#F2763B" />
-          <stop offset="100%" stopColor="#C44816" />
-        </linearGradient>
-              </>
+          <linearGradient id={pearl} x2="0.35" y2="1">
+            <stop stopColor="#FFFFFF" />
+            <stop offset="0.55" stopColor="#FFF5DA" />
+            <stop offset="1" stopColor="#9EDBCF" />
+          </linearGradient>
+          <linearGradient id={red} x2="0.8" y2="1">
+            <stop stopColor="#FFAD3A" />
+            <stop offset="0.5" stopColor="#FF6123" />
+            <stop offset="1" stopColor="#D62F19" />
+          </linearGradient>
+        </>
       }
     >
-<g clipPath={`url(#${clip})`}>
-        {/* Deep pond water + delicate pale aqua concentric ripples */}
-        <circle cx="50" cy="50" r="44" fill={`url(#${water})`} />
-        <circle cx="46" cy="50" r="34" fill="none" stroke="#7AE0E0" strokeWidth="1.4" opacity="0.32" />
-        <circle cx="46" cy="50" r="22" fill="none" stroke="#7AE0E0" strokeWidth="1.2" opacity="0.28" />
-        {/* Emerald lily pad tucked cleanly at lower-left */}
-        <path d="M23 76 A14 14 0 1 1 35 66 L26 73 Z" fill="#2E7D5B" stroke="#6BD4A2" strokeWidth="1.4" />
-        {/* Flowing Koi pectoral fins */}
-        <path d="M41 37 C29 33 23 39 24 47 C32 46 38 44 43 42 Z" fill="#FFF3E6" opacity="0.92" />
-        <path d="M62 41 C74 37 81 42 79 51 C72 50 66 47 61 45 Z" fill="#FFF3E6" opacity="0.92" />
-        {/* Sweeping white-tipped fan tail */}
-        <path
-          d="M52 68 C58 76 68 83 78 82 C73 74 68 69 63 66 C71 67 79 65 83 59 C73 59 64 60 55 62 Z"
-          fill="#FFF3E6"
-          opacity="0.94"
-        />
-        {/* Graceful S-curving Koi body */}
-        <path
-          d="M47 16 C59 16 67 27 65 41 C63 53 56 62 56 70 C47 69 40 60 40 48 C40 36 37 26 40 20 C42 17 44 16 47 16 Z"
-          fill={`url(#${koi})`}
-          stroke="#7A2A0A"
-          strokeWidth="1.5"
-        />
-        {/* Calico snow-white Koi markings & head dot */}
-        <path d="M43 32 C50 29 58 32 61 39 C55 43 46 43 42 38 Z" fill="#FFFFFF" opacity="0.95" />
-        <path d="M44 53 C50 51 55 54 56 60 C51 62 46 59 44 53 Z" fill="#FFFFFF" opacity="0.92" />
-        <circle cx="48" cy="23" r="3.4" fill="#FFF3E6" />
-        <circle cx="42.5" cy="21" r="1.5" fill="#092125" />
-        <circle cx="54.5" cy="22" r="1.5" fill="#092125" />
+      <g fill="none" stroke="#6CE5D0" strokeLinecap="round">
+        <path d="M-4 45Q10 2 61 5M7 70Q16 98 57 91M94 17Q103 51 64 61" strokeWidth="1.7" opacity=".42" />
+        <path d="M10 37Q17 25 25 23M58 55Q73 51 79 40M12 72Q18 82 29 85" strokeWidth="2" opacity=".76" />
       </g>
-      <circle cx="50" cy="50" r="44" fill="none" stroke="#5EC8C8" strokeWidth="2.4" opacity="0.72" />
+      <path d="M81 23Q88 44 47 58Q30 74 59 82Q26 98 19 65Q26 28 81 23" fill="#081F27" opacity={0.45} />
+      <g fill={`url(#${pearl})`}>
+        <path d="M43 29C36 15 22 10 10 17Q24 20 24 38ZM51 44Q60 56 42 67Q46 59 35 52Z" />
+        <path d="M45 74C64 76 62 54 90 51C80 57 85 69 67 74Q79 73 88 90C72 82 65 89 47 80Z" />
+        <path d="M76 18C84 31 67 46 49 51C28 57 30 72 51 74L53 81C29 87 11 71 17 50C24 26 64 1 76 18Z" />
+      </g>
+      <path d="M26 33Q26 20 15 17Q26 18 33 29ZM45 54L48 53L45 63ZM55 77Q67 70 79 61Q72 72 55 77M54 78Q68 75 79 84Z" fill="#398F8F" opacity=".4" />
+      <path d="M72 15Q78 10 81 16M77 21Q85 20 83 26" fill="none" stroke="#FFF9DE" strokeWidth="1.4" strokeLinecap="round" />
+      <g fill={`url(#${red})`}>
+        <path d="M59 17C65 12 73 15 74 22C75 28 68 35 61 32C54 30 53 22 59 17Z" />
+        <path d="M27 37Q32 30 39 27C40 38 55 32 56 43Q56 48 49 51Q43 53 38 56C38 45 20 49 27 37Z" />
+        <path d="M19 55C21 50 31 53 31 58C30 63 29 68 37 74Q33 78 27 76Q16 69 19 55Z" />
+        <path d="M45 74Q54 74 59 70Q57 77 62 83L49 82Q44 80 45 74Z" />
+      </g>
+      <path d="M58 24Q59 17 68 17Q62 18 58 24M30 37L38 30Q34 36 30 37" fill="#FFE297" />
+      <path d="M36 38Q36 42 40 42M41 41Q41 45 45 45M32 41Q32 45 36 45M23 59Q21 62 24 64" fill="none" stroke="#FFB65B" strokeWidth="1.2" strokeLinecap="round" />
+      <path d="M44 38Q45 42 49 41M28 59Q27 63 29 64M62 27Q62 30 66 29" fill="none" stroke="#FFCF82" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" opacity={0.85} />
+      <g fill="#082532">
+        <circle cx="54" cy="18.5" r="2.35" />
+        <circle cx="74.3" cy="33.8" r="2.35" />
+        <path d="M46 25Q48 21 51 25T48 31Q43 30 46 25M59 39Q63 34 66 38Q67 43 61 44Z" />
+      </g>
+      <g fill="#B5FFF2">
+        <circle cx="86" cy="12" r="2.2" />
+        <circle cx="88" cy="36" r="1.35" />
+        <circle cx="12" cy="84" r="1.65" />
+        <circle cx="54.5" cy="17.8" r=".8" />
+        <circle cx="74.8" cy="33.1" r=".8" />
+      </g>
+      <path d="M7 49Q7 59 12 63M87 47L91 43M45 88Q55 90 62 88" fill="none" stroke="#99EEDD" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" opacity={0.74} />
+      <path d="M20 44Q27 27 46 20Q33 27 20 44M36 70L41 73L45 79Q39 78 36 70" fill="#FFFBE7" />
+      <circle cx="83" cy="30" r="2.6" fill="none" stroke="#ADFEF4" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" opacity={0.9} />
     </ThemeTile>
   );
 }
 
-/**
- * Grimoire (`grimoire0000`, sidebar `#0E0B12`):
- * Pointed-arch obsidian tarot emblem framed in antique gold, cradling a glowing
- * golden crescent moon and radiant 8-point celestial star.
- */
 function GrimoireMark({ className = 'w-full h-full' }: ThemeLogoProps) {
   const uid = useId().replace(/:/g, '');
-  const plaque = `pn-gr-p-${uid}`;
-  const gold = `pn-gr-g-${uid}`;
-  const aura = `pn-gr-a-${uid}`;
+  const foil = `pn-grimoire-foil-${uid}`;
 
   return (
     <ThemeTile
-      className={className} top="#251E2E" mid="#16111C" bottom="#0A070E" dir="d" glow="#D4AF37" glowOpacity={0.34} glowY="48%" rim="#D4AF37" rimOpacity={0.58} bevel={0.2} shade={0.36} scale={0.96}
+      className={className} top="#1D1531" mid="#342044" bottom="#0A0C17" dir="v"
+      glow="#E0604D" glowOpacity={0.28} glowY="55%"
+      rim="#D8AF5D" rimOpacity={0.46} bevel={0.12} shade={0.1}
       defs={
-        <>
-        <radialGradient id={aura} cx="52%" cy="48%" r="48%">
-          <stop offset="0%" stopColor="#D4AF37" stopOpacity="0.4" />
-          <stop offset="100%" stopColor="#0E0B12" stopOpacity="0" />
-        </radialGradient>
-        <linearGradient id={plaque} x1="15%" y1="10%" x2="85%" y2="90%">
-          <stop offset="0%" stopColor="#261E33" />
-          <stop offset="55%" stopColor="#16111F" />
-          <stop offset="100%" stopColor="#0C0912" />
+        <linearGradient id={foil} x2="0.25" y2="1">
+          <stop stopColor="#FFF8B9" />
+          <stop offset="0.5" stopColor="#EBB552" />
+          <stop offset="1" stopColor="#B8692C" />
         </linearGradient>
-        <linearGradient id={gold} x1="12%" y1="8%" x2="88%" y2="92%">
-          <stop offset="0%" stopColor="#FFF4BE" />
-          <stop offset="48%" stopColor="#D4AF37" />
-          <stop offset="100%" stopColor="#8A6814" />
-        </linearGradient>
-              </>
       }
     >
-<circle cx="50" cy="50" r="46" fill={`url(#${aura})`} />
-      {/* Gothic pointed-arch tarot plaque */}
-      <path
-        d="M50 6 C68 13 80 26 82 44 V82 C82 88 77 93 71 93 H29 C23 93 18 88 18 82 V44 C20 26 32 13 50 6 Z"
-        fill={`url(#${plaque})`}
-        stroke={`url(#${gold})`}
-        strokeWidth="3.2"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M50 13 C64 19 74 30 75.5 45 V80 C75.5 83.5 72.5 86.5 69 86.5 H31 C27.5 86.5 24.5 83.5 24.5 80 V45 C26 30 36 19 50 13 Z"
-        fill="none"
-        stroke={`url(#${gold})`}
-        strokeWidth="1.2"
-        opacity="0.58"
-      />
-      {/* Antique gold crescent moon */}
-      <path
-        d="M52 29 A22 22 0 1 0 65 69 A16.5 16.5 0 1 1 52 29 Z"
-        fill={`url(#${gold})`}
-      />
-      {/* Radiant 8-point celestial starburst nestled inside the crescent */}
-      <path
-        d="M59 35 L61.5 46 L72 48.5 L61.5 51 L59 62 L56.5 51 L46 48.5 L56.5 46 Z"
-        fill="#FFF4C2"
-      />
-      <path
-        d="M59 41 L64.5 43 L62.5 48.5 L64.5 54 L59 56 L53.5 54 L55.5 48.5 L53.5 43 Z"
-        fill={`url(#${gold})`}
-        opacity="0.72"
-      />
-      {/* Delicate corner tarot stars */}
-      <circle cx="50" cy="20" r="2" fill="#FFF0AE" />
-      <circle cx="34" cy="79" r="1.8" fill="#D4AF37" />
-      <circle cx="66" cy="79" r="1.8" fill="#D4AF37" />
+      <rect x="13" y="8" width="74" height="84" rx="11" fill="#100E22" />
+      <rect x="15" y="9" width="70" height="82" rx="10" fill="none" stroke="#E6BF67" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M19 35Q25 14 44 14M56 14Q74 14 81 35M19 68Q29 86 43 86M57 86Q73 86 81 68" fill="none" stroke="#D79A57" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M20 25V17L28 14ZM80 25V17L72 14ZM20 74V83L28 86ZM80 74V83L72 86Z" fill="#E5BE68" />
+      <path d="M56 16A13 13 0 1 0 63 34Q44 35 56 16" fill={`url(#${foil})`} />
+      <path d="M50 53Q43 38 19 37Q20 58 34 57Q22 66 31 79Q42 76 50 58Q59 76 69 79Q78 66 66 57Q80 58 81 37Q56 38 50 53" fill={`url(#${foil})`} />
+      <path d="M26 42L46 54L34 53ZM74 42L54 54L66 53ZM35 61L43 59L34 71ZM65 61L57 59L66 71Z" fill="#582E59" />
+      <path d="M50 39L54 54L50 69L46 54ZM50 71L52 78L58 80L52 82L50 88L48 82L42 80L48 78Z" fill="#FFF0A6" />
+      <path d="M50 42L52 54L50 60L48 54ZM22 39Q39 41 46 49L33 43ZM78 39Q61 41 54 49L67 43Z" fill="#FFF4B0" />
+      <path d="M39 71L43 63L46 62ZM61 71L57 63L54 62Z" fill="#D07C32" />
+      <circle cx="35" cy="32" r="1.6" fill="#FFEAAF" />
+      <circle cx="65" cy="32" r="1.6" fill="#FFEAAF" />
     </ThemeTile>
   );
 }
 
-/**
- * Dracula (`dracula00000`, sidebar `#21222C`):
- * Gothic vampire crest: violet-rimmed bat wings, flared high cape collar with
- * crimson lining, pale moonlit face with widow's peak, glowing pink eyes, and
- * twin crisp fangs tipped with a single crimson drop.
- */
 function DraculaMark({ className = 'w-full h-full' }: ThemeLogoProps) {
-  const uid = useId().replace(/:/g, '');
-  const aura = `pn-dr-a-${uid}`;
-  const wing = `pn-dr-w-${uid}`;
-  const cape = `pn-dr-c-${uid}`;
-  const face = `pn-dr-f-${uid}`;
-  const rim = `pn-dr-r-${uid}`;
+  const moon = `pn-dracula-moon-${useId().replace(/:/g, '')}`;
 
   return (
     <ThemeTile
-      className={className} top="#312B48" mid="#212030" bottom="#12121B" dir="v" glow="#BD93F9" glowOpacity={0.38} glowY="46%" rim="#BD93F9" rimOpacity={0.58} bevel={0.2} shade={0.36} scale={0.96}
+      className={className} top="#170F31" mid="#7E51AF" bottom="#FF86A2" dir="v"
+      glow="#FF8CB9" glowOpacity={0.28} glowY="32%"
+      rim="#C29AFF" rimOpacity={0.46} bevel={0.12} shade={0.1}
       defs={
-        <>
-        <radialGradient id={aura} cx="50%" cy="48%" r="46%">
-          <stop offset="0%" stopColor="#BD93F9" stopOpacity="0.42" />
-          <stop offset="65%" stopColor="#8668B1" stopOpacity="0.16" />
-          <stop offset="100%" stopColor="#21222C" stopOpacity="0" />
-        </radialGradient>
-        <linearGradient id={wing} x1="50%" y1="12%" x2="50%" y2="88%">
-          <stop offset="0%" stopColor="#4A4E69" />
-          <stop offset="55%" stopColor="#2A2C3B" />
-          <stop offset="100%" stopColor="#161720" />
+        <linearGradient id={moon} x2="0.24" y2="1">
+          <stop stopColor="#FFE3C0" />
+          <stop offset="0.52" stopColor="#FFA6C6" />
+          <stop offset="1" stopColor="#CB64BB" />
         </linearGradient>
-        <linearGradient id={cape} x1="50%" y1="10%" x2="50%" y2="90%">
-          <stop offset="0%" stopColor="#FF7575" />
-          <stop offset="52%" stopColor="#B83256" />
-          <stop offset="100%" stopColor="#4A152C" />
-        </linearGradient>
-        <linearGradient id={face} x1="50%" y1="18%" x2="50%" y2="86%">
-          <stop offset="0%" stopColor="#FFFFFF" />
-          <stop offset="72%" stopColor="#F0EEF6" />
-          <stop offset="100%" stopColor="#D3CFE4" />
-        </linearGradient>
-        <linearGradient id={rim} x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="#FFA0D7" />
-          <stop offset="50%" stopColor="#BD93F9" />
-          <stop offset="100%" stopColor="#8668B1" />
-        </linearGradient>
-              </>
       }
     >
-{/* Moonlit violet aura for crisp separation on the #21222C sidebar */}
-      <circle cx="50" cy="49" r="45" fill={`url(#${aura})`} />
-      {/* Outstretched bat wings framing the collar */}
-      <path
-        d="M50 42 C36 28 19 20 6 24 C10 34 11 45 7 56 C15 53 21 56 24 64 C29 58 36 59 41 66 L50 58 L59 66 C64 59 71 58 76 64 C79 56 85 53 93 56 C89 45 90 34 94 24 C81 20 64 28 50 42 Z"
-        fill={`url(#${wing})`}
-        stroke={`url(#${rim})`}
-        strokeWidth="2.4"
-        strokeLinejoin="round"
-      />
-      {/* Subtle wing-bone ribs */}
-      <path
-        d="M20 31 L27 56 M80 31 L73 56"
-        stroke="#BD93F9"
-        strokeWidth="1.4"
-        strokeLinecap="round"
-        opacity="0.55"
-      />
-      {/* High flared gothic Dracula collar with crimson lining */}
-      <path
-        d="M27 32 L38 77 L50 88 L62 77 L73 32 L61 42 H39 Z"
-        fill={`url(#${cape})`}
-        stroke="#BD93F9"
-        strokeWidth="2.4"
-        strokeLinejoin="round"
-      />
-      {/* Pale gothic face */}
-      <path
-        d="M32 38 C32 25 40 19 50 19 C60 19 68 25 68 38 V55 C68 68 59 78 50 80 C41 78 32 68 32 55 Z"
-        fill={`url(#${face})`}
-        stroke="#1C1C1C"
-        strokeWidth="2.6"
-        strokeLinejoin="round"
-      />
-      {/* Iconic dark widow's peak hairline */}
-      <path
-        d="M32 39 C32 24 40 18 50 18 C60 18 68 24 68 39 C64 31 58 29 50 38 C42 29 36 31 32 39 Z"
-        fill="#1C1C26"
-        stroke="#BD93F9"
-        strokeWidth="1.4"
-        strokeLinejoin="round"
-      />
-      {/* Sharp expressive brows & glowing Dracula-pink eyes */}
-      <path d="M36 45 L46 48.5 M64 45 L54 48.5" stroke="#1C1C26" strokeWidth="2.4" strokeLinecap="round" />
-      <ellipse cx="42" cy="51.5" rx="4.2" ry="2.7" fill="#1C1C26" />
-      <ellipse cx="58" cy="51.5" rx="4.2" ry="2.7" fill="#1C1C26" />
-      <circle cx="42.4" cy="51.5" r="2.1" fill="#FFA0D7" />
-      <circle cx="57.6" cy="51.5" r="2.1" fill="#FFA0D7" />
-      <circle cx="42.8" cy="51" r="0.8" fill="#FFFFFF" />
-      <circle cx="58" cy="51" r="0.8" fill="#FFFFFF" />
-      {/* Smirk mouth + twin sharp white fangs */}
-      <path
-        d="M39 63 Q50 68.5 61 63 Q50 74.5 39 63 Z"
-        fill="#2A1626"
-        stroke="#1C1C26"
-        strokeWidth="1.6"
-        strokeLinejoin="round"
-      />
-      <path d="M42.5 64.5 L45 73 L47.5 65.5 Z" fill="#FFFFFF" />
-      <path d="M52.5 65.5 L55 73 L57.5 64.5 Z" fill="#FFFFFF" />
-      {/* Tiny crimson glint on the right fang */}
-      <circle cx="55.2" cy="73.2" r="1.8" fill="#FF5555" />
-      {/* Small violet cravat clasp at the base of the collar */}
-      <polygon points="50,79 54.5,84 50,89 45.5,84" fill="#BD93F9" stroke="#1C1C26" strokeWidth="1.5" />
+      <circle cx="62" cy="37" r="29" fill={`url(#${moon})`} />
+      <path d="M72 16L98 11L86 17ZM35 43H81L65 46Z" fill="#FDD2E6" />
+      <path d="M0 66L31 38L54 72L82 45L100 52V84H0Z" fill="#643979" />
+      <path d="M0 51L18 48L11 53ZM79 55L100 47L96 60Z" fill="#563063" />
+      <path d="M0 92L10 80L33 72V43H29L40 16L51 43H47V52H53V29H49L59 9L68 29H65V45H71V36L82 53H77V70L100 87V100H0Z" fill="#1B112E" />
+      <path d="M0 58L22 69L48 60L80 75L100 58V100H0Z" fill="#100E24" />
+      <path d="M38 43H42V51H38ZM57 30H61V39H57ZM56 53H61V61H56ZM69 55H72V61H69Z" fill="#FFB396" />
+      <path d="M5 25Q13 22 18 27Q22 20 30 21L23 28L21 35L15 30ZM78 21L85 23L92 18L89 25L86 31L83 26Z" fill="#151029" />
+      <path d="M38 56H42V61H38ZM56 43H61V47H56Z" fill="#FFBA95" />
+      <path d="M59 9L69 29L65 29ZM40 16L51 43L47 43ZM71 36L83 53L78 53Z" fill="#D468AB" />
+      <path d="M55 68Q16 78 39 83T28 100H54Q73 90 48 82Q30 80 55 68" fill="#AD6FDC" />
+      <path d="M55 68Q27 79 45 82Q20 78 55 68M53 87Q65 94 48 100H39Q63 95 53 87" fill="#FFD6FB" />
+      <circle cx="41" cy="11" r="1.5" fill="#FDCCDD" />
     </ThemeTile>
   );
 }
 
-/**
- * Feel Good Inc. (`feelgoodinc0`, sidebar `#BCCEF2`):
- * Floating grassy island drifting across a sunlit periwinkle sky with a
- * terracotta windmill tower and bold spinning wooden sails.
- */
 function FeelGoodIncMark({ className = 'w-full h-full' }: ThemeLogoProps) {
-  const uid = useId().replace(/:/g, '');
-  const rock = `pn-fg-r-${uid}`;
-  const tower = `pn-fg-t-${uid}`;
+  const tower = `pn-feelgoodinc-tower-${useId().replace(/:/g, '')}`;
 
   return (
     <ThemeTile
-      className={className} top="#DCE8FA" mid="#BCCEF2" bottom="#94B0E3" dir="v" glow="#FFF8E8" glowOpacity={0.62} glowY="34%" rim="#A22C16" rimOpacity={0.48} bevel={0.56} shade={0.14} scale={0.96}
+      className={className} top="#5172BE" mid="#C6DDFA" bottom="#FFF8CB" dir="v"
+      rim="#346598" rimOpacity={0.46} bevel={0.12} shade={0.1}
       defs={
-        <>
-          <linearGradient id={rock} x1="50%" y1="0%" x2="50%" y2="100%">
-            <stop offset="0%" stopColor="#8C6E58" />
-            <stop offset="100%" stopColor="#423329" />
-          </linearGradient>
-          <linearGradient id={tower} x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#D4462A" />
-            <stop offset="100%" stopColor="#7E1E0E" />
-          </linearGradient>
-        </>
+        <linearGradient id={tower} x2="0.24" y2="1">
+          <stop stopColor="#E77837" />
+          <stop offset="0.52" stopColor="#C7422C" />
+          <stop offset="1" stopColor="#702335" />
+        </linearGradient>
       }
     >
-      {/* Sunlit clouds floating behind the island */}
-      <ellipse cx="26" cy="24" rx="16" ry="7" fill="#FAF6EE" opacity="0.88" />
-      <ellipse cx="76" cy="29" rx="14" ry="6" fill="#FAF6EE" opacity="0.8" />
-      {/* Floating earth-and-rock island underside */}
-      <path
-        d="M17 65 Q50 56 83 65 L71 80 L55 89 L42 82 L27 84 Z"
-        fill={`url(#${rock})`}
-        stroke="#182033"
-        strokeWidth="2.2"
-        strokeLinejoin="round"
-      />
-      {/* Lush green hilltop meadow cap */}
-      <path
-        d="M16 65 C22 54 36 51 50 51 C64 51 78 54 84 65 C70 69 30 69 16 65 Z"
-        fill="#2A7A42"
-        stroke="#182033"
-        strokeWidth="2.2"
-        strokeLinejoin="round"
-      />
-      {/* Terracotta windmill body perched on the hill */}
-      <path
-        d="M42 57 L45 30 H55 L58 57 Z"
-        fill={`url(#${tower})`}
-        stroke="#182033"
-        strokeWidth="2.2"
-        strokeLinejoin="round"
-      />
-      <path d="M44 30 C44 23 56 23 56 30 Z" fill="#182033" />
-      <rect x="48" y="45" width="4" height="6" rx="1.5" fill="#FAF6EE" />
-      {/* Iconic tilted four-blade windmill sails */}
-      <g transform="rotate(-18 50 32)" stroke="#182033" strokeWidth="2.2" strokeLinecap="round">
-        <line x1="50" y1="9" x2="50" y2="55" />
-        <line x1="27" y1="32" x2="73" y2="32" />
-        <rect x="50" y="10" width="7" height="15" rx="1" fill="#FAF6EE" strokeWidth="1.6" />
-        <rect x="43" y="39" width="7" height="15" rx="1" fill="#FAF6EE" strokeWidth="1.6" />
-        <rect x="28" y="25" width="15" height="7" rx="1" fill="#FAF6EE" strokeWidth="1.6" />
-        <rect x="57" y="32" width="15" height="7" rx="1" fill="#FAF6EE" strokeWidth="1.6" />
+      <circle cx="69" cy="30" r="20" fill="#FFF1B4" />
+      <path d="M0 30Q11 18 21 27Q34 24 40 35H0ZM57 52Q72 44 78 46Q89 35 100 39V58H65ZM0 91Q12 71 27 81Q38 69 49 90L62 92Q87 64 100 79V100H0Z" fill="#FBF5E8" />
+      <path d="M0 98L50 91L26 100ZM80 67L100 62V66Z" fill="#8CA2CE" />
+      <path d="M9 63L49 53L90 64L77 70L69 83L55 78L41 94L22 74Z" fill="#3B3150" />
+      <path d="M23 66L51 62L42 89ZM63 65L82 67L68 81Z" fill="#896054" />
+      <path d="M8 64Q41 39 91 64Q50 74 8 64" fill="#478038" />
+      <path d="M9 64Q45 44 83 60L48 58Z" fill="#A9CD4C" />
+      <path d="M16 61Q36 48 62 54L36 56Z" fill="#E0F371" />
+      <path d="M30 69L39 84L35 70ZM52 69L44 89L59 69ZM70 70L79 68L72 75Z" fill="#49344A" />
+      <path d="M33 62L45 24H57L66 62Z" fill={`url(#${tower})`} />
+      <path d="M40 43H61L63 48H38Z" fill="#FFDC99" />
+      <path d="M48 62V55Q51 51 55 55V62Z" fill="#332337" />
+      <path d="M35 62L45 29L48 32L40 62Z" fill="#F58452" />
+      <g transform="rotate(24 50 29)">
+        <path d="M50 5V53M26 29H74" fill="none" stroke="#1B2747" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+        <path d="M44 5H50V22H44ZM57 23H74V29H57ZM50 36H56V53H50ZM26 29H43V35H26Z" fill="#FDF5D8" stroke="#1A2742" strokeWidth="2" strokeLinejoin="round" />
       </g>
-      <circle cx="50" cy="32" r="3.4" fill="#FAF6EE" stroke="#182033" strokeWidth="1.8" />
+      <circle cx="50" cy="29" r="6" fill="#FFF2A0" />
+      <circle cx="50" cy="29" r="4" fill="#E94C29" />
+      <path d="M5 43L32 40L23 44ZM76 37H100V40Z" fill="#FFF1C6" />
+      <circle cx="49" cy="28" r="1.5" fill="#FFFFC6" />
     </ThemeTile>
   );
 }
 
-/**
- * Hallownest (`hallownest00`, sidebar `#162138`):
- * Iconic twin-horned pale vessel shell mask floating in City of Tears rain,
- * with pitch Void eye sockets and a silver Pale Nail silhouette behind.
- */
 function HallownestMark({ className = 'w-full h-full' }: ThemeLogoProps) {
   const uid = useId().replace(/:/g, '');
-  const shell = `pn-hn-s-${uid}`;
-  const aura = `pn-hn-a-${uid}`;
+  const bone = `pn-hallownest-bone-${uid}`;
 
   return (
     <ThemeTile
-      className={className} top="#1F3154" mid="#131E36" bottom="#090E1A" dir="v" glow="#D6E4FF" glowOpacity={0.3} glowY="50%" rim="#D6E4FF" rimOpacity={0.52} bevel={0.22} shade={0.36} scale={0.96}
+      className={className} top="#14213F" mid="#3D6793" bottom="#0F142F" dir="v"
+      rim="#D7F2FF" rimOpacity={0.46} bevel={0.12} shade={0.1}
       defs={
-        <>
-          <radialGradient id={aura} cx="50%" cy="54%" r="46%">
-            <stop offset="0%" stopColor="#D6E4FF" stopOpacity="0.34" />
-            <stop offset="100%" stopColor="#0D111C" stopOpacity="0" />
-          </radialGradient>
-          <linearGradient id={shell} x1="20%" y1="10%" x2="80%" y2="90%">
-            <stop offset="0%" stopColor="#FFFFFF" />
-            <stop offset="62%" stopColor="#E2ECFF" />
-            <stop offset="100%" stopColor="#9EB4DB" />
-          </linearGradient>
-        </>
+        <linearGradient id={bone} x2="0.25" y2="1">
+          <stop stopColor="#FFFFFF" />
+          <stop offset="0.5" stopColor="#D8EEFF" />
+          <stop offset="1" stopColor="#7DA7DF" />
+        </linearGradient>
       }
     >
-      <circle cx="50" cy="54" r="44" fill={`url(#${aura})`} />
-      {/* Subtle City of Tears rain streaks */}
-      <g stroke="#8FB0E8" strokeOpacity="0.28" strokeWidth="1.5" strokeLinecap="round">
-        <line x1="18" y1="16" x2="15" y2="30" />
-        <line x1="84" y1="20" x2="81" y2="36" />
-        <line x1="14" y1="62" x2="11" y2="76" />
-        <line x1="88" y1="60" x2="85" y2="74" />
+      <path d="M0 0H27L38 62L60 79L74 0H100V90H0Z" fill="#6B95B3" />
+      <path d="M0 36L10 15L21 49V77L31 83H70L78 62L89 16L100 41V100H0Z" fill="#1F3256" />
+      <path d="M17 8L14 19M55 2L52 17M77 35L73 49M8 57L5 68M94 61L89 78" fill="none" stroke="#9ABBD7" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M0 86L25 69L38 74L25 66L50 59L75 66L64 74L100 90V100H0Z" fill="#10162D" />
+      <path d="M34 70L45 73L32 94L48 82L52 96L59 81L74 89L64 71Z" fill="#37518E" />
+      <path d="M21 76L34 69L46 75L38 78ZM80 75L66 68L55 73L66 77Z" fill="#5178A9" />
+      <path d="M21 8C15 42 19 68 43 73L50 79L57 73C81 68 85 42 79 8Q74 28 62 33Q50 28 38 33Q25 27 21 8" fill={`url(#${bone})`} />
+      <path d="M23 17Q19 51 29 59Q24 39 27 31ZM37 35Q46 29 62 34Q48 32 41 39Z" fill="#EEF9FF" />
+      <path d="M24 60Q31 68 44 70L50 79L42 73Q31 71 24 60M71 33L79 17L76 44Z" fill="#6B98C1" />
+      <g transform="rotate(-12 37 54)">
+        <ellipse cx="37" cy="54" rx="7" ry="11" fill="#091124" />
       </g>
-      {/* Draped dark vessel cloak at base */}
-      <path d="M29 78 Q50 72 71 78 L77 92 H23 Z" fill="#1E2C4A" stroke="#080B12" strokeWidth="2.2" strokeLinejoin="round" />
-      {/* Twin-horned pale shell mask */}
-      <path
-        d="M27 12 C23 22 23 34 26 44 C22 50 22 61 27 71 C33 79 41 82 50 82 C59 82 67 79 73 71 C78 61 78 50 74 44 C77 34 77 22 73 12 C67 21 63 29 59 35 C53 33 47 33 41 35 C37 29 33 21 27 12 Z"
-        fill={`url(#${shell})`}
-        stroke="#0A0E18"
-        strokeWidth="2.6"
-        strokeLinejoin="round"
-      />
-      {/* Deep abyssal Void eye sockets */}
-      <ellipse cx="38.5" cy="58" rx="6.2" ry="8.8" fill="#080B12" />
-      <ellipse cx="61.5" cy="58" rx="6.2" ry="8.8" fill="#080B12" />
-      {/* Subtle soul sheen along brow */}
-      <path d="M36 41 Q50 38 64 41" fill="none" stroke="#FFFFFF" strokeWidth="2.2" strokeLinecap="round" opacity="0.82" />
+      <g transform="rotate(12 63 54)">
+        <ellipse cx="63" cy="54" rx="7" ry="11" fill="#091124" />
+      </g>
+      <circle cx="85" cy="78" r="3" fill="#FFC170" />
+      <circle cx="14" cy="42" r="2" fill="#FFE3A9" />
+      <circle cx="34" cy="48" r="1.65" fill="#4873AB" />
+      <circle cx="61" cy="48" r="1.65" fill="#4873AB" />
+      <circle cx="81" cy="56" r="1.3" fill="#FFE7B7" />
     </ThemeTile>
   );
 }
 
-/**
- * Gotham (`gotham000000`, sidebar `#292238`):
- * Glowing Bat-Signal searchlight beam cutting through gothic purple-slate sky
- * with a crisp dark winged silhouette inside the yellow oval.
- */
 function GothamMark({ className = 'w-full h-full' }: ThemeLogoProps) {
-  const uid = useId().replace(/:/g, '');
-  const beam = `pn-gt-b-${uid}`;
-  const signal = `pn-gt-s-${uid}`;
+  const signal = `pn-gotham-signal-${useId().replace(/:/g, '')}`;
 
   return (
     <ThemeTile
-      className={className} top="#352B4D" mid="#231C33" bottom="#120E1C" dir="v" glow="#FFD426" glowOpacity={0.34} glowY="46%" rim="#FFD426" rimOpacity={0.56} bevel={0.2} shade={0.36} scale={0.96}
+      className={className} top="#25203B" mid="#74527A" bottom="#D0A17B" dir="v"
+      glow="#FFBD58" glowOpacity={0.3} glowY="31%"
+      rim="#FFD426" rimOpacity={0.46} bevel={0.12} shade={0.1}
       defs={
-        <>
-          <linearGradient id={beam} x1="50%" y1="100%" x2="50%" y2="0%">
-            <stop offset="0%" stopColor="#FFD426" stopOpacity="0.42" />
-            <stop offset="100%" stopColor="#FFD426" stopOpacity="0" />
-          </linearGradient>
-          <radialGradient id={signal} cx="50%" cy="46%" r="54%">
-            <stop offset="0%" stopColor="#FFF5AD" />
-            <stop offset="58%" stopColor="#FFD426" />
-            <stop offset="100%" stopColor="#C99408" />
-          </radialGradient>
-        </>
+        <linearGradient id={signal} x2="0.24" y2="1">
+          <stop stopColor="#FFFF9A" />
+          <stop offset="0.52" stopColor="#FFD940" />
+          <stop offset="1" stopColor="#F29017" />
+        </linearGradient>
       }
     >
-      {/* Searchlight cone rising from gothic skyline */}
-      <polygon points="34,94 66,94 84,38 16,38" fill={`url(#${beam})`} />
-      {/* Art Deco Gotham rooftops silhouette */}
-      <path d="M4 94 V76 H16 V68 H24 V80 H76 V66 H85 V76 H96 V94 Z" fill="#0F0C17" />
-      {/* Iconic glowing yellow Bat-Signal oval */}
-      <ellipse cx="50" cy="46" rx="39" ry="25" fill={`url(#${signal})`} stroke="#120E1C" strokeWidth="3.2" />
-      {/* Bold gothic winged silhouette centered inside the signal */}
-      <path
-        d="M50 32 L53 38 C56 38 60 36 63 32 C68 34 76 38 82 44 C75 45 70 48 68 54 C64 51 59 51 56 56 L50 63 L44 56 C41 51 36 51 32 54 C30 48 25 45 18 44 C24 38 32 34 37 32 C40 36 44 38 47 38 Z"
-        fill="#120E1C"
-      />
+      <path d="M14 24L64 86L72 84L86 24Z" fill="#FFE78D" opacity="0.55" />
+      <ellipse cx="50" cy="31" rx="35" ry="21" fill={`url(#${signal})`} />
+      <path d="M16 26Q29 4 65 14Q32 8 16 26M68 17L74 20L69 19Z" fill="#FFF493" />
+      <path d="M18 28Q27 21 40 22Q36 28 44 29L47 21L50 25L53 21L56 29Q64 28 60 22Q73 21 82 28Q70 27 69 38Q61 34 58 42Q53 41 50 48Q47 41 42 42Q39 34 31 38Q30 27 18 28" fill="#1A1227" />
+      <path d="M0 72H9V56H18V62H25V48H36V76H54V62H72V43H84V61H100V100H0Z" fill="#42334E" />
+      <path d="M11 57H15V60H11ZM73 46H81V48H73ZM31 58H34V61H31ZM94 63H98V66H94Z" fill="#BB7670" />
+      <path d="M78 44V36M29 49V43" fill="none" stroke="#A18C8C" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M0 62H17V70H28V59H44V44L50 57L56 44V79H64V67H74V56H79V49H83V56H89V75H100V100H0Z" fill="#1B1930" />
+      <path d="M4 67H11V70H4ZM29 52H33V55H29ZM68 71H71V75H68ZM79 61H82V74H79ZM34 66H40V69H34Z" fill="#FFD55C" />
+      <path d="M0 88L38 76L50 69L61 80L100 91V100H0Z" fill="#0A0B19" />
+      <path d="M9 86L49 69L66 80L50 74Z" fill="#342849" />
+      <path d="M15 75H20V79H15ZM73 77H81V79H73Z" fill="#F2A03A" />
     </ThemeTile>
   );
 }
 
-/**
- * Dune (`dune00000000`, sidebar `#E8C5A0`):
- * Sweeping golden Arrakis desert dunes beneath twin moons with a piercing
- * glowing Fremen Eyes of Ibad spice-blue orb rising at the horizon.
- */
 function DuneMark({ className = 'w-full h-full' }: ThemeLogoProps) {
   const uid = useId().replace(/:/g, '');
-  const sky = `pn-dn-k-${uid}`;
-  const dune1 = `pn-dn-d1-${uid}`;
-  const dune2 = `pn-dn-d2-${uid}`;
-  const spice = `pn-dn-s-${uid}`;
+  const sand = `pn-dune-sand-${uid}`;
 
   return (
     <ThemeTile
-      className={className} top="#FBF2E6" mid="#EBCAA5" bottom="#CC9764" dir="v" glow="#FFF6E8" glowOpacity={0.5} glowY="30%" rim="#085896" rimOpacity={0.5} bevel={0.52} shade={0.14} scale={0.96}
+      className={className} top="#FBE6C8" mid="#FFB765" bottom="#D9521C" dir="v"
+      rim="#9D502C" rimOpacity={0.46} bevel={0.12} shade={0.1}
       defs={
-        <>
-          <linearGradient id={sky} x1="50%" y1="0%" x2="50%" y2="100%">
-            <stop offset="0%" stopColor="#FAF0E2" />
-            <stop offset="100%" stopColor="#E6BC91" />
-          </linearGradient>
-          <linearGradient id={dune1} x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#D6945A" />
-            <stop offset="100%" stopColor="#944A18" />
-          </linearGradient>
-          <linearGradient id={dune2} x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#B86B32" />
-            <stop offset="100%" stopColor="#5C2B0C" />
-          </linearGradient>
-          <radialGradient id={spice} cx="45%" cy="42%" r="55%">
-            <stop offset="0%" stopColor="#9EEBFF" />
-            <stop offset="45%" stopColor="#1A94E0" />
-            <stop offset="100%" stopColor="#073F73" />
-          </radialGradient>
-        </>
+        <linearGradient id={sand} x2="0.25" y2="1">
+          <stop stopColor="#FFC86F" />
+          <stop offset="0.5" stopColor="#DD5F21" />
+          <stop offset="1" stopColor="#8C2D1C" />
+        </linearGradient>
       }
     >
-      <rect x="0" y="0" width="100" height="100" fill={`url(#${sky})`} />
-      {/* Twin moons of Arrakis */}
-      <circle cx="74" cy="23" r="6.5" fill="#F2D7B6" stroke="#B57B48" strokeWidth="1.4" />
-      <circle cx="24" cy="27" r="3.5" fill="#FAF4EA" opacity="0.9" />
-      {/* Piercing Fremen spice-blue sun/eye rising above the desert crest */}
-      <circle cx="50" cy="43" r="19" fill={`url(#${spice})`} stroke="#073866" strokeWidth="2.2" />
-      <circle cx="50" cy="43" r="9.5" fill="#06294D" />
-      <circle cx="46" cy="39" r="3.2" fill="#CCF5FF" opacity="0.9" />
-      {/* Sweeping S-curve Arrakis sand dunes */}
-      <path d="M0 64 Q26 48 56 62 T100 58 V100 H0 Z" fill={`url(#${dune1})`} />
-      <path d="M0 76 Q36 62 66 76 T100 72 V100 H0 Z" fill={`url(#${dune2})`} />
-      <path d="M0 64 Q26 48 56 62 T100 58" fill="none" stroke="#FFE6C4" strokeWidth="1.8" opacity="0.65" />
+      <circle cx="68" cy="28" r="20" fill="#FFF2B7" />
+      <circle cx="20" cy="20" r="6" fill="#DA6129" />
+      <path d="M0 45L20 36L34 38L44 44L57 42L80 33L100 39V63H0Z" fill="#B65128" />
+      <path d="M0 37L14 34L23 38L9 37ZM76 36L100 29V39Z" fill="#FFB66E" />
+      <path d="M15 44Q48 7 84 44Q49 71 15 44" fill="#FFE0A0" />
+      <path d="M12 44Q47 15 88 44Q50 65 12 44" fill="#005193" />
+      <circle cx="50" cy="41" r="13" fill="#2BBDF7" />
+      <circle cx="50" cy="41" r="8" fill="#022C5B" />
+      <circle cx="46" cy="37" r="3" fill="#CBFBFF" />
+      <path d="M37 39Q40 24 57 30Q42 28 37 39Z" fill="#ABEBFF" />
+      <circle cx="55" cy="45" r="1.65" fill="#C8FCF7" />
+      <path d="M0 43Q42 72 100 42V100H0Z" fill={`url(#${sand})`} />
+      <path d="M0 76Q42 41 100 69Q62 55 43 82L0 95Z" fill="#FAAB50" />
+      <path d="M0 96Q77 51 100 67V100H0Z" fill="#A54220" />
+      <path d="M0 56Q60 71 77 100H0Z" fill="#662619" />
+      <path d="M0 54Q48 65 65 85Q28 60 0 66" fill="#F58639" />
+      <path d="M51 91Q76 67 100 65L100 72Q76 73 51 91" fill="#FFBE71" />
+      <path d="M6 46Q45 67 92 48Q56 72 6 46" fill="#FFCD66" />
+      <path d="M0 76Q29 76 53 98Q25 85 0 85Z" fill="#87331B" />
+      <path d="M72 80Q83 73 100 71V76L87 77Z" fill="#FBD786" />
     </ThemeTile>
   );
 }

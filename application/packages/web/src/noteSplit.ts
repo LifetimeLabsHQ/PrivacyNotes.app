@@ -1,7 +1,7 @@
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import type { LocalNote } from './db';
 import type { ImportedNote } from './import/types';
-import { NOTE_MAX_STORED_BYTES, storedNoteBytes } from './sync';
+import { NOTE_MAX_STORED_BYTES, storedNoteBytes } from './sync/types';
 import { FENCE_LINE } from './markdownFence';
 
 /**
@@ -11,6 +11,9 @@ import { FENCE_LINE } from './markdownFence';
 /** Room each part keeps under the ceiling for a longer title and the
  *  note-link to the next part. */
 const PART_MARGIN = 2048;
+
+const MIN_PART_BUDGET = 4096;
+const MAX_PARTS = 512;
 
 const utf8 = new TextEncoder();
 
@@ -48,14 +51,14 @@ function piecesAt(text: string, cutBefore: (line: string, prev: string | null) =
   return pieces;
 }
 
-const LEVELS: Array<(text: string) => string[]> = [
+const LEVELS: Array<(text: string) => Iterable<string>> = [
   (text) => piecesAt(text, (line) => HEADING.test(line)),
   // A block starts after a blank line, and a code fence starts and ends one
   // even with no blank line around it.
   (text) => piecesAt(text, (line, prev) =>
     line.trim() !== '' && prev !== null && (prev.trim() === '' || FENCE_LINE.test(line) || FENCE_LINE.test(prev))),
   (text) => piecesAt(text, () => true, false),
-  (text) => [...text],
+  (text) => text,
 ];
 
 /**
@@ -68,7 +71,9 @@ const LEVELS: Array<(text: string) => string[]> = [
 export function splitMarkdownToFit(body: string, measure: (body: string) => number): string[] {
   const fixed = Math.ceil((measure('') * 3) / 4);
   const budget = Math.floor((NOTE_MAX_STORED_BYTES * 3) / 4) - fixed - PART_MARGIN;
-  if (jsonCost(body) <= budget) return [body];
+  if (budget < MIN_PART_BUDGET) return [body];
+  const total = jsonCost(body);
+  if (total <= budget || total > MAX_PARTS * budget) return [body];
 
   const parts: string[] = [];
   let current = '';
@@ -78,23 +83,26 @@ export function splitMarkdownToFit(body: string, measure: (body: string) => numb
     current = '';
     currentCost = 0;
   };
-  const pack = (text: string, level: number) => {
+  const pack = (text: string, level: number): boolean => {
     const cutLevel = LEVELS[level];
-    if (!cutLevel) return;
+    if (!cutLevel) return false;
     for (const piece of cutLevel(text)) {
+      if (parts.length >= MAX_PARTS) return false;
       const cost = jsonCost(piece);
       if (cost > budget && level < LEVELS.length - 1) {
         flush();
-        pack(piece, level + 1);
+        if (!pack(piece, level + 1)) return false;
         flush();
         continue;
       }
       if (currentCost + cost > budget) flush();
+      if (parts.length >= MAX_PARTS) return false;
       current += piece;
       currentCost += cost;
     }
+    return true;
   };
-  pack(body, 0);
+  if (!pack(body, 0)) return [body];
   flush();
   return parts;
 }
@@ -151,12 +159,15 @@ export function splitImportedNote<T extends ImportedNote>(
   const bodies = splitMarkdownToFit(n.body, (body) => importedNoteBytes({ ...n, body, title: partTitle(99, 99) }));
   if (bodies.length < 2) return [n];
   const titles = bodies.map((_, i) => partTitle(i + 1, bodies.length));
-  return bodies.map((body, i) => {
+  const parts = bodies.map((body, i) => {
     const next = titles[i + 1];
     return {
       ...n,
+      ...(n.sourceKey ? { sourceKey: `${n.sourceKey}#part-${i + 1}` } : {}),
       title: titles[i] ?? n.title,
       body: next ? `${body.trimEnd()}\n\n${linkLine(next)}\n` : body,
     };
   });
+  // A long title also appears in the link to the next part.
+  return parts.every((part) => importedNoteBytes(part) <= NOTE_MAX_STORED_BYTES) ? parts : [n];
 }

@@ -461,7 +461,7 @@ function rowClass({
   if (active) {
     return rail
       ? `${base} ${SIDEBAR_ACTIVE}`
-      : `${base} pn-on-tint bg-accent/15 text-accent-strong dark:bg-accent/20 hover:bg-accent/20 dark:hover:bg-accent/25`;
+      : `${base} pn-on-tint bg-accent/10 text-accent-strong dark:bg-accent/15 hover:bg-accent/15 dark:hover:bg-accent/20`;
   }
   return `${base} ${dimmed ? 'text-pn-muted' : 'text-pn'} hover:bg-pn/5`;
 }

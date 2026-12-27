@@ -20,7 +20,7 @@ import { CREDENTIAL_FIELDS, type UserSettings } from '../userSettingsShape';
  * together, and shows that each one fails the type check.
  */
 export const UNBOUND_SETTINGS = [
-  ...CREDENTIAL_FIELDS, 'appLockTimeoutMinutes', 'pinTimeoutMinutes', 'settingsRev', 'notesCreated', 'extensionKeys', 'editorMode', 'hiddenViews', 'hiddenInAll', 'spaceSlots',
+  ...CREDENTIAL_FIELDS, 'appLockTimeoutMinutes', 'pinTimeoutMinutes', 'settingsRev', 'notesCreated', 'writingDays', 'extensionKeys', 'editorMode', 'hiddenViews', 'hiddenInAll', 'spaceSlots',
 ] as const satisfies ReadonlyArray<keyof UserSettings>;
 
 /** A setting a pane may read and write as one value and one setter. */

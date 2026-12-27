@@ -30,10 +30,10 @@
   },
   "trackerChip": {
     "clear": "Effacer le filtre de suivi : {{tracker}}",
-    "anyTag": "N'importe quelle étiquette",
+    "anyTag": "Toutes les étiquettes",
     "tagLabel": "Étiquette de {{tracker}}",
     "answerLabel": "Réponse de {{tracker}}",
-    "anyAnswer": "N'importe quelle réponse"
+    "anyAnswer": "Toutes"
   },
   "trackerFocus": {
     "every_one": "environ tous les jours",
@@ -45,6 +45,7 @@
   "vaultNew": {
     "ariaLabel": "Nouvel élément du coffre",
     "sshKey": "Clé SSH",
+    "custom": "Personnalisé",
     "generator": "Générateur"
   },
   "totpAttach": {
@@ -55,7 +56,7 @@
     "otherLoginsHeading": "Autres identifiants",
     "allLoginsHeading": "Choisis un identifiant",
     "noMatchingLogins": "Aucun identifiant ne correspond à ton filtre.",
-    "hasTotpBadge": "A une 2FA",
+    "hasTotpBadge": "Avec 2FA",
     "pinLockedHint": "Déverrouille avec ton PIN pour l'associer",
     "createNewLogin": "Créer un nouvel identifiant",
     "createNewHint": "Enregistré sous « {{title}} » dans ton Coffre",
@@ -89,18 +90,31 @@
     "bookmark": "Signet",
     "clipPage": "Capturer une page",
     "contact": "Contact",
-    "event": "Événement"
+    "event": "Événement",
+    "moreVaultItems": "Autres éléments du coffre",
+    "moreCanvases": "Autres canevas",
+    "vaultItemsTitle": "Éléments du coffre",
+    "canvasesTitle": "Canevas"
   },
   "vaultFilter": {
+    "ratingFailed": "Impossible de vérifier certains mots de passe.",
+    "ratingPending": "Vérification de la robustesse des mots de passe",
+    "expiring": "Expirent bientôt",
+    "http": "Sites HTTP",
+    "noCode": "Ni code ni passkey enregistrés ici",
     "label": "Filtrer le Coffre par type",
     "all": "Tous",
     "logins": "Identifiants",
     "passkeys": "Passkeys",
+    "totp": "Codes 2FA",
     "cards": "Cartes",
     "personas": "Personas",
     "identities": "Identités",
     "keys": "Clés",
     "wifi": "Réseaux Wi-Fi",
+    "custom": "Éléments personnalisés",
+    "softwareLicenses": "Licences logicielles",
+    "healthChecks": "Vérifications de sécurité",
     "weak": "Mots de passe faibles",
     "leaked": "Mots de passe ayant fuité",
     "reused": "Mots de passe réutilisés"
@@ -117,6 +131,9 @@
     "autoDelete": "Supprimer après 30 jours",
     "replacedTitle": "Copies de notes supprimées"
   },
+  "smartViews": {
+    "title": "Vues intelligentes"
+  },
   "search": {
     "sortOptions": "Options de tri et d'affichage",
     "placeholderAll": "Rechercher partout…",
@@ -129,7 +146,31 @@
     "placeholderEvents": "Rechercher des événements…",
     "placeholderDrawings": "Rechercher dans les canevas…",
     "resultCount_one": "{{formatted}} résultat",
-    "resultCount_other": "{{formatted}} résultats"
+    "resultCount_other": "{{formatted}} résultats",
+    "clearFilter": "Effacer le filtre {{filter}}",
+    "closeMatches": "Résultats proches pour « {{words}} »",
+    "modeLabel": "Mode de recherche",
+    "modeSmart": "Intelligente",
+    "modeExact": "Exacte",
+    "matchedByMeaning": "Trouvé par le sens",
+    "filters": "Filtres",
+    "saveView": "Enregistrer la vue",
+    "editView": "Modifier la vue",
+    "replaceAcross": "Remplacer dans plusieurs notes",
+    "files": {
+      "title": "Rechercher dans les fichiers",
+      "saveFailed": "Impossible d'enregistrer ta préférence de recherche dans les fichiers. Réessaie.",
+      "clearFailed": "Impossible de supprimer l'index des fichiers. Active puis désactive la recherche dans les fichiers pour réessayer.",
+      "desc": "Recherche dans les PDF stockés sur cet appareil et dans le texte extrait des images et enregistrements tant que cette option est activée. L'index de recherche est chiffré sur cet appareil. Il ignore les éléments du Coffre, les notes protégées par PIN et les sections protégées. Désactiver cette option supprime l'index.",
+      "reading": "Lecture du PDF {{current}} sur {{total}}",
+      "searchable_one": "{{count}} fichier indexé",
+      "searchable_other": "{{count}} fichiers indexés",
+      "none": "Aucun fichier indexé sur cet appareil pour le moment",
+      "pdfPage": "PDF · p. {{page}}",
+      "ocr": "OCR · {{name}}",
+      "ocrPicture": "OCR · image",
+      "transcript": "Transcription · {{name}}"
+    }
   },
   "selection": {
     "countOf": "{{selected}} sur {{total}} sélectionnés",
@@ -187,6 +228,7 @@
     "lists_other": "listes",
     "tasks_one": "tâche",
     "tasks_other": "tâches",
+    "openTotal": "en cours au total",
     "today": "aujourd'hui"
   },
   "toast": {
@@ -194,8 +236,8 @@
     "imageError": "Erreur d'image : {{error}}",
     "uploadFailedFor": "Échec de l'envoi pour « {{filename}} » : {{error}}",
     "uploadsHeld": "Tu as atteint la limite d'envoi du jour. Tes images et fichiers sont en sécurité sur cet appareil et seront envoyés après {{time}}.",
-    "importedSyncing_one": "{{count}} note importée. Synchronisation…",
-    "importedSyncing_other": "{{count}} notes importées. Synchronisation…",
+    "importedSyncing_one": "{{count}} élément importé.",
+    "importedSyncing_other": "{{count}} éléments importés.",
     "addedTag_one": "#{{tag}} ajoutée à {{count}} élément",
     "addedTag_other": "#{{tag}} ajoutée à {{count}} éléments",
     "restoreSummary": "Restauration terminée : {{added}} ajoutés, {{updated}} mis à jour, {{unchanged}} déjà à jour."
@@ -217,12 +259,14 @@
       "partial": "Une partie de ton paiement en crypto est arrivée. Envoie le reste sur la page de paiement avant l'expiration du lien.",
       "ended": "Ton lien de paiement en crypto a expiré avant l'arrivée d'un paiement complet.",
       "paid": "Ton paiement en crypto est confirmé. Pro est actif.",
+      "seatWaiting": "En attente de ton paiement en crypto pour les licences. Tes licences s'activent dès sa confirmation.",
+      "seatSeen": "Paiement en crypto pour les licences repéré. Tes licences s'activent quand le réseau le confirme, en général en moins d'une heure pour Bitcoin.",
+      "seatPaid": "Ton paiement en crypto pour les licences est confirmé. Tes nouvelles licences sont prêtes dans Paramètres > Compte et synchro.",
       "openPayment": "Page de paiement"
     },
     "snapshotPaused": "L'historique des notes est en pause. Ton abonnement Pro semble inactif. Les nouvelles modifications ne seront pas enregistrées tant que Pro n'est pas rétabli.",
     "restorePro": "Rétablir Pro",
-    "storagePastDue": "Le paiement de ton abonnement de stockage a échoué. Mets à jour ta carte dans Paddle pour ne pas perdre la capacité supplémentaire.",
-    "updateCard": "Mettre à jour la carte"
+    "storagePastDue": "Le paiement de ton stockage est en retard. Mets à jour ton moyen de paiement pour conserver l'espace supplémentaire."
   },
   "sidebar": {
     "collapse": "Replier la barre latérale"
@@ -247,6 +291,7 @@
     "selectFile": "Sélectionne un fichier à prévisualiser",
     "uploadFiles": "Ou importe de nouveaux fichiers dans ton coffre chiffré.",
     "selectNote": "Sélectionne une note ou crées-en une nouvelle.",
+    "selectVaultItem": "Sélectionne un élément ou choisis {{action}} pour ajouter un identifiant, une carte ou une clé.",
     "selectMarkdown": "Ouvre un fichier Markdown pour le lire ici."
   },
   "zen": {
@@ -265,6 +310,8 @@
   },
   "editor": {
     "backToList": "Retour à la liste des notes",
+    "navigationHistory": "Historique de navigation",
+    "removeVisit": "Retirer cette visite",
     "pageNumber": "Page {{value}}",
     "backToGrid": "Retour à la grille",
     "closeSide": "Fermer ce côté",
@@ -274,6 +321,7 @@
     "titlePlaceholderIdentity": "ex. Personnel",
     "titlePlaceholderWifi": "ex. Wi-Fi maison",
     "titlePlaceholderPersona": "ex. Shopping",
+    "titlePlaceholderLicense": "Nom de l'app ou du logiciel",
     "unlocked": "Déverrouillée",
     "lock": "Verrouiller",
     "lockNow": "Verrouiller maintenant",
@@ -295,7 +343,9 @@
     "footerMore": "Options d'affichage",
     "footerDivider": "Ligne de séparation",
     "footerAlwaysShow": "Toujours afficher",
+    "listTotals": "Totaux des listes",
     "charCount": "Nombre de caractères",
+    "taskProgress": "Progression des tâches",
     "undo": "Annuler",
     "redo": "Rétablir",
     "hide": "Masquer",
@@ -318,7 +368,7 @@
     "shortcutDesc": "L'ouvrir depuis d'autres apps.",
     "noteLinkDesc": "Y faire un lien dans une autre note.",
     "formatWebPage": "Page web",
-    "formatWord": "Document Word",
+    "formatWord": "Word",
     "formatPrint": "Imprimer",
     "formatPicture": "Image",
     "formatVector": "Vectoriel",
@@ -326,6 +376,7 @@
     "printTitle": "Imprimer / Enregistrer en PDF",
     "burnTitle": "Partager en burn note",
     "burnDesc": "Lien à usage unique qui s'autodétruit.",
+    "drawingPngLimit": "Le format PNG accepte jusqu'à {{size}} px par côté. Choisis SVG pour la taille complète.",
     "drawingExportBackground": "Inclure l'arrière-plan",
     "drawingExportDarkMode": "Couleurs sombres",
     "formatJson": "JSON"
@@ -406,6 +457,10 @@
   "personaTrash_other": "{{name}} est utilisée par {{count}} identifiants : {{logins}}. Ils gardent toutes leurs informations ; seuls les liens sont retirés. Restaure {{name}} depuis la corbeille et les liens reviennent.",
   "personaTrashMore": "{{count}} de plus",
   "bulkTrash": {
+    "checked_one": "Supprimer <highlight>{{count}} élément coché</highlight> ? Mets-le à la corbeille pour le restaurer plus tard, ou supprime-le définitivement.",
+    "checked_other": "Supprimer <highlight>{{count}} éléments cochés</highlight> ? Mets-les à la corbeille pour les restaurer plus tard, ou supprime-les définitivement.",
+    "hidden_one": "{{count}} élément coché est en dehors du filtre actuel.",
+    "hidden_other": "{{count}} éléments cochés sont en dehors du filtre actuel.",
     "body_one": "Supprimer <highlight>{{count}} élément</highlight> ? Mets-le à la corbeille pour le restaurer plus tard, ou supprime-le définitivement.",
     "body_other": "Supprimer <highlight>{{count}} éléments</highlight> ? Mets-les à la corbeille pour les restaurer plus tard, ou supprime-les définitivement.",
     "confirm": "Mettre à la corbeille",
@@ -424,6 +479,7 @@
   },
   "tagConfirm": {
     "mergeTitle": "Fusionner les étiquettes",
+    "exactSpelling": "Plusieurs étiquettes correspondent. Tape l'étiquette exactement comme elle apparaît dans la barre latérale.",
     "mergeConfirm": "Fusionner",
     "mergeBody_one": "L'étiquette <highlight>« {{targetTag}} »</highlight> existe déjà. Fusionner <highlight>{{count}} note</highlight> actuellement étiquetée « {{tag}} » dedans ?",
     "mergeBody_other": "L'étiquette <highlight>« {{targetTag}} »</highlight> existe déjà. Fusionner <highlight>{{count}} notes</highlight> actuellement étiquetées « {{tag}} » dedans ?",
@@ -464,7 +520,7 @@
     "relatedMention": "Mentionne {{name}}",
     "meaningDoor": "Liens intelligents : trouve les notes qui ont le même sens, grâce à l'IA hors ligne",
     "meaningDoorNo": "Ne plus afficher",
-    "meaningDoorHidden": "Masqué dans toutes les notes. Les liens intelligents restent dans Paramètres > Téléchargements > Plugins.",
+    "meaningDoorHidden": "Masqué dans toutes les notes. Les liens intelligents restent dans Paramètres > Apps et plugins > Gérer les plugins.",
     "hideSuggestions": "Masquer les liens suggérés",
     "notRelated": "Sans rapport",
     "notRelatedDone": "N'est plus suggérée",
@@ -594,7 +650,7 @@
     "to": "Vers",
     "saveAsNote": "Enregistrer comme nouvelle note",
     "needPair": "Télécharger {{language}} · {{size}}",
-    "noModel": "Cette langue ne peut pas encore être traduite.",
+    "noModel": "La traduction n'est pas disponible pour cette langue.",
     "nothing": "Cette note n'a aucun mot à traduire.",
     "turnOn": "Activer {{language}}",
     "failed": "Impossible de traduire cette note. Réessaie.",
@@ -699,6 +755,7 @@
     "dismissedToast": "Suggestion masquée entre « {{source}} » et « {{target}} »",
     "showMoreRows": "Afficher {{count}} de plus",
     "townsLoadFailed": "Impossible de charger la liste des villes hors ligne.",
+    "placesMapFailed": "Impossible de charger la carte. Vérifie ta connexion et réessaie.",
     "lockLayout": "Verrouiller la disposition",
     "unlockLayout": "Déverrouiller la disposition",
     "layoutLocked": "Verrouillée",
@@ -867,7 +924,7 @@
       "bgLines": "Quadrillage",
       "bgCross": "Croix",
       "bgNone": "Vierge",
-      "minimap": "Afficher ou masquer la mini-carte",
+      "minimap": "Mini-carte",
       "fitView": "Ajuster le canevas",
       "editSelected": "Modifier la sélection",
       "lockDrag": "Verrouiller la position",
@@ -901,21 +958,21 @@
       "swatchLabelPlaceholder": "Nom de la couleur",
       "swatchHexPlaceholder": "#RRGGBB",
       "groupLabelPlaceholder": "Titre du groupe",
-      "expandBranch": "Afficher {{count}} masqués"
+      "expandBranch": "Afficher le contenu masqué ({{count}})"
     },
     "hotkeys": {
       "spatialSection": "Tableaux et schémas",
       "edit": "Modifier le texte du nœud",
       "arrows": "Passer d'un nœud à l'autre",
-      "delete": "Supprimer les éléments sélectionnés",
-      "duplicate": "Dupliquer les cartes sélectionnées",
-      "copyPaste": "Copier ou coller les cartes sélectionnées",
-      "undo": "Annuler la modification",
-      "redo": "Rétablir la modification",
+      "delete": "Supprimer la sélection",
+      "duplicate": "Dupliquer la sélection",
+      "copyPaste": "Copier ou coller la sélection",
+      "undo": "Annuler",
+      "redo": "Rétablir",
       "lasso": "Sélectionner plusieurs cartes avec un cadre",
       "quickSwitcher": "Ninja",
       "help": "Afficher cette aide",
-      "escape": "Terminer la modification ou fermer le panneau"
+      "escape": "Terminer ou fermer le panneau"
     },
     "preset": {
       "mindRoot": "Idée centrale",

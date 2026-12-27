@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { createPortal } from 'react-dom';
+import { BadgePicker, CustomIconButton, prepareBadgeInsert, type InsertBadge } from './editorBadge';
+import { readJson, writeJson } from './localStore';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Editor as TipTapEditor } from '@tiptap/react';
-import { ArrowCounterClockwise, CaretDown, CaretRight, TextAa, Trash as TrashIcon, type Icon } from './icons';
+import { ArrowCounterClockwise, CaretDown, CaretRight, Tag, TextAa, Trash as TrashIcon, type Icon } from './icons';
 import { HoverLabel } from './HoverLabel';
 import { ColorSwatch } from './ColorSwatch';
 import {
@@ -23,14 +24,17 @@ import type { ALIGNMENT_VALUES } from './editorExtensions';
 import type { PopoverPos } from './usePopoverPosition';
 import { setCellFill } from './editorTables';
 import { NOTE_FONTS, noteFontStack, useTheme, type NoteFont } from './theme';
-import { BUNDLED_FONT_NAMES, inlineCustomFontStack, parseInlineFontFamily, type NoteFontOverride } from './noteFont';
+import { TextSizeControl } from './TextSizeControl';
+import type { EditorProps } from './editorTypes';
+import { BUNDLED_FONT_NAMES, DEFAULT_HEADING_PX, HEADING_LEVELS, type HeadingLevel, inlineCustomFontStack, parseInlineFontFamily, type NoteFontOverride } from './noteFont';
 import { FontNameList, NoteFontPicker } from './FontNamePicker';
 import { BackRow } from './ui/BackRow';
 import { isImeComposing } from './imeComposing';
-import { SETTINGS_TRACK, TextField, settingsSegClass } from './ui';
+import { PickerModal, SettingsSegmented, SETTINGS_TRACK, TextField, settingsSegClass } from './ui';
 import { SETTINGS_SELECT } from './settingsUI';
 import { suppressSoftKeyboard } from './softKeyboard';
 import {
+  ToolbarPanel,
   TB_BTN_ACTIVE,
   TB_BTN_PLAIN,
   TB_BTN_REST,
@@ -49,32 +53,6 @@ import {
 
 type Alignment = (typeof ALIGNMENT_VALUES)[number];
 
-function ToolbarPanel({ popoverRef, pos, className, children, ...aria }: {
-  popoverRef: RefObject<HTMLDivElement | null>;
-  pos: PopoverPos | null;
-  className: string;
-  children: ReactNode;
-  role?: string;
-  'aria-label'?: string;
-}) {
-  return createPortal(
-    <div
-      ref={popoverRef}
-      {...aria}
-      className={`fixed z-50 ${className}`}
-      style={{
-        top: pos?.top ?? 0,
-        left: pos?.left ?? 0,
-        ...(pos?.maxHeight !== undefined ? { maxHeight: pos.maxHeight } : {}),
-        visibility: pos ? 'visible' : 'hidden',
-      }}
-    >
-      {children}
-    </div>,
-    document.body,
-  );
-}
-
 /**
  * Keep the editor focused and its selection intact while a popover button is
  * pressed, arm `suppressSoftKeyboard` on touch/pen taps, and run the action on
@@ -92,48 +70,66 @@ function keepEditorPointerDown(editor: TipTapEditor) {
   };
 }
 
-export function HeadingPanel({ popoverRef, pos, onClose, editor, activeHeading }: {
+export function HeadingPanel({ popoverRef, pos, onClose, editor, activeHeading, headingSizes, onSetHeadingSize }: Pick<EditorProps, 'headingSizes' | 'onSetHeadingSize'> & {
   popoverRef: RefObject<HTMLDivElement | null>;
   pos: PopoverPos | null;
   onClose: () => void;
   editor: TipTapEditor;
-  activeHeading: number;
+  activeHeading: 0 | HeadingLevel;
 }) {
   const { t } = useTranslation('editor');
   const onPointerDown = keepEditorPointerDown(editor);
+  const [sizing, setSizing] = useState(false);
+  const canSize = activeHeading !== 0 && !!onSetHeadingSize;
+  const sizeLabel = t('heading.size', { level: activeHeading });
+  if (sizing && canSize) {
+    return (
+      <ToolbarPanel popoverRef={popoverRef} pos={pos} className="bg-surface-1 border border-divider rounded-lg shadow-lg py-1 w-64 overflow-y-auto overscroll-contain">
+        <BackRow title={t('heading.sizeScope', { level: activeHeading })} onBack={() => setSizing(false)} />
+        <div className="px-2 pb-2">
+          <TextSizeControl
+            key={activeHeading}
+            label={sizeLabel}
+            px={headingSizes?.[activeHeading] ?? DEFAULT_HEADING_PX[activeHeading]}
+            min={FONT_SIZE_MIN}
+            max={FONT_SIZE_MAX}
+            apply={(px) => onSetHeadingSize(activeHeading, px)}
+            reset={() => onSetHeadingSize(activeHeading, null)}
+          />
+        </div>
+      </ToolbarPanel>
+    );
+  }
+  const row = (item: 0 | HeadingLevel | 'size', label: string) => (
+    <button
+      key={item}
+      type="button"
+      onMouseDown={keepEditorFocus}
+      onPointerDown={onPointerDown}
+      onClick={() => {
+        if (item === 'size') return setSizing(true);
+        if (item === 0) toolbarChain(editor).setParagraph().run();
+        else smartToggleHeading(editor, item);
+        onClose();
+      }}
+      className={`flex w-full items-center justify-between gap-3 text-start px-3 py-1.5 text-body [@media(hover:hover)]:hover:bg-pn/5 active:bg-pn/5 transition ${
+        activeHeading === item ? 'text-accent' : 'text-pn-soft'
+      }`}
+    >
+      {label}
+      {item === 'size' && <CaretRight aria-hidden="true" className="shrink-0 text-pn-muted rtl:rotate-180" />}
+    </button>
+  );
   return (
-    <ToolbarPanel popoverRef={popoverRef} pos={pos} className="bg-surface-1 border border-divider rounded-lg shadow-lg py-1 w-40 overflow-y-auto overscroll-contain">
-      <button
-        type="button"
-        onMouseDown={keepEditorFocus}
-        onPointerDown={onPointerDown}
-        onClick={() => {
-          toolbarChain(editor).setParagraph().run();
-          onClose();
-        }}
-        className={`w-full text-start px-3 py-1.5 text-body [@media(hover:hover)]:hover:bg-pn/5 active:bg-pn/5 transition ${
-          activeHeading === 0 ? 'text-accent' : 'text-pn-soft'
-        }`}
-      >
-        {t('heading.normalText')}
-      </button>
-      {([1, 2, 3, 4, 5, 6] as const).map((level) => (
-        <button
-          key={level}
-          type="button"
-          onMouseDown={keepEditorFocus}
-          onPointerDown={onPointerDown}
-          onClick={() => {
-            smartToggleHeading(editor, level);
-            onClose();
-          }}
-          className={`w-full text-start px-3 py-1.5 text-body [@media(hover:hover)]:hover:bg-pn/5 active:bg-pn/5 transition ${
-            activeHeading === level ? 'text-accent' : 'text-pn-soft'
-          }`}
-        >
-          {t('heading.level', { level })}
-        </button>
-      ))}
+    <ToolbarPanel popoverRef={popoverRef} pos={pos} className="bg-surface-1 border border-divider rounded-lg shadow-lg py-1 w-max min-w-40 max-w-[calc(100vw-2rem)] overflow-y-auto overscroll-contain">
+      {row(0, t('heading.normalText'))}
+      {HEADING_LEVELS.map((level) => row(level, t('heading.level', { level })))}
+      {canSize && (
+        <>
+          <div className="mx-3 my-1 h-px bg-divider" />
+          {row('size', sizeLabel)}
+        </>
+      )}
     </ToolbarPanel>
   );
 }
@@ -183,7 +179,34 @@ export function TextColorPanel({ popoverRef, pos, onClose, editor, currentColor,
   );
 }
 
-export function CalloutPanel({ popoverRef, pos, onClose, editor, isActive }: {
+const BADGE_TAB = 'privacynotes.editor.badgeTab';
+
+export function SlashBadgePicker({ editor, insertBadge, onIcon, onClose }: {
+  editor: TipTapEditor;
+  insertBadge: InsertBadge;
+  onIcon: (insertBadge: InsertBadge) => void;
+  onClose: () => void;
+}) {
+  const { t } = useTranslation('editor');
+  const grid = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // Let the dialog capture its opener before moving focus to the first preset.
+    queueMicrotask(() => grid.current?.querySelector('button')?.focus({ preventScroll: true }));
+  }, []);
+  return (
+    <PickerModal title={t('badge.tab')} icon={<Tag />} onClose={onClose} maxWidth="max-w-xs"
+      footer={<div className="w-full" onMouseDown={keepEditorFocus}>
+        <CustomIconButton onPointerDown={keepEditorPointerDown(editor)} onClose={onClose} onIcon={() => onIcon(insertBadge)} />
+      </div>}>
+      <div ref={grid}>
+        <BadgePicker onPick={type => { insertBadge(type); onClose(); }} />
+      </div>
+    </PickerModal>
+  );
+}
+
+export function CalloutPanel({ popoverRef, pos, onClose, editor, isActive, onIcon }: {
+  onIcon: (insertBadge: InsertBadge | null) => void;
   popoverRef: RefObject<HTMLDivElement | null>;
   pos: PopoverPos | null;
   onClose: () => void;
@@ -192,20 +215,34 @@ export function CalloutPanel({ popoverRef, pos, onClose, editor, isActive }: {
 }) {
   const { t } = useTranslation('editor');
   const onPointerDown = keepEditorPointerDown(editor);
+  const [badges, setBadges] = useState(() => readJson<boolean>(BADGE_TAB, false) === true);
+  const insertBadge = badges ? prepareBadgeInsert(editor) : null;
   return (
-    <ToolbarPanel popoverRef={popoverRef} pos={pos} className="bg-surface-1 border border-divider rounded-lg shadow-lg p-2 w-[240px] max-h-[calc(100dvh-16px)] overflow-y-auto overscroll-contain" role="menu" aria-label={t('callout.pickerLabel')}>
-      <CalloutGrid
-        types={CALLOUT_PICKER_TYPES}
-        onPointerDown={onPointerDown}
-        onPick={(type) => {
-          onClose();
-          applyToolbarCallout(editor, type);
-        }}
-      />
+    <ToolbarPanel popoverRef={popoverRef} pos={pos} className="bg-surface-1 border border-divider rounded-lg shadow-lg p-2 w-[240px] max-h-[calc(100dvh-16px)] overflow-y-auto overscroll-contain" role="menu" aria-label={t('toolbar.callout')}>
+      <div className="sticky -top-2 z-10 flex flex-col gap-1 bg-surface-1 pb-1" onMouseDown={keepEditorFocus}>
+        <SettingsSegmented fill label={t('toolbar.callout')} value={badges ? 'badge' : 'callout'}
+          options={[{ value: 'callout', label: t('callout.tab') }, { value: 'badge', label: t('badge.tab') }]}
+          onChange={(mode) => {
+            setBadges(mode === 'badge');
+            writeJson(BADGE_TAB, mode === 'badge');
+            if (popoverRef.current) popoverRef.current.scrollTop = 0;
+          }} />
+      </div>
+      {badges && !insertBadge && <p className="p-2 text-small text-pn-muted">{t('badge.select')}</p>}
+      {insertBadge && (
+        <BadgePicker onPointerDown={onPointerDown} onPick={(type) => { onClose(); insertBadge(type); }} />
+      )}
+      {!badges && <CalloutGrid types={CALLOUT_PICKER_TYPES} onPointerDown={onPointerDown}
+        onPick={(type) => { onClose(); applyToolbarCallout(editor, type); }} />}
+      {(!badges || insertBadge) && (
+        <div className="mt-1" onMouseDown={keepEditorFocus}>
+          <CustomIconButton onPointerDown={onPointerDown} onClose={onClose} onIcon={() => onIcon(insertBadge)} />
+        </div>
+      )}
       {/* When the cursor is inside a callout, offer an explicit way to remove
           it - the picker is where users look to change or undo a callout, and
           this covers touch platforms with no Backspace-at-start gesture. */}
-      {isActive('callout') && (
+      {!badges && isActive('callout') && (
         <div className="mt-1.5 pt-1.5 border-t border-divider">
           <button
             type="button"

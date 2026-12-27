@@ -23,22 +23,19 @@
   }
 
   /* A note color sits on the item's icon at both strengths (an accent puts it
-     there and nowhere else, a background also tints the row): the boxed icon
-     takes the tint and the ink, and an icon drawn from a picture (a favicon,
-     a contact photo) keeps its own tile and takes a ring in the ink.
-     noteLookStyle sets the two variables. */
-  [data-color-style] [data-slot='icon'] > :not(:has(img)) {
-    background-color: var(--pn-accent-tint);
-    color: var(--pn-accent-ink);
-  }
-  [data-color-style] [data-slot='icon'] > :has(img) {
-    box-shadow: 0 0 0 1.5px var(--pn-accent-ink);
-  }
+     there and nowhere else, a background also tints the row): vector glyphs
+     take the ink directly with no box behind them, and a picture icon (a
+     favicon, contact photo, or custom image) takes a ring in the ink under
+     Accent. */
   [data-color-style] .pn-card-glyph {
     color: var(--pn-accent-ink);
   }
+  [data-color-style='accent'] [data-slot='icon'] > .pn-card-glyph > :has(img),
+  [data-color-style='accent'] [data-slot='icon'] > img {
+    box-shadow: 0 0 0 1.5px var(--pn-accent-ink);
+  }
 
-  /* Find hits in the Markdown source view (MarkdownSourceEditor.tsx), painted
+  /* Find hits in the Markdown source view (sourceSurface/TextareaSurface.tsx), painted
      under the transparent textarea, whose own text stays on top. So the
      active hit is a lighter amber than the rich editor's, which can switch
      the ink to dark and this one cannot. */
@@ -57,6 +54,12 @@
     background: rgb(245 158 11 / 0.55);
   }
 
+  /* Match the textarea's dir=auto line by line, including numbered rows.
+     Keep the line-number gutter on the interface side. */
+  .pn-source-marks,
+  .pn-source-lines > div {
+    unicode-bidi: plaintext;
+  }
   /* Line numbers in the Markdown view (lineNumbers.ts): one row per line in
      the marks copy, its number in the gutter the field keeps free at its
      start, level with the row's first wrap. The selection's lines take the
@@ -130,6 +133,10 @@
     /* Temporary Android read-only selection host (#901): keep any caret hidden. */
     &[data-pn-ro-select='1'] {
       caret-color: transparent;
+    }
+    /* Armed Format painter cursor; inherits onto prose without a universal selector. */
+    &.pn-format-painter {
+      cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20'%3E%3Cpath d='M3 3h11v4H3zM14 5h2v4l-6 2v6' fill='%23fff' stroke='%23fff' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M3 3h11v4H3z' fill='%23fff' stroke='%23000' stroke-width='1.5' stroke-linejoin='round'/%3E%3Cpath d='M14 5h2v4l-6 2v6' fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") 3 5, copy;
     }
     /* Uniform breathing room between the sticky toolbar and the first
        block, whatever its type. Block top-margins are zeroed on the
@@ -210,12 +217,8 @@
        (clicks work, cursor isn't blocked). The plugin only sets it once the
        icon has downloaded, which is what keeps this tile from rendering as
        an empty white box on a domain that has no icon. */
-    /* Bare icon, no tile: it used to sit on a light chip (the vault rows'
-       treatment) so dark logos stay visible on dark themes, but inline in
-       prose the chip read as a button glued to the link text - the export
-       renders the bare icon and looks better for it (removed 2026-08-19).
-       The cost, accepted: a dark mark (GitHub, X) is fainter on a dark
-       page. Sized to match the export's 14px icon. */
+    /* Match the export's bare 14px icon even though dark logos have
+       less contrast on dark pages. */
     /* The icon and the link's first character stay on one line together.
        The icon below is its own box, and CSS offers a line break right
        after a box like that. A pasted URL is one long word, so a column
@@ -249,16 +252,20 @@
         var(--pn-tagrow-h, 0px) + var(--pn-editor-toolbar-h, 0px) + var(--pn-notice-h, 0px) + 12px
       );
     }
-    /* Outline reserve. The corner pills are floated as a top-right spacer
-       (width x height) so the first line wraps beside them. The open outline
-       panel reserves only that top row and overlays the note below it. The
-       visible pills and panel sit in their own sticky slot over this float
-       (useEditorPanels.ts sets the two vars from their measured footprint).
-       Callout boxes need display:flow-root to respect this float - see the
-       callout block below. */
+    /* Keep focusable body controls clear of the sticky tag row, toolbar, notice
+       row, and corner pills (SLOT_PILL_HEIGHT = 36px + 12px breathing room). */
+    & :is(button, a[href], input, select, textarea, summary, [tabindex]) {
+      scroll-margin-top: calc(
+        var(--pn-tagrow-h, 0px) + var(--pn-editor-toolbar-h, 0px) + var(--pn-notice-h, 0px) + 48px
+      );
+    }
+    /* Outline reserve. The corner pills are floated as a trailing-edge spacer
+       (width x height) so the first line wraps beside them in both LTR and RTL.
+       The open outline panel reserves only that top row and overlays the note
+       below it. Callout boxes need display:flow-root to respect this float. */
     &::before {
       content: '';
-      float: right;
+      float: inline-end;
       width: var(--pn-outline-fw, 0px);
       height: var(--pn-outline-fh, 0px);
       transition:
@@ -345,14 +352,7 @@
     & .tableWrapper {
       position: relative;
     }
-    & table.pn-table td {
-      border: 1px solid rgb(var(--pn-divider));
-      padding: 0.4em 0.6em;
-      vertical-align: top;
-      min-width: 80px;
-      position: relative;
-    }
-    & table.pn-table th {
+    & table.pn-table :is(td, th) {
       border: 1px solid rgb(var(--pn-divider));
       padding: 0.4em 0.6em;
       vertical-align: top;
@@ -426,29 +426,17 @@
     }
 
     /* Selected cell highlight */
-    & table.pn-table td.selectedCell {
+    & table.pn-table :is(td, th).selectedCell {
       background: rgb(var(--pn-accent) / 0.1);
     }
-    & table.pn-table th.selectedCell {
-      background: rgb(var(--pn-accent) / 0.1);
-    }
-    :root.dark & table.pn-table td.selectedCell {
-      background: rgb(var(--pn-accent) / 0.15);
-    }
-  
-    :root.dark & table.pn-table th.selectedCell {
+    :root.dark & table.pn-table :is(td, th).selectedCell {
       background: rgb(var(--pn-accent) / 0.15);
     }
     /* Cell content reset - remove prose margins inside cells and inherit the
        table's compact size and line height (beating prose-p utilities). Header
        cells were inheriting the prose <th> padding-bottom on top of their own,
        which read as the header row floating away from the body. */
-    & table.pn-table td > :is(p, pn-p) {
-      margin: 0;
-      font-size: inherit;
-      line-height: inherit;
-    }
-    & table.pn-table th > :is(p, pn-p) {
+    & table.pn-table :is(td, th) > :is(p, pn-p) {
       margin: 0;
       font-size: inherit;
       line-height: inherit;

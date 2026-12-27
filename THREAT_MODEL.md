@@ -1,6 +1,6 @@
 # Threat Model
 
-Last updated: 2026-12-11 (v0.989.3)
+Last updated: 2026-12-15 (v1.0.0)
 
 For reviewers: who PrivacyNotes trusts for what, which cryptography protects what, and every weakness we know of, one line each. The client code is the evidence, starting at [`crypto/crypto.ts`](crypto/crypto.ts). [SECURITY.md](SECURITY.md) says what each protection does for you; [VERIFY.md](VERIFY.md) says how to check it.
 
@@ -73,6 +73,7 @@ One line per weakness; parties above list what each sees.
 - **Inbox injection.** The inbox public key is in every pairing code and rows name no sender, so the operator or a database writer can add notes, clips and logins the apps take as the owner's, reading nothing.
 - **The session credential is derived from the phrase:** it reads, overwrites and deletes ciphertext, and no sign-out or device removal ends it.
 - **Sessions outlive sign-outs** that never reach the server; on a device not marked as trusted a sign-out ends only that tab's session on the server; a session with no device bound keeps working while it refreshes.
+- **Web clipper session.** The web clipper download accepts a signed session token until it expires. The configured lifetime is one hour. It does not recheck sign-out, account suspension, device removal, or whether two-factor sign-in is complete.
 - **Replayable signatures.** While older apps are supported, their unstamped signatures verify for the life of the account, so one captured plus a live session repeats that operation (custody changes included); stamped ones replay for two minutes.
 - **The web app code is fetched on every visit**, with no Subresource Integrity yet: a compromised server or CDN could serve code that takes the phrase.
 - **Builds are not reproducible**: nothing yet ties a binary or the served web app to the source byte for byte.
@@ -144,7 +145,7 @@ Notes are sealed on the device; disk encryption and a screen lock stay the real 
 - **Credential Exchange between apps (iOS 26):** before iOS 26.4 PRF secrets are left out; the other app's handling is its own.
 - **Credential Exchange between apps (Android):** logins in a protected section go out after the autofill unlock alone; the system library reads an incoming document whole before PrivacyNotes checks its size; the other app's handling is its own.
 - **Process memory:** the lock reload drops but does not zero the phrase and keys; offline browsers, phrase-at-rest devices and imports skip it; the open note id, Zen mode, scroll and lock-safe reminder times survive it.
-- **Sign-out leftovers:** a forced sign-out keeps unsent rows sealed; every sign-out keeps backup setup, file list and log, the last account id and sign-in times.
+- **Sign-out leftovers.** Forced sign-out keeps unsent rows sealed. Every sign-out keeps the backup setup, file list and log, last account ID and sign-in times. Signing out voluntarily on a trusted device keeps the remembered Markdown folder. Desktop folder access can last until the app exits. On upgrade, the desktop app retires older folder grants and keeps individual file picks. A failed removal can leave a saved grant on disk.
 - **Devices not marked as trusted** (OAuth always trusts): memory stays off disk only without swap or hibernation; the sealed database stays until the next browser start with no session (kept without Web Locks), day-ledger days after; the server keeps a closed tab's session until its timeout.
 
 **The phrase itself is wrapped.** Without the app lock, by a device key that never prompts, so code running as the user opens it: hardware-bound with a Secure Enclave, Android Keystore or a Windows TPM; login-bound with DPAPI or a Linux keyring (a disk backup plus the login password opens it, as does an empty or synced keyring password); otherwise a browser key in the profile. A legacy plaintext phrase stays until a wrap succeeds, with a Settings warning.
@@ -177,10 +178,15 @@ With the app lock armed, the sign-in session is stored sealed, and a device remo
 - **Its key sits behind a 10-try wipe counter**, which full live-device compromise is not bound by: the PIN hash is in app storage and root can roll the counter back.
 - **Saves wait in a sealed local outbox until the app next opens;** after a wipe, a pending passkey lands as a separate login.
 - **iOS suggestions:** domains, usernames and passkey ids are indexed in Apple's local `ASCredentialIdentityStore`, and list even for protected-section logins.
-- **iOS App Group:** the share extension can read the copy's metadata (public key, login count, update time, PIN kind, flags) and delete or replace its files, including an older PIN wrap, but not decrypt.
+- **iOS App Group:** the share and widget extensions can read the copy's metadata (public key, login count, update time, PIN kind, flags) and delete or replace its files, including an older PIN wrap, but not decrypt.
 - **The Android passkey index** shows the domain count, keeps deleted tags until rebuilt, and its unauthenticated key lets on-device code test domains.
 - **2FA codes go to the clipboard:** on iOS kept on this device only and expired after 90 seconds; on Android marked sensitive on 13 and later, and cleared after 90 seconds only while the process runs.
 - **Android 8.0 and 8.1** treat a verified browser's plain-HTTP page as HTTPS.
+
+### Mobile home screen widgets
+
+- **Action widgets and Blind Drop** read no notes; Blind Drop queues plaintext in OS-protected local app storage until the next unlocked drain (the same local-queue residual as Share into the app).
+- **Opt-in content widgets** (off by default, cleared when App Lock turns on or on sign-out, excluding Vault, PIN-protected items and protected sections) store a plain JSON snapshot in OS-protected app storage while App Lock is off; Android credential-encrypted storage stays unlocked after first device unlock, and the phone launcher or iOS Home Screen can briefly cache rendered widget images after lock or sign-out.
 
 ### Browser extension
 
@@ -190,7 +196,7 @@ With the app lock armed, the sign-in session is stored sealed, and a device remo
 - **The pairing code is enough:** whoever pastes it first in 10 minutes connects and reads the copy; Remove does not undo what was read, and its sent passkeys and edits still wait for an app.
 - **Removing a browser:** with an app from before fresh key halves, its key plus server halves gives the new key; a too-old browser keeps the old key; a writer of a remaining browser's inbox rows can plant a half and learn the new key.
 - **A filled login belongs to the page:** its scripts, injected ones too, read it; Autofill on page load (off by default) hands it over on page open.
-- **The in-field menu** can be disturbed by a compromised renderer, a page rewriting a field inside a trusted event, or an overlay race; it shows sites that the extension is installed; Off removes it.
+- **The in-field menu** can be disturbed by a compromised renderer, a page rewriting a field inside a trusted event, or an overlay race. Turning it off removes the menu. Sites may still detect the installed extension through its public interface files.
 - **Identity fills** fill every field the page marks, faint or tiny ones too.
 - **Passkey probing:** pages see that the extension offers passkeys; a focused page gets one answer a minute per site on holding a named passkey, no click needed (a yes prompts); an unlocked extension counts as user verification.
 - **Script address leak:** an error stack shows the extension's address; in Firefox it is a per-install id, the same on every site.

@@ -4,6 +4,7 @@
  * once per render; the widgets never reach into NotesView.
  */
 import { createContext, useContext, type MouseEvent, type ReactNode } from 'react';
+import type { TrackerEdits } from '../checkIn';
 import type { LocalNote } from '../db';
 import type { LinkIndex } from '../connectionsIndex';
 import type { FolderDef } from '../folders';
@@ -11,10 +12,18 @@ import type { ItemStyles } from '../itemStyles';
 import type { ListPrefs } from '../listPrefs';
 import type { DayIndex } from '../notesViewUtils';
 import type { FileItem } from '../FilesList';
-import type { TaskItem } from '../tasks';
+import { relocateTask, type TaskItem } from '../tasks';
+import type { TaskToggle } from '../tasks/noteWrites';
 import type { TrackerSetupTab } from '../TrackerConfig';
 import type { FactorDef, JournalTrackerData, MedicationTemplate, TrackerSettings } from '../trackerTypes';
 import type { VaultFilter, View } from '../views';
+
+export function homeTaskTarget(task: TaskToggle, note: LocalNote): TaskToggle {
+  if (task.standalone) return task;
+  // The batch can commit after an editor flush but before Home rerenders.
+  const fresh = relocateTask(task, task.batchBody === undefined ? note : { ...note, body: task.batchBody });
+  return fresh ? { ...fresh, inserted: task.inserted } : task;
+}
 
 export type QuickCaptureMode = 'journal' | 'task' | 'note';
 
@@ -38,7 +47,9 @@ export interface DashboardEnv {
   fileItemsOf: (notes: LocalNote[]) => FileItem[];
   /** The task lines in these items, and a birthday's date in a year:
    *  handed in for the same reason. */
-  tasksOf: (notes: LocalNote[]) => TaskItem[];
+  openTasks: TaskItem[];
+  taskOwners: LocalNote[];
+  taskPort?: import('../notesView/useStandalone').TaskPort;
   birthdayIn: (year: number, month: number, day: number) => string | null;
   listPrefs: ListPrefs;
   selectedId: string | null;
@@ -62,7 +73,7 @@ export interface DashboardEnv {
   calendarCard: ReactNode;
   checkInCard: ReactNode;
   medicationCard: ReactNode;
-  toggleTask: (task: TaskItem, checked: boolean) => void | Promise<void>;
+  toggleTask: (task: TaskToggle, checked: boolean) => void | Promise<void>;
   openTaskSource: (task: TaskItem) => void;
   /** Append a quick task to Quick Tasks without leaving Home. */
   addQuickTask: (text: string) => Promise<boolean>;
@@ -71,7 +82,7 @@ export interface DashboardEnv {
   /** Encrypt and save a recorded audio clip into today's journal or a new voice note. */
   quickVoiceCapture: (file: File, mode: QuickCaptureMode) => Promise<{ id: string; title: string } | null>;
   /** Merge a tracker patch into `day`'s journal entry (for Counter on Home). */
-  saveCheckIn: (day: string, patch: JournalTrackerData) => Promise<void>;
+  saveCheckIn: (day: string, patch: JournalTrackerData, target?: TrackerEdits) => Promise<void>;
   /** Open or start a journal entry for `day`. */
   openJournalDay: (day: string) => void;
   /** Open Settings > Trackers at a tab. */
@@ -85,6 +96,7 @@ export interface DashboardEnv {
   openTag: (tag: string) => void;
   openFolder: (id: string) => void;
   openStats: () => void;
+  openRewind: () => void;
   openGraph: (lens: 'graph' | 'places') => void;
   openStorage: () => void;
   refreshStorage: () => Promise<void>;
@@ -103,7 +115,10 @@ export interface DashboardEnv {
   trackerSettings: TrackerSettings;
   medications: MedicationTemplate[];
   factors: FactorDef[];
+  /** Whether trackers are visible in the current private space view. */
+  trackersVisible: boolean;
   notesCreated: number;
+  writingDays: readonly string[] | undefined;
   firstSeenAt: string | null;
   isPro: boolean;
   /** Pro or the demo. */

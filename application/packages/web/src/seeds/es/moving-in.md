@@ -7,7 +7,7 @@ title: La mudanza
 
 Puedes traer cuatro tipos de cosas: notas, entradas de diario, marcadores y contraseñas.
 
-Todas empiezan en el mismo sitio: **Ajustes > Transferencia**.
+Abre **Ajustes > Copia de seguridad y almacenamiento** y elige **Importar desde otra app**.
 
 ## Qué puedes traer
 
@@ -16,7 +16,7 @@ Todas empiezan en el mismo sitio: **Ajustes > Transferencia**.
 | Notas de otra aplicación | Notas | Etiquetas, carpetas, enlaces entre notas, adjuntos |
 | Una exportación de Apple Journal | Entradas de diario | Fotos, vídeos, notas de voz, lugares |
 | Marcadores del navegador | Marcadores | Títulos e iconos de los sitios |
-| Una exportación de contraseñas | Elementos de la bóveda | Cuentas, tarjetas, claves, códigos 2FA |
+| Una exportación de contraseñas | Elementos de la bóveda | Inicios de sesión, tarjetas, claves, códigos 2FA |
 
 ## Notas
 
@@ -41,7 +41,7 @@ Una entrada de diario guarda algo más que texto. Encima del área de escritura 
 ## Marcadores
 
 - [ ] Exporta los marcadores de tu navegador como archivo `.html`
-- [ ] Importa ese archivo: **Ajustes > Transferencia > Importar > Marcadores del navegador**
+- [ ] Importa ese archivo: **Ajustes > Copia de seguridad y almacenamiento > Importar desde otra app > Marcadores del navegador**
 
 También puedes pegar un enlace en una nota vacía. El título y el icono del sitio llegan solos: [privacynotes.app/es/help/import/browser-bookmarks](https://privacynotes.app/es/help/import/browser-bookmarks)
 
@@ -55,4 +55,4 @@ Cómo importar las contraseñas del navegador: [privacynotes.app/es/help/import/
 > [!warning] Una exportación de contraseñas es texto plano
 > Quien abra ese archivo lee todas las contraseñas que contiene. Impórtalo, comprueba la **Bóveda**, y luego borra el archivo y vacía la papelera.
 
-La bóveda guarda cuentas, tarjetas, claves SSH y códigos 2FA. Usa la misma cerradura que tus notas, que describe [[Cómo se protegen tus notas]].
+La bóveda guarda inicios de sesión, tarjetas, claves SSH y códigos 2FA. Usa la misma cerradura que tus notas, que describe [[Cómo se protegen tus notas]].

@@ -193,27 +193,18 @@ export function folderScope(
  * branch is open, so sibling subtrees sharing leaf names read apart.
  */
 export function folderPathLabels(folders: FolderDef[], rootId: string | null = null): Map<string, string> {
-  if (rootId) return branchPathLabels(folders, rootId);
-  const byId = new Map(folders.map((f) => [f.id, f]));
-  const labels = new Map<string, string>();
-  for (const f of folders) {
-    const names: string[] = [];
-    const seen = new Set<string>();
-    let current: FolderDef | undefined = f;
-    while (current && !seen.has(current.id)) {
-      seen.add(current.id);
-      names.unshift(current.name);
-      current = current.parentId ? byId.get(current.parentId) : undefined;
-    }
-    labels.set(f.id, names.length > 2 ? ['…', ...names.slice(-2)].join(' / ') : names.join(' / '));
-  }
-  return labels;
+  return pathLabels(folders, rootId || null);
 }
 
 export function branchPathLabels(folders: FolderDef[], rootId: string): Map<string, string> {
+  return pathLabels(folders, rootId);
+}
+
+function pathLabels(folders: FolderDef[], rootId: string | null): Map<string, string> {
   const byId = new Map(folders.map((f) => [f.id, f]));
   const labels = new Map<string, string>();
-  for (const id of subtreeIds(folders, rootId)) {
+  const ids = rootId === null ? byId.keys() : subtreeIds(folders, rootId);
+  for (const id of ids) {
     if (id === rootId) continue;
     const names: string[] = [];
     const seen = new Set<string>();
@@ -503,6 +494,34 @@ export function folderNamePath(folders: FolderDef[], id: string | null): string[
     .filter((name): name is string => !!name);
 }
 
+const searchPaths = new WeakMap<readonly FolderDef[], ReadonlyMap<string, string>>();
+
+/** Full paths shared by the list, saved searches, filter picker and Replace for one immutable tree. */
+export function folderSearchPaths(folders: readonly FolderDef[]): ReadonlyMap<string, string> {
+  const cached = searchPaths.get(folders);
+  if (cached) return cached;
+  const byId = new Map(folders.map((f) => [f.id, f]));
+  const paths = new Map<string, string>();
+  for (const folder of folders) {
+    if (paths.has(folder.id)) continue;
+    const chain: FolderDef[] = [];
+    const seen = new Set<string>();
+    let f: FolderDef | undefined = folder;
+    while (f && !paths.has(f.id) && !seen.has(f.id)) {
+      seen.add(f.id);
+      chain.push(f);
+      f = f.parentId ? byId.get(f.parentId) : undefined;
+    }
+    let path = f ? paths.get(f.id) ?? '' : '';
+    for (const item of chain.reverse()) {
+      path = path ? path + '/' + item.name : item.name;
+      paths.set(item.id, path);
+    }
+  }
+  searchPaths.set(folders, paths);
+  return paths;
+}
+
 /**
  * Merge an imported folder subtree into `existing`, reusing any folder whose
  * name path already exists among `rootParent`'s children, where the source's
@@ -514,9 +533,12 @@ export function reconcileImportedFolders(
   imported: FolderDef[],
   originalIds?: ReadonlyMap<string, string>,
   rootParent: string | null = null,
+  rootSpace?: (id: string, source: 'saved' | 'current') => string,
 ): { folders: FolderDef[]; idMap: Map<string, string>; created: string[] } {
   let folders = [...existing];
   const live = new Set(existing.map((f) => f.id));
+  // New roots receive their stored space only after the notes commit.
+  const createdSpaces = new Map<string, string>();
   const idMap = new Map<string, string>();
   const created: string[] = [];
   // `imported` lists parents before children (importers build ancestors first),
@@ -531,8 +553,10 @@ export function reconcileImportedFolders(
       continue;
     }
     const parentId = inc.parentId ? idMap.get(inc.parentId) ?? rootParent : rootParent;
+    const space = !parentId && rootSpace ? rootSpace(inc.id, 'saved') : undefined;
     const match = folders.find(
       (f) => f.parentId === parentId && f.name === inc.name
+        && (space === undefined || (createdSpaces.get(f.id) ?? rootSpace?.(f.id, 'current')) === space)
     );
     if (match) {
       idMap.set(inc.id, match.id);
@@ -543,6 +567,7 @@ export function reconcileImportedFolders(
       folders = res.folders;
       idMap.set(inc.id, res.created.id);
       created.push(res.created.id);
+      if (space !== undefined) createdSpaces.set(res.created.id, space);
     } else if (parentId) {
       // Unusable name: keep notes on the nearest real folder.
       idMap.set(inc.id, parentId);

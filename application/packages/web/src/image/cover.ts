@@ -11,7 +11,7 @@ import { allowedImageSource } from '../markdownFolder/assetSource';
 import { COVER_Y_DEFAULT, clampCoverY } from '../noteCover';
 import { writtenRanges } from '../changedRanges';
 import { IMAGE_URI_PREFIX } from './store';
-import { plaintextViews, storePicture } from './upload';
+import { pictureSession, plaintextViews, storePicture } from './upload';
 
 /** The cover of a document: its first node, when that is a picture marked as one. */
 export function coverInDoc(doc: PMNode): { src: string; y: number } | null {
@@ -63,12 +63,12 @@ export function makePictureCover(view: EditorView, pos: number): boolean {
   const { doc } = view.state;
   const node = pos >= 0 ? doc.nodeAt(pos) : null;
   if (!node || node.type.name !== 'image' || doc.resolve(pos).depth !== 0) return false;
-  const attrs = { ...node.attrs, width: 100, cover: COVER_Y_DEFAULT };
+  const attrs = { ...node.attrs, width: null, cover: COVER_Y_DEFAULT };
   const tr = view.state.tr;
   if (pos === 0) {
     tr.setNodeMarkup(0, undefined, attrs);
   } else {
-    if (coverInDoc(doc)) tr.setNodeMarkup(0, undefined, { ...doc.firstChild!.attrs, cover: null });
+    if (coverInDoc(doc)) tr.setNodeMarkup(0, undefined, { ...doc.firstChild!.attrs, width: null, cover: null });
     // In before out, so the note is never empty in between.
     tr.insert(0, node.type.create(attrs));
     const from = tr.mapping.map(pos);
@@ -92,7 +92,7 @@ export function repositionCover(view: EditorView, y: number): boolean {
 export function uncover(view: EditorView): boolean {
   const { doc } = view.state;
   if (!view.editable || !coverInDoc(doc)) return false;
-  view.dispatch(view.state.tr.setNodeMarkup(0, undefined, { ...doc.firstChild!.attrs, cover: null }));
+  view.dispatch(view.state.tr.setNodeMarkup(0, undefined, { ...doc.firstChild!.attrs, width: null, cover: null }));
   return true;
 }
 
@@ -112,6 +112,7 @@ export function removeCover(view: EditorView): boolean {
  */
 export function pickCoverFile(view: EditorView): void {
   if (!view.editable || plaintextViews.has(view)) return;
+  const current = pictureSession(view);
   const input = document.createElement('input');
   input.type = 'file';
   input.accept = 'image/*';
@@ -122,9 +123,9 @@ export function pickCoverFile(view: EditorView): void {
   input.addEventListener('change', () => {
     const file = input.files?.[0];
     input.remove();
-    if (!file) return;
-    void storePicture(file, currentImageOptions()).then((stored) => {
-      if (stored) setCover(view, `${IMAGE_URI_PREFIX}${stored.uuid}`, stored.name);
+    if (!file || !current()) return;
+    void storePicture(file, currentImageOptions(), undefined, false, current).then((stored) => {
+      if (stored && current()) setCover(view, `${IMAGE_URI_PREFIX}${stored.uuid}`, stored.name);
     });
   });
   input.click();

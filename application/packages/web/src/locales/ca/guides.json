@@ -2,7 +2,7 @@
   "page": {
     "importTitle": "Importa a PrivacyNotes",
     "importSteps": [
-      "Obre PrivacyNotes i ves a Configuració > Transferència.",
+      "Obre PrivacyNotes i ves a Configuració > Còpia de seguretat i emmagatzematge > Importa d'una altra app.",
       "Tria **{{app}}** com a origen.",
       "Arrossega-hi el fitxer que acabes d'exportar, o fes clic per cercar-lo.",
       "Mira què anuncia la previsualització i després inicia la importació."
@@ -35,6 +35,306 @@
           "p": [
             "Cada inici de sessió es converteix en un [inici de sessió de la Caixa forta](/ca/help/vault) amb la seva clau 2FA, així que [els teus codis continuen funcionant](/ca/help/vault-totp), i els seus llocs web addicionals i camps personalitzats hi arriben. Una targeta es converteix en una targeta, una identitat en una identitat, i un router sense fil en una xarxa Wi-Fi. Una nota segura, o qualsevol altre element com un passaport, es converteix en una nota. Les etiquetes es mantenen com a etiquetes, també les niades, els preferits arriben fixats i els elements arxivats van a l'arxiu. Els fitxers adjunts es queden enrere: desa'ls des de 1Password i adjunta'ls aquí.",
             "L'exportació conté les teves contrasenyes en text clar. Importa-la, comprova que tot hagi arribat i després suprimeix el fitxer."
+          ]
+        }
+      ]
+    },
+    "aliasvault": {
+      "app": "AliasVault",
+      "title": "Exporta les teves contrasenyes d'AliasVault",
+      "metaTitle": "Com exportar les contrasenyes d'AliasVault - PrivacyNotes",
+      "lead": "Exporta un fitxer .avux sense xifrar des de l'app web d'AliasVault per importar les teves contrasenyes, notes, carpetes i adjunts a PrivacyNotes.",
+      "sections": [
+        {
+          "h": "Desa un sol fitxer des de l'app web",
+          "steps": [
+            "Desbloqueja AliasVault en un ordinador de confiança.",
+            "Obre el menú del compte a dalt a la dreta i tria **Import / Export**.",
+            "A l'apartat **Export Vault**, tria **Export unencrypted vault (.avux)**.",
+            "Llegeix l'avís, tria **Confirm**, introdueix la contrasenya mestra d'AliasVault i confirma l'exportació. No modifiquis el fitxer que has baixat."
+          ],
+          "img": {
+            "src": "/help/img/aliasvault-export.webp",
+            "alt": "Les opcions d'exportació d'AliasVault, amb Export unencrypted vault (.avux) al mig i Export to CSV a sota.",
+            "width": 1576,
+            "height": 501
+          },
+          "p": [
+            "Qualsevol persona que tingui el fitxer pot llegir les teves contrasenyes. Desa'l en un lloc privat. Si tens una còpia de seguretat xifrada en format .avex, obre-la a AliasVault i exporta'n una còpia nova en format .avux."
+          ]
+        },
+        {
+          "h": "Si ja tens un fitxer CSV",
+          "p": [
+            "A PrivacyNotes, tria AliasVault encara que importis un fitxer .csv. Cada inici de sessió conserva la contrasenya actual, els llocs web, les notes i la primera clau 2FA. També s'importen les targetes i les notes.",
+            "Fes servir el format .avux per importar les identitats, les xarxes Wi-Fi, les claus d'accés, els fitxers, les etiquetes i els camps personalitzats. El CSV tampoc no inclou les exclusions de l'emplenament automàtic."
+          ]
+        },
+        {
+          "h": "Revisa els elements abans de fer el canvi",
+          "p": [
+            "Obre un inici de sessió a la [Caixa forta](/ca/help/vault). Si tenia tant un nom d'usuari com un àlies de correu, busca l'adreça als camps addicionals. AliasVault continua gestionant el reenviament del correu. Només es transfereixen els valors actuals, així que conserva AliasVault si necessites l'historial de contrasenyes.",
+            "Comprova a la previsualització si s'han omès claus d'accés o fitxers. Prova d'iniciar la sessió i compara els codis 2FA. Les claus addicionals es conserven en camps ocults. Les notes segures apareixen a Notes o, si tenen camps addicionals, com a elements personalitzats de la Caixa forta."
+          ]
+        }
+      ],
+      "importSteps": [
+        "A PrivacyNotes, obre **Configuració > Còpia de seguretat i emmagatzematge > Importa d'una altra app**.",
+        "Tria **AliasVault** i selecciona el fitxer .avux o .csv.",
+        "Revisa la previsualització i els avisos, si n'hi ha. Després inicia la importació.",
+        "Un cop hagis comprovat els elements, suprimeix el fitxer d'exportació sense xifrar. A la paperera, suprimeix-lo per sempre."
+      ]
+    },
+    "aegis": {
+      "app": "Aegis Authenticator",
+      "title": "Exporta els codis d'Aegis Authenticator",
+      "metaTitle": "Com exportar els codis d'Aegis Authenticator - PrivacyNotes",
+      "lead": "Exporta els codis d'Aegis Authenticator en un fitxer JSON pla. PrivacyNotes crea un inici de sessió nou a la Caixa forta per a cada codi basat en el temps.",
+      "sections": [
+        {
+          "h": "Desa la caixa forta d'Aegis a Android",
+          "steps": [
+            "A Aegis, obre el menú i toca **Settings**. Tria **Import & Export > Export**.",
+            "Tria **Aegis (.JSON)**. Inclou tots els grups per traslladar tota la caixa forta.",
+            "Desactiva **Encrypt the vault** per a aquesta còpia. Llegeix l'avís, selecciona **I understand the risk** i després **OK**. Desa el fitxer al teu dispositiu."
+          ],
+          "p": [
+            "Qualsevol persona amb el fitxer sense xifrar pot generar els teus codis. Mantén-lo al teu dispositiu i suprimeix la còpia temporal després de comprovar la importació.",
+            "PrivacyNotes llegeix la versió 1 de caixa forta d'Aegis amb la versió 3 de base de dades. Els grups es converteixen en etiquetes. Les notes i els preferits també s'importen. Les icones i l'ordre de visualització es queden a Aegis."
+          ]
+        }
+      ],
+      "importSteps": [
+        "A PrivacyNotes, obre **Configuració > Còpia de seguretat i emmagatzematge > Importa d'una altra app**.",
+        "A **Autenticadors**, tria **Aegis Authenticator**. Selecciona **Importa** i tria el fitxer .json.",
+        "Comprova la previsualització i qualsevol entrada omesa. Confirma una sola vegada. Tornar a importar crea inicis de sessió separats.",
+        "Obre **Caixa forta** i canvia el filtre de **Tot** a **Codis 2FA**. Compara els codis nous amb Aegis Authenticator. Conserva l'app original fins que verifiquis l'accés a cada compte, incloses les entrades omeses."
+      ]
+    },
+    "bitwarden-authenticator": {
+      "app": "Bitwarden Authenticator",
+      "title": "Exporta els codis de Bitwarden Authenticator",
+      "metaTitle": "Com exportar els codis de Bitwarden Authenticator - PrivacyNotes",
+      "lead": "Exporta els codis de Bitwarden Authenticator en un fitxer JSON pla. PrivacyNotes crea un inici de sessió nou a la Caixa forta per a cada codi basat en el temps.",
+      "sections": [
+        {
+          "h": "Exporta els codis desats en aquest dispositiu",
+          "steps": [
+            "A Bitwarden Authenticator, obre **Settings > Export**.",
+            "Tria **.json** a **File format**.",
+            "Selecciona **Export items**, confirma l'exportació i desa el fitxer localment."
+          ],
+          "p": [
+            "Qualsevol persona amb el fitxer sense xifrar pot generar els teus codis. Mantén-lo al teu dispositiu i suprimeix la còpia temporal després de comprovar la importació.",
+            "Els codis sincronitzats no apareixen en aquest fitxer. Fes servir la [guia del gestor de contrasenyes Bitwarden](/ca/help/import/bitwarden) per traslladar-los juntament amb les contrasenyes."
+          ]
+        }
+      ],
+      "importSteps": [
+        "A PrivacyNotes, obre **Configuració > Còpia de seguretat i emmagatzematge > Importa d'una altra app**.",
+        "A **Autenticadors**, tria **Bitwarden Authenticator**. Selecciona **Importa** i tria el fitxer .json.",
+        "Comprova la previsualització i qualsevol entrada omesa. Confirma una sola vegada. Tornar a importar crea inicis de sessió separats.",
+        "Obre **Caixa forta** i canvia el filtre de **Tot** a **Codis 2FA**. Compara els codis nous amb Bitwarden Authenticator. Conserva l'app original fins que verifiquis l'accés a cada compte, incloses les entrades omeses."
+      ]
+    },
+    "ente-auth": {
+      "app": "Ente Auth",
+      "title": "Exporta els codis d'Ente Auth",
+      "metaTitle": "Com exportar els codis d'Ente Auth - PrivacyNotes",
+      "lead": "Exporta els codis d'Ente Auth en un fitxer TXT pla. PrivacyNotes crea un inici de sessió nou a la Caixa forta per a cada codi basat en el temps.",
+      "sections": [
+        {
+          "h": "Tria text pla a Ente Auth",
+          "steps": [
+            "Obre **Settings** a Ente Auth i tria **Data > Export codes**.",
+            "Selecciona **Plain text**. Llegeix l'avís i tria **I understand**.",
+            "Selecciona **Save** i tria una carpeta local."
+          ],
+          "p": [
+            "Qualsevol persona amb el fitxer sense xifrar pot generar els teus codis. Mantén-lo al teu dispositiu i suprimeix la còpia temporal després de comprovar la importació.",
+            "Fes servir el fitxer TXT. Aquí no es poden llegir les còpies de seguretat HTML ni les xifrades. Comprova la llista de comptes respecte a Ente Auth. Les notes, les etiquetes i els elements fixats també s'importen quan venen inclosos al fitxer."
+          ]
+        }
+      ],
+      "importSteps": [
+        "A PrivacyNotes, obre **Configuració > Còpia de seguretat i emmagatzematge > Importa d'una altra app**.",
+        "A **Autenticadors**, tria **Ente Auth**. Selecciona **Importa** i tria el fitxer .txt.",
+        "Comprova la previsualització i qualsevol entrada omesa. Confirma una sola vegada. Tornar a importar crea inicis de sessió separats.",
+        "Obre **Caixa forta** i canvia el filtre de **Tot** a **Codis 2FA**. Compara els codis nous amb Ente Auth. Conserva l'app original fins que verifiquis l'accés a cada compte, incloses les entrades omeses."
+      ]
+    },
+    "google-authenticator": {
+      "app": "Google Authenticator",
+      "title": "Exporta els codis de Google Authenticator",
+      "metaTitle": "Com exportar els codis de Google Authenticator - PrivacyNotes",
+      "lead": "Exporta els codis de Google Authenticator com a codis QR de transferència. PrivacyNotes crea un inici de sessió nou a la Caixa forta per a cada codi basat en el temps.",
+      "sections": [
+        {
+          "h": "Mostra la transferència al telèfon",
+          "steps": [
+            "A Google Authenticator, obre el menú > **Transfer codes > Export codes**. Desbloqueja l'app si t'ho demana.",
+            "Selecciona els comptes que vols traslladar i toca **Next**. Mantén el primer codi QR a la pantalla."
+          ],
+          "p": [
+            "Obre PrivacyNotes en un altre dispositiu amb càmera. Qualsevol persona que escanegi la transferència pot generar els teus codis. Mantén-la privada."
+          ]
+        }
+      ],
+      "importSteps": [
+        "A PrivacyNotes, obre **Configuració > Còpia de seguretat i emmagatzematge > Importa d'una altra app**.",
+        "A **Autenticadors**, tria **Google Authenticator**. Selecciona **Escaneja codis QR**. Escaneja cada QR d'aquesta transferència i ves avançant al telèfon quan t'ho indiqui. Si comences una altra transferència, tanca l'escàner i torna'l a obrir.",
+        "Comprova la previsualització i qualsevol entrada omesa. Confirma una sola vegada. Tornar a importar crea inicis de sessió separats.",
+        "Obre **Caixa forta** i canvia el filtre de **Tot** a **Codis 2FA**. Compara els codis nous amb Google Authenticator. Conserva l'app original fins que verifiquis l'accés a cada compte, incloses les entrades omeses."
+      ]
+    },
+    "proton-authenticator": {
+      "app": "Proton Authenticator",
+      "title": "Exporta els codis de Proton Authenticator",
+      "metaTitle": "Com exportar els codis de Proton Authenticator - PrivacyNotes",
+      "lead": "Exporta els codis de Proton Authenticator en un fitxer JSON pla. PrivacyNotes crea un inici de sessió nou a la Caixa forta per a cada codi basat en el temps.",
+      "sections": [
+        {
+          "h": "Desa una còpia temporal a Android",
+          "steps": [
+            "Obre Proton Authenticator i toca la roda de configuració.",
+            "A **Manage your data**, selecciona **Export**.",
+            "Selecciona **Export data without password**. Desa **proton_authenticator_backup.json** al teu dispositiu."
+          ],
+          "img": {
+            "src": "/help/img/proton-authenticator-export.webp",
+            "width": 1576,
+            "height": 1040,
+            "alt": "Proton Authenticator ofereix Export data without password a sota del camp de contrasenya."
+          },
+          "p": [
+            "Qualsevol persona amb el fitxer sense xifrar pot generar els teus codis. Mantén-lo al teu dispositiu i suprimeix la còpia temporal després de comprovar la importació.",
+            "Fes servir el fitxer JSON de versió 1. Les notes també s'importen. Conserva Proton Authenticator per als codis de Steam. Per a les contrasenyes, consulta la [guia de Proton Pass](/ca/help/import/proton-pass)."
+          ]
+        }
+      ],
+      "importSteps": [
+        "A PrivacyNotes, obre **Configuració > Còpia de seguretat i emmagatzematge > Importa d'una altra app**.",
+        "A **Autenticadors**, tria **Proton Authenticator**. Selecciona **Importa** i tria el fitxer .json.",
+        "Comprova la previsualització i qualsevol entrada omesa. Confirma una sola vegada. Tornar a importar crea inicis de sessió separats.",
+        "Obre **Caixa forta** i canvia el filtre de **Tot** a **Codis 2FA**. Compara els codis nous amb Proton Authenticator. Conserva l'app original fins que verifiquis l'accés a cada compte, incloses les entrades omeses."
+      ]
+    },
+    "authy": {
+      "app": "Authy",
+      "title": "Trasllada't des d'Authy sense exportació",
+      "metaTitle": "Trasllada't des d'Authy sense exportació",
+      "lead": "Authy no té cap exportació portable per als codis de verificació. Trasllada els comptes compatibles a PrivacyNotes d'un en un des de cada lloc web.",
+      "sections": [
+        {
+          "h": "Comprova quins comptes es poden traslladar",
+          "p": [
+            "La còpia de seguretat i la sincronització d'Authy funcionen dins d'Authy. Un lloc web que exigeixi Authy pot no oferir cap altre autenticador. Conserva Authy per a aquests comptes.",
+            "Mantén instal·lada l'app actual. Comprova que tens codis de recuperació o una altra manera d'iniciar la sessió abans de canviar res."
+          ]
+        },
+        {
+          "h": "Connecta un compte",
+          "steps": [
+            "Inicia la sessió al lloc web amb el teu mètode actual. Mantén la sessió iniciada mentre fas les proves.",
+            "Obre la seva configuració de seguretat. A l'autenticació en dos passos, tria afegir o canviar una app d'autenticació.",
+            "Quan el lloc mostri un codi QR de configuració nou, obre o crea el seu inici de sessió a la **Caixa forta** de PrivacyNotes.",
+            "A **Clau d'autenticació (2FA)**, tria **Escaneja el QR**. Escaneja el QR de configuració i desa l'inici de sessió.",
+            "Introdueix el codi rotatiu de PrivacyNotes al lloc web per acabar la configuració."
+          ]
+        },
+        {
+          "h": "Comprova l'accés abans de canviar",
+          "p": [
+            "Prova d'iniciar la sessió des d'una finestra separada del navegador. Conserva un mètode de recuperació que funcioni. Elimina el mètode antic només quan el nou funcioni. Repeteix el procés per a cada compte restant.",
+            "Guarda una manera d'iniciar la sessió a PrivacyNotes fora de la Caixa forta perquè encara la puguis desbloquejar en un dispositiu nou."
+          ]
+        }
+      ]
+    },
+    "microsoft-authenticator": {
+      "app": "Microsoft Authenticator",
+      "title": "Trasllada't des de Microsoft Authenticator sense exportació",
+      "metaTitle": "Trasllada't des de Microsoft Authenticator sense exportació",
+      "lead": "Microsoft Authenticator no té cap exportació portable per als codis de verificació. Trasllada els comptes compatibles a PrivacyNotes d'un en un des de cada lloc web.",
+      "sections": [
+        {
+          "h": "Comprova quins comptes es poden traslladar",
+          "p": [
+            "La còpia de seguretat al núvol de Microsoft restaura els codis dins de Microsoft Authenticator. Una exportació de contrasenyes no inclou aquests codis.",
+            "Conserva Microsoft Authenticator per a aprovacions push, coincidència de números i inicis de sessió sense contrasenya. Si un compte de feina o educatiu ho exigeix, pregunta al teu administrador quins mètodes estan permesos.",
+            "Mantén instal·lada l'app actual. Comprova que tens codis de recuperació o una altra manera d'iniciar la sessió abans de canviar res."
+          ]
+        },
+        {
+          "h": "Connecta un compte",
+          "steps": [
+            "Inicia la sessió al lloc web amb el teu mètode actual. Mantén la sessió iniciada mentre fas les proves.",
+            "Obre la seva configuració de seguretat. A l'autenticació en dos passos, tria afegir o canviar una app d'autenticació. Si t'ho ofereix, tria **Set up a different Authenticator app**.",
+            "Quan el lloc mostri un codi QR de configuració nou, obre o crea el seu inici de sessió a la **Caixa forta** de PrivacyNotes.",
+            "A **Clau d'autenticació (2FA)**, tria **Escaneja el QR**. Escaneja el QR de configuració i desa l'inici de sessió.",
+            "Introdueix el codi rotatiu de PrivacyNotes al lloc web per acabar la configuració."
+          ]
+        },
+        {
+          "h": "Comprova l'accés abans de canviar",
+          "p": [
+            "Prova d'iniciar la sessió des d'una finestra separada del navegador. Conserva un mètode de recuperació que funcioni. Elimina el mètode antic només quan el nou funcioni. Repeteix el procés per a cada compte restant.",
+            "Guarda una manera d'iniciar la sessió a PrivacyNotes fora de la Caixa forta perquè encara la puguis desbloquejar en un dispositiu nou."
+          ]
+        }
+      ]
+    },
+    "2fas": {
+      "app": "2FAS Auth",
+      "title": "Exporta els testimonis de 2FAS Auth",
+      "metaTitle": "Com exportar els testimonis de 2FAS Auth - PrivacyNotes",
+      "lead": "Exporta una còpia de seguretat .2fas sense contrasenya. PrivacyNotes crea un inici de sessió separat a la Caixa forta per a cada testimoni basat en el temps. Obre l'inici de sessió per veure'n el codi rotatiu.",
+      "importSteps": [
+        "A PrivacyNotes, ves a Configuració > Còpia de seguretat i emmagatzematge > Importa d'una altra app.",
+        "A **Autenticadors**, tria **2FAS Auth**. Selecciona **Importa** i tria el teu fitxer .2fas.",
+        "Comprova a la previsualització si hi ha testimonis omesos. Deixa activat **Etiqueta cada nota amb #2fas** per trobar junts els inicis de sessió importats i confirma la importació.",
+        "Obre **Caixa forta** a la barra lateral. Cada testimoni és un inici de sessió separat. Per acotar la llista, canvia el filtre de **Tot** a **Codis 2FA**.",
+        "Obre l'inici de sessió nou amb el nom del servei que feies servir a 2FAS Auth. Compara el seu **Codi 2FA** amb el de 2FAS Auth. Fes servir **Copia el codi** per iniciar la sessió."
+      ],
+      "sections": [
+        {
+          "h": "Troba l'exportació a 2FAS Auth",
+          "p": [
+            "A l'iPhone, obre 2FAS Auth i toca **Settings**. A Android, obre el menú a 2FAS Auth."
+          ],
+          "steps": [
+            "Toca **2FAS Backup**.",
+            "A **File Backup**, toca **Export**."
+          ],
+          "img": {
+            "src": "/help/img/2fas-backup.webp",
+            "alt": "La pestanya Settings de 2FAS Auth a l'iPhone mostra 2FAS Backup. La secció File Backup té una fila Export.",
+            "width": 1576,
+            "height": 1114
+          }
+        },
+        {
+          "h": "Desa una còpia privada al teu dispositiu",
+          "p": [
+            "Qualsevol persona amb aquest fitxer pot generar els teus codis. Mantén-lo al teu dispositiu i suprimeix la còpia temporal després de comprovar la importació."
+          ],
+          "steps": [
+            "Deixa desactivat **Set a password for this backup file**. PrivacyNotes no pot obrir una còpia de seguretat de 2FAS protegida amb contrasenya.",
+            "Toca **Export to file**.",
+            "A l'iPhone, toca **Desa a Fitxers** i tria una carpeta a **Al meu iPhone**. A Android, desa el fitxer al teu dispositiu."
+          ],
+          "img": {
+            "src": "/help/img/2fas-export.webp",
+            "alt": "L'interruptor de contrasenya està desactivat a sobre d'Export to file. Desa a Fitxers apareix al full de compartir de l'iPhone.",
+            "width": 1576,
+            "height": 1066
+          }
+        },
+        {
+          "h": "Què passa amb els inicis de sessió existents?",
+          "p": [
+            "Els inicis de sessió existents es mantenen sense canvis. Encara que ja tinguis una contrasenya per al mateix servei, el [codi 2FA](/ca/help/vault-totp) va a un nou [inici de sessió a la Caixa forta](/ca/help/vault) amb la contrasenya en blanc. Els grups es converteixen en etiquetes. Importar dues vegades crea duplicats.",
+            "PrivacyNotes llegeix còpies de seguretat de versió 4. Conserva 2FAS Auth per als testimonis basats en comptador (HOTP), els codis de Steam i qualsevol altre testimoni que la previsualització indiqui que s'ha omès."
           ]
         }
       ]
@@ -101,6 +401,40 @@
         }
       ]
     },
+    "google-maps": {
+      "app": "Google Maps",
+      "title": "Exporta els llocs desats a Google Maps",
+      "metaTitle": "Com exportar els llocs desats a Google Maps - PrivacyNotes",
+      "lead": "Fes servir Google Takeout per exportar els llocs que has marcat amb una estrella i les llistes desades. PrivacyNotes llegeix directament el .zip. Si has creat un mapa a My Maps, fes servir KML o KMZ.",
+      "sections": [
+        {
+          "h": "Exporta les llistes i els llocs amb estrella alhora",
+          "steps": [
+            "Inicia la sessió a Google Takeout amb el compte que fas servir a Google Maps.",
+            "Fes clic a \"Deselect all\".",
+            "Selecciona \"Saved\" per a les llistes i \"Maps (your places)\" per als llocs amb estrella.",
+            "Fes clic a \"Next step\" i tria una exportació única en format .zip.",
+            "Fes clic a \"Create export\".",
+            "Baixa el .zip des de l'enllaç que Google t'envia per correu electrònic."
+          ]
+        },
+        {
+          "h": "Exporta un mapa personalitzat de My Maps",
+          "steps": [
+            "Obre el mapa a Google My Maps des d'un ordinador.",
+            "Al tauler de l'esquerra, tria Menu > Export to KML/KMZ.",
+            "Tria tot el mapa o una sola capa i baixa el fitxer .kmz o .kml."
+          ]
+        },
+        {
+          "h": "Troba un lloc a la seva llista",
+          "p": [
+            "Si ja has descomprimit el .zip, pots importar Saved Places.json, un fitxer .geojson o un sol .csv de la carpeta Saved. Cada llista es converteix en una carpeta a Notes. Per exemple, Cafes.csv posa les cafeteries en una carpeta anomenada Cafes.",
+            "Cada lloc conserva l'adreça i els comentaris si n'hi ha. Si ni la fila del CSV ni l'enllaç contenen coordenades, tindràs una nota amb l'enllaç i els comentaris, però sense marcador al mapa. Pots veure els mapes individuals a les notes de franc o tots els marcadors junts a [Graf > Llocs](/ca/help/places-map) amb Pro."
+          ]
+        }
+      ]
+    },
     "apple-notes": {
       "app": "Apple Notes",
       "title": "Exporta les teves notes d'Apple Notes",
@@ -155,7 +489,7 @@
         {
           "h": "Què hi arriba",
           "p": [
-            "Les teves etiquetes arriben com a etiquetes. Les etiquetes niades com #work/projects es reconstrueixen també com a carpetes, i cada nota va a la carpeta de la seva etiqueta més profunda. [Els enllaços entre notes es converteixen en enllaços entre notes](/ca/help/note-links), i un enllaç a un encapçalament apunta a aquest encapçalament.",
+            "Les teves etiquetes arriben com a etiquetes. Les etiquetes niades com #work/projects es reconstrueixen també com a carpetes, i cada nota va a la carpeta de la seva etiqueta més profunda. [Els enllaços interns es converteixen en enllaços entre notes](/ca/help/note-links), i un enllaç a un encapçalament apunta a aquest encapçalament.",
             "El format sobreviu: encapçalaments, negreta, cursiva, subratllat, ratllat, ressaltats amb els colors de Bear, llistes de tasques, taules, blocs de codi, citacions, requadres destacats, matemàtiques i notes al peu. Les imatges s'obren a tota l'amplada, i els encapçalaments plegats arriben desplegats.",
             "Les notes fixades continuen fixades, [les notes arxivades van a l'arxiu](/ca/help/archive), les notes de la paperera van a la paperera, les notes de només lectura continuen de només lectura, i cada nota conserva les seves dates originals.",
             "Les imatges i els fitxers adjunts a les teves notes s'importen al teu emmagatzematge. Una nota que apunta a un fitxer que la còpia de seguretat no porta s'importa igualment, i la previsualització de la importació t'indica a quants enllaços afecta."
@@ -181,11 +515,40 @@
           "h": "Què hi arriba",
           "p": [
             "La teva estructura de carpetes es reconstrueix com a carpetes reals, no pas aplanada en etiquetes, per molt profunda que sigui la imbricació. Una nota a Work/Projects va a parar a una carpeta Work > Projects. Si reimportes el mateix vault, es reutilitzen les carpetes ja creades en lloc de duplicar-les.",
-            "Amb el pla gratuït pots navegar per aquestes carpetes des del primer moment; [crear, reanomenar i moure carpetes és una funció Pro](/ca/help/folders), així que una importació d'Obsidian és una bona manera de provar-ho abans de passar a Pro.",
+            "Amb el pla gratuït pots navegar per aquestes carpetes des del primer moment; [crear carpetes, canviar-los el nom i moure-les és una funció Pro](/ca/help/folders), així que una importació d'Obsidian és una bona manera de provar-ho abans de passar a Pro.",
             "El frontmatter YAML s'interpreta: les etiquetes, els àlies i les dates de creació es respecten, i les etiquetes en línia amb # dins del cos es fusionen amb el camp d'etiquetes. També pots marcar «Etiqueta també les notes per carpeta» durant la importació per afegir el nom de cada carpeta com a etiqueta, útil si també t'agrada filtrar per etiqueta.",
             "Els teus enllaços [[...]] continuen funcionant: [PrivacyNotes els mostra com a enllaços entre notes](/ca/help/note-links), així que les connexions entre notes sobreviuen a la mudança. La carpeta de configuració .obsidian i la .trash s'ometen automàticament."
           ]
         }
+      ]
+    },
+    "obsidian-canvas": {
+      "app": "Obsidian Canvas",
+      "title": "Exporta els teus llenços d'Obsidian",
+      "metaTitle": "Com exportar fitxers d'Obsidian Canvas - PrivacyNotes",
+      "lead": "Amb Obsidian Canvas no cal fer cap exportació. Importa un sol fitxer .canvas a PrivacyNotes o comprimeix el vault en un .zip per incloure-hi tots els llenços amb les imatges.",
+      "sections": [
+        {
+          "h": "Tria un llenç o tot el vault",
+          "steps": [
+            "Obre la carpeta del vault d'Obsidian al Finder o a l'Explorador de fitxers.",
+            "Per importar un sol llenç sense imatges, cerca el fitxer amb el nom del llenç i l'extensió .canvas.",
+            "Per importar diversos llenços o un llenç amb imatges, comprimeix tota la carpeta del vault en un .zip. Deixa les imatges a les carpetes originals."
+          ]
+        },
+        {
+          "h": "Conserva les imatges amb les targetes",
+          "p": [
+            "Un fitxer .canvas fa referència a imatges desades en altres ubicacions del vault. Si falta una imatge al .zip o només importes el fitxer .canvas, la targeta mostra el nom del fitxer en lloc de la imatge.",
+            "Cada llenç es converteix en un dibuix editable. Les targetes conserven la posició, els grups, les fletxes i els colors. El text apareix sense format. Si una targeta correspon a una nota Markdown, hi enllaça pel nom. Per importar també les notes, fes servir l'[importador de vaults d'Obsidian](/ca/help/import/obsidian) de la secció Notes."
+          ]
+        }
+      ],
+      "importSteps": [
+        "A PrivacyNotes, ves a Configuració > Còpia de seguretat i emmagatzematge > Importa d'una altra app.",
+        "A Llenç, tria Obsidian Canvas i selecciona el fitxer .canvas o el .zip del vault.",
+        "Comprova a la vista prèvia si falta cap imatge i confirma la importació.",
+        "Obre [Llenç](/ca/help/canvas) a la barra lateral i cerca el dibuix pel nom del fitxer."
       ]
     },
     "siyuan": {
@@ -216,7 +579,7 @@
         {
           "h": "Desbloqueja els quaderns xifrats i exporta'ls per separat",
           "p": [
-            "Data.zip manté xifrat un quadern xifrat, i per això no el podem llegir. El saltem i la previsualització de la importació el nomena. Desbloqueja el quadern a SiYuan, exporta'l com a \"SiYuan .sy.zip\" i deixa anar també aquest fitxer: aquesta exportació sí que es pot llegir."
+            "Data.zip manté xifrat un quadern xifrat, i per això no el podem llegir. L'ometem i la previsualització de la importació n'indica el nom. Desbloqueja el quadern a SiYuan, exporta'l com a \"SiYuan .sy.zip\" i deixa anar també aquest fitxer: aquesta exportació sí que es pot llegir."
           ]
         },
         {
@@ -262,6 +625,40 @@
           "p": [
             "Una còpia de seguretat xifrada de Standard Notes és text xifrat que només la teva contrasenya de Standard Notes pot obrir, així que l'importador no la pot llegir. Si has exportat la variant xifrada, torna a exportar i tria la desxifrada. Com que el fitxer conté les teves notes en text clar, suprimeix-lo quan la importació hagi acabat.",
             "Deixa anar el .zip sencer a l'importador, o només el fitxer .txt si ja l'havies descomprimit."
+          ]
+        }
+      ]
+    },
+    "strava": {
+      "app": "Strava",
+      "title": "Exporta les teves activitats de Strava",
+      "metaTitle": "Com exportar les teves activitats de Strava - PrivacyNotes",
+      "lead": "Demana un .zip al web de Strava per exportar totes les activitats o tria Export GPX per a una sola ruta. PrivacyNotes llegeix tots dos formats.",
+      "sections": [
+        {
+          "h": "Demana l'arxiu de Strava",
+          "steps": [
+            "Inicia la sessió al web de Strava i obre el menú del teu perfil.",
+            "Obre Settings i després My Account.",
+            "A la secció de baixada de dades del compte, fes clic a \"Get Started\".",
+            "Fes clic a \"Request download\".",
+            "Fes servir l'enllaç que Strava t'envia per correu electrònic per baixar el .zip. Deixa-hi junts el fitxer activities.csv i la carpeta activities."
+          ]
+        },
+        {
+          "h": "Comprova quines activitats tenen mapa",
+          "p": [
+            "Cada fila d'activities.csv es converteix en una nota a la carpeta Strava. La nota conserva el títol, la data, la descripció i l'equipament, i l'esport es converteix en una etiqueta. PrivacyNotes relaciona cada fila amb el fitxer .gpx o .gpx.gz corresponent per dibuixar la ruta.",
+            "En el cas dels fitxers .fit i .tcx, la nota conserva el resum de l'activitat i les estadístiques disponibles, sense mapa. Per afegir-hi la ruta, exporta l'activitat en format GPX i [deixa anar el fitxer dins de la nota](/ca/help/gpx-tracks)."
+          ]
+        },
+        {
+          "h": "Desa una sola ruta en format GPX",
+          "steps": [
+            "Obre una activitat amb dades GPS al web de Strava.",
+            "Fes clic als tres punts per obrir el menú More.",
+            "Tria \"Export GPX\".",
+            "Desa el fitxer .gpx. També el pots importar per separat com a nota nova."
           ]
         }
       ]
@@ -414,6 +811,35 @@
             "Evernote guarda les teves notes als seus servidors i se les va baixant mentre escriu l'exportació, així que una llibreta gran es pot aturar al 13%, després al 40%, i acabar al tercer intent. Torna a executar la mateixa exportació: cada intent en desa més a la memòria cau local i arriba més lluny que l'anterior."
           ]
         }
+      ]
+    },
+    "excalidraw": {
+      "app": "Excalidraw",
+      "title": "Exporta els teus dibuixos d'Excalidraw",
+      "metaTitle": "Com exportar dibuixos d'Excalidraw - PrivacyNotes",
+      "lead": "Exporta el dibuix com a fitxer .excalidraw per poder-lo continuar editant a PrivacyNotes. Si tens diversos dibuixos, posa els fitxers en un sol .zip.",
+      "sections": [
+        {
+          "h": "Desa el dibuix editable",
+          "steps": [
+            "Obre el dibuix a Excalidraw a l'ordinador.",
+            "Prem Cmd+Shift+S en un Mac o Ctrl+Shift+S al Windows o al Linux.",
+            "Posa un nom al fitxer i desa'l amb l'extensió .excalidraw. L'importador omet les exportacions en PNG i SVG."
+          ]
+        },
+        {
+          "h": "Revisa els dibuixos del connector d'Obsidian",
+          "p": [
+            "PrivacyNotes llegeix els fitxers .excalidraw.md amb un bloc JSON sense comprimir sota l'encapçalament Drawing. Omet els dibuixos marcats com a compressed-json. A la configuració del connector d'Excalidraw, desactiva \"Compress Excalidraw JSON in Markdown\" i torna a obrir i desar cadascun dels dibuixos omesos.",
+            "PrivacyNotes conserva les imatges incrustades al dibuix. Si veus un requadre buit, la imatge estava desada per separat o en un format no compatible, com ara SVG. Insereix una imatge PNG o JPEG al dibuix a Excalidraw i desa un fitxer .excalidraw nou."
+          ]
+        }
+      ],
+      "importSteps": [
+        "A PrivacyNotes, ves a Configuració > Còpia de seguretat i emmagatzematge > Importa d'una altra app.",
+        "A Llenç, tria Excalidraw i selecciona el dibuix o el .zip.",
+        "Comprova a la vista prèvia si s'ha omès cap dibuix o imatge i inicia la importació.",
+        "Obre [Llenç](/ca/help/canvas) a la barra lateral. Cada dibuix pren el títol del nom del fitxer i conserva la subcarpeta que tenia al .zip."
       ]
     },
     "markdown": {
@@ -658,7 +1084,7 @@
           "h": "Què hi arriba",
           "p": [
             "Els teus quaderns es reconstrueixen com a carpetes reals, imbricades tan avall com ho estiguessin a UpNote. Una nota que vivia en diversos quaderns va a parar al primer i porta els altres com a etiquetes.",
-            "Les notes fixades i les de Quick Access arriben com a fixades. Les notes de la paperera van a parar a la paperera, les plantilles s'importen com a notes amb l'etiqueta #template, [els enllaços entre notes es conserven com a enllaços entre notes](/ca/help/note-links), i cada nota conserva les seves dates originals.",
+            "Les notes fixades i les de Quick Access arriben com a fixades. Les notes de la paperera van a parar a la paperera, les plantilles s'importen com a notes amb l'etiqueta #template, [els enllaços interns es converteixen en enllaços entre notes](/ca/help/note-links), i cada nota conserva les seves dates originals.",
             "La formatació sobreviu: les llistes de verificació, les taules, els blocs de codi, les matemàtiques, el subratllat, els subíndexs i superíndexs, l'alineació del text i els ressaltats. Les seccions plegables es converteixen en requadres destacats plegables i conserven el seu estat obert o tancat. Els colors de text i els colors de ressaltat es fan coincidir tots dos amb la paleta pròpia de l'editor, de manera que un ressaltat groc continua sent groc i un de verd continua sent verd. Cada nota arriba tal com l'UpNote la va desar per última vegada."
           ]
         },
@@ -705,7 +1131,7 @@
           "h": "Què hi arriba",
           "p": [
             "Les teves llibretes es reconstrueixen com a carpetes de debò, niades tan endins com les va niar Joplin, i cada nota conserva les seves etiquetes i les dates de creació i d'actualització que et mostrava Joplin.",
-            "[Les tasques pendents es converteixen en notes de tasques](/ca/help/tasks) amb una casella que pots marcar, ja marcada si la tasca estava feta, i una data de venciment es queda escrita al costat del títol. [Els enllaços entre notes es converteixen en enllaços entre notes](/ca/help/note-links). Les imatges i els adjunts s'importen al teu emmagatzematge i es queden al seu lloc dins de la nota. Les notes desades com a HTML, com ara molts retalls web, es converteixen amb la seva formatació.",
+            "[Les tasques pendents es converteixen en notes de tasques](/ca/help/tasks) amb una casella que pots marcar, ja marcada si la tasca estava feta, i una data de venciment es queda escrita al costat del títol. [Els enllaços interns es converteixen en enllaços entre notes](/ca/help/note-links). Les imatges i els adjunts s'importen al teu emmagatzematge i es queden al seu lloc dins de la nota. Les notes desades com a HTML, com ara molts retalls web, es converteixen amb la seva formatació.",
             "Les notes de la llibreta Conflicts de Joplin arriben etiquetades «conflict», perquè les puguis trobar i ordenar. Si fas servir el xifratge de Joplin, deixa que acabi de desxifrar abans d'exportar: un element que encara és xifrat s'omet, i la previsualització de la importació t'indica quants n'hi ha."
           ]
         }
@@ -716,13 +1142,19 @@
       "title": "Exporta els marcadors del teu navegador",
       "metaTitle": "Exportar els marcadors de qualsevol navegador - PrivacyNotes",
       "lead": "Tots els navegadors d’escriptori exporten el mateix fitxer d’adreces d’interès (.html), i PrivacyNotes el llegeix amb les teves carpetes i les teves dates intactes. Safari embolcalla aquest fitxer en un .zip, que pots deixar anar sense obrir-lo. Cap navegador de mòbil sap exportar, així que activa la sincronització del teu navegador i exporta des d’un ordinador.",
+      "importSteps": [
+        "Obre PrivacyNotes i ves a Configuració > Còpia de seguretat i emmagatzematge > Importa d'una altra app.",
+        "A **Marcadors**, tria **Brave**, **Chrome**, **Edge**, **Firefox**, **Safari** o **Vivaldi**. Per a exportacions d'Opera, tria **Chrome**.",
+        "Tria el fitxer que has exportat.",
+        "Comprova la previsualització i inicia la importació."
+      ],
       "sections": [
         {
           "h": "Exportar des de Chrome, Edge, Brave, Opera o Vivaldi",
           "steps": [
             "Obre el gestor de marcadors amb Ctrl+Maj+O, o Cmd+Opció+B en un Mac. A l'Edge aquesta mateixa pàgina es diu Favorites.",
             "Fes clic al botó \"...\" de dalt a la dreta del gestor i tria \"Export bookmarks\". A l'Edge hi diu \"Export favorites\".",
-            "Desa el fitxer. És un .html amb la data d'avui al nom."
+            "Desa el fitxer. És un fitxer .html amb la data d'avui al nom."
           ]
         },
         {
@@ -743,13 +1175,14 @@
           },
           "steps": [
             "Tria File > \"Export Browsing Data to File...\" a la barra de menús.",
-            "Apaga-ho tot excepte Bookmarks i després fes clic a Export.",
+            "Desactiva-ho tot excepte Bookmarks i després fes clic a Export.",
             "Safari desa un .zip. Deixa anar aquest .zip aquí tal com és, o bé el Bookmarks.html que hi ha a dins. Totes dues coses funcionen.",
-            "Les versions antigues de Safari mostren File > Export > \"Bookmarks...\" en lloc seu, i desen un fitxer .html normal."
+            "Les versions antigues de Safari mostren File > Export > \"Bookmarks...\" en lloc seu, i desen un fitxer .html normal.",
+            "Si el fitxer de marcadors dins del zip té un nom desconegut, comprova la previsualització i confirma-la abans d'importar."
           ]
         },
         {
-          "h": "Deixa encès només l’interruptor Bookmarks",
+          "h": "Deixa encès només l'interruptor Bookmarks",
           "img": {
             "src": "/help/img/browser-bookmarks-safari-export.webp",
             "alt": "La finestra Export Browsing Data de Safari, amb Bookmarks encès i tots els altres tipus apagats",
@@ -757,23 +1190,23 @@
             "height": 1356
           },
           "p": [
-            "La mateixa finestra ofereix History, Extensions, Credit Cards i Passwords. Deixa’ls apagats. PrivacyNotes no llegeix res de l’arxiu tret de les adreces d’interès, però una exportació que després has d’esborrar és una còpia més de les teves contrasenyes en text pla a la carpeta de baixades."
+            "La mateixa finestra ofereix History, Extensions, Credit Cards i Passwords. Deixa'ls apagats. PrivacyNotes no llegeix res de l'arxiu comprimit tret dels marcadors, però una exportació que després has de suprimir és una còpia més de les teves contrasenyes en text pla a la carpeta de baixades."
           ]
         },
         {
           "h": "Què arriba",
           "p": [
-            "Cada carpeta que tenies arriba igual, imbricada tal com la vas deixar, dins d’una carpeta nova anomenada Bookmarks. La barra d’adreces d’interès és l’excepció: el seu contingut puja un nivell en lloc de convertir-se en carpeta, perquè cada navegador anomena aquesta barra d’una manera diferent en cada llengua. Safari no marca res, així que el seu Favorites sí que arriba com a carpeta.",
+            "Cada carpeta que tenies arriba igual, imbricada tal com la vas deixar, dins d'una carpeta nova anomenada Bookmarks. La barra de marcadors és l'excepció: el seu contingut puja un nivell en lloc de convertir-se en carpeta, perquè cada navegador anomena aquesta barra d'una manera diferent en cada llengua. Safari no marca res, així que el seu Favorites sí que arriba com a carpeta.",
             "El dia que vas desar cada marcador arriba amb ell. Safari és l'únic navegador que no escriu cap data, així que una exportació de Safari arriba amb la data d'avui.",
             "Firefox també és l'únic que desa etiquetes i una paraula clau de la barra d'adreces amb un marcador. Si el teu fitxer en porta, la previsualització t'ofereix una casella per conservar-les, i totes dues arriben aquí com a etiquetes.",
-            "Tres coses queden fora expressament. Les dreceres internes del navegador com Most Visited no són enllaços de debò: es compten i es descarten. Les icones dels llocs tampoc no es llegeixen del fitxer, perquè la còpia que hi ha desada envelleix; [PrivacyNotes en recupera una de nova](/ca/help/bookmarks). I una carpeta que no tenia cap adreça d’interès no es torna a crear.",
+            "Tres coses queden fora expressament. Les dreceres internes del navegador com Most Visited no són enllaços de debò: es compten i es descarten. Les icones dels llocs tampoc no es llegeixen del fitxer, perquè la còpia que hi ha desada envelleix; [PrivacyNotes en recupera una de nova](/ca/help/bookmarks). I una carpeta que no tenia cap marcador no es torna a crear.",
             "Importar dues vegades el mateix fitxer és segur. Un marcador amb una adreça que ja tens desada s'omet en comptes d'afegir-se un altre cop, i la previsualització et diu quants n'hi havia."
           ]
         },
         {
           "h": "Tornar-los a treure",
           "p": [
-            "Ves a Configuració > Transferència > Exporta i tria \"Fitxer de marcadors (.html)\". Obtens el mateix fitxer estàndard, amb carpetes i tot, que llegeix qualsevol navegador. Els teus marcadors no queden mai tancats aquí."
+            "Ves a Configuració > Còpia de seguretat i emmagatzematge > Exporta les teves dades i tria \"Fitxer de marcadors (.html)\". Obtens el mateix fitxer estàndard, amb carpetes i tot, que llegeix qualsevol navegador. Els teus marcadors no queden mai tancats aquí."
           ]
         }
       ]
@@ -783,6 +1216,12 @@
       "title": "Exporta les contrasenyes del teu navegador",
       "metaTitle": "Exportar les contrasenyes desades al navegador - PrivacyNotes",
       "lead": "Chrome, Edge, Firefox i Safari exporten totes les contrasenyes desades com un fitxer .csv senzill, i PrivacyNotes els llegeix tots, un inici de sessió per fila. Safari embolcalla el seu .csv en un .zip, que pots deixar anar sense obrir-lo.",
+      "importSteps": [
+        "Obre PrivacyNotes i ves a Configuració > Còpia de seguretat i emmagatzematge > Importa d'una altra app.",
+        "A **Contrasenyes**, tria **Brave**, **Chrome**, **Edge**, **Firefox**, **Safari** o **Vivaldi**. Per a exportacions d'Opera, tria **Chrome**. Tria **Apple Passwords** si has exportat des de l'app Contrasenyes.",
+        "Tria el fitxer que has exportat.",
+        "Comprova la previsualització i inicia la importació."
+      ],
       "sections": [
         {
           "h": "Exportar des de Chrome, Edge, Brave, Opera o Vivaldi",
@@ -838,7 +1277,7 @@
         {
           "h": "Esborra el fitxer d'exportació quan acabis: són les teves contrasenyes en text pla",
           "p": [
-            "Al .csv exportat no hi ha res xifrat, tant si arriba dins d’un .zip com si no. Qui l’obri llegeix totes les contrasenyes que has desat, així que guarda’l a la teva màquina, importa’l, comprova que ha arribat tot i després esborra el fitxer i buida la paperera. Dins de PrivacyNotes, els teus inicis de sessió estan xifrats al teu dispositiu."
+            "Al .csv exportat no hi ha res xifrat, tant si arriba dins d’un .zip com si no. Qui l’obri llegeix totes les contrasenyes que has desat, així que guarda’l a la teva màquina, importa’l, comprova que ha arribat tot i després suprimeix el fitxer i buida la paperera. Dins de PrivacyNotes, els teus inicis de sessió estan xifrats al teu dispositiu."
           ]
         }
       ]
@@ -1098,7 +1537,7 @@
             "Les pàgines, notes, tasques i marcadors es converteixen en notes amb les seves etiquetes i les dates de creació i d'actualització que Anytype va desar. Anytype no té carpetes, així que una pàgina d'una col·lecció acaba en una carpeta amb el nom de la col·lecció, i totes les altres pàgines acaben al nivell superior.",
             "Encapçalaments, llistes, llistes de tasques, citacions, codi amb el seu llenguatge, taules, matemàtiques i diagrames Mermaid arriben tal com eren. Els desplegables es converteixen en seccions plegables i els requadres destacats continuen sent requadres destacats. [Els enllaços i les mencions entre pàgines es converteixen en enllaços entre notes](/ca/help/note-links), i les imatges i els fitxers s'importen al teu emmagatzematge.",
             "Una tasca arriba com a nota de tasca, marcada si estava feta. Les propietats personalitzades s'escriuen com una llista curta a dalt de la nota. Les pàgines de la paperera d'Anytype van a la teva paperera, on les pots restaurar o suprimir.",
-            "Les icones i les portades de les pàgines es queden enrere, i la previsualització de la importació diu quantes. Els preferits no formen part de l'exportació, així que torna a fixar aquestes notes després de la importació."
+            "Les icones i les portades de les pàgines es queden enrere, i la previsualització de la importació indica quantes n'hi ha. Els preferits no formen part de l'exportació, així que torna a fixar aquestes notes després de la importació."
           ]
         }
       ]
@@ -1260,27 +1699,29 @@
       "app": "Proton Pass",
       "title": "Exporta la teva caixa forta de Proton Pass",
       "metaTitle": "Com exportar la teva caixa forta de Proton Pass - PrivacyNotes",
-      "lead": "Proton Pass exporta les teves caixes fortes en un .zip, un .csv o un fitxer xifrat amb PGP. PrivacyNotes llegeix el .zip i el .csv, i el .zip és el que conserva més coses.",
+      "lead": "Proton Pass exporta les teves caixes fortes en un fitxer .zip, un .csv o un fitxer xifrat amb PGP. PrivacyNotes llegeix el .zip i el .csv. El .zip conserva els elements personalitzats, els camps emmascarats, les carpetes i els fitxers adjunts.",
       "sections": [
         {
           "h": "Exporta des de Proton Pass",
           "steps": [
             "Obre Proton Pass i ves a Settings > Export.",
-            "A File format, tria ZIP.",
+            "A File format, tria ZIP i activa Include file attachments si vols importar també els fitxers adjunts.",
             "Fes clic a Export i confirma-ho amb la teva contrasenya de Proton."
           ]
         },
         {
-          "h": "Tria ZIP, no el xifrat amb PGP",
+          "h": "Tria ZIP en lloc del format xifrat amb PGP",
           "p": [
-            "El fitxer xifrat amb PGP està bloquejat amb la teva frase de pas, així que PrivacyNotes no el pot llegir, i la importació t'ho diu. El .csv també serveix, però no té camps personalitzats ni claus d'accés."
+            "El fitxer xifrat amb PGP està bloquejat amb la teva frase de pas. PrivacyNotes no el pot llegir i t'avisa durant la importació. El .csv també funciona, però a les exportacions CSV Proton Pass omet els camps dels elements personalitzats, el contingut de les claus SSH, les carpetes, els adjunts i les claus d'accés."
           ]
         },
         {
           "h": "On va a parar cada cosa",
           "p": [
-            "Cada inici de sessió es converteix en un [inici de sessió de la Caixa forta](/ca/help/vault) amb els seus llocs web addicionals, camps personalitzats i dates. La seva clau 2FA també hi arriba, així que [els teus codis continuen funcionant](/ca/help/vault-totp), i també les claus d'accés que vas desar a Proton Pass. Quan un element té tant un correu electrònic com un nom d'usuari, el nom d'usuari omple l'inici de sessió i el correu es converteix en un camp. Les notes arriben com a notes, les targetes com a targetes, les identitats com a identitats, les claus SSH com a claus SSH, i les xarxes Wi-Fi com a xarxes Wi-Fi. Cada àlies hide-my-email es converteix en una nota amb la seva adreça, així que conserves la llista de quina adreça vas donar a cada lloc; Proton continua reenviant-ne el correu mentre el teu compte de Proton és obert. Si tens més d'una caixa forta, cadascuna es converteix en una etiqueta. Els elements de la paperera es queden enrere.",
-            "L'exportació conté les teves contrasenyes en text clar. Importa-la, comprova que tot hagi arribat i després suprimeix el fitxer."
+            "Cada inici de sessió es converteix en un [inici de sessió de la Caixa forta](/ca/help/vault) amb els seus llocs web addicionals, camps personalitzats i dates. També s'importa la clau 2FA, de manera que [els teus codis continuen funcionant](/ca/help/vault-totp), igual que les claus d'accés que vas desar a Proton Pass. Si un element té una adreça electrònica i un nom d'usuari, el nom d'usuari s'utilitza per a l'inici de sessió i l'adreça es desa en un camp. Les regles de coincidència d'URL restringides es conserven en camps ocults per no ampliar els criteris de coincidència dels inicis de sessió.",
+            "Els elements personalitzats s'importen com a elements personalitzats a la Caixa forta. Els camps ocults es mantenen emmascarats, es conserven els camps de text i de data i els noms de les seccions s'afegeixen al principi de les etiquetes dels camps. Els fitxers adjunts s'enllacen si són al ZIP. Les carpetes es reconstrueixen dins de l'app amb la mateixa jerarquia. Si tens diverses caixes fortes, cadascuna es converteix en una etiqueta o una carpeta de primer nivell. Les notes, les targetes, les identitats, les claus SSH i les xarxes Wi-Fi conserven el tipus original. Els àlies de hide-my-email es desen com a notes amb la seva adreça o, si tenen camps addicionals, com a elements personalitzats. Els elements de la paperera no s'importen.",
+            "Ja havies importat dades de Proton Pass? Les versions anteriors importaven els elements personalitzats com a notes de text. Pots tornar a importar el ZIP de Proton Pass per afegir-los com a elements personalitzats amb els valors emmascarats, verificar-los i després suprimir les notes antigues sense camps.",
+            "L'exportació conté les teves contrasenyes i secrets en text clar. Importa-la, comprova que tot hagi arribat i després suprimeix el fitxer."
           ]
         }
       ]
@@ -1362,13 +1803,13 @@
         {
           "h": "Tria la còpia de seguretat, no el CSV",
           "p": [
-            "More > Export Entries escriu un CSV, una funció Premium de Daylio. PrivacyNotes també el llegeix, però el CSV no té fotos, ni notes de veu, ni grups d'estats d'ànim, de manera que un estat d'ànim que has creat o reanomenat arriba a l'entrada com a text i no al seguiment de l'estat d'ànim. Fes servir la còpia de seguretat .daylio sempre que puguis."
+            "More > Export Entries escriu un CSV, una funció Premium de Daylio. PrivacyNotes també el llegeix, però el CSV no té fotos, ni notes de veu, ni grups d'estats d'ànim, de manera que un estat d'ànim que has creat o al qual has canviat el nom arriba a l'entrada com a text i no al seguiment de l'estat d'ànim. Fes servir la còpia de seguretat .daylio sempre que puguis."
           ]
         },
         {
           "h": "Què hi arriba",
           "p": [
-            "[Cada entrada va a Diaris](/ca/help/journal), el dia i a l'hora que mostra Daylio, i dues entrades del mateix dia continuen sent dues entrades. Cada estat d'ànim omple [el seguiment de l'estat d'ànim](/ca/help/choose-trackers) a partir del seu grup d'estats d'ànim de Daylio, de manera que un estat d'ànim reanomenat conserva el seu lloc a l'escala, i un estat d'ànim que has creat tu també obre l'entrada.",
+            "[Cada entrada va a Diaris](/ca/help/journal), el dia i a l'hora que mostra Daylio, i dues entrades del mateix dia continuen sent dues entrades. Cada estat d'ànim omple [el seguiment de l'estat d'ànim](/ca/help/choose-trackers) a partir del seu grup d'estats d'ànim de Daylio, de manera que un estat d'ànim al qual has canviat el nom conserva el seu lloc a l'escala, i un estat d'ànim que has creat tu també obre l'entrada.",
             "Les activitats es converteixen en [factors](/ca/help/factors), i un factor nou conserva el seu grup de Daylio. Les escales com Energy o Stress arriben com una llista al final de l'entrada. Els títols de les notes, la negreta, la cursiva, el subratllat, el text ratllat i les llistes es conserven, les fotos s'importen com a imatges, les notes de veu com a adjunts, i una entrada destacada continua destacada. Els objectius i els dies importants es queden a Daylio, i el resum de la importació els compta."
           ]
         }
@@ -1560,6 +2001,30 @@
             "El quadern es converteix en una carpeta, amb una carpeta a dins per a cada grup de seccions i cada secció. Cada pàgina es converteix en una nota a la carpeta de la seva secció amb la data en què OneNote la va crear, i una subpàgina segueix la seva pàgina a la mateixa carpeta.",
             "Els encapçalaments, la negreta, la cursiva, el subratllat, els colors, els ressaltats, les llistes amb punts i numerades, les taules i els paràgrafs de codi arriben tal com eren. Una etiqueta de tasca es converteix en un element de llista de tasques, marcat si estava fet, i les altres etiquetes de nota com Important o Question es converteixen en etiquetes de la nota. [Els enllaços entre pàgines es converteixen en enllaços entre notes](/ca/help/note-links), i les imatges i els fitxers adjunts s'importen al teu emmagatzematge.",
             "Un fitxer de secció (.one) sol, o una carpeta de quadern en zip, també funciona. Els dibuixos fets amb llapis, les gravacions d'àudio i les equacions no tenen equivalent aquí, així que la previsualització de la importació els compta, i les pàgines de la paperera de OneNote no formen part del paquet."
+          ]
+        }
+      ]
+    },
+    "organic-maps": {
+      "app": "Organic Maps",
+      "title": "Exporta els teus marcadors d'Organic Maps",
+      "metaTitle": "Exporta els marcadors i els traçats d'Organic Maps - PrivacyNotes",
+      "lead": "Tria Export KMZ al costat d'una llista d'Organic Maps per importar-ne els marcadors i els traçats a PrivacyNotes. Si només vols una ruta, tria Export GPX.",
+      "sections": [
+        {
+          "h": "Desa una llista d'Organic Maps",
+          "steps": [
+            "Obre Bookmarks and Tracks a Organic Maps.",
+            "Toca els tres punts al costat del nom de la llista.",
+            "Tria \"Export KMZ\" o \"Export GPX\".",
+            "Desa el fitxer al dispositiu des del full de compartició."
+          ]
+        },
+        {
+          "h": "Conserva les carpetes de les llistes",
+          "p": [
+            "Importa el .kmz tal com està. També pots importar un fitxer .kml. Per importar diverses llistes alhora, posa els fitxers .kml o .gpx en un sol .zip. L'importador omet els fitxers .kmz inclosos dins d'un altre .zip.",
+            "PrivacyNotes torna a crear a Notes les carpetes amb nom del KML. Cada marcador es converteix en una nota amb el nom, la descripció i el marcador al mapa. Cada traçat té el seu propi [mapa de la ruta](/ca/help/gpx-tracks). Si un fitxer GPX conté traçats i punts de pas, els punts de pas s'afegeixen al primer traçat. Si només conté punts de pas, es crea una nota per a cadascun."
           ]
         }
       ]

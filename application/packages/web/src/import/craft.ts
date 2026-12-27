@@ -43,7 +43,7 @@ import { extractInlineTags } from '../notesRepo';
 import { withBareLinks } from './bareLinks';
 import { isBlobReferenced } from './blobImport';
 import { mapOutsideCode, mapOutsideFences, stripHtmlComments } from './codeSegments';
-import { detailsToFold } from './detailsFold';
+import { detailsToFold, trimBlankLines } from './detailsFold';
 import { FileKeys, LINK, fileResolver, keyFileRefs, readKeyedFiles } from './fileRefs';
 import { buildFolderTree } from './folderImport';
 import {
@@ -58,7 +58,7 @@ import {
 import { isoDay, untitledEntryTitle } from './journalImport';
 import { refusePrivacyNotesBackupZip } from './privacynotes';
 import type { ImportedNote, ParsedImport } from './types';
-import { mediaTooLargeWarning, zipEntryText } from './zipEntry';
+import { ImportTooLargeError, mediaTooLargeWarning, zipEntryText } from './zipEntry';
 import { openZip } from './zipOpen';
 
 const msg = (key: string, options: Record<string, unknown> = {}): string => i18n.t(`importLog:craft.${key}`, options);
@@ -116,11 +116,7 @@ function decodeCraftLinkEntities(raw: string): string {
     const code = hex ? Number.parseInt(hex, 16) : Number.parseInt(dec ?? '', 10);
     if (!Number.isFinite(code) || code < 0x20 || code > 0x10ffff) return whole;
     if (code === 0x3c || code === 0x3e) return whole; // never decode < or >
-    try {
-      return String.fromCodePoint(code);
-    } catch {
-      return whole;
-    }
+    return String.fromCodePoint(code);
   });
 }
 
@@ -148,14 +144,9 @@ function convertCraftHighlights(md: string): { text: string; count: number } {
     prose.replace(CRAFT_HIGHLIGHT_RE, (whole, inner: string) => {
       // Avoid namespace/scope chains like `a::b::c` where `::` sits inside a word.
       if (/^[^\s]+::[^\s]+$/.test(inner)) return whole;
-      // Handle Craft's trailing colon before closing `::` (e.g. `::Join us:::`).
-      let content = inner;
-      if (content.endsWith(':')) {
-        // Already captured inside `inner` because regex matched greedily up to last `::` or lazily before `:::`.
-      }
-      if (!content.trim()) return whole;
+      if (!inner.trim()) return whole;
       count++;
-      return `==${content}==`;
+      return `==${inner}==`;
     }),
   );
   // Fix `==text==:` when Craft wrote `::text:::` (a literal colon right before closing `::`).
@@ -183,12 +174,10 @@ function convertCraftMath(md: string): { text: string; count: number } {
         let j = i + 1;
         while (j < lines.length && !/^[ \t]*\$\$[ \t]*$/.test(lines[j]!)) j++;
         if (j < lines.length) {
-          const inner = lines.slice(i + 1, j);
-          while (inner.length && inner[0]!.trim() === '') inner.shift();
-          while (inner.length && inner[inner.length - 1]!.trim() === '') inner.pop();
+          const inner = trimBlankLines(lines, i + 1, j);
           if (inner.length) {
             count++;
-            out.push('$$', ...inner, '$$');
+            out.push('$$', inner.join('\n'), '$$');
           }
           i = j + 1;
           continue;
@@ -477,7 +466,8 @@ async function readCraft(file: File, onProgress?: (msg: string) => void): Promis
   let zip: JSZip;
   try {
     zip = await openZip(file);
-  } catch {
+  } catch (err) {
+    if (err instanceof ImportTooLargeError) throw err;
     throw new Error(msg('notCraft'));
   }
   await refusePrivacyNotesBackupZip(zip);

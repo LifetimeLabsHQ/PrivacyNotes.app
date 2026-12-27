@@ -84,9 +84,7 @@ struct RemoveActiveArgs: Decodable {
   let notifications: [RemoveActiveNotification]
 }
 
-func showNotification(invoke: Invoke, notification: Notification)
-  throws -> UNNotificationRequest
-{
+func showNotification(_ notification: Notification, completion: @escaping (Error?) -> Void) throws {
   var content: UNNotificationContent
   do {
     content = try makeNotificationContent(notification)
@@ -109,14 +107,7 @@ func showNotification(invoke: Invoke, notification: Notification)
     identifier: "\(notification.id)", content: content, trigger: trigger
   )
 
-  let center = UNUserNotificationCenter.current()
-  center.add(request) { (error: Error?) in
-    if let theError = error {
-      invoke.reject(theError.localizedDescription)
-    }
-  }
-
-  return request
+  UNUserNotificationCenter.current().add(request) { error in completion(error) }
 }
 
 struct CancelArgs: Decodable {
@@ -167,22 +158,50 @@ class NotificationPlugin: Plugin {
   @objc public func show(_ invoke: Invoke) throws {
     let notification = try invoke.parseArgs(Notification.self)
 
-    let request = try showNotification(invoke: invoke, notification: notification)
-    notificationHandler.saveNotification(request.identifier, notification)
-    invoke.resolve(Int(request.identifier) ?? -1)
+    // The planner retries a refused alarm only if this call rejects.
+    try showNotification(notification) { error in
+      if let error {
+        invoke.reject(error.localizedDescription)
+        return
+      }
+      self.notificationHandler.saveNotification(String(notification.id), notification)
+      invoke.resolve(notification.id)
+    }
   }
 
   @objc public func batch(_ invoke: Invoke) throws {
-    let args = try invoke.parseArgs(BatchArgs.self)
-    var ids = [Int]()
+    let notifications = try invoke.parseArgs(BatchArgs.self).notifications
+    let group = DispatchGroup()
+    let lock = NSLock()
+    var failed = Set<Int>()
 
-    for notification in args.notifications {
-      let request = try showNotification(invoke: invoke, notification: notification)
-      notificationHandler.saveNotification(request.identifier, notification)
-      ids.append(Int(request.identifier) ?? -1)
+    for (index, notification) in notifications.enumerated() {
+      group.enter()
+      let finish: (Error?) -> Void = { error in
+        if error == nil {
+          self.notificationHandler.saveNotification(String(notification.id), notification)
+        } else {
+          lock.lock()
+          failed.insert(index)
+          lock.unlock()
+        }
+        group.leave()
+      }
+      do {
+        try showNotification(notification, completion: finish)
+      } catch {
+        finish(error)
+      }
     }
 
-    invoke.resolve(ids)
+    group.notify(queue: .global()) {
+      if failed.isEmpty {
+        invoke.resolve(notifications.map(\.id))
+      } else {
+        let ids = failed.sorted().map { String(notifications[$0].id) }
+        invoke.reject("Failed notifications: " + ids.joined(separator: ","))
+      }
+    }
   }
 
   /// The Settings page for this app's notifications, where a denial is undone.

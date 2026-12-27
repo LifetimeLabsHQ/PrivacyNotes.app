@@ -6,7 +6,7 @@
 import { useSyncExternalStore } from 'react';
 import { credentialKey } from '../demo';
 import { createListeners } from '../listeners';
-import { readJson, writeJson } from '../localStore';
+import { readJson } from '../localStore';
 import type { BackupKeep, BackupPeriod, BackupType, PlacedFile } from './plan';
 
 export interface AutoBackupConfig {
@@ -21,10 +21,15 @@ export interface AutoBackupConfig {
   /** The last good run, ms: a placed file or "no changes". */
   lastGood?: number;
   lastFingerprint?: string;
+  lastRef?: string;
+  destination?: string;
+  /** A native picker can replace the folder before returning to the web view. */
+  changingFolder?: boolean;
   /** The last failed run, ms, and its cause. */
   lastFailure?: number;
-  /** The person confirmed a backup with far fewer items; cleared by the next normal one. */
-  shrinkAck?: boolean;
+  /** A repeat partial can avoid another write, but must retry the missing files. */
+  partialFingerprint?: string;
+  partialRef?: string;
   /** A shrunk backup waits for that confirmation. */
   shrunk?: { items: number; previous: number };
   /** Tier 3 "Not today": no due message before this time, ms. */
@@ -69,16 +74,73 @@ function defaultConfig(phone: boolean): AutoBackupConfig {
 
 let phoneDefault = false;
 let state: AutoBackupState | null = null;
+let cached: string | null = null;
+let cachedFiles: string | null = null;
+let cachedLog: string | null = null;
+type Stored = Partial<AutoBackupConfig> & Partial<Pick<AutoBackupState, 'files' | 'log'>>;
 const { subscribe, notify } = createListeners();
 
+// A split writer echoes the embedded list it read, even after saving a
+// different list. After restart, require a matching split success so a
+// stale mirror left by a quota error cannot undo a complete checkpoint.
+function reconcile(saved: Stored, separate: string | null, history: string | null): void {
+  if (!saved.files || !separate) return;
+  const embedded = JSON.stringify(saved.files);
+  if (separate === embedded) return;
+  const files: PlacedFile[] = JSON.parse(separate);
+  if (!Array.isArray(files)) return;
+  const log: RunLogEntry[] = history ? JSON.parse(history) : [];
+  const latest = files.at(-1);
+  const completed = latest && latest.owner === undefined && latest.at === saved.lastGood
+    && log[0]?.result === 'ok' && log[0].at === latest.at && history !== JSON.stringify(saved.log)
+    && !saved.files.some((file) => file.ref === latest.ref && file.at === latest.at);
+  const prior: Stored | null = cached && state ? JSON.parse(cached) : null;
+  const echoed = prior && prior.destination === saved.destination && JSON.stringify(prior.files) === embedded;
+  if (!completed && !echoed) return;
+  if (!completed && state && separate === cachedFiles) {
+    saved.files = state.files.slice();
+    return;
+  }
+  if (completed && state && saved.destination && state.config.destination === saved.destination
+    && !state.config.changingFolder && !saved.changingFolder) {
+    // Keep placements made since the split writer read its snapshot. Entries
+    // that it deliberately retired belong to the snapshot and stay retired.
+    const last = saved.files.at(-1);
+    const index = last ? state.files.findIndex((file) => file.ref === last.ref && file.at === last.at) : -1;
+    if (!last || index >= 0) {
+      const known = new Set([...saved.files, ...files].map((file) => file.ref));
+      const added = state.files.slice(index + 1).filter((file) => !known.has(file.ref));
+      files.splice(-1, 0, ...added);
+      const entries = state.log.filter((entry) => added.some((file) => file.at === entry.at));
+      log.splice(1, 0, ...entries);
+    }
+  }
+  saved.files = files;
+  if (completed) saved.log = log.slice(0, LOG_MAX);
+}
+
 function load(): AutoBackupState {
-  if (state) return state;
-  const stored = readJson<Partial<AutoBackupConfig> | null>(CONFIG_KEY(), null);
-  state = {
-    config: { ...defaultConfig(phoneDefault), ...stored },
-    files: readJson<PlacedFile[]>(FILES_KEY(), []),
-    log: readJson<RunLogEntry[]>(LOG_KEY(), []),
-  };
+  // A tab can acquire the run lock before its storage event is delivered.
+  let saved: Stored | null = null;
+  try {
+    const raw = localStorage.getItem(CONFIG_KEY());
+    const separate = localStorage.getItem(FILES_KEY());
+    const history = localStorage.getItem(LOG_KEY());
+    if (state && raw === cached && separate === cachedFiles && history === cachedLog) return state;
+    if (raw) saved = JSON.parse(raw) as Stored;
+    if (saved) reconcile(saved, separate, history);
+    cached = raw;
+    cachedFiles = separate;
+    cachedLog = history;
+  } catch {
+    if (state) return state;
+  }
+  const { files = readJson<PlacedFile[]>(FILES_KEY(), []), log = readJson<RunLogEntry[]>(LOG_KEY(), []), ...stored } = saved ?? {};
+  // Older lists only recorded missing files in the corresponding history row.
+  for (const file of files) {
+    if (file.partial === undefined && log.some((entry) => entry.at === file.at && entry.missing)) file.partial = true;
+  }
+  state = { config: { ...defaultConfig(phoneDefault), ...stored }, files, log };
   return state;
 }
 
@@ -98,25 +160,55 @@ export function getAutoBackup(): AutoBackupState {
   return load();
 }
 
-export function patchConfig(patch: Partial<AutoBackupConfig>): void {
+/** A successful write pairs the fingerprint with the exact list it describes.
+ *  A failed write leaves the last durable state in memory too. */
+export function patchConfig(patch: Partial<AutoBackupConfig>, files?: PlacedFile[], entry?: RunLogEntry, expectedFiles?: PlacedFile[]): boolean {
   const prev = load();
+  if (expectedFiles && prev.files !== expectedFiles) return false;
   const config = { ...prev.config, ...patch };
   for (const key of Object.keys(config) as (keyof AutoBackupConfig)[]) {
     if (config[key] === undefined) delete config[key];
   }
-  writeJson(CONFIG_KEY(), config);
-  publish({ ...prev, config });
+  const next = {
+    config,
+    files: files ?? prev.files,
+    log: entry ? [entry, ...prev.log].slice(0, LOG_MAX) : prev.log,
+  };
+  try {
+    const raw = JSON.stringify({ ...config, files: next.files, log: next.log });
+    if (localStorage.getItem(CONFIG_KEY()) !== cached || localStorage.getItem(FILES_KEY()) !== cachedFiles
+      || localStorage.getItem(LOG_KEY()) !== cachedLog) return false;
+    localStorage.setItem(CONFIG_KEY(), raw);
+    cached = raw;
+  } catch {
+    return false;
+  }
+  // Already open older tabs still read these lists. The checkpoint above
+  // stays authoritative if storage cannot also hold the compatibility copies.
+  try {
+    const separate = JSON.stringify(next.files);
+    if (localStorage.getItem(FILES_KEY()) === cachedFiles) {
+      localStorage.setItem(FILES_KEY(), separate);
+      cachedFiles = separate;
+      if (localStorage.getItem(LOG_KEY()) === cachedLog) {
+        const history = JSON.stringify(next.log);
+        localStorage.setItem(LOG_KEY(), history);
+        cachedLog = history;
+      }
+    }
+  } catch {
+    /* The checkpoint includes both records. */
+  }
+  publish(next);
+  return true;
 }
 
-export function setFiles(files: PlacedFile[]): void {
-  writeJson(FILES_KEY(), files);
-  publish({ ...load(), files });
+export function setFiles(files: PlacedFile[], expectedFiles?: PlacedFile[]): boolean {
+  return patchConfig({}, files, undefined, expectedFiles);
 }
 
 export function addLog(entry: RunLogEntry): void {
-  const log = [entry, ...load().log].slice(0, LOG_MAX);
-  writeJson(LOG_KEY(), log);
-  publish({ ...load(), log });
+  patchConfig({}, undefined, entry);
 }
 
 /** Forget everything: a different account arrived on this device, and one
@@ -139,7 +231,6 @@ export function clearAutoBackup(): void {
 if (typeof window !== 'undefined') {
   window.addEventListener('storage', (e) => {
     if (e.key !== null && ![CONFIG_KEY(), FILES_KEY(), LOG_KEY()].includes(e.key)) return;
-    state = null;
     publish(load());
   });
 }

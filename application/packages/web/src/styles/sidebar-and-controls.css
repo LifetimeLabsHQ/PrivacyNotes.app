@@ -19,7 +19,7 @@
 .pn-rail:is([data-fit='compact'], [data-fit='scroll']) {
   gap: 2px;
 }
-.pn-rail:is([data-fit='compact'], [data-fit='scroll']) button {
+.pn-rail:is([data-fit='compact'], [data-fit='scroll']) button:not([role='menuitem']) {
   width: 30px;
   height: 30px;
 }

@@ -1,3 +1,4 @@
+import { readableTask, taskReading, taskWire, checkTaskReply } from './bridgeTaskRoutes';
 import { db, type LocalNote } from '../db';
 import { folderNamePath, type FolderDef } from '../folders';
 import { effectiveNoteTags, extractInlineTags, noteHasTag } from '../inlineTags';
@@ -30,7 +31,8 @@ function wireNoteBase(n: LocalNote, folders: readonly FolderDef[]) {
     title: n.title,
     type: n.type ?? 'note',
     tags: [...(n.tags ?? [])],
-    inlineTags: extractInlineTags(n.body),
+    inlineTags: n.type === 'taskItem' ? [] : extractInlineTags(n.body),
+    ...(n.type === 'taskItem' && { task: taskWire(n) }),
     folder: wireFolder(n.folderId ?? null, folders),
     createdAt: n.createdAt,
     editedAt: editedAtOf(n),
@@ -43,7 +45,7 @@ function wireNoteBase(n: LocalNote, folders: readonly FolderDef[]) {
 }
 
 function wireListRow(n: LocalNote, folders: readonly FolderDef[]) {
-  const preview = deriveExcerpt(n, true).slice(0, BRIDGE_PREVIEW_CHARS);
+  const preview = (n.type === 'taskItem' ? taskReading(n) : deriveExcerpt(n, true)).slice(0, BRIDGE_PREVIEW_CHARS);
   return {
     ...wireNoteBase(n, folders),
     preview,
@@ -73,12 +75,12 @@ export const BRIDGE_READ_ROUTES: readonly BridgeRoute<CallCtx>[] = [
     method: 'status',
     needs: 'none',
     handler: async (_params, ctx) => {
-      const allowed = allowedFolderIds(ctx.settings, ctx.app.folders);
+      const allowed = ctx.settings.on ? allowedFolderIds(ctx.settings, ctx.app.folders) : [];
       const mutable = ctx.app.folders as FolderDef[];
       return {
-        account: ctx.host.cb.account.slice(0, 8),
+        account: ctx.settings.on ? ctx.host.cb.account.slice(0, 8) : '',
         on: ctx.settings.on,
-        home: wireFolder(ctx.settings.home, ctx.app.folders),
+        home: ctx.settings.on ? wireFolder(ctx.settings.home, ctx.app.folders) : null,
         scope: {
           all: ctx.settings.scope.all,
           unfiled: ctx.settings.scope.unfiled,
@@ -142,6 +144,11 @@ export const BRIDGE_READ_ROUTES: readonly BridgeRoute<CallCtx>[] = [
       if (!id) throw new BridgeError('bad_request');
       const row = await getNote(id);
       const protectedViews = ctx.app.protectedViews ?? [];
+      if (row && readableTask(row, ctx)) {
+        await ctx.host.logAction(ctx, 'notes.read', [row.id], 'ok', 1);
+        await checkTaskReply(ctx, [{ id: row.id, rev: bodyRev(row.body) }]);
+        return { ...wireNoteBase(row, ctx.app.folders), task: taskWire(row, true), markdown: taskReading(row), images: [] };
+      }
       if (!row || !usableNote(row, ctx.settings, ctx.app.folders, protectedViews)) {
         throw new BridgeError('not_found');
       }
@@ -179,17 +186,21 @@ export const BRIDGE_READ_ROUTES: readonly BridgeRoute<CallCtx>[] = [
       const filterType = params.type !== undefined && params.type !== null ? asString(params.type) : null;
       if (params.type !== undefined && params.type !== null && filterType === null) throw new BridgeError('bad_request');
 
+      if (params.completed !== undefined && (filterType !== 'taskItem' || typeof params.completed !== 'boolean')) {
+        throw new BridgeError('bad_request');
+      }
       const candidates = newestEditFirst(ctx.host.cb.candidateNotes());
 
       const matchesRow = (row: LocalNote): boolean => {
         const ok = wantTrashed
           ? restorableNote(row, ctx.settings, ctx.app.folders, protectedViews, allowed)
-          : usableNote(row, ctx.settings, ctx.app.folders, protectedViews, allowed);
+          : usableNote(row, ctx.settings, ctx.app.folders, protectedViews, allowed) ||
+            readableTask(row, ctx, params.completed === true, allowed);
         if (!ok) return false;
         if (!wantArchived && row.archived === 1) return false;
         if (filterFolderSet === null && (row.folderId ?? null) !== null) return false;
         if (filterFolderSet && (!row.folderId || !filterFolderSet.has(row.folderId))) return false;
-        if (filterTag && !noteHasTag(row, filterTag)) return false;
+        if (filterTag && !noteHasTag(row.type === 'taskItem' ? { ...row, body: '' } : row, filterTag)) return false;
         if (filterType && (row.type ?? 'note') !== filterType) return false;
         return true;
       };
@@ -224,6 +235,7 @@ export const BRIDGE_READ_ROUTES: readonly BridgeRoute<CallCtx>[] = [
       }
 
       await ctx.host.logAction(ctx, 'notes.list', [], 'ok', rows.length);
+      await checkTaskReply(ctx, rows.filter(n => n.type === 'taskItem'));
       return { notes: rows, nextCursor };
     },
   },
@@ -251,7 +263,7 @@ export const BRIDGE_READ_ROUTES: readonly BridgeRoute<CallCtx>[] = [
         const fetched = await db.notes.bulkGet(hitIds.slice(i, i + 100));
         for (const row of fetched) {
           if (!row) continue;
-          if (!usableNote(row, ctx.settings, ctx.app.folders, protectedViews, allowed)) continue;
+          if (!usableNote(row, ctx.settings, ctx.app.folders, protectedViews, allowed) && !readableTask(row, ctx, false, allowed)) continue;
           if (!wantArchived && row.archived === 1) continue;
           rows.push(wireListRow(row, ctx.app.folders));
           if (rows.length >= limit) break;
@@ -259,6 +271,7 @@ export const BRIDGE_READ_ROUTES: readonly BridgeRoute<CallCtx>[] = [
       }
 
       await ctx.host.logAction(ctx, 'notes.search', [], 'ok', rows.length);
+      await checkTaskReply(ctx, rows.filter(n => n.type === 'taskItem'));
       return { notes: rows };
     },
   },

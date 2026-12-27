@@ -159,7 +159,7 @@ export function VaultCustomFields({ fields, onChange, appendOnly, types = EXTENS
       {fields.length < INBOX_CUSTOM_FIELD_LIMITS.count && (
         <DashedAddButton
           fullWidth
-          className="mt-2"
+          className={fields.length > 0 ? 'mt-2' : undefined}
           onClick={() => onChange([...fields, newLoginField('text')])}
         >
           {t('shell:contacts.addField')}

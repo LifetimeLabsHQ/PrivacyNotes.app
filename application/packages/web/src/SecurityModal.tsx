@@ -1,11 +1,12 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Fingerprint, Key, Lock, Shield } from './icons';
+import { Fingerprint, Key, Lock, Shield, Globe } from './icons';
 import { useAuth } from './auth';
 import { isDemoMode } from './demo';
 import { useUnsyncedLocalVault } from './localOnly';
 import { DemoAccountTeaser } from './DemoAccountTeaser';
 import { LocalOnlyNotice } from './LocalOnlyNotice';
+import { LeakChecks, WebsiteIcons } from './PrivacySettings';
 import { SettingsTabStrip, settingsTabClass } from './settingsUI';
 import { Modal, SettingsTabLabel } from './ui';
 import { passkeysReleased } from './passkeysRelease';
@@ -14,12 +15,12 @@ import { PhraseTab } from './security/PhraseTab';
 import { PasskeysTab } from './security/PasskeysTab';
 import { PinTab } from './security/PinTab';
 import { TwoFactorTab } from './security/TwoFactorTab';
-import type { UserSettings } from './userSettings';
+import type { BindSetting, UserSettings } from './userSettings';
 import { usePaneTab } from './settingsPaneTab';
 
 /** `passkeys` is the old tab of its own: a link or a remembered tab that
  *  names it opens the 2FA tab, which holds the passkeys since they merged. */
-type Tab = 'pin' | 'phrase' | 'biometric' | 'twoFactor' | 'passkeys';
+type Tab = 'vault' | 'pin' | 'phrase' | 'biometric' | 'twoFactor' | 'passkeys';
 
 type Props = {
   phrase: string;
@@ -43,6 +44,7 @@ type Props = {
   onAppLockTimeoutChange: (minutes: number) => void;
   /** Current settings - needed so PIN set/clear can return updated blob. */
   userSettings: UserSettings;
+  bind: BindSetting;
   /** Persist updated settings (PIN changes). Parent owns save + sync. */
   /** `base` is the copy this surface was rendered with; the parent applies
    *  only the credential keys that differ between it and `next`. */
@@ -71,6 +73,7 @@ export function SecurityModal({
   appLockTimeoutMinutes,
   onAppLockTimeoutChange,
   userSettings,
+  bind,
   onSettingsChange,
   pubkey,
   embedded = false,
@@ -130,10 +133,20 @@ export function SecurityModal({
           )}
         </span>
       </TabButton>
+      <TabButton setting="security.vault" active={tab === 'vault'} onClick={() => pickTab('vault')}>
+        <Globe aria-hidden="true" />
+        <span>{t('settings:overview.privacyTab')}</span>
+      </TabButton>
     </SettingsTabStrip>
   );
   const body = (
     <>
+    {tab === 'vault' && (
+      <div className="divide-y divide-divider">
+        <WebsiteIcons />
+        <LeakChecks bind={bind} />
+      </div>
+    )}
     {tab === 'twoFactor' && (
       localOnly ? (
         <LocalOnlyNotice feature="twoFactorPasskeys" onOpenSync={onOpenSync} />
@@ -159,6 +172,7 @@ export function SecurityModal({
 
     {tab === 'pin' && (
       <PinTab
+        pinTimeoutMinutes={pinTimeoutMinutes}
         phrase={phrase}
         pubkey={pubkey}
         localOnly={localOnly}

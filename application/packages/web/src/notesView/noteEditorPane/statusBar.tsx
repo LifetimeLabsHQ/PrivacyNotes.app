@@ -6,6 +6,7 @@ import { WordCount } from '../../WordCount';
 import type { SelectionCounts } from '../../wordCountUtils';
 import { storedNoteBytes } from '../../sync';
 import { readPageNumbers, toggleEditorPageNumbersSetting } from '../../pageNumbers';
+import { VimFooterToggle } from '../../vim/VimToggleControls';
 import type { NoteEditorPaneProps } from './types';
 import type { useTextViews } from './useTextViews';
 import type { TFunction } from 'i18next';
@@ -21,6 +22,7 @@ export function renderStatusBar(args: Pick<ReturnType<typeof useTextViews>,
   & {
     showStatusBar: boolean;
     footerDivider: boolean;
+    vimBar: boolean;
     pageNumbers: ReturnType<typeof readPageNumbers>;
     session: ReturnType<typeof useEditorSession>;
     isTemplate: boolean;
@@ -29,16 +31,17 @@ export function renderStatusBar(args: Pick<ReturnType<typeof useTextViews>,
     readOnlyText: boolean;
     t: TFunction<'notes', undefined>;
     selectionCounts: SelectionCounts | null;
+    vimFooterDoor?: { on: boolean; isPro: boolean; onToggle: () => void };
   }) {
   const {
-    showStatusBar, footerDivider, hasCenterPage, pageNumbers, editorPageBadge, session, selected, splitNote, view, isTemplate,
+    showStatusBar, footerDivider, vimBar, hasCenterPage, pageNumbers, editorPageBadge, session, selected, splitNote, view, isTemplate,
     onOverSyncLimit, selectedEditorMode, invisibles, setInvisibles, showEditorPageNumbers, mutateSettings, footerScreen,
-    footerPinned, readOnlyText, toggleEditorMode, t, selectionCounts,
+    footerPinned, readOnlyText, toggleEditorMode, t, selectionCounts, vimFooterDoor,
   } = args;
   return showStatusBar && (
     <div
       data-pn-status-bar=""
-      className={`@container/status shrink-0 border-t ${footerDivider ? 'border-divider/60' : 'border-transparent'} pt-2 ${hasCenterPage ? 'grid grid-cols-[1fr_auto_1fr]' : 'flex justify-between'} items-start gap-3`}
+      className={`@container/status shrink-0 border-t ${footerDivider && !vimBar ? 'border-divider/60' : 'border-transparent'} ${vimBar ? 'pt-1' : 'pt-2'} ${hasCenterPage ? 'grid grid-cols-[1fr_auto_1fr]' : 'flex justify-between'} items-center gap-3`}
     >
       <div className="min-w-0 flex items-start gap-1.5">
         {pageNumbers.placement === 'left' && editorPageBadge && (
@@ -77,7 +80,14 @@ export function renderStatusBar(args: Pick<ReturnType<typeof useTextViews>,
           {editorPageBadge}
         </div>
       )}
-      <div className="shrink-0 flex items-start justify-end gap-3">
+      <div className="shrink-0 flex items-center justify-end gap-3">
+        {vimFooterDoor && (
+          <VimFooterToggle
+            checked={vimFooterDoor.on}
+            pro={!vimFooterDoor.isPro}
+            onClick={vimFooterDoor.onToggle}
+          />
+        )}
         {view !== 'trash' && !readOnlyText && (
           <button
             type="button"

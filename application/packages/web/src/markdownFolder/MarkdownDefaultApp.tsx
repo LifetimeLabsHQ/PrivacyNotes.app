@@ -1,35 +1,10 @@
-/**
- * The "open .md files with PrivacyNotes" control, in its four homes.
- *
- * One status, four frames sized for each surface:
- *
- *   - `MarkdownDefaultAppPopover` - anchored to the folder toolbar's Markdown
- *     button, including in grid mode where the resting file pane is hidden.
- *   - `MarkdownDefaultAppCard` - centered in the resting file pane when a
- *     folder is open and no file is selected.
- *   - `MarkdownDefaultAppRow` - footer row of `MarkdownPitch` in both the
- *     explainer modal and the no-folder empty state.
- *   - `DefaultAppSettingsRow` - row in Settings > Editor (also serving `.txt`).
- *
- * Every frame renders nothing outside the desktop app. The first three also
- * wait for the initial status read so the control never flashes an offer when
- * PrivacyNotes already owns the association; the settings row renders a
- * checking state immediately so settings search has a stable scroll target.
- *
- * Rendered as a button rather than a toggle because desktop OSes provide no API
- * to relinquish default-handler ownership (`defaultApp.ts`).
- *
- */
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ArrowSquareOut, CheckCircle, FileMd, FileText } from '../icons';
-import { Button, Popover, RowTitle, SETTINGS_HELP, SETTINGS_ROW, StatusLine } from '../ui';
+import { Archive, ArrowSquareOut, Calendar, Check, CheckCircle, Eye, FileMd, FileText, Info, PencilSimple, Shapes } from '../icons';
+import { Button, Popover, RowTitle, SETTINGS_GROUP, SETTINGS_HELP, settingsChipClass, StatusLine } from '../ui';
 import {
-  claimDefaultApp,
-  markDefaultAppOurs,
-  openOsDefaultAppSettings,
+  useDefaultAppAction,
   useDefaultApp,
-  watchClaim,
   type AssocKind,
   type MarkdownAssoc,
 } from './defaultApp';
@@ -42,46 +17,6 @@ const HINT_KEY: Record<MarkdownAssoc['platform'], string> = {
   windows: 'markdown.assocHintExplorer',
   linux: 'markdown.assocHintFileManager',
 };
-
-/**
- * Shared state and action for claiming or opening OS default-app settings.
- *
- * Keyed on `settable` rather than the platform name so native capability
- * changes stay encapsulated in `defaultApp.ts`.
- */
-function useDefaultAppAction(kind: AssocKind = 'markdown') {
-  const assoc = useDefaultApp(kind);
-  const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
-
-  // Clear any prior error when ownership changes externally (e.g. via System Settings)
-  // so a stale failure line cannot linger under a confirmed ownership state.
-  useEffect(() => { setFailed(false); }, [assoc?.owner]);
-
-  async function run() {
-    if (!assoc || busy) return;
-    setBusy(true);
-    setFailed(false);
-    try {
-      if (assoc.settable) {
-        await claimDefaultApp(kind);
-        // Linux writes the association synchronously; macOS shows a system
-        // confirmation dialog and updates asynchronously via `watchClaim`.
-        if (assoc.platform === 'linux') markDefaultAppOurs(kind);
-        else void watchClaim(kind);
-      } else {
-        // Windows opens system settings; the window focus listener refreshes status on return.
-        await openOsDefaultAppSettings();
-      }
-    } catch {
-      setFailed(true);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return { assoc, busy, failed, run };
-}
 
 /** Current handler description for Markdown files, or null when unknown.
  *  Windows adds the manual-settings note. */
@@ -302,93 +237,104 @@ export function MarkdownDefaultAppPopover({
   );
 }
 
-/** Per-kind metadata for the Settings > Editor rows. On macOS the plain-text
- *  claim also covers extensionless text files; on Windows defaults bind per extension. */
-const ROW: Record<AssocKind, {
-  icon: typeof FileMd;
-  title: string;
-  hint: (p: MarkdownAssoc['platform']) => [ns: 'shell' | 'settings', key: string];
-  finderSteps: [ns: 'shell' | 'settings', key: string];
-}> = {
-  markdown: {
-    icon: FileMd,
-    title: 'importExport:sourceLabel.markdownFolder',
-    hint: () => ['settings', 'appearance.defaultAppsMarkdownHint'],
-    finderSteps: ['shell', 'markdown.assocFinderSteps'],
-  },
-  text: {
-    icon: FileText,
-    title: 'appearance.defaultAppsText',
-    hint: (p) => ['settings', p === 'windows' ? 'appearance.defaultAppsTextHintWindows' : 'appearance.defaultAppsTextHint'],
-    finderSteps: ['settings', 'appearance.defaultAppsTextFinderSteps'],
-  },
-};
+const GROUPS: { icon: typeof FileMd; title: string; kinds: AssocKind[] }[] = [
+  { icon: PencilSimple, title: 'appearance.defaultAppsEdit', kinds: ['markdown', 'text'] },
+  { icon: Eye, title: 'appearance.defaultAppsView', kinds: ['pdf', 'docx', 'odt', 'rtf', 'eml', 'csv', 'tsv'] },
+  { icon: FileText, title: 'appearance.copyFormatPlain', kinds: ['log', 'json', 'yaml', 'xml'] },
+  { icon: Shapes, title: 'appearance.defaultAppsDrawings', kinds: ['excalidraw', 'canvas'] },
+  { icon: Calendar, title: 'importExport:importPick.groupCalendar', kinds: ['ics', 'vcf'] },
+  { icon: Archive, title: 'appearance.defaultAppsBackup', kinds: ['pnbackup', 'pnbackupz'] },
+];
 
-/**
- * Row in Settings > Editor under "Open with PrivacyNotes" for Markdown or Text
- * (`.txt`) files. Omitted for `text` on Linux where no plain-text claim is offered.
- *
- */
-export function DefaultAppSettingsRow({ kind }: { kind: AssocKind }) {
+function FileTypeChip({ kind, selected, onSelect }: { kind: AssocKind; selected: boolean; onSelect: () => void }) {
   const { t } = useTranslation('settings');
-  const { t: tShell } = useTranslation('shell');
+  const ours = useDefaultApp(kind)?.owner === 'ours';
+  const ext = kind === 'markdown' ? '.md' : kind === 'text' ? '.txt' : `.${kind}`;
+  return (
+    <button
+      type="button"
+      aria-pressed={selected}
+      aria-label={ours ? `${ext}, ${t('appearance.defaultAppsIsDefault')}` : ext}
+      onClick={onSelect}
+      className={`${settingsChipClass(ours)} gap-1 ${selected ? 'ring-2 ring-accent' : ''}`}
+    >
+      {ours && <Check aria-hidden="true" />}
+      <bdi dir="ltr">{ext}</bdi>
+    </button>
+  );
+}
+
+function DefaultAppDetails({ kind }: { kind: AssocKind }) {
+  const { t } = useTranslation('settings');
   const { assoc, busy, failed, run } = useDefaultAppAction(kind);
-  const markdown = useDefaultApp('markdown');
-  if (kind === 'text' && markdown?.platform === 'linux') return null;
-  const row = ROW[kind];
-  const tr = ([ns, key]: [ns: 'shell' | 'settings', key: string], opts: Record<string, string> = {}) =>
-    ns === 'shell' ? tShell(key, opts) : t(key, opts);
-  const isOurs = assoc?.owner === 'ours';
+  const [showSteps, setShowSteps] = useState(false);
+  const explain = assoc?.platform !== 'windows' && (assoc?.owner === 'ours' || assoc?.finderOnly || assoc?.settable === false);
+  const title = kind === 'markdown' ? 'importExport:sourceLabel.markdownFolder'
+    : kind === 'text' ? 'appearance.defaultAppsText' : `appearance.defaultAppsFormats.${kind}`;
+
+  const hint = kind === 'text' && assoc?.platform === 'macos' ? 'appearance.defaultAppsPlainMac'
+    : kind === 'pnbackup' || kind === 'pnbackupz' ? 'appearance.defaultAppsRestore'
+    : ['excalidraw', 'canvas', 'ics', 'vcf'].includes(kind) ? 'appearance.defaultAppsImport' : null;
 
   let status: string;
-  if (!assoc) {
-    status = tShell('markdown.assocReading');
-  } else {
-    const parts = [tr(row.hint(assoc.platform))];
-    if (!isOurs && assoc.owner === 'other') {
-      parts.push(
-        assoc.otherName
-          ? t('appearance.defaultAppsOwnerOther', { app: assoc.otherName })
-          : t('appearance.defaultAppsOwnerOtherUnnamed'),
-      );
-    } else if (!isOurs && assoc.owner === 'none') parts.push(t('appearance.defaultAppsOwnerNone'));
-    if (!isOurs && !assoc.settable) parts.push(tShell('markdown.assocWindowsManual'));
-    if (!isOurs && assoc.finderOnly) parts.push(tr(row.finderSteps));
-    status = parts.join(' ');
+  if (assoc === undefined) status = t('shell:markdown.assocReading');
+  else if (!assoc) status = t('appearance.defaultAppsUnavailable');
+  else if (assoc.owner === 'unknown') status = t('appearance.defaultAppsUnknown');
+  else if (assoc.owner === 'none') status = t('appearance.defaultAppsOwnerNone');
+  else {
+    const app = assoc.owner === 'ours' ? t('notes:settings.groupBrand') : assoc.otherName;
+    status = app ? t('appearance.defaultAppsOwnerOther', { app }) : t('appearance.defaultAppsOwnerOtherUnnamed');
   }
 
   return (
-    <div className={SETTINGS_ROW}>
-      {/* `lg:flex-1` lets the helper line wrap within its column rather than
-          pushing the action button onto its own row. */}
-      <div className="min-w-0 lg:flex-1">
-        <RowTitle icon={row.icon}>{t(row.title)}</RowTitle>
+    <div className="flex flex-col gap-2 py-3 @md:flex-row @md:items-center @md:gap-4">
+      <div className="min-w-0 @md:flex-1 [overflow-wrap:anywhere]" aria-live="polite">
+        <p className="text-body font-medium">{t(title)}</p>
         <p className={`${SETTINGS_HELP} mt-0.5`}>{status}</p>
-        {failed && (
-          <div className="mt-1">
-            <StatusLine tone="danger">{tShell('markdown.assocFailed')}</StatusLine>
-          </div>
+        {hint && <p className={SETTINGS_HELP}>{t(hint)}</p>}
+        {assoc && explain && showSteps && (
+          <p className={`${SETTINGS_HELP} mt-1`}>{t(`appearance.defaultAppsSteps.${assoc.platform}`)}</p>
         )}
+        {failed && <StatusLine tone="danger">{t('shell:markdown.assocFailed')}</StatusLine>}
       </div>
-      {/* Disabled confirmation matches the action button's footprint so both
-          states align in the settings group. */}
-      {assoc && !(!isOurs && assoc.finderOnly) && (isOurs ? (
-        <Button icon={<CheckCircle weight="fill" aria-hidden="true" className="shrink-0 text-success" />} disabled>
-          {t('appearance.defaultAppsIsDefault')}
+      {assoc && (explain ? (
+        <Button icon={<Info aria-hidden="true" />} aria-expanded={showSteps} onClick={() => setShowSteps(!showSteps)}>
+          {t('appearance.defaultAppsHow')}
         </Button>
       ) : (
         <Button
-          icon={assoc.settable
-            ? <CheckCircle aria-hidden="true" className="shrink-0" />
-            : <ArrowSquareOut aria-hidden="true" className="shrink-0" />}
+          icon={assoc.settable ? <CheckCircle aria-hidden="true" /> : <ArrowSquareOut aria-hidden="true" />}
+          iconEnd={!assoc.settable}
           onClick={() => void run()}
           disabled={busy}
         >
-          {busy
-            ? tShell('markdown.assocWorking')
-            : assoc.settable ? t('appearance.defaultAppsMakeDefault') : tShell('markdown.assocWindowsOpen')}
+          {busy ? t('shell:markdown.assocWorking')
+            : assoc.settable ? t('appearance.defaultAppsMakeDefault') : t('appearance.defaultAppsWindows')}
         </Button>
       ))}
     </div>
+  );
+}
+
+export function DefaultAppSettings() {
+  const { t } = useTranslation('settings');
+  const [selected, setSelected] = useState<AssocKind>('markdown');
+  return (
+    <>
+      <p className={SETTINGS_HELP}>{t('appearance.defaultAppsHelp')}</p>
+      <div className={`${SETTINGS_GROUP} @container bg-surface-2 px-3.5`}>
+        {GROUPS.map(({ icon, title, kinds }) => (
+          <div key={title} className="grid items-center gap-2 py-3 [overflow-wrap:anywhere] @md:grid-cols-[12rem_minmax(0,1fr)] @md:gap-x-4">
+            <RowTitle icon={icon}>{t(title)}</RowTitle>
+            <div className="flex flex-wrap gap-2">
+              {kinds.map(kind => (
+                <FileTypeChip key={kind} kind={kind} selected={kind === selected} onSelect={() => setSelected(kind)} />
+              ))}
+            </div>
+          </div>
+        ))}
+        <DefaultAppDetails key={selected} kind={selected} />
+      </div>
+    </>
   );
 }

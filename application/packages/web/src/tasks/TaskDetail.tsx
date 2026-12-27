@@ -1,0 +1,311 @@
+import { taskFailure } from './taskError';
+import { TOUCH_TARGET } from '../touchTarget';
+import { lazyModal } from '../chunkLoad';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import type { LocalNote } from '../db';
+import { Archive, ArrowCounterClockwise, ClockCounterClockwise, iconOpenInTab, ListChecks, Lock, LockOpen, PencilSimpleSlash,
+  PILLAR_GLYPHS, Shield, Trash, WarningCircle } from '../icons';
+import { Button, ButtonRow, CloseButton, Modal, ModalFooter, SETTINGS_EYEBROW, TaskCheckbox, TextField } from '../ui';
+import { TITLE_MAX_LENGTH } from '../itemLimits';
+import { startPinKeepAlive } from '../pinKeepAlive';
+import { useIsPhoneLayout } from '../useIsMobile';
+import { ReminderPermissionControl, useReminderPermission } from '../notesView/useReminders';
+import { IconUpgrade } from '../proMark';
+import { taskAlertPassed } from '../taskReminderSyntax';
+import { taskDoneNow } from '../taskDoneSyntax';
+import { taskDoneFullLabel } from '../taskReminderText';
+import type { TaskPort } from '../notesView/useStandalone';
+import type { TaskAction, TaskFields as Changes } from './taskChanges';
+import type { TaskRow } from './taskViews';
+import { useTaskForm } from './useTaskForm';
+import { TaskFields, type FieldChange } from './TaskFields';
+import { TaskNotes, TaskSteps, TaskTags } from './TaskEditor';
+import { sameTaskRevision, standaloneOf } from './standaloneProjection';
+import { canOpenTaskTab, useSourceName } from './TaskRows';
+
+const TaskMove = lazyModal(() => import('./TaskMove').then(m => m.default));
+
+type Props = {
+  port: TaskPort;
+  owner: LocalNote;
+  today: string;
+  groups: ReadonlyMap<string, LocalNote>;
+  row?: TaskRow;
+  steps?: boolean;
+  embedded?: boolean;
+  newTabButton?: ReactNode;
+  onClose: () => void;
+  onSaved: (operation?: string) => void;
+  onOpenSource?: (source: TaskRow) => void;
+  onOpenTab?: (row: TaskRow) => void;
+  onChange?: (field: FieldChange) => void;
+};
+
+function Container({ children, close, busy, embedded, newTabButton, title }: {
+  children: ReactNode; close: () => void; busy?: boolean; embedded?: boolean; newTabButton?: ReactNode; title: string;
+}) {
+  const phone = useIsPhoneLayout();
+  return (
+    <Modal placement="end" embedded={embedded} embeddedClassName="flex min-h-0 min-w-0 flex-1 flex-col"
+      data-tasks-detail={embedded ? 'pane' : phone ? 'phone' : 'side'} header="bar" icon={<PILLAR_GLYPHS.tasks />}
+      title={title} onClose={close} escape={!busy} closeOnBackdrop={!busy}
+      className="flex min-h-0 flex-col overflow-hidden md:max-w-md">
+      {embedded && (
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-divider px-4 py-2">
+          <h2 className="min-w-0 flex-1 truncate text-heading font-semibold text-pn">{title}</h2>
+          {newTabButton}
+          <CloseButton onClick={close} disabled={busy} />
+        </div>
+      )}
+      {children}
+    </Modal>
+  );
+}
+
+export default function TaskDetail(props: Props) {
+  const { port, owner, embedded, onClose } = props;
+  const { t } = useTranslation('shell');
+  const shielded = !port.open || port.gated(owner);
+  const protect = port.protected(owner);
+  const ids = port.openTasks;
+  useLayoutEffect(() => {
+    ids.add(owner.id);
+    return () => { ids.delete(owner.id); };
+  }, [ids, owner.id]);
+  useEffect(() => {
+    if (!shielded && protect) return startPinKeepAlive(port.pinTimeout);
+  }, [shielded, protect, port.pinTimeout]);
+  if (shielded) return (
+    <Container close={onClose} embedded={embedded} newTabButton={props.newTabButton} title={t('standalone.detail')}>
+      <div className="my-auto px-5 text-center">
+        <Button icon={<LockOpen />} onClick={() => port.unlock(owner)}>{t('standalone.unlock')}</Button>
+      </div>
+    </Container>
+  );
+  return <Contents {...props} />;
+}
+
+function AlertStatus({ port, past }: { port: TaskPort; past: boolean }) {
+  const { t } = useTranslation(['shell', 'settings']);
+  const permission = useReminderPermission();
+  const needsPro = port.writable && !port.scope.access()?.paid;
+  if (!past && !needsPro && permission === 'granted') return null;
+  const message = past ? t('standalone.reminderPast') : needsPro ? t('standalone.alertsPro')
+    : permission === 'denied' ? t('settings:calendar.permissionDenied')
+      : permission === 'unsupported' ? t('standalone.noNotifications') : '';
+  return (
+    <div data-tasks-alert-status={past ? 'past' : needsPro ? 'pro' : permission} className="space-y-2">
+      {message && <p role="status" className="flex gap-1 text-small text-pn-muted"><WarningCircle className="shrink-0" aria-hidden="true" />{message}</p>}
+      {!past && (needsPro
+        ? <Button variant="upgrade" icon={<IconUpgrade aria-hidden="true" />} onClick={port.upgrade}>{t('settings:plan.upgradeToPro')}</Button>
+        : <ReminderPermissionControl />)}
+    </div>
+  );
+}
+
+function Contents({ port, owner, row, today, groups, steps: finish, embedded, newTabButton, onClose, onSaved, onOpenSource, onOpenTab, onChange }: Props) {
+  const { t } = useTranslation(['shell', 'notes', 'editor', 'common']);
+  const sourceName = useSourceName();
+  const [opened, setOpened] = useState(owner);
+  const form = useTaskForm('detail', opened);
+  const start = form.original ?? opened;
+  const { patch = {}, step: newStep = '' } = form.values;
+  const [busy, setBusy] = useState(false);
+  const [prompt, setPrompt] = useState<'discard' | 'steps' | 'move' | 'trash' | 'history' | null>(finish ? 'steps' : null);
+  const [error, setError] = useState('');
+  const submitting = useRef(false);
+  const source = row && !row.task.standalone ? row : null;
+  const decoded = source ? null : standaloneOf(start);
+  const value = decoded?.kind === 'task' ? decoded.value : null;
+  const past = row?.task.standalone?.history ? value?.history?.find(h => h.occurrence === row.task.lineIdx) : undefined;
+  const revisionChanged = !sameTaskRevision(owner, start);
+  const available = !busy && !revisionChanged && !owner.locked;
+  const edit = available && port.writable && !past && !owner.trashed && !owner.archived && !!value;
+  const dirty = !!Object.keys(patch).length || !!newStep;
+  useLayoutEffect(() => {
+    if (!dirty && !busy && !prompt && !form.original && revisionChanged) setOpened(owner);
+  }, [dirty, busy, prompt, form.original, revisionChanged, owner]);
+  const update = (fields: Changes) => { form.change({ patch: { ...patch, ...fields } }); setError(''); };
+  const fields = past ?? value ?? source?.task;
+  const steps = patch.steps ?? (past ?? value)?.steps ?? [];
+  const notes = patch.notes ?? value?.notes ?? '';
+  const checked = !!(past || value?.checked || source?.task.checked);
+  const title = patch.title ?? past?.title ?? source?.title ?? start.title;
+  const reminder = patch.reminder === undefined ? fields?.reminder : patch.reminder ?? undefined;
+  const priority = patch.priority === undefined ? fields?.priority : patch.priority ?? undefined;
+  const close = () => {
+    if (busy) return;
+    if (dirty) setPrompt('discard');
+    else onClose();
+  };
+  async function apply(action: TaskAction) {
+    if (submitting.current || busy || revisionChanged) return;
+    submitting.current = true;
+    setBusy(true);
+    try {
+      const result = await port.change([start], action);
+      onSaved(result.operation);
+    } catch (err) {
+      setError(taskFailure(err, t, 'draft'));
+    } finally {
+      setPrompt(null);
+      setBusy(false);
+      submitting.current = false;
+    }
+  }
+  function save() {
+    if (!edit || !dirty || !title.trim()) return;
+    if (steps.some(s => !s.title.trim())) { setError(t('standalone.stepBlank')); return; }
+    const pending = newStep.trim() ? [{ id: crypto.randomUUID(), title: newStep.trim(), checked: false }] : [];
+    void apply({ kind: 'edit', ...patch, ...(pending.length ? { steps: [...steps, ...pending] } : {}) });
+  }
+  function toggle() {
+    if (!edit || dirty) return;
+    if (!checked && steps.some(s => !s.checked)) setPrompt('steps');
+    else void apply({ kind: checked ? 'reopen' : 'complete' });
+  }
+  const sourceLabel = row ? sourceName(row) : value?.groupId && groups.get(value.groupId)?.title || t('standalone.inbox');
+  const editable = edit ? update : undefined;
+  const detailTitle = decoded?.kind === 'group' ? t('standalone.list') : t('standalone.detail');
+  const openTab = onOpenTab && row && canOpenTaskTab(row) && !dirty && !busy && !revisionChanged && (
+    <Button icon={iconOpenInTab()} onClick={() => onOpenTab(row)}>{t('contextMenu.openInTab')}</Button>
+  );
+  return (
+    <Container title={detailTitle} embedded={embedded} newTabButton={!dirty && !busy && newTabButton} close={close} busy={busy}>
+      <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overscroll-contain p-5 text-pn"
+        onKeyDown={e => {
+          if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.nativeEvent.isComposing) { e.preventDefault(); save(); }
+        }}>
+        {!!owner.pinProtected && (
+          <Button icon={<Lock />} className="self-start" onClick={() => port.lock(owner.id)}>
+            {t('notes:editor.lockNow')}
+          </Button>
+        )}
+        <div className="space-y-3">
+          <div className="flex items-start gap-3">
+            {value && <TaskCheckbox className={'justify-center [@media(hover:hover)]:mt-2 ' + TOUCH_TARGET} checked={checked} disabled={!edit || dirty}
+              aria-label={[t(checked ? 'tasksList.markIncomplete' : 'tasksList.markComplete'), title].join(', ')} onChange={toggle} />}
+            {edit ? (
+              <TextField value={title} data-tasks-edit-title="" className="flex-1 font-semibold" maxLength={TITLE_MAX_LENGTH}
+                aria-label={t('standalone.taskTitle')} onChange={e => update({ title: e.target.value })} />
+            ) : <h3 className="min-w-0 break-words text-heading font-semibold" dir="auto">{title}</h3>}
+          </div>
+          {fields && (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="flex min-w-0 items-center gap-1 text-small text-pn-muted">
+                <ListChecks aria-hidden="true" /><span className="truncate" dir="auto">{sourceLabel}</span>
+              </span>
+              <TaskFields always={!!(edit || source)} port={port} today={today} checked={checked} priority={priority}
+                reminder={reminder} onChange={source && available ? onChange : editable} />
+            </div>
+          )}
+          {checked && fields?.done && <p className="text-small text-pn-muted">{t('taskDone.label', { when: taskDoneFullLabel(fields.done) })}</p>}
+          {value && !checked && !owner.trashed && !owner.archived && reminder?.time && (
+            <AlertStatus port={port} past={(patch.reminder === undefined && !!value.suppression) || taskAlertPassed(reminder, taskDoneNow())} />
+          )}
+          {!!owner.locked && <p className="text-small text-pn-muted">{t('dashboard.taskReadOnly')}</p>}
+          {source ? (
+            <>
+              <p className="text-small text-pn-muted">{t('standalone.sourceChange')}</p>
+              <ButtonRow>
+                <Button action="open" onClick={() => onOpenSource?.(source)}>{t('tasksList.openSourceNote')}</Button>
+                {openTab}
+              </ButtonRow>
+            </>
+          ) : openTab}
+          {decoded && decoded.kind !== 'group' && !value && <p role="alert">{t('standalone.invalid')}</p>}
+        </div>
+        {value && (
+          <>
+            <TaskSteps steps={steps} change={editable} draft={newStep} setDraft={step => form.change({ step })} />
+            {past && notes && (
+              <details>
+                <summary className="cursor-pointer text-body text-accent-strong">{t('standalone.currentNotes')}</summary>
+                <TaskNotes owner={owner} port={port} notes={notes} uploading={setBusy} />
+              </details>
+            )}
+            {!past && (
+              <>
+                {(notes || edit) && <TaskNotes owner={owner} port={port} notes={notes} change={editable} busy={busy} uploading={setBusy} />}
+                <TaskTags tags={patch.tags ?? owner.tags} change={editable} />
+              </>
+            )}
+          </>
+        )}
+        {port.writable && !past && !source && !dirty && !revisionChanged && (
+          <section className="space-y-2">
+            <h3 className={SETTINGS_EYEBROW}>{t('standalone.moreOptions')}</h3>
+            <div className="flex flex-wrap items-center gap-2">
+              {owner.trashed ? (
+                <Button action="restore" disabled={busy} onClick={() => void apply({ kind: 'restore' })}>{t('contextMenu.restore')}</Button>
+              ) : owner.archived ? (
+                <Button icon={<ArrowCounterClockwise />} onClick={() => void apply({ kind: 'unarchive' })}>{t('contextMenu.unarchive')}</Button>
+              ) : (
+                <>
+                  {edit && (
+                    <>
+                      <Button icon={<ListChecks />} onClick={() => setPrompt('move')}>{t('standalone.moveList')}</Button>
+                      <Button icon={<Archive />} onClick={() => void apply({ kind: 'archive' })}>{t('standalone.archive')}</Button>
+                    </>
+                  )}
+                  <Button icon={<ClockCounterClockwise />} onClick={() => port.history(owner)}>{t('noteOptionsMenu.noteHistory')}</Button>
+                  {edit && !!value?.history?.length && (
+                    <Button data-tasks-manage-history="" icon={<Trash />} onClick={() => setPrompt('history')}>
+                      {t('standalone.seriesHistory')}
+                    </Button>
+                  )}
+                  {(owner.locked || port.scope.access()?.paid) && (
+                    <Button icon={<PencilSimpleSlash />} disabled={busy} onClick={() => void apply({ kind: 'lock', on: !owner.locked })}>
+                      {t(owner.locked ? 'contextMenu.makeEditable' : 'contextMenu.makeReadOnly')}
+                    </Button>
+                  )}
+                  {available && (owner.pinProtected || port.scope.access()?.paid) && (
+                    <Button icon={owner.pinProtected ? <Lock /> : <Shield />}
+                      onClick={() => port.unlock(owner, () => apply({ kind: 'protect', on: !owner.pinProtected }),
+                        owner.pinProtected ? 'unprotect' : 'protect')}>
+                      {t(owner.pinProtected ? 'contextMenu.removeProtection' : 'standalone.protection')}
+                    </Button>
+                  )}
+                </>
+              )}
+              {!owner.trashed && available && value && (
+                <Button icon={<Trash />} onClick={() => setPrompt('trash')}>{t('standalone.trash')}</Button>
+              )}
+            </div>
+          </section>
+        )}
+        {(revisionChanged || error) && <p role="alert" className="text-small text-danger">{error || t('standalone.changed')}</p>}
+      </div>
+      {dirty && (
+        <ModalFooter bar>
+          <Button action="cancel" disabled={busy} onClick={close} />
+          <Button action="save" data-tasks-save="detail" disabled={!edit || !title.trim()} onClick={save} />
+        </ModalFooter>
+      )}
+      {prompt === 'move' && value && (
+        <TaskMove port={port} owner={owner} value={value} busy={busy} onClose={() => setPrompt(null)} apply={apply} />
+      )}
+      {prompt && prompt !== 'move' && (
+        <Modal title={t(prompt === 'steps' ? 'standalone.openSteps' : prompt === 'trash' ? 'standalone.trash' : prompt === 'history' ? 'standalone.seriesHistory' : 'standalone.discard')}
+          data-tasks-confirm={prompt} layer="z-[60]" className="max-w-sm p-5 space-y-4" onClose={() => setPrompt(null)} escape={!busy}>
+          <p className="text-body text-pn" dir="auto">
+            {prompt === 'history' ? t('standalone.seriesConfirm', { count: value?.history?.length ?? 0 }) : title}
+          </p>
+          <ModalFooter>
+            <Button action="cancel" disabled={busy} onClick={() => setPrompt(null)}>
+              {prompt === 'steps' ? t('standalone.reviewSteps') : prompt === 'discard' ? t('standalone.keepEditing') : t('common:actions.cancel')}
+            </Button>
+            {prompt === 'discard' ? (
+              <Button action="delete" onClick={() => { setPrompt(null); form.discard(onClose); }}>{t('standalone.discardConfirm')}</Button>
+            ) : prompt === 'steps' ? (
+              <Button action="done" disabled={!edit} onClick={() => void apply({ kind: 'complete', finishSteps: true })}>{t('standalone.finishAll')}</Button>
+            ) : prompt === 'history' ? (
+              <Button action="delete" disabled={busy || !edit} onClick={() => void apply({ kind: 'clearHistory' })}>{t('standalone.seriesHistory')}</Button>
+            ) : <Button action="delete" disabled={busy} onClick={() => void apply({ kind: 'trash' })}>{t('notes:bulkTrash.confirm')}</Button>}
+          </ModalFooter>
+        </Modal>
+      )}
+    </Container>
+  );
+}

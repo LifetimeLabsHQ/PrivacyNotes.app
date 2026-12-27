@@ -17,7 +17,7 @@
  *
  * Written: the name, the organisation, every labelled row, the photo, the
  * notes with the owner's own sections after them, the tags as CATEGORIES, REV from the note's modified time, the
- * stored UID, and every `extras` line verbatim. Not written: PRODID from
+ * stored UID, and each single-line extension accepted by parseContactBody. Not written: PRODID from
  * the source, which would claim another app wrote this file.
  *
  * The photo lives in the app's blob store, which this module never reads:
@@ -195,15 +195,23 @@ function formatRev(updatedAt: string): string | null {
   return new Date(t).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
 }
 
+export const CONTACT_VCARD_PRODID = '-//PrivacyNotes//EN';
+
 function buildCard(source: VcardSource): string[] {
   const c = parseContactBody(source.body);
-  const lines: string[] = ['BEGIN:VCARD', 'VERSION:3.0', 'PRODID:-//PrivacyNotes//EN'];
+  const lines: string[] = ['BEGIN:VCARD', 'VERSION:3.0', `PRODID:${CONTACT_VCARD_PRODID}`];
 
   let group = 0;
   for (const e of c.extras) {
     const m = /^item(\d+)\./i.exec(e.name);
     if (m) group = Math.max(group, Number(m[1]));
   }
+
+  const groupedLabel = (name: string, value: string, label: string) => {
+    const item = `item${++group}`;
+    lines.push(`${item}.${name}:${value}`);
+    lines.push(`${item}.X-ABLabel:${label}`);
+  };
 
   /** One labelled property, in whichever of the three label forms fits. */
   const labelled = (name: string, label: string, value: string, types: Record<string, string>) => {
@@ -219,10 +227,8 @@ function buildCard(source: VcardSource): string[] {
       lines.push(`${name};${words.map((t) => `TYPE=${t}`).join(';')}:${value}`);
       return;
     }
-    const item = `item${++group}`;
     const apple = Object.hasOwn(APPLE_NAMES, label) ? APPLE_NAMES[label] : undefined;
-    lines.push(`${item}.${name}:${value}`);
-    lines.push(`${item}.X-ABLabel:${apple ? `_$!<${apple}>!$_` : escapeText(label)}`);
+    groupedLabel(name, value, apple ? `_$!<${apple}>!$_` : escapeText(label));
   };
 
   const fn = contactDisplayName(source.title, c);
@@ -261,8 +267,13 @@ function buildCard(source: VcardSource): string[] {
   for (const p of c.profiles) {
     const chat = Object.hasOwn(CHAT_SERVICES, p.label) ? CHAT_SERVICES[p.label] : undefined;
     if (chat) lines.push(`IMPP;X-SERVICE-TYPE=${chat}:${escapeText(p.value)}`);
-    else if (p.label) lines.push(`X-SOCIALPROFILE;type=${paramValue(p.label)}:${escapeText(p.value)}`);
-    else lines.push(`X-SOCIALPROFILE:${escapeText(p.value)}`);
+    else {
+      // Some readers only use TYPE. Keep it beside the lossless label for custom names.
+      const name = p.label ? `X-SOCIALPROFILE;type=${paramValue(p.label)}` : 'X-SOCIALPROFILE';
+      const simple = /^[a-z0-9-]+$/.test(p.label) && p.label !== 'pref';
+      if (!p.label || simple) lines.push(`${name}:${escapeText(p.value)}`);
+      else groupedLabel(name, escapeText(p.value), escapeText(p.label));
+    }
   }
 
   // A phone has no place for the owner's own sections, so they follow the

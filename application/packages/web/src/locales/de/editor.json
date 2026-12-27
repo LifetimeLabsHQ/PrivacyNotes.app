@@ -19,7 +19,7 @@
     "pickColor": "Textfarbe wählen",
     "table": "Tabelle",
     "quote": "Zitat",
-    "callout": "Hinweisbox",
+    "callout": "Hinweisboxen und Badges",
     "inlineCode": "Inline-Code",
     "strikethrough": "Durchgestrichen",
     "codeBlock": "Codeblock",
@@ -47,6 +47,8 @@
     "footnote": "Fußnote",
     "spoiler": "Spoiler",
     "copyBox": "Kopierfeld",
+    "formatPainter": "Format übertragen",
+    "formatPainterLocked": "Format übertragen (fixiert)",
     "customize": "Formatleiste anpassen"
   },
   "align": {
@@ -72,15 +74,30 @@
   },
   "heading": {
     "normalText": "Normaler Text",
-    "level": "Überschrift {{level}}"
+    "level": "Überschrift {{level}}",
+    "size": "H{{level}}-Größe",
+    "sizeScope": "Alle H{{level}}-Überschriften dieser Notiz"
+  },
+  "badge": {
+    "tab": "Badges",
+    "edit": "Badge bearbeiten",
+    "text": "Badge-Text",
+    "defaultIcon": "Standardsymbol",
+    "remove": "Badge entfernen",
+    "noIcon": "Kein Symbol",
+    "select": "Setze den Cursor in Text oder markiere eine Bezeichnung mit einheitlicher Formatierung."
   },
   "callout": {
+    "label": "Hinweisbox",
+    "tab": "Hinweisboxen",
     "pickerLabel": "Hinweisbox einfügen",
+    "customIcon": "Eigenes Symbol",
     "remove": "Hinweisbox entfernen",
     "collapse": "Hinweisbox einklappen",
     "expand": "Hinweisbox ausklappen",
     "dragGrip": "Ziehen",
     "types": {
+      "abstract_picker": "Kurzinfo",
       "info": "Info",
       "success": "Erfolg",
       "warning": "Warnung",
@@ -197,6 +214,46 @@
     "replacedCount_one": "{{count}} ersetzt",
     "replacedCount_other": "{{count}} ersetzt"
   },
+  "vim": {
+    "settings": {
+      "title": "Vim-Tasten in der Markdown-Ansicht",
+      "configTitle": "Vim-Konfiguration (vimrc)",
+      "tabIntro": "Modales Bearbeiten für die Tastatur: Navigiere, markiere, bearbeite und führe Befehle aus, ohne die Maus zu berühren. Neu bei Vim? Drücke <kbd>i</kbd> zum Tippen, <kbd>Esc</kbd> zum Navigieren.",
+      "toggleFrom": "Umschalten über:",
+      "doorNoteMenu": "... Notizmenü",
+      "doorFooter": "Markdown-Fußzeile",
+      "doorNinja": "Ninja ({{key}})",
+      "useExample": "Beispiel verwenden",
+      "proTeaser": "Vim-Modus und eigene vimrc sind in Pro enthalten.",
+      "help": "Das Aufheben der Belegung einer eingebauten Taste schaltet sie aus.",
+      "browserKeys": "Browser behalten <kbd>Strg+W</kbd>, <kbd>Strg+N</kbd> und <kbd>Strg+T</kbd>.",
+      "vimrc": "vimrc",
+      "line": "Zeile {{line}}: {{message}}",
+      "more": "Tab fügt vier Leerzeichen ein (set noexpandtab für Tabulatoren). :normal kann die Zwischenablage nicht lesen. xmap entspricht vmap: Es gibt keinen Select-Modus. compatible, syntax und filetype bewirken nichts.",
+      "refBasics": "Grundlagen (hier starten)",
+      "refPower": "Fortgeschritten",
+      "ref": {
+        "insert": "Text tippen (Insert-Modus)",
+        "normal": "Zurück in den Normal-Modus",
+        "move": "Cursor bewegen",
+        "deleteUndo": "Zeile löschen / Rückgängig / Wiederholen",
+        "saveClose": "Notiz speichern / Notiz schließen",
+        "textObjects": "Wort ändern / Anführungszeichen löschen",
+        "visual": "Visuell / Zeilen / Block markieren",
+        "macros": "Makro aufzeichnen und abspielen",
+        "searchReplace": "Suchen / Alle ersetzen",
+        "markdown": "Zu Überschriften springen / Umbrechen",
+        "formatted": "Zur formatierten Ansicht wechseln"
+      }
+    },
+    "door": {
+      "label": "Vim",
+      "on": "AN",
+      "toggleOn": "Vim-Tasten einschalten",
+      "toggleOff": "Vim-Tasten ausschalten",
+      "ninjaDetail": "Modales Bearbeiten und vimrc in der Markdown-Ansicht"
+    }
+  },
   "outline": {
     "show": "Gliederung anzeigen",
     "showTitle": "Gliederung (Cmd/Ctrl+Shift+O)",
@@ -299,6 +356,9 @@
     "filter": "Nach Tag filtern"
   },
   "codeBlock": {
+    "diagramAlt": "Mermaid-Diagramm",
+    "diagramFailed": "Keine Vorschau möglich. Prüfe die Syntax oder versuche es mit einem kleineren Fluss-, Sequenz- oder ER-Diagramm.",
+    "diagramUnavailable": "Die Mermaid-Vorschau konnte nicht geladen werden. Prüfe deine Verbindung und versuche es erneut.",
     "copyFailed": "Fehlgeschlagen",
     "wrap": "Lange Zeilen umbrechen",
     "showAll_one": "{{count}} Zeile anzeigen",
@@ -352,6 +412,7 @@
     "back": "Zurück zum Text",
     "unused": "Nicht im Text verwendet",
     "remove": "Fußnote entfernen",
+    "pasteTooLarge": "Zu viel Fußnotentext zum Einfügen. Kopiere eine kleinere Auswahl und versuche es erneut.",
     "missing": "Kein Fußnotentext. Klicke, um ihn hinzuzufügen.",
     "ariaRef": "Fußnote {{n}}",
     "ariaSection": "Fußnoten"
@@ -372,7 +433,7 @@
     "hiddenNote": "Sie funktionieren weiter über Tastenkürzel und Markdown.",
     "hiddenDrop": "Zieh eine Schaltfläche hierher, um sie auszublenden.",
     "arrangeTitle": "Schaltflächen",
-    "markdownViewNote": "Die Markdown-Ansicht zeigt dieselben Schaltflächen. Die, die die formatierte Ansicht brauchen, sind dort abgeblendet und funktionieren weiter in der formatierten Ansicht.",
+    "markdownViewNote": "Die Markdown-Ansicht zeigt dieselben Schaltflächen. Schaltflächen für die formatierte Ansicht sind dort abgeblendet und funktionieren weiter in der formatierten Ansicht.",
     "hiddenEmpty": "Nichts ist ausgeblendet.",
     "alwaysVisible": "Immer sichtbar",
     "pinned": "Öffnet ein Fenster, bleibt also in der Leiste oder wird ausgeblendet",
@@ -399,7 +460,7 @@
       "notelink": "Notiz-Link",
       "audio": "Aufnahme",
       "attachMenu": "Anhängen",
-      "separator": "Trenner in der Symbolleiste",
+      "separator": "Trenner in der Formatleiste",
       "markdownView": "Markdown anzeigen"
     },
     "positionTitle": "Position der Leiste",

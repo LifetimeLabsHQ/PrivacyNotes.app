@@ -1,9 +1,11 @@
 import type JSZip from 'jszip';
-import { mediaTooLargeWarning, zipEntryMedia, zipEntryText } from './zipEntry';
+import { ImportBudgetError, mediaTooLargeWarning, zipEntryMedia, zipEntryText } from './zipEntry';
 import { openZip } from './zipOpen';
+import { entryDate } from './appleJournalDate';
 import { withBareLinks } from './bareLinks';
 import { escapeTypedTags } from './importHelpers';
 import { currentImageOptions, processImage } from '../imageProcessing';
+import { isRecord } from '../isRecord';
 import { EMOTION_TAGS } from '../trackerTypes';
 import { toLocalIso } from '../notesViewUtils';
 import type { ImportBlob, ImportedNote, ParsedImport } from './types';
@@ -142,42 +144,6 @@ function sniffImageMime(b: Uint8Array): string | null {
 function nameForMime(name: string, mime: string): string {
   const ext = (mime.split('/')[1] ?? 'bin').replace('jpeg', 'jpg');
   return `${name.replace(/\.[^.]*$/, '')}.${ext}`;
-}
-
-/* ------------------------------------------------------------------ */
-/* Dates                                                              */
-/* ------------------------------------------------------------------ */
-
-/**
- * The calendar date an entry belongs to.
- *
- * Two sources disagree, on purpose: the filename is stamped in UTC while
- * the `.pageHeader` line is the local date Journal shows above the entry,
- * and in this export five of thirty-seven entries were a day apart. A
- * journal entry belongs to the day its writer was living, so the header
- * wins - but only when it parses to something within a day of the
- * filename, since the header is written in the exporting device's
- * language and `Date.parse` only understands a few of them.
- */
-function entryDate(header: string | null, filename: string): Date {
-  const stamp = filename.match(/(\d{4})-(\d{2})-(\d{2})/);
-  const fromName = stamp
-    ? new Date(Number(stamp[1]), Number(stamp[2]) - 1, Number(stamp[3]), 12)
-    : null;
-
-  if (header) {
-    const parsed = new Date(header.replace(/\s+/g, ' ').trim());
-    if (!Number.isNaN(parsed.getTime())) {
-      const local = new Date(parsed.getFullYear(), parsed.getMonth(), parsed.getDate(), 12);
-      if (!fromName || Math.abs(local.getTime() - fromName.getTime()) <= 2 * 86400000) {
-        return local;
-      }
-    }
-  }
-  // Noon, not midnight: the timestamp is only ever read back as a local
-  // calendar date, and midnight is the one wall-clock time some zones
-  // skip on a DST boundary.
-  return fromName ?? new Date();
 }
 
 /* ------------------------------------------------------------------ */
@@ -333,15 +299,8 @@ interface ConvFlags {
   quotes: number;
 }
 
-/**
- * Convert one entry's `.bodyText` to the markdown our editor stores.
- *
- * Journal's writing surface is deliberately small: paragraphs, bulleted
- * and numbered lists, block quotes, and the five inline marks above. It
- * has no headings, no tables, no code blocks and no links, so this walker
- * is correspondingly short - anything unexpected falls through to its
- * text.
- */
+// Journal exports paragraphs, lists, quotes and inline marks. Unrecognized
+// elements still contribute their text.
 function bodyToMarkdown(root: Element, styles: Map<string, SpanStyle>, flags: ConvFlags): string {
   function inlineOnly(text: string): string {
     return text.replace(/\s*\n+\s*/g, ' ').trim();
@@ -446,6 +405,8 @@ function bodyToMarkdown(root: Element, styles: Map<string, SpanStyle>, flags: Co
   return Array.from(root.childNodes)
     .map((c) => walk(c, ''))
     .join('')
+    // A typed label at the start of a paragraph would disappear as a link definition.
+    .replace(/^([ \t]*)\[(?=[^\]\n]+\]:)/gm, '$1\\[')
     .replace(/[ \t]+\n/g, '\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
@@ -478,7 +439,6 @@ interface Counters {
   /** Entries that got a place of their own. */
   located: number;
   moods: number;
-  cards: number;
   failedPhotos: number;
   missingAssets: number;
   /** Photos and videos past the largest upload, left out (zipEntryMedia). */
@@ -487,6 +447,7 @@ interface Counters {
 
 /** A photo waiting for its turn in the conversion pool. */
 interface PhotoJob {
+  uses: number;
   token: string;
   name: string;
   entry: JSZip.JSZipObject;
@@ -502,9 +463,8 @@ interface AssetCtx {
   /** Photos are converted after every entry has been read, so the progress
    *  bar can count them against a real total. */
   photoJobs: PhotoJob[];
-  /** Tokens handed out so far. Not `blobs.size`: a photo's token is issued
-   *  while its entry is read and only filled in once the pool reaches it. */
-  nextToken: number;
+  /** Claim photos before conversion so later references reuse the pending token. */
+  tokens: Map<JSZip.JSZipObject, PhotoJob | string | null>;
   counters: Counters;
 }
 
@@ -588,8 +548,8 @@ async function readGrid(grid: Element | null, ctx: AssetCtx): Promise<GridResult
       // picture of them.
       const visits = Array.isArray(sidecar?.['visits']) ? sidecar['visits'] : [];
       let added = 0;
-      for (const raw of visits) {
-        const v = raw as Record<string, unknown>;
+      for (const v of visits) {
+        if (!isRecord(v)) continue;
         const name = typeof v['placeName'] === 'string' ? v['placeName'] : '';
         const city = typeof v['city'] === 'string' ? v['city'] : '';
         const label = [name, city].filter(Boolean).join(', ');
@@ -651,21 +611,18 @@ async function readGrid(grid: Element | null, ctx: AssetCtx): Promise<GridResult
       textOf(item, '.activityMetrics'),
       textOf(item, '.gridItemOverlayFooter'),
     ].filter(Boolean).join(' - ');
-    if (line) {
-      out.cards.push(line);
-      ctx.counters.cards++;
-    }
+    if (line) out.cards.push(line);
     if (placeName) out.places.push({ label: placeName });
   }
 
-  // Every photo in an entry usually carries the SAME place name, so an
-  // entry with six photos would otherwise list one town six times. Dedupe
-  // here rather than at render time so the count the preview reports is
-  // the count the user actually gets: 77 raw place names in the export
-  // this was built against are 27 distinct links.
+  // A bare card may precede the visit it names. Keep each distinct pin in visit order.
+  const mapped = new Set(out.places.filter(placeOnMap).map((p) => p.label.toLowerCase()));
   const seen = new Set<string>();
   out.places = out.places.filter((p) => {
-    const key = p.label.toLowerCase();
+    const name = p.label.toLowerCase();
+    const loc = placeOnMap(p);
+    if (!loc && mapped.has(name)) return false;
+    const key = JSON.stringify([name, loc?.lat, loc?.lng]);
     if (seen.has(key)) return false;
     seen.add(key);
     return true;
@@ -681,43 +638,31 @@ function queuePhoto(ctx: AssetCtx, src: string): string | null {
     ctx.counters.missingAssets++;
     return null;
   }
-  const token = blobToken(ctx.nextToken++);
-  ctx.photoJobs.push({ token, name: src.split('/').pop() ?? 'photo', entry });
+  const cached = ctx.tokens.get(entry);
+  if (cached === null) { ctx.counters.tooLarge++; return null; }
   ctx.counters.photos++;
-  return token;
+  if (typeof cached === 'string') return cached;
+  if (cached) { cached.uses++; return cached.token; }
+  const job = { token: blobToken(ctx.tokens.size), name: src.split('/').pop() ?? 'photo', entry, uses: 1 };
+  ctx.tokens.set(entry, job);
+  ctx.photoJobs.push(job);
+  return job.token;
 }
 
-/**
- * How many photos to convert at once.
- *
- * Journal exports HEIC, which no browser but Safari can decode, so every
- * photo goes through the app's own image pipeline (HEIC -> JPEG, EXIF
- * stripped, resized into the 2048px box) exactly as a drag-and-drop upload
- * would. That costs a few seconds each and a full-resolution bitmap of
- * headroom while it runs, which is why this is a small pool rather than a
- * Promise.all over the whole export: four at a time measured 1.78x faster
- * than one at a time on a ten-core machine, and a phone reporting four
- * cores runs two rather than trying to hold four 12-megapixel bitmaps.
- */
+// A conversion holds a full-resolution bitmap. Leave room for two on a phone
+// and at most four on larger devices, even with a whole journal queued.
 function poolSize(): number {
   const cores = typeof navigator !== 'undefined' ? navigator.hardwareConcurrency : 0;
   return Math.min(4, Math.max(2, (cores || 4) - 2));
 }
 
-/**
- * Convert every queued photo, `poolSize()` at a time.
- *
- * Returns the tokens whose bytes could not be read at all, so the entries
- * that referenced them do not end up showing a broken image. A photo that
- * reads but fails to convert keeps its original bytes instead - a HEIC the
- * user can still download beats a photo that silently vanished.
- */
+// Count references in progress and warnings even though each photo is converted once.
 async function runPhotoQueue(
   ctx: AssetCtx,
   onProgress?: (msg: string) => void,
 ): Promise<Set<string>> {
   const dropped = new Set<string>();
-  const total = ctx.photoJobs.length;
+  const total = ctx.photoJobs.reduce((n, job) => n + job.uses, 0);
   if (total === 0) return dropped;
 
   let next = 0;
@@ -730,16 +675,16 @@ async function runPhotoQueue(
       try {
         const raw = await zipEntryMedia(job.entry);
         if (!raw) {
-          ctx.counters.photos--;
-          ctx.counters.tooLarge++;
+          ctx.counters.photos -= job.uses;
+          ctx.counters.tooLarge += job.uses;
           dropped.add(job.token);
-          done++;
+          done += job.uses;
           continue;
         }
         const mime = sniffImageMime(raw) ?? mimeFromExt(job.name);
         const result = await processImage(new File([raw], job.name, { type: mime }), currentImageOptions());
         if (result.ok) {
-          ctx.counters.converted++;
+          ctx.counters.converted += job.uses;
           ctx.blobs.set(job.token, {
             data: result.image.data,
             mime: result.image.mime,
@@ -747,15 +692,16 @@ async function runPhotoQueue(
             processed: true,
           });
         } else {
-          ctx.counters.failedPhotos++;
+          ctx.counters.failedPhotos += job.uses;
           ctx.blobs.set(job.token, { data: raw, mime, name: nameForMime(job.name, mime) });
         }
-      } catch {
-        ctx.counters.photos--;
-        ctx.counters.missingAssets++;
+      } catch (err) {
+        if (err instanceof ImportBudgetError) throw err;
+        ctx.counters.photos -= job.uses;
+        ctx.counters.missingAssets += job.uses;
         dropped.add(job.token);
       }
-      done++;
+      done += job.uses;
       onProgress?.(msg('convertingPhoto', { done, total }));
     }
   }
@@ -771,13 +717,18 @@ async function storeFile(ctx: AssetCtx, src: string | null): Promise<string | nu
     if (src) ctx.counters.missingAssets++;
     return null;
   }
+  const cached = ctx.tokens.get(entry);
+  if (cached === null) { ctx.counters.tooLarge++; return null; }
+  if (cached) return typeof cached === 'string' ? cached : cached.token;
   const name = src.split('/').pop() ?? 'attachment';
   const data = await zipEntryMedia(entry);
   if (!data) {
+    ctx.tokens.set(entry, null);
     ctx.counters.tooLarge++;
     return null;
   }
-  const token = blobToken(ctx.nextToken++);
+  const token = blobToken(ctx.tokens.size);
+  ctx.tokens.set(entry, token);
   ctx.blobs.set(token, { data, mime: mimeFromExt(name), name });
   return token;
 }
@@ -822,7 +773,7 @@ async function readAppleJournal(
   onProgress?.(i18n.t('importLog:shared.readingZip'));
   let zip: JSZip;
   try {
-    zip = await openZip(await file.arrayBuffer());
+    zip = await openZip(file);
   } catch {
     throw new Error(msg('notAZip', { hint: exportHint() }));
   }
@@ -879,14 +830,14 @@ async function readAppleJournal(
 
   const counters: Counters = {
     photos: 0, converted: 0, videos: 0, audio: 0, places: 0, maps: 0, located: 0,
-    moods: 0, cards: 0, failedPhotos: 0, missingAssets: 0, tooLarge: 0,
+    moods: 0, failedPhotos: 0, missingAssets: 0, tooLarge: 0,
   };
   const flags: ConvFlags = {
     bold: 0, italic: 0, underline: 0, strike: 0, color: 0, lists: 0, quotes: 0,
   };
   const blobs = new Map<string, ImportBlob>();
   const ctx: AssetCtx = {
-    resources, sidecars, blobs, photoJobs: [], nextToken: 0, counters,
+    resources, sidecars, blobs, photoJobs: [], tokens: new Map(), counters,
   };
 
   const notes: ImportedNote[] = [];
@@ -940,6 +891,7 @@ async function readAppleJournal(
       createdAt: when.toISOString(),
       updatedAt: when.toISOString(),
       type: 'journal',
+      sourceKey: rel,
       trackers: {
         // The Journal pillar groups by this, not by createdAt: an entry
         // belongs to the day it is about.
@@ -958,7 +910,8 @@ async function readAppleJournal(
     for (const note of notes) {
       for (const token of dropped) {
         if (!note.body.includes(token)) continue;
-        note.body = note.body.split(`![](${token})`).join('').replace(/\n{3,}/g, '\n\n').trim();
+        note.body = note.body.split(`![](${token})`).join('').split(`[Video](${token})`).join('')
+          .split(`[Voice recording](${token})`).join('').replace(/\n{3,}/g, '\n\n').trim();
       }
     }
   }
@@ -981,8 +934,8 @@ async function readAppleJournal(
   const transforms: string[] = [
     msg('importedEntries', { count: notes.length }),
   ];
-  if (counters.photos > 0) {
-    transforms.push(msg('convertedPhotos', { count: counters.photos }));
+  if (counters.converted > 0) {
+    transforms.push(msg('convertedPhotos', { count: counters.converted }));
   }
   if (counters.videos > 0) {
     transforms.push(msg('foundVideos', { count: counters.videos }));
@@ -1020,6 +973,7 @@ async function readAppleJournal(
     warnings,
     transforms,
     source: 'apple-journal',
+    previewFileCount: counters.photos + counters.videos + counters.audio,
     blobBytes,
     blobs: blobs.size > 0 ? blobs : undefined,
   };

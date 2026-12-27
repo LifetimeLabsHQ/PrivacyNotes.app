@@ -468,55 +468,32 @@ mod wayland {
     ) {
         // SAFETY: data is the Box::into_raw SeatObserver pointer registered for this seat on the GTK main thread.
         let obs = unsafe { &mut *data.cast::<SeatObserver>() };
-        if (capabilities & WL_SEAT_CAP_POINTER) != 0 && obs.pointer.is_null() {
-            let mut args = [WlArgument { n: 0 }];
-            // SAFETY: seat is a valid wl_seat proxy; args and wl_pointer_interface match the v1 get_pointer signature.
-            let p = unsafe {
-                wl_proxy_marshal_array_constructor(
-                    seat,
-                    WL_SEAT_GET_POINTER,
-                    args.as_mut_ptr(),
-                    ptr::addr_of!(wl_pointer_interface),
-                )
-            };
-            if !p.is_null() {
-                // SAFETY: p is a newly created non-null wl_pointer proxy and POINTER_LISTENER matches its 5 v1 events.
-                unsafe { wl_proxy_add_listener(p, POINTER_LISTENER.as_ptr(), ptr::null_mut()) };
-                obs.pointer = p;
+        for (cap, slot, opcode, interface, listener) in [
+            (
+                WL_SEAT_CAP_POINTER, &mut obs.pointer, WL_SEAT_GET_POINTER,
+                ptr::addr_of!(wl_pointer_interface), &POINTER_LISTENER,
+            ),
+            (
+                WL_SEAT_CAP_KEYBOARD, &mut obs.keyboard, WL_SEAT_GET_KEYBOARD,
+                ptr::addr_of!(wl_keyboard_interface), &KEYBOARD_LISTENER,
+            ),
+            (
+                WL_SEAT_CAP_TOUCH, &mut obs.touch, WL_SEAT_GET_TOUCH,
+                ptr::addr_of!(wl_touch_interface), &TOUCH_LISTENER,
+            ),
+        ] {
+            if capabilities & cap == 0 || !slot.is_null() {
+                continue;
             }
-        }
-        if (capabilities & WL_SEAT_CAP_KEYBOARD) != 0 && obs.keyboard.is_null() {
             let mut args = [WlArgument { n: 0 }];
-            // SAFETY: seat is a valid wl_seat proxy; args and wl_keyboard_interface match the v1 get_keyboard signature.
-            let k = unsafe {
-                wl_proxy_marshal_array_constructor(
-                    seat,
-                    WL_SEAT_GET_KEYBOARD,
-                    args.as_mut_ptr(),
-                    ptr::addr_of!(wl_keyboard_interface),
-                )
+            // SAFETY: seat is a valid wl_seat proxy. Each v1 getter takes one new ID for its paired interface.
+            let proxy = unsafe {
+                wl_proxy_marshal_array_constructor(seat, opcode, args.as_mut_ptr(), interface)
             };
-            if !k.is_null() {
-                // SAFETY: k is a newly created non-null wl_keyboard proxy and KEYBOARD_LISTENER matches its 5 v1 events.
-                unsafe { wl_proxy_add_listener(k, KEYBOARD_LISTENER.as_ptr(), ptr::null_mut()) };
-                obs.keyboard = k;
-            }
-        }
-        if (capabilities & WL_SEAT_CAP_TOUCH) != 0 && obs.touch.is_null() {
-            let mut args = [WlArgument { n: 0 }];
-            // SAFETY: seat is a valid wl_seat proxy; args and wl_touch_interface match the v1 get_touch signature.
-            let t = unsafe {
-                wl_proxy_marshal_array_constructor(
-                    seat,
-                    WL_SEAT_GET_TOUCH,
-                    args.as_mut_ptr(),
-                    ptr::addr_of!(wl_touch_interface),
-                )
-            };
-            if !t.is_null() {
-                // SAFETY: t is a newly created non-null wl_touch proxy and TOUCH_LISTENER matches its 5 v1 events.
-                unsafe { wl_proxy_add_listener(t, TOUCH_LISTENER.as_ptr(), ptr::null_mut()) };
-                obs.touch = t;
+            if !proxy.is_null() {
+                // SAFETY: each new proxy is paired with the static listener for its five v1 events.
+                unsafe { wl_proxy_add_listener(proxy, listener.as_ptr(), ptr::null_mut()) };
+                *slot = proxy;
             }
         }
     }

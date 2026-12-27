@@ -1,8 +1,9 @@
 import { useState, useRef, useEffect, useLayoutEffect, useMemo, type RefObject } from 'react';
 import { useSteppedWidth } from '../useElementSize';
+import { isStandaloneType } from '../tasks/standaloneType';
 import { fitsSourcePreview } from '../sourcePreviewButtons';
 import { type Side, pairView, usePaneRevision, pairWith, otherSide } from './sideBySide';
-import { hasPendingEditorSave } from '../editorMergeGuard';
+import { hasPendingEditorSave, requestLeaveVaultEdit } from '../editorMergeGuard';
 import { openEditorBody } from '../flushStash';
 import type { useNoteLists } from './useNoteLists';
 import type { LocalNote } from '../db';
@@ -23,11 +24,11 @@ export function useSideBySide(args: {
   editingBodyRef: { readonly current: Map<string, string> };
   sideEditorRef: RefObject<EditorHandle | null>;
   sideDrawingFlushRef: RefObject<(() => void) | null>;
-  selectBookmarkForEdit: (id: string) => Promise<void>;
+  selectBookmarkForEditNow: (id: string) => Promise<void>;
 }) {
   const {
     shell, noteLists, tabsShown, isMobile, selected, notes, editorRevision, editingBodyRef, sideEditorRef, sideDrawingFlushRef,
-    selectBookmarkForEdit,
+    selectBookmarkForEditNow,
   } = args;
   const { view, selectedId } = shell;
   const { openTabs, spaceTabIds } = noteLists;
@@ -38,7 +39,8 @@ export function useSideBySide(args: {
   const [editorAreaEl, setEditorAreaEl] = useState<HTMLElement | null>(null);
   const [editorAreaWidth] = useSteppedWidth(editorAreaEl, (w) => (fitsSourcePreview(w) ? 'wide' : 'narrow'));
   const lastFocusRef = useRef<Side>('left');
-  const sideRoom = tabsShown && !isMobile && fitsSourcePreview(editorAreaWidth) && view !== 'trash' && view !== 'markdown';
+  const inTaskDetail = view === 'tasks' && isStandaloneType(selected?.type);
+  const sideRoom = tabsShown && !isMobile && !inTaskDetail && fitsSourcePreview(editorAreaWidth) && view !== 'trash' && view !== 'markdown';
   const sideView = pairView(openTabs.pair, selectedId, lastFocusRef.current);
   const sideNote = sideView && sideRoom && selected
     ? notes.find((n) => n.id === sideView.otherId && n.trashed === 0 && spaceTabIds.has(n.id)) ?? null
@@ -97,22 +99,32 @@ export function useSideBySide(args: {
    *  side showed, and takes the focus. Both items get a tab (setPair). */
   function openSideBySide(id: string) {
     if (!selectedId || !offersSideBySide(id)) return;
-    openTabs.setPair(pairWith(selectedId, id, paired ? sideView : null, lastFocusRef.current));
-    void selectBookmarkForEdit(id);
+    const open = () => {
+      openTabs.setPair(pairWith(selectedId, id, paired ? sideView : null, lastFocusRef.current));
+      void selectBookmarkForEditNow(id);
+    };
+    if (sideNoteId && requestLeaveVaultEdit(open, (key) => key === sideNoteId)) return;
+    open();
   }
 
   /** A click or a focus in the side that is not focused moves the focus there. */
   function focusSide(id: string) {
-    if (id !== selectedId) void selectBookmarkForEdit(id);
+    if (id !== selectedId) void selectBookmarkForEditNow(id);
   }
 
   /** The X of one side. The other side fills the area; closing the focused
    *  side gives the focus to the other. Both items keep their tabs. */
   function closeSide(at: Side) {
     if (!sideView) return;
+    if (requestLeaveVaultEdit(() => closeNow(at), (id) => id === sideView.pair[at])) return;
+    closeNow(at);
+  }
+
+  function closeNow(at: Side) {
+    if (!sideView) return;
     if (at === sideView.focusAt) {
       lastFocusRef.current = otherSide(at);
-      void selectBookmarkForEdit(sideView.otherId);
+      void selectBookmarkForEditNow(sideView.otherId);
     } else {
       lastFocusRef.current = sideView.focusAt;
     }

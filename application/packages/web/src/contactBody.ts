@@ -4,11 +4,11 @@
  * (`--03-14` is legal, Apple writes year 1604 for "none"); labels are free.
  */
 
-/** A labelled value: a phone, an email, a website, a profile, a date, a related name. */
-
 import { isPublicField, newLoginField, parseFieldList, type LoginField } from './loginExtras';
 import type { IdentityData } from './identityBody';
-export type ContactLabelled = { label: string; value: string };
+
+/** Only a picked Related name has a contactId. Its value remains readable in a vCard. */
+export type ContactLabelled = { label: string; value: string; contactId?: string };
 
 /**
  * A postal address. `street` holds the whole address as a multi-line blob
@@ -156,7 +156,7 @@ function str(v: unknown): string {
   return typeof v === 'string' ? v : '';
 }
 
-function labelledList(v: unknown): ContactLabelled[] {
+function labelledList(v: unknown, related = false): ContactLabelled[] {
   if (!Array.isArray(v)) return [];
   const out: ContactLabelled[] = [];
   for (const row of v) {
@@ -164,7 +164,8 @@ function labelledList(v: unknown): ContactLabelled[] {
     const r = row as Record<string, unknown>;
     const value = str(r.value);
     if (!value) continue;
-    out.push({ label: str(r.label), value });
+    const contactId = related && str(r.contactId).trim();
+    out.push({ label: str(r.label), value, ...(contactId && { contactId }) });
   }
   return out;
 }
@@ -189,15 +190,20 @@ function addressList(v: unknown): ContactAddress[] {
   return out;
 }
 
+function singleLine(value: unknown): string {
+  return str(value).replace(/[\r\n]/g, '');
+}
+
 function extraList(v: unknown): ContactExtra[] {
   if (!Array.isArray(v)) return [];
   const out: ContactExtra[] = [];
   for (const row of v) {
     if (!row || typeof row !== 'object') continue;
     const r = row as Record<string, unknown>;
-    const name = str(r.name);
-    if (!name) continue;
-    out.push({ name, params: str(r.params), value: str(r.value) });
+    const name = singleLine(r.name);
+    const property = /^(?:[a-z0-9-]+\.)?([a-z0-9-]+)$/i.exec(name)?.[1];
+    if (!property || /^(begin|end)$/i.test(property)) continue;
+    out.push({ name, params: singleLine(r.params), value: singleLine(r.value) });
   }
   return out;
 }
@@ -273,7 +279,7 @@ export function parseContactBody(body: string): Contact {
   c.urls = labelledList(data.urls);
   c.profiles = labelledList(data.profiles);
   c.dates = labelledList(data.dates);
-  c.related = labelledList(data.related);
+  c.related = labelledList(data.related, true);
   c.notes = str(data.notes);
   c.sections = sectionList(data.sections);
   c.extras = extraList(data.extras);
@@ -290,9 +296,9 @@ export function isAddressEmpty(a: ContactAddress): boolean {
 }
 
 /** Drop rows with no value, and trim the value. The label is kept as typed. */
-function packLabelled(rows: ContactLabelled[]): ContactLabelled[] | undefined {
+function packLabelled(rows: ContactLabelled[], related = false): ContactLabelled[] | undefined {
   const out = rows
-    .map((r) => ({ label: r.label.trim(), value: r.value.trim() }))
+    .map((r) => ({ label: r.label.trim(), value: r.value.trim(), ...(related && r.contactId && { contactId: r.contactId }) }))
     .filter((r) => r.value);
   return out.length ? out : undefined;
 }
@@ -380,7 +386,7 @@ export function buildContactBody(c: Contact): string {
   if (profiles) body.profiles = profiles;
   const dates = packLabelled(c.dates);
   if (dates) body.dates = dates;
-  const related = packLabelled(c.related);
+  const related = packLabelled(c.related, true);
   if (related) body.related = related;
   put('notes', c.notes);
   // A field with no value is dropped, and a section with no field left goes
@@ -530,12 +536,14 @@ export function contactSearchText(c: Contact): string {
     c.middle,
     c.nickname,
     c.phonetic.first,
+    c.phonetic.middle,
     c.phonetic.last,
     c.org,
     c.department,
     c.jobTitle,
     ...c.phones.flatMap((p) => [p.value, phoneDigits(p.value)]),
     ...c.emails.map((e) => e.value),
+    ...c.addresses.flatMap((a) => [a.street, a.city, a.region, a.postal, a.country]),
     ...c.urls.map((u) => u.value),
     ...c.profiles.map((p) => p.value),
     ...c.related.map((r) => r.value),
@@ -625,20 +633,20 @@ export function formatAddressLines(a: ContactAddress): string[] {
 
 /* ── The re-import matcher ─────────────────────────────────────────────
  * A second import must not duplicate people. Same person: the uid matches, or
- * the normalized name matches and a phone is shared by digits (or neither has
- * one), or an email is shared. Android and Google exports carry no UID.
+ * the normalized name and a phone match, or an email is shared. Only two
+ * cards with no such identifiers can match on their name alone.
  */
 
 export type ContactMatchIndex = {
   uids: Set<string>;
   /** Normalised name -> the digit strings of that person's numbers; an
-   *  empty string marks a person with no number at all. */
+   *  empty string marks a name with no identifying details. */
   names: Map<string, Set<string>>;
   emails: Set<string>;
 };
 
 /** Case, whitespace and accents folded away, so "Anna  BAUMANN" and "anna baumann" agree. */
-function normalizeContactName(name: string): string {
+export function normalizeContactName(name: string): string {
   return name
     .normalize('NFD')
     .replace(/\p{M}+/gu, '')
@@ -651,6 +659,8 @@ function matchKeys(title: string, c: Contact): { name: string; digits: string[];
   const name = normalizeContactName(contactDisplayName(title, c));
   const digits = c.phones.map((p) => phoneDigits(p.value)).filter((d) => d.length >= 4);
   const emails = c.emails.map((e) => e.value.trim().toLowerCase()).filter(Boolean);
+  // The empty marker only matches another card with no identifiers.
+  if (!digits.length && !emails.length && !c.uid.trim()) digits.push('');
   return { name, digits, emails };
 }
 
@@ -664,7 +674,6 @@ export function addToContactMatchIndex(index: ContactMatchIndex, title: string, 
   const { name, digits, emails } = matchKeys(title, c);
   if (name) {
     const set = index.names.get(name) ?? new Set<string>();
-    if (digits.length === 0) set.add('');
     for (const d of digits) set.add(d);
     index.names.set(name, set);
   }
@@ -678,10 +687,7 @@ export function contactMatches(index: ContactMatchIndex, title: string, body: st
   const { name, digits, emails } = matchKeys(title, c);
   if (name) {
     const known = index.names.get(name);
-    if (known) {
-      if (digits.length === 0 && known.has('')) return true;
-      if (digits.some((d) => known.has(d))) return true;
-    }
+    if (known && digits.some((d) => known.has(d))) return true;
   }
   return emails.some((e) => index.emails.has(e));
 }

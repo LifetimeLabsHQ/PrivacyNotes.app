@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/vnd.excalidraw+json">
+    <comment>Excalidraw drawing</comment>
+    <glob pattern="*.excalidraw"/>
+  </mime-type>
+  <mime-type type="application/x-json-canvas">
+    <comment>JSON Canvas document</comment>
+    <glob pattern="*.canvas"/>
+  </mime-type>
+  <mime-type type="application/x-privacynotes-backup">
+    <comment>PrivacyNotes backup</comment>
+    <glob pattern="*.pnbackup"/>
+  </mime-type>
+  <mime-type type="application/x-privacynotes-backupz">
+    <comment>PrivacyNotes compressed backup</comment>
+    <glob pattern="*.pnbackupz"/>
+  </mime-type>
+</mime-info>

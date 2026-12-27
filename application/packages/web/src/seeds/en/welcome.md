@@ -86,7 +86,7 @@ Press `/` in any note to insert a block. Press `⌘K` to reach anything with Nin
 > - :icon[desktop] **Desktop** - open at login, keep running in the tray, and open `.md` files with PrivacyNotes.
 
 > [!fold]+ On-device plugins
-> Get each one in Settings > Downloads. It runs on your device, with no cloud.
+> Get each one in Settings > Apps & plugins > Manage plugins. It runs on your device, with no cloud.
 >
 > - **Smart Connections** (Pro) - related notes by meaning, tag and folder suggestions, and a finder for duplicate notes and bookmarks.
 > - **Text in pictures** (Pro) - OCR for photos and scanned PDFs, in Latin, CJK, Cyrillic, Arabic, Thai and Korean scripts.
@@ -109,7 +109,7 @@ Press `/` in any note to insert a block. Press `⌘K` to reach anything with Nin
 > - **Type** - your own fonts, text size, line spacing and editor width.
 > - **Colors** - a color and an icon for any folder or tag.
 > - **Hotkeys** - for typing, drawing and Ninja, with single-key shortcuts and a cheat sheet to print.
-> - **Language** - the app speaks yours. Pick it in Settings > Language.
+> - **Language** - the app speaks yours. Pick it in Settings > This device > Language.
 
 &nbsp;
 
@@ -125,12 +125,12 @@ Open one: [[Tokyo Trip Mind Map]] · [[How Encryption Works]] · [[Morning Ballo
 
 ## :icon[check-circle] Tasks
 
-- [ ] Write down your recovery phrase, in **Settings > Security > Phrase** :p[1] :remind[{{day+1}} 09:00]
+- [ ] Write down your recovery phrase, in **Settings > Privacy & security > Phrase** :p[1] :remind[{{day+1}} 09:00]
 - [ ] Bring your old notes across :p[2] :remind[{{day+2}}..{{day+4}} 09:00]
   - [ ] Press Tab to make a subtask
 - [ ] Weekly review :p[3] :remind[{{day+7}} 09:00 weekly]
 - [ ] Tick me for a checkbox animation
-- [ ] Tick me too. Pick your favorites or turn them off in Settings > Tasks > Checkboxes
+- [ ] Tick me too. Pick your favorites or turn them off in Settings > Tasks
 - [x] Open your private workspace :done[{{day+0}} 09:00]
 
 > [!fold|completed]- Completed

@@ -3,6 +3,7 @@
  * when the vault locks, the type filter, the generator's options, and the
  * tab used last.
  */
+import { withPrefs } from './accountStore';
 import { browser } from 'wxt/browser';
 import { readPwGen, type PwGen } from '@web/passwordGen';
 import { COPY_KINDS, type CopyKind } from '@notes/shared/extension';
@@ -11,9 +12,9 @@ import { COPY_KINDS, type CopyKind } from '@notes/shared/extension';
  *  computer locks, or when the browser closes. Every choice also locks when
  *  the browser closes, since the key lives in session storage. Bitwarden's
  *  list. */
-export type LockAfter = 60 | 300 | 900 | 1800 | 3600 | 14400 | 'system' | 'restart';
+export type LockAfter = 60 | 300 | 900 | 1800 | 3600 | 7200 | 14400 | 21600 | 28800 | 43200 | 'system' | 'restart';
 
-export const LOCK_CHOICES: readonly LockAfter[] = [60, 300, 900, 1800, 3600, 14400, 'system', 'restart'];
+export const LOCK_CHOICES: readonly LockAfter[] = [60, 300, 900, 1800, 3600, 7200, 14400, 21600, 28800, 43200, 'system', 'restart'];
 const LOCK_DEFAULT: LockAfter = 900;
 
 /** Seconds before a copied secret is cleared from the clipboard (0 = off). */
@@ -21,8 +22,18 @@ export type ClearClipboardAfter = 0 | 10 | 20 | 30 | 60 | 120 | 300;
 export const CLEAR_CLIPBOARD_CHOICES: readonly ClearClipboardAfter[] = [0, 10, 20, 30, 60, 120, 300];
 export const CLEAR_CLIPBOARD_DEFAULT: ClearClipboardAfter = 60;
 
-/** The type pill: every kind, or one of them. */
-export type TypeFilter = 'all' | CopyKind;
+/** The type pill remembers a filter, never a result. */
+export const LOGIN_FILTERS = ['passkey', 'totp', 'oauth'] as const;
+export const HEALTH_FILTERS = ['weak', 'reused', 'expired', 'expiring', 'http', 'noCode'] as const;
+export type TypeFilter = 'all' | typeof LOGIN_FILTERS[number] | typeof HEALTH_FILTERS[number] | CopyKind;
+
+export function isLoginFilter(value: unknown): value is typeof LOGIN_FILTERS[number] {
+  return LOGIN_FILTERS.some((filter) => filter === value);
+}
+
+export function isHealthFilter(value: unknown): value is typeof HEALTH_FILTERS[number] {
+  return HEALTH_FILTERS.some((filter) => filter === value);
+}
 
 /** When the inline autofill icon and dropdown appear on qualifying fields. */
 export type InlineMenuMode = 'focus' | 'click' | 'off';
@@ -66,6 +77,8 @@ export interface Prefs {
   copyTotpOnFill: boolean;
   /** Normalized hostnames/registrable domains excluded from post-submit save prompts. */
   neverSaveDomains: string[];
+  /** Normalized hostnames/registrable domains excluded from all autofill, save prompts, and passkeys. */
+  excludedDomains: string[];
 }
 
 export const NEVER_SAVE_DOMAINS_MAX = 200;
@@ -109,7 +122,7 @@ export async function readPrefs(): Promise<Prefs> {
     clearClipboard: CLEAR_CLIPBOARD_CHOICES.includes(got?.clearClipboard as ClearClipboardAfter)
       ? (got!.clearClipboard as ClearClipboardAfter)
       : CLEAR_CLIPBOARD_DEFAULT,
-    typeFilter: (COPY_KINDS as readonly string[]).includes(got?.typeFilter as string) ? (got!.typeFilter as TypeFilter) : 'all',
+    typeFilter: isLoginFilter(got?.typeFilter) || isHealthFilter(got?.typeFilter) || (COPY_KINDS as readonly string[]).includes(got?.typeFilter as string) ? (got!.typeFilter as TypeFilter) : 'all',
     pwGen: readPwGen(got?.pwGen),
     tab: got?.tab === 'vault' ? 'vault' : 'clip',
     showTotp: got?.showTotp !== false,
@@ -124,15 +137,29 @@ export async function readPrefs(): Promise<Prefs> {
     askToUpdatePasswords: typeof got?.askToUpdatePasswords === 'boolean' ? got.askToUpdatePasswords : absentDefault,
     copyTotpOnFill: got?.copyTotpOnFill === true,
     neverSaveDomains: sanitizeNeverDomains(got?.neverSaveDomains),
+    excludedDomains: sanitizeNeverDomains(got?.excludedDomains),
   };
 }
 
-export async function writePrefs(patch: Partial<Prefs>): Promise<void> {
-  const cur = await readPrefs();
+export function updateDomain(key: 'excludedDomains' | 'neverSaveDomains', domain: string, add: boolean, active = () => true): Promise<void> {
+  return withPrefs(async () => {
+    const cur = await readPrefs();
+    if (!active() || cur[key].includes(domain) === add) return;
+    const list = add ? [...cur[key], domain] : cur[key].filter((d) => d !== domain);
+    await storePrefs(cur, { [key]: list });
+  });
+}
+
+export function writePrefs(patch: Partial<Prefs>): Promise<void> {
+  return withPrefs(async () => storePrefs(await readPrefs(), patch));
+}
+
+async function storePrefs(cur: Prefs, patch: Partial<Prefs>): Promise<void> {
   const next: Prefs = {
     ...cur,
     ...patch,
     ...(patch.neverSaveDomains !== undefined ? { neverSaveDomains: sanitizeNeverDomains(patch.neverSaveDomains) } : {}),
+    ...(patch.excludedDomains !== undefined ? { excludedDomains: sanitizeNeverDomains(patch.excludedDomains) } : {}),
   };
   await browser.storage.local.set({ [KEY]: next });
 }

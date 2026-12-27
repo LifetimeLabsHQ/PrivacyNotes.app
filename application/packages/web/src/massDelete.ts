@@ -1,11 +1,8 @@
 /**
- * The mass delete guard. A stolen session can tombstone every row, so the pull
- * asks here first; past the limit the notes stay held until the person answers.
- * The count spans a day and takes only unsealed deletes (tombstoneSeal.ts).
+ * The mass delete guard. The count spans a day and takes only unsealed
+ * deletes (tombstoneSeal.ts). See scenarios-mass-delete.test.ts.
  */
 import { createListeners } from './listeners';
-// A refused write leaves the hold in memory for this run (`current` below).
-import { readJson, writeJson } from './localStore';
 
 const MASS_DELETE_LIMIT = 10;
 const MASS_DELETE_WINDOW_MS = 24 * 60 * 60 * 1000;
@@ -14,132 +11,120 @@ const HOLD_KEY = 'privacynotes.tombstoneHold';
 const LOG_KEY = 'privacynotes.tombstoneLog';
 const REFUSED_KEY = 'privacynotes.tombstoneRefused';
 
+export function countRestoredDeletes(pubkey: string): void {
+  log.write({ pubkey, deletes: [{ at: Date.now(), n: MASS_DELETE_LIMIT }] });
+}
+
 type Hold = { pubkey: string; ids: string[] };
 type Refused = { pubkey: string; count: number };
 type DeleteLog = { pubkey: string; deletes: Array<{ at: number; n: number }> };
 
-function readHold(pubkey: string): string[] {
-  const h = readJson<Partial<Hold> | null>(HOLD_KEY, null);
-  if (!h || h.pubkey !== pubkey || !Array.isArray(h.ids)) return [];
-  return h.ids.filter((id): id is string => typeof id === 'string');
-}
-
-function recentDeletes(pubkey: string, now: number): DeleteLog['deletes'] {
-  const log = readJson<Partial<DeleteLog> | null>(LOG_KEY, null);
-  if (!log || log.pubkey !== pubkey || !Array.isArray(log.deletes)) return [];
-  return log.deletes.filter(
-    (d) => d && typeof d.at === 'number' && typeof d.n === 'number' && now - d.at < MASS_DELETE_WINDOW_MS && d.at <= now,
-  );
-}
-
-let current: Hold | null = null;
 const { subscribe, notify } = createListeners();
 
-// The listeners run on a later task: the pull sets a hold inside its Dexie
-// transaction, and a render that reads the database must not run in it.
-function publish(hold: Hold | null): void {
-  current = hold;
-  setTimeout(notify, 0);
+// The snapshot must stay stable for React, including when storage is full.
+// Compare with the last persisted value so a failed write beats its stale
+// predecessor but a change in another tab still takes effect.
+function slot<T>(key: string, parse: (value: Partial<T>) => T | null) {
+  let raw: string | null = null;
+  let current: T | null = null;
+  function read() {
+    try {
+      const next = localStorage.getItem(key);
+      if (next !== raw) {
+        raw = next;
+        current = null;
+        if (next) current = parse(JSON.parse(next) ?? {});
+      }
+    } catch { /* keep the in-memory answer when storage is unavailable */ }
+    return current;
+  }
+  function write(value: T | null) {
+    read();
+    current = value;
+    try {
+      const next = value && JSON.stringify(value);
+      if (next) localStorage.setItem(key, next);
+      else localStorage.removeItem(key);
+      raw = next;
+    } catch { /* read() keeps this answer */ }
+  }
+  return { key, read, write, reset: () => { current = null; raw = null; } };
 }
 
-/**
- * Which of these tombstones must wait. `removable` are the ids whose local
- * copy would go with no copy kept. Under the limit they are counted and
- * answered empty; past it, or while an earlier hold waits, they join the hold.
- */
+const hold = slot<Hold>(HOLD_KEY, (h) => {
+  if (typeof h.pubkey !== 'string' || !Array.isArray(h.ids)) return null;
+  const ids = h.ids.filter((id): id is string => typeof id === 'string');
+  return ids.length ? { pubkey: h.pubkey, ids } : null;
+});
+const log = slot<DeleteLog>(LOG_KEY, (l) => typeof l.pubkey === 'string' && Array.isArray(l.deletes)
+  ? { pubkey: l.pubkey, deletes: l.deletes } : null);
+const refused = slot<Refused>(REFUSED_KEY, (r) => typeof r.pubkey === 'string' && typeof r.count === 'number' && r.count > 0
+  ? { pubkey: r.pubkey, count: r.count } : null);
+
+// The pull can set a hold inside a transaction. A render must run outside it.
+const publish = () => setTimeout(notify, 0);
+const slots = [hold, log, refused];
+
+export function forgetMassDeleteState(): void {
+  for (const item of slots) item.reset();
+  publish();
+}
+
+if (typeof window !== 'undefined') window.addEventListener?.('storage', (event) => {
+  if (event.key === null) forgetMassDeleteState();
+  else if (slots.some((item) => item.key === event.key)) publish();
+});
+
 export function holdTombstones(pubkey: string, removable: string[]): string[] {
-  if (removable.length === 0) return [];
-  const held = readHold(pubkey);
+  if (!removable.length) return [];
+  const held = heldTombstones(pubkey);
   const now = Date.now();
-  const recent = recentDeletes(pubkey, now);
+  const before = log.read();
+  const recent = (before?.pubkey === pubkey ? before.deletes : [])
+    .filter((d) => d && Number.isFinite(d.at) && d.n > 0 && Number.isFinite(d.n) && now - d.at < MASS_DELETE_WINDOW_MS)
+    .map((d) => ({ at: Math.min(now, d.at), n: d.n }));
   const counted = recent.reduce((sum, d) => sum + d.n, 0);
-  if (held.length === 0 && counted + removable.length <= MASS_DELETE_LIMIT) {
-    writeJson(LOG_KEY, { pubkey, deletes: [...recent, { at: now, n: removable.length }] } satisfies DeleteLog);
+  if (!held.length && counted + removable.length <= MASS_DELETE_LIMIT) {
+    log.write({ pubkey, deletes: [...recent, { at: now, n: removable.length }] });
     return [];
   }
-  const hold: Hold = { pubkey, ids: [...new Set([...held, ...removable])] };
-  writeJson(HOLD_KEY, hold);
-  publish(hold);
+  hold.write({ pubkey, ids: [...new Set([...held, ...removable])] });
+  publish();
   return removable;
 }
 
-/** The ids this account's hold names. */
 export function heldTombstones(pubkey: string): string[] {
-  const held = readHold(pubkey);
-  if (held.length > 0) return held;
-  return current?.pubkey === pubkey ? current.ids : [];
+  const h = hold.read();
+  return h?.pubkey === pubkey ? h.ids : [];
 }
 
-/** The answer is given: the hold goes. */
 export function releaseTombstoneHold(): void {
-  try {
-    localStorage.removeItem(HOLD_KEY);
-  } catch {
-    /* ignore */
-  }
-  publish(null);
+  hold.write(null);
+  publish();
 }
 
-/** The ids any hold names, whatever the account: the notes a forced sign-out
- *  keeps, like an unsynced edit, because the server holds them no more. */
+/** A forced sign-out keeps these notes like unsynced edits. */
 export function storedHoldIds(): string[] {
-  const h = readJson<Partial<Hold> | null>(HOLD_KEY, null);
-  return h && Array.isArray(h.ids) ? h.ids.filter((id): id is string => typeof id === 'string') : [];
+  return hold.read()?.ids ?? [];
 }
 
-/** A sign-out that wipes the notes, or another account: the hold and the
- *  count go with the notes they name. A forced sign-out keeps both. */
 export function clearMassDeleteState(): void {
-  try {
-    localStorage.removeItem(LOG_KEY);
-  } catch {
-    /* ignore */
-  }
-  dismissRefusedDelete();
-  releaseTombstoneHold();
+  for (const item of slots) item.write(null);
+  publish();
 }
 
-/** For the dialog: the hold found at the start of this run, or since. */
-export function getTombstoneHold(): Hold | null {
-  if (current) return current;
-  const h = readJson<Partial<Hold> | null>(HOLD_KEY, null);
-  if (h && typeof h.pubkey === 'string' && Array.isArray(h.ids) && h.ids.length > 0) {
-    current = { pubkey: h.pubkey, ids: h.ids.filter((id): id is string => typeof id === 'string') };
-  }
-  return current;
-}
-
+export const getTombstoneHold = hold.read;
 export const subscribeTombstoneHold = subscribe;
+export const getRefusedDelete = refused.read;
 
-let refused: Refused | null = null;
-
-/** A pull refused `n` deletes with a bad seal and put the notes back: the
- *  notice counts them until the person closes it. */
 export function noteRefusedDelete(pubkey: string, n: number): void {
-  const before = getRefusedDelete();
+  const before = refused.read();
   const count = (before?.pubkey === pubkey ? before.count : 0) + n;
-  refused = { pubkey, count };
-  writeJson(REFUSED_KEY, refused);
-  setTimeout(notify, 0);
+  refused.write({ pubkey, count });
+  publish();
 }
 
-/** For the notice: the refused deletes not yet seen, or null. */
-export function getRefusedDelete(): Refused | null {
-  if (refused) return refused;
-  const r = readJson<Partial<Refused> | null>(REFUSED_KEY, null);
-  if (r && typeof r.pubkey === 'string' && typeof r.count === 'number' && r.count > 0) {
-    refused = { pubkey: r.pubkey, count: r.count };
-  }
-  return refused;
-}
-
-/** The notice is closed, or the notes it named left with a sign-out. */
 export function dismissRefusedDelete(): void {
-  try {
-    localStorage.removeItem(REFUSED_KEY);
-  } catch {
-    /* ignore */
-  }
-  refused = null;
-  setTimeout(notify, 0);
+  refused.write(null);
+  publish();
 }

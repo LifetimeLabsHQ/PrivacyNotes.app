@@ -1,6 +1,8 @@
 "saved" = "Desat a PrivacyNotes";
 "failed" = "No s'ha pogut desar a PrivacyNotes";
-"tooLarge" = "Massa gran. El màxim és {{limit}} MB per fitxer.";
+"tooLarge" = "El teu pla permet fins a {{limit}} MB per fitxer.";
+"shareLimit" = "Comparteix fins a 5 MB per fitxer al pla gratuït o 100 MB amb Pro. Per a un fitxer més gran amb Pro, obre Fitxers a PrivacyNotes i comprova el límit de pujada abans de tocar + (Puja).";
+"partial" = "S'han desat {{saved}} de {{total}}. Aquests elements s'han omès.";
 "save" = "Desa";
 "cancel" = "Cancel·la";
 "note" = "Nota";
@@ -22,3 +24,5 @@
 "addTagPlaceholder" = "Afegeix una etiqueta...";
 "photoCount" = "{{count}} fotos";
 "fileCount" = "{{count}} fitxers";
+"chooseTask" = "Tria a PrivacyNotes";
+"pendingTask" = "Obre PrivacyNotes per acabar de desar aquesta tasca.";

@@ -87,5 +87,5 @@ export function shareSurface(gated: boolean, zenOrCompact: boolean): 'header' | 
  * names each by its title or as untitled, never by its first line.
  */
 export function conflictShownWhileGated(c: NoteConflict): NoteConflict {
-  return { ...c, serverBody: '', localNote: { ...c.localNote, body: '' } };
+  return { ...c, ...(c.fieldConflicts && { fieldConflicts: [] }), serverBody: '', localNote: { ...c.localNote, body: '' } };
 }

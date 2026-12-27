@@ -42,12 +42,12 @@ const CLIP_DRAWN: Record<string, readonly string[]> = {
   img: ['class', 'src', 'alt', 'width', 'height', 'style', 'onerror'],
   figure: ['style'],
   figcaption: ['dir', 'style'],
-  em: [], strong: [], del: [], s: [], code: [], pre: [], mark: [], br: [], hr: [],
+  em: [], strong: [], del: [], s: [], code: [], pre: ['data-lang'], mark: [], br: [], hr: [],
   span: ['class', 'style', 'tabindex'],
   ul: ['dir', 'style'], ol: ['dir', 'style', 'start'], li: ['dir', 'style'],
   input: ['type', 'disabled', 'checked', 'style'],
   blockquote: ['dir'],
-  table: ['style', 'dir'], colgroup: [], col: ['style'], thead: [], tbody: [], tr: [], th: ['style'], td: ['style'],
+  table: ['style', 'dir'], colgroup: [], col: ['style'], thead: [], tbody: [], tr: [], th: ['style', 'dir'], td: ['style', 'dir'],
 };
 
 /** Whether `html`, the renderer's output for a clip, holds only what a
@@ -145,8 +145,11 @@ export async function finishClip(
   labels: { source: string; image: string; formatDate: (d: Date) => string },
   onProgress?: (done: number, total: number) => void,
   storePicture?: StorePicture,
+  current?: () => boolean,
+  origin?: import('./imageStore').ImageStore | null,
 ): Promise<SavedClip> {
   const [{ bodyFits, clipNoteBody, countFailures, isSafeMarkdown, placePictures }, drawsAsText] = await Promise.all([engine(), rendererCheck()]);
+  if (!isSafeMarkdown(draft.clip.markdown, 'tokens')) throw new ClipError('failed');
   const store = storePicture ?? (await import('./EncryptedImage')).storePictureQuietly;
   const outcomes: PictureOutcome[] = [];
   let full = false;
@@ -164,7 +167,9 @@ export async function finishClip(
       continue;
     }
     const name = pictureName(draft.clip.images[i]?.src ?? '', h.contentType);
-    const out = await store(new File([h.bytes as BlobPart], name, { type: h.contentType.split(';')[0]!.trim() }), reserved);
+    if (current?.() === false) throw new ClipError('failed');
+    const out = await store(new File([h.bytes as BlobPart], name, { type: h.contentType.split(';')[0]!.trim() }), reserved, current, origin);
+    if (current?.() === false) throw new ClipError('failed');
     if ('failure' in out) {
       if (out.failure === 'storage') full = true;
       outcomes.push(out);
@@ -179,7 +184,8 @@ export async function finishClip(
   // The pictures already stored stay as orphans when this refuses, and the
   // orphan reconcile (imageGC.ts) reclaims them.
   if (!bodyFits(body)) throw new ClipError('too-large');
-  if (!isSafeMarkdown(body) || !drawsAsText(body)) throw new ClipError('failed');
+  const stored = new Set(outcomes.flatMap((o) => 'uuid' in o ? [`pn:img/${o.uuid}`] : []));
+  if (!isSafeMarkdown(body, stored) || !drawsAsText(body)) throw new ClipError('failed');
   const counts = countFailures(outcomes);
   return { title: draft.clip.title, body, saved: counts.saved, storageFull: counts.storage, failed: counts.other };
 }

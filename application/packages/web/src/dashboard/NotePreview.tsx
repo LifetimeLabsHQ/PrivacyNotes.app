@@ -53,7 +53,7 @@ export default function NotePreview({ note, everywhere, isNoteLocked, onOpen }: 
           const keys = new Set(all.map((n) => noteLinkKey(noteLinkName(n, gated(n)))));
           const { note: name } = parseNoteLinkTarget(target, (k) => keys.has(noteLinkKey(k)));
           if (name === '') return open(self.id);
-          const matches = resolveNoteLinkMatches(all, name, noteLinkName);
+          const matches = resolveNoteLinkMatches(all, name, (n) => noteLinkName(n, gated(n)));
           if (matches.length === 1) open(matches[0]!.id);
         });
       }}

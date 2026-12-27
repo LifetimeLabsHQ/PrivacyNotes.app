@@ -9,6 +9,7 @@ import { noteLinkTarget } from '../noteLinks';
 import { withBareLinks } from './bareLinks';
 import i18n from '../i18n';
 import { mapOutsideCode, mapOutsideFences, proseOnly, stripHtmlComments } from './codeSegments';
+import { LINK, linkTarget } from './fileRefs';
 import { isBlobReferenced, mimeFromExt } from './blobImport';
 import type { ImportBlob, ImportedNote, ParsedImport } from './types';
 
@@ -30,7 +31,7 @@ const msg = (key: string, options: Record<string, unknown> = {}): string =>
  * `uniqueIdentifier`. The exports leave archived and trashed notes out.
  *
  * Mapping:
- *   first line `# Title`        -> the title (any first line is the title in Bear)
+ *   first line `# Title`        -> the title (a standalone media link stays in the body)
  *   #tag, #nested/tag, #a b#    -> tags, read with Bear's own rule (bearTags);
  *                                  the text stays as written. Nested tags also
  *                                  rebuild as folders, the note in the folder of
@@ -65,6 +66,7 @@ const STATE_COMMENT = /<!--\s{0,8}\{[^{}\n]{0,500}\}\s{0,8}-->/g;
 const TEXT_NAMES = new Set(['text.md', 'text.markdown', 'text.txt']);
 
 interface RawNote {
+  stem: string;
   /** Folder the note's relative links resolve against, ending in `/` or ''. */
   base: string;
   text: string;
@@ -311,9 +313,10 @@ async function readNotes(file: File): Promise<{ notes: RawNote[]; files: Map<str
           info = null;
         }
       }
-      notes.push({ base: dir, text: await zipEntryText(entry), info, fileDate: entry.date ?? null });
+      notes.push({ stem: parent.slice(0, -'.textbundle'.length), base: dir, text: await zipEntryText(entry), info, fileDate: entry.date ?? null });
     } else if (/\.(md|markdown)$/.test(name) && !segs.some((s) => s.toLowerCase().endsWith('.textbundle')) && !isAttachmentDir(segs)) {
       notes.push({
+        stem: segs[segs.length - 1]!.replace(/\.(md|markdown)$/i, ''),
         base: segs.length > 1 ? segs.slice(0, -1).join('/') + '/' : '',
         text: await zipEntryText(entry),
         info: null,
@@ -353,7 +356,13 @@ async function readBear(file: File, onProgress?: (msg: string) => void): Promise
     const lines = text.split('\n');
     const first = lines.findIndex((l) => l.trim() !== '');
     let title = '';
-    if (first >= 0) {
+    const opening = lines[first]?.trim() ?? '';
+    const link = opening.matchAll(LINK).next().value;
+    const media = link && link[0] === opening && (link[1] || files.has(
+      resolvePath(r.base, decodePath(linkTarget(link[3], link[4]))) ?? '',
+    ));
+    if (media) title = r.stem;
+    else if (first >= 0) {
       title = lines[first]!.replace(/^#{1,6}\s+/, '').replace(STATE_COMMENT, '').trim();
       lines.splice(0, first + 1);
       if (lines[0]?.trim() === '') lines.shift();
@@ -379,8 +388,6 @@ async function readBear(file: File, onProgress?: (msg: string) => void): Promise
 
   for (const { raw, title, body: rawBody, fmTags, paths } of split) {
     let body = rawBody;
-    const stateCount = (body.match(STATE_COMMENT) ?? []).length;
-    droppedState += stateCount;
     const nested = paths
       .map((t) => t.split('/').map((seg) => seg.trim()).filter(Boolean))
       .filter((segs) => segs.length > 1)
@@ -398,7 +405,10 @@ async function readBear(file: File, onProgress?: (msg: string) => void): Promise
     body = mapOutsideFences(body, unwrapBearMultiWordTags);
     body = mapOutsideCode(body, (t) =>
       separateBlocks(t)
-        .replace(STATE_COMMENT, '')
+        .replace(STATE_COMMENT, () => {
+          droppedState++;
+          return '';
+        })
         .replace(/==(🟢|🔴|🔵|🟡|🟣)([^=\n]{1,2000})==/gu, (_m, emoji: string, inner: string) => {
           colored++;
           const name = HIGHLIGHT_EMOJI[emoji];
@@ -421,7 +431,8 @@ async function readBear(file: File, onProgress?: (msg: string) => void): Promise
           const clean = label.replace(/[[\]]/g, '').trim();
           return !clean || clean === t ? `[[${t}]]` : `[[${t}|${clean}]]`;
         })
-        .replace(/(!?)\[([^\]\n]{0,1000})\]\(<?([^)\s>]{1,2048})>?(\s{1,8}"[^"\n]{0,500}")?\)/g, (whole, bang: string, label: string, href: string) => {
+        .replace(LINK, (whole, bang: string, label: string, angled?: string, bare?: string) => {
+          const href = linkTarget(angled, bare);
           if (/^[a-z][a-z0-9+.-]*:/i.test(href) || href.startsWith('#')) return whole;
           const path = resolvePath(raw.base, decodePath(href));
           const entry = path ? files.get(path) : undefined;
@@ -447,12 +458,17 @@ async function readBear(file: File, onProgress?: (msg: string) => void): Promise
 
     const info = raw.info;
     const createdAt = infoDate(info, 'creationDate') ?? raw.fileDate?.toISOString() ?? now;
+    const sourceKey =
+      typeof info?.uniqueIdentifier === 'string' && info.uniqueIdentifier
+        ? info.uniqueIdentifier
+        : `${raw.base}${raw.stem}`;
     out.push({
       title,
       body: kept,
       tags: normTags,
       createdAt,
       updatedAt: infoDate(info, 'modificationDate') ?? createdAt,
+      sourceKey,
       ...(info?.trashed === 1 ? { trashed: true } : {}),
       ...(info?.archived === 1 ? { archived: true } : {}),
       ...(info?.pinned === 1 ? { starred: true } : {}),

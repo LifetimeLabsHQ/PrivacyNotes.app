@@ -1,12 +1,10 @@
-// The sign-in handshake of the auth provider: a phrase becomes a session of its account, the
-// account's key is linked, this device is registered, and only then does the vault go live.
-// The functions are the provider's own. AuthProvider (auth.tsx) calls buildHandshake on every
-// render and hands in its refs, setters and the one auth client, so each function closes over
-// that render. No state, no hook and no client is created here.
-// Imported only by auth.tsx and the modules split out of it.
+// Resolve identity and required verification before device registration or
+// account replacement so a canceled sign-in cannot displace the current vault.
+// Each handshake closes over one AuthProvider render.
 import type { Dispatch, SetStateAction } from 'react';
-import { phraseToSeed, type SupabaseClient } from '@notes/shared';
+import { deriveLocalDataKey, phraseToSeed, type SupabaseClient } from '@notes/shared';
 import { stopBridge } from './bridge/bridgeNative';
+import { registerLocalDataKey } from './localKey';
 import { writeIdentityBinding } from './identity';
 import { clearMassDeleteState } from './massDelete';
 import { clearLocalDatabase } from './notesRepo';
@@ -16,16 +14,16 @@ import { clearLocalSettings, loadLocalSettings, saveLocalSettings } from './user
 import { ensureLevel2, isMfaRefusal, MfaRequiredError, MfaCancelledError, mfaSessionIdentity } from './mfaStep';
 import { trustAwareStorage } from './trustStorage';
 import { adoptSessionSeal, holdSessionSeal, openSessionWith, sealedName, sealKeyCopy, sessionSealKeyFor } from './sessionSeal';
-import { waitForLocalDataLock } from './localDataLock';
+import { beginLocalDataUse, retainLocalDataLock, waitForLocalDataLock } from './localDataLock';
 import { getDeviceId, prefetchRegisterStamp, registerDevice, type RegisterResult } from './devices';
 import { clearPanelCache } from './accountPanelCache';
 import { removeBiometricCredential, removePinWrappedPhrase } from './biometric';
 import { removeMatchingCopies } from './credentialCopies';
 import { clearPhoneShareInbox, flushPendingShareInbox, signOutFinishSettled } from './signOutFinish';
-import { adoptLiveSignIn, signOutMarkLeft, signInStamp, signedOutSince, type SignInStamp } from './liveSignIn';
+import { adoptLiveSignIn, cancelAccountLookups, signOutMarkLeft, signInStamp, signedOutSince, type SignInStamp } from './liveSignIn';
 import { clearPinCache } from './pin';
 import {
-  PHRASE_STORAGE_KEY, PUBKEY_OWNER_KEY, clearAccountScopedUiState, clearPriorAccountChoices, hasLocalAccountState,
+  discardStoredChange, PHRASE_STORAGE_KEY, PUBKEY_OWNER_KEY, clearAccountScopedUiState, clearPriorAccountChoices, hasLocalAccountState,
   readCachedAccountFlags, writeCachedAccountFlags, clearCachedAccountFlags, hasRecentRegistration, markRegistered,
   clearRegistrationMarker, jwtPayloadPubkey, readOwnerMirror, writeOwnerMirror, clearReplacedAccount,
 } from './authStorage';
@@ -33,10 +31,10 @@ import { dropProThemes, resetAppearance } from './theme';
 import { logAuthEvent } from './authDiag';
 import { checkEarlySupporter, markFreshProVerdict } from './authProStatus';
 import { setSyncPaused } from './syncPause';
-import { commitLocalOnlyGraduation, isLocalOnly } from './localOnly';
+import { commitLocalOnlyGraduation, isLocalOnly, isUnsyncedLocalVault } from './localOnly';
 import { LOCAL_DATA_LOCK_WAIT_MS, cancelPhoneReminders, dropMeaningIndex, seedOnboardingNotes } from './authLoaders';
 import type { AuthMethod, AuthState } from './auth';
-import type { HandshakeLocalOnlyOpts, HandshakeOAuthSession, HandshakeSessionState } from './authHandshake/types';
+import type { HandshakeLocalOnlyOpts, HandshakeOAuthSession, HandshakeSessionState, WithSessionLease } from './authHandshake/types';
 import { bindHandshakeKeyEpoch, resolveHandshakeIdentity } from './authHandshake/identityAndEpoch';
 import { establishHandshakeSession } from './authHandshake/session';
 import { linkHandshakePubkey } from './authHandshake/linkPubkey';
@@ -93,7 +91,7 @@ export function buildHandshake(deps: {
     /** The stamp the caller took before its own first await. A caller with
      *  work of its own ahead of this call passes it, so a sign-out during
      *  that work still stops this authentication going live. */
-    startedAt?: SignInStamp,
+    startedAt?: SignInStamp & { afterRegistration?: () => Promise<void>; syncOn?: boolean; onProviderProof?: (clear: () => void) => void },
     /** A sign-in the person made on this device by hand: the phrase typed or
      *  scanned, a provider sign-in they started. Only then does a device the
      *  owner removed come back (register-device `reactivate`). */
@@ -101,33 +99,66 @@ export function buildHandshake(deps: {
     /** Internal graduation options for moving a local-only vault online. */
     localOnlyOpts?: HandshakeLocalOnlyOpts,
   ) {
-    // Returns false when the StrictMode/concurrency mutex swallowed the
-    // call, so a caller that goes on to persist something derived from
-    // the authentication can tell "did not run" from "ran fine". Callers
-    // that only care about the side effects can keep ignoring it.
     // Every path that opens the vault holds the local data lock first, so the
     // start wipe of another tab never runs under it, and this waits for one
     // that runs (untrustedLeftover.ts). Before the mutex: a wipe that holds
     // the lock long fails this attempt, and a retry is not "in progress".
     await signOutFinishSettled();
-    if (!(await waitForLocalDataLock(LOCAL_DATA_LOCK_WAIT_MS))) {
-      logAuthEvent('auth:local-data-lock-waiting');
-      throw new Error(i18n.t('auth:signIn.failedUnexpectedly'));
-    }
-    if (authInFlight.current) return false;
-    authInFlight.current = true;
+    const signal = startedAt?.bootSignal;
+    signal?.throwIfAborted();
+    const finishUse = beginLocalDataUse();
+    let ownsMutex = false;
+    let releaseOpener: ((park?: boolean) => void) | undefined;
+    let parked = false;
+    let finished = false;
+    // A timed-out boot may settle after a retry. Release only its own
+    // lease and never clear the retry's refs from the late finally.
+    const deferAbort = () => signal?.removeEventListener('abort', finish);
+    const finish = () => {
+      if (finished) return;
+      finished = true;
+      deferAbort();
+      releaseOpener?.(parked);
+      if (ownsMutex) {
+        ownRefusalHold.current?.();
+        ownRefusalHold.current = null;
+        authInFlight.current = false;
+        authenticatingRef.current = null;
+      }
+      finishUse();
+    };
+    // The SDK can persist even during getSession or getUser (automatic refresh).
+    // A timeout must not admit cleanup or a retry until that call settles.
+    const withSessionLease: WithSessionLease = async (operation) => {
+      signal?.throwIfAborted();
+      deferAbort();
+      try {
+        const result = await operation();
+        signal?.throwIfAborted();
+        return result;
+      } finally {
+        signal?.addEventListener('abort', finish);
+      }
+    };
+    signal?.addEventListener('abort', finish);
     try {
-      await _authenticateWithPhrase(phrase, method, custodial, oauthSession, freshVault, captchaToken, startedAt, byHand, localOnlyOpts);
-      // Any successful full authentication proves the session is live
-      // again - clear the boot-revalidation flag so the modal never
-      // outlives the problem. #118
+      if (!(await waitForLocalDataLock(LOCAL_DATA_LOCK_WAIT_MS))) {
+        logAuthEvent('auth:local-data-lock-waiting');
+        throw new Error(i18n.t('auth:signIn.failedUnexpectedly'));
+      }
+      signal?.throwIfAborted();
+      if (authInFlight.current) return 'skipped' as const;
+      authInFlight.current = true;
+      ownsMutex = true;
+      releaseOpener = holdSessionSeal(phrase, 'open');
+      const outcome = await _authenticateWithPhrase(phrase, method, custodial, oauthSession, freshVault, captchaToken, startedAt, byHand, localOnlyOpts, deferAbort, signal ? withSessionLease : undefined);
+      signal?.throwIfAborted();
+      parked = outcome === 'device_limit_reached';
+      retainLocalDataLock();
       setRevalidationExpired(false);
-      return true;
+      return outcome;
     } finally {
-      ownRefusalHold.current?.();
-      ownRefusalHold.current = null;
-      authInFlight.current = false;
-      authenticatingRef.current = null;
+      finish();
     }
   }
 
@@ -153,30 +184,39 @@ export function buildHandshake(deps: {
      *  users carrying a real provider email. */
     captchaToken?: string,
     /** See the wrapper above. */
-    startedAt?: SignInStamp,
+    startedAt?: SignInStamp & { afterRegistration?: () => Promise<void>; syncOn?: boolean; onProviderProof?: (clear: () => void) => void },
     /** See the wrapper above. */
     byHand?: boolean,
     /** See the wrapper above. */
     localOnlyOpts?: HandshakeLocalOnlyOpts,
+    deferAbort?: () => void,
+    withSessionLease: WithSessionLease = (operation) => operation(),
   ) {
-    // A previous sign-out (or stale-tab bailout) may have suspended
-    // sync; a new authentication always re-enables it, so a failed
-    // sign-out can never leave the next session unable to sync.
-    resumeSync();
     // Taken before the first await, unless the caller took one earlier. A
     // revalidation or a sign-in can still be running when the person signs
     // out, and it must not go live after: the signed-out screen would turn
     // back into the open vault, and the phrase would be writable again
     // (liveSignIn.ts).
     const since = startedAt ?? signInStamp();
+    const requireHandover = () => {
+      since.bootSignal?.throwIfAborted();
+      if ((since.expectedOwner || since.stillCurrent) && signedOutSince(since)) throw new Error(i18n.t('auth:signIn.failedUnexpectedly'));
+    };
+    requireHandover();
+    // A previous sign-out (or stale-tab bailout) may have suspended
+    // sync; a new authentication always re-enables it, so a failed
+    // sign-out can never leave the next session unable to sync.
+    resumeSync();
     authenticatingRef.current = { stamp: since, pubkey: null };
-    holdSessionSeal(phrase);
     // The key that seals what this pass writes: this phrase's, or the live
     // sign-in's when this pass is not live yet (sessionSeal.ts).
     const passSealKey = sealKeyCopy();
+    const applySyncChoice = () => {
+      if (startedAt?.syncOn !== undefined && !signedOutSince(since)) setSyncPaused(!startedAt.syncOn);
+    };
     const goLive = async () => {
-      if (adoptLiveSignIn(phrase, since)) {
-        adoptSessionSeal(phrase);
+      requireHandover();
+      if (adoptLiveSignIn(phrase, since, pubkey)) {
         // A sign-in that goes live ends a change this tab held open: its
         // wizard may be gone (an idle re-lock), and the record stays for the
         // next start.
@@ -185,6 +225,7 @@ export function buildHandshake(deps: {
       }
       logAuthEvent('auth:signin-overtaken');
       await dropCreatedSession();
+      requireHandover();
       sessionRef.current = null;
       // The breadcrumb above carries the reason. This text reaches a sign-in
       // screen only when another tab signs out mid-sign-in.
@@ -193,8 +234,9 @@ export function buildHandshake(deps: {
     const seed = phraseToSeed(phrase);
     const {
       signingPrivateKey, encryptionKey, fpPepper, signingPubkey, ownerHint,
-      identity, holdOwnRefusals, pubkey, localKey, ringTaken,
+      identity, holdOwnRefusals, pubkey, ring,
     } = await resolveHandshakeIdentity({ supabase, seed, oauthSession, freshVault, since, authenticatingRef, ownRefusalHold });
+    requireHandover();
 
     // Pubkey-owner check: if a different user's data is sitting in
     // IndexedDB, wipe it before we touch sync. Catches phrase swap
@@ -215,6 +257,7 @@ export function buildHandshake(deps: {
     // (rare: predating install or an evicted/throwing localStorage), so
     // the normal same-owner reload path never pays for it.
     const ownerUnknown = ownerReadFailed || priorOwner === null;
+    let retainedOwner = priorOwner;
     let wipePrior = priorOwner !== null && priorOwner !== pubkey;
     if (!wipePrior && ownerUnknown) {
       // Before treating "unknown owner + local state" as foreign,
@@ -227,6 +270,7 @@ export function buildHandshake(deps: {
       if (mirror === pubkey) {
         logAuthEvent('auth:owner-marker-restored');
       } else if (mirror !== null) {
+        retainedOwner = mirror;
         wipePrior = true;
       } else {
         // No mirror (pre-v12 install or unreadable DB): the legacy
@@ -256,15 +300,22 @@ export function buildHandshake(deps: {
      * drops this tab to the signed-out screen and unmounts it.
      */
     const wipePriorLocalData = async () => {
+      requireHandover();
+      const localPause = isUnsyncedLocalVault();
+      cancelAccountLookups();
       // Stop the desktop local bridge listener first so no request can land
       // against the outgoing account while local state is cleared (5.2).
       void stopBridge();
       // The prior account's reminders on a phone, while the map that names
       // them exists: clearAccountScopedUiState below removes it.
       await cancelPhoneReminders();
-      if (!(await clearPhoneShareInbox())) throw new Error('share_inbox_not_cleared');
+      if (!(await clearPhoneShareInbox('device'))) throw new Error('share_inbox_not_cleared');
       await import('./phoneFillCopy').then((m) => m.clearPhoneAutofill({ mode: 'all' })).catch(() => {});
+      requireHandover();
       await clearLocalDatabase();
+      await import('./collab/collabStore').then((m) => m.clearCollabStore()).catch(() => {});
+      await import('./collab/sharedSpacesIndex').then((m) => m.clearSharedSpaceList()).catch(() => {});
+      requireHandover();
       clearLocalSettings();
       clearCachedAccountFlags();
       clearReplacedAccount();
@@ -277,9 +328,10 @@ export function buildHandshake(deps: {
       // Invariant: the prior account's PIN cache and its biometric and PIN wraps, which hold its
       // master phrase, go with the switch.
       clearPinCache();
+      discardStoredChange();
       removeBiometricCredential('account-switch');
       removePinWrappedPhrase();
-      clearAccountScopedUiState();
+      await clearAccountScopedUiState();
       clearMassDeleteState();
       // The appearance axes (light/dark, palette, text size, editor
       // width, spell check, website icons, invisibles) are device-local
@@ -298,7 +350,7 @@ export function buildHandshake(deps: {
       const forgetAsked = performance.now();
       await Promise.all([
         import('./autoBackup/runner').then((m) => m.forgetAutoBackup()).catch(() => {}),
-        import('./ownStorageNative').then((m) => m.forgetStorage(forgetAsked)).catch(() => {}),
+        import('./ownStorageNative').then((m) => m.forgetStorage(forgetAsked, priorOwner)).catch(() => {}),
         import('./markdownFolder/folderMemory').then((m) => m.forgetFolder()).catch(() => {}),
       ]);
       // Switches the arriving account never chose: the place on new notes,
@@ -315,30 +367,24 @@ export function buildHandshake(deps: {
       // that dies between here and there wakes with a marker, a stored
       // phrase and a database that all still name the prior account,
       // which is the state a failed switch should leave behind.
+      requireHandover();
       try { localStorage.setItem(PUBKEY_OWNER_KEY, pubkey); } catch { /* ignore */ }
+      since.ownerWritten?.(pubkey);
       await writeOwnerMirror(pubkey);
+      if (localPause && startedAt?.syncOn === undefined && !signedOutSince(since)) setSyncPaused(false);
       // Lift the suspension only now. The generation stays bumped, so
       // the prior account's pass remains stripped while new passes may
       // start.
       resumeSync();
     };
 
+    // A handover has no account-switch confirmation, even with an unreadable marker.
+    if (since.expectedOwner && wipePrior) throw new Error(i18n.t('auth:signIn.failedUnexpectedly'));
+    requireHandover();
     if (wipePrior) {
-      // A pass from the PRIOR account can be in flight right now (the
-      // 30 s poll, a visibility tick). Bumping the generation strips it
-      // of every remaining write: the push boundaries and the cursor
-      // persist in sync.ts re-check it. Without this, that pass kept
-      // pushing the old account's rows against the session this
-      // authenticate is about to mint - server RLS refused each one,
-      // and that refusal was the only thing containing it (2026-08-31).
-      //
-      // Sync stays off for the whole window in which this device holds
-      // one account's rows and mints another account's session. Only
-      // the wipe lifts it, so a handshake that fails anywhere below
-      // leaves sync off until the next authentication's resumeSync()
-      // at the top of this function. That is the safe direction: a
-      // suspended sync loses nothing, and a resumed one would push the
-      // prior account's rows under the arriving pubkey.
+      // Invalidate in-flight pushes and cursor writes before the session changes.
+      // Until the wipe completes, a new sync could send the prior account's rows
+      // under the arriving account. A failed switch must leave sync suspended.
       suspendSync();
       // The registration marker belongs to the prior account's session
       // rather than to its data, so it goes now. Clearing it only forces
@@ -348,28 +394,18 @@ export function buildHandshake(deps: {
       // Drop the cached anon session - it carries the prior user's
       // app_metadata.pubkey claim until link-pubkey overwrites it.
       // Forcing a fresh sign-in below keeps the auth state coherent.
-      //
-      // OAuth callers are the exception: signOut({ scope: 'local' })
-      // revokes the CURRENT session server-side (it hits GoTrue
-      // /logout?scope=local), and we are about to reuse that session's
-      // access token for link-pubkey and register-device. Current GoTrue
-      // rejects tokens whose session_id no longer exists ("session_not_
-      // found"), so revoking here 401s the entire OAuth onboarding. The
-      // local-data wipe is sufficient for OAuth; the signOut is only
-      // needed by the phrase path before it calls signInAnonymously below.
-      // The method check matters as much as the param check (same class
-      // as failHandshake below): an
-      // OAuth-method BACKGROUND revalidation carries no oauthSession
-      // param, and an owner-unknown false positive (evicted
-      // PUBKEY_OWNER_KEY with the user's own IndexedDB intact) would
-      // otherwise revoke the one session an OAuth user cannot re-mint.
+      // Local sign-out also revokes the server session OAuth needs for linking
+      // and registration. Background OAuth checks pass no oauthSession, so the
+      // method must protect that session too.
       if (!oauthSession && method !== 'oauth') {
-        await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
+        await withSessionLease(() => supabase.auth.signOut({ scope: 'local' })).catch(() => {});
       }
     } else {
       // Same owner: the marker and its mirror are refreshed here, which
       // is what repairs a localStorage eviction before anything reads it.
+      requireHandover();
       try { localStorage.setItem(PUBKEY_OWNER_KEY, pubkey); } catch { /* ignore */ }
+      since.ownerWritten?.(pubkey);
       await writeOwnerMirror(pubkey);
     }
 
@@ -406,7 +442,9 @@ export function buildHandshake(deps: {
     const revokeCreatedSession = async () => {
       const { createdSession, createdToken } = sessionState;
       if (!createdSession || !createdToken) return;
+      sessionState.createdSession = null;
       await supabase.auth.admin.signOut(createdToken, 'local').catch(() => {});
+      if (since.bootSignal?.aborted) return;
       await removeMatchingCopies(AUTH_STORAGE_KEY, (value) => {
         try {
           return mfaSessionIdentity(JSON.parse(value)) === createdSession;
@@ -417,7 +455,7 @@ export function buildHandshake(deps: {
       // A session this pass created under an armed lock was stored sealed,
       // under this phrase's key (sessionSeal.ts).
       const passKeys = [sessionSealKeyFor(phrase), passSealKey].filter((k): k is Uint8Array => k !== null);
-      if (passKeys.length) {
+      if (passKeys.length && !since.bootSignal?.aborted) {
         await removeMatchingCopies(sealedName(AUTH_STORAGE_KEY), (value) => {
           try {
             const opened = passKeys.map((k) => openSessionWith(AUTH_STORAGE_KEY, value, k)).find((v) => v !== null) ?? null;
@@ -431,15 +469,20 @@ export function buildHandshake(deps: {
     const dropCreatedSession = async () => {
       // A phrase on disk means a sign-in after the sign-out, perhaps in
       // another tab, and that sign-in may be using this very session.
+      if (since.bootSignal?.aborted) return;
       if (trustAwareStorage.getItem(PHRASE_STORAGE_KEY)) return;
       await revokeCreatedSession();
     };
 
+    requireHandover();
+    try {
     const { verifiedSessionKept, remintSession } = await establishHandshakeSession({
+      requireHandover, withSessionLease,
       supabase, AUTH_STORAGE_KEY, pubkey, seed, signingPubkey, signingPrivateKey, identity,
       method, oauthSession, freshVault, captchaToken, localOnlyOpts, holdOwnRefusals, sessionState,
     });
 
+    requireHandover();
     const deviceId = getDeviceId(pubkey);
 
     // Any failure past this point leaves a half-completed handshake:
@@ -450,36 +493,26 @@ export function buildHandshake(deps: {
     // cleared. Reset the retry-relevant state so the next attempt
     // starts from a clean session and a full link + register pass.
     const failHandshake = async (err: Error): Promise<never> => {
+      requireHandover();
       clearRegistrationMarker();
-      // Phrase path only: drop the (possibly poisoned) anon session.
-      // OAuth sessions must never be revoked here - see the pubkey-
-      // owner wipe comment above for why signOut({scope:'local'})
-      // would 401 the whole OAuth onboarding. The method check matters
-      // as much as the param check: an OAuth-method BACKGROUND
-      // revalidation carries no oauthSession param, so the param alone
-      // let a transient link/register failure wipe a healthy OAuth
-      // session - the same self-inflicted modal as the getUser wipe
-      // above (2026-08-25). Only the phrase path can hold an anon
-      // session, so only the phrase path may drop one - and only a
-      // session MINTED THIS PASS: a cached session that was healthy
-      // before this handshake began must survive a transient link or
-      // register failure (the claim gate makes a claimless session
-      // harmless, and the next revalidation repairs the link on the
-      // same session). It goes by its own token,
-      // never as whatever session is stored now, which on a trusted device
-      // can be one another tab signed in meanwhile.
+      // Cached and OAuth sessions can retry a transient failure. The claim
+      // gate blocks sync until the link is repaired. Revoke a fresh phrase
+      // session by its own token so another tab's sign-in survives
       if (!oauthSession && method !== 'oauth' && sessionState.mintedThisPass) {
         await revokeCreatedSession();
+        requireHandover();
         sessionRef.current = null;
       }
       throw err;
     };
 
     await linkHandshakePubkey({
+      requireHandover, withSessionLease,
       supabase, pubkey, deviceId, seed, signingPrivateKey, method, oauthSession, freshVault,
       captchaToken, sessionState, holdOwnRefusals, verifiedSessionKept, remintSession, failHandshake,
     });
 
+    requireHandover();
     // Throttled: when this (pubkey, deviceId) registered successfully in
     // the last 24 h AND cached account flags exist, skip the edge
     // function entirely and reuse the cached Pro flags. See
@@ -499,14 +532,16 @@ export function buildHandshake(deps: {
     // AAL1 token. Never route a pending/dismissed challenge through the
     // cleanup in failHandshake.
     try {
-      await ensureLevel2(supabase, { allowLocalUse: vaultOpenRef.current, background: vaultOpenRef.current });
+      await ensureLevel2(supabase, { withSessionLease, allowLocalUse: vaultOpenRef.current, background: vaultOpenRef.current });
     } catch (err) {
       // A sign-out dismisses the prompt, and the session this pass created
       // before it would otherwise stay behind.
       if (signedOutSince(since)) await dropCreatedSession();
       throw err;
     }
-    const verifiedSession = (await supabase.auth.getSession()).data.session;
+    requireHandover();
+    const verifiedSession = (await withSessionLease(() => supabase.auth.getSession())).data.session;
+    requireHandover();
     if (!verifiedSession || jwtPayloadPubkey(verifiedSession.access_token) !== pubkey) {
       throw new MfaCancelledError();
     }
@@ -514,16 +549,30 @@ export function buildHandshake(deps: {
     const authUid = verifiedSession.user.id;
     sessionRef.current = { accessToken, authUid };
 
+    const installLocalKey = async (keySeed: Uint8Array) => {
+      if (signedOutSince(since)) throw new MfaCancelledError();
+      const localKey = deriveLocalDataKey(keySeed);
+      if (identity.epoch === 1) registerLocalDataKey(localKey);
+      else if (ring.install) await ring.install(localKey);
+      else throw new MfaCancelledError();
+      requireHandover();
+      if (method === 'oauth' && !wipePrior && identity.epoch > 1) {
+        startedAt?.onProviderProof?.(() => discardStoredChange({ account: pubkey, signingPubkey }));
+      }
+    };
     await bindHandshakeKeyEpoch({
-      supabase, accessToken, authUid, pubkey, signingPrivateKey, encryptionKey, localKey,
-      identity, ringTaken, wipePrior, ownerHint, ownRefusalHold, failHandshake,
+      requireHandover, signal: since.bootSignal,
+      supabase, accessToken, authUid, pubkey, signingPrivateKey, encryptionKey, ring,
+      identity, wipePrior, ownerHint, ownRefusalHold, failHandshake,
     });
 
+    requireHandover();
     // Register this device. For free-tier users past the 2-device limit
     // this comes back with the current device list so we can park in
     // the `device_limit_reached` state and let the user choose.
     let isPro: boolean;
     let earlySup: boolean;
+    let revoked = false;
 
     if (throttledFlags) {
       isPro = throttledFlags.isPro;
@@ -548,17 +597,32 @@ export function buildHandshake(deps: {
         ));
       }
 
+      requireHandover();
       if (registerResult.status === 'limit_reached') {
+        seed.fill(0);
         parkedByHand.current = byHand === true;
         await goLive();
+        requireHandover();
         // The prior account's data stays until this device registers, which
         // from here happens only in doRetryRegistrationFromLimit.
         pendingSwitchWipe.current = wipePrior ? { pubkey, priorOwner, wipe: wipePriorLocalData } : null;
         pendingGraduation.current = localOnlyOpts?.commitGraduation
           ? { pubkey, enableSync: localOnlyOpts.commitGraduation.enableSync, createdToken: sessionState.createdToken }
           : null;
+        void import('./mobileWidgets')
+          .then((m) => m.clearBlockedMobileSurfaces())
+          .catch(() => {});
         setAuth({
           status: 'device_limit_reached',
+          priorOwner: wipePrior ? retainedOwner : null,
+          afterRegistration: async () => {
+            if (signedOutSince(since)) throw new MfaCancelledError();
+            const retrySeed = phraseToSeed(phrase);
+            try { await installLocalKey(retrySeed); }
+            finally { retrySeed.fill(0); }
+            applySyncChoice();
+            await startedAt?.afterRegistration?.();
+          },
           method,
           phrase,
           pubkey,
@@ -571,7 +635,7 @@ export function buildHandshake(deps: {
           devices: registerResult.devices,
           ...(localOnlyOpts?.commitGraduation ? { localOnly: true } : {}),
         });
-        return;
+        return 'device_limit_reached' as const;
       }
 
       // Registration succeeding does NOT prove this session can pass
@@ -580,7 +644,8 @@ export function buildHandshake(deps: {
       // actually carries the claim before declaring the vault healthy -
       // a mismatch here is exactly the "registered but every write
       // 401s" state a half-linked retry used to produce.
-      const live = await supabase.auth.getSession();
+      const live = await withSessionLease(() => supabase.auth.getSession());
+      requireHandover();
       const liveToken = live.data.session?.access_token;
       if (!liveToken || jwtPayloadPubkey(liveToken) !== pubkey) {
         return failHandshake(new Error(
@@ -599,6 +664,7 @@ export function buildHandshake(deps: {
         const cached = readCachedAccountFlags(pubkey);
         isPro = cached?.isPro ?? false;
         earlySup = cached?.isEarlySupporter ?? false;
+        revoked = true;
         revokedAtRegister.current = pubkey;
       } else {
         markRegistered(pubkey, deviceId);
@@ -611,9 +677,13 @@ export function buildHandshake(deps: {
       }
     }
 
+    requireHandover();
     // The arriving account is proved, so this is where the prior one's
     // data goes. It runs before the fresh-vault seed below, which the
     // wipe would otherwise take with it.
+    // Once the local switch starts, keep the lock and mutex through its
+    // final owner write. A retry cannot use a half-cleared database.
+    if (wipePrior) deferAbort?.();
     if (wipePrior) await wipePriorLocalData();
     else if (!(await flushPendingShareInbox())) {
       return failHandshake(new Error('share_inbox_not_cleared'));
@@ -622,17 +692,12 @@ export function buildHandshake(deps: {
     // the phrase's own local key, so its next boot knows the account without
     // asking. bind-session above verified this phrase's signature under the
     // account's current key.
+    requireHandover();
+    if (!signedOutSince(since)) await installLocalKey(seed);
     if (identity.source === 'server') await writeIdentityBinding(seed, identity);
 
-    // Fresh vault: seed the onboarding notes NOW, before setAuth, so
-    // NotesView's very first Dexie read already contains them - no
-    // empty-vault stare while the first sync round trip (two edge
-    // functions + several REST calls) completes. Safe because a
-    // freshly generated pubkey cannot have existing server data; the
-    // strict post-pull gate in NotesView remains the path for imported
-    // phrases and the backstop if this fails (welcomeNoteSeeded stays
-    // false then). A real account gets no example medication and no
-    // starter factors: those are the demo's (GitHub #708).
+    // Only a newly generated vault can safely seed before the first read.
+    // NotesView waits for a pull on imported phrases and retries failed seeds.
     if (freshVault) {
       try {
         // Before the sign-in goes live, so the settings writes carry its
@@ -655,6 +720,7 @@ export function buildHandshake(deps: {
       custodial ?? readCachedAccountFlags(pubkey)?.isCustodial ?? false;
 
     await goLive();
+    requireHandover();
     // Atomically clear localOnly (and neverSynced + syncPaused when turning
     // sync on) before publishing the registered AuthState, while still inside
     // withBackendNetworkAllowed so React effects firing on the state change
@@ -666,6 +732,8 @@ export function buildHandshake(deps: {
     } else if (isLocalOnly()) {
       await commitLocalOnlyGraduation(true);
     }
+    requireHandover();
+    applySyncChoice();
     // Refresh the fast-boot cache so the next reload can render
     // immediately with up-to-date flags.
     writeCachedAccountFlags({
@@ -674,6 +742,7 @@ export function buildHandshake(deps: {
       isEarlySupporter: earlySup,
       isCustodial: resolvedCustodial,
     });
+    if (!revoked) adoptSessionSeal(phrase);
     setAuth({
       status: 'authenticated',
       method,
@@ -689,6 +758,12 @@ export function buildHandshake(deps: {
       isCustodial: resolvedCustodial,
       localOnly: false,
     });
+    return revoked ? 'revoked' as const : 'authenticated' as const;
+    } catch (err) {
+      // Only this attempt's session can be retired after another owner took over.
+      if ((since.expectedOwner || since.stillCurrent) && signedOutSince(since)) await dropCreatedSession();
+      throw err;
+    }
   }
 
   return { authenticateWithPhrase };

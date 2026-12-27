@@ -59,6 +59,12 @@
       max-height: 70vh;
       max-height: calc(var(--pn-stable-vh, 100svh) * 0.7);
     }
+    /* A width the person chose (a preset, the field, the corner handle, also
+       while it drags) is the size: the cap above is only for the automatic
+       one, or a portrait picture could never grow past it (#1289). */
+    &.pn-image-sized img {
+      max-height: none;
+    }
   }
 
   .pn-image-frame {
@@ -442,10 +448,6 @@
       background: rgb(var(--pn-accent-fill));
       color: white;
     }
-    :root:not(.dark) &.pn-image-toolbar-size {
-      background: rgb(var(--pn-accent-fill));
-      color: white;
-    }
   }
 }
 
@@ -637,6 +639,12 @@
     & .pn-image-container {
       container-type: inline-size;
     }
+    /* Lift the cover above following blocks while Save/Cancel docks below it,
+       still under sticky z-10 editor chrome. */
+    &:has(.pn-cover--positioning) {
+      position: relative;
+      z-index: 9;
+    }
   }
   /* The cover starts the note: the gap above it clears the corner pills, as
      the gap above any box that opens a note does (pn-top-line-pad in
@@ -644,23 +652,22 @@
      take the cover's place. */
   .ProseMirror:has(> .node-image:first-child .pn-cover) {
     padding-top: max(32px, calc(var(--pn-pills-clear, 0px) + 8px));
-    &::before {
-      height: max(0px, calc(var(--pn-outline-fh, 0px) - var(--pn-pills-clear, 0px)));
-    }
   }
   .pn-cover {
     position: relative;
     height: clamp(120px, 26cqi, 260px);
-    overflow: hidden;
     line-height: 0;
     border-radius: 8px;
     background: rgb(var(--pn-track));
     user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
     & > img {
       display: block;
       width: 100%;
       height: 100%;
       max-height: none;
+      border-radius: inherit;
       object-fit: cover;
       cursor: zoom-in;
     }
@@ -669,16 +676,17 @@
     }
     /* The Reposition step (CoverFrame.tsx): the picture takes the drag, a
        finger's too, and nothing else on the page does. */
-    &.pn-cover--positioning > img {
-      cursor: grab;
+    &.pn-cover--positioning {
       touch-action: none;
+      outline: 2px solid rgb(var(--pn-accent));
+      outline-offset: -2px;
+      & > img {
+        cursor: grab;
+        touch-action: none;
+      }
     }
     &.pn-cover--moving > img {
       cursor: grabbing;
-    }
-    &.pn-cover--positioning {
-      outline: 2px solid rgb(var(--pn-accent));
-      outline-offset: -2px;
     }
     &.pn-cover--on {
       outline: 2px solid rgb(var(--pn-accent));
@@ -690,8 +698,11 @@
     inset-inline-end: 10px;
     bottom: 10px;
     display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
     align-items: center;
     gap: 4px;
+    max-width: calc(100% - 20px);
     padding: 4px;
     border-radius: 10px;
     background: rgb(var(--pn-track));
@@ -707,8 +718,19 @@
   .pn-cover-tools:focus-within {
     opacity: 1;
   }
-  .pn-cover--moving .pn-cover-tools {
-    opacity: 0;
+  /* In the Reposition step, dock Cancel and Save below the banner so the
+     whole picture and centered hint stay clear for framing on portrait phones. */
+  .pn-cover--positioning .pn-cover-tools {
+    top: calc(100% + 6px);
+    bottom: auto;
+    inset-inline-end: 0;
+    max-width: 100%;
+    z-index: 9;
+    /* Compact when both fit on one row; full-width stacked when narrow screens
+       or long translations wrap them. */
+    & > button {
+      flex: 1 0 auto;
+    }
   }
   /* A touch screen has no hover: the tools come with the selection. */
   @media (hover: none) {
@@ -720,14 +742,21 @@
   .pn-cover-hint {
     position: absolute;
     top: 50%;
-    left: 50%; /* rtl-ok: centered both ways */
-    transform: translate(-50%, -50%);
+    inset-inline: 12px;
+    transform: translateY(-50%);
+    width: fit-content;
+    max-width: calc(100% - 24px);
+    margin-inline: auto;
     padding: 6px 12px;
     border-radius: 999px;
     background: rgb(var(--pn-text) / 0.78);
     color: rgb(var(--pn-surface-2));
     line-height: normal;
-    white-space: nowrap;
+    text-align: center;
     pointer-events: none;
+    transition: opacity 0.12s ease;
+  }
+  .pn-cover--moving .pn-cover-hint {
+    opacity: 0;
   }
 }

@@ -1,6 +1,8 @@
 "saved" = "已儲存到 PrivacyNotes";
 "failed" = "無法儲存到 PrivacyNotes";
-"tooLarge" = "檔案太大。單檔上限為 {{limit}} MB。";
+"tooLarge" = "你的方案單檔上限為 {{limit}} MB。";
+"shareLimit" = "免費方案每個檔案最多可分享 5 MB，Pro 最多可分享 100 MB。若要在 Pro 上分享較大的檔案，請開啟 PrivacyNotes 中的「檔案」，確認你的上傳上限後再點一下「+（上傳）」。";
+"partial" = "已儲存 {{saved}} / {{total}} 個。以下項目已略過。";
 "save" = "儲存";
 "cancel" = "取消";
 "note" = "筆記";
@@ -22,3 +24,5 @@
 "addTagPlaceholder" = "新增標籤...";
 "photoCount" = "{{count}} 張照片";
 "fileCount" = "{{count}} 個檔案";
+"chooseTask" = "在 PrivacyNotes 中選擇";
+"pendingTask" = "開啟 PrivacyNotes 以完成儲存這項任務。";

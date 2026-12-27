@@ -18,7 +18,7 @@ import { deriveDisplayTitle } from '../notesViewUtils';
 import { stashPendingEdit } from '../flushStash';
 import { useTheme } from '../theme';
 import { pictureDataUrl, storeDrawingPicture } from '../drawing/pictures';
-import { parseCanvas } from './doc';
+import { parseCanvas, sanitizeCanvasLink } from './doc';
 import { canvasToSvgXml } from './svg';
 import type { NoteEmbedPreview } from './nodeContext';
 import type { CanvasFlowCommands } from './CanvasFlow';
@@ -42,6 +42,7 @@ function useCanvasKeys() {
 
 export function CanvasItem({
   note,
+  isProtected,
   readOnly,
   onBodyChange,
   onOpenNoteLink,
@@ -51,6 +52,7 @@ export function CanvasItem({
   toolbarSlot,
 }: {
   note: LocalNote;
+  isProtected?: boolean;
   readOnly: boolean;
   onBodyChange: (id: string, body: string) => void;
   onOpenNoteLink?: (target: string) => void;
@@ -113,7 +115,8 @@ export function CanvasItem({
   const openLink = useCallback((link: string) => {
     const target = wholeNoteLink(link);
     if (target === null) {
-      openExternal(link, { browser: true });
+      const url = sanitizeCanvasLink(link);
+      if (url) openExternal(url, { browser: true });
     } else {
       flush.current?.();
       setFullScreen(false);
@@ -158,7 +161,7 @@ export function CanvasItem({
         noteId={id}
         body={latestBody.current}
         readOnly={readOnly}
-        pinProtected={note.pinProtected === 1}
+        pinProtected={note.pinProtected === 1 || isProtected}
         onBodyChange={handleBody}
         loadPicture={pictureDataUrl}
         storePicture={storeDrawingPicture}
@@ -233,18 +236,25 @@ export function CanvasVersion({ body }: { body: string }) {
 
   useEffect(() => {
     let active = true;
-    const srcs = (doc?.nodes ?? [])
-      .map((n) => n.data.src)
-      .filter((s): s is string => typeof s === 'string' && s.startsWith('pn:img/'));
-    if (srcs.length === 0) {
+    const sources = new Set<string>();
+    for (const node of doc?.nodes ?? []) {
+      if (node.data.src?.startsWith('pn:img/')) sources.add(node.data.src);
+    }
+    if (!sources.size) {
       setPictures((prev) => (prev.size === 0 ? prev : new Map()));
       return;
     }
-    void Promise.all(srcs.map(async (s) => [s, await pictureDataUrl(s)] as const)).then((pairs) => {
-      if (!active) return;
-      const next = new Map<string, string>();
-      for (const [s, url] of pairs) if (url) next.set(s, url);
-      setPictures(next);
+    const queue = sources.values();
+    const next = new Map<string, string>();
+    async function load() {
+      for (const src of queue) {
+        if (!active) return;
+        const url = await pictureDataUrl(src);
+        if (url) next.set(src, url);
+      }
+    }
+    void Promise.all(Array.from({ length: Math.min(4, sources.size) }, load)).then(() => {
+      if (active) setPictures(next);
     });
     return () => {
       active = false;

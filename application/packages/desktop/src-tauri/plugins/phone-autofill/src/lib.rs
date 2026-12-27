@@ -60,9 +60,7 @@ pub struct FillStatus {
     pub updated_at: u64,
     pub system_enabled: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub chrome_third_party_mode: Option<bool>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub blocked_browser_package: Option<String>,
+    pub blocked_browser_packages: Option<Vec<String>>,
     pub quick_type_enabled: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub biometry_type: Option<String>,
@@ -72,6 +70,8 @@ pub struct FillStatus {
     pub account: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub app_wrap_json: Option<String>,
+    #[serde(default)]
+    pub outbox_writers_idle: bool,
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone)]

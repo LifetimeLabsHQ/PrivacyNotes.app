@@ -40,6 +40,7 @@
  *
  */
 
+import { FILE_SIZE_LIMIT_WHOLE, formatFileLimit } from './attachmentLimits';
 import type { ImageFormat } from './imageMetadata';
 import { LINE_LINK, MEDIA_FILE, MEDIA_PICTURE, markdownLinks, replaceMatches, type LinkMatch } from './linkScan';
 import type { SpaceSaverLevel } from './userSettingsShape';
@@ -187,7 +188,15 @@ const MIME_EXTENSIONS: Record<string, string[]> = {
   'image/webp': ['webp'],
   'image/gif': ['gif'],
   'image/bmp': ['bmp'],
+  'image/avif': ['avif'],
+  'image/tiff': ['tif', 'tiff'],
+  'image/heic': ['heic', 'heif'],
 };
+
+export function storedImageExtension(ext: string, mime: string): string {
+  const allowed = Object.hasOwn(MIME_EXTENSIONS, mime) ? MIME_EXTENSIONS[mime] : undefined;
+  return allowed?.includes(ext.toLowerCase()) ? ext : allowed?.[0] ?? 'bin';
+}
 
 /**
  * What one door asks for. `fitBox` is the longest edge in pixels; null
@@ -273,12 +282,12 @@ export function isSupportedImage(file: { type: string; name: string }): boolean 
  * name, so a PNG that was stored as JPEG must not keep saying .png.
  */
 function honestName(name: string, mime: string): string {
-  const allowed = MIME_EXTENSIONS[mime] ?? [];
   const dot = name.lastIndexOf('.');
-  const ext = dot >= 0 ? name.slice(dot + 1).toLowerCase() : '';
-  if (dot >= 0 && allowed.includes(ext)) return name;
+  const ext = dot >= 0 ? name.slice(dot + 1) : '';
+  const suffix = storedImageExtension(ext, mime);
+  if (suffix === ext) return name;
   const stem = dot >= 0 ? name.slice(0, dot) : name;
-  return `${stem || 'image'}.${allowed[0] ?? 'bin'}`;
+  return `${stem || 'image'}.${suffix}`;
 }
 
 type ProcessedImage = {
@@ -294,8 +303,14 @@ type ProcessedImage = {
 
 type ImageProcessingError = {
   ok: false;
+  tooLarge?: true;
   error: string;
 };
+
+async function imageTooLarge(limit: number): Promise<ImageProcessingError> {
+  const { default: i18n } = await import('./i18n');
+  return { ok: false, tooLarge: true, error: i18n.t('importExport:upload.imageTooLarge', { limit: formatFileLimit(limit) }) };
+}
 
 export type ImageProcessingResult =
   | { ok: true; image: ProcessedImage }
@@ -312,6 +327,11 @@ export async function processImage(file: File, opts: ImageOptions): Promise<Imag
       error: `Unsupported image type: ${file.type || 'unknown'}. Supported: JPEG, PNG, WebP, GIF, BMP, TIFF, HEIC.`,
     };
   }
+
+  // An original still needs a bounded read to identify its container and
+  // remove metadata. The normal resize path has a smaller decode budget.
+  const limit = opts.fitBox === null ? FILE_SIZE_LIMIT_WHOLE : MAX_DECODE_BYTES;
+  if (file.size > limit) return imageTooLarge(limit);
 
   try {
     // A GIF keeps its source bytes whatever the space saver says: the
@@ -379,9 +399,7 @@ async function reencode(
   opts: { fitBox: number; quality?: number; stripMetadata: boolean },
   source: Uint8Array | null,
 ): Promise<ImageProcessingResult> {
-  if (file.size > MAX_DECODE_BYTES) {
-    return { ok: false, error: 'Image too large (over 50 MB). Please use a smaller image.' };
-  }
+  if (file.size > MAX_DECODE_BYTES) return imageTooLarge(MAX_DECODE_BYTES);
 
   const decodable = await decodablePicture(file);
 

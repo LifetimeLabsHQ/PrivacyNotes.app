@@ -41,9 +41,11 @@ export type InboxKind =
   | 'sshedit'
   | 'identity'
   | 'identityedit'
+  | 'custom'
+  | 'customedit'
   | 'keyhalf';
-export type VaultEditKind = 'loginedit' | 'logineditplus' | 'cardedit' | 'sshedit' | 'identityedit';
-const EDIT_INBOX_KINDS: ReadonlySet<string> = new Set<VaultEditKind>(['loginedit', 'logineditplus', 'cardedit', 'sshedit', 'identityedit']);
+export type VaultEditKind = 'loginedit' | 'logineditplus' | 'cardedit' | 'sshedit' | 'identityedit' | 'customedit';
+const EDIT_INBOX_KINDS: ReadonlySet<string> = new Set<VaultEditKind>(['loginedit', 'logineditplus', 'cardedit', 'sshedit', 'identityedit', 'customedit']);
 
 export const INBOX_VERSION = 1;
 /**

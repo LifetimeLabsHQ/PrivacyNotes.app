@@ -22,6 +22,13 @@ struct WorkoutInterval {
 }
 
 enum HealthMetricsAggregator {
+  static func bloodPressure(_ systolic: Double, _ diastolic: Double) -> (systolic: Int, diastolic: Int)? {
+    let sys = systolic.rounded()
+    let dia = diastolic.rounded()
+    guard sys >= 60, sys <= 260, dia >= 30, dia <= 160 else { return nil }
+    return (Int(sys), Int(dia))
+  }
+
   static let episodeGapSeconds: TimeInterval = 3 * 3600
   static let openRecencySeconds: TimeInterval = 3 * 3600
   static let minSleepHours: Double = 0.1

@@ -1,19 +1,7 @@
 /**
- * What a URL link does inside a note: which click opens it, what the link
- * button makes of a selection, and which text counts as an address.
- *
- * A click or a tap on a link opens it, in a note being edited too, unless
- * the reader turned on "Open links with Cmd-click" (`readLinkModifier`). The
- * actions that need the link to stay put - Copy, Edit, Remove - live in
- * the link menu in `Editor.tsx`, which a right click or a long press opens,
- * so reaching them never depends on landing the caret in the link
- * (GitHub #293).
- *
- * One click has three possible openers, so each one states the case it
- * does NOT take: the anchor interceptor in `App.tsx` opens a tap on a
- * native build and every native anchor outside a note being edited, this
- * plugin opens the rest, and the Link extension's own `openOnClick` is off
- * so it opens nothing.
+ * LinkModifierOpen and the native interceptor share link clicks. With the
+ * device preference enabled, a mouse needs Cmd/Ctrl and a touch tap waits
+ * for LinkAddressPill to confirm. Right click and long press keep the menu.
  */
 
 import { Extension, InputRule, getMarkRange } from '@tiptap/core';
@@ -23,9 +11,30 @@ import type { Mark, Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 import type { EditorState } from '@tiptap/pm/state';
 import { detectPlatform, isOpenLinkModifier } from './devices';
-import { openExternal } from './openExternal';
+import { editorTapAddress, openExternal } from './openExternal';
 import { readLinkModifier } from './theme';
 import { isTouchPointer } from './useIsMobile';
+
+// A mark view changes only the live DOM. Saved Markdown, rich copies,
+// selection and undo history still use the original link marks.
+function plainLinkView() {
+  const dom = document.createElement('span');
+  return { dom, contentDOM: dom };
+}
+
+export function setLinkVisibility(editor: Editor, visible: boolean): void {
+  const view = editor.view;
+  // ProseMirror accepts mark renderers in nodeViews and rebuilds the
+  // live view when that map changes. Updating markViews alone does not.
+  const nodeViews = { ...view.props.nodeViews };
+  if (visible) {
+    if (nodeViews.link !== plainLinkView) return;
+    delete nodeViews.link;
+  } else {
+    nodeViews.link = plainLinkView;
+  }
+  view.setProps({ nodeViews });
+}
 
 function isNativePlatform(): boolean {
   return typeof window !== 'undefined' && detectPlatform() !== 'web';
@@ -94,7 +103,7 @@ export const LINK_MARKDOWN = {
       const { href, title } = mark.attrs as { href: string; title?: string | null };
       const content = parent.child(index);
       // A bare address linked to itself is written `<address>`.
-      state.inAutolink = !title && /^\w+:/.test(href)
+      state.inAutolink = !title && /^[a-z][a-z0-9+.-]{1,31}:[^\s<>\\]*$/i.test(href)
         && content.isText && content.text === href && content.marks[content.marks.length - 1] === mark
         && (index === parent.childCount - 1 || !mark.isInSet(parent.child(index + 1).marks));
       return state.inAutolink ? '<' : '[';
@@ -171,10 +180,12 @@ export const LinkModifierOpen = Extension.create<object, LinkOpenStorage>({
             if (!anchor || !view.dom.contains(anchor)) return false;
             const href = linkHrefAt(view.state, pos);
             if (!href) return false;
-            // "Open links with Cmd-click" (GitHub #633): a plain mouse click
-            // places the caret in a note being edited, and does nothing in a
-            // read-only one, where the anchor would follow itself otherwise.
-            if (readLinkModifier() && !isTouchPointer() && !isOpenLinkModifier(event)) return !view.editable;
+            // A tap's confirmation waits for click. Opening here on mouseup would bypass it.
+            if (readLinkModifier()) {
+              if (isTouchPointer()) {
+                if (editorTapAddress(anchor)) return true;
+              } else if (!isOpenLinkModifier(event)) return !view.editable;
+            }
             // A file link skips the native hand-off: the anchor interceptor
             // only takes addresses, so nothing else would open it.
             if (storage.openLocal?.(href)) return true;
@@ -182,11 +193,8 @@ export const LinkModifierOpen = Extension.create<object, LinkOpenStorage>({
             openExternal(href, { browser: true });
             return true;
           },
-          // `handleClick` runs on mouseup, so answering true there cancels
-          // the mouseup and not the browser's own `click`, which follows the
-          // anchor in a read-only note: a second tab, or with `_self` the
-          // app's own tab (beta #216 item 2). A link in the editor opens
-          // through `handleClick` alone, so its click is always cancelled.
+          // Cancel the browser's click too. Handling mouseup alone leaves a
+          // read-only anchor free to navigate the app away from the note.
           handleDOMEvents: {
             click: (view, event) => {
               const anchor = event.target instanceof Element ? event.target.closest('a[href]') : null;
@@ -199,6 +207,11 @@ export const LinkModifierOpen = Extension.create<object, LinkOpenStorage>({
     ];
   },
 });
+
+// TipTap passes the detected text before adding a protocol to bare filenames.
+export function shouldAutoLink(text: string): boolean {
+  return /^(?:https?:\/\/|www\.)/i.test(text) || /^[^\s@:/?#]+@[^\s@:/]+\.[^\s@:/]+$/.test(text);
+}
 
 const URL_PATTERN = /^([a-z][a-z0-9+.-]*:\/\/|mailto:|tel:)/i;
 const BARE_HOST_PATTERN = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z]{2,})+/i;

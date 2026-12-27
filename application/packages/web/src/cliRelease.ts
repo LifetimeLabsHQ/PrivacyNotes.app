@@ -1,19 +1,10 @@
-/**
- * Whether Settings > CLI shows. `privacynotes` reaches people through the desktop
- * app's Install button (src-tauri/src/cli_install.rs), so the pane shows in
- * the desktop apps only.
- */
 import { DESKTOP_APP } from './shortcutMatch';
 
+/**
+ * The CLI installer and local access host ship only in the desktop apps.
+ */
 export function commandLineShown(): boolean {
   return DESKTOP_APP;
 }
 
-/**
- * Whether local desktop access (CLI/MCP read & manage over a local socket)
- * shows in Settings > CLI and mounts its host. Desktop apps only (Windows,
- * macOS, Linux); enabled in release builds after all three OS checks passed.
- */
-export function localAccessShown(): boolean {
-  return DESKTOP_APP;
-}
+export { commandLineShown as localAccessShown };

@@ -1,10 +1,21 @@
+import { discardShortcut } from './shortcutCleanup';
+import { PUBKEY_OWNER_KEY } from './localStore';
 import { db } from './db';
 import {
+  hasBiometricCredential,
+  discardPreparedBiometric,
+  type PreparedBiometric,
   hasPinWrappedPhrase,
   hasStoredPhrase,
 } from './biometric';
-import { hasDuressPin, hasPin } from './pin';
+import { clearPinUnlock, hasDuressPin, hasPin } from './pin';
 import { credentialKey, isDemoMode } from './demo';
+import { clearAutoLocation } from './autoLocation';
+import { clearTabDiagnostics } from './syncDiagnostics';
+import { clearVerifyStamp } from './verifyStamp';
+import { forgetTabPull } from './pullState';
+import { setHiddenKinds, setCalendarTrackers, setCalendarWellness } from './calendarLegend';
+import { setTrackerFocus } from './trackerFocusStore';
 import { clearSyncLog } from './syncLog';
 import { clearSyncFaults } from './syncFaults';
 import { clearPlaces } from './notesView/listPlace';
@@ -12,8 +23,11 @@ import { phraseSignsFor } from './identity';
 import { tabSecrets, trustAwareStorage } from './trustStorage';
 import { settingsLocalKey } from './settingsLocalKey';
 import { forgetCryptoOrder } from './cryptoCheckout';
+import { clearAuthLog } from './authDiag';
 import { clearLocalOnlyFlagsSync } from './localOnly';
-import { signOutFinishSettled } from './liveSignIn';
+import { isLivePhrase, signedOutSince, signInStamp, signOutFinishSettled, signOutMarkLeft } from './liveSignIn';
+import { clearTabVimPrefs, clearVimPrefs } from './vim/vimPrefs';
+import { wipeVim } from './vim/vimWipe';
 
 // Demo-bucketed (see credentialKey in demo.ts): a demo session must
 // never read or write a real account's credential keys on the same
@@ -34,11 +48,24 @@ export function removePendingPhraseChange(): void {
   trustAwareStorage.removeItem(PHRASE_CHANGE_KEY);
 }
 
+// The old account's handover goes at the same commit point as its wraps. A sent
+// change may also own an uncommitted hardware key (localOnlyGraduation.test.ts).
+export function discardStoredChange(proved?: { account: string; signingPubkey: string }): void {
+  const raw = trustAwareStorage.getItem(PHRASE_CHANGE_KEY);
+  if (raw === null) return;
+  let record: { v?: number; account?: string; signingPubkey?: string; phase?: string; biometric?: PreparedBiometric } | undefined;
+  try { record = JSON.parse(raw); } catch { /* A switch also removes an unreadable record. */ }
+  if (proved && (record?.account !== proved.account || record?.signingPubkey !== proved.signingPubkey)) return;
+  removePendingPhraseChange();
+  if (record?.v === 1 && record.phase === 'sent' && record.biometric?.kind === 'native'
+      && typeof record.biometric.record?.handle === 'string') discardPreparedBiometric(record.biometric);
+}
+
 // Sticky flag: "this session's phrase was seeded via OAuth, not typed".
 // Kept alongside the phrase in trust-aware storage so a reload still
 // knows to treat the session as OAuth (and suppress the sign-out
 // reminder, etc). Cleared on sign-out.
-export const OAUTH_FLAG_KEY = 'privacynotes.oauth.active';
+export const OAUTH_FLAG_KEY = credentialKey('privacynotes.oauth.active');
 
 // One-shot flag: open Security > Phrase once after an OAuth signup, so the
 // new user sees the words. Demo-bucketed like the credential keys: a
@@ -61,11 +88,7 @@ export const OAUTH_APP_LINK_REDIRECT = 'https://use.privacynotes.app/auth/callba
 export const OAUTH_DESKTOP_RETURN = 'https://use.privacynotes.app/auth/desktop';
 
 
-// Which pubkey owns the local IndexedDB. On a mismatch at sign-in the notes,
-// blobs and lastSync are wiped first; without it the prior user's dirty notes
-// would push under the new pubkey (a cross-user leak). Plain localStorage:
-// the pubkey is not a secret and surviving sign-out is the point.
-export const PUBKEY_OWNER_KEY = 'privacynotes.currentPubkey';
+export { currentOwner, PUBKEY_OWNER_KEY } from './localStore';
 
 // IndexedDB mirror of PUBKEY_OWNER_KEY. localStorage can be evicted while
 // the notes survive, and the owner-unknown wipe would destroy the user's own
@@ -141,6 +164,19 @@ export function ownsLocalData(pubkey: string): boolean {
   }
 }
 
+// The recovery form can also open outside Settings, where only the live
+// phrase and the local owner marker are available.
+export function pinChangeSession(phrase: string, pubkey?: string) {
+  const since = signInStamp();
+  let account = pubkey;
+  if (!account && !isDemoMode()) {
+    try { account = localStorage.getItem(PUBKEY_OWNER_KEY) ?? undefined; } catch { /* no phone cleanup */ }
+  }
+  const isCurrent = () => !signedOutSince(since) && isLivePhrase(phrase)
+    && (isDemoMode() || !account || ownsLocalData(account));
+  return { account, isCurrent };
+}
+
 /**
  * Remove GoTrue's session keys from every store. The library can leave the
  * session on disk when a refresh fails, and a kept refresh token signs a
@@ -160,41 +196,73 @@ export function clearSupabaseAuthKeys(): void {
   }
 }
 
+// A tab following another account's sign-in cannot touch shared storage.
+export function clearAccountTabState(): void {
+  clearTabDiagnostics();
+  forgetTabPull();
+  clearPinUnlock();
+  clearPlaces();
+  clearTabVimPrefs();
+  try { sessionStorage.removeItem('privacynotes.openTabs'); } catch { /* storage unavailable */ }
+  try {
+    if (!isDemoMode()) {
+      sessionStorage.removeItem('privacynotes.shortcut.pending');
+      sessionStorage.removeItem('privacynotes.shortcut.lastNative');
+    }
+    // What a lock's reload handed this tab: the open note, its Zen and
+    // scroll share, the times-only reminder plan, any undismissed reminder
+    // id, and the pushes it cut off, all of this account.
+    sessionStorage.removeItem(credentialKey('privacynotes.lockReopenNote')); // lockReloadKeys.ts REOPEN_NOTE_KEY
+    sessionStorage.removeItem(credentialKey('privacynotes.lockReopenView')); // lockReloadKeys.ts REOPEN_VIEW_KEY
+    sessionStorage.removeItem(credentialKey('privacynotes.lockReminders')); // lockReloadKeys.ts LOCKED_REMINDERS_KEY
+    sessionStorage.removeItem(credentialKey('privacynotes.lockShownReminder')); // lockReloadKeys.ts SHOWN_REMINDER_KEY
+    sessionStorage.removeItem(credentialKey('privacynotes.lockSentUploads')); // lockReloadKeys.ts SENT_UPLOADS_KEY
+  } catch { /* ignore */ }
+}
+
 /**
  * Account-scoped UI state, neither secret nor synced, that must not follow
  * the user into the next account on this browser. Every wipe path calls
  * this, so the paths cannot drift apart.
  */
-export function clearAccountScopedUiState(): void {
+export function clearAccountScopedUiState(cutoff = Number(signOutMarkLeft()?.split('.')[1]) || Date.now()): Promise<void> {
+  clearAccountTabState();
+  // Mounted Calendar and Journal panes also need to see the reset before the next account opens.
+  setTrackerFocus(null);
+  setHiddenKinds([]);
+  setCalendarTrackers([]);
+  setCalendarWellness(true);
   // When this account's last sync passes ran and which of its steps failed.
   // Outside the try below: neither throws, and a key that fails to clear
   // there must not leave either log for the next account's support report.
   clearSyncLog();
   clearSyncFaults();
+  clearVerifyStamp();
   try {
     localStorage.removeItem('privacynotes.folderToggles'); // folderTreeState.ts
     // Keys no build reads go too: an older install may still hold them.
     localStorage.removeItem('privacynotes.foldersExpanded'); // retired
     localStorage.removeItem('privacynotes.milestonesSeen');
     localStorage.removeItem('privacynotes.movedFromApex');
-    // When this account last verified its sync, and how many rows matched.
-    localStorage.removeItem('privacynotes.verifyStamp'); // verifyStamp.ts
     // Which items this account had open as tabs: ids only, but this account's.
     localStorage.removeItem('privacynotes.openTabs'); // notesView/useOpenTabs.ts
-    sessionStorage.removeItem('privacynotes.openTabs'); // notesView/useOpenTabs.ts (when reopenLastOpen is off)
     // Device-local graph positions (opaque UUID keys only), last lens, and last saved view id.
     localStorage.removeItem('privacynotes.graph.layout'); // graph/graphModel.ts
     localStorage.removeItem('privacynotes.graph.lens'); // graph/GraphModal.tsx
     localStorage.removeItem('privacynotes.graph.activeView'); // graph/GraphModal.tsx
     // The notes this account turned spell check off for: ids only.
+    localStorage.removeItem('privacynotes.fullWidthNotes');
     localStorage.removeItem('privacynotes.spellcheckOffNotes'); // theme.ts
+    // Whether this account searched smart or exact.
+    localStorage.removeItem('privacynotes.search.mode'); // search/meaningMerge.tsx
+    // Whether this account let this device read its files' text for search.
+    localStorage.removeItem('privacynotes.search.indexAttachments'); // search/attachmentSearch.ts
     // The sections this account folded, keyed by note id.
     localStorage.removeItem('privacynotes.editor.folds'); // editorPrefs.ts
     // The note and the list this account had open at its last quit, and
     // where it was in each list and note this session.
     localStorage.removeItem('privacynotes.lastOpen'); // notesView/listPlace.ts
     localStorage.removeItem('privacynotes.lastList'); // notesView/listPlace.ts
-    clearPlaces();
     // Which offers this account dismissed: the site announcement, and the
     // per-pillar import prompt keys an older build wrote. The import prompt
     // dismissal itself is synced in the settings blob.
@@ -223,12 +291,14 @@ export function clearAccountScopedUiState(): void {
       || localStorage.getItem('privacynotes.healthSync.writerId') !== null;
     localStorage.removeItem('privacynotes.healthSync.prefs'); // healthSyncPrefs.ts HEALTH_SYNC_PREFS_KEY
     localStorage.removeItem('privacynotes.healthSync.writerId'); // healthSyncPrefs.ts HEALTH_SYNC_WRITER_KEY
+    localStorage.removeItem('privacynotes.healthSync.owner');
     if (hadHealthSync) {
       void import('./healthSyncPrefs').then((m) => m.resetHealthSyncPrefsCache()).catch(() => {});
     }
     // The space this account had open, and the commands it ran last in ">".
     localStorage.removeItem('privacynotes.ui.activeSpace'); // spaces.ts
-    localStorage.removeItem('privacynotes.ninja.recentCommands'); // ninjaFeatures.ts
+    localStorage.removeItem(credentialKey('privacynotes.ninja.recentCommands'));
+    localStorage.removeItem(credentialKey('privacynotes.ninja.picks'));
     // The dead man's switch record (the account id, whether it is armed,
     // when this device last asked), the logins memo (one entry per login,
     // card, SSH key and bookmark) and the stamp of the last blob reconcile.
@@ -236,28 +306,32 @@ export function clearAccountScopedUiState(): void {
     // itself (PUBKEY_OWNER_KEY) and the sign-in log stay, on purpose.
     localStorage.removeItem('privacynotes.dms'); // dms.ts STORAGE_KEY
     localStorage.removeItem('privacynotes.extensionLoginsCopy'); // extensionSync.ts FP_KEY
+    localStorage.removeItem('privacynotes.extensionRemoval'); // extensionSync/copyPush.ts REMOVAL_KEY
+    if (!isDemoMode()) localStorage.removeItem('privacynotes.blobReconcileAt');
     localStorage.removeItem('privacynotes.blobReconcileTriedAt'); // imageGC.ts RECONCILE_TRIED_KEY
     // The sync pause and the folded list groups stay: they are this device's
     // switch and layout, and name nothing of the account.
-  } catch { /* ignore */ }
-  try {
-    // What a lock's reload handed this tab: the open note, its Zen and
-    // scroll share, the times-only reminder plan, any undismissed reminder
-    // id, and the pushes it cut off, all of this account.
-    sessionStorage.removeItem(credentialKey('privacynotes.lockReopenNote')); // lockReloadKeys.ts REOPEN_NOTE_KEY
-    sessionStorage.removeItem(credentialKey('privacynotes.lockReopenView')); // lockReloadKeys.ts REOPEN_VIEW_KEY
-    sessionStorage.removeItem(credentialKey('privacynotes.lockReminders')); // lockReloadKeys.ts LOCKED_REMINDERS_KEY
-    sessionStorage.removeItem(credentialKey('privacynotes.lockShownReminder')); // lockReloadKeys.ts SHOWN_REMINDER_KEY
-    sessionStorage.removeItem(credentialKey('privacynotes.lockSentUploads')); // lockReloadKeys.ts SENT_UPLOADS_KEY
   } catch { /* ignore */ }
   // A crypto order names the account and the order, and its status answers
   // with the payment (cryptoCheckout.ts).
   forgetCryptoOrder();
   // Local-only mode flags belong to the vault leaving this device.
   clearLocalOnlyFlagsSync();
-  // The decrypted temp files of browser saves (saveFile.ts), this tab's
-  // finished ones included, except the file of a save still being written.
-  void import('./saveFile').then((m) => m.removeDownloadTemps({ keepRunning: true })).catch(() => {});
+  const downloads = import('./saveFile').then((m) => m.cancelDownloads()).catch(() => {});
+  return Promise.all([downloads, discardShortcut(cutoff)]).then(() => {});
+}
+
+export function clearFlushStashKeys(): void {
+  const prefix = credentialKey('privacynotes.flushStash') + '.edit.';
+  try {
+    for (let i = localStorage.length - 1; i >= 0; i--) {
+      const key = localStorage.key(i);
+      if (key?.startsWith(prefix)) localStorage.removeItem(key);
+    }
+  } catch { /* storage unavailable */ }
+  for (const suffix of ['', '.kept', '.waiting']) {
+    try { localStorage.removeItem(credentialKey(`privacynotes.flushStash${suffix}`)); } catch { /* ignore */ }
+  }
 }
 
 /**
@@ -267,8 +341,12 @@ export function clearAccountScopedUiState(): void {
  * account switch drops them (wipePriorLocalData in authHandshake.ts).
  */
 export function clearPriorAccountChoices(): void {
+  clearAuthLog();
+  clearFlushStashKeys();
+  clearAutoLocation();
+  clearVimPrefs();
+  wipeVim('');
   try {
-    localStorage.removeItem('privacynotes.location.auto'); // autoLocation.ts KEY
     localStorage.removeItem('privacynotes.onDeviceAi.meaning'); // plugins/pluginState.ts MEANING_FLAG
     const plugins: string[] = [];
     for (let i = 0; i < localStorage.length; i++) {
@@ -289,8 +367,10 @@ export async function hasLocalAccountState(): Promise<boolean> {
   if (!isDemoMode()) await signOutFinishSettled();
   try {
     if (localStorage.getItem(settingsLocalKey())) return true;
+    if (!isDemoMode() && (localStorage.getItem('privacynotes.healthSync.prefs') !== null
+      || localStorage.getItem('privacynotes.healthSync.writerId') !== null)) return true;
   } catch { /* ignore */ }
-  if (hasPin() || hasDuressPin() || hasPinWrappedPhrase() || hasStoredPhrase()) return true;
+  if (hasPin() || hasDuressPin() || hasPinWrappedPhrase() || hasStoredPhrase() || hasBiometricCredential() || hasPendingPhraseChange()) return true;
   try {
     if ((await db.notes.count()) > 0) return true;
   } catch { /* ignore */ }
@@ -334,8 +414,6 @@ type CachedAccountFlags = {
    * `app_metadata.custodial` claim after sign-in.
    */
   isCustodial?: boolean;
-  /** ISO timestamp from pro_pubkeys.created_at; used to show the one-time 500 MB -> 1 GB upgrade banner only to existing Pro accounts. */
-  proCreatedAt?: string | null;
 };
 
 export function readCachedAccountFlags(pubkey: string): CachedAccountFlags | null {
@@ -351,19 +429,15 @@ export function readCachedAccountFlags(pubkey: string): CachedAccountFlags | nul
 }
 
 export function writeCachedAccountFlags(flags: CachedAccountFlags): void {
-  let merged = flags;
-  if (flags.proCreatedAt === undefined) {
-    const prev = readCachedAccountFlags(flags.pubkey);
-    if (prev && prev.proCreatedAt !== undefined) {
-      merged = { ...flags, proCreatedAt: prev.proCreatedAt };
-    }
-  }
+  // A custody refresh can pass an older cache record with extra fields.
+  const { pubkey, isPro, isEarlySupporter, isCustodial } = flags;
+  const value = JSON.stringify({ pubkey, isPro, isEarlySupporter, isCustodial });
   try {
-    localStorage.setItem(ACCOUNT_FLAGS_KEY, JSON.stringify(merged));
+    localStorage.setItem(ACCOUNT_FLAGS_KEY, value);
   } catch {
     /* quota or privacy mode - the mirror below still carries the flags */
   }
-  void writeAccountFlagsMirror(merged);
+  void writeAccountFlagsMirror(value);
 }
 
 /**
@@ -411,9 +485,9 @@ export function clearCachedAccountFlags(): void {
  * localStorage key at once, so the owner marker's mirror alone buys nothing:
  * the fast boot needs both. Pubkey scoping stops one account reading another's.
  */
-async function writeAccountFlagsMirror(flags: CachedAccountFlags): Promise<void> {
+async function writeAccountFlagsMirror(value: string): Promise<void> {
   try {
-    await db.kv.put({ key: 'accountFlags', value: JSON.stringify(flags) });
+    await db.kv.put({ key: 'accountFlags', value });
   } catch { /* ignore */ }
 }
 
@@ -440,13 +514,6 @@ export function patchCachedCustodial(pubkey: string, isCustodial: boolean): void
   const cached = readCachedAccountFlags(pubkey);
   if (!cached) return;
   writeCachedAccountFlags({ ...cached, isCustodial });
-}
-
-/** Patch just proCreatedAt on the cached account flags. */
-export function patchCachedProCreatedAt(pubkey: string, proCreatedAt: string | null): void {
-  const cached = readCachedAccountFlags(pubkey);
-  if (!cached) return;
-  writeCachedAccountFlags({ ...cached, proCreatedAt });
 }
 
 type JwtClaims = {

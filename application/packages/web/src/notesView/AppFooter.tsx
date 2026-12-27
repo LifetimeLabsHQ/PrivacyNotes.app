@@ -1,6 +1,6 @@
-import type { Dispatch, ReactNode, SetStateAction } from 'react';
+import { useState, type Dispatch, type PointerEvent, type ReactNode, type SetStateAction } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ArrowCircleDown, ArrowCircleUp, ArrowsOutSimple, ChartBar, Gear, Graph, List, LockKey, MapTrifold, Sun } from '../icons';
+import { ArrowCircleDown, ArrowCircleUp, ArrowsOutSimple, ChartBar, FilmStrip, Gear, Graph, List, LockKey, MapTrifold, Sun } from '../icons';
 import { KATANA_LINE, NinjaIcon } from '../NinjaIcon';
 import { TOUCH_ROW, TOUCH_TARGET } from '../touchTarget';
 import { JournalCalendarButton, type JournalCalendarHandlers } from '../JournalCalendar';
@@ -14,6 +14,8 @@ import { keyText } from '../shortcutMatch';
 import { intlLocale } from '../languages';
 import { HelpMenuButton, type HelpMenuActions } from '../HelpMenu';
 import { SIDEBAR_ICON_PX } from '../sidebarUI';
+import { useListTotalsPref } from '../editorPrefs';
+import { useSharedSpacesContext } from '../collab/SharedSpacesContext';
 
 // Desktop wrapper only (not web, not iOS/Android): the mini footer's lifted
 // bottom padding exists for phone home-indicator/gesture areas, which the
@@ -32,12 +34,12 @@ export type FooterStats = {
 };
 
 /** The readout inside the stats button. `labels: 'wide'` hides the names
- *  below xl, where the desktop row is too tight for them. */
+ *  when the middle group is too tight for them. */
 function StatsReadout({ stats, labels }: { stats: FooterStats; labels: 'wide' | 'always' }) {
   const { t } = useTranslation('notes');
   const num = (n: number) => <span className="tabular-nums font-medium">{n.toLocaleString(intlLocale())}</span>;
   const name = (text: string) =>
-    labels === 'wide' ? <span className="hidden @[16rem]/stats:inline">{' '}{text}</span> : <>{' '}{text}</>;
+    labels === 'wide' ? <span className="hidden @[19rem]/stats:inline">{' '}{text}</span> : <>{' '}{text}</>;
   return (
     <span>
       {num(stats.count)}{name(stats.label)}
@@ -111,12 +113,15 @@ function FooterUtilityGroup({
   help: HelpMenuActions;
 }) {
   const { t } = useTranslation('notes');
+  const { activeNav: sharedNav } = useSharedSpacesContext();
   return (
     <span className="inline-flex items-center gap-1">
-      <FooterStatus ready={ready} onOpenSync={onOpenSync} storage={storage} ownStorage={ownStorage} tipPosition="above" />
-      <IconButton label={lockReady ? t('footer.lockApp') : t('footer.lockAppSetUp')} keys={lockReady ? keyText('lockApp') : undefined} position="above" onClick={onLock} className={TOUCH_TARGET}>
-        <LockKey size={20} />
-      </IconButton>
+      {!sharedNav && <FooterStatus ready={ready} onOpenSync={onOpenSync} storage={storage} ownStorage={ownStorage} tipPosition="above" />}
+      {(!sharedNav || lockReady) && (
+        <IconButton label={lockReady ? t('footer.lockApp') : t('footer.lockAppSetUp')} keys={lockReady ? keyText('lockApp') : undefined} position="above" onClick={onLock} className={TOUCH_TARGET}>
+          <LockKey size={20} />
+        </IconButton>
+      )}
       <HelpMenuButton {...help} align="start" tipPosition="above" className={TOUCH_TARGET} />
     </span>
   );
@@ -148,7 +153,28 @@ export function SidebarFooterRow({ onOpenSettings, onOpenDesign, ready, onOpenSy
   tabIndex?: number;
 }) {
   const { t } = useTranslation('notes');
+  const { activeNav: sharedNav } = useSharedSpacesContext();
   const size = touch ? 22 : 20;
+  const utilityIcons = (
+    <>
+      {onOpenDesign && (
+        <IconButton label={t('notes:settings.appearanceLabel')} position={touch ? 'above-start' : undefined} onClick={onOpenDesign} className={TOUCH_TARGET} tabIndex={tabIndex}>
+          <Sun size={size} />
+        </IconButton>
+      )}
+      {/* On a touch screen the ring is the one icon a sidebar dragged under
+          230 px gives up: five finger-size targets need 220 px. Under a
+          mouse the icons are 32 px and all of them fit. */}
+      {!sharedNav && storage && <span className="flex [@media(hover:none)]:@max-[230px]/pn-sidebar:hidden"><QuotaRingButton usedBytes={storage.usedBytes} maxBytes={storage.maxBytes} onOpen={storage.onOpen} size={size} tipHostClassName="flex" /></span>}
+      {!sharedNav && <SyncStatus ready={ready} onOpen={onOpenSync} ownStorage={ownStorage} size={size} tipPosition="above" tipHostClassName="flex" />}
+      {(!sharedNav || lockReady) && (
+        <IconButton label={lockReady ? t('footer.lockApp') : t('footer.lockAppSetUp')} keys={lockReady ? keyText('lockApp') : undefined} onClick={onLock} className={TOUCH_TARGET} tabIndex={tabIndex}>
+          <LockKey size={size} />
+        </IconButton>
+      )}
+      <HelpMenuButton {...help} iconSize={size} className={TOUCH_TARGET} tabIndex={tabIndex} />
+    </>
+  );
   if (touch) {
     // In the drawer, Settings sits above the icon row as a full labeled entry
     // so it is easy to reach with a thumb instead of buried in the bottom corner.
@@ -168,17 +194,7 @@ export function SidebarFooterRow({ onOpenSettings, onOpenDesign, ready, onOpenSy
           </button>
         </div>
         <div className="flex items-center justify-between px-2 py-0.5">
-          {onOpenDesign && (
-            <IconButton label={t('notes:settings.appearanceLabel')} position="above-start" onClick={onOpenDesign} className={TOUCH_TARGET} tabIndex={tabIndex}>
-              <Sun size={size} />
-            </IconButton>
-          )}
-          {storage && <span className="flex [@media(hover:none)]:@max-[230px]/pn-sidebar:hidden"><QuotaRingButton usedBytes={storage.usedBytes} maxBytes={storage.maxBytes} onOpen={storage.onOpen} size={size} tipHostClassName="flex" /></span>}
-          <SyncStatus ready={ready} onOpen={onOpenSync} ownStorage={ownStorage} size={size} tipPosition="above" tipHostClassName="flex" />
-          <IconButton label={lockReady ? t('footer.lockApp') : t('footer.lockAppSetUp')} keys={lockReady ? keyText('lockApp') : undefined} onClick={onLock} className={TOUCH_TARGET} tabIndex={tabIndex}>
-            <LockKey size={size} />
-          </IconButton>
-          <HelpMenuButton {...help} iconSize={size} className={TOUCH_TARGET} tabIndex={tabIndex} />
+          {utilityIcons}
         </div>
       </div>
     );
@@ -188,20 +204,7 @@ export function SidebarFooterRow({ onOpenSettings, onOpenDesign, ready, onOpenSy
       <IconButton label={t('footer.settings')} keys={keyText('openSettings')} position="above-start" onClick={onOpenSettings} className={TOUCH_TARGET} tabIndex={tabIndex}>
         <Gear size={size} />
       </IconButton>
-      {onOpenDesign && (
-        <IconButton label={t('notes:settings.appearanceLabel')} onClick={onOpenDesign} className={TOUCH_TARGET} tabIndex={tabIndex}>
-          <Sun size={size} />
-        </IconButton>
-      )}
-      {/* On a touch screen the ring is the one icon a sidebar dragged under
-          230 px gives up: five finger-size targets need 220 px. Under a
-          mouse the icons are 32 px and all of them fit. */}
-      {storage && <span className="flex [@media(hover:none)]:@max-[230px]/pn-sidebar:hidden"><QuotaRingButton usedBytes={storage.usedBytes} maxBytes={storage.maxBytes} onOpen={storage.onOpen} size={size} tipHostClassName="flex" /></span>}
-      <SyncStatus ready={ready} onOpen={onOpenSync} ownStorage={ownStorage} size={size} tipPosition="above" tipHostClassName="flex" />
-      <IconButton label={lockReady ? t('footer.lockApp') : t('footer.lockAppSetUp')} keys={lockReady ? keyText('lockApp') : undefined} onClick={onLock} className={TOUCH_TARGET} tabIndex={tabIndex}>
-        <LockKey size={size} />
-      </IconButton>
-      <HelpMenuButton {...help} iconSize={size} className={TOUCH_TARGET} tabIndex={tabIndex} />
+      {utilityIcons}
     </div>
   );
 }
@@ -225,7 +228,17 @@ function BarStart({ onOpenDrawer, onJump, footer = false }: {
   footer?: boolean;
 }) {
   const { t } = useTranslation('shell');
+  const { activeNav: sharedNav } = useSharedSpacesContext();
   const menu = t('mobileHeader.openMenu');
+  const [inColor, setInColor] = useState(false);
+  const ninjaInteraction = {
+    onPointerEnter: (e: PointerEvent) => setInColor(e.pointerType === 'mouse'),
+    onPointerDown: () => setInColor(true),
+    onPointerUp: (e: PointerEvent) => setInColor(e.pointerType === 'mouse'),
+    onPointerLeave: () => setInColor(false),
+    onPointerCancel: () => setInColor(false),
+  };
+  const ninjaClass = inColor ? '' : 'grayscale opacity-90';
   const jump = t('common:quickSwitcher.jumpTo');
   const jumpKeys = `${keyText('quickSwitcher')} · ${KATANA_LINE}`;
   if (footer) {
@@ -234,9 +247,11 @@ function BarStart({ onOpenDrawer, onJump, footer = false }: {
         <IconButton label={menu} position="above-start" onClick={onOpenDrawer} className={TOUCH_TARGET}>
           <List size={20} />
         </IconButton>
-        <IconButton label={jump} keys={jumpKeys} onClick={onJump} className={TOUCH_TARGET}>
-          <NinjaIcon size={24} />
-        </IconButton>
+        {!sharedNav && (
+          <IconButton label={jump} keys={jumpKeys} {...ninjaInteraction} onClick={onJump} className={TOUCH_TARGET}>
+            <NinjaIcon size={24} className={ninjaClass} />
+          </IconButton>
+        )}
       </>
     );
   }
@@ -245,9 +260,11 @@ function BarStart({ onOpenDrawer, onJump, footer = false }: {
       <BarButton label={menu} position="above" onClick={onOpenDrawer}>
         <List size={22} />
       </BarButton>
-      <BarButton label={jump} keys={jumpKeys} position="above" onClick={onJump}>
-        <NinjaIcon size={28} />
-      </BarButton>
+      {!sharedNav && (
+        <BarButton label={jump} keys={jumpKeys} {...ninjaInteraction} position="above" onClick={onJump}>
+          <NinjaIcon size={28} className={`-translate-y-px ${ninjaClass}`} />
+        </BarButton>
+      )}
     </>
   );
 }
@@ -270,7 +287,8 @@ export function FullFooter({
   calendar,
   auth,
   setShowSettings,
-  setShowStats,
+  onOpenStats,
+  onOpenRewind,
   setShowAppearance,
   setShowUpgrade,
   lockReady,
@@ -299,7 +317,8 @@ export function FullFooter({
   calendar: FooterCalendar;
   auth: { isPro: boolean };
   setShowSettings: Dispatch<SetStateAction<boolean>>;
-  setShowStats: Dispatch<SetStateAction<boolean>>;
+  onOpenStats: () => void;
+  onOpenRewind: () => void;
   setShowAppearance: Dispatch<SetStateAction<boolean>>;
   setShowUpgrade: (next: { trigger: 'zen' }) => void;
   /** The device has a PIN, a passcode or biometric unlock, so Lock app
@@ -319,12 +338,18 @@ export function FullFooter({
   onJump: () => void;
 }) {
   const { t } = useTranslation('notes');
+  const listTotals = useListTotalsPref();
+  const { activeNav: sharedNav } = useSharedSpacesContext();
+  const sharedCount = sharedNav ? (sharedNav.viewCounts.home ?? 0) : null;
+  const effectiveStats: FooterStats =
+    sharedCount !== null
+      ? { count: sharedCount, label: t('footerStats.items', { count: sharedCount }) }
+      : footerStats;
   return (
-      // data-pn-dock-footer: the docked Settings panel ends above it (#741).
       // Desktop footer actions keep text-compact labels with --ic-row (18px)
       // icons so the 20px left anchors (Gear, Storage, Sync) stay subtly
       // larger without a harsh size jump across the bar.
-      <footer data-pn-dock-footer className="hidden [@media(min-width:768px)_and_(min-height:501px)]:flex shrink-0 select-none items-center border-t border-divider text-compact [--icon-size:var(--ic-row)] text-pn-muted">
+      <footer className="hidden [@media(min-width:768px)_and_(min-height:501px)]:flex shrink-0 select-none items-center border-t border-divider text-compact [--icon-size:var(--ic-row)] text-pn-muted">
         {/* The sidebar's zone, as wide as the sidebar above it. Open, it holds
             the sidebar's footer row; over the collapsed rail there is room
             for the Settings gear alone, and Storage, Sync, Lock and Help sit
@@ -387,20 +412,35 @@ export function FullFooter({
           {/* The free space between the two groups, not the window width,
               decides what shows: a size container that takes that space and
               centers the stats in it, as justify-between did. Numbers from
-              12rem, their labels from 16rem, nothing below. */}
+              12rem, their labels from 19rem. The icons alone fit at 6rem. */}
           <div className="@container/stats flex flex-1 min-w-0 justify-center">
-          <div className="hidden @[12rem]/stats:flex items-center gap-1.5">
-          <HoverLabel label={t('footer.openStats')} position="above">
-            <button
-              onClick={() => setShowStats(true)}
-              aria-label={t('footer.openStats')}
-              className={`inline-flex items-center gap-2 text-pn-muted hover:text-accent transition whitespace-nowrap ${TOUCH_ROW}`}
-            >
-              <ChartBar />
-              <StatsReadout stats={footerStats} labels="wide" />
-            </button>
-          </HoverLabel>
-          <JournalCalendarButton {...calendar} />
+          <div className={`hidden items-center gap-1.5 ${listTotals ? '@[12rem]/stats:flex' : '@[6rem]/stats:flex'}`}>
+          {sharedNav ? (
+            listTotals && (
+              <span className="inline-flex items-center gap-2 text-pn-muted whitespace-nowrap">
+                <StatsReadout stats={effectiveStats} labels="wide" />
+              </span>
+            )
+          ) : (
+            <>
+              <HoverLabel label={t('footer.openStats')} position="above">
+                <button
+                  onClick={onOpenStats}
+                  aria-label={t('footer.openStats')}
+                  className={`inline-flex items-center justify-center min-w-8 gap-2 text-pn-muted hover:text-accent transition whitespace-nowrap ${TOUCH_TARGET}`}
+                >
+                  <ChartBar />
+                  {listTotals && <StatsReadout stats={footerStats} labels="wide" />}
+                </button>
+              </HoverLabel>
+              <span className={`hidden ${listTotals ? '@[15rem]/stats:contents' : '@[9rem]/stats:contents'}`}>
+                <IconButton label={t('stats:rewind.title')} position="above" onClick={onOpenRewind} className={TOUCH_TARGET}>
+                  <FilmStrip />
+                </IconButton>
+              </span>
+              <JournalCalendarButton {...calendar} />
+            </>
+          )}
           </div>
           </div>
           <div className="flex items-center gap-1">
@@ -411,7 +451,7 @@ export function FullFooter({
                 only there - `hiddenAtXl` drops the tip at the width the
                 label itself appears, where it would just repeat it. Zen's
                 tip stays at every width, because it carries the key. */}
-            {!zenMode && (
+            {!zenMode && !sharedNav && (
               <HoverLabel label={t('footer.graphHover')} keys={keyText('graph')} position="above-end">
                 <button
                   type="button"
@@ -424,7 +464,7 @@ export function FullFooter({
                 </button>
               </HoverLabel>
             )}
-            {!zenMode && placesUnlocked && (
+            {!zenMode && !sharedNav && placesUnlocked && (
               <HoverLabel hiddenAtXl label={t('common:ninja.features.placesMap.label')} position="above-end">
                 <button
                   type="button"
@@ -498,6 +538,7 @@ function BarButton({
   active = false,
   appearanceTrigger,
   children,
+  ...pointer
 }: {
   label: string;
   keys?: string;
@@ -509,12 +550,18 @@ function BarButton({
   hasPopup?: 'dialog';
   active?: boolean;
   appearanceTrigger?: boolean;
+  onPointerEnter?: (e: PointerEvent) => void;
+  onPointerDown?: () => void;
+  onPointerUp?: (e: PointerEvent) => void;
+  onPointerLeave?: () => void;
+  onPointerCancel?: () => void;
   children: ReactNode;
 }) {
   return (
     <HoverLabel label={label} keys={keys} pro={pro} position={position}>
       <button
         type="button"
+        {...pointer}
         onClick={onClick}
         aria-label={label}
         aria-pressed={pressed}
@@ -551,7 +598,8 @@ export function MiniFooter({
   noteJump,
   mobileTabs,
   setShowSettings,
-  setShowStats,
+  onOpenStats,
+  onOpenRewind,
   setShowAppearance,
   setShowUpgrade,
   lockReady,
@@ -582,7 +630,8 @@ export function MiniFooter({
   /** Phone tab switcher counter (< md). Shown whenever at least one tab exists. */
   mobileTabs?: FooterMobileTabs;
   setShowSettings: Dispatch<SetStateAction<boolean>>;
-  setShowStats: Dispatch<SetStateAction<boolean>>;
+  onOpenStats: () => void;
+  onOpenRewind: () => void;
   setShowAppearance: Dispatch<SetStateAction<boolean>>;
   setShowUpgrade: (next: { trigger: 'zen' }) => void;
   lockReady: boolean;
@@ -590,26 +639,24 @@ export function MiniFooter({
   help: HelpMenuActions;
 }) {
   const { t } = useTranslation('notes');
+  const { activeNav: sharedNav } = useSharedSpacesContext();
+  const sharedCount = sharedNav ? (sharedNav.viewCounts.home ?? 0) : null;
+  const effectiveStats: FooterStats =
+    sharedCount !== null
+      ? { count: sharedCount, label: t('footerStats.items', { count: sharedCount }) }
+      : footerStats;
   const showMobileTabs = !!mobileTabs && mobileTabs.count > 0;
   const mobileTabText = mobileTabs && mobileTabs.count > 99 ? '99+' : String(mobileTabs?.count ?? 0);
-  const compactBar = 'max-[419px]:gap-1 max-[419px]:px-1';
-  const compactGroup = 'max-[419px]:gap-0.5';
   const tightLongNote = showMobileTabs && !!selected && !!noteJump;
+  // A 44px Statistics target fits beside Graph unless tabs or a jump need the space.
+  const statsWidth = tightLongNote ? 'min-[456px]:max-md:contents'
+    : showMobileTabs || (selected && noteJump) ? 'min-[414px]:max-md:contents' : 'min-[380px]:max-md:contents';
   return (
-      <footer className={`[@media(min-width:768px)_and_(min-height:501px)]:hidden shrink-0 select-none flex items-center justify-between gap-2 px-2 py-0.5 ${compactBar} ${IS_DESKTOP_APP ? 'pb-0.5' : 'pb-[max(0.125rem,var(--pn-safe-bottom))]'} md:pb-0.5 border-t border-divider text-compact text-pn-muted [@media(max-height:320px)]:hidden`}>
-        {/* The start of the bar is the same on every screen, so it never
-            moves under the thumb: Menu and Ninja wherever the sidebar is a
-            drawer (under 1024 px), the two things a thumb reaches for most.
-            Settings, Design and storage sit in the drawer's footer row, one
-            tap further, since each is a once-a-week job. A short window
-            from 1024 px has no drawer, and the sidebar beside it may be the
-            rail, so its bar starts with Settings and Design. The end holds the one action of
-            the screen on show: New on a list, Zen in an open item, where New
-            would act on a list nobody can see. The two end boxes are equal
-            flex boxes, so the middle group sits on the true centre of the
-            bar whatever they hold (GitHub #205). At md+ (a short window) the
-            stats readout joins the row and justify-between spreads it. */}
-        <div className={`flex flex-1 md:flex-none items-center gap-1 ${compactGroup}`}>
+      <footer className={`[@media(min-width:768px)_and_(min-height:501px)]:hidden shrink-0 select-none flex items-center justify-between md:gap-2 px-2 max-[379px]:px-1 py-0.5 ${IS_DESKTOP_APP ? 'pb-0.5' : 'pb-[max(0.125rem,var(--pn-safe-bottom))]'} md:pb-0.5 border-t border-divider text-compact text-pn-muted [@media(max-height:320px)]:hidden`}>
+        {/* On phones the wrappers disappear so the bar distributes the free
+            space equally between all visible 44px targets, including Sync.
+            Short tablet windows retain the readout between groups. */}
+        <div className="contents md:flex items-center gap-1">
           <span className="contents lg:hidden">
             <BarStart onOpenDrawer={onOpenDrawer} onJump={onJump} />
           </span>
@@ -626,43 +673,48 @@ export function MiniFooter({
             </BarButton>
           </span>
         </div>
-        <span className={`shrink-0 inline-flex items-center gap-1 ${compactGroup}`}>
-          {/* Settings and Lock stay one tap away on phones (from lg up
-              Settings already sits at the start of the bar). With compact gaps
-              below 420px all 8 44px controls fit down to 380px (every
-              390/393px iPhone keeps Settings, Lock and Graph). On a long open
-              note with jump+tabs (9 controls) below 420px, or below 380px with
-              tabs open, Graph yields first so Settings and Lock stay put;
-              below 360px Lock steps into the drawer too so 320px never
-              overflows. */}
+        <span className="contents md:inline-flex shrink-0 items-center gap-1">
+          {/* Graph gives way to tabs and the jump arrow on narrow screens.
+              Lock stays in the drawer below 360px. */}
           <span className="contents lg:hidden">
             <BarButton label={t('footer.settings')} keys={keyText('openSettings')} position="above" onClick={() => setShowSettings(true)}>
               <Gear size={22} />
             </BarButton>
           </span>
-          <span className="contents max-[359px]:hidden">
-            <BarButton label={lockReady ? t('footer.lockApp') : t('footer.lockAppSetUp')} position="above" onClick={handleLockClick}>
-              <LockKey size={22} />
-            </BarButton>
-          </span>
+          {(!sharedNav || lockReady) && (
+            <span className="contents max-[359px]:hidden">
+              <BarButton label={lockReady ? t('footer.lockApp') : t('footer.lockAppSetUp')} position="above" onClick={handleLockClick}>
+                <LockKey size={22} />
+              </BarButton>
+            </span>
+          )}
           {/* The storage ring only from 1024 px, for the same reason; under
-              it the ring is in the drawer's footer row. */}
-          {storage && (
+              it the ring is in the drawer's footer row. Hidden in Shared Spaces. */}
+          {!sharedNav && storage && (
             <span className="hidden lg:contents">
               <QuotaRingButton usedBytes={storage.usedBytes} maxBytes={storage.maxBytes} onOpen={storage.onOpen} size={22} tipHostClassName="flex h-11 items-center" />
             </span>
           )}
-          <FooterStatus ready={localReadDone} onOpenSync={openSyncVerify} ownStorage={ownStorage} size={22} tipPosition="above" tipHostClassName="flex h-11 items-center" />
+          {!sharedNav && <FooterStatus ready={localReadDone} onOpenSync={openSyncVerify} ownStorage={ownStorage} size={22} tipPosition="above" tipHostClassName="flex h-11 min-w-11 items-center justify-center" />}
           <span className="hidden lg:contents">
             <HelpMenuButton {...help} align="start" tipPosition="above" iconSize={22} className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg" />
           </span>
-          <span className={`contents ${tightLongNote ? 'max-[419px]:hidden' : showMobileTabs ? 'max-[379px]:hidden' : ''}`}>
-            <BarButton label={t('footer.graphHover')} keys={keyText('graph')} position="above" onClick={onOpenGraph}>
-              <Graph size={22} />
-            </BarButton>
-          </span>
+          {!sharedNav && (
+            <span className={`contents ${tightLongNote ? 'max-[419px]:hidden' : showMobileTabs ? 'max-[379px]:hidden' : ''}`}>
+              <BarButton label={t('footer.graphHover')} keys={keyText('graph')} position="above" onClick={onOpenGraph}>
+                <Graph size={22} />
+              </BarButton>
+            </span>
+          )}
+          {!sharedNav && (
+            <span className={`hidden ${statsWidth}`}>
+              <BarButton label={t('footer.openStats')} position="above" onClick={onOpenStats}>
+                <ChartBar size={22} />
+              </BarButton>
+            </span>
+          )}
           {/* Phone tab switcher counter (< md only; md+ draws TabStrip). */}
-          {showMobileTabs && (
+          {!sharedNav && showMobileTabs && (
             <span className="contents md:hidden">
               <BarButton
                 label={t('shell:tabStrip.buttonLabel', { count: mobileTabs.count })}
@@ -686,21 +738,29 @@ export function MiniFooter({
             at md-lg the same three phone controls span a tablet-width row,
             so fill the middle like the desktop footer does. */}
         <span className="hidden md:flex items-center gap-1.5 [--icon-size:var(--ic-row)]">
-        <button
-          onClick={() => setShowStats(true)}
-          aria-label={t('footer.openStats')}
-          className="inline-flex items-center gap-2 text-pn-muted hover:text-accent transition whitespace-nowrap"
-        >
-          <ChartBar />
-          <StatsReadout stats={footerStats} labels="always" />
-        </button>
-        <JournalCalendarButton {...calendar} />
+        {sharedNav ? (
+          <span className="inline-flex items-center gap-2 text-pn-muted whitespace-nowrap">
+            <StatsReadout stats={effectiveStats} labels="always" />
+          </span>
+        ) : (
+          <>
+            <button
+              onClick={onOpenStats}
+              aria-label={t('footer.openStats')}
+              className="inline-flex items-center gap-2 text-pn-muted hover:text-accent transition whitespace-nowrap"
+            >
+              <ChartBar />
+              <StatsReadout stats={footerStats} labels="always" />
+            </button>
+            <IconButton label={t('stats:rewind.title')} position="above" onClick={onOpenRewind} className={TOUCH_TARGET}>
+              <FilmStrip />
+            </IconButton>
+            <JournalCalendarButton {...calendar} />
+          </>
+        )}
         </span>
-        {/* No min-w-0 on either side box: when the row runs short, a box keeps
-            its buttons and the sync status gives up exact centre instead of
-            sliding under them. */}
-        <div className={`flex flex-1 md:flex-none md:shrink-0 items-center justify-end gap-1 ${compactGroup}`}>
-          {selected && noteJump && (
+        <div className="contents md:flex shrink-0 items-center justify-end gap-1">
+          {selected && !sharedNav && noteJump && (
             noteJump.toTop ? (
               <BarButton label={t('footer.goToTop')} position="above" onClick={() => noteJump.go('top')}>
                 <ArrowCircleUp size={22} />
@@ -711,7 +771,9 @@ export function MiniFooter({
               </BarButton>
             )
           )}
-          {selected ? (
+          {sharedNav ? (
+            sharedNav.mobileEditorOpen ? null : <div ref={newSlotRef} className="flex md:hidden" />
+          ) : selected ? (
             <BarButton
               label={t('zen.enterHover')}
               keys={zenUnlocked ? keyText('zen') : ''}
@@ -725,7 +787,7 @@ export function MiniFooter({
               <ArrowsOutSimple size={22} />
             </BarButton>
           ) : (
-            <div ref={newSlotRef} className="flex md:hidden me-1" />
+            <div ref={newSlotRef} className="flex md:hidden" />
           )}
         </div>
       </footer>

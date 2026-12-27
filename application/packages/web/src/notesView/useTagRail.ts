@@ -22,8 +22,9 @@ export function useTagRail(args: {
   gatedIdsKey: string;
   allTasks: TaskItem[];
   rawFileItems: FileItem[];
+  notesReady: boolean;
 }) {
-  const { shell, settingsBag, spacesBag, noteLists, graphIsNoteLocked, gatedIdsKey, allTasks, rawFileItems } = args;
+  const { shell, settingsBag, spacesBag, noteLists, graphIsNoteLocked, gatedIdsKey, allTasks, rawFileItems, notesReady } = args;
   const { view, selectedTag, setSelectedTag, selectedFolder, setSelectedFolder } = shell;
   const { tagSortField, tagSortDir, listPrefs, userSettings, notes } = settingsBag;
   const { activeSpace, spaceFolderList } = spacesBag;
@@ -46,8 +47,10 @@ export function useTagRail(args: {
     listPrefs.showNoteTasks,
   ), [view, listedNotes, allTasks, rawFileItems, listPrefs.showNoteTasks]);
   const railTagCounts = useMemo(
-    () => (railNotes ? countTags(railNotes, tagSortField, tagSortDir, graphIsNoteLocked) : tagCounts),
-    [railNotes, tagSortField, tagSortDir, tagCounts, graphIsNoteLocked, gatedIdsKey],
+    () => (railNotes && railNotes.length !== allViewNotes.length
+      ? countTags(railNotes, tagSortField, tagSortDir, graphIsNoteLocked)
+      : tagCounts),
+    [railNotes, allViewNotes.length, tagSortField, tagSortDir, tagCounts, graphIsNoteLocked, gatedIdsKey],
   );
   // The tags the rail lists, so the list's Untagged filter reads the same
   // set as the Untagged count (`isUntagged`).
@@ -58,10 +61,11 @@ export function useTagRail(args: {
 
   // Unfiled count - the folder sibling of tagCounts.untagged. Drives the
   // muted "Unfiled" row under the folder tree.
-  // Unfiled is a Personal list: outside Personal the row hides, as it does at zero.
+  // Unfiled tasks belong to their stored space without a placeholder folder.
   const unfiledCount = useMemo(
-    () => (activeSpace !== 'personal' ? 0 : (railNotes ?? allViewNotes).filter((n) => !n.folderId).length),
-    [railNotes, allViewNotes, activeSpace]
+    () => (railNotes ?? allViewNotes).filter(n => !n.folderId && n.type !== 'taskGroup' &&
+      (n.type === 'taskItem' ? !graphIsNoteLocked(n) : activeSpace === 'personal')).length,
+    [railNotes, allViewNotes, activeSpace, graphIsNoteLocked]
   );
 
   // Split the sorted tag list into Favorites + Regular, based on the
@@ -118,9 +122,10 @@ export function useTagRail(args: {
     }
   }, [selectedFolder, spaceFolderList]);
   useEffect(() => {
-    if (selectedFolder === UNFILED_ID && unfiledCount === 0) {
+    // A restored Unfiled filter has a provisional count of zero until the first read.
+    if (notesReady && selectedFolder === UNFILED_ID && unfiledCount === 0) {
       setSelectedFolder(null);
     }
-  }, [selectedFolder, unfiledCount]);
+  }, [notesReady, selectedFolder, unfiledCount]);
   return { tagCounts, railNotes, railTagCounts, railTagSet, unfiledCount, favoriteTagsList, nonFavoriteTagsList };
 }

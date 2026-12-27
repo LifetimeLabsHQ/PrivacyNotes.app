@@ -1,7 +1,6 @@
 import { TextAlign } from '@tiptap/extension-text-align';
 import { getHTMLFromFragment } from '@tiptap/core';
 import { Fragment, type Node as ProseMirrorNode } from '@tiptap/pm/model';
-import { TextSelection } from '@tiptap/pm/state';
 
 /**
  * Alignments the toolbar offers, in display order.
@@ -15,26 +14,6 @@ import { TextSelection } from '@tiptap/pm/state';
  */
 export const ALIGNMENT_VALUES = ['left', 'center', 'right', 'justify'] as const;
 
-/**
- * TextAlign with its Mod-Shift-L binding REMOVED.
- *
- * The extension ships four silent shortcuts (Mod-Shift-L/E/R/J) and the L one
- * collides head-on with our own ⌘⇧L, which toggles light/dark mode and has
- * been documented in the hotkeys modal far longer than this extension has
- * existed. The collision is not a race that one side wins: our theme handler
- * is a `window` keydown listener with no editing guard, and ProseMirror's
- * keymap calls preventDefault WITHOUT stopPropagation, so the event ran both -
- * one keypress flipped the theme AND changed the block's alignment.
- *
- * Upstream's binding also set an explicit `left`, which our serializer drops
- * anyway (see ALIGNMENT_VALUES), so the shortcut was writing a state that
- * could not survive a save. Dropping it costs nothing: the popover still
- * offers left, and left means "unset" there.
- *
- * E / R / J are kept exactly as upstream defines them - they collide with
- * nothing of ours, and the browser-level conflicts (hard reload, devtools)
- * were reviewed and accepted, since they only bind while the editor has focus.
- */
 /**
  * Selection span (in ProseMirror positions, roughly characters) past which
  * setTextAlign switches to the single-step path below. The stock command
@@ -63,18 +42,8 @@ export const TextAlignOurLeft = TextAlign.extend({
       setTextAlign: (alignment: string) => ({ state, dispatch, commands }: any) => {
         if (!this.options.alignments.includes(alignment)) return false;
         const { from, to } = state.selection;
-        // Ordinary selections: one updateAttributes per aligned type, which
-        // is upstream's own body - map over the types, reduce with `some`.
-        //
-        // Copy it EXACTLY when touching this. v0.305.3 added this override
-        // for the big-selection path below and wrote `every` here while its
-        // comment claimed the small path was stock behavior bit-for-bit. It
-        // was not: updateAttributes reports whether it FOUND a node of that
-        // type, so with types ['heading', 'paragraph'] any selection without
-        // a heading in it - a task item, a bullet, an ordinary paragraph -
-        // short-circuited at `heading` and never reached the paragraph.
-        // Aligning anything but a heading silently did nothing for three
-        // versions. `some` also reports the honest answer: did anything move.
+        // A missing heading returns false even when a paragraph can align.
+        // Try every type before checking for any success.
         if (to - from < BIG_ALIGN_SELECTION_SPAN) {
           return this.options.types
             .map((type: string) => commands.updateAttributes(type, { textAlign: alignment }))
@@ -109,10 +78,11 @@ export const TextAlignOurLeft = TextAlign.extend({
           state.doc.forEach((node: ProseMirrorNode, offset: number) => {
             replacement.push(rebuild(node, offset));
           });
+          const bookmark = state.selection.getBookmark();
           const tr = state.tr.replaceWith(0, state.doc.content.size, replacement);
           // Attr-only changes keep every size, so the original offsets are
           // still valid in the new doc.
-          tr.setSelection(TextSelection.create(tr.doc, from, to));
+          tr.setSelection(bookmark.resolve(tr.doc));
           dispatch(tr);
         }
         return true;
@@ -121,8 +91,15 @@ export const TextAlignOurLeft = TextAlign.extend({
   },
 });
 
+export function keepInnerRuns(child: ProseMirrorNode, text: string): ProseMirrorNode {
+  const kept = child.marks.some((m) => m.type.spec.code)
+    ? text
+    : text.replace(/[ \u00a0]{2,}/g, (run) => ' ' + '\u00a0'.repeat(run.length - 1));
+  return child.type.schema.text(kept, child.marks);
+}
+
 /**
- * Serialize a text-aligned block as raw HTML, returning true when it did.
+ * Serialize a block as raw HTML when alignment or inline formatting requires it.
  *
  * Alignment has no markdown representation, and the trick our colored text
  * uses does not transfer: a `<span style>` is INLINE html, which markdown-it
@@ -142,14 +119,23 @@ export const TextAlignOurLeft = TextAlign.extend({
  * gets one. A tight list item writes none between its paragraph and a nested
  * list, and the child line `  - Child` was read back as text inside the `<p>`.
  */
-export function serializeAlignedBlock(state: any, node: any, parent?: any, index?: number): boolean {
+export function serializeAlignedBlock(state: any, node: ProseMirrorNode, parent?: any, index?: number, asHtml = false): boolean {
   const align = node.attrs?.textAlign;
-  if (!align || align === 'left') return false;
-  // Chrome's CSSOM serializes multi-word font names inside style attributes
-  // with double quotes (`&quot;`), which breaks markdownRender's inline style
-  // scanner (`replaceEscapedStyledTag` stops at `&`). Normalize to single quotes.
-  const html = getHTMLFromFragment(Fragment.from(node), node.type.schema)
-    .replace(/style="([^"]*)"/g, (_m: string, s: string) => `style="${s.replace(/&quot;/g, "'")}"`);
+  if (!asHtml && (!align || align === 'left')) return false;
+  const children: ProseMirrorNode[] = [];
+  let lineStart = true;
+  node.forEach((child) => {
+    if (!child.isText || child.marks.some((mark) => mark.type.spec.code)) children.push(child);
+    else {
+      const text = child.text!;
+      const leading = lineStart ? /^[ \u00a0]+/.exec(text)?.[0].length ?? 0 : 0;
+      const rest = text.slice(leading);
+      const kept = '\u00a0'.repeat(leading) + (rest ? keepInnerRuns(child, rest).text : '');
+      children.push(child.type.schema.text(kept, child.marks));
+    }
+    lineStart = child.type.name === 'hardBreak';
+  });
+  const html = getHTMLFromFragment(Fragment.from(node.copy(Fragment.fromArray(children))), node.type.schema);
   state.write(html);
   state.closeBlock(node);
   if (parent && index !== undefined && index + 1 < parent.childCount) state.flushClose(2);

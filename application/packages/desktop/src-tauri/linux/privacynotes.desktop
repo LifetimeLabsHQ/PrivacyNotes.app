@@ -9,7 +9,9 @@
 # Everything else is byte-for-byte Tauri's template, so keep it that way and
 # re-diff it against the upstream template on a Tauri bump:
 # crates/tauri-bundler/src/bundle/linux/freedesktop/main.desktop
-# The AppImage bundler builds on the deb tree, so this one file covers both.
+# Keeps bare {{exec}} because AppImage AppRun.wrapped resolves it from
+# $APPDIR/usr/bin via PATH; .deb release builds use privacynotes-deb.desktop
+# with /usr/bin/{{exec}} so ~/.local/bin/privacynotes cannot shadow the GUI (#1407).
 #
 # MimeType comes from bundle.fileAssociations plus the deep-link schemes; the
 # variable is available even though the config schema's docstring omits it.

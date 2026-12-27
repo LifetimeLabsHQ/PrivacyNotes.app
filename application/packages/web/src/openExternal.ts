@@ -4,12 +4,9 @@
 
 import { detectPlatform } from './devices';
 import { openNinjaHelpArticle } from './ninjaHelpOpener';
-import { openShortcutInApp } from './noteShortcut';
+import { openShortcutInApp, parseShortcut } from './noteShortcut';
+import { OPENABLE } from './externalSchemes';
 
-/** Schemes any link in the app may open; verified against capabilities/*.json in a test. */
-const OPEN_EXTERNAL_SCHEMES = ['http:', 'https:', 'tel:', 'sms:', 'mailto:'] as const;
-
-const OPENABLE = new RegExp(`^(${OPEN_EXTERNAL_SCHEMES.map((s) => s.slice(0, -1)).join('|')}):`, 'i');
 const STORE_OPENABLE = /^itms-apps:\/\//i;
 
 export interface OpenExternalOptions {
@@ -75,6 +72,13 @@ export function pluginOpensThisApp(anchor: Element, keys: Pick<MouseEvent, 'ctrl
   }
 }
 
+/** Only a formatted note's web and email links have a confirmation in the editor. */
+export function editorTapAddress(anchor: Element): string | null {
+  if (!anchor.closest('[contenteditable]')?.matches('.ProseMirror') || anchor.hasAttribute('data-attachment')) return null;
+  const href = anchor.getAttribute('href')?.trim();
+  return href && /^(https?:|mailto:)/i.test(href) && !parseShortcut(href) ? href : null;
+}
+
 export interface NativeAnchorClickContext {
   isTouch: boolean;
   linkModifier: boolean;
@@ -94,7 +98,7 @@ export function handleNativeAnchorClick(e: MouseEvent, ctx: NativeAnchorClickCon
   // in Ninja's offline reader whenever the app shell is mounted, before the
   // native webview opener hijacks the anchor click. Import guides intentionally
   // omit this attribute so they keep opening in the browser.
-  const ninjaHelpId = anchor?.getAttribute('data-pn-ninja-help')?.trim();
+  const ninjaHelpId = anchor && !anchorOpensInDefaultBrowser(anchor) && anchor.getAttribute('data-pn-ninja-help');
   if (ninjaHelpId && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0 && openNinjaHelpArticle(ninjaHelpId)) {
     e.preventDefault();
     return;
@@ -113,11 +117,12 @@ export function handleNativeAnchorClick(e: MouseEvent, ctx: NativeAnchorClickCon
   // `editorLinks.ts` (on mouseup, before this click), which also knows a
   // file link from an address. A finger keeps this route. Cancel the click
   // so the WebView never follows the anchor in place.
-  if (!ctx.isTouch && anchor && isEditableAnchor(anchor)) {
+  if ((!ctx.isTouch && anchor && isEditableAnchor(anchor)) || anchor?.closest('.ProseMirror.pn-format-painter')) {
     e.preventDefault();
     return;
   }
   e.preventDefault();
+  if (ctx.linkModifier && ctx.isTouch && anchor && editorTapAddress(anchor)) return;
   // "Open links with Cmd-click" covers a read-only note too.
   if (ctx.linkModifier && !ctx.isTouch && !ctx.isModifier && anchor?.closest('.ProseMirror')) return;
   // Delegate to openExternal so shortcut handling and the iOS split

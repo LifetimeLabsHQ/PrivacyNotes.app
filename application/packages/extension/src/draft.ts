@@ -4,10 +4,13 @@
  * persists SSH private keys, SSH passphrases or card CVVs. Secret drafts need
  * an unlocked vault; an edit draft's source hash stops stale drafts reverting.
  */
+import { base64ToBytes, bytesToBase64, decryptJsonAad, encryptJsonAad } from '@notes/shared';
 import type { CopyEntry } from '@notes/shared/extension';
 import { browser } from 'wxt/browser';
-import type { LoginField } from '@web/loginExtras';
+import type { LoginField, SignInProvider } from '@web/loginExtras';
 import type { GeneratorTab } from '@web/passwordGen';
+import { SESSION_KEY } from './accountStore';
+import { readConnection } from './connection';
 
 export const POPUP_DRAFT_KEY = 'popupDraft';
 export const POPUP_VIEW_KEY = 'popupView';
@@ -19,6 +22,7 @@ export type SavedPopupView =
   | { kind: 'main' }
   | { kind: 'settings' }
   | { kind: 'shortcuts' }
+  | { kind: 'excludedSites' }
   | { kind: 'biometric' }
   | { kind: 'changeSecret' }
   | { kind: 'generator'; tab?: GeneratorTab }
@@ -27,12 +31,15 @@ export type SavedPopupView =
   | { kind: 'editCard'; itemId: string; returnTo?: string }
   | { kind: 'editIdentity'; itemId: string; returnTo?: string }
   | { kind: 'editSsh'; itemId: string; returnTo?: string }
+  | { kind: 'editCustom'; itemId: string; returnTo?: string }
   | { kind: 'note' }
   | { kind: 'saveTabs'; onlyHighlighted?: boolean }
+  | { kind: 'vaultMore' }
   | { kind: 'addLogin' }
   | { kind: 'addCard' }
   | { kind: 'addIdentity' }
-  | { kind: 'addSsh' };
+  | { kind: 'addSsh' }
+  | { kind: 'addCustom'; preset?: string };
 
 export interface ConnectDraft {
   step: 'paste' | 'protect';
@@ -51,19 +58,27 @@ export function isVaultOnlyView(view: SavedPopupView | null | undefined): boolea
     view.kind === 'editCard' ||
     view.kind === 'editIdentity' ||
     view.kind === 'editSsh' ||
+    view.kind === 'editCustom' ||
+    view.kind === 'vaultMore' ||
     view.kind === 'addLogin' ||
     view.kind === 'addCard' ||
     view.kind === 'addIdentity' ||
     view.kind === 'addSsh' ||
+    view.kind === 'addCustom' ||
+    view.kind === 'excludedSites' ||
+    view.kind === 'biometric' ||
     view.kind === 'changeSecret'
   );
 }
 
 export interface LoginFormDraft {
+  oauth?: boolean;
+  signIn?: SignInProvider | null;
   name: string;
   site: string;
   extraSites: string[];
   username: string;
+  extraUsernames?: string[];
   password: string;
   totp: string;
   expires?: string;
@@ -134,6 +149,19 @@ export interface IdentityFormDraft {
   tagDraft: string;
 }
 
+export interface CustomFormDraft {
+  name: string;
+  preset: string;
+  website: string;
+  expires?: string;
+  fields: LoginField[];
+  notes: string;
+  pinned: boolean;
+  folderId: string | null;
+  tags: string[];
+  tagDraft: string;
+}
+
 export type PopupDraft =
   | { kind: 'note'; at?: number }
   | { kind: 'addLogin'; data: LoginFormDraft; at?: number }
@@ -143,17 +171,31 @@ export type PopupDraft =
   | { kind: 'addIdentity'; data: IdentityFormDraft; at?: number }
   | { kind: 'editIdentity'; itemId: string; baseHash: string; returnTo?: string; data: IdentityFormDraft; at?: number }
   | { kind: 'addSsh'; data: SshFormDraft; at?: number }
-  | { kind: 'editSsh'; itemId: string; baseHash: string; returnTo?: string; data: SshFormDraft; at?: number };
+  | { kind: 'editSsh'; itemId: string; baseHash: string; returnTo?: string; data: SshFormDraft; at?: number }
+  | { kind: 'addCustom'; data: CustomFormDraft; at?: number }
+  | { kind: 'editCustom'; itemId: string; baseHash: string; returnTo?: string; data: CustomFormDraft; at?: number };
+
+/** Strip concealed values from custom field lists before computing non-secret fingerprints. */
+function redactFieldsForHash<T extends { type: string; value: string }>(fields?: readonly T[]): T[] | undefined {
+  return fields?.map((f) => (f.type === 'hidden' || f.type === 'question' ? { ...f, value: '' } : f));
+}
 
 /** Fast deterministic 64-bit fingerprint of a CopyEntry to detect stale edit drafts.
- *  Strips `cvv`, `ssn`, and `passportNumber` before hashing so `baseHash` never leaks brute-forceable digests. */
+ *  Strips `cvv`, `ssn`, `passportNumber`, and hidden/question custom field values before hashing. */
 export function entryDraftHash(entry: CopyEntry): string {
-  const hashable =
-    entry.kind === 'card'
-      ? { ...entry, cvv: '' }
-      : entry.kind === 'identity'
-        ? { ...entry, ssn: '', passportNumber: '' }
-        : entry;
+  const hashable = (() => {
+    switch (entry.kind) {
+      case 'card':
+        return { ...entry, cvv: '', fields: redactFieldsForHash(entry.fields) };
+      case 'identity':
+        return { ...entry, ssn: '', passportNumber: '', fields: redactFieldsForHash(entry.fields) };
+      case 'custom':
+        return { ...entry, fields: redactFieldsForHash(entry.fields) };
+      case 'login':
+      case 'ssh':
+        return { ...entry, fields: redactFieldsForHash(entry.fields) };
+    }
+  })();
   const s = JSON.stringify(hashable);
   let h1 = 0x811c9dc5;
   let h2 = 0x9e3779b9;
@@ -165,6 +207,25 @@ export function entryDraftHash(entry: CopyEntry): string {
   return `${(h1 >>> 0).toString(16).padStart(8, '0')}${(h2 >>> 0).toString(16).padStart(8, '0')}`;
 }
 
+interface SessionKeyMaterial {
+  p: Uint8Array;
+  tag: string;
+  account: string;
+  tokenId: string;
+}
+
+async function draftSessionMaterial(): Promise<SessionKeyMaterial | null> {
+  const [conn, sess] = await Promise.all([
+    readConnection(),
+    browser.storage.session.get(SESSION_KEY).then((g) => g[SESSION_KEY] as { p?: string; tag?: string } | undefined),
+  ]);
+  if (!conn?.logins || !sess?.p || !sess.tag) return null;
+  return { p: base64ToBytes(sess.p), tag: sess.tag, account: conn.account, tokenId: conn.tokenId };
+}
+
+const customDraftAad = (m: SessionKeyMaterial, kind: 'addCustom' | 'editCustom', itemId = '', baseHash = '') =>
+  `privacynotes-ext-custom-draft-v1:${m.account}:${m.tokenId}:${m.tag}:${kind}:${itemId}:${baseHash}`;
+
 export async function readPopupDraft(): Promise<PopupDraft | null> {
   try {
     const raw = (await browser.storage.session.get(POPUP_DRAFT_KEY))[POPUP_DRAFT_KEY];
@@ -175,6 +236,44 @@ export async function readPopupDraft(): Promise<PopupDraft | null> {
       return null;
     }
     if (d.kind === 'note') return { kind: 'note', at: d.at };
+    if (d.kind === 'addCustom' || d.kind === 'editCustom') {
+      const mat = await draftSessionMaterial();
+      if (!mat || typeof d.ciphertext !== 'string' || typeof d.nonce !== 'string') {
+        void clearPopupDraft();
+        return null;
+      }
+      const itemId = d.kind === 'editCustom' ? (typeof d.itemId === 'string' ? d.itemId : '') : '';
+      const baseHash = d.kind === 'editCustom' ? (typeof d.baseHash === 'string' ? d.baseHash : '') : '';
+      if (d.kind === 'editCustom' && (!itemId || !baseHash)) {
+        void clearPopupDraft();
+        return null;
+      }
+      try {
+        const data = decryptJsonAad<CustomFormDraft>(
+          base64ToBytes(d.ciphertext),
+          base64ToBytes(d.nonce),
+          mat.p,
+          customDraftAad(mat, d.kind, itemId, baseHash),
+        );
+        if (!data || typeof data !== 'object') {
+          void clearPopupDraft();
+          return null;
+        }
+        return d.kind === 'addCustom'
+          ? { kind: 'addCustom', data, at: d.at }
+          : {
+              kind: 'editCustom',
+              itemId,
+              baseHash,
+              ...(typeof d.returnTo === 'string' && d.returnTo ? { returnTo: d.returnTo } : {}),
+              data,
+              at: d.at,
+            };
+      } catch {
+        void clearPopupDraft();
+        return null;
+      }
+    }
     if (d.kind === 'addLogin' || d.kind === 'addCard' || d.kind === 'addIdentity' || d.kind === 'addSsh') {
       if (!d.data || typeof d.data !== 'object') return null;
       return raw as PopupDraft;
@@ -195,6 +294,27 @@ export async function readPopupDraft(): Promise<PopupDraft | null> {
 
 export async function writePopupDraft(draft: PopupDraft): Promise<void> {
   try {
+    if (draft.kind === 'addCustom' || draft.kind === 'editCustom') {
+      const mat = await draftSessionMaterial();
+      if (!mat) return;
+      const itemId = draft.kind === 'editCustom' ? draft.itemId : '';
+      const baseHash = draft.kind === 'editCustom' ? draft.baseHash : '';
+      const { ciphertext, nonce } = encryptJsonAad(draft.data, mat.p, customDraftAad(mat, draft.kind, itemId, baseHash));
+      const sealed =
+        draft.kind === 'addCustom'
+          ? { kind: 'addCustom', ciphertext: bytesToBase64(ciphertext), nonce: bytesToBase64(nonce), at: Date.now() }
+          : {
+              kind: 'editCustom',
+              itemId: draft.itemId,
+              baseHash: draft.baseHash,
+              ...(draft.returnTo ? { returnTo: draft.returnTo } : {}),
+              ciphertext: bytesToBase64(ciphertext),
+              nonce: bytesToBase64(nonce),
+              at: Date.now(),
+            };
+      await browser.storage.session.set({ [POPUP_DRAFT_KEY]: sealed });
+      return;
+    }
     await browser.storage.session.set({ [POPUP_DRAFT_KEY]: { ...draft, at: Date.now() } });
   } catch {
     /* ignore storage quota/availability errors */
@@ -218,6 +338,7 @@ export async function readPopupView(): Promise<SavedPopupView | null> {
       case 'main':
       case 'settings':
       case 'shortcuts':
+      case 'excludedSites':
       case 'biometric':
       case 'changeSecret':
       case 'note':
@@ -225,7 +346,10 @@ export async function readPopupView(): Promise<SavedPopupView | null> {
       case 'addCard':
       case 'addIdentity':
       case 'addSsh':
+      case 'vaultMore':
         return { kind: v.kind };
+      case 'addCustom':
+        return typeof v.preset === 'string' && v.preset ? { kind: 'addCustom', preset: v.preset } : { kind: 'addCustom' };
       case 'generator':
         return v.tab === 'password' || v.tab === 'passphrase' || v.tab === 'username' || v.tab === 'alias'
           ? { kind: 'generator', tab: v.tab }
@@ -238,6 +362,7 @@ export async function readPopupView(): Promise<SavedPopupView | null> {
       case 'editCard':
       case 'editIdentity':
       case 'editSsh':
+      case 'editCustom':
         return typeof v.itemId === 'string' && v.itemId
           ? { kind: v.kind, itemId: v.itemId, ...(typeof v.returnTo === 'string' && v.returnTo ? { returnTo: v.returnTo } : {}) }
           : null;

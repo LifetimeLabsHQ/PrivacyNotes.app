@@ -1,40 +1,38 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
-import type { TFunction } from 'i18next';
 import { PRIMARY_BTN_SKIN } from '../settingsUI';
 import { useTranslation } from 'react-i18next';
+import { keptLockedPlan, type LockedAlert } from './lockedReminders';
 import type { LocalNote } from '../db';
 import type { View } from '../views';
 import { inSection } from '../sectionLock';
 import { BellSimple, Check, Gear } from '../icons';
 import { Button } from '../ui/Button';
+import { PickerModal } from '../ui/PickerModal';
 import { UpdateToast } from '../UpdateToast';
-import { formatDay, formatInstant, toLocalIso } from '../intlFormat';
+import { toLocalIso } from '../intlFormat';
 import { contactBirthday, parseContactBody } from '../contactBody';
 import { entryDayOf } from '../notesViewUtils';
 import { scheduleOf, type Schedule } from '../schedule';
 import { effectiveVaultAlerts, isVaultItemType, vaultExpiryDay, type VaultDayAlert } from '../vaultExpiry';
-import { isDemoMode } from '../demo';
 import { CHECK_IN_REMINDER_ID, checkInReminderItem } from '../checkIn';
 import { MEDICATION_REMINDER_PREFIX } from '../medicationReminders';
 import { BACKUP_REMINDER_ID } from '../autoBackup/reminder';
+import { standalonePrefix } from '../tasks/standaloneSchedule';
 import { TASK_REMINDER_PREFIX, taskReminderItems } from '../taskReminders';
 import { mayWriteUnstamped } from '../liveSignIn';
-import { LOCKED_REMINDERS_KEY, SHOWN_REMINDER_KEY } from '../lockReloadKeys';
-import { defaultReminderTitleKinds, type ReminderTitleKinds } from '../userSettingsShape';
+import { LOCKED_REMINDERS_KEY } from '../lockReloadKeys';
 import {
-  fixedAlertOccurrence,
-  keepUnseen,
-  localMoment,
-  markUnseen,
-  notificationId,
-  planAlerts,
-  plannedThrough,
-  readSnoozes,
-  reminderText,
-  snooze,
-  vaultExpiryReminderText,
-  type PlannedAlert,
-  type ReminderItem,
+  SCHEDULED_KEY, SHOWN_KEPT_MS, firedAt, forgetHanded, forgetToCancel, markFired, noteHanded,
+  readHanded, readKeptShown, readScheduled, readToCancel, writeKeptShown, writeToCancel, type Scheduled,
+} from './reminderStorage';
+import { formatReminder } from './formatReminder';
+export { formatReminder };
+import { defaultReminderTitleKinds, type ReminderTitleKinds } from '../userSettingsShape';
+export { REMINDER_TO_CANCEL_KEY } from './reminderStorage';
+import {
+  fixedAlertOccurrence, localMoment, notificationId, planAlerts, plannedThrough,
+  pruneSnoozes, readSnoozes, snooze, type PlannedAlert, type ReminderItem,
+  markAllSeen, markUnseen, useUnseenItems,
 } from '../reminders';
 
 /**
@@ -56,8 +54,6 @@ const DEFAULT_SOUND = 'default';
 /** Android notification channel for reminders: default OS sound + vibration
  *  enabled, private on the lock screen (GitHub #892). */
 const REMINDERS_CHANNEL_ID = 'reminders';
-const SCHEDULED_KEY = 'privacynotes.reminderScheduled';
-const firedKey = () => (isDemoMode() ? 'privacynotes.demo.reminderFired' : 'privacynotes.reminderFired');
 /** A timer longer than this overflows; the next check runs before it anyway. */
 const MAX_TIMER_MS = 6 * 60 * 60_000;
 /** How often an open app looks for a time zone change. */
@@ -83,30 +79,6 @@ function setThrough(day: string | null) {
 /** The day the plan reaches when it is full, or null when every alert fits. */
 export function useRemindersThrough(): string | null {
   return useSyncExternalStore((l) => { statusListeners.add(l); return () => { statusListeners.delete(l); }; }, () => throughDay);
-}
-
-// ── Fired keys, so a reload inside the grace minute does not ring twice ─
-
-/** When each key last fired. A key fired before its planned instant (a
- *  snooze moved it later) fires again. */
-function firedAt(): Record<string, number> {
-  try {
-    const v = JSON.parse(localStorage.getItem(firedKey()) ?? '{}') as Record<string, number>;
-    const cut = Date.now() - 2 * 86_400_000;
-    return Object.fromEntries(Object.entries(v).filter(([, t]) => t > cut));
-  } catch {
-    return {};
-  }
-}
-function markFired(key: string) {
-  try {
-    const v = JSON.parse(localStorage.getItem(firedKey()) ?? '{}') as Record<string, number>;
-    const cut = Date.now() - 2 * 86_400_000;
-    const kept = Object.fromEntries(Object.entries(v).filter(([, t]) => t > cut));
-    localStorage.setItem(firedKey(), JSON.stringify({ ...kept, [key]: Date.now() }));
-  } catch {
-    // Storage refused: this page remembers it below.
-  }
 }
 
 // ── The OS side ───────────────────────────────────────────────────────
@@ -234,87 +206,12 @@ export function ReminderPermissionHint() {
  *  snooze action carries the id in its own id and this map turns it back
  *  into the alert. `plain` says the text sent carried no title. Ids, times
  *  and that one flag: never a title. */
-type Scheduled = { nid: number; key: string; itemId: string; occurrence: string; at: number; plain?: boolean };
-function readScheduled(): Scheduled[] {
-  try {
-    const v = JSON.parse(localStorage.getItem(SCHEDULED_KEY) ?? '[]') as unknown;
-    return Array.isArray(v) ? v.filter((s): s is Scheduled => typeof s === 'object' && s !== null && typeof (s as Scheduled).nid === 'number') : [];
-  } catch {
-    return [];
-  }
-}
 const SNOOZE_ACTION = 'snooze-';
 /** How long a rung alert stays in the map so tapping a notification still
  *  resolves its item even hours later (e.g. evening reminder tapped next morning, #949). */
 const RANG_KEPT_MS = 24 * 60 * 60_000;
 /** Legacy no-id fallback window when a plugin build omits `notification.id`. */
 const FALLBACK_RANG_MS = 6 * 60 * 60_000;
-
-/** Every id this device handed the OS, with its instant, until it is
- *  cancelled. The map lets an alert go twenty-four hours after its minute, and
- *  Android may still hold it then; the teardown cancels from this list too,
- *  so alarms from older Android builds or sends still in flight are cancelled
- *  even if the plugin's own store does not list them. Ids and times only. */
-const HANDED_KEY = 'privacynotes.reminderHanded';
-/** No OS still holds an alarm this long past its minute. */
-const HANDED_KEPT_MS = 7 * 86_400_000;
-function readHanded(): Record<string, number> {
-  try {
-    const v = JSON.parse(localStorage.getItem(HANDED_KEY) ?? '{}') as Record<string, unknown>;
-    return Object.fromEntries(Object.entries(v).filter((e): e is [string, number] => typeof e[1] === 'number'));
-  } catch {
-    return {};
-  }
-}
-function writeHanded(v: Record<string, number>) {
-  try {
-    localStorage.setItem(HANDED_KEY, JSON.stringify(v));
-  } catch {
-    // Storage refused: the map still names the alerts of the last six hours.
-  }
-}
-function noteHanded(alerts: readonly { nid: number; at: number }[]) {
-  const cut = Date.now() - HANDED_KEPT_MS;
-  const v = Object.fromEntries(Object.entries(readHanded()).filter(([, t]) => t > cut));
-  for (const a of alerts) v[a.nid] = a.at;
-  writeHanded(v);
-}
-function forgetHanded(nids: readonly number[]) {
-  const v = readHanded();
-  if (!nids.some((nid) => nid in v)) return;
-  for (const nid of nids) delete v[nid];
-  writeHanded(v);
-}
-
-/** The ids a teardown is cancelling and has not seen cancelled yet. A wipe
- *  keeps this one key, and a reload can come before the OS answered a send
- *  that was on its way, so the next start cancels these
- *  (cancelLeftoverReminders), and a plan does before it sends anything. Ids
- *  only, never a title or a time, and gone as soon as the teardown's last
- *  cancel went out. */
-export const REMINDER_TO_CANCEL_KEY = 'privacynotes.reminderToCancel';
-function readToCancel(): number[] {
-  try {
-    const v = JSON.parse(localStorage.getItem(REMINDER_TO_CANCEL_KEY) ?? '[]') as unknown;
-    return Array.isArray(v) ? v.filter((n): n is number => typeof n === 'number') : [];
-  } catch {
-    return [];
-  }
-}
-function writeToCancel(nids: readonly number[]) {
-  try {
-    if (nids.length) localStorage.setItem(REMINDER_TO_CANCEL_KEY, JSON.stringify([...new Set(nids)]));
-    else localStorage.removeItem(REMINDER_TO_CANCEL_KEY);
-  } catch {
-    // Storage refused: the teardown's own cancels still run in this page.
-  }
-}
-/** Takes off the list only the ids the caller just cancelled: a teardown can
- *  add its own while another step's cancel is out. */
-function forgetToCancel(nids: readonly number[]) {
-  const done = new Set(nids);
-  writeToCancel(readToCancel().filter((nid) => !done.has(nid)));
-}
 
 /** Cancels what a teardown of an earlier page left unconfirmed, in the queue
  *  of runs, so it never lands between a plan's cancel and its send. The start
@@ -427,7 +324,7 @@ function scheduleOnDevice(
       forgetHanded(cancel);
     }
     if (stale()) return;
-    for (const s of relabel) snooze(s.key, now);
+    for (const s of relabel) snooze(s.key, now, s.at, s.occurrence);
     snoozed = relabel.length > 0;
     const dropped = new Set(cancel);
     const rang = overdue.filter((s) => !dropped.has(s.nid));
@@ -627,43 +524,36 @@ async function showNow(title: string, body: string, onClick: () => void) {
   };
 }
 
+function isTaskAlert(id: string) {
+  return id.startsWith(TASK_REMINDER_PREFIX) || id.startsWith(standalonePrefix);
+}
+
 /** Ring one alert: mark it rung (for every tab), light the Calendar row's
  *  bell, and on a desktop or in a browser show the system notification. */
-function ringAlert(a: Pick<PlannedAlert, 'key' | 'itemId'> & { title: string; body: string }, onClick: () => void) {
+function ringAlert(a: LockedAlert, onClick: () => void) {
   markFired(a.key);
-  // The bell is the Calendar row's; the check-in, backups, medications and
-  // per-checkbox task reminders have no Calendar row entry.
   if (
-    a.itemId !== CHECK_IN_REMINDER_ID
+    !a.genericOnly && a.itemId !== CHECK_IN_REMINDER_ID
     && a.itemId !== BACKUP_REMINDER_ID
     && !a.itemId.startsWith(MEDICATION_REMINDER_PREFIX)
-    && !a.itemId.startsWith(TASK_REMINDER_PREFIX)
-  ) markUnseen(a.itemId);
+  ) {
+    const occurrence = a.occurrence ?? (a.key.includes('|on@') ? undefined : a.key.split('|')[1]);
+    markUnseen(a.itemId, occurrence, isTaskAlert(a.itemId) ? a : undefined);
+  }
   if (!NATIVE_MOBILE) void showNow(a.title, a.body, onClick);
 }
 
 // ── While the app is locked ───────────────────────────────────────────
 
-/**
- * The lock screen replaces the notes view, and the timer below goes with it,
- * so a locked desktop or browser tab rang nothing (GitHub #667). The notes
- * view leaves its plan here, in the form a lock screen may show: "Reminder"
- * and the time, never a title. App.tsx rings from it while the lock is up;
- * unlocking mounts the view again, which plans afresh. A change made while
- * locked (a snooze, a new day) waits for the unlock, as on a phone.
- *
- * A lock that reloads the page (lockReload.ts) hands the plan to the next page
- * of this tab in sessionStorage (`keepLockedPlan`): the key, the time, the
- * item id and the locked text, which holds no title. The view's next plan
- * removes it. A cold start in a new tab has neither and rings nothing until
- * the first unlock.
- */
-type LockedAlert = Pick<PlannedAlert, 'key' | 'at' | 'itemId'> & { title: string; body: string };
+// The view's timer ends on lock. The lock screen uses the last plan until
+// unlock, across a reload via this tab's sessionStorage.
 let lockedPlan: readonly LockedAlert[] = [];
 
 /** Write the plan for the page a lock's reload starts. */
 export function keepLockedPlan(): void {
-  const times = lockedPlan.map(({ key, at, itemId, title, body }) => ({ key, at, itemId, title, body }));
+  const times = lockedPlan.map(({ key, at, itemId, title, body }) => ({
+    key, at, itemId, title, body, ...(key.includes('|d') ? { checked: true } : {}),
+  }));
   try {
     // No plan, no key: the next page then loads nothing to ring.
     if (times.length === 0) sessionStorage.removeItem(LOCKED_REMINDERS_KEY);
@@ -671,97 +561,6 @@ export function keepLockedPlan(): void {
   } catch {
     /* the lock screen rings nothing until the unlock */
   }
-}
-
-/** The plan a lock's reload left in this tab, or none. */
-function keptLockedPlan(): LockedAlert[] {
-  try {
-    const raw = JSON.parse(sessionStorage.getItem(LOCKED_REMINDERS_KEY) ?? '[]') as unknown;
-    if (!Array.isArray(raw)) return [];
-    return raw.filter((a): a is LockedAlert =>
-      !!a && typeof a === 'object' && typeof a.key === 'string' && typeof a.at === 'number'
-      && typeof a.itemId === 'string' && typeof a.title === 'string' && typeof a.body === 'string');
-  } catch {
-    return [];
-  }
-}
-
-/** An undismissed in-app reminder toast kept across a lock/unlock in this
- *  tab's sessionStorage: key, item id and fire time only, never a title or
- *  folder. Rebuilt from the live decrypted items after unlock (GitHub #895). */
-type KeptShown = { key: string; itemId: string; at: number };
-const SHOWN_KEPT_MS = 86_400_000;
-
-function readKeptShown(): KeptShown | null {
-  try {
-    const raw = JSON.parse(sessionStorage.getItem(SHOWN_REMINDER_KEY) ?? 'null') as unknown;
-    if (!raw || typeof raw !== 'object') return null;
-    const r = raw as Record<string, unknown>;
-    if (typeof r.key !== 'string' || typeof r.itemId !== 'string' || typeof r.at !== 'number') return null;
-    return { key: r.key, itemId: r.itemId, at: r.at };
-  } catch {
-    return null;
-  }
-}
-
-function writeKeptShown(v: KeptShown | null): void {
-  try {
-    if (!v) sessionStorage.removeItem(SHOWN_REMINDER_KEY);
-    else sessionStorage.setItem(SHOWN_REMINDER_KEY, JSON.stringify({ key: v.key, itemId: v.itemId, at: v.at }));
-  } catch {
-    /* sessionStorage refused: the toast still lives for this mount */
-  }
-}
-
-/** Format one alert's display and locked texts from a live item. */
-function formatReminder(
-  item: ReminderItem,
-  startsAt: number,
-  opts: { titles: boolean; titleKinds: ReminderTitleKinds; t: TFunction },
-): { plain: boolean; title: string; body: string; locked: { title: string; body: string } } {
-  // The check-in reminder carries the question and nothing else: no
-  // title, no value, so the titles switch changes nothing.
-  if (item.id === CHECK_IN_REMINDER_ID) {
-    const text = { title: opts.t('checkIn.prompt'), body: '' };
-    return { plain: true, ...text, locked: text };
-  }
-  if (item.id === BACKUP_REMINDER_ID) {
-    const text = { title: opts.t('importExport:auto.toastDue'), body: '' };
-    return { plain: true, ...text, locked: text };
-  }
-  // A medication reminder says what it is and when by default; showing the
-  // medication name requires opting in via Settings > Calendar and stays hidden
-  // for PIN-gated items and on the desktop/browser lock screen.
-  if (item.id.startsWith(MEDICATION_REMINDER_PREFIX)) {
-    const time = formatInstant(new Date(startsAt), 'time');
-    const generic = { title: opts.t('alerts.medication'), body: time };
-    const plain = !opts.titles || !opts.titleKinds.medications || item.gated || !item.title;
-    if (plain) return { plain: true, ...generic, locked: generic };
-    return { plain: false, title: item.title, body: time, locked: generic };
-  }
-  if (item.vaultExpiry) {
-    const day = toLocalIso(new Date(startsAt));
-    const when = day === toLocalIso(new Date())
-      ? opts.t('vaultItem.expiresToday')
-      : opts.t('alerts.expiresOn', { date: formatDay(day, 'date') });
-    return vaultExpiryReminderText(item, when, {
-      titles: opts.titles && opts.titleKinds.vault,
-      genericTitle: opts.t('alerts.vaultExpiry'),
-      untitled: opts.t('common:state.untitled'),
-    });
-  }
-  const start = new Date(startsAt);
-  const today = toLocalIso(start) === toLocalIso(new Date());
-  const when = item.schedule.time ? formatInstant(start, today ? 'time' : 'row') : formatInstant(start, today ? 'weekday' : 'date');
-  const kindAllowed = item.id.startsWith(TASK_REMINDER_PREFIX) || item.taskList
-    ? opts.titleKinds.tasks
-    : item.birthday
-      ? opts.titleKinds.birthdays
-      : opts.titleKinds.notes;
-  const plain = !opts.titles || !kindAllowed || item.gated;
-  const words = { reminder: opts.t('alerts.reminder'), untitled: opts.t('common:state.untitled') };
-  const text = reminderText(item, when, { ...words, titles: !plain });
-  return { plain, ...text, locked: plain ? text : reminderText(item, when, { ...words, titles: false }) };
 }
 
 /** Ring the last plan while the app is locked. Returns the teardown. A phone
@@ -778,7 +577,7 @@ export function ringWhileLocked(): () => void {
     id = window.setTimeout(() => {
       if (wait <= MAX_TIMER_MS) {
         ringAlert(next, () => window.focus());
-        writeKeptShown({ key: next.key, itemId: next.itemId, at: next.at });
+        if (!next.genericOnly) writeKeptShown({ key: next.key, itemId: next.itemId, at: next.at });
       }
       arm();
     }, Math.min(wait, MAX_TIMER_MS));
@@ -794,10 +593,10 @@ const NO_VIEWS: readonly View[] = [];
 const DEFAULT_TITLE_KINDS: ReminderTitleKinds = defaultReminderTitleKinds();
 
 export function useReminders({
-  notes, protectedViews = NO_VIEWS, loaded, titleOf, folderName, alertsUnlocked, titles, titleKinds = DEFAULT_TITLE_KINDS, birthday, vaultExpiry = null, checkIn, medications = NO_ITEMS, backup = null, onOpen,
+  notes, protectedViews = NO_VIEWS, loaded, titleOf, folderName, alertsUnlocked, titles, titleKinds = DEFAULT_TITLE_KINDS, birthday, vaultExpiry = null, checkIn, medications = NO_ITEMS, backup = null, neutralTrackerReminders = false, suppressPrivatePreview = false, onOpen,
 }: {
   notes: readonly LocalNote[];
-  /** Protected sections: an item in one rings as "Reminder" with no title,
+  /** A protected Vault item has no expiry alert. Other protected items ring as "Reminder" without a title,
    *  as a protected note does. */
   protectedViews?: readonly View[];
   /** The first read of this device's items has landed. Before it the list is
@@ -827,8 +626,14 @@ export function useReminders({
   /** The overdue-backup notification of this device (autoBackup/reminder.ts).
    *  Free, like the check-in; it names nothing. Opened under BACKUP_REMINDER_ID. */
   backup?: ReminderItem | null;
+  /** Use neutral wording on check-in and medication reminders when trackers
+   *  are restricted in any private space. */
+  neutralTrackerReminders?: boolean;
+  /** Suppress in-app private reminder previews and force neutral wording while
+   *  a Shared Space is open. */
+  suppressPrivatePreview?: boolean;
   onOpen: (id: string, occurrence: string) => void;
-}): { toast: ReactNode } {
+}): { toast: ReactNode; openUnseen?: () => void; unseenDialog: ReactNode } {
   const { t } = useTranslation('shell');
   const [tick, setTick] = useState(0);
   const [shown, setShown] = useState<(PlannedAlert & { title: string; body: string }) | null>(null);
@@ -837,7 +642,7 @@ export function useReminders({
   onOpenRef.current = onOpen;
   const loadedRef = useRef(loaded);
   loadedRef.current = loaded;
-  const pendingTapRef = useRef<{ itemId: string; occurrence: string } | null>(null);
+  const pendingTapRef = useRef<{ alert: Scheduled; snooze: boolean } | null>(null);
   const permission = useReminderPermission();
   useEffect(() => { if (permission === 'granted') setTick((n) => n + 1); }, [permission]);
 
@@ -850,7 +655,7 @@ export function useReminders({
     out.push(...medications);
     out.push(...taskReminderItems(notes, { protectedViews, titleOf }));
     for (const n of notes) {
-      if (n.deleted !== 0 || n.trashed !== 0 || n.archived === 1) continue;
+      if (n.deleted !== 0 || n.trashed !== 0 || n.archived === 1 || n.type === 'taskItem' || n.type === 'taskGroup') continue;
       let s: Schedule | null = null;
       let born: { month: number; day: number } | undefined;
       if (n.type === 'contact') {
@@ -862,16 +667,16 @@ export function useReminders({
         born = b;
         s = { day: toLocalIso(new Date()), alerts: [birthday] };
       } else if (isVaultItemType(n.type)) {
+        if (n.pinProtected === 1 || inSection(n, protectedViews)) continue;
         const expiryDay = vaultExpiryDay(n);
         if (!expiryDay) continue;
         const alerts = effectiveVaultAlerts(n, vaultExpiry);
         if (!alerts.length) continue;
-        const gated = n.pinProtected === 1 || inSection(n, protectedViews);
         out.push({
           id: n.id,
           schedule: { day: expiryDay, alerts },
-          title: gated ? '' : (titleOf(n) || n.title),
-          gated,
+          title: titleOf(n) || n.title,
+          gated: false,
           vaultExpiry: true,
         });
         continue;
@@ -888,27 +693,54 @@ export function useReminders({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [notes, protectedViews, alertsUnlocked, birthday?.days, birthday?.at, vaultExpiry?.days, vaultExpiry?.at, checkIn?.time, checkIn?.done, backup?.schedule.day, backup?.schedule.time, medications, tick]);
 
+  const byId = useMemo(() => new Map(items.map(i => [i.id, i])), [items]);
+
+  const unseen = useUnseenItems(loaded ? byId : null);
+  const [showUnseen, setShowUnseen] = useState(false);
+  useEffect(() => { if (!unseen.length) setShowUnseen(false); }, [unseen]);
+
+  // The platform can deliver an already queued action after unregister.
+  // A notification click may also outlive the signed-in view on the web.
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
+  const currentAlert = useRef<(s: Pick<Scheduled, 'itemId' | 'key' | 'at'>) => boolean>(() => false);
+  currentAlert.current = s => {
+    if (!mounted.current) return false;
+    if (!isTaskAlert(s.itemId)) return true;
+    const item = byId.get(s.itemId);
+    return !!item && planAlerts([item], s.at, readSnoozes()).some(a => a.key === s.key && a.at === s.at);
+  };
+
+  const formatOpts = useMemo(
+    () => ({
+      titles,
+      titleKinds,
+      t,
+      neutralTrackerReminders,
+      neutralPrivateReminders: suppressPrivatePreview,
+    }),
+    [titles, titleKinds, t, neutralTrackerReminders, suppressPrivatePreview],
+  );
+
   const plan = useMemo(() => {
     const raw = planAlerts(items, Date.now(), readSnoozes());
-    const byId = new Map(items.map((i) => [i.id, i]));
     return raw.map((a) => {
       const item = byId.get(a.itemId)!;
-      return { ...a, ...formatReminder(item, a.startsAt, { titles, titleKinds, t }) };
+      return { ...a, ...formatReminder(item, a.startsAt, formatOpts) };
     });
-  }, [items, titles, titleKinds, t, tick]);
+  }, [items, byId, formatOpts, tick]);
 
-  // An item that can no longer ring (deleted, trashed, archived, its alert
-  // removed, here or by sync) gives up the Calendar row's bell (GitHub #722).
-  // Its toast goes too: it has nothing to open. Not before the first read:
-  // the empty list then would clear every bell.
-  // Also restores an undismissed toast kept across a lock/unlock (or fired
-  // while locked) from its id/key in sessionStorage once items load (#895).
+  // Only a loaded plan can tell whether a toast still has something to
+  // open, including one restored after a lock from sessionStorage (#895).
   useEffect(() => {
     if (!loaded) return;
-    const ids = new Set(items.map((i) => i.id));
-    keepUnseen(ids);
+    if (alertsUnlocked) pruneSnoozes(items);
     if (shown) {
-      if (!ids.has(shown.itemId)) {
+      const item = byId.get(shown.itemId);
+      if (!item || item.schedule.repeat?.skip?.includes(shown.occurrence) || !currentAlert.current(shown)) {
         writeKeptShown(null);
         setShown(null);
       }
@@ -916,11 +748,11 @@ export function useReminders({
     }
     const kept = readKeptShown();
     if (!kept) return;
-    if (Date.now() - kept.at > SHOWN_KEPT_MS) {
+    if (Date.now() - kept.at > SHOWN_KEPT_MS || !currentAlert.current(kept)) {
       writeKeptShown(null);
       return;
     }
-    const item = items.find((i) => i.id === kept.itemId);
+    const item = byId.get(kept.itemId);
     if (!item) {
       writeKeptShown(null);
       return;
@@ -936,7 +768,7 @@ export function useReminders({
       return;
     }
     const startsAt = occurrence ? localMoment(occurrence, item.schedule.time ?? '00:00').getTime() : kept.at;
-    const text = formatReminder(item, startsAt, { titles, titleKinds, t });
+    const text = formatReminder(item, startsAt, formatOpts);
     setShown({
       key: kept.key,
       nid: notificationId(kept.key),
@@ -947,7 +779,7 @@ export function useReminders({
       title: text.title,
       body: text.body,
     });
-  }, [items, loaded, shown, titles, titleKinds, t]);
+  }, [items, byId, alertsUnlocked, loaded, shown, formatOpts]);
 
   // The plan the lock screen rings from (ringWhileLocked). The view plans
   // afresh, so a plan a lock's reload kept for this tab is spent.
@@ -969,7 +801,6 @@ export function useReminders({
     setAlertsWaiting(plan.some((a) => a.at > now));
     // Whether an alert whose minute passed is one its item still wants, at
     // that instant: the plan from that moment holds it.
-    const byId = new Map(items.map((i) => [i.id, i]));
     const stillDue = (s: Scheduled) => {
       const item = byId.get(s.itemId);
       return item !== undefined && planAlerts([item], s.at, readSnoozes()).some((a) => a.key === s.key && a.at === s.at);
@@ -978,12 +809,12 @@ export function useReminders({
       const item = byId.get(s.itemId);
       if (!item) return false;
       const startsAt = localMoment(s.occurrence, item.schedule.time ?? '00:00').getTime();
-      return formatReminder(item, startsAt, { titles, titleKinds, t }).plain;
+      return formatReminder(item, startsAt, formatOpts).plain;
     };
     void scheduleOnDevice(plan, t('alerts.snooze'), t('alerts.label'), stillDue, shouldRedact)
       .then((snoozed) => { if (snoozed) setTick((n) => n + 1); })
       .catch((err: unknown) => console.warn('[reminders] schedule failed', err));
-  }, [plan, items, loaded, titles, titleKinds, t]);
+  }, [plan, byId, loaded, formatOpts, t]);
 
   // A local time names an instant only in a zone. When the zone changes while
   // the app runs (a flight, the clock settings), the plan is made again, so an
@@ -1018,7 +849,13 @@ export function useReminders({
     if (!loaded || !pendingTapRef.current) return;
     const pending = pendingTapRef.current;
     pendingTapRef.current = null;
-    onOpenRef.current(pending.itemId, pending.occurrence);
+    const { alert } = pending;
+    if (!currentAlert.current(alert)) return;
+    if (!pending.snooze) onOpenRef.current(alert.itemId, alert.occurrence);
+    else {
+      snooze(alert.key, Date.now(), alert.at, alert.occurrence);
+      setTick(n => n + 1);
+    }
   }, [loaded]);
 
   // A phone's notification: a tap opens the item, Snooze puts it ten minutes out.
@@ -1029,21 +866,22 @@ export function useReminders({
     void (async () => {
       const p = await plugin();
       const listener = await p.onAction((payload) => {
+        if (gone) return;
         const raw = payload as unknown as { actionId?: string; notification?: { id?: number } | null };
         const actionId = raw.actionId ?? '';
         if (actionId === 'dismiss') return;
         const alert = alertOfAction(actionId, raw.notification?.id);
         if (!alert) return;
-        if (actionId.startsWith(SNOOZE_ACTION)) {
-          snooze(alert.key);
-          setTick((n) => n + 1);
+        const delay = actionId.startsWith(SNOOZE_ACTION);
+        if (!loadedRef.current && (!delay || isTaskAlert(alert.itemId))) {
+          pendingTapRef.current = { alert, snooze: delay };
           return;
         }
-        if (loadedRef.current) {
-          onOpenRef.current(alert.itemId, alert.occurrence);
-        } else {
-          pendingTapRef.current = { itemId: alert.itemId, occurrence: alert.occurrence };
-        }
+        if (!currentAlert.current(alert)) return;
+        if (delay) {
+          snooze(alert.key, Date.now(), alert.at, alert.occurrence);
+          setTick((n) => n + 1);
+        } else onOpenRef.current(alert.itemId, alert.occurrence);
       });
       if (gone) listener.unregister();
       else off = listener;
@@ -1066,7 +904,7 @@ export function useReminders({
       // Waited past its cap, or the zone changed since the plan was made.
       if (wait > MAX_TIMER_MS || zoneNow() !== planZone) { setTick((n) => n + 1); return; }
       firedHere.current.set(next.key, Date.now());
-      ringAlert(next, () => onOpenRef.current(next.itemId, next.occurrence));
+      ringAlert(next, () => { if (currentAlert.current(next)) onOpenRef.current(next.itemId, next.occurrence); });
       writeKeptShown({ key: next.key, itemId: next.itemId, at: next.at });
       setShown(next);
       setTick((n) => n + 1);
@@ -1074,17 +912,56 @@ export function useReminders({
     return () => window.clearTimeout(id);
   }, [plan, planZone]);
 
-  const toast = shown ? (
+  // Keep any currently shown toast's wording aligned when visibility changes
+  // (e.g. switching spaces mid-toast).
+  const shownText = useMemo(() => {
+    if (!shown) return null;
+    const item = byId.get(shown.itemId);
+    if (!item) return { title: shown.title, body: shown.body };
+    const formatted = formatReminder(item, shown.startsAt, formatOpts);
+    return { title: formatted.title, body: formatted.body };
+  }, [shown, byId, formatOpts]);
+
+  const toast = shown && !suppressPrivatePreview ? (
     <UpdateToast
-      title={shown.title}
-      meta={shown.body}
+      title={shownText?.title ?? shown.title}
+      meta={shownText?.body ?? shown.body}
       icon={<BellSimple className="w-4 h-4 text-accent" aria-hidden="true" />}
       actionLabel={t('shell:contacts.open')}
-      onAction={() => { const s = shown; writeKeptShown(null); setShown(null); onOpenRef.current(s.itemId, s.occurrence); }}
-      secondary={{ label: t('alerts.snooze'), onAction: () => { snooze(shown.key); writeKeptShown(null); setShown(null); setTick((n) => n + 1); } }}
+      onAction={() => { const s = shown; writeKeptShown(null); setShown(null); if (currentAlert.current(s)) onOpenRef.current(s.itemId, s.occurrence); }}
+      secondary={{ label: t('alerts.snooze'), onAction: () => { if (!currentAlert.current(shown)) return; snooze(shown.key, Date.now(), shown.at, shown.occurrence); writeKeptShown(null); setShown(null); setTick((n) => n + 1); } }}
       onDismiss={() => { writeKeptShown(null); setShown(null); }}
     />
   ) : null;
 
-  return { toast };
+  const unseenDialog = !suppressPrivatePreview && showUnseen && loaded && unseen.length > 0 && (
+    <PickerModal
+      title={t('alerts.unseen')}
+      subtitle={t('alerts.todayOnDevice')}
+      bodyClassName="min-h-0 flex-1 space-y-2 overflow-y-auto px-4 py-3 sm:px-6"
+      icon={<BellSimple aria-hidden="true" />}
+      onClose={() => setShowUnseen(false)}
+      footer={<Button variant="primary" icon={<Check aria-hidden="true" />} onClick={markAllSeen}>{t('alerts.markAllSeen')}</Button>}
+    >
+      {unseen.map(({ id, occurrence }) => {
+        const item = byId.get(id);
+        if (!item) return null;
+        const day = occurrence ?? item.schedule.day;
+        const start = localMoment(day, item.schedule.time ?? '00:00');
+        const { title, body } = formatReminder(item, start.getTime(), formatOpts);
+        return (
+          <Button key={id + day} action="open" className="w-full !justify-start text-start" onClick={() => {
+            setShowUnseen(false);
+            onOpen(id, day);
+          }}>
+            <span className="min-w-0">
+              <span dir="auto" className="block truncate">{title}</span>
+              {body && <span dir="auto" className="block truncate text-small text-pn-muted">{body}</span>}
+            </span>
+          </Button>
+        );
+      })}
+    </PickerModal>
+  );
+  return { toast, openUnseen: !suppressPrivatePreview && loaded && unseen.length ? () => setShowUnseen(true) : undefined, unseenDialog };
 }

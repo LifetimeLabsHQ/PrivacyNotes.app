@@ -4,16 +4,25 @@
  * undoes itself if one fell between; else the phrase on disk signs in unprompted.
  */
 import { credentialKey, isDemoMode } from './demo';
+import { markLeftoverWiped, readWiped } from './localDataLock';
+import { endDiagnostics, startDiagnostics } from './syncDiagnostics';
 import { dropOAuthPending } from './oauthPending';
 
 /** What a piece of work holds from its start: the sign-outs this tab had
  *  seen, and the last sign-out announced by any tab. */
-export type SignInStamp = { readonly count: number; readonly announced: string | null };
+export type SignInStamp = {
+  readonly count: number;
+  readonly announced: string | null;
+  /** A phrase handover may only reopen its own account, never switch vaults. */
+  readonly expectedOwner?: string;
+  /** A confirmed adoption follows only its own write of the owner marker. */
+  readonly ownerWritten?: (account: string) => void;
+  readonly stillCurrent?: () => boolean;
+  readonly bootSignal?: AbortSignal;
+};
 
-// This module imports only demo.ts and oauthPending.ts, which import nothing, so
-// every writer can read it without a cycle.
 let signOutsBegun = 0;
-let live: { phrase: string; stamp: SignInStamp } | null = null;
+let live: { phrase: string; stamp: SignInStamp; wiped: string | null; account?: string } | null = null;
 let finishSettled: Promise<void> = Promise.resolve();
 
 /** Records the in-flight database promise of `finishInterruptedSignOut`. */
@@ -101,7 +110,12 @@ export function signInStamp(): SignInStamp {
 
 /** True when a sign-out began after `stamp` was taken, here or in another tab. */
 export function signedOutSince(stamp: SignInStamp): boolean {
-  return stamp.count !== signOutsBegun || lastAnnounced() !== stamp.announced;
+  if (stamp.bootSignal?.aborted || stamp.count !== signOutsBegun) return true;
+  const notice = lastAnnounced();
+  // Closing the same wipe must not cancel a sign-in waiting for boot cleanup (signOutFinish.test.ts).
+  const closing = stamp.announced?.endsWith('.wipe') && notice && !notice.endsWith('.wipe')
+    && noticeToken(notice) === noticeToken(stamp.announced);
+  return (notice !== stamp.announced && !closing) || stamp.stillCurrent?.() === false;
 }
 
 /** Ends the live sign-in in this tab: the first step of a sign-out, and of
@@ -109,6 +123,21 @@ export function signedOutSince(stamp: SignInStamp): boolean {
 export function endLiveSignIn(): void {
   signOutsBegun += 1;
   live = null;
+  notifySignInEnded();
+}
+
+// A switch keeps the arriving sign-in stamp. Other tabs must stop copying
+// before the first shared row disappears (extensionCopyTabs.test.ts).
+export function cancelAccountLookups(): void {
+  markLeftoverWiped();
+  notifySignInEnded();
+}
+
+export function notifySignInEnded(): void {
+  endDiagnostics();
+  if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+    window.dispatchEvent(new Event('pn-sign-in-ended'));
+  }
 }
 
 /** Tells every other tab of this browser that this one signed out; only a tab
@@ -166,13 +195,14 @@ export function watchSignOutsElsewhere(onNotice: () => void): () => void {
 /** Makes `phrase` the live sign-in, unless a sign-out began after `since`.
  *  An authentication calls this as its state goes live, with the stamp of
  *  its own start, and stops when it answers false. */
-export function adoptLiveSignIn(phrase: string, since: SignInStamp): boolean {
+export function adoptLiveSignIn(phrase: string, since: SignInStamp, account?: string): boolean {
   if (signedOutSince(since)) return false;
-  live = { phrase, stamp: signInStamp() };
+  live = { phrase, stamp: signInStamp(), wiped: readWiped(), account };
   // A sign-in that went live owns the storage now: an earlier sign-out that
   // did not end is not finished over it (signOutFinish.ts). A provider
   // sign-in this install started and left is over too (oauthPending.ts).
   dropSignOutMark();
+  startDiagnostics(account, diagnosticsCurrent);
   dropOAuthPending();
   return true;
 }
@@ -283,6 +313,31 @@ export function hasShareInboxClearPending(): boolean {
 /** Whether a sign-in is live in this tab and no sign-out began since. */
 export function hasLiveSignIn(): boolean {
   return live !== null && !signedOutSince(live.stamp);
+}
+
+// A boot rewrap can adopt a phrase before the account check. Only the
+// authenticated paths pass their verified account (healthSyncBoot.test.ts).
+export function liveAccount(): string | null {
+  return hasLiveSignIn() ? live?.account ?? null : null;
+}
+
+function diagnosticsCurrent(): boolean {
+  return hasLiveSignIn() && liveDataIntact();
+}
+
+// A parked sign-in is live before its pending switch can run. Only the
+// arriving vault accepts the wipe on successful retry (authHandlers.test.ts).
+export function acceptSwitchWipe(account: string): void {
+  if (live && live.account === account && !signedOutSince(live.stamp)) {
+    live.wiped = readWiped();
+    startDiagnostics(account, diagnosticsCurrent);
+  }
+}
+
+// A switch does not announce a sign-out. The old owner marker stays until
+// the wipe finishes, so compare the live vault's start too (extensionCopyTabs.test.ts).
+export function liveDataIntact(): boolean {
+  return live !== null && live.wiped === readWiped() && signOutMarkLeft() === null;
 }
 
 /** Whether `phrase` belongs to the sign-in that is live right now. */

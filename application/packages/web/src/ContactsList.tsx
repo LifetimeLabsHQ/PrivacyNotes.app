@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { MAC_DRAG_PROPS } from './macTitlebar';
 import { useTranslation } from 'react-i18next';
 import { Button, EmptyState } from './ui';
-import { ItemList, useContextTarget, useItemList, type PillarListProps } from './itemList';
+import { ItemList, suppressShiftTextSelection, useContextTarget, useItemList, type PillarListProps } from './itemList';
 import type { LocalNote } from './db';
 import { itemDragSelection } from './NoteRow';
 import { WindowedNoteRow as NoteRow, WindowedNoteCard as NoteCard } from './WindowedNoteItem';
@@ -246,7 +246,7 @@ export function ContactsList({
         />
       )}
 
-      <ItemList list={list} grid={viewMode === 'grid'} pullToSync>
+      <ItemList list={list} grid={viewMode === 'grid'} pullToSync onMouseDown={suppressShiftTextSelection}>
         {empty && !filteredAway ? (
           <li className={viewMode === 'grid' ? 'col-span-full' : ''}>
             <EmptyState
@@ -284,62 +284,34 @@ export function ContactsList({
               </li>
             )}
             {(() => {
+              const Item = viewMode === 'grid' ? NoteCard : NoteRow;
               const renderContact = (n: LocalNote) => (
-              viewMode === 'grid' ? (
-              <NoteCard
-                windowed={contacts.length > 100}
-                key={n.id}
-                note={n}
-                isOpen={selectedId === n.id && !selectionMode}
-                listPrefs={listPrefs}
-                isNoteLocked={isNoteLocked(n)}
-                onClick={(e) => onRowClick(e, n.id)}
-                onContextMenu={(e) => { setContextTargetId(n.id); onRowContextMenu(n, e); }}
-                isContextTarget={contextTargetId === n.id}
-                onTouchStart={() => onLongPressStart(n.id)}
-                onTouchEnd={onLongPressEnd}
-                onTouchMove={onLongPressEnd}
-                onTouchCancel={onLongPressEnd}
-                selectionMode={selectionMode}
-                itemDrag
-                dragSelection={dragSelection}
-                isMultiSelected={selectedIds.has(n.id)}
-                onToggleSelect={(e) => {
-                  if (e.shiftKey) onRangeSelect(n.id);
-                  else onToggleSelected(n.id);
-                }}
-                showTypeIcons
-                underPinned={grouping.pinnedGroup}
-                sortAwareDate
-              />
-              ) : (
-              <NoteRow
-                windowed={contacts.length > 100}
-                key={n.id}
-                note={n}
-                isOpen={selectedId === n.id && !selectionMode}
-                listPrefs={listPrefs}
-                isNoteLocked={isNoteLocked(n)}
-                onClick={(e) => onRowClick(e, n.id)}
-                onContextMenu={(e) => { setContextTargetId(n.id); onRowContextMenu(n, e); }}
-                isContextTarget={contextTargetId === n.id}
-                onTouchStart={() => onLongPressStart(n.id)}
-                onTouchEnd={onLongPressEnd}
-                onTouchMove={onLongPressEnd}
-                onTouchCancel={onLongPressEnd}
-                selectionMode={selectionMode}
-                itemDrag
-                dragSelection={dragSelection}
-                isMultiSelected={selectedIds.has(n.id)}
-                onToggleSelect={(e) => {
-                  if (e.shiftKey) onRangeSelect(n.id);
-                  else onToggleSelected(n.id);
-                }}
-                showTypeIcons
-                underPinned={grouping.pinnedGroup}
-                sortAwareDate
-              />
-              )
+                <Item
+                  windowed={contacts.length > 100}
+                  key={n.id}
+                  note={n}
+                  isOpen={selectedId === n.id && !selectionMode}
+                  listPrefs={listPrefs}
+                  isNoteLocked={isNoteLocked(n)}
+                  onClick={(e) => onRowClick(e, n.id)}
+                  onContextMenu={(e) => { setContextTargetId(n.id); onRowContextMenu(n, e); }}
+                  isContextTarget={contextTargetId === n.id}
+                  onTouchStart={() => onLongPressStart(n.id)}
+                  onTouchEnd={onLongPressEnd}
+                  onTouchMove={onLongPressEnd}
+                  onTouchCancel={onLongPressEnd}
+                  selectionMode={selectionMode}
+                  itemDrag
+                  dragSelection={dragSelection}
+                  isMultiSelected={selectedIds.has(n.id)}
+                  onToggleSelect={(e) => {
+                    if (e.shiftKey) onRangeSelect(n.id);
+                    else onToggleSelected(n.id);
+                  }}
+                  showTypeIcons
+                  underPinned={grouping.pinnedGroup}
+                  sortAwareDate
+                />
               );
               return grouping.entries
                 ? grouping.entries.slice(0, list.reveal.visible).map((e) =>

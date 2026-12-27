@@ -1,8 +1,7 @@
-import { useState, useRef, type Dispatch, type SetStateAction, type RefObject } from 'react';
+import { useEffect, useState, useRef, type Dispatch, type SetStateAction, type RefObject } from 'react';
 import { isDemoMode } from '../demo';
 import { isUnsyncedLocalVault } from '../localOnly';
-import { db } from '../db';
-import { countOnlyOnThisDevice, listNeverBackedUp, maySkipSignOutConfirm } from '../neverBackedUp';
+import { countLocalVaultItems, countOnlyOnThisDevice, listNeverBackedUp, maySkipSignOutConfirm } from '../neverBackedUp';
 import { uploadBeforeSignOut, liveSignOutUploadDeps } from '../signOutUpload';
 import { SessionExpiredModal } from './SessionExpiredModal';
 import { countUnsyncedNotes } from '../notesRepo';
@@ -30,6 +29,7 @@ export function useSignOutState() {
    *  finish, which asks before anything is wiped. */
   const [signOutUpload, setSignOutUpload] = useState<'uploading' | 'unsent' | null>(null);
   const signOutUploadAbort = useRef<AbortController | null>(null);
+  useEffect(() => () => { signOutUploadAbort.current?.abort(); }, []);
   const [signOutDontRemind, setSignOutDontRemind] = useState(false);
   /** Unsynced notes (dirty 1 or 2), and pictures or files the server does
    *  not hold, counted when the sign-out confirm opens - drive its warning. */
@@ -69,6 +69,7 @@ export function useSignOutActions(args: {
     auth, setUnsyncedCount, setUnsyncedFiles, setNeverBackedUpNotes, setSignOutDontRemind, setShowSignOutConfirm, signOutDontRemind,
     setSigningOut, signOut, sessionExpired, revalidationExpired, signOutUploadAbort, supabase, setSignOutUpload,
   } = args;
+  const deps = liveSignOutUploadDeps(supabase, auth);
   /** Intercept sign-out to show the phrase-reminder modal, unless the
       user opted out with "never remind me again" or their phrase is
       stored server-side (custodial), and nothing exists on this device
@@ -86,23 +87,7 @@ export function useSignOutActions(args: {
       // vaults count every live note and cached file on this device and
       // never skip the confirm.
       const localOnlySignOut = Boolean(auth.localOnly) || isUnsyncedLocalVault();
-      const atStake = localOnlySignOut
-        ? await (async () => {
-            const [notesCount, imgIds, attIds, gcIds] = await Promise.all([
-              db.notes.where('deleted').equals(0).count(),
-              db.imageCache.toCollection().primaryKeys(),
-              db.attachmentCache.toCollection().primaryKeys(),
-              db.blobGC.toCollection().primaryKeys(),
-            ]);
-            const gcSet = new Set(gcIds);
-            return {
-              notes: notesCount,
-              files:
-                imgIds.filter((id) => !gcSet.has(id)).length +
-                attIds.filter((id) => !gcSet.has(id)).length,
-            };
-          })()
-        : await countOnlyOnThisDevice();
+      const atStake = localOnlySignOut ? await countLocalVaultItems() : await countOnlyOnThisDevice();
       setUnsyncedCount(atStake.notes);
       setUnsyncedFiles(atStake.files);
       setNeverBackedUpNotes(localOnlySignOut ? [] : atStake.notes > 0 ? await listNeverBackedUp() : []);
@@ -147,6 +132,8 @@ export function useSignOutActions(args: {
     signOutUploadAbort.current?.abort();
     const ctrl = new AbortController();
     signOutUploadAbort.current = ctrl;
+    const current = () => !ctrl.signal.aborted && deps.stillCurrent?.() !== false;
+    if (!current()) return;
     // Adopt any sealed Phone autofill outbox items (new logins/passkeys saved
     // while offline) into Dexie BEFORE counting unsent notes so an offline
     // sign-out sees them as dirty rows instead of returning 'done' and wiping.
@@ -157,14 +144,14 @@ export function useSignOutActions(args: {
           m.drainPhoneFillOutbox({
             account: auth.pubkey,
             phrase: auth.phrase,
-            isCurrent: () => !ctrl.signal.aborted,
+            isCurrent: current,
           }),
         )
         .catch(() => {});
-      if (ctrl.signal.aborted) return;
+      if (!current()) return;
     }
-    const result = await uploadBeforeSignOut(liveSignOutUploadDeps(supabase, auth), ctrl.signal, () => setSignOutUpload('uploading'));
-    if (ctrl.signal.aborted) return;
+    const result = await uploadBeforeSignOut(deps, ctrl.signal, () => setSignOutUpload('uploading'));
+    if (!current()) return;
     signOutUploadAbort.current = null;
     if (result !== 'done') {
       setSignOutUpload('unsent');

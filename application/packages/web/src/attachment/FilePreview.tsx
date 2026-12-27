@@ -1,5 +1,6 @@
+import { useMediaRevision } from '../mediaWipe';
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useLayoutEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { isBlobDamaged } from '../blobDamaged';
 import { Archive, File as FileGlyph, FileText, Image, MusicNotes, VideoCamera } from '../icons';
@@ -17,27 +18,21 @@ export const BUTTON_CONTENT = '[&>*]:pointer-events-none';
 
 /** SVG icon for file type - replaces emoji for a cleaner look. */
 export function FileTypeIcon({ mime, text = false, size = 18 }: { mime: string; text?: boolean; size?: number }) {
-  // Audio
   if (mime.startsWith('audio/')) {
     return <MusicNotes size={size} />;
   }
-  // Video
   if (mime.startsWith('video/')) {
     return <VideoCamera size={size} />;
   }
-  // Image
   if (mime.startsWith('image/')) {
     return <Image size={size} />;
   }
-  // Archive
   if (mime === 'application/zip' || mime.includes('compressed') || mime.includes('archive')) {
     return <Archive size={size} />;
   }
-  // Plain text
   if (text || mime.startsWith('text/')) {
     return <FileText size={size} />;
   }
-  // Default: generic file
   return <FileGlyph size={size} />;
 }
 
@@ -88,26 +83,34 @@ const TextCover = lazy(() => import('../TextView').then((m) => ({ default: m.Tex
  * stored size, never scaled up, or a PDF's first page with its page count.
  * The whole area opens the viewer. Spans, not divs: it sits inside a button.
  */
-export function FilePreview({ uuid, pdf, mail, text, name, onOpen, onDamaged }: {
+export function FilePreview({ uuid, pdf, mail, text, richDoc = false, name, mime = '', onOpen, onDamaged }: {
   uuid: string;
   pdf: boolean;
   mail: boolean;
   text: boolean;
+  richDoc?: boolean;
   name: string;
+  mime?: string;
   onOpen: () => void;
   /** The picture's bytes do not open; the chip shows that state in place of this card. */
   onDamaged: () => void;
 }) {
   const { t } = useTranslation('media');
-  // A PDF, mail or plain-text file is read from its bytes; only a picture has a URL.
-  const fromBytes = pdf || mail || text;
+  // A PDF, mail, plain-text or rich-document file is read from its bytes; only a picture has a URL.
+  const revision = useMediaRevision();
+  const readableText = text || richDoc;
+  const fromBytes = pdf || mail || readableText;
   const [url, setUrl] = useState<string | null>(() => (fromBytes ? null : cachedAttachmentUrl(uuid)));
   const [missing, setMissing] = useState(false);
   // Fig 9's line for an account in its own storage; null keeps "Image not found".
   const [missLine, setMissLine] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (fromBytes || url) return;
+  useLayoutEffect(() => {
+    if (fromBytes) return;
+    const cached = cachedAttachmentUrl(uuid);
+    setUrl(cached);
+    setMissing(false);
+    if (cached) return;
     let alive = true;
     void readAttachmentUrl(uuid).then((loaded) => {
       if (!alive) return;
@@ -120,12 +123,12 @@ export function FilePreview({ uuid, pdf, mail, text, name, onOpen, onDamaged }: 
       if (!alive) return;
       if (isBlobDamaged(err)) onDamaged();
       else {
-        setMissLine(ownPictureMiss(true));
+        setMissLine(ownPictureMiss(true, err));
         setMissing(true);
       }
     });
     return () => { alive = false; };
-  }, [uuid, fromBytes, url, onDamaged]);
+  }, [uuid, fromBytes, onDamaged, revision]);
 
   return (
     <button
@@ -133,15 +136,15 @@ export function FilePreview({ uuid, pdf, mail, text, name, onOpen, onDamaged }: 
       onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); }}
       onClick={(e) => { e.stopPropagation(); onOpen(); }}
       aria-label={t('attachment.view')}
-      className={`block w-full bg-surface-1 ${mail || text ? 'cursor-pointer' : 'cursor-zoom-in'} outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent ${BUTTON_CONTENT}`}
+      className={`block w-full bg-surface-1 ${mail || readableText ? 'cursor-pointer' : 'cursor-zoom-in'} outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent ${BUTTON_CONTENT}`}
     >
       {mail ? (
         <Suspense fallback={<span className="block py-10" />}>
           <MailCover uuid={uuid} />
         </Suspense>
-      ) : text ? (
+      ) : readableText ? (
         <Suspense fallback={<span className="block py-10" />}>
-          <TextCover uuid={uuid} />
+          <TextCover uuid={uuid} rich={richDoc} filename={name} mime={mime} />
         </Suspense>
       ) : pdf ? (
         <Suspense fallback={<span className="block py-16" />}>

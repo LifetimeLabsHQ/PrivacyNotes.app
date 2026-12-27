@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, type RefObject } from 'react';
 import { dismissSoftKeyboard } from './softKeyboard';
-import { prefersReducedMotion, pxStr } from './usePhoneNoteTransition';
+import { findTouch, prefersReducedMotion, pxStr } from './usePhoneNoteTransition';
 
 const SWIPE_DOWN_LOCK_PX = 6;
 const SWIPE_DOWN_DOMINANCE = 1.3;
@@ -118,14 +118,6 @@ export function useSwipeDownDismiss({
       window.removeEventListener('touchmove', onTouchMove);
       window.removeEventListener('touchend', onTouchEnd);
       window.removeEventListener('touchcancel', onTouchCancel);
-    }
-
-    function findTouch(list: TouchList, id: number): Touch | undefined {
-      for (let i = 0; i < list.length; i++) {
-        const c = list[i];
-        if (c && c.identifier === id) return c;
-      }
-      return undefined;
     }
 
     function animateTo(fromY: number, toY: number, fromOp: number, toOp: number, durationMs: number, onFinish: () => void) {

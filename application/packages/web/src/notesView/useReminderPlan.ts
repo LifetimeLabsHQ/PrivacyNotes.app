@@ -3,7 +3,6 @@ import { useCheckInReminder, useCheckInSkipped, checkInOwnGate, checkInLogged, c
 import { useToday } from '../ListGroupHeader';
 import { useMemo, useCallback, useEffect, type RefObject } from 'react';
 import { useMedicationReminders, medicationReminderItems, MEDICATION_REMINDER_PREFIX } from '../medicationReminders';
-import type { MedicationLogEntry } from '../trackerTypes';
 import { shiftDay } from '../schedule';
 import { historyDaysOf } from '../medicationDoses';
 import { trackerHistoryOf } from '../trackerLastLogged';
@@ -14,10 +13,14 @@ import { noteLinkName, toLocalIso } from '../notesViewUtils';
 import { proUnlocked } from '../demo';
 import { isPhone as isPhoneApp } from '../autoBackup/destination';
 import { backupReminderItem, BACKUP_REMINDER_ID } from '../autoBackup/reminder';
-import { noteIdFromTaskReminderId } from '../taskReminders';
+import { checkboxForReminder, noteIdFromTaskReminderId } from '../taskReminders';
+import type { SourceTask } from '../tasks/extract';
+import { rememberNoteAnchor } from './listPlace';
 import { inSection, sectionOf } from '../sectionLock';
+import { requestLeaveVaultEdit } from '../editorMergeGuard';
 import { markSeen } from '../reminders';
 import { noteSpace } from '../spaces';
+import { switchToNoteSpace } from './useNoteNavigation';
 import type { CalendarCardExtras } from '../JournalCalendar';
 import { isItemDrag, liveItemIds, readItemDrag } from '../itemDrag';
 import type { LocalNote } from '../db';
@@ -48,20 +51,22 @@ export function useReminderPlan(args: {
   lastOpenRef: RefObject<string | null>;
   handleSelectView: (next: View) => Promise<void>;
   revealNote: (match: LocalNote, opts?: { openBookmark?: boolean; }) => void;
+  setPendingTask: (row: SourceTask) => void;
   t: TFunction<"notes", undefined>;
   calendar: ReturnType<typeof useCalendarPillar>;
   calendarActions: ReturnType<typeof useCalendarActions>;
+  inSharedSpace: boolean;
 }) {
   const {
     shell, settingsBag, spacesBag, noteLists, checkInBag, isNoteLocked, gatedIdsKey, localReadDone, auth, lastOpenRef,
-    handleSelectView, revealNote, t, calendar, calendarActions,
+    handleSelectView, revealNote, setPendingTask, t, calendar, calendarActions, inSharedSpace,
   } = args;
   const {
     setSettingsCategory, setSettingsRow, setShowSettings, setSettingsLanding, allNotes, loadError, setDrawerOpen, flashToast,
     selectedId,
   } = shell;
   const { userSettings, protectedViews, shutViews } = settingsBag;
-  const { filterSpace, spaceOfFolder, setActiveSpace, spaceName } = spacesBag;
+  const { filterSpace, spaceOfFolder, setActiveSpace, spaceName, liveSpaces, isTrackersOn, trackersVisible, trackersRestricted } = spacesBag;
   const { listedNotes, allLiveNotes, liveNotes } = noteLists;
   const { checkInStore, openCheckInHome } = checkInBag;
   // The alert a new alert list starts with (Settings › Date & Time › Calendar).
@@ -72,8 +77,14 @@ export function useReminderPlan(args: {
   const checkInToday = useToday();
   const checkInSkipped = useCheckInSkipped(checkInToday);
   // Read from the whole store: a shut Journals entry with a mood is logged.
+  // Reminders must also read across ALL private spaces so switching to a space
+  // without trackers never forgets or reschedules a dose logged in another space.
+  const reminderJournalStore = useMemo(
+    () => allNotes.filter((n) => n.deleted === 0 && n.trashed === 0 && n.archived !== 1 && n.type === 'journal'),
+    [allNotes],
+  );
   const checkInGate = checkInOwnGate(isNoteLocked);
-  const checkInIsDone = checkInSkipped || checkInLogged(checkInStore, checkInToday, checkInGate);
+  const checkInIsDone = checkInSkipped || checkInLogged(reminderJournalStore, checkInToday, checkInGate);
   const checkInCardList = useMemo(
     () => checkInCardNotes(listedNotes, checkInStore, checkInToday),
     [listedNotes, checkInStore, checkInToday],
@@ -84,20 +95,18 @@ export function useReminderPlan(args: {
   // The medication reminders of this device; a dose logged today takes today
   // out.
   const medicationRinging = useMedicationReminders();
-  const medLogsOn = (day: string) => {
-    const entry = checkInEntry(checkInStore, day);
-    return entry && !checkInGate(entry) ? (entry.trackers as { medications?: MedicationLogEntry[] } | undefined)?.medications : undefined;
-  };
   const checkInYesterday = shiftDay(checkInToday, -1);
-  const todayMedLogs = medLogsOn(checkInToday);
-  const yesterdayMedLogs = medLogsOn(checkInYesterday);
   const medHistoryDays = useMemo(
-    () => historyDaysOf(trackerHistoryOf(checkInStore, checkInGate)),
+    () => historyDaysOf(trackerHistoryOf(reminderJournalStore, checkInGate)),
     // checkInGate is recreated when gatedIdsKey changes
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [checkInStore, gatedIdsKey],
+    [reminderJournalStore, gatedIdsKey],
   );
-  const showMedicationNames = userSettings.calendar.reminderTitles && userSettings.calendar.reminderTitleKinds.medications;
+  const todayMedLogs = medHistoryDays.find((d) => d.date === checkInToday)?.logs;
+  const yesterdayMedLogs = medHistoryDays.find((d) => d.date === checkInYesterday)?.logs;
+  const neutralTrackerReminders = !trackersVisible || trackersRestricted;
+  const showMedicationNames = !neutralTrackerReminders && !inSharedSpace
+    && userSettings.calendar.reminderTitles && userSettings.calendar.reminderTitleKinds.medications;
   const medicationReminders = useMemo(
     () => medicationReminderItems(userSettings.medications, medicationRinging, checkInToday, { [checkInYesterday]: yesterdayMedLogs, [checkInToday]: todayMedLogs }, medHistoryDays, showMedicationNames),
     [userSettings.medications, medicationRinging, checkInToday, checkInYesterday, todayMedLogs, yesterdayMedLogs, medHistoryDays, showMedicationNames],
@@ -125,43 +134,49 @@ export function useReminderPlan(args: {
     vaultExpiry: userSettings.calendar.alertVaultExpiry,
     checkIn: checkInReminderTime ? { time: checkInReminderTime, done: checkInIsDone } : null,
     medications: medicationReminders,
+    neutralTrackerReminders,
+    suppressPrivatePreview: inSharedSpace,
     // A phone says so when a backup is overdue, and a computer too while the
     // window sits in the tray; an open window shows the app's own message.
     backup: isPhoneApp() || trayModeOn ? backupReminderItem(autoBackup.config) : null,
-    onOpen: (id, occurrence) => {
+    onOpen: function openReminder(id, occurrence): void {
       // A notification tap always wins over cold-start "reopen last note".
       lastOpenRef.current = null;
       setDrawerOpen(false);
       if (id === BACKUP_REMINDER_ID) { openAutomaticBackups(); return; }
-      if (id === CHECK_IN_REMINDER_ID || id.startsWith(MEDICATION_REMINDER_PREFIX)) { openCheckInHome(); return; }
-      setShowSettings(false);
-      const taskNoteId = noteIdFromTaskReminderId(id);
-      if (taskNoteId) {
-        const match = allLiveNotes.find((n) => n.id === taskNoteId);
-        if (match) {
-          const shutSection = shutViews.size && inSection(match, shutViews) ? sectionOf(match) : undefined;
-          if (shutSection) {
-            void handleSelectView(shutSection);
-          } else {
-            revealNote(match, { openBookmark: false });
+      if (id === CHECK_IN_REMINDER_ID || id.startsWith(MEDICATION_REMINDER_PREFIX)) {
+        if (!trackersVisible) {
+          const target = liveSpaces.find((s) => isTrackersOn(s.id));
+          if (target) {
+            setActiveSpace(target.id, openCheckInHome);
+            return;
           }
         }
+        openCheckInHome();
         return;
       }
+      setShowSettings(false);
       markSeen(id);
-      const match = allLiveNotes.find((n) => n.id === id);
+      const taskNoteId = noteIdFromTaskReminderId(id);
+      const match = allLiveNotes.find((n) => n.id === (taskNoteId ?? id));
       if (!match) return;
       const shutSection = shutViews.size && inSection(match, shutViews) ? sectionOf(match) : undefined;
       if (shutSection) {
         void handleSelectView(shutSection);
         return;
       }
-      if (filterSpace && match.trashed !== 1) {
-        const target = noteSpace(match, spaceOfFolder);
-        if (target !== filterSpace) {
-          setActiveSpace(target);
-          flashToast(t('shell:spaces.switchedToSpace', { space: spaceName(target) }));
+      if (taskNoteId) {
+        const task = match.type !== 'taskItem' && !isNoteLocked(match) && checkboxForReminder(match, id);
+        if (task) {
+          rememberNoteAnchor(match.id, null);
+          setPendingTask({ owner: match, task });
         }
+        revealNote(match, { openBookmark: false });
+        return;
+      }
+      if (requestLeaveVaultEdit(() => openReminder(id, occurrence))) return;
+      if (filterSpace && match.trashed !== 1) {
+        switchToNoteSpace(noteSpace(match, spaceOfFolder), { filterSpace, setActiveSpace, spaceName, flashToast, t });
       }
       if (shutViews.has('calendar') && match.type !== 'event') {
         revealNote(match, { openBookmark: false });

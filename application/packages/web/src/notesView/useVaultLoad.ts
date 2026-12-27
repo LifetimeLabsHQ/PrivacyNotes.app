@@ -1,5 +1,5 @@
 import { useRef, useState, useEffect, useCallback, type Dispatch, type SetStateAction } from 'react';
-import { reopenDb, type LocalNote } from '../db';
+import { db, notesWriteCount, reopenDb, type LocalNote } from '../db';
 
 /**
  * The first read of the local vault, the first sync, the re-read when the app comes back to the front, and the
@@ -26,12 +26,18 @@ export function useVaultLoad(args: {
   // Whether the first read of this device's vault has run: a shortcut looks
   // for its item from here, and only calls it missing after the first sync.
   const [localReadDone, setLocalReadDone] = useState(false);
+  const lastWriteCountRef = useRef(-1);
   useEffect(() => {
+    // Cleanup can interrupt a read. Only the current view should report it or start sync.
+    let active = true;
     (async () => {
       try {
         await refresh();
+        if (!active) return;
+        lastWriteCountRef.current = notesWriteCount();
         setLoadError(false);
       } catch (err) {
+        if (!active) return;
         // listNotes already tried a reopen+retry; if it still failed the
         // local DB is unreachable. Show the fallback instead of a blank
         // screen, then still attempt sync.
@@ -39,11 +45,14 @@ export function useVaultLoad(args: {
         setLoadError(true);
       }
       setLocalReadDone(true);
-      await runSync().catch((err) =>
-        console.error('[load] initial sync failed:', err)
-      );
+      await runSync().catch((err) => {
+        if (active) console.error('[load] initial sync failed:', err);
+      });
+      if (!active) return;
+      lastWriteCountRef.current = notesWriteCount();
       setFirstSyncDone(true);
     })();
+    return () => { active = false; };
     // Once per mount. runSync gets a new identity whenever the auth context
     // renders (about once a minute), and with it in the deps every one of
     // those re-read the whole vault into new arrays, which old renders then
@@ -54,9 +63,20 @@ export function useVaultLoad(args: {
   // iOS standalone web apps can have their IndexedDB connection severed
   // while backgrounded; on resume the content area would otherwise stay
   // blank (a soft reload reuses the dead connection - only a full app
-  // kill recovers). Re-read on foreground so the list repopulates;
-  // listNotes reopens the DB on failure.
+  // kill recovers). Probe the connection cheaply on foreground and skip
+  // a full vault reload when the DB is alive and unchanged; reopen+read
+  // when writes landed in another tab or the connection was severed.
   useEffect(() => {
+    const reloadNotes = () =>
+      refresh()
+        .then(() => {
+          lastWriteCountRef.current = notesWriteCount();
+          setLoadError(false);
+        })
+        .catch((err) => {
+          console.error('[resume] notes re-read failed:', err);
+          setLoadError(true);
+        });
     const revalidate = (e: Event) => {
       if (document.hidden) return;
       // pageshow also fires on every NORMAL page load, right after the
@@ -65,12 +85,15 @@ export function useVaultLoad(args: {
       // The iOS dead-DB resume this effect exists for arrives as a
       // bfcache restore (persisted: true) or as visibilitychange.
       if (e.type === 'pageshow' && !(e as PageTransitionEvent).persisted) return;
-      refresh()
-        .then(() => setLoadError(false))
-        .catch((err) => {
-          console.error('[resume] notes re-read failed:', err);
-          setLoadError(true);
-        });
+      const isBfcache = e.type === 'pageshow';
+      const writesNow = notesWriteCount();
+      if (!isBfcache && lastWriteCountRef.current >= 0 && writesNow === lastWriteCountRef.current) {
+        void db.kv.get('ownerPubkey')
+          .then(() => { setLoadError(false); })
+          .catch(reloadNotes);
+        return;
+      }
+      void reloadNotes();
     };
     document.addEventListener('visibilitychange', revalidate);
     window.addEventListener('pageshow', revalidate);

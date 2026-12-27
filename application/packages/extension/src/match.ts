@@ -1,5 +1,11 @@
+import { pageAlias } from './pageAlias';
 import { getDomain, getHostname } from 'tldts';
+import { isSignInProvider } from '@notes/shared';
 import type { BookmarkCopyEntry, CopyEntry, LoginCopyEntry } from '@notes/shared/extension';
+import { linkDedupeKey } from '@web/linkBody';
+import { vendorHost } from '@web/customBody';
+import { customPresetBadgeKey } from '@web/customPresets';
+import { SIGN_IN_NAMES } from '@web/loginExtras';
 import { foldForMatch, parseSearchQuery, textTermsMatcher } from '@web/textMatch';
 import { isEquivalentCredentialMatch, searchAliasesForHost } from './equivalentDomains';
 
@@ -74,6 +80,121 @@ export function sameSite(a: string, b: string): boolean {
   return !!domain && domain === siteOf(b);
 }
 
+/** A submission can have several destinations. A single unsafe one rules
+ *  out the whole form, including when a login was saved on plain HTTP. */
+export function destinationHosts(pageUrl: string, urls: readonly string[]): string[] | 'insecureDestination' | 'refused' {
+  try {
+    const page = new URL(pageUrl);
+    if (!['https:', 'http:'].includes(page.protocol)) return 'refused';
+    const hosts = new Set<string>();
+    for (const url of urls) {
+      const u = new URL(url);
+      if (u.protocol === 'http:') return 'insecureDestination';
+      if (u.protocol !== 'https:' || u.username || u.password) return 'refused';
+      const target = pageTarget(u.href);
+      if (!target) return 'refused';
+      if (!hostTier(page.hostname, target, true)) hosts.add(u.host);
+    }
+    return [...hosts];
+  } catch {
+    return 'refused';
+  }
+}
+
+/** Punycode (RFC 3492 sections 6.1 and 6.2), only for comparing URL-validated
+ *  labels. The warning and its exception always keep the browser's host. */
+function labelText(label: string): string {
+  if (!label.startsWith('xn--') || label.length > 63) return label;
+  const encoded = label.slice(4);
+  const split = encoded.lastIndexOf('-');
+  const chars = split < 0 ? [] : encoded.slice(0, split).split('');
+  let at = split + 1;
+  let point = 128;
+  let bias = 72;
+  let index = 0;
+  while (at < encoded.length) {
+    const start = index;
+    let weight = 1;
+    for (let k = 36; ; k += 36) {
+      const code = encoded.charCodeAt(at++);
+      const digit = code >= 97 && code <= 122 ? code - 97 : code >= 48 && code <= 57 ? code - 22 : 36;
+      if (digit === 36) return label;
+      index += digit * weight;
+      if (!Number.isSafeInteger(index)) return label;
+      const threshold = Math.min(26, Math.max(1, k - bias));
+      if (digit < threshold) break;
+      weight *= 36 - threshold;
+    }
+    const size = chars.length + 1;
+    let delta = Math.floor((index - start) / (start === 0 ? 700 : 2));
+    delta += Math.floor(delta / size);
+    bias = 0;
+    while (delta > 455) {
+      delta = Math.floor(delta / 35);
+      bias += 36;
+    }
+    bias += Math.floor(36 * delta / (delta + 38));
+    point += Math.floor(index / size);
+    if (point > 0x10ffff) return label;
+    index %= size;
+    chars.splice(index++, 0, String.fromCodePoint(point));
+  }
+  return chars.join('');
+}
+
+function similarLetters(label: string): string {
+  return labelText(label).normalize('NFKD').replace(/\p{Mn}/gu, '')
+    .replace(/[0οо]/gu, 'o').replace(/[1iıіΙӏ]/gu, 'l').replace(/[аα]/gu, 'a').replace(/[еε]/gu, 'e')
+    .replace(/[рρ]/gu, 'p').replace(/[сϲ]/gu, 'c').replace(/[хχ]/gu, 'x').replace(/[уү]/gu, 'y')
+    .replace(/ѕ/gu, 's').replace(/һ/gu, 'h').replace(/ԁ/gu, 'd').replace(/ɡ/gu, 'g').replace(/rn/g, 'm');
+}
+
+function typo(a: string, b: string): boolean {
+  if (a.length < 6 || b.length < 6 || Math.abs(a.length - b.length) > 1) return false;
+  if (b.length > a.length) return typo(b, a);
+  let i = 0;
+  while (i < a.length && a[i] === b[i]) i++;
+  if (a.length > b.length) return i > 0 && a[i] === a[i - 1] && a.slice(i + 1) === b.slice(i);
+  return i + 1 < a.length && a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2);
+}
+
+/** Warning only. A spelling resemblance never becomes a login match. */
+export function lookalikeSite(logins: readonly LoginCopyEntry[], pageUrl: string): { host: string; savedHost: string } | null {
+  if (!/^https?:\/\//i.test(pageUrl)) return null;
+  let page: URL;
+  try { page = new URL(pageUrl); } catch { return null; }
+  const target = pageTarget(page.href);
+  if (!target?.domain) return null;
+  const { domain, host } = target;
+  const name = domain.split('.')[0]!;
+  const pageName = similarLetters(name);
+  const prefix = host.slice(0, -domain.length);
+  const stripped = name.replace(/^(?:sign-?in|log-?in|secure|verify|account|auth)-?|-?(?:sign-?in|log-?in|secure|verify|account|auth)$/g, '');
+  const checked = new Set<string>();
+  let match: string | undefined;
+  for (const login of logins) {
+    for (const raw of login.urls) {
+      if (checked.has(raw)) continue;
+      checked.add(raw);
+      const candidate = matchableHost(raw);
+      if (!candidate) continue;
+      let savedHost: string;
+      try { savedHost = new URL('https://' + candidate).hostname; } catch { continue; }
+      if (hostTier(savedHost, target, true)) return null;
+      if (match) continue;
+      const saved = siteOf(savedHost);
+      if (!saved) continue;
+      const label = saved.split('.')[0]!;
+      if (labelText(label).length < 5) continue;
+      if ((name !== label && pageName === similarLetters(label)) ||
+        (stripped !== name && stripped === label) ||
+        ('.' + prefix).includes('.' + saved + '.') ||
+        (domain.slice(name.length) === saved.slice(label.length) && typo(name, label))) match = savedHost;
+    }
+  }
+  return match ? { host: page.hostname, savedHost: match } : null;
+}
+
 const loginHosts = (l: LoginCopyEntry) => l.urls.map(matchableHost).filter(Boolean) as string[];
 const bookmarkHosts = (b: BookmarkCopyEntry) => [matchableHost(b.url)].filter(Boolean) as string[];
 
@@ -100,6 +221,23 @@ export function loginMatchTier(login: LoginCopyEntry, pageUrl: string): MatchTie
   const target = pageTarget(pageUrl);
   if (!target) return 0;
   return bestTier(loginHosts(login), target, true);
+}
+
+const TENANT_SUFFIXES = new Set([
+  'atlassian.net', 'zendesk.com', 'okta.com', 'okta-emea.com',
+  'wordpress.com', 'slack.com', 'myshopify.com', 'auth0.com',
+]);
+
+/** A shared hosting domain can span separate accounts. Keep ordinary
+ *  ranking for manual choices (extensionFillSandboxedFrame.test.ts). */
+export function pageLoadMatch(login: LoginCopyEntry, pageUrl: string): boolean {
+  const host = getHostname(pageUrl);
+  if (!host) return false;
+  const domain = getDomain(host, { allowPrivateDomains: true });
+  if (!domain || !TENANT_SUFFIXES.has(domain)) return loginMatchTier(login, pageUrl) >= SAME_SITE_TIER;
+  const depth = domain.split('.').length + 1;
+  const tenant = (name: string) => name.split('.').slice(-depth).join('.');
+  return loginHosts(login).some((saved) => tenant(saved) === tenant(host));
 }
 
 /** Match strength of one raw saved URL against `pageUrl` without equivalent domains (used for plain-http checks). */
@@ -154,6 +292,22 @@ export function matchBookmarks(bookmarks: readonly BookmarkCopyEntry[], pageUrl:
 export const loginsOf = (entries: readonly CopyEntry[]): LoginCopyEntry[] => entries.filter((e): e is LoginCopyEntry => e.kind === 'login');
 export const bookmarksOf = (entries: readonly CopyEntry[]): BookmarkCopyEntry[] => entries.filter((e): e is BookmarkCopyEntry => e.kind === 'bookmark');
 
+/** Keep the first spelling of each nonempty username, in saved order. */
+export function loginUsernames(login: Pick<LoginCopyEntry, 'username' | 'extraUsernames'>): string[] {
+  const names = new Map<string, string>();
+  for (const raw of [login.username, ...(login.extraUsernames ?? [])]) {
+    const name = raw.trim();
+    const key = name.toLowerCase();
+    if (key && !names.has(key)) names.set(key, name);
+  }
+  return [...names.values()];
+}
+
+export function matchedUsername(login: LoginCopyEntry, input: string): string | undefined {
+  const key = input.trim().toLowerCase();
+  return loginUsernames(login).find((u) => u.toLowerCase() === key);
+}
+
 /**
  * The logins a fill without a look at the row may take: the login key, its
  * copy fallback and the right-click rows. The page's own site only
@@ -169,14 +323,12 @@ export function forSite(entries: readonly CopyEntry[], pageUrl: string, lastFill
   return [...matchLogins(loginsOf(entries), pageUrl, { lastFill }), ...matchBookmarks(bookmarksOf(entries), pageUrl)];
 }
 
-/** One address, as the app's bookmark dedupe sees it: no scheme, no www,
- *  no hash, no trailing slash, case-folded host. */
+// The popup also recognizes simple anchor and host aliases. Separate
+// application ports and hash routes just as Save open tabs does.
 export function addressKey(url: string): string {
   try {
     const u = new URL(/^[a-z][a-z0-9+.-]*:/i.test(url) ? url : `https://${url}`);
-    const host = u.hostname.toLowerCase().replace(/^www\./, '');
-    const path = u.pathname.replace(/\/+$/, '');
-    return `${host}${path}${u.search}`;
+    return pageAlias(u);
   } catch {
     return url;
   }
@@ -184,8 +336,15 @@ export function addressKey(url: string): string {
 
 /** The bookmark of this very page, or null. */
 export function bookmarkOfPage(entries: readonly CopyEntry[], pageUrl: string): BookmarkCopyEntry | null {
+  const bookmarks = bookmarksOf(entries);
+  const exact = linkDedupeKey(pageUrl);
   const key = addressKey(pageUrl);
-  return bookmarksOf(entries).find((b) => addressKey(b.url) === key) ?? null;
+  let alias: BookmarkCopyEntry | null | undefined;
+  for (const bookmark of bookmarks) {
+    if (linkDedupeKey(bookmark.url) === exact) return bookmark;
+    if (addressKey(bookmark.url) === key) alias = alias === undefined ? bookmark : null;
+  }
+  return alias ?? null;
 }
 
 interface SearchBuckets {
@@ -196,12 +355,12 @@ interface SearchBuckets {
   notes: string;
 }
 
-function searchBucketsOf(e: CopyEntry): SearchBuckets {
+function searchBucketsOf(e: CopyEntry, translate?: (key: string) => string): SearchBuckets {
   const custom = (fields?: { label: string; value: string; type: string }[]): string[] => {
     const out: string[] = [];
     for (const f of fields ?? []) {
       if (f.label) out.push(f.label);
-      if (f.type === 'text' && f.value) out.push(f.value);
+      if ((f.type === 'text' || f.type === 'date') && f.value) out.push(f.value);
     }
     return out;
   };
@@ -210,8 +369,8 @@ function searchBucketsOf(e: CopyEntry): SearchBuckets {
       return {
         title: e.name,
         urls: e.urls,
-        primary: [e.username, ...(e.passkeys ?? []).flatMap((p) => [p.userName, p.displayName, p.rpId])],
-        secondary: custom(e.fields),
+        primary: [...loginUsernames(e), ...(e.passkeys ?? []).flatMap((p) => [p.userName, p.displayName, p.rpId])],
+        secondary: [isSignInProvider(e.signIn) ? SIGN_IN_NAMES[e.signIn] : '', ...custom(e.fields)],
         notes: e.notes ?? '',
       };
     case 'card':
@@ -244,6 +403,17 @@ function searchBucketsOf(e: CopyEntry): SearchBuckets {
         secondary: [e.title, e.address1, e.address2, e.address3, e.city, e.state, e.postalCode, e.country, ...custom(e.fields)],
         notes: e.notes ?? '',
       };
+    case 'custom': {
+      const host = e.website ? vendorHost(e.website) : '';
+      const badge = translate ? translate(customPresetBadgeKey(e.preset)) : (e.preset ?? '');
+      return {
+        title: e.name,
+        urls: [],
+        primary: [badge, host].filter(Boolean),
+        secondary: custom(e.fields),
+        notes: e.notes ?? '',
+      };
+    }
     case 'bookmark':
       return {
         title: e.name,
@@ -270,7 +440,7 @@ function equivDomainsForLogin(login: LoginCopyEntry): string[] {
  * non-secret identity fields, non-hidden custom fields, and notes. Never searches
  * passwords, TOTP keys, card numbers, CVVs, SSNs, passports, SSH keys or hidden fields.
  */
-export function searchEntries(entries: readonly CopyEntry[], query: string, limit = 50, pageUrl = ''): CopyEntry[] {
+export function searchEntries(entries: readonly CopyEntry[], query: string, limit = 50, pageUrl = '', translate?: (key: string) => string): CopyEntry[] {
   const terms = parseSearchQuery(query);
   if (!terms.length) return [];
   const fullFolded = foldForMatch(query).trim();
@@ -279,7 +449,7 @@ export function searchEntries(entries: readonly CopyEntry[], query: string, limi
 
   const scored: { entry: CopyEntry; score: number }[] = [];
   for (const entry of entries) {
-    const b = searchBucketsOf(entry);
+    const b = searchBucketsOf(entry, translate);
     const termBest = Array.from({ length: terms.length }, () => 0);
     let exactBonus = 0;
     let samePrimaryFieldBonus = 0;
@@ -353,10 +523,4 @@ export function searchEntries(entries: readonly CopyEntry[], query: string, limi
 /** The list's order: pinned first, then by name, the way the app sorts. */
 export function byName(a: CopyEntry, b: CopyEntry): number {
   return (a.name || '').localeCompare(b.name || '', undefined, { sensitivity: 'base' });
-}
-
-/** The logins of a page's registrable domain (plus known equivalent domains),
- *  the places a new site passkey may go. Pinned order is the caller's. */
-export function loginsOfDomain(logins: readonly LoginCopyEntry[], pageUrl: string): LoginCopyEntry[] {
-  return matchLogins(logins, pageUrl);
 }

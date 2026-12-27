@@ -1,15 +1,18 @@
+import { referenceBody } from '../tasks/standaloneFormat';
 import type { SupabaseClient } from '@notes/shared';
 import type { AttachmentStore } from '../attachmentStore';
-import { db } from '../db';
+import { db, notesWriteCount } from '../db';
 import { isDemoMode } from '../demo';
 import { readFlushStashBodies } from '../flushStash';
 import type { ImageStore } from '../imageStore';
 import { isLocalTruthOnly, isUnsyncedLocalVault } from '../localOnly';
+import { fingerprint } from '../noteMerge';
 import { hasQueuedVersions } from '../noteVersions';
+import { noteBaseOf } from '../sync/state';
 import { isServerWriteBlocked } from '../syncPause';
-// Step 3's list of versions that wait on the person's storage: every use behind the literal.
+import { canInspectNoteRefs } from '../unopenedRows';
 import { waitingCount } from '../waitingVersions';
-import { BLOB_GC_GRACE_MS, currentVersionActivity, dropLocalCopies, findRefsAnywhere, heldForVersion, HISTORY_BLOB_RETENTION_MS, readServerNow, uploadAgainWhatThePurgeTook } from './shared';
+import { BLOB_GC_GRACE_MS, cancelRestoredFiles, currentVersionActivity, dropLocalCopies, findRefsAnywhere, heldForVersion, HISTORY_BLOB_RETENTION_MS, readServerNow } from './shared';
 import { collectVersionBlobRefs } from './versionRefs';
 
 // Guards against overlapping sweeps: sweepBlobGC is fired unawaited after
@@ -63,8 +66,9 @@ export async function sweepLocalOnlyBlobGC(
         .equals(0)
         .each((note) => {
           if (remaining.size === 0) return;
+          const body = referenceBody(note);
           for (const uuid of remaining) {
-            if (note.body.includes(uuid)) {
+            if (body.includes(uuid)) {
               referenced.add(uuid);
               remaining.delete(uuid);
             }
@@ -90,6 +94,32 @@ export async function sweepLocalOnlyBlobGC(
   }
 }
 
+// A full account can only free space by deleting files. A refused edit
+// can coexist with that deletion if we still have the exact synced body
+// and neither it nor the pending body needs any of the queued files.
+async function editsExcludeFiles(supabase: SupabaseClient, pubkey: string, files: string[]): Promise<boolean> {
+  const writes = notesWriteCount();
+  const ids = await db.notes.where('dirty').anyOf(1, 2).primaryKeys();
+  // Keep each PostgREST filter short enough for a GET with UUIDs.
+  for (let i = 0; i < ids.length; i += 50) {
+    const batch = ids.slice(i, i + 50);
+    const { data, error, count } = await supabase.from('notes').select('id, nonce', { count: 'exact' })
+      .eq('user_pubkey', pubkey).is('deleted_at', null).in('id', batch);
+    if (error || !data || data.length !== count) return false;
+    const nonces = new Map(data.map((row) => [row.id, row.nonce]));
+    for (const note of await db.notes.bulkGet(batch)) {
+      if (!note || files.some((id) => referenceBody(note).includes(id))) return false;
+      if (!note.syncedNonce && !nonces.has(note.id)) continue;
+      if (!note.syncedNonce || nonces.get(note.id) !== note.syncedNonce) return false;
+      const base = noteBaseOf(note);
+      if (!base) return false;
+      const prior = base.b ?? note.body;
+      if (fingerprint(prior) !== base.f.body || files.some((id) => prior.includes(id))) return false;
+    }
+  }
+  return writes === notesWriteCount();
+}
+
 /**
  * Phase 2 of deferred blob GC: actually remove Storage objects for
  * queue entries that have cleared the grace period, after re-checking
@@ -107,52 +137,40 @@ export async function sweepBlobGC(
   // deletes are the most dangerous write of all here, because an old client
   // is deleting blobs based on reference rules that may have changed.
   if (isDemoMode() || isUnsyncedLocalVault() || isServerWriteBlocked() || navigator.onLine === false) return 0;
-  // Step 3: a version that waits on the person's storage may name a file
-  // this queue holds, and this device's notes cannot show it yet.
-  if ((await waitingCount()) > 0) return 0;
-  if (await hasQueuedVersions()) return 0;
   if (sweepInFlight) return 0;
   sweepInFlight = true;
 
   try {
-    // Re-assert the server-side pending rows for the WHOLE queue before
-    // anything else, grace or no grace: the delete-time enqueue is
-    // best-effort, and a lost one otherwise leaves peers re-inflating the
-    // quota row until the orphan reconcile mops it up days later.
     const queued = await db.blobGC.toArray();
-    if (queued.length === 0) return 0;
-    await imageStore.ensurePendingGC(queued.map((e) => e.uuid));
-
+    if (!queued.length) return 0;
+    // Grace delays removal only. Reasserting a restored file's pending row
+    // can leave it exposed to the nightly purge for the whole grace period.
+    const referenced = await findRefsAnywhere(queued.map((e) => e.uuid));
+    await cancelRestoredFiles(imageStore, [...referenced]);
+    const pending = queued.filter((e) => !referenced.has(e.uuid));
+    if (!pending.length) return referenced.size;
+    const files = pending.map((e) => e.uuid);
+    const canInspect = async () => (await waitingCount()) === 0 && canInspectNoteRefs(history.pubkey,
+      () => editsExcludeFiles(history.supabase, history.pubkey, files));
+    if (!(await canInspect()) || await hasQueuedVersions()) return referenced.size;
+    await imageStore.ensurePendingGC(files);
     const cutoff = new Date(Date.now() - BLOB_GC_GRACE_MS).toISOString();
-    const entries = queued.filter((e) => e.enqueuedAt <= cutoff);
-    if (entries.length === 0) return 0;
+    const entries = pending.filter((e) => e.enqueuedAt <= cutoff);
+    if (!entries.length) return referenced.size;
 
     const uuids = entries.map((e) => e.uuid);
     const activity = currentVersionActivity();
-    const referenced = await findRefsAnywhere(uuids);
-    // A version in another note's History can show a blob no live note
-    // names: a delete queues it without asking (gcOnNotesDelete), and the
-    // body-change GC keeps such a blob for exactly this reason. The same
-    // read as the orphan reconcile's gate 4; an account without History
-    // answers one count. A History that cannot be read removes nothing.
-    let historyKnown = true;
-    if (uuids.some((id) => !referenced.has(id))) {
-      // Anchor the 7-day History retention window to the server's clock, never
-      // Date.now(); if server time cannot be read, fail closed and protect all
-      // snapshots.
-      const serverNow = await readServerNow(history.supabase);
-      const versionRefs = await collectVersionBlobRefs(
-        history.supabase,
-        history.pubkey,
-        history.encryptionKey,
-        serverNow !== null ? { maxAgeMs: HISTORY_BLOB_RETENTION_MS, nowMs: serverNow } : undefined,
-      );
-      if (versionRefs) {
-        for (const id of uuids) if (versionRefs.has(id)) referenced.add(id);
-      } else {
-        historyKnown = false;
-      }
-    }
+    // A different note's History may still need these files. With no
+    // server clock, protect snapshots of every age.
+    const serverNow = await readServerNow(history.supabase);
+    const versionRefs = await collectVersionBlobRefs(
+      history.supabase,
+      history.pubkey,
+      history.encryptionKey,
+      serverNow !== null ? { maxAgeMs: HISTORY_BLOB_RETENTION_MS, nowMs: serverNow } : undefined,
+    );
+    if (!versionRefs) return referenced.size;
+    for (const id of uuids) if (versionRefs.has(id)) referenced.add(id);
 
     // Still-referenced entries: the deletion is cancelled below, once the
     // server has dropped their pending rows.
@@ -161,23 +179,33 @@ export async function sweepBlobGC(
     // Not referenced: actually remove the Storage objects, grouped by kind.
     // One a version on its way names stays queued for a later pass, and so
     // does everything when a version was saved while the History was read.
-    const mayRemove = historyKnown && currentVersionActivity() === activity && !(await hasQueuedVersions());
+    const mayRemove = currentVersionActivity() === activity && !(await hasQueuedVersions());
     const toRemove = mayRemove
       ? entries.filter((e) => !referenced.has(e.uuid) && !heldForVersion(e.uuid))
       : [];
-    const imgUuids = toRemove.filter((e) => e.kind === 'image').map((e) => e.uuid);
-    const attUuids = toRemove.filter((e) => e.kind === 'attachment').map((e) => e.uuid);
+    // A save can restore a reference during the History read or the first
+    // store's removal. Any concurrent note write invalidates this scan.
+    const recheck = async (ids: string[]): Promise<string[]> => {
+      if (!ids.length) return [];
+      const writes = notesWriteCount();
+      const live = await findRefsAnywhere(ids);
+      if (live.size) await cancelRestoredFiles(imageStore, [...live]);
+      if (writes !== notesWriteCount() || isServerWriteBlocked()) return [];
+      return ids.filter((id) => !live.has(id));
+    };
+    const imgUuids = await recheck(toRemove.filter((e) => e.kind === 'image').map((e) => e.uuid));
 
     // Checked again right before each removal: a hold can start or a queued
     // version can enqueue/drain while the reads above or the removal before it were awaited.
     const settled: string[] = [];
     const imgNow = imgUuids.filter((id) => !heldForVersion(id));
-    if (imgNow.length > 0 && !(await hasQueuedVersions()) && currentVersionActivity() === activity) {
+    if (imgNow.length > 0 && !(await hasQueuedVersions()) && await canInspect() && currentVersionActivity() === activity) {
       const { removed } = await imageStore.removeRemoteOnly(imgNow);
       settled.push(...removed);
     }
+    const attUuids = await recheck(toRemove.filter((e) => e.kind === 'attachment').map((e) => e.uuid));
     const attNow = attUuids.filter((id) => !heldForVersion(id));
-    if (attNow.length > 0 && attachmentStore && !(await hasQueuedVersions()) && currentVersionActivity() === activity) {
+    if (attNow.length > 0 && attachmentStore && !(await hasQueuedVersions()) && await canInspect() && currentVersionActivity() === activity) {
       const { removed } = await attachmentStore.removeRemoteOnly(attNow);
       settled.push(...removed);
     }
@@ -188,31 +216,9 @@ export async function sweepBlobGC(
     await dropLocalCopies(settled);
     if (settled.length > 0) await db.blobGC.bulkDelete(settled);
 
-    // Retire the server-side pending rows for everything that is settled:
-    // objects actually deleted, plus cancelled deletions whose blobs are
-    // back in use (their rows must stop excluding real usage). The table
-    // is per-account, so one store's client covers both kinds.
-    // Spec: packages/supabase/migrations/history/0068_pending_blob_gc_server_side.sql
-    //
-    // A cancelled entry leaves the local queue only once the server took
-    // the cancel. Its pending row is the deletion: purge-pending-blobs
-    // removes the object of every aged row with no reference check, so an
-    // entry dropped before a failed cancel lost an image a live note shows,
-    // with nothing left on this device to try again. The bytes come back
-    // through a server recount, not a refund of each size: another device's
-    // reconcile may have cancelled the same row and recounted already, and
-    // a refund on top of that counts the image twice.
     if (settled.length > 0) await imageStore.clearPendingGC(settled).catch(() => false);
-    if (cancelled.length > 0) {
-      const ids = cancelled.map((e) => e.uuid);
-      const taken = await imageStore.cancelPendingGC(ids).catch(() => null);
-      if (taken !== null) {
-        await uploadAgainWhatThePurgeTook(ids.filter((id) => !taken.has(id)));
-        await db.blobGC.bulkDelete(ids);
-        await imageStore.recountQuota();
-      }
-    }
-    return settled.length + cancelled.length;
+    await cancelRestoredFiles(imageStore, cancelled.map((e) => e.uuid));
+    return settled.length + referenced.size;
   } finally {
     sweepInFlight = false;
   }

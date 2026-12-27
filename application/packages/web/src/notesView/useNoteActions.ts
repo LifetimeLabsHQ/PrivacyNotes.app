@@ -1,4 +1,5 @@
-import { setLocked, setPinProtected, duplicateNote, createNote, setArchived, updateNoteFrom, trashNote, permanentlyDelete, undoNoteSplit, setStarred } from '../notesRepo';
+import { setLocked, setPinProtected, duplicateNote, createNote, setArchived, getNote, splitNote, undoNoteSplit, setStarred } from '../notesRepo';
+import { openEditorBody } from '../flushStash';
 import { gateUntilUnlock, clearNoteRelock } from '../pin';
 import type { LocalNote } from '../db';
 import { openPluginSheet } from '../plugins/pluginDoors';
@@ -17,6 +18,7 @@ import type { useShellState, useSettingsState } from './useShellState';
  * Handlers for one note: read-only, PIN protection, duplicate, translate, split and its undo, star, archive and burn share.
  */
 export function useNoteActions(args: {
+  taskPort?: import('./useStandalone').TaskPort;
   shell: ReturnType<typeof useShellState>;
   settingsBag: ReturnType<typeof useSettingsState>;
   refresh: () => Promise<LocalNote[]>;
@@ -24,6 +26,8 @@ export function useNoteActions(args: {
   isNoteLocked: (n: LocalNote) => boolean;
   editorRef: RefObject<EditorHandle | null>;
   withFreshestBody: (n: LocalNote) => LocalNote;
+  sideNoteId: string | null;
+  pendingBodySave: (id: string) => Promise<boolean> | undefined;
   liveNotes: LocalNote[];
   isEditorStale: (noteId: string) => boolean;
   t: TFunction<"notes", undefined>;
@@ -38,18 +42,36 @@ export function useNoteActions(args: {
   handleBulkDuplicate: () => Promise<void>;
 }) {
   const {
-    shell, settingsBag, refresh, scheduleSync, isNoteLocked, editorRef, withFreshestBody, liveNotes, isEditorStale, t,
+    taskPort, shell, settingsBag, refresh, scheduleSync, isNoteLocked, editorRef, withFreshestBody, sideNoteId, pendingBodySave, liveNotes, isEditorStale, t,
     applyTaskRewrite, askOrArchive, displayNotes, closedScopeRef, listScope, selectedIds, selectionAllArchived,
     handleBulkArchive, handleBulkDuplicate,
   } = args;
   const {
-    setPinUnlockVersion, gateCopy, setSelectedId, selectedId, flashToast, sizeToastShown, showSizeToast, setBurnError,
+    setPinUnlockVersion, gateCopy, setSelectedId, selectedId, latestSelectedIdRef, flashToast, sizeToastShown, showSizeToast, setBurnError,
     setBurnTarget,
   } = shell;
   const { notes, protectedViews, userSettings } = settingsBag;
+  async function changeItem(id: string, action: import('../tasks/taskChanges').TaskAction, write: () => Promise<void>) {
+    if (taskPort) return taskPort.selection([id], action, async () => { await write(); return 1; });
+    await write();
+    return 1;
+  }
+  async function flushBeforeLock(ids: string[]): Promise<boolean> {
+    // Only the open panes can still have a debounce, but a closed pane may
+    // also have a write in flight. Start both flushes before waiting.
+    for (const id of ids) {
+      if (ids.length > 1 && id !== selectedId && id !== sideNoteId) continue;
+      const note = notes.find((n) => n.id === id);
+      if (note) withFreshestBody(note);
+    }
+    const saves = ids.map(pendingBodySave).filter((save) => save !== undefined);
+    return (await Promise.all(saves.map((save) => save.catch(() => false)))).every(Boolean);
+  }
+
   /** Pro: toggle lock on a note. Caller checks isPro first. */
   async function handleSetLocked(id: string, locked: boolean) {
-    await setLocked(id, locked);
+    if (locked && !(await flushBeforeLock([id]))) return;
+    if (await changeItem(id, { kind: 'lock', on: locked }, () => setLocked(id, locked)) === undefined) return;
     await refresh();
     scheduleSync();
   }
@@ -58,15 +80,16 @@ export function useNoteActions(args: {
   async function handleSetPinProtected(id: string, pinProtected: boolean) {
     if (pinProtected) gateUntilUnlock(id); else clearNoteRelock(id);
     setPinUnlockVersion((v) => v + 1);
-    await setPinProtected(id, pinProtected);
+    if (await changeItem(id, { kind: 'protect', on: pinProtected }, () => setPinProtected(id, pinProtected)) === undefined) return;
     await refresh();
     scheduleSync();
   }
 
   /** Duplicate a note: same body/tags/star, new id, "(copy)" suffix. */
   async function handleDuplicate(id: string) {
+    if (!(await flushBeforeLock([id]))) return;
     const source = notes.find((n) => n.id === id);
-    const copy = await duplicateNote(id);
+    const copy = taskPort ? await taskPort.duplicate([id], () => duplicateNote(id)) : await duplicateNote(id);
     if (!copy) return;
     if (source && isNoteLocked(source)) gateCopy(copy.id);
     await refresh();
@@ -115,7 +138,7 @@ export function useNoteActions(args: {
    * it. A read-only or PIN-protected note is left alone.
    */
   async function handleSplitNote(n: LocalNote) {
-    if (!canSplitNote(n) || n.id !== selectedId || isEditorStale(n.id)) return;
+    if (!canSplitNote(n) || n.id !== selectedId || n.id !== latestSelectedIdRef.current || isEditorStale(n.id)) return;
     const ed = editorRef.current;
     ed?.flushPendingSave();
     const parts = ed?.splitParts();
@@ -124,24 +147,31 @@ export function useNoteActions(args: {
       return;
     }
     const original = withFreshestBody(n).body;
+    const doc = ed.getEditor()?.state.doc;
+    const stillCurrent = (row: LocalNote) => canSplitNote(row) && latestSelectedIdRef.current === n.id &&
+      editorRef.current === ed && ed.getEditor()?.state.doc === doc && !isEditorStale(n.id) &&
+      openEditorBody(n.id) === original;
     // The closing hashes come off with trims, not a lazy group: `(.+?)\s*#*\s*$`
     // was cubic on a heading line ending in spaces (5,000 took 24 s).
     const heading = /^ {0,3}#{1,6}\s+(.*)$/.exec(parts.tail.split('\n', 1)[0] ?? '')?.[1]?.trimEnd().replace(/#+$/, '').trimEnd();
     const base = (heading || t('split.continuedTitle', { title: n.title || t('common:state.untitled') })).replace(/[[\]|]/g, '');
     const title = freeTitle(base);
-    const created = await createNote(title, parts.tail, n.tags, false, 'note', n.folderId ?? null);
     // Match the editor's serialization: a trailing newline would look like
     // an edit on its next flush and prevent an otherwise unchanged Undo.
     const head = `${parts.head.trimEnd()}\n\n${t('split.continuedIn', { link: `[[${title}]]` })}`;
-    let written = false;
-    await applyTaskRewrite(n, async (id, body) => {
-      const ok = await updateNoteFrom(id, (current) => (current.body === body ? { body: head } : null));
-      written = !!ok;
-      return ok ? head : null;
-    });
-    if (!written) {
-      await trashNote(created.id);
-      await permanentlyDelete(created.id);
+    // A pending editor save can advance the revision. It must still hold
+    // the exact body that supplied the two halves.
+    const source = n.body === original ? n : await getNote(n.id);
+    const result: { child?: LocalNote | null } = {};
+    if (source && source.body === original && stillCurrent(source)) {
+      await applyTaskRewrite(n, async (_, body) => {
+        if (body !== original) return null;
+        result.child = await splitNote(source, head, title, parts.tail, stillCurrent);
+        return result.child ? head : null;
+      });
+    }
+    const created = result.child;
+    if (!created) {
       await refresh();
       flashToast(t('split.cannot'));
       return;
@@ -166,7 +196,7 @@ export function useNoteActions(args: {
 
   /** Toggle the starred flag on a note. */
   async function handleToggleStar(id: string, starred: boolean) {
-    await setStarred(id, starred);
+    if (await changeItem(id, { kind: 'star', on: starred }, () => setStarred(id, starred)) === undefined) return;
     await refresh();
     scheduleSync();
   }
@@ -176,7 +206,7 @@ export function useNoteActions(args: {
   async function handleToggleArchive(id: string, archived: boolean) {
     const run = async () => {
       if (archived && selectedId === id) archiveMoveOn.current = id;
-      await setArchived(id, archived);
+      if (await changeItem(id, { kind: archived ? 'archive' : 'unarchive' }, () => setArchived(id, archived)) === undefined) return;
       await refresh();
       scheduleSync();
     };
@@ -208,9 +238,9 @@ export function useNoteActions(args: {
   /** The selection's Duplicate asks first when it would copy more than one
    *  item, since a wrong tap makes copies nobody can tell apart. One
    *  item copies at once, as the note's own Duplicate does. */
-  const [duplicatePending, setDuplicatePending] = useState<number | null>(null);
+  const [duplicatePending, setDuplicatePending] = useState<string[] | null>(null);
   function requestBulkDuplicate() {
-    if (selectedIds.size > 1) setDuplicatePending(selectedIds.size);
+    if (selectedIds.size > 1) setDuplicatePending(Array.from(selectedIds));
     else void handleBulkDuplicate();
   }
 
@@ -229,7 +259,7 @@ export function useNoteActions(args: {
     setBurnTarget({ title: n.title, color, font, ...payload });
   }
   return {
-    handleSetLocked, handleSetPinProtected, handleDuplicate, openTranslate, handleSplitNote, undoSplit, handleToggleStar,
+    flushBeforeLock, handleSetLocked, handleSetPinProtected, handleDuplicate, openTranslate, handleSplitNote, undoSplit, handleToggleStar,
     handleToggleArchive, requestBulkArchive, duplicatePending, setDuplicatePending, requestBulkDuplicate, handleBurnShare,
   };
 }

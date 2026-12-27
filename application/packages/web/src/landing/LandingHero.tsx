@@ -151,6 +151,29 @@ function HeroRotator({ onFit, onWord }: { onFit?: (fit: number) => void; onWord?
   );
 }
 
+function AsanohaWatermark({ patternId, className }: { patternId: string; className: string }) {
+  return (
+    <svg viewBox="0 0 240 240" className={className} fill="none" aria-hidden="true">
+      <defs>
+        <pattern id={patternId} width="40" height="46" patternUnits="userSpaceOnUse">
+          <g stroke="currentColor" strokeWidth="1.4">
+            <path d="M20 0 L20 23 M20 23 L0 11.5 M20 23 L40 11.5 M20 23 L0 34.5 M20 23 L40 34.5 M20 23 L20 46" />
+            <path d="M0 11.5 L20 0 L40 11.5 M0 34.5 L20 46 L40 34.5 M0 11.5 L0 34.5 M40 11.5 L40 34.5" />
+          </g>
+        </pattern>
+        <radialGradient id={`${patternId}-fade`}>
+          <stop offset="45%" stopColor="#fff" />
+          <stop offset="100%" stopColor="#fff" stopOpacity="0" />
+        </radialGradient>
+        <mask id={`${patternId}-mask`}>
+          <circle cx="120" cy="120" r="120" fill={`url(#${patternId}-fade)`} />
+        </mask>
+      </defs>
+      <rect width="240" height="240" fill={`url(#${patternId})`} mask={`url(#${patternId}-mask)`} />
+    </svg>
+  );
+}
+
 export function LandingHero({
   heroFit,
   onHeroFit,
@@ -171,34 +194,12 @@ export function LandingHero({
     <>
       {/* ── Hero (poster, two-column) ───────────────────────── */}
       <div className="relative grid lg:grid-cols-[minmax(0,1fr)_400px] xl:grid-cols-[minmax(0,1fr)_440px] gap-12 lg:gap-12 xl:gap-16 xl:-me-28 items-center mb-12 sm:mb-16">
-      {/* Below lg the card column (and its asanoha patch) is hidden, so
-          this twin keeps the motif on phones and tablets: same pattern,
-          bleeding off the top end corner behind the hero text. Own ids
-          (-sm): the lg instance sits in a display:none subtree at these
-          widths, and pattern/mask refs into hidden defs are unreliable. */}
-      <svg
-        viewBox="0 0 240 240"
+      {/* Each watermark needs its own IDs because references to SVG definitions
+          inside the hidden desktop column can fail on smaller screens. */}
+      <AsanohaWatermark
+        patternId="pn-asanoha-sm"
         className="pointer-events-none absolute -top-16 -end-24 h-[380px] w-[380px] text-accent opacity-[0.11] dark:opacity-[0.15] lg:hidden"
-        fill="none"
-        aria-hidden="true"
-      >
-        <defs>
-          <pattern id="pn-asanoha-sm" width="40" height="46" patternUnits="userSpaceOnUse">
-            <g stroke="currentColor" strokeWidth="1.4">
-              <path d="M20 0 L20 23 M20 23 L0 11.5 M20 23 L40 11.5 M20 23 L0 34.5 M20 23 L40 34.5 M20 23 L20 46" />
-              <path d="M0 11.5 L20 0 L40 11.5 M0 34.5 L20 46 L40 34.5 M0 11.5 L0 34.5 M40 11.5 L40 34.5" />
-            </g>
-          </pattern>
-          <radialGradient id="pn-asanoha-sm-fade">
-            <stop offset="45%" stopColor="#fff" />
-            <stop offset="100%" stopColor="#fff" stopOpacity="0" />
-          </radialGradient>
-          <mask id="pn-asanoha-sm-mask">
-            <circle cx="120" cy="120" r="120" fill="url(#pn-asanoha-sm-fade)" />
-          </mask>
-        </defs>
-        <rect width="240" height="240" fill="url(#pn-asanoha-sm)" mask="url(#pn-asanoha-sm-mask)" />
-      </svg>
+      />
       <div className="max-w-3xl">
         <a
           href="https://github.com/LifetimeLabsHQ/PrivacyNotes.app"
@@ -269,33 +270,10 @@ export function LandingHero({
 
       {/* Hero visual: a small copy of the app, pure CSS */}
       <div className="relative hidden lg:block h-[480px]">
-        {/* Asanoha (hemp leaf) patch in faint brand blue: the washi
-            pattern behind the tilted cards, replacing the old sparkle
-            glyph. Inline SVG, about 1 KB; the radial mask dissolves the
-            edges so it reads as a watermark, not a tile. */}
-        <svg
-          viewBox="0 0 240 240"
+        <AsanohaWatermark
+          patternId="pn-asanoha"
           className="pointer-events-none absolute -top-10 -start-16 h-[560px] w-[560px] text-accent opacity-[0.13] dark:opacity-[0.17]"
-          fill="none"
-          aria-hidden="true"
-        >
-          <defs>
-            <pattern id="pn-asanoha" width="40" height="46" patternUnits="userSpaceOnUse">
-              <g stroke="currentColor" strokeWidth="1.4">
-                <path d="M20 0 L20 23 M20 23 L0 11.5 M20 23 L40 11.5 M20 23 L0 34.5 M20 23 L40 34.5 M20 23 L20 46" />
-                <path d="M0 11.5 L20 0 L40 11.5 M0 34.5 L20 46 L40 34.5 M0 11.5 L0 34.5 M40 11.5 L40 34.5" />
-              </g>
-            </pattern>
-            <radialGradient id="pn-asanoha-fade">
-              <stop offset="45%" stopColor="#fff" />
-              <stop offset="100%" stopColor="#fff" stopOpacity="0" />
-            </radialGradient>
-            <mask id="pn-asanoha-mask">
-              <circle cx="120" cy="120" r="120" fill="url(#pn-asanoha-fade)" />
-            </mask>
-          </defs>
-          <rect width="240" height="240" fill="url(#pn-asanoha)" mask="url(#pn-asanoha-mask)" />
-        </svg>
+        />
         {/* The app, small and live: each pillar in the sidebar opens its
             own panel, and until a visitor picks one the window follows the
             heading's noun. */}

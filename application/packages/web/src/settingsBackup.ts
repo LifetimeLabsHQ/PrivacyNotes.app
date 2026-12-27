@@ -18,12 +18,12 @@ import {
   applyThemeSettingsSnapshot,
   DARK_THEMES,
   getFavicons,
+  setFavicons,
   hasAnyCustomThemeSlot,
   isFreeTheme,
   LIGHT_THEMES,
   reconcileCustomSlots,
   resetAppearance,
-  setFavicons,
   snapshotThemeSettings,
   type Theme,
   type ThemeChoice,
@@ -62,6 +62,7 @@ import { DEFAULT_FULL_SCREEN_SCALE, isFullScreenScale, readFullScreenScale, writ
 import type { DayKind } from './notesViewUtils';
 import { currentLanguageChoice, setLanguage } from './languages';
 import { setSingleKeys, singleKeysOn } from './singleKeys';
+import { readVimrc, setVimKeys, setVimrc, vimKeysOn } from './vim/vimPrefs';
 
 export const SETTINGS_BACKUP_FORMAT = 'privacynotes-settings' as const;
 export const SETTINGS_BACKUP_VERSION = 1 as const;
@@ -97,10 +98,12 @@ export const SETTINGS_BACKUP_ACCOUNT_SCALARS = [
   'checkedTaskStyle',
   'taskDoneStamp',
   'typedSymbols',
+  'showLinks',
   'linkSuggestions',
   'confirmTrash',
   'confirmArchive',
   'confirmLeakCheck',
+  'leakChecks',
   'spaces',
   'autoDeleteTrashDays',
   'colorTheme',
@@ -152,6 +155,7 @@ export const SETTINGS_BACKUP_REGISTER_RESTORE = [
   'customIcons',
   'themeIcons',
   'graphViews',
+  'smartViews',
   'itemStyles',
   'spaceSlots',
 ] as const satisfies readonly (keyof UserSettings)[];
@@ -212,6 +216,8 @@ export const SETTINGS_BACKUP_DEVICE_STORAGE_KEYS = [
   'privacynotes.language',
   'privacynotes.langExplicit',
   'privacynotes.singleKeys',
+  'privacynotes.vimKeys',
+  'privacynotes.vimrc',
 ] as const;
 
 type TrackerPrefsSnapshot = Pick<TrackerSettings, (typeof SETTINGS_BACKUP_TRACKER_PREFS)[number]>;
@@ -242,6 +248,8 @@ export interface DeviceSettingsSnapshot {
   calendarWellness: boolean;
   language: string;
   singleKeys: boolean;
+  vimKeys: boolean;
+  vimrc: string;
 }
 
 export interface SettingsBackupFile {
@@ -319,6 +327,8 @@ export function snapshotDeviceSettings(): DeviceSettingsSnapshot {
     calendarWellness: readCalendarWellness(),
     language: currentLanguageChoice(),
     singleKeys: singleKeysOn(),
+    vimKeys: vimKeysOn(),
+    vimrc: readVimrc(),
   };
 }
 
@@ -409,7 +419,7 @@ function detectGroups(
     || 'sourcePreview' in device
     || 'sourcePreviewFirst' in device
     || 'fullScreenScale' in device
-    || hasAny(['editorMode', 'lineSpacing', 'nestedNumbers', 'pageNumbers', 'typedSymbols', 'linkSuggestions', 'tasksShowDone', 'sinkCheckedTasks', 'groupCheckedTasks', 'taskConfetti', 'taskCheckboxEffects', 'checkedTaskStyle', 'taskDoneStamp', 'imageSpaceSaver', 'imageSpaceSaverLevel', 'imageStripMetadata', 'imagePhotoLocation', 'imageContactCeiling', 'pwGen'])
+    || hasAny(['editorMode', 'lineSpacing', 'nestedNumbers', 'pageNumbers', 'typedSymbols', 'showLinks', 'linkSuggestions', 'tasksShowDone', 'sinkCheckedTasks', 'groupCheckedTasks', 'taskConfetti', 'taskCheckboxEffects', 'checkedTaskStyle', 'taskDoneStamp', 'imageSpaceSaver', 'imageSpaceSaverLevel', 'imageStripMetadata', 'imagePhotoLocation', 'imageContactCeiling', 'pwGen'])
   ) {
     groups.push('editor');
   }
@@ -417,7 +427,7 @@ function detectGroups(
     'viewMode' in device
     || 'openInTabs' in device
     || 'reopenLastOpen' in device
-    || hasAny(['viewMode', 'listPrefs', 'scopedListPrefs', 'hiddenViews', 'viewOrder', 'hiddenInAll', 'archivedInAll', 'includeSubfolders', 'startView', 'spaces', 'spaceSlots', 'folderSort', 'sidebarBrowse', 'favoriteTags', 'graphViews', 'confirmTrash', 'confirmArchive', 'confirmLeakCheck', 'autoDeleteTrashDays'])
+    || hasAny(['viewMode', 'listPrefs', 'scopedListPrefs', 'hiddenViews', 'viewOrder', 'hiddenInAll', 'archivedInAll', 'includeSubfolders', 'startView', 'spaces', 'spaceSlots', 'folderSort', 'sidebarBrowse', 'favoriteTags', 'graphViews', 'smartViews', 'confirmTrash', 'confirmArchive', 'confirmLeakCheck', 'leakChecks', 'autoDeleteTrashDays'])
   ) {
     groups.push('layout');
   }
@@ -439,7 +449,7 @@ function detectGroups(
   ) {
     groups.push('trackers');
   }
-  if ('language' in device || 'singleKeys' in device) {
+  if ('language' in device || 'singleKeys' in device || 'vimKeys' in device || 'vimrc' in device) {
     groups.push('language');
   }
   return groups;
@@ -591,6 +601,10 @@ export function applyAccountSettingsBackup(
       (next as Record<string, unknown>)[key] = parsed.account[key];
     }
   }
+  // Restoring preferences must not shorten a stay in Trash or turn deletion on.
+  if (prev.autoDeleteTrashDays === 0 || (next.autoDeleteTrashDays > 0 && next.autoDeleteTrashDays < prev.autoDeleteTrashDays)) {
+    next.autoDeleteTrashDays = prev.autoDeleteTrashDays;
+  }
   // A file never sets the alias generator's mailbox or domain: someone else's
   // file would sign this person up under the author's address.
   if (parsed.account.pwGen) {
@@ -612,6 +626,9 @@ export function applyAccountSettingsBackup(
     };
   }
   if (prev.imageStripMetadata === 'on') next.imageStripMetadata = 'on';
+  if (prev.imagePhotoLocation === 'off') next.imagePhotoLocation = 'off';
+  if (!prev.leakChecks) next.leakChecks = false;
+  if (prev.confirmLeakCheck) next.confirmLeakCheck = true;
 
   for (const key of SETTINGS_BACKUP_REGISTER_OVERWRITE) {
     if (Object.hasOwn(parsed.account, key)) {
@@ -641,11 +658,11 @@ export function applyAccountSettingsBackup(
 
 const QUICK_THEME_CHOICE_RE = /^(default|warm-cream|slate|sage|soft-dark|navy-depths|oled|custom:[a-z0-9]{1,24})$/;
 
-function readQuickList(raw: unknown, allowProThemes: boolean): ThemeChoice[] | null {
+function readQuickList(raw: unknown, allowPro: boolean): ThemeChoice[] | null {
   if (!Array.isArray(raw)) return null;
   return raw
     .filter((v): v is ThemeChoice => typeof v === 'string' && QUICK_THEME_CHOICE_RE.test(v))
-    .filter((c) => allowProThemes || isFreeTheme(c))
+    .filter((c) => allowPro || isFreeTheme(c))
     .slice(0, QUICK_THEMES_MAX);
 }
 
@@ -656,23 +673,22 @@ const VALID_DAY_KINDS = new Set<string>(['event', 'journal', 'note', 'task', 'co
 export async function applyDeviceSettingsBackup(
   parsed: ParsedSettingsBackup,
   opts: {
-    allowProThemes: boolean;
+    /** The account is Pro or the demo (`proUnlocked`): only then do Pro
+     *  themes and vim keys on restore. */
+    allowPro: boolean;
     customThemes: CustomThemes;
     themeIcons: CustomIcons;
   },
 ): Promise<void> {
   const d = parsed.device;
   if (isRecord(d.theme)) {
-    // A file may not turn Website icons on in a local-only vault whose icons
-    // are off: the lookups would leave the device unasked.
-    const keepIconsOff = isLocalTruthOnly() && !getFavicons();
-    applyThemeSettingsSnapshot(d.theme, opts.allowProThemes);
-    if (keepIconsOff) setFavicons(false);
+    // Keep lookups off before the theme notifies subscribers.
+    applyThemeSettingsSnapshot(getFavicons() ? d.theme : { ...d.theme, favicons: false }, opts.allowPro);
   }
   if (isRecord(d.quickThemes)) {
-    const light = readQuickList(d.quickThemes.light, opts.allowProThemes);
+    const light = readQuickList(d.quickThemes.light, opts.allowPro);
     if (light) restoreQuickThemes('light', light);
-    const dark = readQuickList(d.quickThemes.dark, opts.allowProThemes);
+    const dark = readQuickList(d.quickThemes.dark, opts.allowPro);
     if (dark) restoreQuickThemes('dark', dark);
   }
   if (typeof d.seasonalEffect === 'boolean') setSeasonalEffectEnabled(d.seasonalEffect);
@@ -686,7 +702,7 @@ export async function applyDeviceSettingsBackup(
   if (typeof d.sourcePreview === 'boolean') writeSourcePreviewPref(d.sourcePreview);
   if (typeof d.sourcePreviewFirst === 'boolean') writeSourcePreviewFirst(d.sourcePreviewFirst);
   if (isFullScreenScale(d.fullScreenScale)) writeFullScreenScale(d.fullScreenScale);
-  if (d.viewMode === 'auto' || d.viewMode === 'list' || d.viewMode === 'grid') {
+  if (d.viewMode === null || d.viewMode === 'auto' || d.viewMode === 'list' || d.viewMode === 'grid') {
     setDeviceViewMode(d.viewMode);
   }
   if (typeof d.openInTabs === 'boolean') setOpenInTabs(d.openInTabs);
@@ -709,6 +725,12 @@ export async function applyDeviceSettingsBackup(
     setLanguage(d.language);
   }
   if (typeof d.singleKeys === 'boolean') setSingleKeys(d.singleKeys);
+  // Vim keys are Pro: a free account ignores a file's "on", and its "off"
+  // still applies. The vimrc is kept on any account, capped at 64 KB by
+  // setVimrc. An empty or blank one leaves the device's as it is, as a
+  // reset does.
+  if (typeof d.vimKeys === 'boolean' && (opts.allowPro || !d.vimKeys)) setVimKeys(d.vimKeys);
+  if (typeof d.vimrc === 'string' && d.vimrc.trim()) setVimrc(d.vimrc);
 
   // Resolve any active custom or shipped community/team theme slot immediately
   // so the restored palette repaints even if `userSettings.customThemes` did
@@ -737,7 +759,7 @@ export type SettingsResetScope = 'device' | 'all';
  *  reusing the settings backup allowlist. Tombstones overwrite registers
  *  (`formatBar`, `dashboard`) with `stampAfter` so sync propagates the reset.
  *  Leaves secrets, locks, bookkeeping, folders, pinned tabs, default templates,
- *  user-created themes/icons/graph views, item styles, tracker/medication
+ *  user-created themes/icons/graph views/smart views, item styles, tracker/medication
  *  definitions, alias mailbox base, and subscribed calendars untouched. */
 export function resetAccountSettings(prev: UserSettings): UserSettings {
   const defaults = defaultSettings();
@@ -746,6 +768,7 @@ export function resetAccountSettings(prev: UserSettings): UserSettings {
   for (const key of SETTINGS_BACKUP_ACCOUNT_SCALARS) {
     (next as Record<string, unknown>)[key] = defaults[key];
   }
+  next.autoDeleteTrashDays = prev.autoDeleteTrashDays;
   // Keep the person's own alias mailbox/domain, matching restore boundaries.
   next.pwGen = {
     ...defaults.pwGen,
@@ -767,7 +790,7 @@ export function resetAccountSettings(prev: UserSettings): UserSettings {
 }
 
 /** Reset every device-local preference in `SETTINGS_BACKUP_DEVICE_STORAGE_KEYS`
- *  back to its initial default and repaint immediately. Never touches auth,
+ *  but the vimrc (below) back to its initial default and repaint immediately. Never touches auth,
  *  PIN/biometric/app-lock state, sync cursors, or automatic backup config. */
 export function resetDeviceSettings(): void {
   resetAppearance();
@@ -795,4 +818,8 @@ export function resetDeviceSettings(): void {
   setCalendarWellness(true);
   setLanguage('system');
   setSingleKeys(true);
+  // The one named exception to "reset reverts every key in the device list":
+  // vim keys go off (VIM_KEYS_KEY removed) and the vimrc (VIMRC_KEY), the
+  // person's own text, is kept.
+  setVimKeys(false);
 }

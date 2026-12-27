@@ -1,7 +1,8 @@
 import { StatsModal, GraphModal } from './settingsCategories';
 import { weekReflectionFor, noteLinkName, hasStructuredBody } from '../notesViewUtils';
 import { CheckInUnitsContext } from '../checkIn';
-import { updateNote } from '../notesRepo';
+import { openEditorBody } from '../flushStash';
+import { updateNoteFrom } from '../notesRepo';
 import { noteLinkKey, resolveNoteLinkMatches } from '../noteLinks';
 import { shutSectionOfLink } from '../sectionLock';
 import { setPairHidden } from '../dismissedSuggestions';
@@ -12,6 +13,7 @@ import type { LocalNote } from '../db';
 import type { UserSettings } from '../userSettings';
 import type { Authed } from './shellTypes';
 import type { Dispatch, SetStateAction, RefObject, MutableRefObject } from 'react';
+import type { UnlinkOptions } from '../graph/modal/types';
 import type { LinkIndex } from '../connectionsIndex';
 import type { EditorHandle } from '../Editor';
 import type { View } from '../views';
@@ -37,6 +39,7 @@ export function renderStatsModal(args: {
   const { notes, userSettings } = settingsBag;
   return showStats && (
     <StatsModal
+      onOpenRewind={() => shell.setShowRewind(true)}
       notes={notes}
       isNoteLocked={isNoteLocked}
       // Deleted medications included on purpose: their log entries
@@ -44,6 +47,7 @@ export function renderStatsModal(args: {
       // nothing can resolve the id back into a name.
       medications={userSettings.medications}
       notesCreated={userSettings.notesCreated}
+      writingDays={userSettings.writingDays?.dates}
       firstSeenAt={userSettings.firstSeenAt}
       trackerSettings={userSettings.trackerSettings}
       factors={userSettings.factors}
@@ -106,6 +110,7 @@ export function renderGraphModal(args: {
   const { spacesOn, viewSpace } = spacesBag;
   const { liveNotes, allLiveNotes } = noteLists;
   const { sideRoom, offersSideBySide, openSideBySide, sideNoteId, focusAt, bumpRight, bumpLeft } = sidePane;
+
   return showGraph && (
     <CheckInUnitsContext.Provider value={checkInUnits}>
     <GraphModal
@@ -140,109 +145,12 @@ export function renderGraphModal(args: {
         if (opts?.newTab) { openInTab([noteId]); return; }
         openNoteById(noteId);
       }}
-      onLinkNotes={async (sourceId, targetId, suggested) => {
-        const [
-          { addItemNoteLink, canStoreNoteLinks, insertEditorFootnoteNoteLink },
-          { isEligibleGraphItem },
-        ] = await Promise.all([import('../noteLinkEdit'), import('../graph/graphModel')]);
-        const freshNotes = latestNotesRef.current;
-        const source = freshNotes.find((n) => n.id === sourceId);
-        const target = freshNotes.find((n) => n.id === targetId);
-        if (!source || !target) return false;
-        if (!isEligibleGraphItem(source, isNoteLocked) || !isEligibleGraphItem(target, isNoteLocked)) return false;
-        if (!canStoreNoteLinks(source.type) || source.locked === 1) return false;
-        const targetName = noteLinkName(target, isNoteLocked(target));
-        if (!targetName) return false;
-        if (linkIndex.outgoing.get(source.id)?.ids.includes(target.id)) return false;
-        const openPaneEditor =
-          source.id === selectedId
-            ? editorRef.current
-            : source.id === sideNoteId
-              ? sideEditorRef.current
-              : null;
-        const currentBody = withFreshestBody(source).body;
-        const nextBody = addItemNoteLink(
-          { type: source.type, body: currentBody },
-          targetName,
-          Boolean(suggested),
-        );
-        if (nextBody === null) return false;
-        if (!hasStructuredBody(source.type)) {
-          const liveEditor = !isEditorStale(source.id) ? openPaneEditor?.getEditor() : null;
-          if (
-            liveEditor &&
-            insertEditorFootnoteNoteLink(liveEditor, targetName, {
-              suggested: Boolean(suggested),
-              focus: false,
-            })
-          ) {
-            openPaneEditor?.flushPendingSave();
-            flushEditingBody();
-            return true;
-          }
-        }
-        // Keep editingBodyRef populated until after the liveEditor branch above so
-        // handleBodyChange sees prevBody === known, then flush before direct Dexie write.
-        flushEditingBody();
-        const written = await updateNote(source.id, { body: nextBody });
-        if (!written) return false;
-        if (!hasStructuredBody(source.type)) {
-          if (openPaneEditor && !isEditorStale(source.id) && openPaneEditor.replaceBody(nextBody)) {
-            resetEditorBody(source.id, nextBody);
-          } else {
-            editingBodyRef.current.delete(source.id);
-            if (source.id === selectedId) setEditorRevision((r) => r + 1);
-            else if (source.id === sideNoteId) {
-              if (focusAt === 'left') bumpRight();
-              else bumpLeft();
-            }
-          }
-        }
-        await refresh();
-        scheduleSync();
-        return true;
-      }}
-      onUnlinkNotes={async (sourceId, targetId) => {
-        const [
-          { canStoreNoteLinks, removeItemNoteLink },
-          { isEligibleGraphItem },
-        ] = await Promise.all([import('../noteLinkEdit'), import('../graph/graphModel')]);
-        const freshNotes = latestNotesRef.current;
-        const source = freshNotes.find((n) => n.id === sourceId);
-        const target = freshNotes.find((n) => n.id === targetId);
-        if (!source || !target) return false;
-        if (!isEligibleGraphItem(source, isNoteLocked) || !isEligibleGraphItem(target, isNoteLocked)) return false;
-        if (!canStoreNoteLinks(source.type) || source.locked === 1) return false;
-        const targetName = noteLinkName(target, isNoteLocked(target));
-        if (!targetName) return false;
-        const openPaneEditor =
-          source.id === selectedId
-            ? editorRef.current
-            : source.id === sideNoteId
-              ? sideEditorRef.current
-              : null;
-        const currentBody = withFreshestBody(source).body;
-        const nextBody = removeItemNoteLink({ type: source.type, body: currentBody }, targetName);
-        if (nextBody === null) return false;
-        flushEditingBody();
-        const written = await updateNote(source.id, { body: nextBody });
-        if (!written) return false;
-        if (!hasStructuredBody(source.type)) {
-          if (openPaneEditor && !isEditorStale(source.id) && openPaneEditor.replaceBody(nextBody)) {
-            resetEditorBody(source.id, nextBody);
-          } else {
-            editingBodyRef.current.delete(source.id);
-            if (source.id === selectedId) setEditorRevision((r) => r + 1);
-            else if (source.id === sideNoteId) {
-              if (focusAt === 'left') bumpRight();
-              else bumpLeft();
-            }
-          }
-        }
-        await refresh();
-        scheduleSync();
-        return true;
-      }}
+      {...graphLinkActions({
+        nameOf: (target) => noteLinkName(target, isNoteLocked(target)),
+        selectedId, sideNoteId, focusAt, bumpLeft, bumpRight, editorRef, sideEditorRef,
+        latestNotesRef, linkIndex, isNoteLocked, withFreshestBody, isEditorStale, flushEditingBody,
+        editingBodyRef, resetEditorBody, setEditorRevision, refresh, scheduleSync,
+      })}
       onCreateMissingNote={async (title, opts) => {
         const named = title.trim();
         if (!noteLinkKey(named)) return;
@@ -250,7 +158,7 @@ export function renderGraphModal(args: {
         // A target behind a shut section or a locked untitled bookmark
         // lands in missing links; open its gate instead of creating a
         // second item of that title.
-        const matches = resolveNoteLinkMatches(liveNotes, named, noteLinkName);
+        const matches = resolveNoteLinkMatches(liveNotes, named, (n) => noteLinkName(n, isNoteLocked(n)));
         if (matches.length === 1) {
           revealNote(matches[0]!);
           return;
@@ -260,7 +168,7 @@ export function renderGraphModal(args: {
           return;
         }
         const behind = shutViews.size
-          ? shutSectionOfLink(resolveNoteLinkMatches(allLiveNotes, named, noteLinkName), shutViews)
+          ? shutSectionOfLink(resolveNoteLinkMatches(allLiveNotes, named, (n) => noteLinkName(n, true)), shutViews)
           : undefined;
         if (behind) {
           await handleSelectView(behind);
@@ -285,4 +193,84 @@ export function renderGraphModal(args: {
     />
     </CheckInUnitsContext.Provider>
   );
+}
+
+type GraphArgs = Parameters<typeof renderGraphModal>[0];
+
+function graphLinkActions(args: Pick<GraphArgs['shell'], 'selectedId'> & Pick<GraphArgs['sidePane'], 'sideNoteId' | 'focusAt' | 'bumpLeft' | 'bumpRight'> &
+  Pick<GraphArgs, 'editorRef' | 'sideEditorRef' | 'latestNotesRef' | 'linkIndex' | 'isNoteLocked' | 'withFreshestBody' |
+    'isEditorStale' | 'flushEditingBody' | 'editingBodyRef' | 'resetEditorBody' | 'setEditorRevision' | 'refresh' | 'scheduleSync'> & { nameOf: (note: LocalNote) => string }) {
+  const {
+    selectedId, sideNoteId, focusAt, bumpLeft, bumpRight, editorRef, sideEditorRef,
+    latestNotesRef, linkIndex, isEditorStale, flushEditingBody,
+    editingBodyRef, resetEditorBody, setEditorRevision, refresh, scheduleSync,
+  } = args;
+  async function editLink(sourceId: string, targetId: string, options: UnlinkOptions & {
+    remove?: boolean; suggested?: boolean;
+  }): Promise<boolean> {
+    const { remove, suggested = false, offerUndo, restore } = options;
+    const pane = sourceId === selectedId ? editorRef : sourceId === sideNoteId ? sideEditorRef : null;
+    const handle = pane?.current;
+    const [
+      { addItemNoteLink, canStoreNoteLinks, insertEditorFootnoteNoteLink, removeItemNoteLink },
+      { isEligibleGraphItem },
+    ] = await Promise.all([import('../noteLinkEdit'), import('../graph/graphModel')]);
+    const source = latestNotesRef.current.find((n) => n.id === sourceId);
+    const target = latestNotesRef.current.find((n) => n.id === targetId);
+    if (!source || !target || pane?.current !== handle) return false;
+    if (!isEligibleGraphItem(source, args.isNoteLocked) || !isEligibleGraphItem(target, args.isNoteLocked)) return false;
+    if (!canStoreNoteLinks(source.type) || source.locked === 1) return false;
+    const targetName = args.nameOf(target);
+    if (!targetName || (!remove && linkIndex.outgoing.get(sourceId)?.ids.includes(targetId))) return false;
+
+    const draft = args.withFreshestBody(source).body;
+    const structured = hasStructuredBody(source.type);
+    const editor = !structured && handle?.getEditor();
+    const doc = editor ? editor.state.doc : null;
+    const shown = pane && !structured ? openEditorBody(sourceId) : undefined;
+    if (pane && (isEditorStale(sourceId) || (shown !== undefined && shown !== draft))) return false;
+    if (!remove && editor && addItemNoteLink({ type: source.type, body: draft }, targetName, suggested) !== null &&
+        insertEditorFootnoteNoteLink(editor, targetName, { suggested, focus: false })) {
+      handle?.flushPendingSave();
+      flushEditingBody();
+      return true;
+    }
+
+    // Closed notes can be newer than the graph. An open pane must still
+    // match the row so its Undo history cannot restore an older document.
+    const buffered = editingBodyRef.current.has(sourceId);
+    flushEditingBody();
+    const unchanged = () => pane?.current === handle && (!editor || editor.state.doc === doc) &&
+      !editingBodyRef.current.has(sourceId) && (!pane || (!isEditorStale(sourceId) &&
+        (structured || openEditorBody(sourceId) === shown)));
+    let before = '';
+    let updatedAt = '';
+    const written = await updateNoteFrom(sourceId, (current) => {
+      if (!unchanged() || current.type !== source.type || current.locked === 1 ||
+          !isEligibleGraphItem(current, args.isNoteLocked) || ((pane || buffered) && current.body !== draft)) return null;
+      if (restore) {
+        return current.updatedAt === restore.updatedAt && current.body === restore.after
+          ? { body: restore.before } : null;
+      }
+      before = current.body;
+      const body = remove ? removeItemNoteLink(current, targetName) : addItemNoteLink(current, targetName, suggested);
+      return body === null ? null : { body };
+    }, { onWrite: stamp => { updatedAt = stamp.updatedAt; } });
+    if (written?.body === undefined) return false;
+    if (offerUndo && updatedAt) offerUndo({ before, after: written.body, updatedAt });
+    if (pane && !structured && unchanged()) {
+      if (handle?.replaceBody(written.body)) resetEditorBody(sourceId, written.body);
+      else if (sourceId === selectedId) setEditorRevision((r) => r + 1);
+      else if (focusAt === 'left') bumpRight();
+      else bumpLeft();
+    }
+    await refresh();
+    scheduleSync();
+    return true;
+  }
+
+  return {
+    onLinkNotes: (source: string, target: string, suggested?: boolean) => editLink(source, target, { suggested }),
+    onUnlinkNotes: (source: string, target: string, options?: UnlinkOptions) => editLink(source, target, { remove: true, ...options }),
+  };
 }

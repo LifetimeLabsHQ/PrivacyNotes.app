@@ -68,6 +68,7 @@ export interface KeyboardShortcutHandlers {
   handleTrash: (id: string) => void;
   /** Open the Delete window for this item, whatever the setting says. */
   askDelete: (id: string) => void;
+  askSelectedDelete: () => void;
   /** Close the open note editor (Escape). */
   closeEditor: () => void;
   /** The last step of Escape: go to Home when Home is the start view and
@@ -107,6 +108,8 @@ export interface KeyboardShortcutHandlers {
   /** A Calendar key; false when nothing ran (an item is open over it). */
   calendarKey: (key: 'today' | 'day' | 'week' | 'month' | 'new') => boolean;
   selectAllVisible: () => void;
+  /** True while a Shared Space is open: blocks private-vault shortcuts and allows only harmless global shortcuts. */
+  inSharedSpace?: boolean;
 }
 
 /**
@@ -143,6 +146,7 @@ export function useKeyboardShortcuts(h: KeyboardShortcutHandlers): PaletteRunner
     function onMouse(e: MouseEvent) {
       if (e.button !== 3 && e.button !== 4) return;
       e.preventDefault();
+      if (ref.current.inSharedSpace) return;
       if (e.type === 'mouseup' && !hasOpenOverlay()) ref.current.historyStep(e.button === 3 ? -1 : 1);
     }
     window.addEventListener('mousedown', onMouse);
@@ -329,6 +333,89 @@ function runShortcut(e: KeyboardEvent, h: KeyboardShortcutHandlers): boolean | t
     return true;
   }
 
+  // Keep each group at its priority in the private vault. A key can match
+  // both a character binding and a physical digit (such as Mod+0 for zoom).
+  function runLayoutShortcut(): boolean {
+    if (is('toggleSidebar')) {
+      if (!behind) h.setSidebarCollapsed((v) => !v);
+      return true;
+    }
+
+    // The size of the whole desktop window. A browser keeps the same keys for
+    // its own zoom, so the bindings are desktop-only. Plus and minus are read
+    // as characters, so a keyboard that puts them elsewhere (Swedish, German)
+    // still zooms the right way. ⌥⌘0 is Normal text and ⌥⌘1 to 6 are the
+    // headings, which the bindings keep apart by refusing Option.
+    if (isDesktopApp()) {
+      if (is('zoomIn') || is('zoomOut')) {
+        stepAppZoom(is('zoomIn') ? 1 : -1);
+        return true;
+      }
+      if (is('zoomReset')) {
+        applyAppZoom(DEFAULT_APP_ZOOM);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function runSettingsShortcut(): boolean {
+    if (is('openSettings')) {
+      if (!behind) h.setShowSettings(true);
+      return true;
+    }
+    if (is('lockApp')) {
+      if (!behind) h.lockApp?.();
+      return true;
+    }
+    if (is('toggleTheme')) {
+      if (!behind) h.toggleTheme();
+      return true;
+    }
+    return false;
+  }
+
+  function runHelpShortcut(): boolean {
+    // ? also closes the list it opened, which is an overlay itself.
+    if (is('help') && (h.hotkeysOpen || !behind)) {
+      if (h.hotkeysOpen) h.setShowSettings(false);
+      else h.openHotkeys();
+      return true;
+    }
+    return false;
+  }
+
+  // While a Shared Space is open, allow only harmless global app shortcuts
+  // and block every private-vault command, search, switcher, tab, and edit key.
+  if (h.inSharedSpace) {
+    if (runLayoutShortcut() || runSettingsShortcut()) return true;
+    if (is('closeTab')) {
+      const altKey = !(e.metaKey || e.ctrlKey);
+      if (altKey) return false;
+      if (hasOpenOverlay()) closeTopOverlay();
+      return true;
+    }
+    if (is('escape')) {
+      if (h.fullScreenMode) { h.exitFullScreen(); return true; }
+      if (h.zenMode) { h.setZenMode(false); return true; }
+      return false;
+    }
+    // Swallow private modifier shortcuts so browser defaults do not fire and private surfaces never open.
+    if (
+      is('quickSwitcher')
+      || (is('commandMode') && (e.metaKey || e.ctrlKey))
+      || is('graph')
+      || is('newNote')
+      || is('newMenu')
+      || is('switchSpace')
+      || is('syncNow')
+      || is('invisibles')
+    ) {
+      return true;
+    }
+    return !typing && singleKeysOn() && runHelpShortcut();
+  }
+
   if (is('graph')) {
     if (!behind) h.openGraph();
     return true;
@@ -368,7 +455,7 @@ function runShortcut(e: KeyboardEvent, h: KeyboardShortcutHandlers): boolean | t
   // there is none, because on a Mac it types „.
   if (is('closeTab')) {
     const altKey = !(e.metaKey || e.ctrlKey);
-    if (altKey) return h.closeActiveTab();
+    if (altKey) return !behind && h.closeActiveTab();
     if (hasOpenOverlay()) closeTopOverlay();
     else if (!h.closeActiveTab() && h.selectedId) h.closeEditor();
     return true;
@@ -378,26 +465,7 @@ function runShortcut(e: KeyboardEvent, h: KeyboardShortcutHandlers): boolean | t
     return true;
   }
 
-  if (is('toggleSidebar')) {
-    if (!behind) h.setSidebarCollapsed((v) => !v);
-    return true;
-  }
-
-  // The size of the whole desktop window. A browser keeps the same keys for
-  // its own zoom, so the bindings are desktop-only. Plus and minus are read
-  // as characters, so a keyboard that puts them elsewhere (Swedish, German)
-  // still zooms the right way. ⌥⌘0 is Normal text and ⌥⌘1 to 6 are the
-  // headings, which the bindings keep apart by refusing Option.
-  if (isDesktopApp()) {
-    if (is('zoomIn') || is('zoomOut')) {
-      stepAppZoom(is('zoomIn') ? 1 : -1);
-      return true;
-    }
-    if (is('zoomReset')) {
-      applyAppZoom(DEFAULT_APP_ZOOM);
-      return true;
-    }
-  }
+  if (runLayoutShortcut()) return true;
 
   if (!behind && (is('historyBack') || is('historyForward'))) {
     h.historyStep(is('historyBack') ? -1 : 1);
@@ -424,20 +492,9 @@ function runShortcut(e: KeyboardEvent, h: KeyboardShortcutHandlers): boolean | t
     return true;
   }
 
-  if (is('openSettings')) {
-    if (!behind) h.setShowSettings(true);
-    return true;
-  }
+  if (runSettingsShortcut()) return true;
   if (is('syncNow')) {
     if (!behind) h.syncNow?.();
-    return true;
-  }
-  if (is('lockApp')) {
-    if (!behind) h.lockApp?.();
-    return true;
-  }
-  if (is('toggleTheme')) {
-    if (!behind) h.toggleTheme();
     return true;
   }
   if (is('invisibles')) {
@@ -447,6 +504,11 @@ function runShortcut(e: KeyboardEvent, h: KeyboardShortcutHandlers): boolean | t
 
   // Let through behind a dialog, so a field in it keeps its own
   // Cmd+Backspace.
+  if (h.selectionMode && (is('moveToTrash') || is('deleteAsk'))) {
+    if (typing || behind || h.view === 'trash') return false;
+    h.askSelectedDelete();
+    return true;
+  }
   if (is('moveToTrash')) {
     if (typing || behind || !h.selectedId || h.view === 'trash') return false;
     void h.handleTrash(h.selectedId);
@@ -458,7 +520,7 @@ function runShortcut(e: KeyboardEvent, h: KeyboardShortcutHandlers): boolean | t
     return true;
   }
 
-  if (h.selectionMode && is('selectAll') && !typing) {
+  if (h.selectionMode && is('selectAll') && !typing && !behind) {
     h.selectAllVisible();
     return true;
   }
@@ -474,12 +536,7 @@ function runShortcut(e: KeyboardEvent, h: KeyboardShortcutHandlers): boolean | t
   // Settings > Hotkeys turned them off. ──
   if (typing || !singleKeysOn()) return false;
 
-  // ? also closes the list it opened, which is an overlay itself.
-  if (is('help') && (h.hotkeysOpen || !behind)) {
-    if (h.hotkeysOpen) h.setShowSettings(false);
-    else h.openHotkeys();
-    return true;
-  }
+  if (runHelpShortcut()) return true;
   if (behind) return false;
 
   if (is('quickAdd')) {

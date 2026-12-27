@@ -37,7 +37,7 @@
     "anyAnswer": "Akákoľvek odpoveď"
   },
   "trackerFocus": {
-    "every_one": "približne každý {{count}} deň",
+    "every_one": "približne každý deň",
     "every_few": "približne každé {{count}} dni",
     "every_other": "približne každých {{count}} dní",
     "last": "zapísané {{when}}",
@@ -46,8 +46,9 @@
     "locked_other": "{{count}} záznamov chránených PIN-om je vynechaných"
   },
   "vaultNew": {
-    "ariaLabel": "Nová položka trezoru",
+    "ariaLabel": "Nová položka trezora",
     "sshKey": "Kľúč SSH",
+    "custom": "Vlastná",
     "generator": "Generátor"
   },
   "totpAttach": {
@@ -60,7 +61,7 @@
     "noMatchingLogins": "Filtru nezodpovedajú žiadne prihlasovacie údaje.",
     "hasTotpBadge": "Má 2FA",
     "pinLockedHint": "Na pripojenie odomkni PIN kódom",
-    "createNewLogin": "Vytvoriť nové prihlasovacie údaje",
+    "createNewLogin": "Nové prihlasovacie údaje",
     "createNewHint": "Uloží sa ako „{{title}}“ v trezore",
     "replaceNotice": "Tieto prihlasovacie údaje už majú kľúč 2FA. Uložením ho nahradíš (predchádzajúci kľúč zostane 30 dní v histórii na tomto zariadení).",
     "saveAction": "Uložiť kód 2FA",
@@ -92,18 +93,31 @@
     "bookmark": "Záložka",
     "clipPage": "Uložiť stránku",
     "contact": "Kontakt",
-    "event": "Udalosť"
+    "event": "Udalosť",
+    "moreVaultItems": "Ďalšie položky trezora",
+    "moreCanvases": "Ďalšie plátna",
+    "vaultItemsTitle": "Položky trezora",
+    "canvasesTitle": "Plátna"
   },
   "vaultFilter": {
+    "ratingFailed": "Niektoré heslá sa nepodarilo skontrolovať.",
+    "ratingPending": "Kontroluje sa sila hesiel",
+    "expiring": "Čoskoro vyprší platnosť",
+    "http": "Weby s HTTP",
+    "noCode": "Tu chýba kód aj prístupový kľúč",
     "label": "Filtrovať Trezor podľa typu",
     "all": "Všetko",
     "logins": "Prihlasovacie údaje",
     "passkeys": "Prístupové kľúče",
+    "totp": "Kódy 2FA",
     "cards": "Karty",
     "personas": "Persony",
     "identities": "Identity",
     "keys": "Kľúče",
     "wifi": "Siete Wi-Fi",
+    "custom": "Vlastné položky",
+    "softwareLicenses": "Softvérové licencie",
+    "healthChecks": "Kontroly zabezpečenia",
     "weak": "Slabé heslá",
     "leaked": "Uniknuté heslá",
     "reused": "Opakované heslá"
@@ -120,6 +134,9 @@
     "autoDelete": "Automatické odstránenie po 30 dňoch",
     "replacedTitle": "Kópie odstránených poznámok"
   },
+  "smartViews": {
+    "title": "Inteligentné zobrazenia"
+  },
   "search": {
     "sortOptions": "Možnosti zoradenia a zobrazenia",
     "placeholderAll": "Hľadať všade…",
@@ -133,7 +150,32 @@
     "placeholderDrawings": "Hľadať v plátnach…",
     "resultCount_one": "{{formatted}} výsledok",
     "resultCount_few": "{{formatted}} výsledky",
-    "resultCount_other": "{{formatted}} výsledkov"
+    "resultCount_other": "{{formatted}} výsledkov",
+    "clearFilter": "Vymazať filter {{filter}}",
+    "closeMatches": "Zobrazujú sa blízke zhody pre „{{words}}“",
+    "modeLabel": "Režim vyhľadávania",
+    "modeSmart": "Inteligentné",
+    "modeExact": "Presné",
+    "matchedByMeaning": "Zhoda podľa významu",
+    "filters": "Filtre",
+    "saveView": "Uložiť zobrazenie",
+    "editView": "Upraviť zobrazenie",
+    "replaceAcross": "Nahradiť v poznámkach",
+    "files": {
+      "title": "Hľadať v súboroch",
+      "saveFailed": "Nepodarilo sa uložiť nastavenie vyhľadávania v súboroch. Skús to znova.",
+      "clearFailed": "Index súborov sa nepodarilo odstrániť. Zapni a vypni vyhľadávanie v súboroch a skús to znova.",
+      "desc": "Prehľadávaj PDF uložené v tomto zariadení a text získaný z obrázkov a nahrávok, kým je táto možnosť zapnutá. Vyhľadávací index je šifrovaný na tomto zariadení. Preskakuje položky Trezora, poznámky chránené PIN-om a chránené sekcie. Vypnutím sa index odstráni.",
+      "reading": "Číta sa PDF {{current}} z {{total}}",
+      "searchable_other": "{{count}} prehľadávateľných súborov",
+      "none": "Na tomto zariadení zatiaľ nie sú žiadne prehľadávateľné súbory",
+      "pdfPage": "PDF · s. {{page}}",
+      "ocr": "OCR · {{name}}",
+      "ocrPicture": "OCR · obrázok",
+      "transcript": "Prepis · {{name}}",
+      "searchable_one": "{{count}} prehľadávateľný súbor",
+      "searchable_few": "{{count}} prehľadávateľné súbory"
+    }
   },
   "selection": {
     "countOf": "Vybrané: {{selected}} z {{total}}",
@@ -204,6 +246,7 @@
     "tasks_one": "Úloha",
     "tasks_few": "Úlohy",
     "tasks_other": "Úloh",
+    "openTotal": "otvorených celkom",
     "today": "Dnes"
   },
   "toast": {
@@ -211,10 +254,10 @@
     "imageError": "Chyba obrázka: {{error}}",
     "uploadFailedFor": "Nahratie súboru „{{filename}}“ zlyhalo: {{error}}",
     "uploadsHeld": "Dnešný limit nahrávania je vyčerpaný. Tvoje obrázky a súbory sú v bezpečí v tomto zariadení a nahrajú sa po {{time}}.",
-    "importedSyncing_one": "Importovala sa {{count}} poznámka. Synchronizuje sa…",
-    "importedSyncing_few": "Importovali sa {{count}} poznámky. Synchronizuje sa…",
-    "importedSyncing_many": "Importovalo sa {{count}} poznámky. Synchronizuje sa…",
-    "importedSyncing_other": "Importovalo sa {{count}} poznámok. Synchronizuje sa…",
+    "importedSyncing_one": "Importovala sa {{count}} položka.",
+    "importedSyncing_few": "Importovali sa {{count}} položky.",
+    "importedSyncing_many": "Importovalo sa {{count}} položky.",
+    "importedSyncing_other": "Importovalo sa {{count}} položiek.",
     "addedTag_one": "Značka #{{tag}} pridaná k {{count}} položke",
     "addedTag_few": "Značka #{{tag}} pridaná k {{count}} položkám",
     "addedTag_many": "Značka #{{tag}} pridaná k {{count}} položky",
@@ -238,12 +281,14 @@
       "partial": "Prišla časť tvojej platby kryptomenou. Zvyšok pošli na platobnej stránke, kým odkaz nevyprší.",
       "ended": "Platnosť odkazu na platbu kryptomenou vypršala skôr, ako prišla celá platba.",
       "paid": "Tvoja platba kryptomenou je potvrdená. Pro je zapnuté.",
+      "seatWaiting": "Čaká sa na tvoju platbu kryptomenou za licencie. Tvoje licencie sa aktivujú po potvrdení.",
+      "seatSeen": "Platba kryptomenou za licencie zachytená. Tvoje licencie sa aktivujú, keď ju sieť potvrdí, pri Bitcoine zvyčajne do hodiny.",
+      "seatPaid": "Tvoja platba kryptomenou za licencie je potvrdená. Tvoje nové licencie sú pripravené v Nastavenia > Účet a synchronizácia.",
       "openPayment": "Platobná stránka"
     },
     "snapshotPaused": "História poznámky je pozastavená. Tvoj tarif Pro vyzerá neaktívny. Nové úpravy sa nebudú ukladať ako verzie, kým sa Pro neobnoví.",
     "restorePro": "Obnoviť Pro",
-    "storagePastDue": "Platba za predplatné úložiska zlyhala. Aktualizuj kartu v Paddle, aby sa nestratila dodatočná kapacita.",
-    "updateCard": "Aktualizovať kartu"
+    "storagePastDue": "Platba za úložisko je po splatnosti. Aktualizuj spôsob platby, aby ti dodatočný priestor zostal."
   },
   "sidebar": {
     "collapse": "Zbaliť bočný panel"
@@ -266,8 +311,9 @@
   },
   "emptyEditor": {
     "selectFile": "Vyber súbor na náhľad",
-    "uploadFiles": "Alebo nahraj nové súbory do svojho šifrovaného trezoru.",
+    "uploadFiles": "Alebo nahraj nové súbory do svojho šifrovaného trezora.",
     "selectNote": "Vyber poznámku alebo vytvor novú.",
+    "selectVaultItem": "Vyber položku alebo zvoľ {{action}} a pridaj prihlasovacie údaje, kartu alebo kľúč.",
     "selectMarkdown": "Otvor súbor Markdown a čítaj ho tu."
   },
   "zen": {
@@ -286,6 +332,8 @@
   },
   "editor": {
     "backToList": "Späť na zoznam poznámok",
+    "navigationHistory": "História prechádzania",
+    "removeVisit": "Odobrať túto návštevu",
     "pageNumber": "Strana {{value}}",
     "backToGrid": "Späť na mriežku",
     "closeSide": "Zavrieť tento panel",
@@ -295,6 +343,7 @@
     "titlePlaceholderIdentity": "napr. Osobné",
     "titlePlaceholderWifi": "napr. Domáca Wi-Fi",
     "titlePlaceholderPersona": "napr. Nakupovanie",
+    "titlePlaceholderLicense": "Názov aplikácie alebo softvéru",
     "unlocked": "Odomknutá",
     "lock": "Zamknúť",
     "lockNow": "Zamknúť teraz",
@@ -316,7 +365,9 @@
     "footerMore": "Možnosti zobrazenia",
     "footerDivider": "Deliaca čiara",
     "footerAlwaysShow": "Vždy zobraziť",
+    "listTotals": "Súčty v zozname",
     "charCount": "Počet znakov",
+    "taskProgress": "Postup úloh",
     "undo": "Vrátiť späť",
     "redo": "Znova",
     "hide": "Skryť",
@@ -334,12 +385,12 @@
   "share": {
     "hover": "Zdieľať / Exportovať",
     "ariaLabel": "Zdieľať alebo exportovať",
-    "shortcutNote": "Odkaz na poznámku",
-    "shortcutItem": "Odkaz na položku",
+    "shortcutNote": "Skratka na poznámku",
+    "shortcutItem": "Skratka na položku",
     "shortcutDesc": "Otvor to z iných aplikácií.",
     "noteLinkDesc": "Odkáž na to v inej poznámke.",
-    "formatWebPage": "Webová stránka",
-    "formatWord": "Dokument Word",
+    "formatWebPage": "HTML",
+    "formatWord": "Word",
     "formatPrint": "Tlačiť",
     "formatPicture": "Obrázok",
     "formatVector": "Vektor",
@@ -347,6 +398,7 @@
     "printTitle": "Tlačiť / Uložiť ako PDF",
     "burnTitle": "Zdieľať a spáliť po prečítaní",
     "burnDesc": "Jednorazový odkaz, ktorý sa sám zničí.",
+    "drawingPngLimit": "PNG podporuje najviac {{size}} px na stranu. Pre plnú veľkosť zvoľ SVG.",
     "drawingExportBackground": "Zahrnúť pozadie",
     "drawingExportDarkMode": "Tmavé farby",
     "formatJson": "JSON"
@@ -431,9 +483,15 @@
   "personaTrash_other": "Personu {{name}} používa {{count}} prihlasovacích údajov: {{logins}}. Zachovajú si všetky údaje; odstránia sa iba prepojenia. Obnov personu {{name}} z koša a prepojenia sa vrátia.",
   "personaTrashMore": "a ďalšie: {{count}}",
   "bulkTrash": {
+    "checked_other": "Odstrániť <highlight>{{count}} zaškrtnutých položiek</highlight>? Presuň ich do koša, ak ich chceš neskôr obnoviť, alebo ich odstráň navždy.",
+    "hidden_other": "{{count}} zaškrtnutých položiek je mimo aktuálneho filtra.",
+    "hidden_one": "{{count}} zaškrtnutá položka je mimo aktuálneho filtra.",
+    "hidden_few": "{{count}} zaškrtnuté položky sú mimo aktuálneho filtra.",
+    "checked_one": "Odstrániť <highlight>{{count}} zaškrtnutú položku</highlight>? Presuň ju do koša, ak ju chceš neskôr obnoviť, alebo ju odstráň navždy.",
+    "checked_few": "Odstrániť <highlight>{{count}} zaškrtnuté položky</highlight>? Presuň ich do koša, ak ich chceš neskôr obnoviť, alebo ich odstráň navždy.",
     "body_one": "Odstrániť <highlight>{{count}} položku</highlight>? Presuň ju do koša, ak ju chceš neskôr obnoviť, alebo ju odstráň navždy.",
     "body_few": "Odstrániť <highlight>{{count}} položky</highlight>? Presuň ich do koša, ak ich chceš neskôr obnoviť, alebo ich odstráň navždy.",
-    "body_many": "Presunúť <highlight>{{count}} položky</highlight> do koša? Neskôr ich môžeš obnoviť.",
+    "body_many": "Odstrániť <highlight>{{count}} položky</highlight>? Presuň ich do koša, ak ich chceš neskôr obnoviť, alebo ich odstráň navždy.",
     "body_other": "Odstrániť <highlight>{{count}} položiek</highlight>? Presuň ich do koša, ak ich chceš neskôr obnoviť, alebo ich odstráň navždy.",
     "confirm": "Presunúť do koša",
     "keys": "Mimo tohto okna <kbd>{{trash}}</kbd> presunie položku do koša okamžite a <kbd>{{ask}}</kbd> otvorí toto okno aj po voľbe „Už sa nepýtať“.",
@@ -457,6 +515,7 @@
   },
   "tagConfirm": {
     "mergeTitle": "Zlúčiť značky",
+    "exactSpelling": "Zhoduje sa viac značiek. Napíš značku presne tak, ako sa zobrazuje v bočnom paneli.",
     "mergeConfirm": "Zlúčiť",
     "mergeBody_one": "Značka <highlight>„{{targetTag}}“</highlight> už existuje. Zlúčiť do nej <highlight>{{count}} poznámku</highlight>, ktorá má teraz značku „{{tag}}“?",
     "mergeBody_few": "Značka <highlight>„{{targetTag}}“</highlight> už existuje. Zlúčiť do nej <highlight>{{count}} poznámky</highlight>, ktoré majú teraz značku „{{tag}}“?",
@@ -504,7 +563,7 @@
     "relatedMention": "Zmienka: {{name}}",
     "meaningDoor": "Inteligentné prepojenia: nájdi poznámky s rovnakým významom pomocou offline AI",
     "meaningDoorNo": "Už nezobrazovať",
-    "meaningDoorHidden": "Skryté vo všetkých poznámkach. Inteligentné prepojenia zostávajú v časti Nastavenia > Na stiahnutie > Pluginy.",
+    "meaningDoorHidden": "Skryté vo všetkých poznámkach. Inteligentné prepojenia zostávajú v časti Nastavenia > Aplikácie a pluginy > Spravovať pluginy.",
     "hideSuggestions": "Skryť navrhované prepojenia",
     "notRelated": "Nesúvisí",
     "notRelatedDone": "Už sa nenavrhuje",
@@ -523,7 +582,7 @@
     },
     "resetTitle": "Vymazať plátno?",
     "resetBody": "Odstráni sa všetko na plátne. Cez Vrátiť späť sa to dá obnoviť.",
-    "hotkeysTitle": "Klávesové skratky kreslenia",
+    "hotkeysTitle": "Skratky pre kreslenie",
     "tools": {
       "label": "Nástroje na kreslenie",
       "keepTool": "Ponechať nástroj po kreslení",
@@ -634,7 +693,7 @@
     "to": "Do",
     "saveAsNote": "Uložiť ako novú poznámku",
     "needPair": "Stiahnuť: {{language}} · {{size}}",
-    "noModel": "Z tohto jazyka sa zatiaľ nedá prekladať.",
+    "noModel": "Preklad pre tento jazyk nie je dostupný.",
     "nothing": "Táto poznámka neobsahuje žiadne slová na preklad.",
     "turnOn": "Zapnúť: {{language}}",
     "failed": "Túto poznámku sa nepodarilo preložiť. Skús to znova.",
@@ -735,6 +794,7 @@
     "dismissedToast": "Skrytý návrh medzi „{{source}}“ a „{{target}}“",
     "showMoreRows": "Zobraziť ďalšie ({{count}})",
     "townsLoadFailed": "Nepodarilo sa načítať offline zoznam miest.",
+    "placesMapFailed": "Mapu sa nepodarilo načítať. Skontroluj pripojenie a skús to znova.",
     "lockLayout": "Zamknúť rozloženie",
     "unlockLayout": "Odomknúť rozloženie",
     "layoutLocked": "Zamknuté",
@@ -886,7 +946,7 @@
     "convertToBoard": "Previesť na tabuľu",
     "convertTitle": "Previesť myšlienkovú mapu na voľnú tabuľu?",
     "convertBody": "Automatické rozloženie myšlienkovej mapy sa prepne na voľné umiestňovanie kariet. Vrátenie späť ho prepne naspäť.",
-    "hotkeysTitle": "Klávesové skratky plátna",
+    "hotkeysTitle": "Skratky pre plátno",
     "doodleHotkeysTitle": "Klávesové skratky náčrtu",
     "tools": {
       "label": "Nástroje plátna",
@@ -918,7 +978,7 @@
       "bgLines": "Mriežka",
       "bgCross": "Krížiky",
       "bgNone": "Prázdne",
-      "minimap": "Zobraziť alebo skryť minimapu",
+      "minimap": "Prepnúť minimapu",
       "fitView": "Prispôsobiť plátno",
       "editSelected": "Upraviť vybraté",
       "lockDrag": "Zamknúť polohu",

@@ -17,7 +17,7 @@ export function startI18n(plugins: Parameters<typeof i18n.use>[0][] = []): Promi
     resources,
     lng: wanted,
     fallbackLng: 'en',
-    ns: ['extension', 'common', 'shell', 'auth', 'notes', 'security', 'settingsSearch', 'editor', 'stats'],
+    ns: ['extension', 'common', 'shell', 'auth', 'notes', 'security', 'settingsSearch', 'editor', 'stats', 'autofill'],
     defaultNS: 'extension',
     interpolation: { escapeValue: false },
   }).then(() => setPageLanguage(i18n));

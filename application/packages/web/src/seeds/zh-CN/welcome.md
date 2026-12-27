@@ -82,7 +82,7 @@ title: 欢迎使用 PrivacyNotes
 > - :icon[desktop] **桌面版** - 登录时打开、在系统托盘中保持运行，并用 PrivacyNotes 打开 `.md` 文件。
 
 > [!fold]+ 设备端插件
-> 在“设置 > 下载”中获取每个插件。它们在你的设备上运行，不用云端。
+> 在“设置 > App 与插件 > 管理插件”中获取每个插件。它们在你的设备上运行，不用云端。
 >
 > - **智能关联**（Pro）- 按意思找到相关笔记、标签和文件夹建议，以及查找重复的笔记和书签。
 > - **图片中的文字**（Pro）- 对照片和扫描的 PDF 进行 OCR，支持拉丁文、中日韩文字、西里尔文、阿拉伯文、泰文和韩文。
@@ -99,13 +99,13 @@ title: 欢迎使用 PrivacyNotes
 > - **自有存储**（Beta）- 把加密的笔记和文件保存在你自己运行的存储中。
 
 > [!fold]+ 打造你的专属风格
-> - **主题** - 内置主题、团队主题和社区主题，有些还带有自己的 App 图标、雪花或烟花。在主题生成器中打造你自己的主题，并以 `pn1:` 代码分享。
+> - **主题** - 内置主题、团队主题和社区主题，有些还带有自己的 App 图标、雪花或烟花。在主题编辑器中打造你自己的主题，并以 `pn1:` 代码分享。
 > - **布局** - 会同步的固定标签页、并排窗格、禅模式、App 缩放、页码。
-> - **工具栏** - 排列格式栏和绘图工具栏。
+> - **工具栏** - 排列格式工具栏和绘图工具栏。
 > - **文字** - 你自己的字体、文字大小、行距和编辑器宽度。
 > - **颜色** - 为任意文件夹或标签设置颜色和图标。
 > - **快捷键** - 用于输入、绘图和 Ninja，支持单键快捷键，还有可打印的速查表。
-> - **语言** - App 会说你的语言。在“设置 > 语言”中选择。
+> - **语言** - App 会说你的语言。在“设置 > 此设备 > 语言”中选择。
 
 &nbsp;
 
@@ -121,12 +121,12 @@ title: 欢迎使用 PrivacyNotes
 
 ## :icon[check-circle] 任务
 
-- [ ] 在**设置 > 安全 > 助记词**中抄下你的恢复助记词 :p[1] :remind[{{day+1}} 09:00]
+- [ ] 在**设置 > 隐私与安全 > 助记词**中抄下你的恢复助记词 :p[1] :remind[{{day+1}} 09:00]
 - [ ] 把旧笔记搬过来 :p[2] :remind[{{day+2}}..{{day+4}} 09:00]
   - [ ] 按 Tab 键变成子任务
 - [ ] 每周回顾 :p[3] :remind[{{day+7}} 09:00 weekly]
 - [ ] 勾选我，看复选框动画
-- [ ] 也勾选我。在“设置 > 任务 > 复选框”中挑选你喜欢的动画，或把它们关掉
+- [ ] 也勾选我。在“设置 > 任务”中挑选你喜欢的动画，或把它们关掉
 - [x] 打开你的私人工作空间 :done[{{day+0}} 09:00]
 
 > [!fold|completed]- 已完成
@@ -382,7 +382,7 @@ K:C
 
 <span style="font-size: 0.85em">小</span> · 正常 · <span style="font-size: 1.25em">大</span> · <span style="font-size: 1.6em">特大</span> · <span style="font-family: ui-sans-serif, system-ui, sans-serif">无衬线</span> · <span style="font-family: ui-serif, Georgia, Cambria, serif">衬线</span> · <span style="font-family: ui-monospace, SFMono-Regular, Menlo, monospace">等宽</span>
 
-<span style="color: #868e96">灰色</span> · <span style="color: #e03131">红色</span> · <span style="color: #e8590c">橙色</span> · <span style="color: #f08c00">黄色</span> · <span style="color: #66a80f">青柠色</span> · <span style="color: #2f9e44">绿色</span> · <span style="color: #0c8599">青色</span> · <span style="color: #1971c2">蓝色</span> · <span style="color: #4263eb">靛蓝色</span> · <span style="color: #7048e8">紫色</span> · <span style="color: #ae3ec9">葡萄紫</span> · <span style="color: #c2255c">粉色</span>
+<span style="color: #868e96">灰色</span> · <span style="color: #e03131">红色</span> · <span style="color: #e8590c">橙色</span> · <span style="color: #f08c00">黄色</span> · <span style="color: #66a80f">青柠色</span> · <span style="color: #2f9e44">绿色</span> · <span style="color: #0c8599">蓝绿色</span> · <span style="color: #1971c2">蓝色</span> · <span style="color: #4263eb">靛蓝色</span> · <span style="color: #7048e8">紫色</span> · <span style="color: #ae3ec9">葡萄紫</span> · <span style="color: #c2255c">粉色</span>
 
 - 一个项目符号
   - 按 Tab 键缩进
@@ -391,7 +391,7 @@ K:C
 1. 一个编号步骤
 2. 在任意位置插入一步，编号会自动跟上
 
-==黄色== · <mark style="background-color: rgba(255, 107, 107, 0.35)">红色</mark> · <mark style="background-color: rgba(255, 146, 43, 0.35)">橙色</mark> · <mark style="background-color: rgba(64, 192, 87, 0.35)">绿色</mark> · <mark style="background-color: rgba(18, 184, 134, 0.35)">青色</mark> · <mark style="background-color: rgba(51, 154, 240, 0.35)">蓝色</mark> · <mark style="background-color: rgba(151, 117, 250, 0.35)">紫色</mark> · <mark style="background-color: rgba(240, 101, 149, 0.35)">粉色</mark>
+==黄色== · <mark style="background-color: rgba(255, 107, 107, 0.35)">红色</mark> · <mark style="background-color: rgba(255, 146, 43, 0.35)">橙色</mark> · <mark style="background-color: rgba(64, 192, 87, 0.35)">绿色</mark> · <mark style="background-color: rgba(18, 184, 134, 0.35)">蓝绿色</mark> · <mark style="background-color: rgba(51, 154, 240, 0.35)">蓝色</mark> · <mark style="background-color: rgba(151, 117, 250, 0.35)">紫色</mark> · <mark style="background-color: rgba(240, 101, 149, 0.35)">粉色</mark>
 
 图标与标志：:icon[rocket-launch] :icon[coffee] :icon[heart] :icon[campfire] :logo[privacynotes] :logo[github] :logo[obsidian] :logo[markdown]
 

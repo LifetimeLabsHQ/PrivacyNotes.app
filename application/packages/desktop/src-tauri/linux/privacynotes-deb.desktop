@@ -1,0 +1,25 @@
+# Desktop-entry template for Linux .deb builds (passed via --config on
+# bundle.linux.deb.desktopTemplate in release-linux.yml).
+#
+# Uses /usr/bin/{{exec}} instead of bare {{exec}} so installing the
+# privacynotes CLI in ~/.local/bin (ahead of /usr/bin on Ubuntu/Pop!_OS PATH)
+# cannot hijack the .deb application launcher (#1407).
+#
+# Kept separate from privacynotes.desktop because Tauri's AppImage bundler also
+# reads bundle.linux.deb.desktopTemplate and AppRun.wrapped needs bare {{exec}}
+# to resolve $APPDIR/usr/bin/privacynotes via PATH. StartupWMClass stays bare
+# {{exec}} so docks match the running window's WM_CLASS.
+[Desktop Entry]
+Categories={{categories}}
+{{#if comment}}
+Comment={{comment}}
+{{/if}}
+Exec=/usr/bin/{{exec}} %F
+StartupWMClass={{exec}}
+Icon={{icon}}
+Name={{name}}
+Terminal=false
+Type=Application
+{{#if mime_type}}
+MimeType={{mime_type}}
+{{/if}}

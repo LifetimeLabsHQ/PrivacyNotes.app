@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Callout, FeedbackButton, IconButton, Modal, ModalFooter, ROW_TITLE, SETTINGS_BTN_PRIMARY, StatusLine, Switch, TextField } from './ui';
 import { Image as ImageIcon, Link, NEW_GLYPHS, PuzzlePiece, X } from './icons';
@@ -28,6 +28,7 @@ const PREVIEW_CHARS = 900;
  */
 export default function ClipPageModal({
   token,
+  imageStore,
   onSave,
   onKeepBookmark,
   existingClip,
@@ -37,11 +38,12 @@ export default function ClipPageModal({
   extensionTip,
   onClose,
 }: {
-  token: () => Promise<string | null>;
+  token: import('./sessionToken').TokenSource;
+  imageStore?: import('./imageStore').ImageStore | null;
   /** Save the clip and its bookmark. */
-  onSave: (url: string, saved: SavedClip) => Promise<void>;
+  onSave: (url: string, saved: SavedClip, open: () => boolean) => Promise<void>;
   /** The page could not be clipped: keep it as a bookmark. */
-  onKeepBookmark: (url: string) => Promise<void>;
+  onKeepBookmark: (url: string, open: () => boolean) => Promise<void>;
   /** The note this address was clipped into already, if any. */
   existingClip: (url: string) => LocalNote | undefined;
   onOpenNote: (note: LocalNote) => void;
@@ -73,6 +75,12 @@ export default function ClipPageModal({
    *  downloads that one only, never a half-typed address. */
   const [committed, setCommitted] = useState<string | null>(null);
   const run = useRef(0);
+  const origin = useRef(imageStore);
+  useLayoutEffect(() => () => { run.current++; }, []);
+  function close() {
+    run.current++;
+    onClose();
+  }
   const tip = useExtensionTip(extensionTip.dismissed);
 
   const url = normalizeUrl(address);
@@ -81,17 +89,17 @@ export default function ClipPageModal({
   const ready = draft && draft.url === url && draft.pictures === pictures ? draft.draft : null;
 
   /** The clip cannot be made: say why, and keep the bookmark when asked. */
-  async function fallBack(target: string, text: string, keep: boolean) {
+  async function fallBack(id: number, target: string, text: string, keep: boolean) {
+    if (id !== run.current) return;
     setNotice({ text });
     if (!keep) return;
-    await onKeepBookmark(target);
-    setEnded(true);
+    await onKeepBookmark(target, () => id === run.current);
+    if (id === run.current) setEnded(true);
   }
 
   /** Download the page for the address, once per address. */
-  async function load(target: string): Promise<ClipSource | null> {
+  async function load(id: number, target: string): Promise<ClipSource | null> {
     if (source?.url === target) return source.page;
-    const id = ++run.current;
     setBusy(t('clipper.downloading'));
     setNotice(null);
     setDraft(null);
@@ -106,7 +114,7 @@ export default function ClipPageModal({
       const reason = (err as { reason?: ClipErrorReason }).reason ?? 'failed';
       const n = noticeFor(reason);
       if (n.signUp) setNotice(n);
-      else await fallBack(target, n.text, reason !== 'limit' && reason !== 'refused');
+      else await fallBack(id, target, n.text, reason !== 'limit' && reason !== 'refused');
       return null;
     } finally {
       if (id === run.current) setBusy(null);
@@ -114,16 +122,16 @@ export default function ClipPageModal({
   }
 
   /** The clip of `page`, with its pictures downloaded when they are on. */
-  async function prepare(target: string, page: ClipSource, withPictures: boolean): Promise<ClipDraft | null> {
+  async function prepare(id: number, target: string, page: ClipSource, withPictures: boolean): Promise<ClipDraft | null> {
     if (draft && draft.url === target && draft.pictures === withPictures) return draft.draft;
-    const id = run.current;
     const clip = await import('./clipPage');
     const found = await clip.clipOf(page, 'main');
     if (id !== run.current) return null;
     if (!found || !(await clip.clipFitsNote(found))) {
-      await fallBack(target, t(found ? 'clipper.tooLong' : 'clipper.noMainText'), true);
+      await fallBack(id, target, t(found ? 'clipper.tooLong' : 'clipper.noMainText'), true);
       return null;
     }
+    if (id !== run.current) return null;
     if (withPictures && found.images.length > 0) {
       setBusy(t('clipper.downloadingPictures', { done: 0, total: Math.min(found.images.length, 20) }));
     }
@@ -140,14 +148,11 @@ export default function ClipPageModal({
   // pictures are switched on or off.
   useEffect(() => {
     if (!committed || ended || existingClip(committed)) return;
-    let live = true;
+    const id = ++run.current;
     void (async () => {
-      const page = await load(committed);
-      if (page && live) await prepare(committed, page, pictures);
+      const page = await load(id, committed);
+      if (page && id === run.current) await prepare(id, committed, page, pictures);
     })();
-    return () => {
-      live = false;
-    };
     // load and prepare read state they also set; the effect runs on the inputs.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [committed, pictures, ended]);
@@ -185,37 +190,44 @@ export default function ClipPageModal({
       return;
     }
     if (existing) return;
-    const page = await load(url);
-    if (!page) return;
-    const made = await prepare(url, page, pictures);
-    if (!made) return;
+    const id = ++run.current;
+    const page = await load(id, url);
+    if (!page || id !== run.current) return;
+    const made = await prepare(id, url, page, pictures);
+    if (!made || id !== run.current) return;
     const clip = await import('./clipPage');
+    if (id !== run.current) return;
     setSaving(true);
     setBusy(t('clipper.saving'));
     try {
-      const saved = await clip.finishClip(made, clipLabels(), (done, total) => setBusy(t('clipper.stepPictures', { done, total })));
-      await onSave(url, saved);
-      onClose();
+      const saved = await clip.finishClip(made, clipLabels(), (done, total) => {
+        if (id === run.current) setBusy(t('clipper.stepPictures', { done, total }));
+      }, undefined, () => id === run.current && token.current?.() !== false, origin.current);
+      if (id !== run.current || token.current?.() === false) return;
+      await onSave(url, saved, () => id === run.current);
+      if (id === run.current) close();
     } catch {
+      if (id !== run.current) return;
       setSaving(false);
       setBusy(null);
-      await fallBack(url, t('clipper.failed'), true);
+      await fallBack(id, url, t('clipper.failed'), true);
     }
   }
 
   /** The person takes the suggestion: the bookmark, and no note. */
   async function keepBookmark() {
     if (!url) return;
+    const id = ++run.current;
     setSaving(true);
-    await onKeepBookmark(url);
-    onClose();
+    await onKeepBookmark(url, () => id === run.current);
+    if (id === run.current) close();
   }
 
   const stored = ready ? ready.held.filter((h) => 'bytes' in h).length : 0;
   const host = ready ? clipHost(ready.source.url) : null;
 
   return (
-    <Modal onClose={saving ? undefined : onClose} title={t('extensionConnect.clips')} icon={<NEW_GLYPHS.clip />} className="max-w-md overflow-hidden p-6 space-y-4">
+    <Modal onClose={saving ? undefined : close} title={t('extensionConnect.clips')} icon={<NEW_GLYPHS.clip />} className="max-w-md overflow-hidden p-6 space-y-4">
       <TextField
         // The window's one field reads as a row title, like Save pictures below.
         label={(
@@ -243,6 +255,10 @@ export default function ClipPageModal({
           setNotice(null);
           setEnded(false);
           const pasted = (e.nativeEvent as InputEvent).inputType === 'insertFromPaste' ? normalizeUrl(value) : null;
+          if (!pasted || pasted !== committed) {
+            run.current++;
+            setBusy(null);
+          }
           setCommitted(pasted);
         }}
         onKeyDown={(e) => {
@@ -301,6 +317,8 @@ export default function ClipPageModal({
           checked={pictures}
           disabled={ended || saving}
           onChange={(on) => {
+            run.current++;
+            setBusy(null);
             setPictures(on);
             writeClipPictures(on);
           }}
@@ -327,7 +345,7 @@ export default function ClipPageModal({
       {/* A clip that ended in a bookmark leaves nothing to do: the X closes. */}
       {!ended && (
         <ModalFooter>
-          <Button action="cancel" onClick={onClose} disabled={saving} />
+          <Button action="cancel" onClick={close} disabled={saving} />
           {existing ? (
             <Button action="open" variant="primary" onClick={() => onOpenNote(existing)}>{t('editor:noteLink.open')}</Button>
           ) : (

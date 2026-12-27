@@ -2,7 +2,7 @@
   "page": {
     "importTitle": "Importer dans PrivacyNotes",
     "importSteps": [
-      "Ouvre PrivacyNotes et va dans Paramètres > Transfert.",
+      "Ouvre PrivacyNotes et va dans Paramètres > Sauvegarde et stockage > Importer depuis une autre app.",
       "Choisis **{{app}}** comme source.",
       "Dépose le fichier que tu viens d'exporter, ou clique pour le sélectionner.",
       "Regarde ce que l'aperçu annonce, puis lance l'import."
@@ -35,6 +35,306 @@
           "p": [
             "Chaque identifiant devient un [identifiant du Coffre](/fr/help/vault) avec sa clé 2FA, [tes codes continuent donc de fonctionner](/fr/help/vault-totp), et ses sites web supplémentaires et ses champs personnalisés suivent. Une carte devient une carte, une identité devient une identité, et un routeur sans fil devient un réseau Wi-Fi. Une note sécurisée, ou tout autre élément comme un passeport, devient une note. Les étiquettes restent des étiquettes, y compris les imbriquées, les favoris arrivent épinglés et les éléments archivés vont dans les archives. Les fichiers joints restent de côté : enregistre-les depuis 1Password et joins-les ici.",
             "L'export contient tes mots de passe en clair. Importe-le, vérifie que tout est arrivé, puis supprime le fichier."
+          ]
+        }
+      ]
+    },
+    "aliasvault": {
+      "app": "AliasVault",
+      "title": "Exporter tes mots de passe AliasVault",
+      "metaTitle": "Comment exporter tes mots de passe AliasVault - PrivacyNotes",
+      "lead": "Exporte un fichier .avux non chiffré depuis l'app web d'AliasVault pour transférer tes mots de passe, tes notes, tes dossiers et tes pièces jointes dans PrivacyNotes.",
+      "sections": [
+        {
+          "h": "Enregistrer un seul fichier depuis l'app web",
+          "steps": [
+            "Déverrouille AliasVault sur un ordinateur de confiance.",
+            "Ouvre le menu de ton compte en haut à droite et choisis **Import / Export**.",
+            "Sous **Export Vault**, choisis **Export unencrypted vault (.avux)**.",
+            "Lis l'avertissement, choisis **Confirm**, saisis ton mot de passe maître AliasVault et confirme l'export. Garde le fichier téléchargé intact."
+          ],
+          "img": {
+            "src": "/help/img/aliasvault-export.webp",
+            "alt": "Les options d'export d'AliasVault, avec Export unencrypted vault (.avux) au milieu et Export to CSV en dessous.",
+            "width": 1576,
+            "height": 501
+          },
+          "p": [
+            "Toute personne ayant accès au fichier peut lire tes mots de passe. Enregistre-le dans un dossier privé. Si tu as une sauvegarde .avex chiffrée, ouvre-la dans AliasVault et exporte une nouvelle copie au format .avux."
+          ]
+        },
+        {
+          "h": "Si tu as déjà un fichier CSV",
+          "p": [
+            "Dans PrivacyNotes, choisis AliasVault même pour un fichier .csv. Chaque identifiant conserve son mot de passe actuel, ses sites web, ses notes et sa première clé 2FA. Tes cartes et tes notes sont aussi importées.",
+            "Utilise le format .avux pour les identités, les réseaux Wi-Fi, les passkeys, les fichiers, les étiquettes et les champs personnalisés. Le CSV omet aussi les exclusions du remplissage automatique."
+          ]
+        },
+        {
+          "h": "Vérifier tes éléments avant de changer de gestionnaire",
+          "p": [
+            "Ouvre un identifiant dans le [Coffre](/fr/help/vault). S'il contenait à la fois un nom d'utilisateur et un alias e-mail, cherche l'adresse dans les champs supplémentaires. AliasVault continue de gérer la redirection des e-mails. Seules les valeurs actuelles sont transférées. Garde donc AliasVault si tu as besoin de l'historique des mots de passe.",
+            "Vérifie dans l'aperçu si des passkeys ou des fichiers ont été ignorés. Essaie de te connecter et compare tes codes 2FA. Les clés supplémentaires restent dans des champs masqués. Les notes sécurisées apparaissent dans Notes ou, si elles ont des champs supplémentaires, sous forme d'éléments personnalisés dans le Coffre."
+          ]
+        }
+      ],
+      "importSteps": [
+        "Dans PrivacyNotes, ouvre **Paramètres > Sauvegarde et stockage > Importer depuis une autre app**.",
+        "Choisis **AliasVault** et sélectionne ton fichier .avux ou .csv.",
+        "Vérifie l'aperçu et les éventuels avertissements, puis lance l'import.",
+        "Après avoir vérifié tes éléments, supprime le fichier d'export non chiffré. Dans la corbeille, supprime-le définitivement."
+      ]
+    },
+    "aegis": {
+      "app": "Aegis Authenticator",
+      "title": "Exporter tes codes Aegis Authenticator",
+      "metaTitle": "Comment exporter des codes Aegis Authenticator - PrivacyNotes",
+      "lead": "Exporte les codes Aegis Authenticator dans un fichier JSON en clair. PrivacyNotes crée un nouvel identifiant dans le Coffre pour chaque code basé sur le temps.",
+      "sections": [
+        {
+          "h": "Enregistrer le coffre Aegis sur Android",
+          "steps": [
+            "Dans Aegis, ouvre le menu et touche **Settings**. Choisis **Import & Export > Export**.",
+            "Choisis **Aegis (.JSON)**. Inclus tous les groupes pour transférer tout le coffre.",
+            "Désactive **Encrypt the vault** pour cette copie. Lis l'avertissement, sélectionne **I understand the risk**, puis **OK**. Enregistre le fichier sur ton appareil."
+          ],
+          "p": [
+            "Toute personne qui détient le fichier non chiffré peut générer tes codes. Garde-le sur ton appareil et supprime la copie temporaire après avoir vérifié l'import.",
+            "PrivacyNotes lit la version 1 du coffre Aegis avec la base de données en version 3. Les groupes deviennent des étiquettes. Les notes et les favoris suivent. Les icônes et l'ordre d'affichage restent dans Aegis."
+          ]
+        }
+      ],
+      "importSteps": [
+        "Dans PrivacyNotes, ouvre **Paramètres > Sauvegarde et stockage > Importer depuis une autre app**.",
+        "Sous **Authentificateurs**, choisis **Aegis Authenticator**. Sélectionne **Importer** et choisis le fichier .json.",
+        "Vérifie l'aperçu et les éventuelles entrées ignorées. Confirme une fois. Importer de nouveau crée des identifiants séparés.",
+        "Ouvre **Coffre** et change le filtre de **Tous** à **Codes 2FA**. Compare les nouveaux codes avec Aegis Authenticator. Garde l'application d'origine jusqu'à avoir vérifié l'accès à chaque compte, y compris pour les entrées ignorées."
+      ]
+    },
+    "bitwarden-authenticator": {
+      "app": "Bitwarden Authenticator",
+      "title": "Exporter tes codes Bitwarden Authenticator",
+      "metaTitle": "Comment exporter des codes Bitwarden Authenticator - PrivacyNotes",
+      "lead": "Exporte les codes Bitwarden Authenticator dans un fichier JSON en clair. PrivacyNotes crée un nouvel identifiant dans le Coffre pour chaque code basé sur le temps.",
+      "sections": [
+        {
+          "h": "Exporter les codes stockés sur cet appareil",
+          "steps": [
+            "Dans Bitwarden Authenticator, ouvre **Settings > Export**.",
+            "Choisis **.json** sous **File format**.",
+            "Sélectionne **Export items**, confirme l'export et enregistre le fichier en local."
+          ],
+          "p": [
+            "Toute personne qui détient le fichier non chiffré peut générer tes codes. Garde-le sur ton appareil et supprime la copie temporaire après avoir vérifié l'import.",
+            "Les codes synchronisés ne figurent pas dans ce fichier. Utilise le [guide du gestionnaire de mots de passe Bitwarden](/fr/help/import/bitwarden) pour les transférer avec tes mots de passe."
+          ]
+        }
+      ],
+      "importSteps": [
+        "Dans PrivacyNotes, ouvre **Paramètres > Sauvegarde et stockage > Importer depuis une autre app**.",
+        "Sous **Authentificateurs**, choisis **Bitwarden Authenticator**. Sélectionne **Importer** et choisis le fichier .json.",
+        "Vérifie l'aperçu et les éventuelles entrées ignorées. Confirme une fois. Importer de nouveau crée des identifiants séparés.",
+        "Ouvre **Coffre** et change le filtre de **Tous** à **Codes 2FA**. Compare les nouveaux codes avec Bitwarden Authenticator. Garde l'application d'origine jusqu'à avoir vérifié l'accès à chaque compte, y compris pour les entrées ignorées."
+      ]
+    },
+    "ente-auth": {
+      "app": "Ente Auth",
+      "title": "Exporter tes codes Ente Auth",
+      "metaTitle": "Comment exporter des codes Ente Auth - PrivacyNotes",
+      "lead": "Exporte les codes Ente Auth dans un fichier TXT en clair. PrivacyNotes crée un nouvel identifiant dans le Coffre pour chaque code basé sur le temps.",
+      "sections": [
+        {
+          "h": "Choisir le texte brut dans Ente Auth",
+          "steps": [
+            "Ouvre **Settings** dans Ente Auth et choisis **Data > Export codes**.",
+            "Sélectionne **Plain text**. Lis l'avertissement et choisis **I understand**.",
+            "Sélectionne **Save** et choisis un dossier local."
+          ],
+          "p": [
+            "Toute personne qui détient le fichier non chiffré peut générer tes codes. Garde-le sur ton appareil et supprime la copie temporaire après avoir vérifié l'import.",
+            "Utilise le fichier TXT. Les sauvegardes HTML et chiffrées ne peuvent pas être lues ici. Compare la liste des comptes avec Ente Auth. Les notes, étiquettes et épingles suivent quand elles figurent dans le fichier."
+          ]
+        }
+      ],
+      "importSteps": [
+        "Dans PrivacyNotes, ouvre **Paramètres > Sauvegarde et stockage > Importer depuis une autre app**.",
+        "Sous **Authentificateurs**, choisis **Ente Auth**. Sélectionne **Importer** et choisis le fichier .txt.",
+        "Vérifie l'aperçu et les éventuelles entrées ignorées. Confirme une fois. Importer de nouveau crée des identifiants séparés.",
+        "Ouvre **Coffre** et change le filtre de **Tous** à **Codes 2FA**. Compare les nouveaux codes avec Ente Auth. Garde l'application d'origine jusqu'à avoir vérifié l'accès à chaque compte, y compris pour les entrées ignorées."
+      ]
+    },
+    "google-authenticator": {
+      "app": "Google Authenticator",
+      "title": "Exporter tes codes Google Authenticator",
+      "metaTitle": "Comment exporter des codes Google Authenticator - PrivacyNotes",
+      "lead": "Exporte les codes Google Authenticator sous forme de codes QR de transfert. PrivacyNotes crée un nouvel identifiant dans le Coffre pour chaque code basé sur le temps.",
+      "sections": [
+        {
+          "h": "Afficher le transfert sur ton téléphone",
+          "steps": [
+            "Dans Google Authenticator, ouvre le menu > **Transfer codes > Export codes**. Déverrouille l'application si demandé.",
+            "Sélectionne les comptes que tu veux déplacer et touche **Next**. Garde le premier code QR à l'écran."
+          ],
+          "p": [
+            "Ouvre PrivacyNotes sur un autre appareil doté d'une caméra. Toute personne qui scanne le transfert peut générer tes codes. Garde-le privé."
+          ]
+        }
+      ],
+      "importSteps": [
+        "Dans PrivacyNotes, ouvre **Paramètres > Sauvegarde et stockage > Importer depuis une autre app**.",
+        "Sous **Authentificateurs**, choisis **Google Authenticator**. Sélectionne **Scanner des codes QR**. Scanne chaque QR de ce transfert en passant au suivant sur le téléphone quand c'est demandé. Si tu lances un autre transfert, ferme le scanner et rouvre-le.",
+        "Vérifie l'aperçu et les éventuelles entrées ignorées. Confirme une fois. Importer de nouveau crée des identifiants séparés.",
+        "Ouvre **Coffre** et change le filtre de **Tous** à **Codes 2FA**. Compare les nouveaux codes avec Google Authenticator. Garde l'application d'origine jusqu'à avoir vérifié l'accès à chaque compte, y compris pour les entrées ignorées."
+      ]
+    },
+    "proton-authenticator": {
+      "app": "Proton Authenticator",
+      "title": "Exporter tes codes Proton Authenticator",
+      "metaTitle": "Comment exporter des codes Proton Authenticator - PrivacyNotes",
+      "lead": "Exporte les codes Proton Authenticator dans un fichier JSON en clair. PrivacyNotes crée un nouvel identifiant dans le Coffre pour chaque code basé sur le temps.",
+      "sections": [
+        {
+          "h": "Enregistrer une copie temporaire sur Android",
+          "steps": [
+            "Ouvre Proton Authenticator et touche l'icône des paramètres.",
+            "Sous **Manage your data**, sélectionne **Export**.",
+            "Sélectionne **Export data without password**. Enregistre **proton_authenticator_backup.json** sur ton appareil."
+          ],
+          "img": {
+            "src": "/help/img/proton-authenticator-export.webp",
+            "width": 1576,
+            "height": 1040,
+            "alt": "Proton Authenticator propose Export data without password sous le champ de mot de passe."
+          },
+          "p": [
+            "Toute personne qui détient le fichier non chiffré peut générer tes codes. Garde-le sur ton appareil et supprime la copie temporaire après avoir vérifié l'import.",
+            "Utilise le fichier JSON version 1. Les notes suivent. Garde Proton Authenticator pour les codes Steam. Pour les mots de passe, voir le [guide Proton Pass](/fr/help/import/proton-pass)."
+          ]
+        }
+      ],
+      "importSteps": [
+        "Dans PrivacyNotes, ouvre **Paramètres > Sauvegarde et stockage > Importer depuis une autre app**.",
+        "Sous **Authentificateurs**, choisis **Proton Authenticator**. Sélectionne **Importer** et choisis le fichier .json.",
+        "Vérifie l'aperçu et les éventuelles entrées ignorées. Confirme une fois. Importer de nouveau crée des identifiants séparés.",
+        "Ouvre **Coffre** et change le filtre de **Tous** à **Codes 2FA**. Compare les nouveaux codes avec Proton Authenticator. Garde l'application d'origine jusqu'à avoir vérifié l'accès à chaque compte, y compris pour les entrées ignorées."
+      ]
+    },
+    "authy": {
+      "app": "Authy",
+      "title": "Migrer depuis Authy sans export",
+      "metaTitle": "Migrer depuis Authy sans export",
+      "lead": "Authy ne propose pas d'export portable pour les codes de vérification. Déplace les comptes pris en charge vers PrivacyNotes un par un depuis chaque site web.",
+      "sections": [
+        {
+          "h": "Vérifier quels comptes peuvent être déplacés",
+          "p": [
+            "La sauvegarde et la synchronisation d'Authy fonctionnent uniquement dans Authy. Un site web qui exige Authy peut ne pas proposer d'autre application d'authentification. Garde Authy pour ces comptes.",
+            "Garde ton application actuelle installée. Vérifie que tu disposes de codes de récupération ou d'un autre moyen de connexion avant de changer quoi que ce soit."
+          ]
+        },
+        {
+          "h": "Connecter un compte",
+          "steps": [
+            "Connecte-toi au site web avec ta méthode actuelle. Reste connecté pendant le test.",
+            "Ouvre ses paramètres de sécurité. Sous l'authentification à deux facteurs, choisis d'ajouter ou de changer d'application d'authentification.",
+            "Quand le site affiche un nouveau code QR de configuration, ouvre ou crée son identifiant dans le **Coffre** de PrivacyNotes.",
+            "Sous **Clé d'authentification (2FA)**, choisis **Scanner le QR**. Scanne le QR de configuration et enregistre l'identifiant.",
+            "Saisis le code rotatif de PrivacyNotes sur le site web pour terminer la configuration."
+          ]
+        },
+        {
+          "h": "Tester l'accès avant de basculer",
+          "p": [
+            "Essaie de te connecter dans une autre fenêtre de navigateur. Garde une méthode de récupération fonctionnelle. Ne retire une ancienne méthode qu'après avoir vérifié que la nouvelle fonctionne. Répète l'opération pour chaque compte restant.",
+            "Garde un moyen de te connecter à PrivacyNotes en dehors de ton Coffre afin de toujours pouvoir le déverrouiller sur un nouvel appareil."
+          ]
+        }
+      ]
+    },
+    "microsoft-authenticator": {
+      "app": "Microsoft Authenticator",
+      "title": "Migrer depuis Microsoft Authenticator sans export",
+      "metaTitle": "Migrer depuis Microsoft Authenticator sans export",
+      "lead": "Microsoft Authenticator ne propose pas d'export portable pour les codes de vérification. Déplace les comptes pris en charge vers PrivacyNotes un par un depuis chaque site web.",
+      "sections": [
+        {
+          "h": "Vérifier quels comptes peuvent être déplacés",
+          "p": [
+            "La sauvegarde cloud de Microsoft restaure les codes dans Microsoft Authenticator. Un export de mots de passe n'inclut pas ces codes.",
+            "Garde Microsoft Authenticator pour les validations push, la correspondance de nombres et la connexion sans mot de passe. Si un compte professionnel ou scolaire l'exige, demande à ton administrateur quelles méthodes sont autorisées.",
+            "Garde ton application actuelle installée. Vérifie que tu disposes de codes de récupération ou d'un autre moyen de connexion avant de changer quoi que ce soit."
+          ]
+        },
+        {
+          "h": "Connecter un compte",
+          "steps": [
+            "Connecte-toi au site web avec ta méthode actuelle. Reste connecté pendant le test.",
+            "Ouvre ses paramètres de sécurité. Sous l'authentification à deux facteurs, choisis d'ajouter ou de changer d'application d'authentification. Si c'est proposé, choisis **Set up a different Authenticator app**.",
+            "Quand le site affiche un nouveau code QR de configuration, ouvre ou crée son identifiant dans le **Coffre** de PrivacyNotes.",
+            "Sous **Clé d'authentification (2FA)**, choisis **Scanner le QR**. Scanne le QR de configuration et enregistre l'identifiant.",
+            "Saisis le code rotatif de PrivacyNotes sur le site web pour terminer la configuration."
+          ]
+        },
+        {
+          "h": "Tester l'accès avant de basculer",
+          "p": [
+            "Essaie de te connecter dans une autre fenêtre de navigateur. Garde une méthode de récupération fonctionnelle. Ne retire une ancienne méthode qu'après avoir vérifié que la nouvelle fonctionne. Répète l'opération pour chaque compte restant.",
+            "Garde un moyen de te connecter à PrivacyNotes en dehors de ton Coffre afin de toujours pouvoir le déverrouiller sur un nouvel appareil."
+          ]
+        }
+      ]
+    },
+    "2fas": {
+      "app": "2FAS Auth",
+      "title": "Exporter tes jetons 2FAS Auth",
+      "metaTitle": "Comment exporter des jetons 2FAS Auth - PrivacyNotes",
+      "lead": "Exporte une sauvegarde .2fas sans mot de passe. PrivacyNotes crée un identifiant distinct dans le Coffre pour chaque jeton basé sur le temps. Ouvre l'identifiant pour voir son code rotatif.",
+      "importSteps": [
+        "Dans PrivacyNotes, va dans Paramètres > Sauvegarde et stockage > Importer depuis une autre app.",
+        "Sous **Authentificateurs**, choisis **2FAS Auth**. Sélectionne **Importer** et choisis ton fichier .2fas.",
+        "Vérifie dans l'aperçu s'il y a des jetons ignorés. Laisse **Étiqueter chaque note #2fas** activé pour retrouver ensemble les identifiants importés, puis confirme l'import.",
+        "Ouvre **Coffre** dans la barre latérale. Chaque jeton est un identifiant distinct. Pour filtrer la liste, passe le filtre de **Tous** à **Codes 2FA**.",
+        "Ouvre le nouvel identifiant portant le nom du service que tu utilisais dans 2FAS Auth. Compare son **Code 2FA** avec celui de 2FAS Auth. Utilise **Copier le code** pour te connecter."
+      ],
+      "sections": [
+        {
+          "h": "Trouver l'export dans 2FAS Auth",
+          "p": [
+            "Sur iPhone, ouvre 2FAS Auth et touche **Settings**. Sur Android, ouvre le menu dans 2FAS Auth."
+          ],
+          "steps": [
+            "Touche **2FAS Backup**.",
+            "Sous **File Backup**, touche **Export**."
+          ],
+          "img": {
+            "src": "/help/img/2fas-backup.webp",
+            "alt": "L'onglet Settings dans 2FAS Auth sur iPhone affiche 2FAS Backup. La section File Backup contient une ligne Export.",
+            "width": 1576,
+            "height": 1114
+          }
+        },
+        {
+          "h": "Enregistrer une copie privée sur ton appareil",
+          "p": [
+            "Toute personne qui détient ce fichier peut générer tes codes. Garde-le sur ton appareil et supprime la copie temporaire après avoir vérifié l'import."
+          ],
+          "steps": [
+            "Laisse **Set a password for this backup file** désactivé. PrivacyNotes ne peut pas ouvrir une sauvegarde 2FAS protégée par mot de passe.",
+            "Touche **Export to file**.",
+            "Sur iPhone, touche **Enregistrer dans Fichiers** et choisis un dossier sous **Sur mon iPhone**. Sur Android, enregistre le fichier sur ton appareil."
+          ],
+          "img": {
+            "src": "/help/img/2fas-export.webp",
+            "alt": "L'interrupteur de mot de passe est désactivé au-dessus de Export to file. Enregistrer dans Fichiers apparaît dans la feuille de partage de l'iPhone.",
+            "width": 1576,
+            "height": 1066
+          }
+        },
+        {
+          "h": "Qu'advient-il des identifiants existants ?",
+          "p": [
+            "Les identifiants existants restent inchangés. Même si tu as déjà un mot de passe pour le même service, le [code 2FA](/fr/help/vault-totp) va dans un nouvel [identifiant du Coffre](/fr/help/vault) avec un mot de passe vide. Les groupes deviennent des étiquettes. Importer deux fois crée des doublons.",
+            "PrivacyNotes lit les sauvegardes en version 4. Garde 2FAS Auth pour les jetons basés sur un compteur (HOTP), les codes Steam et tout autre jeton indiqué comme ignoré dans l'aperçu."
           ]
         }
       ]
@@ -101,6 +401,40 @@
         }
       ]
     },
+    "google-maps": {
+      "app": "Google Maps",
+      "title": "Exporter tes lieux enregistrés dans Google Maps",
+      "metaTitle": "Comment exporter tes lieux enregistrés dans Google Maps - PrivacyNotes",
+      "lead": "Utilise Google Takeout pour exporter les lieux marqués d'une étoile et tes listes enregistrées. PrivacyNotes lit directement le fichier .zip. Pour une carte que tu as créée dans My Maps, utilise le format KML ou KMZ.",
+      "sections": [
+        {
+          "h": "Regrouper tes listes et tes lieux marqués d'une étoile",
+          "steps": [
+            "Connecte-toi à Google Takeout avec le compte que tu utilises pour Google Maps.",
+            "Clique sur \"Deselect all\".",
+            "Sélectionne \"Saved\" pour tes listes et \"Maps (your places)\" pour tes lieux marqués d'une étoile.",
+            "Clique sur \"Next step\" et choisis un export unique au format .zip.",
+            "Clique sur \"Create export\".",
+            "Télécharge le fichier .zip via le lien que Google t'envoie par e-mail."
+          ]
+        },
+        {
+          "h": "Exporter une carte personnalisée depuis My Maps",
+          "steps": [
+            "Sur un ordinateur, ouvre ta carte dans Google My Maps.",
+            "Dans le volet de gauche, choisis Menu > Export to KML/KMZ.",
+            "Sélectionne la carte entière ou un seul calque et télécharge le fichier .kmz ou .kml."
+          ]
+        },
+        {
+          "h": "Retrouver un lieu dans sa liste",
+          "p": [
+            "Si tu as déjà décompressé l'archive, tu peux importer Saved Places.json, un fichier .geojson ou un seul fichier .csv du dossier Saved. Chaque liste devient un dossier dans Notes. Par exemple, Cafes.csv place tes cafés dans un dossier nommé Cafes.",
+            "Chaque lieu conserve son adresse et tes commentaires s'ils sont disponibles. Si ni la ligne du CSV ni le lien qu'elle contient ne donnent de coordonnées, tu obtiens quand même une note avec le lien et tes commentaires, mais sans repère. Tu peux consulter chaque carte dans sa note gratuitement ou voir tous tes repères sur une même carte dans [Graphe > Lieux](/fr/help/places-map) avec Pro."
+          ]
+        }
+      ]
+    },
     "apple-notes": {
       "app": "Apple Notes",
       "title": "Exporter tes notes Apple Notes",
@@ -133,7 +467,7 @@
       "app": "Bear",
       "title": "Exporter tes notes Bear",
       "metaTitle": "Exporter tes notes Bear - PrivacyNotes",
-      "lead": "Bear exporte toute ta bibliothèque dans un seul fichier de sauvegarde, et c'est ce fichier qu'il faut apporter : il contient chaque note, archives et corbeille compris.",
+      "lead": "Bear exporte toute ta bibliothèque dans un seul fichier de sauvegarde, et c'est ce fichier qu'il faut apporter : il contient chaque note, archives et corbeille comprises.",
       "sections": [
         {
           "h": "Faire une sauvegarde Bear",
@@ -188,6 +522,35 @@
         }
       ]
     },
+    "obsidian-canvas": {
+      "app": "Obsidian Canvas",
+      "title": "Exporter tes canevas Obsidian",
+      "metaTitle": "Comment exporter des fichiers Obsidian Canvas - PrivacyNotes",
+      "lead": "Obsidian Canvas ne nécessite aucun export. Importe un fichier .canvas dans PrivacyNotes ou compresse ton coffre au format .zip pour inclure tous tes canevas et leurs images.",
+      "sections": [
+        {
+          "h": "Choisir un canevas ou le coffre entier",
+          "steps": [
+            "Ouvre le dossier de ton coffre Obsidian dans le Finder ou l'Explorateur de fichiers.",
+            "Pour un seul canevas sans images, cherche le fichier qui porte le nom du canevas et l'extension .canvas.",
+            "Pour plusieurs canevas ou un canevas avec des images, compresse tout le dossier du coffre au format .zip. Laisse les images dans leurs dossiers d'origine."
+          ]
+        },
+        {
+          "h": "Conserver les images avec leurs cartes",
+          "p": [
+            "Un fichier .canvas renvoie à des images situées ailleurs dans le coffre. Si une image manque dans le fichier .zip ou si tu importes le fichier .canvas seul, sa carte affiche le nom du fichier à la place de l'image.",
+            "Chaque canevas devient un dessin modifiable. Les cartes conservent leur position, leurs groupes, leurs flèches et leurs couleurs. Le texte s'affiche sans mise en forme. La carte d'une note Markdown renvoie à la note par son nom. Pour importer aussi les notes, utilise plutôt l'[outil d'import de coffre Obsidian](/fr/help/import/obsidian) sous Notes."
+          ]
+        }
+      ],
+      "importSteps": [
+        "Dans PrivacyNotes, va dans Paramètres > Sauvegarde et stockage > Importer depuis une autre app.",
+        "Sous Canevas, choisis Obsidian Canvas et sélectionne le fichier .canvas ou le fichier .zip du coffre.",
+        "Vérifie dans l'aperçu s'il manque des images, puis confirme l'import.",
+        "Ouvre [Canevas](/fr/help/canvas) dans la barre latérale et cherche le dessin par son nom de fichier."
+      ]
+    },
     "siyuan": {
       "app": "SiYuan",
       "title": "Exporter tes notes SiYuan",
@@ -216,7 +579,7 @@
         {
           "h": "Déverrouiller les carnets chiffrés et les exporter à part",
           "p": [
-            "Data.zip garde un carnet chiffré chiffré, nous ne pouvons donc pas le lire. Nous l'ignorons et l'aperçu de l'import le nomme. Déverrouille le carnet dans SiYuan, exporte-le en \"SiYuan .sy.zip\" et dépose aussi ce fichier : cet export est lisible."
+            "Dans Data.zip, un carnet chiffré reste chiffré, nous ne pouvons donc pas le lire. Nous l'ignorons et l'aperçu de l'import le nomme. Déverrouille le carnet dans SiYuan, exporte-le en \"SiYuan .sy.zip\" et dépose aussi ce fichier : cet export est lisible."
           ]
         },
         {
@@ -262,6 +625,40 @@
           "p": [
             "Une sauvegarde Standard Notes chiffrée est du texte chiffré que seul ton mot de passe Standard Notes peut ouvrir, l'importateur ne peut donc pas la lire. Si tu as exporté la variante chiffrée, exporte à nouveau en choisissant déchiffré. Comme le fichier contient tes notes en clair, supprime-le une fois l'import terminé.",
             "Dépose le .zip entier dans l'importateur, ou juste le fichier .txt si tu as déjà décompressé."
+          ]
+        }
+      ]
+    },
+    "strava": {
+      "app": "Strava",
+      "title": "Exporter tes activités Strava",
+      "metaTitle": "Comment exporter tes activités Strava - PrivacyNotes",
+      "lead": "Demande une archive .zip sur le site de Strava pour exporter toutes tes activités ou choisis Export GPX pour un seul itinéraire. PrivacyNotes lit les deux formats.",
+      "sections": [
+        {
+          "h": "Demander ton archive Strava",
+          "steps": [
+            "Connecte-toi au site de Strava et ouvre le menu de ton profil.",
+            "Ouvre Settings, puis My Account.",
+            "Dans la section de téléchargement des données du compte, clique sur \"Get Started\".",
+            "Clique sur \"Request download\".",
+            "Télécharge le fichier .zip via le lien que Strava t'envoie par e-mail. Laisse le fichier activities.csv et le dossier activities ensemble dans l'archive."
+          ]
+        },
+        {
+          "h": "Vérifier quelles activités ont une carte",
+          "p": [
+            "Chaque ligne du fichier activities.csv devient une note dans le dossier Strava. La note conserve le titre, la date, la description et l'équipement. Le sport devient une étiquette. PrivacyNotes associe chaque ligne à son fichier .gpx ou .gpx.gz pour tracer l'itinéraire.",
+            "Pour les fichiers .fit et .tcx, la note conserve le résumé de l'activité et les statistiques disponibles, sans carte. Pour ajouter l'itinéraire, exporte cette activité au format GPX et [dépose le fichier dans sa note](/fr/help/gpx-tracks)."
+          ]
+        },
+        {
+          "h": "Enregistrer un itinéraire au format GPX",
+          "steps": [
+            "Sur le site de Strava, ouvre une activité qui contient des données GPS.",
+            "Clique sur les trois points pour ouvrir le menu More.",
+            "Choisis \"Export GPX\".",
+            "Enregistre le fichier .gpx. Tu peux aussi l'importer seul pour en faire une nouvelle note."
           ]
         }
       ]
@@ -414,6 +811,35 @@
             "Evernote garde tes notes sur ses serveurs et les redescend au fur et à mesure qu'il écrit l'export : un gros carnet peut donc s'arrêter à 13 %, puis à 40 %, puis finir. Relance simplement le même export : chaque tentative met plus de contenu en cache en local et va plus loin que la précédente."
           ]
         }
+      ]
+    },
+    "excalidraw": {
+      "app": "Excalidraw",
+      "title": "Exporter tes dessins Excalidraw",
+      "metaTitle": "Comment exporter des dessins Excalidraw - PrivacyNotes",
+      "lead": "Exporte ton dessin au format .excalidraw pour pouvoir le modifier dans PrivacyNotes. Pour plusieurs dessins, regroupe les fichiers dans une seule archive .zip.",
+      "sections": [
+        {
+          "h": "Enregistrer le dessin dans un format modifiable",
+          "steps": [
+            "Ouvre le dessin dans Excalidraw sur ton ordinateur.",
+            "Appuie sur Cmd+Maj+S sur Mac ou sur Ctrl+Maj+S sous Windows ou Linux.",
+            "Donne un nom au fichier et enregistre-le avec l'extension .excalidraw. L'outil d'import ignore les exports PNG et SVG."
+          ]
+        },
+        {
+          "h": "Vérifier les dessins du plugin Obsidian",
+          "p": [
+            "PrivacyNotes lit les fichiers .excalidraw.md qui contiennent un bloc JSON non compressé sous le titre Drawing. Les dessins marqués compressed-json sont ignorés. Dans les paramètres du plugin Excalidraw, désactive \"Compress Excalidraw JSON in Markdown\", puis rouvre et enregistre à nouveau chaque dessin ignoré.",
+            "PrivacyNotes conserve les images intégrées au dessin. Si tu vois un cadre vide, l'image était stockée séparément ou dans un format non pris en charge comme le SVG. Insère une image PNG ou JPEG dans le dessin avec Excalidraw et enregistre un nouveau fichier .excalidraw."
+          ]
+        }
+      ],
+      "importSteps": [
+        "Dans PrivacyNotes, va dans Paramètres > Sauvegarde et stockage > Importer depuis une autre app.",
+        "Sous Canevas, choisis Excalidraw et sélectionne ton dessin ou ton fichier .zip.",
+        "Vérifie dans l'aperçu quels dessins et images ont été ignorés, puis lance l'import.",
+        "Ouvre [Canevas](/fr/help/canvas) dans la barre latérale. Chaque dessin prend le nom du fichier comme titre et conserve son sous-dossier de l'archive .zip."
       ]
     },
     "markdown": {
@@ -586,7 +1012,7 @@
         {
           "h": "État d'esprit",
           "p": [
-            "Si tu as enregistré un état d'esprit, PrivacyNotes [remplit les suivis d'humeur et d'émotion](/fr/help/choose-trackers) sur cette entrée partout où le vocabulaire d'Apple correspond à l'un des nôtres. Tout ce qu'il ne peut pas faire correspondre, ainsi que les domaines de vie que tu as tagués, sont conservés comme une ligne de texte pour que rien ne se perde."
+            "Si tu as enregistré un état d'esprit, PrivacyNotes [remplit les suivis d'humeur et d'émotion](/fr/help/choose-trackers) sur cette entrée partout où le vocabulaire d'Apple correspond à l'un des nôtres. Tout ce qu'il ne peut pas faire correspondre, ainsi que les domaines de vie que tu as étiquetés, sont conservés comme une ligne de texte pour que rien ne se perde."
           ]
         },
         {
@@ -674,7 +1100,7 @@
       "app": "Joplin",
       "title": "Exporter tes notes Joplin",
       "metaTitle": "Exporter tes notes Joplin au format JEX - PrivacyNotes",
-      "lead": "Joplin exporte tous tes carnets d'un coup dans un seul fichier JEX. Il fait passer tes notes avec leurs carnets, étiquettes, to-dos, liens entre notes et pièces jointes.",
+      "lead": "Joplin exporte tous tes carnets d'un coup dans un seul fichier JEX. Il fait passer tes notes avec leurs carnets, étiquettes, to-dos, liens de note et pièces jointes.",
       "sections": [
         {
           "h": "Tout exporter en JEX",
@@ -716,6 +1142,12 @@
       "title": "Exporter les signets de ton navigateur",
       "metaTitle": "Exporter les signets de n'importe quel navigateur - PrivacyNotes",
       "lead": "Tous les navigateurs de bureau exportent le même fichier de favoris (.html), et PrivacyNotes le lit avec tes dossiers et tes dates intacts. Safari enveloppe ce fichier dans un .zip, que tu peux déposer sans l’ouvrir. Aucun navigateur mobile ne sait exporter, alors active la synchronisation de ton navigateur et exporte depuis un ordinateur.",
+      "importSteps": [
+        "Ouvre PrivacyNotes et va dans Paramètres > Sauvegarde et stockage > Importer depuis une autre app.",
+        "Sous **Signets**, choisis **Brave**, **Chrome**, **Edge**, **Firefox**, **Safari** ou **Vivaldi**. Pour les exports d'Opera, choisis **Chrome**.",
+        "Choisis le fichier que tu as exporté.",
+        "Vérifie l'aperçu, puis lance l'import."
+      ],
       "sections": [
         {
           "h": "Exporter depuis Chrome, Edge, Brave, Opera ou Vivaldi",
@@ -745,7 +1177,8 @@
             "Choisis File > \"Export Browsing Data to File...\" dans la barre de menus.",
             "Désactive tout sauf Bookmarks, puis clique sur Export.",
             "Safari enregistre un .zip. Dépose ce .zip ici tel quel, ou le Bookmarks.html qu’il contient. Les deux marchent.",
-            "Les anciennes versions de Safari proposent File > Export > \"Bookmarks...\" à la place, et enregistrent un simple fichier .html."
+            "Les anciennes versions de Safari proposent File > Export > \"Bookmarks...\" à la place, et enregistrent un simple fichier .html.",
+            "Si le fichier de signets à l'intérieur du zip porte un nom inhabituel, vérifie l'aperçu et confirme-le avant d'importer."
           ]
         },
         {
@@ -773,7 +1206,7 @@
         {
           "h": "Les récupérer",
           "p": [
-            "Va dans Paramètres > Transfert > Exporter et choisis \"Fichier de signets (.html)\". Tu obtiens le même fichier standard, dossiers compris, que tout navigateur sait lire. Tes signets ne sont jamais enfermés ici."
+            "Va dans Paramètres > Sauvegarde et stockage > Exporter tes données et choisis \"Fichier de signets (.html)\". Tu obtiens le même fichier standard, dossiers compris, que tout navigateur sait lire. Tes signets ne sont jamais enfermés ici."
           ]
         }
       ]
@@ -783,6 +1216,12 @@
       "title": "Exporter les mots de passe de ton navigateur",
       "metaTitle": "Exporter les mots de passe enregistrés du navigateur - PrivacyNotes",
       "lead": "Chrome, Edge, Firefox et Safari exportent tous leurs mots de passe enregistrés dans un simple fichier .csv, et PrivacyNotes les lit tous, un identifiant par ligne. Safari enveloppe son .csv dans un .zip, que tu peux déposer sans l’ouvrir.",
+      "importSteps": [
+        "Ouvre PrivacyNotes et va dans Paramètres > Sauvegarde et stockage > Importer depuis une autre app.",
+        "Sous **Mots de passe**, choisis **Brave**, **Chrome**, **Edge**, **Firefox**, **Safari** ou **Vivaldi**. Pour les exports d'Opera, choisis **Chrome**. Choisis **Apple Passwords** si tu as exporté depuis l'app Mots de passe.",
+        "Choisis le fichier que tu as exporté.",
+        "Vérifie l'aperçu, puis lance l'import."
+      ],
       "sections": [
         {
           "h": "Exporter depuis Chrome, Edge, Brave, Opera ou Vivaldi",
@@ -1260,27 +1699,29 @@
       "app": "Proton Pass",
       "title": "Exporter ton coffre Proton Pass",
       "metaTitle": "Exporter un coffre Proton Pass - PrivacyNotes",
-      "lead": "Proton Pass exporte tes coffres en .zip, en .csv ou en fichier chiffré PGP. PrivacyNotes lit le .zip et le .csv, et le .zip garde le plus de choses.",
+      "lead": "Proton Pass exporte tes coffres au format .zip, .csv ou dans un fichier chiffré avec PGP. PrivacyNotes lit les fichiers .zip et .csv. Le .zip conserve les éléments personnalisés, les champs masqués, les dossiers et les pièces jointes.",
       "sections": [
         {
           "h": "Exporter depuis Proton Pass",
           "steps": [
-            "Ouvre Proton Pass et va dans Settings > Export.",
-            "Sous File format, choisis ZIP.",
-            "Clique sur Export et confirme avec ton mot de passe Proton."
+            "Dans Proton Pass, va dans Settings > Export.",
+            "Sous File format, choisis ZIP et active Include file attachments si tu veux inclure les pièces jointes.",
+            "Clique sur Export, puis confirme avec ton mot de passe Proton."
           ]
         },
         {
-          "h": "Choisis ZIP, pas le fichier chiffré PGP",
+          "h": "Choisis ZIP plutôt que le fichier chiffré avec PGP",
           "p": [
-            "Le fichier chiffré PGP est verrouillé par ta phrase secrète : PrivacyNotes ne peut pas le lire, et l'import te le dit. Le .csv fonctionne aussi, mais il n'a ni champs personnalisés ni passkeys."
+            "Ta phrase secrète verrouille le fichier chiffré avec PGP. PrivacyNotes ne peut donc pas le lire et te le signale lors de l'import. Le .csv fonctionne aussi, mais Proton Pass exclut des exports CSV les champs des éléments personnalisés, le contenu des clés SSH, les dossiers, les pièces jointes et les passkeys."
           ]
         },
         {
-          "h": "Où arrivent les éléments",
+          "h": "Où retrouver tes éléments",
           "p": [
-            "Chaque identifiant devient un [identifiant du Coffre](/fr/help/vault) avec ses sites web supplémentaires, ses champs personnalisés et ses dates. Sa clé 2FA suit, [tes codes continuent donc de fonctionner](/fr/help/vault-totp), tout comme les passkeys que tu as enregistrées dans Proton Pass. Quand un élément a à la fois un e-mail et un nom d'utilisateur, le nom d'utilisateur remplit l'identifiant et l'e-mail devient un champ. Les notes arrivent en notes, les cartes en cartes, les identités en identités, les clés SSH en clés SSH, et les réseaux Wi-Fi en réseaux Wi-Fi. Chaque alias hide-my-email devient une note avec son adresse, pour que tu gardes la liste de l'adresse donnée à chaque site ; Proton continue de transférer les e-mails de l'alias tant que ton compte Proton est ouvert. Avec plus d'un coffre, chaque coffre devient une étiquette. Les éléments de la corbeille restent de côté.",
-            "L'export contient tes mots de passe en clair. Importe-le, vérifie que tout est arrivé, puis supprime le fichier."
+            "Chaque identifiant devient un [identifiant du Coffre](/fr/help/vault) avec ses sites web supplémentaires, ses champs personnalisés et ses dates. Sa clé 2FA est importée, donc [tes codes continuent de fonctionner](/fr/help/vault-totp), tout comme les passkeys enregistrées dans Proton Pass. Si un élément contient à la fois une adresse e-mail et un nom d'utilisateur, le nom d'utilisateur sert d'identifiant et l'adresse e-mail est enregistrée dans un champ distinct. Les règles strictes de correspondance des URL restent dans des champs masqués pour éviter d'associer l'identifiant à d'autres sites.",
+            "Les éléments personnalisés restent des éléments personnalisés dans ton Coffre. Les champs masqués restent cachés, les champs de texte et de date sont conservés et le nom de chaque section figure au début des libellés de ses champs. Les fichiers joints inclus dans le ZIP sont liés aux éléments correspondants. L'app reconstitue l'arborescence des dossiers. Si tu as plusieurs coffres, chacun devient une étiquette ou un dossier de premier niveau. Les notes, cartes, identités, clés SSH et réseaux Wi-Fi gardent leur type. Les alias hide-my-email restent des notes avec leur adresse ou deviennent des éléments personnalisés s'ils ont des champs supplémentaires. Les éléments de la corbeille ne sont pas importés.",
+            "Tu as déjà fait un import depuis Proton Pass ? Les anciennes versions importaient les éléments personnalisés sous forme de simples notes. Tu peux réimporter ton ZIP Proton Pass pour les ajouter comme éléments personnalisés avec des champs masqués, les vérifier, puis supprimer les anciennes notes en texte libre.",
+            "L'export contient tes mots de passe et tes secrets en clair. Importe-le, vérifie que tout est arrivé, puis supprime le fichier."
           ]
         }
       ]
@@ -1560,6 +2001,30 @@
             "Le carnet devient un dossier, avec à l'intérieur un dossier pour chaque groupe de sections et chaque section. Chaque page devient une note dans le dossier de sa section, avec la date de création dans OneNote, et une sous-page suit sa page dans le même dossier.",
             "Les titres, le gras, l'italique, le souligné, les couleurs, les surlignages, les listes à puces et numérotées, les tableaux et les paragraphes de code passent tels quels. Une étiquette de tâche devient un élément de liste de tâches, coché quand elle était faite, et les autres étiquettes de note, comme Important ou Question, deviennent des étiquettes sur la note. [Les liens entre pages deviennent des liens de note](/fr/help/note-links), et les images et les fichiers joints sont importés dans ton stockage.",
             "Un fichier de section (.one) seul, ou un dossier de carnet compressé, fonctionne aussi. Les dessins faits au stylet, les enregistrements audio et les équations n'ont pas d'équivalent ici : l'aperçu de l'import les compte, et les pages de la corbeille de OneNote ne font pas partie du package."
+          ]
+        }
+      ]
+    },
+    "organic-maps": {
+      "app": "Organic Maps",
+      "title": "Exporter tes signets Organic Maps",
+      "metaTitle": "Exporter les signets et les tracés d'Organic Maps - PrivacyNotes",
+      "lead": "Choisis Export KMZ à côté d'une liste dans Organic Maps pour transférer ses signets et ses tracés dans PrivacyNotes. Pour exporter uniquement un itinéraire, choisis Export GPX.",
+      "sections": [
+        {
+          "h": "Enregistrer une liste depuis Organic Maps",
+          "steps": [
+            "Ouvre Bookmarks and Tracks dans Organic Maps.",
+            "Touche les trois points à côté du nom de la liste.",
+            "Choisis \"Export KMZ\" ou \"Export GPX\".",
+            "Enregistre le fichier sur ton appareil depuis le menu de partage."
+          ]
+        },
+        {
+          "h": "Conserver les dossiers de tes listes",
+          "p": [
+            "Importe le fichier .kmz tel quel. Un fichier .kml convient aussi. Pour importer plusieurs listes à la fois, regroupe leurs fichiers .kml ou .gpx dans une seule archive .zip. L'outil d'import ignore les fichiers .kmz contenus dans une autre archive .zip.",
+            "PrivacyNotes recrée les dossiers KML nommés dans Notes. Chaque signet devient une note avec son nom, sa description et son repère sur la carte. Chaque tracé a sa propre [carte de l'itinéraire](/fr/help/gpx-tracks). Si un fichier GPX contient des tracés et des points de passage, ces points rejoignent le premier tracé. S'il ne contient que des points de passage, chacun devient une note."
           ]
         }
       ]

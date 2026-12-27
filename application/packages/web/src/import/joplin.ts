@@ -1,12 +1,12 @@
 import { mediaTooLargeWarning, zipEntryBytes, zipEntryMedia } from './zipEntry';
 import { openZip } from './zipOpen';
-import { normalizeTag } from '../notesRepo';
 import { createFolder, type FolderDef } from '../folders';
 import { IMPORT_FOLDER_LIMIT } from './folderImport';
 import { withBareLinks } from './bareLinks';
 import { noteLinkTarget } from '../noteLinks';
 import { isBlobReferenced, mimeFromExt } from './blobImport';
 import { htmlNoteToMarkdown } from './notesnook';
+import { isJunkEntry, normalizeTagList } from './importHelpers';
 import { mapOutsideCode } from './codeSegments';
 import type { ImportBlob, ImportedNote, ParsedImport } from './types';
 import { toLocalIso } from '../notesViewUtils';
@@ -119,7 +119,7 @@ function readTar(buf: Uint8Array): Map<string, Uint8Array> {
 
 async function readZip(file: File): Promise<{ files: Map<string, Uint8Array>; tooLarge: number }> {
   const zip = await openZip(file);
-  const entries = Object.values(zip.files).filter((f) => !f.dir);
+  const entries = Object.values(zip.files).filter((f) => !f.dir && !isJunkEntry(f.name));
   // A zipped export directory usually has one folder around it.
   const roots = new Set(entries.map((f) => (f.name.includes('/') ? f.name.split('/')[0] : '')));
   const strip = roots.size === 1 && !roots.has('') && !roots.has('resources') ? `${[...roots][0]}/` : '';
@@ -209,32 +209,56 @@ async function readJoplin(file: File, onProgress?: (msg: string) => void): Promi
   onProgress?.(msg('rebuildingNotebooks'));
   let folderDefs: FolderDef[] = [];
   const folderIdMap = new Map<string, string>();
-  const folderPathOf = new Map<string, string[]>();
+  type FolderPath = { name: string; prev: FolderPath | null; depth: number };
+  const folderPathOf = new Map<string, FolderPath>();
   let droppedFolders = 0;
-  const live = [...folders.values()].filter((f) => !Number(f.props.deleted_time));
-  const childrenOf = (parent: string) =>
-    live
-      .filter((f) => (folders.has(f.props.parent_id ?? '') ? f.props.parent_id : '') === parent)
-      .sort((a, b) => a.title.localeCompare(b.title));
-  const walk = (parentJoplin: string, parentOurs: string | null, path: string[]) => {
-    for (const f of childrenOf(parentJoplin)) {
-      const id = f.props.id!;
-      const segs = [...path, f.title.trim() || 'Untitled'];
-      folderPathOf.set(id, segs);
-      const res = folderDefs.length < IMPORT_FOLDER_LIMIT ? createFolder(folderDefs, segs[segs.length - 1]!, parentOurs) : null;
-      if (res) {
-        folderDefs = res.folders;
-        folderIdMap.set(id, res.created.id);
-        walk(id, res.created.id, segs);
-      } else {
-        // Too deep or too many: the notes keep the nearest folder that exists.
-        if (parentOurs) folderIdMap.set(id, parentOurs);
-        droppedFolders++;
-        walk(id, parentOurs, segs);
-      }
-    }
+  const byParent = new Map<string, JoplinItem[]>();
+  for (const folder of folders.values()) {
+    if (Number(folder.props.deleted_time)) continue;
+    const parent = folder.props.parent_id ?? '';
+    const key = folders.has(parent) ? parent : '';
+    const siblings = byParent.get(key);
+    if (siblings) siblings.push(folder);
+    else byParent.set(key, [folder]);
+  }
+  for (const siblings of byParent.values()) siblings.sort((a, b) => a.title.localeCompare(b.title));
+
+  type PendingFolder = { item: JoplinItem; parent: string | null; path: FolderPath | null };
+  const pending: PendingFolder[] = [];
+  const queueChildren = (id: string, parent: string | null, path: FolderPath | null) => {
+    const children = byParent.get(id) ?? [];
+    for (let i = children.length - 1; i >= 0; i--) pending.push({ item: children[i]!, parent, path });
   };
-  walk('', null, []);
+  queueChildren('', null, null);
+  while (pending.length) {
+    const { item, parent, path } = pending.pop()!;
+    const id = item.props.id!;
+    const name = item.title.trim() || 'Untitled';
+    const res = folderDefs.length < IMPORT_FOLDER_LIMIT ? createFolder(folderDefs, name, parent) : null;
+    if (res) folderDefs = res.folders;
+    else droppedFolders++;
+
+    // Dropped notebooks still file their notes in the nearest existing ancestor.
+    const folderId = res?.created.id ?? parent;
+    // Keep the source notebook for folder tags, even when you can no longer create it.
+    const prev = path?.depth === IMPORT_FOLDER_LIMIT ? path.prev : path;
+    const folderPath = { name, prev, depth: (prev?.depth ?? 0) + 1 };
+    if (folderId) folderIdMap.set(id, folderId);
+    folderPathOf.set(id, folderPath);
+    queueChildren(id, folderId, folderPath);
+  }
+
+  const resolvedPaths = new Map<string, string[]>();
+  const sourcePath = (id: string): string[] | undefined => {
+    const cached = resolvedPaths.get(id);
+    if (cached) return cached;
+    const folder = folderPathOf.get(id);
+    if (!folder) return undefined;
+    const names: string[] = [];
+    for (let part: FolderPath | null = folder; part; part = part.prev) names[part.depth - 1] = part.name;
+    resolvedPaths.set(id, names);
+    return names;
+  };
 
   const tagsByNote = new Map<string, string[]>();
   for (const [noteId, tagId] of noteTags) {
@@ -359,7 +383,7 @@ async function readJoplin(file: File, onProgress?: (msg: string) => void): Promi
       body = htmlNoteToMarkdown(body).trim();
       htmlCount++;
     }
-    body = underline(rewriteRefs(body));
+    body = underline(mapOutsideCode(body, rewriteRefs, 'links'));
 
     let type: 'task' | undefined;
     if (p.is_todo === '1') {
@@ -376,16 +400,14 @@ async function readJoplin(file: File, onProgress?: (msg: string) => void): Promi
       tags.push('conflict');
       conflictCount++;
     }
-    const seen = new Set<string>();
-    const normTags = tags
-      .map((t) => normalizeTag(t))
-      .filter((t) => t && !seen.has(t.toLowerCase()) && seen.add(t.toLowerCase()));
+    const normTags = normalizeTagList(tags);
 
     const trashed = Number(p.deleted_time) > 0;
     if (trashed) trashedCount++;
 
     const createdAt = isoOr(p.user_created_time, isoOr(p.created_time, now));
     const parent = p.parent_id ?? '';
+    const folderPath = sourcePath(parent);
     // Joplin's phone apps record where a note was made (0 when they could not).
     const place = importedLocation(p.latitude, p.longitude);
     if (place) placeCount++;
@@ -397,8 +419,9 @@ async function readJoplin(file: File, onProgress?: (msg: string) => void): Promi
       updatedAt: isoOr(p.user_updated_time, isoOr(p.updated_time, createdAt)),
       trashed,
       folderId: folderIdMap.get(parent) ?? null,
-      ...(folderPathOf.has(parent) ? { folderPath: folderPathOf.get(parent)! } : {}),
+      ...(folderPath ? { folderPath } : {}),
       ...(type ? { type } : {}),
+      ...(p.id ? { sourceKey: p.id } : {}),
       ...(place ? { trackers: { [LOCATION_KEY]: place } } : {}),
     });
   }

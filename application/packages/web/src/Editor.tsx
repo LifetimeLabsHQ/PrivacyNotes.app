@@ -57,12 +57,13 @@ import { linkSelectionIfUrl } from './editorLinks';
 import { createLongPressGuard, guardEditorControlTouch } from './softKeyboard';
 import './sortLines';
 import { useTheme } from './theme';
-import { noteFontCssStack } from './noteFont';
+import { headingScale, noteFontCssStack } from './noteFont';
 import { FindBar } from './FindBar';
 import { ReplaceBar } from './ReplaceBar';
 import { OutlinePanel } from './OutlinePanel';
 import { TableControls } from './TableControls';
 import { Toolbar } from './EditorToolbar';
+import { CustomIconContext } from './editorBadge';
 import { useEditorPanels } from './useEditorPanels';
 import './editorNodeViewMount';
 import { useDebouncedMarkdownSave } from './useDebouncedMarkdownSave';
@@ -91,7 +92,7 @@ export type { EditorHandle };
  * (the note id) so switching notes remounts the editor with fresh content.
  */
 const EditorInner = forwardRef<EditorHandle, Props & { cachedDoc?: JSONContent }>(function EditorInner(
-  { value, onChange, onSelectionChange, readOnly = false, noSpellcheck = false, onFocusChange, toolbarVisible = true, isPro = false, onOpenUpgrade, noteId, mergeGuardId, noteTitle, cachedDoc, hideEncryptedMedia, onInsertFiles, bodyControls, notice, connections, toolbarSlot, onShowMarkdown, sourcePreview, lineNumbers, place, onSetNotePlace, noteFont, onSetNoteFont, onPhotoGps, onRenameFile, fileNote = false, hideChrome = false, preview = false, idle = false, sinkCheckedTasks = true, groupCheckedTasks = false, taskDoneStamp = true, typedSymbols = false, placeholder, allTags, onSelectTag, onReady, onInsertTemplate, templateCandidates, onPickSlashTemplate },
+  { value, onChange, onSelectionChange, readOnly = false, noSpellcheck = false, onFocusChange, toolbarVisible = true, isPro = false, onOpenUpgrade, noteId, editorKey, mergeGuardId, noteTitle, cachedDoc, hideEncryptedMedia, onInsertFiles, bodyControls, notice, connections, toolbarSlot, onShowMarkdown, sourcePreview, lineNumbers, place, onSetNotePlace, noteFont, onSetNoteFont, headingSizes, onSetHeadingSize, onPhotoGps, onRenameFile, fileNote = false, hideChrome = false, preview = false, idle = false, sinkCheckedTasks = true, groupCheckedTasks = false, taskDoneStamp = true, typedSymbols = false, placeholder, allTags, onSelectTag, onReady, onInsertTemplate, templateCandidates, onPickSlashTemplate, collab },
   ref
 ) {
   const { t } = useTranslation('editor');
@@ -102,7 +103,7 @@ const EditorInner = forwardRef<EditorHandle, Props & { cachedDoc?: JSONContent }
     onChange(md);
     savedTap.current?.(md);
   };
-  const { onUpdate, useFlushOnExit, flushNow } = useDebouncedMarkdownSave({ value, onChange: saveChange, readOnly, noteId, mergeGuardId });
+  const { onUpdate, useFlushOnExit, flushNow } = useDebouncedMarkdownSave({ value, onChange: saveChange, readOnly, noteId, editorKey, mergeGuardId });
 
   /**
    * Back-reference to the editor, for callbacks declared above `useEditor`.
@@ -297,7 +298,7 @@ const EditorInner = forwardRef<EditorHandle, Props & { cachedDoc?: JSONContent }
     editorRef, onRenameFileRef, fileNote, preview, slashActionsRef, onOpenUpgradeRef,
     commandPaletteRef, templateCandidatesRef, onPickSlashTemplateRef, noteId, invisibles, cachedDoc,
     value, readOnly, isMobile, placeholder, spellcheck, longPress,
-    onUpdate, onFocusChange,
+    onUpdate, onFocusChange, collab,
   });
 
   // Props and settings carried into the live editor (useEditorPropSync.ts).
@@ -433,9 +434,37 @@ const EditorInner = forwardRef<EditorHandle, Props & { cachedDoc?: JSONContent }
   // The handle the pane holds: jumps, search, split, flush (useEditorHandle.ts).
   useEditorHandle(ref, { editor, toggleFind, toggleReplace, openFindWith, closeSeededFind, preview, readOnly, flushNow });
 
-  const mergedRootStyle: CSSProperties | undefined = noteFont
-    ? ({ ...rootStyle, '--pn-note-font-override': noteFontCssStack(noteFont, customFonts) } as CSSProperties)
-    : rootStyle;
+  const mergedRootStyle: CSSProperties & Record<string, unknown> = { ...rootStyle };
+  if (noteFont) mergedRootStyle['--pn-note-font-override'] = noteFontCssStack(noteFont, customFonts);
+  for (const [level, px] of Object.entries(headingSizes ?? {})) {
+    mergedRootStyle[`--pn-h${level}-scale`] = headingScale(px);
+  }
+
+  const toolbar = !readOnly && !preview && (
+    <Toolbar
+      idle={idle}
+      editor={editor}
+      place={place}
+      onSetNotePlace={onSetNotePlace}
+      noteFont={noteFont}
+      onSetNoteFont={onSetNoteFont}
+      headingSizes={headingSizes}
+      onSetHeadingSize={onSetHeadingSize}
+      mobileTabIndex={isMobile ? -1 : undefined}
+      onOpenLinkPopover={askForLink}
+      linkBtnRef={linkBtnRef}
+      onAudioStateChange={handleAudioStateChange}
+      audioStopRef={audioStopRef}
+      hideEncryptedMedia={hideEncryptedMedia}
+      onInsertFiles={onInsertFiles}
+      onShowMarkdown={onShowMarkdown}
+      sourcePreview={sourcePreview}
+      barHidden={!toolbarVisible || (barAtBottom && !toolbarSlot)}
+      fallbackAnchorRef={linkFallbackRef}
+      slashActionsRef={slashActionsRef}
+      onInsertTemplate={onInsertTemplate}
+    />
+  );
 
   return (
     <div
@@ -448,60 +477,10 @@ const EditorInner = forwardRef<EditorHandle, Props & { cachedDoc?: JSONContent }
       onMouseDownCapture={notePreClickState}
       onContextMenu={openBodyMenu}
     >
-      {/* Toolbar must be a direct child of the Editor root - wrapping it
-          in a short-height div kills sticky (the toolbar can only stick
-          within its parent's bounds). */}
-      {/* Toolbar visibility is controlled by the parent (NotesView) so the
-          Hide/Show toggle can live on the tag row instead of overlapping
-          the note body. */}
-      {!readOnly && !preview && toolbarVisible && barAtBottom && toolbarSlot && createPortal(
-        // At the bottom the bar lives outside the scrolling column, so it
-        // never moves with the note: a sticky bar inside the column is left
-        // behind by a trackpad bounce (Firefox) and by the page shift iOS
-        // makes for the keyboard.
-        <Toolbar
-          editor={editor}
-          place={place}
-          onSetNotePlace={onSetNotePlace}
-          noteFont={noteFont}
-          onSetNoteFont={onSetNoteFont}
-          mobileTabIndex={isMobile ? -1 : undefined}
-          onOpenLinkPopover={askForLink}
-          linkBtnRef={linkBtnRef}
-          onAudioStateChange={handleAudioStateChange}
-          audioStopRef={audioStopRef}
-          hideEncryptedMedia={hideEncryptedMedia}
-          onInsertFiles={onInsertFiles}
-          onShowMarkdown={onShowMarkdown}
-          sourcePreview={sourcePreview}
-          fallbackAnchorRef={linkFallbackRef}
-          slashActionsRef={slashActionsRef}
-          onInsertTemplate={onInsertTemplate}
-        />,
-        toolbarSlot,
-      )}
-      {!readOnly && !preview && (!toolbarVisible || !barAtBottom || !toolbarSlot) && (
-        <Toolbar
-          editor={editor}
-          place={place}
-          onSetNotePlace={onSetNotePlace}
-          noteFont={noteFont}
-          onSetNoteFont={onSetNoteFont}
-          mobileTabIndex={isMobile ? -1 : undefined}
-          onOpenLinkPopover={askForLink}
-          linkBtnRef={linkBtnRef}
-          onAudioStateChange={handleAudioStateChange}
-          audioStopRef={audioStopRef}
-          hideEncryptedMedia={hideEncryptedMedia}
-          onInsertFiles={onInsertFiles}
-          onShowMarkdown={onShowMarkdown}
-          sourcePreview={sourcePreview}
-          barHidden={!toolbarVisible || (barAtBottom && !toolbarSlot)}
-          fallbackAnchorRef={linkFallbackRef}
-          slashActionsRef={slashActionsRef}
-          onInsertTemplate={onInsertTemplate}
-        />
-      )}
+      {/* The sticky top bar needs the editor root as its direct parent.
+          The bottom bar stays outside the scrolling column so a Firefox
+          trackpad bounce or the iOS keyboard cannot move it with the note. */}
+      {toolbar && toolbarVisible && barAtBottom && toolbarSlot ? createPortal(toolbar, toolbarSlot) : toolbar}
       {/* Where the link panel falls back to when the link button is not on
           screen. Zero height, so it marks the top of the note body when the
           toolbar is hidden and the line under the toolbar when it is not. */}
@@ -708,7 +687,7 @@ const EditorInner = forwardRef<EditorHandle, Props & { cachedDoc?: JSONContent }
  * and mounts without a noteId (history previews) take the synchronous path.
  */
 export const Editor = forwardRef<EditorHandle, Props>(function Editor(props, ref) {
-  const big = !!props.noteId && props.value.length >= DOC_CACHE_MIN_BYTES;
+  const big = !props.collab && !!props.noteId && props.value.length >= DOC_CACHE_MIN_BYTES;
   const [resolved, setResolved] = useState<{ doc: JSONContent | undefined } | null>(
     big ? null : { doc: undefined },
   );
@@ -733,5 +712,9 @@ export const Editor = forwardRef<EditorHandle, Props>(function Editor(props, ref
       </div>
     );
   }
-  return <EditorInner {...props} cachedDoc={resolved.doc} ref={ref} />;
+  return (
+    <CustomIconContext.Provider value={{ isPro: props.isPro, onOpenUpgrade: props.onOpenUpgrade }}>
+      <EditorInner {...props} cachedDoc={resolved.doc} ref={ref} />
+    </CustomIconContext.Provider>
+  );
 });

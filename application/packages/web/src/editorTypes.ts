@@ -1,9 +1,10 @@
 // The props of the note editor (`Editor.tsx`) and the handle it gives its pane.
 // Types only: nothing here reaches the bundle.
 import type { ReactNode } from 'react';
+import type { AnyExtension } from '@tiptap/core';
 import type { Editor as TipTapEditor } from '@tiptap/react';
 import type { NoteLocation } from './noteLocation';
-import type { NoteFontOverride } from './noteFont';
+import type { HeadingLevel, HeadingSizes, NoteFontOverride } from './noteFont';
 import type { SlashRange, SlashTemplateCandidate } from './SlashSuggestion';
 import type { SourcePreviewControls } from './sourcePreviewButtons';
 import type { SelectionCounts } from './wordCountUtils';
@@ -18,6 +19,7 @@ export type EditorProps = {
   /** Id of the note being edited - enables the synchronous close-flush
    *  stash (flushStash.ts) so a tab closed mid-debounce loses nothing. */
   noteId?: string;
+  editorKey?: string;
   /** The note shown, for the sync's merge guard only, where `noteId` stays
    *  unset (the Markdown view's preview): typing here holds its merge back. */
   mergeGuardId?: string;
@@ -95,6 +97,8 @@ export type EditorProps = {
   onSetNotePlace?: (loc: NoteLocation) => Promise<boolean>;
   /** Per-note font override (`note.trackers.font`). */
   noteFont?: NoteFontOverride;
+  headingSizes?: HeadingSizes;
+  onSetHeadingSize?: (level: HeadingLevel, px: number | null) => void;
   /** Sets or clears this note's per-note font override. Absent on read-only / non-tracked views. */
   onSetNoteFont?: (font: NoteFontOverride | null) => void;
   /** Fires when a geotagged photo is added (GPS read on-device before EXIF strip). */
@@ -138,6 +142,10 @@ export type EditorProps = {
   templateCandidates?: readonly SlashTemplateCandidate[];
   /** Called when a user picks a matched template directly inside `/`. */
   onPickSlashTemplate?: (templateId: string, range: SlashRange) => void;
+  /** Live encrypted Yjs collaboration binding (Shared Spaces only; lazy-loaded by caller). */
+  collab?: {
+    extensions: readonly AnyExtension[];
+  };
 };
 
 /** What a pane can ask of a mounted editor. */
@@ -154,6 +162,7 @@ export type EditorHandle = {
   /** Scroll to the attachment chip / image whose pn:file/pn:img URI contains
    *  `uuid` and flash-highlight it (jump-to-file from the Files pillar). */
   scrollToFile: (uuid: string) => void;
+  scrollToTask: (target: import('./tasks/extract').SourceTask) => void;
   /** Jump to the attachment chip holding `uuid` and open its rename field.
    *  The Files pillar's Rename row, once the note is open. */
   startRenameFile: (uuid: string) => void;

@@ -14,8 +14,8 @@ export function insertDoodle(editor: Editor): void {
   const id = newDoodleId();
   const text = serializeDoodle({ id, paper: pen.paper, style: pen.style, strokes: [] });
   const chain = editor.chain();
-  (shouldFocusEditorOnAction(editor.view?.dom) ? chain.focus() : chain)
+  const inserted = (shouldFocusEditorOnAction(editor.view?.dom) ? chain.focus() : chain)
     .insertContent({ type: 'doodle', attrs: { text } })
     .run();
-  if (typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches) setFullDoodle(id);
+  if (inserted && typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches) setFullDoodle({ editor, id });
 }

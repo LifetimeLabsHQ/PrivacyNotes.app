@@ -1,0 +1,29 @@
+<resources>
+    <string name="widget_capture_bar">Панель додавання</string>
+    <string name="widget_quick_pad">Панель ярликів</string>
+    <string name="widget_search">Знайдіть або додайте...</string>
+    <string name="widget_note">Нотатка</string>
+    <string name="widget_task">Завдання</string>
+    <string name="widget_journal">Щоденник</string>
+    <string name="widget_voice">Голос</string>
+    <string name="widget_streak_mood">Серія й настрій</string>
+    <string name="widget_streak_one">%1$d день</string>
+    <string name="widget_streak">%1$d днів</string>
+    <string name="widget_tasks">Завдання на сьогодні</string>
+    <string name="widget_no_tasks">На сьогодні немає завдань</string>
+    <string name="widget_pinned_note">Закріплена нотатка</string>
+    <string name="widget_choose_note">Виберіть нотатку в «Налаштування &gt; Цей пристрій &gt; Система»</string>
+    <string name="widget_sign_in">Увійдіть у PrivacyNotes</string>
+    <string name="widget_enable">Увімкніть у «Налаштування &gt; Цей пристрій &gt; Система»</string>
+    <string name="widget_locked">Сейф заблоковано</string>
+    <string name="widget_blind_drop">Запис без розблокування</string>
+    <string name="widget_title">Заголовок (необов’язково)</string>
+    <string name="widget_text">Про що ви думаєте?</string>
+    <string name="widget_drop">Зберегти</string>
+    <string name="widget_cancel">Скасувати</string>
+    <string name="widget_drop_sign_in">Увійдіть у PrivacyNotes, щоб скористатися функцією «Запис без розблокування».</string>
+    <string name="widget_full">Відкрийте PrivacyNotes, щоб синхронізувати елементи в черзі</string>
+    <string name="widget_title_limit">Скоротіть заголовок або текст і спробуйте ще раз.</string>
+    <string name="widget_text_limit">Скоротіть заголовок або текст і спробуйте ще раз.</string>
+    <string name="widget_failed">Не вдалося зберегти в PrivacyNotes</string>
+</resources>

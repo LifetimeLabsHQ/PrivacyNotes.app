@@ -70,9 +70,9 @@
     "neverBackedUp_one": "Só neste dispositivo:",
     "neverBackedUp_other": "Só neste dispositivo:",
     "moreNotes": "e mais {{count}}",
-    "appLockHint": "Dispositivo compartilhado? Ative o bloqueio do app em Configurações > Segurança.",
-    "unopenedWarn_one": "1 nota tem uma cópia no servidor que este dispositivo não consegue abrir. Sair apaga a cópia daqui, que pode ser a única boa. Envie-a de novo em Configurações > ID & Sync antes.",
-    "unopenedWarn_other": "{{count}} notas têm uma cópia no servidor que este dispositivo não consegue abrir. Sair apaga as cópias daqui, que podem ser as únicas boas. Envie-as de novo em Configurações > ID & Sync antes.",
+    "appLockHint": "Dispositivo compartilhado? Ative o bloqueio do app em Configurações > Privacidade e segurança > Bloqueio do app.",
+    "unopenedWarn_one": "1 nota tem uma cópia no servidor que este dispositivo não consegue abrir. Sair apaga a cópia daqui, que pode ser a única boa. Envie-a de novo em Configurações > Conta e sincronização > Opções de sincronização antes.",
+    "unopenedWarn_other": "{{count}} notas têm uma cópia no servidor que este dispositivo não consegue abrir. Sair apaga as cópias daqui, que pode ser a única boa. Envie-as de novo em Configurações > Conta e sincronização > Opções de sincronização antes.",
     "unopenedKept_one": "1 nota tem uma cópia no servidor que este dispositivo não consegue abrir. A cópia daqui continua depois que você sair.",
     "unopenedKept_other": "{{count}} notas têm uma cópia no servidor que este dispositivo não consegue abrir. As cópias daqui continuam depois que você sair.",
     "localOnlyTitle": "Excluir tudo neste dispositivo?",
@@ -148,7 +148,7 @@
   "burnShare": {
     "offline": "Você está offline. Burn links exigem uma ida e volta ao servidor. Tente de novo quando estiver online.",
     "demo": "Burn links são armazenados em um servidor, e a demo não contata nenhum. Cadastre-se para criar burn links de verdade.",
-    "localOnly": "Burn links exigem uma conta online. Ative a sincronização em Configurações > ID & Sync para compartilhar burn links.",
+    "localOnly": "Burn links exigem uma conta online. Ative a sincronização em Configurações > Conta e sincronização > Opções de sincronização para compartilhar burn links.",
     "tooLarge": "A nota é grande demais para compartilhar via burn link ({{size}}KB). O máximo é {{max}}KB.",
     "storeFailed": "Falha ao armazenar a burn note no servidor.",
     "rateLimited": "Muitos burn links foram criados a partir desta conexão. Tente de novo mais tarde."

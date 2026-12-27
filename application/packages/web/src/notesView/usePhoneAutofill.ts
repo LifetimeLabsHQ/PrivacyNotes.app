@@ -1,6 +1,21 @@
 import { useRef, useMemo, useEffect } from 'react';
 import type { LocalNote } from '../db';
+import type { UserSettings } from '../userSettings';
 import type { Authed } from './shellTypes';
+
+/** Signature of every item and alias preference packed into `fill-copy.bin`. */
+export function phoneFillCopySig(allNotes: readonly LocalNote[], pwGen?: UserSettings['pwGen']): string {
+  const parts: string[] = [];
+  for (const n of allNotes) {
+    if (n.type === 'login' || n.type === 'card' || n.type === 'identity') {
+      parts.push(`${n.id}:${n.type}:${n.updatedAt}:${n.trashed ? 1 : 0}:${n.deleted ? 1 : 0}:${n.archived ? 1 : 0}:${n.pinProtected ? 1 : 0}:${n.locked ? 1 : 0}:${n.starred ? 1 : 0}`);
+    }
+  }
+  if (pwGen) {
+    parts.push(`pwGen:${pwGen.aliasStyle}:${pwGen.aliasEmail}:${pwGen.aliasDomain}:${pwGen.aliasUseSite ? 1 : 0}:${pwGen.aliasRandom ? 1 : 0}`);
+  }
+  return parts.join('|');
+}
 
 /**
  * Phone autofill: drains the outbox of logins saved from OS autofill and keeps the offline copy fresh.
@@ -12,8 +27,10 @@ export function usePhoneAutofill(args: {
   refresh: () => Promise<LocalNote[]>;
   runSync: () => Promise<void>;
   firstSyncDone: boolean;
+  userSettings?: UserSettings;
 }) {
-  const { allNotes, auth, refresh, runSync, firstSyncDone } = args;
+  const { allNotes, auth, refresh, runSync, firstSyncDone, userSettings } = args;
+  const pwGen = userSettings?.pwGen;
   // Drains the outbox of logins saved from OS autofill and refreshes the offline copy after clean sync
   // (at once in local-only / sync-paused vaults). Rapid login changes debounce (1.5 s).
   // `phoneFillSessionGenRef` is session/mount-scoped so adopting an outbox row
@@ -23,14 +40,8 @@ export function usePhoneAutofill(args: {
   const phoneFillLoginsSig = useMemo(() => {
     const platform = typeof __PN_BUILD_PLATFORM__ === 'string' ? __PN_BUILD_PLATFORM__ : '';
     if (platform !== 'ios' && platform !== 'android') return '';
-    const parts: string[] = [];
-    for (const n of allNotes) {
-      if (n.type === 'login') {
-        parts.push(`${n.id}:${n.updatedAt}:${n.trashed ? 1 : 0}:${n.deleted ? 1 : 0}:${n.archived ? 1 : 0}:${n.pinProtected ? 1 : 0}:${n.locked ? 1 : 0}:${n.starred ? 1 : 0}`);
-      }
-    }
-    return parts.join('|');
-  }, [allNotes]);
+    return phoneFillCopySig(allNotes, pwGen);
+  }, [allNotes, pwGen]);
   useEffect(() => {
     phoneFillSessionGenRef.current += 1;
     return () => {

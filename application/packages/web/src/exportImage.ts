@@ -79,6 +79,7 @@ async function waitForDocumentReady(doc: Document): Promise<void> {
     const imgs = Array.from(doc.images);
     await Promise.all(
       imgs.map((img) => {
+        if (!img.hasAttribute('src')) return Promise.resolve();
         if (img.complete && img.naturalWidth > 0) {
           return typeof img.decode === 'function' ? img.decode().catch(() => {}) : Promise.resolve();
         }
@@ -98,6 +99,42 @@ async function waitForDocumentReady(doc: Document): Promise<void> {
   await nextFrame();
 }
 
+// The capture library runs in the parent, outside the document's policy.
+// Keep self-contained pictures and SVG paint servers.
+function localCaptureResources(doc: Document): void {
+  const local = /^\s*(?:data|blob):/i;
+  // Freeze the browser's local choice before removing alternative sources.
+  for (const img of doc.querySelectorAll('img')) {
+    if (local.test(img.currentSrc)) img.setAttribute('src', img.currentSrc);
+  }
+  for (const el of doc.querySelectorAll('[src], [srcset], [poster], [background], image, use, feImage')) {
+    el.removeAttribute('srcset');
+    for (const attr of ['src', 'poster', 'background', 'href', 'xlink:href']) {
+      const value = el.getAttribute(attr);
+      if (value !== null && !local.test(value) && !(attr.endsWith('href') && value.startsWith('#'))) {
+        el.removeAttribute(attr);
+      }
+    }
+  }
+  const clean = (css: string) => css.replace(/url\(\s*(?:"([^"]*)"|'([^']*)'|([^)]*))\s*\)/gi,
+    (token, double, single, bare) => {
+      const url = double ?? single ?? bare;
+      return local.test(url) || url.startsWith('#') ? token : 'none';
+    });
+  for (const style of doc.querySelectorAll('style')) {
+    const css = style.textContent ?? '';
+    const safe = clean(css);
+    if (safe !== css) style.textContent = safe;
+  }
+  for (const el of doc.querySelectorAll('[style], svg, svg *')) {
+    for (const attr of Array.from(el.attributes)) {
+      if ((attr.name === 'style' || el.namespaceURI === 'http://www.w3.org/2000/svg') && /url\(/i.test(attr.value)) {
+        attr.value = clean(attr.value);
+      }
+    }
+  }
+}
+
 /**
  * Render a self-contained note HTML document (from `buildNoteHtmlDocument`)
  * into a `.png` or `.jpg` Blob using a hidden offscreen iframe that keeps the
@@ -109,6 +146,7 @@ export async function renderHtmlToImageBlob(
   backgroundColor = '#ffffff',
 ): Promise<Blob> {
   const iframe = document.createElement('iframe');
+  iframe.setAttribute('sandbox', 'allow-same-origin');
   iframe.style.position = 'fixed';
   iframe.style.left = '0';
   iframe.style.top = '0';
@@ -127,6 +165,7 @@ export async function renderHtmlToImageBlob(
     iframeDoc.open();
     iframeDoc.write(html);
     iframeDoc.close();
+    localCaptureResources(iframeDoc);
 
     // Static PNG/JPG exports render in screen media and cannot scroll
     // horizontally: the @media print code-wrap rule in export.ts
@@ -154,7 +193,7 @@ export async function renderHtmlToImageBlob(
 
     const capture = await snapdom(iframeDoc.body, {
       dpr,
-      embedFonts: true,
+      embedFonts: false,
       backgroundColor,
     });
 

@@ -1,57 +1,7 @@
-/**
- * Restore from my storage: a
- * vault built on this device from a person's own storage, with the recovery
- * phrase and nothing from our server.
- *
- * - **Finding the account** (`findRestoreAccount`). The phrase gives a sync
- *   key and the account it would have. The folder of that account is tried
- *   first; when no list there opens, each account folder of the storage's top
- *   level is tried with the phrase's key, its newest lists first and at most
- *   `SEARCH_LISTS` of them. An Account ID typed by the person skips the
- *   search. A list opens only under its own folder's name
- *   (ownStorageVersionList.ts), so one moved between folders does not open.
- * - **Building the vault** (`restoreVault`). Every list of the folder that
- *   opens with the phrase's own key is merged by 8.9's rule; a list that
- *   opens only with an older key counts for nothing, so a replaced phrase
- *   adds no note and removes none. The keys those lists hand on (their ring)
- *   open the note versions, the settings object and the files they name, and
- *   never another list. Each live note's version is fetched by the name its
- *   entry gives, opened with the key of the epoch that entry names and with
- *   no other (so the key of a replaced phrase opens nothing a list names at
- *   the current epoch, whatever bytes lie under its name) and held to its
- *   binding, as a pull does. The settings object the newest list names becomes the
- *   local settings, never a PIN field. The files those notes name go into
- *   the device's caches. A version that is missing, does not open, is bound
- *   to another note or is named by an entry whose id is no note id is counted
- *   and skipped, never guessed. History stays in the storage, unread.
- * - The rows are written clean, the device is marked as the vault's of the
- *   account whose folder was opened (its account id, which a phrase change
- *   keeps) and the vault as local-only (#862), so nothing is pushed and no
- *   sync runs until the person signs in.
- * - **What is on the device.** Nothing is written at all on a device that
- *   holds an account's data. A device an account signed out of still carries
- *   that account's owner marker and what no sign-out takes: before its first
- *   write the restore takes all of it away, as an account switch does
- *   (`wipeDevice`). From that write on, everything local is the restore's,
- *   and its mark says so until the vault has opened (`restoreOpened`): a
- *   random token, in localStorage (`RESTORE_UNFINISHED_KEY`) and in a record
- *   of the database itself (ownStorageRestoreState.ts), which every wipe of
- *   the database takes. A restore that stops or fails takes back what it
- *   wrote, and one that never ended (a closed app) is taken away whole at
- *   the next start (`clearUnfinishedRestore`), but only while the mark and
- *   the record match, and never on a device that holds a way back in or an
- *   unsent row: a mark that outlived its restore takes nothing. The restore
- *   holds the local data lock (localDataLock.ts), so that check in another
- *   tab does not run under it; a sign-in holds the same lock shared, so
- *   before its first write, before it calls the vault built and before it
- *   takes anything back the restore looks whether someone took the device
- *   meanwhile (`stillOurs`), and then ends with nothing written and nothing
- *   deleted. No file is written after a restore ended: a stop or a failure
- *   waits for the downloads on their way first.
- *
- * The store only reads (ownStorageRestoreStore.ts), and no call here reaches
- * our server. Loaded on demand, in a developer build only (decision 8).
- */
+// Restore reads only from the user's storage and leaves sync off until sign-in.
+// Only lists bound to this account and opened by the current phrase can
+// choose versions. An old key may open a version only for its own epoch,
+// so a replaced phrase cannot substitute a current note or settings object.
 import {
   base64ToBytes,
   bytesToHex,
@@ -72,27 +22,28 @@ import { unpackAttachment, type AttachmentMeta } from './attachmentStore';
 import {
   clearAccountScopedUiState,
   clearCachedAccountFlags,
-  clearOwnerMirror,
+  discardStoredChange,
   clearPriorAccountChoices,
   clearReplacedAccount,
   hasLocalAccountState,
+  hasPendingPhraseChange,
   PUBKEY_OWNER_KEY,
   readOwnerMirror,
-  writeOwnerMirror,
 } from './authStorage';
-import { hasPinWrappedPhrase, hasStoredPhrase } from './biometric';
+import { hasBiometricCredential, hasPinWrappedPhrase, hasStoredPhrase, removeBiometricCredential, removePinWrappedPhrase } from './biometric';
 import { attachmentHeaderFits, openedImageBytes } from './blobBind';
 import { db, type LocalNote } from './db';
 import { extractImageIds } from './imageProcessing';
+import { clearFaviconCache } from './faviconQueue';
 import { signInStamp } from './liveSignIn';
-import { LOCAL_DATA_LOCK, localDataLocks, markLeftoverWiped, waitForLocalDataLock } from './localDataLock';
+import { beginLocalDataUse, LOCAL_DATA_LOCK, localDataLocks, markLeftoverWiped, retainLocalDataLock, waitForLocalDataLock } from './localDataLock';
 import { clearLocalDataKey, registerLocalDataKey } from './localKey';
-import { clearLocalOnlyFlagsSync, markLocalOnlyVault } from './localOnly';
+import { clearLocalOnlyFlagsSync, LOCAL_ONLY_OWNER_KEY, NEVER_SYNCED_OWNER_KEY, setLocalOnlyFlags } from './localOnly';
 import { clearMassDeleteState } from './massDelete';
 import { extractAttachmentIds } from './mediaRefs';
 import { buildSyncBase, fieldsOfPayload } from './noteMerge';
 import { clearLocalDatabase } from './notesRepo';
-import { runBounded } from './ownStorageNotes';
+import { nonceHex, runBounded } from './ownStorageNotes';
 import { clearRestoreRecord, readRestoreRecord, writeRestoreRecord } from './ownStorageRestoreState';
 import { RestoreReadError, type RestoreStore } from './ownStorageRestoreStore';
 import { mergeVersionLists, openVersionListWithKey, type VersionListPayload } from './ownStorageVersionList';
@@ -196,11 +147,15 @@ function final(err: RestoreReadError): boolean {
 }
 
 /** One read, asked again when the storage did not answer; a failure that stays ends the restore. */
-async function read<T>(ask: () => Promise<T>): Promise<T> {
+async function read<T>(ask: () => Promise<T>, stopped?: () => boolean): Promise<T> {
   for (let attempt = 1; ; attempt++) {
     try {
-      return await ask();
+      if (stopped?.()) throw new RestoreError('stopped');
+      const result = await ask();
+      if (stopped?.()) throw new RestoreError('stopped');
+      return result;
     } catch (err) {
+      if (stopped?.()) throw new RestoreError('stopped');
       if (!(err instanceof RestoreReadError)) throw err;
       if (final(err)) throw new RestoreError(err.status === 401 || err.code === 'SignatureDoesNotMatch' ? 'refused' : 'storage', err.code);
       if (attempt >= TRIES) throw new RestoreError('storage', err.code);
@@ -212,30 +167,22 @@ function sameKey(a: Uint8Array, b: Uint8Array): boolean {
   return a.length === b.length && a.every((x, i) => x === b[i]);
 }
 
-/** A nonce as a name carries it, from the base64 a list holds; null for one that is no nonce. */
-function nonceHexOf(nonceB64: string): string | null {
-  try {
-    const nonce = base64ToBytes(nonceB64);
-    return nonce.length === 24 ? bytesToHex(nonce) : null;
-  } catch {
-    return null;
-  }
-}
-
 /**
  * Whether one of `account`'s newest lists opens with `key`: at most `limit`
  * are fetched. `no-folder`: the storage holds no folder of that account.
  */
-async function someListOpens(store: RestoreStore, account: string, key: Uint8Array, limit: number): Promise<boolean | 'no-folder'> {
+async function someListOpens(store: RestoreStore, account: string, key: Uint8Array, limit: number, stopped: () => boolean): Promise<boolean | 'no-folder'> {
+  if (stopped()) throw new RestoreError('stopped');
   let lists: Awaited<ReturnType<RestoreStore['listLists']>>;
   try {
-    lists = await read(() => store.listLists(account));
+    lists = await read(() => store.listLists(account, stopped), stopped);
   } catch (err) {
     if (err instanceof RestoreError && err.code === 'no-folder') return 'no-folder';
     throw err;
   }
   for (const entry of lists.slice(0, limit)) {
-    const bytes = await read(() => store.getList(account, entry.nonce));
+    if (stopped()) throw new RestoreError('stopped');
+    const bytes = await read(() => store.getList(account, entry.nonce), stopped);
     if (!bytes) continue;
     try {
       openVersionListWithKey(bytes, entry.nonce, account, key);
@@ -252,20 +199,21 @@ async function someListOpens(store: RestoreStore, account: string, key: Uint8Arr
  * A typed Account ID is the only folder tried; otherwise the phrase's own
  * account first, then the storage's top level.
  */
-export async function findRestoreAccount(store: RestoreStore, keys: RestoreKeys, typedAccount?: string): Promise<FoundAccount> {
+export async function findRestoreAccount(store: RestoreStore, keys: RestoreKeys, typedAccount?: string, stopped = () => false): Promise<FoundAccount> {
   const typed = typedAccount?.trim().toLowerCase();
   if (typed) {
     if (!ACCOUNT.test(typed)) return { account: null, folders: 0 };
-    const opens = await someListOpens(store, typed, keys.syncKey, Number.POSITIVE_INFINITY);
+    const opens = await someListOpens(store, typed, keys.syncKey, Number.POSITIVE_INFINITY, stopped);
     if (opens === 'no-folder') return { account: null, folders: 0, noFolder: true };
     return opens ? { account: typed } : { account: null, folders: 1 };
   }
   // A folder that is not there is only a folder with no list of this phrase: the search goes on.
-  if ((await someListOpens(store, keys.pubkey, keys.syncKey, Number.POSITIVE_INFINITY)) === true) return { account: keys.pubkey };
+  if ((await someListOpens(store, keys.pubkey, keys.syncKey, Number.POSITIVE_INFINITY, stopped)) === true) return { account: keys.pubkey };
   // The folder keeps the first phrase's key through a phrase change (S6): look at each folder there is.
-  const others = (await read(() => store.listAccounts())).filter((account) => account !== keys.pubkey);
+  if (stopped()) throw new RestoreError('stopped');
+  const others = (await read(() => store.listAccounts(stopped), stopped)).filter((account) => account !== keys.pubkey);
   for (const account of others) {
-    if ((await someListOpens(store, account, keys.syncKey, SEARCH_LISTS)) === true) return { account };
+    if ((await someListOpens(store, account, keys.syncKey, SEARCH_LISTS, stopped)) === true) return { account };
   }
   return { account: null, folders: others.length + 1 };
 }
@@ -321,20 +269,18 @@ async function openLists(
   onProgress: (p: RestoreProgress) => void,
   stopped: () => boolean,
 ): Promise<{ lists: VersionListPayload[]; pool: KeyPool }> {
-  const entries = await read(() => store.listLists(account));
-  const sealed = new Map<string, Uint8Array>();
+  const entries = await read(() => store.listLists(account, stopped), stopped);
+  const lists: VersionListPayload[] = [];
   let fetched = 0;
   await runBounded(entries, READS, async (entry) => {
     if (stopped()) throw new RestoreError('stopped');
-    const bytes = await read(() => store.getList(account, entry.nonce));
-    if (bytes) sealed.set(entry.nonce, bytes);
+    const bytes = await read(() => store.getList(account, entry.nonce), stopped);
+    if (bytes) {
+      const payload = openWith([keys.syncKey], (key) => openVersionListWithKey(bytes, entry.nonce, account, key));
+      if (payload) lists.push(payload);
+    }
     onProgress({ phase: 'lists', done: ++fetched, total: entries.length });
   });
-  const lists: VersionListPayload[] = [];
-  for (const [nonce, bytes] of sealed) {
-    const payload = openWith([keys.syncKey], (key) => openVersionListWithKey(bytes, nonce, account, key));
-    if (payload) lists.push(payload);
-  }
   // The newest list's word on an epoch's key stands.
   lists.sort((a, b) => (a.writtenAt < b.writtenAt ? 1 : a.writtenAt > b.writtenAt ? -1 : 0));
   const pool: KeyPool = { current: keys.syncKey, ring: new Map() };
@@ -399,7 +345,7 @@ interface Written {
 
 /** A way back into a vault on this device: a PIN, a phrase under the PIN, or a kept phrase. A restore's own device has none until its vault opens. */
 function wayBackIn(): boolean {
-  return hasPin() || hasPinWrappedPhrase() || hasStoredPhrase();
+  return hasPin() || hasPinWrappedPhrase() || hasStoredPhrase() || hasPendingPhraseChange() || hasBiometricCredential();
 }
 
 /** The account the device says it holds: its owner marker, or the marker's mirror in the database. */
@@ -416,14 +362,14 @@ async function deviceOwner(): Promise<string | null> {
 /**
  * Whether the device is still as the restore of `token` left it after its
  * wipe: its mark and its record in place, nobody's owner marker or mirror,
- * and no way back in. A sign-in in another tab holds the local data lock
- * shared, as the restore does, so the lock does not keep it out; its wipe
+ * and no way back in. Without Web Locks, another tab can sign in. Its wipe
  * takes the record, and it writes the owner marker and keeps its phrase.
  */
 async function stillOurs(token: string): Promise<boolean> {
   if (markToken() !== token || wayBackIn()) return false;
   try {
-    return (await deviceOwner()) === null && (await readRestoreRecord()) === token;
+    return (await readRestoreRecord()) === token && !(await db.kv.get('ownerPubkey')) &&
+      markToken() === token && !wayBackIn() && !localStorage.getItem(PUBKEY_OWNER_KEY);
   } catch {
     return false;
   }
@@ -456,43 +402,58 @@ async function takeBack(written: Written): Promise<boolean> {
     return true;
   }
   try {
-    await db.notes.bulkDelete(written.notes);
-    await db.imageCache.bulkDelete(written.images);
-    await db.attachmentCache.bulkDelete(written.attachments);
-    await clearRestoreRecord();
+    await db.transaction('rw', [db.kv, db.notes, db.imageCache, db.attachmentCache], async () => {
+      if (!(await stillOurs(written.token))) throw new RestoreError('device', 'changed');
+      await db.notes.bulkDelete(written.notes);
+      await db.imageCache.bulkDelete(written.images);
+      await db.attachmentCache.bulkDelete(written.attachments);
+      await clearRestoreRecord();
+    });
   } catch {
     /* what stays is taken by the start screen's own check (clearUnfinishedRestore) */
     return false;
+  } finally {
+    clearLocalDataKey();
   }
-  clearLocalDataKey();
   unmark();
   return false;
 }
 
-/**
- * Everything an account leaves on a device, with the owner marker and its
- * mirror, taken as an account switch takes it (auth.tsx, `wipePriorLocalData`):
- * the local database and its caches, the settings, the account's flags and
- * what its screens kept, and what was shared to the phone for it. `other`:
- * the device was another account's, so its look, the places it wrote to
- * (backups, a Markdown folder) and the device switches it chose (the place
- * on new notes, the plugins) go too; the same person coming back keeps
- * those, as after a sign-out.
- *
- * Answers false, with nothing wiped, when the phone's share inbox did not
- * clear and `inbox` is `must`: what another account shared must not land in
- * the vault that follows. With `try` the wipe goes on, and the inbox's own
- * pending mark holds the next vault until it clears (signOutFinish.ts).
- *
- * The storage that account pinned in the app is not asked for here: every
- * sign-out forgets it already (own-storage.md, rule 10), and the app's
- * `remove` would end the session this restore reads through.
- */
-async function wipeDevice(other: boolean, inbox: 'must' | 'try'): Promise<boolean> {
-  const inboxClean = await clearPhoneShareInbox().catch(() => false);
+// Pending shares from another account must stay out of the restored vault.
+// Sign-out already forgets the pinned storage. Calling native remove here
+// would end the session this restore still needs.
+async function wipeDevice(other: boolean, inbox: 'must' | 'try', expected: { owner: string | null; token: string }): Promise<boolean> {
+  const inboxClean = await clearPhoneShareInbox('device').catch(() => false);
   if (!inboxClean && inbox === 'must') return false;
-  await clearLocalDatabase();
-  await clearOwnerMirror();
+  if (inbox === 'must' && (await hasLocalAccountState() || await deviceOwner() !== expected.owner || markToken() !== expected.token)) {
+    throw new RestoreError('device', 'changed');
+  }
+  // The favicon database is separate. Await it outside the transaction that clears vault tables.
+  await clearFaviconCache();
+  const original = localStorage.getItem(PUBKEY_OWNER_KEY);
+  const unfinished = inbox === 'try';
+  const checkOwner = () => {
+    if (markToken() !== expected.token || wayBackIn() ||
+      localStorage.getItem(PUBKEY_OWNER_KEY) !== original || (original && original !== expected.owner)) {
+      throw new RestoreError('device', 'changed');
+    }
+  };
+  if (!unfinished) {
+    checkOwner();
+    await clearAccountScopedUiState();
+  }
+  await db.transaction('rw', db.tables, async () => {
+    const mirror = (await db.kv.get('ownerPubkey'))?.value;
+    if ((mirror && mirror !== expected.owner) || (original ?? mirror ?? null) !== expected.owner ||
+        (unfinished ? await readRestoreRecord() !== expected.token || await db.notes.where('dirty').anyOf(1, 2).count() > 0
+          : await db.notes.count() !== 0)) throw new RestoreError('device', 'changed');
+    checkOwner();
+    await clearLocalDatabase({ deferFavicons: true });
+    await db.kv.delete('ownerPubkey');
+    checkOwner();
+    if (!unfinished) await writeRestoreRecord(expected.token);
+  });
+  checkOwner();
   try {
     localStorage.removeItem(PUBKEY_OWNER_KEY);
   } catch {
@@ -504,7 +465,10 @@ async function wipeDevice(other: boolean, inbox: 'must' | 'try'): Promise<boolea
   clearLocalOnlyFlagsSync();
   clearPanelCache();
   clearPinCache();
-  clearAccountScopedUiState();
+  discardStoredChange();
+  removeBiometricCredential('account-switch');
+  removePinWrappedPhrase();
+  if (unfinished) await clearAccountScopedUiState();
   clearMassDeleteState();
   for (const store of [() => localStorage, () => sessionStorage]) {
     try {
@@ -513,6 +477,7 @@ async function wipeDevice(other: boolean, inbox: 'must' | 'try'): Promise<boolea
       /* ignore */
     }
   }
+  // The restored rows can still take the returning account's drafts, even after an interrupted restore.
   if (!other) return true;
   clearPriorAccountChoices();
   resetAppearance();
@@ -547,38 +512,33 @@ export async function restoreOpened(): Promise<void> {
   await clearRestoreRecord().catch(() => {});
 }
 
-/**
- * What a restore that never ended left on this device (a closed app, a
- * reload): taken away when the start screen opens, so the device is empty
- * again and can restore. While the mark and the database's record of it
- * match, everything local is that restore's, the owner marker included, so
- * all of it goes whatever the marker says.
- *
- * A mark alone vouches for nothing: a wipe since (a sign-in in another tab,
- * a sign-out) took the record, and what the device holds now is someone
- * else's. Then only the mark is removed. And a device that holds a way back
- * in (a kept phrase, a PIN) or a row no server has (an unsent edit) is never
- * taken away, whatever the two say: its vault opened and only the mark
- * outlived it, or an account wrote there since.
- *
- * It asks for the local data lock alone and only if it is free: a restore
- * that still runs in another tab holds it, and then nothing is touched.
- */
+// A stale mark can outlive a restore or a change of account. Only a matching
+// database token permits cleanup, and a way back in or unsent edits protect
+// the vault even then. Another tab may still hold the restore lock.
 export async function clearUnfinishedRestore(): Promise<boolean> {
   if (markToken() === null) return false;
   const clear = async (): Promise<boolean> => {
     const mark = markToken();
     if (mark === null) return false;
     // A database that does not read throws here: nothing is touched, and the next start asks again.
+    const owner = await deviceOwner();
     if (HEX32_KEY.test(mark) && (await readRestoreRecord()) === mark) {
       const unsent = (await db.notes.where('dirty').anyOf(1, 2).count()) > 0;
       if (!wayBackIn() && !unsent) {
-        await wipeDevice(false, 'try');
+        try {
+          await wipeDevice(false, 'try', { owner, token: mark });
+        } catch (err) {
+          if (err instanceof RestoreError && err.code === 'changed') return false;
+          throw err;
+        }
         markLeftoverWiped();
       } else {
-        await clearRestoreRecord();
+        await db.transaction('rw', db.kv, async () => {
+          if (await readRestoreRecord() === mark && markToken() === mark) await clearRestoreRecord();
+        });
       }
     }
+    if (markToken() !== mark) return false;
     unmark();
     return true;
   };
@@ -591,18 +551,8 @@ export async function clearUnfinishedRestore(): Promise<boolean> {
   return cleared;
 }
 
-/**
- * Build the vault of `account` on this device (D5). Answers the counts for
- * the end screen; the caller then opens the vault and calls `restoreOpened`.
- * Throws `RestoreError`: `not-empty` on a device that holds an account's data
- * (nothing is read or written), `no-list` when no list opens with the
- * phrase's key (nothing is written), and `stopped`, `storage`, `refused` or
- * `device` with everything it wrote taken back (`device` with `busy`: a wipe
- * in another tab holds the device; with `share-inbox`: the phone's share
- * inbox did not clear; with `changed`: the device no longer holds what this
- * restore wrote, or someone took it meanwhile, and then nothing is taken
- * back either).
- */
+// The caller must open the local vault before calling restoreOpened so
+// an interrupted restore can still be rolled back.
 export async function restoreVault(
   store: RestoreStore,
   account: string,
@@ -610,9 +560,45 @@ export async function restoreVault(
   onProgress: (p: RestoreProgress) => void = () => {},
   stopped: () => boolean = () => false,
 ): Promise<RestoreResult> {
-  // As every path that opens a vault: under the local data lock, held for this page's life, so no start wipe and
-  // no other start screen's check of an unfinished restore runs under this one (localDataLock.ts).
-  if (!(await waitForLocalDataLock(LOCK_WAIT_MS))) throw new RestoreError('device', 'busy');
+  let finishRead: (() => void) | undefined = beginLocalDataUse();
+  try {
+    if (!(await waitForLocalDataLock(LOCK_WAIT_MS))) throw new RestoreError('device', 'busy');
+    return await restoreUnderLock(store, account, keys, onProgress, stopped, () => {
+      finishRead?.();
+      finishRead = undefined;
+    });
+  } finally {
+    finishRead?.();
+  }
+}
+
+// Release the shared read lease before queuing a writer. A timed-out writer must leave the queue.
+async function restoreWriteLock(): Promise<() => void> {
+  const manager = localDataLocks();
+  if (!manager) return () => {};
+  const controller = new AbortController();
+  let release!: () => void;
+  const done = new Promise<void>(resolve => { release = resolve; });
+  const ready = new Promise<boolean>((resolve, reject) => {
+    void manager.request(LOCAL_DATA_LOCK, { mode: 'exclusive', signal: controller.signal }, lock => {
+      if (!lock || controller.signal.aborted) return resolve(false);
+      resolve(true);
+      return done;
+    }).catch(reject);
+  }).catch(() => false);
+  const acquired = await waitForLocalDataLock(LOCK_WAIT_MS, { ready, release: () => controller.abort() });
+  if (!acquired) throw new RestoreError('device', 'busy');
+  return release;
+}
+
+async function restoreUnderLock(
+  store: RestoreStore,
+  account: string,
+  keys: RestoreKeys,
+  onProgress: (p: RestoreProgress) => void,
+  stopped: () => boolean,
+  finishRead: () => void,
+): Promise<RestoreResult> {
   // A device that holds a vault is never written to (the start screen does not offer the restore there).
   if (await hasLocalAccountState()) throw new RestoreError('not-empty');
   // Whose the device says it is before anything is read: an account that signed out here, or nobody.
@@ -633,13 +619,14 @@ export async function restoreVault(
   };
   // False from the moment this restore ends, however it ends: nothing is written after it.
   let running = true;
+  let releaseWrite: (() => void) | undefined;
   try {
     // Notes: each version by the name its entry gives.
     const rows: LocalNote[] = [];
     let done = 0;
     await runBounded(live, READS, async (entry) => {
       halt();
-      const nonce = nonceHexOf(entry.nonce);
+      const nonce = nonceHex(entry.nonce);
       // An entry whose id is no note id names no object of the storage: counted and skipped, the rest restored.
       const named = UUID_SHAPE.test(entry.id);
       const bytes = nonce === null || !named ? null : await read(() => store.getNote(account, entry.id, nonce));
@@ -653,6 +640,9 @@ export async function restoreVault(
       }
       onProgress({ phase: 'notes', done: ++done, total: live.length });
     });
+    halt();
+    finishRead();
+    releaseWrite = await restoreWriteLock();
     halt();
     // One more look before the first write: nothing of an account came to this device meanwhile.
     if (await hasLocalAccountState()) throw new RestoreError('not-empty');
@@ -670,18 +660,18 @@ export async function restoreVault(
     written.began = true;
     // What an account that signed out left here, its owner marker included, goes before anything of this vault is
     // written: nothing of another account stays under the restored one.
-    if (!(await wipeDevice(prior !== null && prior !== account, 'must'))) throw new RestoreError('device', 'share-inbox');
-    // The mark's token, in the database it vouches for: any wipe of that database takes it.
-    await writeRestoreRecord(token);
+    if (!(await wipeDevice(prior !== null && prior !== account, 'must', { owner: prior, token }))) throw new RestoreError('device', 'share-inbox');
     written.recorded = true;
     registerLocalDataKey(new Uint8Array(keys.localKey));
     for (let i = 0; i < rows.length; i += WRITE_CHUNK) {
       halt();
-      // Every chunk, the first too, is written only onto the device the restore wiped and holds.
-      if (!(await stillOurs(token))) throw new RestoreError('device', 'changed');
       const chunk = rows.slice(i, i + WRITE_CHUNK);
+      await db.transaction('rw', [db.kv, db.notes, db.imageCache, db.attachmentCache], async () => {
+        if (!(await stillOurs(token))) throw new RestoreError('device', 'changed');
+        halt();
+        await db.notes.bulkPut(chunk);
+      });
       written.notes.push(...chunk.map((r) => r.id));
-      await db.notes.bulkPut(chunk);
     }
     result.notes = rows.length;
 
@@ -693,6 +683,7 @@ export async function restoreVault(
       for (const id of extractAttachmentIds(row.body)) attachments.add(id);
     }
     const files = [...[...images].map((uuid) => ({ uuid, image: true })), ...[...attachments].filter((u) => !images.has(u)).map((uuid) => ({ uuid, image: false }))];
+    const { CHUNKED_TRAILER_BYTES } = await import('@notes/shared/chunked-blob');
     let fetched = 0;
     // A stop or a failure is kept until every download on its way has answered: only then does the restore end and
     // take back, so no file arrives after that. And each write asks first whether the device is still this
@@ -708,19 +699,28 @@ export async function restoreVault(
       halt();
       // A file over the app's read cap stays in the storage: it is counted with the files not brought here, and the
       // restore goes on. The same answer to any other read still ends the restore.
-      const sealed = await read(() => store.getFile(account, uuid)).catch((err: unknown) => {
+      const skipOversize = (err: unknown) => {
         if (err instanceof RestoreError && err.code === 'too-large') return null;
         throw err;
-      });
+      };
+      const sealed = UUID_SHAPE.test(uuid) && await read(() => store.getFile(account, uuid)).catch(skipOversize);
       const keys = keysFor(pool, undefined);
-      const opened = sealed && (openWith(keys, (key) => decryptBlob(sealed, key)) ?? (image ? null : await openFormat2(sealed, uuid, keys)));
-      let kept = false;
+      const restored = !image && sealed && store.getFilePart && sealed.length === CHUNKED_TRAILER_BYTES
+        ? await (await import('./restoredAttachment')).restoreDavFile(uuid, sealed,
+          object => read(() => store.getFilePart!(account, object), () => stopped() || failed).catch(skipOversize),
+          open => openWith(keys, open), mayWrite, written.attachments)
+        : null;
+      const opened = restored === null && sealed && (openWith(keys, (key) => decryptBlob(sealed, key)) ?? (image ? null : await openFormat2(sealed, uuid, keys)));
+      let kept = restored === true;
       if (opened && image) {
         const data = openedImageBytes(uuid, opened);
         if (data) {
-          await mayWrite();
+          const row = { id: uuid, data, cachedAt: new Date().toISOString() };
+          await db.transaction('rw', db.kv, db.imageCache, async () => {
+            await mayWrite();
+            await db.imageCache.put(row);
+          });
           written.images.push(uuid);
-          await db.imageCache.put({ id: uuid, data, cachedAt: new Date().toISOString() });
           kept = true;
         }
       } else if (opened) {
@@ -732,9 +732,12 @@ export async function restoreVault(
         }
         if (file && attachmentHeaderFits(uuid, file.meta as { id?: unknown })) {
           const { id: _id, ...meta } = file.meta as AttachmentMeta & { id?: unknown };
-          await mayWrite();
+          const row = { id: uuid, meta, data: file.data, cachedAt: new Date().toISOString() };
+          await db.transaction('rw', db.kv, db.attachmentCache, async () => {
+            await mayWrite();
+            await db.attachmentCache.put(row);
+          });
           written.attachments.push(uuid);
-          await db.attachmentCache.put({ id: uuid, meta, data: file.data, cachedAt: new Date().toISOString() });
           kept = true;
         }
       }
@@ -756,7 +759,7 @@ export async function restoreVault(
     // Settings: the object the newest list names. A PIN field is never taken from it.
     let settings: ReturnType<typeof settingsFromRestoredObject> | null = null;
     const ref = merged.settings;
-    const settingsNonce = ref ? nonceHexOf(ref.nonce) : null;
+    const settingsNonce = ref ? nonceHex(ref.nonce) : null;
     if (ref && settingsNonce) {
       halt();
       const sealed = await read(() => store.getSettings(account, settingsNonce));
@@ -768,29 +771,34 @@ export async function restoreVault(
     }
     // The last moment a stop takes everything back: from here the vault is this device's.
     halt();
-    // The device holds what this restore wrote: another start screen that took the device for a restore left half
-    // done (a browser with no locks) cleared it, and then there is no vault to call built.
-    const held = [await db.notes.count(), await db.imageCache.count(), await db.attachmentCache.count()];
-    if (held[0] !== written.notes.length || held[1] !== written.images.length || held[2] !== written.attachments.length) {
-      throw new RestoreError('device', 'changed');
+    // No other tab can switch the owner in IndexedDB between the last count and the owner writes.
+    const canPublish = () => markToken() === token && !wayBackIn() && !localStorage.getItem(PUBKEY_OWNER_KEY);
+    await db.transaction('rw', [db.kv, db.notes, db.imageCache, db.attachmentCache], async () => {
+      if (await db.notes.count() !== written.notes.length || await db.imageCache.count() !== written.images.length ||
+          await db.attachmentCache.count() !== written.attachments.length || !(await stillOurs(token))) {
+        throw new RestoreError('device', 'changed');
+      }
+      halt();
+      await db.kv.bulkPut([
+        { key: 'ownerPubkey', value: account },
+        { key: LOCAL_ONLY_OWNER_KEY, value: account },
+        { key: NEVER_SYNCED_OWNER_KEY, value: account },
+      ]);
+      if (!canPublish()) throw new RestoreError('device', 'changed');
+    });
+    if (!canPublish()) throw new RestoreError('device', 'changed');
+    try {
+      localStorage.setItem(PUBKEY_OWNER_KEY, account);
+    } catch {
+      /* the database mirror says whose the data is */
     }
-    // And nobody took it meanwhile (a sign-in in another tab, whose rows can be the very same notes): the last
-    // look before the device is marked as this vault's, with no wait between the look and the first of those marks.
-    if (!(await stillOurs(token))) throw new RestoreError('device', 'changed');
     if (settings) {
       saveLocalSettings(settings, since);
       result.settings = true;
     }
-    // The owner is the account whose folder was opened: its account id, which a phrase change keeps (auth.tsx). A
-    // later sign-in with a changed phrase then asks our server which account the phrase signs for, as an empty device does.
-    try {
-      localStorage.setItem(PUBKEY_OWNER_KEY, account);
-    } catch {
-      /* the mirror below says whose the data is */
-    }
-    await writeOwnerMirror(account);
-    await markLocalOnlyVault(account);
+    setLocalOnlyFlags({ localOnly: true, neverSynced: true });
     setSyncPaused(true);
+    retainLocalDataLock();
     // The mark stays until the vault has opened (`restoreOpened`).
     return result;
   } catch (err) {
@@ -799,5 +807,7 @@ export async function restoreVault(
     if (await takeBack(written)) throw new RestoreError('device', 'changed');
     if (err instanceof RestoreError) throw err;
     throw new RestoreError('device', err instanceof Error ? err.name : undefined);
+  } finally {
+    releaseWrite?.();
   }
 }

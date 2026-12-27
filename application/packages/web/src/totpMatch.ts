@@ -1,3 +1,4 @@
+import { getDomain } from 'tldts';
 import { parseTotpInput, type ParsedTotpUri } from '@notes/shared';
 import type { LocalNote } from './db';
 import { domainFromUrlString } from './favicon';
@@ -24,24 +25,15 @@ export interface TotpMatchResult {
   defaultTargetId: string | null;
 }
 
-function registrableLabel(host: string): string {
-  const clean = host.trim().toLowerCase().replace(/^www\./, '');
-  if (!clean) return '';
-  const parts = clean.split('.').filter(Boolean);
-  if (parts.length <= 1) return clean;
-  // Handle common two-part ccTLD suffixes (e.g. co.uk, com.au) conservatively.
-  const last = parts[parts.length - 1] ?? '';
-  const secondLast = parts[parts.length - 2] ?? '';
-  if (parts.length >= 3 && last.length === 2 && secondLast.length <= 3) {
-    return parts[parts.length - 3] ?? '';
-  }
-  return secondLast;
+function site(host: string): string {
+  return getDomain(host, { allowPrivateDomains: true, extractHostname: false }) ?? '';
 }
 
 function emailDomainOf(account: string): string {
   const at = account.lastIndexOf('@');
   if (at <= 0) return '';
-  return account.slice(at + 1).trim().toLowerCase();
+  const host = account.slice(at + 1).trim().toLowerCase();
+  return site(host) ? host : '';
 }
 
 function normalizeToken(value: string): string {
@@ -49,17 +41,11 @@ function normalizeToken(value: string): string {
 }
 
 function matchesIssuer(issuerNorm: string, titleNorm: string, domainNorm: string): boolean {
-  if (issuerNorm.length < 2) return false;
-  if (titleNorm && (titleNorm === issuerNorm || titleNorm.includes(issuerNorm) || issuerNorm.includes(titleNorm))) {
-    return true;
-  }
-  if (!domainNorm) return false;
-  const label = registrableLabel(domainNorm);
-  if (domainNorm === issuerNorm) return true;
-  if (label && (label === issuerNorm || issuerNorm.includes(label) && label.length >= 3)) return true;
-  const compactIssuer = issuerNorm.replace(/[^a-z0-9]/g, '');
-  const compactLabel = label.replace(/[^a-z0-9]/g, '');
-  return compactIssuer.length >= 3 && compactLabel.length >= 3 && (compactIssuer === compactLabel || compactIssuer.includes(compactLabel));
+  if (issuerNorm.length < 3) return false;
+  if (titleNorm === issuerNorm) return true;
+  const domain = site(domainNorm);
+  if (!domain) return false;
+  return issuerNorm === domainNorm || issuerNorm === domain || issuerNorm === domain.split('.')[0];
 }
 
 /**
@@ -131,7 +117,9 @@ export function rankLoginsForTotp(
 
   const top = suggested[0];
   const defaultTargetId =
-    top && top.score >= 4 && !top.hasTotp && !top.pinProtected && !top.gated ? top.id : null;
+    top && top.score >= 7 && (suggested[1]?.score ?? 0) < 7 &&
+    !top.hasTotp && !top.pinProtected && !top.gated &&
+    !notes.some((n) => n.id === top.id && n.archived === 1) ? top.id : null;
 
   return { suggested, others, defaultTargetId };
 }

@@ -5,10 +5,13 @@
  * the same in every language.
  */
 
-import { hasCJK, segmentWords } from './cjkSegment';
-import { isDelimiterRow, isTableMarker } from './tableDelimiterRow';
-import { LINE_LINK, markdownLinks, replaceMatches } from './linkScan';
-import { withoutDoodleData } from './doodle/doodleFence';
+import { countGraphemes } from './clipText.ts';
+import { hasCJK, segmentWords } from './cjkSegment.ts';
+import { isDelimiterRow, isTableMarker } from './tableDelimiterRow.ts';
+import { LINE_LINK, markdownLinks, replaceMatches } from './linkScan.ts';
+import { withoutDoodleData } from './doodle/doodleFence.ts';
+
+export const READ_WPM = 230;
 
 export function stripMarkdown(md: string): string {
   // A doodle block's text is stroke data, never words.
@@ -66,10 +69,10 @@ export function sameSelectionCounts(a: SelectionCounts | null, b: SelectionCount
   return a.words === b.words && a.chars === b.chars && a.lines === b.lines;
 }
 
-/** Count words in already-plain visible text (no markdown stripping). Japanese,
- *  Chinese, and Thai do not put spaces between words, so a whitespace split
+/** Count words in already-plain visible text (no markdown stripping). Scripts such
+ *  as Japanese, Lao and Thai do not put spaces between words, so a whitespace split
  *  counts a whole page as one word (which also starved the writing milestones);
- *  segment CJK/Thai text into word units instead. Latin text keeps the exact
+ *  segment those runs into word units instead. Latin text keeps the exact
  *  whitespace split. Mixed text counts both. */
 export function countPlainWords(plain: string): number {
   const text = plain.trim();
@@ -80,7 +83,7 @@ export function countPlainWords(plain: string): number {
 
 /** Count visible characters (spaces included, whitespace runs collapsed) in plain text. */
 export function countPlainChars(plain: string): number {
-  return plain.trim().replace(/\s+/g, ' ').length;
+  return countGraphemes(plain.trim().replace(/\s+/g, ' '));
 }
 
 /** Count non-empty lines in already-plain visible text. */

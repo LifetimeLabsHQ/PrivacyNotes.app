@@ -1,5 +1,5 @@
-import { Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { lazyPart } from './chunkLoad';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { Button } from './ui';
 import { appSizeSupported, DEFAULT_APP_ZOOM, applyAppZoom } from './appZoom';
 import { usePopoverPosition } from './usePopoverPosition';
 import { useIsSmallScreen } from './useIsMobile';
@@ -10,9 +10,10 @@ import { useTheme, resetStyleAxes, resetThemeAxes, previewThemeSpace, hasSpaceTh
 import { isLocalTruthOnly } from './localOnly';
 import type { UpgradeTrigger } from './UpgradeModal';
 import { proUnlocked } from './demo';
-import { ListBullets, DotsThreeOutlineVertical, Eye, Brain, CheckSquare, Stack } from './icons';
+import { ListBullets, DotsThreeOutlineVertical, Eye, Brain, Stack } from './icons';
 import { activeSeasonalPromo, seasonalEffectForChoice, useSeasonalEffectEnabled } from './seasonalThemes';
 import { useSpaces } from './SpacesContext';
+import { useSharedSpacesContext } from './collab/SharedSpacesContext';
 import { defaultSpaceName, isDefaultSpaceName, validateSpaceName, type ResolvedSpace, type SpaceId, type SpareSpaceId, type SpaceView } from './spaces';
 import { useLineNumbersPref } from './editorPrefs';
 import type { CustomThemes } from './customThemes';
@@ -22,7 +23,6 @@ import { ResetDefaultsButton, SETTINGS_HELP, SettingsTabStrip, settingsTabClass,
 import { writeAutoLocation } from './autoLocation';
 import { useOpenItemsInTabs } from './notesView/useOpenTabs';
 import { useReopenLastOpen } from './notesView/listPlace';
-import { faviconUrl } from './favicon';
 import { resolveStartView, startViewRows } from './viewRows';
 import type { View } from './views';
 import { defaultSettings, type BindSetting } from './userSettings';
@@ -46,8 +46,6 @@ import { quickPopover } from './appearanceSheet/quickPopover';
 // (`toolbarSettingsTab` in packages/web/bundle-baseline.json).
 import { usePaneTab } from './settingsPaneTab';
 import { clearToolbarTab, readToolbarTab } from './toolbarSettingsTab';
-
-const NinjaGuideTab = lazyPart(() => import('./NinjaGuideTab').then((m) => m.NinjaGuideTab));
 
 type Props = {
   isPro: boolean;
@@ -80,7 +78,7 @@ type Props = {
    *  on its icon, or off. The same control the look picker shows. */
   noteColors: NoteColorChoice;
   onNoteColorsChange: (next: NoteColorChoice) => void;
-  /** Lists only: which of its three tabs opens. */
+  /** The tab requested by the menu, a shortcut or a search result. */
   initialTab?: string;
   /** Embedded only: which Settings entry this is. Design is the look,
    *  Editor is writing, Format bar is its board, Lists is finding things. */
@@ -91,8 +89,7 @@ type Props = {
   onOpenAll?: (pane: AppearancePane, row?: string) => void;
   /** Opens Settings > Plugins (the Smart connections link row). */
   onOpenPlugins?: () => void;
-  /** Settings > Tasks > Ninja's door to Settings > Hotkeys > Ninja (all Ninja actions). */
-  onOpenNinjaActions?: () => void;
+  onOpenQuickTasks?: () => void;
   /** The color themes a person made, from the settings blob. */
   customThemes: CustomThemes;
   /** User-uploaded custom sidebar icons keyed by theme id. */
@@ -108,8 +105,11 @@ type Props = {
 
 export type { AppearancePane };
 
-export function AppearanceSheet({ isPro, onOpenUpgrade, onClose, embedded = false, viewMode, onViewModeChange, editorMode, onEditorModeChange, formatBar, bind, hiddenViews, hiddenInAll, archivedInAll, onToggleHidden, onViewOrderChange, noteColors, onNoteColorsChange, initialTab, pane = 'design', onOpenAll, onOpenPlugins, onOpenNinjaActions, customThemes, themeIcons, onCustomThemesChange, onThemeIconsChange, onOpenThemeBuilder }: Props) {
+export function AppearanceSheet({ isPro, onOpenUpgrade, onClose, embedded = false, viewMode, onViewModeChange, editorMode, onEditorModeChange, formatBar, bind, hiddenViews, hiddenInAll, archivedInAll, onToggleHidden, onViewOrderChange, noteColors, onNoteColorsChange, initialTab, pane = 'design', onOpenAll, onOpenPlugins, onOpenQuickTasks, customThemes, themeIcons, onCustomThemesChange, onThemeIconsChange, onOpenThemeBuilder }: Props) {
   const isPhone = useIsSmallScreen();
+  const sharedSpaces = useSharedSpacesContext();
+  const activeSharedSpace = sharedSpaces.activeSpace;
+  const inSharedSpace = activeSharedSpace !== null;
   const { value: lineSpacing, onChange: onLineSpacingChange } = bind('lineSpacing');
   const { value: nestedNumbers, onChange: onNestedNumbersChange } = bind('nestedNumbers');
   const { value: pageNumbers, onChange: onPageNumbersChange } = bind('pageNumbers');
@@ -120,19 +120,13 @@ export function AppearanceSheet({ isPro, onOpenUpgrade, onClose, embedded = fals
   const { value: taskCheckboxEffects, onChange: onTaskCheckboxEffectsChange } = bind('taskCheckboxEffects');
   const { value: checkedTaskStyle, onChange: onCheckedTaskStyleChange } = bind('checkedTaskStyle');
   const { value: taskDoneStamp, onChange: onTaskDoneStampChange } = bind('taskDoneStamp');
-  const { value: typedSymbols, onChange: onTypedSymbolsChange } = bind('typedSymbols');
-  const { value: linkSuggestions, onChange: onLinkSuggestionsChange } = bind('linkSuggestions');
-  const { value: confirmTrash, onChange: onConfirmTrashChange } = bind('confirmTrash');
-  const { value: confirmArchive, onChange: onConfirmArchiveChange } = bind('confirmArchive');
-  const { value: confirmLeakCheck, onChange: onConfirmLeakCheckChange } = bind('confirmLeakCheck');
   const { value: spaces, onChange: onSpacesChange } = bind('spaces');
   const settings: SheetSettings = {
     lineSpacing, onLineSpacingChange, nestedNumbers, onNestedNumbersChange, pageNumbers, onPageNumbersChange,
     startView, onStartViewChange, sinkCheckedTasks, onSinkCheckedTasksChange, groupCheckedTasks,
     onGroupCheckedTasksChange, taskConfetti, onTaskConfettiChange, taskCheckboxEffects, onTaskCheckboxEffectsChange,
-    checkedTaskStyle, onCheckedTaskStyleChange, taskDoneStamp, onTaskDoneStampChange, typedSymbols,
-    onTypedSymbolsChange, linkSuggestions, onLinkSuggestionsChange, confirmTrash, onConfirmTrashChange,
-    confirmArchive, onConfirmArchiveChange, confirmLeakCheck, onConfirmLeakCheckChange, spaces, onSpacesChange,
+    checkedTaskStyle, onCheckedTaskStyleChange, taskDoneStamp, onTaskDoneStampChange,
+    spaces, onSpacesChange,
   };
   const { t } = useTranslation(['settings', 'trackers']);
   // The table's row labels are the sidebar's own strings, so the pane and the
@@ -149,16 +143,9 @@ export function AppearanceSheet({ isPro, onOpenUpgrade, onClose, embedded = fals
     'lists',
     initialTab === 'sidebar' || initialTab === 'spaces' ? initialTab : 'general',
   );
-  // Editor has two tabs: Display (how a note looks) and Behavior (what the
-  // editor does). Tasks has two tabs: Checkboxes (behavior + special effects)
-  // and Ninja (shared live quick-add & syntax guide).
   const [editorTab, setEditorTab] = usePaneTab<'display' | 'behavior'>(
     'editor',
     initialTab === 'behavior' ? 'behavior' : 'display',
-  );
-  const [tasksTab, setTasksTab] = usePaneTab<'checkboxes' | 'ninja'>(
-    'tasks',
-    initialTab === 'ninja' ? 'ninja' : 'checkboxes',
   );
   // The Toolbar pane's two bars: the note editor's and the drawing canvas's.
   // A gear names its side (toolbarSettingsTab.ts); it wins over the side
@@ -214,6 +201,12 @@ export function AppearanceSheet({ isPro, onOpenUpgrade, onClose, embedded = fals
   useEffect(() => {
     if (editingSpace !== 'all' && !isOn(editingSpace)) setEditingSpace('all');
   }, [editingSpace, isOn]);
+  const [editingSectionSpace, setEditingSectionSpace] = useState<SpaceId>(() => (
+    themeSpace !== 'all' && isOn(themeSpace) ? themeSpace : 'personal'
+  ));
+  useEffect(() => {
+    if (!isOn(editingSectionSpace)) setEditingSectionSpace('personal');
+  }, [editingSectionSpace, isOn]);
   const [renamingId, setRenamingId] = useState<SpaceId | null>(null);
   const [renameDraft, setRenameDraft] = useState('');
   const [renameError, setRenameError] = useState<string | null>(null);
@@ -228,29 +221,17 @@ export function AppearanceSheet({ isPro, onOpenUpgrade, onClose, embedded = fals
   function commitSpaceRename(s: ResolvedSpace) {
     if (renamingId !== s.id) return;
     const trimmed = renameDraft.trim();
-    if (!trimmed) {
-      const fallback = defaultSpaceName(s.id, tShell);
-      const checkDefault = validateSpaceName(fallback, spaceSlots, s.id, tShell);
-      if (!checkDefault.ok) {
-        setRenameError(tShell(checkDefault.error === 'reserved' ? 'spaces.nameReserved' : 'spaces.nameTaken'));
-        return;
-      }
-      renameSpace(s.id, null);
-      setRenamingId(null);
-      setRenameError(null);
-      return;
-    }
-    const check = validateSpaceName(trimmed, spaceSlots, s.id, tShell);
+    const check = validateSpaceName(trimmed || defaultSpaceName(s.id, tShell), spaceSlots, s.id, tShell);
     if (!check.ok) {
       setRenameError(tShell(check.error === 'reserved' ? 'spaces.nameReserved' : 'spaces.nameTaken'));
       return;
     }
-    renameSpace(s.id, isDefaultSpaceName(s.id, check.value, tShell) ? null : check.value);
+    renameSpace(s.id, !trimmed || isDefaultSpaceName(s.id, check.value, tShell) ? null : check.value);
     setRenamingId(null);
     setRenameError(null);
   }
   const spaceEdit = {
-    spacesOn, editingSpace, setEditingSpace, renamingId, setRenamingId, renameDraft, setRenameDraft, renameError,
+    spacesOn, editingSpace, setEditingSpace, editingSectionSpace, setEditingSectionSpace, renamingId, setRenamingId, renameDraft, setRenameDraft, renameError,
     setRenameError, commitSpaceRename, iconPickerFor, setIconPickerFor, confirmHide, setConfirmHide,
   };
   const prevThemeSpaceRef = useRef(themeSpace);
@@ -277,9 +258,8 @@ export function AppearanceSheet({ isPro, onOpenUpgrade, onClose, embedded = fals
   // path.
   const [openItemsInTabs, setOpenItemsInTabs] = useOpenItemsInTabs();
   const [reopenLastOpen, setReopenLastOpen] = useReopenLastOpen();
-  const exampleFavicon = faviconUrl('google.com');
   const seasonal = { seasonalEffectEnabled, seasonalPromo, activeSeasonalEffect };
-  const listPrefs = { startMenuOpen, setStartMenuOpen, startBtnRef, openItemsInTabs, setOpenItemsInTabs, reopenLastOpen, setReopenLastOpen, exampleFavicon };
+  const listPrefs = { startMenuOpen, setStartMenuOpen, startBtnRef, openItemsInTabs, setOpenItemsInTabs, reopenLastOpen, setReopenLastOpen };
 
   // The preview of a Pro theme on a free account, and its revert on close.
   const guard = useThemePreviewGuard({ isPro, embedded, onClose, themeApi, panelRef });
@@ -310,11 +290,11 @@ export function AppearanceSheet({ isPro, onOpenUpgrade, onClose, embedded = fals
     setPasteFormat('formatted');
     setLinkModifier(false);
     setOpenReadOnly(false);
-    onTypedSymbolsChange(d.typedSymbols);
-    onLinkSuggestionsChange(d.linkSuggestions);
-    onConfirmTrashChange(d.confirmTrash);
-    onConfirmArchiveChange(d.confirmArchive);
-    onConfirmLeakCheckChange(d.confirmLeakCheck);
+    bind('showLinks').onChange(d.showLinks);
+    bind('typedSymbols').onChange(d.typedSymbols);
+    bind('linkSuggestions').onChange(d.linkSuggestions);
+    bind('confirmTrash').onChange(d.confirmTrash);
+    bind('confirmArchive').onChange(d.confirmArchive);
     writeAutoLocation('note', false);
     writeAutoLocation('journal', false);
   }
@@ -360,12 +340,8 @@ export function AppearanceSheet({ isPro, onOpenUpgrade, onClose, embedded = fals
   // replace section eyebrows here; the footer popover below keeps its own
   // stacked layout because w-80 has no room for a label column.
   if (embedded) {
-    // Below lg (where the shell is the push stack) every row stacks: label
-    // and helper, then the control full-width beneath. Above lg it is one
-    // line with the control right-aligned. Stacking ALL of them rather than
-    // letting each row wrap when it happens to run out of room is the point:
-    // which rows wrapped used to change with the pane width (three of six at
-    // 400px, five of six at 341px), so the list read as arbitrary.
+    // Stack every control below lg so a narrow pane cannot wrap an arbitrary
+    // subset of rows. Wider layouts align controls on the right.
     const rowLayout =
       'flex flex-col gap-2 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between lg:gap-x-5 lg:gap-y-2';
     const row = `${rowLayout} py-3`;
@@ -383,23 +359,47 @@ export function AppearanceSheet({ isPro, onOpenUpgrade, onClose, embedded = fals
     const startRows = startViewRows(tShell, hiddenViews);
     const startRow = startRows.find((r) => r.key === resolveStartView(startView, hiddenViews));
     const layout = { row, track, helpExplain };
-    const themeRows = designRows({ t, isPro, noteColors, layout, themeApi, spacesApi, examples, spaceEdit, gallery, segments, seasonal });
+    const designSpaceEdit = inSharedSpace ? { ...spaceEdit, spacesOn: false } : spaceEdit;
+    const themeRows = designRows({ t, isPro, noteColors, layout, themeApi, spacesApi, examples, spaceEdit: designSpaceEdit, gallery, segments, seasonal });
     const displayRows = editorDisplayRows({ t, embedded, editorMode, onEditorModeChange, lineNumbers, layout, themeApi, settings, examples, segments });
-    const behaviorRows = editorBehaviorRows({ t, isPro, onOpenPlugins, layout, themeApi, settings });
+    const behaviorRows = editorBehaviorRows({ t, bind, isPro, onOpenPlugins: inSharedSpace ? undefined : onOpenPlugins, themeApi });
     const checkboxesRows = tasksCheckboxesRows({ t, resetCheckboxes, settings });
-    const generalRows = listsGeneralRows({ t, viewMode, onViewModeChange, startRows, startRow, layout, themeApi, settings, listPrefs });
-    const sidebarRows = listsSidebarRows({ t, hiddenViews, hiddenInAll, archivedInAll, onToggleHidden, onViewOrderChange });
-    const spacesRows = listsSpacesRows({ t, tShell, isPro, onOpenUpgrade, spacesApi, settings, spaceEdit, guard });
+    const generalRows = listsGeneralRows({ t, viewMode, onViewModeChange, startRows, startRow, layout, settings, listPrefs });
+    const sidebarRows = listsSidebarRows({
+      t,
+      tShell,
+      hiddenViews,
+      hiddenInAll,
+      archivedInAll,
+      spacesOn,
+      onOpenSpacesTab: () => setListsTab('spaces'),
+      onToggleHidden,
+      onViewOrderChange,
+    });
+    const spacesRows = listsSpacesRows({
+      t,
+      tShell,
+      isPro,
+      onOpenUpgrade,
+      spacesApi,
+      settings,
+      spaceEdit,
+      guard,
+      sharedSpaces: sharedSpaces.enabled && sharedSpaces.spaces.length > 0
+        ? {
+            spaces: sharedSpaces.spaces,
+            onOpenSpace: (spaceId) => {
+              sharedSpaces.openSharedSpace(spaceId);
+              onClose();
+            },
+          }
+        : undefined,
+    });
 
     if (pane === 'formatBar') return formatBarPane({ t, isPro, formatBar, barTab, setBarTab });
-    const tasksNinjaPane = (
-      <Suspense fallback={null}>
-        <NinjaGuideTab setting="tasks.ninja" onOpenAllActions={onOpenNinjaActions} />
-      </Suspense>
-    );
     const rows = pane === 'design' ? themeRows
       : pane === 'editor' ? (editorTab === 'behavior' ? behaviorRows : displayRows)
-      : pane === 'tasks' ? (tasksTab === 'ninja' ? tasksNinjaPane : checkboxesRows)
+      : pane === 'tasks' ? checkboxesRows
       : listsTab === 'sidebar' ? sidebarRows
       : listsTab === 'spaces' ? spacesRows : generalRows;
     const tab = <T extends string>(id: T, current: T, pick: (id: T) => void, label: string, icon: ReactNode) =>
@@ -412,20 +412,15 @@ export function AppearanceSheet({ isPro, onOpenUpgrade, onClose, embedded = fals
         ] }
       : pane === 'editor'
         ? { label: t('notes:settings.editorLabel'), items: [
-            tab('display', editorTab, setEditorTab, t('appearance.editorTabDisplay'), <Eye aria-hidden="true" />),
             tab('behavior', editorTab, setEditorTab, t('appearance.editorTabBehavior'), <Brain aria-hidden="true" />),
+            tab('display', editorTab, setEditorTab, t('appearance.editorTabDisplay'), <Eye aria-hidden="true" />),
           ] }
-        : pane === 'tasks'
-          ? { label: t('shell:tagsRail.tasks'), items: [
-              tab('checkboxes', tasksTab, setTasksTab, t('appearance.checkboxesTitle'), <CheckSquare aria-hidden="true" />),
-              tab('ninja', tasksTab, setTasksTab, t('settings:ninjaGuide.tasksTab'), <NinjaIcon />),
-            ] }
-          : null;
+        : null;
     const reset = pane === 'design' ? resetThemes
       : pane === 'editor' ? (editorTab === 'behavior' ? resetBehavior : resetDisplay)
       : pane === 'tasks' ? resetCheckboxes
       : resetLists;
-    const isTasksCheckboxes = pane === 'tasks' && tasksTab === 'checkboxes';
+    const isTasks = pane === 'tasks';
     const hideBottomReset = pane === 'tasks' || (pane === 'lists' && listsTab === 'spaces');
     return (
       <div className="flex-1 min-h-0 flex flex-col text-pn">
@@ -441,7 +436,12 @@ export function AppearanceSheet({ isPro, onOpenUpgrade, onClose, embedded = fals
           </SettingsTabStrip>
         )}
         <div className="flex-1 min-h-0 overflow-y-auto flex flex-col">
-          <div className={`px-6${pane === 'tasks' && tasksTab === 'ninja' ? '' : ' divide-y divide-divider'}${isTasksCheckboxes ? ' flex-1 flex flex-col' : ''}`}>{rows}</div>
+          {isTasks && onOpenQuickTasks && (
+            <div className="px-6 pt-4">
+              <Button icon={<NinjaIcon />} onClick={onOpenQuickTasks}>{t('settings:ninjaGuide.tasksTab')}</Button>
+            </div>
+          )}
+          <div className={`px-6 divide-y divide-divider${isTasks ? ' flex-1 flex flex-col' : ''}`}>{rows}</div>
           {!hideBottomReset && (
             <div className="px-6 pb-4">
               <ResetDefaultsButton key={`${pane}.${pane === 'editor' ? editorTab : ''}`} onReset={reset} />
@@ -454,5 +454,5 @@ export function AppearanceSheet({ isPro, onOpenUpgrade, onClose, embedded = fals
     );
   }
 
-  return quickPopover({ t, isPro, isPhone, onOpenAll, themeApi, guard, gallery, segments, seasonal, anchor });
+  return quickPopover({ t, isPro, isPhone, sharedSpaceOnly: inSharedSpace, onOpenAll, themeApi, guard, gallery, segments, seasonal, anchor });
 }

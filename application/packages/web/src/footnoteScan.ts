@@ -82,7 +82,7 @@ function nextLabel(used: Set<string>): string {
   return String(n);
 }
 
-export function scanFootnotes(md: string): FootnoteScan {
+export function scanFootnotes(md: string, opts?: { explicitOnly?: boolean }): FootnoteScan {
   const lines = md.replace(/\r\n?/g, '\n').split('\n');
   const defs: ScannedFootnote[] = [];
   const kept: string[] = [];
@@ -123,6 +123,7 @@ export function scanFootnotes(md: string): FootnoteScan {
     i = j - 1;
   }
 
+  if (opts?.explicitOnly) return { body: kept.join('\n'), defs };
   const used = new Set(defs.map((d) => d.label));
   let fenceOn: string | null = null;
   const body = kept

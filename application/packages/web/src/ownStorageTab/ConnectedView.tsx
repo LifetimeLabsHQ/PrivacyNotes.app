@@ -14,7 +14,7 @@ import { askToSendWaiting, pinChanging, setWebStorageSecret } from '../ownStorag
 import { CheckPanel } from './CheckPanel';
 import { notesCanMove, short, isLoaded, type Loaded, type View } from './shared';
 
-export function ConnectedView({ record, loaded, otherKind, davElsewhere, leftDate, status, pinned, native, webDev, webHeld, busy, notKept, line, fields, account, say, onShowLargest, go, reload, clearSecret, setWorking, setLine, setNotKept, setFields, setWebHeld, setErrors, setOutcome, setTested, setSteps, setForgetting }: {
+export function ConnectedView({ record, loaded, otherKind, davElsewhere, leftDate, status, pinned, native, webDev, webHeld, busy, notKept, line, fields, account, say, onShowLargest, go, reload, clearSecret, setWorking, setLine, setNotKept, setFields, setWebHeld, setErrors, setOutcome, setTested, setSteps, setForgetting, setCancellingMove }: {
   record: LoadedRecord['record'] | null;
   loaded: Loaded;
   otherKind: boolean;
@@ -45,6 +45,7 @@ export function ConnectedView({ record, loaded, otherKind, davElsewhere, leftDat
   setTested: Dispatch<SetStateAction<StorageRequest | null>>;
   setSteps: Dispatch<SetStateAction<StepResult[] | null>>;
   setForgetting: Dispatch<SetStateAction<boolean>>;
+  setCancellingMove: Dispatch<SetStateAction<boolean>>;
 }) {
   const { t } = useTranslation(['ownStorage', 'settings', 'shell', 'security', 'notes', 'billing', 'auth', 'common']);
   const secretState = webDev ? (webHeld ? t('connected.secretMemory') : t('connected.secretNone'))
@@ -64,7 +65,7 @@ export function ConnectedView({ record, loaded, otherKind, davElsewhere, leftDat
   return (
     <>
       {otherKind && <Callout tone="info">{t(davElsewhere ? 'connected.davAppsOnly' : 'connected.otherKind')}</Callout>}
-      {record && (
+      {record && isLoaded(loaded) && (
         <>
           <div
             className={`flex flex-wrap items-center gap-3.5 rounded-xl border p-4 ${
@@ -108,7 +109,7 @@ export function ConnectedView({ record, loaded, otherKind, davElsewhere, leftDat
             </Callout>
           )}
           {/* S1: files only is no longer a mode of its own. The notes move is the person's step, offered on each device. */}
-          {isLoaded(loaded) && notesCanMove(loaded) && (
+          {notesCanMove(loaded) && (
             <Callout tone="info" title={t('move.notesOfferTitle')}>
               <p>{t('move.notesOffer')}</p>
               <Button className="mt-2" icon={<ArrowsClockwise aria-hidden="true" />} variant="primary" disabled={busy} onClick={() => { setLine(null); go('notes'); }}>{t('move.notesStart')}</Button>
@@ -195,11 +196,14 @@ export function ConnectedView({ record, loaded, otherKind, davElsewhere, leftDat
                 setLine(null);
                 go('newKey');
               }}>{record.kind === 'webdav' ? t('connected.newPassword') : t('connected.newKey')}</Button>}
+              {record.state === 'moving' && (
+                <Button className="w-full justify-center" action="cancel" disabled={busy} onClick={() => setCancellingMove(true)}>{t('move.cancelConfirm')}</Button>
+              )}
               {record.state === 'active' && (
                 <Button className="w-full justify-center" icon={<ArrowsClockwise aria-hidden="true" />} disabled={busy} onClick={() => go('back')}>{t('back.title')}</Button>
               )}
               {record.state === 'active' && (
-                <CheckPanel account={account} loaded={loaded as LoadedRecord} />
+                <CheckPanel account={account} loaded={loaded} />
               )}
             </div>
             {record.state === 'left' && (

@@ -2,12 +2,14 @@ import { db, type LocalNote } from '../db';
 import { clipGraphemes } from '../clipText';
 import { MARKDOWN_NOTE_TYPES } from '../noteTypes';
 import {
+  effectiveNoteTags,
   extractInlineTags,
   noteHasInlineTag,
   noteHasTag,
   renameInlineTagInBody,
   stripInlineTagInBody,
 } from '../inlineTags';
+import { unescapeQuotes, unescapeSingleQuotes } from '../noteMarkdown';
 import { nextStamp } from './writeCore';
 
 /** Max characters allowed in a single tag. Prevents layout blowouts and abuse. */
@@ -36,6 +38,13 @@ export function normalizeTag(raw: string): string {
   return clipGraphemes(clean, TAG_MAX_LENGTH);
 }
 
+function yamlListValue(raw: string): string {
+  const quoted = /^(?:"((?:[^"\\]|\\.)*)"|'((?:[^']|'')*)')(?:[ \t]+#.*)?$/.exec(raw);
+  if (quoted?.[1] !== undefined) return unescapeQuotes(quoted[1]);
+  if (quoted?.[2] !== undefined) return unescapeSingleQuotes(quoted[2]);
+  return raw.replace(/(?:^|(?<=[ \t]))#.*$/, '').trimEnd().replace(/^["']|["']$/g, '');
+}
+
 /**
  * Tags out of a YAML front-matter block, in the three shapes Obsidian writes:
  * `tags: [one, two]`, a `tags:` dash list, and `tag: one`. Shared by the
@@ -51,8 +60,8 @@ export function parseYamlTags(block: string): string[] {
 
     // Continuation of a list under `tags:`.
     if (inList) {
-      if (trimmed.startsWith('- ')) {
-        const tag = normalizeTag(trimmed.slice(2).trim().replace(/^["']|["']$/g, ''));
+      if (/^-[ \t]/.test(trimmed)) {
+        const tag = normalizeTag(yamlListValue(trimmed.slice(2).trim()));
         if (tag) tags.push(tag);
         continue;
       }
@@ -167,15 +176,34 @@ export async function bulkRemoveTag(
   return { count, bodyChanged: anyBodyChanged };
 }
 
+function eligibleForTagAction(note: LocalNote, inScope?: (note: LocalNote) => boolean): boolean {
+  return note.type !== 'template' && note.trashed !== 1 && note.deleted !== 1 && (inScope?.(note) ?? true);
+}
+
+/** Use one spelling for the confirmation, row writes and sidebar state. */
+export function tagRenameTarget(
+  oldTag: string, requested: string, notes: readonly LocalNote[], isLocked: (note: LocalNote) => boolean,
+) {
+  const folded = requested.toLowerCase();
+  const matches = new Set<string>();
+  if (oldTag.toLowerCase() !== folded) {
+    for (const note of notes) {
+      for (const name of effectiveNoteTags(note, isLocked(note))) {
+        if (name.toLowerCase() === folded) matches.add(name);
+      }
+    }
+  }
+  return { target: matches.size === 1 ? [...matches][0]! : requested, matches };
+}
+
 /**
- * Rename a tag on every note that has it; a note already holding the new one
+ * Rename a tag on each live item carrying it; a note already holding the new one
  * just loses the old, so renaming onto an existing tag merges. `inScope` limits
- * this and the two tag writes below to the open space;
- * without it every note is read.
+ * the three sidebar writes to the confirmed items in the open space.
  */
 export async function renameTagEverywhere(
   oldTag: string,
-  newTag: string,
+  requested: string | { target: string },
   inScope?: (note: LocalNote) => boolean,
   isLocked: (note: LocalNote) => boolean = (n) => n.pinProtected === 1,
 ): Promise<number> {
@@ -184,9 +212,12 @@ export async function renameTagEverywhere(
   // on the Dexie store, and we'd rather not bump the schema version
   // just for this. Hundreds of notes is instant in practice.
   await db.transaction('rw', db.notes, async () => {
-    const all = await db.notes.toArray();
-    for (const note of all) {
-      if (inScope && !inScope(note)) continue;
+    const eligible = (await db.notes.toArray()).filter((note) => eligibleForTagAction(note, inScope));
+    // A confirmation covers only the source rows. Keep the destination the person saw.
+    const { target: newTag } = typeof requested === 'string'
+      ? tagRenameTarget(oldTag, requested, eligible, isLocked)
+      : requested;
+    for (const note of eligible) {
       const hasHeader = note.tags.includes(oldTag);
       const lockedPin = isLocked(note);
       const hasInline = noteHasInlineTag(note, oldTag, lockedPin);
@@ -247,9 +278,8 @@ export async function trashNotesWithTag(
   await db.transaction('rw', db.notes, async () => {
     const all = await db.notes.toArray();
     for (const note of all) {
-      if (note.deleted === 1 || note.trashed === 1) continue;
       if (note.locked === 1) continue;
-      if (inScope && !inScope(note)) continue;
+      if (!eligibleForTagAction(note, inScope)) continue;
       if (!noteHasTag(note, tag, isLocked(note))) continue;
       await db.notes.update(note.id, {
         trashed: 1,
@@ -278,7 +308,7 @@ export async function deleteTagEverywhere(
   await db.transaction('rw', db.notes, async () => {
     const all = await db.notes.toArray();
     for (const note of all) {
-      if (inScope && !inScope(note)) continue;
+      if (!eligibleForTagAction(note, inScope)) continue;
       const hasHeader = note.tags.includes(tag);
       const lockedPin = isLocked(note);
       const hasInline = noteHasInlineTag(note, tag, lockedPin);

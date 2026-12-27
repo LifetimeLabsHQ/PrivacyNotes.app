@@ -86,7 +86,7 @@ function normalizeColorBy(value: unknown): GraphViewColorBy {
   return value === 'kind' || value === 'hubs' ? value : 'looks';
 }
 
-function normalizeIdList(raw: unknown): string[] {
+function normalizeIdList(raw: unknown, reading: boolean): string[] {
   if (!Array.isArray(raw)) return [];
   const seen = new Set<string>();
   const out: string[] = [];
@@ -96,7 +96,7 @@ function normalizeIdList(raw: unknown): string[] {
     if (!trimmed || trimmed.length > ID_MAX || seen.has(trimmed)) continue;
     seen.add(trimmed);
     out.push(trimmed);
-    if (out.length >= GRAPH_VIEW_EXPANDED_MAX) break;
+    if (reading && out.length >= GRAPH_VIEW_EXPANDED_MAX) break;
   }
   out.sort();
   return out;
@@ -108,11 +108,11 @@ function normalizeFocusId(raw: unknown): string | null {
   return trimmed.length > 0 && trimmed.length <= ID_MAX ? trimmed : null;
 }
 
-function normalizeGraphViewState(raw: Partial<GraphViewState> | Record<string, unknown>): GraphViewState {
+function normalizeGraphViewState(raw: Partial<GraphViewState> | Record<string, unknown>, reading = false): GraphViewState {
   const r = raw as Record<string, unknown>;
   const searchRaw = typeof r.searchQuery === 'string' ? r.searchQuery : '';
   return {
-    searchQuery: searchRaw.slice(0, GRAPH_VIEW_SEARCH_MAX),
+    searchQuery: reading ? searchRaw.slice(0, GRAPH_VIEW_SEARCH_MAX) : searchRaw,
     colorBy: normalizeColorBy(r.colorBy),
     showNotes: typeof r.showNotes === 'boolean' ? r.showNotes : DEFAULT_GRAPH_VIEW_STATE.showNotes,
     showJournals: typeof r.showJournals === 'boolean' ? r.showJournals : DEFAULT_GRAPH_VIEW_STATE.showJournals,
@@ -123,7 +123,7 @@ function normalizeGraphViewState(raw: Partial<GraphViewState> | Record<string, u
     showArrows: typeof r.showArrows === 'boolean' ? r.showArrows : DEFAULT_GRAPH_VIEW_STATE.showArrows,
     showAllLabels: typeof r.showAllLabels === 'boolean' ? r.showAllLabels : DEFAULT_GRAPH_VIEW_STATE.showAllLabels,
     collapseFolders: typeof r.collapseFolders === 'boolean' ? r.collapseFolders : DEFAULT_GRAPH_VIEW_STATE.collapseFolders,
-    expandedFolderIds: normalizeIdList(r.expandedFolderIds),
+    expandedFolderIds: normalizeIdList(r.expandedFolderIds, reading),
     focusNodeId: normalizeFocusId(r.focusNodeId),
     focusDepth: r.focusDepth === 1 ? 1 : 2,
     repelStrength: clampRepel(r.repelStrength),
@@ -146,13 +146,15 @@ function parseGraphViewPayload(raw: string): { name: string; state: GraphViewSta
   const stateObj = obj.state && typeof obj.state === 'object' && !Array.isArray(obj.state)
     ? (obj.state as Record<string, unknown>)
     : {};
-  return { name, state: normalizeGraphViewState(stateObj) };
+  return { name, state: normalizeGraphViewState(stateObj, true) };
 }
 
 function serializeGraphViewPayload(name: string, state: GraphViewState): string | null {
   const trimmed = name.trim().slice(0, GRAPH_VIEW_NAME_MAX);
   if (!trimmed) return null;
-  const payload = JSON.stringify({ name: trimmed, state: normalizeGraphViewState(state) });
+  const full = normalizeGraphViewState(state);
+  if (full.searchQuery.length > GRAPH_VIEW_SEARCH_MAX || full.expandedFolderIds.length > GRAPH_VIEW_EXPANDED_MAX) return null;
+  const payload = JSON.stringify({ name: trimmed, state: full });
   return payload.length <= GRAPH_VIEW_JSON_MAX ? payload : null;
 }
 
@@ -193,10 +195,7 @@ export function canSaveGraphView(views: GraphViews, id?: string): boolean {
   return liveGraphViews(views).length < GRAPH_VIEW_MAX;
 }
 
-/** A fresh saved graph view id: twelve lower-case letters and digits. */
-export function newGraphViewId(): string {
-  return newRegisterId();
-}
+export const newGraphViewId = newRegisterId;
 
 /** Save a new or updated graph view. Returns the updated map and the view id (or null if refused). */
 export function saveGraphView(

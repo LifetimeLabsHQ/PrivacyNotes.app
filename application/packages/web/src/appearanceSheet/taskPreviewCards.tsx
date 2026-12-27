@@ -111,9 +111,9 @@ export function WhenCheckedPreviewCards({
               />
               <label
                 htmlFor={inputId}
-                className={`truncate cursor-pointer select-none text-pn transition-opacity duration-150 ${
-                  item.done ? `${strike ? 'line-through ' : ''}${fade ? 'opacity-60' : ''}` : ''
-                }`}
+                className={`truncate cursor-pointer select-none transition-colors duration-150 ${
+                  item.done && strike ? 'line-through' : ''
+                } ${item.done && fade ? 'text-pn-muted' : 'text-pn'}`}
               >
                 {item.done ? t('appearance.checkedTaskStyleSample') : t('notes:newMenu.task')}
               </label>
@@ -273,9 +273,9 @@ export function CheckedStylePreviewCards({
                 />
                 <label
                   htmlFor={inputId}
-                  className={`truncate cursor-pointer select-none transition-opacity duration-150 ${
+                  className={`truncate cursor-pointer select-none transition-colors duration-150 ${
                     strike ? 'line-through' : ''
-                  } ${fade ? 'opacity-60' : ''}`}
+                  } ${fade ? 'text-pn-muted' : 'text-pn'}`}
                 >
                   {t('appearance.checkedTaskStyleSample')}
                 </label>

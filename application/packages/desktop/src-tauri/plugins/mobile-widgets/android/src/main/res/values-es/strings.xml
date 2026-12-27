@@ -1,0 +1,29 @@
+<resources>
+    <string name="widget_capture_bar">Barra de captura</string>
+    <string name="widget_quick_pad">Panel rápido</string>
+    <string name="widget_search">Buscar o capturar...</string>
+    <string name="widget_note">Nota</string>
+    <string name="widget_task">Tarea</string>
+    <string name="widget_journal">Diario</string>
+    <string name="widget_voice">Voz</string>
+    <string name="widget_streak_mood">Racha y ánimo</string>
+    <string name="widget_streak_one">%1$d día</string>
+    <string name="widget_streak">%1$d días</string>
+    <string name="widget_tasks">Tareas de hoy</string>
+    <string name="widget_no_tasks">No hay tareas para hoy</string>
+    <string name="widget_pinned_note">Nota fijada</string>
+    <string name="widget_choose_note">Elige una nota en Ajustes &gt; Este dispositivo &gt; Sistema</string>
+    <string name="widget_sign_in">Inicia sesión en PrivacyNotes</string>
+    <string name="widget_enable">Activa los widgets en Ajustes &gt; Este dispositivo &gt; Sistema</string>
+    <string name="widget_locked">Bóveda bloqueada</string>
+    <string name="widget_blind_drop">Buzón privado</string>
+    <string name="widget_title">Título (opcional)</string>
+    <string name="widget_text">¿En qué piensas?</string>
+    <string name="widget_drop">Guardar</string>
+    <string name="widget_cancel">Cancelar</string>
+    <string name="widget_drop_sign_in">Inicia sesión en PrivacyNotes para usar el Buzón privado.</string>
+    <string name="widget_full">Abre PrivacyNotes para sincronizar los elementos en cola</string>
+    <string name="widget_title_limit">Acorta el título o el texto y vuelve a intentarlo.</string>
+    <string name="widget_text_limit">Acorta el título o el texto y vuelve a intentarlo.</string>
+    <string name="widget_failed">No se pudo guardar en PrivacyNotes</string>
+</resources>

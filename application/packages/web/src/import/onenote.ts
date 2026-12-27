@@ -290,6 +290,7 @@ function errorMessage(e: OneNoteError): string {
       return msg('cloudFormat');
     case 'cab-split':
       return msg('splitPackage');
+    case 'store-too-large':
     case 'cab-too-large':
       return msg('tooLarge');
     case 'cab-not-cabinet':

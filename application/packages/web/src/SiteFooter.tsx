@@ -5,10 +5,10 @@ import { LogoIcon } from './LogoIcon';
 import { Brand } from './Brand';
 import { LanguageMenu } from './LanguageMenu';
 import { VERSION } from './version';
-import { FOOTER_COLUMNS, type FooterIcon } from './footerData';
+import { COMPANY_URL, CONTACT_URL, FOOTER_COLUMNS, type FooterIcon } from './footerData';
 import { activeLocale } from './languages';
 import { helpPath } from './localeRoutes';
-import { marketingHomeHref } from './siteLinks';
+import { downloadsHref } from './siteLinks';
 import { FOOTER_LINES_CSS, footerLinesHtml, mountFooterLines } from './footerLines';
 
 const KICKER = 'font-mono text-meta font-semibold uppercase tracking-[0.18em] text-[#8F8776]';
@@ -137,16 +137,11 @@ export function SiteFooter() {
                 {col.links.map((link) => (
                   <a
                     key={link.label + link.href}
-                    // The FAQ and Download links follow the page's active
-                    // locale so a visitor on /de lands on the German hub and
-                    // the German homepage's download section. Other links
-                    // stay as-is (changelog/roadmap/cheat-sheet are
-                    // English-only).
                     href={
                       link.icon === 'faq'
                         ? helpPath(activeLocale())
                         : link.icon === 'download'
-                          ? `${marketingHomeHref()}#downloads`
+                          ? downloadsHref()
                           : link.href
                     }
                     {...(link.external ? { target: '_blank', rel: `noopener noreferrer${link.relMe ? ' me' : ''}` } : {})}
@@ -178,8 +173,8 @@ export function SiteFooter() {
             </p>
             <p>
               No subscriptions. Just Software. Not a service.
-              {' '}&copy; {new Date().getFullYear()} <a href="https://lifetimelabs.dev" target="_blank" rel="noopener noreferrer" className="hover:text-white transition">Lifetime Labs LLC</a>. All rights reserved.
-              {' '}<a href="https://lifetimelabs.dev/contact/" target="_blank" rel="noopener noreferrer" className="hover:text-white transition">Contact</a>
+              {' '}&copy; {new Date().getFullYear()} <a href={COMPANY_URL} target="_blank" rel="noopener noreferrer" className="hover:text-white transition">Lifetime Labs LLC</a>. All rights reserved.
+              {' '}<a href={CONTACT_URL} target="_blank" rel="noopener noreferrer" className="hover:text-white transition">Contact</a>
             </p>
           </div>
           <div className="shrink-0">

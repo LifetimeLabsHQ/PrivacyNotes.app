@@ -5,11 +5,13 @@
  * nonce is refused before anything is sent.
  */
 import { HEX32_KEY, UUID_SHAPE } from '@notes/shared';
+import { CHUNKED_SEALED_SIZE } from '@notes/shared/chunked-blob';
+import { MAX_SEALED_BYTES } from './blobStore';
 import { instant } from './ownStorageAnswers';
 import type { Kind } from './ownStorageForm';
 import { isGone, pageReaches, s3Target } from './ownStorageKind';
 import { isNonceHex, parseObjectName } from './ownStorageNames';
-import type { RestoreOp, RestoreStorageRequest, StorageAnswer } from './ownStorageNative';
+import type { DavPart, RestoreOp, RestoreStorageRequest, StorageAnswer } from './ownStorageNative';
 import { parseListing } from './s3Backend';
 import { parseMultistatus, withoutTrailingSlashes } from './webdavListing';
 
@@ -26,17 +28,18 @@ interface RestoreListEntry {
 
 export interface RestoreStore {
   /** The folders of the storage's top level that can be an account's: 64 lowercase hex, sorted. */
-  listAccounts(): Promise<string[]>;
+  listAccounts(stopped?: () => boolean): Promise<string[]>;
   /**
    * One account's lists, the newest first. A WebDAV folder that answers 404
    * for the account's lists holds no such account folder (or is not there at
    * all): `RestoreReadError` with the code `no-folder`, never an empty list.
    */
-  listLists(account: string): Promise<RestoreListEntry[]>;
+  listLists(account: string, stopped?: () => boolean): Promise<RestoreListEntry[]>;
   getList(account: string, nonce: string): Promise<Uint8Array | null>;
   getNote(account: string, id: string, nonce: string): Promise<Uint8Array | null>;
   getSettings(account: string, nonce: string): Promise<Uint8Array | null>;
   getFile(account: string, uuid: string): Promise<Uint8Array | null>;
+  getFilePart?(account: string, object: DavPart): Promise<Uint8Array | null>;
 }
 
 /**
@@ -124,10 +127,11 @@ export function restoreStore(transport: RestoreTransport, kind: Kind): RestoreSt
     });
 
   return {
-    async listAccounts() {
+    async listAccounts(stopped) {
       const found = new Set<string>();
       let token: string | undefined;
       for (let pages = 0; ; pages++) {
+        if (stopped?.()) throw new RestoreReadError('stopped');
         if (pages >= MAX_PAGES) throw new RestoreReadError('bad-answer');
         const a = await send(token === undefined ? { kind: 'top' } : { kind: 'top', continuation: token });
         if (!ok(a.status)) throw refusal(a);
@@ -142,7 +146,7 @@ export function restoreStore(transport: RestoreTransport, kind: Kind): RestoreSt
       }
     },
 
-    async listLists(account) {
+    async listLists(account, stopped) {
       const acct = accountOf(account);
       const found = new Map<string, string | null>();
       if (kind === 'webdav') {
@@ -164,6 +168,7 @@ export function restoreStore(transport: RestoreTransport, kind: Kind): RestoreSt
       const prefix = `${acct}/i/`;
       let token: string | undefined;
       for (let pages = 0; ; pages++) {
+        if (stopped?.()) throw new RestoreReadError('stopped');
         if (pages >= MAX_PAGES) throw new RestoreReadError('bad-answer');
         const a = await send(token === undefined ? { kind: 'lists', account: acct } : { kind: 'lists', account: acct, continuation: token });
         if (!ok(a.status)) throw refusal(a);
@@ -190,6 +195,15 @@ export function restoreStore(transport: RestoreTransport, kind: Kind): RestoreSt
     async getSettings(account, nonce) {
       return get({ kind: 'get', account: accountOf(account), object: { kind: 'settings', nonce: nonceOf(nonce) } });
     },
+    ...(kind === 'webdav' && {
+      async getFilePart(account: string, { id, generation, part }: DavPart) {
+        if (typeof generation !== 'string' || !HEX32_KEY.test(generation) ||
+            !Number.isInteger(part) || part < 1 || part > Math.ceil(MAX_SEALED_BYTES / CHUNKED_SEALED_SIZE)) {
+          throw new RestoreReadError('bad-name');
+        }
+        return get({ kind: 'get', account: accountOf(account), object: { kind: 'davPart', id: uuidOf(id), generation, part } });
+      },
+    }),
     async getFile(account, uuid) {
       return get({ kind: 'get', account: accountOf(account), uuid: uuidOf(uuid) });
     },

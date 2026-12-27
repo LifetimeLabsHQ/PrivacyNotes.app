@@ -22,17 +22,19 @@ export function useTrackerFocusList(args: {
   gatedIdsKey: string;
   listedNotes: LocalNote[];
   handleSelectView: (next: View) => Promise<void>;
+  trackersVisible: boolean;
 }) {
-  const { shell, settingsBag, scopeBag, isNoteLocked, t, gatedIdsKey, listedNotes, handleSelectView } = args;
+  const { shell, settingsBag, scopeBag, isNoteLocked, t, gatedIdsKey, listedNotes, handleSelectView, trackersVisible } = args;
   const { view, trackerFocus, calendarTrackers } = shell;
   const { notes, userSettings } = settingsBag;
   const { inScope, hideCheckIns, checkInIds } = scopeBag;
+  const calendarNotes = view === 'calendar' ? listedNotes : notes;
   /**
    * The focus engine (`trackerFocus.ts`), loaded on demand like Statistics: the tracker in
-   * focus in Journals, and the trackers the Calendar shows. Same notes, lock predicate and
-   * settings as Statistics, so a value's tone matches the page beside it.
+   * focus in Journals, and Calendar's trackers. Calendar follows the same Space
+   * and archive filter as its inline editor.
    */
-  const focusWanted = (view === 'journal' && trackerFocus !== null) || view === 'calendar';
+  const focusWanted = trackersVisible && ((view === 'journal' && trackerFocus !== null) || view === 'calendar');
   const [focusModule, setFocusModule] = useState<typeof import('../trackerFocus') | null>(null);
   useEffect(() => {
     if (!focusWanted || focusModule) return;
@@ -43,7 +45,7 @@ export function useTrackerFocusList(args: {
   const focusEngine: FocusEngine | null = useMemo(() => {
     if (!focusModule || !focusWanted) return null;
     return focusModule.buildFocusEngine({
-      notes,
+      notes, calendarNotes,
       isGated: isNoteLocked,
       trackerSettings: userSettings.trackerSettings,
       medications: userSettings.medications,
@@ -53,7 +55,7 @@ export function useTrackerFocusList(args: {
     });
     // gatedIdsKey: the lock predicate is a fresh function each render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [focusModule, focusWanted, notes, gatedIdsKey, userSettings.trackerSettings, userSettings.medications, userSettings.factors, t]);
+  }, [focusModule, focusWanted, notes, calendarNotes, gatedIdsKey, userSettings.trackerSettings, userSettings.medications, userSettings.factors, t]);
   /** The focus the Journals list applies: only once the engine knows the tracker. */
   const listFocus: TrackerFocus | null = view === 'journal' && trackerFocus && focusEngine?.byId(trackerFocus.id) ? trackerFocus : null;
   /** The focus as the Journals list draws it. */
@@ -92,10 +94,10 @@ export function useTrackerFocusList(args: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [listFocus, focusEngine, focusModule, listedNotes, inScope, gatedIdsKey, calendarTrackers]);
   const hiddenCheckInCount = useMemo(() => {
-    if (!hideCheckIns) return 0;
+    if (!trackersVisible || !hideCheckIns) return 0;
     let count = 0;
     for (const n of listedNotes) if (checkInIds.has(n.id) && inScope(n)) count += 1;
     return count;
-  }, [hideCheckIns, listedNotes, checkInIds, inScope]);
+  }, [trackersVisible, hideCheckIns, listedNotes, checkInIds, inScope]);
   return { focusEngine, listFocus, listTrackerFocus, hiddenCheckInCount };
 }

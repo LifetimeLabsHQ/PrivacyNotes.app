@@ -4,6 +4,8 @@
  * which must not import NotesView modules.
  */
 
+import { base64ToBytes } from '@notes/shared';
+import { DRAWING_IMPORT, DRAWING_IMAGE } from './sceneGuards';
 import { currentImageOptions } from '../imageProcessing';
 import { IMAGE_FORMAT_MIME, sniffImageFormat } from '../imageMetadata';
 import { IMAGE_REF_PREFIX } from '../mediaRefs';
@@ -48,6 +50,19 @@ export async function storeDrawingPicture(file: File): Promise<string | null> {
 
 /** A picture the canvas holds only as a data URL, as a file for the pipeline. */
 export async function dataUrlToFile(dataUrl: string, name: string): Promise<File> {
-  const blob = await (await fetch(dataUrl)).blob();
-  return new File([blob], name, { type: blob.type });
+  const match = DRAWING_IMAGE.exec(dataUrl);
+  if (!match || dataUrl.length === match[0].length) throw new Error('Invalid drawing picture');
+  const bytes = base64ToBytes(dataUrl.slice(match[0].length));
+  return new File([bytes.buffer as ArrayBuffer], name, { type: match[1] });
+}
+
+// The picture pipeline converts formats outside the regular drawing decoder.
+// HEIF and HEIC share the same container check.
+export async function looseDrawingFile(dataUrl: string, name: string): Promise<File> {
+  const imported = DRAWING_IMPORT.exec(dataUrl);
+  if (!imported) return dataUrlToFile(dataUrl, name);
+  const format = imported[1]!.toLowerCase();
+  const bytes = base64ToBytes(dataUrl.slice(imported[0].length));
+  if (sniffImageFormat(bytes) !== (format === 'heif' ? 'heic' : format)) throw new Error('Invalid drawing picture');
+  return new File([bytes.buffer as ArrayBuffer], name, { type: 'image/' + format });
 }

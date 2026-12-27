@@ -6,8 +6,9 @@
 
 import '@excalidraw/excalidraw/index.css';
 import './drawing.css';
+import { pictureDelivery } from '../pictureDelivery';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { CaptureUpdateAction, convertToExcalidrawElements, Excalidraw, getCommonBounds, getSceneVersion, newElementWith } from '@excalidraw/excalidraw';
+import { CaptureUpdateAction, convertToExcalidrawElements, Excalidraw, getCommonBounds, newElementWith } from '@excalidraw/excalidraw';
 import type {
   AppState,
   BinaryFileData,
@@ -15,6 +16,8 @@ import type {
   ExcalidrawImperativeAPI,
   ExcalidrawProps,
 } from '@excalidraw/excalidraw/types';
+import { DRAWING_IMPORT, DRAWING_IMAGE, embeddedPicture } from './sceneGuards';
+import { protectPenStrokes } from './penInput';
 import { installCanvasFilterFallback } from './canvasFilter';
 import type { DrawingScene, parseScene, serializeScene, withoutFrames } from './scene';
 import { nextStep, relabel, renumberSteps, stepCount, stepIds, STEPS_TOOL, stepSkeleton } from './steps';
@@ -45,7 +48,15 @@ function canvasOwnsEscape(s: AppState): boolean {
   return !!(s.editingTextElement || s.newElement || s.multiElement || s.openDialog || s.openMenu || s.openPopup);
 }
 
+function pictureFiles(files: BinaryFiles): BinaryFiles {
+  return Object.fromEntries(Object.entries(files).filter(([, file]) => embeddedPicture(file)));
+}
+
+const useDrawingPicture = pictureDelivery<{ elementIds: Set<string>; file: BinaryFileData; src: string; converted?: BinaryFileData }>();
+
 export type DrawingCanvasProps = {
+  noteId?: string;
+  hostRef?: React.RefObject<HTMLElement | null>;
   /** The body when the canvas opened. Later bodies come from the canvas. */
   body: string;
   /** `scene.ts`, handed down: a module of the NotesView chunk imported by
@@ -121,6 +132,8 @@ function isExtraThin(elements: SceneElements, appState: AppState): boolean {
 }
 
 export default function DrawingCanvas({
+  noteId = '',
+  hostRef,
   body,
   scene: codec,
   readOnly,
@@ -140,9 +153,12 @@ export default function DrawingCanvas({
   const [initial] = useState<DrawingScene | null>(() => codec.parse(body));
   const scene = useRef(initial);
   const api = useRef<ExcalidrawImperativeAPI | null>(null);
+  useEffect(() => {
+    if (hostRef?.current && !readOnly) return protectPenStrokes(hostRef.current, api);
+  }, [hostRef, readOnly]);
   // A picture's reference, by its id on the canvas.
   const srcs = useRef(new Map(Object.entries(initial?.files ?? {}).map(([id, f]) => [id, f.src])));
-  const uploading = useRef(new Set<string>());
+  const uploading = useRef(new Map<string, { dataURL: string; elementIds: Set<string> }>());
   const lastSignature = useRef<string | null>(null);
   const lastBody = useRef(body);
   const pending = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -325,26 +341,59 @@ export default function DrawingCanvas({
     });
     for (const [id, file] of Object.entries(scene.current?.files ?? {})) {
       void loadPicture(file.src).then((dataURL) => {
-        if (!dataURL || !api.current) return;
+        if (!dataURL || !embeddedPicture({ dataURL }) || !api.current) return;
         api.current.addFiles([{ id, mimeType: file.mimeType, created: file.created, dataURL } as BinaryFileData]);
       });
     }
   }, [loadPicture, emitToolState]);
 
-  /** Store a picture the canvas holds only as bytes, then save again. */
-  const storeLoose = useCallback(async (id: string, file: BinaryFileData) => {
-    if (uploading.current.has(id)) return;
-    uploading.current.add(id);
-    try {
-      const src = await storePicture(await toFile(file.dataURL, `drawing-${id}`));
-      if (src) {
-        srcs.current.set(id, src);
-        scheduleSave();
-      }
-    } finally {
-      uploading.current.delete(id);
+  const beginPicture = useDrawingPicture(flushRef, noteId, ({ elementIds, file, src, converted }) => {
+    const current = scene.current;
+    if (!current || readOnly || srcs.current.has(file.id)) return;
+    const elements = latest.current?.elements ?? current.elements;
+    if (!elements.some(el => typeof el.id === 'string' && elementIds.has(el.id) && el.type === 'image' && !el.isDeleted && el.fileId === file.id)) return;
+    const canvas = api.current;
+    const live = converted && canvas?.getFiles();
+    const bytes = live?.[file.id] ?? latest.current?.files[file.id];
+    if (bytes && bytes.dataURL !== file.dataURL) return;
+    const display = converted ?? file;
+    srcs.current.set(file.id, src);
+    current.files[file.id] = { id: file.id, mimeType: display.mimeType, created: file.created, src };
+    if (converted) {
+      // Excalidraw only adds missing IDs. Retire the matching undecoded
+      // input before addFiles refreshes the canvas and its image cache.
+      if (live) delete live[file.id];
+      if (latest.current) latest.current.files[file.id] = converted;
     }
-  }, [storePicture, toFile, scheduleSave]);
+    if (!bytes || converted) canvas?.addFiles([display]);
+    scheduleSave();
+  });
+
+  const storeLoose = useCallback(async (elementId: string, file: BinaryFileData) => {
+    // Several imported shapes can share a file. Any surviving original
+    // shape still needs the reference after a trip to full screen.
+    const existing = uploading.current.get(file.id);
+    if (existing?.dataURL === file.dataURL) {
+      existing.elementIds.add(elementId);
+      return;
+    }
+    const finish = beginPicture(file.id);
+    if (!finish) return;
+    const elementIds = new Set([elementId]);
+    const upload = { dataURL: file.dataURL, elementIds };
+    uploading.current.set(file.id, upload);
+    try {
+      const src = await storePicture(await toFile(file.dataURL, `drawing-${file.id}`));
+      const dataURL = src && DRAWING_IMPORT.test(file.dataURL) ? await loadPicture(src).catch(() => null) : null;
+      const mimeType = dataURL && DRAWING_IMAGE.exec(dataURL)?.[1];
+      const converted = mimeType ? { ...file, dataURL, mimeType } as BinaryFileData : undefined;
+      finish(src ? { elementIds, file, src, converted } : undefined);
+    } catch {
+      finish(undefined);
+    } finally {
+      if (uploading.current.get(file.id) === upload) uploading.current.delete(file.id);
+    }
+  }, [storePicture, toFile, beginPicture, loadPicture]);
 
   const onChange = useCallback((elements: SceneElements, appState: AppState, files: BinaryFiles) => {
     const owned = canvasOwnsEscape(appState);
@@ -370,10 +419,8 @@ export default function DrawingCanvas({
       api.current?.updateScene({ appState: { openMenu: null, openPopup: null } as never });
     }
     dropMissingFonts();
-    // A dropped `.excalidraw` file, library or picture with a scene in it
-    // reaches the canvas with no hook before it (a paste has `onPaste`): an
-    // `iframe` in it is taken out as soon as it lands (`withoutFrames`).
-    if (elements.some((e) => e.type === 'iframe')) {
+    const cleaned = codec.withoutFrames(elements);
+    if (cleaned.length !== elements.length || cleaned.some((el, i) => el !== elements[i])) {
       const all = api.current?.getSceneElementsIncludingDeleted() ?? elements;
       api.current?.updateScene({ elements: codec.withoutFrames(all) as never, captureUpdate: CaptureUpdateAction.NEVER });
       return;
@@ -406,8 +453,11 @@ export default function DrawingCanvas({
     }
     steps.current = count;
     for (const id of stepIds(all)) knownSteps.current.add(id);
+    files = pictureFiles(files);
     latest.current = { elements, appState, files };
-    const signature = `${getSceneVersion(elements)}|${appState.gridModeEnabled}|${appState.gridSize}|${appState.gridStep}`;
+    // Replacement scenes can have the same sum of versions.
+    const signature = JSON.stringify([appState.gridModeEnabled, appState.gridSize, appState.gridStep,
+      elements.map(e => [e.id, e.type, e.version, e.versionNonce, e.isDeleted])]);
     // The first call is the scene as opened: never a change.
     if (lastSignature.current === null) {
       lastSignature.current = signature;
@@ -416,7 +466,8 @@ export default function DrawingCanvas({
     for (const element of elements) {
       if (element.type !== 'image' || element.isDeleted || !element.fileId) continue;
       const file = files[element.fileId];
-      if (file && !srcs.current.has(file.id)) void storeLoose(file.id, file);
+      if (!file || srcs.current.has(file.id)) continue;
+      if (DRAWING_IMAGE.test(file.dataURL) || DRAWING_IMPORT.test(file.dataURL)) void storeLoose(element.id, file);
     }
     if (signature === lastSignature.current) return;
     lastSignature.current = signature;
@@ -454,8 +505,9 @@ export default function DrawingCanvas({
       viewModeEnabled={readOnly}
       aiEnabled={false}
       validateEmbeddable={() => false}
-      // Pasted shapes lose any `iframe` before they land (`withoutFrames`).
+      // The paste hook runs before Excalidraw adds files or shapes.
       onPaste={(data) => {
+        if (data.files) data.files = pictureFiles(data.files);
         if (data.elements) data.elements = codec.withoutFrames(data.elements) as never;
         return true;
       }}

@@ -85,7 +85,7 @@ export function KindChips<K extends string>({ kinds, value, onChange, tabIndex, 
                 className={`flex-auto min-w-fit px-2 overflow-hidden inline-flex items-center justify-center gap-1 h-7 rounded-md text-small whitespace-nowrap transition ${stateClass}`}
               >
                 <span>{k.label}</span>
-                {k.count != null && <span className="shrink-0 tabular-nums opacity-80">{k.count}</span>}
+                {k.count != null && <span className="shrink-0 tabular-nums">{k.count}</span>}
               </button>
             );
           }
@@ -132,7 +132,7 @@ export function KindChips<K extends string>({ kinds, value, onChange, tabIndex, 
                 <ExpandLabel open={keepOpen} className={expandShow}>{k.label}</ExpandLabel>
                 {/* A bar too narrow for every count keeps it on All and on the filter in force. */}
                 {k.count != null && (
-                  <span className={`shrink-0 tabular-nums opacity-80${countShow}`}>{k.count}</span>
+                  <span className={`shrink-0 tabular-nums${countShow}`}>{k.count}</span>
                 )}
               </button>
             </HoverLabel>

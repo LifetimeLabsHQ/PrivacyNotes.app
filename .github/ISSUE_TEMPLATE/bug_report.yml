@@ -10,6 +10,9 @@ body:
         [r/PrivacyNotes](https://www.reddit.com/r/PrivacyNotes/) or check the
         [Help center](https://privacynotes.app/help) first.
 
+        Own storage (your own S3 bucket or WebDAV server) is community-supported: setup, provider
+        and compatibility questions go to [r/PrivacyNotes](https://www.reddit.com/r/PrivacyNotes/), not here.
+
         Quick heads up before you paste a screenshot: this is a notes app, so a screenshot
         usually has your notes in it. Crop or blur them. Never post your recovery phrase.
 

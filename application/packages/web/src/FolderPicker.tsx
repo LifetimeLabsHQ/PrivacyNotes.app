@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import type { SpaceId } from './spaceIds';
 import { useTranslation } from 'react-i18next';
 import { ContextMenu, useContextMenu, type ContextMenuItem } from './ContextMenu';
 import { FolderTreeView } from './FolderTreeView';
@@ -47,6 +48,7 @@ export interface FolderPickerProps {
    * spanning several folders), which checks nothing.
    */
   currentFolderId?: string | null;
+  currentSpace?: SpaceId | null;
   /** Folder mode: the folder being moved. */
   movingFolderId?: string;
   /** Direct-member note counts, the same map the sidebar tree reads. */
@@ -59,7 +61,7 @@ export interface FolderPickerProps {
    */
   sortField: FolderSortField;
   sortDir: FolderSortDir;
-  onPick: (folderId: string | null) => void;
+  onPick: (folderId: string | null, space?: SpaceId) => void;
   /** Land a dragged folder, exactly as the sidebar tree does. */
   onReorderFolders: (id: string, parentId: string | null, orderedIds: string[]) => void;
   /**
@@ -68,10 +70,10 @@ export interface FolderPickerProps {
    */
   onCreateFolder?: (name: string, parentId: string | null) => string | null;
   /** Rename a folder in place, from the row menu. */
-  onRenameFolder?: (id: string, name: string) => void;
+  onRenameFolder?: (id: string, name: string) => false | void;
   /** Note mode while spaces are on: the tree in one section per space, each
    *  under its name; Unfiled sits in the section flagged for it. */
-  sections?: { key: string; label: string; icon: ReactNode; folders: FolderDef[]; unfiled?: boolean }[];
+  sections?: { key: SpaceId; label: string; icon: ReactNode; folders: FolderDef[]; unfiled?: boolean }[];
   /** The dialog's title; "Move to folder" when absent. */
   title?: string;
   onClose: () => void;
@@ -81,6 +83,7 @@ export function FolderPicker({
   folders,
   mode,
   currentFolderId,
+  currentSpace = 'personal',
   movingFolderId,
   counts,
   sortField,
@@ -174,18 +177,19 @@ export function FolderPicker({
   function commitCreate() {
     const name = createDraft.trim();
     const parentId = creatingUnder;
-    cancelCreate();
-    if (!name || !onCreateFolder || parentId === undefined) return;
+    if (!name || !onCreateFolder || parentId === undefined) return cancelCreate();
     const id = onCreateFolder(name, parentId);
+    if (!id) return;
+    cancelCreate();
     // A subfolder made inside a closed parent would land behind its caret.
-    if (id && parentId) expand(folders, parentId);
+    if (parentId) expand(folders, parentId);
   }
 
   function commitRename(id: string) {
     const name = renameDraft.trim();
+    if (name && onRenameFolder?.(id, name) === false) return;
     setRenamingId(null);
     setRenameDraft('');
-    if (name) onRenameFolder?.(id, name);
   }
 
   function buildRowMenu(folder: FolderDef): ContextMenuItem[] {
@@ -221,9 +225,9 @@ export function FolderPicker({
    * It is the picker's only way to un-file, so it cannot simply be dropped.
    * undefined (a multi-select spanning folders) counts as a change.
    */
-  const clearWouldChange =
+  const clearWouldChange = (space?: SpaceId) =>
     mode === 'note'
-      ? currentFolderId !== null
+      ? currentFolderId !== null || (space !== undefined && space !== currentSpace)
       : folders.find((f) => f.id === movingFolderId)?.parentId != null;
 
   /** A search hit shows no subfolders below it, so it counts them in. */
@@ -266,11 +270,6 @@ export function FolderPicker({
       isActive={(f) => checkedId === f.id}
       isDisabled={isDisabled}
       onSelect={(f) => onPick(f.id)}
-      // The dialog reorders and re-files folders too. It was read-only
-      // at first, on the reasoning that here a press is a pick - but
-      // the drag starts on its own handle, and a tree you can only
-      // rearrange from one of the two places that draw it is the same
-      // split this whole component was written to end.
       reorder={{ onReorder: onReorderFolders }}
       onContextMenu={(e, f) => {
         if (isDisabled(f)) return;
@@ -315,10 +314,11 @@ export function FolderPicker({
       }
     />
   );
-  const unfiledRow = !searching && clearWouldChange && (
+  const unfiledRow = (space?: SpaceId) => !searching && clearWouldChange(space) && (
     <button
       type="button"
-      onClick={() => onPick(null)}
+      data-unfiled-space={space}
+      onClick={() => onPick(null, space)}
       className="w-full flex items-center gap-2 px-3 py-2 rounded-md text-body text-start transition text-pn-muted hover:bg-pn/5 hover:text-pn-soft"
     >
       <span className="inline-flex shrink-0">
@@ -391,7 +391,7 @@ export function FolderPicker({
                 disabled
                   ? 'text-pn-muted/75 cursor-not-allowed'
                   : checkedId === folder.id
-                    ? 'pn-on-tint bg-accent/15 text-accent-strong dark:bg-accent/20 hover:bg-accent/20 dark:hover:bg-accent/25'
+                    ? 'pn-on-tint bg-accent/10 text-accent-strong dark:bg-accent/15 hover:bg-accent/15 dark:hover:bg-accent/20'
                     : 'text-pn hover:bg-pn/5'
               }`}
             >
@@ -415,14 +415,14 @@ export function FolderPicker({
                 <span dir="auto" className="truncate">{sec.label}</span>
               </div>
               {renderTree(sec.folders)}
-              {sec.unfiled && unfiledRow}
+              {sec.unfiled && unfiledRow(sec.key)}
             </div>
           ))
         ) : (
           renderTree(folders)
         )
       )}
-      {!sections && unfiledRow}
+      {!sections && unfiledRow()}
       {searching && matches.length === 0 && (
         <div className="px-3 py-2 text-compact text-pn-muted">
           {t('folders.noMatches')}

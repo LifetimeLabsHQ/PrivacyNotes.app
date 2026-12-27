@@ -23,9 +23,9 @@ const TWEEN_MS = 240;
  *  pointer moves over the days) and is `target` itself otherwise, in the same
  *  render, so the stepper's minus and plus always start from the count: two
  *  quick presses on plus add 2. */
-function useTween(target: number | null, run: boolean): number | null {
+function useTween(target: number | null, run: boolean, initial = target, duration = TWEEN_MS): number | null {
   const [running, setRunning] = useState<number | null>(null);
-  const last = useRef(target);
+  const last = useRef(initial);
   useEffect(() => {
     const start = last.current;
     last.current = target;
@@ -37,7 +37,7 @@ function useTween(target: number | null, run: boolean): number | null {
     const t0 = performance.now();
     let frame = 0;
     const step = (now: number) => {
-      const p = Math.min(1, (now - t0) / TWEEN_MS);
+      const p = Math.min(1, (now - t0) / duration);
       setRunning(p < 1 ? Math.round(start + (target - start) * (1 - (1 - p) ** 3)) : null);
       if (p < 1) frame = requestAnimationFrame(step);
     };
@@ -46,9 +46,9 @@ function useTween(target: number | null, run: boolean): number | null {
     // A browser can hold animation frames back (a hidden tab, a window in
     // the background): the timer still ends on the count, never on a number
     // half way.
-    const end = window.setTimeout(() => setRunning(null), TWEEN_MS + 40);
+    const end = window.setTimeout(() => setRunning(null), duration + 40);
     return () => { cancelAnimationFrame(frame); window.clearTimeout(end); };
-  }, [target, run]);
+  }, [target, run, duration]);
   return run && running !== null ? running : target;
 }
 

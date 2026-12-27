@@ -4,6 +4,8 @@
  * Firefox runs enrollment and unlock in this small floating popup window,
  * starts the biometric prompt immediately on open, and closes itself on success.
  */
+import { browser } from 'wxt/browser';
+import { SESSION_KEY } from '../../src/accountStore';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { initReactI18next, useTranslation } from 'react-i18next';
@@ -22,17 +24,20 @@ const applyScheme = () => document.documentElement.classList.toggle('dark', dark
 applyScheme();
 dark.addEventListener('change', applyScheme);
 
+const setup = new URLSearchParams(location.search).get('setup');
+
 function Page() {
   const { t } = useTranslation('extension');
   const mode = location.hash === '#enroll' ? 'enroll' : 'unlock';
   const [state, setState] = useState<'idle' | 'busy' | 'ok' | 'failed'>('idle');
+  const saved = useRef(false);
   const startedRef = useRef(false);
   const unlockedRef = useRef(false);
 
   const run = useCallback(async () => {
     setState('busy');
     if (mode === 'enroll') {
-      const ok = await enroll();
+      const ok = setup && await enroll(setup, () => { saved.current = true; });
       setState(ok ? 'ok' : 'failed');
       if (ok) setTimeout(() => window.close(), 700);
       return;
@@ -61,12 +66,21 @@ function Page() {
   }, [run]);
 
   useEffect(() => {
+    const changed = (changes: Record<string, { newValue?: unknown }>, area: string) => {
+      if (area !== 'session' || saved.current) return;
+      const held = changes.enrollProof?.newValue as { id?: string } | undefined;
+      if ((changes[SESSION_KEY] && !changes[SESSION_KEY].newValue) || (changes.enrollProof && held?.id !== setup)) window.close();
+    };
+    if (setup) browser.storage.onChanged.addListener(changed);
     const onHide = () => {
-      if (mode === 'enroll') void clearEnrollmentProof();
+      if (setup) void clearEnrollmentProof(setup);
       else if (!unlockedRef.current) void markBiometricAutoSkip();
     };
     window.addEventListener('pagehide', onHide);
-    return () => window.removeEventListener('pagehide', onHide);
+    return () => {
+      if (setup) browser.storage.onChanged.removeListener(changed);
+      window.removeEventListener('pagehide', onHide);
+    };
   }, [mode]);
 
   return (

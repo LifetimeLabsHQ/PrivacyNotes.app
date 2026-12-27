@@ -7,42 +7,13 @@
 
 import { saveBlob, type SaveResult } from './saveFile';
 import { ed25519Pkcs8, ed25519SeedFromPkcs8, openSshEd25519Parts, openSshEd25519PrivateKey } from './sshKeyGen';
+import { loadPasskeyKeys } from './import/passkeyImport';
 
-const enc = new TextEncoder();
+import { PKCS8_BEGIN, PKCS8_END } from './sshKeyFormat';
+export { pkcs8Pem } from './sshKeyFormat';
 
 function fromBase64(b64: string): Uint8Array {
   return Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
-}
-
-function fromBase64Url(b64url: string): Uint8Array {
-  const b64 = b64url.replace(/-/g, '+').replace(/_/g, '/');
-  return fromBase64(b64 + '='.repeat((4 - (b64.length % 4)) % 4));
-}
-
-/** The 32 public bytes of an "ssh-ed25519 <base64>" line, or null. */
-function ed25519PublicFromLine(line: string): Uint8Array | null {
-  const [type, b64] = line.trim().split(/\s+/);
-  if (type !== 'ssh-ed25519' || !b64) return null;
-  try {
-    const wire = fromBase64(b64);
-    const name = enc.encode('ssh-ed25519');
-    const view = new DataView(wire.buffer, wire.byteOffset, wire.byteLength);
-    if (wire.length !== 4 + name.length + 4 + 32 || view.getUint32(0) !== name.length) return null;
-    if (view.getUint32(4 + name.length) !== 32) return null;
-    return wire.slice(wire.length - 32);
-  } catch {
-    return null;
-  }
-}
-
-const PKCS8_BEGIN = '-----BEGIN PRIVATE KEY-----';
-const PKCS8_END = '-----END PRIVATE KEY-----';
-
-/** PKCS#8 DER as the text of an unencrypted "BEGIN PRIVATE KEY" file. */
-export function pkcs8Pem(der: Uint8Array): string {
-  let binary = '';
-  for (const b of der) binary += String.fromCharCode(b);
-  return `${PKCS8_BEGIN}\n${(btoa(binary).match(/.{1,64}/g) ?? []).join('\n')}\n${PKCS8_END}\n`;
 }
 
 /**
@@ -55,37 +26,42 @@ export function pkcs8DerOf(privateKey: string): Uint8Array | null {
   if (text.startsWith(PKCS8_BEGIN) && text.endsWith(PKCS8_END)) {
     try {
       const der = fromBase64(text.slice(PKCS8_BEGIN.length, -PKCS8_END.length).replace(/\s+/g, ''));
-      return der.length > 0 && der[0] === 0x30 ? der : null;
+      if (der[0] === 0x30) return der;
+      der.fill(0);
+      return null;
     } catch {
       return null;
     }
   }
   const openSsh = openSshEd25519Parts(text);
-  return openSsh ? ed25519Pkcs8(openSsh.seed) : null;
-}
-
-async function pkcs8ToOpenSsh(pem: string, comment: string, publicLine: string): Promise<string | null> {
-  const der = fromBase64(pem.replace(/-----[^-]+-----/g, '').replace(/\s+/g, ''));
-  const seed = ed25519SeedFromPkcs8(der);
-  if (!seed) return null;
-  let pub: Uint8Array | null = null;
+  if (!openSsh) return null;
   try {
-    const key = await crypto.subtle.importKey('pkcs8', der as Uint8Array<ArrayBuffer>, 'Ed25519' as unknown as AlgorithmIdentifier, true, ['sign']);
-    const jwk = await crypto.subtle.exportKey('jwk', key);
-    if (jwk.x) pub = fromBase64Url(jwk.x);
-  } catch {
-    // A WebView without Ed25519 in Web Crypto (Firefox before 130, older
-    // WebKitGTK): the item's own public key line holds the same 32 bytes.
+    return ed25519Pkcs8(openSsh.seed);
+  } finally {
+    openSsh.seed.fill(0);
   }
-  pub = pub ?? ed25519PublicFromLine(publicLine);
-  return pub ? openSshEd25519PrivateKey(seed, pub, comment) : null;
 }
 
-export async function privateKeyFileText(privateKey: string, comment: string, publicLine = ''): Promise<string> {
+async function pkcs8ToOpenSsh(pem: string, comment: string): Promise<string | null> {
+  const der = fromBase64(pem.replace(/-----[^-]+-----/g, '').replace(/\s+/g, ''));
+  let seed: Uint8Array | null = null;
+  try {
+    seed = ed25519SeedFromPkcs8(der);
+    if (!seed) return null;
+    // A separately edited display line may belong to another item. See sshFileFormatting.test.ts.
+    const pub = (await loadPasskeyKeys()).ed25519PublicKeyFromSeed(seed);
+    return pub ? openSshEd25519PrivateKey(seed, pub, comment) : null;
+  } finally {
+    seed?.fill(0);
+    der.fill(0);
+  }
+}
+
+export async function privateKeyFileText(privateKey: string, comment: string, _publicLine = ''): Promise<string> {
   const text = privateKey.replace(/\r\n?/g, '\n').trim();
   if (text.startsWith(PKCS8_BEGIN)) {
     try {
-      const converted = await pkcs8ToOpenSsh(text, comment, publicLine);
+      const converted = await pkcs8ToOpenSsh(text, comment);
       if (converted) return converted;
     } catch {
       // A key that is not Ed25519 PKCS#8 is written as stored.
@@ -105,7 +81,7 @@ export async function downloadSshKey(
 ): Promise<SaveResult> {
   const name = keyFileName(key.publicKey);
   const comment = key.publicKey.trim().split(/\s+/).slice(2).join(' ');
-  const text = which === 'private' ? await privateKeyFileText(key.privateKey, comment, key.publicKey) : publicKeyFileText(key.publicKey);
+  const text = which === 'private' ? await privateKeyFileText(key.privateKey, comment) : publicKeyFileText(key.publicKey);
   return saveBlob(new Blob([text], { type: 'application/octet-stream' }), which === 'private' ? name : `${name}.pub`);
 }
 

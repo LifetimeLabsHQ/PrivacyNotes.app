@@ -1,19 +1,12 @@
-import { type TextSize, type ContentWidth, THEME_MODES, TEXT_SIZES, ICON_WEIGHTS, CONTENT_WIDTHS, LINE_SPACINGS, type IconWeight, type LineSpacing } from '../theme';
+import { type ContentWidth, THEME_MODES, ICON_WEIGHTS, CONTENT_WIDTHS, LINE_SPACINGS, type IconWeight, type LineSpacing } from '../theme';
+import { TextSizeControl } from '../TextSizeControl';
+import { TEXT_SIZE_MIN, TEXT_SIZE_MAX, textSizePixels } from '../theme/deviceAxes';
 import { Sparkle } from '../icons';
 import { exemptOpts } from '../i18nExempt';
 import { settingsSegClass } from '../settingsUI';
 import { NOTE_COLOR_CHOICES, NOTE_COLOR_LABEL, type NoteColorChoice } from '../itemStyles';
 import type { SheetT, ThemeApi, SheetSettings, ExampleToggles } from './types';
 import type { ThemeGallery } from './useThemeGallery';
-
-/** Translation key per text size. Keeps the order in TEXT_SIZES. */
-const TEXT_SIZE_LABEL: Record<TextSize, string> = {
-  xs: 'appearance.textSizeSmallest',
-  sm: 'appearance.textSizeSmall',
-  md: 'appearance.textSizeDefault',
-  lg: 'appearance.textSizeLarge',
-  xl: 'appearance.textSizeLargest',
-};
 
 /** Translation key per line spacing. Keeps the order in LINE_SPACINGS. */
 const LINE_SPACING_LABEL: Record<LineSpacing, string> = {
@@ -37,87 +30,19 @@ const CONTENT_WIDTH_LABEL: Record<ContentWidth, string> = {
   full: 'appearance.contentWidthFull',
 };
 
-/** Glyph size per text size. The control shows a scaled "A" per option -
-    the "A" is a size preview, not copy; the translated size word stays as
-    the option's aria-label and title. */
-const TEXT_SIZE_GLYPH: Record<TextSize, string> = {
-  xs: 'text-[9px]', // type-scale: exempt (a size sample)
-  sm: 'text-[11px]', // type-scale: exempt (a size sample)
-  md: 'text-[13px]', // type-scale: exempt (a size sample)
-  lg: 'text-[15px]', // type-scale: exempt (a size sample)
-  xl: 'text-[17px]', // type-scale: exempt (a size sample)
-};
-
-/**
- * The segmented button rows both the embedded panes and the footer popover
- * show: mode, text size, icon weight, width, line spacing and note colors.
- * A render function `AppearanceSheet` calls, not a component, so React keeps
- * the rows across a tab switch. It must never call a hook; state is in the sheet.
- */
-export function segmentButtons({ t, embedded, noteColors, onNoteColorsChange, revealExample, themeApi, settings, examples, gallery }: {
-  t: SheetT;
-  embedded: boolean;
-  noteColors: NoteColorChoice;
-  onNoteColorsChange: (next: NoteColorChoice) => void;
-  revealExample: () => void;
-  themeApi: ThemeApi;
-  settings: SheetSettings;
-  examples: ExampleToggles;
-  gallery: ThemeGallery;
-}) {
-  const { themeMode, textSize, setTextSize, contentWidth, setContentWidth, iconWeight, setIconWeight } = themeApi;
-  const { lineSpacing, onLineSpacingChange } = settings;
-  const { setNoteExampleOpen } = examples;
-  const { handleModeClick } = gallery;
-  const modeButtons = THEME_MODES.map((mode) => (
-    <button
-      key={mode}
-      type="button"
-      onClick={() => handleModeClick(mode)}
-      aria-pressed={themeMode === mode}
-      className={`${settingsSegClass(themeMode === mode, !embedded)} inline-flex items-center justify-center gap-1.5`}
-    >
-      {mode === 'auto' && <Sparkle />}
-      {mode === 'auto'
-        ? t('appearance.modeAuto', exemptOpts('settings:appearance.modeAuto'))
-        : mode === 'light'
-          ? t('appearance.light')
-          : t('appearance.dark')}
-    </button>
-  ));
-
-  // The "A" glyph row. Words live in aria-label/title so the size
-  // names stay translated without spending the row's width on them.
-  const textSizeButtons = TEXT_SIZES.map((size) => (
-    <button
-      key={size}
-      type="button"
-      onClick={() => {
-        setTextSize(size);
-        revealExample();
-      }}
-      aria-pressed={textSize === size}
-      aria-label={t(TEXT_SIZE_LABEL[size])}
-      title={t(TEXT_SIZE_LABEL[size])}
-      // A sample of the size, not text: outside the type roles.
-      data-type-exempt=""
-      className={`${settingsSegClass(textSize === size, !embedded)} ${embedded ? '!px-0 lg:w-9' : '!px-2'} inline-flex items-center justify-center ${TEXT_SIZE_GLYPH[size]}`}
-    >
-      A
-    </button>
-  ));
-
-  const iconWeightButtons = ICON_WEIGHTS.map((w) => (
-    <button
-      key={w}
-      type="button"
-      onClick={() => setIconWeight(w)}
-      aria-pressed={iconWeight === w}
-      className={`${settingsSegClass(iconWeight === w, !embedded)} inline-flex items-center justify-center`}
-    >
-      {t(ICON_WEIGHT_LABEL[w])}
-    </button>
-  ));
+export function readingButtons(t: SheetT, themeApi: ThemeApi,
+  { lineSpacing, onLineSpacingChange }: Pick<SheetSettings, 'lineSpacing' | 'onLineSpacingChange'>,
+  embedded = true, revealExample?: () => void,
+) {
+  const { textSize, setTextSize, contentWidth, setContentWidth } = themeApi;
+  const applySize = (next: number | 'md') => {
+    setTextSize(next);
+    revealExample?.();
+  };
+  const textSizeButtons = (
+    <TextSizeControl label={t('appearance.textSizeTitle')} px={textSizePixels(textSize)}
+      min={TEXT_SIZE_MIN} max={TEXT_SIZE_MAX} apply={applySize} reset={() => applySize('md')} />
+  );
 
   // Words, not glyphs: unlike the "A" preview above, a width has nothing
   // it can show at button size, so the option carries its own name.
@@ -143,12 +68,65 @@ export function segmentButtons({ t, embedded, noteColors, onNoteColorsChange, re
       type="button"
       onClick={() => {
         onLineSpacingChange(sp);
-        revealExample();
+        revealExample?.();
       }}
       aria-pressed={lineSpacing === sp}
       className={`${settingsSegClass(lineSpacing === sp, !embedded)} inline-flex items-center justify-center`}
     >
       {t(LINE_SPACING_LABEL[sp])}
+    </button>
+  ));
+
+  return { textSizeButtons, contentWidthButtons, lineSpacingButtons };
+}
+
+/**
+ * The segmented button rows both the embedded panes and the footer popover
+ * show: mode, text size, icon weight, width, line spacing and note colors.
+ * A render function `AppearanceSheet` calls, not a component, so React keeps
+ * the rows across a tab switch. It must never call a hook; state is in the sheet.
+ */
+export function segmentButtons({ t, embedded, noteColors, onNoteColorsChange, revealExample, themeApi, settings, examples, gallery }: {
+  t: SheetT;
+  embedded: boolean;
+  noteColors: NoteColorChoice;
+  onNoteColorsChange: (next: NoteColorChoice) => void;
+  revealExample: () => void;
+  themeApi: ThemeApi;
+  settings: SheetSettings;
+  examples: ExampleToggles;
+  gallery: ThemeGallery;
+}) {
+  const { themeMode, iconWeight, setIconWeight } = themeApi;
+  const { setNoteExampleOpen } = examples;
+  const { handleModeClick } = gallery;
+  const modeButtons = THEME_MODES.map((mode) => (
+    <button
+      key={mode}
+      type="button"
+      onClick={() => handleModeClick(mode)}
+      aria-pressed={themeMode === mode}
+      className={`${settingsSegClass(themeMode === mode, !embedded)} inline-flex items-center justify-center gap-1.5`}
+    >
+      {mode === 'auto' && <Sparkle />}
+      {mode === 'auto'
+        ? t('appearance.modeAuto', exemptOpts('settings:appearance.modeAuto'))
+        : mode === 'light'
+          ? t('appearance.light')
+          : t('appearance.dark')}
+    </button>
+  ));
+
+  const reading = readingButtons(t, themeApi, settings, embedded, revealExample);
+  const iconWeightButtons = ICON_WEIGHTS.map((w) => (
+    <button
+      key={w}
+      type="button"
+      onClick={() => setIconWeight(w)}
+      aria-pressed={iconWeight === w}
+      className={`${settingsSegClass(iconWeight === w, !embedded)} inline-flex items-center justify-center`}
+    >
+      {t(ICON_WEIGHT_LABEL[w])}
     </button>
   ));
 
@@ -167,7 +145,7 @@ export function segmentButtons({ t, embedded, noteColors, onNoteColorsChange, re
     </button>
   ));
 
-  return { modeButtons, textSizeButtons, iconWeightButtons, contentWidthButtons, lineSpacingButtons, noteColorButtons };
+  return { modeButtons, ...reading, iconWeightButtons, noteColorButtons };
 }
 
 export type SegmentButtons = ReturnType<typeof segmentButtons>;

@@ -14,6 +14,12 @@ enum class ParsedFieldKind {
     USERNAME,
     PASSWORD,
     OTP,
+    CARD_NUMBER, CARD_DATE, CARD_MONTH, CARD_YEAR, CARD_CVV, CARD_HOLDER,
+    NAME, FIRST_NAME, LAST_NAME, EMAIL, PHONE, ADDRESS, STREET, LINE1, LINE2, LINE3,
+    CITY, STATE, POSTAL_CODE, COUNTRY, COMPANY;
+
+    val isLogin get() = this == USERNAME || this == PASSWORD || this == OTP
+    val isCard get() = this in CARD_NUMBER..CARD_HOLDER
 }
 
 /**
@@ -24,6 +30,7 @@ data class ViewNodeSnapshot(
     val id: String,
     val autofillId: AutofillId? = null,
     val visibility: Int = View.VISIBLE,
+    val alpha: Float = 1f,
     val left: Int = 0,
     val top: Int = 0,
     val width: Int = 100,
@@ -42,6 +49,7 @@ data class ViewNodeSnapshot(
     val textValue: String? = null,
     val autofillType: Int = View.AUTOFILL_TYPE_TEXT,
     val children: List<ViewNodeSnapshot> = emptyList(),
+    val options: List<String> = emptyList(),
 )
 
 data class ParsedField(
@@ -50,6 +58,9 @@ data class ParsedField(
     val kind: ParsedFieldKind,
     val value: String?,
     val isNewPassword: Boolean = false,
+    val autofillType: Int = View.AUTOFILL_TYPE_TEXT,
+    val options: List<String> = emptyList(),
+    val maxLength: Int? = null,
 )
 
 data class ParsedAutofillRequest(
@@ -61,7 +72,9 @@ data class ParsedAutofillRequest(
     val fields: List<ParsedField>,
     val ignoredAutofillIds: List<AutofillId> = emptyList(),
 ) {
-    val usernameFields: List<ParsedField> get() = fields.filter { it.kind == ParsedFieldKind.USERNAME }
+    val usernameFields: List<ParsedField> get() = fields.filter {
+        it.kind == ParsedFieldKind.USERNAME || (it.kind == ParsedFieldKind.EMAIL && it.autofillType == View.AUTOFILL_TYPE_TEXT)
+    }
     val passwordFields: List<ParsedField> get() = fields.filter { it.kind == ParsedFieldKind.PASSWORD }
     val newPasswordFields: List<ParsedField> get() = fields.filter { it.kind == ParsedFieldKind.PASSWORD && it.isNewPassword }
     val otpFields: List<ParsedField> get() = fields.filter { it.kind == ParsedFieldKind.OTP }
@@ -177,6 +190,7 @@ object AndroidPackageCertResolver {
  * and not mix web domains across fillable nodes (cross-origin iframe); hidden fields are never filled.
  */
 object AssistStructureParser {
+    private const val MIN_ALPHA = 0.05f
     private val PASSWORD_TOKENS = listOf("password", "passwd", "passcode", "pwd", "new-password", "current-password")
     private val NEW_PASSWORD_TOKENS = listOf("new-password", "new_password", "newpassword", "confirm", "retype", "repeat", "signup")
     private val USERNAME_TOKENS = listOf("username", "email", "e-mail", "login", "userid", "user_id", "account")
@@ -253,6 +267,7 @@ object AssistStructureParser {
             id = path,
             autofillId = node.autofillId,
             visibility = node.visibility,
+            alpha = node.alpha,
             left = node.left,
             top = node.top,
             width = node.width,
@@ -270,6 +285,7 @@ object AssistStructureParser {
             htmlAttrs = attrs,
             textValue = textVal,
             autofillType = node.autofillType,
+            options = node.autofillOptions?.map { it.toString() }.orEmpty(),
             children = children,
         )
     }
@@ -283,27 +299,69 @@ object AssistStructureParser {
 
     private data class RedirectTarget(
         val node: ViewNodeSnapshot,
-        val absLeft: Int,
-        val absTop: Int,
+        val absLeft: Long,
+        val absTop: Long,
     )
+
+    private fun ViewNodeSnapshot.startsDocument() =
+        !webDomain.isNullOrBlank() || !webScheme.isNullOrBlank() || htmlTag == "iframe"
+
+    private val hintSeparator = Regex("\\s+")
+    private val excludedTypes = setOf("hidden", "submit", "button", "checkbox", "radio", "file", "image", "reset", "search")
+
+    private fun ViewNodeSnapshot.excludedControl() =
+        (htmlTag != null && htmlTag != "input") ||
+            htmlAttrs["type"]?.lowercase() in excludedTypes
+
+    private data class Clip(val left: Long, val top: Long, val right: Long, val bottom: Long) {
+        fun overlaps(x: Long, y: Long, width: Int, height: Int) =
+            left < right && top < bottom && x < right && x + width > left && y < bottom && y + height > top
+
+        fun intersect(other: Clip) = Clip(maxOf(left, other.left), maxOf(top, other.top),
+            minOf(right, other.right), minOf(bottom, other.bottom))
+    }
+
+    // AssistStructure has no general clipChildren flag. Frame and explicit overflow
+    // viewports stay fixed as their contents scroll. A form alone need not clip.
+    private fun ViewNodeSnapshot.childClip(parent: Clip?, x: Long, y: Long): Clip? {
+        if (htmlTag != "iframe") {
+            val overflow = htmlAttrs["overflow"] ?: htmlAttrs["style"]?.split(';')
+                ?.lastOrNull { it.substringBefore(':').trim().equals("overflow", ignoreCase = true) }
+                ?.substringAfter(':')
+            when (overflow?.trim()?.lowercase()) {
+                "hidden", "clip" -> Unit
+                else -> return parent
+            }
+        }
+        val box = Clip(x, y, x + width, y + height)
+        return parent?.intersect(box) ?: box
+    }
 
     private fun findFirstAutofillableChild(
         node: ViewNodeSnapshot,
-        offsetX: Int,
-        offsetY: Int,
+        offsetX: Long,
+        offsetY: Long,
+        opacity: Float,
+        clip: Clip?,
+        isBrowser: Boolean,
     ): RedirectTarget? {
         for (child in node.children) {
-            if (child.visibility != View.VISIBLE) continue
-            if (!child.webDomain.isNullOrBlank()) continue
+            val alpha = opacity * child.alpha
+            if (child.visibility != View.VISIBLE || !(alpha > MIN_ALPHA) || child.startsDocument()) continue
             val absLeft = offsetX + child.left
             val absTop = offsetY + child.top
-            if (child.autofillType == View.AUTOFILL_TYPE_TEXT && child.width > 0 && child.height > 0) {
+            if (child.autofillType == View.AUTOFILL_TYPE_TEXT && child.width > 0 && child.height > 0 &&
+                !child.excludedControl() && clip?.overlaps(absLeft, absTop, child.width, child.height) != false
+            ) {
                 return RedirectTarget(node = child, absLeft = absLeft, absTop = absTop)
             }
             val nested = findFirstAutofillableChild(
                 node = child,
                 offsetX = absLeft - child.scrollX,
                 offsetY = absTop - child.scrollY,
+                opacity = alpha,
+                clip = if (isBrowser) child.childClip(clip, absLeft, absTop) else null,
+                isBrowser = isBrowser,
             )
             if (nested != null) return nested
         }
@@ -330,41 +388,43 @@ object AssistStructureParser {
 
         val candidates = mutableListOf<CandidateField>()
         val claimedNodeIds = mutableSetOf<String>()
-        val claimedAutofillIds = mutableSetOf<AutofillId>()
         val allObservedAutofillIds = linkedSetOf<AutofillId>()
 
         fun boundsOk(
-            absLeft: Int,
-            absTop: Int,
+            absLeft: Long,
+            absTop: Long,
             width: Int,
             height: Int,
+            clip: Clip?,
             focused: Boolean,
             isVirtualWebInput: Boolean,
         ): Boolean {
             if (width <= 0 || height <= 0) return false
             val horizOk = absLeft < screenWidth && (absLeft + width) > 0
             if (!horizOk) return false
-            if (focused) return true
+            if (clip?.overlaps(absLeft, absTop, width, height) == false) return false
             if (isVirtualWebInput) {
                 // Chrome native 3P Autofill can emit document-relative top coordinates
                 // for scrolled forms while leaving parent scrollY at 0. Still reject
                 // negative off-screen / CSS-hidden coordinates and absurdly deep decoys.
                 val maxDocumentTop = screenHeight.toLong() * 8L
-                return (absTop + height) > 0 && absTop >= 0 && absTop.toLong() < maxDocumentTop
+                return (absTop + height) > 0 && (focused || absTop >= 0) && absTop < maxDocumentTop
             }
             return absTop < screenHeight && (absTop + height) > 0
         }
 
         fun walk(
             node: ViewNodeSnapshot,
-            parentVisible: Boolean,
+            parentAlpha: Float,
+            inheritedClip: Clip?,
             inheritedOrigin: String?,
             inheritedOriginInvalid: Boolean,
-            offsetX: Int,
-            offsetY: Int,
+            offsetX: Long,
+            offsetY: Long,
         ) {
             node.autofillId?.let { allObservedAutofillIds.add(it) }
-            val visibleHere = parentVisible && node.visibility == View.VISIBLE
+            val alpha = if (node.visibility == View.VISIBLE) parentAlpha * node.alpha else 0f
+            val visibleHere = alpha > MIN_ALPHA
             var currentOrigin = inheritedOrigin
             var currentOriginInvalid = inheritedOriginInvalid
             val absLeft = offsetX + node.left
@@ -377,9 +437,13 @@ object AssistStructureParser {
                     currentOriginInvalid = true
                 } else {
                     currentOrigin = validated
-                    currentOriginInvalid = false
                 }
+            } else if (isBrowser && node.startsDocument()) {
+                currentOrigin = null
+                currentOriginInvalid = true
             }
+
+            val clip = if (isBrowser) node.childClip(inheritedClip, absLeft, absTop) else null
 
             val childOffsetX = absLeft - node.scrollX
             val childOffsetY = absTop - node.scrollY
@@ -391,7 +455,7 @@ object AssistStructureParser {
                     // or Material TextInputLayout) holds the semantic hint, redirect fill to
                     // its first visible AUTOFILL_TYPE_TEXT child.
                     val redirected = if (node.autofillType == View.AUTOFILL_TYPE_NONE && node.children.isNotEmpty()) {
-                        findFirstAutofillableChild(node, childOffsetX, childOffsetY)
+                        findFirstAutofillableChild(node, childOffsetX, childOffsetY, alpha, clip, isBrowser)
                     } else {
                         null
                     }
@@ -399,7 +463,10 @@ object AssistStructureParser {
                     // A wrapper view with AUTOFILL_TYPE_NONE cannot accept text fills directly;
                     // if redirecting to an AUTOFILL_TYPE_TEXT child found nothing, skip it so
                     // non-fillable screens never surface a phantom autofill chip.
-                    if (targetNode.autofillType == View.AUTOFILL_TYPE_TEXT) {
+                    if (targetNode.autofillType == View.AUTOFILL_TYPE_TEXT ||
+                        (targetNode.autofillType == View.AUTOFILL_TYPE_LIST && !kind.isLogin) ||
+                        (targetNode.autofillType == View.AUTOFILL_TYPE_DATE && kind == ParsedFieldKind.CARD_DATE)
+                    ) {
                         val targetLeft = redirected?.absLeft ?: absLeft
                         val targetTop = redirected?.absTop ?: absTop
                         val targetFocused = node.isFocused || targetNode.isFocused
@@ -412,12 +479,12 @@ object AssistStructureParser {
                                 absTop = targetTop,
                                 width = targetNode.width,
                                 height = targetNode.height,
+                                clip = clip,
                                 focused = targetFocused,
                                 isVirtualWebInput = isVirtualWebInput,
                             )
                         ) {
                             claimedNodeIds.add(targetNode.id)
-                            targetNode.autofillId?.let { claimedAutofillIds.add(it) }
                             val rawValue = targetNode.textValue ?: node.textValue
                             val cleanValue = rawValue?.takeUnless { isObfuscatedMask(it) }
                             candidates.add(
@@ -426,7 +493,10 @@ object AssistStructureParser {
                                         id = targetNode.id,
                                         autofillId = targetNode.autofillId,
                                         kind = kind,
-                                        value = cleanValue,
+                                        value = cleanValue.takeIf { kind.isLogin || kind == ParsedFieldKind.EMAIL },
+                                        autofillType = targetNode.autofillType,
+                                        options = targetNode.options,
+                                        maxLength = targetNode.htmlAttrs["maxlength"]?.toIntOrNull(),
                                         isNewPassword = kind == ParsedFieldKind.PASSWORD &&
                                             (isNewPasswordNode(node) || isNewPasswordNode(targetNode)),
                                     ),
@@ -443,7 +513,8 @@ object AssistStructureParser {
             for (child in node.children) {
                 walk(
                     node = child,
-                    parentVisible = visibleHere,
+                    parentAlpha = alpha,
+                    inheritedClip = clip,
                     inheritedOrigin = currentOrigin,
                     inheritedOriginInvalid = currentOriginInvalid,
                     offsetX = childOffsetX,
@@ -455,7 +526,8 @@ object AssistStructureParser {
         for (root in roots) {
             walk(
                 node = root,
-                parentVisible = true,
+                parentAlpha = 1f,
+                inheritedClip = null,
                 inheritedOrigin = null,
                 inheritedOriginInvalid = false,
                 offsetX = 0,
@@ -538,18 +610,47 @@ object AssistStructureParser {
         return candidate
     }
 
+    // Only explicit hints can request payment or address data. A masked CVV
+    // is a card field even when its keyboard or HTML type says password.
+    private fun checkoutKind(hint: String): ParsedFieldKind? = when (hint.lowercase()) {
+        "creditcardnumber", "cc-number" -> ParsedFieldKind.CARD_NUMBER
+        "creditcardexpirationdate", "cc-exp" -> ParsedFieldKind.CARD_DATE
+        "creditcardexpirationmonth", "cc-exp-month" -> ParsedFieldKind.CARD_MONTH
+        "creditcardexpirationyear", "cc-exp-year" -> ParsedFieldKind.CARD_YEAR
+        "creditcardsecuritycode", "cc-csc" -> ParsedFieldKind.CARD_CVV
+        "creditcardname", "cc-name" -> ParsedFieldKind.CARD_HOLDER
+        "personname", "name" -> ParsedFieldKind.NAME
+        "personnamegiven", "given-name" -> ParsedFieldKind.FIRST_NAME
+        "personnamefamily", "family-name" -> ParsedFieldKind.LAST_NAME
+        "emailaddress", "email" -> ParsedFieldKind.EMAIL
+        "phonenumber", "phone", "tel" -> ParsedFieldKind.PHONE
+        "postaladdress" -> ParsedFieldKind.ADDRESS
+        "streetaddress", "street-address" -> ParsedFieldKind.STREET
+        "address-line1" -> ParsedFieldKind.LINE1
+        "postaladdressextendedaddress", "address-line2" -> ParsedFieldKind.LINE2
+        "address-line3" -> ParsedFieldKind.LINE3
+        "addresslocality", "address-level2" -> ParsedFieldKind.CITY
+        "addressregion", "address-level1" -> ParsedFieldKind.STATE
+        "postalcode", "postal-code" -> ParsedFieldKind.POSTAL_CODE
+        "addresscountry", "country", "country-name" -> ParsedFieldKind.COUNTRY
+        "organization" -> ParsedFieldKind.COMPANY
+        else -> null
+    }
+
     private fun classifyField(node: ViewNodeSnapshot): ParsedFieldKind? {
+        if (node.htmlAttrs["type"]?.lowercase() in excludedTypes) return null
+        if (node.htmlTag == null || node.htmlTag in listOf("input", "select", "textarea")) {
+            val tokens = node.htmlAttrs["autocomplete"].orEmpty().split(hintSeparator)
+            val explicit = tokens.firstNotNullOfOrNull(::checkoutKind)
+                ?: node.autofillHints.firstNotNullOfOrNull(::checkoutKind)
+            if (explicit != null) return explicit
+        }
         if (node.autofillType != View.AUTOFILL_TYPE_TEXT && node.autofillType != View.AUTOFILL_TYPE_NONE) {
             // Non-text controls (toggles, lists, dates) are never login text fields.
             return null
         }
-        if (node.htmlTag != null && node.htmlTag != "input") {
-            return null
-        }
+        if (node.excludedControl()) return null
         val htmlType = node.htmlAttrs["type"]?.lowercase()
-        if (htmlType != null && htmlType in setOf("hidden", "submit", "button", "checkbox", "radio", "file", "image", "reset", "search")) {
-            return null
-        }
 
         // 1. Explicit HTML autocomplete or type
         val ac = node.htmlAttrs["autocomplete"]?.lowercase() ?: ""

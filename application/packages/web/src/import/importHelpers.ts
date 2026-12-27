@@ -113,16 +113,37 @@ export function noteLink(target: string, label: string): string {
 export const ALIGN_RE = /text-align:\s*(center|right|justify)/i;
 
 /** Escape raw `<script` / `</script` tags in prose so literal script tags stay text and never reach HTML parsing. */
-const SCRIPT_TAG_RE = /<(\/?\s*script\b)/gi;
+const SCRIPT_TAG_RE = /(?<!\\)((?:\\\\)*)<(?=\/?\s*script\b)/gi;
 export function escapeScriptTags(prose: string): string {
-  return prose.replace(SCRIPT_TAG_RE, '\\<$1');
+  return prose.replace(SCRIPT_TAG_RE, '$1\\<');
+}
+
+export function codeTicks(raw: string, minimum = 3): string {
+  let run = minimum - 1;
+  for (const m of raw.matchAll(/`+/g)) run = Math.max(run, m[0].length);
+  return '`'.repeat(run + 1);
+}
+
+export function safeFenceLanguage(raw: string): string {
+  const token = raw.trim();
+  return /^[\p{L}\p{M}\p{N}+#_./() -]+$/u.test(token) ? token : '';
 }
 
 /** Reject executable link or media schemes (`javascript:`, `vbscript:`, `data:`). */
 export function isUnsafeUrl(url: string): boolean {
-  // eslint-disable-next-line no-control-regex -- strip C0 controls and spaces before scheme check
-  const cleaned = url.replace(/[\u0000-\u0020]+/g, '');
-  return /^(?:javascript|vbscript|data):/i.test(cleaned);
+  // Match the destination after Markdown resolves character references and escapes.
+  const target = formatMarkdownLinkTarget(url);
+  const decoded = target.replace(/\\([!-/:-@[-`{-~])|&(?:#x([0-9a-f]{1,6})|#(\d{1,7})|colon|Tab|NewLine);/gi, (raw, escaped, hex, dec) => {
+    if (escaped) return escaped;
+    if (raw === '&colon;') return ':';
+    if (raw === '&Tab;' || raw === '&NewLine;') return ' ';
+    const code = hex ? parseInt(hex, 16) : Number(dec);
+    return code <= 127 ? String.fromCharCode(code) : raw;
+  });
+  // eslint-disable-next-line no-control-regex -- match the controls removed by formatMarkdownLinkTarget
+  const ignored = /[\u0000-\u0020\u007f]+/g;
+  const blocked = /^(?:javascript|vbscript|data):/i;
+  return blocked.test(url.replace(ignored, '')) || blocked.test(decoded.replace(ignored, ''));
 }
 
 const UNESCAPED_DOLLAR_RE = /(?<!\\)((?:\\\\)*)\$/g;
@@ -410,7 +431,7 @@ const BRACKET_PREFIX_RE = /(?:[!^]|:(?:icon|logo|remind))$/;
  * `$...$` with a following digit/`$` or fuse `!`, `^`, `:icon`, `:logo`, or
  * `:remind` with a following `[label](url)` or `[[note-link]]`.
  */
-export function needsInlineBoundarySpace(before: string, next: string): boolean {
+function needsInlineBoundarySpace(before: string, next: string): boolean {
   if (!before || !next) return false;
   if (endsWithInlineMath(before) && startsWithDigitOrDollar(next)) return true;
   if (next.charCodeAt(0) === 0x5b && BRACKET_PREFIX_RE.test(before)) {
@@ -476,7 +497,7 @@ export function joinMathSafe(parts: readonly string[]): string {
 
 /** A `<` that would open raw HTML: before a letter, `/`, `!` or `?`, and not
  *  an autolink (`<https://x.com>`, `<me@x.com>`), which stays a link. */
-const TAG_OPEN_RE = /(?<!\\)<(?=[A-Za-z/!?])(?![A-Za-z][A-Za-z0-9+.-]{1,31}:[^\s<>]*>|[^\s<>@]+@[^\s<>]+>)/g;
+const TAG_OPEN_RE = /(?<!\\)((?:\\\\)*)<(?=[A-Za-z/!?])(?![A-Za-z][A-Za-z0-9+.-]{1,31}:[^\s<>]*>|[^\s<>@]+@[^\s<>]+>)/g;
 
 /**
  * Typed text that is Markdown already, with each `<` that would open an HTML
@@ -487,7 +508,7 @@ const TAG_OPEN_RE = /(?<!\\)<(?=[A-Za-z/!?])(?![A-Za-z][A-Za-z0-9+.-]{1,31}:[^\s
  * tags (`<u>`, `<sup>`). Beta #149.
  */
 export function escapeTypedTags(md: string): string {
-  return md.includes('<') ? mapOutsideCode(md, (prose) => prose.replace(TAG_OPEN_RE, '\\<')) : md;
+  return md.includes('<') ? mapOutsideCode(md, (prose) => prose.replace(TAG_OPEN_RE, '$1\\<')) : md;
 }
 
 interface FrontMatter {

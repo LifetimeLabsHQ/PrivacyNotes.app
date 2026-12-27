@@ -7,6 +7,7 @@ import type { Importer } from './types';
 import { zipEntryText } from './zipEntry';
 import { openZip } from './zipOpen';
 import { withBareLinks } from './bareLinks';
+import { epochMs } from './importHelpers';
 
 /**
  * 1Password import: `.1pux` (a zip whose `export.data` holds accounts[].vaults[].items[], each field
@@ -142,7 +143,8 @@ function addItem(items: ManagerItems, item: OpItem, vaultTags: string[]): void {
       cvv: byId('cvv'),
       expMonth: expiry.slice(0, 2),
       expYear: expiry.slice(3),
-      notes: [common.notes ?? '', rest.map((f) => `${f.label}: ${f.value}`).join('\n')].filter(Boolean).join('\n\n'),
+      fields: rest.filter((f) => f.hidden),
+      notes: [common.notes ?? '', rest.filter((f) => !f.hidden).map((f) => `${f.label}: ${f.value}`).join('\n')].filter(Boolean).join('\n\n'),
     });
   } else if (cat === '004') {
     const raw = (id: string) => fields.find((f) => f.id === id)?.value;
@@ -218,10 +220,12 @@ function valueOf(value: FieldValue | undefined): { text: string; hidden: boolean
     return out(s.length === 6 ? `${s.slice(4)}/${s.slice(0, 4)}` : '');
   }
   if (kind === 'date' && typeof raw === 'number') {
-    const iso = isoFromStamp(String(raw));
-    return out(iso ? iso.slice(0, 10) : '');
+    // A 1PUX date stores the calendar day at UTC midnight, independent of the importing device.
+    if (!Number.isInteger(raw)) return out('');
+    const iso = new Date(Math.sign(raw) * epochMs(Math.abs(raw))).toJSON();
+    return out(iso && /^\d{4}-/.test(iso) ? iso.slice(0, 10) : '');
   }
-  if (typeof raw === 'string' || typeof raw === 'number') return out(String(raw));
+  if (typeof raw === 'string' || typeof raw === 'number') return out(String(raw), kind === 'totp' || kind === 'creditCardNumber');
   return out('');
 }
 

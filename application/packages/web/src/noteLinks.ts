@@ -5,6 +5,8 @@
  * same key) must agree or a link goes nowhere.
  */
 
+import { codeSpans } from './markdownFence';
+
 /**
  * What counts as a note-link. Mirrors the paste rule in `NoteLink.tsx`; the
  * two must agree or a link silently stops following its target. The last
@@ -13,23 +15,17 @@
  */
 const NOTE_LINK_RE = /\[\[([^\]|]+?)(?:\|([^\]]+?))?\]\]|\[\[[^\]|][^\]]*/g;
 
+// Contact buttons stop at line breaks. Skip unmatched bracket runs as in NOTE_LINK_RE.
+export function plainNoteLinkPattern() {
+  return /\[\[([^\]\n|]+)(?:\|([^\]\n]+))?\]\]|\[\[[^\]\n|][^\]\n]*/g;
+}
+
 /**
  * Marker appended after a note-link (`[[Note]]<!--suggested-->`) when it was
  * inserted from Suggested connections, so the editor and Connections panel can
  * show its sparkle mark after reload and sync while staying plain markdown.
  */
 export const SUGGESTED_LINK_MARKER = '<!--suggested-->';
-
-/**
- * Regions markdown treats as code, where `[[x]]` is literal text; rewriting
- * inside one would edit the user's content. Same set as `linkify.ts`,
- * including its gap: an INDENTED code block is not detected.
- */
-const CODE_RE: RegExp[] = [
-  /```[\s\S]*?```/g,
-  /~~~[\s\S]*?~~~/g,
-  /`[^`\n]*`/g,
-];
 
 /**
  * Turn a note title into a target that survives `[[...]]`: a pipe in
@@ -121,27 +117,6 @@ export function noteLinkDisplayText(target: string, hasNote?: (name: string) => 
   return note ? `${note} \u203a ${heading}` : heading;
 }
 
-type Span = { start: number; end: number };
-
-/** Merged spans of the body that are code. */
-function codeSpans(body: string): Span[] {
-  const found: Span[] = [];
-  for (const re of CODE_RE) {
-    for (const m of body.matchAll(re)) {
-      const start = m.index ?? 0;
-      found.push({ start, end: start + m[0].length });
-    }
-  }
-  found.sort((a, b) => a.start - b.start);
-  const merged: Span[] = [];
-  for (const s of found) {
-    const last = merged[merged.length - 1];
-    if (last && s.start <= last.end) last.end = Math.max(last.end, s.end);
-    else merged.push({ ...s });
-  }
-  return merged;
-}
-
 /**
  * Every note-link in `body`, in order, with its target (without label) and
  * whether it carries `SUGGESTED_LINK_MARKER`. Code regions and `![[embeds]]`
@@ -157,7 +132,7 @@ export function noteLinkEntries(body: string): { target: string; suggested: bool
     while ((m = NOTE_LINK_RE.exec(text)) !== null) {
       if (m[1] === undefined) continue;
       const abs = offset + m.index;
-      if (abs > 0 && body[abs - 1] === '!') continue;
+      if (body[abs - 1] === '!' || isEscaped(body, abs)) continue;
       const target = (m[1] ?? '').trim();
       if (!target) continue;
       const suggested = body.startsWith(SUGGESTED_LINK_MARKER, abs + m[0].length);
@@ -185,7 +160,7 @@ export type NoteLinkSegment =
   | { kind: 'text'; text: string }
   | { kind: 'link'; target: string; label?: string };
 
-function isEscaped(text: string, index: number): boolean {
+export function isEscaped(text: string, index: number): boolean {
   let slashes = 0;
   for (let i = index - 1; i >= 0 && text[i] === '\\'; i--) slashes++;
   return slashes % 2 === 1;
@@ -247,6 +222,7 @@ export function retargetNoteLinks(
   oldTitle: string,
   newTitle: string,
   hasOtherNote: (name: string) => boolean = () => false,
+  input: 'markdown' | 'plain' = 'markdown',
 ): { body: string; count: number } | null {
   const from = noteLinkKey(oldTitle);
   const to = noteLinkTarget(newTitle);
@@ -261,18 +237,14 @@ export function retargetNoteLinks(
     if (noteLinkKey(note) !== from) return null;
     const dest = heading === null ? to : `${to}#${heading}`;
     return label ? `[[${dest}|${label}]]` : `[[${dest}]]`;
-  });
+  }, input);
 }
 
-/**
- * Rewrite the note-links of `body` one at a time. `rewrite` gets each link's
- * target and label, as written, and returns the whole replacement link, or
- * `null` to leave it. Code regions and `![[embeds]]` are never touched.
- * Returns the new body and count, or `null` when none changed.
- */
+/** Prose has its code isolated already. Plain contact text has no code or embeds. */
 export function mapNoteLinks(
   body: string,
   rewrite: (target: string, label: string | undefined) => string | null,
+  input: 'markdown' | 'prose' | 'plain' = 'markdown',
 ): { body: string; count: number } | null {
   // Cheap reject: most notes hold no note-link at all.
   if (!body || !body.includes('[[')) return null;
@@ -287,17 +259,19 @@ export function mapNoteLinks(
    * filtering it out skips both. `linkify.ts` walks the gaps too.
    */
   function rewriteSegment(text: string, offset: number) {
-    NOTE_LINK_RE.lastIndex = 0;
+    const re = input === 'plain' ? plainNoteLinkPattern() : NOTE_LINK_RE;
+    re.lastIndex = 0;
     let last = 0;
     let m: RegExpExecArray | null;
-    while ((m = NOTE_LINK_RE.exec(text)) !== null) {
+    while ((m = re.exec(text)) !== null) {
       if (m[1] === undefined) continue;
       const start = m.index;
       const abs = offset + start;
       // `![[x]]` is Obsidian's EMBED, a different thing from a note-link - the
       // same guard the editor's markdown-it rule carries.
-      if (abs > 0 && body[abs - 1] === '!') continue;
-      const next = rewrite(m[1] ?? '', m[2]?.trim() || undefined);
+      if (input !== 'plain' && body[abs - 1] === '!') continue;
+      if (input === 'markdown' && isEscaped(body, abs)) continue;
+      const next = rewrite(m[1], input === 'markdown' ? m[2]?.trim() || undefined : m[2]);
       if (next === null) continue;
       parts.push(text.slice(last, start));
       parts.push(next);
@@ -308,7 +282,8 @@ export function mapNoteLinks(
   }
 
   let cursor = 0;
-  for (const span of codeSpans(body)) {
+  // Importers already isolate code and keep complete links with backticks in their labels.
+  for (const span of input === 'markdown' ? codeSpans(body) : []) {
     if (cursor < span.start) rewriteSegment(body.slice(cursor, span.start), cursor);
     parts.push(body.slice(span.start, span.end));
     cursor = span.end;

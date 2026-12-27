@@ -8,13 +8,17 @@
  * many clips wait.
  */
 import { browser } from 'wxt/browser';
-import { showMark, showQueueCount } from './badge';
+import { belongs, bindQueue, groups, QUEUE_KEY, readQueue, refreshQueueBadge, sameConnection, schedule, withAccountStore } from './accountStore';
+import { showMark } from './badge';
 import type { InboxKind } from '@notes/shared/extension';
 import { call, type Answer } from './api';
-import { forgetLocal, readConnection } from './connection';
-import { markPendingDropped } from './pending';
+import { forgetLocal, readConnection, type Connection } from './connection';
+import { withPendingStore } from './pending';
 
 export interface Queued {
+  /** Absent on older installations until their next queue write. */
+  account?: string;
+  tokenId?: string;
   id: string;
   kind: InboxKind;
   payload: string;
@@ -30,76 +34,83 @@ export interface Queued {
   since?: number;
 }
 
-export const QUEUE_KEY = 'queue';
-const KEY = QUEUE_KEY;
+export { FLUSH_ALARM, QUEUE_KEY } from './accountStore';
 const MAX_GROUPS = 50;
 const MAX_BYTES = 8_000_000;
-export const FLUSH_ALARM = 'flush-queue';
 // The server answers `ok` to a repeat of a settled vault edit for 90 days
 // (migration 0132 / 0183), so a repeat must never outlive that memory. A row with
 // `since` is counted on the server's clock: clip-inbox refuses it 80 days
 // after `since` (`too_old`), and the refusal drops it, whatever this
 // browser's clock says (beta #129). A row without one (queued before the
-// copy's first pull ended, or by an older build) falls back to this
+// copy's first pull ended, with an expired clock, or by an older build) falls back to this
 // browser's clock: dropped when 80 days older than its `at`, and dropped
 // with no `at` at all. That fallback still trusts two readings of this
 // browser's clock.
-const LOGINEDIT_MAX_AGE_MS = 80 * 24 * 60 * 60 * 1000;
-const EDIT_KINDS: ReadonlySet<InboxKind> = new Set(['loginedit', 'logineditplus', 'cardedit', 'sshedit', 'identityedit']);
-const TRACKED_KINDS: ReadonlySet<InboxKind> = new Set(['login', 'loginplus', 'card', 'ssh', 'identity', 'loginedit', 'logineditplus', 'cardedit', 'sshedit', 'identityedit']);
+export const LOGINEDIT_MAX_AGE_MS = 80 * 24 * 60 * 60 * 1000;
+const EDIT_KINDS: ReadonlySet<InboxKind> = new Set(['loginedit', 'logineditplus', 'cardedit', 'sshedit', 'identityedit', 'customedit']);
+const TRACKED_KINDS: ReadonlySet<InboxKind> = new Set(['login', 'loginplus', 'card', 'ssh', 'identity', 'custom', 'loginedit', 'logineditplus', 'cardedit', 'sshedit', 'identityedit', 'customedit']);
 
-async function read(): Promise<Queued[]> {
-  return ((await browser.storage.local.get(KEY))[KEY] as Queued[] | undefined) ?? [];
+async function activeQueue(): Promise<Queued[]> {
+  const connection = await readConnection();
+  return connection ? (await readQueue()).filter((r) => belongs(r, connection)) : [];
 }
 
-// Every change to the queue reads the latest list and writes it back, one at
-// a time, so a send that finishes never writes back a list that predates a
-// clip saved meanwhile.
-let chain: Promise<unknown> = Promise.resolve();
-function update<T>(change: (items: Queued[]) => { items: Queued[]; result: T }): Promise<T> {
-  const next = chain.then(async () => {
-    const { items, result } = change(await read());
-    await browser.storage.local.set({ [KEY]: items });
-    return result;
+let generation = 0;
+
+function update(connection: Connection, change: (items: Queued[]) => Queued[] | null, dropped?: string): Promise<boolean> {
+  return withPendingStore(async ({ markPendingDropped }) => {
+    if (!sameConnection(await readConnection(), connection)) return false;
+    const rows = await readQueue();
+    const next = change(rows.filter((r) => belongs(r, connection)));
+    if (!next) return false;
+    const items = bindQueue(next, connection);
+    const other = rows.filter((r) => !belongs(r, connection));
+    await browser.storage.local.set({ [QUEUE_KEY]: [...other, ...items] });
+    if (dropped) await markPendingDropped(dropped).catch(() => undefined);
+    await schedule(items).catch(() => undefined);
+    return true;
   });
-  chain = next.catch(() => undefined);
-  return next;
 }
-
-const groups = (items: Queued[]) => new Set(items.map((i) => i.group)).size;
 
 /** The ids of the rows that wait, unsent. */
 export async function queuedIds(): Promise<Set<string>> {
-  return new Set((await read()).map((r) => r.id));
+  return new Set((await activeQueue()).map((r) => r.id));
 }
 
 /** Add the rows of one clip, or refuse when the queue is full. The byte limit
  *  holds while other clips wait: an empty queue takes one clip of any size,
  *  so a clip with 10 MB of pictures (about 14 MB sealed) is still sent. */
-export async function enqueue(rows: Queued[], now = Date.now()): Promise<boolean> {
-  const added = await update((items) => {
+export async function enqueue(rows: Queued[], now = Date.now(), preferred?: Queued): Promise<boolean> {
+  const connection = await readConnection();
+  if (!connection || !rows.every((r) => belongs(r, connection))) return false;
+  const added = await update(connection, (items) => {
     const next = [...items, ...rows.map((r) => ({ ...r, at: r.at ?? now }))];
     const bytes = next.reduce((n, r) => n + r.payload.length, 0);
-    if (groups(next) > MAX_GROUPS || (items.length > 0 && bytes > MAX_BYTES)) return { items, result: false };
-    return { items: next, result: true };
+    if (groups(next) > MAX_GROUPS || (items.length > 0 && bytes > MAX_BYTES)) return null;
+    if (preferred) {
+      const index = next.findIndex((r, i) => i >= items.length && r.id === preferred.id);
+      const original = next[index];
+      // Check both versions under the same lock so links cannot cost a save.
+      if (original && (items.length === 0 || bytes - original.payload.length + preferred.payload.length <= MAX_BYTES)) {
+        next[index] = { ...original, payload: preferred.payload };
+      }
+    }
+    return next;
   });
-  if (added) await showCount(await read());
+  if (added) {
+    generation++;
+    await refreshBadge();
+  }
   return added;
 }
 
-async function showCount(items: Queued[]): Promise<void> {
-  const n = groups(items);
-  await showQueueCount(n);
-  if (n > 0) {
-    browser.alarms.create(FLUSH_ALARM, { periodInMinutes: 1 });
-  } else {
-    await browser.alarms.clear(FLUSH_ALARM);
-  }
+async function refreshBadge(): Promise<void> {
+  await refreshQueueBadge(readConnection);
 }
 
 /** A short mark on the icon: a tick for saved, ! for a problem. */
 export async function flashBadge(mark: 'saved' | 'problem'): Promise<void> {
-  await showMark(mark, async () => showCount(await read()));
+  await showMark(mark, refreshBadge).catch(() => undefined);
 }
 
 /** The refusals of clip-inbox that the same row can never pass, each only
@@ -121,12 +132,32 @@ export function acceptedAt(id: string): number | undefined {
 }
 
 let flushing: Promise<FlushResult> | null = null;
+let sendingFor: Connection | null = null;
 
 /** Send what waits, in order. One flush at a time. */
-export function flush(now = Date.now): Promise<FlushResult> {
-  flushing ??= flushOnce(now).finally(() => {
-    flushing = null;
-  });
+export async function flush(now = Date.now): Promise<FlushResult> {
+  const connection = await readConnection();
+  if (!connection) return { sent: [], dropped: [], left: 0, revoked: false };
+  while (flushing && !sameConnection(sendingFor, connection)) await flushing.catch(() => undefined);
+  sendingFor = connection;
+  flushing ??= (async () => {
+    try {
+      const result = await flushOnce(connection, now);
+      while (result.generation !== generation && !result.revoked) {
+        const more = await flushOnce(connection, now);
+        result.sent.push(...more.sent);
+        result.dropped.push(...more.dropped);
+        result.left = more.left;
+        result.revoked = more.revoked;
+        result.generation = more.generation;
+      }
+      const { sent, dropped, left, revoked } = result;
+      return { sent, dropped, left, revoked };
+    } finally {
+      flushing = null;
+      sendingFor = null;
+    }
+  })();
   return flushing;
 }
 
@@ -139,40 +170,40 @@ function landed(answer: Answer): answer is Extract<Answer, { ok: true }> {
 
 /** The same row for the group: drops the clip's rows, and an edit the
  *  pending store shows leaves it. */
-async function drop(group: string, dropped: string[]): Promise<void> {
+async function drop(connection: Connection, group: string, dropped: string[]): Promise<void> {
+  if (!(await update(connection, (items) => items.filter((r) => r.group !== group), group))) return;
   dropped.push(group);
-  await markPendingDropped(group).catch(() => undefined);
-  await update((items) => ({ items: items.filter((r) => r.group !== group), result: null }));
   await flashBadge('problem');
 }
 
-async function flushOnce(now: () => number): Promise<FlushResult> {
-  const connection = await readConnection();
+async function flushOnce(connection: Connection, now: () => number): Promise<FlushResult & { generation: number }> {
+  let seen = generation;
   const sent: string[] = [];
   const dropped: string[] = [];
-  if (!connection) return { sent, dropped, left: groups(await read()), revoked: false };
   // A `tabs` row the day limit refused (it counts as 200 rows, migration 0203)
   // waits without holding up the rows behind it, and every other `tabs` row
   // waits unsent with it until the next flush.
   let skipTabs = false;
   for (;;) {
-    const item = (await read()).find((r) => !(skipTabs && r.kind === 'tabs'));
-    if (!item) break;
+    seen = generation;
+    const item = (await readQueue()).find((r) => belongs(r, connection) && !(skipTabs && r.kind === 'tabs'));
+    if (!item || !sameConnection(await readConnection(), connection)) break;
     if (EDIT_KINDS.has(item.kind) && item.since === undefined && (item.at === undefined || now() - item.at > LOGINEDIT_MAX_AGE_MS)) {
-      await drop(item.group, dropped);
+      await drop(connection, item.group, dropped);
       continue;
     }
     const answer = await call('clip-inbox', { token: connection.token, id: item.id, kind: item.kind, payload: item.payload, ...(item.since === undefined ? {} : { since: item.since }) });
     if (landed(answer)) {
       sent.push(item.id);
       if (answer.serverTime && TRACKED_KINDS.has(item.kind)) accepted.set(item.id, answer.serverTime);
-      await update((items) => ({ items: items.filter((r) => r.id !== item.id), result: null }));
+      await update(connection, (items) => items.filter((r) => r.id !== item.id));
       continue;
     }
+    if (!sameConnection(await readConnection(), connection)) break;
     if (!answer.ok && answer.error === 'not_connected') {
-      await forgetLocal();
+      if (!await forgetLocal(connection)) break;
       await flashBadge('problem');
-      return { sent, dropped, left: 0, revoked: true };
+      return { sent, dropped, left: 0, revoked: true, generation: seen };
     }
     // Offline, rate limited, full, down, or an answer the function did not
     // write: the row waits for the next try.
@@ -183,11 +214,15 @@ async function flushOnce(now: () => number): Promise<FlushResult> {
     }
     if (typeof code !== 'string' || !FINAL_REFUSALS.has(code)) break;
     // A refusal that can never pass.
-    await drop(item.group, dropped);
+    await drop(connection, item.group, dropped);
   }
-  const left = await read();
-  await showCount(left);
-  return { sent, dropped, left: groups(left), revoked: false };
+  const left = await withAccountStore(async () => {
+    const items = await activeQueue();
+    await schedule(items).catch(() => undefined);
+    return groups(items);
+  });
+  await refreshQueueBadge(readConnection, left);
+  return { sent, dropped, left, revoked: false, generation: seen };
 }
 
 /** What a send that must reach the server now came to. `unknown`: no
@@ -210,7 +245,7 @@ export type PostNowResult = 'sent' | 'revoked' | 'failed' | 'unknown';
  */
 export async function postNow(row: Queued, limitMs = 10_000): Promise<PostNowResult> {
   const connection = await readConnection();
-  if (!connection) return 'failed';
+  if (!connection || !belongs(row, connection)) return 'failed';
   const until = Date.now() + limitMs;
   await flushing?.catch(() => undefined);
   const gaveUp = new AbortController();
@@ -220,13 +255,14 @@ export async function postNow(row: Queued, limitMs = 10_000): Promise<PostNowRes
   }, limitMs));
   const send = async (): Promise<PostNowResult> => {
     for (;;) {
+      if (!sameConnection(await readConnection(), connection) || gaveUp.signal.aborted) return 'failed';
       const answer = await call('clip-inbox', { token: connection.token, id: row.id, kind: row.kind, payload: row.payload }, gaveUp.signal);
       if (landed(answer)) {
         if (answer.serverTime) accepted.set(row.id, answer.serverTime);
         return 'sent';
       }
       if (!answer.ok && answer.error === 'not_connected') {
-        await forgetLocal();
+        if (!await forgetLocal(connection)) return 'failed';
         await flashBadge('problem');
         return 'revoked';
       }

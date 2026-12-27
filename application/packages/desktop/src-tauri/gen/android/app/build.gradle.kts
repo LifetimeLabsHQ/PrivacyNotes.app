@@ -1,3 +1,5 @@
+import com.android.build.api.instrumentation.FramesComputationMode
+import com.android.build.api.instrumentation.InstrumentationScope
 import java.util.Properties
 
 plugins {
@@ -29,6 +31,12 @@ val keystoreProperties = Properties().apply {
     }
 }
 
+// Read the same Chromium target that Vite compiles the app for.
+val webDir = rootProject.layout.projectDirectory.dir("../../../../web")
+val chromeTarget = Regex("""\btarget:\s*\[[^\]]*?['"]chrome([0-9]+)['"]""")
+    .find(providers.fileContents(webDir.file("vite.config.ts")).asText.get())
+    ?.groupValues?.get(1) ?: error("Missing Vite Chromium target")
+
 android {
     // Android 17 is API 37.1: a minor SDK level, platform folder android-37.1.
     // targetSdk stays 36 until Android 17's behavior changes are tested on a phone.
@@ -40,7 +48,9 @@ android {
     defaultConfig {
         manifestPlaceholders["usesCleartextTraffic"] = "false"
         applicationId = "app.privacynotes"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         minSdk = 24
+        buildConfigField("int", "MIN_WEBVIEW_MAJOR", chromeTarget)
         targetSdk = 36
         versionCode = tauriProperties.getProperty("tauri.android.versionCode", "1").toInt()
         versionName = tauriProperties.getProperty("tauri.android.versionName", "1.0")
@@ -92,6 +102,15 @@ android {
     }
 }
 
+androidComponents.onVariants { variant ->
+    val strings = tasks.register<WebViewStrings>("generate${variant.name.replaceFirstChar { it.uppercase() }}WebViewStrings") {
+        catalogs.from(webDir.dir("src/locales").asFileTree.matching { include("*/common.json", "*/auth.json") })
+    }
+    variant.sources.res?.addGeneratedSourceDirectory(strings, WebViewStrings::outputDir)
+    variant.instrumentation.transformClassesWith(JacksonCompat::class.java, InstrumentationScope.ALL) {}
+    variant.instrumentation.setAsmFramesComputationMode(FramesComputationMode.COMPUTE_FRAMES_FOR_INSTRUMENTED_METHODS)
+}
+
 // The compilerOptions form, which Kotlin 2 requires.
 kotlin {
     compilerOptions {
@@ -111,6 +130,7 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-process:2.10.0")
     testImplementation("junit:junit:4.13.2")
     androidTestImplementation("androidx.test.ext:junit:1.1.4")
+    androidTestImplementation("androidx.test:runner:1.5.2")
     androidTestImplementation("androidx.test.espresso:espresso-core:3.5.0")
 }
 

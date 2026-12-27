@@ -19,7 +19,7 @@
     "pickColor": "Tria un color del text",
     "table": "Taula",
     "quote": "Citació",
-    "callout": "Requadre destacat",
+    "callout": "Requadres destacats i insígnies",
     "inlineCode": "Codi en línia",
     "strikethrough": "Ratllat",
     "codeBlock": "Bloc de codi",
@@ -47,7 +47,9 @@
     "footnote": "Nota a peu de pàgina",
     "spoiler": "Espòiler",
     "copyBox": "Quadre per copiar",
-    "customize": "Personalitza la barra de format"
+    "formatPainter": "Copia el format",
+    "formatPainterLocked": "Copia el format (fixat)",
+    "customize": "Personalitza la barra"
   },
   "align": {
     "left": "Alinea a l’esquerra",
@@ -72,10 +74,24 @@
   },
   "heading": {
     "normalText": "Text normal",
-    "level": "Encapçalament {{level}}"
+    "level": "Encapçalament {{level}}",
+    "size": "Mida dels H{{level}}",
+    "sizeScope": "Tots els H{{level}} d'aquesta nota"
+  },
+  "badge": {
+    "tab": "Insígnies",
+    "edit": "Edita la insígnia",
+    "text": "Text de la insígnia",
+    "defaultIcon": "Icona per defecte",
+    "remove": "Elimina la insígnia",
+    "noIcon": "Sense icona",
+    "select": "Col·loca el cursor al text o selecciona una etiqueta amb un format uniforme."
   },
   "callout": {
+    "label": "Requadre destacat",
+    "tab": "Requadres destacats",
     "pickerLabel": "Insereix un requadre destacat",
+    "customIcon": "Icona personalitzada",
     "remove": "Elimina el requadre destacat",
     "collapse": "Replega el requadre destacat",
     "expand": "Desplega el requadre destacat",
@@ -141,10 +157,10 @@
     "filterPlaceholderShort": "Filtra, / o Ninja per a accions ràpides"
   },
   "table": {
-    "addRowAbove": "Afegeix una fila a sobre",
-    "addRowBelow": "Afegeix una fila a sota",
-    "addColumnLeft": "Afegeix una columna a l'esquerra",
-    "addColumnRight": "Afegeix una columna a la dreta",
+    "addRowAbove": "Afegeix fila a sobre",
+    "addRowBelow": "Afegeix fila a sota",
+    "addColumnLeft": "Afegeix columna a l'esquerra",
+    "addColumnRight": "Afegeix columna a la dreta",
     "toggleHeaderRow": "Activa o desactiva la fila de capçalera",
     "equalColumnWidths": "Iguala les columnes",
     "cellColor": "Color de la cel·la",
@@ -198,6 +214,46 @@
     "replacedCount_many": "{{count}} substituïdes",
     "replacedCount_other": "{{count}} substituïdes"
   },
+  "vim": {
+    "settings": {
+      "title": "Tecles de Vim a la vista Markdown",
+      "configTitle": "Configuració de Vim (vimrc)",
+      "tabIntro": "Edició modal pensada per al teclat: navega, selecciona, edita i executa ordres sense tocar el ratolí. Acabes d'arribar a Vim? Prem <kbd>i</kbd> per escriure i <kbd>Esc</kbd> per navegar.",
+      "toggleFrom": "Activa-ho des de:",
+      "doorNoteMenu": "... Menú de la nota",
+      "doorFooter": "Peu de Markdown",
+      "doorNinja": "Ninja ({{key}})",
+      "useExample": "Fes servir l'exemple",
+      "proTeaser": "El mode Vim i el vimrc personalitzat estan inclosos amb Pro.",
+      "help": "Desassignar una tecla integrada la desactiva.",
+      "browserKeys": "Els navegadors reserven <kbd>Ctrl+W</kbd>, <kbd>Ctrl+N</kbd> i <kbd>Ctrl+T</kbd>.",
+      "vimrc": "vimrc",
+      "line": "Línia {{line}}: {{message}}",
+      "more": "Tab escriu quatre espais (set noexpandtab per a tabuladors). :normal no pot llegir el porta-retalls. xmap és vmap: no hi ha mode de selecció. compatible, syntax i filetype no fan res.",
+      "refBasics": "Bàsics (comença aquí)",
+      "refPower": "Dreceres avançades",
+      "ref": {
+        "insert": "Escriu text (mode d'inserció)",
+        "normal": "Torna al mode Normal",
+        "move": "Mou el cursor",
+        "deleteUndo": "Suprimeix línia / Desfés / Refés",
+        "saveClose": "Desa la nota / Tanca la nota",
+        "textObjects": "Canvia paraula / suprimeix cometes",
+        "visual": "Selecció visual / línia / bloc",
+        "macros": "Grava i reprodueix una macro",
+        "searchReplace": "Cerca / Substitueix-ho tot",
+        "markdown": "Salta encapçalaments / Reajusta línies",
+        "formatted": "Canvia a la vista Amb format"
+      }
+    },
+    "door": {
+      "label": "Vim",
+      "on": "ACTIU",
+      "toggleOn": "Activa les tecles de Vim",
+      "toggleOff": "Desactiva les tecles de Vim",
+      "ninjaDetail": "Edició modal i vimrc a la vista Markdown"
+    }
+  },
   "outline": {
     "show": "Mostra l'esquema",
     "showTitle": "Esquema (Cmd/Ctrl+Maj+O)",
@@ -218,8 +274,8 @@
     "pasteWithFormatting": "Enganxa amb format",
     "searchWeb": "Cerca al web",
     "clearFormatting": "Esborra el format",
-    "sortAsc": "Ordena les línies de la A a la Z",
-    "sortDesc": "Ordena les línies de la Z a la A"
+    "sortAsc": "Ordena les línies (A-Z)",
+    "sortDesc": "Ordena les línies (Z-A)"
   },
   "topRow": {
     "add": "Afegeix una línia a dalt"
@@ -303,6 +359,9 @@
     "filter": "Filtra per etiqueta"
   },
   "codeBlock": {
+    "diagramAlt": "Diagrama Mermaid",
+    "diagramFailed": "No es pot previsualitzar el diagrama. Revisa la sintaxi o prova amb un diagrama més petit de flux, de seqüència o d'entitat-relació.",
+    "diagramUnavailable": "No s'ha pogut carregar la previsualització de Mermaid. Comprova la connexió i torna-ho a provar.",
     "copyFailed": "Ha fallat",
     "wrap": "Ajusta les línies llargues",
     "showAll_one": "Mostra {{count}} línia",
@@ -357,6 +416,7 @@
     "back": "Torna al text",
     "unused": "No s’usa al text",
     "remove": "Elimina la nota",
+    "pasteTooLarge": "Hi ha massa text de nota a peu de pàgina per enganxar. Copia una selecció més petita i torna-ho a provar.",
     "missing": "La nota no té text. Fes clic per afegir-lo.",
     "ariaRef": "Nota {{n}}",
     "ariaSection": "Notes a peu de pàgina"

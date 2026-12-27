@@ -1,7 +1,7 @@
+import type { SignInStamp } from './liveSignIn';
 /**
  * Full-app lock screen (timeout, wrap-only starts, Lock app). The PIN field
- * reads the wrap's own salt, never the cached hash: the wrap is what this
- * screen opens.
+ * follows the wrap when present and the cached hash otherwise.
  */
 
 import { useEffect, useRef, useState } from 'react';
@@ -9,6 +9,7 @@ import { IS_MAC_TITLEBAR, MAC_DRAG_PROPS } from './macTitlebar';
 import { Trans, useTranslation } from 'react-i18next';
 import { ArrowRight, Fingerprint, Key, LockKeyOpen, Pause, Play } from './icons';
 import { Button, ButtonRow, Callout, GateCard, IconButton, PhraseInput, StatusLine } from './ui';
+import { PHRASE_INPUT_IDLE_CLEAR_SECONDS } from './PhraseInput';
 import { TypewriterRotation } from './LoadingScreen';
 import { linesStartPaused } from './typewriter';
 import {
@@ -27,6 +28,7 @@ import {
 import type { PinInputHandle } from './PinInput';
 import { SecretInput, useKeepSecretFocused } from './PasscodeInput';
 import { secretReady, type SecretKind } from './secretKind';
+import { subscribeNativeWindowFocus } from './nativeWindowFocus';
 import { inNativeShell } from './appShell';
 import {
   recordPinFailure,
@@ -34,6 +36,8 @@ import {
   getPinLockoutState,
   hasDuressPin,
   hasPin,
+  PIN_CACHE_KEYS,
+  pinCredentialStamp,
   pinHashIsLegacy,
   pinIsPasscode,
   verifyPin,
@@ -51,7 +55,7 @@ type Props = {
    *  button that does nothing. `recover` asks the caller to clear the PIN
    *  once the unlock lands: this screen holds no settings, and the account
    *  check that has to precede that removal lives with the session. */
-  onUnlock: (phrase: string, recover?: boolean) => Promise<boolean>;
+  onUnlock: (phrase: string, recover?: boolean, startedAt?: SignInStamp) => Promise<boolean>;
   /**
    * The post-unlock sign-in, driven by App.tsx: 'busy' while signInWithPhrase
    * runs, 'error' when it failed on a transient (offline, rate limit). The
@@ -59,6 +63,7 @@ type Props = {
    */
   signInState?: 'idle' | 'busy' | 'error';
   onRetrySignIn?: () => void;
+  onCancelSignIn?: () => void;
   /**
    * A legacy-iteration PIN wrap was re-wrapped after a successful unlock.
    * This screen holds no settings, so the caller carries the new blob to the
@@ -77,7 +82,7 @@ type Props = {
    * the new phrase is only inside its new PIN wrap. Given the PIN that opened
    * the old wrap, answers the new phrase once the server confirms, or null.
    */
-  onPendingPhraseChange?: (pin: string) => Promise<string | null>;
+  onPendingPhraseChange?: (pin: string) => Promise<{ phrase: string; startedAt: SignInStamp } | null>;
   /**
    * Called silently when the device-local duress PIN or passcode is entered
    * on the lock screen. Signs out and removes local PrivacyNotes data with no
@@ -139,7 +144,7 @@ async function isNativeDesktopWindowForeground(): Promise<boolean> {
   }
 }
 
-export function LockScreen({ onUnlock, signInState = 'idle', onRetrySignIn, onWrapUpgraded, onPinVerified, onPendingPhraseChange, onDuress }: Props) {
+export function LockScreen({ onUnlock, signInState = 'idle', onRetrySignIn, onCancelSignIn, onWrapUpgraded, onPinVerified, onPendingPhraseChange, onDuress }: Props) {
   const { t } = useTranslation('security');
   const [view, setView] = useState<View>('main');
   const viewRef = useRef(view);
@@ -153,12 +158,19 @@ export function LockScreen({ onUnlock, signInState = 'idle', onRetrySignIn, onWr
   // the caller offers that door (a live session).
   const byHash = !pinWrapped && onPinVerified !== undefined && hasPin();
   const pinAvailable = pinWrapped || byHash;
-  const duressWithPin = duressActive && pinAvailable;
   const [kind, setKind] = useState<SecretKind>(kindNow);
   // Another tab can replace the wrap (a PIN changed to a passcode there), and
   // the field must follow the wrap this screen will open.
   useEffect(() => onWrappedBlobChange(() => setKind(kindNow())), []);
-  const willAutoBiometric = biometricAvailable && !browserPresenceGateBesidePin() && !duressWithPin;
+  useEffect(() => {
+    if (!byHash) return;
+    const refresh = (event: StorageEvent) => {
+      if (event.key === null || PIN_CACHE_KEYS.includes(event.key)) setKind(kindNow());
+    };
+    window.addEventListener('storage', refresh);
+    return () => window.removeEventListener('storage', refresh);
+  }, [byHash]);
+  const willAutoBiometric = biometricAvailable && !browserPresenceGateBesidePin() && !duressActive;
   const [biometricBusy, setBiometricBusy] = useState(() => willAutoBiometric && isAutoBiometricDomForeground());
   const [biometricError, setBiometricError] = useState<string | null>(null);
   const autoTriggered = useRef(false);
@@ -192,7 +204,8 @@ export function LockScreen({ onUnlock, signInState = 'idle', onRetrySignIn, onWr
     };
 
     const canAutoPrompt = () =>
-      !cancelled && !autoTriggered.current && viewRef.current === 'main' && biometricAvailableRef.current;
+      !cancelled && !autoTriggered.current && viewRef.current === 'main' && biometricAvailableRef.current
+      && !hasDuressPin() && !browserPresenceGateBesidePin();
 
     const trigger = () => {
       if (!canAutoPrompt()) return;
@@ -225,7 +238,10 @@ export function LockScreen({ onUnlock, signInState = 'idle', onRetrySignIn, onWr
         checking = false;
         const pending = queuedSource;
         queuedSource = null;
-        if (!canAutoPrompt()) return;
+        if (!canAutoPrompt()) {
+          if (!cancelled && !autoTriggered.current) setBiometricBusy(false);
+          return;
+        }
         if (foreground) {
           trigger();
           return;
@@ -293,8 +309,7 @@ export function LockScreen({ onUnlock, signInState = 'idle', onRetrySignIn, onWr
   }
 
   // The local unlock already succeeded; the account sign-in is in
-  // flight or failed. Replaces every view - there is nothing else to
-  // do here until the sign-in lands or the user retries.
+  // flight or failed. Returning from a retry asks for a new local unlock.
   if (signInState !== 'idle') {
     return (
       <LockShell scrollResetKey={`signin:${signInState}`}>
@@ -304,14 +319,10 @@ export function LockScreen({ onUnlock, signInState = 'idle', onRetrySignIn, onWr
               <StatusLine busy>{t('lockScreen.signingIn')}</StatusLine>
             </div>
           ) : (
-            <>
-              <Callout tone="danger" className="text-start">
-                {t('lockScreen.signInFailed')}
-              </Callout>
-              <Button action="retry" variant="primary" onClick={onRetrySignIn} className="w-full">
-                {t('lockScreen.retrySignIn')}
-              </Button>
-            </>
+            <SignInRetry retry={onRetrySignIn} cancel={() => {
+              openView('main');
+              onCancelSignIn?.();
+            }} />
           )}
         </div>
       </LockShell>
@@ -490,43 +501,6 @@ function LockShell({
 
 // ── PIN unlock sub-view ─────────────────────────────────────────
 
-/**
- * Subscribe to native desktop/mobile window activation in Tauri so clicking
- * the taskbar/Dock/tray icon or restoring from hidden always refocuses the PIN
- * field even when a webview skips a redundant DOM `focus` event.
- */
-function subscribeNativeWindowFocus(focus: () => void): (() => void) | undefined {
-  if (!inNativeShell()) return undefined;
-  let cancelled = false;
-  const cleanups: Array<() => void> = [];
-  const register = (promise: Promise<() => void>) => {
-    void promise
-      .then((unlisten) => {
-        if (cancelled) unlisten();
-        else cleanups.push(unlisten);
-      })
-      .catch(() => {});
-  };
-  register(
-    import('@tauri-apps/api/window').then(({ getCurrentWindow }) =>
-      getCurrentWindow().onFocusChanged(({ payload }) => {
-        if (payload) focus();
-      }),
-    ),
-  );
-  register(
-    import('@tauri-apps/api/event').then(({ listen }) =>
-      listen<boolean>('pn-tray', (e) => {
-        if (!e.payload) focus();
-      }),
-    ),
-  );
-  return () => {
-    cancelled = true;
-    for (const unlisten of cleanups.splice(0)) unlisten();
-  };
-}
-
 function PinUnlock({
   kind,
   active,
@@ -545,7 +519,7 @@ function PinUnlock({
   active: boolean;
   /** The fingerprint button above is the filled one; Unlock is outlined. */
   quiet: boolean;
-  onUnlock: (phrase: string) => Promise<boolean>;
+  onUnlock: Props['onUnlock'];
   /** Set when there is no wrap: the secret is checked against its hash. */
   onVerified?: () => void;
   /** Called once the user starts entering a PIN/passcode, canceling deferred auto-biometric. */
@@ -553,7 +527,7 @@ function PinUnlock({
   onExhausted: () => void;
   onForgotPin: () => void;
   onWrapUpgraded?: (blob: PinWrapBlob, replaced: ReplacedPinWrap) => void;
-  onPendingPhraseChange?: (pin: string) => Promise<string | null>;
+  onPendingPhraseChange?: Props['onPendingPhraseChange'];
   onDuress?: () => Promise<boolean | void>;
 }) {
   const { t } = useTranslation('security');
@@ -592,12 +566,11 @@ function PinUnlock({
   // Countdown timer while locked.
   useEffect(() => {
     if (!lockout.locked) return;
-    const id = setInterval(() => {
+    return everySecond(() => {
       const state = getPinLockoutState();
       setLockout(state);
       if (!state.locked) setError(null);
-    }, 1000);
-    return () => clearInterval(id);
+    });
   }, [lockout.locked]);
 
   async function submit(pin: string) {
@@ -615,6 +588,7 @@ function PinUnlock({
     setError(null);
 
     if (onVerified) {
+      const stamp = pinCredentialStamp();
       const checked = onDuress
         ? await verifyWithDuress(pin, () => verifyPin(pin))
         : { duress: false as const, main: await verifyPin(pin) };
@@ -623,6 +597,13 @@ function PinUnlock({
           clearPinFailures();
           return;
         }
+      } else if (pinCredentialStamp() !== stamp) {
+        if (alive.current) {
+          setBusy(false);
+          setValue('');
+          inputRef.current?.clear();
+        }
+        return;
       } else if (checked.main.valid) {
         if (!alive.current) return;
         clearPinFailures();
@@ -682,15 +663,16 @@ function PinUnlock({
     if (!alive.current) return;
     // A phrase change this device sent and did not finish: once the server
     // confirms it landed, the new phrase is the one to sign in with.
+    let startedAt: SignInStamp | undefined;
     if (onPendingPhraseChange && hasPendingPhraseChange()) {
       const changed = await onPendingPhraseChange(pin).catch(() => null);
-      if (changed) phrase = changed;
+      if (changed) ({ phrase, startedAt } = changed);
     }
     if (!alive.current) return;
     // The PIN was right for the blob, whatever the blob turns out to hold,
     // so the backoff it earned is spent either way.
     clearPinFailures();
-    if (!(await onUnlock(phrase))) {
+    if (!(await onUnlock(phrase, false, startedAt))) {
       setError(t('pinRecovery.wrongPhrase'));
       setValue('');
       inputRef.current?.clear();
@@ -850,5 +832,38 @@ function PhraseUnlock({
         </Button>
       </ButtonRow>
     </GateCard>
+  );
+}
+
+function everySecond(check: () => void) {
+  const id = setInterval(check, 1000);
+  return () => clearInterval(id);
+}
+
+function SignInRetry({ retry, cancel }: { retry?: () => void; cancel: () => void }) {
+  const { t } = useTranslation('security');
+  const [deadline] = useState(() => Date.now() + PHRASE_INPUT_IDLE_CLEAR_SECONDS * 1000);
+  const cancelRef = useRef(cancel);
+  cancelRef.current = cancel;
+  useEffect(() => {
+    const check = () => { if (Date.now() >= deadline) cancelRef.current(); };
+    const stop = everySecond(check);
+    check();
+    document.addEventListener('visibilitychange', check);
+    window.addEventListener('focus', check);
+    return () => {
+      stop();
+      document.removeEventListener('visibilitychange', check);
+      window.removeEventListener('focus', check);
+    };
+  }, [deadline]);
+  return (
+    <>
+      <Callout tone="danger" className="text-start">{t('lockScreen.signInFailed')}</Callout>
+      <Button action="retry" variant="primary" onClick={() => Date.now() >= deadline ? cancel() : retry?.()} className="w-full">
+        {t('lockScreen.retrySignIn')}
+      </Button>
+      <Button action="cancel" onClick={cancel} className="w-full" />
+    </>
   );
 }

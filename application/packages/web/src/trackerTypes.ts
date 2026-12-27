@@ -8,10 +8,10 @@
  */
 
 import { isHexColor, PALETTE, TEXT_COLORS } from './editorColors';
-import { mergeCardExtras, mergeIdentityExtras, mergeLoginExtras, mergeSshExtras, mergeWifiExtras, mergePersonaExtras } from './loginExtras';
-import { CLIP_SOURCE_KEY, SCHEDULE_KEYS, SOURCE_IDENTITY_KEY, type Repeat } from './schedule';
+import { mergeCardExtras, mergeCustomExtras, mergeIdentityExtras, mergeLoginExtras, mergeSshExtras, mergeWifiExtras, mergePersonaExtras } from './loginExtras';
+import { CLIP_SOURCE_KEY, IMPORT_SOURCE_KEY, SCHEDULE_KEYS, SOURCE_IDENTITY_KEY, type Repeat } from './schedule';
 import { LOCATION_KEY } from './noteLocation';
-import { NOTE_FONT_KEY } from './noteFont';
+import { HEADING_SIZES_KEY, NOTE_FONT_KEY, type HeadingSizes } from './noteFont';
 import { TEMPLATE_KEY } from './templates/templateMeta';
 import { isRecord } from './isRecord';
 import {
@@ -200,12 +200,11 @@ export interface MedicationTemplate {
 
 const str = (v: unknown): v is string => typeof v === 'string';
 const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
-const obj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const listOf = <T>(v: unknown, read: (x: Record<string, unknown>) => T | null): T[] =>
-  Array.isArray(v) ? v.filter(obj).map(read).filter((x): x is T => x !== null) : [];
+  Array.isArray(v) ? v.filter(isRecord).map(read).filter((x): x is T => x !== null) : [];
 
 function readRepeat(v: unknown): Repeat | undefined {
-  if (!obj(v) || !['day', 'week', 'month', 'year'].includes(v.every as string) || !num(v.interval) || v.interval < 1) return undefined;
+  if (!isRecord(v) || !['day', 'week', 'month', 'year'].includes(v.every as string) || !num(v.interval) || v.interval < 1) return undefined;
   return {
     every: v.every as Repeat['every'],
     interval: Math.floor(v.interval),
@@ -840,6 +839,7 @@ export function bloodPressureText(bp: BloodPressure): string {
 
 /** Stored inside the encrypted note payload alongside title/body/tags. */
 export interface JournalTrackerData {
+  headingSizes?: HeadingSizes;
   mood?: number; // 1-10
   emotions?: string[]; // keys from EMOTION_TAGS
   sleep?: {
@@ -895,17 +895,17 @@ export interface JournalTrackerData {
   healthSync?: HealthSyncProvenance;
 }
 
-/** Bookkeeping keys the app stamps on a journal entry. They say when the
- *  entry is for or what Health Sync last populated, not anything the person
- *  logged: a `trackers` object holding only these is an untracked day, a
- *  change to them is not an edit of the note, and CheckInCard "Start over"
- *  keeps them intact. */
-export const BOOKKEEPING_KEYS: ReadonlySet<string> = new Set(['journalDate', 'backfilled', 'healthSync', NOTE_FONT_KEY]);
+/** Bookkeeping alone counts as neither a tracked day nor a note edit. */
+export const BOOKKEEPING_KEYS: ReadonlySet<string> = new Set(['journalDate', 'backfilled', 'healthSync', NOTE_FONT_KEY, HEADING_SIZES_KEY, IMPORT_SOURCE_KEY, 'taskSpace', 'taskState']);
 
 /** Keys on a journal entry that say when it is or where it came from, never
  *  what the person logged: the bookkeeping, the schedule, an import's source
  *  identity, a clipped page's address and the place set on the note. */
 const NOT_LOGGED: ReadonlySet<string> = new Set([...BOOKKEEPING_KEYS, ...SCHEDULE_KEYS, SOURCE_IDENTITY_KEY, CLIP_SOURCE_KEY, LOCATION_KEY, TEMPLATE_KEY]);
+
+export function isCheckInKey(key: string): boolean {
+  return key !== 'weekReflection' && !NOT_LOGGED.has(key);
+}
 
 /** Whether one tracker value holds anything: an empty list or an empty
  *  string is a cleared pill, not a value. A zero and a false are values. */
@@ -923,7 +923,7 @@ export function isLoggedValue(v: unknown): boolean {
 export function hasLoggedTrackers(trackers: Record<string, unknown> | undefined, withReflection = true): boolean {
   if (!trackers) return false;
   return Object.entries(trackers).some(([key, v]) =>
-    !NOT_LOGGED.has(key) && (withReflection || key !== 'weekReflection') && isLoggedValue(v));
+    (isCheckInKey(key) || (withReflection && key === 'weekReflection')) && isLoggedValue(v));
 }
 
 /** Whether a journal entry holds at least one intentional / manually logged
@@ -1015,10 +1015,9 @@ export function normalizeJournalTrackers(trackers: Record<string, unknown>): Rec
   if (custom !== undefined) {
     if (!Array.isArray(custom)) put('customTrackers', undefined);
     else {
-      const finite = (v: unknown) => typeof v === 'number' && Number.isFinite(v);
       const extraOk: Record<string, (v: unknown) => boolean> = {
-        value2: finite,
-        reset: (v) => finite(v) && (v as number) >= 0,
+        value2: num,
+        reset: (v) => num(v) && v >= 0,
         ts: (v) => typeof v === 'string',
       };
       const clean = (c: unknown) => {
@@ -1070,12 +1069,11 @@ export function normalizeJournalTrackers(trackers: Record<string, unknown>): Rec
   }
   const bp = trackers.bloodPressure;
   if (bp !== undefined) {
-    const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
     if (!isRecord(bp)) put('bloodPressure', undefined);
-    else if ((bp.systolic !== undefined && !finite(bp.systolic)) || (bp.diastolic !== undefined && !finite(bp.diastolic))) {
+    else if ((bp.systolic !== undefined && !num(bp.systolic)) || (bp.diastolic !== undefined && !num(bp.diastolic))) {
       const kept: BloodPressure = {};
-      if (finite(bp.systolic)) kept.systolic = bp.systolic;
-      if (finite(bp.diastolic)) kept.diastolic = bp.diastolic;
+      if (num(bp.systolic)) kept.systolic = bp.systolic;
+      if (num(bp.diastolic)) kept.diastolic = bp.diastolic;
       put('bloodPressure', Object.keys(kept).length > 0 ? kept : undefined);
     }
   }
@@ -1134,31 +1132,6 @@ function unionById(
   return [...map.values()];
 }
 
-/**
- * Merge two devices' views of one journal entry's tracker payload.
- *
- * Sync sees a pill tap as a metadata-only change: the body and title are
- * untouched, so the whole `trackers` object used to be handed to the
- * local side wholesale. Two devices logging two different medications on
- * the same day therefore destroyed one of the logs silently - no conflict
- * modal, no error, a green tick on both. That is the medication-loss
- * report, and this function is the fix.
- *
- * Rules, in order of how much they protect:
- * - A key only one side set survives from that side. Nothing is dropped
- *   because the other device had not heard of it yet.
- * - `medications` and `customTrackers` union by their own id. Two
- *   different entries both survive; the same entry resolves local-wins.
- * - `emotions` unions as a set. A tag re-appearing is one tap to undo; a
- *   tag vanishing is invisible.
- * - `habits` merges per question: an answer only one side gave survives,
- *   the same question resolves local-wins.
- * - `login` (a login's custom fields and extra websites) merges the same
- *   way, in mergeLoginExtras.
- * - Every other key resolves local-wins, unchanged from before: without a
- *   common base there is no way to tell which side moved a scalar, and
- *   local is the more recent intent on this device.
- */
 /** Whether `mergeTrackers` merges this key's two values (a union by id, a set,
  *  or a per-field merge) rather than keeping one side's value whole. */
 export function isMergedTrackerKey(key: string): boolean {
@@ -1171,19 +1144,29 @@ export function isMergedTrackerKey(key: string): boolean {
     key === 'identity' ||
     key === 'wifi' ||
     key === 'persona' ||
+    key === 'custom' ||
     key === 'habits'
   );
 }
 
+export function ownTracker(map: Record<string, unknown> | undefined, key: string): unknown {
+  const value = map && Object.hasOwn(map, key) ? map[key] : undefined;
+  return typeof value === 'function' ? undefined : value;
+}
+
+/** A tracker edit can leave the title and body unchanged. Merge readings
+ *  individually so two devices can log different doses on the same day. */
 export function mergeTrackers(
   local: Record<string, unknown> | undefined,
   remote: Record<string, unknown> | undefined
 ): Record<string, unknown> | undefined {
-  if (!local) return remote;
-  if (!remote) return local;
+  const copy = (map: Record<string, unknown>) => Object.fromEntries(Object.entries(map).filter(([, v]) => typeof v !== 'function'));
+  if (!local || !remote) return local ? copy(local) : remote && copy(remote);
+  local = copy(local);
+  remote = copy(remote);
   const merged: Record<string, unknown> = { ...remote, ...local };
   for (const [key, idField] of Object.entries(KEYED_TRACKER_ARRAYS)) {
-    const union = unionById(local[key], remote[key], idField);
+    const union = unionById(ownTracker(local, key), ownTracker(remote, key), idField);
     if (union !== undefined) merged[key] = union;
   }
   if (Array.isArray(local.emotions) || Array.isArray(remote.emotions)) {
@@ -1203,15 +1186,14 @@ export function mergeTrackers(
   if (local.identity !== undefined && remote.identity !== undefined) {
     merged.identity = mergeIdentityExtras(local.identity, remote.identity);
   }
-  if (local.wifi !== undefined && remote.wifi !== undefined) {
-    merged.wifi = mergeWifiExtras(local.wifi, remote.wifi);
-  }
+  if (local.wifi !== undefined && remote.wifi !== undefined) merged.wifi = mergeWifiExtras(local.wifi, remote.wifi);
   if (local.persona !== undefined && remote.persona !== undefined) {
     merged.persona = mergePersonaExtras(local.persona, remote.persona);
   }
-  if (isRecord(local.habits) && isRecord(remote.habits)) {
-    merged.habits = { ...remote.habits, ...local.habits };
+  if (local.custom !== undefined && remote.custom !== undefined) {
+    merged.custom = mergeCustomExtras(local.custom, remote.custom);
   }
+  if (isRecord(local.habits) && isRecord(remote.habits)) merged.habits = { ...remote.habits, ...local.habits };
   // Merge sleep per sub-field (hours and quality independently, local wins per sub-field).
   if (isRecord(local.sleep) && isRecord(remote.sleep)) {
     const sleepMerged: Record<string, unknown> = { ...remote.sleep, ...local.sleep };
@@ -1224,25 +1206,21 @@ export function mergeTrackers(
   const lhs = isRecord(local.healthSync) ? (local.healthSync as Record<string, unknown>) : undefined;
   const rhs = isRecord(remote.healthSync) ? (remote.healthSync as Record<string, unknown>) : undefined;
   if (lhs || rhs) {
-    const hsOut: Record<string, unknown> = {};
+    const hsOut: Record<string, unknown> = Object.create(null);
     // Preserve unknown future metric keys (remote first, then local).
     for (const src of [rhs, lhs]) {
       if (!src) continue;
       for (const [k, v] of Object.entries(src)) {
-        if (!HEALTH_METRIC_SET.has(k) && v !== undefined) hsOut[k] = v;
+        if (!HEALTH_METRIC_SET.has(k) && v !== undefined && typeof v !== 'function') hsOut[k] = v;
       }
     }
     for (const metric of HEALTH_METRIC_IDS) {
-      const lHasVal = metric === 'sleep'
-        ? isRecord(local.sleep) && local.sleep.hours !== undefined
-        : local[metric] !== undefined;
-      const rHasVal = metric === 'sleep'
-        ? isRecord(remote.sleep) && remote.sleep.hours !== undefined
-        : remote[metric] !== undefined;
-      let chosen: unknown;
-      if (lHasVal) chosen = lhs?.[metric];
-      else if (rHasVal) chosen = rhs?.[metric];
-      else chosen = lhs?.[metric] ?? rhs?.[metric];
+      const has = (side: Record<string, unknown>) => {
+        const value = ownTracker(side, metric);
+        return metric === 'sleep' ? isRecord(value) && ownTracker(value, 'hours') !== undefined : value !== undefined;
+      };
+      const l = ownTracker(lhs, metric), r = ownTracker(rhs, metric);
+      const chosen = has(local) ? l : has(remote) ? r : l ?? r;
       if (chosen !== undefined) hsOut[metric] = chosen;
     }
     if (Object.keys(hsOut).length > 0) merged.healthSync = hsOut;
@@ -1274,13 +1252,7 @@ export function trackersEqual(
 // Mood anchors (for the 1-10 scale UI)
 // ------------------------------------------------------------------
 
-export const MOOD_ANCHORS: Record<number, string> = {
-  1: 'awful',
-  3: 'rough',
-  5: 'okay',
-  7: 'good',
-  10: 'amazing',
-};
+export const MOOD_ANCHORS: Record<number, string> = { 1: 'awful', 3: 'rough', 5: 'okay', 7: 'good', 10: 'amazing' };
 
 // ------------------------------------------------------------------
 // Tracker settings - which trackers are enabled

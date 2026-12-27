@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NinjaIcon } from './NinjaIcon';
-import { morph, pathOf } from './ninjaMorph';
-import { NINJA_PICK_MOD, isNinjaKey, type NinjaFrame, type NinjaInput, type NinjaKey, type NinjaNote, type NinjaNoteResult, type NinjaPointer, isNinjaDragHandle } from './ninjaHost';
+import { morph, ninjaDialog, pathOf } from './ninjaMorph';
+import { NINJA_PICK_MOD, isNinjaKey, pastedNinjaList, type NinjaFrame, type NinjaInput, type NinjaKey, type NinjaNote, type NinjaNoteResult, type NinjaPointer, isNinjaDragHandle } from './ninjaHost';
 import { QuickNoteView, type QuickNoteDraft } from './QuickNoteView';
 import type { QuickNoteAnswer } from './quickNoteQueue';
 import { APP_KEYS, matchesKey } from './shortcutMatch';
@@ -16,8 +16,8 @@ import { Button } from './ui';
  */
 
 async function send(event: string, payload?: unknown): Promise<void> {
-  const { emitTo } = await import('@tauri-apps/api/event');
-  await emitTo('main', event, payload);
+  const { invoke } = await import('@tauri-apps/api/core');
+  await invoke('ninja_message', { event, payload: payload ?? null }).catch(() => {});
 }
 
 async function dismiss(reveal: boolean): Promise<void> {
@@ -83,6 +83,15 @@ export default function NinjaWindow() {
       seq += 1;
       void send('pn-ninja-input', { value: input.value, ...caret(), seq } satisfies NinjaInput);
     });
+    input.addEventListener('paste', (e) => {
+      if (input.readOnly) return;
+      const insert = pastedNinjaList(e.clipboardData?.getData('text/plain') ?? '');
+      if (!insert) return;
+      e.preventDefault();
+      const { start, end } = caret();
+      input.setRangeText(insert, start, end, 'end');
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
     input.addEventListener('keydown', (e) => {
       if (isImeComposing(e)) return;
       if (matchesKey(e, APP_KEYS.quickSwitcher, true)) {
@@ -126,10 +135,8 @@ export default function NinjaWindow() {
       }
       setLocked(false);
       setQueue(false);
-      const template = document.createElement('template');
-      template.innerHTML = frame.html;
-      const next = template.content.firstElementChild;
-      if (!next) return;
+      const next = ninjaDialog(frame.html);
+      if (!next) { root.replaceChildren(); return; }
       const current = root.firstElementChild;
       if (!current || current.tagName !== next.tagName) {
         root.replaceChildren(next);
@@ -137,7 +144,7 @@ export default function NinjaWindow() {
         // first frame shows a bare input with the system focus ring.
         const mirrored = next.querySelector('input');
         if (mirrored) {
-          for (const { name, value } of Array.from(mirrored.attributes)) if (name !== 'value') input.setAttribute(name, value);
+          morph(input, mirrored, el => el === input);
           mirrored.replaceWith(input);
         }
         input.focus();

@@ -130,14 +130,11 @@ export function WeekRecap({ model, notes, reflection, onReflectionChange, bare =
 
       {changes.length > 0 && (
         <div className="flex flex-wrap gap-1.5">
-          {changes.map(({ d, delta }) => {
-            const tone = changeTone(d, delta);
-            return (
-              <StatPill key={d.id} tone={tone === 'neutral' ? 'neutral' : tone}>
-                {trackerName(d, t)} {signedValue(d, delta, t)}
-              </StatPill>
-            );
-          })}
+          {changes.map(({ d, delta }) => (
+            <StatPill key={d.id} tone={changeTone(d, delta)}>
+              {trackerName(d, t)} {signedValue(d, delta, t)}
+            </StatPill>
+          ))}
         </div>
       )}
 

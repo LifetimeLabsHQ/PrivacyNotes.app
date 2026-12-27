@@ -9,9 +9,10 @@
  */
 import { browser } from 'wxt/browser';
 import { base64ToBytes, bytesToBase64, decryptBytesAad, encryptBytesAad } from '@notes/shared';
-import { deriveProofWrapKey } from '@notes/shared/extension';
+import { deriveProofWrapKey, hashHex } from '@notes/shared/extension';
 import { prfOutput, prfResultsOf } from '@web/webauthn';
-import { readConnection } from './connection';
+import { SESSION_KEY, withAccountStore } from './accountStore';
+import { readConnection, type Connection } from './connection';
 import { readPopupView, writePopupView } from './draft';
 import { unlock, type UnlockResult } from './logins';
 
@@ -32,8 +33,7 @@ const AUTO_SKIP_KEY = 'biometricAutoSkip';
  *  their own extension origin. */
 const FIREFOX_RP_ID = 'addon.privacynotes.app';
 const FIREFOX_ORIGIN = `https://${FIREFOX_RP_ID}/*`;
-/** RP IDs of earlier Firefox enrollments: the apex, from v0.923.0 until the
- *  move above. Such an enrollment is dropped, never asked. */
+/** Drop these Firefox enrollments without prompting because the apex covers every subdomain. */
 const RETIRED_RP_IDS = new Set(['privacynotes.app']);
 
 interface Enrollment {
@@ -119,17 +119,51 @@ export async function forgetBiometric(): Promise<void> {
   await browser.storage.local.remove(KEY);
 }
 
-// The proof waits for the enrollment page this long, and a lock clears it.
 const STASH_MS = 2 * 60 * 1000;
+export const ENROLL_ALARM = 'expire-enrollment';
 
-/** Keep the proof for the enrollment page, in session storage only. */
-async function stashProofForEnrollment(proof: Uint8Array): Promise<void> {
-  await browser.storage.session.set({ [PROOF_KEY]: { proof: bytesToBase64(proof), at: Date.now() } });
+interface Setup {
+  unlockId: string;
+  tokenId: string;
+  salt: string;
 }
 
-/** Clear any stashed enrollment proof (after enrollment succeeds or window closes). */
-export async function clearEnrollmentProof(): Promise<void> {
-  await browser.storage.session.remove(PROOF_KEY).catch(() => undefined);
+interface Handoff extends Setup {
+  proof: string;
+  at: number;
+  id: string;
+}
+
+async function handoff(): Promise<Handoff | undefined> {
+  return (await browser.storage.session.get(PROOF_KEY))[PROOF_KEY] as Handoff | undefined;
+}
+
+async function currentSetup(): Promise<Setup | null> {
+  const connection = await readConnection();
+  const open = (await browser.storage.session.get(SESSION_KEY))[SESSION_KEY] as { ticket?: string } | undefined;
+  if (!connection?.logins || !connection.salt || !open?.ticket) return null;
+  return { unlockId: hashHex(new TextEncoder().encode(open.ticket)), tokenId: connection.tokenId, salt: connection.salt };
+}
+
+async function stillOpen(setup: Setup, id?: string): Promise<boolean> {
+  const active = await currentSetup();
+  if (!active || active.unlockId !== setup.unlockId || active.tokenId !== setup.tokenId || active.salt !== setup.salt) return false;
+  if (!id) return true;
+  const held = await handoff();
+  return held?.id === id && Date.now() - held.at < STASH_MS;
+}
+
+export function expireEnrollment(): Promise<void> {
+  return withAccountStore(async () => {
+    const held = await handoff();
+    if (held && Date.now() - held.at >= STASH_MS) await browser.storage.session.remove(PROOF_KEY);
+  });
+}
+
+export function clearEnrollmentProof(id: string): Promise<void> {
+  return withAccountStore(async () => {
+    if ((await handoff())?.id === id) await browser.storage.session.remove(PROOF_KEY);
+  });
 }
 
 /** Skip the next Firefox auto-prompt once so canceling the biometric window never traps the user. */
@@ -156,26 +190,20 @@ export async function consumeBiometricAutoSkip(): Promise<boolean> {
 /** Run on the dedicated biometric popup window: make the passkey, wrap the stashed proof.
  *  Keeps the stashed proof across retries inside `STASH_MS` until enrollment succeeds
  *  or the window closes. */
-export async function enroll(): Promise<boolean> {
-  const held = (await browser.storage.session.get(PROOF_KEY))[PROOF_KEY] as { proof: string; at: number } | undefined;
-  if (!held || Date.now() - held.at >= STASH_MS) {
-    await clearEnrollmentProof();
-    return false;
+export async function enroll(id?: string, onSaved?: () => void): Promise<boolean> {
+  const held = await handoff();
+  if (!held?.id || (id && held.id !== id) || !(await stillOpen(held, held.id))) return false;
+  const proof = base64ToBytes(held.proof);
+  try {
+    return await enrollWith(proof, held, held.id, onSaved);
+  } finally {
+    proof.fill(0);
   }
-  const ok = await enrollWith(base64ToBytes(held.proof));
-  if (ok) {
-    await clearEnrollmentProof();
-    if ((await readPopupView())?.kind === 'biometric') await writePopupView({ kind: 'settings' });
-  }
-  return ok;
 }
 
-/** Make the passkey and wrap the proof under its PRF output. */
-async function enrollWith(proof: Uint8Array): Promise<boolean> {
-  const connection = await readConnection();
-  if (!connection?.logins) return false;
+async function enrollWith(proof: Uint8Array, setup: Setup, id?: string, onSaved?: () => void): Promise<boolean> {
   const rpId = import.meta.env.FIREFOX ? FIREFOX_RP_ID : undefined;
-  if (rpId && !(await ensureFirefoxRpPermission())) return false;
+  if (rpId && (!(await ensureFirefoxRpPermission()) || !(await stillOpen(setup, id)))) return false;
   const prfSalt = crypto.getRandomValues(new Uint8Array(32));
   try {
     const publicKey: PublicKeyCredentialCreationOptions = {
@@ -188,7 +216,7 @@ async function enrollWith(proof: Uint8Array): Promise<boolean> {
     };
     (publicKey as PublicKeyCredentialCreationOptions & { hints?: string[] }).hints = ['client-device'];
     const created = (await navigator.credentials.create({ publicKey })) as PublicKeyCredential | null;
-    if (!created) return false;
+    if (!created || !(await stillOpen(setup, id))) return false;
     const createPrf = prfResultsOf(created);
     let prf = prfOutput(createPrf?.results?.first);
     // Some authenticators enable PRF at creation and evaluate it only on an assertion.
@@ -202,10 +230,11 @@ async function enrollWith(proof: Uint8Array): Promise<boolean> {
       };
       (getPublicKey as PublicKeyCredentialRequestOptions & { hints?: string[] }).hints = ['client-device'];
       const got = (await navigator.credentials.get({ publicKey: getPublicKey })) as PublicKeyCredential | null;
-      prf = got ? prfOutput(prfResultsOf(got)?.results?.first) : null;
+      if (!got || !(await stillOpen(setup, id))) return false;
+      prf = prfOutput(prfResultsOf(got)?.results?.first);
     }
     if (!prf) return false;
-    const { ciphertext, nonce } = encryptBytesAad(proof, deriveProofWrapKey(prf), aad(connection.tokenId));
+    const { ciphertext, nonce } = encryptBytesAad(proof, deriveProofWrapKey(prf), aad(setup.tokenId));
     const wrapped = new Uint8Array(nonce.length + ciphertext.length);
     wrapped.set(nonce);
     wrapped.set(ciphertext, nonce.length);
@@ -215,8 +244,17 @@ async function enrollWith(proof: Uint8Array): Promise<boolean> {
       wrapped: bytesToBase64(wrapped),
       ...(rpId ? { rpId } : {}),
     };
-    await browser.storage.local.set({ [KEY]: enrollment });
-    return true;
+    // Lock, disconnect and PIN changes take this same lock. Never hold it
+    // through the system sheet. See extensionBiometricFirefox.test.ts.
+    return await withAccountStore(async () => {
+      if (!(await stillOpen(setup, id))) return false;
+      await browser.storage.local.set({ [KEY]: enrollment });
+      if (id) {
+        onSaved?.();
+        await browser.storage.session.remove(PROOF_KEY);
+      }
+      return true;
+    });
   } catch {
     return false;
   }
@@ -255,10 +293,10 @@ export async function unlockWithBiometricHere(): Promise<UnlockResult> {
 /** Open the biometric ceremony in a small floating popup window anchored near
  *  the toolbar button instead of a browser tab (Firefox closes toolbar popups
  *  when an OS biometric sheet takes focus, Bug 2026687). */
-async function openBiometricWindow(mode: 'enroll' | 'unlock'): Promise<void> {
+async function openBiometricWindow(mode: 'enroll' | 'unlock', id?: string): Promise<void> {
   const width = 380;
   const height = 240;
-  const url = browser.runtime.getURL(`/biometric.html#${mode}` as '/');
+  const url = browser.runtime.getURL(`/biometric.html${id ? '?setup=' + id : ''}#${mode}` as '/');
   const win = await browser.windows.getLastFocused().catch(() => null);
   const left = win?.left != null && win.width != null ? Math.round(win.left + win.width - width - 16) : undefined;
   const top = win?.top != null ? Math.round(win.top + 72) : undefined;
@@ -287,9 +325,29 @@ export async function unlockWithBiometric(): Promise<UnlockResult> {
 /** From the popup, after the PIN was set at Connect or Settings: true once the
  *  passkey holds the proof. Firefox stashes the proof and opens the compact
  *  biometric popup window, which answers there and closes itself. */
-export async function startEnrollment(proof: Uint8Array): Promise<boolean> {
-  if (!import.meta.env.FIREFOX) return enrollWith(proof);
-  await stashProofForEnrollment(proof);
-  await openBiometricWindow('enroll');
+export async function startEnrollment(proof: Uint8Array, connection: Connection): Promise<boolean> {
+  let id: string | undefined;
+  try {
+    const setup = await withAccountStore(async () => {
+      const active = await currentSetup();
+      if (!active || active.tokenId !== connection.tokenId || active.salt !== connection.salt) return null;
+      if (import.meta.env.FIREFOX) {
+        id = crypto.randomUUID();
+        const at = Date.now();
+        await browser.alarms.create(ENROLL_ALARM, { when: at + STASH_MS });
+        await browser.storage.session.set({ [PROOF_KEY]: { ...active, id, at, proof: bytesToBase64(proof) } satisfies Handoff });
+        if ((await readPopupView())?.kind === 'biometric') await writePopupView({ kind: 'settings' });
+      }
+      return active;
+    });
+    if (!setup) return false;
+    if (!import.meta.env.FIREFOX) return await enrollWith(proof, setup);
+    proof.fill(0);
+    await openBiometricWindow('enroll', id);
+  } catch {
+    if (id) await clearEnrollmentProof(id).catch(() => undefined);
+  } finally {
+    proof.fill(0);
+  }
   return false;
 }

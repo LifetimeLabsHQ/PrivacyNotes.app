@@ -1,5 +1,6 @@
 // Keyboard of the Vault view: hold-to-peek and the single-key shortcuts share one editable-target test.
-import { useEffect, useRef, useState } from 'react';
+import { StructuredPaneActive } from '../useSaveHotkey';
+import { useContext, useEffect, useRef, useState } from 'react';
 import { APP_KEYS, KEY_OS, matchesKey } from '../shortcutMatch';
 import { singleKeysOn } from '../singleKeys';
 import { hasOpenOverlay } from '../useEscapeToClose';
@@ -14,7 +15,8 @@ function isEditableTarget(target: EventTarget | null): boolean {
 
 /** Holding Option (macOS) or Ctrl shows masked secrets; release, blur, a tab
  *  switch or any other key hides them again, so a shortcut such as Ctrl+C ends the peek. */
-export function useHoldPeek(enabled: boolean): boolean {
+export function useHoldPeek(active: boolean): boolean {
+  const enabled = useContext(StructuredPaneActive) && active;
   const [peeking, setPeeking] = useState(false);
 
   useEffect(() => {
@@ -51,13 +53,13 @@ export function useHoldPeek(enabled: boolean): boolean {
     };
   }, [enabled]);
 
-  return peeking;
+  return enabled && peeking;
 }
 
 /** Key cap label for the hold-to-peek modifier on this OS. */
 export const PEEK_KEY_CAP = KEY_OS === 'mac' ? '⌥' : 'Ctrl';
 
-export function useVaultViewShortcuts(enabled: boolean, actions: {
+export function useVaultViewShortcuts(active: boolean, actions: {
   copyUser?: () => void;
   copySecret?: () => void;
   copyCode?: () => void;
@@ -67,6 +69,7 @@ export function useVaultViewShortcuts(enabled: boolean, actions: {
   largeView?: () => void;
   edit?: () => void;
 }) {
+  const enabled = useContext(StructuredPaneActive) && active;
   const ref = useRef(actions);
   ref.current = actions;
 

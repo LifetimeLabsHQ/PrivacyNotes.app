@@ -6,7 +6,6 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.text.InputType
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -20,7 +19,6 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
 import androidx.annotation.RequiresApi
-import androidx.appcompat.app.AppCompatActivity
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
@@ -51,6 +49,8 @@ object CxpExportGuard {
         CredentialTypes.CREDENTIAL_TYPE_TOTP,
     )
 
+    fun isPlaySigner(cert: String?): Boolean = sameSecret(cert?.lowercase(), GMS_CERT_SHA256)
+
     /** Constant-time comparison, so the entry id never leaks through timing. */
     fun sameSecret(a: String?, b: String?): Boolean {
         if (a.isNullOrEmpty() || b.isNullOrEmpty()) return false
@@ -72,9 +72,9 @@ object CxpExportGuard {
     ): Boolean {
         if (importerPackage.isNullOrBlank() || importerPackage == ownPackage) return false
         if (!sameSecret(importerClaimedCertSha256?.lowercase(), importerLiveCertSha256?.lowercase())) return false
-        val viaPlayServices = callingPackage == CredentialExportRegistry.GMS_PACKAGE &&
-            sameSecret(callingCertSha256?.lowercase(), GMS_CERT_SHA256)
-        return viaPlayServices || callingPackage == importerPackage
+        val gms = CredentialExportRegistry.GMS_PACKAGE
+        if (importerPackage == gms && !isPlaySigner(importerLiveCertSha256)) return false
+        return if (callingPackage == gms) isPlaySigner(callingCertSha256) else callingPackage == importerPackage
     }
 
     /** A `content://` URI without user info, whose provider belongs to the
@@ -152,7 +152,7 @@ class CxpExportOutcome {
  * goes to the importing app's URI. Zero network calls.
  */
 @RequiresApi(Build.VERSION_CODES.O)
-class CredentialExportActivity : AppCompatActivity() {
+class CredentialExportActivity : AutofillActivity() {
     private val worker = Executors.newSingleThreadExecutor()
     private val outcome = CxpExportOutcome()
     private lateinit var store: FillStore
@@ -164,14 +164,13 @@ class CredentialExportActivity : AppCompatActivity() {
     private var importerPackage: String = ""
     private var busy = false
     /** A biometric prompt is open or opening: a second tap before it shows opens no second one. */
-    private var prompting = false
+    private var biometricInFlight = false
     private var pinInput: EditText? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        // Before any view attaches: no screenshots, no recents thumbnail.
-        window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
+        // Before any view attaches on release builds: no screenshots, no recents thumbnail.
+        applyAutofillFlagSecure(this)
         super.onCreate(savedInstanceState)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) window.setHideOverlayWindows(true)
         // Until the export succeeds, every way out (back, a kill) answers "cancelled".
         setResult(Activity.RESULT_CANCELED)
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
@@ -187,9 +186,22 @@ class CredentialExportActivity : AppCompatActivity() {
         renderPrompt(account, remainingTries = null)
     }
 
+    override fun onStop() {
+        super.onStop()
+        if (shouldTearDownOnStop(isChangingConfigurations, hasUnlockedState = busy, hasActiveKey = false, biometricInFlight = biometricInFlight)) {
+            pinInput?.text?.clear()
+            pinInput = null
+            if (::cardContainer.isInitialized) cardContainer.removeAllViews()
+            if (!isFinishing) finishCancelled()
+        }
+    }
+
     override fun onDestroy() {
         // A send still unlocking on [worker] must not write once the screen is gone.
         outcome.cancel()
+        pinInput?.text?.clear()
+        pinInput = null
+        if (::cardContainer.isInitialized) cardContainer.removeAllViews()
         super.onDestroy()
         worker.shutdownNow()
     }
@@ -327,7 +339,7 @@ class CredentialExportActivity : AppCompatActivity() {
         if (hasBio) {
             cardContainer.addView(
                 AutofillUiChrome.buildPrimaryButton(this, getString(R.string.pn_af_cxp_export_action)) {
-                    if (!busy && !prompting) launchBiometricPrompt(account, isPasscode, hasSecret)
+                    if (!busy && !biometricInFlight) launchBiometricPrompt(account, isPasscode, hasSecret)
                 },
             )
         }
@@ -338,12 +350,7 @@ class CredentialExportActivity : AppCompatActivity() {
         val promptLabel = getString(if (isPasscode) R.string.pn_af_enter_passcode else R.string.pn_af_enter_pin)
         cardContainer.addView(text(promptLabel, 13f, R.color.pn_af_text_muted, 16, 8, center = !isPasscode))
         val input: EditText = if (isPasscode) {
-            AutofillUiChrome.buildTextInput(
-                this,
-                initial = "",
-                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD,
-                hintText = promptLabel,
-            ).also { cardContainer.addView(it) }
+            AutofillUiChrome.buildPasscode(this, promptLabel, export = true).also { cardContainer.addView(it) }
         } else {
             val boxes = AutofillUiChrome.buildPinBoxes(this, promptLabel, isBusy = { busy }) { pin -> submitSecret(account, pin, isPasscode = false) }
             cardContainer.addView(boxes.container)
@@ -362,7 +369,6 @@ class CredentialExportActivity : AppCompatActivity() {
         if (isPasscode) {
             val label = getString(if (hasBio) R.string.pn_af_unlock_title else R.string.pn_af_cxp_export_action)
             cardContainer.addView(AutofillUiChrome.buildPrimaryButton(this, label, topMarginDp = 12) { submitSecret(account, input.text.toString(), isPasscode = true) })
-            input.imeOptions = EditorInfo.IME_ACTION_GO
             input.setOnEditorActionListener { _, actionId, _ ->
                 val go = actionId == EditorInfo.IME_ACTION_GO || actionId == EditorInfo.IME_ACTION_DONE
                 if (go) submitSecret(account, input.text.toString(), isPasscode = true)
@@ -394,11 +400,11 @@ class CredentialExportActivity : AppCompatActivity() {
 
     /** A fresh prompt every time: the Keystore key opens only for this one decrypt. */
     private fun launchBiometricPrompt(account: String, isPasscode: Boolean, hasSecret: Boolean) {
-        if (prompting) return
-        prompting = true
+        if (biometricInFlight) return
+        biometricInFlight = true
         val opened = store.openBioDecryptCipher()
         if (opened == null) {
-            prompting = false
+            biometricInFlight = false
             renderPrompt(account, remainingTries = null)
             return
         }
@@ -408,7 +414,7 @@ class CredentialExportActivity : AppCompatActivity() {
             ContextCompat.getMainExecutor(this),
             object : BiometricPrompt.AuthenticationCallback() {
                 override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
-                    prompting = false
+                    biometricInFlight = false
                     if (!stillOpen()) return
                     val unlocked = result.cryptoObject?.cipher ?: return renderPrompt(account, remainingTries = null)
                     busy = true
@@ -429,7 +435,7 @@ class CredentialExportActivity : AppCompatActivity() {
 
                 override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
                     // Closed or "use PIN instead": the card stays, nothing is sent.
-                    prompting = false
+                    biometricInFlight = false
                     if (hasSecret) focusInput()
                 }
             },
@@ -445,7 +451,12 @@ class CredentialExportActivity : AppCompatActivity() {
             .setNegativeButtonText(negative)
             .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
             .build()
-        prompt.authenticate(info, BiometricPrompt.CryptoObject(cipher))
+        try {
+            prompt.authenticate(info, BiometricPrompt.CryptoObject(cipher))
+        } catch (e: Exception) {
+            biometricInFlight = false
+            throw e
+        }
     }
 
     private fun submitSecret(account: String, secret: String, isPasscode: Boolean) {

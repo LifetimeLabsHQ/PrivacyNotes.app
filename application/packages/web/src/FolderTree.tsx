@@ -61,8 +61,8 @@ export interface FolderTreeProps {
   openNoteFolder?: string | null;
   /** Clicking the active folder toggles the filter off (null). */
   onSelectFolder: (id: string | null) => void;
-  onCreateFolder: (name: string, parentId: string | null) => void;
-  onRenameFolder: (id: string, name: string) => void;
+  onCreateFolder: (name: string, parentId: string | null) => string | null | void;
+  onRenameFolder: (id: string, name: string) => false | void;
   /** Open the shared FolderPicker to re-parent this folder. */
   onRequestMove: (id: string) => void;
   /** Open the delete confirm (contents move up to the parent). */
@@ -180,7 +180,7 @@ export function FolderTree({
   function commitCreate() {
     const name = createDraft.trim();
     if (name && creatingUnder !== undefined) {
-      onCreateFolder(name, creatingUnder);
+      if (onCreateFolder(name, creatingUnder) === null) return;
       if (creatingUnder) expand(folders, creatingUnder);
     }
     setCreatingUnder(undefined);
@@ -189,7 +189,7 @@ export function FolderTree({
 
   function commitRename(id: string) {
     const name = renameBuffer.trim();
-    if (name) onRenameFolder(id, name);
+    if (name && onRenameFolder(id, name) === false) return;
     setRenamingId(null);
   }
 
@@ -296,12 +296,8 @@ export function FolderTree({
         }
       />
 
-      {/* New root folder - inline input, same pattern as tag creation. */}
-      {/* Unfiled - notes with no folder, the folder sibling of the tag
-          rail's Untagged row (GitHub #235). Same muted styling, folder-view
-          font sizes. Above New folder, as Untagged sits above New tag.
-          Hides at zero (NotesView bounces the filter). Selecting
-          it is browsing, not a folder action, so it skips the Pro lock. */}
+      {/* Browsing Unfiled skips the Pro lock. NotesView clears the filter
+          when the last unfiled item leaves. */}
       {unfiledCount > 0 && (
         <button
           type="button"
@@ -347,11 +343,7 @@ export function FolderTree({
           </div>
         </div>
       ) : (
-        /* A dashed button, not another tree row: the rows above are
-           places you go, this is a thing you make, and the old plain row
-           read as one more folder. Same FolderPlus mark as the folder
-           picker's own "New folder" button, kept quiet until hover so the
-           rail stays calm. */
+        /* Keep the border transparent until hover so folders stand out. */
         <DashedAddButton
           tabIndex={mobileTabIndex}
           icon={<FolderPlus className="shrink-0 text-pn-muted" aria-hidden="true" />}

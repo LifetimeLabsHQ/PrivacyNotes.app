@@ -44,25 +44,9 @@ function nodeSummary(node: PMNode): FoldSummary {
   return summary;
 }
 
-/** The callouts and code blocks of a doc. */
-function blockSummary(doc: PMNode): FoldSummary {
-  const known = blockSummaries.get(doc);
-  if (known) return known;
-  let count = 0;
-  let open = 0;
-  doc.forEach((child) => {
-    const sub = nodeSummary(child);
-    count += sub.foldable;
-    open += sub.open;
-  });
-  const summary = count === 0 ? ZERO_SUMMARY : { foldable: count, open };
-  blockSummaries.set(doc, summary);
-  return summary;
-}
-
 /** How many places in the note can fold, and how many of them are open. */
 export function foldSummary(state: EditorState): FoldSummary {
-  const blocks = blockSummary(state.doc);
+  const blocks = nodeSummary(state.doc);
   const view = foldCounts(state);
   return { foldable: blocks.foldable + view.foldable, open: blocks.open + view.foldable - view.folded };
 }

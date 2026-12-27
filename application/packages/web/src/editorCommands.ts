@@ -31,41 +31,47 @@ export interface LiveEditorAction {
   run: () => void;
 }
 
-let liveActionsGetter: (() => readonly LiveEditorAction[]) | null = null;
+type CaptureSelection = () => () => boolean;
+let toolbar: { actions: () => readonly LiveEditorAction[]; capture: CaptureSelection } | null = null;
 
-/** Registers the active editor toolbar's live Ninja actions getter (zero churn on transactions). */
-export function registerEditorActions(getter: () => readonly LiveEditorAction[]): () => void {
-  liveActionsGetter = getter;
-  return () => {
-    if (liveActionsGetter === getter) liveActionsGetter = null;
-  };
+export function registerEditorActions(actions: () => readonly LiveEditorAction[], capture: CaptureSelection): () => void {
+  const owner = { actions, capture };
+  toolbar = owner;
+  return () => { if (toolbar === owner) toolbar = null; };
 }
 
-/** Live editor actions offered in Ninja while an editable note toolbar is mounted. */
+// Ninja can hold a row after its pane lost focus or the selection changed.
 export function getLiveEditorActions(): readonly LiveEditorAction[] {
-  return liveActionsGetter ? liveActionsGetter() : [];
+  const owner = toolbar;
+  if (!owner) return [];
+  const current = owner.capture();
+  return owner.actions().map((action) => ({
+    ...action,
+    run: () => { if (owner === toolbar && current()) action.run(); },
+  }));
 }
 
-let textInserter: ((text: string) => void) | null = null;
+let textInserter: { insert: (text: string) => void; capture: CaptureSelection } | null = null;
 
-/** Registers the active editable editor's plain-text inserter (rich editor or Markdown source). */
-export function registerEditorTextInserter(insert: (text: string) => void): () => void {
-  textInserter = insert;
-  return () => {
-    if (textInserter === insert) textInserter = null;
+export function registerEditorTextInserter(insert: (text: string) => void, capture: CaptureSelection): () => void {
+  const owner = { insert, capture };
+  textInserter = owner;
+  return () => { if (textInserter === owner) textInserter = null; };
+}
+
+export function captureEditorInsertion() {
+  const owner = textInserter;
+  if (!owner) return null;
+  const current = owner.capture();
+  return (text: string) => {
+    if (owner !== textInserter || !current()) return false;
+    owner.insert(text);
+    return true;
   };
 }
 
-/** True while an editable note editor is mounted and ready to accept inserted text from Ninja. */
-export function canInsertEditorText(): boolean {
-  return textInserter !== null;
-}
-
-/** Inserts plain text (or paragraph blocks separated by blank lines) into the active note editor. */
-export function insertEditorPlainText(text: string): boolean {
-  if (!textInserter) return false;
-  textInserter(text);
-  return true;
+export function insertEditorPlainText(text: string, target = captureEditorInsertion()): boolean {
+  return target?.(text) ?? false;
 }
 
 /**

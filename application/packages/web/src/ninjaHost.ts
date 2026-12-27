@@ -4,6 +4,7 @@
  * reads are applied, so no app shortcut runs in a window nobody sees.
  */
 
+import { wipeGeneration } from './lockWipe';
 import { nodeAt } from './ninjaMorph';
 import type { QuickNoteAnswer, QuickNoteInput } from './quickNoteQueue';
 import { APP_KEYS, KEY_OS, matchesKey, type KeyPress } from './shortcutMatch';
@@ -14,7 +15,7 @@ export interface NinjaFrame {
   /** Locked, and a quick note can still be sealed for the next unlock: the
    *  box opens in note mode. */
   queue?: boolean;
-  /** True only on a duress wipe: drops any held quick-note draft in addition to locking. */
+  /** A duress wipe drops a hidden quick-note draft. */
   wipe?: boolean;
   html?: string;
   value?: string;
@@ -39,6 +40,13 @@ export function isNinjaDragHandle(target: EventTarget | null): boolean {
   return target instanceof Element && !target.closest('input, button, a, [role="option"]');
 }
 
+// Both windows have a single-line query. Convert pasted checklist rows
+// before the browser discards the line breaks needed by the >> parser.
+export function pastedNinjaList(text: string): string | null {
+  const lines = text.split(/\r?\n/).map(l => l.replace(/^\s*(?:[-*+]\s+(?:\[[ xX]\]\s+)?|\d+[.)]\s+)?/, '').trim()).filter(Boolean);
+  return lines.length > 1 ? lines.join(', ') : null;
+}
+
 /** The keys the box sends. */
 const NINJA_KEYS: ReadonlySet<string> = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter', 'Tab', 'Escape', 'Backspace']);
 
@@ -54,9 +62,9 @@ export function ninjaPickIndex(e: KeyPress, apple?: boolean, desktop?: boolean):
   return APP_KEYS.goToSection.findIndex((b) => matchesKey(e, [b], true, apple, desktop));
 }
 
-/** Whether the box sends this key to the app (NINJA_KEYS, the pick keys and their Mod). */
+/** Whether the box sends this key to the app (NINJA_KEYS, the pick keys and their Mod, the key that opens the next space). */
 export function isNinjaKey(e: KeyPress): boolean {
-  return NINJA_KEYS.has(e.key) || e.key === NINJA_PICK_MOD || ninjaPickIndex(e) >= 0;
+  return NINJA_KEYS.has(e.key) || e.key === NINJA_PICK_MOD || ninjaPickIndex(e) >= 0 || matchesKey(e, APP_KEYS.switchSpace, true);
 }
 
 interface Host {
@@ -82,8 +90,9 @@ let boxDrawn = false;
 
 async function toBox(event: string, payload: unknown): Promise<void> {
   try {
-    const { emitTo } = await import('@tauri-apps/api/event');
-    await emitTo('ninja', event, payload);
+    const generation = wipeGeneration();
+    const { invoke } = await import('@tauri-apps/api/core');
+    if (generation === wipeGeneration()) await invoke('ninja_message', { event, payload });
   } catch {
     /* No box window: nothing to tell. */
   }
@@ -171,7 +180,7 @@ export function openBoxNoteMode(title: string): void {
 /** A note from the box: saved at once while unlocked, sealed and kept while locked. */
 async function saveFromBox(input: unknown): Promise<NinjaNoteResult | null> {
   const n = input as Partial<NinjaNote> | null;
-  if (!n || typeof n.seq !== 'number' || typeof n.title !== 'string' || typeof n.markdown !== 'string') return null;
+  if (!n || typeof n.seq !== 'number' || !Number.isSafeInteger(n.seq) || n.seq < 0 || typeof n.title !== 'string' || typeof n.markdown !== 'string') return null;
   const note = { title: n.title, markdown: n.markdown };
   try {
     const status = host ? await host.saveNote(note) : await import('./quickNoteQueue').then((q) => q.queueQuickNote(note));
@@ -184,7 +193,14 @@ async function saveFromBox(input: unknown): Promise<NinjaNoteResult | null> {
 
 const valueSetter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
 
-function applyInput({ value, start, end, seq }: NinjaInput): void {
+function validSelection(start: number, end: number, value: string): boolean {
+  return Number.isSafeInteger(start) && Number.isSafeInteger(end) && start >= 0 && start <= end && end <= value.length;
+}
+
+function applyInput(message: NinjaInput): void {
+  if (!message || typeof message.value !== 'string') return;
+  const { value, start, end, seq } = message;
+  if (!validSelection(start, end, value) || !Number.isSafeInteger(seq) || seq < 0) return;
   const input = field();
   if (!input) return;
   ack = seq;
@@ -196,9 +212,28 @@ function applyInput({ value, start, end, seq }: NinjaInput): void {
   queueFrame();
 }
 
+const NUMPAD_CODES = new Map([
+  ['ArrowLeft', 'Numpad4'], ['ArrowRight', 'Numpad6'], ['ArrowUp', 'Numpad8'], ['ArrowDown', 'Numpad2'], ['Enter', 'NumpadEnter'],
+]);
+
+function validKey(k: NinjaKey): boolean {
+  if (!k || typeof k !== 'object' || 'getModifierState' in k || typeof k.key !== 'string' || typeof k.code !== 'string') return false;
+  if (![k.shiftKey, k.altKey, k.ctrlKey, k.metaKey].every((v) => typeof v === 'boolean')) return false;
+  if (k.up !== undefined && typeof k.up !== 'boolean') return false;
+  if (k.key === NINJA_PICK_MOD) {
+    const mod = KEY_OS === 'mac' ? k.metaKey && !k.ctrlKey : k.ctrlKey && !k.metaKey;
+    return !k.altKey && !k.shiftKey && (k.up ? !k.metaKey && !k.ctrlKey : mod);
+  }
+  if (k.up) return false;
+  if (ninjaPickIndex(k) >= 0 || matchesKey(k, APP_KEYS.switchSpace, true)) return true;
+  if (!NINJA_KEYS.has(k.key) || (k.code && k.code !== k.key && k.code !== NUMPAD_CODES.get(k.key))) return false;
+  if (k.key === 'Enter') return (!k.ctrlKey && !k.metaKey) || (!k.shiftKey && !k.altKey && (KEY_OS === 'mac' ? !k.ctrlKey : !k.metaKey));
+  return !k.ctrlKey && !k.altKey && !k.metaKey && (!k.shiftKey || k.key === 'Tab');
+}
+
 function applyKey(k: NinjaKey): void {
   const input = field();
-  if (!input || !isNinjaKey(k)) return;
+  if (!input || !validKey(k) || !validSelection(k.start, k.end, input.value)) return;
   input.setSelectionRange(k.start, k.end);
   dismissing = k.key === 'Escape';
   try {
@@ -210,7 +245,9 @@ function applyKey(k: NinjaKey): void {
 }
 
 function applyPointer(p: NinjaPointer): void {
-  if (!dialog) return;
+  if (!dialog || !p || (p.kind !== 'click' && p.kind !== 'move')) return;
+  if (!Array.isArray(p.path) || !p.path.every((n) => Number.isSafeInteger(n) && n >= 0)) return;
+  if (!Number.isFinite(p.x) || !Number.isFinite(p.y) || typeof p.altKey !== 'boolean' || typeof p.shiftKey !== 'boolean') return;
   const target = nodeAt(dialog, p.path);
   if (!target) return;
   const init = { bubbles: true, cancelable: true, clientX: p.x, clientY: p.y, altKey: p.altKey, shiftKey: p.shiftKey };

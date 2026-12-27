@@ -1,0 +1,91 @@
+{
+  "write": {
+    "saved": "Guardado.",
+    "autosaved": "Ya guardado automáticamente.",
+    "changedOnDisk": "Sin guardar: el archivo cambió en el disco.",
+    "failed": "Sin guardar. Tu texto sigue aquí."
+  },
+  "clipboard": {
+    "readFailed": "Vim no pudo leer el portapapeles. Pega de la forma habitual.",
+    "reading": "Vim está esperando para leer el portapapeles. Esc cancela.",
+    "pasteDropped": "No se pegó el portapapeles: el texto de destino cambió mientras tanto.",
+    "writeFailed": "Vim no pudo escribir en el portapapeles. El texto sigue en el registro.",
+    "inNormal": "Vim no lee el portapapeles en :normal."
+  },
+  "map": {
+    "invalid": "Asignación no válida: {{input}}",
+    "none": "No existe esa asignación: {{input}}",
+    "empty": "No se encontró ninguna asignación",
+    "noKey": "No se añadió, ninguna tecla aquí envía {{input}}"
+  },
+  "unsupported": "No compatible: {{input}}",
+  "noFormatted": "Aquí no hay vista con formato",
+  "nestedGlobal": "No ejecutado: un :g o :v dentro de otro :g o :v.",
+  "interrupted": "Interrumpido",
+  "err": {
+    "address": "E14: Dirección no válida",
+    "expr": "E15: Expresión no válida",
+    "range": "E16: Rango no válido",
+    "noInsert": "E29: Aún no se ha insertado texto",
+    "noPrevSub": "E33: No hay una expresión regular de sustitución previa",
+    "noPrevRe": "E35: No hay una expresión regular previa",
+    "moveIntoSelf": "E134: No se puede mover un rango de líneas dentro de sí mismo",
+    "markName": "E191: El argumento debe ser una letra o una comilla directa o invertida",
+    "hitTop": "E384: La búsqueda llegó al PRINCIPIO sin coincidencia para: {{pattern}}",
+    "hitBottom": "E385: La búsqueda llegó al FINAL sin coincidencia para: {{pattern}}",
+    "argRequired": "E471: Se requiere un argumento",
+    "positive": "E487: El argumento debe ser positivo",
+    "noBang": "E477: No se permite !",
+    "noRange": "E481: No se permite un rango",
+    "trailing": "E488: Caracteres sobrantes: {{input}}",
+    "markNotSet": "Error: Marca no definida",
+    "delmarksArg": "Se requiere un argumento"
+  },
+  "substituted_one": "{{subs}} sustituciones en {{count}} línea",
+  "substituted_other": "{{subs}} sustituciones en {{count}} líneas",
+  "matchedOne": "1 coincidencia en 1 línea",
+  "matched_one": "{{subs}} coincidencias en {{count}} línea",
+  "matched_other": "{{subs}} coincidencias en {{count}} líneas",
+  "patternNotFound": "E486: Patrón no encontrado: {{pattern}}",
+  "regex": {
+    "unmatched": "{{code}}: {{atom}} sin emparejar",
+    "brace": "E554: Error de sintaxis en \\{...}",
+    "backref": "E65: Referencia hacia atrás no permitida",
+    "multi": "E871: (expresión regular NFA) No puede haber un cuantificador tras otro",
+    "misplaced": "E866: (expresión regular NFA) {{char}} mal colocado",
+    "invalid": "E383: Cadena de búsqueda no válida: {{pattern}}"
+  },
+  "nothingIn": "E353: Nada en el registro {{name}}",
+  "wrapBottom": "la búsqueda llegó al FINAL, continúa desde el PRINCIPIO",
+  "wrapTop": "la búsqueda llegó al PRINCIPIO, continúa desde el FINAL",
+  "yanked": "{{n}} líneas copiadas{{into}}",
+  "yankedBlock": "bloque de {{n}} líneas copiado{{into}}",
+  "yankedInto": " en \"{{name}}",
+  "moreLines": "{{n}} líneas más",
+  "fewerLines": "{{n}} líneas menos",
+  "shifted_one": "{{n}} líneas desplazadas ({{dir}}) {{count}} vez",
+  "shifted_other": "{{n}} líneas desplazadas ({{dir}}) {{count}} veces",
+  "registersHeader": "Tipo Nombre Contenido",
+  "mode": {
+    "insert": "-- INSERTAR --",
+    "insertOne": "-- (insertar) --",
+    "replace": "-- REEMPLAZAR --",
+    "visual": "-- VISUAL --",
+    "visualLine": "-- VISUAL LÍNEA --",
+    "visualBlock": "-- VISUAL BLOQUE --"
+  },
+  "recording": "grabando @{{name}}",
+  "set": {
+    "unknown": "Opción desconocida: {{input}}",
+    "value": "Argumento no válido: {{input}}",
+    "number": "Se requiere un número después de =: {{input}}",
+    "positive": "El argumento debe ser positivo: {{input}}",
+    "trailing": "Caracteres sobrantes: {{input}}",
+    "character": "Carácter no válido <{{character}}>: {{input}}",
+    "noEffect": "Sin efecto aquí: {{input}}"
+  },
+  "vimrc": {
+    "unknown": "Comando desconocido: {{input}}",
+    "tooBig": "El archivo vimrc supera los 64 KB, así que no se aplicó."
+  }
+}

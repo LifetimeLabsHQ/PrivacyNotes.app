@@ -1,8 +1,10 @@
+import { escapeHtml as esc } from './src/escapeHtml.ts';
 import { transformWithOxc, type Plugin } from 'vite';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { brandMark, CHROME_CSS, OG_IMAGE_TAGS, ogLocaleTag, SITE_FOOTER } from './static-page-chrome.ts';
+import { ICONS as ROADMAP_ICONS } from './roadmap-page.ts';
 import { APP_ORIGIN } from './src/hosts.ts';
 import {
   BENEFITS,
@@ -13,7 +15,7 @@ import {
   type Cell,
 } from './src/landingData/registry.ts';
 import { GUIDE_META } from './src/guides.ts';
-import { EARLY_PRICE, PRO_PRICE } from './src/pricing.ts';
+import { EARLY_PRICE, EARLY_PRICE_ENDS_AT, PRO_PRICE } from './src/pricing.ts';
 
 const FACTS = { earlyPrice: EARLY_PRICE, proPrice: PRO_PRICE } as const;
 
@@ -35,24 +37,17 @@ const HOME = '/en';
 
 // Same beta-price pick as marketing-shell.ts: the flag mirrors isBetaPricing()
 // in src/paddle.ts.
-const displayPrice = process.env.VITE_PADDLE_BETA_DISCOUNT_ID ? FACTS.earlyPrice : FACTS.proPrice;
+const displayPrice = process.env.VITE_PADDLE_BETA_DISCOUNT_ID && Date.now() < EARLY_PRICE_ENDS_AT ? FACTS.earlyPrice : FACTS.proPrice;
 
-function esc(s: string): string {
+function resolvePrices(s: string): string {
   return s
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+    .replace(/\{price\}/g, `$${displayPrice}`)
+    .replace(/\{earlyPrice\}/g, `$${FACTS.earlyPrice}`)
+    .replace(/\{proPrice\}/g, `$${FACTS.proPrice}`);
 }
 
-/** Resolve price tokens, then escape. Every dataset string renders through this. */
 function t(s: string): string {
-  return esc(
-    s
-      .replace(/\{price\}/g, `$${displayPrice}`)
-      .replace(/\{earlyPrice\}/g, `$${FACTS.earlyPrice}`)
-      .replace(/\{proPrice\}/g, `$${FACTS.proPrice}`),
-  );
+  return esc(resolvePrices(s));
 }
 
 type Faq = { q: string; a: string };
@@ -264,16 +259,8 @@ function jsonLd(obj: unknown): string {
   return `<script type="application/ld+json">${JSON.stringify(obj).replace(/</g, '\\u003c')}</script>`;
 }
 
-const S24 =
-  '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">';
-const GLYPHS: Record<string, string> = {
-  pencil: `${S24}<path d="M4 20h4L19.5 8.5a2.1 2.1 0 0 0-3-3L5 17z"/><line x1="14.5" y1="6.5" x2="17.5" y2="9.5"/></svg>`,
-  lock: `${S24}<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15.5" r="1.2" fill="currentColor" stroke="none"/></svg>`,
-  graph: `${S24}<circle cx="5.5" cy="6.5" r="2.5"/><circle cx="18.5" cy="7.5" r="2.5"/><circle cx="12" cy="18" r="2.5"/><line x1="7.6" y1="8" x2="10.6" y2="15.7"/><line x1="16.9" y1="9.5" x2="13.6" y2="15.9"/><line x1="8" y1="6.9" x2="16" y2="7.2"/></svg>`,
-  check: `${S24}<rect x="3.5" y="3.5" width="17" height="17" rx="3.5"/><polyline points="8.2 12.3 11 15 15.8 9.6"/></svg>`,
-  folder: `${S24}<path d="M3 7a2 2 0 0 1 2-2h3.5l2 2.5H19a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>`,
-  globe: `${S24}<circle cx="12" cy="12" r="9"/><line x1="3" y1="12" x2="21" y2="12"/><path d="M12 3a15 15 0 0 1 0 18"/><path d="M12 3a15 15 0 0 0 0 18"/></svg>`,
-};
+const { pencil, lock, graph, check, folder, globe } = ROADMAP_ICONS;
+const GLYPHS: Record<string, string> = { pencil, lock, graph, check, folder, globe };
 
 const CELL_ICON: Record<Cell['v'], string> = {
   yes: '<svg data-ic viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="8" class="ci-yes-bg"/><path d="M5 9.4l2.7 2.7L13 6.6" class="ci-yes-fg" fill="none" stroke-width="2" stroke-linecap="round"/></svg>',
@@ -313,7 +300,7 @@ function landingHeader(): string {
 <span class="lp-word">${brandMark()}</span>
 </a>
 <nav class="lp-nav" aria-label="Site">
-<a class="lp-nl" href="${HOME}#downloads">Downloads</a>
+<a class="lp-nl" href="/downloads">Downloads</a>
 <a class="lp-nl" href="/help">Help</a>
 <a class="lp-nl" href="/changelog">Changelog</a>
 <a class="lp-login" href="${APP_ORIGIN}">Log in</a>
@@ -441,7 +428,7 @@ function renderFeature(p: FeatureLandingPage, all: LandingPage[]): string {
     )
     .join('')}</div></section>`;
 
-  return `${crumbHtml(p)}<div class="l-hero l-hero-split"><div><span class="l-badge">${t(p.hero.badge)}</span><h1>${t(p.hero.h1)}</h1><p class="l-sub">${t(p.hero.sub)}</p>${heroCtas(p.hero.cta, p.hero.ctaSecondary, `${HOME}#downloads`)}<p class="l-micro">${t(p.hero.micro)}</p></div>${editor}</div>${ribbonHtml(p.chips)}${benefits}${disk}${generic}${cheat}${how}${faqHtml(p.faqIntro, resolveFaq(p.faq))}${bandHtml(p.band)}${meshHtml(p, all)}`;
+  return `${crumbHtml(p)}<div class="l-hero l-hero-split"><div><span class="l-badge">${t(p.hero.badge)}</span><h1>${t(p.hero.h1)}</h1><p class="l-sub">${t(p.hero.sub)}</p>${heroCtas(p.hero.cta, p.hero.ctaSecondary, '/downloads')}<p class="l-micro">${t(p.hero.micro)}</p></div>${editor}</div>${ribbonHtml(p.chips)}${benefits}${disk}${generic}${cheat}${how}${faqHtml(p.faqIntro, resolveFaq(p.faq))}${bandHtml(p.band)}${meshHtml(p, all)}`;
 }
 
 function renderVs(p: VsLandingPage, all: LandingPage[]): string {
@@ -771,20 +758,18 @@ function pageJsonLd(p: LandingPage): string {
       { '@type': 'ListItem', position: 2, name: p.seo.breadcrumb, item: url },
     ],
   });
-  const faq = (p.faq as (string | Faq)[] | undefined)
-    ? jsonLd({
-        '@context': 'https://schema.org',
-        '@type': 'FAQPage',
-        mainEntity: resolveFaq(p.faq as (string | Faq)[]).map((f) => ({
-          '@type': 'Question',
-          name: f.q.replace(/\{price\}/g, `$${displayPrice}`),
-          acceptedAnswer: {
-            '@type': 'Answer',
-            text: f.a.replace(/\{price\}/g, `$${displayPrice}`).replace(/\{proPrice\}/g, `$${FACTS.proPrice}`),
-          },
-        })),
-      })
-    : '';
+  const faq = jsonLd({
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: resolveFaq(p.faq).map((f) => ({
+      '@type': 'Question',
+      name: resolvePrices(f.q),
+      acceptedAnswer: {
+        '@type': 'Answer',
+        text: resolvePrices(f.a),
+      },
+    })),
+  });
   const app =
     p.kind === 'feature'
       ? jsonLd({
@@ -812,7 +797,8 @@ export function renderLandingHtml(p: LandingPage, all: LandingPage[]): string {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${esc(p.seo.title)}</title>
+${LANDING_PAGES_PUBLIC ? '' : '<meta name="robots" content="noindex,nofollow">'}
+<title>${LANDING_PAGES_PUBLIC ? '' : 'Draft | '}${esc(p.seo.title)}</title>
 <meta name="description" content="${esc(p.seo.description)}">
 <link rel="canonical" href="${url}">
 <meta property="og:title" content="${esc(p.seo.title)}">
@@ -832,12 +818,13 @@ ${PAGE_CSS}
 </style>
 </head>
 <body data-static-page="landing">
+${LANDING_PAGES_PUBLIC ? '' : '<aside style="padding:12px 20px;text-align:center;background:#ffedba;color:#542d03"><strong>Unpublished concept</strong> · Preview only. Copy and features are unverified.</aside>'}
 <div class="wrap">
 ${landingHeader()}
 ${body}
 </div>
 ${SITE_FOOTER}
-${stickyHtml(p.sticky as { text: string; cta: string } | undefined)}
+${stickyHtml(p.sticky)}
 </body>
 </html>`;
 }

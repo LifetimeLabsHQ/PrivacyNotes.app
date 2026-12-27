@@ -13,6 +13,8 @@ use base64::Engine as _;
 use url::{Host, Url};
 
 use super::address::is_refused;
+use super::flow::Zeroing;
+use super::names::Name;
 use super::pin::{valid_password, Target};
 use super::request::{Built, Op};
 use super::sigv4;
@@ -20,8 +22,10 @@ use super::sigv4;
 /// One deadline for the whole request: a 100 MB file, or a large listing, from a NAS at home.
 pub const DEADLINE: Duration = Duration::from_secs(15 * 60);
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
-/// The largest file a plan allows (100 MB) and what its sealing adds.
+/// Legacy single-object transfers and S3 multipart requests.
 pub const MAX_OBJECT_BYTES: usize = 110 * 1024 * 1024;
+// Each WebDAV piece holds at most one full sealed chunk.
+pub const MAX_DAV_PART_BYTES: usize = 8 * 1024 * 1024 + 16;
 /// A folder listing: about 100,000 entries at up to 750 bytes each (rule 8).
 pub const MAX_LISTING_BYTES: usize = 80 * 1024 * 1024;
 /// A refusal's body: enough for an S3 error code or a few lines of a WebDAV error.
@@ -61,6 +65,9 @@ async fn send_inner(target: &Target, op: &Op, built: &Built, payload: Option<Vec
         (None, None, method) if method != "PUT" => Vec::new(),
         _ => return Err("bad-request"),
     };
+    if matches!(op, Op::Put { name: Name::DavPart { .. }, .. }) && payload.len() > MAX_DAV_PART_BYTES {
+        return Err("too-large");
+    }
     let addrs = resolve(url).await?;
     let mut builder = reqwest::Client::builder()
         .tls_backend_preconfigured(crate::clip_fetch::tls_config()?)
@@ -92,8 +99,7 @@ async fn send_inner(target: &Target, op: &Op, built: &Built, payload: Option<Vec
             if !valid_password(password) {
                 return Err("no-secret");
             }
-            let token = base64::engine::general_purpose::STANDARD.encode(format!("{user}:{password}"));
-            req = req.header("authorization", format!("Basic {token}"));
+            req = req.header("authorization", basic_header(user, password)?);
         }
         _ => return Err("no-secret"),
     }
@@ -112,14 +118,12 @@ async fn send_inner(target: &Target, op: &Op, built: &Built, payload: Option<Vec
         .filter(|(name, _)| kept_header(name.as_str(), s3))
         .filter_map(|(name, value)| value.to_str().ok().map(|v| (name.as_str().to_string(), v.to_string())))
         .collect();
-    let cap = if !(200..300).contains(&status) {
-        MAX_ERROR_BYTES
-    } else if matches!(op, Op::List { .. } | Op::Propfind { .. } | Op::Top { .. }) {
-        MAX_LISTING_BYTES
-    } else {
-        MAX_OBJECT_BYTES
-    };
-    let mut body = Vec::new();
+    let cap = answer_cap(op, status);
+    let mut body = if cap == MAX_DAV_PART_BYTES {
+        let len = resp.content_length().unwrap_or(0);
+        if len > cap as u64 { return Err("too-large"); }
+        Vec::with_capacity(len as usize)
+    } else { Vec::new() };
     while let Some(chunk) = resp.chunk().await.map_err(|e| classify(&e))? {
         if !take(&mut body, &chunk, cap, cap == MAX_ERROR_BYTES)? {
             break;
@@ -127,6 +131,27 @@ async fn send_inner(target: &Target, op: &Op, built: &Built, payload: Option<Vec
     }
     let s3_code = if s3 && status >= 300 { s3_error_code(&body) } else { None };
     Ok(Answer { status, headers, body, s3_code })
+}
+
+fn answer_cap(op: &Op, status: u16) -> usize {
+    if !(200..300).contains(&status) { return MAX_ERROR_BYTES; }
+    match op {
+        Op::List { .. } | Op::Propfind { .. } | Op::Top { .. } => MAX_LISTING_BYTES,
+        Op::Get { name: Name::DavPart { .. }, .. }
+        | Op::Put { name: Name::DavPart { .. }, .. }
+        | Op::Delete { name: Name::DavPart { .. } } => MAX_DAV_PART_BYTES,
+        _ => MAX_OBJECT_BYTES,
+    }
+}
+
+fn basic_header(user: &str, password: &str) -> Result<reqwest::header::HeaderValue, &'static str> {
+    let plain = Zeroing::new(format!("{user}:{password}"));
+    let mut encoded = String::from("Basic ");
+    base64::engine::general_purpose::STANDARD.encode_string(plain.as_bytes(), &mut encoded);
+    let encoded = Zeroing::new(encoded);
+    let mut header = reqwest::header::HeaderValue::from_bytes(encoded.as_bytes()).map_err(|_| "no-secret")?;
+    header.set_sensitive(true);
+    Ok(header)
 }
 
 /// Every content-encoding the answer names must be `identity`: one that is not
@@ -232,6 +257,26 @@ pub fn s3_error_code(body: &[u8]) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn dav_part_answers_count_every_byte_even_without_content_length() {
+        let name = Name::DavPart { id: "3fa9c21e-7b4d-4c1a-9e2f-0123456789ab".into(), generation: "a".repeat(64), part: 1 };
+        let get = Op::Get { name, version_id: None };
+        let cap = answer_cap(&get, 200);
+        assert_eq!(cap, 8_388_624);
+        assert_eq!(answer_cap(&get, 404), MAX_ERROR_BYTES);
+        let mut bytes = vec![0; cap - 16];
+        assert_eq!(take(&mut bytes, &[1; 16], cap, false), Ok(true));
+        assert_eq!(take(&mut bytes, &[1], cap, false), Err("too-large"));
+        assert_eq!(bytes.len(), cap);
+    }
+
+    #[test]
+    fn webdav_header_preserves_utf8_and_is_sensitive() {
+        let header = basic_header("sample", "a:é").unwrap();
+        assert_eq!(header, format!("Basic {}", base64::engine::general_purpose::STANDARD.encode("sample:a:é")));
+        assert!(header.is_sensitive());
+    }
 
     #[test]
     fn reads_the_code_of_an_s3_refusal() {

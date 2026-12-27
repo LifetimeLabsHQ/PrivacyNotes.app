@@ -32,6 +32,12 @@ fun FillCrypto.deriveFillAppWrapKey(
     }
 }
 
+private fun FillCrypto.checkedFillKey(bytes: ByteArray): ByteArray {
+    if (bytes.size == 32) return bytes
+    zeroize(bytes)
+    throw IllegalArgumentException("bad fill key")
+}
+
 fun FillCrypto.openAppWrap(
     envelope: AppWrapEnvelope,
     fillAppSubkey: ByteArray,
@@ -41,12 +47,12 @@ fun FillCrypto.openAppWrap(
     val hkdfSalt = PnBase64.decode(envelope.hkdfSalt)
     val nonce = PnBase64.decode(envelope.nonce)
     val ct = PnBase64.decode(envelope.ct)
+    require(hkdfSalt.size == 32 && nonce.size == 12 && ct.size == 48) { "bad wrap lengths" }
     val wrapKey = deriveFillAppWrapKey(fillAppSubkey, deviceAppSecret, hkdfSalt)
     val aad = "privacynotes-phone-fill-app:v1:${envelope.account}:${envelope.keyEpoch}".toByteArray(StandardCharsets.UTF_8)
     return try {
         val fillKey = aesGcmDecrypt(wrapKey, nonce, ct, aad)
-        require(fillKey.size == 32) { "bad fill key" }
-        fillKey
+        checkedFillKey(fillKey)
     } finally {
         zeroize(wrapKey)
     }
@@ -63,7 +69,7 @@ fun FillCrypto.deriveFillSecretWrapKey(
     deviceSecret: ByteArray,
     iterations: Int = PBKDF2_ITERATIONS,
 ): ByteArray {
-    require(deviceSecret.size == 32 && hkdfSalt.size == 32 && pbkdf2Salt.size >= 16 && iterations >= 100_000) {
+    require(deviceSecret.size == 32 && hkdfSalt.size == 32 && pbkdf2Salt.size >= 16 && iterations in 100_000..10_000_000) {
         "bad secret wrap params"
     }
     val normalized = Normalizer.normalize(secret, Normalizer.Form.NFC)
@@ -101,6 +107,7 @@ fun FillCrypto.sealSecretWrap(
     val pbkdf2Salt = fixedPbkdf2Salt ?: randomBytes(if (secretKind == "passcode") 24 else 16)
     val hkdfSalt = fixedHkdfSalt ?: randomBytes(32)
     val nonce = fixedNonce ?: randomBytes(12)
+    require(nonce.size == 12) { "bad nonce length" }
     val wrapKey = deriveFillSecretWrapKey(secret, pbkdf2Salt, hkdfSalt, deviceSecret, PBKDF2_ITERATIONS)
     val aad = "privacynotes-phone-fill-secret:v1:$account".toByteArray(StandardCharsets.UTF_8)
     val ct = try {
@@ -132,12 +139,12 @@ fun FillCrypto.openSecretWrap(
     val hkdfSalt = PnBase64.decode(envelope.hkdfSalt)
     val nonce = PnBase64.decode(envelope.nonce)
     val ct = PnBase64.decode(envelope.ct)
+    require(hkdfSalt.size == 32 && nonce.size == 12 && ct.size == 48) { "bad wrap lengths" }
     val wrapKey = deriveFillSecretWrapKey(secret, pbkdf2Salt, hkdfSalt, deviceSecret, envelope.iterations)
     val aad = "privacynotes-phone-fill-secret:v1:${envelope.account}".toByteArray(StandardCharsets.UTF_8)
     return try {
         val fillKey = aesGcmDecrypt(wrapKey, nonce, ct, aad)
-        require(fillKey.size == 32) { "bad fill key" }
-        fillKey
+        checkedFillKey(fillKey)
     } finally {
         zeroize(wrapKey)
     }

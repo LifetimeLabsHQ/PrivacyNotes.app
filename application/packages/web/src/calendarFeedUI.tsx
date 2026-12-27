@@ -1,21 +1,21 @@
 import { lazy, Suspense, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CalendarPlus, Eye, EyeSlash, Gear, Globe } from './icons';
-import { Button, ButtonRow, DeleteButton, GlyphTile, IconButton, ListSearchInput, Popover, Select, Spinner, StatusLine, Switch, TextField } from './ui';
+import { Button, ButtonRow, DeleteButton, EditRow, GlyphTile, IconButton, ListSearchInput, Popover, Select, Spinner, StatusLine, Switch, TextField } from './ui';
 import { HoverLabel } from './HoverLabel';
-import { ColorSwatchRow } from './ColorSwatch';
 import { NO_TEXT_ASSIST } from './formFields';
 import { ROW_TITLE } from './settingsUI';
 import { useSpaces } from './SpacesContext';
 import type { SpaceView } from './spaces';
 import { useAuth } from './auth';
-import type { ClipErrorReason } from './clipDownload';
-import { sessionTokenOf } from './sessionToken';
+import type { SignInStamp } from './liveSignIn';
+import { useDownloadToken } from './sessionToken';
 import { calendarFeedUrl } from './import/calendarFeed';
-import { addCalendarFeed, CALENDAR_FEED_MAX, liveCalendarFeeds, removeCalendarFeed, type CalendarFeeds } from './calendarFeeds';
+import { addCalendarFeed, CALENDAR_FEED_MAX, customFeedName, liveCalendarFeeds, removeCalendarFeed, type CalendarFeeds } from './calendarFeeds';
 import { feedHost, forgetFeed, refreshFeed, useFeedStates, type FeedError } from './calendarFeedStore';
+import { ICS_LIMIT_MESSAGES } from './icsLimitMessages';
 import { formatInstant } from './intlFormat';
-import { feedLookKey, isLookColor, lookOf, type ItemStyles, type LookAttr } from './itemStyles';
+import { feedLookKey, isLookColor, ITEM_STYLE_VALUE_MAX, lookOf, type ItemStyles, type FeedLookAttr } from './itemStyles';
 import { inkStyle, LooksContext, PathGlyph } from './looks/LookGlyph';
 import { useLookPaths } from './looks/lookIconsLoader';
 import { dayKindColor } from './MonthGrid';
@@ -33,20 +33,22 @@ const LookPicker = lazy(() => import('./looks/LookPicker').then((m) => ({ defaul
  *  Spaces is on: the space each calendar shows in. */
 export type FeedsControl = {
   list: CalendarFeeds;
-  onChange: (update: (prev: CalendarFeeds) => CalendarFeeds) => void;
+  onChange: (update: (prev: CalendarFeeds) => CalendarFeeds, since?: SignInStamp) => void;
   spaces?: { of: (id: string) => SpaceView; set: (id: string, space: SpaceView) => void };
-  /** Each calendar's icon and color, which its events wear. */
-  looks?: { styles: ItemStyles; set: (id: string, patch: Partial<Record<LookAttr, string | null>>) => void };
+  looks?: { styles: ItemStyles; set: (id: string, patch: Partial<Record<FeedLookAttr, string | null>>) => void };
   /** Pause or resume each calendar: hidden from calendars and skipped by background fetches. */
   paused?: {
     of: (id: string) => boolean;
-    set: (id: string, paused: boolean) => void;
+    set: (id: string, paused: boolean, since?: SignInStamp) => void;
     setAll?: (ids: readonly string[], paused: boolean) => void;
   };
 };
 
-/** The message for a calendar address that did not download. */
-export const FEED_ERROR: Record<ClipErrorReason, string> = {
+export const FEED_ERROR = {
+  ...ICS_LIMIT_MESSAGES,
+  'not-calendar': 'webcal.errors.wrongType',
+  'unreadable': 'webcal.errors.unreadable',
+  'event-error': 'webcal.errors.events',
   'refused': 'webcal.errors.refused',
   'wrong-type': 'webcal.errors.wrongType',
   'too-large': 'webcal.errors.tooLarge',
@@ -57,11 +59,12 @@ export const FEED_ERROR: Record<ClipErrorReason, string> = {
   'demo-limit': 'webcal.errors.limit',
   'insecure': 'webcal.errors.insecure',
   'failed': 'webcal.errors.failed',
-};
+} satisfies Record<FeedError, string | (() => string)>;
 
-/** The message for a feed whose download failed: a refusal, or a file
- *  that is not a calendar. */
-const feedError = (reason: FeedError): string => (reason === 'not-calendar' ? 'webcal.errors.wrongType' : FEED_ERROR[reason]);
+function feedErrorText(reason: FeedError, t: (key: string) => string): string {
+  const message = FEED_ERROR[reason];
+  return typeof message === 'function' ? message() : t(message);
+}
 
 /**
  * Subscribe to a typed address: check it, download it once, and keep it
@@ -69,7 +72,8 @@ const feedError = (reason: FeedError): string => (reason === 'not-calendar' ? 'w
  */
 export function useFeedSubscribe(feeds: FeedsControl | undefined) {
   const { t } = useTranslation('importExport');
-  const { supabase } = useAuth();
+  const { supabase, auth } = useAuth();
+  const token = useDownloadToken(supabase, auth.status === 'authenticated' ? auth.pubkey : '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -87,18 +91,20 @@ export function useFeedSubscribe(feeds: FeedsControl | undefined) {
     }
     setBusy(true);
     setError(null);
-    const failed = await refreshFeed(added.id, url, sessionTokenOf(supabase));
+    const failed = await refreshFeed(added.id, url, token);
+    if (!token.current()) return false;
     setBusy(false);
+    if (failed === 'cancelled') return false;
     if (failed) {
       if (!liveCalendarFeeds(feeds.list).some((f) => f.id === added.id)) forgetFeed(added.id);
-      setError(t(feedError(failed)));
+      setError(feedErrorText(failed, t));
       return false;
     }
     feeds.onChange((prev) => {
       const next = addCalendarFeed(prev, url, added.id);
       return next === 'full' ? prev : next.feeds;
-    });
-    if (feeds.paused?.of(added.id)) feeds.paused.set(added.id, false);
+    }, token.since);
+    if (token.current() && feeds.paused?.of(added.id)) feeds.paused.set(added.id, false, token.since);
     return true;
   }
 
@@ -170,10 +176,11 @@ export function SubscribedFeeds({ feeds, heading = true }: { feeds: FeedsControl
       <ul className={`${heading ? 'mt-1 ' : ''}divide-y divide-divider`}>
         {live.map((f) => {
           const st = states.get(f.id);
-          const name = st?.name || feedHost(f.url);
+          const original = st?.name || feedHost(f.url);
+          const name = customFeedName(feeds.looks?.styles, f.id) ?? original;
           const paused = feeds.paused?.of(f.id) ?? false;
           return (
-            <FeedRow key={f.id} id={f.id} name={name} paused={paused} looks={feeds.looks}>
+            <FeedRow key={f.id} id={f.id} name={name} original={original} paused={paused} looks={feeds.looks}>
               {/* The name keeps 10rem; a narrow window puts the space pick under it. */}
               <div className="min-w-0 flex-1 basis-40">
                 <span dir="auto" className={`block truncate text-body ${paused ? 'text-pn-muted' : 'text-pn'}`}>{name}</span>
@@ -183,7 +190,7 @@ export function SubscribedFeeds({ feeds, heading = true }: { feeds: FeedsControl
                     : st?.busy
                       ? t('webcal.updating')
                       : st?.error
-                        ? t(feedError(st.error))
+                        ? feedErrorText(st.error, t)
                         : st?.checkedAt
                           ? t('webcal.updatedAt', { time: formatInstant(new Date(st.checkedAt), 'time'), count: st.items.length })
                           : t('webcal.notYet')}
@@ -245,16 +252,18 @@ function useFeedGlyph(id: string, looks: FeedsControl['looks']) {
   return { key, look, color, glyph };
 }
 
-/** One subscribed calendar: tile (opens the icon picker), name, space, active
- * switch and Remove on the first line; "Choose icon" and the color swatches
- * under them, in the same columns for every row. Cancel in the picker puts
- * back what it found.
+/** The tile and the row action open the same combined picker.
  */
-function FeedRow({ id, name, paused = false, looks, children }: { id: string; name: string; paused?: boolean; looks: FeedsControl['looks']; children: ReactNode }) {
+function FeedRow({ id, name, original, paused = false, looks, children }: { id: string; name: string; original: string; paused?: boolean; looks: FeedsControl['looks']; children: ReactNode }) {
   const { t } = useTranslation(['shell', 'editor', 'trackers']);
-  const [before, setBefore] = useState<{ icon: string | null; color: string | null } | null>(null);
-  const { key, look, color, glyph } = useFeedGlyph(id, looks);
-  const open = () => setBefore({ icon: look.icon, color: look.color });
+  const [picking, setPicking] = useState(false);
+  const [draft, setDraft] = useState<string | null>(null);
+  const saveName = () => {
+    looks?.set(id, { name: draft?.trim() || null });
+    setDraft(null);
+  };
+  const { key, color, glyph } = useFeedGlyph(id, looks);
+  const open = () => setPicking(true);
   return (
     <li className="py-2.5">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -267,29 +276,36 @@ function FeedRow({ id, name, paused = false, looks, children }: { id: string; na
         )}
         {children}
       </div>
-      {looks && (
-        <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
-          <Button icon={<span className="inline-flex" style={inkStyle(color)}>{glyph(15)}</span>} onClick={open}>
-            {t('trackers:config.chooseIcon')}
-          </Button>
-          <ColorSwatchRow
-            selected={color ?? 'none'}
-            noneLabel={t('noteOptionsMenu.colorNone')}
-            colorLabel={(c) => t(`editor:color.names.${c}`)}
-            onPick={(c) => looks.set(id, { color: c })}
+      {looks && draft !== null ? (
+        <div className="mt-2 space-y-2">
+          <TextField
+            size="sm" autoFocus label={t('importExport:webcal.name')} hint={t('importExport:webcal.nameHint')}
+            value={draft} placeholder={original} maxLength={ITEM_STYLE_VALUE_MAX}
+            onChange={e => setDraft(e.target.value)}
+            onKeyDown={e => {
+              if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                saveName();
+              }
+            }}
           />
+          <EditRow onSave={saveName} onCancel={() => setDraft(null)} />
+        </div>
+      ) : looks && (
+        <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
+          <Button action="rename" onClick={() => setDraft(customFeedName(looks.styles, id) ?? '')} />
+          <Button icon={<span className="inline-flex" style={inkStyle(color)}>{glyph(15)}</span>} onClick={open}>
+            {t('looks.menu')}
+          </Button>
         </div>
       )}
-      {looks && before && (
+      {looks && picking && (
         <Suspense fallback={null}>
           <LookPicker
             target={{ kind: 'calendar', lookKey: key, name }}
             styles={looks.styles}
-            noteColors="off"
-            onNoteColors={() => {}}
             onPick={(patch) => looks.set(id, patch)}
-            onCancel={() => looks.set(id, before)}
-            onClose={() => setBefore(null)}
+            onClose={() => setPicking(false)}
           />
         </Suspense>
       )}
@@ -340,7 +356,8 @@ export function SubscribedFeedsMenu({ feeds, onSettings }: { feeds: FeedsControl
   const pausedApi = feeds.paused;
   const rows = live.map((f) => {
     const st = states.get(f.id);
-    return { id: f.id, name: st?.name || feedHost(f.url), paused: pausedApi.of(f.id) };
+    const name = customFeedName(feeds.looks?.styles, f.id) ?? (st?.name || feedHost(f.url));
+    return { id: f.id, name, paused: pausedApi.of(f.id) };
   });
   const activeCount = rows.filter((r) => !r.paused).length;
   const pausedCount = rows.length - activeCount;

@@ -1,3 +1,5 @@
+import { diagnosticHistory } from './syncDiagnostics';
+import { isDemoMode } from './demo';
 import { useSyncExternalStore } from 'react';
 import type { PushHalt } from './sync';
 
@@ -34,7 +36,7 @@ const MAX_ENTRIES = 12;
 
 function readStored(): SyncPassEntry[] {
   try {
-    if (typeof localStorage === 'undefined') return [];
+    if (isDemoMode() || typeof localStorage === 'undefined') return [];
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw) as unknown;
@@ -50,20 +52,13 @@ function readStored(): SyncPassEntry[] {
   }
 }
 
-let entries: SyncPassEntry[] = readStored();
 const listeners = new Set<() => void>();
-
-/** Forget this account's passes, in memory and on disk. A sign-out does not
- *  reload the page, so the copy in memory would show the next account the
- *  log and write it back with its first pass. */
-export function clearSyncLog(): void {
-  entries = [];
-  try {
-    localStorage.removeItem(STORAGE_KEY);
-  } catch {
-    // Storage blocked: the in-memory copy is gone, which is what shows.
-  }
+const history = diagnosticHistory(STORAGE_KEY, readStored, () => {
   for (const cb of listeners) cb();
+});
+
+export function clearSyncLog(): void {
+  history.clear();
 }
 
 export function recordSyncPass(entry: SyncPassEntry): void {
@@ -71,28 +66,25 @@ export function recordSyncPass(entry: SyncPassEntry): void {
   // of a previous one as a refreshed timestamp with a streak counter,
   // instead of filling the log with one "nothing to do" row per 30s
   // tick. The list then only grows when something actually happened.
+  if (isDemoMode()) return;
+  const entries = history.read();
   const last = entries[entries.length - 1];
   const isNoop = (e: SyncPassEntry) => e.ok && e.up === 0 && e.down === 0 && !(e.failed && e.failed > 0) && !e.halted;
   if (last && isNoop(entry) && isNoop(last)) {
-    entries = [...entries.slice(0, -1), { ...entry, n: (last.n ?? 1) + 1 }];
+    history.write([...entries.slice(0, -1), { ...entry, n: (last.n ?? 1) + 1 }]);
   } else {
-    entries = [...entries, entry].slice(-MAX_ENTRIES);
+    history.write([...entries, entry].slice(-MAX_ENTRIES));
   }
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(entries));
-  } catch {
-    // Storage blocked - the in-memory log still serves this session.
-  }
-  for (const cb of listeners) cb();
 }
 
 /** Snapshot of the in-memory sync pass log (oldest first). */
 export function getSyncLog(): SyncPassEntry[] {
-  return entries;
+  return history.read();
 }
 
 /** Start time of the most recent pass whose pull succeeded, or null. */
 export function lastOkSyncAt(): number | null {
+  const entries = history.read();
   for (let i = entries.length - 1; i >= 0; i--) {
     const e = entries[i];
     if (e && e.ok) return e.at;

@@ -11,48 +11,106 @@ import { Callout, CopyButton, IconButton, ListSearchInput } from './ui';
 import { loadAttachmentHead } from './EncryptedAttachment';
 import { isBlobDamaged } from './blobDamaged';
 import { formatBytes } from './formatBytes';
+import { onMediaWipe } from './mediaWipe';
+import { MAX_CELLS } from './tableGrid';
 import {
   decodeTextBytes,
   findTextMatches,
   TEXT_VIEW_MAX_BYTES,
-  type DecodedText,
   type TextMatch,
 } from './textDecode';
 
+type ReadableDoc = {
+  text: string;
+  rows?: string[][] | null;
+  binary: boolean;
+  truncated: boolean;
+  totalBytes: number;
+  shownBytes?: number;
+};
+
 type TextLoadState =
-  | { kind: 'ok'; doc: DecodedText }
+  | { kind: 'ok'; doc: ReadableDoc }
+  | { kind: 'encrypted' }
+  | { kind: 'tooLarge' }
   | { kind: 'damaged' }
   | { kind: 'failed' };
 
 /** One decode per stored file for the session, shared by the card and the viewer. */
 const decodedCache = new Map<string, Promise<TextLoadState>>();
+onMediaWipe(() => decodedCache.clear());
 
-function loadTextDoc(uuid: string): Promise<TextLoadState> {
-  let p = decodedCache.get(uuid);
+function loadTextDoc(source: string | File, rich: boolean, filename: string, mime: string): Promise<TextLoadState> {
+  const read = () => (rich ? readRichDoc(source, filename, mime) : readPlainTextDoc(source))
+    .catch((err: unknown): TextLoadState => ({ kind: isBlobDamaged(err) ? 'damaged' : 'failed' }));
+  if (typeof source !== 'string') return read();
+  const key = rich ? `rich:${source}` : source;
+  let p = decodedCache.get(key);
   if (!p) {
-    p = loadAttachmentHead(uuid, TEXT_VIEW_MAX_BYTES)
-      .then((head): TextLoadState => {
-        if (!head) return { kind: 'failed' };
-        return { kind: 'ok', doc: decodeTextBytes(head.data, head.totalBytes, TEXT_VIEW_MAX_BYTES) };
-      })
-      .catch((err: unknown): TextLoadState => ({
-        kind: isBlobDamaged(err) ? 'damaged' : 'failed',
-      }));
-    decodedCache.set(uuid, p);
+    p = read();
+    decodedCache.set(key, p);
     // Failures are evicted so a retry or reopen reads again.
-    void p.then((res) => { if (res.kind !== 'ok') decodedCache.delete(uuid); });
+    void p.then((res) => { if (res.kind !== 'ok') decodedCache.delete(key); });
   }
   return p;
 }
 
-function useTextDoc(uuid: string): TextLoadState | 'loading' {
+async function readHead(source: string | File, cap: number) {
+  if (typeof source === 'string') return loadAttachmentHead(source, cap);
+  const data = new Uint8Array(await source.slice(0, cap).arrayBuffer());
+  return { data, totalBytes: source.size, meta: { name: source.name } };
+}
+
+async function readPlainTextDoc(source: string | File): Promise<TextLoadState> {
+  const head = await readHead(source, TEXT_VIEW_MAX_BYTES);
+  if (!head) return { kind: 'failed' };
+  const doc: ReadableDoc = decodeTextBytes(head.data, head.totalBytes, TEXT_VIEW_MAX_BYTES);
+  if (typeof source !== 'string' && /\.[ct]sv$/i.test(source.name) && !doc.binary && doc.text.trim()) {
+    const { parseCsvRows } = await import('./import/passwordCsv');
+    let cells = 0;
+    try {
+      const rows = parseCsvRows(doc.text, /\.tsv$/i.test(source.name) ? '\t' : undefined, () => {
+        if (++cells > MAX_CELLS) throw new RangeError();
+      });
+      // A ragged table can still make the browser lay out a huge rectangular grid.
+      doc.rows = rows.every(row => row.length * rows.length <= MAX_CELLS) ? rows : null;
+    } catch (err) {
+      if (cells <= MAX_CELLS) throw err;
+      doc.rows = null;
+    }
+  }
+  return { kind: 'ok', doc };
+}
+
+async function readRichDoc(source: string | File, filename: string, mime: string): Promise<TextLoadState> {
+  const {
+    DOC_VIEW_MAX_BYTES,
+    DOC_VIEW_MAX_CHARS,
+    RTF_READ_MAX_BYTES,
+    extractDocumentText,
+    looksLikeRtf,
+  } = await import('./docExtract');
+  const cap = looksLikeRtf(mime, filename) ? RTF_READ_MAX_BYTES : DOC_VIEW_MAX_BYTES + 1;
+  const head = await readHead(source, cap);
+  if (!head) return { kind: 'failed' };
+  const res = await extractDocumentText(head.data, filename || head.meta.name || '', head.totalBytes, DOC_VIEW_MAX_CHARS);
+  if (res.kind === 'encrypted') return { kind: 'encrypted' };
+  if (res.kind === 'tooLarge') return { kind: 'tooLarge' };
+  if (res.kind === 'unsupported') return { kind: 'failed' };
+  return {
+    kind: 'ok',
+    doc: { text: res.text, binary: false, truncated: res.truncated, totalBytes: res.totalBytes },
+  };
+}
+
+function useTextDoc(source: string | File, rich = false, filename = '', mime = ''): TextLoadState | 'loading' {
   const [state, setState] = useState<TextLoadState | 'loading'>('loading');
   useEffect(() => {
     let alive = true;
     setState('loading');
-    void loadTextDoc(uuid).then((res) => { if (alive) setState(res); });
+    void loadTextDoc(source, rich, filename, mime).then((res) => { if (alive) setState(res); });
     return () => { alive = false; };
-  }, [uuid]);
+  }, [source, rich, filename, mime]);
   return state;
 }
 
@@ -84,16 +142,22 @@ function HighlightedText({ text, matches, activeIndex, activeRef }: {
   return <>{parts}</>;
 }
 
-/** Plain-text file in the shared viewer: searchable, copyable, scrollable React text. */
-export function TextView({ uuid }: { uuid: string }) {
+/** Plain-text or rich-document file in the shared viewer: searchable, copyable, scrollable React text. */
+export function TextView({ source, rich = false, filename = '', mime = '' }: {
+  source: string | File;
+  rich?: boolean;
+  filename?: string;
+  mime?: string;
+}) {
   const { t } = useTranslation(['media', 'notes']);
-  const state = useTextDoc(uuid);
+  const state = useTextDoc(source, rich, filename, mime);
+  const local = typeof source !== 'string';
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const activeMarkRef = useRef<HTMLElement | null>(null);
 
-  const text = state !== 'loading' && state.kind === 'ok' && !state.doc.binary ? state.doc.text : '';
+  const text = state !== 'loading' && state.kind === 'ok' && !state.doc.binary && !state.doc.rows ? state.doc.text : '';
   const trimmed = query.trim();
   const { matches, capped } = useMemo(
     () => (trimmed ? findTextMatches(text, trimmed) : { matches: [], capped: false }),
@@ -102,7 +166,7 @@ export function TextView({ uuid }: { uuid: string }) {
 
   useEffect(() => {
     setActiveIndex(0);
-  }, [trimmed, uuid]);
+  }, [trimmed, source]);
 
   useEffect(() => {
     if (matches.length === 0) return;
@@ -127,9 +191,14 @@ export function TextView({ uuid }: { uuid: string }) {
   if (state === 'loading' || state.kind !== 'ok') {
     const message = state === 'loading'
       ? t('textView.loading')
-      : state.kind === 'damaged'
-        ? t('attachment.damaged')
-        : t('textView.failed');
+      : state.kind === 'encrypted'
+        ? t(local ? 'viewer.localEncrypted' : 'textView.encrypted')
+        : local ? t('viewer.localFailed')
+        : state.kind === 'tooLarge'
+          ? t('attachment.previewTooLarge')
+          : state.kind === 'damaged'
+            ? t('attachment.damaged')
+            : t('textView.failed');
     return (
       <div data-backdrop="" className="h-full flex items-center justify-center px-6 text-body text-white/70 text-center">
         {message}
@@ -146,7 +215,7 @@ export function TextView({ uuid }: { uuid: string }) {
   return (
     <div data-backdrop="" className="h-full flex flex-col items-center px-3 sm:px-0 py-1 min-h-0">
       <article className="w-full max-w-4xl flex flex-col max-h-full min-h-0 rounded-lg bg-surface-2 text-pn border border-divider overflow-hidden select-text">
-        {!doc.binary && doc.text.length > 0 && (
+        {text && (
           <div className="shrink-0 flex items-center gap-1.5 px-3 py-2 border-b border-divider">
             <ListSearchInput
               inputRef={searchInputRef}
@@ -191,25 +260,50 @@ export function TextView({ uuid }: { uuid: string }) {
             <CopyButton value={doc.text} label={t('copyText')} position="below-end" />
           </div>
         )}
+        {doc.rows === null && (
+          <div className="shrink-0 px-3 pt-2">
+            <Callout tone="info">{t('textView.tableTooLarge')}</Callout>
+          </div>
+        )}
         {doc.truncated && !doc.binary && (
           <div className="shrink-0 px-3 pt-2">
             <Callout tone="info">
-              {t('textView.truncated', {
-                shown: formatBytes(doc.shownBytes),
-                total: formatBytes(doc.totalBytes),
-              })}
+              {local ? t('viewer.localTruncated') : doc.shownBytes !== undefined
+                ? t('textView.truncated', {
+                    shown: formatBytes(doc.shownBytes),
+                    total: formatBytes(doc.totalBytes),
+                  })
+                : t('textView.truncatedDoc')}
             </Callout>
           </div>
         )}
-        <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5">
+        <div className="flex-1 min-h-0 overflow-auto p-4 sm:p-5">
           {doc.binary ? (
-            <p className="text-body text-pn-muted">{t('textView.binary')}</p>
+            <p className="text-body text-pn-muted">{t(local ? 'viewer.localFailed' : 'textView.binary')}</p>
           ) : doc.text.length === 0 ? (
             <p className="text-body text-pn-muted">{t('textView.empty')}</p>
+          ) : doc.rows ? (
+            <table aria-label={filename} className="w-max min-w-full text-compact border-collapse">
+              <tbody>
+                {doc.rows.map((row, i) => (
+                  <tr key={i} className="first:bg-track first:font-medium">
+                    {row.map((cell, j) => (
+                      <td key={j} dir="auto" className="border border-divider px-3 py-2 max-w-96 align-top whitespace-pre-wrap break-words">
+                        {cell}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           ) : (
             <pre
               dir="auto"
-              className="m-0 font-mono text-compact leading-relaxed whitespace-pre-wrap break-words text-pn"
+              className={
+                rich
+                  ? 'm-0 font-sans text-body leading-relaxed whitespace-pre-wrap break-words text-pn'
+                  : 'm-0 font-mono text-compact leading-relaxed whitespace-pre-wrap break-words text-pn'
+              }
             >
               <HighlightedText
                 text={doc.text}
@@ -225,17 +319,26 @@ export function TextView({ uuid }: { uuid: string }) {
   );
 }
 
-/** The card preview of a Files note holding one plain-text file. Spans
+/** The card preview of a Files note holding one plain-text or rich-document file. Spans
  *  throughout because this sits inside a button in `FilePreview`. */
-export function TextCover({ uuid }: { uuid: string }) {
+export function TextCover({ uuid, rich = false, filename = '', mime = '' }: {
+  uuid: string;
+  rich?: boolean;
+  filename?: string;
+  mime?: string;
+}) {
   const { t } = useTranslation('media');
-  const state = useTextDoc(uuid);
+  const state = useTextDoc(uuid, rich, filename, mime);
   if (state === 'loading' || state.kind !== 'ok') {
     const message = state === 'loading'
       ? t('textView.loading')
-      : state.kind === 'damaged'
-        ? t('attachment.damaged')
-        : t('textView.failed');
+      : state.kind === 'encrypted'
+        ? t('textView.encrypted')
+        : state.kind === 'tooLarge'
+          ? t('attachment.previewTooLarge')
+          : state.kind === 'damaged'
+            ? t('attachment.damaged')
+            : t('textView.failed');
     return (
       <span className="block px-4 py-10 text-body text-center text-pn-muted">
         {message}
@@ -253,7 +356,7 @@ export function TextCover({ uuid }: { uuid: string }) {
   return (
     <span className="block p-4 text-start">
       <span
-        className="block font-mono text-compact text-pn-soft leading-snug line-clamp-6 whitespace-pre-wrap break-words"
+        className={`block ${rich ? 'font-sans' : 'font-mono'} text-compact text-pn-soft leading-snug line-clamp-6 whitespace-pre-wrap break-words`}
         dir="auto"
       >
         {doc.text.slice(0, 600)}

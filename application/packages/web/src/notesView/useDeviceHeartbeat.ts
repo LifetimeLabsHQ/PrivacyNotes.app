@@ -35,7 +35,7 @@ export function useDeviceHeartbeat(args: {
       if (!navigator.onLine || !hasLiveSignIn()) return;
       const signedInAt = signInStamp();
       const livePhrase = auth.phrase;
-      const ok = await heartbeat(supabase, auth.deviceId, force);
+      const ok = await heartbeat(supabase, auth.deviceId, force, auth.pubkey);
       if (!hasLiveSignIn() || signedOutSince(signedInAt) || !isLivePhrase(livePhrase)) return;
       if (!ok) await forceSignOut('device revoked');
       // The 2FA gate refused this session: it may be one a phrase change
@@ -52,9 +52,11 @@ export function useDeviceHeartbeat(args: {
       if (!document.hidden) void check(true);
     };
     document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('online', onVisibility);
     return () => {
       clearInterval(interval);
       document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('online', onVisibility);
     };
-  }, [supabase, auth.deviceId, auth.phrase, unsyncedLocal, forceSignOut]);
+  }, [supabase, auth.deviceId, auth.pubkey, auth.phrase, unsyncedLocal, forceSignOut]);
 }

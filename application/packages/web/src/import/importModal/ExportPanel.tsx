@@ -58,7 +58,7 @@ export function ExportPanel({
   const hasContacts = notes.some((n) => n.type === 'contact' && n.trashed !== 1);
   // The live ones: both Vault files leave out what sits in the Trash.
   const hasVaultItems = notes.some(
-    (n) => n.deleted !== 1 && n.trashed !== 1 && (n.type === 'login' || n.type === 'card' || n.type === 'identity' || n.type === 'ssh-key' || n.type === 'wifi' || n.type === 'persona'),
+    (n) => n.deleted !== 1 && n.trashed !== 1 && (n.type === 'login' || n.type === 'card' || n.type === 'identity' || n.type === 'ssh-key' || n.type === 'wifi' || n.type === 'persona' || n.type === 'custom'),
   );
   const hasBookmarks = notes.some(
     (n) => n.type === 'link' && n.deleted !== 1 && n.trashed !== 1,

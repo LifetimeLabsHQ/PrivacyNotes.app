@@ -55,6 +55,7 @@ import {
   ArrowUUpLeft,
   ArrowUUpRight,
   SquareSplitHorizontal,
+  PaintRoller,
   TextTSlash,
 } from './icons';
 
@@ -132,6 +133,7 @@ export const FORMAT_BAR_LOOK: Record<string, { Icon: Icon; label: string }> = {
   markdownView: { Icon: ArticleMedium, label: 'formatBar.items.markdownView' },
   copyAsPlain: { Icon: ClipboardText, label: 'bodyMenu.copyAsPlain' },
   copyAsMarkdown: { Icon: FileMd, label: 'bodyMenu.copyAsMarkdown' },
+  formatPainter: { Icon: PaintRoller, label: 'toolbar.formatPainter' },
   clearFormatting: { Icon: TextTSlash, label: 'bodyMenu.clearFormatting' },
 };
 
@@ -166,6 +168,7 @@ export const FORMAT_BAR_SEARCH_KEYWORDS: Readonly<Record<string, string>> = {
   table: 'grid spreadsheet',
   hr: 'divider rule line separator ---',
   callout: 'admonition alert box > [!',
+  badge: 'badge badges pill',
   quote: 'blockquote citation >',
   codeblock: 'fence snippet pre ```',
   copybox: 'clipboard snippet ```copy',
@@ -195,4 +198,5 @@ export const FORMAT_BAR_SEARCH_KEYWORDS: Readonly<Record<string, string>> = {
   footnote: 'reference citation [^1]',
   superscript: 'sup exponent',
   subscript: 'sub index',
+  formatPainter: 'copy paste style brush paint format',
 };

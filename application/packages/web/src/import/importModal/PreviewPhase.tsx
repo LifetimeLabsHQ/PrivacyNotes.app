@@ -1,20 +1,61 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { bytesToBase64 } from '@notes/shared';
 import type { ReactNode } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import type { PhotoEstimate, QuotaCheck } from '../importPreflight';
 import { withFolderPathTags } from '../folderImport';
 import { withBrowserTags } from '../browserBookmarks';
 import type { ParsedImport } from '../types';
+import { parseLoginBody } from '../../loginBody';
+import { isVaultItemType } from '../../vaultExpiry';
 import { effectiveNoteTags } from '../../inlineTags';
+import { normalizeTag } from '../../notesRepo';
 import { previewSpaceTargets } from '../../spaces';
 import { useSpaces } from '../../SpacesContext';
 import { destinationGroups, existingImportFolder, type ImportDestination, type ImportTarget } from '../destination';
 import { backupSettingsNames } from '../../backupRestore';
-import { listOf } from '../../scheduleText';
+import { EffectCounts, type RestoreEffects } from './restoreEffects';
+import { contactSecondLine, parseContactBody } from '../../contactBody';
+import { scheduleOf } from '../../schedule';
+import { parseScene, toExcalidrawFile } from '../../drawing/scene';
+import { describeSchedule, listOf } from '../../scheduleText';
 import { formatBytes } from '../../formatBytes';
 import { SETTINGS_HELP, SectionEyebrow, StatTile } from '../../settingsUI';
 import { Callout, Checkbox, Select } from '../../ui';
 import { computeTypeCounts } from './typeCounts';
+
+function DrawingPreview({ parsed }: { parsed: ParsedImport }) {
+  const { t } = useTranslation('media');
+  const [src, setSrc] = useState<string | null>();
+  useEffect(() => {
+    let cancelled = false;
+    let url: string | undefined;
+    setSrc(undefined);
+    void import('../../drawing/exportDrawing').then(async ({ exportDrawingBlob }) => {
+      if (cancelled) return;
+      const scene = parseScene(parsed.notes[0]!.body);
+      if (!scene) { setSrc(null); return; }
+      // Only use bytes supplied by this file. Never resolve a vault reference.
+      const images = new Map<string, string>();
+      for (const [id, file] of Object.entries(scene.files)) {
+        const blob = parsed.blobs?.get(file.src);
+        if (blob) images.set(id, `data:${blob.mime};base64,${bytesToBase64(blob.data)}`);
+      }
+      const png = await exportDrawingBlob(toExcalidrawFile(scene, images), 'png', { thumbnail: true });
+      if (cancelled) return;
+      url = URL.createObjectURL(png);
+      setSrc(url);
+    }).catch(() => { if (!cancelled) setSrc(null); });
+    return () => {
+      cancelled = true;
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [parsed]);
+
+  return src
+    ? <img src={src} alt={parsed.notes[0]!.title} className="w-full max-h-72 object-contain rounded-md border border-divider" />
+    : <p role="status" className={SETTINGS_HELP}>{t(src === null ? 'image.loadFailed' : 'image.loading')}</p>;
+}
 
 /** The "Add to" row: where the import puts its items. */
 export function DestinationRow({
@@ -90,6 +131,9 @@ export function PreviewPhase({
   importerLabel,
   file,
   parsed,
+  alreadyImported = 0,
+  newNotes,
+  effects,
   quotaCheck,
   sourceTag,
   autoTag,
@@ -104,11 +148,17 @@ export function PreviewPhase({
   oversizeCount = 0,
   splitOversize,
   onSplitOversizeChange,
+  onRecoveryChange,
+  bookmarkArchiveAcknowledged,
+  onBookmarkArchiveAcknowledged,
   destinationRow,
 }: {
   importerLabel: string;
   file: { name: string; size: number };
   parsed: ParsedImport;
+  alreadyImported?: number;
+  newNotes?: ParsedImport['notes'];
+  effects?: RestoreEffects;
   quotaCheck: QuotaCheck | null;
   /** The importer's source tag; with `onAutoTagChange` the step offers it. */
   sourceTag?: string;
@@ -125,31 +175,75 @@ export function PreviewPhase({
   oversizeCount?: number;
   splitOversize?: boolean;
   onSplitOversizeChange?: (v: boolean) => void;
+  onRecoveryChange?: (enabled: boolean) => void;
+  bookmarkArchiveAcknowledged?: boolean;
+  onBookmarkArchiveAcknowledged?: (v: boolean) => void;
   destinationRow?: ReactNode;
 }) {
-  const { t } = useTranslation('importExport');
+  const { t, i18n } = useTranslation('importExport');
   const { spaceSlots } = useSpaces();
   const { warnings, transforms, notes } = parsed;
-  const typeCounts = computeTypeCounts(notes);
   const folderCount = parsed.folders?.length ?? 0;
-  const fileCount = parsed.blobs?.size ?? 0;
+  const mediaCount = parsed.previewFileCount ?? parsed.blobs?.size ?? Object.keys(parsed.blobSizes ?? {}).length;
   // Every importer that rebuilds a folder tree (Obsidian vaults,
   // Notesnook notebooks) gets the folder-tag toggle. Our own backups
   // rebuild one too, but the Restore tab passes no toggle and a restore
   // adds no folder tags.
   const showFolderTags = folderCount > 0;
-  // Only Firefox writes these, and only for bookmarks the user labelled,
-  // so the toggle appears only when the file actually carries some.
-  const showBrowserTags = notes.some((n) => (n.browserTags?.length ?? 0) > 0);
-  const allLinks = notes.length > 0 && notes.every((n) => n.type === 'link');
-  const allContacts = notes.length > 0 && notes.every((n) => n.type === 'contact');
-  const allEvents = notes.length > 0 && notes.every((n) => n.type === 'event');
-  // Our own backups carry each note's id, and a restore matches it to the
-  // copy the vault holds. A backup written before ids were carried adds
-  // everything again, so it keeps the duplicates warning. Only the
-  // PrivacyNotes backup formats set an id (ImportedNote.id), so this reads
-  // the file itself rather than the importer that opened it.
-  const allOwn = notes.length > 0 && notes.every((n) => !!n.id);
+  // Memoize whole-import scans on `[notes]` so toggling options or changing
+  // the destination dropdown never re-walks 200k notes per click.
+  const scan = useMemo(() => {
+    let hasBrowserTags = false;
+    let allLinks = notes.length > 0;
+    let allContacts = notes.length > 0;
+    let allEvents = notes.length > 0;
+    let allOwn = notes.length > 0;
+    let hasVault = false;
+    let hasCustom = false;
+    const baseTags = new Set<string>();
+    const folderTagSet = new Set<string>();
+    const browserTagSet = new Set<string>();
+    const seenFolderSegs = new Set<string>();
+    for (let i = 0; i < notes.length; i++) {
+      const n = notes[i]!;
+      if (n.type !== 'link') allLinks = false;
+      if (n.type !== 'contact') allContacts = false;
+      if (n.type !== 'event') allEvents = false;
+      if (!n.id) allOwn = false;
+      if (isVaultItemType(n.type ?? 'note')) hasVault = true;
+      if (n.type === 'custom') hasCustom = true;
+      const eff = effectiveNoteTags(n);
+      for (let j = 0; j < eff.length; j++) baseTags.add(eff[j]!);
+      if (showFolderTags && n.folderPath && n.folderPath.length > 0) {
+        for (let j = 0; j < n.folderPath.length; j++) {
+          const seg = n.folderPath[j]!;
+          if (seenFolderSegs.has(seg)) continue;
+          seenFolderSegs.add(seg);
+          const norm = normalizeTag(seg);
+          if (norm) folderTagSet.add(norm);
+        }
+      }
+      if (n.browserTags && n.browserTags.length > 0) {
+        hasBrowserTags = true;
+        for (let j = 0; j < n.browserTags.length; j++) browserTagSet.add(n.browserTags[j]!);
+      }
+    }
+    return {
+      typeCounts: computeTypeCounts(notes),
+      showBrowserTags: hasBrowserTags,
+      allLinks,
+      allContacts,
+      allEvents,
+      allOwn,
+      hasVault,
+      hasCustom,
+      baseTags,
+      folderTagSet,
+      browserTagSet,
+    };
+  }, [notes, showFolderTags]);
+  const { typeCounts, showBrowserTags, allLinks, allContacts, allEvents, allOwn, hasVault, hasCustom } = scan;
+  const nothingNew = alreadyImported > 0 && newNotes !== undefined && newNotes.length === 0;
   // Our own full backup carries settings beside the notes (subscribed
   // calendars, the Home layout, looks); the preview names the ones it holds,
   // so a file somebody else made cannot bring them in unseen.
@@ -164,23 +258,27 @@ export function PreviewPhase({
         parsed.originalFolderIds,
       )
     : [];
-  // Reflect the folder tags the import is about to add (reactive to the
-  // toggle) so the tag counts match what actually lands, not the raw
-  // parse-time count. Non-folder imports fall through to notes unchanged.
-  const previewNotes = useMemo(() => {
-    const withFolders = showFolderTags
-      ? withFolderPathTags(notes, folderTags ?? false)
-      : notes;
+  // Only transform the small visible sample (8 items) for preview rendering and
+  // combine precomputed tag sets for uniqueTagCount, avoiding cloning 200k notes
+  // on every checkbox toggle.
+  const sample = useMemo(() => {
+    const head = notes.slice(0, PREVIEW_SAMPLE);
+    const withFolders = showFolderTags ? withFolderPathTags(head, folderTags ?? false) : head;
     return withBrowserTags(withFolders, browserTags ?? false);
   }, [showFolderTags, notes, folderTags, browserTags]);
-  const sample = previewNotes.slice(0, PREVIEW_SAMPLE);
-  const uniqueTagCount = useMemo(
-    () => new Set(previewNotes.flatMap((n) => effectiveNoteTags(n))).size,
-    [previewNotes]
-  );
+  const uniqueTagCount = useMemo(() => {
+    const addFolders = showFolderTags && (folderTags ?? false) && scan.folderTagSet.size > 0;
+    const addBrowser = (browserTags ?? false) && scan.browserTagSet.size > 0;
+    if (!addFolders && !addBrowser) return scan.baseTags.size;
+    const merged = new Set(scan.baseTags);
+    if (addFolders) for (const tag of scan.folderTagSet) merged.add(tag);
+    if (addBrowser) for (const tag of scan.browserTagSet) merged.add(tag);
+    return merged.size;
+  }, [scan, showFolderTags, folderTags, browserTags]);
   const capital = (label: string) => label.charAt(0).toUpperCase() + label.slice(1);
   const offerSourceTag = !!sourceTag && !!onAutoTagChange;
-  const hasOptions = !!destinationRow || offerSourceTag
+  const offerRecovery = !!onRecoveryChange && (!!parsed.recovery || notes.some((n) => n.id && !n.trashed && (n.type ?? 'note') === 'note'));
+  const hasOptions = offerRecovery || !!destinationRow || offerSourceTag
     || (showFolderTags && !!onFolderTagsChange)
     || (oversizeCount > 0 && !!onSplitOversizeChange)
     || (!!photoEstimate && !!onImportPhotosChange)
@@ -190,28 +288,58 @@ export function PreviewPhase({
       <div className="min-w-0">
         <h3 className="text-title font-semibold text-pn">{t('preview.title')}</h3>
         <div className="text-small text-pn-muted truncate">
-          {[importerLabel, file.name, formatBytes(file.size)].join(' \u00b7 ')}
+          {[importerLabel, parsed.formatLabel, file.name, formatBytes(file.size)].filter(Boolean).join(' \u00b7 ')}
         </div>
       </div>
+
+      {notes.length === 1 && notes[0]?.type === 'drawing' &&
+        (parsed.source === 'excalidraw' || parsed.source === 'obsidian-canvas') && (
+        <DrawingPreview parsed={parsed} />
+      )}
 
       <div className="grid gap-4 @2xl:grid-cols-[minmax(0,1fr)_14rem]">
       <div className="min-w-0 space-y-3">
       <div className="grid grid-cols-2 @md:grid-cols-4 gap-2">
         {typeCounts.length > 0
-          ? typeCounts.map((tc) => <StatTile key={tc.label} label={capital(tc.label)} value={tc.count} />)
+          ? typeCounts.map((tc) => <StatTile wrap key={tc.label} label={capital(tc.label)} value={tc.count} />)
           : <StatTile label={t('preview.items')} value={0} />}
         {folderCount > 0 && <StatTile label={t('shell:browseToggle.folders')} value={folderCount} />}
-        {fileCount > 0 && <StatTile label={t('shell:tagsRail.files')} value={fileCount} />}
+        {mediaCount > 0 && (
+          <StatTile wrap value={mediaCount} label={parsed.source === 'apple-journal'
+            ? t('preview.mediaReference', { count: mediaCount })
+            : t('preview.mediaFile', { count: mediaCount })} />
+        )}
+        {(alreadyImported > 0 || parsed.source === 'proton-pass') && (
+          <StatTile wrap label={t('preview.alreadyImported')} value={alreadyImported} />
+        )}
         <StatTile label={t('preview.uniqueTags')} value={uniqueTagCount} />
       </div>
 
-      {quotaCheck?.exceeds && (
+      {nothingNew && (
+        <Callout>{t('preview.allAlreadyImported', { count: alreadyImported })}</Callout>
+      )}
+
+      {quotaCheck?.exceedsNotes && (
+        <Callout tone="danger">
+          <Trans
+            i18nKey="importExport:preview.quotaNotesExceeded"
+            values={{
+              needed: (quotaCheck.incomingCount ?? notes.length).toLocaleString(),
+              available: (quotaCheck.availableNotes ?? 0).toLocaleString(),
+              limit: (quotaCheck.maxNotes ?? 0).toLocaleString(),
+            }}
+            components={{ strong: <strong /> }}
+          />
+        </Callout>
+      )}
+
+      {(quotaCheck?.exceedsBytes ?? (quotaCheck?.exceeds && !quotaCheck?.exceedsNotes)) && (
         <Callout tone="danger">
           <Trans
             i18nKey="importExport:preview.quotaExceeded"
             values={{
-              needed: formatBytes(quotaCheck.estimatedBytes),
-              available: formatBytes(quotaCheck.availableBytes),
+              needed: formatBytes(quotaCheck!.estimatedBytes),
+              available: formatBytes(quotaCheck!.availableBytes),
             }}
             components={{ strong: <strong /> }}
           />
@@ -234,9 +362,29 @@ export function PreviewPhase({
         </Callout>
       )}
 
+      {parsed.confirmBookmarkArchive && onBookmarkArchiveAcknowledged && (
+        <Callout tone="warning">
+          <Checkbox
+            checked={bookmarkArchiveAcknowledged ?? false}
+            onChange={(event) => onBookmarkArchiveAcknowledged(event.target.checked)}
+            label={t('preview.confirmBookmarkArchive')}
+            description={t('preview.confirmBookmarkArchiveDesc')}
+          />
+        </Callout>
+      )}
+
       {hasOptions && (
         <div className="rounded-lg border border-divider divide-y divide-divider">
           {destinationRow}
+          {offerRecovery && (
+            <Checkbox
+              checked={!!parsed.recovery}
+              onChange={(e) => onRecoveryChange(e.target.checked)}
+              label={t('preview.recoverNotes')}
+              description={t('preview.recoverNotesHelp')}
+              className={OPTION_ROW}
+            />
+          )}
 
           {offerSourceTag && (
             <Checkbox
@@ -328,6 +476,7 @@ export function PreviewPhase({
           {t('preview.backupSettings', { list: listOf(settingNames.map((k) => t(`preview.backupSetting.${k}`))) })}
         </p>
       )}
+      {effects && <EffectCounts effects={effects} />}
       {spacePreview.map((row) => (
         <p key={row.spaceId} className={SETTINGS_HELP}>
           {t('preview.spaceFolders', { count: row.count, space: row.label })}
@@ -338,13 +487,12 @@ export function PreviewPhase({
         <strong className="text-pn">
           {t('preview.headsUpLabel')}
         </strong>{' '}
-        {/* Our own backups, bookmarks and contacts are the sources apply.ts
-            matches against the vault, so the standing "you will get
-            duplicates" line is false for them. The id match comes first
-            because apply.ts runs it before the bookmark and contact rules:
-            a newer copy of a contact from our own backup updates its row,
-            it is not skipped as a lookalike. */}
-        {allOwn
+        {/* Our own backup updates matching rows by id before bookmark, contact
+            or general skip-duplicate rules run; other sources skip already-saved
+            items without modifying them. */}
+        {parsed.recovery
+          ? t(notes.length ? 'preview.recoveryCopies' : 'preview.noConflicts')
+          : allOwn
           ? t('preview.restoreMergeNote')
           : allLinks
             ? t('preview.duplicateSkipNote')
@@ -354,6 +502,13 @@ export function PreviewPhase({
                 ? t('preview.eventSkipNote')
                 : t('preview.duplicateWarning')}
       </Callout>
+
+      {hasVault && !allOwn && (
+        <p className={SETTINGS_HELP}>{t('preview.vaultBrowserNotice')}</p>
+      )}
+      {parsed.source === 'proton-pass' && hasCustom && (
+        <p className={SETTINGS_HELP}>{t('preview.protonReturningHint')}</p>
+      )}
 
       <p className={SETTINGS_HELP}>{t('preview.nothingWritten')}</p>
       </div>
@@ -366,13 +521,18 @@ export function PreviewPhase({
           <ul className="space-y-1">
             {sample.map((n, i) => {
               const tagCount = effectiveNoteTags(n).length;
+              const schedule = n.type === 'event' ? scheduleOf(n.trackers, n.type) : null;
+              const detail = n.type === 'contact' ? contactSecondLine(parseContactBody(n.body))
+                : schedule ? describeSchedule(schedule, i18n.getFixedT(null, 'shell')) : '';
               const meta = [
+                n.type === 'login' ? parseLoginBody(n.body).username : '',
                 n.folderPath?.join(' / '),
                 tagCount > 0 ? t('shell:noteOptionsMenu.tagCount', { count: tagCount }) : '',
               ].filter(Boolean).join(' \u00b7 ');
               return (
                 <li key={i} className="min-w-0 rounded-md border border-divider px-2.5 py-1.5">
                   <div className="truncate text-small font-medium text-pn">{n.title || t('common:state.untitled')}</div>
+                  {detail && <div className="text-small text-pn-muted [overflow-wrap:anywhere]">{detail}</div>}
                   {meta && <div className="truncate text-meta text-pn-muted">{meta}</div>}
                 </li>
               );

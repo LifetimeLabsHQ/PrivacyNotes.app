@@ -1,0 +1,94 @@
+{
+  "write": {
+    "saved": "Zapisano.",
+    "autosaved": "Już zapisano automatycznie.",
+    "changedOnDisk": "Nie zapisano: plik zmienił się na dysku.",
+    "failed": "Nie zapisano. Twój tekst nadal tu jest."
+  },
+  "clipboard": {
+    "readFailed": "Vim nie mógł odczytać schowka. Wklej w zwykły sposób.",
+    "reading": "Vim czeka na odczyt schowka. Esc anuluje.",
+    "pasteDropped": "Nie wklejono ze schowka: tekst w miejscu wklejenia zmienił się w międzyczasie.",
+    "writeFailed": "Vim nie mógł zapisać do schowka. Tekst nadal jest w rejestrze.",
+    "inNormal": "Vim nie odczytuje schowka w :normal."
+  },
+  "map": {
+    "invalid": "Nieprawidłowe mapowanie: {{input}}",
+    "none": "Brak takiego mapowania: {{input}}",
+    "empty": "Nie znaleziono mapowania",
+    "noKey": "Nie dodano, żaden klawisz nie wysyła tu {{input}}"
+  },
+  "unsupported": "Nieobsługiwane: {{input}}",
+  "noFormatted": "Brak widoku sformatowanego",
+  "nestedGlobal": "Nie uruchomiono: :g lub :v wewnątrz innego :g lub :v.",
+  "interrupted": "Przerwano",
+  "err": {
+    "address": "E14: Nieprawidłowy adres",
+    "expr": "E15: Nieprawidłowe wyrażenie",
+    "range": "E16: Nieprawidłowy zakres",
+    "noInsert": "E29: Brak wcześniej wprowadzonego tekstu",
+    "noPrevSub": "E33: Brak poprzedniego wyrażenia regularnego zamiany",
+    "noPrevRe": "E35: Brak poprzedniego wyrażenia regularnego",
+    "moveIntoSelf": "E134: Nie można przenieść zakresu wierszy do samego siebie",
+    "markName": "E191: Argument musi być literą albo apostrofem lub grawisem",
+    "hitTop": "E384: Szukanie osiągnęło POCZĄTEK bez dopasowania: {{pattern}}",
+    "hitBottom": "E385: Szukanie osiągnęło KONIEC bez dopasowania: {{pattern}}",
+    "argRequired": "E471: Wymagany argument",
+    "positive": "E487: Argument musi być dodatni",
+    "noBang": "E477: Znak ! jest niedozwolony",
+    "noRange": "E481: Zakres jest niedozwolony",
+    "trailing": "E488: Nadmiarowe znaki: {{input}}",
+    "markNotSet": "Błąd: Znacznik nieustawiony",
+    "delmarksArg": "Wymagany argument"
+  },
+  "substituted_many": "Zamiany: {{subs}} w {{count}} wierszach",
+  "substituted_one": "Zamiany: {{subs}} w {{count}} wierszu",
+  "matchedOne": "1 dopasowanie w 1 wierszu",
+  "matched_many": "Dopasowania: {{subs}} w {{count}} wierszach",
+  "matched_one": "Dopasowania: {{subs}} w {{count}} wierszu",
+  "patternNotFound": "E486: Nie znaleziono wzorca: {{pattern}}",
+  "regex": {
+    "unmatched": "{{code}}: Niedopasowany znak {{atom}}",
+    "brace": "E554: Błąd składni w \\{...}",
+    "backref": "E65: Niedozwolone odwołanie wsteczne",
+    "multi": "E871: (NFA regexp) Kwantyfikator nie może stać po kwantyfikatorze",
+    "misplaced": "E866: (NFA regexp) Niewłaściwe położenie {{char}}",
+    "invalid": "E383: Nieprawidłowy ciąg wyszukiwania: {{pattern}}"
+  },
+  "nothingIn": "E353: Rejestr {{name}} jest pusty",
+  "wrapBottom": "szukanie osiągnęło KONIEC, kontynuacja od POCZĄTKU",
+  "wrapTop": "szukanie osiągnęło POCZĄTEK, kontynuacja od KOŃCA",
+  "yanked": "Skopiowano wiersze ({{n}}){{into}}",
+  "yankedBlock": "Skopiowano blok wierszy ({{n}}){{into}}",
+  "yankedInto": " do \"{{name}}",
+  "moreLines": "Więcej wierszy: {{n}}",
+  "fewerLines": "Mniej wierszy: {{n}}",
+  "shifted_many": "Wiersze ({{n}}) przesunięto ({{dir}}) {{count}} razy",
+  "shifted_one": "Wiersze ({{n}}) przesunięto ({{dir}}) {{count}} raz",
+  "registersHeader": "Typ Nazwa Zawartość",
+  "mode": {
+    "insert": "-- WPROWADZANIE --",
+    "insertOne": "-- (wprowadzanie) --",
+    "replace": "-- ZASTĘPOWANIE --",
+    "visual": "-- WIZUALNY --",
+    "visualLine": "-- WIZUALNY WIERSZOWY --",
+    "visualBlock": "-- WIZUALNY BLOKOWY --"
+  },
+  "recording": "nagrywanie @{{name}}",
+  "set": {
+    "unknown": "Nieznana opcja: {{input}}",
+    "value": "Nieprawidłowy argument: {{input}}",
+    "number": "Po znaku = wymagana jest liczba: {{input}}",
+    "positive": "Argument musi być dodatni: {{input}}",
+    "trailing": "Nadmiarowe znaki na końcu: {{input}}",
+    "character": "Niedozwolony znak <{{character}}>: {{input}}",
+    "noEffect": "Brak efektu tutaj: {{input}}"
+  },
+  "vimrc": {
+    "unknown": "Nieznane polecenie: {{input}}",
+    "tooBig": "Plik vimrc ma ponad 64 KB, więc żadne jego ustawienie nie zostało zastosowane."
+  },
+  "shifted_few": "Wiersze ({{n}}) przesunięto ({{dir}}) {{count}} razy",
+  "matched_few": "Dopasowania: {{subs}} w {{count}} wierszach",
+  "substituted_few": "Zamiany: {{subs}} w {{count}} wierszach"
+}

@@ -18,6 +18,44 @@ import { NO_TEXT_ASSIST } from './formFields';
 const SEARCH_EMIT_DEBOUNCE_MS = 150;
 const CMD_MIN_WIDTH = 185;
 
+/**
+ * Search field placeholder key (under `notes:search.*`) for every view that
+ * renders through `NotesList`. Home (`dashboard`) and All (`home`) search
+ * across all item types, so neither should say "Search notes…". GitHub #1157.
+ */
+export function notesListSearchPlaceholderKey(view: string):
+  | 'search.placeholderAll'
+  | 'search.placeholderPinned'
+  | 'search.placeholderJournal'
+  | 'search.placeholderArchive'
+  | 'search.placeholderTrash'
+  | 'search.placeholderVault'
+  | 'search.placeholderEvents'
+  | 'search.placeholderDrawings'
+  | 'search.placeholderNotes' {
+  switch (view) {
+    case 'dashboard':
+    case 'home':
+      return 'search.placeholderAll';
+    case 'starred':
+      return 'search.placeholderPinned';
+    case 'journal':
+      return 'search.placeholderJournal';
+    case 'archive':
+      return 'search.placeholderArchive';
+    case 'trash':
+      return 'search.placeholderTrash';
+    case 'vault':
+      return 'search.placeholderVault';
+    case 'calendar':
+      return 'search.placeholderEvents';
+    case 'drawings':
+      return 'search.placeholderDrawings';
+    default:
+      return 'search.placeholderNotes';
+  }
+}
+
 export function ListSearchInput({
   value,
   onChange,
@@ -26,6 +64,7 @@ export function ListSearchInput({
   tabIndex,
   onKeyDown,
   ariaLabel,
+  compact = false,
 }: {
   value: string;
   onChange: (v: string) => void;
@@ -34,6 +73,8 @@ export function ListSearchInput({
   tabIndex?: number | undefined;
   onKeyDown?: (e: React.KeyboardEvent<HTMLInputElement>) => void;
   ariaLabel?: string;
+  /** Tighter height and `text-body` size for popover pickers (e.g. OAuth provider search). */
+  compact?: boolean;
 }) {
   const { t } = useTranslation('common');
   const [draft, setDraft] = useState(value);
@@ -48,6 +89,7 @@ export function ListSearchInput({
   // restored state) - but never our own echoes bouncing back.
   useEffect(() => {
     if (value !== lastEmittedRef.current) {
+      if (debounceRef.current) window.clearTimeout(debounceRef.current);
       lastEmittedRef.current = value;
       setDraft(value);
     }
@@ -100,12 +142,13 @@ export function ListSearchInput({
   };
 
   return (
-    <div ref={wrapRef} className="relative flex-1 min-w-0">
+    <div ref={wrapRef} className={`pn-search-wrap relative flex-1 min-w-0 ${compact ? 'min-h-8 max-h-8' : 'min-h-10 max-h-10 [@media(hover:none)]:min-h-11 [@media(hover:none)]:max-h-11'}`}>
       <MagnifyingGlass
         aria-hidden="true"
         className="pointer-events-none absolute start-2.5 top-1/2 -translate-y-1/2 text-pn-muted"
       />
       <input
+        dir={draft ? 'auto' : undefined}
         ref={inputRef}
         data-search-field=""
         tabIndex={tabIndex}
@@ -113,6 +156,12 @@ export function ListSearchInput({
         onChange={(e) => handleChange(e.target.value)}
         placeholder={placeholder}
         aria-label={ariaLabel}
+        onBlur={() => {
+          // Commit before a sidebar click so pending typing cannot overwrite a saved search.
+          if (!commandsHere || draft === lastEmittedRef.current) return;
+          if (debounceRef.current) window.clearTimeout(debounceRef.current);
+          emit(draft);
+        }}
         onKeyDown={(e) => {
           onKeyDown?.(e);
           // In an overlay, Escape clears the text first; the Escape stack lets
@@ -126,9 +175,9 @@ export function ListSearchInput({
         enterKeyHint="search"
         autoComplete="off"
         {...NO_TEXT_ASSIST}
-        className={`pn-search-well w-full h-10 [@media(hover:none)]:h-11 rounded-md bg-surface-2 border border-divider ps-8 ${
-          draft || (commandsHere && showCmdBtn) ? 'pe-10' : 'pe-3'
-        } text-row focus:outline-none focus:border-accent placeholder:text-pn-muted`}
+        className={`pn-search-well w-full ${compact ? 'pn-search-compact h-8 text-body' : 'h-10 [@media(hover:none)]:h-11 text-row'} rounded-md bg-surface-2 border border-divider ${
+          draft ? 'px-10' : commandsHere && showCmdBtn ? 'ps-8 pe-10' : 'ps-8 pe-3'
+        } focus:outline-none focus:border-accent placeholder:text-pn-muted`}
       />
       {/* The way into command mode without the ">" key. It shows only on an
           empty field when wide enough: once there is text, the clear button takes its place.

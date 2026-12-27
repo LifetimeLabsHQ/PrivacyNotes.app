@@ -87,14 +87,14 @@ export interface DuplicatePair {
 
 /**
  * Exact-URL duplicate bookmark pairs: groups live, unlocked
- * bookmarks by `linkDedupeKey` and excludes dismissed pairs. Optional `cap`
- * bounds the returned list (unbounded by default so the UI can show the real
- * total and paginate).
+ * bookmarks by `linkDedupeKey` and excludes dismissed pairs. A count-only
+ * caller can pass zero for the page size.
  */
 export function findBookmarkDuplicates(
   notes: readonly BookmarkDuplicateInput[],
   isHidden: (a: string, b: string) => boolean,
-  cap = Infinity,
+  cap = DUPLICATE_CAP,
+  count?: (total: number) => void,
 ): DuplicatePair[] {
   const byKey = new Map<string, string[]>();
   for (const n of notes) {
@@ -108,6 +108,7 @@ export function findBookmarkDuplicates(
     else byKey.set(key, [n.id]);
   }
   const pairs: DuplicatePair[] = [];
+  let total = 0;
   for (const ids of byKey.values()) {
     if (ids.length < 2) continue;
     for (let i = 0; i < ids.length; i++) {
@@ -115,10 +116,12 @@ export function findBookmarkDuplicates(
         const a = ids[i]!;
         const b = ids[j]!;
         if (isHidden(a, b)) continue;
-        pairs.push({ a, b, kind: 'bookmark' });
-        if (pairs.length >= cap) return pairs;
+        total++;
+        if (pairs.length < cap) pairs.push({ a, b, kind: 'bookmark' });
+        if (!count && pairs.length >= cap) return pairs;
       }
     }
   }
+  count?.(total);
   return pairs;
 }

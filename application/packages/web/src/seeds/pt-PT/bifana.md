@@ -27,7 +27,7 @@ Uma bifana é uma sandes portuguesa de porco. Porco às fatias finas, estufado e
 | Folhas de louro | 3 |
 | Piri-piri | o que te atreveres |
 
-Gordura para o tacho: óleo neutro, azeite, banha ou sebo de vaca. O que estiver aberto.
+Gordura para o tacho: óleo neutro, azeite, banha ou sebo de vaca. O que tiveres disponível.
 
 Esta receita perdoa muito. Salta o que não tiveres. Troca pelo que gostares mais. Continua a resultar.
 

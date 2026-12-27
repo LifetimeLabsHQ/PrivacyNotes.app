@@ -1,0 +1,94 @@
+{
+  "write": {
+    "saved": "Uložené.",
+    "autosaved": "Už uložené automaticky.",
+    "changedOnDisk": "Neuložené: súbor sa na disku zmenil.",
+    "failed": "Neuložené. Tvoj text je stále tu."
+  },
+  "clipboard": {
+    "readFailed": "Vim nedokázal prečítať schránku. Namiesto toho vlož text ako zvyčajne.",
+    "reading": "Vim čaká na prečítanie schránky. Esc to zruší.",
+    "pasteDropped": "Obsah schránky sa nevložil: cieľový text sa medzitým zmenil.",
+    "writeFailed": "Vim nedokázal zapísať do schránky. Text je stále v registri.",
+    "inNormal": "Vim nečíta schránku v príkaze :normal."
+  },
+  "map": {
+    "invalid": "Neplatné mapovanie: {{input}}",
+    "none": "Takéto mapovanie neexistuje: {{input}}",
+    "empty": "Nenašlo sa žiadne mapovanie",
+    "noKey": "Nepridané, žiadny kláves tu neposiela {{input}}"
+  },
+  "unsupported": "Nepodporované: {{input}}",
+  "noFormatted": "Formátované zobrazenie tu nie je dostupné",
+  "nestedGlobal": "Nespustené: :g alebo :v vnútri iného :g alebo :v.",
+  "interrupted": "Prerušené",
+  "err": {
+    "address": "E14: Neplatná adresa",
+    "expr": "E15: Neplatný výraz",
+    "range": "E16: Neplatný rozsah",
+    "noInsert": "E29: Zatiaľ nebol vložený žiadny text",
+    "noPrevSub": "E33: Žiadny predchádzajúci regulárny výraz na nahradenie",
+    "noPrevRe": "E35: Žiadny predchádzajúci regulárny výraz",
+    "moveIntoSelf": "E134: Rozsah riadkov nemožno presunúť do seba samého",
+    "markName": "E191: Argument musí byť písmeno alebo priama či spätná úvodzovka",
+    "hitTop": "E384: Hľadanie narazilo na ZAČIATOK bez zhody pre: {{pattern}}",
+    "hitBottom": "E385: Hľadanie narazilo na KONIEC bez zhody pre: {{pattern}}",
+    "argRequired": "E471: Vyžaduje sa argument",
+    "positive": "E487: Argument musí byť kladný",
+    "noBang": "E477: Znak ! nie je povolený",
+    "noRange": "E481: Rozsah nie je povolený",
+    "trailing": "E488: Znaky navyše: {{input}}",
+    "markNotSet": "Chyba: Značka nie je nastavená",
+    "delmarksArg": "Vyžaduje sa argument"
+  },
+  "substituted_other": "Počet nahradení: {{subs}} na {{count}} riadkoch",
+  "matchedOne": "1 zhoda na 1 riadku",
+  "matched_other": "Počet zhôd: {{subs}} na {{count}} riadkoch",
+  "patternNotFound": "E486: Vzor sa nenašiel: {{pattern}}",
+  "regex": {
+    "unmatched": "{{code}}: Nespárované {{atom}}",
+    "brace": "E554: Chyba syntaxe v \\{...}",
+    "backref": "E65: Neplatný spätný odkaz",
+    "multi": "E871: (NFA regexp) Kvantifikátor nemôže nasledovať za kvantifikátorom",
+    "misplaced": "E866: (NFA regexp) Nesprávne umiestnený znak {{char}}",
+    "invalid": "E383: Neplatný reťazec vyhľadávania: {{pattern}}"
+  },
+  "nothingIn": "E353: V registri {{name}} nič nie je",
+  "wrapBottom": "hľadanie narazilo na KONIEC, pokračuje sa od ZAČIATKU",
+  "wrapTop": "hľadanie narazilo na ZAČIATOK, pokračuje sa od KONCA",
+  "yanked": "Skopírované riadky: {{n}}{{into}}",
+  "yankedBlock": "Skopírovaný blok riadkov: {{n}}{{into}}",
+  "yankedInto": " do registra \"{{name}}",
+  "moreLines": "Pribudlo riadkov: {{n}}",
+  "fewerLines": "Ubudlo riadkov: {{n}}",
+  "shifted_other": "Riadky ({{n}}) posunuté ({{dir}}) {{count}}-krát",
+  "registersHeader": "Typ Názov Obsah",
+  "mode": {
+    "insert": "-- VKLADANIE --",
+    "insertOne": "-- (vkladanie) --",
+    "replace": "-- NAHRÁDZANIE --",
+    "visual": "-- VIZUÁLNY --",
+    "visualLine": "-- VIZUÁLNY RIADOK --",
+    "visualBlock": "-- VIZUÁLNY BLOK --"
+  },
+  "recording": "nahrávanie @{{name}}",
+  "set": {
+    "unknown": "Neznáma voľba: {{input}}",
+    "value": "Neplatný argument: {{input}}",
+    "number": "Za znakom = musí byť číslo: {{input}}",
+    "positive": "Argument musí byť kladný: {{input}}",
+    "trailing": "Znaky navyše: {{input}}",
+    "character": "Nepovolený znak <{{character}}>: {{input}}",
+    "noEffect": "Tu nemá účinok: {{input}}"
+  },
+  "vimrc": {
+    "unknown": "Neznámy príkaz: {{input}}",
+    "tooBig": "Súbor vimrc má viac ako 64 KB, preto sa z neho nič nepoužilo."
+  },
+  "shifted_one": "Riadky ({{n}}) posunuté ({{dir}}) {{count}}-krát",
+  "shifted_few": "Riadky ({{n}}) posunuté ({{dir}}) {{count}}-krát",
+  "matched_one": "Počet zhôd: {{subs}} na {{count}} riadku",
+  "matched_few": "Počet zhôd: {{subs}} na {{count}} riadkoch",
+  "substituted_one": "Počet nahradení: {{subs}} na {{count}} riadku",
+  "substituted_few": "Počet nahradení: {{subs}} na {{count}} riadkoch"
+}

@@ -90,12 +90,6 @@ async function decodeDrawable(file: File): Promise<{ source: CanvasImageSource; 
   }
 }
 
-function canvasToBlob(canvas: HTMLCanvasElement, mime: string, quality?: number): Promise<Blob | null> {
-  return new Promise((resolve) => {
-    canvas.toBlob((blob) => resolve(blob), mime, quality);
-  });
-}
-
 function hasAlpha(ctx: CanvasRenderingContext2D, size: number): boolean {
   const { data } = ctx.getImageData(0, 0, size, size);
   for (let i = 3; i < data.length; i += 4) {
@@ -131,9 +125,12 @@ function quantizeCanvas(source: HTMLCanvasElement, levels: number): HTMLCanvasEl
   return copy;
 }
 
-async function blobToDataUrl(blob: Blob): Promise<string> {
+async function tryEncode(canvas: HTMLCanvasElement, mime: string, quality?: number): Promise<string | null> {
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, mime, quality));
+  if (!blob || blob.type !== mime || blob.size <= 0 || blob.size > CUSTOM_ICON_MAX_BYTES) return null;
   const bytes = new Uint8Array(await blob.arrayBuffer());
-  return `data:${blob.type};base64,${bytesToBase64(bytes)}`;
+  const url = `data:${blob.type};base64,${bytesToBase64(bytes)}`;
+  return isValidCustomIconDataUrl(url) ? url : null;
 }
 
 /** Resize an uploaded image file to `targetPx` square (default 48x48 px,
@@ -164,36 +161,23 @@ export async function processCustomIcon(file: File, targetPx = CUSTOM_ICON_PX): 
 
     // 1. Try WebP first (best ratio + alpha everywhere except iOS WebKit).
     for (const q of [0.85, 0.72, 0.55]) {
-      const blob = await canvasToBlob(canvas, 'image/webp', q);
-      if (blob && blob.type === 'image/webp' && blob.size > 0 && blob.size <= CUSTOM_ICON_MAX_BYTES) {
-        const url = await blobToDataUrl(blob);
-        if (isValidCustomIconDataUrl(url)) return url;
-      }
+      const url = await tryEncode(canvas, 'image/webp', q);
+      if (url) return url;
     }
 
     // 2. Fallback: JPEG for opaque icons, PNG (with gentle quantization fallback) for transparent ones.
     const transparent = hasAlpha(ctx, size);
     if (!transparent) {
       for (const q of [0.85, 0.7, 0.55, 0.4]) {
-        const blob = await canvasToBlob(canvas, 'image/jpeg', q);
-        if (blob && blob.type === 'image/jpeg' && blob.size > 0 && blob.size <= CUSTOM_ICON_MAX_BYTES) {
-          const url = await blobToDataUrl(blob);
-          if (isValidCustomIconDataUrl(url)) return url;
-        }
+        const url = await tryEncode(canvas, 'image/jpeg', q);
+        if (url) return url;
       }
     } else {
-      const png = await canvasToBlob(canvas, 'image/png');
-      if (png && png.type === 'image/png' && png.size > 0 && png.size <= CUSTOM_ICON_MAX_BYTES) {
-        const url = await blobToDataUrl(png);
-        if (isValidCustomIconDataUrl(url)) return url;
-      }
+      const png = await tryEncode(canvas, 'image/png');
+      if (png) return png;
       for (const levels of [32, 16, 8, 4]) {
-        const qCanvas = quantizeCanvas(canvas, levels);
-        const qBlob = await canvasToBlob(qCanvas, 'image/png');
-        if (qBlob && qBlob.type === 'image/png' && qBlob.size > 0 && qBlob.size <= CUSTOM_ICON_MAX_BYTES) {
-          const url = await blobToDataUrl(qBlob);
-          if (isValidCustomIconDataUrl(url)) return url;
-        }
+        const url = await tryEncode(quantizeCanvas(canvas, levels), 'image/png');
+        if (url) return url;
       }
     }
 

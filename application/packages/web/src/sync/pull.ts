@@ -1,28 +1,29 @@
+// Check account ownership and note binding before accepting remote rows.
+// A late response must not cross vaults or substitute a different note.
 import { decryptNote, base64ToBytes, checkNoteBind } from '@notes/shared';
-import { recordSyncFault } from '../syncFaults';
 import { ownsLocalData } from '../authStorage';
 import { db } from '../db';
 import { callSyncTick, heartbeat, isSyncTickAvailable, type SyncTickOutcome } from '../devices';
 import { signedOutSince } from '../liveSignIn';
 import { isMfaRefusal, MfaRequiredError } from '../mfaStep';
-import { epochOf, KeyEpochUnknown, openWithRing } from '../keyRing';
+import { currentKeyEpoch, epochOf, KeyEpochUnknown, openWithRing } from '../keyRing';
+import { setSyncProgress } from '../syncingStore';
 import { PhraseReplacedError, reportPhraseReplaced } from '../phraseReplaced';
 import { SessionUnboundError } from '../sessionUnbound';
 import { buildSyncBase, compareStamps, fieldsOfLocal, fieldsOfPayload } from '../noteMerge';
 import { markCopiesPinProtected } from '../notesRepo';
 import { sameContent } from '../editStamp';
+import { carryAlertId } from '../tasks/standaloneSchedule';
 import { heldTombstones } from '../massDelete';
 import { keepReplacedCopies, type PullReplacement } from '../replacedCopies';
 import { recordUnopenedRows } from '../unopenedRows';
 import { isUuid } from '../uuid';
 import { checkTombstoneSeal } from '../tombstoneSeal';
-// Static on purpose: a list in this device's own database, every use behind
-// the literal `import.meta.env.DEV`, so a release build keeps none of it.
 import { addWaiting, dropWaiting, waitingCount, waitingList } from '../waitingVersions';
 import { readLastNotesSyncMode, recordVersionListNotes, type VersionListNoteEntry } from '../ownStorageVersionListState';
 import { DeviceRevokedError, SessionExpiredError, isAuthError } from './errors';
-import { EPOCH_CURSOR, sentStampOf, type PulledRow, type RemoteRow } from './types';
-import { noteBaseOf, PULL_RETRY_KEY, readRetryIds, RETRY_CHUNK, syncState, type PassCtx } from './state';
+import { EPOCH_CURSOR, formatCursor, sentStampOf, type PulledRow, type RemoteRow } from './types';
+import { LAST_SYNC_KEY, noteBaseOf, PULL_RETRY_KEY, readRetryIds, recordTouched, RETRY_CHUNK, syncState, type PassCtx } from './state';
 import { fromStore, resolveServerModeMismatch } from './ownStorage';
 import { sendBackOver, settleTombstones } from './tombstones';
 
@@ -30,10 +31,13 @@ import { sendBackOver, settleTombstones } from './tombstones';
  * so the user has something to work with within ~1-2 s of login. */
 const PHASE1_SIZE = 100;
 
-/** Phase 2: pull the rest in chunks of this size (keep it at or below
- * 1000, the PostgREST max rows per request).
+/** Phase 2: pull the rest in chunks of this size (1000 is PostgREST's
+ * default max rows per request, halving round trips on large vaults).
  * No intermediate renders - the UI updates once when phase 2 finishes. */
-const PHASE2_CHUNK = 500;
+const PHASE2_CHUNK = 1000;
+/** Save an interim pull cursor every N pages during a large clean initial pull
+ *  so an interrupted 200k download resumes where it stopped instead of row 0. */
+const CHECKPOINT_EVERY_PAGES = 5;
 
 /**
  * Process a batch of remote rows: split into upserts to write
@@ -192,7 +196,7 @@ async function processBatch(ctx: PassCtx, rows: RemoteRow[]): Promise<{
         healIds.delete(row.id);
         failedIds.push(row.id);
         console.error('[sync] payload bound to another row for', row.id);
-        recordSyncFault({ step: 'pull', code: 'bind' });
+        ctx.inputs.reportFault({ step: 'pull', code: 'bind' });
         continue;
       }
       if (older && !(heal && (verdict === 'legacy' || local.syncedNonce === row.nonce))) {
@@ -220,7 +224,7 @@ async function processBatch(ctx: PassCtx, rows: RemoteRow[]): Promise<{
       const editedAt =
         decrypted.editedAt ??
         (local && sameContent(fieldsOfLocal(local), pulled) ? (local.editedAt ?? local.updatedAt) : undefined);
-      toPut.push({
+      const nextRow: PulledRow = {
         id: row.id,
         title: decrypted.title,
         body: decrypted.body,
@@ -244,8 +248,10 @@ async function processBatch(ctx: PassCtx, rows: RemoteRow[]): Promise<{
         syncedNonce: row.nonce,
         // The version this device now holds is the server's: the base
         // any later conflict on this row merges against.
-        syncBase: buildSyncBase(pulled, row.nonce, row.updated_at),
-      });
+        syncBase: buildSyncBase(pulled, row.nonce, row.updated_at, row.created_at),
+      };
+      carryAlertId(nextRow, local);
+      toPut.push(nextRow);
     } catch (err) {
       healIds.delete(row.id);
       if (err instanceof KeyEpochUnknown) {
@@ -255,7 +261,7 @@ async function processBatch(ctx: PassCtx, rows: RemoteRow[]): Promise<{
       }
       failedIds.push(row.id);
       console.error('[sync] decrypt failed for', row.id, err);
-      recordSyncFault({ step: 'pull', code: 'decrypt' });
+      ctx.inputs.reportFault({ step: 'pull', code: 'decrypt' });
     }
   }
   return { toPut, tombstoneIds, healIds, failedIds, heldIds, echoIds, rollbacks, waitingRows, pausedIds };
@@ -269,6 +275,8 @@ async function processBatch(ctx: PassCtx, rows: RemoteRow[]): Promise<{
 // Result: two total re-renders regardless of vault size.
 export async function pullPass(ctx: PassCtx): Promise<void> {
   const { supabase, pubkey, deviceId, onBatch, opts, generation, signedInAt, cursorEpochMoved, notesAt } = ctx.inputs;
+  const ownsNow = () => generation === syncState.syncGeneration && !syncState.deletingAccount &&
+    ownsLocalData(pubkey) && !signedOutSince(signedInAt);
   // Ascending keyset sweep over `changed_at` (migrations 0065 + 0066): a
   // concurrent push cannot hide a row, and the id tiebreak covers bulk writes.
   /**
@@ -351,7 +359,7 @@ export async function pullPass(ctx: PassCtx): Promise<void> {
         phase1Promise = Promise.resolve(pullPage(ctx.state.cursorAt, ctx.state.cursorId, PHASE1_SIZE));
       }
     } else {
-      const heartbeatPromise = heartbeat(supabase, deviceId, opts?.forceHeartbeat === true);
+      const heartbeatPromise = heartbeat(supabase, deviceId, opts?.forceHeartbeat === true, pubkey);
       phase1Promise = Promise.resolve(pullPage(ctx.state.cursorAt, ctx.state.cursorId, PHASE1_SIZE));
       try {
         handleHeartbeatVerdict(await heartbeatPromise);
@@ -370,14 +378,14 @@ export async function pullPass(ctx: PassCtx): Promise<void> {
     try {
       const outcome = await tickPromise;
       if (!handleTickOutcome(outcome)) {
-        handleHeartbeatVerdict(await heartbeat(supabase, deviceId, opts?.forceHeartbeat === true));
+        handleHeartbeatVerdict(await heartbeat(supabase, deviceId, opts?.forceHeartbeat === true, pubkey));
       }
     } catch (err) {
       void phase1Promise.catch(() => {});
       throw err;
     }
   } else {
-    const heartbeatPromise = heartbeat(supabase, deviceId, opts?.forceHeartbeat === true);
+    const heartbeatPromise = heartbeat(supabase, deviceId, opts?.forceHeartbeat === true, pubkey);
     phase1Promise = Promise.resolve(pullPage(ctx.state.cursorAt, ctx.state.cursorId, PHASE1_SIZE));
     try {
       handleHeartbeatVerdict(await heartbeatPromise);
@@ -391,7 +399,7 @@ export async function pullPass(ctx: PassCtx): Promise<void> {
   const { data: phase1, error: p1Err, status: p1Status } = await phase1Promise;
 
   if (p1Err) {
-    recordSyncFault({ step: 'pull', status: p1Status, code: p1Err.code || undefined });
+    ctx.inputs.reportFault({ step: 'pull', status: p1Status, code: p1Err.code || undefined });
     if (isMfaRefusal(p1Err)) throw new MfaRequiredError();
     if (isAuthError(p1Err)) throw new SessionExpiredError();
     console.error('[sync] phase 1 pull failed:', p1Err);
@@ -404,20 +412,19 @@ export async function pullPass(ctx: PassCtx): Promise<void> {
      * still count as applied, or the cursor would strand on them.
      */
     const applyPage = async (rows: RemoteRow[], moveCursor = true) => {
-      // Sign-out began mid-pass: stop writing, or the cleared IndexedDB gets
-      // repopulated with decrypted rows and this account's plaintext sits on a
-      // signed-out machine. The owner marker covers the cross-tab account
-      // switch the same way: another account's local storage must not receive
-      // this account's decrypted rows.
-      if (generation !== syncState.syncGeneration || !ownsLocalData(pubkey)) return;
+      // A wipe can finish during decryption or the transaction's read.
+      // Recheck before applying the page (scenarios-pull-guards.test.ts).
+      if (!ownsNow()) return;
       if (moveCursor) for (const r of rows) ctx.state.sweptIds.add(r.id);
       const { toPut, tombstoneIds, healIds, failedIds, heldIds, echoIds, rollbacks, waitingRows, pausedIds } = await processBatch(ctx, rows);
       // Step 3: what waits on the person's storage now, and what waits no
       // more: a row that opened, carries this device's own version, became
       // a tombstone, did not open (damage, as today) or is of an epoch
       // this device holds no key for (the retry list's).
-      await addWaiting(waitingRows);
-      await dropWaiting([...toPut.map((n) => n.id), ...echoIds, ...tombstoneIds, ...failedIds, ...heldIds]);
+      if (!ownsNow()) return;
+      await addWaiting(waitingRows, ownsNow);
+      if (!ownsNow()) return;
+      await dropWaiting([...toPut.map((n) => n.id), ...echoIds, ...tombstoneIds, ...failedIds, ...heldIds], ownsNow);
       for (const row of rows) ctx.state.decryptFailed.delete(row.id);
       for (const id of failedIds) ctx.state.decryptFailed.add(id);
       // A row that does not open leaves this device's copy as it is, and
@@ -425,10 +432,11 @@ export async function pullPass(ctx: PassCtx): Promise<void> {
       // opens, carries this device's own generation again or is a
       // tombstone leaves it.
       const failedSet = new Set(failedIds);
+      if (!ownsNow()) return;
       await recordUnopenedRows({
         failed: rows.filter((r) => failedSet.has(r.id)).map((r) => ({ id: r.id, nonce: r.nonce })),
         settled: [...toPut.map((n) => n.id), ...echoIds, ...tombstoneIds],
-      });
+      }, undefined, ownsNow);
       // A held row fetched by id stays on the retry list; one met by the
       // sweep stops the cursor below.
       if (!moveCursor) for (const id of heldIds) ctx.state.decryptFailed.add(id);
@@ -438,6 +446,9 @@ export async function pullPass(ctx: PassCtx): Promise<void> {
         // erase fresh keystrokes and mark the row clean, so the edit never
         // pushes. The push side has the same guard (recordPushed's timestamp
         // check). Tombstones wait for the sweep's end (settleTombstones below).
+        // Roll back pruning and note replacement together if a wipe overtakes either.
+        const canceled = new Error('Pull canceled');
+        const check = () => { if (!ownsNow()) throw canceled; };
         await db.transaction('rw', db.notes, db.replacedCopies, async () => {
           const current = await db.notes.bulkGet(toPut.map((n) => n.id));
           const safe = toPut.filter((n, i) => {
@@ -467,16 +478,24 @@ export async function pullPass(ctx: PassCtx): Promise<void> {
             const c = current[i];
             if (c && taken.has(n)) replaced.push({ old: c, next: n });
           });
-          await keepReplacedCopies(replaced);
+          if (!ownsNow()) return;
+          await keepReplacedCopies(replaced, undefined, check);
+          check();
           if (safe.length > 0) await db.notes.bulkPut(safe);
           // A pulled row behind the PIN marks every copy kept of its note,
           // the one just kept and any kept before the PIN went on.
+          check();
           await markCopiesPinProtected(safe.filter((n) => n.pinProtected === 1).map((n) => n.id));
+          check();
           ctx.state.passTombstones.push(...tombstoneIds);
-          if (safe.length > 0) ctx.state.changed = true;
+          if (safe.length > 0) {
+            ctx.state.changed = true;
+            recordTouched(ctx, safe.map((n) => n.id));
+          }
           ctx.state.pulledCount += safe.length;
-        });
+        }).catch((error) => { if (error !== canceled) throw error; });
       }
+      if (!ownsNow()) return;
       if (notesAt.where === 'storage') {
         const rowById = new Map(rows.map((r) => [r.id, r]));
         const listUpdates: VersionListNoteEntry[] = [];
@@ -486,9 +505,10 @@ export async function pullPass(ctx: PassCtx): Promise<void> {
             listUpdates.push({ id: r.id, nonce: r.nonce, keyEpoch: epochOf(r.key_epoch), changedAt: r.changed_at });
           }
         }
-        if (listUpdates.length > 0) await recordVersionListNotes(listUpdates).catch(() => {});
+        if (listUpdates.length > 0) await recordVersionListNotes(listUpdates, { stillCurrent: ownsNow }).catch(() => {});
       }
-      if (rollbacks.length > 0) await sendBackOver(rollbacks);
+      if (!ownsNow()) return;
+      if (rollbacks.length > 0) await sendBackOver(rollbacks, ownsNow);
       if (heldIds.size > 0 || ((pausedIds.size > 0))) ctx.state.sweepHeld = true;
       // The cursor stops before the first held row (or, step 3, one in a
       // storage this device cannot reach), and the sweep ends.
@@ -505,33 +525,32 @@ export async function pullPass(ctx: PassCtx): Promise<void> {
     if (rows.length > 0) {
       await applyPage(rows);
       // Render immediately so the user has something to work with.
-      if (onBatch) await onBatch();
+      if (onBatch && ownsNow()) await onBatch();
     }
 
-    // ── Phase 2: sweep to the end, no intermediate renders ──────
+    // ── Phase 2: pipelined ascending sweep, no intermediate renders ──
     // A short page means the server had nothing left at that moment; later
     // writes carry a larger changed_at and the next pass gets them. Residual
     // window: a transaction given now() before our read that commits after it
     // can land just behind the cursor. Accepted in sync-protocol.md section 7;
     // not a no-window guarantee.
     if (rows.length === PHASE1_SIZE && !ctx.state.sweepHeld) {
-      while (true) {
-        // Sign-out began mid-sweep: applyPage above has stopped
-        // writing AND stopped advancing the in-memory cursor, so
-        // looping would refetch the same page forever. The persist
-        // is generation-gated too, so nothing from this pass lands.
-        if (generation !== syncState.syncGeneration || !ownsLocalData(pubkey)) {
+      let nextFetch: Promise<Awaited<ReturnType<typeof pullPage>>> | null = Promise.resolve(
+        pullPage(ctx.state.cursorAt, ctx.state.cursorId, PHASE2_CHUNK),
+      );
+      let phase2Pages = 0;
+      const passEpoch = ctx.inputs.passEpoch;
+      while (nextFetch) {
+        if (!ownsNow()) {
+          void nextFetch.catch(() => {});
           ctx.state.batchHadError = true;
           break;
         }
-        const { data: chunk, error: chunkErr, status: chunkStatus } = await pullPage(
-          ctx.state.cursorAt,
-          ctx.state.cursorId,
-          PHASE2_CHUNK,
-        );
+        const { data: chunk, error: chunkErr, status: chunkStatus } = await nextFetch;
+        nextFetch = null;
 
         if (chunkErr) {
-          recordSyncFault({ step: 'pull', status: chunkStatus, code: chunkErr.code || undefined });
+          ctx.inputs.reportFault({ step: 'pull', status: chunkStatus, code: chunkErr.code || undefined });
           if (isMfaRefusal(chunkErr)) throw new MfaRequiredError();
           if (isAuthError(chunkErr)) throw new SessionExpiredError();
           console.error('[sync] phase 2 pull failed after', ctx.state.cursorAt, chunkErr);
@@ -542,17 +561,54 @@ export async function pullPass(ctx: PassCtx): Promise<void> {
         const chunkRows = (chunk ?? []) as RemoteRow[];
         if (chunkRows.length === 0) break;
 
-        await applyPage(chunkRows);
+        // Pipeline the next HTTP page in parallel with decrypting + sealing + writing
+        // the current page to IndexedDB. Cancelled cleanly if applyPage holds the sweep.
+        const lastRow = chunkRows[chunkRows.length - 1];
+        if (
+          chunkRows.length === PHASE2_CHUNK &&
+          lastRow &&
+          Number.isFinite(Date.parse(lastRow.changed_at)) &&
+          generation === syncState.syncGeneration &&
+          ownsLocalData(pubkey)
+        ) {
+          nextFetch = Promise.resolve(pullPage(lastRow.changed_at, lastRow.id, PHASE2_CHUNK));
+        }
 
-        if (chunkRows.length < PHASE2_CHUNK || ctx.state.sweepHeld) break;
+        await applyPage(chunkRows);
+        phase2Pages++;
+        if (ctx.state.pulledCount > 100 && ownsNow()) {
+          setSyncProgress({ phase: 'pull', done: ctx.state.pulledCount });
+        }
+
+        // Resumable interim cursor checkpoint every 5,000 rows on clean tombstone-free pulls.
+        if (
+          phase2Pages % CHECKPOINT_EVERY_PAGES === 0 &&
+          !ctx.state.batchHadError &&
+          !ctx.state.sweepHeld &&
+          ctx.state.passTombstones.length === 0 &&
+          ctx.state.decryptFailed.size === 0 &&
+          generation === syncState.syncGeneration &&
+          ownsLocalData(pubkey) &&
+          currentKeyEpoch() === passEpoch &&
+          ctx.state.cursorAt > EPOCH_CURSOR
+        ) {
+          localStorage.setItem(LAST_SYNC_KEY, formatCursor(ctx.state.cursorAt, ctx.state.cursorId));
+        }
+
+        if (chunkRows.length < PHASE2_CHUNK || ctx.state.sweepHeld) {
+          if (nextFetch) void nextFetch.catch(() => {});
+          nextFetch = null;
+          break;
+        }
       }
+      setSyncProgress(null);
     }
 
     // Rows an earlier pass could not decrypt, fetched again by id and
     // applied without moving the cursor. One that decrypts now leaves the
     // list, and so does one the server no longer has. A fetch that fails
     // keeps the ids it did not reach for the next pass.
-    if (!ctx.state.batchHadError && generation === syncState.syncGeneration && ownsLocalData(pubkey)) {
+    if (!ctx.state.batchHadError && ownsNow()) {
       const earlier = readRetryIds((await db.kv.get(PULL_RETRY_KEY))?.value);
       for (let i = 0; i < earlier.length; i += RETRY_CHUNK) {
         const ids = earlier.slice(i, i + RETRY_CHUNK);
@@ -562,15 +618,16 @@ export async function pullPass(ctx: PassCtx): Promise<void> {
           break;
         }
         await applyPage((again ?? []) as RemoteRow[], false);
+        if (!ownsNow()) break;
         const returned = new Set(((again ?? []) as RemoteRow[]).map((r) => r.id));
-        await recordUnopenedRows({ failed: [], settled: ids.filter((id) => !returned.has(id)) });
+        await recordUnopenedRows({ failed: [], settled: ids.filter((id) => !returned.has(id)) }, undefined, ownsNow);
       }
     }
 
     // Step 3: the versions that wait on the person's storage, fetched again
     // by id and applied without moving the cursor. A row our server no
     // longer has waits no more; a fetch that fails keeps the list as it is.
-    if (!ctx.state.batchHadError && !ctx.state.storageDown && generation === syncState.syncGeneration && ownsLocalData(pubkey)) {
+    if (!ctx.state.batchHadError && !ctx.state.storageDown && ownsNow()) {
       // Not again in this pass: a row the sweep just met was fetched once already.
       const waitingIds = (await waitingList()).map((r) => r.id).filter((id) => !ctx.state.sweptIds.has(id));
       for (let i = 0; i < waitingIds.length; i += RETRY_CHUNK) {
@@ -578,8 +635,9 @@ export async function pullPass(ctx: PassCtx): Promise<void> {
         const { data: again, error: againErr } = await supabase.from('notes').select('*').eq('user_pubkey', pubkey).in('id', ids);
         if (againErr) break;
         await applyPage((again ?? []) as RemoteRow[], false);
+        if (!ownsNow()) break;
         const returned = new Set(((again ?? []) as RemoteRow[]).map((r) => r.id));
-        await dropWaiting(ids.filter((id) => !returned.has(id)));
+        await dropWaiting(ids.filter((id) => !returned.has(id)), ownsNow);
       }
     }
 
@@ -588,7 +646,7 @@ export async function pullPass(ctx: PassCtx): Promise<void> {
     // pullCursor before own_storage_records was removed. Confirm 'server'
     // mode once, then keyset-page all live in_storage=true rows so
     // stragglerHeals discovers every straggler this device holds cleanly.
-    if (!ctx.state.batchHadError && notesAt.where === 'server' && generation === syncState.syncGeneration && ownsLocalData(pubkey)) {
+    if (!ctx.state.batchHadError && notesAt.where === 'server' && ownsNow()) {
       if ((await readLastNotesSyncMode()) === 'storage') {
         const realMode = await resolveServerModeMismatch(ctx);
         if (realMode.where === 'server') {
@@ -630,11 +688,16 @@ export async function pullPass(ctx: PassCtx): Promise<void> {
   // The tombstones go once the sweep is clean, past the mass delete guard.
   // A sweep that failed applies none: its cursor is not kept, so the next
   // pass reads them again.
-  if (!ctx.state.batchHadError && ctx.state.passTombstones.length > 0 && generation === syncState.syncGeneration && ownsLocalData(pubkey)) {
+  if (!ctx.state.batchHadError && ctx.state.passTombstones.length > 0 && ownsNow()) {
     const settledTombstoneIds: string[] = [];
     await db.transaction('rw', db.notes, db.kv, async () => {
+      if (!ownsNow()) return;
       const settled = await settleTombstones(pubkey, ctx.state.passTombstones, ctx.state.passSeals, settledTombstoneIds);
-      if (settled > 0) ctx.state.changed = true;
+      if (settled > 0) {
+        ctx.state.changed = true;
+        // Tombstone settling can also fork unsynced local edits under new ids: use full refresh.
+        ctx.state.touchedOverflow = true;
+      }
       ctx.state.pulledCount += settled;
     });
     if ((notesAt.where === 'storage') && settledTombstoneIds.length > 0) {
@@ -643,7 +706,7 @@ export async function pullPass(ctx: PassCtx): Promise<void> {
         const stamp = ctx.state.passTombstoneStamps.get(id);
         if (stamp) tombUpdates.push({ id, changedAt: stamp, deleted: true });
       }
-      if (tombUpdates.length > 0) await recordVersionListNotes(tombUpdates).catch(() => {});
+      if (ownsNow() && tombUpdates.length > 0) await recordVersionListNotes(tombUpdates, { stillCurrent: ownsNow }).catch(() => {});
     }
   }
 
@@ -652,6 +715,7 @@ export async function pullPass(ctx: PassCtx): Promise<void> {
   // Step 3: nor is one that leaves a version waiting on the person's storage:
   // the purge, the restore, the heals and the file sweeps read a full pull as
   // this device holding every row, and a waiting row is not here yet.
+  if (!ownsNow()) ctx.state.batchHadError = true;
   ctx.state.pullSweepClean = !ctx.state.batchHadError && !ctx.state.sweepHeld;
   ctx.state.pullOk = ctx.state.pullSweepClean && !(((await waitingCount()) > 0));
 }

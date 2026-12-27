@@ -216,10 +216,9 @@ pub fn sanitize_day_sample(
         .sleep_hours
         .filter(|v| v.is_finite() && (0.1..=24.0).contains(v))
         .map(|v| {
-            let mins = (v.min(24.0) * 60.0).round();
+            let mins = (v * 60.0).round();
             round_dp(mins / 60.0, 4)
-        })
-        .filter(|&v| (0.1..=24.0).contains(&v));
+        });
 
     let sleep_open = if sleep_hours.is_some() && raw.sleep_open == Some(true) {
         Some(true)
@@ -355,10 +354,8 @@ pub fn sanitize_day_sample(
 fn disabled_status() -> HealthStatus {
     let platform = if cfg!(target_os = "ios") {
         "ios"
-    } else if cfg!(target_os = "android") {
-        "android"
     } else {
-        "unsupported"
+        "android"
     };
     HealthStatus {
         available: false,
@@ -421,11 +418,12 @@ mod native {
 
     pub fn request_permissions(
         app: &tauri::AppHandle,
+        window: &tauri::WebviewWindow,
         metrics: &[String],
         include_history: bool,
     ) -> Result<HealthStatus, String> {
         app.health_sync()
-            .request_permissions(metrics, include_history)
+            .request_permissions(window.as_ref(), metrics, include_history)
             .map(map_status)
     }
 
@@ -469,6 +467,17 @@ pub async fn health_sync_status(
     }
 }
 
+#[cfg(any(test, all(target_os = "android", health_sync_enabled), all(target_os = "ios", feature = "health-sync")))]
+pub(crate) async fn launch_permissions(
+    metrics: Vec<String>,
+    include_history: bool,
+    launch: impl FnOnce(&[String], bool) -> Result<HealthStatus, String> + Send + 'static,
+) -> Result<HealthStatus, String> {
+    crate::backup_dest::blocking(move || {
+        crate::gate::activity_dialog(|| launch(&metrics, include_history))
+    }).await
+}
+
 #[cfg(mobile)]
 #[tauri::command]
 pub async fn health_sync_request_permissions(
@@ -484,10 +493,9 @@ pub async fn health_sync_request_permissions(
         all(target_os = "ios", feature = "health-sync")
     ))]
     {
-        crate::backup_dest::blocking(move || {
-            native::request_permissions(&app, &clean_metrics, include_history)
-        })
-        .await
+        launch_permissions(clean_metrics, include_history, move |metrics, history| {
+            native::request_permissions(&app, &window, metrics, history)
+        }).await
     }
     #[cfg(not(any(
         all(target_os = "android", health_sync_enabled),
@@ -547,7 +555,10 @@ pub async fn health_sync_open_settings(
         all(target_os = "ios", feature = "health-sync")
     ))]
     {
-        crate::backup_dest::blocking(move || native::open_settings(&app)).await
+        crate::backup_dest::blocking(move || {
+            let _opener = crate::gate::opener();
+            native::open_settings(&app)
+        }).await
     }
     #[cfg(not(any(
         all(target_os = "android", health_sync_enabled),

@@ -5,6 +5,8 @@
 // localStorage under the app's own key ('privacynotes.theme', src/theme.ts).
 // The CSP blocks inline scripts, so the logic lives in /public/theme-toggle.js.
 
+import { SUMI } from './src/landing/fxCss.ts';
+
 /** Script tag for <head>. Loads synchronously (tiny) to avoid a theme flash. */
 export const THEME_SCRIPT_TAG = '<script src="/theme-toggle.js"></script>';
 
@@ -17,14 +19,9 @@ export const THEME_SCRIPT_TAG = '<script src="/theme-toggle.js"></script>';
 export const WASHI_LIGHT =
   '--bg:#F7F1E1;--card:#FCF8EC;--fg:#1C1917;--muted:#6A6152;--faint:#857C68;--line:#E0D7BD;--chip:#E6DCBF;--rail:#ECE3C9;--imp-bg:#E8EAF2;--footer:#161210';
 
-/**
- * The dark twin: the homepage's warm sumi. --faint and --imp-bg keep the
- * contrast the cool palette had (3.88:1 on the ground; the accent at 4.72:1
- * on the blue tint), which is why the tint is a step darker than the
- * homepage's `--wl-tint-blue`.
- */
+/** Use the deeper blue behind active links to keep the accent legible. */
 export const WASHI_DARK =
-  '--bg:#171310;--card:#201B15;--fg:#EDE7DB;--muted:#A69E8F;--faint:#7A7262;--line:#352D20;--chip:#3A3226;--rail:#241E15;--imp-bg:#1D2234;--footer:#1F1A14';
+  `--bg:${SUMI.bg};--card:${SUMI.card};--fg:${SUMI.ink};--muted:${SUMI.sub};--faint:${SUMI.muted};--line:${SUMI.line};--chip:${SUMI.chip};--rail:${SUMI.tint};--imp-bg:${SUMI.blue};--footer:${SUMI.footer}`;
 
 /**
  * CSS variable blocks for both themes. Dark applies when the user

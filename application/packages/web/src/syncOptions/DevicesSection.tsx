@@ -1,3 +1,4 @@
+import { useOfferClock } from '../useProOffer';
 import { useEffect, useState, type Dispatch, type SetStateAction } from 'react';
 import type { DeviceRow } from '../devices';
 import type { DeviceSlot } from '../deviceSlots';
@@ -50,6 +51,7 @@ type Props = {
  * handler, which the confirm outside this section also reads.
  */
 export function DevicesSection({ authed, busy, cooldownDevices, deviceLabels, devices, error, expandedSlots, isPro, localOnly, onClose, onOpenSync, onOpenUpgrade, onRenameDevice, onSignOut, ownFiles, setConfirm, setExpandedSlots, setShowAllDevices, showAllDevices, slots, t }: Props) {
+  const priceTime = useOfferClock();
   // The "show all" line lives in the own storage catalog, which loads late: no button until it is read.
   const many = slots.length > INITIAL_SLOTS;
   const [words, setWords] = useState(false);
@@ -218,7 +220,7 @@ export function DevicesSection({ authed, busy, cooldownDevices, deviceLabels, de
       {!isPro && authed && (
         <div className="space-y-2.5">
           {(() => {
-            const daysLeft = (isBetaPricing() || isNativeStoreBuild()) ? earlyPriceDaysLeft() : null;
+            const daysLeft = (isBetaPricing() || isNativeStoreBuild()) ? earlyPriceDaysLeft(priceTime) : null;
             if (daysLeft === null) return null;
             return (
               <Callout tone="warning">

@@ -1,12 +1,14 @@
 import { createContext, useContext, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { intlLocale } from './languages';
+import { hasAdvancedQuerySyntax, searchQueryModule } from './search/lazySearch';
 import { ListEntryCard } from './ListEntryCard';
 import { OverflowTip } from './OverflowTip';
 import { Backspace, Folder, Folders, FunnelSimple, Hash, Prohibit, X } from './icons';
 import { Select, SettingsSegmented } from './ui';
 import { PRIMARY_BTN_SKIN } from './settingsUI';
 import type { FocusAnswer } from './trackerFocusStore';
+
+export { SearchCountStrip, SearchMetaStrip } from './search/SearchMetaStrip';
 
 /**
  * Dismissable "this list is filtered" chips, one per active filter, under the
@@ -25,7 +27,7 @@ export const SubfoldersSwitchContext = createContext<{ on: boolean; onToggle: ()
 const UNTAGGED = '__untagged__';
 
 const CHIP_CLASS =
-  'max-w-full inline-flex items-center gap-1.5 rounded-full bg-warning/10 hover:bg-warning/20 text-warning ps-2.5 pe-2 py-1 [@media(hover:none)]:min-h-[30px] text-small font-medium transition';
+  'max-w-full inline-flex items-center gap-1.5 rounded-full bg-warning/10 hover:bg-warning/15 text-warning-strong ps-2.5 pe-2 py-1 [@media(hover:none)]:min-h-[30px] text-small font-medium transition';
 
 /**
  * The tracker in focus in Journals, as a third chip: its name and the "x",
@@ -39,6 +41,37 @@ export interface TrackerChip {
   answer?: { value: FocusAnswer; onChange: (answer: FocusAnswer) => void };
   tags?: { value: string; options: readonly { value: string; label: string }[]; onChange: (tag: string) => void };
   onClear: () => void;
+}
+
+/** Only top-level filters are removable without changing the meaning of a group. */
+export function QueryFilterChips({ search, onChange, tabIndex }: {
+  search: string;
+  onChange: (value: string) => void;
+  tabIndex?: number;
+}) {
+  const { t } = useTranslation('notes');
+  const engine = hasAdvancedQuerySyntax(search) && searchQueryModule();
+  if (!engine) return null;
+  const chips = engine.extractFilterChips(search);
+  if (!chips.length) return null;
+  return (
+    <div className="shrink-0 flex flex-wrap items-center gap-1.5 px-3 py-2 max-h-24 overflow-y-auto border-b border-divider">
+      {chips.map((chip) => (
+        <OverflowTip key={chip.start} text={chip.raw} className="min-w-0 flex max-w-full">
+          <button
+            type="button"
+            tabIndex={tabIndex}
+            onClick={() => onChange(engine.removeFilterChip(search, chip))}
+            aria-label={t('search.clearFilter', { filter: chip.raw })}
+            className={CHIP_CLASS}
+          >
+            <bdi className="truncate">{chip.raw}</bdi>
+            <X size={11} className="shrink-0" aria-hidden="true" />
+          </button>
+        </OverflowTip>
+      ))}
+    </div>
+  );
 }
 
 export function ListFilterChips({
@@ -278,32 +311,5 @@ export function ActiveSearchEntry({
       label={t('actions.clearSearch')}
       onClick={onClearSearch}
     />
-  );
-}
-
-/**
- * Compact result count strip below a list pane's search row while a query has
- * at least one match (a 0 count has its own "No matches." empty state). Counts
- * the full matched set, never the paginated reveal slice. One component for
- * every pillar list.
- */
-export function SearchCountStrip({
-  search,
-  count,
-}: {
-  search: string;
-  count: number;
-}) {
-  const { t } = useTranslation('notes');
-  if (!search.trim() || count <= 0) return null;
-  return (
-    <div
-      role="status"
-      aria-live="polite"
-      data-search-count=""
-      className="shrink-0 px-4 py-1.5 border-b border-divider text-meta text-pn-muted tabular-nums truncate"
-    >
-      {t('search.resultCount', { count, formatted: count.toLocaleString(intlLocale()) })}
-    </div>
   );
 }

@@ -5,6 +5,8 @@
  * Plain localStorage on purpose: it must survive a tab close, and nothing in it is secret.
  */
 
+import { isDemoMode } from './demo';
+
 // Never tokens, phrases, emails or note data. The support report prints every field
 // but `message` into public threads, so an id goes in as its first 8 characters, a URL
 // or a path never goes in, and free text (an error's message) goes under `message`.
@@ -14,9 +16,15 @@
 const LOG_KEY = 'privacynotes.authlog';
 const MAX_ENTRIES = 200;
 
+export function clearAuthLog(): void {
+  if (isDemoMode()) return;
+  try { localStorage.removeItem(LOG_KEY); } catch { /* storage unavailable */ }
+}
+
 /** The newest `limit` breadcrumbs, oldest first. Read by the support
  *  report, so a device with no console can still hand over its trail. */
 export function readAuthLog(limit = 20): Array<{ t: string; event: string } & Record<string, unknown>> {
+  if (isDemoMode()) return [];
   try {
     const raw = localStorage.getItem(LOG_KEY);
     const list = raw ? (JSON.parse(raw) as Array<{ t: string; event: string } & Record<string, unknown>>) : [];
@@ -30,6 +38,7 @@ export function logAuthEvent(
   event: string,
   detail?: Record<string, unknown>,
 ): void {
+  if (isDemoMode()) return;
   try {
     const raw = localStorage.getItem(LOG_KEY);
     const list: unknown[] = raw ? (JSON.parse(raw) as unknown[]) : [];

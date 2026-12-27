@@ -5,16 +5,15 @@
  */
 
 import { TRACKER_ICONS } from './trackers/icons';
-import { lazy, Suspense, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { lazy, Suspense, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { BellSimple, Check, Coffee, TextT, Eye, Heartbeat, ListChecks, Palette, Pause, Play, Shapes, Smiley, type Icon, Clock, ClockCounterClockwise, Gauge, Hash, Percent, Star, ToggleLeft, PencilSimple, Pill, Plus, PuzzlePiece, SlidersHorizontal, SquareSplitHorizontal, HandTap, Timer } from './icons';
+import { BellSimple, Check, Coffee, TextT, Eye, Heartbeat, ListChecks, Pause, Play, Smiley, type Icon, Clock, ClockCounterClockwise, Gauge, Hash, Percent, Star, ToggleLeft, PencilSimple, Pill, Plus, PuzzlePiece, SlidersHorizontal, SquareSplitHorizontal, HandTap, Timer } from './icons';
 import { CounterInput, CustomTrackerInput, PairInput } from './trackers/CustomPill';
 import { GUARDED_TYPES_OFFERED, typeOffered } from './trackerLaunch';
-import { TEXT_COLORS } from './editorColors';
+import { PALETTE, TEXT_COLORS } from './editorColors';
 import { starterSuggestions } from './trackers/FactorsPill';
 import { CustomTrackerGlyph, MarkTile } from './trackers/CustomTrackerGlyph';
-import { ColorSwatch } from './ColorSwatch';
-import { setItemLook } from './itemStyles';
+import { isLookColor, setItemLook } from './itemStyles';
 import { loadLocalSettings } from './userSettings';
 import { proUnlocked } from './demo';
 import { isImeComposing } from './imeComposing';
@@ -197,8 +196,8 @@ export function TrackerSettingsPane(p: TrackerSettingsPaneProps) {
             <ResetDefaultsButton
               onReset={() => {
                 const d = defaultTrackerSettings();
-                const hs = readHealthSyncPrefs();
-                const builtins = hs.enabled
+                const hs = canUseHealthSync() && readHealthSyncPrefs();
+                const builtins = hs && hs.enabled
                   ? [...new Set([...d.activeBuiltins, ...hs.metrics])]
                   : d.activeBuiltins;
                 p.onChange({ ...p.settings, activeBuiltins: builtins, habits: d.habits });
@@ -639,11 +638,11 @@ function FactorsTab({
             );
           }
           return (
-            <span key={f.id} className="inline-flex items-center h-8 ps-2.5 rounded-md border border-accent/30 bg-accent/10 text-small font-medium text-accent-strong">
+            <span key={f.id} className="inline-flex max-w-full items-center min-h-8 ps-2.5 rounded-md border border-accent/30 bg-accent/10 text-small font-medium text-accent-strong">
               <Check aria-hidden="true" className="me-1.5 shrink-0" />
-              <span className="me-1">{f.name}</span>
+              <span className="me-1 min-w-0 [overflow-wrap:anywhere]">{f.name}</span>
               {/* The tools sit behind a hairline, quiet until a pointer reaches the chip. */}
-              <span className="inline-flex items-center border-s border-accent/20 [@media(hover:hover)]:opacity-50 hover:opacity-100 focus-within:opacity-100 transition-opacity">
+              <span className="inline-flex shrink-0 items-center border-s border-accent/20 [@media(hover:hover)]:opacity-50 hover:opacity-100 focus-within:opacity-100 transition-opacity">
                 <IconButton label={t('config.renameFactor', { name: f.name })} onClick={() => setEditing({ id: f.id, name: f.name })}>
                   <PencilSimple aria-hidden="true" />
                 </IconButton>
@@ -1011,26 +1010,6 @@ function TrackerMark({ icon, color, size = 12, tile = false }: { icon?: string; 
 }
 
 
-/** The note menu's icon picker on a tracker that is being made or edited.
- *  A pick lives in the form until Create or Save; Cancel puts back the icon
- *  the picker found. The recent row reads the person's other looks. */
-function TrackerIconPicker({ name, icon, onPick, onClose }: { name: string; icon?: string; onPick: (icon: string | undefined) => void; onClose: () => void }) {
-  const [before] = useState(icon);
-  const lookKey = 'tracker:draft';
-  const styles = useMemo(() => setItemLook(loadLocalSettings().itemStyles, lookKey, { icon: icon ?? null }), [icon]);
-  return (
-    <LookPicker
-      target={{ kind: 'tracker', lookKey, name }}
-      styles={styles}
-      noteColors="off"
-      onNoteColors={() => {}}
-      onPick={(patch) => onPick(patch.icon ?? undefined)}
-      onCancel={() => onPick(before)}
-      onClose={onClose}
-    />
-  );
-}
-
 /** The preview's input, holding its own value so a try never saves. */
 function PreviewInput({ name, type, pairLabels, unit, limit }: { name: string; type: CustomTrackerType; pairLabels: [string, string]; unit: string; limit?: number }) {
   const [value, setValue] = useState<number | boolean | undefined>(undefined);
@@ -1249,35 +1228,26 @@ function AddCustomView({
           />
         )}
 
-        {/* The look: icon and color, each a labeled control of one line,
-            then Create at the end of the row. */}
         <div className="flex flex-wrap items-end gap-x-6 gap-y-4">
           <div className="flex flex-col gap-1.5">
-            <RowTitle icon={Shapes}>{t('shell:noteOptionsMenu.icon')}</RowTitle>
             <Button icon={<TrackerMark icon={icon} color={color} size={15} />} onClick={() => setPicking(true)}>
-              {t('config.chooseIcon')}
+              {t('shell:looks.menu')}
             </Button>
             {picking && (
               <Suspense fallback={null}>
-                <TrackerIconPicker name={name.trim() || t('config.trackerNamePlaceholder')} icon={icon} onPick={setIcon} onClose={() => setPicking(false)} />
+                <LookPicker
+                  target={{ kind: 'tracker', lookKey: 'tracker:draft', name: name.trim() || t('config.trackerNamePlaceholder') }}
+                  styles={setItemLook(loadLocalSettings().itemStyles, 'tracker:draft', {
+                    icon: icon ?? null, color: TEXT_COLORS.find(c => c.value === color)?.name.toLowerCase() ?? null,
+                  })}
+                  onPick={patch => {
+                    if (patch.icon !== undefined) setIcon(patch.icon ?? undefined);
+                    if (isLookColor(patch.color)) setColor(PALETTE[patch.color]);
+                  }}
+                  onClose={() => setPicking(false)}
+                />
               </Suspense>
             )}
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <RowTitle icon={Palette}>{t('shell:noteOptionsMenu.color')}</RowTitle>
-            {/* The round swatch of the note menu's color row, with its tooltip. */}
-            <div className="flex flex-wrap items-center gap-1.5 min-h-9">
-              {TEXT_COLORS.map(({ name: colorName, value: c }, i) => (
-                <ColorSwatch
-                  key={c}
-                  label={t(`editor:color.names.${colorName.toLowerCase()}`)}
-                  background={c}
-                  selected={color === c}
-                  labelPosition={i === 0 ? 'above-start' : 'above'}
-                  onClick={() => setColor(c)}
-                />
-              ))}
-            </div>
           </div>
           {!initial && (
             <div className="ms-auto">

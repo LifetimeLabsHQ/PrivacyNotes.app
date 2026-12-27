@@ -1,0 +1,29 @@
+<resources>
+    <string name="widget_capture_bar">Панель записи</string>
+    <string name="widget_quick_pad">Быстрые действия</string>
+    <string name="widget_search">Найдите или запишите…</string>
+    <string name="widget_note">Заметка</string>
+    <string name="widget_task">Задача</string>
+    <string name="widget_journal">Дневник</string>
+    <string name="widget_voice">Голос</string>
+    <string name="widget_streak_mood">Серия и настроение</string>
+    <string name="widget_streak_one">%1$d день</string>
+    <string name="widget_streak">%1$d дней</string>
+    <string name="widget_tasks">Задачи на сегодня</string>
+    <string name="widget_no_tasks">На сегодня задач нет</string>
+    <string name="widget_pinned_note">Закреплённая заметка</string>
+    <string name="widget_choose_note">Выберите заметку в разделе «Настройки &gt; Это устройство &gt; Система»</string>
+    <string name="widget_sign_in">Войдите в PrivacyNotes</string>
+    <string name="widget_enable">Включите в разделе «Настройки &gt; Это устройство &gt; Система»</string>
+    <string name="widget_locked">Сейф заблокирован</string>
+    <string name="widget_blind_drop">Запись без разблокировки</string>
+    <string name="widget_title">Заголовок (необязательно)</string>
+    <string name="widget_text">О чём вы думаете?</string>
+    <string name="widget_drop">Сохранить</string>
+    <string name="widget_cancel">Отмена</string>
+    <string name="widget_drop_sign_in">Войдите в PrivacyNotes, чтобы использовать «Запись без разблокировки».</string>
+    <string name="widget_full">Откройте PrivacyNotes для синхронизации записей в очереди</string>
+    <string name="widget_title_limit">Сократите заголовок или текст и повторите попытку.</string>
+    <string name="widget_text_limit">Сократите заголовок или текст и повторите попытку.</string>
+    <string name="widget_failed">Не удалось сохранить в PrivacyNotes</string>
+</resources>

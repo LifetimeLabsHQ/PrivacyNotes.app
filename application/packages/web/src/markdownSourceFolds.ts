@@ -31,20 +31,23 @@ function depth(quotes: string): number {
 function spots(lines: readonly string[]): Spot[] {
   const found: Spot[] = [];
   let fence: Fence | null = null;
+  let fenceDepth = 0;
   let prevDepth = 0;
   lines.forEach((line, i) => {
     const quotes = QUOTES.exec(line)![0];
     const inner = line.slice(quotes.length);
     const lineDepth = depth(quotes);
-    if (fence) {
-      // A fence line with any indent counts: a list container is not tracked.
-      fence = nextFence(fence, inner, Infinity).fence;
+    // A deeper quote marker belongs to the example inside the fence.
+    if (fence && lineDepth >= fenceDepth) {
+      if (lineDepth === fenceDepth) fence = nextFence(fence, inner, Infinity).fence;
       prevDepth = lineDepth;
       return;
     }
+    fence = null;
     const step = nextFence(null, inner, Infinity);
     if (step.isFence) {
       fence = step.fence;
+      fenceDepth = lineDepth;
       const m = FENCE.exec(inner)!;
       const info = parseFenceInfo(m[3]!);
       if (!NEVER_FOLDS.has(String(info.language).toLowerCase())) {
@@ -78,12 +81,21 @@ export function sourceFoldSummary(text: string): SourceFoldSummary {
 
 /** The text with every fold closed (`folded` true) or open; the same text
  *  when every one is that way already. */
-export function setSourceFolded(text: string, folded: boolean): string {
+export function setSourceFolded(text: string, folded: boolean, move?: (offset: number, old: string, next: string) => void): string {
   const lines = text.split('\n');
   let changed = false;
+  let row = 0;
+  let offset = 0;
   for (const spot of spots(lines)) {
     if (spot.folded === folded) continue;
-    lines[spot.line] = spot.set(folded);
+    const old = lines[spot.line]!;
+    const next = spot.set(folded);
+    if (move) {
+      // Offsets include the changes on earlier lines, as does the selection.
+      while (row < spot.line) offset += lines[row++]!.length + 1;
+      move(offset, old, next);
+    }
+    lines[spot.line] = next;
     changed = true;
   }
   return changed ? lines.join('\n') : text;

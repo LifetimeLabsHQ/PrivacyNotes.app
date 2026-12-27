@@ -54,45 +54,33 @@ export function moveView(rows: readonly View[], key: View, to: number): View[] {
 
 /**
  * Every view a list of views can offer, in sidebar order.
- *
- * Five surfaces draw such a list - the wide rail, the collapsed strip, the
- * phone switcher, the two option menus, and the Appearance settings - and each
- * one used to keep its own copy against its own label keys. Two of those copies
- * read `pillars.*` and two read `tagsRail.*` for the same nine words, so a
- * reworded pillar could have half the app saying one thing and half the other,
- * in every language, with locale parity green because both keys existed.
- *
  * The `t` is bound to the SHELL namespace by the caller. Adding a pillar means
  * one entry here and nowhere else.
  */
 export function viewRows(t: TFunction): ViewRow[] {
-  return orderViews(defaultViewRows(t), viewOrder);
+  const rows = VIEW_ROWS
+    .filter(({ key }) => key !== 'markdown' || markdownSupport() !== 'unavailable')
+    .map(({ key, label, icon }) => ({ key, label: t(label), icon }));
+  return orderViews(rows, viewOrder);
 }
 
-function defaultViewRows(t: TFunction): ViewRow[] {
-  return [
-    { key: 'dashboard', label: t('tagsRail.dashboard'), icon: PILLAR_GLYPHS.dashboard },
-    { key: 'home', label: t('tagsRail.allItems'), icon: PILLAR_GLYPHS.all },
-    { key: 'starred', label: t('tagsRail.pinned'), icon: PILLAR_GLYPHS.pinned },
-    { key: 'all', label: t('tagsRail.notes'), icon: PILLAR_GLYPHS.notes },
-    { key: 'tasks', label: t('tagsRail.tasks'), icon: PILLAR_GLYPHS.tasks },
-    { key: 'drawings', label: t('tagsRail.drawings'), icon: PILLAR_GLYPHS.drawings },
-    { key: 'vault', label: t('tagsRail.vault'), icon: PILLAR_GLYPHS.vault },
-    { key: 'files', label: t('tagsRail.files'), icon: PILLAR_GLYPHS.files },
-    { key: 'journal', label: t('tagsRail.journals'), icon: PILLAR_GLYPHS.journals },
-    { key: 'calendar', label: t('tagsRail.calendar'), icon: PILLAR_GLYPHS.calendar },
-    // Plain-text files on the user's own disk. Absent wherever no filesystem
-    // API exists, so the row is never offered on a platform that cannot open
-    // a folder.
-    ...(markdownSupport() !== 'unavailable'
-      ? [{ key: 'markdown' as View, label: t('tagsRail.markdown'), icon: PILLAR_GLYPHS.markdown }]
-      : []),
-    { key: 'contacts', label: t('tagsRail.contacts'), icon: PILLAR_GLYPHS.contacts },
-    { key: 'bookmarks', label: t('tagsRail.bookmarks'), icon: PILLAR_GLYPHS.bookmarks },
-    // The last row by default: a place things go to leave, not a pillar.
-    { key: 'archive', label: t('tagsRail.archive'), icon: PILLAR_GLYPHS.archive },
-  ];
-}
+const VIEW_ROWS = [
+  { key: 'dashboard', label: 'tagsRail.dashboard', icon: PILLAR_GLYPHS.dashboard },
+  { key: 'home', label: 'tagsRail.allItems', icon: PILLAR_GLYPHS.all },
+  { key: 'starred', label: 'tagsRail.pinned', icon: PILLAR_GLYPHS.pinned },
+  { key: 'all', label: 'tagsRail.notes', icon: PILLAR_GLYPHS.notes },
+  { key: 'tasks', label: 'tagsRail.tasks', icon: PILLAR_GLYPHS.tasks },
+  { key: 'drawings', label: 'tagsRail.drawings', icon: PILLAR_GLYPHS.drawings },
+  { key: 'vault', label: 'tagsRail.vault', icon: PILLAR_GLYPHS.vault },
+  { key: 'files', label: 'tagsRail.files', icon: PILLAR_GLYPHS.files },
+  { key: 'journal', label: 'tagsRail.journals', icon: PILLAR_GLYPHS.journals },
+  { key: 'calendar', label: 'tagsRail.calendar', icon: PILLAR_GLYPHS.calendar },
+  { key: 'markdown', label: 'tagsRail.markdown', icon: PILLAR_GLYPHS.markdown },
+  { key: 'contacts', label: 'tagsRail.contacts', icon: PILLAR_GLYPHS.contacts },
+  { key: 'bookmarks', label: 'tagsRail.bookmarks', icon: PILLAR_GLYPHS.bookmarks },
+  // The last row by default: a place things go to leave, not a pillar.
+  { key: 'archive', label: 'tagsRail.archive', icon: PILLAR_GLYPHS.archive },
+] as const;
 
 /**
  * The rows the "Show in sidebar" menu and the Appearance table offer.
@@ -157,7 +145,11 @@ export function switcherViewRows(t: TFunction): ViewRow[] {
  * user has hidden is not offered either.
  */
 export function startViewRows(t: TFunction, hidden: View[] | undefined): ViewRow[] {
-  return viewRows(t).filter((r) => r.key !== 'markdown' && r.key !== 'archive' && !hidden?.includes(r.key));
+  return viewRows(t).filter(({ key }) => canStartIn(key, hidden));
+}
+
+function canStartIn(key: View, hidden: View[] | undefined): boolean {
+  return key !== 'markdown' && key !== 'archive' && !hidden?.includes(key);
 }
 
 /**
@@ -180,6 +172,5 @@ export function resolveStartView(stored: View, hidden: View[] | undefined): View
  * null, and the start view applies.
  */
 export function reopenView(saved: string, hidden: View[] | undefined): View | null {
-  const keyOnly = ((key: string) => key) as unknown as TFunction;
-  return startViewRows(keyOnly, hidden).find((r) => r.key === saved)?.key ?? null;
+  return VIEW_ROWS.find(({ key }) => key === saved && canStartIn(key, hidden))?.key ?? null;
 }

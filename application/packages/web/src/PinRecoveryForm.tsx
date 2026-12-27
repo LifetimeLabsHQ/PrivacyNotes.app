@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { pinChangeSession } from './authStorage';
 import { useTranslation } from 'react-i18next';
 import { clearPin, phraseMatches, restoreUnsavedClear } from './pinRecovery';
 import type { SecretKind } from './secretKind';
@@ -14,6 +15,7 @@ import { saveCredential, type UserSettings } from './userSettings';
 export function PinRecoveryForm({
   kind = 'pin',
   phrase,
+  pubkey,
   userSettings,
   onSettingsChange,
   onCleared,
@@ -23,6 +25,7 @@ export function PinRecoveryForm({
   kind?: SecretKind;
   /** The account's phrase, held by the signed-in app. */
   phrase: string;
+  pubkey?: string;
   userSettings: UserSettings;
   /** `base` is the copy this surface was rendered with; the parent applies
    *  only the credential keys that differ between it and `next`. */
@@ -35,7 +38,20 @@ export function PinRecoveryForm({
   const [input, setInput] = useState('');
   const [error, setError] = useState<string | null>(null);
 
+  const submitting = useRef(false);
+  const [session] = useState(() => pinChangeSession(phrase, pubkey));
+
   async function submit() {
+    if (submitting.current || !session.isCurrent()) return;
+    submitting.current = true;
+    try {
+      await recover();
+    } finally {
+      submitting.current = false;
+    }
+  }
+
+  async function recover() {
     if (!input.trim()) return;
     if (!phraseMatches(input, phrase)) {
       // One message for every failure. Naming the word that was wrong
@@ -43,40 +59,34 @@ export function PinRecoveryForm({
       setError(t('pinRecovery.wrongPhrase'));
       return;
     }
-    const cleared = await clearPin(userSettings, phrase);
+    const { account, isCurrent } = session;
+    const cleared = await clearPin(userSettings, phrase, isCurrent);
+    if (!isCurrent()) return;
     if (!cleared) {
       setError(t('appLock.phraseNotSaved'));
       return;
     }
     // A save the store refused leaves the account's PIN in force, so this
     // device gets its hash and its wrap back.
-    if (!saveCredential(cleared.settings, userSettings, onSettingsChange)) {
+    if (!saveCredential(cleared.settings, userSettings, onSettingsChange, userSettings)) {
       await restoreUnsavedClear(phrase, cleared);
       setError(t('pinTab.changeNotSaved'));
       return;
     }
-    void Promise.all([
-      import('./phoneFillCopy'),
-      import('./useFillOutbox'),
-    ])
-      .then(async ([fill, outbox]) => {
-        const st = await fill.getPhoneFillStatus();
-        const account = st?.account;
-        await fill.clearPhoneAutofill({
-          mode: account ? 'all' : 'keep-outbox',
-          ...(account
-            ? {
-                drainFirst: async () =>
-                  outbox.drainPhoneFillOutbox({
-                    account,
-                    phrase,
-                    isCurrent: () => true,
-                  }),
-              }
-            : {}),
-        });
-      })
-      .catch(() => {});
+    if (account && isCurrent()) {
+      void Promise.all([import('./phoneFillCopy'), import('./useFillOutbox')])
+        .then(async ([fill, outbox]) => {
+          if (!isCurrent()) return;
+          const st = await fill.getPhoneFillStatus(account);
+          if (!isCurrent() || st?.account !== account) return;
+          await fill.clearPhoneAutofill({
+            mode: 'all',
+            isCurrent,
+            drainFirst: () => outbox.drainPhoneFillOutbox({ account, phrase, isCurrent }),
+          });
+        })
+        .catch(() => {});
+    }
     onCleared();
   }
 

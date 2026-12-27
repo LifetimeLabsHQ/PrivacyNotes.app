@@ -17,6 +17,7 @@ export type OneNoteErrorCode =
   | 'cab-too-large'
   | 'store-not-revision-store'
   | 'store-fsshttpb'
+  | 'store-too-large'
   | 'store-corrupt';
 
 export class OneNoteError extends Error {

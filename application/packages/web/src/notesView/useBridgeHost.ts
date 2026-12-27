@@ -17,6 +17,7 @@ import type { useShellState } from './useShellState';
  * Moved out of NotesView.tsx as one unbroken run of statements; NotesView calls it where the run was, so hook and effect order hold.
  */
 export function useBridgeHost(args: {
+  taskPort: import('./useStandalone').TaskPort;
   shell: ReturnType<typeof useShellState>;
   sideNoteId: string | null;
   auth: Authed;
@@ -32,7 +33,7 @@ export function useBridgeHost(args: {
   userSettings: UserSettings;
 }) {
   const {
-    shell, sideNoteId, auth, localReadDone, scheduleSync, recordEdit, mutateFolders, lastRefreshedNotesRef, refresh,
+    taskPort, shell, sideNoteId, auth, localReadDone, scheduleSync, recordEdit, mutateFolders, lastRefreshedNotesRef, refresh,
     editingBodyRef, flushEditingBodyRef, imageStoreRef, userSettings,
   } = args;
   const { allNotes, latestSelectedIdRef, setSelectedFolder } = shell;
@@ -44,6 +45,8 @@ export function useBridgeHost(args: {
   const bridgeControllerRef = useRef<BridgeController | null>(null);
   const sideNoteIdRef = useRef<string | null>(null);
   sideNoteIdRef.current = sideNoteId;
+  const taskPortRef = useRef(taskPort);
+  taskPortRef.current = taskPort;
   const bridgeIsProRef = useRef(proUnlocked(auth.isPro));
   bridgeIsProRef.current = proUnlocked(auth.isPro);
   const bridgeLocalReadDoneRef = useRef(localReadDone);
@@ -65,6 +68,7 @@ export function useBridgeHost(args: {
       ctrl = mountBridgeHost(
         {
           account: auth.pubkey,
+          taskScope: () => taskPortRef.current.scope,
           isPro: () => bridgeIsProRef.current,
           isReady: () => bridgeLocalReadDoneRef.current && (searchIndexReady() || bridgeAllNotesRef.current.length === 0),
           candidateNotes: () => (bridgeAllNotesRef.current.length > 0 ? bridgeAllNotesRef.current : lastRefreshedNotesRef.current),
@@ -72,7 +76,7 @@ export function useBridgeHost(args: {
           refresh,
           scheduleSync: () => bridgeScheduleSyncRef.current(),
           openNoteIds: () => {
-            const ids = new Set<string>();
+            const ids = new Set(taskPortRef.current.openTasks);
             if (latestSelectedIdRef.current) ids.add(latestSelectedIdRef.current);
             if (sideNoteIdRef.current) ids.add(sideNoteIdRef.current);
             return ids;

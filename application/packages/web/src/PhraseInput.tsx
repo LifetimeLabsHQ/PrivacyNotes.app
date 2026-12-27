@@ -69,6 +69,7 @@ export function isValidPhraseShape(value: string): boolean {
 export function PhraseInput({
   value,
   onChange,
+  idleCheck,
   placeholder,
   autoFocus = false,
   disabled = false,
@@ -76,6 +77,8 @@ export function PhraseInput({
 }: {
   value: string;
   onChange: (value: string) => void;
+  /** A confirmation can arrive before a suspended tab's next timer tick. */
+  idleCheck?: React.RefObject<((activity?: 'scan') => boolean) | null>;
   placeholder?: string;
   autoFocus?: boolean;
   disabled?: boolean;
@@ -121,7 +124,7 @@ export function PhraseInput({
 
   // Block native screenshots/recordings and cover the app switcher while the
   // entered phrase is revealed on screen.
-  useSecretOnScreen(shown && words > 0);
+  useSecretOnScreen(shown);
 
   // Wall-clock 60s auto-hide (mirrors PhraseView.tsx) plus immediate re-mask
   // when the tab hides, so returning to a forgotten tab never flashes words.
@@ -165,7 +168,9 @@ export function PhraseInput({
   useEffect(() => {
     if (!hasValue) return;
 
-    function checkIdle(): boolean {
+    function checkIdle(activity?: 'scan'): boolean {
+      // Scanning the same phrase twice leaves the value effect unchanged.
+      if (activity === 'scan') lastActivityRef.current = Date.now();
       if (Date.now() - lastActivityRef.current < PHRASE_INPUT_IDLE_CLEAR_SECONDS * 1000) {
         return false;
       }
@@ -175,6 +180,7 @@ export function PhraseInput({
       return true;
     }
 
+    if (idleCheck) idleCheck.current = checkIdle;
     const id = setInterval(() => {
       if (checkIdle()) clearInterval(id);
     }, 1000);
@@ -186,11 +192,12 @@ export function PhraseInput({
     document.addEventListener('visibilitychange', onReturn);
     window.addEventListener('focus', onReturn);
     return () => {
+      if (idleCheck) idleCheck.current = null;
       clearInterval(id);
       document.removeEventListener('visibilitychange', onReturn);
       window.removeEventListener('focus', onReturn);
     };
-  }, [hasValue]);
+  }, [hasValue, idleCheck]);
 
   function handleToggleShown() {
     if (hasValue) lastActivityRef.current = Date.now();
@@ -233,6 +240,9 @@ export function PhraseInput({
           <textarea
             value={value}
             onChange={(e) => onChange(e.target.value)}
+            onDragStart={(e) => {
+              if (mask) e.preventDefault();
+            }}
             onCopy={(e) => {
               if (mask) e.preventDefault();
             }}

@@ -32,7 +32,7 @@ Každá možnosť udržiava tvoje poznámky zašifrované na tvojom zariadení. 
 
 Spodné dve sú s nulovou znalosťou: na našom serveri neexistuje žiadny kľúč k tvojim poznámkam, takže ich neotvorí ani súdny príkaz. Prvá možnosť to vymieňa za pohodlie: tvoja fráza leží na našom serveri pod naším kľúčom, takže novému zariadeniu stačí tvoje prihlásenie. Ak by niekto niekedy prelomil náš server, ten kľúč by mohol byť odhalený.
 
-Prihlasuješ sa cez Google, Apple alebo GitHub? Medzi prvými dvoma možnosťami môžeš neskôr prepnúť v **Nastavenia > Účet > Správa kľúča**. Pri účte iba s frázou zostáva fráza vždy u teba.
+Prihlasuješ sa cez Google, Apple alebo GitHub? Medzi prvými dvoma možnosťami môžeš neskôr prepnúť v **Nastavenia > Účet a synchronizácia > Správa kľúča**. Pri účte iba s frázou zostáva fráza vždy u teba.
 
 > [!warning] Maj vlastnú kópiu frázy
 > Tvoja fráza otvára tvoje poznámky. Pri vlastnej správe nikto stratenú frázu neobnoví. <span style="color: #e03131">Napíš si ju ešte dnes na papier.</span>

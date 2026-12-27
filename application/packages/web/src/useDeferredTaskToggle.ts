@@ -1,20 +1,21 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { hasRunningCheckboxEffects, whenCheckboxEffectsIdle } from './checkboxConfetti';
 import type { TaskItem } from './tasks';
+import type { TaskToggle } from './tasks/noteWrites';
 
-function taskToggleKey(task: Pick<TaskItem, 'noteId' | 'lineIdx'>): string {
-  return `${task.noteId}:${task.lineIdx}`;
+export function taskToggleKey(task: TaskItem): string {
+  return `${task.noteId}:${task.lineIdx}:${task.source?.item ?? ''}`;
 }
 
 /**
  * Holds newly ticked tasks visually checked while checkbox effects play, then
  * commits them (TasksList, Home TasksWidget), so rows never vanish mid-animation.
  * With no effect running, a toggle commits at once. Flushes go bottom-to-top
- * per note so lower-line moves never shift `lineIdx` of pending lines above.
+ * per note, tracking insertions into earlier Done columns.
  */
 export function useDeferredTaskToggle(
   tasks: readonly TaskItem[],
-  onToggleTask: (task: TaskItem, checked: boolean) => void | Promise<void>,
+  onToggleTask: (task: TaskToggle, checked: boolean) => void | Promise<void>,
   isReadOnly?: (task: TaskItem) => boolean,
 ): {
   isPendingChecked: (task: TaskItem) => boolean;
@@ -54,7 +55,7 @@ export function useDeferredTaskToggle(
 
   const flushPending = useCallback((noteId?: string) => {
     if (pendingRef.current.size === 0) return;
-    const batch: [string, TaskItem][] = [];
+    const batch: [string, TaskToggle][] = [];
     for (const [k, task] of pendingRef.current) {
       if (noteId !== undefined && task.noteId !== noteId) continue;
       batch.push([k, task]);
@@ -66,16 +67,28 @@ export function useDeferredTaskToggle(
     }
     if (batch.length === 0) return;
 
-    // Commit bottom-to-top so sinking, folding, or repeating a lower task never
-    // shifts the lineIdx of pending tasks above it in the same note.
-    batch.sort((a, b) => b[1].lineIdx - a[1].lineIdx);
+    batch.sort((a, b) => b[1].lineIdx - a[1].lineIdx || (b[1].source?.item ?? 0) - (a[1].source?.item ?? 0));
     for (const [k, task] of batch) committingRef.current.set(k, task.text);
     syncVisualChecked();
 
     void (async () => {
-      for (const [k, task] of batch) {
+      for (const [i, [k, task]] of batch.entries()) {
+        // A refused write leaves every pending line in place. Only the writer
+        // knows how many lines an earlier Done column actually gained.
+        const inserted = (at: number, count: number, body: string) => {
+          if (!count) return;
+          for (let j = i + 1; j < batch.length; j++) {
+            const entry = batch[j]!;
+            const row = entry[1];
+            if (row.noteId !== task.noteId || row.lineIdx < at) continue;
+            const source = row.source && { ...row.source, line: row.source.line + count };
+            entry[1] = { ...row, lineIdx: row.lineIdx + count, source, batchBody: body };
+          }
+        };
         try {
-          await onToggleRef.current(task, true);
+          await onToggleRef.current(i + 1 < batch.length ? { ...task, inserted } : task, true);
+        } catch {
+          console.warn('[tasks] Deferred checkbox write failed');
         } finally {
           committingRef.current.delete(k);
           syncVisualChecked();

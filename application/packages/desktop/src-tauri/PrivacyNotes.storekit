@@ -18,6 +18,21 @@
       "productID" : "app.privacynotes.pro",
       "referenceName" : "PrivacyNotes Pro",
       "type" : "NonConsumable"
+    },
+    {
+      "displayPrice" : "89.99",
+      "familyShareable" : false,
+      "internalID" : "a9f8c7d6-5e4b-4a3c-9b2d-1e0f9a8b7c6d",
+      "localizations" : [
+        {
+          "description" : "One reusable Pro seat with 1 GB storage for a family member or teammate.",
+          "displayName" : "Reusable Pro Seat",
+          "locale" : "en_US"
+        }
+      ],
+      "productID" : "app.privacynotes.seat",
+      "referenceName" : "Reusable Pro Seat",
+      "type" : "Consumable"
     }
   ],
   "settings" : {

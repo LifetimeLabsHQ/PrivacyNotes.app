@@ -1,3 +1,4 @@
+import { isStandaloneType } from '../tasks/standaloneType';
 import { db, requestPersistence, type LocalNote } from '../db';
 import { isDemoMode } from '../demo';
 import { isLocalTruthOnly } from '../localOnly';
@@ -37,13 +38,25 @@ export async function restoreNote(id: string): Promise<void> {
   await touchNote(id, { trashed: 0 });
 }
 
+type DeletedNote = { id: string; body: string; type?: LocalNote['type']; title?: string };
+
+function deleteOrTombstone(note: LocalNote, localTruth: boolean) {
+  return localTruth && note.syncedNonce == null
+    ? db.notes.delete(note.id)
+    : db.notes.update(note.id, { deleted: 1, updatedAt: nextStamp(note.updatedAt), dirty: 1 });
+}
+
+function deletedNote({ id, body, type, title }: LocalNote): DeletedNote {
+  return { id, body, type, title };
+}
+
 /**
  * Permanently delete one trashed note: a `deleted=1` tombstone the next sync
  * sends to the server. Final on every device, so the row is re-read inside the
  * write: one a pull restored, or already deleted, is left alone. Returns the row
  * tombstoned (the only body the blob GC may take), or null when nothing was written.
  */
-export async function permanentlyDelete(id: string): Promise<{ id: string; body: string } | null> {
+export async function permanentlyDelete(id: string): Promise<DeletedNote | null> {
   const deleted = await db.transaction('rw', db.notes, db.kv, async () => {
     const current = await db.notes.get(id);
     if (!current || current.trashed !== 1 || current.deleted === 1) return null;
@@ -51,12 +64,8 @@ export async function permanentlyDelete(id: string): Promise<{ id: string; body:
     if (tokens.length > 0) {
       await rememberDeletedHealthSyncIds(tokens);
     }
-    if ((isDemoMode() || isLocalTruthOnly()) && current.syncedNonce == null) {
-      await db.notes.delete(id);
-    } else {
-      await db.notes.update(id, { deleted: 1, updatedAt: nextStamp(current.updatedAt), dirty: 1 });
-    }
-    return { id, body: current.body };
+    await deleteOrTombstone(current, isDemoMode() || isLocalTruthOnly());
+    return deletedNote(current);
   });
   // Stale cache rows are harmless (exact body match), but a big note's row
   // takes ~3x its body on disk.
@@ -64,35 +73,18 @@ export async function permanentlyDelete(id: string): Promise<{ id: string; body:
   return deleted;
 }
 
-/** Hard-delete every trashed note, for the "Empty trash" button.
- *  One Dexie transaction reads the trash and writes the tombstones, so a
- *  force-close cannot leave the trash half-emptied and no write lands between
- *  the read and the tombstones: a note a pull restored is not in the set.
- *  Returns the rows it tombstoned, the only ones the blob GC may take. */
-export async function emptyTrash(): Promise<Array<{ id: string; body: string }>> {
-  const emptied = await db.transaction('rw', db.notes, db.kv, async () => {
-    const trashed = await db.notes
-      .where('trashed')
-      .equals(1)
-      .and((n) => n.deleted === 0)
-      .toArray();
-    const localTruth = isDemoMode() || isLocalTruthOnly();
-    const healthTokens: string[] = [];
-    for (const n of trashed) {
-      healthTokens.push(...healthDeleteTokensOf(n));
-      if (localTruth && n.syncedNonce == null) {
-        await db.notes.delete(n.id);
-      } else {
-        await db.notes.update(n.id, { deleted: 1, updatedAt: nextStamp(n.updatedAt), dirty: 1 });
-      }
-    }
-    if (healthTokens.length > 0) await rememberDeletedHealthSyncIds(healthTokens);
-    return trashed.map((n) => ({ id: n.id, body: n.body }));
-  });
-  // Same parsed-doc cache cleanup as permanentlyDelete; outside the
-  // transaction on purpose - cache rows are disposable, note tombstones are not.
-  await db.editorDocCache.bulkDelete(emptied.map((n) => n.id)).catch(() => { /* best-effort */ });
-  return emptied;
+function trashRows() {
+  return db.notes.where('trashed').equals(1).and((n) => n.deleted === 0).toArray();
+}
+
+export async function trashSelection() {
+  return (await trashRows()).map(({ id, updatedAt, type, trashed }) => ({ id, updatedAt, type, trashed }));
+}
+
+/** A restore, another edit or a new arrival during confirmation stays
+ *  out of the tombstones and the rows handed to blob cleanup. */
+export function emptyTrash(confirmed?: ReadonlyMap<string, string>): Promise<DeletedNote[]> {
+  return purgeTrash({ confirmed });
 }
 
 /**
@@ -101,13 +93,20 @@ export async function emptyTrash(): Promise<Array<{ id: string; body: string }>>
  * is skipped, so such a move writes and syncs nothing. Returns the number of
  * notes modified.
  */
-export async function bulkMoveToFolder(ids: string[], folderId: string | null): Promise<number> {
-  if (ids.length === 0) return 0;
+export async function bulkMoveToFolder(
+  source: string[] | { removedFolders: ReadonlySet<string> },
+  folderId: string | null,
+): Promise<number> {
+  if (Array.isArray(source) && !source.length) return 0;
   let count = 0;
   await db.transaction('rw', db.notes, async () => {
+    // A sync can move a live or trashed note in either direction while the dialog is open.
+    const ids = Array.isArray(source) ? source : await db.notes.where('folderId').anyOf([...source.removedFolders]).primaryKeys();
     for (const id of ids) {
       const note = await db.notes.get(id);
       if (!note) continue;
+      if (!Array.isArray(source) && (note.deleted === 1 || !note.folderId || !source.removedFolders.has(note.folderId))) continue;
+      if (isStandaloneType(note.type)) throw new Error('Use the task filing command');
       if ((note.folderId ?? null) === folderId) continue;
       await db.notes.update(id, { folderId, updatedAt: nextStamp(note.updatedAt), editedAt: note.editedAt ?? note.updatedAt, dirty: 1 });
       count++;
@@ -139,43 +138,36 @@ export async function bulkTrash(ids: string[]): Promise<number> {
   return count;
 }
 
-export async function bulkRestore(ids: string[]): Promise<number> {
-  if (ids.length === 0) return 0;
-  let count = 0;
-  await db.transaction('rw', db.notes, async () => {
-    for (const id of ids) {
-      const note = await db.notes.get(id);
-      if (!note) continue;
-      await db.notes.update(id, { trashed: 0, updatedAt: nextStamp(note.updatedAt), editedAt: note.editedAt ?? note.updatedAt, dirty: 1 });
-      count++;
-    }
-  });
-  return count;
+export function bulkRestore(ids: string[]): Promise<number> {
+  return bulkSetFlag(ids, { trashed: 0 });
 }
 
 /** permanentlyDelete for a selection, in one transaction, with the same
  *  re-read: rows not in the trash are left alone. Returns the rows it
  *  tombstoned, the only ones the blob GC may take. */
-export async function bulkPermanentlyDelete(ids: string[]): Promise<Array<{ id: string; body: string }>> {
-  if (ids.length === 0) return [];
+export function bulkPermanentlyDelete(ids: string[]): Promise<DeletedNote[]> {
+  return purgeTrash({ ids });
+}
+
+async function purgeTrash(selection: { ids: string[] } | { confirmed: ReadonlyMap<string, string> | undefined }): Promise<DeletedNote[]> {
+  if ('ids' in selection && selection.ids.length === 0) return [];
   const deleted = await db.transaction('rw', db.notes, db.kv, async () => {
-    const out: Array<{ id: string; body: string }> = [];
+    const rows = 'ids' in selection ? selection.ids
+      : (await trashRows()).filter((n) => !selection.confirmed || selection.confirmed.get(n.id) === n.updatedAt);
+    const out: DeletedNote[] = [];
     const healthTokens: string[] = [];
     const localTruth = isDemoMode() || isLocalTruthOnly();
-    for (const id of ids) {
-      const note = await db.notes.get(id);
+    for (const row of rows) {
+      const note = typeof row === 'string' ? await db.notes.get(row) : row;
       if (!note || note.trashed !== 1 || note.deleted === 1) continue;
       healthTokens.push(...healthDeleteTokensOf(note));
-      if (localTruth && note.syncedNonce == null) {
-        await db.notes.delete(id);
-      } else {
-        await db.notes.update(id, { deleted: 1, updatedAt: nextStamp(note.updatedAt), dirty: 1 });
-      }
-      out.push({ id, body: note.body });
+      await deleteOrTombstone(note, localTruth);
+      out.push(deletedNote(note));
     }
     if (healthTokens.length > 0) await rememberDeletedHealthSyncIds(healthTokens);
     return out;
   });
+  // Disposable cache rows must not abort the transaction that saves tombstones.
   await db.editorDocCache.bulkDelete(deleted.map((n) => n.id)).catch(() => { /* best-effort */ });
   return deleted;
 }
@@ -185,19 +177,8 @@ export async function bulkPermanentlyDelete(ids: string[]): Promise<Array<{ id: 
  * menus turn a selection off only when every item in it is already on,
  * which is the same rule the pin toggle follows.
  */
-export async function bulkSetLocked(ids: string[], locked: boolean): Promise<number> {
-  if (ids.length === 0) return 0;
-  const value: 0 | 1 = locked ? 1 : 0;
-  let count = 0;
-  await db.transaction('rw', db.notes, async () => {
-    for (const id of ids) {
-      const note = await db.notes.get(id);
-      if (!note) continue;
-      await db.notes.update(id, { locked: value, updatedAt: nextStamp(note.updatedAt), editedAt: note.editedAt ?? note.updatedAt, dirty: 1 });
-      count++;
-    }
-  });
-  return count;
+export function bulkSetLocked(ids: string[], locked: boolean): Promise<number> {
+  return bulkSetFlag(ids, { locked: locked ? 1 : 0 });
 }
 
 /**
@@ -236,24 +217,25 @@ export async function bulkDuplicate(ids: string[]): Promise<number> {
  * we star them all; only when every id is already starred do we unstar.
  * Caller decides the target value - this just applies it.
  */
-export async function bulkSetStarred(ids: string[], starred: boolean): Promise<number> {
-  return bulkSetFlag(ids, 'starred', starred);
+export function bulkSetStarred(ids: string[], starred: boolean): Promise<number> {
+  return bulkSetFlag(ids, { starred: starred ? 1 : 0 });
 }
 
 /** Archive or unarchive several notes in one transaction. The pins stay. */
-export async function bulkSetArchived(ids: string[], archived: boolean): Promise<number> {
-  return bulkSetFlag(ids, 'archived', archived);
+export function bulkSetArchived(ids: string[], archived: boolean): Promise<number> {
+  return bulkSetFlag(ids, { archived: archived ? 1 : 0, archivedUnknown: undefined });
 }
 
-async function bulkSetFlag(ids: string[], field: 'starred' | 'archived', on: boolean): Promise<number> {
+async function bulkSetFlag(
+  ids: string[],
+  patch: Partial<Pick<LocalNote, 'starred' | 'archived' | 'archivedUnknown' | 'locked' | 'trashed'>>,
+): Promise<number> {
   if (ids.length === 0) return 0;
-  const value: 0 | 1 = on ? 1 : 0;
   let count = 0;
   await db.transaction('rw', db.notes, async () => {
     for (const id of ids) {
       const note = await db.notes.get(id);
       if (!note) continue;
-      const patch: Partial<LocalNote> = field === 'starred' ? { starred: value } : { archived: value, archivedUnknown: undefined };
       await db.notes.update(id, { ...patch, updatedAt: nextStamp(note.updatedAt), editedAt: note.editedAt ?? note.updatedAt, dirty: 1 });
       count++;
     }

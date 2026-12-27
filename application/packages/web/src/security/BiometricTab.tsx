@@ -225,6 +225,11 @@ export function BiometricTab({
     void canUseBiometric().then(setDeviceSupported);
   }, []);
 
+  function requestEnrollment() {
+    if (hasPin()) setPinConfirm('enroll');
+    else void handleEnroll();
+  }
+
   async function handleEnroll() {
     setBusy(true);
     setError(null);
@@ -270,6 +275,7 @@ export function BiometricTab({
       setError(result.message);
     }
     setBusy(false);
+    return result.ok;
   }
 
   const [showDisableConfirm, setShowDisableConfirm] = useState(false);
@@ -310,10 +316,9 @@ export function BiometricTab({
     readBinding();
   }
 
-  // The PIN-confirm step for turning app lock on with an existing PIN and no
-  // wrap. The lock screen opens only a wrapped phrase and the wrap needs the
-  // PIN value, so a bare settings flip would arm a lock that never engages.
-  const [pinConfirm, setPinConfirm] = useState(false);
+  // Keep the requested action with its proof. Only arming a lock without
+  // a wrap or enrolling a biometric can require a new wrap.
+  const [pinConfirm, setPinConfirm] = useState<boolean | 'enroll' | 'off' | number>(false);
   const [pinConfirmValue, setPinConfirmValue] = useState('');
   const [pinConfirmBusy, setPinConfirmBusy] = useState(false);
   const [pinConfirmError, setPinConfirmError] = useState<string | null>(null);
@@ -323,7 +328,8 @@ export function BiometricTab({
   const pinConfirmKind = pinIsPasscode() ? 'passcode' : 'pin';
 
   async function confirmPinForAppLock(candidate: string) {
-    if (!secretReady(pinConfirmKind, candidate) || pinConfirmBusy || !trusted) return;
+    if (!pinConfirm || !secretReady(pinConfirmKind, candidate) || pinConfirmBusy) return;
+    if (!trusted && (pinConfirm === true || pinConfirm === 'enroll')) return;
     // The lockout counter is shared by every PIN surface, so this one reads
     // it at submit time and records its failures like the others do.
     const lockout = getPinLockoutState();
@@ -357,6 +363,16 @@ export function BiometricTab({
       return;
     }
     clearPinFailures();
+    if (pinConfirm !== true) {
+      setPinConfirm(false);
+      setPinConfirmValue('');
+      setPinConfirmBusy(false);
+      if (pinConfirm === 'off') return turnOffLock();
+      if (typeof pinConfirm === 'number') return onTimeoutChange(pinConfirm);
+      if (pinConfirm !== 'enroll' || !(await handleEnroll()) || hasPinWrappedPhrase()) return;
+      if (pinCredentialStamp() !== stamp) return;
+      setPinConfirmBusy(true);
+    }
     // Built in memory and stored only once the secret is known to be still the
     // account's, with no await in between: a wrap under a secret replaced
     // meanwhile would overwrite the newer wrap another tab already stored.
@@ -391,6 +407,24 @@ export function BiometricTab({
     onSettingsChange({ ...userSettings, appLockEnabled: true, ...blob }, userSettings);
   }
 
+  async function turnOffLock() {
+    // Arming stripped the phrase at rest, so the switch-off puts it back. The
+    // flag commits only once the phrase reads back: a start in between still
+    // meets the lock screen, and a write the store refused keeps the lock on
+    // and says so.
+    setPinConfirm(false);
+    setError(null);
+    if (!(await persistStoredPhrase(phrase))) {
+      setError(t('appLock.phraseNotSaved'));
+      return;
+    }
+    onSettingsChange({ ...userSettings, appLockEnabled: false }, userSettings);
+    // With the lock off and the phrase at rest this device keeps no lock
+    // copy of the PIN wrap; the account keeps it in the sealed settings,
+    // and arming again builds it from the PIN.
+    void dropLocalPinWrapIfNotKept(phrase);
+  }
+
   async function handleAppLockToggle() {
     const next = !userSettings.appLockEnabled;
     // Inside the handler as well as in the markup above, so a third caller
@@ -401,21 +435,8 @@ export function BiometricTab({
     // so; this says it where the write happens.
     if (next && !armReady) return;
     if (!next) {
-      // Arming stripped the phrase at rest, so the switch-off puts it back. The
-      // flag commits only once the phrase reads back: a start in between still
-      // meets the lock screen, and a write the store refused keeps the lock on
-      // and says so.
-      setPinConfirm(false);
-      setError(null);
-      if (!(await persistStoredPhrase(phrase))) {
-        setError(t('appLock.phraseNotSaved'));
-        return;
-      }
-      onSettingsChange({ ...userSettings, appLockEnabled: false }, userSettings);
-      // With the lock off and the phrase at rest this device keeps no lock
-      // copy of the PIN wrap; the account keeps it in the sealed settings,
-      // and arming again builds it from the PIN.
-      void dropLocalPinWrapIfNotKept(phrase);
+      if (hasPin()) setPinConfirm('off');
+      else await turnOffLock();
       return;
     }
     // Asked again after the wait: a pass or the switch-off can take this
@@ -447,16 +468,7 @@ export function BiometricTab({
 
   return (
     <div className="space-y-5">
-      {/* Three sections (#662). The app lock is one row: its switch, and
-          under it the window that brings the lock screen back, shown only
-          while the lock is on, so no timer points at a switch elsewhere.
-          Protected notes keep their own window. Every row that cannot work
-          yet says what it needs in the same help line. */}
-      {/* One question at the top while this device has no PIN, in place of
-          a "Set a PIN" line in every row (#662). A PIN opens all three
-          sections; a fingerprint or face opens only the app lock, so a
-          fingerprint alone still leaves the card, asking for the PIN that
-          protected notes need. */}
+      {/* Biometrics alone unlock the app, but protected notes still need a PIN. */}
       {!pinSet && (
         <Callout
           title={enrolled ? t('biometricTab.setupAddPinTitle') : t('biometricTab.setupTitle')}
@@ -466,7 +478,7 @@ export function BiometricTab({
                 {t('modal.tabPin')}
               </FeedbackButton>
               {offerBiometric && (
-                <FeedbackButton icon={<Fingerprint aria-hidden="true" />} onClick={() => void handleEnroll()} disabled={busy}>
+                <FeedbackButton icon={<Fingerprint aria-hidden="true" />} onClick={requestEnrollment} disabled={busy || !!pinConfirm}>
                   {busy ? t('biometricTab.settingUp') : t('biometricTab.setupBiometrics')}
                 </FeedbackButton>
               )}
@@ -512,7 +524,7 @@ export function BiometricTab({
               description={t('biometricTab.lockOnOpenHint')}
               checked={appLockOn}
               onChange={() => void handleAppLockToggle()}
-              disabled={!lockReady || (!appLockOn && !armReady)}
+              disabled={!!pinConfirm || busy || !lockReady || (!appLockOn && !armReady)}
             />
             {/* A 4-digit PIN wrap on this device: a copy of its files gives the
                 PIN up to an offline search. */}
@@ -536,7 +548,12 @@ export function BiometricTab({
                   size="sm"
                   className="w-full"
                   value={String(timeoutMinutes)}
-                  onChange={(e) => onTimeoutChange(Number(e.target.value))}
+                  disabled={!!pinConfirm || busy}
+                  onChange={(e) => {
+                    const minutes = Number(e.target.value);
+                    if (hasPin() && timeoutMinutes >= 0 && (minutes < 0 || minutes > timeoutMinutes)) setPinConfirm(minutes);
+                    else onTimeoutChange(minutes);
+                  }}
                 >
                   {timeoutOptions}
                 </Select>
@@ -563,7 +580,7 @@ export function BiometricTab({
         {pinConfirm && (
           <div className="rounded-md border border-divider bg-surface-1 p-3 space-y-3">
             {/* A lock already on (a fingerprint alone armed it) has the line above. */}
-            {!appLockOn && (
+            {!appLockOn && pinConfirm === true && (
               <p className={`${SETTINGS_HELP} leading-relaxed`}>
                 {pinConfirmKind === 'passcode' ? t('biometricTab.confirmPasscodeForLock') : t('biometricTab.confirmPinForLock')}
               </p>
@@ -606,6 +623,7 @@ export function BiometricTab({
               </Button>
               <Button
                 action="cancel"
+                disabled={pinConfirmBusy}
                 onClick={() => {
                   setPinConfirm(false);
                   setPinConfirmValue('');
@@ -688,10 +706,6 @@ export function BiometricTab({
             )}
             {/* Unbound, the wrap key sits in storage beside the phrase it opens:
                 a gate for people nearby, not a lock for a copy of the device. */}
-            {/* One box for the weaker enrollment (#662 review). Where this
-                browser's passkey gave no PRF, one paragraph says the cause,
-                the weakness and the fix; otherwise the weakness alone, with
-                the set-up-again offer below it. */}
             {cannotBind && !bound ? (
               <Callout>{t('biometricTab.cannotBind')}</Callout>
             ) : !bound && (
@@ -752,8 +766,8 @@ export function BiometricTab({
               data-setting="security.enableBiometric"
               variant="primary"
               icon={<Fingerprint aria-hidden="true" />}
-              onClick={() => void handleEnroll()}
-              disabled={busy}
+              onClick={requestEnrollment}
+              disabled={busy || !!pinConfirm}
               className="w-full"
             >
               {busy ? t('biometricTab.settingUp') : t('biometricTab.enable')}

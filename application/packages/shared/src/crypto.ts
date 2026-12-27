@@ -168,6 +168,11 @@ export async function signAccountLoginsChallenge(privateKey: Uint8Array, challen
   operation: 'activate' | 'connect' | 'disconnect' | 'enroll-mfa' | 'unenroll-mfa'; bodyDigest: string;
 }): Promise<Uint8Array> {
   const { nonceId, authUid, sessionId, pubkey, operation, bodyDigest } = challenge;
+  if (!UUID_SHAPE.test(nonceId) || !UUID_SHAPE.test(authUid) || !UUID_SHAPE.test(sessionId)
+    || !HEX32_KEY.test(pubkey) || !HEX32_KEY.test(bodyDigest)
+    || !['activate', 'connect', 'disconnect', 'enroll-mfa', 'unenroll-mfa'].includes(operation)) {
+    throw new Error('account logins challenge malformed');
+  }
   return ed.signAsync(utf8.encode(`account-logins:${nonceId}:${authUid}:${sessionId}:${pubkey}:${operation}:${bodyDigest}`), privateKey);
 }
 
@@ -292,11 +297,11 @@ export function accountActionDigest(action: AccountAction, targetDeviceId: strin
  * digest bind it to this sign-in and, for a removal, the device. Built from checked parts, as signCustodyChallenge is.
  */
 export async function signAccountActionChallenge(privateKey: Uint8Array, challenge: {
-  action: AccountAction; nonceId: string; authUid: string; sessionId: string; account: string; bodyDigest: string;
+  action: AccountAction | 'extension-create' | 'extension-maintain'; nonceId: string; authUid: string; sessionId: string; account: string; bodyDigest: string;
 }): Promise<Uint8Array> {
   const { action, nonceId, authUid, sessionId, account, bodyDigest } = challenge;
   if (![nonceId, authUid, sessionId].every((v) => UUID_SHAPE.test(v)) || ![account, bodyDigest].every((v) => HEX32_KEY.test(v))
-    || (action !== 'account-delete' && action !== 'device-revoke')) {
+    || (action !== 'account-delete' && action !== 'device-revoke' && action !== 'extension-create' && action !== 'extension-maintain')) {
     throw new Error('account action challenge malformed');
   }
   return ed.signAsync(utf8.encode(`${action}:${nonceId}:${authUid}:${sessionId}:${account}:${bodyDigest}`), privateKey);
@@ -395,6 +400,10 @@ export async function signCustodialDecideChallenge(privateKey: Uint8Array, chall
   requestId: string; allow: boolean; authUid: string; sessionId: string; account: string;
 }): Promise<Uint8Array> {
   const { requestId, allow, authUid, sessionId, account } = challenge;
+  if (!UUID_SHAPE.test(requestId) || !UUID_SHAPE.test(authUid) || !UUID_SHAPE.test(sessionId)
+    || !HEX32_KEY.test(account) || typeof allow !== 'boolean') {
+    throw new Error('custodial release challenge malformed');
+  }
   return ed.signAsync(utf8.encode(`custodial-release-decide:${requestId}:${allow ? 'allow' : 'deny'}:${authUid}:${sessionId}:${account}`), privateKey);
 }
 
@@ -541,9 +550,16 @@ export function hexToBytes(hex: string): Uint8Array {
 // Base64 helpers - used at the Supabase boundary for ciphertext/nonce.
 // ------------------------------------------------------------------
 
+// A chunk per call instead of a byte: a large note body or file encodes about
+// 8x faster. `apply` takes the typed array as is (a spread copies it and loses
+// most of the gain); 0x8000 arguments stays under every engine's limit.
+const BASE64_CHUNK = 0x8000;
+
 export function bytesToBase64(bytes: Uint8Array): string {
   let binary = '';
-  for (const b of bytes) binary += String.fromCharCode(b);
+  for (let i = 0; i < bytes.length; i += BASE64_CHUNK) {
+    binary += String.fromCharCode.apply(null, bytes.subarray(i, i + BASE64_CHUNK) as unknown as number[]);
+  }
   return btoa(binary);
 }
 
@@ -669,7 +685,7 @@ export function decryptNote(
     locked: parsed.locked ?? false,
     pinProtected: parsed.pinProtected ?? false,
     type: parsed.type ?? 'note',
-    trackers: (parsed as Record<string, unknown>).trackers as Record<string, unknown> | undefined,
+    trackers: parsed.trackers,
     folderId: parsed.folderId ?? null,
     // Absent means the writer did not carry Archive at all: an older
     // client that rebuilt the payload without it. Callers decide what an

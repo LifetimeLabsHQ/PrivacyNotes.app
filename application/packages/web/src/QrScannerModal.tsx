@@ -3,20 +3,25 @@ import { Trans, useTranslation } from 'react-i18next';
 import { parseTotpScan } from '@notes/shared';
 import { Upload } from './icons';
 import { extractPhraseFromScan } from './qrSignIn';
+import { parseCollabLinkInput } from './collab/joinLink';
 import { isLinuxNative } from './devices';
 import { Brand } from './Brand';
 import { Button, Modal } from './ui';
 
-export type QrScannerMode = 'signIn' | 'totp';
+import type { GoogleTransfer } from './import/googleAuthenticator';
+
+export type QrScannerMode = 'signIn' | 'totp' | 'transfer' | 'collab';
 
 /** Camera + image/paste QR scanner for sign-in and 2FA setup. Dynamically imports `qr-scanner`. */
 export function QrScannerModal({
   mode = 'signIn',
+  transfer,
   allowBareSecret = false,
   onScanned,
   onClose,
 }: {
   mode?: QrScannerMode;
+  transfer?: GoogleTransfer;
   /** In 'totp' mode, also accept a bare Base32 secret QR (when attaching inside an open login). */
   allowBareSecret?: boolean;
   onScanned: (value: string) => void;
@@ -25,13 +30,14 @@ export function QrScannerModal({
   const { t } = useTranslation('auth');
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const closed = useRef(false);
   const scannerRef = useRef<{ stop: () => void; destroy: () => void } | null>(
     null
   );
   // Cache the qr-scanner module after first dynamic import so the
   // "upload image" / paste path doesn't re-import (and works even when
   // the live camera path errored out).
-  const qrScannerModRef = useRef<any>(null);
+  const qrScannerModRef = useRef<typeof import('qr-scanner').default | null>(null);
   const onScannedRef = useRef(onScanned);
   onScannedRef.current = onScanned;
   const [status, setStatus] = useState<'loading' | 'running' | 'error'>('loading');
@@ -41,6 +47,22 @@ export function QrScannerModal({
   const [scanningImage, setScanningImage] = useState(false);
 
   const validateDecoded = useCallback((decoded: string, fromImage: boolean): string | null => {
+    if (mode === 'collab') {
+      const parsed = parseCollabLinkInput(decoded);
+      if (parsed) return decoded.trim();
+      setHint(t('qrScanner.notCollabCode'));
+      return null;
+    }
+    if (mode === 'transfer') {
+      try {
+        const result = transfer?.add(decoded);
+        if (result?.complete) return result.complete.map(part => part.raw).join('\n');
+        setHint(result ? t('qrScanner.progress', { scanned: result.count, total: result.total }) : t('qrScanner.otherBatch'));
+      } catch {
+        setHint(t('qrScanner.transferHint'));
+      }
+      return null;
+    }
     if (mode === 'totp') {
       const res = parseTotpScan(decoded, { allowBareSecret });
       if (res.ok) return res.value.uri;
@@ -59,12 +81,12 @@ export function QrScannerModal({
       return null;
     }
     return phrase;
-  }, [mode, allowBareSecret, t]);
+  }, [mode, transfer, allowBareSecret, t]);
 
-  async function loadQrScanner(): Promise<any> {
+  async function loadQrScanner() {
     if (qrScannerModRef.current) return qrScannerModRef.current;
     const mod = await import('qr-scanner');
-    const QrScanner: any = (mod as any).default ?? mod;
+    const QrScanner = mod.default ?? mod;
     qrScannerModRef.current = QrScanner;
     return QrScanner;
   }
@@ -76,8 +98,10 @@ export function QrScannerModal({
       const QrScanner = await loadQrScanner();
       // scanImage accepts File/Blob/HTMLImageElement and returns a string.
       const decoded: string = await QrScanner.scanImage(file);
+      if (closed.current) return;
       const valid = validateDecoded(decoded, true);
       if (!valid) return;
+      closed.current = true;
       // Stop the live camera before handing off so the LED turns off immediately.
       try {
         scannerRef.current?.stop();
@@ -116,6 +140,7 @@ export function QrScannerModal({
 
   useEffect(() => {
     let cancelled = false;
+    closed.current = false;
 
     async function boot() {
       try {
@@ -153,8 +178,10 @@ export function QrScannerModal({
             // { data } object when `returnDetailedScanResult: true`.
             const decoded =
               typeof result === 'string' ? result : result?.data ?? '';
+            if (cancelled || closed.current) return;
             const valid = validateDecoded(decoded, false);
             if (!valid) return;
+            closed.current = true;
             // Stop the camera immediately so the camera LED turns off the
             // instant we have what we need, then hand the value up.
             try {
@@ -201,6 +228,7 @@ export function QrScannerModal({
 
     return () => {
       cancelled = true;
+      closed.current = true;
       const s = scannerRef.current;
       if (s) {
         try {
@@ -221,7 +249,16 @@ export function QrScannerModal({
   return (
     <Modal
       onClose={onClose}
-      title={t(mode === 'totp' ? 'qrScanner.totpTitle' : 'qrScanner.title')}
+      layer={mode === 'collab' ? 'z-[70]' : undefined}
+      title={t(
+        mode === 'collab'
+          ? 'qrScanner.collabTitle'
+          : mode === 'transfer'
+            ? 'qrScanner.transferTitle'
+            : mode === 'totp'
+              ? 'qrScanner.totpTitle'
+              : 'qrScanner.title',
+      )}
       header="bar"
       className="max-w-md overflow-hidden"
     >
@@ -264,14 +301,14 @@ export function QrScannerModal({
         </div>
 
         {hint && (
-          <div className="px-5 py-2 text-small text-warning bg-warning/10 border-t border-warning/30">
+          <div role="status" className="px-5 py-2 text-small text-warning bg-warning/10 border-t border-warning/30">
             {hint}
           </div>
         )}
 
         <div className="px-5 py-3 border-t border-divider flex items-center justify-between gap-3">
           <div className="text-small text-pn-muted leading-relaxed">
-            {t(mode === 'totp' ? 'qrScanner.pasteOrUploadHint' : 'qrScanner.uploadHint')}
+            {t(mode !== 'signIn' ? 'qrScanner.pasteOrUploadHint' : 'qrScanner.uploadHint')}
           </div>
           <Button
             icon={<Upload aria-hidden="true" />}
@@ -294,7 +331,7 @@ export function QrScannerModal({
         </div>
 
         <div className="px-5 py-3 border-t border-divider text-small text-pn-muted leading-relaxed">
-          {mode === 'totp' ? (
+          {mode === 'collab' ? t('qrScanner.collabFooter') : mode === 'transfer' ? t('qrScanner.transferHint') : mode === 'totp' ? (
             t('qrScanner.totpFooter')
           ) : (
             <Trans

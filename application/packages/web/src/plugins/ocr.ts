@@ -3,6 +3,7 @@ import { readPluginFile } from './pluginManager';
 import { pluginEntry, RUNTIME_FILES, type PluginFile } from './registry';
 import { loadInWorker, runInWorker, workerHas } from './workerHost';
 import type { OcrScript } from './ocrEngine';
+import { checkOcrBytes } from './ocrLimits';
 import { appleOcr } from './appleEngines';
 
 /**
@@ -54,9 +55,11 @@ export type OcrEngineKind = 'apple' | 'web';
  * was found. Throws on a failure.
  */
 export async function ocrImage(bytes: ArrayBuffer, engine: OcrEngineKind, signal: AbortSignal): Promise<string> {
-  if (engine === 'apple') return appleOcr(bytes);
+  signal.throwIfAborted();
+  if (engine === 'apple') return appleOcr(bytes, signal);
   const script = ocrScript();
   const id = await ensureLoaded(script, signal);
   signal.throwIfAborted();
+  checkOcrBytes(bytes.byteLength);
   return (await runInWorker(id, { image: bytes, script }, undefined, [bytes])) as string;
 }

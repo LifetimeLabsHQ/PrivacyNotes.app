@@ -28,7 +28,7 @@ pnpm install
 pnpm build
 ```
 
-Node 22 or later, and pnpm. That is the whole setup for the web app. `pnpm dev` runs it on localhost.
+Use Node 22.22.2 or later in the 22.x line, 24.15.0 or later in the 24.x line, or Node 26 or later, with pnpm. That is the whole setup for the web app. `pnpm dev` runs it on localhost.
 
 The desktop app builds for the machine you are on. It needs the [Rust toolchain](https://rustup.rs) on top, plus [Tauri's system packages](https://tauri.app/start/prerequisites/) on Linux:
 
@@ -42,6 +42,7 @@ To check a build the way we do:
 
 ```
 pnpm typecheck   builds the shared package, then type-checks web
+pnpm check:extension-types   builds shared, prepares WXT and checks the browser extension
 pnpm test:crypto known-answer tests for the encryption
 pnpm test:backup known-answer tests for the .pnbackup format
 ```

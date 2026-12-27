@@ -7,6 +7,7 @@
   "dead-mans-switch": "失联开关会删除什么，我的设备上又会保留什么？",
   "delete-account": "如何删除我的账户？",
   "device-limit": "“已达到设备上限”是什么意思？",
+  "email-alias": "PrivacyNotes 提供用来隐藏我邮箱地址的邮箱别名吗？",
   "enable-2fa": "如何开启双重验证（2FA）？",
   "export": "我可以导出笔记吗，还是会被锁死？",
   "forgot-pin": "我忘了 PIN 码或解锁密码，怎么重新进入？",

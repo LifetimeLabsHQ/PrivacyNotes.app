@@ -1,0 +1,91 @@
+{
+  "write": {
+    "saved": "Sparat.",
+    "autosaved": "Redan sparat automatiskt.",
+    "changedOnDisk": "Inte sparat: filen ändrades på disk.",
+    "failed": "Inte sparat. Din text finns kvar här."
+  },
+  "clipboard": {
+    "readFailed": "Vim kunde inte läsa urklipp. Klistra in som vanligt i stället.",
+    "reading": "Vim väntar på att läsa urklipp. Esc avbryter.",
+    "pasteDropped": "Urklipp klistrades inte in: texten där det skulle in ändrades under tiden.",
+    "writeFailed": "Vim kunde inte skriva till urklipp. Texten finns kvar i registret.",
+    "inNormal": "Vim läser inte urklipp i :normal."
+  },
+  "map": {
+    "invalid": "Ogiltig mappning: {{input}}",
+    "none": "Ingen sådan mappning: {{input}}",
+    "empty": "Ingen mappning hittades",
+    "noKey": "Inte tillagd, ingen tangent här skickar {{input}}"
+  },
+  "unsupported": "Stöds inte: {{input}}",
+  "noFormatted": "Ingen formaterad vy här",
+  "nestedGlobal": "Kördes inte: ett :g eller :v inuti ett annat :g eller :v.",
+  "interrupted": "Avbrutet",
+  "err": {
+    "address": "E14: Ogiltig adress",
+    "expr": "E15: Ogiltigt uttryck",
+    "range": "E16: Ogiltigt intervall",
+    "noInsert": "E29: Ingen infogad text ännu",
+    "noPrevSub": "E33: Inget tidigare reguljärt uttryck för ersättning",
+    "noPrevRe": "E35: Inget tidigare reguljärt uttryck",
+    "moveIntoSelf": "E134: Kan inte flytta ett radintervall in i sig självt",
+    "markName": "E191: Argumentet måste vara en bokstav eller ett vanligt/bakvänt citattecken",
+    "hitTop": "E384: Sökningen nådde BÖRJAN utan träff för: {{pattern}}",
+    "hitBottom": "E385: Sökningen nådde SLUTET utan träff för: {{pattern}}",
+    "argRequired": "E471: Argument krävs",
+    "positive": "E487: Argumentet måste vara positivt",
+    "noBang": "E477: Inget ! tillåtet",
+    "noRange": "E481: Inget intervall tillåtet",
+    "trailing": "E488: Överflödiga tecken: {{input}}",
+    "markNotSet": "Fel: Märke inte satt",
+    "delmarksArg": "Argument krävs"
+  },
+  "substituted_other": "{{subs}} ersättningar på {{count}} rader",
+  "matchedOne": "1 träff på 1 rad",
+  "matched_other": "{{subs}} träffar på {{count}} rader",
+  "patternNotFound": "E486: Mönstret hittades inte: {{pattern}}",
+  "regex": {
+    "unmatched": "{{code}}: Omatchad {{atom}}",
+    "brace": "E554: Syntaxfel i \\{...}",
+    "backref": "E65: Otillåten bakåtreferens",
+    "multi": "E871: (NFA regexp) En kvantifierare kan inte följa på en annan kvantifierare",
+    "misplaced": "E866: (NFA regexp) Felplacerad {{char}}",
+    "invalid": "E383: Ogiltig söksträng: {{pattern}}"
+  },
+  "nothingIn": "E353: Inget i register {{name}}",
+  "wrapBottom": "sökningen nådde SLUTET, fortsätter vid BÖRJAN",
+  "wrapTop": "sökningen nådde BÖRJAN, fortsätter vid SLUTET",
+  "yanked": "{{n}} rader kopierade{{into}}",
+  "yankedBlock": "block med {{n}} rader kopierat{{into}}",
+  "yankedInto": " till \"{{name}}",
+  "moreLines": "{{n}} fler rader",
+  "fewerLines": "{{n}} färre rader",
+  "shifted_other": "{{n}} rader förskjutna ({{dir}}) {{count}} gånger",
+  "registersHeader": "Typ Namn Innehåll",
+  "mode": {
+    "insert": "-- INFOGA --",
+    "insertOne": "-- (infoga) --",
+    "replace": "-- ERSÄTT --",
+    "visual": "-- VISUELL --",
+    "visualLine": "-- VISUELL RAD --",
+    "visualBlock": "-- VISUELLT BLOCK --"
+  },
+  "recording": "spelar in @{{name}}",
+  "set": {
+    "unknown": "Okänt alternativ: {{input}}",
+    "value": "Ogiltigt argument: {{input}}",
+    "number": "Ett tal krävs efter =: {{input}}",
+    "positive": "Argumentet måste vara positivt: {{input}}",
+    "trailing": "Överflödiga tecken: {{input}}",
+    "character": "Otillåtet tecken <{{character}}>: {{input}}",
+    "noEffect": "Ingen effekt här: {{input}}"
+  },
+  "vimrc": {
+    "unknown": "Okänt kommando: {{input}}",
+    "tooBig": "Filen vimrc är över 64 KB, så inget av den tillämpades."
+  },
+  "shifted_one": "{{n}} rader förskjutna ({{dir}}) {{count}} gång",
+  "matched_one": "{{subs}} träffar på {{count}} rad",
+  "substituted_one": "{{subs}} ersättningar på {{count}} rad"
+}

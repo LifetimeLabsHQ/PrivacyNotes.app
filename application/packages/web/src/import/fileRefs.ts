@@ -38,7 +38,7 @@ export class FileKeys {
 }
 
 /** A path with `.` and `..` resolved, or null when it climbs out of the export. */
-function joinPath(dir: string, rel: string): string | null {
+export function joinPath(dir: string, rel: string): string | null {
   const out: string[] = [];
   for (const seg of `${dir}/${rel}`.split('/')) {
     if (!seg || seg === '.') continue;
@@ -72,11 +72,11 @@ function spellings(target: string): string[] {
 }
 
 /**
- * Resolves a link target to one path of `paths`: relative to the note's folder, then from the
+ * A leading slash tries the root first. Other links try the note's folder, then the
  * export root, then any file whose path ends with the target (`logo.png` or `media/logo.png`), the
  * one nearest the note winning and, at a tie, the first in the export.
  */
-export function fileResolver(paths: Iterable<string>): (target: string, noteDir: string) => string | null {
+export function fileResolver(paths: Iterable<string>, folded = false): (target: string, noteDir: string, allowSuffix?: boolean) => string | null {
   const all = new Set(paths);
   const byName = new Map<string, string[]>();
   for (const path of all) {
@@ -85,14 +85,23 @@ export function fileResolver(paths: Iterable<string>): (target: string, noteDir:
     if (list) list.push(path);
     else byName.set(name, [path]);
   }
-  return (target, noteDir) => {
+  return (target, noteDir, allowSuffix = true) => {
     if (!target || target.startsWith('#') || /^[a-z][a-z0-9+.-]*:/i.test(target)) return null;
-    const tries = spellings(target);
+    // Fold each spelling after decoding so an encoded capital letter also
+    // matches the lowercase index of a legacy export.
+    const tries = folded ? spellings(target).map((path) => path.toLowerCase()) : spellings(target);
+    if (target.startsWith('/')) {
+      for (const spelling of tries) {
+        const root = joinPath('', spelling);
+        if (root && all.has(root)) return root;
+      }
+    }
     for (const spelling of tries) {
       for (const path of [joinPath(noteDir, spelling), joinPath('', spelling)]) {
         if (path && all.has(path)) return path;
       }
     }
+    if (!allowSuffix) return null;
     for (const spelling of tries) {
       const tail = joinPath('', spelling.replace(/^(?:\.{1,2}\/)+/, ''));
       if (!tail) continue;
@@ -114,7 +123,14 @@ export function fileResolver(paths: Iterable<string>): (target: string, noteDir:
  *  A bare target may hold parentheses that pair up, one level deep, as
  *  CommonMark allows: `Screenshot (1).png` is how Windows and browsers name
  *  a second copy, and exports write such a name into a link as it is. */
-export const LINK = /(!?)\[([^\]\n]{0,1000})\]\((?:<([^>\n]{1,2048})>|((?:[^()\n]|\([^()\n]{0,512}\)){1,2048}))\)/g;
+export const LINK = /(!?)\[((?:\\[^\n]|[^\\\]\n]){0,1000})\]\((?:<([^>\n]{1,2048})>|((?:[^()\n]|\([^()\n]{0,512}\)){1,2048}))\)/g;
+
+/** An optional Markdown title follows the path, outside any angle brackets. */
+export function linkTarget(angled?: string, bare?: string): string {
+  if (angled !== undefined) return angled.trim();
+  const target = (bare ?? '').replace(/\s+"[^"\n]*"\s*$/, '').trim();
+  return target.startsWith('<') && target.endsWith('>') ? target.slice(1, -1) : target;
+}
 
 /**
  * The body with every link and picture outside code whose target resolves
@@ -129,8 +145,7 @@ export function keyFileRefs(
 ): string {
   return mapOutsideCode(body, (prose) =>
     prose.replace(LINK, (whole, bang: string, label: string, angled?: string, bare?: string) => {
-      // A bare target may end in a ` "title"`, which is not part of the path.
-      const target = (angled ?? bare!.replace(/\s+"[^"\n]*"\s*$/, '')).trim();
+      const target = linkTarget(angled, bare);
       const path = resolve(target, noteDir);
       return path ? `${bang}[${label}](${keys.keyOf(path)})` : whole;
     }),

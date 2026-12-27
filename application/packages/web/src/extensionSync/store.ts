@@ -2,7 +2,7 @@ import type { SupabaseClient } from '@notes/shared';
 import type { FolderDef } from '../folders';
 import type { View } from '../views';
 import type { ExtensionKeys } from '../extensionKeys';
-import { loadExtensionState, rehalfLogins, rekeyLogins, ExtensionCallError, type ExtensionState } from '../extensionApi';
+import { pairingActor, loadExtensionState, rehalfLogins, rekeyLogins, ExtensionCallError, type ExtensionState } from '../extensionApi';
 import type { StorePicture } from '../clipPage';
 
 // ── The server, as this module needs it ─────────────────────────────
@@ -48,8 +48,8 @@ export interface ExtensionStore {
   /** The sealed rows of these ids, for the repair of rows an older app wrote
    *  without a login's passkeys. A store without it skips the repair. */
   copyCiphertexts?(ids: string[]): Promise<CopyWrite[]>;
-  writeCopy(rows: CopyWrite[]): Promise<void>;
-  dropCopy(ids: string[]): Promise<void>;
+  writeCopy(rows: CopyWrite[], isCurrent?: () => boolean): Promise<void>;
+  dropCopy(ids: string[], isCurrent?: () => boolean): Promise<void>;
   rekey(oldTag: string, newTag: string | null, ksrv: Record<string, string>): Promise<void>;
   /** One remaining browser's server half for its fresh browser half, under
    *  the account's current tag (migration 0156). A store without it leaves
@@ -82,7 +82,8 @@ export const COPY_ROW_MAX_CHARS = 65536;
 // synced folder tree. Past either, a tab lands in the row's base folder.
 export const TABS_GROUP_FOLDER_LIMIT = 32;
 
-export function supabaseExtensionStore(supabase: SupabaseClient, pubkey: string): ExtensionStore {
+export function supabaseExtensionStore(supabase: SupabaseClient, pubkey: string, phrase: string): ExtensionStore {
+  const actor = pairingActor(pubkey, phrase);
   const fail = (code: string, error: unknown): void => {
     if (error) throw new ExtensionCallError(code);
   };
@@ -133,21 +134,23 @@ export function supabaseExtensionStore(supabase: SupabaseClient, pubkey: string)
       }
       return out;
     },
-    async writeCopy(rows) {
+    async writeCopy(rows, isCurrent) {
       for (let i = 0; i < rows.length; i += 200) {
+        if (isCurrent && !isCurrent()) return;
         const batch = rows.slice(i, i + 200).map((r) => ({ ...r, user_pubkey: pubkey }));
         const { error } = await supabase.from('extension_logins').upsert(batch, { onConflict: 'id' });
         fail('copy_write', error);
       }
     },
-    async dropCopy(ids) {
+    async dropCopy(ids, isCurrent) {
       for (let i = 0; i < ids.length; i += 200) {
+        if (isCurrent && !isCurrent()) return;
         const { error } = await supabase.from('extension_logins').delete().eq('user_pubkey', pubkey).in('id', ids.slice(i, i + 200));
         fail('copy_delete', error);
       }
     },
-    rekey: (oldTag, newTag, ksrv) => rekeyLogins(supabase, oldTag, newTag, ksrv),
-    rehalf: (tokenId, tag, ksrv, halfId) => rehalfLogins(supabase, tokenId, tag, ksrv, halfId),
+    rekey: (oldTag, newTag, ksrv) => rekeyLogins(supabase, oldTag, newTag, ksrv, actor),
+    rehalf: (tokenId, tag, ksrv, halfId) => rehalfLogins(supabase, tokenId, tag, ksrv, halfId, actor),
     async claimInbox(ids, deviceId) {
       if (!ids.length) return [];
       const { data, error } = await supabase.rpc('extension_inbox_claim', { p_ids: ids, p_device: deviceId });
@@ -250,8 +253,8 @@ export interface ExtensionSyncResult {
 /** What adoption needs; the copy's keys stay out. */
 export type AdoptDeps = Pick<ExtensionSyncDeps, 'store' | 'pubkey' | 'inboxSecret' | 'contentKey' | 'readKeys' | 'deviceId' | 'isCurrent' | 'storePicture' | 'agentFolder' | 'hasFolder' | 'ensureFolder' | 'foldersUnlocked' | 'folders' | 'now' | 'queuedAtRequiredFrom' | 'unsignedRefusedFrom' | 'settingsPulled' | 'hasPin'>;
 
-export const KNOWN_KINDS = new Set<string>(['clip', 'picture', 'tabs', 'login', 'loginplus', 'note', 'loginedit', 'logineditplus', 'card', 'cardedit', 'ssh', 'sshedit', 'identity', 'identityedit', 'keyhalf']);
-export const EDIT_KINDS = new Set<string>(['loginedit', 'logineditplus', 'cardedit', 'sshedit', 'identityedit']);
+export const KNOWN_KINDS = new Set<string>(['clip', 'picture', 'tabs', 'login', 'loginplus', 'note', 'loginedit', 'logineditplus', 'card', 'cardedit', 'ssh', 'sshedit', 'identity', 'identityedit', 'custom', 'customedit', 'keyhalf']);
+export const EDIT_KINDS = new Set<string>(['loginedit', 'logineditplus', 'cardedit', 'sshedit', 'identityedit', 'customedit']);
 
 export function decodeJson(plain: Uint8Array): unknown {
   try {
@@ -267,4 +270,24 @@ export interface FreshHalf {
   /** The connection that posted it, as the server wrote it. */
   tokenId: string | null;
   kext: Uint8Array;
+}
+
+/** Wrap store methods so a mid-pass floor trip or pause halts server writes at once (syncPauseTabs.test.ts). */
+export function guardExtensionStore(store: ExtensionStore, isCurrent: () => boolean): ExtensionStore {
+  const gate = <T>(run: () => Promise<T>, fallback: T) => (isCurrent() ? run() : Promise.resolve(fallback));
+  const checkOf = (check?: () => boolean) => () => isCurrent() && (check ? check() : true);
+  return {
+    state: () => store.state(),
+    listInbox: (after) => gate(() => store.listInbox(after), []),
+    deleteInbox: (ids) => gate(() => store.deleteInbox(ids), undefined),
+    listCopy: () => gate(() => store.listCopy(), []),
+    ...(store.copyCiphertexts ? { copyCiphertexts: (ids) => gate(() => store.copyCiphertexts!(ids), []) } : {}),
+    writeCopy: (rows, check) => gate(() => store.writeCopy(rows, checkOf(check)), undefined),
+    dropCopy: (ids, check) => gate(() => store.dropCopy(ids, checkOf(check)), undefined),
+    rekey: (oldTag, newTag, ksrv) => gate(() => store.rekey(oldTag, newTag, ksrv), undefined),
+    ...(store.rehalf ? { rehalf: (t, tag, ksrv, h) => gate(() => store.rehalf!(t, tag, ksrv, h), undefined) } : {}),
+    claimInbox: (ids, deviceId) => gate(() => store.claimInbox(ids, deviceId), []),
+    tombstonedItems: (ids) => gate(() => store.tombstonedItems(ids), new Set()),
+    ...(store.serverNow ? { serverNow: () => gate(() => store.serverNow!(), null) } : {}),
+  };
 }

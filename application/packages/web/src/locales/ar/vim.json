@@ -1,0 +1,103 @@
+{
+  "write": {
+    "saved": "تم الحفظ.",
+    "autosaved": "محفوظ تلقائيًا بالفعل.",
+    "changedOnDisk": "لم يُحفظ: تغيّر الملف على القرص.",
+    "failed": "لم يُحفظ. لا يزال نصك هنا."
+  },
+  "clipboard": {
+    "readFailed": "لم يتمكن Vim من قراءة الحافظة. الصق بالطريقة المعتادة بدلًا من ذلك.",
+    "reading": "ينتظر Vim قراءة الحافظة. اضغط Esc للإلغاء.",
+    "pasteDropped": "لم يُلصق محتوى الحافظة: تغيّر النص في موضع اللصق في هذه الأثناء.",
+    "writeFailed": "لم يتمكن Vim من الكتابة في الحافظة. لا يزال النص في المسجّل.",
+    "inNormal": "لا يقرأ Vim الحافظة داخل :normal."
+  },
+  "map": {
+    "invalid": "ربط مفاتيح غير صالح: {{input}}",
+    "none": "لا يوجد ربط مفاتيح بهذا الاسم: {{input}}",
+    "empty": "لم يُعثر على أي ربط مفاتيح",
+    "noKey": "لم يُضف، لا يوجد مفتاح هنا يرسل {{input}}"
+  },
+  "unsupported": "غير مدعوم: {{input}}",
+  "noFormatted": "لا يتوفر العرض المنسّق هنا",
+  "nestedGlobal": "لم يُشغَّل: أمر :g أو :v داخل :g أو :v آخر.",
+  "interrupted": "تمت المقاطعة",
+  "err": {
+    "address": "E14: عنوان غير صالح",
+    "expr": "E15: تعبير غير صالح",
+    "range": "E16: نطاق غير صالح",
+    "noInsert": "E29: لم يُدرج أي نص بعد",
+    "noPrevSub": "E33: لا يوجد تعبير نمطي سابق للاستبدال",
+    "noPrevRe": "E35: لا يوجد تعبير نمطي سابق",
+    "moveIntoSelf": "E134: لا يمكن نقل نطاق أسطر إلى داخل نفسه",
+    "markName": "E191: يجب أن يكون الوسيط حرفًا أو علامة اقتباس أمامية أو خلفية",
+    "hitTop": "E384: وصل البحث إلى الأعلى دون تطابق لـ: {{pattern}}",
+    "hitBottom": "E385: وصل البحث إلى الأسفل دون تطابق لـ: {{pattern}}",
+    "argRequired": "E471: مطلوب وسيط",
+    "positive": "E487: يجب أن يكون الوسيط موجبًا",
+    "noBang": "E477: لا يُسمح بـ !",
+    "noRange": "E481: لا يُسمح بنطاق",
+    "trailing": "E488: أحرف زائدة في النهاية: {{input}}",
+    "markNotSet": "خطأ: العلامة غير مضبوطة",
+    "delmarksArg": "مطلوب وسيط"
+  },
+  "substituted_zero": "{{subs}} استبدال في {{count}} سطر",
+  "substituted_one": "{{subs}} استبدال في سطر واحد",
+  "substituted_two": "{{subs}} استبدال في سطرين",
+  "substituted_few": "{{subs}} استبدال في {{count}} أسطر",
+  "substituted_many": "{{subs}} استبدال في {{count}} سطرًا",
+  "substituted_other": "{{subs}} استبدال في {{count}} سطر",
+  "matchedOne": "مطابقة واحدة في سطر واحد",
+  "matched_zero": "{{subs}} مطابقة في {{count}} سطر",
+  "matched_one": "{{subs}} مطابقة في سطر واحد",
+  "matched_two": "{{subs}} مطابقة في سطرين",
+  "matched_few": "{{subs}} مطابقة في {{count}} أسطر",
+  "matched_many": "{{subs}} مطابقة في {{count}} سطرًا",
+  "matched_other": "{{subs}} مطابقة في {{count}} سطر",
+  "patternNotFound": "E486: لم يُعثر على النمط: {{pattern}}",
+  "regex": {
+    "unmatched": "{{code}}: عنصر {{atom}} غير مقترن",
+    "brace": "E554: خطأ صياغة في \\{...}",
+    "backref": "E65: مرجع خلفي غير مسموح",
+    "multi": "E871: (تعبير NFA نمطي) لا يمكن أن يتبع مُكمِّمٌ مُكمِّمًا آخر",
+    "misplaced": "E866: (تعبير NFA نمطي) {{char}} في موضع غير صحيح",
+    "invalid": "E383: سلسلة بحث غير صالحة: {{pattern}}"
+  },
+  "nothingIn": "E353: لا يوجد شيء في المسجّل {{name}}",
+  "wrapBottom": "وصل البحث إلى الأسفل، وتتم المتابعة من الأعلى",
+  "wrapTop": "وصل البحث إلى الأعلى، وتتم المتابعة من الأسفل",
+  "yanked": "تم نسخ {{n}} أسطر{{into}}",
+  "yankedBlock": "تم نسخ كتلة من {{n}} أسطر{{into}}",
+  "yankedInto": " إلى المسجّل \"{{name}}",
+  "moreLines": "{{n}} أسطر إضافية",
+  "fewerLines": "{{n}} أسطر أقل",
+  "shifted_zero": "أُزيحت {{n}} أسطر ({{dir}}) {{count}} مرة",
+  "shifted_one": "أُزيحت {{n}} أسطر ({{dir}}) مرة واحدة",
+  "shifted_two": "أُزيحت {{n}} أسطر ({{dir}}) مرتين",
+  "shifted_few": "أُزيحت {{n}} أسطر ({{dir}}) {{count}} مرات",
+  "shifted_many": "أُزيحت {{n}} أسطر ({{dir}}) {{count}} مرة",
+  "shifted_other": "أُزيحت {{n}} أسطر ({{dir}}) {{count}} مرة",
+  "registersHeader": "النوع الاسم المحتوى",
+  "mode": {
+    "insert": "-- إدراج --",
+    "insertOne": "-- (إدراج) --",
+    "replace": "-- استبدال --",
+    "visual": "-- مرئي --",
+    "visualLine": "-- سطر مرئي --",
+    "visualBlock": "-- كتلة مرئية --"
+  },
+  "recording": "تسجيل @{{name}}",
+  "set": {
+    "unknown": "خيار غير معروف: {{input}}",
+    "value": "وسيط غير صالح: {{input}}",
+    "number": "يلزم عدد بعد علامة =: {{input}}",
+    "positive": "يجب أن يكون الوسيط موجبًا: {{input}}",
+    "trailing": "أحرف زائدة في النهاية: {{input}}",
+    "character": "حرف غير مسموح به <{{character}}>: {{input}}",
+    "noEffect": "لا تأثير له هنا: {{input}}"
+  },
+  "vimrc": {
+    "unknown": "أمر غير معروف: {{input}}",
+    "tooBig": "يتجاوز ملف vimrc حجم 64 كيلوبايت، لذا لم يُطبَّق أي جزء منه."
+  }
+}

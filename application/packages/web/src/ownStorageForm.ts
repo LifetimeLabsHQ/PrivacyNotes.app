@@ -4,6 +4,7 @@
  * Pure, shared by the tab and its tests. Field checks follow the command's
  * (src-tauri/src/own_storage/pin.rs), so a field it would refuse is named before its window opens.
  */
+import { validBucket, validS3KeyId, validS3Region, IPV4 } from '@notes/shared/sigv4';
 import type { DeviceRow } from './devices';
 import type { StorageView } from './ownStorageNative';
 
@@ -13,12 +14,6 @@ export type Fields = { kind: Kind; endpoint: string; bucket: string; region: str
 /** A line to show: a key and its values. */
 type Line = { key: string; values?: Record<string, string> };
 
-const IPV4 = /^(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}$/;
-const BUCKET = /^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/;
-const BUCKET_PREFIXES = ['xn--', 'sthree-', 'amzn-s3-demo-'];
-const BUCKET_SUFFIXES = ['-s3alias', '--ol-s3', '.mrap', '--x-s3', '--table-s3'];
-const REGION = /^[A-Za-z0-9_-]{1,64}$/;
-const KEY_ID = /^[\x21-\x7e]{3,128}$/;
 const CONNECT = 'ownStorage:connect';
 /** A control character anywhere: the URL parser strips them at the ends of an address, pin.rs refuses them. */
 const hasControl = (s: string) => [...s].some((c) => c.charCodeAt(0) < 0x20 || c.charCodeAt(0) === 0x7f);
@@ -98,12 +93,6 @@ export function awsButtonFields(endpoint: string): { endpoint: string; region: s
   return { endpoint: endpoint || 'https://s3.eu-central-1.amazonaws.com', region: 'eu-central-1' };
 }
 
-/** The S3 bucket naming rules, as `valid_bucket` in pin.rs. */
-function validBucket(b: string): boolean {
-  return BUCKET.test(b) && !b.includes('..') && !IPV4.test(b)
-    && !BUCKET_PREFIXES.some((p) => b.startsWith(p)) && !BUCKET_SUFFIXES.some((s) => b.endsWith(s));
-}
-
 /** An endpoint whose host is an address, not a name: there is no host name to put the bucket in front of (T7). */
 export function isIpHost(endpoint: string): boolean {
   try {
@@ -114,30 +103,34 @@ export function isIpHost(endpoint: string): boolean {
   }
 }
 
+function storageAddress(raw: string, dav: boolean, pin = false): URL | null {
+  if (!raw.startsWith('https://') || /[?#\\\s]/.test(raw) || hasControl(raw)) return null;
+  const rest = raw.slice('https://'.length);
+  const path = rest.includes('/') ? rest.slice(rest.indexOf('/')) : '';
+  if (pin && (!rest || rest.startsWith('/') || rest.split('/')[0]!.includes('@'))) return null;
+  if (dav ? !validFolder(path) : path !== '' && path !== '/') return null;
+  try {
+    const url = new URL(raw);
+    if (url.username || url.password) return null;
+    const name = url.hostname.replace(/\.$/, '');
+    return !name || name.endsWith('.') || name === 'localhost' || name.endsWith('.localhost') ? null : url;
+  } catch {
+    return null;
+  }
+}
+
 /** The field errors of the connect step, as keys (O4: https only; the rest as the command checks them). */
 export function fieldErrors(f: Fields, needSecret: boolean): Partial<Record<keyof Fields, string>> {
   if (f.kind === 'webdav') return davFieldErrors(f);
   const e: Partial<Record<keyof Fields, string>> = {};
   const raw = f.endpoint.trim();
-  let url: URL | null = null;
-  try {
-    url = new URL(raw);
-  } catch {
-    url = null;
-  }
-  const name = url?.hostname.replace(/\.$/, '') ?? '';
-  // The path as typed, as pin.rs reads it: the URL parser would fold `/.` away.
-  const rest = raw.slice('https://'.length);
-  const path = rest.includes('/') ? rest.slice(rest.indexOf('/')) : '';
-  // The command takes `https://` as typed, then a host and a port: no path,
-  // user, query, fragment, space or control character, and no local name.
+  const url = storageAddress(raw, false);
   if (!raw.startsWith('https://')) e.endpoint = `${CONNECT}.httpsOnly`;
-  else if (!url || /[?#\\\s]/.test(raw) || hasControl(raw) || url.username || url.password || (path !== '' && path !== '/')
-    || !name || name.endsWith('.') || name === 'localhost' || name.endsWith('.localhost')) e.endpoint = `${CONNECT}.badEndpoint`;
+  else if (!url) e.endpoint = `${CONNECT}.badEndpoint`;
   if (!validBucket(f.bucket.trim())) e.bucket = `${CONNECT}.badBucket`;
-  if (!REGION.test(f.region.trim())) e.region = `${CONNECT}.badRegion`;
+  if (!validS3Region(f.region.trim())) e.region = `${CONNECT}.badRegion`;
   const keyId = f.keyId.trim();
-  if (!KEY_ID.test(keyId) || keyId.includes(',') || keyId.includes('=')) e.keyId = `${CONNECT}.badKeyId`;
+  if (!validS3KeyId(keyId)) e.keyId = `${CONNECT}.badKeyId`;
   if (needSecret && !f.secret) e.secret = `${CONNECT}.noSecret`;
   return e;
 }
@@ -150,19 +143,9 @@ export function fieldErrors(f: Fields, needSecret: boolean): Partial<Record<keyo
 function davFieldErrors(f: Fields): Partial<Record<keyof Fields, string>> {
   const e: Partial<Record<keyof Fields, string>> = {};
   const raw = f.address.trim();
-  let url: URL | null = null;
-  try {
-    url = new URL(raw);
-  } catch {
-    url = null;
-  }
-  const name = url?.hostname.replace(/\.$/, '') ?? '';
-  // The folder as typed, as pin.rs reads it: the URL parser would fold `/.` away.
-  const rest = raw.slice('https://'.length);
-  const path = rest.includes('/') ? rest.slice(rest.indexOf('/')) : '';
+  const url = storageAddress(raw, true);
   if (!raw.startsWith('https://')) e.address = `${CONNECT}.httpsOnly`;
-  else if (!url || /[?#\\\s]/.test(raw) || hasControl(raw) || url.username || url.password
-    || !name || name.endsWith('.') || name === 'localhost' || name.endsWith('.localhost') || !validFolder(path)) e.address = `${CONNECT}.badAddress`;
+  else if (!url) e.address = `${CONNECT}.badAddress`;
   if (!validUser(f.user.trim())) e.user = `${CONNECT}.badUser`;
   return e;
 }
@@ -220,14 +203,8 @@ export function pinIsRecord(
 ): boolean {
   if ('address' in record) return davPinIsRecord(view, record, account);
   if (!view || view.kind !== 's3' || view.account !== account) return false;
-  let url: URL;
-  try {
-    url = new URL(record.endpoint);
-  } catch {
-    return false;
-  }
-  // The address as the setting saved it: https, a host and a port, no path, user, query or fragment (fieldErrors).
-  if (url.protocol !== 'https:' || url.pathname !== '/' || url.search || url.hash || url.username || url.password) return false;
+  const url = storageAddress(record.endpoint, false, true);
+  if (!url) return false;
   const host = url.hostname.replace(/\.$/, '').toLowerCase();
   const port = url.port ? Number(url.port) : null;
   return view.host === host && (view.port ?? null) === port && view.bucket === record.bucket
@@ -241,13 +218,8 @@ export function pinIsRecord(
  */
 function davPinIsRecord(view: StorageView | null | undefined, record: { address: string; user: string }, account: string): boolean {
   if (!view || view.kind !== 'webdav' || view.account !== account || view.user !== record.user) return false;
-  let url: URL;
-  try {
-    url = new URL(record.address);
-  } catch {
-    return false;
-  }
-  if (url.protocol !== 'https:' || url.search || url.hash || url.username || url.password) return false;
+  const url = storageAddress(record.address, true, true);
+  if (!url) return false;
   const host = url.hostname.replace(/\.$/, '').toLowerCase();
   const port = url.port ? Number(url.port) : null;
   if (view.host !== host || (view.port ?? null) !== port) return false;

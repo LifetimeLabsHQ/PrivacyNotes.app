@@ -1,19 +1,25 @@
 import { useTranslation } from 'react-i18next';
+import { lazy, Suspense } from 'react';
+import type { MobileWidgetsSettingsProps } from './mobileWidgets/MobileWidgetsSettings';
+import { mobileWidgetsAvailable } from './mobileWidgets/avail';
+
+const MobileWidgetsSettings = lazy(() =>
+  import('./mobileWidgets/MobileWidgetsSettings').then(m => ({ default: m.MobileWidgetsSettings })));
 import { AppIconPicker } from './AppIconPicker';
 import { DEFAULT_APP_ICON, setAppIcon } from './appIcon';
 import { appZoomSupported } from './appZoom';
 import { ArrowsInSimple, Desktop, Files, SignIn, Tray } from './icons';
-import { DefaultAppSettingsRow } from './markdownFolder/MarkdownDefaultApp';
+import { DefaultAppSettings } from './markdownFolder/MarkdownDefaultApp';
 import { markdownDefaultAppSupported } from './markdownFolder/defaultApp';
 import { NinjaKeyRow } from './NinjaKeyRow';
 import { setOpenAtLogin, setStartMinimized, useOpenAtLogin, useStartMinimized } from './openAtLogin';
 import { ROW_TITLE, ResetDefaultsButton, SETTINGS_GROUP, SectionEyebrow } from './settingsUI';
 import { DEFAULT_NINJA_KEY, setNinjaKey } from './ninjaShortcut';
 import { Switch } from './Switch';
-import { setTrayMode, useTrayMode } from './trayMode';
+import { setTrayMinimize, setTrayMode, useTrayMinimize, useTrayMode } from './trayMode';
 
 /**
- * Settings > System, desktop apps only: how PrivacyNotes runs on this computer.
+ * Settings > System keeps its choices on the current device.
  * Every row is a device setting and never syncs; the system keeps the sign-in
  * entry and the file owner, so those two rows read it and store nothing.
  */
@@ -55,15 +61,52 @@ function OpenAtLoginRow() {
   );
 }
 
-export function SystemPane() {
+/** Keep running in the tray, and the sub-row under it while it is on, Minimize to the tray (#1298). */
+function TrayRow() {
+  const { t } = useTranslation('settings');
+  const on = useTrayMode();
+  const minimize = useTrayMinimize();
+  return (
+    <>
+      <div className="px-3.5 py-3">
+        <Switch
+          setting="appearance.tray"
+          icon={<Tray className="text-accent" />}
+          labelClassName={ROW_TITLE}
+          label={t('appearance.trayTitle')}
+          description={t('appearance.trayDesc')}
+          checked={on}
+          onChange={setTrayMode}
+          className="gap-x-5"
+        />
+      </div>
+      {on && (
+        <div className="ps-7 pe-3.5 py-3 bg-track/40">
+          <Switch
+            setting="appearance.trayMinimize"
+            icon={<ArrowsInSimple className="text-accent" />}
+            labelClassName={ROW_TITLE}
+            label={t('appearance.trayMinimizeTitle')}
+            description={t('appearance.trayMinimizeDesc')}
+            checked={minimize}
+            onChange={setTrayMinimize}
+            className="gap-x-5"
+          />
+        </div>
+      )}
+    </>
+  );
+}
+
+export function SystemPane(props: MobileWidgetsSettingsProps) {
   const { t } = useTranslation('settings');
   const desktop = appZoomSupported();
-  const trayMode = useTrayMode();
   // The rows the app owns. Open with stays: the system holds that choice.
   const reset = () => {
     setOpenAtLogin(false);
     setStartMinimized(false);
     setTrayMode(false);
+    setTrayMinimize(true);
     setNinjaKey(DEFAULT_NINJA_KEY);
     void setAppIcon(DEFAULT_APP_ICON);
   };
@@ -76,19 +119,7 @@ export function SystemPane() {
             <div className={`${SETTINGS_GROUP} bg-surface-2 overflow-hidden`}>
               <NinjaKeyRow />
               <OpenAtLoginRow />
-              {/* Close and minimize to the tray. */}
-              <div className="px-3.5 py-3">
-                <Switch
-                  setting="appearance.tray"
-                  icon={<Tray className="text-accent" />}
-                  labelClassName={ROW_TITLE}
-                  label={t('appearance.trayTitle')}
-                  description={t('appearance.trayDesc')}
-                  checked={trayMode}
-                  onChange={setTrayMode}
-                  className="gap-x-5"
-                />
-              </div>
+              <TrayRow />
             </div>
           </section>
         )}
@@ -97,14 +128,16 @@ export function SystemPane() {
         {desktop && markdownDefaultAppSupported() && (
           <section data-setting="appearance.defaultApps" className="space-y-2">
             <SectionEyebrow icon={Files}>{t('appearance.defaultAppsTitle')}</SectionEyebrow>
-            <div className={`${SETTINGS_GROUP} bg-surface-2 px-3.5`}>
-              <DefaultAppSettingsRow kind="text" />
-              <DefaultAppSettingsRow kind="markdown" />
-            </div>
+            <DefaultAppSettings />
           </section>
         )}
 
         <AppIconPicker />
+        {mobileWidgetsAvailable() && (
+          <Suspense fallback={null}>
+            <MobileWidgetsSettings {...props} />
+          </Suspense>
+        )}
 
         {desktop && <ResetDefaultsButton onReset={reset} className="pt-1" />}
       </div>

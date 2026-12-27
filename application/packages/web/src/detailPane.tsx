@@ -1,13 +1,14 @@
-import { createContext, useContext, useEffect, useMemo, useState, type MouseEvent, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useId, useMemo, useState, type MouseEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { HoverLabel } from './HoverLabel';
 import { AccentBar, HeadlineRule } from './settingsUI';
 import { openExternal } from './openExternal';
-import { noteLinkDisplayText } from './noteLinks';
+import { noteLinkDisplayText, plainNoteLinkPattern } from './noteLinks';
 import { ArticleMedium, Check, Copy, TextAa } from './icons';
 import { ProGlyph } from './proMark';
 import { TOUCH_TARGET } from './touchTarget';
 import { Button, IconButton } from './ui/Button';
+import { Disclosure } from './ui/Disclosure';
 import { setVaultNotesMode, useVaultNotesMode, type VaultNotesMode } from './editorPrefs';
 
 /**
@@ -26,6 +27,11 @@ import { setVaultNotesMode, useVaultNotesMode, type VaultNotesMode } from './edi
  * that a long value keeps its line next to the wider label column (#747).
  */
 export const DETAIL_COLUMN = 'w-full max-w-[640px]';
+
+// Bookmarks need extra room for a URL and its actions.
+export function detailColumn(type: string | undefined) {
+  return type === 'link' ? 'mx-auto w-full max-w-[720px]' : `mx-auto ${DETAIL_COLUMN}`;
+}
 
 /** The hero tile's edge in px: a photo chip, a favicon tile or a type tile. */
 export const DETAIL_TILE_PX = 48;
@@ -81,25 +87,43 @@ export function DetailTile({ children, light = false }: { children: ReactNode; l
 }
 
 /** A group of rows under the headline every settings pane draws: the accent
- *  bar, the title, the rule that runs to the edge, and an optional trailing tool. */
-export function DetailGroup({ heading, action, children }: { heading: string; action?: ReactNode; children: ReactNode }) {
+ *  bar, the title, the rule that runs to the edge, and an optional trailing tool.
+ *  `fold` turns the title into a disclosure that shows or hides the rows. */
+export function DetailGroup({ heading, action, fold, children }: {
+  heading: string;
+  action?: ReactNode;
+  fold?: { open: boolean; onOpenChange: (open: boolean) => void };
+  children: ReactNode;
+}) {
+  const panelId = useId();
   return (
     <div className="mt-5">
       <div className="flex items-center gap-2.5 mb-1">
         <AccentBar />
-        <h3 className="text-body font-semibold text-pn truncate" dir="auto">{heading}</h3>
+        {fold ? (
+          <Disclosure
+            label={<span className="font-semibold text-pn" dir="auto">{heading}</span>}
+            open={fold.open}
+            onOpenChange={fold.onOpenChange}
+            controlsId={panelId}
+            className="min-w-0"
+          />
+        ) : (
+          <h3 className="text-body font-semibold text-pn truncate" dir="auto">{heading}</h3>
+        )}
         <HeadlineRule />
         {action}
       </div>
-      {children}
+      {fold ? fold.open && <div id={panelId}>{children}</div> : children}
     </div>
   );
 }
 
 /** One row: the icon (accent) and the label at the start, the value, and the row's actions. */
-export function DetailRow({ icon, label, children, actions, multiline = false }: {
+export function DetailRow({ icon, label, children, actions, multiline = false, wideLabel = false }: {
   icon?: ReactNode;
   label: ReactNode;
+  wideLabel?: boolean;
   children: ReactNode;
   actions?: ReactNode;
   multiline?: boolean;
@@ -110,7 +134,7 @@ export function DetailRow({ icon, label, children, actions, multiline = false }:
     <div className={`@container/row flex flex-wrap ${multiline ? 'items-start' : 'items-center'} gap-x-3 gap-y-1 py-2 border-b border-divider last:border-b-0`}>
       {/* A label wraps, never truncates: a translation or a label the user
           typed can be longer than the column, and a cut label is unreadable (#747). */}
-      <span className="shrink-0 w-32 @max-[23.98rem]/row:w-full flex items-start gap-1.5 text-small text-pn-muted pt-0.5" dir="auto">
+      <span className={`shrink-0 ${wideLabel ? 'w-full @[30rem]/row:w-56' : 'w-32 @max-[23.98rem]/row:w-full'} flex items-start gap-1.5 text-small text-pn-muted pt-0.5`} dir="auto">
         {icon && <span className="shrink-0 flex items-center h-[1lh] text-accent" aria-hidden="true">{icon}</span>}
         <span className="min-w-0 break-words">{label}</span>
       </span>
@@ -138,7 +162,7 @@ export function DetailAction({ label, keys, onClick, href, pro = false, children
   const body = <ProGlyph pro={pro}>{children}</ProGlyph>;
   return (
     <span className="inline-flex border-s border-divider first:border-s-0 first:rounded-s-[5px] last:rounded-e-[5px] hover:bg-accent/10 transition">
-      <HoverLabel label={label} keys={keys} pro={pro} position="start">
+      <HoverLabel label={label} keys={keys} pro={pro} position="above">
         {href ? (
           <a
             href={href}
@@ -248,11 +272,12 @@ function notesLinkClick(onNoteLink?: (target: string) => void) {
  */
 function plainWithNoteLinks(text: string, onNoteLink: (target: string) => void): ReactNode[] {
   const out: ReactNode[] = [];
-  const re = /\[\[([^\]\n|]+)(?:\|([^\]\n]+))?\]\]/g;
+  const re = plainNoteLinkPattern();
   let last = 0;
   for (let m = re.exec(text); m; m = re.exec(text)) {
+    if (m[1] === undefined) continue;
     if (m.index > last) out.push(text.slice(last, m.index));
-    const target = m[1]!;
+    const target = m[1];
     out.push(
       <button key={m.index} type="button" className="text-accent hover:underline" onClick={() => onNoteLink(target)}>
         {m[2] ?? noteLinkDisplayText(target)}
@@ -264,21 +289,16 @@ function plainWithNoteLinks(text: string, onNoteLink: (target: string) => void):
   return out;
 }
 
-/**
- * Notes text. With `markdown` (the vault items, whose Notes box writes
- * Markdown) it shows formatted, through the same renderer as the export and
- * the burn viewer, which sanitizes the text; until that loads, and for a
- * contact, the text shows as written. Its headings stay under the hero's
- * title (`.pn-detail-notes` in index.css): a heading here is a label inside
- * one item, not the top of a page. The item view and the Notes box's
- * "Show formatted" (NotesField.tsx) both draw it, so the two cannot differ.
- * With `onNoteLink`, a note-link in it opens its note (#852).
- */
+/** True when notes text contains Markdown or note-link syntax worth toggling formatted vs raw. */
+const MARKDOWN_SYNTAX = /(?:^|\n)\s*(?:#{1,6}\s|[-*+]\s|\d+[.)]\s|>\s|```|~~~|[-*_]{3,}\s*$|\|[^\n]+\|)|\*\*[^*\n]+\*\*|__[^_\n]+__|~~[^~\n]+~~|`[^`\n]+`|\[[^\]]+\]\([^)]+\)|\[\[[^\]]+\]\]|(?:^|[\s(])(?:\*[^*\s][^*\n]*\*|_[^_\s][^_\n]*_)/m;
+
+// The item and its preview share sanitized formatting. Only a view with a
+// navigation handler can open note-links.
 export function NotesText({ text, markdown, raw = false, pad = 'py-2', onNoteLink }: { text: string; markdown?: boolean; raw?: boolean; pad?: string; onNoteLink?: (target: string) => void }) {
   const html = useNotesHtml(markdown ? text : null, !!onNoteLink);
   return html !== null ? (
     <div
-      className={`pn-detail-notes prose prose-pn max-w-none ${pad} text-body break-words [&>:first-child]:mt-0 [&>:last-child]:mb-0`}
+      className={`pn-detail-notes prose prose-pn max-w-none ${pad} text-body text-pn [--tw-prose-body:var(--pn-text)] break-words [&>:first-child]:mt-0 [&>:last-child]:mb-0`}
       dir="auto"
       onClick={notesLinkClick(onNoteLink)}
       dangerouslySetInnerHTML={{ __html: html }}
@@ -315,7 +335,8 @@ export function DetailNotes({ heading, children, markdown }: { heading: string; 
   const pref = useVaultNotesMode();
   const defaultMode = useContext(DefaultNotesModeContext);
   const showFormatted = !markdown || (pref ?? defaultMode) === 'formatted';
-  const toggle = markdown ? (
+  const showToggle = Boolean(markdown && MARKDOWN_SYNTAX.test(children));
+  const toggle = showToggle ? (
     <IconButton
       label={showFormatted ? t('editor:formatBar.items.markdownView') : t('notes:editor.showFormatted')}
       position="above-end"

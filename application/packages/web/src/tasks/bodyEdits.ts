@@ -2,24 +2,50 @@
 import { escapeMarkdownText, guardMarkdownLineStart } from '../markdownEscape';
 import {
   extractTaskReminder,
+  formatTaskReminderSpec,
+  sameTaskSource,
+  taskBreak,
+  taskLineReminder,
+  type TaskSource,
   moveTaskReminderToDay,
   nextTaskReminder,
   replaceTaskReminderInText,
   type TaskReminder,
 } from '../taskReminderSyntax';
-import { replaceTaskDoneInText, taskDoneNow, type TaskDone } from '../taskDoneSyntax';
+import { editAlignedTask } from './aligned';
+import { formatTaskDoneSpec, replaceTaskDoneInText, taskDoneNow, type TaskDone } from '../taskDoneSyntax';
 import { replaceTaskPriorityInText, type TaskPriority } from '../taskPrioritySyntax';
 import type { TaskItem } from './extract';
-import { mapTaskLists, matchTask, outsideFences, taskText, type TaskNode } from './taskLines';
+import { mapTaskLists, matchTask, outsideFences, QUOTE_PREFIX, taskText, type TaskNode } from './taskLines';
 import {
   appendTaskToBody,
   groupTaskInBody,
   hasUngroupedStatusTasks,
+  moveTaskToGroupEdgeInLines,
   pruneEmptyCompletedFolds,
   sortGroupedCompletedFolds,
   unwrapTaskOnlyCompletedFolds,
 } from './completedFolds';
-import { syncKanbanTaskInBody } from './kanbanSync';
+import { syncKanbanTaskInBody, type CardInsertion } from './kanbanSync';
+
+function rewriteAligned(body: string, lineIdx: number, text: string, item: number, edit: Parameters<typeof editAlignedTask>[3]): string | null {
+  const lines = body.split(/\r?\n/);
+  if (!outsideFences(lines)[lineIdx]) return null;
+  const next = editAlignedTask(lines[lineIdx]!, item, text, edit);
+  if (next === null) return null;
+  lines[lineIdx] = next;
+  return lines.join('\n');
+}
+
+function beforeBreak(text: string, change: (text: string) => string): string {
+  const end = taskBreak(text);
+  return change(text.slice(0, text.length - end.length)) + end;
+}
+
+function replaceContinuation(line: string, reminder: TaskReminder | null): string {
+  const content = line.replace(QUOTE_PREFIX, '').trimStart();
+  return line.slice(0, line.length - content.length) + beforeBreak(content, (s) => replaceTaskReminderInText(s, reminder));
+}
 
 /**
  * Flip one task line, stamping `done` as `:done[...]` when ticking and taking it
@@ -32,15 +58,21 @@ export function setTaskCheckedInBody(
   checked: boolean,
   text: string,
   done: TaskDone | null = taskDoneNow(),
+  source?: TaskSource,
 ): string | null {
+  if (source?.item !== undefined) return rewriteAligned(body, lineIdx, text, source.item, {
+    kind: 'check', checked, done: done && formatTaskDoneSpec(done),
+  });
   const lines = body.split(/\r?\n/);
   const line = lines[lineIdx];
-  if (line == null || !outsideFences(lines)[lineIdx]) return null;
+  const prose = outsideFences(lines);
+  if (line == null || !prose[lineIdx]) return null;
   const m = matchTask(line);
   if (!m || taskText(m[4]) !== text) return null;
+  if (source && !sameTaskSource(source, taskLineReminder(lines, prose, lineIdx, m).source)) return null;
   const [, indent, marker, , rest] = m;
-  const stamped = replaceTaskDoneInText(rest ?? '', checked ? done : null);
-  lines[lineIdx] = `${m.quote}${indent}${marker} [${checked ? 'x' : ' '}] ${stamped}`.replace(/\s+$/, '');
+  const stamped = beforeBreak(rest ?? '', (s) => replaceTaskDoneInText(s, checked ? done : null));
+  lines[lineIdx] = `${m.quote}${indent}${marker} [${checked ? 'x' : ' '}]${stamped ? ' ' + stamped : ''}`;
   return lines.join('\n');
 }
 
@@ -152,15 +184,7 @@ export function canSortTasksByStatus(body: string, groupChecked = false): boolea
  * editorTasks.ts).
  */
 export function moveTaskToGroupEdgeInBody(body: string, lineIdx: number): string {
-  return mapTaskLists(body, (items) => {
-    const self = items.findIndex((it) => it.line === lineIdx);
-    if (self < 0) return items;
-    const others = items.filter((_, k) => k !== self);
-    let lastOpen = -1;
-    others.forEach((it, k) => { if (!it.checked) lastOpen = k; });
-    others.splice(lastOpen + 1, 0, items[self]!);
-    return others;
-  });
+  return moveTaskToGroupEdgeInLines(body.split(/\r?\n/), 0, lineIdx).join('\n');
 }
 
 /** The empty first task a new task list holds in the formatted editor. */
@@ -212,15 +236,27 @@ export function setTaskReminderInBody(
   lineIdx: number,
   expectedText: string,
   reminder: TaskReminder | null,
+  source?: TaskSource,
 ): string | null {
+  if (source?.item !== undefined) return rewriteAligned(body, lineIdx, expectedText, source.item, {
+    kind: 'reminder', value: reminder && formatTaskReminderSpec(reminder),
+  });
   const lines = body.split(/\r?\n/);
   const line = lines[lineIdx];
-  if (line == null || !outsideFences(lines)[lineIdx]) return null;
+  const prose = outsideFences(lines);
+  if (line == null || !prose[lineIdx]) return null;
   const m = matchTask(line);
   if (!m || taskText(m[4]) !== expectedText) return null;
+  const found = taskLineReminder(lines, prose, lineIdx, m);
+  if (source && !sameTaskSource(source, found.source)) return null;
+  if (found.source) {
+    const at = found.source.line;
+    lines[at] = replaceContinuation(lines[at]!, reminder);
+    return lines.join('\n');
+  }
   const [, indent, marker, box, rest] = m;
-  const nextRest = replaceTaskReminderInText(rest ?? '', reminder);
-  lines[lineIdx] = `${m.quote}${indent}${marker} [${box}] ${nextRest}`.replace(/\s+$/, '');
+  const nextRest = beforeBreak(rest ?? '', (s) => replaceTaskReminderInText(s, reminder));
+  lines[lineIdx] = `${m.quote}${indent}${marker} [${box}]${nextRest ? ' ' + nextRest : ''}`;
   return lines.join('\n');
 }
 
@@ -239,13 +275,24 @@ export function completeRepeatingTaskInBody(
   done: TaskDone | null = taskDoneNow(),
   groupChecked = false,
   completedTitle = 'Completed',
+  source?: TaskSource,
+  inserted?: CardInsertion,
 ): string | null {
   const lines = body.split(/\r?\n/);
   const line = lines[lineIdx];
-  if (line == null || !outsideFences(lines)[lineIdx]) return null;
+  const prose = outsideFences(lines);
+  if (line == null || !prose[lineIdx]) return null;
+  if (source?.item !== undefined) {
+    const current = extractTaskReminder(expectedText);
+    const next = current && nextTaskReminder(current, todayIso);
+    return next ? rewriteAligned(body, lineIdx, expectedText, source.item, {
+      kind: 'check', checked: true, done: done && formatTaskDoneSpec(done), next: formatTaskReminderSpec(next),
+    }) : null;
+  }
   const m = matchTask(line);
   if (!m || taskText(m[4]) !== expectedText) return null;
-  const current = extractTaskReminder(m[4] ?? '');
+  const { reminder: current, source: continuation } = taskLineReminder(lines, prose, lineIdx, m);
+  if (source && !sameTaskSource(source, continuation)) return null;
   if (!current?.repeat) return null;
   const next = nextTaskReminder(current, todayIso);
   if (!next) return null;
@@ -259,11 +306,22 @@ export function completeRepeatingTaskInBody(
     const headMatch = matchTask(orig.head);
     if (!headMatch) return items;
     const [, indent, marker, , rest] = headMatch;
-    const doneHead = `${headMatch.quote}${indent}${marker} [x] ${replaceTaskDoneInText(replaceTaskReminderInText(rest ?? '', null), done)}`.replace(/\s+$/, '');
-    const nextHead = `${headMatch.quote}${indent}${marker} [ ] ${replaceTaskDoneInText(replaceTaskReminderInText(rest ?? '', next), null)}`.replace(/\s+$/, '');
-    const doneNode: TaskNode = { ...orig, head: doneHead, checked: true };
+    const head = (checked: boolean) => {
+      const text = beforeBreak(rest ?? '', (s) => {
+        const updated = continuation ? s : replaceTaskReminderInText(s, checked ? null : next);
+        return replaceTaskDoneInText(updated, checked ? done : null);
+      });
+      return `${headMatch.quote}${indent}${marker} [${checked ? 'x' : ' '}]${text ? ' ' + text : ''}`;
+    };
     const nextRest = orig.rest.length ? uncheckAllTasksInBody(orig.rest.join('\n')).split('\n') : [];
-    const nextNode: TaskNode = { ...orig, head: nextHead, rest: nextRest, checked: false };
+    const doneRest = orig.rest.slice();
+    if (continuation) {
+      const at = continuation.line - lineIdx - 1;
+      nextRest[at] = replaceContinuation(nextRest[at]!, next);
+      doneRest[at] = replaceContinuation(doneRest[at]!, null);
+    }
+    const doneNode: TaskNode = { ...orig, head: head(true), rest: doneRest, checked: true };
+    const nextNode: TaskNode = { ...orig, head: head(false), rest: nextRest, checked: false };
     changed = true;
 
     const others = items.slice();
@@ -273,7 +331,7 @@ export function completeRepeatingTaskInBody(
   });
   if (!changed) return null;
   if (spawnedDoneLine >= 0) {
-    const kanbanSynced = syncKanbanTaskInBody(out, spawnedDoneLine, true);
+    const kanbanSynced = syncKanbanTaskInBody(out, spawnedDoneLine, true, inserted);
     if (kanbanSynced != null) return kanbanSynced;
     if (sinkChecked) {
       return groupChecked
@@ -293,15 +351,20 @@ export function setTaskPriorityInBody(
   lineIdx: number,
   expectedText: string,
   priority: TaskPriority | null,
+  source?: TaskSource,
 ): string | null {
+  if (source?.item !== undefined) return rewriteAligned(body, lineIdx, expectedText, source.item, {
+    kind: 'priority', value: priority && String(priority),
+  });
   const lines = body.split(/\r?\n/);
   const line = lines[lineIdx];
-  if (line == null || !outsideFences(lines)[lineIdx]) return null;
+  const prose = outsideFences(lines);
+  if (line == null || !prose[lineIdx]) return null;
   const m = matchTask(line);
   if (!m || taskText(m[4]) !== expectedText) return null;
   const [, indent, marker, box, rest] = m;
-  const nextRest = replaceTaskPriorityInText(rest ?? '', priority);
-  lines[lineIdx] = `${m.quote}${indent}${marker} [${box}] ${nextRest}`.replace(/\s+$/, '');
+  const nextRest = beforeBreak(rest ?? '', (s) => replaceTaskPriorityInText(s, priority));
+  lines[lineIdx] = `${m.quote}${indent}${marker} [${box}]${nextRest ? ' ' + nextRest : ''}`;
   return lines.join('\n');
 }
 
@@ -313,28 +376,38 @@ export function setTaskPriorityInBody(
  */
 export function rescheduleTasksInBody(
   body: string,
-  targets: readonly Pick<TaskItem, 'lineIdx' | 'text'>[],
+  targets: readonly Pick<TaskItem, 'lineIdx' | 'text' | 'source'>[],
   targetDay: string,
-  opts: { anyDay?: boolean; today?: string } = {},
+  opts: { anyDay?: boolean; today?: string | null; strict?: boolean } = {},
 ): string | null {
   if (targets.length === 0) return null;
   const lines = body.split(/\r?\n/);
   const prose = outsideFences(lines);
-  let changed = false;
+  let moved = 0;
   for (const target of targets) {
     const line = lines[target.lineIdx];
     if (line == null || !prose[target.lineIdx]) continue;
+    const item = target.source?.item;
     const m = matchTask(line);
-    if (!m || m[3] !== ' ' || taskText(m[4]) !== target.text) continue;
-    const current = extractTaskReminder(m[4] ?? '');
+    if (item === undefined && (!m || m[3] !== ' ' || taskText(m[4]) !== target.text)) continue;
+    const { reminder: current, source } = m ? taskLineReminder(lines, prose, target.lineIdx, m) : { reminder: extractTaskReminder(target.text), source: target.source };
+    if (!sameTaskSource(source, target.source)) continue;
     if (!current || (opts.anyDay ? current.day === targetDay : current.day >= targetDay)) continue;
     const next = moveTaskReminderToDay(current, targetDay, opts.today);
-    const [, indent, marker, box, rest] = m;
-    const nextRest = replaceTaskReminderInText(rest ?? '', next);
-    lines[target.lineIdx] = `${m.quote}${indent}${marker} [${box}] ${nextRest}`.replace(/\s+$/, '');
-    changed = true;
+    if (item !== undefined) {
+      const changedLine = editAlignedTask(line, item, target.text, { kind: 'reminder', value: formatTaskReminderSpec(next) }, true);
+      if (!changedLine) continue;
+      lines[target.lineIdx] = changedLine;
+    } else if (source) {
+      lines[source.line] = replaceContinuation(lines[source.line]!, next);
+    } else if (m) {
+      const [, indent, marker, box, rest] = m;
+      const nextRest = beforeBreak(rest ?? '', (s) => replaceTaskReminderInText(s, next));
+      lines[target.lineIdx] = `${m.quote}${indent}${marker} [${box}]${nextRest ? ' ' + nextRest : ''}`;
+    }
+    moved++;
   }
-  return changed ? lines.join('\n') : null;
+  return moved && (!opts.strict || moved === targets.length) ? lines.join('\n') : null;
 }
 
 /**

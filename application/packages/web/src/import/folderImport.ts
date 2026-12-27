@@ -98,24 +98,33 @@ export function buildFolderTree(dirPaths: string[]): {
   folders: FolderDef[];
   dirToFolderId: Map<string, string>;
 } {
+  const { folders, keyToFolderId } = buildFolderTreeFromSegments(
+    [...new Set(dirPaths)].filter(Boolean).sort().map((dir) => ({ key: dir, segments: dir.split('/').filter(Boolean) })),
+  );
+  return { folders, dirToFolderId: keyToFolderId };
+}
+
+/** Build a folder tree from explicit segment arrays so folder names containing `/` stay intact. */
+export function buildFolderTreeFromSegments(
+  entries: readonly { key: string; segments: readonly string[] }[],
+): {
+  folders: FolderDef[];
+  keyToFolderId: Map<string, string>;
+} {
   let folders: FolderDef[] = [];
-  // Accumulated segment path ("A/B/C") -> created folder id. Lets sibling
-  // subtrees share ancestors instead of duplicating them.
   const segPathToId = new Map<string, string>();
-  const dirToFolderId = new Map<string, string>();
+  const keyToFolderId = new Map<string, string>();
+  const sorted = [...entries].sort((a, b) => a.key.localeCompare(b.key));
 
-  // Sort so ancestors are visited before descendants and siblings land in
-  // a stable, predictable order.
-  const sorted = [...new Set(dirPaths)].filter(Boolean).sort();
-
-  for (const dir of sorted) {
-    const segs = dir.split('/').filter(Boolean);
+  for (const { key, segments } of sorted) {
     let parentId: string | null = null;
     let accum = '';
     let deepestId: string | null = null;
 
-    for (const seg of segs) {
-      accum = accum ? `${accum}/${seg}` : seg;
+    for (const seg of segments) {
+      const clean = seg.trim();
+      if (!clean) continue;
+      accum = accum ? `${accum}\u0000${clean}` : clean;
       const existing = segPathToId.get(accum);
       if (existing) {
         parentId = existing;
@@ -123,19 +132,19 @@ export function buildFolderTree(dirPaths: string[]): {
         continue;
       }
       if (folders.length >= IMPORT_FOLDER_LIMIT) break;
-      if (!canCreateChild(folders, parentId)) break; // invalid parent
-      const res = createFolder(folders, seg, parentId);
-      if (!res) break; // empty / unusable segment name
+      if (!canCreateChild(folders, parentId)) break;
+      const res = createFolder(folders, clean, parentId);
+      if (!res) break;
       folders = res.folders;
       segPathToId.set(accum, res.created.id);
       parentId = res.created.id;
       deepestId = res.created.id;
     }
 
-    if (deepestId) dirToFolderId.set(dir, deepestId);
+    if (deepestId) keyToFolderId.set(key, deepestId);
   }
 
-  return { folders, dirToFolderId };
+  return { folders, keyToFolderId };
 }
 
 /**

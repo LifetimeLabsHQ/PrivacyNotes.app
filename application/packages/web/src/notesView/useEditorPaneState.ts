@@ -2,6 +2,8 @@ import { useState, useRef, useCallback, useMemo, type RefObject } from 'react';
 import type { QuickActionsTier } from './NoteQuickActions';
 import { readToolbarPref, writeToolbarPref } from '../editorPrefs';
 import type { EditorHandle } from '../Editor';
+import { sourceSurfaceIn } from '../sourceSurface/registry';
+import type { RemountCaret } from './useEditorMode';
 
 /**
  * How far a note has to run past its scroller before the editor's find pill
@@ -62,23 +64,24 @@ export function useEditorPaneState(args: {
 }) {
   const { latestSelectedIdRef, editorRef, isMobile, keyboardOpen, touchScreen } = args;
   const [editorFocused, setEditorFocused] = useState(false);
-  /** Where to put the caret once the editor remounts after a refused stale
-   *  save or a pull of another device's version, or null for a
-   *  remount that leaves the focus alone. `atEnd` keeps a caret at the end of
-   *  the note pinned to the end even if a synced version grew above it. */
-  const refocusAfterRemountRef = useRef<{ source: boolean; at: number; atEnd: boolean } | null>(null);
+  /** Caret to restore after a stale-save or sync remount (`atEnd` pins end of
+   *  note even if synced text grew). `noteId` and `view` (`data-pn-source-view`)
+   *  keep the caret scoped to the same mounted Markdown view across rebuilds. */
+  const refocusAfterRemountRef = useRef<RemountCaret | null>(null);
   /** The caret of the open note's editor, rich or source, when it has focus. */
-  function caretInOpenEditor(noteId: string): { source: boolean; at: number; atEnd: boolean } | null {
+  function caretInOpenEditor(noteId: string): RemountCaret | null {
     if (noteId !== latestSelectedIdRef.current) return null;
-    const active = document.activeElement;
-    if (active instanceof HTMLTextAreaElement && active.hasAttribute('data-pn-source')) {
-      return { source: true, at: active.selectionStart, atEnd: active.selectionStart >= active.value.length };
+    // The open note's own Markdown view, not one focused in the other pane.
+    const source = sourceSurfaceIn(scrollerNodeRef.current);
+    if (source?.hasFocus()) {
+      const at = source.getSelection().from;
+      return { source: true, at, atEnd: at >= source.getValue().length, noteId, view: source.root.closest('[data-pn-source-view]') };
     }
     const editor = editorRef.current?.getEditor();
     if (!editor || !editor.isFocused) return null;
     const from = editor.state.selection.from;
     const endPos = Math.max(0, editor.state.doc.content.size - 1);
-    return { source: false, at: from, atEnd: from >= endPos };
+    return { source: false, at: from, atEnd: from >= endPos, noteId };
   }
   const [titleFocused, setTitleFocused] = useState(false);
   // True when the editor header is too narrow to fit the pin/share/trash
@@ -113,7 +116,10 @@ export function useEditorPaneState(args: {
     if (!node || !ro) return;
     const col = node.querySelector('[data-content-col]');
     if (col) ro.observe(col);
-    setBodyOverflows(node.scrollHeight - node.clientHeight > NOTE_OVERFLOW_SLACK_PX);
+    // The pill changes top padding a frame later. Keep it until the note fits
+    // so that stale padding cannot flip it back on every resize (#1339).
+    const overflow = node.scrollHeight - node.clientHeight;
+    setBodyOverflows((visible) => overflow > (visible ? 0 : NOTE_OVERFLOW_SLACK_PX));
   }, []);
   const setNoteScroller = useCallback((node: HTMLDivElement | null) => {
     scrollerObserverRef.current?.disconnect();
@@ -160,17 +166,38 @@ export function useEditorPaneState(args: {
   // A ref, not a call: the header and the editor only mount after React
   // re-renders with the new selectedId, so the effect below consumes it.
   const pendingFocus = useRef<'title' | 'body' | null>(null);
+  // Target note opened from Ninja whose editor body should take focus without
+  // scrolling once mounted (desktop / hardware keyboard only).
+  const pendingNoteFocus = useRef<string | null>(null);
+  const [noteFocusTick, setNoteFocusTick] = useState(0);
+  const requestNoteFocus = useCallback((noteId: string) => {
+    pendingNoteFocus.current = noteId;
+    setNoteFocusTick((n) => n + 1);
+  }, []);
   /**
    * Put the caret in the body of the open note. The rich editor is the usual
-   * home; the markdown source view has no handle, so its textarea is reached
-   * by name, the way handleHistory reaches it.
+   * home; the markdown source view has no handle here, so its surface is
+   * found in the open note's scroller, the way handleHistory finds it.
    */
-  const focusBody = useCallback(() => {
+  const focusBody = useCallback((opts?: { preventScroll?: boolean }): boolean => {
     if (editorRef.current) {
-      editorRef.current.focus();
-      return;
+      if (opts?.preventScroll) {
+        const editor = editorRef.current.getEditor();
+        if (!editor || editor.isDestroyed || !editor.view.dom.isConnected) return false;
+        if (!editor.isEditable) return true;
+        editor.view.focus();
+        return true;
+      }
+      return editorRef.current.focus();
     }
-    document.querySelector<HTMLTextAreaElement>('textarea[data-pn-source]')?.focus();
+    const source = sourceSurfaceIn(scrollerNodeRef.current);
+    if (!source) return false;
+    if (opts?.preventScroll && source.kind === 'textarea') {
+      (source.root as HTMLTextAreaElement).focus({ preventScroll: true });
+      return true;
+    }
+    source.focus();
+    return true;
   }, []);
   // Focus the Tasks quick-add input next render (used when "New Task" is
   // picked from the right-click menu - we swap the view and want the
@@ -181,6 +208,6 @@ export function useEditorPaneState(args: {
     setEditorFocused, refocusAfterRemountRef, caretInOpenEditor, titleFocused, setTitleFocused, quickActionsTier,
     setQuickActionsTier, headerCompact, setHeaderCompact, headerShowCalendar, setHeaderShowCalendar, bodyOverflows, noteScrollerEl,
     measureBodyOverflow, setNoteScroller, stickyTagRows, toolbarVisible, toggleToolbar, mobileEditing, mobileKeyboard,
-    softKeyboardUp, pendingFocus, focusBody, pendingTaskInputFocus, taskInputRef,
+    softKeyboardUp, pendingFocus, pendingNoteFocus, noteFocusTick, requestNoteFocus, focusBody, pendingTaskInputFocus, taskInputRef,
   };
 }

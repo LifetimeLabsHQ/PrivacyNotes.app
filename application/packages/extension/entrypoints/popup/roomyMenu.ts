@@ -3,7 +3,7 @@
  * at most): a menu that needs more room grows the popup first, waits for the
  * browser to resize the window, then opens. Closing the menu gives it back.
  */
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useContextMenu, type ContextMenuItem } from '@web/ContextMenu';
 
 // Spec: packages/extension/entrypoints/popup/style.css (the popup's max-height)
@@ -25,25 +25,43 @@ function menuHeight(items: ContextMenuItem[]): number {
 export function useRoomyMenu() {
   const menu = useContextMenu();
   const shown = !!menu.state;
+  const generation = useRef(0);
 
   useEffect(() => {
     if (!shown) document.body.style.removeProperty('min-height');
   }, [shown]);
 
-  const open: typeof menu.open = (e, items, ...rest) => {
-    const need = Math.min(MAX_HEIGHT, Math.ceil(e.clientY + menuHeight(items) + MARGIN));
-    if (need <= window.innerHeight) return menu.open(e, items, ...rest);
+  const open = (
+    e: Parameters<typeof menu.open>[0],
+    items: ContextMenuItem[],
+    keyboard?: boolean,
+    clear?: Parameters<typeof menu.open>[3],
+    alignEnd?: boolean,
+    maxHeight?: number,
+    minWidth?: number,
+    maxWidth?: number,
+    altItems?: ContextMenuItem[],
+  ) => {
+    const request = ++generation.current;
+    const h = Math.max(menuHeight(items), altItems ? menuHeight(altItems) : 0);
+    const need = Math.min(MAX_HEIGHT, Math.ceil(e.clientY + h + MARGIN));
+    if (need <= window.innerHeight) return menu.open(e, items, keyboard, clear, alignEnd, maxHeight, minWidth, maxWidth);
     document.body.style.minHeight = `${need}px`;
     let done = false;
     const go = () => {
       if (done) return;
       done = true;
       window.removeEventListener('resize', go);
-      menu.open(e, items, ...rest);
+      if (request === generation.current) menu.open(e, items, keyboard, clear, alignEnd, maxHeight, minWidth, maxWidth);
     };
     window.addEventListener('resize', go);
     window.setTimeout(go, WAIT_MS);
   };
 
-  return { ...menu, open };
+  const close = () => {
+    generation.current++;
+    document.body.style.removeProperty('min-height');
+    menu.close();
+  };
+  return { ...menu, open, close };
 }

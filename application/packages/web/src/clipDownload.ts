@@ -8,6 +8,7 @@
  * a redirect with no Location). This module turns their refusals into the few
  * reasons the screens explain.
  */
+import { isPrivateHost } from '../../clipper/src/address';
 import { isDemoMode } from './demo';
 import type { TokenSource } from './sessionToken';
 import { detectPlatform } from './devices';
@@ -40,30 +41,36 @@ export class ClipError extends Error {
 export type { TokenSource } from './sessionToken';
 
 export async function clipDownload(url: string, kind: ClipKind, token: TokenSource): Promise<Downloaded> {
+  if (token.current?.() === false) throw new ClipError('failed');
   if (typeof navigator !== 'undefined' && navigator.onLine === false) throw new ClipError('offline');
   // The fragment stays on the device, as a browser keeps it: a burn link or a
   // `#phrase=` link holds its secret there. The clip still names the address
   // the person gave when the download landed on it.
-  const { sent, hash } = splitFragment(url);
-  const got = detectPlatform() === 'web' || isDemoMode() ? await viaWorker(sent, kind, token) : await viaDevice(sent, kind);
+  const worker = detectPlatform() === 'web' || isDemoMode();
+  const { sent, hash } = splitFragment(url, kind, worker);
+  const got = worker ? await viaWorker(sent, kind, token) : await viaDevice(sent, kind, token);
   return hash && got.url === sent ? { ...got, url: sent + hash } : got;
 }
 
-function splitFragment(url: string): { sent: string; hash: string } {
+function splitFragment(url: string, kind: ClipKind, worker: boolean): { sent: string; hash: string } {
+  let u: URL;
   try {
-    const u = new URL(url);
-    const hash = u.hash;
-    u.hash = '';
-    return { sent: u.href, hash };
+    u = new URL(url);
   } catch {
-    return { sent: url, hash: '' };
+    throw new ClipError('refused');
   }
+  if (u.protocol !== 'https:' && (u.protocol !== 'http:' || kind === 'calendar')) throw new ClipError('refused');
+  if (u.username || u.password || (worker && isPrivateHost(u))) throw new ClipError('refused');
+  const hash = u.hash;
+  u.hash = '';
+  return { sent: u.href, hash };
 }
 
-async function viaDevice(url: string, kind: ClipKind): Promise<Downloaded> {
+async function viaDevice(url: string, kind: ClipKind, token: TokenSource): Promise<Downloaded> {
   const { invoke } = await import('@tauri-apps/api/core');
   let framed: ArrayBuffer;
   try {
+    if (token.current?.() === false) throw new ClipError('failed');
     framed = await invoke<ArrayBuffer>('clip_fetch', { url, kind });
   } catch (err) {
     throw new ClipError(reasonOf(typeof err === 'string' ? err : ''));
@@ -82,9 +89,10 @@ async function viaWorker(url: string, kind: ClipKind, token: TokenSource): Promi
     if (!t) throw new ClipError('failed');
     headers.Authorization = `Bearer ${t}`;
   }
+  if (token.current?.() === false) throw new ClipError('failed');
   let res: Response;
   try {
-    res = await fetch(clipFetchUrl(), { method: 'POST', headers, body: JSON.stringify({ url, kind }), credentials: 'omit', cache: 'no-store' });
+    res = await fetch(clipFetchUrl(), { method: 'POST', signal: token.signal, headers, body: JSON.stringify({ url, kind }), credentials: 'omit', cache: 'no-store' });
   } catch {
     throw new ClipError('offline');
   }

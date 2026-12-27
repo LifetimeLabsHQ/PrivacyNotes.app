@@ -6,8 +6,7 @@ import { CLIP_MAX_BODY_BYTES } from '@notes/clipper';
 import { INBOX_NOTE_LIMITS } from '@notes/shared/extension';
 
 export const BRIDGE_WRITES_PER_MINUTE = 120;
-export const BRIDGE_TRASH_PER_10_MIN = 50;
-export const BRIDGE_MAX_BATCH_IDS = 100;
+export { BRIDGE_MAX_BATCH_IDS, BRIDGE_TRASH_PER_10_MIN } from '@notes/shared/extension';
 export const BRIDGE_DEFAULT_PAGE_SIZE = 50;
 export const BRIDGE_MAX_PAGE_SIZE = 200;
 export const BRIDGE_MAX_BODY_BYTES = CLIP_MAX_BODY_BYTES;

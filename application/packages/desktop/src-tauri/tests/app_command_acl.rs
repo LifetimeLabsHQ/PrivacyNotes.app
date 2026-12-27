@@ -16,6 +16,14 @@ use tauri::{WebviewUrl, WebviewWindowBuilder};
 #[tauri::command]
 fn ninja_dismiss() {}
 #[tauri::command]
+fn ninja_message() {}
+#[tauri::command]
+fn apply_file_window() {}
+#[tauri::command]
+fn set_main_fullscreen() {}
+#[tauri::command]
+fn print_html() {}
+#[tauri::command]
 fn install_cli() {}
 #[tauri::command]
 fn set_autostart() {}
@@ -28,6 +36,14 @@ fn read_opened_file(deny: tauri::ipc::CommandScope<serde_json::Value>) -> usize 
 /// The same, for the picture grant of a file opened on its own (file_pictures.rs).
 #[tauri::command]
 fn grant_file_picture(deny: tauri::ipc::CommandScope<serde_json::Value>) -> usize {
+    deny.denies().len()
+}
+#[tauri::command]
+fn same_markdown_file(deny: tauri::ipc::CommandScope<serde_json::Value>) -> usize {
+    deny.denies().len()
+}
+#[tauri::command]
+fn replace_markdown_file(deny: tauri::ipc::CommandScope<serde_json::Value>) -> usize {
     deny.denies().len()
 }
 /// The same, for trashing a Markdown folder file into `.trash/` (markdown_trash.rs).
@@ -103,10 +119,16 @@ fn each_window_reaches_only_its_own_commands() {
     let app = mock_builder()
         .invoke_handler(tauri::generate_handler![
             ninja_dismiss,
+            ninja_message,
+            apply_file_window,
+            set_main_fullscreen,
+            print_html,
             install_cli,
             set_autostart,
             read_opened_file,
             grant_file_picture,
+            same_markdown_file,
+            replace_markdown_file,
             trash_markdown_file,
             health_sync_status,
             health_sync_request_permissions,
@@ -124,9 +146,15 @@ fn each_window_reaches_only_its_own_commands() {
     let ninja = window("ninja");
     let about = window("about");
 
+    for command in ["apply_file_window", "set_main_fullscreen", "print_html"] {
+        assert!(call(&main, command));
+        assert!(!call(&ninja, command));
+        assert!(!call(&about, command));
+    }
     assert!(call(&main, "install_cli"));
     assert!(call(&main, "set_autostart"));
     assert!(call(&main, "ninja_dismiss"));
+    assert!(call(&main, "ninja_message"));
     assert!(call(&main, "health_sync_status"));
     assert!(call(&main, "health_sync_request_permissions"));
     assert!(call(&main, "health_sync_read_days"));
@@ -139,14 +167,21 @@ fn each_window_reaches_only_its_own_commands() {
     assert!(denies > 0, "the deny list reaches read_opened_file");
     let denies: usize = answer(&main, "grant_file_picture").unwrap().deserialize().unwrap();
     assert!(denies > 0, "the deny list reaches grant_file_picture");
+    let denies: usize = answer(&main, "same_markdown_file").unwrap().deserialize().unwrap();
+    assert!(denies > 0, "the deny list reaches same_markdown_file");
+    let denies: usize = answer(&main, "replace_markdown_file").unwrap().deserialize().unwrap();
+    assert!(denies > 0, "the deny list reaches replace_markdown_file");
     let denies: usize = answer(&main, "trash_markdown_file").unwrap().deserialize().unwrap();
     assert!(denies > 0, "the deny list reaches trash_markdown_file");
 
     assert!(call(&ninja, "ninja_dismiss"));
+    assert!(call(&ninja, "ninja_message"));
     assert!(!call(&ninja, "install_cli"));
     assert!(!call(&ninja, "set_autostart"));
     assert!(!call(&ninja, "read_opened_file"));
     assert!(!call(&ninja, "grant_file_picture"));
+    assert!(!call(&ninja, "same_markdown_file"));
+    assert!(!call(&ninja, "replace_markdown_file"));
     assert!(!call(&ninja, "trash_markdown_file"));
     assert!(!call(&ninja, "health_sync_status"));
     assert!(!call(&ninja, "health_sync_request_permissions"));
@@ -160,9 +195,12 @@ fn each_window_reaches_only_its_own_commands() {
     // The About window is macOS only, but its label holds no app command on
     // any target.
     assert!(!call(&about, "ninja_dismiss"));
+    assert!(!call(&about, "ninja_message"));
     assert!(!call(&about, "install_cli"));
     assert!(!call(&about, "read_opened_file"));
     assert!(!call(&about, "grant_file_picture"));
+    assert!(!call(&about, "same_markdown_file"));
+    assert!(!call(&about, "replace_markdown_file"));
     assert!(!call(&about, "trash_markdown_file"));
     assert!(!call(&about, "health_sync_status"));
     assert!(!call(&about, "health_sync_request_permissions"));

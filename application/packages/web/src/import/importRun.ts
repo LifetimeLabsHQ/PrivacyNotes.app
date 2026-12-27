@@ -6,11 +6,13 @@
  */
 import i18n from '../i18n';
 import { normalizeTag } from '../notesRepo';
-import { isOversizeImport, splitImportedNote } from '../noteSplit';
-import { savedToFinalIds } from '../backupRestore';
+import { splitForImport } from './importSplit';
+import { remapRestoredNotes, savedToFinalIds } from '../backupRestore';
 import type { FolderDef } from '../folders';
 import type { Space } from '../spaces';
-import { applyImport } from './apply';
+import { importSession } from './importSession';
+import { applyImport, newContacts } from './apply';
+import { filterKnownCustomDuplicates, filterKnownSourceKeyDuplicates } from './dedupe';
 import { withBrowserTags } from './browserBookmarks';
 import { fileUnfiled } from './destination';
 import { withFolderPathTags } from './folderImport';
@@ -47,6 +49,7 @@ export interface ImportHooks {
     originalIds: ReadonlyMap<string, string> | undefined,
     rootParent: string | null,
     space?: Space,
+    restoreStyles?: unknown,
   ) => { idMap: Map<string, string>; created: string[] } | void;
   /** Take back folders this run made. */
   undoFolders?: (ids: readonly string[]) => void;
@@ -62,12 +65,14 @@ export interface ImportHooks {
   blobsStored?: () => void;
   /** The picture step's own status lines, for a progress screen. */
   media?: { start: () => void; progress: (line: string) => void; end: () => void };
+  /** Progress callback during chunked note writes on large imports (>2,000 items). */
+  onWriteProgress?: (written: number, total: number) => void;
 }
 
 export type ImportRunResult =
   /** The notes are in. `mediaError`: the pictures and files did not come
    *  along, and the notes keep their placeholders. */
-  | { kind: 'written'; result: ApplyResult; mediaError: string | null }
+  | { kind: 'written'; result: ApplyResult; mediaError: string | null; unprocessedImages?: number }
   /** The write refused the notes; nothing changed. */
   | { kind: 'refused'; errors: string[] }
   /** A step threw. `written`: the notes were in by then. */
@@ -96,10 +101,12 @@ export async function runImport(
   parsed: ParsedImport,
   choices: ImportChoices,
   hooks: ImportHooks = {},
+  session = importSession(),
 ): Promise<ImportRunResult> {
   const made: string[] = choices.targetMade && choices.target ? [choices.target] : [];
   let written = false;
   try {
+    session.check();
     const target = choices.target;
     let notes = parsed.notes;
     // The settings wait for the notes (below); a folder look follows its
@@ -107,7 +114,8 @@ export async function runImport(
     let savedToFinal: ReadonlyMap<string, string> = new Map();
     if (parsed.folders && parsed.folders.length > 0) {
       const mergeSpace = choices.space ?? (parsed.source === 'privacynotes' ? 'personal' : undefined);
-      const merged = hooks.mergeFolders?.(parsed.folders, parsed.originalFolderIds, target, mergeSpace);
+      const restoreStyles = parsed.source === 'privacynotes' ? parsed.settings?.itemStyles ?? {} : undefined;
+      const merged = hooks.mergeFolders?.(parsed.folders, parsed.originalFolderIds, target, mergeSpace, restoreStyles);
       if (merged) made.push(...merged.created);
       const idMap = merged?.idMap;
       if (idMap && idMap.size > 0) {
@@ -135,20 +143,7 @@ export async function runImport(
         return n.tags.includes(tag) ? n : { ...n, tags: [...n.tags, tag] };
       });
     }
-    // Notes too large to sync are cut at their headings unless the person
-    // said no.
-    if (choices.splitOversize && notes.some(isOversizeImport)) {
-      notes = notes.flatMap((n) =>
-        isOversizeImport(n)
-          ? splitImportedNote(
-              n,
-              (index, total) =>
-                i18n.t('importExport:preview.partTitle', { title: n.title || i18n.t('common:state.untitled'), index, total }),
-              (title) => i18n.t('notes:split.continuedIn', { link: `[[${title}]]` }),
-            )
-          : [n],
-      );
-    }
+    if (choices.splitOversize) notes = splitForImport(notes);
     let toApply: ParsedImport = notes === parsed.notes ? parsed : { ...parsed, notes };
     // Declined photos leave with their references: a body that still names
     // a blob nobody stored would carry a dead photo key forever.
@@ -157,36 +152,71 @@ export async function runImport(
     // A media failure is reported, never swallowed: the notes land either
     // way, and the caller says the pictures did not come along.
     let mediaError: string | null = null;
+    let unprocessedImages = 0;
     let staged: StagedBlob[] = [];
-    if (toApply.blobs && toApply.blobs.size > 0) {
+    let skippedPrior = 0;
+    if (toApply.blobs?.size && toApply.notes.some((n) => n.type === 'contact')) {
+      const contacts = await newContacts(toApply.notes);
+      session.check();
+      skippedPrior += contacts.skippedDuplicates;
+      toApply = { ...toApply, notes: contacts.notes };
+    }
+    if (toApply.blobs?.size && toApply.notes.some((n) => n.sourceKey)) {
+      const known = await filterKnownSourceKeyDuplicates(toApply.notes, toApply.source);
+      session.check();
+      skippedPrior += known.skippedDuplicates;
+      toApply = { ...toApply, notes: known.notes };
+    }
+    if (toApply.blobs?.size && toApply.notes.some((n) => n.type === 'custom')) {
+      const knownCustom = await filterKnownCustomDuplicates(toApply.notes, toApply.blobs);
+      session.check();
+      skippedPrior += knownCustom.skippedDuplicates;
+      toApply = { ...toApply, notes: knownCustom.notes };
+    }
+    if (toApply.blobs?.size && toApply.notes.length > 0) {
       hooks.media?.start();
       try {
         const { importBlobs } = await import('./blobImport');
-        const media = await importBlobs(toApply.blobs, toApply.notes, hooks.media?.progress);
+        session.check();
+        const media = await importBlobs(toApply.blobs, toApply.notes, hooks.media?.progress, session.check);
         toApply = { ...toApply, notes: media.notes };
         staged = media.staged;
+        unprocessedImages = media.unprocessedImages ?? 0;
       } catch (err) {
+        session.check();
         console.warn('Blob import failed:', err);
         mediaError = err instanceof Error ? err.message : String(err);
       }
+      session.check();
       hooks.media?.end();
     }
 
     // The staged files land in the notes' own write, so a failed write
     // keeps neither.
-    const result = await applyImport(toApply, choices.sourceTag, staged);
-    if (result.errors.length > 0) {
+    session.check();
+    const result = await applyImport(
+      toApply,
+      choices.sourceTag,
+      staged,
+      hooks.onWriteProgress,
+      session,
+      skippedPrior > 0 ? skippedPrior : undefined,
+    );
+    written = result.errors.length === 0;
+    session.check();
+    if (!written) {
       hooks.undoFolders?.(made);
       return { kind: 'refused', errors: result.errors };
     }
-    written = true;
     // Settings and tag colors have no undo, so they wait for the notes.
-    if (parsed.settings) hooks.applySettings?.(parsed.settings, savedToFinal);
+    if (parsed.settings) hooks.applySettings?.(remapRestoredNotes(parsed.settings, result.restoredIds), savedToFinal);
+    session.check();
     if (colorTags.size > 0) hooks.applyTagColors?.(colorTags);
-    if (staged.length > 0) hooks.blobsStored?.();
-    return { kind: 'written', result, mediaError };
+    session.check();
+    if (result.storedBlobs) hooks.blobsStored?.();
+    return { kind: 'written', result, mediaError, ...(unprocessedImages ? { unprocessedImages } : {}) };
   } catch (error) {
-    if (!written) hooks.undoFolders?.(made);
+    if (!written && session.mayUndo()) hooks.undoFolders?.(made);
     return { kind: 'failed', error, written };
   }
 }

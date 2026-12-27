@@ -1,4 +1,4 @@
-import { useEffect, useReducer, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import {
@@ -8,11 +8,9 @@ import {
   Check,
   CloudArrowUp,
   CloudCheck,
-  Clock,
   CloudSlash,
   Copy,
   HardDrives,
-  Key,
   Lock,
   Pause,
   SealCheck,
@@ -26,17 +24,19 @@ import { type SupabaseClient } from '@notes/shared';
 import { isDemoMode } from './demo';
 import { clearNeverSynced, useLocalOnly, useLocalTruthOnly, useUnsyncedLocalVault } from './localOnly';
 import { formatInstant, formatRelative } from './intlFormat';
-import { verifySync, resetSyncCursor, type SyncReport } from './syncVerify';
-import { recordCleanVerify } from './verifyStamp';
+import { liveAccount, signInStamp, signedOutSince } from './liveSignIn';
+import { canVerify, verifySync, resetSyncCursor, type SyncReport } from './syncVerify';
+import { recordCleanVerify, useVerifyStamp } from './verifyStamp';
 import { buildDeviceName } from './devices';
 import { countUnsyncedNotes } from './notesRepo';
 import { useOnlineStatus } from './useOnlineStatus';
 import { usePendingUploads } from './usePendingUploads';
+import { syncStatusOf } from './SyncStatus';
 import { useSyncing } from './syncingStore';
 import { useBelowVersionFloor } from './versionFloor';
 import { setSyncPaused, useSyncPaused } from './syncPause';
 import { setFilesWifiOnly, useFilesWifiOnly, wifiOnlyAvailable } from './wifiOnly';
-import { useSyncLog, lastOkSyncAt, pullStanding, type SyncPassEntry } from './syncLog';
+import { getSyncLog, useSyncLog, lastOkSyncAt, pullStanding, type SyncPassEntry } from './syncLog';
 import { usePushFailures, usePushHalt, type PushFailure } from './pushFailures';
 import { db } from './db';
 import { readAuthLog } from './authDiag';
@@ -44,22 +44,15 @@ import { readSyncFaults } from './syncFaults';
 import { readPanelCache } from './accountPanelCache';
 import { buildSupportReport } from './supportReport';
 import { deriveDisplayTitle } from './notesViewUtils';
-import { useVerifyStamp } from './verifyStamp';
 import { EYEBROW_ICON_ROW, EyebrowGlyph, SETTINGS_EYEBROW, SETTINGS_BTN_PRIMARY } from './settingsUI';
 import { Button, ButtonRow, Callout, FeedbackButton, Snackbar, Spinner } from './ui';
 import { Switch } from './Switch';
 import { VERSION } from './version';
 import { SwissFlag } from './SwissFlag';
 import { UnopenedNotesList } from './UnopenedNotesList';
-import { formatUnsyncedFileLabel, useUnsyncedFiles } from './neverBackedUp';
+import { countLocalVaultItems, formatUnsyncedFileLabel, useUnsyncedFiles } from './neverBackedUp';
 import { filesInOwnStorage, notesInStorageNow, onOwnStorageChoice, ownStorageStanding } from './ownStorageUse';
 
-/**
- * The sync readout, shared by the Sync tab and ID & Sync (`pubkey` adds the
- * compact Account ID row). State precedence mirrors SyncStatus.tsx exactly:
- * the pill sends people here, so this panel must never answer a different
- * question than the thing they clicked.
- */
 const FLOW_NODE = 'rounded-md border border-divider bg-track px-2 py-1 whitespace-nowrap';
 
 /**
@@ -70,11 +63,7 @@ const FLOW_NODE = 'rounded-md border border-divider bg-track px-2 py-1 whitespac
  */
 export function WhereYourNotesGo({ ownFiles, ownNotes = false }: { ownFiles: boolean; ownNotes?: boolean }) {
   const { t } = useTranslation('settings');
-  // A developer build only (decision 8): the literal lets a release build drop the second line and its words.
-  const own = ownFiles;
-  // Step 3 (fig 16): the notes go to the person's storage too, and our server keeps the index.
-  const all = ownNotes;
-  if (all) {
+  if (ownNotes) {
     return (
       <div data-setting="me.where" className="flex flex-col rounded-lg border border-divider px-3.5 py-3 sm:col-span-3">
         <span className={`${SETTINGS_EYEBROW} ${EYEBROW_ICON_ROW} mb-2`}><EyebrowGlyph icon={CloudArrowUp} />{t('syncPanel.whereTitle')}</span>
@@ -103,14 +92,14 @@ export function WhereYourNotesGo({ ownFiles, ownNotes = false }: { ownFiles: boo
     <div data-setting="me.where" className="flex flex-col rounded-lg border border-divider px-3.5 py-3 sm:col-span-3">
       <span className={`${SETTINGS_EYEBROW} ${EYEBROW_ICON_ROW} mb-2`}><EyebrowGlyph icon={CloudArrowUp} />{t('syncPanel.whereTitle')}</span>
       <div className="flex items-center gap-1.5 flex-wrap text-small text-pn-soft">
-        {own && <span className="font-medium text-pn">{t('shell:tagsRail.notes')}</span>}
+        {ownFiles && <span className="font-medium text-pn">{t('shell:tagsRail.notes')}</span>}
         <span className={FLOW_NODE}>{t('settings:devices.thisDevice')}</span>
         <Lock className="text-pn-muted shrink-0" aria-hidden="true" />
         <span className={FLOW_NODE}>{t('syncPanel.nodeEncrypted')}</span>
         <CloudArrowUp className="text-pn-muted shrink-0" aria-hidden="true" />
         <span className="rounded-md border border-emerald-600/40 bg-track px-2 py-1 whitespace-nowrap">{t('syncPanel.nodeRegion')} <SwissFlag /></span>
       </div>
-      {own && (
+      {ownFiles && (
         <div className="mt-1.5 flex items-center gap-1.5 flex-wrap text-small text-pn-soft">
           <span className="font-medium text-pn">{t('shell:tagsRail.files')}</span>
           <span className={FLOW_NODE}>{t('settings:devices.thisDevice')}</span>
@@ -124,7 +113,7 @@ export function WhereYourNotesGo({ ownFiles, ownNotes = false }: { ownFiles: boo
           caveats a settings card has no room for. This card only
           makes the claim the product advertises; THREAT_MODEL.md
           carries the honest detail. */}
-      <p className="mt-2 mb-2.5 text-help text-pn-soft">{own ? t('ownStorage:app.sealedOwn') : t('syncPanel.sealed')}</p>
+      <p className="mt-2 mb-2.5 text-help text-pn-soft">{ownFiles ? t('ownStorage:app.sealedOwn') : t('syncPanel.sealed')}</p>
       <p className="mt-auto border-t border-divider pt-2.5 text-help text-pn-soft">
         {t('syncPanel.offlineFact')}
       </p>
@@ -147,11 +136,9 @@ export function SyncPanel({
   onSyncNow?: () => void | Promise<void>;
   /** Enables the Verify button - the read-only local-vs-server compare. */
   supabase?: SupabaseClient;
-  /** Run the verify on mount - set when the footer pill's click IS the
-   *  question. */
+  /** The footer pill can request verification on mount. */
   autoVerify?: boolean;
-  /** Opens a note from the not-backed-up list. Absent where there is no
-   *  editor to open it in. */
+  /** Absent on screens with no editor to open the note. */
   onOpenNote?: (id: string) => void;
   /** Opens Settings > Backup > Automatic from the local-only backup reminder. */
   onOpenAutoBackup?: () => void;
@@ -192,18 +179,8 @@ export function SyncPanel({
       return;
     }
     let cancelled = false;
-    void Promise.all([
-      db.notes.where('deleted').equals(0).count(),
-      db.imageCache.toCollection().primaryKeys(),
-      db.attachmentCache.toCollection().primaryKeys(),
-      db.blobGC.toCollection().primaryKeys(),
-    ]).then(([notes, imgIds, attIds, gcIds]) => {
-      if (cancelled) return;
-      const gcSet = new Set(gcIds);
-      const files =
-        imgIds.filter((id) => !gcSet.has(id)).length +
-        attIds.filter((id) => !gcSet.has(id)).length;
-      setLocalCounts({ notes, files });
+    void countLocalVaultItems().then((counts) => {
+      if (!cancelled) setLocalCounts(counts);
     }).catch(() => {});
     return () => { cancelled = true; };
   }, [showLocalOnlyView]);
@@ -269,32 +246,42 @@ export function SyncPanel({
     return () => { cancelled = true; };
   }, [syncing, paused, showLocalOnlyView]);
 
-  // ── Verify ──────────
-  // Exists because the pill and hero only know whether a pass RAN, not
-  // whether this device holds what the server holds. See syncVerify.ts.
   const [verifyBusy, setVerifyBusy] = useState(false);
   const [report, setReport] = useState<SyncReport | null>(null);
   const [repaired, setRepaired] = useState(false);
 
+  // The Sync tab omits the ID section, so its account comes from the live sign-in.
+  const verifyAccount = pubkey ?? liveAccount() ?? '';
+  const verification = useRef({ request: 0 }).current;
+  useLayoutEffect(() => {
+    setReport(null);
+    setVerifyBusy(false);
+    setRepaired(false);
+    return () => { verification.request++; };
+  }, [verification, verifyAccount]);
+
   async function runVerify() {
-    if (!supabase) return;
+    if (!supabase || isDemoMode()) return;
+    const since = signInStamp();
+    const request = ++verification.request;
     setVerifyBusy(true);
     setRepaired(false);
     try {
-      const r = await verifySync(supabase);
+      const r = await verifySync(supabase, verifyAccount);
+      if (verification.request !== request || signedOutSince(since) || !canVerify(verifyAccount)) return;
       setReport(r);
-      // Stamp only a CLEAN result - the hero's "Verified ... items
-      // match" line is a claim of full agreement (verifyStamp.ts).
+      // Pending or refused files prevent a clean verdict even if the rows match.
       if (r.verdict === 'in_sync' && pending.count === 0 && refusedUploads === 0) {
         recordCleanVerify(r.serverLive);
       }
     } finally {
-      setVerifyBusy(false);
+      if (verification.request === request) setVerifyBusy(false);
     }
   }
 
   function repair() {
-    resetSyncCursor();
+    if (!canVerify(verifyAccount)) return;
+    resetSyncCursor(verifyAccount);
     setRepaired(true);
     setReport(null);
   }
@@ -307,11 +294,7 @@ export function SyncPanel({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // The demo never contacts a server, so every readout below that
-  // describes a server - the state word, the timestamps, the pass bars,
-  // the two actions, the activity list - would be a claim about work
-  // that does not happen. It outranks every other state, same as the
-  // pill (SyncStatus.tsx), and carries the same words the pill does.
+  // The demo has no server activity. It outranks every other status, as in SyncStatus.tsx.
   const demo = isDemoMode();
 
   // Local-only mode (and registered-but-never-synced vaults with sync still
@@ -392,83 +375,38 @@ export function SyncPanel({
     );
   }
 
-  // Same rule as the pill: no green check before a clean pull is logged.
   const standing = pullStanding(log);
-  // The pill's own storage state, in the same place of the order (a developer build only, fig 8).
   const own = pubkey ? ownStorageStanding(pubkey, pending.count, readSyncFaults()) : null;
-  // Step 3: with the notes in the storage too, a storage that does not answer pauses all of sync, and the words say so.
   const ownNotes = pubkey ? notesInStorageNow(pubkey) : false;
-
-  const state: 'demo' | 'floor' | 'paused' | 'offline' | 'syncing' | 'notBackedUp' | 'notSynced' | 'own' | 'wifiHold' | 'storageFull' | 'uploading' | 'refusedFiles' | 'synced' =
-    demo ? 'demo'
-    : belowFloor ? 'floor'
-    : paused ? 'paused'
-    : !online ? 'offline'
-    : syncing ? 'syncing'
-    : failures.size > 0 || halt ? 'notBackedUp'
-    // With the notes in its own storage, a closed or silent storage is why the pull cannot finish: say that (#1273).
-    : standing !== 'ok' && !(own && ownNotes) ? 'notSynced'
-    : own ? 'own'
-    : pending.count > 0 && wifi.held ? 'wifiHold'
-    : pending.count > 0 && pending.blocked >= pending.count ? 'storageFull'
-    : pending.count > 0 ? 'uploading'
-    : refusedUploads > 0 ? 'refusedFiles'
-    : 'synced';
-
+  const status = demo
+    ? { state: 'demo', word: t('syncStatus.notSaved') } as const
+    : syncStatusOf(t, { belowFloor, paused, online, syncing, failed: failures.size, halt, standing, own, ownNotes, pending, wifiHeld: wifi.held });
+  const { state, word } = status;
   const amber = 'text-warning';
-  const green = 'text-success';
-  const heads: Record<Exclude<typeof state, 'own'>, { icon: React.ReactNode; word: string; cls: string }> = {
-    demo: { icon: <CloudSlash />, word: t('syncStatus.notSaved'), cls: amber },
-    floor: { icon: <Warning />, word: t('common:updateToast.required'), cls: amber },
-    paused: { icon: <Pause weight="bold" />, word: t('syncStatus.paused'), cls: amber },
-    offline: { icon: <WifiSlash />, word: t('syncStatus.offline'), cls: amber },
-    syncing: { icon: <Spinner />, word: t('syncStatus.syncing'), cls: 'text-accent' },
-    notBackedUp: { icon: <Warning />, word: t('syncStatus.notBackedUp'), cls: amber },
-    notSynced: { icon: <Warning />, word: t('syncStatus.notSynced'), cls: amber },
-    wifiHold: { icon: <CloudArrowUp />, word: t('syncStatus.wifiHold'), cls: amber },
-    storageFull: { icon: <Warning />, word: t('syncStatus.storageFull'), cls: amber },
-    uploading: { icon: <Spinner />, word: t('syncStatus.uploading'), cls: 'text-accent' },
-    refusedFiles: { icon: <Warning />, word: t('syncStatus.notBackedUp'), cls: amber },
-    synced: { icon: <Check weight="bold" />, word: t('syncStatus.synced'), cls: green },
+  const head = {
+    word,
+    icon: state === 'demo' ? <CloudSlash />
+      : state === 'paused' ? <Pause weight="bold" />
+      : state === 'offline' ? <WifiSlash />
+      : state === 'syncing' || state === 'uploading' ? <Spinner />
+      : state === 'own' ? <status.Icon />
+      : state === 'wifiHold' ? <CloudArrowUp />
+      : state === 'synced' ? <Check weight="bold" />
+      : <Warning />,
+    cls: state === 'own' ? status.cls
+      : state === 'synced' ? 'text-success'
+      : state === 'syncing' || state === 'uploading' ? 'text-accent'
+      : amber,
   };
-  // Worded as the pill words them.
-  const ownHead = own
-    ? own === 'enter-secret' ? { icon: <Lock />, word: t('ownStorage:app.enterSecret'), cls: amber }
-      : own === 'unreachable' ? { icon: <CloudSlash />, word: t('ownStorage:app.unreachable'), cls: amber }
-      : own === 'clock' ? { icon: <Clock />, word: t('ownStorage:app.clock'), cls: amber }
-      : own === 'no-reach' ? { icon: <CloudSlash />, word: t('ownStorage:app.noReach'), cls: amber }
-      : { icon: <Key />, word: own === 'keys-refused' ? t('ownStorage:app.keysRefused') : t('ownStorage:app.secretRefused'), cls: 'text-danger' }
-    : null;
-  const head = state === 'own' ? ownHead ?? heads.notSynced : heads[state];
-
   const lastOk = lastOkSyncAt();
   const waiting = unsynced + pending.count;
-
-  // One state-specific subline, nothing more (translation diet).
   const subline =
     state === 'demo' ? t('syncStatus.demoTooltip')
     : state === 'floor' ? t('syncStatus.updateRequiredTooltip')
     : state === 'paused' ? t('syncPanel.pausedBody')
     : state === 'offline' ? t('syncStatus.offlineTooltip')
-    : state === 'notBackedUp'
-      ? halt
-        ? t('syncStatus.haltedAria', { count: halt.unreached })
-        : t('syncStatus.notBackedUpAria', { count: failures.size })
-    : state === 'notSynced'
-      ? standing === 'never' ? t('syncStatus.firstSyncPending') : t('syncStatus.pullFailed')
-    : state === 'own'
-      ? own === 'enter-secret' ? t('ownStorage:app.enterSecretAria')
-        : own === 'secret-refused' ? t('ownStorage:app.secretRefusedAria')
-        : own === 'keys-refused' ? t('ownStorage:app.keysRefusedAria')
-        : own === 'clock' ? t('ownStorage:app.clockAria', { count: pending.count })
-        : own === 'no-reach' ? t('ownStorage:app.noReachAria')
-        : ownNotes ? t('ownStorage:app.unreachableAriaAll')
-        : t('ownStorage:app.unreachableAria', { count: pending.count })
     : state === 'wifiHold' ? t('syncStatus.wifiHoldTooltip')
-    : state === 'storageFull' ? t('syncStatus.pendingBlobsBlocked', { count: pending.blocked })
-    : state === 'uploading' ? t('syncStatus.pendingBlobs', { count: pending.count })
-    : state === 'refusedFiles' ? t('syncStatus.refusedFilesAria', { count: refusedUploads })
-    : null;
+    : 'detail' in status ? status.detail : null;
 
   const showWaiting = (state === 'paused' || state === 'floor' || state === 'offline') && waiting > 0;
 
@@ -860,10 +798,8 @@ function AccountIdRow({
   const pendingGcRef = useRef(0);
   const copiedTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
-  // Pre-read pendingGc so clicking "Support report" never awaits IndexedDB
-  // before calling navigator.clipboard.writeText(): WebKit / WKWebView on
-  // macOS and iOS drops transient user activation across async awaits and
-  // rejects the clipboard write with NotAllowedError.
+  // WebKit can drop transient activation across an await. Read pendingGc
+  // ahead of time so the click can write to the clipboard immediately.
   useEffect(() => {
     let active = true;
     void db.blobGC.count().then((count) => {
@@ -884,9 +820,10 @@ function AccountIdRow({
       text = pubkey;
     } else {
       const pendingGc = pendingGcRef.current;
-      const cached = storageReport ? null : readPanelCache(pubkey)?.quota ?? null;
+      const demo = isDemoMode();
+      const cached = demo || storageReport ? null : readPanelCache(pubkey)?.quota ?? null;
       const localBytes = storageReport?.localBytes ?? localStorageBytes;
-      const storage = storageReport
+      const storage = demo ? undefined : storageReport
         ? { ...storageReport, localBytes, pendingGc }
         : cached && Number.isFinite(cached.totalBytes) && Number.isFinite(cached.imageBytes)
           ? { serverNotesBytes: cached.totalBytes, serverFilesBytes: cached.imageBytes, localBytes, pendingGc }
@@ -897,17 +834,17 @@ function AccountIdRow({
         version: VERSION,
         mode,
         storage,
-        ownStorage: filesInOwnStorage(pubkey),
-        ownNotes: notesInStorageNow(pubkey),
-        ownHere: ownStorageStanding(pubkey, pendingCount, readSyncFaults()),
+        ownStorage: !demo && filesInOwnStorage(pubkey),
+        ownNotes: !demo && notesInStorageNow(pubkey),
+        ownHere: demo ? null : ownStorageStanding(pubkey, pendingCount, readSyncFaults()),
         unsynced,
         pendingUploads: pendingCount,
         refusedUploads: refusedCount,
         lastOkAt: lastOkSyncAt(),
         failed: failed.map((f) => ({ id: f.id, reason: f.failure.reason, chars: f.chars })),
-        passes: log,
+        passes: demo ? [] : getSyncLog(),
         faults: readSyncFaults(),
-        breadcrumbs: readAuthLog(20),
+        breadcrumbs: demo ? [] : readAuthLog(20),
       });
     }
     const markCopied = () => {

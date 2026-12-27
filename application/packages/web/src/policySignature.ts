@@ -5,7 +5,7 @@ import { POLICY_PUBLIC_KEY } from './policyKey';
  * channels cannot swap), carries `issued` (versionFloor.ts refuses older
  * replays) and `<file>.minisig` verifies against policyKey.ts.
  */
-export type PolicyChannel = 'linux' | 'android' | 'ios' | 'play';
+export type PolicyChannel = 'linux' | 'macos' | 'windows' | 'android' | 'ios' | 'play';
 
 const POLICY_TIMEOUT_MS = 30_000;
 

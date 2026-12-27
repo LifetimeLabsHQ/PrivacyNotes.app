@@ -5,6 +5,7 @@ import { CmdBlock } from '../LandingCmdBlock';
 import { KEY_OS } from '../shortcutMatch';
 import { Kbd } from '../ui';
 import { installLinks } from '../extensionStores';
+import { advertisedShortcut } from '../extensionShortcutDefaults';
 import { helpPath } from '../localeRoutes';
 import { HelpChip } from '../HelpChip';
 import { activeLocale } from '../languages';
@@ -77,13 +78,6 @@ function LinuxDl({ href, label, desc, icon, recommended, divider }: {
   );
 }
 
-/**
- * The green or amber chip beside a download route, answering the one thing the route's
- * own name cannot: who installs the next version. Green means the app does it, amber
- * means the reader does. Every route in the downloads section carries one, so somebody
- * who reads no prose at all still learns which routes keep themselves current, and a
- * route with no chip reads as an oversight rather than as a route with nothing to say.
- */
 function UpdatePill({ auto }: { auto: boolean }) {
   const { t } = useTranslation('landing');
   return auto ? (
@@ -118,13 +112,6 @@ function DebCmd({ arch, file }: { arch: string; file: string }) {
   );
 }
 
-/**
- * One package-manager row inside the downloads disclosure: platform icon, the OS name
- * with the tool in brackets, a one-line note, then the command.
- *
- * The command block is CmdBlock, shared with DebCmd, so /download keeps a single way
- * of presenting a shell command: one rounded mono block, one copy button.
- */
 function PkgCmd({ icon, name, tool, selfUpdates, desc, cmd, divider }: {
   icon: ReactNode; name: string; tool: string; selfUpdates: boolean; desc: string; cmd: string; divider?: boolean;
 }) {
@@ -141,11 +128,6 @@ function PkgCmd({ icon, name, tool, selfUpdates, desc, cmd, divider }: {
   );
 }
 
-/** Tux, drawn multi-path so the feet and beak can carry the brand amber.
- *  Landing-only. The colors are canonical and fixed: the platform tiles
- *  keep their light tints in BOTH modes (see DownloadTile's tileBg doc),
- *  so the black body always sits on the light tan - an inverted cream
- *  penguin was tried on 2026-08-25 and rejected the same hour. */
 function TuxMark({ size = 46 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
@@ -162,15 +144,10 @@ function TuxMark({ size = 46 }: { size?: number }) {
   );
 }
 
-/**
- * The extension's three shortcuts, as the homepage's extension band shows
- * them: the letter and the label key. Control and Shift on Mac, Alt and Shift
- * elsewhere. Spec: packages/extension/wxt.config.ts (`commands`)
- */
 const EXTENSION_KEYS = [
-  { key: 'S', label: 'downloads.extensionKeyOpen' },
-  { key: 'L', label: 'downloads.extensionKeyLogin' },
-  { key: 'B', label: 'downloads.extensionKeyBookmark' },
+  { command: '_execute_action', label: 'downloads.extensionKeyOpen' },
+  { command: 'copy-login', label: 'downloads.extensionKeyLogin' },
+  { command: 'save-bookmark', label: 'downloads.extensionKeyBookmark' },
 ] as const;
 
 function DownloadTile({
@@ -384,17 +361,7 @@ export function LandingDownloads({
       )}
       {androidOpen && (
         <div dir="ltr" className="mx-auto mt-6 max-w-lg overflow-hidden rounded-2xl border border-[var(--wl-ink)]/15 bg-[var(--wl-card)]/70 text-left"> {/* rtl-ok: code sample stays LTR */}
-          {/* The self-updating routes lead, and each badge sits at the end of its own
-              row rather than under it: the badge art already carries the store's name, so
-              a title line above it would print the same word twice. What the row adds is
-              the one thing the art cannot say - who installs the next version. That is the
-              chip, and it is why the APK carries an amber one: a reader who skips every
-              sentence still learns that two routes keep themselves current and one is a
-              chore. Zapstore takes the Recommended word because it is the only route that
-              verifies before it installs: it holds the file hash and the signing
-              certificate we published and refuses a mismatch, which is the check this
-              whole page asks people to care about. The row wraps below about 384px, so a
-              phone stacks the badge under the text instead of squeezing both. */}
+          {/* Zapstore is recommended because it rejects mismatched file hashes and signing certificates before installation. */}
           {/* Google Play leads because it is the store most Android readers already have.
               It is not the Recommended one: Zapstore keeps that word, and the footnote
               says why the other routes exist. The Play build is signed with Google's key,
@@ -514,19 +481,7 @@ export function LandingDownloads({
           </p>
         </div>
       )}
-      {/* Package managers are a minority path, so they get a closed disclosure rather
-          than room next to the tiles: the macOS and Windows tiles stay one-click
-          downloads for everyone else. Same panel shape as the Linux and Android
-          disclosures above, and only one of the three is ever open.
-
-          Every row carries the update chip the Android rows carry, because "who
-          installs the next version" is the question that separates these three and
-          a row without the chip reads as the one route that has no answer. A
-          channel that RUNS our installer lands the app where the self-updater
-          installs, so the app keeps itself current; a channel that UNPACKS it does
-          not, and gets the amber chip. Scoop is such a channel and is off this panel.
-          Apply that test to any channel added here.
-          Spec: mockups/downloads-pkgmgr.html */}
+      {/* Spec: mockups/downloads-pkgmgr.html */}
       <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
         <button
           type="button"
@@ -596,26 +551,27 @@ export function LandingDownloads({
       <p className="mt-8 text-body text-[var(--wl-sub)]">
         {t('downloads.availability')}
       </p>
-      {/* ── Browser extension, a band of its own under the apps ──
-          Under the routes, not between the tiles and the two pills: those
-          pills install the apps, and between them the extension read as
-          theirs. Its three shortcuts are the feature list, so the band
-          says clipper and password manager without a list of checks.
-          The keys are the manifest's defaults (`commands` in
-          packages/extension/wxt.config.ts), in this device's names. */}
       <div className="-mx-5 sm:-mx-10 mt-10 border-t border-accent/20 bg-[var(--wl-card)]/60 px-5 pt-9 pb-8 sm:px-10">
         <Kicker className="text-[var(--wl-sub)]">{t('shell:apps.title')}</Kicker>
         <h3 className="text-display-2 sm:text-display-3 font-black tracking-tight text-[var(--wl-ink)]">{t('downloads.extensionHeading')}</h3>
-        <dl className="mx-auto mt-7 flex max-w-2xl flex-wrap justify-center gap-x-8 gap-y-5">
-          {EXTENSION_KEYS.map(({ key, label }) => (
-            <div key={key} className="flex flex-col-reverse items-center gap-1.5">
-              <dt className="text-body text-[var(--wl-sub)]">{t(label)}</dt>
-              <dd dir="ltr" className="flex gap-1">
-                {(KEY_OS === 'mac' ? ['⌃', '⇧', key] : ['Alt', 'Shift', key]).map((k) => <Kbd key={k}>{k}</Kbd>)}
-              </dd>
-            </div>
-          ))}
+        <p className="mt-7 text-body text-[var(--wl-sub)]">{t('downloads.extensionFirefoxDefaults')}</p>
+        <dl className="mx-auto mt-3 flex max-w-2xl flex-wrap justify-center gap-x-8 gap-y-5">
+          {EXTENSION_KEYS.map(({ command, label }) => {
+            const shortcut = advertisedShortcut(command, 'firefox').suggested_key;
+            if (!shortcut) return null;
+            const combo = KEY_OS === 'mac' ? shortcut.mac.replace('MacCtrl', '⌃').replace('Shift', '⇧') : shortcut.default;
+            const keys = combo.split('+');
+            return (
+              <div key={command} className="flex flex-col-reverse items-center gap-1.5">
+                <dt className="text-body text-[var(--wl-sub)]">{t(label)}</dt>
+                <dd dir="ltr" className="flex gap-1">
+                  {keys.map((key) => <Kbd key={key}>{key}</Kbd>)}
+                </dd>
+              </div>
+            );
+          })}
         </dl>
+        <p className="mx-auto mt-4 max-w-2xl text-body text-[var(--wl-sub)]">{t('downloads.extensionChromiumShortcuts')}</p>
         <div className="mx-auto mt-8 flex max-w-3xl flex-wrap justify-center gap-4 sm:gap-5">
           {installLinks().map(({ browser, icon, url }) => (
             <DownloadTile

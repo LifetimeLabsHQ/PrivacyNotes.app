@@ -1,22 +1,22 @@
+import type { ImportBlob, ImportedNote, ParsedImport } from './types';
 import type JSZip from 'jszip';
-import { mediaTooLargeWarning, zipEntryMedia, zipEntryText } from './zipEntry';
+import { ImportBudget, ZIP_TEXT_ENTRY_LIMIT, mediaTooLargeWarning, zipEntryMedia, zipEntryText } from './zipEntry';
 import { openZip } from './zipOpen';
 import { normalizeTag } from '../notesRepo';
 import { createFolder, type FolderDef } from '../folders';
 import { IMPORT_FOLDER_LIMIT } from './folderImport';
 import { withBareLinks } from './bareLinks';
 import { noteLinkTarget } from '../noteLinks';
-import { isBlobReferenced, mimeFromExt } from './blobImport';
-import { FileKeys, fileResolver, readKeyedFiles } from './fileRefs';
+import { importedFileMime, isBlobReferenced } from './blobImport';
 import { detailsToFold } from './detailsFold';
-import { parseFrontMatterDate } from './markdown';
 import { escapeMarkdownText, guardMarkdownLineStart } from '../markdownEscape';
-import { HIGHLIGHT_COLORS, TEXT_COLORS } from '../editorColors';
-import type { ImportBlob, ImportedNote, ParsedImport } from './types';
 import i18n from '../i18n';
-import { num, splitFrontMatter, str } from './importHelpers';
-
-const msg = (key: string, options: Record<string, unknown> = {}): string => i18n.t(`importLog:anytype.${key}`, options);
+import { codeTicks, num, sanitizeBlockLatex, str } from './importHelpers';
+import {
+  msg, type Json, isObj, own, strList, enumName, normPath, paletteName, CALLOUT_BY_COLOR,
+  readMarks, type Mark, type Mode, type InlineCtx, safeUrl, renderInline, newCounts,
+} from './anytypeText';
+import { parseAnytypeMarkdown } from './anytypeMarkdown';
 
 /**
  * Anytype importer: Any-Block v1 JSON (primary; entries use `/` or, from
@@ -25,26 +25,8 @@ const msg = (key: string, options: Record<string, unknown> = {}): string => i18n
  * on the device only.
  */
 
-/* ------------------------------------------------------------------ */
-/* Loose readers for a stranger's JSON                                 */
-/* ------------------------------------------------------------------ */
-
-type Json = Record<string, unknown>;
-
-const isObj = (v: unknown): v is Json => typeof v === 'object' && v !== null && !Array.isArray(v);
-const own = (o: unknown, k: string): unknown => (isObj(o) && Object.hasOwn(o, k) ? o[k] : undefined);
-const strList = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : typeof v === 'string' && v ? [v] : []);
-
-/** An enum that arrives as its name, or, from an older writer, as its number. */
-function enumName(v: unknown, names: readonly string[], fallback: string): string {
-  if (typeof v === 'string' && v) return v;
-  if (typeof v === 'number' && Number.isInteger(v) && v >= 0 && v < names.length) return names[v] ?? fallback;
-  return fallback;
-}
-
 // models.proto: Block.Content.Text.Style and Mark.Type, in enum order.
 const TEXT_STYLES = ['Paragraph', 'Header1', 'Header2', 'Header3', 'Header4', 'Quote', 'Code', 'Title', 'Checkbox', 'Marked', 'Numbered', 'Toggle', 'Description', 'Callout', 'ToggleHeader1', 'ToggleHeader2', 'ToggleHeader3'] as const;
-const MARK_TYPES = ['Strikethrough', 'Keyboard', 'Italic', 'Bold', 'Underscored', 'Link', 'TextColor', 'BackgroundColor', 'Mention', 'Emoji', 'Object'] as const;
 const LAYOUT_STYLES = ['Row', 'Column', 'Div', 'Header', 'TableRows', 'TableColumns'] as const;
 const LATEX_PROCESSORS = ['Latex', 'Mermaid', 'Chart', 'Youtube', 'Vimeo', 'Soundcloud', 'GoogleMaps', 'Miro', 'Figma', 'Twitter', 'OpenStreetMap', 'Reddit', 'Facebook', 'Instagram', 'Telegram', 'GithubGist', 'Codepen', 'Bilibili', 'Excalidraw', 'Kroki', 'Graphviz', 'Sketchfab', 'Image', 'Drawio', 'Spotify'] as const;
 const FILE_TYPES = ['None', 'File', 'Image', 'Video', 'Audio', 'PDF'] as const;
@@ -73,263 +55,6 @@ const CUSTOM_KEY = /^[0-9a-f]{24}$/;
 
 /** The top-level folders of one space in the export. */
 const SPACE_DIRS = /^(?:(.*)\/)?(objects|types|relations|relationsOptions|templates|filesObjects|files)\/([^/]+)$/;
-
-/** A path out of a zip or a file field: forward slashes, no `.` or `..`, no leading slash. */
-function normPath(p: string): string {
-  const segs: string[] = [];
-  for (const seg of p.replace(/\\/g, '/').split('/')) {
-    if (!seg || seg === '.') continue;
-    if (seg === '..') segs.pop();
-    else segs.push(seg);
-  }
-  return segs.join('/');
-}
-
-/* ------------------------------------------------------------------ */
-/* Colors                                                              */
-/* ------------------------------------------------------------------ */
-
-/** Anytype's color names (`constant.ts` textColor in anytype-ts) on our palette names. */
-const ANYTYPE_COLOR: Record<string, string> = {
-  grey: 'Gray', gray: 'Gray', yellow: 'Yellow', orange: 'Orange', red: 'Red', pink: 'Pink',
-  purple: 'Purple', blue: 'Blue', ice: 'Blue', teal: 'Teal', lime: 'Green',
-};
-
-function paletteName(color: string): string | null {
-  const key = color.trim().toLowerCase();
-  return Object.hasOwn(ANYTYPE_COLOR, key) ? ANYTYPE_COLOR[key]! : null;
-}
-
-/** The callout type a colored Anytype callout lands on. */
-const CALLOUT_BY_COLOR = new Map([
-  ['Gray', 'note'], ['Yellow', 'idea'], ['Orange', 'warning'], ['Red', 'danger'], ['Pink', 'caution'],
-  ['Purple', 'important'], ['Blue', 'info'], ['Teal', 'tip'], ['Green', 'success'],
-]);
-
-/* ------------------------------------------------------------------ */
-/* Inline text with marks                                              */
-/* ------------------------------------------------------------------ */
-
-interface Mark {
-  from: number;
-  to: number;
-  type: string;
-  param: string;
-}
-
-type Mode = 'md' | 'html' | 'cell';
-
-/** What the inline renderer asks the importer about the objects a mark names. */
-interface InlineCtx {
-  /** A note-link, a file link, or null when the target cannot be linked. */
-  objectLink(id: string, label: string, mode: Mode): string | null;
-  counts: Counts;
-}
-
-/** The HTML form of a delimiter mark, which the editor reads the same (Markdown with html on). */
-const HTML_EQUIV = new Map<string, [string, string]>([
-  ['Bold', ['<strong>', '</strong>']],
-  ['Italic', ['<em>', '</em>']],
-  ['Strikethrough', ['<s>', '</s>']],
-  ['BackgroundColor', ['<mark>', '</mark>']],
-]);
-
-const ATOMIC = new Set(['Keyboard', 'Mention', 'Object', 'Emoji']);
-const TRIMMED = new Set(['Bold', 'Italic', 'Strikethrough']);
-const TYPE_ORDER = ['Link', 'BackgroundColor', 'TextColor', 'Underscored', 'Strikethrough', 'Bold', 'Italic'];
-
-function safeUrl(raw: string, mode: Mode): string | null {
-  const url = raw.trim();
-  if (!url || /[\s<>"]/.test(url.replace(/ /g, ''))) return null;
-  const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(url)?.[1]?.toLowerCase();
-  if (scheme && !['http', 'https', 'mailto', 'tel'].includes(scheme)) return null;
-  let out = url.replace(/ /g, '%20').replace(/\(/g, '%28').replace(/\)/g, '%29');
-  if (mode === 'cell') out = out.replace(/\|/g, '%7C');
-  return out;
-}
-
-const escHtml = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-
-function codeSpan(text: string, mode: Mode): string {
-  if (mode === 'html') return `<code>${escHtml(text)}</code>`;
-  const t = mode === 'cell' ? text.replace(/\|/g, '\\|') : text;
-  const longest = Math.max(0, ...(t.match(/`+/g) ?? []).map((r) => r.length));
-  const fence = '`'.repeat(longest + 1);
-  const pad = t.startsWith('`') || t.endsWith('`') || (t.startsWith(' ') && t.endsWith(' ') && t.trim()) ? ' ' : '';
-  return `${fence}${pad}${t}${pad}${fence}`;
-}
-
-/** The tags one mark opens and closes, or null for a mark that writes nothing here. */
-function markTags(m: Mark, mode: Mode, ctx: InlineCtx): [string, string] | null {
-  const html = mode === 'html';
-  switch (m.type) {
-    case 'Bold':
-      return html ? ['<strong>', '</strong>'] : ['**', '**'];
-    case 'Italic':
-      return html ? ['<em>', '</em>'] : ['*', '*'];
-    case 'Strikethrough':
-      return html ? ['<s>', '</s>'] : ['~~', '~~'];
-    case 'Underscored':
-      return ['<u>', '</u>'];
-    case 'Link': {
-      const url = safeUrl(m.param, mode);
-      if (!url) return null;
-      return html ? [`<a href="${escHtml(url)}">`, '</a>'] : ['[', `](${url})`];
-    }
-    case 'TextColor': {
-      const name = paletteName(m.param);
-      const value = name ? TEXT_COLORS.find((c) => c.name === name)?.value : undefined;
-      if (!value) return null;
-      ctx.counts.colors++;
-      return [`<span style="color: ${value}">`, '</span>'];
-    }
-    case 'BackgroundColor': {
-      const name = paletteName(m.param);
-      const hl = name ? HIGHLIGHT_COLORS.find((c) => c.name === name) : undefined;
-      if (!hl) return null;
-      ctx.counts.colors++;
-      if (hl.value === null) return html ? ['<mark>', '</mark>'] : ['==', '=='];
-      return [`<mark style="background-color: ${hl.value}">`, '</mark>'];
-    }
-    default:
-      return null;
-  }
-}
-
-function readMarks(raw: unknown, length: number): Mark[] {
-  const list = own(raw, 'marks');
-  if (!Array.isArray(list)) return [];
-  const out: Mark[] = [];
-  for (const m of list) {
-    const range = own(m, 'range');
-    const from = Math.max(0, Math.min(length, num(own(range, 'from')) ?? 0));
-    const to = Math.max(0, Math.min(length, num(own(range, 'to')) ?? 0));
-    const type = enumName(own(m, 'type'), MARK_TYPES, '');
-    if (!type || to <= from) continue;
-    out.push({ from, to, type, param: str(own(m, 'param')) });
-  }
-  return out;
-}
-
-/**
- * Text plus its marks as inline Markdown (or HTML, for an aligned block).
- * Ranges are UTF-16 offsets, which is what a JavaScript string indexes.
- */
-function renderInline(text: string, rawMarks: Mark[], mode: Mode, ctx: InlineCtx): string {
-  let marks = rawMarks.map((m) => ({ ...m }));
-  // Emphasis cannot open or close on a space: shrink those ranges past it.
-  for (const m of marks) {
-    if (!TRIMMED.has(m.type)) continue;
-    while (m.from < m.to && /\s/.test(text[m.from]!)) m.from++;
-    while (m.to > m.from && /\s/.test(text[m.to - 1]!)) m.to--;
-  }
-  marks = marks.filter((m) => m.to > m.from);
-  // Touching or overlapping marks of one kind are one mark, or `**a****b**` follows.
-  marks.sort((a, b) => a.type.localeCompare(b.type) || a.param.localeCompare(b.param) || a.from - b.from);
-  const merged: Mark[] = [];
-  for (const m of marks) {
-    const last = merged[merged.length - 1];
-    if (last && !ATOMIC.has(m.type) && last.type === m.type && last.param === m.param && m.from <= last.to) last.to = Math.max(last.to, m.to);
-    else merged.push(m);
-  }
-  // An atomic run (code, a mention, an emoji) is written whole; a later one overlapping it is dropped.
-  const atoms = merged.filter((m) => ATOMIC.has(m.type)).sort((a, b) => a.from - b.from || b.to - a.to);
-  const keptAtoms: Mark[] = [];
-  for (const a of atoms) if (!keptAtoms.some((k) => a.from < k.to && k.from < a.to)) keptAtoms.push(a);
-  const spans = merged.filter((m) => !ATOMIC.has(m.type));
-
-  const inAtom = (p: number) => keptAtoms.some((a) => p > a.from && p < a.to);
-  const cuts = new Set<number>([0, text.length]);
-  for (const m of [...spans, ...keptAtoms]) {
-    cuts.add(m.from);
-    cuts.add(m.to);
-  }
-  const points = [...cuts].filter((p) => !inAtom(p)).sort((a, b) => a - b);
-
-  const canonical = (a: Mark, b: Mark) => a.from - b.from || b.to - a.to || TYPE_ORDER.indexOf(a.type) - TYPE_ORDER.indexOf(b.type);
-  const tags = new Map<Mark, [string, string] | null>();
-  const tagsOf = (m: Mark) => {
-    if (!tags.has(m)) tags.set(m, markTags(m, mode, ctx));
-    return tags.get(m)!;
-  };
-  const plain = (s: string) => {
-    if (mode === 'html') return escHtml(s).replace(/\n/g, '<br>');
-    const e = escapeMarkdownText(s);
-    return mode === 'cell' ? e.replace(/\n/g, '<br>') : e;
-  };
-
-  let out = '';
-  const stack: Mark[] = [];
-  /** The delimiter character the output just closed with, while nothing else followed it. */
-  let closedWith = '';
-  for (let i = 0; i < points.length - 1; i++) {
-    const a = points[i]!;
-    const b = points[i + 1]!;
-    const active = spans.filter((m) => m.from <= a && m.to >= b && tagsOf(m)).sort(canonical);
-    // Close down to the deepest mark that is still open in this run, then open the rest.
-    let keep = 0;
-    while (keep < stack.length && active.includes(stack[keep]!)) keep++;
-    closedWith = '';
-    while (stack.length > keep) {
-      const close = tagsOf(stack.pop()!)![1];
-      out += close;
-      closedWith = close[close.length - 1]!;
-    }
-    for (const m of active) {
-      if (stack.includes(m)) continue;
-      // `**a *b***` then `*c*` would glue into one delimiter run and parse as
-      // neither: an overlap reopens its mark as the HTML tag instead.
-      const open = tagsOf(m)![0];
-      const html = HTML_EQUIV.get(m.type);
-      if (closedWith && open[0] === closedWith && html) tags.set(m, html);
-      out += tagsOf(m)![0];
-      closedWith = '';
-      stack.push(m);
-    }
-    const atom = keptAtoms.find((x) => x.from === a && x.to === b);
-    const segment = text.slice(a, b);
-    if (!atom) out += plain(segment);
-    else if (atom.type === 'Keyboard') out += codeSpan(segment, mode);
-    else if (atom.type === 'Emoji') out += plain(atom.param || segment);
-    else out += ctx.objectLink(atom.param, segment, mode) ?? plain(segment);
-  }
-  while (stack.length) out += tagsOf(stack.pop()!)![1];
-  return out;
-}
-
-/* ------------------------------------------------------------------ */
-/* Counters                                                            */
-/* ------------------------------------------------------------------ */
-
-interface Counts {
-  noteLinks: number;
-  missingLinks: number;
-  missingFiles: number;
-  tooLarge: number;
-  tables: number;
-  codeBlocks: number;
-  math: number;
-  mermaid: number;
-  embeds: number;
-  callouts: number;
-  folds: number;
-  checklists: number;
-  colors: number;
-  aligned: number;
-  droppedAlign: number;
-  droppedColors: number;
-  droppedBlocks: number;
-  icons: number;
-  covers: number;
-  properties: number;
-  tasks: number;
-}
-
-const newCounts = (): Counts => ({
-  noteLinks: 0, missingLinks: 0, missingFiles: 0, tooLarge: 0, tables: 0, codeBlocks: 0, math: 0,
-  mermaid: 0, embeds: 0, callouts: 0, folds: 0, checklists: 0, colors: 0, aligned: 0, droppedAlign: 0,
-  droppedColors: 0, droppedBlocks: 0, icons: 0, covers: 0, properties: 0, tasks: 0,
-});
 
 /* ------------------------------------------------------------------ */
 /* The Any-Block JSON export                                           */
@@ -516,8 +241,9 @@ async function parseAnyBlock(entries: Map<string, JSZip.JSZipObject>, file: File
       const data = await zipEntryMedia(entry);
       if (data) {
         key = `anytype-file:${String(blobs.size + 1).padStart(6, '0')}`;
-        const mime = fo.mime.split(';')[0]!.trim().toLowerCase();
-        blobs.set(key, { data: new Uint8Array(data), mime: /^[a-z]+\/[\w.+-]+$/.test(mime) ? mime : mimeFromExt(fo.name), name: fo.name });
+        const declared = fo.mime.split(';')[0]!.trim().toLowerCase();
+        const mime = importedFileMime(fo.name, declared, data);
+        blobs.set(key, { data: new Uint8Array(data), mime, name: fo.name });
       } else counts.tooLarge++;
     }
     blobKeyOf.set(id, key);
@@ -542,6 +268,7 @@ async function parseAnyBlock(entries: Map<string, JSZip.JSZipObject>, file: File
    */
   const pendingFiles = new Map<string, { id: string; label: string }>();
   const inlineCtx: InlineCtx = {
+    output: new ImportBudget(ZIP_TEXT_ENTRY_LIMIT),
     counts,
     objectLink(id, label, mode) {
       const link = noteLink(id, label, mode);
@@ -619,6 +346,19 @@ async function parseAnyBlock(entries: Map<string, JSZip.JSZipObject>, file: File
     return out;
   };
 
+  const resolveObjectRef = async (id: string): Promise<string | null> => {
+    const link = noteLink(id, '', 'md');
+    if (link) return link;
+    if (fileObjects.has(id)) {
+      const key = await fileKey(id);
+      if (key) return `[${escapeMarkdownText(fileName(id))}](${key})`;
+      counts.missingFiles++;
+      return missingFileMarker(fileName(id));
+    }
+    const name = str(own(byId.get(id)?.details, 'name')).trim();
+    return name ? escapeMarkdownText(name) : null;
+  };
+
   const renderBlocks = async (ids: string[], o: AnyObject, seen: Set<string>, depth: number): Promise<Chunk[]> => {
     const chunks: Chunk[] = [];
     let number = 0;
@@ -647,8 +387,7 @@ async function parseAnyBlock(entries: Map<string, JSZip.JSZipObject>, file: File
           counts.codeBlocks++;
           const rawLang = str(own(own(b, 'fields'), 'lang')).trim();
           const lang = /^[\w#+.-]{1,30}$/.test(rawLang) && !/^(plain|plaintext|text|none)$/i.test(rawLang) ? rawLang : '';
-          const longest = Math.max(2, ...(raw.match(/`{3,}/g) ?? []).map((r) => r.length));
-          const fence = '`'.repeat(longest + 1);
+          const fence = codeTicks(raw);
           chunks.push({ text: `${fence}${lang}\n${raw}\n${fence}` });
           chunks.push(...(await children()));
           continue;
@@ -752,20 +491,18 @@ async function parseAnyBlock(entries: Map<string, JSZip.JSZipObject>, file: File
       if (isObj(latex)) {
         const src = str(own(latex, 'text')).trim();
         if (!src) continue;
-        const proc = enumName(own(latex, 'processor'), LATEX_PROCESSORS, 'Latex');
+        const label = enumName(own(latex, 'processor'), LATEX_PROCESSORS, 'Latex');
+        const proc = label.length > 0 && label.length <= 30 && !/[^\w+-]/.test(label) ? label : 'Latex';
         if (proc === 'Latex') {
           counts.math++;
-          chunks.push({ text: `$$${src}$$` });
-        } else if (proc === 'Mermaid') {
-          counts.mermaid++;
-          chunks.push({ text: `\`\`\`mermaid\n${src}\n\`\`\`` });
+          chunks.push({ text: `$$${sanitizeBlockLatex(src)}$$` });
         } else {
-          counts.embeds++;
-          const url = /^https?:\/\/\S+$/i.test(src) ? safeUrl(src, 'md') : null;
+          const mermaid = proc === 'Mermaid';
+          counts[mermaid ? 'mermaid' : 'embeds']++;
+          const url = !mermaid && /^https?:\/\/\S+$/i.test(src) ? safeUrl(src, 'md') : null;
           if (url) chunks.push({ text: `[${escapeMarkdownText(src)}](${url})` });
           else {
-            const longest = Math.max(2, ...(src.match(/`{3,}/g) ?? []).map((r) => r.length));
-            const fence = '`'.repeat(longest + 1);
+            const fence = codeTicks(src);
             chunks.push({ text: `${fence}${proc.toLowerCase()}\n${src}\n${fence}` });
           }
         }
@@ -782,21 +519,9 @@ async function parseAnyBlock(entries: Map<string, JSZip.JSZipObject>, file: File
       const link = own(b, 'link');
       if (isObj(link)) {
         const target = str(own(link, 'targetBlockId'));
-        const nl = noteLink(target, '', 'md');
-        if (nl) chunks.push({ text: nl });
-        else if (fileObjects.has(target)) {
-          const key = await fileKey(target);
-          if (key) chunks.push({ text: `[${escapeMarkdownText(fileName(target))}](${key})` });
-          else {
-            counts.missingFiles++;
-            chunks.push({ text: missingFileMarker(fileName(target)) });
-          }
-        } else {
-          const other = byId.get(target);
-          const name = other ? str(own(other.details, 'name')).trim() : '';
-          if (name) chunks.push({ text: escapeMarkdownText(name) });
-          else counts.missingLinks++;
-        }
+        const ref = await resolveObjectRef(target);
+        if (ref !== null) chunks.push({ text: ref });
+        else counts.missingLinks++;
         continue;
       }
       const fileBlock = own(b, 'file');
@@ -846,19 +571,8 @@ async function parseAnyBlock(entries: Map<string, JSZip.JSZipObject>, file: File
     if (format === FMT_OBJECT || format === FMT_FILE) {
       const parts: string[] = [];
       for (const id of strList(value)) {
-        const nl = noteLink(id, '', 'md');
-        if (nl) parts.push(nl);
-        else if (fileObjects.has(id)) {
-          const key = await fileKey(id);
-          if (key) parts.push(`[${escapeMarkdownText(fileName(id))}](${key})`);
-          else {
-            counts.missingFiles++;
-            parts.push(missingFileMarker(fileName(id)));
-          }
-        } else {
-          const name = str(own(byId.get(id)?.details, 'name')).trim();
-          if (name) parts.push(escapeMarkdownText(name));
-        }
+        const ref = await resolveObjectRef(id);
+        if (ref !== null) parts.push(ref);
       }
       return parts.join(', ');
     }
@@ -941,6 +655,7 @@ async function parseAnyBlock(entries: Map<string, JSZip.JSZipObject>, file: File
     const description = str(own(d, 'description')).trim();
     if (description) top.push(description.split('\n').map((l) => guardMarkdownLineStart(escapeMarkdownText(l)) || '&nbsp;').join('\\\n'));
 
+    inlineCtx.output = new ImportBudget(ZIP_TEXT_ENTRY_LIMIT);
     const root = o.blocks.get(o.id);
     const chunks = root ? await renderBlocks(strList(own(root, 'childrenIds')), o, new Set([o.id]), 0) : [];
     // An empty paragraph at the very end is the cursor line every page has.
@@ -1053,208 +768,6 @@ function fileObjectOf(d: Json, root: string): FileObject {
   const name = base && ext && !base.toLowerCase().endsWith(`.${ext.toLowerCase()}`) ? `${base}.${ext}` : base || (ext ? `file.${ext}` : 'file');
   const source = normPath(str(own(d, 'source')));
   return { name, mime: str(own(d, 'fileMimeType')), path: source ? normPath(`${root}${source}`) : '' };
-}
-
-/* ------------------------------------------------------------------ */
-/* The Markdown export                                                 */
-/* ------------------------------------------------------------------ */
-
-/** Front matter keys Anytype writes about the object itself, not its content. */
-const MD_SYSTEM_KEYS = new Set(['Object type', 'Backlinks', 'Links', 'Created by', 'Last modified by', 'Last opened date', 'id', 'Creation date', 'Last modified date', 'Tag', 'Done', 'Cover image or color', 'Description', 'Name', 'Emoji', 'Image', 'Source']);
-
-/**
- * Anytype ends every block with three spaces and no blank line, so a run of
- * blocks reads as one paragraph with hard breaks. Each block end becomes a
- * blank line, except inside one list or table. A child it indents by four
- * spaces under a non-list block would read as code, so it is outdented.
- */
-function anytypeBlocks(body: string): string {
-  const out: string[] = [];
-  let fence: string | null = null;
-  let underList = false;
-  const isList = (l: string) => /^\s*(?:[-*+]|\d+[.)])(?:\s|$)/.test(l);
-  const isTable = (l: string) => /^\s*\|/.test(l);
-  for (const rawLine of body.split('\n')) {
-    let line = rawLine;
-    // Code and a $$ block are copied as they stand; Anytype writes a Mermaid diagram as $$ too.
-    const f = /^\s*(`{3,}|~{3,}|\$\$)\s*$/.exec(line)?.[1] ?? /^\s*(`{3,}|~{3,})/.exec(line)?.[1];
-    if (fence) {
-      out.push(line);
-      if (f && f[0] === fence[0] && f.length >= fence.length) {
-        fence = null;
-        out.push('');
-      }
-      continue;
-    }
-    if (f) {
-      fence = f;
-      if (out.length && out[out.length - 1] !== '') out.push('');
-      out.push(line.trim());
-      continue;
-    }
-    if (/^\S/.test(line)) underList = isList(line);
-    else if (line.trim() && !underList && !isList(line)) line = line.trimStart();
-    const blockEnd = / {3}$/.test(line) || /^\s*---\s*$/.test(line) || /^\s*<\/details>\s*$/.test(line);
-    line = line.replace(/\s+$/, '');
-    if (/^\s*---$/.test(line)) {
-      line = '---';
-      if (out.length && out[out.length - 1] !== '') out.push('');
-    }
-    if (isTable(line)) line = line.replace(/\s*<br>\s*\|/g, ' |');
-    out.push(line);
-    if (blockEnd) out.push('');
-  }
-  // Keep list items and table rows together: drop a blank line between two of them.
-  const joined: string[] = [];
-  for (let i = 0; i < out.length; i++) {
-    const l = out[i]!;
-    if (l === '' && i > 0 && i < out.length - 1) {
-      const prev = out[i - 1]!;
-      const next = out[i + 1]!;
-      if ((isList(prev) || /^\s+\S/.test(prev)) && (isList(next) || (/^\s+\S/.test(next) && !isTable(next)))) continue;
-      if (isTable(prev) && isTable(next)) continue;
-    }
-    if (l === '' && joined[joined.length - 1] === '') continue;
-    joined.push(l);
-  }
-  return joined.join('\n').trim();
-}
-
-async function parseAnytypeMarkdown(entries: Map<string, JSZip.JSZipObject>, file: File, onProgress?: (msg: string) => void): Promise<ParsedImport> {
-  const nowMs = Date.now();
-  const fileTime = file.lastModified && file.lastModified <= nowMs ? new Date(file.lastModified).toISOString() : new Date(nowMs).toISOString();
-  const mdPaths = [...entries.keys()].filter((p) => /\.md$/i.test(p) && !p.startsWith('schemas/')).sort();
-  if (mdPaths.length === 0) throw new Error(msg('noPages'));
-
-  onProgress?.(msg('readingObjects'));
-  const parsedFiles: { path: string; fm: ReturnType<typeof splitFrontMatter>; title: string; body: string }[] = [];
-  for (const path of mdPaths) {
-    const fm = splitFrontMatter(await zipEntryText(entries.get(path)!));
-    let body = fm.body;
-    let title = '';
-    const head = /^#[ \t]*([^\n]*)\n?/.exec(body);
-    if (head) {
-      title = head[1]!.trim();
-      body = body.slice(head[0].length);
-    }
-    if (!title) title = body.split('\n').map((l) => l.trim()).find(Boolean)?.replace(/^#+\s*/, '').slice(0, 200) ?? '';
-    parsedFiles.push({ path, fm, title, body });
-  }
-  const titleOf = new Map(parsedFiles.map((p) => [p.path, p.title]));
-
-  onProgress?.(i18n.t('importLog:shared.buildingNotes'));
-  const counts = newCounts();
-  const notes: ImportedNote[] = [];
-  // A file a page links to gets a fixed-width key (fileRefs.ts).
-  const files = new Map([...entries].filter(([path]) => !/\.md$/i.test(path) && !path.startsWith('schemas/')));
-  const resolve = fileResolver(files.keys());
-  const keys = new FileKeys('atfile');
-  let tagged = 0;
-
-  for (const p of parsedFiles) {
-    const dir = p.path.includes('/') ? p.path.slice(0, p.path.lastIndexOf('/') + 1) : '';
-    let body = anytypeBlocks(p.body);
-    // Link targets: backslashes from a Windows export, then .md links to note-links.
-    body = body.replace(/(!?)\[([^\]\n]{0,500})\]\(([^)\s]{1,1000})\)/g, (whole, bang: string, label: string, rawTarget: string) => {
-      if (/^[a-z][a-z0-9+.-]*:/i.test(rawTarget)) return !bang && !label.trim() ? `[${rawTarget}](${rawTarget})` : whole;
-      let target = rawTarget;
-      try {
-        target = decodeURI(rawTarget);
-      } catch {
-        /* a literal % in a name */
-      }
-      const path = normPath(`${dir}${target}`);
-      if (/\.md$/i.test(path) && !bang) {
-        const title = titleOf.get(path);
-        if (title === undefined) {
-          counts.missingLinks++;
-          return label;
-        }
-        const t = noteLinkTarget(title);
-        const clean = label.replace(/[[\]|]/g, ' ').replace(/\s+/g, ' ').trim();
-        counts.noteLinks++;
-        return !clean || clean === t ? `[[${t}]]` : `[[${t}|${clean}]]`;
-      }
-      const found = /\.md$/i.test(path) ? null : resolve(target.replace(/\\/g, '/'), dir.replace(/\/$/, ''));
-      if (found) return `${bang}[${label}](${keys.keyOf(found)})`;
-      if (path.startsWith('files/') || /\\/.test(rawTarget)) {
-        counts.missingFiles++;
-        return `\`[file: ${(path.split('/').pop() ?? path).replace(/`/g, "'")} - not in the Anytype export]\``;
-      }
-      return whole;
-    });
-    body = detailsToFold(body);
-
-    const v = p.fm.values;
-    const first = (k: string) => v.get(k)?.[0] ?? '';
-    const top: string[] = [];
-    const types = v.get('Object type') ?? [];
-    const done = first('Done');
-    const isTask = types.includes('Task') || done !== '';
-    if (isTask) {
-      counts.tasks++;
-      top.push(`- [${done === 'true' ? 'x' : ' '}] ${escapeMarkdownText(p.title)}`.trimEnd());
-    }
-    const props: string[] = [];
-    for (const [k, vals] of v) {
-      if (MD_SYSTEM_KEYS.has(k)) continue;
-      const value = vals.map((x) => escapeMarkdownText(x.replace(/\s+/g, ' ').trim())).filter(Boolean).join(', ');
-      if (value) props.push(`- ${escapeMarkdownText(k)}: ${value}`);
-    }
-    if (props.length) {
-      counts.properties++;
-      top.push(props.join('\n'));
-    }
-    const description = first('Description').trim();
-    if (description) top.push(guardMarkdownLineStart(escapeMarkdownText(description)));
-    if (first('Cover image or color')) counts.covers++;
-    if (first('Emoji') || first('Image')) counts.icons++;
-    const source = safeUrl(first('Source').replace(/^<(.*)>$/, '$1'), 'md');
-    if (source) top.unshift(`[${escapeMarkdownText(p.title || first('Source'))}](${source})`);
-    body = [...top, body].filter(Boolean).join('\n\n');
-
-    const seen = new Set<string>();
-    const tags = (v.get('Tag') ?? []).map((x) => normalizeTag(x)).filter((x) => x && !seen.has(x.toLowerCase()) && seen.add(x.toLowerCase()));
-    if (tags.length) tagged++;
-    const createdAt = parseFrontMatterDate(first('Creation date')) ?? fileTime;
-    notes.push({
-      title: p.title,
-      body,
-      tags,
-      createdAt,
-      updatedAt: parseFrontMatterDate(first('Last modified date')) ?? createdAt,
-      ...(isTask ? { type: 'task' as const } : {}),
-    });
-  }
-
-  // Only the files a note links to.
-  const { blobs, tooLarge } = await readKeyedFiles(keys, files, notes);
-  counts.tooLarge += tooLarge;
-
-  const transforms: string[] = [];
-  const warnings: string[] = [msg('markdownExport')];
-  if (counts.noteLinks) transforms.push(i18n.t('importLog:shared.noteLinks', { count: counts.noteLinks }));
-  if (blobs.size) transforms.push(i18n.t('importLog:shared.attachments', { count: blobs.size }));
-  if (counts.tasks) transforms.push(msg('tasks', { count: counts.tasks }));
-  if (counts.properties) transforms.push(msg('properties', { count: counts.properties }));
-  if (tagged) transforms.push(i18n.t('importLog:shared.tags', { count: tagged }));
-  if (counts.tooLarge) warnings.push(mediaTooLargeWarning(counts.tooLarge));
-  if (counts.missingFiles) warnings.push(msg('missingFiles', { count: counts.missingFiles }));
-  if (counts.missingLinks) warnings.push(msg('missingLinks', { count: counts.missingLinks }));
-  if (counts.covers) warnings.push(msg('covers', { count: counts.covers }));
-  if (counts.icons) warnings.push(msg('icons', { count: counts.icons }));
-
-  const parsed: ParsedImport = {
-    notes,
-    warnings,
-    transforms,
-    source: 'anytype',
-  };
-  if (blobs.size) {
-    parsed.blobs = blobs;
-    parsed.blobBytes = [...blobs.values()].reduce((sum, b) => sum + b.data.length, 0);
-  }
-  return parsed;
 }
 
 /* ------------------------------------------------------------------ */

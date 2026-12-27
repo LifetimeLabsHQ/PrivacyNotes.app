@@ -243,7 +243,7 @@ const ROLE_METADATA = 2;
 
 /** Limits on a stranger's graph: no real notebook nests this deep or visits this many nodes. */
 const DEPTH_LIMIT = 64;
-const BLOCK_LIMIT = 200_000;
+const MODEL_LIMITS = { visits: 200_000, textBytes: 64 * 1024 * 1024, paragraphRuns: 65_536 };
 
 // ---------------------------------------------------------------------------
 // Property helpers
@@ -281,9 +281,10 @@ const UTF16 = new TextDecoder('utf-16le');
 const ANSI = new TextDecoder('windows-1252');
 
 /** WzInAtom ([MS-ONE] 2.2.9): UTF-16LE, null-terminated. */
-function wz(set: PropSet | null, id: number): string | null {
+function wz(budget: Budget, set: PropSet | null, id: number): string | null {
   const b = bytes(set, id);
   if (!b) return null;
+  chargeText(budget, b);
   return UTF16.decode(b.length % 2 ? b.subarray(0, b.length - 1) : b).replace(/\0+$/, '');
 }
 
@@ -347,8 +348,12 @@ function fileTime(set: PropSet | null, id: number): number | null {
 // Pages
 // ---------------------------------------------------------------------------
 
-interface Budget {
-  nodes: number;
+type Budget = typeof MODEL_LIMITS;
+
+function chargeText(budget: Budget, data: Uint8Array): Uint8Array {
+  budget.textBytes -= data.byteLength;
+  if (budget.textBytes < 0) throw new OneNoteError('store-too-large', 'too much text');
+  return data;
 }
 
 interface Ctx {
@@ -365,8 +370,9 @@ function obj(ctx: Ctx, key: string): OneObject | undefined {
   return ctx.space.objects.get(key);
 }
 
-function step(budget: Budget): void {
-  if (++budget.nodes > BLOCK_LIMIT) throw new OneNoteError('store-corrupt', 'too many blocks');
+function step(budget: Budget, count = 1): void {
+  budget.visits -= count;
+  if (budget.visits < 0) throw new OneNoteError('store-too-large', 'too many blocks');
 }
 
 function claim(ctx: Ctx, key: string): (OneObject & { props: PropSet }) | undefined {
@@ -379,18 +385,26 @@ function claim(ctx: Ctx, key: string): (OneObject & { props: PropSet }) | undefi
 }
 
 function readRuns(ctx: Ctx, node: PropSet): OneNoteRun[] {
-  let text = wz(node, P.RichEditTextUnicode);
+  let text = wz(ctx.budget, node, P.RichEditTextUnicode);
   if (text === null) {
     const ascii = bytes(node, P.TextExtendedAscii);
-    text = ascii ? ANSI.decode(ascii).replace(/\0+$/, '') : '';
+    text = ascii ? ANSI.decode(chargeText(ctx.budget, ascii)).replace(/\0+$/, '') : '';
   }
   const paraStyle = oids(node, P.ParagraphStyle)[0];
   const base = paraStyle ? (obj(ctx, paraStyle)?.props ?? null) : null;
-  const ends = uint32s(bytes(node, P.TextRunIndex));
+  const indexes = bytes(node, P.TextRunIndex);
+  const count = 1 + Math.floor((indexes?.length ?? 0) / 4);
+  const formatting = prop(node, P.TextRunFormatting);
+  const refs = formatting?.kind === 'oids' ? formatting.v.length : formatting?.kind === 'oid' ? 1 : 0;
+  if (Math.max(count, refs) > ctx.budget.paragraphRuns) {
+    throw new OneNoteError('store-too-large', 'too many text runs or formats');
+  }
+  // oids converts every reference, including surplus formats with no matching run.
+  step(ctx.budget, count + refs);
+  const ends = uint32s(indexes);
   const formats = oids(node, P.TextRunFormatting);
   const raw: { text: string; set: PropSet | null }[] = [];
   let start = 0;
-  const count = Math.max(1, ends.length + 1);
   for (let i = 0; i < count; i++) {
     const end = i < ends.length ? Math.min(Math.max(ends[i]!, start), text.length) : text.length;
     const fmtKey = formats[i];
@@ -428,7 +442,7 @@ function readRuns(ctx: Ctx, node: PropSet): OneNoteRun[] {
       highlight: colorRef(r.set, P.Highlight) ?? colorRef(base, P.Highlight),
       link,
       math: flag(r.set, P.MathFormatting),
-      font: wz(r.set, P.Font) ?? wz(base, P.Font),
+      font: wz(ctx.budget, r.set, P.Font) ?? wz(ctx.budget, base, P.Font),
       fontSize: size ? size / 2 : null,
     });
   }
@@ -440,6 +454,7 @@ function readTags(ctx: Ctx, node: PropSet | null): OneNoteTag[] {
   if (v?.kind !== 'sets') return [];
   const tags: { tag: OneNoteTag; order: number }[] = [];
   for (const state of v.v) {
+    step(ctx.budget);
     const defKey = oids(state, P.NoteTagDefinitionOid)[0];
     const def = defKey ? (obj(ctx, defKey)?.props ?? null) : null;
     const shape = uint(state, P.NoteTagShape) ?? uint(def, P.NoteTagShape) ?? 0;
@@ -449,7 +464,7 @@ function readTags(ctx: Ctx, node: PropSet | null): OneNoteTag[] {
     const orderKey = defKey ?? `shape:${shape}`;
     if (!ctx.tagOrder.has(orderKey)) ctx.tagOrder.set(orderKey, ctx.tagOrder.size);
     tags.push({
-      tag: { shape, checkable, done: checkable && (status & 1) === 1, label: wz(def, P.NoteTagLabel) },
+      tag: { shape, checkable, done: checkable && (status & 1) === 1, label: wz(ctx.budget, def, P.NoteTagLabel) },
       order: ctx.tagOrder.get(orderKey)!,
     });
   }
@@ -460,7 +475,7 @@ function readList(ctx: Ctx, oe: PropSet): OneNoteList | null {
   const key = oids(oe, P.ListNodes)[0];
   const list = key ? (obj(ctx, key)?.props ?? null) : null;
   if (!list) return null;
-  const raw = wz(list, P.NumberListFormat) ?? '';
+  const raw = wz(ctx.budget, list, P.NumberListFormat) ?? '';
   const format = raw.slice(1);
   const restart = uint(list, P.ListRestart);
   return { ordered: format.includes('\uFFFD'), format, restart };
@@ -506,7 +521,7 @@ function readContentNode(ctx: Ctx, o: OneObject & { props: PropSet }, indent: nu
   switch (o.jcid) {
     case J.RichTextOENode: {
       const styleKey = oids(node, P.ParagraphStyle)[0];
-      const style = styleKey ? wz(obj(ctx, styleKey)?.props ?? null, P.ParagraphStyleId) : null;
+      const style = styleKey ? wz(ctx.budget, obj(ctx, styleKey)?.props ?? null, P.ParagraphStyleId) : null;
       const styleProps = styleKey ? (obj(ctx, styleKey)?.props ?? null) : null;
       out.push({
         type: 'paragraph',
@@ -539,16 +554,16 @@ function readContentNode(ctx: Ctx, o: OneObject & { props: PropSet }, indent: nu
       return;
     }
     case J.ImageNode: {
-      const name = wz(node, P.ImageFilename);
+      const name = wz(ctx.budget, node, P.ImageFilename);
       out.push({
         type: 'image',
         fileId: fileFor(ctx, oids(node, P.PictureContainer)[0], name),
-        alt: wz(node, P.ImageAltText),
+        alt: wz(ctx.budget, node, P.ImageAltText),
         name,
         width: points(float(node, P.LayoutMaxWidth)),
         height: points(float(node, P.LayoutMaxHeight)),
         sizeSetByUser: bool(node, P.IsLayoutSizeSetByUser),
-        link: wz(node, P.WzHyperlinkUrl),
+        link: wz(ctx.budget, node, P.WzHyperlinkUrl),
         indent,
         tags,
         list,
@@ -556,7 +571,7 @@ function readContentNode(ctx: Ctx, o: OneObject & { props: PropSet }, indent: nu
       return;
     }
     case J.EmbeddedFileNode: {
-      const name = wz(node, P.EmbeddedFileName) ?? wz(node, P.RichEditTextUnicode) ?? '';
+      const name = wz(ctx.budget, node, P.EmbeddedFileName) ?? wz(ctx.budget, node, P.RichEditTextUnicode) ?? '';
       out.push({ type: 'file', fileId: fileFor(ctx, oids(node, P.EmbeddedFileContainer)[0], name), name, indent, tags, list });
       return;
     }
@@ -599,7 +614,7 @@ function plainText(blocks: OneNoteBlock[]): string {
 
 /** Page-level nodes sorted top to bottom, then left to right, as they sit on the page. */
 function byPosition(ctx: Ctx, keys: string[]): string[] {
-  if (keys.length > BLOCK_LIMIT) throw new OneNoteError('store-corrupt', 'too many blocks');
+  if (keys.length > ctx.budget.visits) throw new OneNoteError('store-too-large', 'too many blocks');
   const pos = keys.map((key, i) => {
     const p = obj(ctx, key)?.props ?? null;
     return { key, i, y: float(p, P.OffsetFromParentVert) ?? 0, x: float(p, P.OffsetFromParentHoriz) ?? 0 };
@@ -639,7 +654,7 @@ function readPage(store: RevisionStore, space: ObjectSpace, book: OneNoteNoteboo
     }
   }
   const untitled = !title;
-  if (!title) title = wz(meta, P.CachedTitleString) ?? wz(page.props, P.CachedTitleStringFromPage) ?? '';
+  if (!title) title = wz(ctx.budget, meta, P.CachedTitleString) ?? wz(ctx.budget, page.props, P.CachedTitleStringFromPage) ?? '';
 
   const blocks: OneNoteBlock[] = [];
   for (const key of byPosition(ctx, oids(page.props, P.ElementChildNodes))) {
@@ -685,6 +700,7 @@ function addSectionFile(book: OneNoteNotebook, budget: Budget, data: Uint8Array,
     store = readRevisionStore(data);
   } catch (err) {
     if (err instanceof OneNoteError) {
+      if (err.code === 'store-too-large') throw err;
       book.skipped.push({ name, folders, reason: err.code });
       return;
     }
@@ -702,7 +718,7 @@ function addSection(book: OneNoteNotebook, budget: Budget, store: RevisionStore,
   const sectionKey = root.roots.get(ROLE_CONTENT);
   const sectionNode = sectionKey ? root.objects.get(sectionKey) : undefined;
   const metaKey = root.roots.get(ROLE_METADATA);
-  const displayName = wz(metaKey ? (root.objects.get(metaKey)?.props ?? null) : null, P.SectionDisplayName);
+  const displayName = wz(budget, metaKey ? (root.objects.get(metaKey)?.props ?? null) : null, P.SectionDisplayName);
   const section: OneNoteSection = { id: bracedGuid(store.guidFile), name: displayName || name, folders, recycled, pages: [] };
   if (sectionNode?.jcid === J.SectionNode) {
     const seenSeries = new Set<string>();
@@ -763,7 +779,7 @@ function readTocOrder(data: Uint8Array, budget: Budget): Map<string, number> {
   for (const key of oids(root.props, TOC_ENTRIES)) {
     step(budget);
     const entry = space.objects.get(key)?.props ?? null;
-    const name = wz(entry, TOC_CHILD_NAME);
+    const name = wz(budget, entry, TOC_CHILD_NAME);
     const position = uint(entry, TOC_ORDER);
     if (name && position !== null) order.set(name.toLowerCase(), position);
   }
@@ -771,9 +787,9 @@ function readTocOrder(data: Uint8Array, budget: Budget): Map<string, number> {
 }
 
 /** Reads every section of a `.onepkg` (a cabinet) or of the files already taken out of one. */
-export function readOneNoteFiles(files: CabFile[]): OneNoteNotebook {
+export function readOneNoteFiles(files: CabFile[], limits: Partial<Budget> = {}): OneNoteNotebook {
   const book = emptyBook();
-  const budget: Budget = { nodes: 0 };
+  const budget = { ...MODEL_LIMITS, ...limits };
   const tocs = new Map<string, Map<string, number>>();
   const sections: { data: Uint8Array; parts: string[]; base: string; index: number }[] = [];
   files.forEach((f, index) => {
@@ -806,7 +822,7 @@ export function readOneNoteFiles(files: CabFile[]): OneNoteNotebook {
 export function readOneNote(bytes: Uint8Array, fileName: string): OneNoteNotebook {
   if (isCabinet(bytes)) return readOneNoteFiles(readCab(bytes));
   const book = emptyBook();
-  const budget: Budget = { nodes: 0 };
+  const budget = { ...MODEL_LIMITS };
   const name = (safeParts(fileName).pop() ?? '').replace(/\.one$/i, '');
   const store = readRevisionStore(bytes);
   if (store.fileType !== 'one') throw new OneNoteError('store-not-revision-store', 'table of contents only');

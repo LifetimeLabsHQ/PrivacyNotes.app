@@ -1,9 +1,10 @@
+import { NinjaIcon } from './NinjaIcon';
 import { useTranslation } from 'react-i18next';
 import { ArrowLineDown, BellRinging, BellSimple, CalendarCheck, CalendarDots, Cake, Check, Clock, Devices, Hash, Eye, Globe, Lock, Sun } from './icons';
 import { FeedSubscribeForm, SubscribedFeeds, type FeedsControl } from './calendarFeedUI';
 import { ROW_TITLE, RowTitle, SectionEyebrow, SETTINGS_EYEBROW, SETTINGS_HELP, SETTINGS_ROW, SETTINGS_TRACK, settingsChipClass, settingsSegClass, ResetDefaultsButton } from './settingsUI';
 import { Switch } from './Switch';
-import { Callout, ProMark, Select } from './ui';
+import { Button, Callout, ProMark, Select } from './ui';
 import { formatDay, toLocalIso, weekdayDate, weekdayLabel, WEEK_STARTS, WEEK_START_DAY, type WeekStart } from './intlFormat';
 import { intlLocale } from './languages';
 import { firstWeekday } from './MonthGrid';
@@ -36,7 +37,8 @@ export function TimeInput({ value, onCommit, label }: { value: string; onCommit:
   return <TimeField value={value} label={label} onCommit={(t) => t && onCommit(t)} className={FIELD} />;
 }
 
-export function CalendarSettings({ value, onChange, weekStart, onWeekStartChange, alertsUnlocked, showPro, onUpgrade, feeds, appLockEnabled = false }: {
+export function CalendarSettings({ onOpenQuickEvents, value, onChange, weekStart, onWeekStartChange, alertsUnlocked, showPro, onUpgrade, feeds, appLockEnabled = false, trackersVisible = true }: {
+  onOpenQuickEvents: () => void;
   value: Settings;
   onChange: (next: Settings) => void;
   /** A top-level synced key, not part of `value`: an older client copies it through. */
@@ -49,6 +51,8 @@ export function CalendarSettings({ value, onChange, weekStart, onWeekStartChange
   feeds: FeedsControl;
   /** Whether app lock is on on this device, to surface the lock-screen reminder note. */
   appLockEnabled?: boolean;
+  /** Whether trackers are visible in the current private space view. */
+  trackersVisible?: boolean;
 }) {
   const { t } = useTranslation('settings');
   const { t: ts } = useTranslation('shell');
@@ -74,9 +78,10 @@ export function CalendarSettings({ value, onChange, weekStart, onWeekStartChange
   ) => (
     <div className={SETTINGS_ROW}>
       <RowTitle icon={icon}>{title}</RowTitle>
-      <div className="flex items-center gap-2 text-body">
+      <div className="flex flex-wrap items-center gap-2 text-body">
         <Select
           size="sm"
+          className="max-lg:grow"
           value={current === null ? NONE : String(current.days)}
           onChange={(e) => guard(() => write(e.target.value === NONE ? null : { days: Number(e.target.value), at: current?.at ?? '09:00' }))()}
           aria-label={title}
@@ -86,16 +91,19 @@ export function CalendarSettings({ value, onChange, weekStart, onWeekStartChange
             <option key={days} value={days}>{days === 0 ? ts('alerts.onDay') : ts('alerts.daysBefore', { count: days })}</option>
           ))}
         </Select>
-        {current && <>
+        {current && <span className="inline-flex items-center gap-2">
           <span className="text-pn-muted">{ts('alerts.at')}</span>
           <TimeInput value={current.at} label={title} onCommit={(at) => guard(() => write({ ...current, at }))()} />
-        </>}
+        </span>}
       </div>
     </div>
   );
 
   return (
     <div className="flex-1 min-h-0 overflow-y-auto text-pn">
+      <div className="px-6 pt-4">
+        <Button icon={<NinjaIcon />} onClick={onOpenQuickEvents}>{t('settings:ninjaGuide.eventsTab')}</Button>
+      </div>
       <SectionEyebrow icon={Globe} className="px-6 pt-4">{t('importExport:webcal.subscribed')}</SectionEyebrow>
       <div data-setting="calendar.feeds" className="px-6 pt-1 space-y-3">
         <p className={SETTINGS_HELP}>{t('importExport:webcal.subscribeDesc')}</p>
@@ -109,7 +117,7 @@ export function CalendarSettings({ value, onChange, weekStart, onWeekStartChange
             <RowTitle icon={CalendarCheck}>{t('calendar.weekStart')}</RowTitle>
             <p className={`${SETTINGS_HELP} mt-0.5`}>{t('calendar.weekStartHelp', { day: firstDay })}</p>
           </div>
-          <div className={SETTINGS_TRACK}>
+          <div className={`${SETTINGS_TRACK} max-sm:grid max-sm:grid-cols-2`}>
             {starts.map(({ value: v, label }) => (
               <button key={v} type="button" onClick={() => onWeekStartChange(v)} aria-pressed={weekStart === v} className={settingsSegClass(weekStart === v)}>
                 {label}
@@ -167,7 +175,7 @@ export function CalendarSettings({ value, onChange, weekStart, onWeekStartChange
             <div className="mt-3 flex flex-col gap-1.5">
               <span className={SETTINGS_EYEBROW}>{t('calendar.reminderTitlesFor')}</span>
               <div className="flex flex-wrap gap-1.5" role="group" aria-label={t('calendar.reminderTitlesFor')}>
-                {REMINDER_TITLE_CHIPS.map(({ key, label }) => {
+                {REMINDER_TITLE_CHIPS.filter(({ key }) => trackersVisible || key !== 'medications').map(({ key, label }) => {
                   const on = value.reminderTitleKinds[key];
                   return (
                     <button

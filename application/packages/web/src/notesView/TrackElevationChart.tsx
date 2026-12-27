@@ -24,16 +24,6 @@ import { useMeasurementUnits } from '../intlFormat';
 
 type TelemetryTab = 'elevation' | 'speed' | 'hr' | 'power' | 'splits';
 
-interface PointSample {
-  lat: number;
-  lng: number;
-  cumDistM: number;
-  ele?: number;
-  spd?: number;
-  hr?: number;
-  pwr?: number;
-}
-
 interface StatTile {
   key: string;
   label: string;
@@ -88,8 +78,7 @@ export default function TrackElevationChart({
   const [selectedSplitIdx, setSelectedSplitIdx] = useState<number | null>(null);
 
   // Build aligned cumulative-distance samples across every available channel.
-  const { samples, totalDist, eleSamples, spdSamples, hrSamples, pwrSamples } = useMemo(() => {
-    const all: PointSample[] = [];
+  const { chartDist, totalDist, eleSamples, spdSamples, hrSamples, pwrSamples } = useMemo(() => {
     const ele: Array<{ lat: number; lng: number; cumDistM: number; val: number }> = [];
     const spd: Array<{ lat: number; lng: number; cumDistM: number; val: number }> = [];
     const hr: Array<{ lat: number; lng: number; cumDistM: number; val: number }> = [];
@@ -99,13 +88,14 @@ export default function TrackElevationChart({
     const hasPtHr = Boolean(track.ptHr && track.ptHr.length === track.points.length);
     const hasPtPwr = Boolean(track.ptPwr && track.ptPwr.length === track.points.length);
 
+    const breaks = new Set(track.breaks);
     let cum = 0;
     let prevLat: number | null = null;
     let prevLng: number | null = null;
 
     for (let i = 0; i < track.points.length; i++) {
       const pt = track.points[i]!;
-      if (prevLat !== null && prevLng !== null) {
+      if (prevLat !== null && prevLng !== null && !breaks.has(i)) {
         cum += haversineMeters(prevLat, prevLng, pt[0], pt[1]);
       }
       prevLat = pt[0];
@@ -114,7 +104,6 @@ export default function TrackElevationChart({
       const s = hasPtSpd ? track.ptSpd![i] : undefined;
       const h = hasPtHr && track.ptHr![i]! > 0 ? track.ptHr![i] : undefined;
       const p = hasPtPwr && track.ptPwr![i]! > 0 ? track.ptPwr![i] : undefined;
-      all.push({ lat: pt[0], lng: pt[1], cumDistM: cum, ...(e !== undefined ? { ele: e } : {}), ...(s !== undefined ? { spd: s } : {}), ...(h !== undefined ? { hr: h } : {}), ...(p !== undefined ? { pwr: p } : {}) });
       if (e !== undefined) ele.push({ lat: pt[0], lng: pt[1], cumDistM: cum, val: e });
       if (s !== undefined) spd.push({ lat: pt[0], lng: pt[1], cumDistM: cum, val: s });
       if (h !== undefined) hr.push({ lat: pt[0], lng: pt[1], cumDistM: cum, val: h });
@@ -122,7 +111,7 @@ export default function TrackElevationChart({
     }
 
     return {
-      samples: all,
+      chartDist: cum,
       totalDist: track.distanceM ?? cum,
       eleSamples: ele,
       spdSamples: spd,
@@ -302,16 +291,16 @@ export default function TrackElevationChart({
       if (s.val < minV) minV = s.val;
       if (s.val > maxV) maxV = s.val;
     }
-    const maxDist = samples[samples.length - 1]?.cumDistM ?? activeSeries[activeSeries.length - 1]!.cumDistM;
+    const maxDist = Math.max(1, chartDist);
     // Pad speed / power floor to 0 so dips look proportional; tighten elevation & HR to data range.
     const floorV = activeTab === 'speed' || activeTab === 'power' ? Math.min(0, minV) : minV;
     return {
       minV,
       maxV,
-      maxDist: Math.max(1, maxDist),
-      ...buildSeriesPath(activeSeries, Math.max(1, maxDist), floorV, maxV),
+      maxDist,
+      ...buildSeriesPath(activeSeries, maxDist, floorV, maxV),
     };
-  }, [activeSeries, samples, activeTab]);
+  }, [activeSeries, chartDist, activeTab]);
 
   if (statTiles.length === 0 && tabs.length === 0) return null;
 

@@ -11,7 +11,7 @@ Your 12- or 24-word recovery phrase is your identity and your key. With a phrase
 
 [**Website**](https://privacynotes.app/) &nbsp;·&nbsp; [**Try it, no account**](https://try.privacynotes.app) &nbsp;·&nbsp; [**Verify it yourself**](VERIFY.md) &nbsp;·&nbsp; [**Security**](SECURITY.md) &nbsp;·&nbsp; [**Threat model**](THREAT_MODEL.md)
 
-Signed apps for [**macOS**](https://privacynotes.app/#downloads), [**Windows**](https://privacynotes.app/#downloads), [**Linux**](https://privacynotes.app/#downloads), [**Android**](https://privacynotes.app/#downloads) and [**iOS**](https://apps.apple.com/app/id6785958812), or run it in the browser.
+Signed apps for [**macOS**](https://privacynotes.app/downloads), [**Windows**](https://privacynotes.app/downloads), [**Linux**](https://privacynotes.app/downloads), [**Android**](https://privacynotes.app/downloads) and [**iOS**](https://apps.apple.com/app/id6785958812), or run it in the browser.
 
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL--3.0-1E40AF.svg)](LICENSE)
 [![Encryption](https://img.shields.io/badge/Encryption-XChaCha20--Poly1305-10B981.svg)](crypto/crypto.ts)
@@ -71,7 +71,7 @@ Three claims we make, and where to check each one without taking our word for it
 
 | The claim | Check it here |
 | :--- | :--- |
-| Under self-custody, your phrase reaches our server only encrypted under keys it never holds: inside your encrypted settings once you turn on the app lock (until you remove the PIN or passcode), and under a sign-in passkey if you add one | [VERIFY.md](VERIFY.md) tiers 1 and 2, and [`crypto/crypto.ts`](crypto/crypto.ts) |
+| With self-custody, synced App Lock settings and sign-in passkeys can each store an encrypted copy of your phrase on our server. The server has no key to open either copy. | [VERIFY.md](VERIFY.md) tiers 1 and 2, and [`crypto/crypto.ts`](crypto/crypto.ts) |
 | Your notes are encrypted on your device, at rest and on the way to us | [`crypto/crypto.ts`](crypto/crypto.ts), the XChaCha20-Poly1305 path |
 | The server stores your notes only as ciphertext | [VERIFY.md](VERIFY.md) tier 1: watch your own notes leave in your browser's network tab |
 
@@ -157,7 +157,7 @@ Two lines of that output are the ones that matter. `Deterministic: true` says th
 
 ### Custodial mode, the exception to the first claim
 
-A sign-up with Google, Apple or GitHub preselects custodial mode: your phrase is kept on our server under a key we hold, so we could decrypt your notes. A phrase sign-up never uses it, and Settings > Account > Key custody switches either way. [SECURITY.md](SECURITY.md#oauth-and-custodial-mode) has the full trade.
+A sign-up with Google, Apple or GitHub preselects custodial mode: your phrase is kept on our server under a key we hold, so we could decrypt your notes. A phrase sign-up never uses it, and Settings > Account & sync > Key custody switches either way. [SECURITY.md](SECURITY.md#oauth-and-custodial-mode) has the full trade.
 
 ### The rest, one line each
 
@@ -179,12 +179,12 @@ Found a flaw in the crypto, the derivation, or the client? [**Report it privatel
 <!-- credits:start -->
 ## Credits
 
-PrivacyNotes is shaped by the people who report bugs and ask for features in our issues. 167 people have opened an issue, and 833 reports are now fixed or built.
+PrivacyNotes is shaped by the people who report bugs and ask for features in our issues. 169 people have opened an issue, and 836 reports are now fixed or built.
 
 <p align="center">
 <a href="https://github.com/tech2-user" title="tech2-user, 116 shipped"><img src="https://github.com/tech2-user.png?size=112" width="56" height="56" alt="tech2-user"></a>
 <a href="https://github.com/harishbewe" title="harishbewe, 57 shipped"><img src="https://github.com/harishbewe.png?size=112" width="56" height="56" alt="harishbewe"></a>
-<a href="https://github.com/snogglefromp" title="snogglefromp, 39 shipped"><img src="https://github.com/snogglefromp.png?size=112" width="56" height="56" alt="snogglefromp"></a>
+<a href="https://github.com/snogglefromp" title="snogglefromp, 40 shipped"><img src="https://github.com/snogglefromp.png?size=112" width="56" height="56" alt="snogglefromp"></a>
 <a href="https://github.com/hall9989" title="hall9989, 37 shipped"><img src="https://github.com/hall9989.png?size=112" width="56" height="56" alt="hall9989"></a>
 <a href="https://github.com/scamidge" title="scamidge, 35 shipped"><img src="https://github.com/scamidge.png?size=112" width="56" height="56" alt="scamidge"></a>
 <a href="https://github.com/MrJarvisHere" title="MrJarvisHere, 34 shipped"><img src="https://github.com/MrJarvisHere.png?size=112" width="56" height="56" alt="MrJarvisHere"></a>

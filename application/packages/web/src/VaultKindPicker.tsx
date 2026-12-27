@@ -1,29 +1,34 @@
+import { useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { exemptOpts } from './i18nExempt';
-import { CalendarX, CreditCard, Fingerprint, IdentificationCard, Key, Repeat, ShieldWarning, Terminal, UserCircleDashed, WifiHigh, Warning, type Lock } from './icons';
+import { CalendarX, Certificate, Clock, CreditCard, GlobeSimple, Fingerprint, IdentificationCard, Key, Repeat, Shield, ShieldWarning, SignIn, SquaresFour, Terminal, UserCircleDashed, WifiHigh, Warning, type Lock } from './icons';
 import { passkeysReleased } from './passkeysRelease';
+import { subscribeWeakLogins, vaultRatingStatus } from './passwordStrength';
 import { personaChipShown } from './personaLaunch';
 import { KindPicker } from './ui';
 import { VaultLeakCheck } from './VaultLeakCheck';
 import type { VaultFilter } from './views';
 
-/** The Vault's kinds in chip order, each with the glyph its rows wear (a
- *  login's Lock, as in the mini grid; a card's CreditCard; a key's Key) and
- *  Fingerprint for the logins that hold a passkey. All has no glyph: its
- *  label always shows. */
-const VAULT_KINDS: { key: VaultFilter; label: string; Icon: typeof Lock | null; iconClass?: string }[] = [
+const VAULT_KINDS: { key: VaultFilter; label: string; Icon: typeof Lock | null; iconClass?: string; group?: string }[] = [
   { key: 'all', label: 'vaultFilter.all', Icon: null },
   { key: 'login', label: 'vaultFilter.logins', Icon: Key },
-  { key: 'passkey', label: 'vaultFilter.passkeys', Icon: Fingerprint },
   { key: 'card', label: 'vaultFilter.cards', Icon: CreditCard },
   { key: 'identity', label: 'vaultFilter.identities', Icon: IdentificationCard },
   { key: 'ssh-key', label: 'vaultFilter.keys', Icon: Terminal },
   { key: 'wifi', label: 'vaultFilter.wifi', Icon: WifiHigh },
   { key: 'persona', label: 'vaultFilter.personas', Icon: UserCircleDashed },
-  { key: 'weak', label: 'vaultFilter.weak', Icon: Warning, iconClass: 'text-danger' }, // not kinds: shown only while some match
-  { key: 'leaked', label: 'vaultFilter.leaked', Icon: ShieldWarning, iconClass: 'text-danger' },
-  { key: 'reused', label: 'vaultFilter.reused', Icon: Repeat, iconClass: 'text-warning' },
-  { key: 'expired', label: 'shell:vaultItem.expired', Icon: CalendarX, iconClass: 'text-danger' },
+  { key: 'custom', label: 'vaultFilter.custom', Icon: SquaresFour },
+  { key: 'software-license', label: 'vaultFilter.softwareLicenses', Icon: Certificate },
+  { key: 'passkey', group: 'signIn', label: 'vaultFilter.passkeys', Icon: Fingerprint },
+  { key: 'totp', group: 'signIn', label: 'vaultFilter.totp', Icon: Shield },
+  { key: 'oauth', group: 'signIn', label: 'auth:loginForm.oauth', Icon: SignIn },
+  { key: 'weak', group: 'health', label: 'vaultFilter.weak', Icon: Warning, iconClass: 'text-danger' }, // not kinds: shown only while some match
+  { key: 'leaked', group: 'health', label: 'vaultFilter.leaked', Icon: ShieldWarning, iconClass: 'text-danger' },
+  { key: 'reused', group: 'health', label: 'vaultFilter.reused', Icon: Repeat, iconClass: 'text-warning' },
+  { key: 'expired', group: 'health', label: 'shell:vaultItem.expired', Icon: CalendarX, iconClass: 'text-danger' },
+  { key: 'expiring', group: 'health', label: 'vaultFilter.expiring', Icon: Clock, iconClass: 'text-warning' },
+  { key: 'http', group: 'health', label: 'vaultFilter.http', Icon: GlobeSimple, iconClass: 'text-warning' },
+  { key: 'noCode', group: 'health', label: 'vaultFilter.noCode', Icon: Shield, iconClass: 'text-warning' },
 ];
 
 /**
@@ -36,11 +41,32 @@ export function VaultKindChips({ filter, counts, onChange, tabIndex }: {
   tabIndex?: number;
 }) {
   const { t } = useTranslation('notes');
+  const status = useSyncExternalStore(subscribeWeakLogins, vaultRatingStatus);
   const kinds = VAULT_KINDS.filter((k) => (k.key !== 'passkey' || passkeysReleased()) && (k.key !== 'persona' || personaChipShown(counts?.persona ?? 0))).map((k) => ({
     key: k.key,
+    group: k.group,
     label: t(k.label, k.key === 'ssh-key' ? exemptOpts('notes:vaultFilter.keys') : {}),
     Icon: k.Icon, iconClass: k.iconClass,
-    count: counts?.[k.key],
+    count: k.key === 'weak' && status ? undefined : counts?.[k.key],
   }));
-  return <VaultLeakCheck onShowLeaked={() => onChange('leaked')}>{(footer) => <KindPicker label={t('vaultFilter.label')} kinds={kinds} value={filter} onChange={onChange} tabIndex={tabIndex} footer={footer} />}</VaultLeakCheck>;
+  return (
+    <>
+      <VaultLeakCheck onShowLeaked={() => onChange('leaked')}>
+        {(footer) => (
+          <KindPicker
+            label={t('vaultFilter.label')}
+            kinds={kinds}
+            value={filter}
+            onChange={onChange}
+            tabIndex={tabIndex}
+            footer={footer}
+            subGroups={{ health: { label: t('vaultFilter.healthChecks'), Icon: ShieldWarning } }}
+          />
+        )}
+      </VaultLeakCheck>
+      {status && (filter === 'weak' || status === 'failed') && (
+        <p role="status" className="px-3 py-1 text-help text-pn-muted">{status === 'failed' ? t('vaultFilter.ratingFailed') : t('vaultFilter.ratingPending')}</p>
+      )}
+    </>
+  );
 }

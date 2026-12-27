@@ -14,9 +14,10 @@ import {
   type SupabaseClient,
 } from '@notes/shared';
 import type { BlobBackend } from './blobStore';
-import { db } from './db';
-import { uploadAgainWhatThePurgeTook } from './imageGC';
-import { epochOf, keyEpochColumn, openWithRing } from './keyRing';
+import { ownsLocalData } from './authStorage';
+import { syncState } from './sync/state';
+import { attachmentCacheUuid, db, restoredPartPrefix } from './db';
+import { currentKeyEpoch, epochOf, keyEpochColumn, openWithRing } from './keyRing';
 import { buildSyncBase, fieldsOfLocal, laterStamp, serverStamp } from './noteMerge';
 import { nextStamp } from './notesRepo';
 import { listAll } from './ownStorageMove';
@@ -90,7 +91,8 @@ export async function checkStorage(store: BlobBackend): Promise<StorageCheck | n
   const queued = new Set((await db.blobGC.toArray()).map((e) => e.uuid));
   const cached = new Set([
     ...(await db.imageCache.where('id').anyOf(missing).primaryKeys()),
-    ...(await db.attachmentCache.where('id').anyOf(missing).primaryKeys()),
+    ...(await db.attachmentCache.where('id').anyOf(missing.flatMap(id => [id, restoredPartPrefix(id) + 0]))
+      .primaryKeys()).map(attachmentCacheUuid),
   ]);
   const missingHere = missing.filter((u) => cached.has(u));
   return {
@@ -103,10 +105,7 @@ export async function checkStorage(store: BlobBackend): Promise<StorageCheck | n
   };
 }
 
-/** The missing files this device holds, queued to go up again with the retry sweep of the next sync. */
-export async function uploadAgain(uuids: string[]): Promise<void> {
-  await uploadAgainWhatThePurgeTook(uuids);
-}
+export { uploadAgainWhatThePurgeTook as uploadAgain } from './imageGC';
 
 type StoredNoteRow = {
   id: string;
@@ -303,12 +302,45 @@ export async function reuploadMissingNotes(
   encryptionKey: Uint8Array,
   objects: ObjectStore,
   missing: readonly MissingNoteVersion[],
+  guard?: { nonce?: string; stopped: () => boolean; same: () => Promise<boolean> },
 ): Promise<{ uploaded: number; skipped: number; failed: number }> {
+  const key = new Uint8Array(encryptionKey);
+  const epoch = currentKeyEpoch();
+  const generation = syncState.syncGeneration;
+  const stopped = () => !!guard?.stopped() || syncState.syncSuspended || generation !== syncState.syncGeneration ||
+    currentKeyEpoch() !== epoch || !ownsLocalData(pubkey) || !key.some(Boolean) || !key.every((b, i) => b === encryptionKey[i]);
+  const beforeSend = () => { if (stopped()) throw new Error('Repair stopped'); };
+  const check = async () => {
+    if (stopped() || (guard && !(await guard.same())) || stopped()) throw new Error('Repair stopped');
+  };
+  try {
+    // putVerified can replace a short copy. Each write needs a fresh check, including the retry.
+    return await repairNotes(supabase, pubkey, key, {
+      ...objects,
+      async put(object, bytes) { await check(); return objects.put(object, bytes, beforeSend); },
+      async remove(object) { await check(); return objects.remove(object, beforeSend); },
+    }, missing, check, stopped, guard?.nonce);
+  } finally {
+    key.fill(0);
+  }
+}
+
+async function repairNotes(
+  supabase: SupabaseClient,
+  pubkey: string,
+  encryptionKey: Uint8Array,
+  objects: ObjectStore,
+  missing: readonly MissingNoteVersion[],
+  check: () => Promise<void>,
+  stopped: () => boolean,
+  recordNonce?: string,
+) {
   let uploaded = 0;
   let skipped = 0;
   let failed = 0;
 
   for (const item of missing) {
+    await check();
     // 1. Copy-week fast path: fetch and authenticate server ciphertext before touching storage.
     if (item.hasServerCopy === true) {
       const target = versionObject(item.id, item.nonce);
@@ -358,7 +390,7 @@ export async function reuploadMissingNotes(
         continue;
       }
       try {
-        const res = await putVerified(objects, target, ctBytes);
+        const res = await putVerified(objects, target, ctBytes, undefined, stopped);
         if (res === 'ok') uploaded++;
         else failed++;
       } catch {
@@ -391,6 +423,7 @@ export async function reuploadMissingNotes(
       continue;
     }
 
+    await check();
     const epochCol = keyEpochColumn();
     const nextUpdatedAt = bindStamp(serverStamp(nextStamp(laterStamp(local.updatedAt, item.updatedAt))));
     const editedAt = local.editedAt ?? local.updatedAt;
@@ -422,8 +455,12 @@ export async function reuploadMissingNotes(
       continue;
     }
 
-    const sendCas = () =>
-      supabase
+    const sendCas = () => recordNonce !== undefined
+      ? supabase.rpc('repair_storage_note', {
+          p_account: pubkey, p_record: recordNonce, p_id: local.id, p_nonce: item.nonce,
+          p_next: newNonce, p_updated: nextUpdatedAt, p_epoch: epochOf(epochCol.key_epoch),
+        })
+      : supabase
         .from('notes')
         .update({
           in_storage: true,
@@ -438,13 +475,20 @@ export async function reuploadMissingNotes(
         .eq('in_storage', true)
         .is('deleted_at', null)
         .select('id, changed_at');
+    await check();
     let { data, error } = await sendCas();
-    if (isClientBindMissing(error)) ({ data, error } = await sendCas());
+    if (recordNonce === undefined && isClientBindMissing(error)) {
+      await check();
+      ({ data, error } = await sendCas());
+    }
+    await check();
 
     if (!error && Array.isArray(data) && data.length > 0) {
       const base = buildSyncBase(fieldsOfLocal(local), newNonce, nextUpdatedAt);
-      await db.transaction('rw', db.notes, async () => {
+      await db.transaction('rw', db.notes, db.kv, async () => {
+        const owner = (await db.kv.get('ownerPubkey'))?.value;
         const cur = await db.notes.get(local.id);
+        if (stopped() || (owner && owner !== pubkey)) throw new Error('Repair stopped');
         if (
           cur &&
           cur.deleted === 0 &&
@@ -460,14 +504,16 @@ export async function reuploadMissingNotes(
           });
         }
       });
+      await check();
       if (import.meta.env.DEV) {
         const changedAt = (data[0] as { changed_at?: unknown })?.changed_at;
         if (typeof changedAt === 'string' && changedAt.length > 0) {
           await recordVersionListNotes([
             { id: local.id, nonce: newNonce, keyEpoch: epochOf(epochCol.key_epoch), changedAt },
-          ]).catch(() => {});
+          ], { stillCurrent: () => !stopped() }).catch(() => {});
         }
       }
+      await check();
       const oldName = versionName(pubkey, local.id, item.nonce);
       if (oldName) await queueNames(supabase, pubkey, [oldName], 'push').catch(() => {});
       uploaded++;

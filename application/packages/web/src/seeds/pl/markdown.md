@@ -38,7 +38,7 @@ Wyrównanie przesuwa cały akapit, nigdy pojedyncze słowo. Postaw kursor w akap
 2. Drugi krok
 3. Wstaw krok gdziekolwiek, a numery poprawią się same
 
-- [x] Pole, które zaznaczyłeś
+- [x] Zaznaczone pole
 
 - [ ] Pole
 

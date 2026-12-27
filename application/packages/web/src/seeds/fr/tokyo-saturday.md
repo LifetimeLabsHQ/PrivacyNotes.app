@@ -22,7 +22,7 @@ Les cerisiers étaient en fleurs au bord du lac. Le Fuji se tenait derrière, sa
 
 > Elle est sur toutes les cartes postales du pays. Puis tu te retrouves devant, et ça marche quand même.
 
-Marché autour du lac presque toute la journée. Tonkatsu au retour, et une bière. Endormi avant onze heures, ce qui n'arrive jamais.
+Marché autour du lac presque toute la journée. Tonkatsu au retour, et une bière. Endormi avant onze heures, ce qui n'arrive jamais à la maison.
 
 Score de sommeil ==82== ce soir, après ==41== hier. [[Vendredi : atterrissage]] a été rude.
 

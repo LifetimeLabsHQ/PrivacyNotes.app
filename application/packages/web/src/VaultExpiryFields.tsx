@@ -115,6 +115,8 @@ export function VaultExpiryAlertField({
  * Optional expiration date + reminder fields for LoginForm and SshKeyForm.
  */
 export function VaultExpiryFields({
+  paired = false,
+  label,
   day,
   alerts,
   defaultAlert,
@@ -124,6 +126,8 @@ export function VaultExpiryFields({
   onDayChange,
   onAlertsChange,
 }: {
+  paired?: boolean;
+  label?: string;
   day: string | null;
   alerts: VaultDayAlert[] | undefined;
   defaultAlert: VaultDayAlert | null;
@@ -135,8 +139,9 @@ export function VaultExpiryFields({
 }) {
   const weekStart = useWeekStart();
   return (
-    <div className="space-y-3">
+    <div className={paired ? 'grid grid-cols-[repeat(auto-fit,minmax(min(100%,16rem),1fr))] gap-3' : 'space-y-3'}>
       <VaultExpiryDateField
+        label={label}
         day={day}
         locked={locked}
         onDayChange={onDayChange}

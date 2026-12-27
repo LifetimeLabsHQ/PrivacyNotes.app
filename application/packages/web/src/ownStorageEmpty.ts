@@ -17,6 +17,7 @@ export type EmptyEnd = { done: boolean; left: number | null };
 async function removeByFolder(objects: ObjectStore, stopped: () => boolean): Promise<{ left: number } | null> {
   const folders: StorageFolder[] = [{ kind: 'settings' }, { kind: 'lists' }];
   for (const kind of ['notes', 'history'] as const) {
+    if (stopped()) return null;
     const shards = await objects.listShards(kind).catch(() => null);
     if (shards === null) return null;
     for (const shard of shards) folders.push({ kind, shard });
@@ -27,8 +28,9 @@ async function removeByFolder(objects: ObjectStore, stopped: () => boolean): Pro
     const entries = await objects.list(folder).catch(() => null);
     if (entries === null) return null;
     for (const entry of entries) {
+      if (stopped()) return null;
       try {
-        await objects.remove(entry.object);
+        await objects.remove(entry.object, () => { if (stopped()) throw new Error('Emptying stopped'); });
       } catch {
         left++;
       }
@@ -38,6 +40,7 @@ async function removeByFolder(objects: ObjectStore, stopped: () => boolean): Pro
 }
 
 export async function emptyAccountStorage(target: EmptyTarget, stopped: () => boolean = () => false): Promise<EmptyEnd> {
+  if (stopped()) return { done: false, left: null };
   // Step 3's kinds, then the files (D7).
   let kinds: { left: number } | null;
   try {
@@ -46,9 +49,13 @@ export async function emptyAccountStorage(target: EmptyTarget, stopped: () => bo
     kinds = null;
   }
   if (stopped()) return { done: false, left: null };
-  await emptyRun(target.files).catch(() => null);
+  await emptyRun(target.files, stopped).catch(() => null);
+  if (stopped()) return { done: false, left: null };
   // What the files' listing still holds after the removal: a refused delete is counted here.
-  const files = (await listAll(target.files).catch(() => null))?.length ?? null;
-  const left = kinds === null || files === null ? null : kinds.left + files;
+  const files = (await listAll(target.files, stopped).catch(() => null))?.length ?? null;
+  const parts = files === 0 && target.files.cleanupParts
+    ? await target.files.cleanupParts('empty', () => { if (stopped()) throw new Error('Emptying stopped'); }, Date.now()).catch(() => null)
+    : 0;
+  const left = stopped() || kinds === null || files === null || parts === null ? null : kinds.left + files + parts;
   return { done: left === 0, left };
 }

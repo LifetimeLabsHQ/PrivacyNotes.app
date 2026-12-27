@@ -1,6 +1,7 @@
 import { base64ToBytes, bytesToBase64, decryptJsonAad, encryptJsonAad } from '@notes/shared';
 import { isDemoMode } from './demo';
-import { localDataKeyCopy, onLocalDataKeyCleared } from './localKey';
+import { hasLocalDataKey, localDataKeyCopy, onLocalDataKeyCleared, onLocalDataKeyReplaced } from './localKey';
+import { onLockWipe } from './lockWipe';
 import { currentKeyEpoch, epochMarker, epochOf, holdsEpoch, KeyEpochUnknown, openWithRing } from './keyRing';
 import { localAad, sealedWritesOn } from './localSeal';
 import { defaultSettings, type UserSettings } from './userSettingsShape';
@@ -73,9 +74,12 @@ export type SealedRead =
 // One slot, matched on nonce AND ciphertext like the Dexie memo: the cache is
 // read on every settings read, and only a changed blob pays the crypto.
 let memo: { n: string; ct: string; fields: Record<string, unknown>; base: Record<string, string>; dirty: boolean } | null = null;
-onLocalDataKeyCleared(() => {
+function clearMemo(): void {
   memo = null;
-});
+}
+onLocalDataKeyCleared(clearMemo);
+onLocalDataKeyReplaced(clearMemo);
+onLockWipe(clearMemo);
 
 /** The sealed part as it is on the disk now. */
 export function readSealedSettings(): SealedRead {
@@ -95,6 +99,7 @@ export function readSealedSettings(): SealedRead {
     return { state: 'unreadable' };
   }
   if (typeof n !== 'string' || typeof ct !== 'string') return { state: 'unreadable' };
+  if (!hasLocalDataKey()) return { state: 'locked' };
   if (memo && memo.n === n && memo.ct === ct) return { state: 'open', fields: memo.fields, base: memo.base, dirty: memo.dirty };
   const key = localDataKeyCopy();
   if (!key) return { state: 'locked' };

@@ -5,7 +5,10 @@
  * bucket RLS matches the path prefix to the user's pubkey.
  */
 
-import { encryptBlob, decryptBlob, type SupabaseClient } from '@notes/shared';
+import { decryptBlob, type SupabaseClient } from '@notes/shared';
+import { ownsLocalData } from './authStorage';
+import { signedOutSince, signInStamp, signOutMarkLeft } from './liveSignIn';
+import { readWiped } from './localDataLock';
 import { db } from './db';
 import { openWithRing } from './keyRing';
 import { isDemoMode } from './demo';
@@ -16,7 +19,7 @@ import { uploadsHeldForWifi } from './wifiOnly';
 import { recalculateQuota } from './devices';
 import { claimRemoval, markIfPending } from './blobUploadRecovery';
 import { PENDING_GC_WAIT_MS, settleWithin } from './pendingGcWait';
-import { BlobStoreBase, UPLOAD_REFUSED, isBlobQuotaError, isPermanentUploadError } from './blobStoreBase';
+import { BlobStoreBase, type RemovalChecks, UPLOAD_REFUSED, isBlobQuotaError, isPermanentUploadError } from './blobStoreBase';
 import { BlobError, blobBackend } from './blobStore';
 import { sha256Hex } from './sha256Hex';
 import { BlobDamagedError } from './blobDamaged';
@@ -42,9 +45,10 @@ export async function readImageSizes(): Promise<Record<string, number>> {
   }
 }
 
-export async function rememberImageSizes(sizes: Record<string, number>): Promise<void> {
+export async function rememberImageSizes(sizes: Record<string, number>, current = () => true): Promise<void> {
   if (Object.keys(sizes).length === 0) return;
   const merged = { ...(await readImageSizes()), ...sizes };
+  if (!current()) return;
   await db.kv.put({ key: IMAGE_SIZES_KEY, value: JSON.stringify(merged) });
 }
 
@@ -81,13 +85,17 @@ export async function listImageSizes(
   const outstanding = new Set(wanted);
   if (outstanding.size === 0) return { sizes, absent: [] };
 
+  const stamp = signInStamp();
+  const wiped = readWiped();
+  const current = () => !signedOutSince(stamp) && signOutMarkLeft() === null && readWiped() === wiped && ownsLocalData(pubkey);
   const backend = blobBackend(supabase, pubkey);
   const learned: Record<string, number> = {};
   for (let after: string | null = null; outstanding.size > 0; ) {
+    if (!current()) return { sizes, absent: [] };
     const page = await backend.list(after, LIST_PAGE);
     // A failed page leaves the rest outstanding rather than absent: the
     // caller must not read a network error as "this blob is gone".
-    if (!page) return { sizes, absent: [] };
+    if (!page || !current()) return { sizes, absent: [] };
     for (const obj of page) {
       if (obj.size > 0) {
         if (wantedSet.has(obj.uuid)) sizes.set(obj.uuid, obj.size);
@@ -98,8 +106,17 @@ export async function listImageSizes(
     if (page.length < LIST_PAGE) break;
     after = page[page.length - 1]!.uuid;
   }
-  await rememberImageSizes(learned);
+  await db.transaction('rw', db.kv, async () => {
+    if (current()) await rememberImageSizes(learned, current);
+  });
+  if (!current()) return { sizes, absent: [] };
   return { sizes, absent: [...outstanding] };
+}
+
+export interface PreparedImage {
+  uuid: string;
+  stage: () => Promise<void>;
+  upload: () => void;
 }
 
 export class ImageStore extends BlobStoreBase<{ data: Uint8Array }> {
@@ -125,41 +142,57 @@ export class ImageStore extends BlobStoreBase<{ data: Uint8Array }> {
    * Supabase upload and quota adjustment run in the background. Identical
    * content (SHA-256 of the processed bytes) returns the existing UUID.
    */
-  async uploadImage(data: Uint8Array): Promise<string> {
-    // Content-hash dedup check.
+  async uploadImage(data: Uint8Array, current?: () => boolean): Promise<string> {
+    const image = await this.prepareImage(data, true, current);
+    this.requirePictureSession(current);
+    await image.stage();
+    this.requirePictureSession(current);
+    image.upload();
+    return image.uuid;
+  }
+
+  /** Contact drafts may be abandoned during decoding. Only a committed note may queue their bytes. */
+  async prepareImage(data: Uint8Array, reuseAtStage = false, current?: () => boolean): Promise<PreparedImage> {
+    this.requirePictureSession(current);
     const hashHex = await sha256Hex(data);
+    this.requirePictureSession(current);
     const existing = await db.imageDedup.get(hashHex);
+    this.requirePictureSession(current);
     if (existing) {
-      return existing.uuid;
+      return { uuid: existing.uuid, stage: async () => {}, upload: () => {} };
     }
 
     const uuid = newBlobId();
-    // signOut can zero this.encryptionKey mid-upload. This is a
-    // user-initiated path, not a background retry - throw rather than
-    // silently encrypt with a dead key; callers already handle upload
-    // errors.
-    const passKey = this.keyCopy();
-    if (!passKey) {
-      throw new Error('Sign-out in progress');
-    }
-    const encrypted = encryptBlob(sealedImageBytes(uuid, data), passKey);
-    passKey.fill(0);
+    const encrypted = this.seal(sealedImageBytes(uuid, data));
 
-    // --- Local-first: cache + dedup record, return immediately ---
-    await db.imageCache.put({ id: uuid, data, cachedAt: new Date().toISOString() });
-    await db.imageDedup.put({
-      hash: hashHex,
-      uuid,
-      encryptedSize: encrypted.length,
-      pendingUpload: 1,
-    });
+    let winner = uuid;
+    return {
+      get uuid() { return winner; },
+      stage: async () => {
+        this.requirePictureSession(current);
+        winner = await db.transaction('rw', db.imageCache, db.imageDedup, async () => {
+          const twin = await db.imageDedup.get(hashHex);
+          this.requirePictureSession(current);
+          if (twin && reuseAtStage) return twin.uuid;
+          // A deferred portrait already has its id in the contact draft.
+          // Give that id its own retry row without displacing the first.
+          const hash = twin && twin.uuid !== uuid ? `restore:${uuid}` : hashHex;
+          await db.imageCache.put({ id: uuid, data, cachedAt: new Date().toISOString() });
+          this.requirePictureSession(current);
+          await db.imageDedup.put({ hash, uuid, encryptedSize: encrypted.length, pendingUpload: 1 });
+          this.requirePictureSession(current);
+          return uuid;
+        });
+      },
+      upload: () => {
+        if (winner === uuid) void this._backgroundUpload(uuid, encrypted).catch(() => {});
+      },
+    };
+  }
 
-    // --- Background: upload to Supabase + adjust quota ---
-    this._backgroundUpload(uuid, encrypted).catch(() => {
-      // Already handled inside _backgroundUpload.
-    });
-
-    return uuid;
+  private requirePictureSession(current?: () => boolean): void {
+    this.requireOwner();
+    if (current && !current()) throw new Error('Picture canceled');
   }
 
   /**
@@ -172,9 +205,10 @@ export class ImageStore extends BlobStoreBase<{ data: Uint8Array }> {
     // Demo mode makes zero server calls - the blob lives only in the
     // throwaway local cache. Still do the bookkeeping the upload would
     // have done so the dedup row carries a real size for the Files view.
+    if (this.ownershipLost()) return;
     if (isDemoMode()) {
       const cached = await db.imageDedup.where('uuid').equals(uuid).first();
-      if (cached) {
+      if (cached && !this.ownershipLost()) {
         await db.imageDedup.update(cached.hash, { pendingUpload: 0, encryptedSize: encrypted.length });
       }
       return;
@@ -206,6 +240,7 @@ export class ImageStore extends BlobStoreBase<{ data: Uint8Array }> {
         // (reencryptPass.ts).
         await this.backend.put(uuid, encrypted);
       } catch (error) {
+        if (this.uploadStopped()) return;
         if (!(error instanceof BlobError)) throw error;
         const msg = error.message;
         if (error.kind === 'exists') {
@@ -219,9 +254,10 @@ export class ImageStore extends BlobStoreBase<{ data: Uint8Array }> {
           // Keep local cache so restored/pasted images remain viewable offline,
           // and mark the row refused so the doomed upload is never retried.
           const dedup = await db.imageDedup.where('uuid').equals(uuid).first();
-          if (dedup) {
+          if (dedup && !this.uploadStopped()) {
             await db.imageDedup.update(dedup.hash, { pendingUpload: UPLOAD_REFUSED });
           }
+          if (this.uploadStopped()) return;
           this.onBackgroundError?.(msg);
           console.error('[imageStore] permanent upload failure, kept local cache:', uuid, msg);
           return;
@@ -230,28 +266,32 @@ export class ImageStore extends BlobStoreBase<{ data: Uint8Array }> {
           // Retryable - pendingUpload stays 1, but still toast the user now.
           // Mark the row so the retry sweep skips it while it cannot fit
           // and the status surfaces say "doesn't fit".
-          await markIfPending(db.imageDedup, uuid, { quotaBlocked: 1 });
+          await markIfPending(db.imageDedup, uuid, { quotaBlocked: 1 }, this.uploadStopped);
+          if (this.uploadStopped()) return;
           this.onBackgroundError?.(msg);
         }
         console.warn('[imageStore] transient upload failure, will retry:', uuid, msg);
         throw new Error(msg);
       }
 
-      if (this.ownershipLost()) return;
+      if (this.uploadStopped()) return;
       const { error: rpcErr, status: rpcStatus } = await this.adjustBlobBytes(encrypted.length);
+      if (this.uploadStopped()) return;
       if (rpcErr) {
         const msg = rpcErr.message || '';
-        recordSyncFault({ step: 'file-up', status: rpcStatus, code: rpcErr.code || undefined, ref: uuid });
+        if (!this.ownershipLost()) recordSyncFault({ step: 'file-up', status: rpcStatus, code: rpcErr.code || undefined, ref: uuid });
         if (isBlobQuotaError(msg)) {
           // Remove the remote blob we just uploaded (it must not sit in
           // Storage uncounted), but leave pendingUpload=1 so a later pass
           // retries the whole upload. quotaBlocked makes that later pass
           // wait for real headroom instead of re-uploading the full blob
           // just to land back here.
-          if (await claimRemoval(db.imageDedup, uuid)) {
+          if (await claimRemoval(db.imageDedup, uuid, this.uploadStopped) && !this.uploadStopped()) {
             await this.backend.remove([uuid]).catch(() => {});
           }
-          await markIfPending(db.imageDedup, uuid, { quotaBlocked: 1 });
+          if (this.uploadStopped()) return;
+          await markIfPending(db.imageDedup, uuid, { quotaBlocked: 1 }, this.uploadStopped);
+          if (this.uploadStopped()) return;
           this.onBackgroundError?.(msg);
           console.error('[imageStore] quota exceeded, will retry:', uuid);
           return;
@@ -259,10 +299,12 @@ export class ImageStore extends BlobStoreBase<{ data: Uint8Array }> {
         if (isPermanentUploadError(msg)) {
           // Remove the remote blob we just uploaded; the local cache stays,
           // refused, as the only copy.
-          if (await claimRemoval(db.imageDedup, uuid)) {
+          if (await claimRemoval(db.imageDedup, uuid, this.uploadStopped) && !this.uploadStopped()) {
             await this.backend.remove([uuid]).catch(() => {});
           }
-          await markIfPending(db.imageDedup, uuid, { pendingUpload: UPLOAD_REFUSED });
+          if (this.uploadStopped()) return;
+          await markIfPending(db.imageDedup, uuid, { pendingUpload: UPLOAD_REFUSED }, this.uploadStopped);
+          if (this.uploadStopped()) return;
           this.onBackgroundError?.(msg);
           console.error('[imageStore] permanent upload failure, kept local cache:', uuid, msg);
           return;
@@ -280,7 +322,7 @@ export class ImageStore extends BlobStoreBase<{ data: Uint8Array }> {
       // Clear pending flag and update encryptedSize (may have been 0 from
       // restoreBlobs - now we know the real size after encrypting).
       const dedup = await db.imageDedup.where('uuid').equals(uuid).first();
-      if (dedup) {
+      if (dedup && !this.uploadStopped()) {
         await db.imageDedup.update(dedup.hash, { pendingUpload: 0, quotaBlocked: 0, encryptedSize: encrypted.length });
       }
     } finally {
@@ -298,33 +340,41 @@ export class ImageStore extends BlobStoreBase<{ data: Uint8Array }> {
    */
   async getImage(uuid: string): Promise<Uint8Array | null> {
     // Check cache first.
+    if (this.ownershipLost()) return null;
     const cached = await db.imageCache.get(uuid);
+    if (this.ownershipLost()) return null;
     if (cached) return cached.data;
     if (isUnsyncedLocalVault()) return null;
 
     // Download from the store, with one retry on auth errors.
     const result = await this._downloadWithRetry(uuid);
-    if (!result) return null;
+    if (this.ownershipLost() || !result) return null;
 
     const encrypted = new Uint8Array(await result.arrayBuffer());
+    if (this.ownershipLost()) return null;
     // Bytes that do not open are told apart from a failed request; nothing
     // is cached or deleted for them. See blobDamaged.ts.
+    const passKey = this.keyCopy();
+    if (!passKey) throw new Error('Sign-out in progress');
     let decrypted: Uint8Array;
     try {
-      decrypted = openWithRing('sync', this.encryptionKey, (key) => decryptBlob(encrypted, key));
+      decrypted = openWithRing('sync', passKey, (key) => decryptBlob(encrypted, key));
     } catch {
       throw new BlobDamagedError(uuid);
+    } finally {
+      passKey.fill(0);
     }
     // An object written for another id is not this image: damaged, the same
     // way, so nothing is cached or deleted (blobBind.ts).
     const image = openedImageBytes(uuid, decrypted);
+    if (this.ownershipLost()) return null;
     if (image === null) throw new BlobDamagedError(uuid);
     decrypted = image;
 
     // Cache for next time.
     await db.imageCache.put({ id: uuid, data: decrypted, cachedAt: new Date().toISOString() });
 
-    return decrypted;
+    return this.ownershipLost() ? null : decrypted;
   }
 
 
@@ -334,41 +384,22 @@ export class ImageStore extends BlobStoreBase<{ data: Uint8Array }> {
    * only in this cache and an undo can bring its reference back, so its bytes
    * and dedup row stay; it is queued at size 0, as nothing was charged for it.
    */
-  async deferDelete(uuids: string[]): Promise<void> {
-    if (uuids.length === 0) return;
-
-    // The demo never uploads and never sweeps, so its cache holds the only
-    // copy of every blob. Nothing is deleted: the demo database is
-    // discarded with the tab session.
-    if (isDemoMode()) return;
-
-    let totalSize = 0;
-    const now = new Date().toISOString();
-    for (const uuid of uuids) {
-      const dedup = await db.imageDedup.where('uuid').equals(uuid).first();
-      if (dedup?.pendingUpload === 1 || dedup?.pendingUpload === UPLOAD_REFUSED) {
-        await db.blobGC.put({ uuid, kind: 'image', size: 0, enqueuedAt: now });
-        continue;
-      }
-      const size = dedup?.encryptedSize ?? 0;
-      totalSize += size;
-
-      await db.imageCache.delete(uuid);
-      await db.imageDedup.where('uuid').equals(uuid).delete();
-      await db.blobGC.put({ uuid, kind: 'image', size, enqueuedAt: now });
-    }
+  async deferDelete(ids: string[], checks?: RemovalChecks): Promise<void> {
+    if (!ids.length || isDemoMode() || this.ownershipLost()) return;
+    const { uuids, totalSize } = await this.queueRemovals('image', ids, checks?.stillRemoved);
+    if (!uuids.length) return;
 
     // Below the release floor server writes pause (see sync.ts). The local
     // blobGC queue above survives, so the (also floor-gated) sweep deletes
     // the objects and settles quota once the user updates.
-    if (isServerWriteBlocked()) return;
+    if (this.ownershipLost() || isServerWriteBlocked()) return;
 
     // Server-side pending set: db.blobGC is device-local, and these rows let
     // the nightly purge remove the objects if this device never sweeps them.
     // Awaited up to PENDING_GC_WAIT_MS; a failure or stall is only logged or
     // outwaited, as the sweep re-asserts these rows on every pass.
     // Spec: packages/supabase/migrations/history/0068_pending_blob_gc_server_side.sql
-    await settleWithin(this.ensurePendingGC(uuids), PENDING_GC_WAIT_MS);
+    await settleWithin(this.ensurePendingGC(uuids, checks), PENDING_GC_WAIT_MS);
 
     // Report the delete (best-effort). A server with migration 0136 counts
     // files itself and ignores a negative report: the blob counts until the
@@ -379,23 +410,6 @@ export class ImageStore extends BlobStoreBase<{ data: Uint8Array }> {
           if (rpcErr) console.warn('[imageStore] adjust_blob_bytes failed:', rpcErr.message);
         });
     }
-  }
-
-  /**
-   * Idempotently re-assert server-side pending rows; the sweep does it every
-   * pass, so a lost enqueue converges at the next clean pull. The table is
-   * per-account, so one store covers image and attachment entries.
-   * Spec: packages/supabase/migrations/history/0068_pending_blob_gc_server_side.sql
-   */
-  async ensurePendingGC(uuids: string[]): Promise<void> {
-    if (uuids.length === 0) return;
-    const { error } = await this.supabase
-      .from('pending_blob_gc')
-      .upsert(
-        uuids.map((uuid) => ({ user_pubkey: this.pubkey, uuid })),
-        { onConflict: 'user_pubkey,uuid', ignoreDuplicates: true }
-      );
-    if (error) console.warn('[imageStore] pending_blob_gc enqueue failed:', error.message);
   }
 
   /**
@@ -429,6 +443,7 @@ export class ImageStore extends BlobStoreBase<{ data: Uint8Array }> {
   async cancelPendingGC(uuids: string[]): Promise<Set<string> | null> {
     const taken = new Set<string>();
     for (const chunk of gcChunks(uuids)) {
+      if (this.ownershipLost()) return null;
       const { data, error } = await this.supabase
         .from('pending_blob_gc')
         .delete()

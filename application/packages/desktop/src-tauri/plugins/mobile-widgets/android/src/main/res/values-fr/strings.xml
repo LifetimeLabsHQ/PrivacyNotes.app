@@ -1,0 +1,29 @@
+<resources>
+    <string name="widget_capture_bar">Barre de capture</string>
+    <string name="widget_quick_pad">Panneau rapide</string>
+    <string name="widget_search">Rechercher ou capturer...</string>
+    <string name="widget_note">Note</string>
+    <string name="widget_task">Tâche</string>
+    <string name="widget_journal">Journal</string>
+    <string name="widget_voice">Voix</string>
+    <string name="widget_streak_mood">Série et humeur</string>
+    <string name="widget_streak_one">%1$d jour</string>
+    <string name="widget_streak">%1$d jours</string>
+    <string name="widget_tasks">Tâches du jour</string>
+    <string name="widget_no_tasks">Aucune tâche prévue aujourd\'hui</string>
+    <string name="widget_pinned_note">Note épinglée</string>
+    <string name="widget_choose_note">Choisis une note dans Paramètres &gt; Cet appareil &gt; Système</string>
+    <string name="widget_sign_in">Connecte-toi à PrivacyNotes</string>
+    <string name="widget_enable">Active les widgets dans Paramètres &gt; Cet appareil &gt; Système</string>
+    <string name="widget_locked">Coffre verrouillé</string>
+    <string name="widget_blind_drop">Dépôt privé</string>
+    <string name="widget_title">Titre (facultatif)</string>
+    <string name="widget_text">À quoi penses-tu ?</string>
+    <string name="widget_drop">Enregistrer</string>
+    <string name="widget_cancel">Annuler</string>
+    <string name="widget_drop_sign_in">Connecte-toi à PrivacyNotes pour utiliser le dépôt privé.</string>
+    <string name="widget_full">Ouvre PrivacyNotes pour synchroniser les éléments en attente</string>
+    <string name="widget_title_limit">Raccourcis le titre ou le texte et réessaie.</string>
+    <string name="widget_text_limit">Raccourcis le titre ou le texte et réessaie.</string>
+    <string name="widget_failed">Impossible d\'enregistrer dans PrivacyNotes</string>
+</resources>

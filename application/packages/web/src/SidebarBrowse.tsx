@@ -3,7 +3,6 @@ import { lazy, Suspense, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NO_TEXT_ASSIST } from './formFields';
 import { HoverLabel } from './HoverLabel';
-import { SortRow } from './ListPrefsPopover';
 import { TAG_MAX_LENGTH } from './notesRepo';
 import type { UserSettings } from './userSettings';
 import { subtreeIds, type FolderDef, type FolderSortField } from './folders';
@@ -21,6 +20,8 @@ import {
   PILLAR_GLYPHS,
   Plus,
   Prohibit,
+  SortAscending,
+  SortDescending,
   Star,
   Trash,
 } from './icons';
@@ -30,24 +31,17 @@ import { ContextMenu, closedMenuJustNow, type ContextMenuItem } from './ContextM
 import { SIDEBAR_ACTIVE, SIDEBAR_DROP_INSIDE, SIDEBAR_ICON_PX, SIDEBAR_ROW_MENU_BUTTON } from './sidebarUI';
 import { proUnlocked } from './demo';
 import {
-  applyNoteColorChoice,
   clearOverriddenItemIcons,
   findOverriddenItemIcons,
   folderColor,
   folderLookKey,
   isLookColor,
   lookOf,
-  noteColorChoice,
-  noteLookKey,
   NOTES_ON,
-  restoreLooks,
   setFolderColor,
   setItemLook,
   setSubfolderColors,
-  snapshotLooks,
   tagLookKey,
-  type Look,
-  type NoteColorStyle,
 } from './itemStyles';
 import { isLiveLookIcon, sidebarRowTint, TagGlyph } from './looks/LookGlyph';
 import type { LookTarget } from './looks/LookPicker';
@@ -102,7 +96,7 @@ export interface SidebarBrowseData {
   onRequestDeleteFolder: FolderTreeProps['onRequestDelete'];
   foldersLocked: boolean;
   onFoldersLockedAction: () => void;
-  onDropOnFolder: (ids: string[], folderId: string | null) => void;
+  onDropOnFolder: (ids: string[], folderId: string | null, space?: import('./spaceIds').SpaceId) => void;
   onDropOnTag: (ids: string[], tag: string) => void;
 
   folderSortField: FolderSortField;
@@ -140,6 +134,78 @@ export interface SidebarBrowseData {
   mutateSettings: (fn: (prev: UserSettings) => UserSettings) => void;
   onLooksLocked: () => void;
   onLooksSaved: () => void;
+}
+
+function SortRow({
+  label,
+  hint,
+  active,
+  dir,
+  onSelect,
+  onToggleDir,
+}: {
+  label: string;
+  /**
+   * One line under the label, shown only while the row is selected. The
+   * folder tree's Custom order needs it: no single word says "drag the
+   * folders around", and a label long enough to say it does not fit
+   * beside two one-word siblings.
+   */
+  hint?: string;
+  active: boolean;
+  dir: 'asc' | 'desc' | null;
+  onSelect: () => void;
+  onToggleDir: () => void;
+}) {
+  const { t } = useTranslation('shell');
+  return (
+    <>
+    <div className="flex items-center gap-2 py-1">
+      <button
+        type="button"
+        onClick={onSelect}
+        className={`flex items-center gap-1.5 flex-1 ${TOUCH_ROW} text-start group`}
+      >
+        <span
+          // 14 px, the size of the switch rows' icons, so both columns of labels start at one edge.
+          className={`shrink-0 w-3.5 h-3.5 rounded-full border-[1.5px] flex items-center justify-center transition ${
+            active
+              ? 'border-accent'
+              : 'border-pn-muted/50 group-hover:border-pn-muted'
+          }`}
+        >
+          {active && (
+            <span className="w-1.5 h-1.5 rounded-full bg-accent-fill" aria-hidden />
+          )}
+        </span>
+        <span className="text-body text-pn">
+          {label}
+        </span>
+      </button>
+      {active && dir && (
+        <HoverLabel label={dir === 'asc' ? t('listPrefs.ascending') : t('listPrefs.descending')} position="above">
+        <button
+          type="button"
+          onClick={onToggleDir}
+          aria-label={dir === 'asc' ? t('listPrefs.switchToDescending') : t('listPrefs.switchToAscending')}
+          // -my-1: the button keeps its 28 px target without making its row taller than a switch row.
+          className={`shrink-0 flex items-center gap-1 px-1.5 h-7 ${TOUCH_ROW} -my-1 rounded hover:bg-pn/5 transition`}
+        >
+          <span className="text-meta font-medium text-accent uppercase">{dir === 'asc' ? t('listPrefs.asc') : t('listPrefs.desc')}</span>
+          {dir === 'asc' ? (
+            <SortAscending className="text-accent" />
+          ) : (
+            <SortDescending className="text-accent" />
+          )}
+        </button>
+        </HoverLabel>
+      )}
+    </div>
+    {active && hint && (
+      <div className="ps-5 pb-1 -mt-0.5 text-small text-pn-muted">{hint}</div>
+    )}
+    </>
+  );
 }
 
 /**
@@ -338,7 +404,7 @@ export function SidebarBrowse({
   renderList?: boolean;
 }) {
   const { t } = useTranslation('shell');
-  const { spaceName } = useSpaces();
+  const { spaceName, occupied } = useSpaces();
   const {
     home,
     spaces,
@@ -386,8 +452,6 @@ export function SidebarBrowse({
     onLooksSaved,
   } = browse;
 
-  const newTagInputRef = useRef<HTMLInputElement | null>(null);
-
   // Register inline tag inputs on the shared Escape stack so pressing Escape
   // inside a flyout cancels only the input first, not the whole flyout.
   useEscapeToClose(() => {
@@ -400,14 +464,10 @@ export function SidebarBrowse({
   );
 
   // The look picker, opened from a folder or a tag row menu or glyph click.
-  // `before` is what Cancel puts back: every pick saves at once.
-  const [lookEdit, setLookEdit] = useState<{
-    target: LookTarget;
-    before: { looks: Record<string, Look>; tintNotes: boolean; noteColorStyle: NoteColorStyle };
-  } | null>(null);
+  const [lookEdit, setLookEdit] = useState<LookTarget | null>(null);
   const lookSaved = useRef(false);
   const lookSubfolderIds = useMemo(() => {
-    const id = lookEdit?.target.kind === 'folder' ? lookEdit.target.folderId : undefined;
+    const id = lookEdit?.kind === 'folder' ? lookEdit.folderId : undefined;
     return id ? [...subtreeIds(folders, id)].filter((f) => f !== id) : [];
   }, [folders, lookEdit]);
   const foldersById = useMemo(() => new Map(folders.map((f) => [f.id, f])), [folders]);
@@ -425,7 +485,7 @@ export function SidebarBrowse({
 
   // A click on a folder or tag icon opens its look picker, for the accounts
   // that can use it. Mouse only: on touch the icon is part of the row a
-  // thumb taps to open, and the row menu still carries "Icon and color".
+  // thumb taps to open, and the row menu still carries "Color & icon".
   const glyphOpensLook =
     proUnlocked(isPro) && typeof window !== 'undefined' && window.matchMedia('(hover: hover)').matches;
 
@@ -434,25 +494,7 @@ export function SidebarBrowse({
       onLooksLocked();
       return;
     }
-    const isLive = (id: string) => isLiveLookIcon(id, userSettings.customIcons);
-    const overriddenNotes =
-      target.kind === 'folder' && target.folderId
-        ? findOverriddenItemIcons({ kind: 'folder', folderId: target.folderId }, liveItems, folders, userSettings.itemStyles, isLive).noteIds
-        : target.kind === 'tag'
-          ? findOverriddenItemIcons({ kind: 'tag', tag: target.name }, liveItems, folders, userSettings.itemStyles, isLive).noteIds
-          : [];
-    const keys = [
-      ...(target.folderId ? [...subtreeIds(folders, target.folderId)].map(folderLookKey) : [target.lookKey]),
-      ...overriddenNotes.map(noteLookKey),
-    ];
-    setLookEdit({
-      target,
-      before: {
-        looks: snapshotLooks(userSettings.itemStyles, keys),
-        tintNotes: userSettings.tintNotes,
-        noteColorStyle: userSettings.noteColorStyle,
-      },
-    });
+    setLookEdit(target);
   }
 
   function openFolderLook(id: string) {
@@ -519,11 +561,6 @@ export function SidebarBrowse({
           void handleDeleteTag(tag);
         },
       },
-      /* "Delete Tag & Notes" is disabled for now - we may bring
-         it back later. Keep the handler + i18n keys wired so
-         re-enabling is a one-line uncomment:
-         { label: t('tagsRail.deleteTagAndNotes'), icon: <Trash />, destructive: true, onSelect: () => void browse.handleDeleteTagAndNotes(tag) }
-      */
     ];
     return (
       <ContextMenu
@@ -632,7 +669,7 @@ export function SidebarBrowse({
             </button>
           )}
           {!isRenaming && (
-            <span className="text-small text-pn-muted tabular-nums ms-2 me-2 shrink-0">
+            <span className="text-small text-pn-muted group-hover:text-pn-soft tabular-nums ms-2 me-2 shrink-0">
               {count}
             </span>
           )}
@@ -670,7 +707,7 @@ export function SidebarBrowse({
             itemDrop={{ overId: dropOver?.kind === 'folder' ? dropOver.key : null }}
             spaceMove={spaces?.folderMove}
             emptyText={
-              spaces?.active && spaces.active !== 'all' && spaces.active !== 'personal'
+              spaces?.active && spaces.active !== 'all' && spaces.active !== 'personal' && !occupied?.has(spaces.active)
                 ? t('spaces.spaceEmpty', { space: spaceName(spaces.active), home: spaceName('personal') })
                 : undefined
             }
@@ -719,7 +756,6 @@ export function SidebarBrowse({
                     <Hash size={SIDEBAR_ICON_PX} />
                   </span>
                   <input
-                    ref={newTagInputRef}
                     tabIndex={mobileTabIndex}
                     value={newTagDraft}
                     autoComplete="off"
@@ -773,14 +809,13 @@ export function SidebarBrowse({
       {lookEdit && (
         <Suspense fallback={null}>
           <LookPicker
-            target={lookEdit.target}
+            target={lookEdit}
             styles={userSettings.itemStyles}
             subfolderIds={lookSubfolderIds}
-            noteColors={noteColorChoice(userSettings.tintNotes, userSettings.noteColorStyle)}
             onPick={(patch) => {
               lookSaved.current = true;
               mutateSettings((prev) => {
-                const { kind, lookKey, folderId, name } = lookEdit.target;
+                const { kind, lookKey, folderId, name } = lookEdit;
                 let itemStyles: typeof prev.itemStyles;
                 if (kind === 'folder' && folderId && patch.color !== undefined) {
                   const { color, ...rest } = patch;
@@ -809,7 +844,7 @@ export function SidebarBrowse({
               });
             }}
             onSubfoldersFollow={(on) => {
-              const id = lookEdit.target.folderId;
+              const id = lookEdit.folderId;
               if (!id) return;
               lookSaved.current = true;
               mutateSettings((prev) => {
@@ -819,24 +854,6 @@ export function SidebarBrowse({
                   ? setSubfolderColors(prev.itemStyles, id, prev.folders, color)
                   : setSubfolderColors(prev.itemStyles, id, prev.folders, null, color);
                 return itemStyles === prev.itemStyles ? prev : { ...prev, itemStyles };
-              });
-            }}
-            onNoteColors={(next) => {
-              lookSaved.current = true;
-              mutateSettings((prev) => applyNoteColorChoice(prev, next));
-            }}
-            onCancel={() => {
-              const { before } = lookEdit;
-              mutateSettings((prev) => {
-                const itemStyles = restoreLooks(prev.itemStyles, before.looks);
-                if (
-                  itemStyles === prev.itemStyles &&
-                  prev.tintNotes === before.tintNotes &&
-                  prev.noteColorStyle === before.noteColorStyle
-                ) {
-                  return prev;
-                }
-                return { ...prev, itemStyles, tintNotes: before.tintNotes, noteColorStyle: before.noteColorStyle };
               });
             }}
             onClose={() => {

@@ -19,9 +19,9 @@ export type PdfEditSingleRequest = {
   /** Replace the existing attachment in-place (with Undo on the chip). */
   onReplace?: (file: File) => Promise<PdfSaveOutcome>;
   /** Save a new copy (e.g. next to the chip in an editable note, else in Files). */
-  onSaveCopy?: (file: File) => Promise<PdfSaveOutcome>;
+  onSaveCopy?: (file: File, saveInFiles?: (file: File) => Promise<PdfSaveOutcome>) => Promise<PdfSaveOutcome>;
   /** Insert exported page images into the current editable note. */
-  onInsertImages?: (files: File[]) => Promise<PdfSaveOutcome>;
+  onInsertImages?: (files: File[]) => Promise<PdfSaveOutcome & { count: number }>;
 };
 
 type PdfMergeSource = {

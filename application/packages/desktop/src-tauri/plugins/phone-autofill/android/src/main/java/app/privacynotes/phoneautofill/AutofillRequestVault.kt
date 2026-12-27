@@ -1,6 +1,9 @@
 package app.privacynotes.phoneautofill
 
+import android.content.Context
+import android.content.Intent
 import android.view.autofill.AutofillId
+import androidx.annotation.RequiresApi
 import java.security.SecureRandom
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
@@ -18,6 +21,7 @@ data class AutofillPendingRequest(
     val ignoredAutofillIds: List<AutofillId> = emptyList(),
     val inlineSpecs: List<Any> = emptyList(),
     val initialUsername: String = "",
+    val checkoutFields: List<ParsedField> = emptyList(),
 )
 
 data class SavePendingRequest(
@@ -70,16 +74,58 @@ data class CredManSelectionEntry(
  *   the entire batch immediately, and a daemon timer purges abandoned batches
  *   shortly after TTL expiry so decrypted credentials never linger in RAM.
  */
-object AutofillRequestVault {
+internal object AutofillRequestVault : RequestVault() {
     const val EXTRA_REQUEST_TOKEN = "pn_af_req_token"
     const val EXTRA_CM_TOKEN = "pn_cm_token"
+}
 
-    private const val AUTOFILL_TTL_MS = 60 * 60 * 1000L
-    private const val SAVE_TTL_MS = 5 * 60 * 1000L
-    private const val CREDMAN_TTL_MS = 60 * 1000L
-    private const val MAX_ENTRIES = 64
+internal object PasswordPickerAction {
+    private const val FORCE = "pn_cm_force_password_picker"
+    private const val BATCH = "pn_cm_picker_batch"
 
-    private data class Box<T>(val value: T, val expiresAt: Long)
+    @RequiresApi(34)
+    fun create(context: Context, batch: String) = Intent(context, PasskeyActivity::class.java).apply {
+        putExtra(PnCredentialProviderService.EXTRA_MODE, PnCredentialProviderService.MODE_GET)
+        write(batch, { k, v -> putExtra(k, v) }, { k, v -> putExtra(k, v) })
+    }
+
+    fun open(intent: Intent) = open({ intent.getBooleanExtra(it, false) }, intent::getStringExtra)
+
+    fun write(batch: String, putFlag: (String, Boolean) -> Unit, putString: (String, String) -> Unit) {
+        putFlag(FORCE, true)
+        putString(BATCH, batch)
+    }
+
+    fun open(flag: (String) -> Boolean, string: (String) -> String?): Boolean {
+        if (!flag(FORCE)) return false
+        string(BATCH)?.let(AutofillRequestVault::purgeCredManBatch)
+        return true
+    }
+}
+
+internal open class RequestVault(
+    private val nanoTime: () -> Long = System::nanoTime,
+    private val schedule: (Long, () -> Unit) -> Unit = { ms, task ->
+        reaper.schedule(task, ms, TimeUnit.MILLISECONDS)
+    },
+) {
+    private companion object {
+        private const val AUTOFILL_TTL_MS = 60 * 60 * 1000L
+        private const val SAVE_TTL_MS = 5 * 60 * 1000L
+        private const val CREDMAN_TTL_MS = 60 * 1000L
+        private const val MAX_ENTRIES = 64
+        private val reaper = Executors.newSingleThreadScheduledExecutor { runnable ->
+            Thread(runnable, "pn-af-vault-reaper").apply { isDaemon = true }
+        }
+    }
+
+    private class Deadline(now: Long, ttlMs: Long) {
+        private val end = now + TimeUnit.MILLISECONDS.toNanos(ttlMs)
+        fun remaining(now: Long) = end - now
+        fun expired(now: Long) = remaining(now) <= 0
+    }
+
+    private data class Box<T>(val value: T, val deadline: Deadline)
 
     private val rng = SecureRandom()
     private val fillMap = ConcurrentHashMap<String, Box<AutofillPendingRequest>>()
@@ -125,12 +171,9 @@ object AutofillRequestVault {
      * exact `(account, copyUpdatedAt)` generation, or `null` if not yet unlocked
      * (or if the copy changed since the last unlock).
      */
-    fun knownPasskeyRpIds(account: String, copyUpdatedAt: Long): Set<String>? {
+    fun knownPasskeyRpIds(account: String, copyUpdatedAt: Long): Set<String>? = synchronized(FillStore.STORE_LOCK) {
         if (passkeyIndexAccount != account || passkeyIndexUpdatedAt != copyUpdatedAt) return null
         return passkeyIndexRpIds
-    }
-    private val reaper = Executors.newSingleThreadScheduledExecutor { runnable ->
-        Thread(runnable, "pn-af-vault-reaper").apply { isDaemon = true }
     }
 
     fun nextRequestCode(): Int = rng.nextInt(Int.MAX_VALUE - 1) + 1
@@ -146,96 +189,62 @@ object AutofillRequestVault {
     private fun <T> prune(map: ConcurrentHashMap<String, Box<T>>, now: Long) {
         val it = map.entries.iterator()
         while (it.hasNext()) {
-            if (it.next().value.expiresAt <= now) it.remove()
+            if (it.next().value.deadline.expired(now)) it.remove()
         }
-        while (map.size >= MAX_ENTRIES) {
-            val oldest = map.entries.minByOrNull { it.value.expiresAt }?.key ?: break
+    }
+
+    private fun <T> store(map: ConcurrentHashMap<String, Box<T>>, value: T, ttlMs: Long): String {
+        val now = nanoTime()
+        prune(map, now)
+        // Credential Manager may still display every offered choice until selection or expiry.
+        while (map !== credManMap && map.size >= MAX_ENTRIES) {
+            val oldest = map.entries.minByOrNull { it.value.deadline.remaining(now) }?.key ?: break
             map.remove(oldest)
         }
-    }
-
-    private fun scheduleCredManPrune() {
-        runCatching {
-            reaper.schedule(
-                { prune(credManMap, System.currentTimeMillis()) },
-                CREDMAN_TTL_MS + 2_000L,
-                TimeUnit.MILLISECONDS,
-            )
-        }
-    }
-
-    fun storeFill(req: AutofillPendingRequest): String {
-        val now = System.currentTimeMillis()
-        prune(fillMap, now)
         val token = nextToken()
-        fillMap[token] = Box(req, now + AUTOFILL_TTL_MS)
+        map[token] = Box(value, Deadline(now, ttlMs))
+        schedule(ttlMs) { prune(map, nanoTime()) }
         return token
     }
 
-    fun peekFill(token: String?): AutofillPendingRequest? {
+    private fun <T> peek(map: ConcurrentHashMap<String, Box<T>>, token: String?): T? {
         if (token.isNullOrBlank()) return null
-        val now = System.currentTimeMillis()
-        val box = fillMap[token] ?: return null
-        if (box.expiresAt <= now) {
-            fillMap.remove(token, box)
+        val now = nanoTime()
+        val box = map[token] ?: return null
+        if (box.deadline.expired(now)) {
+            map.remove(token, box)
             return null
         }
         return box.value
     }
 
-    fun removeFill(token: String?) {
-        if (!token.isNullOrBlank()) fillMap.remove(token)
+    private fun <T> remove(map: ConcurrentHashMap<String, Box<T>>, token: String?) {
+        if (!token.isNullOrBlank()) map.remove(token)
     }
 
-    fun takeFill(token: String?): AutofillPendingRequest? {
+    private fun <T> take(map: ConcurrentHashMap<String, Box<T>>, token: String?): T? {
         if (token.isNullOrBlank()) return null
-        val box = fillMap.remove(token) ?: return null
-        return if (box.expiresAt > System.currentTimeMillis()) box.value else null
+        val box = map.remove(token) ?: return null
+        return if (!box.deadline.expired(nanoTime())) box.value else null
     }
 
-    fun storeSave(req: SavePendingRequest): String {
-        val now = System.currentTimeMillis()
-        prune(saveMap, now)
-        val token = nextToken()
-        saveMap[token] = Box(req, now + SAVE_TTL_MS)
-        runCatching {
-            reaper.schedule(
-                { prune(saveMap, System.currentTimeMillis()) },
-                SAVE_TTL_MS + 2_000L,
-                TimeUnit.MILLISECONDS,
-            )
+    fun storeFill(req: AutofillPendingRequest) = store(fillMap, req, AUTOFILL_TTL_MS)
+    fun peekFill(token: String?) = peek(fillMap, token)
+    fun removeFill(token: String?) = remove(fillMap, token)
+    fun takeFill(token: String?) = take(fillMap, token)
+
+    fun storeSave(req: SavePendingRequest) = store(saveMap, req, SAVE_TTL_MS)
+    fun peekSave(token: String?) = peek(saveMap, token)
+    fun removeSave(token: String?) = remove(saveMap, token)
+    fun takeSave(token: String?) = take(saveMap, token)
+
+    fun storeCredManSelection(sel: CredManSelectionEntry) = store(credManMap, sel, CREDMAN_TTL_MS)
+
+    fun purgeCredManBatch(batchId: String) {
+        val it = credManMap.entries.iterator()
+        while (it.hasNext()) {
+            if (it.next().value.value.batchId == batchId) it.remove()
         }
-        return token
-    }
-
-    fun peekSave(token: String?): SavePendingRequest? {
-        if (token.isNullOrBlank()) return null
-        val now = System.currentTimeMillis()
-        val box = saveMap[token] ?: return null
-        if (box.expiresAt <= now) {
-            saveMap.remove(token, box)
-            return null
-        }
-        return box.value
-    }
-
-    fun removeSave(token: String?) {
-        if (!token.isNullOrBlank()) saveMap.remove(token)
-    }
-
-    fun takeSave(token: String?): SavePendingRequest? {
-        if (token.isNullOrBlank()) return null
-        val box = saveMap.remove(token) ?: return null
-        return if (box.expiresAt > System.currentTimeMillis()) box.value else null
-    }
-
-    fun storeCredManSelection(sel: CredManSelectionEntry): String {
-        val now = System.currentTimeMillis()
-        prune(credManMap, now)
-        val token = nextToken()
-        credManMap[token] = Box(sel, now + CREDMAN_TTL_MS)
-        scheduleCredManPrune()
-        return token
     }
 
     /**
@@ -244,31 +253,25 @@ object AutofillRequestVault {
      * credential stays in RAM after the user makes a selection.
      */
     fun takeCredManSelection(token: String?): CredManSelectionEntry? {
-        val now = System.currentTimeMillis()
+        val now = nanoTime()
         if (token.isNullOrBlank()) {
             prune(credManMap, now)
             return null
         }
         val box = credManMap.remove(token)
-        if (box != null) {
-            val batchId = box.value.batchId
-            val it = credManMap.entries.iterator()
-            while (it.hasNext()) {
-                val e = it.next()
-                if (e.value.value.batchId == batchId || e.value.expiresAt <= now) {
-                    it.remove()
-                }
-            }
-            return if (box.expiresAt > now) box.value else null
-        }
+        box?.let { purgeCredManBatch(it.value.batchId) }
         prune(credManMap, now)
-        return null
+        return box?.takeUnless { it.deadline.expired(now) }?.value
     }
 
     fun clearAll() {
         fillMap.clear()
         saveMap.clear()
         credManMap.clear()
+        clearPasskeyIndex()
+    }
+
+    internal fun clearPasskeyIndex() {
         passkeyIndexAccount = null
         passkeyIndexUpdatedAt = -1L
         passkeyIndexRpIds = null

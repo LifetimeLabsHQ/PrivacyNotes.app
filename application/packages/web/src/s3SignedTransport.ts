@@ -5,7 +5,9 @@
  * (rule 7, 8.10) and returns only the headers rule 8 keeps and an S3 error's code (rule 9).
  */
 import { HEX32_KEY, UUID_SHAPE } from '@notes/shared';
-import type { RestoreOp, StorageAnswer, StorageObject, StorageOp } from './ownStorageNative';
+import type { DavPart, RestoreOp, StorageAnswer, StorageObject, StorageOp } from './ownStorageNative';
+import { STRONG_ETAG } from './ownStorageAnswers';
+import { BlobError, MAX_SEALED_BYTES, readRangeBody } from './blobStore';
 import { folderKey, objectKey } from './ownStorageNames';
 import { S3TransportError, type S3Transport } from './s3Transport';
 
@@ -27,7 +29,11 @@ const enc = (s: string) => encodeURIComponent(s).replace(/[!'()*]/g, (c) => `%${
  * command's code, as `nativeS3Transport` throws it.
  */
 export function requestOf(op: StorageOp, account: string): { method: string; key: string; query: string; headers: Record<string, string>; body?: Uint8Array } {
-  const file = (uuid: string) => `${account}/${uuid}`;
+  if (typeof account !== 'string' || !HEX32_KEY.test(account)) throw new S3TransportError('bad-account');
+  const file = (uuid: string) => {
+    if (typeof uuid !== 'string' || !UUID_SHAPE.test(uuid)) throw new S3TransportError('bad-name');
+    return `${account}/${uuid}`;
+  };
   const named = (build: () => string) => {
     try {
       return build();
@@ -36,14 +42,18 @@ export function requestOf(op: StorageOp, account: string): { method: string; key
     }
   };
   // A file's uuid or a step 3 object, never both and never neither: the command refuses either reading.
-  const keyOf = (o: { uuid: string } | { object: StorageObject }) => {
+  const keyOf = (o: { uuid: string } | { object: StorageObject | DavPart }) => {
     if ('uuid' in o === 'object' in o) throw new S3TransportError('bad-request');
-    return 'object' in o ? named(() => objectKey(account, o.object)) : file(o.uuid);
+    if ('uuid' in o) return file(o.uuid);
+    const object = o.object;
+    if (object?.kind === 'davPart') throw new S3TransportError('wrong-kind');
+    return named(() => objectKey(account, object));
   };
   switch (op.kind) {
     case 'get': {
       // A version ID or byte range reads a file; a step 3 object has neither.
       if ('object' in op && ('versionId' in op || 'range' in op)) throw new S3TransportError('bad-query');
+      if ('uuid' in op && op.versionId !== undefined && (typeof op.versionId !== 'string' || !TOKEN.test(op.versionId))) throw new S3TransportError('bad-query');
       if ('uuid' in op && op.range !== undefined) {
         if (op.versionId) throw new S3TransportError('bad-query');
         if (!BYTE_RANGE.test(op.range)) throw new S3TransportError('bad-header');
@@ -54,12 +64,11 @@ export function requestOf(op: StorageOp, account: string): { method: string; key
     case 'head':
       return { method: 'HEAD', key: keyOf(op), query: '', headers: {} };
     case 'delete':
+      if ('match' in op) throw new S3TransportError('wrong-kind');
       return { method: 'DELETE', key: keyOf(op), query: '', headers: {} };
     case 'mpCreate':
-      if (!UUID_SHAPE.test(op.uuid)) throw new S3TransportError('bad-name');
       return { method: 'POST', key: file(op.uuid), query: 'uploads=', headers: { 'content-type': 'application/octet-stream' } };
     case 'mpPart':
-      if (!UUID_SHAPE.test(op.uuid)) throw new S3TransportError('bad-name');
       if (!TOKEN.test(op.uploadId) || !Number.isInteger(op.partNumber) || op.partNumber < 1 || op.partNumber > 10_000) {
         throw new S3TransportError('bad-query');
       }
@@ -70,7 +79,6 @@ export function requestOf(op: StorageOp, account: string): { method: string; key
         headers: { 'content-type': 'application/octet-stream' },
       };
     case 'mpComplete': {
-      if (!UUID_SHAPE.test(op.uuid)) throw new S3TransportError('bad-name');
       if (!TOKEN.test(op.uploadId) || op.parts.length === 0 || op.parts.length > 10_000) {
         throw new S3TransportError('bad-query');
       }
@@ -92,7 +100,6 @@ export function requestOf(op: StorageOp, account: string): { method: string; key
       };
     }
     case 'mpAbort':
-      if (!UUID_SHAPE.test(op.uuid)) throw new S3TransportError('bad-name');
       if (!TOKEN.test(op.uploadId)) throw new S3TransportError('bad-query');
       return { method: 'DELETE', key: file(op.uuid), query: `uploadId=${enc(op.uploadId)}`, headers: {} };
     case 'put': {
@@ -100,7 +107,10 @@ export function requestOf(op: StorageOp, account: string): { method: string; key
       if ('object' in op && op.cond !== 'create') throw new S3TransportError('bad-header');
       const headers: Record<string, string> = { 'content-type': 'application/octet-stream' };
       if (op.cond === 'create') headers['if-none-match'] = '*';
-      else if (typeof op.cond === 'object') headers['if-match'] = op.cond.match;
+      else if (typeof op.cond === 'object') {
+        if (!op.cond || typeof op.cond.match !== 'string' || !STRONG_ETAG.test(op.cond.match)) throw new S3TransportError('bad-header');
+        headers['if-match'] = op.cond.match;
+      }
       return { method: 'PUT', key: keyOf(op), query: '', headers };
     }
     case 'list': {
@@ -108,6 +118,9 @@ export function requestOf(op: StorageOp, account: string): { method: string; key
       // names a file, so it pages the files alone.
       if (('folder' in op && 'everything' in op) || ('everything' in op && op.everything !== true)) throw new S3TransportError('bad-request');
       if (('folder' in op || 'everything' in op) && 'startAfter' in op) throw new S3TransportError('bad-query');
+      if (!Number.isInteger(op.maxKeys) || op.maxKeys < 1 || op.maxKeys > 1000) throw new S3TransportError('bad-query');
+      if (op.continuation !== undefined && (typeof op.continuation !== 'string' || !TOKEN.test(op.continuation) ||
+        ('startAfter' in op && op.startAfter !== undefined))) throw new S3TransportError('bad-query');
       if ('folder' in op) {
         const prefix = named(() => folderKey(account, op.folder));
         const parts = ['list-type=2', `prefix=${enc(prefix)}`, 'delimiter=%2F', `max-keys=${op.maxKeys}`];
@@ -121,7 +134,7 @@ export function requestOf(op: StorageOp, account: string): { method: string; key
         return { method: 'GET', key: '', query: parts.join('&'), headers: {} };
       }
       const parts = ['list-type=2', `prefix=${enc(`${account}/`)}`, 'delimiter=%2F', `max-keys=${op.maxKeys}`];
-      if (op.startAfter) parts.push(`start-after=${enc(file(op.startAfter))}`);
+      if (op.startAfter !== undefined) parts.push(`start-after=${enc(file(op.startAfter))}`);
       if (op.continuation) parts.push(`continuation-token=${enc(op.continuation)}`);
       return { method: 'GET', key: '', query: parts.join('&'), headers: {} };
     }
@@ -137,38 +150,54 @@ function bucketFetch(url: URL, init: RequestInit): Promise<Response> {
   return fetch(url, init);
 }
 
+const REQUEST_MS = 15 * 60_000;
+const LIST_BYTES = 80 * 1024 * 1024;
+const ERROR_BYTES = 64 * 1024;
+
 type SignedOpts = { fetch?: typeof fetch; now?: () => Date };
 
 /** One signed request to the storage, and its answer as the command frames one (rules 8 and 9). */
 async function signedSend(
   target: SignedTarget,
   secret: string,
-  built: { method: string; key: string; query: string; headers: Record<string, string>; body?: Uint8Array },
+  built: { method: string; key: string; query: string; headers: Record<string, string>; body?: Uint8Array; restoreFile?: boolean },
   body: Uint8Array | undefined,
   opts: SignedOpts,
+  beforeSend?: () => void,
 ): Promise<StorageAnswer> {
-      const { s3Url, sha256Hex, signS3 } = await import('@notes/shared/sigv4');
+      const { s3Url, sha256Hex, signS3, validS3Region, validS3KeyId } = await import('@notes/shared/sigv4');
+      if (!validS3Region(target.region)) throw new S3TransportError('bad-region');
+      if (!validS3KeyId(target.keyId)) throw new S3TransportError('bad-key-id');
       const { method, key, query, headers } = built;
       const payload = built.body ?? body ?? new Uint8Array();
       const url = s3Url(target.endpoint, target.bucket, target.style, key, query);
       const signed = await signS3(method, url, headers, await sha256Hex(payload), { region: target.region, keyId: target.keyId, key: secret }, opts.now?.() ?? new Date());
       // The runtime sets the host itself, from the URL that was signed.
       delete signed.host;
+      beforeSend?.();
       let res: Response;
       let bytes: Uint8Array;
       try {
         const sendBody = method === 'PUT' || (method === 'POST' && payload.byteLength > 0);
         const init: RequestInit = {
           method, headers: signed, body: sendBody ? (payload as Uint8Array<ArrayBuffer>) : undefined,
-          redirect: 'manual', credentials: 'omit', cache: 'no-store',
+          redirect: 'manual', credentials: 'omit', cache: 'no-store', signal: AbortSignal.timeout(REQUEST_MS),
         };
         res = opts.fetch ? await opts.fetch(url, init) : await bucketFetch(url, init);
         // A redirect is answered, never followed (rule 8). A browser hides it
         // behind an opaque answer with no status and no header: say redirect.
         if (res.type === 'opaqueredirect') return { status: 301, headers: {}, s3Code: null, body: new Uint8Array() };
         // A body cut off on the way is no answer either.
-        bytes = method === 'HEAD' ? new Uint8Array() : new Uint8Array(await res.arrayBuffer());
-      } catch {
+        // A restore can read a multipart file. Count every streamed chunk even without a length.
+        if (built.restoreFile && res.ok && Number(res.headers.get('content-length')) > MAX_SEALED_BYTES) {
+          await res.body?.cancel().catch(() => {});
+          throw new BlobError('too_large', 'too_large');
+        }
+        bytes = method === 'HEAD' ? new Uint8Array()
+          : !res.ok ? await readRangeBody(res, ERROR_BYTES, 'prefix')
+          : await readRangeBody(res, query.startsWith('list-type=') ? LIST_BYTES : built.restoreFile ? MAX_SEALED_BYTES : undefined);
+      } catch (err) {
+        if (err instanceof BlobError && err.kind === 'too_large') throw new S3TransportError('too-large');
         // A browser reports a missing CORS rule the same way (T9).
         throw new S3TransportError('network');
       }
@@ -178,7 +207,7 @@ async function signedSend(
         if (value !== null) kept[name] = value;
       }
       const success = res.status >= 200 && res.status < 300;
-      const s3Code = success ? null : (/<Code>([A-Za-z0-9._-]{1,64})<\/Code>/.exec(new TextDecoder().decode(bytes.subarray(0, 64 * 1024)))?.[1] ?? null);
+      const s3Code = success ? null : (/<Code>([A-Za-z0-9._-]{1,64})<\/Code>/.exec(new TextDecoder().decode(bytes))?.[1] ?? null);
       return { status: res.status, headers: kept, s3Code, body: success ? bytes : new Uint8Array() };
 }
 
@@ -189,7 +218,7 @@ export function signedS3Transport(
   opts: SignedOpts = {},
 ): S3Transport {
   return {
-    send: (op, body) => signedSend(target, secret, requestOf(op, account), body, opts),
+    send: (op, body, beforeSend) => signedSend(target, secret, requestOf(op, account), body, opts, beforeSend),
   };
 }
 
@@ -227,7 +256,7 @@ function restoreRequestOf(op: RestoreOp): { key: string; query: string } {
       }
       // History stays in the storage, unread.
       const kind = (op.object as { kind?: unknown } | null)?.kind;
-      if (kind !== 'note' && kind !== 'settings' && kind !== 'list') throw new S3TransportError('wrong-kind');
+      if (op.object?.kind === 'davPart' || (kind !== 'note' && kind !== 'settings' && kind !== 'list')) throw new S3TransportError('wrong-kind');
       try {
         return { key: objectKey(account, op.object), query: '' };
       } catch {
@@ -248,7 +277,8 @@ export function signedRestoreTransport(target: SignedTarget, secret: string, opt
   return {
     async send(op) {
       const { key, query } = restoreRequestOf(op);
-      const answer = await signedSend(target, secret, { method: 'GET', key, query, headers: {} }, undefined, opts);
+      const restoreFile = op.kind === 'get' && 'uuid' in op;
+      const answer = await signedSend(target, secret, { method: 'GET', key, query, headers: {}, restoreFile }, undefined, opts);
       if (op.kind !== 'top' || answer.status < 200 || answer.status >= 300) return answer;
       const { parseCommonPrefixes, parseListing } = await import('./s3Backend');
       const xml = new TextDecoder().decode(answer.body);

@@ -19,7 +19,7 @@
     "pickColor": "Scegli un colore del testo",
     "table": "Tabella",
     "quote": "Citazione",
-    "callout": "Riquadro",
+    "callout": "Riquadri e badge",
     "inlineCode": "Codice in linea",
     "strikethrough": "Barrato",
     "codeBlock": "Blocco di codice",
@@ -47,7 +47,9 @@
     "footnote": "Nota a piè di pagina",
     "spoiler": "Spoiler",
     "copyBox": "Riquadro da copiare",
-    "customize": "Personalizza la barra di formattazione"
+    "formatPainter": "Copia formato",
+    "formatPainterLocked": "Copia formato (bloccato)",
+    "customize": "Personalizza la barra"
   },
   "align": {
     "left": "Allinea a sinistra",
@@ -72,10 +74,24 @@
   },
   "heading": {
     "normalText": "Testo normale",
-    "level": "Titolo {{level}}"
+    "level": "Titolo {{level}}",
+    "size": "Dimensione H{{level}}",
+    "sizeScope": "Tutti i titoli H{{level}} della nota"
+  },
+  "badge": {
+    "tab": "Badge",
+    "edit": "Modifica badge",
+    "text": "Testo del badge",
+    "defaultIcon": "Icona predefinita",
+    "remove": "Rimuovi badge",
+    "noIcon": "Nessuna icona",
+    "select": "Posiziona il cursore nel testo o seleziona un'etichetta con formattazione uniforme."
   },
   "callout": {
+    "label": "Riquadro",
+    "tab": "Riquadri",
     "pickerLabel": "Inserisci riquadro",
+    "customIcon": "Icona personalizzata",
     "remove": "Rimuovi riquadro",
     "collapse": "Comprimi riquadro",
     "expand": "Espandi riquadro",
@@ -190,12 +206,52 @@
     "replace": "Sostituisci",
     "replaceTitle": "Sostituisci questa occorrenza",
     "replaceAll": "Tutte",
-    "replaceAllTitle": "Sostituisci tutte le occorrenze",
+    "replaceAllTitle": "Sostituisci tutto",
     "caseSensitive": "Maiuscole/minuscole",
     "closeReplace": "Chiudi trova e sostituisci",
     "hideReplace": "Nascondi sostituzione",
     "replacedCount_one": "{{count}} sostituita",
     "replacedCount_other": "{{count}} sostituite"
+  },
+  "vim": {
+    "settings": {
+      "title": "Tasti Vim nella vista Markdown",
+      "configTitle": "Configurazione Vim (vimrc)",
+      "tabIntro": "Modifica modale pensata per la tastiera: spostati, seleziona, modifica ed esegui comandi senza toccare il mouse. Primo approccio a Vim? Premi <kbd>i</kbd> per scrivere, <kbd>Esc</kbd> per spostarti.",
+      "toggleFrom": "Attiva o disattiva da:",
+      "doorNoteMenu": "... Menu nota",
+      "doorFooter": "Piè di pagina Markdown",
+      "doorNinja": "Ninja ({{key}})",
+      "useExample": "Usa esempio",
+      "proTeaser": "La modalità Vim e il file vimrc personalizzato sono inclusi in Pro.",
+      "help": "Rimuovere la mappatura di un tasto integrato lo disattiva.",
+      "browserKeys": "I browser riservano <kbd>Ctrl+W</kbd>, <kbd>Ctrl+N</kbd> e <kbd>Ctrl+T</kbd>.",
+      "vimrc": "vimrc",
+      "line": "Riga {{line}}: {{message}}",
+      "more": "Tab inserisce quattro spazi (usa set noexpandtab per le tabulazioni). :normal non può leggere gli appunti. xmap equivale a vmap: non esiste la modalità Selezione. compatible, syntax e filetype non hanno effetto.",
+      "refBasics": "Basi (inizia da qui)",
+      "refPower": "Mosse avanzate",
+      "ref": {
+        "insert": "Scrivi testo (modalità Inserimento)",
+        "normal": "Torna alla modalità Normale",
+        "move": "Sposta il cursore",
+        "deleteUndo": "Elimina riga / Annulla / Ripeti",
+        "saveClose": "Salva nota / Chiudi nota",
+        "textObjects": "Cambia parola / elimina virgolette",
+        "visual": "Selezione Visuale / Riga / Blocco",
+        "macros": "Registra e riproduci macro",
+        "searchReplace": "Cerca / Sostituisci tutto",
+        "markdown": "Salta tra i titoli / Riallinea testo",
+        "formatted": "Passa alla vista formattata"
+      }
+    },
+    "door": {
+      "label": "Vim",
+      "on": "ATTIVO",
+      "toggleOn": "Attiva i tasti Vim",
+      "toggleOff": "Disattiva i tasti Vim",
+      "ninjaDetail": "Modifica modale e vimrc nella vista Markdown"
+    }
   },
   "outline": {
     "show": "Mostra struttura",
@@ -299,6 +355,9 @@
     "filter": "Filtra per tag"
   },
   "codeBlock": {
+    "diagramAlt": "Diagramma Mermaid",
+    "diagramFailed": "Impossibile mostrare l'anteprima del diagramma. Controlla la sintassi o prova con un diagramma di flusso, di sequenza o entità-relazione più piccolo.",
+    "diagramUnavailable": "Impossibile caricare l'anteprima Mermaid. Controlla la connessione e riprova.",
     "copyFailed": "Errore",
     "wrap": "Manda a capo le righe lunghe",
     "showAll_one": "Mostra {{count}} riga",
@@ -353,6 +412,7 @@
     "back": "Torna al testo",
     "unused": "Non usata nel testo",
     "remove": "Rimuovi nota",
+    "pasteTooLarge": "Troppo testo della nota a piè di pagina da incollare. Copia una selezione più piccola e riprova.",
     "missing": "Nessun testo per la nota. Fai clic per aggiungerlo.",
     "ariaRef": "Nota {{n}}",
     "ariaSection": "Note a piè di pagina"

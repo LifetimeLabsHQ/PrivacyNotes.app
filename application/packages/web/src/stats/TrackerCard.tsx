@@ -1,7 +1,8 @@
 import type { TFunction } from 'i18next';
 import type { DaySeries, TrackerDescriptor } from '../wellnessTypes';
 import { aggregate } from '../trackerSeries';
-import { formatNumber, formatPlain, formatValue, levelLabel, moodColor } from './wellnessModel';
+import { formatNumber, formatPlain, formatValue, levelLabel } from './wellnessModel';
+import { moodColor } from '../moodColors';
 
 /** The chart form a tracker's kind takes on a card and in Explore. */
 export function chartSpecFor(d: TrackerDescriptor, series: DaySeries, weekly: boolean) {
@@ -67,7 +68,7 @@ export function cardNumbers(d: TrackerDescriptor, series: DaySeries, t: TFunctio
       };
     default: {
       if (a.n === 0) return { headline: '-', sub: t('stats:wellness.trackers.empty') };
-      const headline = d.aggregate === 'sum' ? formatNumber(a.sum, 1) : formatValue(d, a.avg ?? 0, t, d.kind === 'scale' ? 1 : 1);
+      const headline = d.aggregate === 'sum' ? formatNumber(a.sum, 1) : formatValue(d, a.avg ?? 0, t);
       const sub = d.aggregate === 'sum'
         ? t('stats:wellness.trackers.sumDays', { count: a.n })
         : `${t('stats:wellness.trackers.avgDays', { count: a.n })}, ${t('stats:wellness.trackers.latestLowHigh', {

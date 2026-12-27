@@ -9,15 +9,18 @@ import { useTranslation } from 'react-i18next';
 import { browser } from 'wxt/browser';
 import { INBOX_SSH_LIMITS, type InboxSshKeyEdit, type SshKeyCopyEntry } from '@notes/shared/extension';
 import { extractKeyComment, sshKeyFingerprint } from '@web/sshKeyBody';
-import { Fingerprint, Key, Lock, NotePencil, Shield, Tag, Terminal } from '@web/icons';
-import { Button } from '@web/ui/Button';
+import { OPENSSH_BEGIN } from '@web/sshKeyFormat';
+import { Calendar, Fingerprint, Key, Lock, NotePencil, Shield, Tag, Terminal } from '@web/icons';
+import { newLoginField } from '@web/loginExtras';
+import { SshKeyGenerator } from '@web/SshKeyGenerator';
 import { VaultFieldAction } from '@web/ui/VaultFieldAction';
+import { VaultAddBar, type VaultAddChip } from '@web/VaultAddBar';
 import { FIELD_CLASS, FieldLabel, NO_TEXT_ASSIST } from '@web/formFields';
-import { PasswordField } from '@web/PasswordText';
+import { PasswordField, usePasswordReveal } from '@web/PasswordText';
 import { SETTINGS_HELP } from '@web/settingsUI';
 import { copyAndClear, copyPlain } from '../../src/copy';
 import type { SshFormDraft } from '../../src/draft';
-import { sshEditBase } from '../../src/pending';
+import { isPendingItem, sshEditBase } from '../../src/pending';
 import type { OrganizeContext } from './ClipView';
 import type { Notice } from './Footer';
 import { ItemSheetFooter, ItemSheetForm, savedNotice, sheetDraft, useItemSheet, useSheetDraft } from './ItemSheet';
@@ -36,45 +39,54 @@ export function AddSshKeyView({ organize, onDone, edit, persistDraft = true, ini
   onDone: (notice: Notice | null) => void;
 }) {
   const { t } = useTranslation('extension');
+  const pendingEdit = Boolean(edit && isPendingItem(edit.item));
   const [name, setName] = useState(initialDraft?.name ?? edit?.name ?? '');
   const [label, setLabel] = useState(initialDraft?.label ?? edit?.label ?? '');
   const [host, setHost] = useState(initialDraft?.host ?? edit?.host ?? '');
-  const [publicKey, setPublicKey] = useState(initialDraft?.publicKey ?? edit?.publicKey ?? '');
+  // Drafts cannot retain the private half. Restore the previous public key
+  // too, so closing an unsaved replacement never splits the pair.
+  const [draftPublicKey, setDraftPublicKey] = useState(initialDraft?.publicKey ?? edit?.publicKey ?? '');
+  const [generatedPublicKey, setGeneratedPublicKey] = useState<string | null>(null);
+  const publicKey = generatedPublicKey ?? draftPublicKey;
   const [expires, setExpires] = useState(initialDraft?.expires ?? edit?.expires ?? '');
   const [fingerprint, setFingerprint] = useState(edit?.fingerprint ?? '');
   // SSH private keys and passphrases are never persisted in popup session drafts.
   const [privateKey, setPrivateKey] = useState('');
   const [showPrivate, setShowPrivate] = useState(false);
   const [passphrase, setPassphrase] = useState('');
-  const [showPassphrase, setShowPassphrase] = useState(false);
+  const [showPassphrase, setShowPassphrase, passphraseRef] = usePasswordReveal();
   const [copied, setCopied] = useState<string | null>(null);
   const [generating, setGenerating] = useState(false);
-  const [genError, setGenError] = useState<string | null>(null);
   const [notes, setNotes] = useState(initialDraft?.notes ?? (edit && !edit.notesOmitted ? (edit.notes ?? '') : ''));
   const sheet = useItemSheet({ edit, initialDraft, organize, onDone });
   const { fieldsOmitted, notesOmitted, customFields, customItems, customError, pinned, busy, done } = sheet;
+  const [showPassphraseField, setShowPassphraseField] = useState(false);
+  const [showExpiry, setShowExpiry] = useState(() => Boolean(expires));
+  const [showNotes, setShowNotes] = useState(() => Boolean(notes));
+
+  useEffect(() => { if (expires) setShowExpiry(true); }, [expires]);
 
   // The private key and passphrase never go into the draft.
   useSheetDraft(!done && persistDraft, () => {
     const hasDraft = edit
       ? Boolean(
           sheet.draftCommonDirty ||
-          name !== edit.name || label !== (edit.label ?? '') || host !== (edit.host ?? '') || publicKey !== edit.publicKey ||
+          name !== edit.name || label !== (edit.label ?? '') || host !== (edit.host ?? '') || draftPublicKey !== edit.publicKey ||
           expires !== (edit.expires ?? '') ||
           (!notesOmitted && notes !== (edit.notes ?? '')),
         )
       : Boolean(
           sheet.draftCommonDirty ||
-          name.trim() || label.trim() || host.trim() || publicKey.trim() || expires ||
+          name.trim() || label.trim() || host.trim() || draftPublicKey.trim() || expires ||
           notes.trim(),
         );
     if (!hasDraft) return null;
     const data: SshFormDraft = {
-      name, label, host, publicKey, expires,
+      name, label, host, publicKey: draftPublicKey, expires,
       customFields, notes, ...sheet.draftOrganize,
     };
     return sheetDraft('Ssh', edit, returnTo, data);
-  }, [edit, returnTo, notesOmitted, sheet.draftCommonDirty, sheet.draftOrganize, name, label, host, publicKey, expires, customFields, notes]);
+  }, [edit, returnTo, notesOmitted, sheet.draftCommonDirty, sheet.draftOrganize, name, label, host, draftPublicKey, expires, customFields, notes]);
 
   useEffect(() => {
     if (!copied) return;
@@ -106,31 +118,7 @@ export function AddSshKeyView({ organize, onDone, edit, persistDraft = true, ini
   const hasAnyContent = Boolean(
     name.trim() || label.trim() || host.trim() || publicKey.trim() || privateKey.trim() || passphrase || notes.trim() || customItems.length > 0 || expires,
   );
-  const canSave = !busy && !done && !customError && (edit ? !unchanged : hasAnyContent);
-
-  const handleGenerate = async () => {
-    setGenerating(true);
-    setGenError(null);
-    try {
-      const { generateEd25519Pair } = await import('@web/sshKeyGen');
-      const result = await generateEd25519Pair(label);
-      if (result) {
-        setPublicKey(result.publicKey);
-        setPrivateKey(result.privateKey);
-        setShowPrivate(true);
-        if (!name.trim()) {
-          const comment = extractKeyComment(result.publicKey);
-          if (comment) setName(comment);
-        }
-      } else {
-        setGenError(t('ssh.generateUnsupported'));
-      }
-    } catch {
-      setGenError(t('ssh.generateUnsupported'));
-    } finally {
-      setGenerating(false);
-    }
-  };
+  const canSave = !generating && !busy && !done && !customError && (edit ? !unchanged : hasAnyContent);
 
   const saveEdit = (ssh: SshKeyCopyEntry) => sheet.send(() => {
     const request = {
@@ -165,6 +153,43 @@ export function AddSshKeyView({ organize, onDone, edit, persistDraft = true, ini
     }, savedNotice(t, t('notice.sshSaved')));
   };
 
+  const passphraseVisible = !pendingEdit && (showPassphraseField || Boolean(passphrase));
+  const expiryVisible = showExpiry || Boolean(expires);
+  const notesVisible = !notesOmitted && (showNotes || Boolean(notes));
+  const addChips: VaultAddChip[] = [];
+  if (customFields.length === 0 && !customError) {
+    addChips.push({
+      key: 'field',
+      label: t('shell:repeat.custom'),
+      icon: <Tag />,
+      onAdd: () => sheet.setCustomFields([...customFields, newLoginField('text')]),
+    });
+  }
+  if (!pendingEdit && !passphraseVisible) {
+    addChips.push({
+      key: 'passphrase',
+      label: t('common:sshKeyForm.passphrase'),
+      icon: <Shield />,
+      onAdd: () => setShowPassphraseField(true),
+    });
+  }
+  if (!expiryVisible) {
+    addChips.push({
+      key: 'expiry',
+      label: t('shell:vaultItem.fieldExpires'),
+      icon: <Calendar />,
+      onAdd: () => setShowExpiry(true),
+    });
+  }
+  if (!notesOmitted && !notesVisible) {
+    addChips.push({
+      key: 'notes',
+      label: t('notes:newMenu.note'),
+      icon: <NotePencil />,
+      onAdd: () => setShowNotes(true),
+    });
+  }
+
   return (
     <ItemSheetForm canSave={canSave} onSave={() => void save()}>
       <SheetHeader
@@ -192,26 +217,33 @@ export function AddSshKeyView({ organize, onDone, edit, persistDraft = true, ini
           dir="auto"
         />
       </div>
-      <div>
-        <Button action="generate" onClick={() => void handleGenerate()} disabled={generating || busy || done} className="bg-surface-2 shadow-xs">
-          {generating ? t('ssh.generating') : t('ssh.generateEd25519')}
-        </Button>
-        {genError && <p className="mt-1 text-small text-warning">{genError}</p>}
-      </div>
+      {!pendingEdit && (
+        <SshKeyGenerator label={label} generating={generating} setGenerating={setGenerating} disabled={busy || done}
+          onGenerated={pair => {
+            setGeneratedPublicKey(pair.publicKey);
+            setPrivateKey(pair.privateKey);
+            setShowPrivate(true);
+            const comment = extractKeyComment(pair.publicKey);
+            if (!name.trim() && comment) setName(comment);
+          }} />
+      )}
       <div>
         <FieldLabel icon={<Key />} htmlFor="pn-ssh-public">{t('common:sshKeyForm.publicKey')}</FieldLabel>
         <div className="flex gap-1.5 items-start">
           <textarea
             id="pn-ssh-public"
-            value={publicKey}
-            onChange={(e) => setPublicKey(e.target.value)}
+            value={publicKey} disabled={generating}
+            onChange={(e) => {
+              if (generatedPublicKey === null) setDraftPublicKey(e.target.value);
+              else setGeneratedPublicKey(e.target.value);
+            }}
             onBlur={() => {
               if (!name.trim() && publicKey.trim()) {
                 const comment = extractKeyComment(publicKey);
                 if (comment) setName(comment);
               }
             }}
-            placeholder="ssh-ed25519 AAAA..."
+            placeholder="ssh-ed25519 … / ssh-rsa …"
             rows={3}
             {...NO_TEXT_ASSIST}
             dir="ltr"
@@ -219,6 +251,7 @@ export function AddSshKeyView({ organize, onDone, edit, persistDraft = true, ini
           />
           <VaultFieldAction
             kind="copy"
+            disabled={!publicKey.trim()}
             active={copied === 'publicKey'}
             title={t('common:sshKeyForm.copyPublicKey')}
             onClick={() => {
@@ -243,78 +276,55 @@ export function AddSshKeyView({ organize, onDone, edit, persistDraft = true, ini
           </div>
         </div>
       )}
-      <div>
-        <FieldLabel icon={<Lock />} htmlFor="pn-ssh-private">{t('common:sshKeyForm.privateKey')}</FieldLabel>
-        <div className="flex gap-1.5 items-start">
-          <div className="flex-1 min-w-0">
-            {showPrivate || edit ? (
-              <textarea
-                id="pn-ssh-private"
-                value={privateKey}
-                onChange={(e) => setPrivateKey(e.target.value)}
-                placeholder={edit ? t('ssh.privateKeyReplacePlaceholder') : '-----BEGIN OPENSSH PRIVATE KEY-----'}
-                rows={edit && !privateKey ? 2 : 5}
-                {...NO_TEXT_ASSIST}
-                dir="ltr"
-                className={`${FIELD_CLASS} !bg-surface-2 shadow-xs font-mono text-small resize-y`}
-              />
-            ) : (
-              <button
-                type="button"
-                id="pn-ssh-private"
-                onClick={() => setShowPrivate(true)}
-                className={`${FIELD_CLASS} !bg-surface-2 shadow-xs font-mono text-small text-pn-muted text-start min-h-[3.5rem] flex items-center cursor-pointer`}
-              >
-                {privateKey ? t('ssh.showPrivateKey') : t('ssh.privateKeyRevealHint')}
-              </button>
-            )}
+      {!pendingEdit && (
+        <>
+          <div>
+            <FieldLabel icon={<Lock />} htmlFor="pn-ssh-private">{t('common:sshKeyForm.privateKey')}</FieldLabel>
+            <div className="flex gap-1.5 items-start">
+              <div className="flex-1 min-w-0">
+                {showPrivate || edit ? (
+                  <textarea
+                    id="pn-ssh-private"
+                    value={privateKey} disabled={generating}
+                    onChange={(e) => setPrivateKey(e.target.value)}
+                    placeholder={edit ? t('ssh.privateKeyReplacePlaceholder') : OPENSSH_BEGIN}
+                    rows={edit && !privateKey ? 2 : 5}
+                    {...NO_TEXT_ASSIST}
+                    dir="ltr"
+                    className={`${FIELD_CLASS} !bg-surface-2 shadow-xs font-mono text-small resize-y`}
+                  />
+                ) : (
+                  <button
+                    type="button"
+                    id="pn-ssh-private"
+                    onClick={() => setShowPrivate(true)}
+                    className={`${FIELD_CLASS} !bg-surface-2 shadow-xs font-mono text-small text-pn-muted text-start min-h-[3.5rem] flex items-center cursor-pointer`}
+                  >
+                    {privateKey ? t('ssh.showPrivateKey') : t('ssh.privateKeyRevealHint')}
+                  </button>
+                )}
+              </div>
+              {!edit && (
+                <VaultFieldAction
+                  kind="reveal"
+                  active={showPrivate}
+                  title={showPrivate ? t('ssh.hidePrivateKey') : t('ssh.showPrivateKey')}
+                  onClick={() => setShowPrivate((v) => !v)}
+                />
+              )}
+              {privateKey && (
+                <VaultFieldAction
+                  kind="copy"
+                  active={copied === 'privateKey'}
+                  title={t('common:sshKeyForm.copyPrivateKey')}
+                  onClick={() => void copyAndClear(privateKey).then((ok) => { if (ok) setCopied('privateKey'); })}
+                />
+              )}
+            </div>
+            {edit && <p className={`mt-1 ${SETTINGS_HELP}`}>{t('ssh.privateKeyEditHelp')}</p>}
           </div>
-          {!edit && (
-            <VaultFieldAction
-              kind="reveal"
-              active={showPrivate}
-              title={showPrivate ? t('ssh.hidePrivateKey') : t('ssh.showPrivateKey')}
-              onClick={() => setShowPrivate((v) => !v)}
-            />
-          )}
-          {privateKey && (
-            <VaultFieldAction
-              kind="copy"
-              active={copied === 'privateKey'}
-              title={t('common:sshKeyForm.copyPrivateKey')}
-              onClick={() => void copyAndClear(privateKey).then((ok) => { if (ok) setCopied('privateKey'); })}
-            />
-          )}
-        </div>
-        {edit && <p className={`mt-1 ${SETTINGS_HELP}`}>{t('ssh.privateKeyEditHelp')}</p>}
-      </div>
-      <div>
-        <FieldLabel icon={<Shield />} htmlFor="pn-ssh-passphrase">{t('common:sshKeyForm.passphrase')}</FieldLabel>
-        <div className="flex gap-1.5">
-          <PasswordField
-            id="pn-ssh-passphrase"
-            value={passphrase}
-            onChange={(e) => setPassphrase(e.target.value)}
-            revealed={showPassphrase}
-            placeholder={edit ? t('ssh.passphraseReplacePlaceholder') : t('common:sshKeyForm.passphrasePlaceholder')}
-            fieldClass={`${FIELD_CLASS} !bg-surface-2 shadow-xs`}
-          />
-          <VaultFieldAction
-            kind="reveal"
-            active={showPassphrase}
-            title={showPassphrase ? t('common:sshKeyForm.hide') : t('common:sshKeyForm.show')}
-            onClick={() => setShowPassphrase((v) => !v)}
-          />
-          {passphrase && (
-            <VaultFieldAction
-              kind="copy"
-              active={copied === 'passphrase'}
-              title={t('common:sshKeyForm.copyPassphrase')}
-              onClick={() => void copyAndClear(passphrase).then((ok) => { if (ok) setCopied('passphrase'); })}
-            />
-          )}
-        </div>
-      </div>
+        </>
+      )}
       <div>
         <FieldLabel icon={<Terminal />} htmlFor="pn-ssh-host">{t('common:sshKeyForm.host')}</FieldLabel>
         <div className="flex gap-1.5">
@@ -334,6 +344,7 @@ export function AddSshKeyView({ organize, onDone, edit, persistDraft = true, ini
           />
           <VaultFieldAction
             kind="copy"
+            disabled={!host.trim()}
             active={copied === 'host'}
             title={t('common:sshKeyForm.copyHost')}
             onClick={() => {
@@ -342,9 +353,38 @@ export function AddSshKeyView({ organize, onDone, edit, persistDraft = true, ini
           />
         </div>
       </div>
-      <VaultCustomFields fields={customFields} onChange={sheet.setCustomFields} appendOnly={fieldsOmitted} />
-      {customError && <p className="text-small text-danger">{customError}</p>}
-      {!notesOmitted && (
+      {passphraseVisible && (
+        <div>
+          <FieldLabel icon={<Shield />} htmlFor="pn-ssh-passphrase">{t('common:sshKeyForm.passphrase')}</FieldLabel>
+          <div className="flex gap-1.5 [&_input]:bg-surface-2 [&_input]:shadow-xs">
+            <PasswordField
+              inputRef={passphraseRef}
+              id="pn-ssh-passphrase"
+              value={passphrase}
+              onChange={(e) => setPassphrase(e.target.value)}
+              revealed={showPassphrase}
+              placeholder={edit ? t('ssh.passphraseReplacePlaceholder') : t('common:sshKeyForm.passphrasePlaceholder')}
+              fieldClass={FIELD_CLASS}
+            />
+            <VaultFieldAction
+              kind="reveal"
+              active={showPassphrase}
+              title={showPassphrase ? t('common:sshKeyForm.hide') : t('common:sshKeyForm.show')}
+              onClick={() => setShowPassphrase(!showPassphrase)}
+            />
+            {passphrase && (
+              <VaultFieldAction
+                kind="copy"
+                active={copied === 'passphrase'}
+                title={t('common:sshKeyForm.copyPassphrase')}
+                onClick={() => void copyAndClear(passphrase).then((ok) => { if (ok) setCopied('passphrase'); })}
+              />
+            )}
+          </div>
+        </div>
+      )}
+      {expiryVisible && <VaultExpiryField value={expires} onChange={setExpires} />}
+      {notesVisible && (
         <div>
           <FieldLabel icon={<NotePencil />} htmlFor="pn-ssh-notes">{t('common:cardForm.notes')}</FieldLabel>
           <textarea
@@ -359,8 +399,14 @@ export function AddSshKeyView({ organize, onDone, edit, persistDraft = true, ini
           />
         </div>
       )}
+      {(customFields.length > 0 || Boolean(customError)) && (
+        <>
+          <VaultCustomFields fields={customFields} onChange={sheet.setCustomFields} appendOnly={fieldsOmitted} />
+          {customError && <p className="text-small text-danger">{customError}</p>}
+        </>
+      )}
+      <VaultAddBar chips={addChips} disabled={busy || done} />
       {!edit && organize && <OrganizeFields {...organize} {...sheet.organizeProps} />}
-      <VaultExpiryField value={expires} onChange={setExpires} />
       <ItemSheetFooter error={sheet.error} busy={busy} done={done} canSave={canSave} onCancel={sheet.cancel} />
     </ItemSheetForm>
   );

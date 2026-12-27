@@ -7,6 +7,7 @@
 import { liveVotes, parseShipped, rankThemes } from './themeVotes';
 import { handleClipFetch } from './clipFetchRoute';
 import { fromOwnSite, handleCampaignRoute, injectSource, loadSources, resolveReferrer } from './worker/campaigns';
+import { helpPath, LOCALIZED_PAGES, LOCALE_TO_SLUG } from './src/localeRoutes';
 import { handleBadge, handleFavicon } from './worker/imageProxies';
 import { APEX_HOST, APEX_ORIGIN, DEMO_HOST, LOCALE_SLUGS, withEmptyFragment, type Env, type ExecutionContext, type ExportedHandler } from './worker/shared';
 
@@ -30,7 +31,7 @@ const CSP = [
   "style-src 'self' 'unsafe-inline'",
   // data: and blob: read bytes already on the device (a picture inside a
   // paste) and can send nothing out.
-  "connect-src 'self' data: blob: https://sync.privacynotes.app https://files.privacynotes.app https://releases.privacynotes.app https://maps.privacynotes.app https://plugins.privacynotes.app https://api.pwnedpasswords.com https://challenges.cloudflare.com",
+  "connect-src 'self' data: blob: https://sync.privacynotes.app https://files.privacynotes.app https://collab.privacynotes.app wss://collab.privacynotes.app https://releases.privacynotes.app https://maps.privacynotes.app https://plugins.privacynotes.app https://api.pwnedpasswords.com https://challenges.cloudflare.com",
   "img-src 'self' data: blob: https://sync.privacynotes.app",
   "frame-src https://challenges.cloudflare.com",
   "font-src 'self' data:",
@@ -106,14 +107,14 @@ const SECURITY_HEADERS: Record<string, string> = {
   'X-Content-Type-Options': 'nosniff',
   'X-Frame-Options': 'DENY',
   'Referrer-Policy': 'strict-origin-when-cross-origin',
-  'Permissions-Policy': 'camera=(self), microphone=(self), geolocation=(), payment=(self "https://buy.paddle.com")',
+  'Permissions-Policy': 'camera=(self), microphone=(self), geolocation=(), payment=()',
 };
 
-// The old /faq paths (apex and every locale slug, hub and sub-paths) 301 to
-// /help so indexed links and bookmarks keep working; fragments survive.
-// The slug list mirrors LOCALE_TO_SLUG in src/localeRoutes.ts by hand: the
-// Worker is a separate bundle. Add new slugs here too.
-const FAQ_TO_HELP = /^\/((?:de|fr|it|es|nl|pl|pt|br|ja|ko|cn|tw|ca|cs|sk|tr|sv|ar|uk|ru|th|en)\/)?faq(\/.*)?$/;
+const HELP_BY_LEGACY_PREFIX = new Map([
+  ['', helpPath('en')],
+  ...Object.entries(LOCALE_TO_SLUG).map(([locale, slug]): [string, string] => [slug, helpPath(locale)]),
+]);
+const LEGACY_FAQ = /^(\/[a-z]{2})?\/faq(\/.*)?$/;
 
 // Every path the client-side app answers for; keep in sync with the route
 // branches of src/main.tsx (the Worker cannot import app code). The assets
@@ -163,10 +164,20 @@ const ROBOTS_BLOCKED = `User-agent: *
 Disallow: /
 `;
 
+const NO_REFERRER_PATHS = new Set([CRYPTO_CHECKOUT_PATH, '/auth/connect', '/auth/desktop', '/auth/callback']);
+
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     try {
-      return await route(request, env, ctx);
+      const response = await route(request, env, ctx);
+      const path = new URL(request.url).pathname.replace(/\/+$/, '');
+      const noReferrer = NO_REFERRER_PATHS.has(path);
+      if (path !== CHECKOUT_PATH && !noReferrer) return response;
+      // Redirects (trailing-slash 301s, pay-host redirects) carry the query too.
+      const headers = new Headers(response.headers);
+      headers.set('Cache-Control', 'no-store');
+      if (noReferrer) headers.set('Referrer-Policy', 'no-referrer');
+      return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
     } catch (err) {
       // The path and the error only. The query string stays out: the favicon
       // proxy carries a domain there.
@@ -179,6 +190,14 @@ export default {
 
 async function route(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
   const url = new URL(request.url);
+
+  // Only the country estimate leaves the edge. Checkout uses the provider's own billing country.
+  if (url.pathname === '/pro-region' && [APEX_HOST, APP_HOST, PAY_HOST].includes(url.hostname)) {
+    const country = (request as Request & { cf?: { country?: string } }).cf?.country ?? '';
+    return new Response(/^[A-Z]{2}$/.test(country) ? country : '', {
+      headers: { 'Cache-Control': 'private, no-store', 'Access-Control-Allow-Origin': '*', 'Content-Type': 'text/plain' },
+    });
+  }
 
   // ── The checkout host answers its one page and nothing else ──
   if (url.hostname === PAY_HOST) return routePayHost(request, url, env);
@@ -193,6 +212,7 @@ async function route(request: Request, env: Env, ctx: ExecutionContext): Promise
   }
 
   // ── /favicon?domain=X ────────────────────────────────────────
+  if (url.hostname === DEMO_HOST && /^\/favicon[/]*$/.test(url.pathname)) return new Response(null, { status: 404 });
   if (url.pathname === '/favicon') {
     return handleFavicon(request, url, env, ctx);
   }
@@ -220,21 +240,26 @@ async function route(request: Request, env: Env, ctx: ExecutionContext): Promise
   // split across hosts. /help/icons/ is exempt: the Import modal shows those
   // icons in-app, and the document CSP has no apex img-src entry.
   // /crypto-checkout goes too, with an empty fragment like the card checkout.
+  if (url.pathname === '/download' || url.pathname === '/en/downloads') {
+    const origin = url.hostname === APP_HOST ? APEX_ORIGIN : url.origin;
+    return Response.redirect(`${origin}/downloads${url.search}`, 301);
+  }
   if (url.hostname === APP_HOST) {
     const p = url.pathname;
+    const slug = '/' + p.split('/')[1];
+    const sitePage = LOCALE_SLUGS.has(slug) ? p.slice(slug.length) : p;
     if (
       p === CRYPTO_CHECKOUT_PATH ||
       LOCALE_SLUGS.has(p) ||
-      p === '/help' ||
-      (p.startsWith('/help/') && !p.startsWith('/help/icons/')) ||
+      sitePage === '/help' ||
+      (sitePage.startsWith('/help/') && !sitePage.startsWith('/help/icons/')) ||
+      LOCALIZED_PAGES.includes(sitePage) ||
       p === '/changelog' ||
       p === '/changelog/feed.xml' ||
       p === '/changelog.md' ||
+      p === '/features.md' ||
       p.startsWith('/docs/') ||
       p === '/roadmap' ||
-      p === '/themes' ||
-      p === '/brand' ||
-      p === '/licenses' ||
       LANDING_SLUGS.has(p) ||
       p.startsWith('/vs/') ||
       p.startsWith('/for/') ||
@@ -259,12 +284,10 @@ async function route(request: Request, env: Env, ctx: ExecutionContext): Promise
   }
 
   // ── Legacy /faq → /help (301) ────────────────────────────────
-  const faqMatch = url.pathname.match(FAQ_TO_HELP);
-  if (faqMatch) {
-    let target = `/${faqMatch[1] ?? ''}help${faqMatch[2] ?? ''}`;
-    // Drop any legacy trailing slash so old /faq/<id>/ links land on the
-    // no-slash canonical in one hop instead of two.
-    if (target.length > 1 && target.endsWith('/')) target = target.slice(0, -1);
+  const faqMatch = url.pathname.match(LEGACY_FAQ);
+  const helpBase = faqMatch && HELP_BY_LEGACY_PREFIX.get(faqMatch[1] ?? '');
+  if (faqMatch && helpBase) {
+    const target = `${helpBase}${faqMatch[2] ?? ''}`.replace(/\/$/, '');
     return Response.redirect(`${url.origin}${target}${url.search}`, 301);
   }
 
@@ -310,41 +333,42 @@ async function route(request: Request, env: Env, ctx: ExecutionContext): Promise
   }
 
   // ── Client-side app routes: serve the SPA shell ─────────────
-  // Fetched as "/" rather than "/index.html" so html_handling has
-  // nothing to rewrite; the assets layer resolves the root to
-  // dist/index.html. Status is forced to 200 - these are real pages,
-  // they just have no pre-rendered file of their own. A 304 for the
-  // browser's own conditional request stays a 304 (withSecurityHeaders).
-  if (APP_ROUTES.has(url.pathname)) {
+  // On the apex, serve the pre-rendered English homepage at "/" directly so
+  // crawlers and AI agents get full HTML at the canonical URL with no redirect.
+  // Demo, OAuth return and legacy signed-in apex MoveScreen queries keep the SPA.
+  const apexMarketingRoot =
+    url.hostname === APEX_HOST &&
+    url.pathname === '/' &&
+    !url.searchParams.has('demo') &&
+    !url.searchParams.has('code') &&
+    !url.searchParams.has('legacy');
+
+  if (APP_ROUTES.has(url.pathname) && !apexMarketingRoot) {
     const shell = await env.ASSETS.fetch(new Request(new URL('/', url).toString(), request));
     return withSecurityHeaders(shell, url, 200);
   }
 
-  // ── Referring-site resolution, server-side ──────────────────
-  // The browser never sees the host map or sends a raw referrer anywhere, or a
-  // reader watching the network tab would see their intranet hostname leave.
-  // The Worker resolves the Referer here and injects the result for the page.
+  // Assets can serve HTML without an Accept header, including a real 404
+  // that needs the page headers but no partner lookup.
+  const assetReq = apexMarketingRoot ? new Request(new URL('/en', url).toString(), request) : request;
+  const asset = await env.ASSETS.fetch(assetReq);
+  const response = withSecurityHeaders(await withThemeVotes(asset, url, env, ctx), url);
+
+  // Resolve here so the browser never sends a raw referrer to the list service.
   const referer = request.headers.get('Referer') ?? '';
   if (
-    (url.hostname === APEX_HOST || url.hostname === DEMO_HOST) &&
-    !url.searchParams.has('ref') &&
     referer &&
+    (url.hostname === APEX_HOST || url.hostname === DEMO_HOST) &&
+    (request.method === 'GET' || request.method === 'HEAD') &&
+    response.status === 200 &&
+    response.headers.get('content-type')?.includes('text/html') &&
+    !url.searchParams.has('ref') &&
     !fromOwnSite(referer)
   ) {
     const slug = resolveReferrer(referer, await loadSources());
-    if (slug) {
-      const page = await env.ASSETS.fetch(request);
-      return injectSource(withSecurityHeaders(await withThemeVotes(page, url, env, ctx), url), slug);
-    }
+    if (slug) return injectSource(response, slug);
   }
-
-  // ── Everything else: a pre-rendered page, a real file, or 404 ──
-  // not_found_handling: "404-page" means the assets layer answers an
-  // unknown path with dist/404.html and a 404 status, so soft 404s are
-  // gone. Nothing here needs to special-case that: the 404 page is HTML
-  // and picks up the same headers.
-  const response = await env.ASSETS.fetch(request);
-  return withSecurityHeaders(await withThemeVotes(response, url, env, ctx), url);
+  return response;
 }
 
 /**
@@ -369,6 +393,8 @@ async function routePayHost(request: Request, url: URL, env: Env): Promise<Respo
   return Response.redirect(`${APEX_ORIGIN}${url.pathname}${url.search}`, 301);
 }
 
+const THEME_PAGES = new Set(Object.keys(LOCALE_TO_SLUG).map(locale => locale === 'en' ? '/themes' : LOCALE_TO_SLUG[locale] + '/themes'));
+
 /**
  * /themes with the current upvotes: the page lists its threads and their
  * baked counts in a meta tag, and each count and card carries its thread.
@@ -376,7 +402,7 @@ async function routePayHost(request: Request, url: URL, env: Env): Promise<Respo
  * answer.
  */
 async function withThemeVotes(response: Response, url: URL, env: Env, ctx: ExecutionContext): Promise<Response> {
-  if (url.pathname !== '/themes' || !response.ok || !(response.headers.get('content-type') ?? '').includes('text/html')) {
+  if (!THEME_PAGES.has(url.pathname) || !response.ok || !(response.headers.get('content-type') ?? '').includes('text/html')) {
     return response;
   }
   const live = await liveVotes(env.GITHUB_TOKEN, ctx);
@@ -392,15 +418,19 @@ async function withThemeVotes(response: Response, url: URL, env: Env, ctx: Execu
     .on('article[data-thread]', {
       element(el) {
         const r = ranks.get(Number(el.getAttribute('data-thread')));
-        const on = /--on:(\d+)/.exec(el.getAttribute('style') ?? '')?.[1];
-        if (r && on !== undefined) el.setAttribute('style', `--ov:${r.ov};--on:${on}`);
+        // The palette is on the same style attribute as the vote rank.
+        const style = el.getAttribute('style');
+        if (r && style) el.setAttribute('style', style.replace(/--ov:\d+/, `--ov:${r.ov}`));
       },
     })
     .on('a.vote[data-thread]', {
       element(el) {
         thread = Number(el.getAttribute('data-thread'));
         const r = ranks.get(thread);
-        if (r) el.setAttribute('aria-label', `${r.votes} ${r.votes === 1 ? 'vote' : 'votes'}, upvote on GitHub`);
+        if (r) {
+          const label = el.getAttribute('data-vote-label');
+          el.setAttribute('aria-label', label ? label.replace('{{votes}}', String(r.votes)) : `${r.votes} ${r.votes === 1 ? 'vote' : 'votes'}, upvote on GitHub`);
+        }
       },
     })
     .on('a.vote .vc', {

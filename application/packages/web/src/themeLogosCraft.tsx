@@ -1,589 +1,354 @@
 import { useId, type ComponentType } from 'react';
-import { ThemeTile } from './themeIconTile';
+import { ThemeTile } from './themeIconTile.tsx';
 import type { CraftThemeLogoId } from './themeLogoResolver';
 import type { ThemeLogoProps } from './themeLogos';
 
-/**
- * Jack-o-Lantern (`jackolantern`, sidebar `#0A0710`):
- * Carved glowing Halloween pumpkin with warm candlelight radiating through
- * jagged grin and eyes against the violet-black midnight sidebar.
- */
 function JackOLanternMark({ className = 'w-full h-full' }: ThemeLogoProps) {
   const uid = useId().replace(/:/g, '');
-  const aura = `pn-jl-a-${uid}`;
-  const skin = `pn-jl-s-${uid}`;
-  const fire = `pn-jl-f-${uid}`;
+  const pumpkin = `pn-jackolantern-pumpkin-${uid}`;
+  const ember = `pn-jackolantern-ember-${uid}`;
 
   return (
     <ThemeTile
-      className={className} top="#241636" mid="#130B1E" bottom="#090510" dir="v" glow="#FF8C1A" glowOpacity={0.38} glowY="56%" rim="#FF8C1A" rimOpacity={0.56} bevel={0.18} shade={0.36} scale={0.95}
+      className={className} top="#211630" mid="#563259" bottom="#FF8B37" dir="v"
+      glow="#FF6724" glowOpacity={0.44} glowY="59%"
+      rim="#FFAC43" rimOpacity={0.46} bevel={0.12} shade={0.1}
       defs={
         <>
-        <radialGradient id={aura} cx="50%" cy="56%" r="48%">
-          <stop offset="0%" stopColor="#FF8C1A" stopOpacity="0.52" />
-          <stop offset="68%" stopColor="#FF5E00" stopOpacity="0.18" />
-          <stop offset="100%" stopColor="#0A0710" stopOpacity="0" />
-        </radialGradient>
-        <radialGradient id={skin} cx="38%" cy="38%" r="68%">
-          <stop offset="0%" stopColor="#FFB347" />
-          <stop offset="48%" stopColor="#F57A10" />
-          <stop offset="86%" stopColor="#B84200" />
-          <stop offset="100%" stopColor="#7A2400" />
-        </radialGradient>
-        <linearGradient id={fire} x1="50%" y1="0%" x2="50%" y2="100%">
-          <stop offset="0%" stopColor="#FFFFFF" />
-          <stop offset="48%" stopColor="#FFF099" />
-          <stop offset="100%" stopColor="#FFB82E" />
-        </linearGradient>
-              </>
+          <radialGradient id={pumpkin} cx="35%" cy="26%" r="78%">
+            <stop stopColor="#FFB832" />
+            <stop offset="0.5" stopColor="#EF5C12" />
+            <stop offset="1" stopColor="#A32A17" />
+          </radialGradient>
+          <linearGradient id={ember} x2="0.25" y2="1">
+            <stop stopColor="#FFFBB5" />
+            <stop offset="1" stopColor="#FFBD23" />
+          </linearGradient>
+        </>
       }
     >
-<circle cx="50" cy="56" r="47" fill={`url(#${aura})`} />
-      {/* Gnarled moss-green pumpkin stem */}
-      <path d="M46 27 C45 18 49 11 58 9 C56 15 55 20 56 27 Z" fill="#6BB554" stroke="#2D5720" strokeWidth="1.8" strokeLinejoin="round" />
-      {/* Ribbed pumpkin lobes */}
-      <ellipse cx="27" cy="58" rx="19" ry="28" fill="#B54100" stroke="#591C00" strokeWidth="1.8" />
-      <ellipse cx="73" cy="58" rx="19" ry="28" fill="#B54100" stroke="#591C00" strokeWidth="1.8" />
-      <ellipse cx="38" cy="58" rx="22" ry="31" fill={`url(#${skin})`} />
-      <ellipse cx="62" cy="58" rx="22" ry="31" fill={`url(#${skin})`} />
-      <ellipse cx="50" cy="58" rx="20" ry="32" fill={`url(#${skin})`} stroke="#8F3000" strokeWidth="1.4" />
-      {/* Blazing candlelit carved eyes, nose, and jagged toothy grin */}
-      <polygon points="34,40 22,54 44,53" fill={`url(#${fire})`} stroke="#3B0E00" strokeWidth="2.4" strokeLinejoin="round" />
-      <polygon points="66,40 78,54 56,53" fill={`url(#${fire})`} stroke="#3B0E00" strokeWidth="2.4" strokeLinejoin="round" />
-      <polygon points="50,52 45,61 55,61" fill={`url(#${fire})`} stroke="#3B0E00" strokeWidth="2" strokeLinejoin="round" />
-      <path
-        d="M24 65 L34 70 L37 65 L44 71 L50 66 L56 71 L63 65 L66 70 L76 65 C71 79 62 84 50 84 C38 84 29 79 24 65 Z"
-        fill={`url(#${fire})`}
-        stroke="#3B0E00"
-        strokeWidth="2.4"
-        strokeLinejoin="round"
-      />
+      <circle cx="69" cy="26" r="17" fill="#FFCE7F" />
+      <path d="M7 21Q15 19 20 24L21 21L23 24Q28 18 36 20Q32 22 32 27Q26 26 22 32Q18 27 13 28Q12 23 7 21ZM69 15L74 16L79 13L75 20Z" fill="#1B132D" />
+      <path d="M0 66L14 51L22 64L86 61L96 48L100 57V100H0Z" fill="#2C1736" />
+      <path d="M36 18L37 12L39 17L44 18L39 19L37 24L36 19L31 18ZM84 40L86 34L88 40L92 42L88 43L86 48L84 43L80 42Z" fill="#F7B55A" />
+      <path d="M40 37Q45 18 65 15L66 22Q53 20 53 36Z" fill="#A57234" />
+      <ellipse cx="50" cy="82" rx="42" ry="9" fill="#301525" />
+      <path d="M51 33C15 15 0 59 21 79Q29 87 41 84Q54 90 64 84C103 86 97 17 51 33Z" fill={`url(#${pumpkin})`} />
+      <path d="M43 32Q19 45 34 79Q11 48 43 32M57 32Q84 46 67 81Q92 47 57 32" fill="#AC2A15" />
+      <path d="M11 54Q15 82 43 84Q22 91 11 68ZM90 47Q87 73 63 84Q87 81 90 47" fill="#921936" opacity={0.55} />
+      <path d="M53 34Q69 27 76 38Q68 33 61 34L57 38ZM47 36L50 33L49 45Z" fill="#FFC64C" />
+      <path d="M19 46L44 53Q29 69 19 46M81 46L56 53Q71 69 81 46M19 62L33 67L35 63L45 68V73L55 72L56 67L68 64L70 68L81 61Q56 103 19 62" fill="#441529" />
+      <path d="M24 50L40 55Q30 62 24 50M76 50L60 55Q70 62 76 50M26 68L34 71L37 67L42 70V75H58L59 70L66 68L69 72L75 68Q52 94 26 68M50 54L55 63H45Z" fill={`url(#${ember})`} />
+      <path d="M25 40Q33 30 44 34Z" fill="#FFC862" />
+      <path d="M42 79L58 78Q51 84 42 79M29 53L35 55L31 56ZM71 53L65 55L69 56Z" fill="#FFFFBB" />
     </ThemeTile>
   );
 }
 
-/**
- * Candy Cane (`candycane000`, sidebar `#FCEFF1`):
- * Glossy peppermint-striped candy cane outlined cleanly for contrast on blush
- * white, tied with a holly-green ribbon bow and festive crimson berry.
- */
 function CandyCaneMark({ className = 'w-full h-full' }: ThemeLogoProps) {
-  const uid = useId().replace(/:/g, '');
-  const clip = `pn-cc-c-${uid}`;
-  const canePath = 'M34 38 C34 22 45 14 58 14 C71 14 80 23 80 35 C80 43 75 48 69 48 C63 48 60 44 60 39 C60 35 58 32 54 32 C50 32 48 35 48 41 L36 86 C35 90 31 92 27 91 C23 90 21 86 22 82 Z';
+  const holly = `pn-candycane-holly-${useId().replace(/:/g, '')}`;
 
   return (
     <ThemeTile
-      className={className} top="#FFF6F7" mid="#FADCE1" bottom="#F0C0C8" dir="d" glow="#FFFFFF" glowOpacity={0.55} glowY="44%" rim="#C8102E" rimOpacity={0.48} bevel={0.58} shade={0.11} scale={1.04} dx={1.5} dy={-3}
+      className={className} top="#FFF9E9" mid="#FFDADF" bottom="#F496A0" dir="v"
+      rim="#B62341" rimOpacity={0.46} bevel={0.12} shade={0.1}
       defs={
-        <>
-        <clipPath id={clip}><path d={canePath} /></clipPath>
-              </>
+        <linearGradient id={holly} x2="0.24" y2="1">
+          <stop stopColor="#36976A" />
+          <stop offset="0.52" stopColor="#125344" />
+          <stop offset="1" stopColor="#093438" />
+        </linearGradient>
       }
     >
-{/* Crisp glossy white peppermint base */}
-      <path d={canePath} fill="#FFFFFF" />
-      {/* Bold diagonal peppermint-red stripes clipped inside the cane */}
-      <g clipPath={`url(#${clip})`} stroke="#C8102E" strokeWidth="9.5">
-        <line x1="20" y1="22" x2="72" y2="8" />
-        <line x1="24" y1="36" x2="88" y2="20" />
-        <line x1="22" y1="51" x2="86" y2="35" />
-        <line x1="16" y1="67" x2="62" y2="55" />
-        <line x1="12" y1="83" x2="56" y2="71" />
-        <line x1="14" y1="95" x2="48" y2="86" />
+      <g transform="rotate(27 50 50)">
+        <path d="M44 88V37C44 11 78 12 78 35" fill="none" stroke="#9C1936" strokeWidth="18" strokeLinecap="round" strokeLinejoin="round" opacity="0.23" />
+        <path d="M40 86V34C40 7 74 8 74 32" fill="none" stroke="#C70C31" strokeWidth="18" strokeLinecap="round" strokeLinejoin="round" />
+        <path d="M31 79L49 66V77L32 90ZM31 55L49 42V54L31 67ZM31 32L51 25L49 33L31 43ZM40 13Q44 8 53 6L58 24L52 26ZM68 9L77 16L63 27L59 24ZM65 32L82 26Q86 38 75 41Z" fill="#FFF9EB" />
+        <path d="M35 84V35Q35 12 58 12" fill="none" stroke="#FFFFFF" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" opacity="0.44" />
+        <path d="M46 37L48 33L49 86Q47 94 41 95Q45 91 45 80ZM71 19L77 17Q90 35 75 41L79 31Z" fill="#870E3D" opacity={0.32} />
+        <path d="M39 20Q44 13 49 13M65 14L69 16" fill="none" stroke="#FFFFFF" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" opacity={0.8} />
       </g>
-      {/* Gloss highlight + crisp peppermint outline so white stripes pop on #FCEFF1 */}
-      <path d="M38 35 C39 24 47 19 57 19" fill="none" stroke="#FFFFFF" strokeWidth="2.8" strokeLinecap="round" opacity="0.72" />
-      <path d={canePath} fill="none" stroke="#8C0D22" strokeWidth="2.4" strokeLinejoin="round" />
-      {/* Festive holly-green bow & twin leaves tied around the cane */}
-      <path d="M40 53 C30 44 19 46 17 55 C25 60 34 59 41 56 Z" fill="#1F6B3A" stroke="#124223" strokeWidth="1.6" strokeLinejoin="round" />
-      <path d="M46 55 C57 49 69 52 70 61 C61 65 52 62 45 58 Z" fill="#2A854A" stroke="#124223" strokeWidth="1.6" strokeLinejoin="round" />
-      <path d="M43 58 L37 73 L43 69 L48 74 L46 58 Z" fill="#1F6B3A" stroke="#124223" strokeWidth="1.4" strokeLinejoin="round" />
-      <circle cx="43" cy="56" r="5" fill="#C8102E" stroke="#7A0A1D" strokeWidth="1.5" />
-      <circle cx="41.5" cy="54.5" r="1.5" fill="#FF9AA8" />
+      <path d="M45 60Q27 44 9 49Q17 54 12 60Q22 59 22 69Q38 71 45 60Q62 45 81 56Q71 59 75 68Q64 66 63 76Q48 73 45 60" fill={`url(#${holly})`} />
+      <path d="M18 53L43 60L24 60ZM48 61L73 58L59 64Z" fill="#5BA765" />
+      <circle cx="44" cy="62" r="8" fill="#A7082E" />
+      <circle cx="52" cy="56" r="7" fill="#F23A3D" />
+      <circle cx="50" cy="54" r="2" fill="#FFFFFF" />
+      <path d="M16 53L37 59L24 58ZM54 61L73 56L61 61Z" fill="#78BC78" />
+      <path d="M38 60Q38 54 45 55Z" fill="#FF7D76" />
+      <circle cx="42" cy="60" r="1.5" fill="#FFF2EE" />
     </ThemeTile>
   );
 }
 
-/**
- * Marmalade Sandwich (`marmaladesan`, sidebar `#E2E8EE`):
- * Chunky glass jar glowing with golden-orange marmalade, topped with a classic
- * red fabric cap and navy-blue coat-button label tag.
- */
 function MarmaladeSandwichMark({ className = 'w-full h-full' }: ThemeLogoProps) {
   const uid = useId().replace(/:/g, '');
-  const jam = `pn-ms-j-${uid}`;
-  const cap = `pn-ms-c-${uid}`;
+  const jam = `pn-marmaladesandwich-jam-${uid}`;
 
   return (
     <ThemeTile
-      className={className} top="#FBF7EE" mid="#E8EEF3" bottom="#CFD9E4" dir="d" glow="#FFD580" glowOpacity={0.34} glowY="56%" rim="#1F4E9A" rimOpacity={0.48} bevel={0.56} shade={0.12} scale={0.95}
+      className={className} top="#D6EDFF" mid="#95BAD8" bottom="#244C7C" dir="v"
+      rim="#264A70" rimOpacity={0.46} bevel={0.12} shade={0.1}
       defs={
-        <>
-        <linearGradient id={jam} x1="18%" y1="15%" x2="82%" y2="88%">
-          <stop offset="0%" stopColor="#FFC145" />
-          <stop offset="48%" stopColor="#E67A19" />
-          <stop offset="100%" stopColor="#A63B0E" />
+        <linearGradient id={jam} x2="0.25" y2="1">
+          <stop stopColor="#FFAA14" />
+          <stop offset="0.5" stopColor="#EC4A06" />
+          <stop offset="1" stopColor="#A33214" />
         </linearGradient>
-        <linearGradient id={cap} x1="0%" y1="0%" x2="0%" y2="100%">
-          <stop offset="0%" stopColor="#DE3535" />
-          <stop offset="100%" stopColor="#941818" />
-        </linearGradient>
-              </>
       }
     >
-{/* Plump glass marmalade jar */}
-      <path
-        d="M28 33 H72 C79 36 82 44 82 54 V76 C82 86 75 92 65 92 H35 C25 92 18 86 18 76 V54 C18 44 21 36 28 33 Z"
-        fill={`url(#${jam})`}
-        stroke="#4A220A"
-        strokeWidth="2.6"
-        strokeLinejoin="round"
-      />
-      {/* Candied orange-peel flecks suspended in the marmalade */}
-      <rect x="26" y="45" width="7" height="3.2" rx="1.4" transform="rotate(-18 26 45)" fill="#FFE08C" opacity="0.82" />
-      <rect x="66" y="74" width="8" height="3.2" rx="1.4" transform="rotate(20 66 74)" fill="#FFE08C" opacity="0.78" />
-      <rect x="27" y="76" width="7" height="3" rx="1.4" transform="rotate(14 27 76)" fill="#FFF0B8" opacity="0.72" />
-      {/* Glossy curved glass jar highlight */}
-      <path d="M25 46 V74 C25 79 27 83 31 85" fill="none" stroke="#FFFFFF" strokeWidth="3.4" strokeLinecap="round" opacity="0.58" />
-      {/* Navy-blue coat-colored front jar label with cream frame */}
-      <rect x="31" y="51" width="38" height="26" rx="4.5" fill="#1F4E9A" stroke="#F7F1E6" strokeWidth="2.4" />
-      <circle cx="50" cy="64" r="7.5" fill="#F59E0B" />
-      <circle cx="50" cy="64" r="4.5" fill="#FFE08C" />
-      <path d="M50 56.5 V71.5 M42.5 64 H57.5" stroke="#B14416" strokeWidth="1.4" />
-      {/* Iconic Paddington crimson scalloped fabric lid + ribbon tie */}
-      <path
-        d="M24 17 C24 11 33 8 50 8 C67 8 76 11 76 17 L79 28 C73 32 66 29 58 31 C52 33 48 33 42 31 C34 29 27 32 21 28 Z"
-        fill={`url(#${cap})`}
-        stroke="#5E0E0E"
-        strokeWidth="2.2"
-        strokeLinejoin="round"
-      />
-      <path d="M27 29 H73" stroke="#1F4E9A" strokeWidth="4.2" strokeLinecap="round" />
+      <path d="M0 50H100V100H0Z" fill="#FFFAE4" />
+      <path d="M0 59H100V72H0ZM0 85H100V98H0ZM6 50H19V100H6ZM32 50H45V100H32ZM58 50H71V100H58ZM84 50H97V100H84Z" fill="#5889BE" opacity="0.65" />
+      <ellipse cx="52" cy="83" rx="41" ry="8" fill="#16355B" opacity="0.42" />
+      <path d="M11 57L58 24L94 57L90 75L37 89L11 74Z" fill="#672114" />
+      <path d="M11 56L94 53V68L76 73V82Q72 88 68 82L67 75L36 83L11 69Z" fill={`url(#${jam})`} />
+      <path d="M10 47L54 16L95 47L92 59L35 75L10 60Z" fill="#D6842E" />
+      <path d="M10 48L36 59L35 75L10 60Z" fill="#A74616" />
+      <path d="M38 67L86 52L84 55Z" fill="#FFCE76" />
+      <path d="M10 47L46 14Q52 10 60 16L95 47L36 64Z" fill="#FFF0BF" />
+      <path d="M22 46L51 21Q56 18 61 24L83 44L37 57Z" fill={`url(#${jam})`} />
+      <path d="M37 42Q55 52 66 32M44 36L50 31" fill="none" stroke="#FFE16C" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M17 27Q17 13 33 12Q34 25 17 27" fill="#E57816" />
+      <path d="M17 27Q7 26 9 13Q20 15 17 27" fill="#285D44" />
+      <path d="M12 46L46 14Q52 10 60 16L50 15ZM26 46L38 37L30 45ZM48 50L68 46L53 51Z" fill="#FFF9DA" />
+      <path d="M39 76L65 69L61 73L44 76ZM70 76Q75 78 72 83L70 82Z" fill="#FFBD4E" />
+      <circle cx="54" cy="29" r="2" fill="#FFFEC2" />
     </ThemeTile>
   );
 }
 
-/**
- * Honeycomb (`honeycomb000`, sidebar `#FBEFC9`):
- * Three interlocking sculpted golden-amber honeycomb cells with a glossy
- * honey drop dripping from the base.
- */
 function HoneycombMark({ className = 'w-full h-full' }: ThemeLogoProps) {
   const uid = useId().replace(/:/g, '');
-  const cell = `pn-hc-c-${uid}`;
-  const drop = `pn-hc-d-${uid}`;
-
-  const hex = (cx: number, cy: number, r: number) => {
-    const pts: string[] = [];
-    for (let i = 0; i < 6; i++) {
-      const a = (Math.PI / 3) * i - Math.PI / 6;
-      pts.push(`${(cx + r * Math.cos(a)).toFixed(1)},${(cy + r * Math.sin(a)).toFixed(1)}`);
-    }
-    return pts.join(' ');
-  };
+  const cell = `pn-honeycomb-cell-${uid}`;
 
   return (
     <ThemeTile
-      className={className} top="#FFFBEF" mid="#FCEFC4" bottom="#EED48A" dir="d" glow="#FFD24C" glowOpacity={0.34} glowY="48%" rim="#8A5A00" rimOpacity={0.48} bevel={0.56} shade={0.12} scale={0.92} dx={-1} dy={-5}
+      className={className} top="#FFF6CA" mid="#FFD676" bottom="#E69026" dir="v"
+      rim="#995614" rimOpacity={0.46} bevel={0.12} shade={0.1}
       defs={
-        <>
-        <radialGradient id={cell} cx="35%" cy="30%" r="72%">
-          <stop offset="0%" stopColor="#FFE282" />
-          <stop offset="52%" stopColor="#E69B19" />
-          <stop offset="100%" stopColor="#9E5E00" />
+        <radialGradient id={cell} cx="35%" cy="26%" r="78%">
+          <stop stopColor="#FFCA42" />
+          <stop offset="0.5" stopColor="#E9970C" />
+          <stop offset="1" stopColor="#A95008" />
         </radialGradient>
-        <linearGradient id={drop} x1="30%" y1="10%" x2="75%" y2="90%">
-          <stop offset="0%" stopColor="#FFE899" />
-          <stop offset="50%" stopColor="#E69500" />
-          <stop offset="100%" stopColor="#8A4B00" />
-        </linearGradient>
-              </>
       }
     >
-{/* 3 interlocking honey hexagons */}
-      <g stroke="#6E4400" strokeWidth="3.4" strokeLinejoin="round">
-        <polygon points={hex(34, 34, 21)} fill={`url(#${cell})`} />
-        <polygon points={hex(68, 34, 21)} fill={`url(#${cell})`} />
-        <polygon points={hex(51, 63, 21)} fill={`url(#${cell})`} />
+      <path d="M0 9L17 0L34 10V30L17 40L0 30ZM39 9L56 0L73 10V30L56 40L39 30ZM78 9L95 0L112 10V30L95 40L78 30ZM-18 44L0 34L17 44V64L0 74L-18 64ZM83 44L100 34L118 44V64L100 74L83 64ZM0 79L17 69L34 79V99L17 109L0 99ZM39 79L56 69L73 79V99L56 109L39 99ZM78 79L95 69L112 79V99L95 109L78 99Z" fill={`url(#${cell})`} />
+      <path d="M0 9L17 0L34 10L17 4ZM40 10L56 0L72 10L56 4ZM1 79L17 69L34 79L17 73ZM81 10L95 1L99 4L95 4Z" fill="#FFF3B7" />
+      <g transform="rotate(-28 50 50)">
+        <path d="M67 50Q74 28 84 35M67 50Q63 29 72 26" fill="none" stroke="#43251A" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+        <path d="M45 52C-1 21 48 -4 50 39C65 -5 96 30 54 52Z" fill="#FFFDF3" />
+        <path d="M46 47L25 24Q43 36 46 47M54 47L71 20Q68 37 54 47" fill="#B8DDDD" />
+        <path d="M10 57C27 38 59 30 70 53C64 78 29 76 10 57Z" fill="#302027" />
+        <path d="M20 49Q25 45 31 44Q24 56 30 67L22 64ZM42 41L52 42Q43 57 51 71L41 71Q33 58 42 41" fill="#FFCE29" />
+        <circle cx="67" cy="54" r="14" fill="#302027" />
+        <circle cx="71" cy="50" r="3" fill="#FFFFFF" />
+        <path d="M14 59Q37 75 61 63L55 69Q34 77 14 59" fill="#FAC188" opacity={0.72} />
+        <path d="M55 51Q60 39 72 43Q63 41 55 51" fill="#684337" />
+        <path d="M23 48L28 46L25 51L21 53ZM44 43L50 41L46 46L40 47Z" fill="#FFF5B8" />
       </g>
-      {/* Inner translucent golden wax bevels */}
-      <g fill="none" stroke="#FFF2B8" strokeWidth="2.1" opacity="0.72" strokeLinejoin="round">
-        <polygon points={hex(34, 34, 14.5)} />
-        <polygon points={hex(68, 34, 14.5)} />
-        <polygon points={hex(51, 63, 14.5)} />
-      </g>
-      {/* Glossy golden honey droplet hanging from the bottom cell */}
-      <path
-        d="M51 73 C51 73 61 84 61 89 A10 10 0 1 1 41 89 C41 84 51 73 51 73 Z"
-        fill={`url(#${drop})`}
-        stroke="#6E4400"
-        strokeWidth="2.2"
-      />
-      <ellipse cx="47.5" cy="88" rx="2.4" ry="3.8" transform="rotate(-15 47.5 88)" fill="#FFF7D4" opacity="0.85" />
+      <path d="M79 67Q97 90 79 92Q60 91 79 67" fill="#96500B" />
+      <circle cx="76" cy="83" r="2" fill="#FFE28A" />
+      <path d="M79 70Q91 82 84 89Q87 83 79 70Z" fill="#FFDE6D" />
     </ThemeTile>
   );
 }
 
-/**
- * Hazard (`hazard000000`, sidebar `#000000`):
- * Industrial octagonal caution-tape plaque with bold black-and-yellow warning
- * stripes framing a riveted matte-black core and a blazing yellow lightning bolt.
- */
 function HazardMark({ className = 'w-full h-full' }: ThemeLogoProps) {
-  const uid = useId().replace(/:/g, '');
-  const clip = `pn-hz-c-${uid}`;
-  const yellow = `pn-hz-y-${uid}`;
-  const glow = `pn-hz-g-${uid}`;
-  const plate = `pn-hz-p-${uid}`;
-  const oct = 'M30 7 H70 L93 30 V70 L70 93 H30 L7 70 V30 Z';
-
   return (
     <ThemeTile
-      className={className} top="#222018" mid="#11100C" bottom="#040404" dir="d" glow="#FFD400" glowOpacity={0.32} glowY="50%" rim="#FFD400" rimOpacity={0.58} bevel={0.18} shade={0.38} scale={0.93}
-      defs={
-        <>
-        <clipPath id={clip}><path d={oct} /></clipPath>
-        <radialGradient id={glow} cx="50%" cy="50%" r="50%">
-          <stop offset="52%" stopColor="#FFD400" stopOpacity="0.34" />
-          <stop offset="100%" stopColor="#000000" stopOpacity="0" />
-        </radialGradient>
-        <linearGradient id={yellow} x1="15%" y1="10%" x2="85%" y2="90%">
-          <stop offset="0%" stopColor="#FFF275" />
-          <stop offset="48%" stopColor="#FFD400" />
-          <stop offset="100%" stopColor="#D4A600" />
-        </linearGradient>
-        <linearGradient id={plate} x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="#262626" />
-          <stop offset="100%" stopColor="#0B0B0B" />
-        </linearGradient>
-              </>
-      }
+      className={className} top="#161616" mid="#080808" bottom="#000000" dir="v"
+      rim="#FFD400" rimOpacity={0.46} bevel={0.12} shade={0.1}
     >
-{/* Subtle yellow industrial rim bloom on OLED black */}
-      <circle cx="50" cy="50" r="48" fill={`url(#${glow})`} />
-      {/* Caution-tape striped octagonal rim */}
-      <g clipPath={`url(#${clip})`}>
-        <rect width="100" height="100" fill={`url(#${yellow})`} />
-        <g stroke="#111111" strokeWidth="10">
-          <line x1="-10" y1="22" x2="22" y2="-10" />
-          <line x1="-10" y1="48" x2="48" y2="-10" />
-          <line x1="-10" y1="74" x2="74" y2="-10" />
-          <line x1="-10" y1="100" x2="100" y2="-10" />
-          <line x1="16" y1="110" x2="110" y2="16" />
-          <line x1="42" y1="110" x2="110" y2="42" />
-          <line x1="68" y1="110" x2="110" y2="68" />
-        </g>
-      </g>
-      {/* Crisp outer industrial bevel */}
-      <path d={oct} fill="none" stroke="#FFE854" strokeWidth="2.4" strokeLinejoin="round" />
-      {/* Recessed heavy matte-black inner octagon plate */}
-      <path
-        d="M35 19 H65 L81 35 V65 L65 81 H35 L19 65 V35 Z"
-        fill={`url(#${plate})`}
-        stroke="#FFD400"
-        strokeWidth="2.6"
-        strokeLinejoin="round"
-      />
-      {/* Four tiny machined corner bolts */}
-      <circle cx="37" cy="25" r="1.8" fill="#A68B00" />
-      <circle cx="63" cy="25" r="1.8" fill="#A68B00" />
-      <circle cx="37" cy="75" r="1.8" fill="#A68B00" />
-      <circle cx="63" cy="75" r="1.8" fill="#A68B00" />
-      {/* Blazing high-voltage yellow hazard bolt */}
-      <path
-        d="M55 27 L34 54 H49 L44 74 L67 45 H52 Z"
-        fill={`url(#${yellow})`}
-        stroke="#FFF7AD"
-        strokeWidth="1.2"
-        strokeLinejoin="round"
-      />
+      <path d="M0 15L15 0H26L0 26ZM0 35L35 0H46L0 46ZM100 15L85 0H74L100 26ZM100 35L65 0H54L100 46Z" fill="#FFD400" />
+      <path d="M50 12L91 84H9Z" fill="none" stroke="#FFD400" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M55 29L34 59H48L42 76L67 46H53Z" fill="#FFD400" />
+      <path d="M20 91H28V94H20ZM32 91H47V94H32ZM53 91H68V94H53ZM72 91H80V94H72Z" fill="#FFD400" />
     </ThemeTile>
   );
 }
 
-/**
- * Void Amethyst (`voidamethyst`, sidebar `#16171C`):
- * Sharp multi-faceted glowing violet crystal shard echoing Obsidian's signature
- * amethyst prism palette.
- */
 function VoidAmethystMark({ className = 'w-full h-full' }: ThemeLogoProps) {
   const uid = useId().replace(/:/g, '');
-  const aura = `pn-va-a-${uid}`;
-  const hi = `pn-va-h-${uid}`;
-  const mid = `pn-va-m-${uid}`;
-  const deep = `pn-va-d-${uid}`;
+  const crystal = `pn-voidamethyst-crystal-${uid}`;
 
   return (
     <ThemeTile
-      className={className} top="#2C2444" mid="#1B1829" bottom="#0E0E15" dir="d" glow="#8A75F0" glowOpacity={0.42} glowY="50%" rim="#9C84F8" rimOpacity={0.58} bevel={0.18} shade={0.36} scale={0.93}
+      className={className} top="#131326" mid="#42266F" bottom="#0B0821" dir="v"
+      glow="#8A52FF" glowOpacity={0.6} glowY="44%"
+      rim="#C1A4FF" rimOpacity={0.46} bevel={0.12} shade={0.1}
       defs={
-        <>
-        <radialGradient id={aura} cx="50%" cy="50%" r="48%">
-          <stop offset="0%" stopColor="#8A75F0" stopOpacity="0.52" />
-          <stop offset="65%" stopColor="#6C4AE0" stopOpacity="0.16" />
-          <stop offset="100%" stopColor="#16171C" stopOpacity="0" />
-        </radialGradient>
-        <linearGradient id={hi} x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="#F0E8FF" />
-          <stop offset="100%" stopColor="#B8A3FF" />
+        <linearGradient id={crystal} x2="0.25" y2="1">
+          <stop stopColor="#FCE4FF" />
+          <stop offset="0.5" stopColor="#B47AFF" />
+          <stop offset="1" stopColor="#5022A8" />
         </linearGradient>
-        <linearGradient id={mid} x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="#9C84F8" />
-          <stop offset="100%" stopColor="#6547D4" />
-        </linearGradient>
-        <linearGradient id={deep} x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="#5C3EC4" />
-          <stop offset="100%" stopColor="#2B1969" />
-        </linearGradient>
-              </>
       }
     >
-<circle cx="50" cy="50" r="46" fill={`url(#${aura})`} />
-      {/* Faceted amethyst crystal planes */}
-      <polygon points="56,6 24,33 44,44" fill={`url(#${hi})`} />
-      <polygon points="56,6 44,44 76,34" fill={`url(#${mid})`} />
-      <polygon points="24,33 17,67 44,44" fill={`url(#${mid})`} />
-      <polygon points="44,44 17,67 45,94" fill={`url(#${deep})`} />
-      <polygon points="44,44 45,94 67,69" fill={`url(#${mid})`} />
-      <polygon points="44,44 76,34 67,69" fill={`url(#${hi})`} opacity="0.88" />
-      <polygon points="76,34 83,60 67,69" fill={`url(#${deep})`} />
-      <polygon points="45,94 67,69 83,60" fill="#3B238A" />
-      {/* Crisp luminous crystal ridge highlights */}
-      <path
-        d="M56 6 L24 33 L17 67 L45 94 L83 60 L76 34 Z"
-        fill="none"
-        stroke="#DFD4FF"
-        strokeWidth="2"
-        strokeLinejoin="round"
-        opacity="0.82"
-      />
-      <path d="M56 6 L44 44 L45 94 M24 33 L44 44 L76 34" fill="none" stroke="#FFFFFF" strokeWidth="1.4" opacity="0.55" />
+      <circle cx="65" cy="41" r="28" fill="#9A72FF" />
+      <path d="M0 65L18 52L28 60L60 50L100 45V100H0Z" fill="#211544" />
+      <path d="M0 0H40L24 8L19 24L13 15L0 54ZM100 0H72L84 14L88 28L100 40Z" fill="#0E0A26" />
+      <path d="M9 49L20 41L39 60L44 85L22 79ZM28 40L52 11L68 33L59 86L39 90ZM62 66L80 39L92 44L87 68L61 88Z" fill={`url(#${crystal})`} />
+      <path d="M28 40L45 45L39 90ZM68 33L58 42L59 86ZM80 39L79 57L61 88L87 68L92 44L79 57Z" fill="#6936BA" />
+      <path d="M52 11L45 45L28 40ZM9 49L20 41L23 53ZM80 39L79 57L70 54Z" fill="#EDE0FF" />
+      <path d="M52 11L68 33L58 42L45 45Z" fill="#965DFA" />
+      <path d="M28 40L52 11L34 39L45 45ZM9 49L20 41L13 49L22 77ZM80 39L84 54L92 44L80 58Z" fill="#EFDFFF" />
+      <path d="M45 45L52 61L58 42L51 78ZM65 66L78 55L63 81Z" fill="#592AAF" />
+      <path d="M0 72L33 88L47 82L72 88L100 66V100H0Z" fill="#140D32" />
+      <path d="M74 16L76 24L83 26L76 28L74 36L72 28L65 26L72 24ZM24 63L25 68L30 69L25 70L24 75L23 70L18 69L23 68Z" fill="#FFFFFF" />
+      <path d="M0 78L20 86L33 88L18 92ZM56 90L75 93L100 73L79 83Z" fill="#5C418B" />
+      <path d="M45 46L42 69M79 59L71 73M65 30L67 33L62 38" fill="none" stroke="#FFF6FF" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
     </ThemeTile>
   );
 }
 
-/**
- * Terminal (`terminal0000`, sidebar `#0E1214`):
- * Sleek modern dark developer terminal window badge with subtle traffic dots
- * and a bold glowing mint-green `>_` command prompt.
- */
 function TerminalMark({ className = 'w-full h-full' }: ThemeLogoProps) {
-  const uid = useId().replace(/:/g, '');
-  const bg = `pn-tm-b-${uid}`;
-  const glow = `pn-tm-g-${uid}`;
+  const screen = `pn-terminal-screen-${useId().replace(/:/g, '')}`;
 
   return (
     <ThemeTile
-      className={className} top="#1E2930" mid="#11181C" bottom="#070A0C" dir="v" glow="#63F2AB" glowOpacity={0.3} glowY="58%" rim="#63F2AB" rimOpacity={0.52} bevel={0.2} shade={0.36} scale={0.96}
+      className={className} top="#254742" mid="#102725" bottom="#090E14" dir="v"
+      rim="#63F2AB" rimOpacity={0.46} bevel={0.12} shade={0.1}
       defs={
-        <>
-        <linearGradient id={bg} x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="#1D272D" />
-          <stop offset="100%" stopColor="#0C1114" />
+        <linearGradient id={screen} x2="0.24" y2="1">
+          <stop stopColor="#122E2A" />
+          <stop offset="0.52" stopColor="#061817" />
+          <stop offset="1" stopColor="#030D12" />
         </linearGradient>
-        <radialGradient id={glow} cx="46%" cy="58%" r="44%">
-          <stop offset="0%" stopColor="#63F2AB" stopOpacity="0.28" />
-          <stop offset="100%" stopColor="#0C1114" stopOpacity="0" />
-        </radialGradient>
-              </>
       }
     >
-{/* Sleek modern rounded terminal frame */}
-      <rect x="7" y="12" width="86" height="76" rx="14" fill={`url(#${bg})`} stroke="#45666B" strokeWidth="2.6" />
-      {/* Top title bar strip + minimalist dots */}
-      <path d="M7 26 C7 18 13 12 21 12 H79 C87 12 93 18 93 26 V31 H7 Z" fill="#233038" />
-      <line x1="7" y1="31" x2="93" y2="31" stroke="#364C54" strokeWidth="1.6" />
-      <circle cx="20" cy="21.5" r="3" fill="#FF6E7A" />
-      <circle cx="30" cy="21.5" r="3" fill="#F0C674" />
-      <circle cx="40" cy="21.5" r="3" fill="#63F2AB" />
-      {/* Soft mint inner phosphor glow */}
-      <rect x="9" y="32" width="82" height="54" rx="11" fill={`url(#${glow})`} />
-      {/* Razor-sharp glowing mint `>_` prompt */}
-      <path
-        d="M23 47 L42 59 L23 71"
-        fill="none"
-        stroke="#63F2AB"
-        strokeWidth="8.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        opacity="0.34"
-      />
-      <path
-        d="M23 47 L42 59 L23 71"
-        fill="none"
-        stroke="#63F2AB"
-        strokeWidth="5.2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M23 47 L42 59 L23 71"
-        fill="none"
-        stroke="#DCFFEE"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <rect x="49" y="64.5" width="26" height="7" rx="3" fill="#63F2AB" />
-      <rect x="51" y="66" width="22" height="2.4" rx="1.2" fill="#DCFFEE" opacity="0.85" />
+      <path d="M5 29L79 6Q85 5 87 12L96 54L21 83Z" fill="#4DBCA0" />
+      <path d="M10 27L89 14L96 57L18 85Z" fill="#599480" />
+      <rect x="9" y="23" width="82" height="63" rx="8" fill={`url(#${screen})`} />
+      <rect x="9" y="23" width="82" height="63" rx="8" fill="none" stroke="#65F2B1" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M10 40V31Q10 24 18 24H82Q90 24 90 32V40Z" fill="#214136" />
+      <circle cx="20" cy="32" r="3" fill="#FF7860" />
+      <circle cx="30" cy="32" r="3" fill="#FFCE73" />
+      <circle cx="40" cy="32" r="3" fill="#62DEAE" />
+      <path d="M12 41H88V44H12Z" fill="#395E51" opacity={0.5} />
+      <path d="M56 49H82V51H56ZM68 55H82V57H68Z" fill="#1A4034" />
+      <path d="M25 50L42 62L25 74M53 74H72" fill="none" stroke="#2EF0A0" strokeWidth="11" strokeLinecap="round" strokeLinejoin="round" opacity="0.2" />
+      <path d="M25 50L42 62L25 74M53 74H72" fill="none" stroke="#9AFFC3" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M0 100L35 92H94L100 100Z" fill="#4AA786" />
+      <path d="M12 29Q13 25 19 25H68M75 25H81M89 72V78" fill="none" stroke="#CCFFE2" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" opacity={0.7} />
+      <path d="M14 88H88L80 91H27Z" fill="#59B892" opacity={0.55} />
     </ThemeTile>
   );
 }
 
-/**
- * Outrun (`outrun000000`, sidebar `#1A1040`):
- * Electric-cyan synthwave diamond viewport with glowing hot-pink twin vector
- * mountain peaks rising above a neon cyan perspective laser grid.
- */
 function OutrunMark({ className = 'w-full h-full' }: ThemeLogoProps) {
   const uid = useId().replace(/:/g, '');
-  const clip = `pn-or-c-${uid}`;
-  const sky = `pn-or-s-${uid}`;
-  const peak = `pn-or-p-${uid}`;
+  const sun = `pn-outrun-sun-${uid}`;
+  const vein = `pn-outrun-vein-${uid}`;
 
   return (
     <ThemeTile
-      className={className} top="#2B145C" mid="#180C38" bottom="#0B061C" dir="v" glow="#FF4EB8" glowOpacity={0.32} glowY="46%" rim="#2CF2FF" rimOpacity={0.58} bevel={0.18} shade={0.38} scale={0.93}
+      className={className} top="#170D40" mid="#AE2D9D" bottom="#200644" dir="v"
+      glow="#FF338C" glowOpacity={0.4} glowY="48%"
+      rim="#52E5FF" rimOpacity={0.46} bevel={0.12} shade={0.1}
       defs={
         <>
-        <clipPath id={clip}><polygon points="50,6 94,50 50,94 6,50" /></clipPath>
-        <linearGradient id={sky} x1="50%" y1="6%" x2="50%" y2="94%">
-          <stop offset="0%" stopColor="#120929" />
-          <stop offset="54%" stopColor="#3B1266" />
-          <stop offset="56%" stopColor="#170A38" />
-          <stop offset="100%" stopColor="#0A061A" />
-        </linearGradient>
-        <linearGradient id={peak} x1="50%" y1="0%" x2="50%" y2="100%">
-          <stop offset="0%" stopColor="#FF81C5" />
-          <stop offset="100%" stopColor="#B80D6A" />
-        </linearGradient>
-              </>
+          <linearGradient id={sun} x2="0.25" y2="1">
+            <stop stopColor="#FFEE78" />
+            <stop offset="1" stopColor="#FF347D" />
+          </linearGradient>
+          <linearGradient id={vein} x2="0.25" y2="1">
+            <stop stopColor="#332372" />
+            <stop offset="1" stopColor="#110824" />
+          </linearGradient>
+        </>
       }
     >
-<g clipPath={`url(#${clip})`}>
-        <rect width="100" height="100" fill={`url(#${sky})`} />
-        {/* Warm synthwave glow orb behind mountain peaks */}
-        <circle cx="50" cy="48" r="19" fill="#FF4EB8" opacity="0.85" />
-        <circle cx="50" cy="44" r="14" fill="#FFB347" opacity="0.88" />
-        {/* Twin jagged neon-magenta synthwave wireframe peaks */}
-        <polygon points="8,57 34,30 52,57" fill="#1E0B42" stroke={`url(#${peak})`} strokeWidth="2.8" strokeLinejoin="round" />
-        <polygon points="40,57 65,26 92,57" fill="#170936" stroke={`url(#${peak})`} strokeWidth="2.8" strokeLinejoin="round" />
-        {/* Glowing neon-cyan perspective horizon grid */}
-        <line x1="6" y1="57" x2="94" y2="57" stroke="#2CF2FF" strokeWidth="2.8" />
-        <g stroke="#2CF2FF" strokeWidth="1.8" opacity="0.88">
-          <line x1="14" y1="65" x2="86" y2="65" />
-          <line x1="22" y1="75" x2="78" y2="75" />
-          <line x1="34" y1="86" x2="66" y2="86" />
-          <line x1="50" y1="57" x2="50" y2="94" />
-          <line x1="36" y1="57" x2="20" y2="84" />
-          <line x1="64" y1="57" x2="80" y2="84" />
-        </g>
-      </g>
-      {/* Razor-sharp electric-cyan neon diamond frame */}
-      <polygon points="50,6 94,50 50,94 6,50" fill="none" stroke="#2CF2FF" strokeWidth="3.6" strokeLinejoin="round" />
-      <polygon points="50,6 94,50 50,94 6,50" fill="none" stroke="#DCF9FF" strokeWidth="1.2" strokeLinejoin="round" />
+      <path d="M0 51H100V100H0Z" fill={`url(#${vein})`} />
+      <circle cx="50" cy="39" r="29" fill={`url(#${sun})`} />
+      <path d="M21 34H79M21 40H79M22 46H78M24 52H76" fill="none" stroke="#982084" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M24 29Q31 12 51 10L39 14Z" fill="#FCE394" />
+      <path d="M11 20L12 14L14 20L19 22L14 23L12 28L11 23L6 22ZM81 16L82 13L83 16L86 17L83 18L82 21L81 18L78 17Z" fill="#DC97FF" />
+      <path d="M0 22L22 47L34 39L52 56L79 37L88 41L100 28V62H0Z" fill="#52209A" />
+      <path d="M0 33L29 49L38 44L53 57L83 43L87 51L100 39V61H0Z" fill="#1C124B" />
+      <path d="M0 62L43 58L0 66ZM100 63L57 58L100 67ZM30 77L0 94V84ZM70 77L100 94V84Z" fill="#3FEBFF" />
+      <path d="M19 100L36 81L27 100ZM81 100L64 81L73 100ZM12 75L0 79V76ZM88 75L100 79V76Z" fill="#F934AF" />
+      <path d="M36 85L46 84H54L64 85L76 100H73L63 90H37L27 100H24Z" fill="#522C98" />
+      <path d="M16 68L23 65L31 52H69L77 65L84 68L81 85H70V81H30V85H19Z" fill="#100923" />
+      <path d="M23 66L31 52H69L77 66L66 55H34Z" fill="#DD3CAF" />
+      <path d="M30 64L36 57H64L70 64Z" fill="#8234DD" />
+      <path d="M19 68H43V75H23ZM57 68H81L77 75H57Z" fill="#FD3757" />
+      <path d="M24 71H39M61 71H76" fill="none" stroke="#FFCE83" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M40 79H60" fill="none" stroke="#54FFFF" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M19 77H33L27 79H20ZM68 77H81L80 79H72Z" fill="#F5479C" />
+      <path d="M22 66L31 52H44L32 54ZM60 52H69L74 61L68 54Z" fill="#FC94E0" />
+      <path d="M38 58H47L41 63H33ZM53 58H57L51 63H47Z" fill="#56F8FE" />
     </ThemeTile>
   );
 }
 
-/**
- * Sailcloth (`sailcloth000`, sidebar `#F6E6CF`):
- * Sunlit cream-white billowing sails and deep harbor-teal hull riding across a
- * crisp ocean wave arc.
- */
 function SailclothMark({ className = 'w-full h-full' }: ThemeLogoProps) {
   const uid = useId().replace(/:/g, '');
   const sail = `pn-sc-s-${uid}`;
-  const hull = `pn-sc-h-${uid}`;
+  const sea = `pn-sc-w-${uid}`;
 
   return (
     <ThemeTile
-      className={className} top="#FFFBF2" mid="#F6E8D0" bottom="#E5CEAA" dir="v" glow="#FFFFFF" glowOpacity={0.48} glowY="36%" rim="#1F6F78" rimOpacity={0.48} bevel={0.56} shade={0.11} scale={0.96}
+      className={className} top="#FFFBE8" mid="#FFEAC3" bottom="#FFB977" dir="v"
+      rim="#1F6F78" rimOpacity={0.42} bevel={0.34} shade={0.06}
       defs={
         <>
-        <linearGradient id={sail} x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="#FFFFFF" />
-          <stop offset="100%" stopColor="#E8DFCE" />
-        </linearGradient>
-        <linearGradient id={hull} x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="#268590" />
-          <stop offset="100%" stopColor="#144D54" />
-        </linearGradient>
-              </>
+          <linearGradient id={sail} x2="0.8" y2="1">
+            <stop stopColor="#37B3AA" />
+            <stop offset="0.6" stopColor="#086977" />
+            <stop offset="1" stopColor="#053248" />
+          </linearGradient>
+          <linearGradient id={sea} x2="0.22" y2="1">
+            <stop stopColor="#27B4AC" />
+            <stop offset="1" stopColor="#09526D" />
+          </linearGradient>
+        </>
       }
     >
-{/* Mast */}
-      <line x1="51" y1="10" x2="51" y2="70" stroke="#4D3724" strokeWidth="3.4" strokeLinecap="round" />
-      {/* Tiny harbor pennant at masthead */}
-      <polygon points="51,10 66,14 51,18" fill="#1F6F78" />
-      {/* Sweeping main sail (right) & jib sail (left) */}
-      <path
-        d="M54 16 C73 30 82 48 80 65 L54 65 Z"
-        fill={`url(#${sail})`}
-        stroke="#1F6F78"
-        strokeWidth="2.4"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M47 24 C32 36 22 50 20 65 L47 65 Z"
-        fill="#FFFBF2"
-        stroke="#1F6F78"
-        strokeWidth="2.4"
-        strokeLinejoin="round"
-      />
-      {/* Deep harbor-teal hull */}
-      <path
-        d="M15 69 H85 L76 82 H25 Z"
-        fill={`url(#${hull})`}
-        stroke="#0E383D"
-        strokeWidth="2.2"
-        strokeLinejoin="round"
-      />
-      <line x1="22" y1="74" x2="79" y2="74" stroke="#F6E6CF" strokeWidth="1.8" opacity="0.65" />
-      {/* Crisp curving ocean wave below the hull */}
-      <path
-        d="M10 86 Q24 79 38 86 T66 86 T90 86"
-        fill="none"
-        stroke="#1F6F78"
-        strokeWidth="4.4"
-        strokeLinecap="round"
-      />
+      <circle cx="76" cy="33" r="16.5" fill="#FF9047" />
+      <path d="M7 29Q12 26 16 30Q18 24 25 24Q19 26 17 34Q13 29 7 29M72 12Q76 10 79 12Q81 8 87 9Q82 10 80 15Z" fill="#134558" />
+      <path d="M54 8Q44 8 33 14L54 14Z" fill="#E6512D" />
+      <path d="M54 10V70" stroke="#0B4053" strokeWidth="2.6" strokeLinecap="round" />
+      <path d="M49 19Q30 29 19 45Q31 41 44.5 42Q44 29 49 19ZM16 51Q13 56 12 64Q29 59 49 65Q46 57 45 48Q30 46 16 51Z" fill={`url(#${sail})`} />
+      <path d="M49 19Q36 30 31 42.4Q38 41.5 44.5 42Q44 29 49 19M29 48Q27 55 27 61.8Q39 61.5 49 65Q46 57 45 48Q37 47 29 48" fill="#063B50" opacity=".44" />
+      <path d="M58 20Q79 36 88 56L59 62Q72 46 58 20" fill={`url(#${sail})`} />
+      <path d="M61 24Q70 46 62 58Q75 49 61 24M22 42Q31 30 45 22L33 32ZM14 56L17 51L38 48L20 53Z" fill="#FFF8D3" opacity={0.7} />
+      <path d="M58 20Q73 30 84 47L72 34Z" fill="#FFB152" />
+      <path d="M6 67Q48 73 94 59L76 79H23Z" fill="#092E42" />
+      <path d="M14 70Q47 75 86 64Q52 78 14 70" fill="#E99B56" />
+      <path d="M12 68L49 70L28 71ZM44 77L81 69L75 73Z" fill="#FFFDCE" />
+      <path d="M0 68C31 97 69 64 100 69V100H0Z" fill="#FFFAE8" />
+      <path d="M0 72C34 98 66 65 100 73V100H0Z" fill={`url(#${sea})`} />
+      <path d="M0 83Q18 97 61 82T100 79V100H0Z" fill="#06364F" />
+      <path d="M19 88Q31 87 50 81Q35 90 19 88M58 91Q77 80 100 85Q84 85 58 91" fill="#74E0CD" />
+      <path d="M1 75Q18 87 41 84Q19 91 1 75M65 78Q86 71 100 74L93 76Z" fill="#92F8E5" />
     </ThemeTile>
   );
 }
 
-/**
- * Risograph (`risograph000`, sidebar `#F4EFD9`):
- * Overlapping three-ink Risograph circles in fluorescent pink, cyan-blue, and
- * deep teal with a crisp offset print registration crosshair.
- */
 function RisographMark({ className = 'w-full h-full' }: ThemeLogoProps) {
   return (
     <ThemeTile
-      className={className} top="#FDF9F1" mid="#F4EDD9" bottom="#E6D6B4" dir="d" glow="#FFFDF8" glowOpacity={0.45} glowY="46%" rim="#CF0074" rimOpacity={0.48} bevel={0.56} shade={0.11} scale={0.96} dy={2}
+      className={className} top="#FFF8DC" mid="#F6EBCF" bottom="#EDD8A9" dir="v"
+      rim="#CF0074" rimOpacity={0.46} bevel={0.12} shade={0.1}
     >
-      {/* Three translucent riso ink circles overlapping in multiply mode */}
-      <circle cx="50" cy="34" r="26" fill="#CF0074" fillOpacity="0.86" style={{ mixBlendMode: 'multiply' }} />
-      <circle cx="34" cy="62" r="26" fill="#0077A8" fillOpacity="0.86" style={{ mixBlendMode: 'multiply' }} />
-      <circle cx="66" cy="62" r="26" fill="#096168" fillOpacity="0.86" style={{ mixBlendMode: 'multiply' }} />
-      {/* Subtle halftone dot accents inside the upper lobes */}
-      <circle cx="50" cy="21" r="2.2" fill="#FFF8EE" opacity="0.65" />
-      <circle cx="21" cy="67" r="2.2" fill="#FFF8EE" opacity="0.65" />
-      <circle cx="79" cy="67" r="2.2" fill="#FFF8EE" opacity="0.65" />
-      {/* Crisp white offset-print registration mark at center */}
-      <circle cx="50" cy="52" r="9.5" fill="none" stroke="#FFFBF4" strokeWidth="2.4" />
-      <line x1="50" y1="38" x2="50" y2="66" stroke="#FFFBF4" strokeWidth="2.4" strokeLinecap="round" />
-      <line x1="36" y1="52" x2="64" y2="52" stroke="#FFFBF4" strokeWidth="2.4" strokeLinecap="round" />
+      <circle cx="65" cy="33" r="24" fill="#FF3977" />
+      <path d="M48 15L80 15M42 20H87M40 25H88M40 30H88" fill="none" stroke="#E61861" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M0 59Q13 62 21 43Q43 0 83 32Q45 24 47 56Q48 73 100 63V100H0Z" fill="#1E9E98" />
+      <path d="M4 72Q20 68 31 38Q21 75 4 72" fill="#FFE5B7" />
+      <path d="M42 26Q62 13 83 32Q48 25 47 49Q36 40 42 26" fill="#492563" />
+      <path d="M0 82C32 82 22 32 60 32C26 43 54 97 100 67V100H0Z" fill="#143F6D" />
+      <path d="M0 80Q21 74 31 45Q23 91 0 88ZM41 54Q52 85 100 61L100 74Q55 94 41 54" fill="#FFEBCB" />
+      <path d="M3 99L36 76Q62 96 100 76V100ZM10 10H24V13H10ZM16 5H19V19H16Z" fill="#FF367B" />
+      <circle cx="24" cy="25" r="3" fill="#092E59" />
+      <circle cx="16" cy="33" r="2" fill="#159698" />
+      <path d="M8 100L35 80L42 84L20 100Z" fill="#E52667" />
+      <path d="M63 35Q70 34 77 36L65 37ZM44 69Q60 84 92 72Q68 87 44 69" fill="#161C51" />
+      <circle cx="30" cy="14" r="1.7" fill="#02A0A0" />
+      <circle cx="86" cy="56" r="2.5" fill="#062C60" />
     </ThemeTile>
   );
 }
 
-/**
- * Zen Garden (`zengarden000`, sidebar `#1D1F22`):
- * Balanced cairn stack of three smooth river stones above raked sand ripples,
- * accented by a fresh moss-green bonsai sprig.
- */
 function ZenGardenMark({ className = 'w-full h-full' }: ThemeLogoProps) {
   const uid = useId().replace(/:/g, '');
   const stone = `pn-zg-s-${uid}`;
@@ -624,399 +389,333 @@ function ZenGardenMark({ className = 'w-full h-full' }: ThemeLogoProps) {
   );
 }
 
-/**
- * City Pop (`citypop00000`, sidebar `#D5C6E8`):
- * Glossy indigo vinyl record emerging from a Hiroshi Nagai pool-blue & pastel
- * coral jacket sleeve.
- */
 function CityPopMark({ className = 'w-full h-full' }: ThemeLogoProps) {
   const uid = useId().replace(/:/g, '');
-  const vinyl = `pn-cp2-v-${uid}`;
-  const sleeve = `pn-cp2-s-${uid}`;
+  const pool = `pn-cp-p-${uid}`;
+  const sun = `pn-cp-s-${uid}`;
 
   return (
     <ThemeTile
-      className={className} top="#F3E5F5" mid="#DECBEB" bottom="#C3B0DF" dir="v" glow="#FFD7D4" glowOpacity={0.42} glowY="42%" rim="#055986" rimOpacity={0.48} bevel={0.54} shade={0.12} scale={0.92} dx={-1.8}
+      className={className} top="#6855BD" mid="#FF98B1" bottom="#FFD9A0" dir="v"
+      rim="#291B66" rimOpacity={0.36} bevel={0.12} shade={0.06}
       defs={
         <>
-        <radialGradient id={vinyl} cx="35%" cy="30%" r="72%">
-          <stop offset="0%" stopColor="#314B73" />
-          <stop offset="48%" stopColor="#14263F" />
-          <stop offset="100%" stopColor="#0A1424" />
-        </radialGradient>
-        <linearGradient id={sleeve} x1="0%" y1="0%" x2="0%" y2="100%">
-          <stop offset="0%" stopColor="#F6D3CF" />
-          <stop offset="56%" stopColor="#F2A7B3" />
-          <stop offset="58%" stopColor="#055986" />
-          <stop offset="100%" stopColor="#033F63" />
-        </linearGradient>
-              </>
+          <linearGradient id={pool} x2="0" y2="1">
+            <stop stopColor="#6BF6FC" />
+            <stop offset="0.45" stopColor="#118FDB" />
+            <stop offset="1" stopColor="#124099" />
+          </linearGradient>
+          <linearGradient id={sun} x2="0" y2="1">
+            <stop stopColor="#FFFCE6" />
+            <stop offset="1" stopColor="#FFCD79" />
+          </linearGradient>
+        </>
       }
     >
-{/* Glossy 12-inch vinyl record peeking out to the right */}
-      <circle cx="62" cy="50" r="34" fill={`url(#${vinyl})`} stroke="#0A1424" strokeWidth="2" />
-      <circle cx="62" cy="50" r="27" fill="none" stroke="#4D71A8" strokeWidth="1.2" opacity="0.52" />
-      <circle cx="62" cy="50" r="21" fill="none" stroke="#4D71A8" strokeWidth="1.2" opacity="0.45" />
-      <circle cx="62" cy="50" r="13.5" fill="#F2859C" stroke="#FFF2F0" strokeWidth="1.6" />
-      <circle cx="62" cy="50" r="3.6" fill="#14263F" />
-      {/* Square Hiroshi Nagai poolside pastel-and-pool-blue album sleeve */}
-      <rect x="8" y="16" width="54" height="68" rx="4.5" fill={`url(#${sleeve})`} stroke="#14263F" strokeWidth="2.4" />
-      {/* Sunlit cream sun + pool shimmer lines on the jacket art */}
-      <circle cx="35" cy="37" r="10.5" fill="#FFF7F0" />
-      <line x1="16" y1="64" x2="54" y2="64" stroke="#85D6F5" strokeWidth="2.4" strokeLinecap="round" opacity="0.8" />
-      <line x1="22" y1="72" x2="48" y2="72" stroke="#85D6F5" strokeWidth="2.2" strokeLinecap="round" opacity="0.6" />
+      <circle cx="65" cy="42" r="20" fill={`url(#${sun})`} />
+      <path d="M66 15L89 11L73 15ZM39 45H69L46 48ZM100 28L74 32H100" fill="#FFDFED" opacity=".8" />
+      <path d="M0 51H14V44H25V52H36V50H40V54H68V46H76V51H80V37H88V46H93V41H100V63H0Z" fill="#7655A9" />
+      <path d="M18 47H21V50H18ZM39 52H40V54H39ZM60 49H69V51H60ZM92 46H96V49H92Z" fill="#FFB995" />
+      <path d="M0 58H35L45 54H53V58H78V54H86V50H100V64H0Z" fill="#413886" />
+      <path d="M82 40H86M82 44H86M88 53H98" stroke="#FFCDAD" strokeWidth="1.7" />
+      <path d="M0 62H100V100H0Z" fill="#FF9CB5" />
+      <path d="M0 65H100M0 87L47 62M67 62L45 100M17 62L0 68" stroke="#DE6992" strokeWidth="1.2" />
+      <path d="M48 69H103V102H-8Z" fill={`url(#${pool})`} stroke="#FFF3E7" strokeWidth="2.5" />
+      <path d="M53 74H80L62 76ZM34 88L68 84L55 88ZM63 94L100 87V90Z" fill="#94F2FF" />
+      <path d="M0 72L39 70L15 78L0 81Z" fill="#B34C89" />
+      <path d="M2 93L48 69H56ZM58 66L90 65L87 66Z" fill="#FFCCE6" />
+      <path d="M33 91L44 90L38 92ZM70 80L94 75L85 79Z" fill="#B8FCFE" />
+      <g fill="#171B54">
+        <path d="M7 75Q12 43 33 28L36 29Q18 51 17 74Z" />
+        <path d="M33 31Q21 41 4 39Q12 27 28 28Q18 24 7 22Q17 14 30 23Q22 16 24 7Q35 10 35 23Q43 8 57 12Q43 18 39 26Q54 20 62 33Q50 30 40 31Q53 37 48 49Q41 37 35 35Q39 45 30 51Q33 40 30 36Z" />
+        <path d="M0 84V66Q5 66 9 74L6 63Q11 64 14 71Q20 64 25 64L18 73Q25 70 30 71Z" />
+      </g>
+      <path d="M85 57L86 61L90 62L86 63L85 67L84 63L80 62L84 61ZM36 74L37 78L41 79L37 80L36 84L35 80L31 79L35 78Z" fill="#FFFEF5" />
+      <path d="M18 43Q22 32 30 32Q22 36 18 43M39 30Q54 24 59 31Q53 27 39 30M19 51L25 44L18 56Z" fill="#635797" />
+      <circle cx="68" cy="60" r="1.5" fill="#FFF1C4" />
     </ThemeTile>
   );
 }
 
-/**
- * Graveyard Fog (`graveyardfog`, sidebar `#151815`):
- * Moss-lit full crescent moon rising behind a weathered gothic tombstone arch
- * and curling mist bank.
- */
 function GraveyardFogMark({ className = 'w-full h-full' }: ThemeLogoProps) {
-  const uid = useId().replace(/:/g, '');
-  const glow = `pn-gf-g-${uid}`;
-  const stone = `pn-gf-s-${uid}`;
+  const stone = `pn-graveyardfog-stone-${useId().replace(/:/g, '')}`;
 
   return (
     <ThemeTile
-      className={className} top="#2A3229" mid="#1B201B" bottom="#0E110E" dir="v" glow="#A8D08D" glowOpacity={0.28} glowY="38%" rim="#A8D08D" rimOpacity={0.52} bevel={0.18} shade={0.36} scale={0.95} dy={-1.5}
+      className={className} top="#12251F" mid="#839F83" bottom="#132522" dir="v"
+      rim="#B7D88C" rimOpacity={0.46} bevel={0.12} shade={0.1}
       defs={
-        <>
-        <radialGradient id={glow} cx="64%" cy="32%" r="44%">
-          <stop offset="0%" stopColor="#C2DEAF" stopOpacity="0.46" />
-          <stop offset="100%" stopColor="#151815" stopOpacity="0" />
-        </radialGradient>
-        <linearGradient id={stone} x1="20%" y1="15%" x2="80%" y2="90%">
-          <stop offset="0%" stopColor="#5D695B" />
-          <stop offset="52%" stopColor="#353C34" />
-          <stop offset="100%" stopColor="#1E231E" />
+        <linearGradient id={stone} x2="0.24" y2="1">
+          <stop stopColor="#69857A" />
+          <stop offset="0.52" stopColor="#425E57" />
+          <stop offset="1" stopColor="#253E3A" />
         </linearGradient>
-              </>
       }
     >
-<circle cx="62" cy="34" r="40" fill={`url(#${glow})`} />
-      {/* Pale moss-green harvest crescent moon */}
-      <path d="M68 11 A20 20 0 1 0 82 42 A15 15 0 1 1 68 11 Z" fill="#C4E6AE" />
-      {/* Weathered arched gothic tombstone */}
-      <path
-        d="M24 84 V45 C24 27 36 18 50 18 C64 18 76 27 76 45 V84 Z"
-        fill={`url(#${stone})`}
-        stroke="#92B086"
-        strokeWidth="2.4"
-        strokeLinejoin="round"
-      />
-      <path d="M31 78 V46 C31 33 40 26 50 26 C60 26 69 33 69 46 V78" fill="none" stroke="#1F241F" strokeWidth="2" />
-      {/* Crisp carved gothic cross motif */}
-      <line x1="50" y1="35" x2="50" y2="62" stroke="#A8D08D" strokeWidth="4.2" strokeLinecap="round" />
-      <line x1="39" y1="45" x2="61" y2="45" stroke="#A8D08D" strokeWidth="4.2" strokeLinecap="round" />
-      {/* Swirling graveyard fog ribbons across the base */}
-      <path d="M10 83 Q30 76 50 82 T90 80" fill="none" stroke="#A8D08D" strokeWidth="5.2" strokeLinecap="round" opacity="0.82" />
-      <path d="M18 91 Q42 86 64 91 T86 89" fill="none" stroke="#DDE6D8" strokeWidth="3.6" strokeLinecap="round" opacity="0.65" />
+      <circle cx="65" cy="31" r="21" fill="#DFF6B9" />
+      <path d="M0 33L19 55L46 43L73 58L100 40V91H0Z" fill="#506758" />
+      <path d="M0 16L8 24L6 5L13 2L17 27L30 15L24 28L42 23L18 38L13 76H0ZM100 10L92 33L81 21L91 44L89 67H100Z" fill="#162D29" />
+      <path d="M43 30H58L51 32ZM68 17L90 15L85 17Z" fill="#96B78A" />
+      <path d="M53 27L60 29L65 24L63 32ZM72 36L78 38L83 35L80 42Z" fill="#1C2828" />
+      <path d="M0 58Q37 44 100 57Q54 53 17 64ZM30 68Q64 58 100 64Z" fill="#A7BFA7" opacity="0.8" />
+      <g transform="rotate(-8 42 62)">
+        <path d="M21 84V49C21 21 62 21 62 49V84Z" fill="#15292B" />
+        <path d="M26 82V50Q26 30 46 33Q59 35 59 50V81Z" fill={`url(#${stone})`} />
+        <path d="M26 69V49Q26 32 44 33Q29 36 30 53Z" fill="#77988B" />
+        <path d="M40 44H44V69H40ZM32 51H52V55H32Z" fill="#263F39" />
+        <path d="M43 43V67M34 51H52" fill="none" stroke="#DAF5BC" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
+      </g>
+      <path d="M27 81L21 64L28 71L33 62L34 76Z" fill="#485F4C" />
+      <path d="M0 72Q42 83 100 69V100H0Z" fill="#0F201F" />
+      <path d="M67 73V57L75 51L83 57V73ZM65 73H85V77H65Z" fill="#15292B" />
+      <rect x="70" y="59" width="10" height="13" rx="1" fill="#FFE496" />
+      <path d="M73 72L75 62L78 72Z" fill="#FA8A43" />
+      <path d="M0 87Q31 73 80 88Q25 81 0 95ZM57 94Q74 86 100 89Z" fill="#8CAA99" />
+      <path d="M66 57L75 51L83 57" fill="none" stroke="#FFD782" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M8 89L46 85L31 89ZM71 42L96 40L89 43Z" fill="#91B1A5" />
     </ThemeTile>
   );
 }
 
-/**
- * Cranberry (`cranberry000`, sidebar `#140A0D`):
- * Cluster of three glossy ruby-bright cranberries nestled against two crisp
- * autumn sage leaves.
- */
 function CranberryMark({ className = 'w-full h-full' }: ThemeLogoProps) {
   const uid = useId().replace(/:/g, '');
-  const berry = `pn-cb-b-${uid}`;
-  const leaf = `pn-cb-l-${uid}`;
+  const berry = `pn-cranberry-berry-${uid}`;
 
   return (
     <ThemeTile
-      className={className} top="#3D1622" mid="#240D14" bottom="#110609" dir="d" glow="#E85A6B" glowOpacity={0.34} glowY="56%" rim="#E85A6B" rimOpacity={0.56} bevel={0.18} shade={0.36} scale={0.98} dx={0.5} dy={-4}
+      className={className} top="#432138" mid="#310F21" bottom="#130A18" dir="v"
+      rim="#E77485" rimOpacity={0.46} bevel={0.12} shade={0.1}
       defs={
-        <>
-        <radialGradient id={berry} cx="34%" cy="28%" r="68%">
-          <stop offset="0%" stopColor="#FFA8B3" />
-          <stop offset="36%" stopColor="#E85A6B" />
-          <stop offset="78%" stopColor="#A62235" />
-          <stop offset="100%" stopColor="#5C0E1B" />
+        <radialGradient id={berry} cx="35%" cy="26%" r="78%">
+          <stop stopColor="#FFAC99" />
+          <stop offset="0.5" stopColor="#E53155" />
+          <stop offset="1" stopColor="#750728" />
         </radialGradient>
-        <linearGradient id={leaf} x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="#A6E092" />
-          <stop offset="100%" stopColor="#4E8242" />
-        </linearGradient>
-              </>
       }
     >
-{/* Twin autumn sage leaves */}
-      <path d="M46 38 C32 23 19 19 10 24 C14 36 25 46 43 45 Z" fill={`url(#${leaf})`} stroke="#2B4D24" strokeWidth="1.6" strokeLinejoin="round" />
-      <path d="M52 38 C64 21 78 16 89 20 C85 33 74 44 55 44 Z" fill={`url(#${leaf})`} stroke="#2B4D24" strokeWidth="1.6" strokeLinejoin="round" />
-      <path d="M42 40 L21 28 M55 39 L78 25" stroke="#D8F5CC" strokeWidth="1.6" strokeLinecap="round" opacity="0.72" />
-      {/* Stems */}
-      <path d="M49 20 C49 30 49 36 49 42" fill="none" stroke="#8C5A4C" strokeWidth="3.2" strokeLinecap="round" />
-      {/* 3 plump glossy ruby cranberries */}
-      <circle cx="33" cy="58" r="20" fill={`url(#${berry})`} stroke="#450A14" strokeWidth="1.8" />
-      <circle cx="67" cy="58" r="20" fill={`url(#${berry})`} stroke="#450A14" strokeWidth="1.8" />
-      <circle cx="50" cy="70" r="21" fill={`url(#${berry})`} stroke="#450A14" strokeWidth="1.8" />
-      {/* Crisp specular gloss drops */}
-      <ellipse cx="26" cy="51" rx="4.5" ry="2.8" transform="rotate(-30 26 51)" fill="#FFD9DE" opacity="0.82" />
-      <ellipse cx="60" cy="51" rx="4.5" ry="2.8" transform="rotate(-30 60 51)" fill="#FFD9DE" opacity="0.82" />
-      <ellipse cx="43" cy="62" rx="5" ry="3" transform="rotate(-30 43 62)" fill="#FFE6EA" opacity="0.88" />
+      <path d="M31 56Q52 42 77 9M61 69Q60 39 64 26" fill="none" stroke="#FFDAC5" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M55 36Q9 41 12 8Q46 3 55 36M62 33Q74 12 97 25Q83 50 62 33" fill="#387052" />
+      <path d="M13 9Q42 6 55 36ZM62 33Q75 13 97 25Z" fill="#83AF61" />
+      <path d="M14 11L45 27L26 22ZM70 31L94 25L86 30Z" fill="#A3D57D" />
+      <ellipse cx="50" cy="83" rx="37" ry="8" fill="#140A1C" />
+      <circle cx="30" cy="51" r="21" fill={`url(#${berry})`} />
+      <circle cx="69" cy="55" r="22" fill={`url(#${berry})`} />
+      <path d="M22 69Q40 34 64 49L75 70L55 80Z" fill="#490C35" opacity={0.48} />
+      <circle cx="45" cy="70" r="24" fill={`url(#${berry})`} />
+      <path d="M15 41L21 42L25 36L26 43L32 46L25 47L22 53L21 46ZM70 39L75 44L82 42L78 48L82 53L75 51L69 55L71 48L65 44ZM36 74L43 72L46 65L48 73L55 74L49 78L49 84L43 79L36 81L40 77Z" fill="#721536" />
+      <path d="M32 63Q36 50 48 53Q38 56 32 63M53 51Q54 41 63 41Z" fill="#FFD6BD" />
+      <circle cx="18" cy="72" r="2" fill="#FFFFFF" />
+      <circle cx="88" cy="21" r="2" fill="#FFFFFF" />
+      <circle cx="80" cy="84" r="3" fill="#FFFFFF" />
+      <path d="M28 36Q37 30 45 41L39 37ZM63 75Q60 87 50 90Q62 85 63 75M82 63L89 54L86 63Z" fill="#FFCECE" />
+      <circle cx="36" cy="57" r="2" fill="#FFFDD6" />
+      <circle cx="59" cy="45" r="1.5" fill="#FFE4D9" />
     </ThemeTile>
   );
 }
 
-/**
- * CyberGrid OLED (`cybergridole`, sidebar `#000000`):
- * Glowing isometric neon-violet wireframe cyber cube enclosing a suspended
- * electric-teal energy core against true OLED black.
- */
 function CyberGridOledMark({ className = 'w-full h-full' }: ThemeLogoProps) {
   const uid = useId().replace(/:/g, '');
-  const glow = `pn-cg-g-${uid}`;
-  const core = `pn-cg-c-${uid}`;
+  const gate = `pn-cybergridoled-gate-${uid}`;
 
   return (
     <ThemeTile
-      className={className} top="#1E0B36" mid="#0C0518" bottom="#020104" dir="d" glow="#AB47F2" glowOpacity={0.4} glowY="50%" rim="#AB47F2" rimOpacity={0.6} bevel={0.18} shade={0.38} scale={0.96}
+      className={className} top="#080016" mid="#18002E" bottom="#000000" dir="v"
+      glow="#790DDA" glowOpacity={0.32} glowY="43%"
+      rim="#A843FF" rimOpacity={0.46} bevel={0.12} shade={0.1}
       defs={
-        <>
-        <radialGradient id={glow} cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stopColor="#AB47F2" stopOpacity="0.45" />
-          <stop offset="65%" stopColor="#7928CA" stopOpacity="0.16" />
-          <stop offset="100%" stopColor="#000000" stopOpacity="0" />
-        </radialGradient>
-        <radialGradient id={core} cx="42%" cy="38%" r="65%">
-          <stop offset="0%" stopColor="#E6FFF9" />
-          <stop offset="52%" stopColor="#00F5D4" />
-          <stop offset="100%" stopColor="#008F7A" />
-        </radialGradient>
-              </>
+        <linearGradient id={gate} x2="0.25" y2="1">
+          <stop stopColor="#F6CDFF" />
+          <stop offset="0.5" stopColor="#B451FF" />
+          <stop offset="1" stopColor="#4414C8" />
+        </linearGradient>
       }
     >
-<circle cx="50" cy="50" r="47" fill={`url(#${glow})`} />
-      {/* Translucent dark cyber cube faces */}
-      <polygon points="50,9 87,30 87,70 50,91 13,70 13,30" fill="#120621" />
-      <polygon points="50,9 87,30 50,51 13,30" fill="#2A0F4D" opacity="0.85" />
-      {/* Internal wireframe grid lines */}
-      <path d="M31.5 19.5 L68.5 40.5 M68.5 19.5 L31.5 40.5" stroke="#AB47F2" strokeWidth="1.4" opacity="0.52" />
-      {/* Glowing electric-teal suspended core */}
-      <polygon points="50,34 64,42 64,58 50,66 36,58 36,42" fill={`url(#${core})`} />
-      <polygon points="50,39 58,44 50,49 42,44" fill="#FFFFFF" opacity="0.72" />
-      {/* Vivid neon-violet wireframe cube edges */}
-      <polygon points="50,9 87,30 87,70 50,91 13,70 13,30" fill="none" stroke="#AB47F2" strokeWidth="4.2" strokeLinejoin="round" />
-      <path d="M13 30 L50 51 L87 30 M50 51 V91" fill="none" stroke="#C77DFF" strokeWidth="3.2" strokeLinejoin="round" />
-      <polygon points="50,9 87,30 87,70 50,91 13,70 13,30" fill="none" stroke="#F0D8FF" strokeWidth="1.2" strokeLinejoin="round" opacity="0.85" />
+      <path d="M8 44A42 42 0 0 1 92 44V76H8Z" fill={`url(#${gate})`} />
+      <path d="M16 44A34 34 0 0 1 84 44V73H16Z" fill="#0D0426" />
+      <path d="M24 45A26 26 0 0 1 76 45V67H24Z" fill="#7B2BDD" />
+      <path d="M29 45A21 21 0 0 1 71 45V67H29Z" fill="#050016" />
+      <path d="M50 24L63 46L50 59L37 46Z" fill="#E8ABFF" />
+      <path d="M50 24V59L37 46Z" fill="#9F36FF" />
+      <path d="M37 46L50 42L63 46L50 59Z" fill="#5003AE" />
+      <path d="M37 46L50 24L43 42L50 42ZM50 24L63 46L56 39Z" fill="#EAA9FF" />
+      <path d="M11 41Q11 18 36 9M67 11Q81 17 87 34M27 45Q28 28 41 25" fill="none" stroke="#C872FF" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" opacity={0.75} />
+      <path d="M0 64H100V100H0Z" fill="#000000" />
+      <path d="M0 64H100M0 72H100M0 84H100M50 64V100M42 64L13 100M58 64L87 100M33 64L0 80M67 64L100 80" fill="none" stroke="#A33CF5" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M26 64H74" fill="none" stroke="#E8AAFF" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M25 62H76V65H25ZM44 74L50 66L56 74L50 72Z" fill="#F7CCFF" />
+      <path d="M41 77L50 83L59 77L50 80Z" fill="#B53EFF" />
     </ThemeTile>
   );
 }
 
-/**
- * RGB Madness (`rgbmadness00`, sidebar `#0F0F0F`):
- * Blazing additive pure-channel RGB triad (#FF0000, #00FF00, #0000FF) overlapping
- * cleanly in screen mode into yellow, cyan, magenta, and pure white center.
- */
 function RgbMadnessMark({ className = 'w-full h-full' }: ThemeLogoProps) {
   return (
     <ThemeTile
-      className={className} top="#1A1A1E" mid="#0A0A0D" bottom="#000000" dir="d" glow="#FFFFFF" glowOpacity={0.16} glowY="52%" rim="#FFFFFF" rimOpacity={0.55} bevel={0.18} shade={0.36} scale={0.95}
+      className={className} top="#000000" mid="#000000" bottom="#000000" dir="v"
+      rim="#FFFFFF" rimOpacity={0.46} bevel={0.12} shade={0.1}
     >
-      {/* Crisp black octagon stage */}
-      <polygon points="50,5 86,20 95,50 86,80 50,95 14,80 5,50 14,20" fill="#000000" stroke="#FFFFFF" strokeWidth="2.4" />
-      {/* Pure 0/F RGB additive circles overlapping in screen mode */}
-      <g style={{ isolation: 'isolate' }}>
-        <circle cx="50" cy="36" r="24" fill="#FF0000" style={{ mixBlendMode: 'screen' }} />
-        <circle cx="35" cy="62" r="24" fill="#00FF00" style={{ mixBlendMode: 'screen' }} />
-        <circle cx="65" cy="62" r="24" fill="#0000FF" style={{ mixBlendMode: 'screen' }} />
-      </g>
-      {/* Crisp center white prism highlight */}
-      <polygon points="50,43 58,57 42,57" fill="#FFFFFF" />
+      <path d="M9 11L68 53H40L53 79L38 86L25 60L9 76Z" fill="#FF0000" />
+      <path d="M37 11L96 53H68L81 79L66 86L53 60L37 76Z" fill="#0000FF" />
+      <path d="M23 11L82 53H54L67 79L52 86L39 60L23 76Z" fill="#00FF00" />
+      <path d="M23 21L68 53H40L53 79L49 81L39 60L26 72L23 66Z" fill="#FFFF00" />
+      <path d="M37 21L82 53H54L67 79L63 81L53 60L37 76Z" fill="#00FFFF" />
+      <path d="M37 31L68 53H40L49 72L43 68L39 60L37 62Z" fill="#FFFFFF" />
+      <path d="M68 13H75V20H68ZM82 13H89V20H82ZM75 20H82V27H75ZM68 27H75V34H68ZM82 27H89V34H82Z" fill="#FF03E7" />
+      <path d="M12 84H18V90H12ZM18 78H24V84H18Z" fill="#00F7FF" />
+      <path d="M80 80H86V86H80ZM86 74H92V80H86Z" fill="#FF1B33" />
     </ThemeTile>
   );
 }
 
-/**
- * Bauhaus 1919 (`bauhaus19190`, sidebar `#E8DFC5`):
- * Iconic Dessau primary-shape composition with a cobalt circle, Kandinsky
- * vermilion square, and golden ochre triangle framed on drafting gridlines.
- */
 function Bauhaus1919Mark({ className = 'w-full h-full' }: ThemeLogoProps) {
   return (
     <ThemeTile
-      className={className} top="#FAF7EE" mid="#EFE8D4" bottom="#DDD2B4" dir="d" glow="#FFFFFF" glowOpacity={0.5} glowY="36%" rim="#2E5FA8" rimOpacity={0.56} bevel={0.55} shade={0.14} scale={0.96}
+      className={className} top="#FFF9E9" mid="#F4E8CC" bottom="#E1CBA4" dir="v"
+      rim="#222333" rimOpacity={0.46} bevel={0.12} shade={0.1}
     >
-      {/* Crisp architectural drafting gridlines */}
-      <g stroke="#2E5FA8" strokeOpacity="0.22" strokeWidth="1.4">
-        <line x1="25" y1="6" x2="25" y2="94" />
-        <line x1="50" y1="6" x2="50" y2="94" />
-        <line x1="75" y1="6" x2="75" y2="94" />
-        <line x1="6" y1="25" x2="94" y2="25" />
-        <line x1="6" y1="50" x2="94" y2="50" />
-        <line x1="6" y1="75" x2="94" y2="75" />
-      </g>
-      {/* Primary cobalt circle */}
-      <circle cx="38" cy="39" r="23" fill="#13489E" stroke="#141821" strokeWidth="2.4" />
-      {/* Bold Kandinsky vermilion square */}
-      <rect x="44" y="42" width="38" height="38" fill="#BD1F1A" stroke="#141821" strokeWidth="2.4" />
-      {/* Bauhaus golden-yellow triangle cutting cleanly across both */}
-      <polygon points="46,24 72,72 20,72" fill="#EBB424" stroke="#141821" strokeWidth="2.4" strokeLinejoin="round" />
-      {/* Heavy modernist structural bar & pivot dot */}
-      <rect x="14" y="79" width="72" height="5.5" fill="#141821" />
-      <circle cx="46" cy="54" r="5" fill="#FAF7EE" stroke="#141821" strokeWidth="2" />
+      <circle cx="32" cy="34" r="24" fill="#E13723" />
+      <path d="M41 81V38A24 24 0 0 1 89 38V81H76V38A11 11 0 0 0 54 38V81Z" fill="#153E94" />
+      <path d="M16 49H41V58H31Q21 58 16 49" fill="#A3291A" />
+      <path d="M9 79H22V66H35V53H48V40H61V90H9Z" fill="#131F33" />
+      <path d="M61 50A20 20 0 0 1 61 90Z" fill="#F7B526" />
+      <path d="M64 57H75V60H64ZM64 65H79V68H64Z" fill="#F4E4C8" />
+      <path d="M8 41H94M15 8V94M74 8V92" fill="none" stroke="#122137" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M15 84H53M41 65H53M28 74H53" fill="none" stroke="#FFEBCE" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx="15" cy="41" r="3.6" fill="#141C2C" />
+      <circle cx="74" cy="41" r="3.6" fill="#141C2C" />
+      <path d="M22 16H36V21H22Z" fill="#203D76" />
     </ThemeTile>
   );
 }
 
-/**
- * Terracotta (`terracotta00`, sidebar `#F2C7AF`):
- * Sun-baked Tuscan villa arched doorway and kiln-fired clay amphora paired
- * with a crisp olive-grove sprig.
- */
 function TerracottaMark({ className = 'w-full h-full' }: ThemeLogoProps) {
   const uid = useId().replace(/:/g, '');
-  const clay = `pn-tc-c-${uid}`;
-  const arch = `pn-tc-a-${uid}`;
+  const field = `pn-tc-f-${uid}`;
+  const tree = `pn-tc-t-${uid}`;
 
   return (
     <ThemeTile
-      className={className} top="#FCF6F0" mid="#F4CEB8" bottom="#DF9E7B" dir="v" glow="#FFF9F2" glowOpacity={0.54} glowY="34%" rim="#A63A14" rimOpacity={0.5} bevel={0.54} shade={0.14} scale={0.96}
+      className={className} top="#EA7650" mid="#FFCF90" bottom="#FFEFCF" dir="v"
+      rim="#97381E" rimOpacity={0.44} bevel={0.14} shade={0.05}
       defs={
         <>
-          <linearGradient id={arch} x1="50%" y1="0%" x2="50%" y2="100%">
-            <stop offset="0%" stopColor="#FAF3EB" />
-            <stop offset="100%" stopColor="#EBD2BE" />
+          <linearGradient id={field} x2="0.25" y2="1">
+            <stop stopColor="#FFBB55" />
+            <stop offset="1" stopColor="#C7421C" />
           </linearGradient>
-          <linearGradient id={clay} x1="20%" y1="10%" x2="80%" y2="90%">
-            <stop offset="0%" stopColor="#DF6A3C" />
-            <stop offset="52%" stopColor="#B8431B" />
-            <stop offset="100%" stopColor="#7A260B" />
+          <linearGradient id={tree} x2="1" y2="0">
+            <stop stopColor="#728038" />
+            <stop offset="0.5" stopColor="#294D31" />
+            <stop offset="1" stopColor="#103730" />
           </linearGradient>
         </>
       }
     >
-      {/* Sunlit Mediterranean plaster archway */}
-      <path
-        d="M21 88 V44 C21 24 34 13 50 13 C66 13 79 24 79 44 V88 Z"
-        fill={`url(#${arch})`}
-        stroke="#A63A14"
-        strokeWidth="3.2"
-        strokeLinejoin="round"
-      />
-      {/* Sculpted Tuscan terracotta amphora */}
-      <path
-        d="M42 35 H58 L56 44 C64 49 68 58 65 70 C62 80 56 85 50 85 C44 85 38 80 35 70 C32 58 36 49 44 44 Z"
-        fill={`url(#${clay})`}
-        stroke="#4A1A09"
-        strokeWidth="2.2"
-        strokeLinejoin="round"
-      />
-      {/* Twin amphora handles */}
-      <path d="M43 44 C31 44 30 56 37 60" fill="none" stroke="#8C2F10" strokeWidth="3.2" strokeLinecap="round" />
-      <path d="M57 44 C69 44 70 56 63 60" fill="none" stroke="#8C2F10" strokeWidth="3.2" strokeLinecap="round" />
-      {/* Clay rim highlight */}
-      <rect x="40" y="32" width="20" height="4.8" rx="2.2" fill="#DF6A3C" stroke="#4A1A09" strokeWidth="1.8" />
-      {/* Crisp olive-grove sprig tucked behind the rim */}
-      <path d="M51 32 C54 24 61 19 69 17" fill="none" stroke="#206132" strokeWidth="2.4" strokeLinecap="round" />
-      <ellipse cx="59" cy="22" rx="5.5" ry="2.6" transform="rotate(-35 59 22)" fill="#2E7D44" />
-      <ellipse cx="66" cy="24" rx="5" ry="2.4" transform="rotate(15 66 24)" fill="#206132" />
-      <ellipse cx="52" cy="22" rx="5" ry="2.4" transform="rotate(-65 52 22)" fill="#3A9454" />
+      <circle cx="27" cy="29" r="19" fill="#FFF2C8" />
+      <path d="M0 42L35 38H0ZM100 23L46 27H100Z" fill="#FFF4D1" opacity=".72" />
+      <path d="M0 41Q22 42 58 57Q85 42 100 41V72H0Z" fill="#DB7847" />
+      <path d="M0 61Q37 54 100 46V71H0Z" fill="#B5512D" />
+      <path d="M0 53Q30 59 100 53V76H0Z" fill="#7B853E" />
+      <g fill={`url(#${tree})`}>
+        <path d="M68 65C60 58 65 24 71 10C76 24 80 56 70 65Z" />
+        <path d="M81 62C74 52 80 31 85 19C89 34 93 56 83 62Z" />
+        <path d="M11 62Q5 56 13 30Q21 54 14 62Z" />
+      </g>
+      <path d="M65 50L71 15L69 45ZM79 53L85 25L83 45ZM10 53L13 35L12 51Z" fill="#B4C35A" />
+      <path d="M21 67V46L36 34L52 46V67Z" fill="#FFFADE" />
+      <path d="M50 46H66V65H50Z" fill="#EF9559" />
+      <path d="M35 33H54L71 48H51Z" fill="#D3431C" />
+      <path d="M17 48L35 32H54L57 35H39L54 48H48L35 38L23 48Z" fill="#8E2C19" />
+      <path d="M50 48H66V52L50 50Z" fill="#BB4D22" />
+      <path d="M30 67V56A5 5 0 0 1 40 56V67ZM54 52H58V59H54ZM61 52H64V59H61Z" fill="#352A20" />
+      <circle cx="35" cy="45" r="2.4" fill="#AD4929" />
+      <path d="M22 49L35 39L50 49L35 42ZM23 51H26V64H23Z" fill="#FFC47B" />
+      <path d="M46 35L58 45M52 35L63 45" fill="none" stroke="#FFA468" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M0 68Q43 59 100 64V100H0Z" fill={`url(#${field})`} />
+      <path d="M36 63C40 68 83 72 64 83C56 88 41 93 37 100H12C20 89 51 85 56 80C64 73 32 69 33 63Z" fill="#FFE9B1" />
+      <path d="M0 57Q20 59 39 76Q16 72 0 76ZM100 55Q76 55 57 67Q87 60 100 72Z" fill="#485E2A" />
+      <path d="M0 71Q19 69 39 76Q15 79 0 94ZM100 71Q72 83 51 100H100Z" fill="#153D2D" />
+      <path d="M100 76Q78 83 63 100H75Q82 89 100 82ZM0 77L21 76L0 83Z" fill="#7F9139" />
+      <path d="M42 67Q76 74 64 83L58 86Q79 75 42 67M10 74L29 74L18 75Z" fill="#FFE69F" />
+      <path d="M53 94L70 83L65 89Z" fill="#FFCE81" />
     </ThemeTile>
   );
 }
 
-/**
- * Dark Side (`darkside0000`, sidebar `#07070C`):
- * Matte vinyl black tile with a crisp white beam entering a glowing glass
- * prism and refracting out into a six-band rainbow spectrum.
- */
 function DarkSideMark({ className = 'w-full h-full' }: ThemeLogoProps) {
   const uid = useId().replace(/:/g, '');
-  const glass = `pn-ds-g-${uid}`;
+  const glass = `pn-darkside-glass-${uid}`;
 
   return (
     <ThemeTile
-      className={className} top="#181822" mid="#0D0D14" bottom="#050508" dir="d" glow="#E06EFF" glowOpacity={0.26} glowY="50%" rim="#E06EFF" rimOpacity={0.54} bevel={0.18} shade={0.38} scale={0.96}
+      className={className} top="#080714" mid="#240F39" bottom="#05050F" dir="v"
+      rim="#9232B0" rimOpacity={0.46} bevel={0.12} shade={0.1}
       defs={
-        <>
-          <linearGradient id={glass} x1="20%" y1="10%" x2="80%" y2="90%">
-            <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.28" />
-            <stop offset="50%" stopColor="#8E6BFF" stopOpacity="0.16" />
-            <stop offset="100%" stopColor="#0E0E14" stopOpacity="0.88" />
-          </linearGradient>
-        </>
+        <linearGradient id={glass} x2="0.25" y2="1">
+          <stop stopColor="#A2F8FF" />
+          <stop offset="0.5" stopColor="#4939A5" />
+          <stop offset="1" stopColor="#30134F" />
+        </linearGradient>
       }
     >
-      {/* Incoming pure white beam */}
-      <line x1="6" y1="61" x2="40" y2="49" stroke="#FFFFFF" strokeWidth="3.6" strokeLinecap="round" />
-      {/* Refracted six-color spectrum fanning out right */}
-      <polygon points="58,47 96,35 96,40 59,49" fill="#FF4D5E" />
-      <polygon points="59,49 96,40 96,45 60,51" fill="#FF9B38" />
-      <polygon points="60,51 96,45 96,50 61,53" fill="#FFE047" />
-      <polygon points="61,53 96,50 96,55 62,55" fill="#4CE88A" />
-      <polygon points="62,55 96,55 96,60 63,57" fill="#4CE8FF" />
-      <polygon points="63,57 96,60 96,65 64,59" fill="#C96BFF" />
-      {/* Internal white dispersion wedge inside the prism */}
-      <polygon points="39,49 58,47 64,59" fill="#FFFFFF" opacity="0.34" />
-      {/* Iconic equilateral glass prism */}
-      <polygon
-        points="50,18 80,74 20,74"
-        fill={`url(#${glass})`}
-        stroke="#F4F5FA"
-        strokeWidth="3.2"
-        strokeLinejoin="round"
-      />
-      <line x1="50" y1="22" x2="25" y2="71" stroke="#FFFFFF" strokeWidth="1.4" opacity="0.6" />
+      <circle cx="50" cy="50" r="46" fill="#30184B" />
+      <circle cx="50" cy="50" r="41" fill="#0C0A19" />
+      <path d="M49 10L79 72L27 85L14 62Z" fill={`url(#${glass})`} />
+      <path d="M49 10L52 64L27 85Z" fill="#190F35" />
+      <path d="M52 64L79 72L27 85Z" fill="#593F93" />
+      <path d="M49 10L79 72L27 85L14 62ZM14 62L52 64L49 10" fill="none" stroke="#FFEFFF" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M49 10L44 46L49 41L53 61ZM21 63L52 64L32 68ZM50 19L68 64L60 53Z" fill="#AD82FC" />
+      <path d="M0 58L33 48" fill="none" stroke="#FFFFFF" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M33 46L62 31L69 48L33 50Z" fill="#C2FFFF" />
+      <path d="M61 30L100 13V24L63 34Z" fill="#FF3772" />
+      <path d="M63 34L100 24V35L65 38Z" fill="#FF962B" />
+      <path d="M65 38L100 35V46L67 42Z" fill="#FFF458" />
+      <path d="M67 42L100 46V57L69 46Z" fill="#4DFCA3" />
+      <path d="M69 46L100 57V68L71 50Z" fill="#34BDFF" />
+      <path d="M71 50L100 68V80L73 54Z" fill="#BE46FA" />
+      <path d="M35 36L37 45L45 47L37 50L35 59L32 50L24 47L32 45Z" fill="#FFFFFF" />
+      <path d="M1 56L26 49M62 31L99 14M72 53L99 79" fill="none" stroke="#FFEFFF" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" opacity={0.85} />
+      <path d="M40 75L70 71L47 77Z" fill="#F5D4FF" />
     </ThemeTile>
   );
 }
 
-/**
- * Backrooms (`backrooms000`, sidebar `#DCD18E`):
- * Endless Level 0 mono-yellow corridor receding in crisp one-point perspective
- * beneath a glowing white fluorescent ceiling panel toward a stark black doorway.
- */
 function BackroomsMark({ className = 'w-full h-full' }: ThemeLogoProps) {
   const uid = useId().replace(/:/g, '');
-  const wallL = `pn-br-l-${uid}`;
-  const wallR = `pn-br-r-${uid}`;
-  const carpet = `pn-br-c-${uid}`;
+  const wall = `pn-backrooms-wall-${uid}`;
 
   return (
     <ThemeTile
-      className={className} top="#F5F1D8" mid="#DFD492" bottom="#B5AA64" dir="v" glow="#FFFFFF" glowOpacity={0.5} glowY="18%" rim="#2B291C" rimOpacity={0.52} bevel={0.44} shade={0.18} scale={1}
+      className={className} top="#A89C55" mid="#FBEBAA" bottom="#A68338" dir="v"
+      rim="#4B421B" rimOpacity={0.46} bevel={0.12} shade={0.1}
       defs={
-        <>
-          <linearGradient id={wallL} x1="0%" y1="50%" x2="100%" y2="50%">
-            <stop offset="0%" stopColor="#D6C97E" />
-            <stop offset="100%" stopColor="#9E924C" />
-          </linearGradient>
-          <linearGradient id={wallR} x1="100%" y1="50%" x2="0%" y2="50%">
-            <stop offset="0%" stopColor="#E3D894" />
-            <stop offset="100%" stopColor="#ABA058" />
-          </linearGradient>
-          <linearGradient id={carpet} x1="50%" y1="0%" x2="50%" y2="100%">
-            <stop offset="0%" stopColor="#857B40" />
-            <stop offset="100%" stopColor="#C4B86E" />
-          </linearGradient>
-        </>
+        <linearGradient id={wall} x2="0.25" y2="1">
+          <stop stopColor="#FFF7A2" />
+          <stop offset="1" stopColor="#C39D50" />
+        </linearGradient>
       }
     >
-      {/* Acoustic ceiling grid & glowing fluorescent panel */}
-      <polygon points="0,0 100,0 66,34 34,34" fill="#EFEBC8" />
-      <polygon points="32,8 68,8 61,24 39,24" fill="#FFFFFF" stroke="#BDB478" strokeWidth="1.6" />
-      {/* Left & right mono-yellow corridor walls */}
-      <polygon points="0,0 34,34 34,68 0,100" fill={`url(#${wallL})`} />
-      <polygon points="100,0 66,34 66,68 100,100" fill={`url(#${wallR})`} />
-      {/* Damp mustard corridor carpet */}
-      <polygon points="34,68 66,68 100,100 0,100" fill={`url(#${carpet})`} />
-      {/* Baseboard & wall seam lines pulling the eye into the void */}
-      <g stroke="#575338" strokeWidth="1.8" opacity="0.65">
-        <line x1="0" y1="0" x2="34" y2="34" />
-        <line x1="100" y1="0" x2="66" y2="34" />
-        <line x1="0" y1="100" x2="34" y2="68" />
-        <line x1="100" y1="100" x2="66" y2="68" />
-      </g>
-      {/* Back yellow wall & stark unlit Level 0 black doorway */}
-      <rect x="34" y="34" width="32" height="34" fill="#C9BE77" stroke="#575338" strokeWidth="1.6" />
-      <rect x="42" y="42" width="16" height="26" fill="#171610" />
+      <path d="M0 0H100L68 34H29Z" fill="#8C7834" />
+      <path d="M0 14H100M0 27H100M17 0L37 34M84 0L62 34" fill="none" stroke="#D8C580" strokeWidth="1" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M21 5H78L68 17H32ZM41 23H60L57 28H44Z" fill="#FFFCD7" />
+      <path d="M0 100L31 59H69L100 100Z" fill="#8C6429" />
+      <path d="M17 91L39 70H60L82 92L64 75H38Z" fill="#745732" />
+      <path d="M30 39H70V65H30Z" fill="#44391F" />
+      <path d="M44 42H57V68H44Z" fill="#150F0C" />
+      <path d="M26 32H73V66H59V40H43V66H26Z" fill={`url(#${wall})`} />
+      <path d="M0 4L34 34V66L0 94Z" fill="#E2C967" />
+      <path d="M100 0L68 34V66L100 99Z" fill="#8A7334" />
+      <path d="M0 69L34 59V66L0 94Z" fill="#6D592D" />
+      <path d="M0 0L18 10V80L0 91Z" fill="#FDE78B" />
+      <path d="M100 10L80 20V81L100 91Z" fill="#E7CF73" />
+      <path d="M80 20L74 30V75L80 81Z" fill="#51441D" />
+      <path d="M5 17L9 19V84L5 86ZM13 22L15 23V80L13 82ZM85 22L88 20V82L85 80ZM93 16L96 15V87L93 85Z" fill="#BD964C" />
+      <path d="M17 10L18 10V80L17 80ZM80 20H82V80H80Z" fill="#FFF2A2" />
+      <path d="M45 69H55L69 100H28Z" fill="#FFE395" />
+      <circle cx="51" cy="39" r="2" fill="#E93625" />
+      <path d="M39 82L61 82L62 84H38ZM34 92H65L66 94H32Z" fill="#C9A456" />
+      <path d="M46 69H54L55 72H45Z" fill="#FFF9C5" />
     </ThemeTile>
   );
 }

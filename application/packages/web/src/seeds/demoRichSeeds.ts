@@ -22,7 +22,8 @@ import {
   type NoteType,
   type SitePasskey,
 } from '@notes/shared';
-import { db } from '../db';
+import { db, type LocalNote } from '../db';
+import { DEMO_PARIS_CONTACT, finishSeedWrites } from './demoSetup';
 import { attachmentLine } from '../fileNames';
 import { formatFileSize } from '../attachmentValidation';
 import { serializeLoginBody } from '../loginBody';
@@ -33,7 +34,6 @@ import { newLoginField, withWifiExtras } from '../loginExtras';
 import { buildContactBody, emptyContact } from '../contactBody';
 import { writeTemplateMeta } from '../templates/templateMeta';
 import { toLocalIso } from '../intlFormat';
-import type { JournalTrackerData } from '../trackerTypes';
 
 const DEMO_GUIDE_PDF_UUID = 'd0000001-0000-4000-8000-000000000001';
 const DEMO_NOTES_TXT_UUID = 'd0000002-0000-4000-8000-000000000002';
@@ -45,7 +45,7 @@ export type DemoSeedWriter = (
   tags: string[],
   starred: boolean,
   timestamp: string,
-  trackers?: JournalTrackerData,
+  trackers?: LocalNote['trackers'],
   type?: NoteType,
   folderId?: string | null,
 ) => Promise<unknown>;
@@ -725,7 +725,7 @@ export async function seedDemoRichItems(
   const pdfMeta = { name: 'PrivacyNotes Quick Guide.pdf', mime: 'application/pdf', size: pdfBytes.length };
   const txtMeta = { name: 'encryption-notes.txt', mime: 'text/plain', size: txtBytes.length };
 
-  await Promise.all([
+  await finishSeedWrites([
     db.attachmentCache.put({ id: DEMO_GUIDE_PDF_UUID, meta: pdfMeta, data: pdfBytes, cachedAt }),
     db.attachmentCache.put({ id: DEMO_NOTES_TXT_UUID, meta: txtMeta, data: txtBytes, cachedAt }),
   ]);
@@ -750,7 +750,7 @@ export async function seedDemoRichItems(
     '- [ ] Stop by Nishiki Market for matcha',
   ].join('\n');
 
-  await Promise.all([
+  await finishSeedWrites([
     // Canvas (4 items: Mind map, Spatial Board, Excalidraw Drawing, standalone Doodle)
     writeNote(
       '30c1',
@@ -804,7 +804,7 @@ export async function seedDemoRichItems(
       ['privacy'],
       false,
       new Date(baseTs - 500).toISOString(),
-      { location: { lat: 47.3769, lng: 8.5417, label: 'Zurich, Switzerland' } } as unknown as JournalTrackerData,
+      { location: { lat: 47.3769, lng: 8.5417, label: 'Zurich, Switzerland' } },
       'file',
       folders.main,
     ),
@@ -827,7 +827,7 @@ export async function seedDemoRichItems(
       [workTag],
       false,
       new Date(baseTs - 700).toISOString(),
-      { vaultExpiry: daysFromNow(21) } as unknown as JournalTrackerData,
+      { vaultExpiry: daysFromNow(21) },
       'ssh-key',
       null,
     ),
@@ -871,7 +871,7 @@ export async function seedDemoRichItems(
           newLoginField('date', 'Last rotated', '2026-10-15'),
           newLoginField('text', 'Router IP', '192.168.1.1'),
         ],
-      }) as unknown as JournalTrackerData,
+      }),
       'wifi',
       null,
     ),
@@ -895,7 +895,7 @@ export async function seedDemoRichItems(
       ['tokyo'],
       false,
       new Date(baseTs - 950).toISOString(),
-      { location: { lat: 35.6283, lng: 139.25675, label: 'Mount Takao, Tokyo' } } as unknown as JournalTrackerData,
+      { location: { lat: 35.6283, lng: 139.25675, label: 'Mount Takao, Tokyo' } },
       'note',
       folders.travel,
     ),
@@ -906,18 +906,18 @@ export async function seedDemoRichItems(
       ['tokyo'],
       false,
       new Date(baseTs - 1000).toISOString(),
-      { location: { lat: 35.0116, lng: 135.7681, label: 'Kyoto, Japan' } } as unknown as JournalTrackerData,
+      { location: { lat: 35.0116, lng: 135.7681, label: 'Kyoto, Japan' } },
       'task',
       folders.travel,
     ),
     writeNote(
-      '30c5',
-      'Elena Vance',
+      DEMO_PARIS_CONTACT.sentinel,
+      DEMO_PARIS_CONTACT.title,
       buildDemoParisContactBody(),
       [workTag],
       false,
       new Date(baseTs - 1050).toISOString(),
-      { location: { lat: 48.8566, lng: 2.3522, label: 'Paris, France' } } as unknown as JournalTrackerData,
+      { location: { lat: 48.8566, lng: 2.3522, label: 'Paris, France' } },
       'contact',
       null,
     ),
@@ -929,7 +929,7 @@ export async function seedDemoRichItems(
       ['meeting'],
       false,
       new Date(baseTs - 1100).toISOString(),
-      writeTemplateMeta(undefined, { targetType: 'note', defaultTitle: '{{ask:Meeting topic}} - {{date:YYYY-MM-DD}}' }) as unknown as JournalTrackerData,
+      writeTemplateMeta(undefined, { targetType: 'note', defaultTitle: '{{ask:Meeting topic}} - {{date:YYYY-MM-DD}}' }),
       'template',
       null,
     ),
@@ -940,7 +940,7 @@ export async function seedDemoRichItems(
       ['review'],
       false,
       new Date(baseTs - 1150).toISOString(),
-      writeTemplateMeta(undefined, { targetType: 'journal', defaultTitle: 'Weekly review {{week}}' }) as unknown as JournalTrackerData,
+      writeTemplateMeta(undefined, { targetType: 'journal', defaultTitle: 'Weekly review {{week}}' }),
       'template',
       null,
     ),

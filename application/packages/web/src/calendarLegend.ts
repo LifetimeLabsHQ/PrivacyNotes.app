@@ -1,8 +1,14 @@
 import { useMemo, useSyncExternalStore } from 'react';
+import { credentialKey } from './demo';
 import type { DayIndex, DayKind } from './notesViewUtils';
 
 /** Every calendar kind in legend order, shared by the grid and the list view. */
 export const CALENDAR_KINDS: readonly DayKind[] = ['event', 'note', 'task', 'journal', 'contact', 'vault'];
+
+// The legend also controls scheduled tasks without a list document.
+export function calendarKindLabel(kind: DayKind) {
+  return kind === 'task' ? 'tagsRail.tasks' : `calendar.kinds.${kind}` as const;
+}
 
 /** Filter a `DayIndex` by the legend's hidden kinds. Returns `index` unchanged when nothing is hidden. */
 export function filterDayIndex(index: DayIndex, hiddenKinds: ReadonlySet<DayKind>): DayIndex {
@@ -10,6 +16,7 @@ export function filterDayIndex(index: DayIndex, hiddenKinds: ReadonlySet<DayKind
   return {
     has: (day) => index.has(day) && index.entriesOf(day).some((e) => !hiddenKinds.has(e.kind)),
     entriesOf: (day) => index.entriesOf(day).filter((e) => !hiddenKinds.has(e.kind)),
+    ...(index.datedDays ? { datedDays: index.datedDays } : {}),
   };
 }
 
@@ -18,7 +25,8 @@ export function filterDayIndex(index: DayIndex, hiddenKinds: ReadonlySet<DayKind
  * helper: the item types the legend hides, and the trackers it shows on the
  * days. Comma lists in localStorage, never synced.
  */
-function deviceList(key: string) {
+function deviceList(base: string) {
+  const key = credentialKey(base);
   const listeners = new Set<() => void>();
   const read = (): string => {
     try {

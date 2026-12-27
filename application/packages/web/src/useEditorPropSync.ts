@@ -2,8 +2,9 @@
 // callback, the note id for the plugin doors, the place and photo handlers, read-only, the
 // back-reference `editorRef`, the reminder picker position, invisibles, favicons, inline tags.
 // One run of hooks of `EditorInner` in `Editor.tsx`, called in place: the effects keep their order.
-import { useEffect, useRef, type ContextType, type Dispatch, type RefObject, type SetStateAction } from 'react';
+import { useContext, useEffect, useRef, type ContextType, type Dispatch, type RefObject, type SetStateAction } from 'react';
 import type { Editor as TipTapEditor } from '@tiptap/react';
+import { ShowLinksContext } from './showLinksContext';
 import { refreshFavicons } from './editorFavicons';
 import { registerPhotoGpsHandler } from './EncryptedImage';
 import { registerGeoDropPlaceHandler } from './EncryptedAttachment';
@@ -61,7 +62,9 @@ export function useEditorPropSync({
 
   // The plugin doors inside (pictures, PDF and audio chips) give their job this note.
   useEffect(() => {
-    if (editor) setEditorNote(editor, noteId ?? '');
+    if (!editor) return;
+    setEditorNote(editor, noteId ?? '');
+    if (!editor.isDestroyed) setEditorNote(editor.view, noteId ?? '');
   }, [editor, noteId]);
 
   const onSetNotePlaceRef = useRef(onSetNotePlace);
@@ -132,9 +135,10 @@ export function useEditorPropSync({
 
   // Same story for website icons: the plugin reads the preference when it
   // builds its decorations, so flipping the toggle has to ask for a rebuild.
+  const showLinks = useContext(ShowLinksContext)?.value ?? true;
   useEffect(() => {
     refreshFavicons(editor && !editor.isDestroyed ? editor : null);
-  }, [editor, favicons]);
+  }, [editor, favicons, showLinks]);
 
   // Keep inline `#tag` autocomplete suggestions, tag look colors, click handler
   // and read-only tooltip text in sync with host state.

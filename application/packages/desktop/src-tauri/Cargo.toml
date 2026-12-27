@@ -1,6 +1,6 @@
 [package]
 name = "privacynotes"
-version = "0.991.1"
+version = "1.0.1"
 description = "PrivacyNotes - private notes, encrypted on your device"
 authors = ["Lifetime Labs LLC <hi@lifetimelabs.dev>"]
 homepage = "https://privacynotes.app"
@@ -15,6 +15,11 @@ rust-version = "1.97.0"
 [lib]
 name = "privacynotes_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
+
+# WebKit needs the process main thread, which libtest reserves for itself.
+[[test]]
+name = "offline_print"
+harness = false
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
@@ -52,7 +57,7 @@ serde_json = "1"
 reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 url = "2"
-tokio = { version = "1", features = ["net", "time", "io-util", "sync", "macros"] }
+tokio = { version = "1", features = ["net", "time", "io-util", "sync", "macros", "rt"] }
 # Certificates are checked offline against the Mozilla root list on every
 # platform: a platform verifier may download a missing issuer certificate
 # from an address the site names, which no address check covers.
@@ -60,7 +65,7 @@ webpki-roots = "1"
 # The hash of a staged backup and of the placed file read back
 # (src/backup_dest.rs). Already in the tree through tauri-codegen; this names
 # it directly.
-sha2 = "0.10"
+sha2 = "0.11.3"
 # A backup piece from Android's web view arrives as base64 text
 # (backup_dest_chunk). Already in the tree through tauri; this names it.
 base64 = "0.22"
@@ -76,6 +81,8 @@ ring = "0.17"
 # note link or a file path from a second launch to the running instance, so
 # a second copy of the app does not start fresh (lib.rs).
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+# Compare the open staging handle with its name before rename or cleanup.
+same-file = "1"
 tauri-plugin-updater = "2"
 tauri-plugin-single-instance = { version = "2", features = ["deep-link"] }
 tauri-plugin-process = "2"
@@ -88,13 +95,9 @@ tauri-plugin-global-shortcut = "2"
 # and macOS lists it as PrivacyNotes. Driven from Rust commands only.
 auto-launch = "0.6"
 tauri-plugin-window-state = "2"
-# The fs grants carry no static allow, so the folder the user picked
-# lives only in the runtime scope; this saves that scope and restores it at
-# the next start. Exact pin: moves together with tauri-plugin-fs,
-# @tauri-apps/plugin-fs, and the copy of `resolve_path`'s scope checks in
-# tests/fs_scope_casefold.rs. No JS package: it has no commands, and the
-# webview gets no permission for it.
-tauri-plugin-persisted-scope = "=2.5.0"
+# Same codec and path repair as tauri-plugin-persisted-scope 2.5.0.
+bincode = "1.3"
+aho-corasick = "1"
 # Clean PNG re-encoding for theme app icons (src/app_icon.rs). Already in the
 # tree via tauri's `image-png` feature; naming it directly lets Rust decode and
 # re-encode incoming webview PNGs from raw RGBA with zero new crate downloads.
@@ -112,12 +115,17 @@ tokio = { version = "1", features = ["rt", "macros", "io-util"] }
 tauri = { version = "~2.13", features = ["test"] }
 glob = "0.3"
 
+[target.'cfg(target_os = "macos")'.dependencies]
+plist = "1"
+
 # AVIF pictures on Linux (src/avif.rs): WebKitGTK there has no AVIF decoder.
-# avif-native is dav1d, built from source and linked statically through
+# dav1d is built from source and linked statically through
 # SYSTEM_DEPS_DAV1D_BUILD_INTERNAL in .cargo/config.toml, because Ubuntu
 # 22.04 (the release runner) ships a dav1d older than the binding accepts.
 [target.'cfg(target_os = "linux")'.dependencies]
-image = { version = "0.25", default-features = false, features = ["avif-native", "png"] }
+image = { version = "0.25", default-features = false, features = ["png"] }
+dav1d = "0.11"
+mp4parse = "0.17"
 # The Ninja box on GNOME (src/ninja.rs): a window shown again gets the focus
 # only with the X server's current time. Both are in the tree through Tauri.
 gtk = "0.19"
@@ -167,6 +175,9 @@ windows = { version = "0.62", features = [
   "Security_Cryptography",
   "Storage_Streams",
   "Win32_Foundation",
+  "Win32_NetworkManagement_IpHelper",
+  "Win32_NetworkManagement_Ndis",
+  "Win32_Networking_WinSock",
   # src/title_bar.rs: DwmSetWindowAttribute paints the title bar in the theme.
   "Win32_Graphics_Dwm",
   # src/biometric.rs, the device key: DPAPI (CryptProtectData) seals the
@@ -248,6 +259,10 @@ tauri-plugin-backup-folder = { path = "plugins/backup-folder" }
 # Phone Autofill & Passkeys bridge (iOS + Android). Reached from src/fill_copy.rs
 # only; build.rs lists zero commands so no capability grants it to the web view.
 tauri-plugin-phone-autofill = { path = "plugins/phone-autofill" }
+# Mobile OS widgets, dynamic app icon shortcuts, and Blind Drop bridge
+# (iOS + Android). Reached from src/mobile_widgets.rs only; build.rs lists zero
+# commands so no capability grants it directly to the web view.
+tauri-plugin-mobile-widgets = { path = "plugins/mobile-widgets" }
 
 # In-app OAuth presentation (ASWebAuthenticationSession). iOS only: App Review
 # guideline 4 rejects sign-in that bounces through the external browser
@@ -328,10 +343,11 @@ own-storage = []
 string_slice = "deny"
 undocumented_unsafe_blocks = "deny"
 
+# Thin LTO with default parallel codegen units cuts warm release relinks ~3x
+# across all 7 native targets for ~0.75 MB gzipped (~0.7-2.5% of installers).
 [profile.release]
 panic = "abort"
-codegen-units = 1
-lto = true
+lto = "thin"
 opt-level = "s"
 strip = true
 

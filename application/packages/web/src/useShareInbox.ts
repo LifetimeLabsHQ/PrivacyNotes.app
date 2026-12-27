@@ -1,15 +1,17 @@
+import type { SpaceId } from './spaceIds';
+import { shareKey, type SharedTask, type ShareTaskOption, type ShareDestination } from './tasks/shareTask';
 /**
  * Items other apps shared in, drained from the inbox the share extension (a
  * separate process, no key) fills. Runs only in the unlocked shell, so
  * nothing is saved before sign-in; a failed item stays for the next drain.
  */
 import { useEffect, useRef } from 'react';
+import { CATALOG_CLEAR_PENDING, resetShareCatalog } from './shareCatalog';
+export { publishShareCatalog, publishShareLimit, retryShareCatalogClear, watchShareCatalogClear } from './shareCatalog';
 import { detectPlatform } from './devices';
 import { normalizeUrl } from './linkBody';
-import { perFileLimit } from './attachmentValidation';
-import { PRO_BASE_STORAGE_BYTES } from './pricing';
 import { isSupportedImage } from './imageProcessing';
-import { isDemoMode, proUnlocked } from './demo';
+import { isDemoMode } from './demo';
 import { writeClipPictures } from './clipMessages';
 import {
   clearShareInboxPendingMark,
@@ -19,25 +21,34 @@ import {
   signInStamp,
   signedOutSince,
 } from './liveSignIn';
+import { committedShares, forgetShare, reservedShares } from './shareReceipts';
+import { readSharePayload } from './sharePayload';
 import type { LaterFile } from './notesView/useFilesUpload';
 
 export type ShareTarget = 'bookmark' | 'clip' | 'note' | 'task' | 'journal' | 'files';
 
 export interface SharedItem {
   id: string;
-  kind: 'url' | 'text' | 'file';
+  kind: 'url' | 'text' | 'file' | 'oversize' | 'unreadable';
   created: number;
+  skippedName?: string;
+  skippedUnreadable?: boolean;
+  journalDay?: string;
   url?: string;
   title?: string;
   text?: string;
+  /** On a fallback text item the address already occupies text. */
+  annotation?: string;
   name?: string;
   mime?: string;
   size?: number;
+  revision?: string;
   /** Destination chosen in the share sheet (Bookmark, Clip, Note, Task, Journal, Files). */
   target?: ShareTarget;
   /** Shared batch id grouping multiple files from one share into one note or journal entry. */
   group?: string;
-  /** Chosen task list note id when target is 'task' (absent or gone -> Quick Tasks). */
+  /** A legacy queue entry may have only taskListId. */
+  taskDestination?: ShareDestination;
   taskListId?: string;
   /** Chosen folder id (Pro-gated; ignored on free accounts or unknown folders). */
   folderId?: string;
@@ -47,11 +58,16 @@ export interface SharedItem {
   clipPictures?: boolean;
 }
 
+export function isShareNotice(item: SharedItem): boolean {
+  return item.kind === 'oversize' || item.kind === 'unreadable';
+}
+
 interface ShareChoice {
   target: ShareTarget;
   title?: string;
   text?: string;
   taskListId?: string | null;
+  taskDestination?: ShareDestination;
   folderId?: string | null;
   tags?: string[];
   clipPictures?: boolean;
@@ -71,8 +87,8 @@ export interface ShareOrg {
 
 export interface ShareCatalogPayload {
   foldersUnlocked: boolean;
-  taskLists: { id: string; title: string }[];
-  folders: { id: string; name: string }[];
+  taskLists: ShareTaskOption[];
+  folders: { id: string; name: string; spaceId?: SpaceId }[];
   tags: string[];
   clipPictures?: boolean;
 }
@@ -83,10 +99,10 @@ export type ShareStep =
   | { kind: 'bookmark'; id: string; url: string; title: string; text?: string; folderId?: string; tags?: string[] }
   | { kind: 'clip'; id: string; url: string; title: string; text?: string; clipPictures?: boolean; folderId?: string; tags?: string[] }
   | { kind: 'note'; id: string; title?: string; text: string; url?: string; folderId?: string; tags?: string[] }
-  | { kind: 'task'; id: string; url?: string; title?: string; text?: string; taskListId?: string }
-  | { kind: 'journal'; id: string; url?: string; title?: string; text?: string; tags?: string[] }
+  | ({ kind: 'task'; id: string } & SharedTask)
+  | { kind: 'journal'; journalDay?: string; id: string; url?: string; title?: string; text?: string; tags?: string[] }
   | { kind: 'photoNote'; title: string; text: string; files: ShareFile[]; folderId?: string; tags?: string[] }
-  | { kind: 'photoJournal'; text: string; files: ShareFile[]; tags?: string[] }
+  | { kind: 'photoJournal'; journalDay?: string; text: string; files: ShareFile[]; tags?: string[] }
   | { kind: 'fileNote'; title: string; text: string; files: ShareFile[]; folderId?: string; tags?: string[] }
   | { kind: 'files'; files: ShareFile[]; folderId?: string; tags?: string[] };
 
@@ -131,15 +147,21 @@ export function writeLastShareTaskList(id: string | null): void {
  *  notes and file uploads combined cleanly. Pure, for the tests. */
 export function planShares(items: SharedItem[]): ShareStep[] {
   const steps: ShareStep[] = [];
-  let filesStep: Extract<ShareStep, { kind: 'files' }> | null = null;
+  const uploads = new Map<string, Extract<ShareStep, { kind: 'files' }>>();
   const photoNotes = new Map<string, Extract<ShareStep, { kind: 'photoNote' }>>();
   const photoJournals = new Map<string, Extract<ShareStep, { kind: 'photoJournal' }>>();
   const fileNotes = new Map<string, Extract<ShareStep, { kind: 'fileNote' }>>();
 
-  for (const item of items) {
+  for (const raw of items) {
+    // The native reader preserves a long address as text. Only promote it
+    // back to a link when the same check as a pasted address accepts it.
+    const url = raw.kind === 'text' && (raw.annotation || raw.target === 'clip') ? loneWebUrl(raw.text ?? '') : null;
+    const item: SharedItem = url
+      ? { ...raw, kind: 'url', url, text: raw.annotation }
+      : raw.annotation ? { ...raw, text: [raw.text, raw.annotation].join('\n\n') } : raw;
     const org: ShareOrg = {
-      ...(item.folderId ? { folderId: item.folderId } : {}),
-      ...(item.tags?.length ? { tags: item.tags } : {}),
+      ...(item.folderId !== undefined ? { folderId: item.folderId } : {}),
+      ...(item.tags ? { tags: item.tags } : {}),
     };
 
     if (item.kind === 'url' && item.url) {
@@ -161,15 +183,17 @@ export function planShares(items: SharedItem[]): ShareStep[] {
           ...(item.title ? { title: item.title } : {}),
           ...(item.text ? { text: item.text } : {}),
           ...(item.taskListId ? { taskListId: item.taskListId } : {}),
+          ...(item.taskDestination && { taskDestination: item.taskDestination, ...org }),
         });
       } else if (item.target === 'journal') {
         steps.push({
           kind: 'journal',
+          ...(item.journalDay ? { journalDay: item.journalDay } : {}),
           id: item.id,
           url: item.url,
           ...(item.title ? { title: item.title } : {}),
           ...(item.text ? { text: item.text } : {}),
-          ...(item.tags?.length ? { tags: item.tags } : {}),
+          ...(item.tags ? { tags: item.tags } : {}),
         });
       } else if (item.target === 'note') {
         steps.push({
@@ -190,6 +214,8 @@ export function planShares(items: SharedItem[]): ShareStep[] {
           ...org,
         });
       }
+    } else if (item.kind === 'text' && item.target === 'note' && item.text === '' && item.title) {
+      steps.push({ kind: 'note', id: item.id, title: item.title, text: '', ...org });
     } else if (item.kind === 'text' && item.text) {
       const url = loneWebUrl(item.text);
       if (item.target === 'task') {
@@ -199,14 +225,16 @@ export function planShares(items: SharedItem[]): ShareStep[] {
           ...(url ? { url } : { text: item.text }),
           ...(item.title ? { title: item.title } : {}),
           ...(item.taskListId ? { taskListId: item.taskListId } : {}),
+          ...(item.taskDestination && { taskDestination: item.taskDestination, ...org }),
         });
       } else if (item.target === 'journal') {
         steps.push({
           kind: 'journal',
+          ...(item.journalDay ? { journalDay: item.journalDay } : {}),
           id: item.id,
           ...(url ? { url } : { text: item.text }),
           ...(item.title ? { title: item.title } : {}),
-          ...(item.tags?.length ? { tags: item.tags } : {}),
+          ...(item.tags ? { tags: item.tags } : {}),
         });
       } else if (item.target === 'note') {
         steps.push({
@@ -286,9 +314,10 @@ export function planShares(items: SharedItem[]): ShareStep[] {
       if (!step) {
         step = {
           kind: 'photoJournal',
+          ...(item.journalDay ? { journalDay: item.journalDay } : {}),
           text: item.text ?? '',
           files: [],
-          ...(item.tags?.length ? { tags: item.tags } : {}),
+          ...(item.tags ? { tags: item.tags } : {}),
         };
         photoJournals.set(key, step);
         steps.push(step);
@@ -298,12 +327,12 @@ export function planShares(items: SharedItem[]): ShareStep[] {
       }
       step.files.push({ id: item.id, name: item.name ?? 'file', mime: item.mime ?? '', size: item.size ?? 0 });
     } else if (item.kind === 'file') {
+      const key = JSON.stringify([item.target, item.group, item.folderId, item.tags]);
+      let filesStep = uploads.get(key);
       if (!filesStep) {
         filesStep = { kind: 'files', files: [], ...org };
+        uploads.set(key, filesStep);
         steps.push(filesStep);
-      } else {
-        if (!filesStep.folderId && item.folderId) filesStep.folderId = item.folderId;
-        if (!filesStep.tags?.length && item.tags?.length) filesStep.tags = item.tags;
       }
       filesStep.files.push({ id: item.id, name: item.name ?? 'file', mime: item.mime ?? '', size: item.size ?? 0 });
     }
@@ -319,9 +348,9 @@ export interface ShareHandlers {
   /** Saves a note and returns its id, or null if aborted. */
   addNote: (text: string, opts?: ShareOrg & { title?: string; url?: string }) => Promise<string | null>;
   /** Appends a task item to the chosen task list (or Quick Tasks fallback). */
-  addTask?: (input: { url?: string; title?: string; text?: string; taskListId?: string }) => Promise<string | null>;
-  /** Appends text/link to today's journal entry (creating it when missing). */
-  addJournal?: (input: { url?: string; title?: string; text?: string; tags?: string[] }) => Promise<string | null>;
+  addTask?: (input: SharedTask) => Promise<string | null>;
+  /** Appends text/link to the selected journal day (creating it when missing). */
+  addJournal?: (input: { journalDay?: string; url?: string; title?: string; text?: string; tags?: string[] }) => Promise<string | null>;
   /** Saves shared photo(s) as an encrypted note with inline images. */
   addPhotoNote: (
     title: string,
@@ -329,11 +358,11 @@ export interface ShareHandlers {
     files: LaterFile[],
     opts?: ShareOrg,
   ) => Promise<{ noteId: string | null; handled: LaterFile[] }>;
-  /** Appends shared photo(s) + optional caption to today's journal entry. */
+  /** Appends shared photo(s) + optional caption to the selected journal day. */
   addPhotoJournal?: (
     text: string,
     files: LaterFile[],
-    opts?: { tags?: string[] },
+    opts?: { journalDay?: string; tags?: string[] },
   ) => Promise<{ noteId: string | null; handled: LaterFile[] }>;
   /** Uploads non-image (or mixed) files and embeds their attachment links inside a new note. */
   addFileNote?: (
@@ -350,66 +379,9 @@ export interface ShareHandlers {
   ready: boolean;
   /** Identity and phrase scope (`${pubkey}:${phrase}`). */
   scopeKey?: string;
+  shareAccount?: string;
   /** Asks the person about the waiting items before anything is saved (Android). */
   approve?: (items: SharedItem[]) => Promise<ShareApproval>;
-}
-
-let publishedLimit: number | null = null;
-let limitGen = 0;
-let publishedCatalogJson: string | null = null;
-let catalogGen = 0;
-
-/**
- * Tells the iOS share extension this account's per-file limit, so a file the
- * upload would refuse is refused in the share sheet, with the reason, instead
- * of after a "Saved".
- */
-export function publishShareLimit(isPro: boolean, maxTotalBytes: number) {
-  if (detectPlatform() !== 'ios' || isDemoMode() || !hasLiveSignIn()) return;
-  const limit = perFileLimit(proUnlocked(isPro), maxTotalBytes > PRO_BASE_STORAGE_BYTES);
-  if (limit === publishedLimit) return;
-  const gen = ++limitGen;
-  const stamp = signInStamp();
-  publishedLimit = limit;
-  void import('@tauri-apps/api/core')
-    .then(({ invoke }) => {
-      if (gen !== limitGen || !hasLiveSignIn() || signedOutSince(stamp)) {
-        if (gen === limitGen) publishedLimit = null;
-        return;
-      }
-      return invoke('share_limit_set', { bytes: limit });
-    })
-    .catch((err) => {
-      if (gen === limitGen) publishedLimit = null;
-      console.warn('[shareInbox] limit not written:', err);
-    });
-}
-
-/**
- * Mirrors non-PIN-protected task list names, Pro folder names, and tags to the
- * iOS share extension while App Lock is off. Passing `null` (when App Lock is
- * enabled, or on the Lock app button: `lockAppNow`) clears the catalog file and last-picked task list immediately so no
- * vault metadata sits readable while the app is locked.
- */
-export function publishShareCatalog(catalog: ShareCatalogPayload | null) {
-  if (detectPlatform() !== 'ios' || isDemoMode() || !hasLiveSignIn()) return;
-  const signature = catalog ? JSON.stringify(catalog) : 'null';
-  if (signature === publishedCatalogJson) return;
-  const gen = ++catalogGen;
-  const stamp = signInStamp();
-  publishedCatalogJson = signature;
-  void import('@tauri-apps/api/core')
-    .then(({ invoke }) => {
-      if (gen !== catalogGen || !hasLiveSignIn() || signedOutSince(stamp)) {
-        if (gen === catalogGen) publishedCatalogJson = null;
-        return;
-      }
-      return invoke('share_catalog_set', { catalog });
-    })
-    .catch((err) => {
-      if (gen === catalogGen) publishedCatalogJson = null;
-      console.warn('[shareInbox] catalog not written:', err);
-    });
 }
 
 /** Module scope, so the drain of a remount (after the app lock, say) waits
@@ -417,6 +389,9 @@ export function publishShareCatalog(catalog: ShareCatalogPayload | null) {
 let queue: Promise<void> = Promise.resolve();
 /** The items the person answered "later" for, in this run of the app. */
 const deferred = new Set<string>();
+// If the device cannot rewrite an item (for example, a full disk), a
+// remount can still offer the approved fields for that waiting ID.
+const retries = new Map<string, SharedItem>();
 let inboxGen = 0;
 const activeDrains = new Set<() => void>();
 
@@ -427,12 +402,10 @@ const activeDrains = new Set<() => void>();
  */
 export async function clearShareInbox(): Promise<boolean> {
   if (isDemoMode()) return true;
-  ++limitGen;
-  publishedLimit = null;
-  ++catalogGen;
-  publishedCatalogJson = null;
+  const catalogWrite = resetShareCatalog();
   writeLastShareTaskList(null);
   deferred.clear();
+  retries.clear();
   ++inboxGen;
   for (const abort of activeDrains) abort();
   activeDrains.clear();
@@ -444,7 +417,11 @@ export async function clearShareInbox(): Promise<boolean> {
   markShareInboxClearPending();
   try {
     const { invoke } = await import('@tauri-apps/api/core');
+    if (platform === 'ios') await catalogWrite;
     await invoke('share_inbox_clear');
+    if (platform === 'ios') {
+      try { localStorage.removeItem(CATALOG_CLEAR_PENDING); } catch { /* retry on boot */ }
+    }
     clearShareInboxPendingMark();
     return true;
   } catch (err) {
@@ -463,7 +440,30 @@ function applyApprovalChoice(items: SharedItem[], choice: ShareChoice): SharedIt
   const text = choice.text?.trim() || undefined;
   const clipPictures = choice.target === 'clip' && typeof choice.clipPictures === 'boolean' ? choice.clipPictures : undefined;
 
-  return items.map((it) => {
+  return items.map((original) => {
+    const it = { ...original };
+    // A retry can clear optional fields or change destination. Keep the
+    // address or the shared text, but take organizer fields from this Save.
+    if (it.target) {
+      delete it.group;
+      delete it.taskListId;
+      delete it.taskDestination;
+      delete it.folderId;
+      delete it.tags;
+      delete it.clipPictures;
+      delete it.title;
+      delete it.annotation;
+      if (it.kind !== 'text') delete it.text;
+    }
+    if (choice.target === 'task' && choice.taskDestination && it.kind !== 'file') {
+      const link = it.kind === 'text' && loneWebUrl(it.text ?? '');
+      const payload = link ? { kind: 'url' as const, url: link } : {};
+      return { ...it, ...payload, target: 'task', taskDestination: choice.taskDestination,
+        title: choice.title, text: choice.text === undefined ? (link ? undefined : original.text) : choice.text || undefined,
+        ...(choice.folderId && { folderId: choice.folderId }), ...(tags && { tags }) };
+    }
+    if ((it.kind === 'text' && choice.target !== 'note') || choice.title === '') delete it.title;
+    if (it.kind === 'url' && choice.target === 'task') delete it.text;
     if (it.kind === 'file') {
       return {
         ...it,
@@ -473,6 +473,8 @@ function applyApprovalChoice(items: SharedItem[], choice: ShareChoice): SharedIt
         ...((choice.target === 'note' || choice.target === 'journal') && text ? { text } : {}),
         ...(folderId ? { folderId } : {}),
         ...(tags ? { tags } : {}),
+        ...(choice.target === 'files' && choice.folderId === null ? { folderId: '' } : {}),
+        ...(choice.target === 'files' && choice.tags?.length === 0 ? { tags: [] } : {}),
       };
     }
     if (it.kind === 'url') {
@@ -507,7 +509,7 @@ function applyApprovalChoice(items: SharedItem[], choice: ShareChoice): SharedIt
       ...it,
       target: choice.target,
       ...(title !== undefined ? { title } : {}),
-      text: text ?? it.text,
+      text: choice.text?.trim() ?? it.text,
       ...(taskListId ? { taskListId } : {}),
       ...(folderId ? { folderId } : {}),
       ...(choice.target !== 'task' && tags ? { tags } : {}),
@@ -515,9 +517,11 @@ function applyApprovalChoice(items: SharedItem[], choice: ShareChoice): SharedIt
   });
 }
 
+type HandlerFactory = (stillLive: () => boolean, sourceId?: string, acknowledge?: () => Promise<void>) => ShareHandlers;
+
 export async function drainOnce(
   live: () => boolean,
-  handlers: (stillLive: () => boolean) => ShareHandlers,
+  handlers: HandlerFactory,
   gone?: Promise<void>,
 ) {
   if (hasShareInboxClearPending()) {
@@ -529,10 +533,69 @@ export async function drainOnce(
   const stillLive = () => live() && gen === inboxGen && !signedOutSince(drainStamp);
   if (!stillLive()) return;
   const { invoke } = await import('@tauri-apps/api/core');
-  const items = await invoke<SharedItem[]>('share_inbox_list');
-  if (items.length === 0 || !stillLive()) return;
+  const { approve, shareAccount } = handlers(stillLive);
+  const reserved = new Set([...reservedShares].filter((source) => source.account === shareAccount).map((source) => source.id));
+  // Directory order can split a group. Finish listing metadata before any
+  // approval or removal. Payloads stay on disk until a handler asks for one.
+  const pending: SharedItem[] = [];
+  const committed = new Set<string>();
+  let continuation = false;
+  while (stillLive()) {
+    const page: SharedItem[] | { items: SharedItem[]; more: boolean } =
+      await invoke('share_inbox_list', { continuation });
+    if (!stillLive()) return;
+    const items = (Array.isArray(page) ? page : page.items).filter((item) => !reserved.has(item.id));
+    if (shareAccount && items.length) {
+      const receipts = await committedShares(shareAccount, items.map((item) => item.id));
+      items.forEach((item, index) => { if (receipts[index]) committed.add(item.id); });
+    }
+    for (const item of items) pending.push(item);
+    if (Array.isArray(page) || !page.more) break;
+    continuation = true;
+  }
+  if (!stillLive() || !pending.length) return;
+  if (continuation) pending.sort((a, b) => a.created - b.created || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  // A saved Android approval describes only its original batch. A new
+  // share must never inherit that batch's destination, title or caption.
+  const batches = new Map<string | undefined, SharedItem[]>();
+  for (const original of pending) {
+    if (!stillLive()) return;
+    if (committed.has(original.id)) {
+      await acknowledge(original.id, shareAccount).catch(() => {});
+      continue;
+    }
+    const item = retries.get(original.id) ?? original;
+    const key = approve && item.target ? item.group ?? item.id : undefined;
+    const batch = batches.get(key);
+    if (batch) batch.push(original);
+    else batches.set(key, [original]);
+  }
+  for (const waiting of batches.values()) {
+    if (!stillLive()) return;
+    await drainBatch(waiting, stillLive, handlers, gone, approve);
+  }
+}
+
+async function acknowledge(id: string, account?: string) {
+  const { invoke } = await import('@tauri-apps/api/core');
+  await invoke('share_inbox_remove', { id });
+  retries.delete(id);
+  if (account) await forgetShare({ id, account });
+}
+
+async function drainBatch(
+  waiting: SharedItem[],
+  stillLive: () => boolean,
+  handlers: HandlerFactory,
+  gone: Promise<void> | undefined,
+  approve: ShareHandlers['approve'],
+) {
+  const gen = inboxGen;
+  const { invoke } = await import('@tauri-apps/api/core');
+  if (!stillLive()) return;
+  const account = handlers(stillLive).shareAccount;
+  const items = waiting.map((item) => retries.get(item.id) ?? item);
   let plannedItems = items;
-  const approve = handlers(stillLive).approve;
   if (approve) {
     if (items.every((it) => deferred.has(it.id))) return;
     let cancelDrain!: () => void;
@@ -559,16 +622,20 @@ export async function drainOnce(
     if (choice === 'discard') {
       for (const it of items) {
         if (gen !== inboxGen) return;
-        await invoke('share_inbox_remove', { id: it.id }).catch(() => {});
+        await acknowledge(it.id, account).catch(() => {});
       }
       return;
+    }
+    for (const it of items) {
+      if (!stillLive()) return;
+      if (isShareNotice(it)) await acknowledge(it.id, account).catch(() => {});
     }
     if (typeof choice === 'object' && choice.action === 'save') {
       if ('choice' in choice) {
         if (choice.choice.target === 'task') {
-          writeLastShareTaskList(choice.choice.taskListId ?? null);
+          writeLastShareTaskList(choice.choice.taskDestination ? shareKey(choice.choice) : choice.choice.taskListId ?? null);
         }
-        plannedItems = applyApprovalChoice(items, choice.choice);
+        plannedItems = applyApprovalChoice(waiting.filter((it) => !isShareNotice(it)), choice.choice);
       } else {
         const group = items[0]?.id ?? 'note';
         plannedItems = items.map((it) =>
@@ -584,34 +651,56 @@ export async function drainOnce(
         );
       }
     }
+    if (typeof choice === 'object' && choice.action === 'save') {
+      for (const item of plannedItems) {
+        if (!stillLive()) return;
+        const { id, target, title, text, group, taskListId, taskDestination, folderId, tags, clipPictures } = item;
+        if (!target) continue;
+        retries.set(id, item);
+        try {
+          await invoke('share_inbox_approve', {
+            id, approval: { target, title, text, group, taskListId, taskDestination, folderId, tags, clipPictures, link: item.kind === 'url' },
+          });
+          retries.delete(id);
+        } catch {
+          // Still try adoption. A successful save removes the original too.
+        }
+      }
+    }
   }
 
+  const attempted = new Set<string>();
+  const removeOnce = async (id: string) => {
+    if (gen !== inboxGen || attempted.has(id)) return;
+    attempted.add(id);
+    await acknowledge(id, account);
+  };
+  const revisions = new Map(plannedItems.map((item) => [item.id, item.revision]));
   const makeLater = (list: ShareFile[]): LaterFile[] =>
     list.map((f) => ({
+      source: account ? { id: f.id, account, acknowledge: () => removeOnce(f.id) } : undefined,
       name: f.name,
       size: f.size,
-      read: async () => {
-        if (!stillLive()) throw new Error('share drain ended');
-        const bytes = await invoke<ArrayBuffer>('share_inbox_read', { id: f.id });
-        if (!stillLive()) throw new Error('share drain ended');
-        return new File([bytes], f.name, { type: f.mime });
+      read: async (active) => {
+        const live = () => stillLive() && (!active || active());
+        return readSharePayload(f, revisions.get(f.id), live);
       },
       discard: async () => {
         if (gen !== inboxGen) return;
-        await invoke('share_inbox_remove', { id: f.id });
+        await acknowledge(f.id, account);
       },
     }));
 
   const orgOf = (s: { folderId?: string; tags?: string[] }): ShareOrg | undefined =>
-    s.folderId || s.tags?.length
-      ? { ...(s.folderId ? { folderId: s.folderId } : {}), ...(s.tags?.length ? { tags: s.tags } : {}) }
+    s.folderId !== undefined || s.tags
+      ? { ...(s.folderId !== undefined ? { folderId: s.folderId } : {}), ...(s.tags ? { tags: s.tags } : {}) }
       : undefined;
 
   let last: string | null = null;
   for (const step of planShares(plannedItems)) {
     if (!stillLive()) return;
     try {
-      const h = handlers(stillLive);
+      const h = 'id' in step ? handlers(stillLive, step.id, () => removeOnce(step.id)) : handlers(stillLive);
       let ids: string[];
       if (step.kind === 'bookmark') {
         const opts = orgOf(step) || step.text ? { ...orgOf(step), ...(step.text ? { text: step.text } : {}) } : undefined;
@@ -661,6 +750,7 @@ export async function drainOnce(
               ...(step.title ? { title: step.title } : {}),
               ...(step.text ? { text: step.text } : {}),
               ...(step.taskListId ? { taskListId: step.taskListId } : {}),
+              ...(step.taskDestination && { taskDestination: step.taskDestination, ...orgOf(step) }),
             })
           : await h.addNote(step.text ?? step.title ?? step.url ?? '');
         if (saved === null) {
@@ -673,6 +763,7 @@ export async function drainOnce(
       } else if (step.kind === 'journal') {
         const saved = h.addJournal
           ? await h.addJournal({
+              ...(step.journalDay ? { journalDay: step.journalDay } : {}),
               ...(step.url ? { url: step.url } : {}),
               ...(step.title ? { title: step.title } : {}),
               ...(step.text ? { text: step.text } : {}),
@@ -699,7 +790,9 @@ export async function drainOnce(
       } else if (step.kind === 'photoJournal') {
         const later = makeLater(step.files);
         const res = h.addPhotoJournal
-          ? await h.addPhotoJournal(step.text, later, step.tags?.length ? { tags: step.tags } : undefined)
+          ? await h.addPhotoJournal(step.text, later, step.journalDay || step.tags?.length
+              ? { ...(step.journalDay ? { journalDay: step.journalDay } : {}), ...(step.tags?.length ? { tags: step.tags } : {}) }
+              : undefined)
           : await h.addPhotoNote('', step.text, later);
         if (res.noteId) last = res.noteId;
         const done = new Set(res.handled);
@@ -727,7 +820,10 @@ export async function drainOnce(
         if (ids.length === 0 && !stillLive()) return;
       }
       if (gen === inboxGen) {
-        for (const id of ids) await invoke('share_inbox_remove', { id });
+        for (const id of ids) {
+          if (gen !== inboxGen) return;
+          await removeOnce(id).catch(() => {});
+        }
       }
     } catch (err) {
       console.warn('[shareInbox] item kept for the next drain:', err);
@@ -736,7 +832,7 @@ export async function drainOnce(
   if (last && stillLive()) handlers(stillLive).reveal(last);
 }
 
-export function useShareInbox(handlers: ShareHandlers | ((stillLive: () => boolean) => ShareHandlers)) {
+export function useShareInbox(handlers: ShareHandlers | HandlerFactory) {
   const ref = useRef(handlers);
   ref.current = handlers;
 
@@ -760,7 +856,7 @@ export function useShareInbox(handlers: ShareHandlers | ((stillLive: () => boole
           if (!live) return;
           return drainOnce(
             () => live && hasLiveSignIn() && !signedOutSince(mountStamp),
-            (stillLive) => (typeof ref.current === 'function' ? ref.current(stillLive) : ref.current),
+            (stillLive, id, ack) => (typeof ref.current === 'function' ? ref.current(stillLive, id, ack) : ref.current),
             gone,
           );
         })

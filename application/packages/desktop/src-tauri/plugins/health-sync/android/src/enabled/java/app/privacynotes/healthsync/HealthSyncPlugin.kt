@@ -6,6 +6,7 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.activity.result.ActivityResult
+import app.privacynotes.biometrickey.SecretPromptState
 import app.tauri.annotation.ActivityCallback
 import app.tauri.annotation.Command
 import app.tauri.annotation.InvokeArg
@@ -82,6 +83,10 @@ class HealthSyncPlugin(private val activity: Activity) : Plugin(activity) {
                 }
                 val intent = HealthConnectBridge.buildPermissionIntent(activity, missing)
                 activity.runOnUiThread {
+                    if (SecretPromptState.open) {
+                        invoke.reject("Health Connect permission request failed", "busy")
+                        return@runOnUiThread
+                    }
                     try {
                         startActivityForResult(invoke, intent, "onPermissionsResult")
                     } catch (e: Exception) {
@@ -140,11 +145,15 @@ class HealthSyncPlugin(private val activity: Activity) : Plugin(activity) {
     @Command
     fun openSettings(invoke: Invoke) {
         activity.runOnUiThread {
+            if (SecretPromptState.open) {
+                invoke.reject("Health Connect settings unavailable", "busy")
+                return@runOnUiThread
+            }
             val opened = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                 if (HealthConnectBridge.needsProviderUpdate(activity)) {
                     openHealthConnectPlayStore()
                 } else {
-                    openHealthConnectSettings()
+                    openHealthConnectSettings(HealthConnectBridge.isAvailable(activity))
                 }
             } else {
                 false
@@ -179,22 +188,22 @@ class HealthSyncPlugin(private val activity: Activity) : Plugin(activity) {
         return runCatching { activity.startActivity(webIntent); true }.getOrDefault(false)
     }
 
-    private fun openHealthConnectSettings(): Boolean {
-        val actions = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            listOf(
-                "android.health.connect.action.HEALTH_HOME_SETTINGS",
-                "androidx.health.ACTION_HEALTH_CONNECT_SETTINGS",
-            )
-        } else {
-            listOf("androidx.health.ACTION_HEALTH_CONNECT_SETTINGS")
-        }
-        for (action in actions) {
-            if (runCatching { activity.startActivity(Intent(action)); true }.getOrDefault(false)) {
-                return true
-            }
-        }
-        return false
-    }
+    private fun openHealthConnectSettings(available: Boolean): Boolean = runCatching {
+        val target = healthSettingsTarget(
+            available = available,
+            sdk = Build.VERSION.SDK_INT,
+            provider = HealthConnectBridge.PROVIDER_PACKAGE,
+        ) { action, flags ->
+            activity.packageManager.queryIntentActivities(Intent(action), flags)
+                .firstOrNull { it.activityInfo?.exported == true }
+                ?.activityInfo?.let { it.packageName to it.name }
+        } ?: return false
+        val intent = Intent(target.action).addFlags(target.flags)
+        if (target.component == null) intent.setPackage(target.pkg)
+        else intent.setClassName(target.pkg, target.component)
+        activity.startActivity(intent)
+        true
+    }.getOrDefault(false)
 
     private fun unsupportedStatus(): JSObject = JSObject().apply {
         put("available", false)

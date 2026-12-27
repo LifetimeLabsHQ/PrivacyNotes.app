@@ -1,0 +1,9 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    style="@style/PnWidgetCard" android:id="@+id/widget_card">
+    <TextView style="@style/PnWidgetEyebrow" android:text="@string/widget_pinned_note" />
+    <TextView style="@style/PnWidgetHeading" android:id="@+id/widget_title"
+        android:layout_marginTop="4dp" android:maxLines="2" />
+    <TextView style="@style/PnWidgetLabel" android:id="@+id/widget_excerpt"
+        android:layout_marginTop="6dp" android:maxLines="7"
+        android:lineSpacingMultiplier="1.2" android:textColor="@color/widget_secondary" />
+</LinearLayout>

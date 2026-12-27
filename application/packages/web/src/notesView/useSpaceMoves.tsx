@@ -64,31 +64,35 @@ export function useSpaceMoves({
 }) {
   // A root folder moved to another space leaves the tree on screen, so the
   // toast names where it went and offers Undo back to its stored slot.
-  const [spaceToast, setSpaceToast] = useState<{ id: string; name: string; from: SpaceId; to: SpaceId } | null>(null);
+  const [spaceToast, setSpaceToast] = useState<{ id: string; name: string; from: SpaceId; to: SpaceId; undo?: () => Promise<void> } | null>(null);
   const spaceToastTimer = useRef<number | undefined>(undefined);
   const [spacePicker, setSpacePicker] = useState<{ excludeSpace?: SpaceId; onPick: (space: SpaceId) => void } | null>(null);
 
   const moveFolderToSpace = (id: string, to: SpaceId) => {
     const from = storedRootSpace(itemStyles, id);
-    handleMoveFolderToSpace(id, to);
-    const name = folders.find((f) => f.id === id)?.name ?? '';
-    setSpaceToast({ id, name, from, to });
-    window.clearTimeout(spaceToastTimer.current);
-    spaceToastTimer.current = window.setTimeout(() => setSpaceToast(null), 5000);
+    const moved = handleMoveFolderToSpace(id, to);
+    function announce(undo?: () => Promise<void>) {
+      const name = folders.find((f) => f.id === id)?.name ?? '';
+      setSpaceToast({ id, name, from, to, undo });
+      window.clearTimeout(spaceToastTimer.current);
+      spaceToastTimer.current = window.setTimeout(() => setSpaceToast(null), 5000);
+    }
+    if (moved === false) return;
+    if (moved) void moved.then(undo => { if (undo) announce(undo); });
+    else announce();
   };
 
-  /** Move one or more items into another space via its FolderPicker. A
-   *  non-Personal space has no Unfiled row, so with one folder there is no
-   *  choice to ask for: the items go straight in. With none, a folder named
-   *  after the space is created atomically first. */
+  // Only documents require a folder outside Personal. Tasks can move
+  // directly to Unfiled even when the space has no folders.
   const spaceMoveLabel = (to: SpaceId) => spaceMoveText(t, spaceName(to));
   const moveItemsToSpace = (ids: string[], to: SpaceId) => {
     const inSpace = to === 'personal' ? null : foldersIn(folders, spaceOfFolder, to);
-    if (inSpace && inSpace.length <= 1) {
+    if (inSpace && inSpace.length <= 1 && !notes.some(n => n.type === 'taskItem' && ids.includes(n.id))) {
       const id = inSpace[0]?.id ?? handleCreateFolder(spaceName(to), null, to);
       if (!id) return;
-      void handleMoveNotesToFolder(ids, id);
-      flashToast(t('shell:spaces.itemMovedToSpace', { space: spaceName(to) }));
+      void handleMoveNotesToFolder(ids, id).then(saved => {
+        if (saved) flashToast(t('shell:spaces.itemMovedToSpace', { space: spaceName(to) }));
+      });
       return;
     }
     const folderIds = new Set(ids.map((id) => notes.find((n) => n.id === id)?.folderId ?? null));
@@ -123,12 +127,15 @@ export function useSpaceMoves({
 
   const spaceMove = spacesOn
     ? (ids: string[]) => {
-        const distinct = filterSpace
-          ? new Set<SpaceId>([filterSpace])
-          : new Set(ids.map((id) => {
-              const n = notes.find((x) => x.id === id);
-              return n ? noteSpace(n, spaceOfFolder) : 'personal';
-            }));
+        // The editor can stay open after a move takes its item out of the filtered list.
+        const selected = new Set(ids);
+        const distinct = new Set<SpaceId>();
+        for (const note of notes) {
+          if (!selected.delete(note.id)) continue;
+          distinct.add(noteSpace(note, spaceOfFolder));
+          if (distinct.size > 1 || !selected.size) break;
+        }
+        if (!distinct.size) distinct.add(filterSpace ?? 'personal');
         const shared = distinct.size === 1 ? [...distinct][0]! : null;
         if (liveSpaces.length <= 2) {
           if (!shared) return undefined;

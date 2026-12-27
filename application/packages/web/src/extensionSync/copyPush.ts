@@ -1,5 +1,5 @@
 import { base64ToBytes, bytesToBase64, decryptJsonAad, encryptJsonAad } from '@notes/shared';
-import { browserHalfId, COPY_PERSONA_NAME_MAX, COPY_VERSION, deriveLoginsIdKey, INBOX_CARD_LIMITS, INBOX_CUSTOM_FIELD_LIMITS, loginsCopyAad, loginsFingerprint, loginsRowId, newLoginsKey, ORGANIZER_ITEM_ID, ORGANIZER_LIMITS, padOrganizerEntry, parseCopyEntry, parseOrganizerEntry, serverHalf, type CopyEntry, type CopyPersonaLink, type InboxCustomField, type OrganizerCopyEntry, type OrganizerFolder } from '@notes/shared/extension';
+import { browserHalfId, COPY_PERSONA_NAME_MAX, COPY_VERSION, CUSTOM_ITEM_FIELD_TYPES, deriveLoginsIdKey, INBOX_CARD_LIMITS, INBOX_CUSTOM_FIELD_LIMITS, INBOX_CUSTOM_LIMITS, isIsoExpiryDay, loginsCopyAad, loginsFingerprint, loginsRowId, newLoginsKey, ORGANIZER_ITEM_ID, ORGANIZER_LIMITS, padOrganizerEntry, parseCopyEntry, parseOrganizerEntry, serverHalf, type CopyEntry, type CopyPersonaLink, type CustomCopyEntry, type InboxCustomField, type InboxCustomItemField, type InboxCustomItemFieldType, type OrganizerCopyEntry, type OrganizerFolder } from '@notes/shared/extension';
 import { db, notesWriteCount, type LocalNote } from '../db';
 import { inSection } from '../sectionLock';
 import { liveNotesOfType, normalizeTag } from '../notesRepo';
@@ -7,9 +7,10 @@ import { linkDedupeKey, parseLinkBody } from '../linkBody';
 import { buildClipNoteMap } from '../clipLink';
 import { loginPersonaId, parseLoginBody } from '../loginBody';
 import { parsePersonaBody, personaFullName } from '../personaBody';
-import { cardExtrasOf, identityExtrasOf, loginExtrasOf, sshExtrasOf, type LoginField } from '../loginExtras';
+import { cardExtrasOf, customExtrasOf, identityExtrasOf, loginExtrasOf, sshExtrasOf, type LoginField } from '../loginExtras';
 import { storedVaultExpiryDay } from '../vaultExpiry';
 import { detectCardNetwork, parseCardBody } from '../cardBody';
+import { parseCustomBody } from '../customBody';
 import { parseIdentityBody } from '../identityBody';
 import { parseSshKeyBody, sshKeyFingerprint, sshKeyType } from '../sshKeyBody';
 import { withoutEntries, type ExtensionKeys } from '../extensionKeys';
@@ -52,7 +53,7 @@ function writeMemo(memo: CopyMemo): void {
 /** The vault types the extension shows, and the bookmarks. A persona stays
  *  out: the extension does not know it;
  *  a login linked to one names it (`copyPersonaOf`). */
-const COPY_TYPES: LocalNote['type'][] = ['login', 'card', 'identity', 'ssh-key', 'link'];
+const COPY_TYPES: LocalNote['type'][] = ['login', 'card', 'identity', 'ssh-key', 'custom', 'link'];
 
 /**
  * A login's persona as its copy names it, or null when the persona is missing,
@@ -83,7 +84,7 @@ const utf8Encoder = new TextEncoder();
 const utf8ByteLength = (s: string): number => utf8Encoder.encode(s).length;
 
 function fitCopyEntry(entry: CopyEntry): CopyEntry {
-  if (entry.kind === 'bookmark') return entry;
+  if (entry.kind === 'bookmark' || entry.kind === 'custom') return entry;
   if (utf8ByteLength(JSON.stringify(entry)) <= COPY_ENTRY_MAX_UTF8) return entry;
   let cur: CopyEntry = entry;
   if ('fields' in cur && cur.fields) {
@@ -169,7 +170,10 @@ export async function vaultCopy(): Promise<CopyEntry[]> {
       // A login's site passkeys go with it, for the extension to sign with.
       out.push({
         ...base, ...copyVaultExtras(l.notes, extras.fields),
-        kind: 'login', username: l.username, password: l.password, totp: l.totp, urls: [l.url, ...extras.extraUrls].filter(Boolean),
+        ...(extras.signIn ? { signIn: extras.signIn } : {}),
+        kind: 'login', username: l.username,
+        ...(extras.extraUsernames?.length ? { extraUsernames: extras.extraUsernames } : {}),
+        password: l.password, totp: l.totp, urls: [l.url, ...extras.extraUrls].filter(Boolean),
         ...(l.passkeys.length ? { passkeys: l.passkeys } : {}),
         ...(expires ? { expires } : {}),
         ...(persona ? { persona } : {}),
@@ -232,6 +236,63 @@ export async function vaultCopy(): Promise<CopyEntry[]> {
         country: id.country,
         ...(expires ? { expires } : {}),
       });
+    } else if (n.type === 'custom') {
+      const c = parseCustomBody(n.body);
+      const rawFields = customExtrasOf(n.trackers).fields;
+      const expires = storedVaultExpiryDay(n.trackers);
+      if (
+        n.title.length > INBOX_CUSTOM_LIMITS.text ||
+        c.preset.length > INBOX_CUSTOM_LIMITS.preset ||
+        c.website.length > INBOX_CUSTOM_LIMITS.website ||
+        c.notes.length > INBOX_CUSTOM_LIMITS.notes ||
+        rawFields.length > INBOX_CUSTOM_LIMITS.fieldCount
+      ) {
+        continue;
+      }
+      let fits = true;
+      const seenIds = new Set<string>();
+      const fields: InboxCustomItemField[] = [];
+      for (const f of rawFields) {
+        if (!(CUSTOM_ITEM_FIELD_TYPES as readonly string[]).includes(f.type)) {
+          // App-only field types stay in the app untouched by delta customedits.
+          continue;
+        }
+        const type = f.type as InboxCustomItemFieldType;
+        if (
+          !f.id ||
+          f.id.length > INBOX_CUSTOM_LIMITS.fieldId ||
+          seenIds.has(f.id) ||
+          f.label.length > INBOX_CUSTOM_LIMITS.fieldLabel ||
+          f.value.length > INBOX_CUSTOM_LIMITS.fieldValue ||
+          (f.value && !f.label.trim()) ||
+          (type === 'date' && f.value !== '' && !isIsoExpiryDay(f.value))
+        ) {
+          fits = false;
+          break;
+        }
+        seenIds.add(f.id);
+        fields.push({
+          id: f.id,
+          label: f.label,
+          value: f.value,
+          type,
+          ...(f.slot && f.slot.length <= INBOX_CUSTOM_LIMITS.fieldSlot ? { slot: f.slot } : {}),
+        });
+      }
+      if (!fits) continue;
+      const entry: CustomCopyEntry = {
+        ...base,
+        kind: 'custom',
+        extrasV: 1,
+        ...(c.preset ? { preset: c.preset } : {}),
+        ...(c.website ? { website: c.website } : {}),
+        ...(c.notes ? { notes: c.notes } : {}),
+        ...(fields.length ? { fields } : {}),
+        ...(expires ? { expires } : {}),
+      };
+      // Indivisible unit: drop oversize Custom rows rather than projecting a partial copy.
+      if (utf8ByteLength(JSON.stringify(entry)) > COPY_ENTRY_MAX_UTF8) continue;
+      out.push(entry);
     } else {
       const { url } = parseLinkBody(n.body);
       out.push({ ...base, kind: 'bookmark', url, note: (url && clipped.get(linkDedupeKey(url))?.id) || null, savedAt: n.createdAt });
@@ -358,8 +419,14 @@ export function canSkipExtensionTick(
   now = Date.now(),
   opts?: { allowPeriodicSkip?: boolean },
 ): boolean {
-  if (tick.inboxCount > 0) return false;
+  if (tick.inboxCount > 0 || pendingRemoval(pubkey)) return false;
   if (!lastExtTick || lastExtTick.pubkey !== pubkey) return false;
+  const live = new Set(tick.extSig.split(',').map((part) => part.split(':')[0]));
+  for (const [key, entry] of Object.entries(keys)) {
+    if (!entry.v) continue;
+    if (key.startsWith('k:') && !live.has(key.slice(2))) return false;
+    if (key.startsWith('p:') && key.slice(2) !== tick.extKeyTag) return false;
+  }
   if (!opts?.allowPeriodicSkip && now - lastExtTick.fullCopyAt >= FULL_COPY_MS) return false;
   return (
     lastExtTick.inboxCount === tick.inboxCount &&
@@ -425,31 +492,87 @@ export function resetCopyState(): void {
   lastExtTick = null;
 }
 
-export async function keepLoginsCopy(
-  deps: ExtensionSyncDeps,
+export type RotationDeps = Pick<ExtensionSyncDeps, 'pubkey' | 'contentKey' | 'isCurrent' | 'pushKeys' | 'readKeys' | 'saveKeys' | 'now'> & {
+  store: Pick<ExtensionSyncDeps['store'], 'state' | 'rekey'>;
+};
+
+// The copy memo can be replaced by another tab. Keep an unfinished removal
+// separate until settings include the retired tag and browser half.
+const REMOVAL_KEY = 'privacynotes.extensionRemoval';
+interface Removal { pubkey: string; id: string; tag?: string | null; next?: string }
+
+export function pendingRemoval(pubkey: string): Removal | null {
+  try {
+    const value = JSON.parse(localStorage.getItem(REMOVAL_KEY) ?? 'null') as Removal | null;
+    return value?.pubkey === pubkey && typeof value.id === 'string' ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+export function rememberRemoval(deps: RotationDeps, id: string): void {
+  const { pubkey } = deps;
+  if (pendingRemoval(pubkey)?.id !== id) localStorage.setItem(REMOVAL_KEY, JSON.stringify({ pubkey, id }));
+  deps.saveKeys((k) => withoutEntries(k, [`k:${id}`], true));
+}
+
+export async function prepareCopyKey(
+  deps: RotationDeps,
   state: ExtensionState,
-): Promise<{ copied: number; rekeyed: boolean }> {
+): Promise<{ copied: number; rekeyed: boolean } | { tag: string; p: Uint8Array; rekeyed: boolean }> {
+  if (!deps.isCurrent()) return { copied: 0, rekeyed: false };
   let tag = state.keyTag;
+  const now = deps.now?.() ?? Date.now();
+  const live = new Set(state.extensions.filter((e) => e.logins).map((e) => e.id));
+  const removal = pendingRemoval(deps.pubkey);
+  if (removal && live.has(removal.id)) return { copied: 0, rekeyed: false };
+  if (removal && removal.tag === undefined) {
+    removal.tag = tag;
+    localStorage.setItem(REMOVAL_KEY, JSON.stringify(removal));
+  }
+  const confirmed = !!removal && !!tag && removal.tag === tag;
+  // The server may have completed the swap before the last settings push failed.
+  const retire = async (names: string[]) => {
+    if (removal) names.push(`k:${removal.id}`);
+    deps.saveKeys((k) => withoutEntries(k, names, true));
+    const pushed = await deps.pushKeys();
+    if (removal && pushed && deps.isCurrent() && pendingRemoval(deps.pubkey)?.id === removal.id) {
+      localStorage.removeItem(REMOVAL_KEY);
+    }
+    return pushed;
+  };
+  if (removal && !confirmed) {
+    const pushed = await retire(removal.tag ? [`p:${removal.tag}`] : []);
+    if (!pushed || !deps.isCurrent()) return { copied: 0, rekeyed: false };
+  }
+  // Pairing and rotation both publish settings before the server adopts a key.
+  const stale = Object.entries(deps.readKeys()).filter(([name, entry]) => {
+    if (!entry.v || now - Date.parse(entry.at) <= PENDING_HALF_MS) return false;
+    if (name.startsWith('p:')) return name.slice(2) !== tag;
+    return !tag && !live.size && name.startsWith('k:');
+  }).map(([name]) => name);
+  if (stale.length) {
+    deps.saveKeys((k) => withoutEntries(k, stale));
+    await deps.pushKeys();
+    if (!deps.isCurrent()) return { copied: 0, rekeyed: false };
+  }
   if (!tag) return { copied: 0, rekeyed: false };
   const held = loginsKeyFor(deps.readKeys(), deps.contentKey, tag);
-  // Another app holds this key and its settings have not arrived yet.
-  if (!held) return { copied: 0, rekeyed: false };
-  let p: Uint8Array = held;
+  // A confirmed removal can rotate without waiting for the previous key.
+  if (!held && !confirmed) return { copied: 0, rekeyed: false };
+  let p = held;
   let rekeyed = false;
-  const now = deps.now?.() ?? Date.now();
-  // Every browser that shows logins: on this key, or on an earlier one while
-  // it has not sent its fresh half yet (beta #205 item 1).
-  const live = new Set(state.extensions.filter((e) => e.logins).map((e) => e.id));
   const halves = browserHalves(deps.readKeys(), deps.contentKey);
   const removed = [...halves].filter(([id, h]) => !live.has(id) && now - h.at > PENDING_HALF_MS).map(([id]) => id);
   if (!deps.isCurrent()) return { copied: 0, rekeyed: false };
 
-  if (removed.length) {
+  if (removed.length || confirmed) {
     if (live.size === 0) {
       // The last extension that showed logins is gone: the copy and P go.
       await deps.store.rekey(tag, null, {});
-      deps.saveKeys((k) => withoutEntries(k, [`p:${tag}`, ...[...halves.keys()].map((id) => `k:${id}`)]));
-      writeMemo({ pubkey: deps.pubkey, tag: '', fps: {} });
+      if (!deps.isCurrent()) return { copied: 0, rekeyed: true };
+      await retire([`p:${tag}`, ...[...halves.keys()].map((id) => `k:${id}`)]);
+      if (deps.isCurrent()) writeMemo({ pubkey: deps.pubkey, tag: '', fps: {} });
       return { copied: 0, rekeyed: true };
     }
     // No server half for any browser that stays: one under its kept half
@@ -457,12 +580,17 @@ export async function keepLoginsCopy(
     // server's halves from before and after. Each browser sends a fresh half
     // at its next unlock instead (takeFreshHalves); one too old to send it
     // is connected again with a code (beta #205 item 1).
-    const { p: nextP, tag: nextTag } = newLoginsKey();
+    const staged = confirmed && removal?.next && loginsKeyFor(deps.readKeys(), deps.contentKey, removal.next);
+    const { p: nextP, tag: nextTag } = staged && removal?.next ? { p: staged, tag: removal.next } : newLoginsKey();
+    if (confirmed && removal) {
+      removal.next = nextTag;
+      localStorage.setItem(REMOVAL_KEY, JSON.stringify(removal));
+    }
     // The new P reaches the server's settings before the swap, so a pass that
     // stops after it, on any device, still finds P. A swap that fails leaves
     // everything as it was for the next try.
-    deps.saveKeys((k) => withLoginsKey(k, deps.contentKey, nextTag, nextP));
-    if (!(await deps.pushKeys())) return { copied: 0, rekeyed: false };
+    if (!staged) deps.saveKeys((k) => withLoginsKey(k, deps.contentKey, nextTag, nextP));
+    if (!(await deps.pushKeys()) || !deps.isCurrent()) return { copied: 0, rekeyed: false };
     try {
       await deps.store.rekey(tag, nextTag, {});
     } catch (err) {
@@ -472,14 +600,27 @@ export async function keepLoginsCopy(
     }
     // Every half of an extension that is gone is dead: a removed one, or a
     // code nobody pasted, which the swap deleted.
+    if (!deps.isCurrent()) return { copied: 0, rekeyed: true };
     const oldTag = tag;
     const dead = [...halves.keys()].filter((id) => !live.has(id));
-    deps.saveKeys((k) => withoutEntries(k, [`p:${oldTag}`, ...dead.map((id) => `k:${id}`)]));
+    await retire([`p:${oldTag}`, ...dead.map((id) => `k:${id}`)]);
     tag = nextTag;
     p = nextP;
     rekeyed = true;
   }
 
+  return p ? { tag, p, rekeyed } : { copied: 0, rekeyed };
+}
+
+export async function keepLoginsCopy(
+  deps: ExtensionSyncDeps,
+  state: ExtensionState,
+): Promise<{ copied: number; rekeyed: boolean }> {
+  const key = await prepareCopyKey(deps, state);
+  if ('copied' in key) return key;
+  const { tag, p, rekeyed } = key;
+  if (!deps.isCurrent()) return { copied: 0, rekeyed };
+  const now = deps.now?.() ?? Date.now();
   const writesNow = notesWriteCount();
   const orgSig = organizerSettingsSig(deps);
   const wm = deps.serverCopyWatermark;
@@ -501,6 +642,7 @@ export async function keepLoginsCopy(
   const idKey = deriveLoginsIdKey(deps.contentKey);
   const memo = readMemo(deps.pubkey, tag);
   const server = await deps.store.listCopy();
+  if (!deps.isCurrent()) return { copied: 0, rekeyed };
   const serverCurrent = new Map(server.filter((r) => r.key_tag === tag).map((r) => [r.id, r]));
   const liveOnServer = [...serverCurrent.values()].filter((r) => !r.deleted);
   if (
@@ -522,6 +664,7 @@ export async function keepLoginsCopy(
   };
   // Write the single organizer row first so a 5,000-row vault cap never starves it.
   const organizer = await organizerCopy(deps);
+  if (!deps.isCurrent()) return { copied: 0, rekeyed };
   if (organizer) {
     const id = loginsRowId(idKey, organizer.item);
     const fp = loginsFingerprint(idKey, `${tag}:${JSON.stringify(organizer)}`);
@@ -533,7 +676,9 @@ export async function keepLoginsCopy(
   // older app writes the same row without them, and its write leaves this
   // memo as it was, so each is opened and compared once a full pass.
   const unsure = new Map<string, CopyEntry>();
-  for (const entry of await vaultCopy()) {
+  const entries = await vaultCopy();
+  if (!deps.isCurrent()) return { copied: 0, rekeyed };
+  for (const entry of entries) {
     const id = loginsRowId(idKey, entry.item);
     const fp = loginsFingerprint(idKey, `${tag}:${JSON.stringify(entry)}`);
     nextFps[id] = fp;
@@ -546,6 +691,7 @@ export async function keepLoginsCopy(
   }
   if (unsure.size && deps.store.copyCiphertexts) {
     const sealed = new Map((await deps.store.copyCiphertexts([...unsure.keys()])).map((r) => [r.id, r]));
+    if (!deps.isCurrent()) return { copied: 0, rekeyed };
     for (const [id, entry] of unsure) {
       const row = sealed.get(id);
       let opened: CopyEntry | null = null;
@@ -584,16 +730,20 @@ export async function keepLoginsCopy(
   const room = Math.max(0, COPY_ROW_CAP - onServer.size);
   const sent = [...normalizedWrites.filter((w) => onServer.has(w.id)), ...fresh.slice(0, room)];
   const sentIds = new Set(sent.map((w) => w.id));
-  copyFull = { pubkey: deps.pubkey, full: fresh.length > room };
   for (const w of normalizedWrites) if (!sentIds.has(w.id)) delete nextFps[w.id];
-  await deps.store.writeCopy(sent);
+  if (!deps.isCurrent()) return { copied: 0, rekeyed };
+  await deps.store.writeCopy(sent, deps.isCurrent);
+  if (!deps.isCurrent()) return { copied: 0, rekeyed };
   // Rows under an older key were rewritten above or are dead: they go, but
   // only while the key is still this one. Another app may have moved it on
   // meanwhile and written rows this pass must not touch.
   // A row's id does not change with the key, so a row rewritten above is not stale.
   const stale = server.filter((r) => r.key_tag !== tag && !sentIds.has(r.id)).map((r) => r.id);
   const droppedStale = stale.length > 0 && (await deps.store.state()).keyTag === tag;
-  if (droppedStale) await deps.store.dropCopy(stale);
+  if (!deps.isCurrent()) return { copied: 0, rekeyed };
+  if (droppedStale) await deps.store.dropCopy(stale, deps.isCurrent);
+  if (!deps.isCurrent()) return { copied: 0, rekeyed };
+  copyFull = { pubkey: deps.pubkey, full: fresh.length > room };
   writeMemo({ pubkey: deps.pubkey, tag, fps: nextFps });
   const mutatedCopy = sent.length > 0 || droppedStale || rekeyed;
   lastCopy = {
@@ -637,6 +787,7 @@ export async function takeFreshHalves(deps: ExtensionSyncDeps, state: ExtensionS
       }
       throw err;
     }
+    if (!deps.isCurrent()) return 0;
     deps.saveKeys((k) => withBrowserHalf(k, deps.contentKey, ext.id, half.kext));
     ext.key_tag = state.keyTag;
     done.push(half.row);

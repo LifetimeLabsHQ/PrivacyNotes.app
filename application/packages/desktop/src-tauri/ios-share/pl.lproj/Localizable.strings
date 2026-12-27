@@ -1,6 +1,8 @@
 "saved" = "Zapisano w PrivacyNotes";
 "failed" = "Nie udało się zapisać w PrivacyNotes";
-"tooLarge" = "Za duży. Maksimum to {{limit}} MB na plik.";
+"tooLarge" = "Twój plan dopuszcza do {{limit}} MB na plik.";
+"shareLimit" = "Udostępniaj do 5 MB na plik w planie darmowym lub 100 MB w Pro. W przypadku większego pliku w Pro otwórz Pliki w PrivacyNotes i sprawdź swój limit przesyłania przed dotknięciem + (Prześlij).";
+"partial" = "Zapisano {{saved}} z {{total}}. Te elementy zostały pominięte.";
 "save" = "Zapisz";
 "cancel" = "Anuluj";
 "note" = "Notatka";
@@ -21,4 +23,6 @@
 "journalHint" = "Dopisuje do dzisiejszego wpisu w dzienniku.";
 "addTagPlaceholder" = "Dodaj tag...";
 "photoCount" = "Zdjęcia: {{count}}";
-"fileCount" = "{{count}} pliku";
+"fileCount" = "Pliki: {{count}}";
+"chooseTask" = "Wybierz w PrivacyNotes";
+"pendingTask" = "Otwórz PrivacyNotes, aby dokończyć zapisywanie tego zadania.";

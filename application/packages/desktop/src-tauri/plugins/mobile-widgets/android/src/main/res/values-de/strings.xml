@@ -1,0 +1,29 @@
+<resources>
+    <string name="widget_capture_bar">Erfassungsleiste</string>
+    <string name="widget_quick_pad">Schnellzugriff</string>
+    <string name="widget_search">Suchen oder erfassen...</string>
+    <string name="widget_note">Notiz</string>
+    <string name="widget_task">Aufgabe</string>
+    <string name="widget_journal">Tagebuch</string>
+    <string name="widget_voice">Aufnahme</string>
+    <string name="widget_streak_mood">Serie &amp; Stimmung</string>
+    <string name="widget_streak_one">%1$d Tag</string>
+    <string name="widget_streak">%1$d Tage</string>
+    <string name="widget_tasks">Heutige Aufgaben</string>
+    <string name="widget_no_tasks">Heute keine fälligen Aufgaben</string>
+    <string name="widget_pinned_note">Angepinnte Notiz</string>
+    <string name="widget_choose_note">Wähle unter Einstellungen &gt; Dieses Gerät &gt; System eine Notiz aus</string>
+    <string name="widget_sign_in">Melde dich bei PrivacyNotes an</string>
+    <string name="widget_enable">Unter Einstellungen &gt; Dieses Gerät &gt; System aktivieren</string>
+    <string name="widget_locked">Tresor gesperrt</string>
+    <string name="widget_blind_drop">Notieren ohne Entsperren</string>
+    <string name="widget_title">Titel (optional)</string>
+    <string name="widget_text">Was geht dir durch den Kopf?</string>
+    <string name="widget_drop">Speichern</string>
+    <string name="widget_cancel">Abbrechen</string>
+    <string name="widget_drop_sign_in">Melde dich bei PrivacyNotes an, um „Notieren ohne Entsperren“ zu nutzen.</string>
+    <string name="widget_full">Öffne PrivacyNotes, um die Warteschlange zu synchronisieren</string>
+    <string name="widget_title_limit">Kürze den Titel oder den Text und versuch es noch einmal.</string>
+    <string name="widget_text_limit">Kürze den Titel oder den Text und versuch es noch einmal.</string>
+    <string name="widget_failed">Speichern in PrivacyNotes fehlgeschlagen</string>
+</resources>

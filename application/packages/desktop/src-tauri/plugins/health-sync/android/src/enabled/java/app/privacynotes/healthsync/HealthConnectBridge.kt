@@ -36,6 +36,7 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.Period
 import java.time.ZoneId
+import java.time.ZoneOffset
 import kotlin.math.min
 import kotlin.math.round
 import kotlin.reflect.KClass
@@ -71,6 +72,9 @@ internal object HealthConnectBridge {
 
     fun sdkStatus(context: Context): Int =
         HealthConnectClient.getSdkStatus(context, PROVIDER_PACKAGE)
+
+    fun isAvailable(context: Context): Boolean =
+        sdkStatus(context) == HealthConnectClient.SDK_AVAILABLE
 
     fun needsProviderUpdate(context: Context): Boolean =
         sdkStatus(context) == HealthConnectClient.SDK_UNAVAILABLE_PROVIDER_UPDATE_REQUIRED
@@ -299,94 +303,47 @@ internal object HealthConnectBridge {
             val tzPadStart = startInstant.minus(Duration.ofHours(26))
             val tzPadEnd = endInstant.plus(Duration.ofHours(26))
 
-            if ("heartRate" in activeMetrics) {
-                val recs = readAllRecords(client, RestingHeartRateRecord::class, tzPadStart, tzPadEnd, fallbackFloorInstant)
-                val sums = mutableMapOf<String, Pair<Long, Int>>()
+            class Reading(val time: Instant, val offset: ZoneOffset?, val value: Double)
+
+            suspend fun <T : Record> dailyAverage(
+                metric: String,
+                recordType: KClass<T>,
+                range: ClosedFloatingPointRange<Double>,
+                scale: Double = 1.0,
+                reading: (T) -> Reading,
+            ) {
+                if (metric !in activeMetrics) return
+                val recs = readAllRecords(client, recordType, tzPadStart, tzPadEnd, fallbackFloorInstant)
+                val sums = mutableMapOf<String, Pair<Double, Int>>()
                 for (r in recs) {
-                    val bpm = r.beatsPerMinute
-                    if (bpm !in 30..220) continue
-                    val day = r.time.atZone(r.zoneOffset ?: zone).toLocalDate().toString()
-                    val prev = sums[day] ?: (0L to 0)
-                    sums[day] = (prev.first + bpm) to (prev.second + 1)
+                    val sample = reading(r)
+                    if (!sample.value.isFinite() || sample.value !in range) continue
+                    val day = sample.time.atZone(sample.offset ?: zone).toLocalDate().toString()
+                    val prev = sums[day] ?: (0.0 to 0)
+                    sums[day] = (prev.first + sample.value) to (prev.second + 1)
                 }
                 for ((day, pair) in sums) {
                     if (pair.second > 0) {
-                        val avg = round(pair.first.toDouble() / pair.second.toDouble()).toInt()
-                        if (avg in 30..220) setField(day, "heartRate", avg)
+                        val avg = round((pair.first / pair.second.toDouble()) * scale) / scale
+                        if (avg in range) setField(day, metric, if (scale == 1.0) avg.toInt() else avg)
                     }
                 }
             }
 
-            if ("hrv" in activeMetrics) {
-                val recs = readAllRecords(client, HeartRateVariabilityRmssdRecord::class, tzPadStart, tzPadEnd, fallbackFloorInstant)
-                val sums = mutableMapOf<String, Pair<Double, Int>>()
-                for (r in recs) {
-                    val ms = r.heartRateVariabilityMillis
-                    if (!ms.isFinite() || ms !in 1.0..300.0) continue
-                    val day = r.time.atZone(r.zoneOffset ?: zone).toLocalDate().toString()
-                    val prev = sums[day] ?: (0.0 to 0)
-                    sums[day] = (prev.first + ms) to (prev.second + 1)
-                }
-                for ((day, pair) in sums) {
-                    if (pair.second > 0) {
-                        val avg = round(pair.first / pair.second.toDouble()).toInt()
-                        if (avg in 1..300) setField(day, "hrv", avg)
-                    }
-                }
+            dailyAverage("heartRate", RestingHeartRateRecord::class, 30.0..220.0) {
+                Reading(it.time, it.zoneOffset, it.beatsPerMinute.toDouble())
             }
-
-            if ("bloodOxygen" in activeMetrics) {
-                val recs = readAllRecords(client, OxygenSaturationRecord::class, tzPadStart, tzPadEnd, fallbackFloorInstant)
-                val sums = mutableMapOf<String, Pair<Double, Int>>()
-                for (r in recs) {
-                    val pct = r.percentage.value
-                    if (!pct.isFinite() || pct !in 50.0..100.0) continue
-                    val day = r.time.atZone(r.zoneOffset ?: zone).toLocalDate().toString()
-                    val prev = sums[day] ?: (0.0 to 0)
-                    sums[day] = (prev.first + pct) to (prev.second + 1)
-                }
-                for ((day, pair) in sums) {
-                    if (pair.second > 0) {
-                        val avg = round(pair.first / pair.second.toDouble()).toInt()
-                        if (avg in 50..100) setField(day, "bloodOxygen", avg)
-                    }
-                }
+            dailyAverage("hrv", HeartRateVariabilityRmssdRecord::class, 1.0..300.0) {
+                Reading(it.time, it.zoneOffset, it.heartRateVariabilityMillis)
             }
-
-            if ("respiratoryRate" in activeMetrics) {
-                val recs = readAllRecords(client, RespiratoryRateRecord::class, tzPadStart, tzPadEnd, fallbackFloorInstant)
-                val sums = mutableMapOf<String, Pair<Double, Int>>()
-                for (r in recs) {
-                    val rate = r.rate
-                    if (!rate.isFinite() || rate !in 4.0..60.0) continue
-                    val day = r.time.atZone(r.zoneOffset ?: zone).toLocalDate().toString()
-                    val prev = sums[day] ?: (0.0 to 0)
-                    sums[day] = (prev.first + rate) to (prev.second + 1)
-                }
-                for ((day, pair) in sums) {
-                    if (pair.second > 0) {
-                        val avg = round((pair.first / pair.second.toDouble()) * 10.0) / 10.0
-                        if (avg in 4.0..60.0) setField(day, "respiratoryRate", avg)
-                    }
-                }
+            dailyAverage("bloodOxygen", OxygenSaturationRecord::class, 50.0..100.0) {
+                Reading(it.time, it.zoneOffset, it.percentage.value)
             }
-
-            if ("bloodGlucose" in activeMetrics) {
-                val recs = readAllRecords(client, BloodGlucoseRecord::class, tzPadStart, tzPadEnd, fallbackFloorInstant)
-                val sums = mutableMapOf<String, Pair<Double, Int>>()
-                for (r in recs) {
-                    val mgdL = r.level.inMilligramsPerDeciliter
-                    if (!mgdL.isFinite() || mgdL !in 20.0..600.0) continue
-                    val day = r.time.atZone(r.zoneOffset ?: zone).toLocalDate().toString()
-                    val prev = sums[day] ?: (0.0 to 0)
-                    sums[day] = (prev.first + mgdL) to (prev.second + 1)
-                }
-                for ((day, pair) in sums) {
-                    if (pair.second > 0) {
-                        val avg = round((pair.first / pair.second.toDouble()) * 100.0) / 100.0
-                        if (avg in 20.0..600.0) setField(day, "bloodGlucose", avg)
-                    }
-                }
+            dailyAverage("respiratoryRate", RespiratoryRateRecord::class, 4.0..60.0, scale = 10.0) {
+                Reading(it.time, it.zoneOffset, it.rate)
+            }
+            dailyAverage("bloodGlucose", BloodGlucoseRecord::class, 20.0..600.0, scale = 100.0) {
+                Reading(it.time, it.zoneOffset, it.level.inMilligramsPerDeciliter)
             }
 
             if ("bodyFat" in activeMetrics) {
@@ -534,18 +491,18 @@ internal object HealthConnectBridge {
         return JSObject().apply { put("days", daysArray) }
     }
 
-    private suspend fun <T> runWithHistoryClamp(
-        start: LocalDateTime,
-        end: LocalDateTime,
-        fallbackFloor: LocalDateTime?,
-        block: suspend (LocalDateTime, LocalDateTime) -> List<T>,
+    private suspend fun <P : Comparable<P>, T> runWithHistoryClamp(
+        start: P,
+        end: P,
+        fallbackFloor: P?,
+        block: suspend (P, P) -> List<T>,
     ): List<T> {
         return try {
             block(start, end)
         } catch (e: SecurityException) {
             if (isRateLimit(e)) throw BridgeFailure("rate-limited")
             if (fallbackFloor == null) throw BridgeFailure("denied")
-            if (fallbackFloor.isAfter(start) && fallbackFloor.isBefore(end)) {
+            if (fallbackFloor > start && fallbackFloor < end) {
                 try {
                     block(fallbackFloor, end)
                 } catch (retryErr: Exception) {
@@ -567,7 +524,7 @@ internal object HealthConnectBridge {
         end: Instant,
         fallbackFloor: Instant?,
     ): List<T> {
-        suspend fun fetch(s: Instant, e: Instant): List<T> {
+        return runWithHistoryClamp(start, end, fallbackFloor) { s, e ->
             val out = mutableListOf<T>()
             var pageToken: String? = null
             do {
@@ -582,26 +539,7 @@ internal object HealthConnectBridge {
                 out.addAll(resp.records)
                 pageToken = resp.pageToken
             } while (pageToken != null)
-            return out
-        }
-
-        return try {
-            fetch(start, end)
-        } catch (e: SecurityException) {
-            if (isRateLimit(e)) throw BridgeFailure("rate-limited")
-            if (fallbackFloor == null) throw BridgeFailure("denied")
-            if (fallbackFloor.isAfter(start) && fallbackFloor.isBefore(end)) {
-                try {
-                    fetch(fallbackFloor, end)
-                } catch (retryErr: Exception) {
-                    if (isRateLimit(retryErr)) throw BridgeFailure("rate-limited")
-                    emptyList()
-                }
-            } else {
-                emptyList()
-            }
-        } catch (e: Exception) {
-            throw BridgeFailure(mapErrorCode(e))
+            out
         }
     }
 

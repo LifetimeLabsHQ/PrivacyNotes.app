@@ -8,7 +8,7 @@ export {
   THEME_MODES,
   getSystemTheme,
   hasSpaceModeOverride,
-  spaceThemeMode,
+  getStoredThemeMode as spaceThemeMode,
   peekThemeMode,
   applyStoredTheme,
 } from './theme/mode';
@@ -16,12 +16,13 @@ export type { Theme, ThemeMode } from './theme/mode';
 
 export {
   ICON_WEIGHTS,
-  TEXT_SIZES,
   NOTE_FONTS,
   cleanFontName,
   noteFontStack,
   CONTENT_WIDTHS,
   SPELLCHECK_OFF_NOTES_KEY,
+  isNoteFullWidth,
+  setNoteFullWidth,
   isNoteSpellcheckOff,
   setNoteSpellcheck,
   readCopyFormat,
@@ -54,7 +55,7 @@ export {
 export type { LineSpacing, NestedNumbers, CheckedTaskStyle } from './theme/syncedAxes';
 
 export {
-  THEME_DISPLAY_NAME,
+  themeDisplayName,
   themeSwatch,
   LIGHT_THEMES,
   DARK_THEMES,
@@ -90,6 +91,7 @@ export {
 export type { SpaceThemeSnapshot, ThemeSettingsSnapshot } from './theme/snapshot';
 
 export {
+  useNoteFullWidth,
   useNoteSpellcheckOff,
   useFavicons,
   useIconWeight,

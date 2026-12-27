@@ -15,9 +15,10 @@ import { useHoldActiveImport } from './importModal/activeImports';
 import { useRestoreFlow, restoreTabBody, settingsResetConfirm } from './importModal/restoreFlow';
 import { ActionRow } from './importModal/cards';
 import { ImportPickPhase } from './importModal/ImportPickPhase';
-import { ParsingPhase, ErrorPhase } from './importModal/progressPhases';
+import { DonePhase, DonePhaseFooter, ParsingPhase, ErrorPhase, PreviewPhaseFooter } from './importModal/progressPhases';
 import { computeTypeCounts, formatTypeCountsShort } from './importModal/typeCounts';
 import { PreviewPhase, DestinationRow } from './importModal/PreviewPhase';
+import { RestoreReview } from './importModal/restoreEffects';
 import { ExportPanel } from './importModal/ExportPanel';
 import { ManualBackupPanel } from './importModal/ManualBackupPanel';
 
@@ -34,45 +35,14 @@ const BACKUP_TABS: readonly ImportTab[] = ['manual', 'automatic', 'restore'];
  * Callbacks come from the parent so the telemetry wrapper stays in one place.
  */
 export function ImportModal({
-  onClose,
-  onImported,
-  section = 'transfer',
-  initialTab,
-  initialRestoreFile,
-  initialImport,
-  notes,
-  isNoteLocked,
-  gateExport,
-  onExportAllMdZip,
-  onExportAllHtmlZip,
-  onExportAllDocxZip,
-  onExportAllJson,
-  onExportEncrypted,
-  onExportVault,
-  onExportVaultCxf,
-  onCxpExport,
-  onExportBookmarks,
-  onExportContacts,
-  onExportCalendar,
-  onExportDrawings,
-  onExportNotesMdZip,
-  onImportEncrypted,
-  onExportEncryptedZip,
-  onExportSettingsBackup,
-  onRestoreSettingsBackup,
-  onResetSettings,
-  decryptFullBackup,
-  onBlobsRestored,
-  onImportFolders,
-  onImportSettings,
-  onImportTagColors,
-  importTarget,
-  onCreateImportFolder,
-  onUndoImportFolders,
-  embedded = false,
-  wellness,
-  calendarFeeds,
-  onOpenHealthSync,
+  onClose, onImported, onOpenImportResult, section = 'transfer', initialTab, initialRestoreFile, initialImport,
+  notes, isNoteLocked, gateExport,
+  onExportAllMdZip, onExportAllHtmlZip, onExportAllDocxZip, onExportAllJson, onExportEncrypted,
+  onExportVault, onExportVaultCxf, onCxpExport, onExportBookmarks, onExportContacts,
+  onExportCalendar, onExportDrawings, onExportNotesMdZip,
+  onImportEncrypted, onExportEncryptedZip, onExportSettingsBackup, onRestoreSettingsBackup, onResetSettings,
+  decryptFullBackup, onBlobsRestored, onImportFolders, onImportSettings, onImportTagColors,
+  importTarget, onCreateImportFolder, onUndoImportFolders, embedded = false, wellness, calendarFeeds, onOpenHealthSync,
 }: ImportModalProps) {
   const { t } = useTranslation('importExport');
   const { auth, supabase } = useAuth();
@@ -87,16 +57,17 @@ export function ImportModal({
   // The import run, then the restore path: hooks 4 to 18 and 19 to 23, in the old order.
   const flow = useImportFlow({
     t, auth, supabase, isPro, importTarget, onCreateImportFolder, onImportFolders, onUndoImportFolders,
-    onImportSettings, onImportTagColors, onBlobsRestored, onImported, onClose,
+    onImportSettings, onImportTagColors, onBlobsRestored, onImported, onOpenImportResult, onClose,
   });
   const restore = useRestoreFlow({
     t, flow, initialRestoreFile, decryptFullBackup, onImportEncrypted, onImported, onClose,
     onExportSettingsBackup, onRestoreSettingsBackup, onResetSettings,
   });
   const {
-    phase, fileInputRef, activeImporter, autoTag, setAutoTag, destination, setDestination,
+    phase, effects, fileInputRef, activeImporter, autoTag, setAutoTag, destination, setDestination,
     folderTags, setFolderTags, browserTags, setBrowserTags, splitOversize, setSplitOversize, oversizeCount,
     importPhotos, setImportPhotos, photoEstimate, quotaCheck,
+    bookmarkArchiveBlocked, bookmarkArchiveAcknowledged, setBookmarkArchiveAcknowledged,
     handlePickImporter, handleFileSelected, runParseFlow, handleConfirm, handleBackToPick,
   } = flow;
   const { handleConfirmSettingsRestore } = restore;
@@ -111,7 +82,11 @@ export function ImportModal({
     if (!importer) return;
     startedInitialImport.current = initialImport;
     setTab('import');
-    void runParseFlow(importer, initialImport.file);
+    // A calendar opened from disk carries no provider choice.
+    const source = importer.id === 'google-calendar'
+      ? { ...importer, label: t('settings:appearance.defaultAppsFormats.ics'), labelKey: null }
+      : importer;
+    void runParseFlow(source, initialImport.file);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- one run per handed-in file
   }, [initialImport]);
 
@@ -187,7 +162,11 @@ export function ImportModal({
                   importerLabel={sourceLabel(phase.importer, t)}
                   file={phase.file}
                   parsed={phase.parsed}
+                  alreadyImported={phase.alreadyImported}
+                  newNotes={phase.newNotes}
+                  effects={effects}
                   quotaCheck={quotaCheck}
+                  onRecoveryChange={phase.importer.restore && phase.parsed.source === 'privacynotes' ? flow.setRecovery : undefined}
                   sourceTag={phase.importer.sourceTag || undefined}
                   autoTag={autoTag}
                   onAutoTagChange={setAutoTag}
@@ -201,6 +180,8 @@ export function ImportModal({
                   oversizeCount={oversizeCount}
                   splitOversize={splitOversize}
                   onSplitOversizeChange={setSplitOversize}
+                  bookmarkArchiveAcknowledged={bookmarkArchiveAcknowledged}
+                  onBookmarkArchiveAcknowledged={setBookmarkArchiveAcknowledged}
                   destinationRow={importTarget && !phase.importer.restore && (
                     <DestinationRow
                       target={importTarget}
@@ -215,21 +196,24 @@ export function ImportModal({
               {phase.kind === 'applying' && (
                 <ParsingPhase
                   importerLabel={sourceLabel(phase.importer, t)}
-                  status={t('status.writingNotes')}
+                  status={phase.status ?? t('status.writingNotes')}
                 />
               )}
+
+              {phase.kind === 'done' && <DonePhase phase={phase} />}
 
               {phase.kind === 'error' && (
                 <ErrorPhase
                   importerLabel={sourceLabel(phase.importer, t)}
                   message={phase.message}
                   detail={phase.detail}
+                  warning={phase.warning}
                 />
               )}
             </>
           ) : tab === 'restore' ? (
             restoreTabBody({
-              t, flow, restore, decryptFullBackup, onImportEncrypted, onImported, onClose, onRestoreSettingsBackup, onResetSettings,
+              t, flow, restore, effects, onRestoreSettingsBackup, onResetSettings,
             })
           ) : tab === 'automatic' ? (
             <AutomaticPane />
@@ -269,15 +253,24 @@ export function ImportModal({
         {/* A picking tab needs no footer: the X closes the window, and a lone
             line there reads as stray text. The footer comes back while an
             import runs, for Back and Import. */}
-        {!(tab === 'export' || tab === 'manual' || tab === 'automatic' || tab === 'wellness' || phase.kind === 'pick' || phase.kind === 'foreignPhrase') && (
+        {!(tab === 'export' || tab === 'manual' || tab === 'automatic' || tab === 'wellness' || phase.kind === 'pick' || phase.kind === 'foreignPhrase' || phase.kind === 'reviewSettings') && (
         <ModalFooter bar>
           {phase.kind === 'preview' ? (
-            <>
-              <Button action="back" onClick={handleBackToPick} />
-              <Button action="import" variant="primary" onClick={handleConfirm} disabled={quotaCheck?.exceeds === true}>
-                {t('counts.importButton', { counts: formatTypeCountsShort(phase.parsed.notes) })}
-              </Button>
-            </>
+            <PreviewPhaseFooter
+              phase={phase}
+              quotaExceeds={quotaCheck?.exceeds === true}
+              bookmarkArchiveBlocked={bookmarkArchiveBlocked}
+              onBack={handleBackToPick}
+              onClose={onClose}
+              onConfirm={handleConfirm}
+            />
+          ) : phase.kind === 'done' ? (
+            <DonePhaseFooter
+              phase={phase}
+              currentPubkey={auth.status === 'authenticated' ? auth.pubkey : null}
+              onClose={onClose}
+              onOpenImportResult={onOpenImportResult}
+            />
           ) : phase.kind === 'settingsPreview' ? (
             <>
               <Button action="back" onClick={handleBackToPick} />
@@ -285,6 +278,8 @@ export function ImportModal({
                 {t('settingsBackup.restoreButton')}
               </Button>
             </>
+          ) : phase.kind === 'error' && phase.warning ? (
+            <Button action="done" onClick={onClose} />
           ) : phase.kind === 'error' ? (
             <>
               <Button action="back" onClick={handleBackToPick} />
@@ -307,6 +302,7 @@ export function ImportModal({
           onChange={handleFileSelected}
         />
 
+        {phase.kind === 'reviewSettings' && <RestoreReview key={phase.revision} review={phase} />}
         {settingsResetConfirm({ t, flow, restore, onResetSettings, onExportSettingsBackup })}
     </Modal>
   );

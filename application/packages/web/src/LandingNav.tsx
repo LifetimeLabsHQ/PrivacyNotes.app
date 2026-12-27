@@ -48,9 +48,7 @@ export function useNavItems(): NavItem[] {
     }
   };
   return [
-    { key: 'download', href: '#downloads', label: t('header.downloads'), fold: false, section: 'downloads' },
-    // Price never folds, like Downloads: the two on-page sections are the
-    // ones a visitor comes for.
+    { key: 'download', href: '/downloads', label: t('header.downloads'), fold: false },
     { key: 'price', href: '#price', label: t('header.price'), line: t('header.priceLine'), fold: false, section: 'price' },
     ...NAV_SECTIONS.map((l) => ({
       key: l.icon,
@@ -137,8 +135,9 @@ export function HeaderRail({ mode, items, measure, themeToggle, onApp, onMenu, m
   menuOpen: boolean;
 }) {
   const { t } = useTranslation('landing');
-  const shown = mode === 'full' ? items : mode === 'fold' ? items.filter((l) => !l.fold) : mode === 'foldAll' ? items.filter((l) => l.section) : [];
-  const folded = mode === 'fold' ? items.filter((l) => l.fold) : mode === 'foldAll' ? items.filter((l) => !l.section) : [];
+  const pinned = (item: NavItem) => item.key === 'download' || item.key === 'price';
+  const shown = mode === 'full' ? items : mode === 'fold' ? items.filter((l) => !l.fold) : mode === 'foldAll' ? items.filter(pinned) : [];
+  const folded = mode === 'fold' ? items.filter((l) => l.fold) : mode === 'foldAll' ? items.filter((l) => !pinned(l)) : [];
   const tight = mode === 'micro';
   return (
     <div data-nav={measure ? undefined : mode} className={`flex items-center gap-0.5 whitespace-nowrap rounded-[11px] bg-[var(--wl-tint)] ${tight ? 'px-0.5 py-1' : 'p-1'} text-compact leading-none text-[var(--wl-ink)]`}>
@@ -195,11 +194,9 @@ export function useNavMode(
   row: RefObject<HTMLElement | null>,
   brand: RefObject<HTMLElement | null>,
   measurer: RefObject<HTMLElement | null>,
-  active = true,
 ): NavMode {
   const [mode, setMode] = useState<NavMode>('compact');
   useLayoutEffect(() => {
-    if (!active) return;
     const r = row.current, b = brand.current, m = measurer.current;
     if (!r || !b || !m) return;
     const fit = () => {
@@ -221,7 +218,7 @@ export function useNavMode(
     for (const el of m.querySelectorAll('[data-mode]')) ro.observe(el);
     void document.fonts?.ready.then(fit);
     return () => ro.disconnect();
-  }, [row, brand, measurer, active]);
+  }, [row, brand, measurer]);
   return mode;
 }
 

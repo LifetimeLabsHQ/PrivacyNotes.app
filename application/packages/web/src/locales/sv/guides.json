@@ -2,7 +2,7 @@
   "page": {
     "importTitle": "Importera till PrivacyNotes",
     "importSteps": [
-      "Öppna PrivacyNotes och gå till Inställningar > Överföring.",
+      "Öppna PrivacyNotes och gå till Inställningar > Säkerhetskopiering och lagring > Importera från en annan app.",
       "Välj **{{app}}** som källa.",
       "Dra in filen du just exporterade, eller klicka för att bläddra.",
       "Se vad förhandsgranskningen säger kommer in och starta sedan importen."
@@ -35,6 +35,306 @@
           "p": [
             "Varje inloggning blir en [inloggning i Valvet](/sv/help/vault) med sin 2FA-nyckel, så [dina koder fortsätter att fungera](/sv/help/vault-totp), och extra webbplatser och egna fält följer med. Ett kort blir ett kort, en identitet blir en identitet och en trådlös router blir ett Wi-Fi-nätverk. En säker anteckning, eller något annat objekt som ett pass, blir en anteckning. Taggar förblir taggar, även nästlade, favoriter kommer in som fästa och arkiverade objekt hamnar i arkivet. Bifogade filer följer inte med: spara dem från 1Password och bifoga dem här.",
             "Exporten innehåller dina lösenord i klartext. Importera den, kontrollera att allt kom fram och radera sedan filen."
+          ]
+        }
+      ]
+    },
+    "aliasvault": {
+      "app": "AliasVault",
+      "title": "Exportera dina lösenord från AliasVault",
+      "metaTitle": "Så exporterar du lösenord från AliasVault - PrivacyNotes",
+      "lead": "Exportera en okrypterad .avux-fil från webbappen AliasVault för att flytta dina lösenord, anteckningar, mappar och bilagor till PrivacyNotes.",
+      "sections": [
+        {
+          "h": "Spara en fil från webbappen",
+          "steps": [
+            "Lås upp AliasVault på en dator du litar på.",
+            "Öppna kontomenyn uppe till höger och välj **Import / Export**.",
+            "Under **Export Vault** väljer du **Export unencrypted vault (.avux)**.",
+            "Läs varningen, välj **Confirm**, ange ditt huvudlösenord för AliasVault och bekräfta exporten. Låt den nedladdade filen vara oförändrad."
+          ],
+          "img": {
+            "src": "/help/img/aliasvault-export.webp",
+            "alt": "Exportalternativen i AliasVault med Export unencrypted vault (.avux) i mitten och Export to CSV nedanför.",
+            "width": 1576,
+            "height": 501
+          },
+          "p": [
+            "Alla som har tillgång till filen kan läsa dina lösenord. Spara den där bara du kommer åt den. Om du har en krypterad säkerhetskopia (.avex) öppnar du den i AliasVault och exporterar en ny kopia i .avux-format."
+          ]
+        },
+        {
+          "h": "Om du redan har en CSV-fil",
+          "p": [
+            "Välj AliasVault i PrivacyNotes även om du har en .csv-fil. Varje inloggning behåller sitt aktuella lösenord, sina webbplatser, sina anteckningar och sin första 2FA-nyckel. Kort och anteckningar följer också med.",
+            "Använd .avux för att få med identiteter, Wi-Fi-nätverk, passkeys, filer, taggar och egna fält. Undantag för autofyll saknas också i CSV-filen."
+          ]
+        },
+        {
+          "h": "Kontrollera dina objekt innan du byter",
+          "p": [
+            "Öppna en inloggning i [Valv](/sv/help/vault). Leta efter adressen bland de extra fälten om inloggningen hade både ett användarnamn och ett e-postalias. AliasVault sköter fortfarande vidarebefordran av e-post. Bara aktuella värden följer med, så behåll AliasVault om du behöver lösenordshistoriken.",
+            "Kontrollera i förhandsvisningen om importen hoppat över några passkeys eller filer. Prova att logga in och jämför dina 2FA-koder. Extra nycklar finns kvar i dolda fält. Säkra anteckningar visas i Anteckningar. Om de har extra fält visas de i stället som egna objekt i Valv."
+          ]
+        }
+      ],
+      "importSteps": [
+        "Öppna **Inställningar > Säkerhetskopiering och lagring > Importera från en annan app** i PrivacyNotes.",
+        "Välj **AliasVault** och sedan din .avux- eller .csv-fil.",
+        "Gå igenom förhandsvisningen och eventuella varningar. Starta sedan importen.",
+        "När du har kontrollerat dina objekt raderar du den okrypterade exportfilen. Radera den även från papperskorgen."
+      ]
+    },
+    "aegis": {
+      "app": "Aegis Authenticator",
+      "title": "Exportera dina koder från Aegis Authenticator",
+      "metaTitle": "Så exporterar du koder från Aegis Authenticator - PrivacyNotes",
+      "lead": "Exportera koder från Aegis Authenticator i en vanlig JSON-fil. PrivacyNotes skapar en ny inloggning i Valv för varje tidsbaserad kod.",
+      "sections": [
+        {
+          "h": "Spara Aegis-valvet på Android",
+          "steps": [
+            "Öppna menyn i Aegis och tryck på **Settings**. Välj **Import & Export > Export**.",
+            "Välj **Aegis (.JSON)**. Ta med alla grupper för att flytta hela valvet.",
+            "Stäng av **Encrypt the vault** för den här kopian. Läs varningen, välj **I understand the risk** och sedan **OK**. Spara filen på din enhet."
+          ],
+          "p": [
+            "Vem som helst med den okrypterade filen kan generera dina koder. Ha den bara på din enhet och radera den tillfälliga kopian när du har kontrollerat importen.",
+            "PrivacyNotes läser Aegis-valv version 1 med databasversion 3. Grupper blir taggar. Anteckningar och favoriter följer med. Ikoner och visningsordning stannar i Aegis."
+          ]
+        }
+      ],
+      "importSteps": [
+        "Öppna **Inställningar > Säkerhetskopiering och lagring > Importera från en annan app** i PrivacyNotes.",
+        "Under **Autentiseringsappar** väljer du **Aegis Authenticator**. Välj **Importera** och välj .json-filen.",
+        "Kontrollera förhandsvisningen och eventuella överhoppade poster. Bekräfta en gång. Om du importerar igen skapas separata inloggningar.",
+        "Öppna **Valv** och ändra filtret från **Alla** till **2FA-koder**. Jämför de nya koderna med Aegis Authenticator. Behåll den ursprungliga appen tills du har verifierat åtkomsten till varje konto, inklusive eventuella överhoppade poster."
+      ]
+    },
+    "bitwarden-authenticator": {
+      "app": "Bitwarden Authenticator",
+      "title": "Exportera dina koder från Bitwarden Authenticator",
+      "metaTitle": "Så exporterar du koder från Bitwarden Authenticator - PrivacyNotes",
+      "lead": "Exportera koder från Bitwarden Authenticator i en vanlig JSON-fil. PrivacyNotes skapar en ny inloggning i Valv för varje tidsbaserad kod.",
+      "sections": [
+        {
+          "h": "Exportera koder som lagras på den här enheten",
+          "steps": [
+            "Öppna **Settings > Export** i Bitwarden Authenticator.",
+            "Välj **.json** under **File format**.",
+            "Välj **Export items**, bekräfta exporten och spara filen lokalt."
+          ],
+          "p": [
+            "Vem som helst med den okrypterade filen kan generera dina koder. Ha den bara på din enhet och radera den tillfälliga kopian när du har kontrollerat importen.",
+            "Synkade koder saknas i den här filen. Använd [guiden för lösenordshanteraren Bitwarden](/sv/help/import/bitwarden) för att flytta dem tillsammans med dina lösenord."
+          ]
+        }
+      ],
+      "importSteps": [
+        "Öppna **Inställningar > Säkerhetskopiering och lagring > Importera från en annan app** i PrivacyNotes.",
+        "Under **Autentiseringsappar** väljer du **Bitwarden Authenticator**. Välj **Importera** och välj .json-filen.",
+        "Kontrollera förhandsvisningen och eventuella överhoppade poster. Bekräfta en gång. Om du importerar igen skapas separata inloggningar.",
+        "Öppna **Valv** och ändra filtret från **Alla** till **2FA-koder**. Jämför de nya koderna med Bitwarden Authenticator. Behåll den ursprungliga appen tills du har verifierat åtkomsten till varje konto, inklusive eventuella överhoppade poster."
+      ]
+    },
+    "ente-auth": {
+      "app": "Ente Auth",
+      "title": "Exportera dina koder från Ente Auth",
+      "metaTitle": "Så exporterar du koder från Ente Auth - PrivacyNotes",
+      "lead": "Exportera koder från Ente Auth i en oformaterad TXT-fil. PrivacyNotes skapar en ny inloggning i Valv för varje tidsbaserad kod.",
+      "sections": [
+        {
+          "h": "Välj oformaterad text i Ente Auth",
+          "steps": [
+            "Öppna **Settings** i Ente Auth och välj **Data > Export codes**.",
+            "Välj **Plain text**. Läs varningen och välj **I understand**.",
+            "Välj **Save** och välj en lokal mapp."
+          ],
+          "p": [
+            "Vem som helst med den okrypterade filen kan generera dina koder. Ha den bara på din enhet och radera den tillfälliga kopian när du har kontrollerat importen.",
+            "Använd TXT-filen. HTML och krypterade säkerhetskopior kan inte läsas här. Kontrollera kontolistan mot Ente Auth. Anteckningar, taggar och fästa objekt följer med när de ingår i filen."
+          ]
+        }
+      ],
+      "importSteps": [
+        "Öppna **Inställningar > Säkerhetskopiering och lagring > Importera från en annan app** i PrivacyNotes.",
+        "Under **Autentiseringsappar** väljer du **Ente Auth**. Välj **Importera** och välj .txt-filen.",
+        "Kontrollera förhandsvisningen och eventuella överhoppade poster. Bekräfta en gång. Om du importerar igen skapas separata inloggningar.",
+        "Öppna **Valv** och ändra filtret från **Alla** till **2FA-koder**. Jämför de nya koderna med Ente Auth. Behåll den ursprungliga appen tills du har verifierat åtkomsten till varje konto, inklusive eventuella överhoppade poster."
+      ]
+    },
+    "google-authenticator": {
+      "app": "Google Authenticator",
+      "title": "Exportera dina koder från Google Authenticator",
+      "metaTitle": "Så exporterar du koder från Google Authenticator - PrivacyNotes",
+      "lead": "Exportera koder från Google Authenticator som QR-koder för överföring. PrivacyNotes skapar en ny inloggning i Valv för varje tidsbaserad kod.",
+      "sections": [
+        {
+          "h": "Visa överföringen på din telefon",
+          "steps": [
+            "Öppna menyn > **Transfer codes > Export codes** i Google Authenticator. Lås upp appen om den frågar.",
+            "Välj de konton du vill flytta och tryck på **Next**. Låt den första QR-koden visas på skärmen."
+          ],
+          "p": [
+            "Öppna PrivacyNotes på en annan enhet med kamera. Vem som helst som skannar överföringen kan generera dina koder. Håll den privat."
+          ]
+        }
+      ],
+      "importSteps": [
+        "Öppna **Inställningar > Säkerhetskopiering och lagring > Importera från en annan app** i PrivacyNotes.",
+        "Under **Autentiseringsappar** väljer du **Google Authenticator**. Välj **Skanna QR-koder**. Skanna varje QR-kod i den här överföringen och gå vidare på telefonen när den uppmanar dig. Om du startar en annan överföring stänger du skannern och öppnar den igen.",
+        "Kontrollera förhandsvisningen och eventuella överhoppade poster. Bekräfta en gång. Om du importerar igen skapas separata inloggningar.",
+        "Öppna **Valv** och ändra filtret från **Alla** till **2FA-koder**. Jämför de nya koderna med Google Authenticator. Behåll den ursprungliga appen tills du har verifierat åtkomsten till varje konto, inklusive eventuella överhoppade poster."
+      ]
+    },
+    "proton-authenticator": {
+      "app": "Proton Authenticator",
+      "title": "Exportera dina koder från Proton Authenticator",
+      "metaTitle": "Så exporterar du koder från Proton Authenticator - PrivacyNotes",
+      "lead": "Exportera koder från Proton Authenticator i en vanlig JSON-fil. PrivacyNotes skapar en ny inloggning i Valv för varje tidsbaserad kod.",
+      "sections": [
+        {
+          "h": "Spara en tillfällig kopia på Android",
+          "steps": [
+            "Öppna Proton Authenticator och tryck på kugghjulet för inställningar.",
+            "Under **Manage your data** väljer du **Export**.",
+            "Välj **Export data without password**. Spara **proton_authenticator_backup.json** på din enhet."
+          ],
+          "img": {
+            "src": "/help/img/proton-authenticator-export.webp",
+            "width": 1576,
+            "height": 1040,
+            "alt": "Proton Authenticator erbjuder Export data without password under lösenordsfältet."
+          },
+          "p": [
+            "Vem som helst med den okrypterade filen kan generera dina koder. Ha den bara på din enhet och radera den tillfälliga kopian när du har kontrollerat importen.",
+            "Använd JSON-filen i version 1. Anteckningar följer med. Behåll Proton Authenticator för Steam-koder. För lösenord, se [guiden för Proton Pass](/sv/help/import/proton-pass)."
+          ]
+        }
+      ],
+      "importSteps": [
+        "Öppna **Inställningar > Säkerhetskopiering och lagring > Importera från en annan app** i PrivacyNotes.",
+        "Under **Autentiseringsappar** väljer du **Proton Authenticator**. Välj **Importera** och välj .json-filen.",
+        "Kontrollera förhandsvisningen och eventuella överhoppade poster. Bekräfta en gång. Om du importerar igen skapas separata inloggningar.",
+        "Öppna **Valv** och ändra filtret från **Alla** till **2FA-koder**. Jämför de nya koderna med Proton Authenticator. Behåll den ursprungliga appen tills du har verifierat åtkomsten till varje konto, inklusive eventuella överhoppade poster."
+      ]
+    },
+    "authy": {
+      "app": "Authy",
+      "title": "Flytta från Authy utan export",
+      "metaTitle": "Flytta från Authy utan export",
+      "lead": "Authy har ingen portabel export för verifieringskoder. Flytta konton som stöds till PrivacyNotes ett i taget via varje webbplats.",
+      "sections": [
+        {
+          "h": "Kontrollera vilka konton som kan flyttas",
+          "p": [
+            "Säkerhetskopiering och synk i Authy fungerar bara inom Authy. En webbplats som kräver Authy kanske inte erbjuder någon annan autentiseringsapp. Behåll Authy för de kontona.",
+            "Behåll din nuvarande app installerad. Kontrollera att du har återställningskoder eller ett annat sätt att logga in innan du ändrar något."
+          ]
+        },
+        {
+          "h": "Anslut ett konto",
+          "steps": [
+            "Logga in på webbplatsen med ditt nuvarande sätt. Förbli inloggad medan du testar.",
+            "Öppna dess säkerhetsinställningar. Under tvåfaktorsautentisering väljer du att lägga till eller byta autentiseringsapp.",
+            "När webbplatsen visar en ny QR-kod för konfiguration öppnar eller skapar du dess inloggning i PrivacyNotes **Valv**.",
+            "Under **Autentiseringsnyckel (2FA)** väljer du **Skanna QR**. Skanna konfigurations-QR-koden och spara inloggningen.",
+            "Ange den roterande koden från PrivacyNotes på webbplatsen för att slutföra inställningen."
+          ]
+        },
+        {
+          "h": "Testa åtkomsten innan du byter",
+          "p": [
+            "Testa att logga in från ett separat webbläsarfönster. Behåll en fungerande återställningsmetod. Ta bort en gammal metod först när den nya fungerar. Upprepa för varje återstående konto.",
+            "Ha kvar ett sätt att logga in i PrivacyNotes utanför ditt Valv så att du fortfarande kan låsa upp det på en ny enhet."
+          ]
+        }
+      ]
+    },
+    "microsoft-authenticator": {
+      "app": "Microsoft Authenticator",
+      "title": "Flytta från Microsoft Authenticator utan export",
+      "metaTitle": "Flytta från Microsoft Authenticator utan export",
+      "lead": "Microsoft Authenticator har ingen portabel export för verifieringskoder. Flytta konton som stöds till PrivacyNotes ett i taget via varje webbplats.",
+      "sections": [
+        {
+          "h": "Kontrollera vilka konton som kan flyttas",
+          "p": [
+            "Microsofts molnsäkerhetskopiering återställer koder inuti Microsoft Authenticator. En lösenordsexport tar inte med de här koderna.",
+            "Behåll Microsoft Authenticator för push-godkännanden, siffermatchning och lösenordslös inloggning. Om ett arbets- eller skolkonto kräver det frågar du din administratör vilka metoder som är tillåtna.",
+            "Behåll din nuvarande app installerad. Kontrollera att du har återställningskoder eller ett annat sätt att logga in innan du ändrar något."
+          ]
+        },
+        {
+          "h": "Anslut ett konto",
+          "steps": [
+            "Logga in på webbplatsen med ditt nuvarande sätt. Förbli inloggad medan du testar.",
+            "Öppna dess säkerhetsinställningar. Under tvåfaktorsautentisering väljer du att lägga till eller byta autentiseringsapp. Om det erbjuds väljer du **Set up a different Authenticator app**.",
+            "När webbplatsen visar en ny QR-kod för konfiguration öppnar eller skapar du dess inloggning i PrivacyNotes **Valv**.",
+            "Under **Autentiseringsnyckel (2FA)** väljer du **Skanna QR**. Skanna konfigurations-QR-koden och spara inloggningen.",
+            "Ange den roterande koden från PrivacyNotes på webbplatsen för att slutföra inställningen."
+          ]
+        },
+        {
+          "h": "Testa åtkomsten innan du byter",
+          "p": [
+            "Testa att logga in från ett separat webbläsarfönster. Behåll en fungerande återställningsmetod. Ta bort en gammal metod först när den nya fungerar. Upprepa för varje återstående konto.",
+            "Ha kvar ett sätt att logga in i PrivacyNotes utanför ditt Valv så att du fortfarande kan låsa upp det på en ny enhet."
+          ]
+        }
+      ]
+    },
+    "2fas": {
+      "app": "2FAS Auth",
+      "title": "Exportera dina tokens från 2FAS Auth",
+      "metaTitle": "Så exporterar du dina tokens från 2FAS Auth - PrivacyNotes",
+      "lead": "Exportera en .2fas-säkerhetskopia utan lösenord. PrivacyNotes skapar en separat inloggning i Valv för varje tidsbaserad token. Öppna inloggningen för att se dess roterande kod.",
+      "importSteps": [
+        "Gå till Inställningar > Säkerhetskopiering och lagring > Importera från en annan app i PrivacyNotes.",
+        "Under **Autentiseringsappar** väljer du **2FAS Auth**. Välj **Importera** och välj din .2fas-fil.",
+        "Kontrollera förhandsvisningen efter överhoppade tokens. Låt **Tagga varje anteckning #2fas** vara på för att hitta de importerade inloggningarna samlade, och bekräfta sedan importen.",
+        "Öppna **Valv** i sidofältet. Varje token är en separat inloggning. För att smalna av listan ändrar du filtret från **Alla** till **2FA-koder**.",
+        "Öppna den nya inloggningen med tjänstnamnet du använde i 2FAS Auth. Jämför dess **2FA-kod** med den i 2FAS Auth. Använd **Kopiera kod** för att logga in."
+      ],
+      "sections": [
+        {
+          "h": "Hitta exporten i 2FAS Auth",
+          "p": [
+            "På iPhone öppnar du 2FAS Auth och trycker på **Settings**. På Android öppnar du menyn i 2FAS Auth."
+          ],
+          "steps": [
+            "Tryck på **2FAS Backup**.",
+            "Under **File Backup** trycker du på **Export**."
+          ],
+          "img": {
+            "src": "/help/img/2fas-backup.webp",
+            "alt": "Fliken Settings i 2FAS Auth på iPhone visar 2FAS Backup. Avsnittet File Backup har raden Export.",
+            "width": 1576,
+            "height": 1114
+          }
+        },
+        {
+          "h": "Spara en privat kopia på din enhet",
+          "p": [
+            "Vem som helst med den här filen kan generera dina koder. Ha den bara på din enhet och radera den tillfälliga kopian när du har kontrollerat importen."
+          ],
+          "steps": [
+            "Lämna **Set a password for this backup file** avstängt. PrivacyNotes kan inte öppna en lösenordsskyddad 2FAS-säkerhetskopia.",
+            "Tryck på **Export to file**.",
+            "På iPhone trycker du på **Spara i Filer** och väljer en mapp under **På min iPhone**. På Android sparar du filen på din enhet."
+          ],
+          "img": {
+            "src": "/help/img/2fas-export.webp",
+            "alt": "Lösenordsreglaget är avstängt ovanför Export to file. Spara i Filer visas i delningsbladet på iPhone.",
+            "width": 1576,
+            "height": 1066
+          }
+        },
+        {
+          "h": "Vad händer med befintliga inloggningar?",
+          "p": [
+            "Befintliga inloggningar förblir oförändrade. Även om du redan har ett lösenord för samma tjänst hamnar [2FA-koden](/sv/help/vault-totp) i en ny [inloggning i Valv](/sv/help/vault) med ett tomt lösenord. Grupper blir taggar. Om du importerar två gånger skapas dubbletter.",
+            "PrivacyNotes läser säkerhetskopior i version 4. Behåll 2FAS Auth för räknarbaserade tokens (HOTP), Steam-koder och eventuella andra tokens som förhandsvisningen säger att den hoppade över."
           ]
         }
       ]
@@ -97,6 +397,40 @@
           "p": [
             "Titlar, anteckningstext och formatering kommer in intakta. Checklistor från Keep blir [riktiga uppgiftslistor i PrivacyNotes](/sv/help/tasks), och dina Keep-etiketter kommer in som taggar.",
             "Släpp hela Takeout-zipfilen i importverktyget. Har du redan packat upp den fungerar en enskild .json-anteckningsfil från mappen Takeout/Keep lika bra."
+          ]
+        }
+      ]
+    },
+    "google-maps": {
+      "app": "Google Maps",
+      "title": "Exportera sparade platser från Google Maps",
+      "metaTitle": "Så exporterar du sparade platser från Google Maps - PrivacyNotes",
+      "lead": "Använd Google Takeout för att exportera dina stjärnmärkta platser och sparade listor. PrivacyNotes läser .zip-filen direkt. För en karta du har skapat i My Maps använder du KML eller KMZ.",
+      "sections": [
+        {
+          "h": "Hämta listor och stjärnmärkta platser på en gång",
+          "steps": [
+            "Logga in på Google Takeout med kontot du använder för Google Maps.",
+            "Klicka på ”Deselect all”.",
+            "Välj ”Saved” för dina listor och ”Maps (your places)” för dina stjärnmärkta platser.",
+            "Klicka på ”Next step” och välj en engångsexport som .zip-fil.",
+            "Klicka på ”Create export”.",
+            "Ladda ner .zip-filen via länken som Google skickar till dig med e-post."
+          ]
+        },
+        {
+          "h": "Exportera en egen karta från My Maps",
+          "steps": [
+            "Öppna kartan i Google My Maps på en dator.",
+            "Välj Menu > Export to KML/KMZ i panelen till vänster.",
+            "Välj hela kartan eller ett enskilt lager och ladda ner .kmz- eller .kml-filen."
+          ]
+        },
+        {
+          "h": "Hitta en plats i listan den tillhör",
+          "p": [
+            "Om du redan har packat upp arkivet kan du importera Saved Places.json, en .geojson-fil eller en enskild .csv-fil från mappen Saved. Varje lista blir en mapp i Anteckningar. Med Cafes.csv hamnar till exempel dina kaféer i en mapp som heter Cafes.",
+            "Adress och kommentarer följer med för varje plats där de finns. Om varken CSV-raden eller länken innehåller koordinater får du ändå en anteckning med länken och dina kommentarer, men ingen kartnål. Du kan se enskilda kartor i anteckningar gratis eller se alla dina nålar tillsammans under [Graf > Platser](/sv/help/places-map) med Pro."
           ]
         }
       ]
@@ -188,6 +522,35 @@
         }
       ]
     },
+    "obsidian-canvas": {
+      "app": "Obsidian Canvas",
+      "title": "Exportera dina canvas-filer från Obsidian",
+      "metaTitle": "Så exporterar du filer från Obsidian Canvas - PrivacyNotes",
+      "lead": "Obsidian Canvas kräver ingen särskild export. Importera en enskild .canvas-fil i PrivacyNotes eller packa ditt valv i en .zip-fil för att få med alla canvas-filer och tillhörande bilder.",
+      "sections": [
+        {
+          "h": "Välj en canvas eller hela valvet",
+          "steps": [
+            "Öppna mappen för ditt Obsidian-valv i Finder eller Utforskaren.",
+            "För en enskild canvas utan bilder letar du upp filen med samma namn som din canvas och filändelsen .canvas.",
+            "För flera canvas-filer eller en canvas med bilder komprimerar du hela valvmappen till en .zip-fil. Låt bilderna ligga kvar i sina ursprungliga mappar."
+          ]
+        },
+        {
+          "h": "Behåll bilderna på rätt kort",
+          "p": [
+            "En .canvas-fil hänvisar till bilder på andra ställen i valvet. Om en bild saknas i .zip-filen eller om du bara importerar .canvas-filen visas filnamnet på kortet i stället.",
+            "Varje canvas blir en redigerbar teckning. Korten behåller sina positioner, grupper, pilar och färger. Texten visas som oformaterad text. Ett kort för en Markdown-anteckning länkar till anteckningen via namnet. Vill du även få med anteckningarna använder du i stället [importen av Obsidian-valv](/sv/help/import/obsidian) under Anteckningar."
+          ]
+        }
+      ],
+      "importSteps": [
+        "Öppna PrivacyNotes och gå till Inställningar > Säkerhetskopiering och lagring > Importera från en annan app.",
+        "Under Rityta väljer du Obsidian Canvas och sedan .canvas-filen eller valvets .zip-fil.",
+        "Kontrollera i förhandsvisningen om några bilder saknas och bekräfta sedan importen.",
+        "Öppna [Rityta](/sv/help/canvas) i sidofältet och leta efter teckningen med samma namn som filen."
+      ]
+    },
     "siyuan": {
       "app": "SiYuan",
       "title": "Exportera dina SiYuan-anteckningar",
@@ -222,7 +585,7 @@
         {
           "h": "Välj Data.zip, inte Markdown",
           "p": [
-            "Markdown-exporten som .zip behåller texten men lämnar ut dina dokumenttaggar och datum, och den skriver blockreferenser som vanlig text eller fotnoter. Vi läser den om det är allt du har, och varje anteckning får importdatumet."
+            "Markdown-exporten som .zip behåller texten men utelämnar dina dokumenttaggar och datum, och den skriver blockreferenser som vanlig text eller fotnoter. Vi läser den om det är allt du har, och varje anteckning får importdatumet."
           ]
         },
         {
@@ -262,6 +625,40 @@
           "p": [
             "En krypterad säkerhetskopia från Standard Notes är chiffertext som bara ditt Standard Notes-lösenord kan öppna, så importverktyget kan inte läsa den. Har du exporterat den krypterade varianten, exportera igen och välj den dekrypterade. Eftersom filen innehåller dina anteckningar i klartext, bör du radera den när importen är klar.",
             "Släpp hela .zip-filen i importverktyget, eller bara .txt-filen om du redan packat upp den."
+          ]
+        }
+      ]
+    },
+    "strava": {
+      "app": "Strava",
+      "title": "Exportera dina träningspass från Strava",
+      "metaTitle": "Så exporterar du dina träningspass från Strava - PrivacyNotes",
+      "lead": "Begär ett .zip-arkiv på Stravas webbplats för att exportera alla dina träningspass eller välj Export GPX för en enskild rutt. PrivacyNotes läser båda formaten.",
+      "sections": [
+        {
+          "h": "Begär ditt Strava-arkiv",
+          "steps": [
+            "Logga in på Stravas webbplats och öppna din profilmeny.",
+            "Öppna Settings och sedan My Account.",
+            "Klicka på ”Get Started” i avsnittet för nedladdning av kontodata.",
+            "Klicka på ”Request download”.",
+            "Ladda ner .zip-filen via länken som Strava skickar till dig med e-post. Låt activities.csv och mappen activities ligga kvar tillsammans i arkivet."
+          ]
+        },
+        {
+          "h": "Se vilka träningspass som har kartor",
+          "p": [
+            "Varje rad i activities.csv blir en anteckning i mappen Strava. Titel, datum, beskrivning och utrustning följer med i anteckningen och sporten blir en tagg. PrivacyNotes matchar varje rad med tillhörande .gpx- eller .gpx.gz-fil för att rita ut rutten.",
+            "För .fit- och .tcx-filer får du en anteckning med en sammanfattning av träningspasset och tillgänglig statistik, utan karta. För att lägga till rutten exporterar du passet som GPX och [släpper filen i anteckningen för passet](/sv/help/gpx-tracks)."
+          ]
+        },
+        {
+          "h": "Spara en enskild rutt som GPX",
+          "steps": [
+            "Öppna ett träningspass med GPS-data på Stravas webbplats.",
+            "Klicka på de tre punkterna för att öppna menyn More.",
+            "Välj ”Export GPX”.",
+            "Spara .gpx-filen. Du kan också importera den separat som en ny anteckning."
           ]
         }
       ]
@@ -331,7 +728,7 @@
           "h": "Var sakerna hamnar",
           "p": [
             "Inloggningar blir [inloggningsposter i Valvet](/sv/help/vault) (med sina webbplatsikoner), kort blir kortposter, identiteter blir identitetsposter, SSH-nycklar blir SSH-nyckelposter, och säkra anteckningar kommer in som läsbara anteckningar. Mappar från Bitwarden blir taggar, och favoriter kommer in stjärnmärkta. Autentiseringsnycklar (TOTP) följer också med, så [dina 2FA-koder fortsätter att fungera](/sv/help/vault-totp), och det gör även de passkeys du sparat i Bitwarden. Från en .zip hamnar varje bilaga på sitt objekt.",
-            "Exportfilen innehåller dina lösenord i klartext, så importera den, kontrollera att allt kom fram och radera sedan filen ordentligt. Inne i PrivacyNotes är allt krypterat, på din enhet och på vägen till servern."
+            "Exportfilen innehåller dina lösenord i klartext, så importera den, kontrollera att allt kom fram och radera sedan filen ordentligt. Inne i PrivacyNotes är dina inloggningar krypterade på din enhet."
           ]
         }
       ]
@@ -414,6 +811,35 @@
             "Evernote håller dina anteckningar på sina servrar och hämtar ner dem medan exporten skrivs, så en stor anteckningsbok kan stanna på 13 %, sedan 40 %, och sedan bli klar. Kör samma export igen: varje försök cachar mer av den lokalt och kommer längre än det förra."
           ]
         }
+      ]
+    },
+    "excalidraw": {
+      "app": "Excalidraw",
+      "title": "Exportera dina teckningar från Excalidraw",
+      "metaTitle": "Så exporterar du teckningar från Excalidraw - PrivacyNotes",
+      "lead": "Exportera teckningen som en .excalidraw-fil för att kunna fortsätta redigera den i PrivacyNotes. Om du har flera teckningar lägger du filerna i en gemensam .zip-fil.",
+      "sections": [
+        {
+          "h": "Spara den redigerbara teckningen",
+          "steps": [
+            "Öppna teckningen i Excalidraw på datorn.",
+            "Tryck på Cmd+Shift+S på en Mac eller Ctrl+Shift+S i Windows eller Linux.",
+            "Ge filen ett namn och spara den med filändelsen .excalidraw. Importen hoppar över exporter i PNG- och SVG-format."
+          ]
+        },
+        {
+          "h": "Kontrollera teckningar från pluginet för Obsidian",
+          "p": [
+            "PrivacyNotes läser .excalidraw.md-filer med ett vanligt JSON-block under rubriken Drawing. PrivacyNotes hoppar över teckningar märkta med compressed-json. Stäng av ”Compress Excalidraw JSON in Markdown” i inställningarna för Excalidraw-pluginet. Öppna sedan de teckningar som hoppades över och spara dem på nytt.",
+            "PrivacyNotes behåller bilder som är inbäddade i teckningen. Om du ser en tom ruta har bilden sparats separat eller i ett format som inte stöds, till exempel SVG. Infoga en PNG- eller JPEG-bild i teckningen i Excalidraw och spara en ny .excalidraw-fil."
+          ]
+        }
+      ],
+      "importSteps": [
+        "Öppna PrivacyNotes och gå till Inställningar > Säkerhetskopiering och lagring > Importera från en annan app.",
+        "Under Rityta väljer du Excalidraw och sedan din teckning eller .zip-fil.",
+        "Kontrollera i förhandsvisningen om några teckningar eller bilder har hoppats över och starta sedan importen.",
+        "Öppna [Rityta](/sv/help/canvas) i sidofältet. Varje teckning får sitt namn från filnamnet och behåller sin undermapp från .zip-filen."
       ]
     },
     "markdown": {
@@ -579,7 +1005,7 @@
         {
           "h": "Vart dina platser tar vägen",
           "p": [
-            "Journal registrerar platsen för ett inlägg. En plats som den registrerade med koordinater blir en karta i en Places-del i slutet av inlägget, och den första är också inläggets egen plats, på dess platschip.",
+            "Journal registrerar platsen för ett inlägg. En plats som den registrerade med koordinater blir en karta i en Places-del i slutet av inlägget, och den första är också inläggets egen plats, på dess platsbricka.",
             "En plats som Journal bara gav ett namn har inget att sätta en nål på, så den blir en länk som söker efter det namnet i OpenStreetMap. Kartorna laddas från vår egen server, maps.privacynotes.app, när du öppnar inlägget. En söklänk skickar ingenting förrän du klickar på den."
           ]
         },
@@ -716,6 +1142,12 @@
       "title": "Exportera dina webbläsarbokmärken",
       "metaTitle": "Exportera bokmärken från vilken webbläsare som helst - PrivacyNotes",
       "lead": "Alla webbläsare på dator exporterar samma bokmärkesfil (.html), och PrivacyNotes läser den med dina mappar och datum intakta. Safari lägger filen i en .zip, som du kan släppa utan att öppna. Ingen webbläsare på mobilen kan exportera, så slå på webbläsarens egen synkronisering där och exportera från en dator.",
+      "importSteps": [
+        "Öppna PrivacyNotes och gå till Inställningar > Säkerhetskopiering och lagring > Importera från en annan app.",
+        "Under **Bokmärken** väljer du **Brave**, **Chrome**, **Edge**, **Firefox**, **Safari** eller **Vivaldi**. För Opera-exporter väljer du **Chrome**.",
+        "Välj filen du exporterade.",
+        "Kontrollera förhandsvisningen och starta sedan importen."
+      ],
       "sections": [
         {
           "h": "Exportera från Chrome, Edge, Brave, Opera eller Vivaldi",
@@ -745,7 +1177,8 @@
             "Välj File > \"Export Browsing Data to File...\" i menyraden.",
             "Slå av allt utom Bookmarks och klicka sedan på Export.",
             "Safari sparar en .zip. Släpp den .zip:en här som den är, eller Bookmarks.html som ligger i den. Båda fungerar.",
-            "Äldre Safari-versioner visar i stället File > Export > \"Bookmarks...\" och sparar en vanlig .html-fil."
+            "Äldre Safari-versioner visar i stället File > Export > \"Bookmarks...\" och sparar en vanlig .html-fil.",
+            "Om bokmärkesfilen inuti zip-filen har ett okänt namn kontrollerar du förhandsvisningen och bekräftar den innan du importerar."
           ]
         },
         {
@@ -773,7 +1206,7 @@
         {
           "h": "Ta ut dem igen",
           "p": [
-            "Gå till Inställningar > Överföring > Exportera och välj \"Bokmärkesfil (.html)\". Du får samma standardfil, mappar och allt, som varje webbläsare läser. Dina bokmärken sitter aldrig fast här."
+            "Gå till Inställningar > Säkerhetskopiering och lagring > Exportera dina data och välj \"Bokmärkesfil (.html)\". Du får samma standardfil, mappar och allt, som varje webbläsare läser. Dina bokmärken sitter aldrig fast här."
           ]
         }
       ]
@@ -783,6 +1216,12 @@
       "title": "Exportera dina webbläsarlösenord",
       "metaTitle": "Exportera sparade lösenord från webbläsaren - PrivacyNotes",
       "lead": "Chrome, Edge, Firefox och Safari exporterar alla sina sparade lösenord som en vanlig .csv-fil, och PrivacyNotes läser var och en av dem, en inloggning per rad. Safari lägger sin .csv i en .zip, som du kan släppa utan att öppna.",
+      "importSteps": [
+        "Öppna PrivacyNotes och gå till Inställningar > Säkerhetskopiering och lagring > Importera från en annan app.",
+        "Under **Lösenord** väljer du **Brave**, **Chrome**, **Edge**, **Firefox**, **Safari** eller **Vivaldi**. För Opera-exporter väljer du **Chrome**. Välj **Apple Passwords** om du exporterade från appen Lösenord.",
+        "Välj filen du exporterade.",
+        "Kontrollera förhandsvisningen och starta sedan importen."
+      ],
       "sections": [
         {
           "h": "Exportera från Chrome, Edge, Brave, Opera eller Vivaldi",
@@ -925,7 +1364,7 @@
         {
           "h": "Zettelkasten-länkar behåller sin text, inte sitt mål",
           "p": [
-            "Zettlr länkar anteckningar via ID, så en länk läses [[20260823120000]]. [Vi behåller anteckningslänkar precis som de är skrivna](/sv/help/note-links), vilket betyder att en ID-länk bara hittar sin anteckning här om någon anteckning faktiskt heter det ID:t. Länkar skrivna med filnamnet fungerar som vanligt, så byt ditt interna länkformat till filnamn innan du exporterar om du förlitar dig på dem.",
+            "Zettlr länkar anteckningar via ID, så en länk ser ut som [[20260823120000]]. [Vi behåller anteckningslänkar precis som de är skrivna](/sv/help/note-links), vilket betyder att en ID-länk bara hittar sin anteckning här om någon anteckning faktiskt heter det ID:t. Länkar skrivna med filnamnet fungerar som vanligt, så byt ditt interna länkformat till filnamn innan du exporterar om du förlitar dig på dem.",
             "Citatnycklar som [@doe2026] är text för oss. De kommer med oförändrade och slutar vara klickbara."
           ]
         },
@@ -1088,7 +1527,7 @@
         {
           "h": "Välj Any-Block JSON, inte Markdown eller Protobuf",
           "p": [
-            "Markdown-exporten behåller texten men tappar understrykning, färger, informationsrutor, justering och kodspråk, och den lämnar ut samlingar. Vi läser den om det är allt du har, och importförhandsgranskningen berättar vad som gick förlorat.",
+            "Markdown-exporten behåller texten men tappar understrykning, färger, informationsrutor, justering och kodspråk, och den utelämnar samlingar. Vi läser den om det är allt du har, och importförhandsgranskningen berättar vad som gick förlorat.",
             "Any-Block erbjuder också filformatet Protobuf. Det rymmer samma data i en binär form som vi inte läser, så vi ber om JSON-exporten i stället. Any-Block v2 är markerad som en förhandsversion av Anytype och är ingen säkerhetskopia."
           ]
         },
@@ -1227,7 +1666,7 @@
         {
           "h": "Var sakerna hamnar",
           "p": [
-            "Varje inloggning blir en [inloggning i Valvet](/sv/help/vault) med sin 2FA-nyckel, så [dina koder fortsätter att fungera](/sv/help/vault-totp), och dess extra webbplatser och egna fält följer med sina namn. Ett hemligt fält, till exempel en PIN-kod eller en återställningskod, förblir dolt. Ett kort blir ett kort, en identitet blir en identitet och en Wi-Fi- eller routerpost blir ett Wi-Fi-nätverk. En säker anteckning blir en anteckning, och andra posttyper, till exempel ett bankkonto, blir anteckningar som listar sina fält, taggade med posttypen. Dina taggar förblir taggar. Filen har inga datum eller favoriter, så varje objekt får dagen du importerar det.",
+            "Varje inloggning blir en [inloggning i Valvet](/sv/help/vault) med sin 2FA-nyckel, så [dina koder fortsätter att fungera](/sv/help/vault-totp), och dess extra webbplatser och egna fält följer med, inklusive sina namn. Ett hemligt fält, till exempel en PIN-kod eller en återställningskod, förblir dolt. Ett kort blir ett kort, en identitet blir en identitet och en Wi-Fi- eller routerpost blir ett Wi-Fi-nätverk. En säker anteckning blir en anteckning, och andra posttyper, till exempel ett bankkonto, blir anteckningar som listar sina fält, taggade med posttypen. Dina taggar förblir taggar. Filen har inga datum eller favoriter, så varje objekt får dagen du importerar det.",
             "Exporten innehåller dina lösenord i klartext. Importera den, kontrollera att allt kom fram och radera sedan filen."
           ]
         }
@@ -1260,27 +1699,29 @@
       "app": "Proton Pass",
       "title": "Exportera ditt Proton Pass-valv",
       "metaTitle": "Exportera ditt Proton Pass-valv - PrivacyNotes",
-      "lead": "Proton Pass exporterar dina valv som en .zip-fil, en .csv-fil eller en PGP-krypterad fil. PrivacyNotes läser .zip- och .csv-filen, och .zip-filen behåller mest.",
+      "lead": "Proton Pass exporterar dina valv som en .zip-fil, en .csv-fil eller en PGP-krypterad fil. PrivacyNotes kan läsa både .zip och .csv. Med .zip får du med egna objekt, maskerade fält, mappar och bifogade filer.",
       "sections": [
         {
-          "h": "Exportera från Proton Pass",
+          "h": "Exportera dina valv från Proton Pass",
           "steps": [
-            "Öppna Proton Pass och gå till Settings > Export.",
-            "Välj ZIP under File format.",
-            "Klicka på Export och bekräfta med ditt Proton-lösenord."
+            "Gå till Settings > Export i Proton Pass.",
+            "Välj ZIP under File format och slå på Include file attachments om du vill få med bifogade filer.",
+            "Klicka på Export. Bekräfta med ditt Proton-lösenord."
           ]
         },
         {
-          "h": "Välj ZIP, inte PGP-encrypted",
+          "h": "Välj ZIP i stället för PGP-encrypted",
           "p": [
-            "Den PGP-krypterade filen är låst med din lösenfras, så PrivacyNotes kan inte läsa den, och importen säger det. .csv-filen fungerar också, men den har inga egna fält och inga passkeys."
+            "Den PGP-krypterade filen är låst med din lösenfras. PrivacyNotes kan därför inte läsa den och meddelar dig om det vid importen. En .csv-fil fungerar också, men i CSV-exporter utelämnar Proton Pass fälten i egna objekt, själva nyckelmaterialet för SSH-nycklar, mappar, bilagor och passkeys."
           ]
         },
         {
-          "h": "Var sakerna hamnar",
+          "h": "Här hamnar dina objekt",
           "p": [
-            "Varje inloggning blir en [inloggning i Valvet](/sv/help/vault) med sina extra webbplatser, egna fält och datum. 2FA-nyckeln följer med, så [dina koder fortsätter att fungera](/sv/help/vault-totp), och det gör även de passkeys du sparat i Proton Pass. När ett objekt har både en e-postadress och ett användarnamn fyller användarnamnet inloggningen och e-postadressen blir ett fält. Anteckningar kommer in som anteckningar, kort som kort, identiteter som identiteter, SSH-nycklar som SSH-nycklar och Wi-Fi-nätverk som Wi-Fi-nätverk. Varje hide-my-email-alias blir en anteckning med sin adress, så du behåller listan över vilken adress du gav till vilken webbplats. Proton fortsätter att vidarebefordra e-posten så länge ditt Proton-konto är öppet. Med fler än ett valv blir varje valv en tagg. Objekt i papperskorgen följer inte med.",
-            "Exporten innehåller dina lösenord i klartext. Importera den, kontrollera att allt kom fram och radera sedan filen."
+            "Varje inloggning blir en [inloggning i Valv](/sv/help/vault) med sina extra webbplatser, egna fält och datum. 2FA-nyckeln följer med så att [dina koder fortsätter att fungera](/sv/help/vault-totp). Det gör även de passkeys du har sparat i Proton Pass. Om ett objekt har både en e-postadress och ett användarnamn används användarnamnet för inloggningen och e-postadressen får ett eget fält. Regler som begränsar vilka webbadresser som matchar sparas i dolda fält så att inloggningen inte matchar fler webbplatser.",
+            "Egna objekt behåller sin typ när de importeras till Valv. Dolda fält förblir maskerade, text- och datumfält bevaras och namnen på avsnitt läggs först i fältetiketterna. Bifogade filer länkas till objekten om de ingår i ZIP-filen. Mappar återskapas med sina undermappar i appen. Om du har flera valv blir varje valv en tagg eller en mapp på översta nivån. Anteckningar, kort, identiteter, SSH-nycklar och Wi-Fi-nätverk behåller sina respektive typer. Hide-my-email-alias blir anteckningar med aliasadressen (eller egna objekt om de har extra fält). Objekt i papperskorgen följer inte med.",
+            "Har du redan importerat från Proton Pass? I tidigare versioner importerades egna objekt som vanliga anteckningar. Du kan importera ZIP-filen från Proton Pass igen för att lägga till dem som maskerade egna objekt. Kontrollera dem och radera sedan de äldre anteckningarna där fälten blev vanlig text.",
+            "Exportfilen innehåller dina lösenord och hemligheter i klartext. Importera den, kontrollera att allt kom med och radera sedan filen."
           ]
         }
       ]
@@ -1560,6 +2001,30 @@
             "Anteckningsboken blir en mapp, med en mapp inuti för varje avsnittsgrupp och avsnitt. Varje sida blir en anteckning i sitt avsnitts mapp med det datum då OneNote skapade den, och en undersida följer sin sida i samma mapp.",
             "Rubriker, fetstil, kursiv, understrykning, färger, överstrykningar, punkt- och numrerade listor, tabeller och kodstycken kommer med som de var. En att göra-etikett blir en punkt i en checklista, ikryssad när den var klar, och andra anteckningsetiketter som Important eller Question blir taggar på anteckningen. [Länkar mellan sidor blir anteckningslänkar](/sv/help/note-links), och bilder och bifogade filer importeras till din lagring.",
             "En avsnittsfil (.one) för sig, eller en zippad anteckningsboksmapp, fungerar också. Teckningar gjorda med penna, ljudinspelningar och ekvationer har ingen motsvarighet här, så importförhandsgranskningen räknar dem, och sidor i OneNotes papperskorg ingår inte i paketet."
+          ]
+        }
+      ]
+    },
+    "organic-maps": {
+      "app": "Organic Maps",
+      "title": "Exportera dina bokmärken från Organic Maps",
+      "metaTitle": "Exportera bokmärken och spår från Organic Maps - PrivacyNotes",
+      "lead": "Välj Export KMZ bredvid en lista i Organic Maps för att överföra listans bokmärken och spår till PrivacyNotes. Välj Export GPX om du bara vill ha en rutt.",
+      "sections": [
+        {
+          "h": "Spara en lista från Organic Maps",
+          "steps": [
+            "Öppna Bookmarks and Tracks i Organic Maps.",
+            "Tryck på de tre punkterna bredvid listans namn.",
+            "Välj ”Export KMZ” eller ”Export GPX”.",
+            "Spara filen på enheten via delningsmenyn."
+          ]
+        },
+        {
+          "h": "Behåll mapparna för dina listor",
+          "p": [
+            "Importera .kmz-filen som den är. En .kml-fil fungerar också. För att importera flera listor samtidigt lägger du deras .kml- eller .gpx-filer i en gemensam .zip-fil. Importen hoppar över .kmz-filer som ligger inuti en annan .zip-fil.",
+            "PrivacyNotes återskapar namngivna KML-mappar i Anteckningar. Varje bokmärke blir en anteckning med namn, beskrivning och kartnål. Varje spår får en egen [ruttkarta](/sv/help/gpx-tracks). Om en GPX-fil innehåller både spår och vägpunkter läggs vägpunkterna till i det första spåret. Om filen bara innehåller vägpunkter får varje vägpunkt en egen anteckning."
           ]
         }
       ]

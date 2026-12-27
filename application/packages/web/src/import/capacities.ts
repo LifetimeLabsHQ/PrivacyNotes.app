@@ -32,7 +32,7 @@ import { openZip } from './zipOpen';
 import { mediaTooLargeWarning, zipEntryText } from './zipEntry';
 import { buildFolderTree } from './folderImport';
 import { withBareLinks } from './bareLinks';
-import { FileKeys, fileResolver, keyFileRefs, readKeyedFiles } from './fileRefs';
+import { FileKeys, LINK, fileResolver, keyFileRefs, linkTarget, readKeyedFiles } from './fileRefs';
 import { isBlobReferenced } from './blobImport';
 import { mapOutsideCode } from './codeSegments';
 import { cleanPath, isJunkEntry, isUnsafeUrl, normalizeTagList, noteLink, splitFrontMatter } from './importHelpers';
@@ -94,28 +94,30 @@ function tightenLists(body: string): string {
   const lines = body.split('\n');
   const out: string[] = [];
   let fence: string | null = null;
+  let listTop = -1;
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i]!;
     const f = /^\s*(`{3,}|~{3,}|\$\$)/.exec(line)?.[1];
     if (fence) {
       if (f && f[0] === fence[0]) fence = null;
+      listTop = -1;
       out.push(line);
       continue;
     }
     if (f) fence = f;
-    if (line.trim() === '' && out.length && LIST_LINE.test(out[out.length - 1]!)) {
+    if (line.trim() === '' && listTop >= 0) {
       let j = i + 1;
       while (j < lines.length && lines[j]!.trim() === '') j++;
       // A bullet list right after a numbered one (or the reverse) is a new list: keep the gap.
       const kind = (l: string) => (/^\s*\d/.test(l) ? 'ol' : 'ul');
-      let top = out.length - 1;
-      while (top > 0 && /^\s/.test(out[top]!) && LIST_LINE.test(out[top - 1]!)) top--;
-      const sameList = j < lines.length && LIST_LINE.test(lines[j]!) && (/^\s/.test(lines[j]!) || kind(lines[j]!) === kind(out[top]!));
+      const sameList = j < lines.length && LIST_LINE.test(lines[j]!) && (/^\s/.test(lines[j]!) || kind(lines[j]!) === kind(out[listTop]!));
       if (sameList) {
         i = j - 1;
         continue;
       }
     }
+    if (!LIST_LINE.test(line)) listTop = -1;
+    else if (listTop < 0 || !/^\s/.test(line)) listTop = out.length;
     out.push(line);
   }
   return out.join('\n');
@@ -173,9 +175,35 @@ async function readCapacities(file: File, onProgress?: (msg: string) => void): P
   const titleByPath = new Map(docs.map((d) => [d.path, d.title]));
   const keys = new FileKeys('capfile');
 
-  const counts = { queries: 0, media: 0, noteLinks: 0, deadLinks: 0, properties: 0, images: 0, collections: 0 };
+  const counts = { queries: 0, noteLinks: 0, deadLinks: 0, properties: 0, collections: 0 };
   const spaces = new Set(docs.map((d) => d.space));
   const dirOf = (d: Doc): string => (spaces.size > 1 ? `${d.space}/${d.folder}` : d.folder);
+
+  // A wrapper can follow the page that links to it. Only a unique title
+  // in the same space identifies an object in the wikilink export.
+  const wrappers = new Map<string, string | null>();
+  const byTitle = new Map<string, string | null>();
+  for (const d of docs) {
+    const id = `${d.space}/${d.title}`;
+    byTitle.set(id, byTitle.has(id) ? null : d.path);
+    d.body = d.body.replace(/^\n+/, '');
+    const h1 = /^# (.*)\n?/.exec(d.body);
+    if (h1 && h1[1]!.trim() === d.title.trim()) d.body = d.body.slice(h1[0].length).replace(/^\n+/, '');
+    if (!MEDIA_TYPES.has(d.type) || d.body.replace(/^Media: .*$/m, '').trim()) continue;
+    const link = d.body.matchAll(LINK).next().value;
+    const target = link && linkTarget(link[3], link[4]);
+    const file = target && resolve(target, d.dir, false);
+    wrappers.set(d.path, file && !/\.md$/i.test(file) ? file : null);
+  }
+  const mediaLink = (path: string, label: string) => {
+    const file = wrappers.get(path);
+    return file ? `[${label}](${keys.keyOf(file)})` : label;
+  };
+  const skipped = (retained: Set<string>) => {
+    const names = docs.filter((d) => wrappers.has(d.path) && !retained.has(wrappers.get(d.path) ?? ''))
+      .map((d) => d.title || d.path);
+    return names.length ? msg('skippedMedia', { count: names.length, names: names.join(', ') }) : '';
+  };
 
   const kept: { doc: Doc; note: ImportedNote }[] = [];
   onProgress?.(i18n.t('importLog:shared.buildingNotes'));
@@ -184,36 +212,26 @@ async function readCapacities(file: File, onProgress?: (msg: string) => void): P
       counts.queries++;
       continue;
     }
-    let body = d.body.replace(/^\n+/, '');
-    // "Include title as heading 1".
-    const h1 = /^# (.*)\n?/.exec(body);
-    if (h1 && h1[1]!.trim() === d.title.trim()) body = body.slice(h1[0].length).replace(/^\n+/, '');
-
-    if (MEDIA_TYPES.has(d.type)) {
-      // The wrapper page of a picture or file: only its own text makes it a note.
-      const rest = body.replace(/^Media: .*$/m, '').trim();
-      if (!rest) {
-        counts.media++;
-        continue;
-      }
-    }
-
-    body = mapOutsideCode(body, (prose) => {
+    if (wrappers.has(d.path)) continue;
+    let body = mapOutsideCode(d.body, (prose) => {
       // An embedded image: the picture, its caption in bold, a link to the image object.
       let p = prose.replace(
         /^(!\[[^\]\n]*\]\([^)\n]+\))\n\*\*([^*\n]+)\*\*\n(?:\[[^\]\n]* - Notes\]\([^)\n]+\)|\[\[[^\]\n]*\| ?[^\]\n]* - Notes\]\])$/gm,
-        (_w, img: string, caption: string) => {
-          counts.images++;
-          return img.replace(/^!\[[^\]\n]*\]/, `![${caption.replace(/[[\]]/g, '')}]`);
-        },
+        (_w, img: string, caption: string) =>
+          img.replace(/^!\[[^\]\n]*\]/, `![${caption.replace(/[[\]]/g, '')}]`),
       );
-      p = p.replace(/^(!\[[^\]\n]*\]\([^)\n]+\))\n(?:\[[^\]\n]* - Notes\]\([^)\n]+\)|\[\[[^\]\n]*\| ?[^\]\n]* - Notes\]\])$/gm, (_w, img: string) => {
-        counts.images++;
-        return img;
+      p = p.replace(/^(!\[[^\]\n]*\]\([^)\n]+\))\n(?:\[[^\]\n]* - Notes\]\([^)\n]+\)|\[\[[^\]\n]*\| ?[^\]\n]* - Notes\]\])$/gm, '$1');
+      p = p.replace(/\[\[([^\]|\n]+)(?:\|([^\]\n]*))?\]\]/g, (whole, title: string, label?: string) => {
+        const path = byTitle.get(`${d.space}/${title.trim()}`);
+        return path && wrappers.has(path) ? mediaLink(path, label?.trim() || title) : whole;
       });
       // A link to another object's file becomes a note-link to its title.
-      p = p.replace(/(?<!!)\[([^\]\n]*)\]\(([^)\s]+\.md)\)/g, (whole, label: string, target: string) => {
+      p = p.replace(LINK, (whole, bang: string, label: string, angled?: string, bare?: string) => {
+        const target = linkTarget(angled, bare);
+        if (!/\.md$/i.test(target)) return whole;
         const path = resolve(target, d.dir);
+        if (path && wrappers.has(path)) return mediaLink(path, label);
+        if (bang) return whole;
         if (path && titleByPath.has(path)) {
           const nl = noteLink(titleByPath.get(path)!, label);
           if (!nl.startsWith('[[')) return label;
@@ -260,7 +278,7 @@ async function readCapacities(file: File, onProgress?: (msg: string) => void): P
       },
     });
   }
-  if (kept.length === 0) throw new Error(msg('noObjects'));
+  if (kept.length === 0) throw new Error([msg('noObjects'), skipped(new Set())].filter(Boolean).join(' '));
 
   const { folders, dirToFolderId } = buildFolderTree(kept.map((k) => dirOf(k.doc)));
   for (const { doc, note } of kept) {
@@ -285,11 +303,15 @@ async function readCapacities(file: File, onProgress?: (msg: string) => void): P
   if (counts.properties) transforms.push(msg('properties', { count: counts.properties }));
   const tagged = notes.filter((n) => n.tags.length).length;
   if (tagged) transforms.push(i18n.t('importLog:shared.tags', { count: tagged }));
-  if (counts.media) transforms.push(msg('mediaObjects', { count: counts.media }));
+  const retained = new Set([...keys.entries()].filter(([, key]) => blobs.has(key)).map(([path]) => path));
+  const media = new Set([...wrappers.values()].filter((path) => path && retained.has(path)));
+  if (media.size) transforms.push(msg('mediaObjects', { count: media.size }));
   if (counts.queries) warnings.push(msg('queries', { count: counts.queries }));
   if (counts.collections) warnings.push(msg('collections', { count: counts.collections }));
   if (counts.deadLinks) warnings.push(msg('deadLinks', { count: counts.deadLinks }));
   if (tooLarge) warnings.push(mediaTooLargeWarning(tooLarge));
+  const omitted = skipped(retained);
+  if (omitted) warnings.push(omitted);
 
   const parsed: ParsedImport = {
     notes,

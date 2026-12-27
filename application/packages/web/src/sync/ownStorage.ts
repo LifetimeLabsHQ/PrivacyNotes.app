@@ -1,5 +1,4 @@
 import { base64ToBytes } from '@notes/shared';
-import { recordSyncFault } from '../syncFaults';
 import type { NotesStore } from '../ownStorageUse';
 import type { PassCtx } from './state';
 
@@ -42,7 +41,7 @@ export const putFirst = async (ctx: PassCtx, noteId: string, nonce: string, seal
       ctx.state.notSaved -= 1;
       return true;
     }
-    recordSyncFault({ step: 'bucket', code: 'exists', ref: noteId });
+    ctx.inputs.reportFault({ step: 'bucket', code: 'exists', ref: noteId });
   } catch {
     // Not taken: the store recorded its fault, and the note waits.
   }

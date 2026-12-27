@@ -43,7 +43,8 @@ import { BUILTIN_TRACKER_COLORS } from './trackerTypes';
 import { isDemoMode } from './demo';
 import i18n from './i18n';
 import { TASK_LIST_EMPTY_BODY, toLocalIso } from './notesViewUtils';
-import { loadLocalSettings, saveLocalSettings } from './userSettings';
+import { loadLocalSettings } from './userSettings';
+import { DEMO_PARIS_CONTACT, finishSeedWrites, saveSeedSettings } from './seeds/demoSetup';
 import type { SignInStamp } from './liveSignIn';
 import { SEED_FOLDER_IDS, type FolderDef } from './folders';
 import { folderLookKey, seedIcons, tagLookKey } from './itemStyles';
@@ -182,7 +183,7 @@ async function seedNote(
   tags: string[],
   starred: boolean,
   timestamp?: string,
-  trackers?: JournalTrackerData,
+  trackers?: JournalTrackerData | Record<string, unknown>,
   type: NoteType = 'note',
   folderId: string | null = null,
 ): Promise<LocalNote> {
@@ -220,13 +221,11 @@ async function seedNote(
  * land on the day they were seeded, and the stats collapse them into one
  * tracked day.
  */
-function seedTrackers(doc: SeedDoc): JournalTrackerData | undefined {
+function seedTrackers(doc: SeedDoc): LocalNote['trackers'] {
   const date = seedDayIso(doc.journalDay);
   const end = seedDayIso(doc.journalDayEnd);
-  if (!doc.trackers && !date) return undefined;
-  const trackers = (doc.trackers ?? {}) as JournalTrackerData;
-  if (!date) return trackers;
-  return { ...trackers, journalDate: date, ...(end && end > date && doc.type !== 'journal' ? { dateEnd: end } : {}) } as JournalTrackerData;
+  if (!date) return doc.trackers;
+  return { ...doc.trackers, journalDate: date, ...(end && end > date && doc.type !== 'journal' ? { dateEnd: end } : {}) };
 }
 
 /**
@@ -271,7 +270,7 @@ const BOOKMARK_SEEDS: { sentinel: string; title: string; url: string; tags: stri
 async function seedBookmarkNotes(pubkey: string, baseTs: number): Promise<void> {
   // All five sit in PrivacyNotes, next to Moving in.
   const folderId = SEED_FOLDERS.PrivacyNotes?.id ?? null;
-  await Promise.all(
+  await finishSeedWrites(
     BOOKMARK_SEEDS.map((b, i) =>
       seedNote(
         seedId(pubkey, b.sentinel),
@@ -300,7 +299,7 @@ async function seedBookmarkNotes(pubkey: string, baseTs: number): Promise<void> 
  * picture is, so it costs no quota and draws on a device that never ran
  * the seeding. */
 // Built at seed time, so the translated sentences read in the active language.
-function contactSeeds(): { sentinel: string; title: string; tags: string[]; body: string }[] {
+function contactSeeds(pubkey: string): { sentinel: string; title: string; tags: string[]; body: string }[] {
   return [
   {
     sentinel: '10c1',
@@ -346,10 +345,7 @@ function contactSeeds(): { sentinel: string; title: string; tags: string[]; body
         { label: 'birthday', value: birthdaySoon() },
         { label: 'anniversary', value: '2019-09-09' },
       ],
-      related: [
-        { label: 'Familiar', value: 'Tofu the Fox' },
-        { label: 'Colleague', value: 'The Night Shift' },
-      ],
+      related: [{ label: 'other', value: DEMO_PARIS_CONTACT.title, contactId: seedId(pubkey, DEMO_PARIS_CONTACT.sentinel) }],
       notes: i18n.t('shell:contacts.seedNote'),
     }),
   },
@@ -363,8 +359,8 @@ function birthdaySoon(now = new Date()): string {
 }
 
 async function seedContactNotes(pubkey: string, baseTs: number): Promise<void> {
-  await Promise.all(
-    contactSeeds().map((c, i) =>
+  await finishSeedWrites(
+    contactSeeds(pubkey).map((c, i) =>
       seedNote(
         seedId(pubkey, c.sentinel),
         c.title,
@@ -397,7 +393,7 @@ async function seedWorkEvent(pubkey: string, baseTs: number): Promise<void> {
     [],
     false,
     new Date(baseTs).toISOString(),
-    { journalDate: friday, time: '16:00', timeEnd: '17:00', repeat: { every: 'week', interval: 1 } } as unknown as JournalTrackerData,
+    { journalDate: friday, time: '16:00', timeEnd: '17:00', repeat: { every: 'week', interval: 1 } },
     'event',
     DEMO_WORK_FOLDER.id,
   );
@@ -435,7 +431,7 @@ async function seedCalendarDemo(pubkey: string, baseTs: number, now = new Date()
     ['10ed', 'bookClub', 'event', null, { journalDate: nthWeekday(2, 4), time: '19:00', timeEnd: '21:00', repeat: { every: 'month', interval: 1, monthly: 'weekday', nth: 2 } }],
     ['10ee', 'rent', 'event', null, { journalDate: firstOfMonth, repeat: { every: 'month', interval: 1, monthly: 'day' }, alerts: [{ days: 1, at: '09:00' }] }],
   ];
-  await Promise.all(
+  await finishSeedWrites(
     items.map(([sentinel, key, type, folder, trackers], i) =>
       seedNote(
         seedId(pubkey, sentinel),
@@ -444,7 +440,7 @@ async function seedCalendarDemo(pubkey: string, baseTs: number, now = new Date()
         [],
         false,
         new Date(baseTs - i * 100).toISOString(),
-        trackers as unknown as JournalTrackerData,
+        trackers,
         type,
         folder,
       ),
@@ -586,7 +582,7 @@ async function seedHomeDemo(pubkey: string, baseTs: number, now = new Date()): P
     ['recipes'],
     false,
     new Date(baseTs - 600).toISOString(),
-    { location: { lat: 38.7139, lng: -9.1394, label: 'Lisbon' } } as unknown as JournalTrackerData,
+    { location: { lat: 38.7139, lng: -9.1394, label: 'Lisbon' } },
     'note',
     SEED_FOLDERS.Travel?.id ?? null,
   );
@@ -597,12 +593,12 @@ async function seedHomeDemo(pubkey: string, baseTs: number, now = new Date()): P
     ['tokyo'],
     false,
     new Date(baseTs - 800).toISOString(),
-    { location: { lat: 47.3769, lng: 8.5417, label: 'Zurich' } } as unknown as JournalTrackerData,
+    { location: { lat: 47.3769, lng: 8.5417, label: 'Zurich' } },
     'note',
     SEED_FOLDERS.Travel?.id ?? null,
   );
 
-  await Promise.all([...journalWrites, todayEntry, taskChecklist, lisbonPlace, zurichPlace]);
+  await finishSeedWrites([...journalWrites, todayEntry, taskChecklist, lisbonPlace, zurichPlace]);
 }
 
 /** Insert the demo login vault item. Idempotent. */
@@ -625,7 +621,7 @@ async function seedLoginNote(
           { id: 'demo-f2', label: 'Recovery PIN', value: '4829', type: 'hidden' },
         ],
       },
-    } as unknown as JournalTrackerData,
+    },
     'login',
   );
 }
@@ -644,7 +640,7 @@ async function seedTotpLoginNote(
     [],
     false,
     timestamp,
-    { vaultExpiry: expiresSoon } as unknown as JournalTrackerData,
+    { vaultExpiry: expiresSoon },
     'login',
   );
 }
@@ -699,13 +695,17 @@ export async function seedOnboardingNotes(
     return;
   }
 
-  const docs = seeds;
+  // The demo has its own cover. Never mutate the cached seeds shared with account creation.
+  const docs = seeds.map(doc => doc.stem === 'welcome' ? {
+    ...doc,
+    body: doc.body.replace(/!\[[^\n]*?\]\(\/onboarding\/welcome\.webp\)\{[^}]+\}/, '![](/onboarding/alpine-lake.webp){width=100 cover=56}'),
+  } : doc);
 
   // The folder tree has to exist before its notes are filed into it.
   await seedFolderTree(since);
 
   const vaultBase = base - (docs.length + 1) * 1000;
-  await Promise.all([
+  await finishSeedWrites([
     // Markdown notes, newest first: one second per step down the `order`
     // list, so the starred Welcome note keeps the largest timestamp and
     // stays pinned above everything else under `updatedAt desc`.
@@ -715,25 +715,23 @@ export async function seedOnboardingNotes(
     seedCardNote(pubkey, new Date(vaultBase - 1000).toISOString()),
     seedBookmarkNotes(pubkey, vaultBase - 1500),
     seedContactNotes(pubkey, vaultBase - 2500),
-    ...(isDemoMode() ? [
-      seedWorkEvent(pubkey, vaultBase - 3000),
-      seedCalendarDemo(pubkey, vaultBase - 3500),
-      seedHomeDemo(pubkey, vaultBase - 4000),
-      import('./seeds/demoRichSeeds').then(({ seedDemoRichItems }) =>
-        seedDemoRichItems(
-          (sentinel, title, body, tags, starred, ts, trackers, type, folderId) =>
-            seedNote(seedId(pubkey, sentinel), title, body, tags, starred, ts, trackers, type, folderId),
-          {
-            main: SEED_FOLDERS.PrivacyNotes?.id ?? null,
-            security: SEED_FOLDERS.Security?.id ?? null,
-            travel: SEED_FOLDERS.Travel?.id ?? null,
-            projects: DEMO_PROJECTS_FOLDER.id,
-          },
-          vaultBase - 5000,
-          'work',
-        ),
+    seedWorkEvent(pubkey, vaultBase - 3000),
+    seedCalendarDemo(pubkey, vaultBase - 3500),
+    seedHomeDemo(pubkey, vaultBase - 4000),
+    import('./seeds/demoRichSeeds').then(({ seedDemoRichItems }) =>
+      seedDemoRichItems(
+        (sentinel, title, body, tags, starred, ts, trackers, type, folderId) =>
+          seedNote(seedId(pubkey, sentinel), title, body, tags, starred, ts, trackers, type, folderId),
+        {
+          main: SEED_FOLDERS.PrivacyNotes?.id ?? null,
+          security: SEED_FOLDERS.Security?.id ?? null,
+          travel: SEED_FOLDERS.Travel?.id ?? null,
+          projects: DEMO_PROJECTS_FOLDER.id,
+        },
+        vaultBase - 5000,
+        'work',
       ),
-    ] : []),
+    ),
   ]);
 }
 
@@ -844,38 +842,21 @@ function seedFolderDefs(): FolderDef[] {
  */
 const DEMO_TRACKERS = Object.keys(BUILTIN_TRACKER_COLORS) as BuiltinTrackerId[];
 
-/**
- * Prepare the vault's settings: the starter folder tree and the icons of
- * the starter folders and tags for everyone, and the wider pill set in the
- * demo.
- *
- * Additive by id, so a name, an order or a nesting the user changed is
- * never reset. It does NOT remember a deletion, which is safe only
- * because seeding runs once per account (the `welcomeNoteSeeded` flag)
- * and once per fresh demo tab session. Call it a second time inside one
- * session and a folder the user deleted comes back.
- */
+/** A demo setup retry must preserve renamed, moved and deleted folders. */
 async function seedFolderTree(since?: SignInStamp): Promise<void> {
   const settings = loadLocalSettings();
   const have = new Set(settings.folders.map((f) => f.id));
-  // A starter folder the user deleted stays deleted. Seeding runs once per
-  // account, so this only matters on a re-seed, and coming back from the
-  // dead is the one thing a deleted folder must never do.
   const removed = new Set(settings.foldersDeleted.map((d) => d.id));
-  const demoWork: FolderDef[] = isDemoMode()
-    ? [
-        { id: DEMO_WORK_FOLDER.id, name: i18n.t(DEMO_WORK_FOLDER.nameKey), parentId: null, order: 2 },
-        { id: DEMO_PROJECTS_FOLDER.id, name: DEMO_PROJECTS_FOLDER.name, parentId: null, order: 3 },
-      ]
-    : [];
+  const demoWork: FolderDef[] = [
+    { id: DEMO_WORK_FOLDER.id, name: i18n.t(DEMO_WORK_FOLDER.nameKey), parentId: null, order: 2 },
+    { id: DEMO_PROJECTS_FOLDER.id, name: DEMO_PROJECTS_FOLDER.name, parentId: null, order: 3 },
+  ];
   const missingFolders = [...seedFolderDefs(), ...demoWork].filter(
     (f) => !have.has(f.id) && !removed.has(f.id),
   );
 
   const active = settings.trackerSettings.activeBuiltins;
-  const missingPills = isDemoMode()
-    ? DEMO_TRACKERS.filter((id) => !active.includes(id))
-    : [];
+  const missingPills = DEMO_TRACKERS.filter((id) => !active.includes(id));
 
   // Icons for the starter folders still in the tree and for the seed tags.
   const icons: Record<string, string> = {};
@@ -883,20 +864,20 @@ async function seedFolderTree(since?: SignInStamp): Promise<void> {
     if (!removed.has(f.id)) icons[folderLookKey(f.id)] = f.icon;
   }
   for (const [tag, icon] of Object.entries(SEED_TAG_ICONS)) icons[tagLookKey(tag)] = icon;
-  if (demoWork.length && !removed.has(DEMO_WORK_FOLDER.id)) icons[folderLookKey(DEMO_WORK_FOLDER.id)] = DEMO_WORK_FOLDER.icon;
-  if (demoWork.length && !removed.has(DEMO_PROJECTS_FOLDER.id)) icons[folderLookKey(DEMO_PROJECTS_FOLDER.id)] = DEMO_PROJECTS_FOLDER.icon;
+  if (!removed.has(DEMO_WORK_FOLDER.id)) icons[folderLookKey(DEMO_WORK_FOLDER.id)] = DEMO_WORK_FOLDER.icon;
+  if (!removed.has(DEMO_PROJECTS_FOLDER.id)) icons[folderLookKey(DEMO_PROJECTS_FOLDER.id)] = DEMO_PROJECTS_FOLDER.icon;
   let itemStyles = seedIcons(settings.itemStyles, icons);
-  if (demoWork.length && !removed.has(DEMO_WORK_FOLDER.id)) itemStyles = setRootSpace(itemStyles, DEMO_WORK_FOLDER.id, 'work');
-  if (demoWork.length && !removed.has(DEMO_PROJECTS_FOLDER.id)) itemStyles = setRootSpace(itemStyles, DEMO_PROJECTS_FOLDER.id, 's1');
+  if (!removed.has(DEMO_WORK_FOLDER.id)) itemStyles = setRootSpace(itemStyles, DEMO_WORK_FOLDER.id, 'work');
+  if (!removed.has(DEMO_PROJECTS_FOLDER.id)) itemStyles = setRootSpace(itemStyles, DEMO_PROJECTS_FOLDER.id, 's1');
 
   const existingSlots = settings.spaceSlots ?? {};
-  const needsDemoSpace = isDemoMode() && !('s1.on' in existingSlots);
+  const needsDemoSpace = !('s1.on' in existingSlots);
   const nextSpaceSlots = needsDemoSpace
     ? createSpareSpace(existingSlots, 's1', 'Projects', 'rocket-launch')
     : existingSlots;
 
   if (missingFolders.length === 0 && missingPills.length === 0 && itemStyles === settings.itemStyles && !needsDemoSpace) return;
-  saveLocalSettings({
+  saveSeedSettings({
     ...settings,
     itemStyles,
     ...(needsDemoSpace ? { spaceSlots: nextSpaceSlots } : {}),

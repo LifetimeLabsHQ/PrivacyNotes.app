@@ -1,5 +1,6 @@
 /**
  * Single source of truth for the app version.
- * Bump on every change: patch for fixes/tweaks, minor for features.
+ * The web app, CLI and native packages share this release number.
+ * The browser extension versions independently in packages/extension/package.json.
  */
-export const VERSION = '0.992.0';
+export const VERSION = '1.0.1';

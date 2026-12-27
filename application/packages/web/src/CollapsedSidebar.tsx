@@ -3,7 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { useTranslation } from 'react-i18next';
 import { LogoIcon } from './LogoIcon';
 import { HoverLabel } from './HoverLabel';
-import { CaretRight, Folder, Hash, LockSimple, LockSimpleOpen, Sidebar, Trash } from './icons';
+import { CaretRight, Folder, Gear, Hash, LockSimple, LockSimpleOpen, Sidebar, Trash, UserPlus, UsersThree } from './icons';
 import { KATANA_LINE, NinjaIcon } from './NinjaIcon';
 import { isViewShown, type View } from './views';
 import { isProtectableView, type SectionLockControls } from './sectionLock';
@@ -12,6 +12,8 @@ import { hiddenAtZero, viewRows } from './viewRows';
 import { SIDEBAR_ACTIVE, SIDEBAR_DROP_INSIDE, SIDEBAR_ICON_PX } from './sidebarUI';
 import { keyText, sectionKeyText } from './shortcutMatch';
 import { SpaceMenu } from './SpaceSwitch';
+import { useSharedSpacesContext } from './collab/SharedSpacesContext';
+import { useSpaces } from './SpacesContext';
 import { SideNewFallback } from './NewButton';
 import type { SpaceView } from './spaces';
 import { CloseButton, IconButton, Popover } from './ui';
@@ -119,10 +121,10 @@ const dimIconBtn = (active: boolean) =>
   }`;
 
 export function CollapsedSidebar({
-  view,
+  view: privateView,
   logoTargetView = 'home',
   onLogoContextMenu,
-  handleSelectView,
+  handleSelectView: privateSelectView,
   newSlotRef,
   onJump,
   spaces,
@@ -130,21 +132,43 @@ export function CollapsedSidebar({
   onExpandToTags,
   onExpandToFolders,
   browse,
-  markdownFlyout,
-  viewCounts,
-  trashedCount,
+  markdownFlyout: privateMarkdownFlyout,
+  viewCounts: privateViewCounts,
+  trashedCount: privateTrashedCount,
   sectionLock,
   hiddenViews,
 }: CollapsedSidebarProps) {
   const { t } = useTranslation('shell');
+  const { activeNav: sharedNav } = useSharedSpacesContext();
+  const view: View = sharedNav ? sharedNav.view : privateView;
+  const handleSelectView = sharedNav ? sharedNav.onSelectView : privateSelectView;
+  const viewCounts = sharedNav ? sharedNav.viewCounts : privateViewCounts;
+  const trashedCount = sharedNav ? sharedNav.trashedCount : privateTrashedCount;
+  const markdownFlyout = sharedNav
+    ? {
+        render: (section: FlyoutMode, onPick: () => void) => (
+          <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden px-2 py-2">
+            {sharedNav.renderBrowse(section, onPick)}
+          </div>
+        ),
+        hasSelectedDir: sharedNav.hasSelectedFolder,
+        hasSelectedTag: sharedNav.hasSelectedTag,
+      }
+    : privateMarkdownFlyout;
+  const { spacesOn, effectiveHiddenViews } = useSpaces();
+  const activeHiddenViews = spacesOn ? effectiveHiddenViews : hiddenViews;
   /** A switched-off row still draws while it IS the open view. */
-  const showRow = (v: View) => isViewShown(v, hiddenViews, view);
+  const showRow = (v: View) => (sharedNav ? (v === 'starred' || sharedNav.allowedViews.has(v)) : isViewShown(v, activeHiddenViews, view));
   const railRef = useRef<HTMLDivElement>(null);
   useRailFit(railRef);
   const sectionMenuProps = useLongPressContextMenu(sectionLock.openMenu, isProtectableView);
-  const logoLabel = logoTargetView === 'home'
+  const effectiveLogoTarget: View = sharedNav
+    ? (sharedNav.allowedViews.has('home') ? 'home' : ([...sharedNav.allowedViews][0] ?? 'home'))
+    : logoTargetView;
+  const effectiveLogoContextMenu = sharedNav ? undefined : onLogoContextMenu;
+  const logoLabel = effectiveLogoTarget === 'home'
     ? t('tagsRail.showAllItems')
-    : (viewRows(t).find((r) => r.key === logoTargetView)?.label ?? t('tagsRail.showAllItems'));
+    : (viewRows(t).find((r) => r.key === effectiveLogoTarget)?.label ?? t('tagsRail.showAllItems'));
 
   // Anchored flyout for Tags / Folders: lets users browse,
   // filter, sort, create, rename and drop items onto tags or folders without
@@ -197,6 +221,15 @@ export function CollapsedSidebar({
       closeFlyout(false);
     }
   }, [view, closeFlyout]);
+
+  const sharedModeKey = sharedNav ? `shared:${sharedNav.spaceName}` : 'private';
+  const prevSharedModeRef = useRef(sharedModeKey);
+  useEffect(() => {
+    if (prevSharedModeRef.current !== sharedModeKey) {
+      prevSharedModeRef.current = sharedModeKey;
+      closeFlyout(false);
+    }
+  }, [sharedModeKey, closeFlyout]);
 
   useEffect(() => {
     if (!flyout || typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
@@ -303,8 +336,8 @@ export function CollapsedSidebar({
     },
   });
 
-  const tagsLabel = markdownFlyout ? t('markdown.railTags') : t('tagsRail.tags');
-  const foldersLabel = markdownFlyout ? t('markdown.railFolders') : t('browseToggle.folders');
+  const tagsLabel = !sharedNav && markdownFlyout ? t('markdown.railTags') : t('tagsRail.tags');
+  const foldersLabel = !sharedNav && markdownFlyout ? t('markdown.railFolders') : t('browseToggle.folders');
   const tagsActive = flyout === 'tags' || (markdownFlyout ? markdownFlyout.hasSelectedTag : browse.selectedTag !== null);
   const foldersActive = flyout === 'folders' || (markdownFlyout ? markdownFlyout.hasSelectedDir : browse.selectedFolder !== null);
   const flyoutTitle = flyout === 'folders' ? foldersLabel : tagsLabel;
@@ -319,8 +352,8 @@ export function CollapsedSidebar({
         <HoverLabel label={logoLabel} className="pn-mac-rail-logo-top">
           <button
             type="button"
-            onClick={() => handleSelectView(logoTargetView)}
-            onContextMenu={onLogoContextMenu}
+            onClick={() => handleSelectView(effectiveLogoTarget)}
+            onContextMenu={effectiveLogoContextMenu}
             aria-label={logoLabel}
             className="pn-logo-host hover:opacity-80 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 rounded"
           >
@@ -332,8 +365,8 @@ export function CollapsedSidebar({
         <HoverLabel label={logoLabel}>
           <button
             type="button"
-            onClick={() => handleSelectView(logoTargetView)}
-            onContextMenu={onLogoContextMenu}
+            onClick={() => handleSelectView(effectiveLogoTarget)}
+            onContextMenu={effectiveLogoContextMenu}
             aria-label={logoLabel}
             className="pn-logo-host hover:opacity-80 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 rounded"
           >
@@ -346,18 +379,78 @@ export function CollapsedSidebar({
           header's menu beside it. */}
       {spaces && <SpaceMenu active={spaces.active} onChange={spaces.onChange} locked={spaces.locked} noAll={spaces.noAll} rail />}
 
-      {/* The quick switcher, as the wide rail's "Jump to" row. */}
-      <HoverLabel label={t('common:quickSwitcher.jumpTo')} keys={`${keyText('quickSwitcher')} · ${KATANA_LINE}`}>
-        <button
-          type="button"
-          onClick={onJump}
-          aria-label={t('common:quickSwitcher.jumpTo')}
-          className={`pn-jump w-9 h-9 flex items-center justify-center rounded-lg bg-track text-pn-soft hover:bg-pn/10 transition ${TOUCH_TARGET}`}
-        >
-          <span className="pn-jump-charge" aria-hidden="true" />
-          <NinjaIcon size={28} />
-        </button>
-      </HoverLabel>
+      {sharedNav && (
+        <>
+          <HoverLabel
+            label={`${t('collab:workspace.peopleButton')} (${sharedNav.memberCount}) · ${
+              sharedNav.syncState === 'live'
+                ? t('collab:workspace.statusLive')
+                : sharedNav.syncState === 'revoked'
+                  ? t('collab:workspace.statusRevoked')
+                  : sharedNav.syncState === 'offline'
+                    ? t('settings:syncStatus.offline')
+                    : t('collab:workspace.statusReconnecting')
+            } · ${t('collab:workspace.keyVersion', { version: sharedNav.keyVersion })}`}
+            position="end"
+          >
+            <button
+              type="button"
+              onClick={sharedNav.onOpenPeople}
+              aria-label={t('collab:workspace.peopleButton')}
+              className={`relative ${dimIconBtn(false)}`}
+            >
+              <UsersThree size={SIDEBAR_ICON_PX} aria-hidden="true" />
+              <span
+                className={`absolute bottom-1.5 end-1.5 h-2 w-2 rounded-full ring-1 ring-pn/10 ${
+                  sharedNav.syncState === 'live'
+                    ? 'bg-success'
+                    : sharedNav.syncState === 'revoked'
+                      ? 'bg-danger'
+                      : 'bg-warning'
+                }`}
+                aria-hidden="true"
+              />
+            </button>
+          </HoverLabel>
+          {sharedNav.canInvite && (
+            <HoverLabel label={t('collab:workspace.invite')} position="end" className="pn-rail-optional">
+              <button
+                type="button"
+                onClick={sharedNav.onOpenInvite}
+                aria-label={t('collab:workspace.invite')}
+                className={dimIconBtn(false)}
+              >
+                <UserPlus size={SIDEBAR_ICON_PX} aria-hidden="true" />
+              </button>
+            </HoverLabel>
+          )}
+          <HoverLabel label={t('shell:spaces.spaceSettings')} position="end">
+            <button
+              type="button"
+              onClick={sharedNav.onOpenSettings}
+              aria-label={t('shell:spaces.spaceSettings')}
+              className={dimIconBtn(false)}
+            >
+              <Gear size={SIDEBAR_ICON_PX} aria-hidden="true" />
+            </button>
+          </HoverLabel>
+        </>
+      )}
+
+      {/* The quick switcher, as the wide rail's "Jump to" row. Hidden inside Shared Spaces. */}
+      {!sharedNav && (
+        <HoverLabel label={t('common:quickSwitcher.jumpTo')} keys={`${keyText('quickSwitcher')} · ${KATANA_LINE}`}>
+          <button
+            type="button"
+            onClick={onJump}
+            aria-label={t('common:quickSwitcher.jumpTo')}
+            className={`pn-jump w-9 h-9 flex items-center justify-center rounded-lg bg-track text-pn-soft hover:bg-pn/10 transition ${TOUCH_TARGET}`}
+          >
+            <span className="pn-jump-charge" aria-hidden="true" />
+            <NinjaIcon size={28} />
+          </button>
+        </HoverLabel>
+      )}
 
       {/* New: the open list's own button, moved here through NewButtonDock,
           with the sidebar's stand-in for a view that has none. */}
@@ -372,21 +465,21 @@ export function CollapsedSidebar({
           sidebar must not change which rows exist or what they are called, so
           neither surface keeps a list of its own. */}
       {viewRows(t)
-        // All is never hideable - the logo above goes there too. Pinned and
-        // Archive hide at zero, the same rule as the expanded rail.
-        .filter((r) => (r.key === 'home' || showRow(r.key)) && !hiddenAtZero(r.key, viewCounts[r.key], view))
+        // All is never hideable in private spaces - the logo above goes there too.
+        // Shared Spaces omit All when only one section is enabled.
+        .filter((r) => (r.key === 'home' ? (!sharedNav || sharedNav.allowedViews.has('home')) : showRow(r.key)) && !hiddenAtZero(r.key, viewCounts[r.key], view))
         // Mod+1 to 9 count these rows in this order (goToSection in
         // NotesView), so the tip numbers them the same way.
         .map((r, i) => {
           // A protected row shows no count, and a lock badge on its icon.
-          const lock = sectionLock.stateOf(r.key);
+          const lock = sharedNav ? 'none' : sectionLock.stateOf(r.key);
           const active = view === r.key;
           return (
-            <HoverLabel key={r.key} label={r.label} keys={sectionKeyText(i + 1)} count={lock === 'none' ? viewCounts[r.key] : undefined}>
+            <HoverLabel key={r.key} label={r.label} keys={sharedNav ? undefined : sectionKeyText(i + 1)} count={lock === 'none' ? viewCounts[r.key] : undefined}>
               <button
                 type="button"
                 onClick={() => handleSelectView(r.key)}
-                {...sectionMenuProps(r.key)}
+                {...(sharedNav ? {} : sectionMenuProps(r.key))}
                 style={{ WebkitTouchCallout: 'none' }}
                 className={`relative select-none ${iconBtn(active)}`}
                 aria-label={r.label}
@@ -440,22 +533,26 @@ export function CollapsedSidebar({
         </button>
       </HoverLabel>
 
-      <div className="w-7 border-t border-divider my-1" />
+      {(!sharedNav || trashedCount > 0 || view === 'trash') && (
+        <>
+          <div className="w-7 border-t border-divider my-1" />
 
-      {/* Trash */}
-      <HoverLabel label={t('pillars.trash')} count={sectionLock.stateOf('trash') === 'none' ? trashedCount : undefined}>
-        <button
-          type="button"
-          onClick={() => handleSelectView('trash')}
-          {...sectionMenuProps('trash')}
-          style={{ WebkitTouchCallout: 'none' }}
-          className={`relative select-none ${dimIconBtn(view === 'trash')}`}
-          aria-label={t('pillars.trash')}
-        >
-          <Trash size={SIDEBAR_ICON_PX} />
-          {sectionLock.stateOf('trash') !== 'none' && <LockBadge open={sectionLock.stateOf('trash') === 'open'} />}
-        </button>
-      </HoverLabel>
+          {/* Trash */}
+          <HoverLabel label={t('pillars.trash')} count={sharedNav || sectionLock.stateOf('trash') === 'none' ? trashedCount : undefined}>
+            <button
+              type="button"
+              onClick={() => handleSelectView('trash')}
+              {...(sharedNav ? {} : sectionMenuProps('trash'))}
+              style={{ WebkitTouchCallout: 'none' }}
+              className={`relative select-none ${dimIconBtn(view === 'trash')}`}
+              aria-label={t('pillars.trash')}
+            >
+              <Trash size={SIDEBAR_ICON_PX} />
+              {!sharedNav && sectionLock.stateOf('trash') !== 'none' && <LockBadge open={sectionLock.stateOf('trash') === 'open'} />}
+            </button>
+          </HoverLabel>
+        </>
+      )}
 
       {/* Spacer to push bottom items down */}
       <div className="flex-1" />
@@ -478,6 +575,7 @@ export function CollapsedSidebar({
           popovers/menus. */}
       <Popover
         open={flyout !== null}
+        ownClose
         anchorRef={flyout === 'folders' ? foldersBtnRef : tagsBtnRef}
         ignoreRefs={ignoreRefs}
         panelRef={flyoutPanelRef}

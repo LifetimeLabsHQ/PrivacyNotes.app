@@ -5,18 +5,15 @@
  * a new theme gets an app icon with no extra assets.
  */
 
-import type { ComponentType } from 'react';
 import { COMMUNITY_THEMES } from './communityThemes';
 import { COMMUNITY_VOTES } from './communityVotes';
 import { TEAM_THEMES } from './teamThemes';
 import { parseThemeCode } from './themeCode';
 import {
-  getCachedThemeLogo,
   loadThemeLogo,
   resolveBuiltinThemeLogo,
   type LazyThemeLogoId,
 } from './themeLogoResolver';
-import type { ThemeLogoProps } from './themeLogos';
 import { serializeThemeLogoSvg } from './themeLogoSvg';
 
 export interface ShippedThemeIcon {
@@ -75,18 +72,12 @@ const BY_ID = new Map<string, ShippedThemeIcon>(
   SHIPPED_THEME_ICONS.map((entry) => [entry.id, entry]),
 );
 
-function findShippedThemeIcon(themeId: string): ShippedThemeIcon | null {
-  return BY_ID.get(themeId) ?? null;
-}
-
 /** Preload all lazy theme-logo chunks so the Settings > System grid renders cleanly. */
 export async function preloadAllThemeLogos(): Promise<void> {
   await Promise.all(SHIPPED_THEME_ICONS.map((entry) => loadThemeLogo(entry.id)));
 }
 
-export function getShippedThemeLogoComponent(id: LazyThemeLogoId): ComponentType<ThemeLogoProps> | null {
-  return getCachedThemeLogo(id);
-}
+export { getCachedThemeLogo as getShippedThemeLogoComponent } from './themeLogoResolver';
 
 function loadSvgImage(svgMarkup: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -177,7 +168,7 @@ export async function renderThemeAppIcon(
   themeId: string,
   includeMac: boolean,
 ): Promise<{ tilePng: string; macPng?: string }> {
-  const entry = findShippedThemeIcon(themeId);
+  const entry = BY_ID.get(themeId);
   if (!entry) throw new Error(`Unknown theme icon: ${themeId}`);
   const Comp = await loadThemeLogo(entry.id);
   if (!Comp) throw new Error(`Missing SVG for theme icon: ${themeId}`);

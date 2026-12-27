@@ -189,23 +189,9 @@ export function MobileDrawer({
       const rtl = isRtlDoc();
       const target = t.target instanceof Element ? t.target : null;
 
-      if (openRef.current) {
+      const mode = openRef.current ? 'close' : 'open';
+      if (mode === 'close') {
         if (target?.closest('[role="slider"]')) return;
-        const width = panelRef.current?.offsetWidth || DRAWER_FALLBACK_WIDTH;
-        drag = {
-          id: t.identifier,
-          mode: 'close',
-          startX: t.clientX,
-          startY: t.clientY,
-          lockOriginX: t.clientX,
-          lastX: t.clientX,
-          lastTime: performance.now(),
-          velocity: 0,
-          travel: 0,
-          width,
-          rtl,
-          locked: null,
-        };
       } else {
         if (!canDragOpenRef.current || !onOpenRef.current) return;
         if (hasOpenOverlay() || hasContextMenuRef.current?.() || hasOpenSwipeRow()) return;
@@ -216,22 +202,22 @@ export function MobileDrawer({
           if (!target || target.closest('input, textarea, [contenteditable="true"], [data-swipe-step]')) return;
           if (!target.closest('[data-drawer-swipe]')) return;
         }
-        const width = panelRef.current?.offsetWidth || DRAWER_FALLBACK_WIDTH;
-        drag = {
-          id: t.identifier,
-          mode: 'open',
-          startX: t.clientX,
-          startY: t.clientY,
-          lockOriginX: t.clientX,
-          lastX: t.clientX,
-          lastTime: performance.now(),
-          velocity: 0,
-          travel: 0,
-          width,
-          rtl,
-          locked: null,
-        };
       }
+      const width = panelRef.current?.offsetWidth || DRAWER_FALLBACK_WIDTH;
+      drag = {
+        id: t.identifier,
+        mode,
+        startX: t.clientX,
+        startY: t.clientY,
+        lockOriginX: t.clientX,
+        lastX: t.clientX,
+        lastTime: performance.now(),
+        velocity: 0,
+        travel: 0,
+        width,
+        rtl,
+        locked: null,
+      };
 
       window.addEventListener('touchmove', onTouchMove, { passive: false });
       window.addEventListener('touchend', onTouchEnd, { passive: true });
@@ -316,31 +302,18 @@ export function MobileDrawer({
         ? d.travel / d.width
         : 1 - d.travel / d.width;
 
-      if (d.mode === 'open') {
+      const targetOpen = d.mode === 'open' ? commit : !commit;
+      const duration = commit ? finishSwipeDurationMs(d.travel, d.width, velocity) : DRAWER_SETTLE_MS;
+      animateDrawer(currentOffset, targetOpen ? 0 : closedSign * d.width, currentOpacity, targetOpen ? 1 : 0, duration, () => {
         if (commit) {
-          const dur = finishSwipeDurationMs(d.travel, d.width, velocity);
-          animateDrawer(currentOffset, 0, currentOpacity, 1, dur, () => {
-            fromDragRef.current = true;
-            onOpenRef.current?.();
-          });
-        } else {
-          animateDrawer(currentOffset, closedSign * d.width, currentOpacity, 0, DRAWER_SETTLE_MS, () => {
-            cancelAnims();
-            clearInline(true);
-          });
-        }
-      } else if (commit) {
-        const dur = finishSwipeDurationMs(d.travel, d.width, velocity);
-        animateDrawer(currentOffset, closedSign * d.width, currentOpacity, 0, dur, () => {
           fromDragRef.current = true;
-          onCloseRef.current();
-        });
-      } else {
-        animateDrawer(currentOffset, 0, currentOpacity, 1, DRAWER_SETTLE_MS, () => {
+          if (targetOpen) onOpenRef.current?.();
+          else onCloseRef.current();
+        } else {
           cancelAnims();
           clearInline(true);
-        });
-      }
+        }
+      });
     }
 
     function onTouchEnd(e: TouchEvent) {

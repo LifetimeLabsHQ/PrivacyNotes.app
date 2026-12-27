@@ -1,21 +1,11 @@
 /**
- * LinkSheet - mobile bottom sheet / desktop dropdown for adding, editing,
- * and removing URL links in the TipTap editor.
- *
- * Replaces the old floating LinkPopover that broke on mobile (keyboard
- * pushed it off-screen, coordsAtPos unreliable after layout shift).
- *
- * Mobile: slides up from the bottom as a sheet, sits above the keyboard.
- * Desktop: a portal-rendered panel anchored under the toolbar's link button,
- * placed by usePopoverPosition like every other toolbar dropdown.
- *
- * Pre-fills "Link text" from the current selection. URL field validates
- * on submit. Supports edit + remove for existing links. The hover text
- * (GitHub #702) sits behind a fold that opens by itself on a link that
- * has one, so the panel stays two fields for everyone who never uses it.
+ * Keep hover text folded unless the link has a title, so most edits
+ * need only the URL and link text fields.
  */
 
-import { useEffect, useRef, useState, type RefObject } from 'react';
+import { ShowLinksContext } from './showLinksContext';
+import { lazyPart } from './chunkLoad';
+import { Suspense, useContext, useEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
 import { isImeComposing } from './imeComposing';
 import { useIsTouchDevice } from './useIsMobile';
 import { useTranslation } from 'react-i18next';
@@ -28,6 +18,8 @@ import { getMarkRange } from '@tiptap/core';
 import { looksLikeUrl, normalizeUrl } from './editorLinks';
 import { isPictureSelection } from './EncryptedImage';
 import type { Editor } from '@tiptap/react';
+
+const LinkPreferences = lazyPart(() => import('./LinkPreferences').then((m) => m.LinkPreferences));
 
 type Props = {
   editor: Editor;
@@ -42,6 +34,8 @@ type Props = {
 
 export function LinkSheet({ editor, isMobile, anchorRef, onClose }: Props) {
   const { t } = useTranslation('editor');
+  const links = useContext(ShowLinksContext);
+  const [showPreferences, setShowPreferences] = useState(false);
   const sheetRef = useRef<HTMLDivElement | null>(null);
   const urlRef = useRef<HTMLInputElement | null>(null);
   const keyboard = useKeyboardRect(isMobile);
@@ -86,7 +80,12 @@ export function LinkSheet({ editor, isMobile, anchorRef, onClose }: Props) {
     });
   }, [existingHref]);
 
-  useEscapeToClose(onClose, isMobile);
+  function dismiss() {
+    if (showPreferences && !isMobile && !editor.isDestroyed) editor.view.focus();
+    onClose();
+  }
+
+  useEscapeToClose(dismiss, isMobile);
 
   function validate(): boolean {
     const trimmed = url.trim();
@@ -185,6 +184,12 @@ export function LinkSheet({ editor, isMobile, anchorRef, onClose }: Props) {
     onClose();
   }
 
+  function onFieldKeyDown(e: KeyboardEvent<HTMLInputElement>) {
+    if (isImeComposing(e)) return;
+    if (e.key === 'Enter') { e.preventDefault(); apply(); }
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); dismiss(); }
+  }
+
   const isTouch = useIsTouchDevice();
   const hasSelection = from !== to;
   const isEditing = !!existingHref;
@@ -205,11 +210,7 @@ export function LinkSheet({ editor, isMobile, anchorRef, onClose }: Props) {
         error={urlError || undefined}
         value={url}
         onChange={(e) => { setUrl(e.target.value); if (urlError) setUrlError(''); }}
-        onKeyDown={(e) => {
-          if (isImeComposing(e)) return;
-          if (e.key === 'Enter') { e.preventDefault(); apply(); }
-          if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onClose(); }
-        }}
+        onKeyDown={onFieldKeyDown}
       />
 
       {!isImage && (
@@ -222,11 +223,7 @@ export function LinkSheet({ editor, isMobile, anchorRef, onClose }: Props) {
             hint={hasSelection && !isEditing ? t('link.selectedTextHint') : undefined}
             value={text}
             onChange={(e) => setText(e.target.value)}
-            onKeyDown={(e) => {
-              if (isImeComposing(e)) return;
-              if (e.key === 'Enter') { e.preventDefault(); apply(); }
-              if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onClose(); }
-            }}
+            onKeyDown={onFieldKeyDown}
             disabled={hasSelection && !isEditing}
           />
         </div>
@@ -253,22 +250,33 @@ export function LinkSheet({ editor, isMobile, anchorRef, onClose }: Props) {
             hint={t('link.titleHint')}
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            onKeyDown={(e) => {
-              if (isImeComposing(e)) return;
-              if (e.key === 'Enter') { e.preventDefault(); apply(); }
-              if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onClose(); }
-            }}
+            onKeyDown={onFieldKeyDown}
           />
         </div>
       )}
       </>
       )}
 
+      {!isImage && links && (
+        <div className="mt-3 border-t border-divider">
+          <button type="button" aria-expanded={showPreferences} onClick={() => setShowPreferences(!showPreferences)}
+            className="flex w-full items-center gap-1.5 py-2 text-body font-medium text-accent">
+            {t('settings:overview.linkSettings')}
+            <CaretDown className={showPreferences ? 'rotate-180' : ''} />
+          </button>
+          {showPreferences && (
+            <Suspense fallback={null}>
+              <div className="divide-y divide-divider"><LinkPreferences links={links} compact /></div>
+            </Suspense>
+          )}
+        </div>
+      )}
+
       <ButtonRow className="mt-4">
         <Button
           action="cancel"
           onMouseDown={(e) => e.preventDefault()}
-          onClick={onClose}
+          onClick={dismiss}
         />
         <Button
           action="apply"
@@ -299,13 +307,13 @@ export function LinkSheet({ editor, isMobile, anchorRef, onClose }: Props) {
         {/* Backdrop */}
         <div
           className="fixed inset-0 bg-black/30 dark:bg-black/50 z-50"
-          onClick={onClose}
+          onClick={dismiss}
         />
         {/* Sheet */}
         <div
           ref={sheetRef}
           className={`fixed bottom-0 inset-x-0 z-50 bg-surface-2 border-t border-divider rounded-t-xl px-4 pt-3 ${
-            keyboard ? 'pb-4 overflow-y-auto' : 'pb-[max(1rem,var(--pn-safe-bottom))]'
+            keyboard ? 'pb-4 overflow-y-auto' : 'max-h-[calc(100%-var(--pn-safe-top))] overflow-y-auto pb-[max(1rem,var(--pn-safe-bottom))]'
           }`}
           style={keyboard ? {
             top: keyboard.top + keyboard.height,
@@ -320,7 +328,7 @@ export function LinkSheet({ editor, isMobile, anchorRef, onClose }: Props) {
           <div className="w-8 h-1 bg-pn-muted/35 rounded-full mx-auto mb-4" />
           <div className="mb-3 flex items-center justify-between gap-2">
             <h3 className="text-title font-semibold text-pn">{dialogTitle}</h3>
-            <CloseButton onClick={onClose} className="-me-2" />
+            <CloseButton onClick={dismiss} className="-me-2" />
           </div>
           {form}
         </div>
@@ -333,9 +341,9 @@ export function LinkSheet({ editor, isMobile, anchorRef, onClose }: Props) {
     <Popover
       open
       anchorRef={anchorRef}
-      onClose={onClose}
+      onClose={dismiss}
       title={dialogTitle}
-      className="w-80 p-4"
+      className="w-80 max-h-[calc(100dvh-2rem)] overflow-y-auto p-4"
     >
       {form}
     </Popover>

@@ -1,4 +1,5 @@
 import i18n from './i18n';
+import { taskItemStarts } from './markdownFence';
 import { TASK_CHECK_PATH } from './ui/TaskCheckbox';
 import type { Editor as TipTapEditor } from '@tiptap/react';
 import TaskItem, { type TaskItemOptions } from '@tiptap/extension-task-item';
@@ -6,7 +7,6 @@ import TaskList from '@tiptap/extension-task-list';
 import { Extension, InputRule, getHTMLFromFragment, type NodeViewRendererProps } from '@tiptap/core';
 import { Fragment, type Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { Plugin, PluginKey, NodeSelection, TextSelection, type Transaction } from '@tiptap/pm/state';
-import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import { isSoftKeyboardDevice, suppressSoftKeyboard } from './softKeyboard';
 import { isImeComposing } from './editorIndent';
 import { isStoredAlignment } from './editorAlignment';
@@ -17,6 +17,7 @@ import { toLocalIso } from './intlFormat';
 import { completeRepeatingTaskItem, hasTaskReminderInItem } from './editorTaskReminder';
 import { hasTaskPriorityInItem } from './editorTaskPriority';
 import { stampTaskItemDone } from './editorTaskDone';
+import { taskDrawnPlugin } from './editorTaskDrawn';
 import { taskDoneNow } from './taskDoneSyntax';
 import { COMPLETED_FOLD_META, isCompletedFoldCallout } from './calloutKeywords';
 import { hasRunningCheckboxEffects, triggerCheckboxEffectAt, whenCheckboxEffectsIdle } from './checkboxConfetti';
@@ -999,33 +1000,7 @@ export const TaskItemMobileSafe = TaskItem.extend<TaskItemOptions & {
     const name = this.name;
     return [
       ...(this.parent?.() ?? []),
-      new Plugin({
-        key: new PluginKey('taskCaretDrawn'),
-        props: {
-          // A task item skips layout until the browser decides at its next
-          // frame that it is on screen (content-visibility in index.css). A
-          // key that arrives before that frame, right after Enter made the
-          // task, was typed into the next block the browser had drawn: the
-          // words fell below the list or into the task after, and an empty
-          // task stayed behind. The class keeps every task around the caret
-          // drawn from the moment the caret enters it. It is a decoration,
-          // never a classList change on the item: ProseMirror redraws an item
-          // whose attributes change under it, and the redraw re-ran the
-          // change without end, freezing the tab.
-          decorations: (state) => {
-            const { $head } = state.selection;
-            const decorations: Decoration[] = [];
-            for (let depth = $head.depth; depth > 0; depth--) {
-              const node = $head.node(depth);
-              if (node.type.name !== name) continue;
-              const from = $head.before(depth);
-              decorations.push(Decoration.node(from, from + node.nodeSize, { class: 'pn-task-caret' }));
-            }
-            // Null when the caret is in no task, so the view skips this plugin.
-            return decorations.length ? DecorationSet.create(state.doc, decorations) : null;
-          },
-        },
-      }),
+      taskDrawnPlugin(name),
       new Plugin<number[]>({
         key: DEFERRED_TASK_MOVE_KEY,
         state: {
@@ -1119,50 +1094,32 @@ export const TaskItemMobileSafe = TaskItem.extend<TaskItemOptions & {
         if (event.detail !== 0 || typeof getPos !== 'function' || !kanbanCardOf(listItem)) return;
         openCardMenu(grip, getPos, editor as TipTapEditor);
       });
-      const priorityLabel = i18n.t('shell:taskPriority.set', { defaultValue: 'Set priority' });
-      const priorityBtn = document.createElement('button');
-      priorityBtn.type = 'button';
-      priorityBtn.tabIndex = -1;
-      priorityBtn.className = 'pn-task-priority-btn';
-      priorityBtn.contentEditable = 'false';
-      priorityBtn.setAttribute('aria-label', priorityLabel);
-      priorityBtn.dataset.pnTip = priorityLabel;
-      priorityBtn.append(svgCopy(FLAG_SVG));
-      priorityBtn.addEventListener('mousedown', (event) => event.preventDefault());
-      priorityBtn.addEventListener(
-        'touchstart',
-        () => suppressSoftKeyboard(editor.view.dom as HTMLElement),
-        { passive: true },
+      const taskButton = (className: string, label: string, icon: string, action: 'onOpenPriority' | 'onOpenReminder') => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.tabIndex = -1;
+        button.className = className;
+        button.contentEditable = 'false';
+        button.setAttribute('aria-label', label);
+        button.dataset.pnTip = label;
+        button.append(svgCopy(icon));
+        button.addEventListener('mousedown', (event) => event.preventDefault());
+        button.addEventListener('touchstart', () => suppressSoftKeyboard(editor.view.dom as HTMLElement), { passive: true });
+        button.addEventListener('click', (event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          if (!editor.isEditable || typeof getPos !== 'function') return;
+          const pos = getPos();
+          if (typeof pos === 'number') this.options[action]?.(button, pos);
+        });
+        return button;
+      };
+      const priorityBtn = taskButton(
+        'pn-task-priority-btn', i18n.t('shell:taskPriority.set', { defaultValue: 'Set priority' }), FLAG_SVG, 'onOpenPriority',
       );
-      priorityBtn.addEventListener('click', (event) => {
-        event.preventDefault();
-        event.stopPropagation();
-        if (!editor.isEditable || typeof getPos !== 'function') return;
-        const pos = getPos();
-        if (typeof pos === 'number') this.options.onOpenPriority?.(priorityBtn, pos);
-      });
-      const remindLabel = i18n.t('shell:taskReminder.set', { defaultValue: 'Set date' });
-      const remindBtn = document.createElement('button');
-      remindBtn.type = 'button';
-      remindBtn.tabIndex = -1;
-      remindBtn.className = 'pn-task-remind-btn';
-      remindBtn.contentEditable = 'false';
-      remindBtn.setAttribute('aria-label', remindLabel);
-      remindBtn.dataset.pnTip = remindLabel;
-      remindBtn.append(svgCopy(CALENDAR_SVG));
-      remindBtn.addEventListener('mousedown', (event) => event.preventDefault());
-      remindBtn.addEventListener(
-        'touchstart',
-        () => suppressSoftKeyboard(editor.view.dom as HTMLElement),
-        { passive: true },
+      const remindBtn = taskButton(
+        'pn-task-remind-btn', i18n.t('shell:taskReminder.set', { defaultValue: 'Set date' }), CALENDAR_SVG, 'onOpenReminder',
       );
-      remindBtn.addEventListener('click', (event) => {
-        event.preventDefault();
-        event.stopPropagation();
-        if (!editor.isEditable || typeof getPos !== 'function') return;
-        const pos = getPos();
-        if (typeof pos === 'number') this.options.onOpenReminder?.(remindBtn, pos);
-      });
       const checkboxWrapper = document.createElement('label');
       const checkboxStyler = document.createElement('span');
       const checkbox = document.createElement('input');
@@ -1337,22 +1294,13 @@ export const TaskItemMobileSafe = TaskItem.extend<TaskItemOptions & {
             // Task folded into a collapsed Completed section: play the effect
             // on the Completed fold toggle once its node view has mounted.
             const foldPos = move.foldedAt;
-            const safeFoldDom = (): HTMLElement | null => {
-              if (editor.isDestroyed) return null;
-              try {
-                const el = editor.view.nodeDOM(foldPos);
-                return el instanceof HTMLElement ? el : null;
-              } catch {
-                return null;
-              }
-            };
             const resolveFoldAnchor = () => {
-              const el = safeFoldDom();
+              const el = safeNodeDom(foldPos);
               if (!el) return null;
               return el.querySelector<HTMLElement>('.pn-callout-toggle') ?? el;
             };
             const resolveFoldRow = () => {
-              const el = safeFoldDom();
+              const el = safeNodeDom(foldPos);
               if (!el) return null;
               return el.querySelector<HTMLElement>('.pn-callout') ?? el;
             };
@@ -1419,38 +1367,28 @@ export const TaskItemMobileSafe = TaskItem.extend<TaskItemOptions & {
   },
 });
 
-/**
- * Fix empty task items that don't survive markdown round-trip.
- *
- * tiptap-markdown serializes empty task items as `- [ ] ` (no text after
- * the checkbox marker). On re-parse, markdown-it-task-lists fails to
- * recognize them because tight-list mode omits the paragraph_open token
- * that isTodoItem() requires. The item renders as a plain <li> with
- * literal `[ ]` text instead of a checkbox.
- *
- * Adding a zero-width space gives the parser the text content it needs.
- * cleanEmptyTaskItems() strips it on save so stored markdown stays clean.
- *
- * Fix: GitHub #88
- */
+// An empty task needs a text token to survive tight-list parsing. The
+// placeholder belongs only to checklist items, never to a code example.
 const ZWS = '​';
 
-// The indent takes no line break: `^\s*` reached the marker across blank lines
-// from every line start before it, which was quadratic on a long run of them
-// (bug report 23.3). The marker's own line start reaches it the same way, and
-// the lines skipped are kept as they were.
-const TASK_INDENT = '[^\\S\\n\\r\\u2028\\u2029]*';
+// Keep the match on one line, even after a run of blank lines.
+const EMPTY_TASK = '^[^\\S\\n\\r\\u2028\\u2029]*[-*+][^\\S\\n\\r\\u2028\\u2029]+\\[[ xX]\\]';
+
+function replaceEmptyTasks(md: string, pattern: RegExp, suffix: string): string {
+  if (!pattern.test(md)) return md;
+  const starts = taskItemStarts(md);
+  return md.replace(pattern, (match, marker: string, offset: number) =>
+    starts.has(offset) ? marker + suffix : match,
+  );
+}
 
 export function fixEmptyTaskItems(md: string): string {
-  return md.replace(new RegExp(`^(${TASK_INDENT}[-*+]\\s+\\[[ xX]\\])[^\\S\\n]*$`, 'gm'), `$1 ${ZWS}`);
+  return replaceEmptyTasks(md, new RegExp('(' + EMPTY_TASK + ')[^\\S\\n]*$', 'gm'), ' ' + ZWS);
 }
 
 /** Strip zero-width spaces added by fixEmptyTaskItems before persisting. */
 export function cleanEmptyTaskItems(md: string): string {
-  return md.replace(
-    new RegExp(`^(${TASK_INDENT}[-*+]\\s+\\[[ xX]\\] )${ZWS}`, 'gm'),
-    '$1',
-  );
+  return replaceEmptyTasks(md, new RegExp('(' + EMPTY_TASK + ' )' + ZWS, 'gm'), '');
 }
 
 /**

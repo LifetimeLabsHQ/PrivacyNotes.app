@@ -1,3 +1,5 @@
+import { escapeHtml } from './escapeHtml';
+import { inlineText } from './editorClipboard';
 import i18n from './i18n';
 import type { Editor as TipTapEditor } from '@tiptap/react';
 import { CodeBlockLowlight } from '@tiptap/extension-code-block-lowlight';
@@ -13,6 +15,7 @@ import { isImeComposing } from './imeComposing';
 import { isSoftKeyboardDevice, shouldFocusEditorOnAction } from './softKeyboard';
 import { cleanFenceTitle, formatFenceInfo, parseFenceInfo, parseFenceSize } from './codeFenceInfo';
 import { ABC_FENCE, parseAbcTab } from './abc/abcFence';
+import { addMermaidPreview } from './mermaidPreview';
 
 /**
  * When the user copies text whose selection sits entirely inside a single
@@ -42,7 +45,9 @@ export const CodeBlockPlainCopy = Extension.create({
               }
               const text = view.state.doc.textBetween(from, to, '\n');
               event.clipboardData?.setData('text/plain', text);
-              event.clipboardData?.setData('text/html', text);
+              // A block wrapper adds a paragraph when pasted into prose.
+              const html = escapeHtml(text).replace(/\n/g, '<br>');
+              event.clipboardData?.setData('text/html', '<span style="white-space: pre-wrap">' + html + '</span>');
               event.preventDefault();
               return true;
             },
@@ -53,35 +58,6 @@ export const CodeBlockPlainCopy = Extension.create({
   },
 });
 
-/**
- * Code block with a Copy button and a wrap toggle in its top corner.
- *
- * The pre is the visible box and keeps every typography rule (margins,
- * colours, radius, the spacing after a heading). A span inside it is the
- * element that scrolls sideways, and the tools hang off the pre, not the
- * span: a control inside the scroller travels with the text, and a long
- * line scrolled it out of the block (GitHub #340).
- *
- * The scroller reserves a band above the first line, so nothing covers
- * code: the language label sits in it on the left, always visible, and the
- * tools on the right, on hover where there is one and always on touch. A
- * block with a title (codeFenceInfo.ts) shows the title on the left and
- * moves the label to the right end, after the tools. Copy
- * writes the node's raw text; the wrap toggle flips one device-wide setting
- * (codeWrap.ts), so every block follows; the label opens the language menu
- * (codeLanguages.ts).
- *
- *
- * Base is CodeBlockLowlight (same node name `codeBlock`, so markdown
- * round-trip and toggleCodeBlockSmart are unchanged): its ProseMirror
- * plugin decorates the content with hljs token spans, which our custom
- * node view's contentDOM receives like any other decoration. Token
- * colors live in index.css (one bright-on-dark palette - the code panel
- * is dark in both themes). `common` registers the ~37 stock hljs
- * grammars at once and the popular ones it leaves out after boot
- * (codeGrammars.ts); the fence's language string picks one, anything
- * unknown falls back to plain text.
- */
 export const lowlight = createCodeLowlight();
 
 /**
@@ -92,7 +68,7 @@ export const lowlight = createCodeLowlight();
  * and colour it.
  */
 export const COPY_BOX_LANGUAGE = 'copy';
-lowlight.registerAlias({ plaintext: [COPY_BOX_LANGUAGE] });
+lowlight.registerAlias({ plaintext: [COPY_BOX_LANGUAGE, 'mermaid'] });
 
 /** Phosphor's ArrowElbowDownLeft, bold: the return glyph editors use for
  *  wrap. A node view is plain DOM, so the icon is markup, not a component. */
@@ -219,7 +195,7 @@ export const CodeBlockWithCopy = CodeBlockLowlight.extend({
     // lines leaves the fold alone, so a click to copy line 3 does not unroll
     // 500. Layout is read only for a block that is folded.
     const revealIfHidden = (block: Node | null | undefined, bottom: () => number) => {
-      if (block instanceof HTMLElement && block.classList.contains('pn-codeblock-closed')) {
+      if (block instanceof HTMLElement && block.matches('.pn-codeblock-closed, .pn-mermaid-preview')) {
         unfolders.get(block)?.();
         return;
       }
@@ -499,10 +475,14 @@ export const CodeBlockWithCopy = CodeBlockLowlight.extend({
       lang.appendChild(langTip);
       head.append(tools);
       pre.append(head, lang);
+      let mermaid: ReturnType<typeof addMermaidPreview> | undefined;
       let langShown: string | null | undefined;
       const paintLang = () => {
         const language = current.attrs['language'] as string | null;
         if (language === langShown) return;
+        mermaid?.destroy();
+        mermaid = language?.toLowerCase() === 'mermaid'
+          ? addMermaidPreview(pre, head, CODE_TOOL_BTN, () => current.textContent) : undefined;
         pre.classList.toggle('pn-copybox', language === COPY_BOX_LANGUAGE);
         langShown = language;
         const name = codeLanguageLabel(language) ?? i18n.t('settings:appearance.copyFormatPlain');
@@ -603,6 +583,7 @@ export const CodeBlockWithCopy = CodeBlockLowlight.extend({
         langTipText.className =
           `${TIP_PILL} ${title !== null ? positionClasses.start : positionClasses.end} whitespace-nowrap`;
         pre.classList.toggle('pn-codeblock-closed', closed);
+        if (closed) mermaid?.reset();
         titleBar.hidden = title === null;
         labelChevron(closed);
         titleInput.readOnly = !editor.isEditable;
@@ -615,6 +596,7 @@ export const CodeBlockWithCopy = CodeBlockLowlight.extend({
         e.stopPropagation();
         const closed = pre.classList.contains('pn-codeblock-closed');
         if (!editor.isEditable) {
+          mermaid?.reset();
           openedHere = closed;
           pre.classList.toggle('pn-codeblock-closed', !closed);
           labelChevron(!closed);
@@ -676,6 +658,7 @@ export const CodeBlockWithCopy = CodeBlockLowlight.extend({
       paintFold();
       paintTitle();
       unfolders.set(pre, () => {
+        mermaid?.reset();
         if (pre.classList.contains('pn-codeblock-closed')) {
           openedHere = true;
           paintTitle();
@@ -702,6 +685,7 @@ export const CodeBlockWithCopy = CodeBlockLowlight.extend({
         contentDOM: code,
         update: (next: ProseMirrorNode) => {
           if (next.type !== current.type) return false;
+          if (mermaid && !current.content.eq(next.content)) mermaid.reset();
           current = next;
           paintFold();
           paintLang();
@@ -712,14 +696,17 @@ export const CodeBlockWithCopy = CodeBlockLowlight.extend({
         // content: their clicks, label changes and class flips are not edits
         // for ProseMirror to read back, and neither is the fold class on the
         // pre.
-        stopEvent: (e: Event) => [head, lang, titleBar, fold].some((el) => el.contains(e.target as Node)),
+        stopEvent: (e: Event) => [head, lang, titleBar, fold, mermaid?.panel].some((el) => el?.contains(e.target as Node)),
         ignoreMutation: (m: { type: string; target: Node }) =>
-          [head, lang, titleBar, fold].some((el) => el.contains(m.target)) ||
+          [head, lang, titleBar, fold, mermaid?.panel].some((el) => el?.contains(m.target)) ||
           (m.type === 'attributes' && m.target === pre) ||
-          // Moving the label between the pre and the head is a childList
-          // change on the pre itself.
-          (m.type === 'childList' && m.target === pre && [...((m as MutationRecord).addedNodes ?? []), ...((m as MutationRecord).removedNodes ?? [])].every((n) => n === lang)),
-        destroy: unsubscribe,
+          (m.type === 'childList' && m.target === pre &&
+            [...((m as MutationRecord).addedNodes ?? []), ...((m as MutationRecord).removedNodes ?? [])]
+              .every((n) => n === lang || (n instanceof Element && n.classList.contains('pn-mermaid-panel')))),
+        destroy() {
+          mermaid?.destroy();
+          unsubscribe();
+        },
       };
     };
   },
@@ -863,10 +850,12 @@ export function toggleCodeBlockSmart(editor: TipTapEditor, language: string | nu
  * null for a block with no text form. List items carry their marker (`1. `,
  * `- `, `- [x] `) and their nested blocks are indented under it.
  */
-function codeLinesOf(node: ProseMirrorNode, pad: string): string[] | null {
+function codeLinesOf(node: ProseMirrorNode, pad: string, continued = pad): string[] | null {
   const name = node.type.name;
-  if (name === 'codeBlock') return node.textContent.split('\n').map((l) => pad + l);
-  if (node.isTextblock) return [pad + node.textContent];
+  if (node.isTextblock) {
+    const text = name === 'codeBlock' ? node.textContent : inlineText(node);
+    return text.split('\n').map((line, i) => (i ? continued : pad) + line);
+  }
   if (name === 'blockquote') return childLines(node, pad + '> ');
   if (name === 'bulletList' || name === 'orderedList' || name === 'taskList') {
     const out: string[] = [];
@@ -882,8 +871,8 @@ function codeLinesOf(node: ProseMirrorNode, pad: string): string[] | null {
       let first = true;
       item.forEach((child) => {
         if (!ok) return;
-        const childPad = first ? pad + marker : pad + ' '.repeat(marker.length);
-        const got = first && child.isTextblock ? [childPad + child.textContent] : codeLinesOf(child, childPad);
+        const continuation = pad + ' '.repeat(marker.length);
+        const got = codeLinesOf(child, first ? pad + marker : continuation, continuation);
         if (!got) ok = false;
         else out.push(...got);
         first = false;

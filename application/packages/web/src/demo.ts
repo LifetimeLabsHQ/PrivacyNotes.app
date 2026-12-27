@@ -16,7 +16,7 @@
  * isDemoMode() at construction time without a circular import.
  */
 
-import { APP_ORIGIN, BETA_ORIGIN, isBetaHost } from './hosts';
+import { APP_ORIGIN, isBetaHost } from './hosts.ts';
 
 const DEMO_HOSTNAME = 'try.privacynotes.app';
 
@@ -28,11 +28,9 @@ const DEMO_HOSTNAME = 'try.privacynotes.app';
 export const DEMO_DB_NAME = 'privacynotes-demo';
 
 /** Where every "sign up / unlock" CTA in demo sends the user. */
-// Demo conversions land on the app host, which boots signed-out
-// visitors straight onto its unified auth card. The beta's demo
-// (beta.privacynotes.app/demo) sends them to the beta itself, so a
-// beta visitor stays on the beta (GitHub #848).
-export const DEMO_APP_URL = isBetaHost() ? BETA_ORIGIN : APP_ORIGIN;
+// Always the stable app host, even from the beta demo: visitors should
+// create real accounts on use.privacynotes.app, never on beta.
+export const DEMO_APP_URL = APP_ORIGIN;
 
 /**
  * Fixed BIP-39 mnemonic for the demo session. The keys derived from it
@@ -146,20 +144,6 @@ export function proUnlocked(isPro: boolean | null | undefined): boolean {
 }
 
 /**
- * Pre-render cleanup for a FRESH demo tab session: drop every
- * demo-bucketed credential (the `.demo`-suffixed keys credentialKey
- * mints - phrase, PIN cache, wrap blobs, lockout, unlocked marker).
- * Without this, a demo visitor who set a PIN and app lock leaves the
- * NEXT visitor on this browser a locked demo with an unknown PIN.
- * Called from main.tsx BEFORE React mounts, because App.tsx computes
- * its locked state synchronously at first render - an async wipe would
- * strand a fresh session behind a lock whose blob was just deleted.
- * Peeks at the session marker without consuming it; the DB wipe in
- * demoAuth.ts still sees the session as fresh afterwards. The demo
- * SETTINGS bucket survives on purpose (existing behavior - an in-tab
- * refresh keeps preferences); appLockEnabled without a blob is inert.
- */
-/**
  * True for a key the demo owns. Credential keys are bucketed with a
  * `.demo` suffix by credentialKey, which is what keeps a `?demo=1`
  * session on a real install off the real account's phrase envelope,
@@ -171,6 +155,8 @@ export function isDemoOwnedKey(key: string): boolean {
   return key.endsWith('.demo');
 }
 
+// Clear the previous visitor's PIN before React reads the lock state.
+// Only mark the tab ready after demoAuth finishes setup.
 export function clearFreshDemoCredentials(): void {
   if (!isDemoMode()) return;
   try {
@@ -190,20 +176,16 @@ export function clearFreshDemoCredentials(): void {
   }
 }
 
-/**
- * Returns true the first time it's called in a tab session, false on
- * every subsequent call - including after an in-tab refresh, because the
- * marker lives in sessionStorage. Used to decide whether to wipe and
- * reseed the demo DB: fresh tab session = clean slate, refresh = keep the
- * user's edits. Closing the tab clears sessionStorage, so the next visit
- * starts fresh.
- */
 export function demoSessionIsFresh(): boolean {
   try {
-    if (sessionStorage.getItem(DEMO_SESSION_KEY)) return false;
-    sessionStorage.setItem(DEMO_SESSION_KEY, '1');
-    return true;
+    return !sessionStorage.getItem(DEMO_SESSION_KEY);
   } catch {
     return true;
   }
+}
+
+/** Interrupted setup must retry the entire reset on the next boot. */
+export function markDemoSessionReady(): void {
+  sessionStorage.setItem(DEMO_SESSION_KEY, '1');
+  if (sessionStorage.getItem(DEMO_SESSION_KEY) !== '1') throw new Error('Demo session was not saved');
 }

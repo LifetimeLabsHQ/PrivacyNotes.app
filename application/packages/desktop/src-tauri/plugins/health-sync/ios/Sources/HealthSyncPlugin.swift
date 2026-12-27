@@ -344,11 +344,14 @@ class HealthSyncPlugin: Plugin {
 
     if metrics.contains("bodyFat") {
       try await runMetric {
-        let vals = try await queryDailyLatestBodyFatPercent(
+        let vals = try await queryDailyLatestQuantity(
+          identifier: .bodyFatPercentage,
+          unit: .percent(),
+          range: 2.0...75.0,
           startDate: startDate,
           endDate: endDate,
           timeZone: timeZone
-        )
+        ) { ($0 * 100.0 * 10.0).rounded() / 10.0 }
         for (day, pct) in vals {
           setField(day, "bodyFat", pct)
         }
@@ -357,7 +360,8 @@ class HealthSyncPlugin: Plugin {
 
     if metrics.contains("mindfulness") {
       try await runMetric {
-        let mins = try await queryDailyMindfulnessMinutes(
+        let mins = try await queryDailyIntervalMinutes(
+          HKCategoryType(.mindfulSession), as: HKCategorySample.self,
           fromDay: fromDay,
           toDay: toDay,
           startDate: startDate,
@@ -415,11 +419,14 @@ class HealthSyncPlugin: Plugin {
 
     if metrics.contains("weight") {
       try await runMetric {
-        let vals = try await queryDailyLatestWeightKg(
+        let vals = try await queryDailyLatestQuantity(
+          identifier: .bodyMass,
+          unit: .gramUnit(with: .kilo),
+          range: 20.0...300.0,
           startDate: startDate,
           endDate: endDate,
           timeZone: timeZone
-        )
+        ) { ($0 * 1000.0).rounded() / 1000.0 }
         for (day, kg) in vals {
           setField(day, "weight", kg)
         }
@@ -480,7 +487,8 @@ class HealthSyncPlugin: Plugin {
         var workoutMins: [String: Double] = [:]
         var workoutDenied = false
         do {
-          workoutMins = try await queryDailyWorkoutMinutes(
+          workoutMins = try await queryDailyIntervalMinutes(
+            HKObjectType.workoutType(), as: HKWorkout.self,
             fromDay: fromDay,
             toDay: toDay,
             startDate: startDate,
@@ -561,190 +569,19 @@ class HealthSyncPlugin: Plugin {
     }
   }
 
-  private func queryDailyLatestWeightKg(
+  private func querySamples<Sample: HKSample>(
+    _ sampleType: HKSampleType,
     startDate: Date,
     endDate: Date,
-    timeZone: TimeZone
-  ) async throws -> [String: Double] {
-    let sampleType = HKQuantityType(.bodyMass)
-    let predicate = HKQuery.predicateForSamples(withStart: startDate, end: endDate, options: .strictStartDate)
-    let sort = NSSortDescriptor(key: HKSampleSortIdentifierEndDate, ascending: true)
+    options: HKQueryOptions = .strictStartDate,
+    sortKey: String
+  ) async throws -> [Sample] {
+    let predicate = HKQuery.predicateForSamples(withStart: startDate, end: endDate, options: options)
+    let sort = NSSortDescriptor(key: sortKey, ascending: true)
 
     return try await withCheckedThrowingContinuation { continuation in
       let query = HKSampleQuery(
         sampleType: sampleType,
-        predicate: predicate,
-        limit: HKObjectQueryNoLimit,
-        sortDescriptors: [sort]
-      ) { _, samples, error in
-        if let error {
-          if Self.isNoDataError(error) {
-            continuation.resume(returning: [:])
-          } else {
-            continuation.resume(throwing: HealthFailure(code: Self.mapErrorCode(error)))
-          }
-          return
-        }
-        var out: [String: Double] = [:]
-        let kgUnit = HKUnit.gramUnit(with: .kilo)
-        for s in (samples as? [HKQuantitySample]) ?? [] {
-          let val = s.quantity.doubleValue(for: kgUnit)
-          guard val.isFinite else { continue }
-          let rounded = (val * 1000.0).rounded() / 1000.0
-          // Skip out-of-range readings (e.g. luggage/pet on a smart scale) so
-          // an earlier valid weight on the same day is preserved.
-          guard rounded >= 20.0 && rounded <= 300.0 else { continue }
-          let day = HealthMetricsAggregator.isoDay(for: s.endDate, in: timeZone)
-          out[day] = rounded
-        }
-        continuation.resume(returning: out)
-      }
-      self.store.execute(query)
-    }
-  }
-
-  private func queryDailyLatestBodyFatPercent(
-    startDate: Date,
-    endDate: Date,
-    timeZone: TimeZone
-  ) async throws -> [String: Double] {
-    let sampleType = HKQuantityType(.bodyFatPercentage)
-    let predicate = HKQuery.predicateForSamples(withStart: startDate, end: endDate, options: .strictStartDate)
-    let sort = NSSortDescriptor(key: HKSampleSortIdentifierEndDate, ascending: true)
-
-    return try await withCheckedThrowingContinuation { continuation in
-      let query = HKSampleQuery(
-        sampleType: sampleType,
-        predicate: predicate,
-        limit: HKObjectQueryNoLimit,
-        sortDescriptors: [sort]
-      ) { _, samples, error in
-        if let error {
-          if Self.isNoDataError(error) {
-            continuation.resume(returning: [:])
-          } else {
-            continuation.resume(throwing: HealthFailure(code: Self.mapErrorCode(error)))
-          }
-          return
-        }
-        var out: [String: Double] = [:]
-        let pctUnit = HKUnit.percent()
-        for s in (samples as? [HKQuantitySample]) ?? [] {
-          let frac = s.quantity.doubleValue(for: pctUnit)
-          guard frac.isFinite else { continue }
-          let rounded = (frac * 100.0 * 10.0).rounded() / 10.0
-          guard rounded >= 2.0 && rounded <= 75.0 else { continue }
-          let day = HealthMetricsAggregator.isoDay(for: s.endDate, in: timeZone)
-          out[day] = rounded
-        }
-        continuation.resume(returning: out)
-      }
-      self.store.execute(query)
-    }
-  }
-
-  private func queryDailyMindfulnessMinutes(
-    fromDay: String,
-    toDay: String,
-    startDate: Date,
-    endDate: Date,
-    timeZone: TimeZone
-  ) async throws -> [String: Double] {
-    let sampleType = HKCategoryType(.mindfulSession)
-    let predicate = HKQuery.predicateForSamples(withStart: startDate, end: endDate, options: .strictStartDate)
-    let sort = NSSortDescriptor(key: HKSampleSortIdentifierStartDate, ascending: true)
-
-    return try await withCheckedThrowingContinuation { continuation in
-      let query = HKSampleQuery(
-        sampleType: sampleType,
-        predicate: predicate,
-        limit: HKObjectQueryNoLimit,
-        sortDescriptors: [sort]
-      ) { _, samples, error in
-        if let error {
-          if Self.isNoDataError(error) {
-            continuation.resume(returning: [:])
-          } else {
-            continuation.resume(throwing: HealthFailure(code: Self.mapErrorCode(error)))
-          }
-          return
-        }
-        var intervals: [WorkoutInterval] = []
-        for s in (samples as? [HKCategorySample]) ?? [] {
-          guard s.endDate > s.startDate else { continue }
-          intervals.append(WorkoutInterval(start: s.startDate, end: s.endDate))
-        }
-        let merged = HealthMetricsAggregator.aggregateWorkoutMinutes(
-          intervals: intervals,
-          fromDay: fromDay,
-          toDay: toDay,
-          timeZone: timeZone
-        )
-        continuation.resume(returning: merged)
-      }
-      self.store.execute(query)
-    }
-  }
-
-  private func queryDailyLatestBloodPressure(
-    startDate: Date,
-    endDate: Date,
-    timeZone: TimeZone
-  ) async throws -> [String: (systolic: Int, diastolic: Int)] {
-    let corrType = HKCorrelationType(.bloodPressure)
-    let sysType = HKQuantityType(.bloodPressureSystolic)
-    let diaType = HKQuantityType(.bloodPressureDiastolic)
-    let predicate = HKQuery.predicateForSamples(withStart: startDate, end: endDate, options: .strictStartDate)
-    let sort = NSSortDescriptor(key: HKSampleSortIdentifierEndDate, ascending: true)
-
-    return try await withCheckedThrowingContinuation { continuation in
-      let query = HKSampleQuery(
-        sampleType: corrType,
-        predicate: predicate,
-        limit: HKObjectQueryNoLimit,
-        sortDescriptors: [sort]
-      ) { _, samples, error in
-        if let error {
-          if Self.isNoDataError(error) {
-            continuation.resume(returning: [:])
-          } else {
-            continuation.resume(throwing: HealthFailure(code: Self.mapErrorCode(error)))
-          }
-          return
-        }
-        var out: [String: (systolic: Int, diastolic: Int)] = [:]
-        let mmHg = HKUnit.millimeterOfMercury()
-        for corr in (samples as? [HKCorrelation]) ?? [] {
-          guard let sysSample = corr.objects(for: sysType).first as? HKQuantitySample,
-            let diaSample = corr.objects(for: diaType).first as? HKQuantitySample
-          else { continue }
-          let sys = sysSample.quantity.doubleValue(for: mmHg)
-          let dia = diaSample.quantity.doubleValue(for: mmHg)
-          guard sys.isFinite, dia.isFinite else { continue }
-          let sysInt = Int(sys.rounded())
-          let diaInt = Int(dia.rounded())
-          guard sysInt >= 60 && sysInt <= 260 && diaInt >= 30 && diaInt <= 160 else { continue }
-          let day = HealthMetricsAggregator.isoDay(for: corr.endDate, in: timeZone)
-          out[day] = (sysInt, diaInt)
-        }
-        continuation.resume(returning: out)
-      }
-      self.store.execute(query)
-    }
-  }
-
-  private func queryAsleepSpans(startDate: Date, endDate: Date) async throws -> [SleepSpan] {
-    let sleepType = HKCategoryType(.sleepAnalysis)
-    // Extend +/-18 hours around the requested window so overnight sleep sessions
-    // crossing midnight on either edge stay intact before wake-day filtering.
-    let bufferedStart = startDate.addingTimeInterval(-18 * 3600)
-    let bufferedEnd = endDate.addingTimeInterval(18 * 3600)
-    let predicate = HKQuery.predicateForSamples(withStart: bufferedStart, end: bufferedEnd, options: [])
-    let sort = NSSortDescriptor(key: HKSampleSortIdentifierStartDate, ascending: true)
-
-    return try await withCheckedThrowingContinuation { continuation in
-      let query = HKSampleQuery(
-        sampleType: sleepType,
         predicate: predicate,
         limit: HKObjectQueryNoLimit,
         sortDescriptors: [sort]
@@ -757,62 +594,106 @@ class HealthSyncPlugin: Plugin {
           }
           return
         }
-        var spans: [SleepSpan] = []
-        for s in (samples as? [HKCategorySample]) ?? [] {
-          guard let val = HKCategoryValueSleepAnalysis(rawValue: s.value),
-            HKCategoryValueSleepAnalysis.allAsleepValues.contains(val)
-          else { continue }
-          let tzId = s.metadata?[HKMetadataKeyTimeZone] as? String
-          let sampleTz = tzId.flatMap { TimeZone(identifier: $0) }
-          spans.append(SleepSpan(start: s.startDate, end: s.endDate, timeZone: sampleTz))
-        }
-        continuation.resume(returning: spans)
+        continuation.resume(returning: (samples as? [Sample]) ?? [])
       }
       self.store.execute(query)
     }
   }
 
-  private func queryDailyWorkoutMinutes(
+  private func queryDailyLatestQuantity(
+    identifier: HKQuantityTypeIdentifier,
+    unit: HKUnit,
+    range: ClosedRange<Double>,
+    startDate: Date,
+    endDate: Date,
+    timeZone: TimeZone,
+    round: (Double) -> Double
+  ) async throws -> [String: Double] {
+    let samples: [HKQuantitySample] = try await querySamples(
+      HKQuantityType(identifier), startDate: startDate, endDate: endDate, sortKey: HKSampleSortIdentifierEndDate
+    )
+    var out: [String: Double] = [:]
+    for s in samples {
+      let value = s.quantity.doubleValue(for: unit)
+      guard value.isFinite else { continue }
+      let rounded = round(value)
+      // A later outlier (e.g. luggage on a smart scale) must not replace an earlier valid reading.
+      guard range.contains(rounded) else { continue }
+      let day = HealthMetricsAggregator.isoDay(for: s.endDate, in: timeZone)
+      out[day] = rounded
+    }
+    return out
+  }
+
+  private func queryDailyIntervalMinutes<Sample: HKSample>(
+    _ sampleType: HKSampleType, as: Sample.Type,
     fromDay: String,
     toDay: String,
     startDate: Date,
     endDate: Date,
     timeZone: TimeZone
   ) async throws -> [String: Double] {
-    let workoutType = HKObjectType.workoutType()
-    let predicate = HKQuery.predicateForSamples(withStart: startDate, end: endDate, options: .strictStartDate)
-    let sort = NSSortDescriptor(key: HKSampleSortIdentifierStartDate, ascending: true)
-
-    return try await withCheckedThrowingContinuation { continuation in
-      let query = HKSampleQuery(
-        sampleType: workoutType,
-        predicate: predicate,
-        limit: HKObjectQueryNoLimit,
-        sortDescriptors: [sort]
-      ) { _, samples, error in
-        if let error {
-          if Self.isNoDataError(error) {
-            continuation.resume(returning: [:])
-          } else {
-            continuation.resume(throwing: HealthFailure(code: Self.mapErrorCode(error)))
-          }
-          return
-        }
-        var intervals: [WorkoutInterval] = []
-        for w in (samples as? [HKWorkout]) ?? [] {
-          guard w.endDate > w.startDate else { continue }
-          intervals.append(WorkoutInterval(start: w.startDate, end: w.endDate))
-        }
-        let merged = HealthMetricsAggregator.aggregateWorkoutMinutes(
-          intervals: intervals,
-          fromDay: fromDay,
-          toDay: toDay,
-          timeZone: timeZone
-        )
-        continuation.resume(returning: merged)
-      }
-      self.store.execute(query)
+    let samples: [Sample] = try await querySamples(
+      sampleType, startDate: startDate, endDate: endDate, sortKey: HKSampleSortIdentifierStartDate
+    )
+    var intervals: [WorkoutInterval] = []
+    for s in samples {
+      guard s.endDate > s.startDate else { continue }
+      intervals.append(WorkoutInterval(start: s.startDate, end: s.endDate))
     }
+    return HealthMetricsAggregator.aggregateWorkoutMinutes(
+      intervals: intervals,
+      fromDay: fromDay,
+      toDay: toDay,
+      timeZone: timeZone
+    )
+  }
+
+  private func queryDailyLatestBloodPressure(
+    startDate: Date,
+    endDate: Date,
+    timeZone: TimeZone
+  ) async throws -> [String: (systolic: Int, diastolic: Int)] {
+    let corrType = HKCorrelationType(.bloodPressure)
+    let sysType = HKQuantityType(.bloodPressureSystolic)
+    let diaType = HKQuantityType(.bloodPressureDiastolic)
+    let samples: [HKCorrelation] = try await querySamples(
+      corrType, startDate: startDate, endDate: endDate, sortKey: HKSampleSortIdentifierEndDate
+    )
+    var out: [String: (systolic: Int, diastolic: Int)] = [:]
+    let mmHg = HKUnit.millimeterOfMercury()
+    for corr in samples {
+      guard let sysSample = corr.objects(for: sysType).first as? HKQuantitySample,
+        let diaSample = corr.objects(for: diaType).first as? HKQuantitySample
+      else { continue }
+      let sys = sysSample.quantity.doubleValue(for: mmHg)
+      let dia = diaSample.quantity.doubleValue(for: mmHg)
+      guard let reading = HealthMetricsAggregator.bloodPressure(sys, dia) else { continue }
+      let day = HealthMetricsAggregator.isoDay(for: corr.endDate, in: timeZone)
+      out[day] = reading
+    }
+    return out
+  }
+
+  private func queryAsleepSpans(startDate: Date, endDate: Date) async throws -> [SleepSpan] {
+    let sleepType = HKCategoryType(.sleepAnalysis)
+    // Extend +/-18 hours around the requested window so overnight sleep sessions
+    // crossing midnight on either edge stay intact before wake-day filtering.
+    let bufferedStart = startDate.addingTimeInterval(-18 * 3600)
+    let bufferedEnd = endDate.addingTimeInterval(18 * 3600)
+    let samples: [HKCategorySample] = try await querySamples(
+      sleepType, startDate: bufferedStart, endDate: bufferedEnd, options: [], sortKey: HKSampleSortIdentifierStartDate
+    )
+    var spans: [SleepSpan] = []
+    for s in samples {
+      guard let val = HKCategoryValueSleepAnalysis(rawValue: s.value),
+        HKCategoryValueSleepAnalysis.allAsleepValues.contains(val)
+      else { continue }
+      let tzId = s.metadata?[HKMetadataKeyTimeZone] as? String
+      let sampleTz = tzId.flatMap { TimeZone(identifier: $0) }
+      spans.append(SleepSpan(start: s.startDate, end: s.endDate, timeZone: sampleTz))
+    }
+    return spans
   }
 
   private static func isNoDataError(_ error: Error) -> Bool {

@@ -503,10 +503,15 @@ export function classifyFocusedField(doc: Document, el: Element | null): InlineF
     };
   }
 
-  // 3. Username / email fields.
+  // 3. Username / email fields (including explicit WebAuthn conditional inputs).
   const plan = analyze(page, el);
-  if (plan.code?.some((f) => f.el === el)) {
-    return { kind: 'totp', fields: plan.code.map((f) => f.el) };
+  if (field.webauthn) {
+    return {
+      kind: 'username',
+      step: plan.step === 'login' ? 'login' : 'username',
+      formEl: owner.group.form,
+      candidateEmailOnly: false,
+    };
   }
   if (plan.username?.el === el) {
     // On a passwordless group, a bare email field without strong login context
@@ -521,7 +526,6 @@ export function classifyFocusedField(doc: Document, el: Element | null): InlineF
     const intent = intentOf(ctx, pageFallback);
     const strongLogin =
       field.auto.includes('username') ||
-      field.webauthn ||
       role === 'user1' ||
       (intent.login && !intent.signup);
     return {

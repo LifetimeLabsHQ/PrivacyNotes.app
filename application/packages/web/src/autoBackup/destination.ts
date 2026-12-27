@@ -20,6 +20,7 @@ export interface DestinationStatus {
   reachable: boolean;
   /** `folder` only: the browser wants a click before the next write. */
   needsPermission?: boolean;
+  handle?: FileSystemDirectoryHandle;
 }
 
 export interface Placed {
@@ -28,11 +29,13 @@ export interface Placed {
   bytes: number;
   /** The destination read the file back and it matched. */
   checked: boolean;
+  /** A browser reservation can be withdrawn until the runner lists it. */
+  discard?: () => Promise<void>;
 }
 
 /** A run that could not place its file, with a cause the UI can word. */
 export class DestinationError extends Error {
-  constructor(override readonly cause: FailureCause) {
+  constructor(override readonly cause: FailureCause, readonly occupied = false) {
     super(cause);
     this.name = 'DestinationError';
   }
@@ -61,6 +64,7 @@ async function native<T>(cmd: string, args?: Record<string, unknown> | Uint8Arra
   try {
     return await invoke<T>(cmd, args, headers ? { headers } : undefined);
   } catch (err) {
+    if (err === 'occupied') throw new DestinationError('denied', true);
     throw new DestinationError(NATIVE_CAUSES[String(err)] ?? 'unknown');
   }
 }
@@ -118,7 +122,7 @@ async function folderStatus(): Promise<DestinationStatus | null> {
   const handle = await storedHandle();
   if (!handle) return null;
   const permission = (await handle.queryPermission?.({ mode: 'readwrite' }).catch(() => 'denied' as const)) ?? 'granted';
-  return { label: handle.name, reachable: permission !== 'denied', needsPermission: permission !== 'granted' };
+  return { handle, label: handle.name, reachable: permission !== 'denied', needsPermission: permission !== 'granted' };
 }
 
 /** The browser's own name for a failed write. */
@@ -130,35 +134,71 @@ function folderCause(err: unknown): FailureCause {
   return 'unknown';
 }
 
-async function placeInFolder(name: string, bytes: Uint8Array, hash: string, signal?: AbortSignal): Promise<Placed> {
+async function placeInFolder(name: string, bytes: Uint8Array, hash: string, signal?: AbortSignal, folder?: FileSystemDirectoryHandle): Promise<Placed> {
   signal?.throwIfAborted();
-  const handle = await storedHandle();
+  const handle = folder ?? await storedHandle();
   if (!handle) throw new DestinationError('gone');
   try {
     signal?.throwIfAborted();
-    const file = await handle.getFileHandle(name, { create: true });
-    signal?.throwIfAborted();
-    // The browser stages the bytes and swaps them in on close, so a tab
-    // that goes away mid-write leaves no half file under this name.
-    const out = await file.createWritable();
+    // create: true also opens existing files. Only a definite absence permits a write.
     try {
+      await handle.getFileHandle(name);
+      throw new DestinationError('denied', true);
+    } catch (err) {
+      if ((err as Error)?.name === 'TypeMismatchError') throw new DestinationError('denied', true);
+      if ((err as Error)?.name !== 'NotFoundError') throw err;
+    }
+    signal?.throwIfAborted();
+    const file = await handle.getFileHandle(name, { create: true });
+    // Creating a handle reserves the visible name, even if opening the
+    // browser's temporary writer fails. Cleanup must cover both awaits.
+    let out: FileSystemWritableFileStream | undefined;
+    let reservation: File | undefined;
+    let closed = false;
+    const discard = async () => {
+      try {
+        const current = await handle.getFileHandle(name);
+        if (!(await file.isSameEntry(current))) return;
+        const data = await current.getFile();
+        if (data.size !== (closed ? bytes.length : 0)) return;
+        if (!closed && reservation && data.lastModified !== reservation.lastModified) return;
+        if (closed && await sha256Hex(new Uint8Array(await data.arrayBuffer())) !== hash) return;
+        if (await file.isSameEntry(await handle.getFileHandle(name))) await handle.removeEntry(name);
+      } catch {
+        // A lost grant or a replacement leaves the entry alone.
+      }
+    };
+    try {
+      signal?.throwIfAborted();
+      reservation = await file.getFile();
+      if (reservation.size !== 0) throw new DestinationError('denied', true);
+      signal?.throwIfAborted();
+      out = await file.createWritable({ mode: 'exclusive' } as FileSystemCreateWritableOptions);
+      signal?.throwIfAborted();
+      const current = await file.getFile();
+      if (current.size || current.lastModified !== reservation.lastModified) {
+        throw new DestinationError('denied', true);
+      }
       signal?.throwIfAborted();
       await out.write(bytes as BufferSource);
       signal?.throwIfAborted();
       await out.close();
+      closed = true;
+      signal?.throwIfAborted();
+      const back = new Uint8Array(await (await file.getFile()).arrayBuffer());
+      const matches = back.length === bytes.length && (await sha256Hex(back)) === hash;
+      signal?.throwIfAborted();
+      if (!matches) {
+        if (await file.isSameEntry(await handle.getFileHandle(name))) await handle.removeEntry(name).catch(() => {});
+        throw new DestinationError('mismatch');
+      }
+      return { ref: name, name, bytes: bytes.length, checked: true, discard };
     } catch (writeErr) {
-      await out.abort?.().catch(() => {});
+      if (!closed) await out?.abort?.().catch(() => {});
+      if (!(writeErr instanceof DestinationError && writeErr.occupied)) await discard();
+      signal?.throwIfAborted();
       throw writeErr;
     }
-    signal?.throwIfAborted();
-    const back = new Uint8Array(await (await file.getFile()).arrayBuffer());
-    signal?.throwIfAborted();
-    if (back.length !== bytes.length || (await sha256Hex(back)) !== hash) {
-      if (!signal?.aborted) await handle.removeEntry(name).catch(() => {});
-      throw new DestinationError('mismatch');
-    }
-    signal?.throwIfAborted();
-    return { ref: name, name, bytes: bytes.length, checked: true };
   } catch (err) {
     if ((err as { name?: string } | null)?.name === 'AbortError') throw err;
     if (err instanceof DestinationError) throw err;
@@ -200,12 +240,12 @@ export async function requestFolderPermission(): Promise<boolean> {
   return (await handle.requestPermission({ mode: 'readwrite' }).catch(() => 'denied')) === 'granted';
 }
 
-export async function placeBackup(name: string, bytes: Uint8Array, signal?: AbortSignal): Promise<Placed> {
+export async function placeBackup(name: string, bytes: Uint8Array, signal?: AbortSignal, folder?: FileSystemDirectoryHandle): Promise<Placed> {
   const kind = destinationKind();
   const hash = await sha256Hex(bytes);
   signal?.throwIfAborted();
   if (kind === 'native') return placeNative(name, bytes, hash, signal);
-  if (kind === 'folder') return placeInFolder(name, bytes, hash, signal);
+  if (kind === 'folder') return placeInFolder(name, bytes, hash, signal, folder);
   const saved = await saveBlob(new Blob([bytes as BlobPart], { type: 'application/octet-stream' }), name);
   if (!saved.ok) throw new DestinationError('unknown');
   return { ref: name, name, bytes: bytes.length, checked: false };
@@ -214,37 +254,40 @@ export async function placeBackup(name: string, bytes: Uint8Array, signal?: Abor
 /** Whether a file this device placed is still there. True when the place cannot say,
  *  so a copy is never dropped from the list on an error. */
 export function backupExists(ref: string): Promise<boolean> {
-  return placedAnswer(ref, true);
+  return placedAnswer(ref, () => true);
 }
 
 /** Whether the place says a file this device placed is there, for the check that
  *  skips an unchanged copy. False when the place cannot say (a provider error
  *  rejects, BackupFolderPlugin.kt), so the run writes a new copy rather than
  *  trusting one nobody could see. */
-export function backupConfirmed(ref: string): Promise<boolean> {
-  return placedAnswer(ref, false);
+export function backupConfirmed(ref: string, onUnknown?: () => void): Promise<boolean> {
+  return placedAnswer(ref, () => {
+    onUnknown?.();
+    return false;
+  });
 }
 
-async function placedAnswer(ref: string, unsure: boolean): Promise<boolean> {
+async function placedAnswer(ref: string, unsure: () => boolean): Promise<boolean> {
   const kind = destinationKind();
-  if (kind === 'native') return native<boolean>('backup_dest_exists', { ref }).catch(() => unsure);
+  if (kind === 'native') return native<boolean>('backup_dest_exists', { ref }).catch(unsure);
   if (kind === 'folder') {
     const handle = await storedHandle();
-    if (!handle) return false;
-    return handle.getFileHandle(ref).then(() => true, (err) => unsure && (err as { name?: string })?.name !== 'NotFoundError');
+    if (!handle) return unsure();
+    return handle.getFileHandle(ref).then(() => true, (err) => (err as { name?: string })?.name === 'NotFoundError' ? false : unsure());
   }
   return true;
 }
 
 /** Delete one file this device placed. Never throws: an old copy that will
  *  not go is not a failed backup. */
-export async function removeBackup(ref: string, signal?: AbortSignal): Promise<boolean> {
+export async function removeBackup(ref: string, signal?: AbortSignal, folder?: FileSystemDirectoryHandle): Promise<boolean> {
   if (signal?.aborted) return false;
   const kind = destinationKind();
   try {
     if (kind === 'native') return await native<boolean>('backup_dest_delete', { ref });
     if (kind === 'folder') {
-      const handle = await storedHandle();
+      const handle = folder ?? await storedHandle();
       if (!handle || signal?.aborted) return false;
       await handle.removeEntry(ref);
       return true;

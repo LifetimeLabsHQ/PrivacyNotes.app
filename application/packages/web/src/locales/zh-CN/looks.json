@@ -5,7 +5,7 @@
   "useDefault": "使用默认",
   "color": "颜色",
   "applyToSubfolders": "将颜色应用到子文件夹",
-  "applyToFolderItems": "应用到此文件夹中的所有项目",
+  "applyToFolderItems": "应用到文件夹内所有项目",
   "applyToTagItems": "应用到带此标签的所有项目",
   "icon": "图标",
   "emoji": "表情符号",

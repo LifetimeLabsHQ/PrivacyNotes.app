@@ -1,0 +1,298 @@
+/**
+ * Typed client for the `shared-spaces` Supabase control-plane edge function.
+ * Used only inside lazy-loaded Shared Space modules when live collab is enabled.
+ */
+
+import type {
+  CollabDeviceIdentity,
+  CollabRole,
+  SignedCollabDeviceGrant,
+  SignedCollabRoster,
+  WrappedSpaceKey,
+} from '@notes/shared/collab';
+import { isServerWriteBlocked } from '../syncPause';
+import { callSharedSpacesEdge, type BlobTicket, type RoomTicket } from './wsRelay';
+
+interface ServerSharedSpaceRow {
+  id: string;
+  owner_pubkey: string;
+  owner_device_id: string;
+  roster_revision: number;
+  key_version: number;
+  signed_roster: SignedCollabRoster;
+  created_at: string;
+}
+
+interface ServerSharedMembershipRow {
+  space_id: string;
+  device_id: string;
+  role: CollabRole;
+  wrapped_key: WrappedSpaceKey;
+  device_grant?: SignedCollabDeviceGrant | null;
+  key_version: number;
+  joined_at: string;
+}
+
+interface ServerDeviceGrantRow {
+  space_id: string;
+  device_id: string;
+  device_grant: SignedCollabDeviceGrant;
+}
+
+export interface ServerSharedInviteRow {
+  id: string;
+  space_id: string;
+  inviter_device_id: string;
+  inviter_box_hex?: string | null;
+  invite_nonce: string;
+  invitee_device_id: string | null;
+  invitee_box_hex: string | null;
+  invitee_label: string;
+  seat_id?: string | null;
+  status: 'pending' | 'accepted';
+  expires_at: string;
+}
+
+export interface ServerDeviceApprovalRow {
+  id: string;
+  pubkey: string;
+  space_id: string | null;
+  requester_device_id: string;
+  requester_box_hex: string;
+  requester_label: string;
+  approval_nonce: string;
+  status: 'pending';
+  expires_at: string;
+  prior_role?: CollabRole | null;
+  prior_device_id?: string | null;
+}
+
+export interface ServerDepartedMemberRow {
+  space_id: string;
+  device_id: string;
+}
+
+export interface ServerOrganizerSeatRow {
+  id: string;
+  purchase_ref: string;
+  assigned_pubkey: string | null;
+  assigned_label: string;
+  assigned_at: string | null;
+  created_at: string;
+  claim_expires_at?: string | null;
+  has_claim_link?: boolean;
+}
+
+export interface ServerSharedSpacesSnapshot {
+  proCovered: boolean;
+  spaces: ServerSharedSpaceRow[];
+  memberships: ServerSharedMembershipRow[];
+  invites: ServerSharedInviteRow[];
+  deviceApprovals: ServerDeviceApprovalRow[];
+  departedMembers?: ServerDepartedMemberRow[];
+  memberDeviceGroups?: Array<{ space_id: string; device_ids: string[]; is_self: boolean }>;
+  deviceGrants?: ServerDeviceGrantRow[];
+  seats: ServerOrganizerSeatRow[];
+}
+
+export interface CollabEdgeConfig {
+  supabaseUrl: string;
+  anonKey: string;
+  getToken: () => Promise<string>;
+}
+
+async function invoke<T>(cfg: CollabEdgeConfig, body: Record<string, unknown>): Promise<T> {
+  // Refuse before getToken() so blocked clients issue neither token refreshes nor control-plane writes.
+  if (isServerWriteBlocked()) throw new Error('Sync is paused');
+  const token = await cfg.getToken();
+  return callSharedSpacesEdge<T>({
+    supabaseUrl: cfg.supabaseUrl,
+    anonKey: cfg.anonKey,
+    token,
+    body,
+  });
+}
+
+export const collabServerClient = {
+  registerDevice(cfg: CollabEdgeConfig, device: CollabDeviceIdentity, label: string) {
+    return invoke<{ ok: true }>(cfg, {
+      action: 'register-device',
+      deviceId: device.deviceId,
+      boxPublicHex: device.boxPublicHex,
+      label,
+    });
+  },
+
+  list(cfg: CollabEdgeConfig) {
+    return invoke<ServerSharedSpacesSnapshot>(cfg, { action: 'list' });
+  },
+
+  createSpace(cfg: CollabEdgeConfig, params: {
+    spaceId: string;
+    deviceId: string;
+    signedRoster: SignedCollabRoster;
+    selfWrappedKey: WrappedSpaceKey;
+  }) {
+    return invoke<{ ok: true; spaceId: string }>(cfg, { action: 'create-space', ...params });
+  },
+
+  createInvite(cfg: CollabEdgeConfig, params: { spaceId: string; deviceId: string; seatId?: string }) {
+    return invoke<{
+      inviteId: string;
+      inviteToken: string;
+      inviteNonce: string;
+      expiresAt: string;
+      seatId?: string | null;
+    }>(cfg, {
+      action: 'create-invite',
+      ...params,
+    });
+  },
+
+  revokeInvite(cfg: CollabEdgeConfig, params: { spaceId: string; deviceId: string; inviteId: string }) {
+    return invoke<{ ok: true }>(cfg, { action: 'revoke-invite', ...params });
+  },
+
+  acceptInvite(cfg: CollabEdgeConfig, params: {
+    inviteToken: string;
+    deviceId: string;
+    boxPublicHex: string;
+    label: string;
+  }) {
+    return invoke<{
+      ok: true;
+      inviteId: string;
+      spaceId: string;
+      inviterDeviceId: string;
+      inviterBoxHex: string;
+      inviteNonce: string;
+      includesSeat?: boolean;
+    }>(cfg, { action: 'accept-invite', ...params });
+  },
+
+  admitMember(cfg: CollabEdgeConfig, params: {
+    spaceId: string;
+    inviteId: string;
+    deviceId: string;
+    signedRoster: SignedCollabRoster;
+    wrappedKey: WrappedSpaceKey;
+    rosterRevision: number;
+    keyVersion: number;
+    role?: 'member' | 'backup';
+  }) {
+    return invoke<{ ok: true; seatAssigned?: boolean }>(cfg, { action: 'admit-member', ...params });
+  },
+
+  setRole(cfg: CollabEdgeConfig, params: {
+    spaceId: string;
+    deviceId: string;
+    targetDeviceId: string;
+    role: 'backup' | 'member';
+    signedRoster: SignedCollabRoster;
+    rosterRevision: number;
+  }) {
+    return invoke<{ ok: true }>(cfg, { action: 'set-role', ...params });
+  },
+
+  removeMember(cfg: CollabEdgeConfig, params: {
+    spaceId: string;
+    deviceId: string;
+    targetDeviceId: string;
+    signedRoster: SignedCollabRoster;
+    wrappedKeys: WrappedSpaceKey[];
+    rosterRevision: number;
+    keyVersion: number;
+  }) {
+    return invoke<{ ok: true; keyVersion: number }>(cfg, { action: 'remove-member', ...params });
+  },
+
+  leaveSpace(cfg: CollabEdgeConfig, params: { spaceId: string; deviceId: string }) {
+    return invoke<{ ok: true }>(cfg, { action: 'leave-space', ...params });
+  },
+
+  closeSpace(cfg: CollabEdgeConfig, params: { spaceId: string; deviceId: string }) {
+    return invoke<{ ok: true }>(cfg, { action: 'close-space', ...params });
+  },
+
+  requestDeviceApproval(cfg: CollabEdgeConfig, params: {
+    deviceId: string;
+    boxPublicHex: string;
+    label: string;
+    spaceId?: string;
+  }) {
+    return invoke<{ approvalId: string; approvalNonce: string; expiresAt: string }>(cfg, {
+      action: 'request-device-approval',
+      ...params,
+    });
+  },
+
+  approveDevice(cfg: CollabEdgeConfig, params: {
+    approvalId: string;
+    deviceId: string;
+    grants: Array<{
+      spaceId: string;
+      signedRoster?: SignedCollabRoster;
+      deviceGrant?: SignedCollabDeviceGrant;
+      wrappedKey: WrappedSpaceKey;
+      wrappedKeys?: WrappedSpaceKey[];
+      rosterRevision?: number;
+      keyVersion: number;
+      role?: CollabRole;
+      rotateKey?: boolean;
+      revokeOldDeviceId?: string;
+    }>;
+  }) {
+    return invoke<{ ok: true }>(cfg, { action: 'approve-device', ...params });
+  },
+
+  denyDeviceApproval(cfg: CollabEdgeConfig, params: { approvalId: string; deviceId?: string }) {
+    return invoke<{ ok: true }>(cfg, { action: 'deny-device-approval', ...params });
+  },
+
+  registerBlob(cfg: CollabEdgeConfig, params: {
+    spaceId: string;
+    deviceId: string;
+    blobId: string;
+    sizeBytes: number;
+  }) {
+    return invoke<{ ok: true; usedBytes: number; limitBytes: number; uploadTicket?: BlobTicket }>(cfg, {
+      action: 'register-blob',
+      ...params,
+    });
+  },
+
+  blobTicket(cfg: CollabEdgeConfig, params: { spaceId: string; deviceId: string; blobId: string }) {
+    return invoke<{ ticket: BlobTicket }>(cfg, { action: 'blob-ticket', ...params });
+  },
+
+  deleteBlob(cfg: CollabEdgeConfig, params: { spaceId: string; deviceId: string; blobId: string }) {
+    return invoke<{ ok: true }>(cfg, { action: 'delete-blob', ...params });
+  },
+
+  createSeatLink(cfg: CollabEdgeConfig, params: { seatId: string; label?: string }) {
+    return invoke<{ seatId: string; seatToken: string; expiresAt: string }>(cfg, {
+      action: 'create-seat-link',
+      ...params,
+    });
+  },
+
+  cancelSeatLink(cfg: CollabEdgeConfig, params: { seatId: string }) {
+    return invoke<{ ok: true }>(cfg, { action: 'cancel-seat-link', ...params });
+  },
+
+  claimSeat(cfg: CollabEdgeConfig, params: { seatToken: string; label?: string }) {
+    return invoke<{ ok: true; seatId: string }>(cfg, { action: 'claim-seat', ...params });
+  },
+
+  assignSeat(cfg: CollabEdgeConfig, params: { seatId: string; assigneePubkey: string; label: string }) {
+    return invoke<{ ok: true }>(cfg, { action: 'assign-seat', ...params });
+  },
+
+  reclaimSeat(cfg: CollabEdgeConfig, params: { seatId: string }) {
+    return invoke<{ ok: true }>(cfg, { action: 'reclaim-seat', ...params });
+  },
+
+  fetchRoomTicket(cfg: CollabEdgeConfig, params: { spaceId: string; deviceId: string }) {
+    return invoke<{ ticket: RoomTicket } & RoomTicket>(cfg, { action: 'room-ticket', ...params });
+  },
+};

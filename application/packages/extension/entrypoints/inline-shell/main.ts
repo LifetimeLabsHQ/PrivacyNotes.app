@@ -5,12 +5,18 @@
  */
 import { browser } from 'wxt/browser';
 import {
+  INLINE_CLICK_GUARD_MS,
+  supportsTrackVisibility,
+  VISIBILITY_OBSERVER_DELAY_MS,
+} from '../../src/inlineSecurity';
+import {
   ALLOWED_BUTTON_COMMANDS,
   ALLOWED_LIST_COMMANDS,
   ALLOWED_NOTIFY_COMMANDS,
   INLINE_PORT_BUTTON,
   INLINE_PORT_LIST,
   INLINE_PORT_NOTIFY,
+  VISIBILITY_GUARDED_COMMANDS,
 } from '../../src/inlineTypes';
 
 function randomToken(): string {
@@ -20,11 +26,11 @@ function randomToken(): string {
 }
 
 const rawHash = location.hash.replace(/^#/, '');
-const hashParams = new URLSearchParams(rawHash.includes('&') ? rawHash : rawHash);
+const hashParams = new URLSearchParams(rawHash);
 const rolePart = decodeURIComponent(rawHash.split('&', 1)[0] ?? '');
 const role: 'button' | 'list' | 'notify' | null =
   rolePart === 'button' || rolePart === 'list' || rolePart === 'notify' ? rolePart : null;
-const notifyNonce = role === 'notify' ? (hashParams.get('nonce') ?? '').trim() : '';
+const nonce = hashParams.get('nonce') ?? '';
 
 const ALLOWED_BY_ROLE: Record<'button' | 'list' | 'notify', ReadonlySet<string>> = {
   button: ALLOWED_BUTTON_COMMANDS,
@@ -32,7 +38,7 @@ const ALLOWED_BY_ROLE: Record<'button' | 'list' | 'notify', ReadonlySet<string>>
   notify: ALLOWED_NOTIFY_COMMANDS,
 };
 
-if (role && (role !== 'notify' || notifyNonce.length >= 16)) {
+if (role && (role === 'notify' ? nonce.length >= 16 : /^[a-f0-9]{32}$/.test(nonce))) {
   const sessionToken = randomToken();
   let portKey = '';
   let innerReady = false;
@@ -66,8 +72,46 @@ if (role && (role !== 'notify' || notifyNonce.length >= 16)) {
         : INLINE_PORT_NOTIFY;
 
   let port: ReturnType<typeof browser.runtime.connect> | null = null;
-  let notifyVerified = role !== 'notify';
+  let verified = false;
   let reconnecting = false;
+
+  // Chromium IntersectionObserver v2 catches pointer-events:none and closed-shadow
+  // overlays directly in the compositor; fail closed until confirmed visible.
+  const tracksVisibility = (role === 'list' || role === 'notify') && supportsTrackVisibility();
+  let seenVisibility = false;
+  let shellVisible = !tracksVisibility;
+  let visibleAfterMs = 0;
+  if (tracksVisibility) {
+    try {
+      const io = new IntersectionObserver(
+        (entries) => {
+          for (const entry of entries) {
+            const visible =
+              Boolean((entry as IntersectionObserverEntry & { isVisible?: boolean }).isVisible) &&
+              entry.intersectionRatio >= 0.99;
+            if (visible) {
+              if (!shellVisible && seenVisibility) {
+                const hold = Math.max(0, INLINE_CLICK_GUARD_MS - VISIBILITY_OBSERVER_DELAY_MS);
+                visibleAfterMs = Math.max(visibleAfterMs, Date.now() + hold);
+              }
+              shellVisible = true;
+            } else {
+              shellVisible = false;
+            }
+            seenVisibility = true;
+          }
+        },
+        {
+          threshold: [0, 0.99, 1],
+          trackVisibility: true,
+          delay: VISIBILITY_OBSERVER_DELAY_MS,
+        } as IntersectionObserverInit,
+      );
+      io.observe(document.documentElement);
+    } catch {
+      shellVisible = false;
+    }
+  }
 
   const postToInner = (msg: unknown) => {
     if (!innerReady || !inner.contentWindow) {
@@ -78,7 +122,7 @@ if (role && (role !== 'notify' || notifyNonce.length >= 16)) {
   };
 
   const flushPendingToBg = (activePort: ReturnType<typeof browser.runtime.connect>) => {
-    if (!portKey || !notifyVerified) return;
+    if (!portKey || !verified) return;
     while (pendingToBg.length) {
       const nextPayload = pendingToBg.shift();
       try {
@@ -97,31 +141,26 @@ if (role && (role !== 'notify' || notifyNonce.length >= 16)) {
       const next = browser.runtime.connect({ name: portName });
       port = next;
       portKey = '';
-      notifyVerified = role !== 'notify';
+      verified = false;
       next.onMessage.addListener((msg: unknown) => {
         if (port !== next) return;
         const m = msg as { type?: string; portKey?: string; data?: unknown; key?: string; focus?: boolean } | null;
         if (!m || typeof m !== 'object') return;
         if (m.type === 'init' && typeof m.portKey === 'string') {
           portKey = m.portKey;
-          if (role === 'notify') {
-            // Send `notifyHello` alone first; wait for the background's first
-            // post-verification `render` before flushing queued user actions so
-            // async `readPendingForTab` verification never disconnects the port.
-            try {
-              next.postMessage({ portKey, payload: { cmd: 'notifyHello', nonce: notifyNonce } });
-            } catch {
-              port = null;
-              portKey = '';
-            }
-            return;
+          try {
+            next.postMessage({ portKey, payload: { cmd: role === 'notify' ? 'notifyHello' : 'inlineHello', nonce } });
+          } catch {
+            port = null;
+            portKey = '';
           }
-          flushPendingToBg(next);
           return;
         }
-        if (m.type === 'render' || m.type === 'key') {
-          if (role === 'notify' && !notifyVerified) {
-            notifyVerified = true;
+        if (m.type === 'render' || m.type === 'key' || m.type === 'layout') {
+          if (!verified) {
+            // Only a verified port receives a render. Keep early UI events queued until then.
+            if (!portKey || m.type !== 'render') return;
+            verified = true;
             flushPendingToBg(next);
           }
           if (m.type === 'key' && m.focus) {
@@ -134,13 +173,13 @@ if (role && (role !== 'notify' || notifyNonce.length >= 16)) {
         if (port === next) {
           port = null;
           portKey = '';
-          notifyVerified = role !== 'notify';
+          verified = false;
         }
       });
     } catch {
       port = null;
       portKey = '';
-      notifyVerified = role !== 'notify';
+      verified = false;
     } finally {
       reconnecting = false;
     }
@@ -168,8 +207,28 @@ if (role && (role !== 'notify' || notifyNonce.length >= 16)) {
     const cmd = data.cmd;
     if (typeof cmd !== 'string' || !allowedCmds.has(cmd)) return;
 
+    if (tracksVisibility && VISIBILITY_GUARDED_COMMANDS.has(cmd)) {
+      if (!shellVisible || Date.now() < visibleAfterMs) {
+        if (seenVisibility && !shellVisible && port && portKey && verified) {
+          try {
+            port.postMessage({ portKey, payload: { cmd: role === 'notify' ? 'notifyClose' : 'closeList' } });
+          } catch {
+            // ignore
+          }
+        }
+        return;
+      }
+    }
+
     const payload: Record<string, unknown> = { cmd };
+    if (cmd === 'listNavigation') {
+      if (typeof data.guardUntilMs !== 'number' || !Number.isFinite(data.guardUntilMs)) return;
+      payload.guardUntilMs = data.guardUntilMs;
+    }
     if (typeof data.itemId === 'string') payload.itemId = data.itemId;
+    if (typeof data.requestId === 'string') payload.requestId = data.requestId;
+    if (Number.isSafeInteger(data.index)) payload.index = data.index;
+    if (typeof data.credentialId === 'string') payload.credentialId = data.credentialId;
     if (typeof data.height === 'number' && Number.isFinite(data.height)) payload.height = data.height;
     if (typeof data.over === 'boolean') payload.over = data.over;
     if (typeof data.down === 'boolean') payload.down = data.down;
@@ -185,7 +244,7 @@ if (role && (role !== 'notify' || notifyNonce.length >= 16)) {
       return;
     }
 
-    if (!portKey || !notifyVerified) {
+    if (!portKey || !verified) {
       pendingToBg.push(payload);
       return;
     }
@@ -195,7 +254,7 @@ if (role && (role !== 'notify' || notifyNonce.length >= 16)) {
     } catch {
       port = null;
       portKey = '';
-      notifyVerified = role !== 'notify';
+      verified = false;
       pendingToBg.push(payload);
       connectPort();
     }

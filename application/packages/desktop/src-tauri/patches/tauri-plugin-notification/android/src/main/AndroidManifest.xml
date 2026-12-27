@@ -1,6 +1,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <application>
+        <activity
+            android:name="app.tauri.notification.RetainedNotificationAction"
+            android:exported="false"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
         <receiver android:name="app.tauri.notification.TimedNotificationPublisher" />
         <receiver android:name="app.tauri.notification.NotificationDismissReceiver" />
         <receiver

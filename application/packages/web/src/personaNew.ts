@@ -12,8 +12,13 @@ import type { PwGen } from './passwordGen';
 
 const NEW_PERSONA_WAIT_MS = 3000;
 
-export async function rollNewPersona(pwGen: PwGen, words: readonly string[], today: Date): Promise<PersonaData> {
-  const start = lastPersonaCountry();
+export async function rollNewPersona(
+  pwGen: PwGen,
+  words: readonly string[],
+  today: Date,
+  opts?: { country?: string },
+): Promise<PersonaData> {
+  const start = (opts?.country || lastPersonaCountry()).toUpperCase();
   let timer: ReturnType<typeof setTimeout> | undefined;
   await Promise.race([
     Promise.all([loadTowns(), start === 'US' ? null : loadCountry(start)]),

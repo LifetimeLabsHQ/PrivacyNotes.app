@@ -2,6 +2,8 @@ import i18n from '../i18n';
 import { escapeMarkdownText } from '../fileNames';
 import {
   ICS_LIMITS,
+  IcsLimitError,
+  NotCalendarError,
   parseIcs,
   param,
   prop,
@@ -12,10 +14,12 @@ import {
   type IcsComponent,
   type IcsProp,
 } from '../icsLines';
+import { ICS_LIMIT_MESSAGES } from '../icsLimitMessages';
 import { rruleToRepeat } from '../icsRepeat';
 import { normalizeTag } from '../notesRepo';
 import {
   MAX_ALERTS,
+  MAX_LEAD_MINUTES,
   dayNumber,
   minutesOf,
   normalizeSchedule,
@@ -43,8 +47,6 @@ import { openZip } from './zipOpen';
 const TOTAL_BYTES = 64 * 1024 * 1024;
 /** The ignored trigger value of RFC 9074 section 8 (Apple's "no alert"). */
 const IGNORED_TRIGGER = '19760401T005545Z';
-/** The longest lead time an alert keeps, the validator's ceiling. */
-const MAX_LEAD_MINUTES = 28 * 24 * 60;
 /** The longest span the calendar draws (schedule.ts MAX_SPAN_DAYS). */
 const MAX_SPAN_DAYS = 366;
 
@@ -195,13 +197,13 @@ function wallInFrame(w: When & { allDay: false }, frame: string): Wall {
 }
 
 /** Signed `P..` duration as days (wall) and minutes (exact). */
-function parseDuration(v: string): { days: number; minutes: number } | null {
+function parseDuration(v: string): { days: number; minutes: number } | 'overflow' | null {
   const m = /^([+-])?P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/.exec(v.trim());
   if (!m || v.trim() === 'P' || v.trim().endsWith('T')) return null;
   const sign = m[1] === '-' ? -1 : 1;
   const days = (Number(m[2] ?? 0) * 7 + Number(m[3] ?? 0)) * sign;
   const minutes = (Number(m[4] ?? 0) * 60 + Number(m[5] ?? 0) + Math.floor(Number(m[6] ?? 0) / 60)) * sign;
-  return { days, minutes };
+  return Number.isSafeInteger(days * 1440 + minutes) ? { days, minutes } : 'overflow';
 }
 
 // ── Text ───────────────────────────────────────────────────────────
@@ -224,7 +226,7 @@ export function repairMojibake(s: string): string {
 
 /** A description written as HTML, including tables, figures, folds and
  *  pictures, so the converter rebuilds them and none is kept as written. */
-const HTML_TAG = /<(a|b|i|u|p|br|ul|ol|li|span|div|strong|em|h[1-6]|table|tr|td|th|figure|figcaption|details|summary|img|blockquote|pre)(\s[^>]*)?\/?>/i;
+const HTML_TAG = /<(a|b|i|u|p|br|ul|ol|li|span|div|strong|em|h[1-6]|table|tr|td|th|figure|figcaption|details|summary|img|blockquote|pre)(\s|\/?>)/i;
 
 function textValue(p: IcsProp | undefined): { text: string; repaired: boolean } {
   if (!p) return { text: '', repaired: false };
@@ -247,8 +249,9 @@ const msg = (key: string, options: Record<string, unknown> = {}): string =>
 // ── Alerts ─────────────────────────────────────────────────────────
 
 type AlertContext =
-  | { allDay: false; startAt: number | null; durationMinutes: number; repeating: boolean; time: string }
-  | { allDay: true; startDay: string; days: number; repeating: boolean; zone: string };
+  & { endOffsetMinutes: number | null; repeating: boolean }
+  & ({ allDay: false; startAt: number | null; time: string }
+    | { allDay: true; startDay: string; zone: string });
 
 function readAlert(a: IcsComponent, ctx: AlertContext, zones: Map<string, number>): Alert | null {
   const action = (prop(a, 'ACTION')?.value ?? 'DISPLAY').trim().toUpperCase();
@@ -263,17 +266,20 @@ function readAlert(a: IcsComponent, ctx: AlertContext, zones: Map<string, number
     const ms = instantOfWhen(at);
     if (ms === null) return null;
     if (ctx.allDay) {
-      minutes = Math.round((ms - instantOf({ ...wallFromDay(ctx.startDay), hh: 0, mm: 0 }, ctx.zone)) / 60000);
+      const local = wallIn(ms, ctx.zone);
+      const days = dayNumber(ctx.startDay) - dayNumber(dayOf(local));
+      return days < 0 || days > 28 ? null : { days, at: timeOf(local) };
     } else {
       if (ctx.startAt === null) return null;
       minutes = Math.round((ms - ctx.startAt) / 60000);
     }
   } else {
     const d = parseDuration(trigger.value);
-    if (!d) return null;
+    if (!d || d === 'overflow') return null;
     minutes = d.days * 1440 + d.minutes;
     if (param(trigger, 'RELATED')?.toUpperCase() === 'END') {
-      minutes += ctx.allDay ? ctx.days * 1440 : ctx.durationMinutes;
+      if (ctx.endOffsetMinutes === null) return null;
+      minutes += ctx.endOffsetMinutes;
     }
   }
   if (ctx.allDay) {
@@ -373,7 +379,7 @@ function buildSchedule(
   device: string,
   counts: Counts,
   todayDay: string,
-): (Built & { skipFor: (p: IcsProp) => string[] }) | null {
+): (Built & { skipFor: (p: IcsProp, source?: Calendar) => string[] }) | null {
   const start = read(prop(ev, 'DTSTART'), cal.zones);
   if (!start) {
     counts.noStart++;
@@ -382,17 +388,25 @@ function buildSchedule(
   const lines: string[] = [];
   const t: Record<string, unknown> = {};
   const rrule = prop(ev, 'RRULE');
-  const extraRules = props(ev, 'RRULE').length > 1 || props(ev, 'RDATE').length > 0 || props(ev, 'EXRULE').length > 0;
+  const hasDates = props(ev, 'RDATE').length > 0;
+  const extraRules = props(ev, 'RRULE').length > 1 || hasDates || props(ev, 'EXRULE').length > 0;
   const recurrenceLines = () => ['RRULE', 'RDATE', 'EXRULE', 'EXDATE']
     .flatMap((n) => props(ev, n).map((p) => `${n}:${p.value}`))
     .join(' ');
+
+  if (!rrule && hasDates) {
+    counts.refusedRules++;
+    lines.push(`- ${label('repeats')}: ${escapeMarkdownText(recurrenceLines())}`);
+  }
 
   if (start.allDay) {
     t.journalDate = start.day;
     const end = read(prop(ev, 'DTEND'), cal.zones);
     const dur = parseDuration(prop(ev, 'DURATION')?.value ?? '');
-    const endEx = end?.allDay ? end.day : dur ? shiftDay(start.day, Math.max(1, dur.days)) : shiftDay(start.day, 1);
-    const last = shiftDay(endEx, -1);
+    // Only the inclusive last day needs to fit the calendar, even at year end.
+    const offset = dur === 'overflow' ? Infinity : Math.max(0, (dur?.days ?? 1) - 1);
+    const fits = offset <= dayNumber('9999-12-31') - dayNumber(start.day);
+    const last = end?.allDay ? shiftDay(end.day, -1) : fits ? shiftDay(start.day, offset) : start.day;
     const span = dayNumber(last) - dayNumber(start.day);
     if (span > MAX_SPAN_DAYS) {
       counts.spansCut++;
@@ -400,7 +414,7 @@ function buildSchedule(
     } else if (span > 0) {
       t.dateEnd = last;
     }
-    const days = Math.max(1, span + 1);
+    const endOffsetMinutes = !end?.allDay && !fits ? null : Math.max(1, span + 1) * 1440;
     let repeat: Repeat | undefined;
     if (rrule) {
       const r = extraRules ? { ok: false as const } : rruleToRepeat(rrule.value, start.day, 0);
@@ -414,13 +428,13 @@ function buildSchedule(
         lines.push(`- ${label('repeats')}: ${escapeMarkdownText(recurrenceLines())}`);
       }
     }
-    const skipFor = (p: IcsProp) => p.value.split(',').flatMap((v) => {
-      const w = readValue(v, param(p, 'TZID'), cal.zones);
+    const skipFor = (p: IcsProp, source = cal) => p.value.split(',').flatMap((v) => {
+      const w = readValue(v, param(p, 'TZID'), source.zones);
       if (!w) return [];
       return [w.allDay ? w.day : dayOf(w.wall)];
     });
     finishRepeat(t, repeat, start.day, counts);
-    const alerts = alertsOf(ev, { allDay: true, startDay: start.day, days, repeating: !!t.repeat, zone: device }, cal.zones, counts);
+    const alerts = alertsOf(ev, { allDay: true, startDay: start.day, endOffsetMinutes, repeating: !!t.repeat, zone: device }, cal.zones, counts);
     if (alerts.length) t.alerts = alerts;
     else if (start.day >= todayDay) counts.comingWithoutAlert++;
     return { trackers: t, lines, skipFor };
@@ -458,18 +472,22 @@ function buildSchedule(
   const dur = parseDuration(prop(ev, 'DURATION')?.value ?? '');
   if (end && !end.allDay) {
     endWall = frame ? wallInFrame(end, frame) : end.wall;
-  } else if (dur) {
-    const base = addDaysToWall(start.wall, dur.days);
-    if (start.zone && startAt !== null) {
-      const baseAt = start.utc ? wallUtc(base) : instantOf(base, start.zone);
-      endWall = wallIn(baseAt + dur.minutes * 60000, frame ?? 'UTC');
-    } else {
-      endWall = wallIn(wallUtc(base) + dur.minutes * 60000, 'UTC');
+  } else if (dur && dur !== 'overflow') {
+    const baseDay = dayNumber(dayOf(start.wall)) + dur.days;
+    if (baseDay >= dayNumber('1000-01-01') && baseDay <= dayNumber('9999-12-31')) {
+      const base = addDaysToWall(start.wall, dur.days);
+      const baseAt = start.zone && !start.utc ? instantOf(base, start.zone) : wallUtc(base);
+      const endAt = baseAt + dur.minutes * 60000;
+      // Intl reports years before the common era as positive year numbers.
+      if (new Date(endAt).getUTCFullYear() > 0) {
+        const wall = wallIn(endAt, frame ?? 'UTC');
+        if (wall.y >= 1000 && wall.y <= 9999) endWall = wall;
+      }
     }
   }
-  let durationMinutes = 0;
+  let endOffsetMinutes = dur === null ? 0 : null;
   if (endWall) {
-    durationMinutes = Math.round((wallUtc(endWall) - wallUtc(local)) / 60000);
+    endOffsetMinutes = Math.round((wallUtc(endWall) - wallUtc(local)) / 60000);
     const endDay = dayOf(endWall);
     const endTime = timeOf(endWall);
     const days = dayNumber(endDay) - dayNumber(t.journalDate as string);
@@ -516,8 +534,8 @@ function buildSchedule(
       lines.push(`- ${label('repeats')}: ${escapeMarkdownText(recurrenceLines())}`);
     }
   }
-  const skipFor = (p: IcsProp) => p.value.split(',').flatMap((v) => {
-    const w = readValue(v, param(p, 'TZID'), cal.zones);
+  const skipFor = (p: IcsProp, source = cal) => p.value.split(',').flatMap((v) => {
+    const w = readValue(v, param(p, 'TZID'), source.zones);
     if (!w) return [];
     if (w.allDay) return [shiftDay(w.day, shift)];
     // The day in the series' own source frame, then the series' one shift.
@@ -525,7 +543,7 @@ function buildSchedule(
     return [shiftDay(dayOf(src), shift)];
   });
   finishRepeat(t, repeat, t.journalDate as string, counts);
-  const alerts = alertsOf(ev, { allDay: false, startAt, durationMinutes, repeating: !!t.repeat, time: t.time as string }, cal.zones, counts);
+  const alerts = alertsOf(ev, { allDay: false, startAt, endOffsetMinutes, repeating: !!t.repeat, time: t.time as string }, cal.zones, counts);
   if (alerts.length) t.alerts = alerts;
   else if ((t.journalDate as string) >= todayDay) counts.comingWithoutAlert++;
   return { trackers: t, lines, skipFor };
@@ -558,7 +576,7 @@ function alertsOf(ev: IcsComponent, ctx: AlertContext, zones: Map<string, number
 const literal = (s: string): string => linkifyLiteralText(s, escapeMarkdownText).markdown;
 
 /** The details list and the description, as the event's markdown body. */
-function buildBody(ev: IcsComponent, cal: Calendar, scheduleLines: string[], counts: Counts): string {
+function buildBody(ev: IcsComponent, self: string | null, scheduleLines: string[], counts: Counts): string {
   const lines: string[] = [];
   let repaired = false;
   const loc = textValue(prop(ev, 'LOCATION'));
@@ -576,7 +594,7 @@ function buildBody(ev: IcsComponent, cal: Calendar, scheduleLines: string[], cou
 
   const organizer = prop(ev, 'ORGANIZER');
   const organizerMail = organizer ? mailOf(organizer.value).toLowerCase() : '';
-  if (organizer && organizerMail !== cal.self) {
+  if (organizer && organizerMail !== self) {
     const name = param(organizer, 'CN') || organizerMail;
     if (name) lines.push(`- ${label('organizer')}: ${literal(repairMojibake(name))}`);
   }
@@ -584,7 +602,7 @@ function buildBody(ev: IcsComponent, cal: Calendar, scheduleLines: string[], cou
     .filter((a) => !['ROOM', 'RESOURCE'].includes((param(a, 'CUTYPE') ?? '').toUpperCase()))
     .filter((a) => {
       const mail = mailOf(a.value).toLowerCase();
-      return mail !== cal.self && mail !== organizerMail;
+      return mail !== self && mail !== organizerMail;
     })
     .map((a) => repairMojibake(param(a, 'CN') || mailOf(a.value)))
     .filter(Boolean);
@@ -606,7 +624,11 @@ function buildBody(ev: IcsComponent, cal: Calendar, scheduleLines: string[], cou
   // The description is someone else's text, so it keeps no raw HTML: the
   // converter writes only its own markup, and in plain text every `<` that
   // would open a tag is escaped.
-  if (text) text = HTML_TAG.test(text) ? htmlNoteToMarkdown(text).trim() : escapeTypedTags(text);
+  if (text) {
+    // A possible opening tag only needs a later closing bracket. Scan the suffix once.
+    const tag = HTML_TAG.exec(text);
+    text = tag && text.lastIndexOf('>') > tag.index ? htmlNoteToMarkdown(text).trim() : escapeTypedTags(text);
+  }
   const summary = textValue(prop(ev, 'SUMMARY'));
   if (repaired || summary.repaired) counts.repaired++;
 
@@ -657,7 +679,7 @@ export function parseCalendarFiles(
     for (const cal of parseIcs(unfoldBytes(f.bytes))) {
       if (cal.type !== 'VCALENDAR') continue;
       components += 1 + cal.children.length;
-      if (components > ICS_LIMITS.components) throw new ImportTooLargeError(msg('tooManyEntries', { max: ICS_LIMITS.components }));
+      if (components > ICS_LIMITS.components) throw new IcsLimitError('components');
       const events = cal.children.filter((c) => c.type === 'VEVENT');
       if (events.length === 0) {
         counts.emptyCalendars++;
@@ -667,7 +689,7 @@ export function parseCalendarFiles(
     }
   }
   if (calendars.length === 0 && counts.emptyCalendars === 0) {
-    throw new Error(msg('notCalendar'));
+    throw new NotCalendarError(msg('notCalendar'));
   }
 
   const { folders, dirToFolderId } = buildFolderTree(calendars.map((c) => c.name));
@@ -677,17 +699,24 @@ export function parseCalendarFiles(
   // lands once, and a calendar holding only one moved occurrence never
   // hides the series another calendar holds.
   const winner = new Map<string, { cal: Calendar; master: boolean }>();
-  const exceptionsByUid = new Map<string, Map<string, IcsComponent>>();
+  type Exception = { ev: IcsComponent; source: Calendar };
+  const exceptionsByUid = new Map<string, Map<string, Exception>>();
   for (const cal of calendars) {
     const here = new Map<string, boolean>();
     for (const ev of cal.events) {
       const uid = uidOf(ev);
       if (!uid) continue;
       here.set(uid, (here.get(uid) ?? false) || !prop(ev, 'RECURRENCE-ID'));
-      const rid = prop(ev, 'RECURRENCE-ID')?.value.trim();
-      if (rid) {
-        const byRid = exceptionsByUid.get(uid) ?? new Map<string, IcsComponent>();
-        if (!byRid.has(rid)) byRid.set(rid, ev);
+      const recurrence = prop(ev, 'RECURRENCE-ID');
+      if (recurrence?.value.trim()) {
+        // Only zoned times have a shared instant. Keep the original spelling on the note.
+        const raw = recurrence.value.trim();
+        const when = read(recurrence, cal.zones);
+        const instant = when && !when.allDay ? instantOfWhen(when) : null;
+        // Wall times have minute precision, but two recurrence IDs can differ by seconds.
+        const rid = instant === null ? raw : `${instant}:${raw.slice(13, 15)}`;
+        const byRid = exceptionsByUid.get(uid) ?? new Map<string, Exception>();
+        if (!byRid.has(rid)) byRid.set(rid, { ev, source: cal });
         exceptionsByUid.set(uid, byRid);
       }
     }
@@ -710,16 +739,16 @@ export function parseCalendarFiles(
         else groups.set(uid, [ev]);
       }
     }
-    const emit = (ev: IcsComponent, built: Built, ics: Record<string, string> | null) => {
+    const emit = (ev: IcsComponent, built: Built, ics: Record<string, string> | null, source = cal) => {
       const title = textValue(prop(ev, 'SUMMARY')).text.replace(/\s+/g, ' ').trim();
       const tags = splitTextList(prop(ev, 'CATEGORIES')?.value ?? '')
         .map((c) => normalizeTag(repairMojibake(c))).filter((c): c is string => !!c);
-      const createdAt = isoStamp(prop(ev, 'CREATED'), cal.zones) ?? isoStamp(prop(ev, 'DTSTAMP'), cal.zones) ?? now;
-      const updatedAt = isoStamp(prop(ev, 'LAST-MODIFIED'), cal.zones) ?? createdAt;
+      const createdAt = isoStamp(prop(ev, 'CREATED'), source.zones) ?? isoStamp(prop(ev, 'DTSTAMP'), source.zones) ?? now;
+      const updatedAt = isoStamp(prop(ev, 'LAST-MODIFIED'), source.zones) ?? createdAt;
       const trackers = normalizeSchedule({ ...built.trackers, ...(ics ? { ics } : {}) }, 'event') ?? {};
       notes.push({
         title,
-        body: buildBody(ev, cal, built.lines, counts),
+        body: buildBody(ev, source.self ?? cal.self, built.lines, counts),
         tags: [...new Set(tags)],
         createdAt,
         updatedAt,
@@ -759,17 +788,19 @@ export function parseCalendarFiles(
         if (repeat) {
           const skip = new Set<string>(repeat.skip ?? []);
           for (const ex of props(master!, 'EXDATE')) for (const d of masterBuilt.skipFor(ex)) skip.add(d);
-          for (const ex of exceptions) for (const d of masterBuilt.skipFor(prop(ex, 'RECURRENCE-ID')!)) skip.add(d);
+          for (const { ev, source } of exceptions) {
+            for (const d of masterBuilt.skipFor(prop(ev, 'RECURRENCE-ID')!, source)) skip.add(d);
+          }
           if (skip.size) repeat.skip = [...skip].sort();
         }
         emit(master!, masterBuilt, { uid });
       }
-      for (const ex of exceptions) {
-        if (isCancelled(ex) || isDeclinedBySelf(ex, cal.self)) continue;
-        const built = buildSchedule(ex, cal, device, counts, todayDay);
+      for (const { ev: ex, source } of exceptions) {
+        if (isCancelled(ex) || isDeclinedBySelf(ex, source.self ?? cal.self)) continue;
+        const built = buildSchedule(ex, source, device, counts, todayDay);
         if (!built) continue;
         delete built.trackers.repeat;
-        emit(ex, built, { uid, rid: prop(ex, 'RECURRENCE-ID')!.value.trim() });
+        emit(ex, built, { uid, rid: prop(ex, 'RECURRENCE-ID')!.value.trim() }, source);
       }
     }
   }
@@ -805,5 +836,10 @@ export async function parseGoogleCalendar(file: File, onProgress?: (msg: string)
   onProgress?.(msg('readingCalendar'));
   const files = await readFiles(file);
   onProgress?.(msg('readingEvents'));
-  return parseCalendarFiles(files);
+  try {
+    return parseCalendarFiles(files);
+  } catch (err) {
+    if (err instanceof IcsLimitError) throw new ImportTooLargeError(ICS_LIMIT_MESSAGES[err.limit]());
+    throw err;
+  }
 }

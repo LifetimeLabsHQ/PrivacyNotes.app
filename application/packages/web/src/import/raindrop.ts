@@ -19,7 +19,7 @@
  * left out with a warning: the app shows each site's icon instead.
  */
 
-import { buildLinkBody, linkDomain, updateLinkBody } from '../linkBody';
+import { bookmarkHttpUrl, buildLinkBody, linkDomain, updateLinkBody } from '../linkBody';
 import { escapeMarkdownText, guardMarkdownLineStart } from '../markdownEscape';
 import i18n from '../i18n';
 import { buildFolderTree } from './folderImport';
@@ -28,6 +28,7 @@ import { linkifyLiteralText, linkifyMarkdown } from './linkify';
 import { readCsvTable } from './passwordCsv';
 import { openZip } from './zipOpen';
 import { zipEntryText } from './zipEntry';
+import { nextTask } from '../nextTask';
 import type { ImportedNote, ParsedImport } from './types';
 
 const msg = (key: string, options: Record<string, unknown> = {}): string => i18n.t(`importLog:raindrop.${key}`, options);
@@ -49,7 +50,7 @@ function plainToMarkdown(text: string): string {
 /** `Highlight:<text>` blocks, each with its optional sticky note. */
 export function parseHighlights(cell: string): Array<{ text: string; note: string }> {
   const out: Array<{ text: string; note: string }> = [];
-  for (const block of cell.split(/\n\n(?=Highlight:)/)) {
+  for (const block of cell.replace(/\r\n?/g, '\n').split(/\n\n(?=Highlight:)/)) {
     if (!block.startsWith('Highlight:')) continue;
     const rest = block.slice('Highlight:'.length);
     const at = rest.indexOf('\nSticky notes:');
@@ -75,13 +76,6 @@ function raindropNotes(note: string, excerpt: string, highlights: Array<{ text: 
   return parts.join('\n\n');
 }
 
-/** An ISO date the file gives, or null when it is missing or impossible. */
-function isoOrNull(raw: string): string | null {
-  const ms = Date.parse(raw);
-  if (Number.isNaN(ms) || ms <= 0 || ms > Date.now() + 86_400_000) return null;
-  return new Date(ms).toISOString();
-}
-
 async function csvFile(file: File): Promise<File> {
   if (!/\.zip$/i.test(file.name)) return file;
   const zip = await openZip(file);
@@ -94,40 +88,76 @@ async function csvFile(file: File): Promise<File> {
   return new File([await zipEntryText(entry)], 'export.csv', { type: 'text/csv' });
 }
 
-export async function parseRaindrop(file: File): Promise<ParsedImport> {
+export async function parseRaindrop(file: File, onProgress?: (status: string) => void): Promise<ParsedImport> {
   const { rows, col } = await readCsvTable(await csvFile(file));
   if (COLUMNS.some((c) => col(c) < 0)) throw new Error(msg('notRaindrop'));
-  const cell = (row: string[], name: string) => {
-    const i = col(name);
-    return i < 0 ? '' : (row[i] ?? '');
-  };
+  const cUrl = col('url');
+  const cTitle = col('title');
+  const cNote = col('note');
+  const cExcerpt = col('excerpt');
+  const cHighlights = col('highlights');
+  const cTags = col('tags');
+  const cCreated = col('created');
+  const cFolder = col('folder');
+  const cCover = col('cover');
+  const cFavorite = col('favorite');
+  const at = (row: string[], idx: number) => (idx < 0 ? '' : (row[idx] ?? ''));
 
   const now = new Date().toISOString();
+  const maxMs = Date.now() + 86_400_000;
   const notes: ImportedNote[] = [];
+  const dirSet = new Set<string>();
+  const folderSegCache = new Map<string, { path: string[]; key: string }>();
+  const rootOnly = { path: [ROOT_FOLDER], key: ROOT_FOLDER };
   let skipped = 0;
   let covers = 0;
-  for (const row of rows) {
-    const url = cell(row, 'url').trim();
-    if (!/^https?:\/\//i.test(url)) {
+
+  for (let i = 0; i < rows.length; i++) {
+    if (i > 0 && (i % 5000) === 0) {
+      onProgress?.(`${i18n.t('importExport:status.readingFile')} (${i.toLocaleString()} / ${rows.length.toLocaleString()})`);
+      await nextTask();
+    }
+    const row = rows[i]!;
+    const url = at(row, cUrl).trim();
+    const target = /^https?:\/\//i.test(url) ? bookmarkHttpUrl(url) : null;
+    if (!target) {
       skipped++;
       continue;
     }
-    try {
-      void new URL(url);
-    } catch {
-      skipped++;
-      continue;
+    // Raindrop stores the URL or bare domain as the title of a bookmark with none.
+    const rawTitle = at(row, cTitle).trim();
+    const title = rawTitle === url || rawTitle === linkDomain(target) ? '' : rawTitle;
+    const noteCell = at(row, cNote);
+    const excerptCell = at(row, cExcerpt);
+    const hlCell = at(row, cHighlights);
+    const text = noteCell || excerptCell || hlCell
+      ? raindropNotes(noteCell, excerptCell, hlCell ? parseHighlights(hlCell) : [])
+      : '';
+    const body = text ? updateLinkBody(buildLinkBody(target), { notes: text }) : buildLinkBody(target);
+    const tagsCell = at(row, cTags);
+    const tags = tagsCell ? normalizeTagList(tagsCell.split(',')) : [];
+    const createdCell = at(row, cCreated);
+    let created = now;
+    if (createdCell) {
+      const ms = Date.parse(createdCell);
+      if (!Number.isNaN(ms) && ms > 0 && ms <= maxMs) created = new Date(ms).toISOString();
     }
-    // Raindrop stores the URL as the title of a bookmark with none.
-    const rawTitle = cell(row, 'title').trim();
-    const title = rawTitle === url || rawTitle === linkDomain(url) ? '' : rawTitle;
-    const text = raindropNotes(cell(row, 'note'), cell(row, 'excerpt'), parseHighlights(cell(row, 'highlights')));
-    const body = text ? updateLinkBody(buildLinkBody(url), { notes: text }) : buildLinkBody(url);
-    const tags = normalizeTagList(cell(row, 'tags').split(','));
-    const created = isoOrNull(cell(row, 'created')) ?? now;
-    const folder = cell(row, 'folder').trim();
-    const segments = folder && folder !== UNSORTED ? folder.split(' / ').map((s) => s.trim().replace(/\//g, '-')).filter(Boolean) : [];
-    if (cell(row, 'cover').trim()) covers++;
+    const folder = at(row, cFolder).trim();
+    let folderInfo = rootOnly;
+    if (folder && folder !== UNSORTED) {
+      const cached = folderSegCache.get(folder);
+      if (cached) {
+        folderInfo = cached;
+      } else {
+        const segments = folder.split(' / ').map((s) => s.trim().replace(/\//g, '-')).filter(Boolean);
+        const path = [ROOT_FOLDER, ...segments];
+        folderInfo = { path, key: path.join('/') };
+        folderSegCache.set(folder, folderInfo);
+      }
+    }
+    dirSet.add(folderInfo.key);
+    if (cCover >= 0 && at(row, cCover).trim()) covers++;
+    const fav = cFavorite >= 0 && at(row, cFavorite).trim().toLowerCase() === 'true';
     notes.push({
       title,
       body,
@@ -135,8 +165,8 @@ export async function parseRaindrop(file: File): Promise<ParsedImport> {
       createdAt: created,
       updatedAt: created,
       type: 'link',
-      folderPath: [ROOT_FOLDER, ...segments],
-      ...(cell(row, 'favorite').trim().toLowerCase() === 'true' ? { starred: true } : {}),
+      folderPath: folderInfo.path,
+      ...(fav ? { starred: true } : {}),
     });
   }
   // The browser importer's wording: the same refusal.
@@ -146,9 +176,11 @@ export async function parseRaindrop(file: File): Promise<ParsedImport> {
   if (skipped > 0) warnings.push(msg('skipped', { count: skipped }));
   if (covers > 0) warnings.push(msg('covers', { count: covers }));
 
-  const dirPaths = [...new Set(notes.map((n) => (n.folderPath ?? []).join('/')))];
-  const { folders, dirToFolderId } = buildFolderTree(dirPaths);
-  for (const n of notes) n.folderId = dirToFolderId.get((n.folderPath ?? []).join('/')) ?? null;
+  const { folders, dirToFolderId } = buildFolderTree([...dirSet]);
+  for (let i = 0; i < notes.length; i++) {
+    const n = notes[i]!;
+    n.folderId = dirToFolderId.get((n.folderPath ?? []).join('/')) ?? null;
+  }
 
   return {
     notes,

@@ -1,13 +1,17 @@
+import { referenceBody } from '../tasks/standaloneFormat';
 import type { SupabaseClient } from '@notes/shared';
 import { blobBackend, type BlobBackend, type BlobEntry } from '../blobStore';
-import { db } from '../db';
+import { attachmentCacheUuid, cachedMediaCount, db, deleteCachedAttachments } from '../db';
 import { isDemoMode } from '../demo';
 import { recalculateQuota } from '../devices';
+import { readFlushStashBodies } from '../flushStash';
+import type { ImageStore } from '../imageStore';
+import { unopenedRowIds } from '../unopenedRows';
+import { waitingCount } from '../waitingVersions';
 import { extractImageIds } from '../imageProcessing';
 import { isUnsyncedLocalVault } from '../localOnly';
 import { extractAttachmentIds } from '../mediaRefs';
 import { noteVersionActivity } from '../noteVersions';
-import type { ObjectStore } from '../ownStorageObjects';
 
 /** Grace period a deferred blob sits in the queue before it becomes
  * eligible for actual Storage removal. 24h: it only has to cover the
@@ -63,8 +67,12 @@ export function markVersionActivity(): void {
 
 /** Hold the blobs `body` names until the returned release runs (once). */
 export function holdBlobsForVersion(body: string): () => void {
+  return holdBlobIds([...extractImageIds(body), ...extractAttachmentIds(body)]);
+}
+
+// Backup preview can depend on the only local copy before a note names it.
+export function holdBlobIds(ids: readonly string[]): () => void {
   versionActivity += 1;
-  const ids = [...extractImageIds(body), ...extractAttachmentIds(body)];
   for (const id of ids) heldForVersions.set(id, (heldForVersions.get(id) ?? 0) + 1);
   let released = false;
   return () => {
@@ -92,10 +100,19 @@ export async function findRefsAnywhere(uuids: string[]): Promise<Set<string>> {
   const referenced = new Set<string>();
   const remaining = new Set(uuids);
 
+  for (const body of readFlushStashBodies()) {
+    for (const uuid of remaining) {
+      if (body.includes(uuid)) {
+        referenced.add(uuid);
+        remaining.delete(uuid);
+      }
+    }
+  }
   await db.notes.each((note) => {
     if (remaining.size === 0) return;
+    const body = referenceBody(note);
     for (const uuid of remaining) {
-      if (note.body.includes(uuid)) {
+      if (body.includes(uuid)) {
         referenced.add(uuid);
         remaining.delete(uuid);
       }
@@ -103,6 +120,22 @@ export async function findRefsAnywhere(uuids: string[]): Promise<Set<string>> {
   });
 
   return referenced;
+}
+
+export async function incompleteMirror(): Promise<boolean> {
+  return (await waitingCount()) > 0 || (await unopenedRowIds()).length > 0;
+}
+
+// Keep the local retry until the server acknowledges the veto. The pending
+// table covers both attachments and images, even on a device with one store.
+export async function cancelRestoredFiles(imageStore: ImageStore, ids: string[]): Promise<void> {
+  if (!ids.length || imageStore.ownershipLost?.()) return;
+  const taken = await imageStore.cancelPendingGC(ids).catch(() => null);
+  if (taken === null || imageStore.ownershipLost?.()) return;
+  await uploadAgainWhatThePurgeTook(ids.filter((id) => !taken.has(id)), imageStore);
+  if (imageStore.ownershipLost?.()) return;
+  await db.blobGC.bulkDelete(ids);
+  if (!imageStore.ownershipLost?.()) await imageStore.recountQuota();
 }
 
 /**
@@ -115,8 +148,10 @@ export async function dropLocalCopies(uuids: string[]): Promise<void> {
   if (uuids.length === 0) return;
   await db.imageCache.bulkDelete(uuids);
   await db.imageDedup.where('uuid').anyOf(uuids).delete();
-  await db.attachmentCache.bulkDelete(uuids);
+  await deleteCachedAttachments(uuids);
   await db.attachmentDedup.where('uuid').anyOf(uuids).delete();
+  // The text search read out of them goes with them.
+  await db.attachmentTextCache.bulkDelete(uuids);
 }
 
 /**
@@ -125,15 +160,23 @@ export async function dropLocalCopies(uuids: string[]): Promise<void> {
  * goes up again by the retry sweep; an object still there answers 409 and
  * settles through the recount, no second charge. A restore calls it too.
  */
-export async function uploadAgainWhatThePurgeTook(uuids: string[]): Promise<void> {
+export async function uploadAgainWhatThePurgeTook(uuids: string[], store?: Pick<ImageStore, 'ownershipLost'>): Promise<void> {
   for (const uuid of uuids) {
-    const table = (await db.imageCache.get(uuid)) ? db.imageDedup : (await db.attachmentCache.get(uuid)) ? db.attachmentDedup : null;
-    if (!table) continue;
-    const marked = await table.where('uuid').equals(uuid).modify({ pendingUpload: 1, quotaBlocked: 0 });
-    // A copy this device downloaded has no upload row (only the uploader and
-    // the importers write one), and the retry sweep reads rows. Its key is
-    // not a content hash, so it can never stand in for another row.
-    if (marked === 0) await table.put({ hash: `restore:${uuid}`, uuid, encryptedSize: 0, pendingUpload: 1 });
+    if (store?.ownershipLost?.()) return;
+    await db.transaction('rw', [db.imageCache, db.imageDedup, db.attachmentCache, db.attachmentDedup], async () => {
+      // The cache read waits for earlier writers. Recheck ownership once
+      // this transaction has the stores, before queuing an upload.
+      const image = await db.imageCache.get(uuid);
+      if (store?.ownershipLost?.()) return;
+      const file = !image && await cachedMediaCount(uuid, false);
+      const table = image ? db.imageDedup : file ? db.attachmentDedup : null;
+      if (!table || store?.ownershipLost?.()) return;
+      const marked = await table.where('uuid').equals(uuid).modify({ pendingUpload: 1, quotaBlocked: 0 });
+      // A copy this device downloaded has no upload row (only the uploader and
+      // the importers write one), and the retry sweep reads rows. Its key is
+      // not a content hash, so it can never stand in for another row.
+      if (marked === 0 && !store?.ownershipLost?.()) await table.put({ hash: `restore:${uuid}`, uuid, encryptedSize: 0, pendingUpload: 1 });
+    });
   }
 }
 
@@ -143,17 +186,19 @@ export async function uploadAgainWhatThePurgeTook(uuids: string[]): Promise<void
  * an object whose note had not arrived or whose hash this device remembered;
  * only the holder of the bytes can put it back. Refused or waiting rows stay.
  */
-export async function uploadAgainWhatIsMissing(inBucket: ReadonlySet<string>): Promise<void> {
+export async function uploadAgainWhatIsMissing(inBucket: ReadonlySet<string>, current = () => true): Promise<void> {
   const cached = [
     ...(await db.imageCache.toCollection().primaryKeys()),
-    ...(await db.attachmentCache.toCollection().primaryKeys()),
+    ...(await db.attachmentCache.toCollection().primaryKeys()).map(attachmentCacheUuid),
   ].filter((uuid) => !inBucket.has(uuid));
   if (cached.length === 0) return;
   const remaining = new Set(cached);
   const named: string[] = [];
   await db.notes.where('deleted').equals(0).each((note) => {
+    if (!remaining.size) return;
+    const body = referenceBody(note);
     for (const uuid of remaining) {
-      if (note.body.includes(uuid)) {
+      if (body.includes(uuid)) {
         named.push(uuid);
         remaining.delete(uuid);
       }
@@ -169,7 +214,7 @@ export async function uploadAgainWhatIsMissing(inBucket: ReadonlySet<string>): P
   }
   if (missing.length === 0) return;
   console.warn('[imageGC] uploading again', missing.length, 'blob(s) the bucket lacks');
-  await uploadAgainWhatThePurgeTook(missing);
+  await uploadAgainWhatThePurgeTook(missing, { ownershipLost: () => !current() });
 }
 
 /** Every object the store holds for the account, or null when the listing
@@ -191,10 +236,10 @@ export async function listBucket(backend: BlobBackend): Promise<BlobEntry[] | nu
  * restore). A restore skips cached blobs the server may lack, and a sign-out
  * before the next daily reconcile loses them. A failed listing waits for it.
  */
-export async function uploadAgainAfterRestore(supabase: SupabaseClient, pubkey: string): Promise<void> {
+export async function uploadAgainAfterRestore(supabase: SupabaseClient, pubkey: string, current = () => true): Promise<void> {
   if (isDemoMode() || isUnsyncedLocalVault() || navigator.onLine === false) return;
   const objects = await listBucket(blobBackend(supabase, pubkey));
-  if (objects) await uploadAgainWhatIsMissing(new Set(objects.map((o) => o.uuid)));
+  if (objects && current()) await uploadAgainWhatIsMissing(new Set(objects.map((o) => o.uuid)), current);
 }
 
 /** One page of a store listing. */
@@ -207,7 +252,7 @@ export const LIST_PAGE = 1000;
  * each name, in our server's time. A lost record only waits longer.
  */
 export const bucketSeenKey = (pubkey: string) => `bucketFirstSeen:${pubkey}`;
-export async function firstSeen(key: string, names: readonly string[], serverNow: number): Promise<Map<string, number>> {
+export async function firstSeen(key: string, names: readonly string[], serverNow: number, moved: () => boolean): Promise<Map<string, number>> {
   let earlier: Record<string, unknown> = {};
   try {
     const entry = await db.kv.get(key);
@@ -222,7 +267,7 @@ export async function firstSeen(key: string, names: readonly string[], serverNow
     seen.set(name, typeof at === 'number' && Number.isFinite(at) && at <= serverNow ? at : serverNow);
   }
   // A write that fails throws, and the pass deletes nothing.
-  await db.kv.put({ key, value: JSON.stringify(Object.fromEntries(seen)) });
+  if (!moved()) await db.kv.put({ key, value: JSON.stringify(Object.fromEntries(seen)) });
   return seen;
 }
 
@@ -231,7 +276,7 @@ export async function firstSeen(key: string, names: readonly string[], serverNow
  * ownStorageUse.ts): whether it is the person's, its backend, and whether the
  * account's choice is still that store, asked right before a removal.
  */
-export type PassStore = { own: boolean; backend: BlobBackend; objects?: ObjectStore; notes?: 'storage'; same: () => Promise<boolean> };
+export type PassStore = NonNullable<Awaited<ReturnType<typeof import('../ownStorageUse').storeNow>>>;
 
 /** How long the copies a move left behind stay, so a device that had not caught up still finds them (4.5). */
 export const RETIRE_AFTER_MS = 7 * 24 * 60 * 60 * 1000;

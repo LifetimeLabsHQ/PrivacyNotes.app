@@ -4,9 +4,11 @@ import { UpdateToast } from './UpdateToast';
 import { startVersionPolling } from './versionCheck';
 import { detectPlatform } from './devices';
 import { exitWritesRun, flushEditorsForExit, tabEditWaits } from './flushStash';
+import { finishFileWrites, resumeFileEditing } from './markdownFolder/fileExit';
 import { usesOfficialServer } from './hosts';
 import { openExternal } from './openExternal';
 import { siteHref } from './siteLinks';
+import { reportVersionFloor, useBelowVersionFloor } from './versionFloor';
 
 const IS_DESKTOP = detectPlatform() !== 'web';
 const RELOAD_FLUSH_SETTLE_MS = 300;
@@ -14,29 +16,35 @@ const RELOAD_FLUSH_MAX_MS = 2_000;
 const RELOAD_FLUSH_POLL_MS = 50;
 
 /**
- * Bottom-right toast for when the server runs a newer version than this
- * client. Update flushes open editors (including Markdown folder files,
- * which have no flush stash) and reloads; dismiss hides it until the next
- * poll re-detects the mismatch. Skipped in Tauri: the app bundles its own.
+ * Bottom-right toast when the server serves a newer version than this tab.
+ * Flushes open editors and Markdown files before reload; below /version.json's
+ * minVersion, sync pauses and the toast stays non-dismissible. Skipped in Tauri.
  */
 export function VersionUpdateToast() {
   const { t } = useTranslation('common');
   const [serverVersion, setServerVersion] = useState<string | null>(null);
   const [hidden, setHidden] = useState(false);
   const [reloading, setReloading] = useState(false);
+  const belowFloor = useBelowVersionFloor();
 
   useEffect(() => {
     if (IS_DESKTOP) return;
-    return startVersionPolling((v) => {
-      setServerVersion(v);
-      setHidden(false);
-    });
+    return startVersionPolling(
+      (v) => {
+        setServerVersion(v);
+        setHidden(false);
+      },
+      (minVersion) => {
+        reportVersionFloor(minVersion);
+      },
+    );
   }, []);
 
-  if (!serverVersion || hidden) return null;
+  const required = !IS_DESKTOP && belowFloor;
+  if ((!serverVersion && !required) || (hidden && !required)) return null;
 
   const handleRefresh = async () => {
-    if (reloading) return;
+    if (reloading || navigator.onLine === false) return;
     setReloading(true);
     flushEditorsForExit();
     const start = Date.now();
@@ -48,17 +56,22 @@ export function VersionUpdateToast() {
     while ((Date.now() < settled || tabEditWaits() || exitWritesRun()) && Date.now() < deadline) {
       await new Promise((resolve) => setTimeout(resolve, RELOAD_FLUSH_POLL_MS));
     }
-    window.location.reload();
+    if (await finishFileWrites(RELOAD_FLUSH_MAX_MS)) {
+      if (navigator.onLine) return window.location.reload();
+      resumeFileEditing();
+    }
+    setReloading(false);
   };
 
   return (
     <UpdateToast
-      version={serverVersion}
+      version={serverVersion ?? undefined}
       actionLabel={t('updateToast.refresh')}
+      required={required}
       busy={reloading}
       onAction={() => void handleRefresh()}
-      onChangelog={usesOfficialServer() ? () => openExternal(siteHref('/changelog')) : undefined}
-      onDismiss={reloading ? undefined : () => setHidden(true)}
+      onChangelog={required || !usesOfficialServer() ? undefined : () => openExternal(siteHref('/changelog'))}
+      onDismiss={required || reloading ? undefined : () => setHidden(true)}
     />
   );
 }

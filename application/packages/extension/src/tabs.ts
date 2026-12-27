@@ -1,3 +1,4 @@
+import { pageAlias } from './pageAlias';
 import { browser, type Browser } from 'wxt/browser';
 import { clippable } from './clipping';
 
@@ -9,11 +10,7 @@ export function tabDedupeKey(url: string): string {
   try {
     const u = new URL(url);
     if (u.protocol !== 'http:' && u.protocol !== 'https:') return '';
-    const host = u.hostname.toLowerCase().replace(/^www\./, '');
-    const port = u.port ? `:${u.port}` : '';
-    const path = u.pathname.replace(/\/+$/, '') || '/';
-    const hashRoute = /^#[/!]/.test(u.hash) ? u.hash : '';
-    return `${host}${port}${path}${u.search}${hashRoute}`;
+    return pageAlias(u);
   } catch {
     return '';
   }
@@ -42,17 +39,24 @@ export function siteMovedTo(shown: string, next: string | undefined): string | n
   }
 }
 
+export async function currentWindowPrivate(): Promise<boolean | undefined> {
+  if (!browser.windows?.getCurrent) return browser.extension?.inIncognitoContext ?? false;
+  return (await browser.windows.getCurrent().catch(() => undefined))?.incognito;
+}
+
 /** The tab in front in the window the person used last. When the focused
  *  window is one of the extension's own popup windows (`popup.html?window=1`
  *  or Firefox's biometric window), fall back to the active tab of a normal
  *  browser window so Fill, Clip and menus still see the web page behind it. */
 export async function activeTab(): Promise<Browser.tabs.Tab | undefined> {
-  const [tab] = await browser.tabs.query({ active: true, lastFocusedWindow: true });
+  const incognito = await currentWindowPrivate();
+  if (incognito === undefined) return undefined;
+  const [tab] = (await browser.tabs.query({ active: true, lastFocusedWindow: true })).filter((t) => (t.incognito ?? false) === incognito);
   const own = browser.runtime?.getURL?.('/');
   if (!tab || (own && tab.url?.startsWith(own))) {
     const normal = await browser.tabs.query({ active: true, windowType: 'normal' }).catch(() => []);
     const web = normal
-      .filter((t) => !own || !t.url?.startsWith(own))
+      .filter((t) => t.incognito === incognito && (!own || !t.url?.startsWith(own)))
       .sort((a, b) => ((b as { lastAccessed?: number }).lastAccessed ?? 0) - ((a as { lastAccessed?: number }).lastAccessed ?? 0));
     if (web[0]) return web[0];
   }
@@ -69,7 +73,7 @@ interface WindowTabItem {
   title: string;
   /** True when every open copy of this URL in the window is pinned. */
   pinned: boolean;
-  /** Non-pinned browser tab ids to close if the user ticks "Close saved tabs". */
+  /** Non-pinned IDs at this exact address to close if the user ticks "Close saved tabs". */
   closableTabIds: number[];
   /** Browser tab group title when the tab belongs to a named group. */
   groupTitle?: string;
@@ -77,6 +81,7 @@ interface WindowTabItem {
 
 export interface WindowTabsSnapshot {
   windowId: number | null;
+  incognito: boolean;
   tabs: WindowTabItem[];
   collapsedCount: number;
   hasGroups: boolean;
@@ -99,7 +104,7 @@ export function collapseWindowTabs(
   rawTabs: readonly RawWindowTab[],
   groupTitles: ReadonlyMap<number, string>,
   onlyHighlighted = false,
-): Omit<WindowTabsSnapshot, 'windowId'> {
+): Omit<WindowTabsSnapshot, 'windowId' | 'incognito'> {
   const highlighted = onlyHighlighted ? rawTabs.filter((t) => t.highlighted === true) : [];
   const source = onlyHighlighted && highlighted.length > 1 ? highlighted : rawTabs;
   const byKey = new Map<string, WindowTabItem>();
@@ -121,7 +126,7 @@ export function collapseWindowTabs(
     const existing = byKey.get(key);
     if (existing) {
       collapsedCount += 1;
-      if (!pinned && typeof raw.id === 'number') existing.closableTabIds.push(raw.id);
+      if (url === existing.url && !pinned && typeof raw.id === 'number') existing.closableTabIds.push(raw.id);
       if (!pinned) existing.pinned = false;
       if (!existing.groupTitle && groupTitle) existing.groupTitle = groupTitle;
       continue;
@@ -146,15 +151,18 @@ export function collapseWindowTabs(
  *  (falling back to the last focused window when opened in a standalone popup).
  *  Uses existing http/https host access - no `tabs` permission prompt needed. */
 export async function listWindowTabs(onlyHighlighted = false): Promise<WindowTabsSnapshot> {
-  let rawTabs = await browser.tabs.query({ currentWindow: true });
+  const incognito = await currentWindowPrivate();
+  if (incognito === undefined) return { windowId: null, incognito: false, tabs: [], collapsedCount: 0, hasGroups: false };
+  const inWindowMode = (tab: Browser.tabs.Tab) => tab.incognito === incognito;
+  let rawTabs = (await browser.tabs.query({ currentWindow: true })).filter(inWindowMode);
   if (!rawTabs.some((t) => clippable(t.url))) {
-    const fallback = await browser.tabs.query({ lastFocusedWindow: true });
+    const fallback = (await browser.tabs.query({ lastFocusedWindow: true })).filter(inWindowMode);
     if (fallback.some((t) => clippable(t.url))) {
       rawTabs = fallback;
     } else {
       // Standalone popup windows (`?window=1`) are both currentWindow and
       // lastFocusedWindow; pick the most recently used normal browser window.
-      const normal = await browser.tabs.query({ windowType: 'normal' }).catch(() => []);
+      const normal = (await browser.tabs.query({ windowType: 'normal' }).catch(() => [])).filter(inWindowMode);
       const web = normal
         .filter((t) => clippable(t.url) && typeof t.windowId === 'number')
         .sort((a, b) => ((b as { lastAccessed?: number }).lastAccessed ?? 0) - ((a as { lastAccessed?: number }).lastAccessed ?? 0));
@@ -181,24 +189,28 @@ export async function listWindowTabs(onlyHighlighted = false): Promise<WindowTab
     // Older browsers or profiles without tabGroups fall back cleanly to no groups.
   }
   const collapsed = collapseWindowTabs(rawTabs as RawWindowTab[], groupTitles, onlyHighlighted);
-  return { windowId, ...collapsed };
+  return { windowId, incognito, ...collapsed };
 }
 
 /** Close checked non-pinned tabs after their sealed batch is safely stored.
  *  Never closes pinned tabs; opens a fresh tab first if closing every tab in
  *  the window so the browser window stays alive. */
-export async function closeSavedTabs(tabIds: readonly number[], windowId: number | null): Promise<void> {
-  if (!tabIds.length) return;
-  const want = new Set(tabIds);
-  const current = windowId !== null
-    ? await browser.tabs.query({ windowId }).catch(() => [])
-    : await browser.tabs.query({ lastFocusedWindow: true }).catch(() => []);
-  const toClose = current
-    .filter((t) => typeof t.id === 'number' && want.has(t.id) && !t.pinned)
-    .map((t) => t.id!);
+export async function closeSavedTabs(saved: readonly WindowTabItem[], windowId: number | null): Promise<void> {
+  const want = new Map<number, string>();
+  for (const item of saved) for (const id of item.closableTabIds) want.set(id, item.url);
+  if (!want.size || windowId === null) return;
+  const read = () => browser.tabs.query({ windowId }).catch(() => []);
+  const matching = (tabs: Browser.tabs.Tab[]) => tabs.flatMap((tab) => {
+    if (tab.id == null || !tab.url || tab.pinned || tab.pendingUrl) return [];
+    return want.get(tab.id) === tab.url ? [tab.id] : [];
+  });
+  const current = await read();
+  let toClose = matching(current);
   if (!toClose.length) return;
-  if (current.length > 0 && toClose.length >= current.length) {
-    await browser.tabs.create(windowId !== null ? { windowId, active: true } : { active: true }).catch(() => undefined);
+  if (toClose.length === current.length) {
+    const spare = await browser.tabs.create({ windowId, active: true }).catch(() => null);
+    if (!spare) return;
+    toClose = matching(await read());
   }
-  await browser.tabs.remove(toClose).catch(() => undefined);
+  if (toClose.length) await browser.tabs.remove(toClose).catch(() => undefined);
 }

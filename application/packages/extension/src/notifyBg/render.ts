@@ -3,10 +3,11 @@ import type { LoginCopyEntry } from '@notes/shared/extension';
 import { newLoginField } from '@web/loginExtras';
 import { bindingKeyText } from '@web/shortcutMatch';
 import { readConnection } from '../connection';
-import type { LoginFormDraft } from '../draft';
+import { entryDraftHash, type LoginFormDraft } from '../draft';
 import { originOf } from '../fill/choose';
 import { startI18n, t, uiDir } from '../i18n';
 import { INLINE_CLICK_GUARD_MS } from '../inlineSecurity';
+import { siteWarningText } from '../inlineTypes';
 import type {
   InlineNotifyCandidate,
   InlineNotifyLabels,
@@ -15,8 +16,9 @@ import type {
   NotifyCapturedCredentials,
 } from '../inlineTypes';
 import { readLastFill } from '../lastFill';
-import { allEntries, isUnlocked } from '../logins';
-import { loginsOf } from '../match';
+import { allEntries, isUnlocked, unlockId } from '../logins';
+import { clearSiteTrust, getSiteWarning } from '../lookalike';
+import { loginsOf, matchedUsername } from '../match';
 import { decideSavePrompt } from '../notifyDecision';
 import { hasActivePasskeyRequest } from '../passkeyDoor';
 import { readPrefs } from '../prefs';
@@ -38,7 +40,9 @@ import {
 export async function labelsForNotify(): Promise<InlineNotifyLabels> {
   await startI18n();
   return {
+    cancel: t('common:actions.cancel'),
     saveTitle: t('notify.saveTitle'),
+    chooseLogin: t('notes:totpAttach.allLoginsHeading'),
     updateTitle: t('notify.updateTitle'),
     unlockTitle: t('notify.unlockTitle'),
     saveButton: t('common:actions.save'),
@@ -73,7 +77,8 @@ export function editLoginDraftFromEntry(
     name: entry.name,
     site,
     extraSites,
-    username: entry.username || fallbackUsername,
+    username: entry.username || (matchedUsername(entry, fallbackUsername) ? '' : fallbackUsername),
+    extraUsernames: entry.extraUsernames,
     password: nextPassword,
     totp: entry.totp,
     expires: entry.expires ?? '',
@@ -92,7 +97,7 @@ export async function evaluateAndRender(
   opts: { pushOnly?: boolean; lockGen: number },
 ): Promise<void> {
   const gen = opts.lockGen;
-  if (gen !== lockGeneration) return;
+  if (gen !== lockGeneration || pending.state === 'guiding') return;
   const [conn, prefs, unlocked, passkeyActive, found, lastFill, labels, shortcuts] = await Promise.all([
     readConnection(),
     readPrefs(),
@@ -104,13 +109,28 @@ export async function evaluateAndRender(
     readShortcuts(),
   ]);
   if (gen !== lockGeneration) return;
+  const [tab, current, unlock] = await Promise.all([
+    browser.tabs.get(pending.tabId).catch(() => null),
+    readPendingForTab(pending.tabId),
+    pending.guided ? unlockId() : null,
+  ]);
+  if (gen !== lockGeneration || current?.id !== pending.id || current.state === 'confirmed') return;
   if (!conn?.logins) {
     await dropNotifyTab(pending.tabId);
     return;
   }
-  const effectiveTabUrl = tabUrlNow ?? pending.tabUrl;
-  const logins = unlocked && found ? loginsOf(found.entries) : [];
-  if (tabUrlNow && !isSameOrEquivDestination(pending.url, tabUrlNow, logins)) {
+  if (!tab?.url || (tabUrlNow && originOf(tab.url) !== originOf(tabUrlNow))) return;
+  const effectiveTabUrl = tab.url;
+  const guided = pending.guided;
+  let logins = unlocked && found ? loginsOf(found.entries) : [];
+  if (guided) {
+    logins = logins.filter((l) => l.item === guided.item && entryDraftHash(l) === guided.hash);
+    if (logins.length !== 1 || guided.unlock !== unlock || originOf(effectiveTabUrl) !== originOf(pending.url)) {
+      await dropNotifyTab(pending.tabId, pending.id);
+      return;
+    }
+  }
+  if (!isSameOrEquivDestination(pending.url, effectiveTabUrl, logins)) {
     await dropNotifyTab(pending.tabId);
     return;
   }
@@ -137,31 +157,43 @@ export async function evaluateAndRender(
     captured,
   });
 
-  if (decision.kind === 'none') {
+  if (decision.kind === 'none' || (guided && decision.kind !== 'update')) {
     await dropNotifyTab(pending.tabId);
     return;
   }
 
+  const slot = livePorts.get(pending.tabId);
+  const warning = opts.pushOnly && unlocked && found ? await getSiteWarning(pending.tabId, effectiveTabUrl, loginsOf(found.entries)) : null;
+  if (gen !== lockGeneration || warning === 'locked' || livePorts.get(pending.tabId) !== slot) return;
+  const changedReview = (slot?.trustChallenge ?? undefined) !== warning?.challenge;
   const nextCandidateIds = decision.kind === 'update' ? decision.candidates.map((c) => c.item) : [];
-  const nextGuard = pending.state === 'ready' ? pending.guardUntilMs : Date.now() + INLINE_CLICK_GUARD_MS;
+  const nextGuard = opts.pushOnly && !changedReview && pending.mode === decision.kind ? pending.guardUntilMs : Date.now() + INLINE_CLICK_GUARD_MS;
   const pushOnly = Boolean(opts?.pushOnly);
   const nextNonce = pushOnly && pending.notifyNonce ? pending.notifyNonce : crypto.randomUUID();
   const updated: PendingSavePrompt = {
     ...pending,
     tabUrl: effectiveTabUrl,
     state: 'ready',
+    mode: decision.kind,
     notifyNonce: nextNonce,
     candidateIds: nextCandidateIds,
     guardUntilMs: nextGuard,
   };
-  const wrote = await writePendingForTab(pending.tabId, updated, gen, unlocked);
+  const wrote = await writePendingForTab(
+    pending.tabId, updated, gen, unlocked, pending.id, pushOnly ? pending.notifyNonce : undefined,
+  );
   if (!wrote || gen !== lockGeneration) return;
 
   const dir = uiDir();
   const theme: InlineTheme = pending.theme ?? 'light';
   const saveHint = bindingKeyText({ mod: true, key: 'Enter' });
   let render: InlineNotifyRender;
-  if (decision.kind === 'unlock') {
+  if (warning) {
+    render = {
+      mode: 'warning', theme, dir, host: warning.host, labels, guardUntilMs: nextGuard,
+      insecureHttp: decision.insecureHttp, ...siteWarningText(warning, t),
+    };
+  } else if (decision.kind === 'unlock') {
     render = {
       mode: 'unlock',
       theme,
@@ -193,25 +225,35 @@ export async function evaluateAndRender(
     }));
     render = {
       mode: 'update',
+      guided: !!guided,
       theme,
       dir,
       insecureHttp: decision.insecureHttp,
       host: decision.host,
       username: pending.username,
       candidates,
+      requestId: crypto.randomUUID(),
       chosenItemId: decision.chosenItemId,
-      labels,
+      labels: guided ? { ...labels, updateTitle: t('notify.changeAccepted', { site: decision.host }),
+        updateButton: t('notify.confirmChange') } : labels,
       guardUntilMs: nextGuard,
-      saveHint,
+      saveHint: guided ? undefined : saveHint,
     };
   }
 
   if (pushOnly) {
-    const slot = livePorts.get(pending.tabId);
-    if (slot?.verified) {
+    if (slot?.verified && livePorts.get(pending.tabId) === slot) {
+      if (warning || slot.trustChallenge) slot.trustChallenge = warning?.challenge ?? null;
+      slot.choices = render.mode === 'update' && decision.kind === 'update' ? {
+        requestId: render.requestId,
+        promptId: pending.id,
+        nonce: nextNonce,
+        hashes: new Map(decision.candidates.map((c) => [c.item, entryDraftHash(c)])),
+      } : undefined;
       try {
         slot.port.postMessage({ type: 'render', data: render });
       } catch {
+        if (slot.trustChallenge) clearSiteTrust(pending.tabId, slot.trustChallenge);
         livePorts.delete(pending.tabId);
       }
     }
@@ -220,6 +262,7 @@ export async function evaluateAndRender(
 
   const prevSlot = livePorts.get(pending.tabId);
   if (prevSlot) {
+    if (prevSlot.trustChallenge) clearSiteTrust(pending.tabId, prevSlot.trustChallenge);
     livePorts.delete(pending.tabId);
     try {
       prevSlot.port.disconnect();
@@ -232,6 +275,7 @@ export async function evaluateAndRender(
     pending.tabId,
     {
       type: 'notify:mount',
+      dir,
       nonce: nextNonce,
       expectedOrigin: topOrigin,
       remount: true,
@@ -254,14 +298,16 @@ export async function renderConfirmed(
     currentPassword: '',
     newPassword: '',
     state: 'confirmed',
+    candidateIds: [],
     confirmedMessage: message,
     confirmedError: error,
   };
-  const wrote = await writePendingForTab(tabId, updated, expectedLockGen, true);
+  const wrote = await writePendingForTab(tabId, updated, expectedLockGen, true, pending.id);
   if (!wrote || expectedLockGen !== lockGeneration) return;
   const slot = livePorts.get(tabId);
   const labels = await labelsForNotify();
-  if (expectedLockGen !== lockGeneration) return;
+  const current = await readPendingForTab(tabId);
+  if (expectedLockGen !== lockGeneration || livePorts.get(tabId) !== slot || current?.id !== pending.id) return;
   if (slot?.verified) {
     const payload: InlineNotifyRender = {
       mode: 'confirmed',
@@ -278,13 +324,12 @@ export async function renderConfirmed(
     }
   }
   clearTimer(confirmTimers, tabId);
-  confirmTimers.set(
-    tabId,
-    setTimeout(() => {
-      confirmTimers.delete(tabId);
-      void dropNotifyTab(tabId);
-    }, CONFIRM_HOLD_MS),
-  );
+  const timer = setTimeout(() => {
+    if (confirmTimers.get(tabId) !== timer) return;
+    confirmTimers.delete(tabId);
+    void dropNotifyTab(tabId, pending.id);
+  }, CONFIRM_HOLD_MS);
+  confirmTimers.set(tabId, timer);
 }
 
 export async function pushCurrentRenderToVerifiedPort(tabId: number, expectedLockGen: number): Promise<void> {

@@ -3,7 +3,8 @@
 //! matching the app's light or dark theme from WKWebView.themeColor. Refuses
 //! with "busy" if another modal controller is already in front.
 
-use super::{Ask, Kind, Reply, NOTE};
+pub(super) use super::informative_text;
+use super::{Ask, Kind, Reply};
 use block2::{Block, RcBlock};
 use objc2::msg_send;
 use objc2::rc::{Retained, Weak};
@@ -27,13 +28,6 @@ const UI_STYLE_DARK: isize = 2;
 const AUTOCAP_NONE: isize = 0;
 const TEXT_TRAIT_NO: isize = 1;
 const CLEAR_WHILE_EDITING: isize = 1;
-
-pub(super) fn informative_text(ask: &Ask) -> String {
-    match ask.kind {
-        Kind::Secret => format!("{}\n\n{}", ask.text(), ask.note.unwrap_or(NOTE)),
-        Kind::Confirm => ask.text(),
-    }
-}
 
 /// Take light or dark from `WKWebView.themeColor` (painted on every theme
 /// change by `theme.ts`), never the raw color itself, falling back to the
@@ -137,6 +131,8 @@ unsafe fn present(
     tx: mpsc::Sender<Result<Reply, &'static str>>,
 ) -> Result<(), &'static str> {
     let host = host_vc(webview)?;
+    // Run in this same UI callback so a queued hide cannot trail presentation.
+    crate::lock_keyboard::hide(webview);
     let alert_class = AnyClass::get(c"UIAlertController").ok_or("failed")?;
     let action_class = AnyClass::get(c"UIAlertAction").ok_or("failed")?;
 

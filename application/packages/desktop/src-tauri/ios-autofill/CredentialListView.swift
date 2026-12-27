@@ -1,4 +1,3 @@
-import Combine
 import SwiftUI
 
 enum CredentialPickerMode {
@@ -14,15 +13,15 @@ struct PasskeyChoice: Identifiable {
   var id: String { "\(entry.item):\(passkey.credentialId)" }
 }
 
-/// Unlocked credential picker showing matching entries for the active site
-/// first, then searchable all-logins list with Passkey and Pro 2FA pills.
 struct CredentialListView: View {
   let mode: CredentialPickerMode
   let targetHost: String?
-  let matches: [FillLoginEntry]
-  let allLogins: [FillLoginEntry]
+  private let matchingHost: String?
+  private var matches: [FillLoginEntry]
+  private var otherLogins: [FillLoginEntry]
   let passkeyChoices: [PasskeyChoice]
   let isPro: Bool
+  let unencrypted: Bool
   let canAddLogin: Bool
   let onSelectLogin: (FillLoginEntry) -> Void
   let onSelectPasskey: ((FillSitePasskey) -> Void)?
@@ -32,10 +31,11 @@ struct CredentialListView: View {
   init(
     mode: CredentialPickerMode,
     targetHost: String?,
-    matches: [FillLoginEntry],
+    matchingHost: String?,
     allLogins: [FillLoginEntry],
     passkeyChoices: [PasskeyChoice] = [],
     isPro: Bool,
+    unencrypted: Bool = false,
     canAddLogin: Bool = false,
     onSelectLogin: @escaping (FillLoginEntry) -> Void,
     onSelectPasskey: ((FillSitePasskey) -> Void)? = nil,
@@ -44,10 +44,19 @@ struct CredentialListView: View {
   ) {
     self.mode = mode
     self.targetHost = targetHost
-    self.matches = matches
-    self.allLogins = allLogins
+    self.matchingHost = matchingHost
+    let sections = SiteMatcher.pickerPartition(allLogins, matching: unencrypted ? nil : matchingHost) { entry in
+      switch mode {
+      case .password, .passkeyAndPassword: return !entry.password.isEmpty || entry.signIn != nil
+      case .oneTimeCode: return TotpGenerator.parse(entry.totp) != nil
+      case .passkey: return false
+      }
+    }
+    self.matches = sections.matches
+    self.otherLogins = sections.other
     self.passkeyChoices = passkeyChoices
     self.isPro = isPro
+    self.unencrypted = unencrypted
     self.canAddLogin = canAddLogin
     self.onSelectLogin = onSelectLogin
     self.onSelectPasskey = onSelectPasskey
@@ -56,16 +65,21 @@ struct CredentialListView: View {
   }
 
   @State private var query: String = ""
-  @State private var nowMs: Int64 = Int64(Date().timeIntervalSince1970 * 1000)
-
-  private let timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
+  @State private var filter = VaultFilter.all
+  @State private var inspect: String?
+  @State private var generator = false
+  @State private var addGenerated = false
+  @State private var message: String?
+  @Environment(FillVaultSession.self) private var vault: FillVaultSession?
+  @Environment(\.colorScheme) private var scheme
 
   private var filteredPasskeys: [PasskeyChoice] {
     guard mode == .passkey || mode == .passkeyAndPassword else { return [] }
     let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    let choices = passkeyChoices.map { PasskeyChoice(entry: vault?.edits[$0.entry.item] ?? $0.entry, passkey: $0.passkey) }
     let base = trimmed.isEmpty
-      ? passkeyChoices
-      : passkeyChoices.filter { choice in
+      ? choices
+      : choices.filter { choice in
           choice.entry.name.lowercased().contains(trimmed) ||
             choice.entry.username.lowercased().contains(trimmed) ||
             choice.passkey.userName.lowercased().contains(trimmed) ||
@@ -79,124 +93,140 @@ struct CredentialListView: View {
   }
 
   private var filteredMatches: [FillLoginEntry] {
-    if mode == .passkey { return [] }
-    let base = eligible(matches)
+    if mode == .passkey || unencrypted { return [] }
     return query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-      ? SiteMatcher.sortedForDisplay(base)
-      : SiteMatcher.sortedForDisplay(SiteMatcher.searchLogins(base, query: query))
+      ? SiteMatcher.sortedForDisplay(matches)
+      : SiteMatcher.sortedForDisplay(SiteMatcher.searchLogins(matches, query: query))
   }
 
   private var filteredOther: [FillLoginEntry] {
     // Pure passkey assertions must stay strictly scoped to the requesting RP ID.
     if mode == .passkey { return [] }
-    let matchIds = Set(matches.map(\.item))
-    let rest = eligible(allLogins).filter { !matchIds.contains($0.item) }
+    if unencrypted && query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return [] }
     return query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-      ? SiteMatcher.sortedForDisplay(rest)
-      : SiteMatcher.sortedForDisplay(SiteMatcher.searchLogins(rest, query: query))
-  }
-
-  private func eligible(_ items: [FillLoginEntry]) -> [FillLoginEntry] {
-    switch mode {
-    case .password, .passkeyAndPassword:
-      return items.filter { !$0.password.isEmpty }
-    case .oneTimeCode:
-      return items.filter { TotpGenerator.parse($0.totp) != nil }
-    case .passkey:
-      return []
-    }
+      ? SiteMatcher.sortedForDisplay(otherLogins)
+      : SiteMatcher.sortedForDisplay(SiteMatcher.searchLogins(otherLogins, query: query))
   }
 
   var body: some View {
     NavigationStack {
       List {
-        if !filteredPasskeys.isEmpty {
-          Section(
-            header: Text(
-              targetHost.map {
-                "\(AutofillStrings.text("badgePasskey", fallback: "Passkey")) - \($0)"
-              } ?? AutofillStrings.text("badgePasskey", fallback: "Passkey")
-            )
-            .lineLimit(1)
-            .truncationMode(.middle)
-          ) {
-            ForEach(filteredPasskeys) { choice in
-              PasskeyChoiceRow(choice: choice) {
-                onSelectPasskey?(choice.passkey)
-              }
-            }
-          }
-        }
-
-        if !filteredMatches.isEmpty {
-          Section(
-            header: Text(
-              targetHost.map {
-                "\(AutofillStrings.text("forThisSite", fallback: "For this site")) - \($0)"
-              } ?? AutofillStrings.text("forThisSite", fallback: "For this site")
-            )
-            .lineLimit(1)
-            .truncationMode(.middle)
-          ) {
-            ForEach(filteredMatches, id: \.item) { entry in
-              CredentialRow(entry: entry, mode: mode, isPro: isPro, nowMs: nowMs) {
-                onSelectLogin(entry)
-              }
-            }
-          }
-        }
-
-        if !filteredOther.isEmpty {
-          Section(header: Text(AutofillStrings.text("allLogins", fallback: "All logins"))) {
-            ForEach(filteredOther, id: \.item) { entry in
-              CredentialRow(entry: entry, mode: mode, isPro: isPro, nowMs: nowMs) {
-                onSelectLogin(entry)
-              }
-            }
-          }
-        }
-
-        if filteredPasskeys.isEmpty && filteredMatches.isEmpty && filteredOther.isEmpty {
-          Section {
-            ContentUnavailableView(
-              AutofillStrings.text("noMatches", fallback: "No matching logins"),
-              systemImage: "magnifyingglass"
-            )
-            if canAddLogin, let onAddLogin, mode == .password || mode == .passkeyAndPassword {
-              Button(action: onAddLogin) {
-                Label(
-                  AutofillStrings.text("addLogin", fallback: "Add login"),
-                  systemImage: "plus"
-                )
-                .frame(maxWidth: .infinity)
-              }
-            }
-          }
+        if filter == .all || filter == .logins { loginSections }
+        if let vault, !unencrypted || !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+          VaultSections(vault: vault, filter: filter, query: query)
         }
       }
-      .listStyle(.insetGrouped)
-      .searchable(
-        text: $query,
-        placement: .navigationBarDrawer(displayMode: .always),
-        prompt: Text(AutofillStrings.text("searchPlaceholder", fallback: "Search logins..."))
-      )
-      .navigationTitle(AutofillStrings.text("title", fallback: "PrivacyNotes"))
+      .safeAreaInset(edge: .top, spacing: 0) {
+        VStack(spacing: 8) {
+          if unencrypted {
+            Label(AutofillStrings.text("unencryptedPage", fallback: "Unencrypted HTTP page. Search to fill a login or code."),
+                  systemImage: "exclamationmark.triangle.fill")
+              .font(.subheadline.bold()).foregroundStyle(Color(scheme.vault.warning))
+          }
+          if let vault, !vault.cards.isEmpty || !vault.identities.isEmpty {
+            PnChips(options: VaultFilter.allCases, selection: $filter) { $0.title }
+          }
+        }.padding(.horizontal).padding(.vertical, 6).background(Color(scheme.vault.surface0))
+      }
+      .pnSurface(scheme.vault).pnFeedback($message)
+      .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always))
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
         ToolbarItem(placement: .cancellationAction) {
-          Button(AutofillStrings.text("cancel", fallback: "Cancel"), action: onCancel)
+          Button(action: onCancel) { Image(systemName: "xmark") }
+            .accessibilityLabel(AutofillStrings.text("cancel", fallback: "Cancel"))
         }
-        if canAddLogin, let onAddLogin, mode == .password || mode == .passkeyAndPassword {
-          ToolbarItem(placement: .primaryAction) {
-            Button(action: onAddLogin) {
-              Image(systemName: "plus")
+        ToolbarItem(placement: .principal) { PnBrandHeader().font(.headline) }
+        if mode == .password || mode == .passkeyAndPassword {
+          ToolbarItemGroup(placement: .primaryAction) {
+            Button { generator = true } label: { PnGeneratorIcon() }
+              .accessibilityLabel(AutofillStrings.text("generatorTitle", fallback: "Generator"))
+            if canAddLogin, let onAddLogin {
+              Button { vault?.suggested = nil; onAddLogin() } label: { Image(systemName: "plus") }
+                .accessibilityLabel(AutofillStrings.text("addLogin", fallback: "Add login"))
             }
-            .accessibilityLabel(AutofillStrings.text("addLogin", fallback: "Add login"))
           }
         }
       }
-      .onReceive(timer) { date in
-        nowMs = Int64(date.timeIntervalSince1970 * 1000)
+      .navigationDestination(item: $inspect) { id in
+        if let entry = (matches + otherLogins).first(where: { $0.item == id }) {
+          ItemDetailView(original: entry, isPro: isPro, codeOnly: mode == .oneTimeCode, fill: onSelectLogin)
+        }
+      }
+      .sheet(isPresented: $generator, onDismiss: {
+        if addGenerated { addGenerated = false; onAddLogin?() }
+      }) {
+        GeneratePasswordView(serviceLabel: targetHost ?? "", isPro: isPro, aliasConfig: vault?.aliasConfig,
+                             onUse: { value, kind, bits in
+          if let vault, canAddLogin, onAddLogin != nil {
+            vault.suggested = (value, kind, bits)
+            addGenerated = true
+          } else { message = pnCopy(value) }
+          generator = false
+        }, onCancel: { generator = false })
+      }
+    }
+  }
+
+  private var loginSections: some View {
+    let rows = refreshed()
+    let preferred = rows.filteredMatches
+    let others = rows.filteredOther
+    let passkeys = filteredPasskeys
+    return Group {
+      if !passkeys.isEmpty {
+        Section(sectionTitle(AutofillStrings.text("badgePasskey", fallback: "Passkey"))) {
+          ForEach(passkeys) { choice in
+            PasskeyChoiceRow(choice: choice) {
+              onSelectPasskey?(choice.passkey)
+            }
+          }
+        }
+      }
+      if !preferred.isEmpty {
+        Section(sectionTitle(AutofillStrings.text("forThisSite", fallback: "For this site"))) {
+          loginRows(preferred, matched: true)
+        }
+      }
+      if !others.isEmpty {
+        Section(AutofillStrings.text("allLogins", fallback: "All logins")) {
+          loginRows(others, matched: false)
+        }
+      }
+      if passkeys.isEmpty && preferred.isEmpty && others.isEmpty &&
+          (filter == .logins || (vault?.cards.isEmpty != false && vault?.identities.isEmpty != false)) {
+        ContentUnavailableView(AutofillStrings.text("noMatches", fallback: "No matching logins"), systemImage: "magnifyingglass")
+      }
+    }.listRowBackground(Color(scheme.vault.surface2))
+  }
+
+  private func refreshed() -> Self {
+    guard let edits = vault?.edits, !edits.isEmpty else { return self }
+    var copy = self
+    let entries = (matches + otherLogins).map { edits[$0.item] ?? $0 }
+    let sections = SiteMatcher.pickerPartition(entries, matching: unencrypted ? nil : matchingHost) {
+      !$0.password.isEmpty || $0.signIn != nil
+    }
+    copy.matches = sections.matches
+    copy.otherLogins = sections.other
+    return copy
+  }
+
+  private func sectionTitle(_ title: String) -> String {
+    targetHost.map { title + " - " + $0 } ?? title
+  }
+
+  private func loginRows(_ entries: [FillLoginEntry], matched: Bool) -> some View {
+    ForEach(entries, id: \.item) { entry in
+      HStack(spacing: 10) {
+        if matched { Capsule().fill(Color(scheme.vault.accent)).frame(width: 3) }
+        CredentialRow(entry: entry, targetHost: targetHost) {
+          if entry.password.isEmpty && mode != .oneTimeCode { inspect = entry.item }
+          else { onSelectLogin(entry) }
+        }
+        Button { inspect = entry.item } label: {
+          Image(systemName: "info.circle").frame(minWidth: 32, minHeight: 44)
+        }.buttonStyle(.borderless).accessibilityLabel(AutofillStrings.text("itemDetails", fallback: "Details"))
       }
     }
   }
@@ -251,109 +281,33 @@ private struct PasskeyChoiceRow: View {
 
 private struct CredentialRow: View {
   let entry: FillLoginEntry
-  let mode: CredentialPickerMode
-  let isPro: Bool
-  let nowMs: Int64
+  let targetHost: String?
   let onTap: () -> Void
+  @Environment(\.colorScheme) private var scheme
 
   var body: some View {
+    let title = entry.name.isEmpty ? (entry.urls.first ?? entry.username) : entry.name
+    let hostHint = SiteMatcher.nonExactSavedHost(for: entry, target: targetHost).flatMap { host in
+      host.caseInsensitiveCompare(title) == .orderedSame ||
+        host.caseInsensitiveCompare(entry.username) == .orderedSame ? nil : host
+    }
     Button(action: onTap) {
-      HStack(spacing: 12) {
-        VStack(alignment: .leading, spacing: 3) {
-          HStack(spacing: 6) {
-            Text(entry.name.isEmpty ? (entry.urls.first ?? entry.username) : entry.name)
-              .font(.body.weight(.medium))
-              .foregroundStyle(.primary)
-              .lineLimit(1)
-              .truncationMode(.tail)
-
-            if !(entry.passkeys ?? []).isEmpty {
-              pill(
-                AutofillStrings.text("badgePasskey", fallback: "Passkey"),
-                color: .accentColor
-              )
-            }
-            if TotpGenerator.parse(entry.totp) != nil {
-              pill(
-                AutofillStrings.text("badgeTotp", fallback: "2FA"),
-                color: .secondary
-              )
-            }
-          }
-
+      HStack(spacing: 10) {
+        VStack(alignment: .leading, spacing: 4) {
+          Text(title).font(.body.weight(.semibold)).lineLimit(1)
           if !entry.username.isEmpty {
-            Text(entry.username)
-              .font(.subheadline)
-              .foregroundStyle(.secondary)
-              .lineLimit(1)
-              .truncationMode(.middle)
+            Text(entry.username).font(.subheadline).foregroundStyle(Color(scheme.vault.textSoft))
+              .lineLimit(1).truncationMode(.middle)
           }
-        }
-
-        Spacer(minLength: 8)
-
-        if mode == .oneTimeCode, let params = TotpGenerator.parse(entry.totp) {
-          let code = TotpGenerator.generateCode(params, nowMs: nowMs)
-          let remaining = TotpGenerator.secondsRemaining(period: params.period, nowMs: nowMs)
-          VStack(alignment: .trailing, spacing: 2) {
-            Text(formatCode(code))
-              .font(.body.monospacedDigit().weight(.semibold))
-              .foregroundStyle(.primary)
-            Text("\(remaining)s")
-              .font(.caption2.monospacedDigit())
-              .foregroundStyle(.secondary)
+          if let hostHint {
+            Text(hostHint).font(.caption).foregroundStyle(Color(scheme.vault.textMuted))
+              .lineLimit(1).truncationMode(.middle)
           }
+          LoginBadges(entry: entry)
         }
-      }
-      .contentShape(Rectangle())
-    }
-    .buttonStyle(.plain)
-  }
-
-  private func pill(_ title: String, color: Color) -> some View {
-    Text(title)
-      .font(.caption2.weight(.semibold))
-      .foregroundStyle(color)
-      .padding(.horizontal, 6)
-      .padding(.vertical, 2)
-      .background(color.opacity(0.14), in: Capsule())
-  }
-
-  private func formatCode(_ code: String) -> String {
-    guard code.count == 6 else { return code }
-    let mid = code.index(code.startIndex, offsetBy: 3)
-    return "\(code[..<mid]) \(code[mid...])"
-  }
-}
-
-/// Calm Pro notice shown when a free-account user taps PrivacyNotes from an iOS
-/// one-time-code field (D9).
-struct FreeOtpNoticeView: View {
-  let onCancel: () -> Void
-
-  var body: some View {
-    NavigationStack {
-      VStack(spacing: 14) {
-        Spacer()
-        Image(systemName: "lock.rotation")
-          .font(.system(size: 38, weight: .semibold))
-          .foregroundStyle(Color.accentColor)
-        Text(AutofillStrings.text("freeOtpTitle", fallback: "2FA autofill requires PrivacyNotes Pro"))
-          .font(.title3.weight(.semibold))
-          .multilineTextAlignment(.center)
-        Text(AutofillStrings.text("freeOtpBody", fallback: "Open PrivacyNotes to upgrade and fill 2FA codes automatically."))
-          .font(.subheadline)
-          .foregroundStyle(.secondary)
-          .multilineTextAlignment(.center)
-        Spacer()
-      }
-      .padding(24)
-      .navigationBarTitleDisplayMode(.inline)
-      .toolbar {
-        ToolbarItem(placement: .cancellationAction) {
-          Button(AutofillStrings.text("done", fallback: "Done"), action: onCancel)
-        }
-      }
-    }
+        Spacer(minLength: 0)
+        if let params = TotpGenerator.parse(entry.totp) { PnTotpBar(params: params) }
+      }.contentShape(Rectangle())
+    }.buttonStyle(.plain)
   }
 }

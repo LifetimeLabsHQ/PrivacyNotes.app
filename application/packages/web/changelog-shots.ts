@@ -5,8 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 // Screenshots for the /changelog page, under public/marketing/changelog/<version>/,
 // which the app build deletes; the app bundle carries only the `shot` key on an item.
-// Every picture enters through tools/internal/changelog-shots/ingest.mjs, which records
-// its size and SHA-256 in shots.json. A file the manifest does not describe byte for
+// A file the manifest does not describe byte for
 // byte is refused, so a hand-copied PNG or re-saved WebP cannot bypass the encoding.
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -29,7 +28,7 @@ export type Shot = {
   dark?: { src: string; w: number; h: number };
 };
 
-type Release = { version: string; items: Array<{ text: string; shot?: string | string[] }> };
+type Release = { version: string; slug?: string; items: Array<{ text: string; shot?: string | string[] }> };
 
 /** Thrown for any state the ingest script would never produce. */
 class ShotsError extends Error {}
@@ -37,7 +36,7 @@ class ShotsError extends Error {}
 /** The most shots one release may carry: the thumbnail row holds this many on one line. */
 const MAX_SHOTS = 7;
 
-const FIX = 'Add pictures with node tools/internal/changelog-shots/ingest.mjs, never by hand.';
+const FIX = 'Add pictures through the screenshot ingest workflow so shots.json records each size and hash, never by hand.';
 
 function fileName(key: string, dark: boolean): string {
   return `${key}${dark ? '.dark' : ''}.webp`;
@@ -98,14 +97,15 @@ export function loadShots(
   const used = new Set<string>();
   const byVersion = new Map<string, Shot[]>();
   for (const r of releases) {
+    const folder = r.slug ?? r.version;
     const shots: Shot[] = [];
     r.items.forEach((it, item) => {
       for (const key of it.shot === undefined ? [] : [it.shot].flat()) {
-        const entry = manifest[r.version]?.[key];
+        const entry = manifest[folder]?.[key];
         if (!entry)
-          throw new ShotsError(`changelog shots: v${r.version} names shot "${key}", which is not in shots.json.`);
-        used.add(`${r.version}/${key}`);
-        const base = `${SHOTS_URL}/${r.version}/`;
+          throw new ShotsError(`changelog shots: v${folder} names shot "${key}", which is not in shots.json.`);
+        used.add(`${folder}/${key}`);
+        const base = `${SHOTS_URL}/${folder}/`;
         shots.push({
           key,
           item,
@@ -118,8 +118,8 @@ export function loadShots(
       }
     });
     if (shots.length > MAX_SHOTS)
-      throw new ShotsError(`changelog shots: v${r.version} has ${shots.length} shots, more than ${MAX_SHOTS}.`);
-    if (shots.length) byVersion.set(r.version, shots);
+      throw new ShotsError(`changelog shots: v${folder} has ${shots.length} shots, more than ${MAX_SHOTS}.`);
+    if (shots.length) byVersion.set(folder, shots);
   }
   const orphans: string[] = [];
   for (const [version, entries] of Object.entries(manifest))

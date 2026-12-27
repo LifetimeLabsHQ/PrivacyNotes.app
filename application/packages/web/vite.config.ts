@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
+import { guardDrawingFiles, localDrawingFonts, withoutDrawingUnload } from './excalidraw-files.ts';
 import { changelogPagePlugin } from './changelog-page.ts';
 import { PUBLIC_CHANGELOG } from './src/publicChangelog.ts';
 import { helpPagePlugin } from './help-page.ts';
@@ -17,6 +18,7 @@ import { marketingShellPlugin } from './marketing-shell.ts';
 import { landingPagesPlugin } from './landing-pages.ts';
 import { authCallbackPagePlugin, authConnectPagePlugin, authDesktopPagePlugin } from './auth-desktop-page.ts';
 import { createBootPartitions, SHARED_CHUNK_TEST } from './boot-partitions.ts';
+import { stripMarketingAssets } from './strip-marketing-assets.ts';
 import { FAQ_STRUCTURE } from './src/faq.ts';
 import { hiddenFaqIds } from './src/cryptoRelease.ts';
 import { buildHelpLocaleBundle, type FaqCatalogLike } from './src/helpIndexData.ts';
@@ -36,7 +38,6 @@ const host = process.env.TAURI_DEV_HOST;
 // TAURI_ENV_PLATFORM (set by the Tauri CLI) flags an app build without a shell
 // prefix, which Windows cmd rejects. PN_APP_BUILD=1 forces the same path;
 // PN_WEB_BUILD=1 forces the site back in.
-// Spec: docs/contrib/bundle-size.md (static site out of the app payload)
 const isAppBuild =
   process.env.PN_WEB_BUILD !== '1' &&
   (process.env.PN_APP_BUILD === '1' || !!process.env.TAURI_ENV_PLATFORM);
@@ -45,7 +46,6 @@ const isAppBuild =
  * Keeps the help chip's questions in step with the FAQ: runs
  * `tools/sync-help-chips.mjs` (`check:help-chips` still guards CI, since the
  * committed files ship). Runs for every target: the chip is in the app.
- * Spec: docs/contrib/help-center.md (section 9 - the in-app help chip)
  */
 function syncHelpQuestions(): Plugin {
   return {
@@ -116,18 +116,46 @@ function readVersion(caller: string): string {
   return m[1];
 }
 
+function readMinVersion(caller: string): string {
+  const raw = fs.readFileSync(path.resolve(__dirname, '../desktop/update-policy.json'), 'utf8');
+  const parsed = JSON.parse(raw) as { minVersion?: unknown };
+  if (typeof parsed.minVersion !== 'string' || !/^\d+\.\d+\.\d+$/.test(parsed.minVersion)) {
+    throw new Error(`${caller}: could not parse minVersion from packages/desktop/update-policy.json`);
+  }
+  return parsed.minVersion;
+}
+
+function compareSemver(a: string, b: string): number {
+  const pa = a.split('.').map((n) => Number.parseInt(n, 10));
+  const pb = b.split('.').map((n) => Number.parseInt(n, 10));
+  const len = Math.max(pa.length, pb.length);
+  for (let i = 0; i < len; i++) {
+    const da = Number.isFinite(pa[i]) ? pa[i]! : 0;
+    const db = Number.isFinite(pb[i]) ? pb[i]! : 0;
+    if (da > db) return 1;
+    if (da < db) return -1;
+  }
+  return 0;
+}
+
 // Emit /version.json into the build output. The client polls this file
 // to detect when a newer version has been deployed and prompts the user
-// to refresh. Source of truth is `src/version.ts`.
+// to refresh, enforcing the release floor from update-policy.json when
+// a stale tab falls below minVersion.
 function emitVersionJson(): Plugin {
   return {
     name: 'emit-version-json',
     apply: 'build',
     generateBundle() {
+      const version = readVersion('emit-version-json');
+      const minVersion = readMinVersion('emit-version-json');
+      if (compareSemver(minVersion, version) > 0) {
+        throw new Error(`emit-version-json: minVersion (${minVersion}) exceeds app version (${version})`);
+      }
       this.emitFile({
         type: 'asset',
         fileName: 'version.json',
-        source: JSON.stringify({ version: readVersion('emit-version-json') }),
+        source: JSON.stringify({ version, minVersion }),
       });
     },
   };
@@ -138,11 +166,11 @@ function emitVersionJson(): Plugin {
 // serves https://beta.privacynotes.app/demo with HTTP 200 and no trailing slash.
 // Production hosts (privacynotes.app, use.privacynotes.app, try.privacynotes.app)
 // intercept /demo in worker.ts and 301 to https://try.privacynotes.app.
-function emitDemoHtml(): Plugin {
+function emitPagesHtml(): Plugin {
   let shell = '';
   let outDir = 'dist';
   return {
-    name: 'pn-emit-demo-html',
+    name: 'pn-emit-pages-html',
     apply: 'build',
     configResolved(config) {
       outDir = config.build.outDir;
@@ -154,11 +182,27 @@ function emitDemoHtml(): Plugin {
         return html;
       },
     },
-    writeBundle() {
-      if (!shell) return;
-      // The demo opens straight into NotesView and never shows Onboarding.
-      const demoShell = shell.replace(/<link rel="modulepreload"[^>]*data-pn-onboarding[^>]*>/g, '');
-      fs.writeFileSync(path.resolve(process.cwd(), outDir, 'demo.html'), demoShell);
+    writeBundle: {
+      // Help and locale shells write directly to disk during writeBundle.
+      order: 'post',
+      sequential: true,
+      handler() {
+        if (!shell) return;
+        const root = path.resolve(process.cwd(), outDir);
+        // The demo opens straight into NotesView and never shows Onboarding.
+        const demoShell = shell.replace(/<link rel="modulepreload"[^>]*data-pn-onboarding[^>]*>/g, '');
+        fs.writeFileSync(path.join(root, 'demo.html'), demoShell);
+
+        // Pages canonicalizes page/index.html to /page/ and page.html to /page.
+        // Emit /app.html on Pages (beta.privacynotes.app) so Alpine's app links
+        // open the beta sign-in screen instead of production use.privacynotes.app.
+        // The production Worker already strips slashes before serving assets.
+        if (process.env.CF_PAGES !== '1') return;
+        fs.writeFileSync(path.join(root, 'app.html'), shell);
+        for (const file of fs.globSync('*/**/index.html', { cwd: root })) {
+          fs.renameSync(path.join(root, file), path.join(root, path.dirname(file) + '.html'));
+        }
+      },
     },
   };
 }
@@ -185,7 +229,6 @@ function announceBuildTarget(): Plugin {
 // first format they understand, so the legacy copies (798 KB) would ship in
 // every native app unused. Our floor (macOS 11 / iOS 15, evergreen) reads woff2.
 // Dropped before Vite resolves url(), so the files are never emitted.
-// Spec: docs/contrib/bundle-size.md (KaTeX fonts)
 function katexWoff2Only(): Plugin {
   const LEGACY = /,url\(fonts\/[^)]+\.woff\) format\("woff"\),url\(fonts\/[^)]+\.ttf\) format\("truetype"\)/g;
   return {
@@ -206,89 +249,9 @@ function katexWoff2Only(): Plugin {
   };
 }
 
-// Phosphor ships all six weights in every icon's defs module with no import
-// path that selects one. Settings > Design offers the stroke weights, and
-// `fill` and `duotone` serve active and empty states, so all stay in the build.
-// `PHOSPHOR_DROP_WEIGHTS` and `PHOSPHOR_KEEP_WEIGHTS` stay wired for
-// `tools/lint-house-rules.mjs`.
-// Spec: docs/contrib/bundle-size.md (Phosphor icon weights)
-const PHOSPHOR_WEIGHTS = ['thin', 'light', 'regular', 'bold', 'fill', 'duotone'] as const;
-const PHOSPHOR_DROP_WEIGHTS: readonly string[] = [];
-const PHOSPHOR_KEEP_WEIGHTS: Record<string, readonly string[]> = {};
-
-function phosphorTrimWeights(): Plugin {
-  let sawAnyDef = false;
-  const seenKept = new Set<string>();
-  return {
-    name: 'pn-phosphor-trim-weights',
-    enforce: 'pre',
-    apply: 'build',
-    transform(code, id) {
-      if (!id.includes('@phosphor-icons/react') || !id.includes('/dist/defs/')) return null;
-      sawAnyDef = true;
-      const fail = (why: string) => {
-        throw new Error(
-          `pn-phosphor-trim-weights: ${why} in ${id}. ` +
-            'Phosphor changed its defs format - re-check this plugin before shipping.'
-        );
-      };
-      const shape = code.match(/^([\s\S]*?new Map\(\[\n)([\s\S]*)(\n\]\);[\s\S]*)$/);
-      if (!shape) fail('no weights Map found');
-      const [, head, body, tail] = shape!;
-      const entries = body.split('\n  ],\n  [\n');
-      const first = entries[0];
-      const last = entries[entries.length - 1];
-      if (!first?.startsWith('  [\n') || !last?.endsWith('\n  ]')) fail('unexpected Map entry framing');
-      entries[0] = first!.slice('  [\n'.length);
-      entries[entries.length - 1] = last!.slice(0, -'\n  ]'.length);
-      const weights = entries.map((entry) => entry.split('"')[1] ?? '');
-      const missing = PHOSPHOR_WEIGHTS.filter((w) => !weights.includes(w));
-      if (missing.length || weights.length !== PHOSPHOR_WEIGHTS.length) {
-        fail(`expected the six Phosphor weights, found [${weights.join(', ')}]`);
-      }
-      const iconName = path.basename(id.split('?')[0]!, '.es.js');
-      const keptForIcon = PHOSPHOR_KEEP_WEIGHTS[iconName];
-      if (keptForIcon) seenKept.add(iconName);
-      const kept = entries.filter(
-        (_, i) => !PHOSPHOR_DROP_WEIGHTS.includes(weights[i]!) || keptForIcon?.includes(weights[i]!)
-      );
-      return head + kept.map((entry) => `  [\n${entry}\n  ]`).join(',\n') + tail;
-    },
-    buildEnd(error) {
-      if (error || !sawAnyDef) return;
-      const missing = Object.keys(PHOSPHOR_KEEP_WEIGHTS).filter((name) => !seenKept.has(name));
-      if (missing.length > 0) {
-        throw new Error(
-          `pn-phosphor-trim-weights: PHOSPHOR_KEEP_WEIGHTS names [${missing.join(', ')}] which never entered the build. ` +
-            'Check the spelling against @phosphor-icons/react/dist/defs/*.es.js or remove unused entries.'
-        );
-      }
-    },
-  };
-}
-
-// Deployed-site files the apps never use: public/marketing/, og-image.png, the
-// Apple Pay domain file and public/help/img/ (named only from guides.json,
-// which i18n.ts keeps out of both globs; help-page.ts reads it from disk).
-// Vite copies publicDir after the bundle, so app builds remove them in
-// closeBundle. public/help/icons/ stays: BrowserPane.tsx and LandingPage.tsx use it.
-// Spec: docs/contrib/bundle-size.md (static site out of the app payload)
-function stripMarketingAssets(): Plugin {
-  return {
-    name: 'pn-strip-marketing-assets',
-    apply: 'build',
-    closeBundle() {
-      if (!isAppBuild) return;
-      fs.rmSync(path.resolve(__dirname, 'dist/marketing'), { recursive: true, force: true });
-      fs.rmSync(path.resolve(__dirname, 'dist/og-image.png'), { force: true });
-      fs.rmSync(path.resolve(__dirname, 'dist/.well-known/apple-developer-merchantid-domain-association'), {
-        force: true,
-      });
-      fs.rmSync(path.resolve(__dirname, 'dist/help/img'), { recursive: true, force: true });
-      fs.rmSync(path.resolve(__dirname, 'dist/help/table-formulas-examples.md'), { force: true });
-    },
-  };
-}
+// All icon weights ship. The house check reads these lists from the config.
+export const PHOSPHOR_DROP_WEIGHTS: readonly string[] = [];
+export const PHOSPHOR_KEEP_WEIGHTS: Record<string, readonly string[]> = {};
 
 // pdf.js decodes JBIG2 and JPEG 2000 with WebAssembly, which our CSP forbids,
 // so it falls back to two plain modules it imports by fixed name from its
@@ -332,12 +295,8 @@ function pdfjsDecoders(): Plugin {
   };
 }
 
-// Excalidraw loads fonts from a CDN unless `window.EXCALIDRAW_ASSET_PATH`
-// names our copy: copied to excalidraw/<version>/fonts/ (served there in dev;
-// the version avoids stale caches), minus Xiaolai (209 files, 12.5 MB, in every
-// app download; its Chinese and Japanese text uses the system font) and Assistant,
-// the interface font (see excalidrawWithoutAssistant below).
-// Spec: docs/internal/specs/drawing.md (section 7, Fonts)
+// Versioned paths keep local fonts fresh. Xiaolai costs 12.5 MB per app download
+// and Assistant duplicates the app's interface font.
 const EXCALIDRAW_FONTS_LEFT_OUT = ['Xiaolai', 'Assistant'];
 
 function excalidrawFonts(): Plugin {
@@ -349,6 +308,11 @@ function excalidrawFonts(): Plugin {
     .flatMap((d) => fs.readdirSync(path.join(fontsDir, d.name)).map((f) => `${d.name}/${f}`));
   return {
     name: 'pn-excalidraw-fonts',
+    enforce: 'pre',
+    transform(code, id) {
+      if (!id.includes('/@excalidraw/excalidraw/dist/') || !code.includes('window.EXCALIDRAW_ASSET_PATH')) return null;
+      return localDrawingFonts(code);
+    },
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
         const pathname = (req.url ?? '').split('?')[0]!;
@@ -358,7 +322,19 @@ function excalidrawFonts(): Plugin {
         res.end(fs.readFileSync(path.join(fontsDir, name)));
       });
     },
-    generateBundle() {
+    generateBundle(_, bundle) {
+      // Check the emitted code too, so a moved or renamed module cannot silently skip a transform.
+      const drawing = Object.values(bundle).flatMap(chunk => {
+        if (chunk.type !== 'chunk') return [];
+        const ownsDrawing = chunk.moduleIds.some(id =>
+          id.includes('/@excalidraw/excalidraw/dist/') || id.endsWith('/stubs/excalidraw-subset.js'));
+        return ownsDrawing ? [chunk.code] : [];
+      }).join('\n');
+      const failures = [];
+      if (!drawing.includes('EXCALIDRAW_ASSET_PATH') || /esm\.sh\/|ASSETS_FALLBACK_URL/.test(drawing)) failures.push('font sources');
+      if (!drawing.includes('beforeunload') || !drawing.includes('this.onBlur') || /["'`]unload["'`]/.test(drawing)) failures.push('unload listener');
+      if (!drawing.includes('subsetToBase64') || /WorkerUrl|Failed to use workers for subsetting/.test(drawing)) failures.push('font worker');
+      if (failures.length) throw new Error('Unexpected Excalidraw output: ' + failures.join(', '));
       for (const name of files) {
         this.emitFile({ type: 'asset', fileName: `${urlDir}${name}`, source: fs.readFileSync(path.join(fontsDir, name)) });
       }
@@ -371,7 +347,6 @@ function excalidrawFonts(): Plugin {
 // one registration call (the family-name constant, then `register(<that
 // constant>, ...faces)`). It rewrites a third-party module and throws on any
 // other shape: an Excalidraw bump must re-check it. Build only (dev pre-bundles).
-// Spec: docs/internal/specs/drawing.md (section 7, Fonts)
 function excalidrawWithoutXiaolai(): Plugin {
   return {
     name: 'pn-excalidraw-no-xiaolai',
@@ -398,7 +373,6 @@ function excalidrawWithoutXiaolai(): Plugin {
 // frame's name box): this points them at `--ui-font` and drops the four
 // `@font-face` rules. It rewrites a third-party module, so it throws when a
 // mention of Assistant survives: an Excalidraw bump must re-check it. Build only.
-// Spec: docs/internal/specs/drawing.md (section 7, Fonts)
 function excalidrawWithoutAssistant(): Plugin {
   const FACE = /@font-face\{font-family:Assistant;src:url\("\.\/fonts\/Assistant\/Assistant-\w+\.woff2"\) format\("woff2"\);[^}]*\}/g;
   return {
@@ -424,49 +398,45 @@ function excalidrawWithoutAssistant(): Plugin {
   };
 }
 
-// Two Excalidraw parts replaced at build time: the font subsetter (about 600 KB
-// brotli, WASM; `stubs/excalidraw-subset.js` base64-encodes our self-hosted woff2
-// slices for SVG export instead) and every UI translation but English (54
-// chunks, about 360 KB; `stubs/excalidraw-unused-chunk.js`, so it falls back to
-// English). Throws when the matching imports change: re-check on a bump. Build only.
-// Spec: docs/internal/specs/drawing.md (section 7, Bundle)
+// The CSP blocks the WASM subsetter, so dev and production share our WOFF2 encoder.
+// Only the build omits UI translations because the canvas always uses bundled English.
 const EXCALIDRAW_SUBSET_CHUNK = /^\.\/subset-(worker|shared)\.chunk\.js$/;
 const EXCALIDRAW_UNUSED_LOCALE = /^\.\/locales\/(?!en-)[\w-]+\.js$/;
-const EXCALIDRAW_UNUSED_CHUNKS = 56;
+const EXCALIDRAW_UNUSED_CHUNKS = 55;
 
 function excalidrawWithoutUnusedChunks(): Plugin {
   const subsetStub = path.resolve(__dirname, 'stubs/excalidraw-subset.js');
   const unusedStub = path.resolve(__dirname, 'stubs/excalidraw-unused-chunk.js');
   const stubbed = new Set<string>();
-  let reached = false;
   return {
     name: 'pn-excalidraw-no-unused-chunks',
     enforce: 'pre',
-    apply: 'build',
     resolveId(source, importer) {
       if (!importer?.includes('/@excalidraw/excalidraw/dist/')) return null;
-      reached = true;
       if (EXCALIDRAW_SUBSET_CHUNK.test(source)) {
         stubbed.add(source);
         return subsetStub;
       }
-      if (EXCALIDRAW_UNUSED_LOCALE.test(source)) {
+      if (this.environment.mode === 'build' && EXCALIDRAW_UNUSED_LOCALE.test(source)) {
         stubbed.add(source);
         return unusedStub;
       }
       return null;
     },
     buildEnd(error) {
-      if (error || !reached || stubbed.size === EXCALIDRAW_UNUSED_CHUNKS) return;
+      if (error || this.environment.mode === 'dev') return;
+      // The main-thread branch needs just the shared encoder. A worker import means the trim failed.
+      const encoderOnly = stubbed.has('./subset-shared.chunk.js') && !stubbed.has('./subset-worker.chunk.js');
+      if (encoderOnly && stubbed.size === EXCALIDRAW_UNUSED_CHUNKS) return;
       throw new Error(
-        `pn-excalidraw-no-unused-chunks: expected ${EXCALIDRAW_UNUSED_CHUNKS} subset and translation imports in Excalidraw, found ${stubbed.size}. ` +
+        `pn-excalidraw-no-unused-chunks: expected the shared encoder and translations (${EXCALIDRAW_UNUSED_CHUNKS} imports), found ${stubbed.size}. ` +
           'Excalidraw changed how it loads them - re-check this plugin before shipping.'
       );
     },
   };
 }
 
-// The homepage and auth card live in the lazy Onboarding chunk, which a signed-out
+// The auth card lives in the lazy Onboarding chunk, which a signed-out
 // visitor only discovers after the entry graph loads: an extra round trip on the
 // mobile critical path. Injects <link rel="modulepreload"> tags for it and its
 // non-entry direct imports into web index.html and per-locale marketing shells.
@@ -502,7 +472,6 @@ function preloadOnboarding(): Plugin {
 // static-import closure of the entry chunk plus NotesView): the build fails only on
 // a STEP over BOOT_PATH_STEP_KB since bundle-baseline.json (preflight rewrites it).
 // BOOT_PATH_REVIEW_KB only warns: preflight measures others' uncommitted bytes too.
-// Spec: docs/contrib/bundle-size.md (section 6)
 const BOOT_PATH_STEP_KB = 5;
 const BOOT_PATH_REVIEW_KB = 1410;
 
@@ -517,7 +486,6 @@ const TRACKED_LAZY_CHUNKS = ['heic-to', 'PdfPages', 'katex', 'EncryptedAttachmen
 // platform-only code stays in chunks the web `bundle-baseline.json` eliminated.
 // `build-smoke` and `pnpm preflight` own the step gate. WORKERS_CI and CF_PAGES
 // are Cloudflare's; PN_BUDGETS_WARN=1 forces warn by hand.
-// Spec: docs/contrib/bundle-size.md (section 6)
 const isDeployBuild = Boolean(
   process.env.WORKERS_CI || process.env.CF_PAGES || process.env.PN_BUDGETS_WARN
 );
@@ -533,7 +501,6 @@ const ENV_SPREAD_KB = 1.5;
 // commit 5ac8b15e), so take the newest measurement and round up. Windows sits
 // at ubuntu parity. A platform nobody has measured corrects by zero, because a
 // guess that runs high fails builds for bytes that do not exist.
-// Spec: docs/contrib/bundle-size.md (section 6)
 const PLATFORM_SPREAD_KB: Record<string, number> = {
   darwin: 3.8,
   win32: 0,
@@ -559,8 +526,9 @@ type BundleBaseline = {
 function readBaseline(): BundleBaseline | null {
   try {
     return JSON.parse(fs.readFileSync(BASELINE_FILE, 'utf8')) as BundleBaseline;
-  } catch {
-    return null;
+  } catch (err) {
+    if (err instanceof Error && 'code' in err && err.code === 'ENOENT') return null;
+    throw err;
   }
 }
 
@@ -581,30 +549,50 @@ function chunkBudgets(): Plugin {
     // strip temporary __VITE_PRELOAD__<hash> placeholders and inject the real
     // __vite__mapDeps tables, so writeBundle sees the exact bytes written to disk.
     writeBundle(_options, bundle) {
-      const gzByFile = new Map<string, number>();
       const chunkByFile = new Map<
         string,
-        { key: string; name: string; isEntry: boolean; imports: string[] }
+        { key: string; name: string; isEntry: boolean; imports: string[]; code: string }
       >();
       for (const [file, chunk] of Object.entries(bundle)) {
         if (chunk.type !== 'chunk') continue;
+        for (const [id, part] of Object.entries(chunk.modules)) {
+          if (part.renderedLength && /\/src\/devInspect\.ts(?:\?|$)/.test(normalizePath(id))) {
+            this.error('Development inspector rendered in ' + file);
+          }
+        }
         // The entry is keyed on the flag, not the name, so a lazy chunk called
         // "index" is never mistaken for it.
         const key = chunk.isEntry
           ? '(entry)'
           : chunk.name || file.replace(/^assets\//, '').replace(/-[\w-]+\.js$/, '');
-        gzByFile.set(file, zlib.gzipSync(chunk.code, { level: 9 }).length / 1000);
-        chunkByFile.set(file, { key, name: chunk.name, isEntry: chunk.isEntry, imports: chunk.imports });
+        chunkByFile.set(file, { key, name: chunk.name, isEntry: chunk.isEntry, imports: chunk.imports, code: chunk.code });
       }
-      const stack = [...chunkByFile.entries()]
-        .filter(([, chunk]) => chunk.isEntry || chunk.name === 'NotesView')
-        .map(([file]) => file);
       const boot = new Set<string>();
-      while (stack.length) {
-        const file = stack.pop()!;
-        if (boot.has(file) || !chunkByFile.has(file)) continue;
-        boot.add(file);
-        stack.push(...chunkByFile.get(file)!.imports);
+      function includeStatic(stack: string[]) {
+        while (stack.length) {
+          const file = stack.pop()!;
+          if (boot.has(file) || !chunkByFile.has(file)) continue;
+          boot.add(file);
+          stack.push(...chunkByFile.get(file)!.imports);
+        }
+      }
+      const chunks = [...chunkByFile];
+      includeStatic(chunks.filter(([, chunk]) => chunk.isEntry).map(([file]) => file));
+      includeStatic(chunks.filter(([, chunk]) => chunk.name === 'NotesView').map(([file]) => file));
+      for (const file of boot) {
+        const chunk = bundle[file];
+        if (chunk.type !== 'chunk') continue;
+        for (const [id, part] of Object.entries(chunk.modules)) {
+          if (part.renderedLength && /\/src\/(tasks\/Task(Workspace|Detail|Editor|Fields|Move|GroupEditor)|Task(Reminder|Priority)Popover)\.tsx$/.test(normalizePath(id))) {
+            this.error('Task interaction belongs in a lazy chunk: ' + id);
+          }
+        }
+      }
+      // Only level-9 gzip the ~15 boot and tracked lazy chunks instead of every lazy vendor chunk.
+      const gzByFile = new Map<string, number>();
+      for (const [file, chunk] of chunkByFile) {
+        if (!boot.has(file) && !TRACKED_LAZY_CHUNKS.includes(chunk.key)) continue;
+        gzByFile.set(file, zlib.gzipSync(chunk.code, { level: 9 }).length / 1000);
       }
       let bootPathKb = 0;
       for (const file of boot) bootPathKb += gzByFile.get(file) ?? 0;
@@ -685,8 +673,7 @@ function chunkBudgets(): Plugin {
       if (gatedKb > BOOT_PATH_REVIEW_KB) {
         this.warn(
           `pn-chunk-budgets: boot path ${gatedKb.toFixed(2)} kB is over the review line of ${BOOT_PATH_REVIEW_KB} kB. ` +
-            'Not failing: this is for the owner to review. To help, move code off the boot path ' +
-            '(docs/contrib/bundle-size.md section 9).'
+            'Not failing: this is for the owner to review. To help, move code off the boot path.'
         );
       }
 
@@ -712,7 +699,6 @@ function chunkBudgets(): Plugin {
 // bundler ships two copies of prosemirror (bigger Editor chunk, broken type checks)
 // and every build fails once that copy goes. Allowed roots: the repo and the
 // checkout behind its node_modules. No deploy carve-out; relink, never edit this list.
-// Spec: docs/contrib/bundle-size.md (section 10)
 const REPO_ROOT = path.resolve(__dirname, '../..');
 
 function moduleRoots(): Plugin {
@@ -745,8 +731,7 @@ function moduleRoots(): Plugin {
       throw new Error(
         `pn-module-roots: ${outside.size} bundled module(s) come from outside ${REPO_ROOT}:\n${list}\n` +
           'A node_modules link points into another folder, usually a repo copy where someone ran pnpm install. ' +
-          'Relink: move node_modules/.pnpm/node_modules aside, then run `pnpm install --offline` in the repo root ' +
-          '(docs/contrib/bundle-size.md section 10).'
+          'Relink: move node_modules/.pnpm/node_modules aside, then run `pnpm install --offline` in the repo root.'
       );
     },
   };
@@ -757,7 +742,7 @@ function moduleRoots(): Plugin {
 // chunk that imports back; the bundler stays silent, but evaluation reads
 // uninitialised bindings and throws before first render: an outage, so unlike
 // pn-chunk-budgets NO deploy carve-out. Fix via advancedChunks, never silence the
-// check. Spec: docs/contrib/bundle-size.md (section 10, chunk cycle gate)
+// check.
 function chunkCycles(): Plugin {
   return {
     name: 'pn-chunk-cycles',
@@ -828,7 +813,7 @@ function chunkCycles(): Plugin {
           'uninitialised bindings and throws before first render (2026-08-20: a ' +
           'six-hour white page). Fix the graph - usually keep the severed module ' +
           'with its package via build.rollupOptions.output.advancedChunks - and ' +
-          'never silence this check. Recipe: docs/contrib/bundle-size.md section 10.'
+          'never silence this check.'
       );
     },
   };
@@ -838,7 +823,6 @@ function chunkCycles(): Plugin {
  * The CPU build of onnxruntime for every importer (`ppu-paddle-ocr` imports
  * the bare name): the default entry is the WebGPU build, which loads a
  * 29.5 MB `.wasm` we do not host.
- * Spec: docs/internal/specs/plugins-files.md (section 0, item 1)
  */
 function ortCpuBuild(): Plugin {
   return {
@@ -853,8 +837,7 @@ function ortCpuBuild(): Plugin {
 /**
  * Drops the onnxruntime `.wasm` its glue names with `new URL(...)`: the plugin
  * worker gets the bytes from the host after a SHA-256 check, so a copy in `dist`
- * would be a second, unchecked source (tests/pluginWorkerHeaders.test.ts).
- * Spec: docs/internal/specs/plugins.md (section 4)
+ * would be a second, unchecked source.
  */
 function noOrtWasm(): Plugin {
   return {
@@ -866,10 +849,9 @@ function noOrtWasm(): Plugin {
 }
 
 /**
- * The Bergamot glue is Firefox's file, byte for byte (hash pinned in
- * tests/bergamotGlue.test.ts): a classic script with no export that writes onto
+ * The Bergamot glue is Firefox's file, byte for byte
+ * : a classic script with no export that writes onto
  * `this`, undefined in a module. The build adds an export and `globalThis`.
- * Spec: docs/internal/specs/plugins-files.md (section 1.3)
  */
 function bergamotGlue(): Plugin {
   return {
@@ -890,7 +872,6 @@ export default defineConfig({
   // client never infers it from a user-agent string: an iPad's webview reports a
   // Mac user agent, so detectPlatform() answered 'desktop' and the iPad got the
   // desktop sign-in and checkout paths. Empty for the web build.
-  // Spec: docs/contrib/gotchas.md (an iPad reports a Mac user agent)
   define: {
     __PN_BUILD_PLATFORM__: JSON.stringify(process.env.TAURI_ENV_PLATFORM ?? ''),
     __PN_ENABLE_PHONE_AUTOFILL__: JSON.stringify(process.env.PN_ENABLE_PHONE_AUTOFILL === '1'),
@@ -910,19 +891,26 @@ export default defineConfig({
     ninjaHelpIndex(),
     emitVersionJson(),
     katexWoff2Only(),
-    phosphorTrimWeights(),
     pdfjsDecoders(),
     excalidrawFonts(),
+    {
+      name: 'pn-excalidraw-canvas',
+      enforce: 'pre',
+      transform(code, id) {
+        if (!/\/@excalidraw\/excalidraw\/dist\/(?:dev|prod)\/index\.js(?:\?|$)/.test(id)) return null;
+        return guardDrawingFiles(withoutDrawingUnload(code), normalizePath(path.resolve(__dirname, 'src/drawing/sceneGuards.ts')));
+      },
+    },
     excalidrawWithoutXiaolai(),
     excalidrawWithoutAssistant(),
     excalidrawWithoutUnusedChunks(),
     // See isAppBuild above: the native apps embed dist/ wholesale, and the
     // static site is web-only.
     announceBuildTarget(),
-    stripMarketingAssets(),
+    stripMarketingAssets(isAppBuild),
     ...(isAppBuild
       ? []
-      : [preloadOnboarding(), changelogPagePlugin(), helpPagePlugin(), roadmapPagePlugin(), licensesPagePlugin(), themesPagePlugin(), brandPagePlugin(), marketingShellPlugin(), emitDemoHtml(), landingPagesPlugin(), authDesktopPagePlugin(), authConnectPagePlugin(), authCallbackPagePlugin(), searchCoreScriptPlugin(), footerLinesScriptPlugin()]),
+      : [marketingShellPlugin(), preloadOnboarding(), changelogPagePlugin(), helpPagePlugin(), roadmapPagePlugin(), licensesPagePlugin(), themesPagePlugin(), brandPagePlugin(), emitPagesHtml(), landingPagesPlugin(), authDesktopPagePlugin(), authConnectPagePlugin(), authCallbackPagePlugin(), searchCoreScriptPlugin(), footerLinesScriptPlugin()]),
     chunkBudgets(),
     chunkCycles(),
     moduleRoots(),
@@ -935,16 +923,13 @@ export default defineConfig({
       // supabase.channel(). The stub keeps the constructor happy and throws if reached.
       // Do NOT re-add a storage-js stub: blobStore.ts calls supabase.storage.from(...)
       // for every picture and file; supabase-js re-exports it, so nothing imports it by name.
-      // Spec: docs/contrib/bundle-size.md (section 5)
       '@supabase/realtime-js': path.resolve(__dirname, 'stubs/realtime-js.js'),
       // The drawing canvas's Mermaid import, and Mermaid with it. See the stub.
-      // Spec: docs/internal/specs/drawing.md (section 7, Bundle)
       '@excalidraw/mermaid-to-excalidraw': path.resolve(__dirname, 'stubs/mermaid-to-excalidraw.js'),
     },
   },
   // Module workers that split their code: the plugin worker imports each
   // engine on its first use, which the default `iife` format cannot do.
-  // Spec: docs/internal/specs/plugins.md (section 4)
   // licensesWorkerModules: the /licenses page lists what ships only in a worker.
   worker: { format: 'es', plugins: () => [ortCpuBuild(), noOrtWasm(), bergamotGlue(), ...(isAppBuild ? [] : [licensesWorkerModules()])] },
   // The dev prebundle resolves imports without pn-ort-cpu-build, so it gave
@@ -952,8 +937,15 @@ export default defineConfig({
   // fetched its `.wasm` from a CDN and grew past 7 GB in WebKitGTK. Served
   // as plain modules, its `onnxruntime-web` import goes through the plugin
   // and reaches the same module as the worker's own import.
-  // Spec: docs/internal/specs/plugins.md (section 4)
-  optimizeDeps: { exclude: ['ppu-paddle-ocr', 'onnxruntime-web'] },
+  optimizeDeps: {
+    exclude: ['@excalidraw/excalidraw', 'ppu-paddle-ocr', 'onnxruntime-web'],
+    // Excalidraw needs the transforms above, but its CommonJS dependencies
+    // need Vite's interop when a drawing preview loads first in development.
+    include: [
+      '@braintree/sanitize-url', 'es6-promise-pool', 'fuzzy', 'lodash.debounce', 'lodash.throttle',
+      'png-chunk-text', 'png-chunks-encode', 'png-chunks-extract', 'tunnel-rat',
+    ].map(dep => `@excalidraw/excalidraw > ${dep}`),
+  },
   build: {
     // Vite 8 raised the default transpile target to Baseline Widely Available
     // 2026 (chrome111/safari16.4). Pin vite 7's effective default instead so
@@ -968,12 +960,13 @@ export default defineConfig({
     // Retire Vite's generic 500 kB raw-bytes warning; pn-chunk-budgets above
     // replaces it with per-chunk gzip budgets that actually fail the build.
     chunkSizeWarningLimit: Infinity,
+    // pn-chunk-budgets computes exact level-9 gzip sizes for boot and tracked chunks.
+    reportCompressedSize: false,
     rollupOptions: {
       output: {
         // Keep the shared package whole in one chunk, and pack the boot-path
         // static closures into cycle-free semantic layers (boot-partitions.ts)
         // so V8 parses ~12 chunks in parallel without ~200 tiny <2 kB modules.
-        // Spec: docs/contrib/bundle-size.md (section 10)
         codeSplitting: {
           groups: [
             {

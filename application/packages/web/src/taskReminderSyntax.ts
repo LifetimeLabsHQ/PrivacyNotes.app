@@ -1,15 +1,17 @@
-import { nextFence, type Fence } from './markdownFence';
+import { alignedList, alignedText } from './tasks/aligned';
+import { matchTask, outsideFences, taskText } from './tasks/taskLines';
 import { dayNumber, daysInMonth, isTime, shiftDay, weekdayOf } from './schedule';
+import { mapOutsideInlineCode, splitInlineCode } from './markdownEscape';
 
 /**
  * Inline syntax and recurrence math for `:remind[<spec>]` on a checkbox (D = YYYY-MM-DD):
  * `D`, `D..D` span, `D HH:MM` alert, `D @D HH:MM` alert on another day, then
  * `[HH:MM] daily|weekdays|weekly [mon,thu]|monthly|yearly|every 2w mon,thu|+7d|+2w|+1m|+1y`.
- * Leaf module: no TipTap, DOM, or i18n imports so boot-path readers stay light.
+ * No TipTap or i18n imports. Only aligned checklist HTML needs a document.
  */
 
 /** Longest start-to-due span a checkbox carries (matches MAX_SPAN_DAYS in schedule.ts). */
-const MAX_TASK_SPAN_DAYS = 366;
+export const MAX_TASK_SPAN_DAYS = 366;
 
 export type TaskRepeatUnit = 'd' | 'w' | 'm' | 'y';
 export type TaskScheduleEvery = 'day' | 'week' | 'month' | 'year';
@@ -39,6 +41,11 @@ export type TaskReminder = {
   alertDay?: string;
   repeat?: TaskRepeat;
 };
+
+export function taskAlertPassed(r: TaskReminder, now: { day: string; time: string }) {
+  const day = r.alertDay ?? r.day;
+  return !!r.time && (day < now.day || (day === now.day && r.time <= now.time));
+}
 
 /** Global regex matching `:remind[...]` tokens in a line or body (bounded to 96 inner chars). */
 export const TASK_REMINDER_RE = /:remind\[([a-z0-9: +,.@-]{10,96})\]/g;
@@ -103,7 +110,6 @@ function parseRepeatTail(tail: string): TaskRepeat | null {
   const afterMatch = /^\+([1-9]\d{0,2})([dwmy])$/.exec(trimmed);
   if (afterMatch) {
     const interval = Number(afterMatch[1]);
-    if (interval < 1 || interval > 999) return null;
     return { mode: 'after', interval, unit: afterMatch[2] as TaskRepeatUnit };
   }
   if (trimmed === 'daily') return { mode: 'schedule', every: 'day', interval: 1 };
@@ -122,7 +128,6 @@ function parseRepeatTail(tail: string): TaskRepeat | null {
   const everyMatch = /^every ([1-9]\d{0,2})([dwmy])(?: ([a-z,]+))?$/.exec(trimmed);
   if (everyMatch) {
     const interval = Number(everyMatch[1]);
-    if (interval < 1 || interval > 999) return null;
     const every = UNIT_TO_EVERY[everyMatch[2] as TaskRepeatUnit];
     if (everyMatch[3]) {
       if (every !== 'week') return null;
@@ -215,50 +220,83 @@ export function taskReminderMarkdown(r: TaskReminder): string {
 
 /** Extract the first valid task reminder from a task line's text. */
 export function extractTaskReminder(text: string): TaskReminder | null {
+  if (!text.includes(':remind[')) return null;
   TASK_REMINDER_RE.lastIndex = 0;
-  let m: RegExpExecArray | null;
-  while ((m = TASK_REMINDER_RE.exec(text)) !== null) {
-    const parsed = parseTaskReminderSpec(m[1]!);
-    if (parsed) return parsed;
+  for (const segment of splitInlineCode(text)) {
+    if (segment.code) continue;
+    for (const match of segment.text.matchAll(TASK_REMINDER_RE)) {
+      const parsed = parseTaskReminderSpec(match[1]!);
+      if (parsed) return parsed;
+    }
   }
   return null;
 }
 
-const OPEN_TASK_LINE = /^\s*[-*+]\s+\[ \]\s?(.*)$/;
-const QUOTE_STRIP = /^(?:>[ \t]?)*/;
+// A continuation has its own reminder line. HTML siblings share a physical
+// line, so their ordinal is part of the write guard as well.
+export type TaskSource = { line: number; item?: number; spec?: string };
 
-/**
- * Extract every unchecked task line that carries a valid `:remind[...]` token
- * outside code fences. Leaf helper so `calendarIndex` and `isOnCalendar`
- * (`notesViewUtils.ts`) can index dated tasks without importing `tasks.ts`.
- */
-export function extractDatedOpenTasksFromBody(
-  body: string | null | undefined,
-): Array<{ lineIdx: number; text: string; reminder: TaskReminder }> {
-  if (!body || !body.includes(':remind[')) return [];
+export function taskBreak(text: string): string {
+  if (text.endsWith('  ')) return text.slice(text.trimEnd().length);
+  return text.endsWith('\\') && !text.endsWith('\\\\') ? '\\' : '';
+}
+
+export function sameTaskSource(a?: TaskSource, b?: TaskSource): boolean {
+  return a?.line === b?.line && a?.item === b?.item && a?.spec === b?.spec;
+}
+
+export function taskLineReminder(lines: string[], prose: boolean[], i: number, m: NonNullable<ReturnType<typeof matchTask>>) {
+  const first = extractTaskReminder(taskText(m[4]));
+  if (first) return { reminder: first };
+  for (let j = i + 1; prose[j]; j++) {
+    const prev = lines[j - 1]!;
+    if (!taskBreak(prev)) break;
+    const next = lines[j]!;
+    const prefix = m.quote + m[1];
+    if (!next.startsWith(prefix) || matchTask(next)) break;
+    const rest = next.slice(prefix.length);
+    if (!/^[ \t]+\S/.test(rest) || /^(?:>|[-+*]\s|\d+[.)]\s)/.test(rest.trimStart())) break;
+    const reminder = extractTaskReminder(rest);
+    if (reminder) return { reminder, source: { line: j, spec: formatTaskReminderSpec(reminder) } };
+  }
+  return {};
+}
+
+type DatedTaskLine = { calendarKey?: number; lineIdx: number; text: string; reminder: TaskReminder; source?: TaskSource };
+
+export function extractDatedOpenTasksFromBody(body: string | null | undefined): DatedTaskLine[] {
+  if (!body || (!body.includes(':remind[') && !body.includes('data-pn-task-reminder'))) return [];
   const lines = body.split(/\r?\n/);
-  const out: Array<{ lineIdx: number; text: string; reminder: TaskReminder }> = [];
-  let fence: Fence | null = null;
+  const prose = outsideFences(lines);
+  const out: DatedTaskLine[] = [];
   for (let i = 0; i < lines.length; i++) {
-    const stripped = lines[i]!.replace(QUOTE_STRIP, '');
-    const step = nextFence(fence, stripped, Infinity);
-    fence = step.fence;
-    if (step.isFence || fence !== null) continue;
-    const m = OPEN_TASK_LINE.exec(stripped);
-    if (!m) continue;
-    const text = (m[1] ?? '').replace(/&nbsp;/g, ' ').trim();
-    const reminder = extractTaskReminder(text);
-    if (reminder) out.push({ lineIdx: i, text, reminder });
+    if (!prose[i]) continue;
+    const line = lines[i]!;
+    const list = alignedList(line);
+    if (list) {
+      list.items.forEach((el, item) => {
+        if (el.dataset.checked !== 'false') return;
+        const text = alignedText(el);
+        const reminder = extractTaskReminder(text);
+        // Calendar keys distinguish same-line siblings. Writes use the physical source.
+        if (reminder) out.push({ calendarKey: lines.length + out.length, lineIdx: i, text, reminder, source: { line: i, item } });
+      });
+      continue;
+    }
+    const m = matchTask(line);
+    if (!m || m[3] !== ' ') continue;
+    const { reminder, source } = taskLineReminder(lines, prose, i, m);
+    if (reminder) out.push({ lineIdx: i, text: taskText(m[4]), reminder, source });
   }
   return out;
 }
 
 /** Strip every valid `:remind[...]` token from text (leaves invalid text untouched). */
 export function stripTaskReminders(text: string): string {
-  return text
-    .replace(TASK_REMINDER_RE, (run, inner: string) => (parseTaskReminderSpec(inner) ? '' : run))
-    .replace(/[ \t]{2,}/g, ' ')
-    .trim();
+  return mapOutsideInlineCode(text, (prose) =>
+    prose.replace(TASK_REMINDER_RE, (run, inner: string) => (parseTaskReminderSpec(inner) ? '' : run))
+      .replace(/[ \t]{2,}/g, ' '),
+  ).trim();
 }
 
 /**
@@ -267,17 +305,14 @@ export function stripTaskReminders(text: string): string {
  */
 export function replaceTaskReminderInText(text: string, next: TaskReminder | null): string {
   let replaced = false;
-  const out = text.replace(TASK_REMINDER_RE, (run, inner: string) => {
+  const out = mapOutsideInlineCode(text, (prose) => prose.replace(TASK_REMINDER_RE, (run, inner: string) => {
     if (!parseTaskReminderSpec(inner)) return run;
     if (!next || replaced) return '';
     replaced = true;
     return taskReminderMarkdown(next);
-  });
-  if (!next) {
-    return out.replace(/[ \t]{2,}/g, ' ').trim();
-  }
-  if (replaced) {
-    return out.replace(/[ \t]{2,}/g, ' ').trim();
+  }));
+  if (!next || replaced) {
+    return mapOutsideInlineCode(out, (prose) => prose.replace(/[ \t]{2,}/g, ' ')).trim();
   }
   const trimmed = out.trimEnd();
   return trimmed ? `${trimmed} ${taskReminderMarkdown(next)}` : taskReminderMarkdown(next);
@@ -373,28 +408,13 @@ export function nextTaskReminderDay(r: TaskReminder, completedOn: string): strin
  *  Preserves start-to-due duration and any separate alert-day lead/lag offset. */
 export function nextTaskReminder(r: TaskReminder, completedOn: string): TaskReminder | null {
   const day = nextTaskReminderDay(r, completedOn);
-  if (!day) return null;
-  const next: TaskReminder = { ...r, day };
-  if (r.start && r.start < r.day) {
-    const span = dayNumber(r.day) - dayNumber(r.start);
-    next.start = shiftDay(day, -span);
-  }
-  if (r.time && r.alertDay && r.alertDay !== r.day) {
-    const offset = dayNumber(r.alertDay) - dayNumber(r.day);
-    const shifted = shiftDay(day, offset);
-    if (shifted !== day) next.alertDay = shifted;
-    else delete next.alertDay;
-  }
-  return next;
+  return day ? moveTaskReminderToDay(r, day, null) : null;
 }
 
-/**
- * Reschedule a task reminder's due date to `targetDay`, keeping time, repeat
- * rule and span. A separate `alertDay` shifts along; before `today` it snaps to
- * `targetDay`. `today` defaults to `targetDay` (the overdue catch-up); a calendar
- * move passes the real today, so an alert a day ahead of the due day stays so.
- */
-export function moveTaskReminderToDay(r: TaskReminder, targetDay: string, today: string = targetDay): TaskReminder {
+/** Keep the time, repeat and span. Legacy moves snap an earlier alert to
+ *  the due date when it falls before today. A reviewed move passes null
+ *  to preserve the offset even when the alert has passed. */
+export function moveTaskReminderToDay(r: TaskReminder, targetDay: string, today: string | null = targetDay): TaskReminder {
   const next: TaskReminder = { ...r, day: targetDay };
   if (r.start && r.start < r.day) {
     const span = dayNumber(r.day) - dayNumber(r.start);
@@ -403,7 +423,7 @@ export function moveTaskReminderToDay(r: TaskReminder, targetDay: string, today:
   if (r.time && r.alertDay && r.alertDay !== r.day) {
     const offset = dayNumber(r.alertDay) - dayNumber(r.day);
     const shifted = shiftDay(targetDay, offset);
-    if (shifted !== targetDay && shifted >= today) next.alertDay = shifted;
+    if (shifted !== targetDay && (today === null || shifted >= today)) next.alertDay = shifted;
     else delete next.alertDay;
   }
   return next;

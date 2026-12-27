@@ -114,20 +114,51 @@ class SecretPromptArgs {
     var confirm: Boolean = false
 }
 
+// Keep warning, destination and previous storage in separate viewports.
+// Spend spare height on the warning first, then share it between the rows.
+internal fun storageSections(height: Int, buttons: Int, editor: Int, wanted: List<Int>): List<Int> {
+    var left = (height - buttons - editor).coerceAtLeast(0)
+    val shown = MutableList(wanted.size) { 0 }
+    fun grant(i: Int, limit: Int) {
+        val extra = minOf(wanted[i] - shown[i], left, limit)
+        shown[i] += extra
+        left -= extra
+    }
+    val important = (1..3).filter { wanted[it] > 0 }
+    val minimum = minOf(buttons, left / important.size.coerceAtLeast(1))
+    for (i in important) grant(i, minimum)
+    grant(1, left)
+    grant(0, buttons)
+    val rows = listOf(2, 3).sortedBy { wanted[it] }
+    grant(rows.first(), left / 2)
+    grant(rows.last(), left)
+    grant(0, left)
+    return shown
+}
+
+internal fun storageRows(labels: Array<String>) = labels.indices.partition {
+    labels[it] == "Server" || labels[it] == "Replaces" || labels[it] == "This device used"
+}
+
 /** The app's colours (packages/web/src/index.css), dark and light. */
 private class SheetColours(dark: Boolean) {
     val sheet = if (dark) 0xFF2A2725.toInt() else 0xFFFFFFFF.toInt()
     val text = if (dark) 0xFFD9D4CC.toInt() else 0xFF0A0A0A.toInt()
     val soft = if (dark) 0xFFBDB6AC.toInt() else 0xFF404040.toInt()
     val muted = if (dark) 0xFF958E84.toInt() else 0xFF6A6A6A.toInt()
-    val box = if (dark) 0xFF22201E.toInt() else 0xFFF5F7FB.toInt()
-    val boxLine = if (dark) 0xFF3A3632.toInt() else 0xFFE3E8F3.toInt()
     val line = if (dark) 0xFF4A4642.toInt() else 0xFFD4D4D4.toInt()
     val focus = if (dark) 0xFF4A90D9.toInt() else 0xFF1E40AF.toInt()
     val primary = if (dark) 0xFF3D78B4.toInt() else 0xFF1E40AF.toInt()
     val card = if (dark) 0xFF22201E.toInt() else 0xFFF7F8FA.toInt()
     val cardLine = if (dark) 0xFF3A3632.toInt() else 0xFFE7E9EE.toInt()
     val warn = if (dark) 0xFFFFB900.toInt() else 0xFFB45309.toInt()
+}
+
+internal fun secretPromptDialog(screen: FrameLayout) = Dialog(screen.context).apply {
+    requestWindowFeature(Window.FEATURE_NO_TITLE)
+    screen.filterTouchesWhenObscured = true
+    setContentView(screen)
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) window?.setHideOverlayWindows(true)
 }
 
 /**
@@ -437,73 +468,120 @@ class BiometricKeyPlugin(private val activity: Activity) : Plugin(activity) {
             val below = { top: Float -> LinearLayout.LayoutParams(fill, wrap).apply { topMargin = dp(top) } }
             val sheet = LinearLayout(activity).apply {
                 orientation = LinearLayout.VERTICAL
-                setPadding(dp(20f), dp(10f), dp(20f), dp(20f))
+                setPadding(dp(20f), 0, dp(20f), 0)
                 background = GradientDrawable().apply {
                     setColor(c.sheet)
                     val r = dp(18f).toFloat()
                     cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
                 }
-                // The handle, as the app's own sheets have.
-                addView(View(activity).apply { background = round(c.line, 2f, null) }, LinearLayout.LayoutParams(dp(36f), dp(4f)).apply {
-                    gravity = Gravity.CENTER_HORIZONTAL
-                    bottomMargin = dp(12f)
-                })
-                addView(LinearLayout(activity).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    gravity = Gravity.CENTER_VERTICAL
-                    addView(words("P", 11f, Color.WHITE, true).apply {
-                        gravity = Gravity.CENTER
-                        background = round(c.primary, 5f, null)
-                    }, LinearLayout.LayoutParams(dp(18f), dp(18f)))
-                    addView(words("PrivacyNotes", 12f, c.muted, false), LinearLayout.LayoutParams(wrap, wrap).apply { marginStart = dp(8f) })
-                })
-                addView(words(args.title, 18f, c.text, true), below(10f))
-                // A change of storage's warning stays under the heading: the part below scrolls to keep the field in
-                // sight above the keyboard, which can take the top of it out of sight (on a Pixel 7 with Android 17 it
-                // took the warning).
-                if (args.warning.isNotEmpty()) {
-                    addView(words(args.warning, 13f, c.warn, false).apply {
-                        setPadding(dp(10f), dp(8f), dp(10f), dp(8f))
-                        background = round((c.warn and 0x00FFFFFF) or 0x1F000000, 8f, (c.warn and 0x00FFFFFF) or 0x66000000)
-                    }, below(10f))
-                }
-                // The line, the rows and the field scroll when the keyboard leaves too little room (a change of
-                // storage has five rows); the heading and its warning above and the buttons below always stay in sight.
-                addView(ScrollView(activity).apply {
-                    isVerticalScrollBarEnabled = false
-                    addView(LinearLayout(activity).apply {
-                orientation = LinearLayout.VERTICAL
-                addView(words(args.lead, 13.5f, c.soft, false).apply { setLineSpacing(0f, 1.15f) }, below(4f))
                 // The storage as it will be reached: a row each, a line between.
-                addView(LinearLayout(activity).apply {
-                    orientation = LinearLayout.VERTICAL
-                    setPadding(dp(12f), dp(2f), dp(12f), dp(2f))
-                    background = round(c.card, 8f, c.cardLine)
-                    args.labels.forEachIndexed { i, label ->
-                        if (i > 0) addView(View(activity).apply { setBackgroundColor(c.cardLine) }, LinearLayout.LayoutParams(fill, dp(1f)))
-                        addView(LinearLayout(activity).apply {
-                            orientation = LinearLayout.HORIZONTAL
-                            setPadding(0, dp(8f), 0, dp(8f))
-                            addView(words(label, 13f, c.muted, false), LinearLayout.LayoutParams(dp(96f), wrap))
-                            addView(words(args.values.getOrElse(i) { "" }, 13f, c.text, true).apply {
-                                if (label == "Access key" || label == "Account") typeface = Typeface.MONOSPACE
-                                setTextIsSelectable(true)
-                            }, LinearLayout.LayoutParams(0, wrap, 1f))
-                        })
-                    }
-                }, below(12f))
-                if (!args.confirm) {
-                    addView(words(args.field, 12.5f, c.soft, true), below(14f))
-                    addView(field, LinearLayout.LayoutParams(fill, dp(48f)).apply { topMargin = dp(6f) })
-                    addView(words(args.note, 12f, c.muted, false), below(8f))
+                val (fixed, scrolling) = storageRows(args.labels)
+                fun LinearLayout.rows(indices: List<Int>) {
+                    if (indices.isEmpty()) return
+                    addView(LinearLayout(activity).apply {
+                        orientation = LinearLayout.VERTICAL
+                        setPadding(dp(12f), dp(2f), dp(12f), dp(2f))
+                        background = round(c.card, 8f, c.cardLine)
+                        indices.forEachIndexed { row, i ->
+                            val label = args.labels[i]
+                            if (row > 0) addView(View(activity).apply { setBackgroundColor(c.cardLine) }, LinearLayout.LayoutParams(fill, dp(1f)))
+                            addView(LinearLayout(activity).apply {
+                                orientation = LinearLayout.HORIZONTAL
+                                setPadding(0, dp(8f), 0, dp(8f))
+                                addView(words(label, 13f, c.muted, false), LinearLayout.LayoutParams(dp(96f), wrap))
+                                addView(words(args.values.getOrElse(i) { "" }, 13f, c.text, true).apply {
+                                    if (label == "Access key" || label == "Account") typeface = Typeface.MONOSPACE
+                                    setTextIsSelectable(true)
+                                }, LinearLayout.LayoutParams(0, wrap, 1f))
+                            })
+                        }
+                    }, below(if (indices == scrolling) 12f else 0f))
                 }
+                // Measure against the resized sheet on every IME or font change.
+                // A long destination scrolls independently of both the title and the field.
+                fun section(content: LinearLayout.() -> Unit) = object : ScrollView(activity) {
+                    var limit = Int.MAX_VALUE
+                        set(value) {
+                            if (field != value) forceLayout()
+                            field = value
+                        }
+                    override fun onMeasure(widthSpec: Int, heightSpec: Int) {
+                        val cap = minOf(limit, View.MeasureSpec.getSize(heightSpec))
+                        super.onMeasure(widthSpec, View.MeasureSpec.makeMeasureSpec(cap, View.MeasureSpec.AT_MOST))
+                    }
+                }.apply {
+                    isVerticalScrollBarEnabled = true
+                    isScrollbarFadingEnabled = false
+                    addView(LinearLayout(activity).apply {
+                        orientation = LinearLayout.VERTICAL
+                        content()
+                    }, ViewGroup.LayoutParams(fill, wrap))
+                }
+                val heading = section {
+                    // The handle, as the app's own sheets have.
+                    addView(View(activity).apply { background = round(c.line, 2f, null) }, LinearLayout.LayoutParams(dp(36f), dp(4f)).apply {
+                        gravity = Gravity.CENTER_HORIZONTAL
+                        topMargin = dp(10f)
+                        bottomMargin = dp(12f)
+                    })
+                    addView(LinearLayout(activity).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = Gravity.CENTER_VERTICAL
+                        addView(words("P", 11f, Color.WHITE, true).apply {
+                            gravity = Gravity.CENTER
+                            background = round(c.primary, 5f, null)
+                        }, LinearLayout.LayoutParams(dp(18f), dp(18f)))
+                        addView(words("PrivacyNotes", 12f, c.muted, false), LinearLayout.LayoutParams(wrap, wrap).apply { marginStart = dp(8f) })
+                    })
+                    addView(words(args.title, 18f, c.text, true), below(10f))
+                }
+                val warning = section {
+                    if (args.warning.isNotEmpty()) {
+                        addView(words(args.warning, 13f, c.warn, false).apply {
+                            setPadding(dp(10f), dp(8f), dp(10f), dp(8f))
+                            background = round((c.warn and 0x00FFFFFF) or 0x1F000000, 8f, (c.warn and 0x00FFFFFF) or 0x66000000)
+                        }, below(0f))
+                    }
+                }
+                val destination = section { rows(fixed.filter { args.labels[it] == "Server" }) }
+                val previous = section { rows(fixed.filter { args.labels[it] != "Server" }) }
+                val sections = listOf(heading, warning, destination, previous)
+                addView(object : LinearLayout(activity) {
+                    init {
+                        orientation = VERTICAL
+                        sections.forEach { addView(it, below(0f)) }
+                    }
+                    override fun onMeasure(widthSpec: Int, heightSpec: Int) {
+                        val available = View.MeasureSpec.getSize(heightSpec)
+                        val wanted = sections.map {
+                            it.limit = available
+                            measureChild(it, widthSpec, heightSpec)
+                            it.measuredHeight
+                        }
+                        val limits = storageSections(available, dp(48f), dp(48f), wanted)
+                        sections.forEachIndexed { i, section -> section.limit = limits[i] }
+                        super.onMeasure(widthSpec, heightSpec)
+                    }
+                }, below(0f))
+                addView(ScrollView(activity).apply {
+                    isVerticalScrollBarEnabled = true
+                    isScrollbarFadingEnabled = false
+                    addView(LinearLayout(activity).apply {
+                        orientation = LinearLayout.VERTICAL
+                        addView(words(args.lead, 13.5f, c.soft, false).apply { setLineSpacing(0f, 1.15f) }, below(4f))
+                        rows(scrolling)
+                        if (!args.confirm) {
+                            addView(words(args.field, 12.5f, c.soft, true), below(14f))
+                            addView(field, LinearLayout.LayoutParams(fill, dp(48f)).apply { topMargin = dp(6f) })
+                            addView(words(args.note, 12f, c.muted, false), below(8f))
+                        }
                     }, ViewGroup.LayoutParams(fill, wrap))
                 }, LinearLayout.LayoutParams(fill, 0, 1f))
                 addView(LinearLayout(activity).apply {
                     orientation = LinearLayout.HORIZONTAL
                     addView(cancel, LinearLayout.LayoutParams(0, dp(48f), 1f))
                     addView(ok, LinearLayout.LayoutParams(0, dp(48f), 1f).apply { marginStart = dp(10f) })
-                }, below(16f))
+                }, below(0f))
             }
             // A dialog that cannot show, or whose activity is torn down under it
             // (a display size change, "Don't keep activities"), must not leave
@@ -511,14 +589,12 @@ class BiometricKeyPlugin(private val activity: Activity) : Plugin(activity) {
             // app. Going to another app and back keeps it, for a paste.
             var watch: LifecycleEventObserver? = null
             try {
-                val dialog = Dialog(activity)
-                dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
                 // The window covers the screen, clear but for the dim; the sheet sits at its bottom. A window that
                 // covers the screen is told the keyboard's height, which a window only as tall as the sheet is not.
                 val screen = FrameLayout(activity).apply {
                     addView(sheet, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM))
                 }
-                dialog.setContentView(screen)
+                val dialog = secretPromptDialog(screen)
                 ok.setOnClickListener {
                     if (args.confirm) {
                         finish(JSObject().apply { put("yes", true) })

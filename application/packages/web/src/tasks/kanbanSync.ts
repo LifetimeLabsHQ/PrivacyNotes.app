@@ -1,9 +1,28 @@
+export const KANBAN_BODY = /^>\s?\[!kanban(?:\|[\w-]+)?\]/im;
 // Markdown twin of the Kanban Done-column sync of the editor.
 import { isColumnMarkedDone, parseKanbanMeta } from '../calloutKeywords';
 import { TASK_LINE, taskText, type TaskNode } from './taskLines';
 import { KANBAN_COLUMN_OPEN, parseMdBlocks, quoteInner, renderMdBlocks, stripQuote, type MdBlock } from './completedFolds';
 
 const KANBAN_BOARD_OPEN = /^>\s?\[!kanban(?:\|([\w-]+))?\][+-]?/i;
+
+// Embedded cards belong to Tasks even when checkboxes in prose are hidden.
+export function boardLines(lines: string[]) {
+  const cards = new Set<number>();
+  function visit(blocks: MdBlock[]) {
+    for (const b of blocks) {
+      if (b.kind !== 'quote') continue;
+      const inner = parseMdBlocks(stripQuote(b.lines), b.start);
+      if (!KANBAN_BOARD_OPEN.test(b.lines[0]!)) { visit(inner); continue; }
+      for (const column of inner) {
+        if (column.kind !== 'quote' || !column.isKanbanColumn) continue;
+        for (let i = column.start + 1; i < column.end; i++) cards.add(i);
+      }
+    }
+  }
+  visit(parseMdBlocks(lines, 0));
+  return cards;
+}
 
 /** True when a Markdown task node is an empty Kanban placeholder (`- [ ] &nbsp;`). */
 function isEmptyTaskNode(node: TaskNode): boolean {
@@ -23,6 +42,7 @@ function syncKanbanTaskInLines(
   offset: number,
   targetLine: number,
   checked: boolean,
+  inserted?: (at: number, count: number) => void,
 ): string[] | null {
   const blocks = parseMdBlocks(lines, offset);
   for (const b of blocks) {
@@ -31,7 +51,7 @@ function syncKanbanTaskInLines(
     const boardMatch = b.lines[0]?.match(KANBAN_BOARD_OPEN);
     if (!boardMatch) {
       const inner = stripQuote(b.lines);
-      const nextInner = syncKanbanTaskInLines(inner, b.start, targetLine, checked);
+      const nextInner = syncKanbanTaskInLines(inner, b.start, targetLine, checked, inserted);
       if (!nextInner) return null;
       b.lines = quoteInner(nextInner);
       return renderMdBlocks(blocks);
@@ -102,6 +122,9 @@ function syncKanbanTaskInLines(
       dstBlocks.push({ kind: 'taskList', items: [moved], gaps: [[]], start: 0, end: 0 });
     }
     dstCol.lines = quoteInner(renderMdBlocks(dstBlocks));
+    if (checked && dstIdx < srcIdx) {
+      inserted?.(dstList?.start ?? dstCol.end, dstCol.lines.length - dstInner.length);
+    }
 
     b.lines = quoteInner(renderMdBlocks(boardBlocks));
     return renderMdBlocks(blocks);
@@ -109,7 +132,9 @@ function syncKanbanTaskInLines(
   return null;
 }
 
-export function syncKanbanTaskInBody(body: string, lineIdx: number, checked: boolean): string | null {
-  const next = syncKanbanTaskInLines(body.split(/\r?\n/), 0, lineIdx, checked);
+export type CardInsertion = (at: number, count: number) => void;
+
+export function syncKanbanTaskInBody(body: string, lineIdx: number, checked: boolean, inserted?: CardInsertion): string | null {
+  const next = syncKanbanTaskInLines(body.split(/\r?\n/), 0, lineIdx, checked, inserted);
   return next ? next.join('\n') : null;
 }

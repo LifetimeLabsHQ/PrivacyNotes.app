@@ -6,8 +6,11 @@ import { useHasDesktopFooter } from '../../useIsMobile';
 import { useNoteSpellcheckOff } from '../../theme';
 import type { useEditorSession } from '../../useNoteEditing';
 import type { TypedSymbolChange } from '../../typedSymbols';
+import type { MarkdownSourceHandle } from '../../MarkdownSourceEditor';
 import { formatPageNumber, type readPageNumbers } from '../../pageNumbers';
 import { useScrollPage } from '../useNoteScroll';
+import { useFormattedFocus } from '../../formattedFocus';
+import { focusNextSurface } from '../../sourceSurface/registry';
 import type { NoteEditorPaneProps } from './types';
 import type { TFunction } from 'i18next';
 
@@ -26,41 +29,55 @@ export function useTextViews(args: Pick<NoteEditorPaneProps['paneRefs'], 'editor
     showFsPageNumbers: boolean;
     showEditorPageNumbers: boolean;
     inFullScreen: boolean;
+    vimOn: boolean;
     pageNumbers: ReturnType<typeof readPageNumbers>;
     t: TFunction<'notes', undefined>;
   }) {
   const {
     editorRef, session, setEditorModeOverrides, selected, selectedEditorMode, fullScreen, markdownBody, view, readOnlyText,
-    spellcheck, setNoteScroller, editorShown, props, showFsPageNumbers, showEditorPageNumbers, inFullScreen, pageNumbers, t,
+    spellcheck, setNoteScroller, editorShown, props, showFsPageNumbers, showEditorPageNumbers, inFullScreen, vimOn, pageNumbers, t,
   } = args;
   // The title's last typed symbol, which Backspace can take back (#660).
   const titleSymbolRef = useRef<TypedSymbolChange | null>(null);
+  // The Markdown view's handle (bound in useBodyFocus).
+  const sourceRef = useRef<MarkdownSourceHandle | null>(null);
   /**
-   * Flip THIS note between the rich editor and the markdown source.
-   *
-   * Both editors are uncontrolled and mount from selected.body, but body
-   * edits only reach React state on a note switch or before a sync. Flush
-   * both stashes NOW, in the same event, so the batched re-render swaps the
-   * editors with the current body: first the rich editor's pending debounce
-   * (its unmount flush runs after the replacement already rendered), then
-   * the keystroke buffer into state. Skipping this showed the last-synced
-   * body, and one keystroke in the fresh editor persisted it over the real
-   * one.
-   *
-   * Session-only and per-note: it never writes userSettings.editorMode.
+   * Both editors mount from selected.body before the outgoing view's
+   * unmount callback runs. Flush the rich editor or split preview first
+   * so the session includes its last edit when the new view mounts.
    * A reload clears it back to the global default.
    */
   const toggleEditorMode = () => {
     editorRef.current?.flushPendingSave();
+    sourceRef.current?.flushPendingSave();
     session.flush();
     viewAnchorRef.current = scrollerRef.current ? captureAnchor(scrollerRef.current) : null;
+    if (selectedEditorMode !== 'markdown') {
+      richFocus.cancel();
+      // A click on "Show markdown" would leave the focus on the page, and Vim's
+      // keys with it. Not so for "Show formatted": the caret there is not where it
+      // was here, and a key typed next would write out of sight.
+      if (vimOn) focusNextSurface(scrollerRef.current);
+    }
     setEditorModeOverrides((prev) => ({
       ...prev,
       [selected.id]: selectedEditorMode === 'markdown' ? 'formatted' : 'markdown',
     }));
   };
+  // Vim's `:Formatted`: the Formatted editor of the same note takes the focus
+  // once it is ready, as the Markdown view had it. Without it the focus fell
+  // to the page, and the next j or k moved the note list.
+  const richFocus = useFormattedFocus(selected.id);
+  const showFormattedFocused = () => {
+    richFocus.request();
+    toggleEditorMode();
+  };
+  const formattedReady = richFocus.ready;
+  // Full screen shows the note in the rich editor, mounted from the body as
+  // the switch above does: the split preview's waiting edit goes there first.
   const enterFullScreen = () => {
     editorRef.current?.flushPendingSave();
+    sourceRef.current?.flushPendingSave();
     session.flush();
     fullScreen.onEnter();
   };
@@ -165,5 +182,6 @@ export function useTextViews(args: Pick<NoteEditorPaneProps['paneRefs'], 'editor
   return {
     titleSymbolRef, toggleEditorMode, enterFullScreen, canSwitchEditorMode, noteSpellOff, titleSpellcheck, paneEl, setScroller,
     footerScreen, split, previewFirst, lineNumbers, sourceControls, formattedControls, scrollPage, editorPageBadge, hasCenterPage,
+    sourceRef, showFormattedFocused, formattedReady,
   };
 }

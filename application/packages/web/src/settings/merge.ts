@@ -3,7 +3,7 @@
 // settings sync; userSettings.ts is the public entry point.
 import type { CustomHabitDef } from '../habitList';
 import { latestRevision, withRevision } from '../medicationDoses';
-import type { FactorDef, TrackerSettings, CustomTrackerTemplate, MedicationTemplate } from '../trackerTypes';
+import type { BuiltinTrackerId, FactorDef, TrackerSettings, CustomTrackerTemplate, MedicationTemplate } from '../trackerTypes';
 import { isOwnPinUpgrade } from '../pin';
 import type { View } from '../views';
 import { logAuthEvent } from '../authDiag';
@@ -14,6 +14,7 @@ import { mergeExtensionKeys } from '../extensionKeys';
 import { mergeCustomThemes } from '../customThemes';
 import { mergeCustomIcons } from '../customIcons';
 import { mergeGraphViews } from '../graphViews';
+import { mergeSmartViews } from '../smartViews';
 import { mergeCalendarFeeds } from '../calendarFeeds';
 import { mergeFormatBarSettings } from '../formatBar';
 import { mergeDashboardSettings } from '../dashboard/dashboardLayout';
@@ -92,14 +93,7 @@ function mergeProtectedViews(local: readonly View[], server: readonly View[], ba
 }
 
 export function viewsBaseOf(base: Record<string, string> | undefined): View[] | undefined {
-  const raw = base?.[VIEWS_BASE_KEY];
-  if (raw === undefined) return undefined;
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    return Array.isArray(parsed) ? (parsed.filter((v) => typeof v === 'string') as View[]) : undefined;
-  } catch {
-    return undefined;
-  }
+  return stringArrayBaseOf(base, VIEWS_BASE_KEY) as View[] | undefined;
 }
 
 /** FNV-1a over canonical JSON: a change marker, not a secret. */
@@ -132,6 +126,99 @@ function pinGroupChanged(s: UserSettings, base: string): boolean {
     && fingerprint(LEGACY_PIN_GROUP.map((k) => s[k] ?? null)) !== base;
 }
 
+// Per-field base keys for preference fields inside `trackerSettings`. Kept
+// without a leading `#` so `settingsSeal.ts` seals them beside the tracker
+// settings themselves instead of writing them in plaintext.
+const TRACKER_BUILTINS_BASE_KEY = 'trackerSettings.activeBuiltins';
+const TRACKER_HABITS_BASE_KEY = 'trackerSettings.habits';
+const TRACKER_UNIT_KEYS = ['weightUnit', 'waterUnit', 'caffeineUnit', 'bloodGlucoseUnit'] as const;
+const TRACKER_BASE_KEYS = [
+  TRACKER_BUILTINS_BASE_KEY,
+  TRACKER_HABITS_BASE_KEY,
+  ...TRACKER_UNIT_KEYS.map((k) => `trackerSettings.${k}`),
+] as const;
+
+export function trackerBaseOf(ts: TrackerSettings): Record<string, string> {
+  const out: Record<string, string> = {
+    [TRACKER_BUILTINS_BASE_KEY]: JSON.stringify(ts.activeBuiltins),
+    [TRACKER_HABITS_BASE_KEY]: JSON.stringify(ts.habits),
+  };
+  for (const k of TRACKER_UNIT_KEYS) out[`trackerSettings.${k}`] = fingerprint(ts[k]);
+  return out;
+}
+
+export function lacksTrackerBase(base: Record<string, string>): boolean {
+  return TRACKER_BASE_KEYS.some((k) => !(k in base));
+}
+
+function stringArrayBaseOf(base: Record<string, string> | undefined, key: string): string[] | undefined {
+  const raw = base?.[key];
+  if (raw === undefined) return undefined;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter((v): v is string => typeof v === 'string') : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function mergeSetWithBase<T extends string>(local: readonly T[], server: readonly T[], base: readonly T[]): T[] {
+  const was = new Set(base);
+  const here = new Set(local);
+  const there = new Set(server);
+  if (here.size === was.size && [...here].every((x) => was.has(x))) return [...server];
+  if (there.size === was.size && [...there].every((x) => was.has(x))) return [...local];
+  const out: T[] = [];
+  const seen = new Set<T>();
+  for (const item of server) {
+    if (!seen.has(item) && (!was.has(item) || here.has(item))) {
+      seen.add(item);
+      out.push(item);
+    }
+  }
+  for (const item of local) {
+    if (!seen.has(item) && !was.has(item)) {
+      seen.add(item);
+      out.push(item);
+    }
+  }
+  return out;
+}
+
+/** Merge the non-template preference fields inside `trackerSettings` against
+ *  the last synced base, keeping `merged`'s unioned template arrays intact. */
+export function mergeTrackerPrefs(
+  local: TrackerSettings,
+  merged: TrackerSettings,
+  server: TrackerSettings,
+  base: Record<string, string>,
+  fallbackLocal = false,
+): TrackerSettings {
+  const next: TrackerSettings = { ...merged };
+  const builtinsBase = stringArrayBaseOf(base, TRACKER_BUILTINS_BASE_KEY);
+  if (builtinsBase !== undefined) {
+    next.activeBuiltins = mergeSetWithBase(local.activeBuiltins, server.activeBuiltins, builtinsBase as BuiltinTrackerId[]);
+  } else if (fallbackLocal) {
+    next.activeBuiltins = local.activeBuiltins;
+  }
+  const habitsBase = stringArrayBaseOf(base, TRACKER_HABITS_BASE_KEY);
+  if (habitsBase !== undefined) {
+    next.habits = mergeSetWithBase(local.habits, server.habits, habitsBase);
+  } else if (fallbackLocal) {
+    next.habits = local.habits;
+  }
+  for (const k of TRACKER_UNIT_KEYS) {
+    const was = base[`trackerSettings.${k}`];
+    if (was === undefined) {
+      if (fallbackLocal) (next as unknown as Record<string, unknown>)[k] = local[k];
+      continue;
+    }
+    (next as unknown as Record<string, unknown>)[k] =
+      fingerprint(local[k]) !== was ? local[k] : server[k];
+  }
+  return next;
+}
+
 /** The per-key base of a settings object this device has just synced. The
  *  PIN group's marker only where the fields themselves are known. */
 export function syncedKeysOf(s: UserSettings, wrapKnown: boolean, unheld: readonly NewerScalar[] = [], unbased: readonly MergedList[] = []): Record<string, string> {
@@ -139,6 +226,8 @@ export function syncedKeysOf(s: UserSettings, wrapKnown: boolean, unheld: readon
   for (const [key, value] of Object.entries(s)) {
     if (!OWN_RULE_KEYS.has(key)) out[key] = fingerprint(value);
   }
+  out.favoriteTags = fingerprint(s.favoriteTags);
+  Object.assign(out, trackerBaseOf(s.trackerSettings));
   out[VIEWS_BASE_KEY] = JSON.stringify(s.protectedViews);
   if (unheld.length) out[UNHELD_BASE_KEY] = JSON.stringify(unheld);
   if (unbased.length) out[UNBASED_BASE_KEY] = JSON.stringify(unbased);
@@ -203,6 +292,14 @@ export function perKeyMerge(
       if (fingerprint(localRec[key]) !== was) out[key] = localRec[key];
       else if (key in serverRec) out[key] = serverRec[key];
     }
+    // A local star edit keeps the push or conflict merge's result. Unrelated writes follow the server.
+    if (base.favoriteTags === fingerprint(local.favoriteTags)) out.favoriteTags = server.favoriteTags;
+    out.trackerSettings = mergeTrackerPrefs(
+      local.trackerSettings,
+      out.trackerSettings as TrackerSettings,
+      server.trackerSettings,
+      base,
+    );
   }
   if (!opts?.skipPin) {
     const chosenPin = mergePinGroup(local, server, base, wrapWithheld, onPinChangeLost);
@@ -384,8 +481,17 @@ export function mergeTrackerSettings(
   };
 }
 
+/** A deletion or a device that missed a day must never remove another device's writing. */
+export function mergeWritingDays(a: UserSettings['writingDays'], b: UserSettings['writingDays']): UserSettings['writingDays'] {
+  if (!a || !b) return a ?? b;
+  const dates = new Set([...a.dates, ...b.dates]);
+  if (a.since <= b.since && dates.size === a.dates.length) return a;
+  if (b.since <= a.since && dates.size === b.dates.length) return b;
+  return { since: a.since < b.since ? a.since : b.since, dates: [...dates].sort() };
+}
+
 /** The fields `mergeAtEverySyncPoint` owns. */
-type EntryMerged = 'folders' | 'foldersDeleted' | 'itemStyles' | 'spaceSlots' | 'deviceLabels' | 'extensionKeys' | 'customThemes' | 'customIcons' | 'themeIcons' | 'graphViews' | 'calendarFeeds' | 'formatBar' | 'dashboard' | 'pinnedTabs' | 'defaultTemplates' | 'factors' | 'customHabits';
+type EntryMerged = 'folders' | 'foldersDeleted' | 'itemStyles' | 'spaceSlots' | 'deviceLabels' | 'extensionKeys' | 'customThemes' | 'customIcons' | 'themeIcons' | 'graphViews' | 'smartViews' | 'calendarFeeds' | 'formatBar' | 'dashboard' | 'pinnedTabs' | 'defaultTemplates' | 'factors' | 'customHabits' | 'writingDays';
 
 /**
  * The folder tree, the folder and tag looks, the device labels, the custom
@@ -414,9 +520,11 @@ export function mergeAtEverySyncPoint(
     customIcons: mergeCustomIcons(local.customIcons, remote.customIcons),
     themeIcons: mergeCustomIcons(local.themeIcons, remote.themeIcons),
     graphViews: mergeGraphViews(local.graphViews, remote.graphViews),
+    smartViews: mergeSmartViews(local.smartViews, remote.smartViews),
     calendarFeeds: mergeCalendarFeeds(local.calendarFeeds, remote.calendarFeeds),
     formatBar: mergeFormatBarSettings(local.formatBar, remote.formatBar),
     dashboard: mergeDashboardSettings(local.dashboard, remote.dashboard),
+    writingDays: mergeWritingDays(local.writingDays, remote.writingDays),
     pinnedTabs: mergePinnedTabs(local.pinnedTabs, remote.pinnedTabs),
     defaultTemplates: mergeDefaultTemplates(local.defaultTemplates, remote.defaultTemplates),
     factors: mergeTemplates<FactorDef>(local.factors, remote.factors, unstampedWinner),
@@ -484,6 +592,7 @@ export function mergeSettings(
   // First seen: the OLDER stamp wins - the account is as old as its
   // earliest sighting, whichever device recorded it.
   merged.firstSeenAt = olderStamp(local.firstSeenAt, remote.firstSeenAt);
+  merged.launchFirstSeenAt = olderStamp(local.launchFirstSeenAt, remote.launchFirstSeenAt);
 
   if (local.ratingDone) merged.ratingDone = true;
   if (local.importPromptDismissed) merged.importPromptDismissed = true;

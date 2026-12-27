@@ -177,7 +177,7 @@ export function canvasSubtitle(note: { type: string; body: string }, t: TFunctio
   }
   if (note.type === 'canvas') {
     const sum = canvasSummary(note.body);
-    const meta = CANVAS_KIND_META[sum.kind];
+    const meta = Object.hasOwn(CANVAS_KIND_META, sum.kind) ? CANVAS_KIND_META[sum.kind] : CANVAS_KIND_META.board;
     let countText: string;
     switch (sum.unit) {
       case 'nodes':

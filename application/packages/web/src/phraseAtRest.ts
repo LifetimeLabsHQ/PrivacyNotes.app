@@ -17,6 +17,7 @@ import {
 } from './biometric';
 import { keyFromPrf } from './webauthn';
 import { settingsLocalKey } from './settingsLocalKey';
+import { isMac } from './devices/platform';
 import { inNativeShell } from './appShell';
 import { logAuthEvent } from './authDiag';
 import { isLivePhrase, signInStamp, signedOutSince, type SignInStamp } from './liveSignIn';
@@ -96,10 +97,16 @@ function pause(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+function appleDeviceKey(): boolean {
+  return __PN_BUILD_PLATFORM__ === 'darwin' || __PN_BUILD_PLATFORM__ === 'ios' || (!__PN_BUILD_PLATFORM__ && isMac());
+}
+
 async function markDeviceKeyMissing(missing: boolean): Promise<void> {
   try {
-    if (missing) await db.kv.put({ key: DEVICE_KEY_MISSING_KV, value: '1' });
-    else await db.kv.delete(DEVICE_KEY_MISSING_KV);
+    if (missing) {
+      const hint = { key: DEVICE_KEY_MISSING_KV, value: '1', ...(appleDeviceKey() && { appleChecked: true }) };
+      await db.kv.put(hint);
+    } else await db.kv.delete(DEVICE_KEY_MISSING_KV);
   } catch { /* a hint only: the next write asks again */ }
 }
 
@@ -109,13 +116,16 @@ async function markDeviceKeyMissing(missing: boolean): Promise<void> {
  * wrote, or whose create failed, reads as one with a key.
  */
 export async function noDeviceKeyHere(): Promise<boolean> {
-  return !inNativeShell() || (await deviceKeyKnownMissing());
+  return !inNativeShell() || (await deviceKeyKnownMissing(false));
 }
 
-/** True when the shell answered at the last write that it has no device key. */
-export async function deviceKeyKnownMissing(): Promise<boolean> {
+// An Apple hint can reflect a canceled operation. Boot retries a legacy hint
+// until the store opens or confirms absence. The PIN tab still reads the last answer.
+export async function deviceKeyKnownMissing(forBoot = true): Promise<boolean> {
   try {
-    return (await db.kv.get(DEVICE_KEY_MISSING_KV))?.value === '1';
+    const hint = await db.kv.get(DEVICE_KEY_MISSING_KV);
+    if (hint?.value !== '1') return false;
+    return !forBoot || !appleDeviceKey() || ('appleChecked' in hint && hint.appleChecked === true);
   } catch {
     return false;
   }
@@ -407,10 +417,10 @@ function refuseStaleWrite(): false {
  */
 export async function persistStoredPhrase(
   phrase: string,
-  opts: { deviceOnly?: boolean; onlyOver?: string } = {},
+  opts: { deviceOnly?: boolean; onlyOver?: string; startedAt?: SignInStamp } = {},
 ): Promise<boolean> {
-  const stamp = signInStamp();
-  if (!isLivePhrase(phrase)) return refuseStaleWrite();
+  const stamp = opts.startedAt ?? signInStamp();
+  if (signedOutSince(stamp) || !isLivePhrase(phrase)) return refuseStaleWrite();
   let value: string | null;
   try {
     value = (await sealUnderDeviceKey(phrase)) ?? (opts.deviceOnly ? null : await sealUnderBrowserKeyWithRetry(phrase));

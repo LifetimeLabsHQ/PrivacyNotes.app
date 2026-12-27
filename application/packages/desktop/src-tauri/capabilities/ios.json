@@ -1,6 +1,6 @@
 {
   "identifier": "ios",
-  "description": "iOS-only permissions: in-app OAuth session (guideline 4). Links no longer use an opener grant: the app command open_url (src/shell_gate.rs) opens what this file allowed until own storage's PR 4 (the itms-apps URL of the App Store's subscription page, http(s) in the in-app SFSafariViewController sheet ('inAppBrowser'), and tel:, sms: and mailto: never in the sheet), so the main window holds no opener grant on any platform (own-storage.md, PR 4, rule 13). Separate file from mobile.json because auth-session is only compiled for iOS - an Android ACL build must never see its permission identifier.",
+  "description": "Only the main iOS window can request the in-app OAuth sheet through the storage prompt gate.",
   "platforms": [
     "iOS"
   ],
@@ -8,6 +8,6 @@
     "main"
   ],
   "permissions": [
-    "auth-session:default"
+    "allow-start-auth-session"
   ]
 }

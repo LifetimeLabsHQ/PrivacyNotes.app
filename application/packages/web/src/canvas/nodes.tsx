@@ -255,6 +255,7 @@ function MindNode({ id, data, selected }: NodeProps<CanvasFlowNode>) {
   const isEditing = editingId === `node:${id}` && !readOnly;
   const [draft, setDraft] = useState(String(data.label ?? ''));
   const inputRef = useRef<HTMLInputElement>(null);
+  const link = sanitizeCanvasLink(data.link);
   const depth = data.depth ?? 1;
   const isRoot = depth === 0;
   const side = data.side ?? 'right';
@@ -332,13 +333,13 @@ function MindNode({ id, data, selected }: NodeProps<CanvasFlowNode>) {
           </span>
         )}
 
-        {data.link && !isEditing && (
+        {link && !isEditing && (
           <span className="nodrag nopan">
             <IconButton
               label={t('editor:link.menuOpen')}
               onClick={(e) => {
                 e.stopPropagation();
-                onOpenLink(String(data.link));
+                onOpenLink(link);
               }}
             >
               <LinkSimple size={13} />
@@ -991,7 +992,7 @@ function BookmarkNode({ id, data, selected }: NodeProps<CanvasFlowNode>) {
 /** Encrypted image card backed strictly by `pn:img/<uuid>` references. */
 function MediaNode({ id, data, selected }: NodeProps<CanvasFlowNode>) {
   const { t } = useTranslation('notes');
-  const { readOnly, loadPicture, storePicture, patchNodeData } = useCanvasCallbacks();
+  const { readOnly, loadPicture, setNodePicture } = useCanvasCallbacks();
   const [imgUrl, setImgUrl] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -1010,20 +1011,18 @@ function MediaNode({ id, data, selected }: NodeProps<CanvasFlowNode>) {
   }, [data.src, loadPicture]);
 
   const handleFile = async (file: File | undefined) => {
-    if (!file || !storePicture || readOnly) return;
-    const ref = await storePicture(file);
-    if (ref) patchNodeData(id, { src: ref, alt: file.name });
+    if (file && !readOnly) await setNodePicture?.(id, file);
   };
 
   const acceptImageDrop = (e: React.DragEvent) => {
-    if (readOnly || !storePicture) return;
+    if (readOnly || !setNodePicture) return;
     if (e.dataTransfer?.types.includes('Files')) {
       e.preventDefault();
     }
   };
 
   const handleDrop = (e: React.DragEvent) => {
-    if (readOnly || !storePicture) return;
+    if (readOnly || !setNodePicture) return;
     const file = e.dataTransfer?.files?.[0];
     if (file && file.type.startsWith('image/')) {
       e.preventDefault();

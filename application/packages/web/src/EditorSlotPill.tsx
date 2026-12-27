@@ -49,15 +49,11 @@ export function EditorSlotPill({
       onClick={onClick}
       aria-label={label}
       aria-pressed={active}
-      className={`group shrink-0 pointer-events-auto select-none mt-1 flex items-center h-8 overflow-hidden rounded-lg border shadow-lg text-body active:scale-95 transition outline-none ${
-        // Every state keeps an OPAQUE surface: the pill sits on the note's
-        // own text, which reads straight through a translucent tint such as
-        // `bg-accent/10` or `bg-pn/10`. ON says so with the border and the
-        // glyph; hover darkens the surface by mixing the text colour into it,
-        // which stays solid.
+      className={`group shrink-0 pointer-events-auto select-none mt-1 flex items-center h-8 overflow-hidden rounded-lg border bg-track shadow-lg text-body active:scale-95 transition outline-none ${
+        // Opaque fills keep the note text from showing through the floating pill.
         active
-          ? 'border-accent/60 bg-surface-1 text-accent'
-          : 'border-divider bg-surface-1 text-pn-soft [@media(hover:hover)]:hover:bg-[color-mix(in_srgb,var(--color-surface-1)_90%,var(--color-pn))]'
+          ? 'border-accent/60 text-accent'
+          : 'border-divider text-pn-soft [@media(hover:hover)]:hover:bg-surface-2'
       }`}
     >
       {/* Label hidden by default; slides out on hover so it never sits over
@@ -266,7 +262,7 @@ export function EditorSlotPanel({
       onKeyDown={(e) => {
         if (e.key === 'Escape') { e.preventDefault(); onClose(); }
       }}
-      className={`order-last pointer-events-auto select-none mt-1 min-w-0 ${widthClass} max-sm:w-[calc(100vw-2rem)] max-sm:max-w-[calc(100vw-2rem)] flex flex-col overflow-hidden rounded-xl border border-divider bg-surface-1 shadow-lg`}
+      className={`order-last pointer-events-auto select-none mt-1 min-w-0 ${widthClass} max-sm:w-[calc(100vw-2rem)] max-sm:max-w-[calc(100vw-2rem)] flex flex-col overflow-hidden rounded-xl border border-divider bg-surface-2 shadow-lg`}
     >
       <div className="flex items-center gap-2 ps-3 pe-1.5 py-1.5 border-b border-divider">
         <span className="flex shrink-0 text-accent">{icon}</span>

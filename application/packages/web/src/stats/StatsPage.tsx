@@ -302,7 +302,7 @@ function MoodByDay({ model }: { model: WellnessModel }) {
     <div data-setting="stats.moodTrend">
       <div className="flex items-center justify-between gap-2 mb-2">
         <SectionEyebrow icon={ChartLineUp}>{t('home.moodByDay')}</SectionEyebrow>
-        <span className="hidden sm:inline text-meta text-pn-muted">{t('home.moodLegend')}</span>
+        <span className="hidden @lg/stats:inline text-meta text-pn-muted">{t('home.moodLegend')}</span>
       </div>
       <div className="rounded-lg border border-divider bg-surface-2 p-3 space-y-3">
         <TrackerChart spec={chartSpecFor(mood, series, model.rangeDays > 182)} height={96} average ariaLabel={trackerName(mood, t)} />
@@ -331,7 +331,7 @@ function YourWeek({ model }: { model: WellnessModel }) {
     <div>
       <div className="flex items-center justify-between gap-2 mb-2">
         <SectionEyebrow icon={CalendarCheck}>{t('home.yourWeek')}</SectionEyebrow>
-        <span className="hidden sm:inline text-meta text-pn-muted">{t('home.yourWeekHint')}</span>
+        <span className="hidden @lg/stats:inline text-meta text-pn-muted">{t('home.yourWeekHint')}</span>
       </div>
       <div className="rounded-lg border border-divider bg-surface-2 p-3 space-y-2">
         <WeekdayChart values={values} format={(v) => formatNumber(v, 1)} />
@@ -437,7 +437,6 @@ function StandsOut({ model, unlocked, isPro, onOpen, onOpenUpgrade }: {
   );
 }
 
-/** The series from its first day with a value, so a short log does not draw as a mostly empty line. */
 /** The span from the first to the last logged day, so a card's small chart fills its box; null under two logged days. */
 export function loggedSpan(series: DaySeries): DaySeries | null {
   const logged = (p: DaySeries['points'][number]) => p.value !== undefined && !(Array.isArray(p.value) && p.value.length === 0);

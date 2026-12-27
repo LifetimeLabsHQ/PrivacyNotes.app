@@ -34,6 +34,7 @@ import { LocationPanel } from '../../notesView/NoteLocationChip';
 import type { SpaceView } from '../../spaces';
 import type { PlacesMapItem } from '../GraphPlacesMap';
 import type { PlacedItem, resolvePlacedItems } from '../graphModel';
+import { LensToggle } from './graphLens';
 import { NoteGlyph } from './parts';
 import type { FocusPinRequest, OpenNoteFn, PlacesLoadState, RenderInspectorFn } from './types';
 
@@ -139,121 +140,65 @@ export function renderPlacesLens(ctx: PlacesLensContext): ReactNode {
     t,
   } = ctx;
 
+  const filters = [
+    { id: 'notes', label: t('shell:tagsRail.notes'), icon: NotePencil, pressed: placesNotes, setPressed: setPlacesNotes },
+    { id: 'journals', label: t('shell:tagsRail.journals'), icon: PenNib, pressed: placesJournals, setPressed: setPlacesJournals },
+    { id: 'tasks', label: t('shell:tagsRail.tasks'), icon: CheckFat, pressed: placesTasks, setPressed: setPlacesTasks },
+    { id: 'files', label: t('shell:tagsRail.files'), icon: Paperclip, pressed: placesFiles, setPressed: setPlacesFiles },
+    { id: 'contacts', label: t('shell:tagsRail.contacts'), icon: User, pressed: placesContacts, setPressed: setPlacesContacts },
+    { id: 'tracks', label: t('notes:graph.tracksFilter'), icon: Path, pressed: placesTracks, setPressed: setPlacesTracks },
+  ];
+
+  const areaHeader = placesPanelOpen && (
+    <div className={`flex items-center justify-between gap-2 border-b border-divider px-3 py-2 ${
+      compact ? 'sticky top-0 z-10 bg-surface-2' : 'shrink-0'
+    }`}>
+      <div className="min-w-0">
+        <div className="flex items-center gap-1.5">
+          <span className="truncate text-small font-semibold text-pn">
+            {coLocatedIds
+              ? t('notes:graph.coLocatedLabel')
+              : t('notes:graph.inThisAreaLabel')}
+          </span>
+          <span className="h-3 w-px bg-divider" aria-hidden="true" />
+          <span className="text-meta font-semibold text-pn-muted tabular-nums">
+            {areaItems.length}
+          </span>
+        </div>
+        {areaTrackSummary && (
+          <span className="mt-0.5 flex items-center gap-1 truncate text-meta text-accent-strong tabular-nums">
+            <Path size={12} className="shrink-0" aria-hidden="true" />
+            <span className="truncate">{areaTrackSummary}</span>
+          </span>
+        )}
+      </div>
+      {coLocatedIds && (
+        <Button
+          icon={<CornersOut aria-hidden="true" />}
+          onClick={() => setCoLocatedIds(null)}
+        >
+          {t('notes:graph.showAllInArea')}
+        </Button>
+      )}
+    </div>
+  );
+
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       {/* Search + Places filter strip + collapsible In this area toggle */}
       <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-divider bg-surface-2 px-4 py-2">
         {searchField}
         <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-          {compact ? (
-            <>
-              <IconButton
-                label={t('shell:tagsRail.notes')}
-                tone={placesNotes ? 'accent' : 'quiet'}
-                aria-pressed={placesNotes}
-                className={placesNotes ? 'bg-accent/12' : ''}
-                onClick={() => setPlacesNotes((v) => !v)}
-              >
-                <NotePencil aria-hidden="true" />
-              </IconButton>
-              <IconButton
-                label={t('shell:tagsRail.journals')}
-                tone={placesJournals ? 'accent' : 'quiet'}
-                aria-pressed={placesJournals}
-                className={placesJournals ? 'bg-accent/12' : ''}
-                onClick={() => setPlacesJournals((v) => !v)}
-              >
-                <PenNib aria-hidden="true" />
-              </IconButton>
-              <IconButton
-                label={t('shell:tagsRail.tasks')}
-                tone={placesTasks ? 'accent' : 'quiet'}
-                aria-pressed={placesTasks}
-                className={placesTasks ? 'bg-accent/12' : ''}
-                onClick={() => setPlacesTasks((v) => !v)}
-              >
-                <CheckFat aria-hidden="true" />
-              </IconButton>
-              <IconButton
-                label={t('shell:tagsRail.files')}
-                tone={placesFiles ? 'accent' : 'quiet'}
-                aria-pressed={placesFiles}
-                className={placesFiles ? 'bg-accent/12' : ''}
-                onClick={() => setPlacesFiles((v) => !v)}
-              >
-                <Paperclip aria-hidden="true" />
-              </IconButton>
-              <IconButton
-                label={t('shell:tagsRail.contacts')}
-                tone={placesContacts ? 'accent' : 'quiet'}
-                aria-pressed={placesContacts}
-                className={placesContacts ? 'bg-accent/12' : ''}
-                onClick={() => setPlacesContacts((v) => !v)}
-              >
-                <User aria-hidden="true" />
-              </IconButton>
-              <IconButton
-                label={t('notes:graph.tracksFilter')}
-                tone={placesTracks ? 'accent' : 'quiet'}
-                aria-pressed={placesTracks}
-                className={placesTracks ? 'bg-accent/12' : ''}
-                onClick={() => setPlacesTracks((v) => !v)}
-              >
-                <Path aria-hidden="true" />
-              </IconButton>
-            </>
-          ) : (
-            <>
-              <Button
-                variant={placesNotes ? 'primary' : 'secondary'}
-                aria-pressed={placesNotes}
-                icon={<NotePencil aria-hidden="true" />}
-                onClick={() => setPlacesNotes((v) => !v)}
-              >
-                {t('shell:tagsRail.notes')}
-              </Button>
-              <Button
-                variant={placesJournals ? 'primary' : 'secondary'}
-                aria-pressed={placesJournals}
-                icon={<PenNib aria-hidden="true" />}
-                onClick={() => setPlacesJournals((v) => !v)}
-              >
-                {t('shell:tagsRail.journals')}
-              </Button>
-              <Button
-                variant={placesTasks ? 'primary' : 'secondary'}
-                aria-pressed={placesTasks}
-                icon={<CheckFat aria-hidden="true" />}
-                onClick={() => setPlacesTasks((v) => !v)}
-              >
-                {t('shell:tagsRail.tasks')}
-              </Button>
-              <Button
-                variant={placesFiles ? 'primary' : 'secondary'}
-                aria-pressed={placesFiles}
-                icon={<Paperclip aria-hidden="true" />}
-                onClick={() => setPlacesFiles((v) => !v)}
-              >
-                {t('shell:tagsRail.files')}
-              </Button>
-              <Button
-                variant={placesContacts ? 'primary' : 'secondary'}
-                aria-pressed={placesContacts}
-                icon={<User aria-hidden="true" />}
-                onClick={() => setPlacesContacts((v) => !v)}
-              >
-                {t('shell:tagsRail.contacts')}
-              </Button>
-              <Button
-                variant={placesTracks ? 'primary' : 'secondary'}
-                aria-pressed={placesTracks}
-                icon={<Path aria-hidden="true" />}
-                onClick={() => setPlacesTracks((v) => !v)}
-              >
-                {t('notes:graph.tracksFilter')}
-              </Button>
-            </>
-          )}
+          {filters.map(({ id, label, icon: Icon, pressed, setPressed }) => (
+            <LensToggle
+              key={id}
+              compact={compact}
+              label={label}
+              pressed={pressed}
+              icon={<Icon aria-hidden="true" />}
+              onClick={() => setPressed((v) => !v)}
+            />
+          ))}
         </div>
 
         <div className="ms-auto flex shrink-0 items-center gap-1.5">
@@ -325,7 +270,7 @@ export function renderPlacesLens(ctx: PlacesLensContext): ReactNode {
                 fitAll: t('notes:graph.fitAllPins'),
                 myLocation: t('notes:location.useCurrent'),
                 locating: t('notes:location.locating'),
-                mapFailed: t('notes:location.mapFailed'),
+                mapFailed: t('notes:graph.placesMapFailed'),
                 osmCredit: t('notes:graph.osmCredit'),
                 retry: t('auth:signIn.tryAgain'),
                 locateError: (err) =>
@@ -348,73 +293,12 @@ export function renderPlacesLens(ctx: PlacesLensContext): ReactNode {
         <div className={`flex min-h-0 flex-col border-divider bg-surface-2 ${compact ? 'max-h-[48%] border-t' : 'max-sm:max-h-[48%] max-sm:border-t sm:w-80 sm:shrink-0 sm:border-s'}`}>
           {!compact && selectedRealNote && renderInspector('inline', compact, docked)}
 
-          {/* Area header (sticky above list in wide mode; scrolls with inspector in compact mode) */}
-          {!compact && (
-            <div className="flex shrink-0 items-center justify-between gap-2 border-b border-divider px-3 py-2">
-              <div className="min-w-0">
-                <div className="flex items-center gap-1.5">
-                  <span className="truncate text-small font-semibold text-pn">
-                    {coLocatedIds
-                      ? t('notes:graph.coLocatedLabel')
-                      : t('notes:graph.inThisAreaLabel')}
-                  </span>
-                  <span className="h-3 w-px bg-divider" aria-hidden="true" />
-                  <span className="text-meta font-semibold text-pn-muted tabular-nums">
-                    {areaItems.length}
-                  </span>
-                </div>
-                {areaTrackSummary && (
-                  <span className="mt-0.5 flex items-center gap-1 truncate text-meta text-accent-strong tabular-nums">
-                    <Path size={12} className="shrink-0" aria-hidden="true" />
-                    <span className="truncate">{areaTrackSummary}</span>
-                  </span>
-                )}
-              </div>
-              {coLocatedIds && (
-                <Button
-                  icon={<CornersOut aria-hidden="true" />}
-                  onClick={() => setCoLocatedIds(null)}
-                >
-                  {t('notes:graph.showAllInArea')}
-                </Button>
-              )}
-            </div>
-          )}
+          {!compact && areaHeader}
 
           {/* Scrollable visible pins + unplaced contacts repair section */}
           <div className="min-h-0 flex-1 overflow-y-auto">
             {compact && selectedRealNote && renderInspector('inline', compact, docked)}
-            {compact && (
-              <div className="sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-divider bg-surface-2 px-3 py-2">
-                <div className="min-w-0">
-                  <div className="flex items-center gap-1.5">
-                    <span className="truncate text-small font-semibold text-pn">
-                      {coLocatedIds
-                        ? t('notes:graph.coLocatedLabel')
-                        : t('notes:graph.inThisAreaLabel')}
-                    </span>
-                    <span className="h-3 w-px bg-divider" aria-hidden="true" />
-                    <span className="text-meta font-semibold text-pn-muted tabular-nums">
-                      {areaItems.length}
-                    </span>
-                  </div>
-                  {areaTrackSummary && (
-                    <span className="mt-0.5 flex items-center gap-1 truncate text-meta text-accent-strong tabular-nums">
-                      <Path size={12} className="shrink-0" aria-hidden="true" />
-                      <span className="truncate">{areaTrackSummary}</span>
-                    </span>
-                  )}
-                </div>
-                {coLocatedIds && (
-                  <Button
-                    icon={<CornersOut aria-hidden="true" />}
-                    onClick={() => setCoLocatedIds(null)}
-                  >
-                    {t('notes:graph.showAllInArea')}
-                  </Button>
-                )}
-              </div>
-            )}
+            {compact && areaHeader}
             {placesState.status === 'error' && (
               <div className="border-b border-divider p-2.5">
                 <Callout

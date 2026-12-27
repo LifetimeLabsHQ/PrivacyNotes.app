@@ -35,10 +35,10 @@
 #[cfg(any(desktop, test))]
 mod codec;
 #[cfg(any(target_os = "linux", test))]
-mod desktop_entry;
+pub(crate) mod desktop_entry;
 #[cfg(target_os = "ios")]
 mod ios;
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", test))]
 mod linux;
 #[cfg(target_os = "macos")]
 mod macos;
@@ -303,14 +303,32 @@ fn icons_cache_dir<R: Runtime>(app: &AppHandle<R>) -> Option<PathBuf> {
         .map(|d| d.join("icons"))
 }
 
+// A new drawing needs a cache miss on startup, even when the saved theme ID stays the same.
+#[cfg(any(desktop, test))]
+fn theme_icon_stem(slug: &str) -> String {
+    format!("theme-v2-{slug}")
+}
+
 #[cfg(any(desktop, test))]
 fn theme_tile_cache_path(dir: &Path, slug: &str) -> PathBuf {
-    dir.join(format!("theme-{slug}.png"))
+    dir.join(format!("{}.png", theme_icon_stem(slug)))
 }
 
 #[cfg(target_os = "macos")]
 fn theme_mac_cache_path(dir: &Path, slug: &str) -> PathBuf {
-    dir.join(format!("theme-{slug}-mac.png"))
+    dir.join(format!("{}-mac.png", theme_icon_stem(slug)))
+}
+
+#[cfg(desktop)]
+fn theme_png(path: &Path, png: Option<String>, side: u32, max_bytes: usize) -> Result<Vec<u8>, String> {
+    if let Some(b64) = png {
+        let clean = decode_and_reencode_png(&b64, side, max_bytes)?;
+        write_bytes_if_changed_atomic(path, &clean).map_err(|e| e.to_string())?;
+        Ok(clean)
+    } else {
+        let cached = std::fs::read(path).map_err(|_| MISSING_CACHE_ERR.to_owned())?;
+        validate_and_reencode_png_bytes(&cached, side).map_err(|_| MISSING_CACHE_ERR.to_owned())
+    }
 }
 
 /// Remove cached `theme-*` icon files for previously chosen themes so browsing
@@ -320,7 +338,7 @@ fn prune_stale_theme_icons(dir: &Path, keep_slug: Option<&str>) {
     let Ok(entries) = std::fs::read_dir(dir) else {
         return;
     };
-    let keep_prefix = keep_slug.map(|s| format!("theme-{s}"));
+    let keep_prefix = keep_slug.map(theme_icon_stem);
     for entry in entries.flatten() {
         let name = entry.file_name();
         let Some(name_str) = name.to_str() else {
@@ -483,6 +501,10 @@ pub fn set_app_icon(
     }
 
     #[cfg(desktop)]
+    static APPLY: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    #[cfg(desktop)]
+    let _applying = APPLY.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    #[cfg(desktop)]
     match &selection {
         IconSelection::Preset(preset) => {
             let preset = *preset;
@@ -517,20 +539,7 @@ pub fn set_app_icon(
             let cache_dir = icons_cache_dir(&app)
                 .ok_or_else(|| "No local data directory available.".to_owned())?;
             let tile_path = theme_tile_cache_path(&cache_dir, slug);
-            let tile_bytes = match tile_png {
-                Some(b64) => {
-                    let clean = decode_and_reencode_png(&b64, 256, MAX_TILE_PNG_BYTES)?;
-                    write_bytes_if_changed_atomic(&tile_path, &clean)
-                        .map_err(|e| e.to_string())?;
-                    clean
-                }
-                None => {
-                    let cached = std::fs::read(&tile_path)
-                        .map_err(|_| MISSING_CACHE_ERR.to_owned())?;
-                    validate_and_reencode_png_bytes(&cached, 256)
-                        .map_err(|_| MISSING_CACHE_ERR.to_owned())?
-                }
-            };
+            let tile_bytes = theme_png(&tile_path, tile_png, 256, MAX_TILE_PNG_BYTES)?;
 
             #[cfg(not(target_os = "macos"))]
             let _ = mac_png;
@@ -538,20 +547,7 @@ pub fn set_app_icon(
             #[cfg(target_os = "macos")]
             let res = {
                 let mac_path = theme_mac_cache_path(&cache_dir, slug);
-                let mac_bytes = match mac_png {
-                    Some(b64) => {
-                        let clean = decode_and_reencode_png(&b64, 512, MAX_MAC_PNG_BYTES)?;
-                        write_bytes_if_changed_atomic(&mac_path, &clean)
-                            .map_err(|e| e.to_string())?;
-                        clean
-                    }
-                    None => {
-                        let cached = std::fs::read(&mac_path)
-                            .map_err(|_| MISSING_CACHE_ERR.to_owned())?;
-                        validate_and_reencode_png_bytes(&cached, 512)
-                            .map_err(|_| MISSING_CACHE_ERR.to_owned())?
-                    }
-                };
+                let mac_bytes = theme_png(&mac_path, mac_png, 512, MAX_MAC_PNG_BYTES)?;
                 macos::apply(&app, Some(mac_bytes))?
             };
 
@@ -559,14 +555,14 @@ pub fn set_app_icon(
             let res = {
                 let img = Image::from_bytes(&tile_bytes).ok().map(Image::to_owned);
                 let ico_bytes = build_windows_ico_from_tile_png(&tile_bytes)?;
-                let file_slug = format!("theme-{slug}");
+                let file_slug = theme_icon_stem(slug);
                 windows_icon::apply(&app, &file_slug, img, Some(ico_bytes))?
             };
 
             #[cfg(target_os = "linux")]
             let res = {
                 let img = Image::from_bytes(&tile_bytes).ok().map(Image::to_owned);
-                let file_slug = format!("theme-{slug}");
+                let file_slug = theme_icon_stem(slug);
                 linux::apply(&app, &file_slug, img, Some(tile_bytes.as_slice()))?
             };
 

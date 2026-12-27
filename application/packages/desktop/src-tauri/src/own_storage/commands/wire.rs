@@ -3,20 +3,21 @@ use serde::Deserialize;
 use crate::own_storage::flow::{Flow, RestorePrepared, Which};
 use crate::own_storage::names::{Folder, Kind, Name};
 use crate::own_storage::request::{Cond, Depth, Op, RestoreOp, Scope};
-use crate::own_storage::send::{Answer, MAX_OBJECT_BYTES};
+use crate::own_storage::send::{Answer, MAX_DAV_PART_BYTES, MAX_OBJECT_BYTES};
 use crate::own_storage::top;
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(super) struct Call {
     pub(super) which: Which,
+    pub(super) pin_generation: Option<u64>,
     pub(super) account: String,
     pub(super) op: OpCall,
 }
 
 /// The operations as the web view names them; every value is checked again
-/// by `request::build`. An object is a file's `uuid` (step 2) or an `object`
-/// of step 3, never both; a folder left out is the account's own. Every
+/// by `request::build`. An object is a file's `uuid` or a named `object`,
+/// never both. A folder left out is the account's own. Every
 /// variant has braces, even one that takes nothing: serde lets a unit variant
 /// of a tagged enum through with any field beside its tag.
 #[derive(Debug, Deserialize)]
@@ -50,6 +51,8 @@ pub(super) enum OpCall {
         uuid: Option<String>,
         #[serde(default)]
         object: Option<ObjectCall>,
+        #[serde(default, rename = "match", deserialize_with = "delete_tag")]
+        tag: Option<String>,
     },
     MpCreate {
         uuid: String,
@@ -90,24 +93,29 @@ pub(super) enum OpCall {
         folder: Option<FolderCall>,
     },
     DeleteFolder {
-        folder: KindCall,
+        folder: DeleteFolderCall,
     },
 }
 
-/// A step 3 object (own-storage.md, 8.3).
+// Only omission chooses an unconditional delete. Reject an explicit null.
+fn delete_tag<'de, D: serde::Deserializer<'de>>(input: D) -> Result<Option<String>, D::Error> {
+    String::deserialize(input).map(Some)
+}
+
 #[derive(Debug, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase", deny_unknown_fields)]
 pub(super) enum ObjectCall {
+    DavPart { id: String, generation: String, part: u16 },
     Note { id: String, nonce: String },
     History { id: String, nonce: String },
     Settings { nonce: String },
     List { nonce: String },
 }
 
-/// A step 3 folder: a kind's, or a shard of the note or history folder.
 #[derive(Debug, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase", deny_unknown_fields)]
 pub(super) enum FolderCall {
+    DavParts { id: String, generation: String },
     Notes {
         #[serde(default)]
         shard: Option<String>,
@@ -120,10 +128,11 @@ pub(super) enum FolderCall {
     Lists {},
 }
 
-/// A step 3 kind's whole folder, for an emptying.
+/// No shape here can name the account folder or a shard.
 #[derive(Debug, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase", deny_unknown_fields)]
-pub(super) enum KindCall {
+pub(super) enum DeleteFolderCall {
+    DavParts { id: String, generation: String },
     Notes {},
     History {},
     Settings {},
@@ -133,6 +142,7 @@ pub(super) enum KindCall {
 fn name_of(uuid: Option<String>, object: Option<ObjectCall>) -> Result<Name, &'static str> {
     Ok(match (uuid, object) {
         (Some(uuid), None) => Name::File { uuid },
+        (None, Some(ObjectCall::DavPart { id, generation, part })) => Name::DavPart { id, generation, part },
         (None, Some(ObjectCall::Note { id, nonce })) => Name::Note { id, nonce },
         (None, Some(ObjectCall::History { id, nonce })) => Name::History { id, nonce },
         (None, Some(ObjectCall::Settings { nonce })) => Name::Settings { nonce },
@@ -144,6 +154,7 @@ fn name_of(uuid: Option<String>, object: Option<ObjectCall>) -> Result<Name, &'s
 fn folder_of(folder: Option<FolderCall>) -> Folder {
     match folder {
         None => Folder::Account,
+        Some(FolderCall::DavParts { id, generation }) => Folder::DavParts { id, generation },
         Some(FolderCall::Notes { shard: None }) => Folder::Kind(Kind::Notes),
         Some(FolderCall::Notes { shard: Some(shard) }) => Folder::Shard(Kind::Notes, shard),
         Some(FolderCall::History { shard: None }) => Folder::Kind(Kind::History),
@@ -169,6 +180,13 @@ pub(super) enum CondCall {
 }
 
 impl OpCall {
+    fn payload_cap(&self) -> usize {
+        match self {
+            Self::Put { object: Some(ObjectCall::DavPart { .. }), .. } => MAX_DAV_PART_BYTES,
+            _ => MAX_OBJECT_BYTES,
+        }
+    }
+
     pub(super) fn into_op(self) -> Result<Op, &'static str> {
         Ok(match self {
             OpCall::Get { uuid, object, version_id, range } => {
@@ -191,7 +209,9 @@ impl OpCall {
                     CondCall::Match(tag) => Cond::Match(tag),
                 },
             },
-            OpCall::Delete { uuid, object } => Op::Delete { name: name_of(uuid, object)? },
+            OpCall::Delete { uuid, object, tag: None } => Op::Delete { name: name_of(uuid, object)? },
+            OpCall::Delete { uuid: Some(uuid), object: None, tag: Some(tag) } => Op::DeleteIfMatch { name: Name::File { uuid }, tag },
+            OpCall::Delete { .. } => return Err("bad-request"),
             OpCall::MpCreate { uuid } => Op::MpCreate { name: Name::File { uuid } },
             OpCall::MpPart { uuid, upload_id, part_number } => Op::MpPart {
                 name: Name::File { uuid },
@@ -222,11 +242,12 @@ impl OpCall {
             OpCall::Propfind { depth: 1, folder } => Op::Propfind { depth: Depth::One, folder: folder_of(folder) },
             OpCall::Propfind { .. } => return Err("bad-query"),
             OpCall::DeleteFolder { folder } => Op::DeleteFolder {
-                kind: match folder {
-                    KindCall::Notes {} => Kind::Notes,
-                    KindCall::History {} => Kind::History,
-                    KindCall::Settings {} => Kind::Settings,
-                    KindCall::Lists {} => Kind::Lists,
+                folder: match folder {
+                    DeleteFolderCall::DavParts { id, generation } => Folder::DavParts { id, generation },
+                    DeleteFolderCall::Notes {} => Folder::Kind(Kind::Notes),
+                    DeleteFolderCall::History {} => Folder::Kind(Kind::History),
+                    DeleteFolderCall::Settings {} => Folder::Kind(Kind::Settings),
+                    DeleteFolderCall::Lists {} => Folder::Kind(Kind::Lists),
                 },
             },
         })
@@ -267,10 +288,11 @@ pub(super) enum RestoreOpCall {
     },
 }
 
-/// The step 3 objects a restore reads. History is not one of them.
+/// The objects a restore reads. History is not one of them.
 #[derive(Debug, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase", deny_unknown_fields)]
 pub(super) enum RestoreObjectCall {
+    DavPart { id: String, generation: String, part: u16 },
     Note { id: String, nonce: String },
     Settings { nonce: String },
     List { nonce: String },
@@ -283,9 +305,10 @@ impl RestoreOpCall {
             RestoreOpCall::Lists { account, continuation } => RestoreOp::Lists { account, continuation },
             RestoreOpCall::Get { account, uuid, object } => RestoreOp::Get {
                 account,
-                // A file's uuid or a step 3 object, never both and never neither.
+                // Exactly one of the root UUID and a typed object.
                 name: match (uuid, object) {
                     (Some(uuid), None) => Name::File { uuid },
+                    (None, Some(RestoreObjectCall::DavPart { id, generation, part })) => Name::DavPart { id, generation, part },
                     (None, Some(RestoreObjectCall::Note { id, nonce })) => Name::Note { id, nonce },
                     (None, Some(RestoreObjectCall::Settings { nonce })) => Name::Settings { nonce },
                     (None, Some(RestoreObjectCall::List { nonce })) => Name::List { nonce },
@@ -352,6 +375,9 @@ pub(super) fn new_token() -> Result<String, &'static str> {
 /// alone (`top`), and its next page as a handle of the session's own
 /// (`Flow::restore_page`), never the storage's token.
 pub(super) fn restore_answer(flow: &mut Flow, prepared: &RestorePrepared, mut answer: Answer) -> Result<Answer, &'static str> {
+    if !flow.restore_active(prepared) {
+        return Err("no-session");
+    }
     answer.headers.clear();
     if !(200..300).contains(&answer.status) {
         answer.body.clear();
@@ -371,19 +397,20 @@ pub(super) fn parse_call(body: &tauri::ipc::InvokeBody, header: Option<&str>) ->
     use base64::Engine as _;
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
-    struct Wrapped {
+    struct Wrapped<'a> {
         call: Call,
-        #[serde(default)]
-        b64: Option<String>,
+        #[serde(default, borrow)]
+        b64: Option<&'a str>,
     }
     let (call, payload) = match body {
         tauri::ipc::InvokeBody::Raw(bytes) => {
             let call: Call = serde_json::from_str(header.ok_or("bad-request")?).map_err(|_| "bad-request")?;
+            if bytes.len() > call.op.payload_cap() { return Err("too-large"); }
             (call, Some(bytes.clone()))
         }
         tauri::ipc::InvokeBody::Json(value) => {
-            let wrapped: Wrapped = serde_json::from_value(value.clone()).map_err(|_| "bad-request")?;
-            if wrapped.b64.as_ref().is_some_and(|t| t.len() > MAX_OBJECT_BYTES / 3 * 4 + 4) {
+            let wrapped = Wrapped::deserialize(value).map_err(|_| "bad-request")?;
+            if wrapped.b64.is_some_and(|t| t.len() > wrapped.call.op.payload_cap().div_ceil(3) * 4) {
                 return Err("too-large");
             }
             let payload = match wrapped.b64 {
@@ -393,7 +420,7 @@ pub(super) fn parse_call(body: &tauri::ipc::InvokeBody, header: Option<&str>) ->
             (wrapped.call, payload)
         }
     };
-    if payload.as_ref().is_some_and(|p| p.len() > MAX_OBJECT_BYTES) {
+    if payload.as_ref().is_some_and(|p| p.len() > call.op.payload_cap()) {
         return Err("too-large");
     }
     Ok((call, payload))

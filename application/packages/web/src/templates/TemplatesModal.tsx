@@ -1,5 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { traitsOf } from '../noteTypes';
+import { TEMPLATE_PILLARS } from './useTemplates';
 import type { LocalNote } from '../db';
 import {
   ClipboardText,
@@ -37,20 +39,6 @@ import { listTemplateTokenLabels } from './templateEngine';
 import { STARTER_TEMPLATES, type StarterTemplateDef } from './starterTemplates';
 
 type FilterKind = 'all' | TemplateTargetType;
-
-const TARGET_GLYPHS: Record<TemplateTargetType, typeof PILLAR_GLYPHS.notes> = {
-  note: PILLAR_GLYPHS.notes,
-  task: PILLAR_GLYPHS.tasks,
-  journal: PILLAR_GLYPHS.journals,
-  event: PILLAR_GLYPHS.calendar,
-};
-
-const TARGET_LABEL_KEYS: Record<TemplateTargetType, string> = {
-  note: 'newMenu.note',
-  task: 'newMenu.task',
-  journal: 'newMenu.journal',
-  event: 'newMenu.event',
-};
 
 const GROUP_LABEL_KEYS: Record<TemplateTargetType, string> = {
   note: 'shell:calendar.kinds.note',
@@ -102,11 +90,11 @@ function TemplateRow({
   const moreRef = useRef<HTMLButtonElement>(null);
   const meta = useMemo(() => readTemplateMeta(template.trackers), [template.trackers]);
   const { icon: iconStyle, iconPaths: customIcon } = useItemLook(template.id, template.tags, template.folderId);
-  const FallbackGlyph = TARGET_GLYPHS[targetType];
+  const FallbackGlyph = PILLAR_GLYPHS[TEMPLATE_PILLARS[targetType]];
   const tokens = useMemo(() => listTemplateTokenLabels(meta.defaultTitle, template.body, 3), [meta.defaultTitle, template.body]);
   const excerpt = useMemo(() => deriveExcerpt(template), [template]);
   const title = template.title.trim() || t('templates.untitled');
-  const targetLabel = t(TARGET_LABEL_KEYS[targetType]);
+  const targetLabel = t(traitsOf(targetType).labelKey);
 
   return (
     <div
@@ -114,6 +102,7 @@ function TemplateRow({
       tabIndex={0}
       onClick={onSelect}
       onKeyDown={(e) => {
+        if (e.target !== e.currentTarget) return;
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
           onSelect();
@@ -250,8 +239,8 @@ export function TemplatesModal({
     { key: 'all', label: t('shell:filesList.filterAll'), Icon: null, count: enriched.length },
     ...TEMPLATE_TARGET_TYPES.map((kind) => ({
       key: kind,
-      label: t(TARGET_LABEL_KEYS[kind]),
-      Icon: TARGET_GLYPHS[kind],
+      label: t(traitsOf(kind).labelKey),
+      Icon: PILLAR_GLYPHS[TEMPLATE_PILLARS[kind]],
       count: countsByType[kind],
     })),
   ], [countsByType, enriched.length, t]);
@@ -288,6 +277,22 @@ export function TemplatesModal({
 
   const renderContent = ({ docked, wide }: { docked: boolean; wide: boolean }) => {
     const keepOpts = docked ? { keepOpen: true } : undefined;
+    const renderRow = ({ tpl, targetType }: (typeof filtered)[number]) => {
+      const isDef = activeDefaults.get(targetType) === tpl.id;
+      return (
+        <TemplateRow
+          key={tpl.id}
+          template={tpl}
+          targetType={targetType}
+          isDefault={isDef}
+          onSelect={() => onSelectTemplate(tpl, keepOpts)}
+          onEdit={() => onEditTemplate(tpl, keepOpts)}
+          onDuplicate={() => onDuplicateTemplate(tpl, keepOpts)}
+          onToggleDefault={() => onToggleDefault(tpl, !isDef)}
+          onDelete={() => onDeleteTemplate(tpl)}
+        />
+      );
+    };
     const wrapClass = wide ? 'mx-auto w-full max-w-3xl' : 'w-full';
     const padX = embedded ? 'px-6' : 'px-5';
     return (
@@ -350,7 +355,7 @@ export function TemplatesModal({
                   <SectionEyebrow>{t('templates.startersHeading')}</SectionEyebrow>
                   <div className={`grid gap-2 ${docked ? 'grid-cols-1' : 'sm:grid-cols-3'}`}>
                     {STARTER_TEMPLATES.map((starter) => {
-                      const Glyph = TARGET_GLYPHS[starter.targetType];
+                      const Glyph = PILLAR_GLYPHS[TEMPLATE_PILLARS[starter.targetType]];
                       return (
                         <div
                           key={starter.id}
@@ -399,29 +404,14 @@ export function TemplatesModal({
                 {TEMPLATE_TARGET_TYPES.map((kind) => {
                   const items = filtered.filter((item) => item.targetType === kind);
                   if (items.length === 0) return null;
-                  const GroupGlyph = TARGET_GLYPHS[kind];
+                  const GroupGlyph = PILLAR_GLYPHS[TEMPLATE_PILLARS[kind]];
                   return (
                     <section key={kind} className="space-y-1.5">
                       <SectionEyebrow icon={GroupGlyph}>
                         {t(GROUP_LABEL_KEYS[kind])}
                       </SectionEyebrow>
                       <div className="space-y-1.5">
-                        {items.map(({ tpl, targetType }) => {
-                          const isDef = activeDefaults.get(targetType) === tpl.id;
-                          return (
-                            <TemplateRow
-                              key={tpl.id}
-                              template={tpl}
-                              targetType={targetType}
-                              isDefault={isDef}
-                              onSelect={() => onSelectTemplate(tpl, keepOpts)}
-                              onEdit={() => onEditTemplate(tpl, keepOpts)}
-                              onDuplicate={() => onDuplicateTemplate(tpl, keepOpts)}
-                              onToggleDefault={() => onToggleDefault(tpl, !isDef)}
-                              onDelete={() => onDeleteTemplate(tpl)}
-                            />
-                          );
-                        })}
+                        {items.map(renderRow)}
                       </div>
                     </section>
                   );
@@ -429,22 +419,7 @@ export function TemplatesModal({
               </div>
             ) : (
               <div className="space-y-1.5">
-                {filtered.map(({ tpl, targetType }) => {
-                  const isDef = activeDefaults.get(targetType) === tpl.id;
-                  return (
-                    <TemplateRow
-                      key={tpl.id}
-                      template={tpl}
-                      targetType={targetType}
-                      isDefault={isDef}
-                      onSelect={() => onSelectTemplate(tpl, keepOpts)}
-                      onEdit={() => onEditTemplate(tpl, keepOpts)}
-                      onDuplicate={() => onDuplicateTemplate(tpl, keepOpts)}
-                      onToggleDefault={() => onToggleDefault(tpl, !isDef)}
-                      onDelete={() => onDeleteTemplate(tpl)}
-                    />
-                  );
-                })}
+                {filtered.map(renderRow)}
               </div>
             )}
           </div>

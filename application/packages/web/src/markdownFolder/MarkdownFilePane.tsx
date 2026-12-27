@@ -1,12 +1,10 @@
 /**
  * The wide pane: one file's text, editable, saved straight back to disk.
  *
- * The two safety rules live in `save` and `scheduleSave` rather than in a
- * comment somewhere: nothing is written unless the user actually typed, and
- * nothing is written over a file that changed underneath us.
+ * Each opening owns its editor and its disk draft (fileDraft.ts).
  *
  */
-import { Suspense, lazy, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MAC_DRAG_PROPS } from '../macTitlebar';
 import { MarkdownSourceEditor } from '../MarkdownSourceEditor';
@@ -29,67 +27,38 @@ import { keyText } from '../shortcutMatch';
 import { useSplitView } from '../useSplitView';
 import { useFooterDividerPref } from '../editorPrefs';
 import { LineNumbersToggle } from '../sourcePreviewButtons';
-import { adaptFile, isTextFile, tidyRichSave } from './adapter';
-import { openFailedText, stampsMatch, type FileStamp, type OpenedFileRef } from './fileAccess';
+import { focusNextSurface, sourceSurfaceIn } from '../sourceSurface/registry';
+import { useFormattedFocus } from '../formattedFocus';
+import { windowsSafeFileName } from '../exportNames';
+import { cleanFileName } from '../fileNames';
+import { escapeMarkdownText } from '../markdownEscape';
+import { adaptFile, isTextFile, readOpenedFile, tidyRichSave } from './adapter';
+import { FilePaneBottomSlots, previewText, statusLabel } from './filePaneVim';
+import { beginFolderRead, createNumbered, openFailedText, saveMarkdownCopy, type OpenedFileRef } from './fileAccess';
 import { applyAssets, assetsKey, restoreAssets, useAssets } from './useAssets';
-import { isFlushingEditorsForExit, trackExitWrite } from '../flushStash';
+import { openDraft } from './fileDraft';
 import { isLocalHref, noteLinkPathFor, resolveNoteLinkPath, resolveRelativeLinkPath } from './links';
 import type { OpenedMarkdownDir, OpenedMarkdownFile, SaveState } from './types';
+import { setVimKeys, useVimKeys } from '../vim/vimPrefs';
+import { vimPlatformOk } from '../vim/vimAllowed';
+import { VimFooterToggle } from '../vim/VimToggleControls';
 import { Banner, FeedbackButton, IconButton, SettingsSegmented } from '../ui';
 
-/** Idle gap before an edit reaches the disk. Longer than the encrypted
- *  editor's 300ms on purpose: this folder is very likely watched by git,
- *  Dropbox or Obsidian, and a write per keystroke would have all three
- *  reindexing continuously. */
-const SAVE_DEBOUNCE_MS = 900;
 /** Source mode swaps nothing in, so it has nothing to put back. Shared rather
  *  than built per render so it cannot churn the editor's props. */
 const EMPTY_ASSETS: Map<string, string> = new Map();
 // The pillar is free, all of it, so the editor runs with every feature open:
 // callouts, find and replace. Nothing here prices anything, and no upgrade
-// pitch can open from this pane.
+// pitch can open from this pane. Vim keys are the one exception: they follow
+// the account's Pro, and a free account simply gets the textarea.
 const SOURCE_SEARCH = { isPro: true };
 const SourcePreviewPane = lazy(() => import('../SourcePreviewPane').then((m) => ({ default: m.SourcePreviewPane })));
-
-/** The split view's preview text: the front matter hidden, as in the
- *  formatted view, its lines kept blank so the preview's lines still pair
- *  with the text's. */
-function previewText(raw: string): string {
-  const fence = /^---\r?\n[\s\S]*?\r?\n---(?=\r?\n|$)/.exec(raw);
-  return fence ? '\n'.repeat(fence[0].split('\n').length - 1) + raw.slice(fence[0].length) : raw;
-}
 // The find pill shows only on a file longer than the pane, with a line of
 // slack so it does not blink while a line wraps. The notes pane's value.
 // The editor corner holds only controls that can hide themselves.
 const OVERFLOW_SLACK_PX = 40;
 
-/** The reading column, the same one the encrypted editor uses. `NoteEditorPane`
- *  holds its own copy of this string and importing it from there would drag the
- *  encrypted note editor - and the store behind it - into this module, which the
- *  one-way boundary forbids. Both rows below reference this constant so the
- *  header and the body cannot drift apart. */
-
-/**
- * A buffered edit and the file it was typed into, travelling together.
- *
- * The pairing is the whole point. The flush effect below runs during the render
- * that swaps files, AFTER React has repointed `openedRef` at the next file, so
- * anything that resolved its target at flush time would write one file's text
- * into another one - silently, because the editor is already showing the new
- * file's text and nothing on screen would change.
- */
-type PendingWrite = { target: OpenedMarkdownFile; text: string };
-
-export function MarkdownFilePane({
-  opened,
-  onUpdated,
-  dir,
-  onDelete,
-  onImportToNotes,
-  onClose,
-  gridMode,
-  onNotice,
-}: {
+type FilePaneProps = {
   opened: OpenedMarkdownFile;
   onUpdated: (next: OpenedMarkdownFile) => void;
   /** The open folder, when there is one. Images resolve against it; a file
@@ -118,21 +87,36 @@ export function MarkdownFilePane({
   onImportToNotes: (filename: string, raw: string) => void;
   /** A short message for the app's toast: a link that leads nowhere. */
   onNotice: (message: string) => void;
+  /** The account's own Pro, for vim keys in the Markdown view; left out,
+   *  a free account's. */
+  isPro?: boolean;
+  /** Opens Settings > Hotkeys > Vim from the live Vim mode bar. */
+  onOpenVimSettings?: () => void;
+};
+
+type Heading = { relPath: string; heading: string };
+
+export function MarkdownFilePane(props: FilePaneProps) {
+  const pendingHeadingRef = useRef<Heading | null>(null);
+  const draft = openDraft(props.opened, props.dir);
+  const dir = draft.folder === props.dir?.ref || (!draft.folder && !props.dir?.entries.length) ? props.dir : null;
+  return <FileEditor key={draft.id} {...props} dir={dir} draft={draft} pendingHeadingRef={pendingHeadingRef} />;
+}
+
+function FileEditor({
+  draft, pendingHeadingRef, onUpdated, dir, onDelete, onImportToNotes, onClose,
+  gridMode, onNotice, isPro = false, onOpenVimSettings,
+}: FilePaneProps & {
+  draft: ReturnType<typeof openDraft>;
+  pendingHeadingRef: React.RefObject<Heading | null>;
 }) {
   const { t } = useTranslation('shell');
-  const [state, setState] = useState<SaveState>({ kind: 'idle' });
-  /**
-   * Rich (TipTap) or raw source, defaulting to what the extension implies:
-   * markdown gets the real editor, `.txt` gets the textarea because it is not
-   * markdown and a parse-serialize round trip would rewrite it.
-   *
-   * The toggle is not a convenience. Rich mode reaches disk through TipTap's
-   * markdown serializer, so anything our parser does not model comes back
-   * changed - Dataview blocks, Templater syntax, unusual footnotes. Source mode
-   * is the escape hatch that touches nothing but what the user typed, and it is
-   * the mode to reach for the moment a file looks reformatted.
-   */
-  const [mode, setMode] = useState<'rich' | 'source'>(opened.adapted.editorMode);
+  const opened = draft.file;
+  const [state, setState] = useState<SaveState>(draft.state);
+  const [mode, changeMode] = useState(() => draft.raw === opened.raw
+    ? opened.adapted.editorMode : adaptFile(opened.ref.name, draft.raw).editorMode);
+  const adapted = useMemo(() => mode === 'rich' && draft.raw !== opened.raw
+    ? adaptFile(opened.ref.name, draft.raw) : opened.adapted, [mode, draft.raw, opened]);
   // A `.txt` file is not Markdown: no Markdown bar and no formatted preview.
   const markdownFile = !isTextFile(opened.ref.name);
   // The format bar at the bottom gets a row under the scrolling column,
@@ -140,12 +124,13 @@ export function MarkdownFilePane({
   const barPosition = useContext(FormatBarContext).position;
   const barBelow = barPosition === 'bottom' && (mode === 'rich' || markdownFile);
   const [barSlot, setBarSlot] = useState<HTMLDivElement | null>(null);
+  const [vimBarSlot, setVimBarSlot] = useState<HTMLDivElement | null>(null);
+  const [vimBar, setVimBar] = useState(false);
+  const vimKeys = useVimKeys();
+  const pinFooter = vimBar;
   /** Mirrors the editor's current text so the counter moves while typing,
    *  rather than only after a save lands. Same job as the note editor's `liveBody` (`useEditorSession`). */
-  // Seeded from the BODY: the rich editor shows exactly that, and counting a
-  // file's front matter as prose was never meaningful. Source mode replaces it
-  // with the whole file on the first keystroke, which is what that mode shows.
-  const [liveBody, setLiveBody] = useState(opened.adapted.body);
+  const [liveBody, setLiveBody] = useState<string | null>(null);
   const [selectionCounts, setSelectionCounts] = useState<SelectionCounts | null>(null);
   const handleSelectionChange = useCallback((next: SelectionCounts | null) => {
     setSelectionCounts((prev) => (sameSelectionCounts(prev, next) ? prev : next));
@@ -153,15 +138,6 @@ export function MarkdownFilePane({
   useEffect(() => {
     setSelectionCounts(null);
   }, [opened.ref.location, opened.reloadToken, mode]);
-  const timer = useRef<number | null>(null);
-  const pending = useRef<PendingWrite | null>(null);
-  // Saves run one after another, and each file remembers the stamp of this
-  // pane's own last write. An edit buffered while a save was in flight carried
-  // the stamp from before that save, so its write read our own save as a
-  // change on disk, and "Reload from disk" then threw the edit away (external
-  // report, 2026-10-24, bug report 7).
-  const saveChain = useRef<Promise<void>>(Promise.resolve());
-  const ownWrites = useRef(new Map<string, FileStamp | null>());
   // Relative image paths become loadable URLs on the way in, and are put back
   // verbatim on the way out - the file must keep saying what it said.
   // A file opened on its own resolves its pictures itself, beside it, even
@@ -173,17 +149,28 @@ export function MarkdownFilePane({
     ? opened.ref.location.slice(0, opened.ref.location.lastIndexOf('/') + 1)
     : '';
   const assets = useAssets(opened.raw, lone ?? dir?.ref ?? null, noteDir);
-  // `opened` as of the last render, for the handlers that act on whatever file
-  // is on screen right now - a paste, a drop, a reload. It is deliberately NOT
-  // what a save writes through: React repoints this during the render that
-  // swaps files, which happens BEFORE the flush effect's cleanup runs, so a
-  // write that read it there would land in the wrong file. Saves carry their
-  // own target instead (see `PendingWrite`).
-  const openedRef = useRef(opened);
-  openedRef.current = opened;
   const onUpdatedRef = useRef(onUpdated);
   onUpdatedRef.current = onUpdated;
   const editorRef = useRef<EditorHandle>(null);
+  const previewEditor = useRef<EditorHandle>(null);
+  const paneRef = useRef<HTMLDivElement>(null);
+  function flushEditor() {
+    editorRef.current?.flushPendingSave();
+    previewEditor.current?.flushPendingSave();
+  }
+  function setMode(next: 'rich' | 'source') {
+    flushEditor();
+    if (next === 'source') richFocus.cancel();
+    setLiveBody(null);
+    changeMode(next);
+  }
+  // Vim's `:Formatted`: the rich editor of this file takes the focus once it
+  // is ready, as the Markdown view had it, rather than the page.
+  const richFocus = useFormattedFocus(String(draft.id));
+  const showRichFocused = () => {
+    richFocus.request();
+    setMode('rich');
+  };
   const contentRef = useRef<HTMLDivElement>(null);
   const scrollerRef = useRef<HTMLDivElement>(null);
   // The scroller for a pane resize, the content for the text growing. The
@@ -233,7 +220,7 @@ export function MarkdownFilePane({
   // names an encrypted note, and an encrypted note never names a file.
   const relPaths = useMemo(() => (dir?.entries ?? []).map((e) => e.relPath), [dir]);
   const linkTitles = useMemo(
-    () => relPaths.map((rel) => ({ id: rel, title: noteLinkPathFor(rel) })),
+    () => relPaths.map((rel) => ({ id: rel, title: noteLinkPathFor(rel, relPaths) })),
     [relPaths],
   );
   // A lone file opened outside a folder has no peer list, so leave its links
@@ -251,23 +238,23 @@ export function MarkdownFilePane({
    *  file on screen still lands in it: the flush below names its own file. */
   async function openLinked(relPath: string) {
     const entry = dir?.entries.find((e) => e.relPath === relPath);
-    if (!entry || entry.ref.location === openedRef.current.ref.location) return;
+    if (!entry || entry.relPath === currentRelPath()) return;
+    const latest = beginFolderRead(dir?.ref);
+    const current = () => latest() && !!draft.pane && draft.pane.element === paneRef.current;
+    flushEditor();
     try {
-      const raw = await entry.ref.read();
-      onUpdatedRef.current({ ref: entry.ref, raw, stamp: await entry.ref.stamp(), adapted: adaptFile(entry.ref.name, raw), reloadToken: 0 });
+      const next = await readOpenedFile(entry.ref);
+      if (current()) onUpdatedRef.current({ ...next, folder: dir?.ref });
     } catch (err) {
-      onNotice(openFailedText(t, err));
+      if (current()) onNotice(openFailedText(t, err));
     }
   }
 
   /** The file on screen as a path in the scan, or null for a lone file. */
   function currentRelPath(): string | null {
-    const loc = openedRef.current.ref.location;
+    const loc = opened.ref.location;
     return dir?.entries.some((e) => e.relPath === loc) ? loc : null;
   }
-
-  /** A heading to scroll to once the linked file is on screen. */
-  const pendingHeadingRef = useRef<{ relPath: string; heading: string } | null>(null);
 
   function scrollToHeading(heading: string) {
     editorRef.current?.scrollToHeading(heading, () => onNotice(t('editor:noteLink.headingNotFound')));
@@ -322,7 +309,7 @@ export function MarkdownFilePane({
     setWikiLinkStatusResolver(ed, wikiLinkStatusResolver);
     setLocalLinkOpener(ed, followRelativeLink);
     const rel = currentRelPath();
-    setWikiLinkNoteContext(ed, rel === null ? null : { id: rel, title: noteLinkPathFor(rel) });
+    setWikiLinkNoteContext(ed, rel === null ? null : { id: rel, title: noteLinkPathFor(rel, relPaths) });
     const pending = pendingHeadingRef.current;
     if (ed && pending && pending.relPath === rel) {
       pendingHeadingRef.current = null;
@@ -330,181 +317,36 @@ export function MarkdownFilePane({
     }
   });
 
-  // A different file is a different save state, and a different default mode.
-  // Without this, opening a second file from the list inherits the first one's
-  // "Saved to disk" and its rich/source choice - which matters, because that
-  // choice is `.txt`-versus-markdown safety, not a preference.
-  useEffect(() => {
-    setState({ kind: 'idle' });
-    setMode(openedRef.current.adapted.editorMode);
-    setLiveBody(openedRef.current.adapted.body);
-  }, [opened.ref.location]);
-
-  /**
-   * Write one buffered edit back to the file it came from.
-   *
-   * Every step reads `target`, never the file currently on screen: this also
-   * runs from the flush below, which fires while the pane is switching to a
-   * different file.
-   */
-  function save(write: PendingWrite): Promise<void> {
-    const run = saveChain.current.then(() => writeNow(write));
-    saveChain.current = run;
-    // A lock's reload waits for it (lockReload.ts): the file has no flush stash.
-    trackExitWrite(run);
-    return run;
-  }
-
-  async function writeNow({ target, text }: PendingWrite) {
-    // Whether the file being written is still the one the pane is showing.
-    // The write itself is safe either way - the stamp check guards it - but
-    // nothing may be REPORTED for a file the user has already left: the header
-    // and `onUpdated` both describe what is on screen, so a late "Saved to
-    // disk", or an `onUpdated` carrying file A's text, would overwrite the
-    // pane's state for file B. Dropping the callback loses nothing, because
-    // reopening a file always re-reads and re-stamps it from disk.
-    const stillOpen = () => openedRef.current.ref.location === target.ref.location;
-    try {
-      // Rule 1, never clobber. Re-read the fingerprint immediately before
-      // writing: anything could have touched the file since we opened it, and a
-      // stamp we cannot read counts as changed (see `stampsMatch`).
-      //
-      // Checked BEFORE announcing 'saving' so a blocked write reads as one
-      // steady "not saved" rather than flickering through a claim that a save
-      // is in progress when none will happen.
-      const onDisk = await target.ref.stamp();
-      if (!stampsMatch(onDisk, target.stamp) && !stampsMatch(onDisk, ownWrites.current.get(target.ref.location) ?? null)) {
-        if (stillOpen()) setState({ kind: 'stale' });
-        return;
-      }
-      if (stillOpen()) setState({ kind: 'saving' });
-      await target.ref.write(text);
-      // `reloadToken` is deliberately carried over unchanged: the editor is
-      // already showing this exact text, and remounting it here would drop the
-      // caret mid-sentence on every save.
-      const written = {
-        ...target,
-        raw: text,
-        stamp: await target.ref.stamp(),
-        adapted: adaptFile(target.ref.name, text),
-      };
-      ownWrites.current.set(target.ref.location, written.stamp);
-      if (!stillOpen()) return;
-      onUpdatedRef.current(written);
-      setState({ kind: 'saved' });
-    } catch {
-      if (stillOpen()) setState({ kind: 'error', message: t('markdown.saveFailed') });
-    }
-  }
-
-  /**
-   * Buffer one edit for the file it was typed into.
-   *
-   * `target` and `assetMap` are passed in by the caller from the RENDER CLOSURE,
-   * and must never be re-derived from `openedRef` or the current `assets`. The
-   * editor's own flush-on-unmount (`useFlushOnExitEffects`) fires this with the
-   * outgoing file's markdown AFTER the render that switched to the next file,
-   * so at that moment both refs already point at the wrong file. Reading them
-   * here wrote file A's text into file B and destroyed it - silently, because
-   * the pane was showing B's stale in-memory copy the whole time.
-   *
-   * The render closure is the correct source because the editors are keyed on
-   * `opened.ref.location`: a file switch unmounts the old instance rather than
-   * updating its props, so its handler is still the one built when its own file
-   * was on screen.
-   */
-  function scheduleSave(
-    shown: string,
-    target: OpenedMarkdownFile,
-    assetMap: Map<string, string>,
-    /** True when `shown` is the BODY only, so the file's front matter has to
-     *  go back on the front before this reaches disk. The rich editor is never
-     *  shown the front-matter block; source mode is shown the whole file and
-     *  must not have it prepended twice. */
-    bodyOnly: boolean,
-  ) {
-    // Only the file on screen owns the live counters; a late flush from the
-    // file we just left must not relabel them.
-    const isCurrent = openedRef.current.ref.location === target.ref.location;
-    if (isCurrent) setLiveBody(shown);
-    // Undo the display-only swap FIRST, using the map built for THIS file. A
-    // blob URL reaching disk would be a dead link the moment the tab closed,
-    // having replaced a path that was correct in every other editor the user
-    // owns - and the next file's map cannot resolve this file's references.
+  // The old editor can flush during teardown, after another file has mounted.
+  // Its change handler still closes over its own draft and picture maps.
+  function scheduleSave(shown: string, assetMap: Map<string, string>, bodyOnly: boolean) {
+    setLiveBody(shown);
     const restored = restoreAssets(shown, assetMap);
-    // Put the front matter back, from the bytes it arrived as. `target`, never
-    // `openedRef`: this also runs from the outgoing editor's flush, when the
-    // pane has already moved to a different file with different front matter.
-    const text = bodyOnly ? target.adapted.frontMatterRaw + tidyRichSave(restored, target.adapted.body) : restored;
-    // Rule 2 holds by construction: this only ever runs from an editor change
-    // event, so a file that is merely opened and read is never written.
-    //
-    // Say "not saved" the instant a key lands, not when the debounce fires.
-    // A stale file keeps its own warning: typing does not make it less stale,
-    // and replacing that label would hide the reason the write is refused.
-    if (isCurrent) setState((s) => (s.kind === 'stale' ? s : { kind: 'dirty' }));
-    pending.current = { target, text };
-    if (timer.current) window.clearTimeout(timer.current);
-    // A flush arriving from the outgoing editor or from flushEditorsForExit()
-    // has no debounce left to wait for: write it now so trackExitWrite()
-    // registers synchronously before an updater quit, reload, or App Lock.
-    if (!isCurrent || isFlushingEditorsForExit()) {
-      timer.current = null;
-      const next = pending.current;
-      pending.current = null;
-      if (next) void save(next);
-      return;
-    }
-    timer.current = window.setTimeout(() => {
-      timer.current = null;
-      const next = pending.current;
-      pending.current = null;
-      if (next) void save(next);
-    }, SAVE_DEBOUNCE_MS);
+    draft.edit(bodyOnly ? adapted.frontMatterRaw + tidyRichSave(restored, adapted.body) : restored);
   }
 
-  // Flush a pending edit on tab close, App Lock reload, or updater restart
-  // (flushEditorsForExit dispatches beforeunload and pagehide). Covers both
-  // rich mode (when an edit is already buffered in pending.current) and source
-  // mode (which does not mount TipTap's own beforeunload listener).
-  useEffect(() => {
-    const flushPending = () => {
-      if (timer.current) {
-        window.clearTimeout(timer.current);
-        timer.current = null;
-      }
-      const next = pending.current;
-      pending.current = null;
-      if (next) void save(next);
-    };
-    window.addEventListener('beforeunload', flushPending);
-    window.addEventListener('pagehide', flushPending);
+  const insertRef = useRef(insert);
+  insertRef.current = insert;
+  useLayoutEffect(() => {
+    const unmount = draft.mount({
+      element: paneRef.current!,
+      flush: flushEditor,
+      changed: setState,
+      saved: (file) => onUpdatedRef.current(file),
+      insert: (...args) => insertRef.current(...args),
+      pictures: pastedAssets.current,
+    }, onNotice, t('markdown.saveFailed'), t('markdown.changedOnDisk'));
+    const flush = () => { void draft.flush(true); };
+    window.addEventListener('beforeunload', flush);
+    window.addEventListener('pagehide', flush);
     return () => {
-      window.removeEventListener('beforeunload', flushPending);
-      window.removeEventListener('pagehide', flushPending);
+      window.removeEventListener('beforeunload', flush);
+      window.removeEventListener('pagehide', flush);
+      unmount();
     };
-    // save reads only refs (saveChain, openedRef, ownWrites, onUpdatedRef).
+    // The callbacks read the editor handles and the latest parent callback through refs.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // Flush a pending edit when the file is closed or swapped. Without this the
-  // last keystrokes before a close are silently dropped - the same class of bug
-  // as #81 in the encrypted editor, and worse here because the user can see the
-  // file did not change on disk. The buffered edit names its own file, so this
-  // still lands in the file that was being edited even though it runs after the
-  // render that moved on to the next one.
-  useEffect(() => {
-    return () => {
-      if (timer.current) {
-        window.clearTimeout(timer.current);
-        timer.current = null;
-        const next = pending.current;
-        pending.current = null;
-        if (next) void save(next);
-      }
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [opened.ref.location]);
+  }, [draft]);
 
   /**
    * A pasted or dropped file becomes a real file next to the note, referenced
@@ -520,26 +362,24 @@ export function MarkdownFilePane({
     // Nothing to write into: a lone file opened without a folder has nowhere to
     // put an attachment. The handlers have already blocked the event by the time
     // we get here, so the paste is refused rather than quietly encrypted.
-    if (!dirRef || files.length === 0) return;
-    const current = openedRef.current;
+    const row = dir?.entries.find((e) => e.relPath === opened.ref.location);
+    if (!dirRef || !row || lone || !files.length) return;
+    // Rescans replace handles. A standalone browser pick only supplies a basename.
+    if (row.ref !== opened.ref) {
+      if (opened.ref.browserHandle && row.ref.browserHandle) {
+        if (!await opened.ref.browserHandle.isSameEntry(row.ref.browserHandle).catch(() => false)) return;
+      } else if (!opened.ref.desktopPath || row.ref.desktopPath !== opened.ref.desktopPath) return;
+      if (draft.pane?.element !== paneRef.current) return;
+    }
+    if (draft.removing) return;
+    draft.attachments++;
+    const current = draft.file;
     const noteFolder = current.ref.location.includes('/')
       ? current.ref.location.slice(0, current.ref.location.lastIndexOf('/') + 1)
       : '';
     // Named from the note, so the folder stays legible to a human browsing it
     // in Finder rather than filling with opaque ids.
-    const stem = current.adapted.title.replace(/[^\p{L}\p{N}_-]+/gu, '-').slice(0, 40) || 'image';
-    // Seeded from the scan and added to as we go: files dropped together are
-    // not in `entries` yet, and would otherwise all claim the same name.
-    const taken = new Set((dir?.entries ?? []).map((x) => x.relPath));
-    // The scan lists notes only, so an image already in `attachments/` is not
-    // in `taken`: ask the folder too, or a second paste into the same note
-    // overwrites the first picture under the same name.
-    const isFree = async (path: string) => {
-      if (taken.has(path)) return false;
-      const url = await dirRef.resolveAsset(path).catch(() => null);
-      if (url?.startsWith('blob:')) URL.revokeObjectURL(url);
-      return url === null;
-    };
+    const stem = windowsSafeFileName(current.adapted.title.replace(/[^\p{L}\p{N}_-]+/gu, '-').slice(0, 40)) || 'image';
     const refs: string[] = [];
     // The same references as the editor shows them: an image by a blob URL,
     // because the editor cannot load a path from the folder itself.
@@ -547,85 +387,67 @@ export function MarkdownFilePane({
     try {
       for (const file of files) {
         const fromName = file.name.includes('.') ? file.name.slice(file.name.lastIndexOf('.') + 1) : '';
-        const ext = (fromName || file.type.split('/')[1] || 'bin').replace('jpeg', 'jpg');
-        let rel = `attachments/${stem}.${ext}`;
-        for (let i = 2; !(await isFree(`${noteFolder}${rel}`)); i++) rel = `attachments/${stem}-${i}.${ext}`;
-        taken.add(`${noteFolder}${rel}`);
-        await dirRef.writeAsset(`${noteFolder}${rel}`, new Uint8Array(await file.arrayBuffer()));
+        const suffix = (fromName || file.type.split('/')[1] || 'bin').replace('jpeg', 'jpg');
+        const ext = /^[a-z0-9]{1,16}$/i.test(suffix) ? suffix : 'bin';
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        const rel = await createNumbered(`attachments/${stem}.${ext}`, '-', async (candidate) => {
+          await dirRef.writeAsset(`${noteFolder}${candidate}`, bytes);
+          return candidate;
+        });
         // An image embeds, anything else becomes a plain link - both are ordinary
         // markdown that any other editor resolves the same way we do.
         if (file.type.startsWith('image/')) {
-          const url = URL.createObjectURL(file);
-          pastedAssets.current.set(rel, url);
+          const url = draft.pane ? URL.createObjectURL(file) : rel;
+          draft.pane?.pictures.set(rel, url);
           refs.push(`![${stem}](${rel})`);
           shown.push(`![${stem}](${url})`);
         } else {
-          refs.push(`[${file.name}](${rel})`);
-          shown.push(`[${file.name}](${rel})`);
+          const label = escapeMarkdownText(cleanFileName(file.name, 'file'));
+          refs.push(`[${label}](${rel})`);
+          shown.push(`[${label}](${rel})`);
         }
       }
-      // At the caret, or where the files were dropped, through the editor on
-      // screen, so its own change event saves the file with every edit still
-      // waiting in the debounce. Building the file from `raw` instead put the
-      // files at the end and, in source mode, behind a textarea that never
-      // showed them, so the next keystroke saved them away again.
-      if (current.ref.location === openedRef.current.ref.location) {
-        const ed = mode === 'rich' ? editorRef.current?.getEditor() : null;
-        if (ed && !ed.isDestroyed) {
-          const pos = at ? ed.view.posAtCoords({ left: at.x, top: at.y })?.pos : undefined;
-          const chain = ed.chain().focus();
-          if (pos !== undefined) chain.setTextSelection(pos);
-          // On a line of its own, as the notes editor places a picture: a
-          // line with text in it is split at the caret first.
-          chain.command(({ state, commands }) => (state.selection.$from.parent.content.size > 0 ? commands.splitBlock() : true));
-          chain.insertContent(shown.join('\n\n')).run();
-          return;
-        }
-        const area = mode === 'source' ? contentRef.current?.querySelector<HTMLTextAreaElement>('textarea[data-pn-source]') : null;
-        if (area) {
-          // A blank line on each side, unless the caret already has one.
-          const before = area.value.slice(0, area.selectionStart);
-          const after = area.value.slice(area.selectionEnd);
-          const lead = before === '' || before.endsWith('\n\n') ? '' : before.endsWith('\n') ? '\n' : '\n\n';
-          const trail = after === '' || after.startsWith('\n\n') ? '' : after.startsWith('\n') ? '\n' : '\n\n';
-          const text = lead + refs.join('\n\n') + trail;
-          area.focus();
-          if (!document.execCommand?.('insertText', false, text)) {
-            area.setRangeText(text, area.selectionStart, area.selectionEnd, 'end');
-            area.dispatchEvent(new Event('input', { bubbles: true }));
-          }
-          return;
-        }
-      }
-      // No editor to take them (the file was switched away mid-write): one save
-      // for the whole batch at the end of the file. A save per file would each
-      // start from the same unchanged `raw` and only the last reference would
-      // survive.
-      //
-      // `current` is the target because this text was built from ITS `raw`; a
-      // paste is synchronous with the file on screen, so the two agree today,
-      // but naming it keeps that true if this ever awaits across a switch. The
-      // refs are already relative paths, so there is nothing to restore.
-      // Built from `raw`, so it is already a whole file, front matter included:
-      // `bodyOnly` is false or the block would be prepended a second time.
-      scheduleSave(`${current.raw.replace(/\n*$/, '')}\n\n${refs.join('\n\n')}\n`, current, EMPTY_ASSETS, false);
+      if (draft.pane?.insert(refs, shown, at)) return;
+      // An attachment that outlives its editor belongs after its latest text.
+      draft.edit(`${draft.raw.replace(/\n*$/, '')}\n\n${refs.join('\n\n')}\n`);
     } catch {
-      setState({ kind: 'error', message: t('markdown.saveFailed') });
+      onNotice(t('markdown.saveFailed'));
+    } finally {
+      draft.attachments--;
+      draft.release();
     }
   }
 
-  /**
-   * CAPTURE phase, and both stopped BEFORE anything can fail or return early:
-   * TipTap's own paste plugin listens on the inner contentEditable and would
-   * otherwise see this first, encrypt the bytes into blob storage and insert a
-   * `pn:img/` reference - meaningless in a folder that has to stay readable by
-   * Obsidian and git. Blocking has to happen even when we cannot write the file,
-   * because refusing a paste is recoverable and handing it to the encrypted
-   * store is not.
-   *
-   * Only FILE payloads are taken. A plain text paste carries no files and is
-   * left entirely alone, which is the overwhelmingly common case.
-   */
+  function insert(refs: string[], shown: string[], at?: { x: number; y: number }) {
+    const ed = mode === 'rich' ? editorRef.current?.getEditor() : null;
+    if (ed && !ed.isDestroyed) {
+      const pos = at ? ed.view.posAtCoords({ left: at.x, top: at.y })?.pos : undefined;
+      const chain = ed.chain().focus();
+      if (pos !== undefined) chain.setTextSelection(pos);
+      // On a line of its own, as the notes editor places a picture: a
+      // line with text in it is split at the caret first.
+      chain.command(({ state, commands }) => (state.selection.$from.parent.content.size > 0 ? commands.splitBlock() : true));
+      chain.setMeta('pnFileAttachment', true).insertContent(shown.join('\n\n')).run();
+      return true;
+    }
+    const source = mode === 'source' ? sourceSurfaceIn(contentRef.current) : null;
+    if (source) {
+      // A blank line on each side, unless the caret already has one.
+      const value = source.getValue();
+      const { from, to } = source.getSelection();
+      const before = value.slice(0, from);
+      const after = value.slice(to);
+      const lead = before === '' || before.endsWith('\n\n') ? '' : before.endsWith('\n') ? '\n' : '\n\n';
+      const trail = after === '' || after.startsWith('\n\n') ? '' : after.startsWith('\n') ? '\n' : '\n\n';
+      // One undo step, through the view's own change event, caret after.
+      source.replaceRange(from, to, lead + refs.join('\n\n') + trail);
+      return true;
+    }
+    return false;
+  }
+
+  // Stop file pastes during capture, even if the folder write fails.
+  // Otherwise TipTap's paste plugin would upload the file to encrypted storage.
   function handlePasteFile(e: React.ClipboardEvent) {
     const files = Array.from(e.clipboardData.files);
     if (files.length === 0) return;
@@ -647,38 +469,87 @@ export function MarkdownFilePane({
     void attachFiles(files, { x: e.clientX, y: e.clientY });
   }
 
-  async function reloadFromDisk() {
-    const current = openedRef.current;
+  const [copying, setCopying] = useState(false);
+  async function saveCopy() {
+    flushEditor();
+    const text = draft.raw;
+    setCopying(true);
     try {
-      const raw = await current.ref.read();
-      // The one place the token moves: the text on screen is now wrong and the
-      // editor has to be rebuilt from what is actually on disk.
-      onUpdatedRef.current({
-        ...current,
-        raw,
-        stamp: await current.ref.stamp(),
-        adapted: adaptFile(current.ref.name, raw),
-        reloadToken: current.reloadToken + 1,
-      });
-      setState({ kind: 'idle' });
-    } catch (err) {
-      setState({ kind: 'error', message: openFailedText(t, err) });
+      if (!await saveMarkdownCopy(opened.ref, text)) return;
+      if (!paneRef.current || draft.pane?.element !== paneRef.current) return;
+      flushEditor();
+      if (draft.raw !== text || draft.attachments) return;
+      draft.discard();
+      onClose();
+    } catch {
+      onNotice(t('markdown.saveFailed'));
+    } finally {
+      setCopying(false);
     }
   }
 
+  async function reloadFromDisk() {
+    flushEditor();
+    const before = draft.raw;
+    try {
+      const next = await readOpenedFile(opened.ref, { reload: true });
+      flushEditor();
+      if (draft.pane?.element !== paneRef.current || draft.raw !== before || draft.attachments) return;
+      draft.discard();
+      onUpdatedRef.current({ ...next, folder: draft.folder, reloadToken: opened.reloadToken + 1 });
+    } catch (err) {
+      onNotice(openFailedText(t, err));
+    }
+  }
+
+  /* Same footer row as the encrypted editor: counts on the left, the mode
+     link on the right, same two strings. It is the app's familiar mode
+     control and stays exactly where a reader of notes expects it; the
+     header's segmented control is the second affordance on the same `mode`
+     state, for the reason given up there. */
+  const footer = (
+    <div className={`@container/status shrink-0 border-t ${footerDivider && !vimBar ? 'border-divider/60' : 'border-transparent'} ${vimBar ? 'pt-1' : 'pt-2'} flex items-center justify-between gap-3`}>
+      <WordCount key={opened.ref.location} body={liveBody ?? (mode === 'source' ? draft.raw : adapted.body)} selection={selectionCounts} />
+      <div className="shrink-0 flex items-center gap-3">
+      {mode === 'source' && isPro && vimPlatformOk() && (
+        <VimFooterToggle checked={vimKeys} onClick={() => { focusNextSurface(contentRef.current); setVimKeys(!vimKeys); }} />
+      )}
+      <LineNumbersToggle />
+      <button
+        type="button"
+        onClick={() => setMode(mode === 'source' ? 'rich' : 'source')}
+        className="shrink-0 select-none text-small text-pn-muted hover:text-pn-soft hover:underline transition"
+      >
+        {/* The notes namespace, because this is the encrypted editor's own
+            link and its wording must not fork from it. */}
+        {mode === 'source' ? t('notes:editor.showFormatted') : t('editor:formatBar.items.markdownView')}
+      </button>
+      </div>
+    </div>
+  );
+
   return (
-    <div className="flex-1 min-h-0 flex flex-col">
+    <div ref={paneRef} className="flex-1 min-h-0 flex flex-col">
     <div ref={scrollerRef} className="flex-1 min-h-0 overflow-y-auto">
-      {state.kind === 'stale' && (
+      {(state.kind === 'stale' || state.kind === 'error') && (
         <Banner
           tone="warning"
-          action={
-            <FeedbackButton action="retry" onClick={() => void reloadFromDisk()}>
-              {t('markdown.reload')}
+          action={state.kind === 'stale' ? (
+            <>
+              <FeedbackButton action="save" disabled={copying} onClick={() => void saveCopy()}>
+                {t('media:pdfEdit.saveCopy')}
+              </FeedbackButton>
+              <FeedbackButton action="retry" disabled={copying} onClick={() => void reloadFromDisk()}>
+                {t('markdown.reload')}
+              </FeedbackButton>
+            </>
+          ) : (
+            <FeedbackButton action="retry" onClick={() => { flushEditor(); void draft.flush(true); }}>
+              {t('auth:signIn.tryAgain')}
             </FeedbackButton>
-          }
+          )}
         >
-          {t('markdown.changedOnDisk')}
+          <bdi className="break-all">{opened.ref.location}</bdi> {state.kind === 'stale' ? t('markdown.changedOnDisk') : state.message}
         </Banner>
       )}
       {/* Same header as the encrypted editor: fixed h-14 so its bottom border
@@ -688,8 +559,7 @@ export function MarkdownFilePane({
           renamed on disk, not typed over here - so it truncates instead of
           scroll-fading. The only addition is the open padlock, which is the
           whole point of this pillar. */}
-      {/* data-pn-dock-header: the docked Settings panel starts below it (#741). */}
-      <div {...MAC_DRAG_PROPS} data-pn-dock-header className="pn-mac-editor-head flex justify-center min-h-11 sm:min-h-14 py-1.5 sm:py-0 sm:h-14 border-b border-divider shrink-0">
+      <div {...MAC_DRAG_PROPS} className="pn-mac-editor-head flex justify-center min-h-11 sm:min-h-14 py-1.5 sm:py-0 sm:h-14 border-b border-divider shrink-0">
         <div className="flex flex-wrap sm:flex-nowrap items-center gap-x-2 gap-y-1.5 px-4 sm:px-6 pn-content-col min-w-0" data-split={split ? '' : undefined}>
           {/* Row 1 on phones: Back + full-width filename + status so the title
               never collapses to a single letter behind the action controls. */}
@@ -745,16 +615,13 @@ export function MarkdownFilePane({
               tone="accent"
               position="below"
               onClick={() => {
-                editorRef.current?.flushPendingSave();
-                const latestRaw = pending.current?.target.ref.location === opened.ref.location
-                  ? pending.current.text
-                  : opened.raw;
-                onImportToNotes(opened.ref.name, latestRaw);
+                flushEditor();
+                onImportToNotes(opened.ref.name, draft.raw);
               }}
             >
               <Lock size={20} aria-hidden="true" />
             </IconButton>
-            {onDelete && (
+            {onDelete && draft.folder && dir && (
               <IconButton
                 label={t('common:actions.delete')}
                 tone="danger"
@@ -790,7 +657,7 @@ export function MarkdownFilePane({
           webview to the dropped file and takes the pane with it. */}
       <div
         ref={contentRef}
-        className="pn-content-col px-4 sm:px-6 py-4 flex flex-col min-h-full"
+        className={`pn-content-col px-4 sm:px-6 ${pinFooter ? 'pt-4' : 'py-4'} flex flex-col min-h-full`}
         data-split={split ? '' : undefined}
         onPasteCapture={handlePasteFile}
         onDragOverCapture={(e) => { if (e.dataTransfer.types.includes('Files')) e.preventDefault(); }}
@@ -808,14 +675,14 @@ export function MarkdownFilePane({
             // VS Code's preview drop it). It is HIDDEN, never stripped:
             // `scheduleSave` puts `frontMatterRaw` back on every write, and
             // source mode below still shows the whole file.
-            value={applyAssets(opened.adapted.body, assets)}
+            value={applyAssets(adapted.body, assets)}
             // `opened` and `assets` from THIS render, not from a ref - see
             // `scheduleSave`. The editor flushes on unmount, which happens after
             // the pane has already moved to the next file.
             // A file just pasted shows by its own blob URL until `assets`
             // resolves it, so that map is undone first; one merged map would
             // lose a URL whenever both name the same path.
-            onChange={(text) => scheduleSave(restoreAssets(text, pastedAssets.current), opened, assets, true)}
+            onChange={(text) => scheduleSave(restoreAssets(text, pastedAssets.current), assets, true)}
             onSelectionChange={handleSelectionChange}
             hideEncryptedMedia
             // The magnifier beside the outline pill, as on a note.
@@ -830,6 +697,7 @@ export function MarkdownFilePane({
             onShowMarkdown={() => setMode('source')}
             sourcePreview={markdownFile ? formattedControls : undefined}
             lineNumbers={lineNumbers}
+            onReady={richFocus.ready}
           />
         ) : (
           // Source mode shows the file's real text, images included. Swapping
@@ -837,21 +705,32 @@ export function MarkdownFilePane({
           // file does not say, which is the opposite of what source mode is for.
           <MarkdownSourceEditor
             key={`src:${opened.ref.location}:${opened.reloadToken}`}
-            value={opened.raw}
+            value={draft.raw}
             // Source mode never swapped anything in, so an empty map restores
             // nothing - the text is already exactly what the file says.
-            onChange={(text) => scheduleSave(text, opened, EMPTY_ASSETS, false)}
+            onChange={(text) => scheduleSave(text, EMPTY_ASSETS, false)}
             onSelectionChange={handleSelectionChange}
             search={SOURCE_SEARCH}
+            // Vim keys are Pro here too, on the account's own flag; a free
+            // account gets the textarea and no upgrade pitch.
+            // `:q` puts the file down, as Back does; the quit has checked
+            // the write first (vim/exCommands.ts). `:Formatted` is the footer's
+            // "Show formatted".
+            vim={{ isPro, isProtected: false, onQuit: onClose, onWrite: () => draft.writeOut(), onShowFormatted: showRichFocused, barSlot: vimBarSlot, onBar: setVimBar, place: opened.ref.location }}
             toolbar={markdownFile ? {
               onShowFormatted: () => setMode('rich'),
               atBottom: barPosition === 'bottom',
               slot: barSlot,
               preview: sourceControls,
             } : undefined}
-            preview={split ? (text, caretLine, edit) => (
+            preview={split ? (text, caretLine, edit, previewRef) => (
               <Suspense fallback={null}>
                 <SourcePreviewPane
+                  editorRef={(handle) => {
+                    previewEditor.current = handle;
+                    if (typeof previewRef === 'function') return previewRef(handle);
+                    if (previewRef) previewRef.current = handle;
+                  }}
                   text={applyAssets(previewText(text), assets)}
                   caretLine={caretLine}
                   lineNumbers={lineNumbers}
@@ -871,43 +750,25 @@ export function MarkdownFilePane({
             ) : undefined}
           />
         )}
-        {/* Same footer row as the encrypted editor: counts on the left, the
-            mode link on the right, same two strings. It is the app's familiar
-            mode control and stays exactly where a reader of notes expects it;
-            the header's segmented control is the second affordance on the same
-            `mode` state, for the reason given up there. */}
-        <div className="mt-auto h-4 shrink-0" aria-hidden="true" />
-        <div className={`@container/status shrink-0 border-t ${footerDivider ? 'border-divider/60' : 'border-transparent'} pt-2 flex items-start justify-between gap-3`}>
-          <WordCount key={opened.ref.location} body={liveBody} selection={selectionCounts} />
-          <div className="shrink-0 flex items-start gap-3">
-          <LineNumbersToggle />
-          <button
-            type="button"
-            onClick={() => setMode(mode === 'source' ? 'rich' : 'source')}
-            className="shrink-0 select-none text-small text-pn-muted hover:text-pn-soft hover:underline transition"
-          >
-            {/* The notes namespace, because this is the encrypted editor's own
-                link and its wording must not fork from it. */}
-            {mode === 'source' ? t('notes:editor.showFormatted') : t('editor:formatBar.items.markdownView')}
-          </button>
-          </div>
-        </div>
+        {!pinFooter && (
+          <>
+            <div className="mt-auto h-4 shrink-0" aria-hidden="true" />
+            {footer}
+          </>
+        )}
       </div>
     </div>
-    {barBelow && (
-      <div className="shrink-0 border-t border-divider bg-surface-2">
-        <div ref={setBarSlot} className="pn-content-col" data-split={split ? '' : undefined} />
-      </div>
-    )}
+    <FilePaneBottomSlots
+      split={split}
+      previewFirst={previewFirst}
+      vimBar={vimBar}
+      onOpenVimSettings={onOpenVimSettings}
+      setVimBarSlot={setVimBarSlot}
+      pinFooter={pinFooter}
+      footer={footer}
+      barBelow={barBelow}
+      setBarSlot={setBarSlot}
+    />
     </div>
   );
-}
-
-function statusLabel(state: SaveState, t: (k: string) => string): string {
-  if (state.kind === 'dirty') return t('markdown.unsaved');
-  if (state.kind === 'saving') return t('markdown.saving');
-  if (state.kind === 'saved') return t('markdown.savedToDisk');
-  if (state.kind === 'error') return state.message;
-  if (state.kind === 'stale') return t('markdown.notSaved');
-  return '';
 }

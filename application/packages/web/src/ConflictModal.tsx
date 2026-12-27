@@ -36,11 +36,15 @@ export function ConflictModal({ conflict, onResolve }: Props) {
 
         {/* Explanation */}
         <p className="text-body text-pn-muted leading-relaxed">
-          <Trans
+          {conflict.fieldConflicts ? (
+            conflict.fieldConflicts.length
+              ? t('conflict.fields', { labels: conflict.fieldConflicts.join(', ') })
+              : t('conflict.fieldList')
+          ) : <Trans
             i18nKey="settings:conflict.explanation"
             values={{ date: serverDate }}
             components={{ em: <span className="font-medium text-pn" /> }}
-          />
+          />}
         </p>
 
         {/* Newer version card (will be kept) */}

@@ -1,6 +1,8 @@
 "saved" = "Saved to PrivacyNotes";
 "failed" = "Could not save to PrivacyNotes";
-"tooLarge" = "Too large. Maximum is {{limit}} MB per file.";
+"tooLarge" = "Your plan allows up to {{limit}} MB per file.";
+"shareLimit" = "Share up to 5 MB per file on Free or 100 MB on Pro. For a larger file on Pro, open Files in PrivacyNotes and check your upload limit before tapping + (Upload).";
+"partial" = "Saved {{saved}} of {{total}}. These items were skipped.";
 "save" = "Save";
 "cancel" = "Cancel";
 "note" = "Note";
@@ -22,3 +24,5 @@
 "addTagPlaceholder" = "Add tag...";
 "photoCount" = "{{count}} photos";
 "fileCount" = "{{count}} files";
+"chooseTask" = "Choose in PrivacyNotes";
+"pendingTask" = "Open PrivacyNotes to finish saving this task.";

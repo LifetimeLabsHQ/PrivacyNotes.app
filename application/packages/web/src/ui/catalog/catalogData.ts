@@ -1,7 +1,7 @@
 /**
  * Complete App UI Catalog metadata, polish inconsistency queue, unpromoted patterns,
  * and agent quick-pick guide. Excludes marketing/homepage pages.
- * Generated file/usage counts live in ../catalogIndex.json (built by tools/internal/build-ui-catalog.mjs).
+ * Generated file/usage counts live in ../catalogIndex.json.
  */
 
 export type PartCategory =
@@ -531,8 +531,8 @@ export const CATALOG_PARTS: readonly CatalogPartDef[] = [
     summary: 'Desktop workspace window that toggles between normal modal, full-window modal, and live docked side panel.',
     importCode: "import { DockableWindow, WindowSizeButtons, useWindowDock } from './ui/DockableWindow';",
     source: 'ui/DockableWindow.tsx',
-    useFor: 'Large desktop workspace windows (Settings, Graph & Places) that can stay docked beside the editor between header and footer.',
-    never: 'Re-implementing dockInsets, window size/edge storage keys, or hand-drawn dock/fullscreen header buttons.',
+    useFor: 'Large desktop workspace windows (Settings, Graph & Places) that can stay docked at full height on either side of the editor.',
+    never: 'Re-implementing window size/edge storage keys or hand-drawn dock/fullscreen header buttons.',
     consumerSymbols: ['DockableWindow', 'WindowSizeButtons', 'useWindowDock'],
     lintRules: ['hand-dockable-window'],
     internalNotes: [

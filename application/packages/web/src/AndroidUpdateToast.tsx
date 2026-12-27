@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { UpdateToast } from './UpdateToast';
+import { pollMobileUpdates } from './StoreUpdateToast';
 import { compareSemver } from './versionCheck';
 import { VERSION } from './version';
 import { detectPlatform } from './devices';
@@ -22,9 +23,6 @@ const IS_DIRECT_APK =
 
 const MANIFEST_URL = `${RELEASES_ORIGIN}/android/latest.json`;
 const POLICY_URL = `${RELEASES_ORIGIN}/android/update-policy.json`;
-const POLL_INTERVAL_MS = 6 * 60 * 60 * 1000; // 6h; direct APK releases are infrequent
-const INITIAL_DELAY_MS = 20 * 1000;
-const FIRST_REPORT_RETRY_MS = 60 * 1000;
 const FETCH_TIMEOUT_MS = 30_000;
 
 type AndroidManifest = {
@@ -80,7 +78,6 @@ export function AndroidUpdateToast() {
     if (!IS_DIRECT_APK) return;
     let cancelled = false;
     let checking = false;
-    let timer: ReturnType<typeof setTimeout> | null = null;
 
     /** The floor, whether or not a newer APK exists, so the sync pause
      *  (versionFloor.ts) always tracks the latest published floor. Only a
@@ -99,8 +96,8 @@ export function AndroidUpdateToast() {
       }
     }
 
-    async function check(): Promise<{ floorReported: boolean; manifestOk: boolean }> {
-      if (cancelled || checking) return { floorReported: false, manifestOk: false };
+    async function check(): Promise<boolean> {
+      if (cancelled || checking) return false;
       checking = true;
       let floorReported = false;
       let manifestOk = false;
@@ -110,10 +107,10 @@ export function AndroidUpdateToast() {
           ? AbortSignal.timeout(FETCH_TIMEOUT_MS)
           : undefined;
         const res = await fetch(`${MANIFEST_URL}?t=${Date.now()}`, { cache: 'no-store', signal });
-        if (cancelled || !res.ok) return { floorReported, manifestOk };
+        if (cancelled || !res.ok) return floorReported;
         const read = (await res.json()) as Partial<AndroidManifest>;
         if (cancelled || typeof read?.version !== 'string' || typeof read.url !== 'string' || !onReleasesHost(read.url)) {
-          return { floorReported, manifestOk };
+          return floorReported;
         }
         manifestOk = true;
         // Required or not goes by the floor the app holds, not the manifest.
@@ -122,11 +119,11 @@ export function AndroidUpdateToast() {
         // certificate), so a prompt would only push its users to a slower
         // manual download, undismissable below the floor. The floor is still
         // reported above: the sync pause is right either way.
-        if (installedByStore()) return { floorReported, manifestOk };
+        if (installedByStore()) return floorReported;
         if (compareSemver(m.version, VERSION) <= 0) {
           setUpdateAvailable(null);
           setUpdate(null);
-          return { floorReported, manifestOk };
+          return floorReported;
         }
         // Badge the rail's Downloads button first, so the dot stays put even
         // when the toast below is snoozed away.
@@ -137,13 +134,13 @@ export function AndroidUpdateToast() {
         // in the session must still reach versionFloor.ts and turn the toast required.
         if (!isRequired(m) && isUpdateSnoozed(m.version)) {
           setUpdate(null);
-          return { floorReported, manifestOk };
+          return floorReported;
         }
         setUpdate(m);
-        return { floorReported, manifestOk };
+        return floorReported;
       } catch {
         // Offline or manifest missing - ignore and try again next poll.
-        return { floorReported, manifestOk };
+        return floorReported;
       } finally {
         if ((floorReported || knownVersionFloor() !== null) && manifestOk) {
           lastCheckRef.current = Date.now();
@@ -152,32 +149,10 @@ export function AndroidUpdateToast() {
       }
     }
 
-    const run = async (): Promise<void> => {
-      const { floorReported } = await check();
-      if (cancelled) return;
-      const unguarded = !floorReported && knownVersionFloor() === null;
-      timer = setTimeout(() => void run(), unguarded ? FIRST_REPORT_RETRY_MS : POLL_INTERVAL_MS);
-    };
-    const initial = setTimeout(() => void run(), INITIAL_DELAY_MS);
-
-    // Android freezes the WebView's timers while the app is backgrounded, so the 6h poll
-    // above drifts arbitrarily far on an app that is opened daily but never closed - the
-    // user then sits on a stale APK until a cold start. Re-check on resume, throttled by
-    // the same 6h floor, mirroring the focus re-check in DesktopUpdater.tsx. Uses
-    // visibilitychange rather than focus: Android WebView fires it reliably on
-    // background/resume, while window focus does not.
-    const onVisible = (): void => {
-      if (document.hidden) return;
-      if (Date.now() - lastCheckRef.current < POLL_INTERVAL_MS) return;
-      void check();
-    };
-    document.addEventListener('visibilitychange', onVisible);
-
+    const stop = pollMobileUpdates(check, lastCheckRef);
     return () => {
       cancelled = true;
-      clearTimeout(initial);
-      if (timer) clearTimeout(timer);
-      document.removeEventListener('visibilitychange', onVisible);
+      stop();
     };
   }, []);
 

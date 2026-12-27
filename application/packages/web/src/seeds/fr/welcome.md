@@ -82,7 +82,7 @@ Appuie sur `/` dans n'importe quelle note pour insérer un bloc. Appuie sur `⌘
 > - :icon[desktop] **Ordinateur** - ouverture à la connexion, exécution dans la zone de notification, et ouverture des fichiers `.md` avec PrivacyNotes.
 
 > [!fold]+ Plugins sur l'appareil
-> Récupère chacun dans Paramètres > Téléchargements. Il tourne sur ton appareil, sans cloud.
+> Récupère chacun dans Paramètres > Apps et plugins > Gérer les plugins. Il tourne sur ton appareil, sans cloud.
 >
 > - **Liens intelligents** (Pro) - des notes liées par le sens, des suggestions d'étiquettes et de dossier, et un détecteur de doublons pour les notes et les signets.
 > - **Texte dans les images** (Pro) - de l'OCR pour les photos et les PDF scannés, en écritures latine, CJK, cyrillique, arabe, thaï et coréenne.
@@ -99,13 +99,13 @@ Appuie sur `/` dans n'importe quelle note pour insérer un bloc. Appuie sur `⌘
 > - **Ton propre stockage** (bêta) - garde tes notes et fichiers chiffrés dans un stockage que tu gères.
 
 > [!fold]+ À ton image
-> - **Thèmes** - thèmes intégrés, de l'équipe et de la communauté, certains avec leur propre icône d'app, de la neige ou des feux d'artifice. Crée le tien dans le créateur de thèmes et partage-le sous forme de code `pn1:`.
+> - **Thèmes** - thèmes intégrés, de l'équipe et de la communauté, certains avec leur propre icône d'app, de la neige ou des feux d'artifice. Crée le tien dans l'éditeur de thème et partage-le sous forme de code `pn1:`.
 > - **Disposition** - des onglets épinglés synchronisés, des volets côte à côte, le mode Zen, le zoom de l'app, les numéros de page.
 > - **Barres d'outils** - organise la barre de mise en forme et la barre d'outils de dessin.
 > - **Typographie** - tes propres polices, la taille du texte, l'interligne et la largeur de l'éditeur.
 > - **Couleurs** - une couleur et une icône pour n'importe quel dossier ou étiquette.
 > - **Raccourcis** - pour écrire, dessiner et le Ninja, avec des raccourcis à une touche et un aide-mémoire à imprimer.
-> - **Langue** - l'app parle la tienne. Choisis-la dans Paramètres > Langue.
+> - **Langue** - l'app parle la tienne. Choisis-la dans Paramètres > Cet appareil > Langue.
 
 &nbsp;
 
@@ -121,12 +121,12 @@ Ouvres-en un : [[Tokyo Trip Mind Map]] · [[How Encryption Works]] · [[Morning 
 
 ## :icon[check-circle] Tâches
 
-- [ ] Note ta phrase de récupération, dans **Paramètres > Sécurité > Phrase** :p[1] :remind[{{day+1}} 09:00]
+- [ ] Note ta phrase de récupération, dans **Paramètres > Confidentialité et sécurité > Phrase** :p[1] :remind[{{day+1}} 09:00]
 - [ ] Fais venir tes anciennes notes :p[2] :remind[{{day+2}}..{{day+4}} 09:00]
   - [ ] Appuie sur Tab pour créer une sous-tâche
 - [ ] Revue hebdomadaire :p[3] :remind[{{day+7}} 09:00 weekly]
 - [ ] Coche-moi pour voir une animation de case à cocher
-- [ ] Coche-moi aussi. Choisis tes préférées ou désactive-les dans Paramètres > Tâches > Cases à cocher
+- [ ] Coche-moi aussi. Choisis tes préférées ou désactive-les dans Paramètres > Tâches
 - [x] Ouvrir ton espace privé :done[{{day+0}} 09:00]
 
 > [!fold|completed]- Terminées
@@ -228,7 +228,7 @@ tar -czf "notes-$(date +%F).tar.gz" "$HOME/Notes"
 ssh-keygen -t ed25519 -C "laptop"
 ```
 
-Un bloc peut porter un titre et se replier sur une ligne. Une zone de copie copie en un clic.
+Un bloc peut porter un titre et se replier sur une ligne. Un bloc à copier copie en un clic.
 
 &nbsp;
 
@@ -321,7 +321,7 @@ Tape `[!` sur une ligne vide pour en choisir un. Clique sur son icône pour le r
 > > > Chaque type a sa propre icône.
 >
 > > [!col]+
-> > > [!box]+ Boîte
+> > > [!box]+ Cadre
 > > > Une simple bordure et un en-tête.
 > >
 > > > [!panel]+ Panneau
@@ -380,9 +380,9 @@ Clique à la fin de cette ligne et tape un mot. La note s'enregistre toute seule
 
 **Gras**, *italique*, ***les deux***, <u>souligné</u>, ~~barré~~, H<sub>2</sub>O, E = mc<sup>2</sup> et `code en ligne`.
 
-<span style="font-size: 0.85em">Petit</span> · Normal · <span style="font-size: 1.25em">Grand</span> · <span style="font-size: 1.6em">Énorme</span> · <span style="font-family: ui-sans-serif, system-ui, sans-serif">Sans</span> · <span style="font-family: ui-serif, Georgia, Cambria, serif">Serif</span> · <span style="font-family: ui-monospace, SFMono-Regular, Menlo, monospace">Mono</span>
+<span style="font-size: 0.85em">Petit</span> · Normal · <span style="font-size: 1.25em">Grand</span> · <span style="font-size: 1.6em">Très grand</span> · <span style="font-family: ui-sans-serif, system-ui, sans-serif">Sans</span> · <span style="font-family: ui-serif, Georgia, Cambria, serif">Serif</span> · <span style="font-family: ui-monospace, SFMono-Regular, Menlo, monospace">Mono</span>
 
-<span style="color: #868e96">Gris</span> · <span style="color: #e03131">Rouge</span> · <span style="color: #e8590c">Orange</span> · <span style="color: #f08c00">Jaune</span> · <span style="color: #66a80f">Citron vert</span> · <span style="color: #2f9e44">Vert</span> · <span style="color: #0c8599">Sarcelle</span> · <span style="color: #1971c2">Bleu</span> · <span style="color: #4263eb">Indigo</span> · <span style="color: #7048e8">Violet</span> · <span style="color: #ae3ec9">Raisin</span> · <span style="color: #c2255c">Rose</span>
+<span style="color: #868e96">Gris</span> · <span style="color: #e03131">Rouge</span> · <span style="color: #e8590c">Orange</span> · <span style="color: #f08c00">Jaune</span> · <span style="color: #66a80f">Citron vert</span> · <span style="color: #2f9e44">Vert</span> · <span style="color: #0c8599">Turquoise</span> · <span style="color: #1971c2">Bleu</span> · <span style="color: #4263eb">Indigo</span> · <span style="color: #7048e8">Violet</span> · <span style="color: #ae3ec9">Raisin</span> · <span style="color: #c2255c">Rose</span>
 
 - Une puce
   - Appuie sur Tab pour l'imbriquer
@@ -391,7 +391,7 @@ Clique à la fin de cette ligne et tape un mot. La note s'enregistre toute seule
 1. Une étape numérotée
 2. Insères-en une où tu veux, les numéros suivent
 
-==Jaune== · <mark style="background-color: rgba(255, 107, 107, 0.35)">Rouge</mark> · <mark style="background-color: rgba(255, 146, 43, 0.35)">Orange</mark> · <mark style="background-color: rgba(64, 192, 87, 0.35)">Vert</mark> · <mark style="background-color: rgba(18, 184, 134, 0.35)">Sarcelle</mark> · <mark style="background-color: rgba(51, 154, 240, 0.35)">Bleu</mark> · <mark style="background-color: rgba(151, 117, 250, 0.35)">Violet</mark> · <mark style="background-color: rgba(240, 101, 149, 0.35)">Rose</mark>
+==Jaune== · <mark style="background-color: rgba(255, 107, 107, 0.35)">Rouge</mark> · <mark style="background-color: rgba(255, 146, 43, 0.35)">Orange</mark> · <mark style="background-color: rgba(64, 192, 87, 0.35)">Vert</mark> · <mark style="background-color: rgba(18, 184, 134, 0.35)">Turquoise</mark> · <mark style="background-color: rgba(51, 154, 240, 0.35)">Bleu</mark> · <mark style="background-color: rgba(151, 117, 250, 0.35)">Violet</mark> · <mark style="background-color: rgba(240, 101, 149, 0.35)">Rose</mark>
 
 Icônes et logos : :icon[rocket-launch] :icon[coffee] :icon[heart] :icon[campfire] :logo[privacynotes] :logo[github] :logo[obsidian] :logo[markdown]
 

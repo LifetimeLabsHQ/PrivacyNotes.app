@@ -16,10 +16,12 @@ import { useTranslation } from 'react-i18next';
 import { CaretDown, CaretRight } from './icons';
 import { CALLOUT_BY_TYPE, canonicalCalloutType, type CalloutType } from './calloutTypes';
 import { shouldFocusEditorOnAction } from './softKeyboard';
-import { isCompletedFoldCallout } from './calloutKeywords';
+import { calloutAccent, calloutColorOf, isCompletedFoldCallout } from './calloutKeywords';
+import type { LookColor } from './itemStyles';
+import { renderInlineWithBadges } from './editorTextNodes';
 import { KanbanBoardView, KanbanColumnView, type KanbanOptions } from './KanbanBoard';
 import { BlockGrip } from './BlockGrip';
-import { isBoard, isColumn, kanbanNormalizePlugin } from './kanban';
+import { isBoard, isColumn, leadIconOf, setLeadIcon, kanbanNormalizePlugin } from './kanban';
 import { canInsertColumns, insertColumnsInTr } from './columns';
 import { formatColumnBorder, parseColumnBorder, parseColumnWidth } from './columnBorders';
 import { calloutSuggestion } from './CalloutSuggestion';
@@ -143,7 +145,7 @@ function enterAtEndOfBox(state: EditorState, view: EditorView): boolean {
 /* ------------------------------------------------------------------ */
 
 function CalloutView(props: NodeViewProps) {
-  const { node, updateAttributes, editor, getPos } = props;
+  const { node, editor, getPos } = props;
   const { t } = useTranslation('editor');
   // Tracked across `setEditable`, as map and file blocks do: a read-only or
   // full-screen fold toggles on screen only and leaves `node.attrs.folded`
@@ -166,12 +168,12 @@ function CalloutView(props: NodeViewProps) {
   const folded = !editor.isEditable && viewFold?.base === nodeFolded ? viewFold.folded : nodeFolded;
   const def = CALLOUT_BY_TYPE[type] ?? CALLOUT_BY_TYPE.info;
   const Icon = def.icon;
-  // A plain type (Fold, Box, Panel) has no accent: its title and caret take
-  // the text color, and the caret is the whole control.
+  // Plain types keep their caret even when the title has a custom color.
   const isPlain = !def.color;
-  const accent = isPlain
+  const { color, rgb } = calloutColorOf(type, node.attrs.meta);
+  const accent = !color
     ? { ['--cs' as string]: 'rgb(var(--pn-text))', ['--cc' as string]: 'var(--pn-text)' }
-    : { ['--cc' as string]: def.rgb, ['--cs' as string]: def.color };
+    : { ['--cc' as string]: rgb, ['--cs' as string]: color };
   const caret = folded ? <CaretRight weight="bold" /> : <CaretDown weight="bold" />;
 
   // Show the type name as a placeholder while the title is empty (Obsidian
@@ -213,12 +215,20 @@ function CalloutView(props: NodeViewProps) {
             return;
           }
           setViewFold(null);
-          updateAttributes({ folded: !folded });
+          const pos = getPos();
+          if (pos === undefined) return;
+          const { tr, selection } = editor.state;
+          tr.setNodeAttribute(pos, 'folded', !folded);
+          const titleEnd = pos + node.firstChild!.nodeSize;
+          if (!folded && [selection.head, selection.anchor].some((p) => p > titleEnd && p < pos + node.nodeSize)) {
+            tr.setSelection(TextSelection.create(tr.doc, titleEnd));
+          }
+          editor.view.dispatch(tr);
         }}
         aria-label={folded ? t('callout.expand') : t('callout.collapse')}
         aria-expanded={!folded}
       >
-        {isPlain ? (
+        {isPlain || leadIconOf(node) ? (
           caret
         ) : (
           <>
@@ -303,6 +313,13 @@ function calloutBlockRule(state: MdBlockState, startLine: number, endLine: numbe
   // columnsCol nodes so there is no phantom calloutTitle for the caret to enter.
   if (rawType === 'columns' || rawType === 'col') {
     const isWrap = rawType === 'columns';
+    if (isWrap && title.trim()) {
+      state.push('paragraph_open', 'p', 1);
+      const inline = state.push('inline', '', 0);
+      inline.content = title;
+      inline.children = [];
+      state.push('paragraph_close', 'p', -1);
+    }
     const open = state.push(isWrap ? 'columns_open' : 'columns_col_open', 'div', 1);
     open.block = true;
     open.map = [startLine, nextLine];
@@ -425,6 +442,28 @@ export const CalloutTitle = Node.create({
 /* ------------------------------------------------------------------ */
 /* Callout node                                                       */
 /* ------------------------------------------------------------------ */
+
+// A join at either edge would edit hidden text before the reader can see it.
+function revealBeforeJoin(view: EditorView, backward: boolean): boolean {
+  const { state } = view;
+  const { $head, empty } = state.selection;
+  if (!view.editable || !empty || !$head.parent.isTextblock) return false;
+  if ($head.parentOffset !== (backward ? 0 : $head.parent.content.size)) return false;
+  let pos: number;
+  if ($head.parent.type.name === 'calloutTitle' && $head.depth > 1) {
+    pos = $head.before($head.depth - 1);
+  } else {
+    if (!backward) return false;
+    const before = $head.before();
+    const prev = state.doc.resolve(before).nodeBefore;
+    if (!prev) return false;
+    pos = before - prev.nodeSize;
+  }
+  const box = state.doc.nodeAt(pos);
+  if (box?.type.name !== 'callout' || !box.attrs.folded || isBoard(box) || isColumn(box)) return false;
+  view.dispatch(state.tr.setNodeAttribute(pos, 'folded', false));
+  return true;
+}
 
 export const Callout = Node.create<KanbanOptions>({
   name: 'callout',
@@ -601,7 +640,21 @@ export const Callout = Node.create<KanbanOptions>({
 
   addProseMirrorPlugins() {
     return [
-      new Plugin({ key: new PluginKey('calloutCopy'), props: { transformCopied: unwrapUntitledCallout } }),
+      new Plugin({
+        key: new PluginKey('calloutCopy'),
+        props: {
+          transformCopied: unwrapUntitledCallout,
+          handleDOMEvents: {
+            beforeinput(view, event) {
+              const type = (event as InputEvent).inputType;
+              if (type !== 'deleteContentBackward' && type !== 'deleteContentForward') return false;
+              if (!revealBeforeJoin(view, type === 'deleteContentBackward')) return false;
+              event.preventDefault();
+              return true;
+            },
+          },
+        },
+      }),
       kanbanNormalizePlugin(),
       // `[!` at the start of an empty line opens the type grid.
       calloutSuggestion(this.editor),
@@ -644,6 +697,7 @@ export const Callout = Node.create<KanbanOptions>({
 
   addKeyboardShortcuts() {
     return {
+      Delete: ({ editor }) => revealBeforeJoin(editor.view, false),
       // Enter in the title jumps to the body instead of trying to split the
       // (single, required) title node. A folded callout hides its body, so
       // there Enter opens a new line below the callout instead.
@@ -661,18 +715,26 @@ export const Callout = Node.create<KanbanOptions>({
           editor.view.dispatch(tr.scrollIntoView());
           return true;
         }
-        // Move to the start of the first body block (the title's next sibling).
-        // A board's next sibling is a column, so the caret goes to the
-        // nearest text place: that column's title.
-        const after = $from.after($from.depth);
-        const near = Selection.near(state.doc.resolve(Math.min(after + 1, state.doc.content.size)));
-        editor.view.dispatch(state.tr.setSelection(near).scrollIntoView());
+        // Skip images, but never let the search for text escape into the next block.
+        const body = $from.after();
+        const end = $from.end($from.depth - 1);
+        const caret = Selection.findFrom(state.doc.resolve(body), 1, true);
+        const tr = state.tr;
+        if (caret && caret.from < end) {
+          tr.setSelection(caret);
+        } else {
+          if (!paragraph) return false;
+          tr.insert(end, paragraph.create());
+          tr.setSelection(TextSelection.create(tr.doc, end + 1));
+        }
+        editor.view.dispatch(tr.scrollIntoView());
         return true;
       },
       // Backspace at the very start of the title removes the callout, unwrapping
       // its content back to plain blocks - the natural "get rid of it" gesture
       // (there is also a Remove button in the toolbar picker). Two removal paths by design, the toolbar one requested in GitHub #170.
       Backspace: ({ editor }) => {
+        if (revealBeforeJoin(editor.view, true)) return true;
         const { $from, empty } = editor.state.selection;
         if (!empty) return false;
         if ($from.parent.type.name !== 'calloutTitle') return false;
@@ -711,12 +773,13 @@ export const Callout = Node.create<KanbanOptions>({
             wrapBlock: (delim: string, first: string | null, node: unknown, f: () => void) => void;
             write: (s: string) => void;
             ensureNewLine: () => void;
+            marks: Record<string, unknown>;
             renderInline: (n: unknown) => void;
             render: (n: unknown, parent: unknown, i: number) => void;
           },
           node: {
             attrs: { type: CalloutType; folded: boolean; keyword: string | null; meta: string | null };
-            firstChild: { type: { name: string }; content: { size: number } } | null;
+            firstChild: ProseMirrorNode | null;
             forEach: (f: (child: { type: { name: string } }, offset: number, index: number) => void) => void;
           },
         ) {
@@ -729,7 +792,7 @@ export const Callout = Node.create<KanbanOptions>({
             const title = node.firstChild;
             if (title && title.type.name === 'calloutTitle' && title.content.size > 0) {
               state.write(' ');
-              state.renderInline(title);
+              renderInlineWithBadges(state, title);
             }
             state.ensureNewLine();
             node.forEach((child, _offset, index) => {
@@ -749,30 +812,47 @@ export const Callout = Node.create<KanbanOptions>({
   },
 });
 
-/**
- * Toolbar picker action: on a callout's title line, change its type;
- * anywhere else (outside a callout, or inside its body), insert a new callout
- * so the toolbar nests callouts just like `[!` and `/callout`.
- */
-export function applyToolbarCallout(editor: Editor, type: CalloutType): boolean {
+// The title edits its own callout. In the body the toolbar inserts a nested one.
+function titleCallout(editor: Editor) {
   const { $from, $to } = editor.state.selection;
-  const focus = shouldFocusEditorOnAction(editor.view?.dom);
-  if ($from.parent.type.name === 'calloutTitle') {
-    const calloutDepth = $from.depth - 1;
-    const box = calloutDepth > 0 ? $from.node(calloutDepth) : null;
-    if (box?.type.name === 'callout') {
-      const sameCallout =
-        $from.sameParent($to) ||
-        ($to.depth >= calloutDepth && $to.before(calloutDepth) === $from.before(calloutDepth));
-      if (sameCallout) {
-        if (isBoard(box) || isColumn(box)) return false;
-        const chain = editor.chain();
-        return (focus ? chain.focus() : chain).setCalloutType(type).run();
-      }
-    }
-  }
+  const depth = $from.depth - 1;
+  if ($from.parent.type.name !== 'calloutTitle' || depth < 1 || $from.node(depth).type.name !== 'callout') return null;
+  return $to.depth >= depth && $to.before(depth) === $from.before(depth) ? $from.node(depth) : null;
+}
+
+export function prepareCalloutLook(editor: Editor) {
+  const box = titleCallout(editor);
+  const { doc, selection } = editor.state;
+  return {
+    icon: box ? leadIconOf(box) : null,
+    color: calloutAccent(box?.attrs.meta).color,
+    onApply(icon?: string | null, color?: LookColor | null) {
+      if (editor.isDestroyed || !editor.isEditable || editor.state.doc !== doc) return;
+      if (!selection.eq(editor.state.selection)) editor.view.dispatch(editor.state.tr.setSelection(selection));
+      applyToolbarCallout(editor, 'info', icon, color);
+    },
+  };
+}
+
+export function applyToolbarCallout(editor: Editor, type: CalloutType, icon?: string | null, color?: LookColor | null): boolean {
+  const box = titleCallout(editor);
+  if (box && (isBoard(box) || isColumn(box))) return false;
   const chain = editor.chain();
-  return (focus ? chain.focus() : chain).insertCallout(type).run();
+  if (shouldFocusEditorOnAction(editor.view?.dom)) chain.focus();
+  if (!box) chain.insertCallout(type);
+  if (icon === undefined && color === undefined) return box ? chain.setCalloutType(type).run() : chain.run();
+  return chain.command(({ tr }) => {
+    const title = tr.selection.$from;
+    if (title.parent.type.name !== 'calloutTitle') return false;
+    const pos = title.before(-1);
+    const node = title.node(-1);
+    if (color !== undefined) {
+      const { base } = calloutAccent(node.attrs.meta);
+      tr.setNodeAttribute(pos, 'meta', color ? `${base ? base + '-' : ''}pncolor_${color}` : base);
+    }
+    if (icon !== undefined && icon !== leadIconOf(node)) setLeadIcon(tr, pos, node, icon);
+    return true;
+  }).run();
 }
 
 /**

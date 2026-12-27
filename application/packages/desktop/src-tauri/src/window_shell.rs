@@ -69,7 +69,7 @@ pub(crate) fn build_main_window(app: &tauri::App) -> Result<(), Box<dyn std::err
 /// (`DEFAULT_BG`). A test keeps the two in step.
 /// Spec: packages/web/public/theme-boot.js (DEFAULT_BG)
 #[cfg(windows)]
-const DEFAULT_BG_LIGHT: tauri::window::Color = tauri::window::Color(0xF5, 0xF5, 0xF5, 0xFF);
+const DEFAULT_BG_LIGHT: tauri::window::Color = tauri::window::Color(0xF1, 0xF6, 0xFE, 0xFF);
 #[cfg(windows)]
 const DEFAULT_BG_DARK: tauri::window::Color = tauri::window::Color(0x17, 0x15, 0x14, 0xFF);
 
@@ -161,7 +161,7 @@ pub(crate) fn install_macos_menu(app: &tauri::App) -> tauri::Result<()> {
 /// Editing keys (copy, paste, cut, select all, undo) are not browser keys in
 /// WebView2's sense and keep working.
 #[cfg(target_os = "windows")]
-pub(crate) fn disable_browser_accelerator_keys(window: &tauri::WebviewWindow) {
+pub(crate) fn disable_browser_accelerator_keys<R: tauri::Runtime>(window: &tauri::WebviewWindow<R>) {
     // SAFETY: with_webview runs on the UI thread and webview.controller() returns the live WebView2 controller.
     let _ = window.with_webview(|webview| unsafe {
         use webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2Settings3;
@@ -212,7 +212,7 @@ pub(crate) fn webview2_args<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> Str
 /// this handler shows them; a box is shown after the event returns, with the
 /// event's deferral, as WebView2 asks of a host that shows UI.
 #[cfg(target_os = "windows")]
-pub(crate) fn gate_script_dialogs(window: &tauri::WebviewWindow) {
+pub(crate) fn gate_script_dialogs<R: tauri::Runtime>(window: &tauri::WebviewWindow<R>) {
     use tauri::Manager;
     /// COM pointers that only ever run on the main thread, carried there.
     struct OnMain<T>(T);
@@ -282,7 +282,7 @@ pub(crate) fn gate_script_dialogs(window: &tauri::WebviewWindow) {
 /// the page's, as on Windows) answer at once while the prompt for a storage
 /// secret is open; otherwise WebKitGTK shows them as before.
 #[cfg(target_os = "linux")]
-pub(crate) fn gate_script_dialogs(window: &tauri::WebviewWindow) {
+pub(crate) fn gate_script_dialogs<R: tauri::Runtime>(window: &tauri::WebviewWindow<R>) {
     let _ = window.with_webview(|webview| {
         use webkit2gtk::{ScriptDialogType, WebViewExt};
         webview.inner().connect_script_dialog(|_, dialog| match dialog.dialog_type() {
@@ -315,6 +315,9 @@ pub(crate) fn serves_app_origin<R: tauri::Runtime>(webview: &tauri::Webview<R>) 
 fn open_about_window(app: &tauri::AppHandle) {
     use tauri::{Manager, TitleBarStyle, WebviewUrl, WebviewWindowBuilder};
 
+    if crate::gate::is_open() {
+        return;
+    }
     if let Some(existing) = app.get_webview_window("about") {
         let _ = existing.set_focus();
         return;
@@ -326,6 +329,7 @@ fn open_about_window(app: &tauri::AppHandle) {
     )
     .on_navigation(crate::navigation::guard(app))
     .on_web_resource_request(crate::script_csp::hook(app))
+    .on_new_window(|_, _| tauri::webview::NewWindowResponse::Deny)
     .title("About PrivacyNotes")
     .inner_size(280.0, 441.0)
     .resizable(false)

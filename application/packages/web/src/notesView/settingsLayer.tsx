@@ -1,21 +1,21 @@
-import { SyncOptionsModal, AppearanceSheet, SecurityModal, SettingsShell, buildSettingsCategories } from './settingsCategories';
+import {
+  SyncOptionsModal, AppearanceSheet, SecurityModal, SettingsShell, buildSettingsCategories,
+  syncOptionsProps, securityProps, appearanceProps,
+} from './settingsCategories';
 import { Button } from '../ui';
-import { iconSignOut } from '../icons';
-import { readTemplateMeta } from '../templates/templateMeta';
-import { withCredentialChanges, type UserSettings, type BindSetting } from '../userSettings';
-import { setDeviceLabel } from '../deviceLabels';
-import { noteColorChoice, applyNoteColorChoice } from '../itemStyles';
-import { endExpiredPinWindow } from '../pin';
+import { SignOut } from '../icons';
+import { settingsBinder, type UserSettings, type BindSetting } from '../userSettings';
 import { UpgradeModal } from '../UpgradeModal';
 import { isDemoMode, proUnlocked } from '../demo';
-import { isFreeTheme, paintedSlot, type Theme, type ThemeChoice } from '../theme';
+import { isFreeTheme, paintedSlot, peekThemeMode, previewCustomTheme } from '../theme';
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
 import type { TFunction } from 'i18next';
 import type { SupabaseClient } from '@notes/shared';
 import type { LocalNote } from '../db';
 import type { FolderDef } from '../folders';
 import type { ImportTarget } from '../import/destination';
-import type { RawCarriedSettings } from '../backupRestore';
+import type { ImportResultTarget } from '../import/importModal/types';
+import type { MergeRestoredSettings } from './useExports';
 import type { ParsedSettingsBackup, SettingsResetScope } from '../settingsBackup';
 import type { GateExport } from '../notesViewUtils';
 import type { ImageStore } from '../imageStore';
@@ -30,14 +30,15 @@ import type { QuotaUsage } from '../devices';
 import type { Authed } from './shellTypes';
 import type { ViewMode } from '../viewMode';
 import type { View } from '../views';
-import type { SpaceId, SpaceView } from '../spaces';
+import type { SpaceId } from '../spaces';
 import type { useShellState, useSettingsState } from './useShellState';
 import type { useStorageSizes, useStorageQuota } from './useStorageUsage';
 import type { useBridgeHost } from './useBridgeHost';
 
-/**
- * The sync options dialog.
- */
+function storageReport(quota: QuotaUsage | null, localBytes: number) {
+  return quota ? { serverNotesBytes: quota.totalBytes, serverFilesBytes: quota.imageBytes, localBytes } : undefined;
+}
+
 export function renderSyncOptions(args: {
   shell: ReturnType<typeof useShellState>;
   storageSizes: ReturnType<typeof useStorageSizes>;
@@ -63,18 +64,10 @@ export function renderSyncOptions(args: {
     <SyncOptionsModal
       onClose={() => setShowSyncOptions(false)}
       initialSection={syncOptionsSection}
-      custodySettings={{ hasPin: Boolean(userSettings.pinHash && userSettings.pinSalt), pinCredential: `${userSettings.pinHash ?? ''}:${userSettings.pinSalt ?? ''}`, pinTimeoutMinutes: userSettings.pinTimeoutMinutes,
-                userSettings, onSettingsChange: (next, base) => mutateSettings((prev) => withCredentialChanges(prev, base, next)) }}
+      {...syncOptionsProps(userSettings, mutateSettings)}
       onOpenPhrase={() => { setShowSyncOptions(false); setShowSecurity({ tab: 'phrase' }); }}
       onOpenSync={() => { setShowSyncOptions(false); setSettingsCategory('me'); setShowSettings(true); }}
       onOpenAutoBackup={() => { setShowSyncOptions(false); setSettingsCategory('backup'); setSettingsRow({ id: 'import.automatic', tab: 'automatic' }); setShowSettings(true); }}
-      deviceLabels={userSettings.deviceLabels}
-      onRenameDevice={(deviceId, name, serverName) =>
-        mutateSettings((prev) => ({
-          ...prev,
-          deviceLabels: setDeviceLabel(prev.deviceLabels, deviceId, name, serverName),
-        }))
-      }
       onOpenRating={() => {
         setShowSyncOptions(false);
         setShowAbout({ tab: 'rating' });
@@ -82,9 +75,7 @@ export function renderSyncOptions(args: {
       onSyncNow={runSync}
       vaultUsedBytes={displayStorageUsedBytes}
       localStorageBytes={vaultStorage.totalBytes}
-      storageReport={viewQuota
-        ? { serverNotesBytes: viewQuota.totalBytes, serverFilesBytes: viewQuota.imageBytes, localBytes: vaultStorage.totalBytes }
-        : undefined}
+      storageReport={storageReport(viewQuota, vaultStorage.totalBytes)}
       onOpenNote={openNoteById}
       onOpenUsage={() => {
         setShowSyncOptions(false);
@@ -103,9 +94,6 @@ export function renderSyncOptions(args: {
   );
 }
 
-/**
- * The Appearance sheet.
- */
 export function renderAppearanceSheet(args: {
   shell: ReturnType<typeof useShellState>;
   auth: Authed;
@@ -126,16 +114,9 @@ export function renderAppearanceSheet(args: {
       isPro={auth.isPro ?? false}
       viewMode={viewMode}
       onViewModeChange={setViewMode}
-      editorMode={userSettings.editorMode}
+      {...appearanceProps(userSettings, mutateSettings, bind)}
       onEditorModeChange={handleEditorModeChange}
-      bind={bind}
-      hiddenViews={userSettings.hiddenViews}
-      hiddenInAll={userSettings.hiddenInAll}
-      archivedInAll={userSettings.archivedInAll}
       onToggleHidden={handleToggleHiddenView}
-      onViewOrderChange={bind('viewOrder').onChange}
-      noteColors={noteColorChoice(userSettings.tintNotes, userSettings.noteColorStyle)}
-      onNoteColorsChange={(next) => mutateSettings((prev) => applyNoteColorChoice(prev, next))}
       onOpenUpgrade={(trigger) => {
         setShowAppearance(false);
         setShowUpgrade({ trigger: trigger ?? 'theme' });
@@ -149,15 +130,10 @@ export function renderAppearanceSheet(args: {
         setSettingsRow(row ? { id: row } : undefined);
         setShowSettings(true);
       }}
-      customThemes={userSettings.customThemes}
-      themeIcons={userSettings.themeIcons}
     />
   );
 }
 
-/**
- * The Security dialog.
- */
 export function renderSecurityModal(args: {
   shell: ReturnType<typeof useShellState>;
   auth: Authed;
@@ -170,22 +146,11 @@ export function renderSecurityModal(args: {
   } = shell;
   return showSecurity && (
     <SecurityModal
+      bind={settingsBinder(userSettings, mutateSettings)}
       phrase={auth.phrase}
       defaultTab={showSecurity.tab}
       reason={showSecurity.reason}
-      pinTimeoutMinutes={userSettings.pinTimeoutMinutes}
-      onPinTimeoutChange={(minutes) => {
-        endExpiredPinWindow(userSettings.pinTimeoutMinutes);
-        mutateSettings((prev) => ({ ...prev, pinTimeoutMinutes: minutes }));
-      }}
-      appLockTimeoutMinutes={userSettings.appLockTimeoutMinutes}
-      onAppLockTimeoutChange={(minutes) => {
-        mutateSettings((prev) => ({ ...prev, appLockTimeoutMinutes: minutes }));
-      }}
-      userSettings={userSettings}
-      onSettingsChange={(next, base) => {
-        mutateSettings((prev) => withCredentialChanges(prev, base, next));
-      }}
+      {...securityProps(userSettings, mutateSettings)}
       onClose={() => setShowSecurity(null)}
       onOpenCustody={() => { setShowSecurity(null); setSyncOptionsSection('keyCustody'); setShowSyncOptions(true); }}
       onOpenSync={() => { setShowSecurity(null); setSettingsCategory('me'); setShowSettings(true); }}
@@ -194,19 +159,15 @@ export function renderSecurityModal(args: {
   );
 }
 
-/**
- * The upgrade dialog.
- */
 export function renderUpgradeModal(args: {
   shell: ReturnType<typeof useShellState>;
   auth: Authed;
   refreshProStatus: () => Promise<void>;
   graduateLocalVault: (opts: { enableSync: boolean }) => Promise<{ ok: true } | { ok: false; error: string }>;
   setZenMode: Dispatch<SetStateAction<boolean>>;
-  setColorTheme: (mode: Theme, next: ThemeChoice, space?: SpaceView) => void;
   resumeThemeBuilder: () => void;
 }) {
-  const { shell, auth, refreshProStatus, graduateLocalVault, setZenMode, setColorTheme, resumeThemeBuilder } = args;
+  const { shell, auth, refreshProStatus, graduateLocalVault, setZenMode, resumeThemeBuilder } = args;
   const { showUpgrade, setShowUpgrade } = shell;
   return showUpgrade && (
     <UpgradeModal
@@ -217,10 +178,11 @@ export function renderUpgradeModal(args: {
         // If we were teasing zen mode behind the modal, revert it
         // (unless they just upgraded and are now pro).
         if (showUpgrade.trigger === 'zen' && !auth.isPro) setZenMode(false);
-        // If a pro theme was being previewed, revert that slot to default.
         if (showUpgrade.trigger === 'theme' && !proUnlocked(auth.isPro)) {
-          if (!isFreeTheme(paintedSlot('light').choice)) setColorTheme('light', 'default');
-          if (!isFreeTheme(paintedSlot('dark').choice)) setColorTheme('dark', 'default');
+          peekThemeMode(null);
+          for (const mode of ['light', 'dark'] as const) {
+            if (!isFreeTheme(paintedSlot(mode).choice)) previewCustomTheme(mode, null);
+          }
         }
         setShowUpgrade(null);
         // A theme builder draft that waited for the upgrade opens again.
@@ -230,9 +192,6 @@ export function renderUpgradeModal(args: {
   );
 }
 
-/**
- * The Settings window and its categories.
- */
 export function renderSettingsShell(args: {
   shell: ReturnType<typeof useShellState>;
   settingsBag: ReturnType<typeof useSettingsState>;
@@ -249,6 +208,7 @@ export function renderSettingsShell(args: {
   handleToggleHiddenView: (field: 'hiddenViews' | 'hiddenInAll', key: View) => void;
   auth: Authed;
   openNoteById: (id: string) => void;
+  openImportResult: (target: ImportResultTarget) => void;
   mergeImportedFolders: (
     incoming: FolderDef[],
     originalIds?: ReadonlyMap<string, string>,
@@ -258,7 +218,7 @@ export function renderSettingsShell(args: {
   importTarget: ImportTarget | undefined;
   createImportFolder: (name: string, space?: SpaceId) => { id: string; created: boolean } | null;
   undoImportedFolders: (ids: readonly string[]) => void;
-  mergeRestoredSettings: (settings: RawCarriedSettings, savedToFinal: ReadonlyMap<string, string>) => void;
+  mergeRestoredSettings: MergeRestoredSettings;
   exportSettingsBackup: () => Promise<boolean>;
   restoreSettingsBackup: (parsed: ParsedSettingsBackup) => Promise<void>;
   resetAllSettings: (scope: SettingsResetScope) => Promise<void>;
@@ -286,15 +246,17 @@ export function renderSettingsShell(args: {
   healthSyncActions: HealthSyncActions | undefined;
   templateNotes: LocalNote[];
   templates: ReturnType<typeof useTemplates>;
+  trackersVisible: boolean;
+  inSharedSpace: boolean;
 }) {
   const {
     shell, settingsBag, storageQuota, storageSizes, bridgeBag, handleSignOutClick, t, isNoteLocked, mutateSettings,
-    handleEditorModeChange, viewMode, setViewMode, handleToggleHiddenView, auth, openNoteById, mergeImportedFolders,
+    handleEditorModeChange, viewMode, setViewMode, handleToggleHiddenView, auth, openNoteById, openImportResult, mergeImportedFolders,
     importTarget, createImportFolder, undoImportedFolders, mergeRestoredSettings, exportSettingsBackup, restoreSettingsBackup,
     resetAllSettings, applyImportedTagColors, gatedExportAll, gateTransferExport, freshEncryptedBackup,
     freshEncryptedFullBackup, decryptFullBackup, importEncryptedBackup, imageStoreRef, attachmentStoreRef, refresh, runSync,
     saveWeekReflection, showTrackerEntries, showTrackerInCalendar, openThemeBuilder, formatBarBoard, feedsControl, ownFilesHere,
-    ownNotesHere, supabase, updateAvailable, healthSyncActions, templateNotes, templates,
+    ownNotesHere, supabase, updateAvailable, healthSyncActions, templateNotes, templates, trackersVisible, inSharedSpace,
   } = args;
   const {
     showSettings, settingsLanding, setShowSettings, settingsSolo, settingsCategory, settingsRow, allNotes, settingsAutoVerify,
@@ -310,14 +272,15 @@ export function renderSettingsShell(args: {
       key={settingsLanding}
       onClose={() => setShowSettings(false)}
       solo={settingsSolo}
-      initialCategory={settingsCategory}
-      initialSetting={settingsRow}
-      defaultCategory="stats"
+      initialCategory={inSharedSpace ? 'design' : settingsCategory}
+      initialSetting={inSharedSpace ? undefined : settingsRow}
+      overview={inSharedSpace ? undefined : { usedBytes: displayStorageUsedBytes, maxBytes: viewQuota?.maxTotalBytes, isPro: !!auth.isPro, localOnly: unsyncedLocal }}
+      bind={settingsBinder(userSettings, mutateSettings)}
       // The demo has no account to sign out of: the button would only close
       // Settings.
-      footer={isDemoMode() ? undefined : (
+      footer={isDemoMode() || inSharedSpace ? undefined : (
         <Button
-          icon={iconSignOut()}
+          icon={<SignOut />}
           className="w-full justify-center"
           onClick={() => { setShowSettings(false); handleSignOutClick(); }}
         >
@@ -325,6 +288,8 @@ export function renderSettingsShell(args: {
         </Button>
       )}
       categories={buildSettingsCategories({
+        trackersVisible,
+        sharedSpaceOnly: inSharedSpace,
         t,
         notes,
         allNotes,
@@ -339,6 +304,8 @@ export function renderSettingsShell(args: {
         settingsAutoVerify,
         settingsSecurityReason,
         onOpenNote: openNoteById,
+        onOpenRewind: () => shell.setShowRewind(true),
+        onOpenImportResult: openImportResult,
         setShowSettings,
         setShowUpgrade,
         setImportToast,
@@ -374,9 +341,7 @@ export function renderSettingsShell(args: {
         displayStorageUsedBytes,
         ownFilesHere,
         ownNotesHere,
-        storageReport: viewQuota
-          ? { serverNotesBytes: viewQuota.totalBytes, serverFilesBytes: viewQuota.imageBytes, localBytes: vaultStorage.totalBytes }
-          : undefined,
+        storageReport: storageReport(viewQuota, vaultStorage.totalBytes),
         onResolveStorageImageSizes: () => setStorageSizeScanTick((n) => n + 1),
         onOpenTrashFromSettings: () => { setShowSettings(false); setView('trash'); },
         onOpenFilesFromSettings: () => { setShowSettings(false); setView('files'); },
@@ -400,10 +365,7 @@ export function renderSettingsShell(args: {
           onAddStarter: (starter) => void templates.handleAddStarter(starter),
           onEditTemplate: (tpl) => templates.handleEditTemplate(tpl),
           onDuplicateTemplate: (tpl) => void templates.handleDuplicateTemplate(tpl),
-          onToggleDefault: (tpl, makeDefault) => {
-            const meta = readTemplateMeta(tpl.trackers);
-            templates.handleToggleDefault(tpl.id, meta.targetType, makeDefault);
-          },
+          onToggleDefault: templates.toggleTemplateDefault,
           onDeleteTemplate: (tpl) => void templates.handleDeleteTemplate(tpl),
         },
       })}

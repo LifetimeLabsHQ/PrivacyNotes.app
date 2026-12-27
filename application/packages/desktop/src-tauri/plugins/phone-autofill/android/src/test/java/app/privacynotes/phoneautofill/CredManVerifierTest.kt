@@ -10,6 +10,15 @@ import org.junit.Test
 
 class CredManVerifierTest {
     @Test
+    fun aHostedTenantCannotShareAnRpWithItsHostingSuffix() {
+        val tenant = "tenant.blob.core.windows.net"
+        for (parent in listOf("blob.core.windows.net", "core.windows.net", "windows.net")) {
+            assertFalse(CredManVerifier.rpIdMatchesBrowserHost(parent, tenant))
+        }
+        assertTrue(CredManVerifier.rpIdMatchesBrowserHost(tenant, "auth.$tenant"))
+    }
+
+    @Test
     fun browserOriginAndRpIdValidation() {
         assertEquals("github.com", CredManVerifier.isValidBrowserOrigin("https://github.com"))
         assertEquals("login.github.com", CredManVerifier.isValidBrowserOrigin("https://login.github.com:443"))

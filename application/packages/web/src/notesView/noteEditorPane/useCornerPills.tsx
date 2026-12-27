@@ -92,6 +92,8 @@ export function useCornerPills(args: Pick<NoteEditorPaneProps,
       note={selected}
       notes={props.liveLinkNotes}
       index={props.linkIndex}
+      getGatedKey={props.getLinkGatedKey}
+      getResolver={props.getLinkResolver}
       fileUse={props.fileUses.get(selected.id)}
       relatedIndexVersion={props.relatedIndexVersion}
       linkSuggestions={userSettings.linkSuggestions}

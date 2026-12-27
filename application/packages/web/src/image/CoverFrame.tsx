@@ -10,7 +10,7 @@
  * the block. A click selects the node as on any picture. The tools show on
  * hover and while the cover is selected, the only state a touch screen has.
  */
-import { useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ArrowsOutCardinal, Image as ImageGlyph } from '../icons';
 import { clampCoverY } from '../noteCover';
@@ -42,12 +42,13 @@ export function CoverFrame({
   // The Reposition step: the position it would save, or null outside it.
   const [draftY, setDraftY] = useState<number | null>(null);
   const positioning = draftY !== null;
-  const drag = useRef<{ at: number; from: number; span: number } | null>(null);
+  const drag = useRef<{ id: number; at: number; from: number; span: number } | null>(null);
   const [grabbing, setGrabbing] = useState(false);
 
-  const cancel = () => { drag.current = null; setGrabbing(false); setDraftY(null); };
+  const cancel = useCallback(() => { drag.current = null; setGrabbing(false); setDraftY(null); }, []);
+  useEffect(() => { if (!editable) cancel(); }, [editable, cancel]);
   const save = () => {
-    if (draftY !== null && draftY !== y) onReposition(draftY);
+    if (editable && draftY !== null && draftY !== y) onReposition(draftY);
     cancel();
   };
   useEscapeToClose(cancel, positioning);
@@ -63,19 +64,20 @@ export function CoverFrame({
 
   const handlePointerDown = (e: ReactPointerEvent<HTMLImageElement>) => {
     if (!positioning) { onPressStart(e); return; }
-    if (e.button !== 0) return;
+    if (drag.current || e.isPrimary === false || e.button !== 0) return;
     e.preventDefault();
     e.stopPropagation();
-    drag.current = { at: e.clientY, from: draftY, span: Math.max(1, slack()) };
-    e.currentTarget.setPointerCapture(e.pointerId);
+    drag.current = { id: e.pointerId, at: e.clientY, from: draftY, span: Math.max(1, slack()) };
+    try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* synthetic events */ }
     setGrabbing(true);
   };
   const handlePointerMove = (e: ReactPointerEvent<HTMLImageElement>) => {
     const d = drag.current;
-    if (!d) return;
+    if (!d || e.pointerId !== d.id) return;
     setDraftY(clampCoverY(d.from - ((e.clientY - d.at) / d.span) * 100));
   };
-  const handlePointerEnd = () => {
+  const handlePointerEnd = (e: ReactPointerEvent<HTMLImageElement>) => {
+    if (!drag.current || e.pointerId !== drag.current.id) return;
     drag.current = null;
     setGrabbing(false);
   };
@@ -106,8 +108,9 @@ export function CoverFrame({
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerEnd}
         onPointerCancel={handlePointerEnd}
+        onLostPointerCapture={handlePointerEnd}
         onMouseDown={positioning ? keep : onMouseDown}
-        onContextMenu={onContextMenu}
+        onContextMenu={positioning ? keep : onContextMenu}
       />
       {positioning && (
         <span className="pn-cover-hint text-small" aria-live="polite">{t('cover.dragHint')}</span>
@@ -117,7 +120,7 @@ export function CoverFrame({
           {positioning ? (
             <>
               <Button action="cancel" onClick={cancel} />
-              <Button action="save" onClick={save}>{t('cover.savePosition')}</Button>
+              <Button action="save" onClick={save} />
             </>
           ) : (
             <>

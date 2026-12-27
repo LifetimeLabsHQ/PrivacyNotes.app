@@ -1,3 +1,4 @@
+import { referenceBody } from '../tasks/standaloneFormat';
 import { base64ToBytes, checkNoteBind, decryptNote, type SupabaseClient } from '@notes/shared';
 // Step 3's device cache of history blob UUIDs: every use behind the literal.
 import { extractBodyBlobRefs, pruneHistoryBlobRefs, readHistoryBlobRefs, recordHistoryBlobRefs } from '../historyBlobRefs';
@@ -101,7 +102,10 @@ export async function collectVersionBlobRefs(
       // Keyset pagination on (created_at, id) ascending: pruning an older
       // version on a capped note during the scan never shifts surviving rows
       // backwards across a page boundary, unlike offset `.range()`.
-      query = query.or(`created_at.gt.${cursor.at},and(created_at.eq.${cursor.at},id.gt.${cursor.id})`);
+      // Explicit lower bound lets Postgres seek into (user_pubkey, created_at, id).
+      query = query
+        .gte('created_at', cursor.at)
+        .or(`created_at.gt.${cursor.at},and(created_at.eq.${cursor.at},id.gt.${cursor.id})`);
     }
     const { data, error } = await query
       .order('created_at', { ascending: true })
@@ -148,7 +152,9 @@ export async function collectVersionBlobRefs(
       if (checkNoteBind(decrypted.bind, { id: row.note_id ?? '', kind: 'version' }, undefined, null) === 'moved') {
         continue;
       }
-      const body = decrypted.body ?? '';
+      let body: string;
+      try { body = referenceBody({ id: row.note_id ?? '', type: decrypted.type, title: decrypted.title ?? '', body: decrypted.body ?? '' }); }
+      catch { return null; }
       for (const id of extractImageIds(body)) refs.add(id);
       for (const id of extractAttachmentIds(body)) refs.add(id);
     }
@@ -196,7 +202,9 @@ export async function collectVersionBlobRefs(
         if (checkNoteBind(decrypted.bind, { id: row.note_id ?? '', kind: 'version' }, undefined, null) === 'moved') {
           return null;
         }
-        const extracted = extractBodyBlobRefs(decrypted.body ?? '');
+        let extracted: string[];
+        try { extracted = extractBodyBlobRefs(referenceBody({ id: row.note_id ?? '', type: decrypted.type, title: decrypted.title ?? '', body: decrypted.body ?? '' })); }
+        catch { return null; }
         for (const id of extracted) refs.add(id);
         pageNewEntries.push({ id: row.id!, nonce: row.nonce, refs: extracted });
         if (cache) cache[row.id!] = { n: row.nonce, r: extracted };

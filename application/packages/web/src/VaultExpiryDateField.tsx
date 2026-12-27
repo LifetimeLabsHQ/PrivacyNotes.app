@@ -21,6 +21,12 @@ import {
 import { useEscapeToClose } from './useEscapeToClose';
 import { isValidExpiryDay, vaultExpiryStatus } from './vaultExpiry';
 
+function formatDayLabel(iso: string, locale: string, formatDate?: (day: string) => string) {
+  if (formatDate) return formatDate(iso);
+  // date-ok: leaf component shared with the browser extension, which cannot import intlFormat.ts
+  return new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(dayAtNoon(iso));
+}
+
 function sameMonth(a: string, b: string): boolean {
   return a.slice(0, 7) === b.slice(0, 7);
 }
@@ -67,12 +73,6 @@ function DateCalendarPopover({
   const [yearDraft, setYearDraft] = useState(() => String(dayAtNoon(validDay ?? today).getFullYear()));
 
   const weekStart = weekStartProp ?? localeFirstWeekday(locale);
-
-  const formatDayLabel = (iso: string) => {
-    if (formatDate) return formatDate(iso);
-    // date-ok: leaf component shared with the browser extension, which cannot import intlFormat.ts
-    return new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(dayAtNoon(iso));
-  };
 
   const setYear = (next: number) => {
     const clamped = Math.max(1000, Math.min(9999, next));
@@ -311,7 +311,7 @@ function DateCalendarPopover({
                   type="button"
                   data-day={cellDay}
                   tabIndex={cellDay === focus ? 0 : -1}
-                  aria-label={formatDayLabel(cellDay)}
+                  aria-label={formatDayLabel(cellDay, locale, formatDate)}
                   aria-current={isToday ? 'date' : undefined}
                   aria-pressed={validDay !== null ? isSelected : undefined}
                   onClick={() => onPick(cellDay)}
@@ -337,6 +337,7 @@ function DateCalendarPopover({
  * `YYYY-MM-DD`. Pairs with `DateCalendarPopover` for picking.
  */
 export function DateInputField({
+  id,
   value,
   onChange,
   disabled = false,
@@ -350,6 +351,7 @@ export function DateInputField({
   value: string;
   onChange: (next: string) => void;
   disabled?: boolean;
+  id?: string;
   ariaLabel?: string;
   /** Resolved numeric order from `effectiveDateOrder()` (web) or `localeDateOrder()` fallback. */
   dateOrder?: NumericDateOrder;
@@ -398,6 +400,7 @@ export function DateInputField({
         <input
           type="text"
           dir="ltr"
+          id={id}
           value={draft ?? formatOrderedIsoDay(value, order)}
           onChange={(e) => {
             const raw = e.target.value;
@@ -474,6 +477,7 @@ export function VaultExpiryDateField({
   day,
   locked = false,
   onDayChange,
+  label,
   locale = 'en',
   formatDate,
   weekStart,
@@ -483,6 +487,8 @@ export function VaultExpiryDateField({
   day: string | null;
   locked?: boolean;
   onDayChange: (day: string | null) => void;
+  /** Optional custom field label (e.g. "Expires or renews" for software licenses). */
+  label?: string;
   /** BCP-47 tag (web passes `intlLocale()`, extension passes its active i18n language). */
   locale?: string;
   formatDate?: (day: string) => string;
@@ -497,15 +503,11 @@ export function VaultExpiryDateField({
   const today = toLocalIso(new Date());
   const status = day ? vaultExpiryStatus(day, today) : null;
 
-  const formatDayLabel = (iso: string) => {
-    if (formatDate) return formatDate(iso);
-    // date-ok: leaf component shared with the browser extension, which cannot import intlFormat.ts
-    return new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(dayAtNoon(iso));
-  };
+  const fieldLabel = label ?? t('vaultItem.fieldExpires');
 
   return (
     <div>
-      <FieldLabel icon={<Calendar />}>{t('vaultItem.fieldExpires')}</FieldLabel>
+      <FieldLabel icon={<Calendar />}>{fieldLabel}</FieldLabel>
       <div className="flex items-center gap-1.5">
         <Button
           ref={triggerRef}
@@ -517,7 +519,7 @@ export function VaultExpiryDateField({
           className={`flex-1 justify-start ${triggerClassName}`.trim()}
         >
           <span className={day ? 'text-pn' : 'text-pn-muted'}>
-            {day ? formatDayLabel(day) : t('vaultItem.expiryOptional')}
+            {day ? formatDayLabel(day, locale, formatDate) : t('vaultItem.expiryOptional')}
           </span>
         </Button>
         {day && !locked && (
@@ -536,7 +538,7 @@ export function VaultExpiryDateField({
         open={open && !locked}
         anchorRef={triggerRef}
         onClose={() => setOpen(false)}
-        label={t('vaultItem.fieldExpires')}
+        label={fieldLabel}
         day={day}
         onPick={(nextDay) => {
           onDayChange(nextDay);

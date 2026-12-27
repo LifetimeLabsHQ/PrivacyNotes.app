@@ -84,7 +84,10 @@ export function feedIdOf(id: string): string | null {
   return end > ITEM_PREFIX.length ? id.slice(ITEM_PREFIX.length, end) : null;
 }
 
-// ── Pause / active toggle ──────────────────────────────────────
+/** The publisher's name stays in the download cache so a reset follows refreshes. */
+export function customFeedName(styles: ItemStyles | undefined, feedId: string): string | undefined {
+  return styles?.[feedLookKey(feedId)]?.name?.v?.trim() || undefined;
+}
 
 const FEED_PAUSED = '1';
 

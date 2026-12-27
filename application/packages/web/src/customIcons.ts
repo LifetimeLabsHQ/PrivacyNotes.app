@@ -88,11 +88,7 @@ export function mergeCustomIcons(local: CustomIcons, remote: CustomIcons, now = 
 }
 
 export const customIconsEqual = registerMapsEqual;
-
-/** A fresh custom icon id: twelve lower-case letters and digits. */
-export function newCustomIconId(): string {
-  return newRegisterId();
-}
+export const newCustomIconId = newRegisterId;
 
 export interface LiveCustomIcon {
   id: string;
@@ -136,12 +132,7 @@ export function saveCustomIcon(icons: CustomIcons, id: string, dataUrl: string):
   return { ...icons, [id]: { v: dataUrl, at: stampAfter(prev?.at) } };
 }
 
-/** Delete a custom icon. The null tombstone syncs so other devices drop it too. */
-export function deleteCustomIcon(icons: CustomIcons, id: string): CustomIcons {
-  const prev = icons[id];
-  if (!prev || prev.v === null) return icons;
-  return { ...icons, [id]: { v: null, at: stampAfter(prev.at) } };
-}
+export { deleteRegister as deleteCustomIcon } from './registers';
 
 /** Look up the validated custom icon data URL for a theme id, or null if none. */
 export function themeIconDataUrl(icons: CustomIcons | undefined, themeId: string | null | undefined): string | null {

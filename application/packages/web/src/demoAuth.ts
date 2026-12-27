@@ -6,8 +6,10 @@ import {
   bytesToHex,
 } from '@notes/shared';
 import { clearLocalDatabase } from './notesRepo';
-import { clearLocalSettings, loadLocalSettings, saveLocalSettings } from './userSettings';
-import { DEMO_PHRASE, demoSessionIsFresh } from './demo';
+import { clearLocalSettings, loadLocalSettings } from './userSettings';
+import { settingsLocalKey } from './settingsLocalKey';
+import { saveSeedSettings } from './seeds/demoSetup';
+import { DEMO_PHRASE, demoSessionIsFresh, markDemoSessionReady } from './demo';
 import { demoShowcaseDashboard, writeDashboardSetting } from './dashboard/dashboardLayout';
 import {
   DEMO_WATER_COUNTER_ID,
@@ -21,32 +23,22 @@ import type { AuthState } from './auth';
 // StrictMode runs the auth effect twice in dev: the second pass seeded while
 // the first pass's clear of a fresh session still ran, and the clear wiped
 // its writes. Both passes share one clear and seed.
-let preparing: Promise<boolean> | null = null;
-function prepareDemoData(pubkey: string): Promise<boolean> {
+let preparing: Promise<void> | null = null;
+function prepareDemoData(pubkey: string): Promise<void> {
   return (preparing ??= (async () => {
-    const fresh = demoSessionIsFresh();
-    if (fresh) {
-      await clearLocalDatabase();
-      clearLocalSettings();
-    }
-    await seedOnboardingNotes(pubkey); // idempotent
-    return fresh;
+    if (!demoSessionIsFresh()) return;
+    await clearLocalDatabase();
+    clearLocalSettings();
+    if (localStorage.getItem(settingsLocalKey()) !== null) throw new Error('Demo settings were not cleared');
+    await seedOnboardingNotes(pubkey);
+    seedDemoSettings();
+    markDemoSessionReady();
   })().finally(() => {
     preparing = null;
   }));
 }
 
-export async function buildDemoAuthState(): Promise<AuthState> {
-  const seed = phraseToSeed(DEMO_PHRASE);
-  const { privateKey, publicKey } = await deriveSigningKey(seed);
-  const encryptionKey = deriveEncryptionKey(seed);
-  const fpPepper = deriveFpPepper(seed);
-  const pubkey = bytesToHex(publicKey);
-  // Fresh tab session → clean slate; an in-tab refresh keeps edits.
-  // Settings live in a demo-only localStorage bucket (see
-  // userSettings.ts localKey) and reset alongside the notes so
-  // every fresh session starts from defaults.
-  const fresh = await prepareDemoData(pubkey);
+function seedDemoSettings(): void {
   // Seed the demo medications, Water counter, factors, and showcase Home
   // dashboard so every new widget opens with live interactive data.
   const s = loadLocalSettings();
@@ -56,19 +48,22 @@ export async function buildDemoAuthState(): Promise<AuthState> {
   const existingCustom = s.trackerSettings?.customTrackers ?? [];
   const hasWater = existingCustom.some((c) => c.id === DEMO_WATER_COUNTER_ID);
   const nextCustomTrackers = hasWater ? existingCustom : [...existingCustom, demoWaterCounter()];
-  const needsDashboard = fresh || !s.dashboard?.layout;
-  const nextDashboard = needsDashboard
-    ? writeDashboardSetting(s.dashboard ?? {}, demoShowcaseDashboard(DEMO_WATER_COUNTER_ID))
-    : s.dashboard;
-  if (nextMeds.length !== (s.medications ?? []).length || (s.factors ?? []).length === 0 || !hasWater || needsDashboard) {
-    saveLocalSettings({
-      ...s,
-      medications: nextMeds,
-      factors: withSeedFactors(s.factors),
-      ...(s.trackerSettings ? { trackerSettings: { ...s.trackerSettings, customTrackers: nextCustomTrackers } } : {}),
-      dashboard: nextDashboard,
-    });
-  }
+  saveSeedSettings({
+    ...s,
+    medications: nextMeds,
+    factors: withSeedFactors(s.factors),
+    ...(s.trackerSettings ? { trackerSettings: { ...s.trackerSettings, customTrackers: nextCustomTrackers } } : {}),
+    dashboard: writeDashboardSetting(s.dashboard ?? {}, demoShowcaseDashboard(DEMO_WATER_COUNTER_ID)),
+  });
+}
+
+export async function buildDemoAuthState(): Promise<AuthState> {
+  const seed = phraseToSeed(DEMO_PHRASE);
+  const { privateKey, publicKey } = await deriveSigningKey(seed);
+  const encryptionKey = deriveEncryptionKey(seed);
+  const fpPepper = deriveFpPepper(seed);
+  const pubkey = bytesToHex(publicKey);
+  await prepareDemoData(pubkey);
   return {
     status: 'authenticated',
     method: 'phrase',

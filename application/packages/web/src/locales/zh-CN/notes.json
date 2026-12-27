@@ -42,6 +42,7 @@
   "vaultNew": {
     "ariaLabel": "新建保险库项目",
     "sshKey": "SSH 密钥",
+    "custom": "自定义",
     "generator": "生成器"
   },
   "totpAttach": {
@@ -86,18 +87,31 @@
     "bookmark": "书签",
     "clipPage": "剪藏网页",
     "contact": "联系人",
-    "event": "日程"
+    "event": "日程",
+    "moreVaultItems": "更多保险库项目",
+    "moreCanvases": "更多画布",
+    "vaultItemsTitle": "保险库项目",
+    "canvasesTitle": "画布"
   },
   "vaultFilter": {
+    "ratingFailed": "部分密码无法检查。",
+    "ratingPending": "正在检查密码强度",
+    "expiring": "即将到期",
+    "http": "HTTP 网站",
+    "noCode": "此处未保存验证码或通行密钥",
     "label": "按类型筛选保险库项目",
     "all": "全部",
     "logins": "登录信息",
     "passkeys": "通行密钥",
+    "totp": "2FA 验证码",
     "cards": "卡片",
     "personas": "虚拟身份",
     "identities": "身份信息",
     "keys": "密钥",
     "wifi": "Wi-Fi 网络",
+    "custom": "自定义项目",
+    "softwareLicenses": "软件许可证",
+    "healthChecks": "安全检查",
     "weak": "弱密码",
     "leaked": "已泄露的密码",
     "reused": "重复使用的密码"
@@ -114,6 +128,9 @@
     "autoDelete": "30 天后自动删除",
     "replacedTitle": "已删除笔记的副本"
   },
+  "smartViews": {
+    "title": "智能视图"
+  },
   "search": {
     "sortOptions": "排序和视图选项",
     "placeholderAll": "搜索全部…",
@@ -125,7 +142,30 @@
     "placeholderNotes": "搜索笔记…",
     "placeholderEvents": "搜索日程…",
     "placeholderDrawings": "搜索画布…",
-    "resultCount_other": "{{formatted}} 个结果"
+    "resultCount_other": "{{formatted}} 个结果",
+    "clearFilter": "清除“{{filter}}”筛选条件",
+    "closeMatches": "正在显示“{{words}}”的相近匹配结果",
+    "modeLabel": "搜索模式",
+    "modeSmart": "智能",
+    "modeExact": "精确",
+    "matchedByMeaning": "按意思匹配",
+    "filters": "筛选条件",
+    "saveView": "保存视图",
+    "editView": "编辑视图",
+    "replaceAcross": "跨笔记替换",
+    "files": {
+      "title": "搜索文件内容",
+      "saveFailed": "无法保存你的文件搜索偏好设置。再试一次。",
+      "clearFailed": "无法删除文件索引。先开启再关闭文件搜索以重试。",
+      "desc": "开启后，可搜索存储在此设备上的 PDF，以及从图片和录音中提取的文字。搜索索引在此设备上加密保存。保险库项目、受 PIN 码保护的笔记和受保护分区会被跳过。关闭后会删除该索引。",
+      "reading": "正在读取第 {{current}} 个 PDF，共 {{total}} 个",
+      "searchable_other": "{{count}} 个文件可搜索",
+      "none": "此设备上还没有可搜索的文件",
+      "pdfPage": "PDF · 第 {{page}} 页",
+      "ocr": "OCR · {{name}}",
+      "ocrPicture": "OCR · 图片",
+      "transcript": "转录文本 · {{name}}"
+    }
   },
   "selection": {
     "countOf": "已选择 {{selected}}/{{total}} 项",
@@ -170,6 +210,7 @@
     "files_other": "个文件",
     "lists_other": "个列表",
     "tasks_other": "项任务",
+    "openTotal": "项未完成（总计）",
     "today": "项今日安排"
   },
   "toast": {
@@ -177,7 +218,7 @@
     "imageError": "图片错误：{{error}}",
     "uploadFailedFor": "“{{filename}}”上传失败：{{error}}",
     "uploadsHeld": "你已达到今天的上传上限。你的图片和文件安全保存在此设备上，将在 {{time}} 之后上传。",
-    "importedSyncing_other": "已导入 {{count}} 条笔记。正在同步…",
+    "importedSyncing_other": "已导入 {{count}} 个项目。",
     "addedTag_other": "已为 {{count}} 个项目添加 #{{tag}}",
     "restoreSummary": "已恢复。添加 {{added}} 项，更新 {{updated}} 项，{{unchanged}} 项已是最新。"
   },
@@ -198,12 +239,14 @@
       "partial": "你的加密货币付款已到账一部分。请在链接过期前在付款页面支付剩余金额。",
       "ended": "你的加密货币付款链接在全额付款到账前已过期。",
       "paid": "你的加密货币付款已确认。Pro 已开启。",
+      "seatWaiting": "正在等待你的加密货币席位付款。确认后，你的席位会自动激活。",
+      "seatSeen": "已检测到加密货币席位付款。网络确认后将激活你的席位，比特币通常在一小时内完成。",
+      "seatPaid": "你的加密货币席位付款已确认。你的新席位已在“设置 > 账户与同步”中就绪。",
       "openPayment": "付款页面"
     },
     "snapshotPaused": "笔记历史已暂停。你的 Pro 方案似乎未激活。在恢复 Pro 之前，新的编辑不会保存快照。",
     "restorePro": "恢复 Pro",
-    "storagePastDue": "你的存储空间订阅付款失败。在 Paddle 中更新你的付款方式，以免失去额外容量。",
-    "updateCard": "更新付款方式"
+    "storagePastDue": "你的存储空间付款已逾期。更新你的付款方式以保留额外空间。"
   },
   "sidebar": {
     "collapse": "收起侧边栏"
@@ -228,6 +271,7 @@
     "selectFile": "选择一个文件进行预览",
     "uploadFiles": "或将新文件上传到你的加密保险库。",
     "selectNote": "选择一条笔记或新建一条。",
+    "selectVaultItem": "选择一个项目，或选择“{{action}}”添加登录信息、卡片或密钥。",
     "selectMarkdown": "打开一个 Markdown 文件，在这里阅读。"
   },
   "zen": {
@@ -246,15 +290,18 @@
   },
   "editor": {
     "backToList": "返回笔记列表",
+    "navigationHistory": "导航历史",
+    "removeVisit": "移除此条访问记录",
     "pageNumber": "第 {{value}} 页",
     "backToGrid": "返回网格",
     "closeSide": "关闭此侧",
     "titlePlaceholder": "无标题（点击编辑，或让它自动生成）",
     "titlePlaceholderLogin": "例如 GitHub",
     "titlePlaceholderCard": "例如尾号 4242 的 Visa 卡",
-    "titlePlaceholderIdentity": "例如 个人",
-    "titlePlaceholderWifi": "例如 家里的 Wi-Fi",
-    "titlePlaceholderPersona": "例如 购物",
+    "titlePlaceholderIdentity": "例如：个人",
+    "titlePlaceholderWifi": "例如：家里的 Wi-Fi",
+    "titlePlaceholderPersona": "例如：购物",
+    "titlePlaceholderLicense": "App 或软件名称",
     "unlocked": "已解锁",
     "lock": "锁定",
     "lockNow": "立即锁定",
@@ -276,7 +323,9 @@
     "footerMore": "视图选项",
     "footerDivider": "分隔线",
     "footerAlwaysShow": "始终显示",
+    "listTotals": "列表统计",
     "charCount": "字符数",
+    "taskProgress": "任务进度",
     "undo": "撤销",
     "redo": "重做",
     "hide": "隐藏",
@@ -307,6 +356,7 @@
     "printTitle": "打印 / 存储为 PDF",
     "burnTitle": "分享并设为 Burn After Reading",
     "burnDesc": "会自毁的一次性链接。",
+    "drawingPngLimit": "PNG 每边最多支持 {{size}} px。选择 SVG 可导出完整尺寸。",
     "drawingExportBackground": "包含背景",
     "drawingExportDarkMode": "深色配色",
     "formatJson": "JSON"
@@ -383,6 +433,8 @@
   "personaTrash_other": "{{name}} 被 {{count}} 条登录信息使用：{{logins}}。它们会保留所有详细信息，只移除关联。从回收站恢复 {{name}}，关联就会回来。",
   "personaTrashMore": "另外 {{count}} 条",
   "bulkTrash": {
+    "checked_other": "删除 <highlight>{{count}} 个已勾选项目</highlight>？移到回收站以便以后恢复，或永久删除。",
+    "hidden_other": "有 {{count}} 个已勾选项目不在当前筛选条件内。",
     "body_other": "删除 <highlight>{{count}} 个项目</highlight>？移到回收站以便以后恢复，或永久删除。",
     "confirm": "移到回收站",
     "keys": "在此窗口之外，<kbd>{{trash}}</kbd> 会直接将项目移到回收站，<kbd>{{ask}}</kbd> 即使在选择“不再询问”后也会打开此窗口。",
@@ -397,6 +449,7 @@
   },
   "tagConfirm": {
     "mergeTitle": "合并标签",
+    "exactSpelling": "有多个标签匹配。按侧边栏中的原样完整输入标签。",
     "mergeConfirm": "合并",
     "mergeBody_other": "标签<highlight>“{{targetTag}}”</highlight>已存在。要将当前带有“{{tag}}”标签的 <highlight>{{count}} 条笔记</highlight>合并到其中吗？",
     "deleteBody_other": "从 <highlight>{{count}} 条笔记</highlight>中移除标签<highlight>“{{tag}}”</highlight>？笔记本身不会被删除。",
@@ -433,7 +486,7 @@
     "relatedMention": "提到 {{name}}",
     "meaningDoor": "智能关联：使用离线 AI 查找意思相同的笔记",
     "meaningDoorNo": "不再显示",
-    "meaningDoorHidden": "已在所有笔记中隐藏。智能关联仍在“设置 > 下载 > 插件”中。",
+    "meaningDoorHidden": "已在所有笔记中隐藏。智能关联仍在“设置 > App 与插件 > 管理插件”中。",
     "hideSuggestions": "隐藏建议的关联",
     "notRelated": "不相关",
     "notRelatedDone": "不再建议",
@@ -516,7 +569,7 @@
     "pickTrackFormats": ".gpx、.kml、.kmz 或 .geojson",
     "pickTrackHint": "提示：你也可以把任何路线文件直接拖进笔记。",
     "trackError": "无法从该文件读取路线或地点。",
-    "alsoSetNotePlace": "同时设为这条笔记的地点",
+    "alsoSetNotePlace": "同时设为笔记地点",
     "elevationProfile": "海拔剖面图",
     "trackStats": "轨迹统计与图表",
     "statMovingTime": "移动时间",
@@ -563,7 +616,7 @@
     "to": "到",
     "saveAsNote": "存为新笔记",
     "needPair": "下载{{language}} · {{size}}",
-    "noModel": "暂时无法翻译这种语言。",
+    "noModel": "不支持翻译这种语言。",
     "nothing": "这条笔记没有可翻译的文字。",
     "turnOn": "开启{{language}}",
     "failed": "无法翻译这条笔记。再试一次。",
@@ -662,6 +715,7 @@
     "dismissedToast": "已隐藏“{{source}}”和“{{target}}”之间的建议",
     "showMoreRows": "再显示 {{count}} 项",
     "townsLoadFailed": "无法加载离线城镇列表。",
+    "placesMapFailed": "无法加载地图。检查你的网络连接后再试。",
     "lockLayout": "锁定布局",
     "unlockLayout": "解锁布局",
     "layoutLocked": "已锁定",
@@ -708,7 +762,7 @@
     "setAsDefault": "设为 {{type}} 的默认模板",
     "removeDefault": "取消默认",
     "defaultTitleLabel": "新项目标题",
-    "defaultTitlePlaceholder": "可选的标题格式，例如 会议 - {{date}}",
+    "defaultTitlePlaceholder": "可选的标题格式，例如：会议 - {{date}}",
     "chooseIcon": "选择模板图标",
     "editTemplate": "编辑模板",
     "duplicateTemplate": "创建模板副本",

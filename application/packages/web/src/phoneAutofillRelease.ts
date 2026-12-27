@@ -6,11 +6,6 @@
 
 const PHONE_AUTOFILL_RELEASED = true;
 
-function phoneAutofillReleased(): boolean {
-  const buildFlag = typeof __PN_ENABLE_PHONE_AUTOFILL__ !== 'undefined' && __PN_ENABLE_PHONE_AUTOFILL__;
-  return PHONE_AUTOFILL_RELEASED || buildFlag || import.meta.env.DEV;
-}
-
 /** True when built for iOS or Android native shell. */
 export function isPhoneAutofillPlatform(): boolean {
   const platform = typeof __PN_BUILD_PLATFORM__ === 'string' ? __PN_BUILD_PLATFORM__ : '';
@@ -19,5 +14,5 @@ export function isPhoneAutofillPlatform(): boolean {
 
 /** True when Phone autofill UI may be shown (including the Demo info callout). */
 export function isPhoneAutofillShown(): boolean {
-  return isPhoneAutofillPlatform() && phoneAutofillReleased();
+  return isPhoneAutofillPlatform() && PHONE_AUTOFILL_RELEASED;
 }

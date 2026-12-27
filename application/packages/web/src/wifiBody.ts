@@ -90,11 +90,12 @@ export function escapeWifiQrValue(value: string): string {
 /**
  * Standard Android/iOS camera Wi-Fi QR payload:
  * `WIFI:T:<WPA|WEP|nopass>;S:<ssid>;P:<password>;H:true;;`
- * Returns `''` when SSID is empty.
+ * Returns `''` when the SSID is empty or the escaped payload exceeds QR version 40-M.
  */
 export function buildWifiQrPayload(data: Pick<WifiData, 'ssid' | 'password' | 'security' | 'hidden'>): string {
   const ssid = data.ssid;
-  if (!ssid.trim()) return '';
+  const maxBytes = 2331;
+  if (ssid.length > maxBytes || (data.security !== 'none' && data.password.length > maxBytes) || !ssid.trim()) return '';
   const type = data.security === 'none' ? 'nopass' : data.security === 'WEP' ? 'WEP' : 'WPA';
   const parts = [`T:${type}`, `S:${escapeWifiQrValue(ssid)}`];
   if (type !== 'nopass') {
@@ -103,5 +104,6 @@ export function buildWifiQrPayload(data: Pick<WifiData, 'ssid' | 'password' | 's
   if (data.hidden) {
     parts.push('H:true');
   }
-  return `WIFI:${parts.join(';')};;`;
+  const payload = `WIFI:${parts.join(';')};;`;
+  return new TextEncoder().encode(payload).length <= maxBytes ? payload : '';
 }

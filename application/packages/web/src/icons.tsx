@@ -73,7 +73,6 @@ import {
   Shield,
   Tag,
   Sidebar,
-  SignOut,
   Trash,
   Upload,
   Vault,
@@ -107,9 +106,9 @@ export * from '@phosphor-icons/react';
 // Spatial-navigation icons mirror under RTL: their meaning flips with reading
 // direction. Named exports below shadow the star re-export above, so every call
 // site gets the mirror. ArrowUUpLeft/ArrowUUpRight (undo/redo) are NOT wrapped:
-// they follow the time metaphor. Every "add" affordance renders PlusSquare
-// through the same shadowing.
-export { PlusSquare as Plus } from '@phosphor-icons/react';
+// they follow the time metaphor. New and New tab have their own button
+// shape, so they use the unframed plus.
+export { PlusSquare as Plus, Plus as BarePlus } from '@phosphor-icons/react';
 
 function mirrorClassName(className?: string) {
   return className ? `rtl:-scale-x-100 ${className}` : 'rtl:-scale-x-100';
@@ -221,24 +220,6 @@ export const EXPORT_GLYPHS = {
   noteJpg: FileJpg,
 } as const;
 
-export function iconNote() {
-  return <NEW_GLYPHS.note />;
-}
-export function iconBookmark() {
-  return <NEW_GLYPHS.bookmark />;
-}
-export function iconFile() {
-  return <NEW_GLYPHS.file />;
-}
-export function iconNewTask() {
-  return <NEW_GLYPHS.task />;
-}
-export function iconNewLogin() {
-  return <NEW_GLYPHS.login />;
-}
-export function iconNewJournal() {
-  return <NEW_GLYPHS.journal />;
-}
 export function iconExternal() {
   return <ArrowSquareOut size={14} />;
 }
@@ -273,9 +254,6 @@ export function iconUpload() {
 }
 export function iconTrash() {
   return <Trash size={14} />;
-}
-export function iconSignOut() {
-  return <SignOut />;
 }
 export function iconCheckbox() {
   return <CheckSquare size={14} />;

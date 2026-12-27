@@ -179,7 +179,9 @@ object PasskeyAuthenticator {
             }
             else -> return null
         }
-        return if (isScalarInRange(scalar)) scalar else null
+        if (isScalarInRange(scalar)) return scalar
+        FillCrypto.zeroize(scalar)
+        return null
     }
 
     fun p256PublicKeyFromPkcs8Long(der: ByteArray): ByteArray? {
@@ -334,6 +336,16 @@ object PasskeyAuthenticator {
 
     private fun clipName(s: String): String = clipUtf16(s, 256)
 
+    private fun validateClientData(rpId: String, hash: ByteArray?, origin: String?, challenge: ByteArray?) {
+        require(isValidRpId(rpId)) { "invalid rpId" }
+        if (hash != null) {
+            require(hash.size == 32) { "clientDataHash must be 32 bytes" }
+        } else {
+            require(challenge != null && challenge.isNotEmpty()) { "missing challenge" }
+            require(origin != null && CredManVerifier.matchesOrigin(origin, rpId)) { "invalid origin" }
+        }
+    }
+
     fun createPasskey(
         rpId: String,
         userHandle: ByteArray,
@@ -346,7 +358,7 @@ object PasskeyAuthenticator {
         prfEval: PasskeyPrfValues? = null,
     ): PasskeyRegistrationResult {
         val normalizedRpId = rpId.lowercase(Locale.US)
-        require(isValidRpId(normalizedRpId)) { "invalid rpId" }
+        validateClientData(normalizedRpId, clientDataHash, origin, challenge)
         require(userHandle.isNotEmpty() && userHandle.size <= 64) { "invalid userHandle" }
 
         val kpg = KeyPairGenerator.getInstance("EC")
@@ -412,10 +424,11 @@ object PasskeyAuthenticator {
         challenge: ByteArray? = null,
         prfEval: PasskeyPrfValues? = null,
     ): PasskeyAssertionResult {
+        val rpId = passkey.rpId.lowercase(Locale.US)
+        validateClientData(rpId, clientDataHash, origin, challenge)
         val cdj: ByteArray?
         val effectiveHash: ByteArray
         if (clientDataHash != null) {
-            require(clientDataHash.size == 32) { "clientDataHash must be 32 bytes" }
             cdj = null
             effectiveHash = clientDataHash
         } else {
@@ -427,14 +440,17 @@ object PasskeyAuthenticator {
         val credId = PnBase64.decodeUrl(passkey.credentialId)
         val userHandle = PnBase64.decodeUrl(passkey.userHandle)
         val keyDer = PnBase64.decodeUrl(passkey.key)
-        val prfSecret = if (prfEval != null) PnBase64.decodeUrl(passkey.prfSecret) else null
+        var scalar: ByteArray? = null
+        var prfSecret: ByteArray? = null
         try {
+            if (prfEval != null) prfSecret = PnBase64.decodeUrl(passkey.prfSecret)
             require(credId.isNotEmpty() && userHandle.isNotEmpty()) { "invalid passkey ids" }
-            require(p256Pkcs8Scalar(keyDer) != null) { "invalid P-256 PKCS8 key" }
+            scalar = p256Pkcs8Scalar(keyDer)
+            require(scalar != null) { "invalid P-256 PKCS8 key" }
 
             val privKey = KeyFactory.getInstance("EC").generatePrivate(PKCS8EncodedKeySpec(keyDer))
             val flags = FLAG_UP or FLAG_UV or FLAG_BE or FLAG_BS
-            val authData = authenticatorData(passkey.rpId, flags)
+            val authData = authenticatorData(rpId, flags)
             val signedBytes = authData + effectiveHash
 
             val sig = Signature.getInstance("SHA256withECDSA")
@@ -456,6 +472,7 @@ object PasskeyAuthenticator {
                 prfResults = prfOut,
             )
         } finally {
+            FillCrypto.zeroize(scalar)
             FillCrypto.zeroize(keyDer)
             FillCrypto.zeroize(prfSecret)
         }

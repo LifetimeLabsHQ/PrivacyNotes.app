@@ -1,27 +1,6 @@
 /**
- * The one note a real account starts with (GitHub #661, #708).
- *
- * A real account used to get the whole demo: about ten notes, a folder tree,
- * Vault items, bookmarks, contacts, a medication and factors. Now it gets a
- * single note, and the demo keeps the rest. That note is not a file of its
- * own: it is the welcome seed followed by the moving-in and security seeds,
- * joined at seed time. Every locale already translates those three files, so
- * the joined note needs no translation of its own. The markdown seed is not
- * joined: the welcome seed shows every block itself, and a second copy of
- * Tables, Code and Callouts made one note say everything twice.
- *
- * Joining takes five mechanical steps, all outside code:
- *   - each joined seed becomes a section under its own title (an `##`
- *     heading), and its own headings step down one level;
- *   - a note-link to a joined seed becomes a link to that section in this
- *     note (`[[#Title]]`, or `[[#Heading]]` for a heading link), keeping its
- *     words on the page;
- *   - a paragraph that links to a note the account does not get (a demo-only
- *     seed or a demo item) is dropped, so no link in the note goes nowhere;
- *   - a paragraph that holds an attached file is dropped: the demo seeds that
- *     file, a real account has none;
- *   - a task loses its reminder, so a sample task never notifies a real person.
- *
+ * Joining translated seeds gives a real account one welcome note without extra translations.
+ * Demo-only links, files and reminders would leave broken references or send sample alerts.
  * A test runs this over every locale and checks that
  * each link lands on a heading the note holds.
  */

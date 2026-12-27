@@ -10,7 +10,7 @@ import {
 } from './icons';
 import { type Editor as TipTapEditor } from '@tiptap/react';
 import { HoverLabel } from './HoverLabel';
-import { clearTableWidths, tableWidths } from './tableColumnResize';
+import { clearTableWidths, clipToAncestors, tableWidths } from './tableColumnResize';
 import { ProGlyph, useProGate } from './ui';
 import { caretCell } from './tableFormulaInsert';
 import { caretCellFill } from './editorTables';
@@ -127,35 +127,12 @@ export function editorViewportInfo(
   targetRect: { left: number; right: number },
 ): { box: RectBox; scrollEl: HTMLElement | null } {
   const vv = window.visualViewport;
-  let left = vv ? vv.offsetLeft : 0;
-  let top = vv ? vv.offsetTop : 0;
-  let right = Math.min(window.innerWidth, vv ? vv.offsetLeft + vv.width : window.innerWidth);
-  let bottom = visibleBottom();
-  let scrollEl: HTMLElement | null = null;
-
-  for (let a = wrapper.parentElement; a && a !== document.documentElement; a = a.parentElement) {
-    const cs = getComputedStyle(a);
-    const clipX = cs.overflowX !== 'visible';
-    const clipY = cs.overflowY !== 'visible';
-    if (clipX || clipY) {
-      const r = a.getBoundingClientRect();
-      const l = r.left + a.clientLeft;
-      const t = r.top + a.clientTop;
-      if (clipX) {
-        left = Math.max(left, l);
-        right = Math.min(right, l + a.clientWidth);
-      }
-      if (clipY) {
-        top = Math.max(top, t);
-        bottom = Math.min(bottom, t + a.clientHeight);
-      }
-    }
-    if (!scrollEl && (cs.overflowY === 'auto' || cs.overflowY === 'scroll' || cs.overflowY === 'overlay')) {
-      scrollEl = a;
-    }
-    if (cs.position === 'fixed') break;
-  }
-
+  let { left, top, right, bottom, scrollEl } = clipToAncestors(wrapper, {
+    left: vv ? vv.offsetLeft : 0,
+    top: vv ? vv.offsetTop : 0,
+    right: Math.min(window.innerWidth, vv ? vv.offsetLeft + vv.width : window.innerWidth),
+    bottom: visibleBottom(),
+  });
   const stickyScope = scrollEl ?? document.documentElement;
 
   // Sticky top bars inside Editor itself (format bar, find/replace, notice row).
@@ -244,7 +221,7 @@ export function TableControls({ editor, isPro, formulasUnlocked, onUpgrade }: { 
 
     const place = (nudgeActiveCell = false) => {
       frame = 0;
-      if (editor.isDestroyed || !(editor.view as any).docView) return hide();
+      if (editor.isDestroyed || !(editor.view as { docView?: unknown }).docView) return hide();
 
       const tablePos = activeTablePos(editor);
       if (tablePos < 0) return hide();
@@ -357,7 +334,7 @@ export function TableControls({ editor, isPro, formulasUnlocked, onUpgrade }: { 
     // TipTap's `view` then throws on `dom`, so watch it once it mounts.
     const observer = new ResizeObserver(schedule);
     const observe = () => {
-      if (editor.isDestroyed || !(editor.view as any).docView) return;
+      if (editor.isDestroyed || !(editor.view as { docView?: unknown }).docView) return;
       observer.observe(editor.view.dom);
       if (toolbar.parentElement) observer.observe(toolbar.parentElement);
       schedule();

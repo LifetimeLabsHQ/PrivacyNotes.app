@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState, type ButtonHTMLAttributes, type MouseEvent } from 'react';
+import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ClipboardEvent, type CSSProperties, type MouseEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ContextMenu, useContextMenu } from './ContextMenu';
-import { FIELD_BUTTON, FIELD_CLASS, NO_TEXT_ASSIST } from './formFields';
+import { FIELD_BUTTON, FIELD_CLASS, FieldLabel, NO_TEXT_ASSIST } from './formFields';
 import { HoverLabel } from './HoverLabel';
-import { ArrowDown, ArrowUp, Question, Trash, X } from './icons';
+import { ArrowDown, ArrowUp, Calendar, Check, Lock, PencilSimple, Question, TextAa, Trash, X } from './icons';
 import { isPublicField, moveField, reorderField, type LoginField } from './loginExtras';
 import { MASKED_SECRET, PasswordField } from './PasswordText';
 import { IconButton } from './ui/Button';
@@ -13,6 +13,12 @@ import { DRAG_SOURCE, DragGrip, DragPreview, DropLine, halfOf, nearestRow, usePo
 import { VaultFieldAction } from './ui/VaultFieldAction';
 import { DateInputField } from './VaultExpiryDateField';
 import type { NumericDateOrder } from './localDate';
+
+/** Whether this browser masks textareas via `-webkit-text-security` (Chromium/WebKit, not Firefox). */
+const SUPPORTS_TEXT_SECURITY =
+  typeof CSS !== 'undefined' && typeof CSS.supports === 'function' && CSS.supports('-webkit-text-security', 'disc');
+
+const MASKED_TEXTAREA_STYLE = { WebkitTextSecurity: 'disc' } as CSSProperties;
 
 /** The type picker's text for each type a form offers. */
 const TYPE_LABEL: Record<string, string> = {
@@ -30,7 +36,8 @@ const TYPE_LABEL: Record<string, string> = {
  * CustomFields.tsx so the browser extension popup can reuse this editor
  * without pulling detailPane.tsx or the full UI barrel.
  */
-function CustomFieldEditor({
+export function CustomFieldEditor({
+  fixedIcon,
   field,
   types,
   locked,
@@ -46,6 +53,8 @@ function CustomFieldEditor({
   copied,
   nameMax,
   valueMax,
+  multiline = false,
+  compact = false,
   plain = false,
   noTextAssist = false,
   canReorder = false,
@@ -59,15 +68,17 @@ function CustomFieldEditor({
   popoverClassName,
 }: {
   field: LoginField;
+  fixedIcon?: React.ReactNode;
   /** No box of its own and an X to remove it: the field sits in a card that
    *  already frames it (a contact section), whose own remove is the trash. */
   plain?: boolean;
+  compact?: boolean;
   /** Disable OS autocorrect, auto-capitalization, and spellcheck on values. */
   noTextAssist?: boolean;
   types: readonly string[];
   locked: boolean;
   onChange: (patch: Partial<LoginField>) => void;
-  onRemove: () => void;
+  onRemove?: () => void;
   /** Opens the password/passphrase generator for a hidden or security-question field. */
   onGenerate?: () => void;
   generateLabel?: string;
@@ -80,6 +91,8 @@ function CustomFieldEditor({
   copied?: string | null;
   nameMax?: number;
   valueMax?: number;
+  /** Prefer a multiline control for long/multiline keys and secrets. */
+  multiline?: boolean;
   /** Show DragGrip (click/Enter opens Move up/down) when 2+ editable fields exist. */
   canReorder?: boolean;
   dragging?: boolean;
@@ -92,10 +105,20 @@ function CustomFieldEditor({
   popoverClassName?: string;
 }) {
   const { t } = useTranslation(['auth', 'editor', 'settings']);
+  const valueId = useId();
+  const [editingName, setEditingName] = useState(!field.label.trim());
+  const fixed = Boolean(fixedIcon);
+  const labeled = fixed || (compact && !editingName);
   const [revealed, setRevealed] = useState(false);
   useEffect(() => {
     if (revealSignal && revealSignal > 0) setRevealed(true);
   }, [revealSignal]);
+  useEffect(() => {
+    if (!revealed || (!fixed && !compact)) return;
+    const hide = () => { if (document.hidden) setRevealed(false); };
+    document.addEventListener('visibilitychange', hide);
+    return () => document.removeEventListener('visibilitychange', hide);
+  }, [revealed, fixed, compact]);
   const hidden = !isPublicField(field);
   const isQuestion = field.type === 'question';
   const type = types.includes(field.type) ? field.type : 'hidden';
@@ -108,7 +131,26 @@ function CustomFieldEditor({
   };
   const valuePlaceholder = isQuestion
     ? t('loginForm.securityAnswerPlaceholder')
-    : t('loginForm.fieldValuePlaceholder');
+    : labeled ? '' : t('loginForm.fieldValuePlaceholder');
+  // Preserve already-stored longer imported values on unrelated edits instead of clipping them.
+  const effectiveValueMax = valueMax !== undefined ? Math.max(valueMax, field.value.length) : undefined;
+  const isMultilineSecret = hidden && (multiline || field.value.includes('\n'));
+  const handleSecretPaste = (e: ClipboardEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+    if (locked) return;
+    const pasted = e.clipboardData?.getData('text/plain');
+    if (!pasted || !/[\r\n]/.test(pasted)) return;
+    e.preventDefault();
+    const normalized = pasted.replace(/\r\n?/g, '\n');
+    const el = e.currentTarget;
+    const start = el.selectionStart ?? field.value.length;
+    const end = el.selectionEnd ?? field.value.length;
+    const next = field.value.slice(0, start) + normalized + field.value.slice(end);
+    onChange({ value: effectiveValueMax !== undefined ? next.slice(0, effectiveValueMax) : next });
+  };
+  const valueLabel = labeled ? field.label : valuePlaceholder;
+  const textareaSize = labeled
+    ? `field-sizing-content max-h-48 resize-none${isMultilineSecret ? ' min-h-16' : ''}`
+    : isMultilineSecret && !revealed ? 'min-h-[4.25rem] resize-y' : 'min-h-[3.25rem] resize-y';
   let valueControl: React.ReactNode;
   if (field.type === 'yesno') {
     valueControl = (
@@ -121,21 +163,67 @@ function CustomFieldEditor({
       />
     );
   } else if (hidden && !revealed) {
-    valueControl = (
-      <PasswordField
-        value={field.value}
-        onChange={(e) => onChange({ value: e.target.value })}
-        revealed={false}
-        disabled={locked}
-        maxLength={valueMax}
-        placeholder={valuePlaceholder}
-        fieldClass={FIELD_CLASS}
-      />
-    );
+    if (isMultilineSecret && SUPPORTS_TEXT_SECURITY) {
+      valueControl = (
+        <textarea
+          id={valueId}
+          value={field.value}
+          onChange={(e) => onChange({ value: e.target.value })}
+          placeholder={valuePlaceholder}
+          aria-label={field.label || valuePlaceholder}
+          disabled={locked}
+          maxLength={effectiveValueMax}
+          rows={labeled ? 2 : 3}
+          {...NO_TEXT_ASSIST}
+          dir="ltr" /* rtl-ok: a secret is a code, never reordered */
+          style={MASKED_TEXTAREA_STYLE}
+          className={`${FIELD_CLASS} font-mono ${textareaSize}`}
+        />
+      );
+    } else if (isMultilineSecret) {
+      // Fallback for browsers without `-webkit-text-security` (e.g. Firefox): keep masked and accept multiline paste cleanly.
+      valueControl = (
+        <textarea
+          id={valueId}
+          readOnly
+          value={field.value ? MASKED_SECRET : ''}
+          placeholder={valuePlaceholder}
+          aria-label={field.label || valuePlaceholder}
+          disabled={locked}
+          onPaste={(e) => {
+            if (locked) return;
+            const pasted = e.clipboardData?.getData('text/plain');
+            if (!pasted) return;
+            e.preventDefault();
+            const normalized = pasted.replace(/\r\n?/g, '\n');
+            onChange({ value: effectiveValueMax !== undefined ? normalized.slice(0, effectiveValueMax) : normalized });
+          }}
+          onClick={() => { if (!locked) setRevealed(true); }}
+          rows={2}
+          dir="ltr"
+          className={`${FIELD_CLASS} min-h-[3.25rem] font-mono tracking-wider resize-none cursor-pointer`}
+        />
+      );
+    } else {
+      valueControl = (
+        <PasswordField
+          id={valueId}
+          value={field.value}
+          onChange={(e) => onChange({ value: e.target.value })}
+          onPaste={handleSecretPaste}
+          revealed={false}
+          disabled={locked}
+          maxLength={effectiveValueMax}
+          placeholder={valuePlaceholder}
+          fieldClass={FIELD_CLASS}
+        />
+      );
+    }
   } else if (field.type === 'date') {
     valueControl = (
       <div className="flex-1 min-w-0">
         <DateInputField
+          id={valueId}
           value={field.value}
           onChange={(value) => onChange({ value })}
           disabled={locked}
@@ -151,12 +239,13 @@ function CustomFieldEditor({
   } else if (field.type === 'number') {
     valueControl = (
       <TextField
+        id={valueId}
         value={field.value}
         onChange={(e) => onChange({ value: e.target.value })}
         placeholder={valuePlaceholder}
-        aria-label={valuePlaceholder}
+        aria-label={valueLabel}
         disabled={locked}
-        maxLength={valueMax}
+        maxLength={effectiveValueMax}
         inputMode="decimal"
         autoComplete="off"
         {...NO_TEXT_ASSIST}
@@ -167,20 +256,69 @@ function CustomFieldEditor({
   } else {
     valueControl = (
       <textarea
+        id={valueId}
         value={field.value}
         onChange={(e) => onChange({ value: e.target.value })}
         placeholder={valuePlaceholder}
-        aria-label={valuePlaceholder}
+        aria-label={valueLabel}
         disabled={locked}
-        maxLength={valueMax}
-        rows={2}
+        maxLength={effectiveValueMax}
+        inputMode={fixed && field.slot === 'port' ? 'numeric' : undefined}
+        rows={labeled ? (isMultilineSecret ? 2 : 1) : isMultilineSecret ? 3 : 2}
         {...(hidden || noTextAssist ? NO_TEXT_ASSIST : { spellCheck: true })}
-        dir="auto"
-        className={`${FIELD_CLASS} min-h-[3.25rem] resize-y`}
+        dir={hidden ? 'ltr' : 'auto'}
+        className={`${FIELD_CLASS} ${textareaSize}${hidden ? ' font-mono' : ''}`}
       />
     );
   }
+  const revealTitle = fixed || compact
+    ? t(revealed ? 'common:sshKeyForm.hide' : 'common:sshKeyForm.show')
+    : t(revealed ? 'loginForm.hidePassword' : 'loginForm.showPassword');
+  const valueRow = (
+    <div className="flex gap-1.5">
+      {valueControl}
+      {hidden && (
+        <VaultFieldAction kind="reveal" active={revealed} title={revealTitle} onClick={() => setRevealed(!revealed)} />
+      )}
+      {hidden && !locked && onGenerate && (
+        <VaultFieldAction kind={generateKind} title={generateLabel ?? t('loginForm.generateValue')} pro={generatePro} rocket={generateRocket} onClick={onGenerate} />
+      )}
+      {copy && field.type !== 'yesno' && (
+        <VaultFieldAction kind="copy" disabled={!field.value} onClick={() => copy(field.value, `field-${field.id}`, { secret: hidden })} active={copied === `field-${field.id}`} title={t('loginForm.copyField')} />
+      )}
+    </div>
+  );
+
   const gripLabel = t('editor:formatBar.optionsFor', { item: field.label || t('loginForm.fieldNamePlaceholder') });
+  if (labeled) {
+    return (
+      <div className="group/drag min-w-0">
+        <div className="flex items-center gap-1">
+          <FieldLabel htmlFor={valueId} icon={fixedIcon ?? (hidden ? <Lock /> : type === 'date' ? <Calendar /> : <TextAa />)}>
+            <span className="wrap-anywhere">{field.label}</span>
+          </FieldLabel>
+          {!fixedIcon && !locked && (
+            <IconButton label={t('common:actions.edit')} onClick={() => setEditingName(true)}>
+              <PencilSimple />
+            </IconButton>
+          )}
+          {canReorder && (
+            <DragGrip
+              variant="row"
+              className="ms-auto"
+              active={dragging}
+              aria-label={gripLabel}
+              tooltip={t('settings:ninjaGuide.actions.keys.move')}
+              {...dragHandleProps}
+              onClick={onOpenMoveMenu}
+            />
+          )}
+        </div>
+        {valueRow}
+      </div>
+    );
+  }
+
   return (
     <div
       className={
@@ -222,6 +360,7 @@ function CustomFieldEditor({
               type="text"
               dir="auto"
               value={field.label}
+              autoFocus={compact}
               onChange={(e) => onChange({ label: e.target.value })}
               placeholder={t('loginForm.fieldNamePlaceholder')}
               aria-label={t('loginForm.fieldNamePlaceholder')}
@@ -241,7 +380,12 @@ function CustomFieldEditor({
           >
             {types.map((ty) => <option key={ty} value={ty}>{t(TYPE_LABEL[ty] ?? 'loginForm.fieldTypeText')}</option>)}
           </Select>
-          {!locked && (plain ? (
+          {compact && !locked && (
+            <IconButton label={t('common:actions.done')} disabled={!field.label.trim()} onClick={() => setEditingName(false)}>
+              <Check />
+            </IconButton>
+          )}
+          {!locked && onRemove && (plain ? (
             // Muted like the section's own trash beside it, so the card's two
             // removes differ only in their glyph.
             <IconButton label={t('loginForm.removeField')} tone="danger" position="start" onClick={onRemove}>
@@ -268,18 +412,7 @@ function CustomFieldEditor({
             className={`${FIELD_CLASS} resize-y`}
           />
         )}
-        <div className="flex gap-1.5">
-          {valueControl}
-          {hidden && (
-            <VaultFieldAction kind="reveal" active={revealed} title={revealed ? t('loginForm.hidePassword') : t('loginForm.showPassword')} onClick={() => setRevealed(!revealed)} />
-          )}
-          {hidden && !locked && onGenerate && (
-            <VaultFieldAction kind={generateKind} title={generateLabel ?? t('loginForm.generateValue')} pro={generatePro} rocket={generateRocket} onClick={onGenerate} />
-          )}
-          {copy && field.type !== 'yesno' && (
-            <VaultFieldAction kind="copy" onClick={() => copy(field.value, `field-${field.id}`, { secret: hidden })} active={copied === `field-${field.id}`} title={t('loginForm.copyField')} />
-          )}
-        </div>
+        {valueRow}
       </div>
     </div>
   );
@@ -302,6 +435,9 @@ export function CustomFieldList({
   copied,
   nameMax,
   valueMax,
+  valueMaxFor,
+  multilineFor,
+  compact = false,
   plain = false,
   noTextAssist = false,
   className,
@@ -324,7 +460,12 @@ export function CustomFieldList({
   copied?: string | null;
   nameMax?: number;
   valueMax?: number;
+  /** Per-field max value length override (e.g. VAULT_MAX.key for multiline keys). */
+  valueMaxFor?: (field: LoginField) => number;
+  /** Per-field multiline secret hint. */
+  multilineFor?: (field: LoginField) => boolean;
   plain?: boolean;
+  compact?: boolean;
   noTextAssist?: boolean;
   className?: string;
   dateOrder?: NumericDateOrder;
@@ -399,10 +540,12 @@ export function CustomFieldList({
               field={f}
               types={types}
               locked={locked}
+              compact={compact}
               plain={plain}
               noTextAssist={noTextAssist}
               nameMax={nameMax}
-              valueMax={valueMax}
+              valueMax={valueMaxFor ? valueMaxFor(f) : valueMax}
+              multiline={multilineFor ? multilineFor(f) : false}
               canReorder={canReorder}
               dragging={isDragging}
               dragHandleProps={canReorder ? pressProps(f.id, { grip: true }) : undefined}

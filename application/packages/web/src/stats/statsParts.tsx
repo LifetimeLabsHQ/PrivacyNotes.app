@@ -39,14 +39,9 @@ export function changeTone(d: TrackerDescriptor, delta: number, digits = 1): 'go
 }
 export const TONE_TEXT = { good: 'text-success', bad: 'text-danger', neutral: 'text-pn-muted' } as const;
 
-/** The tracker's icon at a size (`TrackerIcon`, one for every place a tracker is named). */
-function glyphOf(d: TrackerDescriptor, size: number): ReactNode {
-  return <TrackerIcon d={d} size={size} />;
-}
-
 /** A tracker's glyph on a soft tile of its own color, or its dot when it has no glyph. */
 export function TrackerTile({ d, size = 26 }: { d: TrackerDescriptor; size?: number }) {
-  return <GlyphTile color={d.color} size={size}>{glyphOf(d, Math.round(size * 0.54))}</GlyphTile>;
+  return <GlyphTile color={d.color} size={size}><TrackerIcon d={d} size={Math.round(size * 0.54)} /></GlyphTile>;
 }
 
 
@@ -193,7 +188,6 @@ export function EffectBarRow({ d, label, sub, delta, sure, share, text, tone, on
     : <div className="w-full flex items-center gap-3 py-2.5 min-w-0">{body}</div>;
 }
 
-/** Monday first, in the week order of the page's weekday chart. */
 /** Monday first: the order of `weekdayAverages` and of every weekday axis here. */
 export const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0] as const;
 

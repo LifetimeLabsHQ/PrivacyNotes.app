@@ -1,0 +1,88 @@
+{
+  "write": {
+    "saved": "保存しました。",
+    "autosaved": "すでに自動保存されています。",
+    "changedOnDisk": "保存できませんでした: ディスク上でファイルが変更されています。",
+    "failed": "保存できませんでした。テキストはそのまま残っています。"
+  },
+  "clipboard": {
+    "readFailed": "Vim がクリップボードを読み取れませんでした。代わりに通常の方法で貼り付けてください。",
+    "reading": "Vim がクリップボードの読み取りを待っています。Esc でキャンセルします。",
+    "pasteDropped": "クリップボードの内容は貼り付けられませんでした。貼り付け先のテキストがその間に変更されました。",
+    "writeFailed": "Vim がクリップボードに書き込めませんでした。テキストはレジスタに残っています。",
+    "inNormal": "Vim は :normal 内ではクリップボードを読み取りません。"
+  },
+  "map": {
+    "invalid": "無効なマッピングです: {{input}}",
+    "none": "該当するマッピングがありません: {{input}}",
+    "empty": "マッピングが見つかりません",
+    "noKey": "追加できませんでした。ここでは {{input}} を送信するキーがありません"
+  },
+  "unsupported": "対応していません: {{input}}",
+  "noFormatted": "ここには書式付き表示がありません",
+  "nestedGlobal": "実行されませんでした: :g または :v の中で別の :g または :v は使えません。",
+  "interrupted": "中断されました",
+  "err": {
+    "address": "E14: 無効なアドレスです",
+    "expr": "E15: 無効な式です",
+    "range": "E16: 無効な範囲です",
+    "noInsert": "E29: まだテキストが挿入されていません",
+    "noPrevSub": "E33: 前回の置換用の正規表現がありません",
+    "noPrevRe": "E35: 前回の正規表現がありません",
+    "moveIntoSelf": "E134: 指定範囲の行をその範囲自体に移動できません",
+    "markName": "E191: 引数は英字か引用符で指定してください",
+    "hitTop": "E384: 先頭まで検索しましたが一致しませんでした: {{pattern}}",
+    "hitBottom": "E385: 末尾まで検索しましたが一致しませんでした: {{pattern}}",
+    "argRequired": "E471: 引数が必要です",
+    "positive": "E487: 引数は正の数にしてください",
+    "noBang": "E477: ! は指定できません",
+    "noRange": "E481: 範囲は指定できません",
+    "trailing": "E488: 余分な文字があります: {{input}}",
+    "markNotSet": "エラー: マークが設定されていません",
+    "delmarksArg": "引数が必要です"
+  },
+  "substituted_other": "{{count}}行で{{subs}}箇所を置換しました",
+  "matchedOne": "1行で1件一致",
+  "matched_other": "{{count}}行で{{subs}}件一致",
+  "patternNotFound": "E486: パターンが見つかりません: {{pattern}}",
+  "regex": {
+    "unmatched": "{{code}}: 対応しない {{atom}} があります",
+    "brace": "E554: \\{...} の構文エラーです",
+    "backref": "E65: 不正な後方参照です",
+    "multi": "E871: (NFA 正規表現) 量指定子を連続して指定できません",
+    "misplaced": "E866: (NFA 正規表現) {{char}} の位置が正しくありません",
+    "invalid": "E383: 無効な検索文字列です: {{pattern}}"
+  },
+  "nothingIn": "E353: レジスタ {{name}} は空です",
+  "wrapBottom": "末尾まで検索したので先頭に戻ります",
+  "wrapTop": "先頭まで検索したので末尾に戻ります",
+  "yanked": "{{n}}行をヤンクしました{{into}}",
+  "yankedBlock": "{{n}}行の矩形ブロックをヤンクしました{{into}}",
+  "yankedInto": " (\"{{name}} へ)",
+  "moreLines": "{{n}}行追加されました",
+  "fewerLines": "{{n}}行削除されました",
+  "shifted_other": "{{n}}行を({{dir}}){{count}}回シフトしました",
+  "registersHeader": "種類 名前 内容",
+  "mode": {
+    "insert": "-- 挿入 --",
+    "insertOne": "-- (挿入) --",
+    "replace": "-- 置換 --",
+    "visual": "-- ビジュアル --",
+    "visualLine": "-- ビジュアル 行 --",
+    "visualBlock": "-- ビジュアル 矩形 --"
+  },
+  "recording": "記録中 @{{name}}",
+  "set": {
+    "unknown": "不明なオプションです: {{input}}",
+    "value": "無効な引数です: {{input}}",
+    "number": "= の後に数値が必要です: {{input}}",
+    "positive": "引数には正の数を指定してください: {{input}}",
+    "trailing": "末尾に余分な文字があります: {{input}}",
+    "character": "無効な文字 <{{character}}> です: {{input}}",
+    "noEffect": "ここでは効果がありません: {{input}}"
+  },
+  "vimrc": {
+    "unknown": "不明なコマンドです: {{input}}",
+    "tooBig": "vimrc が 64 KB を超えているため、設定は適用されませんでした。"
+  }
+}

@@ -44,7 +44,7 @@ export function tableWidthMarker(width: number): string {
  * `<!-- table-fill: r0=blue r2c3=green -->`. Counts start at 0, the header is
  * r0; `rN` colors a row, `rNcM` one cell, which wins over its row.
  */
-const FILL_MARKER = /^<!--\s*table-fill:\s*([a-z0-9=\s]*?)\s*-->$/;
+const FILL_MARKER = /^<!--\s*table-fill:([a-z0-9=\s]*)-->$/;
 const FILL_ENTRY = /^(r\d{1,4}(?:c\d{1,3})?)=([a-z]{1,16})$/;
 
 /** Cell colors by `rN` and `rNcM` key. */

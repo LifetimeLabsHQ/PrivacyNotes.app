@@ -1,3 +1,4 @@
+import { isSignInProvider, type SignInProvider } from '../signInProviders.js';
 import { parseSitePasskey } from '../sitePasskey.js';
 import type { SitePasskey } from '../sitePasskey.js';
 import { INBOX_PAD } from './inboxCrypto.js';
@@ -142,6 +143,7 @@ export function isIsoExpiryDay(v: unknown): v is string {
 
 /** A login made in the extension; the app adopts it into the vault. */
 export interface InboxLogin {
+  signIn?: SignInProvider;
   v: 1;
   id: string;
   name: string;
@@ -168,6 +170,8 @@ export interface InboxLogin {
   newFolder?: InboxNewFolder;
   /** Additional websites or cert-bound Android app URIs (max 20); older apps ignore this field. */
   extraUrls?: string[];
+  /** Additional usernames or emails after the primary `username` (max 20); older apps ignore this field. */
+  extraUsernames?: string[];
 }
 
 /** The fields an edit from the extension may set: what the copy shows
@@ -178,7 +182,7 @@ export type LoginEditField = (typeof LOGIN_EDIT_FIELDS)[number];
 /** The limits of a `loginedit` row, the ones the app holds a `login` row to
  *  (its `parseLogin`: 1000 characters a text field, 4096 a URL), and at most
  *  this many passkeys in one edit. */
-export const INBOX_LOGINEDIT_LIMITS = { text: 1000, url: 4096, notes: 10_000, passkeys: 10, extraUrls: 20 } as const;
+export const INBOX_LOGINEDIT_LIMITS = { text: 1000, url: INBOX_TABS_LIMITS.url, notes: 10_000, passkeys: 10, extraUrls: 20, extraUsernames: 20 } as const;
 
 /**
  * Kind `loginedit`: with `item`, the app changes that login (each set field,
@@ -186,6 +190,8 @@ export const INBOX_LOGINEDIT_LIMITS = { text: 1000, url: 4096, notes: 10_000, pa
  * makes a new login from `base`, `set` and `addPasskeys`.
  */
 export interface InboxLoginEdit {
+  /** Omission preserves the provider. Only an explicit null clears it. */
+  setSignIn?: SignInProvider | null;
   v: 1;
   /** The row id, also bound by the seal; a reader refuses a mismatch. */
   id: string;
@@ -212,6 +218,9 @@ export interface InboxLoginEdit {
    *  while preserving any non-web `androidapp://` / `android:apk-key-hash:` entries.
    *  Older apps ignore this top-level field. */
   setExtraUrls?: string[];
+  /** Replaces the login's `extraUsernames` list (from browser extension Edit Login).
+   *  Older apps ignore this top-level field. */
+  setExtraUsernames?: string[];
   /** Local phone outbox `F`-keyed proof binding the full edit payload.
    *  Required on local `loginedit` rows before mutating an existing login. */
   phoneProof?: string;
@@ -234,16 +243,34 @@ export const ITEM_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f
 
 const editText = (v: unknown): v is string => typeof v === 'string' && v.length <= INBOX_LOGINEDIT_LIMITS.text;
 
+export function parseEditProof(raw: unknown): { tag: string; mac: string } | null {
+  const pr = raw as Record<string, unknown> | null;
+  if (!pr || typeof pr !== 'object') return null;
+  if (typeof pr.tag !== 'string' || !/^[0-9a-f]{1,64}$/.test(pr.tag)) return null;
+  if (typeof pr.mac !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(pr.mac)) return null;
+  return { tag: pr.tag, mac: pr.mac };
+}
+
+function parseExtraUsernames(value: unknown): string[] | null {
+  if (value === undefined) return [];
+  if (!Array.isArray(value) || value.length > INBOX_LOGINEDIT_LIMITS.extraUsernames) return null;
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const raw of value) {
+    if (!editText(raw)) return null;
+    const trimmed = raw.trim();
+    if (!trimmed) return null;
+    if (!seen.has(trimmed)) {
+      seen.add(trimmed);
+      out.push(trimmed);
+    }
+  }
+  return out;
+}
+
 /** An empty string, or an http(s) URL as `URL` writes it; null otherwise. */
 function editUrl(v: unknown): string | null {
-  if (v === '') return '';
-  if (typeof v !== 'string' || v.length > INBOX_LOGINEDIT_LIMITS.url) return null;
-  try {
-    const u = new URL(v);
-    return u.protocol === 'http:' || u.protocol === 'https:' ? u.href : null;
-  } catch {
-    return null;
-  }
+  return v === '' ? '' : validWebUrl(v);
 }
 
 /**
@@ -287,13 +314,18 @@ export function parseInboxLogin(value: unknown, rowId: string): InboxLogin | nul
       }
     }
   }
-  if (!r.username && !r.password) return null;
+  if (r.signIn !== undefined && !isSignInProvider(r.signIn)) return null;
+  const extraUsernames = parseExtraUsernames(r.extraUsernames);
+  if (extraUsernames === null) return null;
+  if (!r.username && !extraUsernames.length && !r.password && !r.signIn) return null;
   return {
     v: 1,
     id: rowId,
     name: r.name,
     url,
     ...(extraUrls.length ? { extraUrls } : {}),
+    ...(extraUsernames.length ? { extraUsernames } : {}),
+    ...(r.signIn ? { signIn: r.signIn } : {}),
     username: r.username,
     password: r.password,
     ...(totp ? { totp } : {}),
@@ -352,10 +384,9 @@ export function parseInboxLoginEdit(value: unknown, rowId: string): InboxLoginEd
     edit.base = { name: b.name, username: b.username, url };
   }
   if (r.proof !== undefined) {
-    const pr = r.proof as Record<string, unknown> | null;
-    if (!pr || typeof pr !== 'object' || typeof pr.tag !== 'string' || !/^[0-9a-f]{1,64}$/.test(pr.tag)
-      || typeof pr.mac !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(pr.mac)) return null;
-    edit.proof = { tag: pr.tag, mac: pr.mac };
+    const proof = parseEditProof(r.proof);
+    if (!proof) return null;
+    edit.proof = proof;
   }
   if (r.queuedAt !== undefined) {
     if (typeof r.queuedAt !== 'number' || !Number.isSafeInteger(r.queuedAt) || r.queuedAt < 0) return null;
@@ -388,6 +419,11 @@ export function parseInboxLoginEdit(value: unknown, rowId: string): InboxLoginEd
     }
     edit.setExtraUrls = urls;
   }
+  if (r.setExtraUsernames !== undefined) {
+    const usernames = parseExtraUsernames(r.setExtraUsernames);
+    if (usernames === null) return null;
+    edit.setExtraUsernames = usernames;
+  }
   if (r.phoneProof !== undefined) {
     if (typeof r.phoneProof !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(r.phoneProof)) return null;
     edit.phoneProof = r.phoneProof;
@@ -415,12 +451,18 @@ export function parseInboxLoginEdit(value: unknown, rowId: string): InboxLoginEd
     if (r.setExpires !== null && !isIsoExpiryDay(r.setExpires)) return null;
     edit.setExpires = r.setExpires;
   }
+  if (r.setSignIn !== undefined) {
+    if (r.setSignIn !== null && !isSignInProvider(r.setSignIn)) return null;
+    edit.setSignIn = r.setSignIn;
+  }
   if (edit.item && !edit.base) return null;
   if (
     !Object.keys(edit.set).length &&
     !edit.addPasskeys.length &&
     !edit.addExtraUrls?.length &&
+    edit.setSignIn === undefined &&
     edit.setExtraUrls === undefined &&
+    edit.setExtraUsernames === undefined &&
     edit.pinned === undefined &&
     edit.pinProtected !== true &&
     !edit.addFields?.length &&
@@ -494,7 +536,7 @@ export function parseInboxNewFolder(value: unknown): InboxNewFolder | undefined 
   return parentId ? { name, parentId } : { name };
 }
 
-function validWebUrl(raw: unknown): string | null {
+export function validWebUrl(raw: unknown): string | null {
   if (typeof raw !== 'string' || raw.length === 0 || raw.length > INBOX_TABS_LIMITS.url) return null;
   try {
     const parsed = new URL(raw);
@@ -502,6 +544,63 @@ function validWebUrl(raw: unknown): string | null {
   } catch {
     return null;
   }
+}
+
+const MAX_CLIP_PICTURES = 20;
+
+export type ParsedInboxClip = Pick<InboxClip, 'mode' | 'url' | 'title' | 'folder' | 'newFolder'> & {
+  clip: NonNullable<InboxClip['clip']> | null;
+  pictures: (string | null)[];
+  tags: string[];
+};
+
+export function parseClipImage(value: unknown): { src: string; alt: string } | null {
+  const image = value as { src?: unknown; alt?: unknown } | null;
+  const src = validWebUrl(image?.src);
+  return src && isBoundedString(image?.alt, INBOX_TABS_LIMITS.title) ? { src, alt: image.alt } : null;
+}
+
+/** The shape check of a clip payload. Null refuses it. A note or selection
+ *  whose page part fails the check keeps its address: it becomes a bookmark,
+ *  so a save the popup confirmed is never lost without a trace. */
+export function parseInboxClip(value: unknown, rowId: string): ParsedInboxClip | null {
+  const v = value as Record<string, unknown> | null;
+  if (!v || typeof v !== 'object' || v.v !== 1 || v.id !== rowId) return null;
+  if (v.mode !== 'note' && v.mode !== 'selection' && v.mode !== 'bookmark') return null;
+  const url = validWebUrl(v.url);
+  if (!url || !isBoundedString(v.title, INBOX_TABS_LIMITS.title)) return null;
+  const tags = parseInboxTags(v.tags) ?? [];
+  const folder = parseInboxFolder(v.folder) ?? undefined;
+  const newFolder = parseInboxNewFolder(v.newFolder) ?? undefined;
+  const page = v.mode === 'bookmark' ? null : parseClipPage(v);
+  if (v.mode === 'bookmark' || !page) return { mode: 'bookmark', url, title: v.title, clip: null, pictures: [], tags, ...(folder ? { folder } : {}), ...(newFolder ? { newFolder } : {}) };
+  return { mode: v.mode, url, title: v.title, ...page, tags, ...(folder ? { folder } : {}), ...(newFolder ? { newFolder } : {}) };
+}
+
+function parseClipPage(v: Record<string, unknown>): Pick<ParsedInboxClip, 'clip' | 'pictures'> | null {
+  const c = v.clip as Record<string, unknown> | null;
+  if (!c || typeof c !== 'object') return null;
+  for (const k of ['title', 'byline', 'siteName', 'published', 'description']) if (!isBoundedString(c[k], INBOX_TABS_LIMITS.title)) return null;
+  if (!isBoundedString(c.markdown, INBOX_NOTE_LIMITS.bodyBytes) || !c.markdown.trim()) return null;
+  // Only picture tokens may name a picture: a stored one is the app's to place.
+  if (c.markdown.includes('pn:img/')) return null;
+  // No count limit: the row size (1.5 MiB) bounds the list, and every picture
+  // past the first 20 becomes a text link, as in the app.
+  if (!Array.isArray(c.images)) return null;
+  // A legacy clip may have an oversized image address. Keep its slot so later
+  // Markdown tokens still point to the right picture, but never use its row.
+  const images = c.images.map((im: unknown) => parseClipImage(im) ?? { src: '', alt: '' });
+  const pictures = Array.isArray(v.pictures) ? (v.pictures as unknown[]) : [];
+  if (pictures.length > images.length) return null;
+  if (pictures.filter((p) => p !== null).length > MAX_CLIP_PICTURES) return null;
+  if (pictures.some((p) => p !== null && !(typeof p === 'string' && ITEM_ID.test(p)))) return null;
+  return {
+    clip: {
+      title: c.title as string, byline: c.byline as string, siteName: c.siteName as string,
+      published: c.published as string, description: c.description as string, markdown: c.markdown, images,
+    },
+    pictures: images.map((image, i) => image.src ? (pictures[i] as string | null | undefined) ?? null : null),
+  };
 }
 
 /** Shared shape check for a `tabs` inbox row. */

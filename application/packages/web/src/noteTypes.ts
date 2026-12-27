@@ -34,6 +34,8 @@ export interface NoteTypeTraits {
 const TYPE_TRAITS: Record<NoteType, NoteTypeTraits> = {
   note: { body: 'markdown', dated: 'schedule', tagRow: true, autoPlace: 'note', translate: true, titleKey: 'notes:editor.titlePlaceholder', labelKey: 'notes:newMenu.note' },
   task: { body: 'markdown', dated: 'schedule', tagRow: true, autoPlace: null, translate: true, titleKey: 'notes:editor.titlePlaceholder', labelKey: 'notes:newMenu.task' },
+  taskItem: { body: 'form', dated: null, tagRow: false, autoPlace: null, translate: false, titleKey: 'notes:editor.titlePlaceholder', labelKey: 'notes:newMenu.task' },
+  taskGroup: { body: 'form', dated: null, tagRow: false, autoPlace: null, translate: false, titleKey: 'notes:editor.titlePlaceholder', labelKey: 'notes:footerStats.lists_one' },
   journal: { body: 'markdown', dated: 'entry', tagRow: true, autoPlace: 'journal', translate: true, titleKey: 'notes:editor.titlePlaceholder', labelKey: 'notes:newMenu.journal' },
   event: { body: 'markdown', dated: 'schedule', tagRow: true, autoPlace: null, translate: false, titleKey: 'notes:editor.titlePlaceholder', labelKey: 'notes:newMenu.event' },
   file: { body: 'markdown', dated: null, tagRow: true, autoPlace: null, translate: false, titleKey: 'notes:editor.titlePlaceholder', labelKey: 'shell:fileTypes.file' },
@@ -46,6 +48,8 @@ const TYPE_TRAITS: Record<NoteType, NoteTypeTraits> = {
   wifi: { body: 'form', dated: null, tagRow: false, autoPlace: null, translate: false, titleKey: 'notes:editor.titlePlaceholderWifi', labelKey: 'shell:vaultItem.badgeWifi' },
   // A made-up sign-up identity.
   persona: { body: 'form', dated: null, tagRow: false, autoPlace: null, translate: false, titleKey: 'notes:editor.titlePlaceholderPersona', labelKey: 'shell:vaultItem.badgePersona' },
+  // Custom Vault item with editable named fields and optional preset.
+  custom: { body: 'form', dated: null, tagRow: false, autoPlace: null, translate: false, titleKey: 'shell:listPrefs.title', labelKey: 'shell:vaultItem.badgeCustom' },
   drawing: { body: 'form', dated: null, tagRow: false, autoPlace: null, translate: false, titleKey: 'notes:editor.titlePlaceholder', labelKey: 'notes:newMenu.drawing' },
   canvas: { body: 'form', dated: null, tagRow: false, autoPlace: null, translate: false, titleKey: 'notes:editor.titlePlaceholder', labelKey: 'notes:newMenu.canvas' },
   doodle: { body: 'form', dated: null, tagRow: false, autoPlace: null, translate: false, titleKey: 'notes:editor.titlePlaceholder', labelKey: 'editor:doodle.title' },
@@ -108,6 +112,14 @@ export type ConvertTarget = (typeof CONVERT_TARGETS)[number];
 /** Whether the "..." menu offers Convert to: the editor writes the body (excluding templates). */
 export function isConvertSource(type: string | undefined): boolean {
   return type !== 'template' && traitsOf(type).body === 'markdown';
+}
+
+/** Whether an item's creation date can be edited from Details. Journals already
+ *  have Entry date, templates are blueprints, standalone tasks use task
+ *  commands, and unknown types stay read-only. */
+export function canEditCreatedAt(type: string | undefined): boolean {
+  const key = type ?? 'note';
+  return isKnownNoteType(key) && key !== 'journal' && key !== 'template' && key !== 'taskItem' && key !== 'taskGroup';
 }
 
 /**

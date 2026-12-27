@@ -1,11 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { TFunction } from 'i18next';
-import { lazyModal, prefetchChunk } from '../chunkLoad';
+import { lazyModal, prefetchWhenOnline } from '../chunkLoad';
 import type { LocalNote } from '../db';
 import { hasLiveSignIn } from '../liveSignIn';
 import { registerNinjaHelpOpener } from '../ninjaHelpOpener';
 import { registerNinjaHost } from '../ninjaHost';
 import { NINJA_TOGGLE_EVENT, QUICK_NOTES_ADDED_EVENT } from '../ninjaShortcut';
+import { captureEditorInsertion } from '../editorCommands';
 import { HELP_PREFIX } from '../switcherQuery';
 import type { useShellState } from './useShellState';
 
@@ -70,6 +71,7 @@ export function useQuickSwitcher(args: {
       setQuickSwitcherMount((n) => n + 1);
     },
     close: () => {
+      setQuickAddAt(null);
       setQuickSwitcherRemote(false);
       setQuickSwitcherHelpId(null);
       setQuickSwitcherInTab(false);
@@ -96,6 +98,7 @@ export function useQuickSwitcher(args: {
   // The Ninja key, pressed while this window has the focus: Ninja opens or closes here, as Mod+K does.
   useEffect(() => {
     const toggle = () => {
+      setQuickAddAt(null);
       setQuickSwitcherRemote(false);
       setQuickSwitcherHelpId(null);
       setQuickSwitcherInTab(false);
@@ -108,22 +111,24 @@ export function useQuickSwitcher(args: {
   // Ensure "open in new tab" and direct help-entry mode never persist once QuickSwitcher closes.
   useEffect(() => {
     if (quickSwitcherQuery === null) {
+      if (quickAddAt) setQuickAddAt(null);
       if (quickSwitcherInTab) setQuickSwitcherInTab(false);
       if (quickSwitcherHelpId) setQuickSwitcherHelpId(null);
     }
-  }, [quickSwitcherQuery, quickSwitcherInTab, quickSwitcherHelpId]);
-  useEffect(() => {
-    // A failed load leaves the lazy path, which retries on the first open.
-    const id = setTimeout(() => {
-      loadQuickSwitcher().then((m) => (QuickSwitcherLoaded = m.default), () => {});
-      prefetchChunk(loadCalendarPane);
-      prefetchChunk(loadCalendarAgenda);
-    }, 2000);
-    return () => clearTimeout(id);
-  }, []);
-  const QuickSwitcher = QuickSwitcherLoaded ?? QuickSwitcherLazy;
+  }, [quickSwitcherQuery, quickSwitcherInTab, quickSwitcherHelpId, quickAddAt]);
+  useEffect(() => prefetchWhenOnline(() => Promise.allSettled([
+    loadQuickSwitcher().then(m => { QuickSwitcherLoaded = m.default; }),
+    loadCalendarPane(), loadCalendarAgenda(),
+  ]), 2000), []);
+  // Swapping the lazy wrapper for the loaded component mid-session would
+  // remount the field and discard the query on the next parent render.
+  const open = quickSwitcherQuery !== null;
+  // A rerender while the palette is open must not retarget an existing row.
+  const activeMount = open ? quickSwitcherMount : null;
+  const insertTarget = useMemo(() => activeMount === null ? null : captureEditorInsertion(), [activeMount]);
+  const QuickSwitcher = useMemo(() => open && QuickSwitcherLoaded ? QuickSwitcherLoaded : QuickSwitcherLazy, [open]);
   return {
     quickSwitcherQuery, setQuickSwitcherQuery, quickSwitcherHelpId, setQuickSwitcherHelpId, quickAddAt, setQuickAddAt,
-    quickSwitcherMount, setQuickSwitcherMount, quickSwitcherRemote, setQuickSwitcherRemote, QuickSwitcher,
+    quickSwitcherMount, setQuickSwitcherMount, quickSwitcherRemote, setQuickSwitcherRemote, QuickSwitcher, insertTarget,
   };
 }

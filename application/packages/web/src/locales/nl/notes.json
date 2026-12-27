@@ -45,6 +45,7 @@
   "vaultNew": {
     "ariaLabel": "Nieuw kluisitem",
     "sshKey": "SSH-sleutel",
+    "custom": "Eigen item",
     "generator": "Generator"
   },
   "totpAttach": {
@@ -89,18 +90,31 @@
     "bookmark": "Bladwijzer",
     "clipPage": "Pagina clippen",
     "contact": "Contact",
-    "event": "Afspraak"
+    "event": "Afspraak",
+    "moreVaultItems": "Meer kluisitems",
+    "moreCanvases": "Meer canvassen",
+    "vaultItemsTitle": "Kluisitems",
+    "canvasesTitle": "Canvassen"
   },
   "vaultFilter": {
+    "ratingFailed": "Sommige wachtwoorden konden niet worden gecontroleerd.",
+    "ratingPending": "Wachtwoordsterkte controleren",
+    "expiring": "Vervalt binnenkort",
+    "http": "HTTP-websites",
+    "noCode": "Hier geen code of passkey opgeslagen",
     "label": "Kluisitems filteren op type",
     "all": "Alles",
     "logins": "Logins",
     "passkeys": "Passkeys",
+    "totp": "2FA-codes",
     "cards": "Kaarten",
     "personas": "Persona's",
     "identities": "Identiteiten",
     "keys": "Sleutels",
     "wifi": "Wifinetwerken",
+    "custom": "Eigen items",
+    "softwareLicenses": "Softwarelicenties",
+    "healthChecks": "Veiligheidscontroles",
     "weak": "Zwakke wachtwoorden",
     "leaked": "Gelekte wachtwoorden",
     "reused": "Hergebruikte wachtwoorden"
@@ -117,6 +131,9 @@
     "autoDelete": "Na 30 dagen automatisch verwijderen",
     "replacedTitle": "Kopieën van verwijderde notities"
   },
+  "smartViews": {
+    "title": "Slimme weergaven"
+  },
   "search": {
     "sortOptions": "Sorteer- en weergaveopties",
     "placeholderAll": "Alles doorzoeken…",
@@ -129,6 +146,30 @@
     "placeholderEvents": "Afspraken zoeken…",
     "placeholderDrawings": "Canvas doorzoeken…",
     "resultCount_other": "{{formatted}} resultaten",
+    "clearFilter": "Het filter {{filter}} wissen",
+    "closeMatches": "Vergelijkbare resultaten voor “{{words}}”",
+    "modeLabel": "Zoekmodus",
+    "modeSmart": "Slim",
+    "modeExact": "Exact",
+    "matchedByMeaning": "Gevonden op betekenis",
+    "filters": "Filters",
+    "saveView": "Weergave opslaan",
+    "editView": "Weergave bewerken",
+    "replaceAcross": "Vervangen in notities",
+    "files": {
+      "title": "Zoeken in bestanden",
+      "saveFailed": "Kon je voorkeur voor zoeken in bestanden niet opslaan. Probeer het opnieuw.",
+      "clearFailed": "Kon de bestandsindex niet verwijderen. Zet zoeken in bestanden aan en weer uit om het opnieuw te proberen.",
+      "desc": "Doorzoek PDF's op dit apparaat en tekst die je uit afbeeldingen en opnamen haalt zolang dit aan staat. De zoekindex is versleuteld op dit apparaat. Kluisitems, met een PIN beveiligde notities en beveiligde secties worden overgeslagen. Zet je dit uit, dan wordt de index verwijderd.",
+      "reading": "PDF {{current}} van {{total}} lezen",
+      "searchable_other": "{{count}} bestanden doorzoekbaar",
+      "none": "Nog geen doorzoekbare bestanden op dit apparaat",
+      "pdfPage": "PDF · p. {{page}}",
+      "ocr": "OCR · {{name}}",
+      "ocrPicture": "OCR · afbeelding",
+      "transcript": "Transcriptie · {{name}}",
+      "searchable_one": "{{count}} bestand doorzoekbaar"
+    },
     "resultCount_one": "{{formatted}} resultaat"
   },
   "selection": {
@@ -183,6 +224,7 @@
     "files_other": "Bestanden",
     "lists_other": "Lijsten",
     "tasks_other": "Taken",
+    "openTotal": "open in totaal",
     "today": "Vandaag",
     "tasks_one": "Taak",
     "lists_one": "Lijst",
@@ -194,8 +236,8 @@
     "imageError": "Fout bij afbeelding: {{error}}",
     "uploadFailedFor": "Uploaden mislukt voor \"{{filename}}\": {{error}}",
     "uploadsHeld": "Je hebt de uploadlimiet van vandaag bereikt. Je afbeeldingen en bestanden staan veilig op dit apparaat en worden na {{time}} geüpload.",
-    "importedSyncing_one": "{{count}} notitie geïmporteerd. Synchroniseren…",
-    "importedSyncing_other": "{{count}} notities geïmporteerd. Synchroniseren…",
+    "importedSyncing_one": "{{count}} item geïmporteerd.",
+    "importedSyncing_other": "{{count}} items geïmporteerd.",
     "addedTag_one": "#{{tag}} toegevoegd aan {{count}} item",
     "addedTag_other": "#{{tag}} toegevoegd aan {{count}} items",
     "restoreSummary": "Hersteld. {{added}} toegevoegd, {{updated}} bijgewerkt, {{unchanged}} al up-to-date."
@@ -217,12 +259,14 @@
       "partial": "Een deel van je cryptobetaling is binnen. Stuur de rest op de betaalpagina voordat de link verloopt.",
       "ended": "Je crypto-betaallink is verlopen voordat er een volledige betaling binnenkwam.",
       "paid": "Je cryptobetaling is bevestigd. Pro staat aan.",
+      "seatWaiting": "Wachten op je cryptobetaling voor plekken. Je plekken worden geactiveerd zodra die wordt bevestigd.",
+      "seatSeen": "Cryptobetaling voor plekken gezien. Je plekken worden geactiveerd zodra het netwerk die bevestigt, bij Bitcoin meestal binnen een uur.",
+      "seatPaid": "Je cryptobetaling voor plekken is bevestigd. Je nieuwe plekken staan klaar in Instellingen > Account & synchronisatie.",
       "openPayment": "Betaalpagina"
     },
     "snapshotPaused": "Notitiegeschiedenis is gepauzeerd. Je Pro-plan lijkt niet actief. Van nieuwe bewerkingen worden geen versies bewaard totdat Pro is hersteld.",
     "restorePro": "Pro herstellen",
-    "storagePastDue": "De betaling voor je opslagabonnement is mislukt. Werk je kaart bij in Paddle om je extra ruimte niet te verliezen.",
-    "updateCard": "Kaart bijwerken"
+    "storagePastDue": "De betaling voor je opslag is achterstallig. Werk je betaalmethode bij om de extra ruimte te behouden."
   },
   "sidebar": {
     "collapse": "Zijbalk inklappen"
@@ -247,6 +291,7 @@
     "selectFile": "Kies een bestand om te bekijken",
     "uploadFiles": "Of upload nieuwe bestanden naar je versleutelde kluis.",
     "selectNote": "Kies een notitie of maak een nieuwe.",
+    "selectVaultItem": "Kies een item of selecteer {{action}} om een login, kaart of sleutel toe te voegen.",
     "selectMarkdown": "Open een Markdown-bestand om het hier te lezen."
   },
   "zen": {
@@ -265,6 +310,8 @@
   },
   "editor": {
     "backToList": "Terug naar notitielijst",
+    "navigationHistory": "Navigatiegeschiedenis",
+    "removeVisit": "Dit bezoek verwijderen",
     "pageNumber": "Pagina {{value}}",
     "backToGrid": "Terug naar raster",
     "closeSide": "Deze kant sluiten",
@@ -274,6 +321,7 @@
     "titlePlaceholderIdentity": "bijv. Persoonlijk",
     "titlePlaceholderWifi": "bijv. Wifi thuis",
     "titlePlaceholderPersona": "bijv. Winkelen",
+    "titlePlaceholderLicense": "Naam van app of software",
     "unlocked": "Ontgrendeld",
     "lock": "Vergrendelen",
     "lockNow": "Nu vergrendelen",
@@ -295,7 +343,9 @@
     "footerMore": "Weergaveopties",
     "footerDivider": "Scheidingslijn",
     "footerAlwaysShow": "Altijd tonen",
+    "listTotals": "Lijsttotalen",
     "charCount": "Aantal tekens",
+    "taskProgress": "Taakvoortgang",
     "undo": "Ongedaan maken",
     "redo": "Opnieuw",
     "hide": "Verbergen",
@@ -318,7 +368,7 @@
     "shortcutDesc": "Open dit vanuit andere apps.",
     "noteLinkDesc": "Link hiernaar in een andere notitie.",
     "formatWebPage": "Webpagina",
-    "formatWord": "Word-document",
+    "formatWord": "Word",
     "formatPrint": "Afdrukken",
     "formatPicture": "Afbeelding",
     "formatVector": "Vector",
@@ -326,6 +376,7 @@
     "printTitle": "Afdrukken / opslaan als PDF",
     "burnTitle": "Delen & vernietigen na lezen",
     "burnDesc": "Eenmalige link die zichzelf vernietigt.",
+    "drawingPngLimit": "PNG ondersteunt tot {{size}} px per zijde. Kies SVG voor volledige grootte.",
     "drawingExportBackground": "Achtergrond meenemen",
     "drawingExportDarkMode": "Donkere kleuren",
     "formatJson": "JSON"
@@ -406,6 +457,10 @@
   "personaTrashMore": "nog {{count}}",
   "personaTrash_one": "{{name}} wordt gebruikt door de login {{logins}}. Die behoudt al zijn gegevens; alleen de koppeling wordt verwijderd. Herstel {{name}} uit de Prullenbak en de koppeling komt terug.",
   "bulkTrash": {
+    "checked_other": "<highlight>{{count}} aangevinkte items</highlight> verwijderen? Verplaats ze naar de prullenbak om ze later te herstellen, of verwijder ze definitief.",
+    "hidden_other": "{{count}} aangevinkte items vallen buiten het huidige filter.",
+    "hidden_one": "{{count}} aangevinkt item valt buiten het huidige filter.",
+    "checked_one": "<highlight>{{count}} aangevinkt item</highlight> verwijderen? Verplaats het naar de prullenbak om het later te herstellen, of verwijder het definitief.",
     "body_one": "<highlight>{{count}} item</highlight> verwijderen? Verplaats het naar de prullenbak om het later te herstellen, of verwijder het definitief.",
     "body_other": "<highlight>{{count}} items</highlight> verwijderen? Verplaats ze naar de prullenbak om ze later te herstellen, of verwijder ze definitief.",
     "confirm": "Naar prullenbak",
@@ -424,6 +479,7 @@
   },
   "tagConfirm": {
     "mergeTitle": "Tags samenvoegen",
+    "exactSpelling": "Meerdere tags komen overeen. Typ de tag precies zoals die in de zijbalk staat.",
     "mergeConfirm": "Samenvoegen",
     "mergeBody_one": "De tag <highlight>“{{targetTag}}”</highlight> bestaat al. <highlight>{{count}} notitie</highlight> met de tag “{{tag}}” daarin samenvoegen?",
     "mergeBody_other": "De tag <highlight>“{{targetTag}}”</highlight> bestaat al. <highlight>{{count}} notities</highlight> met de tag “{{tag}}” daarin samenvoegen?",
@@ -464,7 +520,7 @@
     "relatedMention": "Noemt {{name}}",
     "meaningDoor": "Slimme verbanden: vind notities met dezelfde betekenis, met offline AI",
     "meaningDoorNo": "Niet meer tonen",
-    "meaningDoorHidden": "Verborgen in alle notities. Slimme verbanden blijft in Instellingen > Downloads > Plug-ins.",
+    "meaningDoorHidden": "Verborgen in alle notities. Slimme verbanden blijft in Instellingen > Apps & plug-ins > Plug-ins beheren.",
     "hideSuggestions": "Voorgestelde verbanden verbergen",
     "notRelated": "Niet gerelateerd",
     "notRelatedDone": "Wordt niet meer voorgesteld",
@@ -594,7 +650,7 @@
     "to": "Naar",
     "saveAsNote": "Opslaan als nieuwe notitie",
     "needPair": "{{language}} downloaden · {{size}}",
-    "noModel": "Deze taal kan nog niet worden vertaald.",
+    "noModel": "Vertalen is niet beschikbaar voor deze taal.",
     "nothing": "Deze notitie heeft geen woorden om te vertalen.",
     "turnOn": "{{language}} aanzetten",
     "failed": "Kan deze notitie niet vertalen. Probeer het opnieuw.",
@@ -694,6 +750,7 @@
     "dismissedToast": "Suggestie tussen “{{source}}” en “{{target}}” verborgen",
     "showMoreRows": "Nog {{count}} tonen",
     "townsLoadFailed": "Kon de offline plaatsenlijst niet laden.",
+    "placesMapFailed": "Kon de kaart niet laden. Controleer je verbinding en probeer het opnieuw.",
     "lockLayout": "Indeling vergrendelen",
     "unlockLayout": "Indeling ontgrendelen",
     "layoutLocked": "Vergrendeld",
@@ -704,7 +761,7 @@
     "savedViewsEmpty": "Sla je huidige filters, zoekopdracht en focus op om er met één tik naar terug te gaan.",
     "saveCurrentView": "Huidige weergave opslaan",
     "updateView": "“{{name}}” bijwerken",
-    "viewNameLabel": "Naam van de weergave",
+    "viewNameLabel": "Weergavenaam",
     "viewNamePlaceholder": "Werkhub, alleen Dagboek…",
     "viewEdited": "Bewerkt",
     "viewSavedToast": "Weergave “{{name}}” opgeslagen",

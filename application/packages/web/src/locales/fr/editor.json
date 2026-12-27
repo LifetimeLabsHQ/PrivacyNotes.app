@@ -19,13 +19,13 @@
     "pickColor": "Choisir une couleur de texte",
     "table": "Tableau",
     "quote": "Citation",
-    "callout": "Encadré",
+    "callout": "Encadrés et badges",
     "inlineCode": "Code en ligne",
     "strikethrough": "Barré",
     "codeBlock": "Bloc de code",
     "divider": "Séparateur",
     "moreFormatting": "Plus de mise en forme",
-    "fewerFormatting": "Moins d'options de mise en forme",
+    "fewerFormatting": "Moins de mise en forme",
     "image": "Image",
     "cover": "Image de couverture",
     "attachFile": "Joindre un fichier",
@@ -47,7 +47,9 @@
     "footnote": "Note de bas de page",
     "spoiler": "Spoiler",
     "copyBox": "Bloc à copier",
-    "customize": "Personnaliser la barre de mise en forme"
+    "formatPainter": "Reproduire la mise en forme",
+    "formatPainterLocked": "Reproduire la mise en forme (verrouillée)",
+    "customize": "Personnaliser la barre d'outils"
   },
   "align": {
     "left": "Aligner à gauche",
@@ -72,10 +74,24 @@
   },
   "heading": {
     "normalText": "Texte normal",
-    "level": "Titre {{level}}"
+    "level": "Titre {{level}}",
+    "size": "Taille des H{{level}}",
+    "sizeScope": "Tous les titres H{{level}} de cette note"
+  },
+  "badge": {
+    "tab": "Badges",
+    "edit": "Modifier le badge",
+    "text": "Texte du badge",
+    "defaultIcon": "Icône par défaut",
+    "remove": "Retirer le badge",
+    "noIcon": "Aucune icône",
+    "select": "Place le curseur dans le texte ou sélectionne un libellé avec une mise en forme uniforme."
   },
   "callout": {
+    "label": "Encadré",
+    "tab": "Encadrés",
     "pickerLabel": "Insérer un encadré",
+    "customIcon": "Icône personnalisée",
     "remove": "Retirer l'encadré",
     "collapse": "Replier l'encadré",
     "expand": "Déplier l'encadré",
@@ -145,7 +161,7 @@
     "addRowBelow": "Ajouter une ligne en dessous",
     "addColumnLeft": "Ajouter une colonne à gauche",
     "addColumnRight": "Ajouter une colonne à droite",
-    "toggleHeaderRow": "Activer ou désactiver la ligne d'en-tête",
+    "toggleHeaderRow": "Activer/désactiver l'en-tête",
     "equalColumnWidths": "Égaliser les colonnes",
     "cellColor": "Couleur de la cellule",
     "sortAscending": "Trier de A à Z",
@@ -196,6 +212,46 @@
     "hideReplace": "Masquer le remplacement",
     "replacedCount_one": "{{count}} remplacée",
     "replacedCount_other": "{{count}} remplacées"
+  },
+  "vim": {
+    "settings": {
+      "title": "Touches Vim dans la vue Markdown",
+      "configTitle": "Configuration Vim (vimrc)",
+      "tabIntro": "Édition modale pensée pour le clavier : navigue, sélectionne, modifie et lance des commandes sans toucher la souris. Nouveau sur Vim ? Appuie sur <kbd>i</kbd> pour écrire, <kbd>Échap</kbd> pour naviguer.",
+      "toggleFrom": "Activer depuis :",
+      "doorNoteMenu": "... Menu de la note",
+      "doorFooter": "Pied de page Markdown",
+      "doorNinja": "Ninja ({{key}})",
+      "useExample": "Utiliser l'exemple",
+      "proTeaser": "Le mode Vim et le vimrc personnalisé sont inclus dans Pro.",
+      "help": "Démapper une touche intégrée la désactive.",
+      "browserKeys": "Les navigateurs gardent <kbd>Ctrl+W</kbd>, <kbd>Ctrl+N</kbd> et <kbd>Ctrl+T</kbd>.",
+      "vimrc": "vimrc",
+      "line": "Ligne {{line}} : {{message}}",
+      "more": "Tab insère quatre espaces (set noexpandtab pour des tabulations). :normal ne peut pas lire le presse-papiers. xmap équivaut à vmap : il n'y a pas de mode sélection. compatible, syntax et filetype ne font rien.",
+      "refBasics": "Bases (commence ici)",
+      "refPower": "Raccourcis avancés",
+      "ref": {
+        "insert": "Écrire du texte (mode Insertion)",
+        "normal": "Retour au mode Normal",
+        "move": "Déplacer le curseur",
+        "deleteUndo": "Supprimer la ligne / Annuler / Rétablir",
+        "saveClose": "Enregistrer la note / Fermer la note",
+        "textObjects": "Modifier un mot / supprimer entre guillemets",
+        "visual": "Sélection Visuel / Ligne / Bloc",
+        "macros": "Enregistrer et rejouer une macro",
+        "searchReplace": "Rechercher / Tout remplacer",
+        "markdown": "Sauter entre titres / Réajuster",
+        "formatted": "Passer à la vue mise en forme"
+      }
+    },
+    "door": {
+      "label": "Vim",
+      "on": "ACTIF",
+      "toggleOn": "Activer les touches Vim",
+      "toggleOff": "Désactiver les touches Vim",
+      "ninjaDetail": "Édition modale et vimrc dans la vue Markdown"
+    }
   },
   "outline": {
     "show": "Afficher le plan",
@@ -299,6 +355,9 @@
     "filter": "Filtrer par étiquette"
   },
   "codeBlock": {
+    "diagramAlt": "Diagramme Mermaid",
+    "diagramFailed": "Aperçu impossible. Vérifie la syntaxe ou essaie un logigramme, un diagramme de séquence ou un diagramme entité-association plus petit.",
+    "diagramUnavailable": "Impossible de charger l'aperçu Mermaid. Vérifie ta connexion et réessaie.",
     "copyFailed": "Échec",
     "wrap": "Retour automatique à la ligne",
     "showAll_one": "Afficher {{count}} ligne",
@@ -352,7 +411,8 @@
     "placeholder": "Texte de la note",
     "back": "Retour au texte",
     "unused": "Non utilisée dans le texte",
-    "remove": "Supprimer la note",
+    "remove": "Retirer la note de bas de page",
+    "pasteTooLarge": "Trop de texte de note de bas de page à coller. Copie une sélection plus courte et réessaie.",
     "missing": "Pas de texte de note. Clique pour l’ajouter.",
     "ariaRef": "Note {{n}}",
     "ariaSection": "Notes de bas de page"
@@ -421,7 +481,7 @@
     "cardCount_many": "{{count}} cartes",
     "cardCount_other": "{{count}} cartes",
     "addColumn": "Ajouter une colonne",
-    "syncDone": "Déplacer les cochées vers Terminé",
+    "syncDone": "Déplacer les cartes cochées vers Terminé",
     "doneColumn": "Colonne Terminé",
     "removeBoard": "Retirer le tableau",
     "moveTo": "Déplacer vers"

@@ -10,7 +10,7 @@ permissions:
   issues: write
 
 concurrency:
-  group: triage-${{ github.event.issue.number }}
+  group: triage-${{ github.event.issue.number }}-${{ github.event.comment.id || 'issue' }}
   cancel-in-progress: false
 
 jobs:

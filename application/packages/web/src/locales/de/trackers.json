@@ -442,7 +442,7 @@
       "cannabis": "Hast du Cannabis konsumiert?",
       "drugs": "Hast du andere Drogen genommen?",
       "porn": "Hast du Pornos geschaut?",
-      "gambling": "Hast du gespielt oder gewettet?",
+      "gambling": "Hast du um Geld gespielt oder gewettet?",
       "impulseBuy": "Hast du impulsiv eingekauft?",
       "gaming": "Hast du länger gezockt als geplant?",
       "doomscroll": "Hast du doomgescrollt?"
@@ -488,7 +488,7 @@
     "titleAndroid": "Health Connect",
     "searchLabel": "Apple Health und Health Connect",
     "toggleLabel": "Gesundheitsdaten automatisch synchronisieren",
-    "toggleHelp": "Auf diesem Gerät gelesen und in deinem Tagebuch verschlüsselt. Manuelle Einträge werden nie überschrieben. Löschst du einen Messwert in deiner Gesundheits-App, wird er im Tagebuch nicht gelöscht; leere stattdessen den Wert dieses Tages im Tracker.",
+    "toggleHelp": "Auf diesem Gerät gelesen und in deinem Tagebuch verschlüsselt. Wenn du den zuletzt synchronisierten Wert erneut eintippst, kann die Synchronisierung ihn wieder aktualisieren. Andere Werte und geleerte Felder bleiben, wie du sie gelassen hast. Um einen Messwert zu entfernen, leere auch den Wert dieses Tages in deinem Tagebuch.",
     "metricsHelp": "Wähle aus, was von deinem Handy gelesen wird. Schaltest du einen Messwert ein, wird auch der zugehörige Tracker aktiviert.",
     "importHeading": "Vergangene Tage importieren",
     "preset90d": "90 Tage",
@@ -500,14 +500,14 @@
     "progressLabel": "Fortschritt beim Import des Gesundheitsverlaufs",
     "lastSynced": "Zuletzt synchronisiert {{time}}",
     "neverSynced": "Noch nicht synchronisiert",
-    "updatedSummary_other": "{{count}} Tage aktualisiert. Manuelle Einträge wurden behalten.",
+    "updatedSummary_other": "{{count}} Tage aktualisiert.",
     "upToDate": "Die Gesundheitsdaten sind bereits auf dem neuesten Stand.",
     "noNewData": "Keine neuen Gesundheitsdaten in diesem Zeitraum gefunden.",
     "noDataIos": "Es wurden keine Gesundheitsdaten geliefert. Wenn du Messwerte in Apple Health hast, prüfe, ob PrivacyNotes sie lesen darf.",
     "keptSummary": "Gesundheitsdaten gefunden, aber dein Tagebuch blieb unverändert.",
     "takeOverLabel": "Tage aktualisieren, die ein anderes Gerät oder eine frühere Installation synchronisiert hat",
-    "takeOverBody_other": "{{count}} Tage zeigen noch Werte, die ein anderes Gerät oder eine frühere Installation synchronisiert hat, und {{source}} hat jetzt andere. Dieses Gerät übernimmt sie und hält sie aktuell. Werte, die du eingetippt oder gelöscht hast, bleiben unangetastet. Mach das nur, wenn das andere Gerät keine Gesundheitsdaten mehr synchronisiert.",
-    "takeOverBody_one": "{{count}} Tag zeigt noch einen Wert, den ein anderes Gerät oder eine frühere Installation synchronisiert hat, und {{source}} hat jetzt einen anderen. Dieses Gerät übernimmt ihn und hält ihn aktuell. Werte, die du eingetippt oder gelöscht hast, bleiben unangetastet. Mach das nur, wenn das andere Gerät keine Gesundheitsdaten mehr synchronisiert.",
+    "takeOverBody_other": "{{count}} Tage zeigen noch Werte, die ein anderes Gerät oder eine frühere Installation synchronisiert hat, und {{source}} hat jetzt andere. Dieses Gerät übernimmt sie und hält sie aktuell. Wenn du den zuletzt synchronisierten Wert erneut eintippst, kann dieses Gerät ihn aktualisieren. Andere Werte und geleerte Felder bleiben, wie du sie gelassen hast. Mach das nur, wenn das andere Gerät keine Gesundheitsdaten mehr synchronisiert.",
+    "takeOverBody_one": "{{count}} Tag zeigt noch einen Wert, den ein anderes Gerät oder eine frühere Installation synchronisiert hat, und {{source}} hat jetzt einen anderen. Dieses Gerät übernimmt ihn und hält ihn aktuell. Wenn du den zuletzt synchronisierten Wert erneut eintippst, kann dieses Gerät ihn aktualisieren. Andere Werte und geleerte Felder bleiben, wie du sie gelassen hast. Mach das nur, wenn das andere Gerät keine Gesundheitsdaten mehr synchronisiert.",
     "quotaStopped": "Das Anlegen älterer Tage wurde gestoppt, um Spielraum unter deinem Notizlimit zu lassen.",
     "pausedBackground": "Import im Hintergrund pausiert. Tippe auf Verlauf importieren, um fortzufahren.",
     "pausedRateLimit": "Synchronisierung wegen Ratenlimits pausiert. Versuch es gleich noch einmal.",
@@ -526,7 +526,7 @@
     "errorDenied": "Die Berechtigung wurde nicht erteilt. Öffne die Gesundheitseinstellungen, um den Zugriff zu erlauben.",
     "errorGeneric": "Gesundheitsdaten konnten gerade nicht gelesen werden. Versuch es gleich noch einmal.",
     "rationaleTitle": "Health Connect & PrivacyNotes",
-    "rationaleBody": "PrivacyNotes liest nur die Gesundheitswerte, die du ausdrücklich einschaltest (wie Schritte, Schlaf, Ruhepuls, Blutdruck, Gewicht, Wasser, Koffein oder Training), um deine täglichen Tagebuch-Tracker auszufüllen.\n\nDeine Gesundheitsdaten werden auf deinem Gerät gelesen und verschlüsselt. PrivacyNotes schreibt nie in Health Connect, verkauft oder teilt Gesundheitsdaten nie und nutzt sie nie für Werbung.",
-    "updatedSummary_one": "1 Tag aktualisiert. Manuelle Einträge wurden behalten."
+    "rationaleBody": "PrivacyNotes liest nur die Gesundheitswerte, die du ausdrücklich einschaltest (wie Schritte, Schlaf, Ruhepuls, HRV, Blutdruck, Blutsauerstoff, Atemfrequenz, Blutzucker, Gewicht, Körperfett, Wasser, Koffein, Achtsamkeit oder Training), um deine täglichen Tagebuch-Tracker auszufüllen.\n\nDeine Gesundheitsdaten werden auf deinem Gerät gelesen und verschlüsselt. PrivacyNotes schreibt nie in Health Connect, verkauft oder teilt Gesundheitsdaten nie und nutzt sie nie für Werbung.",
+    "updatedSummary_one": "1 Tag aktualisiert."
   }
 }

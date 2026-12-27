@@ -30,7 +30,7 @@ import { textMatcher } from '../textMatch';
 import {
   DARK_THEMES,
   LIGHT_THEMES,
-  THEME_DISPLAY_NAME,
+  themeDisplayName,
   previewColorTheme,
   previewCustomTheme,
   type ColorTheme,
@@ -62,8 +62,8 @@ const NOTE_BOY_SNAPSHOT = (() => {
   return entry && parsed ? snapshotOf(entry.id, parsed) : null;
 })();
 
-function catalogThemeLabel(ct: CatalogTheme): string {
-  return ct === 'note-boy' ? 'Note Boy' : THEME_DISPLAY_NAME[ct];
+function catalogThemeLabel(ct: CatalogTheme, dark: boolean): string {
+  return ct === 'note-boy' ? 'Note Boy' : themeDisplayName(ct, dark ? 'dark' : 'light');
 }
 
 function detectInitialTheme(): CatalogTheme {
@@ -341,7 +341,7 @@ export default function Catalog() {
             {([
               ['warm-cream', false, 'Cream'],
               ['note-boy', false, 'Note Boy'],
-              ['default', true, 'Dark'],
+              ['default', true, themeDisplayName('default', 'dark')],
             ] as const).map(([ct, isDark, label]) => {
               const active = dark === isDark && colorTheme === ct;
               return (
@@ -367,7 +367,7 @@ export default function Catalog() {
             className="!py-1 text-small"
           >
             {modeThemes.map((ct) => (
-              <option key={ct} value={ct}>{THEME_DISPLAY_NAME[ct]}</option>
+              <option key={ct} value={ct}>{themeDisplayName(ct, dark ? 'dark' : 'light')}</option>
             ))}
             {!dark && NOTE_BOY_SNAPSHOT && <option value="note-boy">Note Boy</option>}
           </Select>
@@ -462,7 +462,7 @@ export default function Catalog() {
               <section className="space-y-2">
                 <div className="flex items-center justify-between">
                   <p className="text-meta font-semibold uppercase tracking-wide text-pn-muted">
-                    Live Interactive Preview ({stageWidth === 'full' ? 'Full width' : stageWidth === 'pane' ? '480px pane' : '375px phone'} · {rtl ? 'RTL' : 'LTR'} · {catalogThemeLabel(colorTheme)} {dark ? 'Dark' : 'Light'})
+                    Live Interactive Preview ({stageWidth === 'full' ? 'Full width' : stageWidth === 'pane' ? '480px pane' : '375px phone'} · {rtl ? 'RTL' : 'LTR'} · {catalogThemeLabel(colorTheme, dark)} {dark ? 'Dark' : 'Light'})
                   </p>
                 </div>
                 <div className="overflow-x-auto rounded-xl border border-divider bg-surface-1 p-4 sm:p-6">

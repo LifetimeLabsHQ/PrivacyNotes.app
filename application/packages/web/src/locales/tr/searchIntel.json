@@ -1,0 +1,52 @@
+{
+  "filter": {
+    "status": "Durum",
+    "overdue": "Gecikmiş",
+    "codeBlocks": "Kod blokları",
+    "last7": "Son 7 gün",
+    "thisMonth": "Bu ay",
+    "thisYear": "Bu yıl",
+    "since": "Başlangıç"
+  },
+  "editor": {
+    "titleNew": "Yeni akıllı görünüm",
+    "titleEdit": "Akıllı görünümü düzenle",
+    "opensIn": "Açılacağı yer",
+    "limit": "En fazla {{max}} akıllı görünüm saklayabilirsiniz.",
+    "tooLong": "Bu akıllı görünüm kaydedilemeyecek kadar uzun. Adını veya aramasını kısaltın."
+  },
+  "replace": {
+    "find": "Bul",
+    "scope": "Yalnızca eşleşen notlar",
+    "scopeHint": "Bu alandaki arşivlenmiş notları da içerir. tag:work veya başka bir aramayla filtreleyin.",
+    "resultsHint": "Yalnızca bu sonuçlar. tag:work gibi bir filtreyle daraltın.",
+    "wholeWord": "Tam sözcük",
+    "regex": "Düzenli ifade",
+    "errorTooLong": "Deseni {{max}} karakterle sınırlı tutun.",
+    "errorInvalid": "Bu geçerli bir düzenli ifade değil.",
+    "errorUnsafe": "Bu desenin çalışması çok uzun sürebilir. İç içe tekrarları ve geri başvuruları çıkarın.",
+    "errorSlow": "Bu arama çok uzun sürdü. Deseni basitleştirin veya notları daraltın.",
+    "matches": "Eşleşmeler: {{n}}",
+    "notes": "Notlar: {{n}}",
+    "capped": "İlk {{max}} eşleşme gösteriliyor. Değiştirmek için aramanızı daraltın.",
+    "leftAlone": "Atlandı: {{list}}",
+    "skipLocked": "{{n}} salt okunur",
+    "skipGated": "{{n}} PIN korumalı",
+    "skipOther_other": "{{n}} diğer öğe",
+    "skipTrashed": "{{n}} çöp kutusunda",
+    "errorWorker": "Düzenli ifadeler kullanılamıyor. Düz metin araması deneyin.",
+    "errorWrite": "Değişiklik doğrulanamadı. Tekrar denemeden önce notlarınızı kontrol edin.",
+    "omitted": "Not boyutu sınırı veya ek başvurusu nedeniyle atlandı: {{n}}",
+    "confirm_other": "{{formatted}} nottaki seçili eşleşmeler değiştirilsin mi?",
+    "confirmRemoval_other": "Değiştirme metni boş. Seçili metin {{formatted}} nottan kaldırılsın mı?",
+    "replaced": "Değiştirilen not: {{n}}",
+    "restored": "Geri yüklenen not: {{n}}",
+    "changedSince": "Önizlemeden bu yana değişti, dokunulmadı: {{n}}",
+    "undoHint_other": "Uygulama kilitlenene kadar {{formatted}} nottaki son değişiklikleri geri alabilirsiniz.",
+    "undoUntilLock": "Uygulama kilitlenene kadar bunu geri alabilirsiniz.",
+    "undoHint_one": "Uygulama kilitlenene kadar bir nottaki son değişikliği geri alabilirsiniz.",
+    "confirmRemoval_one": "Değiştirme metni boş. Seçili metin bir nottan kaldırılsın mı?",
+    "confirm_one": "Bir nottaki seçili eşleşmeler değiştirilsin mi?",
+    "skipOther_one": "bir diğer öğe"
+  }
+}

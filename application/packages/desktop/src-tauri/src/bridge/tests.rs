@@ -8,7 +8,6 @@ use std::time::Duration;
 
 use tokio::io::{AsyncRead, AsyncWrite, AsyncWriteExt, BufReader};
 
-#[cfg(unix)]
 use super::pointer::{probe_and_clean_stale, write_pointer_file};
 use super::protocol::{
     handle_connection, hex_encode, hmac_tag, random_bytes, read_bounded_line, server_proof,
@@ -85,7 +84,7 @@ fn make_test_core(
         Arc::new(move || {
             p_hits.fetch_add(1, Ordering::SeqCst);
         }),
-        Arc::new(move || {
+        Arc::new(move |_| {
             s_hits.fetch_add(1, Ordering::SeqCst);
         }),
         Arc::new(move || g.load(Ordering::SeqCst)),
@@ -330,8 +329,11 @@ async fn three_timeouts_stop_listener_and_gate_timeouts_do_not_count() {
     let _ = fs::remove_dir_all(&dir);
 }
 
+static ACTIVE_TEST: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 #[test]
 fn page_load_stop_applies_to_main_only() {
+    let _exclusive = ACTIVE_TEST.lock().unwrap();
     let dir = test_temp_dir("pageload");
     let (core, _, _) = make_test_core(&dir, Config::default(), Arc::new(AtomicBool::new(false)));
     *lock_active() = Some(core.clone());
@@ -344,6 +346,35 @@ fn page_load_stop_applies_to_main_only() {
     assert!(core.is_stopped(), "main page load must stop the bridge");
 
     let _ = fs::remove_dir_all(&dir);
+}
+
+#[cfg(windows)]
+#[tokio::test]
+async fn preserve_windows_listeners_until_exit() {
+    use super::win_pipe::{create_instance, legacy_instance};
+
+    for legacy in [false, true] {
+        let dir = test_temp_dir("pipe");
+        let file = dir.join("cli").join(POINTER_FILE);
+        let name = format!(r"\\.\pipe\app.privacynotes.bridge.{}", hex_encode(&random_bytes::<16>().unwrap()));
+        let server = if legacy { legacy_instance(&name) } else { create_instance(&name, true) }.unwrap();
+        let (core, _, _) = make_test_core(&dir, Config::default(), Arc::new(AtomicBool::new(false)));
+        write_pointer_file(&file, &name, &core.key).unwrap();
+        let original = fs::read(&file).unwrap();
+        let handler = tokio::spawn(async move {
+            server.connect().await.unwrap();
+            handle_connection(core, server).await;
+        });
+
+        let result = probe_and_clean_stale(&file).await;
+        handler.await.unwrap();
+        assert_eq!(result.unwrap_err(), "already_running", "legacy={legacy}");
+        assert_eq!(fs::read(&file).unwrap(), original);
+
+        probe_and_clean_stale(&file).await.unwrap();
+        assert!(!file.exists());
+        fs::remove_dir_all(dir).unwrap();
+    }
 }
 
 #[cfg(unix)]
@@ -369,7 +400,7 @@ async fn unix_socket_mode_peer_id_and_stale_probe() {
         socket_path.clone(),
         Config::default(),
         Arc::new(|| {}),
-        Arc::new(|| {}),
+        Arc::new(|_| {}),
         Arc::new(|| false),
     );
     // Spawn a test accept loop (using tokio::spawn directly, no Tauri runtime needed).
@@ -406,4 +437,99 @@ async fn unix_socket_mode_peer_id_and_stale_probe() {
     assert!(!socket_path.exists());
 
     let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_previous_listener_cannot_answer_a_new_request() {
+    let make = || make_test_core(Path::new("synthetic"), Config::default(), Arc::new(AtomicBool::new(false))).0;
+    let request = |core: &BridgeCore| core.enqueue("notes.read".into(), serde_json::Value::Null, None).unwrap();
+    let old = make();
+    let (old_id, _) = request(&old);
+    old.take();
+    let current = make();
+    let (id, mut rx) = request(&current);
+    current.take();
+    current.reply(&old_id, "previous".into());
+    assert_eq!(rx.try_recv(), Err(tokio::sync::oneshot::error::TryRecvError::Empty));
+    current.reply(&id, "current".into());
+    assert_eq!(rx.try_recv().unwrap(), "current");
+}
+
+#[test]
+fn delayed_auto_stop_cannot_clear_another_stopped_generation() {
+    let dir = std::env::temp_dir().join(format!("pn-stop-{}", hex_encode(&random_bytes::<8>().unwrap())));
+    fs::create_dir_all(dir.join("cli")).unwrap();
+    let pointer = dir.join("cli").join(POINTER_FILE);
+    fs::write(&pointer, b"first").unwrap();
+    let make = || make_test_core(&dir, Config::default(), Arc::new(AtomicBool::new(false))).0;
+    let old = make();
+    let current = make();
+    assert!(old.stop());
+    assert!(!pointer.exists());
+    fs::write(&pointer, b"next").unwrap();
+    assert!(!old.stop());
+    assert_eq!(fs::read(&pointer).unwrap(), b"next");
+    current.stop();
+    fs::remove_dir_all(&dir).unwrap();
+    let mut active = Some(current.clone());
+    assert!(!super::clear_stopped(&mut active, &old));
+    assert!(super::clear_stopped(&mut active, &current));
+    assert!(active.is_none());
+    assert!(!super::clear_stopped(&mut active, &current));
+}
+
+#[test]
+fn replacement_waits_for_old_cleanup_before_reusing_paths() {
+    use super::state::StopStep;
+    use std::sync::mpsc::channel;
+    use std::thread;
+
+    let _exclusive = ACTIVE_TEST.lock().unwrap();
+    let dir = std::env::temp_dir().join(format!("pn-reuse-{}", hex_encode(&random_bytes::<8>().unwrap())));
+    fs::create_dir_all(dir.join("cli")).unwrap();
+    let paths = [
+        dir.join("cli").join(POINTER_FILE),
+        #[cfg(unix)]
+        dir.join(SOCKET_FILE),
+    ];
+    for path in &paths {
+        fs::write(path, b"old").unwrap();
+    }
+    let (mut old, _, _) = make_test_core(&dir, Config::default(), Arc::new(AtomicBool::new(false)));
+    let (events, observed) = channel();
+    let (resume, paused) = channel();
+    let paused = std::sync::Mutex::new(paused);
+    let timeout = Duration::from_secs(5);
+    Arc::get_mut(&mut old).unwrap().stop_probe = Some(Box::new(move |step| {
+        let pause = step == StopStep::BeforeUnlink;
+        events.send(step).unwrap();
+        if pause {
+            paused.lock().unwrap().recv_timeout(timeout).unwrap();
+        }
+    }));
+    *lock_active() = Some(old.clone());
+    let cleanup = thread::spawn(move || old.stop());
+    let next = || observed.recv_timeout(timeout).unwrap();
+    assert_eq!(next(), StopStep::BeforeUnlink);
+    thread::scope(|scope| {
+        let replacement = scope.spawn(|| {
+            super::stop_generation();
+            for path in &paths {
+                assert!(!path.exists());
+                fs::write(path, b"new").unwrap();
+            }
+        });
+        assert_eq!(next(), StopStep::Waiting);
+        assert!(super::ACTIVE.try_lock().is_err());
+        for path in &paths {
+            assert_eq!(fs::read(path).unwrap(), b"old");
+        }
+        resume.send(()).unwrap();
+        assert!(cleanup.join().unwrap());
+        replacement.join().unwrap();
+    });
+    for path in &paths {
+        assert_eq!(fs::read(path).unwrap(), b"new");
+    }
+    fs::remove_dir_all(dir).unwrap();
 }

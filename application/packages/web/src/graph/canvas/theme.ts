@@ -86,16 +86,16 @@ function readTokenColor(cs: CSSStyleDeclaration, names: readonly string[], fallb
 export function resolveGraphThemePalette(el: HTMLElement | null, dark: boolean): GraphThemePalette {
   const cs = getComputedStyle(el ?? document.documentElement);
   const labels = {} as Record<LookColor, string>;
-  const accent = readTokenColor(cs, ['--pn-accent', '--accent'], dark ? '#4A90D9' : '#1E40AF');
+  const accent = readTokenColor(cs, ['--pn-accent', '--accent'], dark ? '#96B7FF' : '#2858D9');
   for (const key of LOOK_COLORS) {
     labels[key] = readTokenColor(cs, [`--pn-label-${key}-ink`], accent);
   }
   return {
     surface: readTokenColor(cs, ['--pn-surface-2', '--pn-bg'], dark ? '#23211E' : '#FFFFFF'),
-    text: readTokenColor(cs, ['--pn-text'], dark ? '#D9D4CC' : '#0A0A0A'),
-    soft: readTokenColor(cs, ['--pn-text-soft'], dark ? '#BDB6AC' : '#404040'),
-    muted: readTokenColor(cs, ['--pn-text-muted', '--pn-muted'], dark ? '#8E887E' : '#6A6A6A'),
-    divider: readTokenColor(cs, ['--pn-divider'], dark ? '#302D29' : '#E5E5E5'),
+    text: readTokenColor(cs, ['--pn-text'], dark ? '#E4E0D9' : '#101B2D'),
+    soft: readTokenColor(cs, ['--pn-text-soft'], dark ? '#C9C4BC' : '#36445B'),
+    muted: readTokenColor(cs, ['--pn-text-muted', '--pn-muted'], dark ? '#ABA69E' : '#54637A'),
+    divider: readTokenColor(cs, ['--pn-divider'], dark ? '#403C37' : '#D4DFEF'),
     accent,
     warning: readTokenColor(cs, ['--pn-warning', '--warning'], dark ? '#FFB900' : '#973C00'),
     success: readTokenColor(cs, ['--pn-success', '--success'], dark ? '#00D492' : '#006045'),

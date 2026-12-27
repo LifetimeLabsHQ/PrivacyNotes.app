@@ -10,7 +10,7 @@ import { Button, IconTile } from './ui';
 
 const TONES = {
   danger: 'border-danger/40 bg-danger/10',
-  warning: 'border-warning/40 bg-warning/10',
+  warning: 'border-warning/40 bg-warning/5',
 } as const;
 
 export function RevealGate({

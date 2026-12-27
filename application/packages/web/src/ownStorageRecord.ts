@@ -1,38 +1,11 @@
-/**
- * The key record of a person's own storage
- * : the settings of the storage every device of the account reads
- * from our server, in `own_storage_records` (migration 0185). One row per
- * account, sealed with the account's sync key of its key epoch, like the
- * settings row: the kind, the endpoint, the bucket or folder, the region, the
- * URL style, the key ID or user name, the state of the move (T3), and, from
- * step 3, whether the notes are in the storage too (`notes: 'storage'`,
- * own-storage.md 8.2 S2; absent, the notes are on our server).
- * **Never the storage secret** (O11): each device keeps that in its own
- * secure store, typed once in the system prompt of PR 4.
- *
- * The seal carries the account and the purpose as associated data, so a
- * record moved onto another account, or another blob of the account (a
- * settings row) put in its place, does not open. Unknown fields a newer app
- * wrote ride along: a device reads only the fields it knows and seals the
- * rest back unchanged (the phrase change does), all but the few names a
- * secret would go by (O11).
- *
- * It imports no boot module, so the phrase change can read and seal the
- * record again without them (phraseChange.ts says why): the demo and
- * local-only check of its server calls is handed in by each module that uses
- * them (`guardRecordCalls`).
- */
+// Binding the seal to the account and purpose prevents substitution of
+// another account's record or a settings blob. Storage secrets stay on
+// each device and must never enter the synced record.
+import { accountAuthorization } from './sessionAccount';
 import { base64ToBytes, bytesToBase64, decryptJsonAad, encryptJsonAad, type SupabaseClient } from '@notes/shared';
 
-/**
- * The demo and local-only check of this module's server calls (7.2), handed in
- * by each module that uses them: the tab, and the phrase change from its env.
- * A static import of the lazy phrase change, this module imports no boot
- * module itself (their split chunks cost 0.47 kB of boot path, measured
- * 2026-11-24). Every check handed in counts, so a later caller cannot loosen
- * an earlier one's. With none handed in, a call throws: a caller that forgot
- * fails where it shows, never by calling out.
- */
+// Inject demo and local-only guards to keep boot modules out of the lazy
+// phrase change. Without guards, calls fail closed. Any guard can veto a call.
 const checks: Array<() => boolean> = [];
 export function guardRecordCalls(check: () => boolean): void {
   if (!checks.includes(check)) checks.push(check);
@@ -138,16 +111,8 @@ export function recordPlain(record: StorageRecord, earlier: Record<string, unkno
   return plain;
 }
 
-/**
- * The record a save writes over `earlier` (null for a first save). `next`
- * says where the storage is and the state of the move; whether the notes are
- * in the storage stays what the record it replaces says, unless `next` says
- * so itself (the notes move's one save, own-storage.md 8.13 D1). Every save
- * that replaces a record is built here: a new key, a new password, a switch
- * of the state. One that left the field out would send the account's notes
- * back to our server on every device, and a move back that lost it would
- * turn `left` with the notes still in the storage.
- */
+// Dropping the notes flag would redirect every device to the server and
+// could finish Move Back with notes still in the user's storage.
 export function recordOver(earlier: StorageRecord | null, next: StorageRecord): StorageRecord {
   return next.notes !== 'storage' && earlier?.notes === 'storage' ? { ...next, notes: 'storage' } : next;
 }
@@ -206,9 +171,7 @@ export async function removeUnreadableRecord(
   }
   if (!row) return 'removed';
   if (openRow(row, account, keyOfEpoch) !== 'unreadable') return 'opens';
-  const { data, error } = await supabase.from('own_storage_records').delete().eq('user_pubkey', account).eq('nonce', row.nonce).select('nonce');
-  if (error) throw new RecordSaveError('no-answer');
-  return Array.isArray(data) && data.length === 1 ? 'removed' : 'moved';
+  return removeRecord(supabase, account, row.nonce);
 }
 
 /**
@@ -291,7 +254,10 @@ export async function resealIfStale(
 export async function readRecordRow(supabase: SupabaseClient, account: string): Promise<RecordRow | null> {
   // The demo and a local-only vault have no server, and so no record (7.2).
   if (isBarred()) return null;
-  const { data, error } = await supabase.from('own_storage_records').select('ciphertext, nonce, key_epoch, updated_at').eq('user_pubkey', account).maybeSingle();
+  const authorization = await accountAuthorization(supabase, account);
+  if (!authorization) throw new RecordReadError('no-answer');
+  const { data, error } = await supabase.from('own_storage_records').select('ciphertext, nonce, key_epoch, updated_at')
+    .eq('user_pubkey', account).maybeSingle().setHeader('Authorization', authorization);
   // Before the owner applies 0185 there is no table: `no-table`, which the
   // phrase change reads as no record
   // , and so does the file layer's
@@ -299,6 +265,7 @@ export async function readRecordRow(supabase: SupabaseClient, account: string): 
   // files stay in our storage. The tab shows the setup with a line that it
   // cannot be saved on this server.
   if (error) throw new RecordReadError(MISSING_TABLE.has((error as { code?: string }).code ?? '') ? 'no-table' : 'no-answer');
+  if (!(await accountAuthorization(supabase, account))) throw new RecordReadError('no-answer');
   if (!data) return null;
   const row = data as { ciphertext: unknown; nonce: unknown; key_epoch: unknown; updated_at?: unknown };
   if (typeof row.ciphertext !== 'string' || typeof row.nonce !== 'string' || typeof row.key_epoch !== 'number') throw new Error('own storage record: bad row');

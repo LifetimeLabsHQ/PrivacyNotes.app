@@ -8,11 +8,14 @@ import { NO_TEXT_ASSIST } from './formFields';
 import { bindingKeyText, keyText } from './shortcutMatch';
 import { findTextMatches, type TextMatch } from './markdownSourceSearch';
 
+const iconCls = 'text-pn-muted shrink-0 ms-0.5 me-0.5';
+
 type Props = {
   mode: 'find' | 'replace';
   /** The source text as it is now. */
   text: string;
-  /** Bumped by the parent on every open so the search input refocuses + selects. */
+  /** Bumped by the parent on every open so the search input refocuses + selects;
+   *  0 for a bar a list search opened, which leaves the focus where it is. */
   focusTick: number;
   /** The textarea's selection when the bar opened, a single short line. */
   initialQuery: string;
@@ -41,17 +44,28 @@ export function SourceSearchBar({ mode, text, focusTick, initialQuery, onHits, o
   const [query, setQuery] = useState(initialQuery);
   const [replacement, setReplacement] = useState('');
   const [caseSensitive, setCaseSensitive] = useState(false);
-  const [active, setActive] = useState(0);
+  const [active, setActive] = useState<number | { after: number }>(0);
   // How many matches the last replace-all rewrote, shown in the count slot
   // until the next search change or step, so a replace-all does not end on a
   // red "0/0".
   const [replaced, setReplaced] = useState<number | null>(null);
 
-  const matches = useMemo(
+  const all = useMemo(
     () => findTextMatches(text, query, mode === 'replace' && caseSensitive),
     [text, query, caseSensitive, mode],
   );
-  const current = matches.length === 0 ? -1 : Math.min(active, matches.length - 1);
+  // A match crossing the replacement boundary can hide the next match,
+  // as in replacing aa with ba in aaaa. Search the untouched suffix first.
+  const matches = useMemo(() => {
+    if (typeof active === 'number') return all;
+    const { after } = active;
+    if (!all.some((m) => m.from < after && after < m.to)) return all;
+    const rest = findTextMatches(text.slice(after), query, mode === 'replace' && caseSensitive);
+    if (!rest.length) return all;
+    return [...all.filter((m) => m.to <= after), ...rest.map(({ from, to }) => ({ from: from + after, to: to + after }))];
+  }, [active, all, caseSensitive, mode, query, text]);
+  const index = typeof active === 'number' ? active : Math.max(0, matches.findIndex(m => m.from >= active.after));
+  const current = Math.min(index, matches.length - 1);
 
   useEffect(() => { onHits(matches, current); }, [matches, current, onHits]);
   useEffect(() => () => onHits([], -1), [onHits]);
@@ -63,7 +77,7 @@ export function SourceSearchBar({ mode, text, focusTick, initialQuery, onHits, o
 
   useEffect(() => {
     const el = searchRef.current;
-    if (!el) return;
+    if (!el || focusTick === 0) return;
     el.focus();
     el.select();
   }, [focusTick]);
@@ -78,14 +92,14 @@ export function SourceSearchBar({ mode, text, focusTick, initialQuery, onHits, o
     const m = matches[current];
     if (!m) return;
     setReplaced(null);
+    setActive({ after: m.from + replacement.length });
     onReplaceOne(m, replacement);
   };
 
   const replaceEvery = () => {
     if (matches.length === 0) return;
-    const n = matches.length;
     onReplaceAll(matches, replacement);
-    setReplaced(n);
+    setReplaced(matches.length);
   };
 
   // Tab goes from the search to the replacement and Shift+Tab back, the
@@ -126,10 +140,7 @@ export function SourceSearchBar({ mode, text, focusTick, initialQuery, onHits, o
         : hasQuery
           ? '0/0'
           : '';
-  const iconCls = 'text-pn-muted shrink-0 ms-0.5 me-0.5';
-  const closeLabel = mode === 'replace'
-    ? t('common:actions.close')
-    : t('common:actions.close');
+  const closeLabel = t('common:actions.close');
 
   return (
     <div className={`pointer-events-auto mt-1 me-2 flex flex-col gap-1 rounded-lg border border-divider bg-surface-1 shadow-lg px-1.5 py-1 ${
@@ -179,44 +190,68 @@ export function SourceSearchBar({ mode, text, focusTick, initialQuery, onHits, o
         </HoverLabel>
       </div>
       {mode === 'replace' && (
-        <div className="flex items-center gap-0.5">
-          <ArrowsLeftRight className={iconCls} />
-          <input
-            type="text"
-            value={replacement}
-            ref={replaceRef}
-            onChange={(e) => setReplacement(e.target.value)}
-            onKeyDown={onReplaceKeyDown}
-            placeholder={t('find.replacePlaceholder')}
-            aria-label={t('find.replaceLabel')}
-            {...NO_TEXT_ASSIST}
-            autoComplete="off"
-            className={BAR_INPUT}
-          />
-          <HoverLabel label={t('find.replaceTitle')} keys={bindingKeyText({ key: 'Enter' })} position="below">
-            <button
-              type="button"
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={replaceOne}
-              disabled={total === 0}
-              className={TEXT_BTN}
-            >
-              {t('find.replace')}
-            </button>
-          </HoverLabel>
-          <HoverLabel label={t('find.replaceAllTitle')} position="below-end">
-            <button
-              type="button"
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={replaceEvery}
-              disabled={total === 0}
-              className={TEXT_BTN}
-            >
-              {t('find.replaceAll')}
-            </button>
-          </HoverLabel>
-        </div>
+        <ReplaceRow
+          replaceRef={replaceRef} replacement={replacement} setReplacement={setReplacement}
+          onKeyDown={onReplaceKeyDown} replaceOne={replaceOne} replaceEvery={replaceEvery}
+          total={total}
+        />
       )}
+    </div>
+  );
+}
+
+export function ReplaceRow({
+  replaceRef, replacement, setReplacement, onKeyDown, replaceOne, replaceEvery, total, canReplace = total > 0, dir,
+}: {
+  replaceRef: React.Ref<HTMLInputElement>;
+  replacement: string;
+  setReplacement: (value: string) => void;
+  onKeyDown: React.KeyboardEventHandler<HTMLInputElement>;
+  replaceOne: () => void;
+  replaceEvery: () => void;
+  total: number;
+  canReplace?: boolean;
+  dir?: 'auto';
+}) {
+  const { t } = useTranslation('editor');
+  return (
+    <div className="flex items-center gap-0.5">
+      <ArrowsLeftRight className={iconCls} />
+      <input
+        dir={dir}
+        type="text"
+        value={replacement}
+        ref={replaceRef}
+        onChange={(e) => setReplacement(e.target.value)}
+        onKeyDown={onKeyDown}
+        placeholder={t('find.replacePlaceholder')}
+        aria-label={t('find.replaceLabel')}
+        {...NO_TEXT_ASSIST}
+        autoComplete="off"
+        className={BAR_INPUT}
+      />
+      <HoverLabel label={t('find.replaceTitle')} keys={bindingKeyText({ key: 'Enter' })} position="below">
+        <button
+          type="button"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={replaceOne}
+          disabled={!canReplace}
+          className={TEXT_BTN}
+        >
+          {t('find.replace')}
+        </button>
+      </HoverLabel>
+      <HoverLabel label={t('find.replaceAllTitle')} position="below-end">
+        <button
+          type="button"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={replaceEvery}
+          disabled={total === 0}
+          className={TEXT_BTN}
+        >
+          {t('find.replaceAll')}
+        </button>
+      </HoverLabel>
     </div>
   );
 }

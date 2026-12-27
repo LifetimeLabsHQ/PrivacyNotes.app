@@ -33,7 +33,7 @@ export function SourceTile({ icon, label, detail, open, panelId, disabled, onTog
       {icon}
       <span className="min-w-0 flex-1 flex flex-col">
         <span className="text-small font-medium leading-tight hyphens-auto break-words">{label}</span>
-        <span className="truncate text-meta text-pn-muted mt-0.5">{detail}</span>
+        <span className="truncate text-meta text-pn-soft mt-0.5">{detail}</span>
       </span>
     </button>
   );

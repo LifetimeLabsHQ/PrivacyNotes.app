@@ -13,6 +13,7 @@
 //! the main window forward instead (`ninja_dismiss`).
 
 use std::str::FromStr;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use tauri::plugin::TauriPlugin;
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, Runtime, WebviewUrl, WebviewWindow, WebviewWindowBuilder, Window, WindowEvent};
@@ -43,6 +44,8 @@ pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
 #[tauri::command]
 pub fn set_ninja_shortcut<R: Runtime>(app: AppHandle<R>, accelerator: Option<String>) -> Result<Option<String>, String> {
     let mut current = CURRENT.lock().map_err(|e| e.to_string())?;
+    // gate::dispatch holds off new prompts through this synchronous registration.
+    if crate::gate::is_open() { return Err("busy".into()); }
     if let Some(old) = current.take() {
         let _ = app.global_shortcut().unregister(old);
     }
@@ -64,21 +67,77 @@ pub fn ninja_dismiss<R: Runtime>(app: AppHandle<R>, reveal: bool) {
     dismiss(&app, reveal);
 }
 
-fn pressed<R: Runtime>(app: &AppHandle<R>) {
+static SUMMONED: AtomicBool = AtomicBool::new(false);
+
+fn destination(sender: &str, event: &str, visible: bool) -> Option<&'static str> {
+    if sender == "main" && event == "pn-ninja-note-result" { return Some(LABEL) }
+    if !visible { return None }
+    match (sender, event) {
+        ("main", "pn-ninja-frame" | "pn-ninja-note-mode") => Some(LABEL),
+        (LABEL, "pn-ninja-sync" | "pn-ninja-input" | "pn-ninja-key" | "pn-ninja-pointer" | "pn-ninja-note") => Some("main"),
+        _ => None,
+    }
+}
+
+#[tauri::command]
+pub fn ninja_message<R: Runtime>(window: WebviewWindow<R>, event: String, payload: serde_json::Value) {
+    let app = window.app_handle();
+    if window.label() == "main" && event == "pn-ninja-wipe" {
+        wipe(app);
+        return;
+    }
+    let active = SUMMONED.load(Ordering::SeqCst) && !crate::gate::is_open() && open_box(app).is_some();
+    if let Some(target) = destination(window.label(), &event, active) {
+        let _ = app.emit_to(target, &event, payload);
+    }
+}
+
+fn wipe<R: Runtime>(app: &AppHandle<R>) {
+    SUMMONED.store(false, Ordering::SeqCst);
+    let _ = app.emit_to(LABEL, "pn-ninja-frame", serde_json::json!({"locked":true,"queue":false,"wipe":true}));
+}
+
+#[test]
+fn only_visible_box_and_main_exchange_messages() {
+    assert_eq!(destination("ninja", "pn-ninja-input", true), Some("main"));
+    assert_eq!(destination("main", "pn-ninja-frame", true), Some("ninja"));
+    for label in ["about", "main", "ninja"] {
+        for event in ["pn-ninja-open", "pn-ninja-toggle", "pn-ninja-close"] {
+            assert_eq!(destination(label, event, true), None);
+        }
+        assert_eq!(destination(label, "pn-ninja-input", false), None);
+        assert_eq!(destination(label, "pn-ninja-frame", false), None);
+    }
+    // A save started while visible can finish after focus moves away.
+    for visible in [false, true] {
+        assert_eq!(destination("main", "pn-ninja-note-result", visible), Some(LABEL));
+        for sender in ["ninja", "about"] {
+            assert_eq!(destination(sender, "pn-ninja-note-result", visible), None);
+        }
+    }
+    assert_eq!(destination("ninja", "pn-ninja-note", false), None);
+    assert_eq!(destination("about", "pn-ninja-note", true), None);
+    assert_eq!(destination("main", "pn-ninja-key", true), None);
+    assert_eq!(destination("ninja", "pn-ninja-frame", true), None);
+}
+
+#[derive(Debug, PartialEq, Eq)]
+enum Press { Main, Dismiss, Summon }
+
+fn press_action(main_focused: bool, box_visible: bool) -> Press {
+    if main_focused { Press::Main } else if box_visible { Press::Dismiss } else { Press::Summon }
+}
+
+pub fn pressed<R: Runtime>(app: &AppHandle<R>) {
     if crate::gate::is_open() {
         return;
     }
-    // In the main window the key is Cmd+K: Ninja opens or closes there.
-    if let Some(main) = app.get_webview_window("main") {
-        if main.is_visible().unwrap_or(false) && main.is_focused().unwrap_or(false) {
-            let _ = app.emit_to("main", "pn-ninja-toggle", ());
-            return;
-        }
-    }
-    if open_box(app).is_some() {
-        dismiss(app, false);
-    } else {
-        summon(app);
+    let focused = app.get_webview_window("main")
+        .is_some_and(|w| w.is_visible().unwrap_or(false) && w.is_focused().unwrap_or(false));
+    match press_action(focused, !focused && open_box(app).is_some()) {
+        Press::Main => { let _ = app.emit_to("main", "pn-ninja-toggle", ()); }
+        Press::Dismiss => dismiss(app, false),
+        Press::Summon => summon(app),
     }
 }
 
@@ -87,9 +146,8 @@ fn open_box<R: Runtime>(app: &AppHandle<R>) -> Option<WebviewWindow<R>> {
     app.get_webview_window(LABEL).filter(|w| w.is_visible().unwrap_or(false))
 }
 
-/// Show the box. Also `--ninja` on a second launch, the key on Wayland.
 /// Never while the prompt for a storage secret is open (`suspend`).
-pub fn summon<R: Runtime>(app: &AppHandle<R>) {
+fn summon<R: Runtime>(app: &AppHandle<R>) {
     if crate::gate::is_open() {
         return;
     }
@@ -124,6 +182,7 @@ fn open<R: Runtime>(app: &AppHandle<R>, window: &WebviewWindow<R>) {
         let _ = window.hide();
         return;
     }
+    SUMMONED.store(true, Ordering::SeqCst);
     let _ = app.emit_to("main", "pn-ninja-open", ());
     let _ = app.emit_to(LABEL, "pn-ninja-shown", ());
 }
@@ -148,29 +207,39 @@ fn show<R: Runtime>(window: &WebviewWindow<R>) {
 /// itself with it. Without an X11 window the time is 0, as before.
 #[cfg(target_os = "linux")]
 fn show<R: Runtime>(window: &WebviewWindow<R>) {
-    let _ = window.show();
     let w = window.clone();
     let _ = window.run_on_main_thread(move || {
         use gtk::prelude::*;
-        let Ok(gtk_window) = w.gtk_window() else { return };
-        let time = gtk_window
-            .window()
-            .and_then(|g| g.downcast::<gdkx11::X11Window>().ok())
-            .map(|x| gdkx11::x11_get_server_time(&x))
-            .unwrap_or(0);
-        gtk_window.present_with_time(time);
+        show_linux(crate::gate::is_open, || { let _ = w.show(); }, || {
+            let Ok(gtk_window) = w.gtk_window() else { return };
+            let time = gtk_window
+                .window()
+                .and_then(|g| g.downcast::<gdkx11::X11Window>().ok())
+                .map(|x| gdkx11::x11_get_server_time(&x))
+                .unwrap_or(0);
+            gtk_window.present_with_time(time);
+        });
     });
+}
+
+#[cfg(any(target_os = "linux", test))]
+fn show_linux(busy: impl Fn() -> bool, show: impl FnOnce(), present: impl FnOnce()) {
+    if busy() { return; }
+    show();
+    if !busy() { present(); }
 }
 
 fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<WebviewWindow<R>> {
     let builder = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App("index.html?ninja-window=1".into()))
         .on_navigation(crate::navigation::guard(app))
+        .on_new_window(|_, _| tauri::webview::NewWindowResponse::Deny)
         .on_web_resource_request(crate::script_csp::hook(app));
     // Windows: every web view of the app shares one WebView2 environment, so
     // the box starts with the main window's browser options, or WebView2
-    // refuses it (0x8007139F). A debug build adds the DevTools port there.
+    // refuses it (0x8007139F). Let show() request focus. Focusing the hidden
+    // WebView2 during creation can queue a blur that dismisses the first show.
     #[cfg(windows)]
-    let builder = builder.additional_browser_args(&crate::webview2_args(app));
+    let builder = builder.focused(false).additional_browser_args(&crate::webview2_args(app));
     let window = builder
         .title("Ninja")
         .inner_size(WIDTH, HEIGHT)
@@ -186,8 +255,18 @@ fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<WebviewWindow<R>> {
         .build()?;
     #[cfg(target_os = "macos")]
     panel::convert(&window);
+    #[cfg(any(target_os = "windows", target_os = "linux"))]
+    crate::window_shell::gate_script_dialogs(&window);
     #[cfg(target_os = "windows")]
-    prime(&window);
+    {
+        crate::window_shell::disable_browser_accelerator_keys(&window);
+        if crate::gate::is_open() {
+            // A first show after the prompt still needs a primed window.
+            window.destroy()?;
+            return Err(tauri::Error::WindowNotFound);
+        }
+        prime(&window);
+    }
     Ok(window)
 }
 
@@ -224,6 +303,7 @@ fn place<R: Runtime>(app: &AppHandle<R>, window: &WebviewWindow<R>) {
 }
 
 fn dismiss<R: Runtime>(app: &AppHandle<R>, reveal: bool) {
+    SUMMONED.store(false, Ordering::SeqCst);
     let Some(window) = open_box(app) else { return };
     let _ = window.hide();
     let _ = app.emit_to(LABEL, "pn-ninja-hidden", ());
@@ -240,25 +320,36 @@ fn dismiss<R: Runtime>(app: &AppHandle<R>, reveal: bool) {
 /// box closes and stays shut, since it hands its text to the main window.
 /// The focus stays where it is. `resume` takes the key again.
 pub fn suspend<R: Runtime>(app: &AppHandle<R>) {
+    SUMMONED.store(false, Ordering::SeqCst);
     // Copied out: the plugin's call waits for the main thread, where
     // `set_ninja_shortcut` takes the same lock.
     let current = *CURRENT.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     if let Some(shortcut) = current {
         let _ = app.global_shortcut().unregister(shortcut);
     }
-    if let Some(window) = open_box(app) {
+    if let Some(window) = app.get_webview_window(LABEL) {
+        let visible = window.is_visible().unwrap_or(false);
+        let _ = window.set_enabled(false);
         let _ = window.hide();
-        let _ = app.emit_to(LABEL, "pn-ninja-hidden", ());
-        let _ = app.emit_to("main", "pn-ninja-close", ());
+        if visible {
+            let _ = app.emit_to(LABEL, "pn-ninja-hidden", ());
+            let _ = app.emit_to("main", "pn-ninja-close", ());
+        }
     }
 }
 
 pub fn resume<R: Runtime>(app: &AppHandle<R>) {
+    if crate::gate::is_open() {
+        return;
+    }
+    if let Some(window) = app.get_webview_window(LABEL) {
+        let _ = window.set_enabled(true);
+    }
     let current = *CURRENT.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let Some(shortcut) = current else { return };
     let _ = app.global_shortcut().register(shortcut);
     // A key set in the meantime replaced this one: let this one go again.
-    if *CURRENT.lock().unwrap_or_else(std::sync::PoisonError::into_inner) != Some(shortcut) {
+    if crate::gate::is_open() || *CURRENT.lock().unwrap_or_else(std::sync::PoisonError::into_inner) != Some(shortcut) {
         let _ = app.global_shortcut().unregister(shortcut);
     }
 }
@@ -268,7 +359,11 @@ pub fn resume<R: Runtime>(app: &AppHandle<R>) {
 /// keep the app running with no window and no tray icon.
 pub fn on_window_event<R: Runtime>(window: &Window<R>, event: &WindowEvent) {
     match (window.label(), event) {
+        (LABEL, WindowEvent::Focused(true) | WindowEvent::Moved(_) | WindowEvent::Resized(_)) if crate::gate::is_open() => {
+            let _ = window.hide();
+        }
         (LABEL, WindowEvent::Focused(false)) => {
+            SUMMONED.store(false, Ordering::SeqCst);
             if window.is_visible().unwrap_or(false) {
                 let _ = window.hide();
                 let _ = window.app_handle().emit_to(LABEL, "pn-ninja-hidden", ());
@@ -284,7 +379,7 @@ pub fn on_window_event<R: Runtime>(window: &Window<R>, event: &WindowEvent) {
     }
 }
 
-/// A second launch with `--ninja` opens the box (the Wayland key, N8).
+/// A second launch with `--ninja` toggles Ninja (the Wayland key, N8).
 pub fn wants_box(args: &[String]) -> bool {
     args.iter().any(|a| a == "--ninja")
 }
@@ -349,17 +444,17 @@ mod panel {
     }
 
     pub fn convert<R: Runtime>(window: &WebviewWindow<R>) {
-        let Ok(ns) = window.ns_window() else { return };
-        let ns = ns as usize;
+        let w = window.clone();
         // SAFETY: Runs on the main thread; ns is the window's live NSWindow pointer and class_getInstanceSize guards object_setClass.
         let _ = window.run_on_main_thread(move || unsafe {
-            let obj = ns as *mut AnyObject;
+            let Ok(ns) = w.ns_window() else { return };
+            let obj = ns.cast::<AnyObject>();
+            if obj.is_null() { return; }
             let Some(panel) = class() else {
                 eprintln!("ninja panel: no NSPanel subclass");
                 return;
             };
             let (need, have) = (class_getInstanceSize(panel), class_getInstanceSize(object_getClass(obj)));
-            eprintln!("ninja panel: panel size {need}, window size {have}");
             if need > have {
                 return;
             }
@@ -373,7 +468,6 @@ mod panel {
             if responds {
                 let _: () = msg_send![obj, _setPreventsActivation: true];
             }
-            eprintln!("ninja panel: prevents activation {responds}");
             let _: () = msg_send![obj, setHidesOnDeactivate: false];
             // Not part of the app's Hide (Cmd+H): a window of a hidden app
             // that comes forward unhides the app, and its main window with it.
@@ -389,11 +483,13 @@ mod panel {
     /// app. Queued after `convert` on the main thread, so the first show
     /// already finds the panel.
     pub fn show<R: Runtime>(window: &WebviewWindow<R>) {
-        let Ok(ns) = window.ns_window() else { return };
-        let ns = ns as usize;
+        let w = window.clone();
         // SAFETY: Runs on the main thread; ns is the window's live NSWindow/NSPanel pointer.
         let _ = window.run_on_main_thread(move || unsafe {
-            let obj = ns as *mut AnyObject;
+            let Ok(ns) = w.ns_window() else { return };
+            let obj = ns.cast::<AnyObject>();
+            if obj.is_null() { return; }
+            if crate::gate::is_open() { return; }
             let _: () = msg_send![obj, makeKeyAndOrderFront: std::ptr::null::<AnyObject>()];
             if !CONVERTED.load(Ordering::SeqCst) {
                 if let Some(app) = AnyClass::get(c"NSApplication") {
@@ -475,4 +571,24 @@ mod front {
 mod front {
     pub fn remember() {}
     pub fn restore() {}
+}
+
+#[test]
+fn either_shortcut_toggles_in_the_focused_window_or_above_other_apps() {
+    assert_eq!(press_action(true, false), Press::Main);
+    assert_eq!(press_action(false, true), Press::Dismiss);
+    assert_eq!(press_action(false, false), Press::Summon);
+}
+
+#[test]
+fn a_queued_linux_show_checks_before_showing_or_presenting() {
+    let shown = std::cell::Cell::new(false);
+    let presented = std::cell::Cell::new(false);
+    let queued = |busy| show_linux(|| busy, || shown.set(true), || presented.set(true));
+    queued(true);
+    assert!(!shown.get() && !presented.get());
+    queued(false);
+    assert!(shown.get() && presented.get());
+    let busy = std::cell::Cell::new(false);
+    show_linux(|| busy.get(), || busy.set(true), || panic!("prompt opened before presentation"));
 }

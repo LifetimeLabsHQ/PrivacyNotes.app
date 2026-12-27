@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Eye, Funnel, Gift } from './icons';
 import { dayKindColor } from './MonthGrid';
 import type { DayKind } from './notesViewUtils';
-import { CALENDAR_KINDS, setHiddenKinds } from './calendarLegend';
+import { CALENDAR_KINDS, calendarKindLabel, setHiddenKinds } from './calendarLegend';
 import { typeGlyph } from './NoteRow';
 import { HoverLabel } from './HoverLabel';
 import { Switch } from './Switch';
@@ -49,7 +49,7 @@ export function CalendarKindsMenu({ hiddenKinds }: { hiddenKinds: ReadonlySet<Da
                 label={
                   <span className="flex min-w-0 items-center gap-2">
                     <Glyph aria-hidden="true" className={`shrink-0 ${dayKindColor(kind)}`} />
-                    <span className="truncate">{t(`calendar.kinds.${kind}`)}</span>
+                    <span className="truncate">{t(calendarKindLabel(kind))}</span>
                   </span>
                 }
                 checked={!off}

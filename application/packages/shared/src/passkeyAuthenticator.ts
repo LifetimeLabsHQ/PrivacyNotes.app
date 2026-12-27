@@ -4,36 +4,38 @@
  *  checked the origin, the RP ID and the user's consent (the extension's door
  *  and prompts). */
 
-import { p256 } from '@noble/curves/nist.js';
+import { p256, p384 } from '@noble/curves/nist.js';
 import { hmac } from '@noble/hashes/hmac.js';
 import { sha256 } from '@noble/hashes/sha2.js';
-import { randomBytes } from '@noble/hashes/utils.js';
+import { concatBytes as concat, randomBytes } from '@noble/hashes/utils.js';
 import { encodeCbor, type CborKey, type CborValue } from './cbor.js';
 import { base64urlToBytes, bytesToBase64url } from './crypto.js';
-import { p256Pkcs8, p256Pkcs8Scalar, parseSitePasskey, SITE_PASSKEY_LIMITS, SITE_PASSKEY_PRF_SECRET_BYTES, type SitePasskey } from './sitePasskey.js';
+import { p256Pkcs8, p384Pkcs8, passkeyPkcs8Scalar, parseSitePasskey, SITE_PASSKEY_LIMITS, SITE_PASSKEY_PRF_SECRET_BYTES, type SitePasskey } from './sitePasskey.js';
 
-/** COSE algorithm ES256 (ECDSA P-256 SHA-256), the only one this makes. */
+/** COSE algorithm ES256 (ECDSA P-256 SHA-256). */
 export const COSE_ALG_ES256 = -7;
+/** COSE algorithm ES384 (ECDSA P-384 SHA-384). */
+export const COSE_ALG_ES384 = -35;
+export type SitePasskeyAlg = typeof COSE_ALG_ES256 | typeof COSE_ALG_ES384;
+
+/** Pick a supported COSE algorithm from `pubKeyCredParams` (WebAuthn L3: empty
+ *  defaults to ES256; prefers ES256 when offered, else ES384). */
+export function pickPasskeyAlgorithm(params: readonly { type?: string; alg?: number }[]): SitePasskeyAlg | null {
+  if (params.length === 0) return COSE_ALG_ES256;
+  if (params.some((p) => p?.type === 'public-key' && p.alg === COSE_ALG_ES256)) return COSE_ALG_ES256;
+  if (params.some((p) => p?.type === 'public-key' && p.alg === COSE_ALG_ES384)) return COSE_ALG_ES384;
+  return null;
+}
 
 /** The authenticator data flags (WebAuthn section 6.1). UV is set because an
  *  unlocked extension counts as verified (P22); BE and BS because the
  *  passkey syncs with the Vault. */
 export const AUTH_DATA_FLAGS = { UP: 0x01, UV: 0x04, BE: 0x08, BS: 0x10, AT: 0x40 } as const;
 
-/** What `getTransports()` answers. */
-export const SITE_PASSKEY_TRANSPORTS = ['internal', 'hybrid'] as const;
+/** What `getTransports()` answers (lexicographically sorted per WebAuthn L3). */
+export const SITE_PASSKEY_TRANSPORTS = ['hybrid', 'internal'] as const;
 
 const CREDENTIAL_ID_BYTES = 16;
-
-function concat(...parts: Uint8Array[]): Uint8Array {
-  const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
-  let at = 0;
-  for (const p of parts) {
-    out.set(p, at);
-    at += p.length;
-  }
-  return out;
-}
 
 const text = (s: string): Uint8Array => new TextEncoder().encode(s);
 
@@ -96,15 +98,33 @@ export function coseKeyEs256(publicKey: Uint8Array): Uint8Array {
   ]));
 }
 
+/** The COSE_Key of a P-384 public key (97-byte uncompressed point):
+ *  `{1: 2, 3: -35, -1: 2, -2: x, -3: y}` in canonical CBOR. */
+export function coseKeyEs384(publicKey: Uint8Array): Uint8Array {
+  if (publicKey.length !== 97 || publicKey[0] !== 0x04) throw new Error('p384 public key malformed');
+  return encodeCbor(new Map<CborKey, CborValue>([
+    [1, 2], // kty: EC2
+    [3, COSE_ALG_ES384], // alg
+    [-1, 2], // crv: P-384
+    [-2, publicKey.slice(1, 49)], // x
+    [-3, publicKey.slice(49, 97)], // y
+  ]));
+}
+
 /** Authenticator data (WebAuthn section 6.1): SHA-256 of the RP ID, the
  *  flags, a zero signature counter, and, when `attested` is given, the
  *  attested credential data (zero AAGUID, id length, id, COSE key) with AT. */
-export function authenticatorData(rpId: string, flags: number, attested?: { credentialId: Uint8Array; publicKey: Uint8Array }): Uint8Array {
+export function authenticatorData(
+  rpId: string,
+  flags: number,
+  attested?: { credentialId: Uint8Array; publicKey: Uint8Array; alg?: SitePasskeyAlg },
+): Uint8Array {
   const head = concat(sha256(text(rpId)), Uint8Array.of(flags), new Uint8Array(4));
   if (!attested) return head;
   const id = attested.credentialId;
   if (id.length < 1 || id.length > 1023) throw new Error('credential id length');
-  return concat(head, new Uint8Array(16), Uint8Array.of(id.length >>> 8, id.length & 0xff), id, coseKeyEs256(attested.publicKey));
+  const cose = attested.alg === COSE_ALG_ES384 ? coseKeyEs384(attested.publicKey) : coseKeyEs256(attested.publicKey);
+  return concat(head, new Uint8Array(16), Uint8Array.of(id.length >>> 8, id.length & 0xff), id, cose);
 }
 
 /** The attestation object of attestation `none`:
@@ -117,13 +137,20 @@ export function noneAttestationObject(authData: Uint8Array): Uint8Array {
   ]));
 }
 
-// SubjectPublicKeyInfo of id-ecPublicKey on prime256v1, up to the point (RFC 5480).
+// SubjectPublicKeyInfo of id-ecPublicKey on prime256v1 / secp384r1, up to the point (RFC 5480).
 const SPKI_P256_PREFIX = '3059301306072a8648ce3d020106082a8648ce3d030107034200';
+const SPKI_P384_PREFIX = '3076301006072a8648ce3d020106052b81040022036200';
 
 /** The SPKI DER of a P-256 public key, what `getPublicKey()` answers. */
 export function p256Spki(publicKey: Uint8Array): Uint8Array {
   if (publicKey.length !== 65 || publicKey[0] !== 0x04) throw new Error('p256 public key malformed');
   return concat(Uint8Array.from(SPKI_P256_PREFIX.match(/../g) ?? [], (h) => parseInt(h, 16)), publicKey);
+}
+
+/** The SPKI DER of a P-384 public key, what `getPublicKey()` answers for ES384. */
+export function p384Spki(publicKey: Uint8Array): Uint8Array {
+  if (publicKey.length !== 97 || publicKey[0] !== 0x04) throw new Error('p384 public key malformed');
+  return concat(Uint8Array.from(SPKI_P384_PREFIX.match(/../g) ?? [], (h) => parseInt(h, 16)), publicKey);
 }
 
 // ------------------------------------------------------------------
@@ -169,6 +196,8 @@ export interface CreateSitePasskeyInput {
   crossOrigin?: boolean;
   /** Serialized origin of the top-level document when `crossOrigin` is true. */
   topOrigin?: string;
+  /** COSE algorithm to generate: ES256 (-7, default) or ES384 (-35). */
+  alg?: SitePasskeyAlg;
 }
 
 export interface SitePasskeyRegistration {
@@ -182,7 +211,7 @@ export interface SitePasskeyRegistration {
   authenticatorData: Uint8Array;
   /** SPKI DER, for `getPublicKey()`. */
   publicKey: Uint8Array;
-  publicKeyAlgorithm: typeof COSE_ALG_ES256;
+  publicKeyAlgorithm: SitePasskeyAlg;
   transports: string[];
   clientExtensionResults: { prf?: { enabled: true; results?: PrfValues } };
 }
@@ -197,11 +226,12 @@ function clip(name: string): string {
  *  origin, RP ID or user id the passkey could not hold. */
 export function createSitePasskey(input: CreateSitePasskeyInput): SitePasskeyRegistration {
   const { rpId, origin, challenge, user } = input;
+  const alg: SitePasskeyAlg = input.alg === COSE_ALG_ES384 ? COSE_ALG_ES384 : COSE_ALG_ES256;
   const crossOrigin = input.crossOrigin === true;
   checkOrigin(origin, rpId, input.relatedOriginVerified, crossOrigin, input.topOrigin);
   if (user.id.length < 1 || user.id.length > 64) throw new Error('passkey user id length');
-  const scalar = p256.utils.randomSecretKey();
-  const point = p256.getPublicKey(scalar, false);
+  const scalar = alg === COSE_ALG_ES384 ? p384.utils.randomSecretKey() : p256.utils.randomSecretKey();
+  const point = alg === COSE_ALG_ES384 ? p384.getPublicKey(scalar, false) : p256.getPublicKey(scalar, false);
   const rawId = randomBytes(CREDENTIAL_ID_BYTES);
   const passkey = parseSitePasskey({
     v: 1,
@@ -210,13 +240,13 @@ export function createSitePasskey(input: CreateSitePasskeyInput): SitePasskeyReg
     userHandle: bytesToBase64url(user.id),
     userName: clip(user.name),
     displayName: clip(user.displayName),
-    key: bytesToBase64url(p256Pkcs8(scalar, point)),
+    key: bytesToBase64url(alg === COSE_ALG_ES384 ? p384Pkcs8(scalar, point) : p256Pkcs8(scalar, point)),
     prfSecret: bytesToBase64url(randomBytes(SITE_PASSKEY_PRF_SECRET_BYTES)),
     created: new Date().toISOString(),
   } satisfies SitePasskey);
   if (!passkey) throw new Error('passkey rp id malformed');
   const { UP, UV, BE, BS, AT } = AUTH_DATA_FLAGS;
-  const authData = authenticatorData(rpId, UP | UV | BE | BS | AT, { credentialId: rawId, publicKey: point });
+  const authData = authenticatorData(rpId, UP | UV | BE | BS | AT, { credentialId: rawId, publicKey: point, alg });
   const wantsPrf = input.prf === true || input.prfEval !== undefined;
   return {
     passkey,
@@ -225,8 +255,8 @@ export function createSitePasskey(input: CreateSitePasskeyInput): SitePasskeyReg
     clientDataJSON: clientDataJson('webauthn.create', challenge, origin, crossOrigin, input.topOrigin),
     attestationObject: noneAttestationObject(authData),
     authenticatorData: authData,
-    publicKey: p256Spki(point),
-    publicKeyAlgorithm: COSE_ALG_ES256,
+    publicKey: alg === COSE_ALG_ES384 ? p384Spki(point) : p256Spki(point),
+    publicKeyAlgorithm: alg,
     transports: [...SITE_PASSKEY_TRANSPORTS],
     clientExtensionResults: wantsPrf
       ? { prf: input.prfEval ? { enabled: true, results: prfResults(passkey, input.prfEval) } : { enabled: true } }
@@ -238,6 +268,8 @@ export interface AssertSitePasskeyInput {
   passkey: SitePasskey;
   origin: string;
   challenge: Uint8Array;
+  /** True when the page asked for the `prf` extension at all. */
+  prf?: boolean;
   /** `extensions.prf.eval`. */
   prfEval?: PrfValues;
   /** `extensions.prf.evalByCredential`, keyed by unpadded base64url
@@ -259,7 +291,7 @@ export interface SitePasskeyAssertion {
   /** DER ECDSA over `authenticatorData || SHA-256(clientDataJSON)`. */
   signature: Uint8Array;
   userHandle: Uint8Array;
-  clientExtensionResults: { prf?: { results: PrfValues } };
+  clientExtensionResults: { prf?: { results?: PrfValues } };
 }
 
 /** Sign in to a site with a stored passkey. Throws on a passkey whose key
@@ -268,13 +300,16 @@ export function assertSitePasskey(input: AssertSitePasskeyInput): SitePasskeyAss
   const { passkey, origin, challenge } = input;
   const crossOrigin = input.crossOrigin === true;
   checkOrigin(origin, passkey.rpId, input.relatedOriginVerified, crossOrigin, input.topOrigin);
-  const scalar = p256Pkcs8Scalar(base64urlToBytes(passkey.key));
-  if (!scalar) throw new Error('passkey key malformed');
+  const parsedKey = passkeyPkcs8Scalar(base64urlToBytes(passkey.key));
+  if (!parsedKey) throw new Error('passkey key malformed');
   const { UP, UV, BE, BS } = AUTH_DATA_FLAGS;
   const authData = authenticatorData(passkey.rpId, UP | UV | BE | BS);
   const clientData = clientDataJson('webauthn.get', challenge, origin, crossOrigin, input.topOrigin);
-  // noble hashes the message with SHA-256 first (prehash), as ES256 does.
-  const signature = p256.sign(concat(authData, sha256(clientData)), scalar, { format: 'der', extraEntropy: true });
+  // noble prehashes with SHA-256 (ES256) or SHA-384 (ES384) per WebAuthn spec.
+  const payload = concat(authData, sha256(clientData));
+  const signature = parsedKey.alg === COSE_ALG_ES384
+    ? p384.sign(payload, parsedKey.scalar, { format: 'der', extraEntropy: true })
+    : p256.sign(payload, parsedKey.scalar, { format: 'der', extraEntropy: true });
   const byCredential = input.prfEvalByCredential && Object.hasOwn(input.prfEvalByCredential, passkey.credentialId)
     ? input.prfEvalByCredential[passkey.credentialId]
     : undefined;
@@ -286,7 +321,7 @@ export function assertSitePasskey(input: AssertSitePasskeyInput): SitePasskeyAss
     authenticatorData: authData,
     signature,
     userHandle: base64urlToBytes(passkey.userHandle),
-    clientExtensionResults: prf ? { prf: { results: prfResults(passkey, prf) } } : {},
+    clientExtensionResults: prf ? { prf: { results: prfResults(passkey, prf) } } : input.prf === true ? { prf: {} } : {},
   };
 }
 
@@ -347,7 +382,7 @@ export interface AuthenticationResponseJson {
     signature: string;
     userHandle: string;
   };
-  clientExtensionResults: { prf?: { results: PrfJson } };
+  clientExtensionResults: { prf?: { results?: PrfJson } };
 }
 
 export function authenticationResponseJson(a: SitePasskeyAssertion): AuthenticationResponseJson {
@@ -363,6 +398,6 @@ export function authenticationResponseJson(a: SitePasskeyAssertion): Authenticat
       signature: bytesToBase64url(a.signature),
       userHandle: bytesToBase64url(a.userHandle),
     },
-    clientExtensionResults: prf ? { prf: { results: prfJson(prf.results) } } : {},
+    clientExtensionResults: prf ? (prf.results ? { prf: { results: prfJson(prf.results) } } : { prf: {} }) : {},
   };
 }

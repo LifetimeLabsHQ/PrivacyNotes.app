@@ -76,10 +76,10 @@ export function typeGroupModeForView(view: View): TypeGroupMode | null {
 export function noteTypeGroupKey(type: string | undefined, mode: 'pillar' | 'vault'): string {
   const t = type ?? 'note';
   if (mode === 'vault') {
-    if (t === 'login' || t === 'card' || t === 'identity' || t === 'ssh-key' || t === 'wifi' || t === 'persona') return `type:${t}`;
+    if (t === 'login' || t === 'card' || t === 'identity' || t === 'ssh-key' || t === 'wifi' || t === 'persona' || t === 'custom') return `type:${t}`;
     return 'type:other';
   }
-  if (t === 'login' || t === 'card' || t === 'identity' || t === 'ssh-key' || t === 'wifi' || t === 'persona') return 'type:vault';
+  if (t === 'login' || t === 'card' || t === 'identity' || t === 'ssh-key' || t === 'wifi' || t === 'persona' || t === 'custom') return 'type:vault';
   if (t === 'drawing' || t === 'canvas' || t === 'doodle') return 'type:drawing';
   if (
     t === 'note' ||
@@ -144,7 +144,7 @@ export function pillarTypeOrder(viewOrder: readonly View[] = [], first?: string)
   return ordered;
 }
 
-export const VAULT_TYPE_ORDER: readonly string[] = ['type:login', 'type:card', 'type:identity', 'type:ssh-key', 'type:persona', 'type:other'];
+export const VAULT_TYPE_ORDER: readonly string[] = ['type:login', 'type:card', 'type:identity', 'type:ssh-key', 'type:persona', 'type:wifi', 'type:custom', 'type:other'];
 export const FILE_TYPE_ORDER: readonly string[] = ['type:image', 'type:audio', 'type:document'];
 
 export const PINNED_KEY = 'pinned';
@@ -160,21 +160,26 @@ function localMidnight(d: Date): number {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
 }
 
+/** Internal hot-path variant taking precomputed `nowMidnight` and `nowYear`. */
+function dateBucketFast(day: Date, nowMidnight: number, nowYear: number): string {
+  // Rounded, because a day that crosses a daylight-saving change is 23 or 25 hours.
+  const ago = Math.round((nowMidnight - localMidnight(day)) / DAY_MS);
+  if (ago === 0) return 'today';
+  if (ago === 1) return 'yesterday';
+  if (ago >= 2 && ago < 7) return 'prev7';
+  if (ago >= 7 && ago < 30) return 'prev30';
+  const y = day.getFullYear();
+  if (y === nowYear) return `m:${y}-${String(day.getMonth() + 1).padStart(2, '0')}`;
+  return `y:${y}`;
+}
+
 /**
  * The date bucket of a day: today, yesterday, previous 7 days (2 to 6 days
  * ago), previous 30 days (7 to 29), then the month when it is this year, else
  * the year. A day in the future falls into its month or year.
  */
 export function dateBucket(day: Date, now: Date): string {
-  // Rounded, because a day that crosses a daylight-saving change is 23 or 25 hours.
-  const ago = Math.round((localMidnight(now) - localMidnight(day)) / DAY_MS);
-  if (ago === 0) return 'today';
-  if (ago === 1) return 'yesterday';
-  if (ago >= 2 && ago < 7) return 'prev7';
-  if (ago >= 7 && ago < 30) return 'prev30';
-  const y = day.getFullYear();
-  if (y === now.getFullYear()) return `m:${y}-${String(day.getMonth() + 1).padStart(2, '0')}`;
-  return `y:${y}`;
+  return dateBucketFast(day, localMidnight(now), now.getFullYear());
 }
 
 /** Chronological rank of a date bucket (higher = newer), so decoupled Date grouping orders buckets newest-first. */
@@ -317,7 +322,9 @@ export function orderForGroup<T>(
   const orderedKeys = [...buckets.keys()].sort(o.compareKeys);
   const out = pinned;
   for (const key of orderedKeys) {
-    out.push(...buckets.get(key)!);
+    // Explicit loop avoids spreading 65k+ bucket items as call-stack arguments (RangeError on WebKit/V8).
+    const bucket = buckets.get(key)!;
+    for (let i = 0; i < bucket.length; i++) out.push(bucket[i]!);
   }
   return out;
 }
@@ -354,10 +361,12 @@ export function orderItemsForGroup<T>(
   const collator = o.collator ?? groupCollator;
   if (basis === 'date') {
     const oldestFirst = (sortField === 'modified' || sortField === 'created') && sortDir === 'asc';
+    const nowMidnight = localMidnight(o.now);
+    const nowYear = o.now.getFullYear();
     return orderForGroup(sorted, {
       basis,
       isPinned: o.isPinned,
-      keyOf: (item) => dateBucket(o.dateOf(item), o.now),
+      keyOf: (item) => dateBucketFast(o.dateOf(item), nowMidnight, nowYear),
       compareKeys: (a, b) =>
         oldestFirst
           ? dateBucketRank(a, o.now) - dateBucketRank(b, o.now)
@@ -445,6 +454,8 @@ export function buildGroups<T>(items: readonly T[], o: GroupOptions<T>): ListGro
   const mixed = items.some(o.isPinned) && !items.every(o.isPinned);
   if (o.basis === null && !mixed) return [];
   const groups: ListGroup[] = [];
+  const nowMidnight = o.basis === 'date' ? localMidnight(o.now) : 0;
+  const nowYear = o.basis === 'date' ? o.now.getFullYear() : 0;
   items.forEach((item, index) => {
     const last = groups[groups.length - 1];
     let key: string;
@@ -453,7 +464,7 @@ export function buildGroups<T>(items: readonly T[], o: GroupOptions<T>): ListGro
     else if (o.basis === 'type') key = o.typeOf ? o.typeOf(item) : OTHER_KEY;
     else if (o.basis === 'folder') key = o.folderOf ? o.folderOf(item) : UNFILED_GROUP_KEY;
     else if (o.basis === 'site') key = o.siteOf ? o.siteOf(item) : SITE_OTHER_KEY;
-    else if (o.basis === 'date') key = dateBucket(o.dateOf(item), o.now);
+    else if (o.basis === 'date') key = dateBucketFast(o.dateOf(item), nowMidnight, nowYear);
     else if (o.hidesTitle(item)) key = last && last.key !== PINNED_KEY ? last.key : SYMBOL_KEY;
     else key = letterKey(o.titleOf(item), o.collator, o.locale);
     if (last && sameGroup(last.key, key, o.collator)) last.count++;

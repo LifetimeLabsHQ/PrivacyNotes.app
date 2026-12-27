@@ -1,12 +1,16 @@
 import { TOUCH_ACTIVE_PILL, TOUCH_STRIP } from './touchTarget';
-import { createContext, useContext, useEffect, useRef, useState, type RefObject } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import type { ChainedCommands, Editor as TipTapEditor } from '@tiptap/react';
 import type {} from '@tiptap/extension-heading';
 import type {} from '@tiptap/extension-text-style';
 import { HoverLabel } from './HoverLabel';
+import { PaintRoller } from './icons';
+import { formatPainterMode, triggerFormatPainter } from './editor/formatPainter';
+import { keyText } from './shortcutMatch';
 import { fontSizeToCss, stepFontSize } from './editorColors';
 import { shouldFocusEditorOnAction, suppressSoftKeyboard } from './softKeyboard';
-import { swallowNextTouchClick, usePopoverPosition } from './usePopoverPosition';
+import { createPortal } from 'react-dom';
+import { swallowNextTouchClick, usePopoverPosition, type PopoverPos } from './usePopoverPosition';
 import { useEscapeToClose } from './useEscapeToClose';
 import { WORD_CHAR } from './textMatch';
 
@@ -255,6 +259,45 @@ export function ToolbarBtn({
 }
 
 
+export function FormatPainterBtn({
+  editor,
+  label,
+  lockedLabel,
+  tabIndex,
+}: {
+  editor: TipTapEditor;
+  label: string;
+  lockedLabel: string;
+  tabIndex?: number;
+}) {
+  const side = useContext(TipSideContext);
+  const mode = formatPainterMode(editor.state);
+  const locked = mode === 'locked';
+  const text = locked ? lockedLabel : label;
+  return (
+    <HoverLabel label={text} keys={keyText('formatPainter')} position={side}>
+      <button
+        type="button"
+        tabIndex={tabIndex}
+        data-pn-format-painter-btn=""
+        onPointerDown={(e) => {
+          if (e.pointerType !== 'mouse') suppressSoftKeyboard(editor.view.dom);
+        }}
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={(e) => {
+          endComposition(editor);
+          triggerFormatPainter(editor, { lock: e.detail >= 2 });
+        }}
+        aria-label={text}
+        aria-pressed={mode !== 'off'}
+        className={`${TB_BTN_BASE} ${mode !== 'off' ? TB_BTN_STRIP_ACTIVE : TB_BTN_REST}${locked ? ' ring-1 ring-inset ring-accent/50' : ''} shrink-0`}
+      >
+        <PaintRoller size={TB_ICON} weight={locked ? 'fill' : undefined} />
+      </button>
+    </HoverLabel>
+  );
+}
+
 /**
  * One of the toolbar's portaled popovers: its open flag, anchor, panel, and
  * the two ways it closes. A pointerdown outside both the wrapper and the panel
@@ -272,7 +315,11 @@ export function useToolbarPopover(anchor: 'wrap' | 'button', options?: { preferA
     if (!open) return;
     function handler(e: PointerEvent) {
       const target = e.target as Node;
-      if (wrapRef.current?.contains(target) || popoverRef.current?.contains(target)) return;
+      if (popoverRef.current?.contains(target)) return;
+      // The panel unmounts on pointerdown, before the browser can commit a field on blur.
+      const field = document.activeElement;
+      if (field instanceof HTMLInputElement && popoverRef.current?.contains(field)) field.blur();
+      if (wrapRef.current?.contains(target)) return;
       if (e.pointerType !== 'mouse') swallowNextTouchClick();
       setOpen(false);
     }
@@ -281,4 +328,30 @@ export function useToolbarPopover(anchor: 'wrap' | 'button', options?: { preferA
   }, [open]);
   useEscapeToClose(() => setOpen(false), open);
   return { open, setOpen, wrapRef, btnRef, popoverRef, pos };
+}
+
+export function ToolbarPanel({ popoverRef, pos, className, children, ...aria }: {
+  popoverRef: RefObject<HTMLDivElement | null>;
+  pos: PopoverPos | null;
+  className: string;
+  children: ReactNode;
+  role?: string;
+  'aria-label'?: string;
+}) {
+  return createPortal(
+    <div
+      ref={popoverRef}
+      {...aria}
+      className={`fixed z-50 ${className}`}
+      style={{
+        top: pos?.top ?? 0,
+        left: pos?.left ?? 0,
+        ...(pos?.maxHeight !== undefined ? { maxHeight: pos.maxHeight } : {}),
+        visibility: pos ? 'visible' : 'hidden',
+      }}
+    >
+      {children}
+    </div>,
+    document.body,
+  );
 }

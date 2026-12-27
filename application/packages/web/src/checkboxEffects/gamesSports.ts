@@ -1,7 +1,7 @@
 import type { CheckboxEffectId } from '../checkboxEffectsCatalog';
 import {
   addP,
-  EFFECT_SCALE,
+  trace,
   rnd,
   drawStar4,
   drawHeart,
@@ -11,20 +11,23 @@ import {
   rainbowPulseCheckbox,
   type EffectContext,
 } from './engine';
+import { accents, fitRise, smoothStep } from './motion';
 
 export function playGamesSportsEffect(id: CheckboxEffectId, ctx: EffectContext): void {
-  const { x, y, rect, opts, rowWidth, textStart, maxSpan, light } = ctx;
+  const fx = accents(ctx);
+  const { x, y, rim, opts, rowWidth, textStart, maxSpan, light } = ctx;
 
-  // UPGRADED PAC-MAN: neon blue arcade maze corridor, glowing power pellets, glossy Pac-Man chomping after a frightened blue ghost!
   if (id === 'pac') {
     const span = Math.max(30, Math.min(rowWidth - 8, 260));
     const dots = Math.max(6, Math.round(span / 20));
+    fx.pixels('gold', 0.57, x + span * 0.7, y - 7, 3, -10);
+    fx.pixels('gold', 0.69, x + span * 0.82, y - 6, 6, -8);
     addP({
       life: 0.96,
       draw(c, _p, t) {
         const px = x + 6 + span * t;
-        const alpha = t < 0.84 ? 1 : (1 - t) / 0.16;
-        c.globalAlpha = alpha;
+        const alpha = smoothStep(1 - t, 0.16);
+        c.globalAlpha = smoothStep(t, 0.11) * alpha;
         // Classic neon-blue arcade maze corridor walls above & below row
         c.strokeStyle = 'rgba(37, 99, 235, 0.58)';
         c.lineWidth = 1.8;
@@ -48,8 +51,10 @@ export function playGamesSportsEffect(id: CheckboxEffectId, ctx: EffectContext):
         }
         // Cute frightened blue arcade ghost fleeing just ahead of Pac-Man!
         const gx = x + 28 + span * Math.min(1, t * 0.94);
-        if (gx < x + span + 14) {
+        const remaining = x + span + 14 - gx;
+        if (remaining > 0) {
           c.save();
+          c.globalAlpha *= smoothStep(remaining, Math.min(16, span * 0.35));
           c.translate(gx, y);
           c.fillStyle = '#2563eb';
           c.strokeStyle = '#1e3a8a';
@@ -104,19 +109,23 @@ export function playGamesSportsEffect(id: CheckboxEffectId, ctx: EffectContext):
   }
 
   if (id === 'coin') {
+    const height = fitRise(ctx, 44, 14);
+    const scoreRise = fitRise(ctx, 40, 10);
+    fx.shine('gold', 0.21, x - 6, y - height - 6, 5.2, 0.27);
     addP({
       life: 0.84,
       draw(c, _p, t) {
-        const arc = Math.sin(Math.min(1, t / 0.82) * Math.PI);
-        const cy = y - 44 * arc;
-        const spin = Math.cos(t * Math.PI * 7);
+        const lift = Math.min(1, t / 0.82);
+        const arc = 4 * lift * (1 - lift);
+        const cy = y - height * arc;
+        const spin = Math.cos(lift * Math.PI * 4);
         const rx = Math.max(1.8, Math.abs(spin) * 8.6);
-        c.globalAlpha = t < 0.78 ? 1 : (1 - t) / 0.22;
+        c.globalAlpha = smoothStep(t, 0.082) * smoothStep(1 - t, 0.22);
 
         // 3D coin rim edge thickness behind face
         c.fillStyle = '#b45309';
         c.beginPath();
-        c.ellipse(x + (spin >= 0 ? 1.4 : -1.4), cy, rx, 9.2, 0, 0, Math.PI * 2);
+        c.ellipse(x + (spin * 1.4), cy, rx, 9.2, 0, 0, Math.PI * 2);
         c.fill();
 
         // Gleaming brushed gold face
@@ -157,13 +166,17 @@ export function playGamesSportsEffect(id: CheckboxEffectId, ctx: EffectContext):
       life: 0.76,
       delay: 0.16,
       draw(c, _p, t) {
-        c.globalAlpha = t < 0.6 ? 1 : (1 - t) / 0.4;
+        c.globalAlpha = smoothStep(t, 0.082) * smoothStep(1 - t, 0.4);
         c.font = '900 10px ui-monospace, "Arial Black", monospace';
+        // The RTL canvas swaps explicit sides. An inherited "start" can put the score over the coin.
+        c.direction = 'ltr';
+        c.textAlign = 'left';
         c.lineWidth = 2.4;
         c.strokeStyle = '#451a03';
-        c.strokeText('+100', x + 13, y - 22 - 18 * t);
+        const scoreY = y - scoreRise * (0.55 + 0.45 * t);
+        c.strokeText('+100', x + 13, scoreY);
         c.fillStyle = '#fef08a';
-        c.fillText('+100', x + 13, y - 22 - 18 * t);
+        c.fillText('+100', x + 13, scoreY);
       },
     });
     return;
@@ -171,38 +184,43 @@ export function playGamesSportsEffect(id: CheckboxEffectId, ctx: EffectContext):
 
   if (id === 'pinball') {
     // 3 glowing retro arcade pinball mushroom bumpers + shiny chrome steel ball ricocheting between them!
-    const bumpers: { bx: number; by: number; col: string; hi: string; hitAt: number }[] = [
-      { bx: x + 36, by: y - 16, col: '#ef4444', hi: '#fecaca', hitAt: 0.18 },
-      { bx: x + 78, by: y + 8, col: '#3b82f6', hi: '#bfdbfe', hitAt: 0.44 },
-      { bx: x + 114, by: y - 14, col: '#f59e0b', hi: '#fef08a', hitAt: 0.7 },
+    const span = Math.min(maxSpan, 148, Math.max(74, rowWidth));
+    const bumpers = [
+      { bx: x + span * 0.25, by: y - 16, col: '#ef4444', hi: '#fecaca' },
+      { bx: x + span * 0.52, by: y + 8, col: '#3b82f6', hi: '#bfdbfe' },
+      { bx: x + span * 0.78, by: y - 14, col: '#f59e0b', hi: '#fef08a' },
     ];
     const path: [number, number][] = [
       [x, y],
       [bumpers[0]!.bx - 5, bumpers[0]!.by + 6],
       [bumpers[1]!.bx - 6, bumpers[1]!.by - 5],
       [bumpers[2]!.bx - 6, bumpers[2]!.by + 5],
-      [x + 148, y + 6],
+      [x + span, y + 6],
     ];
+    const segmentsPerLife = (path.length - 1) * 1.12;
+    bumpers.forEach(({ bx, by }, i) => {
+      const contact = ((i + 1) * 1.05) / segmentsPerLife;
+      fx.fan(i === 1 ? 'ice' : 'gold', contact, bx, by, i === 1 ? 1.4 : -1.3, 1.7, 15);
+    });
     addP({
       life: 1.05,
       trail: [],
       update(p, _dt, t) {
         const segs = path.length - 1;
-        const prog = Math.min(segs, t * segs * 1.12);
+        const prog = Math.min(segs, t * segmentsPerLife);
         const idx = Math.min(segs - 1, Math.floor(prog));
         const f = prog - idx;
         p.x = path[idx]![0] + (path[idx + 1]![0] - path[idx]![0]) * f;
         p.y = path[idx]![1] + (path[idx + 1]![1] - path[idx]![1]) * f;
-        p.trail!.push([p.x, p.y]);
-        if (p.trail!.length > 10) p.trail!.shift();
+        trace(p, p.x, p.y, 10);
       },
       draw(c, p, t) {
-        const alpha = t < 0.78 ? 1 : (1 - t) / 0.22;
-        c.globalAlpha = alpha;
+        const alpha = smoothStep(1 - t, 0.22);
+        c.globalAlpha = smoothStep(t, 0.105) * alpha;
         // Draw glowing neon bumpers that pop & flash right as the steel ball bounces off each one
-        for (const b of bumpers) {
-          const hitD = Math.abs(t - b.hitAt);
-          const flash = hitD < 0.12 ? 1 - hitD / 0.12 : 0;
+        for (const [i, b] of bumpers.entries()) {
+          const sinceHit = t - (i + 1) / segmentsPerLife;
+          const flash = smoothStep(sinceHit, 0.036) * (1 - smoothStep(sinceHit - 0.036, 0.13));
           const sc = 1 + flash * 0.35;
           c.save();
           c.translate(b.bx, b.by);
@@ -230,7 +248,7 @@ export function playGamesSportsEffect(id: CheckboxEffectId, ctx: EffectContext):
         // Luminous neon speed trail behind the chrome pinball
         for (let k = 1; k < p.trail!.length; k++) {
           const f = k / p.trail!.length;
-          c.globalAlpha = f * alpha * 0.55;
+          c.globalAlpha = smoothStep(t, 0.105) * (f * alpha * 0.55);
           c.strokeStyle = '#7dd3fc';
           c.lineWidth = f * 3.8;
           c.lineCap = 'round';
@@ -240,7 +258,7 @@ export function playGamesSportsEffect(id: CheckboxEffectId, ctx: EffectContext):
           c.stroke();
         }
         // Polished chrome steel pinball
-        c.globalAlpha = alpha;
+        c.globalAlpha = smoothStep(t, 0.105) * alpha;
         const sg = c.createRadialGradient(p.x! - 1.5, p.y! - 1.5, 0.4, p.x!, p.y!, 4.5);
         sg.addColorStop(0, '#ffffff');
         sg.addColorStop(0.5, '#cbd5e1');
@@ -268,10 +286,11 @@ export function playGamesSportsEffect(id: CheckboxEffectId, ctx: EffectContext):
     ];
     // Twin shaded casino dice (ivory + ruby) bouncing and rolling to double sixes!
     const pair = [
-      { tx: 18, ty: -4, arc: 28, delay: 0, bg: '#ffffff', rim: '#475569', pip: '#18181b', tilt: -0.14 },
-      { tx: 37, ty: 2, arc: 34, delay: 0.06, bg: '#dc2626', rim: '#7f1d1d', pip: '#ffffff', tilt: 0.18 },
+      { tx: 18, ty: -4, arc: fitRise(ctx, 28, 15), delay: 0, bg: '#ffffff', rim: '#475569', pip: '#18181b', tilt: -0.14 },
+      { tx: 37, ty: 2, arc: fitRise(ctx, 34, 10), delay: 0.06, bg: '#dc2626', rim: '#7f1d1d', pip: '#ffffff', tilt: 0.18 },
     ] as const;
     for (const d of pair) {
+      fx.ripple('graphite', d.delay + 0.56, 0.28, x + d.tx, y + d.ty + 8, 12, 2.7);
       addP({
         life: 0.96,
         delay: d.delay,
@@ -285,10 +304,10 @@ export function playGamesSportsEffect(id: CheckboxEffectId, ctx: EffectContext):
                 : 0;
           const dx = x + d.tx * f;
           const dy = y + d.ty - bounce;
-          const rot = t < landT ? t * Math.PI * 7.5 : d.tilt;
-          const faceIdx = t < landT ? Math.floor(t * 18) % 6 : 5;
-          const alpha = t < 0.78 ? 1 : (1 - t) / 0.22;
-          c.globalAlpha = alpha;
+          const rot = d.tilt + Math.PI * 4 * (1 - (1 - f) ** 1.4);
+          const faceIdx = t < landT ? Math.floor(f * 12) % 6 : 5;
+          const alpha = smoothStep(1 - t, 0.22);
+          c.globalAlpha = smoothStep(t, 0.085) * alpha;
           // Soft shadow on the row below the airborne die
           c.fillStyle = 'rgba(15, 23, 42, 0.22)';
           c.beginPath();
@@ -325,6 +344,10 @@ export function playGamesSportsEffect(id: CheckboxEffectId, ctx: EffectContext):
   }
 
   if (id === 'levelup') {
+    const height = fitRise(ctx, 44, 0);
+    for (const side of [-1, 1]) {
+      fx.pixels('gold', 0.16, x + side * 13, y - 3, side * 4, -24);
+    }
     // RPG golden pillar of light + ascending green/gold upgrade chevrons + bold embossed LVL UP! banner!
     addP({
       life: 0.96,
@@ -332,16 +355,16 @@ export function playGamesSportsEffect(id: CheckboxEffectId, ctx: EffectContext):
         const env = Math.sin(Math.min(1, t / 0.9) * Math.PI);
         // Radiant vertical golden pillar rising from checkbox
         c.globalAlpha = env * 0.52;
-        const pg = c.createLinearGradient(x, y + 6, x, y - 44);
+        const pg = c.createLinearGradient(x, y + 6, x, y - height);
         pg.addColorStop(0, 'rgba(250, 204, 21, 0.9)');
         pg.addColorStop(0.55, 'rgba(254, 240, 138, 0.55)');
         pg.addColorStop(1, 'rgba(254, 240, 138, 0)');
         c.fillStyle = pg;
-        c.fillRect(x - 14, y - 44, 28, 50);
+        c.fillRect(x - 14, y - height, 28, height + 6);
         // 3 rising golden upward chevrons
         for (let k = 0; k < 3; k++) {
           const ct = (t * 1.8 + k * 0.33) % 1;
-          const cy = y + 2 - ct * 32;
+          const cy = y + 2 - ct * height * (32 / 44);
           c.globalAlpha = Math.sin(ct * Math.PI) * env * 0.9;
           c.strokeStyle = k % 2 === 0 ? '#fde047' : '#4ade80';
           c.lineWidth = 2.2;
@@ -355,9 +378,9 @@ export function playGamesSportsEffect(id: CheckboxEffectId, ctx: EffectContext):
         }
         // Bold golden-outlined LVL UP! banner floating above
         const pop = t < 0.16 ? 0.55 + 0.6 * (t / 0.16) : t < 0.28 ? 1.15 - 0.15 * ((t - 0.16) / 0.12) : 1;
-        c.globalAlpha = t < 0.72 ? 1 : (1 - t) / 0.28;
+        c.globalAlpha = smoothStep(t, 0.096) * smoothStep(1 - t, 0.28);
         c.save();
-        c.translate(x + 8, y - 22 - 14 * t);
+        c.translate(x + 8, y - height * (0.5 + t * 14 / 44));
         c.scale(pop, pop);
         c.font = '900 11px system-ui, -apple-system, sans-serif';
         c.textAlign = 'center';
@@ -384,7 +407,7 @@ export function playGamesSportsEffect(id: CheckboxEffectId, ctx: EffectContext):
         draw(c, _p, t) {
           c.globalAlpha = Math.sin(t * Math.PI);
           c.fillStyle = i % 2 === 0 ? '#fde047' : '#ffffff';
-          drawStar4(c, x + ox, y + 4 - t * 44, 3.6, 1);
+          drawStar4(c, x + ox, y + 4 - t * height, 3.6, 1);
           c.fill();
         },
       });
@@ -414,7 +437,7 @@ export function playGamesSportsEffect(id: CheckboxEffectId, ctx: EffectContext):
           p.y! += p.vy! * dt;
         },
         draw(c, p, t) {
-          c.globalAlpha = Math.ceil((1 - t) * 5) / 5;
+          c.globalAlpha = Math.min(1, Math.ceil(t * 20) / 4) * Math.ceil((1 - t) * 5) / 5;
           const px = Math.round(p.x! / 2) * 2;
           const py = Math.round(p.y! / 2) * 2;
           const s = p.sz!;
@@ -433,7 +456,7 @@ export function playGamesSportsEffect(id: CheckboxEffectId, ctx: EffectContext):
       life: 0.82,
       draw(c, _p, t) {
         const sc = t < 0.16 ? 0.6 + 0.55 * (t / 0.16) : t < 0.28 ? 1.15 - 0.15 * ((t - 0.16) / 0.12) : 1;
-        c.globalAlpha = t < 0.68 ? 1 : (1 - t) / 0.32;
+        c.globalAlpha = smoothStep(t, 0.13) * smoothStep(1 - t, 0.32);
         const py = Math.round((y - 14 - 20 * t) / 2) * 2;
         c.translate(Math.round(x), py);
         c.scale(sc, sc);
@@ -452,12 +475,39 @@ export function playGamesSportsEffect(id: CheckboxEffectId, ctx: EffectContext):
   }
 
   if (id === 'bowling') {
+    function drawPin(c: CanvasRenderingContext2D, stripeHeight: number) {
+      c.fillStyle = '#ffffff';
+      c.strokeStyle = '#64748b';
+      c.lineWidth = 0.85;
+      c.beginPath();
+      c.moveTo(-1.8, -6);
+      c.quadraticCurveTo(0, -7.2, 1.8, -6);
+      c.quadraticCurveTo(1.5, -2.5, 2.8, 1);
+      c.quadraticCurveTo(3, 4.5, 2, 5.5);
+      c.lineTo(-2, 5.5);
+      c.quadraticCurveTo(-3, 4.5, -2.8, 1);
+      c.quadraticCurveTo(-1.5, -2.5, -1.8, -6);
+      c.closePath();
+      c.fill();
+      c.stroke();
+      c.fillStyle = '#e03131';
+      c.fillRect(-1.7, -3.2, 3.4, stripeHeight);
+    }
+
     const pinX = x + Math.min(Math.max(rowWidth - 10, 44), 180);
+    const pinCoords: [number, number][] = [
+      [pinX - 3, y],
+      [pinX + 3, y - 4],
+      [pinX + 3, y + 4],
+      [pinX + 8, y - 6],
+      [pinX + 8, y + 6],
+    ];
     // Standing triangle of pins waiting at the lane end until impact
+    fx.sweep('indigo', 0, 0.37, [x + 6, y + 4], [(x + pinX) / 2, y + 9], [pinX, y + 4]);
     addP({
-      life: 0.34,
+      life: 0.41,
       draw(c, _p, t) {
-        c.globalAlpha = Math.min(1, t * 5);
+        c.globalAlpha = smoothStep(t, 0.24) * (1 - smoothStep(t - 0.85, 0.15));
         // Subtle polished alley guide lines
         c.strokeStyle = light ? 'rgba(180, 125, 65, 0.35)' : 'rgba(251, 191, 36, 0.25)';
         c.lineWidth = 1;
@@ -465,32 +515,10 @@ export function playGamesSportsEffect(id: CheckboxEffectId, ctx: EffectContext):
         c.moveTo(x + 8, y + 6.5);
         c.lineTo(pinX + 12, y + 6.5);
         c.stroke();
-        const pinCoords: [number, number][] = [
-          [pinX - 3, y],
-          [pinX + 3, y - 4],
-          [pinX + 3, y + 4],
-          [pinX + 8, y - 6],
-          [pinX + 8, y + 6],
-        ];
         pinCoords.forEach(([px, py]) => {
           c.save();
           c.translate(px, py);
-          c.fillStyle = '#ffffff';
-          c.strokeStyle = '#64748b';
-          c.lineWidth = 0.85;
-          c.beginPath();
-          c.moveTo(-1.8, -6);
-          c.quadraticCurveTo(0, -7.2, 1.8, -6);
-          c.quadraticCurveTo(1.5, -2.5, 2.8, 1);
-          c.quadraticCurveTo(3, 4.5, 2, 5.5);
-          c.lineTo(-2, 5.5);
-          c.quadraticCurveTo(-3, 4.5, -2.8, 1);
-          c.quadraticCurveTo(-1.5, -2.5, -1.8, -6);
-          c.closePath();
-          c.fill();
-          c.stroke();
-          c.fillStyle = '#e03131';
-          c.fillRect(-1.7, -3.2, 3.4, 1.4);
+          drawPin(c, 1.4);
           c.restore();
         });
       },
@@ -500,7 +528,7 @@ export function playGamesSportsEffect(id: CheckboxEffectId, ctx: EffectContext):
       life: 0.36,
       draw(c, _p, t) {
         const bx = x + 6 + (pinX - x - 6) * t;
-        c.globalAlpha = t < 0.88 ? 1 : (1 - t) / 0.12;
+        c.globalAlpha = smoothStep(t, 0.17) * smoothStep(1 - t, 0.12);
         // Ground shadow
         c.fillStyle = 'rgba(15, 23, 42, 0.25)';
         c.beginPath();
@@ -536,14 +564,14 @@ export function playGamesSportsEffect(id: CheckboxEffectId, ctx: EffectContext):
       },
       onEnd() {
         shakeElement(opts.rowEl);
-        // Explosive scattering of 6 shapely bowling pins + golden STRIKE! popup
-        for (let i = 0; i < 6; i++) {
+        // Launch each pin from its standing position.
+        for (const [px, py] of pinCoords) {
           const a = rnd(-1.5, 0.75);
           const sp = rnd(75, 160);
           addP({
             life: 0.66,
-            x: pinX + (i % 3) * 3,
-            y: y + (i - 2.5) * 2.5,
+            x: px,
+            y: py,
             vx: Math.cos(a) * sp,
             vy: Math.sin(a) * sp - 52,
             rot: rnd(-0.3, 0.3),
@@ -555,25 +583,10 @@ export function playGamesSportsEffect(id: CheckboxEffectId, ctx: EffectContext):
               p.rot! += p.spin! * dt;
             },
             draw(c, p, t) {
-              c.globalAlpha = t < 0.68 ? 1 : (1 - t) / 0.32;
+              c.globalAlpha = smoothStep(1 - t, 0.32);
               c.translate(p.x!, p.y!);
               c.rotate(p.rot!);
-              c.fillStyle = '#ffffff';
-              c.strokeStyle = '#64748b';
-              c.lineWidth = 0.85;
-              c.beginPath();
-              c.moveTo(-1.8, -6);
-              c.quadraticCurveTo(0, -7.2, 1.8, -6);
-              c.quadraticCurveTo(1.5, -2.5, 2.8, 1);
-              c.quadraticCurveTo(3, 4.5, 2, 5.5);
-              c.lineTo(-2, 5.5);
-              c.quadraticCurveTo(-3, 4.5, -2.8, 1);
-              c.quadraticCurveTo(-1.5, -2.5, -1.8, -6);
-              c.closePath();
-              c.fill();
-              c.stroke();
-              c.fillStyle = '#e03131';
-              c.fillRect(-1.7, -3.2, 3.4, 1.5);
+              drawPin(c, 1.5);
             },
           });
         }
@@ -581,7 +594,7 @@ export function playGamesSportsEffect(id: CheckboxEffectId, ctx: EffectContext):
           life: 0.65,
           draw(c, _p, t) {
             const sc = t < 0.2 ? 0.5 + 0.7 * (t / 0.2) : t < 0.32 ? 1.2 - 0.2 * ((t - 0.2) / 0.12) : 1;
-            c.globalAlpha = t < 0.65 ? 1 : (1 - t) / 0.35;
+            c.globalAlpha = smoothStep(t, 0.11) * smoothStep(1 - t, 0.35);
             c.translate(pinX, y - 15 - t * 8);
             c.scale(sc, sc);
             c.font = '900 10px system-ui, -apple-system, sans-serif';
@@ -606,9 +619,9 @@ export function playGamesSportsEffect(id: CheckboxEffectId, ctx: EffectContext):
       life: 0.92,
       draw(c, _p, t) {
         const hit = Math.min(1, t / 0.22);
-        const alpha = t < 0.76 ? 1 : (1 - t) / 0.24;
+        const alpha = smoothStep(1 - t, 0.24);
         const targetPop = t < 0.14 ? t / 0.14 : 1;
-        c.globalAlpha = alpha;
+        c.globalAlpha = smoothStep(t, 0.12) * alpha;
         // Concentric Olympic archery target centered on checkbox
         c.save();
         c.translate(x, y);
@@ -646,7 +659,7 @@ export function playGamesSportsEffect(id: CheckboxEffectId, ctx: EffectContext):
         }
         // Feathered wooden arrow streaking in from upper-left and quivering on impact
         const dist = 54 * (1 - hit);
-        const wobble = t > 0.22 ? Math.sin((t - 0.22) * 52) * 0.2 * (1 - t) : 0;
+        const wobble = t > 0.22 ? Math.sin((t - 0.22) * 46) * 0.19 * Math.exp(-8 * (t - 0.22)) : 0;
         c.save();
         c.translate(x - dist * 0.86, y - dist * 0.52);
         c.rotate(0.54 + wobble);
@@ -690,17 +703,19 @@ export function playGamesSportsEffect(id: CheckboxEffectId, ctx: EffectContext):
   }
 
   if (id === 'trophy') {
-    const boxTopOffset = (rect.height || 16) / (2 * EFFECT_SCALE);
-    const baseSeatY = y - boxTopOffset - 2;
+    const size = Math.min(1, Math.max(0.5, (ctx.spaceAbove - rim - 2) / 36));
+    const baseSeatY = y - rim - 2;
+    fx.shine('gold', 0.31, x - 11 * size, baseSeatY - 27 * size, 6 * size);
+    fx.shine('gold', 0.51, x + 10 * size, baseSeatY - 28 * size, 4.4 * size);
     addP({
       life: 1.05,
       draw(c, _p, t) {
         const pop = t < 0.2 ? 0.35 + 0.78 * (t / 0.2) : t < 0.32 ? 1.13 - 0.13 * ((t - 0.2) / 0.12) : 1;
-        const alpha = t < 0.74 ? 1 : (1 - t) / 0.26;
-        const ty = baseSeatY - 14 * Math.sin(Math.min(1, t / 0.42) * Math.PI * 0.5) - t * 4;
-        c.globalAlpha = alpha;
+        const alpha = smoothStep(1 - t, 0.26);
+        const ty = baseSeatY - size * (14 * Math.sin(Math.min(1, t / 0.42) * Math.PI * 0.5) + t * 4);
+        c.globalAlpha = smoothStep(t, 0.09) * alpha;
         c.translate(x, ty);
-        c.scale(pop, pop);
+        c.scale(pop * size, pop * size);
 
         // Radiant golden victory sunburst behind cup
         const halo = c.createRadialGradient(0, -4, 1, 0, -4, 20);
@@ -785,6 +800,7 @@ export function playGamesSportsEffect(id: CheckboxEffectId, ctx: EffectContext):
 
   if (id === 'boomerang') {
     const reach = Math.max(32, Math.min(rowWidth - 6, 220));
+    fx.arc('copper', 0.28, 0.46, x + reach - 19, y, 25, 25, -1.4, 2.8);
     addP({
       life: 1.0,
       trail: [],
@@ -792,15 +808,14 @@ export function playGamesSportsEffect(id: CheckboxEffectId, ctx: EffectContext):
         const ang = t * Math.PI * 2;
         p.x = x + Math.sin(t * Math.PI) * reach;
         p.y = y - Math.sin(ang) * 20;
-        p.trail!.push([p.x, p.y]);
-        if (p.trail!.length > 12) p.trail!.shift();
+        trace(p, p.x, p.y, 12);
       },
       draw(c, p, t) {
-        const alpha = t < 0.84 ? 0.98 : (1 - t) / 0.16;
+        const alpha = smoothStep(1 - t, 0.16) * 0.98;
         // Smooth whoosh wind trail looping out and back
         for (let k = 1; k < p.trail!.length; k++) {
           const f = k / p.trail!.length;
-          c.globalAlpha = f * alpha * 0.35;
+          c.globalAlpha = smoothStep(t, 0.09) * (f * alpha * 0.35);
           c.strokeStyle = '#fb923c';
           c.lineWidth = f * 3;
           c.lineCap = 'round';
@@ -810,7 +825,7 @@ export function playGamesSportsEffect(id: CheckboxEffectId, ctx: EffectContext):
           c.stroke();
         }
         // Detailed painted Australian wood boomerang spinning smoothly
-        c.globalAlpha = alpha;
+        c.globalAlpha = smoothStep(t, 0.09) * alpha;
         c.translate(p.x!, p.y!);
         c.rotate(t * 26);
         // Sculpted curved wing silhouette
@@ -846,6 +861,7 @@ export function playGamesSportsEffect(id: CheckboxEffectId, ctx: EffectContext):
 
   // Zelda (Master Sword / Hyrule): three 3D beveled metallic gold triangles converge into the Triforce with radiant sunburst!
   if (id === 'triforce') {
+    fx.shine('gold', 0.39, x, y - 15, 6.2, 0.48);
     // High-fidelity Zelda Triforce framing the checkbox: Power (top), Wisdom (bottom-left),
     // and Courage (bottom-right) spiral in with 3D metallic flips and lock cleanly AROUND
     // the checkbox so the checked box sits inside the glowing heart of the Triforce!
@@ -918,7 +934,7 @@ export function playGamesSportsEffect(id: CheckboxEffectId, ctx: EffectContext):
         const alpha = 1 - exit;
 
         c.save();
-        c.globalAlpha = alpha;
+        c.globalAlpha = smoothStep(t, 0.12) * alpha;
 
         // Sacred golden radiance & shockwave ring expanding straight from the checkbox on lock-in!
         if (t > 0.32) {
@@ -1022,12 +1038,20 @@ export function playGamesSportsEffect(id: CheckboxEffectId, ctx: EffectContext):
       ['#7c3aed', '#a78bfa', '#ede9fe', '#4c1d95'],
       ['#d97706', '#facc15', '#fef9c3', '#78350f'],
     ];
+    // Narrow the fan toward the label before launch. Allow for rotation and the fastest, longest flight.
+    const maxSpeed = 132;
+    const maxLife = 1.12;
+    const jitter = 0.08;
+    const halfArc = Math.PI * 0.34;
+    const room = Math.max(0, ctx.spaceBefore - 12);
+    const start = Math.min(halfArc, Math.asin(Math.min(1, room / (maxSpeed * maxLife))) - jitter);
     for (let i = 0; i < 7; i++) {
-      const a = -Math.PI * 0.84 + (i / 6) * Math.PI * 0.68 + rnd(-0.08, 0.08);
-      const sp = rnd(72, 132);
+      const a = -Math.PI / 2 - start + (i / 6) * (start + halfArc) + rnd(-jitter, jitter);
+      const sp = rnd(72, maxSpeed);
       const [dark, mid, hi, rim] = rupeeCols[i % rupeeCols.length]!;
       addP({
-        life: rnd(0.92, 1.18),
+        life: rnd(0.92, maxLife),
+        delay: Math.abs(i - 3) * 0.024,
         x,
         y,
         vx: Math.cos(a) * sp,
@@ -1036,13 +1060,13 @@ export function playGamesSportsEffect(id: CheckboxEffectId, ctx: EffectContext):
         spin: rnd(-4.5, 4.5),
         sz: rnd(8.5, 11.2),
         update(p, dt) {
+          p.y! += (p.vy! + 107.5 * dt) * dt;
           p.vy! += 215 * dt;
           p.x! += p.vx! * dt;
-          p.y! += p.vy! * dt;
           p.rot! += p.spin! * dt;
         },
         draw(c, p, t) {
-          c.globalAlpha = t < 0.74 ? 0.98 : (1 - t) / 0.26;
+          c.globalAlpha = smoothStep(t, 0.085) * smoothStep(1 - t, 0.26) * 0.98;
           c.translate(p.x!, p.y!);
           c.rotate(p.rot!);
           const h = p.sz!;
@@ -1092,13 +1116,15 @@ export function playGamesSportsEffect(id: CheckboxEffectId, ctx: EffectContext):
 
   // Zelda / Note Boy: ornate gold-beveled RPG Heart Container filling with glossy ruby health + full-heart sparkles!
   if (id === 'heartContainer') {
+    fx.pixels('rose', 0.43, x - 8, y - 18, -11, -9);
+    fx.pixels('rose', 0.51, x + 8, y - 18, 10, -13);
     addP({
       life: 1.05,
       draw(c, _p, t) {
-        const pop = t < 0.16 ? 0.4 + 0.75 * (t / 0.16) : t < 0.26 ? 1.15 - 0.15 * ((t - 0.16) / 0.1) : 1;
+        const pop = t < 0.16 ? 1.15 * smoothStep(t, 0.16) : t < 0.26 ? 1.15 - 0.15 * ((t - 0.16) / 0.1) : 1;
         const fill = Math.min(1, Math.max(0, (t - 0.1) / 0.34));
         const pulse = fill >= 1 ? 1 + Math.sin((t - 0.44) * 20) * 0.06 : 1;
-        const alpha = t < 0.76 ? 1 : (1 - t) / 0.24;
+        const alpha = smoothStep(1 - t, 0.24);
         const cy = y - 14 - t * 6;
         c.globalAlpha = alpha;
         c.translate(x, cy);
@@ -1163,29 +1189,29 @@ export function playGamesSportsEffect(id: CheckboxEffectId, ctx: EffectContext):
 
   // Zelda (Kokiri Forest): glowing cyan Navi fairy with 4 veined iridescent wings, spiral stardust & crisp "HEY!" callout!
   if (id === 'fairy') {
+    const lift = fitRise(ctx, 46, 18) / 46;
     addP({
       life: 1.15,
       trail: [],
       update(p, _dt, t) {
         const a = t * Math.PI * 2.2;
-        const fx = x + Math.sin(a) * 24 + t * 24;
-        const fy = y - 20 + Math.cos(a * 1.5) * 12 - t * 14;
+        const fx = x + Math.sin(a) * (24 - 8 * t) + t * 24;
+        const fy = y - (20 - Math.cos(a * 1.5) * 12 + t * 14) * lift;
         p.x = fx;
         p.y = fy;
-        p.trail!.push([fx, fy]);
-        if (p.trail!.length > 16) p.trail!.shift();
+        trace(p, fx, fy, 16);
       },
       draw(c, p, t) {
-        const alpha = t < 0.78 ? 1 : (1 - t) / 0.22;
+        const alpha = smoothStep(1 - t, 0.22);
         // Sparkling blue-and-gold fairy dust spiral trail
         p.trail!.forEach((pt, idx) => {
           const f = idx / p.trail!.length;
-          c.globalAlpha = f * alpha * 0.82;
+          c.globalAlpha = smoothStep(t, 0.14) * (f * alpha * 0.82);
           c.fillStyle = idx % 2 === 0 ? '#fde047' : '#38bdf8';
           drawStar4(c, pt[0] + Math.sin(idx * 3) * 3, pt[1] + Math.cos(idx * 2) * 3, 2.8 * f, 0.8 * f);
           c.fill();
         });
-        c.globalAlpha = alpha;
+        c.globalAlpha = smoothStep(t, 0.14) * alpha;
         c.save();
         c.translate(p.x!, p.y!);
         const flap = 0.3 + 0.7 * Math.abs(Math.sin(t * 48));
@@ -1239,13 +1265,16 @@ export function playGamesSportsEffect(id: CheckboxEffectId, ctx: EffectContext):
 
   // Zelda (Breath of the Wild): glowing Sheikah Shrine cyan-amber constellation pedestal, eye glyph & rising spirit beam!
   if (id === 'shrineBeam') {
+    for (const side of [-1, 1]) {
+      fx.sweep('ice', 0.15, 0.61, [x + side * 14, y], [x + side * 7, y - 16], [x + side * 8, y - 49], 1.8);
+    }
     const cyan = light ? '#0284c7' : '#38bdf8';
     const brightCyan = '#7dd3fc';
     const amber = '#f59e0b';
     addP({
       life: 1.05,
       draw(c, _p, t) {
-        const env = t < 0.16 ? t / 0.16 : t < 0.78 ? 1 : (1 - t) / 0.22;
+        const env = smoothStep(t, 0.16) * smoothStep(1 - t, 0.22);
         c.globalAlpha = env * 0.96;
         // Luminous cyan vertical shrine pillar of light rising from checkbox
         const bg = c.createLinearGradient(x, y + 6, x, y - 48);
@@ -1326,6 +1355,8 @@ export function playGamesSportsEffect(id: CheckboxEffectId, ctx: EffectContext):
     const span = Math.max(46, Math.min(rowWidth, 235));
     let beamed = false;
 
+    fx.shine('ice', 0.3, x, y - 29, 6, 0.35);
+    fx.arc('ice', 0.72, 0.41, x + span - 3, y, 8, 14, -1.5, 3);
     addP({
       life: 1.24,
       draw(c, _p, t) {
@@ -1335,10 +1366,10 @@ export function playGamesSportsEffect(id: CheckboxEffectId, ctx: EffectContext):
         }
         const drawU = Math.min(1, t / 0.34);
         const drawEase = 1 - Math.pow(1 - drawU, 2.4);
-        const alpha = t < 0.8 ? 1 : Math.max(0, (1 - t) / 0.2);
+        const alpha = smoothStep(1 - t, 0.2);
 
         c.save();
-        c.globalAlpha = alpha;
+        c.globalAlpha = smoothStep(t, 0.115) * alpha;
 
         // 1. Master Sword rising cleanly above the checkbox with sacred cyan aura
         const liftY = y + 4 - drawEase * 10;
@@ -1490,12 +1521,13 @@ export function playGamesSportsEffect(id: CheckboxEffectId, ctx: EffectContext):
     const span = Math.max(textStart + 10, Math.min(rowWidth, 225));
     const kx = x + span + 2;
 
+    fx.ripple('mint', 0.34, 0.38, kx, y + 6, 16, 3);
     addP({
       life: 1.32,
       draw(c, _p, t) {
         const pop = t < 0.18 ? 1 - Math.pow(1 - t / 0.18, 2.4) : 1;
-        const hop = t < 0.76 ? Math.abs(Math.sin(t * Math.PI * 3.4)) * 4.5 : 0;
-        const alpha = t < 0.8 ? 1 : Math.max(0, (1 - t) / 0.2);
+        const hop = Math.abs(Math.sin(t * Math.PI * 3.4)) * 5 * (1 - smoothStep(t - 0.48, 0.28));
+        const alpha = smoothStep(1 - t, 0.2);
         const ky = y - 1 - hop;
 
         c.save();
@@ -1687,18 +1719,20 @@ export function playGamesSportsEffect(id: CheckboxEffectId, ctx: EffectContext):
   // Zelda Majora's Mask: iconic heart-shaped tribal mask with piercing glowing amber-crimson eyes,
   // colorful perimeter spikes & swirling dark violet-magenta Termina magic wisps!
   if (id === 'majoraMask') {
+    fx.arc('iris', 0.19, 0.75, x, y - 3, 22, 20, 2.8, 3.55);
+    fx.arc('rose', 0.31, 0.67, x, y - 3, 22, 20, 2.6, -2.48);
     shakeElement(opts.rowEl);
     addP({
       life: 1.24,
       draw(c, _p, t) {
         const pop = t < 0.18 ? 1 - Math.pow(1 - t / 0.18, 2.3) : 1;
-        const alpha = t < 0.78 ? 1 : Math.max(0, (1 - t) / 0.22);
+        const alpha = smoothStep(1 - t, 0.22);
         const hover = Math.sin(t * 9) * 2.2;
         const mx = x;
         const my = y - 3 + hover;
 
         c.save();
-        c.globalAlpha = alpha;
+        c.globalAlpha = smoothStep(t, 0.14) * alpha;
         c.translate(mx, my);
 
         // Swirling eerie violet-magenta Termina dark-magic halo
@@ -1833,10 +1867,14 @@ export function playGamesSportsEffect(id: CheckboxEffectId, ctx: EffectContext):
       { f: 0.96, line: 1, kind: 'a' },
     ];
 
+    for (const note of notes) {
+      const arrival = 0.64 * 1.28 * (1 - (1 - note.f) ** (1 / 1.8));
+      fx.shine('gold', arrival, staffStart - note.f * staffLen, y + note.line * 3.1 - 6, 3, 0.21);
+    }
     addP({
       life: 1.28,
       draw(c, _p, t) {
-        const env = t < 0.1 ? t / 0.1 : t < 0.82 ? 1 : Math.max(0, (1 - t) / 0.18);
+        const env = smoothStep(t, 0.1) * smoothStep(1 - t, 0.18);
         const staffProg = Math.min(1, t / 0.64);
         const staffEase = 1 - Math.pow(1 - staffProg, 1.8);
 
@@ -1982,11 +2020,11 @@ export function playGamesSportsEffect(id: CheckboxEffectId, ctx: EffectContext):
     addP({
       life: 1.12,
       draw(c, _p, t) {
-        const alpha = t < 0.78 ? 1 : (1 - t) / 0.22;
-        const phase = Math.floor(t * 14) % 2 === 0;
-        c.globalAlpha = alpha;
+        const alpha = smoothStep(1 - t, 0.22);
+        const phase = Math.sin(t * 12);
+        c.globalAlpha = smoothStep(t, 0.12) * alpha;
         const lg = c.createRadialGradient(rowMidX - 18, starY, 1, rowMidX - 18, starY, 22);
-        lg.addColorStop(0, phase ? 'rgba(239, 68, 68, 0.38)' : 'rgba(59, 130, 246, 0.34)');
+        lg.addColorStop(0, 'rgba(239, 68, 68, ' + (0.24 + 0.14 * phase) + ')');
         lg.addColorStop(1, 'rgba(239, 68, 68, 0)');
         c.fillStyle = lg;
         c.beginPath();
@@ -1994,7 +2032,7 @@ export function playGamesSportsEffect(id: CheckboxEffectId, ctx: EffectContext):
         c.fill();
 
         const rg = c.createRadialGradient(rowMidX + 18, starY, 1, rowMidX + 18, starY, 22);
-        rg.addColorStop(0, !phase ? 'rgba(239, 68, 68, 0.38)' : 'rgba(59, 130, 246, 0.38)');
+        rg.addColorStop(0, 'rgba(59, 130, 246, ' + (0.24 - 0.14 * phase) + ')');
         rg.addColorStop(1, 'rgba(59, 130, 246, 0)');
         c.fillStyle = rg;
         c.beginPath();
@@ -2010,9 +2048,9 @@ export function playGamesSportsEffect(id: CheckboxEffectId, ctx: EffectContext):
         delay: i * 0.042,
         draw(c, _p, t) {
           const pop = t < 0.16 ? 0.35 + 0.85 * (t / 0.16) : t < 0.26 ? 1.2 - 0.2 * ((t - 0.16) / 0.1) : 1;
-          const alpha = t < 0.75 ? 1 : (1 - t) / 0.25;
-          const flash = t > 0.35 && Math.floor(t * 12) % 2 === 0;
-          c.globalAlpha = alpha;
+          const alpha = smoothStep(1 - t, 0.25);
+          const flash = t > 0.35 + i * 0.025 && t < 0.48 + i * 0.025;
+          c.globalAlpha = smoothStep(t, 0.12) * alpha;
           c.save();
           c.translate(sx, starY);
           c.scale(pop, pop);
@@ -2056,20 +2094,21 @@ export function playGamesSportsEffect(id: CheckboxEffectId, ctx: EffectContext):
     addP({
       life: 1.05,
       draw(c, _p, t) {
-        const slam = t < 0.16 ? 1.55 - 0.55 * (t / 0.16) : 1;
-        const alpha = t < 0.74 ? 1 : (1 - t) / 0.26;
-        const phase = Math.floor(t * 14) % 2 === 0;
-        c.globalAlpha = alpha;
+        const slam = 1 + 0.45 * (1 - smoothStep(t, 0.16));
+        const alpha = smoothStep(1 - t, 0.26);
+        const pulse = Math.cos(t * 13);
+        const phase = pulse > 0;
+        c.globalAlpha = smoothStep(t, 0.125) * alpha;
 
         // Tight alternating red / blue police siren light blooms
         const redG = c.createRadialGradient(cx - 24, y, 1, cx - 24, y, 22);
-        redG.addColorStop(0, phase ? 'rgba(239, 68, 68, 0.52)' : 'rgba(239, 68, 68, 0.08)');
+        redG.addColorStop(0, 'rgba(239, 68, 68, ' + (0.3 + 0.22 * pulse) + ')');
         redG.addColorStop(1, 'rgba(239, 68, 68, 0)');
         c.fillStyle = redG;
         c.fillRect(cx - 48, y - 16, 48, 32);
 
         const blueG = c.createRadialGradient(cx + 24, y, 1, cx + 24, y, 22);
-        blueG.addColorStop(0, !phase ? 'rgba(59, 130, 246, 0.55)' : 'rgba(59, 130, 246, 0.08)');
+        blueG.addColorStop(0, 'rgba(59, 130, 246, ' + (0.3 - 0.22 * pulse) + ')');
         blueG.addColorStop(1, 'rgba(59, 130, 246, 0)');
         c.fillStyle = blueG;
         c.fillRect(cx, y - 16, 48, 32);
@@ -2123,7 +2162,7 @@ export function playGamesSportsEffect(id: CheckboxEffectId, ctx: EffectContext):
 
   // Super Mario Piranha Plant emerging straight out of the checkbox as a green warp pipe!
   if (id === 'piranhaPlant') {
-    const boxTop = y - (rect.height || 16) / (2 * EFFECT_SCALE) + 0.5;
+    const boxTop = y - rim + 0.5;
     addP({
       life: 1.25,
       draw(c, _p, t) {
@@ -2131,12 +2170,12 @@ export function playGamesSportsEffect(id: CheckboxEffectId, ctx: EffectContext):
         const rise =
           t < 0.28 ? 1 - Math.pow(1 - t / 0.28, 2)
             : t < 0.76 ? 1
-              : Math.max(0, 1 - (t - 0.76) / 0.24);
-        const alpha = t < 0.9 ? 1 : (1 - t) / 0.1;
+              : 1 - smoothStep(t - 0.76, 0.24);
+        const alpha = smoothStep(1 - t, 0.1);
         const stemH = 11 * rise;
-        const chompPhase = t > 0.26 && t < 0.78 ? Math.abs(Math.sin((t - 0.26) * 18)) : 0.35;
+        const chompPhase = 0.35 + 0.65 * Math.sin(smoothStep(t - 0.26, 0.52) * Math.PI * 2) ** 2;
         const jawAngle = 0.22 + chompPhase * 0.58;
-        c.globalAlpha = alpha;
+        c.globalAlpha = smoothStep(t, 0.11) * alpha;
 
         // Clip plant above the pipe lip so it genuinely emerges from inside the checkbox!
         c.save();
@@ -2234,6 +2273,7 @@ export function playGamesSportsEffect(id: CheckboxEffectId, ctx: EffectContext):
   // Street Fighter: Hadouken! Charging cyan-white energy orb launching across the row
   if (id === 'hadouken') {
     const span = Math.max(30, Math.min(rowWidth - 6, 260));
+    fx.ripple('ice', 0.69, 0.23, x + 6 + span, y, 24, 22);
     addP({
       life: 0.92,
       draw(c, _p, t) {
@@ -2244,7 +2284,7 @@ export function playGamesSportsEffect(id: CheckboxEffectId, ctx: EffectContext):
 
         if (burst > 0) {
           // Impact energy burst at end of row
-          c.globalAlpha = 1 - burst;
+          c.globalAlpha = (1 - burst) * smoothStep(burst, 0.48);
           const rg = c.createRadialGradient(x + 6 + span, y, 2, x + 6 + span, y, 24 * burst + 6);
           rg.addColorStop(0, '#ffffff');
           rg.addColorStop(0.45, '#38bdf8');
@@ -2253,10 +2293,9 @@ export function playGamesSportsEffect(id: CheckboxEffectId, ctx: EffectContext):
           c.beginPath();
           c.arc(x + 6 + span, y, 24 * burst + 6, 0, Math.PI * 2);
           c.fill();
-          return;
         }
 
-        c.globalAlpha = 0.96;
+        c.globalAlpha = 0.96 * smoothStep(t, 0.14) * (1 - smoothStep(burst, 0.72));
         // Streaked comet aura tail during flight
         if (fly > 0.02) {
           const tailLen = Math.min(54, bx - x);
@@ -2301,14 +2340,16 @@ export function playGamesSportsEffect(id: CheckboxEffectId, ctx: EffectContext):
 
   // Street Fighter: Shoryuken! Rising flaming dragon uppercut corkscrewing straight up!
   if (id === 'shoryuken') {
-    const height = 66;
+    const flare = Math.min(14, ctx.spaceAbove * 0.32);
+    const height = Math.min(66, ctx.spaceAbove - flare);
+    const twist = 15 * Math.sqrt(height / 66);
     addP({
       life: 0.9,
       draw(c, _p, t) {
         const climb = 1 - Math.pow(1 - Math.min(1, t / 0.68), 2.1);
-        const alpha = t < 0.68 ? 1 : (1 - t) / 0.32;
+        const alpha = smoothStep(1 - t, 0.32);
         const topY = y - height * climb;
-        c.globalAlpha = alpha;
+        c.globalAlpha = smoothStep(t, 0.095) * alpha;
 
         // Twin rising flame helixes
         for (const [col, phase, w] of [['#f97316', 0, 3.6], ['#ffd43b', Math.PI, 2.2]] as const) {
@@ -2320,7 +2361,7 @@ export function playGamesSportsEffect(id: CheckboxEffectId, ctx: EffectContext):
           for (let i = 0; i <= steps; i++) {
             const f = (i / steps) * climb;
             const py = y - height * f;
-            const px = x + Math.sin(f * 15 - t * 10 + phase) * (10 * (1 - f * 0.45));
+            const px = x + Math.sin(f * twist - t * 10 + phase) * (10 * (1 - f * 0.45) * smoothStep(climb, 0.25));
             if (i === 0) c.moveTo(px, py);
             else c.lineTo(px, py);
           }
@@ -2328,26 +2369,26 @@ export function playGamesSportsEffect(id: CheckboxEffectId, ctx: EffectContext):
         }
 
         // Blazing dragon fist flare at apex
-        const fg = c.createRadialGradient(x, topY, 1, x, topY, 14);
+        const fg = c.createRadialGradient(x, topY, 0, x, topY, flare);
         fg.addColorStop(0, '#ffffff');
         fg.addColorStop(0.4, '#ffd43b');
         fg.addColorStop(0.8, '#e8590c');
         fg.addColorStop(1, 'rgba(232, 89, 12, 0)');
         c.fillStyle = fg;
         c.beginPath();
-        c.arc(x, topY, 14, 0, Math.PI * 2);
+        c.arc(x, topY, flare, 0, Math.PI * 2);
         c.fill();
       },
     });
     // Rising fiery embers
     for (let i = 0; i < 8; i++) {
       const dx = rnd(-14, 14);
-      const lift = rnd(28, 64);
+      const lift = rnd(28, 64) * (height / 66);
       addP({
         life: 0.6,
         delay: i * 0.04,
         draw(c, _p, t) {
-          c.globalAlpha = (1 - t) * 0.9;
+          c.globalAlpha = smoothStep(t, 0.095) * ((1 - t) * 0.9);
           c.fillStyle = i % 2 === 0 ? '#ffd43b' : '#ff6b6b';
           c.beginPath();
           c.arc(x + dx * (0.4 + t), y - lift * t, 2 * (1 - t * 0.5), 0, Math.PI * 2);
@@ -2365,9 +2406,9 @@ export function playGamesSportsEffect(id: CheckboxEffectId, ctx: EffectContext):
     addP({
       life: 0.96,
       draw(c, _p, t) {
-        const slam = t < 0.14 ? 2.1 - 1.1 * (t / 0.14) : 1;
-        const alpha = t < 0.72 ? 1 : (1 - t) / 0.28;
-        c.globalAlpha = alpha;
+        const slam = 1 + 0.66 * (1 - smoothStep(t, 0.15)) - 0.08 * Math.sin(Math.PI * smoothStep(t - 0.1, 0.14));
+        const alpha = smoothStep(1 - t, 0.28);
+        c.globalAlpha = smoothStep(t, 0.14) * alpha;
 
         // Expanding shock ring + radial arcade speed lines
         if (t < 0.45) {
@@ -2415,13 +2456,14 @@ export function playGamesSportsEffect(id: CheckboxEffectId, ctx: EffectContext):
     const span = Math.max(76, Math.min(rowWidth * 0.66, 112));
     const leftEdge = x + 8;
     const cx = leftEdge + span * 0.5;
+    fx.sweep('copper', 0.11, 0.43, [leftEdge, y + 9], [cx, y + 8], [leftEdge + span, y + 9], 2);
     addP({
       life: 1.02,
       draw(c, _p, t) {
         const pop = t < 0.16 ? 0.55 + 0.55 * (t / 0.16) : t < 0.26 ? 1.1 - 0.1 * ((t - 0.16) / 0.1) : 1;
-        const alpha = t < 0.75 ? 1 : (1 - t) / 0.25;
+        const alpha = smoothStep(1 - t, 0.25);
         const pulse = 0.85 + Math.sin(t * 22) * 0.15;
-        c.globalAlpha = alpha;
+        c.globalAlpha = smoothStep(t, 0.12) * alpha;
 
         // Feathered smoky crimson-obsidian backing ribbon so lettering stays crisp and proportional
         const rib = c.createLinearGradient(leftEdge, y, leftEdge + span, y);
@@ -2463,7 +2505,7 @@ export function playGamesSportsEffect(id: CheckboxEffectId, ctx: EffectContext):
         life: 0.62,
         delay: i * 0.05,
         draw(c, _p, t) {
-          c.globalAlpha = (1 - t) * 0.9;
+          c.globalAlpha = smoothStep(t, 0.12) * ((1 - t) * 0.9);
           c.fillStyle = i % 2 === 0 ? '#facc15' : '#ef4444';
           c.beginPath();
           c.arc(ex + Math.sin(t * 9 + i) * 3, y + 4 - t * 18, 1.35 * (1 - t * 0.4), 0, Math.PI * 2);
@@ -2477,6 +2519,7 @@ export function playGamesSportsEffect(id: CheckboxEffectId, ctx: EffectContext):
   // Mortal Kombat: TOASTY! Cheeky retro side pop-in with comic speech bubble
   if (id === 'mkToasty') {
     const anchorX = x + Math.max(66, Math.min(rowWidth * 0.75, 130));
+    fx.fan('gold', 0.17, anchorX + 5, y - 9, -1.1, 1.4, 11);
     addP({
       life: 1.0,
       draw(c, _p, t) {
@@ -2484,8 +2527,8 @@ export function playGamesSportsEffect(id: CheckboxEffectId, ctx: EffectContext):
           t < 0.18 ? t / 0.18
             : t < 0.76 ? 1
               : Math.max(0, 1 - (t - 0.76) / 0.24);
-        const alpha = t < 0.85 ? 1 : (1 - t) / 0.15;
-        c.globalAlpha = alpha;
+        const alpha = smoothStep(1 - t, 0.15);
+        c.globalAlpha = smoothStep(t, 0.155) * alpha;
         const px = anchorX + (1 - slide) * 24;
         const py = y - 4 + (1 - slide) * 14;
 
@@ -2556,10 +2599,10 @@ export function playGamesSportsEffect(id: CheckboxEffectId, ctx: EffectContext):
         const reach =
           t < 0.34 ? t / 0.34
             : t < 0.5 ? 1
-              : Math.max(0, 1 - (t - 0.5) / 0.42);
-        const alpha = t < 0.84 ? 1 : (1 - t) / 0.16;
+              : 1 - smoothStep(t - 0.5, 0.42);
+        const alpha = smoothStep(1 - t, 0.16);
         const tipX = x + 6 + span * reach;
-        c.globalAlpha = alpha;
+        c.globalAlpha = smoothStep(t, 0.07) * alpha;
 
         // Taut steel chain links
         const links = Math.max(2, Math.floor((tipX - x) / 8));
@@ -2610,12 +2653,14 @@ export function playGamesSportsEffect(id: CheckboxEffectId, ctx: EffectContext):
   // Mortal Kombat: Sub-Zero Ice Blast - freezing beam crystallizing sharp ice spikes that shatter!
   if (id === 'subZeroFreeze') {
     const span = Math.max(28, Math.min(rowWidth - 6, 260));
+    fx.shine('ice', 0.24, x + span, y, 5.6);
+    fx.sweep('ice', 0.32, 0.4, [x + span, y - 3], [x + span / 2, y - 8], [x + 8, y]);
     addP({
       life: 1.05,
       draw(c, _p, t) {
         const beam = Math.min(1, t / 0.32);
         const shatter = t > 0.66 ? (t - 0.66) / 0.34 : 0;
-        const alpha = t < 0.72 ? 0.96 : (1 - t) / 0.28;
+        const alpha = smoothStep(1 - t, 0.28) * 0.96;
         c.globalAlpha = alpha;
 
         // Shooting cyan frost beam
@@ -2673,7 +2718,7 @@ export function playGamesSportsEffect(id: CheckboxEffectId, ctx: EffectContext):
     addP({
       life: 1.06,
       draw(c, _p, t) {
-        const alpha = t < 0.76 ? 1 : (1 - t) / 0.24;
+        const alpha = smoothStep(1 - t, 0.24);
         c.globalAlpha = alpha;
 
         // Sharp diagonal crimson slash first (0..0.34)
@@ -2698,6 +2743,7 @@ export function playGamesSportsEffect(id: CheckboxEffectId, ctx: EffectContext):
         if (t > 0.12) {
           const lt = Math.min(1, (t - 0.12) / 0.14);
           const sc = 1.38 - 0.38 * lt;
+          c.globalAlpha = alpha * smoothStep(lt, 0.82);
           const rib = c.createLinearGradient(leftEdge, y, leftEdge + span, y);
           rib.addColorStop(0, 'rgba(15, 4, 6, 0)');
           rib.addColorStop(0.18, 'rgba(15, 4, 6, 0.82)');
@@ -2750,14 +2796,14 @@ export function playGamesSportsEffect(id: CheckboxEffectId, ctx: EffectContext):
     const segs: [number, number][] = [];
     for (let i = 0; i <= 7; i++) {
       const f = i / 7;
-      segs.push([x + (i === 0 || i === 7 ? 0 : rnd(-9, 9)), y - 56 * (1 - f)]);
+      segs.push([x + (i === 0 || i === 7 ? 0 : rnd(-9, 9)), y - Math.min(56, ctx.spaceAbove) * (1 - f)]);
     }
     addP({
       life: 0.78,
       draw(c, _p, t) {
-        const flicker = Math.sin(t * 55) > -0.45 ? 1 : 0.45;
-        const alpha = (t < 0.55 ? 1 : (1 - t) / 0.45) * flicker;
-        c.globalAlpha = alpha;
+        const flicker = 0.82 + 0.18 * Math.cos(t * 24);
+        const alpha = smoothStep(1 - t, 0.45) * flicker;
+        c.globalAlpha = smoothStep(t, 0.135) * alpha;
 
         // Outer electric blue glow + inner blinding white core
         for (const [col, w] of [['rgba(56, 189, 248, 0.7)', 6], ['#38bdf8', 3], ['#ffffff', 1.4]] as const) {
@@ -2797,7 +2843,7 @@ export function playGamesSportsEffect(id: CheckboxEffectId, ctx: EffectContext):
         life: 0.48,
         delay: 0.04,
         draw(c, _p, t) {
-          c.globalAlpha = 1 - t;
+          c.globalAlpha = smoothStep(t, 0.09) * (1 - t);
           c.fillStyle = i % 2 === 0 ? '#ffffff' : '#38bdf8';
           c.beginPath();
           c.arc(x + Math.cos(a) * dist * t, y + Math.sin(a) * dist * t, 1.8 * (1 - t * 0.5), 0, Math.PI * 2);
@@ -2810,6 +2856,9 @@ export function playGamesSportsEffect(id: CheckboxEffectId, ctx: EffectContext):
 
   // Classic Game Boy DMG-01: mini retro beige handheld popping up with olive LCD checkmark screen + 4-shade dot-matrix burst!
   if (id === 'gameboy') {
+    const size = Math.max(0.54, Math.min(1, ctx.spaceAbove / 54));
+    fx.pixels('mint', 0.28, x - 9, y - 29 * size, -7, -6 * size);
+    fx.pixels('mint', 0.34, x + 9, y - 29 * size, 7, -6 * size);
     // High-fidelity DMG-01 Game Boy boot sequence:
     // sculpted classic console rises over the checkbox -> gray Game Pak cartridge clicks
     // down into the top slot -> red battery LED ignites -> olive LCD illuminates ->
@@ -2824,22 +2873,22 @@ export function playGamesSportsEffect(id: CheckboxEffectId, ctx: EffectContext):
             : t < 0.22
               ? 1.07 - 0.07 * ((t - 0.14) / 0.08)
               : 1;
-        const alpha = t < 0.82 ? 1 : (1 - t) / 0.18;
+        const alpha = smoothStep(1 - t, 0.18);
         // Tactile cartridge click recoil right at t = 0.25..0.34
         const clickBump =
           t >= 0.24 && t <= 0.34 ? Math.sin(((t - 0.24) / 0.1) * Math.PI) * 2.1 : 0;
         const gbX = x;
-        const gbY = y - 19 + clickBump - Math.max(0, t - 0.82) * 18;
+        const gbY = y - size * (19 - clickBump + Math.max(0, t - 0.82) * 18);
 
-        c.globalAlpha = alpha;
+        c.globalAlpha = smoothStep(t, 0.095) * alpha;
         c.save();
         c.translate(gbX, gbY);
-        c.scale(pop, pop);
+        c.scale(pop * size, pop * size);
 
         // 1. Mini Game Pak cartridge sliding crisply into the top slot (0.08 -> 0.26)
         const cartProg = Math.max(0, Math.min(1, (t - 0.06) / 0.19));
         const cartEase = 1 - Math.pow(1 - cartProg, 2.4);
-        const cartY = -27.5 + cartEase * 12.2;
+        const cartY = -15.3 - (1 - cartEase) * 12.2 * size;
         if (t > 0.05) {
           c.save();
           c.fillStyle = '#9ca3af';
@@ -2948,9 +2997,10 @@ export function playGamesSportsEffect(id: CheckboxEffectId, ctx: EffectContext):
           c.lineCap = 'square';
           c.lineJoin = 'miter';
           c.beginPath();
-          c.moveTo(lcdX + 3.4, dropY - 0.2);
-          c.lineTo(lcdX + 6.1, dropY + 2.3);
-          c.lineTo(lcdX + 10.9, dropY - 2.6);
+          const lcdPoint = (dx: number) => lcdX + (ctx.rtl ? lcdW - dx : dx);
+          c.moveTo(lcdPoint(3.4), dropY - 0.2);
+          c.lineTo(lcdPoint(6.1), dropY + 2.3);
+          c.lineTo(lcdPoint(10.9), dropY - 2.6);
           c.stroke();
 
           // Subtle diagonal glass glare sweeping across screen on "BA-DING!"
@@ -3074,19 +3124,21 @@ export function playGamesSportsEffect(id: CheckboxEffectId, ctx: EffectContext):
 
   // Outrun / CyberGrid: iconic 80s synthwave striped sunset, dark mountain silhouettes & scrolling neon perspective laser grid!
   if (id === 'outrunGrid') {
+    fx.shine('rose', 0.18, x + 50, y - 25, 4.2, 0.49);
+    fx.shine('ice', 0.32, x + 6, y - 18, 3.4, 0.38);
     const cyan = light ? '#06b6d4' : '#2cf2ff';
     const pink = '#ec4899';
     addP({
       life: 1.05,
       draw(c, _p, t) {
-        const env = t < 0.16 ? t / 0.16 : t < 0.78 ? 1 : (1 - t) / 0.22;
+        const env = smoothStep(t, 0.16) * smoothStep(1 - t, 0.22);
         c.globalAlpha = env * 0.96;
         const hx = x + 28;
         const hy = y - 6;
         // Retro striped synthwave sunset disk rising behind the horizon
         c.save();
         c.beginPath();
-        c.arc(hx, hy - 2, 16, Math.PI, 0);
+        c.arc(hx, hy - 2, 16 * smoothStep(t, 0.32), Math.PI, 0);
         c.closePath();
         c.clip();
         const sg = c.createLinearGradient(hx, hy - 18, hx, hy);
@@ -3173,13 +3225,22 @@ export function playGamesSportsEffect(id: CheckboxEffectId, ctx: EffectContext):
         pts: [[x, y + 3], [x + span * 0.24, y + 3], [x + span * 0.24, y + 12], [x + span * 0.64, y + 12], [x + span * 0.64, y + 3], [x + span, y + 3]],
       },
     ];
-    paths.forEach(({ col, hi, pts }) => {
+    paths.forEach(({ col, hi, pts }, lane) => {
+      const offsets = [0];
+      for (let i = 1; i < pts.length; i++) {
+        const [px, py] = pts[i - 1]!;
+        offsets.push(offsets[i - 1]! + Math.hypot(pts[i]![0] - px, pts[i]![1] - py));
+      }
       addP({
         life: 1.0,
+        delay: lane * 0.035,
         draw(c, _p, t) {
           const segs = pts.length - 1;
-          const prog = Math.min(segs, t * segs * 1.38);
-          const alpha = t < 0.76 ? 0.98 : (1 - t) / 0.24;
+          const distance = Math.min(1, t * 1.38) * offsets[segs]!;
+          let segment = 0;
+          while (segment < segs - 1 && distance > offsets[segment + 1]!) segment++;
+          const prog = segment + (distance - offsets[segment]!) / (offsets[segment + 1]! - offsets[segment]!);
+          const alpha = smoothStep(1 - t, 0.24) * 0.98;
           c.globalAlpha = alpha;
           let lx = pts[0]![0];
           let ly = pts[0]![1];
@@ -3259,12 +3320,11 @@ export function playGamesSportsEffect(id: CheckboxEffectId, ctx: EffectContext):
     addP({
       life: 1.08,
       draw(c, _p, t) {
-        const fan = Math.min(1, t / 0.28);
-        const ease = 1 - Math.pow(1 - fan, 2.8);
-        const alpha = t < 0.76 ? 1 : (1 - t) / 0.24;
-        c.globalAlpha = alpha;
+        const deal = smoothStep(t, 0.11);
+        const alpha = smoothStep(1 - t, 0.24);
+        c.globalAlpha = alpha * deal;
         cards.forEach((cd, idx) => {
-          const cf = Math.max(0, Math.min(1, ease * 1.25 - idx * 0.08));
+          const cf = smoothStep(t - idx * 0.047, 0.22);
           c.save();
           c.translate(x + cd.ox * cf, y + cd.oy * cf - t * 6);
           c.rotate(cd.ang * cf);
@@ -3304,6 +3364,7 @@ export function playGamesSportsEffect(id: CheckboxEffectId, ctx: EffectContext):
 
   // Metal Gear Solid: iconic crimson "!" alert over checkbox + Soliton radar sweep + sneaking cardboard box across the task text!
   if (id === 'mgsAlert') {
+    fx.fan('copper', 0.12, x, y - 18, -Math.PI / 2, 2.28, 13, 5);
     recoilCheckbox(opts.boxEl);
     shakeElement(opts.rowEl);
     const span = Math.min(rowWidth, 230);
@@ -3316,7 +3377,7 @@ export function playGamesSportsEffect(id: CheckboxEffectId, ctx: EffectContext):
     addP({
       life: 1.05,
       draw(c, _p, t) {
-        const env = t < 0.78 ? 1 : Math.max(0, (1 - t) / 0.22);
+        const env = smoothStep(1 - t, 0.22);
         // Sweeping green Soliton vision cone across the task text
         if (t < 0.62) {
           const coneEnv = Math.sin((t / 0.62) * Math.PI);
@@ -3409,7 +3470,7 @@ export function playGamesSportsEffect(id: CheckboxEffectId, ctx: EffectContext):
         const step = sneaking ? Math.abs(Math.sin(t * 28)) : 0;
         const dropOffset = sneaking ? -step * 2.4 - 1.6 : 0;
         const tilt = sneaking ? Math.sin(t * 28) * 0.08 : 0;
-        const alpha = t < 0.12 ? t / 0.12 : t < 0.82 ? 1 : Math.max(0, (1 - t) / 0.18);
+        const alpha = smoothStep(t, 0.12) * smoothStep(1 - t, 0.18);
 
         c.save();
         c.globalAlpha = alpha;
@@ -3506,13 +3567,12 @@ export function playGamesSportsEffect(id: CheckboxEffectId, ctx: EffectContext):
         const u = Math.min(1, t / 0.88);
         const hops = 3;
         const hopPhase = (u * hops) % 1;
-        const bounce = Math.abs(Math.sin(hopPhase * Math.PI));
+        const bounce = 4 * hopPhase * (1 - hopPhase);
         const sx = x + u * span;
         const sy = y - 2 - bounce * 16;
-        const alpha = t < 0.8 ? 1 : Math.max(0, (1 - t) / 0.2);
+        const alpha = smoothStep(1 - t, 0.2);
 
-        p.trail!.push([sx, sy]);
-        if (p.trail!.length > 24) p.trail!.shift();
+        trace(p, sx, sy, 24);
 
         // Prismatic rainbow ribbon trailing cleanly out of the checkbox behind the Starman
         const tr = p.trail!;
@@ -3524,7 +3584,7 @@ export function playGamesSportsEffect(id: CheckboxEffectId, ctx: EffectContext):
             c.strokeStyle = rainbow[band]!;
             for (let i = 1; i < tr.length; i++) {
               const f = i / tr.length;
-              c.globalAlpha = alpha * Math.pow(f, 0.85) * 0.84;
+              c.globalAlpha = smoothStep(t, 0.09) * (alpha * Math.pow(f, 0.85) * 0.84);
               c.lineWidth = Math.max(0.9, 2.2 * f);
               c.beginPath();
               c.moveTo(tr[i - 1]![0], tr[i - 1]![1] + oy);
@@ -3536,13 +3596,14 @@ export function playGamesSportsEffect(id: CheckboxEffectId, ctx: EffectContext):
         }
 
         // Bouncing glossy golden Super Starman with iconic vertical pill eyes
-        const squashX = bounce < 0.14 ? 1.18 : 0.94 + bounce * 0.08;
-        const squashY = bounce < 0.14 ? 0.82 : 1.06 - bounce * 0.06;
+        const landing = 1 - smoothStep(bounce, 0.33);
+        const squashX = 0.94 + bounce * 0.08 + 0.24 * landing;
+        const squashY = 1 / squashX;
         const tilt = Math.sin(u * hops * Math.PI * 2) * 0.22;
         const hueCol = rainbow[Math.floor(t * 24) % rainbow.length]!;
 
         c.save();
-        c.globalAlpha = alpha;
+        c.globalAlpha = smoothStep(t, 0.09) * alpha;
         c.translate(sx, sy);
         c.rotate(tilt);
         c.scale(squashX, squashY);
@@ -3621,6 +3682,8 @@ export function playGamesSportsEffect(id: CheckboxEffectId, ctx: EffectContext):
     const baseY = y + 7;
     const poleH = Math.min(28, Math.max(18, (y - 10) * 0.75));
 
+    fx.pixels('gold', 0.27, poleX, baseY - poleH, 6, -10);
+    fx.ripple('mint', 0.71, 0.31, poleX, baseY, 13, 3);
     addP({
       life: 1.18,
       draw(c, _p, t) {
@@ -3628,12 +3691,12 @@ export function playGamesSportsEffect(id: CheckboxEffectId, ctx: EffectContext):
         const rise = Math.min(1, t / 0.16);
         const slideT = Math.max(0, Math.min(1, (t - 0.24) / 0.38));
         const slideEase = 1 - Math.pow(1 - slideT, 1.7);
-        const alpha = t < 0.84 ? 1 : Math.max(0, (1 - t) / 0.16);
+        const alpha = smoothStep(1 - t, 0.16);
         const curH = poleH * rise;
         const topY = baseY - curH;
 
         c.save();
-        c.globalAlpha = alpha;
+        c.globalAlpha = smoothStep(t, 0.085) * alpha;
 
         // Classic parabolic jump trail leaping from checkbox across task text to grab the top of the flagpole!
         if (t < 0.32) {
@@ -3642,7 +3705,7 @@ export function playGamesSportsEffect(id: CheckboxEffectId, ctx: EffectContext):
           const jumpArc = Math.sin(leapT * Math.PI) * 18;
           const jumpY = y - jumpArc - leapT * (poleH - 12);
           c.save();
-          c.globalAlpha = alpha * trailAlpha * 0.85;
+          c.globalAlpha = smoothStep(t, 0.085) * (alpha * trailAlpha * 0.85);
           c.strokeStyle = '#facc15';
           c.lineWidth = 2.0;
           c.lineCap = 'round';
@@ -3757,7 +3820,7 @@ export function playGamesSportsEffect(id: CheckboxEffectId, ctx: EffectContext):
         delay: 0.48 + f * 0.14,
         draw(c, _p, t) {
           const ease = 1 - Math.pow(1 - t, 2.2);
-          const alpha = t < 0.6 ? 1 : Math.max(0, (1 - t) / 0.4);
+          const alpha = smoothStep(1 - t, 0.4);
           c.save();
           c.globalAlpha = alpha;
           // Crisp pixelated 8-ray burst blocks

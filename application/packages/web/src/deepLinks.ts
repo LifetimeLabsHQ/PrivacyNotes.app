@@ -1,4 +1,13 @@
+import { invoke } from '@tauri-apps/api/core';
 import { detectPlatform } from './devices';
+import {
+  allowLegacyShortcut,
+  boundedLinkCall,
+  discardShortcut,
+  freshLegacyShortcut,
+  missingLinkCommand,
+  pendingShortcutClear,
+} from './shortcutCleanup';
 import { parseShortcut } from './noteShortcut';
 
 /**
@@ -12,7 +21,7 @@ export type DeepLinkOwner = 'totp' | 'shortcut' | 'connection' | 'signIn';
  * Android skips `open`. `getCurrent()` repeats, so a handler may see one twice.
  */
 export type DeepLinkWay = 'launch' | 'open' | 'resume';
-export type DeepLinkTaker = (url: string, way: DeepLinkWay) => void;
+export type DeepLinkTaker = (url: string, way: DeepLinkWay, delivery?: number) => void;
 
 /**
  * The handler an address belongs to. `otpauth://` goes to `'totp'` first so it
@@ -39,7 +48,7 @@ let wiring: Promise<Plugin> | null = null;
 let unwire: (() => void) | null = null;
 let generation = 0;
 
-function deliver(urls: readonly string[] | null | undefined, way: DeepLinkWay, only?: Entry): void {
+function deliver(urls: readonly string[] | null | undefined, way: DeepLinkWay, only?: Entry, delivery?: number): void {
   const present = (urls ?? []).filter((url): url is string => typeof url === 'string' && url !== '');
   const owned = present.map((url) => ({ url, owner: deepLinkOwner(url) }));
   for (const entry of only ? [only] : [...entries]) {
@@ -50,7 +59,8 @@ function deliver(urls: readonly string[] | null | undefined, way: DeepLinkWay, o
     // unhandled rejection on the resume path. The log names the handler
     // only: the address, and an error that may quote it, came from outside.
     try {
-      entry.take(mine.url, way);
+      if (delivery === undefined) entry.take(mine.url, way);
+      else entry.take(mine.url, way, delivery);
     } catch {
       console.error('Deep-link handler failed:', entry.owner);
     }
@@ -73,13 +83,89 @@ function launchArgsSuppressed(): Promise<boolean> {
   return suppressedLaunchPromise;
 }
 
+type Delivery = { urls: string[]; delivery: number };
+let numbered = false;
+
+async function readLinks(action: 'current' | 'activate' | 'take', opened?: string[]) {
+  try {
+    return await invoke<Delivery | string[]>('take_deep_links', { action });
+  } catch (error) {
+    if (!missingLinkCommand(error)) throw error;
+    return opened ?? (await (await import('@tauri-apps/plugin-deep-link')).getCurrent()) ?? [];
+  }
+}
+
+async function current(way: 'resume' | 'launch', only?: Entry) {
+  if (only?.owner === 'totp') return takeTotp('launch', only);
+  const recipients = only ? [only] : [...entries].filter((entry) => entry.owner !== 'totp');
+  const shortcut = recipients.find((entry) => entry.owner === 'shortcut');
+  const cutoff = shortcut && pendingShortcutClear();
+  // Shortcut retirement must neither stall a sign-in nor let the pre-clear
+  // snapshot reach the shortcut handler (deepLinkRouting.test.ts).
+  if (shortcut && cutoff) {
+    void discardShortcut(cutoff).then((ok) => {
+      if (ok && entries.has(shortcut)) return readCurrent(way, [shortcut]);
+    }).catch(() => {});
+  }
+  const ready = cutoff ? recipients.filter((entry) => entry.owner !== 'shortcut') : recipients;
+  if (ready.length) await readCurrent(way, ready);
+}
+
+async function readCurrent(way: 'resume' | 'launch', recipients: Entry[]) {
+  const result = await boundedLinkCall(readLinks('current'));
+  if (!result || !recipients.some((entry) => entries.has(entry))) return;
+  const urls = Array.isArray(result) ? result : result.urls;
+  if (!Array.isArray(result)) numbered = true;
+  for (const entry of recipients) {
+    if (entry.owner !== 'shortcut') deliver(urls, way, entry);
+  }
+  for (const entry of recipients) {
+    if (entry.owner !== 'shortcut') continue;
+    if (Array.isArray(result)) {
+      const url = urls.find((item) => deepLinkOwner(item) === 'shortcut');
+      if (url && await allowLegacyShortcut(url)) deliver([url], way, entry);
+    } else deliver(urls, way, entry, result.delivery);
+  }
+}
+
+async function takeTotp(way: DeepLinkWay, entry = [...entries].find((item) => item.owner === 'totp'), opened?: string[]) {
+  if (!entry) return;
+  const action = way === 'launch' ? 'activate' : 'take';
+  const result = await readLinks(action, opened);
+  if (Array.isArray(result)) deliver(result, way, entry);
+  else deliver(result.urls, way, entry, result.delivery);
+}
+
 function wire(): Promise<Plugin> {
   if (wiring) return wiring;
   const mine = ++generation;
   wiring = (async () => {
     const plugin = await import('@tauri-apps/plugin-deep-link');
-    const unlisten = await plugin.onOpenUrl((urls) => deliver(urls, 'open'));
+    // The plugin listener stays usable if the shell lacks numbered events
+    // or the event subscription never completes (deepLinkRouting.test.ts).
+    let off: (() => void) | undefined;
+    let closed = false;
+    const close = () => { closed = true; off?.(); };
+    void import('@tauri-apps/api/event').then(({ listen }) =>
+      listen<Delivery>('pn-shortcut-open', ({ payload }) => {
+        if (!off || !numbered || mine !== generation) return;
+        for (const entry of entries) {
+          if (entry.owner === 'shortcut') deliver(payload.urls, 'open', entry, payload.delivery);
+        }
+      }),
+    ).then((stop) => {
+      if (closed) stop();
+      else off = stop;
+    }).catch(() => {});
+    const unlisten = await plugin.onOpenUrl((urls) => {
+      const ordinary = urls.filter((url) => typeof url === 'string' && deepLinkOwner(url) !== 'totp');
+      const stamped = numbered && off;
+      if (!stamped && ordinary.some((url) => parseShortcut(url))) freshLegacyShortcut();
+      deliver(stamped ? ordinary.filter((url) => !parseShortcut(url)) : ordinary, 'open');
+      if (ordinary.length !== urls.length) void takeTotp('open', undefined, urls).catch(() => {});
+    }).catch((error) => { close(); throw error; });
     if (mine !== generation) {
+      close();
       unlisten();
       return plugin;
     }
@@ -87,7 +173,7 @@ function wire(): Promise<Plugin> {
       if (document.hidden) return;
       void launchArgsSuppressed().then((suppressed) => {
         if (suppressed || mine !== generation) return;
-        return plugin.getCurrent().then((urls) => deliver(urls, 'resume'));
+        return Promise.all([current('resume'), takeTotp('resume')]);
       }).catch(() => {
         /* transient plugin failure: the next resume asks again */
       });
@@ -95,6 +181,7 @@ function wire(): Promise<Plugin> {
     window.addEventListener('focus', onResume);
     document.addEventListener('visibilitychange', onResume);
     unwire = () => {
+      close();
       unlisten();
       window.removeEventListener('focus', onResume);
       document.removeEventListener('visibilitychange', onResume);
@@ -112,6 +199,7 @@ function stopWhenEmpty(): void {
   if (entries.size > 0) return;
   generation++;
   wiring = null;
+  numbered = false;
   suppressedLaunchPromise = null;
   unwire?.();
   unwire = null;
@@ -136,11 +224,11 @@ export function takeDeepLinks(
   // rejection; one that waits still gets it.
   ready.catch(() => {});
   if (options.launch) {
-    void plugin.then(async (p) => {
+    void plugin.then(async () => {
       if (!entries.has(entry)) return;
       if (await launchArgsSuppressed()) return;
       if (!entries.has(entry)) return;
-      deliver(await p.getCurrent(), 'launch', entry);
+      await current('launch', entry);
     }).catch(() => {
       /* logged by wire(), or the launch address could not be read */
     });

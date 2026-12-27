@@ -1,27 +1,29 @@
 import { useState, type Dispatch, type ReactNode, type SetStateAction } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { CardCopyEntry, IdentityCopyEntry, LoginCopyEntry, SshKeyCopyEntry } from '@notes/shared/extension';
+import type { CardCopyEntry, CustomCopyEntry, IdentityCopyEntry, LoginCopyEntry, SshKeyCopyEntry } from '@notes/shared/extension';
 import type { ContextMenuItem } from '@web/ContextMenu';
 import { GENERATOR_TAB_ICONS, GENERATOR_TAB_TITLES } from '@web/PasswordGeneratorPanel';
 import type { GeneratorTab } from '@web/passwordGen';
 import { forgetBiometric } from '../biometric';
 import { clippable } from '../clipping';
 import { disconnect, type Connection } from '../connection';
-import { hasIdentityFillValues } from '../fill/types';
+import { hasCardFillValues, hasIdentityFillValues } from '../fill/types';
 import { bookmarksOf, loginMatchTier, loginsOf, SAME_SITE_TIER } from '../match';
+import { normalizeNeverDomain } from '../notifyDecision';
 import { passkeysReleased } from '../passkeyRelease';
-import { isPendingItem } from '../pending';
-import { CLEAR_CLIPBOARD_CHOICES, INLINE_MENU_CHOICES, LOCK_CHOICES, writePrefs, type ClearClipboardAfter, type InlineMenuMode, type LockAfter } from '../prefs';
+import { CLEAR_CLIPBOARD_CHOICES, INLINE_MENU_CHOICES, LOCK_CHOICES, updateDomain, writePrefs, type ClearClipboardAfter, type InlineMenuMode, type LockAfter } from '../prefs';
 import type { Shortcuts } from '../shortcuts';
 import type { PopupView } from './popupViewState';
 import { hasLoginFillValues, type Vault } from './vaultShared';
 import { AddCardView } from '../../entrypoints/popup/AddCardView';
+import { AddCustomView } from '../../entrypoints/popup/AddCustomView';
 import { AddIdentityView } from '../../entrypoints/popup/AddIdentityView';
 import { AddLoginView } from '../../entrypoints/popup/AddLoginView';
 import { AddSshKeyView } from '../../entrypoints/popup/AddSshKeyView';
 import { BiometricView } from '../../entrypoints/popup/BiometricView';
 import { ChangeSecretView } from '../../entrypoints/popup/ChangeSecretView';
 import type { OrganizeContext } from '../../entrypoints/popup/ClipView';
+import { ExcludedSitesView } from '../../entrypoints/popup/ExcludedSitesView';
 import type { Notice, useNotices } from '../../entrypoints/popup/Footer';
 import { GeneratorView } from '../../entrypoints/popup/GeneratorView';
 import { NoteView } from '../../entrypoints/popup/NoteView';
@@ -30,8 +32,9 @@ import { SettingsView, type ViewPrefs } from '../../entrypoints/popup/SettingsVi
 import { SheetHeader } from '../../entrypoints/popup/Sheet';
 import { ShortcutsView } from '../../entrypoints/popup/ShortcutsView';
 import { VaultItemView } from '../../entrypoints/popup/VaultItemView';
+import { VaultMoreView, type VaultMoreState } from '../../entrypoints/popup/VaultMoreView';
 
-export function PopupSheets({ view, setView, editLocked, connection, setConnection, vault, url, tabId, keys, unlocked, pro, proKnown, organize, notices, backFrom, viewedEntry, fillFromView, lockVault, openUnder, viewPrefs, changeView, lockAfter, setLockAfter, inlineMenu, setInlineMenu, autofillOnPageLoad, setAutofillOnPageLoad, bio, setBio, biometricAutoPrompt, setBiometricAutoPrompt, offerPasskeys, setOfferPasskeys, askToSaveLogins, setAskToSaveLogins, askToUpdatePasswords, setAskToUpdatePasswords, copyTotpOnFill, setCopyTotpOnFill, neverSaveDomains, setNeverSaveDomains, pendingPasskey, setUnlockingFromOrganize, setProKnown, setOrganizeOpen, children }: {
+export function PopupSheets({ view, setView, editLocked, connection, setConnection, vault, url, tabId, keys, unlocked, pro, proKnown, organize, notices, backFrom, moreState, setMoreState, onBackFromMore, viewedEntry, fillFromView, lockVault, openUnder, viewPrefs, changeView, lockAfter, setLockAfter, inlineMenu, setInlineMenu, autofillOnPageLoad, setAutofillOnPageLoad, bio, setBio, biometricAutoPrompt, setBiometricAutoPrompt, offerPasskeys, setOfferPasskeys, askToSaveLogins, setAskToSaveLogins, askToUpdatePasswords, setAskToUpdatePasswords, copyTotpOnFill, setCopyTotpOnFill, neverSaveDomains, setNeverSaveDomains, excludedDomains, setExcludedDomains, pendingPasskey, setUnlockingFromOrganize, setProKnown, setOrganizeOpen, children }: {
   view: PopupView;
   setView: Dispatch<SetStateAction<PopupView>>;
   editLocked: boolean;
@@ -47,8 +50,11 @@ export function PopupSheets({ view, setView, editLocked, connection, setConnecti
   organize: OrganizeContext;
   notices: Pick<ReturnType<typeof useNotices>, 'notify'>;
   backFrom: (notice: Notice | null, returnTo?: string) => void;
-  viewedEntry: LoginCopyEntry | CardCopyEntry | IdentityCopyEntry | SshKeyCopyEntry | null;
-  fillFromView: (item: string, kind?: 'login' | 'identity', allowDomainMismatch?: boolean) => Promise<void>;
+  moreState: VaultMoreState;
+  setMoreState: Dispatch<SetStateAction<VaultMoreState>>;
+  onBackFromMore: () => void;
+  viewedEntry: LoginCopyEntry | CardCopyEntry | IdentityCopyEntry | SshKeyCopyEntry | CustomCopyEntry | null;
+  fillFromView: (item: string, kind?: 'login' | 'identity' | 'card', allowDomainMismatch?: boolean) => Promise<void>;
   lockVault: () => Promise<void>;
   openUnder: (el: HTMLElement | null, items: ContextMenuItem[]) => void;
   viewPrefs: ViewPrefs;
@@ -73,6 +79,8 @@ export function PopupSheets({ view, setView, editLocked, connection, setConnecti
   setCopyTotpOnFill: Dispatch<SetStateAction<boolean>>;
   neverSaveDomains: string[];
   setNeverSaveDomains: Dispatch<SetStateAction<string[]>>;
+  excludedDomains: string[];
+  setExcludedDomains: Dispatch<SetStateAction<string[]>>;
   pendingPasskey: boolean;
   setUnlockingFromOrganize: Dispatch<SetStateAction<boolean>>;
   setProKnown: Dispatch<SetStateAction<boolean | null>>;
@@ -84,7 +92,7 @@ export function PopupSheets({ view, setView, editLocked, connection, setConnecti
   const lockLabel = (c: LockAfter) =>
     c === 'system' ? t('logins.lockSystem') : c === 'restart' ? t('security:timeout.browserRestart') : t(`security:timeout.${c < 3600 ? `min${c / 60}` : `hour${c / 3600}`}`);
   const lockItems = (): ContextMenuItem[] =>
-    LOCK_CHOICES.flatMap((c, i): ContextMenuItem[] => {
+    LOCK_CHOICES.flatMap((c): ContextMenuItem[] => {
       const row: ContextMenuItem = {
         label: lockLabel(c),
         checked: lockAfter === c,
@@ -93,7 +101,7 @@ export function PopupSheets({ view, setView, editLocked, connection, setConnecti
           void writePrefs({ lockAfter: c });
         },
       };
-      return i === 6 ? [{ type: 'separator' }, row] : [row];
+      return c === 'system' ? [{ type: 'separator' }, row] : [row];
     });
   const clearLabel = (c: ClearClipboardAfter) =>
     c === 0
@@ -138,7 +146,8 @@ export function PopupSheets({ view, setView, editLocked, connection, setConnecti
           <SettingsView
             prefs={viewPrefs}
             onChange={changeView}
-            vault={connection.logins ? {
+            locked={connection.logins && !unlocked}
+            vault={connection.logins && unlocked ? {
               lockLabel: lockLabel(lockAfter),
               openLock: (el) => openUnder(el, lockItems()),
               clearLabel: clearLabel(viewPrefs.clearClipboard),
@@ -199,18 +208,22 @@ export function PopupSheets({ view, setView, editLocked, connection, setConnecti
                   void writePrefs({ copyTotpOnFill: on });
                 },
               },
+              excluded: {
+                count: excludedDomains.length,
+                open: () => setView({ kind: 'excludedSites' }),
+              },
               neverSave: {
                 domains: neverSaveDomains,
                 remove: (domain) => {
                   const next = neverSaveDomains.filter((d) => d !== domain);
                   setNeverSaveDomains(next);
-                  void writePrefs({ neverSaveDomains: next });
+                  void updateDomain('neverSaveDomains', domain, false);
                 },
               },
-              changeSecret: unlocked ? {
+              changeSecret: {
                 label: connection.secretKind === 'passcode' ? t('changeSecret.titlePasscode') : t('changeSecret.titlePin'),
                 open: () => setView({ kind: 'changeSecret' }),
-              } : undefined,
+              },
             } : undefined}
             onShortcuts={() => setView({ kind: 'shortcuts' })}
             disconnectLoses={pendingPasskey}
@@ -223,7 +236,7 @@ export function PopupSheets({ view, setView, editLocked, connection, setConnecti
             })}
           />
         </>
-      ) : view.kind === 'biometric' ? (
+      ) : view.kind === 'biometric' && unlocked ? (
         <>
           <SheetHeader title={t('settings.biometric')} onBack={() => setView({ kind: 'settings' })} />
           <BiometricView
@@ -239,6 +252,25 @@ export function PopupSheets({ view, setView, editLocked, connection, setConnecti
         <>
           <SheetHeader title={t('common:palette.commands.help')} onBack={() => setView({ kind: 'settings' })} />
           <ShortcutsView />
+        </>
+      ) : view.kind === 'excludedSites' && unlocked ? (
+        <>
+          <SheetHeader title={t('settings.excludedDomains')} onBack={() => setView({ kind: 'settings' })} />
+          <ExcludedSitesView
+            domains={excludedDomains}
+            currentSite={clippable(url) ? normalizeNeverDomain(url) : null}
+            onAdd={(domain) => {
+              if (excludedDomains.includes(domain)) return;
+              const next = [...excludedDomains, domain];
+              setExcludedDomains(next);
+              void updateDomain('excludedDomains', domain, true);
+            }}
+            onRemove={(domain) => {
+              const next = excludedDomains.filter((d) => d !== domain);
+              setExcludedDomains(next);
+              void updateDomain('excludedDomains', domain, false);
+            }}
+          />
         </>
       ) : view.kind === 'generator' ? (
         <StandaloneGenerator
@@ -264,7 +296,8 @@ export function PopupSheets({ view, setView, editLocked, connection, setConnecti
           canFill={
             tabId != null && clippable(url) && (
               (viewedEntry.kind === 'login' && hasLoginFillValues(viewedEntry)) ||
-              (viewedEntry.kind === 'identity' && hasIdentityFillValues(viewedEntry))
+              (viewedEntry.kind === 'identity' && hasIdentityFillValues(viewedEntry)) ||
+              (viewedEntry.kind === 'card' && hasCardFillValues(viewedEntry))
             )
           }
           domainMismatch={viewedEntry.kind === 'login' && loginMatchTier(viewedEntry, url) === 0}
@@ -275,27 +308,34 @@ export function PopupSheets({ view, setView, editLocked, connection, setConnecti
           pulling={vault.pulling}
           onRefresh={vault.refresh}
           onFill={
-            viewedEntry.kind === 'login' || viewedEntry.kind === 'identity'
+            viewedEntry.kind === 'login' || viewedEntry.kind === 'identity' || viewedEntry.kind === 'card'
               ? (allowDomainMismatch = false) => fillFromView(viewedEntry.item, viewedEntry.kind, allowDomainMismatch)
               : undefined
           }
-          onEdit={
-            isPendingItem(viewedEntry.item)
-              ? undefined
-              : () => {
-                  if (viewedEntry.kind === 'login') setView({ kind: 'editLogin', login: viewedEntry, returnTo: viewedEntry.item });
-                  else if (viewedEntry.kind === 'card') setView({ kind: 'editCard', card: viewedEntry, returnTo: viewedEntry.item });
-                  else if (viewedEntry.kind === 'identity') setView({ kind: 'editIdentity', identity: viewedEntry, returnTo: viewedEntry.item });
-                  else setView({ kind: 'editSsh', ssh: viewedEntry, returnTo: viewedEntry.item });
-                }
-          }
+          onEdit={() => {
+            if (viewedEntry.kind === 'login') setView({ kind: 'editLogin', login: viewedEntry, returnTo: viewedEntry.item });
+            else if (viewedEntry.kind === 'card') setView({ kind: 'editCard', card: viewedEntry, returnTo: viewedEntry.item });
+            else if (viewedEntry.kind === 'identity') setView({ kind: 'editIdentity', identity: viewedEntry, returnTo: viewedEntry.item });
+            else if (viewedEntry.kind === 'custom') setView({ kind: 'editCustom', custom: viewedEntry, returnTo: viewedEntry.item });
+            else setView({ kind: 'editSsh', ssh: viewedEntry, returnTo: viewedEntry.item });
+          }}
           onBack={() => setView({ kind: 'main' })}
           onLock={lockVault}
         />
+      ) : view.kind === 'vaultMore' && connection.logins ? (
+        <VaultMoreView
+          state={moreState}
+          onStateChange={setMoreState}
+          onPickIdentity={() => setView({ kind: 'addIdentity', fromMore: true })}
+          onPickSsh={() => setView({ kind: 'addSsh', fromMore: true })}
+          onPickCustom={(preset) => setView({ kind: 'addCustom', preset, fromMore: true })}
+          onBack={onBackFromMore}
+        />
       ) : view.kind === 'addLogin' ? (
         <AddLoginView
+          oauth={view.oauth ?? view.draft?.oauth}
           url={url}
-          logins={loginsOf(vault.entries)}
+          logins={unlocked ? loginsOf(vault.entries) : []}
           pro={pro}
           organize={organize}
           syncedAlias={unlocked && vault.loaded ? { email: vault.organizer?.aliasEmail, domain: vault.organizer?.aliasDomain } : undefined}
@@ -339,9 +379,33 @@ export function PopupSheets({ view, setView, editLocked, connection, setConnecti
           edit={view.identity}
         />
       ) : view.kind === 'addSsh' ? (
-        <AddSshKeyView organize={organize} persistDraft={unlocked} initialDraft={view.draft} onDone={backFrom} />
+        <AddSshKeyView
+          organize={organize}
+          persistDraft={unlocked}
+          initialDraft={view.draft}
+          onDone={backFrom}
+        />
       ) : view.kind === 'editSsh' && !editLocked ? (
         <AddSshKeyView persistDraft={unlocked} initialDraft={view.draft} returnTo={view.returnTo} onDone={(n) => backFrom(n, view.returnTo)} edit={view.ssh} />
+      ) : view.kind === 'addCustom' ? (
+        <AddCustomView
+          preset={view.preset}
+          organize={organize}
+          persistDraft={unlocked}
+          initialDraft={view.draft}
+          onDone={(n, untouched) => {
+            if (n === null && untouched && view.fromMore) setView({ kind: 'vaultMore' });
+            else backFrom(n);
+          }}
+        />
+      ) : view.kind === 'editCustom' && !editLocked ? (
+        <AddCustomView
+          persistDraft={unlocked}
+          initialDraft={view.draft}
+          returnTo={view.returnTo}
+          onDone={(n) => backFrom(n, view.returnTo)}
+          edit={view.custom}
+        />
       ) : (
         children
       )}

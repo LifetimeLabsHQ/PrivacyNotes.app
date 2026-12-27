@@ -1,0 +1,52 @@
+{
+  "filter": {
+    "status": "Status",
+    "overdue": "Overdue",
+    "codeBlocks": "Code blocks",
+    "last7": "Last 7 days",
+    "thisMonth": "This month",
+    "thisYear": "This year",
+    "since": "Since"
+  },
+  "editor": {
+    "titleNew": "New Smart View",
+    "titleEdit": "Edit Smart View",
+    "opensIn": "Opens in",
+    "limit": "You can keep up to {{max}} Smart Views.",
+    "tooLong": "This Smart View is too long to save. Shorten its name or its search."
+  },
+  "replace": {
+    "find": "Find",
+    "scope": "Only notes matching",
+    "scopeHint": "Includes archived notes in this space. Filter with tag:work or another search.",
+    "resultsHint": "Only these results. Narrow them with a filter like tag:work.",
+    "wholeWord": "Whole word",
+    "regex": "Regular expression",
+    "errorTooLong": "Keep the pattern to {{max}} characters.",
+    "errorInvalid": "This is not a valid regular expression.",
+    "errorUnsafe": "This pattern could take too long to run. Leave out repeats inside repeats and back references.",
+    "errorSlow": "This search took too long. Make the pattern simpler or narrow the notes.",
+    "matches": "Matches: {{n}}",
+    "notes": "Notes: {{n}}",
+    "capped": "Showing the first {{max}} matches. Narrow your search to replace them.",
+    "leftAlone": "Skipped {{list}}",
+    "skipLocked": "{{n}} read-only",
+    "skipGated": "{{n}} behind the PIN",
+    "skipOther_one": "one other item",
+    "skipOther_other": "{{n}} other items",
+    "skipTrashed": "{{n}} in the trash",
+    "errorWorker": "Regular expressions are unavailable. Try a plain text search.",
+    "errorWrite": "The change could not be verified. Check your notes before trying again.",
+    "omitted": "Skipped because of the note size limit or an attachment reference: {{n}}",
+    "confirm_one": "Replace the selected matches in one note?",
+    "confirm_other": "Replace the selected matches in {{formatted}} notes?",
+    "confirmRemoval_one": "The replacement is empty. Remove the selected text from one note?",
+    "confirmRemoval_other": "The replacement is empty. Remove the selected text from {{formatted}} notes?",
+    "replaced": "Notes changed: {{n}}",
+    "restored": "Notes restored: {{n}}",
+    "changedSince": "Changed since the preview, left alone: {{n}}",
+    "undoHint_one": "You can undo the last change to one note until the app locks.",
+    "undoHint_other": "You can undo the last changes to {{formatted}} notes until the app locks.",
+    "undoUntilLock": "You can undo this until the app locks."
+  }
+}

@@ -1,8 +1,5 @@
-/**
- * Web-view host for the local CLI/MCP desktop bridge: runs requests one at a
- * time, enforces live policy on stored rows inside each transaction, keeps
- * pre-burst History backups, rate limits and the sealed activity log.
- */
+// Serialize local requests and enforce policy on the stored row inside the
+// transaction. A caller's stale view must not authorize a protected write.
 import { loadLocalSettings } from '../userSettings';
 import { BRIDGE_FOLDER_ROUTES } from './bridgeFolderRoutes';
 import {
@@ -35,6 +32,7 @@ import {
   effectiveBridgeSettings,
   type BridgeRoute,
 } from './bridgePolicy';
+import { BRIDGE_TASK_ROUTES } from './bridgeTaskRoutes';
 import { BRIDGE_READ_ROUTES } from './bridgeReadRoutes';
 import { appendBridgeLog, readBridgeSettings } from './bridgeStore';
 
@@ -43,6 +41,7 @@ export type { BridgeHostCallbacks } from './bridgeHostShared';
 
 const ROUTES: readonly BridgeRoute<CallCtx>[] = [
   ...BRIDGE_READ_ROUTES,
+  ...BRIDGE_TASK_ROUTES,
   ...BRIDGE_NOTE_WRITE_ROUTES,
   ...BRIDGE_FOLDER_ROUTES,
   ...BRIDGE_IMAGE_ROUTES,
@@ -57,6 +56,7 @@ export class BridgeHost implements BridgeRouteHost {
   private writeStamps: number[] = [];
   private trashStamps: number[] = [];
   private folderCreateStamps: number[] = [];
+  private attachmentChecks: number[] = [];
   private imageStamps: number[] = [];
 
   constructor(readonly cb: BridgeHostCallbacks) {}
@@ -91,8 +91,9 @@ export class BridgeHost implements BridgeRouteHost {
     this.writeStamps = this.checkWindowRate(this.writeStamps, 60_000, BRIDGE_WRITES_PER_MINUTE, now, count);
   }
 
-  recordWriteRate(now: number, count: number): void {
-    for (let i = 0; i < count; i++) this.writeStamps.push(now);
+  recordCommittedWrite(ctx: CallCtx): void {
+    ctx.committed = true;
+    this.writeStamps.push(ctx.now);
   }
 
   checkTrashRate(now: number, count: number): void {
@@ -138,8 +139,11 @@ export class BridgeHost implements BridgeRouteHost {
   }
 
   async afterWrite(): Promise<void> {
-    await this.cb.refresh();
-    this.cb.scheduleSync();
+    try {
+      await this.cb.refresh();
+    } finally {
+      this.cb.scheduleSync();
+    }
     this.cb.onActivity?.();
   }
 
@@ -154,6 +158,19 @@ export class BridgeHost implements BridgeRouteHost {
   }
 
   private stopAfterReply = false;
+
+  async livePolicy(req: BridgePendingRequest) {
+    const raw = await readBridgeSettings(this.cb.account);
+    this.assertAlive(req);
+    if (!this.cb.isPro()) throw new BridgeError('not_pro');
+    const app = this.cb.readAppSettings ? this.cb.readAppSettings() : loadLocalSettings();
+    const settings = effectiveBridgeSettings(raw, app.folders);
+    // Send the refusal before closing a listener whose home disappeared (5.1).
+    if (raw.on && !settings.on) this.stopAfterReply = true;
+    const route = ROUTER.get(req.method);
+    if (!route || !actionAllowed(route.needs, settings)) throw new BridgeError('not_allowed');
+    return { app, settings };
+  }
 
   /** Handle one request, returning the JSON line to send back (or null if closed/expired). */
   async handleOne(req: BridgePendingRequest): Promise<string | null> {
@@ -173,21 +190,27 @@ export class BridgeHost implements BridgeRouteHost {
       const route = ROUTER.get(req.method);
       if (!route) throw new BridgeError('bad_request');
 
-      const app = this.cb.readAppSettings ? this.cb.readAppSettings() : loadLocalSettings();
-      const rawSettings = await readBridgeSettings(this.cb.account);
-      const settings = effectiveBridgeSettings(rawSettings, app.folders);
-      // When `home` no longer names a folder while stored `on` was true, defer
-      // stopping the listener until AFTER we send back the `not_allowed` reply
-      // so the client gets a clean refusal rather than `timeout` (5.1).
-      if (rawSettings.on && !settings.on) {
-        this.stopAfterReply = true;
-      }
-      if (route.needs !== 'none' && !actionAllowed(route.needs, settings)) {
-        throw new BridgeError('not_allowed');
-      }
-
+      const { app, settings } = await this.livePolicy(req);
       const ctx: CallCtx = { host: this, req, app, settings, now };
-      const result = await route.handler(params, ctx);
+      const prepare = req.client === 'mcp' && req.method === 'status' && params.prepareAttachment === true;
+      if (prepare) {
+        this.attachmentChecks = this.checkWindowRate(this.attachmentChecks, 10 * 60_000, BRIDGE_IMAGES_PER_10_MIN, now, 1);
+        this.attachmentChecks.push(now);
+        const permitted = actionAllowed('attach', settings);
+        await this.logAction(ctx, 'notes.attachImage', [], permitted ? 'attempt' : 'not_allowed');
+        // Settings can change while the local activity entry commits.
+        const current = await this.livePolicy(req);
+        const status = await route.handler(params, { ...ctx, ...current });
+        const attachmentReady = permitted && actionAllowed('attach', current.settings);
+        this.assertAlive(req);
+        return JSON.stringify({ ok: true, result: { ...status as object, attachmentReady } });
+      }
+      const result = await route.handler(params, ctx).catch((error: unknown) => {
+        // A refusal after commit can trigger a duplicate save or attachment. Existing
+        // clients check before retrying a timeout (bridgeProtectedWrites.test.ts).
+        if (ctx.committed) throw new BridgeError('timeout');
+        throw error;
+      });
       if (this.closed || (this.cb.now?.() ?? Date.now()) >= req.deadlineMs) return null;
       return JSON.stringify({ ok: true, result });
     } catch (err) {
@@ -230,9 +253,13 @@ export interface BridgeController {
   dispose: () => void;
 }
 
+let nextGeneration = 0;
+
 /** Mount a live desktop bridge host tied to `NotesView`'s lifetime (5.2). */
 export function mountBridgeHost(cb: BridgeHostCallbacks, onStatusChange?: (status: BridgeRuntimeStatus, error: string | null) => void): BridgeController {
   let disposed = false;
+  let stops = 0;
+  let generation = 0;
   let host: BridgeHost | null = null;
   let status: BridgeRuntimeStatus = 'off';
   let lastError: string | null = null;
@@ -271,23 +298,29 @@ export function mountBridgeHost(cb: BridgeHostCallbacks, onStatusChange?: (statu
     }
   };
 
-  const unsubStop = onBridgeStopping(() => {
+  const onStopping = (ownRefresh: boolean) => {
+    stops++;
+    // A folder may have arrived since this refresh read its settings.
+    if (!ownRefresh) syncAgain = syncAgainManual = false;
     host?.close();
     host = null;
-  });
+  };
+  const unsubStop = onBridgeStopping(onStopping);
 
   const runSyncOnce = async (manual: boolean) => {
     if (disposed) return;
     if (!cb.isPro()) {
-      await stopBridge();
+      await stopBridge(onStopping);
       setStatus('off');
       return;
     }
     const app = cb.readAppSettings ? cb.readAppSettings() : loadLocalSettings();
+    const before = stops;
     const raw = await readBridgeSettings(cb.account);
+    if (disposed || before !== stops) return;
     const eff = effectiveBridgeSettings(raw, app.folders);
     if (!eff.on) {
-      await stopBridge();
+      await stopBridge(onStopping);
       setStatus('off');
       return;
     }
@@ -307,8 +340,8 @@ export function mountBridgeHost(cb: BridgeHostCallbacks, onStatusChange?: (statu
       unlistenPending = fn;
     }
     if (!unlistenStopped) {
-      const fn = await listenBridgeStopped(() => {
-        if (disposed) return;
+      const fn = await listenBridgeStopped((stopped) => {
+        if (disposed || !host || (stopped !== undefined && stopped !== generation)) return;
         host?.close();
         host = null;
         setStatus('stopped');
@@ -320,17 +353,14 @@ export function mountBridgeHost(cb: BridgeHostCallbacks, onStatusChange?: (statu
       }
       unlistenStopped = fn;
     }
-    if (disposed) return;
+    if (disposed || before !== stops) return;
     const nextHost = new BridgeHost(cb);
     host = nextHost;
-    const res = await startBridge();
-    if (disposed) {
-      nextHost.close();
-      await stopBridge();
-      return;
-    }
-    if (host !== nextHost) {
-      // Another stop (e.g. pn-bridge-stopped or explicit stopBridge) occurred mid-start.
+    generation = ++nextGeneration;
+    const res = await startBridge(generation);
+    if (disposed || host !== nextHost) {
+      // An explicit stop is already queued behind this start. A second
+      // global stop could tear down a newly mounted account's listener.
       nextHost.close();
       return;
     }

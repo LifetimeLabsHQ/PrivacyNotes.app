@@ -31,7 +31,7 @@ export const LIGHTBOX_CSS = `.cl-lb{--lb-h:max(200px,calc(100dvh - 40px - var(--
 .cl-lb .lb-btn:hover{background:rgba(255,255,255,.16);text-decoration:none}
 .cl-lb .lb-btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
 .cl-lb .lb-btn[hidden]{display:none}
-.cl-lb .lb-btn kbd{margin-left:2px;padding:0 5px;border:1px solid rgba(255,255,255,.28);border-radius:5px;font:inherit;font-size:var(--fs-small);line-height:17px;color:#c3c8cf;font-variant-numeric:tabular-nums}
+.cl-lb .lb-btn kbd{margin-left:2px;padding:0 5px;border:1px solid rgba(255,255,255,.28);border-radius:5px;background:rgba(255,255,255,.12);box-shadow:none;font:inherit;font-size:var(--fs-small);line-height:17px;color:#f1f5f9;font-variant-numeric:tabular-nums}
 .cl-lb>button{position:absolute;display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border:0;border-radius:10px;background:rgba(255,255,255,.1);color:#fff;cursor:pointer}
 .cl-lb>button:hover{background:rgba(255,255,255,.2)}
 .cl-lb .lb-x{top:16px;right:16px}

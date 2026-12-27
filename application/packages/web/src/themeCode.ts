@@ -147,13 +147,13 @@ export function parseThemeCode(input: string): CustomTheme | null {
       seen.add(key);
       if (pair.startsWith('by=')) {
         const by = pair.slice(3);
-        if (author !== undefined || !AUTHOR.test(by)) return null;
+        if (!AUTHOR.test(by)) return null;
         author = by;
         continue;
       }
       if (pair.startsWith('logo=')) {
         const value = pair.slice(5);
-        if (logo !== undefined || value !== 'original') return null;
+        if (value !== 'original') return null;
         logo = value;
         continue;
       }
@@ -196,7 +196,7 @@ const hexOf = (c: RGB): Hex =>
   `#${c.map((v) => Math.round(Math.min(255, Math.max(0, v))).toString(16).padStart(2, '0')).join('')}`.toUpperCase();
 
 /** `t` of the way from `a` to `b`, in 8-bit sRGB, each channel rounded. */
-function mix(a: Hex, b: Hex, t: number): Hex {
+export function mix(a: Hex, b: Hex, t: number): Hex {
   const x = rgbOf(a);
   const y = rgbOf(b);
   return hexOf([0, 1, 2].map((i) => x[i]! * (1 - t) + y[i]! * t) as RGB);

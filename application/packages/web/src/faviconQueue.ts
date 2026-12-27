@@ -205,6 +205,7 @@ const inFlight = new Set<string>();
  * clearLocalDatabase and deleteEntireLocalDatabase.
  */
 export async function clearFaviconCache(): Promise<void> {
+  if (isDemoMode()) return;
   // Session memory first, so a re-render right after cannot resurrect an
   // icon from the old account and cannot leak a blob URL.
   for (const blobUrl of blobUrls.values()) {
@@ -294,6 +295,11 @@ export async function prefetchFavicon(url: string): Promise<string | null> {
     active--;
     drain();
   }
+}
+
+/** A cached URL, a known miss, or an icon whose lookup is still needed. */
+export function peekFavicon(url: string): string | null | undefined {
+  return blobUrls.get(url) ?? (misses.has(url) ? null : undefined);
 }
 
 /**

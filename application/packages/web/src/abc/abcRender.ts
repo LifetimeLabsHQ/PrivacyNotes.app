@@ -83,7 +83,10 @@ export function buildAbcMidiBytes(
     const scale = options?.tempoScale && Number.isFinite(options.tempoScale) ? options.tempoScale : 1;
     const baseBpm = typeof tune.getBpm === 'function' ? tune.getBpm() : 120;
     const qpm = scale !== 1 ? Math.max(20, Math.round(baseBpm * scale)) : undefined;
-    const raw = synth.getMidiFile(tune, {
+    // abcjs derives the MIDI tempo for eighth-note meters from the measure duration,
+    // bypassing qpm. Give that calculation the same scaled beat as playback.
+    const source = qpm ? { ...tune, millisecondsPerMeasure: () => tune.millisecondsPerMeasure(qpm) } : tune;
+    const raw = synth.getMidiFile(source, {
       midiOutputType: 'binary',
       ...(shift !== 0 ? { midiTranspose: shift } : {}),
       ...(qpm ? { qpm } : {}),

@@ -2,7 +2,7 @@
   "page": {
     "importTitle": "导入到 PrivacyNotes",
     "importSteps": [
-      "打开 PrivacyNotes，进入设置 > 迁移。",
+      "打开 PrivacyNotes，前往“设置 > 备份与存储空间 > 从其他 App 导入”。",
       "选择 **{{app}}** 作为来源。",
       "拖入你刚导出的文件，或点击浏览选择。",
       "查看预览中显示将要导入的内容，然后开始导入。"
@@ -35,6 +35,306 @@
           "p": [
             "每条登录信息都会变成[保险库登录信息](/cn/help/vault)并保留其 2FA 密钥，所以[你的验证码继续有效](/cn/help/vault-totp)，其额外网站和自定义字段也会一并导入。卡片变成卡片，身份信息变成身份信息，无线路由器变成 Wi-Fi 网络。安全笔记或护照等其他任何项目会变成笔记。标签保持为标签，嵌套的标签也一样，收藏项目导入后会置顶，已归档的项目进入归档。附件文件不会导入：请从 1Password 中保存它们，再添加到这里。",
             "导出的文件以明文包含你的密码。导入后请检查所有内容是否都已到位，然后删除这个文件。"
+          ]
+        }
+      ]
+    },
+    "aliasvault": {
+      "app": "AliasVault",
+      "title": "导出你的 AliasVault 密码",
+      "metaTitle": "如何导出 AliasVault 密码 - PrivacyNotes",
+      "lead": "从 AliasVault 网页版导出一个未加密的 .avux 文件，即可将密码、笔记、文件夹和附件导入 PrivacyNotes。",
+      "sections": [
+        {
+          "h": "从网页版导出一个文件",
+          "steps": [
+            "在你信任的电脑上解锁 AliasVault。",
+            "打开右上角的账户菜单，选择 **Import / Export**。",
+            "在 **Export Vault** 下选择 **Export unencrypted vault (.avux)**。",
+            "阅读警告，选择 **Confirm**，输入你的 AliasVault 主密码，然后确认导出。不要修改下载的文件。"
+          ],
+          "img": {
+            "src": "/help/img/aliasvault-export.webp",
+            "alt": "AliasVault 的导出选项，中间是 Export unencrypted vault (.avux)，下方是 Export to CSV。",
+            "width": 1576,
+            "height": 501
+          },
+          "p": [
+            "任何拿到这个文件的人都能读取你的密码。请将文件保存在只有你能访问的位置。如果你有加密的 .avex 备份，请在 AliasVault 中打开它，重新导出一份 .avux 文件。"
+          ]
+        },
+        {
+          "h": "如果你已有 CSV 文件",
+          "p": [
+            "即使导入的是 .csv 文件，也要在 PrivacyNotes 中选择 AliasVault。每条登录信息都会保留当前密码、网站、备注和第一个 2FA 密钥。卡片和笔记也会一并导入。",
+            "要导入身份信息、Wi-Fi 网络、通行密钥、文件、标签和自定义字段，请使用 .avux 文件。CSV 文件也不包含自动填充排除项。"
+          ]
+        },
+        {
+          "h": "改用 PrivacyNotes 前检查导入的项目",
+          "p": [
+            "在[保险库](/cn/help/vault)中打开一条登录信息。如果其中既有用户名又有邮箱别名，可在额外字段中找到该邮箱地址。邮件仍由 AliasVault 转发。迁移时只会保留当前值，如果需要密码历史，请保留 AliasVault。",
+            "查看预览中是否有被跳过的通行密钥和文件。试着登录一次，并核对两边的 2FA 验证码。额外的密钥会保留在隐藏字段中。安全笔记会出现在“笔记”中。如果带有额外字段，则会作为自定义项目保存在保险库中。"
+          ]
+        }
+      ],
+      "importSteps": [
+        "在 PrivacyNotes 中打开**设置 > 备份与存储空间 > 从其他 App 导入**。",
+        "选择 **AliasVault**，然后选择你的 .avux 或 .csv 文件。",
+        "查看预览和所有警告，然后开始导入。",
+        "核对导入的项目后，删除未加密的导出文件，再从回收站中永久删除该文件。"
+      ]
+    },
+    "aegis": {
+      "app": "Aegis Authenticator",
+      "title": "导出你的 Aegis Authenticator 验证码",
+      "metaTitle": "如何导出 Aegis Authenticator 验证码 - PrivacyNotes",
+      "lead": "将 Aegis Authenticator 验证码导出为明文 JSON 文件。PrivacyNotes 会为每个基于时间的验证码创建一条新的保险库登录信息。",
+      "sections": [
+        {
+          "h": "在 Android 上保存 Aegis 保险库",
+          "steps": [
+            "在 Aegis 中打开菜单，轻点 **Settings**，然后选择 **Import & Export > Export**。",
+            "选择 **Aegis (.JSON)**。包含所有分组即可迁移整个保险库。",
+            "为此副本关闭 **Encrypt the vault**。阅读警告，选择 **I understand the risk**，再选 **OK**，然后将文件保存到你的设备。"
+          ],
+          "p": [
+            "任何拿到这个未加密文件的人都可以生成你的验证码。将它保存在你的设备上，检查导入无误后删除临时副本。",
+            "PrivacyNotes 可读取数据库版本为 3 的 Aegis 保险库第 1 版。分组会成为标签，备注和收藏也会一并带入。图标和显示顺序会留在 Aegis 中。"
+          ]
+        }
+      ],
+      "importSteps": [
+        "在 PrivacyNotes 中打开**设置 > 备份与存储空间 > 从其他 App 导入**。",
+        "在**身份验证器**下选择 **Aegis Authenticator**。选择**导入**，然后选择该 .json 文件。",
+        "检查预览和任何被跳过的条目。确认一次即可；再次导入会创建单独的登录信息。",
+        "打开**保险库**，将筛选条件从**全部**切换为 **2FA 验证码**。将新验证码与 Aegis Authenticator 逐一核对。在验证完每个账户（包括任何被跳过的条目）都能正常访问之前，保留原 App。"
+      ]
+    },
+    "bitwarden-authenticator": {
+      "app": "Bitwarden Authenticator",
+      "title": "导出你的 Bitwarden Authenticator 验证码",
+      "metaTitle": "如何导出 Bitwarden Authenticator 验证码 - PrivacyNotes",
+      "lead": "将 Bitwarden Authenticator 验证码导出为明文 JSON 文件。PrivacyNotes 会为每个基于时间的验证码创建一条新的保险库登录信息。",
+      "sections": [
+        {
+          "h": "导出存储在此设备上的验证码",
+          "steps": [
+            "在 Bitwarden Authenticator 中打开 **Settings > Export**。",
+            "在 **File format** 下选择 **.json**。",
+            "选择 **Export items**，确认导出并将文件保存到本地。"
+          ],
+          "p": [
+            "任何拿到这个未加密文件的人都可以生成你的验证码。将它保存在你的设备上，检查导入无误后删除临时副本。",
+            "此文件不包含已同步的验证码。使用 [Bitwarden 密码管理器指南](/cn/help/import/bitwarden)将其连同你的密码一起迁移。"
+          ]
+        }
+      ],
+      "importSteps": [
+        "在 PrivacyNotes 中打开**设置 > 备份与存储空间 > 从其他 App 导入**。",
+        "在**身份验证器**下选择 **Bitwarden Authenticator**。选择**导入**，然后选择该 .json 文件。",
+        "检查预览和任何被跳过的条目。确认一次即可；再次导入会创建单独的登录信息。",
+        "打开**保险库**，将筛选条件从**全部**切换为 **2FA 验证码**。将新验证码与 Bitwarden Authenticator 逐一核对。在验证完每个账户（包括任何被跳过的条目）都能正常访问之前，保留原 App。"
+      ]
+    },
+    "ente-auth": {
+      "app": "Ente Auth",
+      "title": "导出你的 Ente Auth 验证码",
+      "metaTitle": "如何导出 Ente Auth 验证码 - PrivacyNotes",
+      "lead": "将 Ente Auth 验证码导出为纯文本 TXT 文件。PrivacyNotes 会为每个基于时间的验证码创建一条新的保险库登录信息。",
+      "sections": [
+        {
+          "h": "在 Ente Auth 中选择纯文本",
+          "steps": [
+            "在 Ente Auth 中打开 **Settings**，选择 **Data > Export codes**。",
+            "选择 **Plain text**。阅读警告并选择 **I understand**。",
+            "选择 **Save** 并选择一个本地文件夹。"
+          ],
+          "p": [
+            "任何拿到这个未加密文件的人都可以生成你的验证码。将它保存在你的设备上，检查导入无误后删除临时副本。",
+            "使用 TXT 文件。这里无法读取 HTML 和加密备份。将账户列表与 Ente Auth 核对。文件中包含的备注、标签和置顶状态会一并带入。"
+          ]
+        }
+      ],
+      "importSteps": [
+        "在 PrivacyNotes 中打开**设置 > 备份与存储空间 > 从其他 App 导入**。",
+        "在**身份验证器**下选择 **Ente Auth**。选择**导入**，然后选择该 .txt 文件。",
+        "检查预览和任何被跳过的条目。确认一次即可；再次导入会创建单独的登录信息。",
+        "打开**保险库**，将筛选条件从**全部**切换为 **2FA 验证码**。将新验证码与 Ente Auth 逐一核对。在验证完每个账户（包括任何被跳过的条目）都能正常访问之前，保留原 App。"
+      ]
+    },
+    "google-authenticator": {
+      "app": "Google Authenticator",
+      "title": "导出你的 Google Authenticator 验证码",
+      "metaTitle": "如何导出 Google Authenticator 验证码 - PrivacyNotes",
+      "lead": "将 Google Authenticator 验证码导出为迁移二维码。PrivacyNotes 会为每个基于时间的验证码创建一条新的保险库登录信息。",
+      "sections": [
+        {
+          "h": "在手机上显示迁移二维码",
+          "steps": [
+            "在 Google Authenticator 中，打开菜单 > **Transfer codes > Export codes**。如提示则解锁 App。",
+            "选择要迁移的账户并轻点 **Next**。将第一个二维码保持显示在屏幕上。"
+          ],
+          "p": [
+            "在另一台带摄像头的设备上打开 PrivacyNotes。任何扫描该迁移二维码的人都可以生成你的验证码，注意保密。"
+          ]
+        }
+      ],
+      "importSteps": [
+        "在 PrivacyNotes 中打开**设置 > 备份与存储空间 > 从其他 App 导入**。",
+        "在**身份验证器**下选择 **Google Authenticator**。选择**扫描二维码**。扫描此次迁移中的每个二维码，按提示在手机上翻到下一个。如果你开始另一批迁移，先关闭扫描器再重新打开。",
+        "检查预览和任何被跳过的条目。确认一次即可；再次导入会创建单独的登录信息。",
+        "打开**保险库**，将筛选条件从**全部**切换为 **2FA 验证码**。将新验证码与 Google Authenticator 逐一核对。在验证完每个账户（包括任何被跳过的条目）都能正常访问之前，保留原 App。"
+      ]
+    },
+    "proton-authenticator": {
+      "app": "Proton Authenticator",
+      "title": "导出你的 Proton Authenticator 验证码",
+      "metaTitle": "如何导出 Proton Authenticator 验证码 - PrivacyNotes",
+      "lead": "将 Proton Authenticator 验证码导出为明文 JSON 文件。PrivacyNotes 会为每个基于时间的验证码创建一条新的保险库登录信息。",
+      "sections": [
+        {
+          "h": "在 Android 上保存临时副本",
+          "steps": [
+            "打开 Proton Authenticator 并轻点设置齿轮图标。",
+            "在 **Manage your data** 下选择 **Export**。",
+            "选择 **Export data without password**。将 **proton_authenticator_backup.json** 保存到你的设备上。"
+          ],
+          "img": {
+            "src": "/help/img/proton-authenticator-export.webp",
+            "width": 1576,
+            "height": 1040,
+            "alt": "Proton Authenticator 在密码输入框下方提供了 Export data without password 选项。"
+          },
+          "p": [
+            "任何拿到这个未加密文件的人都可以生成你的验证码。将它保存在你的设备上，检查导入无误后删除临时副本。",
+            "使用第 1 版 JSON 文件。备注会一并带入。Steam 验证码继续留在 Proton Authenticator 中。如需导入密码，参阅 [Proton Pass 指南](/cn/help/import/proton-pass)。"
+          ]
+        }
+      ],
+      "importSteps": [
+        "在 PrivacyNotes 中打开**设置 > 备份与存储空间 > 从其他 App 导入**。",
+        "在**身份验证器**下选择 **Proton Authenticator**。选择**导入**，然后选择该 .json 文件。",
+        "检查预览和任何被跳过的条目。确认一次即可；再次导入会创建单独的登录信息。",
+        "打开**保险库**，将筛选条件从**全部**切换为 **2FA 验证码**。将新验证码与 Proton Authenticator 逐一核对。在验证完每个账户（包括任何被跳过的条目）都能正常访问之前，保留原 App。"
+      ]
+    },
+    "authy": {
+      "app": "Authy",
+      "title": "无导出文件时从 Authy 迁移",
+      "metaTitle": "无导出文件时从 Authy 迁移",
+      "lead": "Authy 不提供可移植的验证码导出功能。通过各个网站逐一将支持的账户迁入 PrivacyNotes。",
+      "sections": [
+        {
+          "h": "检查哪些账户可以迁移",
+          "p": [
+            "Authy 的备份和同步仅在 Authy 内部生效。强制要求使用 Authy 的网站可能不提供其他身份验证器选项，这类账户继续保留在 Authy 中。",
+            "保留当前 App 的安装状态。更改任何设置前，先确认你有恢复码或其他登录方式。"
+          ]
+        },
+        {
+          "h": "关联一个账户",
+          "steps": [
+            "用你当前的方式登录该网站。测试期间保持登录状态。",
+            "打开网站的安全设置。在双重验证下，选择添加或更换身份验证器 App。",
+            "当网站显示新的设置二维码时，在 PrivacyNotes **保险库**中打开或创建对应的登录信息。",
+            "在**身份验证器密钥（2FA）**下，选择**扫描二维码**。扫描设置二维码并保存登录信息。",
+            "在网站上输入 PrivacyNotes 显示的动态验证码以完成设置。"
+          ]
+        },
+        {
+          "h": "切换前测试登录",
+          "p": [
+            "在单独的浏览器窗口中尝试登录。保留一种可用的恢复方式，确认新方式正常后再移除旧方式。对其余每个账户重复以上步骤。",
+            "在保险库之外保留一种登录 PrivacyNotes 的方式，以便在新设备上仍能解锁它。"
+          ]
+        }
+      ]
+    },
+    "microsoft-authenticator": {
+      "app": "Microsoft Authenticator",
+      "title": "无导出文件时从 Microsoft Authenticator 迁移",
+      "metaTitle": "无导出文件时从 Microsoft Authenticator 迁移",
+      "lead": "Microsoft Authenticator 不提供可移植的验证码导出功能。通过各个网站逐一将支持的账户迁入 PrivacyNotes。",
+      "sections": [
+        {
+          "h": "检查哪些账户可以迁移",
+          "p": [
+            "Microsoft 云备份只会在 Microsoft Authenticator 内部恢复验证码。密码导出不包含这些验证码。",
+            "如需推送审批、数字匹配和无密码登录，保留 Microsoft Authenticator。如果工作或学校账户要求使用它，向管理员确认允许哪些方式。",
+            "保留当前 App 的安装状态。更改任何设置前，先确认你有恢复码或其他登录方式。"
+          ]
+        },
+        {
+          "h": "关联一个账户",
+          "steps": [
+            "用你当前的方式登录该网站。测试期间保持登录状态。",
+            "打开网站的安全设置。在双重验证下，选择添加或更换身份验证器 App。如果提供该选项，选择 **Set up a different Authenticator app**。",
+            "当网站显示新的设置二维码时，在 PrivacyNotes **保险库**中打开或创建对应的登录信息。",
+            "在**身份验证器密钥（2FA）**下，选择**扫描二维码**。扫描设置二维码并保存登录信息。",
+            "在网站上输入 PrivacyNotes 显示的动态验证码以完成设置。"
+          ]
+        },
+        {
+          "h": "切换前测试登录",
+          "p": [
+            "在单独的浏览器窗口中尝试登录。保留一种可用的恢复方式，确认新方式正常后再移除旧方式。对其余每个账户重复以上步骤。",
+            "在保险库之外保留一种登录 PrivacyNotes 的方式，以便在新设备上仍能解锁它。"
+          ]
+        }
+      ]
+    },
+    "2fas": {
+      "app": "2FAS Auth",
+      "title": "导出你的 2FAS Auth 令牌",
+      "metaTitle": "如何导出你的 2FAS Auth 令牌 - PrivacyNotes",
+      "lead": "导出不设密码的 .2fas 备份。PrivacyNotes 会在保险库中为每个基于时间的令牌创建一条单独的登录信息。打开该登录信息即可查看其动态验证码。",
+      "importSteps": [
+        "在 PrivacyNotes 中，前往“设置 > 备份与存储空间 > 从其他 App 导入”。",
+        "在**身份验证器**下选择 **2FAS Auth**。选择**导入**，然后选择你的 .2fas 文件。",
+        "在预览中检查是否有被跳过的令牌。保持开启**为每条笔记添加标签 #2fas** 以便集中查找导入的登录信息，然后确认导入。",
+        "在侧边栏中打开**保险库**。每个令牌都是一条单独的登录信息。要缩小列表范围，将筛选条件从**全部**切换为 **2FA 验证码**。",
+        "打开与你在 2FAS Auth 中所用服务名称对应的新登录信息。将其 **2FA 验证码**与 2FAS Auth 中的对比，使用**复制验证码**进行登录。"
+      ],
+      "sections": [
+        {
+          "h": "在 2FAS Auth 中找到导出入口",
+          "p": [
+            "在 iPhone 上，打开 2FAS Auth 并轻点 **Settings**。在 Android 上，打开 2FAS Auth 中的菜单。"
+          ],
+          "steps": [
+            "轻点 **2FAS Backup**。",
+            "在 **File Backup** 下，轻点 **Export**。"
+          ],
+          "img": {
+            "src": "/help/img/2fas-backup.webp",
+            "alt": "iPhone 上 2FAS Auth 的 Settings 标签页显示 2FAS Backup，File Backup 部分包含 Export 选项。",
+            "width": 1576,
+            "height": 1114
+          }
+        },
+        {
+          "h": "在设备上保存一份私密副本",
+          "p": [
+            "任何拿到此文件的人都可以生成你的验证码。将它保存在你的设备上，检查导入无误后删除临时副本。"
+          ],
+          "steps": [
+            "保持 **Set a password for this backup file** 关闭。PrivacyNotes 无法打开受密码保护的 2FAS 备份。",
+            "轻点 **Export to file**。",
+            "在 iPhone 上，轻点**存储到“文件”**并选择**我的 iPhone** 下的文件夹。在 Android 上，将文件保存到你的设备。"
+          ],
+          "img": {
+            "src": "/help/img/2fas-export.webp",
+            "alt": "Export to file 上方的密码开关处于关闭状态。iPhone 分享表单中显示“存储到‘文件’”。",
+            "width": 1576,
+            "height": 1066
+          }
+        },
+        {
+          "h": "已有的登录信息会怎么样？",
+          "p": [
+            "已有的登录信息保持不变。即使你已经保存了同一服务的密码，[2FA 验证码](/cn/help/vault-totp)也会存进一条密码为空的新[保险库登录信息](/cn/help/vault)中。分组会成为标签。重复导入会产生重复项。",
+            "PrivacyNotes 读取第 4 版备份。基于计数器的令牌（HOTP）、Steam 验证码以及预览提示跳过的其他令牌，继续保留在 2FAS Auth 中。"
           ]
         }
       ]
@@ -97,6 +397,40 @@
           "p": [
             "标题、笔记文字和格式都会完整导入。Keep 的清单会转换为 [PrivacyNotes 原生任务列表](/cn/help/tasks)，你的 Keep 标签会变成 PrivacyNotes 标签。",
             "把整个 Takeout .zip 拖入导入工具。如果你已经解压了它，Takeout/Keep 文件夹中的单个 .json 笔记文件也可以使用。"
+          ]
+        }
+      ]
+    },
+    "google-maps": {
+      "app": "Google Maps",
+      "title": "从 Google Maps 导出已保存的地点",
+      "metaTitle": "如何从 Google Maps 导出已保存的地点 - PrivacyNotes",
+      "lead": "用 Google Takeout 导出加星标的地点和已保存的列表。PrivacyNotes 可以直接读取 .zip 文件。如果是你在 My Maps 中制作的地图，使用 KML 或 KMZ 格式。",
+      "sections": [
+        {
+          "h": "一起导出列表和加星标的地点",
+          "steps": [
+            "用你在 Google Maps 中使用的账户登录 Google Takeout。",
+            "点击“Deselect all”。",
+            "选择“Saved”导出列表，选择“Maps (your places)”导出加星标的地点。",
+            "点击“Next step”，选择一次性导出为 .zip 文件。",
+            "点击“Create export”。",
+            "通过 Google 发到你邮箱的链接下载 .zip 文件。"
+          ]
+        },
+        {
+          "h": "从 My Maps 导出自定义地图",
+          "steps": [
+            "在电脑上用 Google My Maps 打开你的地图。",
+            "在左侧面板中选择 Menu > Export to KML/KMZ。",
+            "选择整张地图或其中一个图层，下载 .kmz 或 .kml 文件。"
+          ]
+        },
+        {
+          "h": "在列表中查找地点",
+          "p": [
+            "如果已经解压，可以导入 Saved Places.json、.geojson 文件或 Saved 文件夹中的单个 .csv 文件。每个列表都会在“笔记”中生成一个文件夹。例如，导入 Cafes.csv 后，咖啡馆会出现在 Cafes 文件夹中。",
+            "如果地点有地址和评论，导入时会一并保留。如果 CSV 中的这一行和其中的链接都不含坐标，仍会生成一条带有链接和评论的笔记，只是没有地图标记点。你可以免费查看单条笔记中的地图，也可以使用 Pro 在[关系图 > 地点](/cn/help/places-map)中查看所有标记点。"
           ]
         }
       ]
@@ -172,7 +506,7 @@
         {
           "h": "导出你的仓库",
           "steps": [
-            "在磁盘上找到你的仓仓库文件夹。如果不确定它在哪里，在库切换器里点击库名称，Obsidian 会显示路径。",
+            "在磁盘上找到你的仓库文件夹。如果不确定它在哪里，在库切换器里点击库名称，Obsidian 会显示路径。",
             "把文件夹压缩成 .zip：在 macOS 上右键点击 > 压缩，在 Windows 上选择“发送到 > 压缩(zipped)文件夹”。",
             "这个 zip 就是导入文件。不需要插件，也不需要导出。"
           ]
@@ -186,6 +520,35 @@
             "你的 [[...]] 链接继续有效：[PrivacyNotes 会把它们呈现为笔记链接](/cn/help/note-links)，所以笔记之间的关联在迁移后依然保留。.obsidian 配置文件夹和 .trash 会被自动跳过。"
           ]
         }
+      ]
+    },
+    "obsidian-canvas": {
+      "app": "Obsidian Canvas",
+      "title": "导出 Obsidian 画布",
+      "metaTitle": "如何导出 Obsidian Canvas 文件 - PrivacyNotes",
+      "lead": "Obsidian Canvas 无需专门导出。直接将单个 .canvas 文件导入 PrivacyNotes 即可。如果还要导入所有画布及其中的图片，可以把整个仓库压缩成 .zip 文件。",
+      "sections": [
+        {
+          "h": "选择单个画布或整个仓库",
+          "steps": [
+            "在“访达”或“文件资源管理器”中打开 Obsidian 仓库文件夹。",
+            "如果只导入一个不含图片的画布，找到与画布同名、扩展名为 .canvas 的文件。",
+            "如果要导入多个画布或含有图片的画布，把整个仓库文件夹压缩成 .zip 文件。图片要留在原来的文件夹中。"
+          ]
+        },
+        {
+          "h": "让图片随卡片一起导入",
+          "p": [
+            ".canvas 文件引用的是仓库中其他位置的图片。如果 .zip 中缺少某张图片，或你只导入了 .canvas 文件，对应的卡片就会显示图片的文件名。",
+            "每个画布都会变成一幅可编辑的绘图。卡片保留原来的位置、分组、箭头和颜色。文字以纯文本显示。对应 Markdown 笔记的卡片会按名称链接到该笔记。如果还想一并导入笔记，改用“笔记”下的 [Obsidian 仓库导入工具](/cn/help/import/obsidian)。"
+          ]
+        }
+      ],
+      "importSteps": [
+        "在 PrivacyNotes 中打开“设置 > 备份与存储空间 > 从其他 App 导入”。",
+        "在“画布”下选择 Obsidian Canvas，再选择 .canvas 文件或仓库的 .zip 文件。",
+        "在预览中检查是否缺少图片，然后确认导入。",
+        "在侧边栏中打开[画布](/cn/help/canvas)，按文件名查找绘图。"
       ]
     },
     "siyuan": {
@@ -266,6 +629,40 @@
         }
       ]
     },
+    "strava": {
+      "app": "Strava",
+      "title": "导出 Strava 运动记录",
+      "metaTitle": "如何导出 Strava 运动记录 - PrivacyNotes",
+      "lead": "在 Strava 网站上申请下载 .zip 压缩包，即可导出所有运动记录。如果只需要一条路线，选择 Export GPX。PrivacyNotes 可以读取这两种格式。",
+      "sections": [
+        {
+          "h": "申请下载 Strava 存档",
+          "steps": [
+            "登录 Strava 网站，打开个人资料菜单。",
+            "打开 Settings，再打开 My Account。",
+            "在账户下载区域，点击“Get Started”。",
+            "点击“Request download”。",
+            "通过 Strava 发到你邮箱的链接下载 .zip 文件。将 activities.csv 和 activities 文件夹一起保留在压缩包中。"
+          ]
+        },
+        {
+          "h": "查看哪些运动记录带有地图",
+          "p": [
+            "activities.csv 中的每一行都会在 Strava 文件夹中生成一条笔记。笔记会保留标题、日期、描述和装备，运动类型会变成标签。PrivacyNotes 会为每一行匹配对应的 .gpx 或 .gpx.gz 文件，用来绘制路线。",
+            "对于 .fit 和 .tcx 文件，笔记会保留运动摘要和已有的统计数据，但不含地图。要添加路线，将这次运动记录导出为 GPX，再[把文件拖进对应的笔记](/cn/help/gpx-tracks)。"
+          ]
+        },
+        {
+          "h": "将单条路线保存为 GPX",
+          "steps": [
+            "在 Strava 网站上打开一条带有 GPS 数据的运动记录。",
+            "点击三个点，打开 More 菜单。",
+            "选择“Export GPX”。",
+            "保存 .gpx 文件。你也可以单独导入这个文件，生成一条新笔记。"
+          ]
+        }
+      ]
+    },
     "simplenote": {
       "app": "Simplenote",
       "title": "导出你的 Simplenote 笔记",
@@ -298,7 +695,7 @@
           "h": "从 Samsung Notes 导出笔记",
           "steps": [
             "在 Samsung Notes 中，长按选择要导出的笔记（或选择“Select all”）。",
-            "点击三点菜单，选择“Save as file”。",
+            "轻点三点菜单，选择“Save as file”。",
             "如果要保留格式，选择“Microsoft Word file” (.docx)；如果只要纯文本，选择“Text file” (.txt)。",
             "Samsung 会把每条笔记保存为一个文件，放在设备存储空间里。如果导出的笔记不止几条，请把它们收集到一个 .zip 里（在文件管理器中选中它们并压缩）。"
           ]
@@ -414,6 +811,35 @@
             "Evernote 把你的笔记保存在它的服务器上，写出导出文件时才逐步拉取，所以大笔记本可能停在 13%，再停在 40%，最后才完成。请再运行同一个导出：每次尝试都会在本地缓存更多内容，比上一次走得更远。"
           ]
         }
+      ]
+    },
+    "excalidraw": {
+      "app": "Excalidraw",
+      "title": "导出 Excalidraw 绘图",
+      "metaTitle": "如何导出 Excalidraw 绘图 - PrivacyNotes",
+      "lead": "将绘图导出为 .excalidraw 文件，就能在 PrivacyNotes 中继续编辑。要导入多幅绘图，把文件打包成一个 .zip 文件。",
+      "sections": [
+        {
+          "h": "保存可编辑的绘图",
+          "steps": [
+            "在电脑上用 Excalidraw 打开绘图。",
+            "在 Mac 上按 Cmd+Shift+S，在 Windows 或 Linux 上按 Ctrl+Shift+S。",
+            "给文件命名，以 .excalidraw 为扩展名保存。导入工具会跳过导出的 PNG 和 SVG 文件。"
+          ]
+        },
+        {
+          "h": "检查来自 Obsidian 插件的绘图",
+          "p": [
+            "PrivacyNotes 可以读取 Drawing 标题下包含未压缩 JSON 代码块的 .excalidraw.md 文件，但会跳过标有 compressed-json 的绘图。在 Excalidraw 插件设置中关闭“Compress Excalidraw JSON in Markdown”，然后逐一重新打开并保存被跳过的绘图。",
+            "PrivacyNotes 会保留绘图中嵌入的图片。如果看到空框，说明图片单独保存在别处，或使用了 SVG 等不支持的格式。在 Excalidraw 中将 PNG 或 JPEG 图片插入绘图，再保存为新的 .excalidraw 文件。"
+          ]
+        }
+      ],
+      "importSteps": [
+        "在 PrivacyNotes 中打开“设置 > 备份与存储空间 > 从其他 App 导入”。",
+        "在“画布”下选择 Excalidraw，再选择绘图或 .zip 文件。",
+        "在预览中查看哪些绘图和图片被跳过，然后开始导入。",
+        "在侧边栏中打开[画布](/cn/help/canvas)。每幅绘图都以文件名为标题，并保留在 .zip 文件中原有的子文件夹里。"
       ]
     },
     "markdown": {
@@ -645,7 +1071,7 @@
           },
           "h": "在 iPhone 或 Android 上：逐条导出笔记",
           "steps": [
-            "UpNote 的手机 App 无法写出备份。请改为打开一条笔记，轻点角落里的三个点。",
+            "UpNote 的手机 App 无法写出备份。请改为打开一条笔记，轻点顶部角落里的三个点。",
             "选择 Export > “Export to HTML”。不要选 Markdown：UpNote 在写出 Markdown 之前会把标注、文字颜色、对齐以及上下标拍平，而 HTML 会保留全部内容。",
             "把结果分享到“文件”App，或发给你自己，然后原样拖到这里。",
             "要迁移多条笔记？把导出的文件存到“文件”App，全选后压缩：这一个 zip 就能一次导入。"
@@ -716,6 +1142,12 @@
       "title": "导出你的浏览器密码",
       "metaTitle": "导出浏览器中保存的密码 - PrivacyNotes",
       "lead": "Chrome、Edge、Firefox 和 Safari 都能把保存的密码导出为纯文本 .csv 文件，PrivacyNotes 全部支持读取，每行对应一条登录信息。Safari 会把 .csv 放进 .zip 里，你可以不用解压，直接拖进来。",
+      "importSteps": [
+        "打开 PrivacyNotes，前往“设置 > 备份与存储空间 > 从其他 App 导入”。",
+        "在**密码**下，选择 **Brave**、**Chrome**、**Edge**、**Firefox**、**Safari** 或 **Vivaldi**。Opera 导出文件选择 **Chrome**。如果是从“密码”App 导出的，选择 **Apple Passwords**。",
+        "选择你导出的文件。",
+        "检查预览，然后开始导入。"
+      ],
       "sections": [
         {
           "h": "从 Chrome、Edge、Brave、Opera 或 Vivaldi 导出",
@@ -781,6 +1213,12 @@
       "title": "导出你的浏览器书签",
       "metaTitle": "从任意浏览器导出书签 - PrivacyNotes",
       "lead": "所有桌面浏览器导出的都是同一种书签 .html 文件，PrivacyNotes 读取时会保留你的文件夹和日期。Safari 会把这个文件放进 .zip 里，你可以不用解压，直接拖进来。手机浏览器都无法导出，所以请打开浏览器自带的同步，再在电脑上导出。",
+      "importSteps": [
+        "打开 PrivacyNotes，前往“设置 > 备份与存储空间 > 从其他 App 导入”。",
+        "在**书签**下，选择 **Brave**、**Chrome**、**Edge**、**Firefox**、**Safari** 或 **Vivaldi**。Opera 导出文件选择 **Chrome**。",
+        "选择你导出的文件。",
+        "检查预览，然后开始导入。"
+      ],
       "sections": [
         {
           "h": "从 Chrome、Edge、Brave、Opera 或 Vivaldi 导出",
@@ -810,7 +1248,8 @@
             "在菜单栏中选择 File > “Export Browsing Data to File...”。",
             "关闭 Bookmarks 以外的所有选项，然后点击 Export。",
             "Safari 会保存一个 .zip。你可以直接把这个 .zip 拖进来，也可以拖里面的 Bookmarks.html，两种都行。",
-            "较旧版本的 Safari 使用 File > Export > “Bookmarks...”，并保存为普通的 .html 文件。"
+            "较旧版本的 Safari 使用 File > Export > “Bookmarks...”，并保存为普通的 .html 文件。",
+            "如果 zip 内的书签文件名称不常见，导入前先检查预览并确认。"
           ]
         },
         {
@@ -838,7 +1277,7 @@
         {
           "h": "再把它们导出来",
           "p": [
-            "前往设置 > 迁移 > 导出，选择“书签文件（.html）”。你会得到同样的标准文件，文件夹也都在，每个浏览器都能读取。你的书签永远不会被锁在这里。"
+            "前往“设置 > 备份与存储空间 > 导出你的数据”，选择“书签文件（.html）”。你会得到同样的标准文件，文件夹也都在，每个浏览器都能读取。你的书签永远不会被锁在这里。"
           ]
         }
       ]
@@ -1260,27 +1699,29 @@
       "app": "Proton Pass",
       "title": "导出你的 Proton Pass 保险库",
       "metaTitle": "如何导出你的 Proton Pass 保险库 - PrivacyNotes",
-      "lead": "Proton Pass 可以把你的保险库导出为 .zip、.csv 或 PGP 加密文件。PrivacyNotes 读取 .zip 和 .csv，其中 .zip 保留的内容最多。",
+      "lead": "Proton Pass 可将保险库导出为 .zip、.csv 或 PGP 加密文件。PrivacyNotes 可读取 .zip 和 .csv，其中 .zip 会保留自定义项目、内容被遮盖的字段、文件夹和附件。",
       "sections": [
         {
           "h": "从 Proton Pass 导出",
           "steps": [
-            "打开 Proton Pass，进入 Settings > Export。",
-            "在 File format 下选择 ZIP。",
-            "点击 Export，并用你的 Proton 密码确认。"
+            "打开 Proton Pass，选择 Settings > Export。",
+            "在 File format 下选择 ZIP。要一并导出附件，请开启 Include file attachments。",
+            "点击 Export，输入你的 Proton 密码确认。"
           ]
         },
         {
-          "h": "选 ZIP，不要选 PGP 加密",
+          "h": "选择 ZIP，跳过 PGP 加密格式",
           "p": [
-            "PGP 加密文件由你的密码短语锁定，PrivacyNotes 无法读取，导入时会提示这一点。.csv 也可以用，但没有自定义字段和通行密钥。"
+            "PGP 加密文件由你的密码短语锁定，PrivacyNotes 无法读取，导入时会提示这一点。也可以导入 .csv，但 Proton Pass 导出的 CSV 不含自定义项目的字段、SSH 密钥正文、文件夹、附件和通行密钥。"
           ]
         },
         {
-          "h": "内容会放到哪里",
+          "h": "导入后的内容在哪里",
           "p": [
-            "每条登录信息都会变成带有额外网站、自定义字段和日期的[保险库登录信息](/cn/help/vault)。它的 2FA 密钥也会一并导入，所以[你的验证码可以继续使用](/cn/help/vault-totp)，你在 Proton Pass 中保存的通行密钥也一样。当一个条目同时有电子邮件和用户名时，用户名会填入登录信息，电子邮件会变成一个字段。笔记会作为笔记导入，卡片作为卡片导入，身份信息作为身份信息导入，SSH 密钥作为 SSH 密钥导入，Wi-Fi 网络作为 Wi-Fi 网络导入。每个 hide-my-email 别名会变成一条带有该地址的笔记，这样你就保留了一份清单，记录每个地址给了哪个网站；只要你的 Proton 账户还开着，Proton 会继续转发它的邮件。如果有多个保险库，每个保险库会变成一个标签。回收站中的条目不会导入。",
-            "导出文件以明文保存你的密码。导入后，请确认所有内容都已到位，然后删除该文件。"
+            "每条登录信息都会导入为[保险库登录信息](/cn/help/vault)，保留额外网站、自定义字段和日期。2FA 密钥也会一并导入，因此[验证码仍可正常使用](/cn/help/vault-totp)，你在 Proton Pass 中保存的通行密钥也能继续使用。如果一个项目同时包含邮箱地址和用户名，登录信息会使用该用户名，邮箱地址则单独保存为一个字段。限制网址匹配范围的规则会保留在隐藏字段中，不会扩大登录信息的匹配范围。",
+            "自定义项目会导入保险库，类型仍为“自定义项目”。隐藏字段的内容会被遮盖，文本和日期字段会保留，分区名称会成为字段标签的前缀。如果 ZIP 中包含附件，附件会关联到对应项目。App 会按原有层级重建文件夹。如果有多个保险库，每个保险库都会变成一个标签或顶层文件夹。笔记、卡片、身份信息、SSH 密钥和 Wi-Fi 网络都会按原类型导入。hide-my-email 别名会保存为包含相应地址的笔记，如果有额外字段，则保存为自定义项目。回收站中的项目不会导入。",
+            "之前从 Proton Pass 导入过？旧版 App 会把自定义项目导入为普通笔记。重新导入 Proton Pass 的 ZIP 文件，即可将它们添加为“自定义项目”，敏感字段的内容会被遮盖。核对无误后，就可以删除之前把各字段合并成纯文本的旧笔记。",
+            "导出文件以明文保存你的密码和其他机密信息。导入后，请先确认所有内容都已导入，再删除该文件。"
           ]
         }
       ]
@@ -1446,7 +1887,7 @@
         {
           "h": "会带过来什么",
           "p": [
-            "[每条记录都会进入日记](/cn/help/journal)，日期和时间与 Diarium 显示的一致。星级评分会填入[心情追踪项目](/cn/help/choose-trackers)。标签会变成笔记标签和[因素](/cn/help/factors)，人物会变成“People”分组下的因素。",
+            "[每条记录都会进入日记](/cn/help/journal)，日期和时间与 Diarium 显示的一致。星级评分会填入[心情追踪项目](/cn/help/choose-trackers)。标签会变成笔记标签和[因素](/cn/help/factors)，人物会变成“人物”分组下的因素。",
             "粗体、斜体、下划线、删除线、高亮、文字颜色、列表和链接都会保留，指向另一条记录的链接，在那条记录也在同一份导出中时，会变成[笔记链接](/cn/help/note-links)。追踪项目会以列表形式放在条目末尾，天气、日月信息放在顶部的一行里，位置会变成条目的地点。照片导入为图片，视频、音频和 PDF 导入为附件。"
           ]
         }
@@ -1564,6 +2005,30 @@
         }
       ]
     },
+    "organic-maps": {
+      "app": "Organic Maps",
+      "title": "导出 Organic Maps 书签",
+      "metaTitle": "导出 Organic Maps 书签和轨迹 - PrivacyNotes",
+      "lead": "在 Organic Maps 的列表旁选择 Export KMZ，即可将列表中的书签和轨迹导入 PrivacyNotes。如果只需要路线，选择 Export GPX。",
+      "sections": [
+        {
+          "h": "从 Organic Maps 保存列表",
+          "steps": [
+            "在 Organic Maps 中打开 Bookmarks and Tracks。",
+            "轻点列表名称旁的三个点。",
+            "选择“Export KMZ”或“Export GPX”。",
+            "通过分享菜单将文件保存到设备上。"
+          ]
+        },
+        {
+          "h": "保留列表的文件夹结构",
+          "p": [
+            "直接导入 .kmz 文件即可，也可以导入 .kml 文件。要同时导入多个列表，把它们的 .kml 或 .gpx 文件打包成一个 .zip 文件。导入工具会跳过嵌套在另一个 .zip 文件中的 .kmz 文件。",
+            "PrivacyNotes 会在“笔记”中重建 KML 里已命名的文件夹。每个书签都会变成一条笔记，保留名称、描述和地图标记点。每条轨迹都有自己的[路线地图](/cn/help/gpx-tracks)。如果 GPX 文件同时包含轨迹和航点，航点会归入第一条轨迹。如果只有航点，每个航点会单独生成一条笔记。"
+          ]
+        }
+      ]
+    },
     "day-one": {
       "app": "Day One",
       "title": "导出你的 Day One 日记",
@@ -1660,7 +2125,7 @@
         {
           "h": "内容会放到哪里",
           "p": [
-            "每个项目都会变成[任务](/cn/help/tasks)中的一个任务列表，以项目名称命名。无论是列表项目还是看板项目，分区都会变成标题，子任务保持相同的嵌套层级。P1 到 P3 优先级、到期日期、时长、截止日期和行内 @label 都会保留在各自的行上，每个也会作为标签添加到该列表。",
+            "每个项目都会变成[任务](/cn/help/tasks)中的一个任务列表，以项目名称命名。无论是列表项目还是看板项目，分区都会变成标题，子任务保持相同的嵌套层级。P1 到 P3 优先级、到期日期、时长、截止日期和行内 @label 都会保留在各自的行上，每个 @label 也会作为标签添加到该列表。",
             "任务描述、任务评论和项目评论都会一并导入，无法完成的标题任务会保留为加粗的项目符号，而不是复选框。单个任务行上的提醒不会迁移，并会计入摘要。"
           ]
         }

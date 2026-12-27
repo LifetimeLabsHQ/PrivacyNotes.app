@@ -156,14 +156,59 @@ export function HelpArticlePreview({
   /** Called when the reader touches or scrolls the article so a soft keyboard folds away. */
   onReadingTouch?: () => void;
 }) {
-  const { t } = useTranslation(['common', 'shell']);
-
-  useEffect(() => {
-    if (scrollRef.current) scrollRef.current.scrollTop = 0;
-  }, [article.id, scrollRef]);
-
   return (
-    <div className="min-h-0 flex-1 flex flex-col">
+    <PreviewFrame key={article.id} group={article.groupLabel} title={article.q} icon={<BookOpenText size={16} />}
+      scrollRef={scrollRef} onBack={onBack} onOpen={onOpenExternal} onReadingTouch={onReadingTouch}>
+      <div className="space-y-3 sm:ps-9 text-body leading-relaxed text-pn-soft">
+        {article.paragraphs.map((para, idx) => {
+          const copy = COPY_ROW.exec(para);
+          if (copy) return <CopyRow key={idx} value={copy[1]!} />;
+          const link = BADGE_ROW.exec(para) ?? FILE_ROW.exec(para);
+          if (link) {
+            return (
+              <div key={idx}>
+                <Button
+                  action="open"
+                  iconEnd
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => onFollowLink(link[2]!)}
+                >
+                  {link[1]}
+                </Button>
+              </div>
+            );
+          }
+          const lines = para.split('\n').map((l) => l.trim()).filter(Boolean);
+          if (lines.length > 0 && lines.every((l) => l.startsWith('- '))) {
+            return (
+              <ul key={idx} className="space-y-1.5 ps-4 list-disc marker:text-accent/70">
+                {lines.map((line, li) => (
+                  <li key={li}>{renderInline(line.slice(2), onFollowLink)}</li>
+                ))}
+              </ul>
+            );
+          }
+          return <p key={idx}>{renderInline(para, onFollowLink)}</p>;
+        })}
+      </div>
+    </PreviewFrame>
+  );
+}
+
+export function PreviewFrame({ title, group, icon, iconTone = 'bg-accent/10 text-accent', scrollRef, onBack, onOpen, onReadingTouch, children }: {
+  title: string;
+  group: string;
+  icon: ReactNode;
+  iconTone?: string;
+  scrollRef: RefObject<HTMLDivElement | null>;
+  onBack: () => void;
+  onOpen: () => void;
+  onReadingTouch?: () => void;
+  children: ReactNode;
+}) {
+  const { t } = useTranslation(['common', 'shell']);
+  return (
+    <div id="pn-quick-switcher-list" role="region" aria-label={title} className="min-h-0 flex-1 flex flex-col">
       <div className="shrink-0 flex items-center justify-between gap-2 border-b border-divider bg-surface-2 px-3 py-2">
         <div className="flex min-w-0 items-center gap-2">
           <button
@@ -172,22 +217,22 @@ export function HelpArticlePreview({
             onMouseDown={(e) => e.preventDefault()}
             onClick={onBack}
             aria-label={t('common:actions.back')}
-            className="inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-small font-medium text-pn-soft hover:bg-pn/5 hover:text-pn transition cursor-pointer"
+            className="inline-flex shrink-0 max-w-full [overflow-wrap:anywhere] items-center gap-1 rounded-md px-2 py-1 text-small font-medium text-pn-soft hover:bg-pn/5 hover:text-pn transition cursor-pointer"
           >
-            <ArrowLeft size={14} aria-hidden="true" />
+            <ArrowLeft className="shrink-0" size={14} aria-hidden="true" />
             <span>{t('common:actions.back')}</span>
           </button>
           <span className="h-3.5 w-px shrink-0 bg-divider" aria-hidden="true" />
           <span className={`${SETTINGS_EYEBROW} truncate !tracking-wider !text-accent`}>
-            {article.groupLabel}
+            {group}
           </span>
         </div>
         <Button
           action="open"
           tabIndex={-1}
           onMouseDown={(e) => e.preventDefault()}
-          onClick={onOpenExternal}
-          className="shrink-0"
+          onClick={onOpen}
+          className="max-w-[45%] [overflow-wrap:anywhere]"
         >
           {t('shell:contacts.open')}
         </Button>
@@ -198,71 +243,20 @@ export function HelpArticlePreview({
         onTouchStart={onReadingTouch}
         onScroll={onReadingTouch}
         className="min-h-0 flex-1 sm:max-h-[min(60vh,30rem)] overflow-y-auto overscroll-contain px-4 sm:px-5 py-4"
-        aria-label={article.q}
       >
-        <div className="mb-3 flex items-start gap-2.5">
+        <div className="mb-3 flex items-center gap-2.5">
           <span
-            className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-accent/10 text-accent"
+            className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-md ${iconTone}`}
             aria-hidden="true"
           >
-            <BookOpenText size={16} />
+            {icon}
           </span>
-          <h3 className="text-title font-semibold leading-snug text-pn">
-            {article.q}
+          <h3 dir="auto" className="min-w-0 text-title font-semibold leading-snug text-pn [overflow-wrap:anywhere]">
+            {title}
           </h3>
         </div>
 
-        <div className="space-y-3 sm:ps-9 text-body leading-relaxed text-pn-soft">
-          {article.paragraphs.map((para, idx) => {
-            const copy = COPY_ROW.exec(para);
-            if (copy) return <CopyRow key={idx} value={copy[1]!} />;
-
-            const badge = BADGE_ROW.exec(para);
-            if (badge) {
-              return (
-                <div key={idx}>
-                  <Button
-                    action="open"
-                    iconEnd
-                    onMouseDown={(e) => e.preventDefault()}
-                    onClick={() => onFollowLink(badge[2]!)}
-                  >
-                    {badge[1]}
-                  </Button>
-                </div>
-              );
-            }
-
-            const file = FILE_ROW.exec(para);
-            if (file) {
-              return (
-                <div key={idx}>
-                  <Button
-                    action="open"
-                    iconEnd
-                    onMouseDown={(e) => e.preventDefault()}
-                    onClick={() => onFollowLink(file[2]!)}
-                  >
-                    {file[1]}
-                  </Button>
-                </div>
-              );
-            }
-
-            const lines = para.split('\n').map((l) => l.trim()).filter(Boolean);
-            if (lines.length > 0 && lines.every((l) => l.startsWith('- '))) {
-              return (
-                <ul key={idx} className="space-y-1.5 ps-4 list-disc marker:text-accent/70">
-                  {lines.map((line, li) => (
-                    <li key={li}>{renderInline(line.slice(2), onFollowLink)}</li>
-                  ))}
-                </ul>
-              );
-            }
-
-            return <p key={idx}>{renderInline(para, onFollowLink)}</p>;
-          })}
-        </div>
+        {children}
       </div>
     </div>
   );

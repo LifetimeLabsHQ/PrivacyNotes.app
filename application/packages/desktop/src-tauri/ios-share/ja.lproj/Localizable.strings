@@ -1,6 +1,8 @@
 "saved" = "PrivacyNotesに保存しました";
 "failed" = "PrivacyNotesに保存できませんでした";
-"tooLarge" = "大きすぎます。上限は1ファイルあたり{{limit}} MBです。";
+"tooLarge" = "ご利用のプランでは、1ファイルあたり最大{{limit}} MBまでです。";
+"shareLimit" = "無料プランでは1ファイル 5 MB まで、Pro では 100 MB まで共有できます。Pro でさらに大きなファイルを扱うには、PrivacyNotes でファイルを開いてアップロード上限を確認してから「+(アップロード)」をタップしてください。";
+"partial" = "{{total}}件中{{saved}}件を保存しました。次の項目はスキップされました。";
 "save" = "保存";
 "cancel" = "キャンセル";
 "note" = "ノート";
@@ -22,3 +24,5 @@
 "addTagPlaceholder" = "タグを追加...";
 "photoCount" = "写真 {{count}}枚";
 "fileCount" = "{{count}}個のファイル";
+"chooseTask" = "PrivacyNotesで選択";
+"pendingTask" = "このタスクの保存を完了するには、PrivacyNotesを開いてください。";

@@ -13,7 +13,7 @@ import { DEMO_HREF } from './footerData';
 //
 // Demo is the exception to the relative-on-web rule: try.privacynotes.app (and
 // ?demo=1 locally) serves the app bundle on every path and is noindex/robots-
-// blocked, so a relative /en#downloads lands back inside the demo instead of on
+// blocked, so a relative /downloads lands back inside the demo instead of on
 // the marketing page. Demo always points at the real apex. The dedicated app
 // host (use.privacynotes.app) gets the same treatment for the same reason:
 // marketing paths on it are 301s back to the apex at best (see hosts.ts).
@@ -31,6 +31,10 @@ export function siteHref(path: string): string {
 /** Homepage in the user's active language (/en, /de, ...), regardless of login. */
 export function marketingHomeHref(): string {
   return siteHref(LOCALE_TO_SLUG[activeLocale()] ?? '/en');
+}
+
+export function downloadsHref(): string {
+  return siteHref('/downloads');
 }
 
 /** The "Try the demo" target: the beta's own demo on the beta site, so a beta

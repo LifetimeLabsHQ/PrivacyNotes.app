@@ -9,10 +9,11 @@
  * then.
  *
  */
-import type { EncryptedPayload, NoteType } from '@notes/shared';
+import { bindStamp, type EncryptedPayload, type NoteType } from '@notes/shared';
 import type { LocalNote } from './db';
-import { canonical, isMergedTrackerKey, mergeTrackers, trackersEqual } from './trackerTypes';
+import { canonical, isMergedTrackerKey, mergeTrackers, ownTracker as own, trackersEqual } from './trackerTypes';
 import { sameContent } from './editStamp';
+import { isStandaloneType } from './tasks/standaloneType';
 import { isRecord } from './isRecord';
 import { HEALTH_METRIC_IDS, HEALTH_METRIC_SET, type HealthMetricId } from './healthSyncTypes';
 
@@ -80,12 +81,16 @@ export interface SyncBase {
    *  row older than it is meeting a rollback (sync.ts). Absent on a base
    *  written before the field, or when the stamp is not known. */
   a?: string;
+  /** Fingerprint of `created_at` as an instant for that generation, so a merge
+   *  can tell which side edited the creation date. Absent on older bases. */
+  c?: string;
   /** The body of that generation, kept only while a text note holds a body
    *  edit not yet synced, so the conflict path can merge the two sides line
    *  by line (bodyMerge.ts). Every sync landing writes a fresh base without
    *  it. Absent on a clean row, over `BASE_BODY_MAX_CHARS`, and on any base
    *  written before the field. Sealed with the rest of the base at rest. */
   b?: string;
+  attempts?: Array<{ nonce: string; body: string; origin: string }>;
 }
 
 /** The longest body kept as `SyncBase.b`, in UTF-16 code units. A longer
@@ -141,7 +146,12 @@ function dayless(trackers: Record<string, unknown> | undefined): string {
   return fingerprint(rest);
 }
 
-export function buildSyncBase(fields: NoteFields, nonce: string, at?: string): SyncBase {
+/** Normalize a creation timestamp to one instant form before fingerprinting. */
+function createdKey(stamp: string): string {
+  return bindStamp(serverStamp(stamp));
+}
+
+export function buildSyncBase(fields: NoteFields, nonce: string, at?: string, createdAt?: string): SyncBase {
   const f = {} as Record<FieldName, string>;
   for (const name of NOTE_FIELDS) f[name] = fingerprint(comparable(fields, name));
   return {
@@ -153,7 +163,105 @@ export function buildSyncBase(fields: NoteFields, nonce: string, at?: string): S
     r: dayless(fields.trackers),
     k: perKey(fields.trackers),
     ...(at !== undefined ? { a: at } : {}),
+    ...(createdAt !== undefined ? { c: fingerprint(createdKey(createdAt)) } : {}),
   };
+}
+
+const VAULT_KEYS = new Set(['login', 'card', 'ssh', 'identity', 'wifi', 'persona', 'custom']);
+
+function fieldMap(value: unknown) {
+  const out = new Map<string, Record<string, unknown>>();
+  if (value === undefined || (isRecord(value) && value.fields === undefined)) return out;
+  if (!isRecord(value) || !Array.isArray(value.fields)) return null;
+  for (const field of value.fields) {
+    if (!isRecord(field) || typeof field.id !== 'string' || !field.id || out.has(field.id)) return null;
+    out.set(field.id, field);
+  }
+  return out;
+}
+
+const fieldKey = (key: string, id: string) => `${key}.fields.${fingerprint(id)}`;
+
+// An older base can verify a candidate, but cannot identify individual changes.
+// Try undoing one edit on either device, only for a split edit or a move plus an edit.
+function recoverFieldBase(key: string, was: string, local: unknown, server: unknown) {
+  if (!isRecord(local) || !isRecord(server)) return null;
+  const l = fieldMap(local), r = fieldMap(server);
+  if (!l || !r || l.size !== r.size) return null;
+  const changed = [...l.keys()].filter((id) => canonical(l.get(id)) !== canonical(r.get(id)));
+  if (changed.length > 2 || changed.some((id) => !r.has(id))) return null;
+  for (const id of changed) {
+    for (const [side, own, other] of [[local, l, r], [server, r, l]] as const) {
+      const fields = [...own].map(([k, value]) => k === id ? other.get(id) : value);
+      const candidate = { ...side, fields };
+      if (fingerprint(candidate) === was) return perKey({ [key]: candidate });
+    }
+  }
+  return null;
+}
+
+function mergeFields(
+  key: string, base: Record<string, string>, local: unknown, server: unknown,
+  conflict?: (label?: string) => void, chooseServer = false,
+) {
+  const l = fieldMap(local), r = fieldMap(server);
+  if (!l || !r) return null;
+  const order = key + '.fields';
+  if (Object.hasOwn(base, key) && !Object.hasOwn(base, order)) {
+    const recovered = recoverFieldBase(key, base[key]!, local, server);
+    if (!recovered) {
+      conflict?.();
+      return [...(chooseServer ? r : l).values()];
+    }
+    base = recovered;
+  }
+  const fields: Record<string, unknown>[] = [];
+  const localOrder = fingerprint([...l.keys()]) !== base[order] && fingerprint([...r.keys()]) === base[order];
+  const ids = localOrder ? [...l.keys(), ...r.keys()] : [...r.keys(), ...l.keys()];
+  for (const id of new Set(ids)) {
+    const a = l.get(id), b = r.get(id);
+    const before = base[fieldKey(key, id)];
+    const left = a && fingerprint(a), right = b && fingerprint(b);
+    const overlap = left !== right && left !== before && right !== before;
+    if (overlap) {
+      const label = a?.label ?? b?.label;
+      conflict?.(typeof label === 'string' ? label : undefined);
+    }
+    const picked = left === before || (overlap && chooseServer) ? b : a;
+    if (picked) fields.push(picked);
+  }
+  return fields;
+}
+
+/** Apply an open form's changed tracker keys to the row inside its write. */
+export function mergeVaultTrackerDraft(
+  base: NoteFields['trackers'], draft: Record<string, unknown>, current: NoteFields['trackers'], conflict?: () => void,
+): Record<string, unknown> | null {
+  const out: Record<string, unknown> = Object.assign(Object.create(null), current);
+  for (const key of new Set([...Object.keys(base ?? {}), ...Object.keys(draft)])) {
+    const b = own(base, key), d = own(draft, key), c = own(current, key);
+    if (canonical(b) === canonical(d) || canonical(d) === canonical(c)) continue;
+    if (canonical(b) !== canonical(c) && !VAULT_KEYS.has(key)) conflict?.();
+    if (canonical(b) === canonical(c) || !VAULT_KEYS.has(key)) {
+      if (d === undefined) delete out[key];
+      else out[key] = d;
+      continue;
+    }
+    const merged = mergeFields(key, perKey(base), d, c, conflict);
+    if (!merged) return null;
+    const before = isRecord(b) ? b : {}, edited = isRecord(d) ? d : {};
+    const next: Record<string, unknown> = Object.assign(Object.create(null), isRecord(c) ? c : {});
+    for (const sub of new Set([...Object.keys(before), ...Object.keys(edited)])) {
+      if (sub === 'fields' || canonical(own(before, sub)) === canonical(own(edited, sub))) continue;
+      if (canonical(own(before, sub)) !== canonical(own(next, sub)) &&
+        canonical(own(edited, sub)) !== canonical(own(next, sub))) conflict?.();
+      if (own(edited, sub) === undefined) delete next[sub];
+      else next[sub] = own(edited, sub);
+    }
+    if (merged.length || Object.keys(next).some((k) => k !== 'fields')) out[key] = { ...next, fields: merged };
+    else delete out[key];
+  }
+  return out;
 }
 
 /** A fingerprint of each tracker value, the day pair aside. Also records
@@ -161,10 +269,16 @@ export function buildSyncBase(fields: NoteFields, nonce: string, at?: string): S
  *  `healthSync.<metric>` alongside their top-level hashes so 3-way merge can
  *  reconcile sub-fields without breaking pre-upgrade SyncBase rows. */
 function perKey(trackers: Record<string, unknown> | undefined): Record<string, string> {
-  const out: Record<string, string> = {};
+  const out: Record<string, string> = Object.create(null);
   for (const [key, value] of Object.entries(trackers ?? {})) {
     if (key === 'journalDate' || key === 'backfilled' || value === undefined) continue;
     out[key] = fingerprint(value);
+    if (VAULT_KEYS.has(key)) {
+      const fields = fieldMap(value);
+      if (!fields) continue;
+      out[key + '.fields'] = fingerprint([...fields.keys()]);
+      for (const [id, field] of fields) out[fieldKey(key, id)] = fingerprint(field);
+    }
   }
   const sleep = trackers?.sleep;
   if (isRecord(sleep)) {
@@ -182,11 +296,11 @@ function perKey(trackers: Record<string, unknown> | undefined): Record<string, s
 
 /** True when `trackers[metric]` currently equals its Health Sync provenance value. */
 function isHealthAutoOwned(trackers: Record<string, unknown> | undefined, metric: HealthMetricId): boolean {
-  const hs = isRecord(trackers?.healthSync) ? trackers.healthSync[metric] : undefined;
+  const hs = isRecord(trackers?.healthSync) ? own(trackers.healthSync, metric) : undefined;
   if (!isRecord(hs)) return false;
   const val = metric === 'sleep'
     ? (isRecord(trackers?.sleep) ? trackers.sleep.hours : undefined)
-    : trackers?.[metric];
+    : own(trackers, metric);
   return val !== undefined && canonical(val) === canonical(hs.v);
 }
 
@@ -195,10 +309,10 @@ function isHealthAutoOwned(trackers: Record<string, unknown> | undefined, metric
  *  `sleep` the provenance must carry the clear mark `c`: a reader below
  *  0.885.0 drops an hours-only `sleep`, and that gap is not the person's. */
 function isManualOrCleared(trackers: Record<string, unknown> | undefined, metric: HealthMetricId): boolean {
-  const hs = isRecord(trackers?.healthSync) ? trackers.healthSync[metric] : undefined;
+  const hs = isRecord(trackers?.healthSync) ? own(trackers.healthSync, metric) : undefined;
   const val = metric === 'sleep'
     ? (isRecord(trackers?.sleep) ? trackers.sleep.hours : undefined)
-    : trackers?.[metric];
+    : own(trackers, metric);
   if (val !== undefined) return !isRecord(hs) || canonical(val) !== canonical(hs.v);
   return isRecord(hs) && (hs.c === true || metric !== 'sleep');
 }
@@ -212,10 +326,10 @@ function isHealthAutoRetracted(
   hadBaseHealthSync: boolean,
 ): boolean {
   if (!hadBaseHealthSync) return false;
-  const hs = isRecord(trackers?.healthSync) ? trackers.healthSync[metric] : undefined;
+  const hs = isRecord(trackers?.healthSync) ? own(trackers.healthSync, metric) : undefined;
   const val = metric === 'sleep'
     ? (isRecord(trackers?.sleep) ? trackers.sleep.hours : undefined)
-    : trackers?.[metric];
+    : own(trackers, metric);
   return val === undefined && !isRecord(hs);
 }
 
@@ -242,6 +356,7 @@ export function trustedBase(raw: unknown, syncedNonce: string | undefined): Sync
   if (b.d !== undefined && typeof b.d !== 'string') return undefined;
   if (b.r !== undefined && typeof b.r !== 'string') return undefined;
   if (b.a !== undefined && typeof b.a !== 'string') return undefined;
+  if (b.c !== undefined && typeof b.c !== 'string') return undefined;
   if (b.b !== undefined && typeof b.b !== 'string') return undefined;
   if (b.k !== undefined && (b.k === null || typeof b.k !== 'object' || Array.isArray(b.k) || !Object.values(b.k).every((x) => typeof x === 'string'))) {
     return undefined;
@@ -378,15 +493,9 @@ export function laterStamp(a: string, b: string): string {
   return ta >= tb ? a : b;
 }
 
-/** Two stamps compared as instants: negative when `a` is earlier, 0 for the
- *  same moment, positive when later. A server stamp (`...581+00:00`) and a
- *  local one (`...581Z`) spell one moment differently, and an imported date
- *  (`3 Jan 2024`) sorts after every `2026-...` stamp as text, so a string
- *  compare skipped real edits (external report, 2026-10-24). A stamp that does
- *  not parse is earlier than one that does: `infinity`, written to every row
- *  by a session with no key, sorted after every real stamp as text, so each
- *  device kept its own copy and skipped the others' edits for good (beta #203
- *  item 3). Two stamps that do not parse keep the text order. */
+/** Different offsets can name the same instant. Invalid stamps sort first
+ *  so a writer without a key cannot block edits with "infinity". Two invalid
+ *  stamps keep text order. */
 export function compareStamps(a: string, b: string): number {
   const ta = Date.parse(a);
   const tb = Date.parse(b);
@@ -396,13 +505,8 @@ export function compareStamps(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
 }
 
-/** A local stamp in the form the server's timestamptz column accepts. A note
- *  imported before import/apply.ts read stamps as instants keeps the text its
- *  file had, and Postgres refuses a bare year (`2020`), so that note failed
- *  its insert on every push and never backed up (22007 in the logs,
- *  2026-11-17). An ISO date-time is sent as written; any other text that
- *  parses goes as the same instant in ISO; text that does not parse is sent
- *  as written, as before. */
+/** Postgres rejects bare years in timestamptz columns. Normalize parseable
+ *  imports to ISO so a date like "2020" cannot block every push. */
 export function serverStamp(stamp: string): string {
   if (/^\d{4}-\d{2}-\d{2}T/.test(stamp)) return stamp;
   const at = Date.parse(stamp);
@@ -420,6 +524,8 @@ export function serverCreatedAt(note: { createdAt: string; updatedAt: string }):
 /** One side of a merge: its payload and the stamps its row carries. */
 export interface MergeSide {
   fields: NoteFields;
+  /** Only a new local journal with no manual changes or recorded generation. */
+  newJournal?: boolean;
   updatedAt: string;
   /** The side's "last edited" stamp, when its row or payload carries one. */
   editedAt?: string;
@@ -461,36 +567,51 @@ export function editStampMoves(editedAt: string, serverEditedAt: string | undefi
   return Number.isNaN(a) || Number.isNaN(b) ? editedAt !== serverEditedAt : a !== b;
 }
 
-/**
- * Merge the local and the server version of a note, field by field.
- *
- * With a base: a field unchanged on both sides keeps its value; changed on
- * one side only, it takes that side; changed on both to the same value, it
- * takes that value. Changed on both to different values: the body is the
- * dialog's question (`body` null), tags merge as a set against the base,
- * trackers go through mergeTrackers, and every other field takes the side
- * whose row carries the later stamp. Without a base, a field equal on both
- * sides is kept and one that differs is decided as if both had changed it,
- * except tags, which cannot set-merge without a base and take the later
- * stamp. Trackers still go through mergeTrackers, the rule written for
- * exactly the case where no base says which side moved. An equal stamp
- * favours the server, which every other device already holds.
- *
- * The day a journal entry is for (`journalDate` with `backfilled`) is no
- * tracker value to keep per key: when both sides changed the trackers, the
- * side that moved the day against the base gives it, and when both moved it,
- * or the base predates its fingerprint, the later stamp does. Otherwise a mood
- * logged on the old day would undo the move made on another device. The other
- * values come whole from the one side that changed them, so a side that only
- * moved the day cannot put its older values back; when both changed them, or
- * the base predates that fingerprint, they merge per key (mergeTrackers).
- */
+/** Merge two sides' creation dates against `SyncBase.c`: a one-sided change
+ *  wins regardless of sync clock; when both changed (or no base records `c`),
+ *  the side with the later `updatedAt` wins. */
+export function mergedCreatedAt(
+  base: SyncBase | undefined,
+  local: { createdAt: string; updatedAt: string },
+  server: { createdAt?: string; updatedAt: string },
+): string {
+  if (!server.createdAt) return local.createdAt;
+  if (compareStamps(local.createdAt, server.createdAt) === 0) return server.createdAt;
+  if (base?.c !== undefined) {
+    const lc = fingerprint(createdKey(local.createdAt)) !== base.c;
+    const sc = fingerprint(createdKey(server.createdAt)) !== base.c;
+    if (lc && !sc) return local.createdAt;
+    if (sc && !lc) return server.createdAt;
+  }
+  return compareStamps(local.updatedAt, server.updatedAt) > 0 ? local.createdAt : server.createdAt;
+}
+
+/** Whether a merged creation date differs from the server row's `created_at`. */
+export function createdStampMoves(createdAt: string, serverCreatedAt: string | undefined): boolean {
+  if (serverCreatedAt === undefined) return false;
+  return compareStamps(createdAt, serverCreatedAt) !== 0;
+}
+
+/** A null body asks for a conflict decision. Equal stamps favor the server
+ *  so devices agree. Resolve a journal's day separately from its values so
+ *  recording a mood on another device cannot undo a move. */
 export function mergeNoteFields(
   base: SyncBase | undefined,
   local: MergeSide,
   server: MergeSide,
-): { rest: NoteRest; body: string | null } {
-  const localLater = Date.parse(local.updatedAt) > Date.parse(server.updatedAt);
+  choice?: 'local' | 'server' | 'both',
+): { rest: NoteRest; body: string | null; fieldConflicts?: string[] } {
+  if (isStandaloneType(local.fields.type) || isStandaloneType(server.fields.type)) {
+    const { body, ...rest } = server.fields;
+    return fieldsEqual(local.fields, server.fields) ? { body, rest } : { rest, body: null, fieldConflicts: ['body'] };
+  }
+  let fieldConflicts: string[] | undefined;
+  const conflict = (label?: string) => {
+    fieldConflicts ??= [];
+    if (label) fieldConflicts.push(label);
+  };
+
+  const localLater = compareStamps(local.updatedAt, server.updatedAt) > 0;
   const changed = (name: FieldName, fields: NoteFields) =>
     fingerprint(comparable(fields, name)) !== baseFingerprint(base!, name);
 
@@ -520,12 +641,25 @@ export function mergeNoteFields(
       if (lc && !sc) return lt && { ...lt };
       if (sc && !lc) return st && { ...st };
     }
-    const merged = mergeTrackers(lt, st);
-    if (!base?.k || !merged) return merged;
+    const values = mergeTrackers(lt, st);
+    if (!values) return values;
+    if (!base?.k) {
+      if (!base) return values;
+      const out = { ...values };
+      for (const key of VAULT_KEYS) {
+        const a = own(lt, key), b = own(st, key);
+        if (canonical(a) === canonical(b)) continue;
+        conflict();
+        const selected = choice === 'local' ? a : b;
+        if (selected === undefined) delete out[key];
+        else out[key] = selected;
+      }
+      return out;
+    }
+    const merged: Record<string, unknown> = Object.assign(Object.create(null), values);
     // Both sides changed something. A key only one of them changed is that
     // side's, a removal included; a key both changed keeps mergeTrackers'
-    // answer. A side with no trackers at all is taken whole by mergeTrackers
-    // and gives no key here.
+    // answer. An absent map can win a key by removing it.
     const metricWinner = new Map<HealthMetricId, 'local' | 'server'>();
     const pickTie = (metric: HealthMetricId): 'local' | 'server' => {
       const hadBaseHs = Object.hasOwn(base.k!, `healthSync.${metric}`);
@@ -590,31 +724,40 @@ export function mergeNoteFields(
         continue;
       }
 
-      const lf = lt?.[key] === undefined ? undefined : fingerprint(lt[key]);
-      const sf = st?.[key] === undefined ? undefined : fingerprint(st[key]);
+      const lv = own(lt, key);
+      const lf = lv === undefined ? undefined : fingerprint(lv);
+      const sv = own(st, key);
+      const sf = sv === undefined ? undefined : fingerprint(sv);
       if (lf === sf) continue;
       const was = Object.hasOwn(base.k, key) ? base.k[key] : undefined;
+      if (VAULT_KEYS.has(key) && was !== undefined && ((lf === undefined && sf === was) || (sf === undefined && lf === was))) {
+        delete merged[key];
+        continue;
+      }
+      if (VAULT_KEYS.has(key) && lf !== was && sf !== was) {
+        const result = mergeFields(key, base.k, lv, sv, conflict, choice !== 'local');
+        const extras = merged[key];
+        if (result && isRecord(extras)) {
+          if (result.length === 0 && Object.keys(extras).every((k) => k === 'fields')) delete merged[key];
+          else merged[key] = { ...extras, fields: result };
+          continue;
+        }
+      }
       if (HEALTH_METRIC_SET.has(key)) {
         const m = key as HealthMetricId;
         const side: 'local' | 'server' = lf !== was && sf === was ? 'local'
           : sf !== was && lf === was ? 'server'
             : pickTie(m);
         metricWinner.set(m, side);
-        const from = side === 'local' ? lt : st;
-        if (!from || from[key] === undefined) delete merged[key];
-        else merged[key] = from[key];
+        const value = side === 'local' ? lv : sv;
+        if (value === undefined) delete merged[key];
+        else merged[key] = value;
         continue;
       }
-      // Both changed the key. A value mergeTrackers merges keeps its answer;
-      // a plain value (an event's time or repeat rule, a mood, an alert)
-      // comes from the device that edited the note last, the rule every
-      // other field follows. mergeTrackers alone kept this device's value
-      // whatever its age, so an old offline edit undid a later one
-      // (external report, 2026-10-24, bug report 16).
-      const from = lf !== was && sf === was ? lt : sf !== was && lf === was ? st : isMergedTrackerKey(key) ? null : localLater ? lt : st;
-      if (!from) continue;
-      if (from[key] === undefined) delete merged[key];
-      else merged[key] = from[key];
+      if (lf !== was && sf !== was && isMergedTrackerKey(key)) continue;
+      const value = lf !== was && sf === was ? lv : sf !== was && lf === was ? sv : localLater ? lv : sv;
+      if (value === undefined) delete merged[key];
+      else merged[key] = value;
     }
 
     // Reconcile `healthSync` paired with each metric's winner so value and
@@ -629,16 +772,16 @@ export function mergeNoteFields(
         ...Object.keys(lHs ?? {}),
         ...Object.keys(sHs ?? {}),
       ]);
-      const hsOut: Record<string, unknown> = {};
+      const hsOut: Record<string, unknown> = Object.create(null);
       for (const mk of hsKeys) {
         if (HEALTH_METRIC_SET.has(mk) && metricWinner.has(mk as HealthMetricId)) {
           const winner = metricWinner.get(mk as HealthMetricId)!;
-          const entry = winner === 'local' ? lHs?.[mk] : sHs?.[mk];
+          const entry = winner === 'local' ? own(lHs, mk) : own(sHs, mk);
           if (entry !== undefined) hsOut[mk] = entry;
           continue;
         }
-        const lv = lHs?.[mk];
-        const sv = sHs?.[mk];
+        const lv = own(lHs, mk);
+        const sv = own(sHs, mk);
         const lhf = lv === undefined ? undefined : fingerprint(lv);
         const shf = sv === undefined ? undefined : fingerprint(sv);
         if (lhf === shf) {
@@ -661,7 +804,7 @@ export function mergeNoteFields(
       else delete merged.healthSync;
     }
 
-    return merged;
+    return Object.keys(merged).length ? merged : undefined;
   }
 
   /** The day of the side that moved it, over the merged values. A side with
@@ -684,24 +827,35 @@ export function mergeNoteFields(
     return merged === undefined && Object.keys(out).length === 0 ? undefined : out;
   }
 
+  // A new phone's automatic journal has no intent to remove protection
+  // from a row it has never seen.
+  const f = local.fields;
+  const healthShell = local.newJournal === true && !base && f.type === 'journal' && server.fields.type === 'journal'
+    && !f.body && !f.starred && !f.tags.length && !f.folderId
+    && HEALTH_METRIC_IDS.some((metric) => isHealthAutoOwned(f.trackers, metric))
+    && !(isRecord(f.trackers?.sleep) && f.trackers.sleep.quality != null)
+    && Object.keys(f.trackers ?? {}).every((key) => key === 'journalDate' || key === 'backfilled'
+      || key === 'healthSync' || (HEALTH_METRIC_SET.has(key) && isHealthAutoOwned(f.trackers, key as HealthMetricId)));
   const eq = <T>(a: T, b: T) => a === b;
   const body = pick('body', eq);
   const tags = pick('tags', sameList);
   const trackers = pick('trackers', trackersEqual);
+  const mergedTrackers = trackers.bothChanged ? mergeDay(mergeValues()) : trackers.value;
   return {
     rest: {
       title: pick('title', eq).value,
       tags: tags.bothChanged && base ? mergeTagSets(base, local.fields.tags, server.fields.tags) : tags.value,
-      trashed: pick('trashed', eq).value,
+      trashed: (healthShell && server.fields.trashed) || pick('trashed', eq).value,
       starred: pick('starred', eq).value,
-      locked: pick('locked', eq).value,
-      pinProtected: pick('pinProtected', eq).value,
+      locked: (healthShell && server.fields.locked) || pick('locked', eq).value,
+      pinProtected: (healthShell && server.fields.pinProtected) || pick('pinProtected', eq).value,
       type: pick('type', eq).value,
       folderId: pick('folderId', eq).value,
-      archived: pick('archived', eq).value,
-      trackers: trackers.bothChanged ? mergeDay(mergeValues()) : trackers.value,
+      archived: (healthShell && server.fields.archived) || pick('archived', eq).value,
+      trackers: mergedTrackers,
     },
-    body: body.bothChanged ? null : body.value,
+    ...(fieldConflicts && { fieldConflicts }),
+    body: body.bothChanged || (fieldConflicts && !choice) ? null : body.value,
   };
 }
 
@@ -717,22 +871,15 @@ function mergeTagSets(base: SyncBase, local: string[], server: string[]): string
   return [...out];
 }
 
-/**
- * What one answer to the conflict dialog writes: the chosen body over every
- * other field merged exactly as the push merges them. "local" takes this
- * device's body; "server" and "both" put the other device's body on the
- * original note (for "both", forking this device's body into a copy is the
- * caller's job). `sameAsServer` means the result is the server's version as
- * it stands, so the row can be recorded clean at that generation rather than
- * pushed as a new one.
- */
+// The same answer settles competing fields and bodies. A field-only question keeps an independent body.
 export function resolveConflictFields(
   base: SyncBase | undefined,
   local: MergeSide,
   server: MergeSide,
   choice: 'local' | 'server' | 'both',
 ): { fields: NoteFields; sameAsServer: boolean } {
-  const { rest } = mergeNoteFields(base, local, server);
-  const fields: NoteFields = { ...rest, body: choice === 'local' ? local.fields.body : server.fields.body };
+  const { rest, body, fieldConflicts } = mergeNoteFields(base, local, server, choice);
+  const selected = choice === 'local' ? local.fields.body : server.fields.body;
+  const fields: NoteFields = { ...rest, body: fieldConflicts ? body ?? selected : selected };
   return { fields, sameAsServer: fieldsEqual(fields, server.fields) };
 }

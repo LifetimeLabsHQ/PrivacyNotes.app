@@ -66,7 +66,8 @@ export function ChangeSecretView({ connection, onBack, onChanged }: {
     const result = await changeSecret(current, { value: first, kind });
     setBusy(false);
     if (result.kind === 'ok') {
-      proof.current = hadFingerprint ? result.proof : null;
+      if (hadFingerprint) proof.current = result.proof;
+      else result.proof.fill(0);
       setDone(result.connection);
       return;
     }
@@ -80,9 +81,9 @@ export function ChangeSecretView({ connection, onBack, onChanged }: {
 
   // A click of its own: the system sheet wants a fresh user gesture.
   const enroll = async () => {
-    if (!proof.current) return;
+    if (!proof.current || !done) return;
     setEnrolled('busy');
-    const ok = await startEnrollment(proof.current);
+    const ok = await startEnrollment(proof.current, done);
     if (import.meta.env.FIREFOX) return window.close();
     proof.current = null;
     setEnrolled(ok ? 'yes' : 'failed');

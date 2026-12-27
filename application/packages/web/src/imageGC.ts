@@ -58,17 +58,26 @@
  * diffing + deletion logic.
  */
 
+import { referenceBody } from './tasks/standaloneFormat';
 import type { SupabaseClient } from '@notes/shared';
 import type { AttachmentStore } from './attachmentStore';
 import { db } from './db';
+import { readFlushStashBodies } from './flushStash';
 import { extractImageIds } from './imageProcessing';
 import type { ImageStore } from './imageStore';
 import { extractAttachmentIds } from './mediaRefs';
 import { hasQueuedVersionsForNote, listNoteVersions } from './noteVersions';
-import { currentVersionActivity, heldForVersion } from './imageGC/shared';
+import { isDemoMode } from './demo';
+import { isUnsyncedLocalVault } from './localOnly';
+import { isServerWriteBlocked } from './syncPause';
+import { cancelRestoredFiles, currentVersionActivity, heldForVersion } from './imageGC/shared';
 
 export {
+  BLOB_GC_GRACE_MS,
+  firstSeen,
+  readServerNow,
   holdBlobsForVersion,
+  holdBlobIds,
   markVersionActivity,
   uploadAgainAfterRestore,
   uploadAgainWhatThePurgeTook,
@@ -97,14 +106,18 @@ async function findRefsInOtherNotes(
     .equals(0)
     .each((note) => {
       if (excludeNoteIds.has(note.id) || remaining.size === 0) return;
+      const body = referenceBody(note);
       for (const uuid of remaining) {
-        if (note.body.includes(uuid)) {
+        if (body.includes(uuid)) {
           referenced.add(uuid);
           remaining.delete(uuid);
         }
       }
     });
 
+  for (const body of readFlushStashBodies()) {
+    for (const id of remaining) if (body.includes(id)) referenced.add(id);
+  }
   return referenced;
 }
 
@@ -131,6 +144,9 @@ export async function gcOnBodyChange(
   versionCtx?: VersionCtx,
   attachmentStore?: AttachmentStore | null,
 ): Promise<void> {
+  const stale = () => imageStore.ownershipLost?.() || attachmentStore?.ownershipLost?.()
+    || !!versionCtx?.encryptionKey.every((b) => b === 0);
+  if (stale()) return;
   // --- Images ---
   const oldImgIds = extractImageIds(oldBody);
   const newImgIds = extractImageIds(newBody);
@@ -147,6 +163,16 @@ export async function gcOnBodyChange(
     if (!newAttIds.has(id)) attCandidates.push(id);
   }
 
+  // The editor compares against the session's first body. Undo may restore
+  // that exact body and still need to veto an earlier deletion.
+  const live = [...newImgIds, ...newAttIds];
+  if (live.length && !isDemoMode() && !isUnsyncedLocalVault() && !isServerWriteBlocked() && navigator.onLine !== false) {
+    const queued = await db.blobGC.bulkGet(live);
+    if (stale()) return;
+    await cancelRestoredFiles(imageStore, live.filter((_, i) => queued[i]));
+    if (stale()) return;
+  }
+
   // A state on its way to history keeps what it names, now and after the
   // reads below (see versionActivity).
   const activity = currentVersionActivity();
@@ -160,13 +186,14 @@ export async function gcOnBodyChange(
     [...imgCandidates, ...attCandidates],
     new Set([noteId]),
   );
+  if (stale()) return;
   if (refsElsewhere.size > 0) {
     imgCandidates = imgCandidates.filter((id) => !refsElsewhere.has(id));
     attCandidates = attCandidates.filter((id) => !refsElsewhere.has(id));
     if (imgCandidates.length === 0 && attCandidates.length === 0) return;
   }
 
-  // Check history snapshots for blob references before deleting.
+  // A failed History read cannot authorize removal.
   if (versionCtx) {
     let versionImgIds: Set<string>;
     let versionAttIds: Set<string>;
@@ -175,48 +202,47 @@ export async function gcOnBodyChange(
         versionCtx.supabase,
         versionCtx.encryptionKey,
         versionCtx.noteId,
+        stale,
       );
+      if (stale()) return;
       versionImgIds = new Set<string>();
       versionAttIds = new Set<string>();
       // Protect every snapshot returned here regardless of device clock skew;
       // snapshots older than 7 days expire in reconcileOrphanBlobs using the
       // server's own clock.
       for (const v of versions) {
-        for (const id of extractImageIds(v.body)) versionImgIds.add(id);
-        for (const id of extractAttachmentIds(v.body)) versionAttIds.add(id);
+        const body = referenceBody({ ...v, id: v.noteId });
+        for (const id of extractImageIds(body)) versionImgIds.add(id);
+        for (const id of extractAttachmentIds(body)) versionAttIds.add(id);
       }
     } catch {
       // listNoteVersions throws on any failed read, offline included.
-      // The sweep never looks at history, so this is the only check that
-      // keeps a snapshot's blobs alive.
       return;
     }
-    if (await hasQueuedVersionsForNote(noteId)) return;
-    if (currentVersionActivity() !== activity) return;
-    const orphanedImgs = imgCandidates.filter((id) => !versionImgIds.has(id) && notHeld(id));
-    if (orphanedImgs.length > 0) await imageStore.deferDelete(orphanedImgs);
-    if (attCandidates.length > 0 && attachmentStore) {
-      if (await hasQueuedVersionsForNote(noteId)) return;
-      if (currentVersionActivity() !== activity) return;
-      const orphanedAtts = attCandidates.filter((id) => !versionAttIds.has(id) && notHeld(id));
-      if (orphanedAtts.length > 0) {
-        await attachmentStore.deferDelete(orphanedAtts);
-      }
-    }
-    return;
+    imgCandidates = imgCandidates.filter((id) => !versionImgIds.has(id));
+    attCandidates = attCandidates.filter((id) => !versionAttIds.has(id));
   }
 
-  if (await hasQueuedVersionsForNote(noteId)) return;
-  if (currentVersionActivity() !== activity) return;
-  imgCandidates = imgCandidates.filter(notHeld);
-  if (imgCandidates.length > 0) await imageStore.deferDelete(imgCandidates);
-  if (attCandidates.length > 0 && attachmentStore) {
-    if (await hasQueuedVersionsForNote(noteId)) return;
-    if (currentVersionActivity() !== activity) return;
-    attCandidates = attCandidates.filter(notHeld);
-    if (attCandidates.length > 0) {
-      await attachmentStore.deferDelete(attCandidates);
-    }
+  // An Undo can cancel before the upsert reaches the server, even dropping
+  // the local queue entry. Check the note again when that write settles.
+  const afterEnqueue = async (ids: string[]) => {
+    if (stale()) return;
+    const restored = await findRefsInOtherNotes(ids, new Set());
+    if (stale() || isServerWriteBlocked()) return;
+    await cancelRestoredFiles(imageStore, [...restored]);
+  };
+  const stillRemoved = async (ids: string[]) => {
+    if (stale() || await hasQueuedVersionsForNote(noteId) || stale()) return [];
+    const latest = await db.notes.get(noteId);
+    if (stale() || currentVersionActivity() !== activity) return [];
+    const bodies = readFlushStashBodies();
+    if (latest) bodies.push(referenceBody(latest));
+    return ids.filter((id) => notHeld(id) && !bodies.some((body) => body.includes(id)));
+  };
+  for (const [store, ids] of [[imageStore, imgCandidates], [attachmentStore, attCandidates]] as const) {
+    if (!store || !ids.length) continue;
+    const orphaned = await stillRemoved(ids);
+    if (orphaned.length) await store.deferDelete(orphaned, { stillRemoved, afterEnqueue });
   }
 }
 
@@ -231,14 +257,17 @@ export async function gcOnBodyChange(
  */
 export async function gcOnNotesDelete(
   imageStore: ImageStore,
-  notes: Array<{ id: string; body: string }>,
+  notes: Array<{ id: string; body: string; type?: unknown; title?: string }>,
   attachmentStore?: AttachmentStore | null,
 ): Promise<void> {
+  const stale = () => imageStore.ownershipLost?.() || attachmentStore?.ownershipLost?.();
+  if (stale()) return;
   const imgSet = new Set<string>();
   const attSet = new Set<string>();
   for (const n of notes) {
-    for (const id of extractImageIds(n.body)) imgSet.add(id);
-    for (const id of extractAttachmentIds(n.body)) attSet.add(id);
+    const body = referenceBody({ title: '', ...n });
+    for (const id of extractImageIds(body)) imgSet.add(id);
+    for (const id of extractAttachmentIds(body)) attSet.add(id);
   }
   if (imgSet.size === 0 && attSet.size === 0) return;
 
@@ -247,13 +276,14 @@ export async function gcOnNotesDelete(
     [...imgSet, ...attSet],
     new Set(notes.map((n) => n.id)),
   );
+  if (stale()) return;
   const imgIds = [...imgSet].filter((id) => !refsElsewhere.has(id));
   const attIds = [...attSet].filter((id) => !refsElsewhere.has(id));
 
   if (imgIds.length > 0) {
     await imageStore.deferDelete(imgIds);
   }
-  if (attIds.length > 0 && attachmentStore) {
+  if (!stale() && attIds.length > 0 && attachmentStore) {
     await attachmentStore.deferDelete(attIds);
   }
 }

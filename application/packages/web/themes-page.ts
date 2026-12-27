@@ -1,3 +1,4 @@
+import { alpinePage, breadcrumbJsonLd, english, metadata, originalSite, siteCopy, siteRoutes, template } from './alpine/shell.ts';
 import { transformWithOxc, type Plugin } from 'vite';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -17,46 +18,26 @@ import { FREE_SEASONAL_THEME_IDS } from './src/seasonalThemes.ts';
 import type * as ThemeCode from './src/themeCode.ts';
 import type { CommunityTheme } from './src/communityThemes.ts';
 import type { TeamTheme } from './src/teamThemes.ts';
-import type { BUILTIN_THEME_CODES } from './src/builtinThemeCodes.ts';
+import type * as Builtins from './src/builtinThemeCodes.ts';
 import { THEME_SHOT_DIR, themeShotFile } from './themeShotName.mjs';
 
-// Pre-renders /themes: the community themes from src/communityThemes.ts, then
-// the team's own, which the app already ships: the hand-tuned palettes as
-// their exact codes (src/builtinThemeCodes.ts) and src/teamThemes.ts.
-// Every code is read by the app's own parser (src/themeCode.ts), so the page
-// shows exactly what the app would paint, and the build stops on a code the
-// app would refuse, a theme that fails a contrast check, or a credit that is
-// not a GitHub username. Each card shows a screenshot of the demo in its
-// theme, which `pnpm theme:shots` (tools/internal/theme-shots/run.mjs) captures and
-// names after a hash of the code, so the build also stops on a theme whose
-// code has no shot yet. Emitted as themes/index.html, so Cloudflare serves
-// it at /themes. English-only by the i18n tier policy, like /roadmap.
-//
-// The page ships zero inline scripts (script-src is 'self' only):
-// /static-pages.js wires the viewer and Load more (data-static-page
-// "themes"), and the All, Light and Dark filter is three radio inputs and
-// CSS. The page has no Copy code button, because every theme on it ships in
-// the app, and a pasted copy saved a second entry of it. Every code stays
-// selectable under Show code. The Load more buttons
-// ship hidden too: without JavaScript every card shows.
+// The app's parser validates both catalogs so the gallery matches the installed themes.
+// Only the local reference page exposes the codes. Pasting one would create a duplicate.
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SRC = path.resolve(__dirname, 'src');
 const CANONICAL = 'https://privacynotes.app/themes';
 const TITLE = 'Themes - PrivacyNotes';
 const DESC =
-  'Color themes for PrivacyNotes. Find one you like and pick it in Settings, Design.';
-/** The theme form: a new discussion in the Themes category of the public
- *  repository, where each theme keeps an open thread. */
-const SUBMIT_URL = 'https://github.com/LifetimeLabsHQ/PrivacyNotes.app/discussions/new?category=themes';
-/** Cards a list shows before its Load more button, and how many each press adds. */
-const PAGE_SIZE = 40;
+  'Color themes for PrivacyNotes. Find one you like and pick it in Settings under Themes.';
 
 interface ThemeCard {
   /** Twelve-character id for community and team themes; absent on the eight
    *  hand-tuned built-in palettes, which keep the PrivacyNotes mark. */
   id?: string;
+  paletteId?: string;
   name: string;
+  formerName?: string;
   mode: 'light' | 'dark';
   code: string;
   /** The GitHub username of a community theme; absent on a team theme. */
@@ -87,24 +68,6 @@ interface ThemeCard {
  *  text into one house pattern. */
 const DESCRIPTION_MAX = 240;
 
-/** The hand-tuned palettes' descriptions, in the same pattern as every other
- *  card's, by mode and id in builtinThemeCodes.ts. Only /themes shows them,
- *  so they live in its build; the build refuses a palette without one. */
-const BUILTIN_DESCRIPTIONS: Record<'light' | 'dark', Record<string, string>> = {
-  light: {
-    'default': 'Clean white paper: near-black text with a deep blue accent.',
-    'warm-cream': 'An old notebook page: warm cream paper with a royal blue accent.',
-    'slate': 'A cool gray desk: slate-tinted surfaces with an indigo accent.',
-    'sage': 'A herb garden: pale sage greens with a deep forest-green accent.',
-  },
-  dark: {
-    'default': 'A warm evening: charcoal gray-brown with a soft sky-blue accent.',
-    'soft-dark': 'Dusk on a screen: muted blue-grays with a gentle light-blue accent.',
-    'navy-depths': 'The deep sea: dark navy surfaces with a periwinkle-blue accent.',
-    'oled': 'True black for OLED screens with a calm blue accent.',
-  },
-};
-
 /** A description is one line of plain text: the page escapes it, and a
  *  newline or a markup character means a thread body was pasted whole. */
 function checkDescription(text: string | undefined, where: string, required: boolean): string | undefined {
@@ -132,11 +95,11 @@ async function loadThemes(): Promise<ThemeLists> {
   const { COMMUNITY_THEMES, THEME_DISCUSSIONS_URL } = await importTs<{ COMMUNITY_THEMES: CommunityTheme[]; THEME_DISCUSSIONS_URL: string }>(
     path.join(SRC, 'communityThemes.ts'),
   );
-  const { COMMUNITY_VOTES } = await importTs<{ COMMUNITY_VOTES: typeof COMMUNITY_VOTES }>(
+  const { COMMUNITY_VOTES } = await importTs<typeof import('./src/communityVotes.ts')>(
     path.join(SRC, 'communityVotes.ts'),
   );
   const { TEAM_THEMES } = await importTs<{ TEAM_THEMES: TeamTheme[] }>(path.join(SRC, 'teamThemes.ts'));
-  const builtin = await importTs<{ BUILTIN_THEME_CODES: typeof BUILTIN_THEME_CODES }>(path.join(SRC, 'builtinThemeCodes.ts'));
+  const builtin = await importTs<typeof Builtins>(path.join(SRC, 'builtinThemeCodes.ts'));
   // One id per theme across every list, and one name per mode: a pasted code
   // that matches a theme picks it by its canonical code, and a slot stores the
   // id, so a light and a dark theme may share a name; each card shows its mode.
@@ -174,8 +137,10 @@ async function loadThemes(): Promise<ThemeLists> {
   const palettes = (['light', 'dark'] as const).flatMap((mode) =>
     Object.entries(builtin.BUILTIN_THEME_CODES[mode]).map(([id, code]) => ({
       code,
+      mode,
       free: id === 'default',
-      description: BUILTIN_DESCRIPTIONS[mode][id],
+      paletteId: `${id}-${mode}`,
+      description: english.getResource('en', 'landing', `alpineMedia.descriptions.${id}-${mode}`),
       where: `the ${mode} palette ${id}`,
     })),
   );
@@ -202,8 +167,10 @@ async function loadThemes(): Promise<ThemeLists> {
   const teamRaw: ThemeCard[] = [
     ...palettes.map((p) => ({
       ...read(p.code, p.where, false),
+      paletteId: p.paletteId,
       by: 'team' as const,
-      ...(p.free ? { free: true } : {}),
+      // Keep existing gallery links. #alpine opens the preview of both defaults.
+      ...(p.free ? { free: true, slug: `default-${p.mode}`, formerName: builtin.FORMER_DEFAULT_NAMES[p.mode] } : {}),
       description: checkDescription(p.description, p.where, true),
     })),
     ...TEAM_THEMES.map((t, i) => {
@@ -244,7 +211,7 @@ async function loadThemes(): Promise<ThemeLists> {
   for (const t of all) uses.set(base(t), (uses.get(base(t)) ?? 0) + 1);
   const slugs = new Set(PAGE_IDS);
   for (const t of all) {
-    t.slug = uses.get(base(t))! > 1 ? `${base(t)}-${t.mode}` : base(t);
+    t.slug ??= uses.get(base(t))! > 1 ? `${base(t)}-${t.mode}` : base(t);
     if (slugs.has(t.slug) || /^theme-code-\d+$/.test(t.slug)) throw new Error(`themes-page: two cards would use the address #${t.slug}; rename one theme`);
     slugs.add(t.slug);
   }
@@ -252,7 +219,7 @@ async function loadThemes(): Promise<ThemeLists> {
 }
 
 /** The page's other ids, which a theme's address must not take. */
-const PAGE_IDS = ['so-votes', 'so-new', 'tf-all', 'tf-light', 'tf-dark', 'mb-all', 'mb-community', 'mb-team'];
+const PAGE_IDS = ['alpine', 'day', 'night', 'so-votes', 'so-new', 'tf-all', 'tf-light', 'tf-dark', 'mb-all', 'mb-community', 'mb-team'];
 
 function esc(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -268,12 +235,10 @@ const P_EXPAND = 'M216,48V96a8,8,0,0,1-16,0V67.31l-42.34,42.35a8,8,0,0,1-11.32-1
 const P_SUN = 'M120,40V16a8,8,0,0,1,16,0V40a8,8,0,0,1-16,0Zm72,88a64,64,0,1,1-64-64A64.07,64.07,0,0,1,192,128Zm-16,0a48,48,0,1,0-48,48A48.05,48.05,0,0,0,176,128ZM58.34,69.66A8,8,0,0,0,69.66,58.34l-16-16A8,8,0,0,0,42.34,53.66Zm0,116.68-16,16a8,8,0,0,0,11.32,11.32l16-16a8,8,0,0,0-11.32-11.32ZM192,72a8,8,0,0,0,5.66-2.34l16-16a8,8,0,0,0-11.32-11.32l-16,16A8,8,0,0,0,192,72Zm5.66,114.34a8,8,0,0,0-11.32,11.32l16,16a8,8,0,0,0,11.32-11.32ZM48,128a8,8,0,0,0-8-8H16a8,8,0,0,0,0,16H40A8,8,0,0,0,48,128Zm80,80a8,8,0,0,0-8,8v24a8,8,0,0,0,16,0V216A8,8,0,0,0,128,208Zm112-88H216a8,8,0,0,0,0,16h24a8,8,0,0,0,0-16Z';
 const P_MOON = 'M233.54,142.23a8,8,0,0,0-8-2,88.08,88.08,0,0,1-109.8-109.8,8,8,0,0,0-10-10,104.84,104.84,0,0,0-52.91,37A104,104,0,0,0,136,224a103.09,103.09,0,0,0,62.52-20.88,104.84,104.84,0,0,0,37-52.91A8,8,0,0,0,233.54,142.23ZM188.9,190.34A88,88,0,0,1,65.66,67.11a89,89,0,0,1,31.4-26A106,106,0,0,0,96,56,104.11,104.11,0,0,0,200,160a106,106,0,0,0,14.92-1.06A89,89,0,0,1,188.9,190.34Z';
 const P_ARROW_UP = 'M205.66,117.66a8,8,0,0,1-11.32,0L136,59.31V216a8,8,0,0,1-16,0V59.31L61.66,117.66a8,8,0,0,1-11.32-11.32l72-72a8,8,0,0,1,11.32,0l72,72A8,8,0,0,1,205.66,117.66Z';
-const GITHUB_ICON =
-  '<svg data-ic viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M216,104v8a56.06,56.06,0,0,1-48.44,55.47A39.8,39.8,0,0,1,176,192v40a8,8,0,0,1-8,8H104a8,8,0,0,1-8-8V216H72a40,40,0,0,1-40-40A24,24,0,0,0,8,152a8,8,0,0,1,0-16,40,40,0,0,1,40,40,24,24,0,0,0,24,24H96v-8a39.8,39.8,0,0,1,8.44-24.53A56.06,56.06,0,0,1,56,112v-8a58.14,58.14,0,0,1,7.69-28.32A59.78,59.78,0,0,1,69.07,28,8,8,0,0,1,76,24a59.75,59.75,0,0,1,48,24h24a59.75,59.75,0,0,1,48-24,8,8,0,0,1,6.93,4,59.74,59.74,0,0,1,5.37,47.68A58,58,0,0,1,216,104Z"/></svg>';
 /** The six colors a person picks, in the order the builder shows them. */
 const SWATCHES: [string, string][] = [
-  ['accent', 'Accent'], ['surface-2', 'Background'], ['surface-0', 'Sidebar'],
-  ['divider', 'Border'], ['text', 'Text'], ['text-muted', 'Muted text'],
+  ['accent', 'accent'], ['surface-2', 'background'], ['surface-0', 'sidebar'],
+  ['divider', 'border'], ['text', 'text'], ['text-muted', 'muted'],
 ];
 
 /** Under dist/ and served live in dev by themesPagePlugin(). */
@@ -305,8 +270,8 @@ function renderThemeIconSvg(id: string): string | null {
 }
 
 /** The screenshot of a theme, or a build error that says how to make it. */
-function shotPath(t: ThemeCard): string {
-  const file = themeShotFile(t.code);
+function shotPath(t: ThemeCard, width?: number): string {
+  const file = (width ? `${width}/` : '') + themeShotFile(t.code);
   if (!fs.existsSync(path.join(PUBLIC, THEME_SHOT_DIR, file))) {
     throw new Error(`themes-page: "${t.name}" has no screenshot for its code; run pnpm theme:shots with the dev server up`);
   }
@@ -314,17 +279,22 @@ function shotPath(t: ThemeCard): string {
 }
 
 /** The inline title icon chip for a community or team theme; built-in palettes omit it. */
-function iconChip(t: ThemeCard, eager: boolean): string {
+function iconChip(t: ThemeCard): string {
   if (!t.id) return '';
   if (!ALL_THEME_LOGOS[t.id]) {
     throw new Error(`themes-page: "${t.name}" (${t.id}) has no sidebar icon; add one in themeLogos*.tsx and themeLogoResolver.ts`);
   }
-  return `<span class="tc-icon" aria-hidden="true"><img src="/${THEME_ICON_DIR}/${t.id}.svg" width="40" height="40" alt="" loading="${eager ? 'eager' : 'lazy'}" decoding="async" draggable="false"></span>`;
+  return `<span class="tc-icon" aria-hidden="true"><img src="/${THEME_ICON_DIR}/${t.id}.svg" width="40" height="40" alt="" loading="lazy" decoding="async" draggable="false"></span>`;
 }
 
-function card(t: ThemeCard, i: number, discussionsUrl: string): string {
+function card(t: ThemeCard, i: number, discussionsUrl: string, alpine?: typeof english): string {
+  const copy = alpine ?? english;
+  const mode = copy.t(`settings:appearance.${t.mode}`);
+  const maker = copy.t(t.author ? 'shell:logoMenu.community' : 'shell:folders.seedTeam');
+  const description = t.description && copy.t(`alpineMedia.descriptions.${t.id ?? t.paletteId}`, { defaultValue: t.description });
+  const name = { name: t.name, interpolation: { escapeValue: false } };
   const added = t.added
-    ? ` <span class="added">&middot; ${new Date(`${t.added}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })}</span>`
+    ? ` <span class="added">&middot; ${new Date(`${t.added}T00:00:00Z`).toLocaleDateString(copy.language, { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })}</span>`
     : '';
   // The credit opens the theme's discussion thread, where its author and its
   // users talk about it; a theme without one links the author's profile.
@@ -332,27 +302,30 @@ function card(t: ThemeCard, i: number, discussionsUrl: string): string {
   const creditHref = thread ?? `https://github.com/${t.author}`;
   // Votes happen on the thread; the count is the snapshot the page was built with.
   const vote = thread
-    ? `<a class="vote" href="${thread}" target="_blank" rel="noopener noreferrer nofollow" data-thread="${t.discussion}" aria-label="${t.votes} ${t.votes === 1 ? 'vote' : 'votes'}, upvote on GitHub">${glyph(P_ARROW_UP, 16)}Upvote<span class="vc">${t.votes}</span></a>`
+    ? `<a class="vote" href="${thread}" target="_blank" rel="noopener noreferrer nofollow" data-thread="${t.discussion}" data-vote-label="${esc(copy.t('alpineMedia.voteLabel', { votes: '{{votes}}' }))}" aria-label="${esc(copy.t('alpineMedia.voteLabel', { votes: t.votes }))}">${glyph(P_ARROW_UP, 16)}${esc(copy.t('alpineMedia.upvote'))}<span class="vc">${t.votes}</span></a>`
     : '';
   const by = t.author
-    ? `<span>by <a href="${creditHref}" target="_blank" rel="noopener noreferrer nofollow">@${t.author}</a>${added}</span>`
-    : `<span>Made by the team, already in the app${added}</span>`;
-  const id = `theme-code-${i + 1}`;
-  const dots = SWATCHES.map(
-    ([k, label]) => `<li style="background:${t.colors[k]}" title="${label} ${t.colors[k]}"><span class="vh">${label} ${t.colors[k]}</span></li>`,
-  ).join('');
+    ? esc(copy.t('settings:appearance.custom.madeBy', { author: t.author })).replace(
+      `@${t.author}`, `<a dir="ltr" href="${creditHref}" target="_blank" rel="noopener noreferrer nofollow">@${t.author}</a>`)
+    : esc(copy.t('alpineMedia.byTeam'));
+  const search = alpine ? ` data-q="${esc([t.name, t.formerName, t.author, t.by, maker, t.mode, mode, description].join(' '))}"` : '';
+  const dots = SWATCHES.map(([key, seed]) => {
+    const label = esc(`${copy.t(`settings:appearance.custom.seed.${seed}`)} ${t.colors[key]}`);
+    return `<li style="background:${t.colors[key]}" title="${label}"><span class="vh">${label}</span></li>`;
+  }).join('');
   // The Worker rewrites --ov and the counts from the live votes (worker.ts, withThemeVotes).
   const rank = t.newestRank !== undefined && t.discussion
     ? ` data-thread="${t.discussion}" style="--ov:${t.votesRank};--on:${t.newestRank}"`
     : t.newestRank !== undefined ? ` style="--ov:${t.votesRank};--on:${t.newestRank}"` : '';
   const byAttr = t.by ? ` data-by="${t.by}"` : '';
-  const badges = `${t.free ? '<span class="free-pill">Free</span>' : ''}<span class="mode">${t.mode === 'dark' ? 'Dark' : 'Light'}</span>`;
-  return `<article class="tc" id="${t.slug}" data-mode="${t.mode}"${byAttr}${rank}>
-<figure class="shot"><a href="${shotPath(t)}" data-shot data-alt="${esc(t.name)}" aria-label="Show the ${esc(t.name)} screenshot full size"><img src="${shotPath(t)}" width="2560" height="1600" alt="The app in the ${esc(t.name)} theme" loading="${i < 4 ? 'eager' : 'lazy'}" decoding="async" draggable="false"><span class="zoom" aria-hidden="true">${glyph(P_EXPAND, 18)}View full size</span></a><span class="badges">${badges}</span></figure>
+  const badges = `${t.free ? `<span class="free-pill">${esc(copy.t('shell:markdown.bannerFree'))}</span>` : ''}<span class="mode">${esc(mode)}</span>`;
+  const thumbnail = shotPath(t, 400);
+  return `<article class="tc" id="${t.slug}" data-mode="${t.mode}"${byAttr}${rank}${search}>
+<figure class="shot"><a href="${shotPath(t)}" data-shot data-alt="${esc(t.name)}" aria-label="${esc(copy.t('alpineMedia.showShot', name))}"><img src="${thumbnail}" srcset="${thumbnail} 400w, ${shotPath(t, 800)} 800w" sizes="auto, 400px" width="2560" height="1600" alt="${esc(copy.t('alpineMedia.themeAlt', name))}" loading="lazy" decoding="async" draggable="false"><span class="zoom" aria-hidden="true">${glyph(P_EXPAND, 18)}${esc(copy.t('alpineMedia.fullSize'))}</span></a><span class="badges">${badges}</span></figure>
 <div class="tc-body">
-<div class="tc-head"><div class="tc-title">${iconChip(t, i < 4)}<h2 dir="auto">${esc(t.name)}</h2></div><ul class="sw" aria-label="Colors">${dots}</ul></div>
-${t.description ? `<p class="desc" dir="auto">${esc(t.description)}</p>\n` : ''}<p class="by">${by}</p>
-${vote ? `<div class="acts">${vote}</div>\n` : ''}<details class="cd"><summary>Show code</summary><code id="${id}" class="code" dir="ltr">${esc(t.code)}</code></details>
+<div class="tc-head"><div class="tc-title">${iconChip(t)}<h2 dir="auto">${esc(t.name)}</h2></div><ul class="sw" aria-label="${esc(copy.t('alpineMedia.colors'))}">${dots}</ul></div>
+${description ? `<p class="desc" dir="auto">${esc(description)}</p>\n` : ''}<p class="by"><span>${by}${added}</span></p>
+${vote ? `<div class="acts">${vote}</div>\n` : ''}${alpine ? '' : `<details class="cd"><summary>Show code</summary><code id="theme-code-${i + 1}" class="code" dir="ltr">${esc(t.code)}</code></details>`}
 </div>
 </article>`;
 }
@@ -360,7 +333,6 @@ ${vote ? `<div class="acts">${vote}</div>\n` : ''}<details class="cd"><summary>S
 const PAGE_CSS = `.hero{display:flex;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;gap:12px 24px;margin:0 0 22px}
 .hero h1{margin-bottom:6px}
 .lead{color:var(--muted);font-size:var(--fs-title);margin:0;max-width:640px}
-.hero-cta{flex-shrink:0;display:inline-flex;align-items:center;gap:8px}
 .steps{list-style:none;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:0 0 14px;padding:0}
 .steps li{display:flex;flex-direction:column;gap:2px;border-radius:12px;background:var(--card);border:1px solid var(--line);padding:14px 16px}
 .steps li.lead-step{background:var(--imp-bg);border-color:transparent}
@@ -390,8 +362,6 @@ const PAGE_CSS = `.hero{display:flex;align-items:flex-end;justify-content:space-
 .sec-empty a{font-weight:600}
 #tf-light:checked~.sec-empty[data-empty=light],#tf-dark:checked~.sec-empty[data-empty=dark]{display:block}
 #mb-team:checked~.sec-empty.by-community{display:none}
-.sec{font-size:var(--fs-heading);margin:26px 0 4px}
-.sec-d{color:var(--muted);font-size:var(--fs-body);margin:0 0 12px}
 .tgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px}
 @media(max-width:640px){.tgrid{grid-template-columns:minmax(0,1fr)}}
 .tc{display:flex;flex-direction:column;min-width:0;border:1px solid var(--line);border-radius:14px;background:var(--bg);overflow:hidden;transition:border-color .15s,box-shadow .15s}
@@ -432,28 +402,35 @@ const PAGE_CSS = `.hero{display:flex;align-items:flex-end;justify-content:space-
 .cd summary{font-size:var(--fs-small);color:var(--muted);cursor:pointer;width:max-content}
 .cd summary:hover{color:var(--fg)}
 .cd[open] summary{margin-bottom:6px}
-.code{display:block;font-size:var(--fs-small);background:var(--chip);border-radius:6px;padding:6px 8px;overflow-wrap:anywhere;color:var(--fg)}
-.submit{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px 20px;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:16px 18px;margin-top:28px;font-size:var(--fs-body)}
-.submit h2{font-size:var(--fs-title);margin:0 0 4px}
-.submit p{margin:0;color:var(--muted);max-width:620px}
-.submit .btn{flex-shrink:0}
-.tc.tc-more{display:none}
-.more-btn{display:block;width:50%;margin:18px auto 0;padding:9px 18px;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--accent);font-size:var(--fs-body);font-weight:600;cursor:pointer}
-.more-btn[hidden]{display:none}
-.more-btn:hover{border-color:var(--accent)}
-.more-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.btn-tint{background:var(--imp-bg);color:var(--mark-fg);font-size:var(--fs-body);font-weight:600;padding:10px 16px;border:1px solid transparent}
-.btn-tint:hover{border-color:var(--mark-fg)}`;
+.code{display:block;font-size:var(--fs-small);background:var(--chip);border-radius:6px;padding:6px 8px;overflow-wrap:anywhere;color:var(--fg)}`;
 
-const MORE_BUTTON = (list: string) => `<button class="more-btn ${list}" type="button" data-more hidden>Load more</button>`;
-
-function renderHtml({ community, team, discussionsUrl }: ThemeLists): string {
+function renderHtml({ community, team, discussionsUrl }: ThemeLists, locale: string, original = false): string {
   // The threads newest first with their baked counts, for the Worker's live rewrite.
   const shipped = [...community]
     .filter((t) => t.discussion)
     .sort((a, b) => a.newestRank! - b.newestRank!)
     .map((t) => `${t.discussion}:${t.votes}`)
     .join(',');
+  if (!original) {
+    const copy = siteCopy(locale);
+    const title = copy.t('header.themes');
+    const day = 'Alps Day';
+    const night = 'Alps Night';
+    const total = (community.length + team.length).toLocaleString(locale);
+    const cards = [...community, ...team].map((t, i) => card(t, i, discussionsUrl, copy)).join('\n');
+    const head = metadata('/themes', `${title} - PrivacyNotes`, copy.t('alpineMedia.themesMeta', { total, day, night }), locale)
+      + breadcrumbJsonLd(title, '/themes', locale) + `<meta name="pn-theme-votes" content="${shipped}">`;
+    const body = template('themes', {
+      cards,
+      intro: esc(copy.t('alpineMedia.themesIntro', {
+        settings: copy.t('shell:contextMenu.settings'), themes: title, day, night, interpolation: { escapeValue: false },
+      })),
+      dayAlt: esc(copy.t('alpineMedia.themeAlt', { name: day })),
+      nightAlt: esc(copy.t('alpineMedia.themeAlt', { name: night })),
+      voteTip: esc(copy.t('alpineMedia.voteTip', { upvote: copy.t('alpineMedia.upvote'), interpolation: { escapeValue: false } })),
+    }, copy);
+    return alpinePage('/themes', 'product', head, body, '', copy);
+  }
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -488,12 +465,11 @@ ${LIGHTBOX_CSS}
 ${siteNav({ active: 'themes' })}
 <header class="hero">
 <div><h1>Themes</h1><p class="lead">Color themes for the app. Every one here is in it.</p></div>
-<a class="btn btn-tint hero-cta" href="${SUBMIT_URL}" target="_blank" rel="noopener noreferrer">${GITHUB_ICON}Submit a theme</a>
 </header>
 <ol class="steps" role="list">
 <li class="lead-step"><div class="st-top"><span class="st-ic">${glyph(P_EXPAND)}</span><span class="st-n">Step 1</span></div><span class="st-t">Find one you like</span><span class="st-d">Press a screenshot to see it full size.</span></li>
-<li><div class="st-top"><span class="st-ic">${glyph(P_SEARCH)}</span><span class="st-n">Step 2</span></div><span class="st-t">Search for it in the app</span><span class="st-d">Settings &rsaquo; Design, then type its name.</span></li>
-<li><div class="st-top"><span class="st-ic">${glyph(P_DISK)}</span><span class="st-n">Step 3</span></div><span class="st-t">Save it</span><span class="st-d">Default and holiday themes are free; others need Pro.</span></li>
+<li><div class="st-top"><span class="st-ic">${glyph(P_SEARCH)}</span><span class="st-n">Step 2</span></div><span class="st-t">Search for it in the app</span><span class="st-d">Settings &rsaquo; Themes, then type its name.</span></li>
+<li><div class="st-top"><span class="st-ic">${glyph(P_DISK)}</span><span class="st-n">Step 3</span></div><span class="st-t">Save it</span><span class="st-d">Alps Day, Alps Night and holiday themes are free. Others need Pro.</span></li>
 ${community.length > 0 ? `<li class="vote-step"><div class="st-top"><span class="st-ic">${glyph(P_ARROW_UP)}</span><span class="st-n">Step 4</span></div><span class="st-t">Upvote the ones you like</span><span class="st-d">Press Upvote, then the arrow on GitHub. The top themes come first.</span></li>
 ` : ''}</ol>
 <input class="tfi" type="radio" name="tf" id="tf-all" checked>
@@ -509,25 +485,16 @@ ${community.length > 0 ? `<input class="tfi" type="radio" name="mb" id="mb-all" 
 <div class="filter" role="group" aria-label="Mode"><span class="flbl" aria-hidden="true">Mode</span><span class="seg"><label for="tf-all">All</label><label for="tf-light">${glyph(P_SUN, 14)}Light</label><label for="tf-dark">${glyph(P_MOON, 14)}Dark</label></span></div>
 <div class="filter by-order" role="group" aria-label="Order"><span class="flbl" aria-hidden="true">Order</span><span class="seg"><label for="so-votes">Most votes</label><label for="so-new">Newest</label></span></div>
 </div>
-<div class="tgrid" data-page="${PAGE_SIZE}">
+<div class="tgrid">
 ${[...community, ...team].map((t, i) => card(t, i, discussionsUrl)).join('\n')}
 </div>
-${MORE_BUTTON('by-all')}
 ${(['light', 'dark'] as const)
   .filter((m) => !community.some((t) => t.mode === m))
-  .map((m) => `<p class="sec-empty by-community" data-empty="${m}">No ${m} themes from the community yet. <a href="${SUBMIT_URL}" target="_blank" rel="noopener noreferrer">Be the first</a>.</p>`)
+  .map((m) => `<p class="sec-empty by-community" data-empty="${m}">No ${m} themes from the community.</p>`)
   .join('\n')}` : `<div class="filters"><div class="filter" role="group" aria-label="Show"><span class="seg"><label for="tf-all">All</label><label for="tf-light">${glyph(P_SUN, 14)}Light</label><label for="tf-dark">${glyph(P_MOON, 14)}Dark</label></span></div></div>
-<div class="tgrid" data-page="${PAGE_SIZE}">
+<div class="tgrid">
 ${team.map((t, i) => card(t, i, discussionsUrl)).join('\n')}
-</div>
-${MORE_BUTTON('by-all')}`}
-<section class="submit">
-<div>
-<h2>${community.length > 0 ? 'Made a theme you like?' : 'Be the first community theme'}</h2>
-<p>Copy its code from the menu on its card in the app and send it to us on GitHub. Themes we add show your GitHub username, and we may adjust a color so text stays easy to read.</p>
-</div>
-<a class="btn btn-tint" href="${SUBMIT_URL}" target="_blank" rel="noopener noreferrer">${GITHUB_ICON}Submit a theme on GitHub</a>
-</section>
+</div>`}
 </div>
 ${SITE_FOOTER}
 <script src="/static-pages.js" defer></script>
@@ -536,11 +503,14 @@ ${SITE_FOOTER}
 }
 
 export function themesPagePlugin(): Plugin {
+  const routes = new Map(siteRoutes('/themes'));
   return {
     name: 'emit-themes-page',
     async generateBundle() {
       const lists = await loadThemes();
-      this.emitFile({ type: 'asset', fileName: 'themes/index.html', source: renderHtml(lists) });
+      for (const [route, locale] of routes) {
+        this.emitFile({ type: 'asset', fileName: `${route.slice(1)}/index.html`, source: renderHtml(lists, locale) });
+      }
       for (const t of [...lists.community, ...lists.team]) {
         if (!t.id) continue;
         const svg = renderThemeIconSvg(t.id);
@@ -562,14 +532,14 @@ export function themesPagePlugin(): Plugin {
         res.setHeader('Cache-Control', 'no-store');
         res.end(svg);
       });
-      // Serve /themes in dev so the page can be verified locally without a
-      // production build.
-      server.middlewares.use('/themes', async (_req, res, next) => {
+      server.middlewares.use(async (req, res, next) => {
+        const locale = routes.get((req.url ?? '').split('?')[0]!);
+        if (!locale) return next();
         try {
           res.setHeader('Content-Type', 'text/html; charset=utf-8');
           // A page that changes with every edit; a cached copy hides the edit.
           res.setHeader('Cache-Control', 'no-store');
-          res.end(renderHtml(await loadThemes()));
+          res.end(renderHtml(await loadThemes(), locale, originalSite(req)));
         } catch (err) {
           next(err);
         }

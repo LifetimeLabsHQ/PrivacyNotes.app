@@ -1,13 +1,15 @@
 import { useTranslation } from 'react-i18next';
-import { PencilSimpleSlash, Intersect, Sparkle, ClipboardText, Copy, LinkSimple, ArrowRight, BoxArrowDown, MapPin, ShieldCheck, PILLAR_GLYPHS } from '../icons';
-import { DeviceOnlyTip, ROW_TITLE, RowTitle, SectionEyebrow, SETTINGS_HELP, settingsSegClass } from '../settingsUI';
+import { PencilSimpleSlash, Intersect, Sparkle, ClipboardText, Copy, LinkSimple, ArrowRight, BoxArrowDown, MapPin, PILLAR_GLYPHS } from '../icons';
+import { DeviceOnlyTip, ROW_TITLE, RowTitle, SectionEyebrow, SETTINGS_HELP, SETTINGS_ROW, SETTINGS_TRACK, settingsSegClass } from '../settingsUI';
 import { Switch } from '../Switch';
 import { pluginsShown, useMeaningState } from '../onDeviceAi';
 import { canReadPosition } from '../currentPosition';
 import { AutoLocationSwitch } from '../notesView/NoteLocationChip';
 import { Button, ProMark } from '../ui';
-import { isTouchOnly } from '../touchOnly';
-import type { SheetT, ThemeApi, SheetSettings, RowLayout } from './types';
+import { WebsiteIcons } from '../PrivacySettings';
+import { LinkPreferences, LinkPreview } from '../LinkPreferences';
+import type { BindSetting } from '../userSettings';
+import type { SheetT, ThemeApi } from './types';
 
 /**
  * Editor > Behavior keeps one line for Smart connections once it lives in
@@ -29,32 +31,13 @@ function SmartConnectionsLink({ isPro, onOpen }: { isPro: boolean; onOpen?: () =
   );
 }
 
-/**
- * Settings > Editor > Behavior: opening, copy and paste, link clicks, typed
- * symbols, suggested connections, the confirms and the automatic location.
- * A render function `AppearanceSheet` calls, not a component, so React keeps
- * the rows across a tab switch. It must never call a hook; state is in the sheet.
- */
-export function editorBehaviorRows({ t, isPro, onOpenPlugins, layout, themeApi, settings }: {
-  t: SheetT;
-  isPro: boolean;
-  onOpenPlugins?: () => void;
-  layout: RowLayout;
-  themeApi: ThemeApi;
-  settings: SheetSettings;
-}) {
-  const { row, track, helpExplain } = layout;
-  const { copyFormat, setCopyFormat, pasteFormat, setPasteFormat, linkModifier, setLinkModifier, openReadOnly, setOpenReadOnly } = themeApi;
-  const {
-    typedSymbols, onTypedSymbolsChange, linkSuggestions, onLinkSuggestionsChange, confirmTrash, onConfirmTrashChange,
-    confirmArchive, onConfirmArchiveChange, confirmLeakCheck, onConfirmLeakCheckChange,
-  } = settings;
-  const behaviorRows = (
-    <>
-      {/* Open notes read-only - a text note opens with no cursor or
-          keyboard until Turn off on the note, which lasts until the note
-          is left. Nothing is written to the note. Off by default.
-          Device-local. (#824) */}
+export function writingRows(t: SheetT, bind: BindSetting, themeApi: ThemeApi) {
+  const { copyFormat, setCopyFormat, pasteFormat, setPasteFormat, openReadOnly, setOpenReadOnly } = themeApi;
+  const helpExplain = SETTINGS_HELP + ' mt-0.5';
+  const row = SETTINGS_ROW;
+  const track = SETTINGS_TRACK;
+  return {
+    'appearance.openReadOnly': (
       <Switch
         setting="appearance.openReadOnly"
         icon={<PencilSimpleSlash className="text-accent" />}
@@ -66,11 +49,8 @@ export function editorBehaviorRows({ t, isPro, onOpenPlugins, layout, themeApi, 
         onChange={setOpenReadOnly}
         className="gap-x-5 py-3"
       />
-
-      {/* Copied text - what the plain-text part of a copy holds. Markdown
-          keeps today's copy; Plain text drops the `- [ ]` and every other
-          formatting character for targets that print them as they are.
-          Device-local. */}
+    ),
+    'appearance.copyFormat': (
       <div data-setting="appearance.copyFormat" className={row}>
         <div className="min-w-0">
           <RowTitle icon={Copy} hint={<DeviceOnlyTip />}>{t('appearance.copyFormatTitle')}</RowTitle>
@@ -90,10 +70,8 @@ export function editorBehaviorRows({ t, isPro, onOpenPlugins, layout, themeApi, 
           ))}
         </div>
       </div>
-
-      {/* Pasted text - the other half of the clipboard. Plain text pastes
-          from other apps as lines of text, the way Shift+paste does, for
-          phones that have no such key. Device-local. */}
+    ),
+    'appearance.pasteFormat': (
       <div data-setting="appearance.pasteFormat" className={row}>
         <div className="min-w-0">
           <RowTitle icon={ClipboardText} hint={<DeviceOnlyTip />}>{t('appearance.pasteFormatTitle')}</RowTitle>
@@ -113,100 +91,91 @@ export function editorBehaviorRows({ t, isPro, onOpenPlugins, layout, themeApi, 
           ))}
         </div>
       </div>
-
-      {/* Open links with Cmd or Ctrl-click - a plain mouse click places
-          the cursor instead of opening the link. Off by default. A tap
-          always opens. Device-local. (#633) Hidden on touch-only devices. */}
-      {!isTouchOnly() && (
-        <Switch
-          setting="appearance.linkModifier"
-          icon={<LinkSimple className="text-accent" />}
-          labelClassName={ROW_TITLE}
-          label={t('appearance.linkModifierTitle')}
-          hint={<DeviceOnlyTip />}
-          description={t('appearance.linkModifierDesc')}
-          checked={linkModifier}
-          onChange={setLinkModifier}
-          className="gap-x-5 py-3"
-        />
-      )}
-
-      {/* Typed symbols - "->" becomes an arrow, "!=" a not-equal sign, in
-          the note body and the title. Off by default. Synced. (#660) */}
+    ),
+    'appearance.typedSymbols': (
       <Switch
         setting="appearance.typedSymbols"
         icon={<ArrowRight className="text-accent" />}
         labelClassName={ROW_TITLE}
         label={t('appearance.typedSymbolsTitle')}
         description={t('appearance.typedSymbolsDesc')}
-        checked={typedSymbols}
-        onChange={onTypedSymbolsChange}
+        checked={bind('typedSymbols').value}
+        onChange={bind('typedSymbols').onChange}
         className="gap-x-5 py-3"
       />
-
-      {/* Suggested connections and Smart connections under it: one element,
-          so the divided list draws no rule between them (ui-patterns 185). */}
-      <div>
-        {/* Link suggestions in the Connections panel: notes on the same topic
-            that no link joins. On by default. Synced. */}
-        <Switch
-          setting="appearance.linkSuggestions"
-          icon={<Intersect className="text-accent" />}
-          labelClassName={ROW_TITLE}
-          label={t('notes:connections.related')}
-          description={t('appearance.linkSuggestionsDesc')}
-          checked={linkSuggestions}
-          onChange={onLinkSuggestionsChange}
-          className="gap-x-5 py-3"
-        />
-        {/* Smart connections lives in Settings > Plugins; the Editor keeps a
-            link right under the suggestions it adds to (D3). Behind the
-            release switch in onDeviceAi.ts. */}
-        {pluginsShown() && <SmartConnectionsLink isPro={isPro} onOpen={onOpenPlugins} />}
-      </div>
-
-      {/* Ask before moving to trash. The trash confirm's "Don't ask
-          again" box turns it off; this row turns it back on. Synced. (#603) */}
+    ),
+    'appearance.linkSuggestions': (
+      <Switch
+        setting="appearance.linkSuggestions"
+        icon={<Intersect className="text-accent" />}
+        labelClassName={ROW_TITLE}
+        label={t('notes:connections.related')}
+        description={t('appearance.linkSuggestionsDesc')}
+        checked={bind('linkSuggestions').value}
+        onChange={bind('linkSuggestions').onChange}
+        className="gap-x-5 py-3"
+      />
+    ),
+    'appearance.confirmTrash': (
       <Switch
         setting="appearance.confirmTrash"
         icon={<PILLAR_GLYPHS.trash className="text-accent" />}
         labelClassName={ROW_TITLE}
         label={t('appearance.confirmTrashTitle')}
         description={t('appearance.confirmTrashDesc')}
-        checked={confirmTrash}
-        onChange={onConfirmTrashChange}
+        checked={bind('confirmTrash').value}
+        onChange={bind('confirmTrash').onChange}
         className="gap-x-5 py-3"
       />
-
-      {/* Ask before archiving, the twin of the row above: the archive
-          confirm's "Don't ask again" box turns it off. Synced. (#713) */}
+    ),
+    'appearance.trashRetention': (
+      <div data-setting="appearance.trashRetention" className="py-3">
+        <RowTitle icon={PILLAR_GLYPHS.trash}>{t('notes:trash.autoDelete')}</RowTitle>
+        <p className={helpExplain}>{t('overview.trashHint', { trash: t('shell:pillars.trash'), toggle: t('common:actions.delete') })}</p>
+      </div>
+    ),
+    'appearance.confirmArchive': (
       <Switch
         setting="appearance.confirmArchive"
         icon={<BoxArrowDown className="text-accent" />}
         labelClassName={ROW_TITLE}
         label={t('appearance.confirmArchiveTitle')}
         description={t('appearance.confirmArchiveDesc')}
-        checked={confirmArchive}
-        onChange={onConfirmArchiveChange}
+        checked={bind('confirmArchive').value}
+        onChange={bind('confirmArchive').onChange}
         className="gap-x-5 py-3"
       />
+    ),
+  };
+}
 
-      {/* Ask before a leak check: the leak check window's "Don't ask
-          again" box turns it off. Synced. (#1158) */}
-      <Switch
-        setting="appearance.confirmLeakCheck"
-        icon={<ShieldCheck className="text-accent" />}
-        labelClassName={ROW_TITLE}
-        label={t('appearance.confirmLeakCheckTitle')}
-        description={t('appearance.confirmLeakCheckDesc')}
-        checked={confirmLeakCheck}
-        onChange={onConfirmLeakCheckChange}
-        className="gap-x-5 py-3"
-      />
-
-      {/* Automatically add my location: one switch per type, on this phone
-          only, off by default. Phones only: a desktop cannot read a
-          position. */}
+export function editorBehaviorRows({ t, bind, isPro, onOpenPlugins, themeApi }: {
+  t: SheetT;
+  bind: BindSetting;
+  isPro: boolean;
+  onOpenPlugins?: () => void;
+  themeApi: ThemeApi;
+}) {
+  const rows = writingRows(t, bind, themeApi);
+  return (
+    <>
+      <div className="py-3">
+        <SectionEyebrow icon={LinkSimple}>{t('overview.links')}</SectionEyebrow>
+        <LinkPreferences links={bind('showLinks')} />
+        <WebsiteIcons />
+        <LinkPreview links={bind('showLinks')} />
+      </div>
+      {rows['appearance.openReadOnly']}
+      {rows['appearance.copyFormat']}
+      {rows['appearance.pasteFormat']}
+      {rows['appearance.typedSymbols']}
+      <div>
+        {rows['appearance.linkSuggestions']}
+        {pluginsShown() && <SmartConnectionsLink isPro={isPro} onOpen={onOpenPlugins} />}
+      </div>
+      {rows['appearance.confirmTrash']}
+      {rows['appearance.confirmArchive']}
+      {rows['appearance.trashRetention']}
       {canReadPosition() && (
         <div className="pt-4">
           <SectionEyebrow icon={MapPin}>{t('appearance.autoLocationTitle')}<DeviceOnlyTip phone /></SectionEyebrow>
@@ -227,9 +196,6 @@ export function editorBehaviorRows({ t, isPro, onOpenPlugins, layout, themeApi, 
           </div>
         </div>
       )}
-
-
     </>
   );
-  return behaviorRows;
 }

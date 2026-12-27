@@ -49,6 +49,14 @@ export type ContextMenuItem =
       /** A nested submenu rendered beside this row on desktop (or drilled into
        *  on phones), keeping the parent row highlighted while open. */
       submenu?: ContextMenuItem[];
+      /** Keep the menu open after `onSelect` (used for in-place menu pages). */
+      stayOpen?: boolean;
+      /** Show a trailing chevron for an item that opens another page. */
+      trailingCaret?: boolean;
+      /** Mark this row as the Back action for reverse-arrow navigation. */
+      isBack?: boolean;
+      /** Highlight this row when the menu opens or swaps pages in place. */
+      initialFocus?: boolean;
       /** A long label wraps instead of being cut, for a row whose words must be read whole (a security question). */
       wrap?: boolean;
     }
@@ -192,12 +200,19 @@ export function useContextMenu() {
     e.stopPropagation();
     setState({ x: e.clientX, y: e.clientY, items, keyboard, clear, alignEnd, maxHeight, minWidth, maxWidth });
   };
+  const setItems = (items: ContextMenuItem[], keyboard?: boolean) => {
+    if (items.length === 0) {
+      setState(null);
+      return;
+    }
+    setState((prev) => (prev ? { ...prev, items, ...(keyboard !== undefined ? { keyboard } : {}) } : prev));
+  };
   const close = () => setState(null);
-  return { state, open, close };
+  return { state, open, setItems, close };
 }
 
 /** Delay before a touch hold opens a row menu (iOS standard, matches useMultiSelect). */
-const LONG_PRESS_MS = 500;
+export const LONG_PRESS_MS = 500;
 /** Finger travel that cancels a long press so scrolling and drawer swipes win. */
 const LONG_PRESS_MOVE_PX = 10;
 /** Window after touchend in which a synthetic click from the long press is dropped. */
@@ -396,6 +411,7 @@ export function ContextMenu({
     focusFirst = false,
   ) => {
     for (const it of state?.items ?? []) if (isSelectable(it) && it.more) it.more.close();
+    if (isPhone) setActiveIdx(-1);
     setOpenSub({ index, label, anchor, items });
     setSubPos(null);
     const first = focusFirst ? items.findIndex((it) => isSelectable(it) && !it.disabled) : -1;
@@ -459,9 +475,10 @@ export function ContextMenu({
       return;
     }
     const first = state.items.findIndex((it) => isSelectable(it) && !it.disabled);
+    const preferred = state.items.findIndex((it) => isSelectable(it) && !it.disabled && it.initialFocus === true);
     // A dropdown opened from the keyboard starts on its checked row, as a select's list does.
     const checked = state.maxHeight ? state.items.findIndex((it) => isSelectable(it) && !it.disabled && it.checked === true) : -1;
-    setActiveIdx(state.keyboard ? (checked >= 0 ? checked : first) : -1);
+    setActiveIdx(preferred >= 0 ? preferred : state.keyboard ? (checked >= 0 ? checked : first) : -1);
     shownChecked.current = false;
     // Opened from the keyboard, the menu takes the focus, so Enter and the
     // arrows reach it and not the editor behind it.
@@ -518,13 +535,14 @@ export function ContextMenu({
     if (!keyMoved.current) return;
     keyMoved.current = false;
     const menu = ref.current;
-    const row = menu?.querySelector<HTMLElement>(`[data-menu-index="${activeIdx}"]`);
+    const index = isPhone && openSub ? subActiveIdx : activeIdx;
+    const row = menu?.querySelector<HTMLElement>(`[data-menu-index="${index}"]`);
     if (!menu || !row) return;
     const list = listOf(row, menu);
     const top = topIn(row, list);
     if (top < list.scrollTop) list.scrollTop = top;
     else if (top + row.offsetHeight > list.scrollTop + list.clientHeight) list.scrollTop = top + row.offsetHeight - list.clientHeight;
-  }, [activeIdx]);
+  }, [activeIdx, isPhone, openSub, subActiveIdx]);
 
   // Dismiss on outside mousedown, scroll, resize, or another contextmenu
   // elsewhere (Escape is the hook above). Capture phase so we win over list
@@ -561,6 +579,8 @@ export function ContextMenu({
     // after it resizes the viewport, and that scroll is the same chrome move.
     const onScroll = (e: Event) => {
       if (isPhone) return;
+      // A long search field resets its horizontal scroll on blur without moving the menu anchor.
+      if (e.target instanceof HTMLInputElement) return;
       if (isInsideMenu(e.target)) return;
       if (performance.now() - keyboardMovedAt.current < 600) {
         if (state.clear) place(state);
@@ -584,22 +604,33 @@ export function ContextMenu({
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented) return;
+      if ((e.key === 'Enter' || e.key === ' ') && e.target instanceof Element && e.target.matches('[data-close-button]')) return;
       const rtl = document.documentElement.dir === 'rtl';
       const openKey = rtl ? 'ArrowLeft' : 'ArrowRight';
       const backKey = rtl ? 'ArrowRight' : 'ArrowLeft';
 
+      if (openSub && e.key === backKey) {
+        e.preventDefault();
+        if (isPhone) setActiveIdx(openSub.index);
+        setOpenSub(null);
+        setSubPos(null);
+        setSubActiveIdx(-1);
+        return;
+      }
+      if (!openSub && e.key === backKey) {
+        const backItem = state.items.find((it) => isSelectable(it) && !it.disabled && it.isBack === true);
+        if (backItem && isSelectable(backItem)) {
+          e.preventDefault();
+          backItem.onSelect();
+          if (!backItem.stayOpen) onClose();
+          return;
+        }
+      }
       if (openSub && !isPhone) {
         const subSelectable: number[] = [];
         openSub.items.forEach((it, idx) => {
           if (isSelectable(it) && !it.disabled) subSelectable.push(idx);
         });
-        if (e.key === backKey) {
-          e.preventDefault();
-          setOpenSub(null);
-          setSubPos(null);
-          setSubActiveIdx(-1);
-          return;
-        }
         if (e.key === 'ArrowDown' && subSelectable.length > 0) {
           e.preventDefault();
           setSubActiveIdx((cur) => {
@@ -627,7 +658,12 @@ export function ContextMenu({
         }
       }
 
-      const items = state.items;
+      // On a phone only one level is visible. Letters and Enter must
+      // index the same rows as the arrow keys, including after Back.
+      const level = isPhone ? openSub : null;
+      const items = level?.items ?? state.items;
+      const index = level ? subActiveIdx : activeIdx;
+      const highlight = level ? setSubActiveIdx : setActiveIdx;
       const selectableIdx: number[] = [];
       items.forEach((it, i) => {
         if (isSelectable(it) && !it.disabled) selectableIdx.push(i);
@@ -644,7 +680,7 @@ export function ContextMenu({
         if (starts.length) {
           e.preventDefault();
           keyMoved.current = true;
-          setActiveIdx((cur) => starts.find((i) => i > cur) ?? starts[0]!);
+          highlight((cur) => starts.find((i) => i > cur) ?? starts[0]!);
           return;
         }
       }
@@ -661,7 +697,7 @@ export function ContextMenu({
       if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) keyMoved.current = true;
       if (e.key === 'ArrowDown') {
         e.preventDefault();
-        setActiveIdx((cur) => {
+        highlight((cur) => {
           const curPos = selectableIdx.indexOf(cur);
           const nextPos =
             curPos < 0 ? 0 : (curPos + 1) % selectableIdx.length;
@@ -669,7 +705,7 @@ export function ContextMenu({
         });
       } else if (e.key === 'ArrowUp') {
         e.preventDefault();
-        setActiveIdx((cur) => {
+        highlight((cur) => {
           const curPos = selectableIdx.indexOf(cur);
           const nextPos =
             curPos < 0
@@ -678,28 +714,28 @@ export function ContextMenu({
           return selectableIdx[nextPos] ?? cur;
         });
       } else if (e.key === openKey || e.key === 'Enter' || e.key === ' ') {
-        if (activeIdx < 0) return;
-        const it = state.items[activeIdx];
+        if (index < 0) return;
+        const it = items[index];
         if (it && isSelectable(it) && !it.disabled) {
           if (it.submenu) {
             e.preventDefault();
-            const row = ref.current?.querySelector<HTMLElement>(`[data-menu-index="${activeIdx}"]`);
-            if (row) openSubmenuAt(activeIdx, it.label, row.getBoundingClientRect(), it.submenu, true);
+            const row = ref.current?.querySelector<HTMLElement>(`[data-menu-index="${index}"]`);
+            if (row) openSubmenuAt(index, it.label, row.getBoundingClientRect(), it.submenu, true);
             return;
           }
-          if (e.key === openKey) return;
+          if (e.key === openKey && !it.trailingCaret) return;
           e.preventDefault();
           it.onSelect();
-          onClose();
+          if (!it.stayOpen) onClose();
         }
       } else if (e.key === 'Home') {
         e.preventDefault();
         const first = selectableIdx[0];
-        if (first !== undefined) setActiveIdx(first);
+        if (first !== undefined) highlight(first);
       } else if (e.key === 'End') {
         e.preventDefault();
         const last = selectableIdx[selectableIdx.length - 1];
-        if (last !== undefined) setActiveIdx(last);
+        if (last !== undefined) highlight(last);
       }
     };
 
@@ -730,11 +766,14 @@ export function ContextMenu({
     ...(state.maxWidth ? { maxWidth: `min(${state.maxWidth}px, calc(100vw - 16px))` } : {}),
   };
 
-  const rows = state.items.map((it, i) => {
+  const renderRows = (items: ContextMenuItem[], sub = false) => {
+    const prefix = sub ? 'sub-' : '';
+    return items
+      .map((it, i) => {
         if ('type' in it && it.type === 'separator') {
           return (
             <div
-              key={`sep-${i}`}
+              key={`${prefix}sep-${i}`}
               className="my-1 border-t border-divider"
             />
           );
@@ -742,15 +781,18 @@ export function ContextMenu({
         if ('type' in it && it.type === 'header') {
           return (
             <div
-              key={`hdr-${i}`}
+              key={`${prefix}hdr-${i}`}
               className={`px-3 pt-1.5 pb-0.5 text-meta font-semibold tracking-wider text-pn-muted ${it.keepCase ? '' : 'uppercase'}`}
             >
               {it.label}
             </div>
           );
         }
-        const item = it;
-        const active = (activeIdx === i || (!isPhone && openSub?.index === i)) && !item.disabled;
+        // A submenu is a single level of plain actions. Its rows always close on click.
+        const item: typeof it = sub
+          ? { label: it.label, icon: it.icon, shortcut: it.shortcut, disabled: it.disabled, onSelect: it.onSelect }
+          : it;
+        const active = (sub ? subActiveIdx === i : activeIdx === i || (!isPhone && openSub?.index === i)) && !item.disabled;
         const base =
           `w-full text-start flex items-center gap-2.5 px-3 py-1.5 [@media(hover:none)]:py-2.5 ${TOUCH_ROW} outline-none`;
         const tone = item.disabled
@@ -768,7 +810,7 @@ export function ContextMenu({
                 : 'cursor-pointer';
         return (
           <button
-            key={`item-${i}`}
+            key={`${prefix}item-${i}`}
             data-menu-index={i}
             // A dropdown's choices are radio rows, so a screen reader says which one is current.
             role={state.maxHeight && item.checked !== undefined ? 'menuitemradio' : 'menuitem'}
@@ -779,6 +821,7 @@ export function ContextMenu({
             disabled={item.disabled}
             onMouseEnter={(e) => {
               if (item.disabled) return;
+              if (sub) return setSubActiveIdx(i);
               setActiveIdx(i);
               if (item.submenu) {
                 const anchor = e.currentTarget.getBoundingClientRect();
@@ -795,7 +838,8 @@ export function ContextMenu({
               } else closeMores();
             }}
             onMouseLeave={() => {
-              if (openSub?.index !== i) setActiveIdx(-1);
+              if (sub) setSubActiveIdx(-1);
+              else if (openSub?.index !== i) setActiveIdx(-1);
             }}
             // Preserve the selection / focus in whatever element the
             // user right-clicked on. Without this, clicking Cut/Copy
@@ -814,8 +858,8 @@ export function ContextMenu({
                 item.more.open(e.currentTarget.getBoundingClientRect());
                 return;
               }
-              item.onSelect();
-              onClose();
+              it.onSelect();
+              if (!item.stayOpen) onClose();
             }}
             className={`${base} ${tone}`}
           >
@@ -849,7 +893,7 @@ export function ContextMenu({
                 <Check />
               </span>
             )}
-            {(item.more || item.submenu) && (
+            {(item.more || item.submenu || item.trailingCaret) && (
               <span className={`shrink-0 ms-2 ${active ? 'text-white/70' : 'text-pn-muted'}`}>
                 <CaretRight className="rtl:-scale-x-100" aria-hidden="true" />
               </span>
@@ -861,11 +905,7 @@ export function ContextMenu({
             )}
             {item.shortcut && (
               <span
-                className={`text-meta ms-4 tabular-nums [@media(hover:none)]:hidden ${
-                  active
-                    ? 'text-white/70'
-                    : 'text-pn-muted'
-                }`}
+                className={`text-meta ms-4 tabular-nums ${sub ? 'font-mono' : '[@media(hover:none)]:hidden'} ${active ? 'text-white/70' : 'text-pn-muted'}`}
               >
                 {item.shortcut}
               </span>
@@ -873,59 +913,9 @@ export function ContextMenu({
           </button>
         );
       });
+  };
 
-  const renderSubRows = (subItems: ContextMenuItem[]) =>
-    subItems.map((it, idx) => {
-      if ('type' in it && it.type === 'separator') {
-        return <div key={`sub-sep-${idx}`} className="my-1 border-t border-divider" />;
-      }
-      if ('type' in it && it.type === 'header') {
-        return (
-          <div
-            key={`sub-hdr-${idx}`}
-            className={`px-3 pt-1.5 pb-0.5 text-meta font-semibold tracking-wider text-pn-muted ${it.keepCase ? '' : 'uppercase'}`}
-          >
-            {it.label}
-          </div>
-        );
-      }
-      const item = it;
-      const active = subActiveIdx === idx && !item.disabled;
-      const base =
-        `w-full text-start flex items-center gap-2.5 px-3 py-1.5 [@media(hover:none)]:py-2.5 ${TOUCH_ROW} outline-none`;
-      const tone = item.disabled
-        ? 'opacity-40 cursor-default'
-        : active
-          ? 'bg-accent-fill text-white'
-          : 'cursor-pointer';
-      return (
-        <button
-          key={`sub-item-${idx}`}
-          role="menuitem"
-          type="button"
-          disabled={item.disabled}
-          onMouseEnter={() => { if (!item.disabled) setSubActiveIdx(idx); }}
-          onMouseLeave={() => setSubActiveIdx(-1)}
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={() => {
-            if (item.disabled) return;
-            item.onSelect();
-            onClose();
-          }}
-          className={`${base} ${tone}`}
-        >
-          <span className={`w-4 h-4 shrink-0 inline-flex items-center justify-center ${active ? '' : 'text-accent'}`}>
-            {item.icon}
-          </span>
-          <span className="flex-1 truncate">{item.label}</span>
-          {item.shortcut && (
-            <span className={`text-meta font-mono ms-4 tabular-nums ${active ? 'text-white/70' : 'text-pn-muted'}`}>
-              {item.shortcut}
-            </span>
-          )}
-        </button>
-      );
-    });
+  const rows = renderRows(state.items);
 
   if (isPhone) {
     return (
@@ -948,14 +938,18 @@ export function ContextMenu({
           <>
             <button
               type="button"
-              onClick={() => setOpenSub(null)}
+              onClick={() => {
+                setSubActiveIdx(-1);
+                setActiveIdx(openSub.index);
+                setOpenSub(null);
+              }}
               className={`w-full text-start flex items-center gap-2 px-3 py-2.5 ${TOUCH_ROW} font-medium text-pn outline-none`}
             >
               <CaretLeft aria-hidden="true" className="text-pn-muted" />
               <span>{openSub.label}</span>
             </button>
             <div className="my-1 border-t border-divider" />
-            {renderSubRows(openSub.items)}
+            {renderRows(openSub.items, true)}
           </>
         ) : (
           rows
@@ -971,16 +965,7 @@ export function ContextMenu({
         role="menu"
         tabIndex={-1}
         style={style}
-        // React bubbles a portal's events to the owner's ancestors, so without
-        // the stop a right click on the menu opens the app menu behind it.
-        onContextMenu={(e) => {
-          e.preventDefault();
-          e.stopPropagation();
-        }}
-        // A floor, not a width: no ceiling, so a long translation widens the menu.
-        // Touch opens it from a tap (a bookmark row's "..." button), so the rows
-        // grow to a finger's size there, and a menu taller than the screen
-        // scrolls instead of running off it.
+        onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); }}
         className="z-[1000] min-w-[160px] max-w-[calc(100vw-16px)] max-h-[calc(100dvh-16px)] overflow-y-auto py-1 outline-none rounded-md border border-divider bg-surface-2/95 backdrop-blur shadow-xl text-compact [@media(hover:none)]:text-body text-pn select-none"
       >
         {rows}
@@ -989,19 +974,11 @@ export function ContextMenu({
         <div
           ref={subRef}
           role="menu"
-          style={{
-            position: 'fixed',
-            top: subPos?.top ?? openSub.anchor.top,
-            left: subPos?.left ?? openSub.anchor.right + 2,
-            visibility: subPos ? 'visible' : 'hidden',
-          }}
-          onContextMenu={(e) => {
-            e.preventDefault();
-            e.stopPropagation();
-          }}
+          style={{ position: 'fixed', top: subPos?.top ?? openSub.anchor.top, left: subPos?.left ?? openSub.anchor.right + 2, visibility: subPos ? 'visible' : 'hidden' }}
+          onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); }}
           className="z-[1001] min-w-[180px] max-w-[calc(100vw-16px)] max-h-[calc(100dvh-16px)] overflow-y-auto py-1 outline-none rounded-md border border-divider bg-surface-2/95 backdrop-blur shadow-xl text-compact text-pn select-none"
         >
-          {renderSubRows(openSub.items)}
+          {renderRows(openSub.items, true)}
         </div>
       )}
     </>

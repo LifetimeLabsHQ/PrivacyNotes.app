@@ -1,4 +1,15 @@
 {
+  "authenticator": {
+    "invalid": "选择所选身份验证器 App 的有效导出文件。",
+    "protected": "此文件已加密。导出一个不设密码的临时副本，并妥善保管。",
+    "text": "选择一个每行包含一条基于时间的设置链接的纯文本导出文件。",
+    "empty": "此导出文件中没有基于时间的验证码。",
+    "large": "选择不超过 16 MB、最多 10,000 个条目和 10,000 个分组的文件。",
+    "vault": "如需导入密码库，在“密码”下选择 Bitwarden。此导入器仅支持本地 Bitwarden Authenticator 验证码。",
+    "group": "缺少一个 Aegis 分组。其验证码不会带有该分组的标签。",
+    "steam_other": "已跳过 {{count}} 个 Steam 验证码。将它们留在原 App 中。",
+    "skipped_other": "已跳过 {{count}} 个不支持、无法读取或在回收站中的条目。检查你的原 App。"
+  },
   "shared": {
     "noteLinks_other": "已将 {{count}} 个内部链接转换为笔记链接。",
     "checklists_other": "已将 {{count}} 个清单转换为原生任务列表。",
@@ -44,7 +55,8 @@
     "parsed": "已解析 {{done}}/{{total}}……",
     "importedJournalEntries_other": "已将 {{count}} 个条目导入为日记条目，每条都放在写下它的那一天。",
     "foundPhotos_other": "找到 {{count}} 张要导入的照片。",
-    "backupUseRestore": "这是 PrivacyNotes 备份。请在“设置 > 备份 > 恢复 > 完整备份（.zip）”中恢复它，这样你的笔记会按 id 匹配，保险库项目也会留在保险库中。",
+    "backupUseRestore": "这是 PrivacyNotes 备份。在“设置 > 备份与存储空间 > 从备份恢复 > 完整备份（.zip）”中恢复它，这样你的笔记会按 id 匹配，保险库项目也会留在保险库中。",
+    "unsupportedCells_other": "已跳过 {{count}} 个表格单元格中无法转换的内容。",
     "partLeftOut": "{{file}} 超出了导入可处理的大小，因此其中一部分未被导入。"
   },
   "upnote": {
@@ -69,7 +81,7 @@
   },
   "excalidraw": {
     "noDrawing": "该文件不包含 Excalidraw 绘图。请选择 .excalidraw 文件、Obsidian 的 .excalidraw.md 文件，或包含它们的 .zip。",
-    "readingDrawings": "正在读取绘图…… 第 {{current}} 个，共 {{total}} 个",
+    "readingDrawings": "正在读取绘图……第 {{current}} 个，共 {{total}} 个",
     "refused_other": "{{count}} 个文件不是 Excalidraw 绘图，已跳过：{{names}}。",
     "outsidePictures_other": "{{count}} 张图片不在其绘图文件内（Obsidian 将它们保存为单独的文件），因此绘图中它们的位置显示为空框。",
     "unreadablePictures_other": "{{count}} 张图片的格式（例如 SVG）此 App 无法存储，显示为空框。",
@@ -78,7 +90,7 @@
   },
   "vcard": {
     "notVcard": "不是 vCard 文件：至少应包含一个 BEGIN:VCARD。",
-    "readingContacts": "正在读取联系人…… 第 {{current}} 个，共 {{total}} 个",
+    "readingContacts": "正在读取联系人……第 {{current}} 个，共 {{total}} 个",
     "unreadLines_other": "{{count}} 行无法读取，已跳过。",
     "photosFailed_other": "{{count}} 张照片无法解码，已略过。",
     "photoLinks_other": "{{count}} 张照片是网页链接，而不是图片。没有下载任何内容；链接保留在联系人中。",
@@ -135,7 +147,7 @@
     "checklistFailed_other": "{{count}} 个清单使用了无法识别的格式，已作为纯文本导入，不会丢失任何内容。",
     "superFailed_other": "{{count}} 条 Super 笔记无法读取，已作为纯文本导入，不会丢失任何内容。",
     "sheetFailed_other": "{{count}} 个电子表格无法读取，已作为纯文本导入，不会丢失任何内容。",
-    "authFailed_other": "{{count}} 条身份验证器笔记无法读取，已作为纯文本导入，不会丢失任何内容。",
+    "authEntriesSkipped_other": "已跳过 {{count}} 条身份验证器笔记中无法读取的条目。检查原始备份是否有遗漏条目。",
     "missingFiles_other": "{{count}} 个上传的文件不在备份中，因为 Standard Notes 备份从不包含文件内容。每条笔记都标出了文件原来的位置。请从 Standard Notes 下载这些文件，然后重新添加。",
     "emptyTags_other": "已跳过 {{count}} 个没有笔记的标签。PrivacyNotes 中的标签只有在笔记使用它们时才会显示。"
   },
@@ -233,11 +245,13 @@
     "importedSshKeys_other": "已将 {{count}} 个 SSH 密钥导入为保险库项目。",
     "importedIdentities_other": "已将 {{count}} 条身份信息导入为保险库项目。",
     "importedWifis_other": "已将 {{count}} 个 Wi-Fi 网络导入为保险库项目。",
+    "importedCustomItems_other": "已将 {{count}} 个自定义项目导入为保险库项目。",
     "keptLoginFields_other": "已将 {{count}} 个登录信息自定义字段保留为自定义字段。",
     "keptExtraUrls_other": "已在登录信息上保留 {{count}} 个附加网站。",
     "preservedCustomFields_other": "已在备注部分保留 {{count}} 个自定义字段。",
     "keptStarred_other": "已置顶 {{count}} 个收藏项。",
     "markedPinProtected_other": "已将 {{count}} 个需重新验证的项目标记为受 PIN 码保护。",
+    "skippedOrgFiles_other": "已跳过 {{count}} 个可能属于组织密码库的附件。要恢复个人文件，打开原始 ZIP 并将其添加到对应项目。",
     "skippedOrg_other": "已跳过 {{count}} 个组织密码库项目（只导入个人密码库项目）。"
   },
   "googleKeep": {
@@ -269,7 +283,7 @@
     "foundAudio_other": "找到 {{count}} 段可导入的录音。",
     "turnedPlaces_other": "已将 {{count}} 个位置转为地图链接。",
     "turnedMaps_other": "已在条目中将 {{count}} 个位置放到地图上。",
-    "filledMoods_other": "已根据你的心理状态（State of Mind）为 {{count}} 篇条目填写心情追踪项目。",
+    "filledMoods_other": "已根据你的“心境”（State of Mind）为 {{count}} 篇条目填写心情追踪项目。",
     "preservedFormatting": "已保留粗体、斜体、下划线和删除线。",
     "preservedColor_other": "已保留 {{count}} 段文字的文字颜色。",
     "preservedLists_other": "已保留 {{count}} 个列表。",
@@ -285,6 +299,8 @@
     "badDates_other": "{{count}} 篇条目没有可读取的日期，已跳过。",
     "skippedGoals_other": "{{count}} 个目标未导入：PrivacyNotes 暂不支持目标。",
     "skippedImportantDays_other": "{{count}} 个重要日子未导入：如果你想在这里看到它们，请把它们添加到日历中。",
+    "checkRecords": "检查 CSV 记录 {{records}}。它们的列与表头不匹配，因此部分字段可能缺失或位置有误。",
+    "factorOverflow": "最多可追踪 {{limit}} 个因素。多余的活动已列在日记条目正文中。",
     "csvLimits": "CSV 中没有照片、语音备忘录和心情分组，因此你命名或重命名过的心情会写入条目中，而不是心情追踪项目。.daylio 备份会保留所有这些内容。",
     "filledMoods_other": "已为 {{count}} 篇条目填写心情追踪项目。",
     "namedMoods_other": "已在 {{count}} 篇条目顶部写入你自定义心情的名称。",
@@ -322,6 +338,9 @@
     "fileTooLarge": "这个日历文件超过 64 MB。",
     "noIcs": "这个 .zip 中没有 .ics 文件。请使用从 Google Calendar > Settings > Import & export > Export 得到的 .zip，或单个 .ics 文件。",
     "tooManyEntries": "日历文件中的条目超过 {{max}} 个。",
+    "tooManyProperties": "有一条日历条目的字段数超过 {{max}} 个。",
+    "tooDeep": "日历条目的嵌套超过 {{max}} 层。",
+    "fieldTooLarge": "有一个日历字段大于 {{max}} MB。",
     "notCalendar": "不是日历文件：应包含 BEGIN:VCALENDAR 和日程。",
     "readingCalendar": "正在读取日历…",
     "readingEvents": "正在读取日程…",
@@ -373,6 +392,7 @@
     "noCanvasRead": "这个 .zip 中没有可读取的 .canvas 文件。"
   },
   "samsungNotes": {
+    "skippedWord_other": "已跳过 {{count}} 个无法读取的 Word 文档（{{names}}）。重新导出后单独导入。",
     "invalidDocx": "无效的 .docx：缺少 word/document.xml",
     "parsingWordDocument": "正在解析 Word 文档…",
     "parsingWordDocuments_other": "正在解析 {{count}} 个 Word 文档…",
@@ -387,14 +407,18 @@
     "textLosesFormatting": "文本导出会丢失格式（粗体、斜体等）。要保留更多格式，请改为导出 Word（.docx）。"
   },
   "privacynotes": {
+    "oversizeMedia": "{{name}} 超出了此类备份条目的 {{limit}} 上限，未恢复任何内容。保留原始备份。对于普通 ZIP，单独解压该文件。",
+    "checkingLargeFile": "正在检查大文件……{{percent}}%",
+    "restoringLargeFile": "正在恢复大文件……{{percent}}%",
     "readingBackup": "正在读取备份…",
     "noManifest": "这看起来不是 PrivacyNotes 备份。未找到 manifest.json。如果这是普通的 Markdown zip，请改用“Markdown 文件”导入器。",
     "unrecognizedFormat": "无法识别的备份格式：“{{format}}”。应为“privacynotes-backup”。",
     "parsingNotes": "正在解析笔记…",
     "noMarkdownFiles": "备份 zip 中未找到 Markdown 文件。",
+    "folderOverflow_other": "导入已达到 {{limit}} 个文件夹的上限。有 {{count}} 条笔记将放入最近的上级已恢复文件夹，或放入“未归入文件夹”。",
     "manifestMismatch": "manifest 中记录了 {{manifestCount}} 条笔记，但找到 {{foundCount}} 个 .md 文件。",
-    "restoringImages": "正在恢复图片… 第 {{done}} 张，共 {{total}} 张",
-    "restoringFiles": "正在恢复文件… 第 {{done}} 个，共 {{total}} 个"
+    "restoringImages": "正在恢复图片…第 {{done}} 张，共 {{total}} 张",
+    "restoringFiles": "正在恢复文件…第 {{done}} 个，共 {{total}} 个"
   },
   "appleNotes": {
     "foldersToTags_other": "已将 {{count}} 条笔记的 Apple Notes 文件夹转为标签。",
@@ -417,6 +441,15 @@
   "lastpass": {
     "notLastPass": "该文件不是 LastPass 导出文件。在 LastPass 中选择 Advanced options > Export > Export data for use anywhere。"
   },
+  "twoFas": {
+    "invalid": "选择第 4 版格式的 2FAS Auth 备份（.2fas）。",
+    "encrypted": "此 2FAS 备份受密码保护。导出一个不设密码的副本，并妥善保管。",
+    "tooLarge": "此 2FAS 备份过大。上限为 16 MB、10,000 个令牌和 10,000 个分组。",
+    "empty": "此 2FAS 备份不含任何令牌。",
+    "skipped_other": "已跳过 {{count}} 个无效或不支持的令牌。仅支持导入基于时间的验证码（TOTP）。",
+    "missingGroup": "部分令牌没有匹配的分组名称，因此导入时未带分组标签。",
+    "layout": "保险库不会保留 2FAS 的图标、徽章或显示顺序。"
+  },
   "onePassword": {
     "notOnePassword": "该文件不是 1Password 导出文件。在 1Password App 中选择 File > Export，选择你的账户和 1PUX 格式。",
     "leftFiles_other": "{{count}} 个附件未导入。请从 1Password 保存它们，再附加到这里的项目上。"
@@ -430,6 +463,17 @@
     "notEnpass": "该文件不是 Enpass 导出文件。在 Enpass 中选择 File > Export 和 .json 格式。",
     "leftFiles_other": "{{count}} 个附件未导入。请从 Enpass 保存它们，再附加到这里的项目上。"
   },
+  "aliasVault": {
+    "invalid": "选择从 AliasVault 导出的未加密保险库（.avux）或原始 CSV 文件。如果你有加密的 .avex 备份，请在 AliasVault 中重新导出为 .avux 文件。",
+    "empty": "此 AliasVault 导出文件中没有可导入的项目。",
+    "tooLarge": "从 AliasVault 导入时，最多可导入 10,000 个项目，文本总量不得超过 16 MB。附件另有限制。",
+    "csv": "AliasVault 导出的 CSV 文件不包含通行密钥、文件、标签、自定义字段、身份信息、Wi-Fi 网络详情和自动填充排除项。每个项目只保留第一个 2FA 密钥。如需导入更多信息，请使用导出的 .avux 文件。",
+    "history": "只会导入当前值。如果你还需要以前的密码或字段值，请保留 AliasVault。",
+    "codes": "额外或不受支持的 2FA 密钥保存在隐藏字段中。停用 AliasVault 前，请核对验证码。",
+    "hidden": "在 AliasVault 中设为不自动填充的网址会保留在隐藏字段中。使用自动填充前，请检查这些项目。",
+    "review": "有些信息在 PrivacyNotes 中没有对应的字段，请在自定义项目和隐藏字段中查看。",
+    "otherSites": "有个通行密钥对应的网站与登录信息中的网站不一致。使用前，请核对该通行密钥对应的网站。"
+  },
   "msecure": {
     "notMSecure": "该文件不是 mSecure 导出文件。在 mSecure 中选择 Settings > Backups > Export records to CSV file。",
     "fieldDataOnly": "这个 mSecure 导出文件没有字段名，因此无法区分各个字段。请关闭“Only export field data”后重新导出。"
@@ -440,9 +484,35 @@
   "protonPass": {
     "notProton": "该文件不是 Proton Pass 导出文件。在 Proton Pass 中选择 Settings > Export，然后选择 ZIP。",
     "encrypted": "这个 Proton Pass 导出文件已用 PGP 加密，无法读取。请重新导出并选择 ZIP。",
+    "competingManifests": "此 ZIP 压缩包中有多个 Proton Pass 导出文件，无法安全读取。请从 Proton Pass 重新导出单个 ZIP 文件。",
+    "emptyExport": "此 Proton Pass 导出文件中没有可导入的项目。",
+    "onlyTrash_other": "此 Proton Pass 导出文件中只有回收站里的 {{count}} 个项目，没有可导入的项目。",
+    "onlyUnreadable_other": "已跳过 {{count}} 条无法读取的记录，没有其他内容可导入。",
+    "unnamedField": "字段",
+    "unnamedSection": "分区",
+    "websiteRule": "网站规则",
+    "rawRecord": "导入的记录",
     "leftTrash_other": "未导入回收站中的 {{count}} 个项目。",
     "aliasAddress": "别名地址",
     "keptAliases_other": "已将 {{count}} 个 hide-my-email 别名连同地址保存为笔记。只要你的 Proton 账户仍然有效，Proton 会继续转发它们的邮件。",
+    "rebuiltFolders_other": "已重建 Proton Pass 中的 {{count}} 个文件夹。",
+    "flattenedSections_other": "已将 {{count}} 个自定义分区的名称保留为字段标签的前缀。",
+    "emptySections_other": "已略过 {{count}} 个没有字段的空分区。",
+    "invalidDates_other": "{{count}} 个日期字段中的日期无效，已保留为隐藏字段并遮盖内容。",
+    "extraTotp_other": "已将 {{count}} 个额外的 2FA 密钥保留为隐藏字段。这些额外密钥只会保存，不会生成动态验证码。",
+    "unknownFields_other": "已将 {{count}} 个无法识别的字段保留为隐藏字段并遮盖内容。",
+    "unsupportedFieldStructures_other": "已跳过 {{count}} 个无法读取其结构的字段。",
+    "wifiSecurityFallback_other": "导出文件中有 {{count}} 个 Wi-Fi 网络的安全类型无法识别，默认显示为 WPA2。",
+    "restrictedUrlRules_other": "{{count}} 条登录信息的网站规则采用严格匹配模式。为避免扩大匹配范围，已将这些规则保留为隐藏字段并遮盖内容。",
+    "malformedAutofillRules_other": "无法读取 {{count}} 条登录信息的网站规则。为避免扩大匹配范围，已保留并遮盖相应的网址。",
+    "notesAsCustom_other": "已将 {{count}} 条带额外字段的笔记或别名导入为自定义项目，保留字段结构并遮盖内容。",
+    "unknownTypeFallback_other": "已将 {{count}} 个类型未知的项目导入为自定义项目，并遮盖无法识别的值。",
+    "skippedUnrecoverable_other": "已跳过 {{count}} 条无法读取或内容为空的记录。",
+    "folderFallbacks_other": "无法完整重建 {{count}} 个文件夹路径，已将相关内容保存在最近的安全上级文件夹或你选择的位置。",
+    "unresolvedFiles_other": "已跳过 {{count}} 处文件引用，原因是压缩包中的文件缺失、重复或路径不安全。",
+    "csvCustomLimited_other": "从 CSV 导入的 {{count}} 个自定义项目不含字段。要一并导入字段，请从 Proton Pass 导出 ZIP 文件。",
+    "csvSshLimited_other": "CSV 中的 {{count}} 个 SSH 密钥缺少密钥数据，已导入为自定义项目。要一并导入 SSH 密钥，请从 Proton Pass 导出 ZIP 文件。",
+    "csvMalformedJson_other": "CSV 中有 {{count}} 行卡片或身份信息的 JSON 无法读取，已保留为自定义项目并遮盖内容。",
     "wifiCsvLimited_other": "{{count}} 个 Wi-Fi 网络来自 Proton Pass 的 CSV 导出，其中不包含网络 SSID 和安全类型。在 Proton Pass 中导出为 ZIP，即可一并导入这些信息。"
   },
   "keepass": {
@@ -474,10 +544,11 @@
     "browserOnly_other": "{{count}} 个仅限浏览器的快捷方式未导入。它们是 Most Visited 之类只能在浏览器内使用的项目。"
   },
   "zipEntry": {
-    "mediaTooLarge_other": "已跳过 {{count}} 个大于 {{size}} 的文件，这是任何方案能同步的最大文件大小。",
+    "mediaTooLarge_other": "已跳过 {{count}} 个大于 {{size}} 的文件，这是归档导入中单个文件的上限。",
     "entryTooLarge": "{{name}} 解压后超过单次导入可读取的 {{limit}}。请将它从导出文件中移除，然后重试。",
     "entryTooLargeKnown": "{{name}} 解压后为 {{size}}，超过单次导入可读取的 {{limit}}。请将它从导出文件中移除，然后重试。",
     "unreadable": "无法打开该文件。它可能不完整或已损坏。请重新导出，然后选择新文件。",
+    "mediaBudget": "此导入中的图片和文件解压后超过 {{limit}}。分批导入。",
     "importTooLarge": "该文件解压后超过 {{limit}}，比任何真实导出文件都大。请重新导出，然后选择新文件。",
     "tooManyEntries": "这个 zip 列出了超过 {{max}} 个文件，比任何真实导出文件都多。请重新导出，然后选择新文件。"
   },
@@ -486,7 +557,7 @@
     "ambiguous": "这个 zip 中有多个可能的文件，但没有一个名为 {{want}}。请解压后单独拖入 {{want}}。"
   },
   "blobImport": {
-    "importingAttachments": "正在导入附件… 第 {{done}} 个，共 {{total}} 个",
+    "importingAttachments": "正在导入附件…第 {{done}} 个，共 {{total}} 个",
     "updatingRefs": "正在更新图片引用…"
   },
   "apply": {
@@ -515,6 +586,7 @@
     "noObjects": "此 Capacities 导出中没有找到含文字的页面或其他对象。",
     "typeFolders_other": "已将 {{count}} 种对象类型重建为文件夹。",
     "properties_other": "已将 {{count}} 个对象的属性保留为列表，放在各自笔记的顶部。",
+    "skippedMedia_other": "已跳过 {{count}} 个图片或文件对象（{{names}}）。",
     "mediaObjects_other": "已将 {{count}} 个图片和文件保留在展示它们的笔记中，不单独生成笔记。",
     "queries_other": "已略过 {{count}} 个查询。查询是 Capacities 中保存的搜索，本身没有文字。",
     "collections_other": "已略过 {{count}} 个集合列表。其中的对象会一并导入，但不包括集合本身。",
@@ -545,6 +617,10 @@
     "untitledList": "Microsoft To Do 列表",
     "untitledTask": "无标题任务",
     "dueValue": "截止 {{value}}",
+    "repeatFrom": "自 {{day}} 起",
+    "repeatThrough": "至 {{day}} 止",
+    "repeatCount_other": "共 {{count}} 次",
+    "finiteRepeats_other": "有 {{count}} 项任务设置了重复次数限制。其重复安排已写入任务正文，这些任务不会自动重复。",
     "repeatsValue": "重复 {{value}}",
     "statusWaiting": "等待他人",
     "statusDeferred": "已推迟",
@@ -591,7 +667,7 @@
     "reading": "正在读取 Diaro 备份……",
     "notDiaro": "这不是 Diaro 备份。在 Diaro 中选择 Settings > Data > Backup & restore，创建一个未加密的备份，然后把 .zip 或 DiaroBackup.xml 拖到这里。",
     "noXml": "此 .zip 中没有 DiaroBackup.xml 文件。在 Diaro 中选择 Settings > Data > Backup & restore，创建一个未加密的备份，然后把那个 .zip 拖到这里。",
-    "encrypted": "此 Diaro 备份已加密（DiaroBackup.denc），因此这里无法读取。在 Diaro 中打开 Settings > Data > Backup & restore，点击 +，不要勾选“Encrypt entries in backup file”，然后把新的 .zip 拖到这里。",
+    "encrypted": "此 Diaro 备份已加密（DiaroBackup.denc），因此这里无法读取。在 Diaro 中打开 Settings > Data > Backup & restore，轻点 +，不要勾选“Encrypt entries in backup file”，然后把新的 .zip 拖到这里。",
     "tooLarge": "此 Diaro XML 文件太大，无法读取。",
     "noEntries": "此 Diaro 备份中没有日记条目。",
     "rebuiltFolders_other": "已将 {{count}} 个 Diaro 文件夹重建为文件夹。",
@@ -619,6 +695,8 @@
     "googleCsvNoCoords_other": "{{count}} 行 Google Maps CSV 的链接中没有坐标；已将其导入为附带 Google Maps 链接的笔记。"
   },
   "spreadsheets": {
+    "tooMuchText": "展开后的电子表格文字过多，无法导入。拆分为更小的文件后分别导入。",
+    "tooManyCells": "此次导入需要超过 {{max}} 个单元格。将电子表格拆分为更小的文件后分别导入。",
     "legacyXls": "不支持旧版 .xls 文件。在 Excel、Google Sheets 或 LibreOffice 中打开该文件，并将其保存为 .xlsx 或 .csv。",
     "encrypted": "此电子表格受密码保护，无法读取。移除密码，或将其导出为未加密的 .xlsx、.ods 或 .csv。",
     "unsupportedFile": "无法将该文件读取为电子表格。拖入 .xlsx、.ods、.csv、.tsv 或包含电子表格的 .zip。",

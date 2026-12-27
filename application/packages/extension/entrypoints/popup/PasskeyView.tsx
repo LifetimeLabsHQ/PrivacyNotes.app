@@ -1,6 +1,6 @@
 /**
  * The passkey prompts, opened on one stored request; a locked vault unlocks first. The site is
- * named by the sender's origin (the tab's top origin for a framed request), never its own `rp.name`.
+ * named by the sender's origin (the top origin for a same-site frame), never its own `rp.name`.
  * "Use another passkey app" sends the page to the browser's prompt and holds the site for a minute.
  */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -9,11 +9,12 @@ import { browser } from 'wxt/browser';
 import {
   assertSitePasskey,
   authenticationResponseJson,
+  COSE_ALG_ES256,
   createSitePasskey,
   isAppBoundLogin,
+  pickPasskeyAlgorithm,
   registrationResponseJson,
   type LoginCopyEntry,
-  type PrfValues,
   type SitePasskey,
 } from '@notes/shared/extension';
 import { FloppyDisk, Fingerprint, Key, User } from '@web/icons';
@@ -23,11 +24,14 @@ import { Select } from '@web/ui/fields';
 import { FieldLabel } from '@web/formFields';
 import { SETTINGS_HELP } from '@web/settingsUI';
 import type { Connection } from '../../src/connection';
-import { answerTab, candidates, excluded, finishRequest, PROMPT_PORT, readRequest, REQUESTS_KEY, restorePopup, type StoredRequest } from '../../src/passkeyDoor';
-import { fromB64url, type PasskeyResult, type WireCreateOptions, type WireCredential, type WireGetOptions, type WirePrf } from '../../src/passkeyWire';
-import { loginsOf, loginsOfDomain } from '../../src/match';
+import { prfByCredential, prfValues } from '../../src/passkeyConditional';
+import { answerTab, candidates, excluded, finishRequest, PROMPT_PORT, readRequest, recordPasskeyTrace, refocusRequestTab, REQUESTS_KEY, restorePopup, type StoredRequest } from '../../src/passkeyDoor';
+import { fromB64url, type PasskeyKind, type PasskeyResult, type PasskeyTraceOutcome, type PasskeyTraceReason, type WireCreateOptions, type WireCredential, type WireGetOptions } from '../../src/passkeyWire';
+import { keyLogins, loginsOf, matchLogins, sameSite } from '../../src/match';
 import { displayHost } from '../../src/favicon';
+import { normalizeNeverDomain } from '../../src/notifyDecision';
 import { isPendingItem, loginEditBase } from '../../src/pending';
+import { updateDomain } from '../../src/prefs';
 import type { LoginEditResult } from '../../src/save';
 import { DONE_HOLD_MS, SaveButton } from './SaveButton';
 import { Tile, Unlock, useVault } from './VaultView';
@@ -43,7 +47,8 @@ export const PROMPT_CLICK_GUARD_MS = 500;
 function useClickGuard(active = true): () => boolean {
   const shownAt = useRef<number | null>(active ? Date.now() : null);
   useEffect(() => {
-    if (active && shownAt.current === null) shownAt.current = Date.now();
+    if (!active) shownAt.current = null;
+    else if (shownAt.current === null) shownAt.current = Date.now();
   }, [active]);
   return () => {
     if (!active) return false;
@@ -53,15 +58,22 @@ function useClickGuard(active = true): () => boolean {
 }
 
 const bytes = (text: string): Uint8Array => fromB64url(text) ?? new Uint8Array(0);
-
-function prfValues(p: { first: string; second?: string } | undefined): PrfValues | undefined {
-  return p ? { first: bytes(p.first), ...(p.second ? { second: bytes(p.second) } : {}) } : undefined;
-}
-
-function prfByCredential(prf: WirePrf | undefined): Record<string, PrfValues> | undefined {
-  if (!prf?.evalByCredential) return undefined;
-  return Object.fromEntries(Object.entries(prf.evalByCredential).map(([id, v]) => [id, prfValues(v)!]));
-}
+/** Serialize popup diagnostic traces through the background worker's single trace chain. */
+const tracePopup = (kind: PasskeyKind, origin: string, outcome: PasskeyTraceOutcome, reason: PasskeyTraceReason): void => {
+  try {
+    const sent = browser.runtime?.sendMessage?.({ type: 'passkeyTrace', kind, origin, outcome, reason });
+    if (sent && typeof sent.catch === 'function') void sent.catch(() => recordPasskeyTrace(kind, origin, outcome, reason));
+    else void recordPasskeyTrace(kind, origin, outcome, reason);
+  } catch {
+    void recordPasskeyTrace(kind, origin, outcome, reason);
+  }
+};
+const sameUsername = (login: LoginCopyEntry, asked: string): boolean => {
+  const norm = asked.trim().toLowerCase();
+  if (!norm) return false;
+  if (login.username.trim().toLowerCase() === norm) return true;
+  return (login.extraUsernames ?? []).some((u) => u.trim().toLowerCase() === norm);
+};
 
 /** The one request this popup was opened for, its answer, and its end. */
 function usePasskeyRequest(id: string) {
@@ -113,14 +125,16 @@ function usePasskeyRequest(id: string) {
   }, [id]);
   // A toolbar popup or window closed without picking an action cancels the
   // WebAuthn call (`NotAllowedError`) so the browser's native QR/security-key
-  // dialog does not hijack the page; the port stays as the background's backup.
+  // dialog does not hijack the page; background owns cleanup + answerTab so
+  // popup teardown never drops the answer, with PROMPT_PORT disconnect as backup.
   useEffect(() => {
     if (!req) return;
     const onHide = () => {
       if (answered.current) return;
       answered.current = true;
-      void answerTab(req, { kind: 'error', name: 'NotAllowedError' });
-      void finishRequest(req.id, 'close');
+      const errResult: PasskeyResult = { kind: 'error', name: 'NotAllowedError' };
+      void browser.runtime.sendMessage({ type: 'finishPasskey', id: req.id, dismissed: 'close', result: errResult })
+        .catch(() => finishRequest(req.id, 'close').then((done) => (done ? answerTab(done, errResult) : undefined)));
     };
     window.addEventListener('pagehide', onHide);
     return () => window.removeEventListener('pagehide', onHide);
@@ -128,11 +142,30 @@ function usePasskeyRequest(id: string) {
   const answer = async (result: PasskeyResult, dismissed = false, closeAfter = 0) => {
     if (!req || answered.current) return;
     answered.current = true;
-    // Finish the request (and clear site holds on an approved sign-in) BEFORE
-    // handing the answer to the page, so an immediate site redirect or retry
-    // never races with `dropTabRequests` or sees stale holds.
-    await finishRequest(req.id, dismissed, Date.now(), result.kind === 'credential').catch(() => undefined);
-    await answerTab(req, result);
+    const isFallback = result.kind === 'fallback';
+    // Route cleanup, optional tab refocus, and answerTab atomically through
+    // the background so toolbar focus shifts or popup teardown never strand the page.
+    let handled = false;
+    try {
+      const reply = await browser.runtime.sendMessage({
+        type: 'finishPasskey',
+        id: req.id,
+        dismissed,
+        approved: result.kind === 'credential',
+        refocus: isFallback,
+        result,
+      });
+      handled = reply === true || reply === false;
+    } catch {
+      handled = false;
+    }
+    if (!handled) {
+      const done = await finishRequest(req.id, dismissed, Date.now(), result.kind === 'credential').catch(() => null);
+      if (done) {
+        if (isFallback) await refocusRequestTab(done);
+        await answerTab(done, result);
+      }
+    }
     window.setTimeout(() => window.close(), closeAfter);
   };
   /** The background answers from here on (a save). */
@@ -142,12 +175,21 @@ function usePasskeyRequest(id: string) {
   return { req, answer, handOff };
 }
 
+function promptOrigin(req: StoredRequest): string {
+  if (req.crossOrigin && req.topOrigin && !sameSite(req.origin, req.topOrigin)) return req.origin;
+  return req.topOrigin ?? req.origin;
+}
+
 export function PasskeyPrompt({ id, connection }: { id: string; connection: Connection }) {
   const { t } = useTranslation('extension');
   const { req, answer, handOff } = usePasskeyRequest(id);
   const vault = useVault(connection.logins);
+  const ready = useClickGuard(!!req);
   useEffect(() => {
-    if (req && !connection.logins) void answer({ kind: 'fallback' });
+    if (req && !connection.logins) {
+      tracePopup(req.kind, req.topOrigin ?? req.origin, 'fallback', 'prompt_no_logins_scope');
+      void answer({ kind: 'fallback' });
+    }
   });
   if (!req) {
     return (
@@ -156,20 +198,40 @@ export function PasskeyPrompt({ id, connection }: { id: string; connection: Conn
       </div>
     );
   }
-  const displayOrigin = req.topOrigin ?? req.origin;
+  const displayOrigin = promptOrigin(req);
   const url = new URL(displayOrigin);
   const site = url.host;
+  const excludeDomain = normalizeNeverDomain(displayOrigin);
   const other = (
-    <Button icon={<Key aria-hidden="true" />} onClick={() => void answer({ kind: 'fallback' }, true)} className="w-full bg-surface-2 shadow-xs">
-      {t('passkey.other')}
-    </Button>
+    <div className="space-y-1.5">
+      <Button icon={<Key aria-hidden="true" />} onClick={() => void answer({ kind: 'fallback' }, true)} className="w-full bg-surface-2 shadow-xs">
+        {t('passkey.other')}
+      </Button>
+      {excludeDomain && (
+        <button
+          type="button"
+          onClick={() => {
+            if (!ready()) return;
+            void updateDomain('excludedDomains', excludeDomain, true)
+              .catch(() => undefined)
+              .finally(() => void answer({ kind: 'fallback' }, true));
+          }}
+          className="w-full py-1 text-center text-meta text-pn-muted transition-colors hover:text-pn"
+        >
+          {t('passkey.neverOnSite', { site: excludeDomain })}
+        </button>
+      )}
+    </div>
   );
   const head = (
     <header className="flex items-center gap-2 px-3 py-2 border-b border-divider bg-surface-0">
       {/* A letter, not the asking site's icon: the prompt tells no server the site. */}
       <Tile letter={displayHost(displayOrigin)} />
-      <div className="min-w-0">
+      <div className="min-w-0 flex-1">
         <div className="text-body font-semibold text-pn truncate">{req.kind === 'create' ? t('passkey.saveTitle', { site }) : t('passkey.useTitle', { site })}</div>
+        {req.topOrigin && displayOrigin !== req.topOrigin && (
+          <div className="text-meta text-pn-muted truncate">{t('passkey.embeddedOn', { site: new URL(req.topOrigin).host })}</div>
+        )}
         {req.rpId !== url.hostname && <div className="text-meta text-pn-muted truncate">{t('logins.forSite', { site: req.rpId })}</div>}
       </div>
     </header>
@@ -208,43 +270,55 @@ type Answer = (result: PasskeyResult, dismissed?: boolean, closeAfter?: number) 
 export function PasskeySaveView({ req, logins, answer, handOff, other }: { req: StoredRequest; logins: LoginCopyEntry[]; answer: Answer; handOff: () => void; other: ReactNode }) {
   const { t } = useTranslation('extension');
   const opts = req.options as WireCreateOptions;
-  const stored = useMemo(() => logins.flatMap((l) => l.passkeys ?? []), [logins]);
+  const stored = useMemo(() => logins.filter((l) => !isAppBoundLogin(l.urls)).flatMap((l) => l.passkeys ?? []), [logins]);
   const already = excluded(stored, req.rpId, opts.excludeCredentials);
-  // Save to: the logins of the site's registrable domain (and of the top origin
-  // for a framed request, and of `rpId` for Related Origin Requests), the one with
-  // the passkey's user name first; a login the copy does not hold yet is no target.
+  const saveOrigin = promptOrigin(req);
+  const userLabel = opts.user.name.trim() || opts.user.displayName.trim();
   const targets = useMemo(() => {
     const byId = new Map<string, LoginCopyEntry>();
-    for (const l of loginsOfDomain(logins, req.origin)) {
-      if (!isPendingItem(l.item)) byId.set(l.item, l);
-    }
-    if (req.topOrigin && req.topOrigin !== req.origin) {
-      for (const l of loginsOfDomain(logins, req.topOrigin)) {
-        if (!isPendingItem(l.item) && !byId.has(l.item)) byId.set(l.item, l);
-      }
-    }
-    if (req.relatedOrigin) {
-      for (const l of loginsOfDomain(logins, `https://${req.rpId}`)) {
-        if (!isPendingItem(l.item) && !byId.has(l.item)) byId.set(l.item, l);
+    const embedded = req.topOrigin && req.topOrigin !== saveOrigin;
+    const sites = new Set([req.origin, saveOrigin]);
+    if (embedded || req.relatedOrigin) sites.add(`https://${req.rpId}`);
+    for (const site of sites) {
+      // Save to may offer equivalent domains only outside embedded requests.
+      const matches = embedded ? keyLogins(logins, site) : matchLogins(logins, site);
+      for (const login of matches) {
+        if (!isPendingItem(login.item)) byId.set(login.item, login);
       }
     }
     const list = [...byId.values()];
-    return [...list.filter((l) => l.username === opts.user.name), ...list.filter((l) => l.username !== opts.user.name)];
-  }, [logins, req.origin, req.topOrigin, req.rpId, req.relatedOrigin, opts.user.name]);
-  const [target, setTarget] = useState<string>(() => targets.find((l) => l.username === opts.user.name)?.item ?? 'new');
+    return [...list.filter((l) => sameUsername(l, userLabel)), ...list.filter((l) => !sameUsername(l, userLabel))];
+  }, [logins, saveOrigin, req.origin, req.topOrigin, req.rpId, req.relatedOrigin, userLabel]);
+  const matchedTarget = targets.find((l) => sameUsername(l, userLabel))?.item ?? 'new';
+  const [target, setTarget] = useState<string>(matchedTarget);
+  const userPickedRef = useRef(false);
+  const savingRef = useRef(false);
+  useEffect(() => {
+    if (!userPickedRef.current && target === 'new' && matchedTarget !== 'new') {
+      setTarget(matchedTarget);
+    }
+  }, [matchedTarget, target]);
   const [state, setState] = useState<'idle' | 'busy' | 'done' | 'failed' | 'unknown'>('idle');
-  const ready = useClickGuard();
+  const ready = useClickGuard(!already);
+  const doneReady = useClickGuard(already);
 
   if (already) {
     return (
       <>
-        <Callout look="card" tone="info">{t('passkey.already', { site: new URL(req.topOrigin ?? req.origin).host })}</Callout>
-        <Button action="done" onClick={() => void answer({ kind: 'error', name: 'InvalidStateError' })} className="w-full" />
+        <Callout look="card" tone="info">{t('passkey.already', { site: new URL(saveOrigin).host })}</Callout>
+        <Button action="done" onClick={() => {
+          if (!doneReady()) return;
+          tracePopup('create', req.topOrigin ?? req.origin, 'error', 'save_already_exists');
+          void answer({ kind: 'error', name: 'InvalidStateError' });
+        }} className="w-full" />
+        {other}
       </>
     );
   }
 
   const save = async () => {
+    if (savingRef.current) return;
+    savingRef.current = true;
     setState('busy');
     let made: ReturnType<typeof createSitePasskey>;
     try {
@@ -254,26 +328,28 @@ export function PasskeySaveView({ req, logins, answer, handOff, other }: { req: 
         relatedOriginVerified: req.relatedOrigin === true,
         crossOrigin: req.crossOrigin === true,
         topOrigin: req.topOrigin,
+        alg: pickPasskeyAlgorithm(opts.pubKeyCredParams) ?? COSE_ALG_ES256,
         challenge: bytes(opts.challenge),
         user: { id: bytes(opts.user.id), name: opts.user.name, displayName: opts.user.displayName },
         prf: !!opts.extensions?.prf,
         prfEval: prfValues(opts.extensions?.prf?.eval),
       });
     } catch {
+      tracePopup('create', req.topOrigin ?? req.origin, 'fallback', 'save_create_failed');
       setState('failed');
-      return void answer({ kind: 'fallback' }, false, 2500);
+      return void answer({ kind: 'fallback' });
     }
     const login = targets.find((l) => l.item === target);
-    const saveOrigin = req.topOrigin ?? req.origin;
     const host = new URL(saveOrigin).host;
+    const savedName = userLabel.slice(0, 1000);
     const request = login
       ? {
           item: login.item,
-          set: !login.username && opts.user.name ? { username: opts.user.name.slice(0, 1000) } : {},
+          set: !login.username && savedName ? { username: savedName } : {},
           addPasskeys: [made.passkey],
           base: loginEditBase(login),
         }
-      : { set: { name: displayHost(saveOrigin) || host, url: saveOrigin, username: opts.user.name.slice(0, 1000) }, addPasskeys: [made.passkey] };
+      : { set: { name: displayHost(saveOrigin) || host, url: saveOrigin, username: savedName }, addPasskeys: [made.passkey] };
     const json = registrationResponseJson(made);
     const credential: WireCredential = {
       kind: 'create',
@@ -282,6 +358,7 @@ export function PasskeySaveView({ req, logins, answer, handOff, other }: { req: 
       authenticatorData: json.response.authenticatorData,
       attestationObject: json.response.attestationObject,
       publicKey: json.response.publicKey,
+      publicKeyAlgorithm: json.response.publicKeyAlgorithm,
       clientExtensionResults: { ...json.clientExtensionResults, ...(opts.extensions?.credProps ? { credProps: { rk: true } } : {}) },
     };
     // The background posts the row and answers the tab: the credential once
@@ -303,11 +380,11 @@ export function PasskeySaveView({ req, logins, answer, handOff, other }: { req: 
       <div className="rounded-lg border border-divider bg-surface-2 p-3 shadow-xs space-y-3">
         <div>
           <FieldLabel icon={<User />}>{t('auth:loginForm.usernameLabel')}</FieldLabel>
-          <div className="text-body text-pn truncate" dir="auto">{opts.user.name || opts.user.displayName}</div>
+          <div className="text-body text-pn truncate" dir="auto">{userLabel || req.rpId}</div>
         </div>
         <div>
           <FieldLabel htmlFor="pn-save-to">{t('passkey.saveTo')}</FieldLabel>
-          <Select id="pn-save-to" value={target} onChange={(e) => setTarget(e.target.value)} disabled={state !== 'idle'} className="w-full">
+          <Select id="pn-save-to" value={target} onChange={(e) => { userPickedRef.current = true; setTarget(e.target.value); }} disabled={state !== 'idle'} className="w-full">
             {targets.map((l) => <option key={l.item} value={l.item}>{l.username ? `${l.name} · ${l.username}` : l.name}</option>)}
             <option value="new">{t('shell:quickAdd.types.login')}</option>
           </Select>
@@ -358,7 +435,10 @@ export function PasskeyUseView({ req, logins, pulling = false, answer, other }: 
   // pull (a passkey saved in another browser or device), then hand off to the
   // browser's prompt if still empty or the pull stalls.
   useEffect(() => {
-    if (!rows.length && (!pulling || pullTimedOut)) void answer({ kind: 'fallback' });
+    if (!rows.length && (!pulling || pullTimedOut)) {
+      tracePopup('get', req.topOrigin ?? req.origin, 'fallback', pullTimedOut ? 'use_pull_timeout' : 'use_no_match');
+      void answer({ kind: 'fallback' });
+    }
   }, [rows.length, pulling, pullTimedOut]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const use = async (passkey: SitePasskey) => {
@@ -371,6 +451,7 @@ export function PasskeyUseView({ req, logins, pulling = false, answer, other }: 
         crossOrigin: req.crossOrigin === true,
         topOrigin: req.topOrigin,
         challenge: bytes(opts.challenge),
+        prf: !!opts.extensions?.prf,
         prfEval: prfValues(opts.extensions?.prf?.eval),
         prfEvalByCredential: prfByCredential(opts.extensions?.prf),
       }));
@@ -384,6 +465,7 @@ export function PasskeyUseView({ req, logins, pulling = false, answer, other }: 
         clientExtensionResults: json.clientExtensionResults,
       };
     } catch {
+      tracePopup('get', req.topOrigin ?? req.origin, 'error', 'use_assert_failed');
       return void answer({ kind: 'fallback' });
     }
     await answer({ kind: 'credential', credential });
@@ -406,9 +488,9 @@ export function PasskeyUseView({ req, logins, pulling = false, answer, other }: 
             <button type="button" onClick={() => {
               if (ready()) void use(passkey);
             }} className="grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-lg border border-divider bg-surface-2 px-3 py-2.5 text-start shadow-xs transition-colors hover:border-accent/40">
-              <Tile url={login.urls[0]} letter={login.name || passkey.userName} />
+              <Tile letter={login.name || passkey.userName.trim() || passkey.displayName.trim() || login.username || req.rpId} />
               <span className="min-w-0">
-                <span className="block text-body font-medium text-pn truncate" dir="auto">{passkey.userName || passkey.displayName}</span>
+                <span className="block text-body font-medium text-pn truncate" dir="auto">{passkey.userName.trim() || passkey.displayName.trim() || login.username || req.rpId}</span>
                 <span className="block text-meta text-pn-muted truncate" dir="auto">{login.name}</span>
               </span>
               <Fingerprint aria-hidden="true" className="text-accent" />

@@ -1,0 +1,11 @@
+<resources>
+    <color name="widget_surface">#FFFFFF</color>
+    <color name="widget_border">#18182235</color>
+    <color name="widget_tile">#EFF4FB</color>
+    <color name="widget_chip">#F3F6FB</color>
+    <color name="widget_chip_active">#DCE7FB</color>
+    <color name="widget_text">#182235</color>
+    <color name="widget_secondary">#53657B</color>
+    <color name="widget_accent">#2563EB</color>
+    <color name="widget_track">#E4EBF6</color>
+</resources>

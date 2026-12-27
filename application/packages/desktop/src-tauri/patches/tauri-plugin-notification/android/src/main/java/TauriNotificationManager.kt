@@ -40,6 +40,29 @@ const val REMOTE_INPUT_KEY = "NotificationRemoteInput"
 const val DEFAULT_NOTIFICATION_CHANNEL_ID = "default"
 const val DEFAULT_PRESS_ACTION = "tap"
 
+private const val ACTION_TOKEN = "pn.notification.action"
+
+internal object NotificationActions {
+  @Synchronized
+  fun token(context: Context, create: Boolean = true): String? {
+    val prefs = context.getSharedPreferences(ACTION_TOKEN, Context.MODE_PRIVATE)
+    prefs.getString(ACTION_TOKEN, null)?.let { return it }
+    if (!create) return null
+    val bytes = ByteArray(16).also { java.security.SecureRandom().nextBytes(it) }
+    val token = android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP)
+    return token.takeIf { prefs.edit().putString(ACTION_TOKEN, token).commit() }
+  }
+
+  fun <T> refresh(current: String?, scheduled: String?, original: T, rebuild: (T) -> T): T =
+    if (matches(current, scheduled)) original else rebuild(original)
+
+  fun <T> forward(tap: T?, actions: List<T?>, wrap: (T, String) -> T): Pair<T?, List<T?>> =
+    tap?.let { wrap(it, "tap") } to actions.mapIndexed { i, action -> action?.let { wrap(it, "action-$i") } }
+
+  fun matches(expected: String?, given: String?): Boolean =
+    expected != null && given != null && java.security.MessageDigest.isEqual(expected.toByteArray(), given.toByteArray())
+}
+
 class TauriNotificationManager(
   private val storage: NotificationStorage,
   private val activity: Activity?,
@@ -60,6 +83,9 @@ class TauriNotificationManager(
       Logger.debug(Logger.tags("Notification"), "Activity started without notification attached")
       return null
     }
+    val token = data.getStringExtra(ACTION_TOKEN) ?: return null
+    if (!NotificationActions.matches(NotificationActions.token(context, create = false), token)) return null
+    data.removeExtra(ACTION_TOKEN)
     val isRemovable =
       data.getBooleanExtra(NOTIFICATION_IS_REMOVABLE_KEY, true)
     if (isRemovable) {
@@ -291,6 +317,8 @@ class TauriNotificationManager(
       NotificationDismissReceiver::class.java
     )
     dissmissIntent.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+    if (notification.shownAt != null) dissmissIntent.addCategory("app.tauri.notification.restored")
+    dissmissIntent.putExtra(ACTION_TOKEN, NotificationActions.token(context))
     dissmissIntent.putExtra(NOTIFICATION_INTENT_KEY, notification.id)
     dissmissIntent.putExtra(ACTION_INTENT_KEY, "dismiss")
     val schedule = notification.schedule
@@ -298,7 +326,7 @@ class TauriNotificationManager(
       NOTIFICATION_IS_REMOVABLE_KEY,
       schedule == null || schedule.isRemovable()
     )
-    flags = 0
+    flags = PendingIntent.FLAG_UPDATE_CURRENT
     if (SDK_INT >= Build.VERSION_CODES.S) {
       flags = PendingIntent.FLAG_MUTABLE
     }
@@ -316,7 +344,10 @@ class TauriNotificationManager(
     }
     intent.action = Intent.ACTION_MAIN
     intent.addCategory(Intent.CATEGORY_LAUNCHER)
+    // Showing an existing reminder must not cancel a future alarm's action.
+    if (notification.shownAt != null) intent.addCategory("app.tauri.notification.restored")
     intent.flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+    intent.putExtra(ACTION_TOKEN, NotificationActions.token(context))
     intent.putExtra(NOTIFICATION_INTENT_KEY, notification.id)
     intent.putExtra(ACTION_INTENT_KEY, action)
     intent.putExtra(NOTIFICATION_OBJ_INTENT_KEY, notification.sourceJson)
@@ -338,6 +369,7 @@ class TauriNotificationManager(
       context,
       TimedNotificationPublisher::class.java
     )
+    notificationIntent.putExtra(ACTION_TOKEN, NotificationActions.token(context))
     notificationIntent.putExtra(NOTIFICATION_INTENT_KEY, request.id)
     notificationIntent.putExtra(TimedNotificationPublisher.NOTIFICATION_KEY, notification)
     notificationIntent.putExtra(TimedNotificationPublisher.SHOWN_KEY, shownRecord(request).toString())
@@ -546,6 +578,52 @@ class NotificationDismissReceiver : BroadcastReceiver() {
   }
 }
 
+@Suppress("DEPRECATION")
+private fun <T : android.os.Parcelable> getParcelableExtraLegacy(intent: Intent, key: String): T? =
+  intent.getParcelableExtra(key)
+
+// Retained alarms can outlive the saved request and action group. Only the
+// original mutable PendingIntents still hold the payload and repeat flag.
+// Launch a private activity so the tap can supply just the missing marker.
+class RetainedNotificationAction : Activity() {
+  override fun onPostResume() {
+    super.onPostResume()
+    try {
+      val target = if (SDK_INT >= 33) intent.getParcelableExtra(ORIGINAL, PendingIntent::class.java)
+        else getParcelableExtraLegacy<PendingIntent>(intent, ORIGINAL)
+      if (target == null || target.creatorPackage != packageName) return
+      val marker = NotificationActions.token(this) ?: return
+      val fill = Intent().putExtra(ACTION_TOKEN, marker)
+      val options = if (SDK_INT >= 34) android.app.ActivityOptions.makeBasic().apply {
+        pendingIntentBackgroundActivityStartMode = if (SDK_INT >= 36)
+          android.app.ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOW_IF_VISIBLE
+        else android.app.ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED
+      }.toBundle() else null
+      target.send(this, 0, fill, null, null, null, options)
+    } catch (_: PendingIntent.CanceledException) {
+      // The reminder was withdrawn after the tap.
+    } finally {
+      finish()
+    }
+  }
+
+  companion object {
+    private const val ORIGINAL = "original"
+
+    fun attach(context: Context, id: Int, posted: android.app.Notification) {
+      val buttons = posted.actions.orEmpty()
+      val (tap, actions) = NotificationActions.forward(posted.contentIntent, buttons.map { it.actionIntent }) { target, slot ->
+        val wrapper = Intent(context, RetainedNotificationAction::class.java)
+          .setAction("app.tauri.notification.$slot")
+          .putExtra(ORIGINAL, target)
+        PendingIntent.getActivity(context, id, wrapper, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+      }
+      posted.contentIntent = tap
+      buttons.forEachIndexed { i, button -> button.actionIntent = actions[i] }
+    }
+  }
+}
+
 class TimedNotificationPublisher : BroadcastReceiver() {
   /**
    * Restore and present notification
@@ -559,7 +637,7 @@ class TimedNotificationPublisher : BroadcastReceiver() {
         android.app.Notification::class.java
       )
     } else {
-      getParcelableExtraLegacy(intent, NOTIFICATION_KEY)
+      getParcelableExtraLegacy<android.app.Notification>(intent, NOTIFICATION_KEY)
     }
     notification?.`when` = System.currentTimeMillis()
     val id = intent.getIntExtra(NOTIFICATION_INTENT_KEY, Int.MIN_VALUE)
@@ -573,7 +651,13 @@ class TimedNotificationPublisher : BroadcastReceiver() {
       NotificationPlugin.triggerNotification(savedNotification)
     }
 
-    notificationManager.notify(id, notification)
+    val posted = notification?.let { alarm ->
+      NotificationActions.refresh(NotificationActions.token(context), intent.getStringExtra(ACTION_TOKEN), alarm) {
+        // A calendar alarm clones the intent for its next occurrence. Do not wrap a wrapper.
+        it.clone().also { copy -> RetainedNotificationAction.attach(context, id, copy) }
+      }
+    }
+    notificationManager.notify(id, posted)
     intent.getStringExtra(SHOWN_KEY)?.let {
       try {
         storage.keepShown(id, JSONObject(it), notification?.`when` ?: System.currentTimeMillis())
@@ -583,11 +667,6 @@ class TimedNotificationPublisher : BroadcastReceiver() {
     if (!rescheduleNotificationIfNeeded(context, intent, id)) {
       storage.deleteNotification(id.toString())
     }
-  }
-
-  @Suppress("DEPRECATION")
-  private fun getParcelableExtraLegacy(intent: Intent, string: String): android.app.Notification? {
-    return intent.getParcelableExtra(string)
   }
 
   @SuppressLint("MissingPermission", "SimpleDateFormat")

@@ -1,12 +1,14 @@
 import { HelpChip } from '../HelpChip';
 import type { UpgradeTrigger } from '../UpgradeModal';
 import { proUnlocked } from '../demo';
-import { PencilSimple, UserSwitch, Eye, EyeSlash, Stack } from '../icons';
-import { SpaceGlyph, SpaceIconPicker } from '../SpaceSwitch';
-import { SPACE_NAME_MAX, SPACE_SLOTS, type ResolvedSpace, type SpareSpaceId } from '../spaces';
+import { Check, PencilSimple, UserSwitch, Eye, EyeSlash, Heartbeat, Stack, SquaresFour, UsersThree } from '../icons';
+import { SharedSpaceGlyph, SpaceGlyph, SpaceIconPicker } from '../SpaceSwitch';
+import type { SharedSpaceSummary } from '../collab/sharedSpacesIndex';
+import { isSpaceSection, SPACE_NAME_MAX, SPACE_SECTIONS, SPACE_SLOTS, type ResolvedSpace, type SpaceSection, type SpareSpaceId } from '../spaces';
+import { viewRows } from '../viewRows';
 import { clipGraphemes } from '../clipText';
 import { InlineRenameField } from '../ui';
-import { ROW_TITLE, SectionEyebrow, SETTINGS_GROUP, SETTINGS_HELP } from '../settingsUI';
+import { ROW_TITLE, SectionEyebrow, SETTINGS_CARD, SETTINGS_CARD_GRID, SETTINGS_CARD_ON, SETTINGS_CARD_REST, SETTINGS_GROUP, SETTINGS_HELP } from '../settingsUI';
 import { Switch } from '../Switch';
 import { Badge, Button, DashedAddButton, DeleteButton, GlyphTile, IconButton, Modal, ModalFooter, ProMark } from '../ui';
 import type { SheetT, ShellT, SpacesApi, SheetSettings, SpaceEdit } from './types';
@@ -18,7 +20,7 @@ import type { ThemePreviewGuard } from './useThemePreviewGuard';
  * A render function `AppearanceSheet` calls, not a component, so React keeps
  * the rows across a tab switch. It must never call a hook; state is in the sheet.
  */
-export function listsSpacesRows({ t, tShell, isPro, onOpenUpgrade, spacesApi, settings, spaceEdit, guard }: {
+export function listsSpacesRows({ t, tShell, isPro, onOpenUpgrade, spacesApi, settings, spaceEdit, guard, sharedSpaces }: {
   t: SheetT;
   tShell: ShellT;
   isPro: boolean;
@@ -27,13 +29,24 @@ export function listsSpacesRows({ t, tShell, isPro, onOpenUpgrade, spacesApi, se
   settings: SheetSettings;
   spaceEdit: SpaceEdit;
   guard: ThemePreviewGuard;
+  sharedSpaces?: {
+    spaces: readonly SharedSpaceSummary[];
+    onOpenSpace: (spaceId: string) => void;
+  };
 }) {
-  const { liveSpaces, spaceName, hiddenSpaces, liveRootCounts, emptyOffSlot, setSpaceOn, clearHiddenSpace, openCreateSpace } = spacesApi;
+  const { liveSpaces, spaceName, hiddenSpaces, liveRootCounts, emptyOffSlot, setSpaceOn, clearHiddenSpace, openCreateSpace, isSpaceTrackersOn, setSpaceTrackers, isSpaceSectionOn, setSpaceSection, setSpaceHiddenSections, spaceHiddenSections } = spacesApi;
   const { spaces, onSpacesChange } = settings;
   const {
-    spacesOn, renamingId, setRenamingId, renameDraft, setRenameDraft, renameError, setRenameError, commitSpaceRename,
+    spacesOn, editingSectionSpace, setEditingSectionSpace, renamingId, setRenamingId, renameDraft, setRenameDraft, renameError, setRenameError, commitSpaceRename,
     setIconPickerFor, setConfirmHide,
   } = spaceEdit;
+  const sectionRows = viewRows(tShell).filter((r) => isSpaceSection(r.key));
+  const selectedSpace = liveSpaces.find((s) => s.id === editingSectionSpace) ?? liveSpaces[0];
+  const selectedHidden = selectedSpace ? spaceHiddenSections(selectedSpace.id) : [];
+  const selectedTrackersOn = selectedSpace ? isSpaceTrackersOn(selectedSpace.id) : true;
+  const selectedEnabledTotal = SPACE_SECTIONS.length - selectedHidden.length + (selectedTrackersOn ? 1 : 0);
+  const selectedTotal = SPACE_SECTIONS.length + 1;
+  const onlyOneSectionLeft = SPACE_SECTIONS.length - selectedHidden.length <= 1;
   const { upgradeHandoffRef } = guard;
   const spacesRows = (
     <>
@@ -144,6 +157,108 @@ export function listsSpacesRows({ t, tShell, isPro, onOpenUpgrade, spacesApi, se
             )}
           </div>
 
+          {selectedSpace && (
+            <div data-setting="appearance.spaceTrackers" className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <SectionEyebrow icon={SquaresFour}>{tShell('spaces.sectionsPerSpace')}</SectionEyebrow>
+                {selectedEnabledTotal < selectedTotal && (
+                  <Button
+                    variant="secondary"
+                    icon={<Eye aria-hidden="true" />}
+                    onClick={() => {
+                      setSpaceHiddenSections(selectedSpace.id, []);
+                      if (!selectedTrackersOn) setSpaceTrackers(selectedSpace.id, true);
+                    }}
+                  >
+                    {tShell('calendar.feedsAllOn')}
+                  </Button>
+                )}
+              </div>
+              <p className={SETTINGS_HELP}>{tShell('spaces.sectionsPerSpaceHelp')}</p>
+              <div className="flex flex-wrap gap-1.5" role="tablist" aria-label={tShell('spaces.sectionsPerSpace')}>
+                {liveSpaces.map((s) => {
+                  const active = s.id === selectedSpace.id;
+                  const onCount = SPACE_SECTIONS.length - spaceHiddenSections(s.id).length + (isSpaceTrackersOn(s.id) ? 1 : 0);
+                  return (
+                    <button
+                      key={s.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      onClick={() => setEditingSectionSpace(s.id)}
+                      className={`${SETTINGS_CARD} !py-1.5 !px-2.5 text-small font-medium cursor-pointer ${
+                        active ? `${SETTINGS_CARD_ON} text-accent` : `${SETTINGS_CARD_REST} text-pn`
+                      }`}
+                    >
+                      <SpaceGlyph space={s.id} size={14} />
+                      <span dir="auto" className="max-w-32 truncate">{s.name}</span>
+                      <span className="text-meta tabular-nums">{onCount}/{selectedTotal}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              <div className={SETTINGS_CARD_GRID} role="group" aria-label={tShell('spaces.sectionsInSpace', { space: selectedSpace.name })}>
+                {sectionRows.map((r) => {
+                  const sec = r.key as SpaceSection;
+                  const on = isSpaceSectionOn(selectedSpace.id, sec);
+                  const disabled = on && onlyOneSectionLeft;
+                  return (
+                    <button
+                      key={sec}
+                      type="button"
+                      aria-pressed={on}
+                      disabled={disabled}
+                      data-space-section-tile={`${selectedSpace.id}:${sec}`}
+                      onClick={() => setSpaceSection(selectedSpace.id, sec, !on)}
+                      className={`${SETTINGS_CARD} ${disabled ? 'cursor-default' : 'cursor-pointer'} ${on ? SETTINGS_CARD_ON : SETTINGS_CARD_REST}`}
+                    >
+                      <span className={on ? 'shrink-0 text-accent' : 'shrink-0 text-pn-muted opacity-55'}>
+                        <r.icon size={18} aria-hidden="true" />
+                      </span>
+                      <span className={`min-w-0 flex-1 truncate text-body font-medium ${on ? 'text-pn' : 'text-pn-muted'}`}>
+                        {r.label}
+                      </span>
+                      <span
+                        aria-hidden="true"
+                        className={`inline-flex h-4 w-4 shrink-0 items-center justify-center rounded border ${
+                          on ? 'border-accent-fill bg-accent-fill text-white' : 'border-divider bg-surface-0 text-transparent'
+                        }`}
+                      >
+                        {on && <Check size={11} weight="bold" />}
+                      </span>
+                    </button>
+                  );
+                })}
+                <button
+                  type="button"
+                  aria-pressed={selectedTrackersOn}
+                  data-space-tracker-tile={selectedSpace.id}
+                  onClick={() => setSpaceTrackers(selectedSpace.id, !selectedTrackersOn)}
+                  className={`${SETTINGS_CARD} cursor-pointer ${selectedTrackersOn ? SETTINGS_CARD_ON : SETTINGS_CARD_REST}`}
+                >
+                  <span className={selectedTrackersOn ? 'shrink-0 text-accent' : 'shrink-0 text-pn-muted opacity-55'}>
+                    <Heartbeat size={18} aria-hidden="true" />
+                  </span>
+                  <span className="min-w-0 flex-1 flex flex-col">
+                    <span className={`truncate text-body font-medium ${selectedTrackersOn ? 'text-pn' : 'text-pn-muted'}`}>
+                      {t('notes:settings.trackersLabel')}
+                    </span>
+                    <span className="truncate text-meta text-pn-muted">{tShell('spaces.trackersSub')}</span>
+                  </span>
+                  <span
+                    aria-hidden="true"
+                    className={`inline-flex h-4 w-4 shrink-0 items-center justify-center rounded border ${
+                      selectedTrackersOn ? 'border-accent-fill bg-accent-fill text-white' : 'border-divider bg-surface-0 text-transparent'
+                    }`}
+                  >
+                    {selectedTrackersOn && <Check size={11} weight="bold" />}
+                  </span>
+                </button>
+              </div>
+              <p className={SETTINGS_HELP}>{tShell('spaces.showTrackersInHelp')}</p>
+            </div>
+          )}
+
           {hiddenSpaces.length > 0 && (
             <div className="space-y-2">
               <div className="flex items-center justify-between gap-2">
@@ -188,6 +303,33 @@ export function listsSpacesRows({ t, tShell, isPro, onOpenUpgrade, spacesApi, se
             </div>
           )}
 
+          {sharedSpaces && sharedSpaces.spaces.length > 0 && (
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <SectionEyebrow icon={UsersThree}>{tShell('spaces.sharedSpaces')}</SectionEyebrow>
+                <span className="text-meta text-pn-muted tabular-nums">{sharedSpaces.spaces.length}</span>
+              </div>
+              <div className={SETTINGS_GROUP}>
+                {sharedSpaces.spaces.map((sp) => (
+                  <div key={sp.spaceId} className="flex items-center gap-3 px-3 py-2.5">
+                    <GlyphTile size={36} color="var(--color-accent)">
+                      <SharedSpaceGlyph icon={sp.icon} size={18} />
+                    </GlyphTile>
+                    <div className="min-w-0 flex-1">
+                      <span dir="auto" className="block truncate text-body font-medium text-pn">{sp.name}</span>
+                      <span className={`block truncate ${SETTINGS_HELP}`}>
+                        {t('collab:workspace.deviceCount', { count: sp.memberCount, defaultValue: `${sp.memberCount}` })}
+                      </span>
+                    </div>
+                    <Button action="open" onClick={() => sharedSpaces.onOpenSpace(sp.spaceId)}>
+                      {tShell('contacts.open')}
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           <HelpChip surface="spaces" />
         </div>
       )}
@@ -214,7 +356,9 @@ export function hideSpaceConfirm({ tShell, spacesApi, spaceEdit }: {
         className="max-w-md p-6 space-y-4"
       >
         <p className="text-body text-pn-soft">
-          {hideCount > 0
+          {spacesApi.occupied?.has(confirmHide.id)
+            ? tShell('spaces.hideSpaceInUse', { space: confirmHide.name, home: spaceName('personal') })
+            : hideCount > 0
             ? tShell('spaces.hideSpaceConfirm', { space: confirmHide.name, count: hideCount, home: spaceName('personal') })
             : tShell('spaces.hideSpaceConfirmEmpty', { space: confirmHide.name })}
         </p>

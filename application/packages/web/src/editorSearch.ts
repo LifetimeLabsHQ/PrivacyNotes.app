@@ -104,9 +104,11 @@ function findMatches(doc: PMNode, query: string, caseSensitive: boolean, exactTa
       const labels =
         node.type.name === 'attachment'
           ? [node.attrs['filename'] as string | null]
-          : node.type.name === 'image'
-            ? [node.attrs['alt'] as string | null, node.attrs['title'] as string | null]
-            : [];
+          : node.type.name === 'inlineBadge'
+            ? [node.attrs.label as string]
+            : node.type.name === 'image'
+              ? [node.attrs['alt'] as string | null, node.attrs['title'] as string | null]
+              : [];
       if (labels.some((label) => { re.lastIndex = 0; return !!label && re.test(label); })) {
         nodeMatches.push({ from: pos, to: pos + node.nodeSize, node: true });
       }
@@ -247,7 +249,7 @@ export function clearSearch(view: EditorView): void {
 export type SearchInfo = {
   active: number;
   total: number;
-  /** The active match is an attachment chip, which replace must refuse. */
+  /** The active match is an atom whose label cannot be replaced as text. */
   activeIsNode: boolean;
 };
 

@@ -63,6 +63,12 @@ export function cachedBip39Wordlist(lang: Bip39WordlistLang): readonly string[] 
   return cache.get(lang) ?? null;
 }
 
+/** Every wordlist loaded so far, English first: the password rating knows
+ *  a generated passphrase's words by them. */
+export function loadedBip39Wordlists(): readonly (readonly string[])[] {
+  return [...cache.values()];
+}
+
 /** Lazy-load one of the official 2,048-word BIP-39 wordlists. */
 export async function loadBip39Wordlist(lang: Bip39WordlistLang): Promise<readonly string[]> {
   const hit = cache.get(lang);

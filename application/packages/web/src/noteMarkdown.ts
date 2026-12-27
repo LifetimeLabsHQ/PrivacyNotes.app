@@ -1,6 +1,9 @@
+import { isStandaloneType } from './tasks/standaloneType';
 import type { LocalNote } from './db';
 import { oneLineTitle } from './oneLineTitle';
 import { FRONT_MATTER_LOCATION, FRONT_MATTER_LOCATION_NAME, LOCATION_KEY, readLocation } from './noteLocation';
+import { IMPORT_SOURCE_KEY } from './schedule';
+import { isCheckInKey } from './trackerTypes';
 
 /**
  * A front-matter value a reader would not hand back as the text it is: one
@@ -50,12 +53,24 @@ export function noteToMarkdown(
   note: LocalNote,
   fullMeta = false,
   folderPath: string[] = [],
+  includeTrackers = true,
 ): string {
+  // Reading exports project the task before replacing any media URLs.
+  if (!fullMeta && isStandaloneType(note.type)) throw new TypeError('Expected a reading copy');
   const place = readLocation(note.trackers);
-  const { [LOCATION_KEY]: _place, healthSync: _healthSync, ...portableTrackers } = note.trackers ?? {};
-  const trackersLine = fullMeta && _healthSync !== undefined
-    ? { ...portableTrackers, healthSync: _healthSync }
+  const { [LOCATION_KEY]: _place, healthSync: _healthSync, [IMPORT_SOURCE_KEY]: _importKey, ...portableTrackers } = note.trackers ?? {};
+  const visiblePortableTrackers = !fullMeta && !includeTrackers && note.type === 'journal'
+    ? Object.fromEntries(
+        Object.entries(portableTrackers).filter(([k]) => !isCheckInKey(k) && k !== 'weekReflection' && k !== 'backfilled'),
+      )
     : portableTrackers;
+  const trackersLine = fullMeta
+    ? {
+        ...portableTrackers,
+        ...(_healthSync !== undefined ? { healthSync: _healthSync } : {}),
+        ...(_importKey !== undefined ? { [IMPORT_SOURCE_KEY]: _importKey } : {}),
+      }
+    : visiblePortableTrackers;
   const fm: string[] = ['---'];
   fm.push(`title: ${quoteTitle(oneLineTitle(note.title))}`);
   fm.push(`created: ${note.createdAt}`);
@@ -153,33 +168,11 @@ export function unescapeSingleQuotes(inner: string): string {
   return inner.replace(/''/g, "'");
 }
 
-/**
- * Remove the padding `noteToMarkdown` adds around a body, on the way back in.
- *
- * The exact inverse of the `\n\n` separator and the trailing `\n` above, and
- * it lives here so the two halves of that contract cannot drift apart. Every
- * reader of this format needs it: `import/privacynotes.ts` kept the padding
- * and `import/markdown.ts` over-removed it, which were the two halves of
- * backlog #148.
- *
- * NEWLINES ONLY - never `.trim()`. Four leading spaces are an indented code
- * block, and trimming them demotes it to a paragraph: a silent change to what
- * the note renders as, which is worse than the blank line being fixed. Same
- * for trailing spaces, which are markdown's hard line break.
- *
- * Why the padding survived a read at all: the front-matter regexes end in
- * `\r?\n?`, which consumes at most ONE newline after the closing fence, so
- * the blank separator line stays attached to the body. Left there it
- * compounds, because the padded body is what the next export serializes.
- */
+/** Only LF and CRLF pad the body. Markdown uses leading spaces for code
+ *  blocks and trailing spaces for hard breaks, so .trim() changes the note. */
 export function stripFrontMatterPadding(body: string): string {
-  // Walked rather than matched. The two anchored patterns this replaces
-  // backtrack: a long run of newlines that does not reach the end of the
-  // string made the trailing one try and fail at every position, which is
-  // quadratic, and every imported file passes through here on the main
-  // thread before anybody has agreed to the import. The unit is an optional
-  // carriage return followed by a line feed, exactly as before, so a lone
-  // carriage return is not padding and survives.
+  // A linear scan avoids quadratic regex backtracking on long newline runs
+  // in untrusted files during import preview.
   let start = 0;
   const len = body.length;
   while (start < len) {
@@ -207,7 +200,8 @@ export function stripFrontMatterPadding(body: string): string {
 export function parseTrackers(raw: string | undefined): Record<string, unknown> | undefined {
   if (!raw || !raw.trim().startsWith('{')) return undefined;
   try {
-    const parsed: unknown = JSON.parse(raw.trim());
+    const parsed: unknown = JSON.parse(raw.trim(), (key, value: unknown) =>
+      key === '__proto__' || key === 'constructor' || key === 'prototype' ? undefined : value);
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return undefined;
     const obj = parsed as Record<string, unknown>;
     return Object.keys(obj).length > 0 ? obj : undefined;

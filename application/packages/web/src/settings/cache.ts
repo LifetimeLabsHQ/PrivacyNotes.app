@@ -2,36 +2,40 @@
 // of the settings sync. Part of the settings sync; userSettings.ts is the
 // public entry point.
 import { credentialKey, isDemoMode } from '../demo';
+import { folderLookKey } from '../itemStyles';
 import { settingsLocalKey } from '../settingsLocalKey';
 import { settleStoredSession } from '../sessionSeal';
 import { isTrustedDevice, tabSecrets } from '../trustStorage';
 import { hasPinWrap, PIN_CHANGE_LOST_KEY } from '../pin';
 import { logAuthEvent } from '../authDiag';
 import { mayWriteUnstamped, signedOutSince, type SignInStamp } from '../liveSignIn';
-import { CREDENTIAL_FIELDS, defaultSettings, type UserSettings } from '../userSettingsShape';
+import { changedCredentials, defaultSettings, type UserSettings } from '../userSettingsShape';
+import type { TrackerSettings } from '../trackerTypes';
 import { fromLockedRead, pickSealed, readableBase, readSealedSettings, removeSealedSettings, settingsSealOn, splitVersionHere, stripSealed, withPlaceholders, writeSealedSettings } from '../settingsSeal';
 import { currentKeyEpoch, epochOf, holdsEpoch, noteAccountEpoch } from '../keyRing';
 import { reportPhraseReplaced } from '../phraseReplaced';
 import { localDataKeyCopy, onLocalDataKeyCleared, onLocalDataKeyReplaced } from '../localKey';
 import { type LocalCache, epochField, type SplitMeta, type OpenedEnvelope } from './cacheShape';
 import { hydrate, olderStamp, DEVICE_SETTINGS, PIN_GROUP_KEY, OWN_RULE_KEYS } from './hydrate';
-import { fingerprint, canonicalJson, type PinWrapFields, NULL_WRAP, pickWrap, pickHash, mergeSettings } from './merge';
-import { readSplitCacheMeta, nextSplitCacheMeta, clearPinDirtyMeta } from './splitStorage';
+import { fingerprint, canonicalJson, type PinWrapFields, NULL_WRAP, pickWrap, pickHash, mergeSettings, mergeTrackerPrefs, mergeWritingDays } from './merge';
+import { syncedRowRevOf, readSplitCacheMeta, nextSplitCacheMeta, clearPinDirtyMeta } from './splitStorage';
 
 /**
  * The module state of the settings sync, one object that the modules of
  * settings/ share. A `vi.resetModules()` gives each import a fresh one.
  */
 export const settingsState: {
+  trashPolicyPending: boolean;
   sealedUnreadableLogged: boolean;
   /** Module-memory nonce of the last clean server settings read/write for this account. */
-  lastSyncedSettings: { pubkey: string; nonce: string | null } | null;
+  lastSyncedSettings: { pubkey: string; nonce: string | null; trashDays: number } | null;
   /** One-shot hint passed from sync_tick into the next syncUserSettings() call. */
   pendingSettingsTick: { pubkey: string; nonce: string | null; keyEpoch: number | null } | null;
   /** The settings rows of this tab's passes have named only key epochs this
    *  device holds; set once a row of another one was logged. */
   epochUnknownLogged: boolean;
 } = {
+  trashPolicyPending: false,
   sealedUnreadableLogged: false,
   lastSyncedSettings: null,
   pendingSettingsTick: null,
@@ -333,6 +337,15 @@ function absorbSealedPart(
     const was = sealedBase[k];
     if (was === undefined ? sealedDirty : fingerprint(sealedRec[k]) !== was) out[k] = sealedRec[k];
   }
+  if (plainPulled && 'trackerSettings' in sealedFields) {
+    out.trackerSettings = mergeTrackerPrefs(
+      sealed.trackerSettings,
+      out.trackerSettings as TrackerSettings,
+      plain.trackerSettings,
+      sealedBase,
+      sealedDirty,
+    );
+  }
   return out as unknown as UserSettings;
 }
 
@@ -346,7 +359,7 @@ export function savedSince(seen: LocalCache): boolean {
   return now.updatedAt !== seen.updatedAt || now.settings.settingsRev !== seen.settings.settingsRev;
 }
 
-export function writeLocal(cache: LocalCache): void {
+export function writeLocal(cache: LocalCache): boolean {
   // The stored session follows the lock from the same place (sessionSeal.ts),
   // in a microtask, once the writes below have landed.
   queueMicrotask(settleStoredSession);
@@ -360,6 +373,7 @@ export function writeLocal(cache: LocalCache): void {
   // key, so its sealed part stays as it was: the wrap in it opens only with
   // the phrase, and every reader takes the cache as withheld.
   const toDisk = trusted && !wrapWithheld ? diskShape(cache) : diskShape({ ...cache, settings: { ...cache.settings, ...NULL_WRAP } }, false);
+  if (!toDisk) return false;
   // A trusted device that knows its wrap writes the shape it always had,
   // plus the synced counter: without it the next read takes the counter of
   // the unsent saves for the synced one (readLocal). Every other write
@@ -372,9 +386,9 @@ export function writeLocal(cache: LocalCache): void {
     try {
       localStorage.setItem(localKey(), JSON.stringify(toDisk({ ...stored, ...ownedField, syncedRev })));
     } catch {
-      /* storage full / disabled - we fall back to in-memory only */
+      return false;
     }
-    return;
+    return true;
   }
   try {
     localStorage.setItem(
@@ -389,12 +403,12 @@ export function writeLocal(cache: LocalCache): void {
       })),
     );
   } catch {
-    /* storage full / disabled - we fall back to in-memory only */
+    return false;
   }
   // The side key belongs to an untrusted tab that knows the wrap. An absent
   // side key is the record that the fields are unknown here, and writing
   // four nulls over it would turn "not read yet" into "removed".
-  if (trusted || wrapWithheld) return;
+  if (trusted || wrapWithheld) return true;
   try {
     tabSecrets.setItem(wrapSideKey(), JSON.stringify(pickWrap(cache.settings)));
     const marker = cache.syncedKeys?.[PIN_GROUP_KEY];
@@ -405,6 +419,7 @@ export function writeLocal(cache: LocalCache): void {
     // safe side: the device then sends nothing for these fields until a
     // pass has read them from the server.
   }
+  return true;
 }
 
 /**
@@ -415,8 +430,15 @@ export function writeLocal(cache: LocalCache): void {
  * the next read with a key merges it back. A locked cache never seals: its
  * sealed settings are placeholders, so the sealed part on the disk stands.
  */
-function diskShape(cache: LocalCache, holdsWrap = true): <T extends { settings: UserSettings; updatedAt: string; everPulled: boolean }>(env: T) => T {
-  if (!settingsSealOn() || !(cache.sealedLocked || writeSealedSettings(cache.settings, cache.syncedKeys, cache.dirty, cache.wrapUnknown === true))) return (env) => env;
+function diskShape(cache: LocalCache, holdsWrap = true): null | (<T extends { settings: UserSettings; updatedAt: string; everPulled: boolean }>(env: T) => T) {
+  if (!settingsSealOn()) return (env) => env;
+  if (!cache.sealedLocked && !writeSealedSettings(cache.settings, cache.syncedKeys, cache.dirty, cache.wrapUnknown === true)) {
+    // A failed seal must not turn a split cache into a plaintext write.
+    const key = localDataKeyCopy();
+    if (!key) return (env) => env;
+    key.fill(0);
+    return null;
+  }
   // A write from a locked read keeps the sealed part as it is, so it keeps
   // what the readable part held beside it too: a version 2 envelope's
   // readable PIN wrap, and its version, which says where the wrap is. A
@@ -457,6 +479,16 @@ export function loadLocalSettings(): UserSettings {
   return readLocal().settings;
 }
 
+/** A null nonce means no settings row. Undefined withholds permission to purge. */
+export function trashPolicyNonce(days?: number): string | null | undefined {
+  const current = readLocal();
+  const accepted = settingsState.lastSyncedSettings;
+  const localDays = current.settings.autoDeleteTrashDays;
+  if (settingsState.trashPolicyPending || current.sealedLocked || !localDays ||
+      (days !== undefined && days !== localDays) || (accepted && accepted.trashDays !== localDays)) return undefined;
+  return accepted?.nonce ?? null;
+}
+
 /**
  * Whether a settings write may land. A sign-out clears this cache, and a
  * write after it would put the account's settings back on a signed-out
@@ -480,7 +512,11 @@ function settingsWriteAllowed(since?: SignInStamp): boolean {
  * nothing and returns `next` as it came.
  */
 export function saveLocalSettings(next: UserSettings, since?: SignInStamp): UserSettings {
-  if (!settingsWriteAllowed(since)) return next;
+  return persistSettings(next, since);
+}
+
+function persistSettings(next: UserSettings, since?: SignInStamp, fallback?: UserSettings): UserSettings {
+  if (!settingsWriteAllowed(since)) return fallback ?? next;
   // These fields are write-once-forward and must survive a stale save:
   // callers hand us whole settings objects out of React state, and that
   // state can predate a write another code path made in the meantime
@@ -495,6 +531,8 @@ export function saveLocalSettings(next: UserSettings, since?: SignInStamp): User
   if (stored.notesCreated > next.notesCreated) {
     next = { ...next, notesCreated: stored.notesCreated };
   }
+  const writingDays = mergeWritingDays(next.writingDays, stored.writingDays);
+  if (writingDays !== next.writingDays) next = { ...next, writingDays };
   if (stored.milestonesSeen.some((k) => !next.milestonesSeen.includes(k))) {
     next = {
       ...next,
@@ -504,6 +542,10 @@ export function saveLocalSettings(next: UserSettings, since?: SignInStamp): User
   const firstSeen = olderStamp(stored.firstSeenAt, next.firstSeenAt);
   if (firstSeen !== next.firstSeenAt) {
     next = { ...next, firstSeenAt: firstSeen };
+  }
+  const launchFirstSeen = olderStamp(stored.launchFirstSeenAt, next.launchFirstSeenAt);
+  if (launchFirstSeen !== next.launchFirstSeenAt) {
+    next = { ...next, launchFirstSeenAt: launchFirstSeen };
   }
   if (stored.ratingDone && !next.ratingDone) {
     next = { ...next, ratingDone: true };
@@ -542,11 +584,29 @@ export function saveLocalSettings(next: UserSettings, since?: SignInStamp): User
     ...epochField(current.keyEpoch),
     ...(nextSplitCacheMeta(current, stored, next)),
   };
-  writeLocal(cache);
+  // The sealed tree can land before the envelope runs out of room. A retry
+  // must not create another folder beside a partially written first one.
+  let prior: string | null | undefined;
+  if (fallback && settingsSealOn()) {
+    try {
+      prior = localStorage.getItem(SEALED_SETTINGS_KEY);
+    } catch {
+      return fallback;
+    }
+  }
+  const saved = writeLocal(cache);
+  if (!saved) {
+    if (prior !== undefined && settingsWriteAllowed(since)) putRaw(localStorage, SEALED_SETTINGS_KEY, prior);
+    settingsState.trashPolicyPending = true;
+    settingsState.lastSyncedSettings = null;
+  }
   // Asked again once written: another tab's sign-out can fall between the
   // check and the write, and its own clear at the end takes this one too.
-  if (!settingsWriteAllowed(since)) clearLocalSettings();
-  return next;
+  if (!settingsWriteAllowed(since)) {
+    clearLocalSettings();
+    return fallback ?? next;
+  }
+  return saved ? next : fallback ?? next;
 }
 
 /**
@@ -571,7 +631,15 @@ export function updateLocalSettings(
 ): UserSettings {
   const prev = readLocal().settings;
   const next = updater(prev);
-  return next === prev ? prev : saveLocalSettings(next, since);
+  if (next === prev) return prev;
+  // An id returned to a picker can immediately become a note's destination.
+  const tree = next.folders !== prev.folders || next.spaceSlots !== prev.spaceSlots ||
+    (next.itemStyles !== prev.itemStyles && prev.folders.some((f) => {
+      const key = folderLookKey(f.id);
+      return !f.parentId && next.itemStyles[key]?.space !== prev.itemStyles[key]?.space;
+    }));
+  if (tree && fromLockedRead(prev)) return prev;
+  return persistSettings(next, since, tree ? prev : undefined);
 }
 
 /** Whether this device holds a settings change the server has not seen. */
@@ -587,6 +655,14 @@ export function hasUnpushedSettings(): boolean {
  */
 export function hasSettingsPulled(): boolean {
   return readLocal().everPulled;
+}
+
+export function localSettingsCleanupMeta() {
+  const cache = readLocal();
+  return {
+    settingsObjNonce: cache.settingsObjNonce,
+    rowFloor: cache.everPulled || cache.syncedRowRev !== undefined || cache.settingsObjNonce ? syncedRowRevOf(cache) : 0,
+  };
 }
 
 function clearSyncedSettingsCache(): void {
@@ -697,7 +773,7 @@ export function saveCredential(
 ): boolean {
   const before = readLocal().settings;
   if (replacing && (before.pinSalt !== replacing.pinSalt || before.pinHash !== replacing.pinHash)) return false;
-  const changed = CREDENTIAL_FIELDS.filter((k) => next[k] !== base[k]);
+  const changed = changedCredentials(base, next);
   const priorEnvelope = readRaw(localStorage, localKey());
   const priorSealed = readRaw(localStorage, SEALED_SETTINGS_KEY);
   const priorSide = readRaw(tabSecrets, wrapSideKey());
@@ -745,22 +821,14 @@ function putRaw(store: Storage, key: string, value: string | null): void {
  * that reads one stops before any write.
  */
 export function rowEpochUnknown(row: { key_epoch?: number }): boolean {
-  const epoch = epochOf(row.key_epoch);
-  if (holdsEpoch(epoch)) return false;
-  noteAccountEpoch(epoch);
-  // Above this device's own keys: the account changed its phrase after this
-  // device took them. auth.tsx asks for the new one (phraseReplaced.ts).
-  if (epoch > currentKeyEpoch()) reportPhraseReplaced('settings');
-  if (!settingsState.epochUnknownLogged) {
-    settingsState.epochUnknownLogged = true;
-    logAuthEvent('settings:epoch-unknown', { epoch: Number.isFinite(epoch) ? epoch : null });
-  }
-  return true;
+  return ptrEpochUnknown(epochOf(row.key_epoch));
 }
 
 export function ptrEpochUnknown(epoch: number): boolean {
   if (holdsEpoch(epoch)) return false;
   noteAccountEpoch(epoch);
+  // Above this device's own keys: the account changed its phrase after this
+  // device took them. auth.tsx asks for the new one (phraseReplaced.ts).
   if (epoch > currentKeyEpoch()) reportPhraseReplaced('settings');
   if (!settingsState.epochUnknownLogged) {
     settingsState.epochUnknownLogged = true;

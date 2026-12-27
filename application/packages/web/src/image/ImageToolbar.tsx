@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { HoverLabel } from '../HoverLabel';
 import { editorViewportInfo } from '../TableControls';
-import { ArrowsOutSimple, Check, Copy, Download, LinkSimple, Subtitles, TextAlignCenter, TextAlignLeft, TextAlignRight, TextT, X } from '../icons';
+import { ArrowsOutSimple, Check, Copy, Download, LinkSimple, Scan, Subtitles, TextAlignCenter, TextAlignLeft, TextAlignRight, TextT, X } from '../icons';
 import { computeImageToolbarPlacement, effectiveImageAlign, type ImageToolbarAlign } from '../imageToolbarPlacement';
 import { IMAGE_WIDTH_MAX, IMAGE_WIDTH_MIN, clampImageWidth } from '../imageWidth';
 import { isImeComposing } from '../imeComposing';
@@ -11,10 +11,6 @@ import { keyText } from '../shortcutMatch';
 import { DeleteButton, IconButton } from '../ui';
 import { TextField } from '../ui/fields';
 import type { CaptionAlign } from './store';
-
-// ------------------------------------------------------------------
-// React NodeView - renders encrypted images with loading/error states
-// ------------------------------------------------------------------
 
 /** The size bar's width presets (percent of the column). Any whole percent
  *  from IMAGE_WIDTH_MIN to IMAGE_WIDTH_MAX is a valid width (imageWidth.ts). */
@@ -335,6 +331,7 @@ export function ImageToolbar({
   onDownload,
   onDelete,
   onText,
+  onScan,
   onToolbarFocusChange,
   onRestoreEditorFocus,
 }: {
@@ -359,6 +356,8 @@ export function ImageToolbar({
   onDelete: () => void;
   /** Text in pictures: opens "Copy text" and "Add text to note" below the button (absent before its release). */
   onText: ((anchor: HTMLElement) => void) | null;
+  /** Scan a page: crops and flattens this picture in place (absent in a note that cannot be edited). */
+  onScan: (() => void) | null;
   onToolbarFocusChange: (focused: boolean, nextTarget?: EventTarget | null) => void;
   onRestoreEditorFocus: () => void;
 }) {
@@ -552,6 +551,21 @@ export function ImageToolbar({
             <TextT aria-hidden="true" />
             <span className="pn-image-toolbar-btn-text">{t('text')}</span>
           </button>
+        )}
+        {onScan && (
+          <HoverLabel label={t('scanPage')} position={row2TipPos}>
+            <button
+              type="button"
+              aria-label={t('scanPage')}
+              className="pn-image-toolbar-btn"
+              onPointerDown={keepEditorFocus}
+              onMouseDown={keepEditorFocus}
+              onClick={(e) => { e.preventDefault(); e.stopPropagation(); onScan(); }}
+            >
+              <Scan aria-hidden="true" />
+              <span className="pn-image-toolbar-btn-text">{t('scan')}</span>
+            </button>
+          </HoverLabel>
         )}
         <div className="pn-image-toolbar-divider" />
         <IconButton

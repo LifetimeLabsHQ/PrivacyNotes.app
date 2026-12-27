@@ -74,6 +74,30 @@ export interface GraphLensContext {
   t: TFunction;
 }
 
+export function LensToggle({ compact, label, pressed, icon, onClick }: {
+  compact: boolean;
+  label: string;
+  pressed: boolean;
+  icon: ReactNode;
+  onClick: () => void;
+}) {
+  return compact ? (
+    <IconButton
+      label={label}
+      tone={pressed ? 'accent' : 'quiet'}
+      aria-pressed={pressed}
+      className={pressed ? 'bg-accent/12' : ''}
+      onClick={onClick}
+    >
+      {icon}
+    </IconButton>
+  ) : (
+    <Button variant={pressed ? 'primary' : 'secondary'} aria-pressed={pressed} icon={icon} onClick={onClick}>
+      {label}
+    </Button>
+  );
+}
+
 export function renderGraphLens(ctx: GraphLensContext): ReactNode {
   const {
     compact,
@@ -170,105 +194,42 @@ export function renderGraphLens(ctx: GraphLensContext): ReactNode {
         {searchField}
         <div className="flex min-w-0 items-center gap-1.5">
           {linkSuggestions && (
-            compact ? (
-              <IconButton
-                label={t('notes:graph.suggestedToggle')}
-                tone={showSuggested ? 'accent' : 'quiet'}
-                aria-pressed={showSuggested}
-                className={showSuggested ? 'bg-accent/12' : ''}
-                onClick={() => setShowSuggested((v) => !v)}
-              >
-                <Sparkle aria-hidden="true" />
-              </IconButton>
-            ) : (
-              <Button
-                variant={showSuggested ? 'primary' : 'secondary'}
-                aria-pressed={showSuggested}
-                icon={<Sparkle aria-hidden="true" />}
-                onClick={() => setShowSuggested((v) => !v)}
-              >
-                {t('notes:graph.suggestedToggle')}
-              </Button>
-            )
+            <LensToggle
+              compact={compact}
+              label={t('notes:graph.suggestedToggle')}
+              pressed={showSuggested}
+              icon={<Sparkle aria-hidden="true" />}
+              onClick={() => setShowSuggested((v) => !v)}
+            />
           )}
-          {compact ? (
-            <IconButton
-              label={t('notes:graph.collapseFolders')}
-              tone={collapseFolders ? 'accent' : 'quiet'}
-              aria-pressed={collapseFolders}
-              className={collapseFolders ? 'bg-accent/12' : ''}
-              onClick={() => {
-                setCollapseFolders((v) => !v);
-                setExpandedFolderIds(new Set());
-              }}
-            >
-              <FolderSimple aria-hidden="true" />
-            </IconButton>
-          ) : (
-            <Button
-              variant={collapseFolders ? 'primary' : 'secondary'}
-              aria-pressed={collapseFolders}
-              icon={<FolderSimple aria-hidden="true" />}
-              onClick={() => {
-                setCollapseFolders((v) => !v);
-                setExpandedFolderIds(new Set());
-              }}
-            >
-              {t('notes:graph.collapseFolders')}
-            </Button>
-          )}
+          <LensToggle
+            compact={compact}
+            label={t('notes:graph.collapseFolders')}
+            pressed={collapseFolders}
+            icon={<FolderSimple aria-hidden="true" />}
+            onClick={() => {
+              setCollapseFolders((v) => !v);
+              setExpandedFolderIds(new Set());
+            }}
+          />
           {hasTimeline && (
-            compact ? (
-              <IconButton
-                label={t('notes:graph.replay')}
-                tone={replayOpen ? 'accent' : 'quiet'}
-                aria-pressed={replayOpen}
-                className={replayOpen ? 'bg-accent/12' : ''}
-                onClick={toggleReplay}
-              >
-                <ClockCounterClockwise aria-hidden="true" />
-              </IconButton>
-            ) : (
-              <Button
-                variant={replayOpen ? 'primary' : 'secondary'}
-                aria-pressed={replayOpen}
-                icon={<ClockCounterClockwise aria-hidden="true" />}
-                onClick={toggleReplay}
-              >
-                {t('notes:graph.replay')}
-              </Button>
-            )
+            <LensToggle
+              compact={compact}
+              label={t('notes:graph.replay')}
+              pressed={replayOpen}
+              icon={<ClockCounterClockwise aria-hidden="true" />}
+              onClick={toggleReplay}
+            />
           )}
-          {compact ? (
-            <IconButton
-              label={layoutLocked ? t('notes:graph.unlockLayout') : t('notes:graph.lockLayout')}
-              tone={layoutLocked ? 'accent' : 'quiet'}
-              aria-pressed={layoutLocked}
-              className={layoutLocked ? 'bg-accent/12' : ''}
-              onClick={toggleLayoutLocked}
-            >
-              {layoutLocked ? (
-                <LockSimple weight="fill" aria-hidden="true" />
-              ) : (
-                <LockSimpleOpen aria-hidden="true" />
-              )}
-            </IconButton>
-          ) : (
-            <Button
-              variant={layoutLocked ? 'primary' : 'secondary'}
-              aria-pressed={layoutLocked}
-              icon={
-                layoutLocked ? (
-                  <LockSimple weight="fill" aria-hidden="true" />
-                ) : (
-                  <LockSimpleOpen aria-hidden="true" />
-                )
-              }
-              onClick={toggleLayoutLocked}
-            >
-              {layoutLocked ? t('notes:graph.layoutLocked') : t('notes:graph.lockLayout')}
-            </Button>
-          )}
+          <LensToggle
+            compact={compact}
+            label={layoutLocked
+              ? compact ? t('notes:graph.unlockLayout') : t('notes:graph.layoutLocked')
+              : t('notes:graph.lockLayout')}
+            pressed={layoutLocked}
+            icon={layoutLocked ? <LockSimple weight="fill" aria-hidden="true" /> : <LockSimpleOpen aria-hidden="true" />}
+            onClick={toggleLayoutLocked}
+          />
         </div>
 
         <div className="ms-auto flex items-center gap-1.5">

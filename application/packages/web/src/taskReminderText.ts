@@ -1,9 +1,11 @@
 import type { TFunction } from 'i18next';
 import { formatDay, formatInstant, relativeDayName, toLocalIso, weekdayDate, weekdayLabel } from './intlFormat';
-import { timeLabel } from './JournalCalendar';
+import { timeLabel } from './timeLabel';
 import { localMoment } from './reminders';
 import { shiftDay } from './schedule';
 import { listOf, repeatIntervalText } from './scheduleText';
+import type { TaskReading } from './quickTaskLine';
+import { taskPriorityLabel } from './taskPrioritySyntax';
 import type { TaskDone } from './taskDoneSyntax';
 import type { TaskReminder, TaskRepeat } from './taskReminderSyntax';
 
@@ -62,6 +64,21 @@ export function formatTaskReminderLabel(r: TaskReminder, todayIso: string): stri
   return `${datePart} · ${formatTaskAlertLabel(r, todayIso)}`;
 }
 
+// Show the clock the saved task will actually use. In particular an offset
+// can put its alert on a different day from the due date.
+export function formatTaskReading({ raw, parsed, reminder, lossy }: TaskReading, t: TFunction, showTitle = true) {
+  if (!raw) return showTitle ? t('shell:contextMenu.newTask') : '';
+  if (lossy || !parsed.title.trim()) return [raw, t(lossy ? 'shell:standalone.lossy' : 'shell:standalone.unnamed')].join(' · ');
+  const fields = parsed.parts.filter(p => p.kind === 'space' || p.kind === 'tag' || p.kind === 'folder');
+  return [
+    showTitle && parsed.title,
+    reminder && formatTaskReminderLabel(reminder, toLocalIso(new Date())),
+    reminder?.repeat && formatTaskRepeatLabel(reminder.repeat, t),
+    parsed.priority && `${t(`shell:taskPriority.level.${parsed.priority}`)} (${taskPriorityLabel(parsed.priority)})`,
+    ...fields.map(p => p.text),
+  ].filter(Boolean).join(' · ');
+}
+
 const WORKWEEK_KEY = '1,2,3,4,5';
 
 const UNIT_KEY = {
@@ -109,8 +126,7 @@ export function taskDoneFullLabel(d: TaskDone): string {
   return formatInstant(at, 'dateTime');
 }
 
-/** True when a task's due date (strictly past day) or same-day alert timestamp is in the past. */
-export function isTaskReminderOverdue(r: TaskReminder, nowMs = Date.now()): boolean {
-  if (!r.time || (r.alertDay && r.alertDay !== r.day)) return r.day < toLocalIso(new Date(nowMs));
+export function isTaskReminderOverdue(r: TaskReminder, nowMs = Date.now(), byDay = true, today = toLocalIso(new Date(nowMs))): boolean {
+  if (byDay || !r.time || (r.alertDay && r.alertDay !== r.day)) return r.day < today;
   return localMoment(r.day, r.time).getTime() < nowMs;
 }

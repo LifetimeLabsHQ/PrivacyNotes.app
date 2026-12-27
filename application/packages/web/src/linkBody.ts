@@ -24,7 +24,8 @@
  *
  */
 
-import { domainFromUrlString } from './favicon';
+import { stripUrlControls } from './markdownRender/safeValues.ts';
+import { domainFromUrlString } from './favicon.ts';
 
 /**
  * Parsed bookmark body. `url` is '' when the body does not parse; `keyword`
@@ -42,11 +43,18 @@ export function parseLinkBody(body: string): { url: string; keyword?: string; ke
   return out;
 }
 
+const NEVER_CARRIED = new Set(['__proto__', 'constructor', 'prototype']);
+
 /** The stored body as an object, or an empty one when it is not a JSON object. */
 function linkBodyObject(body: string): Record<string, unknown> {
   try {
     const data: unknown = JSON.parse(body);
-    return data && typeof data === 'object' && !Array.isArray(data) ? (data as Record<string, unknown>) : {};
+    if (!data || typeof data !== 'object' || Array.isArray(data)) return {};
+    const out: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(data as Record<string, unknown>)) {
+      if (!NEVER_CARRIED.has(key)) out[key] = value;
+    }
+    return out;
   } catch {
     return {};
   }
@@ -96,6 +104,18 @@ export function normalizeUrl(raw: string): string | null {
   }
 }
 
+/** Check a stored or imported address without changing ordinary URL spellings. */
+export function bookmarkHttpUrl(raw: string): string | null {
+  const clean = stripUrlControls(raw).trim();
+  try {
+    const parsed = new URL(clean);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
+    return /[\s<>]/.test(clean) ? parsed.href : clean;
+  } catch {
+    return null;
+  }
+}
+
 /** Display domain for a bookmark URL ("github.com"). '' when unparseable. */
 export function linkDomain(url: string): string {
   return url ? domainFromUrlString(url) : '';
@@ -113,8 +133,9 @@ export function linkDomain(url: string): string {
 export function linkExportMarkdown(note: { type?: string; body: string }): string | null {
   if (note.type !== 'link') return null;
   const { url, notes } = parseLinkBody(note.body);
-  if (!url) return notes ?? null;
-  return notes ? `<${url}>\n\n${notes}` : `<${url}>`;
+  const target = bookmarkHttpUrl(url);
+  if (!target) return notes ?? '';
+  return notes ? `<${target}>\n\n${notes}` : `<${target}>`;
 }
 
 /**
@@ -135,6 +156,8 @@ export function linkDedupeKey(url: string): string {
 /** The shape the key map reads. `LocalNote` satisfies it. */
 type BookmarkLike = { id: string; type?: string; body: string; trashed?: number };
 
+const linkKeyCache = new WeakMap<BookmarkLike, { body: string; key: string }>();
+
 /**
  * Every bookmark URL the account holds, as `linkDedupeKey` -> note id.
  *
@@ -154,10 +177,13 @@ export function buildLinkKeyMap(notes: BookmarkLike[]): Map<string, string> {
   const keys = new Map<string, string>();
   for (const n of notes) {
     if (n.type !== 'link' || n.trashed === 1) continue;
-    const { url } = parseLinkBody(n.body);
-    if (!url) continue;
-    const key = linkDedupeKey(url);
-    if (!keys.has(key)) keys.set(key, n.id);
+    let cached = linkKeyCache.get(n);
+    if (!cached || cached.body !== n.body) {
+      const { url } = parseLinkBody(n.body);
+      cached = { body: n.body, key: url ? linkDedupeKey(url) : '' };
+      linkKeyCache.set(n, cached);
+    }
+    if (cached.key && !keys.has(cached.key)) keys.set(cached.key, n.id);
   }
   return keys;
 }

@@ -2,8 +2,12 @@
    utilities of the app's UI parts the popup imports. Nothing is copied. */
 @import '../../../web/src/index.css';
 @source '../../../web/src/ui';
+@source not '../../../web/src/ui/catalog';
+@source not '../../../web/src/ui/catalogIndex.json';
 @source '../../../web/src/Switch.tsx';
 @source '../../../web/src/settingsUI.tsx';
+@source '../../../web/src/SignInMethod.tsx';
+@source '../../../web/src/ProviderName.tsx';
 @source '../../../web/src/formFields.tsx';
 @source '../../../web/src/HoverLabel.tsx';
 @source '../../../web/src/PinInput.tsx';
@@ -16,6 +20,9 @@
 @source '../../../web/src/proMark.tsx';
 @source '../../../web/src/Brand.tsx';
 @source '../../../web/src/CustomFieldEditor.tsx';
+@source '../../../web/src/CustomItemFields.tsx';
+@source '../../../web/src/SshKeyGenerator.tsx';
+@source '../../../web/src/VaultAddBar.tsx';
 @source '../../../web/src/VaultExpiryBadge.tsx';
 @source '../../../web/src/VaultExpiryDateField.tsx';
 @source '../../src';
@@ -49,11 +56,14 @@ body {
   color: rgb(var(--pn-text));
 }
 
-/* The biometric window (biometric.html) is a sized browser window, not the
-   toolbar popup: it takes the window's width instead of the popup's 480. */
+/* Standalone browser windows (biometric.html and popup.html?window=1) fill the
+   sized window instead of pinning to the toolbar popup's fixed 480x600 box. */
 html.pn-window,
 html.pn-window body {
-  width: auto;
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  scrollbar-gutter: auto;
 }
 
 /* Crisp 1px perimeter frame pinned to the popup viewport so the popup never
@@ -123,6 +133,11 @@ body {
 #root input.pn-ext-compact-input {
   font-size: var(--fs-small) !important;
   line-height: var(--lh-small) !important;
+}
+/* Popover pickers portal to document.body (outside #root), so match under body. */
+body input.pn-search-compact {
+  font-size: var(--fs-body) !important;
+  line-height: var(--lh-body) !important;
 }
 
 /* The footer message and the done button (pattern 177). The rise and the

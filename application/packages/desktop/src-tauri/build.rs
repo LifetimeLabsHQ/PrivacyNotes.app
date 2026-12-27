@@ -1,3 +1,5 @@
+mod ios_auth_env;
+
 fn main() {
     let target_os = std::env::var("CARGO_CFG_TARGET_OS").unwrap_or_default();
 
@@ -48,6 +50,14 @@ fn main() {
     // full array is written here on every iOS build. The host is
     // OAUTH_APP_LINK_REDIRECT.
     if target_os == "ios" {
+        let mode = if tauri_build::is_dev() { "development" } else { "production" };
+        let web = std::path::Path::new("../../web").canonicalize().expect("web package");
+        println!("cargo:rerun-if-env-changed=VITE_SUPABASE_URL");
+        for file in [".env".to_owned(), ".env.local".to_owned(), format!(".env.{mode}"), format!(".env.{mode}.local")] {
+            println!("cargo:rerun-if-changed={}", web.join(file).display());
+        }
+        let base = ios_auth_env::resolve(&mut std::process::Command::new("node"), mode, &web);
+        println!("cargo:rustc-env=PN_IOS_AUTH_BASE={base}");
         let ios_health_feature = cfg!(feature = "health-sync");
         if health_sync_enabled != ios_health_feature {
             panic!(
@@ -75,8 +85,10 @@ fn main() {
 const APP_COMMANDS: &[&str] = &[
     "can_self_update",
     "is_scoop_install",
+    "updater_request",
     "updater_target_info",
     "prepare_update_restart",
+    "take_deep_links",
     "biometric_available",
     "biometric_authenticate",
     "biometric_key_create",
@@ -89,6 +101,8 @@ const APP_COMMANDS: &[&str] = &[
     "take_pending_opens",
     "read_opened_file",
     "grant_file_picture",
+    "same_markdown_file",
+    "replace_markdown_file",
     "trash_markdown_file",
     "forget_folder_scope",
     "markdown_assoc_status",
@@ -100,9 +114,13 @@ const APP_COMMANDS: &[&str] = &[
     "set_capture_block",
     "lock_keyboard_show",
     "lock_keyboard_hide",
+    "apply_file_window",
+    "set_main_fullscreen",
     "set_title_bar_colors",
     "pasteboard_pictures",
     "pasteboard_copy_secret",
+    "pasteboard_begin_secret_session",
+    "pasteboard_clear_pending_secret",
     "clip_fetch",
     "decode_avif",
     "cli_status",
@@ -116,11 +134,13 @@ const APP_COMMANDS: &[&str] = &[
     "set_app_icon",
     "set_ninja_shortcut",
     "ninja_dismiss",
+    "ninja_message",
     "autostart_enabled",
     "set_autostart",
     "finish_login_start",
     "share_inbox_list",
     "share_inbox_read",
+    "share_inbox_approve",
     "share_inbox_remove",
     "share_inbox_clear",
     "share_limit_set",
@@ -166,9 +186,18 @@ const APP_COMMANDS: &[&str] = &[
     "health_sync_request_permissions",
     "health_sync_read_days",
     "health_sync_open_settings",
+    "widget_session_set",
+    "widget_snapshot_set",
+    "widget_outbox_list",
+    "widget_outbox_remove",
+    "widget_outbox_clear",
+    "widget_take_action",
+    "widget_shortcuts_set",
     "open_url",
+    "start_auth_session",
     "reveal_item_in_dir",
     "save_dialog",
+    "save_export",
     "open_dialog",
     "own_storage_begin",
     "own_storage_request",
@@ -339,6 +368,23 @@ fn claim_associated_domains(health_sync_enabled: bool) {
             info.remove("NSHealthShareUsageDescription");
             info.remove("NSHealthUpdateUsageDescription");
         }
+        // tauri-plugin-deep-link clears CFBundleURLTypes when mobile entries are
+        // all appLink: true. Restore inbound-only otpauth on every iOS build so
+        // OS Camera 2FA QR handoff survives; never add privacynotes here.
+        let mut otpauth = plist::Dictionary::new();
+        otpauth.insert("CFBundleTypeRole".into(), plist::Value::String("Editor".into()));
+        otpauth.insert(
+            "CFBundleURLName".into(),
+            plist::Value::String("app.privacynotes.otpauth".into()),
+        );
+        otpauth.insert(
+            "CFBundleURLSchemes".into(),
+            plist::Value::Array(vec![plist::Value::String("otpauth".into())]),
+        );
+        info.insert(
+            "CFBundleURLTypes".into(),
+            plist::Value::Array(vec![plist::Value::Dictionary(otpauth)]),
+        );
     })
     .expect("failed to write the iOS Info.plist");
 }

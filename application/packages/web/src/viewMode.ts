@@ -34,11 +34,12 @@ export function readDeviceViewMode(): ViewMode | null {
   return current;
 }
 
-export function setDeviceViewMode(next: ViewMode): void {
+export function setDeviceViewMode(next: ViewMode | null): void {
   if (current === next) return;
   current = next;
   try {
-    localStorage.setItem(storageKey(), next);
+    if (next === null) localStorage.removeItem(storageKey());
+    else localStorage.setItem(storageKey(), next);
   } catch {
     // Storage blocked - the pick still holds for this session.
   }

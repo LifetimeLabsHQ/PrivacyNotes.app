@@ -1,4 +1,5 @@
 import { appleSpeechInstall, appleSpeechStatus, appleTranscribe } from './appleEngines';
+import { isDemoMode } from '../demo';
 import { detectPlatform } from '../devices';
 import { decodeAudio, MAX_AUDIO_S } from './decodeAudio';
 import { readPluginFile } from './pluginManager';
@@ -58,7 +59,7 @@ export type VoiceProgress =
  * 26 with no Whisper on the device), `canceled`, or another failure.
  */
 export async function transcribe(bytes: ArrayBuffer, language: string | null, engine: 'apple' | 'web', signal: AbortSignal, progress: (p: VoiceProgress) => void): Promise<string> {
-  const pcm = await decodeAudio(bytes, SAMPLE_RATE);
+  const pcm = await decodeAudio(bytes, SAMPLE_RATE, signal);
   // The sheet refuses it from the header first; a file whose header gives no
   // length (or a wrong one) is refused here, on either engine, matching the
   // Apple plugin's cap (Rust answers `bad-size`).
@@ -85,8 +86,10 @@ export async function transcribe(bytes: ArrayBuffer, language: string | null, en
 
 async function transcribeApple(pcm: Float32Array, locale: string, signal: AbortSignal, progress: (p: VoiceProgress) => void): Promise<string> {
   let status = await appleSpeechStatus(locale);
+  signal.throwIfAborted();
   if (status.status === 'unsupported') throw new Error('apple-no-language');
   if (status.status !== 'installed') {
+    if (isDemoMode()) throw new Error('failed');
     progress({ kind: 'apple-model', fraction: 0 });
     try {
       status = await appleSpeechInstall(locale, (fraction) => progress({ kind: 'apple-model', fraction }));

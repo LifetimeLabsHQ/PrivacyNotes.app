@@ -1,3 +1,6 @@
+import { escapeHtml as esc } from './src/escapeHtml.ts';
+import { alpinePage, arrow, metadata, originalSite, template } from './alpine/shell.ts';
+import { readFeatures } from './alpine/inventory.ts';
 import { transformWithOxc, type Plugin } from 'vite';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -19,7 +22,7 @@ import { EARLY_PRICE_ENDS_AT, earlyPriceDaysLeft } from './src/pricing.ts';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROADMAP_SRC = path.resolve(__dirname, 'src/roadmap.ts');
 
-type RoadmapStatus = 'shipped' | 'in-progress' | 'in-review' | 'up-next' | 'final';
+type RoadmapStatus = 'shipped' | 'in-progress' | 'in-review' | 'up-next';
 type RoadmapItem = {
   id: string;
   title: string;
@@ -57,21 +60,13 @@ function descriptionHtml(it: RoadmapItem): string {
   return html.replace(text, `<a href="${esc(it.link.href)}">${text}</a>`);
 }
 
-function esc(s: string): string {
-  return s
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-}
-
 // Milestone glyphs, in the same 24-box stroke family as the header icons so
 // the whole static site draws one icon set. Keyed by RoadmapIcon in
 // src/roadmap.ts, which holds keys only and no markup.
 const S =
   '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">';
 
-const ICONS: Record<RoadmapIcon, string> = {
+export const ICONS: Record<RoadmapIcon, string> = {
   shield: `${S}<path d="M12 3l7 3v6c0 4.4-3 8-7 9-4-1-7-4.6-7-9V6z"/><polyline points="9 12 11 14 15 10"/></svg>`,
   globe: `${S}<circle cx="12" cy="12" r="9"/><line x1="3" y1="12" x2="21" y2="12"/><path d="M12 3a15 15 0 0 1 0 18"/><path d="M12 3a15 15 0 0 0 0 18"/></svg>`,
   download: `${S}<line x1="12" y1="3" x2="12" y2="15"/><polyline points="8 11 12 15 16 11"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>`,
@@ -132,22 +127,18 @@ const ICONS: Record<RoadmapIcon, string> = {
   shapes: `${S}<polygon points="8.5 3.5 13 11 4 11"/><circle cx="16.5" cy="8.5" r="3.5"/><rect x="11.5" y="14" width="8" height="6.5" rx="1.2"/><line x1="4" y1="16" x2="8.5" y2="16"/><line x1="4" y1="19.5" x2="7.5" y2="19.5"/></svg>`,
 };
 
-/** Everything not yet shipped and not deferred past 1.0 is the live edge. */
-function statusPhase(status: RoadmapStatus): 'done' | 'live' | 'future' {
-  if (status === 'shipped') return 'done';
-  if (status === 'final') return 'future';
-  return 'live';
+/** Everything not yet shipped is the live edge. */
+function statusPhase(status: RoadmapStatus): 'done' | 'live' {
+  return status === 'shipped' ? 'done' : 'live';
 }
 
 function counts(items: RoadmapItem[]) {
   const done = items.filter((i) => statusPhase(i.status) === 'done').length;
-  const live = items.filter((i) => statusPhase(i.status) === 'live').length;
-  return { done, live, future: items.length - done - live, total: items.length };
+  return { done, live: items.length - done, total: items.length };
 }
 
 function renderItems(items: RoadmapItem[], labels: Record<RoadmapStatus, string>): string {
   const firstLive = items.findIndex((i) => statusPhase(i.status) === 'live');
-  const firstFuture = items.findIndex((i) => statusPhase(i.status) === 'future');
   const earlyDaysLeft = earlyPriceDaysLeft();
 
   const rows = items
@@ -157,9 +148,7 @@ function renderItems(items: RoadmapItem[], labels: Record<RoadmapStatus, string>
       const marker =
         i === firstLive
           ? '<li class="mark mark-now"><span>You are here</span></li>\n'
-          : i === firstFuture
-            ? `<li class="mark mark-later"><span>${esc(labels.final)}</span></li>\n`
-            : '';
+          : '';
       const icon = ICONS[it.icon] ?? ICONS.rocket;
       const earlyChip =
         it.id === 'early-pricing-ends' && earlyDaysLeft !== null
@@ -193,8 +182,7 @@ ${badgesHtml}
 </div>
 <div class="legend">
 <span class="lg lg-done">${c.done} shipped</span>
-<span class="lg lg-live">${c.live} in flight</span>
-<span class="lg lg-future">${c.future} after 1.0</span>
+<span class="lg lg-live">${c.live} up next</span>
 </div>
 </div>
 <ol class="tl">
@@ -213,7 +201,6 @@ const PAGE_CSS = `.meter{display:flex;align-items:center;gap:20px;border:1px sol
 .lg::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:1px}
 .lg-done{color:var(--done-fg)}.lg-done::before{background:var(--node-done)}
 .lg-live{color:var(--next-fg)}.lg-live::before{background:var(--next-fg)}
-.lg-future{color:var(--faint)}.lg-future::before{border:1.5px dashed var(--faint);box-sizing:border-box}
 
 /* The spine, painted as one gradient rather than three stacked elements so
    the shipped-to-in-flight-to-speculative transition can never drift out of
@@ -230,7 +217,6 @@ const PAGE_CSS = `.meter{display:flex;align-items:center;gap:20px;border:1px sol
 .node{position:absolute;left:50%;top:26px;transform:translateX(-50%);width:14px;height:14px;border-radius:50%;box-sizing:border-box;z-index:2;background:var(--bg);border:2px solid var(--node)}
 .p-done .node{background:var(--node-done);border-color:var(--node-done)}
 .p-live .node{border:3px solid var(--next-fg);box-shadow:0 0 0 5px var(--next-halo)}
-.p-future .node{border-style:dashed;border-color:var(--faint)}
 /* Short connector from spine to card, so a card reads as attached to its own
    node rather than merely near it. */
 .stub{position:absolute;top:32px;width:38px;height:2px;background:var(--line);z-index:1}
@@ -249,7 +235,6 @@ const PAGE_CSS = `.meter{display:flex;align-items:center;gap:20px;border:1px sol
 .b-in-progress{background:var(--prog-bg);color:var(--prog-fg)}
 .b-in-review{background:var(--rev-bg);color:var(--rev-fg)}
 .b-up-next{background:var(--next-bg);color:var(--next-fg)}
-.b-final{background:var(--late-bg);color:var(--late-fg)}
 .t{font-size:var(--fs-row);font-weight:650;letter-spacing:-.01em;margin:0 0 3px}
 .d{font-size:var(--fs-compact);color:var(--muted);margin:0}
 /* Shipped work steps back so attention lands on what is next. Still fully
@@ -258,12 +243,10 @@ const PAGE_CSS = `.meter{display:flex;align-items:center;gap:20px;border:1px sol
 .p-done .card{background:var(--card)}
 .p-live .card{border-color:var(--next-fg);border-width:2px;padding:13px 15px}
 .p-live .ico{background:var(--next-bg);color:var(--next-fg)}
-.p-future .card{border-style:dashed}
 
 .mark{position:relative;display:flex;justify-content:center;margin:26px 0 20px;z-index:3}
 .mark span{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:var(--fs-meta);font-weight:600;letter-spacing:.16em;text-transform:uppercase;padding:5px 16px;border-radius:99px;background:var(--bg)}
 .mark-now span{background:var(--next-bg);color:var(--next-fg)}
-.mark-later span{color:var(--faint);border:1px dashed var(--node)}
 
 /* One column below 860px. Alternating sides needs width to read as
    alternating; at phone size a zigzag is just a wobble. The spine moves to
@@ -332,15 +315,79 @@ ${SITE_FOOTER}
 </html>`;
 }
 
+const ALPINE_PHASES: {
+  id: string;
+  label: string;
+  icon: string;
+  statuses: RoadmapStatus[];
+  reverse?: boolean;
+}[] = [
+  {
+    id: 'moving',
+    label: 'In progress',
+    icon: '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5"></path></svg>',
+    statuses: ['in-progress', 'in-review'],
+  },
+  {
+    id: 'next',
+    label: 'Up next',
+    icon: '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="16" rx="2"></rect><path d="M4 10h16M9 3v4M15 3v4"></path></svg>',
+    statuses: ['up-next'],
+  },
+  {
+    id: 'shipped',
+    label: 'Delivered',
+    icon: '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="4"></rect><path d="m8 12 2.6 2.6L16.5 9"></path></svg>',
+    statuses: ['shipped'],
+    reverse: true,
+  },
+];
+
+function alpineRoadmap(items: RoadmapItem[]) {
+  const shippedCount = items.filter((item) => item.status === 'shipped').length;
+  const featureCount = readFeatures().length.toLocaleString('en');
+  const summary = `${shippedCount} of ${items.length} milestones`;
+  const jump: string[] = [];
+  const phases: string[] = [];
+  for (const phase of ALPINE_PHASES) {
+    const entries = items.filter((item) => phase.statuses.includes(item.status));
+    if (entries.length === 0) continue;
+    if (phase.reverse) entries.reverse();
+    jump.push(`<a href="#${phase.id}">${phase.icon}${esc(phase.label)} <span>${entries.length}</span></a>`);
+    const heading =
+      phase.id === 'shipped'
+        ? `<h2>${esc(phase.label)}</h2><p>${summary}</p><progress max="${items.length}" value="${shippedCount}" aria-label="Milestones delivered"></progress><a class="more" href="/features">Explore all ${featureCount} features${arrow}</a>`
+        : `<h2>${esc(phase.label)}</h2>`;
+    const body = entries
+      .map((item) => {
+        const icon = (ICONS[item.icon] ?? ICONS.rocket).replace('<svg ', '<svg class="icon" ');
+        return `<article class="milestone" id="${esc(item.id)}">${icon}<div>
+        <h3><a href="#${esc(item.id)}">${esc(item.title)}</a></h3>
+        <p>${descriptionHtml(item)}</p></div></article>`;
+      })
+      .join('\n');
+    phases.push(`<section class="phase" id="${phase.id}">
+        <div>${heading}</div>
+        <div>${body}</div>
+      </section>`);
+  }
+  return alpinePage(
+    '/roadmap',
+    'product',
+    metadata('/roadmap', 'Roadmap - PrivacyNotes', `${summary} delivered. Follow the development of PrivacyNotes.`),
+    template('roadmap', { jump: jump.join(''), phases: phases.join('') }),
+  );
+}
+
 export function roadmapPagePlugin(): Plugin {
   return {
     name: 'emit-roadmap-page',
     async generateBundle() {
-      const { items, labels } = await loadRoadmap();
+      const { items } = await loadRoadmap();
       this.emitFile({
         type: 'asset',
         fileName: 'roadmap/index.html',
-        source: renderHtml(items, labels),
+        source: alpineRoadmap(items),
       });
     },
     configureServer(server) {
@@ -350,7 +397,7 @@ export function roadmapPagePlugin(): Plugin {
         try {
           const { items, labels } = await loadRoadmap();
           res.setHeader('Content-Type', 'text/html; charset=utf-8');
-          res.end(renderHtml(items, labels));
+          res.end(originalSite(_req) ? renderHtml(items, labels) : alpineRoadmap(items));
         } catch (err) {
           next(err);
         }

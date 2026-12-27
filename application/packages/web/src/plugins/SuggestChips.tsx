@@ -21,22 +21,26 @@ export function useSuggestChipsOn(): boolean {
   return pluginsShown() && on && ready && switchOn;
 }
 
-export function SuggestChips({ note, notesById, folders, foldersUnlocked, onAddTag, onMove }: {
+export function SuggestChips({ note, getNotesById, isNoteLocked, gatedIdsKey, relatedIndexVersion, folders, foldersUnlocked, onAddTag, onMove }: {
   note: LocalNote;
-  notesById: ReadonlyMap<string, LocalNote>;
+  isNoteLocked: (note: LocalNote) => boolean;
+  gatedIdsKey: string;
+  relatedIndexVersion: number;
+  getNotesById: () => ReadonlyMap<string, LocalNote>;
   folders: readonly FolderDef[];
   foldersUnlocked: boolean;
   onAddTag: (tag: string) => void;
   onMove: (folderId: string) => void;
 }) {
   const { t } = useTranslation('notes');
-  const shown = useSuggestChipsOn() && note.locked !== 1 && isRelatedSource(note);
+  const shown = useSuggestChipsOn() && note.locked !== 1 && !isNoteLocked(note) && isRelatedSource(note);
 
   const { tags, folder } = useMemo(() => {
     if (!shown) return { tags: [] as string[], folder: null };
+    const notesById = getNotesById();
     const live = (id: string) => {
       const n = notesById.get(id);
-      return !!n && n.trashed === 0 && n.deleted === 0;
+      return !!n && n.trashed === 0 && n.deleted === 0 && !isNoteLocked(n);
     };
     const neighbors = meaningNeighbors(note, (id) => !live(id), SUGGEST_NEIGHBORS);
     const nextTags = suggestTags(neighbors, (id) => notesById.get(id)?.tags ?? [], note.tags);
@@ -44,7 +48,7 @@ export function SuggestChips({ note, notesById, folders, foldersUnlocked, onAddT
     return { tags: nextTags, folder: folderId && folders.some((f) => f.id === folderId) ? folderId : null };
     // The note's text and tags, and the index, decide the vote.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [shown, note.id, note.body, note.title, note.tags, note.folderId, notesById, folders, foldersUnlocked]);
+  }, [shown, note.id, note.body, note.title, note.tags, note.folderId, getNotesById, isNoteLocked, gatedIdsKey, relatedIndexVersion, folders, foldersUnlocked]);
 
   if (!shown || (tags.length === 0 && !folder)) return null;
   return (

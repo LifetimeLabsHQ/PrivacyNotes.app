@@ -321,7 +321,7 @@
     "medicationsHelp": "「用藥」追蹤項目會詢問的藥物。移除的藥物仍保留其歷史。",
     "medicationOff": "用藥追蹤已關閉。開啟後才會顯示「用藥」追蹤項目和卡片。",
     "medicationCard": "用藥卡片",
-    "medicationCardHelp": "在這台裝置上詢問「你服藥了嗎？」，只在有藥物需要服用的日子顯示。",
+    "medicationCardHelp": "在這台裝置上詢問「你有服藥嗎？」，只在有藥物需要服用的日子顯示。",
     "customHelp": "你自己命名的追蹤項目：量表、數值，或是／否。最多 {{max}} 個。",
     "customHelpPair": "你自己命名的追蹤項目：量表、數值、兩個數值、計數器、持續時間，或是／否。最多 {{max}} 個。",
     "yourCustomTrackers": "你的自訂追蹤項目",
@@ -463,7 +463,7 @@
     "titleAndroid": "Health Connect",
     "searchLabel": "Apple 健康與 Health Connect",
     "toggleLabel": "自動同步健康資料",
-    "toggleHelp": "在這台裝置上讀取，並加密存入你的日誌。絕不會覆寫手動輸入的紀錄。在健康 App 中刪除某筆數據不會清除日誌中的紀錄；請改為清除當天對應的追蹤項目。",
+    "toggleHelp": "在這台裝置上讀取，並加密存入你的日誌。如果你重新輸入上次同步的數值，同步就能再次更新它；不同的數值與已清除的欄位會保留你的變更。若要移除某筆數據，也請清除你日誌中當天對應的追蹤項目。",
     "metricsHelp": "選擇要從手機讀取的項目。開啟一項指標時，也會一併啟用對應的追蹤項目。",
     "importHeading": "匯入過去的紀錄",
     "preset90d": "90 天",
@@ -475,13 +475,13 @@
     "progressLabel": "健康歷史紀錄匯入進度",
     "lastSynced": "上次同步：{{time}}",
     "neverSynced": "尚未同步",
-    "updatedSummary_other": "已更新 {{count}} 天。手動輸入的紀錄已保留。",
+    "updatedSummary_other": "已更新 {{count}} 天。",
     "upToDate": "健康資料已經是最新的。",
     "noNewData": "這個範圍內沒有找到新的健康資料。",
     "noDataIos": "沒有取得任何健康資料。如果你在 Apple 健康中有數據，請確認已允許 PrivacyNotes 讀取它們。",
     "keptSummary": "找到了健康資料，但你的日誌維持原樣。",
     "takeOverLabel": "更新由其他裝置或先前安裝同步的日子",
-    "takeOverBody_other": "有 {{count}} 天仍顯示由其他裝置或先前安裝同步的數值，而 {{source}} 現在有不同的數值。這台裝置會接手這些日子，並讓它們保持最新。你自己輸入或清除的數值不會受到影響。只有在其他裝置不再同步健康資料時，才這麼做。",
+    "takeOverBody_other": "有 {{count}} 天仍顯示由其他裝置或先前安裝同步的數值，而 {{source}} 現在有不同的數值。這台裝置會接手這些日子，並讓它們保持最新。重新輸入上次同步的數值可讓這台裝置更新它；不同的數值與已清除的欄位會保留你的變更。只有在其他裝置不再同步健康資料時，才這麼做。",
     "quotaStopped": "已停止建立較早日期的紀錄，以在你的筆記上限內保留餘裕。",
     "pausedBackground": "匯入已在背景暫停。點一下「匯入歷史紀錄」以繼續。",
     "pausedRateLimit": "因速率限制，同步已暫停。請稍後再試。",
@@ -500,6 +500,6 @@
     "errorDenied": "未授予權限。請開啟健康設定以允許存取。",
     "errorGeneric": "目前無法讀取健康資料。請稍後再試。",
     "rationaleTitle": "Health Connect 與 PrivacyNotes",
-    "rationaleBody": "PrivacyNotes 只會讀取你明確開啟的健康指標（例如步數、睡眠、靜息心率、血壓、體重、飲水量、咖啡因或運動），用來填入你的每日日誌追蹤項目。\n\n你的健康資料都在你的裝置上讀取並加密。PrivacyNotes 絕不會寫入 Health Connect、絕不會販售或分享你的健康資料，也絕不會將它用於廣告。"
+    "rationaleBody": "PrivacyNotes 只會讀取你明確開啟的健康指標（例如步數、睡眠、靜息心率、HRV、血壓、血氧、呼吸速率、血糖、體重、體脂肪、飲水量、咖啡因、正念或運動），用來填入你的每日日誌追蹤項目。\n\n你的健康資料都在你的裝置上讀取並加密。PrivacyNotes 絕不會寫入 Health Connect、絕不會販售或分享你的健康資料，也絕不會將它用於廣告。"
   }
 }

@@ -61,13 +61,28 @@ export function inlineTagHint(editable: boolean): { label: string; keys?: string
   return editable ? { label, keys: isMac() ? '⌘-click' : 'Ctrl-click' } : { label };
 }
 
+type DocTagSpan = { tag: string; from: number; to: number };
+
 /** Walk every valid inline `#tag` span in a ProseMirror document (skipping code
  *  blocks, headings, inline code and links) with exact document positions. */
 export function forEachInlineTagInDoc(
   doc: ProseMirrorNode,
-  visit: (span: { tag: string; from: number; to: number }) => void,
+  visit: (span: DocTagSpan) => void,
   from = 0,
   to = doc.content.size,
+): void {
+  scanInlineTags(doc, from, to, (span, withinNode) => {
+    if (withinNode) visit(span);
+  });
+}
+
+// A click can hit a tag whose # is in the preceding marked text node.
+// Decorations and search only use spans entirely inside one text node.
+function scanInlineTags(
+  doc: ProseMirrorNode,
+  from: number,
+  to: number,
+  visit: (span: DocTagSpan, withinNode: boolean) => void,
 ): void {
   doc.nodesBetween(from, to, (node, pos) => {
     if (node.type.name === 'codeBlock' || node.type.name === 'heading') {
@@ -91,8 +106,7 @@ export function forEachInlineTagInDoc(
     for (const span of spans) {
       const from = pos + span.from + offset;
       const to = pos + span.to + offset;
-      if (from < pos || to > pos + text.length) continue;
-      visit({ tag: span.tag, from, to });
+      visit({ tag: span.tag, from, to }, from >= pos && to <= pos + text.length);
     }
   });
 }
@@ -152,34 +166,10 @@ function updateDecorations(
 /** Find the inline `#tag` at `pos`, or null if `pos` is outside one. */
 export function inlineTagAt(doc: ProseMirrorNode, pos: number): string | null {
   const $pos = doc.resolve(pos);
-  // Skip code blocks and headings.
-  for (let d = $pos.depth; d > 0; d--) {
-    const name = $pos.node(d).type.name;
-    if (name === 'codeBlock' || name === 'heading') return null;
-  }
-  const parent = $pos.parent;
-  if (!parent.isTextblock) return null;
-  const blockStart = $pos.start();
+  if (!$pos.parent.isTextblock) return null;
   let found: string | null = null;
-  parent.forEach((child, offset) => {
-    if (found !== null || !child.isText || !child.text || !child.text.includes('#')) return;
-    if (child.marks.some((m) => m.type.name === 'code' || m.type.name === 'link')) return;
-    const nodeStart = blockStart + offset;
-    const nodeEnd = nodeStart + child.text.length;
-    if (pos < nodeStart || pos > nodeEnd) return;
-    const prefix = offset === 0
-      ? ''
-      : (doc.textBetween(nodeStart - 1, nodeStart, '\0', '\0') || '\0');
-    const spans = findInlineTagSpansInText(prefix + child.text);
-    const shift = -prefix.length;
-    for (const span of spans) {
-      const from = nodeStart + span.from + shift;
-      const to = nodeStart + span.to + shift;
-      if (pos >= from && pos <= to) {
-        found = span.tag;
-        return;
-      }
-    }
+  scanInlineTags(doc, Math.max($pos.start(), pos - 1), Math.min($pos.end(), pos + 1), ({ tag, from, to }) => {
+    if (found === null && pos >= from && pos <= to) found = tag;
   });
   return found;
 }

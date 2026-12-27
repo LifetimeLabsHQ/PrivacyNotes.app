@@ -46,6 +46,7 @@ export function UpdateToast({
   meta,
   secondary,
   busy = false,
+  layer = 'z-[95]',
 }: {
   /** Omitted by the store builds (Play/iOS), which only know the floor, not
    *  what the store will install - the meta line then collapses away. */
@@ -68,6 +69,9 @@ export function UpdateToast({
   secondary?: { label: string; onAction: () => void };
   /** Disables the action button while an update restart is flushing editors. */
   busy?: boolean;
+  /** Stacking layer: updates and reminders default above LockScreen (`z-[95]`);
+   *  background upload status passes `z-40` so it never covers open sheets or modals. */
+  layer?: 'z-40' | 'z-[95]';
 }) {
   const { t } = useTranslation('common');
   const resolvedTone: Tone = tone ?? (required ? 'warning' : 'info');
@@ -87,9 +91,9 @@ export function UpdateToast({
       aria-live="polite"
       // A second button or progress metadata needs wider room on desktop so
       // title and speed/size never crush; on phones start-4/end-4 fills cleanly.
-      // Above LockScreen (z-[90]) and modals (<= z-[80]), below blocking
-      // full-screen sign-out/progress overlays (z-[100]) and ContextMenu (z-[1000]).
-      className={`fixed z-[95] start-4 end-4 sm:start-auto sm:end-4 ${desktopWidth} pn-toast-in`}
+      // Above LockScreen (z-[90]) and modals (<= z-[80]) by default; callers
+      // like minimized uploads pass z-40 to stay under open sheets and modals.
+      className={`fixed ${layer} start-4 end-4 sm:start-auto sm:end-4 ${desktopWidth} pn-toast-in`}
       // Account for the iPhone home-indicator stripe (and any other bottom
       // safe-area inset). On platforms without a safe area env() returns 0,
       // so this collapses to a plain 1rem.

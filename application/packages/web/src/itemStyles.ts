@@ -16,16 +16,12 @@ import { sortTags } from './tagOrder';
 /** One register per attribute: an icon id, a color key, or `notes`. */
 type ItemStyle = RegisterMap;
 export type ItemStyles = Record<string, ItemStyle>;
-/** `notes` is the switch "Show on notes" of a folder or a tag: `NOTES_ON`
- *  while on, a reset while off. */
-export type LookAttr = 'icon' | 'color' | 'notes';
-/** Every register an entry can hold. `space` sits on a root folder or a
- *  subscribed calendar (`spaces.ts`); `paused` sits on a subscribed calendar
- *  (`calendarFeeds.ts`). */
-type StyleAttr = LookAttr | 'space' | 'paused';
+export type FeedLookAttr = keyof Look | 'name';
+type StyleAttr = FeedLookAttr | 'space' | 'paused';
 export interface Look {
   icon: string | null;
   color: string | null;
+  /** "Show on notes" for a folder or tag stores NOTES_ON or a reset. */
   notes: string | null;
 }
 
@@ -116,7 +112,7 @@ export function noteOwnIcon(styles: ItemStyles, noteId: string): string | null {
 
 const KEY_PATTERN = /^[a-z]:[\s\S]{1,200}$/;
 const NAME_PATTERN = /^[A-Za-z]{1,32}$/;
-const VALUE_MAX = 64;
+export const ITEM_STYLE_VALUE_MAX = 64;
 const nameOk = (name: string) => NAME_PATTERN.test(name);
 
 /** Sanitize a raw map from a settings blob or a backup. Drops malformed
@@ -126,7 +122,7 @@ export function validateItemStyles(raw: unknown, now = Date.now()): ItemStyles {
   const out: ItemStyles = {};
   for (const [key, entry] of Object.entries(raw as Record<string, unknown>)) {
     if (!KEY_PATTERN.test(key)) continue;
-    const kept = validateRegisterMap(entry, nameOk, VALUE_MAX, now);
+    const kept = validateRegisterMap(entry, nameOk, ITEM_STYLE_VALUE_MAX, now);
     if (Object.keys(kept).length > 0) out[key] = kept;
   }
   return out;
@@ -231,24 +227,6 @@ export function importTagColors(
 export function lookOf(styles: ItemStyles, key: string): Look {
   const entry = styles[key];
   return { icon: entry?.icon?.v ?? null, color: entry?.color?.v ?? null, notes: entry?.notes?.v ?? null };
-}
-
-/** The looks of `keys` as they are now, for `restoreLooks`. */
-export function snapshotLooks(styles: ItemStyles, keys: readonly string[]): Record<string, Look> {
-  return Object.fromEntries(keys.map((key) => [key, lookOf(styles, key)]));
-}
-
-/**
- * Put the looks of a snapshot back: the picker's Cancel. Each value that
- * changed is written again with a new stamp, like any pick, so the undo
- * travels to every device; a value that did not change is not touched.
- */
-export function restoreLooks(styles: ItemStyles, before: Record<string, Look>): ItemStyles {
-  let next = styles;
-  for (const [key, look] of Object.entries(before)) {
-    next = setItemLook(next, key, { icon: look.icon, color: look.color, notes: look.notes });
-  }
-  return next;
 }
 
 /**
@@ -504,16 +482,24 @@ export function resolveNoteIcon(
   styles: ItemStyles,
   isLiveIcon?: (icon: string) => boolean,
 ): string | null {
-  const usable = (icon: string | null) => (icon && (!isLiveIcon || isLiveIcon(icon)) ? icon : null);
-  const own = usable(noteOwnIcon(styles, noteId));
-  if (own) return own;
+  const own = noteOwnIcon(styles, noteId);
+  if (own && (!isLiveIcon || isLiveIcon(own))) return own;
+  return inheritedNoteIcon(tags, folderChain, styles, isLiveIcon)?.value ?? null;
+}
+
+export function inheritedNoteIcon(
+  tags: readonly string[],
+  folderChain: readonly string[],
+  styles: ItemStyles,
+  isLiveIcon?: (icon: string) => boolean,
+) {
   for (const tag of sortTags([...tags])) {
-    const icon = usable(iconOnNotes(styles, tagLookKey(tag)));
-    if (icon) return icon;
+    const value = iconOnNotes(styles, tagLookKey(tag));
+    if (value && (!isLiveIcon || isLiveIcon(value))) return { value, kind: 'tag' as const, id: tag };
   }
   for (const id of folderChain) {
-    const icon = usable(iconOnNotes(styles, folderLookKey(id)));
-    if (icon) return icon;
+    const value = iconOnNotes(styles, folderLookKey(id));
+    if (value && (!isLiveIcon || isLiveIcon(value))) return { value, kind: 'folder' as const, id };
   }
   return null;
 }

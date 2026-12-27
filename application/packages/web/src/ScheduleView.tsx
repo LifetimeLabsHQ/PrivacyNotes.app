@@ -9,6 +9,7 @@ import { entryDayOf, journalDateOf, type JournalDays } from './notesViewUtils';
 import { pushEscapeHandler } from './useEscapeToClose';
 import {
   MAX_ALERTS,
+  isAlert,
   dayNumber,
   defaultEventTimes,
   isLastDayOfMonth,
@@ -35,6 +36,7 @@ import {
   presetEdit,
   repeatPresets,
   sameRule,
+  documentScheduleKey,
 } from './scheduleText';
 import { taskReminderPresets } from './taskReminderSyntax';
 import { taskReminderDayLabel } from './taskReminderText';
@@ -307,7 +309,7 @@ export default function ScheduleView({
     return <AlertsView ui={ui} day={shownDay} timed={!!s.time} alerts={s.alerts ?? []} onBack={() => setSub('main')} onChange={(alerts) => onEdit({ alerts })} />;
   }
 
-  const title = journal ? t('noteOptionsMenu.entryDate') : t('noteOptionsMenu.schedule');
+  const title = t(documentScheduleKey(note.type));
   return (
     <>
       <BackRow title={title} onBack={onBack} />
@@ -504,7 +506,7 @@ export function AlertsView({ ui, day, timed, alerts, onBack, onChange }: { ui: M
     : { days: Math.min(28, n * (unit === 'weeks' ? 7 : 1)), at: typedAt ?? (isTime(at) ? at : allDayAt) };
   // An alert that is already on (a preset with its check, or a custom row)
   // cannot be added twice, so Add waits for a different amount.
-  const taken = held.has(key(candidate));
+  const taken = held.has(key(candidate)) || !isAlert(candidate);
   function addCustom() {
     if (!taken && !full) set([...alerts, candidate]);
   }

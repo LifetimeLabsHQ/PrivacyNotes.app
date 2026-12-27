@@ -34,6 +34,7 @@ import {
 import { DockableWindow } from '../ui/DockableWindow';
 import { formatFileSize } from '../attachmentValidation';
 import { saveBlob, saveFailureText } from '../saveFile';
+import { mediaWipeSignal } from '../mediaWipe';
 import { cleanFileName } from '../fileNames';
 import {
   PDF_COMPRESS_PRESETS,
@@ -41,6 +42,8 @@ import {
   buildPdfFromPages,
   derivePdfCopyName,
   imagesToPdfBytes,
+  losesFormFields,
+  pdfHasForm,
   pageRangeLabel,
   rotateClockwise,
   type PdfCompressLevel,
@@ -65,7 +68,6 @@ type PageTile = {
   pageIndex: number;
   rotation: PdfRotation;
   thumbUrl: string | null;
-  aspect: number;
 };
 
 type ImageTile = {
@@ -122,55 +124,30 @@ function pdfErrorMessage(err: unknown, t: (key: string) => string): string {
   return t('pdfEdit.loadFailed');
 }
 
-export function PdfEditorModal({
-  request,
-  onSaveNewFile,
-  onNotify,
-  onClose,
-}: {
-  request: PdfEditorRequest;
+type PdfEditorCallbacks = {
   /** Default saver that stores a new file note in Files when the caller has no note-level saver. */
-  onSaveNewFile: (file: File) => Promise<PdfSaveOutcome>;
+  onSaveNewFile: (file: File, signal?: AbortSignal) => Promise<PdfSaveOutcome>;
   onNotify: (message: string) => void;
   onClose: () => void;
-}) {
-  if (request.kind === 'imagesToPdf') {
-    return (
-      <ImagesToPdfModal
-        request={request}
-        onSaveNewFile={onSaveNewFile}
-        onNotify={onNotify}
-        onClose={onClose}
-      />
-    );
-  }
-  return (
-    <PdfDocumentModal
-      request={request}
-      onSaveNewFile={onSaveNewFile}
-      onNotify={onNotify}
-      onClose={onClose}
-    />
-  );
+};
+
+export function PdfEditorModal({ request, ...props }: PdfEditorCallbacks & { request: PdfEditorRequest }) {
+  return request.kind === 'imagesToPdf'
+    ? <ImagesToPdfModal request={request} {...props} />
+    : <PdfDocumentModal request={request} {...props} />;
 }
 
-// ------------------------------------------------------------------
 // Single PDF edit + Multi-PDF merge modal
-// ------------------------------------------------------------------
 
 function PdfDocumentModal({
   request,
   onSaveNewFile,
   onNotify,
   onClose,
-}: {
-  request: PdfEditSingleRequest | PdfMergeRequest;
-  onSaveNewFile: (file: File) => Promise<PdfSaveOutcome>;
-  onNotify: (message: string) => void;
-  onClose: () => void;
-}) {
+}: PdfEditorCallbacks & { request: PdfEditSingleRequest | PdfMergeRequest }) {
   const { t } = useTranslation(['media', 'settings', 'editor', 'shell', 'security', 'common']);
   const isMerge = request.kind === 'merge';
+  const [session] = useState(mediaWipeSignal);
   const baseFilename = isMerge ? t('pdfEdit.mergedName') : request.filename;
 
   const [tab, setTab] = useState<EditTab>('pages');
@@ -182,6 +159,9 @@ function PdfDocumentModal({
 
   const sourcesRef = useRef<Uint8Array[]>([]);
   const initialPagesRef = useRef<PageTile[]>([]);
+  const [formSizes, setFormSizes] = useState<Record<number, number>>({});
+  const sourceCounts = useRef<number[]>([]);
+  const addAbortRef = useRef<AbortController | null>(null);
   const thumbUrlsRef = useRef<string[]>([]);
   const nextIdRef = useRef(1);
   const addInputRef = useRef<HTMLInputElement>(null);
@@ -195,55 +175,42 @@ function PdfDocumentModal({
   const [compressLevel, setCompressLevel] = useState<PdfCompressLevel>('small');
   const [compressing, setCompressing] = useState(false);
   const [compressed, setCompressed] = useState<CompressedPreview | null>(null);
-  const compressAbortRef = useRef<AbortController | null>(null);
 
   // To-images tab state
   const [exportFormat, setExportFormat] = useState<'image/jpeg' | 'image/png'>('image/jpeg');
   const [exportSelectedOnly, setExportSelectedOnly] = useState(false);
 
-  const trackThumbUrl = useCallback((url: string) => {
-    thumbUrlsRef.current.push(url);
-  }, []);
-
-  // Revoke every generated thumbnail URL on unmount.
-  useEffect(() => () => {
-    compressAbortRef.current?.abort();
-    for (const url of thumbUrlsRef.current) URL.revokeObjectURL(url);
-    thumbUrlsRef.current = [];
-  }, []);
-
-  /** Append one PDF's bytes and stream its page thumbnails into state. */
   const appendSourcePdf = useCallback(async (
     bytes: Uint8Array,
     signal: AbortSignal,
     recordInitial: boolean,
-  ): Promise<number> => {
-    const sourceIndex = sourcesRef.current.length;
-    sourcesRef.current.push(bytes);
+  ) => {
     const { renderPdfThumbnails } = await import('../PdfPages');
-    const createdIds: string[] = [];
-
-    // Seed placeholder tiles as soon as we learn pageCount? renderPdfThumbnails
-    // calls onThumb sequentially; create tiles lazily per page so even large PDFs
-    // stay responsive and stream cleanly.
-    const { pageCount } = await renderPdfThumbnails(
-      bytes,
-      (pageIndex, url, aspect) => {
-        if (signal.aborted) {
-          URL.revokeObjectURL(url);
-          return;
-        }
-        trackThumbUrl(url);
-        const id = `p-${nextIdRef.current++}`;
-        createdIds.push(id);
-        const tile: PageTile = { id, sourceIndex, pageIndex, rotation: 0, thumbUrl: url, aspect };
-        setPages((prev) => [...prev, tile]);
-        if (recordInitial) initialPagesRef.current.push(tile);
-      },
-      signal,
-    );
-    return pageCount;
-  }, [trackThumbUrl]);
+    const previews = new Map<number, string>();
+    try {
+      const { pageCount } = await renderPdfThumbnails(bytes, (index, url) => {
+        previews.set(index, url);
+      }, signal);
+      const hasForm = await pdfHasForm(bytes);
+      signal.throwIfAborted();
+      if (!pageCount) throw new Error('Empty PDF');
+      // A canvas can yield no thumbnail even for a valid page.
+      const sourceIndex = sourcesRef.current.length;
+      const tiles = Array.from({ length: pageCount }, (_, pageIndex): PageTile => ({
+        id: `p-${nextIdRef.current++}`, sourceIndex, pageIndex, rotation: 0,
+        thumbUrl: previews.get(pageIndex) ?? null,
+      }));
+      sourcesRef.current.push(bytes);
+      sourceCounts.current.push(pageCount);
+      if (hasForm) setFormSizes(prev => ({ ...prev, [sourceIndex]: pageCount }));
+      if (recordInitial) initialPagesRef.current = initialPagesRef.current.concat(tiles);
+      for (const url of previews.values()) thumbUrlsRef.current.push(url);
+      setPages(prev => prev.concat(tiles));
+    } catch (err) {
+      for (const url of previews.values()) URL.revokeObjectURL(url);
+      throw err;
+    }
+  }, []);
 
   // Initial load of the source PDF(s).
   useEffect(() => {
@@ -252,6 +219,8 @@ function PdfDocumentModal({
     setLoading(true);
     setLoadError(null);
     sourcesRef.current = [];
+    sourceCounts.current = [];
+    setFormSizes({});
     initialPagesRef.current = [];
     setPages([]);
     setSelectedIds(new Set());
@@ -269,17 +238,26 @@ function PdfDocumentModal({
           setSourceBytesTotal(bytes.byteLength);
           await appendSourcePdf(bytes, controller.signal, true);
         } else {
+          const failed: string[] = [];
           let totalBytes = 0;
           for (const item of request.items) {
             if (!alive) return;
-            const bytes = await item.load();
-            if (!bytes) continue;
+            const bytes = await item.load().catch(() => null);
+            if (!alive) return;
+            if (!bytes) {
+              failed.push(t('pdfEdit.addFailed', { name: item.filename }));
+              continue;
+            }
             totalBytes += bytes.byteLength;
-            await appendSourcePdf(bytes, controller.signal, true);
+            try {
+              await appendSourcePdf(bytes, controller.signal, true);
+            } catch (err) {
+              failed.push(item.filename + ' - ' + pdfErrorMessage(err, t));
+            }
           }
           if (!alive) return;
-          if (sourcesRef.current.length === 0) {
-            setLoadError(t('pdfEdit.loadFailed'));
+          if (failed.length || !sourcesRef.current.length) {
+            setLoadError(failed.join(' ') || t('pdfEdit.loadFailed'));
             return;
           }
           setSourceBytesTotal(totalBytes);
@@ -298,21 +276,17 @@ function PdfDocumentModal({
     return () => {
       alive = false;
       controller.abort();
+      addAbortRef.current?.abort();
+      for (const url of thumbUrlsRef.current) URL.revokeObjectURL(url);
+      thumbUrlsRef.current = [];
     };
   }, [request, appendSourcePdf, t]);
 
-  // Build the current document bytes (either the untouched source or rebuilt from page ops).
-  const currentWorkingBytes = useCallback(async (): Promise<Uint8Array> => {
-    if (!dirty && sourcesRef.current.length === 1) {
-      return sourcesRef.current[0]!;
-    }
-    const ops: PdfPageOp[] = pages.map((p) => ({
-      sourceIndex: p.sourceIndex,
-      pageIndex: p.pageIndex,
-      rotation: p.rotation,
-    }));
-    return buildPdfFromPages(sourcesRef.current, ops);
-  }, [dirty, pages]);
+  const currentWorkingBytes = useCallback((extract?: readonly PdfPageOp[]) =>
+    buildPdfFromPages(sourcesRef.current, extract ?? pages, {
+      counts: sourceCounts.current, error: t('pdfEdit.loadFailed'),
+      mode: extract ? 'extract' : !dirty && sourcesRef.current.length === 1 ? 'untouched' : 'edit',
+    }), [dirty, pages, t]);
 
   // Invalidate any cached compression result whenever the page list changes.
   useEffect(() => {
@@ -324,9 +298,7 @@ function PdfDocumentModal({
     if (tab !== 'compress' || loading || loadError || pages.length === 0) return;
     if (compressed && compressed.level === compressLevel) return;
 
-    compressAbortRef.current?.abort();
     const controller = new AbortController();
-    compressAbortRef.current = controller;
     setCompressing(true);
     setActionError(null);
     setProgress({ done: 0, total: pages.length });
@@ -378,6 +350,8 @@ function PdfDocumentModal({
 
     return () => {
       controller.abort();
+      setCompressing(false);
+      setProgress(null);
     };
   }, [tab, compressLevel, loading, loadError, pages.length, compressed, currentWorkingBytes, t]);
 
@@ -453,26 +427,31 @@ function PdfDocumentModal({
     setActionError(null);
     setBusyText(t('security:connectedAccounts.working'));
     const controller = new AbortController();
+    addAbortRef.current = controller;
     try {
       for (const file of list) {
+        if (controller.signal.aborted) return;
         try {
           const bytes = new Uint8Array(await file.arrayBuffer());
           await appendSourcePdf(bytes, controller.signal, false);
           setDirty(true);
         } catch {
+          if (controller.signal.aborted) return;
           setActionError(t('pdfEdit.addFailed', { name: file.name }));
         }
       }
     } finally {
-      setBusyText(null);
+      if (!controller.signal.aborted) setBusyText(null);
     }
   };
 
-  const saveCopyVia = useCallback(async (file: File): Promise<PdfSaveOutcome> => {
-    if (request.kind === 'edit' && request.onSaveCopy) return request.onSaveCopy(file);
+  const saveCopyVia = useCallback(async (file: File, explicitCopy = false): Promise<PdfSaveOutcome> => {
+    const saveInFiles = async (copy: File): Promise<PdfSaveOutcome> =>
+      session.aborted ? { ok: false, error: '' } : onSaveNewFile(copy, session);
+    if (request.kind === 'edit' && request.onSaveCopy) return request.onSaveCopy(file, explicitCopy ? saveInFiles : undefined);
     if (request.kind === 'merge' && request.onSavePdf) return request.onSavePdf(file);
-    return onSaveNewFile(file);
-  }, [request, onSaveNewFile]);
+    return saveInFiles(file);
+  }, [request, onSaveNewFile, session]);
 
   const handleExtractSelected = async () => {
     if (selectedIds.size === 0 || busy) return;
@@ -488,11 +467,13 @@ function PdfDocumentModal({
           });
         }
       });
-      const bytes = await buildPdfFromPages(sourcesRef.current, selectedEntries.map((e) => e.op));
+      const bytes = await currentWorkingBytes(selectedEntries.map((e) => e.op));
+      if (session.aborted) return;
       const range = pageRangeLabel(selectedEntries.map((e) => e.pos1));
       const outName = derivePdfCopyName(baseFilename, range ? `pages ${range}` : 'extract');
       const file = new File([bytes as BlobPart], outName, { type: 'application/pdf' });
       const res = await saveCopyVia(file);
+      if (session.aborted) return;
       if (!res.ok) {
         setActionError(res.error);
         return;
@@ -506,6 +487,7 @@ function PdfDocumentModal({
     }
   };
 
+  const pendingExport = useRef<{ pages: PageTile[]; key: string; files: File[] } | null>(null);
   const handleExportImages = async (destination: 'download' | 'insert') => {
     if (pages.length === 0 || busy) return;
     setActionError(null);
@@ -517,38 +499,44 @@ function PdfDocumentModal({
     setBusyText(t('pdfEdit.exportProgress', { done: 0, total: chosenIndices.length }));
     setProgress({ done: 0, total: chosenIndices.length });
     try {
-      const baseBytes = await currentWorkingBytes();
+      const key = exportFormat + ':' + chosenIndices.join(',');
+      const cached = pendingExport.current;
+      const retry = cached?.pages === pages && cached.key === key ? cached.files : undefined;
       const { renderPdfPagesToBlobs } = await import('../PdfPages');
-      const rendered = await renderPdfPagesToBlobs(
-        baseBytes,
+      const rendered = retry?.map((blob, i) => ({ blob, pageNumber: chosenIndices[i]! })) ?? await renderPdfPagesToBlobs(
+        await currentWorkingBytes(),
         chosenIndices,
         { scale: 2, mime: exportFormat, quality: 0.9 },
         (done, total) => {
           setProgress({ done, total });
           setBusyText(t('pdfEdit.exportProgress', { done, total }));
         },
+        session,
       );
+      if (session.aborted) return;
       const ext = exportFormat === 'image/png' ? 'png' : 'jpg';
       const stem = cleanFileName(baseFilename.replace(/\.pdf$/i, ''), 'page');
       const pad = String(pages.length).length;
 
       if (destination === 'insert' && request.kind === 'edit' && request.onInsertImages) {
-        const files = rendered.map((r) =>
+        const files = retry ?? rendered.map((r) =>
           new File([r.blob], `${stem}-page-${String(r.pageNumber).padStart(pad, '0')}.${ext}`, { type: exportFormat }),
         );
+        pendingExport.current = { pages, key, files };
         const res = await request.onInsertImages(files);
+        if (session.aborted) return;
         if (!res.ok) {
           setActionError(res.error);
           return;
         }
-        onNotify(t('pdfEdit.insertedImages', { count: files.length }));
+        onNotify(t('pdfEdit.insertedImages', { count: res.count }));
         onClose();
         return;
       }
 
       if (rendered.length === 1) {
         const only = rendered[0]!;
-        const saved = await saveBlob(only.blob, `${stem}-page-${only.pageNumber}.${ext}`);
+        const saved = await saveBlob(only.blob, `${stem}-page-${only.pageNumber}.${ext}`, session);
         if (!saved.ok && saved.reason === 'failed') {
           setActionError(saveFailureText(saved, t('viewer.saveFailed')));
         }
@@ -561,7 +549,8 @@ function PdfDocumentModal({
         zip.file(`${stem}-page-${String(r.pageNumber).padStart(pad, '0')}.${ext}`, r.blob);
       }
       const zipBlob = await zip.generateAsync({ type: 'blob' });
-      const saved = await saveBlob(zipBlob, `${stem}-pages.zip`);
+      if (session.aborted) return;
+      const saved = await saveBlob(zipBlob, `${stem}-pages.zip`, session);
       if (!saved.ok && saved.reason === 'failed') {
         setActionError(saveFailureText(saved, t('viewer.saveFailed')));
       }
@@ -573,8 +562,10 @@ function PdfDocumentModal({
     }
   };
 
+  const formLoss = tab !== 'images' && losesFormFields(pages, formSizes, tab === 'compress', !isMerge);
+  const extractLoss = pages.some(p => selectedIds.has(p.id) && formSizes[p.sourceIndex]);
   const handleOutput = async (mode: 'replace' | 'copy' | 'download') => {
-    if (pages.length === 0 || busy) return;
+    if (pages.length === 0 || busy || (mode === 'replace' && formLoss)) return;
     setActionError(null);
     setBusyText(t('common:state.saving'));
     try {
@@ -593,8 +584,9 @@ function PdfDocumentModal({
             : derivePdfCopyName(baseFilename, 'edited');
       }
 
+      if (session.aborted) return;
       if (mode === 'download') {
-        const saved = await saveBlob(new Blob([outBytes as BlobPart], { type: 'application/pdf' }), outName);
+        const saved = await saveBlob(new Blob([outBytes as BlobPart], { type: 'application/pdf' }), outName, session);
         if (!saved.ok && saved.reason === 'failed') {
           setActionError(saveFailureText(saved, t('viewer.saveFailed')));
         }
@@ -604,6 +596,7 @@ function PdfDocumentModal({
       const file = new File([outBytes as BlobPart], outName, { type: 'application/pdf' });
       if (mode === 'replace' && request.kind === 'edit' && request.onReplace) {
         const res = await request.onReplace(file);
+        if (session.aborted) return;
         if (!res.ok) {
           setActionError(res.error);
           return;
@@ -612,7 +605,8 @@ function PdfDocumentModal({
         return;
       }
 
-      const res = await saveCopyVia(file);
+      const res = await saveCopyVia(file, true);
+      if (session.aborted) return;
       if (!res.ok) {
         setActionError(res.error);
         return;
@@ -673,7 +667,7 @@ function PdfDocumentModal({
   );
 
   const safeClose = () => {
-    if (!busy) onClose();
+    if (!busyText) onClose();
   };
 
   return (
@@ -720,6 +714,7 @@ function PdfDocumentModal({
                   </div>
                 </div>
 
+                {formLoss && <Callout tone="warning">{t('pdfEdit.formLoss')}</Callout>}
                 {actionError && <Callout tone="danger">{actionError}</Callout>}
 
                 {tab === 'pages' && (
@@ -833,6 +828,7 @@ function PdfDocumentModal({
                       onChange={(e) => void handleAddPdfFiles(e)}
                     />
 
+                    {extractLoss && <Callout tone="warning">{t('pdfEdit.extractLoss')}</Callout>}
                     {selectedIds.size > 0 && (
                       <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-divider bg-track/50 px-3 py-2">
                         <span className="text-small font-medium text-pn tabular-nums">
@@ -998,7 +994,7 @@ function PdfDocumentModal({
 
           {tab !== 'images' && (
             <ModalFooter bar>
-              <Button action="cancel" onClick={safeClose} disabled={busy} />
+              <Button action="cancel" onClick={safeClose} disabled={busyText !== null} />
               <Button
                 icon={<Download aria-hidden="true" />}
                 onClick={() => void handleOutput('download')}
@@ -1019,7 +1015,7 @@ function PdfDocumentModal({
                     variant="primary"
                     icon={<Check aria-hidden="true" />}
                     onClick={() => void handleOutput('replace')}
-                    disabled={!canSavePagesOrCompress}
+                    disabled={!canSavePagesOrCompress || formLoss}
                   >
                     {t('editor:find.replace')}
                   </Button>
@@ -1042,60 +1038,58 @@ function PdfDocumentModal({
   );
 }
 
-// ------------------------------------------------------------------
 // Images -> PDF modal (from Files multi-select)
-// ------------------------------------------------------------------
 
 function ImagesToPdfModal({
   request,
   onSaveNewFile,
   onNotify,
   onClose,
-}: {
-  request: ImagesToPdfRequest;
-  onSaveNewFile: (file: File) => Promise<PdfSaveOutcome>;
-  onNotify: (message: string) => void;
-  onClose: () => void;
-}) {
+}: PdfEditorCallbacks & { request: ImagesToPdfRequest }) {
   const { t } = useTranslation(['media', 'shell', 'security', 'common']);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [pageSize, setPageSize] = useState<PdfImagePageSize>('fit');
+  const [session] = useState(mediaWipeSignal);
   const [images, setImages] = useState<ImageTile[]>([]);
-  const urlsRef = useRef<string[]>([]);
-
-  useEffect(() => () => {
-    for (const url of urlsRef.current) URL.revokeObjectURL(url);
-    urlsRef.current = [];
-  }, []);
 
   useEffect(() => {
     let alive = true;
+    const urls: string[] = [];
     setLoading(true);
     setError(null);
+    setImages([]);
     void (async () => {
       try {
         const loaded: ImageTile[] = [];
+        const failed: string[] = [];
         for (let i = 0; i < request.items.length; i++) {
           const item = request.items[i]!;
-          const res = await item.load();
+          const res = await item.load().catch(() => null);
           if (!alive) return;
-          if (!res) continue;
+          if (!res) {
+            failed.push(item.name);
+            continue;
+          }
           const url = URL.createObjectURL(new Blob([res.bytes as BlobPart], { type: res.mime || 'image/png' }));
-          urlsRef.current.push(url);
+          urls.push(url);
           loaded.push({ id: `img-${i}`, name: item.name, bytes: res.bytes, mime: res.mime, url });
         }
         if (!alive) return;
-        if (loaded.length === 0) setError(t('pdfEdit.loadFailed'));
-        setImages(loaded);
+        if (failed.length) setError(failed.join(', ') + ' - ' + t('image.loadFailed'));
+        else if (!loaded.length) setError(t('pdfEdit.loadFailed'));
+        else setImages(loaded);
       } catch (err) {
         if (alive) setError(err instanceof Error ? err.message : t('pdfEdit.loadFailed'));
       } finally {
         if (alive) setLoading(false);
       }
     })();
-    return () => { alive = false; };
+    return () => {
+      alive = false;
+      for (const url of urls) URL.revokeObjectURL(url);
+    };
   }, [request, t]);
 
   const move = (index: number, delta: -1 | 1) => {
@@ -1120,16 +1114,18 @@ function ImagesToPdfModal({
     try {
       const normalized = await Promise.all(images.map((img) => normalizeImageForPdf(img.bytes, img.mime)));
       const pdfBytes = await imagesToPdfBytes(normalized, pageSize);
+      if (session.aborted) return;
       const outName = t('pdfEdit.imagesPdfName');
       if (mode === 'download') {
-        const saved = await saveBlob(new Blob([pdfBytes as BlobPart], { type: 'application/pdf' }), outName);
+        const saved = await saveBlob(new Blob([pdfBytes as BlobPart], { type: 'application/pdf' }), outName, session);
         if (!saved.ok && saved.reason === 'failed') {
           setError(saveFailureText(saved, t('viewer.saveFailed')));
         }
         return;
       }
       const file = new File([pdfBytes as BlobPart], outName, { type: 'application/pdf' });
-      const res = request.onSavePdf ? await request.onSavePdf(file) : await onSaveNewFile(file);
+      const res = request.onSavePdf ? await request.onSavePdf(file) : await onSaveNewFile(file, session);
+      if (session.aborted) return;
       if (!res.ok) {
         setError(res.error);
         return;

@@ -59,8 +59,8 @@
     "fileCount_other": "{{count}} 个文件",
     "neverBackedUp_other": "仅在此设备上：",
     "moreNotes": "以及另外 {{count}} 条",
-    "appLockHint": "共用设备？在“设置 > 安全”中开启应用锁。",
-    "unopenedWarn_other": "有 {{count}} 条笔记的服务器副本无法在此设备上打开。退出登录会删除这里的副本，而它们可能是仅有的完好副本。请先在“设置”>“ID & Sync”中重新发送它们。",
+    "appLockHint": "共用设备？在“设置 > 隐私与安全 > 应用锁”中开启应用锁。",
+    "unopenedWarn_other": "有 {{count}} 条笔记的服务器副本无法在此设备上打开。退出登录会删除这里的副本，而它们可能是仅有的完好副本。先在“设置 > 账户与同步 > 同步选项”中重新发送它们。",
     "unopenedKept_other": "有 {{count}} 条笔记的服务器副本无法在此设备上打开。退出登录后，这里的副本会保留。",
     "localOnlyTitle": "删除此设备上的所有内容？",
     "localOnlyBody": "你的笔记仅存储在此设备上，从未同步过。退出登录会将它们从此设备上永久删除。",
@@ -131,7 +131,7 @@
   "burnShare": {
     "offline": "你已离线。burn 链接需要与服务器通信。恢复联网后再试一次。",
     "demo": "burn 链接存储在服务器上，而演示版从不连接服务器。注册即可创建真正的 burn 链接。",
-    "localOnly": "burn 链接需要在线账户。在“设置”>“ID & Sync”中开启同步，即可分享 burn 链接。",
+    "localOnly": "burn 链接需要在线账户。在“设置 > 账户与同步 > 同步选项”中开启同步，即可分享 burn 链接。",
     "tooLarge": "笔记太大，无法通过 burn 链接分享（{{size}} KB）。上限为 {{max}} KB。",
     "storeFailed": "无法将 burn note 存储到服务器。",
     "rateLimited": "此网络连接创建的 burn 链接过多。请稍后再试。"

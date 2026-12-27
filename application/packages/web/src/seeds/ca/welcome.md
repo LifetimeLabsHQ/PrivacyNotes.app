@@ -82,7 +82,7 @@ Prem `/` en qualsevol nota per inserir un bloc. Prem `⌘K` per arribar a qualse
 > - :icon[desktop] **Escriptori** - obre en iniciar la sessió, continua funcionant a la safata i obre fitxers `.md` amb PrivacyNotes.
 
 > [!fold]+ Connectors al dispositiu
-> Aconsegueix-los a Configuració > Baixades. Funcionen al teu dispositiu, sense núvol.
+> Aconsegueix-los a Configuració > Apps i connectors > Gestiona els connectors. Funcionen al teu dispositiu, sense núvol.
 >
 > - **Connexions intel·ligents** (Pro) - notes relacionades pel significat, suggeriments d'etiquetes i carpetes, i un cercador de notes i marcadors duplicats.
 > - **Text de les imatges** (Pro) - OCR per a fotos i PDF escanejats, en escriptures llatina, CJK, ciríl·lica, àrab, tailandesa i coreana.
@@ -105,7 +105,7 @@ Prem `/` en qualsevol nota per inserir un bloc. Prem `⌘K` per arribar a qualse
 > - **Tipografia** - les teves pròpies lletres, mida del text, interlineat i amplada de l'editor.
 > - **Colors** - un color i una icona per a qualsevol carpeta o etiqueta.
 > - **Dreceres** - per escriure, dibuixar i Ninja, amb dreceres d'una sola tecla i un full de referència per imprimir.
-> - **Llengua** - l'app parla la teva. Tria-la a Configuració > Llengua.
+> - **Llengua** - l'app parla la teva. Tria-la a Configuració > Aquest dispositiu > Llengua.
 
 &nbsp;
 
@@ -121,12 +121,12 @@ Obre'n un: [[Tokyo Trip Mind Map]] · [[How Encryption Works]] · [[Morning Ball
 
 ## :icon[check-circle] Tasques
 
-- [ ] Escriu la frase de recuperació, a **Configuració > Seguretat > Frase** :p[1] :remind[{{day+1}} 09:00]
+- [ ] Escriu la frase de recuperació, a **Configuració > Privadesa i seguretat > Frase** :p[1] :remind[{{day+1}} 09:00]
 - [ ] Porta aquí les teves notes antigues :p[2] :remind[{{day+2}}..{{day+4}} 09:00]
   - [ ] Prem Tab per fer una subtasca
 - [ ] Revisió setmanal :p[3] :remind[{{day+7}} 09:00 weekly]
 - [ ] Marca'm per veure una animació de casella
-- [ ] Marca'm a mi també. Tria les teves preferides o desactiva-les a Configuració > Tasques > Caselles
+- [ ] Marca'm a mi també. Tria les teves preferides o desactiva-les a Configuració > Tasques
 - [x] Obre el teu espai privat :done[{{day+0}} 09:00]
 
 > [!fold|completed]- Completades
@@ -355,7 +355,7 @@ Les teves notes estan xifrades al teu dispositiu. Tu tries qui guarda la clau.
 > - Xifratge `XChaCha20-Poly1305`, al teu dispositiu.
 > - Una frase de recuperació de 12 o 24 paraules que pots substituir.
 > - Un segell de safata d'entrada híbrid postquàntic, `X25519 + ML-KEM-768`.
-> - La nostra base de dades és a Zúric.
+> - La nostra base de dades és a Zuric.
 > - Codi obert. Llegeix el codi a GitHub.
 > - Apps signades per a Web, macOS, Windows, Linux, iOS i Android.
 > - Una caixa forta local no necessita cap compte, a les apps d'escriptori i de telèfon.
@@ -384,8 +384,8 @@ Fes clic al final d'aquesta línia i escriu una paraula. La nota es desa sola.
 
 <span style="color: #868e96">Gris</span> · <span style="color: #e03131">Vermell</span> · <span style="color: #e8590c">Taronja</span> · <span style="color: #f08c00">Groc</span> · <span style="color: #66a80f">Llima</span> · <span style="color: #2f9e44">Verd</span> · <span style="color: #0c8599">Turquesa</span> · <span style="color: #1971c2">Blau</span> · <span style="color: #4263eb">Indi</span> · <span style="color: #7048e8">Porpra</span> · <span style="color: #ae3ec9">Raïm</span> · <span style="color: #c2255c">Rosa</span>
 
-- Una vinyeta
-  - Prem Tab per niuar-la
+- Un pic
+  - Prem Tab per niuar-lo
     - I un altre cop
 
 1. Un pas numerat

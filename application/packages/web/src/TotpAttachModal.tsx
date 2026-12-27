@@ -19,6 +19,7 @@ export function TotpAttachModal({
   scanned,
   notes,
   isNoteLocked,
+  onUnlockGated,
   onAttachExisting,
   onCreateNew,
   onClose,
@@ -26,7 +27,8 @@ export function TotpAttachModal({
   scanned: ParsedTotpUri;
   notes: readonly LocalNote[];
   isNoteLocked: (note: LocalNote) => boolean;
-  onAttachExisting: (noteId: string, scanned: ParsedTotpUri) => Promise<void> | void;
+  onUnlockGated?: (noteId: string) => void;
+  onAttachExisting: (noteId: string, scanned: ParsedTotpUri) => Promise<boolean | void> | boolean | void;
   onCreateNew: (scanned: ParsedTotpUri) => Promise<void> | void;
   onClose: () => void;
 }) {
@@ -73,15 +75,22 @@ export function TotpAttachModal({
 
   const handleConfirm = async () => {
     if (!choice || saving) return;
+    // Unlock gated logins before writing so the modal reveals identity and any replace warning first.
+    if (choice !== CREATE_NEW_CHOICE && selectedCandidate?.gated) {
+      onUnlockGated?.(choice);
+      return;
+    }
     setSaving(true);
     setError('');
     try {
       if (choice === CREATE_NEW_CHOICE) {
         await onCreateNew(scanned);
+        onClose();
       } else {
-        await onAttachExisting(choice, scanned);
+        const attached = await onAttachExisting(choice, scanned);
+        if (attached !== false) onClose();
+        else setSaving(false);
       }
-      onClose();
     } catch (err) {
       setError(err instanceof Error && err.message ? err.message : tShell('vaultItem.saveFailed'));
       setSaving(false);
@@ -105,7 +114,10 @@ export function TotpAttachModal({
       <button
         key={c.id}
         type="button"
-        onClick={() => setChoice(c.id)}
+        onClick={() => {
+          setChoice(c.id);
+          if (c.gated) onUnlockGated?.(c.id);
+        }}
         aria-pressed={selected}
         className={`w-full flex items-center gap-3 rounded-md px-3 py-2.5 text-start transition ${
           selected ? SETTINGS_CARD_ON : SETTINGS_CARD_REST

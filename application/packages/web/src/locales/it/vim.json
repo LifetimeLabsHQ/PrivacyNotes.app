@@ -1,0 +1,91 @@
+{
+  "write": {
+    "saved": "Salvato.",
+    "autosaved": "Già salvato automaticamente.",
+    "changedOnDisk": "Non salvato: il file è cambiato su disco.",
+    "failed": "Non salvato. Il tuo testo è ancora qui."
+  },
+  "clipboard": {
+    "readFailed": "Vim non è riuscito a leggere gli appunti. Incolla normalmente invece.",
+    "reading": "Vim è in attesa di leggere gli appunti. Esc annulla.",
+    "pasteDropped": "Gli appunti non sono stati incollati: il testo di destinazione è cambiato nel frattempo.",
+    "writeFailed": "Vim non è riuscito a scrivere negli appunti. Il testo è ancora nel registro.",
+    "inNormal": "Vim non legge gli appunti in :normal."
+  },
+  "map": {
+    "invalid": "Mappatura non valida: {{input}}",
+    "none": "Nessuna mappatura trovata: {{input}}",
+    "empty": "Nessuna mappatura trovata",
+    "noKey": "Non aggiunta, nessun tasto qui invia {{input}}"
+  },
+  "unsupported": "Non supportato: {{input}}",
+  "noFormatted": "Nessuna vista formattata qui",
+  "nestedGlobal": "Non eseguito: un :g o :v dentro un altro :g o :v.",
+  "interrupted": "Interrotto",
+  "err": {
+    "address": "E14: Indirizzo non valido",
+    "expr": "E15: Espressione non valida",
+    "range": "E16: Intervallo non valido",
+    "noInsert": "E29: Nessun testo inserito finora",
+    "noPrevSub": "E33: Nessuna espressione regolare di sostituzione precedente",
+    "noPrevRe": "E35: Nessuna espressione regolare precedente",
+    "moveIntoSelf": "E134: Impossibile spostare un intervallo di righe dentro sé stesso",
+    "markName": "E191: L'argomento deve essere una lettera o un apice dritto/inverso",
+    "hitTop": "E384: La ricerca ha raggiunto l'INIZIO senza risultati per: {{pattern}}",
+    "hitBottom": "E385: La ricerca ha raggiunto la FINE senza risultati per: {{pattern}}",
+    "argRequired": "E471: Argomento richiesto",
+    "positive": "E487: L'argomento deve essere positivo",
+    "noBang": "E477: ! non consentito",
+    "noRange": "E481: Intervallo non consentito",
+    "trailing": "E488: Caratteri superflui in coda: {{input}}",
+    "markNotSet": "Errore: marcatore non impostato",
+    "delmarksArg": "Argomento richiesto"
+  },
+  "substituted_other": "{{subs}} sostituzioni su {{count}} righe",
+  "matchedOne": "1 corrispondenza su 1 riga",
+  "matched_other": "{{subs}} corrispondenze su {{count}} righe",
+  "patternNotFound": "E486: Pattern non trovato: {{pattern}}",
+  "regex": {
+    "unmatched": "{{code}}: {{atom}} senza corrispondenza",
+    "brace": "E554: Errore di sintassi in \\{...}",
+    "backref": "E65: Backreference non valido",
+    "multi": "E871: (NFA regexp) Impossibile avere un quantificatore dopo un altro",
+    "misplaced": "E866: (NFA regexp) {{char}} fuori posto",
+    "invalid": "E383: Stringa di ricerca non valida: {{pattern}}"
+  },
+  "nothingIn": "E353: Niente nel registro {{name}}",
+  "wrapBottom": "la ricerca ha raggiunto la FINE, continua dall'INIZIO",
+  "wrapTop": "la ricerca ha raggiunto l'INIZIO, continua dalla FINE",
+  "yanked": "{{n}} righe copiate{{into}}",
+  "yankedBlock": "blocco di {{n}} righe copiato{{into}}",
+  "yankedInto": " in \"{{name}}",
+  "moreLines": "{{n}} righe in più",
+  "fewerLines": "{{n}} righe in meno",
+  "shifted_other": "{{n}} righe spostate ({{dir}}) {{count}} volte",
+  "registersHeader": "Tipo Nome Contenuto",
+  "mode": {
+    "insert": "-- INSERIMENTO --",
+    "insertOne": "-- (inserimento) --",
+    "replace": "-- SOSTITUZIONE --",
+    "visual": "-- VISUALE --",
+    "visualLine": "-- VISUALE RIGA --",
+    "visualBlock": "-- VISUALE BLOCCO --"
+  },
+  "recording": "registrazione @{{name}}",
+  "set": {
+    "unknown": "Opzione sconosciuta: {{input}}",
+    "value": "Argomento non valido: {{input}}",
+    "number": "Dopo = è richiesto un numero: {{input}}",
+    "positive": "L'argomento deve essere positivo: {{input}}",
+    "trailing": "Caratteri superflui in coda: {{input}}",
+    "character": "Carattere non valido <{{character}}>: {{input}}",
+    "noEffect": "Nessun effetto qui: {{input}}"
+  },
+  "vimrc": {
+    "unknown": "Comando sconosciuto: {{input}}",
+    "tooBig": "Il file vimrc supera 64 KB, quindi non è stato applicato nulla."
+  },
+  "shifted_one": "{{n}} righe spostate ({{dir}}) {{count}} volta",
+  "matched_one": "{{subs}} corrispondenze su {{count}} riga",
+  "substituted_one": "{{subs}} sostituzioni su {{count}} riga"
+}

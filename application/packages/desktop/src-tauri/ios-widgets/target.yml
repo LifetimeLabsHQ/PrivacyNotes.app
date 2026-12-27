@@ -1,0 +1,27 @@
+  privacynotes_Widgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: ../../ios-widgets/Extension
+      - path: ../../ios-widgets/Shared
+        excludes: [Package.swift, Tests, .build]
+      - path: ../../ios-widgets
+        includes: ["*.lproj/**"]
+    settings:
+      base:
+        PRODUCT_NAME: PrivacyNotesWidgets
+        PRODUCT_BUNDLE_IDENTIFIER: app.privacynotes.widget
+        DEVELOPMENT_TEAM: PV88JJL329
+        INFOPLIST_FILE: ../../ios-widgets/Info.plist
+        CODE_SIGN_ENTITLEMENTS: ../../ios-widgets/WidgetExtension.entitlements
+        SWIFT_VERSION: "5.0"
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) WIDGET_EXTENSION"
+        IPHONEOS_DEPLOYMENT_TARGET: "17.4"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ARCHS: [arm64]
+        EXCLUDED_ARCHS[sdk=iphoneos*]: x86_64
+        SKIP_INSTALL: true
+    dependencies:
+      - sdk: AppIntents.framework
+      - sdk: WidgetKit.framework
+      - sdk: SwiftUI.framework

@@ -26,14 +26,14 @@ import { taskDoneDayLabel, taskDoneFullLabel } from './taskReminderText';
  * quiet "Done today" chip; the hover tip carries the full date and time.
  */
 
-interface DoneParseState {
+export interface TaskParseState {
   src: string;
   pos: number;
   posMax: number;
   push: (type: string, tag: string, nesting: number) => { content: string };
 }
 
-function taskDoneRule(state: DoneParseState, silent: boolean): boolean {
+function taskDoneRule(state: TaskParseState, silent: boolean): boolean {
   if (state.src.charCodeAt(state.pos) !== 0x3a) return false;
   const slice = state.src.slice(state.pos, Math.min(state.posMax, state.pos + 32));
   const m = TASK_DONE_HEAD_RE.exec(slice);
@@ -169,18 +169,14 @@ export const TaskDoneNode = Node.create({
   },
 });
 
-/**
- * A task's first paragraph with its `taskDone` stamp set to `done`, or taken
- * off when `done` is null. The stamp goes last on the line, after one space.
- */
-export function paragraphWithTaskDone(para: ProseMirrorNode, done: TaskDone | null): ProseMirrorNode {
+export function childrenWithoutTaskAtom(para: ProseMirrorNode, atom: 'taskDone' | 'taskReminder'): ProseMirrorNode[] {
   const kept: ProseMirrorNode[] = [];
   para.forEach((child) => {
-    if (child.type.name !== 'taskDone') {
+    if (child.type.name !== atom) {
       kept.push(child);
       return;
     }
-    // Drop the separator space the stamp was written with.
+    // The separator space belongs to the atom.
     const prev = kept[kept.length - 1];
     if (prev?.isText && prev.text?.endsWith(' ')) {
       const trimmed = prev.text.slice(0, -1);
@@ -188,6 +184,15 @@ export function paragraphWithTaskDone(para: ProseMirrorNode, done: TaskDone | nu
       else kept.pop();
     }
   });
+  return kept;
+}
+
+/**
+ * A task's first paragraph with its `taskDone` stamp set to `done`, or taken
+ * off when `done` is null. The stamp goes last on the line, after one space.
+ */
+export function paragraphWithTaskDone(para: ProseMirrorNode, done: TaskDone | null): ProseMirrorNode {
+  const kept = childrenWithoutTaskAtom(para, 'taskDone');
   const doneType = para.type.schema.nodes.taskDone;
   if (done && doneType) {
     const last = kept[kept.length - 1];

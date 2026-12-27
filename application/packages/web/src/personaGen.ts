@@ -403,7 +403,7 @@ export function rollSection(section: RollSection, d: PersonaData, ctx: RollConte
   return patch;
 }
 
-const ILLUSTRATED_STYLES = AVATAR_STYLES.filter((s) => s !== 'initials');
+const ILLUSTRATED_STYLES = AVATAR_STYLES.filter((s) => s !== 'initials' && s !== 'monogram');
 
 /** A whole new person: every section and a new picture (in the same style, or
  *  picking one of the illustrated styles on a brand-new persona's first roll).

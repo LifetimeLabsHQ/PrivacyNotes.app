@@ -39,7 +39,9 @@ const HEALTH_BACKFILL_DAYS: Record<HealthBackfillPreset, number> = {
   all: 1095,
 };
 import { nativeHealthSyncPort } from './healthSyncBridge';
-import { readHealthSyncPrefs, updateHealthSyncPrefs, useHealthSyncPrefs } from './healthSyncPrefs';
+import { signedOutSince, signInStamp } from './liveSignIn';
+import { RESTORE_WAIT_LINE, restoreGateNow, useRestoreGate } from './pullState';
+import { healthSyncOwner, readHealthSyncPrefs, selectedHealthMetrics, updateHealthSyncPrefs, useHealthSyncPrefs } from './healthSyncPrefs';
 import { healthSyncSummaryKind, type HealthSyncProgress, type HealthSyncRunResult } from './healthSyncEngine';
 
 export interface HealthSyncActions {
@@ -85,6 +87,8 @@ export function HealthSyncSection({
 }) {
   const { t } = useTranslation('trackers');
   const prefs = useHealthSyncPrefs();
+  const restoreGate = useRestoreGate();
+  const waiting = restoreGate !== 'open';
   const platform = healthSyncPlatform();
   const [status, setStatus] = useState<HealthStatus | null>(null);
   const [preset, setPreset] = useState<HealthBackfillPreset>('1y');
@@ -95,6 +99,8 @@ export function HealthSyncSection({
   const abortRef = useRef<AbortController | null>(null);
   const sectionRef = useRef<HTMLDivElement | null>(null);
   const noticeRef = useRef<HTMLDivElement | null>(null);
+  const settingsRef = useRef(settings);
+  settingsRef.current = settings;
 
   useEffect(() => {
     if (!canUseHealthSync()) return;
@@ -117,6 +123,12 @@ export function HealthSyncSection({
     }
   }, [notice]);
 
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
+
   // If opened from Door 1 on a specific metric, add that metric ONCE and clear
   // the parent's preselect state so unticking or switching tabs never re-adds it.
   // When Health Sync is already enabled, also enable its tracker pill, request
@@ -124,6 +136,7 @@ export function HealthSyncSection({
   const appliedPreselectRef = useRef<HealthMetricId | undefined>(undefined);
   const activateMetricRef = useRef<(metric: HealthMetricId) => Promise<void>>(async () => {});
   useEffect(() => {
+    if (waiting) return;
     if (!preselectMetric) {
       appliedPreselectRef.current = undefined;
       return;
@@ -139,9 +152,18 @@ export function HealthSyncSection({
         updateHealthSyncPrefs({ metrics: [...current.metrics, preselectMetric] });
       }
     }
-  }, [preselectMetric, onConsumePreselect]);
+  }, [preselectMetric, onConsumePreselect, waiting]);
 
   useEffect(() => () => { abortRef.current?.abort(); }, []);
+
+  // The native permission sheet can outlive Settings or the sign-in that
+  // requested it. Tests cover both in healthSyncConsent.test.ts.
+  function permissionSession() {
+    const stamp = signInStamp();
+    const owner = healthSyncOwner();
+    return () => mounted.current && !!owner && !signedOutSince(stamp)
+      && healthSyncOwner() === owner && restoreGateNow() === 'open';
+  }
 
   if (!canUseHealthSync() || !platform) return null;
 
@@ -149,16 +171,13 @@ export function HealthSyncSection({
   const title = isIos ? t('healthSync.titleIos') : t('healthSync.titleAndroid');
   const unsupportedSet = new Set<HealthMetricId>(status?.unsupportedMetrics ?? []);
   const supportedMetricIds: HealthMetricId[] = HEALTH_METRIC_IDS.filter((m) => !unsupportedSet.has(m));
-  const defaultMetrics = (): HealthMetricId[] => {
-    const active = prefs.metrics.filter((m) => !unsupportedSet.has(m));
-    if (active.length > 0) return active;
-    return [...supportedMetricIds];
-  };
+  const defaultMetrics = () => selectedHealthMetrics()?.filter((m) => !unsupportedSet.has(m)) ?? supportedMetricIds;
 
-  async function ensureMetricsEnabled(metrics: HealthMetricId[]): Promise<void> {
-    let next = settings;
+  function ensureMetricsEnabled(metrics: HealthMetricId[]): void {
+    const current = settingsRef.current;
+    let next = current;
     for (const m of metrics) next = enableBuiltinTracker(next, m);
-    if (next !== settings) onSettingsChange(next);
+    if (next !== current) onSettingsChange(next);
   }
 
   async function runSyncWithStatus(
@@ -208,6 +227,8 @@ export function HealthSyncSection({
           showStats: res.daysUpdated > 0 || res.daysKept > 0,
           showOpenHealth: iosEmpty,
         });
+      } else if (res.status === 'cancelled' && res.daysUpdated > 0) {
+        setNotice({ slot: mode, tone: 'info', text: t('healthSync.updatedSummary', { count: res.daysUpdated }) });
       } else if (res.status === 'busy') {
         setNotice({ slot: mode, tone: 'info', text: t('healthSync.syncing') });
       } else if (res.status === 'paused') {
@@ -241,7 +262,8 @@ export function HealthSyncSection({
       updateHealthSyncPrefs({ enabled: false, lastReadEmpty: false });
       return;
     }
-    if (busy) return;
+    const current = permissionSession();
+    if (busy || !current()) return;
     const allMetrics: HealthMetricId[] = [...supportedMetricIds];
     const initialMode: 'import' | 'sync' = prefs.initialBackfillDone ? 'sync' : 'import';
     const wantHistory = initialMode === 'import' && HEALTH_BACKFILL_DAYS[preset] > 30;
@@ -252,29 +274,18 @@ export function HealthSyncSection({
         allMetrics,
         wantHistory && status?.historySupported !== false,
       );
+      if (!current()) return;
       setStatus(nextStatus);
-      if (!nextStatus.available) {
-        updateHealthSyncPrefs({ enabled: false });
-        return;
-      }
-      if (!isIos && nextStatus.grantedMetrics && nextStatus.grantedMetrics.length === 0) {
+      if (!nextStatus.available) return;
+      const grants = !isIos ? nextStatus.grantedMetrics : undefined;
+      const saved = selectedHealthMetrics();
+      if (grants && (!grants.length || (saved?.length && !saved.some((m) => grants.includes(m))))) {
         setNotice({ slot: 'section', tone: 'warning', text: t('healthSync.errorDenied'), showOpenHealth: true });
-        updateHealthSyncPrefs({ enabled: false, metrics: defaultMetrics() });
         return;
       }
-      let targetMetrics: HealthMetricId[];
-      if (!isIos && nextStatus.grantedMetrics) {
-        const grantedOrdered = HEALTH_METRIC_IDS.filter((m) => nextStatus.grantedMetrics!.includes(m));
-        if (prefs.metrics.length === 0) {
-          targetMetrics = grantedOrdered;
-        } else {
-          const kept = prefs.metrics.filter((m) => nextStatus.grantedMetrics!.includes(m));
-          targetMetrics = kept.length > 0 ? prefs.metrics : grantedOrdered;
-        }
-      } else {
-        targetMetrics = defaultMetrics();
-      }
-      await ensureMetricsEnabled(targetMetrics);
+      const targetMetrics = saved ?? (grants ? HEALTH_METRIC_IDS.filter((m) => grants.includes(m)) : allMetrics);
+      ensureMetricsEnabled(targetMetrics);
+      if (!current()) return;
       updateHealthSyncPrefs({ enabled: true, metrics: targetMetrics });
       if (actions) {
         await runSyncWithStatus(initialMode, targetMetrics, nextStatus, wantHistory);
@@ -285,11 +296,12 @@ export function HealthSyncSection({
   }
 
   async function enableMetricWithPermission(metric: HealthMetricId): Promise<void> {
-    if (unsupportedSet.has(metric)) return;
+    const session = permissionSession();
+    if (unsupportedSet.has(metric) || !session()) return;
     const current = readHealthSyncPrefs();
     const nextMetrics = current.metrics.includes(metric) ? current.metrics : [...current.metrics, metric];
     updateHealthSyncPrefs({ metrics: nextMetrics });
-    await ensureMetricsEnabled([metric]);
+    ensureMetricsEnabled([metric]);
     if (current.enabled) {
       try {
         let nextStatus = status;
@@ -302,6 +314,7 @@ export function HealthSyncSection({
             isIos ? [...HEALTH_METRIC_IDS] : nextMetrics.filter((m) => !unsupportedSet.has(m)),
             false,
           );
+          if (!session()) return;
           setStatus(nextStatus);
         }
         const grantedForMetric = isIos || (nextStatus?.grantedMetrics?.includes(metric) ?? false);
@@ -320,7 +333,8 @@ export function HealthSyncSection({
     setNotice(null);
     const has = prefs.metrics.includes(metric);
     if (has) {
-      updateHealthSyncPrefs({ metrics: prefs.metrics.filter((m) => m !== metric) });
+      const metrics = prefs.metrics.filter((m) => m !== metric);
+      updateHealthSyncPrefs({ metrics, emptySelection: metrics.length ? undefined : true });
       return;
     }
     await enableMetricWithPermission(metric);
@@ -328,7 +342,8 @@ export function HealthSyncSection({
 
   /** `takeOverDays`: the offered days (sorted) of the confirmed takeover (spec 4.2). */
   async function executeSync(mode: 'sync' | 'import', takeOverDays?: readonly string[]): Promise<void> {
-    if (!actions || busy) return;
+    const current = permissionSession();
+    if (!actions || busy || !current()) return;
     const metrics = defaultMetrics();
     if (metrics.length === 0) return;
     setNotice(null);
@@ -345,14 +360,17 @@ export function HealthSyncSection({
         metrics,
         wantHistory && status?.historySupported !== false,
       );
+      if (!current()) return;
       setStatus(permStatus);
       if (!permStatus.available) return;
       if (!isIos && permStatus.grantedMetrics && permStatus.grantedMetrics.length === 0) {
         setNotice({ slot: prefs.enabled ? mode : 'section', tone: 'warning', text: t('healthSync.errorDenied'), showOpenHealth: true });
         return;
       }
-      await ensureMetricsEnabled(metrics);
-      if (!prefs.enabled) updateHealthSyncPrefs({ enabled: true, metrics });
+      if (!prefs.enabled) {
+        ensureMetricsEnabled(metrics);
+        updateHealthSyncPrefs({ enabled: true, metrics });
+      }
       await runSyncWithStatus(mode, metrics, permStatus, wantHistory, true, takeOverDays);
     } catch {
       setNotice({ slot: prefs.enabled ? mode : 'section', tone: 'danger', text: t('healthSync.errorGeneric') });
@@ -416,6 +434,7 @@ export function HealthSyncSection({
         <Callout tone="info">{t('healthSync.unsupportedDevice')}</Callout>
       )}
 
+      {waiting && (!status || status.available) && <Callout>{t(RESTORE_WAIT_LINE[restoreGate])}</Callout>}
       {(!status || status.available) && (
         <div className={SETTINGS_GROUP}>
           <div className="px-4 py-3.5">
@@ -424,6 +443,7 @@ export function HealthSyncSection({
               label={t('healthSync.toggleLabel')}
               description={t('healthSync.toggleHelp')}
               checked={prefs.enabled}
+              disabled={waiting && !prefs.enabled}
               onChange={(on) => void toggleMaster(on)}
             />
           </div>
@@ -441,6 +461,7 @@ export function HealthSyncSection({
                           key={metric}
                           type="button"
                           aria-pressed={on}
+                          disabled={waiting && !on}
                           onClick={() => void toggleMetric(metric)}
                           className={`${settingsChipClass(on)} gap-1.5`}
                         >
@@ -484,7 +505,7 @@ export function HealthSyncSection({
                   <Button
                     variant="secondary"
                     icon={<ArrowsClockwise aria-hidden="true" />}
-                    disabled={busy !== null || prefs.metrics.length === 0 || !actions}
+                    disabled={waiting || busy !== null || prefs.metrics.length === 0 || !actions}
                     onClick={() => void executeSync('sync')}
                   >
                     {t('settings:syncPanel.syncNow')}
@@ -516,7 +537,7 @@ export function HealthSyncSection({
                     <Button
                       variant="secondary"
                       icon={<ArrowsClockwise aria-hidden="true" />}
-                      disabled={busy !== null || prefs.metrics.length === 0 || !actions}
+                      disabled={waiting || busy !== null || prefs.metrics.length === 0 || !actions}
                       onClick={() => setConfirmTakeOver(true)}
                     >
                       {t('healthSync.takeOverLabel')}
@@ -540,7 +561,7 @@ export function HealthSyncSection({
                     <Button
                       variant="primary"
                       icon={<DownloadSimple aria-hidden="true" />}
-                      disabled={busy !== null || prefs.metrics.length === 0 || !actions}
+                      disabled={waiting || busy !== null || prefs.metrics.length === 0 || !actions}
                       onClick={() => void executeSync('import')}
                     >
                       {t('healthSync.importButton')}

@@ -1,0 +1,91 @@
+{
+  "write": {
+    "saved": "Gespeichert.",
+    "autosaved": "Bereits automatisch gespeichert.",
+    "changedOnDisk": "Nicht gespeichert: Die Datei wurde auf dem Datenträger geändert.",
+    "failed": "Nicht gespeichert. Dein Text ist noch da."
+  },
+  "clipboard": {
+    "readFailed": "Vim konnte die Zwischenablage nicht lesen. Füge stattdessen wie gewohnt ein.",
+    "reading": "Vim wartet darauf, die Zwischenablage zu lesen. Esc bricht ab.",
+    "pasteDropped": "Die Zwischenablage wurde nicht eingefügt: Der Zieltext wurde inzwischen geändert.",
+    "writeFailed": "Vim konnte nicht in die Zwischenablage schreiben. Der Text ist noch im Register.",
+    "inNormal": "Vim liest in :normal nicht aus der Zwischenablage."
+  },
+  "map": {
+    "invalid": "Ungültige Belegung: {{input}}",
+    "none": "Keine solche Belegung: {{input}}",
+    "empty": "Keine Belegung gefunden",
+    "noKey": "Nicht hinzugefügt, keine Taste hier sendet {{input}}"
+  },
+  "unsupported": "Nicht unterstützt: {{input}}",
+  "noFormatted": "Hier gibt es keine formatierte Ansicht",
+  "nestedGlobal": "Nicht ausgeführt: ein :g oder :v innerhalb eines anderen :g oder :v.",
+  "interrupted": "Unterbrochen",
+  "err": {
+    "address": "E14: Ungültige Adresse",
+    "expr": "E15: Ungültiger Ausdruck",
+    "range": "E16: Ungültiger Bereich",
+    "noInsert": "E29: Noch kein Text eingefügt",
+    "noPrevSub": "E33: Kein vorheriger regulärer Ausdruck zum Ersetzen",
+    "noPrevRe": "E35: Kein vorheriger regulärer Ausdruck",
+    "moveIntoSelf": "E134: Zeilenbereich kann nicht in sich selbst verschoben werden",
+    "markName": "E191: Argument muss ein Buchstabe oder ein vorwärts/rückwärts gerichtetes Anführungszeichen sein",
+    "hitTop": "E384: Suche erreichte den ANFANG ohne Treffer für: {{pattern}}",
+    "hitBottom": "E385: Suche erreichte das ENDE ohne Treffer für: {{pattern}}",
+    "argRequired": "E471: Argument erforderlich",
+    "positive": "E487: Argument muss positiv sein",
+    "noBang": "E477: Kein ! erlaubt",
+    "noRange": "E481: Kein Bereich erlaubt",
+    "trailing": "E488: Überzählige Zeichen: {{input}}",
+    "markNotSet": "Fehler: Marke nicht gesetzt",
+    "delmarksArg": "Argument erforderlich"
+  },
+  "substituted_other": "{{subs}} Ersetzungen in {{count}} Zeilen",
+  "matchedOne": "1 Treffer in 1 Zeile",
+  "matched_other": "{{subs}} Treffer in {{count}} Zeilen",
+  "patternNotFound": "E486: Muster nicht gefunden: {{pattern}}",
+  "regex": {
+    "unmatched": "{{code}}: Nicht geschlossenes {{atom}}",
+    "brace": "E554: Syntaxfehler in \\{...}",
+    "backref": "E65: Unzulässiger Rückverweis",
+    "multi": "E871: (NFA regexp) Mehrfach-Quantifizierer können nicht aufeinander folgen",
+    "misplaced": "E866: (NFA regexp) Fehlplatziertes {{char}}",
+    "invalid": "E383: Ungültige Suchzeichenkette: {{pattern}}"
+  },
+  "nothingIn": "E353: Nichts im Register {{name}}",
+  "wrapBottom": "Suche erreichte das ENDE, weiter am ANFANG",
+  "wrapTop": "Suche erreichte den ANFANG, weiter am ENDE",
+  "yanked": "{{n}} Zeilen kopiert{{into}}",
+  "yankedBlock": "Block aus {{n}} Zeilen kopiert{{into}}",
+  "yankedInto": " in \"{{name}}",
+  "moreLines": "{{n}} Zeilen mehr",
+  "fewerLines": "{{n}} Zeilen weniger",
+  "shifted_other": "{{n}} Zeilen ({{dir}}) {{count}}-mal verschoben",
+  "registersHeader": "Typ Name Inhalt",
+  "mode": {
+    "insert": "-- EINFÜGEN --",
+    "insertOne": "-- (Einfügen) --",
+    "replace": "-- ERSETZEN --",
+    "visual": "-- VISUELL --",
+    "visualLine": "-- VISUELL ZEILE --",
+    "visualBlock": "-- VISUELL BLOCK --"
+  },
+  "recording": "Aufzeichnung @{{name}}",
+  "set": {
+    "unknown": "Unbekannte Option: {{input}}",
+    "value": "Ungültiges Argument: {{input}}",
+    "number": "Nach = muss eine Zahl stehen: {{input}}",
+    "positive": "Argument muss positiv sein: {{input}}",
+    "trailing": "Überzählige Zeichen: {{input}}",
+    "character": "Unzulässiges Zeichen <{{character}}>: {{input}}",
+    "noEffect": "Hat hier keine Wirkung: {{input}}"
+  },
+  "vimrc": {
+    "unknown": "Unbekannter Befehl: {{input}}",
+    "tooBig": "Die vimrc ist größer als 64 KB, daher wurde nichts davon angewendet."
+  },
+  "shifted_one": "{{n}} Zeilen ({{dir}}) {{count}}-mal verschoben",
+  "matched_one": "{{subs}} Treffer in {{count}} Zeile",
+  "substituted_one": "{{subs}} Ersetzungen in {{count}} Zeile"
+}

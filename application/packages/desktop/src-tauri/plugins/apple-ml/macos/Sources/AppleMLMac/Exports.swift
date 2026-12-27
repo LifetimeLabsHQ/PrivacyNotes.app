@@ -20,6 +20,27 @@ private func envelope<T: Encodable>(_ body: () throws -> T) -> SRString {
   }
 }
 
+// KVO may already be delivering a change when the observation ends.
+// Rust lends the channel only until the install call returns.
+private final class ProgressGate: @unchecked Sendable {
+  private let lock = NSLock()
+  private var callback: ((Double) -> Void)?
+
+  init(_ callback: @escaping (Double) -> Void) { self.callback = callback }
+
+  func send(_ fraction: Double) {
+    lock.lock()
+    defer { lock.unlock() }
+    callback?(fraction)
+  }
+
+  func close() {
+    lock.lock()
+    callback = nil
+    lock.unlock()
+  }
+}
+
 private final class Box<T>: @unchecked Sendable { var value: Result<T, Error>? }
 
 /// Runs async work to the end on a detached task and waits for it.
@@ -61,11 +82,12 @@ public func appleMlSpeechInstall(
   progress: @convention(c) (UnsafeRawPointer?, Double) -> Void
 ) -> SRString {
   let id = locale.toString()
-  let ctx = UInt(bitPattern: context)
+  let gate = ProgressGate { progress(context, $0) }
+  defer { gate.close() }
   return envelope {
     guard #available(macOS 26, *) else { throw CoreFailure.code("os-too-old") }
     return try wait {
-      try await speechInstall(id) { p in progress(UnsafeRawPointer(bitPattern: ctx), p) }
+      try await speechInstall(id) { gate.send($0) }
     }
   }
 }

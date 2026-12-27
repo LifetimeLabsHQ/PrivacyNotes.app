@@ -1,0 +1,88 @@
+{
+  "write": {
+    "saved": "已保存。",
+    "autosaved": "已自动保存。",
+    "changedOnDisk": "未保存：磁盘上的文件已更改。",
+    "failed": "未保存。你的文字仍在当前页面。"
+  },
+  "clipboard": {
+    "readFailed": "Vim 无法读取剪贴板。改用常规方式粘贴。",
+    "reading": "Vim 正在等待读取剪贴板。按 Esc 取消。",
+    "pasteDropped": "未粘贴剪贴板内容：目标位置的文字在此期间已更改。",
+    "writeFailed": "Vim 无法写入剪贴板。文字仍保留在寄存器中。",
+    "inNormal": "Vim 在 :normal 中不会读取剪贴板。"
+  },
+  "map": {
+    "invalid": "无效映射：{{input}}",
+    "none": "没有此映射：{{input}}",
+    "empty": "未找到映射",
+    "noKey": "未添加，此处没有按键发送 {{input}}"
+  },
+  "unsupported": "不支持：{{input}}",
+  "noFormatted": "此处没有排版视图",
+  "nestedGlobal": "未运行：无法在 :g 或 :v 中嵌套另一个 :g 或 :v。",
+  "interrupted": "已中断",
+  "err": {
+    "address": "E14: 无效地址",
+    "expr": "E15: 无效表达式",
+    "range": "E16: 无效范围",
+    "noInsert": "E29: 尚未插入文字",
+    "noPrevSub": "E33: 没有上一次替换使用的正则表达式",
+    "noPrevRe": "E35: 没有上一次使用的正则表达式",
+    "moveIntoSelf": "E134: 无法将多行范围移到其自身内部",
+    "markName": "E191: 参数必须是字母或正/反引号",
+    "hitTop": "E384: 搜索已到顶部，未找到匹配项：{{pattern}}",
+    "hitBottom": "E385: 搜索已到底部，未找到匹配项：{{pattern}}",
+    "argRequired": "E471: 需要参数",
+    "positive": "E487: 参数必须为正数",
+    "noBang": "E477: 不允许使用 !",
+    "noRange": "E481: 不允许指定范围",
+    "trailing": "E488: 多余字符：{{input}}",
+    "markNotSet": "错误：未设置标记",
+    "delmarksArg": "需要参数"
+  },
+  "substituted_other": "共在 {{count}} 行中完成 {{subs}} 次替换",
+  "matchedOne": "在 1 行中找到 1 处匹配",
+  "matched_other": "在 {{count}} 行中找到 {{subs}} 处匹配",
+  "patternNotFound": "E486: 找不到模式：{{pattern}}",
+  "regex": {
+    "unmatched": "{{code}}: 未匹配的 {{atom}}",
+    "brace": "E554: \\{...} 中的语法错误",
+    "backref": "E65: 非法反向引用",
+    "multi": "E871: (NFA regexp) 重复量词后不能紧跟重复量词",
+    "misplaced": "E866: (NFA regexp) 位置错误的 {{char}}",
+    "invalid": "E383: 无效的搜索字符串：{{pattern}}"
+  },
+  "nothingIn": "E353: 寄存器 {{name}} 中没有内容",
+  "wrapBottom": "搜索已到底部，从顶部继续",
+  "wrapTop": "搜索已到顶部，从底部继续",
+  "yanked": "已复制 {{n}} 行{{into}}",
+  "yankedBlock": "已复制 {{n}} 行块{{into}}",
+  "yankedInto": "到寄存器 \"{{name}}",
+  "moreLines": "多出 {{n}} 行",
+  "fewerLines": "减少 {{n}} 行",
+  "shifted_other": "已对 {{n}} 行执行 {{count}} 次 {{dir}} 缩进",
+  "registersHeader": "类型 名称 内容",
+  "mode": {
+    "insert": "-- 插入 --",
+    "insertOne": "--（插入）--",
+    "replace": "-- 替换 --",
+    "visual": "-- 可视 --",
+    "visualLine": "-- 可视 行 --",
+    "visualBlock": "-- 可视 块 --"
+  },
+  "recording": "正在录制 @{{name}}",
+  "set": {
+    "unknown": "未知选项：{{input}}",
+    "value": "无效参数：{{input}}",
+    "number": "= 后需要数字：{{input}}",
+    "positive": "参数必须为正数：{{input}}",
+    "trailing": "多余字符：{{input}}",
+    "character": "非法字符 <{{character}}>：{{input}}",
+    "noEffect": "在此处无效果：{{input}}"
+  },
+  "vimrc": {
+    "unknown": "未知命令：{{input}}",
+    "tooBig": "vimrc 超过 64 KB，因此未应用任何配置。"
+  }
+}

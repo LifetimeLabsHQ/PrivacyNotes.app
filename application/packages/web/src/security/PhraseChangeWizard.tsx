@@ -5,9 +5,10 @@ import { useAuth } from '../auth';
 import { useAccountLogins } from '../accountLogins';
 import { isDemoMode } from '../demo';
 import { holdLockReload } from '../lockReload';
-import { getPinLockoutState, pinIsPasscode } from '../pin';
+import { getPinLockoutState } from '../pin';
 import { SecretInput } from '../PasscodeInput';
-import { secretReady } from '../secretKind';
+import type { PinInputHandle } from '../PinInput';
+import { saltIsPasscode, secretReady } from '../secretKind';
 import { SectionEyebrow, SETTINGS_HELP } from '../settingsUI';
 import { Button, Callout, Checkbox, Modal, ModalFooter, Spinner, StatusLine } from '../ui';
 import type { ChangeState, PreparedChange } from '../phraseChange';
@@ -51,7 +52,6 @@ export function PhraseChangeWizard({ words, reason, onClose, onOpenTwoFactor }: 
   const auth = useAuth();
   const accountLogins = useAccountLogins();
   const demo = isDemoMode();
-  const kind = pinIsPasscode() ? 'passcode' : 'pin';
 
   const [step, setStep] = useState<Step>('loading');
   const [blocked, setBlocked] = useState<string | null>(null);
@@ -61,6 +61,10 @@ export function PhraseChangeWizard({ words, reason, onClose, onOpenTwoFactor }: 
   const [newPhrase, setNewPhrase] = useState('');
   const [pin, setPin] = useState('');
   const [pinError, setPinError] = useState<string | null>(null);
+  const [pinBusy, setPinBusy] = useState(false);
+  const checkingPin = useRef(false);
+  const pinInput = useRef<PinInputHandle>(null);
+  const [reviewChanges, setReviewChanges] = useState<{ custody: boolean; logins: boolean; factors: boolean } | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const [stage, setStage] = useState<'prepare' | 'send'>('prepare');
   const mod = useRef<Module | null>(null);
@@ -76,6 +80,8 @@ export function PhraseChangeWizard({ words, reason, onClose, onOpenTwoFactor }: 
   const alive = useRef(true);
   const check = usePhraseCheck(newPhrase);
 
+  const salt = state?.settings.plain?.pinWrapSalt;
+  const kind = typeof salt === 'string' && saltIsPasscode(salt) ? 'passcode' : 'pin';
   const needsPin = !demo && state !== null && mod.current !== null && mod.current.changeNeedsPin(state);
   const steps: Step[] = needsPin ? ['intro', 'pin', 'phrase', 'check'] : ['intro', 'phrase', 'check'];
   const stepNumber = steps.indexOf(step) + 1;
@@ -119,8 +125,11 @@ export function PhraseChangeWizard({ words, reason, onClose, onOpenTwoFactor }: 
 
   function accept(next: ChangeState) {
     setState(next);
-    setKeepLogins(new Set(next.logins.map((l) => l.id)));
-    setKeepFactors(new Set(next.factors.map((f) => f.id)));
+    // Keep earlier choices for rows still present. Only new rows take the default.
+    const selected = (rows: { id: string }[], previous: { id: string }[] | undefined, kept: Set<string>) =>
+      new Set(rows.map(row => row.id).filter(id => kept.has(id) || !previous?.some(old => old.id === id)));
+    setKeepLogins(selected(next.logins, state?.logins, keepLogins));
+    setKeepFactors(selected(next.factors, state?.factors, keepFactors));
     setStep('intro');
   }
 
@@ -140,7 +149,9 @@ export function PhraseChangeWizard({ words, reason, onClose, onOpenTwoFactor }: 
 
   /** A change prepared and never sent leaves no hardware key behind. */
   function discardUnsent() {
-    if (prepared.current && mod.current && !sent.current) mod.current.discardPreparedChange(prepared.current);
+    // The pending call owns cleanup until it knows whether the request went out.
+    if (sent.current) return;
+    if (prepared.current && mod.current) mod.current.discardPreparedChange(prepared.current);
     prepared.current = null;
   }
 
@@ -158,24 +169,49 @@ export function PhraseChangeWizard({ words, reason, onClose, onOpenTwoFactor }: 
       // A retry reads the account again: the settings row it builds on may
       // have moved, and a refused change discarded what it had prepared.
       const fresh = attempted.current ? await m.readChangeState(actor) : state;
+      if (!alive.current) return;
       attempted.current = true;
+      setState(fresh);
+      const freshPin = m.changeNeedsPin(fresh);
+      const changes = {
+        custody: fresh.custodial !== state.custodial,
+        logins: fresh.logins.some(l => !state.logins.some(old => old.id === l.id)),
+        factors: fresh.factors.some(f => !state.factors.some(old => old.id === f.id)),
+      };
+      if (changes.custody || changes.logins || changes.factors) {
+        setReviewChanges(changes);
+        settingsMoved.current = false;
+        setPin('');
+        setPinError(null);
+        accept(fresh);
+        return;
+      }
+      if (freshPin && (!needsPin || salt !== fresh.settings.plain?.pinWrapSalt)) {
+        setPin('');
+        setPinError(null);
+        setStep('pin');
+        return;
+      }
       const keep = {
         logins: fresh.logins.map((l) => l.id).filter((id) => keepLogins.has(id)),
         factors: fresh.factors.map((f) => f.id).filter((id) => keepFactors.has(id)),
       };
       const made = await m.prepareChange(actor, fresh, {
         phrase: newPhrase,
-        pin: needsPin ? pin : undefined,
+        pin: freshPin ? pin : undefined,
         biometric: { reason: t('phraseChange.titleChange'), cancelLabel: t('common:actions.cancel') },
         replaceSettings: settingsMoved.current,
       });
+      if (!alive.current) {
+        m.discardPreparedChange(made);
+        return;
+      }
       prepared.current = made;
-      if (!alive.current) return;
+      sent.current = true;
       setStage('send');
       const outcome = await auth.changePhrase(made, keep, fresh);
-      // Landed, or not known: the doors stay for the commit that follows.
-      if (outcome.ok || outcome.reason !== 'refused') sent.current = true;
-      if (!alive.current) return;
+      if (!outcome.ok && outcome.reason === 'refused') sent.current = false;
+      if (!alive.current) { discardUnsent(); return; }
       settle(outcome);
     } catch (err) {
       if (alive.current) fail(err instanceof m.PhraseChangeError ? err.code : err instanceof Error ? err.message : '');
@@ -196,17 +232,44 @@ export function PhraseChangeWizard({ words, reason, onClose, onOpenTwoFactor }: 
     // prepares again (sendChange also zeroed its new private key).
     discardUnsent();
     settingsMoved.current = code === 'phrase_change_settings_moved';
-    if (code === 'pin_wrong' || code === 'pin_required' || code === 'pin_locked') {
-      setPin('');
-      const lockout = getPinLockoutState();
-      setPinError(lockout.locked
-        ? t('lockScreen.tooManyAttempts', { seconds: lockout.secondsLeft })
-        : kind === 'passcode' ? t('pinTab.incorrectPasscode') : t('pinTab.incorrectPin'));
-      setStep('pin');
-      return;
-    }
+    if (pinRefused(code)) return;
     setFailure(t(failureKey(code)));
     setStep('failed');
+  }
+
+  /** A PIN refusal sends the person to the PIN step with its reason. */
+  function pinRefused(code: string): boolean {
+    if (code !== 'pin_wrong' && code !== 'pin_required' && code !== 'pin_locked') return false;
+    setPin('');
+    // The field was disabled during the check: give it the keyboard back.
+    pinInput.current?.clear();
+    const lockout = getPinLockoutState();
+    setPinError(lockout.locked
+      ? t('lockScreen.tooManyAttempts', { seconds: lockout.secondsLeft })
+      : kind === 'passcode' ? t('pinTab.incorrectPasscode') : t('pinTab.incorrectPin'));
+    setStep('pin');
+    return true;
+  }
+
+  // The PIN is checked here, before the new phrase shows, and again when
+  // the change is prepared.
+  async function confirmPin(value: string) {
+    const m = mod.current;
+    if (!m || !state || checkingPin.current || !secretReady(kind, value)) return;
+    checkingPin.current = true;
+    setPinBusy(true);
+    try {
+      const actor = await auth.phraseChangeActor();
+      if (!actor) throw new m.PhraseChangeError('account_auth_required');
+      await m.checkChangePin(state, actor.phrase, value);
+      if (alive.current) setStep('phrase');
+    } catch (err) {
+      const code = err instanceof m.PhraseChangeError ? err.code : err instanceof Error ? err.message : '';
+      if (alive.current && !pinRefused(code)) fail(code);
+    } finally {
+      checkingPin.current = false;
+      if (alive.current) setPinBusy(false);
+    }
   }
 
   async function resume() {
@@ -217,10 +280,11 @@ export function PhraseChangeWizard({ words, reason, onClose, onOpenTwoFactor }: 
     const releaseLockReload = holdLockReload();
     try {
       const outcome = await auth.continuePhraseChange(prepared.current);
-      if (!alive.current) return;
-      // A refusal now means the change did not land after all.
       if (!outcome.ok && outcome.reason === 'refused') sent.current = false;
+      if (!alive.current) { discardUnsent(); return; }
       settle(outcome);
+    } catch {
+      if (alive.current) setStep(step);
     } finally {
       releaseLockReload();
     }
@@ -250,6 +314,16 @@ export function PhraseChangeWizard({ words, reason, onClose, onOpenTwoFactor }: 
     body = (
       <div className="space-y-4">
         <p className="text-body text-pn leading-relaxed">{t('phraseChange.intro', { count: words })}</p>
+        {reviewChanges && (
+          <Callout tone="warning">
+            {[
+              reviewChanges.custody && t('phraseChange.reviewCustody'),
+              reviewChanges.logins && t('phraseChange.reviewLogins'),
+              reviewChanges.factors && t('phraseChange.reviewFactors'),
+              custodial ? t('phraseChange.reviewStored') : t('phraseChange.reviewSelfCustody'),
+            ].filter(Boolean).join(' ')}
+          </Callout>
+        )}
         {state.logins.length > 0 && (
           <div className="space-y-1.5">
             <SectionEyebrow>{t('phraseChange.loginsHeading')}</SectionEyebrow>
@@ -304,7 +378,9 @@ export function PhraseChangeWizard({ words, reason, onClose, onOpenTwoFactor }: 
         {reason === 'leak' && state.factors.length === 0 && <Callout tone="info">{t('phraseChange.leakTwoFactor')}</Callout>}
       </div>
     );
-    footer = <><Button action="cancel" onClick={onClose} /><Button action="next" onClick={() => setStep(needsPin ? 'pin' : 'phrase')} /></>;
+    footer = <><Button action="cancel" onClick={onClose} /><Button action="next"
+      disabled={(custodial && !keepLogins.size) || (state.factors.length > 0 && !keepFactors.size)}
+      onClick={() => setStep(needsPin ? 'pin' : 'phrase')} /></>;
   } else if (step === 'pin') {
     const ready = secretReady(kind, pin);
     body = (
@@ -312,17 +388,19 @@ export function PhraseChangeWizard({ words, reason, onClose, onOpenTwoFactor }: 
         <p className="text-body text-pn leading-relaxed">{kind === 'passcode' ? t('phraseChange.passcodeBody') : t('phraseChange.pinBody')}</p>
         <SecretInput
           kind={kind}
+          ref={pinInput}
           value={pin}
           onChange={(v) => { setPin(v); setPinError(null); }}
-          onComplete={() => { if (secretReady(kind, pin)) setStep('phrase'); }}
+          onComplete={(v) => void confirmPin(v)}
           ariaLabel={kind === 'passcode' ? t('pinTab.kindPasscode') : t('pinTab.kindPin')}
           autoFocus
           fill
+          disabled={pinBusy}
         />
         {pinError && <p role="alert" className="text-small text-danger text-center">{pinError}</p>}
       </div>
     );
-    footer = <><Button action="back" onClick={() => setStep('intro')} /><Button action="next" disabled={!ready} onClick={() => setStep('phrase')} /></>;
+    footer = <><Button action="back" onClick={() => setStep('intro')} /><Button action="next" disabled={!ready || pinBusy} onClick={() => void confirmPin(pin)} /></>;
   } else if (step === 'phrase') {
     body = (
       <div className="space-y-3">

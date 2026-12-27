@@ -3,7 +3,7 @@ import { isDemoMode } from './demo';
 import { detectDeviceOs } from './deviceFingerprint';
 import { createListeners } from './listeners';
 import { hasLiveSignIn, signOutMarkLeft } from './liveSignIn';
-import { readFlag } from './localStore';
+import { readFlag, readJson, writeJson } from './localStore';
 import { isTrustedDevice } from './trustStorage';
 
 const TOOLBAR_PREF_KEY = 'privacynotes.editor.toolbarVisible';
@@ -74,22 +74,39 @@ export function clearBarPositionPref() {
   }
 }
 
-const OUTLINE_PREF_KEY = 'privacynotes.editor.outlineOpen';
-
-export function readOutlinePref(): boolean {
+function writeFlag(key: string, on: boolean) {
   try {
-    return localStorage.getItem(OUTLINE_PREF_KEY) === '1';
+    localStorage.setItem(key, on ? '1' : '0');
   } catch {
-    return false;
+    /* the in-memory flag still holds for this session */
   }
 }
 
-export function writeOutlinePref(open: boolean) {
-  try {
-    localStorage.setItem(OUTLINE_PREF_KEY, open ? '1' : '0');
-  } catch {
-    /* ignore */
+function booleanPref(key: string, format: 'flag' | 'json') {
+  let value = format === 'flag' ? readFlag(key) : readJson<boolean>(key, true);
+  const listeners = createListeners();
+  const get = () => value;
+  function useValue() {
+    return useSyncExternalStore(listeners.subscribe, get);
   }
+  function set(on: boolean) {
+    if (value === on) return;
+    value = on;
+    if (format === 'flag') writeFlag(key, on);
+    else writeJson(key, on);
+    listeners.notify();
+  }
+  return { get, set, useValue };
+}
+
+const OUTLINE_PREF_KEY = 'privacynotes.editor.outlineOpen';
+
+export function readOutlinePref(): boolean {
+  return readFlag(OUTLINE_PREF_KEY);
+}
+
+export function writeOutlinePref(open: boolean) {
+  writeFlag(OUTLINE_PREF_KEY, open);
 }
 
 /**
@@ -97,28 +114,11 @@ export function writeOutlinePref(open: boolean) {
  * split preview show the line each block starts on. Device-local, off by default,
  * names no note, so a sign-out keeps it. A store, so every view turns them on together.
  */
-const LINE_NUMBERS_KEY = 'privacynotes.editor.lineNumbers';
-let lineNumbersOn = readFlag(LINE_NUMBERS_KEY);
-const lineNumberListeners = createListeners();
-
-export function setLineNumbersPref(on: boolean) {
-  if (on === lineNumbersOn) return;
-  lineNumbersOn = on;
-  try {
-    localStorage.setItem(LINE_NUMBERS_KEY, on ? '1' : '0');
-  } catch {
-    /* the in-memory flag still holds for this session */
-  }
-  lineNumberListeners.notify();
-}
-
-export function getLineNumbersPref(): boolean {
-  return lineNumbersOn;
-}
-
-export function useLineNumbersPref(): boolean {
-  return useSyncExternalStore(lineNumberListeners.subscribe, () => lineNumbersOn);
-}
+export const {
+  get: getLineNumbersPref,
+  set: setLineNumbersPref,
+  useValue: useLineNumbersPref,
+} = booleanPref('privacynotes.editor.lineNumbers', 'flag');
 
 /**
  * How Vault item Notes render in view mode (remembered when toggled in
@@ -159,52 +159,24 @@ export function useVaultNotesMode(): VaultNotesMode | null {
  * Device-local, off by default, kept across sign-out like line numbers. A
  * store, so the menu, side-by-side panes and folder panes stay in sync.
  */
-const FOOTER_DIVIDER_KEY = 'privacynotes.editor.footerDivider';
-let footerDividerOn = readFlag(FOOTER_DIVIDER_KEY);
-const footerDividerListeners = createListeners();
-
-export function setFooterDividerPref(on: boolean) {
-  if (on === footerDividerOn) return;
-  footerDividerOn = on;
-  try {
-    localStorage.setItem(FOOTER_DIVIDER_KEY, on ? '1' : '0');
-  } catch {
-    /* the in-memory flag still holds for this session */
-  }
-  footerDividerListeners.notify();
-}
-
-export function getFooterDividerPref(): boolean {
-  return footerDividerOn;
-}
-
-export function useFooterDividerPref(): boolean {
-  return useSyncExternalStore(footerDividerListeners.subscribe, () => footerDividerOn);
-}
+export const {
+  get: getFooterDividerPref,
+  set: setFooterDividerPref,
+  useValue: useFooterDividerPref,
+} = booleanPref('privacynotes.editor.footerDivider', 'flag');
 
 /**
  * Whether the note status bar (counts and mode link) stays pinned under the
  * scrolling column on screens with the desktop footer. Device-local, in a
  * store so side-by-side panes stay in sync.
  */
-const FOOTER_PINNED_KEY = 'privacynotes.footerPinned';
-let footerPinnedOn = readFlag(FOOTER_PINNED_KEY);
-const footerPinnedListeners = createListeners();
+export const {
+  set: setFooterPinnedPref,
+  useValue: useFooterPinnedPref,
+} = booleanPref('privacynotes.footerPinned', 'flag');
 
-export function setFooterPinnedPref(on: boolean) {
-  if (on === footerPinnedOn) return;
-  footerPinnedOn = on;
-  try {
-    localStorage.setItem(FOOTER_PINNED_KEY, on ? '1' : '0');
-  } catch {
-    /* the in-memory flag still holds for this session */
-  }
-  footerPinnedListeners.notify();
-}
-
-export function useFooterPinnedPref(): boolean {
-  return useSyncExternalStore(footerPinnedListeners.subscribe, () => footerPinnedOn);
-}
+export const { useValue: useListTotalsPref, set: setListTotalsPref } = booleanPref('privacynotes.editor.listTotals', 'json');
+export const { useValue: useTaskProgressPref, set: setTaskProgressPref } = booleanPref('privacynotes.editor.taskProgress', 'json');
 
 /**
  * Whether the note status bar prints the character count inline beside the
@@ -212,28 +184,11 @@ export function useFooterPinnedPref(): boolean {
  * in the hover tip). Device-local, kept in a store so side-by-side panes and
  * Markdown folder panes stay in sync.
  */
-const CHAR_COUNT_KEY = 'privacynotes.editor.charCount';
-let charCountOn = readFlag(CHAR_COUNT_KEY);
-const charCountListeners = createListeners();
-
-export function getCharCountPref(): boolean {
-  return charCountOn;
-}
-
-export function setCharCountPref(on: boolean) {
-  if (on === charCountOn) return;
-  charCountOn = on;
-  try {
-    localStorage.setItem(CHAR_COUNT_KEY, on ? '1' : '0');
-  } catch {
-    /* the in-memory flag still holds for this session */
-  }
-  charCountListeners.notify();
-}
-
-export function useCharCountPref(): boolean {
-  return useSyncExternalStore(charCountListeners.subscribe, () => charCountOn);
-}
+export const {
+  get: getCharCountPref,
+  set: setCharCountPref,
+  useValue: useCharCountPref,
+} = booleanPref('privacynotes.editor.charCount', 'flag');
 
 /**
  * The formatted preview beside the Markdown view (SourcePreviewPane.tsx), on a
@@ -243,19 +198,11 @@ export function useCharCountPref(): boolean {
 const SOURCE_PREVIEW_KEY = 'privacynotes.editor.sourcePreview';
 
 export function readSourcePreviewPref(): boolean {
-  try {
-    return localStorage.getItem(SOURCE_PREVIEW_KEY) === '1';
-  } catch {
-    return false;
-  }
+  return readFlag(SOURCE_PREVIEW_KEY);
 }
 
 export function writeSourcePreviewPref(on: boolean) {
-  try {
-    localStorage.setItem(SOURCE_PREVIEW_KEY, on ? '1' : '0');
-  } catch {
-    /* ignore */
-  }
+  writeFlag(SOURCE_PREVIEW_KEY, on);
 }
 
 // Which side the preview takes: the start (the default; the left in a
@@ -357,19 +304,11 @@ export function writeKanbanPref(pref: KanbanPref) {
 const CONNECTIONS_PREF_KEY = 'privacynotes.editor.connectionsOpen';
 
 export function readConnectionsPref(): boolean {
-  try {
-    return localStorage.getItem(CONNECTIONS_PREF_KEY) === '1';
-  } catch {
-    return false;
-  }
+  return readFlag(CONNECTIONS_PREF_KEY);
 }
 
 export function writeConnectionsPref(open: boolean) {
-  try {
-    localStorage.setItem(CONNECTIONS_PREF_KEY, open ? '1' : '0');
-  } catch {
-    /* ignore */
-  }
+  writeFlag(CONNECTIONS_PREF_KEY, open);
 }
 
 /**

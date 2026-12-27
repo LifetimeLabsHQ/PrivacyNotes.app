@@ -4,6 +4,7 @@
  * Input is bytes in memory, never a file. The page calls these: a Worker has no Tauri IPC.
  */
 
+let speechCall = 0;
 type OcrAnswer = { lines: { text: string }[] };
 
 /**
@@ -24,9 +25,13 @@ function inLane<T>(lane: 'ocr' | 'transcribe', call: () => Promise<T>): Promise<
  * Vision detect the language: a list led by a Latin language reads nothing of
  * a Japanese page (`plugins-apple.md` 5.1).
  */
-export async function appleOcr(bytes: ArrayBuffer): Promise<string> {
+export async function appleOcr(bytes: ArrayBuffer, signal: AbortSignal): Promise<string> {
   const { invoke } = await import('@tauri-apps/api/core');
-  const answer = await inLane('ocr', () => invoke<OcrAnswer>('plugin:apple-ml|ocr', new Uint8Array(bytes), { headers: { 'x-languages': '' } }));
+  const answer = await inLane('ocr', () => {
+    signal.throwIfAborted();
+    return invoke<OcrAnswer>('plugin:apple-ml|ocr', new Uint8Array(bytes), { headers: { 'x-languages': '' } });
+  });
+  signal.throwIfAborted();
   return answer.lines.map((l) => l.text).join('\n').trim();
 }
 
@@ -74,12 +79,18 @@ export async function appleTranscribe(pcm16: Uint8Array, locale: string, signal:
   const { invoke } = await import('@tauri-apps/api/core');
   return inLane('transcribe', async () => {
     signal.throwIfAborted();
-    const stop = () => void invoke('plugin:apple-ml|cancel').catch(() => undefined);
+    // A short cancel can reach Rust before the matching PCM (appleMlVoice.test.ts).
+    const headers = { 'x-call-id': `${performance.timeOrigin}.${++speechCall}` };
+    let canceled: Promise<unknown> | undefined;
+    const stop = () => {
+      canceled = invoke('plugin:apple-ml|cancel', {}, { headers }).catch(() => undefined);
+    };
     signal.addEventListener('abort', stop, { once: true });
     try {
-      return await invoke<{ segments: { text: string; start: number; end: number }[] }>('plugin:apple-ml|transcribe', pcm16, { headers: { 'x-locale': locale } });
+      return await invoke<{ segments: { text: string; start: number; end: number }[] }>('plugin:apple-ml|transcribe', pcm16, { headers: { ...headers, 'x-locale': locale } });
     } finally {
       signal.removeEventListener('abort', stop);
+      await canceled;
     }
   });
 }

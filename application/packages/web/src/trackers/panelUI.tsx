@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Minus, Plus } from '@phosphor-icons/react';
 import { useCommitOnCollapse } from './PillShell';
 import { NO_TEXT_ASSIST } from '../formFields';
+import { TOUCH_ROW } from '../touchTarget';
 
 /**
  * The one language of every tracker panel: a question, then one input. A
@@ -187,13 +188,13 @@ export function NumberStepper({ value, onChange, onClear, min, max, step = 1, un
   // A typed number keeps its value at the step's precision: 8234 steps stay
   // 8234, never the 8000 of a 500 step that only moves the buttons.
   const typedValue = (n: number) => bound(freeDecimals ? n : Number(n.toFixed(stepDecimals(step))));
+  const draftNumber = parseFloat(draft.replace(',', '.'));
   const commitDraft = () => {
     if (!typed.current) return;
     typed.current = false;
     if (!draft.trim() && onClear) { if (value != null) onClear(); return; }
-    const n = parseFloat(draft.replace(',', '.'));
-    if (isNaN(n)) { setDraft(value != null ? String(value) : ''); return; }
-    onChange(typedValue(n));
+    if (isNaN(draftNumber)) { setDraft(value != null ? String(value) : ''); return; }
+    onChange(typedValue(draftNumber));
   };
   useCommitOnCollapse(expanded, commitDraft);
   // The commit of the render before: its onChange still converts from the
@@ -213,7 +214,8 @@ export function NumberStepper({ value, onChange, onClear, min, max, step = 1, un
   useEffect(() => { lastCommit.current = commitDraft; });
 
   const nudge = (dir: 1 | -1) => {
-    const base = value ?? (parseFloat(draft) || (start ?? quick?.[Math.floor((quick.length - 1) / 2)] ?? min ?? 0));
+    const base = Number.isFinite(draftNumber) ? draftNumber
+      : value ?? start ?? quick?.[Math.floor((quick.length - 1) / 2)] ?? min ?? 0;
     typed.current = false;
     onChange(clamp(base + dir * step));
   };
@@ -224,8 +226,6 @@ export function NumberStepper({ value, onChange, onClear, min, max, step = 1, un
   const shown = draft || hint || '';
   const btn = 'inline-flex shrink-0 items-center justify-center w-8 @[16rem]/stepper:w-11 h-full text-pn-soft hover:bg-accent/10 hover:text-accent transition outline-none focus-visible:bg-accent/10';
   return (
-    // Under 256 px (the narrowest list pane) the buttons, the number and the
-    // quick picks shrink, so the number never runs under a button.
     <div className="@container/stepper flex flex-col gap-2">
       <div className="flex items-stretch h-12 rounded-lg border border-divider bg-surface-2 overflow-hidden focus-within:border-accent">
         <button type="button" onClick={() => nudge(-1)} aria-label="-" className={`${btn} border-e border-divider`}><Minus size={16} aria-hidden="true" /></button>
@@ -250,7 +250,7 @@ export function NumberStepper({ value, onChange, onClear, min, max, step = 1, un
         <button type="button" onClick={() => nudge(1)} aria-label="+" className={`${btn} border-s border-divider`}><Plus size={16} aria-hidden="true" /></button>
       </div>
       {quick && quick.length > 0 && (
-        <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${quick.length}, minmax(0, 1fr))` }}>
+        <div className={`grid gap-1.5 ${quick.length === 4 ? 'grid-cols-2 @[14rem]/stepper:grid-cols-4' : 'grid-flow-col auto-cols-fr'}`}>
           {quick.map((q) => {
             const on = value === q;
             return (
@@ -259,7 +259,7 @@ export function NumberStepper({ value, onChange, onClear, min, max, step = 1, un
                 type="button"
                 aria-pressed={on}
                 onClick={() => { typed.current = false; if (on && onClear) onClear(); else onChange(q); }}
-                className={`h-8 min-w-0 rounded-md text-meta @[16rem]/stepper:text-compact font-medium tabular-nums transition ${on ? 'bg-accent-fill text-white' : 'bg-surface-0 text-pn-soft hover:bg-accent/15 hover:text-accent'}`}
+                className={`h-8 ${TOUCH_ROW} min-w-0 rounded-md text-meta @[16rem]/stepper:text-compact font-medium tabular-nums transition ${on ? 'bg-accent-fill text-white' : 'bg-surface-0 text-pn-soft hover:bg-accent/15 hover:text-accent'}`}
               >
                 {q}
               </button>

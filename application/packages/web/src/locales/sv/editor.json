@@ -19,13 +19,13 @@
     "pickColor": "Välj textfärg",
     "table": "Tabell",
     "quote": "Citat",
-    "callout": "Informationsruta",
+    "callout": "Informationsrutor och märken",
     "inlineCode": "Infogad kod",
     "strikethrough": "Genomstruken",
     "codeBlock": "Kodblock",
     "divider": "Avdelare",
     "moreFormatting": "Mer formatering",
-    "fewerFormatting": "Färre formateringsalternativ",
+    "fewerFormatting": "Färre formatval",
     "image": "Bild",
     "cover": "Omslagsbild",
     "attachFile": "Bifoga fil",
@@ -47,6 +47,8 @@
     "footnote": "Fotnot",
     "spoiler": "Spoiler",
     "copyBox": "Kopieringsruta",
+    "formatPainter": "Hämta format",
+    "formatPainterLocked": "Hämta format (låst)",
     "customize": "Anpassa formatfältet"
   },
   "align": {
@@ -72,10 +74,24 @@
   },
   "heading": {
     "normalText": "Vanlig text",
-    "level": "Rubrik {{level}}"
+    "level": "Rubrik {{level}}",
+    "size": "Storlek på H{{level}}",
+    "sizeScope": "Alla H{{level}}-rubriker i anteckningen"
+  },
+  "badge": {
+    "tab": "Märken",
+    "edit": "Redigera märke",
+    "text": "Text på märket",
+    "defaultIcon": "Standardikon",
+    "remove": "Ta bort märke",
+    "noIcon": "Ingen ikon",
+    "select": "Placera markören i text eller markera en etikett med enhetlig formatering."
   },
   "callout": {
+    "label": "Informationsruta",
+    "tab": "Informationsrutor",
     "pickerLabel": "Infoga informationsruta",
+    "customIcon": "Egen ikon",
     "remove": "Ta bort informationsruta",
     "collapse": "Fäll ihop informationsrutan",
     "expand": "Fäll ut informationsrutan",
@@ -197,6 +213,46 @@
     "replacedCount_one": "{{count}} ersatt",
     "replacedCount_other": "{{count}} ersatta"
   },
+  "vim": {
+    "settings": {
+      "title": "Vim-tangenter i Markdown-vyn",
+      "configTitle": "Vim-konfiguration (vimrc)",
+      "tabIntro": "Tangentbordsfokuserad modal redigering: navigera, markera, redigera och kör kommandon utan att röra musen. Ny på Vim? Tryck <kbd>i</kbd> för att skriva, <kbd>Esc</kbd> för att navigera.",
+      "toggleFrom": "Slå på eller av från:",
+      "doorNoteMenu": "... Anteckningsmeny",
+      "doorFooter": "Sidfot i Markdown",
+      "doorNinja": "Ninja ({{key}})",
+      "useExample": "Använd exempel",
+      "proTeaser": "Vim-läge och egen vimrc ingår i Pro.",
+      "help": "Om du tar bort mappningen för en inbyggd tangent stängs den av.",
+      "browserKeys": "Webbläsare behåller <kbd>Ctrl+W</kbd>, <kbd>Ctrl+N</kbd> och <kbd>Ctrl+T</kbd>.",
+      "vimrc": "vimrc",
+      "line": "Rad {{line}}: {{message}}",
+      "more": "Tab skriver fyra mellanslag (set noexpandtab för tabbar). :normal kan inte läsa urklipp. xmap är vmap: det finns inget select-läge. compatible, syntax och filetype gör ingenting.",
+      "refBasics": "Grunder (börja här)",
+      "refPower": "Snabba grepp",
+      "ref": {
+        "insert": "Skriv text (Insert-läge)",
+        "normal": "Tillbaka till Normal-läge",
+        "move": "Flytta markören",
+        "deleteUndo": "Radera rad / Ångra / Gör om",
+        "saveClose": "Spara anteckning / Stäng anteckning",
+        "textObjects": "Ändra ord / radera citattecken",
+        "visual": "Visuell / Rad- / Blockmarkering",
+        "macros": "Spela in och spela upp makro",
+        "searchReplace": "Sök / Ersätt alla",
+        "markdown": "Hoppa mellan rubriker / Bryt om rader",
+        "formatted": "Växla till den formaterade vyn"
+      }
+    },
+    "door": {
+      "label": "Vim",
+      "on": "PÅ",
+      "toggleOn": "Slå på Vim-tangenter",
+      "toggleOff": "Stäng av Vim-tangenter",
+      "ninjaDetail": "Modal redigering och vimrc i Markdown-vyn"
+    }
+  },
   "outline": {
     "show": "Visa översikt",
     "showTitle": "Översikt (Cmd/Ctrl+Shift+O)",
@@ -217,8 +273,8 @@
     "pasteWithFormatting": "Klistra in med formatering",
     "searchWeb": "Sök på webben",
     "clearFormatting": "Rensa formatering",
-    "sortAsc": "Sortera rader från A till Ö",
-    "sortDesc": "Sortera rader från Ö till A"
+    "sortAsc": "Sortera rader (A-Ö)",
+    "sortDesc": "Sortera rader (Ö-A)"
   },
   "topRow": {
     "add": "Lägg till en rad högst upp"
@@ -299,6 +355,9 @@
     "filter": "Filtrera efter tagg"
   },
   "codeBlock": {
+    "diagramAlt": "Mermaid-diagram",
+    "diagramFailed": "Det går inte att förhandsvisa diagrammet. Kontrollera syntaxen eller prova ett mindre flödesschema, sekvensdiagram eller ER-diagram.",
+    "diagramUnavailable": "Det gick inte att läsa in förhandsvisningen för Mermaid. Kontrollera anslutningen och försök igen.",
     "copyFailed": "Misslyckades",
     "wrap": "Radbryt långa rader",
     "showAll_one": "Visa {{count}} rad",
@@ -352,6 +411,7 @@
     "back": "Tillbaka till texten",
     "unused": "Används inte i texten",
     "remove": "Ta bort fotnot",
+    "pasteTooLarge": "För mycket fotnotstext att klistra in. Kopiera en mindre markering och försök igen.",
     "missing": "Fotnoten saknar text. Klicka för att lägga till den.",
     "ariaRef": "Fotnot {{n}}",
     "ariaSection": "Fotnoter"

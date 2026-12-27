@@ -73,11 +73,19 @@ pub(super) struct BridgeCore {
     pub(super) sem: Arc<Semaphore>,
     pub(super) stop_notify: Arc<Notify>,
     stopped_flag: AtomicBool,
-    next_id: AtomicU64,
     state: Mutex<CoreState>,
+    #[cfg(test)]
+    pub(super) stop_probe: Option<Box<dyn Fn(StopStep) + Send + Sync>>,
     on_pending: Arc<dyn Fn() + Send + Sync>,
-    pub(super) on_auto_stopped: Arc<dyn Fn() + Send + Sync>,
+    pub(super) on_auto_stopped: Arc<dyn Fn(&BridgeCore) + Send + Sync>,
     pub(super) is_gate_open: Arc<dyn Fn() -> bool + Send + Sync>,
+}
+
+#[cfg(test)]
+#[derive(Debug, PartialEq, Eq)]
+pub(super) enum StopStep {
+    BeforeUnlink,
+    Waiting,
 }
 
 impl BridgeCore {
@@ -89,7 +97,7 @@ impl BridgeCore {
         #[cfg(unix)] socket_path: PathBuf,
         cfg: Config,
         on_pending: Arc<dyn Fn() + Send + Sync>,
-        on_auto_stopped: Arc<dyn Fn() + Send + Sync>,
+        on_auto_stopped: Arc<dyn Fn(&BridgeCore) + Send + Sync>,
         is_gate_open: Arc<dyn Fn() -> bool + Send + Sync>,
     ) -> Arc<Self> {
         Arc::new(Self {
@@ -102,7 +110,8 @@ impl BridgeCore {
             sem: Arc::new(Semaphore::new(cfg.max_connections)),
             stop_notify: Arc::new(Notify::new()),
             stopped_flag: AtomicBool::new(false),
-            next_id: AtomicU64::new(1),
+            #[cfg(test)]
+            stop_probe: None,
             state: Mutex::new(CoreState {
                 waiting: VecDeque::new(),
                 taken: HashMap::new(),
@@ -126,20 +135,30 @@ impl BridgeCore {
     /// Stop this listener generation, drop all waiting and taken channels (which
     /// closes client connections without a line 4), and delete its pointer/socket.
     pub(super) fn stop(&self) -> bool {
-        let first = !self.stopped_flag.swap(true, Ordering::SeqCst);
-        {
-            let mut s = self.lock_state();
-            s.stopped = true;
-            s.waiting.clear();
-            s.taken.clear();
+        #[cfg(test)]
+        if let Some(probe) = &self.stop_probe {
+            if matches!(self.state.try_lock(), Err(std::sync::TryLockError::WouldBlock)) {
+                probe(StopStep::Waiting);
+            }
         }
+        // A second stop must wait until the first one has finished unlinking.
+        let mut s = self.lock_state();
+        if s.stopped {
+            return false;
+        }
+        self.stopped_flag.store(true, Ordering::SeqCst);
+        s.stopped = true;
+        s.waiting.clear();
+        s.taken.clear();
         self.stop_notify.notify_waiters();
-        if first {
-            let _ = fs::remove_file(&self.pointer_path);
-            #[cfg(unix)]
-            let _ = fs::remove_file(&self.socket_path);
+        #[cfg(test)]
+        if let Some(probe) = &self.stop_probe {
+            probe(StopStep::BeforeUnlink);
         }
-        first
+        let _ = fs::remove_file(&self.pointer_path);
+        #[cfg(unix)]
+        let _ = fs::remove_file(&self.socket_path);
+        true
     }
 
     pub(super) fn enqueue(&self, method: String, params: serde_json::Value, client: Option<String>) -> Option<(String, oneshot::Receiver<String>)> {
@@ -147,7 +166,9 @@ impl BridgeCore {
         if s.stopped {
             return None;
         }
-        let seq = self.next_id.fetch_add(1, Ordering::Relaxed);
+        // A delayed host reply can outlive a listener. Keep IDs unique across restarts.
+        static NEXT_ID: AtomicU64 = AtomicU64::new(1);
+        let seq = NEXT_ID.fetch_add(1, Ordering::Relaxed);
         let id = format!("req-{seq}");
         let now_ms = SystemTime::now()
             .duration_since(UNIX_EPOCH)
@@ -190,7 +211,6 @@ impl BridgeCore {
             if s.stopped {
                 return;
             }
-            // Also check waiting in case of unusual ordering, though normal flow takes first.
             let found = s.taken.remove(id);
             if found.is_some() {
                 s.consecutive_timeouts = 0;
@@ -221,7 +241,7 @@ impl BridgeCore {
         };
         if should_stop {
             if self.stop() {
-                (self.on_auto_stopped)();
+                (self.on_auto_stopped)(self);
             }
             return true;
         }

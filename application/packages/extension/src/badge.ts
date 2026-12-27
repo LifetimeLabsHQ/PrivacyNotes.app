@@ -71,10 +71,12 @@ export async function showMark(mark: 'saved' | 'problem', after: () => Promise<v
  *  the usual icon while it is open or the logins are off. The browser keeps the icon
  *  while it runs; `refreshMenus` sets it again at every start. */
 let shownLocked: boolean | null = null;
-export async function showLocked(locked: boolean): Promise<void> {
-  if (shownLocked === locked) return;
-  shownLocked = locked;
-  await browser.action.setIcon({ path: locked ? LOCKED_ICON : ICON }).catch(() => {
-    shownLocked = null;
-  });
+let iconTask = Promise.resolve();
+export function showLocked(locked: boolean): Promise<void> {
+  iconTask = iconTask.then(async () => {
+    if (shownLocked === locked) return;
+    await browser.action.setIcon({ path: locked ? LOCKED_ICON : ICON });
+    shownLocked = locked;
+  }).catch(() => { shownLocked = null; });
+  return iconTask;
 }

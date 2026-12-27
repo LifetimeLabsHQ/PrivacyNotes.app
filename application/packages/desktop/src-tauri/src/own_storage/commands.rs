@@ -32,6 +32,13 @@ const CALL_HEADER: &str = "x-own-storage";
 #[derive(Default)]
 pub struct State {
     flow: Mutex<Option<Flow>>,
+    reloaded: std::sync::atomic::AtomicBool,
+}
+
+impl State {
+    pub fn page_started(&self) {
+        self.reloaded.store(true, std::sync::atomic::Ordering::Release);
+    }
 }
 
 struct AppEnv {
@@ -95,27 +102,41 @@ fn code(c: &'static str) -> String {
 /// Runs `work` on the flow, off the async workers: the device's store can take a moment.
 async fn with_flow<T: Send + 'static>(app: &tauri::AppHandle, work: impl FnOnce(&mut Flow, &AppEnv) -> T + Send + 'static) -> Result<T, String> {
     let app = app.clone();
-    blocking(move || {
-        let env = AppEnv { path: file_path(&app), app: app.clone() };
-        let state = app.try_state::<State>().ok_or("failed")?;
-        let mut slot = flow_of(&state)?;
-        let flow = slot.get_or_insert_with(|| Flow::load(env.path.as_deref().map(read_file).unwrap_or_default()));
-        // Every command passes here, so a restore whose time is up ends before any of them runs (`Flow::at`).
-        Ok(flow.at(Instant::now(), now_ms(), |flow| work(flow, &env)))
-    })
-    .await
+    blocking(move || use_flow(&app, work)).await
 }
 
-/// The flow's lock, for `with_flow` alone. A command that ended in a panic with the flow in hand leaves
-/// the lock poisoned, and every command after it is refused; what a restore holds must not stay behind
-/// that refusal, so its session ends here first, its secret written over.
+fn use_flow<T>(app: &tauri::AppHandle, work: impl FnOnce(&mut Flow, &AppEnv) -> T) -> Result<T, String> {
+    let env = AppEnv { path: file_path(app), app: app.clone() };
+    let state = app.try_state::<State>().ok_or("failed")?;
+    let mut slot = flow_of(&state)?;
+    let flow = slot.get_or_insert_with(|| Flow::load(env.path.as_deref().map(read_file).unwrap_or_default()));
+    // Every command passes here, so a restore whose time is up ends before any of them runs (`Flow::at`).
+    Ok(flow.at(Instant::now(), now_ms(), |flow| work(flow, &env)))
+}
+
+/// Reload and command dispatch share this lock so neither can use a setup
+/// left by an earlier page. A poisoned lock ends both temporary sessions.
 fn flow_of(state: &State) -> Result<std::sync::MutexGuard<'_, Option<Flow>>, String> {
-    state.flow.lock().map_err(|left| {
+    let mut slot = state.flow.lock().map_err(|left| {
         if let Some(flow) = left.into_inner().as_mut() {
             flow.restore_watch_lost();
+            flow.cancel();
         }
         "failed".to_owned()
-    })
+    })?;
+    if state.reloaded.swap(false, std::sync::atomic::Ordering::AcqRel) {
+        if let Some(flow) = slot.as_mut() {
+            flow.cancel();
+        }
+    }
+    Ok(slot)
+}
+
+#[cfg(feature = "own-storage")]
+pub fn on_reload(app: tauri::AppHandle) {
+    app.state::<State>().page_started();
+    // Device storage can be busy. The first command also consumes this flag.
+    tauri::async_runtime::spawn_blocking(move || drop(flow_of(&app.state::<State>())));
 }
 
 async fn show(app: &tauri::AppHandle, window: &tauri::WebviewWindow, ask: prompt::Ask) -> Result<(prompt::Ask, Reply), String> {
@@ -154,9 +175,9 @@ pub async fn own_storage_begin(app: tauri::AppHandle, window: tauri::WebviewWind
     let pin = Pin::parse(&request).map_err(code)?;
     let _prompt = crate::gate::open_for(&app).ok_or("busy")?;
     let asked = pin.clone();
-    let ask = with_flow(&app, move |flow, _| flow.begin_ask(&asked, Instant::now(), now_ms())).await?.map_err(code)?;
+    let (generation, ask) = with_flow(&app, move |flow, _| flow.begin_ask(&asked, Instant::now(), now_ms()).map(|ask| (flow.pin_generation(), ask))).await?.map_err(code)?;
     let (ask, reply) = show(&app, &window, ask).await?;
-    with_flow(&app, move |flow, env| flow.begin_reply(pin, &ask, reply, Instant::now(), now_ms(), env)).await?.map_err(code)
+    with_flow(&app, move |flow, env| flow.answer(generation, |flow| flow.begin_reply(pin, &ask, reply, Instant::now(), now_ms(), env))).await?.map_err(code)
 }
 
 /// Saves the pending storage and its secret. Answers `device` or `memory`.
@@ -179,7 +200,7 @@ pub async fn own_storage_adopt(app: tauri::AppHandle, window: tauri::WebviewWind
     let pin = Pin::parse(&request).map_err(code)?;
     let prompt = crate::gate::open_for(&app).ok_or("busy")?;
     let asked = pin.clone();
-    let ask = with_flow(&app, move |flow, _| flow.adopt_ask(&asked, now_ms())).await?.map_err(code)?;
+    let (generation, ask) = with_flow(&app, move |flow, _| flow.adopt_ask(&asked, now_ms()).map(|ask| (flow.pin_generation(), ask))).await?.map_err(code)?;
     let (_, reply) = show(&app, &window, ask).await?;
     let Reply::Secret(text) = reply else {
         // The pause is recorded before the gate goes, so a prompt held behind
@@ -188,10 +209,8 @@ pub async fn own_storage_adopt(app: tauri::AppHandle, window: tauri::WebviewWind
         drop(prompt);
         return Err(code("cancelled"));
     };
-    // The prompt is closed: the check that follows may take a while, and the
-    // app's commands need not wait for it.
+    let prepared = with_flow(&app, move |flow, _| flow.answer(generation, |flow| flow.adopt(pin, text))).await?.map_err(code)?;
     drop(prompt);
-    let prepared = with_flow(&app, move |flow, _| flow.adopt(pin, text)).await?.map_err(code)?;
     check(&app, prepared).await
 }
 
@@ -200,15 +219,15 @@ pub async fn own_storage_adopt(app: tauri::AppHandle, window: tauri::WebviewWind
 pub async fn own_storage_ask_secret(app: tauri::AppHandle, window: tauri::WebviewWindow) -> Result<&'static str, String> {
     main_only(&window)?;
     let prompt = crate::gate::open_for(&app).ok_or("busy")?;
-    let (pin, ask) = with_flow(&app, |flow, _| flow.secret_ask(now_ms())).await?.map_err(code)?;
+    let (generation, (pin, ask)) = with_flow(&app, |flow, _| flow.secret_ask(now_ms()).map(|ask| (flow.pin_generation(), ask))).await?.map_err(code)?;
     let (_, reply) = show(&app, &window, ask).await?;
     let Reply::Secret(text) = reply else {
         with_flow(&app, |flow, env| flow.cancelled(now_ms(), env)).await?;
         drop(prompt);
         return Err(code("cancelled"));
     };
+    let prepared = with_flow(&app, move |flow, _| flow.answer(generation, |flow| flow.secret_reply(&pin, text))).await?.map_err(code)?;
     drop(prompt);
-    let prepared = with_flow(&app, move |flow, _| flow.secret_reply(&pin, text)).await?.map_err(code)?;
     check(&app, prepared).await
 }
 
@@ -219,9 +238,12 @@ pub async fn own_storage_status(app: tauri::AppHandle, window: tauri::WebviewWin
 }
 
 #[tauri::command]
-pub async fn own_storage_remove(app: tauri::AppHandle, window: tauri::WebviewWindow) -> Result<(), String> {
+pub async fn own_storage_remove(app: tauri::AppHandle, window: tauri::WebviewWindow, expected_account: Option<String>) -> Result<(), String> {
     main_only(&window)?;
-    with_flow(&app, |flow, env| {
+    with_flow(&app, move |flow, env| {
+        if expected_account.as_deref().is_some_and(|account| !flow.can_remove_for(account)) {
+            return Ok(());
+        }
         // A file set aside because it did not read may hold a pin and a sealed secret too.
         if let Some(path) = env.path.as_deref() {
             let _ = fs::remove_file(path.with_extension("unreadable.json"));
@@ -258,11 +280,11 @@ pub async fn own_storage_restore_begin(app: tauri::AppHandle, window: tauri::Web
     let pin = RestorePin::parse(&request).map_err(code)?;
     let _prompt = crate::gate::open_for(&app).ok_or("busy")?;
     let asked = pin.clone();
-    let ask = with_flow(&app, move |flow, _| flow.restore_ask(&asked, now_ms())).await?.map_err(code)?;
+    let (generation, ask) = with_flow(&app, move |flow, _| flow.restore_ask(&asked, now_ms()).map(|ask| (flow.pin_generation(), ask))).await?.map_err(code)?;
     let (_, reply) = show(&app, &window, ask).await?;
     let token = new_token().map_err(code)?;
     // The watch is asked for in the same hold of the flow as the session begins, so none is ever unwatched.
-    let (token, watch) = with_flow(&app, move |flow, env| flow.restore_reply(pin, reply, token, Instant::now(), now_ms(), env).map(|token| (token, flow.restore_watch_begin())))
+    let (token, watch) = with_flow(&app, move |flow, env| flow.answer(generation, |flow| flow.restore_reply(pin, reply, token, Instant::now(), now_ms(), env)).map(|token| (token, flow.restore_watch_begin())))
         .await?
         .map_err(code)?;
     if watch {
@@ -312,22 +334,27 @@ async fn ask_to_go_on(app: &tauri::AppHandle, id: u64, ask: prompt::Ask, left: s
         return;
     }
     let _ = app.emit_to("main", RESTORE_ASKING, true);
+    let started = Instant::now();
     let shown = {
         let app = app.clone();
         blocking(move || {
-            let reply = prompt::show(&app, &window, &ask);
+            let answer = prompt::show(&app, &window, &ask);
+            let result = use_flow(&app, |flow, env| {
+                if let Ok(reply) = answer {
+                    if started.elapsed() < left {
+                        flow.restore_continue(id, reply, Instant::now(), now_ms(), env);
+                    }
+                }
+            });
             drop(prompt);
             let _ = app.emit_to("main", RESTORE_ASKING, false);
-            reply.map_err(code)
+            result
         })
     };
-    // No answer by the cap: the session ends there (the look below), with the window still open.
-    let reply = tokio::time::timeout(left, shown).await.ok().and_then(Result::ok);
-    let _ = with_flow(app, move |flow, env| match reply {
-        Some(reply) => flow.restore_continue(id, reply, Instant::now(), now_ms(), env),
-        None => flow.restoring(),
-    })
-    .await;
+    // The native window can outlive the cap. Expire the session on time even then.
+    if tokio::time::timeout(left, shown).await.is_err() {
+        let _ = with_flow(app, |flow, _| flow.restoring()).await;
+    }
 }
 
 /// One read of the storage a restore's window confirmed. Nothing is saved,
@@ -347,8 +374,9 @@ pub async fn own_storage_restore_request(app: tauri::AppHandle, window: tauri::W
     let verdict = judge_target(&prepared.target, &result);
     let s3 = matches!(prepared.target, Target::S3 { .. });
     let answer = with_flow(&app, move |flow, _| {
+        let reply = result.and_then(|answer| restore_answer(flow, &prepared, answer));
         flow.restore_settle(&prepared, verdict);
-        result.and_then(|answer| restore_answer(flow, &prepared, answer))
+        reply
     })
     .await?
     .map_err(code)?;
@@ -372,7 +400,7 @@ pub async fn own_storage_request(app: tauri::AppHandle, window: tauri::WebviewWi
         return Err(code("bad-request"));
     }
     let (which, account) = (call.which, call.account);
-    let prepared = with_flow(&app, move |flow, env| flow.prepare(which, &account, op, Instant::now(), env)).await?.map_err(code)?;
+    let prepared = with_flow(&app, move |flow, env| flow.prepare_bound(which, &account, op, call.pin_generation, Instant::now(), env)).await?.map_err(code)?;
     let result = send_prepared(&prepared, payload).await;
     let verdict = judge(&prepared.pin, &result);
     let prepared_kind = prepared.pin.target.clone();

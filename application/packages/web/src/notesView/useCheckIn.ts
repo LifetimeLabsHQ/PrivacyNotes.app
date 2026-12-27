@@ -4,7 +4,7 @@ import { newJournalTitle } from '../newItem';
 import type { JournalTrackerData } from '../trackerTypes';
 import { createNote, updateNote } from '../notesRepo';
 import { useMemo, useRef } from 'react';
-import { checkInEntry, checkInOwnGate } from '../checkIn';
+import { checkInEntry, checkInOwnGate, type TrackerEdits } from '../checkIn';
 import { db, type LocalNote } from '../db';
 import type { HealthMetricId } from '../healthSyncTypes';
 import type { View } from '../views';
@@ -32,18 +32,19 @@ export function useCheckIn(args: {
   settingsBag: ReturnType<typeof useSettingsState>;
   noteLists: ReturnType<typeof useNoteLists>;
   handleTrackersChange: (id: string, trackers: JournalTrackerData) => Promise<void>;
-  spaceFolderForNew: () => string | null;
+  spaceFolderForNew: () => string | null | false;
   refresh: () => Promise<LocalNote[]>;
+  scheduleSync: () => void;
   isNoteLocked: (n: LocalNote) => boolean;
   activeSpace: SpaceId;
-  handleTrackersPatch: (id: string, patch: JournalTrackerData) => Promise<boolean>;
+  handleTrackersPatch: (id: string | TrackerEdits, patch: JournalTrackerData, accepts: (current: LocalNote) => boolean) => Promise<boolean>;
   openJournalEntry: (id: string) => void;
   createJournalEntryFor: (day: string) => void;
   clearSelection: () => void;
   handleSelectView: (next: View) => Promise<void>;
 }) {
   const {
-    shell, settingsBag, noteLists, handleTrackersChange, spaceFolderForNew, refresh, isNoteLocked, activeSpace,
+    shell, settingsBag, noteLists, handleTrackersChange, spaceFolderForNew, refresh, scheduleSync, isNoteLocked, activeSpace,
     handleTrackersPatch, openJournalEntry, createJournalEntryFor, clearSelection, handleSelectView,
   } = args;
   const {
@@ -52,22 +53,7 @@ export function useCheckIn(args: {
   } = shell;
   const { userSettings, shutViews } = settingsBag;
   const { spaceScope, listedNotes } = noteLists;
-  /**
-   * Create a new journal entry for a recent date. Always creates - no
-   * dedup, because two entries for one day is a choice the user is
-   * allowed to make (a morning page and an evening page).
-   */
-  /**
-   * Persist the weekly reflection onto this week's Monday journal entry,
-   * creating that entry when the user has not journalled on a Monday.
-   *
-   * Two bugs met here. The write went straight to Dexie with no React
-   * state update, and the textarea is CONTROLLED by a value derived from
-   * `notes` - so its value prop never moved and every keystroke was
-   * discarded, making the field impossible to type in. And when no Monday
-   * entry existed the write was skipped entirely by an `if (entry)` with
-   * no else, so the text went nowhere and said nothing about it.
-   */
+  // The week's reflection belongs to Monday even if the first entry is later.
   async function saveWeekReflection(text: string) {
     const existing = allNotes.find(
       (n) => n.deleted === 0 && n.trashed === 0 && n.type === 'journal' && isWeekJournal(n)
@@ -83,13 +69,15 @@ export function useCheckIn(args: {
       return;
     }
     const monday = getMondayIso();
+    const folderId = spaceFolderForNew();
+    if (folderId === false) return;
     const note = await createNote(
       newJournalTitle(new Date(monday + 'T12:00:00'), userSettings),
       '',
       undefined,
       undefined,
       'journal',
-      spaceFolderForNew(),
+      folderId,
     );
     await updateNote(note.id, { trackers: { journalDate: monday } }, note.updatedAt);
     await refresh();
@@ -114,47 +102,48 @@ export function useCheckIn(args: {
   const checkInNotesRef = useRef(checkInStore);
   checkInNotesRef.current = checkInStore;
   const checkInQueue = useRef<Promise<unknown>>(Promise.resolve());
-  const checkInCreated = useRef(new Map<string, string>());
-  function saveCheckIn(day: string, patch: JournalTrackerData): Promise<void> {
+  const checkInCreated = useRef(new Map<string, Pick<LocalNote, 'id' | 'folderId'>>());
+  function saveCheckIn(day: string, patch: JournalTrackerData, target?: TrackerEdits): Promise<void> {
     const run = async () => {
-      const existing = checkInEntry(checkInNotesRef.current, day);
-      // A shut Journals section takes the write (spec section 8): only the
-      // entry's own read-only flag or PIN-protect refuses it (beta #139).
-      if (existing && (existing.locked === 1 || checkInOwnGate(isNoteLocked)(existing))) return;
-      // An entry this session created and the list has not caught up with,
-      // in the open space: the list holds that space only.
       const key = `${activeSpace}\u0000${day}`;
-      const created = checkInCreated.current.get(key);
-      let id = existing?.id ?? created;
-      if (id) {
-        // O(1) guard against a row tombstoned or trashed since the last render
-        // (e.g. Health Sync rollover cleanup) so the tap never drops silently.
-        const live = await db.notes.get(id);
-        if (!live || live.deleted === 1 || live.trashed === 1) {
-          if (created === id) checkInCreated.current.delete(key);
-          id = undefined;
-        } else if (live.locked === 1 || checkInOwnGate(isNoteLocked)(live)) {
-          return;
-        }
-      }
-      if (!id) {
-        const date = new Date(day + 'T12:00:00');
-        const note = await createNote(
-          newJournalTitle(date, userSettings),
-          '', undefined, undefined, 'journal', spaceFolderForNew(),
-        );
-        const stamp = { journalDate: day, ...(day < toLocalIso(new Date()) ? { backfilled: true } : {}) };
-        // Birth timestamp, as handleBackfillDate: the stamp is ours.
-        await updateNote(note.id, { trackers: stamp }, note.updatedAt);
-        checkInCreated.current.set(key, note.id);
-        await refresh();
-        id = note.id;
-      }
-      const ok = await handleTrackersPatch(id, patch);
-      // The entry this session made is gone (trashed elsewhere): start over.
-      if (!ok && !existing && created) {
+      const gated = checkInOwnGate(isNoteLocked);
+      const existing = checkInEntry(checkInNotesRef.current, day);
+      // The cache only bridges creation and the first list refresh. Once
+      // visible in the store the entry may already have moved out of scope.
+      let created = checkInCreated.current.get(key);
+      if (created && allNotes.some((n) => n.id === created?.id)) {
         checkInCreated.current.delete(key);
+        created = undefined;
       }
+      // Two taps can share the render before spaceFolderForNew creates a
+      // root. Only the same new row in that exact folder can bridge the gap.
+      const matches = (n: LocalNote) => n.archived !== 1 && !!checkInEntry([n], day) &&
+        (!spaceScope || spaceScope(n) || (created?.id === n.id && created.folderId === n.folderId &&
+          !!n.folderId && !userSettings.folders.some((folder) => folder.id === n.folderId)));
+      if (target) {
+        await handleTrackersPatch(target, patch, (n) => matches(n) && !isNoteLocked(n));
+        return;
+      }
+      const id = created?.id ?? existing?.id;
+      if (id) {
+        // A date or folder move can invalidate both the list and the queued
+        // create. Check inside the merge, including moves during the write.
+        const written = await handleTrackersPatch(id, patch, (n) => matches(n) && !gated(n));
+        if (written) return;
+        const live = await db.notes.get(id);
+        if (live && matches(live)) return;
+        if (created) checkInCreated.current.delete(key);
+      }
+      const date = new Date(day + 'T12:00:00');
+      const trackers = { ...(day < toLocalIso(new Date()) ? { backfilled: true } : {}), ...patch, journalDate: day };
+      const folderId = spaceFolderForNew();
+      if (folderId === false) return;
+      const note = await createNote(
+        newJournalTitle(date, userSettings), '', undefined, undefined, 'journal', folderId, { trackers },
+      );
+      checkInCreated.current.set(key, { id: note.id, folderId: note.folderId });
+      scheduleSync();
+      await refresh();
     };
     const next = checkInQueue.current.then(run, run);
     checkInQueue.current = next.catch(() => {});
@@ -183,8 +172,6 @@ export function useCheckIn(args: {
     if (view !== 'journal') void handleSelectView('journal');
   }
 
-  /** Every door to the tracker setup: Settings › Wellness, alone, on a tab
-   *  or a part of one. There is no second setup dialog. */
   /** Settings › Trackers at a tab, in the full window with its sidebar, not
    *  the single pane: the check-in card's menu and a journal's tracker rows. */
   function openTrackerSettings(tab: TrackerSetupTab, metric?: HealthMetricId) {

@@ -95,7 +95,10 @@ fn known_image(b: &[u8]) -> bool {
 /// The one running `ocr`: a second call answers `busy`.
 static OCR_RUNNING: AtomicBool = AtomicBool::new(false);
 /// The number of the running `transcribe`, so `cancel` can name it to Swift.
-static TRANSCRIBING: Mutex<Option<u64>> = Mutex::new(None);
+static TRANSCRIBING: Mutex<SpeechLane> = Mutex::new(SpeechLane {
+    running: None,
+    canceled: None,
+});
 static NEXT_CALL: AtomicU64 = AtomicU64::new(1);
 
 /// Holds the `ocr` slot until dropped, at the end of the native call.
@@ -116,28 +119,51 @@ impl Drop for OcrSlot {
 /// Holds the `transcribe` slot and the call's number until dropped.
 struct TranscribeSlot(u64);
 
-fn transcribing() -> std::sync::MutexGuard<'static, Option<u64>> {
+#[derive(Default)]
+struct SpeechLane {
+    running: Option<(u64, String)>,
+    canceled: Option<String>,
+}
+
+impl SpeechLane {
+    fn begin(&mut self, id: &str) -> Result<u64, String> {
+        if self.running.is_some() {
+            return Err("busy".into());
+        }
+        if self.canceled.take().as_deref() == Some(id) {
+            return Err("canceled".into());
+        }
+        let call = NEXT_CALL.fetch_add(1, Ordering::Relaxed);
+        self.running = Some((call, id.into()));
+        Ok(call)
+    }
+
+    fn cancel(&mut self, id: &str) -> Option<u64> {
+        match &self.running {
+            Some((call, current)) if current == id => Some(*call),
+            None if !id.is_empty() => {
+                // The page serializes calls and waits for cancel before sending the next recording.
+                self.canceled = Some(id.into());
+                None
+            }
+            _ => None,
+        }
+    }
+}
+
+fn transcribing() -> std::sync::MutexGuard<'static, SpeechLane> {
     TRANSCRIBING.lock().unwrap_or_else(|e| e.into_inner())
 }
 
 impl TranscribeSlot {
-    fn take() -> Result<Self, String> {
-        let mut running = transcribing();
-        if running.is_some() {
-            return Err("busy".into());
-        }
-        let call = NEXT_CALL.fetch_add(1, Ordering::Relaxed);
-        *running = Some(call);
-        Ok(TranscribeSlot(call))
+    fn take(id: &str) -> Result<Self, String> {
+        transcribing().begin(id).map(TranscribeSlot)
     }
 }
 
 impl Drop for TranscribeSlot {
     fn drop(&mut self) {
-        let mut running = transcribing();
-        if *running == Some(self.0) {
-            *running = None;
-        }
+        transcribing().running = None;
     }
 }
 
@@ -198,7 +224,7 @@ async fn transcribe<R: Runtime>(app: AppHandle<R>, request: Request<'_>) -> Answ
         return Err("bad-audio".into());
     }
     let locale = clean_locale(&header(&request, "x-locale"))?;
-    let slot = TranscribeSlot::take()?;
+    let slot = TranscribeSlot::take(&header(&request, "x-call-id"))?;
     blocking(move || {
         let call = slot.0;
         let _slot = slot;
@@ -209,10 +235,10 @@ async fn transcribe<R: Runtime>(app: AppHandle<R>, request: Request<'_>) -> Answ
 
 /// A stopped job ends the running transcription, which then fails
 /// `canceled`, rather than letting it run to its end.
-/// With none running there is nothing to do.
 #[tauri::command]
-async fn cancel<R: Runtime>(app: AppHandle<R>) -> Answer {
-    let Some(call) = *transcribing() else { return Ok(Value::Null) };
+async fn cancel<R: Runtime>(app: AppHandle<R>, request: Request<'_>) -> Answer {
+    let call = transcribing().cancel(&header(&request, "x-call-id"));
+    let Some(call) = call else { return Ok(Value::Null) };
     blocking(move || native::cancel(&app, call)).await
 }
 
@@ -266,6 +292,16 @@ mod tests {
     use super::*;
 
     #[test]
+    fn cancel_can_arrive_before_pcm_and_only_targets_its_own_call() {
+        let mut lane = SpeechLane::default();
+        assert_eq!(lane.cancel("page.1"), None);
+        assert_eq!(lane.begin("page.1"), Err("canceled".to_string()));
+        let call = lane.begin("page.2").unwrap();
+        assert_eq!(lane.cancel("page.1"), None);
+        assert_eq!(lane.cancel("page.2"), Some(call));
+    }
+
+    #[test]
     fn image_formats_by_first_bytes() {
         let ftyp = |brand: &[u8]| [&[0, 0, 0, 24][..], &b"ftyp"[..], brand, &[0; 4][..]].concat();
         for ok in [
@@ -306,13 +342,13 @@ mod tests {
 
     #[test]
     fn one_transcribe_at_a_time_each_with_its_number() {
-        let first = TranscribeSlot::take().unwrap();
-        assert_eq!(*transcribing(), Some(first.0));
-        assert_eq!(TranscribeSlot::take().err().as_deref(), Some("busy"));
+        let first = TranscribeSlot::take("").unwrap();
+        assert_eq!(transcribing().cancel(""), Some(first.0));
+        assert_eq!(TranscribeSlot::take("").err().as_deref(), Some("busy"));
         let n = first.0;
         drop(first);
-        assert_eq!(*transcribing(), None);
-        let second = TranscribeSlot::take().unwrap();
+        assert_eq!(transcribing().cancel(""), None);
+        let second = TranscribeSlot::take("").unwrap();
         assert!(second.0 > n);
     }
 

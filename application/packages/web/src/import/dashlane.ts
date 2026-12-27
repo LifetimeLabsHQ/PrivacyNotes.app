@@ -1,5 +1,7 @@
 import type JSZip from 'jszip';
+import { isAndroidAppUrl } from '@notes/shared/extension';
 import i18n from '../i18n';
+import { escapeMarkdownText, guardMarkdownLineStart } from '../markdownEscape';
 import type { BwIdentity } from './bitwarden';
 import { ManagerItems, tagsOf, type Field } from './managerItems';
 import { readCsvTable } from './passwordCsv';
@@ -80,9 +82,12 @@ function credentials(items: ManagerItems, t: Table): void {
     const extra: Field[] = ['username2', 'username3']
       .map((c, i) => ({ label: `Username ${i + 2}`, value: cell(r, c).trim(), hidden: false }))
       .filter((f) => f.value);
+    const url = cell(r, 'url').trim();
+    const appOnly = /^android:apk-key-hash:/i.test(url) || (/^androidapp:/i.test(url) && !isAndroidAppUrl(url.toLowerCase()));
+    if (appOnly) extra.push({ label: i18n.t('shell:contacts.groupWebsite'), value: url, hidden: false });
     items.login({
       title: cell(r, 'title'),
-      url: cell(r, 'url').trim(),
+      url: appOnly ? '' : url,
       username: cell(r, 'username').trim(),
       password: cell(r, 'password'),
       totp: cell(r, 'otpurl').trim() || cell(r, 'otpsecret').trim(),
@@ -159,10 +164,19 @@ function rowsAsNotes(items: ManagerItems, t: Table, titleCol: string, skip: stri
   for (const r of t.rows) rowAsNote(items, t, r, cell(r, titleCol) || cell(r, 'type'), skip);
 }
 
+// Preserve indentation without starting a quote, list or code block. A single
+// equals sign on a continuation line also underlines the previous line.
+function literalColumn(line: string): string {
+  const indent = /^[ \t]*/.exec(line)![0];
+  const text = escapeMarkdownText(line.slice(indent.length));
+  const guarded = /^=\s*$/.test(text) ? '\\' + text : guardMarkdownLineStart(text);
+  return indent.replace(/ /g, '\u00a0').replace(/\t/g, '\u00a0'.repeat(4)) + guarded;
+}
+
 function rowAsNote(items: ManagerItems, t: Table, r: string[], title: string, skip: string[]): void {
   const cell = cellOf(t);
-  const extra = t.header
+  const lines = t.header
     .filter((h) => !skip.includes(h) && cell(r, h).trim())
-    .map((h) => ({ label: h, value: cell(r, h).trim(), hidden: h === 'number' || h === 'account_number' }));
-  items.note({ title, notes: cell(r, 'note'), extra });
+    .map((h) => `${h}: ${cell(r, h).trim()}`.split(/\r\n?|\n/).map(literalColumn).join('\n'));
+  items.note({ title, notes: [cell(r, 'note'), lines.join('\n')].filter(Boolean).join('\n\n') });
 }

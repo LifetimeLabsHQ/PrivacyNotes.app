@@ -4,6 +4,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type ChangeEvent,
@@ -38,6 +39,7 @@ import {
   TextAlignRight as TextAlignRightIcon,
   TextAlignJustify as TextAlignJustifyIcon,
   Megaphone as MegaphoneIcon,
+  Tag,
   ArrowsInLineVertical,
   ArrowsOutLineVertical,
 } from './icons';
@@ -75,14 +77,17 @@ import { detectPlatform } from './devices';
 import { pluginFlagOn } from './plugins/pluginState';
 import { editorNote, openPluginSheet } from './plugins/pluginDoors';
 import { insertTextAfter, insertTextAt } from './plugins/insertText';
+import type { ScanSource } from './scan/ScanEditor';
 import { isTouchOnly } from './touchOnly';
 import { indentListItem, indentText } from './editorIndent';
+import { formatPainterMode, triggerFormatPainter } from './editor/formatPainter';
 
 const AttachIcon = FORMAT_BAR_LOOK.attachMenu!.Icon;
 import { useIsMobile, useIsTouchDevice } from './useIsMobile';
 import { useToolbarFit } from './useToolbarFit';
 import {
   ColorBar,
+  FormatPainterBtn,
   TB_BTN_ACTIVE,
   TB_BTN_BASE,
   TB_BTN_REST,
@@ -98,8 +103,10 @@ import {
   toolbarChain,
   useToolbarPopover,
 } from './editorToolbarParts';
-import { AlignPanel, CalloutPanel, FontPanel, HeadingPanel, HighlightPanel, TextColorPanel } from './editorToolbarPopovers';
-import type { NoteFontOverride } from './noteFont';
+import { AlignPanel, CalloutPanel, FontPanel, HeadingPanel, HighlightPanel, SlashBadgePicker, TextColorPanel } from './editorToolbarPopovers';
+import { CustomLookPicker, useCustomIconLock, prepareBadgeInsert, type InsertBadge } from './editorBadge';
+import type { EditorProps } from './editorTypes';
+import { prepareCalloutLook } from './Callout';
 import { insertInlineIcon } from './editorIcon';
 
 const LookPicker = lazy(() => import('./looks/LookPicker').then((m) => ({ default: m.LookPicker })));
@@ -109,16 +116,13 @@ const ScanEditor = lazy(() => import('./scan/ScanEditor').then((m) => ({ default
 // Toolbar
 // ------------------------------------------------------------------
 
-type ToolbarProps = {
+type ToolbarProps = Pick<EditorProps, 'noteFont' | 'onSetNoteFont' | 'headingSizes' | 'onSetHeadingSize'> & {
+  idle?: boolean;
   editor: TipTapEditor | null;
   /** The note's own place: Insert > Location opens prefilled with it. */
   place?: NoteLocation;
   /** Sets the note's own `trackers.location` when inserting a GPS track with "Also set as this note's place". */
   onSetNotePlace?: (loc: NoteLocation) => Promise<boolean>;
-  /** Per-note font override (`note.trackers.font`). */
-  noteFont?: NoteFontOverride;
-  /** Sets or clears this note's per-note font override. */
-  onSetNoteFont?: (font: NoteFontOverride | null) => void;
   /** Pass -1 on mobile to remove toolbar buttons from iOS form-assistant chain. */
   mobileTabIndex?: number;
   /** Opens the URL link popover (chain icon / Cmd+K). */
@@ -169,31 +173,42 @@ export function Toolbar(props: ToolbarProps) {
   return <ToolbarBody {...props} editor={props.editor} />;
 }
 
-function ToolbarBody({ editor, place, onSetNotePlace, noteFont, onSetNoteFont, mobileTabIndex, onOpenLinkPopover, linkBtnRef, onAudioStateChange, audioStopRef, hideEncryptedMedia = false, onInsertFiles, onShowMarkdown, sourcePreview, barHidden = false, fallbackAnchorRef, slashActionsRef, onInsertTemplate }: Omit<ToolbarProps, 'editor'> & { editor: TipTapEditor }) {
+function ToolbarBody({ editor, idle, place, onSetNotePlace, noteFont, onSetNoteFont, headingSizes, onSetHeadingSize, mobileTabIndex, onOpenLinkPopover, linkBtnRef, onAudioStateChange, audioStopRef, hideEncryptedMedia = false, onInsertFiles, onShowMarkdown, sourcePreview, barHidden = false, fallbackAnchorRef, slashActionsRef, onInsertTemplate }: Omit<ToolbarProps, 'editor'> & { editor: TipTapEditor }) {
   const { t } = useTranslation('editor');
   const fileInputRef = useRef<HTMLInputElement>(null);
   const attachmentInputRef = useRef<HTMLInputElement>(null);
   // Scan a page: the photo, then the corner editor (scan/ScanEditor.tsx).
   // The result goes in where the cursor was when the scan began.
   const scanInputRef = useRef<HTMLInputElement>(null);
+  // A phone's camera opens with no way to a saved photo, so the scan window
+  // asks first: the camera or a photo (#1302). A desktop has one file picker.
+  const asksSource = detectPlatform() === 'ios' || isTouchOnly();
+  const startScan = () => {
+    if (asksSource) setScan({ file: null, pos: scanPos.current });
+    else scanInputRef.current?.click();
+  };
+  const pickPhoto = (camera: boolean) => {
+    const input = scanInputRef.current;
+    if (!input) return;
+    if (camera) input.setAttribute('capture', 'environment');
+    else input.removeAttribute('capture');
+    input.click();
+  };
   // The iOS app scans with Apple's document camera (VisionKit), whose page
   // comes back flat as JPEG bytes; elsewhere a photo goes to our corner
   // editor. A device with no camera (the Simulator) falls back to the photo.
   // The camera cannot be held to one page and a scan keeps one (D11), so the
   // count of pages it took says when the rest were left out.
-  const startScan = () => {
-    if (detectPlatform() !== 'ios') {
-      scanInputRef.current?.click();
-      return;
-    }
+  const scanFrom = (from: ScanSource) => {
+    if (from === 'library' || detectPlatform() !== 'ios') return pickPhoto(from === 'camera');
     void import('./plugins/appleEngines')
       .then((m) => m.appleScanPages())
       .then((answer) => {
         if (answer) setScan({ file: new File([answer.jpeg.slice()], 'scan.jpg', { type: 'image/jpeg' }), pos: scanPos.current, flat: true, pages: answer.pages });
       })
-      .catch(() => scanInputRef.current?.click());
+      .catch(() => pickPhoto(true));
   };
-  const [scan, setScan] = useState<{ file: File; pos: number; flat?: boolean; pages?: number } | null>(null);
+  const [scan, setScan] = useState<{ file: File | null; pos: number; flat?: boolean; pages?: number } | null>(null);
   // "Only the first page was added", for a few seconds after the page goes in.
   const [firstPageOnly, setFirstPageOnly] = useState(false);
   useEffect(() => {
@@ -204,6 +219,7 @@ function ToolbarBody({ editor, place, onSetNotePlace, noteFont, onSetNoteFont, m
   const scanPos = useRef(0);
   // The person's arrangement of the bar and the + menu, and the gear's door
   // to Settings > Toolbar.
+  const onCustomLocked = useCustomIconLock();
   const { layout: arranged, onCustomize, position } = useContext(FormatBarContext);
   // A touch screen gets one strip that scrolls sideways; a pointer gets the
   // measured row with the ••• overflow. The swipe decides it, not the width.
@@ -261,6 +277,7 @@ function ToolbarBody({ editor, place, onSetNotePlace, noteFont, onSetNoteFont, m
         // Collapse all / Expand all: its label, and whether it does anything.
         foldable: folds.foldable,
         foldOpen: folds.open,
+        formatPainter: formatPainterMode(e.state),
       };
     },
   });
@@ -437,8 +454,23 @@ function ToolbarBody({ editor, place, onSetNotePlace, noteFont, onSetNoteFont, m
   const audioStartRef = useRef<(() => void) | null>(null);
   // Publishes the mounted toolbar's live Ninja actions via a getter (zero churn on transactions).
   const ninjaActionsRef = useRef<readonly LiveEditorAction[]>([]);
-  useEffect(() => registerEditorActions(() => ninjaActionsRef.current), []);
-  useEffect(() => registerEditorTextInserter((text) => insertPlainText(editor, text)), [editor]);
+  useLayoutEffect(() => {
+    if (idle) return;
+    const capture = () => {
+      const { doc, selection } = editor.state;
+      return () => !editor.isDestroyed && editor.isEditable && editor.state.doc === doc && editor.state.selection.eq(selection);
+    };
+    const publish = () => {
+      const actions = registerEditorActions(() => ninjaActionsRef.current, capture);
+      const insert = registerEditorTextInserter((text) => insertPlainText(editor, text), capture);
+      return () => { actions(); insert(); };
+    };
+    let remove = publish();
+    // Standalone toolbars have no pane owner to pass an idle flag.
+    const activate = () => { remove(); remove = publish(); };
+    if (idle === undefined) editor.on('focus', activate);
+    return () => { editor.off('focus', activate); remove(); };
+  }, [editor, idle]);
 
   // Callout type picker, portaled like the color swatch to escape the toolbar's
   // overflow clipping. Its trigger must sit in this row inside calloutWrapRef: a
@@ -448,8 +480,13 @@ function ToolbarBody({ editor, place, onSetNotePlace, noteFont, onSetNoteFont, m
   const { open: calloutOpen, setOpen: setCalloutOpen, wrapRef: calloutWrapRef, btnRef: calloutBtnRef, popoverRef: calloutPopoverRef, pos: calloutPos } =
     useToolbarPopover('button', { shrink: true, preferAbove: atBottom });
 
-  // Insert > Icons & logos: the look picker, whose pick goes into the text.
-  const [iconPickerOpen, setIconPickerOpen] = useState(false);
+  const [picker, setPicker] = useState<
+    { kind: 'badge'; pick: InsertBadge } | { kind: 'icon' } |
+    { kind: 'custom'; insert: InsertBadge } | { kind: 'callout'; look: ReturnType<typeof prepareCalloutLook> } | null
+  >(null);
+  const pickCustomIcon = (insert: InsertBadge | null) => setPicker(
+    insert ? { kind: 'custom', insert } : { kind: 'callout', look: prepareCalloutLook(editor) },
+  );
   const [locationOpen, setLocationOpen] = useState(false);
 
   // Escape closes whichever popover is open: six of the seven register through
@@ -523,6 +560,8 @@ function ToolbarBody({ editor, place, onSetNotePlace, noteFont, onSetNoteFont, m
           onClose={() => setHeadingOpen(false)}
           editor={editor}
           activeHeading={activeHeading}
+          headingSizes={headingSizes}
+          onSetHeadingSize={onSetHeadingSize}
         />
       )}
     </div>
@@ -614,6 +653,7 @@ function ToolbarBody({ editor, place, onSetNotePlace, noteFont, onSetNoteFont, m
           popoverRef={calloutPopoverRef}
           pos={calloutPos}
           onClose={() => setCalloutOpen(false)}
+          onIcon={pickCustomIcon}
           editor={editor}
           isActive={isActive}
         />
@@ -782,6 +822,11 @@ function ToolbarBody({ editor, place, onSetNotePlace, noteFont, onSetNoteFont, m
     </ToolbarBtn>
   );
 
+  const painterMode = formatPainterMode(editor.state);
+  const formatPainter = (
+    <FormatPainterBtn key="formatPainter" editor={editor} label={t('toolbar.formatPainter')} lockedLabel={t('toolbar.formatPainterLocked')} tabIndex={mobileTabIndex} />
+  );
+
   // What a press does for every item that can sit in the + menu, and for the
   // plain marks a person can move there. The look (icon, label) comes from
   // formatBarItems.tsx; the group from formatBar.ts. `hint` is the Markdown or
@@ -877,13 +922,14 @@ function ToolbarBody({ editor, place, onSetNotePlace, noteFont, onSetNoteFont, m
     subscript: { hint: null, active: isActive('subscript'), run: () => toolbarChain(editor).toggleSubscript().run() },
     spoiler: { hint: FORMAT_BAR_HINT.spoiler, active: isActive('spoiler'), run: () => toolbarChain(editor).toggleSpoiler().run() },
     footnote: { hint: FORMAT_BAR_HINT.footnote, active: false, run: () => insertFootnote(editor) },
-    icon: { hint: null, active: false, run: () => setIconPickerOpen(true) },
+    icon: { hint: null, active: false, run: () => setPicker({ kind: 'icon' }) },
     // The note's place window, prefilled; Insert map puts a map block at the caret.
     location: { hint: null, active: false, run: () => setLocationOpen(true) },
     doodle: { hint: null, active: false, run: () => { void import('./doodle/insertDoodle').then((m) => m.insertDoodle(editor)); } },
     // The touch home of the selection menu's "Copy as ..." and Clear formatting entries.
     copyAsPlain: { hint: null, active: false, run: () => copySelectionAs(editor, 'plain') },
     copyAsMarkdown: { hint: null, active: false, run: () => copySelectionAs(editor, 'markdown') },
+    formatPainter: { hint: kbHint(keyText('formatPainter')), active: painterMode !== 'off', run: () => { triggerFormatPainter(editor); } },
     clearFormatting: { hint: null, active: false, run: () => { void import('./editorClearFormatting').then((m) => m.clearFormatting(editor)); } },
   };
   if (folds.foldable > 0) {
@@ -929,8 +975,9 @@ function ToolbarBody({ editor, place, onSetNotePlace, noteFont, onSetNoteFont, m
   // The recording and "from Files" buttons only make an encrypted blob, which
   // a Markdown folder note cannot hold; the picture and file buttons stay when
   // the folder takes their files (`onInsertFiles`). The Linux app has no
-  // recorder. An item
-  // this editor does not offer is left out wherever it was placed.
+  // recorder.
+  // An item this editor does not offer is left out
+  // wherever it was placed.
   const MEDIA = new Set(onInsertFiles ? ['audio', 'fromFiles', 'scan', 'cover'] : ['image', 'attach', 'audio', 'fromFiles', 'scan', 'cover']);
   // "Customize toolbar" is the door to Settings > Toolbar, where this bar is
   // arranged: an item like the others, so a person can hide it there. Only
@@ -999,6 +1046,13 @@ function ToolbarBody({ editor, place, onSetNotePlace, noteFont, onSetNoteFont, m
       if (!look) continue;
       if (key === 'callout') {
         liveSlashActions.push({ key, label: lookLabel(key), icon: look.Icon, hint: '[!', run: () => { typeCalloutTrigger(editor); } });
+        liveSlashActions.push({
+          key: 'badge', label: t('badge.tab'), icon: Tag, hint: null, deferRange: true,
+          run: range => {
+            const pick = prepareBadgeInsert(editor, range);
+            if (pick) setPicker({ kind: 'badge', pick });
+          },
+        });
         continue;
       }
       if (key === 'link') {
@@ -1059,7 +1113,7 @@ function ToolbarBody({ editor, place, onSetNotePlace, noteFont, onSetNoteFont, m
       }}
       stopRef={audioStopRef}
       startRef={audioStartRef}
-      idleHidden={!recorderShown}
+      idleHidden={barHidden || !recorderShown}
       tipSide={tipSide}
     />
   );
@@ -1125,7 +1179,7 @@ function ToolbarBody({ editor, place, onSetNotePlace, noteFont, onSetNoteFont, m
   );
   const rowControls: Record<string, ReactElement> = {
     bold, italic, underline, heading, tasks, link, notelink: noteLink,
-    color, align, font, highlight, callout, foldAll, strike, audio: recorder,
+    color, align, font, highlight, callout, foldAll, strike, audio: recorder, formatPainter,
   };
   // Split view, wherever the person placed it (sourcePreviewButtons.tsx).
   const controls = (keys: string[]) => keys
@@ -1172,12 +1226,11 @@ function ToolbarBody({ editor, place, onSetNotePlace, noteFont, onSetNoteFont, m
         className="hidden"
         onChange={handleAttachmentPick}
       />
-      {/* A phone opens its rear camera; the gallery stays one tap away. */}
+      {/* `pickPhoto` sets `capture` for a phone's rear camera. */}
       <input
         ref={scanInputRef}
         type="file"
         accept="image/*"
-        {...(isTouchOnly() ? { capture: 'environment' as const } : {})}
         className="hidden"
         onChange={(e) => {
           const file = e.target.files?.[0];
@@ -1193,6 +1246,7 @@ function ToolbarBody({ editor, place, onSetNotePlace, noteFont, onSetNoteFont, m
             file={scan.file}
             flat={scan.flat}
             withTextOffer={pluginFlagOn('ocr')}
+            onSource={scanFrom}
             onRetake={startScan}
             onClose={() => setScan(null)}
             onDone={(result) => {
@@ -1277,16 +1331,9 @@ function ToolbarBody({ editor, place, onSetNotePlace, noteFont, onSetNoteFont, m
               attrs: { lat: loc.lat, lng: loc.lng, label: loc.label ?? null },
             }).run()}
             onInsertTrack={async ({ place: trackPlace, track, alsoSetNotePlace }) => {
-              const { serializeMapTrack } = await import('./geoTrack');
-              const inserted = editor.chain().focus().insertContent({
-                type: PlaceMapNode.name,
-                attrs: {
-                  lat: trackPlace.lat,
-                  lng: trackPlace.lng,
-                  label: trackPlace.label ?? null,
-                  track: serializeMapTrack(track),
-                },
-              }).run();
+              const { trackMapAttrs } = await import('./geoTrackIO');
+              const nodes = trackMapAttrs(trackPlace, track).map((attrs) => ({ type: PlaceMapNode.name, attrs }));
+              const inserted = editor.chain().focus().insertContent(nodes).run();
               if (inserted && alsoSetNotePlace && onSetNotePlace) {
                 void onSetNotePlace(trackPlace);
               }
@@ -1295,19 +1342,21 @@ function ToolbarBody({ editor, place, onSetNotePlace, noteFont, onSetNoteFont, m
           />
         </Popover>
       )}
-      {iconPickerOpen && (
+      {picker?.kind === 'badge' && createPortal(
+        <SlashBadgePicker editor={editor} insertBadge={picker.pick} onIcon={pickCustomIcon} onClose={() => setPicker(null)} />,
+        document.body,
+      )}
+      {picker?.kind === 'custom' && <CustomLookPicker kind="badge" onClose={() => setPicker(null)}
+        onApply={(icon, color) => picker.insert('info', icon ?? '', color)} />}
+      {picker?.kind === 'callout' && <CustomLookPicker kind="callout" {...picker.look} onClose={() => setPicker(null)} />}
+      {picker?.kind === 'icon' && (
         <Suspense fallback={null}>
           <LookPicker
             target={{ kind: 'insert', lookKey: '', name: t('shell:noteOptionsMenu.icon') }}
             styles={{}}
-            noteColors="off"
-            onNoteColors={() => {}}
-            onPick={(patch) => {
-              if (patch.icon) insertInlineIcon(editor, patch.icon);
-              setIconPickerOpen(false);
-            }}
-            onCancel={() => {}}
-            onClose={() => setIconPickerOpen(false)}
+            onCustomLocked={onCustomLocked}
+            onPick={({ icon }) => { if (icon) insertInlineIcon(editor, icon); }}
+            onClose={() => setPicker(null)}
           />
         </Suspense>
       )}
@@ -1317,21 +1366,7 @@ function ToolbarBody({ editor, place, onSetNotePlace, noteFont, onSetNoteFont, m
   if (barHidden) {
     return (
       <>
-        {offered('audio') && (
-          <AudioRecorder
-            key="audio"
-            editorView={editor.view}
-            tabIndex={mobileTabIndex}
-            onStateChange={(state, duration) => {
-              setRecording(state !== 'idle');
-              onAudioStateChange?.(state, duration);
-            }}
-            stopRef={audioStopRef}
-            startRef={audioStartRef}
-            idleHidden
-            tipSide={tipSide}
-          />
-        )}
+        {offered('audio') && recorder}
         {sharedOverlays}
       </>
     );

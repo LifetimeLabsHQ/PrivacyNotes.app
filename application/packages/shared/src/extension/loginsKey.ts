@@ -41,11 +41,7 @@ export function loginEditProof(p: Uint8Array, account: string, rowId: string, it
 
 /** Whether `mac` is the proof of this row under P, in constant time. */
 export function loginEditProofOk(mac: string, p: Uint8Array, account: string, rowId: string, item: string): boolean {
-  const want = loginEditProof(p, account, rowId, item);
-  if (mac.length !== want.length) return false;
-  let diff = 0;
-  for (let i = 0; i < want.length; i++) diff |= mac.charCodeAt(i) ^ want.charCodeAt(i);
-  return diff === 0;
+  return vaultEditProofOk(mac, p, account, 'loginedit', rowId, item);
 }
 
 /**

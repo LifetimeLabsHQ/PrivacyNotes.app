@@ -101,7 +101,7 @@ function AiSetupPromptCard({ prompt }: { prompt: string }) {
   const [previewOpen, setPreviewOpen] = useState(false);
   const previewId = useId();
   return (
-    <section className="min-w-0 space-y-3 rounded-xl border border-accent/30 bg-accent/10 p-4 text-start">
+    <section data-setting="commandLine.setup" className="min-w-0 space-y-3 rounded-xl border border-accent/30 bg-accent/10 p-4 text-start">
       <div className="flex flex-col gap-3 @xl:flex-row @xl:items-center">
         <div className="flex min-w-0 flex-1 items-start gap-3">
           <IconTile><Sparkle /></IconTile>
@@ -256,8 +256,8 @@ export function CommandLinePane({
   const removeOne = async (id: string) => {
     setError(null);
     try {
-      await removeExtension(supabase, pubkey, id);
       await forgetSenderOf(access, id);
+      await removeExtension(supabase, pubkey, id);
       setRows((all) => all.filter((r) => r.id !== id));
     } catch {
       setError(t('settings:devices.removeFailed'));
@@ -271,8 +271,8 @@ export function CommandLinePane({
     setError(null);
     try {
       for (const r of rows) {
-        await removeExtension(supabase, pubkey, r.id);
         await forgetSenderOf(access, r.id);
+        await removeExtension(supabase, pubkey, r.id);
       }
     } catch {
       load();

@@ -107,8 +107,6 @@ export function journalEntriesByDay(notes: readonly LocalNote[]): Map<string, st
   return new Map([...newest].map(([day, n]) => [day, n.id]));
 }
 
-/** The item types a calendar day can hold: the four that keep a day in
- *  `trackers.journalDate`, and a contact on its birthday. */
 /** The item types a calendar shows: an event, a journal entry, a note or task
  *  list with a day in `trackers.journalDate`, a contact on its birthday, or a
  *  vault item on its expiration day. */
@@ -138,8 +136,10 @@ export type DayEntry = {
   /** The subscribed calendar a read-only event comes from (#619). Such an
    *  entry is never dragged, selected or edited, and has no item behind it. */
   feed?: string;
-  /** 0-based line index when this entry is an individual dated checkbox inside a note (#1013). */
+  /** Calendar row key. Aligned items share a line, so taskSource identifies the actual checkbox. */
   taskLine?: number;
+  taskRevision?: string;
+  taskSource?: import('../taskReminderSyntax').TaskSource;
   /** That checkbox's text as the line held it, `:remind[...]` included, so a
    *  move from the calendar writes only while the line still holds it (#1235). */
   taskText?: string;
@@ -149,6 +149,9 @@ export type DayEntry = {
 export type DayIndex = {
   has(day: string): boolean;
   entriesOf(day: string): readonly DayEntry[];
+  /** Every day with an entry fixed to its date, in no order. A repeating
+   *  event or a contact's yearly date has no end, so it is not listed. */
+  datedDays?(): readonly string[];
 };
 
 /** The journal calendar's day map: each day to its newest entry, as

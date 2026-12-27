@@ -66,6 +66,7 @@ export interface FileUploadEntry {
   etaSec?: number;
   /** True when this entry supports Pause / Resume (chunked Format 2 upload). */
   canPause?: boolean;
+  committing?: boolean;
   /** True when a failed entry retains its File ref for one-click Retry/Resume. */
   canRetry?: boolean;
   /** True when this upload resumed previously uploaded parts. */
@@ -171,7 +172,7 @@ export function UploadProgressModal({
   const activeCount = counts.uploading + counts.paused + counts.pending;
   const allDone = entries.length > 0 && activeCount === 0;
   const hasStorageError = entries.some((e) => e.errorCode === 'storage-full' || e.errorCode === 'storage-full-kept');
-  const proLimitLabel = formatFileLimit(perFileLimit(true, hasStorageSub));
+  const limitLabel = formatFileLimit(perFileLimit(proUnlocked(isPro), hasStorageSub));
 
   // Aggregate progress & speed across the queue.
   const totalBytes = entries.reduce((sum, e) => sum + Math.max(0, e.size), 0);
@@ -205,17 +206,17 @@ export function UploadProgressModal({
       ? t('importExport:upload.pausedTitle')
       : t('importExport:upload.uploadingTitle', { count: entries.length });
 
+  const isPausedOnly = !allDone && counts.uploading === 0 && counts.paused > 0;
+  const progressTone: Tone = allDone
+    ? counts.failed > 0
+      ? 'danger'
+      : 'success'
+    : isPausedOnly
+      ? 'warning'
+      : 'info';
+
   // Minimized state: reuse the shared corner UpdateToast with live progress bar.
   if (minimized && onRestore) {
-    const isPausedOnly = !allDone && counts.uploading === 0 && counts.paused > 0;
-    const toastTone: Tone = allDone
-      ? counts.failed > 0
-        ? 'danger'
-        : 'success'
-      : isPausedOnly
-        ? 'warning'
-        : 'info';
-
     const toastTitle = allDone
       ? counts.failed > 0
         ? t('importExport:upload.toastFailed', { count: counts.failed })
@@ -250,20 +251,21 @@ export function UploadProgressModal({
       }
     }
 
-    const toastIcon = toastTone === 'success'
+    const toastIcon = progressTone === 'success'
       ? <CheckCircle className="w-4 h-4 text-success" aria-hidden="true" />
-      : toastTone === 'danger'
+      : progressTone === 'danger'
         ? <WarningCircle className="w-4 h-4 text-danger" aria-hidden="true" />
-        : toastTone === 'warning'
+        : progressTone === 'warning'
           ? <Pause className="w-4 h-4 text-warning" aria-hidden="true" />
           : <Upload className="w-4 h-4 text-accent" aria-hidden="true" />;
 
     return (
       <UpdateToast
+        layer="z-40"
         title={toastTitle}
         meta={metaParts.join(' · ')}
         icon={toastIcon}
-        tone={toastTone}
+        tone={progressTone}
         progress={allDone ? (counts.failed > 0 ? (overallFraction ?? 0) : 1) : (overallFraction ?? null)}
         actionLabel={t('shell:filesList.menuShow')}
         onAction={onRestore}
@@ -316,14 +318,6 @@ export function UploadProgressModal({
   if (counts.uploading + counts.pending > 0) summaryParts.push(t('importExport:upload.summaryUploading', { count: counts.uploading + counts.pending }));
   if (counts.paused > 0) summaryParts.push(t('importExport:upload.summaryPaused', { count: counts.paused }));
   if (counts.failed > 0) summaryParts.push(t('importExport:upload.summaryFailed', { count: counts.failed }));
-
-  const summaryTone: Tone = allDone
-    ? counts.failed > 0
-      ? 'danger'
-      : 'success'
-    : counts.uploading === 0 && counts.paused > 0
-      ? 'warning'
-      : 'info';
 
   const visibleFilterCount = filterKinds.filter((k) => k.Icon === null || (k.count ?? 0) > 0 || k.key === filter).length;
   const showFilterChips = visibleFilterCount >= 3;
@@ -383,7 +377,7 @@ export function UploadProgressModal({
             <ProgressBar
               label={title}
               value={allDone ? (counts.failed > 0 ? (overallFraction ?? 1) : 1) : overallFraction}
-              tone={summaryTone}
+              tone={progressTone}
             />
           </div>
 
@@ -469,17 +463,16 @@ export function UploadProgressModal({
                     ? `${t('importExport:upload.errorStorageFull')} ${t('notesChrome:quota.deletedSpace')}`
                     : entry.errorCode === 'storage-full-kept'
                       ? t('importExport:upload.errorStorageFullKept')
-                      : entry.error && /quota exceeded/i.test(entry.error)
-                        ? t('importExport:upload.errorStorageFullKept')
-                        : entry.error
+                      : entry.error
                   : null;
 
+                const canRemove = !entry.committing && (!entry.noteId || entry.status === 'failed');
                 const hasRowActions = Boolean(
                   entry.discard
                   || (entry.id && entry.status === 'uploading' && entry.canPause && onPause)
                   || (entry.id && entry.status === 'paused' && onResume)
                   || (entry.id && entry.status === 'failed' && entry.canRetry && onRetry)
-                  || (entry.id && (entry.status === 'uploading' || entry.status === 'paused' || entry.status === 'pending' || (entry.status === 'failed' && !entry.discard)) && onCancel)
+                  || (entry.id && (entry.status === 'uploading' || entry.status === 'paused' || entry.status === 'pending' || (entry.status === 'failed' && !entry.discard)) && canRemove && onCancel)
                   || (entry.status === 'done' && entry.noteId && onOpenNote),
                 );
 
@@ -586,10 +579,10 @@ export function UploadProgressModal({
                                 {entry.completedParts ? t('trackers:config.resume') : t('auth:tryAgain')}
                               </Button>
                             )}
-                            {entry.id && (entry.status === 'uploading' || entry.status === 'paused') && onCancel && (
+                            {entry.id && (entry.status === 'uploading' || entry.status === 'paused') && canRemove && onCancel && (
                               <Button action="cancel" onClick={() => onCancel(entry.id!)} />
                             )}
-                            {entry.id && (entry.status === 'pending' || (entry.status === 'failed' && !entry.discard)) && onCancel && (
+                            {entry.id && (entry.status === 'pending' || (entry.status === 'failed' && !entry.discard)) && canRemove && onCancel && (
                               <Button action="remove" variant="secondary" onClick={() => onCancel(entry.id!)} />
                             )}
                             {entry.status === 'done' && entry.noteId && onOpenNote && (
@@ -635,7 +628,7 @@ export function UploadProgressModal({
                   </Button>
                 }
               >
-                {t('importExport:upload.proPitchSize', { limit: proLimitLabel })}
+                {t('importExport:upload.proPitchSize', { limit: formatFileLimit(perFileLimit(true, hasStorageSub)) })}
               </Callout>
             ) : hasStorageError && isStorageConfigured() ? (
               <Callout
@@ -658,7 +651,7 @@ export function UploadProgressModal({
                     <span aria-hidden="true">·</span>
                   </>
                 )}
-                <span>{t('importExport:upload.maxPerFile', { limit: proLimitLabel })}</span>
+                <span>{t('importExport:upload.maxPerFile', { limit: limitLabel })}</span>
               </div>
 
               <div className="ms-auto flex flex-wrap items-center justify-end gap-2 shrink-0">

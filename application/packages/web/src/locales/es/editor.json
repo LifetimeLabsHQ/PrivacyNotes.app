@@ -19,7 +19,7 @@
     "pickColor": "Elegir un color de texto",
     "table": "Tabla",
     "quote": "Cita",
-    "callout": "Aviso",
+    "callout": "Avisos e insignias",
     "inlineCode": "Código en línea",
     "strikethrough": "Tachado",
     "codeBlock": "Bloque de código",
@@ -47,6 +47,8 @@
     "footnote": "Nota al pie",
     "spoiler": "Spoiler",
     "copyBox": "Cuadro para copiar",
+    "formatPainter": "Copiar formato",
+    "formatPainterLocked": "Copiar formato (fijado)",
     "customize": "Personalizar la barra de formato"
   },
   "align": {
@@ -72,10 +74,24 @@
   },
   "heading": {
     "normalText": "Texto normal",
-    "level": "Encabezado {{level}}"
+    "level": "Encabezado {{level}}",
+    "size": "Tamaño de H{{level}}",
+    "sizeScope": "Todos los H{{level}} de esta nota"
+  },
+  "badge": {
+    "tab": "Insignias",
+    "edit": "Editar insignia",
+    "text": "Texto de la insignia",
+    "defaultIcon": "Icono predeterminado",
+    "remove": "Quitar insignia",
+    "noIcon": "Sin icono",
+    "select": "Coloca el cursor en el texto o selecciona un fragmento con formato uniforme."
   },
   "callout": {
+    "label": "Aviso",
+    "tab": "Avisos",
     "pickerLabel": "Insertar aviso",
+    "customIcon": "Icono personalizado",
     "remove": "Quitar aviso",
     "collapse": "Contraer aviso",
     "expand": "Expandir aviso",
@@ -145,7 +161,7 @@
     "addRowBelow": "Añadir fila abajo",
     "addColumnLeft": "Añadir columna a la izquierda",
     "addColumnRight": "Añadir columna a la derecha",
-    "toggleHeaderRow": "Activar o desactivar la fila de encabezado",
+    "toggleHeaderRow": "Alternar fila de encabezado",
     "equalColumnWidths": "Igualar columnas",
     "cellColor": "Color de celda",
     "sortAscending": "Ordenar de la A a la Z",
@@ -197,6 +213,46 @@
     "replacedCount_one": "{{count}} reemplazada",
     "replacedCount_other": "{{count}} reemplazadas"
   },
+  "vim": {
+    "settings": {
+      "title": "Teclas de Vim en la vista Markdown",
+      "configTitle": "Ajustes de Vim (vimrc)",
+      "tabIntro": "Edición modal centrada en el teclado: navega, selecciona, edita y ejecuta comandos sin tocar el ratón. ¿Nuevo en Vim? Pulsa <kbd>i</kbd> para escribir y <kbd>Esc</kbd> para navegar.",
+      "toggleFrom": "Activar o desactivar desde:",
+      "doorNoteMenu": "... Menú de nota",
+      "doorFooter": "Pie de Markdown",
+      "doorNinja": "Ninja ({{key}})",
+      "useExample": "Usar ejemplo",
+      "proTeaser": "El modo Vim y un vimrc personalizado vienen incluidos con Pro.",
+      "help": "Desasignar una tecla integrada la desactiva.",
+      "browserKeys": "Los navegadores reservan <kbd>Ctrl+W</kbd>, <kbd>Ctrl+N</kbd> y <kbd>Ctrl+T</kbd>.",
+      "vimrc": "vimrc",
+      "line": "Línea {{line}}: {{message}}",
+      "more": "Tab escribe cuatro espacios (usa set noexpandtab para tabulaciones). :normal no puede leer el portapapeles. xmap es vmap: no hay modo selección. compatible, syntax y filetype no hacen nada.",
+      "refBasics": "Lo básico (empieza aquí)",
+      "refPower": "Movimientos avanzados",
+      "ref": {
+        "insert": "Escribir texto (modo Insertar)",
+        "normal": "Volver al modo Normal",
+        "move": "Mover el cursor",
+        "deleteUndo": "Eliminar línea / Deshacer / Rehacer",
+        "saveClose": "Guardar nota / Cerrar nota",
+        "textObjects": "Cambiar palabra / eliminar comillas",
+        "visual": "Selección visual / línea / bloque",
+        "macros": "Grabar y reproducir macro",
+        "searchReplace": "Buscar / Reemplazar todo",
+        "markdown": "Saltar entre encabezados / Reajustar líneas",
+        "formatted": "Cambiar a la vista con formato"
+      }
+    },
+    "door": {
+      "label": "Vim",
+      "on": "ACTIVO",
+      "toggleOn": "Activar teclas de Vim",
+      "toggleOff": "Desactivar teclas de Vim",
+      "ninjaDetail": "Edición modal y vimrc en la vista Markdown"
+    }
+  },
   "outline": {
     "show": "Mostrar esquema",
     "showTitle": "Esquema (Cmd/Ctrl+Shift+O)",
@@ -213,12 +269,12 @@
     "copyAsPlain": "Copiar como texto sin formato",
     "copyAsMarkdown": "Copiar como Markdown",
     "paste": "Pegar",
-    "pasteAsPlain": "Pegar como texto sin formato",
+    "pasteAsPlain": "Pegar sin formato",
     "pasteWithFormatting": "Pegar con formato",
     "searchWeb": "Buscar en la web",
     "clearFormatting": "Borrar formato",
-    "sortAsc": "Ordenar líneas de la A a la Z",
-    "sortDesc": "Ordenar líneas de la Z a la A"
+    "sortAsc": "Ordenar líneas A-Z",
+    "sortDesc": "Ordenar líneas Z-A"
   },
   "topRow": {
     "add": "Añadir una línea arriba"
@@ -299,6 +355,9 @@
     "filter": "Filtrar por etiqueta"
   },
   "codeBlock": {
+    "diagramAlt": "Diagrama de Mermaid",
+    "diagramFailed": "No se puede previsualizar el diagrama. Revisa la sintaxis o prueba con un diagrama de flujo, de secuencia o de entidad-relación más pequeño.",
+    "diagramUnavailable": "No se pudo cargar la vista previa de Mermaid. Comprueba tu conexión y vuelve a intentarlo.",
     "copyFailed": "Error",
     "wrap": "Ajustar las líneas largas",
     "showAll_one": "Mostrar {{count}} línea",
@@ -353,6 +412,7 @@
     "back": "Volver al texto",
     "unused": "No se usa en el texto",
     "remove": "Quitar nota",
+    "pasteTooLarge": "Demasiado texto de nota al pie para pegar. Copia una selección más pequeña e inténtalo de nuevo.",
     "missing": "La nota no tiene texto. Haz clic para añadirlo.",
     "ariaRef": "Nota {{n}}",
     "ariaSection": "Notas al pie"

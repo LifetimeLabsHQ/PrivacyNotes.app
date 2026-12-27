@@ -69,7 +69,7 @@
     padding: 0.04em 0.36em;
     border-radius: 9999px;
     background: rgb(var(--pn-accent) / 0.12);
-    color: rgb(var(--pn-accent-strong));
+    color: rgb(var(--pn-accent-hover));
     font-weight: 500;
   }
   .prose.prose-pn .pn-formula-value {
@@ -234,10 +234,33 @@
   }
 
   /* Scrollbar theming - native scrollbars inherit the active color theme.
-   Uses scrollbar-color (Firefox, Chrome 121+) for broad coverage. */
-  * {
+   Uses scrollbar-color (Firefox, Chrome 121+) for broad coverage.
+   :where keeps the rule at zero specificity, so scrollbar-width: none wins. */
+  :where(:root:not([data-classic-scrollbars='on']), :root:not([data-classic-scrollbars='on']) *) {
     scrollbar-color: rgb(var(--pn-divider)) transparent;
     scrollbar-width: thin;
+  }
+  /* The Linux app's engine (WebKitGTK) paints its fading overlay scrollbars
+     in a last pass above everything else, so the bar of a list behind a menu
+     or dialog shows on top of it. A styled scrollbar is a classic one,
+     painted in order with its box; the engine ignores these styles while
+     scrollbar-width or scrollbar-color is set, hence the :not above.
+     main.tsx sets the attribute. */
+  :root[data-classic-scrollbars='on'] ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+    background: transparent;
+  }
+  :root[data-classic-scrollbars='on'] ::-webkit-scrollbar-thumb {
+    border: 2px solid transparent;
+    border-radius: 9999px;
+    background: rgb(var(--pn-divider)) padding-box;
+  }
+  :root[data-classic-scrollbars='on'] ::-webkit-scrollbar-thumb:hover {
+    background-color: rgb(var(--pn-text-muted));
+  }
+  :root[data-classic-scrollbars='on'] ::-webkit-scrollbar-corner {
+    background: transparent;
   }
 
   /* Scrollbar-less horizontal scroller - the editor tag bar scrolls
@@ -330,14 +353,12 @@
   @keyframes pn-ninja-nod {
     40% { transform: translate(1px, 1px) scale(0.94); }
   }
-  /* The logo and the "Privacy" half of the wordmark take the accent in every
-     palette but Default, and show the real colors while the brand button is
-     hovered. A palette opts in by setting --pn-logo-tint and --pn-logo-ink on
-     the root, scoped to its mode like the palette blocks. */
+  /* Named alternatives tint the document icon and wordmark together.
+     Alps Day and Alps Night keep the original document icon and tint only “Privacy”.
+     Both palette slots can be present, so the active mode gates each selector. */
   :root:not(.dark):is(.theme-warm-cream, .theme-slate, .theme-sage, .theme-custom-light),
   :root.dark:is(.theme-soft-dark, .theme-navy-depths, .theme-oled, .theme-custom-dark) {
     --pn-logo-tint: 1;
-    --pn-logo-ink: var(--pn-accent);
   }
   .pn-logo {
     isolation: isolate;
@@ -356,9 +377,11 @@
     transition: opacity 0.2s;
     pointer-events: none;
   }
+  /* Standalone wordmarks also sit on palette surfaces, including About. */
+  :root .pn-brand-blue {
+    color: rgb(var(--pn-accent));
+  }
   .pn-logo-host .pn-brand-blue {
-    /* theme-ok: Fold Blue, the wordmark's real color, unless a palette tints it */
-    color: rgb(var(--pn-logo-ink, 79 107 213));
     transition: color 0.2s;
   }
   /* A custom theme whose code says logo=original keeps the real colors in
@@ -396,7 +419,7 @@
   .pn-ninja .nj-slit {
     fill: rgb(var(--pn-surface-2));
   }
-  [role='menuitem'].bg-accent-fill .pn-ninja .nj-slit {
+  [role='menuitem'].bg-accent-fill .pn-ninja:not(.pn-ninja-real) .nj-slit {
     fill: rgb(var(--pn-accent-fill));
   }
   .pn-ninja .nj-glint {
@@ -478,9 +501,6 @@
       transition: none;
     }
   }
-
-  /* Base background - uses the sidebar surface tier (darkest panel).
-   Works for both light and dark: the CSS variable handles the switch. */
 }
 @layer base {
   html {

@@ -5,6 +5,7 @@ import i18n, { activeLocale, preferredLocale, ensureLocaleLoaded } from './i18n'
 // Re-exported here so existing consumers keep their import path.
 export { LANGUAGE_META, Flag, sortByNative } from './languageData';
 
+let languageRequest = 0;
 const EXPLICIT_KEY = 'privacynotes.langExplicit';
 
 /** True when the user picked a language rather than following detection. */
@@ -58,6 +59,7 @@ export function deviceLocaleTags(): string[] {
  * or a frame of raw keys renders. A failed fetch keeps the current language.
  */
 export function setLanguage(value: string): void {
+  const request = ++languageRequest;
   const target = value === 'system' ? navigator.language || 'en' : value;
   if (value === 'system') {
     localStorage.removeItem('privacynotes.language');
@@ -67,7 +69,9 @@ export function setLanguage(value: string): void {
     localStorage.setItem(EXPLICIT_KEY, '1');
   }
   void ensureLocaleLoaded(target)
-    .then(() => i18n.changeLanguage(target))
+    .then(async () => {
+      if (request === languageRequest) await i18n.changeLanguage(target);
+    })
     .catch(() => {
       /* keep the current language rather than switching to nothing */
     });

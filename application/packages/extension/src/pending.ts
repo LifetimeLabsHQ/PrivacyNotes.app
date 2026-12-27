@@ -1,116 +1,28 @@
-/**
- * The pending store: the vault adds, edits and site passkeys this browser sent
- * to the Vault that the copy does not show yet, so they show at once. It is a
- * cache, never the only copy: a passkey is written here only after its inbox
- * row is on the server (P24), so `forgetLocal()` clearing it loses nothing.
- *
- * Encrypted with the logins key P under additional data bound to the
- * account; re-encrypted while unlocked when the apps move to a new key; a
- * store that does not open is dropped. `allEntries` lays it over the copy.
- * A pending passkey leaves when a pulled copy row holds its credential id. A
- * pending edit leaves when a copy row for its item arrives that the server
- * changed after the post.
- *
- * Security boundary: SSH private keys and passphrases are NEVER stored here.
- * Only the non-secret display fields that the browser copy itself carries
- * (name, label, host, publicKey, fingerprint, keyType, notes, fields, pinned)
- * may appear in a pending SSH entry.
+/** Sent rows are a cache (P24). A follow-up lives only here until the app assigns an item ID.
+ * The store is encrypted under P with account-bound additional data and rekeyed while unlocked.
+ * Only SSH display fields may persist. Private keys and passphrases must stay out of the
+ * browser copy and this overlay (extensionVaultAddEdit.test.ts).
  */
 import { browser } from 'wxt/browser';
-import { base64ToBytes, bytesToBase64, decryptJsonAad, encryptJsonAad, parseSitePasskey } from '@notes/shared';
+import { withAccountStore } from './accountStore';
+import { base64ToBytes, bytesToBase64, decryptJsonAad, encryptJsonAad, parseSitePasskey, type SignInProvider } from '@notes/shared';
 import {
-  COPY_VERSION,
-  IDENTITY_BODY_FIELDS,
-  IDENTITY_EDIT_FIELDS,
-  isIsoExpiryDay,
-  parseInboxCustomFields,
-  type CardCopyEntry,
-  type CopyEntry,
-  type IdentityBodyField,
-  type IdentityCopyEntry,
-  type IdentityEditField,
-  type InboxCustomField,
-  type LoginCopyEntry,
-  type SitePasskey,
-  type SshKeyCopyEntry,
+  COPY_VERSION, IDENTITY_BODY_FIELDS,
+  type CardCopyEntry, type CopyEntry, type IdentityBodyField, type IdentityCopyEntry, type InboxCustomField,
+  type InboxCustomItemField, type LoginCopyEntry, type SitePasskey, type SshKeyCopyEntry,
 } from '@notes/shared/extension';
+import { applyCustomSet, buildPendingCustomEntry, matchesCustomSnapshot, overlayExistingCustomEdit } from './pendingCustom';
 import { detectCardNetwork } from '@web/cardBody';
+import { isUuid } from '@web/uuid';
+import {
+  mergeFollowUp, parseCardBase, parseCustomBase, parseFollowUp, parseIdentityBase, parsePatchFields, parseSshBase,
+  type CardEditSet, type CardPendingBase, type CustomEditSet, type CustomPendingBase,
+  type IdentityEditSet, type IdentityPendingBase, type LoginEditSet, type PendingFollowUp,
+  type PendingKind, type ReadyPendingFollowUp, type SshEditSet, type SshPendingBase,
+} from './pendingFollowUp';
 
+export type { CardEditSet, CardPendingBase, CustomPendingBase, IdentityPendingBase, LoginEditSet, PendingFollowUp, ReadyPendingFollowUp, SshPendingBase };
 export const PENDING_KEY = 'pendingLogins';
-
-type PendingKind = 'login' | 'card' | 'ssh' | 'identity';
-
-/** The fields the extension edits on a login. */
-export type LoginEditSet = Partial<Record<'name' | 'url' | 'username' | 'password' | 'totp' | 'notes', string>>;
-const SET_FIELDS = ['name', 'url', 'username', 'password', 'totp', 'notes'] as const;
-
-/** The card fields the extension shows and edits. */
-export type CardEditSet = Partial<Record<'name' | 'cardholderName' | 'cardNumber' | 'expMonth' | 'expYear' | 'cvv' | 'billingZip' | 'notes', string>>;
-const CARD_SET_FIELDS = ['name', 'cardholderName', 'cardNumber', 'expMonth', 'expYear', 'cvv', 'billingZip', 'notes'] as const;
-
-/** The non-secret SSH fields the extension shows in the copy. Private key and
- *  passphrase are deliberately absent and never persisted in pending storage. */
-export type SshEditSet = Partial<Record<'name' | 'label' | 'host' | 'publicKey' | 'notes', string>>;
-const SSH_SET_FIELDS = ['name', 'label', 'host', 'publicKey', 'notes'] as const;
-
-export interface CardPendingBase {
-  name: string;
-  holder: string;
-  number: string;
-  expMonth: string;
-  expYear: string;
-  cvv: string;
-  billingZip?: string;
-  network: string;
-  notes?: string;
-  fields?: InboxCustomField[];
-  pinned?: boolean;
-}
-
-export interface SshPendingBase {
-  name: string;
-  label?: string;
-  host?: string;
-  publicKey: string;
-  fingerprint: string;
-  keyType: string;
-  notes?: string;
-  fields?: InboxCustomField[];
-  expires?: string;
-  pinned?: boolean;
-}
-
-/** The identity fields the extension shows and edits. */
-type IdentityEditSet = Partial<Record<IdentityEditField, string>>;
-
-export interface IdentityPendingBase {
-  name: string;
-  title: string;
-  firstName: string;
-  middleName: string;
-  lastName: string;
-  suffix: string;
-  birthDate: string;
-  username: string;
-  company: string;
-  jobTitle: string;
-  ssn: string;
-  passportNumber: string;
-  licenseNumber: string;
-  email: string;
-  phone: string;
-  address1: string;
-  address2: string;
-  address3: string;
-  city: string;
-  state: string;
-  postalCode: string;
-  country: string;
-  notes?: string;
-  fields?: InboxCustomField[];
-  expires?: string;
-  pinned?: boolean;
-}
 
 export interface PendingEdit {
   /** The inbox row id. */
@@ -123,9 +35,12 @@ export interface PendingEdit {
   at: number;
   set: LoginEditSet;
   addPasskeys: SitePasskey[];
+  setSignIn?: SignInProvider | null;
   /** Updated web extra URLs from Edit Login, laid over local copy immediately
    *  while preserving any non-web `androidapp://` / `android:apk-key-hash:` entries. */
   setExtraUrls?: string[];
+  /** Updated extra usernames from Add/Edit Login, laid over local copy immediately. */
+  setExtraUsernames?: string[];
   /** Updated custom fields list (full replacement) laid over local copy immediately. */
   setFields?: InboxCustomField[];
   /** Appended custom fields laid over local copy immediately (when copy fields were omitted). */
@@ -136,6 +51,8 @@ export interface PendingEdit {
   pinned?: boolean;
   /** True for a newly created login/card/ssh item waiting for its first copy row. */
   pendingNew?: true;
+  /** Exact arrivals for other rows cannot be this item's renamed copy. */
+  notItems?: string[];
   /** The copy entry as the extension saw it, for a login the edit makes. */
   base: { name: string; username: string; url: string };
   /** Card edit changes (when `kind === 'card'`). */
@@ -153,6 +70,16 @@ export interface PendingEdit {
   identitySet?: IdentityEditSet;
   /** Identity display snapshot (when `kind === 'identity'`). */
   identityBase?: IdentityPendingBase;
+  /** Custom item edit changes (when `kind === 'custom'`). */
+  customSet?: CustomEditSet;
+  setPreset?: string | null;
+  upsertFields?: InboxCustomItemField[];
+  removeFieldIds?: string[];
+  fieldOrder?: string[];
+  /** Custom item display snapshot (when `kind === 'custom'`). */
+  customBase?: CustomPendingBase;
+  /** Deferred edit made to a newly added pending item before the app assigns its real item id. */
+  followUp?: PendingFollowUp;
   /** The queue refused the row for good, so the Vault never got it. Laid
    *  over nothing, and kept until the person dismisses it (beta #130). */
   notSaved?: true;
@@ -182,33 +109,33 @@ export const DROPPED_KEY = 'pendingDropped';
 const pendingAad = (account: string) => `privacynotes-ext-pending-v1:${account}`;
 
 /** The store under P, or empty: one that does not open is dropped. */
-export async function readPending(p: Uint8Array, tag: string, account: string): Promise<PendingEdit[]> {
+async function readPendingInside(p: Uint8Array, tag: string, account: string): Promise<PendingEdit[]> {
   const stored = await browser.storage.local.get([PENDING_KEY, DROPPED_KEY]);
   const got = stored[PENDING_KEY] as StoredPending | undefined;
   const dropped = new Set((stored[DROPPED_KEY] as string[] | undefined) ?? []);
-  if (!got) return [];
-  if (got.tag === tag) {
-    let list: PendingEdit[] | null = null;
-    try {
-      const raw = decryptJsonAad<unknown>(base64ToBytes(got.ciphertext), base64ToBytes(got.nonce), p, pendingAad(account));
-      if (Array.isArray(raw)) list = raw.map(parseEdit).filter((e): e is PendingEdit => e !== null);
-    } catch {
-      // Not under this key.
-    }
-    if (list) {
-      if (!dropped.size) return list;
-      const kept = list.map((e): PendingEdit => (dropped.has(e.row) ? { ...e, notSaved: true } : e));
-      await writePending(kept, p, tag, account);
-      await browser.storage.local.remove(DROPPED_KEY);
-      return kept;
-    }
+  if (!got || got.tag !== tag) return [];
+  let list: PendingEdit[] | null = null;
+  try {
+    const raw = decryptJsonAad<unknown>(base64ToBytes(got.ciphertext), base64ToBytes(got.nonce), p, pendingAad(account));
+    if (Array.isArray(raw)) list = raw.map(parseEdit).filter((e): e is PendingEdit => e !== null);
+  } catch {
+    // Not under this key.
   }
-  await browser.storage.local.remove([PENDING_KEY, DROPPED_KEY]);
+  if (list) {
+    if (!list.some((e) => dropped.has(e.row))) return list;
+    const kept = list.map((e): PendingEdit => (dropped.has(e.row) ? { ...e, notSaved: true } : e));
+    await writePendingInside(kept, p, tag, account);
+    for (const e of list) dropped.delete(e.row);
+    if (dropped.size) await browser.storage.local.set({ [DROPPED_KEY]: [...dropped] });
+    else await browser.storage.local.remove(DROPPED_KEY);
+    return kept;
+  }
+  await browser.storage.local.remove(PENDING_KEY);
   return [];
 }
 
 /** The queue dropped a row for good: the next read marks its edit not saved. */
-export async function markPendingDropped(row: string): Promise<void> {
+async function markPendingDroppedInside(row: string): Promise<void> {
   const list = ((await browser.storage.local.get(DROPPED_KEY))[DROPPED_KEY] as string[] | undefined) ?? [];
   await browser.storage.local.set({ [DROPPED_KEY]: [...list.filter((r) => r !== row), row].slice(-200) });
 }
@@ -219,7 +146,10 @@ export async function pendingHoldsPasskey(): Promise<boolean> {
   return got?.passkeys === true;
 }
 
-export async function writePending(list: PendingEdit[], p: Uint8Array, tag: string, account: string): Promise<void> {
+async function writePendingInside(list: PendingEdit[], p: Uint8Array, tag: string, account: string, expectedTag = tag): Promise<void> {
+  // An empty view from a stale reader never authorizes replacing the store.
+  const current = (await browser.storage.local.get(PENDING_KEY))[PENDING_KEY] as StoredPending | undefined;
+  if (current && current.tag !== expectedTag) return;
   if (!list.length) return void (await browser.storage.local.remove(PENDING_KEY));
   const { ciphertext, nonce } = encryptJsonAad(list, p, pendingAad(account));
   const passkeys = list.some((e) => !e.notSaved && e.addPasskeys.length > 0);
@@ -228,142 +158,115 @@ export async function writePending(list: PendingEdit[], p: Uint8Array, tag: stri
 
 /** The apps moved to a new key while this browser is unlocked: the store
  *  moves with it. Called with both keys before the old one is forgotten. */
-export async function rekeyPending(oldP: Uint8Array, oldTag: string, newP: Uint8Array, newTag: string, account: string): Promise<void> {
-  const list = await readPending(oldP, oldTag, account);
-  await writePending(list, newP, newTag, account);
+async function rekeyPendingInside(oldP: Uint8Array, oldTag: string, newP: Uint8Array, newTag: string, account: string): Promise<void> {
+  const list = await readPendingInside(oldP, oldTag, account);
+  if (!list.length) return;
+  await writePendingInside(list, newP, newTag, account, oldTag);
 }
 
 /** Add one accepted post. */
-export async function addPending(edit: PendingEdit, p: Uint8Array, tag: string, account: string): Promise<void> {
-  const list = await readPending(p, tag, account);
+async function addPendingInside(edit: PendingEdit, p: Uint8Array, tag: string, account: string): Promise<void> {
+  const list = await readPendingInside(p, tag, account);
   // Strip any unexpected fields (defensive barrier against SSH secrets).
   const safe = parseEdit(edit);
   if (!safe) return;
-  await writePending([...list.filter((e) => e.row !== safe.row), safe], p, tag, account);
+  await writePendingInside([...list.filter((e) => e.row !== safe.row), safe], p, tag, account);
 }
 
-function parseCardSet(raw: unknown): CardEditSet | undefined {
-  if (!raw || typeof raw !== 'object') return undefined;
-  const s = raw as Record<string, unknown>;
-  const out: CardEditSet = {};
-  for (const f of CARD_SET_FIELDS) if (typeof s[f] === 'string') out[f] = s[f] as string;
-  return out;
+/** Attach or merge a follow-up edit onto an existing pending new item (`item === null`). */
+async function updatePendingFollowUpInside(row: string, patch: PendingFollowUp, p: Uint8Array, tag: string, account: string): Promise<boolean> {
+  const list = await readPendingInside(p, tag, account);
+  const idx = list.findIndex((e) => e.row === row && e.item === null && !e.notSaved);
+  if (idx < 0) return false;
+  const cur = list[idx]!;
+  const followUp = mergeFollowUp(cur.followUp, patch);
+  const next = [...list];
+  next[idx] = followUp ? { ...cur, followUp } : cur;
+  await writePendingInside(next, p, tag, account);
+  return true;
 }
 
-function parseCardBase(raw: unknown): CardPendingBase | undefined {
-  if (!raw || typeof raw !== 'object') return undefined;
-  const b = raw as Record<string, unknown>;
-  const fields = b.fields !== undefined ? parseInboxCustomFields(b.fields) : null;
-  return {
-    name: String(b.name ?? ''),
-    holder: String(b.holder ?? ''),
-    number: String(b.number ?? ''),
-    expMonth: String(b.expMonth ?? ''),
-    expYear: String(b.expYear ?? ''),
-    cvv: String(b.cvv ?? ''),
-    ...(typeof b.billingZip === 'string' && b.billingZip ? { billingZip: b.billingZip } : {}),
-    network: String(b.network ?? ''),
-    ...(typeof b.notes === 'string' && b.notes ? { notes: b.notes } : {}),
-    ...(fields?.length ? { fields } : {}),
-    ...(typeof b.pinned === 'boolean' ? { pinned: b.pinned } : {}),
-  };
+type Arrival = { row: string; kind: PendingKind; item: string };
+
+function excludeClaimedItems(kept: PendingEdit[], arrivals: Arrival[]) {
+  if (!arrivals.length) return;
+  for (const [i, edit] of kept.entries()) {
+    if (!edit.pendingNew || edit.item !== null || edit.notSaved) continue;
+    const ids = arrivals.filter(a => a.kind === (edit.kind ?? 'login') && a.row !== edit.row).map(a => a.item);
+    if (ids.length) kept[i] = { ...edit, notItems: [...new Set([...(edit.notItems ?? []), ...ids])] };
+  }
 }
 
-function parseSshSet(raw: unknown): SshEditSet | undefined {
-  if (!raw || typeof raw !== 'object') return undefined;
-  const s = raw as Record<string, unknown>;
-  const out: SshEditSet = {};
-  for (const f of SSH_SET_FIELDS) if (typeof s[f] === 'string') out[f] = s[f] as string;
-  return out;
+/** Atomically swap a promoted pending new row with its real `*edit` pending row (or drop it). */
+async function replacePendingRowInside(oldRow: string, replacement: PendingEdit | null, p: Uint8Array, tag: string, account: string, claimedItem?: string): Promise<boolean> {
+  const list = await readPendingInside(p, tag, account);
+  const previous = list.find((e) => e.row === oldRow);
+  if (!previous) return false;
+  const filtered = list.filter((e) => e.row !== oldRow && (!replacement || e.row !== replacement.row));
+  const safe = replacement ? parseEdit(replacement) : null;
+  const item = safe?.item ?? claimedItem;
+  if (item) excludeClaimedItems(filtered, [{ row: oldRow, kind: (safe ?? previous).kind ?? 'login', item }]);
+  await writePendingInside(safe ? [...filtered, safe] : filtered, p, tag, account);
+  return true;
 }
 
-function parseSshBase(raw: unknown): SshPendingBase | undefined {
-  if (!raw || typeof raw !== 'object') return undefined;
-  const b = raw as Record<string, unknown>;
-  const fields = b.fields !== undefined ? parseInboxCustomFields(b.fields) : null;
-  return {
-    name: String(b.name ?? ''),
-    ...(typeof b.label === 'string' && b.label ? { label: b.label } : {}),
-    ...(typeof b.host === 'string' && b.host ? { host: b.host } : {}),
-    publicKey: String(b.publicKey ?? ''),
-    fingerprint: String(b.fingerprint ?? ''),
-    keyType: String(b.keyType ?? ''),
-    ...(typeof b.notes === 'string' && b.notes ? { notes: b.notes } : {}),
-    ...(fields?.length ? { fields } : {}),
-    ...(isIsoExpiryDay(b.expires) ? { expires: b.expires } : {}),
-    ...(typeof b.pinned === 'boolean' ? { pinned: b.pinned } : {}),
-  };
+const store = {
+  readPending: readPendingInside,
+  writePending: writePendingInside,
+  rekeyPending: rekeyPendingInside,
+  addPending: addPendingInside,
+  updatePendingFollowUp: updatePendingFollowUpInside,
+  replacePendingRow: replacePendingRowInside,
+  markPendingDropped: markPendingDroppedInside,
+};
+
+export function withPendingStore<T>(work: (locked: typeof store) => Promise<T>): Promise<T> {
+  return withAccountStore(() => work(store));
 }
 
-function parseIdentitySet(raw: unknown): IdentityEditSet | undefined {
-  if (!raw || typeof raw !== 'object') return undefined;
-  const s = raw as Record<string, unknown>;
-  const out: IdentityEditSet = {};
-  for (const f of IDENTITY_EDIT_FIELDS) if (typeof s[f] === 'string') out[f] = s[f] as string;
-  return out;
+function serialized<A extends unknown[], T>(op: (...args: A) => Promise<T>) {
+  return (...args: A) => withAccountStore(() => op(...args));
 }
 
-function parseIdentityBase(raw: unknown): IdentityPendingBase | undefined {
-  if (!raw || typeof raw !== 'object') return undefined;
-  const b = raw as Record<string, unknown>;
-  const fields = b.fields !== undefined ? parseInboxCustomFields(b.fields) : null;
-  const body = {} as Record<IdentityBodyField, string>;
-  for (const f of IDENTITY_BODY_FIELDS) body[f] = String(b[f] ?? '');
-  return {
-    name: String(b.name ?? ''),
-    ...body,
-    ...(typeof b.notes === 'string' && b.notes ? { notes: b.notes } : {}),
-    ...(fields?.length ? { fields } : {}),
-    ...(isIsoExpiryDay(b.expires) ? { expires: b.expires } : {}),
-    ...(typeof b.pinned === 'boolean' ? { pinned: b.pinned } : {}),
-  };
-}
+export const readPending = serialized(store.readPending);
+export const writePending = serialized(store.writePending);
+export const rekeyPending = serialized(store.rekeyPending);
+export const addPending = serialized(store.addPending);
+export const updatePendingFollowUp = serialized(store.updatePendingFollowUp);
+export const replacePendingRow = serialized(store.replacePendingRow);
+export const markPendingDropped = serialized(store.markPendingDropped);
 
 function parseEdit(x: unknown): PendingEdit | null {
   const r = x as Record<string, unknown> | null;
   if (!r || typeof r !== 'object' || typeof r.row !== 'string' || !(r.item === null || typeof r.item === 'string') || typeof r.at !== 'number') return null;
-  const kind: PendingKind | undefined = r.kind === 'card' || r.kind === 'ssh' || r.kind === 'identity' || r.kind === 'login' ? r.kind : undefined;
-  const set: LoginEditSet = {};
-  const s = (r.set ?? {}) as Record<string, unknown>;
-  for (const f of SET_FIELDS) if (typeof s[f] === 'string') set[f] = s[f] as string;
+  const kind: PendingKind | undefined =
+    r.kind === 'card' || r.kind === 'ssh' || r.kind === 'identity' || r.kind === 'custom' || r.kind === 'login' ? r.kind : undefined;
+  const patch = parsePatchFields(r);
   const b = (r.base ?? {}) as Record<string, unknown>;
   const base = { name: String(b.name ?? ''), username: String(b.username ?? ''), url: String(b.url ?? '') };
   const addPasskeys = Array.isArray(r.addPasskeys) ? r.addPasskeys.map(parseSitePasskey).filter((p): p is SitePasskey => p !== null) : [];
-  const setExtraUrls = Array.isArray(r.setExtraUrls)
-    ? r.setExtraUrls.filter((u): u is string => typeof u === 'string')
-    : undefined;
-  const setFields = r.setFields !== undefined ? (parseInboxCustomFields(r.setFields) ?? undefined) : undefined;
-  const addFieldsRaw = r.addFields !== undefined ? parseInboxCustomFields(r.addFields) : null;
-  const addFields = addFieldsRaw?.length ? addFieldsRaw : undefined;
-  const setExpires = r.setExpires === null ? null : isIsoExpiryDay(r.setExpires) ? r.setExpires : undefined;
-  const cardSet = parseCardSet(r.cardSet);
   const cardBase = parseCardBase(r.cardBase);
-  const sshSet = parseSshSet(r.sshSet);
   const sshBase = parseSshBase(r.sshBase);
-  const identitySet = parseIdentitySet(r.identitySet);
   const identityBase = parseIdentityBase(r.identityBase);
+  const customBase = parseCustomBase(r.customBase);
+  const followUp = parseFollowUp(r.followUp);
+  const notItems = r.pendingNew === true && Array.isArray(r.notItems) ? r.notItems.filter(isUuid) : [];
   return {
     row: r.row,
     ...(kind && kind !== 'login' ? { kind } : {}),
     item: r.item,
     at: r.at,
-    set,
+    ...patch,
+    set: patch.set ?? {},
     addPasskeys,
-    ...(setExtraUrls !== undefined ? { setExtraUrls } : {}),
-    ...(setFields !== undefined ? { setFields } : {}),
-    ...(addFields !== undefined ? { addFields } : {}),
-    ...(setExpires !== undefined ? { setExpires } : {}),
-    ...(typeof r.pinned === 'boolean' ? { pinned: r.pinned } : {}),
     ...(r.pendingNew === true ? { pendingNew: true as const } : {}),
+    ...(notItems.length ? { notItems: [...new Set(notItems)] } : {}),
     base,
-    ...(cardSet ? { cardSet } : {}),
     ...(cardBase ? { cardBase } : {}),
-    ...(sshSet ? { sshSet } : {}),
     ...(sshBase ? { sshBase } : {}),
-    ...(typeof r.sshFingerprint === 'string' ? { sshFingerprint: r.sshFingerprint } : {}),
-    ...(typeof r.sshKeyType === 'string' ? { sshKeyType: r.sshKeyType } : {}),
-    ...(identitySet ? { identitySet } : {}),
     ...(identityBase ? { identityBase } : {}),
+    ...(customBase ? { customBase } : {}),
+    ...(followUp ? { followUp } : {}),
     ...(r.notSaved === true ? { notSaved: true as const } : {}),
   };
 }
@@ -404,10 +307,18 @@ function applySet(
   setFields?: InboxCustomField[],
   addFields?: InboxCustomField[],
   setExpires?: string | null,
+  setSignIn?: SignInProvider | null,
+  setExtraUsernames?: string[],
 ): LoginCopyEntry {
   const next = { ...e };
   if (set.name !== undefined) next.name = set.name;
+  if (setSignIn === null) delete next.signIn;
+  else if (setSignIn) next.signIn = setSignIn;
   if (set.username !== undefined) next.username = set.username;
+  if (setExtraUsernames !== undefined) {
+    if (setExtraUsernames.length) next.extraUsernames = setExtraUsernames;
+    else delete next.extraUsernames;
+  }
   if (set.password !== undefined) next.password = set.password;
   if (set.totp !== undefined) next.totp = set.totp;
   if (pinned !== undefined) next.pinned = pinned;
@@ -524,18 +435,22 @@ export function notSavedEdits(pending: readonly PendingEdit[], entries: readonly
       e.cardSet?.name ||
       e.sshSet?.name ||
       e.identitySet?.name ||
+      e.customSet?.name ||
       e.base.name ||
       e.cardBase?.name ||
       e.sshBase?.name ||
       e.identityBase?.name ||
+      e.customBase?.name ||
       '',
   }));
 }
 
 /** The id an item the extension made shows under until the copy has it. */
 export const pendingItemId = (row: string) => `pending:${row}`;
-/** An item only this browser shows yet: nothing to edit or add to. */
+/** True while an entry still carries its synthetic `pending:<row>` id. */
 export const isPendingItem = (item: string) => item.startsWith(pendingItemId(''));
+/** Extract the inbox row id from a synthetic `pending:<row>` item id. */
+export const pendingRowId = (item: string): string | null => (isPendingItem(item) ? item.slice(pendingItemId('').length) : null);
 
 /** A copy login as an edit row's `base` carries it: its first web address
  *  only, since the row takes no other kind. */
@@ -591,8 +506,7 @@ export function identityEditBase(identity: IdentityCopyEntry): IdentityPendingBa
   };
 }
 
-/** Clock skew allowance when matching a newly adopted copy row back to a
- *  pending new item. */
+/** Allow for clock skew between a pending creation and its first copy. */
 const NEW_MATCH_SLACK_MS = 60_000;
 
 function normUrl(url: string): string {
@@ -603,18 +517,41 @@ function normUrl(url: string): string {
   }
 }
 
-function newItemArrived(entries: readonly CopyEntry[], edit: PendingEdit, changedAt: ReadonlyMap<string, number>): boolean {
-  const fresh = (item: string) => {
-    const at = changedAt.get(item);
-    return at === undefined ? changedAt.size === 0 : at >= edit.at - NEW_MATCH_SLACK_MS;
+function applyFollowUp(entry: CopyEntry, f: PendingFollowUp): CopyEntry {
+  if (entry.kind === 'login') return applySet(entry, f.set ?? {}, f.setExtraUrls, f.pinned, f.setFields, f.addFields, f.setExpires, f.setSignIn, f.setExtraUsernames);
+  if (entry.kind === 'card') return applyCardSet(entry, f.cardSet ?? {}, f.pinned, f.setFields, f.addFields);
+  if (entry.kind === 'ssh') return applySshSet(entry, f.sshSet ?? {}, f.pinned, f.sshFingerprint, f.sshKeyType, f.setFields, f.addFields, f.setExpires);
+  if (entry.kind === 'identity') return applyIdentitySet(entry, f.identitySet ?? {}, f.pinned, f.setFields, f.addFields, f.setExpires);
+  if (entry.kind === 'custom') return applyCustomSet(entry, f.customSet ?? {}, f.setPreset, f.upsertFields, f.removeFieldIds, f.fieldOrder, f.pinned, f.setExpires);
+  return entry;
+}
+
+function buildPendingLoginEntry(id: string, edit: PendingEdit): LoginCopyEntry {
+  const made: LoginCopyEntry = {
+    v: COPY_VERSION,
+    kind: 'login',
+    item: id,
+    name: edit.base.name,
+    pinned: edit.pinned ?? false,
+    username: edit.base.username,
+    password: '',
+    totp: '',
+    urls: edit.base.url ? [edit.base.url] : [],
   };
+  const baseEntry = applySet(made, edit.set, edit.setExtraUrls, edit.pinned, edit.setFields, edit.addFields, edit.setExpires, edit.setSignIn, edit.setExtraUsernames);
+  return edit.followUp ? applyFollowUp(baseEntry, edit.followUp) as LoginCopyEntry : baseEntry;
+}
+
+function findArrivedNewItem(entries: readonly CopyEntry[], edit: PendingEdit, changedAt: ReadonlyMap<string, number>, claimedInPass: ReadonlySet<string>): CopyEntry | undefined {
+  const fresh = (item: string) => !claimedInPass.has(item) && !edit.notItems?.includes(item) &&
+    (!changedAt.size || (changedAt.get(item) ?? -Infinity) >= edit.at - NEW_MATCH_SLACK_MS);
   const kind = edit.kind ?? 'login';
   if (kind === 'card' && edit.cardBase) {
     const num = edit.cardBase.number.replace(/\D/g, '');
-    return entries.some((e) =>
+    return entries.find((e) =>
       e.kind === 'card' &&
       fresh(e.item) &&
-      (e.name === edit.cardBase!.name || (edit.cardBase!.name === '' && e.name === edit.cardBase!.holder)) &&
+      (e.name === edit.cardBase!.name || edit.cardBase!.name === '') &&
       e.number.replace(/\D/g, '') === num &&
       e.expMonth === edit.cardBase!.expMonth &&
       e.expYear === edit.cardBase!.expYear,
@@ -622,7 +559,7 @@ function newItemArrived(entries: readonly CopyEntry[], edit: PendingEdit, change
   }
   if (kind === 'ssh' && edit.sshBase) {
     const fallbackName = edit.sshBase.name || edit.sshBase.label || edit.sshBase.host || '';
-    return entries.some((e) =>
+    return entries.find((e) =>
       e.kind === 'ssh' &&
       fresh(e.item) &&
       (e.name === edit.sshBase!.name || e.name === fallbackName) &&
@@ -631,7 +568,7 @@ function newItemArrived(entries: readonly CopyEntry[], edit: PendingEdit, change
   }
   if (kind === 'identity' && edit.identityBase) {
     const b = edit.identityBase;
-    return entries.some((e) =>
+    return entries.find((e) =>
       e.kind === 'identity' &&
       fresh(e.item) &&
       e.firstName === b.firstName &&
@@ -639,6 +576,9 @@ function newItemArrived(entries: readonly CopyEntry[], edit: PendingEdit, change
       e.email === b.email &&
       e.company === b.company,
     );
+  }
+  if (kind === 'custom' && edit.customBase) {
+    return entries.find((e) => e.kind === 'custom' && fresh(e.item) && matchesCustomSnapshot(e, edit.customBase!));
   }
   if (kind === 'login') {
     const name = edit.set.name ?? edit.base.name;
@@ -648,16 +588,30 @@ function newItemArrived(entries: readonly CopyEntry[], edit: PendingEdit, change
     // Matches extensionSync.ts: `login.name || login.url || login.username` where `login.url` is `new URL(v).href`.
     const fallbackName = name || normTarget || username;
     const password = edit.set.password;
-    return entries.some((e) =>
+    return entries.find((e) =>
       e.kind === 'login' &&
       fresh(e.item) &&
       (e.name === name || e.name === fallbackName) &&
       e.username === username &&
+      (e.signIn ?? null) === (edit.setSignIn ?? null) &&
       (!normTarget || e.urls.some((u) => normUrl(u) === normTarget)) &&
       (password === undefined || e.password === password),
     );
   }
-  return false;
+  return undefined;
+}
+
+function matchesRenamedSnapshot(e: CopyEntry, edit: PendingEdit): boolean {
+  if (e.kind === 'custom' && edit.customBase) return matchesCustomSnapshot(e, edit.customBase, true);
+  const b = edit.sshBase;
+  if (e.kind !== 'ssh' || !b?.publicKey || e.publicKey !== b.publicKey) return false;
+  return e.label === b.label && e.host === b.host && e.fingerprint === b.fingerprint &&
+    e.keyType === b.keyType && e.notes === b.notes && e.expires === b.expires &&
+    e.pinned === (b.pinned ?? false) && (e.fields?.length ?? 0) === (b.fields?.length ?? 0) &&
+    (b.fields ?? []).every((f, i) => {
+      const other = e.fields![i]!;
+      return f.label === other.label && f.type === other.type && f.value === other.value;
+    });
 }
 
 /** Status of an item currently showing a local pending overlay:
@@ -673,17 +627,48 @@ export type PendingSyncState = 'saving' | 'waiting';
  * gone from a copy pulled after the post leaves, passkeys and all.
  * `queued`: the row ids still in this browser's queue, unsent.
  */
-export function overlayPending(entries: CopyEntry[], pending: readonly PendingEdit[], changedAt: ReadonlyMap<string, number>, now: number, syncedAt = 0, queued: ReadonlySet<string> = new Set()): { entries: CopyEntry[]; kept: PendingEdit[]; states: Record<string, PendingSyncState> } {
+export function overlayPending(entries: CopyEntry[], pending: readonly PendingEdit[], changedAt: ReadonlyMap<string, number>, now: number, syncedAt = 0, queued: ReadonlySet<string> = new Set()): { entries: CopyEntry[]; kept: PendingEdit[]; states: Record<string, PendingSyncState>; readyFollowUps: ReadyPendingFollowUp[]; settledNew: { row: string; item: string }[] } {
   const inCopy = new Set<string>();
   for (const e of entries) if (e.kind === 'login') for (const p of passkeysOf(e)) inCopy.add(p.credentialId);
   const kept: PendingEdit[] = [];
   const states: Record<string, PendingSyncState> = {};
+  const readyFollowUps: ReadyPendingFollowUp[] = [];
+  const arrivals: Arrival[] = [];
+  const claimedInPass = new Set<string>();
+  const settledNew: { row: string; item: string }[] = [];
   const markState = (item: string, row: string) => {
     const next: PendingSyncState = queued.has(row) ? 'saving' : 'waiting';
     if (states[item] !== 'saving') states[item] = next;
   };
   const byItem = new Map(entries.map((e, i) => [e.item, i]));
   const out = [...entries];
+  // Only the app knows the inbox row's UUIDv8. A unique snapshot can retire a
+  // display cache, but cannot resolve an edit target (extensionVaultAddEdit.test.ts).
+  const renamed = (edit: PendingEdit) => {
+    if (!edit.pendingNew || edit.followUp || queued.has(edit.row)) return false;
+    const copies = entries.filter((e) => e.kind === edit.kind && e.item[14] === '8' && isUuid(e.item) &&
+      /[89ab]/i.test(e.item[19]!) && (changedAt.get(e.item) ?? -Infinity) >= edit.at - NEW_MATCH_SLACK_MS &&
+      !claimedInPass.has(e.item) && !edit.notItems?.includes(e.item) && matchesRenamedSnapshot(e, edit));
+    if (copies.length !== 1) return false;
+    const copy = copies[0]!;
+    return !pending.some((other) => other !== edit && other.item === null && other.kind === edit.kind &&
+      (matchesRenamedSnapshot(copy, other) || findArrivedNewItem(copies, other, changedAt, claimedInPass)));
+  };
+  const handleArrivedNew = (edit: PendingEdit, kind: PendingKind, arrived: CopyEntry) => {
+    claimedInPass.add(arrived.item);
+    arrivals.push({ row: edit.row, kind, item: arrived.item });
+    if (!edit.followUp) {
+      settledNew.push({ row: edit.row, item: arrived.item });
+      return;
+    }
+    kept.push(edit);
+    const idx = byItem.get(arrived.item);
+    if (idx !== undefined) {
+      out[idx] = applyFollowUp(out[idx]!, edit.followUp);
+      states[arrived.item] = 'saving';
+    }
+    readyFollowUps.push({ row: edit.row, kind, target: arrived, followUp: edit.followUp });
+  };
   for (const edit of pending) {
     // Never reached the Vault: the copy keeps its values, the notice stays.
     if (edit.notSaved) {
@@ -691,12 +676,40 @@ export function overlayPending(entries: CopyEntry[], pending: readonly PendingEd
       continue;
     }
     const kind = edit.kind ?? 'login';
+    // A follow-up cannot be sent until the copy supplies the new item's id.
+    const hasUnsentEdit = edit.item === null && !!edit.followUp;
+    const expired = !hasUnsentEdit && !queued.has(edit.row) && now - edit.at > PENDING_EDIT_MAX_MS;
     if (edit.item !== null && !byItem.has(edit.item) && syncedAt > edit.at) continue;
 
-    if (kind === 'card') {
-      if (edit.item === null) {
-        const expired = !queued.has(edit.row) && now - edit.at > PENDING_EDIT_MAX_MS;
-        if (!edit.cardBase || expired || newItemArrived(entries, edit, changedAt)) continue;
+    if (kind === 'card' || kind === 'ssh' || kind === 'identity') {
+      if (edit.item !== null) {
+        const settled = (changedAt.get(edit.item) ?? 0) > edit.at || expired;
+        const key = `${kind}Set` as const;
+        const set = settled ? {} : (edit[key] ?? {});
+        const left: PendingEdit = { ...edit, [key]: set };
+        if (settled || edit.pinned === undefined) delete left.pinned;
+        if (settled || edit.setFields === undefined) delete left.setFields;
+        if (settled || edit.addFields === undefined) delete left.addFields;
+        if (kind !== 'card' && (settled || edit.setExpires === undefined)) delete left.setExpires;
+        const hasVisible = Object.keys(set).length > 0 || left.pinned !== undefined || left.setFields !== undefined ||
+          !!left.addFields?.length || (kind !== 'card' && left.setExpires !== undefined);
+        if (!hasVisible && !queued.has(edit.row)) continue;
+        kept.push(left);
+        if (!hasVisible) continue;
+        const at = byItem.get(edit.item);
+        if (at !== undefined && out[at]?.kind === kind) {
+          out[at] = applyFollowUp(out[at], left);
+          markState(edit.item, edit.row);
+        }
+        continue;
+      }
+      if (kind === 'card') {
+        const arrived = edit.cardBase && !expired ? findArrivedNewItem(entries, edit, changedAt, claimedInPass) : undefined;
+        if (arrived) {
+          handleArrivedNew(edit, 'card', arrived);
+          continue;
+        }
+        if (!edit.cardBase || expired) continue;
         kept.push(edit);
         const id = pendingItemId(edit.row);
         markState(id, edit.row);
@@ -716,36 +729,17 @@ export function overlayPending(entries: CopyEntry[], pending: readonly PendingEd
           ...(edit.cardBase.notes ? { notes: edit.cardBase.notes } : {}),
           ...(edit.cardBase.fields?.length ? { fields: edit.cardBase.fields } : {}),
         };
-        out.push(applyCardSet(made, edit.cardSet ?? {}, edit.pinned, edit.setFields, edit.addFields));
+        const baseEntry = applyCardSet(made, edit.cardSet ?? {}, edit.pinned, edit.setFields, edit.addFields);
+        out.push(edit.followUp ? applyFollowUp(baseEntry, edit.followUp) : baseEntry);
         continue;
       }
-      const arrived = (changedAt.get(edit.item) ?? 0) > edit.at;
-      const expired = !queued.has(edit.row) && now - edit.at > PENDING_EDIT_MAX_MS;
-      const cardSet = arrived || expired ? {} : (edit.cardSet ?? {});
-      const pinned = arrived || expired ? undefined : edit.pinned;
-      const setFields = arrived || expired ? undefined : edit.setFields;
-      const addFields = arrived || expired ? undefined : edit.addFields;
-      const hasVisible = Object.keys(cardSet).length > 0 || pinned !== undefined || setFields !== undefined || !!addFields?.length;
-      if (!hasVisible && !queued.has(edit.row)) continue;
-      const left: PendingEdit = { ...edit, cardSet };
-      if (pinned === undefined) delete left.pinned;
-      if (setFields === undefined) delete left.setFields;
-      if (addFields === undefined) delete left.addFields;
-      kept.push(left);
-      if (!hasVisible) continue;
-      const at = byItem.get(edit.item);
-      const target = at !== undefined ? out[at] : undefined;
-      if (target && target.kind === 'card') {
-        out[at!] = applyCardSet(target, cardSet, pinned, setFields, addFields);
-        markState(edit.item, edit.row);
-      }
-      continue;
-    }
-
-    if (kind === 'ssh') {
-      if (edit.item === null) {
-        const expired = !queued.has(edit.row) && now - edit.at > PENDING_EDIT_MAX_MS;
-        if (!edit.sshBase || expired || newItemArrived(entries, edit, changedAt)) continue;
+      if (kind === 'ssh') {
+        const arrived = edit.sshBase && !expired ? findArrivedNewItem(entries, edit, changedAt, claimedInPass) : undefined;
+        if (arrived) {
+          handleArrivedNew(edit, 'ssh', arrived);
+          continue;
+        }
+        if (!edit.sshBase || expired || renamed(edit)) continue;
         kept.push(edit);
         const id = pendingItemId(edit.row);
         markState(id, edit.row);
@@ -764,38 +758,17 @@ export function overlayPending(entries: CopyEntry[], pending: readonly PendingEd
           ...(edit.sshBase.fields?.length ? { fields: edit.sshBase.fields } : {}),
           ...(edit.sshBase.expires ? { expires: edit.sshBase.expires } : {}),
         };
-        out.push(applySshSet(made, edit.sshSet ?? {}, edit.pinned, edit.sshFingerprint, edit.sshKeyType, edit.setFields, edit.addFields, edit.setExpires));
+        const baseEntry = applySshSet(made, edit.sshSet ?? {}, edit.pinned, edit.sshFingerprint, edit.sshKeyType, edit.setFields, edit.addFields, edit.setExpires);
+        out.push(edit.followUp ? applyFollowUp(baseEntry, edit.followUp) : baseEntry);
         continue;
       }
-      const arrived = (changedAt.get(edit.item) ?? 0) > edit.at;
-      const expired = !queued.has(edit.row) && now - edit.at > PENDING_EDIT_MAX_MS;
-      const sshSet = arrived || expired ? {} : (edit.sshSet ?? {});
-      const pinned = arrived || expired ? undefined : edit.pinned;
-      const setFields = arrived || expired ? undefined : edit.setFields;
-      const addFields = arrived || expired ? undefined : edit.addFields;
-      const setExpires = arrived || expired ? undefined : edit.setExpires;
-      const hasVisible = Object.keys(sshSet).length > 0 || pinned !== undefined || setFields !== undefined || !!addFields?.length || setExpires !== undefined;
-      if (!hasVisible && !queued.has(edit.row)) continue;
-      const left: PendingEdit = { ...edit, sshSet };
-      if (pinned === undefined) delete left.pinned;
-      if (setFields === undefined) delete left.setFields;
-      if (addFields === undefined) delete left.addFields;
-      if (setExpires === undefined) delete left.setExpires;
-      kept.push(left);
-      if (!hasVisible) continue;
-      const at = byItem.get(edit.item);
-      const target = at !== undefined ? out[at] : undefined;
-      if (target && target.kind === 'ssh') {
-        out[at!] = applySshSet(target, sshSet, pinned, edit.sshFingerprint, edit.sshKeyType, setFields, addFields, setExpires);
-        markState(edit.item, edit.row);
-      }
-      continue;
-    }
-
-    if (kind === 'identity') {
-      if (edit.item === null) {
-        const expired = !queued.has(edit.row) && now - edit.at > PENDING_EDIT_MAX_MS;
-        if (!edit.identityBase || expired || newItemArrived(entries, edit, changedAt)) continue;
+      if (kind === 'identity') {
+        const arrived = edit.identityBase && !expired ? findArrivedNewItem(entries, edit, changedAt, claimedInPass) : undefined;
+        if (arrived) {
+          handleArrivedNew(edit, 'identity', arrived);
+          continue;
+        }
+        if (!edit.identityBase || expired) continue;
         kept.push(edit);
         const id = pendingItemId(edit.row);
         markState(id, edit.row);
@@ -831,29 +804,29 @@ export function overlayPending(entries: CopyEntry[], pending: readonly PendingEd
           ...(b.fields?.length ? { fields: b.fields } : {}),
           ...(b.expires ? { expires: b.expires } : {}),
         };
-        out.push(applyIdentitySet(made, edit.identitySet ?? {}, edit.pinned, edit.setFields, edit.addFields, edit.setExpires));
+        const baseEntry = applyIdentitySet(made, edit.identitySet ?? {}, edit.pinned, edit.setFields, edit.addFields, edit.setExpires);
+        out.push(edit.followUp ? applyFollowUp(baseEntry, edit.followUp) : baseEntry);
         continue;
       }
-      const arrived = (changedAt.get(edit.item) ?? 0) > edit.at;
-      const expired = !queued.has(edit.row) && now - edit.at > PENDING_EDIT_MAX_MS;
-      const identitySet = arrived || expired ? {} : (edit.identitySet ?? {});
-      const pinned = arrived || expired ? undefined : edit.pinned;
-      const setFields = arrived || expired ? undefined : edit.setFields;
-      const addFields = arrived || expired ? undefined : edit.addFields;
-      const setExpires = arrived || expired ? undefined : edit.setExpires;
-      const hasVisible = Object.keys(identitySet).length > 0 || pinned !== undefined || setFields !== undefined || !!addFields?.length || setExpires !== undefined;
-      if (!hasVisible && !queued.has(edit.row)) continue;
-      const left: PendingEdit = { ...edit, identitySet };
-      if (pinned === undefined) delete left.pinned;
-      if (setFields === undefined) delete left.setFields;
-      if (addFields === undefined) delete left.addFields;
-      if (setExpires === undefined) delete left.setExpires;
-      kept.push(left);
-      if (!hasVisible) continue;
+    }
+
+    if (kind === 'custom') {
+      if (edit.item === null) {
+        const arrived = edit.customBase && !expired ? findArrivedNewItem(entries, edit, changedAt, claimedInPass) : undefined;
+        if (arrived) { handleArrivedNew(edit, 'custom', arrived); continue; }
+        if (!edit.customBase || expired || renamed(edit)) continue;
+        kept.push(edit);
+        const id = pendingItemId(edit.row);
+        markState(id, edit.row);
+        out.push(buildPendingCustomEntry(id, edit.customBase, edit, applyFollowUp));
+        continue;
+      }
+      const settled = (changedAt.get(edit.item) ?? 0) > edit.at || expired;
       const at = byItem.get(edit.item);
-      const target = at !== undefined ? out[at] : undefined;
-      if (target && target.kind === 'identity') {
-        out[at!] = applyIdentitySet(target, identitySet, pinned, setFields, addFields, setExpires);
+      const res = overlayExistingCustomEdit(edit, settled, queued.has(edit.row), at !== undefined ? out[at] : undefined);
+      if (res.kept) kept.push(res.kept);
+      if (res.updated && at !== undefined) {
+        out[at] = res.updated;
         markState(edit.item, edit.row);
       }
       continue;
@@ -861,40 +834,43 @@ export function overlayPending(entries: CopyEntry[], pending: readonly PendingEd
 
     // Login: newly added (without passkeys) or edit / passkey addition.
     if (edit.item === null && edit.pendingNew && !edit.addPasskeys.length) {
-      const expired = !queued.has(edit.row) && now - edit.at > PENDING_EDIT_MAX_MS;
-      if (expired || newItemArrived(entries, edit, changedAt)) continue;
+      const arrived = !expired ? findArrivedNewItem(entries, edit, changedAt, claimedInPass) : undefined;
+      if (arrived) {
+        handleArrivedNew(edit, 'login', arrived);
+        continue;
+      }
+      if (expired) continue;
       kept.push(edit);
       const id = pendingItemId(edit.row);
       markState(id, edit.row);
-      const made: LoginCopyEntry = {
-        v: COPY_VERSION,
-        kind: 'login',
-        item: id,
-        name: edit.base.name,
-        pinned: edit.pinned ?? false,
-        username: edit.base.username,
-        password: '',
-        totp: '',
-        urls: edit.base.url ? [edit.base.url] : [],
-      };
-      out.push(applySet(made, edit.set, edit.setExtraUrls, edit.pinned, edit.setFields, edit.addFields, edit.setExpires));
+      out.push(buildPendingLoginEntry(id, edit));
       continue;
     }
 
     const addPasskeys = edit.addPasskeys.filter((p) => !inCopy.has(p.credentialId));
+    if (edit.item === null && !addPasskeys.length && edit.addPasskeys.length > 0) {
+      const pkIds = new Set(edit.addPasskeys.map((p) => p.credentialId));
+      const arrived = entries.find((e) => e.kind === 'login' && passkeysOf(e).some((p) => pkIds.has(p.credentialId)));
+      if (arrived) handleArrivedNew(edit, 'login', arrived);
+      continue;
+    }
     const arrived = edit.item !== null && (changedAt.get(edit.item) ?? 0) > edit.at;
-    const expired = edit.item !== null && !addPasskeys.length && !queued.has(edit.row) && now - edit.at > PENDING_EDIT_MAX_MS;
-    const set = arrived || expired ? {} : edit.set;
-    const setExtraUrls = arrived || expired ? undefined : edit.setExtraUrls;
-    const pinned = arrived || expired ? undefined : edit.pinned;
-    const setFields = arrived || expired ? undefined : edit.setFields;
-    const addFields = arrived || expired ? undefined : edit.addFields;
-    const setExpires = arrived || expired ? undefined : edit.setExpires;
-    // A new login waits only for its passkeys; an edit for its fields, extra URLs, expiry, pin and passkeys.
-    const hasVisible = Object.keys(set).length > 0 || setExtraUrls !== undefined || pinned !== undefined || setFields !== undefined || !!addFields?.length || setExpires !== undefined;
+    const settled = arrived || (edit.item !== null && !addPasskeys.length && expired);
+    const set = settled ? {} : edit.set;
+    const setSignIn = settled ? undefined : edit.setSignIn;
+    const setExtraUrls = settled ? undefined : edit.setExtraUrls;
+    const setExtraUsernames = settled ? undefined : edit.setExtraUsernames;
+    const pinned = settled ? undefined : edit.pinned;
+    const setFields = settled ? undefined : edit.setFields;
+    const addFields = settled ? undefined : edit.addFields;
+    const setExpires = settled ? undefined : edit.setExpires;
+    // A new login waits only for its passkeys; an edit for its fields, extra URLs/usernames, expiry, pin and passkeys.
+    const hasVisible = Object.keys(set).length > 0 || setSignIn !== undefined || setExtraUrls !== undefined || setExtraUsernames !== undefined || pinned !== undefined || setFields !== undefined || !!addFields?.length || setExpires !== undefined;
     if (!addPasskeys.length && (edit.item === null || (!hasVisible && !queued.has(edit.row)))) continue;
-    const left: PendingEdit = { ...edit, set, addPasskeys, ...(setExtraUrls !== undefined ? { setExtraUrls } : {}), ...(pinned !== undefined ? { pinned } : {}) };
+    const left: PendingEdit = { ...edit, set, addPasskeys, ...(setExtraUrls !== undefined ? { setExtraUrls } : {}), ...(setExtraUsernames !== undefined ? { setExtraUsernames } : {}), ...(pinned !== undefined ? { pinned } : {}) };
+    if (setSignIn === undefined) delete left.setSignIn;
     if (setExtraUrls === undefined) delete left.setExtraUrls;
+    if (setExtraUsernames === undefined) delete left.setExtraUsernames;
     if (pinned === undefined) delete left.pinned;
     if (setFields === undefined) delete left.setFields;
     else left.setFields = setFields;
@@ -907,25 +883,15 @@ export function overlayPending(entries: CopyEntry[], pending: readonly PendingEd
     const at = edit.item !== null ? byItem.get(edit.item) : undefined;
     const target = at !== undefined ? out[at] : undefined;
     if (target && target.kind === 'login') {
-      out[at!] = withPasskeys(applySet(target, set, setExtraUrls, pinned, setFields, addFields, setExpires), addPasskeys);
+      out[at!] = withPasskeys(applySet(target, set, setExtraUrls, pinned, setFields, addFields, setExpires, setSignIn, setExtraUsernames), addPasskeys);
       if (edit.item !== null) markState(edit.item, edit.row);
     } else {
       // A new login, or an edit whose login is gone: the app makes a new one.
       const id = pendingItemId(edit.row);
       markState(id, edit.row);
-      const made: LoginCopyEntry = {
-        v: COPY_VERSION,
-        kind: 'login',
-        item: id,
-        name: edit.base.name,
-        pinned: pinned ?? false,
-        username: edit.base.username,
-        password: '',
-        totp: '',
-        urls: edit.base.url ? [edit.base.url] : [],
-      };
-      out.push(withPasskeys(applySet(made, edit.set, edit.setExtraUrls, edit.pinned, edit.setFields, edit.addFields, edit.setExpires), addPasskeys));
+      out.push(withPasskeys(buildPendingLoginEntry(id, edit), addPasskeys));
     }
   }
-  return { entries: out, kept, states };
+  excludeClaimedItems(kept, arrivals);
+  return { entries: out, kept, states, readyFollowUps, settledNew };
 }

@@ -10,7 +10,9 @@ use ring::hmac;
 use sha2::{Digest, Sha256};
 use url::Url;
 
+use super::flow::Zeroing;
 use super::pin::encode_segment;
+use super::top::percent_decode;
 
 pub struct Signed {
     /// `x-amz-date`, `20130524T000000Z`.
@@ -34,11 +36,12 @@ pub fn sign(method: &str, url: &Url, headers: &[(String, String)], payload: &[u8
     let (canonical, signed_headers) = canonical_request(method, url, headers, &content_sha256, &amz_date);
     let scope = format!("{date}/{}/s3/aws4_request", key.region);
     let to_sign = format!("AWS4-HMAC-SHA256\n{amz_date}\n{scope}\n{}", hex(&Sha256::digest(canonical.as_bytes())));
-    let mut k = hmac_sha256(format!("AWS4{}", key.secret).as_bytes(), date.as_bytes());
+    let prefix = Zeroing::new(format!("AWS4{}", key.secret));
+    let mut k = hmac_sha256(prefix.as_bytes(), date.as_bytes());
     for part in [key.region, "s3", "aws4_request"] {
-        k = hmac_sha256(&k, part.as_bytes());
+        k = hmac_sha256(k.as_bytes(), part.as_bytes());
     }
-    let signature = hex(&hmac_sha256(&k, to_sign.as_bytes()));
+    let signature = hex(hmac_sha256(k.as_bytes(), to_sign.as_bytes()).as_bytes());
     Signed {
         amz_date,
         content_sha256,
@@ -114,8 +117,8 @@ fn canonical_query(query: &str) -> String {
         .filter(|p| !p.is_empty())
         .map(|p| {
             let mut kv = p.splitn(2, '=');
-            let k = decode(kv.next().unwrap_or_default());
-            let v = decode(kv.next().unwrap_or_default());
+            let k = percent_decode(kv.next().unwrap_or_default().as_bytes());
+            let v = percent_decode(kv.next().unwrap_or_default().as_bytes());
             (encode_segment(&k), encode_segment(&v))
         })
         .collect();
@@ -123,28 +126,11 @@ fn canonical_query(query: &str) -> String {
     pairs.iter().map(|(k, v)| format!("{k}={v}")).collect::<Vec<_>>().join("&")
 }
 
-fn decode(s: &str) -> Vec<u8> {
-    let b = s.as_bytes();
-    let mut out = Vec::with_capacity(b.len());
-    let mut i = 0;
-    while i < b.len() {
-        let hex_pair = (b[i] == b'%').then(|| (b.get(i + 1).and_then(|c| (*c as char).to_digit(16)), b.get(i + 2).and_then(|c| (*c as char).to_digit(16))));
-        if let Some((Some(h), Some(l))) = hex_pair {
-            out.push((h * 16 + l) as u8);
-            i += 3;
-        } else {
-            out.push(b[i]);
-            i += 1;
-        }
-    }
-    out
+fn hmac_sha256(key: &[u8], msg: &[u8]) -> Zeroing {
+    Zeroing::bytes(hmac::sign(&hmac::Key::new(hmac::HMAC_SHA256, key), msg).as_ref().to_vec())
 }
 
-fn hmac_sha256(key: &[u8], msg: &[u8]) -> Vec<u8> {
-    hmac::sign(&hmac::Key::new(hmac::HMAC_SHA256, key), msg).as_ref().to_vec()
-}
-
-fn hex(bytes: &[u8]) -> String {
+pub(super) fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 

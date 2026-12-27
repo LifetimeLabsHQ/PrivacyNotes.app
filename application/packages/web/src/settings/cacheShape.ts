@@ -14,14 +14,7 @@ export type LocalCache = {
   // that decrypted it, a pre-push merge that decrypted it, or a pull that
   // proved no row exists. While false, this device's blob is defaults plus
   // seconds of local history - so a dirty push must take the server row as
-  // its base (full mergeSettings), never the ad-hoc local-wins merge. A
-  // fresh device that went dirty before its first pull (the v0.450.0
-  // firstSeenAt stamp, a pre-pull note create) used to skip the pull AND
-  // win the push, overwriting the account's folders, favorite tags, PIN
-  // and prefs with defaults. Legacy caches lack the field and default to
-  // TRUE: they belong to devices that synced before this field shipped,
-  // and treating them as never-pulled would revert their next genuine
-  // scalar edit.
+  // its base (full mergeSettings), never the ad-hoc local-wins merge.
   everPulled: boolean;
   // Whether this device already owns its per-device lock settings
   // (DEVICE_SETTINGS: appLockEnabled, appLockTimeoutMinutes,

@@ -216,12 +216,15 @@ export function RestoreFromStorage({ onBack }: { onBack: () => void }) {
           .then((m) => m.watchRestoreAsk((on) => alive.current && setAsking(on)))
           .catch(() => null);
       }
-      const found = await findRestoreAccount(opened.store, keys, typed || undefined);
+      const stopped = () => stop.current || !alive.current;
+      if (stopped()) throw new RestoreError('stopped');
+      const found = await findRestoreAccount(opened.store, keys, typed || undefined, stopped);
+      if (stopped()) throw new RestoreError('stopped');
       if (found.account === null) {
         back({ key: found.noFolder ? `${R}.noFolder` : `${R}.noAccount` });
         return;
       }
-      const built = await restoreVault(opened.store, found.account, keys, (p) => alive.current && setProgress(p), () => stop.current);
+      const built = await restoreVault(opened.store, found.account, keys, (p) => alive.current && setProgress(p), stopped);
       // From here the vault is this device's, whether or not this screen is still shown: it is opened at once.
       restored.current = found.account;
       const open = await openVault();

@@ -1,5 +1,7 @@
 import { NodeSelection, type Selection } from '@tiptap/pm/state';
 import i18n from '../i18n';
+import { APEX_ORIGIN } from '../hosts';
+import { isSameOriginPath } from '../sameOriginPath';
 import { allowedImageSource } from '../markdownFolder/assetSource';
 import { IMAGE_REF_ATTR, isBlobRef, refForObjectUrl, type CaptionAlign } from './store';
 import { getUploadContext } from './upload';
@@ -218,23 +220,33 @@ export function sanitizePastedHtml(html: string, opts: SanitizeOptions = {}): st
     pendingSources.clear();
     lastReport = null;
   }
-  if (!/<img/i.test(html)) return html;
+  if (!/<img|srcset/i.test(html)) return html;
+  // A tauri: URL has an opaque origin. Resolve root paths against the web
+  // equivalent for both path and icon checks, keeping the actual src relative.
+  const native = typeof location !== 'undefined' && (location.protocol === 'tauri:' || location.origin === 'tauri://localhost');
   const lookup = opts.lookup ?? refForObjectUrl;
   const archive = opts.archive ?? READS_WEB_ARCHIVE;
   const doc = new DOMParser().parseFromString(html, 'text/html');
   const report: PasteReport = { open: 0, leftOut: 0, settled: false };
   let changed = false;
 
+  for (const source of doc.querySelectorAll('source[srcset]')) {
+    source.removeAttribute('srcset');
+    changed = true;
+  }
   for (const img of Array.from(doc.querySelectorAll('img'))) {
     // Either carrier counts as ours: markdown-it hands us the ref in `src`,
     // while the clipboard carries it in the data attribute renderHTML wrote
     // (its `src` is the placeholder GIF). Fix: GitHub #239
     const ref = img.getAttribute(IMAGE_REF_ATTR) ?? img.getAttribute('src') ?? '';
+    // Safari's local archive needs the candidates before the attributes go.
+    const candidates = archive && /^https?:\/\//i.test(ref) ? srcsetUrls(img, ref) : [];
+    if (img.hasAttribute('srcset')) {
+      img.removeAttribute('srcset');
+      changed = true;
+    }
     if (isBlobRef(ref)) continue;
-    // A root-relative path is ours too: the starter notes ship their pictures
-    // that way. A copy from a web page never looks like this, because
-    // browsers absolutize every src on the way to the clipboard.
-    if (ref.startsWith('/') && !ref.startsWith('//')) continue;
+    if (isSameOriginPath(ref, native ? APEX_ORIGIN : undefined) && allowedImageSource(native ? APEX_ORIGIN + ref : ref)) continue;
 
     if (opts.store) {
       const own = lookup(ref);
@@ -251,13 +263,12 @@ export function sanitizePastedHtml(html: string, opts: SanitizeOptions = {}): st
         pendingSources.set(id, {
           src: ref,
           alt: img.getAttribute('alt') ?? '',
-          srcset: viaArchive ? srcsetUrls(img, ref) : [],
+          srcset: candidates,
           viaArchive,
           report,
         });
         report.open += 1;
         img.setAttribute('src', `${PENDING_PREFIX}${id}`);
-        img.removeAttribute('srcset');
         hoistOutOfEmptyWrappers(img, doc.body);
         changed = true;
         continue;

@@ -8,7 +8,7 @@ import { mapOutsideCode, stripHtmlComments } from './codeSegments';
 import { detailsToFold } from './detailsFold';
 import { buildFolderTree } from './folderImport';
 import { cleanPath, escapeScriptTags, formatMarkdownLinkTarget, isJunkEntry, normalizeTagList, noteLink, num, str } from './importHelpers';
-import { blobKey, isoDay, untitledEntryTitle } from './journalImport';
+import { blobKey, isoDay, journalFileLabel, untitledEntryTitle } from './journalImport';
 import type { ImportBlob, ImportedNote, ParsedImport } from './types';
 import { mediaTooLargeWarning, zipEntryMedia, zipEntryText } from './zipEntry';
 import { openZip } from './zipOpen';
@@ -104,11 +104,13 @@ function splitHeadingTitle(text: string): { title: string; body: string } {
   while (first < lines.length && lines[first]!.trim() === '') first++;
   const line = lines[first];
   if (line !== undefined) {
-    const m = /^#\s+(.+?)\s*#*$/.exec(line);
-    if (m && m[1]!.trim()) {
-      const rest = lines.slice(first + 1);
-      while (rest.length > 0 && rest[0]!.trim() === '') rest.shift();
-      return { title: m[1]!.trim(), body: rest.join('\n') };
+    const heading = /^#\s+(.+)$/.exec(line)?.[1]?.trimEnd();
+    if (heading) {
+      const title = heading.replace(/(?:^|[ \t])#+$/, '').trimEnd()
+        .replace(/(^|[^\\])((?:\\\\)*)\\(#+)$/, '$1$2$3');
+      let start = first + 1;
+      while (start < lines.length && !lines[start]!.trim()) start++;
+      return { title, body: lines.slice(start).join('\n') };
     }
   }
   return { title: '', body: lines.slice(first).join('\n') };
@@ -414,7 +416,6 @@ async function readDayOne(file: File, onProgress?: (msg: string) => void): Promi
 
     // Pass 1: find every `dayone-moment://` placeholder outside code and resolve its blob asynchronously.
     let body = cleanDayOneMarkdown(item.bodyWithoutTitle);
-    const momentTokens: Array<{ placeholder: string; replacement: string }> = [];
     const seenPlaceholders = new Map<string, string>();
     const matches = [...body.matchAll(MOMENT_RE)];
     for (const m of matches) {
@@ -435,13 +436,12 @@ async function readDayOne(file: File, onProgress?: (msg: string) => void): Promi
       if (res !== 'missing' && res !== 'tooLarge') {
         replacement = res.isImage
           ? `![${alt}](${res.key})`
-          : `[${(alt || res.name).replace(/[[\]]/g, '')}](${res.key})`;
+          : `[${journalFileLabel(alt || res.name)}](${res.key})`;
       }
       seenPlaceholders.set(full, replacement);
-      momentTokens.push({ placeholder: full, replacement });
     }
 
-    if (momentTokens.length > 0) {
+    if (seenPlaceholders.size > 0) {
       body = mapOutsideCode(body, (prose) =>
         prose.replace(MOMENT_RE, (full) => seenPlaceholders.get(full) ?? ''),
       );
@@ -455,7 +455,7 @@ async function readDayOne(file: File, onProgress?: (msg: string) => void): Promi
       if ((idKey && referenced.has(idKey)) || (md5Key && referenced.has(md5Key))) continue;
       const res = await resolveAsset(asset);
       if (res === 'missing' || res === 'tooLarge') continue;
-      extraMedia.push(res.isImage ? `![](${res.key})` : `[${res.name.replace(/[[\]]/g, '')}](${res.key})`);
+      extraMedia.push(res.isImage ? `![](${res.key})` : `[${journalFileLabel(res.name)}](${res.key})`);
     }
 
     // Pass 3: resolve `dayone://view?entryId=<UUID>` links into note-links.
@@ -497,6 +497,7 @@ async function readDayOne(file: File, onProgress?: (msg: string) => void): Promi
       createdAt: when.iso,
       updatedAt: validIsoOr(str(e.modifiedDate), when.iso),
       type: 'journal',
+      ...(str(e.uuid) ? { sourceKey: str(e.uuid) } : {}),
       ...(isStarred ? { starred: true } : {}),
       ...(folderPath ? { folderPath } : {}),
       trackers: {

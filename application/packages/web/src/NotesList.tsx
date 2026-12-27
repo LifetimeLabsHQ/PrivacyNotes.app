@@ -8,30 +8,32 @@ import type { ContextMenuItem } from './ContextMenu';
 import { SelectionToolbar } from './SelectionToolbar';
 import { SelectionCountStrip } from './SelectionCountStrip';
 import { suppressShiftTextSelection } from './useMultiSelect';
-import { ListPrefsPopover } from './ListPrefsPopover';
 import { HelpTip } from './settingsUI';
 import { itemDragSelection } from './NoteRow';
-import { WindowedNoteRow, WindowedNoteCard } from './WindowedNoteItem';
+import { remainingRowHeights, WindowedNoteRow, WindowedNoteCard } from './WindowedNoteItem';
 import { StorageBar } from './StorageBar';
 import { HoverLabel } from './HoverLabel';
 import { TodayRow, useTodayOpen, type TodayCards } from './TodayRow';
 import { JournalCalendarCard, JournalCalendarPopover, useJournalCalendarMood, useJournalCalendarShown, type CalendarCardExtras, type DayWellnessInfo } from './JournalCalendar';
-import { EmptyState, KindPicker } from './ui';
-import { TrashReplacedCopies } from './notesView/TrashReplacedCopies';
+import { EmptyState, KindPicker, ListSearchRow, Spinner } from './ui';
+import { lazyPart } from './chunkLoad';
+import type { TaskPort } from './notesView/useStandalone';
 import { Key, CreditCard, EnvelopeSimple, IdentificationCard, Password, Quotes, Scan, Terminal, TrashSimple, FunnelSimple, Upload, User, WifiHigh, ChartBar, LockSimple, PILLAR_GLYPHS, UserCircleDashed } from './icons';
 import { VaultKindChips } from './VaultKindPicker';
 import type { GeneratorTab } from './passwordGen';
-import { ActiveFilterEntry, ActiveSearchEntry, FilteredEmpty, ListFilterChips, SearchCountStrip, type TrackerChip } from './ListFilterChips';
+import { SearchFilterButton } from './search/SearchMetaStrip';
+import { ActiveFilterEntry, ActiveSearchEntry, FilteredEmpty, ListFilterChips, QueryFilterChips, SearchMetaStrip, type TrackerChip } from './ListFilterChips';
 import { ListEntryCard } from './ListEntryCard';
 import { BookmarkRowActions } from './BookmarkRowActions';
-import { ListSearchInput } from './ListSearchInput';
+import { ListSearchInput, notesListSearchPlaceholderKey } from './ListSearchInput';
+export { notesListSearchPlaceholderKey } from './ListSearchInput';
 import { Switch } from './Switch';
 import { exemptOpts } from './i18nExempt';
 import { NewButton, NewButtonDock, NewDropdown, NewSplitButton, type NewMenuOption } from './NewButton';
 import { keyText } from './shortcutMatch';
 import { type CanvasFilter, type VaultFilter, type View } from './views';
 import { CANVAS_KIND_META, CANVAS_KINDS_ORDER } from './canvas/meta';
-import { ListNav } from './notesView/ListNav';
+import { ListNav, ListPrefsPopover } from './notesView/ListNav';
 import { ItemList, useContextTarget, useItemList, type PillarListProps } from './itemList';
 import { ImportPromptEntry, importPromptFor, type ImportOffer, type ImportPromptKind } from './ImportPrompt';
 import { useListKeys } from './listKeys';
@@ -44,7 +46,9 @@ import { relativeDayName } from './intlFormat';
 import type { PillTone } from './trackerTone';
 import { toLocalIso } from './intlFormat';
 import { PERSONAS_OFFERED } from './personaLaunch';
-
+import { buildVaultCustomMenuOption } from './customNewMenuOptions';
+import type { CustomPresetId } from './customPresets';
+import type { VaultItemType } from './vaultExpiry';
 
 /**
  * The tracker in focus in Journals, as the list draws it: the chip, the
@@ -61,44 +65,6 @@ export interface ListTrackerFocus {
   locked: number;
   /** Opens the Calendar with this tracker shown on its days. */
   onCalendar: () => void;
-}
-
-/**
- * Search field placeholder key (under `notes:search.*`) for every view that
- * renders through `NotesList`. Home (`dashboard`) and All (`home`) search
- * across all item types, so neither should say "Search notes…". GitHub #1157.
- */
-export function notesListSearchPlaceholderKey(view: string):
-  | 'search.placeholderAll'
-  | 'search.placeholderPinned'
-  | 'search.placeholderJournal'
-  | 'search.placeholderArchive'
-  | 'search.placeholderTrash'
-  | 'search.placeholderVault'
-  | 'search.placeholderEvents'
-  | 'search.placeholderDrawings'
-  | 'search.placeholderNotes' {
-  switch (view) {
-    case 'dashboard':
-    case 'home':
-      return 'search.placeholderAll';
-    case 'starred':
-      return 'search.placeholderPinned';
-    case 'journal':
-      return 'search.placeholderJournal';
-    case 'archive':
-      return 'search.placeholderArchive';
-    case 'trash':
-      return 'search.placeholderTrash';
-    case 'vault':
-      return 'search.placeholderVault';
-    case 'calendar':
-      return 'search.placeholderEvents';
-    case 'drawings':
-      return 'search.placeholderDrawings';
-    default:
-      return 'search.placeholderNotes';
-  }
 }
 
 export interface NotesListProps extends PillarListProps {
@@ -124,6 +90,7 @@ export interface NotesListProps extends PillarListProps {
    * entry that opens the Markdown section with the same filter.
    */
   markdownBridge?: { count: number; onOpen: () => void };
+  searchPending?: boolean;
 
   // Selection & bulk actions specific to NotesList
   onDeselectAll: () => void;
@@ -141,7 +108,7 @@ export interface NotesListProps extends PillarListProps {
   isNoteLocked: (n: LocalNote) => boolean;
 
   // Actions
-  onNew: (vaultType?: 'login' | 'card' | 'identity' | 'ssh-key' | 'wifi' | 'persona', overrideView?: View, template?: 'kanban') => void;
+  onNew: (vaultType?: VaultItemType, overrideView?: View, template?: 'kanban', customPreset?: CustomPresetId) => void;
   /** Opens the generator directly on a specific mode (or the remembered default). */
   onOpenGenerator: (mode?: GeneratorTab) => void;
   /** Opens the file picker to upload a 2FA QR code image. */
@@ -183,6 +150,9 @@ export interface NotesListProps extends PillarListProps {
   /** Trash: opens a note restored from a replaced copy of a note that is
    *  gone (notesView/TrashReplacedCopies.tsx). The list shows only with it. */
   onRestoredCopy?: (id: string) => void;
+  taskPort?: TaskPort;
+  shutViews?: ReadonlySet<View>;
+  requestPinGate?: (run: () => Promise<void>, purpose: 'unlock') => void;
   /** Trash: Pro limit gate when restoring a replaced copy of a template. */
   canRestoreTemplate?: () => boolean;
   /** The card's switch for the list options menu, where this list can draw it. */
@@ -230,8 +200,12 @@ export interface NotesListProps extends PillarListProps {
   onOpenStorage?: () => void;
 
   // Auto-delete trash
-  autoDeleteTrashDays: number;
-  onAutoDeleteTrashDaysChange: (days: number) => void;
+  autoDeleteTrashDays?: number;
+  onAutoDeleteTrashDaysChange?: (days: number) => void;
+  /** Optional slim strip rendered directly below the title row (e.g. narrow-screen Shared Space sub-row). */
+  afterHeader?: ReactNode;
+  /** Hide the New button when the list is read-only (e.g. revoked Shared Space). */
+  hideNew?: boolean;
 }
 
 type RowHandlers = {
@@ -239,6 +213,13 @@ type RowHandlers = {
   onContextMenu: (e: React.MouseEvent) => void;
   onTouchStart: () => void;
   onToggleSelect: (e: React.MouseEvent) => void;
+};
+
+const PILLAR_ICON_BY_VIEW: Partial<Record<string, typeof PILLAR_GLYPHS.notes>> = {
+  dashboard: PILLAR_GLYPHS.dashboard, home: PILLAR_GLYPHS.all, tasks: PILLAR_GLYPHS.tasks,
+  files: PILLAR_GLYPHS.files, contacts: PILLAR_GLYPHS.contacts, bookmarks: PILLAR_GLYPHS.bookmarks,
+  journal: PILLAR_GLYPHS.journals, vault: PILLAR_GLYPHS.vault, starred: PILLAR_GLYPHS.pinned,
+  archive: PILLAR_GLYPHS.archive, calendar: PILLAR_GLYPHS.calendar, drawings: PILLAR_GLYPHS.drawings,
 };
 
 export function NotesList({
@@ -262,6 +243,7 @@ export function NotesList({
   markdownBridge,
   onOpenDrawer,
   search,
+  searchPending,
   setSearch,
   searchInputRef,
   mobileTabIndex,
@@ -315,6 +297,9 @@ export function NotesList({
   checkInCard,
   today,
   onRestoredCopy,
+  taskPort,
+  shutViews,
+  requestPinGate,
   canRestoreTemplate,
   checkInCardToggle,
   medicationCardToggle,
@@ -335,14 +320,17 @@ export function NotesList({
   quotaUsedBytes,
   quotaMaxBytes,
   onOpenStorage,
-  autoDeleteTrashDays,
+  autoDeleteTrashDays = 0,
   onAutoDeleteTrashDaysChange,
   canvasFilter = 'all',
   canvasCounts,
   onCanvasFilterChange,
   canvasNewOptions,
+  afterHeader,
+  hideNew = false,
 }: NotesListProps) {
   const { t } = useTranslation('notes');
+  const singleTypeList = view === 'all' || view === 'journal';
   const [showListPrefs, setShowListPrefs] = useState(false);
   const listPrefsButtonRef = useRef<HTMLButtonElement | null>(null);
   const [showBackfill, setShowBackfill] = useState(false);
@@ -413,12 +401,13 @@ export function NotesList({
   );
   /** What the progressive reveal counts: headers and shown items together. */
   const revealTotal = entries ? entries.length : displayNotes.length;
-  // The items arrive in slices of 200, and a different list - a new view,
-  // filter or search - starts at its top. Not reset when `displayNotes`
-  // changes identity: that array is rebuilt on every edit, and a reset there
-  // would yank a person scrolled deep into a long list back to the first
-  // slice because they typed. (#186 and the reveal live in itemList.tsx.)
-  const list = useItemList([view, selectedTag, activeFolderName, search, vaultFilter, canvasFilter], revealTotal, place);
+  const tailHeights = useMemo(
+    () => viewMode === 'list' && displayNotes.length > 100
+      ? remainingRowHeights(entries ?? displayNotes, listPrefs, isNoteLocked) : undefined,
+    [viewMode, displayNotes, entries, listPrefs, isNoteLocked],
+  );
+  // Only a change of list resets the slice. Editing rebuilds displayNotes.
+  const list = useItemList([view, selectedTag, activeFolderName, search, vaultFilter, canvasFilter], revealTotal, place, tailHeights);
   const reveal = list.reveal;
   useListKeys(searchInputRef, list.ref, () => !selectionMode);
 
@@ -446,40 +435,16 @@ export function NotesList({
       activeFolderName !== null ||
       selectedTag !== null,
   });
-  /* The standing "a filter is on" entry, in the same slot and shared with
-     every other scoped pillar (ListFilterChips.tsx owns it). The chips above
-     say the same thing, but a person looking at three rows is looking at the
-     rows, not at the band above them - a short list reads as the whole
-     collection. The EMPTY case belongs to FilteredEmpty below, which carries
-     its own button, so this one waits for the pane to have something to show.
-     Trash composes with neither filter, and selection mode leaves it out for
-     the reason the import offer does: it is not a selectable item. Held back
-     until the revealed slice covers the whole list, so a long filtered list
-     never draws it mid-scroll and then pushes it down again. */
-  /* "Clear search" is the same entry for the other thing that narrows a list,
-     and it appears ONLY when the search found nothing: a search explains
-     itself, because the text sits in the box the person just typed into, so
-     an entry beside results would be noise. An empty pane has nothing else in
-     it to explain the silence. */
-  const showSearchEntry = search.trim().length > 0 && displayNotes.length === 0 && !selectionMode;
+  // Wait for the last row so the filter entry never moves mid-scroll.
+  const showSearchEntry = !searchPending && search.trim().length > 0 && displayNotes.length === 0 && !selectionMode;
   const showFilterEntry =
     view !== 'trash' &&
     !selectionMode &&
     /* The filter entry rides along in that empty case, so both possible
        causes are named - clearing the search alone can still show nothing. */
     (showSearchEntry || (displayNotes.length > 0 && reveal.visible >= revealTotal));
-  // Grow the slice to cover an already-selected note, so returning to a view
-  // with note #900 open still shows its row rather than only the first 200.
-  //
-  // A separate effect on purpose. Folding this into the reset above reads
-  // `displayNotes` on the render the KEY changed, but the rebuilt list arrives a
-  // render later (search is debounced upstream), so the lookup ran against the
-  // previous, still-filtered array and never found the note. Measured against
-  // the 2198-item vault: selecting row 2193 and then clearing a search left the
-  // slice at 200 with the open row missing.
-  //
-  // Only ever grows, never shrinks, so it cannot undo the reset or drag a deep
-  // scroll position back on an ordinary edit.
+  // A cleared search can restore the selected note a render after the reset.
+  // Look it up separately when the debounced results arrive.
   useEffect(() => {
     if (!selectedId) return;
     reveal.ensure(
@@ -526,6 +491,11 @@ export function NotesList({
     { key: 'ssh-key', column: 0, label: t('vaultNew.sshKey', exemptOpts('notes:vaultNew.sshKey')), icon: <Terminal />, onSelect: () => onNew('ssh-key') },
     { key: 'wifi', column: 0, label: t('shell:vaultItem.badgeWifi'), icon: <WifiHigh />, onSelect: () => onNew('wifi') },
     ...(PERSONAS_OFFERED ? [{ key: 'persona', column: 0 as const, label: t('shell:vaultItem.badgePersona'), icon: <UserCircleDashed />, onSelect: () => onNew('persona'), pro: !isPro }] : []),
+    buildVaultCustomMenuOption({
+      t,
+      isPro: Boolean(isPro),
+      onSelectVault: (vaultType, customPreset) => onNew(vaultType, undefined, undefined, customPreset),
+    }),
     ...(onUploadTotp ? [{ key: 'upload-totp', column: 1 as const, sectionBefore: t('security:modal.tabTwoFactor'), label: t('auth:importPhrase.uploadQr'), icon: <Upload />, onSelect: onUploadTotp }] : []),
     ...(onScanTotp ? [{ key: 'scan-totp', column: 1 as const, sectionBefore: onUploadTotp ? undefined : t('security:modal.tabTwoFactor'), label: t('auth:importPhrase.scanQr'), icon: <Scan />, onSelect: onScanTotp }] : []),
     {
@@ -595,29 +565,11 @@ export function NotesList({
           onSelectView={onSelectView}
           onOpenDrawer={onOpenDrawer}
           title={view === 'trash' ? t('shell:pillars.trash') : listHeaderLabel}
-          icon={
-            view === 'trash' ? (
-              <PILLAR_GLYPHS.trash size={26} className="text-danger shrink-0" aria-label={t('shell:pillars.trash')} />
-            ) : view === 'dashboard' ? (
-              <PILLAR_GLYPHS.dashboard size={26} className="text-accent shrink-0" aria-hidden="true" />
-            ) : view === 'home' ? (
-              <PILLAR_GLYPHS.all size={26} className="text-accent shrink-0" aria-hidden="true" />
-            ) : view === 'journal' ? (
-              <PILLAR_GLYPHS.journals size={26} className="text-accent shrink-0" aria-hidden="true" />
-            ) : view === 'vault' ? (
-              <PILLAR_GLYPHS.vault size={26} className="text-accent shrink-0" aria-hidden="true" />
-            ) : view === 'starred' ? (
-              <PILLAR_GLYPHS.pinned size={26} className="text-accent shrink-0" aria-hidden="true" />
-            ) : view === 'archive' ? (
-              <PILLAR_GLYPHS.archive size={26} className="text-accent shrink-0" aria-hidden="true" />
-            ) : view === 'calendar' ? (
-              <PILLAR_GLYPHS.calendar size={26} className="text-accent shrink-0" aria-hidden="true" />
-            ) : view === 'drawings' ? (
-              <PILLAR_GLYPHS.drawings size={26} className="text-accent shrink-0" aria-hidden="true" />
-            ) : (
-              <PILLAR_GLYPHS.notes size={26} className="text-accent shrink-0" aria-hidden="true" />
-            )
-          }
+          icon={(() => {
+            if (view === 'trash') return <PILLAR_GLYPHS.trash size={26} className="text-danger shrink-0" aria-label={t('shell:pillars.trash')} />;
+            const Glyph = PILLAR_ICON_BY_VIEW[view] ?? PILLAR_GLYPHS.notes;
+            return <Glyph size={26} className="text-accent shrink-0" aria-hidden="true" />;
+          })()}
         />
         {view === 'trash' && trashedNotesLength > 0 ? (
           // Empty Trash sits where the other lists keep New: the same square,
@@ -632,7 +584,7 @@ export function NotesList({
             <TrashSimple size={22} weight="bold" />
           </button>
           </HoverLabel>
-        ) : view !== 'trash' && view !== 'archive' ? (
+        ) : !hideNew && view !== 'trash' && view !== 'archive' ? (
           /* No New in Archive, as in Trash: nothing is born archived. Empty
              on a phone, where the button draws in the bottom bar through a
              portal, and hidden then, or the row would keep a gap for it. */
@@ -697,6 +649,7 @@ export function NotesList({
         ) : null}
       </div>
       )}
+      {afterHeader}
       {/* Active filter chips - shared with the Tasks, Files and Bookmarks
           pillars via ListFilterChips. Hidden in trash (neither filter
           reaches it); the row no-ops when nothing is active. */}
@@ -721,7 +674,7 @@ export function NotesList({
         />
       )}
       {/* Auto-delete toggle - shown in trash view. */}
-      {view === 'trash' && (
+      {view === 'trash' && onAutoDeleteTrashDaysChange && (
         // One short word; the rule ("Auto-delete after 30 days") is in the
         // "?" beside it, on hover or a tap, so a narrow pane never breaks it.
         <Switch
@@ -734,13 +687,17 @@ export function NotesList({
       )}
       {/* Replaced copies of notes that are gone, which no History window
           shows any more (beta #203). Only while there is one. */}
-      {view === 'trash' && onRestoredCopy && <TrashReplacedCopies onRestored={onRestoredCopy} canRestoreTemplate={canRestoreTemplate} />}
+      {view === 'trash' && onRestoredCopy && (
+        <React.Suspense fallback={null}>
+          <TrashReplacedCopies taskPort={taskPort} shutViews={shutViews} requestPinGate={requestPinGate} onRestored={onRestoredCopy} canRestoreTemplate={canRestoreTemplate} />
+        </React.Suspense>
+      )}
       {/* Search row - separate block so its own bottom border sits below
           the HR coming from the title row above. The sort / list-prefs
           button sits beside the input at the same height so it reads
           as part of the same row. */}
-      <div className="shrink-0 px-3 py-2 md:p-3 border-b border-divider relative">
-        <div className="flex items-stretch gap-2">
+      <ListSearchRow className="relative md:p-3">
+        <div className="flex w-full items-stretch gap-2">
           <ListSearchInput
             inputRef={searchInputRef}
             tabIndex={mobileTabIndex}
@@ -748,6 +705,7 @@ export function NotesList({
             onChange={setSearch}
             placeholder={t(notesListSearchPlaceholderKey(view))}
           />
+          {!(view === 'calendar' && calendarBody) && view !== 'dashboard' && <SearchFilterButton tabIndex={mobileTabIndex} />}
           {/* Statistics, one tap from the entries it reads: on the page of
               the tracker in focus. In the search row, so the title row keeps
               its two controls. */}
@@ -763,7 +721,7 @@ export function NotesList({
               </button>
             </HoverLabel>
           )}
-          {view !== 'calendar' && view !== 'dashboard' && (
+          {!(view === 'calendar' && calendarBody) && view !== 'dashboard' && (
           <HoverLabel label={t('search.sortOptions')} position="above-end">
           <button
             ref={listPrefsButtonRef}
@@ -787,6 +745,7 @@ export function NotesList({
             onClose={() => setShowListPrefs(false)}
             anchorRef={listPrefsButtonRef}
             className="absolute end-3 top-full mt-1"
+            singleTypeList={singleTypeList}
             calendarRows={view === 'journal' || view === 'all' || view === 'home'}
             moodRow={view === 'journal'}
             /* Journal and Vault own their view. Everything else this list
@@ -803,8 +762,21 @@ export function NotesList({
             {...(view === 'journal' ? { createdLabel: t('shell:noteOptionsMenu.entryDate') } : {})}
           />
         )}
-      </div>
-      {view !== 'calendar' && view !== 'dashboard' && <SearchCountStrip search={search} count={displayNotes.length} />}
+      </ListSearchRow>
+      {!(view === 'calendar' && calendarBody) && view !== 'dashboard' && (
+        <>
+          {/* Removing a filter on blur must not move Save view between pointer down and click. */}
+          <SearchMetaStrip search={search} count={displayNotes.length} results={searchPending ? undefined : displayNotes} tabIndex={mobileTabIndex} pro={!isPro} />
+          <QueryFilterChips
+            search={search}
+            tabIndex={mobileTabIndex}
+            onChange={(value) => {
+              setSearch(value);
+              searchInputRef.current?.focus();
+            }}
+          />
+        </>
+      )}
       {/* Vault & Canvas kind filters. */}
       {view === 'vault' && <VaultKindChips filter={vaultFilter} counts={vaultCounts ?? null} onChange={onVaultFilterChange} tabIndex={mobileTabIndex} />}
       {view === 'drawings' && onCanvasFilterChange && (
@@ -840,7 +812,7 @@ export function NotesList({
           onDeselectAll={onDeselectAll}
         />
       )}
-      {view === 'calendar' ? calendarBody : view === 'dashboard' ? dashboard?.body : (
+      {view === 'calendar' && calendarBody ? calendarBody : view === 'dashboard' && dashboard ? dashboard.body : (
       <ItemList list={list} grid={viewMode === 'grid'} pullToSync onMouseDown={suppressShiftTextSelection}>
         {todayHere && today && (
           <TodayRow cards={{ ...today, calendar: calendarHere }} open={todayOpen} grid={viewMode === 'grid'} />
@@ -870,7 +842,11 @@ export function NotesList({
                 was deleted - "No notes yet." on a filtered pane reads as data
                 loss. A search that found nothing already names its own cause,
                 so it keeps the plain line. */}
-            {hiddenCheckIns > 0 && checkInToggle ? (
+            {search.trim() && searchPending ? (
+              <div data-search-pending="" className="flex justify-center p-4">
+                <Spinner label={t('common:state.loading')} />
+              </div>
+            ) : hiddenCheckIns > 0 && checkInToggle ? (
               <p className="p-4 text-compact text-pn-muted text-center">
                 {t('shell:checkIn.hiddenCount', { count: hiddenCheckIns })}{' '}
                 <button type="button" onClick={() => checkInToggle.onChange(true)} className="text-accent hover:underline">
@@ -933,12 +909,13 @@ export function NotesList({
               </EmptyState>
             ) : (
               <p className="p-4 text-compact text-pn-muted text-center">
-                {search.trim() ? t('empty.noMatches') : view === 'vault' ? t('empty.vault') : view === 'archive' ? t('empty.archive') : view === 'trash' ? t('empty.trash') : t('empty.notes')}
+                {search.trim() ? t('empty.noMatches') : view === 'archive' ? t('empty.archive') : view === 'trash' ? t('empty.trash') : t('empty.notes')}
               </p>
             )}
           </li>
         )}
-        {(entries ?? displayNotes.map((note): ListEntry => ({ kind: 'note', note }))).slice(0, reveal.visible).map((entry) => {
+        {(entries?.slice(0, reveal.visible)
+          ?? displayNotes.slice(0, reveal.visible).map((note): ListEntry => ({ kind: 'note', note }))).map((entry) => {
           if (entry.kind === 'header') return grouping.header(entry, viewMode === 'grid');
           if (entry.kind === 'gap') {
             const label = t('stats:wellness.units.days', { count: entry.days });
@@ -973,10 +950,7 @@ export function NotesList({
             dragSelection={dragSelection}
             isMultiSelected={selectedIds.has(n.id)}
             showTypeIcons
-            /* The Notes pillar ('all') and Journals list one type only: the
-               same icon on every row names nothing. A check-in keeps its
-               mood face. Spec: issue #618. */
-            hideTypeIcon={view === 'all' || view === 'journal'}
+            singleTypeList={singleTypeList}
             underPinned={grouping.pinnedGroup || view === 'starred'}
             valueBadge={badge?.text}
             valueTone={badge?.tone}
@@ -1130,3 +1104,5 @@ function CanvasKindFilter({
   ];
   return <KindPicker label={t('canvas.filterLabel')} kinds={kinds} value={filter} onChange={onChange} tabIndex={tabIndex} />;
 }
+
+const TrashReplacedCopies = lazyPart(() => import('./notesView/TrashReplacedCopies').then(m => m.TrashReplacedCopies));

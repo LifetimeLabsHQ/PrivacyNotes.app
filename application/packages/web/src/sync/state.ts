@@ -1,5 +1,8 @@
+import { resetSyncProgress } from '../syncingStore';
 import type { SupabaseClient } from '@notes/shared';
 import type { LocalNote } from '../db';
+import { localDataLocks } from '../localDataLock';
+import { readJson, writeJson } from '../localStore';
 import type { SignInStamp } from '../liveSignIn';
 import { localDataKeyCopy, onLocalDataKeyCleared, onLocalDataKeyReplaced } from '../localKey';
 import { readSideField } from '../localSeal';
@@ -196,7 +199,7 @@ interface PassInputs {
   /** Called once a line merge landed on the note's row (the app shows it in
    *  an idle editor and tells its other tabs). */
   onBodyMerged?: (noteId: string) => void;
-  opts?: { flushOnly?: boolean; wantCustodial?: boolean; forceHeartbeat?: boolean; mayMergeBody?: (noteId: string) => boolean; onBodyMerged?: (noteId: string) => void };
+  opts?: { flushOnly?: boolean; stillCurrent?: () => boolean; wantCustodial?: boolean; forceHeartbeat?: boolean; mayMergeBody?: (noteId: string) => boolean; onBodyMerged?: (noteId: string) => void };
   // Flush-only mode (sign-out rescue): no heartbeat, no pull, no cursor
   // advance - jump straight to the push phase. See sync() docs.
   flushOnly: boolean;
@@ -205,6 +208,7 @@ interface PassInputs {
   // but must not persist cursor or heal state afterwards.
   generation: number;
   signedInAt: SignInStamp;
+  reportFault: typeof import('../syncFaults').recordSyncFault;
   /** The stored cursor as the pass read it, after the heals reset it. */
   lastSync: string;
   // The key epoch this pass reads under. A cursor built under another one is
@@ -266,6 +270,8 @@ interface PassState {
   // a few thousand notes costs a few hundred ms of main-thread work
   // every 30 s while idle (backlog #130).
   changed: boolean;
+  // Committed transactions that only updated pending body fingerprints.
+  attemptWrites: number;
   // Pass counters for the sync activity log (syncLog.ts). Pushed counts the
   // rows the server accepted, added where each acceptance is recorded, so a
   // row refused, handed to the conflict dialog or never sent is never in
@@ -291,6 +297,7 @@ interface PassState {
   batchHadError: boolean;
   /** Set when the release floor or the user's pause stopped the push (pushOwnershipLost). */
   blockedMidPass: boolean;
+  importDeferred?: boolean;
   pushEnded: boolean;
   // What the stop left behind, for SyncResult.halted: the first stop names
   // the reason, and every stop adds the rows it leaves unsent.
@@ -300,6 +307,25 @@ interface PassState {
   quotaRefused: boolean;
   /** Which quota refused the write ('storage' takes precedence over 'noteCount'). */
   quotaRefusedReason?: 'storage' | 'noteCount';
+  /** Bounded set of note ids written locally this pass (for incremental UI delta patch). */
+  touchedIds: Set<string>;
+  /** True once touchedIds passed the delta cap or a path that creates copy ids ran. */
+  touchedOverflow: boolean;
+}
+
+const TOUCHED_DELTA_CAP = 500;
+
+/** Record note ids written locally this pass up to TOUCHED_DELTA_CAP; overflow triggers a full refresh. */
+export function recordTouched(ctx: PassCtx, ids: Iterable<string>): void {
+  if (ctx.state.touchedOverflow) return;
+  for (const id of ids) {
+    ctx.state.touchedIds.add(id);
+    if (ctx.state.touchedIds.size > TOUCHED_DELTA_CAP) {
+      ctx.state.touchedOverflow = true;
+      ctx.state.touchedIds.clear();
+      return;
+    }
+  }
 }
 
 /** The module state sync keeps between passes, in one holder the parts of
@@ -333,6 +359,12 @@ export const syncState = {
   /** The server has no `client_bind` yet (0173 not applied): this tab writes
    *  without it, so notes still sync. The gate is off on such a server. */
   clientBindMissing: false,
+  /** The server has no `probe_my_note_ids` RPC yet (0206 not applied): fall back to GET `.in()`. */
+  probeRpcMissing: false,
+  /** The last bulk push hit a server quota refusal; probe a small window first on the
+   *  next pass so over-quota retry ticks cost 2 requests instead of 500, while still
+   *  resuming immediately if the user upgraded or freed space. */
+  lastPushQuotaRefused: false,
 };
 
 /** Whether a pass runs now: a lock that reloads the page waits for it
@@ -350,6 +382,8 @@ export function syncPassRunning(): boolean {
 export function suspendSync(): void {
   syncState.syncGeneration++;
   syncState.syncSuspended = true;
+  resetSyncProgress();
+  syncState.lastPushQuotaRefused = false;
   // The sent bases may hold note text (SyncBase.b): none outlives a sign-out.
   sentNonces.clear();
 }
@@ -359,6 +393,7 @@ export function suspendSync(): void {
 export function resumeSync(): void {
   syncState.syncSuspended = false;
   syncState.claimGateBrokenSince = 0;
+  syncState.lastPushQuotaRefused = false;
 }
 
 /** How long the session claim may stay broken before it escalates to
@@ -376,6 +411,8 @@ export const CLAIM_GATE_GRACE_MS = 15_000;
 /** Flip the deletion flag. DangerZone calls this with `true` immediately
  * before invoking delete-account. */
 export function setDeletingAccount(value: boolean): void {
+  // Invalidate old passes even when deletion fails and new syncs can resume.
+  if (value && !syncState.deletingAccount) syncState.syncGeneration++;
   syncState.deletingAccount = value;
 }
 
@@ -431,3 +468,69 @@ export const missedRows = new Set<string>();
 export const countHeldAt = new Map<string, number>();
 const COUNT_HOLD_MS = 15 * 60_000;
 export const heldForCount = (id: string): boolean => Date.now() - (countHeldAt.get(id) ?? -Infinity) < COUNT_HOLD_MS;
+
+// A push only needs the shared lock while reading its snapshot. Never make an
+// import wait on the network. Without Web Locks a short lease covers other tabs.
+const IMPORT_LOCK = 'privacynotes.importWrite';
+const LEASE_MS = 30_000;
+let activeImportWrites = 0;
+type ImportWrite = { release: () => void; renew: () => void };
+
+function importLeases(): Record<string, number> {
+  const leases = readJson<Record<string, number> | null>(IMPORT_LOCK, null);
+  if (!leases) return {};
+  const now = Date.now();
+  return Object.fromEntries(Object.entries(leases).filter(([, until]) =>
+    typeof until === 'number' && until > now && until <= now + LEASE_MS));
+}
+
+export async function beginImportWrite(): Promise<ImportWrite> {
+  const token = crypto.randomUUID();
+  activeImportWrites++;
+  const manager = localDataLocks();
+  let unlock: (() => void) | null = null;
+  if (manager) {
+    unlock = await new Promise<(() => void) | null>((resolve) => {
+      void manager.request(IMPORT_LOCK, { mode: 'exclusive' }, () =>
+        new Promise<void>((done) => resolve(done))).catch(() => resolve(null));
+    }).catch(() => null);
+  }
+  const renew = () => writeJson(IMPORT_LOCK, { ...importLeases(), [token]: Date.now() + LEASE_MS });
+  renew();
+  const release = () => {
+    unlock?.();
+    const leases = importLeases();
+    delete leases[token];
+    if (Object.keys(leases).length) writeJson(IMPORT_LOCK, leases);
+    else {
+      try { localStorage.removeItem(IMPORT_LOCK); } catch { /* lease expires */ }
+    }
+  };
+  return { renew, release };
+}
+
+export function endImportWrite({ release }: ImportWrite): void {
+  activeImportWrites--;
+  release();
+}
+
+export function isImportWriting(): boolean {
+  return activeImportWrites > 0 || Object.keys(importLeases()).length > 0;
+}
+
+export async function pushSnapshot<T>(read: () => Promise<T>): Promise<T | null> {
+  const manager = localDataLocks();
+  if (isImportWriting()) return null;
+  if (!manager) return read();
+  let started = false;
+  try {
+    return await manager.request(IMPORT_LOCK, { mode: 'shared', ifAvailable: true }, (lock) => {
+      if (!lock || isImportWriting()) return null;
+      started = true;
+      return read();
+    });
+  } catch (err) {
+    if (started) throw err;
+    return isImportWriting() ? null : read();
+  }
+}

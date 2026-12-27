@@ -1,17 +1,22 @@
 /**
  * Device-local Phone Health Sync preferences: switches, metric IDs, timestamps
- * and an opaque writer ID, never health numbers. Both keys are cleared on sign-out
+ * and an opaque writer ID, never health numbers. All keys are cleared on sign-out
  * in `clearAccountScopedUiState()` (authStorage.ts) so no account inherits consent.
  */
+import { PUBKEY_OWNER_KEY } from './authStorage';
+import { isDemoMode } from './demo';
+import { liveAccount } from './liveSignIn';
 import { useSyncExternalStore } from 'react';
 import { HEALTH_METRIC_SET, type HealthMetricId } from './healthSyncTypes';
 
 const HEALTH_SYNC_PREFS_KEY = 'privacynotes.healthSync.prefs';
+const HEALTH_SYNC_OWNER_KEY = 'privacynotes.healthSync.owner';
 const HEALTH_SYNC_WRITER_KEY = 'privacynotes.healthSync.writerId';
 
 export interface HealthSyncPrefs {
   enabled: boolean;
   metrics: HealthMetricId[];
+  emptySelection?: true;
   lastSyncAt?: string;
   lastSyncDay?: string;
   initialBackfillDone?: boolean;
@@ -30,7 +35,34 @@ const DEFAULT_PREFS: HealthSyncPrefs = {
 const listeners = new Set<() => void>();
 let cached: HealthSyncPrefs | null = null;
 let cachedRaw: string | null | undefined = undefined;
-let cachedWriterId: string | null = null;
+
+// A missing device marker is handled by the sign-in owner check. Never
+// adopt preferences until that check has finished.
+export function healthSyncOwner(): string | null {
+  const owner = liveAccount();
+  if (isDemoMode() || !owner) return null;
+  try {
+    const marker = localStorage.getItem(PUBKEY_OWNER_KEY);
+    return marker === null || marker === owner ? owner : null;
+  } catch { return null; }
+}
+
+function ownsPrefs(write = false): boolean {
+  const owner = healthSyncOwner();
+  if (!owner) return false;
+  const bound = localStorage.getItem(HEALTH_SYNC_OWNER_KEY);
+  if (bound === owner) return true;
+  if (bound !== null) {
+    if (!write) return false;
+    localStorage.removeItem(HEALTH_SYNC_PREFS_KEY);
+    localStorage.removeItem(HEALTH_SYNC_WRITER_KEY);
+  }
+  // Keep the existing keys readable to older clients on a same-account upgrade.
+  if (write || localStorage.getItem(HEALTH_SYNC_PREFS_KEY) || localStorage.getItem(HEALTH_SYNC_WRITER_KEY)) {
+    localStorage.setItem(HEALTH_SYNC_OWNER_KEY, owner);
+  }
+  return true;
+}
 
 function notify(): void {
   for (const fn of listeners) fn();
@@ -59,6 +91,7 @@ function parsePrefs(raw: string | null): HealthSyncPrefs {
       enabled: parsed.enabled === true,
       metrics,
     };
+    if (!metrics.length && parsed.emptySelection === true) out.emptySelection = true;
     if (typeof parsed.lastSyncAt === 'string') out.lastSyncAt = parsed.lastSyncAt;
     if (isIsoDay(parsed.lastSyncDay)) {
       out.lastSyncDay = parsed.lastSyncDay;
@@ -76,9 +109,10 @@ function parsePrefs(raw: string | null): HealthSyncPrefs {
 export function readHealthSyncPrefs(): HealthSyncPrefs {
   let raw: string | null = null;
   try {
+    if (!ownsPrefs()) return DEFAULT_PREFS;
     raw = localStorage.getItem(HEALTH_SYNC_PREFS_KEY);
   } catch {
-    return cached ?? DEFAULT_PREFS;
+    return DEFAULT_PREFS;
   }
   if (cached && raw === cachedRaw) return cached;
   cachedRaw = raw;
@@ -86,11 +120,19 @@ export function readHealthSyncPrefs(): HealthSyncPrefs {
   return cached;
 }
 
+// An unavailable first setup can leave an empty record on this device.
+export function selectedHealthMetrics(): HealthMetricId[] | undefined {
+  const prefs = readHealthSyncPrefs();
+  return prefs.metrics.length || prefs.emptySelection || prefs.initialBackfillDone || prefs.lastSyncAt
+    ? prefs.metrics : undefined;
+}
+
 function writeHealthSyncPrefs(next: HealthSyncPrefs): void {
   const otherWriterDays = cleanDays(next.otherWriterDays);
   const clean: HealthSyncPrefs = {
     enabled: next.enabled === true,
     metrics: [...new Set(next.metrics.filter((m) => HEALTH_METRIC_SET.has(m)))],
+    ...(!next.metrics.length && next.emptySelection ? { emptySelection: true } : {}),
     ...(next.lastSyncAt ? { lastSyncAt: next.lastSyncAt } : {}),
     ...(isIsoDay(next.lastSyncDay) ? { lastSyncDay: next.lastSyncDay } : {}),
     ...(next.initialBackfillDone ? { initialBackfillDone: true } : {}),
@@ -101,6 +143,7 @@ function writeHealthSyncPrefs(next: HealthSyncPrefs): void {
   cached = clean;
   cachedRaw = serialized;
   try {
+    if (!ownsPrefs(true)) return;
     localStorage.setItem(HEALTH_SYNC_PREFS_KEY, serialized);
   } catch { /* private mode / storage unavailable */ }
   notify();
@@ -131,18 +174,15 @@ export function useHealthSyncPrefs(): HealthSyncPrefs {
 export function resetHealthSyncPrefsCache(): void {
   cached = null;
   cachedRaw = undefined;
-  cachedWriterId = null;
   notify();
 }
 
 /** Short opaque per-install writer ID (8 base36 chars) so two phones syncing
  *  Health data never ping-pong overwrite each other's synced values. */
 export function healthSyncWriterId(): string {
-  if (cachedWriterId) return cachedWriterId;
   try {
-    const existing = localStorage.getItem(HEALTH_SYNC_WRITER_KEY);
+    const existing = ownsPrefs() && localStorage.getItem(HEALTH_SYNC_WRITER_KEY);
     if (existing && /^[a-z0-9]{6,16}$/.test(existing)) {
-      cachedWriterId = existing;
       return existing;
     }
   } catch { /* ignore */ }
@@ -151,9 +191,8 @@ export function healthSyncWriterId(): string {
   let num = 0n;
   for (const b of bytes) num = (num << 8n) | BigInt(b);
   const id = num.toString(36).padStart(8, '0').slice(0, 8);
-  cachedWriterId = id;
   try {
-    localStorage.setItem(HEALTH_SYNC_WRITER_KEY, id);
+    if (ownsPrefs(true)) localStorage.setItem(HEALTH_SYNC_WRITER_KEY, id);
   } catch { /* ignore */ }
   return id;
 }

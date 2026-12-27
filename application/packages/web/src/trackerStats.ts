@@ -5,6 +5,8 @@
  */
 
 import type { TFunction } from 'i18next';
+import { HEALTH_METRIC_IDS, healthMetricCleared } from './healthSyncTypes';
+import { journalOrder } from './trackerLastLogged';
 import type { LocalNote } from './db';
 import { weekdayDate, weekdayLabel } from './intlFormat';
 import { journalDateOf, toLocalIso } from './notesViewUtils';
@@ -131,29 +133,9 @@ function hasTrackerData(data: JournalTrackerData): boolean {
   return hasLoggedTrackers(data as Record<string, unknown>);
 }
 
-/**
- * Extract journal entries with tracker data, one per calendar day,
- * sorted by date ascending.
- *
- * The day an entry belongs to is `trackers.journalDate` (a LOCAL ISO
- * date), falling back to the UTC day of `createdAt` for entries that
- * predate that field. Reading `createdAt` unconditionally, as this used
- * to, filed every backfilled entry under the day it was typed rather
- * than the day it was for.
- *
- * Nothing stops a user from keeping two journal entries for the same
- * day, so entries are collapsed per day: later-created data wins key by
- * key. Left un-collapsed, one day counted twice in `trackedDays`, drew
- * two points on the mood chart, and rendered duplicate React keys.
- *
- * A journal the PIN guards right now (`isGated`) is left out: its mood,
- * sleep and doses are its content, and every reader below (the charts, the
- * insights, the doctor report, the AI prompt, Week in review, the JSON
- * export) comes through here.
- *
- * An entry for a day after today waits until that day comes: a plan written
- * ahead is not a tracked day, and counting it would move every average and
- * streak. The JSON export alone keeps every day (`withFuture`).
+/** Count each journal date once, falling back to the local day of creation.
+ * A gated journal's readings are private even in exports.
+ * Future plans belong in JSON exports but would skew averages and streaks.
  */
 export function extractEntries(
   notes: LocalNote[],
@@ -162,9 +144,7 @@ export function extractEntries(
 ): JournalEntry[] {
   const today = toLocalIso(new Date());
   const byDate = new Map<string, JournalEntry>();
-  const sourceOrder = [...notes].sort((a, b) =>
-    a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : 0,
-  );
+  const sourceOrder = [...notes].sort(journalOrder);
   for (const n of sourceOrder) {
     if (n.deleted === 1 || n.trashed === 1) continue;
     if (n.type !== 'journal') continue;
@@ -172,27 +152,25 @@ export function extractEntries(
     // passes none reads every journal.
     if (isGated?.(n)) continue;
     const data = n.trackers as JournalTrackerData | undefined;
-    // Presence of `trackers` alone used to qualify, so every journal
-    // created since the date stamp shipped counted as a tracked day.
-    if (!data || !hasTrackerData(data)) continue;
+    if (!data) continue;
     const date = journalDateOf(n) ?? dayKey(n.createdAt);
     if (!withFuture && date > today) continue;
-    const existing = byDate.get(date);
-    byDate.set(date, {
-      date,
-      // Same field-level merge sync uses, so two entries for one day
-      // behave here exactly as two devices editing one entry do. The
-      // shallow spread this replaced let the later entry's medications
-      // array replace the earlier one's wholesale, so a second entry
-      // created for a day erased the first one's doses from every
-      // statistic and from the doctor report.
-      data: existing
-        ? (mergeTrackers(
-            data as Record<string, unknown>,
-            existing.data as Record<string, unknown>
-          ) as JournalTrackerData)
-        : data,
-    });
+    const earlier = byDate.get(date)?.data;
+    let combined = data;
+    if (earlier) {
+      if (!data.healthSync && !hasTrackerData(data)) continue;
+      // Remove only superseded readings before the normal union pairs values
+      // with provenance. A cleared night can still have a manual quality.
+      const prior = { ...earlier };
+      if (data.healthSync) for (const metric of HEALTH_METRIC_IDS) {
+        if (!healthMetricCleared(data as Record<string, unknown>, metric)) continue;
+        if (metric === 'sleep' && prior.sleep?.quality) prior.sleep = { quality: prior.sleep.quality };
+        else delete prior[metric];
+      }
+      combined = mergeTrackers(data as Record<string, unknown>, prior) as JournalTrackerData;
+    }
+    if (hasTrackerData(combined)) byDate.set(date, { date, data: combined });
+    else byDate.delete(date);
   }
   return [...byDate.values()].sort((a, b) =>
     a.date < b.date ? -1 : a.date > b.date ? 1 : 0,
@@ -291,22 +269,9 @@ export function computeTrackerStats(
   );
 
   // ── Medication ─────────────────────────────────────────────────
-  //
-  // A missed dose counts as a missed dose. The denominator used to be
-  // "entries the user tapped", so forgetting to record a dose removed it
-  // from the sum entirely and the figure could read 100% for someone who
-  // took half their doses - on a page written for a clinician.
-  //
-  // The denominator is now every tracked day inside the medication's own
-  // window, and the window runs from the first day it was LOGGED (not
-  // from `startedAt`) to the day it was deleted. Starting at the first
-  // log is what keeps the number honest in the other direction: days
-  // before the user began recording a medication are unknown, not
-  // missed, and a medication that was never logged at all stays out of
-  // the figure rather than dragging it to zero. Days with no journal
-  // entry are not counted either way - this measures the days the user
-  // showed up, and inventing misses for days they did not journal would
-  // punish not journalling rather than not taking a dose.
+  // A missing dose counts against adherence only on tracked days from the
+  // later of the start date and the first log. Earlier days and days without
+  // a journal entry tell us nothing about missed doses.
   const medWindows = new Map<string, { first: string; last: string }>();
   for (const e of entries) {
     for (const log of e.data.medications ?? []) {
@@ -347,7 +312,8 @@ export function computeTrackerStats(
   // dose was recorded, so it still counts.
   for (const e of entries) {
     for (const log of e.data.medications ?? []) {
-      if (medWindows.has(logMedicationId(log.medicationId)) && !medications.some((m) => m.id === logMedicationId(log.medicationId))) {
+      const medId = logMedicationId(log.medicationId);
+      if (!medications.some((m) => m.id === medId)) {
         totalExpected++;
         if (log.status === 'taken') totalTaken++;
       }
@@ -455,7 +421,7 @@ export function computeTrackerStats(
     : null;
 
   // ── Pattern detection ─────────────────────────────────────────
-  const patterns = computePatterns(entries, moodCount, moodSum);
+  const patterns = computePatterns(entries, moodCount, moodSum, dowSums, dowCounts);
 
   return {
     trackedDays: entries.length,
@@ -488,24 +454,18 @@ function computePatterns(
   entries: JournalEntry[],
   moodCount: number,
   moodSum: number,
+  dowSums: readonly number[],
+  dowCounts: readonly number[],
 ): PatternInsight[] {
   const patterns: PatternInsight[] = [];
   if (moodCount < 5) return patterns;
   const avgMood = moodSum / moodCount;
 
   // ── Day-of-week pattern ─────────────────────────────────────────
-  const dowSums2: number[] = [0, 0, 0, 0, 0, 0, 0];
-  const dowCnts2: number[] = [0, 0, 0, 0, 0, 0, 0];
-  for (const e of entries) {
-    if (e.data.mood == null) continue;
-    const dow = new Date(e.date + 'T12:00:00').getDay();
-    dowSums2[dow] = (dowSums2[dow] ?? 0) + e.data.mood;
-    dowCnts2[dow] = (dowCnts2[dow] ?? 0) + 1;
-  }
   let bestDay = -1, worstDay = -1, bestAvg = 0, worstAvg = 11;
   for (let i = 0; i < 7; i++) {
-    const cnt = dowCnts2[i] ?? 0;
-    const sum = dowSums2[i] ?? 0;
+    const cnt = dowCounts[i] ?? 0;
+    const sum = dowSums[i] ?? 0;
     if (cnt < 2) continue;
     const a = sum / cnt;
     if (a > bestAvg) { bestAvg = a; bestDay = i; }

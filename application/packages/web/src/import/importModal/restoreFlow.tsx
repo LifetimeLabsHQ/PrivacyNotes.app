@@ -6,6 +6,7 @@
  */
 import { useEffect, useState } from 'react';
 import type { TFunction } from 'i18next';
+import { parsePrivacyNotesBackup } from '../privacynotes';
 import { IMPORTERS, sourceLabel } from '../registry';
 import type { ImporterEntry } from '../types';
 import { BackupWrongKeyError } from '../../export';
@@ -22,6 +23,7 @@ import { ForeignPhrasePhase } from './ForeignPhrasePhase';
 import { RestorePickPhase, SettingsPreviewPhase } from './restorePhases';
 import { ParsingPhase, ErrorPhase } from './progressPhases';
 import { PreviewPhase } from './PreviewPhase';
+import type { RestoreEffects } from './restoreEffects';
 
 export function useRestoreFlow({
   t, flow, initialRestoreFile, decryptFullBackup, onImportEncrypted, onImported, onClose,
@@ -68,53 +70,56 @@ export function useRestoreFlow({
     }
   }
 
-  async function handleImportEncryptedFile(file: File) {
-    // A .pnbackupz is the full-backup zip sealed under
-    // the phrase key: decrypt, then run the NORMAL zip
-    // restore flow, preview and blob restore included.
-    // A wrong-key failure opens the inline foreign-phrase
-    // prompt so backups from another device or local-only
-    // vault can be unlocked without switching accounts.
-    if (file.name.toLowerCase().endsWith('.pnbackupz')) {
-      const imp = IMPORTERS.find((i) => i.restore);
-      if (!imp) return;
-      setPhase({ kind: 'parsing', importer: imp, status: t('status.decryptingBackup') });
-      try {
-        const zipFile = await decryptFullBackup(file);
-        await runParseFlow(imp, zipFile);
-      } catch (err) {
-        if (err instanceof BackupWrongKeyError) {
-          setPhase({ kind: 'foreignPhrase', importer: imp, file, format: 'pnbackupz' });
-          return;
+  async function handleImportEncryptedFile(file: File, phrase?: string): Promise<string | null> {
+    const full = file.name.toLowerCase().endsWith('.pnbackupz');
+    const backup = IMPORTERS.find((i) => i.restore);
+    if (!backup) return null;
+    const zipImporter: ImporterEntry = { ...backup, parse: parsePrivacyNotesBackup };
+    const imp = full ? zipImporter : encryptedBackupImporter();
+    if (phrase === undefined) setPhase({ kind: 'parsing', importer: imp, status: t('status.decryptingBackup') });
+    const open = () => phrase === undefined ? decryptFullBackup(file) : decryptFullBackup(file, phrase);
+    const session = flow.startSession();
+    if (!session.current()) return null;
+    try {
+      // Both formats share a seal. A mislabeled archive must use the restore
+      // path for its contents, including the preview for a zip.
+      if (full) {
+        const opened = await open();
+        if (await opened.slice(0, 1).text() !== '{') {
+          await runParseFlow(zipImporter, opened, session);
+          return null;
         }
+      }
+      const releaseLockReload = holdLockReload();
+      try {
+        if (!session.current()) return null;
+        const counts = await onImportEncrypted(file, phrase, session);
+        if (!session.current() || !flow.mounted.current) return null;
+        onImported(counts.imported, undefined, { updated: counts.updated, unchanged: counts.unchanged });
+        if (session.current()) onClose();
+      } catch (err) {
+        if (!session.current()) return null;
+        if (full || !(err instanceof BackupWrongKeyError)) throw err;
+        const opened = await open();
+        if (await opened.slice(0, 2).text() !== 'PK') throw err;
+        await runParseFlow(zipImporter, opened, session);
+      } finally {
+        releaseLockReload();
+      }
+    } catch (err) {
+      if (!session.current()) return null;
+      if (err instanceof BackupWrongKeyError) {
+        if (phrase !== undefined) return err.message;
+        setPhase({ kind: 'foreignPhrase', importer: imp, file, format: full ? 'pnbackupz' : 'pnbackup' });
+      } else {
         setPhase({
           kind: 'error',
           importer: imp,
           message: err instanceof Error ? err.message : t('errors.decryptionFailed'),
         });
       }
-      return;
     }
-    const imp = encryptedBackupImporter();
-    setPhase({ kind: 'parsing', importer: imp, status: t('status.decryptingBackup') });
-    const releaseLockReload = holdLockReload();
-    try {
-      const counts = await onImportEncrypted(file);
-      onImported(counts.imported, undefined, { updated: counts.updated, unchanged: counts.unchanged });
-      onClose();
-    } catch (err) {
-      if (err instanceof BackupWrongKeyError) {
-        setPhase({ kind: 'foreignPhrase', importer: imp, file, format: 'pnbackup' });
-        return;
-      }
-      setPhase({
-        kind: 'error',
-        importer: imp,
-        message: err instanceof Error ? err.message : t('errors.decryptionFailed'),
-      });
-    } finally {
-      releaseLockReload();
-    }
+    return null;
   }
 
   useEffect(() => {
@@ -203,13 +208,14 @@ export type RestoreFlow = ReturnType<typeof useRestoreFlow>;
 
 /** Render function, no hooks: the body of the Restore tab, one screen per phase. */
 export function restoreTabBody({
-  t, flow, restore, decryptFullBackup, onImportEncrypted, onImported, onClose, onRestoreSettingsBackup, onResetSettings,
+  t, flow, restore, effects, onRestoreSettingsBackup, onResetSettings,
 }: {
   t: TFunction<'importExport'>;
   flow: ImportFlow;
   restore: RestoreFlow;
-} & Pick<ImportModalProps, 'decryptFullBackup' | 'onImportEncrypted' | 'onImported' | 'onClose' | 'onRestoreSettingsBackup' | 'onResetSettings'>) {
-  const { phase, setPhase, restoreGate, quotaCheck, handlePickImporter, runParseFlow, handleBackToPick } = flow;
+  effects?: RestoreEffects;
+} & Pick<ImportModalProps, 'onRestoreSettingsBackup' | 'onResetSettings'>) {
+  const { phase, restoreGate, quotaCheck, handlePickImporter, handleBackToPick } = flow;
   const { openResetConfirm, handleImportEncryptedFile, handleImportSettingsFile } = restore;
   return (
     <>
@@ -225,47 +231,24 @@ export function restoreTabBody({
       {phase.kind === 'foreignPhrase' && (
         <ForeignPhrasePhase
           onBack={handleBackToPick}
-          onUnlock={async (phrase) => {
-            if (phase.format === 'pnbackupz') {
-              try {
-                const zipFile = await decryptFullBackup(phase.file, phrase);
-                await runParseFlow(phase.importer, zipFile);
-                return null;
-              } catch (err) {
-                if (err instanceof BackupWrongKeyError) return err.message;
-                setPhase({
-                  kind: 'error',
-                  importer: phase.importer,
-                  message: err instanceof Error ? err.message : t('errors.decryptionFailed'),
-                });
-                return null;
-              }
-            }
-            const releaseLockReload = holdLockReload();
-            try {
-              const counts = await onImportEncrypted(phase.file, phrase);
-              onImported(counts.imported, undefined, { updated: counts.updated, unchanged: counts.unchanged });
-              onClose();
-              return null;
-            } catch (err) {
-              if (err instanceof BackupWrongKeyError) return err.message;
-              setPhase({
-                kind: 'error',
-                importer: phase.importer,
-                message: err instanceof Error ? err.message : t('errors.decryptionFailed'),
-              });
-              return null;
-            } finally {
-              releaseLockReload();
-            }
-          }}
+          onUnlock={(phrase) => handleImportEncryptedFile(phase.file, phrase)}
         />
       )}
       {phase.kind === 'parsing' && (
         <ParsingPhase importerLabel={sourceLabel(phase.importer, t)} status={phase.status} />
       )}
       {phase.kind === 'preview' && (
-        <PreviewPhase importerLabel={sourceLabel(phase.importer, t)} file={phase.file} parsed={phase.parsed} quotaCheck={quotaCheck} />
+        <PreviewPhase
+          effects={effects}
+          oversizeCount={flow.oversizeCount}
+          splitOversize={flow.splitOversize}
+          onSplitOversizeChange={flow.setSplitOversize}
+          importerLabel={sourceLabel(phase.importer, t)}
+          file={phase.file}
+          parsed={phase.parsed}
+          quotaCheck={quotaCheck}
+          onRecoveryChange={phase.importer.restore && phase.parsed.source === 'privacynotes' ? flow.setRecovery : undefined}
+        />
       )}
       {phase.kind === 'settingsPreview' && (
         <SettingsPreviewPhase file={phase.file} parsed={phase.parsed} />
@@ -274,7 +257,7 @@ export function restoreTabBody({
         <ParsingPhase importerLabel={sourceLabel(phase.importer, t)} status={t('status.writingNotes')} />
       )}
       {phase.kind === 'error' && (
-        <ErrorPhase importerLabel={sourceLabel(phase.importer, t)} message={phase.message} detail={phase.detail} />
+        <ErrorPhase importerLabel={sourceLabel(phase.importer, t)} message={phase.message} detail={phase.detail} warning={phase.warning} />
       )}
     </>
   );

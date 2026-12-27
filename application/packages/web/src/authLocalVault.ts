@@ -23,19 +23,20 @@ import { clearLocalSettings, loadLocalSettings, saveLocalSettings } from './user
 import { isDemoMode } from './demo';
 import { dismissMfaPrompt } from './mfaStep';
 import { trustAwareStorage, setTrustedDevice } from './trustStorage';
-import { adoptSessionSeal, holdSessionSeal } from './sessionSeal';
-import { holdLocalDataLock, waitForLocalDataLock } from './localDataLock';
+import { adoptSessionSeal } from './sessionSeal';
+import { beginLocalDataUse, retainLocalDataLock, waitForLocalDataLock } from './localDataLock';
 import { getDeviceId } from './devices';
 import { clearPanelCache } from './accountPanelCache';
 import { removeBiometricCredential, removePinWrappedPhrase } from './biometric';
 import { appLockArmed, persistStoredPhrase } from './phraseAtRest';
 import { clearPhoneShareInbox, flushPendingShareInbox, signOutFinishSettled } from './signOutFinish';
-import { adoptLiveSignIn, signOutMarkLeft, signInStamp, type SignInStamp } from './liveSignIn';
+import { adoptLiveSignIn, cancelAccountLookups, signOutMarkLeft, signInStamp, type SignInStamp } from './liveSignIn';
 import { clearPinCache } from './pin';
 import {
   OAUTH_FLAG_KEY,
   PUBKEY_OWNER_KEY,
   clearAccountScopedUiState,
+  discardStoredChange,
   clearPriorAccountChoices,
   hasLocalAccountState,
   readCachedAccountFlags,
@@ -110,11 +111,14 @@ export function buildLocalVault(deps: {
       return { ok: false, error: i18n.t('auth:signIn.publicPhrase') };
     }
     await signOutFinishSettled();
+    const finishUse = beginLocalDataUse();
     if (!(await waitForLocalDataLock(LOCAL_DATA_LOCK_WAIT_MS))) {
+      finishUse();
       logAuthEvent('auth:local-data-lock-waiting');
       return { ok: false, error: i18n.t('auth:signIn.failedUnexpectedly') };
     }
     if (authInFlight.current) {
+      finishUse();
       return { ok: false, error: 'Sign-in is already in progress. Please try again.' };
     }
     authInFlight.current = true;
@@ -122,7 +126,6 @@ export function buildLocalVault(deps: {
       resumeSync();
       dismissMfaPrompt();
       userAuthGen.current++;
-      void holdLocalDataLock();
       const since = signInStamp();
       const seed = phraseToSeed(trimmed);
       const { privateKey: signingPrivateKey, publicKey } = await deriveSigningKey(seed);
@@ -136,7 +139,6 @@ export function buildLocalVault(deps: {
       const pubkey = restored ? restored.accountId : signingPubkey;
       const localKey = deriveLocalDataKey(seed);
       authenticatingRef.current = { stamp: since, pubkey };
-      registerLocalDataKey(localKey);
 
       let priorOwner: string | null = null;
       let ownerReadFailed = false;
@@ -152,28 +154,32 @@ export function buildLocalVault(deps: {
         }
       }
       if (wipePrior) {
+        cancelAccountLookups();
         suspendSync();
         clearRegistrationMarker();
         clearSupabaseAuthKeys();
         await cancelPhoneReminders();
-        if (!(await clearPhoneShareInbox())) throw new Error('share_inbox_not_cleared');
+        if (!(await clearPhoneShareInbox('device'))) throw new Error('share_inbox_not_cleared');
         await import('./phoneFillCopy').then((m) => m.clearPhoneAutofill({ mode: 'all' })).catch(() => {});
         await clearLocalDatabase();
+        await import('./collab/collabStore').then((m) => m.clearCollabStore()).catch(() => {});
+        await import('./collab/sharedSpacesIndex').then((m) => m.clearSharedSpaceList()).catch(() => {});
         clearLocalSettings();
         clearCachedAccountFlags();
         clearReplacedAccount();
         clearLocalOnlyFlagsSync();
         clearPanelCache();
         clearPinCache();
+        discardStoredChange();
         removeBiometricCredential('account-switch');
         removePinWrappedPhrase();
-        clearAccountScopedUiState();
+        await clearAccountScopedUiState();
         clearMassDeleteState();
         resetAppearance();
         const forgetAsked = performance.now();
         await Promise.all([
           import('./autoBackup/runner').then((m) => m.forgetAutoBackup()).catch(() => {}),
-          import('./ownStorageNative').then((m) => m.forgetStorage(forgetAsked)).catch(() => {}),
+          import('./ownStorageNative').then((m) => m.forgetStorage(forgetAsked, priorOwner)).catch(() => {}),
           import('./markdownFolder/folderMemory').then((m) => m.forgetFolder()).catch(() => {}),
         ]);
         clearPriorAccountChoices();
@@ -188,11 +194,11 @@ export function buildLocalVault(deps: {
 
       // Establish live sign-in and session seal BEFORE persistStoredPhrase
       // (persistStoredPhrase refuses writes whose phrase is not live).
-      holdSessionSeal(trimmed);
-      if (!adoptLiveSignIn(trimmed, since)) {
+      if (!adoptLiveSignIn(trimmed, since, pubkey)) {
         logAuthEvent('auth:signin-overtaken');
         return { ok: false, error: i18n.t('auth:signIn.failedUnexpectedly') };
       }
+      registerLocalDataKey(localKey);
       adoptSessionSeal(trimmed);
       releaseChangeHold();
       setTrustedDevice(true);
@@ -253,6 +259,7 @@ export function buildLocalVault(deps: {
       };
       // A restored vault is kept for the next start from here on; the app
       // itself opens when the restore's end screen, with its counts, is left.
+      retainLocalDataLock();
       if (restored) return { ok: true, enter };
       enter();
       return { ok: true };
@@ -261,6 +268,7 @@ export function buildLocalVault(deps: {
     } finally {
       authInFlight.current = false;
       authenticatingRef.current = null;
+      finishUse();
     }
   }
 
@@ -307,7 +315,7 @@ export function buildLocalVault(deps: {
           true,
           { skipPasswordRemint: true, commitGraduation: { enableSync: opts.enableSync } },
         );
-        if (!ran) {
+        if (ran === 'skipped' || ran === 'revoked') {
           return { ok: false as const, error: 'Sign-in is already in progress. Please try again.' };
         }
         if (pendingGraduation.current?.pubkey === current.pubkey) {

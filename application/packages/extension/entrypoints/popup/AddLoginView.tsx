@@ -7,21 +7,24 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { browser } from 'wxt/browser';
 import { generateTotpCode, parseTotpInput, parseTotpScan, totpSecondsRemaining, type ParsedTotpUri } from '@notes/shared';
-import { INBOX_LOGINEDIT_LIMITS, type LoginCopyEntry } from '@notes/shared/extension';
-import { Globe, Lock, NotePencil, Scan, Shield, Tag, Trash, User } from '@web/icons';
+import { INBOX_CUSTOM_FIELD_LIMITS, INBOX_LOGINEDIT_LIMITS, isAppBoundLogin, type LoginCopyEntry } from '@notes/shared/extension';
+import { Calendar, Globe, Key, Lock, NotePencil, Scan, Shield, SignIn, Tag, User } from '@web/icons';
 import { Button } from '@web/ui/Button';
-import { DashedAddButton } from '@web/ui/DashedAddButton';
+import { DeleteButton } from '@web/ui/DeleteButton';
 import { Callout } from '@web/ui/feedback';
 import { VaultFieldAction } from '@web/ui/VaultFieldAction';
+import { VaultAddBar, type VaultAddChip } from '@web/VaultAddBar';
 import { groupTotpCode } from '@web/TotpRing';
-import { HoverLabel } from '@web/HoverLabel';
-import { FIELD_BUTTON, FIELD_CLASS, FieldLabel, NO_TEXT_ASSIST } from '@web/formFields';
-import { PasswordField } from '@web/PasswordText';
+import { FIELD_CLASS, FieldLabel, NO_TEXT_ASSIST } from '@web/formFields';
+import { newLoginField, SIGN_IN_NAMES, type SignInProvider } from '@web/loginExtras';
+import { SignInField } from '@web/SignInMethod';
+import { rankSignIns } from '@web/signInUse';
+import { PasswordField, usePasswordReveal } from '@web/PasswordText';
 import { StrengthWord, usePasswordStrength } from '@web/PasswordStrengthLine';
 import { copyAndClear } from '../../src/copy';
 import type { LoginFormDraft } from '../../src/draft';
 import { displayHost } from '../../src/favicon';
-import { matchLogins } from '../../src/match';
+import { loginUsernames, matchedUsername, matchLogins } from '../../src/match';
 import { loginEditBase, type LoginEditSet } from '../../src/pending';
 import { decodeQrFromImage } from '../../src/qrDecode';
 import type { OrganizeContext } from './ClipView';
@@ -45,8 +48,26 @@ function originOf(url: string): string {
 /** The usernames this account uses, the most used first. */
 function knownUsernames(logins: LoginCopyEntry[]): string[] {
   const count = new Map<string, number>();
-  for (const l of logins) if (l.username) count.set(l.username, (count.get(l.username) ?? 0) + 1);
+  for (const l of logins) {
+    if (l.username) count.set(l.username, (count.get(l.username) ?? 0) + 1);
+    for (const u of l.extraUsernames ?? []) {
+      if (u) count.set(u, (count.get(u) ?? 0) + 1);
+    }
+  }
   return [...count].sort((a, b) => b[1] - a[1]).map(([name]) => name).slice(0, 20);
+}
+
+function normalizeExtraUsernames(raw: readonly string[]): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const item of raw) {
+    const trimmed = item.trim();
+    if (!trimmed || seen.has(trimmed)) continue;
+    seen.add(trimmed);
+    out.push(trimmed);
+    if (out.length >= INBOX_LOGINEDIT_LIMITS.extraUsernames) break;
+  }
+  return out;
 }
 
 /** What the website field becomes: an address with its scheme. */
@@ -87,11 +108,13 @@ const LOGIN_EXTENSION_FIELD_TYPES = ['text', 'hidden', 'question'] as const;
 
 type GenTarget =
   | { kind: 'password' }
-  | { kind: 'username' }
+  | { kind: 'username'; index?: number }
   | { kind: 'field'; id: string; initialMode: 'password' | 'passphrase' };
 
-export function AddLoginView({ url, logins, pro, organize, syncedAlias, onDone, edit, persistDraft = true, initialDraft, returnTo }: {
+export function AddLoginView({ url, oauth = false, logins, pro, organize, syncedAlias, onDone, edit, persistDraft = true, initialDraft, returnTo }: {
   url: string;
+  /** The OAuth shortcut starts without a captured password and requires a provider. */
+  oauth?: boolean;
   logins: LoginCopyEntry[];
   pro: boolean;
   organize?: OrganizeContext;
@@ -108,15 +131,26 @@ export function AddLoginView({ url, logins, pro, organize, syncedAlias, onDone, 
   onDone: (notice: Notice | null) => void;
 }) {
   const { t } = useTranslation('extension');
-  const editSite = edit ? loginEditBase(edit).url : '';
-  const initialExtras = useMemo(() => initialEditExtraUrls(edit), [edit]);
+  const appBound = !!edit && isAppBoundLogin(edit.urls);
+  const editSite = edit && !appBound ? loginEditBase(edit).url : '';
+  const initialExtras = useMemo(() => (appBound ? [] : initialEditExtraUrls(edit)), [appBound, edit]);
+  const initialExtraUsernames = useMemo(() => (edit?.extraUsernames ?? []).slice(0, INBOX_LOGINEDIT_LIMITS.extraUsernames), [edit]);
   const [name, setName] = useState(initialDraft?.name ?? (edit ? edit.name : displayHost(url)));
-  const [site, setSite] = useState(initialDraft?.site ?? (edit ? editSite : originOf(url)));
-  const [extraSites, setExtraSites] = useState<string[]>(() => initialDraft?.extraSites ?? initialEditExtraUrls(edit));
+  const [site, setSite] = useState(appBound ? '' : (initialDraft?.site ?? (edit ? editSite : originOf(url))));
+  const [extraSites, setExtraSites] = useState<string[]>(() => (appBound ? [] : (initialDraft?.extraSites ?? initialEditExtraUrls(edit))));
+  const providers = useMemo(() => rankSignIns(logins, (login) => login.signIn), [logins]);
+  const [signIn, setSignIn] = useState<SignInProvider | null>(
+    initialDraft?.signIn !== undefined ? initialDraft.signIn : edit?.signIn ?? null,
+  );
+  const [addProvider, setAddProvider] = useState(false);
+  const showProvider = oauth || !!signIn || addProvider;
+  const signInChanged = signIn !== (edit?.signIn ?? null);
+  const [addPassword, setAddPassword] = useState(false);
   const [username, setUsername] = useState(initialDraft?.username ?? edit?.username ?? '');
+  const [extraUsernames, setExtraUsernames] = useState<string[]>(() => initialDraft?.extraUsernames ?? initialExtraUsernames);
   const [password, setPassword] = useState(initialDraft?.password ?? edit?.password ?? '');
   const strength = usePasswordStrength(password, username, site);
-  const [reveal, setReveal] = useState(false);
+  const [reveal, setReveal, passwordRef] = usePasswordReveal();
   const [copied, setCopied] = useState(false);
   const [totp, setTotp] = useState(initialDraft?.totp ?? edit?.totp ?? '');
   const [totpScanError, setTotpScanError] = useState('');
@@ -129,6 +163,12 @@ export function AddLoginView({ url, logins, pro, organize, syncedAlias, onDone, 
   const [fieldRevealSignals, setFieldRevealSignals] = useState<Record<string, number>>({});
   const sheet = useItemSheet({ edit, initialDraft, organize, onDone });
   const { fieldsOmitted, notesOmitted, customFields, setCustomFields, customItems, customError, pinned, busy, done } = sheet;
+  const [showTotp, setShowTotp] = useState(() => Boolean(totp.trim()));
+  const [showExpiry, setShowExpiry] = useState(() => Boolean(expires));
+  const [showNotes, setShowNotes] = useState(() => Boolean(notes));
+
+  useEffect(() => { if (totp.trim()) setShowTotp(true); }, [totp]);
+  useEffect(() => { if (expires) setShowExpiry(true); }, [expires]);
 
   useSheetDraft(!done && persistDraft, () => {
     const hasDraft = edit
@@ -136,49 +176,59 @@ export function AddLoginView({ url, logins, pro, organize, syncedAlias, onDone, 
           sheet.draftCommonDirty ||
           name !== edit.name || site !== editSite || extraSites.length !== initialExtras.length ||
           extraSites.some((u, i) => u !== initialExtras[i]) || username !== edit.username ||
+          extraUsernames.length !== initialExtraUsernames.length ||
+          extraUsernames.some((u, i) => u !== initialExtraUsernames[i]) ||
           password !== edit.password || totp !== edit.totp || expires !== (edit.expires ?? '') || (!notesOmitted && notes !== (edit.notes ?? '')),
         )
       : Boolean(
           sheet.draftCommonDirty ||
           name !== displayHost(url) || site !== originOf(url) || extraSites.length ||
-          username.trim() || password || totp.trim() || expires || notes.trim(),
+          username.trim() || extraUsernames.some((u) => u.trim()) || password || totp.trim() || expires || notes.trim(),
         );
-    if (!hasDraft) return null;
+    if (!hasDraft && !signInChanged && !oauth) return null;
     const data: LoginFormDraft = {
-      name, site, extraSites, username, password, totp, expires,
+      ...(oauth ? { oauth } : {}),
+      name, site, extraSites, signIn, username, ...(extraUsernames.length ? { extraUsernames } : {}), password, totp, expires,
       customFields, notes, ...sheet.draftOrganize,
     };
     return sheetDraft('Login', edit, returnTo, data);
-  }, [edit, editSite, initialExtras, notesOmitted, url, returnTo, sheet.draftCommonDirty, sheet.draftOrganize, name, site, extraSites, username, password, totp, expires, customFields, notes]);
+  }, [edit, editSite, initialExtras, initialExtraUsernames, notesOmitted, url, returnTo, sheet.draftCommonDirty, sheet.draftOrganize, oauth, name, site, extraSites, signIn, signInChanged, username, extraUsernames, password, totp, expires, customFields, notes]);
 
   const usernames = useMemo(() => knownUsernames(logins), [logins]);
-  const normalizedExtras = useMemo(() => normalizeExtraUrls(extraSites), [extraSites]);
-  const normalizedInitialExtras = useMemo(() => normalizeExtraUrls(initialExtras), [initialExtras]);
-  const extraSitesChanged = !!edit && (
+  const normalizedExtras = useMemo(() => (appBound ? [] : normalizeExtraUrls(extraSites)), [appBound, extraSites]);
+  const normalizedInitialExtras = useMemo(() => (appBound ? [] : normalizeExtraUrls(initialExtras)), [appBound, initialExtras]);
+  const extraSitesChanged = !!edit && !appBound && (
     normalizedExtras.length !== normalizedInitialExtras.length ||
     normalizedExtras.some((u, i) => u !== normalizedInitialExtras[i])
+  );
+  const normalizedExtraUsernames = useMemo(() => normalizeExtraUsernames(extraUsernames), [extraUsernames]);
+  const normalizedInitialExtraUsernames = useMemo(() => normalizeExtraUsernames(initialExtraUsernames), [initialExtraUsernames]);
+  const extraUsernamesChanged = !!edit && (
+    normalizedExtraUsernames.length !== normalizedInitialExtraUsernames.length ||
+    normalizedExtraUsernames.some((u, i) => u !== normalizedInitialExtraUsernames[i])
   );
   const candidateTargets = useMemo(() => {
     const targets = [siteValue(site) || url, ...normalizedExtras].filter(Boolean);
     return targets.length ? targets : [url];
   }, [site, url, normalizedExtras]);
-  const twin = username.trim() !== '' && candidateTargets.some((target) =>
-    matchLogins(logins, target).some((l) => l.item !== edit?.item && l.username.trim().toLowerCase() === username.trim().toLowerCase()),
+  const draftNames = loginUsernames({ username, extraUsernames: normalizedExtraUsernames });
+  const twin = draftNames.length > 0 && candidateTargets.some((target) =>
+    matchLogins(logins, target).some((l) => l.item !== edit?.item && draftNames.some((name) => matchedUsername(l, name))),
   );
   // Edit sends only what changed (P31). When editing extraSites on a login
   // whose body URL was empty (so `site` came from the first web extra URL),
   // also set `changed.url` so `setExtraUrls` never drops that first URL.
   const changed: LoginEditSet = {};
   if (edit) {
-    if (name !== edit.name) changed.name = name.trim();
-    if (site !== editSite || (extraSitesChanged && siteValue(site) !== '')) changed.url = siteValue(site);
+    if (name.trim() !== edit.name) changed.name = name.trim();
+    if (!appBound && (site !== editSite || (extraSitesChanged && siteValue(site) !== ''))) changed.url = siteValue(site);
     if (username !== edit.username) changed.username = username;
     if (password !== edit.password) changed.password = password;
     if (totp !== edit.totp) changed.totp = totp.trim();
     if (!notesOmitted && notes !== (edit.notes ?? '')) changed.notes = notes;
   }
   const expiresChanged = !!edit && expires !== (edit.expires ?? '');
-  const unchanged = !!edit && Object.keys(changed).length === 0 && !extraSitesChanged && !sheet.pinnedChanged && !sheet.fieldsChanged && !expiresChanged;
+  const unchanged = !!edit && !signInChanged && Object.keys(changed).length === 0 && !extraSitesChanged && !extraUsernamesChanged && !sheet.pinnedChanged && !sheet.fieldsChanged && !expiresChanged;
   const totpParams = useMemo(() => (totp.trim() ? parseTotpInput(totp) : null), [totp]);
   const totpBad = totp.trim() !== '' && !totpParams;
   useEffect(() => {
@@ -203,6 +253,7 @@ export function AddLoginView({ url, logins, pro, organize, syncedAlias, onDone, 
   }, [name, username]);
 
   const decodeAndApplyQr = useCallback(async (source: Blob | string) => {
+    setShowTotp(true);
     setScanningQr(true);
     setTotpScanError('');
     try {
@@ -266,14 +317,19 @@ export function AddLoginView({ url, logins, pro, organize, syncedAlias, onDone, 
     return () => window.removeEventListener('paste', onPaste);
   }, [decodeAndApplyQr]);
 
-  const canSave = !busy && !done && (username || password || totp.trim()) && !totpBad && !customError && !unchanged;
+  const hasLogin = oauth
+    ? signIn && (username.trim() || normalizedExtraUsernames.length > 0 || name.trim() || site.trim())
+    : username || normalizedExtraUsernames.length > 0 || password || signIn || (edit && (totp.trim() || edit.passkeys?.length));
+  const canSave = !busy && !done && hasLogin && !totpBad && !customError && !unchanged;
 
   const saveEdit = (login: LoginCopyEntry) => sheet.send(() => {
     const request = {
       item: login.item,
       set: changed,
+      ...(signInChanged ? { setSignIn: signIn } : {}),
       addPasskeys: [],
       ...(extraSitesChanged ? { setExtraUrls: normalizedExtras } : {}),
+      ...(extraUsernamesChanged ? { setExtraUsernames: normalizedExtraUsernames } : {}),
       ...sheet.editExtras(),
       ...(expiresChanged ? { setExpires: expires || null } : {}),
       base: loginEditBase(login),
@@ -290,6 +346,8 @@ export function AddLoginView({ url, logins, pro, organize, syncedAlias, onDone, 
         name: name.trim(),
         url: originOf(site.trim()) || (site.trim() ? `https://${site.trim()}` : ''),
         ...(normalizedExtras.length ? { extraUrls: normalizedExtras } : {}),
+        ...(normalizedExtraUsernames.length ? { extraUsernames: normalizedExtraUsernames } : {}),
+        ...(signIn ? { signIn } : {}),
         username,
         password,
         totp: totp.trim(),
@@ -324,7 +382,12 @@ export function AddLoginView({ url, logins, pro, organize, syncedAlias, onDone, 
               setCustomFields((prev) => prev.map((f) => (f.id === generating.id ? { ...f, value } : f)));
               setFieldRevealSignals((prev) => ({ ...prev, [generating.id]: (prev[generating.id] ?? 0) + 1 }));
             } else if (kind === 'username') {
-              setUsername(value);
+              if (generating.kind === 'username' && generating.index !== undefined) {
+                const idx = generating.index;
+                setExtraUsernames((prev) => prev.map((u, j) => (j === idx ? value : u)));
+              } else {
+                setUsername(value);
+              }
             } else {
               setPassword(value);
               setReveal(true);
@@ -336,111 +399,216 @@ export function AddLoginView({ url, logins, pro, organize, syncedAlias, onDone, 
     );
   }
 
-  return (
-    <ItemSheetForm canSave={Boolean(canSave)} onSave={() => void save()}>
-      <SheetHeader
-        title={edit ? t('logins.editTitle') : t('menu.addLogin')}
-        onBack={sheet.cancel}
-        end={<PinToggleButton pinned={pinned} onToggle={() => sheet.setPinned((p) => !p)} />}
-      />
-      <div>
-        <FieldLabel icon={<Tag />} htmlFor="pn-name">{t('shell:vaultItem.fieldName')}</FieldLabel>
-        <input id="pn-name" value={name} onChange={(e) => setName(e.target.value)} className={`${FIELD_CLASS} !bg-surface-2 shadow-xs`} dir="auto" />
-      </div>
-      <div>
-        <FieldLabel icon={<Globe />} htmlFor="pn-site">{t('auth:loginForm.websiteLabel')}</FieldLabel>
+  const nameField = (
+    <div>
+      <FieldLabel icon={<Tag />} htmlFor="pn-name">{t('shell:vaultItem.fieldName')}</FieldLabel>
+      <input id="pn-name" value={name} onChange={(e) => setName(e.target.value)} className={`${FIELD_CLASS} !bg-surface-2 shadow-xs`} dir="auto" />
+    </div>
+  );
+
+  const websiteField = (
+    <div>
+      <FieldLabel icon={<Globe />} htmlFor="pn-site">{t('auth:loginForm.websiteLabel')}</FieldLabel>
+      <div className="flex gap-1.5">
         <input id="pn-site" value={site} onChange={(e) => setSite(e.target.value)} autoComplete="off" {...NO_TEXT_ASSIST} className={`${FIELD_CLASS} !bg-surface-2 shadow-xs`} dir="ltr" inputMode="url" />
-        {extraSites.map((extra, idx) => (
-          <div key={idx} className="mt-1.5 flex gap-1.5">
-            <input
-              value={extra}
-              onChange={(e) => setExtraSites(extraSites.map((u, j) => (j === idx ? e.target.value : u)))}
-              placeholder="https://"
-              autoComplete="off"
-              {...NO_TEXT_ASSIST}
-              aria-label={t('auth:loginForm.websiteLabel')}
-              className={`${FIELD_CLASS} !bg-surface-2 shadow-xs`}
-              dir="ltr"
-              inputMode="url"
-            />
-            <HoverLabel label={t('auth:loginForm.removeWebsite')} position="start">
-              <button
-                type="button"
-                onClick={() => setExtraSites(extraSites.filter((_, j) => j !== idx))}
-                aria-label={t('auth:loginForm.removeWebsite')}
-                className={`${FIELD_BUTTON} bg-surface-2 shadow-xs`}
-              >
-                <Trash />
-              </button>
-            </HoverLabel>
-          </div>
-        ))}
         {extraSites.length < INBOX_LOGINEDIT_LIMITS.extraUrls && (
-          <DashedAddButton
-            fullWidth
-            className="mt-2"
+          <VaultFieldAction
+            kind="add"
+            position="above-end"
+            title={t('shell:contacts.addWebsite')}
             onClick={() => setExtraSites([...extraSites, ''])}
-          >
-            {t('shell:contacts.addWebsite')}
-          </DashedAddButton>
+          />
         )}
       </div>
+      {extraSites.map((extra, idx) => (
+        <div key={idx} className="mt-1.5 flex items-center gap-1.5">
+          <input
+            value={extra}
+            onChange={(e) => setExtraSites(extraSites.map((u, j) => (j === idx ? e.target.value : u)))}
+            placeholder="https://"
+            autoComplete="off"
+            {...NO_TEXT_ASSIST}
+            aria-label={t('auth:loginForm.websiteLabel')}
+            className={`${FIELD_CLASS} !bg-surface-2 shadow-xs`}
+            dir="ltr"
+            inputMode="url"
+          />
+          <DeleteButton
+            kind="remove"
+            label={t('auth:loginForm.removeWebsite')}
+            position="above-end"
+            tabIndex={-1}
+            onConfirm={() => setExtraSites(extraSites.filter((_, j) => j !== idx))}
+          />
+        </div>
+      ))}
+    </div>
+  );
+
+  const accountFields = (
+    <>
+      {showProvider && (
+        <SignInField value={signIn} providers={providers} locked={busy || done} onChange={(next) => {
+          setAddProvider(false);
+          setSignIn(next);
+        }} />
+      )}
       <div>
-        <FieldLabel icon={<User />} htmlFor="pn-username">{t('auth:loginForm.usernameLabel')}</FieldLabel>
-        <input
-          id="pn-username"
-          value={username}
-          onChange={(e) => setUsername(e.target.value)}
-          list="pn-usernames"
-          autoComplete="off"
-          {...NO_TEXT_ASSIST}
-          autoFocus
-          className={`${FIELD_CLASS} !bg-surface-2 shadow-xs`}
-          dir="auto"
-        />
+        <FieldLabel icon={<User />} htmlFor="pn-username">
+          {signIn ? t('auth:loginForm.signInAccount', { provider: SIGN_IN_NAMES[signIn] }) : t('auth:loginForm.usernameLabel')}
+        </FieldLabel>
+        <div className="flex gap-1.5">
+          <input
+            id="pn-username"
+            value={username}
+            onChange={(e) => setUsername(e.target.value)}
+            list="pn-usernames"
+            autoComplete="off"
+            {...NO_TEXT_ASSIST}
+            autoFocus
+            className={`${FIELD_CLASS} !bg-surface-2 shadow-xs`}
+            dir="auto"
+          />
+          {!oauth && !signIn && (
+            <VaultFieldAction
+              kind="generate"
+              title={t('auth:loginForm.generateUsername')}
+              onClick={() => { setGenTab('username'); setGenerating({ kind: 'username' }); }}
+            />
+          )}
+          {extraUsernames.length < INBOX_LOGINEDIT_LIMITS.extraUsernames && (
+            <VaultFieldAction
+              kind="add"
+              position="above-end"
+              title={t('auth:loginForm.addUsername')}
+              onClick={() => setExtraUsernames([...extraUsernames, ''])}
+            />
+          )}
+        </div>
+        {extraUsernames.map((extraUser, idx) => (
+          <div key={idx} className="mt-1.5 flex items-center gap-1.5">
+            <input
+              value={extraUser}
+              onChange={(e) => setExtraUsernames(extraUsernames.map((u, j) => (j === idx ? e.target.value : u)))}
+              list="pn-usernames"
+              autoComplete="off"
+              {...NO_TEXT_ASSIST}
+              aria-label={t('auth:loginForm.usernameLabel')}
+              className={`${FIELD_CLASS} !bg-surface-2 shadow-xs`}
+              dir="auto"
+            />
+            {!oauth && !signIn && (
+              <VaultFieldAction
+                kind="generate"
+                title={t('auth:loginForm.generateUsername')}
+                onClick={() => { setGenTab('username'); setGenerating({ kind: 'username', index: idx }); }}
+              />
+            )}
+            <DeleteButton
+              kind="remove"
+              label={t('auth:loginForm.removeUsername')}
+              position="above-end"
+              tabIndex={-1}
+              onConfirm={() => setExtraUsernames(extraUsernames.filter((_, j) => j !== idx))}
+            />
+          </div>
+        ))}
         <datalist id="pn-usernames">
           {usernames.map((u) => <option key={u} value={u} />)}
         </datalist>
-        <Button
-          action="generate"
-          onClick={() => { setGenTab('username'); setGenerating({ kind: 'username' }); }}
-          className="mt-2 bg-surface-2 shadow-xs"
-        >
-          {t('auth:loginForm.generateUsername')}
-        </Button>
       </div>
       {twin && <Callout look="card" tone="warning">{t('logins.duplicate')}</Callout>}
-      <div>
-        <FieldLabel icon={<Lock />} htmlFor="pn-password" end={<StrengthWord strength={strength} />}>{t('auth:loginForm.passwordLabel')}</FieldLabel>
-        <div className="flex gap-1.5">
-          <PasswordField
-            id="pn-password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            revealed={reveal}
-            placeholder={t('auth:loginForm.passwordPlaceholder')}
-            fieldClass={`${FIELD_CLASS} !bg-surface-2 shadow-xs`}
-            strength={strength}
-          />
-          <VaultFieldAction kind="reveal" active={reveal} title={reveal ? t('auth:loginForm.hidePassword') : t('auth:loginForm.showPassword')} onClick={() => setReveal(!reveal)} />
-          <VaultFieldAction
-            kind="copy"
-            active={copied}
-            title={t('auth:loginForm.copyPassword')}
-            onClick={() => {
-              if (password) void copyAndClear(password).then((ok) => setCopied(ok));
-            }}
-          />
-        </div>
-        <Button
-          action="generate"
-          onClick={() => { setGenTab('password'); setGenerating({ kind: 'password' }); }}
-          className="mt-2 bg-surface-2 shadow-xs"
-        >
-          {t('auth:loginForm.generatePassword')}
-        </Button>
-      </div>
+    </>
+  );
+
+  const passwordVisible = (!oauth && !signIn) || Boolean(password) || addPassword;
+  const totpVisible = showTotp || Boolean(totp.trim()) || totpBad || Boolean(totpScanError);
+  const expiryVisible = showExpiry || Boolean(expires);
+  const notesVisible = !notesOmitted && (showNotes || Boolean(notes));
+  const recoveryLabel = t('auth:loginForm.recoveryField');
+  const licenseKeyLabel = t('auth:loginForm.licenseKeyField');
+  const hasRecoveryField = customFields.some((f) => f.label.trim().toLowerCase() === recoveryLabel.toLowerCase());
+  const hasLicenseKeyField = customFields.some((f) => f.label.trim().toLowerCase() === licenseKeyLabel.toLowerCase());
+
+  const addChips: VaultAddChip[] = [];
+  if (customFields.length === 0 && !customError) {
+    addChips.push({
+      key: 'field',
+      label: t('shell:repeat.custom'),
+      icon: <Tag />,
+      onAdd: () => setCustomFields([...customFields, newLoginField('text')]),
+    });
+  }
+  if (!passwordVisible) {
+    addChips.push({
+      key: 'password',
+      label: t('auth:loginForm.passwordLabel'),
+      icon: <Lock />,
+      onAdd: () => setAddPassword(true),
+    });
+  }
+  if (!totpVisible) {
+    addChips.push({
+      key: 'totp',
+      label: t('security:modal.tabTwoFactor'),
+      icon: <Shield />,
+      onAdd: () => setShowTotp(true),
+    });
+  }
+  if (!hasRecoveryField && customFields.length < INBOX_CUSTOM_FIELD_LIMITS.count) {
+    addChips.push({
+      key: 'recovery',
+      label: recoveryLabel,
+      icon: <Key />,
+      onAdd: () => {
+        setCustomFields([...customFields, newLoginField('hidden', recoveryLabel)]);
+      },
+    });
+  }
+  if (!hasLicenseKeyField && customFields.length < INBOX_CUSTOM_FIELD_LIMITS.count) {
+    addChips.push({
+      key: 'licenseKey',
+      label: licenseKeyLabel,
+      icon: <Key />,
+      onAdd: () => {
+        setCustomFields([...customFields, newLoginField('hidden', licenseKeyLabel)]);
+      },
+    });
+  }
+  if (!showProvider) {
+    addChips.push({
+      key: 'oauth',
+      label: t('menu.addOAuth'),
+      icon: <SignIn />,
+      onAdd: () => setAddProvider(true),
+    });
+  }
+  if (!expiryVisible) {
+    addChips.push({
+      key: 'expiry',
+      label: t('shell:vaultItem.fieldExpires'),
+      icon: <Calendar />,
+      onAdd: () => setShowExpiry(true),
+    });
+  }
+  if (!notesOmitted && !notesVisible) {
+    addChips.push({
+      key: 'notes',
+      label: t('notes:newMenu.note'),
+      icon: <NotePencil />,
+      onAdd: () => setShowNotes(true),
+    });
+  }
+
+  return (
+    <ItemSheetForm canSave={Boolean(canSave)} onSave={() => void save()}>
+      <SheetHeader
+        title={edit ? t('logins.editTitle') : t(oauth ? 'menu.addOAuthLogin' : 'menu.addLogin')}
+        onBack={sheet.cancel}
+        end={<PinToggleButton pinned={pinned} onToggle={() => sheet.setPinned((p) => !p)} />}
+      />
       <div
+        className="space-y-3"
         onDragOver={(e) => {
           if (e.dataTransfer.types.includes('Files')) {
             e.preventDefault();
@@ -454,66 +622,116 @@ export function AddLoginView({ url, logins, pro, organize, syncedAlias, onDone, 
           void decodeAndApplyQr(file);
         }}
       >
-        <FieldLabel icon={<Shield />} htmlFor="pn-totp">{t('auth:loginForm.totpLabel')}</FieldLabel>
-        <input
-          id="pn-totp"
-          value={totp}
-          onChange={(e) => { setTotp(e.target.value); if (totpScanError) setTotpScanError(''); }}
-          placeholder={t('auth:loginForm.totpPlaceholder')}
-          autoComplete="off"
-          {...NO_TEXT_ASSIST}
-          className={`${FIELD_CLASS} !bg-surface-2 shadow-xs font-mono`}
-          dir="ltr"
-        />
-        <Button
-          icon={<Scan aria-hidden="true" className="text-accent" />}
-          onClick={() => void scanTabQr()}
-          disabled={scanningQr}
-          className="mt-2 bg-surface-2 shadow-xs"
-        >
-          {t('logins.scanQrTab')}
-        </Button>
-        {totpBad ? (
-          <p className="mt-1 text-small text-danger">{t('auth:loginForm.totpInvalid')}</p>
-        ) : totpScanError ? (
-          <p className="mt-1 text-small text-danger">{totpScanError}</p>
-        ) : totpPreview ? (
-          <p className="mt-1 text-small text-pn-muted font-mono tabular-nums" dir="ltr">
-            {groupTotpCode(totpPreview.code)} · {totpPreview.secondsLeft}s
-          </p>
-        ) : (
-          <p className="mt-1 text-meta text-pn-muted">{t('logins.qrDropPasteHint')}</p>
+        {!oauth && nameField}
+        {accountFields}
+        {passwordVisible && (
+          <div>
+            <FieldLabel icon={<Lock />} htmlFor="pn-password" end={<StrengthWord strength={strength} />}>{t('auth:loginForm.passwordLabel')}</FieldLabel>
+            <div className="flex gap-1.5 [&_input]:bg-surface-2 [&_input]:shadow-xs">
+              <PasswordField
+                inputRef={passwordRef}
+                id="pn-password"
+                value={password}
+                onChange={(e) => { setAddPassword(true); setPassword(e.target.value); }}
+                revealed={reveal}
+                fieldClass={FIELD_CLASS}
+                strength={strength}
+              />
+              <VaultFieldAction
+                kind="reveal"
+                active={reveal}
+                title={reveal ? t('auth:loginForm.hidePassword') : t('auth:loginForm.showPassword')}
+                onClick={() => setReveal(!reveal)}
+              />
+              <VaultFieldAction
+                kind="generate"
+                title={t('auth:loginForm.generatePassword')}
+                onClick={() => { setGenTab('password'); setGenerating({ kind: 'password' }); }}
+              />
+              <VaultFieldAction
+                kind="copy"
+                disabled={!password}
+                position="above-end"
+                active={copied}
+                title={t('auth:loginForm.copyPassword')}
+                onClick={() => {
+                  if (password) void copyAndClear(password).then((ok) => setCopied(ok));
+                }}
+              />
+            </div>
+          </div>
         )}
+        {oauth && nameField}
+        {!appBound && websiteField}
+        {totpVisible && (
+          <div>
+            <FieldLabel icon={<Shield />} htmlFor="pn-totp">{t('auth:loginForm.totpLabel')}</FieldLabel>
+            <input
+              id="pn-totp"
+              value={totp}
+              onChange={(e) => { setTotp(e.target.value); if (totpScanError) setTotpScanError(''); }}
+              placeholder={t('auth:loginForm.totpPlaceholder')}
+              autoComplete="off"
+              {...NO_TEXT_ASSIST}
+              className={`${FIELD_CLASS} !bg-surface-2 shadow-xs font-mono`}
+              dir="ltr"
+            />
+            <Button
+              icon={<Scan aria-hidden="true" className="text-accent" />}
+              onClick={() => void scanTabQr()}
+              disabled={scanningQr}
+              className="mt-2 bg-surface-2 shadow-xs"
+            >
+              {t('logins.scanQrTab')}
+            </Button>
+            {totpBad ? (
+              <p className="mt-1 text-small text-danger">{t('auth:loginForm.totpInvalid')}</p>
+            ) : totpScanError ? (
+              <p className="mt-1 text-small text-danger">{totpScanError}</p>
+            ) : totpPreview ? (
+              <p className="mt-1 text-small text-pn-muted font-mono tabular-nums" dir="ltr">
+                {groupTotpCode(totpPreview.code)} · {totpPreview.secondsLeft}s
+              </p>
+            ) : (
+              <p className="mt-1 text-meta text-pn-muted">{t('logins.qrDropPasteHint')}</p>
+            )}
+          </div>
+        )}
+        {expiryVisible && <VaultExpiryField value={expires} onChange={setExpires} />}
+        {notesVisible && (
+          <div>
+            <FieldLabel icon={<NotePencil />} htmlFor="pn-notes">{t('common:cardForm.notes')}</FieldLabel>
+            <textarea
+              id="pn-notes"
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              maxLength={INBOX_LOGINEDIT_LIMITS.notes}
+              rows={3}
+              className={`${FIELD_CLASS} !bg-surface-2 shadow-xs resize-y`}
+              dir="auto"
+            />
+          </div>
+        )}
+        {(customFields.length > 0 || Boolean(customError)) && (
+          <>
+            <VaultCustomFields
+              fields={customFields}
+              onChange={setCustomFields}
+              appendOnly={fieldsOmitted}
+              types={LOGIN_EXTENSION_FIELD_TYPES}
+              revealSignals={fieldRevealSignals}
+              onGenerateField={(field) => {
+                const mode = field.type === 'question' && pro ? 'passphrase' : 'password';
+                setGenTab(mode);
+                setGenerating({ kind: 'field', id: field.id, initialMode: mode });
+              }}
+            />
+            {customError && <p className="text-small text-danger">{customError}</p>}
+          </>
+        )}
+        <VaultAddBar chips={addChips} disabled={busy || done} />
+        {!edit && organize && <OrganizeFields {...organize} {...sheet.organizeProps} />}
       </div>
-      <VaultCustomFields
-        fields={customFields}
-        onChange={setCustomFields}
-        appendOnly={fieldsOmitted}
-        types={LOGIN_EXTENSION_FIELD_TYPES}
-        revealSignals={fieldRevealSignals}
-        onGenerateField={(field) => {
-          const mode = field.type === 'question' && pro ? 'passphrase' : 'password';
-          setGenTab(mode);
-          setGenerating({ kind: 'field', id: field.id, initialMode: mode });
-        }}
-      />
-      {customError && <p className="text-small text-danger">{customError}</p>}
-      {!notesOmitted && (
-        <div>
-          <FieldLabel icon={<NotePencil />} htmlFor="pn-notes">{t('common:cardForm.notes')}</FieldLabel>
-          <textarea
-            id="pn-notes"
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-            maxLength={INBOX_LOGINEDIT_LIMITS.notes}
-            rows={3}
-            className={`${FIELD_CLASS} !bg-surface-2 shadow-xs resize-y`}
-            dir="auto"
-          />
-        </div>
-      )}
-      {!edit && organize && <OrganizeFields {...organize} {...sheet.organizeProps} />}
-      <VaultExpiryField value={expires} onChange={setExpires} />
       <ItemSheetFooter error={sheet.error} busy={busy} done={done} canSave={Boolean(canSave)} onCancel={sheet.cancel} />
     </ItemSheetForm>
   );

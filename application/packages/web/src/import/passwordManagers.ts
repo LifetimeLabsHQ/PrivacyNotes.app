@@ -1,14 +1,8 @@
-import type JSZip from 'jszip';
 import i18n from '../i18n';
-import type { BwIdentity } from './bitwarden';
 import { ManagerItems, jsonCell, tagsOf, type Field } from './managerItems';
-import { isoFromStamp, readCsvTable } from './passwordCsv';
+import { readCsvTable } from './passwordCsv';
 import type { Importer } from './types';
-import { zipEntryText } from './zipEntry';
-import { openZip } from './zipOpen';
 import { withBareLinks } from './bareLinks';
-import { FilePasskeys, isEmptyPasskeyShell, loadPasskeyKeys, otherSites } from './passkeyImport';
-import { protonPasskeysOf } from './protonPasskey';
 
 /**
  * Importers for the password managers, written against exports made in each
@@ -89,10 +83,11 @@ const lastpassImporterBase: Importer = {
           expMonth: m >= 0 ? String(m + 1).padStart(2, '0') : '',
           expYear: year.trim(),
           notes: typed.fields.get('Notes') ?? '',
+          fields: typed.repeated,
         });
       } else if (typed?.type === 'Wi-Fi Password') {
         const skip = new Set(['SSID', 'Password', 'Authentication', 'Encryption', 'Notes']);
-        const fields: Field[] = [];
+        const fields = typed.repeated;
         for (const [k, v] of typed.fields) {
           if (skip.has(k) || !v.trim()) continue;
           fields.push({ label: k, value: v.trim(), hidden: /password|secret|key/i.test(k) });
@@ -117,18 +112,25 @@ const lastpassImporterBase: Importer = {
 export const lastpassImporter: Importer = { ...lastpassImporterBase, parse: withBareLinks(lastpassImporterBase.parse) };
 
 /** A LastPass typed note ("NoteType:Credit Card" then Key:Value lines). */
-function lastpassNoteFields(extra: string): { type: string; fields: Map<string, string> } | null {
+function lastpassNoteFields(extra: string): { type: string; fields: Map<string, string>; repeated: Field[] } | null {
   const lines = extra.replace(/\r\n?/g, '\n').split('\n');
   if (!lines[0]?.startsWith('NoteType:')) return null;
   const fields = new Map<string, string>();
-  let last = '';
-  for (const line of lines.slice(1)) {
+  const repeated: Field[] = [];
+  for (let i = 1; i < lines.length;) {
+    const start = i++;
+    const line = lines[start]!;
     const at = line.indexOf(':');
-    // A line with no key continues the field before it (a multi-line Notes).
-    if (at <= 0 && last) fields.set(last, `${fields.get(last)}\n${line}`);
-    else if (at > 0) fields.set((last = line.slice(0, at)), line.slice(at + 1));
+    if (at <= 0) continue;
+    const key = line.slice(0, at);
+    // Notes is the final field. Its prose may itself contain field labels.
+    if (key === 'Notes') i = lines.length;
+    else while (i < lines.length && lines[i]!.indexOf(':') <= 0) i++;
+    const value = lines.slice(start, i).join('\n').slice(at + 1);
+    if (fields.has(key)) repeated.push({ label: key, value, hidden: true });
+    else fields.set(key, value);
   }
-  return { type: lines[0].slice('NoteType:'.length).trim(), fields };
+  return { type: lines[0].slice('NoteType:'.length).trim(), fields, repeated };
 }
 
 const nordpassImporterBase: Importer = {
@@ -171,7 +173,7 @@ const nordpassImporterBase: Importer = {
           expMonth: month,
           expYear: year.trim().length === 2 ? `20${year.trim()}` : year.trim(),
           zip: cell(r, 'zipcode'),
-          notes: [common.notes, pin && `PIN: ${pin}`].filter(Boolean).join('\n\n'),
+          fields: [...(pin ? [{ label: 'PIN', value: pin, hidden: true }] : []), ...fields],
         });
       } else if (type === 'identity') {
         items.identity({
@@ -190,242 +192,18 @@ const nordpassImporterBase: Importer = {
 /** The importer with the bare-link pass after its parse (bareLinks.ts). */
 export const nordpassImporter: Importer = { ...nordpassImporterBase, parse: withBareLinks(nordpassImporterBase.parse) };
 
-type ProtonItem = {
-  state?: number;
-  aliasEmail?: string | null;
-  folderId?: string | null;
-  pinned?: boolean;
-  createTime?: number;
-  modifyTime?: number;
-  data?: {
-    type?: string;
-    metadata?: { name?: string; note?: string };
-    extraFields?: { fieldName?: string; type?: string; data?: { content?: string } }[];
-    content?: Record<string, unknown>;
-  };
-};
-
 const protonPassImporterBase: Importer = {
   id: 'proton-pass',
   label: 'Proton Pass',
-  description: 'In Proton Pass: Settings > Export, choose ZIP, then drop the .zip here. A CSV export works too, with less in it.',
+  description: 'In Proton Pass: Settings > Export, choose ZIP (with Include file attachments if offered), then drop the .zip here. A CSV export works too, without custom fields or files.',
   accept: '.zip,.csv,text/csv,.pgp',
   enabled: true,
   sourceTag: 'proton-pass',
   async parse(file, onProgress) {
-    onProgress?.(reading());
-    if (/\.pgp$/i.test(file.name)) throw new Error(msg('protonPass', 'encrypted'));
-    const items = new ManagerItems();
-    const fail = msg('protonPass', 'notProton');
-    if (/\.csv$/i.test(file.name)) {
-      await protonCsv(file, items);
-      return items.result('proton-pass', fail);
-    }
-    let zip: JSZip;
-    try {
-      zip = await openZip(file);
-    } catch {
-      throw new Error(fail);
-    }
-    const entry = Object.values(zip.files).find((e) => !e.dir && /(^|\/)data\.json$/.test(e.name));
-    if (!entry) throw new Error(fail);
-    let data: { vaults?: Record<string, { name?: string; items?: ProtonItem[]; folders?: { folderId?: string; name?: string }[] }> };
-    try {
-      data = JSON.parse(await zipEntryText(entry));
-    } catch {
-      throw new Error(fail);
-    }
-    const vaults = Object.values(data.vaults ?? {});
-    let trashed = 0;
-    let aliases = 0;
-    // The key checks load with the first login that holds a passkey.
-    let filePasskeys: FilePasskeys | null = null;
-    for (const vault of vaults) {
-      // One vault is every item's vault and says nothing; several become tags.
-      const vaultTags = vaults.length > 1 && vault.name ? [vault.name] : [];
-      const folders = new Map((vault.folders ?? []).map((f) => [f.folderId, f.name ?? '']));
-      for (const item of vault.items ?? []) {
-        if (item.state === 2) {
-          trashed++;
-          continue;
-        }
-        const d = item.data ?? {};
-        const c = d.content ?? {};
-        const str = (k: string) => (typeof c[k] === 'string' ? (c[k] as string) : '');
-        const folder = item.folderId ? folders.get(item.folderId) : undefined;
-        const common = {
-          title: d.metadata?.name ?? '',
-          notes: d.metadata?.note ?? '',
-          tags: tagsOf([...vaultTags, ...(folder ? [folder] : [])]),
-          created: isoFromStamp(String(item.createTime ?? '')),
-          changed: isoFromStamp(String(item.modifyTime ?? '')),
-          starred: item.pinned === true,
-        };
-        const fields: Field[] = (d.extraFields ?? []).map((f) => ({ label: f.fieldName ?? '', value: f.data?.content ?? '', hidden: f.type !== 'text' }));
-        if (d.type === 'login') {
-          const urls = Array.isArray(c.urls) ? c.urls.filter((u): u is string => typeof u === 'string') : [];
-          const { username, extra } = protonUser(str('itemUsername'), str('itemEmail'));
-          const offered = Array.isArray(c.passkeys) ? c.passkeys : [];
-          if (offered.length > 0) filePasskeys ??= new FilePasskeys(await loadPasskeyKeys());
-          const file = filePasskeys;
-          const countedBefore = file ? file.duplicates + file.overLimit : 0;
-          const passkeys = file ? protonPasskeysOf(offered, file) : [];
-          // The ones that could not come in; the summary counts them. A second
-          // copy of one the file brought, and one past the cap, have lines of their own.
-          const countedApart = file ? file.duplicates + file.overLimit - countedBefore : 0;
-          items.lostPasskeys(offered.length - passkeys.length - countedApart);
-          const login = { username, password: str('password'), totp: str('totpUri'), notes: common.notes };
-          const loginFields = [...extra, ...fields];
-          // A login that only carried passkeys, none of which came in.
-          if (isEmptyPasskeyShell(login, offered.length, passkeys.length, loginFields.length)) continue;
-          for (const site of otherSites(passkeys, urls)) {
-            items.warnings.push(i18n.t('importLog:bitwarden.passkeyOtherSite', { name: common.title || urls[0], site }));
-          }
-          items.login({ ...common, ...login, url: urls[0] ?? '', extraUrls: urls.slice(1), fields: loginFields, passkeys });
-        } else if (d.type === 'creditCard') {
-          protonCard(items, common, c, fields);
-        } else if (d.type === 'identity') {
-          items.identity({ ...common, identity: protonIdentity(c), extra: [...identityRest(c), ...fields] });
-        } else if (d.type === 'sshKey') {
-          const extra: Field[] = Object.entries(c).filter(([k, v]) => k !== 'privateKey' && k !== 'publicKey' && typeof v === 'string' && v).map(([k, v]) => ({ label: k, value: v as string, hidden: false }));
-          items.sshKey({ ...common, privateKey: str('privateKey'), publicKey: str('publicKey'), extra: [...extra, ...fields] });
-        } else if (d.type === 'wifi') {
-          const sectionFields: Field[] = Array.isArray(c.sections)
-            ? (c.sections as { sectionFields?: { fieldName?: string; type?: string; data?: { content?: string } }[] }[]).flatMap((s) =>
-                (s.sectionFields ?? []).map((f) => ({
-                  label: f.fieldName ?? '',
-                  value: f.data?.content ?? '',
-                  hidden: f.type !== 'text',
-                })),
-              ).filter((f) => f.value !== '')
-            : [];
-          items.wifi({
-            ...common,
-            ssid: str('ssid'),
-            password: str('password'),
-            security: c.security,
-            fields: [...sectionFields, ...fields],
-          });
-        } else if (d.type === 'alias') {
-          // Not a login: Proton forwards its mail. The record of which
-          // address went to which site is what a person needs, so it
-          // becomes a note with the address.
-          aliases++;
-          items.note({ ...common, extra: [{ label: msg('protonPass', 'aliasAddress'), value: item.aliasEmail ?? '', hidden: false }, ...fields] });
-        } else {
-          // A note, or a type this build does not know (custom, Wi-Fi): its
-          // text values become lines under the note.
-          const extra: Field[] = Object.entries(c).filter(([, v]) => typeof v === 'string' && v).map(([k, v]) => ({ label: k, value: v as string, hidden: false }));
-          items.note({ ...common, extra: [...extra, ...fields] });
-        }
-      }
-    }
-    if (trashed) items.transforms.push(msg('protonPass', 'leftTrash', { count: trashed }));
-    if (aliases) items.transforms.push(msg('protonPass', 'keptAliases', { count: aliases }));
-    if (filePasskeys?.duplicates) items.warnings.push(i18n.t('importLog:cxf.skippedDuplicatePasskeys', { count: filePasskeys.duplicates }));
-    if (filePasskeys?.overLimit) items.warnings.push(i18n.t('importLog:shared.passkeysOverLimit', { count: filePasskeys.overLimit }));
-    return items.result('proton-pass', fail);
+    const { parseProtonPass } = await import('./protonPass');
+    return parseProtonPass(file, onProgress);
   },
 };
 
 /** The importer with the bare-link pass after its parse (bareLinks.ts). */
 export const protonPassImporter: Importer = { ...protonPassImporterBase, parse: withBareLinks(protonPassImporterBase.parse) };
-
-/** The Proton CSV: less than the zip (no custom fields), same items. */
-async function protonCsv(file: File, items: ManagerItems): Promise<void> {
-  const { header, rows, col } = await readCsvTable(file);
-  if (!['type', 'name', 'vault', 'createtime'].every((h) => header.includes(h))) throw new Error(msg('protonPass', 'notProton'));
-  const cell = (r: string[], name: string) => r[col(name)] ?? '';
-  let wifiFromCsv = 0;
-  for (const r of rows) {
-    const type = cell(r, 'type').trim();
-    const common = { title: cell(r, 'name'), created: isoFromStamp(cell(r, 'createtime').trim()), changed: isoFromStamp(cell(r, 'modifytime').trim()) };
-    const json = (() => {
-      try {
-        const v: unknown = JSON.parse(cell(r, 'note'));
-        return v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
-      } catch {
-        return null;
-      }
-    })();
-    if (type === 'login') {
-      const urls = cell(r, 'url').split(',').map((u) => u.trim()).filter(Boolean);
-      const { username, extra } = protonUser(cell(r, 'username').trim(), cell(r, 'email').trim());
-      items.login({ ...common, notes: cell(r, 'note'), url: urls[0] ?? '', extraUrls: urls.slice(1), username, password: cell(r, 'password'), totp: cell(r, 'totp'), fields: extra });
-    } else if (type === 'creditCard' && json) {
-      protonCard(items, { ...common, notes: typeof json.note === 'string' ? json.note : '' }, json, []);
-    } else if (type === 'identity' && json) {
-      items.identity({ ...common, notes: typeof json.note === 'string' ? json.note : '', identity: protonIdentity(json), extra: identityRest(json) });
-    } else if (type === 'wifi') {
-      items.wifi({
-        ...common,
-        ssid: common.title,
-        password: cell(r, 'password'),
-        notes: cell(r, 'note'),
-      });
-      wifiFromCsv++;
-    } else if (type === 'alias') {
-      // Not seen in a real CSV yet: the address is taken from `email`.
-      items.note({ ...common, notes: cell(r, 'note'), extra: [{ label: msg('protonPass', 'aliasAddress'), value: cell(r, 'email').trim(), hidden: false }] });
-    } else {
-      items.note({ ...common, notes: cell(r, 'note') });
-    }
-  }
-  if (wifiFromCsv > 0) {
-    items.warnings.push(msg('protonPass', 'wifiCsvLimited', { count: wifiFromCsv }));
-  }
-}
-
-/** Proton keeps an email and a username apart; the username wins the login's
- *  one slot, and a different email stays as a field. */
-function protonUser(username: string, email: string): { username: string; extra: Field[] } {
-  if (!username) return { username: email, extra: [] };
-  return { username, extra: email && email !== username ? [{ label: 'Email', value: email, hidden: false }] : [] };
-}
-
-function protonCard(items: ManagerItems, common: { title: string; notes?: string }, c: Record<string, unknown>, fields: Field[]): void {
-  const str = (k: string) => (typeof c[k] === 'string' ? (c[k] as string) : '');
-  const [year = '', month = ''] = str('expirationDate').split('-');
-  const pin = str('pin');
-  const extra = [...(pin ? [`PIN: ${pin}`] : []), ...fields.map((f) => `${f.label}: ${f.value}`)];
-  items.card({
-    ...common,
-    holder: str('cardholderName'),
-    number: str('number'),
-    cvv: str('verificationNumber'),
-    expMonth: month,
-    expYear: year,
-    notes: [common.notes ?? '', extra.join('\n')].filter(Boolean).join('\n\n'),
-  });
-}
-
-/** The Proton identity keys `protonIdentity` places; the rest stay as custom fields. */
-const IDENTITY_KEYS = new Set(['firstName', 'fullName', 'middleName', 'lastName', 'birthdate', 'email', 'phoneNumber', 'streetAddress', 'city', 'stateOrProvince', 'zipOrPostalCode', 'countryOrRegion', 'company', 'organization', 'jobTitle', 'socialSecurityNumber', 'passportNumber', 'licenseNumber', 'note']);
-
-function identityRest(c: Record<string, unknown>): Field[] {
-  return Object.entries(c)
-    .filter(([k, v]) => !IDENTITY_KEYS.has(k) && typeof v === 'string' && v)
-    .map(([k, v]) => ({ label: k, value: v as string, hidden: false }));
-}
-
-function protonIdentity(c: Record<string, unknown>): BwIdentity {
-  const str = (k: string) => (typeof c[k] === 'string' ? (c[k] as string) : '');
-  return {
-    firstName: str('firstName') || str('fullName'),
-    middleName: str('middleName'),
-    lastName: str('lastName'),
-    birthDate: str('birthdate'),
-    email: str('email'),
-    phone: str('phoneNumber'),
-    address1: str('streetAddress'),
-    city: str('city'),
-    state: str('stateOrProvince'),
-    postalCode: str('zipOrPostalCode'),
-    country: str('countryOrRegion'),
-    company: str('company') || str('organization'),
-    jobTitle: str('jobTitle'),
-    ssn: str('socialSecurityNumber'),
-    passportNumber: str('passportNumber'),
-    licenseNumber: str('licenseNumber'),
-  };
-}

@@ -170,7 +170,7 @@
   in the same system Arabic font the note stacks pick today, larger
   (size-adjust): 130% for Sans and Mono, 120% for Serif, whose Times
   New Roman Arabic already stands taller. The note rules in styles/shell-and-chrome.css
-  put them first, so Latin falls through to the note font; app chrome
+  put them after the bundled font and before system fallbacks. App chrome
   never names them. Each face lists the family name (WebKitGTK only
   matches that), then the full and PostScript names (Chromium only
   matches those). A device without any of them skips the face, and its

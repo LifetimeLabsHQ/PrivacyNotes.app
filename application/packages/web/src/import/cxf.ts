@@ -1,9 +1,11 @@
 import { base64urlToBytesStrict, parseTotpScan, type SitePasskey } from '@notes/shared';
+import { isAndroidAppUrl } from '@notes/shared/extension';
 import i18n from '../i18n';
 import { isRecord } from '../isRecord';
 import { CXF_OWN_FIELDS, CXF_OWN_GROUP } from '../export/cxf';
 import { pkcs8Pem } from '../sshKeyFile';
 import { ed25519PublicLine, ed25519SeedFromPkcs8, openSshEd25519PrivateKey } from '../sshKeyGen';
+import { isValidExpiryDay } from '../vaultExpiry';
 import { withBareLinks } from './bareLinks';
 import type { BwIdentity } from './bitwarden';
 import { buildFolderTree } from './folderImport';
@@ -201,27 +203,43 @@ function totpText(c: Json): string {
   return scan.ok ? scan.value.uri : secret;
 }
 
-const ANDROID_PACKAGE = /^[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)+$/;
+// Preserve the spelling of web URLs, including paths and trailing slashes.
+function website(raw: string): string | null {
+  const absolute = /^https?:\/\//i.test(raw);
+  const hostPort = /^(?:localhost|[\w-]+(?:\.[\w-]+)+):\d+(?:[/?#]|$)/i.test(raw);
+  if (!absolute && !hostPort && (/^[a-z][a-z0-9+.-]*:/i.test(raw) || /^[/?#]/.test(raw))) return null;
+  const url = absolute ? raw : `https://${raw}`;
+  try {
+    return new URL(url).hostname ? url : null;
+  } catch {
+    return null;
+  }
+}
 
-/** An item's websites and its Android apps as login addresses. An app
- *  without a SHA-256 signing certificate is counted and left out. */
-function scopeOf(item: Json, basicAuth: Json | null, counts: Counts): { urls: string[]; apps: string[] } {
+function scopeOf(item: Json, basicAuth: Json | null, counts: Counts, fields: Field[]) {
   const scope = isRecord(item.scope) ? item.scope : {};
   const clean = (v: unknown) => [...new Set(list(v).map((u) => text(u).trim()).filter(Boolean))];
   const scoped = clean(scope.urls);
-  const urls = scoped.length > 0 ? scoped : clean(basicAuth?.urls);
+  const addresses = scoped.length > 0 ? scoped : clean(basicAuth?.urls);
+  const urls: string[] = [];
+  for (const address of addresses) {
+    const url = website(address);
+    if (url) urls.push(url);
+    else fields.push({ label: 'Website', value: address, hidden: false });
+  }
   const apps: string[] = [];
-  for (const raw of list(scope.androidApps)) {
+  const androidApps = list(scope.androidApps);
+  for (const raw of androidApps) {
     const app = isRecord(raw) ? raw : {};
     const cert = isRecord(app.certificate) ? app.certificate : {};
     const print = text(cert.hashAlg).toLowerCase() === 'sha256' ? base64urlToBytesStrict(asBase64url(cert.fingerprint), 43) : null;
-    if (print?.length === 32 && ANDROID_PACKAGE.test(text(app.bundleId))) {
-      apps.push(`androidapp://${text(app.bundleId)}#sha256:${Array.from(print, (b) => b.toString(16).padStart(2, '0')).join('')}`);
-    } else {
-      counts.skippedUncertifiedApps++;
-    }
+    const uri = print?.length === 32
+      ? `androidapp://${text(app.bundleId)}#sha256:${Array.from(print, (b) => b.toString(16).padStart(2, '0')).join('')}`
+      : null;
+    if (isAndroidAppUrl(uri)) apps.push(uri);
+    else counts.skippedUncertifiedApps++;
   }
-  return { urls, apps };
+  return { urls: [...new Set(urls)], apps, hasScope: addresses.length > 0 || androidApps.length > 0 };
 }
 
 /**
@@ -263,6 +281,8 @@ const IDENTITY_SLOTS: ReadonlyMap<string, ReadonlyMap<string, keyof BwIdentity>>
   ['identity-document', new Map<string, keyof BwIdentity>([['identificationNumber', 'ssn'], ['birthDate', 'birthDate']])],
 ]);
 
+const OWN_IDENTITY_KEYS = ['email', 'company', 'jobTitle', 'username', 'birthDate'] as const;
+
 function identityOf(creds: Json[], own: Map<string, Field>): { identity: BwIdentity; extra: Field[] } {
   const identity: BwIdentity = {};
   const extra: Field[] = [];
@@ -285,7 +305,7 @@ function identityOf(creds: Json[], own: Map<string, Field>): { identity: BwIdent
     }
     extra.push(...fieldsOf(cred, taken));
   }
-  for (const slot of ['email', 'company', 'jobTitle', 'username', 'birthDate'] as const) {
+  for (const slot of OWN_IDENTITY_KEYS) {
     const held = own.get(slot);
     if (!held || identity[slot]) continue;
     identity[slot] = held.value;
@@ -303,6 +323,7 @@ interface Counts {
 }
 
 interface Run {
+  ownExport: boolean;
   items: ManagerItems;
   passkeys: FilePasskeys;
   keys: PasskeyKeys;
@@ -339,9 +360,17 @@ function addItem(item: Json, folderPath: string[], run: Run): void {
     ...p.own.values(),
   ];
 
-  if (p.basicAuth || p.passkeys.length > 0 || p.totps.length > 0 || p.generatedPassword) {
-    const { urls, apps } = scopeOf(item, p.basicAuth, counts);
-    const passkeys = p.passkeys.flatMap((c): SitePasskey[] => {
+  // Our writer omits an empty basic-auth group. Only a login gets scope.
+  const isCustomOwn = run.ownExport && p.own.get('customItem')?.value === '1';
+  const loginKind = p.basicAuth || p.passkeys.length > 0 || p.totps.length > 0 || p.generatedPassword;
+  const scopeOnly = run.ownExport && !isCustomOwn && !p.card && !ssh && !p.wifi && !p.person.length && !p.apiKeys.length;
+  const scope = loginKind || scopeOnly ? scopeOf(item, p.basicAuth, counts, p.fields) : null;
+  if (scope && (loginKind || scope.urls.length || scope.apps.length)) {
+    const { urls, apps, hasScope } = scope;
+    // Keep a failed site or app restriction distinct from a missing address.
+    const lostScope = hasScope && !urls.length && !apps.length;
+    if (lostScope) items.lostPasskeys(p.passkeys.length);
+    const passkeys = (lostScope ? [] : p.passkeys).flatMap((c): SitePasskey[] => {
       const hmac = isRecord(c.fido2Extensions) && isRecord(c.fido2Extensions.hmacCredentials) ? c.fido2Extensions.hmacCredentials : {};
       const withUv = asBase64url(hmac.credWithUV);
       const passkey = run.passkeys.add({
@@ -367,7 +396,7 @@ function addItem(item: Json, folderPath: string[], run: Run): void {
     };
     if (isEmptyPasskeyShell(login, p.passkeys.length, passkeys.length, fields.length)) return;
     // A passkey names its site; a login that names no site and no app takes it.
-    const sites = urls.length === 0 && apps.length === 0 && passkeys[0] ? [`https://${passkeys[0].rpId}`] : urls;
+    const sites = !hasScope && passkeys[0] ? [`https://${passkeys[0].rpId}`] : urls;
     for (const site of otherSites(passkeys, sites)) {
       items.warnings.push(i18n.t('importLog:bitwarden.passkeyOtherSite', { name: common.title || sites[0], site }));
     }
@@ -418,13 +447,64 @@ function addItem(item: Json, folderPath: string[], run: Run): void {
     });
     return;
   }
-  if (p.person.length > 0) {
+  if (p.person.length > 0 || (run.ownExport && OWN_IDENTITY_KEYS.some((key) => p.own.has(key)))) {
     const { identity, extra } = identityOf(p.person, p.own);
     items.identity({ ...common, identity, extra: [...extra, ...rest(...p.person)] });
     return;
   }
+  if (isCustomOwn) {
+    takeOwn('customItem');
+    const preset = takeOwn('customPreset');
+    const websiteVal = takeOwn('customWebsite');
+    const expiryVal = takeOwn('customExpiry');
+    const dateIdx = parseJsonIntSet(takeOwn('dateFields'));
+    const slots = parseJsonSlotMap(takeOwn('fieldSlots'));
+    const fields: Field[] = rest().map((f, idx) => ({
+      ...f,
+      ...(dateIdx.has(idx) && !f.hidden ? { type: 'date' as const } : {}),
+      ...(slots.has(idx) ? { slot: slots.get(idx) } : {}),
+    }));
+    items.custom({
+      ...common,
+      preset,
+      website: websiteVal,
+      ...(expiryVal && isValidExpiryDay(expiryVal) ? { expiry: expiryVal } : {}),
+      fields,
+    });
+    return;
+  }
   const lines = rest();
   if (p.notes.length > 0 || lines.length > 0) items.note({ ...common, extra: lines });
+  else if (run.ownExport && !p.unknown && !p.sshKey) counts.skippedUnknown++;
+}
+
+function parseJsonIntSet(raw: string): Set<number> {
+  const out = new Set<number>();
+  if (!raw) return out;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (Array.isArray(parsed)) {
+      for (const n of parsed) if (typeof n === 'number' && Number.isInteger(n)) out.add(n);
+    }
+  } catch { /* ignore malformed metadata */ }
+  return out;
+}
+
+function parseJsonSlotMap(raw: string): Map<number, string> {
+  const out = new Map<number, string>();
+  if (!raw) return out;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (isRecord(parsed)) {
+      for (const [k, v] of Object.entries(parsed)) {
+        const idx = Number(k);
+        if (Number.isInteger(idx) && typeof v === 'string' && v.length > 0 && v.length <= 64) {
+          out.set(idx, v);
+        }
+      }
+    }
+  } catch { /* ignore malformed metadata */ }
+  return out;
 }
 
 /** Each item's folder path, from the account's collections. An item two
@@ -474,7 +554,7 @@ export async function parseCxfJson(source: string): Promise<ParsedImport> {
 
   const keys = await loadPasskeyKeys();
   const counts: Counts = { truncatedItems: 0, truncatedCollections: 0, skippedUncertifiedApps: 0, skippedSshKeys: 0, skippedUnknown: 0 };
-  const run: Run = { items: new ManagerItems(), passkeys: new FilePasskeys(keys), keys, counts };
+  const run: Run = { ownExport: doc.exporterRpId === 'privacynotes.app', items: new ManagerItems(), passkeys: new FilePasskeys(keys), keys, counts };
   let taken = 0;
   for (const account of doc.accounts) {
     if (!isRecord(account)) continue;
@@ -506,7 +586,7 @@ export async function parseCxfJson(source: string): Promise<ParsedImport> {
   warn(counts.skippedUncertifiedApps, 'skippedUncertifiedApps');
   warn(counts.skippedSshKeys, 'skippedSshKeys');
   warn(counts.skippedUnknown, 'unknownTypes');
-  const parsed = items.result('cxf', msg('notCxf'));
+  const parsed = items.result('cxf', counts.skippedUnknown ? items.warnings.join('\n') : msg('notCxf'));
 
   // Collections as folders, built once so siblings share their ancestors.
   const pathOf = (n: { folderPath?: string[] }) => (n.folderPath ?? []).join('/');

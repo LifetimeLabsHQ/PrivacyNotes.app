@@ -3,16 +3,21 @@ import i18n from './i18n';
 import type { RegisterMap } from './registers';
 import {
   isSpaceOn,
+  isSpaceSectionOn,
+  isSpaceTrackersOn,
   liveSpaceIds,
   resolveSpaces,
   spaceDisplayName,
+  spaceHiddenSections,
   SPACE_SLOTS,
   type HiddenSpace,
   type ResolvedSpace,
   type SpaceId,
+  type SpaceSection,
   type SpareSpaceId,
   type SpaceView,
 } from './spaces';
+import type { View } from './views';
 
 export interface SpacesContextValue {
   spacesOn: boolean;
@@ -22,11 +27,28 @@ export interface SpacesContextValue {
   spaceById: ReadonlyMap<SpaceId, ResolvedSpace>;
   spaceName: (v: SpaceView) => string;
   isOn: (id: SpaceId) => boolean;
+  /** Whether trackers are visible in the currently viewed private space (or All spaces). */
+  trackersVisible: boolean;
+  /** Whether any active private space hides trackers while Spaces is enabled. */
+  trackersRestricted: boolean;
+  isSpaceTrackersOn: (id: SpaceId) => boolean;
+  setSpaceTrackers: (id: SpaceId, visible: boolean) => void;
+  /** Effective hidden sidebar views for the currently viewed private space (or All spaces). */
+  effectiveHiddenViews: View[];
+  spaceHiddenSections: (id: SpaceId) => SpaceSection[];
+  isSpaceSectionOn: (id: SpaceId, section: SpaceSection) => boolean;
+  setSpaceSection: (id: SpaceId, section: SpaceSection, visible: boolean) => void;
+  setSpaceHiddenSections: (id: SpaceId, hidden: readonly SpaceSection[]) => void;
   hiddenSpaces: HiddenSpace[];
+  occupied?: ReadonlySet<SpaceId>;
   storedRootCounts: ReadonlyMap<SpaceId, number>;
   liveRootCounts: ReadonlyMap<SpaceId, number>;
   emptyOffSlot: SpareSpaceId | null;
-  createSpace: (name: string, icon: string | null) => SpaceId | null;
+  createSpace: (
+    name: string,
+    icon: string | null,
+    opts?: { hiddenSections?: readonly SpaceSection[]; trackersVisible?: boolean },
+  ) => SpaceId | null;
   renameSpace: (id: SpaceId, name: string | null) => void;
   setSpaceIcon: (id: SpaceId, icon: string | null) => void;
   setSpaceOn: (id: SpareSpaceId, on: boolean) => void;
@@ -51,6 +73,15 @@ export const DEFAULT_SPACES_CONTEXT: SpacesContextValue = {
   },
   spaceName: (v) => spaceDisplayName({}, v, i18n.t),
   isOn: (id) => isSpaceOn({}, id),
+  trackersVisible: true,
+  trackersRestricted: false,
+  isSpaceTrackersOn: (id) => isSpaceTrackersOn({}, id),
+  setSpaceTrackers: noop,
+  effectiveHiddenViews: [],
+  spaceHiddenSections: (id) => spaceHiddenSections({}, id),
+  isSpaceSectionOn: (id, section) => isSpaceSectionOn({}, id, section),
+  setSpaceSection: noop,
+  setSpaceHiddenSections: noop,
   hiddenSpaces: [],
   storedRootCounts: EMPTY_COUNTS,
   liveRootCounts: EMPTY_COUNTS,

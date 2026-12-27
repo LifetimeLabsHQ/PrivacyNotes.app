@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import type { FooterStats } from './AppFooter';
-import { visibleFileItems } from '../FilesList';
+import { visibleFileItems } from '../filesListModel';
 import { formatBytes } from '../formatBytes';
 import { footerCounts } from '../stats';
 import type { View } from '../views';
@@ -24,14 +24,16 @@ export function useFooterStats(args: {
   listPrefs: ListPrefs;
   isNoteLocked: (n: LocalNote) => boolean;
   todayCount: number;
+  openTaskCount: number;
+  visibleTasks?: number;
   listedNotes: LocalNote[];
   gatedIdsKey: string;
 }) {
   const {
     displayState, view, markdownTags, markdownDir, t, gatedNoteIds, listPrefs, isNoteLocked, todayCount, listedNotes,
-    gatedIdsKey,
+    gatedIdsKey, openTaskCount, visibleTasks,
   } = args;
-  const { scopedFileItems, taskContainingNotes, scopedAllTasks, displayNotes } = displayState;
+  const { scopedFileItems, displayNotes } = displayState;
   const footerStats = useMemo((): FooterStats => {
     // Each view counts the rows it draws, under the same name its rail row
     // carries. Words are summed only where text is the content.
@@ -59,30 +61,29 @@ export function useFooterStats(args: {
     // Tasks counts the lists it draws and their open lines, by the rule the
     // rail's Tasks number follows: a line behind the PIN gate is not counted.
     if (view === 'tasks') {
-      const byId = new Map(taskContainingNotes.map((n) => [n.id, n]));
-      const open = scopedAllTasks.reduce((n, task) => {
-        if (task.checked) return n;
-        const parent = byId.get(task.noteId);
-        return parent && !isNoteLocked(parent) ? n + 1 : n;
-      }, 0);
-      const lists = taskContainingNotes.length;
-      return {
-        count: lists,
-        label: t('footerStats.lists', { count: lists }),
-        second: { count: open, label: t('footerStats.tasks', { count: open }) },
-      };
+      const count = visibleTasks ?? openTaskCount;
+      return { count, label: t('footerStats.tasks', { count }),
+        second: visibleTasks == null ? undefined : { count: openTaskCount, label: t('footerStats.openTotal') } };
     }
     // Calendar counts what its rail number counts: the items of today.
     if (view === 'calendar') {
       return { count: todayCount, label: t('footerStats.today') };
     }
+    // Views whose footer shows only an item count never display word counts:
+    // skip `footerCounts` so we do not run markdown word counting or populate
+    // `wordMemo` across hundreds of thousands of bookmarks/vault/contact rows.
+    const countTarget = view === 'dashboard' ? listedNotes : displayNotes;
+    if (view === 'vault' || view === 'bookmarks' || view === 'contacts' || view === 'drawings') {
+      let n = 0;
+      for (const item of countTarget) if (item.deleted === 0) n++;
+      if (view === 'vault') return { count: n, label: t('footerStats.items', { count: n }) };
+      if (view === 'bookmarks') return { count: n, label: t('footerStats.bookmarks', { count: n }) };
+      if (view === 'contacts') return { count: n, label: t('footerStats.contacts', { count: n }) };
+      return { count: n, label: t('footerStats.drawings', { count: n }) };
+    }
     // Home lists nothing; it counts the items its widgets read, as All would.
-    const s = footerCounts(view === 'dashboard' ? listedNotes : displayNotes, isNoteLocked);
+    const s = footerCounts(countTarget, isNoteLocked);
     const n = s.totalNotes;
-    if (view === 'vault') return { count: n, label: t('footerStats.items', { count: n }) };
-    if (view === 'bookmarks') return { count: n, label: t('footerStats.bookmarks', { count: n }) };
-    if (view === 'contacts') return { count: n, label: t('footerStats.contacts', { count: n }) };
-    if (view === 'drawings') return { count: n, label: t('footerStats.drawings', { count: n }) };
     const label =
       view === 'journal' ? t('footerStats.journals', { count: n })
       : view === 'trash' ? t('footerStats.trashed', { count: n })
@@ -94,7 +95,7 @@ export function useFooterStats(args: {
     // catalog load, or the label stays cached in the boot language forever.
     // gatedIdsKey: the lock predicate is a fresh function each render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [view, displayNotes, listedNotes, markdownDir, markdownTags, scopedFileItems, listPrefs, taskContainingNotes,
-      scopedAllTasks, todayCount, gatedIdsKey, t]);
+  }, [view, displayNotes, listedNotes, markdownDir, markdownTags, scopedFileItems, listPrefs,
+      openTaskCount, visibleTasks, todayCount, gatedIdsKey, t]);
   return { footerStats };
 }

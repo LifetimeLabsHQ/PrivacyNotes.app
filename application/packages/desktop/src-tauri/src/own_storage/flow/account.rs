@@ -31,8 +31,8 @@ fn check_op(pin: &Pin) -> Op {
 }
 
 impl Flow {
-    fn live_pending(&mut self, now: Instant) -> Option<&mut Pending> {
-        if self.pending.as_ref().is_some_and(|p| now.saturating_duration_since(p.since) >= PENDING_FOR) {
+    pub(super) fn live_pending(&mut self, now: Instant, now_ms: u64) -> Option<&mut Pending> {
+        if self.pending.as_ref().is_some_and(|p| super::restore::elapsed(now, now_ms, p.since, p.since_ms) >= PENDING_FOR) {
             self.pending = None;
         }
         self.pending.as_mut()
@@ -41,7 +41,7 @@ impl Flow {
     /// The window for a storage the setup is about to test.
     pub fn begin_ask(&mut self, pin: &Pin, now: Instant, now_ms: u64) -> Result<Ask, &'static str> {
         self.check_pause(now_ms)?;
-        if let Some(pending) = self.live_pending(now) {
+        if let Some(pending) = self.live_pending(now, now_ms) {
             if !pending.secret.stopped && pin.differs_in_style_only(&pending.pin) {
                 return Ok(prompt::for_style(pin));
             }
@@ -59,17 +59,20 @@ impl Flow {
             }
             (Kind::Confirm, Reply::Yes) => {
                 let id = self.next();
-                let pending = self.live_pending(now).filter(|p| !p.secret.stopped && pin.differs_in_style_only(&p.pin)).ok_or("no-pin")?;
+                let pending = self.live_pending(now, now_ms).filter(|p| !p.secret.stopped && pin.differs_in_style_only(&p.pin)).ok_or("no-pin")?;
                 pending.pin = pin;
                 pending.secret.id = id;
                 pending.passed = false;
                 pending.since = now;
+                pending.since_ms = now_ms;
+                self.pin_generation += 1;
                 Ok(())
             }
             (Kind::Secret, Reply::Secret(text)) => {
                 let text = checked_secret(&pin, text)?;
                 let secret = self.held(text, false);
-                self.pending = Some(Pending { pin, secret, since: now, passed: false });
+                self.pin_generation += 1;
+                self.pending = Some(Pending { pin, secret, since: now, since_ms: now_ms, passed: false });
                 Ok(())
             }
             _ => Err("failed"),
@@ -78,13 +81,14 @@ impl Flow {
 
     /// The setup was left: the pending storage goes, with its secret.
     pub fn cancel(&mut self) {
+        self.pin_generation += 1;
         self.pending = None;
     }
 
     /// Save the pending storage and its secret (rule 14). Answers where the
     /// secret is kept: `device`, or `memory` where the device has no store.
     pub fn commit(&mut self, now: Instant, env: &dyn Env) -> Result<&'static str, &'static str> {
-        let pending = self.live_pending(now).ok_or("no-pin")?;
+        let pending = self.live_pending(now, 0).ok_or("no-pin")?;
         if pending.secret.stopped {
             return Err("no-secret");
         }
@@ -95,7 +99,8 @@ impl Flow {
         let sealed = env.seal(&pin, &secret.text).ok();
         secret.on_device = sealed.is_some();
         let kept = if secret.on_device { "device" } else { "memory" };
-        self.pinned = Some(Pinned { pin, saved: true, sealed, sealed_stopped: false, secret: Some(secret), replaced: None, open_tried: true });
+        self.pin_generation += 1;
+        self.pinned = Some(Pinned { generation: self.next(), pin, saved: true, sealed, sealed_stopped: false, secret: Some(secret), replaced: None, open_tried: true });
         self.prior = None;
         self.last = None;
         if env.save(&self.disk()).is_err() {
@@ -123,7 +128,8 @@ impl Flow {
         if self.prior.is_none() {
             self.prior = replaced.filter(|p| p.saved);
         }
-        self.pinned = Some(Pinned { pin, saved: false, sealed: None, sealed_stopped: false, secret: Some(secret), replaced: None, open_tried: true });
+        self.pin_generation += 1;
+        self.pinned = Some(Pinned { generation: self.next(), pin, saved: false, sealed: None, sealed_stopped: false, secret: Some(secret), replaced: None, open_tried: true });
         self.prepare_check()
     }
 
@@ -173,11 +179,19 @@ impl Flow {
         Ok(Prepared { which: Which::Pinned, pin: pinned.pin.clone(), op, built, secret: secret.text.clone(), id: secret.id })
     }
 
+    /// Older views omit the generation. A bound call must still name the pin it opened.
+    pub fn prepare_bound(&mut self, which: Which, account: &str, op: Op, generation: Option<u64>, now: Instant, env: &dyn Env) -> Result<Prepared, &'static str> {
+        if which == Which::Pinned && generation.is_some() && generation != self.pinned.as_ref().map(|p| p.generation) {
+            return Err("no-pin");
+        }
+        self.prepare(which, account, op, now, env)
+    }
+
     /// A request of the web view, for the storage `which` of `account`.
     pub fn prepare(&mut self, which: Which, account: &str, op: Op, now: Instant, env: &dyn Env) -> Result<Prepared, &'static str> {
         match which {
             Which::Pending => {
-                let pending = self.live_pending(now).filter(|p| p.pin.account == account).ok_or("no-pin")?;
+                let pending = self.live_pending(now, 0).filter(|p| p.pin.account == account).ok_or("no-pin")?;
                 let built = request::build(&pending.pin, &op)?;
                 if pending.secret.stopped {
                     return Err("no-secret");
@@ -244,6 +258,7 @@ impl Flow {
                     Verdict::Refused if secret.save_on_pass && !pinned.saved => {
                         // Another device's storage whose first secret is refused:
                         // the storage saved before it comes back.
+                        self.pin_generation += 1;
                         self.pinned = self.prior.take();
                     }
                     Verdict::Refused if secret.save_on_pass => {
@@ -263,10 +278,18 @@ impl Flow {
         }
     }
 
+    // Check under the flow lock so a different account cannot arrive between status and removal.
+    pub fn can_remove_for(&self, account: &str) -> bool {
+        self.restore.is_none()
+            && self.pinned.as_ref().is_none_or(|p| p.pin.account == account)
+            && self.pending.as_ref().is_none_or(|p| p.pin.account == account)
+    }
+
     /// Rule 10: at a sign-out, an account switch, and once the move back has
     /// removed the storage's copies. The kind, host and port stay. A restore's
     /// session ends with it: no storage's secret outlives the person who typed it.
     pub fn remove(&mut self, env: &dyn Env) -> Result<(), &'static str> {
+        self.pin_generation += 1;
         self.restore = None;
         self.restore_capped = None;
         self.pending = None;
@@ -277,7 +300,8 @@ impl Flow {
         env.save(&self.disk()).map_err(|_| "io")
     }
 
-    pub fn status(&self, now: Instant) -> Status {
+    pub fn status(&mut self, now: Instant) -> Status {
+        self.live_pending(now, 0);
         let secret = match &self.pinned {
             None => "none",
             Some(Pinned { secret: Some(s), .. }) if s.stopped => "refused",
@@ -293,8 +317,9 @@ impl Flow {
             Some(Pinned { sealed: Some(_), open_tried: false, .. }) => "device",
             Some(_) => "none",
         };
-        let pending = self.pending.as_ref().filter(|p| now.saturating_duration_since(p.since) < PENDING_FOR);
+        let pending = self.pending.as_ref();
         Status {
+            pin_generation: self.pinned.as_ref().map(|p| p.generation),
             pinned: self.pinned.as_ref().map(|p| View::of(&p.pin)),
             secret,
             pending: pending.map(|p| View::of(&p.pin)),

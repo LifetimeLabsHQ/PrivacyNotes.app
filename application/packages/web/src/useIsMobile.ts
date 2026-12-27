@@ -10,7 +10,7 @@ const MQ = '(max-width: 1023px)';
  */
 const TOUCH_MQ = '(hover: none)';
 
-function useMediaQuery(query: string): boolean {
+export function useMediaQuery(query: string): boolean {
   // A place with no matchMedia (a test's jsdom) reads as no match.
   const [matches, setMatches] = useState(() =>
     typeof window !== 'undefined' && typeof window.matchMedia === 'function' ? window.matchMedia(query).matches : false

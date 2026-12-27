@@ -1,5 +1,8 @@
+import { ownsLocalData } from '../authStorage';
+import { hasLiveSignIn, signedOutSince, signInStamp } from '../liveSignIn';
 import { inNativeShell } from '../appShell';
 import { formatInstant } from '../intlFormat';
+import type { ObjectStore } from '../ownStorageObjects';
 import type { LoadedRecord } from '../ownStorageRecord';
 import type { Msg, TestOutcome } from '../ownStorageTest';
 import type { S3Transport } from '../s3Transport';
@@ -49,3 +52,18 @@ export const viewOf = (r: LoadedRecord, v: View): View =>
         : v === 'notes' && notesCanMove(r) ? 'notes'
           : 'connected';
 export const toneOf = (o: TestOutcome) => (!o.passed ? 'danger' : o.steps.some((s) => s.state === 'warn') ? 'warning' : 'success');
+
+/** Read-only null ObjectStore used when reverting an aborted move-in whose storage is unreachable. */
+export const CLOSED_OBJECTS: ObjectStore = {
+  put: async () => { throw new Error('storage closed'); },
+  get: async () => null,
+  head: async () => null,
+  remove: async () => { throw new Error('storage closed'); },
+  list: async () => null,
+  listShards: async () => null,
+};
+
+export function moveSessionEnded(account: string, key: Uint8Array): () => boolean {
+  const start = signInStamp();
+  return () => !hasLiveSignIn() || signedOutSince(start) || !ownsLocalData(account) || key.every((b) => b === 0);
+}

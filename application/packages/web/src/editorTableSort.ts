@@ -6,7 +6,7 @@ import i18n, { activeLocale } from './i18n';
 import { TIP_PILL, positionClasses } from './HoverLabel';
 import { blockContains, touchesTopBlock } from './editorDirection';
 import { isFormulaText } from './tableFormula';
-import { stripToPlainText } from './notesViewUtils';
+import { previewLines, stripToPlainText } from './notesViewUtils/previewText';
 
 /**
  * Sort a table by a column (#636): a faint arrow at the end of each header
@@ -54,9 +54,11 @@ function cellSortText(cell: ProseMirrorNode, toMarkdown: ToMarkdown): string {
   if (hit !== undefined) return hit;
   const markdown = toMarkdown(cell);
   // Not cached: the serializer is not there yet, and the next read has it.
-  if (markdown === null) return cell.textContent.trim();
-  const text = markdown
-    .split(/\r?\n/)
+  if (markdown === null) {
+    const spoiler = cell.type.schema.marks.spoiler;
+    return spoiler && cell.rangeHasMark(0, cell.content.size, spoiler) ? '•••' : cell.textContent.trim();
+  }
+  const text = previewLines(markdown)
     .map(stripToPlainText)
     .filter(Boolean)
     .join(' ')
@@ -212,20 +214,18 @@ export function sortTableColumn(view: EditorView, tablePos: number, col: number,
   if (order.every((v, i) => v === i)) return;
   // An array, not a Fragment: replaceWith builds the fragment with its own
   // copy of the model, and two copies are loaded.
-  const content = [rows[0]!, ...order.map((i) => body[i]!)];
-  const tr = state.tr.replaceWith(tablePos + 1, tablePos + table.nodeSize - 1, content);
-  // The replace maps a caret inside the table to its end; put it back in its
-  // own row, which has moved. Every row keeps its size, so the offset holds.
-  const rowStart = (index: number, list: readonly ProseMirrorNode[]) => tablePos + 1 + list.slice(0, index).reduce((n, r) => n + r.nodeSize, 0);
+  const content = order.map((i) => body[i]!);
+  const bodyStart = tablePos + 1 + rows[0]!.nodeSize;
+  const bodyEnd = tablePos + table.nodeSize - 1;
+  const tr = state.tr.replaceWith(bodyStart, bodyEnd, content);
+  // A caret in the header stays put. Every moved row keeps its size, so the offset holds.
   const head = state.selection.head;
-  if (state.selection.empty && head > tablePos && head < tablePos + table.nodeSize) {
-    let index = 0;
-    while (index < rows.length && rowStart(index + 1, rows) <= head) index++;
-    if (index > 0) {
-      const newIndex = order.indexOf(index - 1) + 1;
-      const pos = rowStart(newIndex, content) + (head - rowStart(index, rows));
-      tr.setSelection(TextSelection.near(tr.doc.resolve(pos)));
-    }
+  if (state.selection.empty && head > bodyStart && head < bodyEnd) {
+    const offset = head - tablePos - 1;
+    const row = table.childAfter(offset);
+    const newIndex = order.indexOf(row.index - 1);
+    const start = content.slice(0, newIndex).reduce((pos, r) => pos + r.nodeSize, bodyStart);
+    tr.setSelection(TextSelection.near(tr.doc.resolve(start + (offset - row.offset))));
   }
   // Its own undo step, even when two clicks come close together.
   view.dispatch(closeHistory(tr).scrollIntoView());

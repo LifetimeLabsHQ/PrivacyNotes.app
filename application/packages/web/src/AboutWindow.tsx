@@ -4,7 +4,7 @@ import { VERSION } from './version';
 import { LogoIcon } from './LogoIcon';
 import { Brand } from './Brand';
 import { useEscapeToClose } from './useEscapeToClose';
-import { marketingHomeHref, siteHref } from './siteLinks';
+import { downloadsHref, marketingHomeHref, siteHref } from './siteLinks';
 import { activeLocale } from './languages';
 import { helpPath } from './localeRoutes';
 import { matchesKey } from './shortcutMatch';
@@ -67,7 +67,7 @@ export default function AboutWindow() {
         <button onClick={() => void openExternal(marketingHomeHref())} className={buttonClass}>
           PrivacyNotes.app
         </button>
-        <button onClick={() => void openExternal(`${marketingHomeHref()}#downloads`)} className={buttonClass}>
+        <button onClick={() => void openExternal(downloadsHref())} className={buttonClass}>
           {t('header.downloads')}
         </button>
         <button onClick={() => void openExternal(siteHref('/themes'))} className={buttonClass}>

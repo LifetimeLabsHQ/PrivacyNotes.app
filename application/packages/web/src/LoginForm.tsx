@@ -1,12 +1,12 @@
 import { VaultFieldAction } from './ui/VaultFieldAction';
+import { createPortal } from 'react-dom';
 import { LoginPersona } from './LoginPersona';
-import { Button, ButtonRow, DashedAddButton, PinProtectToggle } from './ui';
+import { Button, ButtonRow, DashedAddButton, DeleteButton } from './ui';
 import { VaultFormActions } from './ui/VaultFormActions';
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useIsSmallScreen } from './useIsMobile';
 import { useTranslation } from 'react-i18next';
-import { Calendar, Fingerprint, Globe, Lock, NotePencil, Paperclip, Scan, Shield, Tag, Trash, Upload, User } from './icons';
-import { hasPin } from './pin';
+import { Certificate, Fingerprint, Globe, Key, Lock, Scan, Shield, SignIn, Tag, Trash, Upload, User, UserCircleDashed } from './icons';
 import { HoverLabel } from './HoverLabel';
 import { useCopyToClipboard } from './clipboard';
 import { parseTotpInput, parseTotpScan, generateTotpCode, totpSecondsRemaining, type ParsedTotpUri } from '@notes/shared';
@@ -14,24 +14,28 @@ import { proUnlocked } from './demo';
 import { lazyModal } from './chunkLoad';
 import { groupTotpCode } from './TotpRing';
 import { domainFromUrlString } from './favicon';
-import { PasswordField } from './PasswordText';
+import { PasswordField, usePasswordReveal } from './PasswordText';
 import { StrengthWord, usePasswordStrength } from './PasswordStrengthLine';
 import { PasswordHealth } from './PasswordHealth';
-import { FIELD_BUTTON, FIELD_CLASS, FieldLabel, NO_TEXT_ASSIST } from './formFields';
+import { FIELD_BUTTON, FIELD_CLASS, FieldLabel, NO_TEXT_ASSIST, VAULT_MAX } from './formFields';
 import { NotesField } from './NotesField';
 import { PasswordGeneratorModal } from './PasswordGenerator';
 import type { UpgradeTrigger } from './UpgradeModal';
-import { newLoginField, type LoginExtras, type LoginField } from './loginExtras';
+import { SIGN_IN_NAMES, newLoginField, type LoginExtras, type LoginField } from './loginExtras';
 import { CustomFieldList } from './CustomFields';
+import { SignInChip, SignInField } from './SignInMethod';
 import { ConfirmModal } from './ConfirmModal';
 import { effectiveDateOrder, formatDay, formatInstant, useDateFormatKey } from './intlFormat';
 import { intlLocale } from './languages';
 import { useWeekStart } from './MonthGrid';
 import type { SitePasskey } from '@notes/shared';
-import { VaultAddBar, type VaultAddChip } from './VaultAddBar';
+import { VaultAddBar, vaultSectionChips, type VaultAddChip } from './VaultAddBar';
 import { vaultFiles } from './vaultBody';
 import { VaultExpiryFields } from './VaultExpiryFields';
 import type { VaultDayAlert } from './vaultExpiry';
+import { PERSONAS_OFFERED } from './personaLaunch';
+import { usePersonaLinks } from './personaLinksContext';
+import { loginPersonaId } from './loginBody';
 
 /** The types a login's custom field can take. */
 const LOGIN_FIELD_TYPES = ['text', 'date', 'hidden', 'question'] as const;
@@ -52,10 +56,9 @@ interface LoginFormProps {
   title: string;
   body: string;
   locked: boolean;
-  pinProtected: boolean;
+  pinControl: ReactNode;
   onTitleChange: (id: string, title: string) => void;
   onBodyChange: (id: string, body: string) => void;
-  onPinProtectedChange: (id: string, value: boolean) => void;
   onSave: () => void;
   onCancel: () => void;
   isNew: boolean;
@@ -76,7 +79,7 @@ interface LoginFormProps {
   onExpiryAlertsChange?: (alerts: VaultDayAlert[] | undefined) => void;
   /** Optional Files section so attachments can be managed while editing too. */
   files?: ReactNode;
-  /** Portal slot in the tag/folder row beside Folder for the Persona chip. */
+  /** Portal slot in the tag/folder row beside Folder for Persona and OAuth. */
   personaChipSlot?: HTMLElement | null;
 }
 
@@ -85,10 +88,9 @@ export function LoginForm({
   title,
   body,
   locked,
-  pinProtected,
+  pinControl,
   onTitleChange,
   onBodyChange,
-  onPinProtectedChange,
   onSave,
   onCancel,
   isNew,
@@ -109,14 +111,10 @@ export function LoginForm({
   const data = parseLoginBody(body);
   const strength = usePasswordStrength(data.password, data.username, data.url);
   const { copy, copied } = useCopyToClipboard();
-  // Never memoize this. Settings opens over a mounted form, so a PIN
-  // can appear or vanish while the toggle below is on screen, and
-  // localStorage fires nothing that would refresh a frozen value.
-  const pinConfigured = hasPin();
-  const [showPassword, setShowPassword] = useState(false);
+  const [showPassword, setShowPassword, passwordRef] = usePasswordReveal();
   const [generatorTarget, setGeneratorTarget] = useState<
     | { kind: 'password' }
-    | { kind: 'username' }
+    | { kind: 'username'; index?: number }
     | { kind: 'field'; id: string; initialMode: 'password' | 'passphrase' }
     | null
   >(null);
@@ -127,6 +125,8 @@ export function LoginForm({
   const [pendingTotpReplace, setPendingTotpReplace] = useState<ParsedTotpUri | null>(null);
   const qrFileInputRef = useRef<HTMLInputElement | null>(null);
   const urlRef = useRef<HTMLInputElement>(null);
+  const extraUsernames = extras.extraUsernames ?? [];
+  const setUsernames = (next: string[]) => onExtrasChange({ ...extras, extraUsernames: next });
   const setUrls = (extraUrls: string[]) => onExtrasChange({ ...extras, extraUrls });
   const setFields = (fields: LoginField[]) => onExtrasChange({ ...extras, fields });
   const patchField = (id: string, patch: Partial<LoginField>) =>
@@ -232,16 +232,22 @@ export function LoginForm({
   useDateFormatKey();
   const weekStart = useWeekStart();
   const hasFiles = vaultFiles(body).length > 0;
+  const [showSignIn, setShowSignIn] = useState(false);
+  const [personaOpenSignal, setPersonaOpenSignal] = useState(0);
+  const [addPassword, setAddPassword] = useState(false);
+  const [editingKey, setEditingKey] = useState(false);
   const [showTotp, setShowTotp] = useState(Boolean(data.totp.trim()));
-  const [showFields, setShowFields] = useState(extras.fields.length > 0);
   const [showExpiry, setShowExpiry] = useState(Boolean(expiryDay));
   const [showNotes, setShowNotes] = useState(Boolean(data.notes));
   const [showFiles, setShowFiles] = useState(hasFiles);
 
   useEffect(() => {
     const parsed = parseLoginBody(body);
+    setShowSignIn(false);
+    setPersonaOpenSignal(0);
+    setAddPassword(false);
+    setEditingKey(false);
     setShowTotp(Boolean(parsed.totp.trim()));
-    setShowFields(extras.fields.length > 0);
     setShowExpiry(Boolean(expiryDay));
     setShowNotes(Boolean(parsed.notes));
     setShowFiles(vaultFiles(body).length > 0);
@@ -250,68 +256,91 @@ export function LoginForm({
   }, [noteId]);
 
   useEffect(() => { if (data.totp.trim()) setShowTotp(true); }, [data.totp]);
-  useEffect(() => { if (extras.fields.length > 0) setShowFields(true); }, [extras.fields.length]);
   useEffect(() => { if (expiryDay) setShowExpiry(true); }, [expiryDay]);
 
+  const isSmall = useIsSmallScreen();
+  const personaLinks = usePersonaLinks();
+  const hasLinkedPersona = Boolean(loginPersonaId(body));
+  const signInOpen = showSignIn || (isSmall && Boolean(extras.signIn));
+  const recoveryLabel = t('loginForm.recoveryField');
+  const hasRecoveryField = extras.fields.some((f) => f.label.trim().toLowerCase() === recoveryLabel.toLowerCase());
+  const licenseKeyLabel = t('loginForm.licenseKeyField');
+  const hasLicenseKeyField = extras.fields.some((f) => f.label.trim().toLowerCase() === licenseKeyLabel.toLowerCase());
+
   const addChips: VaultAddChip[] = [];
-  if (!showTotp && !data.totp.trim()) {
-    addChips.push({
-      key: 'totp',
-      label: t('loginForm.totpLabel'),
-      icon: <Shield />,
-      onAdd: () => setShowTotp(true),
-    });
-  }
-  if (extras.extraUrls.length === 0) {
-    addChips.push({
-      key: 'url',
-      label: t('shell:contacts.addWebsite'),
-      icon: <Globe />,
-      onAdd: () => setUrls(['']),
-    });
-  }
-  if (!showFields && extras.fields.length === 0) {
+  if (extras.fields.length === 0) {
     addChips.push({
       key: 'field',
-      label: t('shell:contacts.addField'),
+      label: t('shell:repeat.custom'),
       icon: <Tag />,
       onAdd: () => {
-        setShowFields(true);
         setFields([...extras.fields, newLoginField('text')]);
       },
     });
   }
-  if (onExpiryDayChange && onExpiryAlertsChange && !showExpiry && !expiryDay) {
+  const passwordVisible = !extras.signIn || Boolean(data.password) || addPassword;
+  if (!passwordVisible) {
     addChips.push({
-      key: 'expiry',
-      label: t('shell:vaultItem.fieldExpires'),
-      icon: <Calendar />,
-      onAdd: () => setShowExpiry(true),
+      key: 'password',
+      label: t('loginForm.passwordLabel'),
+      icon: <Lock />,
+      onAdd: () => setAddPassword(true),
     });
   }
-  if (!showNotes && !data.notes) {
+  if (isSmall && !signInOpen) {
     addChips.push({
-      key: 'notes',
-      label: t('common:cardForm.notes'),
-      icon: <NotePencil />,
-      onAdd: () => setShowNotes(true),
+      key: 'oauth',
+      label: t('loginForm.oauth'),
+      icon: <SignIn />,
+      onAdd: () => setShowSignIn(true),
     });
   }
-  if (files && !showFiles && !hasFiles) {
+  if (isSmall && !locked && PERSONAS_OFFERED && Boolean(personaLinks) && !hasLinkedPersona) {
     addChips.push({
-      key: 'files',
-      label: t('editor:toolbar.attachFile'),
-      icon: <Paperclip />,
-      onAdd: () => setShowFiles(true),
+      key: 'persona',
+      label: t('shell:vaultItem.badgePersona'),
+      icon: <UserCircleDashed />,
+      onAdd: () => setPersonaOpenSignal((n) => n + 1),
     });
   }
+  if (!showTotp && !data.totp.trim()) {
+    addChips.push({
+      key: 'totp',
+      label: t('security:modal.tabTwoFactor'),
+      icon: <Shield />,
+      onAdd: () => { setShowTotp(true); setEditingKey(true); },
+    });
+  }
+  if (!hasRecoveryField) {
+    addChips.push({
+      key: 'recovery',
+      label: recoveryLabel,
+      icon: <Key />,
+      onAdd: () => {
+        setFields([...extras.fields, newLoginField('hidden', recoveryLabel)]);
+      },
+    });
+  }
+  if (!hasLicenseKeyField) {
+    addChips.push({
+      key: 'licenseKey',
+      label: licenseKeyLabel,
+      icon: <Certificate />,
+      onAdd: () => {
+        setFields([...extras.fields, newLoginField('hidden', licenseKeyLabel)]);
+      },
+    });
+  }
+  addChips.push(...vaultSectionChips(t, {
+    expiry: onExpiryDayChange && onExpiryAlertsChange && !showExpiry && !expiryDay ? () => setShowExpiry(true) : undefined,
+    notes: !showNotes && !data.notes ? () => setShowNotes(true) : undefined,
+    files: files && !showFiles && !hasFiles ? () => setShowFiles(true) : undefined,
+  }));
 
   const [personaQuestionSlot, setPersonaQuestionSlot] = useState<HTMLDivElement | null>(null);
-
-  const websitesLast = useIsSmallScreen();
   const username = (
     <div>
-      <FieldLabel icon={<User />}>{t('loginForm.usernameLabel')}</FieldLabel>
+      <FieldLabel icon={<User />}>{extras.signIn ? t('loginForm.signInAccount', { provider: SIGN_IN_NAMES[extras.signIn] }) : t('loginForm.usernameLabel')}</FieldLabel>
       <div className="flex gap-1.5">
         <input
           type="text"
@@ -319,6 +348,7 @@ export function LoginForm({
           onChange={(e) => updateBody({ username: e.target.value })}
           placeholder="user@example.com"
           disabled={locked}
+          maxLength={VAULT_MAX.value}
           autoComplete="off"
           {...NO_TEXT_ASSIST}
           className={fieldClass}
@@ -331,11 +361,63 @@ export function LoginForm({
           />
         )}
         <VaultFieldAction kind="copy"
+          disabled={!data.username.trim()}
+          position={locked || extraUsernames.length >= 20 ? 'above-end' : 'above'}
           onClick={() => copy(data.username, 'username')}
           active={copied === 'username'}
           title={t('loginForm.copyUsername')}
         />
+        {!locked && extraUsernames.length < 20 && (
+          <VaultFieldAction
+            kind="add"
+            position="above-end"
+            title={t('loginForm.addUsername')}
+            onClick={() => setUsernames([...extraUsernames, ''])}
+          />
+        )}
       </div>
+      {extraUsernames.length > 0 && (
+        <div className="mt-1.5 space-y-1.5">
+          {extraUsernames.map((extraUser, i) => (
+            <div key={i} className="flex items-center gap-1.5">
+              <input
+                type="text"
+                value={extraUser}
+                onChange={(e) => setUsernames(extraUsernames.map((u, j) => (j === i ? e.target.value : u)))}
+                placeholder="user@example.com"
+                disabled={locked}
+                maxLength={VAULT_MAX.value}
+                autoComplete="off"
+                {...NO_TEXT_ASSIST}
+                aria-label={t('loginForm.usernameLabel')}
+                className={fieldClass}
+              />
+              {!locked && (
+                <VaultFieldAction
+                  kind="generate"
+                  title={t('loginForm.generateUsername')}
+                  onClick={() => setGeneratorTarget({ kind: 'username', index: i })}
+                />
+              )}
+              <VaultFieldAction kind="copy"
+                disabled={!extraUser.trim()}
+                onClick={() => copy(extraUser, `username-${i}`)}
+                active={copied === `username-${i}`}
+                title={t('loginForm.copyUsername')}
+              />
+              {!locked && (
+                <DeleteButton
+                  kind="remove"
+                  label={t('loginForm.removeUsername')}
+                  position="above-end"
+                  tabIndex={-1}
+                  onConfirm={() => setUsernames(extraUsernames.filter((_, j) => j !== i))}
+                />
+              )}
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
   const website = (
@@ -350,15 +432,26 @@ export function LoginForm({
           onBlur={handleUrlBlur}
           placeholder="https://github.com"
           disabled={locked}
+          maxLength={VAULT_MAX.url}
           autoComplete="off"
           {...NO_TEXT_ASSIST}
           className={fieldClass}
         />
         <VaultFieldAction kind="copy"
+          disabled={!data.url.trim()}
+          position={locked || extras.extraUrls.length >= 20 ? 'above-end' : 'above'}
           onClick={() => copy(data.url, 'url')}
           active={copied === 'url'}
           title={t('shell:contextMenu.copyBookmarkUrl')}
         />
+        {!locked && extras.extraUrls.length < 20 && (
+          <VaultFieldAction
+            kind="add"
+            position="above-end"
+            title={t('shell:contacts.addWebsite')}
+            onClick={() => setUrls([...extras.extraUrls, ''])}
+          />
+        )}
       </div>
       {urlHint && (
         <p className="mt-1 text-meta text-warning">{urlHint}</p>
@@ -366,132 +459,171 @@ export function LoginForm({
     </div>
   );
   const extraWebsites = (
-    <>
-      <div className="space-y-1.5">
-        {extras.extraUrls.map((url, i) => (
-          <div key={i} className="flex gap-1.5">
-            <input
-              type="url"
-              value={url}
-              onChange={(e) => setUrls(extras.extraUrls.map((u, j) => (j === i ? e.target.value : u)))}
-              placeholder="https://"
-              disabled={locked}
-              autoComplete="off"
-              {...NO_TEXT_ASSIST}
-              aria-label={t('loginForm.websiteLabel')}
-              className={fieldClass}
+    <div className="space-y-1.5">
+      {extras.extraUrls.map((url, i) => (
+        <div key={i} className="flex items-center gap-1.5">
+          <input
+            type="url"
+            value={url}
+            onChange={(e) => setUrls(extras.extraUrls.map((u, j) => (j === i ? e.target.value : u)))}
+            placeholder="https://"
+            disabled={locked}
+            maxLength={VAULT_MAX.url}
+            autoComplete="off"
+            {...NO_TEXT_ASSIST}
+            aria-label={t('loginForm.websiteLabel')}
+            className={fieldClass}
+          />
+          <VaultFieldAction kind="copy" disabled={!url.trim()} onClick={() => copy(url, `url-${i}`)} active={copied === `url-${i}`} title={t('shell:contextMenu.copyBookmarkUrl')} />
+          {!locked && (
+            <DeleteButton
+              kind="remove"
+              label={t('loginForm.removeWebsite')}
+              position="above-end"
+              tabIndex={-1}
+              onConfirm={() => setUrls(extras.extraUrls.filter((_, j) => j !== i))}
             />
-            <VaultFieldAction kind="copy" onClick={() => copy(url, `url-${i}`)} active={copied === `url-${i}`} title={t('shell:contextMenu.copyBookmarkUrl')} />
-            {!locked && (
-              <HoverLabel label={t('loginForm.removeWebsite')} position="start">
-                <button type="button" onClick={() => setUrls(extras.extraUrls.filter((_, j) => j !== i))} aria-label={t('loginForm.removeWebsite')} className={FIELD_BUTTON}>
-                  <Trash />
-                </button>
-              </HoverLabel>
-            )}
-          </div>
-        ))}
-      </div>
-      {!locked && (
-        <DashedAddButton
-          fullWidth
-          className="mt-2"
-          onClick={() => setUrls([...extras.extraUrls, ''])}
-        >
-          {t('shell:contacts.addWebsite')}
-        </DashedAddButton>
-      )}
-    </>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+
+  const signInChip = (
+    <SignInChip
+      value={extras.signIn}
+      expanded={showSignIn}
+      onToggle={locked ? undefined : () => setShowSignIn((open) => !open)}
+    />
   );
 
   return (
     /* Width comes from VAULT_COLUMN on the VaultItem wrapper. */
-    <div className="flex-1 overflow-y-auto p-6">
+    <div className="flex-1 px-4 sm:px-6 pt-3 pb-5">
       <div className="space-y-4">
-        {/* Persona chip portals into the tag/folder row beside Folder when mounted inside the pane;
-            falls back inline here in standalone mounts. Replace-typed prompt spans full width above fields. */}
+        {/* Wide screens portal Persona and OAuth into the tag row; phones keep
+            unlinked triggers in VaultAddBar and show an active Persona inline. */}
         <div className="flex flex-wrap items-center gap-2 empty:hidden">
-          <LoginPersona noteId={noteId} body={body} fields={extras.fields} isNew={isNew} locked={locked} onBodyChange={onBodyChange} onFieldsChange={setFields} chipSlot={personaChipSlot} questionSlot={personaQuestionSlot} />
+          <LoginPersona
+            noteId={noteId}
+            body={body}
+            fields={extras.fields}
+            isNew={isNew}
+            locked={locked}
+            onBodyChange={onBodyChange}
+            onFieldsChange={setFields}
+            chipSlot={isSmall ? null : personaChipSlot}
+            questionSlot={personaQuestionSlot}
+            compact={isSmall}
+            openSignal={personaOpenSignal}
+          />
+          {!isSmall && (personaChipSlot ? createPortal(signInChip, personaChipSlot) : signInChip)}
         </div>
         <div ref={setPersonaQuestionSlot} className="empty:hidden" />
 
-        {/* Username + Website paired from sm up. Below sm the column has room
-            for one field a row, and the address follows the credentials there
-            (as in the item's view), so the row is Username alone (#1277). */}
-        {websitesLast ? username : (
-          <div className="grid grid-cols-2 gap-3">
-            {username}
-            {website}
+        {signInOpen && (
+          <SignInField
+            value={extras.signIn ?? null}
+            locked={locked}
+            onChange={(signIn) => {
+              onExtrasChange({ ...extras, signIn });
+              if (isSmall && !signIn) setShowSignIn(false);
+            }}
+          />
+        )}
+
+        {/* Stacked in natural login and view order: Username, Password, 2FA, Website. */}
+        {username}
+
+        {/* Password with inline Reveal, Generate, Copy */}
+        {passwordVisible && (
+          <div>
+            <FieldLabel icon={<Lock />} end={<StrengthWord strength={strength} />}>{t('loginForm.passwordLabel')}</FieldLabel>
+            <div className="flex gap-1.5">
+              <PasswordField
+                inputRef={passwordRef}
+                value={data.password}
+                onChange={(e) => {
+                  // Keep the field mounted when replacing a password on a provider login.
+                  setAddPassword(true);
+                  updateBody({ password: e.target.value });
+                }}
+                revealed={showPassword}
+                disabled={locked}
+                maxLength={VAULT_MAX.secret}
+                placeholder={t('loginForm.passwordPlaceholder')}
+                fieldClass={fieldClass}
+                strength={strength}
+              />
+              <VaultFieldAction kind="reveal" active={showPassword} title={showPassword ? t('loginForm.hidePassword') : t('loginForm.showPassword')} onClick={() => setShowPassword(!showPassword)} />
+              {!locked && (
+                <VaultFieldAction
+                  kind="generate"
+                  title={t('loginForm.generatePassword')}
+                  onClick={() => setGeneratorTarget({ kind: 'password' })}
+                />
+              )}
+              <VaultFieldAction kind="copy"
+                disabled={!data.password}
+                position="above-end"
+                onClick={() => copy(data.password, 'password', { secret: true })}
+                active={copied === 'password'}
+                title={t('loginForm.copyPassword')}
+              />
+            </div>
           </div>
         )}
 
-        {/* Password with inline Reveal, Generate, Copy */}
-        <div>
-          <FieldLabel icon={<Lock />} end={<StrengthWord strength={strength} />}>{t('loginForm.passwordLabel')}</FieldLabel>
-          <div className="flex gap-1.5">
-            <PasswordField
-              value={data.password}
-              onChange={(e) => updateBody({ password: e.target.value })}
-              revealed={showPassword}
-              disabled={locked}
-              placeholder={t('loginForm.passwordPlaceholder')}
-              fieldClass={fieldClass}
-              strength={strength}
-            />
-            <VaultFieldAction kind="reveal" active={showPassword} title={showPassword ? t('loginForm.hidePassword') : t('loginForm.showPassword')} onClick={() => setShowPassword(!showPassword)} />
-            {!locked && (
-              <VaultFieldAction
-                kind="generate"
-                title={t('loginForm.generatePassword')}
-                onClick={() => setGeneratorTarget({ kind: 'password' })}
-              />
-            )}
-            <VaultFieldAction kind="copy"
-              onClick={() => copy(data.password, 'password', { secret: true })}
-              active={copied === 'password'}
-              title={t('loginForm.copyPassword')}
-            />
-          </div>
-          {generatorTarget && (
-            <PasswordGeneratorModal
-              isPro={isPro}
-              initialMode={generatorTarget.kind === 'field' ? generatorTarget.initialMode : generatorTarget.kind}
-              siteHint={data.url || title}
-              onOpenUpgrade={() => onOpenUpgrade('passphrase')}
-              onGenerate={(value, kind) => {
-                if (generatorTarget.kind === 'field') {
-                  patchField(generatorTarget.id, { value });
-                  setFieldRevealSignals((prev) => ({ ...prev, [generatorTarget.id]: (prev[generatorTarget.id] ?? 0) + 1 }));
-                } else if (kind === 'username') {
-                  updateBody({ username: value });
+        {generatorTarget && (
+          <PasswordGeneratorModal
+            isPro={isPro}
+            initialMode={generatorTarget.kind === 'field' ? generatorTarget.initialMode : generatorTarget.kind}
+            siteHint={data.url || title}
+            onOpenUpgrade={() => onOpenUpgrade('passphrase')}
+            onGenerate={(value, kind) => {
+              if (generatorTarget.kind === 'field') {
+                patchField(generatorTarget.id, { value });
+                setFieldRevealSignals((prev) => ({ ...prev, [generatorTarget.id]: (prev[generatorTarget.id] ?? 0) + 1 }));
+              } else if (kind === 'username') {
+                if (generatorTarget.kind === 'username' && generatorTarget.index !== undefined) {
+                  const idx = generatorTarget.index;
+                  setUsernames(extraUsernames.map((u, j) => (j === idx ? value : u)));
                 } else {
-                  updateBody({ password: value });
-                  setShowPassword(true);
+                  updateBody({ username: value });
                 }
-                setGeneratorTarget(null);
-              }}
-              onClose={() => setGeneratorTarget(null)}
-            />
-          )}
-        </div>
-
-        {/* Extra websites (shown when present) */}
-        {!websitesLast && extras.extraUrls.length > 0 && (
-          <div>
-            <FieldLabel icon={<Globe />}>{t('loginForm.websiteLabel')}</FieldLabel>
-            {extraWebsites}
-          </div>
+              } else {
+                updateBody({ password: value });
+                setShowPassword(true);
+              }
+              setGeneratorTarget(null);
+            }}
+            onClose={() => setGeneratorTarget(null)}
+          />
         )}
 
         {/* Authenticator key (TOTP) - shown when open or populated */}
-        {(showTotp || Boolean(data.totp.trim())) && (
+        {totpParams && totpCode && !editingKey ? (
+          <div>
+            <FieldLabel icon={<Shield />}>{t('security:mfaPrompt.codeLabel')}</FieldLabel>
+            <div className="flex items-center gap-1.5">
+              <div className="flex flex-1 flex-wrap items-center gap-x-2">
+                <span dir="ltr" className="font-mono tracking-wider tabular-nums">{groupTotpCode(totpCode)}</span>
+                <span className="text-meta text-pn-muted tabular-nums">{t('loginForm.totpExpiresIn', { seconds: totpSecondsLeft })}</span>
+              </div>
+              {!locked && <Button action="edit" onClick={() => setEditingKey(true)} />}
+              <VaultFieldAction kind="copy" position="above-end" active={copied === 'totpCode'} title={t('shell:vaultItem.copyCode')}
+                onClick={() => copy(generateTotpCode(totpParams, Date.now()), 'totpCode', { secret: true })}
+              />
+            </div>
+          </div>
+        ) : (showTotp || Boolean(data.totp.trim())) && (
           <div>
             <FieldLabel icon={<Shield />}>{t('loginForm.totpLabel')}</FieldLabel>
             <div className="flex gap-1.5">
               <input
                 type="text"
                 value={data.totp}
-                onChange={(e) => { updateBody({ totp: e.target.value }); if (qrUploadError) setQrUploadError(''); }}
+                onChange={(e) => { setEditingKey(true); updateBody({ totp: e.target.value }); if (qrUploadError) setQrUploadError(''); }}
                 onPaste={(e) => {
                   if (locked) return;
                   const items = e.clipboardData?.items;
@@ -509,11 +641,14 @@ export function LoginForm({
                 }}
                 placeholder={t('loginForm.totpPlaceholder')}
                 disabled={locked}
+                maxLength={VAULT_MAX.secret}
                 autoComplete="off"
                 {...NO_TEXT_ASSIST}
                 className={`${fieldClass} font-mono`}
               />
               <VaultFieldAction kind="copy"
+                disabled={!data.totp.trim()}
+                position="above-end"
                 onClick={() => copy(data.totp, 'totp', { secret: true })}
                 active={copied === 'totp'}
                 title={t('loginForm.copyTotp')}
@@ -561,6 +696,9 @@ export function LoginForm({
                 <span className="tabular-nums">· {t('loginForm.totpExpiresIn', { seconds: totpSecondsLeft })}</span>
               </p>
             )}
+            {totpParams && !locked && (
+              <Button action="done" className="mt-2" onClick={() => setEditingKey(false)} />
+            )}
             {scanningTotp && (
               <Suspense fallback={null}>
                 <QrScannerModalLazy
@@ -596,15 +734,40 @@ export function LoginForm({
           />
         )}
 
-        {websitesLast && (
-          <div>
-            {website}
-            {extras.extraUrls.length > 0 && <div className="mt-1.5">{extraWebsites}</div>}
-          </div>
+        <div>
+          {website}
+          {extras.extraUrls.length > 0 && <div className="mt-1.5">{extraWebsites}</div>}
+        </div>
+
+        {/* Optional expiration date and reminder */}
+        {onExpiryDayChange && onExpiryAlertsChange && (showExpiry || Boolean(expiryDay)) && (
+          <VaultExpiryFields
+            paired
+            day={expiryDay}
+            alerts={expiryAlerts}
+            defaultAlert={defaultVaultAlert}
+            locked={locked}
+            isPro={isPro}
+            onOpenUpgrade={onOpenUpgrade}
+            onDayChange={onExpiryDayChange}
+            onAlertsChange={onExpiryAlertsChange}
+          />
         )}
 
-        {/* Custom fields - shown when open or populated */}
-        {(showFields || extras.fields.length > 0) && (
+        {/* Notes - compact rows={3} when open or populated */}
+        {(showNotes || Boolean(data.notes)) && (
+          <NotesField
+            label={t('common:cardForm.notes')}
+            value={data.notes}
+            onChange={(notes) => updateBody({ notes })}
+            placeholder={t('common:cardForm.notesPlaceholder')}
+            disabled={locked}
+            rows={3}
+          />
+        )}
+
+        {/* Custom fields - shown only while populated; deleting the last field returns the Custom chip */}
+        {extras.fields.length > 0 && (
           <div>
             <FieldLabel icon={<Tag />}>{t('loginForm.customFieldsLabel')}</FieldLabel>
             <CustomFieldList
@@ -612,6 +775,16 @@ export function LoginForm({
               types={LOGIN_FIELD_TYPES}
               locked={locked}
               noTextAssist
+              nameMax={VAULT_MAX.fieldName}
+              valueMax={VAULT_MAX.fieldValue}
+              valueMaxFor={(f) =>
+                f.label.trim().toLowerCase() === licenseKeyLabel.toLowerCase() || f.value.includes('\n')
+                  ? VAULT_MAX.key
+                  : VAULT_MAX.fieldValue
+              }
+              multilineFor={(f) =>
+                f.label.trim().toLowerCase() === licenseKeyLabel.toLowerCase() || f.value.includes('\n')
+              }
               onChange={setFields}
               onGenerate={(f) => setGeneratorTarget({
                 kind: 'field',
@@ -641,48 +814,18 @@ export function LoginForm({
           </div>
         )}
 
-        {/* Optional expiration date and reminder */}
-        {onExpiryDayChange && onExpiryAlertsChange && (showExpiry || Boolean(expiryDay)) && (
-          <VaultExpiryFields
-            day={expiryDay}
-            alerts={expiryAlerts}
-            defaultAlert={defaultVaultAlert}
-            locked={locked}
-            isPro={isPro}
-            onOpenUpgrade={onOpenUpgrade}
-            onDayChange={onExpiryDayChange}
-            onAlertsChange={onExpiryAlertsChange}
-          />
-        )}
-
-        {/* Notes - compact rows={3} when open or populated */}
-        {(showNotes || Boolean(data.notes)) && (
-          <NotesField
-            label={t('common:cardForm.notes')}
-            value={data.notes}
-            onChange={(notes) => updateBody({ notes })}
-            placeholder={t('common:cardForm.notesPlaceholder')}
-            disabled={locked}
-            rows={3}
-          />
-        )}
-
         {files && (showFiles || hasFiles) && files}
 
         {/* Progressive disclosure + Add chips for remaining empty optional sections */}
         <VaultAddBar chips={addChips} disabled={locked} />
 
-        {/* PIN-protect toggle */}
-        <PinProtectToggle
-          checked={pinProtected}
-          pinConfigured={pinConfigured}
-          onChange={(next) => onPinProtectedChange(noteId, next)}
-        />
-
-        <VaultFormActions locked={locked} isNew={isNew} saveError={saveError} onSave={onSave} onCancel={onCancel} />
-        {/* The view's Password strength section, under Save so the form keeps its
-            shape, and live while the password is typed. */}
         <PasswordHealth password={data.password} username={data.username} url={data.url} revealed={showPassword} />
+
+        {pinControl}
+
+        <div className="sticky bottom-0 z-10 bg-surface-2 pt-3 pb-2 space-y-4">
+          <VaultFormActions locked={locked} isNew={isNew} saveError={saveError} onSave={onSave} onCancel={onCancel} />
+        </div>
       </div>
     </div>
   );
@@ -712,8 +855,8 @@ function SitePasskeyFields({ passkeys, locked, onRemove }: {
                 <span className="block text-meta text-pn-muted">{t('security:twoFactor.addedOn', { date: formatInstant(p.created, 'date') })}</span>
               </div>
               {!locked && (
-                <HoverLabel label={t('common:actions.remove')} position="start">
-                  <button type="button" onClick={() => setConfirming(p)} aria-label={`${t('common:actions.remove')} ${t('vaultPasskey.forSite', { rpId: p.rpId })}`} className={FIELD_BUTTON}>
+                <HoverLabel label={t('common:actions.remove')} position="above-end">
+                  <button type="button" tabIndex={-1} onClick={() => setConfirming(p)} aria-label={`${t('common:actions.remove')} ${t('vaultPasskey.forSite', { rpId: p.rpId })}`} className={FIELD_BUTTON}>
                     <Trash />
                   </button>
                 </HoverLabel>

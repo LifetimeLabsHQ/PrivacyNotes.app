@@ -4,6 +4,7 @@ import {
   ArrowRight,
   ArrowsLeftRight,
   CalendarBlank,
+  CheckSquare,
   CaretDoubleRight,
   Compass,
   Keyboard,
@@ -20,13 +21,20 @@ import { openNinjaHelpArticle } from './ninjaHelpOpener';
 import { openExternal } from './openExternal';
 import { parseQuickAdd, plainWordsHint, replaceShorthandWithPlain, type QuickAdd } from './quickAdd';
 import { quickAddContext } from './quickAddContext';
-import { describeSchedule } from './scheduleText';
+import { useAuth } from './auth';
+import { proUnlocked } from './demo';
+import { parseTaskInput } from './quickTaskLine';
+import { formatTaskReading } from './taskReminderText';
+import { foldForMatch } from './textMatch';
+import { loadLocalSettings } from './userSettings';
+import { describeSchedule, defaultAllDayAlertAt } from './scheduleText';
 import { DESKTOP_APP, KEY_OS, keyText } from './shortcutMatch';
 import { isTouchOnly } from './touchOnly';
 import { useIsTouchDevice } from './useIsMobile';
 import { timeLabel } from './JournalCalendar';
 import { siteHref } from './siteLinks';
 import {
+  appendLines,
   asWebAddress,
   dayOfQuery,
   readSwitcherQuery,
@@ -50,7 +58,10 @@ import {
   NINJA_PALETTE_SKIP,
   type NinjaAppFilter,
   type NinjaDemoPreset,
+  type NinjaTokenGroup,
 } from './ninjaGuideData';
+import { useSpaces } from './SpacesContext';
+import type { SpaceId } from './spaces';
 import {
   Badge,
   Button,
@@ -61,9 +72,49 @@ import {
   SETTINGS_GROUP,
   SETTINGS_HELP,
   settingsChipClass,
+  SettingsTabStrip,
+  settingsTabClass,
 } from './ui';
 import type { TFunction } from 'i18next';
+import { usePaneTab } from './settingsPaneTab';
 import { NO_TEXT_ASSIST } from './formFields';
+
+type NinjaTab = 'overview' | 'tasks' | 'events';
+
+export function NinjaPane({ initialTab }: { initialTab?: string }) {
+  const { t } = useTranslation(['settings', 'common', 'stats']);
+  const [tab, setTab] = usePaneTab<NinjaTab>('ninja', initialTab === 'tasks' || initialTab === 'events' ? initialTab : 'overview');
+  const tabs = [
+    { id: 'overview', label: t('stats:tabs.overview'), icon: <Compass aria-hidden="true" /> },
+    { id: 'tasks', label: t('settings:ninjaGuide.tasksTab'), icon: <CheckSquare aria-hidden="true" /> },
+    { id: 'events', label: t('settings:ninjaGuide.eventsTab'), icon: <CalendarBlank aria-hidden="true" /> },
+  ] as const;
+  return (
+    <div className="flex-1 min-h-0 flex flex-col text-pn">
+      <SettingsTabStrip role="tablist" aria-label={t('common:quickSwitcher.jumpTo')} className="shrink-0 px-4 sm:px-6">
+        {tabs.map(({ id, label, icon }) => (
+          <button key={id} type="button" role="tab" aria-selected={tab === id}
+            onClick={() => setTab(id)} className={settingsTabClass(tab === id)}>
+            {icon}
+            <span>{label}</span>
+          </button>
+        ))}
+      </SettingsTabStrip>
+      {/* Keep the existing search IDs so translated keywords still find each guide. */}
+      <div key={tab} className="flex-1 overflow-y-auto px-4 sm:px-6 text-body">
+        {tab === 'tasks' ? (
+          <NinjaGuideTab setting="tasks.ninja" onOpenAllActions={() => setTab('overview')} />
+        ) : tab === 'events' ? (
+          <NinjaEventsTab setting="date.ninja" onOpenQuickTasks={() => setTab('tasks')} onOpenAllActions={() => setTab('overview')} />
+        ) : (
+          <div data-setting="hotkeys.ninja">
+            <NinjaActionsTab onOpenQuickAdd={() => setTab('tasks')} onOpenQuickEvents={() => setTab('events')} />
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
 
 type LiveChip = {
   tone: 'info' | 'danger' | 'success' | 'warning' | 'neutral';
@@ -127,45 +178,43 @@ function openNinjaHelp(slug: string) {
 
 type LiveEvaluation = {
   title: string;
+  additional?: string[];
   chips: LiveChip[];
   whisper: string | null;
   applyPlain: (() => string) | null;
 };
 
-function evaluateNinjaDraft(draft: string, t: TFunction): LiveEvaluation | null {
+function evaluateNinjaDraft(draft: string, t: TFunction, paid: boolean, spaces?: readonly { id: SpaceId; name: string }[]): LiveEvaluation | null {
   const trimmed = draft.trim();
   if (!trimmed) return null;
   const now = new Date();
   const today = toLocalIso(now);
   const { words, engine } = quickAddContext();
   const q = readSwitcherQuery(trimmed, true, words.add);
-
-  // 1. `text >> list` capture
-  const append = splitAppend(q.mode === 'create' ? q.text : trimmed);
-  if (append) {
-    const parsed = parseQuickAdd(append.text, { words, engine, today, now: hhmm(now), as: 'event' });
-    const chips: LiveChip[] = [];
-    const when = scheduleSummary(parsed, t);
-    if (when) chips.push({ tone: 'info', text: when });
-    if (parsed.priority) chips.push({ tone: priorityTone(parsed.priority), text: priorityChipText(parsed.priority, t) });
-    if (append.target) chips.push({ tone: 'success', text: `-> ${append.target}` });
+  const ctx = { words, engine, today, now: hhmm(now), folders: [{ id: 'travel', name: 'Travel' }], spaces };
+  function tasks(lines: string[], target?: string): LiveEvaluation {
+    const defaultAlertTime = defaultAllDayAlertAt(loadLocalSettings().calendar);
+    const readings = lines.map(line => parseTaskInput(line, { ...ctx, defaultAlertTime }, paid, target == null ? 'ninja' : 'item'));
+    const [title, ...additional] = readings.map(read => formatTaskReading(read, t));
+    const single = readings.length === 1 && readings[0];
     return {
-      title: parsed.title.trim() || append.text,
-      chips,
-      whisper: plainWordsHint(parsed),
-      applyPlain: () => `${replaceShorthandWithPlain(append.text, parsed)} >> ${append.target}`,
+      title: title ?? '',
+      additional,
+      chips: [{ tone: 'success', text: target ?? t('shell:standalone.inbox') }],
+      whisper: single ? plainWordsHint(single.parsed) : null,
+      applyPlain: single ? () => replaceShorthandWithPlain(trimmed, single.parsed) : null,
     };
   }
 
+  // 1. `text >> list` capture
+  const append = splitAppend(q.mode === 'create' ? q.text : trimmed);
+  if (append) return tasks(appendLines(append.text, true), append.target);
+
   // 2. `+` / `add ` quick add
   if (q.mode === 'create' && q.text) {
-    const parsed = parseQuickAdd(q.text, {
-      words,
-      engine,
-      today,
-      now: hhmm(now),
-      folders: [{ id: 'travel', name: 'Travel' }],
-    });
+    const parsed = parseQuickAdd(q.text, ctx);
+    if (words.task.includes(foldForMatch(q.text))) return tasks(['']);
+    if (parsed.type === 'task') return tasks([q.text]);
     const chips: LiveChip[] = [];
     const when = scheduleSummary(parsed, t);
     if (when) chips.push({ tone: 'info', text: when });
@@ -177,7 +226,7 @@ function evaluateNinjaDraft(draft: string, t: TFunction): LiveEvaluation | null 
     }
     for (const tag of parsed.tags) chips.push({ tone: 'neutral', text: `#${tag}` });
     if (parsed.folderId) chips.push({ tone: 'success', text: '/Travel' });
-    if (parsed.space) chips.push({ tone: 'neutral', text: `@${parsed.space}` });
+    if (parsed.space) chips.push({ tone: 'neutral', text: `@${spaces?.find((s) => s.id === parsed.space)?.name ?? parsed.space}` });
     if (parsed.type) chips.push({ tone: 'neutral', text: parsed.type });
     return {
       title: parsed.title.trim() || q.text,
@@ -257,7 +306,7 @@ function evaluateNinjaDraft(draft: string, t: TFunction): LiveEvaluation | null 
   };
 }
 
-/** Shared live playground card used by Tasks > Quick tasks and Calendar > Quick events. */
+/** Shared live playground card used by Quick tasks and Quick events. */
 function NinjaPlaygroundCard<Id extends string>({
   cardRef,
   title,
@@ -279,7 +328,11 @@ function NinjaPlaygroundCard<Id extends string>({
   const modKey = isMac ? '⌘' : 'Ctrl';
   const isTouch = useIsTouchDevice();
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
-  const live = useMemo(() => evaluateNinjaDraft(draft, t), [draft, t]);
+  // The reader's own spaces, so "@Recipes" reads here as it does in Ninja.
+  const { spacesOn, liveSpaces } = useSpaces();
+  const { auth } = useAuth();
+  const paid = proUnlocked(auth.status === 'authenticated' && auth.isPro);
+  const live = useMemo(() => evaluateNinjaDraft(draft, t, paid, spacesOn ? liveSpaces : undefined), [draft, t, paid, spacesOn, liveSpaces]);
   useLayoutEffect(() => {
     const el = inputRef.current;
     if (!el) return;
@@ -335,11 +388,14 @@ function NinjaPlaygroundCard<Id extends string>({
           />
         </label>
         {live && (
-          <div className="flex flex-wrap items-center gap-1.5 border-t border-dashed border-divider pt-2">
+          <div data-ninja-reads-as="" className="flex flex-wrap items-center gap-1.5 border-t border-dashed border-divider pt-2">
             <span className={`${SETTINGS_EYEBROW} me-0.5`}>
               {t('settings:ninjaGuide.readsAs')}
             </span>
-            <span className="text-small font-semibold text-pn">{live.title}</span>
+            <div className="min-w-0 text-small font-semibold text-pn [overflow-wrap:anywhere]">
+              <div dir="auto">{live.title}</div>
+              {live.additional?.map((line, index) => <div dir="auto" key={index}>{line}</div>)}
+            </div>
             {live.chips.map((chip, idx) => (
               <Badge key={idx} tone={chip.tone}>{chip.text}</Badge>
             ))}
@@ -363,13 +419,99 @@ function NinjaPlaygroundCard<Id extends string>({
   );
 }
 
+const EVENT_DATE_GROUPS: readonly Omit<NinjaTokenGroup, 'id'>[] = [
+  ...NINJA_DATE_GROUPS.filter((g) => g.id !== 'filing'),
+  { labelKey: 'settings:ninjaGuide.events.alertsTitle', tokens: NINJA_EVENT_ALERT_TOKENS, wide: true },
+];
+
+function NinjaDateTokens({ groups, pickSample, t }: {
+  groups: readonly Omit<NinjaTokenGroup, 'id'>[];
+  pickSample: (sample: string) => void;
+  t: TFunction;
+}) {
+  return (
+    <>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <RowTitle icon={CalendarBlank}>{t('settings:ninjaGuide.dates.title')}</RowTitle>
+        <span className="inline-flex items-center gap-1.5 text-meta text-pn-muted">
+          <span>{t('settings:calendar.groupReminders')}</span>
+          <ProMark />
+        </span>
+      </div>
+      <p className={SETTINGS_HELP}>{t('settings:ninjaGuide.dates.desc')}</p>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        {groups.map((group) => (
+          <div
+            key={group.labelKey}
+            className={`rounded-lg border border-divider bg-surface-1 p-3 space-y-2${group.wide ? ' sm:col-span-2' : ''}`}
+          >
+            <div className={SETTINGS_EYEBROW}>{t(group.labelKey)}</div>
+            <div className="flex flex-wrap gap-1.5" dir="ltr">
+              {group.tokens.map((tok) => (
+                <button
+                  key={tok.code}
+                  type="button"
+                  onClick={() => pickSample(`+${tok.probe}`)}
+                  className={`${CODE_CHIP} hover:border-accent/50 transition`}
+                >
+                  <span>{tok.code}</span>
+                  {tok.hintKey && (
+                    <span className="font-sans text-meta text-pn-muted">
+                      {t(tok.hintKey)}
+                    </span>
+                  )}
+                </button>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+    </>
+  );
+}
+
+function NinjaGuideFooter({ note, onTasks, onEvents, onActions, spaced }: {
+  note: string;
+  onTasks?: () => void;
+  onEvents?: () => void;
+  onActions?: () => void;
+  spaced?: boolean;
+}) {
+  const { t } = useTranslation('settings');
+  return (
+    <div className={`flex flex-wrap items-center justify-between gap-3 rounded-lg border border-divider bg-surface-1 px-3 py-2.5${spaced ? ' mt-3' : ''}`}>
+      <p className="text-meta text-pn-soft">{note}</p>
+      <div className="flex flex-wrap gap-2">
+        {onTasks && (
+          <Button icon={<ArrowRight aria-hidden="true" />} onClick={onTasks}>
+            {t('settings:ninjaGuide.tasksTab')}
+          </Button>
+        )}
+        {onEvents && (
+          <Button icon={<ArrowRight aria-hidden="true" />} onClick={onEvents}>
+            {t('settings:ninjaGuide.eventsTab')}
+          </Button>
+        )}
+        {onActions && (
+          <Button icon={<ArrowRight aria-hidden="true" />} onClick={onActions}>
+            {t('settings:ninjaGuide.actions.allActionsBtn')}
+          </Button>
+        )}
+        <Button icon={<NinjaIcon size={16} tone="real" />} onClick={() => openNinjaHelp('ninja-short-syntax')}>
+          {t('settings:ninjaGuide.apps.helpBtn')}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 /**
- * Settings > Tasks > Quick tasks: interactive quick-add playground, `>>` list
+ * Settings > Ninja > Quick tasks: interactive quick-add playground, `>>` list
  * capture, natural-language dates/times/repeats/filing, and other apps'
  * shorthand syntax. Runs the real `parseQuickAdd` / `readSwitcherQuery` /
  * `splitAppend` / `dayOfQuery` parsers live so it can never drift.
  */
-export function NinjaGuideTab({
+function NinjaGuideTab({
   setting,
   onOpenAllActions,
 }: {
@@ -410,7 +552,7 @@ export function NinjaGuideTab({
           <RowTitle icon={CaretDoubleRight}>{t('settings:ninjaGuide.append.title')}</RowTitle>
           <span className={CODE_CHIP} dir="ltr">&gt;&gt;</span>
         </div>
-        <p className={SETTINGS_HELP}>{t('settings:ninjaGuide.append.desc')}</p>
+        <p className={SETTINGS_HELP}>{t('settings:ninjaGuide.append.tasks')}</p>
         <div className={SETTINGS_GROUP}>
           {NINJA_APPEND_EXAMPLES.map((ex) => (
             <button
@@ -422,51 +564,15 @@ export function NinjaGuideTab({
               <span className="min-w-0" dir="ltr">
                 <span className={`${INLINE_CODE} break-words`}>{ex.input}</span>
               </span>
-              <span className="text-small text-pn-soft">{t(ex.descKey)}</span>
+              <span className="text-small text-pn-soft">{t(ex.descKey === 'settings:ninjaGuide.append.ex2'
+                ? 'settings:ninjaGuide.append.timed' : ex.descKey)}</span>
             </button>
           ))}
         </div>
       </section>
 
-      {/* 3. Dates, times, repeats & filing */}
       <section className="space-y-2.5 border-t border-divider pt-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <RowTitle icon={CalendarBlank}>{t('settings:ninjaGuide.dates.title')}</RowTitle>
-          <span className="inline-flex items-center gap-1.5 text-meta text-pn-muted">
-            <span>{t('settings:calendar.groupReminders')}</span>
-            <ProMark />
-          </span>
-        </div>
-        <p className={SETTINGS_HELP}>{t('settings:ninjaGuide.dates.desc')}</p>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-          {NINJA_DATE_GROUPS.map((group) => (
-            <div
-              key={group.id}
-              className={`rounded-lg border border-divider bg-surface-1 p-3 space-y-2${group.wide ? ' sm:col-span-2' : ''}`}
-            >
-              <div className={SETTINGS_EYEBROW}>
-                {t(group.labelKey)}
-              </div>
-              <div className="flex flex-wrap gap-1.5" dir="ltr">
-                {group.tokens.map((tok) => (
-                  <button
-                    key={tok.code}
-                    type="button"
-                    onClick={() => pickSample(`+${tok.probe}`)}
-                    className={`${CODE_CHIP} hover:border-accent/50 transition`}
-                  >
-                    <span>{tok.code}</span>
-                    {tok.hintKey && (
-                      <span className="font-sans text-meta text-pn-muted">
-                        {t(tok.hintKey)}
-                      </span>
-                    )}
-                  </button>
-                ))}
-              </div>
-            </div>
-          ))}
-        </div>
+        <NinjaDateTokens groups={NINJA_DATE_GROUPS} pickSample={pickSample} t={t} />
       </section>
 
       {/* 4. Shortcuts from other apps */}
@@ -515,35 +621,17 @@ export function NinjaGuideTab({
           ))}
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-divider bg-surface-1 px-3 py-2.5">
-          <p className="text-meta text-pn-soft">{t('settings:ninjaGuide.apps.safeNote')}</p>
-          <div className="flex flex-wrap gap-2">
-            {onOpenAllActions && (
-              <Button
-                icon={<ArrowRight aria-hidden="true" />}
-                onClick={onOpenAllActions}
-              >
-                {t('settings:ninjaGuide.actions.allActionsBtn')}
-              </Button>
-            )}
-            <Button
-              icon={<NinjaIcon size={16} tone="real" />}
-              onClick={() => openNinjaHelp('ninja-short-syntax')}
-            >
-              {t('settings:ninjaGuide.apps.helpBtn')}
-            </Button>
-          </div>
-        </div>
+        <NinjaGuideFooter note={t('settings:ninjaGuide.apps.safeNote')} onActions={onOpenAllActions} />
       </section>
     </div>
   );
 }
 
 /**
- * Settings > Calendar > Quick events: interactive event & calendar playground,
+ * Settings > Ninja > Quick events: interactive event & calendar playground,
  * day jumps / day-span counts, dates/times/ranges/repeats, and timed reminders.
  */
-export function NinjaEventsTab({
+function NinjaEventsTab({
   setting,
   onOpenQuickTasks,
   onOpenAllActions,
@@ -561,8 +649,6 @@ export function NinjaEventsTab({
     setDraft(sample);
     playgroundRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   };
-
-  const eventDateGroups = NINJA_DATE_GROUPS.filter((g) => g.id !== 'filing');
 
   return (
     <div {...(setting ? { 'data-setting': setting } : {})} className="space-y-5 py-4 text-pn">
@@ -598,86 +684,24 @@ export function NinjaEventsTab({
         </div>
       </section>
 
-      {/* 3. Dates, times, ranges, repeats & reminders */}
       <section className="space-y-2.5 border-t border-divider pt-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <RowTitle icon={CalendarBlank}>{t('settings:ninjaGuide.dates.title')}</RowTitle>
-          <span className="inline-flex items-center gap-1.5 text-meta text-pn-muted">
-            <span>{t('settings:calendar.groupReminders')}</span>
-            <ProMark />
-          </span>
-        </div>
-        <p className={SETTINGS_HELP}>{t('settings:ninjaGuide.dates.desc')}</p>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-          {eventDateGroups.map((group) => (
-            <div
-              key={group.id}
-              className={`rounded-lg border border-divider bg-surface-1 p-3 space-y-2${group.wide ? ' sm:col-span-2' : ''}`}
-            >
-              <div className={SETTINGS_EYEBROW}>{t(group.labelKey)}</div>
-              <div className="flex flex-wrap gap-1.5" dir="ltr">
-                {group.tokens.map((tok) => (
-                  <button
-                    key={tok.code}
-                    type="button"
-                    onClick={() => pickSample(`+${tok.probe}`)}
-                    className={`${CODE_CHIP} hover:border-accent/50 transition`}
-                  >
-                    <span>{tok.code}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          ))}
-          <div className="rounded-lg border border-divider bg-surface-1 p-3 space-y-2 sm:col-span-2">
-            <div className={SETTINGS_EYEBROW}>{t('settings:ninjaGuide.events.alertsTitle')}</div>
-            <div className="flex flex-wrap gap-1.5" dir="ltr">
-              {NINJA_EVENT_ALERT_TOKENS.map((tok) => (
-                <button
-                  key={tok.code}
-                  type="button"
-                  onClick={() => pickSample(`+${tok.probe}`)}
-                  className={`${CODE_CHIP} hover:border-accent/50 transition`}
-                >
-                  <span>{tok.code}</span>
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-divider bg-surface-1 px-3 py-2.5">
-          <p className="text-meta text-pn-soft">{t('settings:ninjaGuide.events.moreNote')}</p>
-          <div className="flex flex-wrap gap-2">
-            {onOpenQuickTasks && (
-              <Button icon={<ArrowRight aria-hidden="true" />} onClick={onOpenQuickTasks}>
-                {t('settings:ninjaGuide.tasksTab')}
-              </Button>
-            )}
-            {onOpenAllActions && (
-              <Button icon={<ArrowRight aria-hidden="true" />} onClick={onOpenAllActions}>
-                {t('settings:ninjaGuide.actions.allActionsBtn')}
-              </Button>
-            )}
-            <Button icon={<NinjaIcon size={16} tone="real" />} onClick={() => openNinjaHelp('ninja-short-syntax')}>
-              {t('settings:ninjaGuide.apps.helpBtn')}
-            </Button>
-          </div>
-        </div>
+        <NinjaDateTokens groups={EVENT_DATE_GROUPS} pickSample={pickSample} t={t} />
+        <NinjaGuideFooter note={t('settings:ninjaGuide.events.moreNote')} onTasks={onOpenQuickTasks} onActions={onOpenAllActions} />
       </section>
     </div>
   );
 }
 
 /**
- * Settings > Hotkeys > Ninja: reference of every action, shortcut, input mode,
+ * Settings > Ninja > Overview: reference of every action, shortcut, input mode,
  * feature door (`NINJA_DOORS`), and palette command (`PALETTE_COMMANDS`).
  * Driven from the live registries, so a changed Ninja action updates this tab.
  */
-export function NinjaActionsTab({ onOpenQuickAdd, onOpenQuickEvents }: { onOpenQuickAdd?: () => void; onOpenQuickEvents?: () => void }) {
+function NinjaActionsTab({ onOpenQuickAdd, onOpenQuickEvents }: { onOpenQuickAdd?: () => void; onOpenQuickEvents?: () => void }) {
   const { t } = useTranslation(['settings', 'common', 'shell', 'notes']);
   const isMac = KEY_OS === 'mac';
   const touchOnly = isTouchOnly();
+  const { spacesOn } = useSpaces();
 
   const keyRows = useMemo(
     () => NINJA_ACTION_KEYS.filter((row) => !row.desktopOnly || DESKTOP_APP),
@@ -724,21 +748,7 @@ export function NinjaActionsTab({ onOpenQuickAdd, onOpenQuickEvents }: { onOpenQ
             </div>
           )}
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className={SETTINGS_HELP}>{t(touchOnly ? 'settings:ninjaGuide.actions.heroDescTouch' : 'settings:ninjaGuide.actions.heroDesc')}</p>
-          <div className="flex flex-wrap gap-2">
-            {onOpenQuickAdd && (
-              <Button icon={<ArrowRight aria-hidden="true" />} onClick={onOpenQuickAdd}>
-                {t('settings:ninjaGuide.tasksTab')}
-              </Button>
-            )}
-            {onOpenQuickEvents && (
-              <Button icon={<ArrowRight aria-hidden="true" />} onClick={onOpenQuickEvents}>
-                {t('settings:ninjaGuide.eventsTab')}
-              </Button>
-            )}
-          </div>
-        </div>
+        <p className={SETTINGS_HELP}>{t(touchOnly ? 'settings:ninjaGuide.actions.heroDescTouch' : 'settings:ninjaGuide.actions.heroDesc')}</p>
       </section>
 
       {/* 2. Keys inside Ninja */}
@@ -749,7 +759,7 @@ export function NinjaActionsTab({ onOpenQuickAdd, onOpenQuickEvents }: { onOpenQ
             <div className="@2xl:columns-2 @2xl:gap-8">
               <div className="divide-y divide-divider">
                 {keyRows.map((row) => {
-                  const combos = isMac ? row.mac : row.other;
+                  const combos = row.id === 'preview' && document.dir === 'rtl' ? [['←']] : isMac ? row.mac : row.other;
                   return (
                     <div key={row.id} className="break-inside-avoid flex items-center justify-between py-1.5 gap-4">
                       <span className="text-pn-soft text-small">{t(row.labelKey)}</span>
@@ -777,7 +787,7 @@ export function NinjaActionsTab({ onOpenQuickAdd, onOpenQuickEvents }: { onOpenQ
         <RowTitle icon={Compass}>{t('shell:quickAdd.syntax.group')}</RowTitle>
         <p className={SETTINGS_HELP}>{t('settings:ninjaGuide.actions.modesDesc')}</p>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-          {NINJA_MODES.map((m) => (
+          {NINJA_MODES.filter((m) => m.mode !== 'spaces' || spacesOn).map((m) => (
             <div
               key={m.id}
               className={`rounded-lg border border-divider bg-surface-1 px-3 py-2.5 flex items-start gap-2.5${m.id === 'search' ? ' sm:col-span-2' : ''}`}
@@ -849,27 +859,7 @@ export function NinjaActionsTab({ onOpenQuickAdd, onOpenQuickEvents }: { onOpenQ
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-divider bg-surface-1 px-3 py-2.5 mt-3">
-          <p className="text-meta text-pn-soft">{t('settings:ninjaGuide.actions.moreNote')}</p>
-          <div className="flex flex-wrap gap-2">
-            {onOpenQuickAdd && (
-              <Button icon={<ArrowRight aria-hidden="true" />} onClick={onOpenQuickAdd}>
-                {t('settings:ninjaGuide.tasksTab')}
-              </Button>
-            )}
-            {onOpenQuickEvents && (
-              <Button icon={<ArrowRight aria-hidden="true" />} onClick={onOpenQuickEvents}>
-                {t('settings:ninjaGuide.eventsTab')}
-              </Button>
-            )}
-            <Button
-              icon={<NinjaIcon size={16} tone="real" />}
-              onClick={() => openNinjaHelp('ninja-short-syntax')}
-            >
-              {t('settings:ninjaGuide.apps.helpBtn')}
-            </Button>
-          </div>
-        </div>
+        <NinjaGuideFooter note={t('settings:ninjaGuide.actions.moreNote')} onTasks={onOpenQuickAdd} onEvents={onOpenQuickEvents} spaced />
       </section>
     </div>
   );

@@ -7,14 +7,13 @@ import { isBackendNetworkAllowed, isLocalOnly, LocalOnlyNetworkBlockedError } fr
 
 export type AccountOAuthProvider = 'google' | 'apple' | 'github';
 type ExchangeContext = {
-  grantType: 'pkce' | 'password';
-  requestClaimed: boolean;
-  expectedUserId?: string;
-  expectedPubkey?: string;
   previousIdentity: string | null;
   isCurrent: () => boolean;
   release: Array<() => void>;
-};
+} & (
+  | { grantType: 'pkce'; requestClaimed: boolean }
+  | { grantType: 'password'; requestId: string; email: string; expectedUserId: string; expectedPubkey: string }
+);
 const exchanges = new Map<string, ExchangeContext>();
 
 export function supabaseAuthStorageKey(url: string): string {
@@ -43,9 +42,9 @@ function withRestDeadline(requestUrl: URL, init: RequestInit | undefined): Reque
   return typeof AbortSignal.any === 'function' ? { ...init, signal: AbortSignal.any([init.signal, deadline]) } : init;
 }
 
-/** The sole SDK client uses its ordinary PKCE exchange. This transport
- * observes only that exchange's successful auth response, before the SDK
- * saves it, so the exact returned token can be bound to its original flow. */
+/** Bind the PKCE or activation response before the SDK saves it.
+ * Phrase sign-ins on this same client can use identical credentials and
+ * finish in either order. */
 export function accountOAuthFetch(url: string, storageKey: string): typeof fetch {
   const authTokenUrl = `${url.replace(/\/$/, '')}/auth/v1/token`;
   return async (input, init) => {
@@ -57,9 +56,22 @@ export function accountOAuthFetch(url: string, storageKey: string): typeof fetch
     }
     const requestUrl = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url);
     const active = exchanges.get(storageKey);
-    const context = active && !active.requestClaimed && requestUrl.origin + requestUrl.pathname === authTokenUrl &&
-      requestUrl.searchParams.get('grant_type') === active.grantType ? active : undefined;
-    if (context) context.requestClaimed = true;
+    let context: ExchangeContext | undefined;
+    if (active && requestUrl.origin + requestUrl.pathname === authTokenUrl &&
+        requestUrl.searchParams.get('grant_type') === active.grantType) {
+      if (active.grantType === 'pkce') {
+        if (!active.requestClaimed) {
+          active.requestClaimed = true;
+          context = active;
+        }
+      } else if (typeof init?.body === 'string') {
+        const body = JSON.parse(init.body);
+        if (body.email === active.requestId) {
+          init = { ...init, body: JSON.stringify({ ...body, email: active.email }) };
+          context = active;
+        }
+      }
+    }
     const result = await fetch(input, withRestDeadline(requestUrl, init));
     if (context && result.ok) {
       const data = await result.clone().json();
@@ -67,7 +79,8 @@ export function accountOAuthFetch(url: string, storageKey: string): typeof fetch
       const claims = tokenClaims(data.access_token);
       if (claims.sub !== data.user.id || typeof claims.session_id !== 'string') throw new Error('The sign-in response was invalid.');
       context.release.push(guardAccountSessionWrite({ storageKey, accessToken: data.access_token,
-        userId: context.expectedUserId ?? data.user.id, pubkey: context.expectedPubkey,
+        userId: context.grantType === 'password' ? context.expectedUserId : data.user.id,
+        pubkey: context.grantType === 'password' ? context.expectedPubkey : undefined,
         previousIdentity: context.previousIdentity, isCurrent: context.isCurrent }));
     }
     return result;
@@ -198,11 +211,13 @@ export async function signInManagedAccount(client: SupabaseClient, credentials: 
   const current = await client.auth.getSession();
   if (isDemoMode() || current.error || mfaSessionIdentity(current.data.session) !== options.previousIdentity ||
       !options.isCurrent() || exchanges.has(options.storageKey)) throw new MfaCancelledError();
-  const context: ExchangeContext = { grantType: 'password', requestClaimed: false, expectedUserId: options.userId,
+  // The SDK has no per-call headers. Only our transport resolves this local
+  // request ID to the email, so a missing binding cannot sign in unguarded.
+  const context: ExchangeContext = { grantType: 'password', requestId: crypto.randomUUID(), email: credentials.email, expectedUserId: options.userId,
     expectedPubkey: options.pubkey, previousIdentity: options.previousIdentity, isCurrent: options.isCurrent, release: [] };
   exchanges.set(options.storageKey, context);
   try {
-    const result = await client.auth.signInWithPassword(credentials);
+    const result = await client.auth.signInWithPassword({ ...credentials, email: context.requestId });
     const session = result.data.session;
     if (result.error || !session) throw new Error('Phrase sign-in could not be completed. Your local notes are still on this device.');
     const live = await client.auth.getSession();

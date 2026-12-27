@@ -3,6 +3,7 @@
  * commands in `src/health_sync.rs`. Blocked in demo mode, never imported from
  * boot / Ninja / About.
  */
+import { appLockDue } from './appReLock';
 import { isDemoMode } from './demo';
 import { canUseHealthSync } from './healthSyncRelease';
 import type { ActivityLevel } from './trackerTypes';
@@ -174,6 +175,7 @@ export const nativeHealthSyncPort: HealthSyncPort = {
     if (isDemoMode() || !canUseHealthSync()) return DISABLED_STATUS;
     try {
       const { invoke } = await import('@tauri-apps/api/core');
+      if (appLockDue()) throw new HealthBridgeError('locked');
       return await invoke<HealthStatus>('health_sync_status');
     } catch (err) {
       throw toError(err);
@@ -184,6 +186,7 @@ export const nativeHealthSyncPort: HealthSyncPort = {
     if (isDemoMode() || !canUseHealthSync()) throw new HealthBridgeError('disabled');
     try {
       const { invoke } = await import('@tauri-apps/api/core');
+      if (appLockDue()) throw new HealthBridgeError('locked');
       return await invoke<HealthStatus>('health_sync_request_permissions', {
         metrics,
         includeHistory,
@@ -197,6 +200,7 @@ export const nativeHealthSyncPort: HealthSyncPort = {
     if (isDemoMode() || !canUseHealthSync()) throw new HealthBridgeError('disabled');
     try {
       const { invoke } = await import('@tauri-apps/api/core');
+      if (appLockDue()) throw new HealthBridgeError('locked');
       const raw = await invoke<unknown[]>('health_sync_read_days', {
         fromDay,
         toDay,
@@ -218,6 +222,7 @@ export const nativeHealthSyncPort: HealthSyncPort = {
     if (isDemoMode() || !canUseHealthSync()) return;
     try {
       const { invoke } = await import('@tauri-apps/api/core');
+      if (appLockDue()) throw new HealthBridgeError('locked');
       await invoke('health_sync_open_settings');
     } catch (err) {
       throw toError(err);

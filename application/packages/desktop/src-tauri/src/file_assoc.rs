@@ -1,74 +1,66 @@
-//! Which app the OS opens Markdown files with, and - where the OS allows it -
-//! pointing that at us.
-//!
-//! The bundle already REGISTERS the association (`bundle.fileAssociations` in
-//! tauri.conf.json), which is what makes a double-click reach `lib.rs` at all.
-//! This module is the separate question of who the OS considers the DEFAULT
-//! handler, and it exists because the answer differs so much per platform that
-//! one toggle cannot express it:
-//!
-//!   - **macOS** sets it in one synchronous call, no prompt.
-//!   - **Linux** sets it through `xdg-mime`, which needs a `.desktop` file to
-//!     point at (see `claim` for the two install shapes).
-//!   - **Windows** cannot set it AT ALL. Microsoft blocked programmatic default
-//!     association changes in Windows 8, and since Windows 10 `SHOpenWithDialog`
-//!     ignores its own registration flags. The only sanctioned move is to open
-//!     Settings on our page and let the user choose, so Windows reports
-//!     `settable: false` and gets a different control rather than a broken one.
-//!
-//! Every path here is READ-ONLY until the user clicks. Nothing claims the
-//! default at install time or at launch, unlike the `privacynotes://` scheme
-//! registration in lib.rs: a scheme nobody else wants is not a hijack, and a
-//! Markdown association taken from Obsidian or VS Code very much is.
+//! Registration is separate from a default. Only a user action may request
+//! a change. Windows reserves that choice for Settings, macOS can prompt,
+//! and Linux needs an installed handler for the exact MIME type.
 
-/// What the frontend needs to render the control. Four fields rather than a
-/// boolean because "we are not the default" splits into cases that want
-/// different words: another app owns it (name it), nothing owns it, or the OS
-/// will not say.
+use std::sync::LazyLock;
+use tauri::utils::config::{BundleTypeRole, FileAssociation};
+
+// Tauri omits fileAssociations from the runtime Config, and the Windows
+// overlay clears them to keep the installer from setting defaults.
+static VIEWERS: LazyLock<Vec<FileAssociation>> = LazyLock::new(|| {
+    let config: tauri::Config = serde_json::from_str(include_str!("../tauri.conf.json"))
+        .expect("compiled Tauri configuration");
+    let mut types = config.bundle.file_associations.unwrap_or_default();
+    types.retain(|a| a.role == BundleTypeRole::Viewer);
+    types
+});
+
+pub(crate) fn is_viewer_extension(ext: &std::ffi::OsStr) -> bool {
+    VIEWERS.iter().any(|a| a.ext.iter().any(|e| ext.eq_ignore_ascii_case(&e.0)))
+}
+
+// Only canonical names from the bundled Viewer list can reach a platform
+// call. Aliases still open, but share their primary extension's setting.
+#[derive(Clone, Copy, serde::Deserialize)]
+#[serde(try_from = "String")]
+pub struct ViewerKind(&'static FileAssociation);
+
+impl TryFrom<String> for ViewerKind {
+    type Error = &'static str;
+
+    fn try_from(name: String) -> Result<Self, Self::Error> {
+        VIEWERS.iter()
+            .find(|a| a.ext.first().is_some_and(|ext| ext.0 == name))
+            .map(Self)
+            .ok_or("Unknown viewer type")
+    }
+}
+
 #[derive(serde::Serialize)]
 pub struct AssocStatus {
-    /// `"macos"` / `"windows"` / `"linux"`. Reported from `cfg!` rather than
-    /// sniffed from the user agent in the webview, so the frontend can pick
-    /// "Finder" vs "File Explorer" vs "your file manager" from a fact that
-    /// cannot be wrong, and the Markdown pillar needs no new import to do it.
+    // A web bundle must distinguish a viewer answer from an older binary
+    // that silently ignored the kind argument and reported plain text.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub kind: Option<&'static str>,
     pub platform: &'static str,
-    /// Whether `claim` can do anything. False on Windows, always.
     pub settable: bool,
-    /// `"ours"` / `"other"` / `"none"` / `"unknown"`.
+    /// "ours", "other", "none" or "unknown".
     pub owner: &'static str,
-    /// Display name of the app that currently owns Markdown, when the OS will
-    /// tell us. Cosmetic: `None` just means the UI says "another app".
     pub other_name: Option<String>,
-    /// macOS only: another app opens Markdown on a double-click, but our app
-    /// already holds the Editor role. LaunchServices then treats a claim as a
-    /// change to nothing and skips it, so only the person can fix it, with
-    /// Get Info > Open with > Change All in Finder.
+    // Finder can skip a change when we already hold only the Editor role.
     pub finder_only: bool,
 }
 
 impl AssocStatus {
     fn new(owner: &'static str, other_name: Option<String>) -> Self {
         Self {
+            kind: None,
             platform: PLATFORM,
             settable: SETTABLE,
             owner,
             other_name,
             finder_only: false,
         }
-    }
-
-    /// The OS refused to answer. Distinct from `"none"`: nothing is claimed
-    /// about who owns the type, so the UI offers the action without asserting
-    /// what it will replace.
-    ///
-    /// Linux only, which is the one platform that can fail to answer at all -
-    /// `xdg-mime` is a shell-out and a minimal system may not have it. macOS
-    /// reads LaunchServices in-process, and a failed `AssocQueryStringW` on
-    /// Windows cannot be told apart from "no handler registered", so both report
-    /// what they know instead.
-    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
-    fn unknown() -> Self {
-        Self::new("unknown", None)
     }
 }
 
@@ -88,15 +80,14 @@ pub fn status(app: &tauri::AppHandle) -> AssocStatus {
     #[cfg(target_os = "macos")]
     return apple::status(app, apple::MARKDOWN_UTI);
     #[cfg(target_os = "windows")]
-    return windows_assoc::status(windows_assoc::EXT_MD);
+    {
+        let _ = app;
+        return windows_assoc::status(windows_assoc::EXT_MD);
+    }
     #[cfg(not(any(target_os = "macos", target_os = "windows")))]
-    return linux::status(app);
+    return linux::status(app, MARKDOWN_MIMES[0]);
 }
 
-/// Make us the default. macOS and Linux only - the command layer never calls
-/// this on Windows, and the `unreachable` arm below is the compile-time proof
-/// that no fourth platform quietly falls through to a no-op that reports
-/// success.
 pub fn claim(app: &tauri::AppHandle) -> Result<(), String> {
     #[cfg(target_os = "macos")]
     return apple::claim(app, apple::MARKDOWN_UTI);
@@ -106,37 +97,40 @@ pub fn claim(app: &tauri::AppHandle) -> Result<(), String> {
         Err("Windows does not allow an app to set its own file associations.".to_owned())
     }
     #[cfg(not(any(target_os = "macos", target_os = "windows")))]
-    return linux::claim(app);
+    return linux::claim(app, &MARKDOWN_MIMES);
 }
 
-/// Who opens `.txt` files right now. None on Linux, where the row is not
-/// offered: `text/plain` is the type of every README, log and config file, and
-/// the plain-text claim on macOS takes extensionless text files too, which the
-/// UI says in so many words.
-pub fn text_status(app: &tauri::AppHandle) -> Option<AssocStatus> {
+// Linux text/plain includes logs, configuration files and files without
+// extensions, so a .txt default would silently cover unrelated types.
+pub fn text_status(app: &tauri::AppHandle, kind: Option<ViewerKind>) -> Option<AssocStatus> {
     #[cfg(target_os = "macos")]
-    return Some(apple::status(app, apple::PLAIN_TEXT_UTI));
+    let mut status = apple::status(app, apple::content_type(kind)?);
+    #[cfg(target_os = "windows")]
+    let mut status = {
+        let _ = app;
+        windows_assoc::text_status(kind)
+    };
+    #[cfg(target_os = "linux")]
+    let mut status = match kind {
+        Some(viewer) => linux::status(app, linux::viewer_mime(viewer)?),
+        None => AssocStatus { settable: false, ..linux::status(app, "text/plain") },
+    };
+    status.kind = kind.and_then(|k| k.0.ext.first()).map(|e| e.0.as_str());
+    Some(status)
+}
+
+pub fn text_claim(app: &tauri::AppHandle, kind: Option<ViewerKind>) -> Result<(), String> {
+    #[cfg(target_os = "macos")]
+    return apple::claim(app, apple::content_type(kind).ok_or("Unavailable file type")?);
     #[cfg(target_os = "windows")]
     {
-        let _ = app;
-        return Some(windows_assoc::status(windows_assoc::EXT_TXT));
+        let _ = (app, kind);
+        Err("Windows does not allow an app to set its own file associations.".to_owned())
     }
-    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+    #[cfg(target_os = "linux")]
     {
-        let _ = app;
-        None
-    }
-}
-
-/// Make us the default for `.txt`. macOS only: Windows leaves the choice to
-/// the user, and Linux has no Text row.
-pub fn text_claim(app: &tauri::AppHandle) -> Result<(), String> {
-    #[cfg(target_os = "macos")]
-    return apple::claim(app, apple::PLAIN_TEXT_UTI);
-    #[cfg(not(target_os = "macos"))]
-    {
-        let _ = app;
-        Err("Only macOS lets the app claim .txt files.".to_owned())
+        let mime = kind.and_then(linux::viewer_mime).ok_or("Unavailable file type")?;
+        linux::claim(app, &[mime])
     }
 }
 
@@ -170,8 +164,8 @@ pub fn open_os_settings() -> Result<(), String> {
 /// 2. Inside a quoted argument, `"`, backtick, `$` and backslash must each be
 ///    preceded by a backslash.
 ///
-/// Order matters: the backslash rule has to run before the `%` rule, or the
-/// backslashes it inserts get counted by the `%` pass.
+/// The string-value parser consumes one escaping layer before Exec tokenization,
+/// so every backslash in the quoted argument must itself be doubled.
 ///
 /// A newline gets no escape, because the format has none: a desktop entry is
 /// line-oriented, so a path carrying one would end the `Exec` line and start
@@ -180,57 +174,26 @@ pub fn open_os_settings() -> Result<(), String> {
 /// environment variable or from `current_exe`, so an attacker needs to be
 /// setting this process's environment already; the refusal is here because the
 /// writer cannot express the alternative, not because the caller is untrusted.
-///
-/// Pinned by the tests at the end of this file. Also used by `autostart.rs`
-/// for the Open at login entry. Compiled for Linux, which is
-/// the only platform that writes one of these files, and for any test build,
-/// which is what lets the escaping be checked on a machine that is not Linux.
+/// See `escape_tests`.
 #[cfg(any(test, not(any(target_os = "macos", target_os = "windows"))))]
 pub(crate) fn escape_exec_arg(path: &str) -> Option<String> {
-    if path.contains(['\n', '\r']) {
+    if path.contains(['\n', '\r', '\0']) {
         return None;
     }
     let mut out = String::with_capacity(path.len() + 8);
     for ch in path.chars() {
         match ch {
-            '"' | '`' | '$' | '\\' => {
-                out.push('\\');
+            '\\' => out.push_str(r"\\\\"),
+            '"' | '`' | '$' => {
+                out.push_str(r"\\");
                 out.push(ch);
             }
+            '\t' => out.push_str(r"\t"),
             '%' => out.push_str("%%"),
             _ => out.push(ch),
         }
     }
     Some(out)
-}
-
-/// Whether a value from `xdg-mime query default` is a desktop entry id we may
-/// join onto a directory and read.
-///
-/// A desktop entry id is a bare filename. The value here is whatever the user's
-/// `mimeapps.list` holds, and `Path::join` follows what it is given: a relative
-/// id can walk upwards, and an absolute one replaces the directory entirely, so
-/// the "read Name= out of the handler" lookup would read a file somebody else
-/// chose and hand its first `Name=` line back to the interface.
-///
-/// Positive shape rather than a denylist: a name, ending in `.desktop`, with no
-/// separator and no dot-dot. Whatever else arrives is refused, which costs the
-/// interface one cosmetic word - the app that owns Markdown then reads as
-/// "another app" instead of by name.
-///
-/// Reaching this needs the ability to write the user's own configuration, which
-/// is already outside what the threat model defends. It is validated anyway
-/// because the value crosses from a file into a path join, and that is the one
-/// shape where a comment is not enough.
-///
-/// Pinned by the tests at the end of this file.
-#[cfg(any(test, not(any(target_os = "macos", target_os = "windows"))))]
-fn is_desktop_entry_id(id: &str) -> bool {
-    !id.is_empty()
-        && id.ends_with(".desktop")
-        && !id.contains(['/', '\\', '\0'])
-        && id != ".desktop"
-        && !id.split('.').any(|part| part == "..")
 }
 
 /// macOS: LaunchServices, bound with raw `extern "C"` and `msg_send!` rather
@@ -273,20 +236,37 @@ mod apple {
     pub const MARKDOWN_UTI: &str = "net.daringfireball.markdown";
     /// The type of `.txt`, and of every text file with no extension of its
     /// own (README, LICENSE), which is why the Text row says so.
-    pub const PLAIN_TEXT_UTI: &str = "public.plain-text";
+    const PLAIN_TEXT_UTI: &str = "public.plain-text";
 
-    // CoreServices.framework is linked in build.rs. Both functions are
-    // API_DEPRECATED in the SDK with no removal version (API_TO_BE_DEPRECATED)
-    // and are present and working in the current one; the replacements live on
-    // NSWorkspace and take a `UTType`, which would mean a new crate for one
-    // string constant.
-    //
-    // Declared taking `*const NSString` rather than a CFStringRef binding
-    // because NSString and CFString are the same object under toll-free
-    // bridging. That keeps objc2-core-foundation out of the direct dependency
-    // list and lets `NSString::from_str` build the arguments.
+    // An imported type may lose to another declaration. A claim for our
+    // identifier would then succeed without changing what Finder opens.
+    pub fn content_type(kind: Option<super::ViewerKind>) -> Option<&'static str> {
+        let Some(kind) = kind else { return Some(PLAIN_TEXT_UTI) };
+        let declared = kind.0.content_types.as_ref()?.first()?;
+        for ext in &kind.0.ext {
+            let tag = NSString::from_str(&ext.0);
+            // SAFETY: both strings outlive this call. Create returns a nullable
+            // +1 CFStringRef, toll-free bridged to NSString.
+            let actual = unsafe {
+                Retained::from_raw(UTTypeCreatePreferredIdentifierForTag(
+                    kUTTagClassFilenameExtension, &*tag, std::ptr::null(),
+                ))
+            }?;
+            if !actual.to_string().eq_ignore_ascii_case(declared) {
+                return None;
+            }
+        }
+        Some(declared)
+    }
+
     #[link(name = "CoreServices", kind = "framework")]
     extern "C" {
+        static kUTTagClassFilenameExtension: *const NSString;
+        fn UTTypeCreatePreferredIdentifierForTag(
+            class: *const NSString,
+            tag: *const NSString,
+            conforms_to: *const NSString,
+        ) -> *mut NSString;
         /// Returns the bundle id of the default handler, +1 retained (it is a
         /// `Copy` function), or null when nothing is registered.
         fn LSCopyDefaultRoleHandlerForContentType(
@@ -350,7 +330,8 @@ mod apple {
             return AssocStatus::new("ours", None);
         }
         let mut status = AssocStatus::new("other", display_name(&handler));
-        status.finder_only = current_handler(uti, LS_ROLES_EDITOR).is_some_and(|h| ours(&h));
+        status.finder_only = matches!(uti, MARKDOWN_UTI | PLAIN_TEXT_UTI)
+            && current_handler(uti, LS_ROLES_EDITOR).is_some_and(|h| ours(&h));
         status
     }
 
@@ -379,28 +360,79 @@ mod apple {
     }
 }
 
-/// Linux: `xdg-mime`, the same tool the deep-link plugin uses to register the
-/// `privacynotes://` scheme. Both subprocesses are absent on a minimal system,
-/// which is a plain error rather than a panic.
-#[cfg(not(any(target_os = "macos", target_os = "windows")))]
+/// The two MIME types a Markdown file can arrive as. `text/markdown` is the
+/// registered one (RFC 7763) and what shared-mime-info globs `*.md`,
+/// `*.mkd` and `*.markdown` to; `text/x-markdown` is the legacy spelling
+/// still emitted by older desktops. Both are claimed, and `text/plain` very
+/// deliberately is NOT - taking the default for all plain text would make
+/// us the editor for every README, log and config file on the machine.
+#[cfg(any(target_os = "linux", test))]
+const MARKDOWN_MIMES: [&str; 2] = ["text/markdown", "text/x-markdown"];
+
+#[cfg(any(target_os = "linux", test))]
+pub(crate) fn markdown_entry(path: &str) -> Result<String, String> {
+    let escaped = escape_exec_arg(path).ok_or_else(|| {
+        "This build's own path cannot be written into a desktop entry.".to_owned()
+    })?;
+    Ok(format!(
+        "[Desktop Entry]\n\
+         Type=Application\n\
+         Name=PrivacyNotes\n\
+         Exec=\"{}\" %F\n\
+         Icon=privacynotes\n\
+         Terminal=false\n\
+         Categories=Office;TextEditor;\n\
+         MimeType={};\n",
+        escaped,
+        handler_mimes(),
+    ))
+}
+
+#[cfg(any(target_os = "linux", test))]
+pub(crate) fn handler_mimes() -> String {
+    MARKDOWN_MIMES.into_iter()
+        .chain(VIEWERS.iter().filter_map(|a| a.mime_type.as_deref()))
+        .collect::<Vec<_>>()
+        .join(";")
+}
+
+#[cfg(target_os = "linux")]
 mod linux {
     use std::path::PathBuf;
     use std::process::Command;
 
-    use super::AssocStatus;
+    use gtk::gio::{self, prelude::AppInfoExt};
+    use super::{AssocStatus, ViewerKind};
 
-    /// The two MIME types a Markdown file can arrive as. `text/markdown` is the
-    /// registered one (RFC 7763) and what shared-mime-info globs `*.md`,
-    /// `*.mkd` and `*.markdown` to; `text/x-markdown` is the legacy spelling
-    /// still emitted by older desktops. Both are claimed, and `text/plain` very
-    /// deliberately is NOT - taking the default for all plain text would make
-    /// us the editor for every README, log and config file on the machine.
-    const MARKDOWN_MIMES: [&str; 2] = ["text/markdown", "text/x-markdown"];
+    // Never claim a fallback like text/plain or application/json when the
+    // host lacks a dedicated glob, e.g. a backup opened with a loose AppImage.
+    pub fn viewer_mime(kind: ViewerKind) -> Option<&'static str> {
+        let mime = kind.0.mime_type.as_deref()?;
+        for ext in &kind.0.ext {
+            // Ubuntu lists both JSON and JSON Schema for *.json. GIO can
+            // mark the match uncertain even when it chose the declared MIME.
+            let (actual, _) = gio::content_type_guess(Some(format!("file.{}", ext.0)), None);
+            if !gio::content_type_equals(actual.as_str(), mime) {
+                return None;
+            }
+        }
+        Some(mime)
+    }
 
     /// `~/.local/share/applications`, where a per-user handler belongs.
     fn user_applications_dir(app: &tauri::AppHandle) -> Option<PathBuf> {
         use tauri::Manager;
         Some(app.path().data_dir().ok()?.join("applications"))
+    }
+
+    fn stale_handler(app: &tauri::AppHandle, id: &str) -> bool {
+        use tauri::Manager;
+        let (Some(path), Some(dir)) = (app.env().appimage, user_applications_dir(app)) else { return false };
+        match std::fs::read_to_string(dir.join(id)) {
+            Ok(body) => crate::app_icon::desktop_entry::needs_repair(&body, &path.to_string_lossy(),
+                |p| matches!(std::path::Path::new(p).try_exists(), Ok(false))),
+            Err(e) => id == "privacynotes-markdown.desktop" && e.kind() == std::io::ErrorKind::NotFound,
+        }
     }
 
     /// The desktop file id `xdg-mime` should point at, and whether we have to
@@ -423,87 +455,34 @@ mod linux {
         let user_path = user_applications_dir(app).map(|d| d.join(packaged));
         let exists = system_paths.iter().any(|p| p.exists())
             || user_path.as_ref().is_some_and(|p| p.exists());
-        if exists {
+        if exists && !stale_handler(app, packaged) {
             return (packaged.to_owned(), false);
         }
         ("privacynotes-markdown.desktop".to_owned(), true)
     }
 
-    /// Read `Name=` out of a desktop file, for "currently opens with X".
-    ///
-    /// A deliberately small parser: scan the `[Desktop Entry]` section for the
-    /// unlocalised `Name=` and stop at the next section header. Pulling in an
-    /// ini crate to read one key would be the larger change, and every failure
-    /// path here just returns None.
-    fn desktop_entry_name(app: &tauri::AppHandle, id: &str) -> Option<String> {
-        if !super::is_desktop_entry_id(id) {
-            return None;
-        }
-        let mut dirs: Vec<PathBuf> = Vec::new();
-        if let Some(dir) = user_applications_dir(app) {
-            dirs.push(dir);
-        }
-        dirs.push(PathBuf::from("/usr/local/share/applications"));
-        dirs.push(PathBuf::from("/usr/share/applications"));
-        for dir in dirs {
-            let Ok(text) = std::fs::read_to_string(dir.join(id)) else {
-                continue;
-            };
-            let mut in_entry = false;
-            for line in text.lines() {
-                let line = line.trim();
-                if line.starts_with('[') {
-                    in_entry = line == "[Desktop Entry]";
-                    continue;
-                }
-                if in_entry {
-                    if let Some(name) = line.strip_prefix("Name=") {
-                        return Some(name.trim().to_owned());
-                    }
-                }
-            }
-        }
-        None
-    }
-
-    pub fn status(app: &tauri::AppHandle) -> AssocStatus {
-        let Ok(out) = Command::new("xdg-mime")
-            .args(["query", "default", MARKDOWN_MIMES[0]])
-            .output()
-        else {
-            // No xdg-mime on the system. We cannot read the association and we
-            // cannot set it either, but `settable` stays true: the button is
-            // still the right offer, and it will report its own failure.
-            return AssocStatus::unknown();
-        };
-        // A non-zero exit is NOT the same as an empty answer, and the difference
-        // matters: `output()` succeeds as long as the process ran at all, so
-        // without this a failing xdg-mime that printed a diagnostic to stdout
-        // would be read as the name of the app that owns Markdown.
-        if !out.status.success() {
-            return AssocStatus::unknown();
-        }
-        let current = String::from_utf8_lossy(&out.stdout).trim().to_owned();
-        if current.is_empty() {
+    // Settings can show many formats at once. GIO resolves the installed
+    // handler and its display name without a subprocess for each row.
+    pub fn status(app: &tauri::AppHandle, mime: &str) -> AssocStatus {
+        let Some(handler) = gio::AppInfo::default_for_type(mime, false) else {
             return AssocStatus::new("none", None);
+        };
+        match handler.id().as_deref() {
+            Some(id @ ("PrivacyNotes.desktop" | "privacynotes-markdown.desktop" | "PrivacyNotes-AppImage.desktop")) => {
+                if stale_handler(app, id) { return AssocStatus::new("unknown", None); }
+                AssocStatus::new("ours", None)
+            }
+            _ => AssocStatus::new("other", Some(handler.display_name().to_string())),
         }
-        // Compare against BOTH ids we could ever have registered, not just the
-        // one we would target now: a user who claimed the default from an
-        // AppImage and later installed the deb must still read as "ours".
-        if current == "PrivacyNotes.desktop" || current == "privacynotes-markdown.desktop" {
-            return AssocStatus::new("ours", None);
-        }
-        let name = desktop_entry_name(app, &current);
-        AssocStatus::new("other", name)
     }
 
-    pub fn claim(app: &tauri::AppHandle) -> Result<(), String> {
+    pub fn claim(app: &tauri::AppHandle, mimes: &[&str]) -> Result<(), String> {
         let (id, needs_writing) = desktop_target(app);
         if needs_writing {
             write_handler_desktop_file(app, &id)?;
         }
         let mut args = vec!["default", id.as_str()];
-        args.extend(MARKDOWN_MIMES);
+        args.extend_from_slice(mimes);
         let status = Command::new("xdg-mime")
             .args(&args)
             .status()
@@ -518,9 +497,7 @@ mod linux {
     ///
     /// `%F` is the load-bearing character: a desktop entry whose `Exec` carries
     /// no field code is launched with NO arguments, so the file the user
-    /// double-clicked never reaches argv and the app opens empty. That is
-    /// exactly the bug the bundled entry had until `linux/privacynotes.desktop`
-    /// overrode Tauri's own template, which still ships without one.
+    /// double-clicked never reaches argv and the app opens empty.
     ///
     /// `NoDisplay` is deliberately absent, unlike the deep-link plugin's
     /// scheme-handler file: this entry is a real Markdown editor the user chose,
@@ -537,21 +514,7 @@ mod linux {
             Some(path) => PathBuf::from(path),
             None => std::env::current_exe().map_err(|e| e.to_string())?,
         };
-        let escaped = super::escape_exec_arg(&exec.to_string_lossy()).ok_or_else(|| {
-            "This build's own path cannot be written into a desktop entry.".to_owned()
-        })?;
-        let body = format!(
-            "[Desktop Entry]\n\
-             Type=Application\n\
-             Name=PrivacyNotes\n\
-             Exec=\"{}\" %F\n\
-             Icon=privacynotes\n\
-             Terminal=false\n\
-             Categories=Office;TextEditor;\n\
-             MimeType={};\n",
-            escaped,
-            MARKDOWN_MIMES.join(";"),
-        );
+        let body = super::markdown_entry(&exec.to_string_lossy())?;
         std::fs::write(dir.join(id), body).map_err(|e| e.to_string())?;
         // Without this the entry exists and no file manager knows it does.
         // A missing tool is not fatal: xdg-mime below still writes mimeapps.list.
@@ -560,8 +523,7 @@ mod linux {
     }
 }
 
-/// Windows: read-only. `AssocQueryStringW` reports who owns `.md`;
-/// nothing here can change it, by Microsoft's design.
+/// Windows reserves default changes for the user in Settings.
 #[cfg(target_os = "windows")]
 mod windows_assoc {
     use windows::core::{w, PCWSTR, PWSTR};
@@ -573,12 +535,22 @@ mod windows_assoc {
 
     use super::AssocStatus;
 
-    /// The extension we ask about. One rather than all four: Windows resolves
-    /// defaults per extension, and `.md` is the one every Markdown file on a
-    /// real machine actually uses.
     pub const EXT_MD: PCWSTR = w!(".md");
-    pub const EXT_TXT: PCWSTR = w!(".txt");
     const VERB: PCWSTR = w!("open");
+
+    // Windows can assign different apps to .yaml and .yml.
+    pub fn text_status(kind: Option<super::ViewerKind>) -> AssocStatus {
+        let Some(kind) = kind else { return status(w!(".txt")) };
+        let mut statuses = kind.0.ext.iter().map(|ext| {
+            let wide = windows::core::HSTRING::from(format!(".{}", ext.0));
+            status(PCWSTR(wide.as_ptr()))
+        });
+        let Some(first) = statuses.next() else { return AssocStatus::new("unknown", None) };
+        if statuses.any(|s| s.owner != first.owner || s.other_name != first.other_name) {
+            return AssocStatus::new("unknown", None);
+        }
+        first
+    }
 
     /// Deep link straight to our own page in Settings, rather than the generic
     /// Default apps list. Only resolves because the NSIS hook writes
@@ -592,25 +564,15 @@ mod windows_assoc {
     /// (to decide whether the owner is us) and once for the friendly name (to
     /// say who it is otherwise).
     ///
-    /// `ASSOCF_INIT_IGNOREUNKNOWN` is load-bearing, and `ASSOCF_NONE` here was a
-    /// bug. Without the flag the shell resolves an UNCLAIMED extension through the
-    /// `Unknown` ProgID rather than failing, and `HKCR\Unknown\shell\open\command`
-    /// is `OpenWith.exe` - so a machine where nothing owns `.md` answers with a
-    /// real path to Windows' own "Open with" picker. `status()` would then read
-    /// that as "another app owns Markdown" and the UI would say "Markdown files
-    /// currently open with Pick an app", making the `none` state unreachable on
-    /// Windows. That is not an edge case: it is the state `windows/hooks.nsi`
-    /// deliberately creates by undoing Tauri's default claim, so it is the normal
-    /// first run for anyone without another Markdown editor installed. The flag
-    /// says "ignore the Unknown ProgID, fail instead", which is what the empty
-    /// length check below is written to expect.
+    /// An unclaimed extension resolves through Unknown to OpenWith.exe.
+    /// Ignore it so the picker itself never appears as the current editor.
     fn assoc_string(ext: PCWSTR, kind: ASSOCSTR) -> Option<String> {
         let mut len: u32 = 0;
         // First call sizes the buffer: with a null `pszOut` the function writes the
         // required character count (including the terminator) into `pcchOut` and
         // returns a non-success HRESULT to say so. The return value is therefore
         // deliberately ignored and only the length is trusted.
-        // SAFETY: ext and VERB are static NUL-terminated wide strings; a null output buffer queries the required char count into len.
+        // SAFETY: ext and VERB are live NUL-terminated wide strings; a null output buffer queries the required char count into len.
         unsafe {
             let _ = AssocQueryStringW(ASSOCF_INIT_IGNOREUNKNOWN, kind, ext, VERB, None, &mut len);
         }
@@ -689,12 +651,6 @@ mod windows_assoc {
     }
 }
 
-/// The desktop-entry escaping, which decides what lands in a file on Linux.
-///
-/// Ungated on purpose: the function is pure string work, so a build for any
-/// platform can check it. Every case here is a property its comment states,
-/// and none of them was pinned by anything until these three commands were
-/// read for the first time.
 #[cfg(test)]
 mod escape_tests {
     use super::escape_exec_arg;
@@ -709,33 +665,50 @@ mod escape_tests {
 
     #[test]
     fn escapes_what_a_quoted_argument_reserves() {
-        assert_eq!(escape_exec_arg(r#"/a/"b"/c"#).unwrap(), r#"/a/\"b\"/c"#);
-        assert_eq!(escape_exec_arg("/a/$b/c").unwrap(), "/a/\\$b/c");
-        assert_eq!(escape_exec_arg("/a/`b`/c").unwrap(), "/a/\\`b\\`/c");
+        assert_eq!(escape_exec_arg(r#"/a/"b"/c"#).unwrap(), r#"/a/\\"b\\"/c"#);
+        assert_eq!(escape_exec_arg("/a/$b/c").unwrap(), "/a/\\\\$b/c");
+        assert_eq!(escape_exec_arg("/a/`b`/c").unwrap(), "/a/\\\\`b\\\\`/c");
     }
 
     #[test]
     fn escapes_the_backslash_before_it_counts_percents() {
         // The documented ordering: a backslash this inserts must not be seen by
         // the percent pass.
-        assert_eq!(escape_exec_arg(r"/a\%b").unwrap(), r"/a\\%%b");
+        assert_eq!(escape_exec_arg(r"/a\%b").unwrap(), r"/a\\\\%%b");
     }
 
     #[test]
-    fn an_entry_id_is_a_bare_filename() {
-        use super::is_desktop_entry_id;
-        assert!(is_desktop_entry_id("PrivacyNotes.desktop"));
-        assert!(is_desktop_entry_id("org.gnome.gedit.desktop"));
-        // The value comes out of the user's own configuration and is joined
-        // onto a directory, so an absolute id would replace the directory and a
-        // relative one would walk out of it.
-        assert!(!is_desktop_entry_id("/etc/passwd"));
-        assert!(!is_desktop_entry_id("/etc/shadow.desktop"));
-        assert!(!is_desktop_entry_id("../../../etc/hosts.desktop"));
-        assert!(!is_desktop_entry_id("..\\evil.desktop"));
-        assert!(!is_desktop_entry_id(""));
-        assert!(!is_desktop_entry_id(".desktop"));
-        assert!(!is_desktop_entry_id("notes.txt"));
+    fn only_bundled_viewer_names_select_a_default() {
+        use super::{ViewerKind, VIEWERS};
+        assert!(!VIEWERS.is_empty());
+        for viewer in VIEWERS.iter() {
+            let name = &viewer.ext[0].0;
+            let kind: ViewerKind = serde_json::from_value(serde_json::json!(name)).unwrap();
+            assert_eq!(kind.0, viewer);
+            assert_eq!(viewer.infer_content_types().len(), 1);
+            assert!(viewer.mime_type.is_some());
+        }
+        for invalid in ["", "md", "txt", "yml", "PDF", "text/plain", "public.json", "/tmp/a.pdf"] {
+            assert!(serde_json::from_value::<ViewerKind>(serde_json::json!(invalid)).is_err());
+        }
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn finder_recognizes_pdf_and_plain_text() {
+        let pdf = super::ViewerKind::try_from("pdf".to_owned()).unwrap();
+        assert_eq!(super::apple::content_type(Some(pdf)), Some("com.adobe.pdf"));
+        assert_eq!(super::apple::content_type(None), Some("public.plain-text"));
+    }
+
+    #[test]
+    fn appimage_advertises_each_viewer_without_claiming_plain_text() {
+        let entry = super::markdown_entry("/Apps/PrivacyNotes.AppImage").unwrap();
+        assert!(entry.contains(" %F\n"));
+        assert!(!entry.contains("text/plain"));
+        for viewer in super::VIEWERS.iter() {
+            assert!(entry.contains(&format!(";{};", viewer.mime_type.as_ref().unwrap())));
+        }
     }
 
     #[test]

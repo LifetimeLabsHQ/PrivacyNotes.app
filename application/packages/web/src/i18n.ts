@@ -1,7 +1,7 @@
 // i18next initialization. English is always bundled as the fallback;
 // SUPPORTED_LOCALES below is the only list of locales. Namespaces are
 // auto-discovered from locales/<lng>/*.json, so a new area needs no edit here.
-// BUILD_ONLY_NAMESPACES feed only the static /help site: keep them out of both globs.
+// BUILD_ONLY_NAMESPACES feed only the static website: keep them out of both globs.
 import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
 import LanguageDetector from 'i18next-browser-languagedetector';
@@ -36,15 +36,16 @@ export type Locale = (typeof SUPPORTED_LOCALES)[number];
 // English is EAGER (the fallback for every locale); every other locale is LAZY,
 // fetched on demand, so a visitor does not download all catalogs before the
 // homepage paints. Path shape: ./locales/<lng>/<namespace>.json
-// `faq` and `guides` are build-only (the two largest catalogs); `extension` is
+// `website`, `faq` and `guides` are build-only; `extension` is
 // the browser extension's catalog (packages/extension bundles it).
 const enModules = import.meta.glob<{ default: Record<string, unknown> }>(
-  ['./locales/en/*.json', '!./locales/en/faq.json', '!./locales/en/guides.json', '!./locales/en/looks.json', '!./locales/en/settingsSearch.json', '!./locales/en/importLog.json', '!./locales/en/extension.json', '!./locales/en/autofill.json', '!./locales/en/ownStorage.json'],
+  ['./locales/en/*.json', '!./locales/en/website.json', '!./locales/en/faq.json', '!./locales/en/guides.json', '!./locales/en/looks.json', '!./locales/en/settingsSearch.json', '!./locales/en/importLog.json', '!./locales/en/extension.json', '!./locales/en/autofill.json', '!./locales/en/ownStorage.json', '!./locales/en/vim.json', '!./locales/en/searchIntel.json', '!./locales/en/collab.json'],
   { eager: true },
 );
 const localeModules = import.meta.glob<{ default: Record<string, unknown> }>([
   './locales/*/*.json',
   '!./locales/en/*.json',
+  '!./locales/*/website.json',
   '!./locales/*/faq.json',
   '!./locales/*/guides.json',
   '!./locales/*/looks.json',
@@ -53,6 +54,9 @@ const localeModules = import.meta.glob<{ default: Record<string, unknown> }>([
   '!./locales/*/extension.json',
   '!./locales/*/autofill.json',
   '!./locales/*/ownStorage.json',
+  '!./locales/*/vim.json',
+  '!./locales/*/searchIntel.json',
+  '!./locales/*/collab.json',
 ]);
 // `looks` is the one namespace that loads on its own, English included: the
 // folder and tag look picker is its only reader, and its icon names have no
@@ -74,6 +78,11 @@ const importLogLoaded = new Set<string>();
 const ownStorageModules: Record<string, () => Promise<{ default: Record<string, unknown> }>> =
   import.meta.glob<{ default: Record<string, unknown> }>('./locales/*/ownStorage.json');
 const ownStorageLoaded = new Set<string>();
+// `collab` loads on demand with Shared Spaces, Join Shared Space, and Settings > Shared Seats.
+const collabModules = import.meta.glob<{ default: Record<string, unknown> }>('./locales/*/collab.json');
+const collabLoaded = new Set<string>();
+// `searchIntel` loads late too, every language in one chunk with the filter
+// builder, the Smart View editor and the replace window (searchIntelCatalogs.ts).
 
 type Catalogs = Record<string, Record<string, unknown>>;
 
@@ -110,18 +119,18 @@ export function normalizeLocale(tag: string | null | undefined): Locale {
   return SUPPORTED_LOCALES.find((l) => !l.includes('-') && l === two) ?? 'en';
 }
 
-/** Detection precedence, mirroring the `lng` + `detection.order` config below. */
-function resolveInitialLocale(): Locale {
-  const fromPath = localeFromPath();
-  if (fromPath) return normalizeLocale(fromPath);
+function explicitLanguage(): string | undefined {
   try {
-    const stored = localStorage.getItem('privacynotes.language');
-    if (stored) return normalizeLocale(stored);
+    if (localStorage.getItem('privacynotes.langExplicit') === '1') {
+      return localStorage.getItem('privacynotes.language') || undefined;
+    }
   } catch {
-    /* storage unavailable - fall through to the browser preference */
+    /* storage unavailable */
   }
-  return normalizeLocale(navigator.language);
+  return undefined;
 }
+
+const initialLanguage = localeFromPath() ?? explicitLanguage();
 
 /**
  * The locale on screen right now: the ONE accessor for "which language is the
@@ -214,7 +223,7 @@ void i18n
     // de-AT to de.
     fallbackLng: FALLBACK_LNG,
     // A locale URL slug (/de, /pt, /br, ...) wins; apex falls to detection below.
-    lng: localeFromPath() ?? undefined,
+    lng: initialLanguage,
     // No supportedLngs filter: i18next resolves by what is loaded (pt-BR matches
     // pt-BR; de-AT falls to de via load:'all'; anything unknown falls back to en).
     // A supportedLngs filter rejected the region code pt-BR and dropped Brazilian
@@ -226,9 +235,8 @@ void i18n
     interpolation: { escapeValue: false }, // React already escapes
     returnNull: false,
     detection: {
-      order: ['localStorage', 'navigator'],
-      lookupLocalStorage: 'privacynotes.language',
-      caches: ['localStorage'],
+      order: ['navigator'],
+      caches: [],
     },
   });
 
@@ -246,83 +254,43 @@ i18n.on('languageChanged', (lng) => {
  */
 export async function ensureLocaleLoaded(tag: string): Promise<void> {
   const lng = normalizeLocale(tag);
-  if (loadedLocales.has(lng)) return;
-  const catalogs = await catalogsFor(lng);
-  for (const [ns, bundle] of Object.entries(catalogs)) {
-    i18n.addResourceBundle(lng, ns, bundle, true, true);
+  if (!loadedLocales.has(lng)) {
+    const catalogs = await catalogsFor(lng);
+    for (const [ns, bundle] of Object.entries(catalogs)) {
+      i18n.addResourceBundle(lng, ns, bundle, true, true);
+    }
+    loadedLocales.add(lng);
   }
-  loadedLocales.add(lng);
+  if (collabLoaded.size > 0 && !collabLoaded.has(lng)) {
+    const load = collabModules[`./locales/${lng}/collab.json`];
+    if (load) {
+      const mod = await load();
+      i18n.addResourceBundle(lng, 'collab', mod.default, true, true);
+      collabLoaded.add(lng);
+    }
+  }
 }
 
-/**
- * Load the `looks` namespace for the language on screen and for English, its
- * fallback. Resolves when both are in; a failed fetch leaves the keys to
- * fall back, and the next call tries again.
- */
-export async function ensureLooksLoaded(): Promise<void> {
+// English is the fallback. A failed fetch must stay retryable.
+async function ensureNamespaceLoaded(namespace: string, modules: typeof looksModules, loaded: Set<string>): Promise<void> {
   const langs = [...new Set<string>(['en', activeLocale()])];
   await Promise.all(
     langs.map(async (lng) => {
-      if (looksLoaded.has(lng)) return;
-      const load = looksModules[`./locales/${lng}/looks.json`];
+      if (loaded.has(lng)) return;
+      const load = modules[`./locales/${lng}/${namespace}.json`];
       if (!load) return;
       const mod = await load();
-      i18n.addResourceBundle(lng, 'looks', mod.default, true, true);
-      looksLoaded.add(lng);
+      i18n.addResourceBundle(lng, namespace, mod.default, true, true);
+      loaded.add(lng);
     }),
   );
 }
 
-/**
- * Load the `settingsSearch` namespace for the language on screen and for
- * English, as `ensureLooksLoaded` does for `looks`.
- */
-export async function ensureSettingsSearchLoaded(): Promise<void> {
-  const langs = [...new Set<string>(['en', activeLocale()])];
-  await Promise.all(
-    langs.map(async (lng) => {
-      if (settingsSearchLoaded.has(lng)) return;
-      const load = settingsSearchModules[`./locales/${lng}/settingsSearch.json`];
-      if (!load) return;
-      const mod = await load();
-      i18n.addResourceBundle(lng, 'settingsSearch', mod.default, true, true);
-      settingsSearchLoaded.add(lng);
-    }),
-  );
-}
-
-/** Load the own storage tab's catalog for the language on screen and English. */
-export async function ensureOwnStorageLoaded(): Promise<void> {
-  const langs = [...new Set<string>(['en', activeLocale()])];
-  await Promise.all(
-    langs.map(async (lng) => {
-      if (ownStorageLoaded.has(lng)) return;
-      const load = ownStorageModules[`./locales/${lng}/ownStorage.json`];
-      if (!load) return;
-      const mod = await load();
-      i18n.addResourceBundle(lng, 'ownStorage', mod.default, true, true);
-      ownStorageLoaded.add(lng);
-    }),
-  );
-}
-
-/**
- * Load the `importLog` namespace for the language on screen and for English,
- * as `ensureLooksLoaded` does for `looks`. Call it before an importer runs.
- */
-export async function ensureImportLogLoaded(): Promise<void> {
-  const langs = [...new Set<string>(['en', activeLocale()])];
-  await Promise.all(
-    langs.map(async (lng) => {
-      if (importLogLoaded.has(lng)) return;
-      const load = importLogModules[`./locales/${lng}/importLog.json`];
-      if (!load) return;
-      const mod = await load();
-      i18n.addResourceBundle(lng, 'importLog', mod.default, true, true);
-      importLogLoaded.add(lng);
-    }),
-  );
-}
+export const ensureLooksLoaded = () => ensureNamespaceLoaded('looks', looksModules, looksLoaded);
+export const ensureSettingsSearchLoaded = () => ensureNamespaceLoaded('settingsSearch', settingsSearchModules, settingsSearchLoaded);
+export const ensureOwnStorageLoaded = () => ensureNamespaceLoaded('ownStorage', ownStorageModules, ownStorageLoaded);
+export const ensureCollabLoaded = () => ensureNamespaceLoaded('collab', collabModules, collabLoaded);
+export const ensureImportLogLoaded = () => ensureNamespaceLoaded('importLog', importLogModules, importLogLoaded);
 
 /**
  * Resolves once the boot locale is loaded and applied; main.tsx gates the
@@ -330,7 +298,7 @@ export async function ensureImportLogLoaded(): Promise<void> {
  * we boot in English, a complete catalog.
  */
 export const i18nReady: Promise<void> = (async () => {
-  const target = resolveInitialLocale();
+  const target = normalizeLocale(initialLanguage ?? navigator.language);
   if (target === 'en') return;
   try {
     await ensureLocaleLoaded(target);

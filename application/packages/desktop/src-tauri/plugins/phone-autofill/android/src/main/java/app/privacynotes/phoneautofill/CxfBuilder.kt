@@ -71,12 +71,17 @@ object CxfBuilder {
     private fun item(entry: FillLoginEntry, now: Long, types: Set<String>?): JSONObject? {
         fun wants(type: String) = types == null || type in types
         val demoted = mutableListOf<JSONObject>()
-        val scope = scopeOf(entry.urls, demoted)
+        val urls = entry.urls.map { value ->
+            val raw = value.trim()
+            val pin = ANDROID_APP.matchEntire(raw)?.groups?.get(2)?.value
+            if (pin == null) raw else raw.dropLast(pin.length) + pin.lowercase()
+        }
+        val scope = scopeOf(urls, demoted)
         val credentials = JSONArray()
         if (wants("basic-auth")) basicAuth(entry)?.let { credentials.put(it) }
         // A key that does not read as TOTP goes out hidden only to an importer that asked for TOTP.
         if (wants("totp")) totp(entry.totp, entry.username, demoted)?.let { credentials.put(it) }
-        if (wants("passkey")) for (p in entry.passkeys) credentials.put(passkey(p))
+        if (wants("passkey") && !CredManVerifier.isAppBoundLogin(entry.copy(urls = urls))) for (p in entry.passkeys) credentials.put(passkey(p))
         // The request's type list is a filter: an importer that asked for no
         // custom fields gets none, a website or key that did not fit included.
         if (wants("custom-fields") && demoted.isNotEmpty()) {
@@ -183,13 +188,12 @@ object CxfBuilder {
     private fun scopeOf(entries: List<String>, demoted: MutableList<JSONObject>): JSONObject {
         val urls = LinkedHashSet<String>()
         val apps = JSONArray()
-        for (entry in entries) {
-            val raw = entry.trim()
+        for (raw in entries) {
             if (raw.isEmpty()) continue
             val app = ANDROID_APP.matchEntire(raw)
             if (app != null) {
                 val obj = JSONObject().put("bundleId", app.groupValues[1])
-                val certHex = app.groupValues[2].lowercase()
+                val certHex = app.groupValues[2]
                 if (certHex.isNotEmpty()) {
                     val fingerprint = PnBase64.encodeUrl(PasskeyAuthenticator.hexToBytes(certHex))
                     obj.put("certificate", JSONObject().put("fingerprint", fingerprint).put("hashAlg", "sha256"))
@@ -221,23 +225,23 @@ object CxfBuilder {
     private fun totp(totp: String, username: String, demoted: MutableList<JSONObject>): JSONObject? {
         val trimmed = totp.trim()
         if (trimmed.isEmpty()) return null
-        val params = TotpGenerator.parse(trimmed)
-        if (params == null) {
+        return TotpGenerator.withParams(trimmed) { params ->
+            val (issuer, account) = if (trimmed.lowercase().startsWith("otpauth://")) otpauthNames(trimmed) else "" to ""
+            val name = account.ifEmpty { username }
+            JSONObject()
+                .put("type", "totp")
+                .put("secret", TotpGenerator.encodeBase32(params.secret))
+                .put("period", params.period)
+                .put("digits", params.digits)
+                .put("algorithm", params.algorithm.lowercase())
+                .apply {
+                    if (name.isNotEmpty()) put("username", name)
+                    if (issuer.isNotEmpty()) put("issuer", issuer)
+                }
+        } ?: run {
             demoted.add(field(totp, "concealed-string", LABEL_TOTP))
-            return null
+            null
         }
-        val (issuer, account) = if (trimmed.lowercase().startsWith("otpauth://")) otpauthNames(trimmed) else "" to ""
-        val name = account.ifEmpty { username }
-        return JSONObject()
-            .put("type", "totp")
-            .put("secret", TotpGenerator.encodeBase32(params.secret))
-            .put("period", params.period)
-            .put("digits", params.digits)
-            .put("algorithm", params.algorithm.lowercase())
-            .apply {
-                if (name.isNotEmpty()) put("username", name)
-                if (issuer.isNotEmpty()) put("issuer", issuer)
-            }
     }
 
     /** The PRF secret goes out as both HMAC secrets: readers take the pair or nothing. */

@@ -8,6 +8,10 @@ enum AutofillStrings {
     return val.isEmpty ? fallback : val
   }
 
+  static var notSetUpBody: String {
+    text("notSetUpBody", fallback: "Open PrivacyNotes > Settings > This device > Phone autofill to turn on Phone autofill.")
+  }
+
   static func remainingTries(isPasscode: Bool, count: Int) -> String {
     let key: String
     let fallback: String

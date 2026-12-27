@@ -12,18 +12,19 @@ import {
   X,
 } from './icons';
 import { ActionItem, Group, OptionsMenu } from './OptionsMenu';
-import { BackRow, Button, CloseButton, SettingsSegmented } from './ui';
+import { BackRow, Button, CloseButton, Modal, ModalFooter, SettingsSegmented } from './ui';
 import { MonthGrid } from './MonthGrid';
 import { RepeatIntervalFields } from './RepeatIntervalFields';
 import { TimeInput } from './TimeInput';
 import { formatDay, toLocalIso } from './intlFormat';
-import { timeLabel } from './JournalCalendar';
+import { taskDoneNow } from './taskDoneSyntax';
+import { timeLabel } from './timeLabel';
 import { askForRemindersOnce } from './notesView/useReminders';
-import { isTime, type RepeatUnit } from './schedule';
+import { dayNumber, isTime, type RepeatUnit } from './schedule';
 import { defaultAllDayAlertAt, repeatIntervalText } from './scheduleText';
 import { loadLocalSettings } from './userSettings';
 import {
-  taskDatePresets,
+  MAX_TASK_SPAN_DAYS, moveTaskReminderToDay, nextTaskReminderDay, taskAlertPassed, taskDatePresets,
   taskReminderPresets,
   type TaskReminder,
   type TaskRepeat,
@@ -74,8 +75,11 @@ function sameTaskRepeat(a: TaskRepeat | undefined, b: TaskRepeat | undefined): b
 
 export interface TaskReminderPopoverProps {
   open: boolean;
-  anchorRef: RefObject<HTMLElement | null>;
+  anchorRef?: RefObject<HTMLElement | null>;
+  /** Calendar drags supply a proposed value and need no trigger button. */
+  calendarTask?: { title: string; previous: TaskReminder };
   current: TaskReminder | null;
+  singleSave?: boolean;
   alertsUnlocked: boolean;
   showPro: boolean;
   onUpgrade: () => void;
@@ -86,7 +90,9 @@ export interface TaskReminderPopoverProps {
 export default function TaskReminderPopover({
   open,
   anchorRef,
+  calendarTask,
   current,
+  singleSave = false,
   alertsUnlocked,
   showPro,
   onUpgrade,
@@ -102,6 +108,8 @@ export default function TaskReminderPopover({
   const [startFrom, setStartFrom] = useState<'quick' | 'custom'>('quick');
   const [alertFrom, setAlertFrom] = useState<'quick' | 'custom'>('quick');
   const [repeatFrom, setRepeatFrom] = useState<'quick' | 'custom'>('quick');
+  const [undated, setUndated] = useState(singleSave && !current);
+  const [customRepeat, setCustomRepeat] = useState(false);
   const [draftDay, setDraftDay] = useState(defaultDay);
   const [draftStart, setDraftStart] = useState<string | undefined>(current?.start);
   const [draftTime, setDraftTime] = useState<string | undefined>(current?.time);
@@ -136,6 +144,8 @@ export default function TaskReminderPopover({
     setStartFrom('quick');
     setAlertFrom('quick');
     setRepeatFrom('quick');
+    setUndated(singleSave && !current);
+    setCustomRepeat(false);
     setDraftDay(current?.day ?? nowDay);
     setDraftStart(current?.start);
     setDraftTime(current?.time);
@@ -158,9 +168,13 @@ export default function TaskReminderPopover({
         ? current.repeat.weekdays
         : [],
     );
-  }, [open, current]);
+  }, [open, current, singleSave]);
 
-  const datePresets = useMemo(() => (open ? taskDatePresets(new Date()) : []), [open]);
+  const datePresets = useMemo(() => {
+    if (!open) return [];
+    // On Sundays both Tomorrow and Next week point to Monday.
+    return taskDatePresets().filter((p, i, days) => !singleSave || p.day !== days[i - 1]?.day);
+  }, [open, singleSave]);
   const laterToday = useMemo(
     () => (open ? (taskReminderPresets(new Date(), defaultAlertTime()).find((p) => p.key === 'laterToday') ?? null) : null),
     [open],
@@ -187,18 +201,41 @@ export default function TaskReminderPopover({
   }
 
   function commitTaskDate(next: TaskReminder | null) {
+    if (singleSave) {
+      setUndated(!next);
+      setDraftDay(next?.day ?? todayIso);
+      setDraftStart(next?.start);
+      setDraftTime(next?.time);
+      setDraftAlertDay(next?.alertDay);
+      setDraftRepeat(next?.repeat);
+      setScreen('quick');
+      return;
+    }
+    finish(next);
+  }
+  function finish(next: TaskReminder | null) {
     if (next?.time && !alertsUnlocked) {
       onClose();
       onUpgrade();
       return;
     }
-    if (next?.time) askForRemindersOnce();
+    if (next?.time && !singleSave) askForRemindersOnce();
     onSave(next);
     onClose();
   }
 
+  function moveDue(day: string) {
+    const moved = moveTaskReminderToDay(draft, day, null);
+    setUndated(false);
+    setDraftDay(day);
+    setDraftAlertDay(moved.alertDay);
+    // A newly picked start still needs a later deadline.
+    if (!draftStart || draftStart < draftDay) setDraftStart(moved.start);
+  }
+
   function applyQuickDay(day: string) {
-    commitTaskDate(buildTaskDate(day, draftStart, draftTime, draftAlertDay, draftRepeat));
+    if (singleSave) moveDue(day);
+    else commitTaskDate(buildTaskDate(day, draftStart, draftTime, draftAlertDay, draftRepeat));
   }
 
   function resolvedAlertTime(): string {
@@ -228,6 +265,7 @@ export default function TaskReminderPopover({
       setScreen('quick');
       return;
     }
+    if (singleSave) setUndated(false);
     if (picked < draftDay) {
       setDraftStart(picked);
       if (startFrom === 'custom') {
@@ -239,6 +277,7 @@ export default function TaskReminderPopover({
     }
     // Start picked on or after the current due date: move due along and let the user pick a later due date.
     setDraftStart(picked);
+    if (singleSave) setDraftAlertDay(moveTaskReminderToDay(draft, picked, null).alertDay);
     setDraftDay(picked);
     setScreen('custom');
   }
@@ -273,6 +312,7 @@ export default function TaskReminderPopover({
   }
 
   function applyAlert(alertDay: string | undefined, time: string) {
+    if (singleSave) setUndated(false);
     const normalizedAlertDay = alertDay && alertDay !== draftDay ? alertDay : undefined;
     if (alertFrom === 'custom') {
       setDraftTime(time);
@@ -287,11 +327,17 @@ export default function TaskReminderPopover({
   }
 
   function openRepeatFrom(origin: 'quick' | 'custom') {
+    setCustomRepeat(false);
     setRepeatFrom(origin);
     setScreen('repeat');
   }
 
   function pickRepeatPreset(repeat: TaskRepeat | undefined) {
+    if (singleSave && !repeat && undated) {
+      setScreen(repeatFrom);
+      return;
+    }
+    if (singleSave) setUndated(false);
     setDraftRepeat(repeat);
     if (repeatFrom === 'custom') {
       setScreen('custom');
@@ -325,6 +371,12 @@ export default function TaskReminderPopover({
     { key: 'yearly', label: repeatIntervalText(t, 'taskReminder.everyYear', 'taskReminder.everyYears', { count: 1 }), value: { mode: 'schedule', every: 'year', interval: 1 } },
   ];
 
+  const invalidRange = !!draftStart && (draftStart >= draftDay || dayNumber(draftDay) - dayNumber(draftStart) > MAX_TASK_SPAN_DAYS);
+  const draft = buildTaskDate(draftDay, draftStart, draftTime, draftAlertDay, draftRepeat);
+  const pastAlert = singleSave && taskAlertPassed(draft, taskDoneNow());
+  const previous = calendarTask?.previous ?? current;
+  const removing = undated && (previous?.start || previous?.time || previous?.repeat);
+  const next = singleSave && draftRepeat && nextTaskReminderDay(draft, todayIso);
   const activeStart = draftStart && draftStart < draftDay ? draftStart : undefined;
   const activeRange = activeStart ? { start: activeStart, end: draftDay } : undefined;
   const startValue = activeStart ? formatDay(activeStart, 'weekdayDate') : t('noteOptionsMenu.noDate');
@@ -345,24 +397,36 @@ export default function TaskReminderPopover({
     else setScreen('quick');
   };
 
-  return (
-    <OptionsMenu
-      anchorRef={anchorRef}
-      label={t('noteOptionsMenu.schedule')}
-      view={screen}
-      onClose={onClose}
-      onEscape={screen === 'quick' ? onClose : backFromCurrent}
-      className="w-72"
-    >
+  const picker = screen === 'quick' || screen === 'custom' ? 'date' : screen;
+  const reviewing = singleSave && screen === 'quick';
+  const status = reviewing && (
+    <>
+      {invalidRange && <p role="alert" className="text-small text-danger">{t('standalone.badRange', { days: MAX_TASK_SPAN_DAYS })}</p>}
+      {removing && <p data-tasks-remove-linked="" role="status" className="text-small text-pn-muted">{t('standalone.removeLinked')}</p>}
+      {next && <p data-tasks-next="" className="text-small text-pn-muted">
+        {t(draftRepeat?.mode === 'after' ? 'standalone.nextIfToday' : 'standalone.nextOn', { date: formatDay(next, 'weekdayDate') })}
+      </p>}
+    </>
+  );
+  const save = reviewing && (
+    <Button action="save" data-tasks-save="schedule" disabled={invalidRange || (!!draftRepeat && !next)}
+      onClick={() => finish(undated ? null : draft)}>
+      {pastAlert ? t('standalone.skipAlert') : undefined}
+    </Button>
+  );
+  const content = (
+    <>
       {screen === 'quick' && (
         <>
-          <div className="flex items-center justify-between gap-2 px-4 py-2.5">
-            <span className="inline-flex items-center gap-2 text-body font-semibold text-pn">
-              <CalendarBlank className="shrink-0 text-accent" aria-hidden="true" />
-              <span>{t('noteOptionsMenu.schedule')}</span>
-            </span>
-            <CloseButton onClick={onClose} />
-          </div>
+          {anchorRef && (
+            <div className="flex items-center justify-between gap-2 px-4 py-2.5">
+              <span className="inline-flex items-center gap-2 text-body font-semibold text-pn">
+                <CalendarBlank className="shrink-0 text-accent" aria-hidden="true" />
+                <span>{t('noteOptionsMenu.schedule')}</span>
+              </span>
+              <CloseButton onClick={onClose} />
+            </div>
+          )}
 
           <Group>
             {datePresets.map((p) => {
@@ -376,9 +440,10 @@ export default function TaskReminderPopover({
               return (
                 <ActionItem
                   key={p.key}
+                  taskChoice={p.key}
                   label={label}
                   icon={<Icon aria-hidden="true" />}
-                  value={right}
+                  value={singleSave && !undated && p.day === draftDay ? <Check aria-hidden="true" /> : right}
                   onClick={() => applyQuickDay(p.day)}
                 />
               );
@@ -391,14 +456,15 @@ export default function TaskReminderPopover({
               icon={<CalendarBlank aria-hidden="true" />}
               value={startValue}
               chevron
-              onClick={() => openStartFrom('quick')}
+              taskChoice="start" onClick={() => openStartFrom('quick')}
             />
             <ActionItem
               label={t('taskReminder.dueDate')}
               icon={<CalendarPlus aria-hidden="true" />}
-              value={current ? formatDay(draftDay, 'weekdayDate') : undefined}
+              value={singleSave ? undated ? t('standalone.noDate') : formatDay(draftDay, 'weekdayDate') :
+                current ? formatDay(draftDay, 'weekdayDate') : undefined}
               chevron
-              onClick={() => setScreen('custom')}
+              taskChoice="due" onClick={() => setScreen('custom')}
             />
             <ActionItem
               label={t('alerts.label')}
@@ -406,21 +472,22 @@ export default function TaskReminderPopover({
               value={alertValue}
               pro={showPro && !draftTime}
               chevron
-              onClick={() => openAlertFrom('quick')}
+              taskChoice="alert" onClick={() => openAlertFrom('quick')}
             />
             <ActionItem
               label={t('repeat.label')}
               icon={<RepeatGlyph aria-hidden="true" />}
               value={draftRepeat ? formatTaskRepeatLabel(draftRepeat, t) : t('repeat.never')}
               chevron
-              onClick={() => openRepeatFrom('quick')}
+              taskChoice="repeat" onClick={() => openRepeatFrom('quick')}
             />
           </Group>
 
-          {current && (
+          {pastAlert && <p role="status" className="px-4 py-2 text-small text-pn-muted">{t('standalone.reminderPast')}</p>}
+          {(current || singleSave) && (
             <Group>
               <ActionItem
-                label={t('taskReminder.remove')}
+                label={singleSave ? t('standalone.noDate') : t('taskReminder.remove')}
                 icon={<X aria-hidden="true" />}
                 tone="danger"
                 onClick={() => commitTaskDate(null)}
@@ -441,6 +508,7 @@ export default function TaskReminderPopover({
               range={activeRange}
               initialMonth={draftDay}
               onPick={(day) => {
+                if (singleSave) return moveDue(day);
                 setDraftDay(day);
                 if (draftStart && day <= draftStart) setDraftStart(undefined);
               }}
@@ -471,7 +539,10 @@ export default function TaskReminderPopover({
             />
           </Group>
           <div className="px-4 py-2.5">
-            <Button action="save" onClick={applyCustomDate} className="w-full justify-center" />
+            {singleSave && invalidRange && <p role="alert" className="pb-2 text-small text-danger">{t('standalone.badRange', { days: MAX_TASK_SPAN_DAYS })}</p>}
+            <Button action={singleSave ? 'apply' : 'save'} disabled={singleSave && invalidRange} onClick={applyCustomDate} className="w-full justify-center">
+              {singleSave ? t('repeat.apply') : undefined}
+            </Button>
           </div>
         </>
       )}
@@ -515,7 +586,7 @@ export default function TaskReminderPopover({
                 icon={<Clock aria-hidden="true" />}
                 value={timeLabel(laterToday.day, laterToday.time)}
                 onClick={() => {
-                  if (!current && alertFrom === 'quick') {
+                  if (!current && !singleSave && alertFrom === 'quick') {
                     commitTaskDate(buildTaskDate(laterToday.day, undefined, laterToday.time, undefined, draftRepeat));
                     return;
                   }
@@ -534,25 +605,27 @@ export default function TaskReminderPopover({
                   chevron
                   onClick={() => setScreen('alertDate')}
                 />
-                <div className="flex items-center gap-3 px-4 py-1.5 text-body text-pn">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-1.5 text-body text-pn">
                   <Clock className="shrink-0 text-accent" aria-hidden="true" />
-                  <span className="flex-1 min-w-0 truncate">{t('quickAdd.syntax.time.label')}</span>
+                  <span className="min-w-0 flex-auto [overflow-wrap:anywhere]">{t('quickAdd.syntax.time.label')}</span>
                   <TimeInput
                     day={alertInputDay ?? draftDay}
                     value={alertInputTime}
                     label={t('quickAdd.syntax.time.label')}
                     onCommit={(v) => { if (v) setAlertInputTime(v); }}
                     onDraft={setTypedTime}
-                    className="w-[6.75rem] h-8 rounded-md border border-divider bg-track ps-2.5 text-body text-pn tabular-nums focus:border-accent outline-none"
+                    className="w-[max(6.75rem,calc(8ch+2.25rem))] min-h-8 rounded-md border border-divider bg-track ps-2.5 text-body text-pn tabular-nums focus:border-accent outline-none"
                   />
                 </div>
               </Group>
               <div className="px-4 py-2.5">
                 <Button
-                  action="save"
+                  action={singleSave ? 'apply' : 'save'}
                   onClick={() => applyAlert(alertInputDay, resolvedAlertTime())}
                   className="w-full justify-center"
-                />
+                >
+                  {singleSave ? t('repeat.apply') : undefined}
+                </Button>
               </div>
             </>
           )}
@@ -598,6 +671,7 @@ export default function TaskReminderPopover({
               return (
                 <ActionItem
                   key={p.key}
+                  taskChoice={p.key}
                   label={p.label}
                   icon={active ? <Check aria-hidden="true" /> : <span className="inline-block w-4" />}
                   onClick={() => pickRepeatPreset(p.value)}
@@ -605,6 +679,9 @@ export default function TaskReminderPopover({
               );
             })}
           </Group>
+          {singleSave && !customRepeat ? (
+            <ActionItem taskChoice="custom" label={t('repeat.custom')} icon={<RepeatGlyph aria-hidden="true" />} chevron onClick={() => setCustomRepeat(true)} />
+          ) : (
           <div className="px-4 py-3 flex flex-col gap-2.5 text-compact text-pn">
             <span className="text-small font-medium text-pn-muted">{t('repeat.custom')}</span>
             <SettingsSegmented
@@ -634,8 +711,31 @@ export default function TaskReminderPopover({
               {t('repeat.apply')}
             </Button>
           </div>
+          )}
         </>
       )}
+    </>
+  );
+  const label = t('noteOptionsMenu.schedule');
+  if (!anchorRef) return (
+    <Modal title={label} header="bar" onClose={screen === 'quick' ? onClose : backFromCurrent}
+      data-tasks-calendar-review="" data-tasks-picker={picker} className="max-w-sm flex flex-col overflow-hidden">
+      <div key={screen} className="min-h-0 divide-y divide-divider overflow-y-auto overscroll-contain">
+        {calendarTask && screen === 'quick' && <p dir="auto" className="truncate px-4 py-2 text-body font-medium">{calendarTask.title}</p>}
+        {content}
+      </div>
+      {reviewing && <>
+        <div className="px-4 py-1">{status}</div>
+        <ModalFooter bar><Button action="cancel" onClick={onClose} />{save}</ModalFooter>
+      </>}
+    </Modal>
+  );
+  return (
+    <OptionsMenu anchorRef={anchorRef} label={label} view={screen} picker={picker}
+      ownClose={screen === 'quick'}
+      footer={reviewing && <div className="flex flex-col gap-2 px-4 py-3">{status}{save}</div>}
+      onClose={onClose} onEscape={screen === 'quick' ? onClose : backFromCurrent} className="w-72">
+      {content}
     </OptionsMenu>
   );
 }

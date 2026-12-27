@@ -1,8 +1,11 @@
+import type { TaskPort } from './useStandalone';
+import { isStandaloneType } from '../tasks/standaloneType';
 import { lazyModal, lazyPart } from '../chunkLoad';
 import { FolderNamesContext } from '../folderNames';
 import { CheckInUnitsContext } from '../checkIn';
 import { MobileTabsSheet } from './MobileTabsSheet';
 import { MediaOverlays } from './MediaOverlays';
+import { uploadFailure } from '../uploadFailure';
 import { validateAttachment, formatFileSize } from '../attachmentValidation';
 import { proUnlocked } from '../demo';
 import { PRO_BASE_STORAGE_BYTES } from '../pricing';
@@ -10,12 +13,13 @@ import { attachmentLine } from '../fileNames';
 import { createNote, getNote, updateNoteFrom } from '../notesRepo';
 import { Suspense, type Dispatch, type SetStateAction, type RefObject, type MutableRefObject } from 'react';
 import { TemplatesModal, NoteHistoryModal } from './settingsCategories';
-import { readTemplateMeta } from '../templates/templateMeta';
 import { DrawingVersion } from '../drawing/DrawingItem';
 import type { LocalNote } from '../db';
-import { withLoginExtras, loginExtrasOf, withCardExtras, cardExtrasOf, withSshExtras, sshExtrasOf, withIdentityExtras, identityExtrasOf, withWifiExtras, wifiExtrasOf, withPersonaExtras, personaExtrasOf } from '../loginExtras';
+import { withLoginExtras, loginExtrasOf, withCardExtras, cardExtrasOf, withSshExtras, sshExtrasOf, withIdentityExtras, identityExtrasOf, withWifiExtras, wifiExtrasOf, withPersonaExtras, personaExtrasOf, withCustomExtras, customExtrasOf } from '../loginExtras';
+import { isValidExpiryDay, vaultExpiryAlertsOf, withVaultExpiry } from '../vaultExpiry';
 import { withTrackerContent } from '../editStamp';
-import { createNoteVersion } from '../noteVersions';
+import { createNoteVersion, historyGeneration, versionContent, withHistoryWrite } from '../noteVersions';
+import { loginPasswordEdit } from '../vaultFormSave';
 import { markVersionActivity } from '../imageGC';
 import { isLocalTruthOnly } from '../localOnly';
 import { keepCurrentText } from '../replacedCopies';
@@ -46,9 +50,6 @@ const CanvasVersion = lazyPart(() => import('../canvas/CanvasItem').then((m) => 
 
 const DoodleVersion = lazyPart(() => import('../doodle/DoodleItem').then((m) => m.DoodleVersion));
 
-/**
- * The phone tab switcher.
- */
 export function renderPhoneTabs(args: {
   shell: ReturnType<typeof useShellState>;
   noteLists: ReturnType<typeof useNoteLists>;
@@ -60,7 +61,7 @@ export function renderPhoneTabs(args: {
   showTab: (id: string) => void;
   closeTab: (id: string) => void;
   closeAllTabs: () => void;
-  handleNewTab: () => Promise<void>;
+  handleNewTab: () => void;
   setQuickSwitcherQuery: Dispatch<SetStateAction<string | null>>;
 }) {
   const {
@@ -95,9 +96,6 @@ export function renderPhoneTabs(args: {
   );
 }
 
-/**
- * The media overlays.
- */
 export function renderMediaOverlays(args: {
   shell: ReturnType<typeof useShellState>;
   storageQuota: ReturnType<typeof useStorageQuota>;
@@ -105,7 +103,7 @@ export function renderMediaOverlays(args: {
   auth: Authed;
   attachmentStoreRef: RefObject<AttachmentStore | null>;
   t: TFunction<"notes", undefined>;
-  spaceFolderForNew: () => string | null;
+  spaceFolderForNew: () => string | null | false;
   refresh: () => Promise<LocalNote[]>;
   runSync: () => Promise<void>;
 }) {
@@ -121,9 +119,9 @@ export function renderMediaOverlays(args: {
         setImportToast(message);
         window.setTimeout(() => setImportToast(null), 4000);
       }}
-      onSaveNewFile={async (file) => {
+      onSaveNewFile={async (file, signal) => {
         const store = attachmentStoreRef.current;
-        if (!store) return { ok: false, error: t('media:pdfEdit.saveFailed') };
+        if (!store) return { ok: false, error: t('media:viewer.saveToNotesFailed') };
         const v = validateAttachment(
           file,
           proUnlocked(auth.isPro),
@@ -131,32 +129,42 @@ export function renderMediaOverlays(args: {
         );
         if (!v.ok) return { ok: false, error: v.error };
         try {
-          const { uuid, meta, uploaded } = await store.uploadAttachment(file);
+          const folderId = spaceFolderForNew();
+          if (folderId === false) return { ok: false, error: t('media:viewer.saveToNotesFailed') };
+          const { uuid, meta, uploaded } = await store.uploadAttachment(file, { signal });
+          void uploaded.catch(() => {});
+          signal?.throwIfAborted();
           const line = attachmentLine(meta.name, formatFileSize(meta.size), meta.mime, uuid);
-          const note = await createNote(meta.name, line, [], undefined, 'file', spaceFolderForNew());
+          const note = await createNote(meta.name, line, [], undefined, 'file', folderId);
           await refresh();
+          signal?.throwIfAborted();
           void runSync();
           setSelectedId(note.id);
           void uploaded.then(() => refreshStorage()).catch(() => {});
           return { ok: true };
         } catch (err) {
-          return { ok: false, error: err instanceof Error ? err.message : t('media:pdfEdit.saveFailed') };
+          if (signal?.aborted) return { ok: false, error: '' };
+          return { ok: false, error: uploadFailure(err, store.inOwnStorageNow()).error };
         }
       }}
     />
   );
 }
 
-/**
- * The templates dialog.
- */
+// A docked picker may stay open across several selections. Use the tab active at each pick.
+function templateOptions(templates: ReturnType<typeof useTemplates>, openCreatedTab: (id: string) => void, opts?: { keepOpen?: boolean }) {
+  const picker = templates.templatesModal;
+  return picker?.mode === 'create' && picker.inNewTab ? { ...opts, onCreated: openCreatedTab } : opts;
+}
+
 export function renderTemplatesModal(args: {
   templates: ReturnType<typeof useTemplates>;
+  openCreatedTab: (id: string) => void;
   templateNotes: LocalNote[];
   userSettings: UserSettings;
   auth: Authed;
 }) {
-  const { templates, templateNotes, userSettings, auth } = args;
+  const { templates, templateNotes, userSettings, auth, openCreatedTab } = args;
   return templates.templatesModal && (
     <Suspense fallback={null}>
       <TemplatesModal
@@ -170,16 +178,13 @@ export function renderTemplatesModal(args: {
           const mode = templates.templatesModal?.mode;
           const range = templates.templatesModal?.mode === 'insert' ? templates.templatesModal.range : undefined;
           if (mode === 'insert') void templates.handleInsertTemplate(tpl, range, opts);
-          else void templates.handleUseTemplate(tpl, opts);
+          else void templates.handleUseTemplate(tpl, templateOptions(templates, openCreatedTab, opts));
         }}
-        onNewTemplate={(targetType, opts) => void templates.handleNewTemplate(targetType, opts)}
-        onAddStarter={(starter, opts) => void templates.handleAddStarter(starter, opts)}
-        onEditTemplate={templates.handleEditTemplate}
-        onDuplicateTemplate={(tpl, opts) => void templates.handleDuplicateTemplate(tpl, opts)}
-        onToggleDefault={(tpl, makeDefault) => {
-          const meta = readTemplateMeta(tpl.trackers);
-          templates.handleToggleDefault(tpl.id, meta.targetType, makeDefault);
-        }}
+        onNewTemplate={(targetType, opts) => void templates.handleNewTemplate(targetType, templateOptions(templates, openCreatedTab, opts))}
+        onAddStarter={(starter, opts) => void templates.handleAddStarter(starter, templateOptions(templates, openCreatedTab, opts))}
+        onEditTemplate={(tpl, opts) => templates.handleEditTemplate(tpl, templateOptions(templates, openCreatedTab, opts))}
+        onDuplicateTemplate={(tpl, opts) => void templates.handleDuplicateTemplate(tpl, templateOptions(templates, openCreatedTab, opts))}
+        onToggleDefault={templates.toggleTemplateDefault}
         onDeleteTemplate={(tpl) => void templates.handleDeleteTemplate(tpl)}
         onClose={() => templates.setTemplatesModal(null)}
       />
@@ -187,10 +192,8 @@ export function renderTemplatesModal(args: {
   );
 }
 
-/**
- * The note history dialog.
- */
 export function renderNoteHistory(args: {
+  taskPort: TaskPort;
   shell: ReturnType<typeof useShellState>;
   historyNote: LocalNote | undefined;
   isNoteLocked: (n: LocalNote) => boolean;
@@ -206,12 +209,14 @@ export function renderNoteHistory(args: {
   scheduleSync: () => void;
 }) {
   const {
-    shell, historyNote, isNoteLocked, supabase, auth, t, contentHash, lastVersionHashRef, restartVersionSession, patchLocal,
+    taskPort, shell, historyNote, isNoteLocked, supabase, auth, t, contentHash, lastVersionHashRef, restartVersionSession, patchLocal,
     editingBodyRef, setEditorRevision, scheduleSync,
   } = args;
   const { setHistoryForNoteId, setSettingsCategory, setShowSettings, selectedId } = shell;
-  return historyNote && !isNoteLocked(historyNote) && (
+  return historyNote && (!isStandaloneType(historyNote.type) || taskPort.open) && !isNoteLocked(historyNote) && (
     <NoteHistoryModal
+      key={historyNote.id}
+      taskContext={isStandaloneType(historyNote.type) ? { row: historyNote, port: taskPort } : undefined}
       noteId={historyNote.id}
       noteType={historyNote.type}
       drawingVersion={(body) => <DrawingVersion body={body} />}
@@ -228,8 +233,13 @@ export function renderNoteHistory(args: {
       }}
       onRestore={async (v) => {
         const id = historyNote.id;
+        const task = isStandaloneType(historyNote.type);
+        const server = proUnlocked(auth.isPro) && !isLocalTruthOnly();
+        const generation = server ? await historyGeneration(id) : null;
         const current = await getNote(id);
-        if (!current) throw new Error(t('billing:history.restoreFailed'));
+        if (!current || current.type !== historyNote.type || v.noteId !== id || (task !== isStandaloneType(v.type))) {
+          throw new Error(t('billing:history.restoreFailed'));
+        }
         // A read-only note takes no restore (updateNote refuses its text),
         // so the dialog stays open and says why rather than closing on a
         // restore that did not happen.
@@ -238,6 +248,7 @@ export function renderNoteHistory(args: {
         // them; an older version leaves the current ones as they are.
         // A journal entry's tracker values come back the same way, and
         // its date and schedule stay what they are now.
+        const edit = loginPasswordEdit(current, v.body);
         const patchFor = (n: LocalNote) => {
           const trackers = n.type === 'login' && v.login !== undefined
             ? withLoginExtras(n.trackers, loginExtrasOf({ login: v.login }))
@@ -251,12 +262,40 @@ export function renderNoteHistory(args: {
                     ? withWifiExtras(n.trackers, wifiExtrasOf({ wifi: v.wifi }))
                   : n.type === 'persona' && v.persona !== undefined
                     ? withPersonaExtras(n.trackers, personaExtrasOf({ persona: v.persona }))
+                    : n.type === 'custom' && (v.custom !== undefined || v.vaultExpiry !== undefined || v.vaultExpiryAlerts !== undefined)
+                      ? (() => {
+                          let next = v.custom !== undefined ? withCustomExtras(n.trackers, customExtrasOf({ custom: v.custom })) : { ...n.trackers };
+                          if (v.vaultExpiry !== undefined || v.vaultExpiryAlerts !== undefined) {
+                            const day = isValidExpiryDay(v.vaultExpiry) ? v.vaultExpiry : null;
+                            const alerts = v.vaultExpiryAlerts === null
+                              ? null
+                              : v.vaultExpiryAlerts !== undefined
+                                ? (vaultExpiryAlertsOf({ vaultExpiryAlerts: v.vaultExpiryAlerts }) ?? null)
+                                : undefined;
+                            next = withVaultExpiry(next, {
+                              ...(v.vaultExpiry !== undefined ? { day } : {}),
+                              ...(alerts !== undefined ? { alerts } : {}),
+                            });
+                          }
+                          return next;
+                        })()
                     : n.type === 'journal' && v.trackers !== undefined
                     ? withTrackerContent(n.trackers, v.trackers)
                     : undefined;
-          return { title: v.title, body: v.body, tags: v.tags, ...(trackers ? { trackers } : {}) };
+          return { title: v.title, body: edit.body, tags: v.tags, ...(trackers ? { trackers } : {}) };
         };
-        const restored = { ...current, ...patchFor(current) };
+        let restored: LocalNote | undefined;
+        if (task) {
+          const { previewContent } = await import('../tasks/taskHistory');
+          const { sameTaskRevision } = await import('../tasks/standaloneProjection');
+          const access = taskPort.scope.access();
+          if (!access?.canRead(current) || !sameTaskRevision(current, historyNote) || current.archived || current.trashed ||
+            current.deleted) throw new Error(t('shell:standalone.changed'));
+          try { restored = previewContent(current, v); } catch { /* Show the review message below. */ }
+          if (!restored) throw new Error(t('shell:standalone.versionConflict'));
+        } else {
+          restored = { ...current, ...patchFor(current) };
+        }
         if ((await contentHash(restored)) === (await contentHash(current))) return;
         // Save the current state as a version first, whatever the editing
         // session says, and stop if that fails: a restore must never be
@@ -265,12 +304,12 @@ export function renderNoteHistory(args: {
         // next edit starts a new editing session and saves it again.
         const isLocalCopy = v.id.startsWith('replaced:');
         const keepOpts = v.localReason === 'totp' ? { by: 'totp' as const } : undefined;
-        if (proUnlocked(auth.isPro) && !isLocalTruthOnly()) {
-          const snap = await createNoteVersion(supabase, auth.pubkey, auth.encryptionKey, current);
+        if (generation !== null) {
+          const snap = await withHistoryWrite(id, () => createNoteVersion(supabase, auth.pubkey, auth.encryptionKey, edit.snapshot ?? current, undefined, generation));
           if (snap.ok) {
             markVersionActivity();
             lastVersionHashRef.current.set(id, await contentHash(current));
-          } else if (isLocalCopy) {
+          } else if (isLocalCopy && snap.code !== 'retired' && snap.code !== 'pending_delete') {
             // A local copy (e.g. saved before a 2FA change) can be restored
             // offline or before the note's first sync reaches the server:
             // keep the current state locally so nothing is lost.
@@ -283,34 +322,25 @@ export function renderNoteHistory(args: {
           // beside the copy it is restored from (replacedCopies.ts).
           await keepCurrentText(current, undefined, keepOpts);
         }
-        // Built from the row inside the write, and only while everything
-        // the restore replaces is what the snapshot above kept: the title,
-        // the body, the tags, a journal entry's values (its date and
-        // schedule stay, so they may change) and a login's extras. A
-        // version a pull stored while the snapshot was on its way is in no
-        // version yet, so the restore stops rather than replace it, and the
-        // dialog says it did not happen.
-        const replaced = (n: LocalNote) => JSON.stringify([
-          n.title,
-          n.body,
-          n.tags,
-          n.type === 'login'
-            ? (n.trackers?.login ?? null)
-            : n.type === 'card'
-              ? (n.trackers?.card ?? null)
-              : n.type === 'ssh-key'
-                ? (n.trackers?.ssh ?? null)
-                : n.type === 'identity'
-                  ? (n.trackers?.identity ?? null)
-                  : n.type === 'wifi'
-                    ? (n.trackers?.wifi ?? null)
-                  : n.type === 'persona'
-                    ? (n.trackers?.persona ?? null)
-                    : null,
-        ]);
+        if (task) {
+          try {
+            await taskPort.change([current], { kind: 'version', version: v });
+            restartVersionSession(id);
+          } catch {
+            throw new Error(t('shell:standalone.changed'));
+          }
+          return;
+        }
+        // Compare again inside the write. A concurrent pull can replace
+        // fields the pre-restore snapshot never saw.
+        // A journal's schedule and location survive a restore. They can
+        // change during the upload without invalidating the saved text.
+        const replaced = (n: LocalNote) => n.type === 'journal'
+          ? versionContent({ ...n, trackers: undefined })
+          : versionContent(n);
         const journalValues = (n: LocalNote) => withTrackerContent(undefined, n.trackers ?? {});
         const patch = await updateNoteFrom(id, (row) =>
-          replaced(row) === replaced(current)
+          row.type === current.type && replaced(row) === replaced(current)
             && (row.type !== 'journal' || trackersEqual(journalValues(row), journalValues(current)))
             ? patchFor(row)
             : null,
@@ -332,9 +362,6 @@ export function renderNoteHistory(args: {
   );
 }
 
-/**
- * The size toast.
- */
 export function renderSizeToast(args: {
   shell: ReturnType<typeof useShellState>;
   t: TFunction<"notes", undefined>;
@@ -366,10 +393,8 @@ export function renderSizeToast(args: {
   );
 }
 
-/**
- * The Calendar event dialog.
- */
 export function renderCalendarModal(args: {
+  navigateToNoteByTitle: (target: string, sourceNoteId: string) => void;
   shell: ReturnType<typeof useShellState>;
   calendarItems: ReturnType<typeof useCalendarItems>;
   liveNotes: LocalNote[];
@@ -385,7 +410,7 @@ export function renderCalendarModal(args: {
 }) {
   const {
     shell, calendarItems, liveNotes, userSettings, spaceFolderList, foldersUnlocked, calendarDays, calendarDefaults, auth,
-    setNoteColor, calendarActions, requestTrash,
+    setNoteColor, calendarActions, requestTrash, navigateToNoteByTitle,
   } = args;
   const { calendarModal, setShowUpgrade, setCalendarModal } = shell;
   const { createFromCalendarModal, saveCalendarItemContent, openCalendarItem } = calendarItems;
@@ -411,13 +436,14 @@ export function renderCalendarModal(args: {
           onCreate={createFromCalendarModal}
           onSaveContent={saveCalendarItemContent}
           onSetColor={(id, color) => setNoteColor(id, color)}
-          onEditSchedule={(id, occurrence, edit) => calendarActions.edit(id, occurrence, edit)}
-          onDeleteEvent={(n, occurrence) => {
-            if (!(occurrence && calendarActions.deleteOccurrence(n.id, occurrence, () => requestTrash([n.id])))) {
-              requestTrash([n.id]);
-            }
+          onEditSchedule={calendarActions.edit}
+          onDeleteEvent={(n, occurrence, wasRepeating) => {
+            const trash = () => requestTrash([n.id]);
+            const series = calendarModal.mode === 'edit' ? calendarModal.wasRepeating ?? wasRepeating : wasRepeating;
+            if (!calendarActions.deleteOccurrence(n.id, occurrence, trash, undefined, series)) trash();
           }}
-          onOpenFull={(id, occurrence) => openCalendarItem(id, occurrence)}
+          onOpenFull={openCalendarItem}
+          onOpenNoteLink={navigateToNoteByTitle}
         />
       </Suspense>
     );

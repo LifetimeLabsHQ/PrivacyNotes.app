@@ -45,6 +45,7 @@
   "vaultNew": {
     "ariaLabel": "Neuer Tresor-Eintrag",
     "sshKey": "SSH-Schlüssel",
+    "custom": "Eigener Eintrag",
     "generator": "Generator"
   },
   "totpAttach": {
@@ -89,18 +90,31 @@
     "bookmark": "Lesezeichen",
     "clipPage": "Seite clippen",
     "contact": "Kontakt",
-    "event": "Termin"
+    "event": "Termin",
+    "moreVaultItems": "Mehr Tresor-Einträge",
+    "moreCanvases": "Mehr Canvases",
+    "vaultItemsTitle": "Tresor-Einträge",
+    "canvasesTitle": "Canvases"
   },
   "vaultFilter": {
+    "ratingFailed": "Einige Passwörter konnten nicht geprüft werden.",
+    "ratingPending": "Passwortstärke wird geprüft",
+    "expiring": "Läuft bald ab",
+    "http": "HTTP-Websites",
+    "noCode": "Weder Code noch Passkey hinterlegt",
     "label": "Tresor-Einträge nach Typ filtern",
     "all": "Alle",
     "logins": "Logins",
     "passkeys": "Passkeys",
+    "totp": "2FA-Codes",
     "cards": "Karten",
     "personas": "Personas",
     "identities": "Identitäten",
     "keys": "Schlüssel",
     "wifi": "WLAN-Netzwerke",
+    "custom": "Eigene Einträge",
+    "softwareLicenses": "Softwarelizenzen",
+    "healthChecks": "Sicherheitsprüfungen",
     "weak": "Schwache Passwörter",
     "leaked": "Geleakte Passwörter",
     "reused": "Mehrfach verwendete Passwörter"
@@ -117,6 +131,9 @@
     "autoDelete": "Nach 30 Tagen automatisch löschen",
     "replacedTitle": "Kopien gelöschter Notizen"
   },
+  "smartViews": {
+    "title": "Intelligente Ansichten"
+  },
   "search": {
     "sortOptions": "Sortier- und Ansichtsoptionen",
     "placeholderAll": "Alles durchsuchen…",
@@ -129,6 +146,30 @@
     "placeholderEvents": "Termine durchsuchen…",
     "placeholderDrawings": "Canvases durchsuchen…",
     "resultCount_other": "{{formatted}} Ergebnisse",
+    "clearFilter": "Filter „{{filter}}“ zurücksetzen",
+    "closeMatches": "Ähnliche Treffer für „{{words}}“",
+    "modeLabel": "Suchmodus",
+    "modeSmart": "Intelligent",
+    "modeExact": "Exakt",
+    "matchedByMeaning": "Nach Bedeutung gefunden",
+    "filters": "Filter",
+    "saveView": "Ansicht speichern",
+    "editView": "Ansicht bearbeiten",
+    "replaceAcross": "In Notizen ersetzen",
+    "files": {
+      "title": "In Dateien suchen",
+      "saveFailed": "Deine Einstellung für die Dateisuche konnte nicht gespeichert werden. Versuch es erneut.",
+      "clearFailed": "Der Dateiindex konnte nicht gelöscht werden. Schalte die Dateisuche ein und wieder aus, um es erneut zu versuchen.",
+      "desc": "Durchsucht PDFs auf diesem Gerät sowie Text, den du aus Bildern und Aufnahmen extrahierst, solange dies eingeschaltet ist. Der Suchindex ist auf diesem Gerät verschlüsselt. Tresor-Einträge, PIN-geschützte Notizen und geschützte Abschnitte werden übersprungen. Beim Ausschalten wird der Index gelöscht.",
+      "reading": "PDF {{current}} von {{total}} wird gelesen",
+      "searchable_other": "{{count}} Dateien durchsuchbar",
+      "none": "Noch keine durchsuchbaren Dateien auf diesem Gerät",
+      "pdfPage": "PDF · S. {{page}}",
+      "ocr": "OCR · {{name}}",
+      "ocrPicture": "OCR · Bild",
+      "transcript": "Transkript · {{name}}",
+      "searchable_one": "{{count}} Datei durchsuchbar"
+    },
     "resultCount_one": "{{formatted}} Ergebnis"
   },
   "selection": {
@@ -183,6 +224,7 @@
     "files_other": "Dateien",
     "lists_other": "Listen",
     "tasks_other": "Aufgaben",
+    "openTotal": "insgesamt offen",
     "today": "Heute",
     "tasks_one": "Aufgabe",
     "lists_one": "Liste",
@@ -194,8 +236,8 @@
     "imageError": "Bildfehler: {{error}}",
     "uploadFailedFor": "Upload fehlgeschlagen für „{{filename}}“: {{error}}",
     "uploadsHeld": "Du hast das heutige Upload-Limit erreicht. Deine Bilder und Dateien sind auf diesem Gerät sicher und werden nach {{time}} hochgeladen.",
-    "importedSyncing_one": "{{count}} Notiz importiert. Wird synchronisiert…",
-    "importedSyncing_other": "{{count}} Notizen importiert. Wird synchronisiert…",
+    "importedSyncing_one": "{{count}} Eintrag importiert.",
+    "importedSyncing_other": "{{count}} Einträge importiert.",
     "addedTag_one": "#{{tag}} zu {{count}} Eintrag hinzugefügt",
     "addedTag_other": "#{{tag}} zu {{count}} Einträgen hinzugefügt",
     "restoreSummary": "Wiederhergestellt. {{added}} hinzugefügt, {{updated}} aktualisiert, {{unchanged}} bereits aktuell."
@@ -217,12 +259,14 @@
       "partial": "Ein Teil deiner Krypto-Zahlung ist angekommen. Sende den Rest auf der Zahlungsseite, bevor der Link abläuft.",
       "ended": "Dein Krypto-Zahlungslink ist abgelaufen, bevor eine vollständige Zahlung angekommen ist.",
       "paid": "Deine Krypto-Zahlung ist bestätigt. Pro ist aktiv.",
+      "seatWaiting": "Wir warten auf deine Krypto-Zahlung für Pro-Plätze. Deine Plätze werden aktiviert, sobald sie bestätigt ist.",
+      "seatSeen": "Krypto-Zahlung für Pro-Plätze erkannt. Deine Plätze werden aktiviert, sobald das Netzwerk sie bestätigt, bei Bitcoin meist innerhalb einer Stunde.",
+      "seatPaid": "Deine Krypto-Zahlung für Pro-Plätze ist bestätigt. Deine neuen Plätze sind unter Einstellungen > Konto & Sync bereit.",
       "openPayment": "Zahlungsseite"
     },
     "snapshotPaused": "Der Notizverlauf ist pausiert. Dein Pro-Tarif scheint inaktiv. Neue Änderungen werden nicht versioniert, bis Pro wiederhergestellt ist.",
     "restorePro": "Pro wiederherstellen",
-    "storagePastDue": "Die Zahlung für dein Speicher-Abo ist fehlgeschlagen. Aktualisiere deine Karte in Paddle, um zusätzlichen Speicher nicht zu verlieren.",
-    "updateCard": "Karte aktualisieren"
+    "storagePastDue": "Deine Speicherzahlung ist überfällig. Aktualisiere deine Zahlungsmethode, um den zusätzlichen Platz zu behalten."
   },
   "sidebar": {
     "collapse": "Seitenleiste einklappen"
@@ -247,6 +291,7 @@
     "selectFile": "Wähle eine Datei zur Vorschau",
     "uploadFiles": "Oder lade neue Dateien in deinen verschlüsselten Tresor.",
     "selectNote": "Wähle eine Notiz oder erstelle eine neue.",
+    "selectVaultItem": "Wähle einen Eintrag oder {{action}}, um einen Login, eine Karte oder einen Schlüssel hinzuzufügen.",
     "selectMarkdown": "Öffne eine Markdown-Datei, um sie hier zu lesen."
   },
   "zen": {
@@ -265,6 +310,8 @@
   },
   "editor": {
     "backToList": "Zurück zur Notizliste",
+    "navigationHistory": "Navigationsverlauf",
+    "removeVisit": "Diesen Besuch entfernen",
     "pageNumber": "Seite {{value}}",
     "backToGrid": "Zurück zum Raster",
     "closeSide": "Bereich schließen",
@@ -274,6 +321,7 @@
     "titlePlaceholderIdentity": "z. B. Privat",
     "titlePlaceholderWifi": "z. B. WLAN Zuhause",
     "titlePlaceholderPersona": "z. B. Shopping",
+    "titlePlaceholderLicense": "App- oder Softwarename",
     "unlocked": "Entsperrt",
     "lock": "Sperren",
     "lockNow": "Jetzt sperren",
@@ -295,7 +343,9 @@
     "footerMore": "Ansichtsoptionen",
     "footerDivider": "Trennlinie",
     "footerAlwaysShow": "Immer anzeigen",
+    "listTotals": "Listenstatistik",
     "charCount": "Zeichenanzahl",
+    "taskProgress": "Aufgabenfortschritt",
     "undo": "Rückgängig",
     "redo": "Wiederholen",
     "hide": "Verbergen",
@@ -318,7 +368,7 @@
     "shortcutDesc": "Aus anderen Apps öffnen.",
     "noteLinkDesc": "In einer anderen Notiz darauf verlinken.",
     "formatWebPage": "Webseite",
-    "formatWord": "Word-Dokument",
+    "formatWord": "Word",
     "formatPrint": "Drucken",
     "formatPicture": "Bild",
     "formatVector": "Vektor",
@@ -326,6 +376,7 @@
     "printTitle": "Drucken / Als PDF speichern",
     "burnTitle": "Teilen & nach dem Lesen vernichten",
     "burnDesc": "Einmal-Link, der sich selbst zerstört.",
+    "drawingPngLimit": "PNG erlaubt bis zu {{size}} px pro Seite. Wähle SVG für die volle Größe.",
     "drawingExportBackground": "Hintergrund einschließen",
     "drawingExportDarkMode": "Dunkle Farben",
     "formatJson": "JSON"
@@ -406,6 +457,10 @@
   "personaTrashMore": "{{count}} weitere",
   "personaTrash_one": "{{name}} wird vom Login {{logins}} genutzt. Er behält alle seine Angaben; nur die Verknüpfung wird entfernt. Stelle {{name}} aus dem Papierkorb wieder her, und die Verknüpfung kehrt zurück.",
   "bulkTrash": {
+    "checked_other": "<highlight>{{count}} ausgewählte Einträge</highlight> löschen? Verschiebe sie in den Papierkorb, um sie später wiederherzustellen, oder lösche sie endgültig.",
+    "hidden_other": "{{count}} ausgewählte Einträge liegen außerhalb des aktuellen Filters.",
+    "hidden_one": "{{count}} ausgewählter Eintrag liegt außerhalb des aktuellen Filters.",
+    "checked_one": "<highlight>{{count}} ausgewählten Eintrag</highlight> löschen? Verschiebe ihn in den Papierkorb, um ihn später wiederherzustellen, oder lösche ihn endgültig.",
     "body_one": "<highlight>{{count}} Eintrag</highlight> löschen? Verschiebe ihn in den Papierkorb, um ihn später wiederherzustellen, oder lösche ihn endgültig.",
     "body_other": "<highlight>{{count}} Einträge</highlight> löschen? Verschiebe sie in den Papierkorb, um sie später wiederherzustellen, oder lösche sie endgültig.",
     "confirm": "In den Papierkorb verschieben",
@@ -424,6 +479,7 @@
   },
   "tagConfirm": {
     "mergeTitle": "Tags zusammenführen",
+    "exactSpelling": "Mehrere Tags passen. Tippe das Tag genau so ein, wie es in der Seitenleiste steht.",
     "mergeConfirm": "Zusammenführen",
     "mergeBody_one": "Tag <highlight>„{{targetTag}}“</highlight> existiert bereits. <highlight>{{count}} Notiz</highlight>, die aktuell mit „{{tag}}“ getaggt ist, dorthin überführen?",
     "mergeBody_other": "Tag <highlight>„{{targetTag}}“</highlight> existiert bereits. <highlight>{{count}} Notizen</highlight>, die aktuell mit „{{tag}}“ getaggt sind, dorthin überführen?",
@@ -464,7 +520,7 @@
     "relatedMention": "Erwähnt {{name}}",
     "meaningDoor": "Intelligente Verknüpfungen: Notizen mit derselben Bedeutung finden, mit Offline-KI",
     "meaningDoorNo": "Nicht mehr anzeigen",
-    "meaningDoorHidden": "In allen Notizen ausgeblendet. Intelligente Verknüpfungen bleiben unter Einstellungen > Downloads > Plugins.",
+    "meaningDoorHidden": "In allen Notizen ausgeblendet. Intelligente Verknüpfungen bleiben unter Einstellungen > Apps & Plugins > Plugins verwalten.",
     "hideSuggestions": "Vorgeschlagene Verknüpfungen ausblenden",
     "notRelated": "Kein Zusammenhang",
     "notRelatedDone": "Wird nicht mehr vorgeschlagen",
@@ -511,7 +567,7 @@
     "add": "Standort hinzufügen",
     "title": "Standort",
     "chipLabel": "Standort: {{place}}",
-    "useCurrent": "Meinen aktuellen Standort verwenden",
+    "useCurrent": "Aktuellen Standort nutzen",
     "locating": "Dein Standort wird ermittelt",
     "inputLabel": "Ort, Koordinaten oder ein Kartenlink",
     "nameLabel": "Name (optional)",
@@ -594,7 +650,7 @@
     "to": "Nach",
     "saveAsNote": "Als neue Notiz speichern",
     "needPair": "{{language}} herunterladen · {{size}}",
-    "noModel": "Diese Sprache kann noch nicht übersetzt werden.",
+    "noModel": "Für diese Sprache ist keine Übersetzung verfügbar.",
     "nothing": "Diese Notiz enthält keine Wörter zum Übersetzen.",
     "turnOn": "{{language}} einschalten",
     "failed": "Diese Notiz konnte nicht übersetzt werden. Versuche es erneut.",
@@ -611,7 +667,7 @@
     "hop1": "1 Schritt",
     "hop2": "2 Schritte",
     "depthLabel": "Umgebungstiefe",
-    "pinLocalGraph": "Diesen Graph beim Stöbern beibehalten",
+    "pinLocalGraph": "Diesen Graphen beim Stöbern beibehalten",
     "unpinLocalGraph": "Wieder der geöffneten Notiz folgen",
     "pinnedCenter": "Angepinnt an {{title}}",
     "localEmpty": "Noch keine Links oder Vorschläge",
@@ -694,6 +750,7 @@
     "dismissedToast": "Vorschlag zwischen „{{source}}“ und „{{target}}“ ausgeblendet",
     "showMoreRows": "{{count}} weitere anzeigen",
     "townsLoadFailed": "Offline-Ortsliste konnte nicht geladen werden.",
+    "placesMapFailed": "Die Karte konnte nicht geladen werden. Prüfe deine Verbindung und versuche es erneut.",
     "lockLayout": "Anordnung sperren",
     "unlockLayout": "Anordnung entsperren",
     "layoutLocked": "Gesperrt",
@@ -741,7 +798,7 @@
     "searchPlaceholder": "Vorlagen filtern…",
     "freeUsage": "{{used}} von {{limit}} kostenlos",
     "createsLabel": "Erstellt",
-    "defaultForType": "Standard für neue {{type}}",
+    "defaultForType": "Standard für neue Einträge ({{type}})",
     "setAsDefault": "Als Standard für {{type}} festlegen",
     "removeDefault": "Nicht mehr als Standard",
     "defaultTitleLabel": "Titel neuer Einträge",
@@ -750,7 +807,7 @@
     "editTemplate": "Vorlage bearbeiten",
     "duplicateTemplate": "Vorlage duplizieren",
     "deleteTemplate": "Vorlage löschen",
-    "moreActions": "Weitere Aktionen für die Vorlage",
+    "moreActions": "Weitere Vorlagenaktionen",
     "bannerHint": "Ausgeblendet in Alle, Aufgaben und Suche",
     "emptyTitle": "Noch keine Vorlagen",
     "emptyHint": "Speichere wiederkehrende Notizstrukturen einmal und erstelle daraus neue Einträge oder füge sie überall mit / ein.",
@@ -810,7 +867,7 @@
       "meetingDesc": "Themenabfrage, Teilnehmende, Tagesordnung und eine Rückblick-Aufgabe für den nächsten Tag",
       "weeklyDesc": "Wochenzeitraum, Erfolge, Hindernisse und wichtigste Prioritäten",
       "packingName": "Packliste",
-      "packingDesc": "Wiederverwendbare Reise-Checkliste, die bis zur Nutzung nicht in Aufgaben erscheint"
+      "packingDesc": "Wiederverwendbare Aufgabenliste für Reisen, die bis zur Nutzung nicht in Aufgaben erscheint"
     },
     "usedInTemplates_other": "In {{count}} Vorlagen verwendet",
     "usedInTemplates_one": "In {{count}} Vorlage verwendet"

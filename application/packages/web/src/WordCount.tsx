@@ -1,7 +1,7 @@
 import { HoverLabel } from './HoverLabel';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import i18n from './i18n';
-import { useCharCountPref } from './editorPrefs';
+import { useCharCountPref, useTaskProgressPref } from './editorPrefs';
 import { stripMarkdown, countWords, countChars, countLines, type SelectionCounts } from './wordCountUtils';
 import { intlLocale } from './languages';
 import { countTasks } from './tasks';
@@ -49,6 +49,7 @@ export function WordCount({
   selection?: SelectionCounts | null;
 }) {
   const showChars = useCharCountPref();
+  const showTaskProgress = useTaskProgressPref();
   const sizeRef = useRef(sizeOf);
   sizeRef.current = sizeOf;
   const [display, setDisplay] = useState(() => compute(body, sizeOf));
@@ -66,7 +67,7 @@ export function WordCount({
 
   // The task count skips the debounce: a tick should move the number at once,
   // and counting lines is cheap next to stripping the markdown.
-  const tasks = useMemo(() => countTasks(body), [body]);
+  const tasks = useMemo(() => showTaskProgress ? countTasks(body) : null, [body, showTaskProgress]);
 
   const over = !!display?.overLimit;
   const overRef = useRef(onOverLimit);
@@ -115,7 +116,7 @@ export function WordCount({
   }
 
   const colorClass = display?.colorClass || 'text-pn-muted';
-  const taskPart = tasks.total > 0
+  const taskPart = tasks && tasks.total > 0
     ? ' · ' + i18n.t('editor:wordCount.tasksChecked', {
         count: tasks.total,
         done: fmt(tasks.done),

@@ -17,7 +17,7 @@ import { isDemoMode } from './demo';
 import { useTheme } from './theme';
 import { useIsSmallScreen } from './useIsMobile';
 import { buildLocalGraph, isSyntheticGraphId } from './graph/graphModel';
-import { closeMeaningDoor, laterMeaningDoor, meaningDoorClosed, onDeviceAiShown, reopenMeaningDoor, useMeaningState } from './onDeviceAi';
+import { closeMeaningDoor, laterMeaningDoor, meaningDoorClosed, reopenMeaningDoor, useMeaningState } from './onDeviceAi';
 
 const LocalGraphCardLazy = lazy(() => import('./graph/LocalGraphCard').then((m) => ({ default: m.LocalGraphCard })));
 
@@ -79,7 +79,7 @@ function MeaningDoorLine({ door }: { door: MeaningDoor }) {
       {t('connections.meaningDoorHidden')}
     </Snackbar>
   );
-  if (closed || !onDeviceAiShown() || isDemoMode() || (status !== 'off' && status !== 'error')) return bar || null;
+  if (closed || isDemoMode() || (status !== 'off' && status !== 'error')) return bar || null;
   const choice = 'rounded-md py-0.5 text-pn-muted hover:text-pn';
   return (
     <div className="mt-1 border-t border-dashed border-divider px-2 pt-1.5 pb-0.5 text-small">
@@ -244,6 +244,7 @@ export function ConnectionsPanel({
   openNoteId,
   centerNote,
   notes,
+  byId,
   linkIndex,
   itemStyles,
   centerRelated,
@@ -264,6 +265,7 @@ export function ConnectionsPanel({
   openNoteId?: string;
   centerNote: LocalNote;
   notes: readonly LocalNote[];
+  byId: ReadonlyMap<string, LocalNote>;
   linkIndex: LinkIndex;
   itemStyles: ItemStyles;
   folders?: readonly FolderDef[];
@@ -294,8 +296,7 @@ export function ConnectionsPanel({
     if (isPhone) onClose();
     onOpen(n);
   };
-  const byId = useMemo(() => new Map(notes.map((n) => [n.id, n])), [notes]);
-  const isVaultCredential = centerNote.type === 'login' || centerNote.type === 'card' || centerNote.type === 'ssh-key' || centerNote.type === 'identity' || centerNote.type === 'wifi' || centerNote.type === 'persona';
+  const isVaultCredential = centerNote.type === 'login' || centerNote.type === 'card' || centerNote.type === 'ssh-key' || centerNote.type === 'identity' || centerNote.type === 'wifi' || centerNote.type === 'persona' || centerNote.type === 'custom';
   const canShowGraph = !isVaultCredential && centerNote.pinProtected !== 1 && !isNoteLocked(centerNote);
   const lockedKey = notes.filter(isNoteLocked).map((n) => n.id).join(' ');
   const localGraph = useMemo(

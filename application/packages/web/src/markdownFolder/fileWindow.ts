@@ -56,12 +56,60 @@ async function currentRect(): Promise<Rect> {
   return { w: size.width, h: size.height, x: pos.x, y: pos.y, max };
 }
 
-async function applyRect(rect: Rect): Promise<void> {
-  const { win, mod } = await api();
-  if (rect.max) { await win.maximize(); return; }
-  if (await win.isMaximized()) await win.unmaximize();
-  await win.setSize(new mod.PhysicalSize(rect.w, rect.h));
-  await win.setPosition(new mod.PhysicalPosition(rect.x, rect.y));
+type Frame = { w: number; h: number };
+
+async function currentFrame(): Promise<Frame> {
+  const { win } = await api();
+  const [outer, inner] = await Promise.all([win.outerSize(), win.innerSize()]);
+  return { w: Math.max(0, outer.width - inner.width), h: Math.max(0, outer.height - inner.height) };
+}
+
+async function fitToDisplay(rect: Rect): Promise<Rect> {
+  const { mod } = await api();
+  const monitors = await mod.availableMonitors().catch(() => []);
+  const widthAt = (start: number, end: number, origin: number, size: number) =>
+    Math.max(0, Math.min(end, origin + size) - Math.max(start, origin));
+  let best = 0;
+  let target: (typeof monitors)[number] | undefined;
+  for (const monitor of monitors) {
+    const { position, size } = monitor.workArea;
+    const area = widthAt(rect.x, rect.x + rect.w, position.x, size.width) *
+      widthAt(rect.y, rect.y + rect.h, position.y, size.height);
+    if (area > best) {
+      best = area;
+      target = monitor;
+    }
+  }
+  target ??= (await mod.currentMonitor().catch(() => null)) ?? monitors[0];
+  if (!target) return rect;
+  const { position, size } = target.workArea;
+  const w = Math.min(rect.w, size.width);
+  const h = Math.min(rect.h, size.height);
+  const x = Math.max(position.x, Math.min(rect.x, position.x + size.width - w));
+  const y = Math.max(position.y, Math.min(rect.y, position.y + size.height - h));
+  return { ...rect, w, h, x, y };
+}
+
+async function applyRect(saved: Rect | null): Promise<boolean> {
+  const { invoke } = await import('@tauri-apps/api/core');
+  if (saved?.max) {
+    await invoke('apply_file_window', { rect: saved });
+    return true;
+  }
+  const frame = await currentFrame();
+  const target = saved ? await fitToDisplay(saved) : await defaultFileRect(frame);
+  if (!target) return false;
+  const place = (outer: Rect, border: Frame) => invoke('apply_file_window', {
+    rect: { ...outer, w: Math.max(1, outer.w - border.w), h: Math.max(1, outer.h - border.h) },
+  });
+  await place(target, frame);
+  // Moving between scales or leaving maximized mode can change the frame.
+  // Correct once from the original outer bounds, before tracking user resizes.
+  const destination = await currentFrame();
+  if (destination.w !== frame.w || destination.h !== frame.h) {
+    await place(saved ? target : await defaultFileRect(destination) ?? target, destination);
+  }
+  return true;
 }
 
 /** The first file window: half the work area's width at its full height,
@@ -69,12 +117,12 @@ async function applyRect(rect: Rect): Promise<void> {
  *  (768 CSS px), or widening the window would bring the list back. */
 const MIN_FILE_WIDTH_CSS = 820;
 
-async function defaultFileRect(): Promise<Rect | null> {
+async function defaultFileRect(frame: Frame): Promise<Rect | null> {
   const { mod } = await api();
   const monitor = await mod.currentMonitor();
   if (!monitor) return null;
   const area = monitor.workArea;
-  const w = Math.min(area.size.width, Math.max(Math.round(area.size.width / 2), Math.round(MIN_FILE_WIDTH_CSS * monitor.scaleFactor)));
+  const w = Math.min(area.size.width, Math.max(Math.round(area.size.width / 2), Math.round(MIN_FILE_WIDTH_CSS * monitor.scaleFactor) + frame.w));
   return { w, h: area.size.height, x: area.position.x + Math.round((area.size.width - w) / 2), y: area.position.y, max: false };
 }
 
@@ -87,9 +135,7 @@ export async function enterFileWindow(): Promise<void> {
     // A quit inside the file window left the workspace size saved already, and
     // the window the plugin restored is the file window, not the workspace.
     if (!isOpenFlagged()) store(WORKSPACE_KEY, JSON.stringify(await currentRect()));
-    const target = readRect(FILE_KEY) ?? (await defaultFileRect());
-    if (!target) return;
-    await applyRect(target);
+    if (!await applyRect(readRect(FILE_KEY))) return;
     active = true;
     store(OPEN_KEY, '1');
     let timer: number | undefined;

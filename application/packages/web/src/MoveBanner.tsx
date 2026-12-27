@@ -1,10 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useAuth } from './auth';
-import { db } from './db';
-import { sync } from './sync';
-import { announceBodyMerged, editorsLetMerge } from './editorMergeGuard';
-import { APP_ORIGIN, isApexHost } from './hosts';
+import { useMoveToApp } from './MoveScreen';
+import { isApexHost } from './hosts';
 import { isDemoMode } from './demo';
 import { detectPlatform } from './devices';
 import type { NoteConflict } from './sync';
@@ -15,17 +12,12 @@ import { Banner, FeedbackButton, Spinner } from './ui';
  * button leaves only after a full sync leaves no dirty rows; nothing on the apex is wiped.
  */
 
-type MoveState = 'idle' | 'syncing' | 'error' | 'conflict';
-
 const DISMISS_KEY = 'pn:moveBannerDismissed';
-
-const APP_HOME = `${APP_ORIGIN}/`;
 
 /** Retirement banner on the apex: a button to the app host behind a forced sync. */
 export function MoveBanner({ onConflict }: { onConflict: (conflict: NoteConflict) => void }) {
   const { t } = useTranslation('notesChrome');
-  const { auth, supabase } = useAuth();
-  const [state, setState] = useState<MoveState>('idle');
+  const move = useMoveToApp(onConflict);
   const [dismissed, setDismissed] = useState(() => {
     try {
       return sessionStorage.getItem(DISMISS_KEY) === '1';
@@ -36,51 +28,8 @@ export function MoveBanner({ onConflict }: { onConflict: (conflict: NoteConflict
 
   if (dismissed) return null;
   if (!isApexHost() || isDemoMode() || detectPlatform() !== 'web') return null;
-  if (auth.status !== 'authenticated') return null;
-
-  // Capture the authenticated fields for the async handler: the state
-  // union narrows here, and the handler must not re-read a possibly
-  // changed auth object mid-flight.
-  const { pubkey, encryptionKey, deviceId } = auth;
-
-  async function handleMove() {
-    setState('syncing');
-    let pushErrors = 0;
-    let conflicts = 0;
-    try {
-      await sync(
-        supabase,
-        pubkey,
-        encryptionKey,
-        deviceId,
-        undefined,
-        () => {
-          pushErrors++;
-        },
-        (conflict) => {
-          conflicts++;
-          onConflict(conflict);
-        },
-        // No line merge under an editor that may still change the note.
-        { mayMergeBody: editorsLetMerge, onBodyMerged: announceBodyMerged },
-      );
-      const dirty = await db.notes.where('dirty').anyOf(1, 2).count();
-      if (conflicts > 0) {
-        setState('conflict');
-        return;
-      }
-      if (pushErrors > 0 || dirty > 0) {
-        setState('error');
-        return;
-      }
-    } catch {
-      setState('error');
-      return;
-    }
-    // Clean state confirmed - leave for the app host's sign-in screen.
-    // Navigates away; nothing wiped.
-    window.location.assign(APP_HOME);
-  }
+  if (!move) return null;
+  const { state, handleMove } = move;
 
   function handleDismiss() {
     try {

@@ -4,10 +4,12 @@
  * value it had before: the window keeps secrets out of the DOM until revealed.
  */
 import type { NoteType } from '@notes/shared';
+import i18n from './i18n';
 import type { NoteVersion } from './noteVersions';
+import { customExtrasOf } from './loginExtras';
 import { vaultContent, type VaultField } from './vaultFields';
 
-type ExtrasKey = 'login' | 'card' | 'ssh' | 'identity' | 'wifi' | 'persona';
+type ExtrasKey = 'login' | 'card' | 'ssh' | 'identity' | 'wifi' | 'persona' | 'custom';
 
 /** Where a version records a vault type's extras (custom fields, more websites). */
 const EXTRAS_KEY: Partial<Record<NoteType, ExtrasKey>> = {
@@ -17,6 +19,7 @@ const EXTRAS_KEY: Partial<Record<NoteType, ExtrasKey>> = {
   identity: 'identity',
   wifi: 'wifi',
   persona: 'persona',
+  custom: 'custom',
 };
 
 type RowChange = 'same' | 'changed' | 'added';
@@ -43,10 +46,17 @@ export type VaultVersionChanges = {
  *  notes as a secret row. `withExtras` false reads the body alone. */
 export function versionRows(type: NoteType, v: NoteVersion, withExtras = true): VaultField[] {
   const key = EXTRAS_KEY[type];
-  const trackers = withExtras && key && v[key] !== undefined ? { [key]: v[key] } : undefined;
+  let trackers: Record<string, unknown> | undefined;
+  if (withExtras && key && v[key] !== undefined) {
+    trackers = { [key]: v[key] };
+    if (type === 'custom' && v.vaultExpiry !== undefined) trackers.vaultExpiry = v.vaultExpiry;
+  }
   const content = vaultContent({ type, body: v.body, trackers });
   const rows: VaultField[] = content ? [...content.fields] : [];
   if (content?.notes) rows.push({ label: content.notesLabel, value: content.notes, secret: true });
+  if (type === 'custom' && content?.files?.length) {
+    rows.push({ label: i18n.t('shell:tagsRail.files'), value: content.files.join(', ') });
+  }
   return rows;
 }
 
@@ -95,10 +105,18 @@ export function vaultVersionChanges(type: NoteType, version: NoteVersion, before
     }
   }
   const removed = [...was.values()].map((r) => r.label);
+  const allChanged = [...changed, ...removed];
+  if (type === 'custom' && extras && allChanged.length === 0) {
+    const nowOrder = customExtrasOf({ custom: version.custom }).fields.map((f) => f.id).join('\u0000');
+    const wasOrder = customExtrasOf({ custom: before.custom }).fields.map((f) => f.id).join('\u0000');
+    if (nowOrder !== wasOrder) {
+      allChanged.push(i18n.t('common:customForm.fieldOrder'));
+    }
+  }
   return {
     rows,
     removed,
-    changed: [...changed, ...removed],
+    changed: allChanged,
     titleChanged: version.title.trim() !== before.title.trim(),
     tagsChanged: !sameTags(version.tags, before.tags),
     compared: true,

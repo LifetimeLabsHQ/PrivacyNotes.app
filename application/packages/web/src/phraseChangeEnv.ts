@@ -7,7 +7,7 @@ import { parseAccountLoginStatus } from './accountLoginsCore';
 import {
   PHRASE_CHANGE_KEY,
   PHRASE_STORAGE_KEY,
-  PUBKEY_OWNER_KEY,
+  ownsLocalData,
   removePendingPhraseChange,
 } from './authStorage';
 import {
@@ -27,7 +27,7 @@ import { isUnsyncedLocalVault } from './localOnly';
 import { readFnErrorBody } from './devices';
 import { forgetResolveAnswers, resolveRegistered, resolveSigningKey } from './identity';
 import { ringKeyCopies } from './keyRing';
-import { signInStamp } from './liveSignIn';
+import { signInStamp, signedOutSince } from './liveSignIn';
 import { ensureLevel2, isMfaRefusal } from './mfaStep';
 import { appLockArmed, sealPhraseForDevice, unwrapStoredEnvelope } from './phraseAtRest';
 import { clearPinFailures, getPinLockoutState, recordPinFailure } from './pin';
@@ -39,7 +39,7 @@ export const phraseChangeEnv = {
   parseAccountLoginStatus,
   PHRASE_CHANGE_KEY,
   PHRASE_STORAGE_KEY,
-  PUBKEY_OWNER_KEY,
+  ownsLocalData,
   removePendingPhraseChange,
   buildPinWrap,
   commitPreparedBiometric,
@@ -59,6 +59,7 @@ export const phraseChangeEnv = {
   resolveSigningKey,
   ringKeyCopies,
   signInStamp,
+  signedOutSince,
   ensureLevel2,
   isMfaRefusal,
   appLockArmed,

@@ -6,8 +6,11 @@
 
 import { DEFAULT_HIGHLIGHT, HIGHLIGHT_COLORS, TEXT_COLORS } from '../editorColors';
 import { effectiveWidths } from '../tableColumnWidths';
-import { escapeMarkdownText, guardMarkdownLineStart, markdownCodeSpan } from './standardNotesSuper';
+import { escapeMarkdownText, guardMarkdownLineStart } from '../markdownEscape';
+import { markdownCodeSpan } from './standardNotesSuper';
 import {
+  codeTicks,
+  safeFenceLanguage,
   appendMathSafe,
   containsMarkdownBlock,
   escapePipeCell,
@@ -123,15 +126,6 @@ function isUnderlineSpan(el: Element): boolean {
   return /border-bottom\s*:/i.test(style) || /text-decoration[^;]*underline/i.test(style);
 }
 
-/** Longest backtick run in `code`, so a fence can use one more. */
-function fenceFor(code: string): string {
-  let max = 2;
-  for (const m of code.matchAll(/`+/g)) {
-    if (m[0].length > max) max = m[0].length;
-  }
-  return '`'.repeat(max + 1);
-}
-
 /** Extract a lowercase fence language from a Notion code block, collapsing plain text to ''. */
 function readCodeLanguage(pre: Element, figure: Element | null): string {
   const codeEl = pre.querySelector('code');
@@ -139,7 +133,7 @@ function readCodeLanguage(pre: Element, figure: Element | null): string {
     pre.getAttribute('data-notion-code-syntax') ??
     figure?.getAttribute('data-notion-code-syntax') ??
     (/(?:^|\s)language-([A-Za-z0-9+#_-]+)/.exec(codeEl?.getAttribute('class') ?? '')?.[1] ?? '');
-  const lang = raw.trim().toLowerCase();
+  const lang = safeFenceLanguage(raw).toLowerCase();
   if (!lang || lang === 'plain text' || lang === 'plaintext' || lang === 'text' || lang === 'none') return '';
   return lang;
 }
@@ -275,7 +269,7 @@ export function parseNotionHtml(html: string, opts: NotionHtmlOptions): NotionHt
     const codeEl = pre.querySelector('code') ?? pre;
     const raw = (codeEl.textContent ?? '').replace(/\r\n/g, '\n').replace(/\n$/, '');
     const lang = readCodeLanguage(pre, figure);
-    const fence = fenceFor(raw);
+    const fence = codeTicks(raw);
     const capEl = figure?.querySelector(':scope > figcaption') ?? null;
     const cap = capEl ? inlineOnly(walkChildrenInline(capEl, depth)) : '';
     const block = `${fence}${lang}\n${raw}\n${fence}`;
@@ -319,7 +313,8 @@ export function parseNotionHtml(html: string, opts: NotionHtmlOptions): NotionHt
 
     const grid = rows.map(cellsOf).filter((r) => r.length > 0);
     if (grid.length === 0) return '';
-    const width = Math.max(...grid.map((r) => r.length));
+    let width = 0;
+    for (const row of grid) width = Math.max(width, row.length);
     const pad = (r: string[]) => {
       const copy = [...r];
       while (copy.length < width) copy.push(' ');
@@ -351,7 +346,12 @@ export function parseNotionHtml(html: string, opts: NotionHtmlOptions): NotionHt
       ? children[1]!
       : el;
 
-    // Collect leading inline nodes (before the first block child) as the first paragraph.
+    const quoted = renderQuoteBody(bodyContainer, depth, true);
+    if (!quoted) return `\n> [!${keyword}]+\n\n`;
+    return `\n> [!${keyword}]+\n${quoted}\n\n`;
+  }
+
+  function renderQuoteBody(container: Element, depth: number, skipIcon = false): string {
     const parts: string[] = [];
     let inlineBuf = '';
     const flushInline = () => {
@@ -359,11 +359,11 @@ export function parseNotionHtml(html: string, opts: NotionHtmlOptions): NotionHt
       inlineBuf = '';
       if (t) parts.push(t);
     };
-    for (const child of Array.from(bodyContainer.childNodes)) {
+    for (const child of Array.from(container.childNodes)) {
       if (child.nodeType === Node.ELEMENT_NODE) {
         const cEl = child as Element;
         const cTag = cEl.tagName.toLowerCase();
-        if (cEl.classList.contains('icon')) continue;
+        if (skipIcon && cEl.classList.contains('icon')) continue;
         if (/^(?:p|div|ul|ol|blockquote|pre|figure|table|hr|aside|details|h[1-6])$/.test(cTag)) {
           flushInline();
           const b = walk(cEl, depth + 1).replace(/\n{3,}/g, '\n\n').replace(/^\n+|\n+$/g, '');
@@ -376,9 +376,8 @@ export function parseNotionHtml(html: string, opts: NotionHtmlOptions): NotionHt
     flushInline();
 
     const content = parts.join('\n\n').trim();
-    if (!content) return `\n> [!${keyword}]+\n\n`;
-    const quoted = content.split('\n').map((l) => (l.trim() ? `> ${l}` : '>')).join('\n');
-    return `\n> [!${keyword}]+\n${quoted}\n\n`;
+    if (!content) return '';
+    return content.split('\n').map((l) => (l.trim() ? `> ${l}` : '>')).join('\n');
   }
 
   function renderDetails(el: Element, depth: number): string {
@@ -580,7 +579,7 @@ export function parseNotionHtml(html: string, opts: NotionHtmlOptions): NotionHt
       if (!safeSrc) return '';
       const capEl = el.querySelector(':scope > figcaption');
       const alt = (capEl ? inlineOnly(capEl.textContent ?? '') : '') || img?.getAttribute('alt')?.trim() || fileBasename(src);
-      return `\n\n![${alt.replace(/[[\]]/g, '')}](${safeSrc})\n\n`;
+      return `\n\n![${escapeMarkdownText(inlineOnly(alt).replace(/[[\]]/g, ''))}](${safeSrc})\n\n`;
     }
 
     // 5. Bookmark card
@@ -729,35 +728,14 @@ export function parseNotionHtml(html: string, opts: NotionHtmlOptions): NotionHt
         const safeSrc = !src || isUnsafeUrl(src) ? '' : formatMarkdownLinkTarget(src);
         if (!safeSrc) return '';
         const alt = el.getAttribute('alt')?.trim() || fileBasename(src);
-        return `![${alt.replace(/[[\]]/g, '')}](${safeSrc})`;
+        return `![${escapeMarkdownText(inlineOnly(alt).replace(/[[\]]/g, ''))}](${safeSrc})`;
       }
       case 'ul':
       case 'ol':
         return renderList(el, '', depth);
       case 'blockquote': {
-        const parts: string[] = [];
-        let inlineBuf = '';
-        const flush = () => {
-          const t = inlineBuf.replace(/[ \t]+\n/g, '\n').trim();
-          inlineBuf = '';
-          if (t) parts.push(t);
-        };
-        for (const child of Array.from(el.childNodes)) {
-          if (child.nodeType === Node.ELEMENT_NODE) {
-            const cTag = (child as Element).tagName.toLowerCase();
-            if (/^(?:p|div|ul|ol|blockquote|pre|figure|table|hr|aside|details|h[1-6])$/.test(cTag)) {
-              flush();
-              const b = walk(child, depth + 1).replace(/\n{3,}/g, '\n\n').replace(/^\n+|\n+$/g, '');
-              if (b) parts.push(b);
-              continue;
-            }
-          }
-          inlineBuf = appendMathSafe(inlineBuf, walk(child, depth + 1));
-        }
-        flush();
-        const content = parts.join('\n\n').trim();
-        if (!content) return '';
-        return `\n${content.split('\n').map((l) => (l.trim() ? `> ${l}` : '>')).join('\n')}\n\n`;
+        const quoted = renderQuoteBody(el, depth);
+        return quoted ? `\n${quoted}\n\n` : '';
       }
       case 'pre':
         return renderCodeBlock(el, null, depth);

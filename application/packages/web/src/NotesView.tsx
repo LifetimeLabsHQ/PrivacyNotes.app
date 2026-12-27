@@ -1,42 +1,42 @@
-import { buildPersonaIndex, personasInUse } from './personaLinks';
-import { PersonaLinksContext, PersonaNamesContext, createPersonaNames, type PersonaLinks } from './personaLinksContext';
-import { derivePersonaTitle, serializePersonaBody } from './personaBody';
+import { personasInUse } from './personaLinks';
+import { markRatingDone } from './ratingPrompt';
+import { ReusedLoginsContext } from './reusedLogins';
+import { SignInUseContext, rankVaultSignIns } from './signInUse';
+import { PersonaLinksContext, PersonaNamesContext } from './personaLinksContext';
 import { Suspense, useEffect, useLayoutEffect, useRef, useState, useCallback, useMemo, type CSSProperties } from 'react';
-import { useTranslation, Trans } from 'react-i18next';
-import { CaretRight, Folder, Fire } from './icons';
+import { useTranslation } from 'react-i18next';
+import { Folder, Microphone, Stop } from './icons';
 import { SpacesContext } from './SpacesContext';
+import { SharedSpacesContext, useSharedSpacesShell } from './collab/SharedSpacesContext';
 import { useAuth } from './auth';
 import type { ParsedTotpUri, SupabaseClient } from '@notes/shared';
 import {
   getNote,
+  listNotes,
   createNote,
   updateNoteFrom,
 } from './notesRepo';
 import { useTotpDeepLinks } from './useTotpDeepLinks';
 import { setAutoLocationWriter } from './autoLocation';
 import { LOCATION_KEY, readLocation } from './noteLocation';
-import { NeverBackedUpNotice } from './neverBackedUp';
-import { resolveNoteLinkMatches } from './noteLinks';
+import { renderEmptyTrash, renderDeleteNote, renderBulkDelete } from './notesView/deleteLayer';
 import { parseLinkBody } from './linkBody';
 import { folderCounts as computeFolderCounts } from './folders';
 import { liveItemIds } from './itemDrag';
-import { FolderGroupLabelsContext, FolderNamesContext } from './folderNames';
-import { ChipFilterContext } from './chipFilter';
-import { SubfoldersSwitchContext } from './ListFilterChips';
+import { renderListPane } from './notesView/shellList';
 import { LooksContext, noteTintVars } from './looks/LookGlyph';
 import {
   resolveNoteLook,
 } from './itemStyles';
-import { type LocalNote } from './db';
+import { db, notesWriteCount, type LocalNote } from './db';
+import { inSection, sectionOf } from './sectionLock';
+import { activeImportCount } from './import/importModal/activeImports';
+import type { ImportResultTarget } from './import/importModal/types';
 import { ConflictModal } from './ConflictModal';
 import { type EditorHandle } from './Editor';
-import { DemoBanner } from './DemoBanner';
-import { AnnouncementBanner } from './AnnouncementBanner';
-import { EarlyPriceBanner } from './EarlyPriceBanner';
-import { ProStorageUpgradeBanner } from './ProStorageUpgradeBanner';
-import { EARLY_PRICE_BANNER_ID, PRO_1GB_UPGRADE_BANNER_ID } from './announcements';
-import { MoveBanner } from './MoveBanner';
-import { AmbiguousLinkModal } from './AmbiguousLinkModal';
+import {
+  renderPluginSheet, renderTemplateFill, renderAmbiguousLink, renderCreateLinkedNote, renderNoteIconPicker,
+} from './notesView/noteToolsLayer';
 import { type TagInputHandle } from './TagInput';
 
 import {
@@ -45,32 +45,27 @@ import {
   loadLocalSettings,
   withCredentialChanges,
 } from './userSettings';
-import { EmptyState, Snackbar } from './ui';
+import { Button, EmptyState, Modal, Snackbar } from './ui';
+import { useVoiceRecorder } from './useVoiceRecorder';
+import { formatDuration } from './formatDuration';
 import { type UpgradeTrigger } from './UpgradeModal';
 import { PinGateModal } from './ProtectedNoteGate';
-import { clearNoteRelock } from './pin';
-import { canLockNow, lockAppNow, rememberZen, reopenZen } from './appReLock';
-import { clearLastOpen, rememberSelection } from './notesView/listPlace';
-import { HoverLabel } from './HoverLabel';
+import { useLinkedPersonas } from './notesView/useLinkedPersonas';
+import { appLockDue, canLockNow, lockAppNow, reLockGeneration, rememberZen, reopenZen } from './appReLock';
+import { clearLastOpen, rememberNoteAnchor, rememberSelection } from './notesView/listPlace';
 import { useNoteEditing } from './useNoteEditing';
 import { useSyncOrchestrator } from './useSyncOrchestrator';
-import { useShellAppearance, applyLineSpacing, applyNestedNumbers, applyCheckedTaskStyle } from './theme';
-import { setDatePrefs } from './intlFormat';
+import { useNoteFullWidth, useShellAppearance } from './theme';
+import { useSyncedDisplay } from './notesView/useSyncedDisplay';
 import { pluginsShown } from './onDeviceAi';
-import { setPairHidden } from './dismissedSuggestions';
-import { suggestionPairKey } from './relatedLoader';
-import { SuggestChips } from './plugins/SuggestChips';
-import { PluginSheetHost } from './plugins/PluginSheetHost';
+import { useGraphNotes } from './notesView/useGraphNotes';
 import { addWidget, writeDashboardSetting } from './dashboard/dashboardLayout';
 import { MARKDOWN_NOTE_TYPES } from './noteTypes';
 import { fromLockedRead } from './settingsSeal';
 import { BackRow } from './ui/BackRow';
-import { DonationModal } from './DonationModal';
 import { MilestoneToast } from './MilestoneToast';
-import { RateModal } from './RateModal';
 import { SeasonalEffectHost } from './notesView/useThemeBuilder';
 import { FormatBarContext } from './formatBarContext';
-import { ExportProgressModal } from './ExportProgressModal';
 import { useKeyboardShortcuts } from './useKeyboardShortcuts';
 import { useMultiSelect } from './useMultiSelect';
 import {
@@ -82,50 +77,46 @@ import {
   type ContextMenuItem,
 } from './ContextMenu';
 import { isDemoMode, proUnlocked } from './demo';
-import {
-  noteSpace,
-} from './spaces';
+import { isSpaceSection, liveSpaceIds, nextSpaceView, writeSpaceSection } from './spaces';
 import { ViewModeContext } from './viewMode';
+import { ViewCountsContext } from './ViewMenu';
 import { SHOW_PHRASE_ONCE_KEY } from './authStorage';
 import { trustAwareStorage } from './trustStorage';
-import { recordAdminEvent } from './adminEvents';
 import { ImageStore } from './imageStore';
-import { EmptyTrashModal } from './EmptyTrashModal';
-import { DeleteNoteModal } from './DeleteNoteModal';
 import { ConfirmModal } from './ConfirmModal';
 import { useClipper } from './notesView/useClipper';
 import type { BookmarkClip } from './BookmarkItem';
 import { AttachmentStore } from './attachmentStore';
 import {
+  type TaskItem,
   canUncheckAllTasks,
   canDeleteCheckedTasks,
   canSortTasksByStatus,
   sortTasksByStatusInNote,
 } from './tasks';
 import { useIsMobile, useIsPhoneLayout, useIsTouchDevice } from './useIsMobile';
-import { hasOpenOverlay } from './useEscapeToClose';
-import { usePhoneNoteTransition } from './usePhoneNoteTransition';
-import { FloatingNewMenu, NewButtonDock } from './NewButton';
+import { usePhonePanes } from './notesView/usePhonePanes';
+import { isStandaloneType } from './tasks/standaloneType';
+import { FloatingNewMenu, NewButtonDock, NewTabButton } from './NewButton';
 import { useKeyboardOpen } from './useKeyboardOpen';
-import { PullToSyncContext } from './pullToSync';
-import { SwipeRowActionsContext } from './swipeRow';
 import {
   SIDEBAR_WIDTH_DEFAULT, SIDEBAR_WIDTH_MIN, SIDEBAR_WIDTH_MAX,
-  LIST_WIDTH_DEFAULT, LIST_WIDTH_MIN, LIST_WIDTH_MAX,
+  LIST_WIDTH_DEFAULT, LIST_WIDTH_MAX,
   SIDEBAR_VIEWPORT_CAP, LIST_VIEWPORT_CAP,
-  EDITOR_DOCK_DEFAULT, EDITOR_DOCK_MIN, EDITOR_DOCK_STORE_MAX, GRID_DOCK_MIN,
+  EDITOR_DOCK_DEFAULT, EDITOR_DOCK_MIN, GRID_DOCK_MIN,
   STRIPS_W, DOCK_SIDEBAR_RESERVE, DOCK_GRID_RESERVE,
 } from './usePaneResize';
 import { useShellLayout } from './notesView/useShellLayout';
 import { useMarkdownPillar } from './notesView/useMarkdownPillar';
 import { askForRemindersOnce } from './notesView/useReminders';
 import { useTabActions } from './notesView/useTabActions';
-import { otherSide, useSideHistory, type Side } from './notesView/sideBySide';
+import { otherSide } from './notesView/sideBySide';
+import { useTabPreferences, usePaneHistory } from './notesView/usePaneHistory';
 import { useSpaceMoves } from './notesView/useSpaceMoves';
 import { useDeviceHeartbeat } from './notesView/useDeviceHeartbeat';
 import { useBlobStores } from './notesView/useBlobStores';
 import { usePhoneAutofill } from './notesView/usePhoneAutofill';
-import { useShareCatalog } from './notesView/useShareCatalog';
+import { detectPlatform } from './devices/platform';
 import { useVaultLoad } from './notesView/useVaultLoad';
 import { useEditorJumps } from './notesView/useEditorJumps';
 import { useNoteIndexes } from './notesView/useNoteIndexes';
@@ -139,7 +130,6 @@ import { useSectionLock } from './notesView/useSectionLock';
 import { useCalendarMenus } from './notesView/useCalendarMenus';
 import { useReminderPlan } from './notesView/useReminderPlan';
 import { useSwipeActions } from './notesView/useSwipeActions';
-import { useShareInboxHandlers } from './notesView/useShareInboxHandlers';
 import { useSettingsWrites, useSettingsDoors, useStatisticsDoors } from './notesView/useSettingsDoors';
 import { useOwnStorage, useOwnStorageSize } from './notesView/useOwnStorage';
 import { useStorageQuota, useStorageSizes, useStorageReads } from './notesView/useStorageUsage';
@@ -151,6 +141,7 @@ import { useListLayout } from './notesView/useListLayout';
 import { useOpenItem } from './notesView/useOpenItem';
 import { useSideBySide } from './notesView/useSideBySide';
 import { useEditorChrome, useHeaderHistory } from './notesView/useEditorChrome';
+import { useOpenFeedEvent } from './notesView/useCalendarFeeds';
 import { useCalendarData } from './notesView/useCalendarData';
 import { useFooterStats } from './notesView/useFooterStats';
 import { useNoteShortcuts } from './notesView/useNoteShortcuts';
@@ -160,6 +151,7 @@ import { useCalendarItems } from './notesView/useCalendarItems';
 import { useQuickAdd } from './notesView/useQuickAdd';
 import { useTrashActions, useEmptyTrash } from './notesView/useTrashActions';
 import { useBackGestures } from './notesView/useBackGestures';
+import { useStandalone } from './notesView/useStandalone';
 import { useTaskActions } from './notesView/useTaskActions';
 import { useNoteActions } from './notesView/useNoteActions';
 import { useEditorModeSwitch } from './notesView/useEditorMode';
@@ -173,8 +165,10 @@ import { useNotesListPane } from './notesView/useNotesListPane';
 import { renderPhoneTabs, renderMediaOverlays, renderTemplatesModal, renderNoteHistory, renderSizeToast, renderCalendarModal } from './notesView/overlayLayer';
 import { renderSyncOptions, renderAppearanceSheet, renderSecurityModal, renderUpgradeModal, renderSettingsShell } from './notesView/settingsLayer';
 import { renderStatsModal, renderGraphModal } from './notesView/graphLayer';
-import { renderUploadProgress, renderShareApproval, renderImportPrompt, renderClipper, renderImportModal } from './notesView/transferLayer';
+import { renderUploadProgress, renderImportPrompt, renderClipper, renderImportModal } from './notesView/transferLayer';
 import { renderFolderPicker, renderTagPicker, renderCalendarQuestion, renderBulkTrashEmpty, renderBulkTrash, renderArchiveConfirm, renderDuplicateConfirm, renderDeleteChecked, renderTagConfirm } from './notesView/confirmLayer';
+import { renderSpacePicker, renderCreateSpace, renderFolderDelete, renderSpaceToast } from './notesView/spaceLayer';
+import { renderMarkdownCopyPrompt, renderMarkdownDelete, renderMarkdownDeleteMany } from './notesView/markdownDialogs';
 import { renderQuickSwitcher } from './notesView/quickSwitcherLayer';
 import { useLockGateCore, usePinGateState, useLockGateWrappers } from './notesView/useLockGate';
 import { useCredentialExchange } from './notesView/useCredentialExchange';
@@ -183,6 +177,9 @@ import { useNoteReveal, useNoteNavigation } from './notesView/useNoteNavigation'
 import { useBookmarkContactActions } from './notesView/useBookmarkContactActions';
 import { useShellState, useSettingsState } from './notesView/useShellState';
 import { useSelectionFocus, useSelectionEffects, useSelectionActions } from './notesView/useSelection';
+import { useSmartViewsState } from './notesView/useSmartViewsState';
+import { useVaultReplace } from './search/useVaultReplace';
+import { SmartViewsContext } from './search/smartViewsContext';
 import { useHandleNew } from './notesView/useHandleNew';
 import { useQuickSwitcher } from './notesView/useQuickSwitcher';
 import { usePaletteEntries } from './notesView/usePaletteEntries';
@@ -192,67 +189,50 @@ import type { Authed } from './notesView/shellTypes';
 import { isViewShown, type View } from './views';
 import { hiddenAtZero, resolveStartView, viewRows } from './viewRows';
 
-// Calendar pane loads on first open (prefetch lives in notesView/useQuickSwitcher.ts).
+const RewindModal = lazyModal(() => import('./stats/RewindModal').then(m => m.RewindModal));
+const RateModal = lazyModal(() => import('./RateModal').then(m => m.RateModal));
+const DonationModal = lazyModal(() => import('./DonationModal').then(m => m.DonationModal));
+const platform = detectPlatform();
+const PhoneWidgets = platform === 'ios' || platform === 'android' ? lazyPart(() => import('./mobileWidgets/useMobileWidgets').then(m => m.default)) : null;
+const PhoneShares = platform === 'ios' || platform === 'android' ? lazyPart(() => import('./notesView/PhoneShares').then(m => m.default)) : null;
+const TaskFeedbackLazy = lazyPart(() => import('./tasks/TaskFeedback').then(m => m.default));
+const TaskWorkspaceLazy = lazyPart(() => import('./tasks/TaskWorkspace').then(m => m.default));
+const SharedSpaceWorkspaceLazy = lazyPart(() => import('./i18n').then((i) => i.ensureCollabLoaded()).then(() => import('./collab/SharedSpaceWorkspace')).then(m => m.default));
+const JoinSharedSpaceModalLazy = lazyPart(() => import('./i18n').then((i) => i.ensureCollabLoaded()).then(() => import('./collab/JoinSharedSpaceModal')).then(m => m.default));
+const TaskRecordPaneLazy = lazyPart(() => import('./tasks/TaskRecordPane').then(m => m.default));
 const CalendarPaneLazy = lazyPart(() => import('./CalendarPane').then((m) => m.default));
 // Loaded only while a dead man's switch wipe waits for an answer: no boot cost.
 const DmsReturnModalLazy = lazyPart(() => import('./notesView/DmsReturnModal').then((m) => m.DmsReturnModal));
-const OwnStoragePausedBannerLazy = lazyPart(() => import('./OwnStoragePausedBanner').then((m) => m.OwnStoragePausedBanner));
 // Own storage step 3, S5: a developer build only (decision 8), so a release build has no chunk of it.
 const OwnStorageNoReachNoticeLazy = lazyPart(() => import('./OwnStorageNoReachNotice').then((m) => m.OwnStorageNoReachNotice));
 // Loaded only while the mass delete guard holds a pull for an answer.
 const MassDeleteModalLazy = lazyPart(() => import('./notesView/MassDeleteModal').then((m) => m.MassDeleteModal));
-const NoteIconPicker = lazyModal(() => import('./looks/NoteIconPicker').then((m) => m.NoteIconPicker));
-const CreateSpaceModalLazy = lazyModal(() => import('./CreateSpaceModal').then((m) => m.CreateSpaceModal));
-const SpacePickerModalLazy = lazyModal(() => import('./SpacePickerModal').then((m) => m.SpacePickerModal));
 // Loaded only when an event of a subscribed calendar is opened (#619).
 const FeedEventModalLazy = lazyModal(() => import('./FeedEventModal').then((m) => m.default));
-// The automatic backup pane imports Settings parts (CommandLinePane's Step and
-// what it pulls), so its toast and its after-export line load only when shown.
-const AutoBackupToastLazy = lazyPart(() => import('./autoBackup/AutomaticPane').then((m) => m.AutoBackupToast));
-const AutomaticAfterExportLazy = lazyPart(() => import('./autoBackup/AutomaticPane').then((m) => m.AutomaticAfterExport));
-/** Mounts the backup toast only while there is a message, so NotesView itself
- *  never renders again on a backup's progress. */
-function AutoBackupToastSlot({ onOpenSettings }: { onOpenSettings: () => void }) {
-  const { message, running } = useBackupLive();
-  if (!message || running) return null;
-  return (
-    <Suspense fallback={null}>
-      <AutoBackupToastLazy onOpenSettings={onOpenSettings} />
-    </Suspense>
-  );
-}
-const ShortcutDesktopBar = lazyPart(() => import('./ShortcutOffer').then((m) => m.ShortcutDesktopBar));
 
 import { NEW_MENU_PICKS } from './notesView/contextMenus';
-import {
-  DEFAULT_FULL_SCREEN_SCALE,
-  readFullScreenScale,
-  stepFullScreenScale,
-  writeFullScreenScale,
-  type FullScreenScale,
-} from './fullScreen';
+import { useShellModes, useProNotices } from './notesView/useShellModes';
 import { COMMAND_PREFIX, CommandPaletteContext } from './commandPalette';
-import { keyText } from './shortcutMatch';
-import type { TFunction } from 'i18next';
-import { CollapsedSidebar } from './CollapsedSidebar';
-import { fileItemMediaRef, isPictureFileItem } from './FilesList';
+import { fileItemMediaRef, isPictureFileItem } from './filesListModel';
 import type { MediaRef } from './mediaRefs';
 import {
-  deriveDisplayTitle,
   noteLinkName,
-  toLocalIso,
-  NO_NOTES,
   canSplitNote,
 } from './notesViewUtils';
 import i18n from './i18n';
 
 import { TrackerFocusLinkContext } from './trackerFocusStore';
-import { CheckInUnitsContext } from './checkIn';
 import { type JournalTrackerData } from './trackerTypes';
-import { BurnShareModal } from './notesView/BurnShareModal';
 import { useUpdateAvailable } from './updateAvailable';
-import { FullFooter, MiniFooter } from './notesView/AppFooter';
+import { renderExpandedSidebar, renderCollapsedSidebar, renderMobileDrawer } from './notesView/shellSidebar';
+import { EditorTabs, renderEditorAccent } from './notesView/shellTabs';
+import {
+  renderSidebarResizeStrip, renderSidebarExpandStrip, ListPaneDivider, renderGridResizeStrip, renderGridExpandStrip,
+} from './notesView/paneDividers';
+import { renderShellBanners } from './notesView/shellBanners';
+import { renderFullFooter, renderMiniFooter } from './notesView/shellFooters';
 import { useTagActions } from './notesView/useTagActions';
+import { createTagPickerActions } from './notesView/tagPickerActions';
 import { useFolderActions } from './notesView/useFolderActions';
 import { useFilesUpload } from './notesView/useFilesUpload';
 import {
@@ -260,40 +240,46 @@ import {
   FeedbackModal,
   PasswordGeneratorModal,
 } from './notesView/settingsCategories';
-import { ProActivationPendingBanner } from './notesView/ProActivationPendingBanner';
-import { CryptoPaymentBanner } from './notesView/CryptoPaymentBanner';
-import { PhraseNotSavedBanner } from './notesView/PhraseNotSavedBanner';
-import { DuplicatesReturnBanner } from './notesView/DuplicatesReturnBanner';
-import { ReleaseNoticeBanner } from './notesView/ReleaseNoticeBanner';
-import { ReleaseApprovalBanner } from './notesView/ReleaseApprovalBanner';
-import { PresenceGateRemovedBanner } from './notesView/PresenceGateRemovedBanner';
-import { SnapshotForbiddenBanner } from './notesView/SnapshotForbiddenBanner';
-import { StoragePastDueBanner } from './notesView/StoragePastDueBanner';
 import { useExports } from './notesView/useExports';
-import { useAutoBackupRunner, useBackupLive } from './autoBackup/runner';
+import { useAutoBackupRunner } from './autoBackup/runner';
+import { AutoBackupToastSlot, renderExportProgress, renderBurnError, renderBurnShare } from './notesView/exportLayer';
 import { deviceLabelOf } from './deviceLabels';
 import { createContextMenuBuilders } from './notesView/contextMenus';
-import { MobileDrawer } from './notesView/MobileDrawer';
 import { NoteEditorPane } from './notesView/NoteEditorPane';
-import { MAC_DRAG_PROPS } from './macTitlebar';
-import TabStrip from './notesView/TabStrip';
-import { QuotaExceededBanner } from './notesView/QuotaExceededBanner';
-import { isStorageConfigured } from './paddle';
-import { SyncErrorBanner } from './notesView/SyncErrorBanner';
 import { lazyModal, lazyPart } from './chunkLoad';
 import { useTemplates } from './templates/useTemplates';
 
-const TemplateFillModalLazy = lazyModal(() => import('./templates/TemplateFillModal').then((m) => m.TemplateFillModal));
 const QrScannerModalLazy = lazyModal(() => import('./QrScannerModal').then((m) => m.QrScannerModal));
 const TotpAttachModalLazy = lazyModal(() => import('./TotpAttachModal').then((m) => m.TotpAttachModal));
-import { FolderDeleteConfirm } from './notesView/FolderDeleteConfirm';
 // Static, never lazy: a test holds the rule and why.
 import { MarkdownFilePane } from './markdownFolder/MarkdownFilePane';
-import { MarkdownRail } from './markdownFolder/MarkdownRail';
 import { MarkdownExplainer, MarkdownPitch } from './markdownFolder/MarkdownExplainer';
 import { MarkdownDefaultAppCard } from './markdownFolder/MarkdownDefaultApp';
 import { markdownDefaultAppSupported } from './markdownFolder/defaultApp';
 
+
+function WidgetRecorder({ close, save }: { close: () => void; save: (file: File) => void }) {
+  const { t } = useTranslation('editor');
+  const { start, stop } = useVoiceRecorder();
+  const [seconds, setSeconds] = useState<number | null>(null);
+  const [error, setError] = useState(false);
+  return (
+    <Modal title={t('shell:dashboard.quickCapture.voiceNoteTitle')} onClose={close} className="max-w-sm space-y-4 p-6">
+      {seconds === null ? (
+        <Button icon={<Microphone />} onClick={() => {
+          setError(false);
+          void start(setSeconds, file => {
+            if (file) save(file);
+            close();
+          }, () => { setError(true); setSeconds(null); }, 'audio/mp4');
+        }}>{t('audio.recordAudio')}</Button>
+      ) : (
+        <Button icon={<Stop />} onClick={() => stop()}>{t('audio.stopRecording')} {formatDuration(seconds)}</Button>
+      )}
+      {error && <p role="alert" className="text-help text-danger">{t('shell:dashboard.quickCapture.micDenied')}</p>}
+    </Modal>
+  );
+}
 
 export function NotesView() {
   const { auth, supabase, signOut, forceSignOut, refreshProStatus, revalidationExpired, graduateLocalVault } = useAuth();
@@ -331,6 +317,7 @@ function AuthenticatedView({
   graduateLocalVault: (opts: { enableSync: boolean }) => Promise<{ ok: true } | { ok: false; error: string }>;
 }) {
   const { t } = useTranslation('notes');
+  const { t: tShell } = useTranslation('shell');
 
   const isMobile = useIsMobile();
   const isPhoneLayout = useIsPhoneLayout();
@@ -346,20 +333,19 @@ function AuthenticatedView({
     latestNotesForToast: { get current() { return latestNotesForToast.current; } },
   });
   const {
-    allNotes, setNotes, personaIndexRef, loadError, setLoadError, selectedId, setSelectedId, latestSelectedIdRef, linkTargetRef,
-    openItemsInTabs, mobileTabsOpen, setMobileTabsOpen, setQuickSwitcherInTab, snapshotForbidden,
-    setSnapshotForbidden, snapshotBannerDismissed, setSnapshotBannerDismissed, proActivationPending, setProActivationPending,
-    search, setSearch, setShowStats, showGraph, showAbout, setShowAbout, showFeedback, setShowFeedback, showRate, setShowRate,
-    showSyncOptions, setShowSyncOptions, setShowAppearance, showSecurity, setShowSecurity, showUpgrade, setShowUpgrade,
+    allNotes, setNotes, personaIndexRef, loadError, setLoadError, selectedId, setSelectedId, latestSelectedIdRef,
+    setQuickSwitcherInTab, setSnapshotForbidden,
+    search, setSearch, showGraph, showAbout, setShowAbout, showFeedback, setShowFeedback, showRate, setShowRate,
+    showSyncOptions, setShowSyncOptions, showSecurity, setShowSecurity, showUpgrade, setShowUpgrade,
     exportProgress, setExportProgress, dmsWipe, tombstoneHold, refusedDelete, showNoteOptions, setShowNoteOptions,
     noteOptionsButtonRef, removeProtectionFor, setRemoveProtectionFor, requestRemoveProtection, setHistoryForNoteId,
-    setPinUnlockVersion, markUnlocked, lockNote, unlockNote, gateCopy, feedEvent, setFeedEvent, calendarModal,
+    markUnlocked, lockNote, unlockNote, gateCopy, feedEvent, setFeedEvent, calendarModal,
     setImportExportModal, showShareMenu, setShowShareMenu, showSettings, setShowSettings, generatorMode, setGeneratorMode,
     scanningTotp, setScanningTotp, pendingTotpAttach, setPendingTotpAttach, totpQrFileInputRef, syncPaused, unsyncedLocal,
-    settingsSolo, settingsCategory, setSettingsCategory, setSettingsRow, openSyncVerify, importToast,
-    setImportToast, noteOverLimit, flashToast, burnTarget, setBurnTarget, burnError, view, setView, selectedTag,
-    setSelectedTag, selectedFolder, setSelectedFolder, toast, setToast,
-    donationReason, setDonationReason, drawerOpen, setDrawerOpen,
+    settingsSolo, settingsCategory, setSettingsCategory, setSettingsRow, importToast,
+    setImportToast, noteOverLimit, flashToast, burnError, view, setView, selectedTag,
+    setSelectedTag, selectedFolder, setSelectedFolder, setVaultFilter, toast, setToast,
+    donationReason, setDonationReason, setDrawerOpen, visibleTasks,
   } = shell;
   // Sign-out state (notesView/useSignOut.tsx)
   const {
@@ -369,15 +355,15 @@ function AuthenticatedView({
   } = useSignOutState();
   // Settings hydration, section-locked notes, tag sort, and list preferences (notesView/useShellState.ts)
   const settingsBag = useSettingsState({ shell, auth, mutateSettings: (...a) => mutateSettings(...a), isNoteLocked: (...a) => isNoteLocked(...a) });
-  const { userSettings, setUserSettings, shutViews, notes, latestNotesForToast, listPrefs } = settingsBag;
+  const { userSettings, setUserSettings, protectedViews, shutViews, notes, latestNotesForToast, listPrefs } = settingsBag;
 
   // Core PIN lock gate and search index feed (notesView/useLockGate.ts)
-  const { isNoteLocked, isItemProtected, isNoteLockedRef, graphIsNoteLocked, historyNote, gatedIdsKey, searchIndexVersion } = useLockGateCore({
+  const { isNoteLocked, isItemProtected, isNoteLockedRef, graphIsNoteLocked, historyNote, gatedIdsKey, searchIndexVersion, indexedNotes, indexedGatedIdsKey } = useLockGateCore({
     shell, settingsBag,
   });
 
   // Link, related and meaning indexes (notesView/useNoteIndexes.ts)
-  const { liveLinkNotes, linkIndex, fileUses, pluginRequest, relatedIndexVersion } = useNoteIndexes({
+  const { liveLinkNotes, linkIndex, getLinkGatedKey, getLinkResolver, fileUses, pluginRequest, canStartCleanup, relatedIndexVersion } = useNoteIndexes({
     shell, settingsBag, isNoteLocked, gatedIdsKey, auth,
   });
 
@@ -402,7 +388,7 @@ function AuthenticatedView({
     markdownTagFilter, setMarkdownTagFilter,
     markdownFilterSeed, setMarkdownFilterSeed,
     markdownExplain, setMarkdownExplain,
-    markdownDelete, setMarkdownDelete,
+    markdownCopyPrompt, markdownDelete, setMarkdownDelete,
     markdownDeleteMany, setMarkdownDeleteMany,
     handleImportMarkdown, handleImportMarkdownMany,
     handleMarkdownDelete, handleMarkdownDeleteMany,
@@ -411,6 +397,15 @@ function AuthenticatedView({
     view,
     setView,
     openMarkdownView: () => void handleSelectView('markdown'),
+    onTransfer: (file, importerId) => {
+      if (shell.importExportModal.open || activeImportCount() || pendingImportableFiles) {
+        flashToast(t('shell:markdown.openFailedBusy'));
+        return;
+      }
+      setShowSettings(false);
+      if (importerId === 'backup') setPendingImportableFiles({ kind: 'backup', file });
+      else setImportExportModal({ open: true, tab: 'import', initialImport: { importerId, file } });
+    },
     notes: allNotes,
     setNotes,
     setSelectedId,
@@ -422,6 +417,7 @@ function AuthenticatedView({
     setSidebarCollapsed,
     setNotesListCollapsed,
   });
+  const [widgetVoice, setWidgetVoice] = useState(false);
   // Zen mode is intentionally NOT persisted: it's a "get out of my way
   // right now" gesture, not a layout preference. Reloads exit it so the
   // user isn't stuck wondering where the UI went. The one exception is an
@@ -432,74 +428,33 @@ function AuthenticatedView({
     rememberZen(zenMode);
     return () => rememberZen(false);
   }, [zenMode]);
-  // Full-screen reading/presenting mode (free, desktop; GitHub #911).
-  // Never persisted across reloads, like Zen; its text scale is remembered per device.
-  const [fullScreenMode, setFullScreenMode] = useState(false);
-  const [fullScreenScale, setFullScreenScale] = useState<FullScreenScale>(readFullScreenScale);
-  const stepFullScreen = useCallback((direction: 1 | -1) => {
-    setFullScreenScale((prev) => {
-      const next = stepFullScreenScale(prev, direction);
-      writeFullScreenScale(next);
-      return next;
-    });
-  }, []);
-  const resetFullScreenScale = useCallback(() => {
-    setFullScreenScale(DEFAULT_FULL_SCREEN_SCALE);
-    writeFullScreenScale(DEFAULT_FULL_SCREEN_SCALE);
-  }, []);
-  // Demo conversion banner, dismissable for the session. Owned here rather
-  // than in App because it is the first child of this component's h-dvh flex
-  // column, so the shell below has to reflow when it closes.
-  // Persistent chrome sits in the flow, never floating.
-  const [demoBannerDismissed, setDemoBannerDismissed] = useState(false);
-  // Hidden on a local dev server: the bar takes a row from every layout under
-  // test, and the "Not saved" status still says the demo holds nothing.
-  const devHost = typeof location !== 'undefined' && (location.hostname === 'localhost' || location.hostname === '127.0.0.1');
-  const showDemoBanner = isDemoMode() && !demoBannerDismissed && !devHost;
-  // Formatting toolbar visibility while in Zen. Separate from the persisted
-  // `toolbarVisible` so entering Zen starts with a clean surface and the
-  // in-Zen markdown toggle flips it without touching the normal pref.
-  const [zenToolbar, setZenToolbar] = useState(false);
-  // The public demo unlocks every client-side Pro gate so visitors can
-  // try the whole app before signing up; the Pro rocket badges stay as
-  // teasers because they key off isPro. See proUnlocked() in demo.ts.
-  const zenUnlocked = proUnlocked(auth.isPro);
-  const foldersUnlocked = proUnlocked(auth.isPro);
+  const {
+    fullScreenMode, setFullScreenMode, fullScreenScale, stepFullScreen, resetFullScreenScale,
+    showDemoBanner, zenToolbar, setZenToolbar, zenUnlocked, foldersUnlocked,
+  } = useShellModes({ auth });
   // Spaces (notesView/useSpacesState.ts)
-  const spacesBag = useSpacesState({ foldersUnlocked, userSettings, t });
+  const spacesBag = useSpacesState({ foldersUnlocked, userSettings, t, notes, allNotes, selectedId });
   const {
     spacesOn, setActiveSpace, liveSpaces, liveIds, spaceName, viewSpace, filterSpace, activeSpace, spaceOfFolder, storedSpaces,
-    spaceFolderList, importTarget,
+    spaceFolderList, importTarget, trackersVisible, effectiveHiddenViews,
   } = spacesBag;
+  const getCollabToken = useCallback(async () => {
+    const { data } = await supabase.auth.getSession();
+    return data.session?.access_token ?? null;
+  }, [supabase]);
+  const sharedSpaces = useSharedSpacesShell({
+    authenticated: auth.status === 'authenticated',
+    getToken: getCollabToken,
+  });
+  const activeSharedSpace = sharedSpaces.activeSpace;
+  const inSharedSpace = activeSharedSpace !== null;
   // Tease zen mode behind the upgrade modal: when the modal opens with
   // trigger='zen', temporarily activate zen so the user sees the clean
   // writing surface through the semi-transparent backdrop.
   useEffect(() => {
     if (showUpgrade?.trigger === 'zen' && !auth.isPro) setZenMode(true);
   }, [showUpgrade, auth.isPro]);
-  // Listen for the "still not Pro after 18s of polling" signal from
-  // auth.tsx::refreshProStatus. See gap #23.
-  useEffect(() => {
-    const onPending = () => setProActivationPending(true);
-    window.addEventListener('privacynotes:pro-activation-pending', onPending);
-    return () => {
-      window.removeEventListener('privacynotes:pro-activation-pending', onPending);
-    };
-  }, []);
-  // If Pro flips to true after the banner showed (e.g. webhook lands
-  // late), clear the banner automatically.
-  useEffect(() => {
-    if (auth.status === 'authenticated' && auth.isPro && proActivationPending) {
-      setProActivationPending(false);
-    }
-  }, [auth, proActivationPending]);
-  // Auto-clear snapshotForbidden when Pro is restored. See gap #41.
-  useEffect(() => {
-    if (auth.status === 'authenticated' && auth.isPro) {
-      setSnapshotForbidden(false);
-      setSnapshotBannerDismissed(false);
-    }
-  }, [auth]);
+  useProNotices({ shell, auth });
 
   // Inline "+ Create Tag" flow: the button swaps to an input field in
   // place, user types a tag name, Enter creates a new pre-tagged note
@@ -508,12 +463,13 @@ function AuthenticatedView({
   const [creatingTag, setCreatingTag] = useState(false);
   const [newTagDraft, setNewTagDraft] = useState('');
 
-  const { toggle: toggleTheme, setColorTheme, spellcheck, invisibles, setInvisibles } = useShellAppearance();
+  const { toggle: toggleTheme, spellcheck, invisibles, setInvisibles } = useShellAppearance();
   const ctxMenu = useContextMenu();
   // The full New menu, opened from the right-click menu's New row at the
   // point that menu stands. The ref reads the menu's place at the click: the
   // row was built in an earlier render.
-  const [newMenuAt, setNewMenuAt] = useState<{ x: number; y: number; beside?: DOMRect } | null>(null);
+  const [newMenuAt, setNewMenuAt] = useState<{ x: number; y: number; beside?: DOMRect; newTab?: boolean } | null>(null);
+  const handleNewTab = () => setNewMenuAt({ x: 8, y: 8, newTab: true });
   const ctxMenuStateRef = useRef(ctxMenu.state);
   ctxMenuStateRef.current = ctxMenu.state;
   // List rows (notes, tasks, files) answer right-click with the row menu.
@@ -550,15 +506,15 @@ function AuthenticatedView({
   const sideEditorRef = useRef<EditorHandle | null>(null);
   const sideDrawingFlushRef = useRef<(() => void) | null>(null);
   // Jumps into the open note (notesView/useEditorJumps.ts)
-  const { setPendingFileScroll, setPendingHeading, setSearchJumpNudge } = useEditorJumps({
+  const { setPendingFileScroll, setPendingHeading, setPendingTask, setSearchJumpNudge } = useEditorJumps({
     shell, editorRef, t, notes, isNoteLockedRef, gatedIdsKey,
   });
   // Editor pane state (notesView/useEditorPaneState.ts)
   const paneState = useEditorPaneState({ latestSelectedIdRef, editorRef, isMobile, keyboardOpen, touchScreen });
   const {
     setEditorFocused, refocusAfterRemountRef, caretInOpenEditor, titleFocused, setTitleFocused, quickActionsTier, headerCompact,
-    headerShowCalendar, bodyOverflows, setNoteScroller, stickyTagRows, toolbarVisible, toggleToolbar, mobileEditing,
-    mobileKeyboard, softKeyboardUp, pendingFocus, taskInputRef,
+    headerShowCalendar, bodyOverflows, noteScrollerEl, setNoteScroller, stickyTagRows, toolbarVisible, toggleToolbar, mobileEditing,
+    mobileKeyboard, softKeyboardUp, pendingFocus, requestNoteFocus, taskInputRef,
   } = paneState;
 
   const imageStoreRef = useRef<ImageStore | null>(null);
@@ -642,8 +598,8 @@ function AuthenticatedView({
     mutateSettings, openFormatBarSettings,
   });
   const {
-    openImageSettings, openCalendarSettings, openNoteColorSettings, openDevices, openOnDeviceAiSettings, openGraphWorkspace,
-    noteIconId, setNoteIconId, pickNoteIcon, formatBarContext, formatBarBoard, importOffer,
+    openImageSettings, openCalendarSettings, openDevices, openOnDeviceAiSettings, openGraphWorkspace,
+    pickNoteIcon, formatBarContext, formatBarBoard, importOffer,
   } = settingsDoors;
 
   const {
@@ -678,6 +634,7 @@ function AuthenticatedView({
     importEncryptedBackup,
   } = useExports({
     supabase,
+    trackersVisible,
     auth,
     userSettings,
     mutateSettings,
@@ -688,13 +645,19 @@ function AuthenticatedView({
   // Automatic backups (#566) read the vault through these at the moment a
   // run starts.
   useAutoBackupRunner({
-    notes: () => allNotes,
+    flush: async () => {
+      if (!(await flushBeforeLock(allNotes.map((note) => note.id)))) return false;
+      flushEditingBodyRef.current();
+      return true;
+    },
+    notes: (onSnapshot) => listNotes({ snapshot: true, onSnapshot }),
+    revision: notesWriteCount,
     loaded: () => localReadDone && !loadError,
     encryptionKey: () => auth.encryptionKey,
     pubkey: () => auth.pubkey,
     imageStore: () => imageStoreRef.current,
     attachmentStore: () => attachmentStoreRef.current,
-    settings: () => userSettings,
+    settings: loadLocalSettings,
     deviceName: () => deviceLabelOf(userSettings.deviceLabels, auth.deviceId) ?? '',
     deviceId: () => auth.deviceId,
     exporting: () => exportProgress !== null && !exportProgress.done,
@@ -718,8 +681,8 @@ function AuthenticatedView({
     attachmentStoreRef, refresh, runSync,
   });
   const {
-    templateNotes, liveNotes, tagScope, allLiveNotes, activeNotes, switcherNotes, openTabs, spaceTabs, listedNotes, datedLists,
-    archivedNotes, allViewNotes, trashedNotes, bookmarkKeys,
+    templateNotes, liveNotes, taskOwners, tagScope, spaceScope, activeNotes, switcherNotes, otherSpaceNotes, openTabs, spaceTabs, listedNotes, datedLists,
+    archivedNotes, allViewNotes, trashedNotes, bookmarkKeys, spaceBookmarkKeys,
   } = noteLists;
 
   // Once per app open (notesView/useAppOpenChecks.ts)
@@ -730,9 +693,9 @@ function AuthenticatedView({
 
   // List counts (notesView/useListCounts.ts)
   const {
-    starredCount, plainNotesCount, allTasks, openTaskCount, taskDraft, setTaskDraft, editorRevision, setEditorRevision,
+    starredCount, plainNotesCount, allTasks, openTasks, openTaskCount, taskDraft, setTaskDraft, editorRevision, setEditorRevision,
     editorModeOverrides, setEditorModeOverrides,
-  } = useListCounts({ listedNotes, userSettings, isNoteLocked, gatedIdsKey });
+  } = useListCounts({ listedNotes, taskOwners, userSettings, isNoteLocked, gatedIdsKey });
 
   const {
     toggleFavoriteTag,
@@ -749,9 +712,9 @@ function AuthenticatedView({
     handleCreateTag,
     tagConfirm,
     setTagConfirm,
-  } = useTagActions({
+  } = useTagActions({ changeSelection: (...a) => taskPort.selection(...a),
     activeNotes,
-    liveNotes: allLiveNotes,
+    onAmbiguousRename: () => flashToast(t('tagConfirm.exactSpelling')),
     inScope: tagScope,
     isNoteLocked: graphIsNoteLocked,
     onBodyBulkChange: () => setEditorRevision((r) => r + 1),
@@ -774,7 +737,7 @@ function AuthenticatedView({
 
   // Type counts and settings mirrors (notesView/useListCounts.ts)
   const { showTextless, journalCount, vaultCount, bookmarksCount, contactsCount, drawingsCount } = useTypeCounts({
-    noteLists, userSettings, isNoteLocked, gatedIdsKey,
+    noteLists, userSettings, isNoteLocked, gatedIdsKey, trackersVisible,
   });
 
   /** Notes the PIN guards right now. Only protected notes are read, so this
@@ -803,13 +766,11 @@ function AuthenticatedView({
   };
 
   // Storage sizes (notesView/useStorageUsage.ts)
-  const storageSizes = useStorageSizes({ shell, spacesBag, listedNotes, ownFilesHere, isNoteLocked, shutViews, viewQuota, ownSeen });
-  const { rawFileItems, setStorageSizeScanTick, fileItems, displayStorageUsedBytes, footerStorage, absentBlobs } = storageSizes;
+  const listPrefsStore = userSettings.listPrefs;
+  const storageSizes = useStorageSizes({ shell, spacesBag, listedNotes, listPrefsStore, ownFilesHere, isNoteLocked, shutViews, viewQuota, ownSeen });
+  const { rawFileItems, setStorageSizeScanTick, fileItems, fileCount, displayStorageUsedBytes, footerStorage, absentBlobs } = storageSizes;
   /**
    * One count per pillar row, for the two surfaces that draw those rows.
-   *
-   * They used to take nine count props each, listed again at each call site,
-   * so adding a pillar meant four edits before its number appeared anywhere.
    * Markdown is deliberately absent when no folder is open: the row then shows
    * no count at all, where a 0 would read as an empty folder.
    */
@@ -819,13 +780,13 @@ function AuthenticatedView({
     all: plainNotesCount,
     tasks: openTaskCount,
     vault: vaultCount,
-    files: fileItems.length,
+    files: fileCount,
     journal: journalCount,
     contacts: contactsCount,
     drawings: drawingsCount,
     bookmarks: bookmarksCount,
     markdown: markdownDir?.entries.length,
-  }), [starredCount, archivedNotes.length, plainNotesCount, openTaskCount, vaultCount, fileItems.length,
+  }), [starredCount, archivedNotes.length, plainNotesCount, openTaskCount, vaultCount, fileCount,
        journalCount, contactsCount, drawingsCount, bookmarksCount, markdownDir]);
 
   // Storage reads (notesView/useStorageUsage.ts)
@@ -835,29 +796,29 @@ function AuthenticatedView({
   });
 
   // Tag rail (notesView/useTagRail.ts)
-  const tagRail = useTagRail({ shell, settingsBag, spacesBag, noteLists, graphIsNoteLocked, gatedIdsKey, allTasks, rawFileItems });
+  const notesReady = localReadDone && !loadError;
+  const tagRail = useTagRail({ shell, settingsBag, spacesBag, noteLists, graphIsNoteLocked, gatedIdsKey, allTasks, rawFileItems, notesReady });
   const { tagCounts, railNotes, railTagSet } = tagRail;
 
   // List scope (notesView/useListScope.ts)
-  const scopeBag = useListScope({ shell, userSettings, graphIsNoteLocked, gatedIdsKey, listedNotes, showTextless, isNoteLocked, railTagSet });
+  const scopeBag = useListScope({ shell, userSettings, graphIsNoteLocked, gatedIdsKey, listedNotes, showTextless, isNoteLocked, railTagSet, trackersVisible });
   const { hiddenTypesInAll, inScope } = scopeBag;
   // Tracker focus (notesView/useTrackerFocusList.tsx)
   const focusList = useTrackerFocusList({
     shell, settingsBag, scopeBag, isNoteLocked, t, gatedIdsKey, listedNotes,
-    handleSelectView: (...a) => handleSelectView(...a),
+    handleSelectView: (...a) => handleSelectView(...a), trackersVisible,
   });
   const { listFocus } = focusList;
   // Display notes and scoped pillar feeds (notesView/useDisplayNotes.ts)
+  const signInProviders = useMemo(() => rankVaultSignIns(listedNotes, gatedIdsKey), [listedNotes, gatedIdsKey]);
   const displayState = useDisplayNotes({
     shell, settingsBag, spacesBag, noteLists, scopeBag, focusList, gatedIdsKey, searchIndexVersion, t, allTasks, markdownDir,
     setMarkdownFilterSeed, setMarkdownDirFilter, setMarkdownTagFilter,
     handleSelectView: (...a) => handleSelectView(...a), fileItems, isNoteLocked,
   });
-  const { folderNames, folderGroupLabels, displayNotes, scopedFileItems, taskContainingNotes } = displayState;
+  const { reusedLogins, folderNames, displayNotes, scopedFileItems, taskContainingNotes } = displayState;
 
-  // Mirror displayNotes into a ref so the multi-select callbacks
-  // (declared above) can read the current filtered list without
-  // capturing it in their useCallback deps.
+  // Multi-select must see only documents the current list actually draws.
   useEffect(() => {
     displayNotesRef.current =
       view === 'tasks' ? taskContainingNotes : displayNotes;
@@ -879,18 +840,24 @@ function AuthenticatedView({
   // Draft discard, editor close, new-item inheritance, and selection handlers (notesView/useSelection.ts)
   const {
     discardIfEmpty, discardLeftDraft, handleCloseEditor, inheritedFolderId, spaceFolderForNew, inheritedTags,
-    handleSelectNote, handleSelectTag, handleSelectView, selectBookmarkForEdit,
+    handleSelectNote, handleSelectTag, handleSelectView, selectBookmarkForEdit, selectBookmarkForEditNow,
   } = useSelectionActions({
+    otherPane: () => sideNoteId,
     shell, settingsBag, spacesBag, openTabs, editorRef, tabsShown, tabFollowRef, refresh, runSync, setPendingFileScroll,
     setSearchJumpNudge, flushEditingBodyRef, setZenMode, setNotesListCollapsed, handleCreateFolder: (...a) => handleCreateFolder(...a),
   });
+  // Saved searches for the sidebar, the search strip, Home and their editor (notesView/useSmartViewsState.tsx).
+  const { smartViewsApi, smartViewEditor } = useSmartViewsState({
+    shell, settingsBag, noteLists, scopeBag, gatedIdsKey, searchIndexVersion, indexedNotes, indexedGatedIdsKey, mutateSettings, handleSelectView, spaceFolderList, foldersUnlocked,
+  });
   // Showing, stepping and closing tabs (notesView/useTabActions.ts).
-  const { showTab, openInTab, stepTab, closeTab, closeAllTabs, closeTabs } = useTabActions({
-    view,
+  const { showTab, openInTab, stepTab, closeTab, closeAllTabs, closeTabs, closeOtherTabs } = useTabActions({
+    otherPane: () => sideNoteId,
+    view, fromTasks: view === 'tasks' ? notes : undefined,
     setView,
     selectedId,
     openTabs: spaceTabs,
-    selectBookmarkForEdit,
+    selectBookmarkForEdit: selectBookmarkForEditNow,
     discardIfEmpty,
     refresh,
     runSync,
@@ -915,39 +882,10 @@ function AuthenticatedView({
     },
   });
 
-  // Close the phone tab switcher automatically if the window widens to md+
-  // (where the desktop TabStrip takes over).
-  useEffect(() => {
-    if (tabsShown && mobileTabsOpen) setMobileTabsOpen(false);
-  }, [tabsShown, mobileTabsOpen]);
+  useTabPreferences({ shell, tabsShown, openTabs, closeTabs, notes, tabFollowRef });
 
-  // The switch acts on the strip at once, so it reads as on or off. Off
-  // closes every tab that is not pinned; the open item stays on screen. On
-  // gives the open item its tab without waiting for the next one opened.
-  const tabsSettingRef = useRef(openItemsInTabs);
-  useEffect(() => {
-    if (tabsSettingRef.current === openItemsInTabs) return;
-    tabsSettingRef.current = openItemsInTabs;
-    if (!openItemsInTabs) {
-      const ids = openTabs.tabs.filter((n) => !openTabs.pinnedIds.has(n.id)).map((n) => n.id);
-      if (ids.length) closeTabs(ids.filter((id) => id !== selectedId), ids);
-      return;
-    }
-    if (selectedId === null || view === 'trash' || view === 'markdown' || openTabs.tabIds.has(selectedId)) return;
-    const open = notes.find((n) => n.id === selectedId);
-    if (!open || open.trashed === 1) return;
-    tabFollowRef.current = selectedId;
-    openTabs.followTab(null, selectedId);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [openItemsInTabs]);
-
-  // Pop the Security → Phrase tab once for new OAuth users so they
-  // see their recovery phrase and can write it down. The flag is set
-  // by hydrateFromOAuthSession in auth.tsx on first OAuth signup.
-  // We previously suppressed this reveal as "too confusing," but that
-  // reasoning assumed the server could re-derive the phrase if the
-  // user lost their device. Post oauth-zk-fix the phrase is the only
-  // way back - surfacing it once on signup is the right trade.
+  // Show the recovery phrase once on first OAuth sign-in. Without it the
+  // user may lose access after losing this device.
   useEffect(() => {
     let flag: string | null = null;
     try {
@@ -977,12 +915,14 @@ function AuthenticatedView({
   const sidePane = useSideBySide({
     shell, noteLists, tabsShown, isMobile, selected, notes, editorRevision,
     editingBodyRef: { get current() { return editingBodyRef.current; } }, sideEditorRef, sideDrawingFlushRef,
-    selectBookmarkForEdit,
+    selectBookmarkForEditNow,
   });
   const {
-    setEditorAreaEl, lastFocusRef, sideRoom, sideView, sideNote, sideNoteId, paired, focusAt, leftRevision, rightRevision,
-    idlePaneRefs, offersSideBySide, openSideBySide, focusSide, closeSide,
+    setEditorAreaEl, lastFocusRef, sideRoom, sideNote, sideNoteId, paired, focusAt, leftRevision, rightRevision,
+    idlePaneRefs, offersSideBySide, openSideBySide, focusSide, closeSide, bumpLeft, bumpRight,
   } = sidePane;
+  const fullWidth = useNoteFullWidth(selected?.id);
+  const sideFullWidth = useNoteFullWidth(sideNote?.id);
 
   /**
    * The Markdown pillar before anything is open: no folder, no single file.
@@ -1006,8 +946,8 @@ function AuthenticatedView({
     userSettings, editorRevision,
   });
   const {
-    chromeHidden, footerVisible, canFullScreen, flushBeforeFullScreenRef, exitFullScreen, toggleFullScreen, phoneBarRef,
-    barOver, barAway, noteJump, setNewSlot, setSideNewSlot, selectedEditorMode, setHeaderRow,
+    chromeHidden, footerVisible, canFullScreen, flushBeforeFullScreenRef, exitFullScreen, toggleFullScreen,
+    barOver, barAway, noteJump, setSideNewSlot, selectedEditorMode, setHeaderRow,
   } = editorChrome;
 
   // Calendar data (notesView/useCalendarData.ts)
@@ -1018,15 +958,18 @@ function AuthenticatedView({
     viewCounts,
   });
 
+  const feedItems = calendarFeeds.items;
+  const feedItem = useOpenFeedEvent(feedItems, feedEvent, setFeedEvent);
+  const feedName = feedItem && calendarFeeds.feedOf(feedItem);
+
   // Footer stats (notesView/useFooterStats.ts)
   const { footerStats } = useFooterStats({
     displayState, view, markdownTags, markdownDir, t, gatedNoteIds, listPrefs, isNoteLocked, todayCount, listedNotes,
-    gatedIdsKey,
+    gatedIdsKey, openTaskCount, visibleTasks,
   });
 
-
   // Note reveal and template opener (notesView/useNoteNavigation.ts)
-  const { openTemplate, revealNote } = useNoteReveal({ shell, spacesBag, openTabs, tabFollowRef, isNoteLocked, inScope, t });
+  const { openTemplate, revealNote } = useNoteReveal({ shell, sideNoteId, spacesBag, openTabs, tabFollowRef, isNoteLocked, inScope, t });
 
   // ── Reusable templates: picker, banner, token engine, Pro cap (3 free) ──
   const templates = useTemplates({
@@ -1046,6 +989,8 @@ function AuthenticatedView({
     editorRef,
     onTitleChange: (id, title) => handleTitleChangeRef.current(id, title),
     withFreshestBody: (n) => withFreshestBody(n),
+    journalDraft: (id) => editingBodyRef.current.get(id),
+    isNoteLocked,
     flushEditingBody: () => flushEditingBodyRef.current(),
     refresh,
     scheduleSync: () => scheduleSync(),
@@ -1066,6 +1011,8 @@ function AuthenticatedView({
 
   // ── Web clipper: Save as note on a bookmark, Clip page in the + menu ──
   const clipper = useClipper({
+    imageStoreRef,
+    pubkey: auth.pubkey,
     supabase,
     notes: liveNotes,
     refresh,
@@ -1092,9 +1039,38 @@ function AuthenticatedView({
     setWikiLinkCreatePending: (...a) => setWikiLinkCreatePending(...a),
   });
 
+  // Post-import result navigation for Proton Pass Custom items (single item or Custom category).
+  const openImportResult = useCallback(
+    (target: ImportResultTarget) => {
+      void (async () => {
+        setShowSettings(false);
+        setImportExportModal({ open: false });
+        if (target.kind === 'custom-category') {
+          await handleSelectView('vault', () => {
+            setSelectedTag(null);
+            setSelectedFolder(null);
+            setSearch('');
+            setVaultFilter('custom');
+          });
+          return;
+        }
+        const match = allNotes.find((n) => n.id === target.id && n.deleted !== 1 && n.trashed !== 1)
+          ?? await db.notes.get(target.id);
+        if (!match || match.deleted === 1 || match.trashed === 1) return;
+        if (shutViews.size && inSection(match, shutViews)) {
+          const own = sectionOf(match);
+          void handleSelectView(own && shutViews.has(own) ? own : 'vault');
+          return;
+        }
+        revealNote(match);
+      })();
+    },
+    [allNotes, shutViews, handleSelectView, revealNote, setShowSettings, setImportExportModal, setSelectedTag, setSelectedFolder, setSearch, setVaultFilter],
+  );
+
   // Doors to Storage usage and Statistics (notesView/useSettingsDoors.ts)
-  const { openStorageUsage, openStatistics, showTrackerEntries, showTrackerInCalendar, focusFromPanel } = useStatisticsDoors({
-    shell, handleSelectView,
+  const { openStorageUsage, openStatistics, openStatsOverview, showTrackerEntries, showTrackerInCalendar, focusFromPanel } = useStatisticsDoors({
+    shell, handleSelectView, trackersVisible,
   });
 
   // Note links and shortcuts (notesView/useNoteShortcuts.ts)
@@ -1128,9 +1104,10 @@ function AuthenticatedView({
     navigateToNoteByTitle, editorRef, selected, sideEditorRef, sideNote,
   });
 
-  // Item creation and fresh-tab creation (notesView/useHandleNew.ts)
-  const { handleNew, handleNewTab } = useHandleNew({
-    shell, settingsBag, paneState, auth, t, isNoteLocked, openTabs, tabFollowRef, discardIfEmpty, inheritedFolderId,
+  function beginTask() { taskPort.begin('inbox'); }
+  const { handleNew, openCreatedTab, newTaskDocument } = useHandleNew({
+    beginTask,
+    shell, settingsBag, spacesBag, paneState, auth, t, isNoteLocked, openTabs, tabFollowRef, discardIfEmpty, inheritedFolderId,
     inheritedTags, handleSelectView, calendar, templates, refresh,
     checkInNotesRef: { get current() { return checkInNotesRef.current; } },
     getCalendarDefaults: () => calendarDefaults,
@@ -1169,6 +1146,7 @@ function AuthenticatedView({
     handleFilesSelected,
     handleImportFromFiles,
     handleAttachFromFiles,
+    handleFilesDropped,
   } = useFilesUpload({
     auth,
     supabase,
@@ -1193,26 +1171,33 @@ function AuthenticatedView({
         : null,
     onBlobsRestored: handleBlobsRestored,
     inheritFilters: () => ({ tags: inheritedTags(), folderId: inheritedFolderId() }),
+    isNoteProtected: (noteId) => {
+      const note = allNotes.find((n) => n.id === noteId);
+      return note ? isItemProtected(note) : false;
+    },
+    flushEditingBody: (noteId) => {
+      if (latestSelectedIdRef.current === noteId || sideNoteId === noteId) flushEditingBodyRef.current();
+    },
+    onNoteBodyUpdated: (noteId) => {
+      if (latestSelectedIdRef.current === noteId || sideNoteId === noteId) setEditorRevision((r) => r + 1);
+    },
   });
 
-  // Share catalog (notesView/useShareCatalog.ts)
-  const { shareTaskListOptions, shareFolderOptions } = useShareCatalog({
-    settingsBag, allNotes, foldersUnlocked, firstSyncDone,
+  // The task actions also serve the phone share inbox and Ninja.
+  const openHistory = (n: LocalNote) => void behindGate(n, () => setHistoryForNoteId(n.id));
+  const { taskPort } = useStandalone({
+    shell, settingsBag, spacesBag, viewQuota, auth, isNoteLocked, inheritedTags, refresh, revealNote,
+    gatedIdsKey, isItemProtected, attachmentStoreRef, openHistory, requestPinGate: (...a) => requestPinGate(...a),
+    scheduleSync: (...a) => scheduleSync(...a), recordEdit: (...a) => recordEdit(...a),
   });
 
   // Phone autofill (notesView/usePhoneAutofill.ts)
-  usePhoneAutofill({ allNotes, auth, refresh, runSync, firstSyncDone });
-
-  // Share inbox (notesView/useShareInboxHandlers.ts)
-  useShareInboxHandlers({
-    shell, storageQuota, foldersUnlocked, userSettings, spaceFolderForNew, isNoteLocked, refresh, runSync, auth, clipper, t,
-    imageStoreRef, attachmentStoreRef, handleAttachFromFiles, firstSyncDone, revealNote, selectBookmarkForEdit,
-  });
+  usePhoneAutofill({ allNotes, auth, refresh, runSync, firstSyncDone, userSettings });
 
   // Check-in (notesView/useCheckIn.ts)
   const checkInBag = useCheckIn({
     shell, settingsBag, noteLists, handleTrackersChange: (...a) => handleTrackersChange(...a), spaceFolderForNew, refresh,
-    isNoteLocked, activeSpace, handleTrackersPatch: (...a) => handleTrackersPatch(...a),
+    isNoteLocked, activeSpace, scheduleSync: (...a) => scheduleSync(...a), handleTrackersPatch: (...a) => handleTrackersPatch(...a),
     openJournalEntry: (...a) => openJournalEntry(...a), createJournalEntryFor: (...a) => createJournalEntryFor(...a),
     clearSelection: (...a) => clearSelection(...a), handleSelectView,
   });
@@ -1221,41 +1206,44 @@ function AuthenticatedView({
   // Calendar items (notesView/useCalendarItems.ts)
   const calendarItems = useCalendarItems({
     shell, spacesBag, spaceFolderForNew, checkInNotesRef, isNoteLocked, templates, pendingFocus, userSettings, refresh,
-    liveNotes, revealNote, handleSelectNote, patchLocal: (...a) => patchLocal(...a), scheduleSync: (...a) => scheduleSync(...a),
+    liveNotes, feedItems, revealNote, handleSelectNote, patchLocal: (...a) => patchLocal(...a), scheduleSync: (...a) => scheduleSync(...a),
     inheritedFolderId, inheritedTags, setNoteColor: (...a) => setNoteColor(...a), calendar,
   });
   const {
-    openJournalEntry, createJournalEntryFor, setJournalDate, setNoteDate, setNotePriority, inspectCalendarItem,
+    openJournalEntry, createJournalEntryFor, setJournalDate, setNoteDate, setNotePriority, setCreatedAt, inspectCalendarItem,
     openCalendarCreate, openCalendarItem,
   } = calendarItems;
 
-  // Quick add (notesView/useQuickAdd.ts)
-  const quickAddBag = useQuickAdd({
+  const quickAddBag = useQuickAdd({ taskPort,
     shell, spacesBag, userSettings, handleCreateFolder: (...a) => handleCreateFolder(...a), inheritedFolderId, inheritedTags,
     auth, getCalendarDefaults: () => calendarDefaults, templates, refresh, pendingFocus, calendar, revealNote,
     setQuickAddAt: (...a) => setQuickAddAt(...a), setQuickSwitcherQuery: (...a) => setQuickSwitcherQuery(...a),
     setQuickSwitcherMount: (...a) => setQuickSwitcherMount(...a), editorRef, isNoteLocked,
     applyTaskRewrite: (...a) => applyTaskRewrite(...a), t, scheduleSync: (...a) => scheduleSync(...a),
   });
-  const { openQuickAdd, formatQuickTask } = quickAddBag;
+  const { openQuickAdd } = quickAddBag;
 
 
-  /**
-   * Flip one view's membership in a hidden list, for BOTH surfaces that
-   * offer it: the rail's own menus and the Sidebar table in Appearance.
-   *
-   * Switching off the view you are standing in also leaves it, for All.
-   * A hidden row still draws while it IS the open view (see isViewShown),
-   * so without this a deliberate hide answers with a box that ticks off
-   * beside a row that stays put, and the control reads as broken - which
-   * is how it was reported for Bookmarks. The exemption itself stays: it
-   * exists for the views the app opens by itself (an upload opens Files,
-   * a search hit opens its pillar), where the user chose no such thing.
-   * Unhiding is left alone, so ticking the open view back on does not
-   * throw the user out of it.
-   * Hiding the open view bounces to home, an app-opened view stays put.
-   */
+  // The open view stays visible even when hidden so app-driven navigation works.
+  // Leave it only when the user explicitly hides it.
+  // Hiding the open view bounces to home, an app-opened view stays put.
   function handleToggleHiddenView(field: 'hiddenViews' | 'hiddenInAll', key: View) {
+    if (field === 'hiddenViews' && spacesOn && isSpaceSection(key)) {
+      const hiding = !effectiveHiddenViews.includes(key);
+      let changed = false;
+      mutateSettings((prev) => {
+        const targets = filterSpace ? [filterSpace] : liveSpaceIds(prev.spaceSlots);
+        let slots = prev.spaceSlots;
+        for (const id of targets) {
+          slots = writeSpaceSection(slots, id, key, !hiding, prev.hiddenViews);
+        }
+        if (slots === prev.spaceSlots) return prev;
+        changed = true;
+        return { ...prev, spaceSlots: slots };
+      });
+      if (changed && hiding && key === view) void handleSelectView('home');
+      return;
+    }
     const hiding = field === 'hiddenViews' && !userSettings.hiddenViews.includes(key);
     mutateSettings((prev) => toggleHiddenView(prev, field, key));
     if (hiding && key === view) void handleSelectView('home');
@@ -1268,7 +1256,7 @@ function AuthenticatedView({
   // them.
   const askFirst = (id: string) => personasInUse([id], personaIndexRef.current).length > 0;
   // Trash actions (notesView/useTrashActions.ts)
-  const { handleTrash, handleRestore, handlePermanentlyDelete } = useTrashActions({
+  const { handleTrash, handleRestore, handlePermanentlyDelete } = useTrashActions({ taskPort,
     notes, isNoteLocked, requestTrash: (...a) => requestTrash(...a), requestPinGate, refresh, runSync, allNotes, templates,
     imageStoreRef, attachmentStoreRef, refreshStorage,
     askFirst,
@@ -1287,7 +1275,7 @@ function AuthenticatedView({
     deselectAll,
     toggleSelected,
     rangeSelect,
-    selectAllVisible,
+    selectAllVisible, setTaskOrder,
     handleRowClick,
     beginLongPress,
     cancelLongPress,
@@ -1313,7 +1301,8 @@ function AuthenticatedView({
     handleBulkDuplicate,
     handleBulkExportHtml,
     handleBulkExportDocx,
-  } = useMultiSelect({
+  } = useMultiSelect({ taskPort,
+    flushBeforeLock: (...a) => flushBeforeLock(...a),
     notes,
     selectedId,
     setSelectedId,
@@ -1359,7 +1348,7 @@ function AuthenticatedView({
     undoImportedFolders,
     folderPicker,
     setFolderPicker,
-    folderDeleteConfirm,
+    folderDeleteConfirm, filingConfirm,
     setFolderDeleteConfirm,
     handleSelectFolder,
     effectiveBrowseMode,
@@ -1376,7 +1365,7 @@ function AuthenticatedView({
     folderCounts,
     folderChipFor,
     handleBulkMoveToFolder,
-  } = useFolderActions({
+  } = useFolderActions({ taskPort,
     userSettings,
     mutateSettings,
     notes: allNotes,
@@ -1454,9 +1443,6 @@ function AuthenticatedView({
   // regardless of where focus currently lives.
   const searchInputRef = useRef<HTMLInputElement | null>(null);
 
-  /** Empty the entire trash. */
-  const [showEmptyTrashModal, setShowEmptyTrashModal] = useState(false);
-
   /** Single-note permanent delete confirmation. */
   const [deleteConfirm, setDeleteConfirm] = useState<{ id: string; title: string } | null>(null);
 
@@ -1470,20 +1456,18 @@ function AuthenticatedView({
   const [wikiLinkAmbiguous, setWikiLinkAmbiguous] = useState<{ title: string; heading: string | null } | null>(null);
 
   // Empty Trash (notesView/useTrashActions.ts)
-  const { handleEmptyTrash, confirmEmptyTrash } = useEmptyTrash({
-    shell, trashedNotes, setShowEmptyTrashModal, shutViews, requestPinGate, refresh, imageStoreRef, attachmentStoreRef, runSync,
+  const { handleEmptyTrash, confirmEmptyTrash, emptyTrashIds, closeEmptyTrash } = useEmptyTrash({
+    shell, trashedNotes, shutViews, requestPinGate, refresh, imageStoreRef, attachmentStoreRef, runSync,
     refreshStorage,
   });
 
-  // Task actions (notesView/useTaskActions.ts)
-  const taskActions = useTaskActions({
+  const taskActions = useTaskActions({ taskPort,
     shell, editorRef, isNoteLocked, userSettings, t, refresh, patchLocal: (...a) => patchLocal(...a),
     isEditorStale: (...a) => isEditorStale(...a), resetEditorBody: (...a) => resetEditorBody(...a),
     editingBodyRef: { get current() { return editingBodyRef.current; } }, setEditorRevision,
     scheduleSync: (...a) => scheduleSync(...a), withFreshestBody: (...a) => withFreshestBody(...a), setDeleteCheckedPending,
-    formatQuickTask, listedNotes, spaceFolderForNew,
   });
-  const { handleUncheckAllTasks, applyTaskRewrite, handleDeleteCheckedTasks } = taskActions;
+  const { handleUncheckAllTasks, applyTaskRewrite, handleDeleteCheckedTasks, handleToggleTask, handleSetTaskPriority, handleSetTaskReminder } = taskActions;
 
   /** The Lock app button: lock at once when the device has a PIN, a passcode
       or biometric unlock, with or without "Lock app on open"; else open
@@ -1504,62 +1488,18 @@ function AuthenticatedView({
 
   // Note actions (notesView/useNoteActions.ts)
   const {
-    handleSetLocked, handleSetPinProtected, handleDuplicate, openTranslate, handleSplitNote, undoSplit, handleToggleStar,
+    flushBeforeLock, handleSetLocked, handleSetPinProtected, handleDuplicate, openTranslate, handleSplitNote, undoSplit, handleToggleStar,
     handleToggleArchive, requestBulkArchive, duplicatePending, setDuplicatePending, requestBulkDuplicate, handleBurnShare,
-  } = useNoteActions({
+  } = useNoteActions({ taskPort,
+    sideNoteId, pendingBodySave: (...a) => pendingBodySave(...a),
     shell, settingsBag, refresh, scheduleSync: (...a) => scheduleSync(...a), isNoteLocked, editorRef,
     withFreshestBody: (...a) => withFreshestBody(...a), liveNotes, isEditorStale: (...a) => isEditorStale(...a), t,
     applyTaskRewrite, askOrArchive, displayNotes, closedScopeRef, listScope, selectedIds, selectionAllArchived,
     handleBulkArchive, handleBulkDuplicate,
   });
 
-  // Back and forward through opened items (GitHub #331, #968, #1109). Each
-  // side-by-side column keeps its own stack so moving focus never pushes or
-  // bounces between panes, and a step leaves the middle list (pillar, folder,
-  // tag, search) alone - only Trash and Markdown leave for All, the same rule
-  // tab clicks follow. A trashed item or the item currently open in the other
-  // pane is skipped.
-  const canOpenHistoryItem = (_side: Side, id: string) => {
-    const n = notes.find((x) => x.id === id);
-    return Boolean(n && n.trashed !== 1);
-  };
-  const {
-    left: leftHistory,
-    right: rightHistory,
-    stepFocused: historyStep,
-    recent: recentItems,
-  } = useSideHistory({
-    selectedId,
-    sideView,
-    hasPair: openTabs.pair !== null,
-    focusAt,
-    open: (side, id) => {
-      const n = notes.find((x) => x.id === id);
-      if (!n || n.trashed === 1) return false;
-      if (sideView && sideView.pair[otherSide(side)] === id) return false;
-      lastFocusRef.current = side;
-      if (sideView) {
-        // Keep tab-follow attached to the stepping side even if the click
-        // lands before pointerdown has committed a focus swap.
-        tabFollowRef.current = sideView.pair[side];
-      }
-      if (n.type === 'template') {
-        openTemplate(n.id);
-        return true;
-      }
-      if (view === 'trash' || view === 'markdown') setView('home');
-      if (filterSpace) {
-        const target = noteSpace(n, spaceOfFolder);
-        if (target !== filterSpace) {
-          setActiveSpace(target);
-          flashToast(t('shell:spaces.switchedToSpace', { space: spaceName(target) }));
-        }
-      }
-      linkTargetRef.current = n.id;
-      void selectBookmarkForEdit(n.id);
-      return true;
-    },
-    canOpen: canOpenHistoryItem,
+  const { leftHistory, rightHistory, historyStep, recentItems } = usePaneHistory({
+    shell, spacesBag, sidePane, notes, openTabs, tabFollowRef, openTemplate, selectBookmarkForEditNow, t,
   });
 
   // Quick switcher state, Ninja host/help registration, and chunk prefetch (notesView/useQuickSwitcher.ts)
@@ -1621,17 +1561,16 @@ function AuthenticatedView({
     goToSection: (n) => {
       const rows = viewRows(t)
         .map((r) => r.key)
-        .filter((v) => (v === 'home' || isViewShown(v, userSettings.hiddenViews, view)) && !hiddenAtZero(v, railCounts[v], view));
+        .filter((v) => (v === 'home' || isViewShown(v, effectiveHiddenViews, view)) && !hiddenAtZero(v, railCounts[v], view));
       const target = rows[n - 1];
       if (target) void handleSelectView(target);
     },
     switchSpace: () => {
       if (!foldersUnlocked) return setShowUpgrade({ trigger: 'spaces' });
       if (!spacesOn) return;
-      const idx = viewSpace === 'all' ? -1 : liveSpaces.findIndex((s) => s.id === viewSpace);
-      const next = liveSpaces[(idx + 1) % liveSpaces.length]!.id;
-      setActiveSpace(next);
-      flashToast(t('shell:spaces.switchedToSpace', { space: spaceName(next) }));
+      const next = nextSpaceView(viewSpace, liveSpaces.map((s) => s.id));
+      setActiveSpace(next, () => flashToast(next === 'all'
+        ? t('shell:spaces.allSpaces') : t('shell:spaces.switchedToSpace', { space: spaceName(next) })));
     },
     toggleTheme,
     toggleInvisibles: () => setInvisibles(!invisibles),
@@ -1644,6 +1583,7 @@ function AuthenticatedView({
     view,
     handleTrash,
     askDelete: (id) => requestTrash([id], true),
+    askSelectedDelete: () => requestBulkTrash(true),
     closeEditor: () => void handleCloseEditor(),
     goHome: () => {
       if (view === 'dashboard' || resolveStartView(userSettings.startView, userSettings.hiddenViews) !== 'dashboard') return false;
@@ -1666,50 +1606,56 @@ function AuthenticatedView({
     selectionMode,
     clearSelection,
     selectAllVisible,
+    inSharedSpace,
   });
 
-  // The view rows take a translator bound to the shell catalog (viewRows.ts).
-  const tShell = ((key: string) => t(`shell:${key}`)) as unknown as TFunction;
+  // Close stale private overlays, pickers, and context menus whenever entering,
+  // switching between, or exiting a Shared Space.
+  const activeSharedId = activeSharedSpace?.spaceId ?? null;
+  const prevSharedIdRef = useRef<string | null>(activeSharedId);
+  const closeSharedTransitionOverlaysRef = useRef((_enteringShared: boolean) => {});
+  closeSharedTransitionOverlaysRef.current = (enteringShared: boolean) => {
+    ctxMenu.close();
+    if (enteringShared) shell.setShowSettings(false);
+    shell.setShowAppearance(false);
+    shell.setShowStats(false);
+    shell.setShowRewind(false);
+    shell.setShowGraph(null);
+    setQuickSwitcherQuery(null);
+    setQuickAddAt(null);
+    shell.setShowSecurity(null);
+    shell.setShowSyncOptions(false);
+    shell.setGeneratorMode(null);
+    shell.setHistoryForNoteId(null);
+    shell.setImportExportModal({ open: false });
+    shell.setShowShareMenu(false);
+    shell.setShowNoteOptions(false);
+    shell.setFeedEvent(null);
+    setTagPickerFor(null);
+    setFolderPicker(null);
+    setSpacePicker(null);
+    setNewMenuAt(null);
+    setOpenTagMenu(null);
+    setPendingProtectedAction(null);
+    templates.setTemplatesModal(null);
+  };
+  useEffect(() => {
+    if (prevSharedIdRef.current === activeSharedId) return;
+    prevSharedIdRef.current = activeSharedId;
+    closeSharedTransitionOverlaysRef.current(activeSharedId !== null);
+  }, [activeSharedId]);
 
   // Command palette entries, Ninja doors, and palette context (notesView/usePaletteEntries.tsx)
   const { paletteEntriesRef, paletteContext } = usePaletteEntries({
-    shell, spacesBag, noteLists, displayState, quickSwitcherBag, palette, t, tShell, railCounts, handleSelectView, auth,
-    isNoteLocked, handleLockClick, selected, runSync, handleEmptyTrash, selectionMode, handleSelectNote, templates,
+    shell, noteLists, displayState, quickSwitcherBag, palette, t, tShell, railCounts, handleSelectView, auth,
+    isNoteLocked, handleLockClick, selected, selectedEditorMode, runSync, handleEmptyTrash, selectionMode, handleSelectNote, templates,
     searchInputRef, userSettings, hiddenTypesInAll, openGraphWorkspace, openCalendarItem, openTrackerSettings,
-    buildNewList: (...a) => buildNewList(...a), getHomePool: () => homePool,
+    buildNewList: (...a) => buildNewList(...a), getHomePool: () => homePool, trackersVisible, effectiveHiddenViews,
   });
 
-  // --- Right-click context menu builders ------------------------------
-  // Kept together so the menu concept stays inspectable in one place.
-  // Icons live in ./icons.tsx (no emoji per house rules).
-
-  /** Global / background menu. Fires on right-click anywhere in the app
-   *  chrome that isn't an editable surface or a list row. */
-  /** Add one tag to the named items, then say how many got it (when toasting). */
-  function applyTagTo(ids: string[], tag: string, showToast = true) {
-    void handleAddTagTo(ids, tag).then((count) => {
-      if (!showToast || count <= 0) return;
-      setImportToast(t('toast.addedTag', { tag, count }));
-      window.setTimeout(() => setImportToast(null), 3000);
-    });
-  }
-  function removeTagFrom(ids: string[], tag: string, showToast = true) {
-    void handleRemoveTagFrom(ids, tag).then(({ count }) => {
-      if (!showToast || count <= 0) return;
-      setImportToast(t('shell:selectionToolbar.removedTag', { tag, count }));
-      window.setTimeout(() => setImportToast(null), 3000);
-    });
-  }
-  const openBulkTagPicker = () => {
-    const ids = Array.from(selectedIds);
-    if (ids.length > 0) setTagPickerFor(ids);
-  };
-  /** A list item dropped on a sidebar tag row: the tag picker's add and
-   *  message, for the live items among the ids the drag carried. */
-  function dropOnTag(ids: string[], tag: string) {
-    const live = liveItemIds(ids, activeNotes);
-    if (live.length > 0) applyTagTo(live, tag);
-  }
+  const { applyTagTo, removeTagFrom, openBulkTagPicker, dropOnTag } = createTagPickerActions({
+    handleAddTagTo, handleRemoveTagFrom, selectedIds, setImportToast, setTagPickerFor, activeNotes, t,
+  });
 
   // PIN-gated export, share, conflict, and bookmark wrappers (notesView/useLockGate.ts)
   const {
@@ -1734,7 +1680,7 @@ function AuthenticatedView({
   // Bookmark and contact actions (notesView/useBookmarkContactActions.ts)
   const { handleNewBookmark, handleQuickBookmark, handleSaveIdentityAsContact, handleNewContact } = useBookmarkContactActions({
     shell, handleSelectView, setBookmarkFocusSignal, inheritedTags, inheritedFolderId, bookmarkKeys, t, refresh, pendingFocus,
-    selectBookmarkForEdit, runSync, behindGate,
+    spaceBookmarkKeys, revealNote, selectBookmarkForEdit, selectBookmarkForEditNow, runSync, behindGate,
   });
 
   // Context-menu builders (Global / Text / per-Note) live in
@@ -1851,40 +1797,12 @@ function AuthenticatedView({
     handleToggleHiddenView, ctxMenu, markdownEntry, auth,
   });
 
-  const shellPanesRef = useRef<HTMLDivElement | null>(null);
-  const listPaneRef = useRef<HTMLElement | null>(null);
-  const listScrimRef = useRef<HTMLDivElement | null>(null);
-  const editorPaneRef = useRef<HTMLElement | null>(null);
-  const setEditorMainRef = useCallback((el: HTMLElement | null) => {
-    editorPaneRef.current = el;
-    setEditorAreaEl(el);
-  }, [setEditorAreaEl]);
-  const { requestAnimatedClose } = usePhoneNoteTransition({
-    enabled: isPhoneLayout && !listHidden,
-    paneOccupied,
-    localReadDone,
-    blocked: drawerOpen || showSettings,
-    isBlocked: () => hasOpenOverlay() || !!ctxMenuStateRef.current,
-    canPredictiveBack: () => !selectionMode && !fullScreenMode && !zenMode && !!selectedId,
-    onCloseImmediate: () => {
-      if (view === 'markdown' && markdownFile) {
-        setMarkdownFile(null);
-        return;
-      }
-      void handleCloseEditor();
-    },
-    shellRef: shellPanesRef,
-    listRef: listPaneRef,
-    scrimRef: listScrimRef,
-    editorRef: editorPaneRef,
+  const {
+    shellPanesRef, listPaneRef, listScrimRef, setEditorMainRef, requestAnimatedClose, phoneCloseEditor,
+  } = usePhonePanes({
+    shell, setEditorAreaEl, isPhoneLayout, listHidden, paneOccupied, localReadDone, ctxMenuStateRef,
+    selectionMode, fullScreenMode, zenMode, markdownFile, setMarkdownFile, handleCloseEditor,
   });
-  const phoneCloseEditor = useCallback(async () => {
-    if (isPhoneLayout && !listHidden) {
-      requestAnimatedClose();
-      return;
-    }
-    await handleCloseEditor();
-  }, [isPhoneLayout, listHidden, requestAnimatedClose, handleCloseEditor]);
 
 
   // Title long-press and history (notesView/useEditorChrome.ts)
@@ -1895,6 +1813,7 @@ function AuthenticatedView({
     handleTitleFocus,
     handleTitleBlur,
     handleBodyChange,
+    pendingBodySave,
     registerEditorBody,
     resetEditorBody,
     isEditorStale,
@@ -1919,7 +1838,7 @@ function AuthenticatedView({
     lastSyncAt,
     runSync,
     imageStoreRef,
-    attachmentStoreRef, isNoteLocked,
+    attachmentStoreRef, isNoteLocked, shutViews,
     onSnapshotForbidden: () => setSnapshotForbidden(true),
     onStaleEditorWrite: async (row, body) => {
       // The remount takes the focus away. Give it back where the caret was,
@@ -1939,38 +1858,68 @@ function AuthenticatedView({
     },
   });
   flushBeforeFullScreenRef.current = flushEditingBody;
+  // List searches, including saved ones, need the last edit even when the note stays open.
+  useEffect(() => {
+    if (!search.trim()) return;
+    editorRef.current?.flushPendingSave();
+    sideEditorRef.current?.flushPendingSave();
+    flushEditingBody();
+  }, [search, editorRef, sideEditorRef, flushEditingBody]);
+
+  // Closed sections are absent from the visible list, but their bodies can still be in Undo.
+  const replaceGates = shutViews.size ? allNotes.filter(isNoteLocked).map((n) => n.id).join(' ') : gatedIdsKey;
+  const upgradeReplace = useCallback(() => setShowUpgrade({ trigger: 'replace' }), [setShowUpgrade]);
+  const vaultReplaceModal = useVaultReplace({
+    activeNotes, isNoteLocked, gatedIdsKey: replaceGates, folders: userSettings.folders, editorRef, sideEditorRef, flushEditingBody, latestSelectedIdRef,
+    sideNoteId, focusAt, bumpLeft, bumpRight, isEditorStale, resetEditorBody, editingBodyRef, setEditorRevision, refresh, scheduleSync,
+  }, proUnlocked(auth.isPro), upgradeReplace);
+
+  const handleUnlockTotpTarget = useCallback(
+    (noteId: string) => {
+      requestPinGate(async () => { unlockNote(noteId); }, 'unlock');
+    },
+    [requestPinGate, unlockNote],
+  );
 
   const handleAttachTotpExisting = useCallback(
-    async (noteId: string, scanned: ParsedTotpUri) => {
+    async (noteId: string, scanned: ParsedTotpUri): Promise<boolean> => {
       const target = latestNotesRef.current.find((n) => n.id === noteId) ?? await getNote(noteId);
-      if (!target) return;
-      behindGate(target, async () => {
-        const [{ parseLoginBody, serializeLoginBody }, { keepCurrentText }, fresh] = await Promise.all([
-          import('./loginBody'),
-          import('./replacedCopies'),
-          getNote(noteId),
-        ]);
-        if (!fresh) return;
-        const prevTotp = parseLoginBody(fresh.body).totp.trim();
-        if (prevTotp && prevTotp !== scanned.uri) {
-          await keepCurrentText(fresh, undefined, { by: 'totp' });
-        }
-        let nextBody = fresh.body;
-        await updateNoteFrom(noteId, (cur) => {
-          nextBody = serializeLoginBody({ ...parseLoginBody(cur.body), totp: scanned.uri }, cur.body);
-          return { body: nextBody };
-        });
-        recordEdit(noteId, fresh, nextBody);
-        const nextNotes = await refresh();
-        scheduleSync();
-        flashToast(t('totpAttach.savedToast'));
-        const updated = nextNotes.find((n) => n.id === noteId);
-        if (updated) revealNote(updated);
-        else setSelectedId(noteId);
+      if (!target) return false;
+      // Never write over a gated login behind PIN unlock: unlock first so TotpAttachModal reveals title and replace warning.
+      if (isNoteLocked(target)) {
+        handleUnlockTotpTarget(noteId);
+        return false;
+      }
+      const [{ parseLoginBody, serializeLoginBody }, { keepCurrentText }, fresh] = await Promise.all([
+        import('./loginBody'),
+        import('./replacedCopies'),
+        getNote(noteId),
+      ]);
+      if (!fresh) return false;
+      if (isNoteLocked(fresh)) {
+        handleUnlockTotpTarget(noteId);
+        return false;
+      }
+      const prevTotp = parseLoginBody(fresh.body).totp.trim();
+      if (prevTotp && prevTotp !== scanned.uri) {
+        await keepCurrentText(fresh, undefined, { by: 'totp' });
+      }
+      let nextBody = fresh.body;
+      await updateNoteFrom(noteId, (cur) => {
+        nextBody = serializeLoginBody({ ...parseLoginBody(cur.body), totp: scanned.uri }, cur.body);
+        return { body: nextBody };
       });
+      recordEdit(noteId, fresh, nextBody);
+      const nextNotes = await refresh();
+      scheduleSync();
+      flashToast(t('totpAttach.savedToast'));
+      const updated = nextNotes.find((n) => n.id === noteId);
+      if (updated) revealNote(updated);
+      else setSelectedId(noteId);
+      return true;
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [refresh, revealNote, scheduleSync, flashToast, t, recordEdit],
+    [refresh, revealNote, scheduleSync, flashToast, t, recordEdit, handleUnlockTotpTarget],
   );
 
   const handleCreateTotpLogin = useCallback(
@@ -1984,7 +1933,9 @@ function AuthenticatedView({
         totp: scanned.uri,
         notes: '',
       });
-      const created = await createNote(title, body, [], false, 'login', spaceFolderForNew());
+      const folderId = spaceFolderForNew();
+      if (folderId === false) return;
+      const created = await createNote(title, body, [], false, 'login', folderId);
       const nextNotes = await refresh();
       scheduleSync();
       flashToast(t('totpAttach.savedToast'));
@@ -2006,13 +1957,11 @@ function AuthenticatedView({
   selectedIdRef.current = selectedId;
   const userSettingsRef = useRef(userSettings);
   userSettingsRef.current = userSettings;
-  const spaceOfFolderRef = useRef(spaceOfFolder);
-  spaceOfFolderRef.current = spaceOfFolder;
   const storedSpacesRef = useRef(storedSpaces);
   storedSpacesRef.current = storedSpaces;
 
   // Desktop bridge host (notesView/useBridgeHost.ts)
-  const bridgeBag = useBridgeHost({
+  const bridgeBag = useBridgeHost({ taskPort,
     shell, sideNoteId, auth, localReadDone, scheduleSync, recordEdit, mutateFolders, lastRefreshedNotesRef, refresh,
     editingBodyRef, flushEditingBodyRef, imageStoreRef, userSettings,
   });
@@ -2023,56 +1972,37 @@ function AuthenticatedView({
     storedSpacesRef, openStatistics, selectedId,
   });
 
-  // The tag and folder suggestions of Smart connections in a note's tag row.
-  const notesById = useMemo(() => new Map(allNotes.map((n) => [n.id, n])), [allNotes]);
-  const suggestChipsFor = useCallback(
-    (note: LocalNote) => (
-      <SuggestChips
-        note={note}
-        notesById={notesById}
-        folders={userSettings.folders}
-        foldersUnlocked={foldersUnlocked}
-        onAddTag={(tag) => void handleTagsChange(note.id, [...note.tags, tag])}
-        onMove={(folderId) => void handleMoveNotesToFolder([note.id], folderId)}
-      />
-    ),
-    [notesById, userSettings.folders, foldersUnlocked, handleTagsChange, handleMoveNotesToFolder],
-  );
-
-  const graphNotes = useMemo(
-    () => (showGraph
-      ? notes
-          .filter((n) => n.type !== 'template')
-          .map((n) => {
-            const live = editingBodyRef.current.get(n.id);
-            return live !== undefined && live !== n.body ? { ...n, body: live } : n;
-          })
-      : NO_NOTES),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- editingBodyRef is a stable ref initialized above.
-    [showGraph, notes],
-  );
+  const { suggestChipsFor, graphNotes } = useGraphNotes({
+    settingsBag, graphIsNoteLocked, gatedIdsKey, relatedIndexVersion, foldersUnlocked, handleTagsChange,
+    handleMoveNotesToFolder, showGraph, editingBodyRef,
+  });
 
   // "Automatically add my location" (autoLocation.ts) writes a new item's
   // place through the same merge as the chip, so the chip shows at once, and
   // never over a place set while the phone was still reading.
-  useEffect(() => {
-    setAutoLocationWriter(async (id, place) => {
-      const row = await getNote(id);
-      if (!row || readLocation(row.trackers as Record<string, unknown> | undefined)) return false;
-      return handleTrackersPatch(id, { [LOCATION_KEY]: place } as JournalTrackerData);
+  const locationPatch = useRef(handleTrackersPatch);
+  locationPatch.current = handleTrackersPatch;
+  useLayoutEffect(() => {
+    setAutoLocationWriter({
+      appLockDue, reLockGeneration,
+      write: (id, place, current) => locationPatch.current(
+        id, { [LOCATION_KEY]: place } as JournalTrackerData,
+        (row) => current() && !readLocation(row.trackers),
+      ),
     });
     return () => setAutoLocationWriter(null);
-  }, [handleTrackersPatch]);
+  }, []);
 
   // Calendar menus and schedule writes (notesView/useCalendarMenus.tsx)
-  const { scheduleAsk, calendarItemMenu, calendarDayMenu, calendarActions, calendarMove, calendarResize } = useCalendarMenus({
+  const { taskSchedule, scheduleAsk, calendarItemMenu, calendarDayMenu, calendarActions, calendarMove, calendarResize } = useCalendarMenus({
     shell, settingsBag, sidePane, calendarItems, tShell, openInTab, tabsShown, liveNotes, ctxMenu, spacesOn, spaceMove, auth,
-    handleDuplicate, requestTrash, openQuickAdd, calendar, isNoteLocked, patchLocal, scheduleSync, refresh, requestPinGate, taskActions,
+    handleDuplicate, selectedIds, toggleSelected, notesListCollapsed, toggleCalendarAgenda, requestTrash, openQuickAdd, calendar,
+    isNoteLocked, patchLocal, scheduleSync, refresh, requestPinGate, taskActions, taskPort,
   });
   // Reminders (notesView/useReminderPlan.ts)
   const { calendarDefaults, checkInCardList, checkInEntryOn, openAutomaticBackups, reminders, calendarExtras } = useReminderPlan({
     shell, settingsBag, spacesBag, noteLists, checkInBag, isNoteLocked, gatedIdsKey, localReadDone, auth, lastOpenRef,
-    handleSelectView, revealNote, t, calendar, calendarActions,
+    handleSelectView, revealNote, setPendingTask, t, calendar, calendarActions, inSharedSpace,
   });
   flushEditingBodyRef.current = flushEditingBody;
   handleTitleChangeRef.current = handleTitleChange;
@@ -2085,41 +2015,18 @@ function AuthenticatedView({
     });
   }
 
-  // Paint the synced line spacing on <html>, where the shared `.prose` block
-  // reads it. It lives here rather than in theme.ts because theme.ts owns the
-  // device-local axes and this one belongs to the account: the value arrives
-  // with the settings blob, so the attribute follows every sync as well as
-  // every click. Absent means compact, which is what a burn page renders.
-  useEffect(() => {
-    applyLineSpacing(userSettings.lineSpacing);
-  }, [userSettings.lineSpacing]);
-
-  // The synced nested numbers (#689), painted on <html> for the same reason.
-  useEffect(() => {
-    applyNestedNumbers(userSettings.nestedNumbers);
-  }, [userSettings.nestedNumbers]);
-
-  // The synced checked task style (#963), painted on <html> so notes, Tasks,
-  // Markdown preview and exports follow it without prop drilling.
-  useEffect(() => {
-    applyCheckedTaskStyle(userSettings.checkedTaskStyle);
-  }, [userSettings.checkedTaskStyle]);
-
-  // The synced date settings, for every date the app writes. A change made
-  // here and one that arrives with the settings blob take the same path, and
-  // the dates on screen follow without a remount (useDateFormatKey).
-  useEffect(() => {
-    setDatePrefs(userSettings.dateOrder, userSettings.clock, userSettings.weekStart, userSettings.measurementUnits);
-  }, [userSettings.dateOrder, userSettings.clock, userSettings.weekStart, userSettings.measurementUnits]);
+  useSyncedDisplay({ userSettings });
 
   // Editor mode switch (notesView/useEditorMode.ts)
   const { handleEditorModeChange } = useEditorModeSwitch({
-    editorRef, flushEditingBody, mutateSettings, selectedId, refocusAfterRemountRef, editorRevision,
+    editorRef, flushEditingBody, mutateSettings, selectedId, refocusAfterRemountRef, editorRevision, noteScrollerEl,
+    selectedEditorMode,
   });
 
   // Sidebar panels (notesView/useSidebarPanels.tsx)
   const openContextMenu = ctxMenu.open;
-  const { logoTargetView, onLogoContextMenu, helpMenuActions, sidebarFooterRow, sidebarBrowse, tagsRail } = useSidebarPanels({
+  const { openUnseen } = reminders;
+  const sidebarPanels = useSidebarPanels({
     shell, settingsBag, settingsDoors, noteLists, tagRail, openHotkeys, openSettingsDoor, mobileTabIndex, localReadDone,
     footerStorage, footerOwnStorage, lockReady, handleLockClick, homeTargets, toggleOnHome, spacesRail, handleSelectTag, auth,
     spaceFolderList, railFolderCounts, selected, handleSelectFolder, handleCreateFolder, handleRenameFolder,
@@ -2129,8 +2036,9 @@ function AuthenticatedView({
     handleDeleteTag, handleDeleteTagAndNotes, mutateSettings, runSync, setQuickSwitcherQuery, setSideNewSlot, markdownDir,
     markdownTags, markdownDirFilter, setMarkdownDirFilter, markdownTagFilter, setMarkdownTagFilter, setNotesListCollapsed, handleSelectView,
     viewsCollapsed, setViewsCollapsed, railCounts, effectiveBrowseMode, handleBrowseChange, handleToggleHiddenView,
-    sectionLockControls, openContextMenu,
+    sectionLockControls, openContextMenu, openUnseen,
   });
+  const { helpMenuActions, sidebarFooterRow, tagsRail } = sidebarPanels;
 
   // Item looks (notesView/useItemLooks.tsx)
   const {
@@ -2142,19 +2050,27 @@ function AuthenticatedView({
   });
 
   // Tasks, Files and Markdown panes (notesView/useListPanes.tsx)
-  const { tasksList, filesList, markdownPane } = useTaskFilePanes({
-    shell, settingsBag, storageQuota, displayState, calendarItems, taskActions, buildSelectionMore, placeScope, datedLists,
+  function onOpenTaskTab(owner: LocalNote, task?: TaskItem) {
+    if (task) {
+      rememberNoteAnchor(owner.id, null);
+      setPendingTask({ owner, task });
+    }
+    openInTab([owner.id]);
+  }
+  const taskFilePanes = useTaskFilePanes({
+    shell, settingsBag, storageQuota, displayState, calendarItems, taskActions, buildSelectionMore, placeScope, datedLists, taskPort, onOpenTaskTab, newTaskDocument, handleCloseEditor,
     calendarDays, calendarExtras, handleSelectView, importOffer, activeFolderName, effectiveViewMode, taskDraft, taskInputRef,
     searchInputRef, mobileTabIndex, isNoteLocked, setTaskDraft, auth, navigateToNoteByTitle, handleNew,
     buildPillarTemplateOptions, openRowMenu, buildNoteMenu, selectionMode, selectedIds, selectionAllStarred,
     selectionAllArchived, handleRowClick, toggleSelected, rangeSelect, beginLongPress, cancelLongPress, clearSelection,
-    selectAllVisible, handleBulkFavorite, requestBulkArchive, openBulkTagPicker, handleBulkMoveToFolder, foldersUnlocked,
+    selectAllVisible, setTaskOrder, handleBulkFavorite, requestBulkArchive, openBulkTagPicker, handleBulkMoveToFolder, foldersUnlocked,
     handleBulkExport, requestBulkTrash, fileUses, setPendingFileScroll, gatedNoteIds, copyShortcut, handleFilesUpload,
-    handleAttachFromFiles, displayStorageUsedBytes, openStorageUsage, ownFilesHere, ownFilesBytes, openOwnStorage, deselectAll,
+    handleFilesDropped, displayStorageUsedBytes, openStorageUsage, ownFilesHere, ownFilesBytes, openOwnStorage, deselectAll,
     handleToggleStar, requestTrash, markdownDir, setMarkdownDir, setMarkdownDirFilter, setMarkdownTagFilter, markdownDirFilter,
     markdownTagFilter, markdownFilterSeed, markdownTags, setMarkdownExplain, markdownRestore, t, handleImportMarkdown,
     setMarkdownDelete, handleImportMarkdownMany, setMarkdownDeleteMany, markdownFile, setMarkdownFile,
   });
+  const { markdownPane } = taskFilePanes;
 
   /** The tint a side wears while two items are side by side, each its own. */
   function tintOf(n: LocalNote): string {
@@ -2165,7 +2081,7 @@ function AuthenticatedView({
 
 
   // Contacts and Bookmarks panes (notesView/useListPanes.tsx)
-  const { contactsList, bookmarksList } = useContactBookmarkPanes({
+  const contactBookmarkPanes = useContactBookmarkPanes({
     shell, settingsBag, displayState, buildSelectionMore, placeScope, isNoteLocked, handleSelectView, importOffer,
     searchInputRef, activeFolderName, mobileTabIndex, foldersUnlocked, effectiveViewMode, handleNewContact, selectionMode,
     selectedIds, selectionAllStarred, selectionAllArchived, handleRowClick, toggleSelected, rangeSelect, beginLongPress,
@@ -2173,19 +2089,20 @@ function AuthenticatedView({
     handleBulkMoveToFolder, handleBulkExport, requestBulkTrash, openRowMenu, buildNoteMenu, bookmarkKeys, inheritedTags,
     inheritedFolderId, refresh, pendingFocus, selectBookmarkForEdit, runSync, openBookmark, handleSelectNote, handleTrash,
     ctxMenu, bookmarkFocusSignal,
+    spaceBookmarkKeys,
   });
 
   // Check-in and medication cards (notesView/useCheckInCards.tsx)
   const checkInCards = useCheckInCards({
     shell, focusList, checkInBag, userSettings, selectionMode, gridMode, checkInCardList, isNoteLocked, auth, ctxMenu,
-    checkInEntryOn, bind, openStatistics, openCalendarItem, gatedIdsKey, listedNotes, checkInUnits,
+    checkInEntryOn, bind, openStatistics, openCalendarItem, gatedIdsKey, listedNotes, checkInUnits, trackersVisible,
   });
   const { calendarTrackersProp } = checkInCards;
 
   // Home widgets, prebuilt cards, quick-capture/voice handlers, and Dashboard pane (notesView/useHome.tsx)
   const { homeKey, homeWidgets, homePool, dashboardPane } = useHome({
     shell, settingsBag, spacesBag, storageQuota, noteLists, storageSizes, checkInBag, calendarItems, quickAddBag,
-    taskActions, editorRef, flushEditingBody, checkInCardList, checkInEntryOn, isNoteLocked, bind, auth, ctxMenu,
+    taskActions, openTasks, editorRef, flushEditingBody, checkInCardList, checkInEntryOn, isNoteLocked, bind, auth, ctxMenu,
     calendarDays, calendarExtras, spaceFolderForNew, refresh, setEditorRevision, scheduleSync, withFreshestBody,
     attachmentStoreRef, quotaRef, t, gatedIdsKey, handleSelectNote, openRowMenu, buildNoteMenu, zenMode, zenUnlocked,
     setZenMode, sidebarCollapsed, chooseSidebarCollapsed, resetPaneWidths, handleSelectView, handleSelectTag,
@@ -2212,80 +2129,33 @@ function AuthenticatedView({
   }
 
   // Swipe rows and pull to sync (notesView/useSwipeActions.tsx)
-  const { pullToSyncTarget, swipeActionsForNote } = useSwipeActions({
+  const swipeActions = useSwipeActions({
     shell, selectionMode, auth, runSync, refreshStorage, t, buildNoteMenu, ctxMenu, handleToggleArchive, requestTrash,
     handleRestore, setDeleteConfirm, isNoteLocked,
   });
 
   // New menu (notesView/useNewMenu.tsx)
-  const { handleNewCanvas, canvasNewOptions, allNewOptions, newButtonDock, sideNewDock } = useNewMenu({
-    shell, editorChrome, shutViews, handleSelectView, handleNew, t, openQuickAdd, calendar, filesUploadRef, openCalendarCreate,
-    handleNewContact, handleNewBookmark, clipper, templates, isMobile, sidebarCollapsed,
+  const isPro = auth.isPro;
+  const hiddenSections = useMemo(
+    () => (spacesOn ? new Set(effectiveHiddenViews.filter(isSpaceSection)) : undefined),
+    [spacesOn, effectiveHiddenViews],
+  );
+  const { handleNewCanvas, canvasNewOptions, allNewOptions, newTabOptions, newTabDialog, newButtonDock, sideNewDock } = useNewMenu({
+    shell, editorChrome, shutViews, hiddenSections, handleSelectView, handleNew, t, openQuickAdd, calendar, filesUploadRef, openCalendarCreate,
+    handleNewContact, handleNewBookmark, clipper, templates, isMobile, sidebarCollapsed, isPro, taskPort, openCreatedTab,
+    handleQuickBookmark, handleFilesDropped,
   });
 
-  // Logins and personas: one index per notes change (and PIN state), and the
-  // actions across items. The gated set keys it too: a gate can shut while the
-  // predicate keeps its identity (between expiry polls, a PIN changed on
-  // another device, the app lock).
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- gatedIdsKey carries what graphIsNoteLocked reads.
-  const personaIndex = useMemo(() => buildPersonaIndex(notes, graphIsNoteLocked), [notes, graphIsNoteLocked, gatedIdsKey]);
-  personaIndexRef.current = personaIndex;
-  const [personaNames] = useState(() => createPersonaNames(personaIndex));
-  useLayoutEffect(() => { personaNames.set(personaIndex); }, [personaNames, personaIndex]);
-  const [pendingPersonaFill, setPendingPersonaFill] = useState<{ loginId: string; personaId: string } | null>(null);
-  useEffect(() => {
-    if (pendingPersonaFill && selectedId !== pendingPersonaFill.loginId) setPendingPersonaFill(null);
-  }, [selectedId, pendingPersonaFill]);
-  // The actions run with this render's functions: a memo would hand on the
-  // handleNew and filters of the render that last changed the index.
-  const personaActions = {
-    openNote: (id: string) => openNoteById(id),
-    newLoginFor: (personaId: string) => {
-      // The new login opens in the Vault, as New does from another view: from
-      // Pinned or under a search it would sit outside the list (and close on a phone).
-      if (view !== 'vault' && !shutViews.has('vault')) void handleSelectView('vault');
-      if (search) setSearch('');
-      void (async () => {
-        const id = await handleNew('login', 'vault', undefined, undefined, undefined, undefined, undefined, true);
-        if (typeof id === 'string') setPendingPersonaFill({ loginId: id, personaId });
-      })();
-    },
-    createPersona: async () => {
-      if (!proUnlocked(auth.isPro)) { setShowUpgrade({ trigger: 'persona' }); return null; }
-      const [{ rollNewPersona }, { BIP39_WORDS }] = await Promise.all([import('./personaNew'), import('@notes/shared')]);
-      const data = await rollNewPersona(loadLocalSettings().pwGen, BIP39_WORDS, new Date());
-      const created = await createNote(derivePersonaTitle(data), serializePersonaBody(data), [], false, 'persona', spaceFolderForNew());
-      await refresh();
-      void runSync();
-      return created.id;
-    },
-    unlockThen: (then: () => void, id?: string) => requestPinGate(async () => {
-      if (id) { clearNoteRelock(id); setPinUnlockVersion((v) => v + 1); }
-      then();
-    }, 'unlock'),
-    personaBody: (id: string) => {
-      const p = notes.find((n) => n.id === id && n.type === 'persona' && n.deleted !== 1 && n.trashed !== 1);
-      return p && !graphIsNoteLocked(p) ? p.body : null;
-    },
-  };
-  const personaActionsRef = useRef(personaActions);
-  personaActionsRef.current = personaActions;
-  const personaLinks = useMemo<PersonaLinks>(() => ({
-    index: personaIndex,
-    openNote: (id) => personaActionsRef.current.openNote(id),
-    newLoginFor: (id) => personaActionsRef.current.newLoginFor(id),
-    createPersona: () => personaActionsRef.current.createPersona(),
-    unlockThen: (then, id) => personaActionsRef.current.unlockThen(then, id),
-    pendingFill: pendingPersonaFill,
-    clearPendingFill: () => setPendingPersonaFill(null),
-    personaBody: (id) => personaActionsRef.current.personaBody(id),
-    proLocked: !auth.isPro,
-  }), [personaIndex, pendingPersonaFill, auth.isPro]);
+  const { personaIndex, personaNames, personaLinks } = useLinkedPersonas({
+    shell, settingsBag, graphIsNoteLocked, gatedIdsKey, openNoteById, handleSelectView,
+    handleNew, auth, spaceFolderForNew, refresh, runSync, requestPinGate,
+  });
 
   // Notes list pane (notesView/useNotesListPane.tsx)
   const onUploadTotp = () => totpQrFileInputRef.current?.click();
   const onScanTotp = () => setScanningTotp(true);
   const { notesList } = useNotesListPane({
+    requestPinGate, taskPort,
     shell, settingsBag, storageQuota, noteLists, scopeBag, focusList, displayState, calendarItems, checkInCards,
     buildSelectionMore, placeScope, dashboardPane, checkInCardList, isNoteLocked, refresh, revealNote, runSync, templates,
     showTextless, mutateSettings, openStatistics, handleSelectView, importOffer, activeFolderName, openBookmark, handleTrash,
@@ -2295,38 +2165,43 @@ function AuthenticatedView({
     handleBulkRestore, requestBulkDelete, handleRowClick, openRowMenu, ctxMenu, buildNoteMenu, beginLongPress, cancelLongPress,
     handleNew, calendar, buildPillarTemplateOptions, tShell, openQuickAdd, onUploadTotp, onScanTotp, auth, calendarDays,
     calendarExtras, calendarItemMenu, tabsShown, handleEmptyTrash, canvasNewOptions, displayStorageUsedBytes, openStorageUsage,
-    bind, setShowUpgrade,
+    bind, setShowUpgrade, trackersVisible,
   });
 
   // The personas that logins use among the items a trash question names, a line each (spec 6.4). The bulk
   // trash question and Delete tag and its notes are never open together.
   const personaLines = personasInUse(bulkTrashPending?.ids ?? tagConfirm?.ids ?? [], personaIndex);
+  const viewCountsCtx = useMemo(
+    () => ({ counts: railCounts, sectionStateOf: sectionLockControls.stateOf }),
+    [railCounts, sectionLockControls.stateOf],
+  );
+  const newTabButton = tabsShown && !fullScreenMode && <NewTabButton options={newTabOptions} />;
+  const headerNewTab = !tabStripShown && newTabButton;
+  const editorTabs = <EditorTabs {...{
+    fullScreenMode, tabStripShown, zenMode, selectedId, isNoteLocked, spaceTabs, openTabs, activeNotes,
+    showTab, closeTab, closeOtherTabs, closeAllTabs, openInTab, ctxMenu, sideRoom, offersSideBySide, openSideBySide, newTabButton,
+  }} />;
+  const sourcesOnly = displayState.taskBrowser && taskPort.open && !paneOccupied && !listHidden && !sectionGatePane;
   return (
     <CommandPaletteContext.Provider value={paletteContext}>
+    <ReusedLoginsContext.Provider value={reusedLogins}>
+    <SignInUseContext.Provider value={signInProviders}>
     <PersonaLinksContext.Provider value={personaLinks}>
     <PersonaNamesContext.Provider value={personaNames}>
     <LooksContext.Provider value={looks}>
+    <SharedSpacesContext.Provider value={sharedSpaces}>
     <SpacesContext.Provider value={spacesContextValue}>
     <FormatBarContext.Provider value={formatBarContext}>
     <ViewModeContext.Provider value={viewModeCtx}>
+    <ViewCountsContext.Provider value={viewCountsCtx}>
+    <SmartViewsContext.Provider value={smartViewsApi}>
     <div
-      // Status-bar safe area, applied ONCE at the root. It used to hang off
-      // the mobile wordmark bar, but that bar is gone (its drawer button and
-      // pillar switcher now live in each list pane's title row, ListNav), and
-      // below lg the topmost element is no longer fixed - it is whichever of
-      // the banners, the list pane, or the editor renders first. The root is
-      // the one ancestor of all three. env() is 0 on Android (the system
-      // already insets the WebView) and the real notch inset on iOS.
+      // Apply the inset once on the shared ancestor: a banner, list or editor
+      // can be first. Android already insets the WebView and reports zero.
       // The safe-area inset lives on the root, not per pane.
       ref={shellRootRef}
-      // No `lg:pt-0` here, deliberately. It used to zero the safe-area padding at
-      // the lg breakpoint on the assumption that lg means desktop, where there is
-      // no status bar to avoid. iPad breaks that assumption: a 13" iPad is 1032
-      // points wide in portrait and 1376 in landscape, both past lg, so the app
-      // header rendered underneath the iOS status bar and collided with the clock.
-      // Dropping the override costs desktop nothing, because var(--pn-safe-top)
-      // already resolves to 0 there. Found on an iPad Pro 13" simulator 2026-08-16,
-      // during App Store submission.
+      // Large iPads exceed lg even in portrait and still need the status-bar
+      // inset. On desktop --pn-safe-top already resolves to zero.
       className="pn-shell-root h-[var(--pn-app-h,100dvh)] flex flex-col bg-surface-0 text-pn overflow-hidden pt-[var(--pn-safe-top)]"
       data-pn-chrome-hidden={chromeHidden ? 'on' : undefined}
       // Single source of truth for the pane widths. The raw --pn-*-w vars
@@ -2352,6 +2227,8 @@ function AuthenticatedView({
         '--pn-editor-render-dock': `clamp(${EDITOR_DOCK_MIN}px, var(--pn-editor-w), calc(100vw - ${STRIPS_W}px - var(--pn-grid-min) - var(--pn-sidebar-render-dock)))`,
       } as CSSProperties}
       onContextMenu={(e) => {
+        // Inside a Shared Space, never fall through to private tag or global menus.
+        if (activeSharedSpace) return;
         // Strategy B - partial suppression. App menu wins in chrome and
         // on list rows; the browser's native menu wins on editable text
         // (paste, spellcheck), images (Save image as…), and links (Open
@@ -2385,123 +2262,12 @@ function AuthenticatedView({
           overlays outside this wrapper: macOS overlay title bar CSS uses
           :has(.pn-mac-banners > *) to move traffic-light spacing onto the first
           active banner. */}
-      <div className="pn-mac-banners shrink-0 flex flex-col" {...MAC_DRAG_PROPS}>
-      <MoveBanner onConflict={enqueueConflict} />
-      {showDemoBanner && !fullScreenMode && <DemoBanner onDismiss={() => setDemoBannerDismissed(true)} />}
-      {desktopOffer && !fullScreenMode && (
-        <Suspense fallback={null}>
-          <ShortcutDesktopBar target={desktopOffer} onClose={() => setDesktopOffer(null)} />
-        </Suspense>
-      )}
-      {/* Not while the settings come from a locked read: the dismissed list
-          is then an empty stand-in, and the bar would show for the moment
-          until the key opens the real list. */}
-      {!fullScreenMode && !isDemoMode() && !freshVaultSessionRef.current && !fromLockedRead(userSettings) && (
-        <AnnouncementBanner
-          surface="app"
-          dismissedIds={userSettings.dismissedAnnouncements}
-          onDismiss={(id) =>
-            mutateSettings((prev) =>
-              prev.dismissedAnnouncements.includes(id)
-                ? prev
-                : { ...prev, dismissedAnnouncements: [...prev.dismissedAnnouncements, id] }
-            )
-          }
-        />
-      )}
-      {!fullScreenMode && !isDemoMode() && !auth.isPro && !freshVaultSessionRef.current && !fromLockedRead(userSettings) && !userSettings.dismissedAnnouncements.includes(EARLY_PRICE_BANNER_ID) && (
-        <EarlyPriceBanner
-          onUpgrade={() => setShowUpgrade({ trigger: 'storage' })}
-          onDismiss={() =>
-            mutateSettings((prev) =>
-              prev.dismissedAnnouncements.includes(EARLY_PRICE_BANNER_ID)
-                ? prev
-                : { ...prev, dismissedAnnouncements: [...prev.dismissedAnnouncements, EARLY_PRICE_BANNER_ID] }
-            )
-          }
-        />
-      )}
-      {!fullScreenMode && !isDemoMode() && auth.isPro && !auth.localOnly && !freshVaultSessionRef.current && !fromLockedRead(userSettings) && !userSettings.dismissedAnnouncements.includes(PRO_1GB_UPGRADE_BANNER_ID) && (
-        <ProStorageUpgradeBanner
-          supabase={supabase}
-          pubkey={auth.pubkey}
-          onOpenStorage={() => openSettingsDoor('storage')}
-          onDismiss={() =>
-            mutateSettings((prev) =>
-              prev.dismissedAnnouncements.includes(PRO_1GB_UPGRADE_BANNER_ID)
-                ? prev
-                : { ...prev, dismissedAnnouncements: [...prev.dismissedAnnouncements, PRO_1GB_UPGRADE_BANNER_ID] }
-            )
-          }
-        />
-      )}
-
-      {quotaExceeded && (
-        <QuotaExceededBanner
-          quotaExceededSince={quotaExceededSince}
-          reason={quotaRefusedReason}
-          isPro={Boolean(auth.isPro)}
-          storageConfigured={isStorageConfigured()}
-          onManageStorage={() => { setSettingsCategory('storage'); setShowSettings(true); }}
-          onOpenUpgrade={() => setShowUpgrade({ trigger: 'storage' })}
-          onDismiss={() => { setQuotaExceeded(false); setQuotaRefusedReason('storage'); setQuotaExceededSince(null); }}
-        />
-      )}
-
-      {notesPaused && OwnStoragePausedBannerLazy && <OwnStoragePausedBannerLazy onTryNow={() => void runSync()} />}
-
-      {pushErrors && pushErrors.count > 0 && pushErrorsDismissedKey.current !== `${pushErrors.count}:${pushErrors.lastMessage}` && (
-        <SyncErrorBanner
-          count={pushErrors.count}
-          lastMessage={pushErrors.lastMessage}
-          onDismiss={() => {
-            pushErrorsDismissedKey.current = `${pushErrors.count}:${pushErrors.lastMessage}`;
-            setPushErrors(null);
-          }}
-        />
-      )}
-
-      {proActivationPending && (
-        <ProActivationPendingBanner
-          onDismiss={() => setProActivationPending(false)}
-        />
-      )}
-
-      {/* A crypto payment confirms in minutes, not seconds, so it has a
-          wait of its own. */}
-      <CryptoPaymentBanner pubkey={auth.pubkey} isPro={!!auth.isPro} onPaid={() => void refreshProStatus()} />
-
-      {/* The browser could not wrap the phrase, so this tab holds it in memory
-          only (#844). */}
-      <PhraseNotSavedBanner />
-
-      {/* Shown while comparing a pair opened from Find duplicates (#1181). */}
-      {pluginsShown() && (
-        <DuplicatesReturnBanner notes={notes} dismissed={userSettings.dismissedSuggestions} />
-      )}
-
-      {/* A custodial account's phrase went to another sign-in. Spec: */}
-      <ReleaseNoticeBanner onOpenDevices={openDevices} />
-
-      {/* A new sign-in asks for the phrase and waits for this device's answer. */}
-      <ReleaseApprovalBanner />
-
-      {/* An unlock removed a browser presence gate beside the PIN wrap (#842). */}
-      <PresenceGateRemovedBanner />
-
-      {snapshotForbidden && !snapshotBannerDismissed && (
-        <SnapshotForbiddenBanner
-          onRestorePro={() => setShowUpgrade({ trigger: 'history' })}
-          onDismiss={() => setSnapshotBannerDismissed(true)}
-        />
-      )}
-
-      {storagePastDue && !storagePastDueDismissed && (
-        <StoragePastDueBanner
-          onDismiss={() => setStoragePastDueDismissed(true)}
-        />
-      )}
-      </div>
+      {renderShellBanners({
+        shell, settingsBag, auth, refreshProStatus, showDemoBanner, fullScreenMode, desktopOffer, setDesktopOffer,
+        freshVaultSessionRef, mutateSettings, openSettingsDoor, openDevices, enqueueConflict, quotaExceeded, quotaExceededSince,
+        quotaRefusedReason, setQuotaExceeded, setQuotaRefusedReason, setQuotaExceededSince, notesPaused, runSync,
+        pushErrors, pushErrorsDismissedKey, setPushErrors, storagePastDue, storagePastDueDismissed, setStoragePastDueDismissed,
+      })}
       {/* Fallback when the local database is unreachable (iOS standalone
           resume bug, #112). Without this the content area is silently
           blank with no way to recover short of force-quitting the app. */}
@@ -2522,12 +2288,6 @@ function AuthenticatedView({
           </button>
         </div>
       )}
-      {/* Hidden file input for the Files view upload button. Carries no
-          `accept` attribute, which is the only portable way to say "every
-          type": the vault takes any file, and WebKit turns a wildcard MIME
-          accept into a dynamic UTI that no file on disk conforms to, so the
-          picker greys out everything and offers folders alone.
-          A wildcard MIME accept is a dead filter in WebKit. */}
       <input
         ref={filesUploadRef}
         type="file"
@@ -2537,244 +2297,60 @@ function AuthenticatedView({
       />
 
       <div ref={shellPanesRef} className="pn-shell-panes flex flex-1 min-h-0 max-md:relative max-md:overflow-hidden">
-        {/* Tags rail - visible lg+ only. Hidden in zen mode or when
-            sidebarCollapsed is true; in the collapsed case a slim expand
-            handle appears flush against the left edge so the rail is
-            one click away. Width picks the RESTING state (collapsed in
-            the lg-xl band, expanded at xl+, see xlScreen), but the
-            collapse handle renders at every lg+ width - width chooses
-            the default, never the capability. */}
-        {!chromeHidden && !sidebarCollapsed && (
-          // Width formulas live in the --pn-sidebar-render vars on the root
-          // div; the dock variant tightens the cap in docked-grid so the
-          // grid keeps its floor.
-          <aside data-pane="sidebar" className={`pn-sidebar hidden lg:flex w-[var(--pn-sidebar-render)] ${gridMode && selected ? 'min-[1400px]:w-[var(--pn-sidebar-render-dock)] ' : ''}flex-col shrink-0 bg-surface-0 select-none`}>
-            <NewButtonDock.Provider value={sideNewDock}>{tagsRail}</NewButtonDock.Provider>
-          </aside>
-        )}
-        {!chromeHidden && !sidebarCollapsed && (
-          <HoverLabel label={t('paneResize.hintCollapse')} keys={keyText('toggleSidebar')} position="end" className="hidden lg:flex h-full">
-            <button
-              type="button"
-              role="separator"
-              aria-orientation="vertical"
-              aria-label={t('sidebar.collapse')}
-              aria-valuenow={sidebarWidth}
-              aria-valuemin={SIDEBAR_WIDTH_MIN}
-              aria-valuemax={SIDEBAR_WIDTH_MAX}
-              {...sidebarResize.stripProps}
-              className="pn-strip flex w-3 border-s border-e border-divider bg-surface-0 hover:bg-surface-1 shrink-0 items-center justify-center text-pn-muted hover:text-accent transition h-full"
-            >
-              <span className="pn-strip-dots" />
-            </button>
-          </HoverLabel>
-        )}
-        {!chromeHidden && sidebarCollapsed && (
-          <aside className="hidden lg:flex w-[var(--pn-rail-w,52px)] flex-col shrink-0 bg-surface-0 border-e border-divider select-none">
-            <NewButtonDock.Provider value={sideNewDock}>
-            <CollapsedSidebar
-              sectionLock={sectionLockControls}
+        {renderExpandedSidebar({ chromeHidden, sidebarCollapsed, gridMode, selected, sideNewDock, tagsRail })}
+        {renderSidebarResizeStrip({ chromeHidden, sidebarCollapsed, t, sidebarWidth, sidebarResize })}
+        {renderCollapsedSidebar({
+          chromeHidden, sidebarCollapsed, sideNewDock, sidebarPanels, view, sectionLockControls, spacesRail, handleSelectView,
+          setSideNewSlot, setQuickSwitcherQuery, chooseSidebarCollapsed, effectiveBrowseMode, handleBrowseChange,
+          markdownDir, markdownDirFilter, markdownTagFilter, markdownTags, setMarkdownDirFilter, setMarkdownTagFilter,
+          setNotesListCollapsed, railCounts, trashedNotes, userSettings,
+        })}
+        {renderSidebarExpandStrip({ chromeHidden, sidebarCollapsed, t, sidebarExpandDrag })}
+
+        {activeSharedSpace ? (
+          <Suspense fallback={<div className="flex-1" aria-busy />}>
+            <SharedSpaceWorkspaceLazy
+              key={activeSharedSpace.spaceId}
+              space={activeSharedSpace}
               spaces={spacesRail}
-              view={view}
-              logoTargetView={logoTargetView}
-              onLogoContextMenu={onLogoContextMenu}
-              handleSelectView={handleSelectView}
-              newSlotRef={setSideNewSlot}
-              onJump={() => setQuickSwitcherQuery('')}
-              onExpand={() => chooseSidebarCollapsed(false)}
-              onExpandToTags={() => {
-                chooseSidebarCollapsed(false);
-                if (effectiveBrowseMode !== 'tags') handleBrowseChange('tags');
-              }}
-              onExpandToFolders={() => {
-                chooseSidebarCollapsed(false);
-                if (effectiveBrowseMode !== 'folders') handleBrowseChange('folders');
-              }}
-              browse={sidebarBrowse}
-              markdownFlyout={view === 'markdown' && markdownDir ? {
-                hasSelectedDir: markdownDirFilter !== null,
-                hasSelectedTag: markdownTagFilter !== null,
-                render: (section, onPick) => (
-                  <MarkdownRail
-                    section={section}
-                    entries={markdownDir.entries}
-                    tags={markdownTags.counts}
-                    selectedDir={markdownDirFilter}
-                    onSelectDir={(dir) => { setMarkdownDirFilter(dir); setNotesListCollapsed(false); onPick(); }}
-                    selectedTag={markdownTagFilter}
-                    onSelectTag={(tag) => { setMarkdownTagFilter(tag); setNotesListCollapsed(false); onPick(); }}
-                  />
-                ),
-              } : undefined}
-              viewCounts={railCounts}
-              trashedCount={trashedNotes.length}
-              hiddenViews={userSettings.hiddenViews}
+              newButtonDock={newButtonDock}
+              isPro={proUnlocked(auth.isPro)}
+              onOpenDrawer={() => setDrawerOpen(true)}
+              onOpenGenerator={(mode) => setGeneratorMode(mode ?? 'default')}
+              isPendingCreate={sharedSpaces.isPendingCreate(activeSharedSpace.spaceId)}
+              onSpaceCreated={() => sharedSpaces.clearPendingCreate(activeSharedSpace.spaceId)}
+              onExit={sharedSpaces.closeSharedSpace}
+              onSummaryChange={(patch) => sharedSpaces.updateSharedSpaceSummary(activeSharedSpace.spaceId, patch)}
+              onDeleted={() => sharedSpaces.removeSharedSpaceSummary(activeSharedSpace.spaceId)}
             />
-            </NewButtonDock.Provider>
-          </aside>
-        )}
-        {!chromeHidden && sidebarCollapsed && (
-          // A collapsed strip opens on a click, or on a drag outward that is
-          // released past the snap distance (useExpandDrag).
-          <HoverLabel label={t('shell:collapsedSidebar.expandSidebar')} keys={keyText('toggleSidebar')} position="end" className="hidden lg:flex h-full">
-            <button
-              type="button"
-              {...sidebarExpandDrag}
-              aria-label={t('shell:collapsedSidebar.expandSidebar')}
-              className="pn-strip flex w-3 border-e border-divider bg-surface-0 hover:bg-surface-1 shrink-0 items-center justify-center text-pn-muted hover:text-accent transition h-full"
-            >
-              <CaretRight size={10} weight="bold" className="shrink-0 opacity-70" />
-            </button>
-          </HoverLabel>
-        )}
-
-        {/* Notes list - md+ always visible, <md only when no note selected.
-            In zen mode this stays visible while no note is open (the grid/list
-            is the focus) and hides only once a note is opened. Also hidden when
-            notesListCollapsed; an expand handle mirrors the sidebar one. */}
-        {!listHidden && (!chromeHidden || !paneOccupied || isPhoneLayout) && (!notesListCollapsed || (gridMode && !paneOccupied) || isPhoneLayout) && (
-          <aside
-            ref={listPaneRef}
-            // Swipe-right anywhere in this pane opens the mobile drawer
-            // (the useEdgeSwipe eligibility guard keys off this attribute).
-            data-drawer-swipe
-            data-pane="list"
-            data-selection-mode={selectionMode ? '' : undefined}
-            inert={isPhoneLayout && paneOccupied ? true : undefined}
-            aria-hidden={isPhoneLayout && paneOccupied ? true : undefined}
-            // Middle-click and Alt-click on any row or tile open it as a tab.
-            // Cmd-click stays the multi-select gesture it already is.
-            onClickCapture={(e) => {
-              if (!e.altKey || e.metaKey || e.ctrlKey || e.shiftKey) return;
-              const id = (e.target as HTMLElement).closest<HTMLElement>('[data-item-id]')?.dataset.itemId;
-              if (!id || view === 'trash') return;
-              e.preventDefault();
-              e.stopPropagation();
-              openInTab([id]);
-            }}
-            onMouseDown={(e) => {
-              if (e.button === 1 && (e.target as HTMLElement).closest('[data-item-id]')) e.preventDefault();
-            }}
-            onAuxClick={(e) => {
-              if (e.button !== 1) return;
-              const id = (e.target as HTMLElement).closest<HTMLElement>('[data-item-id]')?.dataset.itemId;
-              if (!id || view === 'trash') return;
-              e.preventDefault();
-              openInTab([id]);
-            }}
-            // Width formulas live in the --pn-* render vars on the root div.
-            // Grid mode keeps the inverted model (grid is the fluid pane,
-            // editor docks at --pn-editor-render-dock); the docked grid gets
-            // the --pn-grid-min floor so a wide sidebar or editor can never
-            // crush the tiles. notesListCollapsed now applies in docked grid
-            // too (collapse = editor full width); without a note open the
-            // grid is the only content, so collapse is ignored there.
-            data-row-dividers={listPrefs.showDividers ? 'on' : undefined}
-            className={`pn-list-panel select-none ${
-              gridMode
-                ? `${paneOccupied ? 'flex max-md:invisible max-md:pointer-events-none max-md:absolute max-md:inset-0 max-md:z-0 md:hidden min-[1400px]:flex min-[1400px]:min-w-[var(--pn-grid-min)]' : tabsPane ? `flex min-[1400px]:min-w-[var(--pn-grid-min)]${notesListCollapsed ? ' min-[1400px]:hidden' : ''}` : 'flex'} flex-1 min-w-0 flex-col bg-surface-1`
-                : `${paneOccupied ? 'flex max-md:invisible max-md:pointer-events-none max-md:absolute max-md:inset-0 max-md:z-0 md:flex' : 'flex'} w-full md:w-[var(--pn-list-render)] flex-col shrink-0 bg-surface-1`
-            }`}
-          >
-            {/* Every list pane in one provider: the folder chip on a row or a
-                tile is drawn by TagChips, far below any of these panes. */}
+          </Suspense>
+        ) : view === 'tasks' && taskPort.open && !sectionGatePane && !displayState.taskBrowser ? (
+          <Suspense fallback={<div className="flex-1" aria-busy />}>
             <NewButtonDock.Provider value={newButtonDock}>
-            <PullToSyncContext.Provider value={pullToSyncTarget}>
-            <SwipeRowActionsContext.Provider value={swipeActionsForNote}>
-            <FolderNamesContext.Provider value={folderNames}>
-            <FolderGroupLabelsContext.Provider value={folderGroupLabels}>
-              <ChipFilterContext.Provider value={selectionMode ? null : chipFilter}>
-                <SubfoldersSwitchContext.Provider value={subfoldersSwitch}>
-                <CheckInUnitsContext.Provider value={checkInUnits}>
-                <TrackerFocusLinkContext.Provider value={(id) => void focusFromPanel(id)}>
-                  {view === 'tasks' ? tasksList : view === 'files' ? filesList : view === 'markdown' ? markdownPane : view === 'bookmarks' ? bookmarksList : view === 'contacts' ? contactsList : notesList}
-                </TrackerFocusLinkContext.Provider>
-                </CheckInUnitsContext.Provider>
-                </SubfoldersSwitchContext.Provider>
-              </ChipFilterContext.Provider>
-            </FolderGroupLabelsContext.Provider>
-            </FolderNamesContext.Provider>
-            </SwipeRowActionsContext.Provider>
-            </PullToSyncContext.Provider>
+              <TaskWorkspaceLazy tabs={editorTabs} newTabButton={headerNewTab} key={filterSpace ?? ''} port={taskPort} owners={taskOwners} selected={selected}
+                onOpenTaskTab={onOpenTaskTab}
+                onOpenSource={row => {
+                  rememberNoteAnchor(row.owner.id, null);
+                  taskPort.inspect(row.owner);
+                  setPendingTask(row);
+                }}
+                actions={{ handleToggleTask, handleSetTaskPriority, handleSetTaskReminder }} onView={handleSelectView} onDocument={newTaskDocument} onLink={navigateToNoteByTitle}
+                phone={isPhoneLayout} chromeHidden={chromeHidden || notesListCollapsed} input={taskInputRef} search={searchInputRef}
+                folder={activeFolderName} templateOptions={buildPillarTemplateOptions('task')} inScope={inScope} gatedKey={gatedIdsKey}
+                divider={<ListPaneDivider {...{ listHidden, chromeHidden, notesListCollapsed, t, notesListWidth, listResize, listExpandDrag }} gridMode={false} />} />
             </NewButtonDock.Provider>
-            {isPhoneLayout && (
-              <div
-                ref={listScrimRef}
-                aria-hidden="true"
-                className="pn-slide-scrim hidden pointer-events-none absolute inset-0 z-20 bg-black opacity-0 md:hidden"
-              />
-            )}
-          </aside>
-        )}
-        {/* Both strips act on the list column, so neither exists while the
-            Markdown entry state has replaced it. */}
-        {!listHidden && !chromeHidden && !gridMode && !notesListCollapsed && (
-          <HoverLabel label={t('paneResize.hintCollapse')} position="end" className="hidden md:flex h-full">
-            <button
-              type="button"
-              role="separator"
-              aria-orientation="vertical"
-              aria-label={t('notesList.collapse')}
-              aria-valuenow={notesListWidth}
-              aria-valuemin={LIST_WIDTH_MIN}
-              aria-valuemax={LIST_WIDTH_MAX}
-              {...listResize.stripProps}
-              className="pn-strip flex w-3 border-s border-e border-divider bg-surface-1 hover:bg-surface-2 shrink-0 items-center justify-center text-pn-muted hover:text-accent transition h-full"
-            >
-              <span className="pn-strip-dots" />
-            </button>
-          </HoverLabel>
-        )}
-        {!listHidden && !chromeHidden && !gridMode && notesListCollapsed && (
-          // Click or drag outward to open - see the sidebar expand strip above.
-          <HoverLabel label={t('notesList.expand')} position="end" className="hidden md:flex h-full">
-            <button
-              type="button"
-              {...listExpandDrag}
-              aria-label={t('notesList.expand')}
-              className="pn-strip flex w-3 border-e border-divider bg-surface-1 hover:bg-surface-2 shrink-0 items-center justify-center text-pn-muted hover:text-accent transition h-full"
-            >
-              <CaretRight size={10} weight="bold" className="shrink-0 opacity-70" />
-            </button>
-          </HoverLabel>
-        )}
+          </Suspense>
+        ) : (
+        <>
+        {renderListPane({
+          listHidden, chromeHidden, paneOccupied, isPhoneLayout, notesListCollapsed, gridMode, sourcesOnly, listPaneRef, listScrimRef,
+          selectionMode, view, openInTab, listPrefs, tabsPane, newButtonDock, swipeActions, displayState,
+          chipFilter, subfoldersSwitch, checkInUnits, focusFromPanel, taskFilePanes, contactBookmarkPanes, notesList,
+        })}
+        {!sourcesOnly && <><ListPaneDivider {...{ listHidden, chromeHidden, notesListCollapsed, t, notesListWidth, listResize, listExpandDrag }} gridMode={gridMode} />
+        {renderGridResizeStrip({ chromeHidden, gridMode, paneOccupied, tabsPane, notesListCollapsed, t, editorDockWidth, editorResize })}
+        {renderGridExpandStrip({ chromeHidden, gridMode, paneOccupied, tabsPane, notesListCollapsed, t, gridExpandDrag })}
 
-        {/* Docked-grid divider (>=1400px, note open): click collapses the
-            grid so the editor takes the full width, drag sizes the editor
-            column via --pn-editor-w. Same strip anatomy as list mode. */}
-        {!chromeHidden && gridMode && (paneOccupied || tabsPane) && !notesListCollapsed && (
-          <HoverLabel label={t('paneResize.hintCollapse')} position="end" className="hidden min-[1400px]:flex h-full">
-            <button
-              type="button"
-              role="separator"
-              aria-orientation="vertical"
-              aria-label={t('notesList.collapse')}
-              aria-valuenow={editorDockWidth}
-              aria-valuemin={EDITOR_DOCK_MIN}
-              aria-valuemax={EDITOR_DOCK_STORE_MAX}
-              {...editorResize.stripProps}
-              className="pn-strip flex w-3 border-s border-e border-divider bg-surface-1 hover:bg-surface-2 shrink-0 items-center justify-center text-pn-muted hover:text-accent transition h-full"
-            >
-              <span className="pn-strip-dots" />
-            </button>
-          </HoverLabel>
-        )}
-        {!chromeHidden && gridMode && (paneOccupied || tabsPane) && notesListCollapsed && (
-          <HoverLabel label={t('notesList.expand')} position="end" className="hidden min-[1400px]:flex h-full">
-            <button
-              type="button"
-              {...gridExpandDrag}
-              aria-label={t('notesList.expand')}
-              className="pn-strip flex w-3 border-e border-divider bg-surface-1 hover:bg-surface-2 shrink-0 items-center justify-center text-pn-muted hover:text-accent transition h-full"
-            >
-              <CaretRight size={10} weight="bold" className="shrink-0 opacity-70" />
-            </button>
-          </HoverLabel>
-        )}
-
-        {/* Editor - md+ always visible, <md only when a note is selected.
-            In docked grid the width comes from --pn-editor-render-dock;
-            with the grid collapsed it stays flex-1 (full width). */}
         <main
           ref={setEditorMainRef}
           data-pane="editor"
@@ -2793,49 +2369,8 @@ function AuthenticatedView({
           }
           style={paired && !fullScreenMode ? undefined : noteTintVars(noteTint)}
         >
-          {/* An accent color shows on the active tab's top line; with no tab
-              strip on screen, the same line runs along the top of the pane,
-              but only while the list is not beside the editor: there the
-              row's icon already carries the color, and a line that starts at
-              the list's edge reads as a pane that does not line up. */}
-          {!fullScreenMode && noteLook?.style === 'accent' &&
-            !tabStripShown &&
-            !(tabsShown && !zenMode && !gridMode && !notesListCollapsed && !listHidden) && (
-            <span
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-x-0 top-0 z-20 h-0.5"
-              style={{ background: `var(--pn-label-${noteLook.color}-ink)` }}
-            />
-          )}
-          {!fullScreenMode && tabStripShown && (
-            <TabStrip
-              zen={zenMode}
-              tabs={spaceTabs.tabs}
-              activeId={selectedId}
-              pinnedIds={openTabs.pinnedIds}
-              titleOf={(n) => deriveDisplayTitle(n, isNoteLocked(n))}
-              isGated={isNoteLocked}
-              onActivate={showTab}
-              onClose={closeTab}
-              onCloseOthers={(id) => {
-                showTab(id);
-                closeTabs(spaceTabs.tabs.filter((n) => n.id !== id).map((n) => n.id));
-              }}
-              onCloseAll={closeAllTabs}
-              onTogglePin={(id) => openTabs.setPinned(id, !openTabs.pinnedIds.has(id))}
-              sideBySide={sideRoom ? { offers: offersSideBySide, open: openSideBySide } : undefined}
-              onMove={openTabs.moveTab}
-              onOpenItems={(ids, beforeId) => {
-                const live = liveItemIds(ids, activeNotes);
-                if (live.length === 0) return;
-                openInTab(live);
-                // An item that had a tab moves to the drop too, so the drop
-                // always says where the tab is.
-                for (const id of live) openTabs.moveTab(id, beforeId);
-              }}
-              onContextMenu={(e, items) => ctxMenu.open(e, items)}
-            />
-          )}
+          {renderEditorAccent({ fullScreenMode, tabStripShown, zenMode, noteLook, tabsShown, gridMode, notesListCollapsed, listHidden })}
+          {editorTabs}
           {/* Markdown owns this pane outright: its files are read from disk and
               never become notes, so `selected` is always null here and the
               note-shaped empty state below would be nonsense. The wide pane is
@@ -2855,23 +2390,11 @@ function AuthenticatedView({
                 }}
                 gridMode={gridMode}
                 onNotice={flashToast}
+                isPro={proUnlocked(auth.isPro)}
+                onOpenVimSettings={() => openSettingsDoor('hotkeys', { id: 'hotkeys.vimKeys', tab: 'vim', flash: false })}
               />
             ) : markdownDir ? (
-              // A folder is open and no file is picked yet. The prompt alone
-              // left the widest pane in the app holding one grey sentence, so
-              // something sits under it. Centred as a block with `my-auto` so it
-              // scrolls from the top instead of losing its head on a short
-              // window.
-              //
-              // WHAT sits under it differs by platform, and deliberately so. In
-              // the desktop app it is the default-Markdown-app card: a reader who
-              // has a folder open has already been past the pitch, and "you can
-              // double-click a .md in Finder" is the one thing left that they
-              // cannot discover from anywhere else on this screen. Everywhere
-              // else that card renders nothing, so the pitch stays rather than
-              // handing the widest pane in the app back its one grey sentence.
-              // The pitch is still one click away either way, on the `?` in the
-              // folder row.
+              // Auto margins keep the top reachable when the window is short.
               <div className="flex-1 overflow-y-auto flex flex-col px-6 py-10">
                 <div className="w-full max-w-md mx-auto my-auto">
                   <p className="text-row text-pn-muted text-center mb-5">
@@ -2925,7 +2448,9 @@ function AuthenticatedView({
                   {t('emptyEditor.uploadFiles')}
                 </EmptyState>
               ) : (
-                <EmptyState compact flush>{t('emptyEditor.selectNote')}</EmptyState>
+                <EmptyState compact flush>
+                  {view === 'vault' ? t('emptyEditor.selectVaultItem', { action: t('vaultNew.ariaLabel') }) : t('emptyEditor.selectNote')}
+                </EmptyState>
               )}
             </div>
           ) : (
@@ -2952,6 +2477,7 @@ function AuthenticatedView({
                 <div
                   key={at}
                   data-side={showPaired ? at : undefined}
+                  data-note-full-width={(focused ? fullWidth : sideFullWidth) || undefined}
                   className={`flex min-h-0 min-w-0 flex-1 flex-col${showPaired ? ' relative bg-surface-2' : ''}${showPaired && at === 'right' ? ' border-s border-divider' : ''}`}
                   style={showPaired ? ({ '--pn-note-tint': tintOf(note) } as CSSProperties) : undefined}
                   onPointerDownCapture={showPaired && !focused ? () => focusSide(note.id) : undefined}
@@ -2964,7 +2490,12 @@ function AuthenticatedView({
                       style={{ background: 'color-mix(in srgb, var(--color-accent) 55%, transparent)' }}
                     />
                   )}
-                <NoteEditorPane
+                {isStandaloneType(note.type) ? (
+                  <Suspense fallback={<div className="flex-1" aria-busy />}>
+                    <TaskRecordPaneLazy port={taskPort} owner={note} newTabButton={focused && headerNewTab}
+                      onClose={() => { taskPort.clear(); if (paired) closeSide(at); else void handleCloseEditor(); }} />
+                  </Suspense>
+                ) : <NoteEditorPane
                   onOpenTrackerSettings={openTrackerSettings}
                   onOpenGraph={openGraphWorkspace}
                   selected={note}
@@ -2973,6 +2504,8 @@ function AuthenticatedView({
                   relatedIndexVersion={relatedIndexVersion}
                   liveLinkNotes={liveLinkNotes}
                   linkIndex={linkIndex}
+                  getLinkGatedKey={getLinkGatedKey}
+                  getLinkResolver={getLinkResolver}
                   fileUses={fileUses}
                   bookmarkKeys={bookmarkKeys}
                   bookmarkClip={bookmarkClip}
@@ -2995,6 +2528,8 @@ function AuthenticatedView({
                   mutateSettings={mutateSettings}
                   tagCounts={tagCounts}
                   isNoteLocked={isNoteLocked}
+                  isItemProtected={isItemProtected}
+                  protectedViews={protectedViews}
                   folderChipFor={folderChipFor}
                   suggestChipsFor={suggestChipsFor}
                   refresh={refresh}
@@ -3004,6 +2539,7 @@ function AuthenticatedView({
                   handleCloseEditor={phoneCloseEditor}
                   focused={paired ? focused : undefined}
                   onCloseSide={paired ? () => closeSide(at) : undefined}
+                  tabs={{ open: spaceTabs.tabIds, pinned: openTabs.pinnedIds, close: closeTab }}
                   handleHistory={handleHistory}
                   handleBurnShare={gatedExports.handleBurnShare}
                   showShareMenu={focused && showShareMenu}
@@ -3023,7 +2559,7 @@ function AuthenticatedView({
                   onRequestRemoveProtection={(id) => void requestRemoveProtection(id)}
                   removeProtectionFor={removeProtectionFor}
                   setRemoveProtectionFor={setRemoveProtectionFor}
-                  openHistory={(n) => void behindGate(n, () => setHistoryForNoteId(n.id))}
+                  openHistory={openHistory}
                   setShowUpgrade={setShowUpgrade}
                   onSetPinForProtect={openSetPinForProtect}
                   onPinUnlocked={unlockNote}
@@ -3054,13 +2590,12 @@ function AuthenticatedView({
                     onResetScale: resetFullScreenScale,
                   }}
                   headerNav={{
+                    newTabButton: focused && headerNewTab,
+                    onNewTab: !tabsShown && !spaceTabs.tabs.length ? handleNewTab : undefined,
                     quickActionsTier,
                     headerCompact,
                     headerShowCalendar,
-                    // Browser-style Back / Forward per editor side (#968, #1109).
-                    canGoBack: (at === 'left' ? leftHistory : rightHistory).canGoBack,
-                    canGoForward: (at === 'left' ? leftHistory : rightHistory).canGoForward,
-                    onHistoryStep: (at === 'left' ? leftHistory : rightHistory).step,
+                    history: at === 'left' ? leftHistory : rightHistory,
                   }}
                   paneRefs={!focused ? { ...idlePaneRefs, setStickyTagRow: stickyTagRows[at] } : {
                     titleInputRef,
@@ -3085,8 +2620,7 @@ function AuthenticatedView({
                   }}
                   noteMenu={{
                     noteColor: focused ? noteColorInfo : null,
-                    onSetNoteColor: setNoteColor,
-                    onOpenColorSettings: openNoteColorSettings,
+                    onOpenVimSettings: () => openSettingsDoor('hotkeys', { id: 'hotkeys.vimKeys', tab: 'vim', flash: false }),
                     onOpenOnDeviceAi: openOnDeviceAiSettings,
                     onPickNoteIcon: pickNoteIcon,
                     handleToggleStar,
@@ -3094,6 +2628,7 @@ function AuthenticatedView({
                     setJournalDate,
                     setNoteDate,
                     setNotePriority,
+                    setCreatedAt,
                     journalDays: journalEntries,
                     // A repeating event opened on one occurrence asks which
                     // part goes before anything moves to the trash.
@@ -3107,7 +2642,7 @@ function AuthenticatedView({
                     handleDuplicate,
                     translateNote: pluginsShown() ? openTranslate : null,
                     saveIdentityAsContact: handleSaveIdentityAsContact,
-                    splitNote: selected && canSplitNote(selected) && !isNoteLocked(selected) ? (n) => void handleSplitNote(n) : null,
+                    splitNote: canSplitNote(note) && !isNoteLocked(note) ? (n) => void handleSplitNote(n) : null,
                     onOverSyncLimit: noteOverLimit,
                     canUncheckAllTasks: (n) => canUncheckAllTasks(editingBodyRef.current.get(n.id) ?? n.body),
                     handleUncheckAllTasks,
@@ -3131,8 +2666,8 @@ function AuthenticatedView({
                     handleSetLocked,
                     handleSetPinProtected,
                     onCopyShortcut: (n) => copyShortcut(n),
-                    onCopyNoteLink: selected && noteLinkName(selected, isNoteLocked(selected)) ? copyNoteLink : null,
-                    spaceMove: selected ? spaceMove?.([selected.id]) : undefined,
+                    onCopyNoteLink: noteLinkName(note, isNoteLocked(note)) ? copyNoteLink : null,
+                    spaceMove: spaceMove?.([note.id]),
                     schedule: {
                       occurrence: focused ? openOccurrence : null,
                       edit: calendarActions.edit,
@@ -3152,7 +2687,7 @@ function AuthenticatedView({
                     consumePendingCursor: templates.consumePendingCursor,
                     setSourceHandle: focused ? templates.setSourceHandle : undefined,
                   }}
-                />
+                />}
                 </div>
               );
             })}
@@ -3160,126 +2695,22 @@ function AuthenticatedView({
             </TrackerFocusLinkContext.Provider>
             </>
           )}
-        </main>
+        </main></>}
+        </>
+        )}
       </div>
 
-      {/* Full footer (md+): Settings + Sync in a sidebar-width left zone
-          (lg+ only - the sidebar doesn't exist below lg, so the md band
-          shows Settings + Sync inline instead), hotkey hint + stats +
-          controls on the right. The left zone matches the sidebar width
-          (the --pn-sidebar-w clamp expanded, var(--pn-rail-w) collapsed) so the
-          vertical border aligns with the sidebar edge even after a resize. Visible at md+ AND above the short tier
-          (>500px height) - short viewports swap to the mini footer below,
-          crushed (<=320px) hides both.
-          Density ladder within md+, lowest priority dies first (priority:
-          settings > sync > zen > theme > sign out > shortcut > stats):
-          below wide (1400) the spelled-out hotkey hint goes; below xl the
-          controls go icon-only (HoverLabels carry the words), the hotkey
-          chips merge into one, and the stats drop their unit words; below
-          lg the stats go entirely. */}
-      {footerVisible && (
-        <FullFooter
-          zenMode={zenMode}
-          setZenMode={setZenMode}
-          zenUnlocked={zenUnlocked}
-          onOpenGraph={() => openGraphWorkspace({ lens: 'graph' })}
-          placesUnlocked={proUnlocked(auth.isPro)}
-          onOpenPlaces={() => openGraphWorkspace({ lens: 'places' })}
-          sidebarCollapsed={sidebarCollapsed}
-          gridMode={gridMode}
-          selected={selected}
-          openSyncVerify={openSyncVerify}
-          storage={footerStorage}
-          ownStorage={footerOwnStorage}
-          localReadDone={localReadDone}
-          footerStats={footerStats}
-          calendar={{
-            entries: calendarDays,
-            onOpen: openCalendarItem,
-            onPick: createJournalEntryFor,
-            onToday: () => createJournalEntryFor(toLocalIso(new Date())),
-            creates: 'journal',
-            onEvent: (day: string) => openCalendarCreate(day),
-          }}
-          auth={auth}
-          setShowSettings={setShowSettings}
-          setShowStats={setShowStats}
-          setShowAppearance={setShowAppearance}
-          setShowUpgrade={setShowUpgrade}
-          lockReady={lockReady}
-          handleLockClick={handleLockClick}
-          help={helpMenuActions}
-          sidebarFooter={sidebarFooterRow(false)}
-          onOpenDrawer={() => setDrawerOpen(true)}
-          onJump={() => setQuickSwitcherQuery('')}
-        />
-      )}
+      {renderFullFooter({
+        shell, editorChrome, calendarItems, auth, setZenMode, zenUnlocked, openGraphWorkspace, selected,
+        footerStorage, footerOwnStorage, localReadDone, footerStats, calendarDays, openStatsOverview,
+        lockReady, handleLockClick, helpMenuActions, setQuickSwitcherQuery, zenMode, sidebarCollapsed, gridMode, sidebarFooterRow,
+      })}
 
-      {/* Mini footer: Settings, Design, sync, and the screen's own action
-          (New on a list, Zen in an item) - hidden when any on-screen
-          keyboard is up to reclaim vertical space. Phone safe-area bottom
-          padding applies below md only; md+ (short desktop windows) gets
-          regular padding + the stats readout for density.
-          Shows everywhere the full footer doesn't: below md, AND at md+
-          on short viewports (<=500px height). Crushed (<=320px) hides it.
-          Bottom padding is the safe-area inset with the same 6px floor as the
-          top, so the bar is only as tall as its row. The old 1.5rem floor was
-          added in v0.227.0 to clear the Android gesture bar; v0.234.1 then made
-          MainActivity pad the decor view and CONSUME the insets, so the webview
-          no longer draws under the system bars and env() reads 0 there - the
-          floor became 24px of dead space on Android (GitHub #205). iOS still
-          reports a real inset and still clears the home indicator. */}
-      {footerVisible && (
-        // While a note's text is read (barOver) the bar floats over the note
-        // from a zero-height row and slides off with a transform, so the text
-        // column never changes size under a scrolling finger (#1255); the
-        // shell's overflow clips it once it is away. Everywhere else it keeps
-        // its own row.
-        <div className={barOver ? 'relative z-20 h-0 shrink-0' : 'shrink-0'}>
-        <div
-          ref={phoneBarRef}
-          inert={barAway}
-          className={barOver ? `absolute inset-x-0 bottom-0 bg-surface-0 transition-transform duration-200 ease-out motion-reduce:transition-none ${barAway ? 'translate-y-full' : 'translate-y-0'}` : undefined}
-        >
-        <MiniFooter
-          setZenMode={setZenMode}
-          zenUnlocked={zenUnlocked}
-          onOpenGraph={() => openGraphWorkspace({ lens: 'graph' })}
-          onOpenDrawer={() => setDrawerOpen(true)}
-          onJump={() => setQuickSwitcherQuery('')}
-          selected={selected}
-          openSyncVerify={openSyncVerify}
-          storage={footerStorage}
-          ownStorage={footerOwnStorage}
-          localReadDone={localReadDone}
-          footerStats={footerStats}
-          calendar={{
-            entries: calendarDays,
-            onOpen: openCalendarItem,
-            onPick: createJournalEntryFor,
-            onToday: () => createJournalEntryFor(toLocalIso(new Date())),
-            creates: 'journal',
-            onEvent: (day: string) => openCalendarCreate(day),
-          }}
-          auth={auth}
-          setShowSettings={setShowSettings}
-          setShowStats={setShowStats}
-          setShowAppearance={setShowAppearance}
-          setShowUpgrade={setShowUpgrade}
-          lockReady={lockReady}
-          handleLockClick={handleLockClick}
-          help={helpMenuActions}
-          newSlotRef={setNewSlot}
-          noteJump={noteJump}
-          mobileTabs={{
-            count: spaceTabs.tabs.length,
-            open: mobileTabsOpen,
-            onToggle: () => setMobileTabsOpen((o) => !o),
-          }}
-        />
-        </div>
-        </div>
-      )}
+      {renderMiniFooter({
+        shell, editorChrome, calendarItems, auth, setZenMode, zenUnlocked, openGraphWorkspace, selected,
+        footerStorage, footerOwnStorage, localReadDone, footerStats, calendarDays, openStatsOverview,
+        lockReady, handleLockClick, helpMenuActions, setQuickSwitcherQuery, noteLists,
+      })}
 
       {/* Phone tab switcher (< md): reuses ItemList + NoteCard inside a
           full-screen tile grid. */}
@@ -3290,18 +2721,13 @@ function AuthenticatedView({
 
       {/* Mobile drawer - contains tags rail only (notes list is native md+).
           MobileDrawer owns the 1:1 drag open/close, Escape, and backdrop tap. */}
-      <MobileDrawer
-        open={drawerOpen}
-        onOpen={() => setDrawerOpen(true)}
-        onClose={() => setDrawerOpen(false)}
-        canDragOpen={!showSettings && (!paneOccupied || !isPhoneLayout) && !chromeHidden && !mobileKeyboard}
-        hasContextMenu={() => !!ctxMenuStateRef.current}
-      >
-        {tagsRail}
-      </MobileDrawer>
+      {renderMobileDrawer({ shell, paneOccupied, isPhoneLayout, chromeHidden, mobileKeyboard, ctxMenuStateRef, tagsRail })}
 
       <ContextMenu state={ctxMenu.state} onClose={ctxMenu.close} />
-      {newMenuAt && <FloatingNewMenu at={newMenuAt} beside={newMenuAt.beside} options={allNewOptions} onClose={() => setNewMenuAt(null)} />}
+      {newMenuAt && <FloatingNewMenu at={newMenuAt} beside={newMenuAt.beside}
+        options={newMenuAt.newTab ? newTabOptions : allNewOptions}
+        title={newMenuAt.newTab ? t('shell:tabStrip.newTab') : undefined} onClose={() => setNewMenuAt(null)} />}
+      {newTabDialog}
       {/* Live width readout while dragging a pane strip; positioned and
           filled imperatively by usePaneResize so drags never re-render. */}
       <div ref={dragBadgeRef} className="pn-drag-badge" aria-hidden="true" />
@@ -3309,12 +2735,13 @@ function AuthenticatedView({
       {renderSettingsShell({
         shell, settingsBag, storageQuota, storageSizes, bridgeBag, handleSignOutClick, t, isNoteLocked,
         mutateSettings, handleEditorModeChange, viewMode, setViewMode, handleToggleHiddenView, auth, openNoteById,
+        openImportResult,
         mergeImportedFolders, importTarget, createImportFolder, undoImportedFolders, mergeRestoredSettings,
         exportSettingsBackup, restoreSettingsBackup, resetAllSettings, applyImportedTagColors, gatedExportAll,
         gateTransferExport, freshEncryptedBackup, freshEncryptedFullBackup, decryptFullBackup, importEncryptedBackup,
         imageStoreRef, attachmentStoreRef, refresh, runSync, saveWeekReflection, showTrackerEntries, showTrackerInCalendar,
         openThemeBuilder, formatBarBoard, feedsControl, ownFilesHere, ownNotesHere, supabase, updateAvailable,
-        healthSyncActions, templateNotes, templates,
+        healthSyncActions, templateNotes, templates, trackersVisible, inSharedSpace,
       })}
 
       {renderMediaOverlays({
@@ -3322,35 +2749,32 @@ function AuthenticatedView({
       })}
       {/* The sheets of Text in pictures, Translate notes and Voice to text,
           opened from a note's doors. */}
-      {pluginsShown() && (
-        <PluginSheetHost
-          noteId={pluginRequest?.noteId ?? selectedId}
-          isPro={auth.isPro}
-          onUpgrade={(trigger) => setShowUpgrade({ trigger })}
-          onOpenCard={(setting) => {
-            setSettingsCategory('downloads');
-            setSettingsRow({ id: setting, tab: 'plugins' });
-            setShowSettings(true);
-          }}
-          duplicates={{
-            notes,
-            folders: userSettings.folders,
-            dismissed: userSettings.dismissedSuggestions,
-            onNotDuplicates: (a, b) => mutateSettings((prev) => ({
-              ...prev,
-              dismissedSuggestions: setPairHidden(prev.dismissedSuggestions, suggestionPairKey(a, b), true),
-            })),
-            onOpenBoth: (a, b) => {
-              setShowSettings(false);
-              openInTab([a, b]);
-            },
-          }}
-        />
-      )}
+      {renderPluginSheet({ shell, settingsBag, pluginRequest, canStartCleanup, auth, mutateSettings, openInTab })}
 
       {renderStatsModal({
         shell, settingsBag, isNoteLocked, auth, showTrackerEntries, showTrackerInCalendar, saveWeekReflection,
       })}
+      {shell.showRewind && !inSharedSpace && (
+        <RewindModal
+          notes={notes}
+          linkIndex={linkIndex}
+          isNoteLocked={graphIsNoteLocked}
+          writingDays={userSettings.writingDays?.dates}
+          trackerSettings={userSettings.trackerSettings}
+          medications={userSettings.medications}
+          factors={userSettings.factors}
+          notesCreated={userSettings.notesCreated}
+          firstSeenAt={userSettings.firstSeenAt}
+          trackersVisible={trackersVisible}
+          isPro={auth.isPro}
+          onClose={() => shell.setShowRewind(false)}
+          onOpenNote={(id) => {
+            shell.setShowRewind(false);
+            shell.setShowStats(false);
+            openNoteById(id);
+          }}
+        />
+      )}
       {renderGraphModal({
         shell, settingsBag, spacesBag, noteLists, sidePane, checkInUnits, graphNotes, linkIndex, graphIsNoteLocked,
         relatedIndexVersion, mutateSettings, auth, setTagPickerFor, openInTab, openNoteById, latestNotesRef, isNoteLocked,
@@ -3359,37 +2783,60 @@ function AuthenticatedView({
         handleTrackersPatch,
       })}
       {showAbout && (
-        <AboutModal onClose={() => setShowAbout(false)} initialTab={showAbout.tab} />
+        <AboutModal
+          onClose={() => setShowAbout(false)}
+          initialTab={showAbout.tab}
+          isPro={auth.isPro === true}
+          onRated={() => mutateSettings(markRatingDone)}
+        />
       )}
       {showFeedback && (
         <FeedbackModal onClose={() => setShowFeedback(false)} />
       )}
       {showRate && (
         <RateModal
+          isPro={auth.isPro === true}
           onClose={() => setShowRate(false)}
           // They went and did it - the app never asks again, on any device.
-          onRated={() => mutateSettings((prev) => ({ ...prev, ratingDone: true }))}
+          onRated={() => mutateSettings(markRatingDone)}
         />
       )}
-      {exportProgress && (
-        <ExportProgressModal
-          status={exportProgress.status}
-          done={exportProgress.done}
-          error={exportProgress.error}
-          savedPath={exportProgress.savedPath}
-          steps={exportProgress.steps}
-          onClose={closeExportProgress}
-          // A full backup made by hand is the moment to offer the automatic one.
-          // Not the one the dead man's switch window asked for: its account is gone.
-          afterDone={exportProgress.fullBackup && !dmsWipe ? <Suspense fallback={null}><AutomaticAfterExportLazy onOpen={() => { closeExportProgress(); openAutomaticBackups(); }} /></Suspense> : undefined}
-        />
-      )}
+      {renderExportProgress({ shell, t, closeExportProgress, openAutomaticBackups })}
       {renderUploadProgress({
-        shell, uploadEntries, auth, viewQuota, displayStorageUsedBytes, uploadMinimized, setUploadMinimized, handleFilesUpload, handleAttachFromFiles,
-        pauseUpload, resumeUpload, cancelUpload, pauseAllUploads, resumeAllUploads, closeUploadWindow,
+        shell, uploadEntries, auth, viewQuota, displayStorageUsedBytes, uploadMinimized, setUploadMinimized, handleFilesUpload, handleFilesDropped,
+        pauseUpload, resumeUpload, cancelUpload, pauseAllUploads, resumeAllUploads, closeUploadWindow, openNoteById,
       })}
+      {PhoneWidgets && !isDemoMode() && <Suspense fallback={null}>
+        <PhoneWidgets key={auth.pubkey} {...{
+          notes: activeNotes, taskOwners, isItemProtected, isNoteLocked, protectedViews, userSettings, localReadDone, firstSyncDone,
+          tasksOpen: !shutViews.has('tasks'),
+          sharedSpaceOnly: inSharedSpace, scope: taskPort.scope, activeSpace, spaceScope, spaceFolderForNew, refresh, scheduleSync,
+        }} launch={action => {
+          if (inSharedSpace) sharedSpaces.closeSharedSpace();
+          setShowSettings(false);
+          switch (action.kind) {
+            case 'note': void handleNew(undefined, 'all'); break;
+            case 'task': void handleNew(undefined, 'tasks'); break;
+            case 'journal': void handleNew(undefined, 'journal'); break;
+            case 'voice': setWidgetVoice(true); break;
+            case 'search': setQuickSwitcherInTab(false); setQuickSwitcherQuery(''); break;
+            case 'checkIn': checkInBag.openCheckInHome(); break;
+            case 'openNote': openNoteById(action.noteId); break;
+          }
+        }} />
+      </Suspense>}
+      {widgetVoice && <WidgetRecorder close={() => setWidgetVoice(false)} save={file => {
+        void handleAttachFromFiles([file]);
+      }} />}
       {/* After the upload window, so the question is on top of it. */}
-      {renderShareApproval({ shell, shareTaskListOptions, shareFolderOptions, tagCounts, foldersUnlocked, openFoldersUpsell })}
+      {PhoneShares && !isDemoMode() && <Suspense fallback={null}>
+        <PhoneShares key={auth.pubkey} {...{
+          flashToast, setSelectedFolder, setSelectedTag, setView, refreshStorage, viewQuota, spaceScope, protectedViews,
+          storedSpaces, spacesOn, liveSpaces, activeSpace, spaceName, liveIds, allNotes, foldersUnlocked, userSettings, spaceFolderForNew,
+          taskPort, isNoteLocked, refresh, runSync, auth, clipper, t, imageStoreRef, attachmentStoreRef, handleAttachFromFiles,
+          firstSyncDone, revealNote, selectBookmarkForEdit, tagCounts, openFoldersUpsell,
+        }} />
+      </Suspense>}
       {renderImportPrompt({
         pendingImportableFiles, t, setPendingImportableFiles, setImportExportModal, handleAttachFromFiles, handleImportFromFiles,
       })}
@@ -3403,21 +2850,11 @@ function AuthenticatedView({
       <SeasonalEffectHost />
       {themeBuilder}
       {renderSecurityModal({ shell, auth, userSettings, mutateSettings })}
-      {renderTemplatesModal({ templates, templateNotes, userSettings, auth })}
-      {templates.templateFill && (
-        <Suspense fallback={null}>
-          <TemplateFillModalLazy
-            templateName={templates.templateFill.template.title.trim() || t('templates.untitled')}
-            mode={templates.templateFill.mode}
-            prompts={templates.templateFill.prompts}
-            onSubmit={templates.handleFillSubmit}
-            onCancel={templates.handleFillCancel}
-          />
-        </Suspense>
-      )}
-      {renderUpgradeModal({ shell, auth, refreshProStatus, graduateLocalVault, setZenMode, setColorTheme, resumeThemeBuilder })}
+      {renderTemplatesModal({ templates, templateNotes, userSettings, auth, openCreatedTab })}
+      {renderTemplateFill({ templates, t })}
+      {renderUpgradeModal({ shell, auth, refreshProStatus, graduateLocalVault, setZenMode, resumeThemeBuilder })}
       {renderNoteHistory({
-        shell, historyNote, isNoteLocked, supabase, auth, t, contentHash, lastVersionHashRef, restartVersionSession, patchLocal,
+        taskPort, shell, historyNote, isNoteLocked, supabase, auth, t, contentHash, lastVersionHashRef, restartVersionSession, patchLocal,
         editingBodyRef, setEditorRevision, scheduleSync,
       })}
       {donationReason && (
@@ -3444,6 +2881,7 @@ function AuthenticatedView({
       {generatorMode && (
         <PasswordGeneratorModal
           isPro={auth.isPro}
+          shared={inSharedSpace}
           initialMode={generatorMode === 'default' ? undefined : generatorMode}
           onOpenUpgrade={() => { setGeneratorMode(null); setShowUpgrade({ trigger: 'passphrase' }); }}
           onClose={() => setGeneratorMode(null)}
@@ -3495,6 +2933,7 @@ function AuthenticatedView({
             scanned={pendingTotpAttach}
             notes={allNotes}
             isNoteLocked={isNoteLocked}
+            onUnlockGated={handleUnlockTotpTarget}
             onAttachExisting={handleAttachTotpExisting}
             onCreateNew={handleCreateTotpLogin}
             onClose={() => {
@@ -3504,58 +2943,21 @@ function AuthenticatedView({
           />
         </Suspense>
       )}
-      {showEmptyTrashModal && (
-        <EmptyTrashModal
-          noteCount={trashedNotes.length}
-          noteIds={trashedNotes.map((n) => n.id)}
-          onConfirm={() => void confirmEmptyTrash()}
-          onClose={() => setShowEmptyTrashModal(false)}
-        />
-      )}
-      {deleteConfirm && (
-        <DeleteNoteModal
-          noteTitle={deleteConfirm.title}
-          noteId={deleteConfirm.id}
-          onConfirm={() => void handlePermanentlyDelete(deleteConfirm.id)}
-          onClose={() => setDeleteConfirm(null)}
-        />
-      )}
+      {renderEmptyTrash({ emptyTrashIds, confirmEmptyTrash, closeEmptyTrash })}
+      {renderDeleteNote({ deleteConfirm, handlePermanentlyDelete, setDeleteConfirm })}
+      {filingConfirm}
       {renderFolderPicker({
         spacesBag, settingsDoors, folderPicker, userSettings, spaceMoveLabel, allSpacesFolderCounts, folderCounts,
         setFolderPicker, handleMoveNotesToFolder, flashToast, t, handleMoveFolder, handleCreateFolder, handleRenameFolder,
         handleReorderFolders,
       })}
-      {spacePicker && (
-        <Suspense fallback={null}>
-          <SpacePickerModalLazy
-            excludeSpace={spacePicker.excludeSpace}
-            onPick={spacePicker.onPick}
-            onClose={() => setSpacePicker(null)}
-          />
-        </Suspense>
-      )}
-      {createSpaceOpen && (
-        <Suspense fallback={null}>
-          <CreateSpaceModalLazy onClose={() => setCreateSpaceOpen(false)} />
-        </Suspense>
-      )}
-      {folderDeleteConfirm && (
-        <FolderDeleteConfirm
-          folders={userSettings.folders}
-          id={folderDeleteConfirm.id}
-          name={folderDeleteConfirm.name}
-          onDelete={(withSubfolders) => {
-            const id = folderDeleteConfirm.id;
-            setFolderDeleteConfirm(null);
-            void handleDeleteFolder(id, withSubfolders);
-          }}
-          onClose={() => setFolderDeleteConfirm(null)}
-        />
-      )}
+      {renderSpacePicker({ spacePicker, setSpacePicker })}
+      {renderCreateSpace({ createSpaceOpen, setCreateSpaceOpen })}
+      {renderFolderDelete({ folderDeleteConfirm, userSettings, setFolderDeleteConfirm, handleDeleteFolder })}
       {renderTagPicker({ tagPickerFor, notes, isNoteLocked, tagCounts, setTagPickerFor, applyTagTo, removeTagFrom })}
       {/* "Change this item?" for a repeating event, from every schedule
           path. */}
-      {renderCalendarQuestion({ calendarActions, t })}
+      {taskSchedule}{renderCalendarQuestion({ calendarActions, t })}
       {renderBulkTrashEmpty({ bulkTrashPending, t, dismissBulkTrash })}
       {renderBulkTrash({
         bulkTrashPending, t, setSkipTrashConfirm, executeBulkDeleteForever, skipTrashConfirm, mutateSettings, executeBulkTrash,
@@ -3564,84 +2966,23 @@ function AuthenticatedView({
       {renderArchiveConfirm({ archivePending, t, skipArchiveConfirm, mutateSettings, setSkipArchiveConfirm, setArchivePending })}
       {renderDuplicateConfirm({ duplicatePending, t, setDuplicatePending, handleBulkDuplicate })}
       {renderDeleteChecked({ deleteCheckedPending, t, setDeleteCheckedPending, applyTaskRewrite })}
-      {bulkDeletePending && (
-        <ConfirmModal
-          title={t('shell:contextMenu.deleteForever')}
-          confirmLabel={t('shell:contextMenu.deleteForever')}
-          variant="danger"
-          onConfirm={() => void executeBulkDelete()}
-          onClose={dismissBulkDelete}
-        >
-          <Trans
-            i18nKey="common:emptyTrash.body"
-            count={bulkDeletePending.length}
-            values={{ count: bulkDeletePending.length }}
-            components={{ highlight: <span className="font-medium text-pn" /> }}
-          />
-          <NeverBackedUpNotice ids={bulkDeletePending} />
-        </ConfirmModal>
-      )}
+      {renderBulkDelete({ bulkDeletePending, t, executeBulkDelete, dismissBulkDelete })}
       {renderTagConfirm({ tagConfirm, t, setTagConfirm, personaLines })}
-      {wikiLinkAmbiguous !== null && (() => {
-        const matches = resolveNoteLinkMatches(liveNotes, wikiLinkAmbiguous.title, noteLinkName);
-        if (matches.length === 0) return null;
-        return (
-          <AmbiguousLinkModal
-            title={wikiLinkAmbiguous.title}
-            matches={matches}
-            isNoteLocked={isNoteLocked}
-            folderNames={folderNames}
-            onSelect={(match) => {
-              const heading = wikiLinkAmbiguous.heading;
-              setWikiLinkAmbiguous(null);
-              if (match.id !== selectedId) revealNote(match);
-              if (heading !== null) setPendingHeading({ noteId: match.id, heading });
-            }}
-            onClose={() => setWikiLinkAmbiguous(null)}
-          />
-        );
-      })()}
-      {wikiLinkCreatePending !== null && (
-        <ConfirmModal
-          title={t('createNote.title')}
-          confirmLabel={t('createNote.confirm')}
-          variant="info"
-          onConfirm={() => void createNoteFromWikiLink(wikiLinkCreatePending)}
-          onClose={() => setWikiLinkCreatePending(null)}
-        >
-          <Trans
-            i18nKey="notes:createNote.body"
-            values={{ title: wikiLinkCreatePending }}
-            components={{ highlight: <span className="font-medium text-pn" /> }}
-          />
-        </ConfirmModal>
-      )}
+      {renderAmbiguousLink({
+        wikiLinkAmbiguous, liveNotes, isNoteLocked, folderNames, setWikiLinkAmbiguous, selectedId,
+        revealNote, setPendingHeading,
+      })}
+      {renderCreateLinkedNote({ wikiLinkCreatePending, t, createNoteFromWikiLink, setWikiLinkCreatePending })}
       {toast && (
         <MilestoneToast milestone={toast} onDismiss={() => setToast(null)} />
       )}
       {reminders.toast}
+      {!shutViews.has('calendar') && reminders.unseenDialog}
       <AutoBackupToastSlot onOpenSettings={openAutomaticBackups} />
       {markdownExplain && <MarkdownExplainer onClose={() => setMarkdownExplain(false)} />}
-      {markdownDelete && (
-        <ConfirmModal
-          title={t('shell:markdown.deleteTitle')}
-          confirmLabel={t('common:actions.delete')}
-          onConfirm={() => void handleMarkdownDelete(markdownDelete)}
-          onClose={() => setMarkdownDelete(null)}
-        >
-          {t('shell:markdown.deleteBody', { name: markdownDelete.adapted.title })}
-        </ConfirmModal>
-      )}
-      {markdownDeleteMany && (
-        <ConfirmModal
-          title={t('shell:markdown.deleteManyTitle', { count: markdownDeleteMany.length })}
-          confirmLabel={t('common:actions.delete')}
-          onConfirm={() => void handleMarkdownDeleteMany(markdownDeleteMany)}
-          onClose={() => setMarkdownDeleteMany(null)}
-        >
-          {t('shell:markdown.deleteManyBody')}
-        </ConfirmModal>
-      )}
+      {renderMarkdownCopyPrompt({ markdownCopyPrompt, t })}
+      {renderMarkdownDelete({ markdownDelete, t, handleMarkdownDelete, setMarkdownDelete })}
+      {renderMarkdownDeleteMany({ markdownDeleteMany, t, handleMarkdownDeleteMany, setMarkdownDeleteMany })}
       {freshVaultNotice && (
         <ConfirmModal
           title={t('freshVault.title')}
@@ -3658,42 +2999,15 @@ function AuthenticatedView({
         shell, openTrackerSettings, graphIsNoteLocked, gateTransferExport, feedsControl, mergeImportedFolders, importTarget,
         createImportFolder, undoImportedFolders, mergeRestoredSettings, applyImportedTagColors, gatedExportAll,
         freshEncryptedBackup, freshEncryptedFullBackup, decryptFullBackup, importEncryptedBackup, handleBlobsRestored, t,
-        mutateSettings, refresh, runSync,
+        mutateSettings, refresh, runSync, openImportResult,
       })}
-      {spaceToast && (
-        <Snackbar
-          actionLabel={t('editor.undo')}
-          onAction={() => {
-            handleMoveFolderToSpace(spaceToast.id, spaceToast.from);
-            window.clearTimeout(spaceToastTimer.current);
-            setSpaceToast(null);
-          }}
-        >
-          {t('shell:spaces.movedToSpace', { folder: spaceToast.name, space: spaceName(spaceToast.to) })}
-        </Snackbar>
-      )}
+      {renderSpaceToast({ spaceToast, t, handleMoveFolderToSpace, spaceToastTimer, setSpaceToast, spaceName })}
       {renderSizeToast({ shell, t, undoSplit, notes, handleSplitNote })}
       {renderClipper({ shell, clipper, revealNote, openImageSettings, userSettings, mutateSettings })}
+      {taskPort.feedback && !importToast && <Suspense fallback={null}><TaskFeedbackLazy key={taskPort.feedback.id} port={taskPort} /></Suspense>}
       {importToast && <Snackbar>{importToast}</Snackbar>}
-      {burnError && (
-        <Snackbar tone="danger" icon={<Fire aria-hidden="true" />}>
-          {burnError}
-        </Snackbar>
-      )}
-      {burnTarget && (
-        <BurnShareModal
-          title={burnTarget.title}
-          body={burnTarget.body}
-          fields={burnTarget.fields}
-          color={burnTarget.color}
-          font={burnTarget.font}
-          imagesStripped={burnTarget.stripped}
-          isMobile={isMobile}
-          onCreated={() => recordAdminEvent(supabase, 'export', 'burn')}
-          onOpenSync={() => { setBurnTarget(null); setSettingsCategory('me'); setShowSettings(true); }}
-          onClose={() => setBurnTarget(null)}
-        />
-      )}
+      {renderBurnError({ burnError })}
+      {renderBurnShare({ shell, isMobile, supabase })}
       {notesNoReach && OwnStorageNoReachNoticeLazy && (
         <OwnStorageNoReachNoticeLazy
           hidden={exportProgress !== null || showSettings || showSyncOptions}
@@ -3732,49 +3046,52 @@ function AuthenticatedView({
         shell, showSignOutConfirm, signOutDontRemind, setSignOutDontRemind, unsyncedCount, unsyncedFiles, sessionExpired,
         revalidationExpired, neverBackedUpNotes, setShowSignOutConfirm, confirmSignOut,
       })}
-      {feedEvent && (() => {
-        const item = calendarFeeds.items.find((n) => n.id === feedEvent.id);
-        const feed = item ? calendarFeeds.feedOf(item) : null;
-        return item && feed ? (
-          <Suspense fallback={null}>
-            <FeedEventModalLazy item={item} feed={feed} occurrence={feedEvent.occurrence} onClose={() => setFeedEvent(null)} />
-          </Suspense>
-        ) : null;
-      })()}
-      {renderCalendarModal({
-        shell, calendarItems, liveNotes, userSettings, spaceFolderList, foldersUnlocked, calendarDays, calendarDefaults, auth,
-        setNoteColor, calendarActions, requestTrash,
-      })}
-      {noteIconId !== null && (
+      {feedItem && feedName && (
         <Suspense fallback={null}>
-          <NoteIconPicker
-            noteId={noteIconId}
-            name={(() => {
-              const n = notes.find((x) => x.id === noteIconId);
-              return n ? deriveDisplayTitle(n, isNoteLocked(n)) : '';
-            })()}
-            settings={userSettings}
-            mutateSettings={mutateSettings}
-            onSaved={() => void runSync()}
-            onClose={() => setNoteIconId(null)}
-          />
+          <FeedEventModalLazy item={feedItem} feed={feedName} occurrence={feedEvent?.occurrence} onClose={() => setFeedEvent(null)} />
         </Suspense>
       )}
+      {renderCalendarModal({
+        shell, calendarItems, liveNotes, userSettings, spaceFolderList, foldersUnlocked, calendarDays, calendarDefaults, auth,
+        setNoteColor, calendarActions, requestTrash, navigateToNoteByTitle,
+      })}
+      {renderNoteIconPicker({ settingsDoors, settingsBag, isNoteLocked, mutateSettings, runSync })}
       {renderQuickSwitcher({
-        shell, settingsBag, spacesBag, tagRail, quickAddBag, quickSwitcherBag, switcherNotes, recentItems, isNoteLocked,
+        shell, settingsBag, spacesBag, tagRail, quickAddBag, quickSwitcherBag, switcherNotes, otherSpaceNotes, selectionMode, recentItems, isNoteLocked,
         tShell, openInTab, revealNote, handleSelectView, selectBookmarkForEdit, auth, searchInputRef, paletteEntriesRef,
         gatedNoteIds, fileItems, markdownDir, setMarkdownFile, t, setPendingFileScroll, handleNew, handleNewCanvas,
         filesUploadRef, handleNewContact, handleQuickBookmark, handleNewBookmark, clipper, buildNoteMenu, calendar, isMobile,
         foldersUnlocked, handleSelectTag, handleSelectFolder, handleCreateTag, handleCreateFolder, inheritedTags,
-        inheritedFolderId, refresh, pendingFocus, helpMenuActions,
+        inheritedFolderId, refresh, pendingFocus, requestNoteFocus, helpMenuActions,
       })}
+      {smartViewEditor}
+      {vaultReplaceModal}
     </div>
+    </SmartViewsContext.Provider>
+    </ViewCountsContext.Provider>
     </ViewModeContext.Provider>
     </FormatBarContext.Provider>
     </SpacesContext.Provider>
+      {sharedSpaces.joinModalOpen && (
+        <Suspense fallback={null}>
+          <JoinSharedSpaceModalLazy
+            initialLink={sharedSpaces.pendingJoinLink}
+            onJoined={sharedSpaces.addJoinedSharedSpace}
+            onProGranted={() => void refreshProStatus()}
+            onOpenUpgrade={() => {
+              sharedSpaces.closeJoinSharedSpace();
+              setShowUpgrade({ trigger: 'spaces' });
+            }}
+            onClose={sharedSpaces.closeJoinSharedSpace}
+          />
+        </Suspense>
+      )}
+    </SharedSpacesContext.Provider>
     </LooksContext.Provider>
     </PersonaNamesContext.Provider>
     </PersonaLinksContext.Provider>
+    </SignInUseContext.Provider>
+    </ReusedLoginsContext.Provider>
     </CommandPaletteContext.Provider>
   );
 }

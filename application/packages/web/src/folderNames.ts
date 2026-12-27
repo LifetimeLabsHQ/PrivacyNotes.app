@@ -3,6 +3,7 @@
  * tags. A context, not a prop: the chip is drawn deep inside `TagChips`, and
  * `NotesView` provides the map once, so a rename re-labels every visible chip.
  */
+import { onSessionWipe } from './localKey';
 import { createContext, useContext } from 'react';
 
 export const FolderNamesContext = createContext<ReadonlyMap<string, string>>(new Map());
@@ -17,6 +18,8 @@ export const FolderGroupLabelsContext = createContext<ReadonlyMap<string, string
 // pattern of viewRows.ts `setViewOrder`), so pure list selectors like
 // `selectTaskNotes` can order by folder without changing their signature.
 let currentFolderGroupLabels: ReadonlyMap<string, string> = new Map();
+
+onSessionWipe(() => setFolderGroupLabels(new Map()));
 
 export function setFolderGroupLabels(names: ReadonlyMap<string, string>): void {
   currentFolderGroupLabels = names;

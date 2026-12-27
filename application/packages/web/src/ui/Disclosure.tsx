@@ -47,7 +47,7 @@ export function Disclosure({
         aria-expanded={isOpen}
         aria-controls={panelId}
         onClick={toggle}
-        className={`inline-flex items-center gap-1.5 ${TOUCH_ROW} text-body text-pn-soft hover:text-pn transition`}
+        className={`flex items-center gap-1.5 ${TOUCH_ROW} text-body text-pn-soft hover:text-pn transition`}
       >
         <CaretRight
           aria-hidden="true"

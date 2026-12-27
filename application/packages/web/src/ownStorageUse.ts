@@ -1,10 +1,7 @@
 /**
  * Which store an account's files use, with own storage.
- * Only a developer build gets here (decision 8): blobBackend and
- * every other file that imports this module read the literal
- * `import.meta.env.DEV`, so a release build drops the module, and each lazy
- * import below sits behind the same literal, so a release build emits none of
- * the chunks it would load either.
+ * Existing connections must keep working with setup
+ * disabled. The WebDAV writer has its own reader compatibility check.
  *
  * The app hands in, for the account that is signed in, a way to read and open
  * its key record (NotesView, which holds the keys). From that the account gets
@@ -40,6 +37,8 @@
  * handed nothing in for keeps our store, as every test does; one whose view
  * went away while a store still runs is closed, not ours.
  */
+import { diagnosticWriter } from './syncDiagnostics';
+import { recordStorageFault } from './syncFaults';
 import type { SupabaseClient } from '@notes/shared';
 import type { BlobBackend, BlobEntry } from './blobStore';
 import type { StorageAnswer } from './ownStorageNative';
@@ -47,11 +46,12 @@ import type { ObjectStore } from './ownStorageObjects';
 import type { StorageRecord } from './ownStorageRecord';
 import type { S3Transport } from './s3Transport';
 import { dropStalePin } from './ownStorageUse/emptying';
-import { OURS, barredNow, closed, filesChanged, guarded, inTime, ownStorageChoice, resetOwnStorage, st, type ClosedWhy, type Found, type Loader, type NotesStore, type OwnStorageChoice } from './ownStorageUse/state';
+import { OURS, bindPinnedStore, barredNow, closed, filesChanged, guarded, inTime, ownStorageChoice, resetOwnStorage, st, type ClosedWhy, type Found, type Loader, type NotesStore, type OwnStorageChoice } from './ownStorageUse/state';
 
 export {
   EMPTY_RETRY_MAX_MS,
   EMPTY_RETRY_MS,
+  armedTarget,
   emptyingAfterWipe,
   keepPinWhile,
   onStorageEmptying,
@@ -63,6 +63,7 @@ export {
   FAULT_FRESH_MS,
   SIZE_FRESH_MS,
   filesInOwnStorage,
+  filesInOwnStorage as usesOwnStorageNow,
   notesInStorageNow,
   notesOutOfReach,
   notesSyncPaused,
@@ -72,7 +73,6 @@ export {
   quotaForFiles,
   setNotesWaiting,
   usesOwnStorage,
-  usesOwnStorageNow,
   type OwnStorageStanding,
 } from './ownStorageUse/status';
 export {
@@ -83,9 +83,11 @@ export {
   RECHECK_MS,
   RETRY_MS,
   askToSendWaiting,
+  drainPinnedDeletes,
   dropOwnStorageLoader,
   forgetOwnStorageMemory,
   hasOwnStorageLoader,
+  loaderArrivedSince,
   hasWebStorageSecret,
   onOwnStorageChoice,
   ownStorageChoice,
@@ -102,6 +104,13 @@ export {
   type OwnStorageChoice,
   type StorageEmptying,
 } from './ownStorageUse/state';
+
+/** Capture the choice before queue I/O. An old store cannot start a new store's clocks. */
+export function storageSighting(account: string, objects: ObjectStore) {
+  const held = st().held.get(account);
+  if (!held?.version || held.settled?.use !== 'bucket' || held.settled.objects !== objects) return null;
+  return { nonce: held.version, current: () => st().held.get(account) === held };
+}
 
 /**
  * Where the account's notes are, for a sync pass (once a pass, after the key
@@ -134,33 +143,54 @@ async function choiceWithoutView(account: string, lookup: { supabase: SupabaseCl
  * (a reset, a new loader) looks again rather than use the old answer.
  */
 export function ownStorageBackend(account: string, ours: BlobBackend): BlobBackend {
+  const reportFault = diagnosticWriter(recordStorageFault, account);
   const pick = async (): Promise<BlobBackend> => {
     for (let tries = 0; tries < 3; tries++) {
       const p = ownStorageChoice(account);
       const c = await p;
       if (!st().loaders.has(account) || st().held.get(account)?.choice === p) {
-        return c.use === 'ours' ? ours : c.use === 'bucket' ? c.backend : closedBackend(c.why);
+        return c.use === 'ours' ? ours : c.use === 'bucket' ? c.backend : closedBackend(c.why, reportFault);
       }
     }
-    return closedBackend('no-answer');
+    return closedBackend('no-answer', reportFault);
+  };
+  // A WebDAV resume id encodes its file marker. It belongs only to that
+  // protocol, including on an abort after the account switches storage.
+  const resumable = async (uploadId: string) => {
+    const b = await pick();
+    if (uploadId.startsWith('dav2:') !== Boolean(b.cleanupParts)) return null;
+    return b.multipart;
+  };
+  const resume = async (uploadId: string) => {
+    const mp = await resumable(uploadId);
+    if (!mp) {
+      const { BlobError } = await import('./blobStore');
+      throw new BlobError('transient', 'Storage target changed');
+    }
+    return mp;
   };
   const changed = () => filesChanged(account);
   return {
-    put: async (uuid, sealed) => {
-      await (await pick()).put(uuid, sealed);
+    put: async (uuid, sealed, beforeSend) => {
+      await (await pick()).put(uuid, sealed, beforeSend);
       changed();
     },
     overwrite: async (uuid, sealed) => (await pick()).overwrite(uuid, sealed),
     get: async (uuid) => (await pick()).get(uuid),
-    getRange: async (uuid, range) => {
+    getRange: async (uuid, range, trailer) => {
       const b = await pick();
-      return b.getRange ? b.getRange(uuid, range) : undefined;
+      return b.getRange ? b.getRange(uuid, range, trailer) : undefined;
     },
     canMultipart: async () => {
       const b = await pick();
       return b.canMultipart ? b.canMultipart() : Boolean(b.multipart);
     },
     multipart: {
+      partChunks: async () => (await pick()).multipart?.partChunks?.(),
+      verifyPart: async (uuid, uploadId, part, sha, check) => {
+        const mp = await resume(uploadId);
+        return mp.verifyPart ? mp.verifyPart(uuid, uploadId, part, sha, check) : true;
+      },
       create: async (uuid, size, parts, opts) => {
         const b = await pick();
         if (!b.multipart) {
@@ -169,31 +199,19 @@ export function ownStorageBackend(account: string, ours: BlobBackend): BlobBacke
         }
         return b.multipart.create(uuid, size, parts, opts);
       },
-      uploadPart: async (uuid, uploadId, partNumber, body, sha256, signal) => {
-        const b = await pick();
-        if (!b.multipart) {
-          const { BlobError } = await import('./blobStore');
-          throw new BlobError('too_large', 'Multipart uploads are not supported on this storage target');
-        }
-        return b.multipart.uploadPart(uuid, uploadId, partNumber, body, sha256, signal);
+      uploadPart: async (uuid, uploadId, partNumber, body, sha256, signal, beforeSend) => {
+        return (await resume(uploadId)).uploadPart(uuid, uploadId, partNumber, body, sha256, signal, beforeSend);
       },
-      complete: async (uuid, uploadId, parts, signal) => {
-        const b = await pick();
-        if (!b.multipart) {
-          const { BlobError } = await import('./blobStore');
-          throw new BlobError('too_large', 'Multipart uploads are not supported on this storage target');
-        }
-        await b.multipart.complete(uuid, uploadId, parts, signal);
+      complete: async (uuid, uploadId, parts, signal, beforeSend) => {
+        await (await resume(uploadId)).complete(uuid, uploadId, parts, signal, beforeSend);
         changed();
       },
-      abort: async (uuid, uploadId) => {
-        const b = await pick();
-        if (!b.multipart) return;
-        await b.multipart.abort(uuid, uploadId);
+      abort: async (uuid, uploadId, beforeSend) => {
+        await (await resumable(uploadId))?.abort(uuid, uploadId, beforeSend);
       },
     },
-    remove: async (uuids) => {
-      const result = await (await pick()).remove(uuids);
+    remove: async (uuids, beforeSend) => {
+      const result = await (await pick()).remove(uuids, beforeSend);
       if (result.removed.length > 0) changed();
       return result;
     },
@@ -212,38 +230,40 @@ export function ownStorageBackend(account: string, ours: BlobBackend): BlobBacke
 export async function storeNow(
   account: string,
   ours: BlobBackend,
-): Promise<{ own: boolean; backend: BlobBackend; objects?: ObjectStore; notes?: 'storage'; same: () => Promise<boolean> } | null> {
-  const c = await ownStorageChoice(account);
-  if (c.use === 'closed') return null;
+): Promise<{ own: boolean; backend: BlobBackend; objects?: ObjectStore; notes?: 'storage'; recordNonce?: string; current: () => boolean; same: () => Promise<boolean> } | null> {
+  const lookup = ownStorageChoice(account);
+  const held = st().held.get(account);
+  const c = await lookup;
+  if (c.use === 'closed' || held !== st().held.get(account)) return null;
+  const recordNonce = held?.version || undefined;
+  const current = () => st().held.get(account) === held;
   const same = async (): Promise<boolean> => {
     // As the chooser's own calls: an answer whose lookup a reset replaced while it was awaited does not count.
     for (let tries = 0; tries < 3; tries++) {
       const p = ownStorageChoice(account);
       const now = await p;
       if (st().loaders.has(account) && st().held.get(account)?.choice !== p) continue;
+      if (recordNonce && st().held.get(account)?.version !== recordNonce) return false;
       return c.use === 'bucket' ? now.use === 'bucket' && now.backend === c.backend && now.notes === c.notes : now.use === 'ours';
     }
     return false;
   };
-  if (c.use === 'ours') return { own: false, backend: ours, same };
-  const b = c.backend;
+  if (c.use === 'ours') return { own: false, backend: ours, current, same };
+  const b: BlobBackend = c.backend;
   // Says so when a file is stored or removed, as the chooser's own backend does.
   const backend: BlobBackend = {
-    put: async (uuid, sealed) => {
-      await b.put(uuid, sealed);
+    ...b,
+    put: async (uuid, sealed, beforeSend) => {
+      await b.put(uuid, sealed, beforeSend);
       filesChanged(account);
     },
-    overwrite: (uuid, sealed) => b.overwrite(uuid, sealed),
-    get: (uuid) => b.get(uuid),
-    remove: async (uuids) => {
-      const result = await b.remove(uuids);
+    remove: async (uuids, beforeSend) => {
+      const result = await b.remove(uuids, beforeSend);
       if (result.removed.length > 0) filesChanged(account);
       return result;
     },
-    exists: (uuid) => b.exists(uuid),
-    list: (after, limit) => b.list(after, limit),
   };
-  return { own: true, backend, objects: c.objects, ...(c.notes === 'storage' ? { notes: 'storage' as const } : {}), same };
+  return { own: true, backend, current, recordNonce, objects: c.objects, ...(c.notes === 'storage' ? { notes: 'storage' as const } : {}), same };
 }
 
 /** The `bucket` fault of a closed store: why, in a short code of its own, never the address. */
@@ -253,15 +273,14 @@ const FAULT_CODE: Record<ClosedWhy, string> = {
 };
 
 /** No store: every write and read refuses as a passing fault (put and get as the other backends record theirs), so the stores keep their rows and try again later. */
-function closedBackend(why: ClosedWhy): BlobBackend {
+function closedBackend(why: ClosedWhy, reportFault: typeof recordStorageFault): BlobBackend {
   const refusal = async (): Promise<never> => {
     const { BlobError } = await import('./blobStore');
     // A record that did not answer may be any account's: no word of own storage in what a screen may show of it.
     throw new BlobError('transient', why === 'no-answer' ? 'the server did not answer' : `own storage: ${why}`);
   };
   const refuse = async (uuid: string): Promise<never> => {
-    const { recordStorageFault } = await import('./syncFaults');
-    recordStorageFault('bucket', { code: FAULT_CODE[why] }, uuid);
+    reportFault('bucket', { code: FAULT_CODE[why] }, uuid);
     return refusal();
   };
   return {
@@ -300,10 +319,10 @@ function lookAgainOnRefusal(account: string, transport: S3Transport, choice: Own
     if (st().held.get(account)?.settled === choice) resetOwnStorage(account);
   };
   return {
-    send: async (op, body) => {
+    send: async (op, body, beforeSend) => {
       let answer: StorageAnswer;
       try {
-        answer = await transport.send(op, body);
+        answer = await transport.send(op, body, beforeSend);
       } catch (err) {
         if (STATUS_CHANGED.has((err as { code?: unknown } | null)?.code as string)) again();
         throw err;
@@ -328,7 +347,8 @@ export function ownStorageLoader(supabase: SupabaseClient, account: string, curr
     ]);
     // Barred (the demo, a local vault): nothing is read, so nothing is known of the record (T4 holds: our store refuses such a vault too).
     if (barredNow()) return { choice: OURS, barred: true };
-    const ring = ringKeyCopies();
+    const ring = ringKeyCopies(account);
+    if (!ring) return closed('no-answer');
     let loaded: Awaited<ReturnType<typeof loadRecord>>;
     try {
       loaded = await loadRecord(supabase, account, (epoch) => (epoch === currentKeyEpoch() ? currentKey() : ring.get(epoch)?.sync ?? null));
@@ -353,6 +373,7 @@ export function ownStorageLoader(supabase: SupabaseClient, account: string, curr
     if ((loaded.record.state === 'left') && loaded.record.notes === 'storage') {
       const seenKey = `${account}:${loaded.nonce}`;
       if (!st().leftBackDone.has(seenKey) && !st().leftBackInFlight.has(seenKey)) {
+        const epoch = currentKeyEpoch();
         const keyCopy = new Uint8Array(currentKey());
         if (!keyCopy.every((b) => b === 0)) {
           st().leftBackInFlight.add(seenKey);
@@ -367,7 +388,7 @@ export function ownStorageLoader(supabase: SupabaseClient, account: string, curr
                   pubkey: account,
                   encryptionKey: keyCopy,
                   objects: choice.objects,
-                  stopped: () => (st().gen.get(account) ?? 0) !== gen,
+                  stopped: () => currentKeyEpoch() !== epoch || (st().gen.get(account) ?? 0) !== gen,
                 });
                 if (end.done === true) st().leftBackDone.add(seenKey);
               }
@@ -422,7 +443,7 @@ async function storeOf(account: string, record: StorageRecord): Promise<OwnStora
     if (status.secret === 'none') return closed('no-secret');
     const choice: Extract<OwnStorageChoice, { use: 'bucket' }> = { use: 'bucket', backend: null as unknown as BlobBackend, objects: null as unknown as ObjectStore };
     const [{ openStores, secretRefused }, { nativeS3Transport }] = await Promise.all([import('./ownStorageKind'), import('./s3Transport')]);
-    const transport = lookAgainOnRefusal(account, nativeS3Transport(account, 'pinned'), choice, (a) => secretRefused(record.kind, a));
+    const transport = lookAgainOnRefusal(account, bindPinnedStore(account, nativeS3Transport(account, 'pinned', status.pinGeneration)), choice, (a) => secretRefused(record.kind, a));
     const stores = await openStores(record.kind, account, transport);
     choice.backend = stores.files;
     choice.objects = stores.objects;
@@ -436,4 +457,10 @@ async function storeOf(account: string, record: StorageRecord): Promise<OwnStora
   const [{ openStores, s3Target }, { signedS3Transport }] = await Promise.all([import('./ownStorageKind'), import('./s3SignedTransport')]);
   const stores = await openStores('s3', account, signedS3Transport(s3Target(record), secret, account));
   return { use: 'bucket', backend: stores.files, objects: stores.objects };
+}
+
+/** A record check also expires when the local chooser forgets its pin or secret. */
+export function storageStillCurrent(account: string): () => boolean {
+  const version = st().gen.get(account);
+  return () => st().gen.get(account) === version;
 }

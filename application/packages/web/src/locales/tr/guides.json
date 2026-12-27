@@ -2,7 +2,7 @@
   "page": {
     "importTitle": "PrivacyNotes'a içe aktarma",
     "importSteps": [
-      "PrivacyNotes'u açıp Ayarlar > Aktarım yolunu izleyin.",
+      "PrivacyNotes'u açıp Ayarlar > Yedekleme ve depolama > Başka bir uygulamadan içe aktar yolunu izleyin.",
       "Kaynak olarak **{{app}}** seçeneğini seçin.",
       "Az önce dışa aktardığınız dosyayı sürükleyin ya da tıklayıp seçin.",
       "Önizlemenin neyin geleceğini söylediğine bakın, sonra içe aktarmayı başlatın."
@@ -35,6 +35,306 @@
           "p": [
             "Her giriş bilgisi 2FA anahtarıyla birlikte bir [Kasa giriş bilgisi](/tr/help/vault) olur, böylece [kodlarınız çalışmaya devam eder](/tr/help/vault-totp); ek web siteleri ve özel alanlar da birlikte gelir. Bir kart kart olur, bir kimlik kimlik olur, bir kablosuz yönlendirici de Wi-Fi ağı olur. Güvenli bir not ya da pasaport gibi başka herhangi bir kayıt not olur. Etiketler etiket olarak kalır, iç içe olanlar da; favoriler sabitlenmiş olarak gelir ve arşivlenmiş kayıtlar arşive gider. Ekli dosyalar geride kalır: onları 1Password'den kaydedip buraya ekleyin.",
             "Dışa aktarılan dosya parolalarınızı düz metin olarak tutar. İçe aktarın, her şeyin geldiğini kontrol edin, sonra dosyayı silin."
+          ]
+        }
+      ]
+    },
+    "aliasvault": {
+      "app": "AliasVault",
+      "title": "AliasVault parolalarınızı dışa aktarın",
+      "metaTitle": "AliasVault parolaları nasıl dışa aktarılır - PrivacyNotes",
+      "lead": "Parolalarınızı, notlarınızı, klasörlerinizi ve eklerinizi PrivacyNotes'a taşımak için AliasVault web uygulamasından şifrelenmemiş bir .avux dosyası dışa aktarın.",
+      "sections": [
+        {
+          "h": "Web uygulamasından tek bir dosya kaydedin",
+          "steps": [
+            "Güvendiğiniz bir bilgisayarda AliasVault'un kilidini açın.",
+            "Sağ üstteki hesap menünüzü açıp **Import / Export** seçeneğini seçin.",
+            "**Export Vault** bölümünde **Export unencrypted vault (.avux)** seçeneğini seçin.",
+            "Uyarıyı okuyup **Confirm** düğmesine tıklayın. AliasVault ana parolanızı girin ve dışa aktarmayı onaylayın. İndirdiğiniz dosyada değişiklik yapmayın."
+          ],
+          "img": {
+            "src": "/help/img/aliasvault-export.webp",
+            "alt": "AliasVault'un dışa aktarma seçenekleri. Ortada Export unencrypted vault (.avux), altında Export to CSV yer alıyor.",
+            "width": 1576,
+            "height": 501
+          },
+          "p": [
+            "Dosyaya erişebilen herkes parolalarınızı okuyabilir. Dosyayı yalnızca sizin erişebileceğiniz bir yere kaydedin. Şifreli bir .avex yedeğiniz varsa yedeği AliasVault'ta açıp .avux biçiminde yeni bir kopya dışa aktarın."
+          ]
+        },
+        {
+          "h": "Elinizde zaten bir CSV dosyası varsa",
+          "p": [
+            "Dosyanız .csv biçiminde olsa bile PrivacyNotes'ta AliasVault'u seçin. Her giriş bilgisinin güncel parolası, web siteleri, notları ve ilk 2FA anahtarı korunur. Kartlar ve notlar da aktarılır.",
+            "Kimlikler, Wi-Fi ağları, geçiş anahtarları, dosyalar, etiketler ve özel alanlar için .avux biçimini kullanın. CSV ile otomatik doldurma istisnaları da aktarılmaz."
+          ]
+        },
+        {
+          "h": "Geçiş yapmadan önce öğelerinizi kontrol edin",
+          "p": [
+            "[Kasa](/tr/help/vault) bölümünde bir giriş bilgisi açın. Hem kullanıcı adı hem de e-posta takma adı varsa adresi ek alanlarda arayın. E-postaları AliasVault yönlendirmeye devam eder. Yalnızca güncel değerler aktarıldığından parola geçmişine ihtiyacınız varsa AliasVault'u saklayın.",
+            "Önizlemede atlanan geçiş anahtarları ve dosyalar olup olmadığını kontrol edin. Bir hesaba giriş yapmayı deneyin ve 2FA kodlarınızı karşılaştırın. Ek anahtarlar gizli alanlarda kalır. Güvenli notlar Notlar bölümünde görünür. Ek alanları olan güvenli notlar ise Kasa'da özel öğe olarak görünür."
+          ]
+        }
+      ],
+      "importSteps": [
+        "PrivacyNotes'ta **Ayarlar > Yedekleme ve depolama > Başka bir uygulamadan içe aktar** bölümünü açın.",
+        "**AliasVault** seçeneğini, ardından .avux veya .csv dosyanızı seçin.",
+        "Önizlemeyi ve varsa uyarıları gözden geçirin, ardından içe aktarmayı başlatın.",
+        "Öğelerinizi kontrol ettikten sonra dışa aktardığınız şifrelenmemiş dosyayı silin ve çöp kutusundan da kaldırın."
+      ]
+    },
+    "aegis": {
+      "app": "Aegis Authenticator",
+      "title": "Aegis Authenticator kodlarınızı dışa aktarın",
+      "metaTitle": "Aegis Authenticator kodlarını dışa aktarma - PrivacyNotes",
+      "lead": "Aegis Authenticator kodlarını düz bir JSON dosyasında dışa aktarın. PrivacyNotes, zaman tabanlı her kod için yeni bir Kasa giriş bilgisi oluşturur.",
+      "sections": [
+        {
+          "h": "Android'de Aegis kasasını kaydedin",
+          "steps": [
+            "Aegis'te menüyü açın ve **Settings** seçeneğine dokunun. **Import & Export > Export** yolunu seçin.",
+            "**Aegis (.JSON)** seçeneğini seçin. Tüm kasayı taşımak için bütün grupları dahil edin.",
+            "Bu kopya için **Encrypt the vault** seçeneğini kapatın. Uyarıyı okuyun, **I understand the risk** ve ardından **OK** seçeneğini seçin. Dosyayı cihazınıza kaydedin."
+          ],
+          "p": [
+            "Şifresiz dosyaya sahip olan herkes kodlarınızı üretebilir. Dosyayı cihazınızda tutun ve içe aktarmayı kontrol ettikten sonra geçici kopyayı silin.",
+            "PrivacyNotes, veritabanı sürümü 3 olan Aegis kasa sürüm 1 dosyalarını okur. Gruplar etiket olur. Notlar ve favoriler gelir. Simgeler ve görüntüleme sırası Aegis'te kalır."
+          ]
+        }
+      ],
+      "importSteps": [
+        "PrivacyNotes'ta **Ayarlar > Yedekleme ve depolama > Başka bir uygulamadan içe aktar** bölümünü açın.",
+        "**Kimlik doğrulayıcılar** altında **Aegis Authenticator** seçeneğini seçin. **İçe aktar** düğmesini seçip .json dosyasını seçin.",
+        "Önizlemeyi ve atlanan kayıtları kontrol edin. Bir kez onaylayın. Yeniden içe aktarmak ayrı giriş bilgileri oluşturur.",
+        "**Kasa** bölümünü açın ve filtreyi **Tümü** yerine **2FA kodları** olarak değiştirin. Yeni kodları Aegis Authenticator ile karşılaştırın. Atlanan kayıtlar dahil her hesaba erişimi doğrulayana kadar orijinal uygulamayı saklayın."
+      ]
+    },
+    "bitwarden-authenticator": {
+      "app": "Bitwarden Authenticator",
+      "title": "Bitwarden Authenticator kodlarınızı dışa aktarın",
+      "metaTitle": "Bitwarden Authenticator kodlarını dışa aktarma - PrivacyNotes",
+      "lead": "Bitwarden Authenticator kodlarını düz bir JSON dosyasında dışa aktarın. PrivacyNotes, zaman tabanlı her kod için yeni bir Kasa giriş bilgisi oluşturur.",
+      "sections": [
+        {
+          "h": "Bu cihazda saklanan kodları dışa aktarın",
+          "steps": [
+            "Bitwarden Authenticator'da **Settings > Export** bölümünü açın.",
+            "**File format** altında **.json** seçeneğini seçin.",
+            "**Export items** seçeneğini seçin, dışa aktarmayı onaylayın ve dosyayı yerelde kaydedin."
+          ],
+          "p": [
+            "Şifresiz dosyaya sahip olan herkes kodlarınızı üretebilir. Dosyayı cihazınızda tutun ve içe aktarmayı kontrol ettikten sonra geçici kopyayı silin.",
+            "Eşitlenen kodlar bu dosyada yer almaz. Bunları parolalarınızla birlikte taşımak için [Bitwarden parola yöneticisi kılavuzunu](/tr/help/import/bitwarden) kullanın."
+          ]
+        }
+      ],
+      "importSteps": [
+        "PrivacyNotes'ta **Ayarlar > Yedekleme ve depolama > Başka bir uygulamadan içe aktar** bölümünü açın.",
+        "**Kimlik doğrulayıcılar** altında **Bitwarden Authenticator** seçeneğini seçin. **İçe aktar** düğmesini seçip .json dosyasını seçin.",
+        "Önizlemeyi ve atlanan kayıtları kontrol edin. Bir kez onaylayın. Yeniden içe aktarmak ayrı giriş bilgileri oluşturur.",
+        "**Kasa** bölümünü açın ve filtreyi **Tümü** yerine **2FA kodları** olarak değiştirin. Yeni kodları Bitwarden Authenticator ile karşılaştırın. Atlanan kayıtlar dahil her hesaba erişimi doğrulayana kadar orijinal uygulamayı saklayın."
+      ]
+    },
+    "ente-auth": {
+      "app": "Ente Auth",
+      "title": "Ente Auth kodlarınızı dışa aktarın",
+      "metaTitle": "Ente Auth kodlarını dışa aktarma - PrivacyNotes",
+      "lead": "Ente Auth kodlarını düz bir TXT dosyasında dışa aktarın. PrivacyNotes, zaman tabanlı her kod için yeni bir Kasa giriş bilgisi oluşturur.",
+      "sections": [
+        {
+          "h": "Ente Auth'ta düz metin seçin",
+          "steps": [
+            "Ente Auth'ta **Settings** bölümünü açın ve **Data > Export codes** yolunu seçin.",
+            "**Plain text** seçeneğini seçin. Uyarıyı okuyun ve **I understand** seçeneğini seçin.",
+            "**Save** seçeneğini seçin ve yerel bir klasör belirleyin."
+          ],
+          "p": [
+            "Şifresiz dosyaya sahip olan herkes kodlarınızı üretebilir. Dosyayı cihazınızda tutun ve içe aktarmayı kontrol ettikten sonra geçici kopyayı silin.",
+            "TXT dosyasını kullanın. HTML ve şifreli yedekler burada okunamaz. Hesap listesini Ente Auth ile karşılaştırın. Dosyada yer alıyorsa notlar, etiketler ve sabitlemeler de gelir."
+          ]
+        }
+      ],
+      "importSteps": [
+        "PrivacyNotes'ta **Ayarlar > Yedekleme ve depolama > Başka bir uygulamadan içe aktar** bölümünü açın.",
+        "**Kimlik doğrulayıcılar** altında **Ente Auth** seçeneğini seçin. **İçe aktar** düğmesini seçip .txt dosyasını seçin.",
+        "Önizlemeyi ve atlanan kayıtları kontrol edin. Bir kez onaylayın. Yeniden içe aktarmak ayrı giriş bilgileri oluşturur.",
+        "**Kasa** bölümünü açın ve filtreyi **Tümü** yerine **2FA kodları** olarak değiştirin. Yeni kodları Ente Auth ile karşılaştırın. Atlanan kayıtlar dahil her hesaba erişimi doğrulayana kadar orijinal uygulamayı saklayın."
+      ]
+    },
+    "google-authenticator": {
+      "app": "Google Authenticator",
+      "title": "Google Authenticator kodlarınızı dışa aktarın",
+      "metaTitle": "Google Authenticator kodlarını dışa aktarma - PrivacyNotes",
+      "lead": "Google Authenticator kodlarını aktarım QR kodları olarak dışa aktarın. PrivacyNotes, zaman tabanlı her kod için yeni bir Kasa giriş bilgisi oluşturur.",
+      "sections": [
+        {
+          "h": "Aktarımı telefonunuzda görüntüleyin",
+          "steps": [
+            "Google Authenticator'da menüyü açın ve **Transfer codes > Export codes** yolunu seçin. İstenirse uygulamanın kilidini açın.",
+            "Taşımak istediğiniz hesapları seçin ve **Next** seçeneğine dokunun. İlk QR kodunu ekranda tutun."
+          ],
+          "p": [
+            "Kameralı başka bir cihazda PrivacyNotes'u açın. Aktarımı tarayan herkes kodlarınızı üretebilir. Gizli tutun."
+          ]
+        }
+      ],
+      "importSteps": [
+        "PrivacyNotes'ta **Ayarlar > Yedekleme ve depolama > Başka bir uygulamadan içe aktar** bölümünü açın.",
+        "**Kimlik doğrulayıcılar** altında **Google Authenticator** seçeneğini seçin. **QR kodlarını tara** seçeneğini seçin. Bu aktarımdaki her QR kodunu tarayın, istendiğinde telefonda ilerleyin. Farklı bir aktarım başlatırsanız tarayıcıyı kapatıp yeniden açın.",
+        "Önizlemeyi ve atlanan kayıtları kontrol edin. Bir kez onaylayın. Yeniden içe aktarmak ayrı giriş bilgileri oluşturur.",
+        "**Kasa** bölümünü açın ve filtreyi **Tümü** yerine **2FA kodları** olarak değiştirin. Yeni kodları Google Authenticator ile karşılaştırın. Atlanan kayıtlar dahil her hesaba erişimi doğrulayana kadar orijinal uygulamayı saklayın."
+      ]
+    },
+    "proton-authenticator": {
+      "app": "Proton Authenticator",
+      "title": "Proton Authenticator kodlarınızı dışa aktarın",
+      "metaTitle": "Proton Authenticator kodlarını dışa aktarma - PrivacyNotes",
+      "lead": "Proton Authenticator kodlarını düz bir JSON dosyasında dışa aktarın. PrivacyNotes, zaman tabanlı her kod için yeni bir Kasa giriş bilgisi oluşturur.",
+      "sections": [
+        {
+          "h": "Android'de geçici bir kopya kaydedin",
+          "steps": [
+            "Proton Authenticator'ı açın ve ayarlar dişlisine dokunun.",
+            "**Manage your data** altında **Export** seçeneğini seçin.",
+            "**Export data without password** seçeneğini seçin. **proton_authenticator_backup.json** dosyasını cihazınıza kaydedin."
+          ],
+          "img": {
+            "src": "/help/img/proton-authenticator-export.webp",
+            "width": 1576,
+            "height": 1040,
+            "alt": "Proton Authenticator, parola alanının altında Export data without password seçeneğini sunar."
+          },
+          "p": [
+            "Şifresiz dosyaya sahip olan herkes kodlarınızı üretebilir. Dosyayı cihazınızda tutun ve içe aktarmayı kontrol ettikten sonra geçici kopyayı silin.",
+            "Sürüm 1 JSON dosyasını kullanın. Notlar da gelir. Steam kodları için Proton Authenticator'ı saklayın. Parolalar için [Proton Pass kılavuzuna](/tr/help/import/proton-pass) bakın."
+          ]
+        }
+      ],
+      "importSteps": [
+        "PrivacyNotes'ta **Ayarlar > Yedekleme ve depolama > Başka bir uygulamadan içe aktar** bölümünü açın.",
+        "**Kimlik doğrulayıcılar** altında **Proton Authenticator** seçeneğini seçin. **İçe aktar** düğmesini seçip .json dosyasını seçin.",
+        "Önizlemeyi ve atlanan kayıtları kontrol edin. Bir kez onaylayın. Yeniden içe aktarmak ayrı giriş bilgileri oluşturur.",
+        "**Kasa** bölümünü açın ve filtreyi **Tümü** yerine **2FA kodları** olarak değiştirin. Yeni kodları Proton Authenticator ile karşılaştırın. Atlanan kayıtlar dahil her hesaba erişimi doğrulayana kadar orijinal uygulamayı saklayın."
+      ]
+    },
+    "authy": {
+      "app": "Authy",
+      "title": "Dışa aktarma olmadan Authy'den taşının",
+      "metaTitle": "Dışa aktarma olmadan Authy'den taşının",
+      "lead": "Authy'nin doğrulama kodları için taşınabilir bir dışa aktarımı yoktur. Desteklenen hesapları her web sitesi üzerinden tek tek PrivacyNotes'a taşıyın.",
+      "sections": [
+        {
+          "h": "Hangi hesapların taşınabileceğini kontrol edin",
+          "p": [
+            "Authy yedeklemesi ve eşitlemesi Authy içinde çalışır. Authy gerektiren bir web sitesi başka bir kimlik doğrulayıcı sunmayabilir. O hesaplar için Authy'yi saklayın.",
+            "Mevcut uygulamanızı yüklü tutun. Herhangi bir şeyi değiştirmeden önce kurtarma kodlarınız veya giriş yapmanın başka bir yolu olduğunu kontrol edin."
+          ]
+        },
+        {
+          "h": "Bir hesabı bağlayın",
+          "steps": [
+            "Mevcut yönteminizle web sitesine giriş yapın. Test ederken oturumunuz açık kalsın.",
+            "Sitenin güvenlik ayarlarını açın. İki faktörlü kimlik doğrulama altında bir kimlik doğrulayıcı uygulaması eklemeyi veya değiştirmeyi seçin.",
+            "Site yeni bir kurulum QR kodu gösterdiğinde PrivacyNotes **Kasa** içinde o sitenin giriş bilgisini açın veya oluşturun.",
+            "**Kimlik doğrulama anahtarı (2FA)** altında **QR tara** seçeneğini seçin. Kurulum QR kodunu tarayın ve giriş bilgisini kaydedin.",
+            "Kurulumu tamamlamak için PrivacyNotes'taki dönen kodu web sitesine girin."
+          ]
+        },
+        {
+          "h": "Geçiş yapmadan önce erişimi test edin",
+          "p": [
+            "Ayrı bir tarayıcı penceresinden giriş yapmayı deneyin. Çalışan bir kurtarma yöntemi tutun. Eski bir yöntemi yalnızca yenisi çalıştıktan sonra kaldırın. Kalan her hesap için tekrarlayın.",
+            "Yeni bir cihazda kilidini açabilmek için Kasanızın dışında PrivacyNotes'a giriş yapmanın bir yolunu saklayın."
+          ]
+        }
+      ]
+    },
+    "microsoft-authenticator": {
+      "app": "Microsoft Authenticator",
+      "title": "Dışa aktarma olmadan Microsoft Authenticator'dan taşının",
+      "metaTitle": "Dışa aktarma olmadan Microsoft Authenticator'dan taşının",
+      "lead": "Microsoft Authenticator'ın doğrulama kodları için taşınabilir bir dışa aktarımı yoktur. Desteklenen hesapları her web sitesi üzerinden tek tek PrivacyNotes'a taşıyın.",
+      "sections": [
+        {
+          "h": "Hangi hesapların taşınabileceğini kontrol edin",
+          "p": [
+            "Microsoft bulut yedeklemesi kodları Microsoft Authenticator içinde geri yükler. Bir parola dışa aktarımı bu kodları içermez.",
+            "Anlık bildirim onayları, sayı eşleştirme ve parolasız giriş için Microsoft Authenticator'ı saklayın. Bir iş veya okul hesabı bunu gerektiriyorsa hangi yöntemlere izin verildiğini yöneticinize sorun.",
+            "Mevcut uygulamanızı yüklü tutun. Herhangi bir şeyi değiştirmeden önce kurtarma kodlarınız veya giriş yapmanın başka bir yolu olduğunu kontrol edin."
+          ]
+        },
+        {
+          "h": "Bir hesabı bağlayın",
+          "steps": [
+            "Mevcut yönteminizle web sitesine giriş yapın. Test ederken oturumunuz açık kalsın.",
+            "Sitenin güvenlik ayarlarını açın. İki faktörlü kimlik doğrulama altında bir kimlik doğrulayıcı uygulaması eklemeyi veya değiştirmeyi seçin. Sunuluyorsa **Set up a different Authenticator app** seçeneğini seçin.",
+            "Site yeni bir kurulum QR kodu gösterdiğinde PrivacyNotes **Kasa** içinde o sitenin giriş bilgisini açın veya oluşturun.",
+            "**Kimlik doğrulama anahtarı (2FA)** altında **QR tara** seçeneğini seçin. Kurulum QR kodunu tarayın ve giriş bilgisini kaydedin.",
+            "Kurulumu tamamlamak için PrivacyNotes'taki dönen kodu web sitesine girin."
+          ]
+        },
+        {
+          "h": "Geçiş yapmadan önce erişimi test edin",
+          "p": [
+            "Ayrı bir tarayıcı penceresinden giriş yapmayı deneyin. Çalışan bir kurtarma yöntemi tutun. Eski bir yöntemi yalnızca yenisi çalıştıktan sonra kaldırın. Kalan her hesap için tekrarlayın.",
+            "Yeni bir cihazda kilidini açabilmek için Kasanızın dışında PrivacyNotes'a giriş yapmanın bir yolunu saklayın."
+          ]
+        }
+      ]
+    },
+    "2fas": {
+      "app": "2FAS Auth",
+      "title": "2FAS Auth belirteçlerinizi dışa aktarın",
+      "metaTitle": "2FAS Auth belirteçlerinizi dışa aktarma - PrivacyNotes",
+      "lead": "Parolasız bir .2fas yedeği dışa aktarın. PrivacyNotes, zaman tabanlı her belirteç için Kasa'da ayrı bir giriş bilgisi oluşturur. Dönen kodunu görmek için giriş bilgisini açın.",
+      "importSteps": [
+        "PrivacyNotes'ta Ayarlar > Yedekleme ve depolama > Başka bir uygulamadan içe aktar yoluna gidin.",
+        "**Kimlik doğrulayıcılar** altında **2FAS Auth** seçeneğini seçin. **İçe aktar** düğmesini seçip .2fas dosyanızı seçin.",
+        "Atlanan belirteçler için önizlemeyi kontrol edin. İçe aktarılan giriş bilgilerini bir arada bulmak için **Her nota #2fas etiketi ekle** seçeneğini açık bırakın, ardından içe aktarmayı onaylayın.",
+        "Kenar çubuğunda **Kasa** bölümünü açın. Her belirteç ayrı bir giriş bilgisidir. Listeyi daraltmak için filtreyi **Tümü** yerine **2FA kodları** olarak değiştirin.",
+        "2FAS Auth'ta kullandığınız hizmet adıyla oluşturulan yeni giriş bilgisini açın. **2FA kodu** değerini 2FAS Auth'takiyle karşılaştırın. Giriş yapmak için **Kodu kopyala** düğmesini kullanın."
+      ],
+      "sections": [
+        {
+          "h": "2FAS Auth'ta dışa aktarmayı bulun",
+          "p": [
+            "iPhone'da 2FAS Auth'u açın ve **Settings** seçeneğine dokunun. Android'de 2FAS Auth'ta menüyü açın."
+          ],
+          "steps": [
+            "**2FAS Backup** seçeneğine dokunun.",
+            "**File Backup** altında **Export** seçeneğine dokunun."
+          ],
+          "img": {
+            "src": "/help/img/2fas-backup.webp",
+            "alt": "iPhone'daki 2FAS Auth uygulamasında Settings sekmesi 2FAS Backup seçeneğini gösterir. File Backup bölümünde Export satırı bulunur.",
+            "width": 1576,
+            "height": 1114
+          }
+        },
+        {
+          "h": "Cihazınıza gizli bir kopya kaydedin",
+          "p": [
+            "Bu dosyaya sahip olan herkes kodlarınızı üretebilir. Dosyayı cihazınızda tutun ve içe aktarmayı kontrol ettikten sonra geçici kopyayı silin."
+          ],
+          "steps": [
+            "**Set a password for this backup file** seçeneğini kapalı bırakın. PrivacyNotes parola korumalı bir 2FAS yedeğini açamaz.",
+            "**Export to file** seçeneğine dokunun.",
+            "iPhone'da **Dosyalara Kaydet** seçeneğine dokunun ve **iPhone'umda** altında bir klasör seçin. Android'de dosyayı cihazınıza kaydedin."
+          ],
+          "img": {
+            "src": "/help/img/2fas-export.webp",
+            "alt": "Export to file seçeneğinin üzerinde parola anahtarı kapalıdır. iPhone paylaşım sayfasında Dosyalara Kaydet görünür.",
+            "width": 1576,
+            "height": 1066
+          }
+        },
+        {
+          "h": "Mevcut giriş bilgilerine ne olur?",
+          "p": [
+            "Mevcut giriş bilgileri değişmez. Aynı hizmet için zaten bir parolanız olsa bile [2FA kodu](/tr/help/vault-totp), parolası boş yeni bir [Kasa giriş bilgisine](/tr/help/vault) gider. Gruplar etiket olur. İki kez içe aktarmak kopyalar oluşturur.",
+            "PrivacyNotes sürüm 4 yedeklerini okur. Sayaç tabanlı belirteçler (HOTP), Steam kodları ve önizlemenin atlandığını söylediği diğer tüm belirteçler için 2FAS Auth'u saklayın."
           ]
         }
       ]
@@ -97,6 +397,40 @@
           "p": [
             "Başlıklar, not metni ve biçimlendirme olduğu gibi gelir. Keep kontrol listeleri [PrivacyNotes'un kendi görev listelerine](/tr/help/tasks) dönüşür, Keep etiketleriniz de etiket olarak gelir.",
             "Takeout .zip dosyasının tamamını içe aktarıcıya bırakın. Arşivi zaten açtıysanız Takeout/Keep klasöründeki tek bir .json not dosyası da işe yarar."
+          ]
+        }
+      ]
+    },
+    "google-maps": {
+      "app": "Google Maps",
+      "title": "Google Maps'te kayıtlı yerlerinizi dışa aktarın",
+      "metaTitle": "Google Maps'te kayıtlı yerler nasıl dışa aktarılır - PrivacyNotes",
+      "lead": "Yıldızlı yerlerinizi ve kayıtlı listelerinizi Google Takeout ile dışa aktarın. PrivacyNotes .zip dosyasını doğrudan okur. My Maps'te oluşturduğunuz bir harita için KML veya KMZ kullanın.",
+      "sections": [
+        {
+          "h": "Listelerinizi ve yıldızlı yerlerinizi birlikte indirin",
+          "steps": [
+            "Google Maps için kullandığınız hesapla Google Takeout'a giriş yapın.",
+            "\"Deselect all\" seçeneğine tıklayın.",
+            "Listeleriniz için \"Saved\", yıldızlı yerleriniz için \"Maps (your places)\" seçeneğini işaretleyin.",
+            "\"Next step\" seçeneğine tıklayıp .zip biçiminde tek seferlik dışa aktarmayı seçin.",
+            "\"Create export\" seçeneğine tıklayın.",
+            "Google'ın e-postayla gönderdiği bağlantıdan .zip dosyasını indirin."
+          ]
+        },
+        {
+          "h": "My Maps'ten özel bir haritayı dışa aktarın",
+          "steps": [
+            "Bilgisayarınızda Google My Maps'i açıp haritanızı seçin.",
+            "Sol panelde Menu > Export to KML/KMZ yolunu izleyin.",
+            "Haritanın tamamını veya tek bir katmanı seçip .kmz ya da .kml dosyasını indirin."
+          ]
+        },
+        {
+          "h": "Bir yeri ait olduğu listede bulun",
+          "p": [
+            "Arşivi zaten açtıysanız Saved Places.json dosyasını, bir .geojson dosyasını veya Saved klasöründen tek bir .csv dosyasını içe aktarabilirsiniz. Her liste Notlar bölümünde bir klasöre dönüşür. Örneğin Cafes.csv dosyasındaki kafeler Cafes klasörüne eklenir.",
+            "Varsa her yerin adresi ve yorumları korunur. Hem CSV satırında hem de bağlantısında koordinatlar eksikse bağlantı ve yorumlarınız yine bir nota eklenir, ancak haritada işaret gösterilmez. Notlardaki haritaları tek tek ücretsiz görebilir veya Pro ile [Graf > Yerler](/tr/help/places-map) bölümünde tüm işaretlerinizi bir arada görüntüleyebilirsiniz."
           ]
         }
       ]
@@ -188,6 +522,35 @@
         }
       ]
     },
+    "obsidian-canvas": {
+      "app": "Obsidian Canvas",
+      "title": "Obsidian tuvallerinizi dışa aktarın",
+      "metaTitle": "Obsidian Canvas dosyaları nasıl dışa aktarılır - PrivacyNotes",
+      "lead": "Obsidian Canvas için ayrı bir dışa aktarma adımı gerekmez. Tek bir .canvas dosyasını PrivacyNotes'a aktarın veya tüm tuvallerle görsellerini dahil etmek için kasanızı .zip olarak sıkıştırın.",
+      "sections": [
+        {
+          "h": "Tek bir tuvali veya kasanın tamamını seçin",
+          "steps": [
+            "Obsidian kasa klasörünüzü Finder'da veya Dosya Gezgini'nde açın.",
+            "Görsel içermeyen tek bir tuval için tuvalle aynı adı taşıyan .canvas uzantılı dosyayı bulun.",
+            "Birden fazla tuval veya görsel içeren tek bir tuval için kasa klasörünün tamamını .zip olarak sıkıştırın. Görselleri özgün klasörlerinde bırakın."
+          ]
+        },
+        {
+          "h": "Görselleri kartlarıyla birlikte tutun",
+          "p": [
+            "Bir .canvas dosyası, kasanın başka yerlerindeki görsellere başvurur. Bir görsel .zip dosyasında yoksa veya yalnızca .canvas dosyasını içe aktarırsanız kartta görselin yerine dosya adı görünür.",
+            "Her tuval düzenlenebilir bir çizime dönüşür. Kartların konumları, grupları, okları ve renkleri korunur. Metinler düz metin olarak görünür. Markdown notunu temsil eden kart, notun adını kullanarak ona bağlantı verir. Notları da aktarmak istiyorsanız bunun yerine Notlar altındaki [Obsidian kasası içe aktarma aracını](/tr/help/import/obsidian) kullanın."
+          ]
+        }
+      ],
+      "importSteps": [
+        "PrivacyNotes'ta Ayarlar > Yedekleme ve depolama > Başka bir uygulamadan içe aktar yolunu izleyin.",
+        "Tuval altında Obsidian Canvas'ı seçin. Ardından .canvas dosyasını veya kasanın .zip dosyasını açın.",
+        "Önizlemede eksik görsel olup olmadığını kontrol edip içe aktarmayı onaylayın.",
+        "Kenar çubuğunda [Tuval](/tr/help/canvas) bölümünü açıp çizimi dosya adına göre arayın."
+      ]
+    },
     "siyuan": {
       "app": "SiYuan",
       "title": "SiYuan notlarınızı dışa aktarın",
@@ -266,6 +629,40 @@
         }
       ]
     },
+    "strava": {
+      "app": "Strava",
+      "title": "Strava etkinliklerinizi dışa aktarın",
+      "metaTitle": "Strava etkinlikleri nasıl dışa aktarılır - PrivacyNotes",
+      "lead": "Tüm etkinliklerinizi dışa aktarmak için Strava web sitesinden bir .zip arşivi isteyin. Tek bir rota için Export GPX seçeneğini kullanın. PrivacyNotes her iki biçimi de okur.",
+      "sections": [
+        {
+          "h": "Strava arşivinizi isteyin",
+          "steps": [
+            "Strava web sitesine giriş yapıp profil menünüzü açın.",
+            "Önce Settings, ardından My Account bölümünü açın.",
+            "Hesap verilerini indirme bölümünde \"Get Started\" seçeneğine tıklayın.",
+            "\"Request download\" seçeneğine tıklayın.",
+            "Strava'nın e-postayla gönderdiği bağlantıdan .zip dosyasını indirin. activities.csv dosyasını ve activities klasörünü arşivde bir arada bırakın."
+          ]
+        },
+        {
+          "h": "Hangi etkinliklerin haritası olduğunu kontrol edin",
+          "p": [
+            "activities.csv dosyasındaki her satır Strava klasöründe bir nota dönüşür. Notta başlık, tarih, açıklama ve ekipman bilgileri korunur. Spor dalı etikete dönüşür. PrivacyNotes rotayı çizmek için her satırı ilgili .gpx veya .gpx.gz dosyasıyla eşleştirir.",
+            ".fit ve .tcx dosyalarında etkinlik özeti ve mevcut istatistikler notta saklanır ancak harita gösterilmez. Rotayı eklemek için etkinliği GPX olarak dışa aktarın ve [dosyayı ilgili nota bırakın](/tr/help/gpx-tracks)."
+          ]
+        },
+        {
+          "h": "Tek bir rotayı GPX olarak kaydedin",
+          "steps": [
+            "Strava web sitesinde GPS verileri içeren bir etkinliği açın.",
+            "More menüsünü açmak için üç noktaya tıklayın.",
+            "\"Export GPX\" seçeneğini kullanın.",
+            ".gpx dosyasını kaydedin. Bu dosyayı tek başına yeni bir not olarak da içe aktarabilirsiniz."
+          ]
+        }
+      ]
+    },
     "simplenote": {
       "app": "Simplenote",
       "title": "Simplenote notlarınızı dışa aktarın",
@@ -331,7 +728,7 @@
           "h": "Neler nereye iniyor",
           "p": [
             "Giriş bilgileri [Kasa giriş kayıtları](/tr/help/vault) (site simgeleriyle birlikte), kartlar kart kayıtları, kimlikler kimlik kayıtları, SSH anahtarları SSH anahtarı kayıtları olur; güvenli notlar ise okunabilir not olarak gelir. Bitwarden klasörleri etiketlere eşlenir, favoriler de yıldızlı gelir. Kimlik doğrulayıcı anahtarları (TOTP) da birlikte gelir, böylece [2FA kodlarınız çalışmaya devam eder](/tr/help/vault-totp); Bitwarden'a kaydettiğiniz geçiş anahtarları da. Bir .zip'ten içe aktarıldığında her ek kendi öğesine yerleşir.",
-            "Dışa aktarılan dosya parolalarınızı düz metin olarak tutar, bu yüzden içe aktarın, her şeyin geldiğini doğrulayın, sonra dosyayı düzgünce silin. PrivacyNotes içinde her şey yine şifrelidir, hem cihazınızda hem de sunucuya giderken."
+            "Dışa aktarılan dosya parolalarınızı düz metin olarak tutar, bu yüzden içe aktarın, her şeyin geldiğini doğrulayın, sonra dosyayı düzgünce silin. PrivacyNotes içinde giriş bilgileriniz cihazınızda şifrelidir."
           ]
         }
       ]
@@ -414,6 +811,35 @@
             "Evernote notlarınızı sunucularında tutar ve dışa aktarmayı yazarken onları indirir, bu yüzden büyük bir defter %13'te, sonra %40'ta durabilir, sonra da tamamlanır. Aynı dışa aktarmayı yeniden çalıştırın: her deneme daha fazlasını yerelde önbelleğe alır ve bir öncekinden daha ileri gider."
           ]
         }
+      ]
+    },
+    "excalidraw": {
+      "app": "Excalidraw",
+      "title": "Excalidraw çizimlerinizi dışa aktarın",
+      "metaTitle": "Excalidraw çizimleri nasıl dışa aktarılır - PrivacyNotes",
+      "lead": "Çiziminizi PrivacyNotes'ta da düzenleyebilmek için .excalidraw dosyası olarak dışa aktarın. Birden fazla çizim için dosyaları tek bir .zip arşivinde toplayın.",
+      "sections": [
+        {
+          "h": "Düzenlenebilir çizimi kaydedin",
+          "steps": [
+            "Bilgisayarınızda çizimi Excalidraw ile açın.",
+            "Mac'te Cmd+Shift+S, Windows veya Linux'ta Ctrl+Shift+S tuşlarına basın.",
+            "Dosyaya bir ad verip .excalidraw uzantısıyla kaydedin. İçe aktarma aracı, PNG ve SVG olarak dışa aktarılan dosyaları atlar."
+          ]
+        },
+        {
+          "h": "Obsidian eklentisindeki çizimleri kontrol edin",
+          "p": [
+            "PrivacyNotes, Drawing başlığı altında düz JSON bloğu bulunan .excalidraw.md dosyalarını okur. compressed-json olarak işaretlenmiş çizimleri atlar. Excalidraw eklentisinin ayarlarında \"Compress Excalidraw JSON in Markdown\" seçeneğini kapatın, ardından atlanan her çizimi açıp yeniden kaydedin.",
+            "PrivacyNotes çizime gömülü görselleri korur. Boş bir kutu görüyorsanız görsel ayrı olarak veya SVG gibi desteklenmeyen bir biçimde saklanmış demektir. Excalidraw'da çizime bir PNG veya JPEG görseli ekleyip yeni bir .excalidraw dosyası kaydedin."
+          ]
+        }
+      ],
+      "importSteps": [
+        "PrivacyNotes'ta Ayarlar > Yedekleme ve depolama > Başka bir uygulamadan içe aktar yolunu izleyin.",
+        "Tuval altında Excalidraw'ı seçin. Ardından çiziminizi veya .zip dosyanızı açın.",
+        "Önizlemede atlanan çizim veya görsel olup olmadığını kontrol edip içe aktarmayı başlatın.",
+        "Kenar çubuğunda [Tuval](/tr/help/canvas) bölümünü açın. Her çizim başlığını dosya adından alır ve .zip arşivindeki alt klasöründe kalır."
       ]
     },
     "markdown": {
@@ -716,6 +1142,12 @@
       "title": "Tarayıcınızdaki yer imlerini dışa aktarın",
       "metaTitle": "Yer imlerini her tarayıcıdan dışa aktarma - PrivacyNotes",
       "lead": "Masaüstündeki her tarayıcı aynı yer imi dosyasını (.html) dışa aktarır ve PrivacyNotes onu klasörleriniz ve tarihlerinizle birlikte okur. Safari bu dosyayı bir .zip içine koyar; o .zip'i açmadan bırakabilirsiniz. Telefondaki hiçbir tarayıcı dışa aktaramaz, bu yüzden orada tarayıcınızın kendi senkronizasyonunu açın ve bilgisayardan dışa aktarın.",
+      "importSteps": [
+        "PrivacyNotes'u açın ve Ayarlar > Yedekleme ve depolama > Başka bir uygulamadan içe aktar yoluna gidin.",
+        "**Yer imleri** altında **Brave**, **Chrome**, **Edge**, **Firefox**, **Safari** veya **Vivaldi** seçeneğini seçin. Opera dışa aktarımları için **Chrome** seçin.",
+        "Dışa aktardığınız dosyayı seçin.",
+        "Önizlemeyi kontrol edin, ardından içe aktarmayı başlatın."
+      ],
       "sections": [
         {
           "h": "Chrome, Edge, Brave, Opera veya Vivaldi'den dışa aktarma",
@@ -745,7 +1177,8 @@
             "Menü çubuğundan File > \"Export Browsing Data to File...\" seçin.",
             "Bookmarks dışında her şeyi kapatın, sonra Export düğmesine tıklayın.",
             "Safari bir .zip kaydeder. O .zip'i olduğu gibi buraya bırakın ya da içindeki Bookmarks.html dosyasını bırakın. İkisi de çalışır.",
-            "Eski Safari sürümleri bunun yerine File > Export > \"Bookmarks...\" gösterir ve düz bir .html dosyası kaydeder."
+            "Eski Safari sürümleri bunun yerine File > Export > \"Bookmarks...\" gösterir ve düz bir .html dosyası kaydeder.",
+            "Zip içindeki yer imleri dosyasının adı alışılmadıksa içe aktarmadan önce önizlemeyi kontrol edin ve onaylayın."
           ]
         },
         {
@@ -773,7 +1206,7 @@
         {
           "h": "Geri dışa aktarma",
           "p": [
-            "Ayarlar > Aktarım > Dışa aktar yolunu izleyip \"Yer imi dosyası (.html)\" seçeneğini seçin. Her tarayıcının okuduğu standart dosyayı klasörleriyle birlikte alırsınız. Yer imleriniz burada asla kilitli kalmaz."
+            "Ayarlar > Yedekleme ve depolama > Verilerinizi dışa aktarın yolunu izleyip \"Yer imi dosyası (.html)\" seçeneğini seçin. Her tarayıcının okuduğu standart dosyayı klasörleriyle birlikte alırsınız. Yer imleriniz burada asla kilitli kalmaz."
           ]
         }
       ]
@@ -783,6 +1216,12 @@
       "title": "Tarayıcınızdaki parolaları dışa aktarın",
       "metaTitle": "Tarayıcıda kayıtlı parolaları dışa aktarma - PrivacyNotes",
       "lead": "Chrome, Edge, Firefox ve Safari kayıtlı parolalarını düz bir .csv dosyası olarak dışa aktarır ve PrivacyNotes hepsini okur; her satır bir giriş bilgisi olur. Safari kendi .csv dosyasını bir .zip içine koyar; o .zip'i açmadan bırakabilirsiniz.",
+      "importSteps": [
+        "PrivacyNotes'u açın ve Ayarlar > Yedekleme ve depolama > Başka bir uygulamadan içe aktar yoluna gidin.",
+        "**Parolalar** altında **Brave**, **Chrome**, **Edge**, **Firefox**, **Safari** veya **Vivaldi** seçeneğini seçin. Opera dışa aktarımları için **Chrome** seçin. Parolalar uygulamasından dışa aktardıysanız **Apple Passwords** seçeneğini seçin.",
+        "Dışa aktardığınız dosyayı seçin.",
+        "Önizlemeyi kontrol edin, ardından içe aktarmayı başlatın."
+      ],
       "sections": [
         {
           "h": "Chrome, Edge, Brave, Opera veya Vivaldi'den dışa aktarma",
@@ -1260,27 +1699,29 @@
       "app": "Proton Pass",
       "title": "Proton Pass kasanızı dışa aktarın",
       "metaTitle": "Proton Pass kasası nasıl dışa aktarılır - PrivacyNotes",
-      "lead": "Proton Pass kasalarınızı bir .zip, bir .csv ya da PGP ile şifrelenmiş bir dosya olarak dışa aktarır. PrivacyNotes .zip ve .csv dosyalarını okur, en çok şeyi de .zip tutar.",
+      "lead": "Proton Pass kasalarınızı .zip, .csv veya PGP ile şifrelenmiş bir dosya olarak dışa aktarır. PrivacyNotes .zip ve .csv dosyalarını okur. .zip biçimi özel öğeleri, maskeli alanları, klasörleri ve dosya eklerini korur.",
       "sections": [
         {
-          "h": "Proton Pass'ten dışa aktarın",
+          "h": "Proton Pass'ten dışa aktarma",
           "steps": [
-            "Proton Pass'i açın ve Settings > Export bölümüne gidin.",
-            "File format altında ZIP'i seçin.",
-            "Export'a tıklayın ve Proton parolanızla onaylayın."
+            "Proton Pass'i açıp Settings > Export bölümüne gidin.",
+            "File format altında ZIP'i seçin. Ekli dosyaları da aktarmak istiyorsanız Include file attachments seçeneğini açın.",
+            "Export'a tıklayıp Proton parolanızla onaylayın."
           ]
         },
         {
-          "h": "PGP ile şifreli olanı değil, ZIP'i seçin",
+          "h": "PGP ile şifreli dosya yerine ZIP'i seçin",
           "p": [
-            "PGP ile şifrelenmiş dosya parola ifadenizle kilitlidir, bu yüzden PrivacyNotes onu okuyamaz ve içe aktarma bunu söyler. .csv de işe yarar, ama özel alanları ve geçiş anahtarları yoktur."
+            "PGP ile şifrelenmiş dosya parola ifadenizle kilitlidir. PrivacyNotes dosyayı okuyamaz ve içe aktarma sırasında bunu bildirir. .csv dosyasını da kullanabilirsiniz ancak Proton Pass, CSV olarak dışa aktarırken özel öğelerin alanlarını, SSH anahtarlarının içeriğini, klasörleri, ekleri ve geçiş anahtarlarını dahil etmez."
           ]
         },
         {
-          "h": "Neler nereye iniyor",
+          "h": "Öğeler nereye aktarılır?",
           "p": [
-            "Her giriş bilgisi, ek web siteleri, özel alanları ve tarihleriyle birlikte bir [Kasa giriş bilgisi](/tr/help/vault) olur. 2FA anahtarı da gelir, böylece [kodlarınız çalışmaya devam eder](/tr/help/vault-totp); Proton Pass'e kaydettiğiniz geçiş anahtarları da. Bir kaydın hem e-postası hem kullanıcı adı varsa giriş bilgisini kullanıcı adı doldurur, e-posta ise bir alan olur. Notlar not, kartlar kart, kimlikler kimlik, SSH anahtarları SSH anahtarı, Wi-Fi ağları da Wi-Fi ağı olarak gelir. Her hide-my-email takma adı, adresiyle birlikte bir not olur; böylece hangi adresi hangi siteye verdiğinizin listesi sizde kalır. Proton, Proton hesabınız açık olduğu sürece e-postaları iletmeye devam eder. Birden fazla kasa varsa her kasa bir etiket olur. Çöp kutusundaki kayıtlar geride kalır.",
-            "Dışa aktarılan dosya parolalarınızı düz metin olarak tutar. İçe aktarın, her şeyin geldiğini kontrol edin, sonra dosyayı silin."
+            "Her giriş bilgisi ek web siteleri, özel alanları ve tarihleriyle birlikte bir [Kasa giriş bilgisi](/tr/help/vault) olarak aktarılır. 2FA anahtarı da aktarıldığından [kodlarınız çalışmaya devam eder](/tr/help/vault-totp). Proton Pass'e kaydettiğiniz geçiş anahtarları da çalışmaya devam eder. Bir öğede hem e-posta adresi hem kullanıcı adı varsa giriş için kullanıcı adı kullanılır, e-posta adresi ayrı bir alana eklenir. Giriş bilgilerinin eşleştiği adreslerin kapsamını genişletmemek için kısıtlı URL eşleştirme kuralları gizli alanlarda saklanır.",
+            "Özel öğeler Kasanıza aynı türde aktarılır. Gizli alanlar maskeli kalır, metin ve tarih alanları korunur. Bölüm adları alan etiketlerinin başına eklenir. ZIP'e dahil edilen ekli dosyalar ilgili öğeye bağlanır. Klasörler uygulamada iç içe yeniden oluşturulur. Birden fazla kasa varsa her kasa bir etikete veya üst düzey klasöre dönüşür. Notlar not, kartlar kart, kimlikler kimlik, SSH anahtarları SSH anahtarı ve Wi-Fi ağları Wi-Fi ağı olarak aktarılır. Hide-my-email takma adları adresleriyle birlikte not olarak, ek alanları varsa özel öğe olarak saklanır. Çöp kutusundaki öğeler aktarılmaz.",
+            "Daha önce Proton Pass'ten içe aktardınız mı? Önceki sürümler özel öğeleri düz not olarak aktarıyordu. Proton Pass ZIP dosyanızı yeniden içe aktararak bunları maskeli özel öğeler olarak ekleyebilirsiniz. Öğeleri doğruladıktan sonra eski düz notları silebilirsiniz.",
+            "Dışa aktardığınız dosya parolalarınızı ve diğer gizli bilgilerinizi düz metin olarak içerir. Dosyayı içe aktarın, her şeyin aktarıldığını kontrol edin ve ardından dosyayı silin."
           ]
         }
       ]
@@ -1560,6 +2001,30 @@
             "Defter bir klasör olur; içinde her bölüm grubu ve bölüm için bir klasör bulunur. Her sayfa, bölümünün klasöründe OneNote'un oluşturduğu tarihle bir not olur ve bir alt sayfa aynı klasörde sayfasının ardından gelir.",
             "Başlıklar, kalın, italik, altı çizili, renkler, vurgular, madde işaretli ve numaralı listeler, tablolar ve kod paragrafları olduğu gibi gelir. Bir to-do etiketi, yapıldıysa işaretli bir görev listesi öğesi olur; Important veya Question gibi diğer not etiketleri notun etiketleri olur. [Sayfalar arasındaki bağlantılar not bağlantılarına dönüşür](/tr/help/note-links), görseller ve ekli dosyalar da depolama alanınıza aktarılır.",
             "Tek başına bir bölüm dosyası (.one) ya da zipli bir defter klasörü de işe yarar. Kalemle yapılmış çizimlerin, ses kayıtlarının ve denklemlerin burada karşılığı yoktur; içe aktarma önizlemesi bunları sayar. OneNote'un geri dönüşüm kutusundaki sayfalar paketin parçası değildir."
+          ]
+        }
+      ]
+    },
+    "organic-maps": {
+      "app": "Organic Maps",
+      "title": "Organic Maps yer imlerinizi dışa aktarın",
+      "metaTitle": "Organic Maps yer imlerini ve izlerini dışa aktarın - PrivacyNotes",
+      "lead": "Organic Maps'te bir listenin yer imlerini ve izlerini PrivacyNotes'a aktarmak için listenin yanındaki Export KMZ seçeneğini kullanın. Yalnızca bir rota için Export GPX seçeneğini kullanın.",
+      "sections": [
+        {
+          "h": "Organic Maps'ten bir liste kaydedin",
+          "steps": [
+            "Organic Maps'te Bookmarks and Tracks bölümünü açın.",
+            "Liste adının yanındaki üç noktaya dokunun.",
+            "\"Export KMZ\" veya \"Export GPX\" seçeneğini kullanın.",
+            "Paylaşım menüsünden dosyayı cihazınıza kaydedin."
+          ]
+        },
+        {
+          "h": "Liste klasörlerinizi koruyun",
+          "p": [
+            ".kmz dosyasını olduğu gibi içe aktarın. Bir .kml dosyası da kullanabilirsiniz. Birden fazla listeyi birlikte içe aktarmak için .kml veya .gpx dosyalarını tek bir .zip arşivinde toplayın. İçe aktarma aracı başka bir .zip arşivinin içindeki .kmz dosyalarını atlar.",
+            "PrivacyNotes, adlandırılmış KML klasörlerini Notlar bölümünde yeniden oluşturur. Her yer imi adı, açıklaması ve harita işaretiyle birlikte bir nota dönüşür. Her iz için ayrı bir [rota haritası](/tr/help/gpx-tracks) oluşturulur. GPX dosyasında hem izler hem de ara noktalar varsa ara noktalar ilk ize eklenir. Yalnızca ara noktalar varsa her biri ayrı bir nota dönüşür."
           ]
         }
       ]

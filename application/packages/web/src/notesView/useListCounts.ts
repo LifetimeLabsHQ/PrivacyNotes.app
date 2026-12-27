@@ -1,6 +1,9 @@
+import { nativeTask } from '../tasks/extract';
 import { useMemo, useState, useEffect } from 'react';
 import { extractAllTasks } from '../tasks';
 import { resolvePrefs } from '../listPrefs';
+import { isVaultItemType } from '../vaultExpiry';
+import { notesById } from '../notesById';
 import { isHealthOnlyJournal, isCheckIn } from '../notesViewUtils';
 import { setCustomHabitsStore } from '../habitList';
 import { setTaskConfetti, setTaskCheckboxEffects } from '../checkboxConfetti';
@@ -14,47 +17,55 @@ import type { useNoteLists } from './useNoteLists';
  */
 export function useListCounts(args: {
   listedNotes: LocalNote[];
+  taskOwners: LocalNote[];
   userSettings: UserSettings;
   isNoteLocked: (n: LocalNote) => boolean;
   gatedIdsKey: string;
 }) {
-  const { listedNotes, userSettings, isNoteLocked, gatedIdsKey } = args;
-  const starredCount = useMemo(
-    () => listedNotes.filter((n) => n.starred === 1).length,
-    [listedNotes]
-  );
+  const { listedNotes, taskOwners, userSettings, isNoteLocked, gatedIdsKey } = args;
+  const { starredCount, plainNotesCount } = useMemo(() => {
+    let starredCount = 0;
+    let plainNotesCount = 0;
+    for (const n of listedNotes) {
+      if (n.starred === 1) starredCount++;
+      if (n.type === 'note') plainNotesCount++;
+    }
+    return { starredCount, plainNotesCount };
+  }, [listedNotes]);
 
-  // Plain-notes count for sidebar badge (type === 'note' only).
-  const plainNotesCount = useMemo(
-    () => listedNotes.filter((n) => n.type === 'note').length,
-    [listedNotes]
-  );
-
-  // Tasks view - derived from the same `activeNotes` list. Every
-  // `- [ ] …` / `- [x] …` line across non-trashed notes is a task. No
-  // new storage, no new entity: the body of each note IS the task list.
-  // Re-runs whenever any note body changes, which is fine - parsing a
-  // few thousand lines of markdown is instant.
-  const allTasks = useMemo(() => extractAllTasks(listedNotes), [listedNotes]);
+  // The combined projection excludes PIN-gated owners before reading their bodies.
+  const allTasks = useMemo(() => {
+    if (!gatedIdsKey) return extractAllTasks(taskOwners);
+    const gated = new Set(gatedIdsKey.split(' '));
+    return extractAllTasks(taskOwners.filter((n) => !gated.has(n.id)));
+  }, [taskOwners, gatedIdsKey]);
   // The sidebar's Tasks number counts the open lines the pillar would draw,
   // so the badge and the pane never disagree: a line behind the PIN gate is
   // not drawn, and a line inside an ordinary item is not drawn while the
   // pillar's "show tasks in other items" switch is off. The switch lives on
   // the Tasks copy of the list prefs, which is read here whatever view is open.
-  const openTaskCount = useMemo(() => {
-    const showOther = resolvePrefs(userSettings.listPrefs, 'tasks').showNoteTasks;
-    const byId = new Map(listedNotes.map((n) => [n.id, n]));
-    return allTasks.reduce((n, t) => {
-      if (t.checked) return n;
+  const openTasks = useMemo(() => {
+    if (allTasks.length === 0) return [];
+    const prefs = resolvePrefs(userSettings.listPrefs, 'tasks');
+    // Index just the parents for sparse tasks. Above roughly one line per
+    // four rows the extra set costs more than indexing the whole list.
+    let parents: Set<string> | undefined;
+    if (allTasks.length < taskOwners.length / 4) {
+      parents = new Set();
+      for (const task of allTasks) if (!task.checked) parents.add(task.noteId);
+    }
+    const byId = notesById(taskOwners, parents);
+    return allTasks.filter(t => {
+      if (t.checked) return false;
       const parent = byId.get(t.noteId);
-      if (!parent || isNoteLocked(parent)) return n;
-      if (!showOther && parent.type !== 'task') return n;
-      return n + 1;
-    }, 0);
+      if (!parent || isNoteLocked(parent)) return false;
+      if (!prefs.showNoteTasks && !nativeTask(t, parent)) return false;
+      return !((!prefs.showLocked && parent.locked) || (!prefs.showProtected && parent.pinProtected));
+    });
     // gatedIdsKey: the lock predicate is a fresh function each render, and this
     // is the value that changes when its answer does.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [allTasks, listedNotes, userSettings.listPrefs, gatedIdsKey]);
+  }, [allTasks, taskOwners, userSettings.listPrefs, gatedIdsKey]);
   // Quick-add buffer: controlled input at the top of the Tasks view.
   // Enter appends a new `- [ ] …` line to the Reminders note (auto-created
   // on first use). Empty input is a no-op.
@@ -68,8 +79,9 @@ export function useListCounts(args: {
   // stays the default every note opens in. Cleared on reload by design.
   // Persisting this override is deferred, would need a new note field.
   const [editorModeOverrides, setEditorModeOverrides] = useState<Record<string, 'formatted' | 'markdown'>>({});
+  const openTaskCount = openTasks.length;
   return {
-    starredCount, plainNotesCount, allTasks, openTaskCount, taskDraft, setTaskDraft, editorRevision, setEditorRevision,
+    starredCount, plainNotesCount, allTasks, openTasks, openTaskCount, taskDraft, setTaskDraft, editorRevision, setEditorRevision,
     editorModeOverrides, setEditorModeOverrides,
   };
 }
@@ -83,17 +95,20 @@ export function useTypeCounts(args: {
   userSettings: UserSettings;
   isNoteLocked: (n: LocalNote) => boolean;
   gatedIdsKey: string;
+  trackersVisible: boolean;
 }) {
-  const { noteLists, userSettings, isNoteLocked, gatedIdsKey } = args;
-  const { listedNotes, activeNotes } = noteLists;
+  const { noteLists, userSettings, isNoteLocked, gatedIdsKey, trackersVisible } = args;
+  const { listedNotes } = noteLists;
   // Journal count - derived before tagCounts so the sidebar badge stays live.
   // Check-ins without text count only while the list shows them, so the badge
   // and the list agree.
   const showTextless = userSettings.checkIn.showTextless;
-  const journalCount = useMemo(
-    () => listedNotes.filter((n) => n.type === 'journal' && !isHealthOnlyJournal(n) && (showTextless || !isCheckIn(n))).length,
-    [listedNotes, showTextless]
-  );
+  const { showLocked, showProtected } = resolvePrefs(userSettings.listPrefs, 'journal');
+  const journalCount = useMemo(() => {
+    const gated = new Set(gatedIdsKey.split(' '));
+    return listedNotes.filter((n) => n.type === 'journal' && (showLocked || n.locked !== 1) && (showProtected || n.pinProtected !== 1) &&
+      (gated.has(n.id) || (!isHealthOnlyJournal(n) && ((trackersVisible && showTextless) || !isCheckIn(n))))).length;
+  }, [listedNotes, trackersVisible, showTextless, showLocked, showProtected, gatedIdsKey]);
 
   // The person's own habit questions, for the readers not handed the list
   // (the statistics registry, the check-in line, the exports).
@@ -111,29 +126,20 @@ export function useTypeCounts(args: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [listedNotes, gatedIdsKey]);
 
-  // Vault count - structured types only (logins, cards, identities, ssh keys, wi-fi, personas).
-  const vaultCount = useMemo(
-    () => listedNotes.filter((n) => n.type === 'login' || n.type === 'card' || n.type === 'identity' || n.type === 'ssh-key' || n.type === 'wifi' || n.type === 'persona').length,
-    [listedNotes]
-  );
-
-  /** Every live bookmark, unscoped - the pillar count and the duplicate
-   *  guard's reference set (folder/tag scope must not hide a duplicate). */
-  const allLinkNotes = useMemo(
-    () => activeNotes.filter((n) => n.type === 'link'),
-    [activeNotes]
-  );
-  const bookmarksCount = useMemo(
-    () => allLinkNotes.filter((n) => n.archived !== 1).length,
-    [allLinkNotes]
-  );
-  const contactsCount = useMemo(
-    () => listedNotes.filter((n) => n.type === 'contact').length,
-    [listedNotes]
-  );
-  const drawingsCount = useMemo(
-    () => listedNotes.filter((n) => n.type === 'drawing' || n.type === 'canvas' || n.type === 'doodle').length,
-    [listedNotes]
-  );
+  // listedNotes already excludes archived links. The duplicate check uses
+  // the separate live bookmark keys in useNoteLists.
+  const { vaultCount, bookmarksCount, contactsCount, drawingsCount } = useMemo(() => {
+    let vaultCount = 0;
+    let bookmarksCount = 0;
+    let contactsCount = 0;
+    let drawingsCount = 0;
+    for (const { type } of listedNotes) {
+      if (type === 'link') bookmarksCount++;
+      else if (type === 'contact') contactsCount++;
+      else if (type === 'drawing' || type === 'canvas' || type === 'doodle') drawingsCount++;
+      else if (isVaultItemType(type)) vaultCount++;
+    }
+    return { vaultCount, bookmarksCount, contactsCount, drawingsCount };
+  }, [listedNotes]);
   return { showTextless, journalCount, vaultCount, bookmarksCount, contactsCount, drawingsCount };
 }

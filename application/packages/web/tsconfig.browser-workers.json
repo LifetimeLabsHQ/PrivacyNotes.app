@@ -1,0 +1,6 @@
+{
+  // Keep Cloudflare's ambient declarations out of browser workers.
+  "extends": "./tsconfig.worker.json",
+  "files": [],
+  "include": ["src/**/*Worker.ts"]
+}

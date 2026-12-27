@@ -46,9 +46,15 @@ struct State {
     dialogs: usize,
     /// When the app last put another app in front (the browser).
     opened: Option<Instant>,
+    #[cfg(test)]
+    on_wait: Option<std::sync::mpsc::Sender<()>>,
 }
 
-static STATE: Mutex<State> = Mutex::new(State { prompt: false, dialogs: 0, opened: None });
+static STATE: Mutex<State> = Mutex::new(State {
+    prompt: false, dialogs: 0, opened: None,
+    #[cfg(test)]
+    on_wait: None,
+});
 
 /// How long after the app put another app in front no prompt opens: the
 /// other app's window comes up a moment after the call returns.
@@ -125,12 +131,32 @@ pub fn is_open() -> bool {
     OPEN.load(Ordering::SeqCst)
 }
 
+#[cfg(any(target_os = "ios", test))]
+pub(crate) fn lock_keyboard_can_focus(modal_presented: bool) -> bool {
+    !is_open() && !modal_presented
+}
+
+// Android has one contextual activity result per origin. Keep both guards
+// until the plugin answers, including rejection on activity destruction.
+pub fn activity_dialog<T>(run: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
+    let _dialog = dialog();
+    #[cfg(any(target_os = "android", test))]
+    let _callback = {
+        static CALLBACK: Mutex<()> = Mutex::new(());
+        CALLBACK.try_lock().map_err(|_| "busy".to_owned())?
+    };
+    run()
+}
+
 /// Held while a dialog that hands typed text back to the page is open.
-pub struct Dialog(());
+pub struct Dialog { opener: bool }
 
 impl Drop for Dialog {
     fn drop(&mut self) {
         let mut s = state();
+        if self.opener {
+            s.opened = Some(Instant::now());
+        }
         s.dialogs = s.dialogs.saturating_sub(1);
         drop(s);
         CHANGED.notify_all();
@@ -143,10 +169,14 @@ impl Drop for Dialog {
 pub fn dialog() -> Dialog {
     let mut s = state();
     while s.prompt {
+        #[cfg(test)]
+        if let Some(waiting) = s.on_wait.take() {
+            waiting.send(()).unwrap();
+        }
         s = CHANGED.wait(s).unwrap_or_else(PoisonError::into_inner);
     }
     s.dialogs += 1;
-    Dialog(())
+    Dialog { opener: false }
 }
 
 /// Held around a call that puts another app in front (the browser, from
@@ -154,9 +184,17 @@ pub fn dialog() -> Dialog {
 /// during the call or for `OPENED_FOR` after it, so a browser asked for in
 /// the same moment never comes up over the prompt. Blocks, as `dialog`.
 pub fn opener() -> Dialog {
-    let held = dialog();
+    let mut held = dialog();
     state().opened = Some(Instant::now());
+    held.opener = true;
     held
+}
+
+// Keep the original IPC reply pending if a prompt wins. A shortcut must
+// report the OS registration result, including a key taken by another app.
+fn dispatch<I, T>(shortcut: bool, input: I, run: impl FnOnce(I) -> T) -> Result<T, I> {
+    let _registration = shortcut.then(state);
+    if is_open() { Err(input) } else { Ok(run(input)) }
 }
 
 /// The app's invoke handler, with every command that arrives while a prompt
@@ -166,9 +204,11 @@ pub fn opener() -> Dialog {
 pub fn hold<R: Runtime>(handler: impl Fn(Invoke<R>) -> bool + Send + Sync + 'static) -> impl Fn(Invoke<R>) -> bool + Send + Sync + 'static {
     let handler = Arc::new(handler);
     move |invoke: Invoke<R>| {
-        if !is_open() {
-            return handler(invoke);
-        }
+        let shortcut = invoke.message.command() == "set_ninja_shortcut";
+        let invoke = match dispatch(shortcut, invoke, &*handler) {
+            Ok(answer) => return answer,
+            Err(waiting) => waiting,
+        };
         if is_prompt_command(invoke.message.command()) {
             invoke.resolver.reject("busy");
             return true;
@@ -188,8 +228,11 @@ fn release<R: Runtime, H: Fn(Invoke<R>) -> bool + Send + Sync + 'static>(handler
             // Another prompt may have opened since the last look: wait for it too.
             if is_open() {
                 release(handler, invoke);
-            } else {
-                handler(invoke);
+                return;
+            }
+            let shortcut = invoke.message.command() == "set_ninja_shortcut";
+            if let Err(waiting) = dispatch(shortcut, invoke, &*handler) {
+                release(handler, waiting);
             }
         });
     });
@@ -205,11 +248,79 @@ mod tests {
         include_str!("own_storage/commands/wire.rs"),
     );
 
-    // One test, so nothing else in this binary moves the gate while it runs.
+    // The two lifecycle tests share the process-wide prompt.
+    static GATE_TEST: Mutex<()> = Mutex::new(());
+
+    #[test]
+    fn android_activity_retries() {
+        use std::sync::mpsc::channel;
+        use tauri::async_runtime::block_on;
+
+        #[derive(Clone, Copy, Debug)]
+        enum Action { Pick, Permissions }
+        fn launch(action: Action, plugin: impl FnOnce() -> Result<(), String> + Send + 'static) -> Result<(), String> {
+            match action {
+                Action::Pick => block_on(crate::backup_dest::pick_folder(move || {
+                    plugin()?;
+                    Ok(None)
+                })).map(|_| ()),
+                Action::Permissions => block_on(crate::health_sync::launch_permissions(vec!["steps".into()], true, move |metrics, history| {
+                    assert_eq!(metrics, ["steps"]);
+                    assert!(history);
+                    plugin()?;
+                    Ok(serde_json::from_str(r#"{"available":true,"platform":"android"}"#).unwrap())
+                })).map(|_| ()),
+            }
+        }
+        let _exclusive = GATE_TEST.lock().unwrap();
+        let actions = [Action::Pick, Action::Permissions];
+        let timeout = Duration::from_secs(5);
+        for action in actions {
+            let prompt = open().unwrap();
+            let (waiting, blocked) = channel();
+            state().on_wait = Some(waiting);
+            let (destroy, destroyed) = channel();
+            let (ready, started) = channel();
+            let call = std::thread::spawn(move || launch(action, move || {
+                assert!(!is_open());
+                ready.send(()).unwrap();
+                destroyed.recv_timeout(timeout).unwrap()
+            }));
+            blocked.recv_timeout(timeout).expect("must wait behind the prompt");
+            assert!(started.try_recv().is_err());
+            drop(prompt);
+            started.recv_timeout(timeout).unwrap();
+            assert!(open().is_none());
+            for other in actions {
+                assert_eq!(launch(other, || panic!("second launch")), Err("busy".into()));
+            }
+            // Tauri rejects the pending call when its originating activity is destroyed.
+            destroy.send(Err("io".into())).unwrap();
+            assert_eq!(call.join().unwrap(), Err("io".into()), "{action:?}");
+            assert!(open().is_some());
+            for retry in actions {
+                let (ran, result) = channel();
+                assert_eq!(launch(retry, move || {
+                    assert!(open().is_none());
+                    ran.send(()).unwrap();
+                    Ok(())
+                }), Ok(()));
+                result.try_recv().expect("retry reached the plugin");
+            }
+        }
+    }
+
     #[test]
     fn one_prompt_at_a_time_and_never_beside_a_dialog() {
+        let _exclusive = GATE_TEST.lock().unwrap();
         let first = open().expect("the first prompt opens");
+        let register = |key| {
+            assert!(STATE.try_lock().is_err());
+            if key == 7 { Err("taken") } else { Ok(()) }
+        };
+        let pending = dispatch(true, 7, register).unwrap_err();
         assert!(is_open());
+        assert!(!lock_keyboard_can_focus(false));
         assert!(open().is_none(), "a second one waits for the first");
         // A dialog asked for while the prompt is open waits for it to close.
         let waiting = std::thread::spawn(|| {
@@ -221,7 +332,11 @@ mod tests {
         std::thread::sleep(Duration::from_millis(200));
         assert!(!waiting.is_finished(), "the dialog waits while the prompt is open");
         drop(first);
+        assert_eq!(dispatch(true, pending, register), Ok(Err("taken")));
+        assert_eq!(dispatch(true, 8, register), Ok(Ok(())));
         assert!(!is_open());
+        assert!(lock_keyboard_can_focus(false));
+        assert!(!lock_keyboard_can_focus(true));
         assert!(!waiting.join().unwrap(), "it showed only once the prompt had closed");
         // A prompt asked for while such a dialog is open does not open.
         let held = dialog();
@@ -231,7 +346,10 @@ mod tests {
         assert!(again.is_some());
         drop(again);
         // The browser put in front: no prompt for a moment after, then one again.
-        drop(opener());
+        let launch = opener();
+        state().opened = Some(Instant::now() - OPENED_FOR);
+        assert!(open().is_none());
+        drop(launch);
         assert!(open().is_none(), "no prompt right after the browser came up");
         state().opened = Some(Instant::now() - OPENED_FOR);
         assert!(open().is_some(), "the moment has passed");
@@ -277,6 +395,17 @@ mod tests {
         let handlers = lib.matches(".invoke_handler(").count();
         assert_eq!(handlers, 2, "one handler for desktop, one for phones");
         assert_eq!(lib.matches(".invoke_handler(gate::hold(").count(), handlers, "each one through gate::hold");
+    }
+
+    #[test]
+    fn ios_prompt_detaches_the_lock_field_before_presentation() {
+        let ios = body(include_str!("own_storage/prompt/ios.rs"), "present");
+        let hide = ios.find("lock_keyboard::hide(").expect("detach on the UI thread");
+        assert!(hide < ios.find("presentViewController:").expect("present the alert"));
+        let keyboard = include_str!("lock_keyboard.rs");
+        for name in ["show", "retry_focus", "dispatch", "should_change_characters", "delete_backward", "should_return"] {
+            assert!(body(keyboard, name).contains("crate::gate::is_open()"), "{name}");
+        }
     }
 
     // Windows (S1-1, measured on the VM): a full screen from the page activates
@@ -342,17 +471,40 @@ mod tests {
         assert!(include_str!("own_storage/prompt.rs").contains("app.run_on_main_thread(job).is_ok()"), "the subclass is put on from the main thread");
     }
 
+    #[test]
+    fn both_android_result_calls_belong_to_the_originating_webview() {
+        for (plugin, command) in [
+            (include_str!("../plugins/backup-folder/src/lib.rs"), "pick"),
+            (include_str!("../plugins/health-sync/src/lib.rs"), "request_permissions"),
+        ] {
+            let method = body(plugin, command).split("\n    }").next().unwrap();
+            assert!(method.contains("run_mobile_plugin_with_webview"), "{command} needs activity teardown");
+        }
+    }
+
     // The guards live in the commands, which need a running app; this keeps
     // each one from being dropped by a later edit unnoticed.
     #[test]
     fn every_dialog_that_hands_text_back_and_the_opener_take_the_gate() {
         let shell = include_str!("shell_gate.rs");
         let backup = include_str!("backup_dest.rs");
+        let fill = include_str!("fill_copy.rs");
         for (source, name, guard) in [
+            (fill, "fill_open_os_settings", "crate::gate::opener()"),
+            (fill, "fill_cxp_export", "crate::gate::dialog()"),
+            (fill, "fill_cxp_export", "crate::gate::opener()"),
+            (fill, "fill_cxp_import", "crate::gate::dialog()"),
+            (fill, "fill_cxp_import", "crate::gate::opener()"),
             (shell, "save_dialog", "crate::gate::dialog()"),
             (shell, "open_dialog", "crate::gate::dialog()"),
-            (backup, "backup_dest_pick", "crate::gate::dialog()"),
+            (backup, "backup_dest_pick", "pick_folder("),
+            (backup, "pick_folder", "crate::gate::activity_dialog("),
+            (include_str!("health_sync.rs"), "health_sync_request_permissions", "launch_permissions("),
+            (include_str!("health_sync.rs"), "launch_permissions", "crate::gate::activity_dialog("),
+            (include_str!("health_sync.rs"), "health_sync_open_settings", "crate::gate::opener()"),
             (shell, "open_url", "crate::gate::opener()"),
+            (shell, "reveal_item_in_dir", "crate::gate::opener()"),
+            (shell, "start_auth_session", "crate::gate::opener()"),
         ] {
             assert!(body(source, name).contains(guard), "{name} must hold {guard}");
         }
@@ -360,10 +512,17 @@ mod tests {
         assert!(body(include_str!("gate.rs"), "release").contains("if is_open()"));
         // The prompts of adopt and ask_secret record a cancel before the gate goes, and drop it before the check.
         let commands = OWN_STORAGE_COMMANDS;
-        for name in ["own_storage_adopt", "own_storage_ask_secret"] {
+        for (name, answer) in [("own_storage_adopt", "flow.adopt("), ("own_storage_ask_secret", "flow.secret_reply(")] {
             let b = body(commands, name);
             let (cancel, drop_at, check_at) = (b.find("flow.cancelled").unwrap(), b.find("drop(prompt)").unwrap(), b.find("check(&app").unwrap());
-            assert!(cancel < drop_at && drop_at < check_at, "{name}: cancel recorded, then the gate dropped, then the check");
+            let (apply, release) = (b.find(answer).unwrap(), b.rfind("drop(prompt)").unwrap());
+            assert!(cancel < drop_at && drop_at < apply && apply < release && release < check_at, "{name}");
+            assert!(b.contains("flow.answer("));
+        }
+        let watch = body(commands, "ask_to_go_on");
+        assert!(watch.find("flow.restore_continue").unwrap() < watch.find("drop(prompt)").unwrap());
+        for name in ["own_storage_begin", "own_storage_restore_begin"] {
+            assert!(body(commands, name).contains("flow.answer("));
         }
     }
 }

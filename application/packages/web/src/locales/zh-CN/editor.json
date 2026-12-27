@@ -19,7 +19,7 @@
     "pickColor": "选择文字颜色",
     "table": "表格",
     "quote": "引用",
-    "callout": "标注",
+    "callout": "标注与徽章",
     "inlineCode": "行内代码",
     "strikethrough": "删除线",
     "codeBlock": "代码块",
@@ -47,6 +47,8 @@
     "footnote": "脚注",
     "spoiler": "防剧透",
     "copyBox": "复制框",
+    "formatPainter": "格式刷",
+    "formatPainterLocked": "格式刷（已锁定）",
     "customize": "自定义工具栏"
   },
   "align": {
@@ -72,10 +74,24 @@
   },
   "heading": {
     "normalText": "正文",
-    "level": "标题 {{level}}"
+    "level": "标题 {{level}}",
+    "size": "H{{level}} 字号",
+    "sizeScope": "此笔记中的所有 H{{level}} 标题"
+  },
+  "badge": {
+    "tab": "徽章",
+    "edit": "编辑徽章",
+    "text": "徽章文字",
+    "defaultIcon": "默认图标",
+    "remove": "移除徽章",
+    "noIcon": "无图标",
+    "select": "将光标放在文字中，或选择格式一致的标签文字。"
   },
   "callout": {
+    "label": "标注",
+    "tab": "标注",
     "pickerLabel": "插入标注",
+    "customIcon": "自定义图标",
     "remove": "移除标注",
     "collapse": "折叠标注",
     "expand": "展开标注",
@@ -196,6 +212,46 @@
     "hideReplace": "隐藏替换",
     "replacedCount_other": "已替换 {{count}} 处"
   },
+  "vim": {
+    "settings": {
+      "title": "Markdown 视图中的 Vim 按键",
+      "configTitle": "Vim 配置（vimrc）",
+      "tabIntro": "键盘优先的模式化编辑：无需碰鼠标即可移动光标、选择、编辑和运行命令。初次使用 Vim？按 <kbd>i</kbd> 输入文字，按 <kbd>Esc</kbd> 返回导航。",
+      "toggleFrom": "切换入口：",
+      "doorNoteMenu": "… 笔记菜单",
+      "doorFooter": "Markdown 底部栏",
+      "doorNinja": "Ninja（{{key}}）",
+      "useExample": "使用示例",
+      "proTeaser": "Vim 模式和自定义 vimrc 包含在 Pro 中。",
+      "help": "取消映射内置按键会将其关闭。",
+      "browserKeys": "浏览器会保留 <kbd>Ctrl+W</kbd>、<kbd>Ctrl+N</kbd> 和 <kbd>Ctrl+T</kbd>。",
+      "vimrc": "vimrc",
+      "line": "第 {{line}} 行：{{message}}",
+      "more": "Tab 输入四个空格（使用 set noexpandtab 可改为制表符）。:normal 无法读取剪贴板。xmap 等同于 vmap：没有选择模式。compatible、syntax 和 filetype 不起作用。",
+      "refBasics": "基础（从这里开始）",
+      "refPower": "进阶操作",
+      "ref": {
+        "insert": "输入文字（插入模式）",
+        "normal": "返回普通模式",
+        "move": "移动光标",
+        "deleteUndo": "删除行 / 撤销 / 重做",
+        "saveClose": "保存笔记 / 关闭笔记",
+        "textObjects": "更改单词 / 删除引号内容",
+        "visual": "可视 / 行 / 块选择",
+        "macros": "录制与回放宏",
+        "searchReplace": "搜索 / 全部替换",
+        "markdown": "跳转标题 / 重排段落",
+        "formatted": "切换到排版视图"
+      }
+    },
+    "door": {
+      "label": "Vim",
+      "on": "开",
+      "toggleOn": "开启 Vim 按键",
+      "toggleOff": "关闭 Vim 按键",
+      "ninjaDetail": "Markdown 视图中的模式化编辑与 vimrc"
+    }
+  },
   "outline": {
     "show": "显示大纲",
     "showTitle": "大纲（Cmd/Ctrl+Shift+O）",
@@ -291,6 +347,9 @@
     "filter": "按标签筛选"
   },
   "codeBlock": {
+    "diagramAlt": "Mermaid 图表",
+    "diagramFailed": "无法预览此图表。检查语法，或尝试更小的流程图、时序图或 ER 图。",
+    "diagramUnavailable": "无法加载 Mermaid 预览。请检查网络连接后重试。",
     "copyFailed": "复制失败",
     "wrap": "自动换行",
     "showAll_other": "显示全部 {{count}} 行",
@@ -302,7 +361,7 @@
     "titlePlaceholder": "文件名或标题",
     "collapse": "折叠代码块",
     "expand": "展开代码块",
-    "placeholder": "要启用语法高亮，请在上方选择语言。"
+    "placeholder": "输入或粘贴代码。在上方选择语言即可启用语法高亮。"
   },
   "fold": {
     "collapse": "折叠此部分",
@@ -343,6 +402,7 @@
     "back": "返回正文",
     "unused": "未在正文中使用",
     "remove": "移除脚注",
+    "pasteTooLarge": "粘贴的脚注文字过长。复制更少内容后再试。",
     "missing": "没有脚注文本。点击添加。",
     "ariaRef": "脚注 {{n}}",
     "ariaSection": "脚注"

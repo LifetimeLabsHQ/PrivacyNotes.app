@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@notes/shared';
 import { ourBlobBackend } from '../blobStore';
-import { db } from '../db';
+import { db, notesWriteCount } from '../db';
 import { isDemoMode } from '../demo';
 import { fetchQuotaUsage, recalculateQuota } from '../devices';
 import type { ImageStore } from '../imageStore';
@@ -8,9 +8,10 @@ import { isUnsyncedLocalVault } from '../localOnly';
 import { hasQueuedVersions } from '../noteVersions';
 import { collectLiveStorageRefs, drainPendingStorageGC, sweepStorageFolders, type CleanupContext } from '../ownStorageCleanup';
 import { isServerWriteBlocked } from '../syncPause';
+import { canInspectNoteRefs } from '../unopenedRows';
 import { waitingCount } from '../waitingVersions';
 import { ownStorageUpkeep, RECONCILE_GRACE_MS } from './ownStorageUpkeep';
-import { bucketSeenKey, currentVersionActivity, dropLocalCopies, findRefsAnywhere, firstSeen, heldForVersion, HISTORY_BLOB_RETENTION_MS, listBucket, readServerNow, RETIRE_AFTER_MS, uploadAgainWhatIsMissing, uploadAgainWhatThePurgeTook, type PassStore } from './shared';
+import { bucketSeenKey, currentVersionActivity, dropLocalCopies, findRefsAnywhere, incompleteMirror, firstSeen, heldForVersion, HISTORY_BLOB_RETENTION_MS, listBucket, readServerNow, RETIRE_AFTER_MS, uploadAgainWhatIsMissing, uploadAgainWhatThePurgeTook, type PassStore } from './shared';
 import { collectVersionBlobRefs } from './versionRefs';
 
 // ── Orphan reconcile ────────────────────────────────────────────────
@@ -72,17 +73,15 @@ function markReconcileTried(pubkey: string): void {
  * to zero.
  *
  * Deleting a Storage object is immediate and permanent, so this only ever
- * runs with the local mirror provably complete. Five conditions must all
+ * runs when the mirror has no unopened rows or held deletes. These checks must all
  * hold before a single object is removed:
  *
  * 1. No dirty local notes. A pending push means the server has not seen
  *    everything this device has, so counts cannot be compared.
  * 2. The local live-note count equals the server's note_count, taken from a
  *    fresh recalc so the comparison is against a recount rather than a
- *    delta-maintained counter that is allowed to drift. This is the actual
- *    proof that scanning local bodies yields the complete reference set - it
- *    is what the 24h grace in sweepBlobGC substitutes for, and what a device
- *    mid-first-sync will always fail.
+ *    delta-maintained counter that is allowed to drift. A matching count
+ *    alone cannot tell whether the latest body opened (scenarios-blobgc.test.ts).
  * 3. The uuid appears in no local note body, trashed and unconfirmed
  *    tombstones included (findRefsAnywhere).
  * 4. The uuid appears in no note_version snapshot. A blob removed from a
@@ -109,27 +108,7 @@ export async function reconcileOrphanBlobs(
 ): Promise<void> {
   // Same release-floor pause as sweepBlobGC above.
   if (isDemoMode() || isUnsyncedLocalVault() || isServerWriteBlocked() || navigator.onLine === false) return;
-  // Step 3: no mirror is complete while a version waits on the person's storage (waitingVersions.ts).
-  // In `left`, the copy-back of a straggler is the lookup's (ownStorageUse.ts) and the sync pass's
-  // (`retryLeftNotesBack`), never this sweep's.
-  if ((await waitingCount()) > 0) return;
-  // The store this pass lists, fixed now: a choice that changes midway (a
-  // move that switched, say) can neither have one store listed under the
-  // other's gates (T5, below) nor turn a retire on the store in use. Null
-  // while the store is closed on this device. Read before the in-flight
-  // check, so no await sits between that check and its set.
-  const pass: PassStore | null = await (await import('../ownStorageUse')).storeNow(pubkey, ourBlobBackend(supabase, pubkey));
-  if (reconcileInFlight) return;
-
-  const last = Number(localStorage.getItem(RECONCILE_AT_KEY) ?? 0);
-  if (Number.isFinite(last) && Date.now() - last < RECONCILE_INTERVAL_MS) return;
-  if (reconcileRetryBlocked(pubkey)) return;
-
-  reconcileInFlight = true;
-  // Written before the first gate and cleared by the success stamp below, so
-  // every way out of this pass other than completion counts as an attempt -
-  // a gate that returns, a read that throws, a listing that fails.
-  markReconcileTried(pubkey);
+  let ownsReconcile = false;
   // The pass reads under whatever session the client holds at each request,
   // and deletes under the prefix of `pubkey`. A session that moves to another
   // account and back between those reads would hand it another account's
@@ -146,44 +125,50 @@ export async function reconcileOrphanBlobs(
     const { data: sessionData } = await supabase.auth.getSession();
     if (sessionData.session?.user?.app_metadata?.pubkey !== pubkey) return;
 
-    // Pending deletions this device never queued. The device that queued
-    // one may have signed out, which clears its queue, or lost its cancel;
-    // the server purge then removes the object with no reference check. A
-    // reference in this mirror cancels the row. That needs none of the gates
-    // below, which guard deleting: a cancel only keeps an image, a stale
-    // reference keeps an orphan that a later pass reclaims, and a mirror
-    // short of a note cancels less. A failed read or cancel retries at the
-    // next pass.
+    // A positive reference can veto a pending delete even when missing
+    // rows or the daily cooldown rule out proving a file is unused.
     const pending = await imageStore.listPendingGC();
-    if (pending === null) return;
+    if (pending === null || sessionMoved) return;
     const ownQueue = new Set((await db.blobGC.toArray()).map((e) => e.uuid));
     const foreign = pending.filter((uuid) => !ownQueue.has(uuid));
-    if (foreign.length > 0) {
-      const inUse = await findRefsAnywhere(foreign);
-      // A History version holds a picture too: a row whose file only a
-      // version shows is cancelled as well, and so is every one while the
-      // versions cannot be read, since a cancel only keeps a file. The device
-      // that queued it reads History before it removes, but a sign-out clears
-      // its queue, and the server purge checks nothing (beta #197 item 2).
-      const rest = foreign.filter((uuid) => !inUse.has(uuid));
-      if (rest.length > 0) {
-        const serverNow = await readServerNow(supabase);
-        const versionRefs = await collectVersionBlobRefs(
-          supabase,
-          pubkey,
-          encryptionKey,
-          serverNow !== null ? { maxAgeMs: HISTORY_BLOB_RETENTION_MS, nowMs: serverNow } : undefined,
-        );
-        for (const uuid of rest) if (!versionRefs || versionRefs.has(uuid)) inUse.add(uuid);
-      }
-      if (inUse.size > 0) {
-        const taken = await imageStore.cancelPendingGC([...inUse]);
-        if (taken === null) return;
-        await uploadAgainWhatThePurgeTook([...inUse].filter((id) => !taken.has(id)));
-        // The server's count left these bytes out; count them again.
-        await recalculateQuota(supabase);
-      }
+    const live = await findRefsAnywhere(foreign);
+    const cancel = async (ids: string[]) => {
+      if (!ids.length) return true;
+      if (sessionMoved || isServerWriteBlocked()) return false;
+      const taken = await imageStore.cancelPendingGC(ids);
+      if (taken === null || sessionMoved) return false;
+      await uploadAgainWhatThePurgeTook(ids.filter((id) => !taken.has(id)));
+      await recalculateQuota(supabase);
+      return true;
+    };
+    if (!await cancel([...live])) return;
+
+    const last = Number(localStorage.getItem(RECONCILE_AT_KEY) ?? 0);
+    if (Number.isFinite(last) && Date.now() - last < RECONCILE_INTERVAL_MS) return;
+    if (reconcileRetryBlocked(pubkey)) return;
+    if (sessionMoved || reconcileInFlight) return;
+    ownsReconcile = true;
+    reconcileInFlight = true;
+
+    // Only the daily pass reads History. An unreadable set keeps every file.
+    const rest = foreign.filter((uuid) => !live.has(uuid));
+    if (rest.length) {
+      const serverNow = await readServerNow(supabase);
+      const versionRefs = await collectVersionBlobRefs(
+        supabase,
+        pubkey,
+        encryptionKey,
+        serverNow !== null ? { maxAgeMs: HISTORY_BLOB_RETENTION_MS, nowMs: serverNow } : undefined,
+      );
+      if (!await cancel(rest.filter((uuid) => !versionRefs || versionRefs.has(uuid)))) return;
     }
+
+    // An incomplete mirror can veto a deletion for History, but can never
+    // establish that a file is unused.
+    if (await incompleteMirror() || sessionMoved) return;
+    markReconcileTried(pubkey);
+    const pass: PassStore | null = await (await import('../ownStorageUse')).storeNow(pubkey, ourBlobBackend(supabase, pubkey));
+    if (sessionMoved) return;
 
     // Gate 1: nothing of ours is still unpushed, History versions included:
     // a queued one may name a picture no saved version names yet.
@@ -221,28 +206,30 @@ export async function reconcileOrphanBlobs(
     }
 
     // A store closed on this device removes nothing.
-    if (!pass) return;
+    if (!pass || sessionMoved || !(await canInspectNoteRefs(pubkey))) return;
     // With a key record, the device purge and the retire of a move's copies (section 5, 4.5; PR 3).
-    if (!(await ownStorageUpkeep(supabase, pubkey, encryptionKey, imageStore, pass, serverNow, () => sessionMoved))) return;
+    const moved = () => sessionMoved || !pass.current();
+    const upkeep = await ownStorageUpkeep(supabase, pubkey, encryptionKey, imageStore, pass, serverNow, moved);
+    if (!upkeep) return;
 
     // Step 3 (8.6): drain aged pending_storage_gc and sweep n/, h/, s/, i/ with T5 + batch re-checks.
-    if (pass.own && pass.notes === 'storage' && pass.objects) {
-      const liveRefs = await collectLiveStorageRefs(supabase, pubkey, encryptionKey);
+    if (typeof upkeep === 'string' && pass.own && pass.notes === 'storage' && pass.objects) {
+      const liveRefs = await collectLiveStorageRefs(supabase, pubkey, encryptionKey, pass.objects);
       if (liveRefs && !sessionMoved) {
         const cleanupCtx: CleanupContext = {
           supabase,
           pubkey,
           encryptionKey,
           objects: pass.objects,
+          recordNonce: upkeep,
           serverNow,
           graceMs: RECONCILE_GRACE_MS,
           retireAfterMs: RETIRE_AFTER_MS,
           sameStore: pass.same,
-          sessionMoved: () => sessionMoved,
+          sessionMoved: moved,
           canDelete: async () =>
             !(await hasQueuedVersions()) &&
-            (await db.notes.where('dirty').anyOf(1, 2).count()) === 0 &&
-            (((await waitingCount()) === 0)),
+            (await waitingCount()) === 0 && canInspectNoteRefs(pubkey),
         };
         await drainPendingStorageGC(cleanupCtx, liveRefs).catch(() => null);
         await sweepStorageFolders(cleanupCtx, liveRefs).catch(() => null);
@@ -251,9 +238,10 @@ export async function reconcileOrphanBlobs(
 
     // Everything currently in the store under our prefix.
     const objects = await listBucket(pass.backend);
-    if (!objects) return;
+    if (!objects || moved()) return;
     // T5: in a person's own storage, when this device first listed each name.
-    const seen = pass.own ? await firstSeen(bucketSeenKey(pubkey), objects.map((o) => o.uuid), serverNow) : null;
+    const seen = pass.own ? await firstSeen(bucketSeenKey(pubkey), objects.map((o) => o.uuid), serverNow, moved) : null;
+    if (moved()) return;
     await uploadAgainWhatIsMissing(new Set(objects.map((o) => o.uuid)));
     if (objects.length === 0) {
       markReconcileDone();
@@ -304,8 +292,14 @@ export async function reconcileOrphanBlobs(
     // holds once more, right before the removal.
     if (!(await pass.same())) return;
     if (await hasQueuedVersions()) return;
-    if (currentVersionActivity() !== activity) return;
+    if (!(await canInspectNoteRefs(pubkey)) || currentVersionActivity() !== activity) return;
     candidates = candidates.filter((uuid) => !heldForVersion(uuid));
+    if (candidates.length === 0) return;
+    if (await incompleteMirror()) return;
+    const writes = notesWriteCount();
+    const restored = await findRefsAnywhere(candidates);
+    if (writes !== notesWriteCount() || currentVersionActivity() !== activity || isServerWriteBlocked()) return;
+    candidates = candidates.filter((uuid) => !restored.has(uuid) && !heldForVersion(uuid));
     if (candidates.length === 0) return;
     if (sessionMoved) return;
 
@@ -317,6 +311,8 @@ export async function reconcileOrphanBlobs(
     if (removed.length > 0) {
       console.warn('[imageGC] reconcile reclaimed', removed.length, 'orphaned blobs');
       await dropLocalCopies(removed);
+      const queued = removed.filter((id) => foreign.includes(id));
+      if (queued.length) await imageStore.clearPendingGC(queued).catch(() => false);
       await recalculateQuota(supabase);
     }
     markReconcileDone();
@@ -324,6 +320,6 @@ export async function reconcileOrphanBlobs(
     console.warn('[imageGC] reconcile failed:', err);
   } finally {
     subscription.unsubscribe();
-    reconcileInFlight = false;
+    if (ownsReconcile) reconcileInFlight = false;
   }
 }

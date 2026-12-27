@@ -85,17 +85,20 @@ mod navigation;
 mod script_csp;
 /// Phone Health Sync (Apple Health / Health Connect): pure validators + mobile commands.
 mod health_sync;
+/// Mobile OS widgets, dynamic app icon shortcuts, and Blind Drop commands.
+mod mobile_widgets;
 
 /// Links, text and files other apps shared into this one, waiting for the
 /// unlocked app to take them. Compiled everywhere so its tests run on the
 /// host; only the mobile builds expose its commands.
 mod pasteboard;
-use pasteboard::{pasteboard_copy_secret, pasteboard_pictures};
+use pasteboard::{pasteboard_begin_secret_session, pasteboard_clear_pending_secret, pasteboard_copy_secret, pasteboard_pictures};
 mod share_inbox;
+mod totp_links;
 #[cfg(mobile)]
 use share_inbox::{
-    share_catalog_set, share_inbox_clear, share_inbox_list, share_inbox_read, share_inbox_remove,
-    share_limit_set,
+    share_catalog_set, share_inbox_approve, share_inbox_clear, share_inbox_list, share_inbox_read,
+    share_inbox_remove, share_limit_set,
 };
 /// AVIF pictures decoded for the Linux webview, which cannot (GitHub #687).
 #[cfg(desktop)]
@@ -117,6 +120,11 @@ mod gate;
 /// The opener's and the dialog's commands for the main window, as app
 /// commands the gate holds.
 mod shell_gate;
+#[cfg(test)]
+#[path = "../ios_auth_env.rs"]
+mod ios_auth_env;
+#[cfg(desktop)]
+mod export_save;
 /// Where automatic backups go: the folder the person picked, held on this
 /// side, and the staged, checked write into it.
 mod backup_dest;
@@ -135,6 +143,8 @@ mod opened_file;
 /// The pictures of a Markdown file opened without its folder.
 #[cfg(desktop)]
 mod file_pictures;
+#[cfg(desktop)]
+mod markdown_save;
 /// Moving a Markdown folder note into `<root>/.trash/` without widening the fs scope to dot-paths.
 #[cfg(desktop)]
 mod markdown_trash;
@@ -172,12 +182,10 @@ const LINUX_INSPECTOR_ENV: [&str; 2] = ["WEBKIT_INSPECTOR_SERVER", "WEBKIT_INSPE
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    // reqwest is built with `rustls-no-provider` (the clipper pins its own
-    // provider in clip_fetch.rs), and that feature reaches every reqwest
-    // client in the build, Tauri's own included: the dev-server proxy of a
-    // phone dev build, and the updater. A client built with no process-wide
-    // provider panics, so the app installs ring as that provider before any
-    // client exists. An Err only means one was installed already.
+    // reqwest uses `rustls-no-provider` (clip_fetch.rs pins its own), so every
+    // Tauri client needs a process-wide default before it starts. Stay on ring
+    // across desktop and mobile targets instead of aws-lc-rs's native build.
+    #[allow(deprecated)]
     let _ = rustls::crypto::ring::default_provider().install_default();
 
     // On Linux and macOS, no launch argument after argv[0] reaches the
@@ -259,9 +267,7 @@ pub fn run() {
     // single-instance MUST be the first plugin registered. With the
     // deep-link feature it forwards a privacynotes:// link (a note shortcut,
     // `privacynotes://note/<id>`) or a file path caught by a second launch to
-    // the running instance, instead of letting that copy start fresh. The
-    // desktop sign-in no longer returns through the scheme: it ends on a page
-    // that shows a code the person pastes (web/auth-desktop-page.ts).
+    // the running instance, instead of letting that copy start fresh.
     // Desktop only.
     #[cfg(desktop)]
     let builder = if !launch::rendezvous_is_ours(context.config()) {
@@ -270,12 +276,11 @@ pub fn run() {
         builder.plugin(tauri_plugin_single_instance::init(|app, args, cwd| {
         // `--ninja` is the Ninja key on Wayland, bound in the system settings.
         if launch::wants_ninja_box(&args) {
-            ninja::summon(app);
+            ninja::pressed(app);
             return;
         }
         // A second launch carrying a file path is a double-click while we are
-        // already running. The args were discarded here until file
-        // associations existed; now they are the whole point of the callback.
+        // already running.
         opened_file::queue_args(args.into_iter().map(Into::into), Some(cwd.into()));
         // Also out of the tray, where the window is hidden (tray.rs).
         tray::reveal(app);
@@ -305,13 +310,8 @@ pub fn run() {
     // process plugin powers the updater's "Restart" button (relaunch()).
     // window-state persists the main window's size/position across launches;
     // the About window stays out so it always opens centered at its fixed size.
-    // persisted-scope restores the fs scope the folder picker, Save As and
-    // `take_pending_opens` widened in an earlier run. The capability grants
-    // carry no static allow, so without it a picked folder is
-    // refused after every restart. It must come after the fs plugin.
     #[cfg(desktop)]
     let builder = builder
-        .plugin(tauri_plugin_persisted_scope::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
         .plugin(
@@ -348,6 +348,8 @@ pub fn run() {
     // capability entry: only src/fill_copy.rs reaches it, from Rust.
     #[cfg(mobile)]
     let builder = builder.plugin(tauri_plugin_phone_autofill::init());
+    #[cfg(mobile)]
+    let builder = builder.plugin(tauri_plugin_mobile_widgets::init());
 
     // Phone Health Sync native bridge (plugins/health-sync). No capability
     // entry: only src/health_sync.rs reaches it, from Rust. Compiled in on
@@ -385,23 +387,17 @@ pub fn run() {
     #[cfg(feature = "own-storage")]
     let builder = builder.manage(own_storage::commands::State::default());
 
-    // App-defined commands. build.rs declares each one in an app manifest, so
-    // a window calls only the ones a capability grants it: the main window
-    // every one (capabilities/app-commands.json), the Ninja box ninja_dismiss
-    // (ninja.json), the About window none (beta issue 167). A command added
-    // here goes into APP_COMMANDS in build.rs and app-commands.json too, or
-    // the web view's call is refused. The biometric pair is registered on every platform and
-    // answers "unavailable" where no OS gate exists (Linux), so the frontend can
-    // always ask and fall back to WebAuthn on a false. The updater command is
-    // desktop-only, which is the only reason there are two lists. Both go
-    // through `gate::hold`: while the prompt for a storage secret is open,
-    // every app command waits until it closes (own-storage.md, PR 4, rule 13).
+    // build.rs declares the commands. Main holds them through app-commands.json
+    // and fullscreen.json, Ninja holds its relay and dismiss, and About holds none.
+    // Both platform handlers wait for the storage prompt (gate.rs, rule 13).
     #[cfg(desktop)]
     let builder = builder.invoke_handler(gate::hold(tauri::generate_handler![
         updater::can_self_update,
         updater::is_scoop_install,
+        updater::updater_request,
         updater::updater_target_info,
         updater::prepare_update_restart,
+        totp_links::take_deep_links,
         biometric_commands::biometric_available,
         biometric_commands::biometric_authenticate,
         biometric_commands::biometric_key_create,
@@ -414,6 +410,8 @@ pub fn run() {
         opened_file::take_pending_opens,
         opened_file::read_opened_file,
         file_pictures::grant_file_picture,
+        markdown_save::same_markdown_file,
+        markdown_save::replace_markdown_file,
         markdown_trash::trash_markdown_file,
         folder_scope::forget_folder_scope,
         shell_commands::markdown_assoc_status,
@@ -426,6 +424,8 @@ pub fn run() {
         shell_commands::set_title_bar_colors,
         pasteboard_pictures,
         pasteboard_copy_secret,
+        pasteboard_begin_secret_session,
+        pasteboard_clear_pending_secret,
         clip_fetch,
         decode_avif,
         cli_status,
@@ -439,6 +439,7 @@ pub fn run() {
         app_icon::set_app_icon,
         ninja::set_ninja_shortcut,
         ninja::ninja_dismiss,
+        ninja::ninja_message,
         autostart::autostart_enabled,
         autostart::set_autostart,
         autostart::finish_login_start,
@@ -463,6 +464,9 @@ pub fn run() {
         shell_gate::reveal_item_in_dir,
         shell_gate::save_dialog,
         shell_gate::open_dialog,
+        export_save::save_export,
+        shell_gate::apply_file_window,
+        shell_gate::set_main_fullscreen,
         #[cfg(feature = "own-storage")]
         own_storage::commands::own_storage_begin,
         #[cfg(feature = "own-storage")]
@@ -495,6 +499,7 @@ pub fn run() {
     });
     #[cfg(mobile)]
     let builder = builder.invoke_handler(gate::hold(tauri::generate_handler![
+        totp_links::take_deep_links,
         biometric_commands::biometric_available,
         biometric_commands::biometric_authenticate,
         biometric_commands::biometric_key_create,
@@ -509,12 +514,15 @@ pub fn run() {
         shell_commands::lock_keyboard_hide,
         share_inbox_list,
         share_inbox_read,
+        share_inbox_approve,
         share_inbox_remove,
         share_inbox_clear,
         share_limit_set,
         share_catalog_set,
         pasteboard_pictures,
         pasteboard_copy_secret,
+        pasteboard_begin_secret_session,
+        pasteboard_clear_pending_secret,
         app_icon::get_app_icon,
         app_icon::set_app_icon,
         clip_fetch,
@@ -553,7 +561,16 @@ pub fn run() {
         health_sync::health_sync_request_permissions,
         health_sync::health_sync_read_days,
         health_sync::health_sync_open_settings,
+        mobile_widgets::widget_session_set,
+        mobile_widgets::widget_snapshot_set,
+        mobile_widgets::widget_outbox_list,
+        mobile_widgets::widget_outbox_remove,
+        mobile_widgets::widget_outbox_clear,
+        mobile_widgets::widget_take_action,
+        mobile_widgets::widget_shortcuts_set,
         shell_gate::open_url,
+        #[cfg(target_os = "ios")]
+        shell_gate::start_auth_session,
         shell_gate::save_dialog,
         #[cfg(feature = "own-storage")]
         own_storage::commands::own_storage_begin,
@@ -585,11 +602,16 @@ pub fn run() {
     // scroll pin (scroll_pin.rs). On desktop the
     // first finished load shows the main window (`tray::show`).
     // One handler for both: a second `on_page_load` replaces the first.
-    #[cfg(any(target_os = "ios", desktop))]
+    #[cfg(any(target_os = "ios", desktop, feature = "own-storage"))]
     let builder = builder.on_page_load(|webview, payload| {
-        #[cfg(desktop)]
         if payload.event() == tauri::webview::PageLoadEvent::Started {
+            #[cfg(desktop)]
             bridge::on_main_page_load_started(webview.label());
+            #[cfg(feature = "own-storage")]
+            if webview.label() == "main" {
+                use tauri::Manager;
+                own_storage::commands::on_reload(webview.app_handle().clone());
+            }
         }
         if payload.event() == tauri::webview::PageLoadEvent::Finished {
             #[cfg(target_os = "ios")]
@@ -636,6 +658,13 @@ pub fn run() {
 
     builder
         .setup(|app| {
+            totp_links::listen(app.handle());
+            // Only durable grants seed the live scopes. Assets follow later
+            // session grants without writing them back to disk.
+            #[cfg(desktop)]
+            folder_scope::restore_saved(app.handle());
+            #[cfg(desktop)]
+            asset_scope::watch(app.handle());
             window_shell::build_main_window(app)?;
             // The webview keeps its storage, the wrapped phrase and the key
             // beside it included, in the app's own folders. Linux creates a
@@ -665,15 +694,6 @@ pub fn run() {
                 std::thread::spawn(move || cli_install::refresh_at_launch(&handle));
                 bridge::cleanup_stale_at_launch(app.handle());
             }
-            // A Markdown folder forgotten in this run stays out of the saved
-            // fs scope after every later grant (folder_scope.rs).
-            #[cfg(desktop)]
-            folder_scope::watch(app.handle());
-            // The asset protocol has no static allow: it reads what the fs
-            // scope holds, restored by persisted-scope above, and every later
-            // grant (asset_scope.rs).
-            #[cfg(desktop)]
-            asset_scope::watch(app.handle());
             #[cfg(target_os = "windows")]
             {
                 use tauri::Manager;
@@ -698,26 +718,9 @@ pub fn run() {
             #[cfg(desktop)]
             {
                 use tauri::Manager;
-                // Cold start from a double-click on Windows and Linux: the path
-                // is in our own argv. macOS does not use argv for this - it
-                // sends an Apple Event, handled by RunEvent::Opened below.
-                //
-                // `args_os` and not `args`: `std::env::args()` panics on any
-                // argument that is not valid Unicode, and a Linux file name is a
-                // byte string with no encoding guarantee at all. This read is
-                // not what keeps such a launch alive: the plugins call
-                // `std::env::args()` inside `Builder::build`, before `setup`,
-                // so on Linux and macOS `run()` drops those arguments and
-                // restarts before the builder exists. A path that will not
-                // convert is dropped rather than lossily mangled: the frontend
-                // takes a path as a `String`, so a replacement-character path
-                // could not be read anyway and would only fail later, in a
-                // place that does not name the cause.
-                //
-                // A relative path is read from the folder the start was typed
-                // in, as a second launch's is (beta #200, item 1). Skip replayed
-                // launch arguments after an explicit updater restart (NSIS /ARGS
-                // and relaunch() forward the original process argv).
+                // Windows and Linux pass cold-start files in argv. Use args_os
+                // to avoid Unicode panics and resolve relative paths from the launch
+                // directory. Updater restarts replay argv and would reopen those files.
                 if updater::consume_update_restart_marker(app.handle()) {
                     updater::RELAUNCH_SUPPRESSED_ARGS.store(true, std::sync::atomic::Ordering::SeqCst);
                 } else {
@@ -764,7 +767,6 @@ pub fn run() {
             // nothing, which is the right answer at that point.
             privacy_screen::observe();
 
-            let _ = &app;
             Ok(())
         })
         .build(context)

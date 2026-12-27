@@ -7,14 +7,17 @@ import { isDemoMode, proUnlocked } from './demo';
 import type { UserSettings } from './userSettings';
 import type { LeakResults } from './userSettingsShape';
 import { DetailGroup, DetailRow } from './detailPane';
-import { ArrowSquareOut, ShieldCheck } from './icons';
+import { ArrowSquareOut, CaretDown, ShieldCheck } from './icons';
 import { intlLocale } from './languages';
+import { liveAccount, signInStamp, signedOutSince, type SignInStamp } from './liveSignIn';
 import { leakResultOf, pwnedCount, recordLeakCheck } from './passwordLeaks';
 import { formatInstant, formatRelative } from './intlFormat';
 import { IconUpgrade } from './proMark';
-import { ATTACKS, reusedCountOf, subscribeWeakLogins, weakLoginsVersion, type Attack, type CrackTime, type PartKind, type PasswordPart, type PasswordRating, type StrengthTip, type StrengthWarning } from './passwordStrength';
+import { ReusedLoginsContext } from './reusedLogins';
+import { LinkedLoginButton } from './vaultItem/viewParts';
+import { ATTACKS, subscribeWeakLogins, weakLoginsVersion, type Attack, type CrackTime, type PartKind, type PasswordPart, type PasswordRating, type StrengthTip, type StrengthWarning } from './passwordStrength';
 import { TIER_FILL, TIER_SEGMENTS, TIER_TEXT, usePasswordRating, useStrengthNames } from './PasswordStrengthLine';
-import { Button, Checkbox } from './ui';
+import { Button, Checkbox, Switch } from './ui';
 
 /* A login's password strength in view mode, everything zxcvbn-ts says about
  * it: the line under the password (the tier and the time to crack it), and
@@ -134,15 +137,28 @@ function RatingLine({ rating: { strength, crackTime } }: { rating: PasswordRatin
   );
 }
 
+/* Remember an explicit choice across the form and view on this device (#1295). */
+const HEALTH_FOLDED_KEY = 'privacynotes.passwordHealthFolded';
+function readHealthFolded(): boolean {
+  try { return localStorage.getItem(HEALTH_FOLDED_KEY) !== '0'; } catch { return true; }
+}
+function writeHealthFolded(folded: boolean): void {
+  try {
+    localStorage.setItem(HEALTH_FOLDED_KEY, folded ? '1' : '0');
+  } catch { /* private mode: the fold lasts until the view closes */ }
+}
+
 /** The Password strength section of a login in view mode. `revealed`
  *  (the eye, or the peek key) lets the parts show the password's own text. */
 export function PasswordHealth({ password, username, url, revealed, note }: { password: string; username: string; url: string; revealed: boolean; note?: { id: string; updatedAt: string } }) {
   const { t } = useTranslation('auth');
   const rating = usePasswordRating(password, username, url);
+  const [open, setOpen] = useState(() => !readHealthFolded());
   if (!rating) return null;
   const weak = rating.strength === 'weak' || rating.strength === 'fair';
+  const fold = { open, onOpenChange: (next: boolean) => { setOpen(next); writeHealthFolded(!next); } };
   return (
-    <DetailGroup heading={t('loginForm.healthHeading')}>
+    <DetailGroup heading={t('loginForm.healthHeading')} fold={fold}>
       {weak && rating.warning && (
         <DetailRow label={t('loginForm.healthWhy')}>
           <span className={TIER_TEXT[rating.strength]}>{t(WARNING_KEYS[rating.warning])}</span>
@@ -168,27 +184,32 @@ export function PasswordHealth({ password, username, url, revealed, note }: { pa
       <DetailRow label={t('loginForm.healthGuesses')}>
         <Guesses log10={rating.guessesLog10} />
       </DetailRow>
-      {note && <ReusedRow note={note} />}
-      {!isDemoMode() && (
-        <DetailRow label={t('loginForm.healthLeaks')} multiline>
-          <LeakCheck password={password} note={note} />
-        </DetailRow>
-      )}
+      {!isDemoMode() && <LeaksRow password={password} note={note} />}
     </DetailGroup>
   );
 }
 
-/** A saved login whose password another open login also holds (the
- *  Vault's Reused passwords filter). */
-function ReusedRow({ note }: { note: { id: string; updatedAt: string } }) {
+const REUSE_PAGE = 20;
+
+export function ReusedLogins({ note, openNote }: { note: { id: string; updatedAt: string }; openNote: (id: string) => void }) {
   const { t } = useTranslation('auth');
-  useSyncExternalStore(subscribeWeakLogins, weakLoginsVersion);
-  const others = reusedCountOf(note);
-  if (!others) return null;
+  const matches = useContext(ReusedLoginsContext);
+  const { id, updatedAt } = note;
+  const others = useMemo(() => matches({ id, updatedAt }), [matches, id, updatedAt]);
+  const [open, setOpen] = useState(false);
+  const [limit, setLimit] = useState(REUSE_PAGE);
+  if (!others.length) return null;
   return (
-    <DetailRow label={t('shell:dashboard.vaultScore.reused')}>
-      <span className="text-warning">{t('loginForm.reusedBy', { count: others })}</span>
-    </DetailRow>
+    <DetailGroup heading={t('loginForm.reusedBy', { count: others.length })} fold={{ open, onOpenChange: setOpen }}>
+      {open && others.slice(0, limit).map((login) => (
+        <LinkedLoginButton key={login.id} login={login} openNote={openNote} />
+      ))}
+      {others.length > limit && (
+        <Button variant="secondary" icon={<CaretDown />} className="w-full" onClick={() => setLimit(limit + REUSE_PAGE)}>
+          {t('notes:graph.showMoreRows', { count: Math.min(REUSE_PAGE, others.length - limit) })}
+        </Button>
+      )}
+    </DetailGroup>
   );
 }
 
@@ -232,21 +253,25 @@ function Guesses({ log10 }: { log10: number }) {
 
 type Leak = { state: 'idle' } | { state: 'asking' } | { state: 'checking' } | { state: 'done'; count: number } | { state: 'failed' };
 
-/** The leak check is Pro. `pro` says whether it runs; without it the window
- *  still opens, as a teaser whose button opens the upgrade window. `ask` is
- *  `confirmLeakCheck`, and `stopAsking` the window's "Don't ask again", which
- *  turns it off on every device. Given by the pane that shows the Vault item;
- *  without one the check is locked. */
-export const LeakCheckAsk = createContext<{ pro: boolean; onUpgrade?: () => void; ask: boolean; stopAsking?: () => void; save?: (r: LeakResults) => void }>({ pro: false, ask: true });
+/** The leak check is Pro: without `pro` the window is a teaser that opens
+ *  the upgrade window. `ask` is `confirmLeakCheck` ("Don't ask again" calls
+ *  `stopAsking`), `enabled` is `leakChecks` (the Leaks row's switch calls
+ *  `setEnabled`). Given by the Vault item's pane; without one it is locked. */
+export const LeakCheckAsk = createContext<{ pro: boolean; onUpgrade?: () => void; ask: boolean; stopAsking?: () => void; save?: (r: LeakResults) => void; enabled: boolean; setEnabled?: (on: boolean) => void }>({ pro: false, ask: true, enabled: true });
 
 /** The `LeakCheckAsk` value, for the Vault item pane and the Vault list. */
-export function leakCheckAskValue(isPro: boolean, settings: UserSettings, mutateSettings: (f: (prev: UserSettings) => UserSettings) => void, setShowUpgrade: (next: { trigger: 'leakCheck' }) => void) {
+export function leakCheckAskValue({ isPro, pubkey }: { isPro: boolean; pubkey: string }, settings: UserSettings, mutateSettings: (f: (prev: UserSettings) => UserSettings, since?: SignInStamp) => void, setShowUpgrade: (next: { trigger: 'leakCheck' }) => void) {
+  const since = { ...signInStamp(), stillCurrent: () => liveAccount() === pubkey };
   return {
     pro: proUnlocked(isPro),
     onUpgrade: () => setShowUpgrade({ trigger: 'leakCheck' }),
     ask: settings.confirmLeakCheck,
     stopAsking: () => mutateSettings((prev) => ({ ...prev, confirmLeakCheck: false })),
-    save: (leakResults: LeakResults) => mutateSettings((prev) => ({ ...prev, leakResults })),
+    save: (leakResults: LeakResults) => {
+      if (!signedOutSince(since)) mutateSettings((prev) => prev.leakChecks ? { ...prev, leakResults } : prev, since);
+    },
+    enabled: settings.leakChecks,
+    setEnabled: (leakChecks: boolean) => mutateSettings((prev) => ({ ...prev, leakChecks })),
   };
 }
 
@@ -322,6 +347,29 @@ export function LeakCheckConfirm({ count, onConfirm, onClose }: { count: number;
   );
 }
 
+/** Keep the synced switch with its label and the per-login action in the value column. */
+function LeaksRow({ password, note }: { password: string; note?: { id: string; updatedAt: string } }) {
+  const { t } = useTranslation('auth');
+  const { enabled, setEnabled } = useContext(LeakCheckAsk);
+  const label = setEnabled ? (
+    <Switch
+      label={t('loginForm.leakChecksLabel')}
+      labelClassName="text-small"
+      className="!gap-2 @min-[24rem]/row:min-h-8"
+      checked={enabled}
+      onChange={setEnabled}
+    />
+  ) : t('loginForm.healthLeaks');
+  return (
+    <DetailRow label={label} multiline>
+      <HelpChip surface="leakCheck" className="justify-center mb-1 @min-[24rem]/row:min-h-9" />
+      {enabled ? <LeakCheck password={password} note={note} /> : (
+        <span className="text-small text-pn-muted">{t('loginForm.leakChecksOff')}</span>
+      )}
+    </DetailRow>
+  );
+}
+
 /** Check for leaks (Pro): one Pwned Passwords range lookup, only on a press,
  *  after the window that says what is sent unless "Don't ask again" was
  *  ticked. A free account always gets the window, as the Pro teaser. A saved
@@ -341,11 +389,13 @@ function LeakCheck({ password, note }: { password: string; note?: { id: string; 
   shown.current = { password, id: note?.id };
   const check = () => {
     setLeak({ state: 'checking' });
+    const since = signInStamp();
     const asked = { password, note };
     const current = () => shown.current.password === asked.password && shown.current.id === asked.note?.id;
     pwnedCount(password).then(
       (count) => {
         // A saved login's result is kept for the version that was checked.
+        if (signedOutSince(since)) return;
         const saved = asked.note ? recordLeakCheck(asked.note, count) : null;
         if (saved) save?.(saved);
         if (current()) setLeak(asked.note ? { state: 'idle' } : { state: 'done', count });
@@ -357,6 +407,7 @@ function LeakCheck({ password, note }: { password: string; note?: { id: string; 
   const ask1 = () => (ask || !pro ? setLeak({ state: 'asking' }) : check());
   return (
     <span className="flex flex-col items-start gap-1.5">
+      <span className="text-meta text-pn-muted"><LeakCheckWhat count={1} /></span>
       {result && (
         <span className={result.count > 0 ? 'text-danger font-medium' : 'text-success font-medium'}>
           {result.count > 0 ? t('auth:loginForm.leakFound', { count: result.count, times: new Intl.NumberFormat(intlLocale()).format(result.count) }) : t('auth:loginForm.leakNone')}
@@ -371,8 +422,6 @@ function LeakCheck({ password, note }: { password: string; note?: { id: string; 
         </Button>
       )}
       {leak.state === 'failed' && <span className="text-meta text-danger">{t('auth:loginForm.leakFailed')}</span>}
-      <span className="text-meta text-pn-muted"><LeakCheckWhat count={1} /></span>
-      <HelpChip surface="leakCheck" />
       {/* The window closes after its confirm too: only a cancel goes back to idle. */}
       {leak.state === 'asking' && <LeakCheckConfirm count={1} onConfirm={check} onClose={() => setLeak((l) => (l.state === 'asking' ? { state: 'idle' } : l))} />}
     </span>

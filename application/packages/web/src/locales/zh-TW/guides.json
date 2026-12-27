@@ -2,7 +2,7 @@
   "page": {
     "importTitle": "匯入 PrivacyNotes",
     "importSteps": [
-      "開啟 PrivacyNotes，前往設定 > 轉移。",
+      "開啟 PrivacyNotes，前往「設定 > 備份與儲存空間 > 從其他應用程式匯入」。",
       "選 **{{app}}** 當來源。",
       "把剛剛匯出的檔案拖進來，或點一下選檔。",
       "看一下預覽會匯入什麼，再開始匯入。"
@@ -35,6 +35,306 @@
           "p": [
             "每筆登入資訊都會成為帶有 2FA 金鑰的[保險庫登入資訊](/tw/help/vault)，所以[你的驗證碼可以繼續使用](/tw/help/vault-totp)，額外的網站與自訂欄位也會一併帶過來。卡片會成為卡片，身分會成為身分，無線路由器會成為 Wi-Fi 網路。安全筆記，或護照等其他任何項目，會成為筆記。標籤仍是標籤，巢狀標籤也一樣，最愛項目匯入後會自動釘選，已封存的項目則會進入封存。附加的檔案不會帶過來：請從 1Password 儲存這些檔案，再附加到這裡。",
             "匯出檔以明文保存你的密碼。匯入後請確認一切都已到齊，再把檔案刪除。"
+          ]
+        }
+      ]
+    },
+    "aliasvault": {
+      "app": "AliasVault",
+      "title": "匯出你的 AliasVault 密碼",
+      "metaTitle": "如何匯出 AliasVault 密碼 - PrivacyNotes",
+      "lead": "從 AliasVault 網頁版匯出未加密的 .avux 檔案，就能將密碼、筆記、資料夾和附件匯入 PrivacyNotes。",
+      "sections": [
+        {
+          "h": "從網頁版儲存一個檔案",
+          "steps": [
+            "在你信任的電腦上解鎖 AliasVault。",
+            "開啟右上角的帳號選單，選擇 **Import / Export**。",
+            "在 **Export Vault** 下選擇 **Export unencrypted vault (.avux)**。",
+            "閱讀警告後選擇 **Confirm**，輸入你的 AliasVault 主密碼，再確認匯出。請勿修改下載的檔案。"
+          ],
+          "img": {
+            "src": "/help/img/aliasvault-export.webp",
+            "alt": "AliasVault 的匯出選項，中間是「Export unencrypted vault (.avux)」，下方是「Export to CSV」。",
+            "width": 1576,
+            "height": 501
+          },
+          "p": [
+            "任何取得這個檔案的人都能讀取你的密碼。請將檔案存放在只有你能存取的地方。如果你有加密的 .avex 備份，請在 AliasVault 中開啟它，再匯出一份新的 .avux 檔案。"
+          ]
+        },
+        {
+          "h": "如果你已經有 CSV 檔案",
+          "p": [
+            "即使匯入的是 .csv 檔案，也請在 PrivacyNotes 中選擇 AliasVault。每筆登入資訊都會保留目前的密碼、網站、備註和第一把 2FA 金鑰。卡片和筆記也會一併匯入。",
+            "若要匯入身分、Wi-Fi 網路、密碼金鑰、檔案、標籤和自訂欄位，請使用 .avux 檔案。CSV 也不含自動填入的排除設定。"
+          ]
+        },
+        {
+          "h": "切換前先檢查匯入的項目",
+          "p": [
+            "在[保險庫](/tw/help/vault)中開啟一筆登入資訊。如果原本同時有使用者名稱和電子郵件別名，可在額外欄位中找到別名地址。郵件仍由 AliasVault 轉寄。匯入時只會帶入目前的值，如果需要密碼歷史記錄，請保留 AliasVault。",
+            "在預覽中檢查是否有略過的密碼金鑰和檔案。試著登入一次，並比對兩邊的 2FA 驗證碼。額外的金鑰會保留在隱藏欄位中。安全筆記會出現在「筆記」中，如果有額外欄位，則會匯入為「保險庫」中的自訂項目。"
+          ]
+        }
+      ],
+      "importSteps": [
+        "在 PrivacyNotes 中開啟 **設定 > 備份與儲存空間 > 從其他應用程式匯入**。",
+        "選擇 **AliasVault**，再選取你的 .avux 或 .csv 檔案。",
+        "檢查預覽內容和所有警告，再開始匯入。",
+        "確認匯入的項目後，請刪除未加密的匯出檔，再到垃圾桶中永久刪除這個檔案。"
+      ]
+    },
+    "aegis": {
+      "app": "Aegis Authenticator",
+      "title": "匯出你的 Aegis Authenticator 驗證碼",
+      "metaTitle": "如何匯出 Aegis Authenticator 驗證碼 - PrivacyNotes",
+      "lead": "將 Aegis Authenticator 的驗證碼匯出為未加密的 JSON 檔案。PrivacyNotes 會為每個以時間為基礎的驗證碼建立一筆新的保險庫登入資訊。",
+      "sections": [
+        {
+          "h": "在 Android 上儲存 Aegis 密碼庫",
+          "steps": [
+            "在 Aegis 中開啟選單並點一下 **Settings**，選擇 **Import & Export > Export**。",
+            "選擇 **Aegis (.JSON)**。包含所有群組以搬移整個密碼庫。",
+            "針對這份副本關閉 **Encrypt the vault**。閱讀警告後選取 **I understand the risk**，再點 **OK**，並將檔案儲存在你的裝置上。"
+          ],
+          "p": [
+            "任何拿到這份未加密檔案的人都能產生你的驗證碼。請將它保存在你的裝置上，確認匯入無誤後就刪除這份暫時副本。",
+            "PrivacyNotes 支援讀取 Aegis 密碼庫版本 1（資料庫版本 3）。群組會變成標籤，備註與最愛也會一併帶過來，圖示與顯示順序則會留在 Aegis。"
+          ]
+        }
+      ],
+      "importSteps": [
+        "在 PrivacyNotes 中，開啟 **設定 > 備份與儲存空間 > 從其他應用程式匯入**。",
+        "在 **驗證器** 底下選擇 **Aegis Authenticator**，選取 **匯入** 並選擇該 .json 檔案。",
+        "檢查預覽以及任何已略過的項目。確認一次即可，再次匯入會建立另外的登入資訊。",
+        "開啟 **保險庫**，將篩選條件從 **全部** 改為 **2FA 驗證碼**，並將新驗證碼與 Aegis Authenticator 逐一比對。在確認每個帳號（包括已略過的項目）都能正常存取之前，請保留原本的應用程式。"
+      ]
+    },
+    "bitwarden-authenticator": {
+      "app": "Bitwarden Authenticator",
+      "title": "匯出你的 Bitwarden Authenticator 驗證碼",
+      "metaTitle": "如何匯出 Bitwarden Authenticator 驗證碼 - PrivacyNotes",
+      "lead": "將 Bitwarden Authenticator 的驗證碼匯出為未加密的 JSON 檔案。PrivacyNotes 會為每個以時間為基礎的驗證碼建立一筆新的保險庫登入資訊。",
+      "sections": [
+        {
+          "h": "匯出儲存在這台裝置上的驗證碼",
+          "steps": [
+            "在 Bitwarden Authenticator 中開啟 **Settings > Export**。",
+            "在 **File format** 底下選擇 **.json**。",
+            "選取 **Export items**，確認匯出並將檔案儲存在本機。"
+          ],
+          "p": [
+            "任何拿到這份未加密檔案的人都能產生你的驗證碼。請將它保存在你的裝置上，確認匯入無誤後就刪除這份暫時副本。",
+            "已同步的驗證碼不會包含在這個檔案裡。請參閱 [Bitwarden 密碼管理器指南](/tw/help/import/bitwarden)，連同密碼一起搬移它們。"
+          ]
+        }
+      ],
+      "importSteps": [
+        "在 PrivacyNotes 中，開啟 **設定 > 備份與儲存空間 > 從其他應用程式匯入**。",
+        "在 **驗證器** 底下選擇 **Bitwarden Authenticator**，選取 **匯入** 並選擇該 .json 檔案。",
+        "檢查預覽以及任何已略過的項目。確認一次即可，再次匯入會建立另外的登入資訊。",
+        "開啟 **保險庫**，將篩選條件從 **全部** 改為 **2FA 驗證碼**，並將新驗證碼與 Bitwarden Authenticator 逐一比對。在確認每個帳號（包括已略過的項目）都能正常存取之前，請保留原本的應用程式。"
+      ]
+    },
+    "ente-auth": {
+      "app": "Ente Auth",
+      "title": "匯出你的 Ente Auth 驗證碼",
+      "metaTitle": "如何匯出 Ente Auth 驗證碼 - PrivacyNotes",
+      "lead": "將 Ente Auth 的驗證碼匯出為未加密的 TXT 檔案。PrivacyNotes 會為每個以時間為基礎的驗證碼建立一筆新的保險庫登入資訊。",
+      "sections": [
+        {
+          "h": "在 Ente Auth 中選擇純文字",
+          "steps": [
+            "在 Ente Auth 中開啟 **Settings**，選擇 **Data > Export codes**。",
+            "選取 **Plain text**。閱讀警告並選擇 **I understand**。",
+            "選取 **Save** 並選擇一個本機資料夾。"
+          ],
+          "p": [
+            "任何拿到這份未加密檔案的人都能產生你的驗證碼。請將它保存在你的裝置上，確認匯入無誤後就刪除這份暫時副本。",
+            "請使用 TXT 檔案。這裡無法讀取 HTML 與加密備份。請與 Ente Auth 核對帳號清單。如果檔案裡有附帶備註、標籤與釘選狀態，也會一併帶過來。"
+          ]
+        }
+      ],
+      "importSteps": [
+        "在 PrivacyNotes 中，開啟 **設定 > 備份與儲存空間 > 從其他應用程式匯入**。",
+        "在 **驗證器** 底下選擇 **Ente Auth**，選取 **匯入** 並選擇該 .txt 檔案。",
+        "檢查預覽以及任何已略過的項目。確認一次即可，再次匯入會建立另外的登入資訊。",
+        "開啟 **保險庫**，將篩選條件從 **全部** 改為 **2FA 驗證碼**，並將新驗證碼與 Ente Auth 逐一比對。在確認每個帳號（包括已略過的項目）都能正常存取之前，請保留原本的應用程式。"
+      ]
+    },
+    "google-authenticator": {
+      "app": "Google Authenticator",
+      "title": "匯出你的 Google Authenticator 驗證碼",
+      "metaTitle": "如何匯出 Google Authenticator 驗證碼 - PrivacyNotes",
+      "lead": "將 Google Authenticator 的驗證碼匯出為轉移 QR Code。PrivacyNotes 會為每個以時間為基礎的驗證碼建立一筆新的保險庫登入資訊。",
+      "sections": [
+        {
+          "h": "在手機上顯示轉移碼",
+          "steps": [
+            "在 Google Authenticator 中開啟選單 > **Transfer codes > Export codes**。若系統要求，請解鎖應用程式。",
+            "選取你想搬移的帳號，並點一下 **Next**。讓第一個 QR Code 保持顯示在畫面上。"
+          ],
+          "p": [
+            "在另一台有相機的裝置上開啟 PrivacyNotes。任何掃描到這組轉移碼的人都能產生你的驗證碼，請妥善保密。"
+          ]
+        }
+      ],
+      "importSteps": [
+        "在 PrivacyNotes 中，開啟 **設定 > 備份與儲存空間 > 從其他應用程式匯入**。",
+        "在 **驗證器** 底下選擇 **Google Authenticator**，選取 **掃描 QR Code**。掃描這次轉移中的每一個 QR Code，並在提示時於手機上切換到下一個。如果你開始了另一筆轉移，請關閉掃描器再重新開啟。",
+        "檢查預覽以及任何已略過的項目。確認一次即可，再次匯入會建立另外的登入資訊。",
+        "開啟 **保險庫**，將篩選條件從 **全部** 改為 **2FA 驗證碼**，並將新驗證碼與 Google Authenticator 逐一比對。在確認每個帳號（包括已略過的項目）都能正常存取之前，請保留原本的應用程式。"
+      ]
+    },
+    "proton-authenticator": {
+      "app": "Proton Authenticator",
+      "title": "匯出你的 Proton Authenticator 驗證碼",
+      "metaTitle": "如何匯出 Proton Authenticator 驗證碼 - PrivacyNotes",
+      "lead": "將 Proton Authenticator 的驗證碼匯出為未加密的 JSON 檔案。PrivacyNotes 會為每個以時間為基礎的驗證碼建立一筆新的保險庫登入資訊。",
+      "sections": [
+        {
+          "h": "在 Android 上儲存暫時副本",
+          "steps": [
+            "開啟 Proton Authenticator 並點一下設定齒輪圖示。",
+            "在 **Manage your data** 底下選擇 **Export**。",
+            "選擇 **Export data without password**，並將 **proton_authenticator_backup.json** 儲存在你的裝置上。"
+          ],
+          "img": {
+            "src": "/help/img/proton-authenticator-export.webp",
+            "width": 1576,
+            "height": 1040,
+            "alt": "Proton Authenticator 在密碼欄位下方提供 Export data without password 選項。"
+          },
+          "p": [
+            "任何拿到這份未加密檔案的人都能產生你的驗證碼。請將它保存在你的裝置上，確認匯入無誤後就刪除這份暫時副本。",
+            "請使用版本 1 的 JSON 檔案。備註會一併帶過來。Steam 驗證碼請保留在 Proton Authenticator。如果是密碼，請參閱 [Proton Pass 指南](/tw/help/import/proton-pass)。"
+          ]
+        }
+      ],
+      "importSteps": [
+        "在 PrivacyNotes 中，開啟 **設定 > 備份與儲存空間 > 從其他應用程式匯入**。",
+        "在 **驗證器** 底下選擇 **Proton Authenticator**，選取 **匯入** 並選擇該 .json 檔案。",
+        "檢查預覽以及任何已略過的項目。確認一次即可，再次匯入會建立另外的登入資訊。",
+        "開啟 **保險庫**，將篩選條件從 **全部** 改為 **2FA 驗證碼**，並將新驗證碼與 Proton Authenticator 逐一比對。在確認每個帳號（包括已略過的項目）都能正常存取之前，請保留原本的應用程式。"
+      ]
+    },
+    "authy": {
+      "app": "Authy",
+      "title": "不經匯出從 Authy 轉移",
+      "metaTitle": "不經匯出從 Authy 轉移",
+      "lead": "Authy 沒有可攜帶的驗證碼匯出功能。請透過各個網站，將支援的帳號逐一轉移到 PrivacyNotes。",
+      "sections": [
+        {
+          "h": "檢查哪些帳號可以轉移",
+          "p": [
+            "Authy 的備份與同步只在 Authy 內部運作。強制要求使用 Authy 的網站可能不提供其他驗證器，這類帳號請保留在 Authy。",
+            "請保持原本的應用程式處於安裝狀態。進行任何變更前，請先確認手邊有救援碼或其他登入方式。"
+          ]
+        },
+        {
+          "h": "連結一個帳號",
+          "steps": [
+            "用目前的登入方式登入該網站，並在測試期間保持登入。",
+            "開啟該網站的安全性設定。在雙因素驗證底下，選擇新增或變更驗證器應用程式。",
+            "當網站顯示新的設定 QR Code 時，在 PrivacyNotes 的 **保險庫** 中開啟或建立它的登入資訊。",
+            "在 **驗證金鑰（2FA）** 底下選擇 **掃描 QR Code**，掃描設定 QR Code 後儲存登入資訊。",
+            "在網站上輸入 PrivacyNotes 產生的輪替驗證碼，即可完成設定。"
+          ]
+        },
+        {
+          "h": "切換前先測試登入",
+          "p": [
+            "試著用另一個瀏覽器視窗登入，並保留一個可用的復原方式。確認新方式能正常運作後，再移除舊方式。對其餘帳號重複上述步驟。",
+            "請在保險庫之外保留登入 PrivacyNotes 的方式，好讓你在新裝置上仍能解鎖它。"
+          ]
+        }
+      ]
+    },
+    "microsoft-authenticator": {
+      "app": "Microsoft Authenticator",
+      "title": "不經匯出從 Microsoft Authenticator 轉移",
+      "metaTitle": "不經匯出從 Microsoft Authenticator 轉移",
+      "lead": "Microsoft Authenticator 沒有可攜帶的驗證碼匯出功能。請透過各個網站，將支援的帳號逐一轉移到 PrivacyNotes。",
+      "sections": [
+        {
+          "h": "檢查哪些帳號可以轉移",
+          "p": [
+            "Microsoft 雲端備份只會在 Microsoft Authenticator 內部還原驗證碼。密碼匯出檔不包含這些驗證碼。",
+            "推播核准、數字比對與無密碼登入請繼續保留 Microsoft Authenticator。如果公司或學校帳號要求使用它，請先向管理員確認允許哪些驗證方式。",
+            "請保持原本的應用程式處於安裝狀態。進行任何變更前，請先確認手邊有救援碼或其他登入方式。"
+          ]
+        },
+        {
+          "h": "連結一個帳號",
+          "steps": [
+            "用目前的登入方式登入該網站，並在測試期間保持登入。",
+            "開啟該網站的安全性設定。在雙因素驗證底下，選擇新增或變更驗證器應用程式。若有提供選項，請選擇 **Set up a different Authenticator app**。",
+            "當網站顯示新的設定 QR Code 時，在 PrivacyNotes 的 **保險庫** 中開啟或建立它的登入資訊。",
+            "在 **驗證金鑰（2FA）** 底下選擇 **掃描 QR Code**，掃描設定 QR Code 後儲存登入資訊。",
+            "在網站上輸入 PrivacyNotes 產生的輪替驗證碼，即可完成設定。"
+          ]
+        },
+        {
+          "h": "切換前先測試登入",
+          "p": [
+            "試著用另一個瀏覽器視窗登入，並保留一個可用的復原方式。確認新方式能正常運作後，再移除舊方式。對其餘帳號重複上述步驟。",
+            "請在保險庫之外保留登入 PrivacyNotes 的方式，好讓你在新裝置上仍能解鎖它。"
+          ]
+        }
+      ]
+    },
+    "2fas": {
+      "app": "2FAS Auth",
+      "title": "匯出你的 2FAS Auth 權杖",
+      "metaTitle": "如何匯出你的 2FAS Auth 權杖 - PrivacyNotes",
+      "lead": "匯出一份不含密碼的 .2fas 備份。PrivacyNotes 會在保險庫中為每個以時間為基礎的權杖建立一筆獨立的登入資訊，開啟該筆登入資訊即可看到輪替驗證碼。",
+      "importSteps": [
+        "在 PrivacyNotes 中，前往「設定 > 備份與儲存空間 > 從其他應用程式匯入」。",
+        "在 **驗證器** 底下選擇 **2FAS Auth**，選取 **匯入** 並挑選你的 .2fas 檔案。",
+        "在預覽中檢查是否有略過的權杖。保留 **為每篇筆記加上標籤 #2fas** 開啟，方便集中找到剛匯入的登入資訊，再確認匯入。",
+        "在側邊欄開啟 **保險庫**。每個權杖都會是一筆獨立的登入資訊。若要縮小清單範圍，請將篩選條件從 **全部** 改為 **2FA 驗證碼**。",
+        "開啟你在 2FAS Auth 中所用的服務名稱對應的新登入資訊，比對它的 **2FA 驗證碼** 與 2FAS Auth 顯示的是否一致，並使用 **複製驗證碼** 來登入。"
+      ],
+      "sections": [
+        {
+          "h": "在 2FAS Auth 中找到匯出選項",
+          "p": [
+            "在 iPhone 上開啟 2FAS Auth 並點一下 **Settings**；在 Android 上請開啟 2FAS Auth 的選單。"
+          ],
+          "steps": [
+            "點一下 **2FAS Backup**。",
+            "在 **File Backup** 底下點一下 **Export**。"
+          ],
+          "img": {
+            "src": "/help/img/2fas-backup.webp",
+            "alt": "iPhone 上 2FAS Auth 的 Settings 分頁顯示 2FAS Backup，File Backup 區段中有 Export 列。",
+            "width": 1576,
+            "height": 1114
+          }
+        },
+        {
+          "h": "在你的裝置上儲存私人副本",
+          "p": [
+            "任何拿到這個檔案的人都能產生你的驗證碼。請將它保存在你的裝置上，確認匯入無誤後就刪除這份暫時副本。"
+          ],
+          "steps": [
+            "讓 **Set a password for this backup file** 保持關閉。PrivacyNotes 無法開啟受密碼保護的 2FAS 備份。",
+            "點一下 **Export to file**。",
+            "在 iPhone 上，點一下 **儲存到檔案**，並在 **我的 iPhone** 底下選擇一個資料夾；在 Android 上，將檔案儲存到你的裝置。"
+          ],
+          "img": {
+            "src": "/help/img/2fas-export.webp",
+            "alt": "Export to file 上方的密碼開關為關閉狀態，iPhone 分享選單中顯示儲存到檔案。",
+            "width": 1576,
+            "height": 1066
+          }
+        },
+        {
+          "h": "現有的登入資訊會怎麼樣？",
+          "p": [
+            "現有的登入資訊會保持不變。即使你已經儲存了同一個服務的密碼，這個 [2FA 驗證碼](/tw/help/vault-totp)仍會放進一筆密碼為空的新[保險庫登入資訊](/tw/help/vault)。群組會變成標籤。匯入兩次會產生重複項目。",
+            "PrivacyNotes 支援讀取版本 4 的備份。以計數器為基礎的權杖（HOTP）、Steam 驗證碼以及預覽顯示已略過的其他權杖，請保留在 2FAS Auth 中。"
           ]
         }
       ]
@@ -97,6 +397,40 @@
           "p": [
             "標題、筆記內文與格式都會完整抵達。Keep 的核取清單會轉換成 [PrivacyNotes 的原生任務清單](/tw/help/tasks)，Keep 的標籤則會變成這裡的標籤。",
             "把整個 Takeout .zip 拖進匯入器即可。如果已經解壓縮了，Takeout/Keep 資料夾裡的單一 .json 筆記檔也可以。"
+          ]
+        }
+      ]
+    },
+    "google-maps": {
+      "app": "Google Maps",
+      "title": "匯出 Google Maps 中已儲存的地點",
+      "metaTitle": "如何匯出 Google Maps 中已儲存的地點 - PrivacyNotes",
+      "lead": "使用 Google Takeout 匯出加上星號的地點和已儲存的清單。PrivacyNotes 可以直接讀取 .zip 檔案。如果是用 My Maps 製作的地圖，請使用 KML 或 KMZ 格式。",
+      "sections": [
+        {
+          "h": "一次匯出清單和加上星號的地點",
+          "steps": [
+            "使用 Google Maps 的同一個帳號登入 Google Takeout。",
+            "按一下「Deselect all」。",
+            "勾選「Saved」來匯出清單，並勾選「Maps (your places)」來匯出加上星號的地點。",
+            "按一下「Next step」，選擇以 .zip 格式匯出一次。",
+            "按一下「Create export」。",
+            "使用 Google 來信中的連結下載 .zip 檔案。"
+          ]
+        },
+        {
+          "h": "從 My Maps 匯出自訂地圖",
+          "steps": [
+            "在電腦上用 Google My Maps 開啟你的地圖。",
+            "在左側面板選擇「Menu > Export to KML/KMZ」。",
+            "選擇整張地圖或其中一個圖層，再下載 .kmz 或 .kml 檔案。"
+          ]
+        },
+        {
+          "h": "在清單中找到地點",
+          "p": [
+            "如果已解壓縮封存檔，可以匯入 Saved Places.json、.geojson 檔案，或 Saved 資料夾中的單一 .csv 檔案。每份清單都會成為「筆記」中的一個資料夾。例如，匯入 Cafes.csv 後，咖啡館就會放在 Cafes 資料夾裡。",
+            "每個地點都會保留原有的地址和留言。如果 CSV 中的那一列和其中的連結都不含座標，仍會建立一則含有連結和留言的筆記，但地圖上不會有標記。你可以免費查看各則筆記裡的地圖，或使用 Pro 在[關聯圖 > 地點](/tw/help/places-map)一次查看所有標記。"
           ]
         }
       ]
@@ -188,6 +522,35 @@
         }
       ]
     },
+    "obsidian-canvas": {
+      "app": "Obsidian Canvas",
+      "title": "匯出你的 Obsidian Canvas",
+      "metaTitle": "如何匯出 Obsidian Canvas 檔案 - PrivacyNotes",
+      "lead": "Obsidian Canvas 不需要另外匯出。直接將一個 .canvas 檔案匯入 PrivacyNotes 即可。如果想一併匯入所有 Canvas 和圖片，請將整個 vault 壓縮成 .zip 檔案。",
+      "sections": [
+        {
+          "h": "選擇單一 Canvas 或整個 vault",
+          "steps": [
+            "在 Finder 或檔案總管中開啟 Obsidian vault 資料夾。",
+            "如果只要匯入一個不含圖片的 Canvas，請找到與該 Canvas 同名、副檔名為 .canvas 的檔案。",
+            "如果要匯入多個 Canvas，或一個含有圖片的 Canvas，請將整個 vault 資料夾壓縮成 .zip 檔案。圖片請留在原本的資料夾裡。"
+          ]
+        },
+        {
+          "h": "讓圖片和卡片一起匯入",
+          "p": [
+            ".canvas 檔案會指向 vault 中其他位置的圖片。如果 .zip 裡缺少某張圖片，或你只匯入 .canvas 檔案，對應的卡片就會改為顯示檔名。",
+            "每個 Canvas 都會轉成可編輯的繪圖。卡片會保留原本的位置、群組、箭頭和顏色。文字會以純文字顯示。代表 Markdown 筆記的卡片會依名稱連結到該筆記。如果想連筆記一起匯入，請改用「筆記」下的 [Obsidian vault 匯入工具](/tw/help/import/obsidian)。"
+          ]
+        }
+      ],
+      "importSteps": [
+        "在 PrivacyNotes 中，前往「設定 > 備份與儲存空間 > 從其他應用程式匯入」。",
+        "在「繪圖」下選擇「Obsidian Canvas」，再選取 .canvas 檔案或 vault 的 .zip 檔案。",
+        "在預覽中檢查是否缺少圖片，再確認匯入。",
+        "開啟側邊欄的[繪圖](/tw/help/canvas)，依檔名找出匯入的繪圖。"
+      ]
+    },
     "siyuan": {
       "app": "SiYuan",
       "title": "匯出你的 SiYuan 筆記",
@@ -266,6 +629,40 @@
         }
       ]
     },
+    "strava": {
+      "app": "Strava",
+      "title": "匯出你的 Strava 活動",
+      "metaTitle": "如何匯出你的 Strava 活動 - PrivacyNotes",
+      "lead": "在 Strava 網站申請下載 .zip 封存檔，即可匯出所有活動。如果只需要一條路線，請選擇「Export GPX」。這兩種格式 PrivacyNotes 都能讀取。",
+      "sections": [
+        {
+          "h": "申請下載 Strava 封存檔",
+          "steps": [
+            "登入 Strava 網站，開啟個人檔案選單。",
+            "開啟「Settings」，再選擇「My Account」。",
+            "在下載帳號資料的區段中，按一下「Get Started」。",
+            "按一下「Request download」。",
+            "使用 Strava 來信中的連結下載 .zip 檔案。請將 activities.csv 和 activities 資料夾一起留在壓縮檔裡。"
+          ]
+        },
+        {
+          "h": "查看哪些活動有地圖",
+          "p": [
+            "activities.csv 的每一列都會成為 Strava 資料夾中的一則筆記。筆記會保留標題、日期、說明和裝備，運動類型則會成為標籤。PrivacyNotes 會找出每一列對應的 .gpx 或 .gpx.gz 檔案來繪製路線。",
+            "如果是 .fit 或 .tcx 檔案，筆記會保留活動摘要和現有的統計資料，但不含地圖。若要加入路線，請將該活動匯出為 GPX，再[將檔案拖到該活動的筆記中](/tw/help/gpx-tracks)。"
+          ]
+        },
+        {
+          "h": "將單一路線存為 GPX",
+          "steps": [
+            "在 Strava 網站開啟一筆含有 GPS 資料的活動。",
+            "按一下三個點，開啟「More」選單。",
+            "選擇「Export GPX」。",
+            "儲存 .gpx 檔案。你也可以單獨匯入這個檔案，建立一則新筆記。"
+          ]
+        }
+      ]
+    },
     "simplenote": {
       "app": "Simplenote",
       "title": "匯出你的 Simplenote 筆記",
@@ -331,7 +728,7 @@
           "h": "東西會落在哪裡",
           "p": [
             "登入資訊會成為[保險庫的登入資訊項目](/tw/help/vault)（連同網站圖示），卡片成為卡片項目，身分成為身分項目，SSH 金鑰成為 SSH 金鑰項目，安全筆記則會變成可讀的筆記。Bitwarden 的資料夾對應為標籤，最愛項目抵達時也保持標記。驗證金鑰（TOTP）也會一併帶過來，[你的 2FA 驗證碼可以繼續使用](/tw/help/vault-totp)，你存在 Bitwarden 的密碼金鑰也一樣。從 .zip 匯入時，每個附件都會放到所屬的項目上。",
-            "匯出檔以明文保存你的密碼，所以匯入、確認一切到齊之後，請把檔案徹底刪除。在 PrivacyNotes 裡，一切都會加密，無論是在你的裝置上，還是傳往伺服器的途中。"
+            "匯出檔以明文保存你的密碼，所以匯入、確認一切到齊之後，請把檔案徹底刪除。在 PrivacyNotes 裡，你的登入資訊都在你的裝置上加密。"
           ]
         }
       ]
@@ -414,6 +811,35 @@
             "Evernote 把你的筆記放在自家伺服器上，一邊寫匯出檔一邊往下拉，所以一個大筆記本可能停在 13%，再一次停在 40%，第三次才跑完。再跑一次同樣的匯出：每試一次就會在本機快取更多內容，也會比上一次走得更遠。"
           ]
         }
+      ]
+    },
+    "excalidraw": {
+      "app": "Excalidraw",
+      "title": "匯出你的 Excalidraw 繪圖",
+      "metaTitle": "如何匯出 Excalidraw 繪圖 - PrivacyNotes",
+      "lead": "將繪圖匯出為 .excalidraw 檔案，就能在 PrivacyNotes 中繼續編輯。如果有多份繪圖，請將檔案放進同一個 .zip 壓縮檔。",
+      "sections": [
+        {
+          "h": "儲存可編輯的繪圖",
+          "steps": [
+            "在電腦上用 Excalidraw 開啟繪圖。",
+            "在 Mac 上按 Cmd+Shift+S，在 Windows 或 Linux 上按 Ctrl+Shift+S。",
+            "為檔案命名，並以 .excalidraw 為副檔名儲存。匯入工具會略過匯出的 PNG 和 SVG 檔案。"
+          ]
+        },
+        {
+          "h": "檢查用 Obsidian 外掛製作的繪圖",
+          "p": [
+            "PrivacyNotes 可以讀取「Drawing」標題下含有純文字 JSON 區塊的 .excalidraw.md 檔案。標示為 compressed-json 的繪圖會略過。請在 Excalidraw 外掛設定中關閉「Compress Excalidraw JSON in Markdown」，再逐一開啟並重新儲存先前略過的繪圖。",
+            "PrivacyNotes 會保留嵌入繪圖中的圖片。如果看到空白方框，表示圖片另存於其他位置，或使用了 SVG 等不支援的格式。請在 Excalidraw 中將 PNG 或 JPEG 圖片插入繪圖，再另存為新的 .excalidraw 檔案。"
+          ]
+        }
+      ],
+      "importSteps": [
+        "在 PrivacyNotes 中，前往「設定 > 備份與儲存空間 > 從其他應用程式匯入」。",
+        "在「繪圖」下選擇「Excalidraw」，再選取你的繪圖或 .zip 檔案。",
+        "在預覽中檢查哪些繪圖和圖片被略過，再開始匯入。",
+        "開啟側邊欄的[繪圖](/tw/help/canvas)。每份繪圖都會以檔名為標題，並保留原本在 .zip 裡的子資料夾結構。"
       ]
     },
     "markdown": {
@@ -716,6 +1142,12 @@
       "title": "匯出你的瀏覽器書籤",
       "metaTitle": "如何從任何瀏覽器匯出書籤 - PrivacyNotes",
       "lead": "每一款桌機瀏覽器匯出的都是同一種書籤檔（.html），PrivacyNotes 會連同你的資料夾和日期一起讀進來。Safari 會把這個檔案包成 .zip，你不用解壓縮就能直接拖進來。手機瀏覽器都不能匯出，所以請先打開瀏覽器自己的同步，再從電腦匯出。",
+      "importSteps": [
+        "開啟 PrivacyNotes，前往「設定 > 備份與儲存空間 > 從其他應用程式匯入」。",
+        "在 **書籤** 底下選擇 **Brave**、**Chrome**、**Edge**、**Firefox**、**Safari** 或 **Vivaldi**。如果是 Opera 匯出檔，請選 **Chrome**。",
+        "選擇你剛剛匯出的檔案。",
+        "檢查預覽，然後開始匯入。"
+      ],
       "sections": [
         {
           "h": "從 Chrome、Edge、Brave、Opera 或 Vivaldi 匯出",
@@ -745,7 +1177,8 @@
             "在選單列選 File > \"Export Browsing Data to File...\"。",
             "把 Bookmarks 以外全部關掉，然後按 Export。",
             "Safari 會存出一個 .zip。你可以直接把這個 .zip 拖進來，或是拖裡面的 Bookmarks.html，兩種都可以。",
-            "舊版 Safari 顯示的是 File > Export > \"Bookmarks...\"，存出來的是一般的 .html 檔。"
+            "舊版 Safari 顯示的是 File > Export > \"Bookmarks...\"，存出來的是一般的 .html 檔。",
+            "如果 zip 裡面的書籤檔案名稱不常見，請在匯入前檢查預覽並確認。"
           ]
         },
         {
@@ -773,7 +1206,7 @@
         {
           "h": "再帶出去",
           "p": [
-            "到設定 > 轉移 > 匯出，選「書籤檔案 (.html)」。你會拿到每個瀏覽器都讀得懂的標準檔案，連資料夾一起。你的書籤從來不會被鎖在這裡。"
+            "到「設定 > 備份與儲存空間 > 匯出你的資料」，選「書籤檔案 (.html)」。你會拿到每個瀏覽器都讀得懂的標準檔案，連資料夾一起。你的書籤從來不會被鎖在這裡。"
           ]
         }
       ]
@@ -783,6 +1216,12 @@
       "title": "匯出你的瀏覽器密碼",
       "metaTitle": "如何匯出瀏覽器儲存的密碼 - PrivacyNotes",
       "lead": "Chrome、Edge、Firefox 和 Safari 都會把儲存的密碼匯出成一般的 .csv 檔，PrivacyNotes 每一種都讀得懂，一列就是一組登入資訊。Safari 會把它的 .csv 包成 .zip，你不用解壓縮就能直接拖進來。",
+      "importSteps": [
+        "開啟 PrivacyNotes，前往「設定 > 備份與儲存空間 > 從其他應用程式匯入」。",
+        "在 **密碼** 底下選擇 **Brave**、**Chrome**、**Edge**、**Firefox**、**Safari** 或 **Vivaldi**。如果是 Opera 匯出檔，請選 **Chrome**；如果是從「密碼」應用程式匯出的，請選 **Apple Passwords**。",
+        "選擇你剛剛匯出的檔案。",
+        "檢查預覽，然後開始匯入。"
+      ],
       "sections": [
         {
           "h": "從 Chrome、Edge、Brave、Opera 或 Vivaldi 匯出",
@@ -1046,7 +1485,7 @@
         {
           "h": "選 Markdown 或 TextBundle，不要選 PDF 或 Word",
           "p": [
-            "PDF、圖片和 MS Word 匯出會把你的文件壓平，並丟失頁面之間的連結。請從「All Docs」選擇「Export as Markdown」，這樣你的資料夾階層、圖片、PDF 和其他附件才會一起打包在 .assets 資料夾裡。"
+            "PDF、圖片和 MS Word 匯出會把你的文件壓平，並遺失頁面之間的連結。請從「All Docs」選擇「Export as Markdown」，這樣你的資料夾階層、圖片、PDF 和其他附件才會一起打包在 .assets 資料夾裡。"
           ]
         },
         {
@@ -1260,27 +1699,29 @@
       "app": "Proton Pass",
       "title": "匯出你的 Proton Pass 保險庫",
       "metaTitle": "如何匯出 Proton Pass 保險庫 - PrivacyNotes",
-      "lead": "Proton Pass 可以把你的保險庫匯出成 .zip、.csv 或 PGP 加密檔。PrivacyNotes 能讀取 .zip 與 .csv，其中 .zip 保留的內容最多。",
+      "lead": "Proton Pass 可以將保險庫匯出為 .zip、.csv 或 PGP 加密檔。PrivacyNotes 能讀取 .zip 和 .csv，其中 .zip 可保留自訂項目、內容已遮蔽的欄位、資料夾和附件。",
       "sections": [
         {
-          "h": "從 Proton Pass 匯出",
+          "h": "從 Proton Pass 匯出資料",
           "steps": [
-            "開啟 Proton Pass，前往「Settings > Export」。",
-            "在「File format」下選擇 ZIP。",
-            "點選「Export」，並以你的 Proton 密碼確認。"
+            "開啟 Proton Pass，前往 Settings > Export。",
+            "在「File format」下選擇 ZIP。如果要一併匯出附件，請開啟「Include file attachments」。",
+            "點按「Export」，再輸入 Proton 密碼確認。"
           ]
         },
         {
-          "h": "請選 ZIP，不要選 PGP 加密",
+          "h": "請選 ZIP，別選 PGP 加密格式",
           "p": [
-            "PGP 加密檔以你的密碼短語鎖住，PrivacyNotes 無法讀取，匯入時會告訴你這一點。.csv 也可以使用，但沒有自訂欄位，也沒有密碼金鑰。"
+            "PGP 加密檔由你的密碼短語鎖定，PrivacyNotes 無法讀取，匯入時會顯示提示。你也可以使用 .csv，但 Proton Pass 匯出 CSV 時不會包含自訂項目的欄位、SSH 金鑰內容、資料夾、附件和密碼金鑰。"
           ]
         },
         {
-          "h": "東西會落在哪裡",
+          "h": "各類資料會匯入哪裡？",
           "p": [
-            "每個登入都會成為[保險庫登入資訊](/tw/help/vault)，連同額外的網站、自訂欄位與日期。它的 2FA 金鑰也會一併過來，所以[你的驗證碼可以繼續使用](/tw/help/vault-totp)，你存在 Proton Pass 的密碼金鑰也一樣。當一個項目同時有電子郵件與使用者名稱時，使用者名稱會填入登入資訊，電子郵件則成為一個欄位。筆記會匯入為筆記，卡片匯入為卡片，身分匯入為身分，SSH 金鑰匯入為 SSH 金鑰，Wi-Fi 網路則匯入為 Wi-Fi 網路。每個 hide-my-email 別名都會成為一篇附有地址的筆記，讓你保有「哪個地址給了哪個網站」的清單；只要你的 Proton 帳號仍然有效，Proton 就會繼續轉寄它的郵件。如果有多個保險庫，每個保險庫都會變成一個標籤。垃圾桶中的項目不會帶過來。",
-            "匯出檔以明文保存你的密碼。匯入後請確認一切都已到齊，再把檔案刪除。"
+            "每筆登入資訊都會匯入為[保險庫中的登入資訊](/tw/help/vault)，並保留其他網站、自訂欄位和日期。2FA 金鑰也會一併匯入，因此[驗證碼能繼續使用](/tw/help/vault-totp)，你存在 Proton Pass 的密碼金鑰也一樣。如果項目同時有電子郵件和使用者名稱，就會以使用者名稱填入登入資訊，電子郵件則另存為一個欄位。限制網址比對範圍的規則會保留在隱藏欄位中，不會放寬登入資訊的比對範圍。",
+            "自訂項目會匯入為保險庫中的自訂項目。隱藏欄位的內容仍會遮蔽，文字和日期欄位會保留，具名區段的名稱會加在各欄位名稱前。ZIP 檔中若有附件，也會連結到對應的項目。App 會重建巢狀資料夾。如果有多個保險庫，每個保險庫會變成一個標籤或最上層資料夾。筆記、卡片、身分、SSH 金鑰和 Wi-Fi 網路都會按原來的類型匯入。Hide-my-email 別名會匯入為附有地址的筆記，若有額外欄位則會匯入為自訂項目。垃圾桶中的項目不會匯入。",
+            "之前已從 Proton Pass 匯入過嗎？舊版會將自訂項目匯入為一般筆記。你可以重新匯入 Proton Pass 的 ZIP 檔，將這些資料新增為自訂項目，讓敏感欄位保持遮蔽，確認無誤後，再刪除先前沒有分欄的舊筆記。",
+            "匯出檔以明文儲存你的密碼和其他機密資料。匯入後請先確認資料齊全，再刪除匯出檔。"
           ]
         }
       ]
@@ -1560,6 +2001,30 @@
             "筆記本會變成一個資料夾，裡面為每個節群組和節各有一個資料夾。每個頁面會變成其節資料夾中的一篇筆記，日期為 OneNote 建立它的時間，子頁面則和它的頁面放在同一個資料夾。",
             "標題、粗體、斜體、底線、顏色、螢光標示、項目符號與編號清單、表格和程式碼段落都會照原樣過來。待辦標記會變成核取清單項目，完成的會勾選，而其他筆記標記，例如 Important 或 Question，會變成筆記上的標籤。[頁面之間的連結會變成筆記連結](/tw/help/note-links)，圖片和附加的檔案則會匯入你的儲存空間。",
             "單獨的節檔案（.one），或壓縮過的筆記本資料夾，也都可以。用筆繪製的圖畫、錄音和方程式在這裡沒有對應的形式，所以匯入預覽會列出它們的數量，而 OneNote 資源回收筒裡的頁面不屬於封裝檔的內容。"
+          ]
+        }
+      ]
+    },
+    "organic-maps": {
+      "app": "Organic Maps",
+      "title": "匯出你的 Organic Maps 書籤",
+      "metaTitle": "匯出 Organic Maps 書籤和軌跡 - PrivacyNotes",
+      "lead": "在 Organic Maps 的清單旁選擇「Export KMZ」，就能將清單裡的書籤和軌跡匯入 PrivacyNotes。如果只要路線，請選擇「Export GPX」。",
+      "sections": [
+        {
+          "h": "從 Organic Maps 儲存清單",
+          "steps": [
+            "在 Organic Maps 中開啟「Bookmarks and Tracks」。",
+            "點一下清單名稱旁的三個點。",
+            "選擇「Export KMZ」或「Export GPX」。",
+            "從分享選單將檔案儲存到你的裝置上。"
+          ]
+        },
+        {
+          "h": "保留清單的資料夾結構",
+          "p": [
+            "直接匯入 .kmz 檔案即可，也可以使用 .kml 檔案。若要一次匯入多份清單，請將各清單的 .kml 或 .gpx 檔案放進同一個 .zip 壓縮檔。匯入工具會略過包在其他 .zip 壓縮檔裡的 .kmz 檔案。",
+            "PrivacyNotes 會在「筆記」中重建已命名的 KML 資料夾。每個書籤都會成為一則筆記，保留名稱、說明和地圖標記。每條軌跡都會有自己的[路線地圖](/tw/help/gpx-tracks)。如果 GPX 檔案同時包含軌跡和航點，航點會併入第一條軌跡。如果只有航點，每個航點都會各自成為一則筆記。"
           ]
         }
       ]

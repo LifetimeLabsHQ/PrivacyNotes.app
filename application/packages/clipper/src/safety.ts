@@ -15,6 +15,18 @@ function md(): MarkdownIt {
   return parser;
 }
 
+/** Whole top-level blocks keep tables, lists and fenced examples together. */
+export function clipSections(markdown: string): string[] {
+  const lines = markdown.split('\n');
+  const sections: string[] = [];
+  for (const { level, map } of md().parse(markdown, {})) {
+    if (level || !map) continue;
+    const block = lines.slice(map[0], map[1]).join('\n').trimEnd();
+    if (block) sections.push(block);
+  }
+  return sections;
+}
+
 /** Parser for `editKeeps` / `appendKeeps`: keeps `validateLink` permissive so
  *  unsafe schemes like `javascript:` still parse into link/image tokens and
  *  our allowlist rejects them. Mirrors the editor's custom markdown-it rules
@@ -202,18 +214,38 @@ const ANY_BLOB_REF_GLOBAL = /pn:(?:img|file)\/[0-9a-f-]{36}/g;
 
 /** Whether `markdown` reads, in the editor, as nothing but text, stored or
  *  token pictures and web links. */
-export function isSafeMarkdown(markdown: string): boolean {
+export function isSafeMarkdown(markdown: string, pictures?: 'tokens' | ReadonlySet<string>): boolean {
+  return checkMarkdown(markdown, md(), !!pictures, (src) =>
+    PICTURE.test(src) && (pictures === 'tokens' ? src.startsWith('pn-clip:') : !pictures || pictures.has(src)));
+}
+
+/** Read marked destinations through the editor parser. Its permissive link
+ *  rule exposes forbidden schemes the default parser leaves as text. */
+export function pictureOffsets(marked: string, count: number): Set<number> | null {
+  const offsets = new Set<number>();
+  const ok = checkMarkdown(marked, mdAllLinks(), true, (src) => {
+    const match = /^pn-clip:(0|[1-9]\d*)#(\d+)$/.exec(src);
+    if (!match || Number(match[1]) >= count) return false;
+    offsets.add(Number(match[2]));
+    return true;
+  });
+  return ok ? offsets : null;
+}
+
+function checkMarkdown(markdown: string, reader: MarkdownIt, noReferences: boolean, picture: (src: string) => boolean): boolean {
   const walk = (tokens: Token[]): boolean => {
     for (const t of tokens) {
       if (t.type === 'html_block' || t.type === 'html_inline') return false;
-      if (t.type === 'image' && !PICTURE.test(t.attrGet('src') ?? '')) return false;
+      if (t.type === 'image' && !picture(t.attrGet('src') ?? '')) return false;
       if (t.type === 'link_open' && !LINK.test(t.attrGet('href') ?? '')) return false;
       if (t.children && !walk(t.children)) return false;
     }
     return true;
   };
   try {
-    return walk(md().parse(markdown, {}));
+    const env: { references?: Record<string, unknown> } = {};
+    const tokens = reader.parse(markdown, env);
+    return !(noReferences && env.references) && walk(tokens);
   } catch {
     return false;
   }
@@ -358,19 +390,27 @@ function setsEqual(a: ReadonlySet<string>, b: ReadonlySet<string>): boolean {
  * reference link definitions, no new picture targets, and no unsafe links.
  */
 export function editKeeps(oldBody: string, newBody: string): boolean {
+  return bodyKeeps(oldBody, newBody, null);
+}
+
+function bodyKeeps(oldBody: string, newBody: string, addedImage: string | null): boolean {
   if (utf8Length(newBody) > CLIP_MAX_BODY_BYTES) return false;
   const before = inspectBody(oldBody);
   const after = inspectBody(newBody);
   if (!before || !after) return false;
 
-  // 1. Live references (place + id) match one for one.
-  if (before.liveRefs.length !== after.liveRefs.length) return false;
-  for (let i = 0; i < before.liveRefs.length; i++) {
-    if (before.liveRefs[i] !== after.liveRefs[i]) return false;
+  // 1. An attachment changes the expected references by exactly one live image.
+  const expectedLive = addedImage === null ? before.liveRefs : [...before.liveRefs, `image:${addedImage}`].sort();
+  if (expectedLive.length !== after.liveRefs.length) return false;
+  for (let i = 0; i < expectedLive.length; i++) {
+    if (expectedLive[i] !== after.liveRefs[i]) return false;
   }
 
   // 2. Raw plain-text extractor sets match (nothing added/removed in dead text).
-  if (!setsEqual(before.rawImageIds, after.rawImageIds)) return false;
+  const expectedImages = addedImage === null
+    ? before.rawImageIds
+    : new Set(before.rawImageIds).add(addedImage.slice('pn:img/'.length).toLowerCase());
+  if (!setsEqual(expectedImages, after.rawImageIds)) return false;
   if (!setsEqual(before.rawFileIds, after.rawFileIds)) return false;
 
   // 3. No new or modified reference definitions (`[label]: target`).
@@ -385,12 +425,12 @@ export function editKeeps(oldBody: string, newBody: string): boolean {
     if (count > (before.htmlCounts.get(html) ?? 0)) return false;
   }
 
-  // 5. No new picture targets; any new link target must be http, https, or mailto.
+  // 5. Only edits can introduce links, limited to http, https or mailto.
   for (const src of after.imageTargets) {
-    if (!before.imageTargets.has(src)) return false;
+    if (src !== addedImage && !before.imageTargets.has(src)) return false;
   }
   for (const href of after.linkTargets) {
-    if (!before.linkTargets.has(href) && !LINK.test(href)) return false;
+    if (!before.linkTargets.has(href) && (addedImage !== null || !LINK.test(href))) return false;
   }
 
   return true;
@@ -473,40 +513,7 @@ export function extractLiveImages(markdown: string): { id: string; alt: string }
  */
 export function attachKeeps(oldBody: string, newBody: string, newImageRef: string): boolean {
   if (!LIVE_IMAGE_SRC.test(newImageRef)) return false;
-  if (utf8Length(newBody) > CLIP_MAX_BODY_BYTES) return false;
-  const before = inspectBody(oldBody);
-  const after = inspectBody(newBody);
-  if (!before || !after) return false;
-
-  const expectedLive = [...before.liveRefs, `image:${newImageRef}`].sort();
-  if (expectedLive.length !== after.liveRefs.length) return false;
-  for (let i = 0; i < expectedLive.length; i++) {
-    if (expectedLive[i] !== after.liveRefs[i]) return false;
-  }
-
-  const expectedUuid = newImageRef.slice('pn:img/'.length).toLowerCase();
-  const expectedRawImages = new Set(before.rawImageIds);
-  expectedRawImages.add(expectedUuid);
-  if (!setsEqual(expectedRawImages, after.rawImageIds)) return false;
-  if (!setsEqual(before.rawFileIds, after.rawFileIds)) return false;
-
-  for (const [key, def] of Object.entries(after.references)) {
-    const prev = Object.hasOwn(before.references, key) ? before.references[key] : undefined;
-    if (!prev || prev.href !== def.href || prev.title !== def.title) return false;
-  }
-
-  for (const [html, count] of after.htmlCounts) {
-    if (count > (before.htmlCounts.get(html) ?? 0)) return false;
-  }
-
-  for (const src of after.imageTargets) {
-    if (src !== newImageRef && !before.imageTargets.has(src)) return false;
-  }
-  for (const href of after.linkTargets) {
-    if (!before.linkTargets.has(href)) return false;
-  }
-
-  return true;
+  return bodyKeeps(oldBody, newBody, newImageRef);
 }
 
 /** `text` as Markdown that is only text: every ASCII punctuation character

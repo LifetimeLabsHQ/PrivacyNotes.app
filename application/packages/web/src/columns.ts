@@ -215,13 +215,10 @@ export function insertColumnsInTr(tr: Transaction, schema: Schema, weights: read
  */
 function dispatchColumnEdit(view: EditorView, mutate: (tr: Transaction) => boolean): boolean {
   if (!view.editable) return false;
-  const probe = view.state.tr;
-  if (!mutate(probe) || !probe.docChanged) return false;
-  // Seal any recent typing into its own undo group first, then commit and seal this edit.
-  view.dispatch(closeHistory(view.state.tr));
   const tr = view.state.tr;
   if (!mutate(tr) || !tr.docChanged) return false;
   view.dispatch(closeHistory(tr).scrollIntoView());
+  view.dispatch(closeHistory(view.state.tr));
   return true;
 }
 
@@ -455,22 +452,15 @@ function unwrapColumns(tr: Transaction, blockPos: number): boolean {
 }
 
 /** Unwrap columnsBlock nodes that sit inside forbidden parents (columns, Kanban, tables) or hold < 2 columns. */
-function unwrapNestedColumns(state: EditorState): Transaction | null {
-  const nested: { from: number; to: number; replacement: PMNode[] }[] = [];
+export function unwrapNestedColumns(state: EditorState): Transaction | null {
+  const nested: number[] = [];
   const isForbiddenParent = (node: PMNode) =>
     isColumnsBlock(node) ||
     node.type.name === 'table' ||
     (node.type.name === 'callout' && (node.attrs.type === 'kanban' || node.attrs.type === 'column'));
   const walk = (node: PMNode, pos: number, insideForbidden: boolean) => {
     if (isColumnsBlock(node) && (insideForbidden || node.childCount < MIN_LAYOUT_COLUMNS)) {
-      const blocks: PMNode[] = [];
-      node.forEach((child) => {
-        if (isColumnsCol(child)) blocks.push(...meaningfulBlocks(child));
-        else blocks.push(child);
-      });
-      if (blocks.length === 0) blocks.push(state.schema.nodes.paragraph!.create());
-      nested.push({ from: pos, to: pos + node.nodeSize, replacement: blocks });
-      return;
+      nested.push(pos);
     }
     if (node.isTextblock) return;
     const nextInside = insideForbidden || isForbiddenParent(node);
@@ -487,8 +477,13 @@ function unwrapNestedColumns(state: EditorState): Transaction | null {
   });
   if (nested.length === 0) return null;
   const tr = state.tr;
-  for (const item of nested.reverse()) {
-    tr.replaceWith(item.from, item.to, item.replacement);
+  // Rightmost children come first. Their parents keep their start positions,
+  // but their sizes and contents must come from the updated document.
+  for (const pos of nested.reverse()) {
+    const node = tr.doc.nodeAt(pos)!;
+    const blocks = childrenOf(node).flatMap((child) => isColumnsCol(child) ? meaningfulBlocks(child) : [child]);
+    if (blocks.length === 0) blocks.push(state.schema.nodes.paragraph!.create());
+    tr.replaceWith(pos, pos + node.nodeSize, blocks);
   }
   return tr;
 }

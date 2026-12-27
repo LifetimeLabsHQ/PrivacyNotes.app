@@ -8,8 +8,13 @@ import { addressLines, familyNameFirst } from './persona/addressFormat';
 
 /** The avatar's drawing styles. A new look is a new style, never a change to
  *  an old one (spec section 7.2). */
-export type AvatarStyle = 'pixel' | 'critter' | 'mask' | 'bot' | 'landscape' | 'orbit' | 'icons' | 'prism' | 'initials';
-export const AVATAR_STYLES: readonly AvatarStyle[] = ['pixel', 'critter', 'mask', 'bot', 'landscape', 'orbit', 'icons', 'prism', 'initials'];
+export const AVATAR_COLLECTIONS = {
+  studio: ['arcade', 'wildlife', 'carnival', 'droid', 'vista', 'cosmos', 'icons', 'facet', 'monogram'],
+  classic: ['pixel', 'critter', 'mask', 'bot', 'landscape', 'orbit', 'icons', 'prism', 'initials'],
+} as const;
+export type AvatarStyle = (typeof AVATAR_COLLECTIONS)[keyof typeof AVATAR_COLLECTIONS][number];
+/** Both collections offer the same theme icons. Count them only once when rolling. */
+export const AVATAR_STYLES: readonly AvatarStyle[] = [...new Set([...AVATAR_COLLECTIONS.classic, ...AVATAR_COLLECTIONS.studio])];
 
 /** The largest drawing number an avatar stores. */
 export const AVATAR_N_MAX = 2147483647;
@@ -152,7 +157,23 @@ export function personaHasContent(d: PersonaData): boolean {
   return STRING_KEYS.some((k) => k !== 'country' && d[k].trim().length > 0);
 }
 
-/** The text search may hold. Never the PIN (spec section 4.3). */
+/** The text search may hold. Never the PIN or country (spec section 4.3). */
 export function personaSearchText(d: PersonaData): string {
-  return [d.firstName, d.lastName, d.displayName, d.username, d.email, d.city, d.company].filter(Boolean).join('\n');
+  return [
+    d.firstName,
+    d.lastName,
+    d.displayName,
+    d.username,
+    d.email,
+    d.phone,
+    d.street,
+    d.city,
+    d.state,
+    d.postalCode,
+    d.occupation,
+    d.company,
+    d.hobby,
+    d.bio,
+    d.notes,
+  ].filter(Boolean).join('\n');
 }

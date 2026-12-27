@@ -56,7 +56,9 @@ import {
   settingsTabClass,
 } from './settingsUI';
 import { Badge, Button, Callout, SettingsTabLabel, TerminalBlock } from './ui';
-import { useUpdateAvailable } from './updateAvailable';
+import { useAvailableUpdate } from './updateAvailable';
+import { SCOOP_SWITCH_CMD, openDesktopDownloads } from './DesktopUpdater';
+import { useCopyToClipboard } from './clipboard';
 import { isTouchOnly } from './touchOnly';
 import { VERSION } from './version';
 
@@ -88,11 +90,13 @@ function ShaLink({ href, label }: { href: string; label: string }) {
 }
 
 function AppsDownloadTab() {
-  const { t } = useTranslation(['settings', 'landing', 'common']);
+  const { t } = useTranslation(['settings', 'landing', 'common', 'auth']);
   const versions = usePlatformVersions(true);
   const currentOs = detectCurrentOs();
   const linuxArch = useLinuxArch();
-  const updateVersion = useUpdateAvailable();
+  const update = useAvailableUpdate();
+  const updateVersion = update?.version;
+  const { copy, copied } = useCopyToClipboard();
   const [expanded, setExpanded] = useState<'linux' | 'android' | null>(
     currentOs === 'Linux' ? 'linux' : currentOs === 'Android' ? 'android' : null,
   );
@@ -148,13 +152,21 @@ function AppsDownloadTab() {
           tone="info"
           title={`${t('common:updateToast.available')}: v${updateVersion}`}
           action={
-            <Button
-              variant="primary"
-              action="download"
-              onClick={() => openExternal(directUrlForOs(currentOs, linuxArch))}
-            >
-              {t('common:updateToast.download')}
-            </Button>
+            update?.channel === 'scoop' ? (
+              <Button variant="primary" action="copy" onClick={() => copy(SCOOP_SWITCH_CMD, 'scoop')}>
+                {copied === 'scoop' ? t('auth:copied') : t('common:updateToast.copyCommand')}
+              </Button>
+            ) : (
+              <Button
+                variant="primary"
+                action="download"
+                onClick={() => update?.channel === 'deb'
+                  ? void openDesktopDownloads()
+                  : openExternal(directUrlForOs(currentOs, linuxArch))}
+              >
+                {t('common:updateToast.download')}
+              </Button>
+            )
           }
         >
           {t('settings:downloads.runningVersion', { version: VERSION })}
@@ -496,7 +508,7 @@ export function DownloadsPane({
           </button>
         ))}
       </SettingsTabStrip>
-      {tab === 'plugins' && plugins ? plugins : tab === 'apps' ? <AppsDownloadTab /> : extension}
+      {tab === 'plugins' && plugins ? <div data-setting="downloads.plugins" className="flex flex-col flex-1 min-h-0">{plugins}</div> : tab === 'apps' ? <AppsDownloadTab /> : extension}
     </div>
   );
 }

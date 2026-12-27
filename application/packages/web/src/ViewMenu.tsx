@@ -1,11 +1,27 @@
-import { useEffect, useRef, type RefObject } from 'react';
+import { createContext, useEffect, useRef, type RefObject } from 'react';
+import { useTranslation } from 'react-i18next';
 import { usePopoverPosition } from './usePopoverPosition';
 import { useEscapeToClose } from './useEscapeToClose';
 import { useIsSmallScreen } from './useIsMobile';
 import { TOUCH_ROW } from './touchTarget';
 import { PhoneSheet } from './ui/misc';
+import { BellSimple, LockSimple, LockSimpleOpen } from './icons';
+import { useUnseenAlerts } from './reminders';
+import type { SectionState } from './sectionLock';
 import type { ViewRow } from './viewRows';
 import type { View } from './views';
+
+export type ViewCountsContextValue = {
+  counts: Partial<Record<View, number>>;
+  sectionStateOf?: (view: View) => SectionState;
+};
+
+/**
+ * Counts and section-lock states for the list header's category switcher,
+ * provided once by NotesView so every pillar list mirrors the sidebar totals
+ * without threading count props through each list pane.
+ */
+export const ViewCountsContext = createContext<ViewCountsContextValue | null>(null);
 
 /**
  * The dropdown behind every "pick one view" control. Only the menu is shared:
@@ -19,6 +35,8 @@ export function ViewMenu({
   anchorRef,
   onClose,
   align = 'start',
+  counts,
+  sectionStateOf,
 }: {
   rows: ViewRow[];
   /** The row drawn as chosen. */
@@ -28,7 +46,13 @@ export function ViewMenu({
   anchorRef: RefObject<HTMLElement | null>;
   onClose: () => void;
   align?: 'start' | 'end';
+  /** Optional per-view item counts, matching TagsRail. Omitted in Settings. */
+  counts?: Partial<Record<View, number>>;
+  /** Section lock state per view so protected sections show a lock, never a count. */
+  sectionStateOf?: (view: View) => SectionState;
 }) {
+  const { t } = useTranslation('shell');
+  const calendarBell = useUnseenAlerts();
   const menuRef = useRef<HTMLDivElement>(null);
   const isPhone = useIsSmallScreen();
   const pos = usePopoverPosition(!isPhone, anchorRef, menuRef, { align, gap: 6 });
@@ -49,6 +73,43 @@ export function ViewMenu({
     return () => document.removeEventListener('pointerdown', handler);
   }, [isPhone, anchorRef, onClose]);
 
+  const renderTrailing = (key: View) => {
+    if (!counts) return null;
+    const lock = sectionStateOf?.(key) ?? 'none';
+    if (lock === 'shut') {
+      return (
+        <span className="shrink-0 ps-2 inline-flex text-pn-muted">
+          <LockSimple size={16} aria-hidden="true" />
+          <span className="sr-only">{t('tagsRail.sectionProtected')}</span>
+        </span>
+      );
+    }
+    if (lock === 'open') {
+      return (
+        <span className="shrink-0 ps-2 inline-flex text-accent">
+          <LockSimpleOpen size={16} aria-hidden="true" />
+        </span>
+      );
+    }
+    const count = counts[key];
+    if (key === 'calendar' && calendarBell) {
+      return (
+        <span className="shrink-0 ps-2 inline-flex">
+          <span className="inline-flex items-center gap-0.5 rounded-full bg-accent-fill text-white px-1.5 text-small font-semibold tabular-nums">
+            <BellSimple weight="fill" aria-hidden="true" />
+            {count}
+          </span>
+        </span>
+      );
+    }
+    if (count === undefined) return null;
+    return (
+      <span className={`shrink-0 ps-2 text-small tabular-nums ${count === 0 ? 'text-pn-muted/40' : 'text-pn-muted'}`}>
+        {count}
+      </span>
+    );
+  };
+
   const items = rows.map((r) => (
     <button
       key={r.key}
@@ -56,14 +117,15 @@ export function ViewMenu({
       role="menuitemradio"
       aria-checked={current === r.key}
       onClick={() => { onPick(r.key); onClose(); }}
-      className={`flex items-center gap-2 w-full px-3 py-2 ${TOUCH_ROW} text-body transition-colors ${
+      className={`flex items-center gap-2 w-full px-3 py-2 ${TOUCH_ROW} text-body text-start transition-colors ${
         current === r.key
           ? 'text-accent-strong bg-accent/10'
           : 'text-pn-muted hover:bg-pn/5'
       }`}
     >
       <r.icon size={16} className="shrink-0 text-accent" aria-hidden="true" />
-      {r.label}
+      <span className="flex-1 min-w-0 truncate">{r.label}</span>
+      {renderTrailing(r.key)}
     </button>
   ));
 
@@ -79,7 +141,7 @@ export function ViewMenu({
     <div
       ref={menuRef}
       role="menu"
-      className="fixed bg-surface-2 border border-divider rounded-xl shadow-lg py-1 min-w-[140px] z-[9999]"
+      className={`fixed bg-surface-2 border border-divider rounded-xl shadow-lg py-1 ${counts ? 'min-w-[176px]' : 'min-w-[140px]'} z-[9999]`}
       style={{
         top: pos?.top ?? 0,
         left: pos?.left ?? 0,

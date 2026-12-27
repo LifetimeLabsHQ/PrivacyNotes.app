@@ -14,7 +14,7 @@ import { HoverLabel, ProTip } from './HoverLabel';
 import { useCopyToClipboard } from './clipboard';
 import { proUnlocked } from './demo';
 import { PasswordText } from './PasswordText';
-import { TIER_FILL, TIER_SEGMENTS, TIER_TEXT, usePasswordRating, useStrengthNames } from './PasswordStrengthLine';
+import { TIER_FILL, TIER_SEGMENTS, TIER_TEXT, useStrengthNames } from './PasswordStrengthLine';
 // Leaf imports rather than the ./ui barrel: the browser extension imports this
 // panel and packs only the modules it reaches into its Firefox source archive.
 import { Button, ButtonRow } from './ui/Button';
@@ -56,7 +56,6 @@ import { NO_TEXT_ASSIST } from './formFields';
  * gets a teaser (regenerating passphrase, dimmed controls, no Copy or Apply).
  * ──────────────────────────────────────────────────────────────── */
 
-const generateSecret = (g: PwGen, list: readonly string[]) => generateFrom(g, list);
 const generateUser = (g: PwGen, kind: 'words' | 'alias', siteHint?: string) =>
   generateUsername({ ...usernameOptions(g), kind }, BIP39_WORDS, siteHint);
 
@@ -95,12 +94,12 @@ export function initialGeneratorTab(initialMode: GeneratorTab | undefined, initi
 const WORD_PRESETS = [4, 8, 12, 16, 20];
 const USERNAME_WORD_PRESETS = [1, 2, 3, 4];
 
-/** The tier comes from the same checker as the login form's password
- *  field, so one password never reads Strong here and Very strong there;
- *  the exact bits stay beside it. Until the checker loads, the bits decide. */
-function StrengthMeter({ bits, value, siteHint, charCount, locale }: { bits: number; value: string; siteHint?: string; charCount?: number; locale?: string }) {
+/** The tier from the exact bits: the generator knows how it made the
+ *  password, so it never takes the login form's estimate over its own count
+ *  (#1290). The form counts on the same scale, so the two agree. */
+function StrengthMeter({ bits, charCount, locale }: { bits: number; charCount?: number; locale?: string }) {
   const { t } = useTranslation('auth');
-  const tier = usePasswordRating(value, '', siteHint ?? '')?.strength ?? strengthOf(bits);
+  const tier = strengthOf(bits);
   const names = useStrengthNames();
   return (
     <div className="mt-1.5 pt-1.5 border-t border-divider/60 flex flex-wrap items-center gap-x-2.5 gap-y-1">
@@ -125,7 +124,7 @@ function StrengthMeter({ bits, value, siteHint, charCount, locale }: { bits: num
   );
 }
 
-export function PasswordGenerator({ isPro, onOpenUpgrade, onGenerate, initial, onSave, onCopy, initialMode, tabs = 'all', siteHint, locale, onTabChange }: {
+export function PasswordGenerator({ isPro, onOpenUpgrade, onGenerate, initial, onSave, onCopy, initialMode, tabs = 'all', siteHint, locale, onTabChange, aliasHelp }: {
   isPro: boolean | null;
   onOpenUpgrade: () => void;
   /** Fills a field; without it the generator only copies (the Vault's New menu, Ninja). */
@@ -146,6 +145,9 @@ export function PasswordGenerator({ isPro, onOpenUpgrade, onGenerate, initial, o
   locale?: string;
   /** Optional callback when the active tab changes (so the host can update its title). */
   onTabChange?: (tab: GeneratorTab) => void;
+  /** Under the Alias tab: the app's help chip. A slot, because the extension
+   *  has no help questions catalog and no Ninja to open them in. */
+  aliasHelp?: ReactNode;
 }) {
   const { t } = useTranslation('auth');
   const unlocked = proUnlocked(isPro);
@@ -174,7 +176,7 @@ export function PasswordGenerator({ isPro, onOpenUpgrade, onGenerate, initial, o
   const makeFor = (nextTab: GeneratorTab, nextGen: PwGen, list: readonly string[] = wordListRef.current) => {
     if (nextTab === 'username') return generateUser(nextGen, 'words', siteHint);
     if (nextTab === 'alias') return generateUser(nextGen, 'alias', siteHint);
-    return generateSecret(nextTab === 'passphrase' ? { ...nextGen, mode: 'passphrase' } : { ...nextGen, mode: 'password' }, list);
+    return generateFrom(nextTab === 'passphrase' ? { ...nextGen, mode: 'passphrase' } : { ...nextGen, mode: 'password' }, list);
   };
   const [preview, setPreview] = useState(() => makeFor(tab, gen));
   // Counts the regenerates: spins the arrows smoothly and runs a focus-in on the preview text.
@@ -204,7 +206,7 @@ export function PasswordGenerator({ isPro, onOpenUpgrade, onGenerate, initial, o
         wordListRef.current = cached;
         setWordList(cached);
         if (teasingRef.current || tabRef.current === 'passphrase') {
-          setPreview(generateSecret({ ...genRef.current, mode: 'passphrase' }, cached));
+          setPreview(generateFrom({ ...genRef.current, mode: 'passphrase' }, cached));
         }
       }
       return;
@@ -214,7 +216,7 @@ export function PasswordGenerator({ isPro, onOpenUpgrade, onGenerate, initial, o
       wordListRef.current = list;
       setWordList(list);
       if (teasingRef.current || tabRef.current === 'passphrase') {
-        setPreview(generateSecret({ ...genRef.current, mode: 'passphrase' }, list));
+        setPreview(generateFrom({ ...genRef.current, mode: 'passphrase' }, list));
       }
     });
     return () => { cancelled = true; };
@@ -305,7 +307,7 @@ export function PasswordGenerator({ isPro, onOpenUpgrade, onGenerate, initial, o
       setTeasing(true);
       setTab('passphrase');
       onTabChange?.('passphrase');
-      setPreview(generateSecret({ ...gen, mode: 'passphrase' }, wordListRef.current));
+      setPreview(generateFrom({ ...gen, mode: 'passphrase' }, wordListRef.current));
       return;
     }
     setTeasing(false);
@@ -346,10 +348,6 @@ export function PasswordGenerator({ isPro, onOpenUpgrade, onGenerate, initial, o
     random: t('loginForm.capitalizeRandom'),
   };
 
-  // Build each tab's controls with real element IDs only while active, so the
-  // inactive tabs can sit invisibly in the same CSS grid cell to lock all four
-  // tabs to the exact height of the tallest one across every theme, locale,
-  // text size, and viewport, with no magic min-height and no window jump.
   const renderPassphraseControls = (active: boolean) => (
     <div className={`${SETTINGS_GROUP} bg-surface-2`}>
       <CountSlider
@@ -444,80 +442,8 @@ export function PasswordGenerator({ isPro, onOpenUpgrade, onGenerate, initial, o
     </div>
   );
 
-  const renderHero = (forTab: GeneratorTab, active: boolean) => {
-    const heroIsIdentity = forTab === 'username' || forTab === 'alias';
-    const heroIsPhrase = forTab === 'passphrase';
-    const lockedTeaser = heroIsPhrase && !unlocked;
-    return (
-      <div className="rounded-lg border border-divider bg-track px-3 py-2">
-        <div className="flex items-center gap-2.5">
-          {active ? (
-            <>
-                {hasPreview ? (
-                  <div className="flex-1 min-w-0 min-h-[3.25rem] flex items-center">
-                    <div
-                      key={turnKey}
-                      dir="ltr"
-                      onCopy={lockedTeaser ? (e) => e.preventDefault() : undefined}
-                      className={`w-full font-mono text-title leading-snug ${lockedTeaser ? 'select-none' : 'select-all'} origin-center ${passphrase ? 'break-words' : 'break-all'}${forTab === 'password' && isPin ? ' tracking-[0.16em]' : ''}${turnKey > 0 ? ' pn-gen-fresh' : ''}`}
-                      /* rtl-ok: a generated code or address is never reordered */
-                    >
-                      <span className="min-w-0">{isIdentity ? <span className="text-pn font-medium">{preview}</span> : <PasswordText value={preview} />}</span>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="flex-1 min-w-0 min-h-[3.25rem] flex items-center text-small text-pn-muted">
-                    {forTab === 'alias'
-                      ? (gen.aliasStyle === 'plus' ? t('loginForm.aliasEnterEmail') : t('loginForm.aliasEnterDomain'))
-                      : t('loginForm.emptyPool')}
-                  </div>
-                )}
-                {/* End-aligned: the icon sits at the end of the row inside a
-                    scroll container, and a centred tip hangs past its edge, which
-                    gives the modal a horizontal scrollbar. */}
-                <HoverLabel label={t('loginForm.regenerate')} position="above-end">
-                  <button
-                    type="button"
-                    onClick={regenerate}
-                    disabled={!hasPreview}
-                    aria-label={t('loginForm.regenerate')}
-                    className="shrink-0 inline-flex items-center justify-center w-8 h-8 rounded-lg border border-divider bg-surface-2 text-pn-soft hover:text-accent hover:border-accent/50 shadow-xs disabled:opacity-40 disabled:pointer-events-none transition"
-                  >
-                    <ArrowsClockwise style={spinStyle} className={spinClass} />
-                  </button>
-                </HoverLabel>
-            </>
-          ) : (
-            <>
-              <div className="flex-1 min-w-0 h-[3.25rem]" />
-              <div className="shrink-0 w-8 h-8" />
-            </>
-          )}
-        </div>
-        {!heroIsIdentity && (
-          <StrengthMeter
-            bits={active ? bits : 0}
-            value={active ? preview : ''}
-            siteHint={siteHint}
-            charCount={heroIsPhrase ? (active ? Array.from(preview).length : 0) : undefined}
-            locale={locale}
-          />
-        )}
-      </div>
-    );
-  };
-
-  const renderTabPane = (forTab: GeneratorTab, active: boolean, body: ReactNode) => (
-    active ? (
-      <div key={forTab} data-generator-pane={forTab} className="min-w-0 flex flex-col gap-2">
-        {renderHero(forTab, true)}
-        {body}
-      </div>
-    ) : null
-  );
-
   const activeTab: GeneratorTab = username ? 'username' : alias ? 'alias' : passphrase ? 'passphrase' : 'password';
-  const phraseIsTeaser = !unlocked;
+  const lockedTeaser = passphrase && !unlocked;
 
   return (
     <div className="p-2.5 flex flex-col gap-2">
@@ -575,12 +501,53 @@ export function PasswordGenerator({ isPro, onOpenUpgrade, onGenerate, initial, o
 
       {/* Render only the active tab so compact tabs (like Password with
           Advanced folded) hug the action buttons with no empty space below. */}
-      <div className="min-w-0">
-        {renderTabPane(
-          'password',
-          activeTab === 'password',
+      <div key={activeTab} data-generator-pane={activeTab} className="min-w-0 flex flex-col gap-2">
+        <div className="rounded-lg border border-divider bg-track px-3 py-2">
+          <div className="flex items-center gap-2.5">
+            {hasPreview ? (
+              <div className="flex-1 min-w-0 min-h-[3.25rem] flex items-center">
+                <div
+                  key={turnKey}
+                  dir="ltr"
+                  onCopy={lockedTeaser ? (e) => e.preventDefault() : undefined}
+                  className={`w-full font-mono text-title leading-snug ${lockedTeaser ? 'select-none' : 'select-all'} origin-center ${passphrase ? 'break-words' : 'break-all'}${activeTab === 'password' && isPin ? ' tracking-[0.16em]' : ''}${turnKey > 0 ? ' pn-gen-fresh' : ''}`}
+                  /* rtl-ok: a generated code or address is never reordered */
+                >
+                  <span className="min-w-0">{isIdentity ? <span className="text-pn font-medium">{preview}</span> : <PasswordText value={preview} />}</span>
+                </div>
+              </div>
+            ) : (
+              <div className="flex-1 min-w-0 min-h-[3.25rem] flex items-center text-small text-pn-muted">
+                {activeTab === 'alias'
+                  ? (gen.aliasStyle === 'plus' ? t('loginForm.aliasEnterEmail') : t('loginForm.aliasEnterDomain'))
+                  : t('loginForm.emptyPool')}
+              </div>
+            )}
+            {/* Align the tip to the end so it cannot widen the scroll container. */}
+            <HoverLabel label={t('loginForm.regenerate')} position="above-end">
+              <button
+                type="button"
+                onClick={regenerate}
+                disabled={!hasPreview}
+                aria-label={t('loginForm.regenerate')}
+                className="shrink-0 inline-flex items-center justify-center w-8 h-8 rounded-lg border border-divider bg-surface-2 text-pn-soft hover:text-accent hover:border-accent/50 shadow-xs disabled:opacity-40 disabled:pointer-events-none transition"
+              >
+                <ArrowsClockwise style={spinStyle} className={spinClass} />
+              </button>
+            </HoverLabel>
+          </div>
+          {!isIdentity && (
+            <StrengthMeter
+              bits={bits}
+              charCount={passphrase ? Array.from(preview).length : undefined}
+              locale={locale}
+            />
+          )}
+        </div>
+
+        {activeTab === 'password' && (
           <PasswordTabControls
-            active={activeTab === 'password'}
+            active
             gen={gen}
             isPin={isPin}
             advOpen={advOpen}
@@ -589,17 +556,15 @@ export function PasswordGenerator({ isPro, onOpenUpgrade, onGenerate, initial, o
             onToggleGroup={toggleCharGroup}
             onTogglePinMode={togglePinMode}
             onUpdate={(patch) => update(patch)}
-          />,
+          />
         )}
 
-        {renderTabPane(
-          'passphrase',
-          activeTab === 'passphrase',
+        {activeTab === 'passphrase' && (
           <>
             {/* Teasing: the controls stay in view, dimmed and inert, under one
                 door that opens the upgrade (UI card rule 4: a Pro control is
                 never disabled, it opens the door). */}
-            {phraseIsTeaser ? (
+            {lockedTeaser ? (
               <div className="relative">
                 <div className="opacity-50" aria-hidden="true" inert>
                   {renderPassphraseControls(false)}
@@ -607,20 +572,18 @@ export function PasswordGenerator({ isPro, onOpenUpgrade, onGenerate, initial, o
                 <button type="button" onClick={onOpenUpgrade} aria-label={t('loginForm.unlockPro')} className="absolute inset-0 rounded-lg cursor-pointer" />
               </div>
             ) : (
-              renderPassphraseControls(activeTab === 'passphrase')
+              renderPassphraseControls(true)
             )}
-            {phraseIsTeaser && (
+            {lockedTeaser && (
               <Callout tone="info" title={t('loginForm.passphraseProTitle')}>{t('loginForm.passphraseProBody')}</Callout>
             )}
-          </>,
+          </>
         )}
 
-        {renderTabPane(
-          'username',
-          activeTab === 'username',
+        {activeTab === 'username' && (
           <div className={`${SETTINGS_GROUP} bg-surface-2`}>
             <CountSlider
-              id={activeTab === 'username' ? 'pn-user-words' : undefined}
+              id="pn-user-words"
               label={t('loginForm.wordsLabel')}
               value={gen.usernameWords}
               min={USERNAME_WORDS.min}
@@ -670,91 +633,92 @@ export function PasswordGenerator({ isPro, onOpenUpgrade, onGenerate, initial, o
               checked={gen.usernameSymbol}
               onChange={(usernameSymbol) => update({ usernameSymbol })}
             />
-          </div>,
+          </div>
         )}
 
-        {renderTabPane(
-          'alias',
-          activeTab === 'alias',
-          <div className={`${SETTINGS_GROUP} bg-surface-2`}>
-            <div className={ROW_PAD}>
-              <div role="group" aria-label={t('loginForm.usernameAlias')} className={`${SETTINGS_TRACK} items-stretch`}>
-                <button
-                  type="button"
-                  aria-pressed={gen.aliasStyle === 'plus'}
-                  onClick={() => update({ aliasStyle: 'plus' })}
-                  className={segBtn(gen.aliasStyle === 'plus')}
-                >
-                  <At aria-hidden="true" className="shrink-0" />
-                  <span className="truncate">{t('loginForm.aliasPlus')}</span>
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={gen.aliasStyle === 'catchall'}
-                  onClick={() => update({ aliasStyle: 'catchall' })}
-                  className={segBtn(gen.aliasStyle === 'catchall')}
-                >
-                  <GlobeSimple aria-hidden="true" className="shrink-0" />
-                  <span className="truncate">{t('loginForm.aliasCatchAll')}</span>
-                </button>
+        {activeTab === 'alias' && (
+          <>
+            <div className={`${SETTINGS_GROUP} bg-surface-2`}>
+              <div className={ROW_PAD}>
+                <div role="group" aria-label={t('loginForm.usernameAlias')} className={`${SETTINGS_TRACK} items-stretch`}>
+                  <button
+                    type="button"
+                    aria-pressed={gen.aliasStyle === 'plus'}
+                    onClick={() => update({ aliasStyle: 'plus' })}
+                    className={segBtn(gen.aliasStyle === 'plus')}
+                  >
+                    <At aria-hidden="true" className="shrink-0" />
+                    <span className="truncate">{t('loginForm.aliasPlus')}</span>
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={gen.aliasStyle === 'catchall'}
+                    onClick={() => update({ aliasStyle: 'catchall' })}
+                    className={segBtn(gen.aliasStyle === 'catchall')}
+                  >
+                    <GlobeSimple aria-hidden="true" className="shrink-0" />
+                    <span className="truncate">{t('loginForm.aliasCatchAll')}</span>
+                  </button>
+                </div>
               </div>
-            </div>
 
-            <div className={ROW_PAD}>
-              {gen.aliasStyle === 'plus' ? (
-                <TextField
-                  id={activeTab === 'alias' ? 'pn-alias-email' : undefined}
-                  size="sm"
-                  type="email"
-                  inputMode="email"
-                  dir="ltr"
-                  autoComplete="off"
-                  {...NO_TEXT_ASSIST}
-                  maxLength={USERNAME_ALIAS_MAX}
-                  label={t('loginForm.aliasEmailLabel')}
-                  icon={<At />}
-                  hint={t('loginForm.aliasEmailHint')}
-                  value={gen.aliasEmail}
-                  onChange={(e) => update({ aliasEmail: e.target.value })}
-                  placeholder={t('loginForm.aliasEmailPlaceholder')}
-                />
-              ) : (
-                <TextField
-                  id={activeTab === 'alias' ? 'pn-alias-domain' : undefined}
-                  size="sm"
-                  type="text"
-                  inputMode="url"
-                  dir="ltr"
-                  autoComplete="off"
-                  {...NO_TEXT_ASSIST}
-                  maxLength={USERNAME_ALIAS_MAX}
-                  label={t('loginForm.aliasDomainLabel')}
-                  icon={<GlobeSimple />}
-                  hint={t('loginForm.aliasDomainHint')}
-                  value={gen.aliasDomain}
-                  onChange={(e) => update({ aliasDomain: e.target.value })}
-                  placeholder={t('loginForm.aliasDomainPlaceholder')}
+              <div className={ROW_PAD}>
+                {gen.aliasStyle === 'plus' ? (
+                  <TextField
+                    id="pn-alias-email"
+                    size="sm"
+                    type="email"
+                    inputMode="email"
+                    dir="ltr"
+                    autoComplete="off"
+                    {...NO_TEXT_ASSIST}
+                    maxLength={USERNAME_ALIAS_MAX}
+                    label={t('loginForm.aliasEmailLabel')}
+                    icon={<At />}
+                    hint={t('loginForm.aliasEmailHint')}
+                    value={gen.aliasEmail}
+                    onChange={(e) => update({ aliasEmail: e.target.value })}
+                    placeholder={t('loginForm.aliasEmailPlaceholder')}
+                  />
+                ) : (
+                  <TextField
+                    id="pn-alias-domain"
+                    size="sm"
+                    type="text"
+                    inputMode="url"
+                    dir="ltr"
+                    autoComplete="off"
+                    {...NO_TEXT_ASSIST}
+                    maxLength={USERNAME_ALIAS_MAX}
+                    label={t('loginForm.aliasDomainLabel')}
+                    icon={<GlobeSimple />}
+                    hint={t('loginForm.aliasDomainHint')}
+                    value={gen.aliasDomain}
+                    onChange={(e) => update({ aliasDomain: e.target.value })}
+                    placeholder={t('loginForm.aliasDomainPlaceholder')}
+                  />
+                )}
+              </div>
+
+              {siteTag && (
+                <Switch
+                  className={ROW_PAD}
+                  labelClassName={ROW_TITLE}
+                  label={t('loginForm.aliasUseSite', { site: siteTag })}
+                  checked={gen.aliasUseSite}
+                  onChange={(aliasUseSite) => update({ aliasUseSite })}
                 />
               )}
-            </div>
-
-            {siteTag && (
               <Switch
                 className={ROW_PAD}
                 labelClassName={ROW_TITLE}
-                label={t('loginForm.aliasUseSite', { site: siteTag })}
-                checked={gen.aliasUseSite}
-                onChange={(aliasUseSite) => update({ aliasUseSite })}
+                label={t('loginForm.aliasRandom')}
+                checked={gen.aliasRandom}
+                onChange={(aliasRandom) => update({ aliasRandom })}
               />
-            )}
-            <Switch
-              className={ROW_PAD}
-              labelClassName={ROW_TITLE}
-              label={t('loginForm.aliasRandom')}
-              checked={gen.aliasRandom}
-              onChange={(aliasRandom) => update({ aliasRandom })}
-            />
-          </div>,
+            </div>
+            {aliasHelp}
+          </>
         )}
       </div>
 

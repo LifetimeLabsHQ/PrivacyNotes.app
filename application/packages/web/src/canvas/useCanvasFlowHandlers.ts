@@ -63,6 +63,26 @@ export function useCanvasFlowHandlers({
   // React Flow event handlers
   const resizingDirtyRef = useRef(false);
 
+  const commitPositions = useCallback(() => {
+    applyDocUpdate((d) => {
+      const prev = d.nodes ?? [];
+      const next = flowNodesToStored(liveNodesRef.current, prev);
+      const unchanged =
+        next.length === prev.length &&
+        next.every((n, i) => {
+          const p = prev[i];
+          return (
+            !!p &&
+            n.id === p.id &&
+            n.position.x === p.position.x &&
+            n.position.y === p.position.y &&
+            n.parentId === p.parentId
+          );
+        });
+      return unchanged ? d : { ...d, nodes: next };
+    });
+  }, [applyDocUpdate, liveNodesRef]);
+
   const onNodesChange = useCallback((changes: NodeChangeset<CanvasFlowNode>) => {
     const selChanges = changes.getByType('select');
     if (selChanges.length > 0) {
@@ -94,8 +114,12 @@ export function useCanvasFlowHandlers({
     if (endedResize && resizingDirtyRef.current && docStateRef.current.doc?.kind !== 'mindmap') {
       resizingDirtyRef.current = false;
       applyDocUpdate((d) => ({ ...d, nodes: flowNodesToStored(next, d.nodes ?? []) }));
+    } else if (!resizingDirtyRef.current && docStateRef.current.doc?.kind !== 'mindmap' &&
+        changes.getByType('position').some(c => c.position && c.dragging === false)) {
+      // Keyboard moves have no drag-stop callback. A matching pointer stop is a no-op.
+      commitPositions();
     }
-  }, [deleteByIds, applyDocUpdate, setSelectedNodeIds, liveNodesRef, setLiveNodes, docStateRef]);
+  }, [deleteByIds, applyDocUpdate, setSelectedNodeIds, liveNodesRef, setLiveNodes, docStateRef, commitPositions]);
 
   const onEdgesChange = useCallback((changes: EdgeChangeset<CanvasFlowEdge>) => {
     const selChanges = changes.getByType('select');
@@ -318,24 +342,8 @@ export function useCanvasFlowHandlers({
       return;
     }
 
-    applyDocUpdate((d) => {
-      const prev = d.nodes ?? [];
-      const next = flowNodesToStored(liveNodesRef.current, prev);
-      const unchanged =
-        next.length === prev.length &&
-        next.every((n, i) => {
-          const p = prev[i];
-          return (
-            !!p &&
-            n.id === p.id &&
-            n.position.x === p.position.x &&
-            n.position.y === p.position.y &&
-            n.parentId === p.parentId
-          );
-        });
-      return unchanged ? d : { ...d, nodes: next };
-    });
-  }, [readOnly, dropTargetId, applyDocUpdate, computedFlowNodes, setIsDragging, setGuides, docStateRef, setDropTargetId, setLiveNodes, liveNodesRef]);
+    commitPositions();
+  }, [readOnly, dropTargetId, applyDocUpdate, computedFlowNodes, setIsDragging, setGuides, docStateRef, setDropTargetId, setLiveNodes, commitPositions]);
 
   return { onNodesChange, onEdgesChange, onConnect, onConnectEnd, onReconnect, onNodeDrag, onNodeDragStop };
 }

@@ -58,7 +58,7 @@ export interface CanvasCallbacksValue {
   onOpenLink: (link: string) => void;
   lookupNote?: (title: string) => NoteEmbedPreview | null;
   loadPicture?: (src: string) => Promise<string | null>;
-  storePicture?: (file: File) => Promise<string | null>;
+  setNodePicture?: (id: string, file: File) => Promise<void>;
 }
 
 /**
@@ -94,7 +94,7 @@ export const CanvasCallbacksContext = createContext<CanvasCallbacksValue>({
   deleteEdge: noop,
   onOpenLink: noop,
   loadPicture: noopAsyncNull,
-  storePicture: noopAsyncNull,
+  setNodePicture: undefined,
 });
 
 export function useCanvasCallbacks(): CanvasCallbacksValue {

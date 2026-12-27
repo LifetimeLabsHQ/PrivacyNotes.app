@@ -1,8 +1,9 @@
 import type { SettingEntry } from './settingsSearch/registry';
 import type { TrackerSetupTab } from './TrackerConfig';
 import type { View } from './views';
+import { credentialKey } from './demo';
 import { noteRecentId, readRecentIds } from './recentIds';
-import { Archive, ArrowsClockwise, ChartBar, Graph, GridFour, Heartbeat, LockSimple, MapPin, Megaphone, PaintBrush, Palette, Paragraph, Password, Pill, Plus, Question, Repeat, Shield, Shuffle, Trash, Globe, type Icon } from './icons';
+import { Archive, ArrowsClockwise, ChartBar, Graph, GridFour, Heartbeat, Keyboard, LockSimple, MapPin, Megaphone, PaintBrush, Palette, Paragraph, Password, Pill, Plus, Question, Repeat, Shield, Shuffle, Trash, Globe, type Icon } from './icons';
 
 /**
  * Ninja's doors to features deep in Settings or a dialog. A settings door names
@@ -10,7 +11,7 @@ import { Archive, ArrowsClockwise, ChartBar, Graph, GridFour, Heartbeat, LockSim
  * proves each entry exists, so a moved setting fails a test, not Ninja.
  */
 
-export type NinjaAction = 'graph' | 'placesMap' | 'passwordGenerator' | 'lorem' | 'lock' | 'lockProtected' | 'syncNow' | 'syncPause' | 'emptyTrash' | 'randomItem';
+export type NinjaAction = 'graph' | 'placesMap' | 'passwordGenerator' | 'lorem' | 'lock' | 'lockProtected' | 'syncNow' | 'syncPause' | 'emptyTrash' | 'randomItem' | 'vimToggle';
 type NinjaPage = '/' | '/changelog' | '/help' | '/themes';
 
 export type NinjaDoor = {
@@ -44,6 +45,9 @@ export const NINJA_DOORS: readonly NinjaDoor[] = [
   { id: 'feature:generator', group: 'features', label: 'common:ninja.features.generator.label', detail: 'common:ninja.features.generator.detail', icon: Password, to: { kind: 'action', id: 'passwordGenerator' } },
   { id: 'feature:lorem', group: 'features', label: 'common:ninja.features.lorem.label', detail: 'common:ninja.features.lorem.detail', icon: Paragraph, to: { kind: 'action', id: 'lorem' } },
   { id: 'feature:themes', group: 'features', label: 'common:palette.groups.themes', detail: 'common:ninja.features.themes.detail', icon: Palette, to: { kind: 'settings', entry: 'appearance.theme' } },
+  // Toggle comes before the Settings door so typing "vim" in Ninja leads with toggling it.
+  { id: 'cmd:vimToggle', group: 'features', label: 'editor:vim.door.toggleOn', icon: Keyboard, pro: true, to: { kind: 'action', id: 'vimToggle' } },
+  { id: 'feature:vimKeys', group: 'features', label: 'editor:vim.settings.title', detail: 'editor:vim.door.ninjaDetail', icon: Keyboard, pro: true, to: { kind: 'settings', entry: 'hotkeys.vimKeys' } },
 
   { id: 'new:medication', group: 'new', label: 'common:ninja.new.medication', icon: Pill, inCreate: true, to: { kind: 'tracker', tab: 'medications', entry: 'trackers.medications' } },
   { id: 'new:customTracker', group: 'new', label: 'common:ninja.new.customTracker', icon: Plus, pro: true, inCreate: true, to: { kind: 'tracker', tab: 'custom', entry: 'trackers.custom' } },
@@ -60,11 +64,6 @@ export const NINJA_DOORS: readonly NinjaDoor[] = [
   { id: 'page:themes', group: 'commands', label: 'common:ninja.commands.themesPage', icon: PaintBrush, to: { kind: 'page', path: '/themes' } },
   { id: 'page:home', group: 'commands', label: 'common:ninja.commands.website', icon: Globe, to: { kind: 'page', path: '/' } },
 ];
-
-/** The settings sections a Features row already opens: ">" lists them once. */
-export const SECTIONS_IN_FEATURES: ReadonlySet<string> = new Set(
-  NINJA_DOORS.flatMap((d) => (d.group === 'features' && d.to.kind === 'settings' && d.to.entry.startsWith('section.') ? [d.to.entry] : [])),
-);
 
 /**
  * The views "Open a random item" picks in: the list on screen, opened as a
@@ -100,12 +99,12 @@ const RECENT_COMMANDS_MAX = 5;
 
 /** The ids of the commands run last in ">", newest first; empty when storage is closed. */
 export function readRecentCommands(): string[] {
-  return readRecentIds(RECENT_KEY, RECENT_COMMANDS_MAX);
+  return readRecentIds(credentialKey(RECENT_KEY), RECENT_COMMANDS_MAX);
 }
 
 /** Put a command first in the recent list. */
 export function noteRecentCommand(id: string): void {
-  noteRecentId(RECENT_KEY, id, RECENT_COMMANDS_MAX);
+  noteRecentId(credentialKey(RECENT_KEY), id, RECENT_COMMANDS_MAX);
 }
 
 const PICKS_KEY = 'privacynotes.ninja.picks';
@@ -117,18 +116,18 @@ const PICK_HALF_LIFE_MS = 14 * 86_400_000;
 type PickRecord = { s: number; t: number };
 
 function readPickRecords(): Record<string, PickRecord> {
+  const out: Record<string, PickRecord> = Object.create(null);
   try {
-    const raw: unknown = JSON.parse(localStorage.getItem(PICKS_KEY) ?? '{}');
-    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
-    const out: Record<string, PickRecord> = {};
+    const raw: unknown = JSON.parse(localStorage.getItem(credentialKey(PICKS_KEY)) ?? '{}');
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
     for (const [key, v] of Object.entries(raw as Record<string, unknown>)) {
       const r = v as Partial<PickRecord> | null;
       if (r && Number.isFinite(r.s) && Number.isFinite(r.t) && r.s! > 0) out[key] = { s: r.s!, t: r.t! };
     }
-    return out;
   } catch {
-    return {};
+    /* Closed storage or unreadable picks leave the default order. */
   }
+  return out;
 }
 
 const decayed = (r: PickRecord, now: number): number => r.s * 0.5 ** (Math.max(0, now - r.t) / PICK_HALF_LIFE_MS);
@@ -152,7 +151,7 @@ export function notePick(key: string, now: number = Date.now()): void {
     const kept = Object.entries(records)
       .sort(([, a], [, b]) => decayed(b, now) - decayed(a, now))
       .slice(0, PICKS_MAX);
-    localStorage.setItem(PICKS_KEY, JSON.stringify(Object.fromEntries(kept)));
+    localStorage.setItem(credentialKey(PICKS_KEY), JSON.stringify(Object.fromEntries(kept)));
   } catch {
     // A private window or blocked storage: Ninja keeps its plain order.
   }

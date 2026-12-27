@@ -4,19 +4,31 @@
  * Local commands talk to the unlocked desktop app over `bridge.ts` and work without `cli.json`.
  */
 import { randomBytes, randomUUID } from 'node:crypto';
-import { chmodSync, closeSync, constants as fsConstants, fchmodSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { accessSync, closeSync, constants, fchmodSync, fstatSync, fsyncSync, lstatSync, mkdirSync, openSync, readFileSync, readlinkSync, readSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { hostname, homedir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { INBOX_NOTE_LIMITS } from '@notes/shared/extension';
-import { bridgeCall, readLocalImageFile, saveWithBridgeFallback } from './bridge';
-import { buildNote, CliError, EXIT, forget, HELP, login, notConnected, parseArgs, parseConnection, save, splitFolderCreateTarget, type Connection, type Fetch, type PendingLogin, type PendingStore } from './core';
+import { bridgeCall, isUnsafeWindowsPath, readLocalImageFile, saveWithBridgeFallback } from './bridge';
+import { buildNote, checkTrashBatch, CliError, EXIT, forget, HELP, login, notConnected, parseArgs, parseConnection, save, splitFolderCreateTarget, taskRequest, type Connection, type Fetch, type PendingLogin, type PendingStore } from './core';
 import { handleMcpLine } from './mcp';
 import { ago, catBody, chips, formatBytes, formatNoteRows, kv, renderCard, sizeBar, wantsColor, type Card, type Row, type Style } from './ui';
 
 declare const __PN_VERSION__: string;
 
 const FUNCTIONS_URL = process.env.PN_FUNCTIONS_URL || 'https://sync.privacynotes.app/functions/v1';
+
+// Keep a named link in place, including a relative link to a new file.
+function imageDestination(path: string) {
+  let target = path;
+  for (let hops = 0; hops < 40; hops++) {
+    if (isUnsafeWindowsPath(target)) throw new Error('not local');
+    const entry = lstatSync(target, { throwIfNoEntry: false });
+    if (!entry?.isSymbolicLink()) return { target, entry };
+    target = resolve(realpathSync(dirname(target)), readlinkSync(target));
+  }
+  throw new Error('too many links');
+}
 
 function configPath(): string {
   if (process.platform === 'win32') {
@@ -33,20 +45,103 @@ function readConnection(): Connection | null {
   }
 }
 
+function checkConfigFile(path: string): void {
+  const file = lstatSync(path, { throwIfNoEntry: false });
+  if (!file) return;
+  if (!file.isFile() || !(file.mode & 0o222) ||
+    (process.platform !== 'win32' && file.uid !== process.getuid?.())) throw new Error('cannot replace config');
+  accessSync(path, constants.W_OK);
+}
+
+function writeConfig(path: string, data: string): void {
+  try {
+    replaceConfig(path, data);
+  } catch {
+    const dir = process.platform === 'win32' ? '%APPDATA%\\PrivacyNotes' : '$XDG_CONFIG_HOME/privacynotes (normally ~/.config/privacynotes)';
+    throw new CliError(EXIT.input, 'config_write', 'CANNOT SAVE SETTINGS',
+      'The CLI could not replace its settings file.',
+      `use a private writable folder and regular files at ${dir}. Move cli.json and login-pending.json together if present, then retry with the same code`);
+  }
+}
+
+function replaceConfig(path: string, data: string): void {
+  const posix = process.platform !== 'win32';
+  const base = dirname(dirname(path));
+  mkdirSync(base, { recursive: true, mode: 0o700 });
+  const root = realpathSync(base);
+  // Node renames by path. Other users must not be able to replace an ancestor
+  // while the directory is open (cliConfigWrite.test.ts).
+  if (posix) {
+    for (let p = root; ; p = dirname(p)) {
+      const entry = lstatSync(p);
+      if (!entry.isDirectory() || (entry.uid !== 0 && entry.uid !== process.getuid?.()) ||
+        ((entry.mode & 0o022) && !(entry.mode & 0o1000))) throw new Error('invalid config parent');
+      if (p === dirname(p)) break;
+    }
+  }
+  const dir = join(root, basename(dirname(path)));
+  const target = join(dir, basename(path));
+  mkdirSync(dir, { recursive: true, mode: 0o700 });
+  const original = lstatSync(dir);
+  if (original.isSymbolicLink() || !original.isDirectory()) throw new Error('invalid config directory');
+  const handle = posix ? openSync(dir, constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW) : undefined;
+  try {
+    const opened = handle === undefined ? original : fstatSync(handle);
+    const checkDirectory = (current = lstatSync(dir)) => {
+      if (!current.isDirectory() || current.dev !== opened.dev || current.ino !== opened.ino ||
+        (posix && (opened.uid !== process.getuid?.() || (opened.mode & 0o022) !== 0))) throw new Error('invalid config directory');
+    };
+    checkDirectory(original);
+    checkDirectory();
+    if (handle !== undefined && (opened.mode & 0o777) !== 0o700) fchmodSync(handle, 0o700);
+    // A pending login is written before redeeming a one-time code. Check both destinations first.
+    const checkDestinations = () => {
+      checkConfigFile(target);
+      if (basename(path) !== 'cli.json') checkConfigFile(join(dir, 'cli.json'));
+    };
+    checkDestinations();
+    const stage = join(dir, `.pn-config-${randomUUID()}.tmp`);
+    const flags = constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | (constants.O_NOFOLLOW ?? 0);
+    const fd = openSync(stage, flags, 0o600);
+    let staged: import('node:fs').Stats | undefined;
+    const sameStage = () => {
+      const current = lstatSync(stage, { throwIfNoEntry: false });
+      return staged && current?.dev === staged.dev && current.ino === staged.ino && current.isFile();
+    };
+    try {
+      try {
+        staged = fstatSync(fd);
+        checkDirectory();
+        if (posix) fchmodSync(fd, 0o600);
+        writeFileSync(fd, data);
+        fsyncSync(fd);
+      } finally {
+        closeSync(fd);
+      }
+      checkDestinations();
+      checkDirectory();
+      if (!sameStage()) throw new Error('config file changed');
+      renameSync(stage, target);
+    } catch (error) {
+      if (sameStage()) rmSync(stage, { force: true });
+      throw error;
+    }
+  } finally {
+    if (handle !== undefined) closeSync(handle);
+  }
+}
+
 function writeConnection(c: Connection): void {
-  const path = configPath();
-  mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
-  writeFileSync(path, `${JSON.stringify(c, null, 2)}\n`, { mode: 0o600 });
-  if (process.platform !== 'win32') chmodSync(path, 0o600);
+  writeConfig(configPath(), `${JSON.stringify(c, null, 2)}\n`);
 }
 
 function removeConnection(): void {
   rmSync(configPath(), { force: true });
 }
 
-/** The token of a login that got no answer, beside the config file with the
- *  same mode, so `privacynotes login` with the same code sends it again. */
+/** Keep the retry token until the connection has replaced the old file. */
 const pendingLogin: PendingStore = {
+  saveConnection: writeConnection,
   read: () => {
     try {
       const got = JSON.parse(readFileSync(join(dirname(configPath()), 'login-pending.json'), 'utf8')) as Partial<PendingLogin>;
@@ -58,23 +153,47 @@ const pendingLogin: PendingStore = {
   write: (pending) => {
     const path = join(dirname(configPath()), 'login-pending.json');
     if (!pending) return rmSync(path, { force: true });
-    mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
-    writeFileSync(path, `${JSON.stringify(pending)}\n`, { mode: 0o600 });
-    if (process.platform !== 'win32') chmodSync(path, 0o600);
+    writeConfig(path, `${JSON.stringify(pending)}\n`);
   },
 };
 
+function oversizedInput(): CliError {
+  return new CliError(EXIT.input, 'too_large', 'TOO LARGE', 'The note is too large.', 'split it into two notes');
+}
+
 async function readStdin(): Promise<string> {
   const chunks: Buffer[] = [];
-  for await (const chunk of process.stdin) chunks.push(chunk as Buffer);
+  let bytes = 0;
+  for await (const chunk of process.stdin) {
+    bytes += chunk.length;
+    if (bytes > INBOX_NOTE_LIMITS.bodyBytes) throw oversizedInput();
+    chunks.push(chunk);
+  }
   return Buffer.concat(chunks).toString('utf8');
 }
 
 async function readBodyInput(file: string | undefined, example: string): Promise<string> {
   if (file && file !== '-') {
     try {
-      return readFileSync(file, 'utf8');
-    } catch {
+      if (isUnsafeWindowsPath(file)) throw new Error('not local');
+      const fd = openSync(file, constants.O_RDONLY | (constants.O_NONBLOCK ?? 0));
+      try {
+        const stat = fstatSync(fd);
+        if (!stat.isFile()) throw new Error('not a regular file');
+        if (stat.size > INBOX_NOTE_LIMITS.bodyBytes) throw oversizedInput();
+        const buf = Buffer.allocUnsafe(INBOX_NOTE_LIMITS.bodyBytes + 1);
+        let offset = 0;
+        while (offset < buf.length) {
+          const n = readSync(fd, buf, offset, buf.length - offset, null);
+          if (!n) return buf.toString('utf8', 0, offset);
+          offset += n;
+        }
+        throw oversizedInput();
+      } finally {
+        closeSync(fd);
+      }
+    } catch (error) {
+      if (error instanceof CliError) throw error;
       throw new CliError(EXIT.input, 'cannot_read', 'CANNOT READ', `privacynotes cannot read ${file}.`, 'check the path');
     }
   }
@@ -110,10 +229,19 @@ async function readCode(): Promise<string> {
 
 const fetchFn: Fetch = (url, init) => fetch(url, init);
 
+function writeJson(stream: NodeJS.WriteStream, value: unknown): void {
+  const line = JSON.stringify(value);
+  // JSON already escapes C0. Escape DEL and C1 on terminals without changing piped bytes.
+  const output = stream.isTTY
+    ? line.replace(/[\u007f-\u009f]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`)
+    : line;
+  stream.write(`${output}\n`);
+}
+
 /** One result: a card for a person, JSON for a script. */
-function show(json: boolean, value: Record<string, unknown>, card: Card): void {
+function show(json: boolean, value: object, card: Card): void {
   if (json) {
-    process.stdout.write(`${JSON.stringify(value)}\n`);
+    writeJson(process.stdout, value);
     return;
   }
   const s = style(process.stdout, false);
@@ -170,7 +298,6 @@ async function main(argv: string[], json: { on: boolean }): Promise<number> {
     const code = await readCode();
     const label = `Command line on ${hostname() || 'this computer'}`;
     const c = await login(fetchFn, FUNCTIONS_URL, code, label, __PN_VERSION__, (n) => new Uint8Array(randomBytes(n)), pendingLogin);
-    writeConnection(c);
     show(args.json, { connected: true, label: c.label }, {
       tone: 'ok',
       badge: '✓ CONNECTED',
@@ -295,13 +422,13 @@ async function main(argv: string[], json: { on: boolean }): Promise<number> {
           'Turn on local access in Settings > CLI on this computer',
         );
       }
-      if (!st.can.pictures) {
+      if (!st.can.pictures || !st.can.edit) {
         throw new CliError(
           EXIT.refused,
           'not_allowed',
           'NOT ALLOWED',
-          'Pictures is switched off for local access on this computer.',
-          'Turn on Pictures in Settings > CLI on this computer',
+          'Attaching pictures requires Pictures and Edit notes.',
+          'Check Settings > CLI on this computer',
         );
       }
     }
@@ -391,18 +518,28 @@ async function main(argv: string[], json: { on: boolean }): Promise<number> {
     return EXIT.ok;
   }
 
+  if (args.command === 'task') {
+    const { method, params } = taskRequest(args);
+    const result = await bridgeCall<{ id: string; title: string; rev: string; task: { completed: boolean } }>(
+      method, { ...params, account: readConnection()?.account }, 'cli');
+    show(args.json, result, { tone: 'ok', badge: method === 'tasks.create' ? 'TASK CREATED' : 'TASK COMPLETED',
+      rows: [[[result.title, 'bold']], kv('id', [result.id, 'dim']), kv('rev', [result.rev, 'dim'])] });
+    return EXIT.ok;
+  }
+
   if (args.command === 'ls') {
     const params: Record<string, unknown> = {
       ...(args.folder !== undefined ? { folder: args.folder } : {}),
       ...(args.tags.length > 0 ? { tag: args.tags[0] } : {}),
       ...(args.type !== undefined ? { type: args.type } : {}),
+      ...(args.completed ? { completed: true } : {}),
       ...(args.archived ? { archived: true } : {}),
       ...(args.trashed ? { trashed: true } : {}),
       ...(args.limit !== undefined ? { limit: args.limit } : {}),
       ...(args.cursor !== undefined ? { cursor: args.cursor } : {}),
     };
     const res = await bridgeCall<{ notes: WireNoteListItem[]; nextCursor: string | null }>('notes.list', params, 'cli');
-    show(args.json, res as unknown as Record<string, unknown>, {
+    show(args.json, res, {
       tone: 'brand',
       badge: `● NOTES (${res.notes.length})`,
       rows: formatNoteRows(res.notes),
@@ -422,7 +559,7 @@ async function main(argv: string[], json: { on: boolean }): Promise<number> {
       ...(args.archived ? { archived: true } : {}),
     };
     const res = await bridgeCall<{ notes: WireNoteListItem[] }>('notes.search', params, 'cli');
-    show(args.json, res as unknown as Record<string, unknown>, {
+    show(args.json, res, {
       tone: 'brand',
       badge: `● SEARCH (${res.notes.length})`,
       rows: formatNoteRows(res.notes),
@@ -437,7 +574,7 @@ async function main(argv: string[], json: { on: boolean }): Promise<number> {
     }
     const note = await bridgeCall<WireNoteFull>('notes.read', { id }, 'cli');
     if (args.json) {
-      process.stdout.write(`${JSON.stringify(note)}\n`);
+      writeJson(process.stdout, note);
     } else {
       const out = note.markdown.endsWith('\n') || note.markdown.length === 0 ? note.markdown : `${note.markdown}\n`;
       process.stdout.write(catBody(out, process.stdout.isTTY));
@@ -455,7 +592,7 @@ async function main(argv: string[], json: { on: boolean }): Promise<number> {
       }
       if (res.unfiled) rows.push([['/ (outside folders)', 'dim']]);
       if (rows.length === 0) rows.push([['No folders in scope.', 'dim']]);
-      show(args.json, res as unknown as Record<string, unknown>, {
+      show(args.json, res, {
         tone: 'brand',
         badge: `● FOLDERS (${res.folders.length})`,
         rows,
@@ -469,7 +606,7 @@ async function main(argv: string[], json: { on: boolean }): Promise<number> {
       }
       const params = splitFolderCreateTarget(target, args.parent);
       const res = await bridgeCall<{ id: string; name: string; parentId: string | null; path: string }>('folders.create', params, 'cli');
-      show(args.json, res as unknown as Record<string, unknown>, {
+      show(args.json, res, {
         tone: 'ok',
         badge: '✓ FOLDER CREATED',
         rows: [
@@ -486,7 +623,7 @@ async function main(argv: string[], json: { on: boolean }): Promise<number> {
         throw new CliError(EXIT.input, 'bad_request', 'BAD INPUT', 'Name the folder and its new name.', 'privacynotes folders rename Work Projects');
       }
       const res = await bridgeCall<{ id: string; name: string; parentId: string | null; path: string }>('folders.rename', { folder, name }, 'cli');
-      show(args.json, res as unknown as Record<string, unknown>, {
+      show(args.json, res, {
         tone: 'ok',
         badge: '✓ FOLDER RENAMED',
         rows: [
@@ -502,7 +639,7 @@ async function main(argv: string[], json: { on: boolean }): Promise<number> {
         throw new CliError(EXIT.input, 'bad_request', 'MISSING FOLDER', 'Name the folder to delete.', 'privacynotes folders rm Work/Old');
       }
       const res = await bridgeCall<{ id: string; path: string }>('folders.delete', { folder }, 'cli');
-      show(args.json, res as unknown as Record<string, unknown>, {
+      show(args.json, res, {
         tone: 'ok',
         badge: '✓ FOLDER DELETED',
         rows: [
@@ -520,7 +657,7 @@ async function main(argv: string[], json: { on: boolean }): Promise<number> {
     const rows: Row[] = res.tags.length === 0
       ? [[['No tags on notes in scope.', 'dim']]]
       : res.tags.map((t) => [[`#${t.tag}`, 'accent'], [`  ${t.count}`, 'dim']]);
-    show(args.json, res as unknown as Record<string, unknown>, {
+    show(args.json, res, {
       tone: 'brand',
       badge: `● TAGS (${res.tags.length})`,
       rows,
@@ -534,7 +671,7 @@ async function main(argv: string[], json: { on: boolean }): Promise<number> {
       throw new CliError(EXIT.input, 'bad_request', 'BAD INPUT', 'Name at least one note id and a destination with --to.', 'privacynotes mv <id> --to Work');
     }
     const res = await bridgeCall<{ ids: string[]; folder: { id: string | null; path: string } }>('notes.move', { ids, to: args.to }, 'cli');
-    show(args.json, res as unknown as Record<string, unknown>, {
+    show(args.json, res, {
       tone: 'ok',
       badge: '✓ MOVED',
       rows: [
@@ -561,7 +698,7 @@ async function main(argv: string[], json: { on: boolean }): Promise<number> {
     if (res.inline && res.inline.length > 0) {
       rows.push(kv('inline', [`kept in body: ${res.inline.map((t) => `#${t}`).join(', ')}`, 'warn']));
     }
-    show(args.json, res as unknown as Record<string, unknown>, {
+    show(args.json, res, {
       tone: 'ok',
       badge: '✓ TAGGED',
       rows,
@@ -587,7 +724,7 @@ async function main(argv: string[], json: { on: boolean }): Promise<number> {
       mode: args.append ? 'append' : 'replace',
       ...(args.base ? { base: args.base } : {}),
     }, 'cli');
-    show(args.json, res as unknown as Record<string, unknown>, {
+    show(args.json, res, {
       tone: 'ok',
       badge: args.append ? '✓ APPENDED' : '✓ EDITED',
       rows: [
@@ -616,7 +753,7 @@ async function main(argv: string[], json: { on: boolean }): Promise<number> {
       },
       'cli',
     );
-    show(args.json, res as unknown as Record<string, unknown>, {
+    show(args.json, res, {
       tone: 'ok',
       badge: '✓ ATTACHED',
       rows: [
@@ -639,6 +776,9 @@ async function main(argv: string[], json: { on: boolean }): Promise<number> {
     if (!outPath && !args.json) {
       throw new CliError(EXIT.input, 'bad_request', 'MISSING OUTPUT', 'Pass -o <file> to write the picture, or --json for base64 output.', 'privacynotes image <note-id> <image-id> -o photo.png');
     }
+    if (outPath && isUnsafeWindowsPath(outPath)) {
+      throw new CliError(EXIT.input, 'cannot_write', 'CANNOT WRITE', `privacynotes cannot write ${outPath}.`, 'check the path');
+    }
     if (outPath === '-' && process.stdout.isTTY) {
       throw new CliError(EXIT.input, 'bad_request', 'TERMINAL OUTPUT', 'Refusing to write binary picture data to a terminal. Pass -o <file>.');
     }
@@ -651,7 +791,7 @@ async function main(argv: string[], json: { on: boolean }): Promise<number> {
       throw new CliError(EXIT.refused, 'internal', 'BAD ANSWER', 'PrivacyNotes returned an invalid picture response.');
     }
     if (args.json && !outPath) {
-      process.stdout.write(`${JSON.stringify({ noteId: res.noteId, imageId: res.imageId, mimeType: res.mimeType, bytes: res.bytes, data: res.data })}\n`);
+      writeJson(process.stdout, { noteId: res.noteId, imageId: res.imageId, mimeType: res.mimeType, bytes: res.bytes, data: res.data });
       return EXIT.ok;
     }
     const raw = Buffer.from(res.data, 'base64');
@@ -659,35 +799,33 @@ async function main(argv: string[], json: { on: boolean }): Promise<number> {
       process.stdout.write(raw);
       return EXIT.ok;
     }
-    let created = false;
-    let fd: number | null = null;
+    // A short write or a close error must leave an earlier export intact.
     try {
+      const { target, entry: prior } = imageDestination(outPath!);
+      const stage = join(dirname(target), `.pn-image-${randomUUID()}.tmp`);
+      // A directory can allow rename even when the file is read-only.
+      if (prior) {
+        if (!prior.isFile() || !(prior.mode & 0o222)) throw new Error('cannot replace file');
+        accessSync(target, constants.W_OK);
+      }
+      const fd = openSync(stage, 'wx', 0o600);
       try {
-        fd = openSync(outPath!, fsConstants.O_WRONLY | fsConstants.O_CREAT | fsConstants.O_EXCL, 0o600);
-        created = true;
-      } catch (e) {
-        if ((e as NodeJS.ErrnoException)?.code !== 'EEXIST') throw e;
-        fd = openSync(outPath!, fsConstants.O_WRONLY | fsConstants.O_TRUNC, 0o600);
-      }
-      if (process.platform !== 'win32') fchmodSync(fd, 0o600);
-      writeFileSync(fd, raw);
-      closeSync(fd);
-      fd = null;
-    } catch {
-      if (fd !== null) {
         try {
+          writeFileSync(fd, raw);
+          fsyncSync(fd);
+        } finally {
           closeSync(fd);
-        } catch {
-          /* ignore close failure */
         }
-      }
-      if (created) {
-        try {
-          rmSync(outPath!, { force: true });
-        } catch {
-          /* ignore cleanup failure */
+        const { target: latest, entry: current } = imageDestination(outPath!);
+        if (latest !== target || current?.dev !== prior?.dev || current?.ino !== prior?.ino || current?.mode !== prior?.mode) {
+          throw new Error('destination changed');
         }
+        renameSync(stage, target);
+      } catch (err) {
+        rmSync(stage, { force: true });
+        throw err;
       }
+    } catch {
       throw new CliError(EXIT.input, 'cannot_write', 'CANNOT WRITE', `privacynotes cannot write ${outPath}.`, 'check the path');
     }
     show(
@@ -711,8 +849,9 @@ async function main(argv: string[], json: { on: boolean }): Promise<number> {
     if (ids.length === 0) {
       throw new CliError(EXIT.input, 'bad_request', 'MISSING ID', 'Name at least one note id to move to the trash.', 'privacynotes rm <id>');
     }
+    checkTrashBatch(ids);
     const res = await bridgeCall<{ ids: string[] }>('notes.trash', { ids }, 'cli');
-    show(args.json, res as unknown as Record<string, unknown>, {
+    show(args.json, res, {
       tone: 'ok',
       badge: '✓ TRASHED',
       rows: [
@@ -730,7 +869,7 @@ async function main(argv: string[], json: { on: boolean }): Promise<number> {
       throw new CliError(EXIT.input, 'bad_request', 'MISSING ID', 'Name at least one trashed note id to restore.', 'privacynotes restore <id>');
     }
     const res = await bridgeCall<{ ids: string[] }>('notes.restore', { ids }, 'cli');
-    show(args.json, res as unknown as Record<string, unknown>, {
+    show(args.json, res, {
       tone: 'ok',
       badge: '✓ RESTORED',
       rows: [kv('notes', [`${res.ids.length} restored from trash`])],
@@ -751,7 +890,11 @@ async function main(argv: string[], json: { on: boolean }): Promise<number> {
 async function saveCloudNote(c: Connection, input: { markdown: string; title?: string; tags: string[] }) {
   const note = buildNote(input.markdown, { title: input.title, tags: input.tags, id: randomUUID(), now: new Date() });
   await save(fetchFn, FUNCTIONS_URL, c, note, removeConnection);
-  writeConnection({ ...c, lastSave: { title: note.title, at: note.savedAt } });
+  try {
+    writeConnection({ ...c, lastSave: { title: note.title, at: note.savedAt } });
+  } catch {
+    // Retrying a confirmed save because status metadata failed would duplicate the note.
+  }
   return note;
 }
 
@@ -788,7 +931,7 @@ main(process.argv.slice(2), json).then(
     if (process.env.PN_DEBUG && !(err instanceof CliError)) process.stderr.write(`${err instanceof Error ? err.stack : String(err)}\n`);
     const e = err instanceof CliError ? err : new CliError(EXIT.refused, 'internal', 'SOMETHING WENT WRONG', 'privacynotes stopped on an error it did not expect.');
     if (json.on) {
-      process.stderr.write(`${JSON.stringify({ error: e.id, message: e.detail, ...(e.fix ? { fix: e.fix } : {}), ...e.extra })}\n`);
+      writeJson(process.stderr, { error: e.id, message: e.detail, ...(e.fix ? { fix: e.fix } : {}), ...e.extra });
     } else {
       const s = style(process.stderr, false);
       const card: Card = {

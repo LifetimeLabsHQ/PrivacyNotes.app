@@ -42,6 +42,7 @@
   "vaultNew": {
     "ariaLabel": "새 보관함 항목",
     "sshKey": "SSH 키",
+    "custom": "사용자 지정",
     "generator": "생성기"
   },
   "totpAttach": {
@@ -77,7 +78,7 @@
     "decision": "의사 결정 트리",
     "orgchart": "조직도",
     "familytree": "가계도",
-    "roadmap": "Roadmap",
+    "roadmap": "로드맵",
     "timeline": "타임라인",
     "storyboard": "스토리보드",
     "moodboard": "무드보드",
@@ -86,18 +87,31 @@
     "bookmark": "북마크",
     "clipPage": "페이지 스크랩",
     "contact": "연락처",
-    "event": "일정"
+    "event": "일정",
+    "moreVaultItems": "보관함 항목 더 보기",
+    "moreCanvases": "캔버스 더 보기",
+    "vaultItemsTitle": "보관함 항목",
+    "canvasesTitle": "캔버스"
   },
   "vaultFilter": {
+    "ratingFailed": "일부 비밀번호를 확인하지 못했어요.",
+    "ratingPending": "비밀번호 강도 확인 중",
+    "expiring": "만료 임박",
+    "http": "HTTP 웹사이트",
+    "noCode": "여기에 저장된 코드·패스키 없음",
     "label": "보관함 항목을 유형별로 필터링",
     "all": "전체",
     "logins": "로그인",
     "passkeys": "패스키",
+    "totp": "2FA 코드",
     "cards": "카드",
     "personas": "페르소나",
     "identities": "신원",
     "keys": "키",
     "wifi": "Wi-Fi 네트워크",
+    "custom": "사용자 지정 항목",
+    "softwareLicenses": "소프트웨어 라이선스",
+    "healthChecks": "보안 점검",
     "weak": "약한 비밀번호",
     "leaked": "유출된 비밀번호",
     "reused": "재사용된 비밀번호"
@@ -114,6 +128,9 @@
     "autoDelete": "30일 후 자동 삭제",
     "replacedTitle": "삭제된 노트의 사본"
   },
+  "smartViews": {
+    "title": "스마트 보기"
+  },
   "search": {
     "sortOptions": "정렬 및 보기 옵션",
     "placeholderAll": "전체 검색…",
@@ -125,7 +142,30 @@
     "placeholderNotes": "노트 검색…",
     "placeholderEvents": "일정 검색…",
     "placeholderDrawings": "캔버스 검색…",
-    "resultCount_other": "결과 {{formatted}}개"
+    "resultCount_other": "결과 {{formatted}}개",
+    "clearFilter": "{{filter}} 필터 지우기",
+    "closeMatches": "“{{words}}”과(와) 비슷한 결과를 표시하고 있어요",
+    "modeLabel": "검색 모드",
+    "modeSmart": "스마트",
+    "modeExact": "정확히 일치",
+    "matchedByMeaning": "의미로 일치함",
+    "filters": "필터",
+    "saveView": "보기 저장",
+    "editView": "보기 편집",
+    "replaceAcross": "노트 전체에서 바꾸기",
+    "files": {
+      "title": "파일 내용 검색",
+      "saveFailed": "파일 검색 설정을 저장하지 못했어요. 다시 시도하세요.",
+      "clearFailed": "파일 색인을 삭제하지 못했어요. 파일 검색을 켰다가 꺼서 다시 시도하세요.",
+      "desc": "이 설정이 켜져 있는 동안 이 기기에 저장된 PDF와 사진 및 녹음에서 추출한 텍스트를 검색해요. 검색 색인은 이 기기에 암호화되어 저장돼요. 보관함 항목, PIN으로 보호된 노트, 보호된 섹션은 제외돼요. 이 설정을 끄면 색인이 삭제돼요.",
+      "reading": "PDF {{total}}개 중 {{current}}번째 읽는 중",
+      "searchable_other": "검색 가능한 파일 {{count}}개",
+      "none": "이 기기에 아직 검색 가능한 파일이 없어요",
+      "pdfPage": "PDF · {{page}}페이지",
+      "ocr": "OCR · {{name}}",
+      "ocrPicture": "OCR · 이미지",
+      "transcript": "텍스트 변환본 · {{name}}"
+    }
   },
   "selection": {
     "countOf": "{{total}}개 중 {{selected}}개 선택됨",
@@ -170,6 +210,7 @@
     "files_other": "파일",
     "lists_other": "목록",
     "tasks_other": "할 일",
+    "openTotal": "전체 미완료",
     "today": "오늘"
   },
   "toast": {
@@ -177,7 +218,7 @@
     "imageError": "이미지 오류: {{error}}",
     "uploadFailedFor": "\"{{filename}}\" 업로드 실패: {{error}}",
     "uploadsHeld": "오늘의 업로드 한도에 도달했어요. 이미지와 파일은 이 기기에 안전하게 보관되어 있으며 {{time}} 이후에 업로드돼요.",
-    "importedSyncing_other": "노트 {{count}}개를 가져왔어요. 동기화 중…",
+    "importedSyncing_other": "항목 {{count}}개를 가져왔어요.",
     "addedTag_other": "항목 {{count}}개에 #{{tag}} 추가됨",
     "restoreSummary": "복원했어요. {{added}}개 추가, {{updated}}개 업데이트, {{unchanged}}개는 이미 최신이에요."
   },
@@ -198,12 +239,14 @@
       "partial": "암호화폐 결제 금액 중 일부가 도착했어요. 링크가 만료되기 전에 결제 페이지에서 나머지를 보내세요.",
       "ended": "전체 금액이 도착하기 전에 암호화폐 결제 링크가 만료됐어요.",
       "paid": "암호화폐 결제가 확인됐어요. Pro가 켜졌어요.",
+      "seatWaiting": "암호화폐 이용권 결제를 기다리고 있어요. 확인되면 이용권이 활성화돼요.",
+      "seatSeen": "암호화폐 이용권 결제가 감지됐어요. 네트워크에서 확인되면 이용권이 활성화돼요. Bitcoin은 보통 1시간 이내예요.",
+      "seatPaid": "암호화폐 이용권 결제가 확인됐어요. 새 이용권은 설정 > 계정 및 동기화에서 쓸 수 있어요.",
       "openPayment": "결제 페이지"
     },
     "snapshotPaused": "노트 히스토리가 일시 중지됐어요. Pro 플랜이 비활성 상태로 보여요. Pro가 복구될 때까지 새 수정 내용은 스냅샷되지 않아요.",
     "restorePro": "Pro 복구",
-    "storagePastDue": "저장 공간 구독 결제에 실패했어요. 추가 용량을 잃지 않으려면 Paddle에서 카드를 업데이트하세요.",
-    "updateCard": "카드 업데이트"
+    "storagePastDue": "저장 공간 결제가 연체됐어요. 추가 공간을 유지하려면 결제 수단을 업데이트하세요."
   },
   "sidebar": {
     "collapse": "사이드바 접기"
@@ -228,6 +271,7 @@
     "selectFile": "미리 볼 파일을 선택하세요",
     "uploadFiles": "또는 암호화 보관함에 새 파일을 업로드하세요.",
     "selectNote": "노트를 선택하거나 새로 만드세요.",
+    "selectVaultItem": "항목을 선택하거나 {{action}}을(를) 선택해 로그인 항목, 카드, 키를 추가하세요.",
     "selectMarkdown": "Markdown 파일을 열면 여기서 읽을 수 있어요."
   },
   "zen": {
@@ -246,6 +290,8 @@
   },
   "editor": {
     "backToList": "노트 목록으로 돌아가기",
+    "navigationHistory": "방문 기록",
+    "removeVisit": "이 방문 기록 제거",
     "pageNumber": "{{value}}페이지",
     "backToGrid": "그리드로 돌아가기",
     "closeSide": "이쪽 닫기",
@@ -255,6 +301,7 @@
     "titlePlaceholderIdentity": "예: 개인",
     "titlePlaceholderWifi": "예: 집 Wi-Fi",
     "titlePlaceholderPersona": "예: 쇼핑",
+    "titlePlaceholderLicense": "앱 또는 소프트웨어 이름",
     "unlocked": "잠금 해제됨",
     "lock": "잠금",
     "lockNow": "지금 잠금",
@@ -276,7 +323,9 @@
     "footerMore": "보기 옵션",
     "footerDivider": "구분선",
     "footerAlwaysShow": "항상 표시",
+    "listTotals": "목록 합계",
     "charCount": "글자 수",
+    "taskProgress": "할 일 진행률",
     "undo": "실행 취소",
     "redo": "다시 실행",
     "hide": "숨기기",
@@ -307,6 +356,7 @@
     "printTitle": "인쇄 / PDF로 저장",
     "burnTitle": "공유 & Burn After Reading",
     "burnDesc": "스스로 파기되는 일회용 링크예요.",
+    "drawingPngLimit": "PNG는 한 변당 최대 {{size}}px까지 지원해요. 원본 크기를 원하면 SVG를 선택하세요.",
     "drawingExportBackground": "배경 포함",
     "drawingExportDarkMode": "어두운 색상",
     "formatJson": "JSON"
@@ -383,6 +433,8 @@
   "personaTrash_other": "로그인 항목 {{count}}개가 {{name}}을(를) 쓰고 있어요: {{logins}}. 세부 정보는 모두 그대로 남고 연결만 제거돼요. 휴지통에서 {{name}}을(를) 복원하면 연결이 돌아와요.",
   "personaTrashMore": "외 {{count}}개",
   "bulkTrash": {
+    "checked_other": "<highlight>체크한 항목 {{count}}개</highlight>를 삭제할까요? 휴지통으로 옮겨 나중에 복원하거나 영구 삭제할 수 있어요.",
+    "hidden_other": "체크한 항목 {{count}}개가 현재 필터 밖에 있어요.",
     "body_other": "<highlight>항목 {{count}}개</highlight>를 삭제할까요? 휴지통으로 옮겨 나중에 복원하거나 영구 삭제할 수 있어요.",
     "confirm": "휴지통으로 이동",
     "keys": "이 창 밖에서 <kbd>{{trash}}</kbd> 키를 누르면 항목이 바로 휴지통으로 이동하고, <kbd>{{ask}}</kbd> 키를 누르면 '다시 묻지 않기'를 켠 뒤에도 이 창이 열려요.",
@@ -397,6 +449,7 @@
   },
   "tagConfirm": {
     "mergeTitle": "태그 병합",
+    "exactSpelling": "일치하는 태그가 여러 개예요. 사이드바에 표시된 그대로 태그를 입력하세요.",
     "mergeConfirm": "병합",
     "mergeBody_other": "<highlight>“{{targetTag}}”</highlight> 태그가 이미 있어요. 현재 “{{tag}}” 태그가 달린 <highlight>노트 {{count}}개</highlight>를 그쪽으로 병합할까요?",
     "deleteBody_other": "<highlight>노트 {{count}}개</highlight>에서 <highlight>“{{tag}}”</highlight> 태그를 제거할까요? 노트 자체는 삭제되지 않아요.",
@@ -433,7 +486,7 @@
     "relatedMention": "{{name}} 언급",
     "meaningDoor": "스마트 연결: 오프라인 AI로 같은 의미의 노트 찾기",
     "meaningDoorNo": "다시 표시하지 않기",
-    "meaningDoorHidden": "모든 노트에서 숨겼어요. 스마트 연결은 설정 > 다운로드 > 플러그인에 그대로 있어요.",
+    "meaningDoorHidden": "모든 노트에서 숨겼어요. 스마트 연결은 설정 > 앱 및 플러그인 > 플러그인 관리에 그대로 있어요.",
     "hideSuggestions": "연결 제안 숨기기",
     "notRelated": "관련 없음",
     "notRelatedDone": "더 이상 제안하지 않아요",
@@ -563,7 +616,7 @@
     "to": "번역할 언어",
     "saveAsNote": "새 노트로 저장",
     "needPair": "{{language}} 다운로드 · {{size}}",
-    "noModel": "이 언어는 아직 번역할 수 없어요.",
+    "noModel": "이 언어는 번역할 수 없어요.",
     "nothing": "이 노트에는 번역할 단어가 없어요.",
     "turnOn": "{{language}} 켜기",
     "failed": "이 노트를 번역할 수 없어요. 다시 시도하세요.",
@@ -622,7 +675,7 @@
     "linkToPlaceholder": "링크할 항목 검색…",
     "removeLinkTo": "{{title}} 링크 제거",
     "linkedToast": "“{{source}}”을(를) “{{target}}”에 링크했어요",
-    "unlinkedToast": "“{{source}}”에서 “{{target}}”로 가는 링크를 제거했어요",
+    "unlinkedToast": "“{{source}}”에서 “{{target}}”(으)로 가는 링크를 제거했어요",
     "dragPinHint": "노드를 끌어 고정",
     "dragLinkHintMac": "<kbd>⌥</kbd> + 드래그로 링크 (Option)",
     "dragLinkHintPc": "<kbd>Alt</kbd> + 드래그로 링크",
@@ -662,6 +715,7 @@
     "dismissedToast": "“{{source}}”과(와) “{{target}}” 사이의 제안을 숨겼어요",
     "showMoreRows": "{{count}}개 더 보기",
     "townsLoadFailed": "오프라인 도시 목록을 불러오지 못했어요.",
+    "placesMapFailed": "지도를 불러오지 못했어요. 연결을 확인하고 다시 시도하세요.",
     "lockLayout": "레이아웃 잠금",
     "unlockLayout": "레이아웃 잠금 해제",
     "layoutLocked": "잠김",
@@ -866,13 +920,13 @@
       "arrows": "노드 사이 이동",
       "delete": "선택 항목 삭제",
       "duplicate": "선택한 카드 복제",
-      "copyPaste": "선택한 카드 복사 또는 붙여넣기",
+      "copyPaste": "선택 카드 복사·붙여넣기",
       "undo": "변경 실행 취소",
       "redo": "변경 다시 실행",
       "lasso": "드래그로 여러 카드 선택",
       "quickSwitcher": "Ninja",
       "help": "이 도움말 보기",
-      "escape": "편집 끝내기 또는 패널 닫기"
+      "escape": "편집 종료 또는 패널 닫기"
     },
     "preset": {
       "mindRoot": "중심 아이디어",

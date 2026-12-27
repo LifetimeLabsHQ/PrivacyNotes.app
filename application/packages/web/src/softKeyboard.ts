@@ -5,7 +5,7 @@
  * reopens nothing, so it can be armed for one gesture.
  */
 
-import { detectPlatform } from './devices';
+import { detectPlatform } from './devices/platform';
 
 /**
  * Whether the on-screen keyboard is up, as `useKeyboardOpen` last measured it.

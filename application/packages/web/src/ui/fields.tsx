@@ -30,6 +30,7 @@ export const TextField = forwardRef<HTMLInputElement, Omit<InputHTMLAttributes<H
     <input
       ref={ref}
       id={fieldId}
+      dir={!rest.type || rest.type === 'text' || rest.type === 'search' ? 'auto' : undefined}
       aria-invalid={error ? true : undefined}
       aria-describedby={describedBy ?? descId}
       {...rest}

@@ -4,7 +4,7 @@
  * "[", so a place match would run "previous note" on Ctrl+Z as well as undo.
  */
 
-import { COMMAND_KEYS, bindingText, commandKeyText, type CommandId, type KeyBinding, type KeyOs } from './commandKeys';
+import { COMMAND_KEYS, EDITOR_COMMANDS, bindingText, commandKeyText, type CommandId, type KeyBinding, type KeyOs } from './commandKeys';
 import { isPlainEscape } from './plainEscape';
 
 export type { KeyBinding };
@@ -174,3 +174,9 @@ export function matchesKey(
  * keys run inside TipTap's keymap and are listed there for the help only.
  */
 export const APP_KEYS = COMMAND_KEYS;
+
+const COMMANDS_OF_APP = (Object.keys(APP_KEYS) as CommandId[]).filter((id) => !EDITOR_COMMANDS.includes(id)).map((id) => APP_KEYS[id]);
+
+/** True for a Ctrl+Shift or Alt key of the app's own commands: a vim editor would read it as another key. */
+export const isAppChord = (event: KeyPress): boolean =>
+  ((event.ctrlKey && event.shiftKey) || event.altKey) && COMMANDS_OF_APP.some((keys) => matchesKey(event, keys, true));

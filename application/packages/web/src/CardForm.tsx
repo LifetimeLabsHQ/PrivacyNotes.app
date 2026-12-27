@@ -1,12 +1,11 @@
 import { VaultFieldAction } from './ui/VaultFieldAction';
 import { VaultFormActions } from './ui/VaultFormActions';
-import { DashedAddButton, PinProtectToggle, Select } from './ui';
+import { DashedAddButton, Select } from './ui';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { hasPin } from './pin';
 import { Calendar, CreditCard, Lock, MapPin, NotePencil, Paperclip, Tag, User } from './icons';
 import { useCopyToClipboard } from './clipboard';
-import { FIELD_CLASS, FieldLabel, NO_TEXT_ASSIST } from './formFields';
+import { FIELD_CLASS, FieldLabel, NO_TEXT_ASSIST, VAULT_MAX } from './formFields';
 import { NotesField } from './NotesField';
 import { PasswordGeneratorModal } from './PasswordGenerator';
 import { CustomFieldList } from './CustomFieldEditor';
@@ -35,10 +34,9 @@ interface CardFormProps {
   title: string;
   body: string;
   locked: boolean;
-  pinProtected: boolean;
+  pinControl: ReactNode;
   onTitleChange: (id: string, title: string) => void;
   onBodyChange: (id: string, body: string) => void;
-  onPinProtectedChange: (id: string, value: boolean) => void;
   onSave: () => void;
   onCancel: () => void;
   isNew: boolean;
@@ -61,10 +59,9 @@ export function CardForm({
   title,
   body,
   locked,
-  pinProtected,
+  pinControl,
   onTitleChange,
   onBodyChange,
-  onPinProtectedChange,
   onSave,
   onCancel,
   isNew,
@@ -81,10 +78,6 @@ export function CardForm({
   const { t } = useTranslation('common');
   const data = parseCardBody(body);
   const { copy, copied } = useCopyToClipboard();
-  // Never memoize this. Settings opens over a mounted form, so a PIN
-  // can appear or vanish while the toggle below is on screen, and
-  // localStorage fires nothing that would refresh a frozen value.
-  const pinConfigured = hasPin();
   const [showNumber, setShowNumber] = useState(false);
   const [numberFocused, setNumberFocused] = useState(false);
   const [showCvv, setShowCvv] = useState(false);
@@ -149,35 +142,28 @@ export function CardForm({
   useDateFormatKey();
   const weekStart = useWeekStart();
   const hasFiles = vaultFiles(body).length > 0;
-  const [showFields, setShowFields] = useState(fields.length > 0);
   const [showNotes, setShowNotes] = useState(Boolean(data.notes));
   const [showFiles, setShowFiles] = useState(hasFiles);
 
   useEffect(() => {
-    setShowFields(fields.length > 0);
     setShowNotes(Boolean(parseCardBody(body).notes));
     setShowFiles(vaultFiles(body).length > 0);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [noteId]);
 
-  useEffect(() => { if (fields.length > 0) setShowFields(true); }, [fields.length]);
-
   const addChips: VaultAddChip[] = [];
-  if (onFieldsChange && !showFields && fields.length === 0) {
+  if (onFieldsChange && fields.length === 0) {
     addChips.push({
       key: 'field',
-      label: t('shell:contacts.addField'),
+      label: t('shell:repeat.custom'),
       icon: <Tag />,
-      onAdd: () => {
-        setShowFields(true);
-        onFieldsChange([...fields, newLoginField('text')]);
-      },
+      onAdd: () => onFieldsChange([...fields, newLoginField('text')]),
     });
   }
   if (!showNotes && !data.notes) {
     addChips.push({
       key: 'notes',
-      label: t('cardForm.notes'),
+      label: t('notes:newMenu.note'),
       icon: <NotePencil />,
       onAdd: () => setShowNotes(true),
     });
@@ -185,23 +171,23 @@ export function CardForm({
   if (files && !showFiles && !hasFiles) {
     addChips.push({
       key: 'files',
-      label: t('editor:toolbar.attachFile'),
+      label: t('shell:fileTypes.file'),
       icon: <Paperclip />,
       onAdd: () => setShowFiles(true),
     });
   }
 
-  const maskedNumber = data.cardNumber.replace(/\D/g, '').length > 4
-    ? '•••• '.repeat(Math.floor((data.cardNumber.replace(/\D/g, '').length - 4) / 4)) +
-      (data.cardNumber.replace(/\D/g, '').length % 4 > 0 && data.cardNumber.replace(/\D/g, '').length > 4
-        ? '•'.repeat((data.cardNumber.replace(/\D/g, '').length - 4) % 4) + ' '
-        : '') +
-      data.cardNumber.replace(/\D/g, '').slice(-4)
+  const digits = data.cardNumber.replace(/\D/g, '');
+  const maskedCount = digits.length - 4;
+  const maskedNumber = maskedCount > 0
+    ? '•••• '.repeat(Math.floor(maskedCount / 4)) +
+      (maskedCount % 4 ? '•'.repeat(maskedCount % 4) + ' ' : '') +
+      digits.slice(-4)
     : data.cardNumber;
 
   return (
     /* Width comes from VAULT_COLUMN on the VaultItem wrapper. */
-    <div className="flex-1 overflow-y-auto p-6">
+    <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-6">
       <div className="space-y-4">
         {/* Cardholder Name */}
         <div>
@@ -212,6 +198,7 @@ export function CardForm({
             onChange={(e) => updateBody({ cardholderName: e.target.value.replace(/[0-9]/g, '') })}
             placeholder={t('cardForm.cardholderPlaceholder')}
             disabled={locked}
+            maxLength={VAULT_MAX.value}
             autoComplete="off"
             {...NO_TEXT_ASSIST}
             className={fieldClass}
@@ -243,13 +230,14 @@ export function CardForm({
               />
               <VaultFieldAction kind="reveal" active={showNumber} title={showNumber ? t('cardForm.hideNumber') : t('cardForm.showNumber')} onClick={() => setShowNumber(!showNumber)} />
             <VaultFieldAction kind="copy"
+              disabled={!data.cardNumber.trim()}
+              position="above-end"
               onClick={() => copy(data.cardNumber, 'number', { secret: true })}
               active={copied === 'number'}
               title={t('cardForm.copyCardNumber')}
             />
           </div>
           {data.cardNumber && (() => {
-            const digits = data.cardNumber.replace(/\D/g, '');
             const tooShort = digits.length > 0 && digits.length < 13;
             return (
               <>
@@ -318,6 +306,7 @@ export function CardForm({
               onChange={(e) => updateBody({ billingZip: e.target.value })}
               placeholder={t('cardForm.billingZipPlaceholder')}
               disabled={locked}
+              maxLength={VAULT_MAX.value}
               autoComplete="off"
               {...NO_TEXT_ASSIST}
               className={fieldClass}
@@ -340,8 +329,20 @@ export function CardForm({
           />
         )}
 
-        {/* Custom fields (shown when open or populated) */}
-        {onFieldsChange && (showFields || fields.length > 0) && (
+        {/* Notes (shown when open or populated) */}
+        {(showNotes || Boolean(data.notes)) && (
+          <NotesField
+            label={t('cardForm.notes')}
+            value={data.notes}
+            onChange={(notes) => updateBody({ notes })}
+            placeholder={t('cardForm.notesPlaceholder')}
+            disabled={locked}
+            rows={3}
+          />
+        )}
+
+        {/* Custom fields - shown only while populated */}
+        {onFieldsChange && fields.length > 0 && (
           <div>
             <FieldLabel icon={<Tag />}>{t('auth:loginForm.customFieldsLabel')}</FieldLabel>
             <CustomFieldList
@@ -349,6 +350,8 @@ export function CardForm({
               types={CARD_FIELD_TYPES}
               locked={locked}
               noTextAssist
+              nameMax={VAULT_MAX.fieldName}
+              valueMax={VAULT_MAX.fieldValue}
               onChange={onFieldsChange}
               onGenerate={(f) => setGenFieldId(f.id)}
               revealSignals={fieldRevealSignals}
@@ -387,29 +390,12 @@ export function CardForm({
           </div>
         )}
 
-        {/* Notes (shown when open or populated) */}
-        {(showNotes || Boolean(data.notes)) && (
-          <NotesField
-            label={t('cardForm.notes')}
-            value={data.notes}
-            onChange={(notes) => updateBody({ notes })}
-            placeholder={t('cardForm.notesPlaceholder')}
-            disabled={locked}
-            rows={3}
-          />
-        )}
-
         {files && (showFiles || hasFiles) && files}
 
         {/* Progressive disclosure + Add chips for remaining empty optional sections */}
         <VaultAddBar chips={addChips} disabled={locked} />
 
-        {/* PIN-protect toggle */}
-        <PinProtectToggle
-          checked={pinProtected}
-          pinConfigured={pinConfigured}
-          onChange={(next) => onPinProtectedChange(noteId, next)}
-        />
+        {pinControl}
 
         <VaultFormActions locked={locked} isNew={isNew} saveError={saveError} onSave={onSave} onCancel={onCancel} />
       </div>

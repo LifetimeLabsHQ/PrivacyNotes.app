@@ -83,6 +83,10 @@ export const APP_ICON_PRESETS: readonly AppIconPreset[] = [
   { id: 'camera', group: 'discreet', nameKey: 'looks:icons.camera', descKey: 'settings:system.appIcon.cameraDesc' },
 ];
 
+export function isDiscreetAppIcon(id: AppIconSelection): boolean {
+  return APP_ICON_PRESETS.some(preset => preset.id === id && preset.group === 'discreet');
+}
+
 interface AppIconResult {
   platform: string;
   persisted: boolean;

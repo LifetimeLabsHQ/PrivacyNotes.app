@@ -4,7 +4,8 @@
  * Lazy-only module: never statically imported on the boot path. Every function
  * operates on in-memory bytes so decrypted PDFs never leave the device.
  */
-import { PDFDocument, degrees } from 'pdf-lib';
+import { PDFDocument, PDFName, PDFPageLeaf, concatTransformationMatrix, degrees, popGraphicsState, pushGraphicsState, type PDFPage } from 'pdf-lib';
+import { extractExif, readOrientation } from '../imageMetadata';
 import { cleanFileName } from '../fileNames';
 
 export type PdfRotation = 0 | 90 | 180 | 270;
@@ -42,6 +43,23 @@ export function rotateClockwise(rot: PdfRotation): PdfRotation {
   return ((rot + 90) % 360) as PdfRotation;
 }
 
+export async function pdfHasForm(bytes: Uint8Array): Promise<boolean> {
+  const doc = await PDFDocument.load(bytes, { ignoreEncryption: true });
+  const form = doc.catalog.getAcroForm();
+  return Boolean(form?.Fields()?.size() || form?.dict.has(PDFName.of('XFA')));
+}
+
+export function losesFormFields(
+  pages: readonly PdfPageOp[], formSizes: Record<number, number>, compress: boolean, replaceOriginal: boolean,
+): boolean {
+  if (!pages.length) return false;
+  const source = pages[0]!.sourceIndex;
+  if (replaceOriginal && formSizes[0] && source !== 0) return true;
+  if (!pages.some(p => formSizes[p.sourceIndex])) return false;
+  // The grid never duplicates a page. A permutation of one whole source keeps its catalog.
+  return compress || pages.length !== formSizes[source] || pages.some(p => p.sourceIndex !== source);
+}
+
 /**
  * Assemble a new PDF from one or more source PDFs according to `ops`.
  * Covers reorder, rotate, delete, split/extract, and merge in one pass.
@@ -49,37 +67,74 @@ export function rotateClockwise(rot: PdfRotation): PdfRotation {
 export async function buildPdfFromPages(
   sources: readonly Uint8Array[],
   ops: readonly PdfPageOp[],
+  expected?: { counts: readonly number[]; error: string; mode: 'untouched' | 'edit' | 'extract' },
 ): Promise<Uint8Array> {
   if (ops.length === 0) {
     throw new Error('Cannot build a PDF with zero pages.');
   }
 
-  const loaded = new Map<number, PDFDocument>();
-  const out = await PDFDocument.create();
+  const groups = new Map<number, number[]>();
+  ops.forEach(({ sourceIndex }, i) => {
+    const positions = groups.get(sourceIndex) ?? [];
+    positions.push(i);
+    groups.set(sourceIndex, positions);
+  });
 
-  for (const op of ops) {
-    let src = loaded.get(op.sourceIndex);
-    if (!src) {
-      const bytes = sources[op.sourceIndex];
-      if (!bytes) throw new Error(`Missing source PDF at index ${op.sourceIndex}.`);
-      src = await PDFDocument.load(bytes, { ignoreEncryption: true });
-      loaded.set(op.sourceIndex, src);
-    }
-    const pageCount = src.getPageCount();
-    if (op.pageIndex < 0 || op.pageIndex >= pageCount) {
-      throw new Error(`Page ${op.pageIndex + 1} is out of range (1-${pageCount}).`);
-    }
-    const [copied] = await out.copyPages(src, [op.pageIndex]);
-    if (!copied) throw new Error(`Failed to copy page ${op.pageIndex + 1}.`);
-    if (op.rotation !== 0) {
-      const current = copied.getRotation().angle;
-      const next = ((current + op.rotation) % 360 + 360) % 360;
-      copied.setRotation(degrees(next));
-    }
-    out.addPage(copied);
+  const load = async (sourceIndex: number) => {
+    const bytes = sources[sourceIndex];
+    if (!bytes) throw new Error(`Missing source PDF at index ${sourceIndex}.`);
+    const src = await PDFDocument.load(bytes, { ignoreEncryption: true });
+    if (expected && src.getPageCount() !== expected.counts[sourceIndex]) throw new Error(expected.error);
+    return src;
+  };
+  // Removing every visible tile cannot account for a page the renderer missed.
+  if (expected) {
+    for (const index of sources.keys()) if (!groups.has(index)) await load(index);
   }
+  const out = await PDFDocument.create();
+  const pages: PDFPage[] = [];
+  for (const [sourceIndex, positions] of groups) {
+    const src = await load(sourceIndex);
+    const count = src.getPageCount();
+    const indices = positions.map(i => ops[i]!.pageIndex);
+    for (const index of indices) {
+      if (!Number.isInteger(index) || index < 0 || index >= count) throw new Error(`Page ${index + 1} is out of range (1-${count}).`);
+    }
 
+    // Editing a whole form needs its catalog. Extract only copies pages, even for All.
+    if (expected?.mode !== 'extract' && groups.size === 1 && count === ops.length && new Set(indices).size === count) {
+      const original = src.getPages();
+      if (!indices.every((index, i) => index === i)) {
+        // Reparenting must keep inherited boxes, rotation and resources on the same page.
+        for (const page of original) {
+          for (const name of PDFPageLeaf.InheritableEntries) {
+            const key = PDFName.of(name);
+            const value = page.node.getInheritableAttribute(key);
+            if (value) page.node.set(key, value);
+          }
+        }
+        for (let i = count - 1; i >= 0; i--) src.removePage(i);
+        for (const index of indices) src.addPage(original[index]!);
+      } else if (expected?.mode === 'untouched' && ops.every(op => !op.rotation)) {
+        return sources[sourceIndex]!;
+      }
+      indices.forEach((index, i) => rotate(original[index]!, ops[i]!.rotation));
+      return src.save({ useObjectStreams: true, updateFieldAppearances: false });
+    }
+
+    // Each copyPages call has its own cache for shared fonts and images.
+    const copied = await out.copyPages(src, indices);
+    positions.forEach((position, i) => { pages[position] = copied[i]!; });
+  }
+  for (const [i, page] of pages.entries()) {
+    rotate(page, ops[i]!.rotation);
+    out.addPage(page);
+  }
   return out.save({ useObjectStreams: true });
+}
+
+function rotate(page: PDFPage, rotation: PdfRotation) {
+  if (rotation) page.setRotation(degrees(((page.getRotation().angle + rotation) % 360 + 360) % 360));
 }
 
 export type RasterizedPdfPage = {
@@ -131,24 +186,36 @@ export async function imagesToPdfBytes(
     const img = input.mime === 'image/jpeg'
       ? await out.embedJpg(input.bytes)
       : await out.embedPng(input.bytes);
-    if (pageSize === 'fit') {
-      const page = out.addPage([img.width, img.height]);
-      page.drawImage(img, { x: 0, y: 0, width: img.width, height: img.height });
-    } else {
-      const [pw, ph] = PAGE_SIZES[pageSize];
-      const page = out.addPage([pw, ph]);
-      const maxW = pw - PAGE_MARGIN_PT * 2;
-      const maxH = ph - PAGE_MARGIN_PT * 2;
-      const scale = Math.min(maxW / img.width, maxH / img.height);
-      const w = img.width * scale;
-      const h = img.height * scale;
-      page.drawImage(img, {
-        x: (pw - w) / 2,
-        y: (ph - h) / 2,
-        width: w,
-        height: h,
-      });
+    const exif = input.mime === 'image/jpeg' ? extractExif(input.bytes) : null;
+    const orientation = exif ? readOrientation(exif) ?? 1 : 1;
+    const sideways = orientation >= 5 && orientation <= 8;
+    const width = sideways ? img.height : img.width;
+    const height = sideways ? img.width : img.height;
+    const [pw, ph] = pageSize === 'fit' ? [width, height] : PAGE_SIZES[pageSize];
+    const page = out.addPage([pw, ph]);
+    const scale = pageSize === 'fit' ? 1 : Math.min((pw - PAGE_MARGIN_PT * 2) / width, (ph - PAGE_MARGIN_PT * 2) / height);
+    const w = width * scale;
+    const h = height * scale;
+    const x = (pw - w) / 2;
+    const y = (ph - h) / 2;
+    if (orientation < 2 || orientation > 8) {
+      page.drawImage(img, { x, y, width: w, height: h });
+      continue;
     }
+    // EXIF uses a top-left origin. Map the JPEG's unit square into PDF's
+    // bottom-left coordinates without re-encoding the picture.
+    const matrices: [number, number, number, number, number, number][] = [
+      [-w, 0, 0, h, x + w, y],
+      [-w, 0, 0, -h, x + w, y + h],
+      [w, 0, 0, -h, x, y + h],
+      [0, -h, -w, 0, x + w, y + h],
+      [0, -h, w, 0, x, y + h],
+      [0, h, w, 0, x, y],
+      [0, h, -w, 0, x + w, y],
+    ];
+    page.pushOperators(pushGraphicsState(), concatTransformationMatrix(...matrices[orientation - 2]!));
+    page.drawImage(img, { x: 0, y: 0, width: 1, height: 1 });
+    page.pushOperators(popGraphicsState());
   }
   return out.save({ useObjectStreams: true });
 }

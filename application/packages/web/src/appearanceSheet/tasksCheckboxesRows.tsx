@@ -7,7 +7,7 @@ import type { SheetT, SheetSettings } from './types';
 import { WhenCheckedPreviewCards, CheckedStylePreviewCards } from './taskPreviewCards';
 
 /**
- * Settings > Tasks > Checkboxes: what a tick does, how a ticked task looks,
+ * Settings > Tasks: what a tick does, how a ticked task looks,
  * the done stamp and the special effects.
  * A render function `AppearanceSheet` calls, not a component, so React keeps
  * the rows across a tab switch. It must never call a hook; state is in the sheet.

@@ -11,7 +11,6 @@ import type { ResolvedSpace, SpaceId, SpareSpaceId, SpaceView } from '../spaces'
 import type { UserSettings } from '../userSettings';
 import type { activeSeasonalPromo, seasonalEffectForChoice } from '../seasonalThemes';
 import type { usePopoverPosition } from '../usePopoverPosition';
-import type { faviconUrl } from '../favicon';
 import type { startViewRows } from '../viewRows';
 
 export type AppearancePane = 'design' | 'editor' | 'tasks' | 'formatBar' | 'lists';
@@ -27,7 +26,7 @@ export type SpacesApi = SpacesContextValue;
 type SheetSettingKey =
   | 'lineSpacing' | 'nestedNumbers' | 'pageNumbers' | 'startView' | 'sinkCheckedTasks'
   | 'groupCheckedTasks' | 'taskConfetti' | 'taskCheckboxEffects' | 'checkedTaskStyle'
-  | 'taskDoneStamp' | 'typedSymbols' | 'linkSuggestions' | 'confirmTrash' | 'confirmArchive' | 'confirmLeakCheck' | 'spaces';
+  | 'taskDoneStamp' | 'spaces';
 /** The synced settings the panes show, each as its value and its setter
  *  (`lineSpacing` and `onLineSpacingChange`), as `bind` hands them out. */
 export type SheetSettings = { [K in SheetSettingKey]: UserSettings[K] }
@@ -52,6 +51,8 @@ export type SpaceEdit = {
   spacesOn: boolean;
   editingSpace: SpaceView;
   setEditingSpace: Dispatch<SetStateAction<SpaceView>>;
+  editingSectionSpace: SpaceId;
+  setEditingSectionSpace: Dispatch<SetStateAction<SpaceId>>;
   renamingId: SpaceId | null;
   setRenamingId: Dispatch<SetStateAction<SpaceId | null>>;
   renameDraft: string;
@@ -81,7 +82,6 @@ export type ListPrefs = {
   setOpenItemsInTabs: (on: boolean) => void;
   reopenLastOpen: boolean;
   setReopenLastOpen: (on: boolean) => void;
-  exampleFavicon: ReturnType<typeof faviconUrl>;
 };
 
 /** The start views on offer in Lists > General. */

@@ -276,8 +276,13 @@ export function canvasToDrawing(text: string, pictureOf: (path: string) => Canva
     return [node];
   });
   const labelRoom = FONT_SIZE * LINE_HEIGHT + 6;
-  const minX = Math.min(...nodes.map((n) => n.x));
-  const minY = Math.min(...nodes.map((n) => (n.type === 'group' && n.label?.trim() ? n.y - labelRoom : n.y)));
+  let minX = Infinity;
+  let minY = Infinity;
+  for (const node of nodes) {
+    minX = Math.min(minX, node.x);
+    const y = node.type === 'group' && node.label?.trim() ? node.y - labelRoom : node.y;
+    minY = Math.min(minY, y);
+  }
   for (const n of nodes) {
     n.x += ORIGIN - minX;
     n.y += ORIGIN - minY;
@@ -359,7 +364,7 @@ export function canvasToDrawing(text: string, pictureOf: (path: string) => Canva
       elbowed: false,
     };
     for (const end of [from.element, to.element]) {
-      end.boundElements = [...(end.boundElements ?? []), { type: 'arrow', id: arrow.id }];
+      (end.boundElements ??= []).push({ type: 'arrow', id: arrow.id });
     }
     elements.push(arrow);
     if (edge.label?.trim()) {

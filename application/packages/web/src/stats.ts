@@ -1,11 +1,13 @@
+import { isStandaloneType } from './tasks/standaloneType';
 import type { LocalNote } from './db';
 import { countWords } from './wordCountUtils';
 import { editedAtOf, toLocalIso } from './notesViewUtils';
-import { onLocalDataKeyCleared } from './localKey';
+import { onLocalDataKeyCleared, onLocalDataKeyReplaced } from './localKey';
+import { onLockWipe } from './lockWipe';
+import { addDays } from './localDate';
 
 /**
- * Writing statistics - all computed client-side from the local Dexie DB.
- * Nothing leaks to the server.
+ * Library totals follow live notes. Writing dates arrive separately through encrypted settings.
  */
 
 export type Stats = {
@@ -16,6 +18,7 @@ export type Stats = {
   uniqueTags: number;
   currentStreak: number;
   longestStreak: number;
+  writingDays: ReadonlySet<string>;
   firstNoteDate: string | null;
   heatmap: Record<string, number>; // YYYY-MM-DD -> edit count
   longestNote: LocalNote | null;
@@ -40,9 +43,12 @@ const DAY_MS = 86_400_000;
  * the same bodies. It holds note text, so it is dropped with the local key.
  */
 const wordMemo = new Map<string, { body: string; words: number }>();
-onLocalDataKeyCleared(() => wordMemo.clear());
+const clearWordMemo = () => wordMemo.clear();
+onLocalDataKeyCleared(clearWordMemo);
+onLocalDataKeyReplaced(clearWordMemo);
+onLockWipe(clearWordMemo);
 
-function wordsOf(n: LocalNote): number {
+export function wordsOf(n: LocalNote): number {
   const hit = wordMemo.get(n.id);
   if (hit && hit.body === n.body) return hit.words;
   const words = countWords(n.body);
@@ -50,7 +56,7 @@ function wordsOf(n: LocalNote): number {
   return words;
 }
 
-const isAlive = (n: LocalNote) => n.deleted === 0 && n.trashed === 0 && n.type !== 'template';
+const isAlive = (n: LocalNote) => n.deleted === 0 && n.trashed === 0 && n.type !== 'template' && !isStandaloneType(n.type);
 
 /** The list footer's counts over the rows a view lists. Trash lists trashed
  *  notes, so only a hard-deleted tombstone is skipped here. A row behind a
@@ -66,9 +72,11 @@ export function footerCounts(notes: LocalNote[], gated?: (n: LocalNote) => boole
   return { totalNotes, totalWords };
 }
 
-/** `gated`: a note behind a shut gate counts as a note and a day, its words,
- *  characters and length do not. */
-export function computeStats(notes: LocalNote[], gated?: (n: LocalNote) => boolean): Stats {
+/** A gated note contributes to the library size but never the word or character counts. */
+export function computeStats(
+  notes: LocalNote[], gated?: (n: LocalNote) => boolean,
+  dates: readonly string[] = [], today = toLocalIso(new Date()),
+): Stats {
   // Exclude both hard-deleted tombstones and trashed notes from writing stats.
   const alive = notes.filter(isAlive);
 
@@ -98,39 +106,19 @@ export function computeStats(notes: LocalNote[], gated?: (n: LocalNote) => boole
     if (u !== c) heatmap[u] = (heatmap[u] ?? 0) + 1;
   }
 
-  const daySet = new Set(Object.keys(heatmap));
-
-  // Current streak: consecutive days ending today (or yesterday).
+  // A date from a device farther east counts once it arrives here.
+  const writingDays = new Set(dates.filter((d) => d <= today).sort());
   let currentStreak = 0;
-  {
-    const cursor = new Date();
-    // Allow today to be missing without breaking the streak.
-    if (!daySet.has(toLocalIso(cursor))) {
-      cursor.setDate(cursor.getDate() - 1);
-    }
-    while (daySet.has(toLocalIso(cursor))) {
-      currentStreak++;
-      cursor.setDate(cursor.getDate() - 1);
-    }
-  }
-
-  // Longest streak: scan sorted days.
   let longestStreak = 0;
-  {
-    const sorted = Array.from(daySet).sort();
-    let run = 0;
-    let prevMs: number | null = null;
-    for (const d of sorted) {
-      const ms = new Date(d).getTime();
-      if (prevMs !== null && ms - prevMs === DAY_MS) {
-        run++;
-      } else {
-        run = 1;
-      }
-      if (run > longestStreak) longestStreak = run;
-      prevMs = ms;
-    }
+  let previous = NaN;
+  for (const day of writingDays) {
+    // Date-only ISO strings parse at UTC midnight, so DST cannot split a run.
+    const ms = Date.parse(day);
+    currentStreak = ms - previous === DAY_MS ? currentStreak + 1 : 1;
+    longestStreak = Math.max(longestStreak, currentStreak);
+    previous = ms;
   }
+  if (!writingDays.has(today) && !writingDays.has(addDays(today, -1))) currentStreak = 0;
 
   const firstNoteDate =
     alive.length > 0
@@ -141,7 +129,7 @@ export function computeStats(notes: LocalNote[], gated?: (n: LocalNote) => boole
       : null;
 
   const ageDays = firstNoteDate
-    ? Math.floor((Date.now() - new Date(firstNoteDate).getTime()) / DAY_MS)
+    ? Math.max(0, Math.floor((Date.now() - new Date(firstNoteDate).getTime()) / DAY_MS))
     : 0;
 
   return {
@@ -151,6 +139,7 @@ export function computeStats(notes: LocalNote[], gated?: (n: LocalNote) => boole
     uniqueTags: tagSet.size,
     currentStreak,
     longestStreak,
+    writingDays,
     firstNoteDate,
     heatmap,
     longestNote,

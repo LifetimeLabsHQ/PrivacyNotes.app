@@ -29,11 +29,7 @@ export function mergeCustomThemes(local: CustomThemes, remote: CustomThemes, now
 }
 
 export const customThemesEqual = registerMapsEqual;
-
-/** A fresh theme id: twelve lower-case letters and digits. */
-export function newCustomThemeId(): string {
-  return newRegisterId();
-}
+export const newCustomThemeId = newRegisterId;
 
 /** The most themes of your own a person keeps, so the list stays tidy and
  *  the settings blob stays small. Deleted themes do not count. */
@@ -54,13 +50,7 @@ export function saveCustomTheme(themes: CustomThemes, id: string, code: string):
   return { ...themes, [id]: { v: code, at: stampAfter(prev?.at) } };
 }
 
-/** Delete a theme. The null travels, so no other device brings it back until
- *  registers.ts drops the null at the end of the tombstone window. */
-export function deleteCustomTheme(themes: CustomThemes, id: string): CustomThemes {
-  const prev = themes[id];
-  if (!prev || prev.v === null) return themes;
-  return { ...themes, [id]: { v: null, at: stampAfter(prev.at) } };
-}
+export { deleteRegister as deleteCustomTheme } from './registers';
 
 /** The themes that are not deleted, as id and code. */
 export function liveCustomThemes(themes: CustomThemes): { id: string; code: string }[] {

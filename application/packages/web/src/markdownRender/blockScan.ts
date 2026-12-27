@@ -21,31 +21,39 @@ export function splitUnescapedPipes(row: string): string[] {
   return cells;
 }
 
-/**
- * Every fenced code block of `text`, as CommonMark and the editor's markdown-it
- * read one: three or more backticks or tildes at line start (after a `> `,
- * indent or list marker), closed by an equal-or-longer run alone on its line,
- * else by the end. Each block becomes what `place` returns; the prefix stays.
- */
-export function replaceFences(text: string, place: (info: string, body: string, prefix: string) => string): string {
-  const lines = text.split('\n');
-  const out: string[] = [];
+export function* fencedBlocks(lines: string[]) {
   // One way to read each prefix character, so a long prefix costs its length.
   const container = /^(?:[ \t>]|(?:[-*+]|\d{1,9}[.)])[ \t](?:\[[ xX]\][ \t])?)*/;
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i]!;
     const prefix = container.exec(line)![0];
     const fence = nextFence(null, line.slice(prefix.length)).fence;
-    if (!fence) {
-      out.push(line);
-      continue;
-    }
+    if (!fence) continue;
     let end = i + 1;
     while (end < lines.length && nextFence(fence, lines[end]!.replace(/^[ \t>]*/, '')).fence) end++;
     const info = line.slice(prefix.length + fence.len);
-    out.push(prefix + place(info, lines.slice(i + 1, end).join('\n'), prefix));
+    yield { start: i, end, info, prefix };
     i = end;
   }
+}
+
+/**
+ * Every fenced code block of `text`, as CommonMark and the editor's markdown-it
+ * read one: three or more backticks or tildes at line start (after a `> `,
+ * indent or list marker), closed by an equal-or-longer run alone on its line,
+ * else by the end. Each block becomes what `place` returns; the prefix stays.
+ */
+export function replaceFences(text: string, place: (info: string, body: string, prefix: string, original: string) => string): string {
+  const lines = text.split('\n');
+  const out: string[] = [];
+  let from = 0;
+  for (const { start, end, info, prefix } of fencedBlocks(lines)) {
+    while (from < start) out.push(lines[from++]!);
+    const original = lines.slice(start, end + 1).join('\n').slice(prefix.length);
+    out.push(prefix + place(info, lines.slice(start + 1, end).join('\n'), prefix, original));
+    from = end + 1;
+  }
+  while (from < lines.length) out.push(lines[from++]!);
   return out.join('\n');
 }
 

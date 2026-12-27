@@ -3,6 +3,7 @@
  * the component, so the hook order is unchanged; refs and setters come in from the shell.
  */
 import { useCallback, type Dispatch, type RefObject, type SetStateAction } from 'react';
+import { pictureDelivery } from '../pictureDelivery';
 import type { ReactFlowInstance } from '@xyflow/react';
 import type { TFunction } from 'i18next';
 import {
@@ -25,7 +26,10 @@ export interface CanvasDocState {
 
 export type ApplyDocUpdate = (updater: (cur: CanvasDoc) => CanvasDoc, recordUndo?: boolean) => void;
 
+const useBoardPicture = pictureDelivery<{ id: string; previous?: string; src: string; alt: string }>();
+
 export function useCanvasNodeActions({
+  noteId, activeIdRef, flushRef, storePicture,
   readOnly,
   t,
   applyDocUpdate,
@@ -33,6 +37,10 @@ export function useCanvasNodeActions({
   setSelectedNodeIds,
   setEditingId,
 }: {
+  noteId: string;
+  activeIdRef: RefObject<string>;
+  flushRef?: RefObject<(() => void) | null>;
+  storePicture?: (file: File) => Promise<string | null>;
   readOnly: boolean;
   t: TFunction<'notes'>;
   applyDocUpdate: ApplyDocUpdate;
@@ -161,9 +169,24 @@ export function useCanvasNodeActions({
     if (createdIds.length) setSelectedNodeIds(createdIds);
   }, [applyDocUpdate, readOnly, docStateRef, setSelectedNodeIds]);
 
+  const beginPicture = useBoardPicture(flushRef, noteId, ({ id, previous, src, alt }) => {
+    const target = docStateRef.current.doc?.nodes?.find(n => n.id === id);
+    if (activeIdRef.current === noteId && target?.type === 'media' && target.data.src === previous) {
+      patchNodeData(id, { src, alt });
+    }
+  });
+  const setNodePicture = useCallback(async (id: string, file: File) => {
+    const target = docStateRef.current.doc?.nodes?.find(n => n.id === id);
+    if (!storePicture || readOnly || target?.type !== 'media') return;
+    const finish = beginPicture(id);
+    if (!finish) return;
+    const src = await storePicture(file);
+    finish(src ? { id, previous: target.data.src, src, alt: file.name } : undefined);
+  }, [beginPicture, docStateRef, readOnly, storePicture]);
+
   return {
     updateMindLabel, addMindChildNode, addMindSiblingNode, toggleMindCollapse,
-    patchNodeData, toggleNodeLock, duplicateNodes,
+    patchNodeData, toggleNodeLock, duplicateNodes, setNodePicture,
   };
 }
 

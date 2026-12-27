@@ -4,6 +4,8 @@
  * (secretKind.ts). A legacy hash still verifies and is rehashed in memory.
  */
 
+import { createSha256HexHasher } from '@notes/shared/chunked-blob';
+import { wipeMedia } from './mediaWipe';
 import { bytesToBase64, base64ToBytes } from '@notes/shared';
 import type { UserSettings } from './userSettings';
 import { credentialKey, isDemoMode } from './demo';
@@ -113,7 +115,9 @@ function cacheWrite(salt: string | null, hash: string | null, iterations: number
 export function syncPinCache(settings: UserSettings): void {
   const before = cachedPinCredential();
   cacheWrite(settings.pinSalt, settings.pinHash, settings.pinIterations);
-  if (before.pinHash !== null && credentialStamp(before) !== credentialStamp(cachedPinCredential())) {
+  if (!before.pinSalt && !before.pinHash) {
+    bindInitialPinWindow(settings);
+  } else if (before.pinHash !== null && credentialStamp(before) !== pinCredentialStamp()) {
     clearPinUnlock();
   }
   // A duress secret must match the account's main secret kind (PIN vs passcode).
@@ -222,7 +226,20 @@ export async function hashPin(pin: string): Promise<PinHash> {
  * another hash is cached. Writes keys itself: cacheWrite swallows a refusal.
  */
 export function stagePinHash(h: PinHash): (() => void) | null {
-  const keys = [CACHE_SALT, CACHE_HASH, CACHE_ITERATIONS];
+  const putBack = stageCachedHash(h, 'main');
+  if (!putBack) return null;
+  return () => {
+    try {
+      if (pinCache.getItem(CACHE_HASH) === h.pinHash) putBack();
+    } catch { /* */ }
+  };
+}
+
+function stageCachedHash(h: PinHash, target: 'main' | 'duress'): (() => void) | null {
+  const keys = target === 'main'
+    ? [CACHE_SALT, CACHE_HASH, CACHE_ITERATIONS] as const
+    : [DURESS_SALT, DURESS_HASH, DURESS_ITERATIONS] as const;
+  const [salt, hash, iterations] = keys;
   let previous: (string | null)[];
   try {
     previous = keys.map((k) => pinCache.getItem(k));
@@ -230,30 +247,29 @@ export function stagePinHash(h: PinHash): (() => void) | null {
     return null;
   }
   // Putting the old values back returns the store to a size it already held.
-  const putBack = () => { pinGeneration += 1; keys.forEach((k, i) => {
-    try {
-      const v = previous[i];
-      if (v === null || v === undefined) pinCache.removeItem(k);
-      else pinCache.setItem(k, v);
-    } catch { /* */ }
-  }); };
-  pinGeneration += 1;
+  const putBack = () => {
+    if (target === 'main') pinGeneration += 1;
+    keys.forEach((k, i) => {
+      try {
+        const v = previous[i];
+        if (v === null || v === undefined) pinCache.removeItem(k);
+        else pinCache.setItem(k, v);
+      } catch { /* */ }
+    });
+  };
+  if (target === 'main') pinGeneration += 1;
   try {
-    pinCache.setItem(CACHE_SALT, h.pinSalt);
-    pinCache.setItem(CACHE_HASH, h.pinHash);
-    pinCache.setItem(CACHE_ITERATIONS, String(h.pinIterations));
-    if (pinCache.getItem(CACHE_SALT) !== h.pinSalt || pinCache.getItem(CACHE_HASH) !== h.pinHash) {
+    pinCache.setItem(salt, h.pinSalt);
+    pinCache.setItem(hash, h.pinHash);
+    pinCache.setItem(iterations, String(h.pinIterations));
+    if (pinCache.getItem(salt) !== h.pinSalt || pinCache.getItem(hash) !== h.pinHash) {
       throw new Error('read-back');
     }
   } catch {
     putBack();
     return null;
   }
-  return () => {
-    try {
-      if (pinCache.getItem(CACHE_HASH) === h.pinHash) putBack();
-    } catch { /* */ }
-  };
+  return putBack;
 }
 
 /** Remove the PIN from settings and clear unlock state. Caller must persist + sync. */
@@ -479,34 +495,7 @@ export async function setDuressPin(secret: string, shouldCommit?: () => boolean)
   if (!isDemoMode() && (isLocalTruthOnly() || isNeverSyncedPausedVault() || !isTrustedDevice())) {
     return false;
   }
-  const keys = [DURESS_SALT, DURESS_HASH, DURESS_ITERATIONS] as const;
-  let previous: (string | null)[];
-  try {
-    previous = keys.map((k) => pinCache.getItem(k));
-  } catch {
-    return false;
-  }
-  const putBack = () => {
-    keys.forEach((k, i) => {
-      try {
-        const v = previous[i];
-        if (v === null || v === undefined) pinCache.removeItem(k);
-        else pinCache.setItem(k, v);
-      } catch { /* ignore */ }
-    });
-  };
-  try {
-    pinCache.setItem(DURESS_SALT, hashed.pinSalt);
-    pinCache.setItem(DURESS_HASH, hashed.pinHash);
-    pinCache.setItem(DURESS_ITERATIONS, String(hashed.pinIterations));
-    if (pinCache.getItem(DURESS_SALT) !== hashed.pinSalt || pinCache.getItem(DURESS_HASH) !== hashed.pinHash) {
-      throw new Error('read-back');
-    }
-    return true;
-  } catch {
-    putBack();
-    return false;
-  }
+  return stageCachedHash(hashed, 'duress') !== null;
 }
 
 /** Snapshot of this device's stored duress secret, for rollback on a refused PIN removal. */
@@ -686,10 +675,64 @@ const APP_UNLOCKED_KEY = credentialKey('privacynotes.appUnlockedAt');
 // window was running on when it meets a new one. See `settlePinWindow`.
 const WINDOW_MINUTES_KEY = credentialKey('privacynotes.pinWindowMinutes');
 
+const WINDOW_TAG_KEY = credentialKey('privacynotes.pinWindowTag');
+
+function removePinStamp(): void {
+  sessionStorage.removeItem(UNLOCKED_KEY);
+  sessionStorage.removeItem(WINDOW_TAG_KEY);
+}
+
+// Keep the verifier itself out of tab storage. The empty cache can be
+// populated by the first settings pass.
+function pinWindowTag(value = pinCredentialStamp()): string {
+  if (value === ':') return 'empty';
+  const hash = createSha256HexHasher();
+  hash.update(new TextEncoder().encode(value));
+  return hash.digestHex();
+}
+
+// Bind at the confirmed fill. A later read could already see a replacement
+function bindInitialPinWindow(initial: PinCredential): void {
+  const expected = credentialStamp(initial);
+  if (!initial.pinHash || !initial.pinSalt || expected !== pinCredentialStamp()) return;
+  try {
+    const raw = sessionStorage.getItem(UNLOCKED_KEY);
+    if (raw && sessionStorage.getItem(WINDOW_TAG_KEY) === `${raw}:empty`) {
+      sessionStorage.setItem(WINDOW_TAG_KEY, `${raw}:${pinWindowTag(expected)}`);
+    }
+  } catch { /* An unbound window will ask again. */ }
+}
+
+export function watchPinWindow(minutes: number, lock: () => void): () => void {
+  let stamp = pinCredentialStamp();
+  let firstSalt: string | null = null;
+  const changed = (event: StorageEvent) => {
+    if (event.key !== null && !PIN_CACHE_KEYS.includes(event.key)) return;
+    // The cache writes salt before hash. Both queued values must still
+    // match, even if this tab slept through the whole update.
+    if (stamp === ':' && event.key === CACHE_SALT && event.oldValue === null && event.newValue
+      && event.newValue === cachedPinCredential().pinSalt) {
+      firstSalt = event.newValue;
+      return;
+    }
+    if (event.key === CACHE_HASH && event.oldValue === null && firstSalt) {
+      bindInitialPinWindow({ pinSalt: firstSalt, pinHash: event.newValue });
+    }
+    firstSalt = null;
+    const next = pinCredentialStamp();
+    const expired = shouldPromptForPin(minutes);
+    if (stamp === ':' && !expired) stamp = next;
+    if (next !== stamp || (minutes !== 0 && expired)) lock();
+  };
+  window.addEventListener('storage', changed);
+  return () => window.removeEventListener('storage', changed);
+}
+
 function stamp(keys: string[]): void {
   try {
     const now = String(Date.now());
     for (const key of keys) sessionStorage.setItem(key, now);
+    if (keys.includes(UNLOCKED_KEY)) sessionStorage.setItem(WINDOW_TAG_KEY, `${now}:${pinWindowTag()}`);
   } catch {
     /* private mode / storage off - user will be re-prompted, which is
        the safe default */
@@ -716,10 +759,10 @@ const RELOCKED_KEY = credentialKey('privacynotes.relockedNotes');
 
 const readRelocked = () => readStringList(RELOCKED_KEY, 'session');
 
-function writeRelocked(ids: string[]): void {
+function writeSessionList(key: string, ids: string[]): void {
   try {
-    if (ids.length) sessionStorage.setItem(RELOCKED_KEY, JSON.stringify(ids));
-    else sessionStorage.removeItem(RELOCKED_KEY);
+    if (ids.length) sessionStorage.setItem(key, JSON.stringify(ids));
+    else sessionStorage.removeItem(key);
   } catch {
     /* ignore */
   }
@@ -735,26 +778,25 @@ const FRESH_GATES_KEY = credentialKey('privacynotes.freshGatedNotes');
 
 const readFreshGates = () => readStringList(FRESH_GATES_KEY, 'session');
 
-function writeFreshGates(ids: string[]): void {
-  try {
-    if (ids.length) sessionStorage.setItem(FRESH_GATES_KEY, JSON.stringify(ids));
-    else sessionStorage.removeItem(FRESH_GATES_KEY);
-  } catch {
-    /* ignore */
-  }
+function addRelocked(id: string): void {
+  wipeMedia(true);
+  const ids = readRelocked();
+  if (!ids.includes(id)) writeSessionList(RELOCKED_KEY, [...ids, id]);
 }
 
-function addRelocked(id: string): void {
-  const ids = readRelocked();
-  if (!ids.includes(id)) writeRelocked([...ids, id]);
+function notifyRelock(): void {
+  if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function' && typeof Event === 'function') {
+    window.dispatchEvent(new Event('pn-pin-relock'));
+  }
 }
 
 /** Shut this one note now, whatever the window says. */
 export function relockNote(id: string): void {
+  notifyRelock();
   addRelocked(id);
   // Lock wins over a fresh gate: only this note's own gate opens it now.
   const fresh = readFreshGates();
-  if (fresh.includes(id)) writeFreshGates(fresh.filter((x) => x !== id));
+  if (fresh.includes(id)) writeSessionList(FRESH_GATES_KEY, fresh.filter((x) => x !== id));
 }
 
 /**
@@ -766,15 +808,15 @@ export function gateUntilUnlock(id: string): void {
   addRelocked(id);
   if (wasLocked) return;
   const fresh = readFreshGates();
-  if (!fresh.includes(id)) writeFreshGates([...fresh, id]);
+  if (!fresh.includes(id)) writeSessionList(FRESH_GATES_KEY, [...fresh, id]);
 }
 
 /** An unlock: the notes `gateUntilUnlock` shut follow the window again. */
 export function openFreshGates(): void {
   const fresh = readFreshGates();
   if (!fresh.length) return;
-  writeRelocked(readRelocked().filter((x) => !fresh.includes(x)));
-  writeFreshGates([]);
+  writeSessionList(RELOCKED_KEY, readRelocked().filter((x) => !fresh.includes(x)));
+  writeSessionList(FRESH_GATES_KEY, []);
 }
 
 /** The note was shut with Lock and the PIN has not opened it since. */
@@ -784,9 +826,9 @@ export function isNoteRelocked(id: string): boolean {
 
 /** The PIN opened this note: it follows the shared window again. */
 export function clearNoteRelock(id: string): void {
-  writeRelocked(readRelocked().filter((x) => x !== id));
+  writeSessionList(RELOCKED_KEY, readRelocked().filter((x) => x !== id));
   const fresh = readFreshGates();
-  if (fresh.includes(id)) writeFreshGates(fresh.filter((x) => x !== id));
+  if (fresh.includes(id)) writeSessionList(FRESH_GATES_KEY, fresh.filter((x) => x !== id));
 }
 
 /**
@@ -799,13 +841,11 @@ const RELOCKED_VIEWS_KEY = credentialKey('privacynotes.relockedViews');
 const readRelockedViews = () => readStringList(RELOCKED_VIEWS_KEY, 'session');
 
 export function relockView(view: string): void {
+  notifyRelock();
+  wipeMedia(true);
   const views = readRelockedViews();
   if (views.includes(view)) return;
-  try {
-    sessionStorage.setItem(RELOCKED_VIEWS_KEY, JSON.stringify([...views, view]));
-  } catch {
-    /* ignore */
-  }
+  writeSessionList(RELOCKED_VIEWS_KEY, [...views, view]);
 }
 
 export function isViewRelocked(view: string): boolean {
@@ -815,18 +855,14 @@ export function isViewRelocked(view: string): boolean {
 /** The section's own gate opened it: it follows the shared window again. */
 export function clearViewRelock(view: string): void {
   const views = readRelockedViews().filter((v) => v !== view);
-  try {
-    if (views.length) sessionStorage.setItem(RELOCKED_VIEWS_KEY, JSON.stringify(views));
-    else sessionStorage.removeItem(RELOCKED_VIEWS_KEY);
-  } catch {
-    /* ignore */
-  }
+  writeSessionList(RELOCKED_VIEWS_KEY, views);
 }
 
 /** End both windows: the app locked, or the PIN changed hands. */
 export function clearPinUnlock(): void {
+  wipeMedia(true);
   try {
-    sessionStorage.removeItem(UNLOCKED_KEY);
+    removePinStamp();
     sessionStorage.removeItem(APP_UNLOCKED_KEY);
     sessionStorage.removeItem(WINDOW_MINUTES_KEY);
     sessionStorage.removeItem(RELOCKED_KEY);
@@ -847,20 +883,26 @@ export function clearPinUnlock(): void {
  * than now (the clock was set back since the unlock) counts as run out.
  */
 function windowExpired(key: string, timeoutMinutes: number): boolean {
-  if (timeoutMinutes === 0) return true;
   let raw: string | null;
+  let current = true;
   try {
     raw = sessionStorage.getItem(key);
+    if (raw && key === UNLOCKED_KEY) {
+      current = sessionStorage.getItem(WINDOW_TAG_KEY) === `${raw}:${pinWindowTag()}`;
+    }
   } catch {
     return true;
   }
-  if (!raw) return true;
+  if (!raw || (current && timeoutMinutes === 0)) return true;
   const last = Number(raw);
   const now = Date.now();
   const open = Number.isFinite(last) && last <= now && (timeoutMinutes < 0 || now - last <= timeoutMinutes * 60_000);
-  if (open) return false;
+  if (current && open) return false;
   try {
-    sessionStorage.removeItem(key);
+    if (key === UNLOCKED_KEY) {
+      removePinStamp();
+      wipeMedia(true);
+    } else sessionStorage.removeItem(key);
   } catch {
     /* ignore */
   }
@@ -880,7 +922,7 @@ function settlePinWindow(timeoutMinutes: number): void {
     if (seen === next) return;
     if (seen !== null) {
       const before = Number(seen);
-      if (!Number.isFinite(before) || windowExpired(UNLOCKED_KEY, before)) sessionStorage.removeItem(UNLOCKED_KEY);
+      if (!Number.isFinite(before) || windowExpired(UNLOCKED_KEY, before)) removePinStamp();
     }
     sessionStorage.setItem(WINDOW_MINUTES_KEY, next);
   } catch {
@@ -907,7 +949,7 @@ export function shouldPromptForPin(timeoutMinutes: number): boolean {
 export function endExpiredPinWindow(timeoutMinutes: number): void {
   if (!shouldPromptForPin(timeoutMinutes)) return;
   try {
-    sessionStorage.removeItem(UNLOCKED_KEY);
+    removePinStamp();
   } catch {
     /* ignore */
   }

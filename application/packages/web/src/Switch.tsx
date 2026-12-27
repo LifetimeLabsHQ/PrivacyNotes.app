@@ -44,23 +44,21 @@ export function Switch({
   // control the first labelable element inside it, which is a `hint` button
   // when there is one, and a click on the row would press that instead.
   const inputId = id ?? `${uid}-input`;
+  const labelContent = (
+    <span id={labelId} className={labelClassName}>
+      {icon && <span aria-hidden="true" className="flex shrink-0 self-start h-[calc(1em*var(--lh-body,1.43))] items-center">{icon}</span>}
+      {label}
+    </span>
+  );
   return (
     <label htmlFor={inputId} data-setting={setting} className={`flex items-center justify-between gap-4 ${TOUCH_ROW} ${disabled ? 'cursor-default' : 'cursor-pointer'} ${className}`}>
       <span className="min-w-0 flex-1 flex flex-col">
         {hint ? (
           <span className="flex items-center gap-1.5">
-            <span id={labelId} className={labelClassName}>
-              {icon && <span aria-hidden="true" className="flex shrink-0 self-start h-[calc(1em*var(--lh-body,1.43))] items-center">{icon}</span>}
-              {label}
-            </span>
+            {labelContent}
             {hint}
           </span>
-        ) : (
-          <span id={labelId} className={labelClassName}>
-            {icon && <span aria-hidden="true" className="flex shrink-0 self-start h-[calc(1em*var(--lh-body,1.43))] items-center">{icon}</span>}
-            {label}
-          </span>
-        )}
+        ) : labelContent}
         {description && (
           <span id={descriptionId} className={`${SETTINGS_HELP} mt-0.5`}>
             {description}

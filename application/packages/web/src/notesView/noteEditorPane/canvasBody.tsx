@@ -16,7 +16,7 @@ const DoodleItemLazy = lazyPart(() => import('../../doodle/DoodleItem').then((m)
 export function renderCanvasBody(args: Pick<NoteEditorPaneProps['zen'], 'zenMode'>
   & Pick<NoteEditorPaneProps,
     'view' | 'selected' | 'tagCounts' | 'handleSelectTag' | 'folderChipFor' | 'suggestChipsFor' | 'editorRevision' |
-    'onOpenNoteLink'
+    'onOpenNoteLink' | 'isItemProtected'
   >
   & Pick<NoteEditorPaneProps['paneRefs'], 'tagInputRef' | 'drawingFlushRef'>
   & Pick<NoteEditorPaneProps['editing'], 'handleTagsChange' | 'handleBodyChange'>
@@ -31,7 +31,7 @@ export function renderCanvasBody(args: Pick<NoteEditorPaneProps['zen'], 'zenMode
   const {
     zenMode, view, selected, tagInputRef, tagCounts, handleTagsChange, handleSelectTag, folderChipFor, suggestChipsFor, states,
     stateActions, editorRevision, drawingFullScreen, drawingFlushRef, barSlot, handleBodyChange, editorKey, onOpenNoteLink,
-    lookupEmbedNote, barRow,
+    lookupEmbedNote, barRow, isItemProtected,
   } = args;
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -75,6 +75,7 @@ export function renderCanvasBody(args: Pick<NoteEditorPaneProps['zen'], 'zenMode
             onBodyChange={(id, body) => void handleBodyChange(id, body, editorKey)}
             onOpenNoteLink={onOpenNoteLink}
             lookupNote={lookupEmbedNote}
+            isProtected={isItemProtected(selected)}
           />
         </Suspense>
       ) : (

@@ -1,0 +1,52 @@
+{
+  "filter": {
+    "status": "Status",
+    "overdue": "Te laat",
+    "codeBlocks": "Codeblokken",
+    "last7": "Laatste 7 dagen",
+    "thisMonth": "Deze maand",
+    "thisYear": "Dit jaar",
+    "since": "Sinds"
+  },
+  "editor": {
+    "titleNew": "Nieuwe Slimme weergave",
+    "titleEdit": "Slimme weergave bewerken",
+    "opensIn": "Opent in",
+    "limit": "Je kunt tot {{max}} Slimme weergaven bewaren.",
+    "tooLong": "Deze Slimme weergave is te lang om op te slaan. Kort de naam of de zoekopdracht in."
+  },
+  "replace": {
+    "find": "Zoeken",
+    "scope": "Alleen notities die overeenkomen met",
+    "scopeHint": "Inclusief gearchiveerde notities in deze ruimte. Filter met tag:work of een andere zoekopdracht.",
+    "resultsHint": "Alleen deze resultaten. Verfijn ze met een filter zoals tag:work.",
+    "wholeWord": "Heel woord",
+    "regex": "Reguliere uitdrukking",
+    "errorTooLong": "Houd het patroon op maximaal {{max}} tekens.",
+    "errorInvalid": "Dit is geen geldige reguliere uitdrukking.",
+    "errorUnsafe": "Dit patroon kan te lang duren om uit te voeren. Laat herhalingen binnen herhalingen en terugverwijzingen weg.",
+    "errorSlow": "Deze zoekopdracht duurde te lang. Maak het patroon eenvoudiger of beperk de notities.",
+    "matches": "Overeenkomsten: {{n}}",
+    "notes": "Notities: {{n}}",
+    "capped": "De eerste {{max}} overeenkomsten worden getoond. Verfijn je zoekopdracht om ze te vervangen.",
+    "leftAlone": "Overgeslagen: {{list}}",
+    "skipLocked": "{{n}} alleen-lezen",
+    "skipGated": "{{n}} achter de PIN",
+    "skipOther_other": "{{n}} andere items",
+    "skipTrashed": "{{n}} in de prullenbak",
+    "errorWorker": "Reguliere uitdrukkingen zijn niet beschikbaar. Probeer zoeken op platte tekst.",
+    "errorWrite": "De wijziging kon niet worden geverifieerd. Controleer je notities voordat je het opnieuw probeert.",
+    "omitted": "Overgeslagen vanwege de limiet voor notitiegrootte of een bijlageverwijzing: {{n}}",
+    "confirm_other": "De geselecteerde overeenkomsten in {{formatted}} notities vervangen?",
+    "confirmRemoval_other": "De vervanging is leeg. De geselecteerde tekst verwijderen uit {{formatted}} notities?",
+    "replaced": "Gewijzigde notities: {{n}}",
+    "restored": "Herstelde notities: {{n}}",
+    "changedSince": "Gewijzigd sinds het voorbeeld, ongemoeid gelaten: {{n}}",
+    "undoHint_other": "Je kunt de laatste wijzigingen aan {{formatted}} notities ongedaan maken totdat de app vergrendelt.",
+    "undoUntilLock": "Je kunt dit ongedaan maken totdat de app vergrendelt.",
+    "undoHint_one": "Je kunt de laatste wijziging aan één notitie ongedaan maken totdat de app vergrendelt.",
+    "confirmRemoval_one": "De vervanging is leeg. De geselecteerde tekst verwijderen uit één notitie?",
+    "confirm_one": "De geselecteerde overeenkomsten in één notitie vervangen?",
+    "skipOther_one": "één ander item"
+  }
+}

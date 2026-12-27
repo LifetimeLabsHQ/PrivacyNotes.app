@@ -180,6 +180,12 @@ export const COMMAND_KEYS = {
   // while the editor body has focus so Shift+. beats TipTap's Mod+. superscript).
   fontSizeIncrease: [{ mod: true, key: '>', repeat: true }],
   fontSizeDecrease: [{ mod: true, key: '<', repeat: true }],
+  // Copy inline formatting once and paste it onto the next caret word or selection.
+  // Off Apple, Ctrl+Alt is AltGr, so PC uses Alt+Shift+P like Graph (Alt+Shift+G).
+  formatPainter: [
+    { mod: true, alt: true, key: 'p', os: 'mac' },
+    { alt: true, shift: true, key: 'p', os: 'pc' },
+  ],
 
   // ── View ──
   openSettings: [{ mod: true, key: ',' }],

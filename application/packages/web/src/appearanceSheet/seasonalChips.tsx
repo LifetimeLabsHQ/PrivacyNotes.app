@@ -20,7 +20,7 @@ export function SeasonalChipIcon({ effect }: { effect: SeasonalEffect }) {
         <path
           d="M18 68 C22 34 41 16 65 18 C77 19 86 27 88 38 C80 35 72 37 68 43 C73 50 76 59 77 68 Z"
           fill={`url(#${red})`}
-          stroke="#750A17"
+          stroke="currentColor" className="text-danger"
           strokeWidth="3"
           strokeLinejoin="round"
         />

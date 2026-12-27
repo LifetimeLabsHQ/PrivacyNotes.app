@@ -11,6 +11,7 @@
  */
 import { useContext, useEffect, useRef, useState } from 'react';
 import { IconContext } from '../icons';
+import { embeddedIconUrl } from '../editorIconSyntax';
 import { customIconDataUrl, isCustomIconId, type CustomIcons } from '../customIcons';
 import { LOGO_SHARD_STARTS } from './logos/shards.gen';
 
@@ -24,6 +25,13 @@ function normalizeLookWeight(weight?: string): LookIconWeight {
   if (weight === 'thin' || weight === 'light' || weight === 'regular' || weight === 'bold') return weight;
   return 'regular';
 }
+
+function catalogPaths(catalog: LogoPaths | null | undefined, id: string): readonly string[] | undefined {
+  if (!catalog || !Object.hasOwn(catalog, id)) return undefined;
+  const paths = catalog[id];
+  return Array.isArray(paths) ? paths : undefined;
+}
+
 /** Either the SVG paths of an icon/logo, a Unicode emoji string, or a validated
  *  custom icon image data URL. */
 export type LookArt = readonly string[] | string | { img: string };
@@ -177,7 +185,7 @@ export function useLogoPaths(ids: readonly (string | null | undefined)[]): (id: 
   const curated = useLookLogos(wanted.length > 0);
   const [, setLoaded] = useState(0);
   const pending = curated
-    ? [...new Set(wanted.filter((id) => !curated.LOOK_LOGO_PATHS[id]).map(shardNumber))].filter((n) => !shardBox(n).loaded)
+    ? [...new Set(wanted.filter((id) => !catalogPaths(curated.LOOK_LOGO_PATHS, id)).map(shardNumber))].filter((n) => !shardBox(n).loaded)
     : [];
   const pendingKey = pending.join(',');
   useEffect(() => {
@@ -191,7 +199,7 @@ export function useLogoPaths(ids: readonly (string | null | undefined)[]): (id: 
       live = false;
     };
   }, [pendingKey]);
-  return (id) => curated?.LOOK_LOGO_PATHS[id] ?? (isLogoId(id) ? shardBox(shardNumber(id)).loaded?.[id] : undefined);
+  return (id) => catalogPaths(curated?.LOOK_LOGO_PATHS, id) ?? (isLogoId(id) ? catalogPaths(shardBox(shardNumber(id)).loaded, id) : undefined);
 }
 
 /** The artwork of a picked icon, logo, emoji or custom icon: SVG paths from
@@ -199,8 +207,8 @@ export function useLogoPaths(ids: readonly (string | null | undefined)[]): (id: 
  *  (synchronous, no chunk load), or undefined while a catalog loads or for an
  *  id this build does not know. */
 export function useLookPaths(id: string | null | undefined, customIcons?: CustomIcons, weightOverride?: string): LookArt | undefined {
-  const custom = customIconDataUrl(customIcons, id);
-  const customId = isCustomIconId(id);
+  const custom = embeddedIconUrl(id) ?? customIconDataUrl(customIcons, id);
+  const customId = !!custom || isCustomIconId(id);
   const emoji = !customId ? emojiChar(id) : null;
   const logo = !customId && !emoji && isLogoId(id);
   const iconPaths = useLookIconPaths(!!id && !customId && !logo && !emoji, weightOverride);
@@ -208,7 +216,7 @@ export function useLookPaths(id: string | null | undefined, customIcons?: Custom
   if (!id) return undefined;
   if (customId) return custom ? { img: custom } : undefined;
   if (emoji) return emoji;
-  return logo ? logoPaths(id) : iconPaths?.[id];
+  return logo ? logoPaths(id) : catalogPaths(iconPaths, id);
 }
 
 /** The paths of these icons and logos, for a reader outside React (the
@@ -222,13 +230,13 @@ export async function loadLookPaths(ids: readonly string[], weight?: string): Pr
     logoIds.length ? logos.load() : null,
   ]);
   for (const id of iconIds) {
-    const paths = iconPaths?.[id];
+    const paths = catalogPaths(iconPaths, id);
     if (paths) out.set(id, paths);
   }
-  const rest = logoIds.filter((id) => !curated?.LOOK_LOGO_PATHS[id]);
+  const rest = logoIds.filter((id) => !catalogPaths(curated?.LOOK_LOGO_PATHS, id));
   const shardData = await Promise.all([...new Set(rest.map(shardNumber))].map((n) => shardBox(n).load()));
   for (const id of logoIds) {
-    const paths = curated?.LOOK_LOGO_PATHS[id] ?? shardData.find((s) => s[id])?.[id];
+    const paths = catalogPaths(curated?.LOOK_LOGO_PATHS, id) ?? catalogPaths(shardData.find((s) => Object.hasOwn(s, id)), id);
     if (paths) out.set(id, paths);
   }
   return out;

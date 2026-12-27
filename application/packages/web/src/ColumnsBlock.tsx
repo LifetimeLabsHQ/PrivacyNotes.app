@@ -19,6 +19,7 @@ import {
   isColumnsBlock,
   isColumnsCol,
   runColumnCommand,
+  unwrapNestedColumns,
 } from './columns';
 import {
   columnBorderGapCss,
@@ -339,6 +340,15 @@ export const ColumnsBlock = Node.create({
     return ReactNodeViewRenderer(ColumnsBlockView as never, {
       // Same Android WebView safeguard as Callout.tsx.
       ignoreMutation: ({ mutation }) => mutation.type !== 'selection',
+    });
+  },
+
+  onBeforeCreate() {
+    // Initial content bypasses appendTransaction. Opening a layout must
+    // neither queue a save nor leave the invalid layout in undo history.
+    this.editor.once('mount', ({ editor }) => {
+      const tr = unwrapNestedColumns(editor.state);
+      if (tr) editor.view.dispatch(tr.setMeta('preventUpdate', true).setMeta('addToHistory', false));
     });
   },
 

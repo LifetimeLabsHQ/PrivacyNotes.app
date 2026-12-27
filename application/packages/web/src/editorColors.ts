@@ -67,6 +67,8 @@ export const FONT_SIZES: { name: string; value: string }[] = [
   { name: 'Huge', value: '1.6em' },
 ];
 
+export const BODY_PX = 15.5;
+
 /** Body baseline in the numeric font-size picker (maps to unset / 1em). */
 export const DEFAULT_FONT_SIZE = 16;
 export const FONT_SIZE_MIN = 8;

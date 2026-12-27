@@ -1,13 +1,75 @@
 import { NOTE_FONTS, NESTED_NUMBERS, noteFontStack } from '../theme';
 import { BookOpen, CaretDown, TextT, TextAlignJustify, FrameCorners, PencilLine, Paragraph, Hash, TextAa, ListNumbers, Check } from '../icons';
 import { setLineNumbersPref } from '../editorPrefs';
-import { DeviceOnlyTip, ROW_TITLE, RowTitle, SETTINGS_EYEBROW, SETTINGS_HELP, settingsChipClass, settingsSegClass } from '../settingsUI';
+import { DeviceOnlyTip, ROW_TITLE, RowTitle, SETTINGS_EYEBROW, SETTINGS_HELP, SETTINGS_ROW, SETTINGS_TRACK, settingsChipClass, settingsSegClass } from '../settingsUI';
 import { TOUCH_HIT_Y } from '../touchTarget';
 import { PAGE_NUMBERS_FORMATS, PAGE_NUMBERS_PLACEMENTS, formatPageNumber } from '../pageNumbers';
 import { Switch } from '../Switch';
 import type { SheetT, ThemeApi, SheetSettings, RowLayout, ExampleToggles } from './types';
 import type { SegmentButtons } from './segmentButtons';
 import { CustomFontField } from './CustomFontField';
+
+export function readingRows(t: SheetT, themeApi: ThemeApi, lineNumbers: boolean,
+  { textSizeButtons, lineSpacingButtons, contentWidthButtons }: Pick<SegmentButtons, 'textSizeButtons' | 'lineSpacingButtons' | 'contentWidthButtons'>,
+  paired = false,
+) {
+  const { invisibles, setInvisibles } = themeApi;
+  const row = SETTINGS_ROW;
+  const track = SETTINGS_TRACK;
+  return {
+    'appearance.textSize': (
+      <div data-setting="appearance.textSize" className={row}>
+        <div className="min-w-0">
+          <RowTitle icon={TextT} hint={<DeviceOnlyTip />}>{t('appearance.textSizeTitle')}</RowTitle>
+          <p className={`${SETTINGS_HELP} mt-0.5`}>{t('appearance.textSizeDesc')}</p>
+        </div>
+        <div className={track}>{textSizeButtons}</div>
+      </div>
+    ),
+    'appearance.lineSpacing': (
+      <div data-setting="appearance.lineSpacing" className={paired ? `${row} pt-0` : row}>
+        <div className="min-w-0">
+          <RowTitle icon={TextAlignJustify}>{t('appearance.lineSpacingTitle')}</RowTitle>
+          <p className={`${SETTINGS_HELP} mt-0.5`}>{t('appearance.lineSpacingDesc')}</p>
+        </div>
+        <div className={track}>{lineSpacingButtons}</div>
+      </div>
+    ),
+    'appearance.contentWidth': (
+      <div data-setting="appearance.contentWidth" className={`${row} max-sm:hidden`}>
+        <div className="min-w-0">
+          <RowTitle icon={FrameCorners} hint={<DeviceOnlyTip />}>{t('appearance.contentWidthTitle')}</RowTitle>
+          <p className={`${SETTINGS_HELP} mt-0.5`}>{t('appearance.contentWidthDesc')}</p>
+        </div>
+        <div className={track}>{contentWidthButtons}</div>
+      </div>
+    ),
+    'appearance.invisibles': (
+      <Switch
+        setting="appearance.invisibles"
+        icon={<Paragraph className="text-accent" />}
+        labelClassName={ROW_TITLE}
+        label={t('appearance.invisiblesTitle')}
+        description={t('appearance.invisiblesDesc')}
+        checked={invisibles}
+        onChange={setInvisibles}
+        className="gap-x-5 py-3"
+      />
+    ),
+    'appearance.lineNumbers': (
+      <Switch
+        setting="appearance.lineNumbers"
+        icon={<Hash className="text-accent" />}
+        labelClassName={ROW_TITLE}
+        label={t('appearance.lineNumbersTitle')}
+        description={t('appearance.lineNumbersDesc')}
+        checked={lineNumbers}
+        onChange={setLineNumbersPref}
+        className="gap-x-5 py-3"
+      />
+    ),
+  };
+}
 
 /**
  * Settings > Editor > Display: text, font, numbering, width, editor mode,
@@ -28,43 +90,15 @@ export function editorDisplayRows({ t, embedded, editorMode, onEditorModeChange,
   segments: SegmentButtons;
 }) {
   const { row, track, helpExplain } = layout;
-  const { invisibles, setInvisibles, noteFont, setNoteFont, customFonts, setCustomFont } = themeApi;
+  const { noteFont, setNoteFont, customFonts, setCustomFont } = themeApi;
   const { nestedNumbers, onNestedNumbersChange, pageNumbers, onPageNumbersChange } = settings;
   const { spacingExampleOpen, setSpacingExampleOpen, numbersExampleOpen, setNumbersExampleOpen } = examples;
-  const { textSizeButtons, contentWidthButtons, lineSpacingButtons } = segments;
+  const reading = readingRows(t, themeApi, lineNumbers, segments, true);
   const displayRows = (
     <>
-      {/* Text size and Line spacing, one group under one example. They are
-          the two knobs that change how a paragraph READS, and the sample
-          below shows both at once: it is set in the editor's own body size
-          and reads --pn-para-gap straight off <html>, so it reflows on the
-          click that sets either one and no second copy of a value exists to
-          drift. They are grouped rather than merely adjacent, which is why
-          no hairline runs between them.
-
-          Text size is device-local and line spacing syncs, which is the one
-          disagreement inside the group: a size is a property of the screen
-          in front of you, a paragraph gap is a property of how somebody
-          writes. Each helper says so in its own words.
-
-          The example starts closed. The pane already runs a long column of
-          rows, and a sample that is always open makes this group twice the
-          height of anything else for a reader who never asked to see it. */}
       <div>
-        <div data-setting="appearance.textSize" className={row}>
-          <div className="min-w-0">
-            <RowTitle icon={TextT} hint={<DeviceOnlyTip />}>{t('appearance.textSizeTitle')}</RowTitle>
-            <p className={`${SETTINGS_HELP} mt-0.5`}>{t('appearance.textSizeDesc')}</p>
-          </div>
-          <div className={track}>{textSizeButtons}</div>
-        </div>
-        <div data-setting="appearance.lineSpacing" className={`${row} pt-0`}>
-          <div className="min-w-0">
-            <RowTitle icon={TextAlignJustify}>{t('appearance.lineSpacingTitle')}</RowTitle>
-            <p className={`${SETTINGS_HELP} mt-0.5`}>{t('appearance.lineSpacingDesc')}</p>
-          </div>
-          <div className={track}>{lineSpacingButtons}</div>
-        </div>
+        {reading['appearance.textSize']}
+        {reading['appearance.lineSpacing']}
         <div className="pb-3">
           <button
             type="button"
@@ -183,14 +217,7 @@ export function editorDisplayRows({ t, embedded, editorMode, onEditorModeChange,
           for the text-size reason: a phone never reaches the cap at all.
           The editor's own toggle only shows on a pane wider than the
           default cap, so this row is the way in at every other width. */}
-      <div data-setting="appearance.contentWidth" className={`${row} max-sm:hidden`}>
-        <div className="min-w-0">
-          <RowTitle icon={FrameCorners} hint={<DeviceOnlyTip />}>{t('appearance.contentWidthTitle')}</RowTitle>
-          <p className={`${SETTINGS_HELP} mt-0.5`}>{t('appearance.contentWidthDesc')}</p>
-        </div>
-        <div className={track}>{contentWidthButtons}</div>
-      </div>
-
+      {reading['appearance.contentWidth']}
       {/* Editor - formatted / markdown. This is the default every note
           opens in; the per-note "Show markdown" link in the editor footer
           overrides it for one note only. */}
@@ -214,37 +241,11 @@ export function editorDisplayRows({ t, embedded, editorMode, onEditorModeChange,
         </div>
       </div>
 
-      {/* Invisible characters - the pilcrow, the space dots and the line
-          breaks the editor can draw. This is a taste somebody sets once
-          and leaves, which is what makes a settings row the right home for
-          it and a permanent button over the note text the wrong one. The
-          editor keeps the quick toggle beside the word count for the
-          person who wants it on for one note.
-          The editor corner holds only controls that can hide themselves. */}
-      <Switch
-        setting="appearance.invisibles"
-        icon={<Paragraph className="text-accent" />}
-        labelClassName={ROW_TITLE}
-        label={t('appearance.invisiblesTitle')}
-        description={t('appearance.invisiblesDesc')}
-        checked={invisibles}
-        onChange={setInvisibles}
-        className="gap-x-5 py-3"
-      />
-
+      {/* The editor corner holds only controls that can hide themselves. */}
+      {reading['appearance.invisibles']}
       {/* Line numbers, the same switch as the # beside "Show markdown" in
           the note footer (lineNumbers.ts). Device-local. */}
-      <Switch
-        setting="appearance.lineNumbers"
-        icon={<Hash className="text-accent" />}
-        labelClassName={ROW_TITLE}
-        label={t('appearance.lineNumbersTitle')}
-        description={t('appearance.lineNumbersDesc')}
-        checked={lineNumbers}
-        onChange={setLineNumbersPref}
-        className="gap-x-5 py-3"
-      />
-
+      {reading['appearance.lineNumbers']}
       {/* Page numbers (#944) - placement, style, and surfaces for Full
           screen, the editor footer, and print/HTML export. Synced like
           lineSpacing and nestedNumbers. */}

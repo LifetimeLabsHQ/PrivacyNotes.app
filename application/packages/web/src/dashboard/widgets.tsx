@@ -1,8 +1,5 @@
-/**
- * One component per Home widget, content only (Dashboard.tsx owns the card and
- * edit mode). Every list reads the env's pool; every memo that reads a body,
- * title or excerpt keys on `gatedKey`, so a closing PIN window hides it.
- */
+import { TOUCH_TARGET } from '../touchTarget';
+/** One component per Home widget, content only (Dashboard.tsx owns card/edit). */
 import { createContext, lazy, Suspense, useCallback, useContext, useLayoutEffect, useMemo, useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { NoteType } from '@notes/shared';
@@ -19,7 +16,7 @@ import {
 import type { DayKind } from '../notesViewUtils';
 import { editedAtOf, entryDayOf, journalOn, stripToPlainText, toLocalIso } from '../notesViewUtils';
 import type { TaskItem } from '../tasks';
-import { useDeferredTaskToggle } from '../useDeferredTaskToggle';
+import { taskToggleKey, useDeferredTaskToggle } from '../useDeferredTaskToggle';
 import { formatTaskReminderLabel, isTaskReminderOverdue } from '../taskReminderText';
 import { taskPriorityLabel, taskPriorityToneClass } from '../taskPrioritySyntax';
 import { placeInColumns, sortTasksDueFirst } from './dashboardLayout';
@@ -32,7 +29,7 @@ import { capitalize, formatDay, formatInstant, relativeDayName } from '../intlFo
 import { intlLocale } from '../languages';
 import { MARKDOWN_NOTE_TYPES } from '../noteTypes';
 import { StatTile } from '../settingsUI';
-import { checkInEntry, checkInStreak } from '../checkIn';
+import { counterEntry, checkInStreak } from '../checkIn';
 import { computeTrackerStats, insightText } from '../trackerStats';
 import { compareAll } from '../trackerCompare';
 import { visibleInUi } from '../trackerRegistry';
@@ -45,10 +42,11 @@ import { WeekRecap } from '../stats/WeekRecap';
 import { YearInPixels } from '../stats/YearInPixels';
 import { CheckInStreakTile, RhythmHeatmap, WeekTiles, WritingStreakTile, shiftDay, useLedger, type RhythmLayer } from '../stats/overviewParts';
 import type { ListPrefs } from '../listPrefs';
+import { HomeTaskInput } from './HomeTaskInput';
 import { useDashboardEnv } from './env';
 import { useElementHeight, useElementSize } from '../useElementSize';
 import { useTrackerHistory } from '../trackerLastLogged';
-import { counterSetDay, counterStartAgain, counterTotal } from '../customCounter';
+import { counterPatch, counterTotal } from '../customCounter';
 import { formatBytes } from '../formatBytes';
 import {
   activeCustomTrackers,
@@ -67,7 +65,7 @@ export { QuickCaptureWidget } from './QuickCaptureWidget';
 const ROW_BUTTON = 'flex w-full min-w-0 gap-2 rounded-md px-1 py-0.5 text-start text-compact text-pn hover:bg-pn/5 transition';
 
 /** Most rows a list widget hands to the page; what shows is what fits its box. */
-const MAX_ROWS = 30;
+export const MAX_ROWS = 30;
 /** The narrowest a column of rows is when a wide card lays them out in
  *  columns: a title needs this much, so a card two Home columns wide keeps
  *  one column and its titles whole. */
@@ -95,7 +93,7 @@ const FIT_COL_GAP_PX = 24;
  * its bottom and all after it hide, so no half row and no Tab stop on a hidden
  * one. The last shown row is `data-fit-last` (index.css drops its divider).
  */
-function useFitRows(minColPx?: number): (el: HTMLElement | null) => void {
+function useFitRows(minColPx?: number, report?: (visible: number) => void): (el: HTMLElement | null) => void {
   const [el, setEl] = useState<HTMLElement | null>(null);
   useLayoutEffect(() => {
     if (!el) return;
@@ -144,6 +142,7 @@ function useFitRows(minColPx?: number): (el: HTMLElement | null) => void {
         // share the rows out, and none is full beside empty ones.
         const count = (p: ([number, number] | null)[]) => p.filter(Boolean).length;
         const shown = count(place);
+        report?.(shown);
         for (let fewer = 1; fewer < tracks; fewer++) {
           const even = placeInColumns(labels, cols, fewer);
           if (count(even) === shown && fits(even, fewer)) {
@@ -197,6 +196,7 @@ function useFitRows(minColPx?: number): (el: HTMLElement | null) => void {
         last.style.visibility = 'hidden';
         shown.pop();
       }
+      report?.(shown.length);
       const final = shown.at(-1);
       if (final) final.dataset.fitLast = '';
       const end = final?.getBoundingClientRect().bottom;
@@ -233,12 +233,12 @@ function useFitRows(minColPx?: number): (el: HTMLElement | null) => void {
       ro.disconnect();
       mo.disconnect();
     };
-  }, [el, minColPx]);
+  }, [el, minColPx, report]);
   return setEl;
 }
 
 /** A list of items as the list rows, edge to edge in the card. */
-function Rows({ notes, prefs }: { notes: LocalNote[]; prefs?: ListPrefs }) {
+export function Rows({ notes, prefs, showEntryYear }: { notes: LocalNote[]; prefs?: ListPrefs; showEntryYear?: boolean }) {
   const env = useDashboardEnv();
   const rowPrefs = useRowPrefs();
   // The list shell, for its progressive reveal; a widget's rows are few.
@@ -254,6 +254,7 @@ function Rows({ notes, prefs }: { notes: LocalNote[]; prefs?: ListPrefs }) {
           isOpen={env.selectedId === n.id}
           listPrefs={prefs ?? rowPrefs}
           isNoteLocked={env.isNoteLocked(n)}
+          trailing={showEntryYear && !env.isNoteLocked(n) ? <span className="text-meta tabular-nums text-pn-muted">{entryDayOf(n).slice(0, 4)}</span> : undefined}
           onClick={() => env.open(n.id)}
           onContextMenu={env.onNoteContextMenu ? (e) => env.onNoteContextMenu!(e, n) : undefined}
         />
@@ -264,7 +265,7 @@ function Rows({ notes, prefs }: { notes: LocalNote[]; prefs?: ListPrefs }) {
 
 /** Nothing to show: said in the middle of the card. The card pads it: the
  *  line's own padding would cut a second line off in the smallest card. */
-function Empty({ children }: { children: string }) {
+export function Empty({ children }: { children: string }) {
   return (
     <div className="flex h-full items-center justify-center">
       <EmptyState compact flush>{children}</EmptyState>
@@ -331,24 +332,6 @@ export function TypesWidget({ views }: { views: readonly View[] }) {
   return notes.length ? <Rows notes={notes} /> : <Empty>{t('dashboard.empty.recent')}</Empty>;
 }
 
-/** Journal entries of today's month and day in earlier years, newest year first. */
-export function OnThisDayWidget() {
-  const { t } = useTranslation('shell');
-  const { pool } = useDashboardEnv();
-  const today = toLocalIso(new Date());
-  const notes = useMemo(() => {
-    const md = today.slice(5);
-    return pool
-      .filter((n) => n.type === 'journal')
-      .map((n) => ({ n, day: entryDayOf(n) }))
-      .filter(({ day }) => day.slice(5) === md && day < today)
-      .sort((a, b) => b.day.localeCompare(a.day))
-      .slice(0, MAX_ROWS)
-      .map(({ n }) => n);
-  }, [pool, today]);
-  return notes.length ? <Rows notes={notes} /> : <Empty>{t('dashboard.empty.onThisDay')}</Empty>;
-}
-
 /** Today's journal entry, with its first lines, or the button that starts it. */
 export function TodayWidget() {
   const { t } = useTranslation(['shell', 'common']);
@@ -373,9 +356,9 @@ export function TodayWidget() {
       <button
         type="button"
         onClick={() => env.open(entry.id)}
-        className="flex h-full w-full min-h-0 flex-col gap-1.5 rounded-md p-1 -m-1 text-start hover:bg-pn/5 transition"
+        className="flex h-full w-full min-h-0 min-w-0 flex-col items-stretch gap-1.5 rounded-md p-1 -m-1 text-start hover:bg-pn/5 transition"
       >
-        <span className="flex shrink-0 items-center gap-2 min-w-0">
+        <span className="flex w-full shrink-0 items-center gap-2 min-w-0">
           <NotePencil className="shrink-0 text-accent" aria-hidden="true" />
           <span className="min-w-0 flex-1 truncate text-body font-semibold text-pn" dir="auto">
             {entry.title || t('common:state.untitled')}
@@ -384,7 +367,7 @@ export function TodayWidget() {
         {excerpt && (
           <span
             ref={setExcerptBox}
-            className={`min-h-0 flex-1 ${SCROLL_BOX} text-compact leading-relaxed text-pn-muted whitespace-pre-line`}
+            className={`min-h-0 w-full flex-1 ${SCROLL_BOX} [overflow-wrap:anywhere] text-compact leading-relaxed text-pn-muted whitespace-pre-line`}
             style={excerptFade}
             dir="auto"
           >
@@ -406,7 +389,8 @@ export function TodayWidget() {
 export function TasksWidget({ tasks }: { tasks: TaskItem[] }) {
   const { t } = useTranslation(['shell', 'common']);
   const env = useDashboardEnv();
-  const fit = useFitRows(ROW_COL_MIN_PX);
+  const [visible, setVisible] = useState(0);
+  const fit = useFitRows(ROW_COL_MIN_PX, setVisible);
   const [rootBox, setRootBox] = useState<HTMLElement | null>(null);
   const rootHeight = useElementHeight(rootBox);
   const compact = rootHeight > 0 && rootHeight < 100;
@@ -416,11 +400,11 @@ export function TasksWidget({ tasks }: { tasks: TaskItem[] }) {
   const todayIso = toLocalIso(new Date());
   const lockedNoteIds = useMemo(() => {
     const ids = new Set<string>();
-    for (const n of env.pool) {
+    for (const n of env.taskOwners) {
       if (n.locked === 1) ids.add(n.id);
     }
     return ids;
-  }, [env.pool]);
+  }, [env.taskOwners]);
   const isTaskReadOnly = useCallback(
     (task: TaskItem) => lockedNoteIds.has(task.noteId),
     [lockedNoteIds],
@@ -453,37 +437,38 @@ export function TasksWidget({ tasks }: { tasks: TaskItem[] }) {
         {!shown.length ? (
           <Empty>{t('shell:dashboard.empty.tasks')}</Empty>
         ) : (
-          <ul ref={fit} className="flex flex-col gap-0.5">
+          <ul ref={fit} className="flex min-w-0 flex-col gap-0.5">
             {shown.map((task) => {
               const checked = task.checked || isPendingChecked(task);
               const readOnly = lockedNoteIds.has(task.noteId);
               const overdue = task.reminder && !checked ? isTaskReminderOverdue(task.reminder) : false;
               return (
-                <li key={`${task.noteId}:${task.lineIdx}`} className="flex items-start gap-2 min-w-0">
+                <li key={taskToggleKey(task)} data-home-task={task.noteId} className="flex items-start gap-2 min-w-0">
                   <TaskCheckbox
                     checked={checked}
                     data-pn-read-only-task={readOnly ? '1' : undefined}
                     onChange={(e) => handleToggle(task, e.target.checked)}
-                    aria-label={checked ? t('shell:tasksList.markIncomplete') : t('shell:tasksList.markComplete')}
-                    className="mt-1"
+                    aria-label={[t(checked ? 'shell:tasksList.markIncomplete' : 'shell:tasksList.markComplete'),
+                      task.standalone ? task.text : stripToPlainText(task.text)].filter(Boolean).join(', ')}
+                    className={'justify-center [@media(hover:hover)]:mt-1 ' + TOUCH_TARGET}
                   />
                   <button
                     type="button"
                     onClick={() => handleOpenTaskSource(task)}
                     title={task.noteTitle}
-                    className={`${ROW_BUTTON} flex-col gap-0`}
+                    className={`${ROW_BUTTON} flex-1 flex-col items-stretch gap-0`}
                   >
-                    <span className="flex items-center gap-1.5 min-w-0">
+                    <span className="flex w-full items-center gap-1.5 min-w-0">
                       {task.priority && (
                         <span className={`pn-task-priority-chip shrink-0 !cursor-default !py-0 !px-1.5 ${taskPriorityToneClass(task.priority)}${checked ? ' pn-task-priority-done' : ''}`}>
                           <span>{taskPriorityLabel(task.priority)}</span>
                         </span>
                       )}
-                      <span className={`block truncate${checked ? ' pn-task-done-row' : ''}`}>{stripToPlainText(task.text)}</span>
+                      <span dir="auto" className={`block min-w-0 truncate${checked ? ' pn-task-done-row' : ''}`}>{task.standalone ? task.text : stripToPlainText(task.text) || t('shell:tasksList.empty')}</span>
                     </span>
                     {!compact && (
-                      <span className="flex items-center gap-1.5 min-w-0 text-meta text-pn-muted">
-                        <span className="truncate">{task.noteTitle}</span>
+                      <span className="flex w-full items-center gap-1.5 min-w-0 text-meta text-pn-muted">
+                        {!task.standalone && <span dir="auto" className="min-w-0 truncate">{task.noteTitle}</span>}
                         {task.reminder && (
                           <span className={`shrink-0 inline-flex items-center gap-0.5 ${checked ? 'text-pn-muted' : overdue ? 'font-medium text-danger' : task.reminder.time ? 'text-accent' : 'text-pn-soft'}`}>
                             {task.reminder.time ? <BellSimple aria-hidden="true" /> : <CalendarBlank aria-hidden="true" />}
@@ -500,7 +485,12 @@ export function TasksWidget({ tasks }: { tasks: TaskItem[] }) {
           </ul>
         )}
       </div>
-      <form
+      {visible > 0 && visible < tasks.length && (
+        <span className="min-w-0 truncate text-meta text-pn-muted" data-tasks-showing="">
+          {t('shell:standalone.showing', { shown: fmt(visible), total: fmt(tasks.length) })}
+        </span>
+      )}
+      {env.taskPort ? <HomeTaskInput port={env.taskPort} /> : <form
         onSubmit={(e) => {
           e.preventDefault();
           void submit();
@@ -524,7 +514,7 @@ export function TasksWidget({ tasks }: { tasks: TaskItem[] }) {
         >
           <Plus aria-hidden="true" />
         </IconButton>
-      </form>
+      </form>}
     </div>
   );
 }
@@ -532,15 +522,7 @@ export function TasksWidget({ tasks }: { tasks: TaskItem[] }) {
 /** Open tasks of the pool, overdue and due-today first; gated notes left out. */
 export function useOpenTasks(): TaskItem[] {
   const env = useDashboardEnv();
-  const { pool, isNoteLocked, gatedKey } = env;
-  return useMemo(() => {
-    const readable = pool.filter((n) => !isNoteLocked(n));
-    // A line with nothing to read once its markdown is gone is left out.
-    const open = env.tasksOf(readable).filter((task) => !task.checked && stripToPlainText(task.text).trim() !== '');
-    return sortTasksDueFirst(open);
-    // gatedKey: the lock predicate is a fresh function each render.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pool, gatedKey]);
+  return useMemo(() => sortTasksDueFirst(env.openTasks.slice()), [env.openTasks]);
 }
 
 /** A day's label in a list: Today, Tomorrow, then the date. */
@@ -583,9 +565,9 @@ export function UpcomingWidget() {
         const rows = entries.slice(0, budget);
         budget -= rows.length;
         return [
-          <li key={day} data-fit-label="" className={`text-meta font-semibold text-pn-muted ${n > 0 ? 'pt-2' : ''}`}>{dayLabel(day, today)}</li>,
+          <li key={day} data-fit-label="" className={`min-w-0 truncate text-meta font-semibold text-pn-muted ${n > 0 ? 'pt-2' : ''}`}>{dayLabel(day, today)}</li>,
           ...rows.map((e) => (
-            <li key={`${day}:${e.id}:${e.occurrence ?? ''}:${e.taskLine ?? ''}`}>
+            <li key={`${day}:${e.id}:${e.occurrence ?? ''}:${e.taskLine ?? ''}`} className="min-w-0">
               <button
                 type="button"
                 onClick={() => env.openCalendarItem(e.id, e.occurrence)}
@@ -593,7 +575,7 @@ export function UpcomingWidget() {
               >
                 <KindGlyph kind={e.kind} />
                 {e.time && <span className="shrink-0 tabular-nums text-meta text-pn-muted">{formatInstant(new Date(`${day}T${e.time}`), 'time')}</span>}
-                <span className="min-w-0 truncate">{e.title}</span>
+                <span dir="auto" className="min-w-0 truncate">{e.title}</span>
               </button>
             </li>
           )),
@@ -630,9 +612,9 @@ export function BirthdaysWidget() {
   }, [env.pool, env.gatedKey, today, t]);
   if (!rows.length) return <Empty>{t('dashboard.empty.birthdays')}</Empty>;
   return (
-    <ul ref={fit}>
+    <ul ref={fit} className="min-w-0">
       {rows.map((r) => (
-        <li key={r.id}>
+        <li key={r.id} className="min-w-0">
           <button type="button" onClick={() => env.open(r.id)} className={`${ROW_BUTTON} items-baseline`}>
             <Cake className="shrink-0 self-center text-accent" aria-hidden="true" />
             <span className="min-w-0 flex-1 truncate">{r.name}</span>
@@ -656,11 +638,11 @@ export function FilesWidget() {
   );
   if (!files.length) return <Empty>{t('dashboard.empty.files')}</Empty>;
   return (
-    <ul ref={fit}>
+    <ul ref={fit} className="min-w-0">
       {files.map((f) => {
         const Glyph = f.kind === 'image' ? FileImage : FileText;
         return (
-          <li key={`${f.noteId}:${f.uuid}`}>
+          <li key={`${f.noteId}:${f.uuid}`} className="min-w-0">
             <button type="button" onClick={() => env.open(f.noteId)} title={f.noteTitle} className={`${ROW_BUTTON} items-center`}>
               <Glyph className="shrink-0 text-accent" aria-hidden="true" />
               <span className="min-w-0 flex-1 truncate">{f.label}</span>
@@ -673,14 +655,14 @@ export function FilesWidget() {
   );
 }
 
-/** The writing stats every stats widget reads, from the readable pool. */
-export function useWritingStats(): { stats: Stats; live: LocalNote[] } {
-  const { pool, isNoteLocked, gatedKey } = useDashboardEnv();
+/** Library totals use the readable pool. The writing streak spans all spaces. */
+export function useWritingStats(today: string): { stats: Stats; live: LocalNote[] } {
+  const { pool, isNoteLocked, gatedKey, writingDays } = useDashboardEnv();
   return useMemo(() => {
     const live = pool.filter((n) => !isNoteLocked(n));
-    return { stats: computeStats(live), live };
+    return { stats: computeStats(live, undefined, writingDays, today), live };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pool, gatedKey]);
+  }, [pool, gatedKey, writingDays, today]);
 }
 
 /** The 30-day wellness model, built once by the pane and shared, so a page
@@ -703,11 +685,12 @@ function useMonthModel(): WellnessModel {
 }
 
 export function WeekWidget({ stats, live }: { stats: Stats; live: LocalNote[] }) {
+  const env = useDashboardEnv();
   const month = useMonthModel();
   // The ledger is one per device and fills itself once from every item, so
   // it is seeded from them all, never from Home's filtered pool.
-  const ledger = useLedger(useDashboardEnv().everywhere);
-  return <WeekTiles stats={stats} live={live} month={month} ledger={ledger} gridClass="h-full auto-rows-fr grid-cols-2 @lg:grid-cols-4" />;
+  const ledger = useLedger(env.everywhere, 'overview', env.isNoteLocked);
+  return <WeekTiles stats={stats} live={live} month={month} ledger={ledger} trackersVisible={env.trackersVisible} gridClass="h-full auto-rows-fr grid-cols-2 @lg:grid-cols-4" />;
 }
 
 export function StreakWidget({ stats }: { stats: Stats }) {
@@ -726,17 +709,17 @@ export function RhythmWidget({ stats, layer }: { stats: Stats; layer?: RhythmLay
   const env = useDashboardEnv();
   const month = useMonthModel();
   const tStats = useMemo(
-    () => computeTrackerStats(env.pool, env.medications, env.isNoteLocked),
+    () => (env.trackersVisible ? computeTrackerStats(env.pool, env.medications, env.isNoteLocked) : { moodHeatmap: {} }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [env.pool, env.medications, env.gatedKey],
+    [env.trackersVisible, env.pool, env.medications, env.gatedKey],
   );
   return (
     <RhythmHeatmap
       fit
-      layer={layer}
+      layer={env.trackersVisible ? layer : 'writing'}
       heatmap={stats.heatmap}
       moodHeatmap={tStats.moodHeatmap}
-      tracks={month.entries.length > 0}
+      tracks={env.trackersVisible && month.entries.length > 0}
       header={() => null}
     />
   );
@@ -803,7 +786,7 @@ export function TrackerWidget({ trackerId }: { trackerId: string }) {
       className={`flex h-full w-full min-h-0 min-w-0 overflow-hidden text-start ${
         compactRow
           ? 'flex-row items-center gap-3'
-          : 'flex-col justify-center gap-2 @md:flex-row @md:items-stretch @md:gap-4'
+          : 'flex-col items-stretch justify-center gap-2 @md:flex-row @md:items-stretch @md:gap-4'
       }`}
     >
       <span className={`flex shrink-0 min-w-0 flex-col justify-center ${compactRow ? 'max-w-[56%]' : '@md:max-w-[45%]'}`}>
@@ -837,8 +820,8 @@ function CounterWidget({ template, onOpen }: { template: CustomTrackerTemplate; 
   const total = counterTotal(template.id, useTrackerHistory(), toLocalIso(new Date()));
   const limit = template.limit;
   return (
-    <button type="button" onClick={onOpen} className="flex h-full w-full min-w-0 flex-col justify-center gap-2 text-start">
-      <span className="flex items-baseline gap-2 min-w-0">
+    <button type="button" onClick={onOpen} className="flex h-full w-full min-w-0 flex-col items-stretch justify-center gap-2 text-start">
+      <span className="flex w-full items-baseline gap-2 min-w-0">
         <span className="text-display font-semibold tabular-nums truncate">{total}</span>
         {limit !== undefined && <span className="text-meta text-pn-muted truncate">{t('custom.counterOf', { limit })}</span>}
       </span>
@@ -995,7 +978,7 @@ export function InteractiveCounterWidget({ trackerId }: { trackerId: string }) {
   );
   if (!template) return null;
 
-  const entry = checkInEntry(env.listed, today);
+  const entry = counterEntry(env.listed, today, template.id, env.isNoteLocked);
   const guarded = !!entry && (env.isNoteLocked(entry) || entry.locked === 1);
   if (guarded) {
     return (
@@ -1019,16 +1002,14 @@ export function InteractiveCounterWidget({ trackerId }: { trackerId: string }) {
   const limit = template.limit;
   const reached = limit !== undefined && total >= limit;
 
-  const writeEntry = (nextEntry: ReturnType<typeof counterSetDay>) => {
-    const rest = customs.filter((c) => c.trackerId !== template.id);
-    const nextList = nextEntry ? [...rest, nextEntry] : rest;
-    void env.saveCheckIn(today, { customTrackers: nextList });
-  };
-
-  const step = (delta: number) => {
-    const nextUses = Math.max(0, Math.min(COUNTER_DAY_MAX, todayUses + delta));
-    if (nextUses === todayUses) return;
-    writeEntry(counterSetDay(template.id, live, nextUses));
+  const writeEntry = (change: 1 | -1 | 'reset') => {
+    if (!entry) {
+      void env.saveCheckIn(today, counterPatch(trackerId, [], change));
+      return;
+    }
+    void env.saveCheckIn(today, {}, new Map([[entry.id, (current) =>
+      counterPatch(trackerId, (current.trackers as JournalTrackerData | undefined)?.customTrackers, change),
+    ]]));
   };
 
   return (
@@ -1047,7 +1028,7 @@ export function InteractiveCounterWidget({ trackerId }: { trackerId: string }) {
           <IconButton
             label={t('shell:dashboard.counterDecrease', { name: template.name })}
             disabled={todayUses <= 0}
-            onClick={() => step(-1)}
+            onClick={() => writeEntry(-1)}
           >
             <Minus aria-hidden="true" />
           </IconButton>
@@ -1055,7 +1036,7 @@ export function InteractiveCounterWidget({ trackerId }: { trackerId: string }) {
             label={t('shell:dashboard.counterIncrease', { name: template.name })}
             tone="accent"
             disabled={todayUses >= COUNTER_DAY_MAX}
-            onClick={() => step(1)}
+            onClick={() => writeEntry(1)}
           >
             <Plus aria-hidden="true" />
           </IconButton>
@@ -1064,7 +1045,7 @@ export function InteractiveCounterWidget({ trackerId }: { trackerId: string }) {
             icon={ArrowCounterClockwise}
             label={t('trackers:custom.counterStartAgain', { name: template.name })}
             confirmLabel={t('trackers:custom.counterStartAgainConfirm')}
-            onConfirm={() => writeEntry(counterStartAgain(template.id, live))}
+            onConfirm={() => writeEntry('reset')}
             position="above-end"
           />
         </div>
@@ -1114,7 +1095,7 @@ export function StorageWidget() {
           aria-label={t('common:storageBar.open')}
           className="min-w-0 flex-1 text-start"
         >
-          <div className="text-heading font-semibold tabular-nums text-pn truncate">{formatBytes(env.storageUsedBytes)}</div>
+          <div className="text-heading font-semibold tabular-nums text-pn truncate"><bdi dir="ltr">{formatBytes(env.storageUsedBytes)}</bdi></div>
           <div className="text-meta text-pn-muted truncate">{summary}</div>
         </button>
         <IconButton label={t('common:storageBar.refresh')} disabled={busy} onClick={() => void handleRefresh()}>

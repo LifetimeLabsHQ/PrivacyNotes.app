@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react';
 import type { Editor as TipTapEditor, EditorEvents } from '@tiptap/react';
-import { cleanEmptyTaskItems, collapseMediaGaps } from './editorExtensions';
+import { cleanMarkdownForSave, REWRITE_META } from './editorCleanup';
 import { stashPendingEdit } from './flushStash';
 import { isWipeSignOutActive } from './liveSignIn';
 import { writeDocCacheFromEditor } from './editorDocCache';
@@ -24,6 +24,7 @@ function useFlushOnExitEffects(
   onChangeRef: { current: (markdown: string) => void },
   noteIdRef: { current: string | undefined },
   hold: PendingHold,
+  editorKey?: string,
 ) {
   // On unmount, flush a pending change (debounce or a large note's frame) so
   // switching notes mid-type loses nothing; handleBodyChange writes by note ID.
@@ -36,7 +37,7 @@ function useFlushOnExitEffects(
         if (!takePendingSave(debounceRef, frameRef) || !editorInstance) return;
         if (isWipeSignOutActive()) return;
         try {
-          const md: string = collapseMediaGaps(cleanEmptyTaskItems(editorInstance.storage.markdown.getMarkdown()));
+          const md = cleanMarkdownForSave(editorInstance.storage.markdown.getMarkdown());
           onChangeRef.current(md);
           writeDocCacheFromEditor(noteIdRef.current, md, editorInstance);
         } catch { /* editor already destroyed */ }
@@ -55,11 +56,11 @@ function useFlushOnExitEffects(
       try {
         if (takePendingSave(debounceRef, frameRef)) {
           if (isWipeSignOutActive()) return;
-          const md: string = collapseMediaGaps(cleanEmptyTaskItems(editor.storage.markdown.getMarkdown()));
+          const md = cleanMarkdownForSave(editor.storage.markdown.getMarkdown());
           // Synchronous last-chance copy FIRST: the onChange save path is
           // async and a closing tab dies before its IndexedDB write
           // commits. reconcileFlushStash() folds this back in at next boot.
-          if (noteIdRef.current) stashPendingEdit(noteIdRef.current, md);
+          if (noteIdRef.current) stashPendingEdit(noteIdRef.current, md, editorKey);
           onChangeRef.current(md);
           writeDocCacheFromEditor(noteIdRef.current, md, editor);
         }
@@ -85,7 +86,7 @@ function useFlushOnExitEffects(
       window.removeEventListener('beforeunload', onBeforeUnload);
       document.removeEventListener('visibilitychange', onVisibilityChange);
     };
-  }, [editor]);
+  }, [editor, editorKey]);
 }
 
 /**
@@ -104,6 +105,7 @@ export function useDebouncedMarkdownSave({
   onChange,
   readOnly,
   noteId,
+  editorKey,
   mergeGuardId,
 }: {
   /** Retained for caller symmetry with Editor; Editor is uncontrolled and keyed per mount. */
@@ -112,6 +114,7 @@ export function useDebouncedMarkdownSave({
   readOnly: boolean;
   /** Enables the synchronous flush stash on tab close - see flushStash.ts. */
   noteId?: string;
+  editorKey?: string;
   /** The note this editor shows, for the sync's merge guard only, when
    *  `noteId` is left out (the Markdown view's preview). */
   mergeGuardId?: string;
@@ -141,16 +144,30 @@ export function useDebouncedMarkdownSave({
 
   const onUpdate = ({ editor, transaction, appendedTransactions }: EditorEvents['update']) => {
     if (readOnly) return;
-    if (!mountedRef.current) return; // suppress initial parse normalization
+    // The file picker can finish before the first frame. Its inserted link
+    // is an edit even while initial parse normalization is suppressed.
+    if (!mountedRef.current && !transaction.getMeta('pnFileAttachment')) return;
     // TipTap's setEditable also emits an update, with an empty transaction.
     // Turning read-only off is not an edit: a save here would rewrite the
     // body in the editor's own form and bump the note's "Modified" date. A
     // real update always changed the document.
     if (!transaction.docChanged && !appendedTransactions.some((tr) => tr.docChanged)) return;
+    // A rewrite its caller wrote to the row (replaceBodyUndoably) is a load:
+    // saving the editor's own Markdown of it would rewrite the row unasked.
+    if (transaction.getMeta?.(REWRITE_META)) return;
     if (debounceRef.current) window.clearTimeout(debounceRef.current);
     const docSize = editor.state.doc.content.size;
     debounceRef.current = window.setTimeout(() => {
       debounceRef.current = null;
+      const save = () => {
+        try {
+          const md = cleanMarkdownForSave(editor.storage.markdown.getMarkdown());
+          onChangeRef.current(md);
+          writeDocCacheFromEditor(noteIdRef.current, md, editor);
+        } finally {
+          settlePending(holdRef.current, debounceRef, frameRef);
+        }
+      };
       // For very large docs, yield to the main thread before the
       // expensive getMarkdown() serialization so pending input events
       // and paints aren't blocked. requestAnimationFrame lets the
@@ -160,22 +177,10 @@ export function useDebouncedMarkdownSave({
         if (frameRef.current !== null) cancelAnimationFrame(frameRef.current);
         frameRef.current = requestAnimationFrame(() => {
           frameRef.current = null;
-          try {
-            const md: string = collapseMediaGaps(cleanEmptyTaskItems(editor.storage.markdown.getMarkdown()));
-            onChange(md);
-            writeDocCacheFromEditor(noteId, md, editor);
-          } finally {
-            settlePending(holdRef.current, debounceRef, frameRef);
-          }
+          save();
         });
       } else {
-        try {
-          const md: string = collapseMediaGaps(cleanEmptyTaskItems(editor.storage.markdown.getMarkdown()));
-          onChange(md);
-          writeDocCacheFromEditor(noteId, md, editor);
-        } finally {
-          settlePending(holdRef.current, debounceRef, frameRef);
-        }
+        save();
       }
     }, editDelay(docSize));
     holdPending(holdRef.current, guardId);
@@ -183,7 +188,7 @@ export function useDebouncedMarkdownSave({
   };
 
   const useFlushOnExit = (editor: TipTapEditor | null) =>
-    useFlushOnExitEffects(editor, debounceRef, frameRef, onChangeRef, noteIdRef, holdRef.current);
+    useFlushOnExitEffects(editor, debounceRef, frameRef, onChangeRef, noteIdRef, holdRef.current, editorKey);
 
   // Synchronous flush for callers that swap the editor out in the SAME
   // event (the Formatted/Markdown mode toggle): the unmount flush above runs
@@ -192,7 +197,7 @@ export function useDebouncedMarkdownSave({
   const flushNow = useCallback((editor: TipTapEditor) => {
     try {
       if (!takePendingSave(debounceRef, frameRef)) return;
-      const md: string = collapseMediaGaps(cleanEmptyTaskItems(editor.storage.markdown.getMarkdown()));
+      const md = cleanMarkdownForSave(editor.storage.markdown.getMarkdown());
       onChangeRef.current(md);
       writeDocCacheFromEditor(noteIdRef.current, md, editor);
     } finally {

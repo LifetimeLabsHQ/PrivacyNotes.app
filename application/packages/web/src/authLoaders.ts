@@ -4,6 +4,7 @@
 // Imported only by auth.tsx and the modules split out of it.
 import { writeIdentityBinding } from './identity';
 import { phraseChangeEnv } from './phraseChangeEnv';
+import { runLockWipes } from './lockWipe';
 
 // How long a vault-opening path waits for another tab's start wipe before it
 // fails this attempt (the request stays queued for the next one).
@@ -40,10 +41,12 @@ export async function cancelPhoneReminders(): Promise<void> {
   }
 }
 
-/** Empty the Smart connections index of the account that leaves
- *  (dropMeaningIndex). Loaded on demand: the module is off the boot path,
- *  and an index exists only once the notes view loaded it. */
+/** Empty the passages of search by meaning (every wipe a lock runs,
+ *  lockWipe.ts) and the Smart connections index of the account that leaves.
+ *  A lock keeps the note vectors; a sign-out never does. Loaded on demand:
+ *  a module that never loaded holds nothing to wipe. */
 export function dropMeaningIndex(): void {
+  runLockWipes();
   void import('./onDeviceAi').then((m) => m.dropMeaningIndex()).catch(() => {});
 }
 

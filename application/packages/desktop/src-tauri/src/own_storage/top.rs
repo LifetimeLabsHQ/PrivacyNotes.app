@@ -8,9 +8,7 @@
 use std::collections::BTreeSet;
 
 use super::pin::Target;
-
-/// The longest token handed on (as `request` takes it back).
-const MAX_TOKEN_BYTES: usize = 1024;
+use super::request::is_token;
 
 /// The account folders of one page of the top level.
 #[derive(Debug, PartialEq, Eq)]
@@ -95,10 +93,6 @@ fn of_webdav(text: &str, folder: &str) -> Result<Accounts, &'static str> {
 /// An account's folder name: its public key, 64 lowercase hex characters.
 fn is_account(name: &str) -> bool {
     name.len() == 64 && name.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
-}
-
-fn is_token(token: &str) -> bool {
-    !token.is_empty() && token.len() <= MAX_TOKEN_BYTES && token.bytes().all(|b| (0x21..=0x7e).contains(&b))
 }
 
 /// The text of every element named `local`, whatever its prefix, that holds
@@ -227,7 +221,7 @@ fn path_of(href: &str) -> &str {
 }
 
 /// Every `%XX` as its byte; anything else as it is.
-fn percent_decode(bytes: &[u8]) -> Vec<u8> {
+pub(super) fn percent_decode(bytes: &[u8]) -> Vec<u8> {
     let mut out = Vec::with_capacity(bytes.len());
     let mut i = 0;
     while i < bytes.len() {

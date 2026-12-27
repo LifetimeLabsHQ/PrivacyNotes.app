@@ -1,5 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie';
-import type { NoteType } from '@notes/shared';
+import { UUID_SHAPE, type NoteType } from '@notes/shared';
 import type { AttachmentMeta } from './attachmentStore';
 import type { SyncBase } from './noteMerge';
 import { isDemoMode, DEMO_DB_NAME } from './demo';
@@ -68,6 +68,9 @@ export interface LocalNote {
    * `editedAtOf()` in notesViewUtils.
    */
   editedAt?: string;
+  /** Local only. The last automatic update before any manual change
+   * or recorded generation. A manual edit advances updatedAt alone. */
+  autoUpdatedAt?: string;
   /**
    * Nonce (base64) of the server generation this row is known to match -
    * recorded on push success and on pull apply. Lets the pull tell its own
@@ -78,6 +81,8 @@ export interface LocalNote {
    * from this device, whose push always meets the conflict read.
    */
   syncedNonce?: string;
+  /** Device-local generation of the current standalone reminder. */
+  taskAlertId?: string;
   /**
    * What this device last synced of the note, field by field (noteMerge.ts),
    * bound to the generation `syncedNonce` names; the conflict path merges
@@ -120,6 +125,26 @@ interface ImageDedup {
   /** When an instance claimed the removal of its own just-uploaded object;
    *  a settle does not clear the row while it stands (blobUploadRecovery.ts). */
   removingAt?: number;
+}
+
+/** Offline restore parts share the sealed cache but never a whole file's key. */
+export const restoredPartPrefix = (uuid: string) => 'restored:' + uuid + ':';
+export const attachmentCacheKeys = (uuid: string) => [uuid, restoredPartPrefix(uuid) + 0];
+
+export function cachedMediaCount(id: string, image: boolean) {
+  return image ? db.imageCache.where(':id').equals(id).count()
+    : db.attachmentCache.where(':id').anyOf(attachmentCacheKeys(id)).count();
+}
+
+export function attachmentCacheUuid(id: string): string {
+  return id.startsWith('restored:') ? id.split(':', 2)[1]! : id;
+}
+
+/** Enumerate only keys. Reading the rows before deletion can open gigabytes of sealed media. */
+export async function deleteCachedAttachments(uuids: string[]): Promise<void> {
+  const ranges = uuids.filter(id => UUID_SHAPE.test(id)).map(id => [restoredPartPrefix(id), restoredPartPrefix(id) + '\uffff'] as const);
+  const parts = ranges.length ? await db.attachmentCache.where('id').inAnyRange(ranges).primaryKeys() : [];
+  await db.attachmentCache.bulkDelete([...uuids, ...parts]);
 }
 
 /**
@@ -195,6 +220,7 @@ interface EditorDocCacheEntry {
  * They die with the tab session like everything else in that database.
  */
 interface DemoNoteVersion {
+  type?: NoteType;
   id: string;
   noteId: string;
   /** ISO, matching the server column the real path reads. */
@@ -209,6 +235,9 @@ interface DemoNoteVersion {
   identity?: unknown;
   wifi?: unknown;
   persona?: unknown;
+  custom?: unknown;
+  vaultExpiry?: unknown;
+  vaultExpiryAlerts?: unknown;
   /** A journal entry's tracker values, as noteVersions.ts records them. Unindexed. */
   trackers?: Record<string, unknown>;
 }
@@ -255,6 +284,11 @@ interface QueuedQuickNote {
   created: string;
 }
 
+export const PHONE_EDIT_VERIFIER_PREFIX = 'phoneEditVerifier:';
+
+// Retired History generations and unresolved deletes follow the offline queue through a forced sign-out.
+export const HISTORY_GENERATION_PREFIX = 'historyGeneration:';
+
 /** The `db.kv` key of the inbox public key the Ninja box seals to. */
 export const QUICK_NOTE_INBOX_KEY = 'quickNoteInbox';
 
@@ -289,6 +323,8 @@ interface AppliedInboxRow {
    *  later can tell a newer edit of its login ran first (beta #198). Absent on
    *  a record from before it. */
   rowAt?: string;
+  /** Only verified phone edits participate in local ordering. No field values. */
+  phoneEdit?: { sequence: number; fields: string[] };
 }
 
 export interface ReplacedCopy {
@@ -308,6 +344,8 @@ export interface ReplacedCopy {
   /** True when the note was behind the PIN, so a restore of a gone note's
    *  copy is too. Absent on copies kept before the field. */
   pinProtected?: true;
+  /** Restored structured rows retain the original edit lock. */
+  locked?: true;
   /** Set when kept before a local bridge or 2FA key edit. */
   by?: 'bridge' | 'totp';
 }
@@ -351,6 +389,24 @@ export interface MultipartUploadState {
   updatedAt: number;
 }
 
+/** Text read out of a stored file for search inside files (a PDF's text
+ *  layer, OCR, a transcript), kept only while the person has it on
+ *  (search/attachmentTextIndex.ts). Keyed by the blob, never the note: one
+ *  file two notes share has one row. Sealed: only `blobId` and `updatedAt`
+ *  are readable (localSeal.ts). */
+export interface AttachmentTextRow {
+  blobId: string;
+  /** Every page's text, joined. */
+  text: string;
+  /** A PDF's text by page (1-based), the pages with no text left out. */
+  pages?: { page: number; text: string }[];
+  source: 'pdf' | 'ocr' | 'voice';
+  /** The file's name, or '' for a picture that records none. */
+  filename: string;
+  /** Epoch ms. */
+  updatedAt: number;
+}
+
 class NotesDb extends Dexie {
   notes!: EntityTable<LocalNote, 'id'>;
   demoVersions!: EntityTable<DemoNoteVersion, 'id'>;
@@ -367,6 +423,7 @@ class NotesDb extends Dexie {
   replacedCopies!: EntityTable<ReplacedCopy, 'id'>;
   appliedInbox!: EntityTable<AppliedInboxRow, 'id'>;
   multipartUploads!: EntityTable<MultipartUploadState, 'fingerprint'>;
+  attachmentTextCache!: EntityTable<AttachmentTextRow, 'blobId'>;
 
   constructor(raw = false) {
     // Demo mode uses a separate, throwaway database so demo data never
@@ -745,6 +802,30 @@ class NotesDb extends Dexie {
       replacedCopies: 'id, noteId, at',
       appliedInbox: 'id, account, at',
       multipartUploads: 'fingerprint, uuid, updatedAt',
+    });
+
+    // v22 - the text read out of files for search inside files
+    // (search/attachmentTextIndex.ts). Sealed at rest like the notes; keyed by
+    // the blob with no note id, so a copy of the database never says which
+    // note holds which file. New table, no upgrade function, so no upgrade
+    // reads a sealed row (the rule above).
+    this.version(22).stores({
+      notes: 'id, updatedAt, dirty, deleted, trashed, starred, folderId',
+      imageCache: 'id, cachedAt',
+      imageDedup: 'hash, uuid',
+      attachmentCache: 'id, cachedAt',
+      attachmentDedup: 'hash, uuid',
+      blobGC: 'uuid, enqueuedAt',
+      editorDocCache: 'noteId, cachedAt',
+      demoVersions: 'id, noteId, createdAt',
+      kv: 'key',
+      dayLedger: 'date',
+      versionQueue: '++id, noteId, hash',
+      quickNotes: 'id, account',
+      replacedCopies: 'id, noteId, at',
+      appliedInbox: 'id, account, at',
+      multipartUploads: 'fingerprint, uuid, updatedAt',
+      attachmentTextCache: 'blobId, updatedAt',
     });
 
     // The at-rest seal layer. Read surfaces open sealed rows wherever

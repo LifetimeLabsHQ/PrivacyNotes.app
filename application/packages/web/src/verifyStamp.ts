@@ -1,3 +1,5 @@
+import { onDiagnosticsEnd } from './syncDiagnostics';
+import { isDemoMode } from './demo';
 import { useSyncExternalStore } from 'react';
 
 /**
@@ -13,7 +15,7 @@ const STORAGE_KEY = 'privacynotes.verifyStamp';
 
 function readStored(): VerifyStamp | null {
   try {
-    if (typeof localStorage === 'undefined') return null;
+    if (isDemoMode() || typeof localStorage === 'undefined') return null;
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as VerifyStamp;
@@ -27,7 +29,22 @@ function readStored(): VerifyStamp | null {
 let stamp: VerifyStamp | null = readStored();
 const listeners = new Set<() => void>();
 
+function forgetStamp(): void {
+  if (!stamp) return;
+  stamp = null;
+  for (const cb of listeners) cb();
+}
+onDiagnosticsEnd(forgetStamp);
+
+export function clearVerifyStamp(): void {
+  if (!isDemoMode()) {
+    try { localStorage.removeItem(STORAGE_KEY); } catch { /* Memory still clears. */ }
+  }
+  forgetStamp();
+}
+
 export function recordCleanVerify(items: number): void {
+  if (isDemoMode()) return;
   stamp = { at: Date.now(), items };
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(stamp));

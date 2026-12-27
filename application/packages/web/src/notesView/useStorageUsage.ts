@@ -3,13 +3,14 @@ import { type QuotaUsage, recalculateQuota, fetchQuotaUsage, onQuotaTick } from 
 import { useState, useRef, useCallback, useEffect, useMemo, type Dispatch, type SetStateAction, type RefObject } from 'react';
 import { isDemoMode } from '../demo';
 import { sweepLocalOnlyBlobGC } from '../imageGC';
-import { extractFileItems } from '../FilesList';
+import { resolvePrefs, type ListPrefsStore } from '../listPrefs';
+import { extractFileItems, visibleFileItems } from '../filesListModel';
 import { collectAllBlobUuids, computeVaultStorage } from '../vaultStorage';
 import { inSection } from '../sectionLock';
 import { deriveDisplayTitle } from '../notesViewUtils';
 import { noteSpace } from '../spaces';
 import type { FooterStorage } from './AppFooter';
-import { db, type LocalNote } from '../db';
+import { db, restoredPartPrefix, type LocalNote } from '../db';
 import { readImageSizes, listImageSizes } from '../imageStore';
 import type { SupabaseClient } from '@notes/shared';
 import type { Authed } from './shellTypes';
@@ -89,13 +90,14 @@ export function useStorageSizes(args: {
   shell: ReturnType<typeof useShellState>;
   spacesBag: ReturnType<typeof useSpacesState>;
   listedNotes: LocalNote[];
+  listPrefsStore: ListPrefsStore;
   ownFilesHere: boolean;
   isNoteLocked: (n: LocalNote) => boolean;
   shutViews: ReadonlySet<View>;
   viewQuota: QuotaUsage | null;
   ownSeen: number;
 }) {
-  const { shell, spacesBag, listedNotes, ownFilesHere, isNoteLocked, shutViews, viewQuota, ownSeen } = args;
+  const { shell, spacesBag, listedNotes, listPrefsStore, ownFilesHere, isNoteLocked, shutViews, viewQuota, ownSeen } = args;
   const { view, allNotes, setSettingsCategory, setSettingsRow, setSettingsLanding, setShowSettings } = shell;
   const { spacesOn, spaceName, spaceOfFolder } = spacesBag;
   // Files view - extract all image + attachment references from note bodies.
@@ -135,7 +137,20 @@ export function useStorageSizes(args: {
 
   // PIN-gated ids across ALL notes (including Archive, Trash and other Spaces)
   // so Usage never leaks filenames or untitled body snippets for locked notes.
-  const allGatedIdsKey = allNotes.filter(isNoteLocked).map((n) => n.id).join(' ');
+  // Pre-filter to candidates carrying the PIN flag or a shut section so normal
+  // renders with zero protected items skip scanning the full vault.
+  const allProtectedCandidates = useMemo(
+    () => (shutViews.size > 0 ? allNotes.filter((n) => n.pinProtected === 1 || inSection(n, shutViews)) : allNotes.filter((n) => n.pinProtected === 1)),
+    [allNotes, shutViews],
+  );
+  const allGatedIdsKey = allProtectedCandidates.length === 0
+    ? ''
+    : allProtectedCandidates.filter(isNoteLocked).map((n) => n.id).join(' ');
+
+  const fileCount = useMemo(
+    () => visibleFileItems(rawFileItems, new Set(allGatedIdsKey ? allGatedIdsKey.split(' ') : []), resolvePrefs(listPrefsStore, 'files')).length,
+    [rawFileItems, allGatedIdsKey, listPrefsStore],
+  );
 
   // Local vault storage breakdown (Files + Notes + Trash across all Spaces,
   // Archive and shut sections) - drives the user-facing storage rings and Usage tab.
@@ -188,7 +203,7 @@ export function useStorageSizes(args: {
   const absentUnderChoice = useRef(ownSeen);
   return {
     rawFileItems, setAllImageSizes, setUnresolvedImageSizes, storageSizeScanTick, setStorageSizeScanTick, sizeListingNow,
-    allBlobUuids, allImageUuidsKey, allFileUuidsKey, fileItems, vaultStorage, displayStorageUsedBytes, footerStorage, absentBlobs,
+    allBlobUuids, allImageUuidsKey, allFileUuidsKey, fileItems, fileCount, vaultStorage, displayStorageUsedBytes, footerStorage, absentBlobs,
     absentUnderChoice,
   };
 }
@@ -266,11 +281,15 @@ export function useStorageReads(args: {
       }
       const missingLocalFiles = fileUuids.filter((u) => !sizeMap.has(u));
       if (missingLocalFiles.length > 0) {
-        const cachedFiles = await db.attachmentCache.where('id').anyOf(missingLocalFiles).toArray();
-        for (const r of cachedFiles) {
-          const sz = r.meta?.size || r.data?.byteLength || 0;
-          if (sz > 0) sizeMap.set(r.id, sz);
-        }
+        // The first restored part carries the whole file's size. A cursor
+        // releases each payload before reading the next file.
+        const firstParts = new Map(missingLocalFiles.map((uuid) => [restoredPartPrefix(uuid) + 0, uuid]));
+        await db.attachmentCache.where('id').anyOf([...missingLocalFiles, ...firstParts.keys()]).each((row) => {
+          const uuid = firstParts.get(row.id);
+          if (uuid && sizeMap.has(uuid)) return;
+          const size = row.meta?.size || (uuid ? 0 : row.data?.byteLength);
+          if (size > 0) sizeMap.set(uuid ?? row.id, size);
+        });
       }
       if (cancelled) return;
 

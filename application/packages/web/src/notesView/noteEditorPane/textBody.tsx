@@ -1,8 +1,11 @@
 import { lazy, Suspense } from 'react';
 import type { CSSProperties, Dispatch, ReactNode, SetStateAction } from 'react';
 import { ArrowUUpLeft as Undo2Icon, ArrowUUpRight as Redo2Icon, ArrowCircleUp, ArrowCircleDown, MapPin } from '../../icons';
+import { ShowLinksContext } from '../../showLinksContext';
+import { settingsBinder } from '../../userSettings';
 import { Editor } from '../../Editor';
 import { MarkdownSourceEditor } from '../../MarkdownSourceEditor';
+import { VimrcBarButton } from '../../vim/VimrcBarButton';
 import { TagInput } from '../../TagInput';
 import { EventCard } from '../../EventCard';
 import type { traitsOf } from '../../noteTypes';
@@ -20,7 +23,7 @@ import { Button, Callout } from '../../ui';
 import { NoteStateRow } from '../../readOnlyNotice';
 import { NoteLocationChip } from '../NoteLocationChip';
 import { formatCoordinates, LOCATION_KEY, readLocation } from '../../noteLocation';
-import { NOTE_FONT_KEY, readNoteFont, serializeNoteFont } from '../../noteFont';
+import { HEADING_SIZES_KEY, NOTE_FONT_KEY, changeHeadingSize, readHeadingSizes, readNoteFont, serializeNoteFont } from '../../noteFont';
 import { lazyPart } from '../../chunkLoad';
 import { fullScreenContentWidth } from '../../fullScreen';
 import { formatPageNumber, type readPageNumbers } from '../../pageNumbers';
@@ -43,8 +46,10 @@ const FullScreenControls = lazyPart(() => import('../FullScreenControls').then((
 
 /**
  * The body of a text note: the tag row, the cards above the text, the Markdown source view or the rich editor,
- * and the status bar. The pane calls it only behind the lock gate. The two editors are mounted here, each
- * under the key `${selected.id}-${editorRevision}`: a changed key or place remounts the editor.
+ * and the status bar. The pane calls it only behind the lock gate. The two editors are mounted here: the rich
+ * editor under the key `${selected.id}-${editorRevision}`, the Markdown view under `sourceKey`
+ * (`useSourceMountKey`), which leaves out the revision while vim is allowed. A changed key or place remounts the
+ * editor; a new revision of a Markdown view that stays goes into it in place.
  */
 export function renderTextBody(args: Pick<NoteEditorPaneProps,
     'fullScreen' | 'selected' | 'tagCounts' | 'handleSelectTag' | 'suggestChipsFor' | 'onOpenGraph' | 'auth' | 'handleHistory' |
@@ -53,7 +58,7 @@ export function renderTextBody(args: Pick<NoteEditorPaneProps,
   >
   & Pick<ReturnType<typeof useTextViews>,
     'scrollPage' | 'setScroller' | 'split' | 'noteSpellOff' | 'toggleEditorMode' | 'sourceControls' | 'lineNumbers' | 'paneEl' |
-    'previewFirst' | 'canSwitchEditorMode' | 'formattedControls'
+    'previewFirst' | 'canSwitchEditorMode' | 'formattedControls' | 'showFormattedFocused' | 'formattedReady'
   >
   & Pick<NoteEditorPaneProps['layout'], 'footerVisible' | 'barOver' | 'isMobile' | 'mobileEditing' | 'noteJump'>
   & Pick<ReturnType<typeof useTagRow>,
@@ -83,11 +88,19 @@ export function renderTextBody(args: Pick<NoteEditorPaneProps,
     sourceSearch: { isPro: boolean; onOpenUpgrade: (trigger: 'replace') => void };
     barPosition: FormatBarContextValue['position'];
     barSlot: HTMLDivElement | null;
+    /** The row under the scrolling column for the vim editor's mode bar. */
+    vimBar: boolean;
+    vimBarSlot: HTMLDivElement | null;
+    setVimBarSlot: (el: HTMLDivElement | null) => void;
+    /** Whether the vim editor's mode bar is in that row. */
+    setVimBar: (shown: boolean) => void;
     props: NoteEditorPaneProps;
     showStatusBar: boolean;
     statusBarRow: ReactNode;
     barRow: ReactNode;
     onSelectionChange: (selection: SelectionCounts | null) => void;
+    sourceKey: string;
+    trackersVisible: boolean;
   }) {
   const {
     inFullScreen, fullScreen, showFsPageNumbers, setFsPageNumbersOverride, pageNumbers, scrollPage, fsPagePlacement, setScroller,
@@ -97,12 +110,13 @@ export function renderTextBody(args: Pick<NoteEditorPaneProps,
     schedule, mobileEditing, session, openScheduleAt, setShowUpgrade, handleTrackersChange, userSettings, mutateSettings,
     readOnlyText, onOpenTrackerSettings, notes, isNoteLocked, selectedEditorMode, states, stateActions, editorRevision,
     bindSourceRef, idle, noteSpellOff, sourceSearch, zenToolbar, toolbarVisible, toggleEditorMode, barPosition, barSlot, props,
+    vimBar, vimBarSlot, setVimBarSlot, setVimBar,
     sourceControls, lineNumbers, paneEl, previewFirst, findPill, connections, editorRef, handlePhotoGps, setEditorFocused,
     setCursorNoteId, handleTitleChange, bodyControls, canSwitchEditorMode, formattedControls, noteJump, showStatusBar, statusBarRow,
-    barRow, onSelectionChange,
+    barRow, onSelectionChange, sourceKey, showFormattedFocused, formattedReady, trackersVisible,
   } = args;
   return (
-    <>
+    <ShowLinksContext.Provider value={settingsBinder(userSettings, mutateSettings)('showLinks')}>
     {inFullScreen && (
       <Suspense fallback={null}>
         <FullScreenControls
@@ -201,15 +215,14 @@ export function renderTextBody(args: Pick<NoteEditorPaneProps,
             // Undo and redo are for devices with no keyboard, and only where
             // this note shows no format bar (barHasHistory); pointer devices
             // use Ctrl+Z. They go through editorRef; in the Markdown view they
-            // fall through to the textarea's own history (handleHistory in
-            // NotesView.tsx).
+            // step this pane's text surface (handleHistory in useEditorChrome).
             <div className="ml-auto flex items-center gap-0.5 shrink-0">
               <HoverLabel label={t('editor.undo')} keys={keyText('undo')} position="below">
                 <button
                   type="button"
                   tabIndex={isMobile ? -1 : undefined}
                   onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => handleHistory('undo')}
+                  onClick={() => handleHistory('undo', paneEl)}
                   aria-label={t('editor.undo')}
                   className={HEADER_BTN}
                 >
@@ -221,7 +234,7 @@ export function renderTextBody(args: Pick<NoteEditorPaneProps,
                   type="button"
                   tabIndex={isMobile ? -1 : undefined}
                   onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => handleHistory('redo')}
+                  onClick={() => handleHistory('redo', paneEl)}
                   aria-label={t('editor.redo')}
                   className={HEADER_BTN}
                 >
@@ -279,7 +292,7 @@ export function renderTextBody(args: Pick<NoteEditorPaneProps,
           />
         );
       })()}
-      {!zenMode && !inFullScreen && selected.type === 'journal' && (
+      {trackersVisible && !zenMode && !inFullScreen && selected.type === 'journal' && (
         <TrackerPills
           data={(selected.trackers as JournalTrackerData) ?? {}}
           onChange={(next) => handleTrackersChange(selected.id, next)}
@@ -294,7 +307,7 @@ export function renderTextBody(args: Pick<NoteEditorPaneProps,
           onOpenSetup={onOpenTrackerSettings}
         />
       )}
-      {!inFullScreen && proUnlocked(auth.isPro) && selected.type === 'journal' && isWeekJournal(selected) && (
+      {trackersVisible && !inFullScreen && proUnlocked(auth.isPro) && selected.type === 'journal' && isWeekJournal(selected) && (
         <WeekInReview notes={notes} medications={userSettings.medications} isNoteLocked={isNoteLocked} />
       )}
       {/* The rich editor shows the hint itself, on the row of its corner
@@ -311,15 +324,34 @@ export function renderTextBody(args: Pick<NoteEditorPaneProps,
              toolbar, the first row of the "..." menu, and the link under
              the word count. */
           <MarkdownSourceEditor
-            key={`${selected.id}-${editorRevision}`}
+            key={sourceKey}
             ref={bindSourceRef}
             idle={idle}
             value={selected.body}
             noSpellcheck={noteSpellOff}
             onChange={session.onChange}
             onSelectionChange={onSelectionChange}
+            revision={editorRevision}
+            onExternalApplied={session.rebase}
             readOnly={view === 'trash' || readOnlyText}
             search={sourceSearch}
+            vim={{
+              isPro: proUnlocked(auth.isPro),
+              isProtected: props.isItemProtected(selected),
+              // `:q` (spec 6.5): this side, else the note's tab unless it
+              // is pinned, else the editor.
+              onQuit: () => {
+                const tabs = props.tabs;
+                if (props.onCloseSide) props.onCloseSide();
+                else if (tabs?.open.has(selected.id) && !tabs.pinned.has(selected.id)) tabs.close(selected.id);
+                else void props.handleCloseEditor();
+              },
+              onWrite: session.write,
+              onShowFormatted: showFormattedFocused,
+              barSlot: vimBarSlot,
+              onBar: setVimBar,
+              place: selected.id,
+            }}
             toolbar={(zenMode ? zenToolbar : toolbarVisible) ? {
               onShowFormatted: toggleEditorMode,
               atBottom: barPosition === 'bottom',
@@ -327,7 +359,7 @@ export function renderTextBody(args: Pick<NoteEditorPaneProps,
               mobileTabIndex: isMobile ? -1 : undefined,
               preview: props.onCloseSide ? undefined : sourceControls,
             } : undefined}
-            preview={split ? (text, caretLine, edit) => <Suspense fallback={null}><SourcePreviewPane text={text} caretLine={caretLine} lineNumbers={lineNumbers} pane={paneEl} first={previewFirst} findPill={findPill} connections={isTemplate ? undefined : connections} onEdit={edit} mergeGuardId={selected.id} isPro={auth.isPro ?? false} onOpenUpgrade={(trigger) => setShowUpgrade({ trigger })} noteFont={readNoteFont(selected.trackers as Record<string, unknown> | undefined)} /></Suspense> : undefined}
+            preview={split ? (text, caretLine, edit, previewRef) => <Suspense fallback={null}><SourcePreviewPane text={text} caretLine={caretLine} lineNumbers={lineNumbers} pane={paneEl} first={previewFirst} findPill={findPill} connections={isTemplate ? undefined : connections} onEdit={edit} editorRef={previewRef} mergeGuardId={selected.id} isPro={auth.isPro ?? false} onOpenUpgrade={(trigger) => setShowUpgrade({ trigger })} noteFont={readNoteFont(selected.trackers)} headingSizes={readHeadingSizes(selected.trackers)} /></Suspense> : undefined}
           />
         ) : (
           <Editor
@@ -335,6 +367,7 @@ export function renderTextBody(args: Pick<NoteEditorPaneProps,
             ref={editorRef}
             idle={idle}
             noteId={selected.id}
+            editorKey={session.key}
             noteTitle={selected.title || (selected.type === 'journal' ? entryDayOf(selected) : '')}
             value={selected.body}
             noSpellcheck={noteSpellOff}
@@ -342,7 +375,13 @@ export function renderTextBody(args: Pick<NoteEditorPaneProps,
             onSetNotePlace={selected.locked === 1 || view === 'trash' || isTemplate
               ? undefined
               : (loc) => handleTrackersPatch(selected.id, { [LOCATION_KEY]: loc } as JournalTrackerData)}
-            noteFont={readNoteFont(selected.trackers as Record<string, unknown> | undefined)}
+            noteFont={readNoteFont(selected.trackers)}
+            headingSizes={readHeadingSizes(selected.trackers)}
+            onSetHeadingSize={view === 'trash' || readOnlyText ? undefined : (level, px) => {
+              void handleTrackersPatch(new Map([[selected.id, (current) => ({
+                [HEADING_SIZES_KEY]: changeHeadingSize(current.trackers, level, px),
+              })]]), {});
+            }}
             onSetNoteFont={view === 'trash' || readOnlyText
               ? undefined
               : (font) => {
@@ -386,37 +425,22 @@ export function renderTextBody(args: Pick<NoteEditorPaneProps,
             onInsertTemplate={props.templates && !isTemplate && view !== 'trash' && !readOnlyText ? props.templates.onOpenInsertPicker : undefined}
             templateCandidates={props.templates && !isTemplate && view !== 'trash' && !readOnlyText ? props.templates.candidates : undefined}
             onPickSlashTemplate={props.templates && !isTemplate && view !== 'trash' && !readOnlyText ? props.templates.onPickSlashTemplate : undefined}
-            onReady={props.templates ? (ed) => {
-              const pending = props.templates?.consumePendingCursor(selected.id);
+            onReady={(ed) => {
+              formattedReady(ed);
+              if (!props.templates) return;
+              const pending = props.templates.consumePendingCursor(selected.id);
               if (!pending) return;
               void import('../../templates/editorTemplateInsert').then((m) => {
                 m.placePendingCursorInEditor(ed, pending.body, pending.offset);
               });
-            } : undefined}
+            }}
             // Read-only, Archived and Unlocked share the notice row, each
             // when it applies; none shows in the Trash.
             notice={states.length ? <NoteStateRow states={states} place="editor" {...stateActions} /> : undefined}
           />
         )}
-        {/* 2-col footer: word/char counts left, editor-mode link right.
-            This is the last row in the scroll column, so the
-            container's bottom padding (pb-2) is the only gap between
-            it and the app footer's divider - it reads as sitting ON
-            that line rather than floating in a void (GitHub #205).
-            Hidden in zen mode: it is metadata plus a control, and
-            zen already drops the app footer (and with it the global
-            word count), the tag row and the header actions. Exit zen
-            to reach the mode toggle again. */}
-        {/* The jump a long note offers, on screens with the desktop footer:
-            the pill of find and the outline, on the same right edge as they
-            are (the text's), in a zero-height sticky strip at the column's
-            foot. It rides above the pane's bottom edge while the note
-            scrolls and rests above the word count at the end. It shows only
-            while the note moves and fades two seconds after, so it takes no
-            width from the text and covers its edge only for a moment; the
-            pointer on it holds it. Hidden, it is inert, so it never catches
-            a click meant for the text. Phones carry the arrow in the bottom
-            bar instead. */}
+        {/* Desktop jump pill in a zero-height sticky strip: visible while
+            scrolling (inert when hidden), resting above the footer row. */}
         {!inFullScreen && noteJump && (
           <div
             inert={!noteJump.scrolling}
@@ -445,6 +469,21 @@ export function renderTextBody(args: Pick<NoteEditorPaneProps,
       </div>
       </div>
     </div>
+    {/* The vim editor's mode bar, under the scrolling column as vim's last
+        line is under its text: no line scrolls under it, and the status row
+        is pinned right under it (pinStatusBar). Under the text's column (the
+        split view's grid, the preview first or second), so the mode lines up
+        with the text. Empty, and no height, without vim. */}
+    <div className="shrink-0">
+      <div
+        className={`pn-content-col px-4 sm:px-6 ${split ? 'grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-x-6' : ''}`}
+        data-split={!inFullScreen && split ? '' : undefined}
+      >
+        <div ref={setVimBarSlot} className={`min-w-0 flex items-stretch ${split && previewFirst ? 'col-start-2' : ''}`}>
+          {vimBar && <VimrcBarButton onOpen={props.noteMenu.onOpenVimSettings} />}
+        </div>
+      </div>
+    </div>
     {pinStatusBar && (
       <div className={`shrink-0 select-none ${footerVisible ? 'pb-2' : 'pb-[max(0.5rem,var(--pn-safe-bottom))]'}`}>
         <div className="pn-content-col px-4 sm:px-6" data-split={split ? '' : undefined}>
@@ -453,6 +492,6 @@ export function renderTextBody(args: Pick<NoteEditorPaneProps,
       </div>
     )}
     {barRow}
-    </>
+    </ShowLinksContext.Provider>
   );
 }

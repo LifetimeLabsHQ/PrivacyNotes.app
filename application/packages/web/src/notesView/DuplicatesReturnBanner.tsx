@@ -12,6 +12,7 @@ import {
   isLiveDuplicateNote,
   returnToDuplicates,
   useDuplicatesSession,
+  useDuplicateScan,
 } from '../plugins/duplicatesSession';
 import { findBookmarkDuplicates } from '../plugins/smartSuggest';
 
@@ -34,6 +35,8 @@ export function DuplicatesReturnBanner({
   const byId = useMemo(() => (comparing ? new Map(notes.map((n) => [n.id, n])) : null), [comparing, notes]);
   const hidden = useMemo(() => (comparing ? hiddenPairs(dismissed) : null), [comparing, dismissed]);
 
+  useDuplicateScan(notes, hidden, session.notePairs, session.visibleCount, session.scanId);
+
   // Auto-return to the duplicates list when either compared note leaves the
   // live vault (trashed, deleted, or PIN-locked).
   useEffect(() => {
@@ -46,9 +49,11 @@ export function DuplicatesReturnBanner({
 
   const remaining = useMemo(() => {
     if (!comparing || !byId || !hidden) return 0;
-    const bookmarks = findBookmarkDuplicates(notes, (a, b) => hidden.has(suggestionPairKey(a, b)));
-    const notePairs = session.notePairs ? filterLiveDuplicatePairs(session.notePairs, byId, hidden) : [];
-    return bookmarks.length + notePairs.length;
+    let total = 0;
+    findBookmarkDuplicates(notes, (a, b) => hidden.has(suggestionPairKey(a, b)), 0, (n) => { total = n; });
+    const page = session.notePairs;
+    if (page) total += page.total - page.pairs.length + filterLiveDuplicatePairs(page.pairs, byId, hidden).length;
+    return total;
   }, [comparing, byId, hidden, notes, session.notePairs]);
 
   if (!comparing) return null;

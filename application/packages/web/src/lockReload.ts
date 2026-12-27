@@ -4,7 +4,9 @@
  * notes load: this module reaches the device key and the note store.
  */
 
-import { keepReopenNote } from './appReLock';
+import { invoke } from '@tauri-apps/api/core';
+import { raceBounded } from './raceBounded';
+import { keepReopenNote, markWidgetClearPending } from './appReLock';
 import { hasStoredPhrase } from './biometric';
 import { isDemoMode } from './demo';
 import { noteAnchor } from './notesView/listPlace';
@@ -12,6 +14,21 @@ import { detectPlatform } from './devices';
 import { appLockArmed } from './phraseAtRest';
 import { clearPinUnlock } from './pin';
 import { settleStoredSession } from './sessionSeal';
+
+/** Clear any pending native TOTP deep link and wait up to `timeoutMs` so a reload cannot race IPC delivery. */
+export async function dropPendingTotpAsync(
+  action: 'lock' | 'signedOut',
+  timeoutMs = 250,
+): Promise<void> {
+  if (isDemoMode() || detectPlatform() === 'web') return;
+  let call: Promise<unknown>;
+  try {
+    call = Promise.resolve(invoke('take_deep_links', { action })).catch(() => {});
+  } catch {
+    return;
+  }
+  await raceBounded(call, timeoutMs, undefined);
+}
 
 /**
  * Whether this lock reloads instead of drawing the curtain: not with a phrase
@@ -108,6 +125,17 @@ export async function reloadForLock(deps: LockReloadDeps): Promise<boolean> {
   }
   // Asked again: the browser may have gone offline during a long hold.
   if (deps.cancelled() || !lockReloadsPage()) return false;
+  const platform = detectPlatform();
+  if (platform === 'ios' || platform === 'android') {
+    // Both deletions share the remaining reload budget, even if one stalls.
+    markWidgetClearPending();
+    const widgets = import('./mobileWidgets').then(m => deps.cancelled() ? false : m.publishWidgetSnapshot(null));
+    const catalog = platform === 'ios'
+      ? import('./useShareInbox').then(m => deps.cancelled() ? false : m.publishShareCatalog(null))
+      : true;
+    await raceBounded(Promise.allSettled([widgets, catalog]).then(() => true), Math.max(0, until - now()), false);
+    if (deps.cancelled()) return false;
+  }
   keepReopenNote((id) => noteAnchor(id)?.ratio ?? null);
   try {
     await deps.keep?.();
@@ -116,6 +144,8 @@ export async function reloadForLock(deps: LockReloadDeps): Promise<boolean> {
   }
   if (deps.cancelled()) return false;
   clearPinUnlock();
+  await dropPendingTotpAsync('lock');
+  if (deps.cancelled()) return false;
   // The page ends with the seal key: a plain copy left is sealed while the key
   // still exists (sessionSeal.ts).
   settleStoredSession(true, true);

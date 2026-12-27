@@ -488,7 +488,7 @@
     "titleAndroid": "Connessione Salute",
     "searchLabel": "Apple Salute e Connessione Salute",
     "toggleLabel": "Sincronizza automaticamente i dati sulla salute",
-    "toggleHelp": "Letti su questo dispositivo e cifrati nel tuo diario. I dati inseriti manualmente non vengono mai sovrascritti. Eliminare una misurazione nella tua app per la salute non la cancella dal diario; cancella invece il valore di quel giorno.",
+    "toggleHelp": "Letti su questo dispositivo e cifrati nel tuo diario. Se ridigiti l'ultimo valore sincronizzato, la sincronizzazione può aggiornarlo di nuovo. Valori diversi e campi cancellati restano come li hai lasciati. Per rimuovere una misurazione, cancella anche il valore di quel giorno nel tuo diario.",
     "metricsHelp": "Scegli cosa leggere dal tuo telefono. Attivare una metrica attiva anche il relativo tracker.",
     "importHeading": "Importa i giorni passati",
     "preset90d": "90 giorni",
@@ -500,14 +500,14 @@
     "progressLabel": "Avanzamento importazione cronologia salute",
     "lastSynced": "Ultima sincronizzazione {{time}}",
     "neverSynced": "Non ancora sincronizzato",
-    "updatedSummary_other": "Aggiornati {{count}} giorni. I dati inseriti manualmente sono stati mantenuti.",
+    "updatedSummary_other": "Aggiornati {{count}} giorni.",
     "upToDate": "I dati sulla salute sono già aggiornati.",
     "noNewData": "Nessun nuovo dato sulla salute trovato in questo intervallo.",
     "noDataIos": "Non è arrivato nessun dato sulla salute. Se hai misurazioni in Apple Salute, controlla che PrivacyNotes abbia il permesso di leggerle.",
     "keptSummary": "Dati sulla salute trovati, ma il tuo diario è rimasto com'era.",
     "takeOverLabel": "Aggiorna i giorni sincronizzati da un altro dispositivo o da un'installazione precedente",
-    "takeOverBody_other": "{{count}} giorni mostrano ancora valori sincronizzati da un altro dispositivo o da un'installazione precedente, e ora {{source}} ne ha di diversi. Questo dispositivo li prenderà in carico e li terrà aggiornati. I valori che hai digitato o cancellato restano invariati. Fallo solo quando l'altro dispositivo non sincronizza più i dati sulla salute.",
-    "takeOverBody_one": "{{count}} giorno mostra ancora un valore sincronizzato da un altro dispositivo o da un'installazione precedente, e ora {{source}} ne ha uno diverso. Questo dispositivo lo prenderà in carico e lo terrà aggiornato. I valori che hai digitato o cancellato restano invariati. Fallo solo quando l'altro dispositivo non sincronizza più i dati sulla salute.",
+    "takeOverBody_other": "{{count}} giorni mostrano ancora valori sincronizzati da un altro dispositivo o da un'installazione precedente, e ora {{source}} ne ha di diversi. Questo dispositivo li prenderà in carico e li terrà aggiornati. Se ridigiti l'ultimo valore sincronizzato, questo dispositivo può aggiornarlo. Valori diversi e campi cancellati restano come li hai lasciati. Fallo solo quando l'altro dispositivo non sincronizza più i dati sulla salute.",
+    "takeOverBody_one": "{{count}} giorno mostra ancora un valore sincronizzato da un altro dispositivo o da un'installazione precedente, e ora {{source}} ne ha uno diverso. Questo dispositivo lo prenderà in carico e lo terrà aggiornato. Se ridigiti l'ultimo valore sincronizzato, questo dispositivo può aggiornarlo. Valori diversi e campi cancellati restano come li hai lasciati. Fallo solo quando l'altro dispositivo non sincronizza più i dati sulla salute.",
     "quotaStopped": "Creazione dei giorni meno recenti fermata per lasciare margine sotto il limite di note.",
     "pausedBackground": "Importazione messa in pausa in background. Tocca Importa cronologia per continuare.",
     "pausedRateLimit": "Sincronizzazione in pausa per limiti di frequenza. Riprova tra poco.",
@@ -526,7 +526,7 @@
     "errorDenied": "Il permesso non è stato concesso. Apri le impostazioni salute per consentire l'accesso.",
     "errorGeneric": "Impossibile leggere i dati sulla salute in questo momento. Riprova tra poco.",
     "rationaleTitle": "Connessione Salute e PrivacyNotes",
-    "rationaleBody": "PrivacyNotes legge solo le metriche sulla salute che attivi esplicitamente (come passi, sonno, frequenza cardiaca a riposo, pressione sanguigna, peso, acqua, caffeina o esercizio fisico) per compilare i tracker del tuo diario quotidiano.\n\nI tuoi dati sulla salute vengono letti e cifrati sul tuo dispositivo. PrivacyNotes non scrive mai su Connessione Salute, non vende né condivide mai i dati sulla salute e non li usa mai per la pubblicità.",
-    "updatedSummary_one": "Aggiornato 1 giorno. I dati inseriti manualmente sono stati mantenuti."
+    "rationaleBody": "PrivacyNotes legge solo le metriche sulla salute che attivi esplicitamente (come passi, sonno, frequenza cardiaca a riposo, HRV, pressione sanguigna, ossigeno nel sangue, frequenza respiratoria, glicemia, peso, grasso corporeo, acqua, caffeina, mindfulness o esercizio fisico) per compilare i tracker del tuo diario quotidiano.\n\nI tuoi dati sulla salute vengono letti e cifrati sul tuo dispositivo. PrivacyNotes non scrive mai su Connessione Salute, non vende né condivide mai i dati sulla salute e non li usa mai per la pubblicità.",
+    "updatedSummary_one": "Aggiornato 1 giorno."
   }
 }

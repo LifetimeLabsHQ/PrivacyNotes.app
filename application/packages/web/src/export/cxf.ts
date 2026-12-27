@@ -1,14 +1,18 @@
 import { base64urlToBytes, bytesToBase64url, encodeBase32, hexToBytes, parseTotpScan, SITE_PASSKEY_PRF_SECRET_BYTES, UUID_SHAPE } from '@notes/shared';
+import { isAppBoundLogin } from '@notes/shared/extension';
 import type { SitePasskey } from '@notes/shared';
 import type { LocalNote } from '../db';
 import { editedAtOf, toLocalIso } from '../notesViewUtils';
 import { parseLoginBody } from '../loginBody';
-import { cardExtrasOf, identityExtrasOf, isPublicField, loginExtrasOf, personaExtrasOf, sshExtrasOf, wifiExtrasOf, type LoginField } from '../loginExtras';
+import { cardExtrasOf, customExtrasOf, identityExtrasOf, isPublicField, loginExtrasOf, personaExtrasOf, sshExtrasOf, wifiExtrasOf, type LoginField } from '../loginExtras';
 import { cardExpiryYear, detectCardNetwork, parseCardBody } from '../cardBody';
+import { parseCustomBody } from '../customBody';
 import { parseIdentityBody } from '../identityBody';
 import { parsePersonaBody } from '../personaBody';
 import { extractKeyComment, parseSshKeyBody } from '../sshKeyBody';
 import { parseWifiBody, type WifiSecurity } from '../wifiBody';
+import { vaultFiles } from '../vaultBody';
+import { storedVaultExpiryDay, vaultExpiryAlertsOf } from '../vaultExpiry';
 import { pkcs8DerOf } from '../sshKeyFile';
 import { ed25519SeedFromPkcs8 } from '../sshKeyGen';
 import { ancestorIds, type FolderDef } from '../folders';
@@ -39,6 +43,12 @@ export const CXF_OWN_FIELDS = {
   passphrase: 'Passphrase',
   publicKey: 'Public key',
   privateKey: 'Private key',
+  customItem: 'Custom item',
+  customPreset: 'Preset',
+  customWebsite: 'Vendor website',
+  customExpiry: 'Expiry date',
+  dateFields: 'Date fields',
+  fieldSlots: 'Field slots',
 } as const;
 
 // A value CXF cannot carry in its own slot goes out as an ordinary custom
@@ -117,7 +127,8 @@ function seconds(iso: string, now: number): number {
   return Number.isFinite(at) && at > 0 ? at : now;
 }
 
-const HAS_SCHEME = /^[a-z][a-z0-9+.-]*:\/\//i;
+// A bare host followed by a numeric port also resembles a URI scheme.
+const HAS_SCHEME = /^[a-z][a-z0-9+.-]*:(?!\d+(?:[/?#]|$))/i;
 // Printable ASCII a URL may hold as typed; anything else is percent-encoded.
 export const URL_AS_TYPED = /^[!#$%&'()*+,\-./0-9:;=?@A-Z[\]_a-z~]+$/;
 const IP_HOST = /^(?:\d{1,3}(?:\.\d{1,3}){3}|\[.*\])$/;
@@ -135,7 +146,9 @@ const ANDROID_APP = /^androidapp:\/\/([A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)+)(?:#sha2
  * that does not parse here is kept as a custom field instead.
  */
 function webUrl(raw: string): string | null {
-  const withScheme = (scheme: string) => (HAS_SCHEME.test(raw) ? raw : `${scheme}://${raw}`);
+  const explicit = HAS_SCHEME.test(raw);
+  if (explicit && !/^https?:\/\//i.test(raw)) return null;
+  const withScheme = (scheme: string) => (explicit ? raw : `${scheme}://${raw}`);
   try {
     const host = new URL(withScheme('https')).hostname;
     if (!host || !RFC3986_HOST.test(host)) return null;
@@ -151,15 +164,14 @@ function webUrl(raw: string): string | null {
 function scopeOf(entries: string[], demoted: CxfField[]): CxfItem['scope'] {
   const urls: string[] = [];
   const androidApps: CxfAndroidApp[] = [];
-  for (const entry of entries) {
-    const raw = entry.trim();
+  for (const raw of entries) {
     if (!raw) continue;
     const app = ANDROID_APP.exec(raw);
     if (app) {
       androidApps.push({ bundleId: app[1]!, ...(app[2] ? { certificate: { fingerprint: bytesToBase64url(hexToBytes(app[2])), hashAlg: 'sha256' as const } } : {}) });
       continue;
     }
-    const url = /^android/i.test(raw) ? null : webUrl(raw);
+    const url = /^android(?:app:|:apk-key-hash:)/i.test(raw) ? null : webUrl(raw);
     if (url) urls.push(url);
     else demoted.push(field(raw, 'string', DEMOTED_LABELS.url));
   }
@@ -237,13 +249,21 @@ function build(note: LocalNote): Built | null {
       const login = parseLoginBody(note.body);
       const extras = loginExtrasOf(note.trackers);
       const demoted: CxfField[] = [];
-      const scope = scopeOf([login.url, ...extras.extraUrls], demoted);
+      for (const u of extras.extraUsernames ?? []) {
+        if (u) demoted.push(field(u, 'string', own.username));
+      }
+      const urls = [login.url, ...extras.extraUrls].map((value) => {
+        const raw = value.trim();
+        const pin = ANDROID_APP.exec(raw)?.[2];
+        return pin ? raw.slice(0, -pin.length) + pin.toLowerCase() : raw;
+      });
+      const scope = scopeOf(urls, demoted);
       return {
         scope,
         credentials: [
           ...credential('basic-auth', { username: field(login.username), password: field(login.password, 'concealed-string') }),
           ...totpCredential(login.totp, login.username, demoted),
-          ...login.passkeys.map(passkeyCredential),
+          ...(isAppBoundLogin(urls) ? [] : login.passkeys.map(passkeyCredential)),
           ...noteCredential(login.notes),
           ...customFields([...userFields(extras.fields), ...demoted]),
         ],
@@ -279,7 +299,7 @@ function build(note: LocalNote): Built | null {
             street: [id.address1, id.address2, id.address3].filter(Boolean).join('\n'),
             postalCode: id.postalCode, city: id.city, territory: id.state, country: id.country, tel: id.phone,
           }),
-          ...credential('passport', { passportNumber: field(id.passportNumber) }),
+          ...credential('passport', { passportNumber: field(id.passportNumber, 'concealed-string') }),
           ...credential('drivers-license', { licenseNumber: field(id.licenseNumber) }),
           ...credential('identity-document', { identificationNumber: field(id.ssn, 'concealed-string') }),
           ...noteCredential(id.notes),
@@ -364,6 +384,32 @@ function build(note: LocalNote): Built | null {
         ],
       };
     }
+    case 'custom': {
+      const custom = parseCustomBody(note.body);
+      const extras = customExtrasOf(note.trackers);
+      const expiry = storedVaultExpiryDay(note.trackers) ?? '';
+      const nonEmpty = extras.fields.filter((f) => f.value !== '');
+      const dateIdx: number[] = [];
+      const slots: Record<string, string> = {};
+      nonEmpty.forEach((f, idx) => {
+        if (f.type === 'date') dateIdx.push(idx);
+        if (f.slot) slots[String(idx)] = f.slot;
+      });
+      return {
+        credentials: [
+          ...noteCredential(custom.notes),
+          ...ownFields([
+            field('1', 'string', own.customItem),
+            field(custom.preset, 'string', own.customPreset),
+            field(custom.website, 'string', own.customWebsite),
+            field(expiry, 'string', own.customExpiry),
+            ...(dateIdx.length > 0 ? [field(JSON.stringify(dateIdx), 'string', own.dateFields)] : []),
+            ...(Object.keys(slots).length > 0 ? [field(JSON.stringify(slots), 'string', own.fieldSlots)] : []),
+          ]),
+          ...customFields(userFields(nonEmpty)),
+        ],
+      };
+    }
     default:
       return null;
   }
@@ -400,9 +446,11 @@ export function buildCxfPayload(
   notes: readonly LocalNote[],
   folders: FolderDef[],
   env: { now?: Date; accountId?: Uint8Array } = {},
-): { doc: CxfDocument; demotedSshKeys: number } {
+): { doc: CxfDocument; demotedSshKeys: number; omittedFiles: number; omittedReminders: number } {
   const now = Math.floor((env.now ?? new Date()).getTime() / 1000);
   let demotedSshKeys = 0;
+  let omittedFiles = 0;
+  let omittedReminders = 0;
   const items: CxfItem[] = [];
   const placed: { id: string; folderId: string | null }[] = [];
   for (const note of notes) {
@@ -410,6 +458,9 @@ export function buildCxfPayload(
     const built = build(note);
     if (!built) continue;
     if (built.demotedSshKey) demotedSshKeys++;
+    omittedFiles += vaultFiles(note.body).length;
+    const alerts = vaultExpiryAlertsOf(note.trackers);
+    if (alerts && alerts.length > 0) omittedReminders++;
     placed.push({ id: note.id, folderId: note.folderId ?? null });
     items.push({
       id: idOf(note.id),
@@ -435,13 +486,20 @@ export function buildCxfPayload(
       items,
     }],
   };
-  return { doc, demotedSshKeys };
+  return { doc, demotedSshKeys, omittedFiles, omittedReminders };
 }
 
 /** Saves the Vault as `privacynotes-vault-cxf-<stamp>.json`. */
-export async function exportVaultCxf(notes: LocalNote[], folders: FolderDef[]): Promise<{ demotedSshKeys: number }> {
-  const { doc, demotedSshKeys } = buildCxfPayload(notes, folders);
+export async function exportVaultCxf(
+  notes: LocalNote[],
+  folders: FolderDef[],
+): Promise<{ demotedSshKeys: number; omittedFiles?: number; omittedReminders?: number }> {
+  const { doc, demotedSshKeys, omittedFiles, omittedReminders } = buildCxfPayload(notes, folders);
   const blob = new Blob([JSON.stringify(doc, null, 2)], { type: 'application/json' });
   await downloadBlob(blob, `privacynotes-vault-cxf-${toLocalIso(new Date())}.json`);
-  return { demotedSshKeys };
+  return {
+    demotedSshKeys,
+    ...(omittedFiles > 0 ? { omittedFiles } : {}),
+    ...(omittedReminders > 0 ? { omittedReminders } : {}),
+  };
 }

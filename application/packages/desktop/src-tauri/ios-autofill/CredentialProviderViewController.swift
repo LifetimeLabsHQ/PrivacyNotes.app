@@ -11,6 +11,15 @@ import UIKit
 /// the full payload. Decrypt and JSON decode run inside `autoreleasepool`, and `F` is zeroized promptly.
 final class CredentialProviderViewController: ASCredentialProviderViewController {
   private enum PendingFlow {
+    var canBrowse: Bool {
+      switch self {
+      case .passwordList, .insertText: return true
+      case .passkeyList(let services, _): return !services.isEmpty
+      default: return false
+      }
+    }
+
+    case insertText
     case passwordList(serviceIdentifiers: [ASCredentialServiceIdentifier])
     case passkeyList(
       serviceIdentifiers: [ASCredentialServiceIdentifier],
@@ -31,22 +40,49 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
     )
   }
 
+  var unlockedRoot: ((AnyView) -> AnyView)?
   private var hostingController: UIHostingController<AnyView>?
   private var pendingFlow: PendingFlow?
-  private var store: FillStore?
-  private var meta: FillMeta?
-  /// Held transiently ONLY while a confirmation/picker sheet that can seal an
-  /// outbox entry (`.passwordList`, `.passkeyList` with password fallback,
-  /// `.registerPasskey`, or `.savePassword`) is active so we can compute
-  /// `phoneProof` and seal `pending.bin`; zeroized on completion, cancel, and `deinit`.
-  private var activeFillKey: Data?
+  private(set) var store: FillStore?
+  private var outboxSession: FileHandle?
+  private(set) var meta: FillMeta?
+  /// Only a sheet that can seal an edit needs the key. Completion, cancellation
+  /// and deinit clear it after the last proof or pending write.
+  private(set) var activeFillKey: FillKeyBuffer?
   private var hasViewAppeared: Bool = false
   private var shouldAttemptAutoBiometric: Bool = false
   private var hasAttemptedAutoBiometric: Bool = false
-  private var unlockAttempt: Int = 0
+  private let unlockSession = FillUnlockSession()
+  private(set) var hasEnded = false
+
+  override func viewDidLoad() {
+    super.viewDidLoad()
+    let center = NotificationCenter.default
+    center.addObserver(self, selector: #selector(cover), name: .NSExtensionHostWillResignActive, object: nil)
+    center.addObserver(self, selector: #selector(uncover), name: .NSExtensionHostDidBecomeActive, object: nil)
+    center.addObserver(self, selector: #selector(stop), name: .NSExtensionHostDidEnterBackground, object: nil)
+    center.addObserver(self, selector: #selector(stop), name: UIApplication.protectedDataWillBecomeUnavailableNotification, object: nil)
+  }
 
   deinit {
+    NotificationCenter.default.removeObserver(self)
+  }
+
+  // A biometric prompt can briefly deactivate the host without backgrounding it.
+  @objc private func cover() { view.isHidden = true }
+  @objc private func uncover() { if !hasEnded { view.isHidden = false } }
+
+  @objc private func stop() { cancelUserRequest() }
+
+  func endSession() -> Bool {
+    guard !hasEnded else { return false }
+    hasEnded = true
     clearActiveFillKey()
+    pendingFlow = nil
+    outboxSession = nil
+    hostingController?.rootView = AnyView(EmptyView())
+    if isViewLoaded { cover() }
+    return true
   }
 
   override func viewDidAppear(_ animated: Bool) {
@@ -55,16 +91,18 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
     attemptAutoBiometricIfReady()
   }
 
-  private func clearActiveFillKey() {
-    if activeFillKey != nil {
-      FillCrypto.zeroize(&activeFillKey!)
-      activeFillKey = nil
-    }
+  private func clearActiveFillKey(ready: Bool = false) {
+    shouldAttemptAutoBiometric = false
+    unlockedRoot = nil
+    unlockSession.reset(ready: ready)
+    activeFillKey?.clear()
+    activeFillKey = nil
   }
 
   // MARK: - ASCredentialProviderViewController
 
   override func provideCredentialWithoutUserInteraction(for credentialRequest: any ASCredentialRequest) {
+    guard !hasEnded else { return }
     // Never fills without user interaction.
     let err = NSError(
       domain: ASExtensionErrorDomain,
@@ -76,6 +114,7 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
 
   @available(iOS 26.2, *)
   override func performWithoutUserInteractionIfPossible(savePasswordRequest: ASSavePasswordRequest) {
+    guard !hasEnded else { return }
     switch savePasswordRequest.event {
     case .generatedPasswordFilled:
       loadStoreAndMeta()
@@ -115,6 +154,7 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
           rowId: rowId,
           completedInteractively: false
         )
+        guard endSession() else { return }
         extensionContext.completeSavePasswordRequest(completionHandler: nil)
       } catch {
         cancelWithError(.failed)
@@ -123,6 +163,7 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
     case .formDidDisappear:
       loadStoreAndMeta()
       if store?.readSaveSession(sessionID: savePasswordRequest.sessionID)?.completedInteractively == true {
+        guard endSession() else { return }
         extensionContext.completeSavePasswordRequest(completionHandler: nil)
       } else {
         cancelWithError(.userInteractionRequired)
@@ -138,6 +179,7 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
 
   @available(iOS 26.2, *)
   override func performWithoutUserInteraction(generatePasswordsRequest: ASGeneratePasswordsRequest) {
+    guard !hasEnded else { return }
     let rules = [
       generatePasswordsRequest.passwordFieldPasswordRules,
       generatePasswordsRequest.confirmPasswordFieldPasswordRules,
@@ -151,29 +193,35 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
       kind: .alphanumeric,
       value: FillPasswordGenerator.generateAlphanumeric(rules: rules)
     )
+    guard endSession() else { return }
     extensionContext.completeGeneratePasswordRequest(results: [strong, alphanumeric], completionHandler: nil)
   }
 
   @available(iOS 26.2, *)
   override func prepareInterface(for generatePasswordsRequest: ASGeneratePasswordsRequest) {
+    guard !hasEnded else { return }
     clearActiveFillKey()
     let rules = [
       generatePasswordsRequest.passwordFieldPasswordRules,
       generatePasswordsRequest.confirmPasswordFieldPasswordRules,
       generatePasswordsRequest.passwordRulesFromQuirks,
     ]
+    loadStoreAndMeta()
     let id = generatePasswordsRequest.serviceIdentifier
     let serviceLabel = SiteMatcher.matchableHost(id.identifier) ?? id.displayName ?? id.identifier
     showRoot(
       GeneratePasswordView(
         serviceLabel: serviceLabel,
         rules: rules,
-        onUse: { [weak self] password, isAlphanumeric in
+        isPro: meta?.isPro == true, passwordRequest: true,
+        onUse: { [weak self] password, _, _ in
+          let isAlphanumeric = password.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber) }
           let result = ASGeneratedPassword(
             kind: isAlphanumeric ? .alphanumeric : .strong,
             value: password
           )
-          self?.extensionContext.completeGeneratePasswordRequest(results: [result], completionHandler: nil)
+          guard let self, self.endSession() else { return }
+          self.extensionContext.completeGeneratePasswordRequest(results: [result], completionHandler: nil)
         },
         onCancel: { [weak self] in self?.cancelUserRequest() }
       )
@@ -210,6 +258,8 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
 
   @available(iOS 26.2, *)
   override func prepareInterface(for savePasswordRequest: ASSavePasswordRequest) {
+    guard !hasEnded else { return }
+    clearActiveFillKey()
     loadStoreAndMeta()
     guard let store, let meta, let account = meta.account, FillCrypto.isValidAccount(account),
       meta.wipedByLockout != true, meta.suspendedByPhraseChange != true,
@@ -245,17 +295,22 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
   }
 
   override func prepareInterfaceForExtensionConfiguration() {
+    guard !hasEnded else { return }
+    clearActiveFillKey()
     loadStoreAndMeta()
     let isEnabled = (store?.hasFillCopy() == true) && (meta?.wipedByLockout != true) && (meta?.suspendedByPhraseChange != true)
     let count = isEnabled ? (meta?.itemCount ?? 0) : 0
     showRoot(
       ConfigView(itemCount: count, isEnabled: isEnabled) { [weak self] in
-        self?.extensionContext.completeExtensionConfigurationRequest()
+        guard let self, self.endSession() else { return }
+        self.extensionContext.completeExtensionConfigurationRequest()
       }
     )
   }
 
   // MARK: - Store & Unlock Flow
+
+  func beginTextInsertion() { startFlow(.insertText) }
 
   private func loadStoreAndMeta() {
     if store == nil,
@@ -270,18 +325,22 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
   }
 
   private func startFlow(_ flow: PendingFlow) {
+    guard !hasEnded else { return }
     clearActiveFillKey()
     pendingFlow = flow
     hasAttemptedAutoBiometric = false
     loadStoreAndMeta()
+    // A session must be visible to the app before this extension can hold a fill key.
     let state = currentUnlockState(remainingTries: nil)
+    if case .ready = state, outboxSession == nil {
+      outboxSession = try? store?.beginOutboxSession()
+      guard outboxSession != nil else { return cancelWithError(.failed) }
+    }
 
     if case .ready(_, let hasBiometric, _, _) = state, hasBiometric {
-      shouldAttemptAutoBiometric = true
       presentUnlock(state: state, autoBiometricInFlight: true)
       attemptAutoBiometricIfReady()
     } else {
-      shouldAttemptAutoBiometric = false
       presentUnlock(state: state, autoBiometricInFlight: false)
     }
   }
@@ -290,7 +349,7 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
     guard hasViewAppeared, shouldAttemptAutoBiometric, !hasAttemptedAutoBiometric else { return }
     hasAttemptedAutoBiometric = true
     shouldAttemptAutoBiometric = false
-    triggerBiometricUnlock()
+    unlock(unlockSession.generation)
   }
 
   private func currentUnlockState(remainingTries: Int?) -> UnlockScreenState {
@@ -315,7 +374,17 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
   }
 
   private func presentUnlock(state: UnlockScreenState, autoBiometricInFlight: Bool = false) {
-    unlockAttempt &+= 1
+    clearActiveFillKey(ready: state != .lockedOut)
+    if state == .lockedOut {
+      unlockSession.afterCleanup { [weak self] in self?.showUnlock(state: .lockedOut) }
+      return
+    }
+    shouldAttemptAutoBiometric = autoBiometricInFlight
+    showUnlock(state: state, autoBiometricInFlight: autoBiometricInFlight)
+  }
+
+  private func showUnlock(state: UnlockScreenState, autoBiometricInFlight: Bool = false) {
+    let unlockAttempt = unlockSession.generation
     let bio = biometricButtonAppearance()
     showRoot(
       UnlockView(
@@ -324,111 +393,93 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
         biometricIcon: bio.icon,
         unlockAttempt: unlockAttempt,
         isAutoBiometricInFlight: autoBiometricInFlight,
-        onBiometric: { [weak self] in self?.triggerBiometricUnlock() },
-        onSubmitSecret: { [weak self] secret in self?.unlockWithSecret(secret) },
-        onCancel: { [weak self] in self?.cancelUserRequest() }
+        onBiometric: { [weak self] in self?.unlock(unlockAttempt) },
+        onSubmitSecret: { [weak self] secret in self?.unlock(unlockAttempt, secret: secret) },
+        onCancel: { [weak self] in
+          guard self?.unlockSession.generation == unlockAttempt else { return }
+          self?.cancelUserRequest()
+        }
       )
     )
   }
 
-  private func triggerBiometricUnlock() {
-    guard let store, let account = meta?.account else { return }
+  private func unlock(_ ticket: Int, secret: String? = nil) {
+    guard !hasEnded, let store, let account = meta?.account, let flow = pendingFlow else { return }
     let reason = AutofillStrings.text(
       "biometricPromptReason",
       fallback: "Unlock PrivacyNotes to fill your credentials"
     )
-    DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-      guard let self else { return }
-      do {
-        var fillKey = try store.keychain.loadBioFillKey(account: account, prompt: reason, context: nil)
-        defer { FillCrypto.zeroize(&fillKey) }
-        self.handleUnlocked(fillKey: fillKey, account: account)
-      } catch {
-        DispatchQueue.main.async {
-          let fallbackState = self.currentUnlockState(remainingTries: nil)
-          self.presentUnlock(state: fallbackState, autoBiometricInFlight: false)
-        }
-      }
-    }
-  }
-
-  private func unlockWithSecret(_ secret: String) {
-    guard let store, let account = meta?.account else { return }
-    DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-      guard let self else { return }
-      do {
-        var fillKey = try store.unlockWithSecret(secret, account: account) {
-          Task {
-            let idStore = ASCredentialIdentityStore.shared
-            let state = await idStore.state()
-            if state.isEnabled {
-              try? await idStore.removeAllCredentialIdentities()
-            }
-          }
-        }
-        defer { FillCrypto.zeroize(&fillKey) }
-        self.handleUnlocked(fillKey: fillKey, account: account)
-      } catch FillCryptoError.wrongSecret(let remaining) {
-        DispatchQueue.main.async {
-          self.presentUnlock(state: self.currentUnlockState(remainingTries: remaining))
-        }
-      } catch FillCryptoError.lockedOut {
-        DispatchQueue.main.async {
-          self.meta = store.readMeta()
-          self.presentUnlock(state: .lockedOut)
-        }
-      } catch {
-        DispatchQueue.main.async {
-          self.meta = store.readMeta()
-          self.presentUnlock(state: self.currentUnlockState(remainingTries: nil))
-        }
-      }
-    }
-  }
-
-  /// Decrypts `fill-copy.bin` inside an `autoreleasepool` so plaintext buffers
-  /// are released immediately before rendering the picker or completing.
-  private func handleUnlocked(fillKey: Data, account: String) {
-    guard let store, let flow = pendingFlow else { return }
-    let logins: [FillLoginEntry]
-    do {
-      logins = try autoreleasepool {
-        try store.loadUnlockedLogins(fillKey: fillKey, account: account)
-      }
-    } catch {
-      DispatchQueue.main.async { [weak self] in
-        self?.cancelWithError(.failed)
-      }
-      return
-    }
-
     let isPro = meta?.isPro ?? false
-    let canAddLogin = store.keychain.loadInboxPublic(account: account) != nil
-    let needsKeyForSeal: Bool
+    let maySeal: Bool
     switch flow {
-    case .passwordList, .registerPasskey, .savePassword:
-      needsKeyForSeal = canAddLogin
-    case .passkeyList(let serviceIdentifiers, _):
-      needsKeyForSeal = canAddLogin && !serviceIdentifiers.isEmpty
-    case .provideCredential, .oneTimeCodeList:
-      needsKeyForSeal = false
+    case .passwordList, .registerPasskey, .savePassword: maySeal = true
+    case .passkeyList(let services, _): maySeal = !services.isEmpty
+    case .provideCredential, .oneTimeCodeList, .insertText: maySeal = false
     }
-    let retainedKey = needsKeyForSeal ? Data(fillKey) : nil
 
-    DispatchQueue.main.async { [weak self] in
-      guard let self else { return }
-      self.clearActiveFillKey()
-      if let retainedKey {
-        self.activeFillKey = retainedKey
+    let vault = FillVaultSession()
+    let browse = flow.canBrowse
+    unlockSession.run(ticket, secret: secret != nil, work: {
+      let key: FillKeyBuffer
+      if let secret {
+        key = FillKeyBuffer(try store.unlockWithSecret(secret, account: account))
+      } else {
+        key = FillKeyBuffer(try store.keychain.loadBioFillKey(account: account, prompt: reason, context: nil))
+      }
+      let logins: [FillLoginEntry]
+      do {
+        logins = try autoreleasepool {
+          if browse { return try vault.load(store: store, key: key.bytes, account: account) }
+          return try store.loadUnlockedLogins(fillKey: key.bytes, account: account)
+        }
+      } catch {
+        throw FillCryptoError.decryptFailed
+      }
+      let canAddLogin = store.keychain.loadInboxPublic(account: account) != nil
+      return .init(key: maySeal && canAddLogin ? key : nil, logins: logins, canAddLogin: canAddLogin)
+    }, cleanup: {
+      guard let lease = try? await store.beginIdentityUpdate() else { return }
+      defer { try? lease.close() }
+      guard store.readMeta()?.wipedByLockout == true else { return }
+      try? await IdentityUpdates.remove {
+        try await ASCredentialIdentityStore.shared.removeAllCredentialIdentities()
+      }
+    }) { [weak self] result in
+      guard let self, !self.hasEnded else {
+        if case .success(let unlocked) = result { unlocked.key?.clear() }
+        return
+      }
+      let logins: [FillLoginEntry]
+      let canAddLogin: Bool
+      switch result {
+      case .failure(FillCryptoError.lockedOut):
+        self.meta = store.readMeta()
+        return self.presentUnlock(state: .lockedOut)
+      case .failure(FillCryptoError.wrongSecret(let remaining)):
+        return self.presentUnlock(state: self.currentUnlockState(remainingTries: remaining))
+      case .failure(FillCryptoError.decryptFailed):
+        return self.cancelWithError(.failed)
+      case .failure:
+        self.meta = store.readMeta()
+        return self.presentUnlock(state: self.currentUnlockState(remainingTries: nil))
+      case .success(let unlocked):
+        self.activeFillKey = unlocked.key
+        logins = unlocked.logins
+        canAddLogin = unlocked.canAddLogin
+        if browse { self.attachVault(vault, account: account, isPro: isPro) }
       }
 
       switch flow {
+      case .insertText:
+        self.showRoot(self.insertFields(logins: logins))
+
       case .provideCredential(let request):
         self.fulfillQuickTypeRequest(request, logins: logins, isPro: isPro)
 
       case .passwordList(let serviceIdentifiers):
         self.presentPasswordList(
           serviceIdentifiers: serviceIdentifiers,
+          matchingHost: self.firstHost(from: serviceIdentifiers),
           logins: logins,
           isPro: isPro,
           account: account,
@@ -449,7 +500,7 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
             return PasskeyChoice(entry: entry, passkey: pk)
           }
         }
-        let targetHost = self.firstHost(from: serviceIdentifiers) ?? rpId
+        let targetHost = self.firstHost(from: serviceIdentifiers) ?? (self.isUnencrypted(serviceIdentifiers) ? nil : rpId)
         if serviceIdentifiers.isEmpty {
           // Pure WebAuthn passkey assertion modal: stay strictly in .passkey mode even
           // when no matching passkey exists (never expose passwords or call completePassword).
@@ -457,7 +508,7 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
             CredentialListView(
               mode: .passkey,
               targetHost: targetHost,
-              matches: [],
+              matchingHost: nil,
               allLogins: [],
               passkeyChoices: passkeyChoices,
               isPro: isPro,
@@ -477,9 +528,9 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
         } else {
           // Combined Conditional UI request: show matching passkeys alongside site
           // password matches and searchable logins, completing each with the right type.
-          self.presentPasskeyAndPasswordList(
+          self.presentPasswordList(
             serviceIdentifiers: serviceIdentifiers,
-            targetHost: targetHost,
+            matchingHost: targetHost,
             logins: logins,
             passkeyChoices: passkeyChoices,
             parameters: parameters,
@@ -490,15 +541,14 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
         }
 
       case .oneTimeCodeList(let serviceIdentifiers):
-        let targetHost = self.firstHost(from: serviceIdentifiers)
-        let matches = targetHost.map { SiteMatcher.matchLogins(logins, for: $0) } ?? []
+        let matchingHost = self.firstHost(from: serviceIdentifiers)
         self.showRoot(
           CredentialListView(
             mode: .oneTimeCode,
-            targetHost: targetHost,
-            matches: matches,
+            targetHost: matchingHost ?? self.firstHost(from: serviceIdentifiers, matching: false),
+            matchingHost: matchingHost,
             allLogins: logins,
-            isPro: isPro,
+            isPro: isPro, unencrypted: self.isUnencrypted(serviceIdentifiers),
             onSelectLogin: { [weak self] entry in
               self?.completeOneTimeCode(entry)
             },
@@ -593,7 +643,11 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
     }
 
     let recordId = request.credentialIdentity.recordIdentifier
-    let selected = logins.first(where: { $0.item == recordId })
+    let service = request.credentialIdentity.serviceIdentifier
+    let selected = logins.first(where: { entry in
+      entry.item == recordId && (service.type == .domain || service.type == .URL) &&
+        matchesQuickType(entry, url: service.identifier)
+    })
 
     if #available(iOS 18.0, *), request.type == .oneTimeCode {
       guard let entry = selected else {
@@ -616,6 +670,7 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
     clientDataHash: Data,
     assertionExtensionInput: Any?
   ) {
+    guard !hasEnded else { return }
     var prfEval: PasskeyPrfValues?
     if #available(iOS 18.0, *),
       let ext = assertionExtensionInput as? ASPasskeyAssertionCredentialExtensionInput,
@@ -652,6 +707,7 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
           credentialID: result.credentialId,
           extensionOutput: extOut
         )
+        guard endSession() else { return }
         extensionContext.completeAssertionRequest(using: credential, completionHandler: nil)
       } else {
         let credential = ASPasskeyAssertionCredential(
@@ -662,6 +718,7 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
           authenticatorData: result.authData,
           credentialID: result.credentialId
         )
+        guard endSession() else { return }
         extensionContext.completeAssertionRequest(using: credential, completionHandler: nil)
       }
     } catch {
@@ -676,17 +733,15 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
     account: String,
     targetLogin: FillLoginEntry?
   ) {
-    guard let store, var fillKey = activeFillKey,
+    guard let store, let fillKey = activeFillKey,
       let inboxPublic = store.keychain.loadInboxPublic(account: account)
     else {
       clearActiveFillKey()
       cancelWithError(.failed)
       return
     }
-    // Transfer sole ownership before zeroizing so Data copy-on-write never
-    // leaves an unzeroed backing buffer behind.
     activeFillKey = nil
-    defer { FillCrypto.zeroize(&fillKey) }
+    defer { fillKey.clear() }
 
     var wantsPrf = false
     var prfEval: PasskeyPrfValues?
@@ -743,7 +798,7 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
       if let target = attachTarget {
         editObj["item"] = target.item
         let proof = try FillCrypto.phoneLoginEditProof(
-          fillKey: fillKey,
+          fillKey: fillKey.bytes,
           account: account,
           rowId: rowId,
           itemId: target.item,
@@ -752,32 +807,16 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
         editObj["phoneProof"] = proof
       }
 
-      let rawJson = try JSONSerialization.data(withJSONObject: editObj, options: [.withoutEscapingSlashes])
-      let padded = try FillCrypto.padJsonBytes(rawJson, maxBytes: 1_572_864)
-      let wire = try FillCrypto.sealInbox(
-        plaintext: padded,
-        inboxPublic: inboxPublic,
-        account: account,
-        rowId: rowId,
-        kind: "loginedit"
+      try sealOutboxItem(
+        store: store, inboxPublic: inboxPublic, account: account, rowId: rowId, kind: "loginedit", payload: editObj
       )
-      try store.writeOutboxItem(id: rowId, kind: "loginedit", wirePayload: wire)
 
       // Persist optimistic local pending entry so the new passkey works immediately offline.
       let optimistic: FillLoginEntry
       if let target = targetLogin {
         var nextPasskeys = target.passkeys ?? []
         nextPasskeys.append(reg.passkey)
-        optimistic = FillLoginEntry(
-          item: target.item,
-          name: target.name,
-          pinned: target.pinned,
-          username: target.username,
-          password: target.password,
-          totp: target.totp,
-          urls: target.urls,
-          passkeys: nextPasskeys
-        )
+        optimistic = target.replacing(passkeys: nextPasskeys)
       } else {
         optimistic = FillLoginEntry(
           item: "pending:\(rowId)",
@@ -790,7 +829,7 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
           passkeys: [reg.passkey]
         )
       }
-      try? store.upsertPendingLogin(optimistic, fillKey: fillKey, account: account)
+      try? store.upsertPendingLogin(optimistic, fillKey: fillKey.bytes, account: account)
       let qtIdentity: ASPasskeyCredentialIdentity?
       if self.meta?.quickTypeEnabled == true {
         qtIdentity = ASPasskeyCredentialIdentity(
@@ -846,86 +885,44 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
 
   private func presentPasswordList(
     serviceIdentifiers: [ASCredentialServiceIdentifier],
+    matchingHost: String?,
     logins: [FillLoginEntry],
+    passkeyChoices: [PasskeyChoice] = [],
+    parameters: ASPasskeyCredentialRequestParameters? = nil,
     isPro: Bool,
     account: String,
     canAddLogin: Bool
   ) {
-    let targetHost = firstHost(from: serviceIdentifiers)
-    let matches = targetHost.map { SiteMatcher.matchLogins(logins, for: $0) } ?? []
-    let renderList = { [weak self] in
-      guard let self else { return }
-      self.showRoot(
-        CredentialListView(
-          mode: .password,
-          targetHost: targetHost,
-          matches: matches,
-          allLogins: logins,
-          isPro: isPro,
-          canAddLogin: canAddLogin,
-          onSelectLogin: { [weak self] entry in
-            self?.completePassword(entry, isPro: isPro)
-          },
-          onAddLogin: canAddLogin ? { [weak self] in
-            self?.presentAddLogin(
-              targetHost: targetHost,
-              account: account,
-              onRestoreList: { [weak self] in
-                self?.presentPasswordList(
-                  serviceIdentifiers: serviceIdentifiers,
-                  logins: logins,
-                  isPro: isPro,
-                  account: account,
-                  canAddLogin: canAddLogin
-                )
-              }
-            )
-          } : nil,
-          onCancel: { [weak self] in self?.cancelUserRequest() }
-        )
-      )
-    }
-    renderList()
-  }
-
-  private func presentPasskeyAndPasswordList(
-    serviceIdentifiers: [ASCredentialServiceIdentifier],
-    targetHost: String,
-    logins: [FillLoginEntry],
-    passkeyChoices: [PasskeyChoice],
-    parameters: ASPasskeyCredentialRequestParameters,
-    isPro: Bool,
-    account: String,
-    canAddLogin: Bool
-  ) {
-    let passwordMatches = SiteMatcher.matchLogins(logins, for: targetHost)
+    let targetHost = matchingHost ?? firstHost(from: serviceIdentifiers, matching: false)
     showRoot(
       CredentialListView(
-        mode: .passkeyAndPassword,
+        mode: parameters == nil ? .password : .passkeyAndPassword,
         targetHost: targetHost,
-        matches: passwordMatches,
+        matchingHost: matchingHost,
         allLogins: logins,
         passkeyChoices: passkeyChoices,
-        isPro: isPro,
+        isPro: isPro, unencrypted: self.isUnencrypted(serviceIdentifiers),
         canAddLogin: canAddLogin,
         onSelectLogin: { [weak self] entry in
           self?.completePassword(entry, isPro: isPro)
         },
-        onSelectPasskey: { [weak self] pk in
-          self?.completePasskeyAssertion(
-            passkey: pk,
-            clientDataHash: parameters.clientDataHash,
-            assertionExtensionInput: self?.extractAssertionExtensionInput(from: parameters)
-          )
+        onSelectPasskey: parameters.map { request in
+          { [weak self] pk in
+            self?.completePasskeyAssertion(
+              passkey: pk,
+              clientDataHash: request.clientDataHash,
+              assertionExtensionInput: self?.extractAssertionExtensionInput(from: request)
+            )
+          }
         },
         onAddLogin: canAddLogin ? { [weak self] in
           self?.presentAddLogin(
             targetHost: targetHost,
             account: account,
             onRestoreList: { [weak self] in
-              self?.presentPasskeyAndPasswordList(
+              self?.presentPasswordList(
                 serviceIdentifiers: serviceIdentifiers,
-                targetHost: targetHost,
+                matchingHost: matchingHost,
                 logins: logins,
                 passkeyChoices: passkeyChoices,
                 parameters: parameters,
@@ -946,87 +943,23 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
     account: String,
     onRestoreList: @escaping () -> Void
   ) {
-    let cleanHost = targetHost?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-    let initialUrl = cleanHost.isEmpty ? "" : "https://\(cleanHost)"
-    showRoot(
-      AddLoginView(
-        initialName: cleanHost,
-        initialUrl: initialUrl,
-        initialUsername: "",
-        passwordRules: [],
-        onSave: { [weak self] name, url, username, password in
-          self?.sealAddLoginAndFill(
-            account: account,
-            name: name,
-            url: url,
-            username: username,
-            password: password
-          )
-        },
-        onCancel: onRestoreList
-      )
-    )
-  }
-
-  private func sealAddLoginAndFill(
-    account: String,
-    name: String,
-    url: String,
-    username: String,
-    password: String
-  ) {
-    guard let store, var fillKey = activeFillKey,
-      let inboxPublic = store.keychain.loadInboxPublic(account: account),
-      !password.isEmpty,
-      password.utf16.count <= 1000
-    else {
-      clearActiveFillKey()
-      cancelWithError(.failed)
-      return
-    }
-    activeFillKey = nil
-    defer { FillCrypto.zeroize(&fillKey) }
-
-    do {
-      let rowId = UUID().uuidString.lowercased()
-      let cleanUrl = validatedWebUrl(url)
-      let (_, clampedName, clampedUsername) = try sealLoginOutboxItem(
-        store: store,
-        inboxPublic: inboxPublic,
-        account: account,
-        rowId: rowId,
-        name: name,
-        cleanUrl: cleanUrl,
-        fallbackUrlLabel: url,
-        username: username,
-        password: password
-      )
-
-      let pendingItemId = "pending:\(rowId)"
-      let optimistic = FillLoginEntry(
-        item: pendingItemId,
-        name: clampedName,
-        pinned: false,
-        username: clampedUsername,
-        password: password,
-        totp: "",
-        urls: cleanUrl.isEmpty ? [] : [cleanUrl],
-        passkeys: nil
-      )
-      try? store.upsertPendingLogin(optimistic, fillKey: fillKey, account: account)
-
-      let qtIdentity = passwordQuickTypeIdentity(
-        cleanUrl: cleanUrl,
-        username: clampedUsername,
-        recordIdentifier: pendingItemId
-      )
-      saveQuickTypeIdentityAndComplete(qtIdentity) { @MainActor [weak self] in
-        let credential = ASPasswordCredential(user: clampedUsername, password: password)
-        self?.extensionContext.completeRequest(withSelectedCredential: credential, completionHandler: nil)
+    showRoot(AddLoginView(targetHost: targetHost, onSave: { [weak self] draft in
+      guard let self else { return false }
+      do {
+        let entry = try self.saveDraft(draft, account: account)
+        self.activeFillKey?.clear()
+        self.activeFillKey = nil
+        let identity = self.passwordQuickTypeIdentity(cleanUrl: entry.website, username: entry.username,
+                                                      recordIdentifier: entry.item)
+        self.saveQuickTypeIdentityAndComplete(identity) { [weak self] in
+          let credential = ASPasswordCredential(user: entry.username, password: entry.password)
+          self?.extensionContext.completeRequest(withSelectedCredential: credential, completionHandler: nil)
+        }
+        return true
+      } catch {
+        return false
       }
-    } catch {
-      cancelWithError(.failed)
-    }
+    }, onCancel: onRestoreList))
   }
 
   private func presentSavePasswordFlow(
@@ -1053,8 +986,8 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
     }
 
     if isFormDidDisappear, priorSession?.completedInteractively == true {
-      clearActiveFillKey()
       if #available(iOS 26.2, *) {
+        guard endSession() else { return }
         extensionContext.completeSavePasswordRequest(completionHandler: nil)
       } else {
         cancelWithError(.failed)
@@ -1091,18 +1024,12 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
       }
       clearActiveFillKey()
       let cleanUrl = isAppService ? "" : validatedWebUrl(url)
-      let qtIdentity = isAppService ? nil : passwordQuickTypeIdentity(
+      let qtIdentity = isAppService || !matchesQuickType(exact, url: cleanUrl) ? nil : passwordQuickTypeIdentity(
         cleanUrl: cleanUrl,
         username: username,
         recordIdentifier: exact.item
       )
-      saveQuickTypeIdentityAndComplete(qtIdentity) { @MainActor [weak self] in
-        if #available(iOS 26.2, *) {
-          self?.extensionContext.completeSavePasswordRequest(completionHandler: nil)
-        } else {
-          self?.cancelWithError(.failed)
-        }
-      }
+      finishSave(qtIdentity)
       return
     }
 
@@ -1160,7 +1087,7 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
     sessionID: String?,
     priorSilentRowId: String?
   ) {
-    guard let store, var fillKey = activeFillKey,
+    guard let store, let fillKey = activeFillKey,
       let inboxPublic = store.keychain.loadInboxPublic(account: account),
       (!username.isEmpty || !password.isEmpty),
       password.utf16.count <= 1000
@@ -1170,7 +1097,7 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
       return
     }
     activeFillKey = nil
-    defer { FillCrypto.zeroize(&fillKey) }
+    defer { fillKey.clear() }
 
     do {
       let rowId = (priorSilentRowId.flatMap { UUID(uuidString: $0) != nil ? $0.lowercased() : nil })
@@ -1199,7 +1126,7 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
         urls: cleanUrl.isEmpty ? [] : [cleanUrl],
         passkeys: nil
       )
-      try? store.upsertPendingLogin(optimistic, fillKey: fillKey, account: account)
+      try? store.upsertPendingLogin(optimistic, fillKey: fillKey.bytes, account: account)
 
       if let sid = sessionID {
         try? store.recordSaveSession(sessionID: sid, rowId: rowId, completedInteractively: true)
@@ -1210,13 +1137,7 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
         username: clampedUsername,
         recordIdentifier: pendingItemId
       )
-      saveQuickTypeIdentityAndComplete(qtIdentity) { @MainActor [weak self] in
-        if #available(iOS 26.2, *) {
-          self?.extensionContext.completeSavePasswordRequest(completionHandler: nil)
-        } else {
-          self?.cancelWithError(.failed)
-        }
-      }
+      finishSave(qtIdentity)
     } catch {
       cancelWithError(.failed)
     }
@@ -1233,7 +1154,7 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
     sessionID: String?,
     priorSilentRowId: String?
   ) {
-    guard let store, var fillKey = activeFillKey,
+    guard let store, let fillKey = activeFillKey,
       UUID(uuidString: target.item) != nil,
       let inboxPublic = store.keychain.loadInboxPublic(account: account),
       !password.isEmpty,
@@ -1244,7 +1165,7 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
       return
     }
     activeFillKey = nil
-    defer { FillCrypto.zeroize(&fillKey) }
+    defer { fillKey.clear() }
 
     do {
       let rowId = UUID().uuidString.lowercased()
@@ -1258,12 +1179,8 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
         maxUnits: 1000
       )
       var setObj: [String: Any] = ["password": password]
-      if !clampedName.isEmpty && clampedName != target.name {
-        setObj["name"] = clampedName
-      }
-      if !clampedUsername.isEmpty && clampedUsername != target.username {
-        setObj["username"] = clampedUsername
-      }
+      if !clampedName.isEmpty && clampedName != target.name { setObj["name"] = clampedName }
+      if !clampedUsername.isEmpty && clampedUsername != target.username { setObj["username"] = clampedUsername }
       let existingWebUrl = target.urls.first(where: {
         $0.lowercased().hasPrefix("https://") || $0.lowercased().hasPrefix("http://")
       }) ?? ""
@@ -1280,12 +1197,13 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
         "v": 1,
         "id": rowId,
         "item": target.item,
+        "queuedAt": try store.nextEditSequence(),
         "set": setObj,
         "addPasskeys": [] as [Any],
         "base": baseObj,
       ]
       let proof = try FillCrypto.phoneLoginEditProof(
-        fillKey: fillKey,
+        fillKey: fillKey.bytes,
         account: account,
         rowId: rowId,
         itemId: target.item,
@@ -1293,32 +1211,17 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
       )
       editObj["phoneProof"] = proof
 
-      let rawJson = try JSONSerialization.data(withJSONObject: editObj, options: [.withoutEscapingSlashes])
-      let padded = try FillCrypto.padJsonBytes(rawJson, maxBytes: 1_572_864)
-      let wire = try FillCrypto.sealInbox(
-        plaintext: padded,
-        inboxPublic: inboxPublic,
-        account: account,
-        rowId: rowId,
-        kind: "loginedit"
+      try sealOutboxItem(
+        store: store, inboxPublic: inboxPublic, account: account, rowId: rowId, kind: "loginedit", payload: editObj
       )
-      try store.writeOutboxItem(id: rowId, kind: "loginedit", wirePayload: wire)
 
       var updatedUrls = target.urls
       if !cleanUrl.isEmpty && !updatedUrls.contains(cleanUrl) {
         updatedUrls.insert(cleanUrl, at: 0)
       }
-      let optimistic = FillLoginEntry(
-        item: target.item,
-        name: clampedName.isEmpty ? target.name : clampedName,
-        pinned: target.pinned,
-        username: clampedUsername,
-        password: password,
-        totp: target.totp,
-        urls: updatedUrls,
-        passkeys: target.passkeys
-      )
-      try? store.upsertPendingLogin(optimistic, fillKey: fillKey, account: account)
+      let optimistic = target.replacing(name: clampedName.isEmpty ? target.name : clampedName,
+                                        username: clampedUsername, password: password, urls: updatedUrls)
+      try? store.upsertPendingLogin(optimistic, fillKey: fillKey.bytes, account: account)
 
       if let prior = priorSilentRowId {
         try? store.removeOutboxItem(id: prior)
@@ -1332,54 +1235,17 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
         username: clampedUsername,
         recordIdentifier: target.item
       )
-      saveQuickTypeIdentityAndComplete(qtIdentity) { @MainActor [weak self] in
-        if #available(iOS 26.2, *) {
-          self?.extensionContext.completeSavePasswordRequest(completionHandler: nil)
-        } else {
-          self?.cancelWithError(.failed)
-        }
-      }
+      finishSave(qtIdentity)
     } catch {
       cancelWithError(.failed)
     }
   }
 
-  @discardableResult
-  private func sealLoginOutboxItem(
-    store: FillStore,
-    inboxPublic: Data,
-    account: String,
-    rowId: String,
-    name: String,
-    cleanUrl: String,
-    fallbackUrlLabel: String,
-    username: String,
-    password: String
-  ) throws -> (rowId: String, clampedName: String, clampedUsername: String) {
-    let trimmedFallback = fallbackUrlLabel.trimmingCharacters(in: .whitespacesAndNewlines)
-    let fallbackName = SiteMatcher.matchableHost(cleanUrl)
-      ?? (trimmedFallback.isEmpty ? username : trimmedFallback)
-    let clampedName = PasskeyAuthenticator.clipUtf16(name.isEmpty ? fallbackName : name, maxUnits: 1000)
-    let clampedUsername = PasskeyAuthenticator.clipUtf16(username, maxUnits: 1000)
-    let loginObj: [String: Any] = [
-      "v": 1,
-      "id": rowId,
-      "name": clampedName,
-      "url": cleanUrl,
-      "username": clampedUsername,
-      "password": password,
-    ]
-    let rawJson = try JSONSerialization.data(withJSONObject: loginObj, options: [.withoutEscapingSlashes])
-    let padded = try FillCrypto.padJsonBytes(rawJson, maxBytes: 1_572_864)
-    let wire = try FillCrypto.sealInbox(
-      plaintext: padded,
-      inboxPublic: inboxPublic,
-      account: account,
-      rowId: rowId,
-      kind: "login"
-    )
-    try store.writeOutboxItem(id: rowId, kind: "login", wirePayload: wire)
-    return (rowId, clampedName, clampedUsername)
+  private func finishSave(_ identity: ASPasswordCredentialIdentity?) {
+    guard #available(iOS 26.2, *) else { return cancelWithError(.failed) }
+    saveQuickTypeIdentityAndComplete(identity) { @MainActor [weak self] in
+      self?.extensionContext.completeSavePasswordRequest(completionHandler: nil)
+    }
   }
 
   private func passwordQuickTypeIdentity(
@@ -1390,7 +1256,8 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
     guard meta?.quickTypeEnabled == true, !cleanUrl.isEmpty, !username.isEmpty else {
       return nil
     }
-    let sid = ASCredentialServiceIdentifier(identifier: cleanUrl, type: .URL)
+    guard let host = quickTypeHost(cleanUrl) else { return nil }
+    let sid = ASCredentialServiceIdentifier(identifier: host, type: .domain)
     return ASPasswordCredentialIdentity(
       serviceIdentifier: sid,
       user: username,
@@ -1402,65 +1269,61 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
     _ identity: T?,
     completion: @escaping @MainActor @Sendable () -> Void
   ) {
-    guard let identity else {
-      Task { @MainActor in
-        completion()
+    Task { @MainActor [weak self] in
+      guard let self, !self.hasEnded else { return }
+      if let identity {
+        let idStore = ASCredentialIdentityStore.shared
+        let state = await idStore.state()
+        if state.isEnabled, !self.hasEnded, let store = self.store, let meta = self.meta,
+          let lease = try? await store.beginIdentityUpdate() {
+          defer { try? lease.close() }
+          if !self.hasEnded && store.acceptsIdentityUpdate(meta) {
+            try? await idStore.saveCredentialIdentities([identity])
+          }
+        }
       }
-      return
-    }
-    Task {
-      let idStore = ASCredentialIdentityStore.shared
-      let state = await idStore.state()
-      if state.isEnabled {
-        try? await idStore.saveCredentialIdentities([identity])
-      }
-      await MainActor.run {
-        completion()
-      }
+      if self.endSession() { completion() }
     }
   }
 
   private func completePassword(_ entry: FillLoginEntry, isPro _isPro: Bool) {
-    clearActiveFillKey()
+    guard endSession() else { return }
     // Built-in 2FA codes are free on every tier.
     if let params = TotpGenerator.parse(entry.totp) {
       let code = TotpGenerator.generateCode(params, nowMs: Int64(Date().timeIntervalSince1970 * 1000))
-      UIPasteboard.general.setItems(
-        [[UIPasteboard.typeAutomatic: code]],
-        options: [
-          .localOnly: true,
-          .expirationDate: Date().addingTimeInterval(90),
-        ]
-      )
+      _ = pnCopy(code)
     }
     let credential = ASPasswordCredential(user: entry.username, password: entry.password)
     extensionContext.completeRequest(withSelectedCredential: credential, completionHandler: nil)
   }
 
   private func completeOneTimeCode(_ entry: FillLoginEntry) {
-    clearActiveFillKey()
     guard #available(iOS 18.0, *), let params = TotpGenerator.parse(entry.totp) else {
       cancelWithError(.failed)
       return
     }
+    guard endSession() else { return }
     let code = TotpGenerator.generateCode(params, nowMs: Int64(Date().timeIntervalSince1970 * 1000))
     let credential = ASOneTimeCodeCredential(code: code)
     extensionContext.completeOneTimeCodeRequest(using: credential, completionHandler: nil)
   }
 
-  private func cancelUserRequest() {
-    clearActiveFillKey()
+  func cancelUserRequest() {
     cancelWithError(.userCanceled)
   }
 
   private func cancelWithError(_ code: ASExtensionError.Code) {
-    clearActiveFillKey()
+    // iOS can resume an interactive request on the same controller.
+    guard !hasEnded, code == .userInteractionRequired || endSession() else { return }
     let err = NSError(domain: ASExtensionErrorDomain, code: code.rawValue, userInfo: nil)
-    extensionContext.cancelRequest(withError: err)
+    unlockSession.afterCleanup { [weak self] in
+      self?.extensionContext.cancelRequest(withError: err)
+    }
   }
 
   private func showRoot<V: View>(_ view: V) {
-    let wrapped = AnyView(view)
+    guard !hasEnded else { return }
+    let wrapped = unlockedRoot?(AnyView(view)) ?? AnyView(view)
     if let existing = hostingController {
       existing.rootView = wrapped
       return

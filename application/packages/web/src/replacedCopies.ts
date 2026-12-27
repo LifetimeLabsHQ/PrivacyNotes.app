@@ -1,3 +1,8 @@
+import { sameContent } from './editStamp';
+import { isStandaloneType } from './tasks/standaloneType';
+import { encodeStandalone, readStandalone } from './tasks/standaloneFormat';
+import { silencePast } from './tasks/taskChanges';
+import { projectRecord } from './tasks/standaloneProjection';
 /**
  * The copies a sync pull replaced, and the login before each applied extension edit: a pull cannot tell
  * another device's edit from an older ciphertext replayed by a keyless session, so the replaced text is
@@ -18,14 +23,15 @@ const RUN_MS = 24 * 60 * 60 * 1000;
 /** One pull write: the clean row it replaces and what it writes. */
 export type PullReplacement = {
   old: LocalNote;
-  next: { title: string; body: string };
+  next: Pick<LocalNote, 'title' | 'body' | 'trackers'> & Partial<Pick<LocalNote, 'id' | 'type' | 'tags'>>;
 };
 
 const cutoff = (nowMs: number) => new Date(nowMs - KEEP_MS).toISOString();
 
 /** The copies past 30 days, by key: no sealed value is read. */
-async function dropExpired(nowMs: number): Promise<void> {
+async function dropExpired(nowMs: number, check?: () => void): Promise<void> {
   const expired = await db.replacedCopies.where('at').below(cutoff(nowMs)).primaryKeys();
+  check?.();
   if (expired.length > 0) await db.replacedCopies.bulkDelete(expired);
 }
 
@@ -50,22 +56,32 @@ function copyOf(old: LocalNote, nowMs: number, by?: 'bridge' | 'totp'): Replaced
     tags: [...old.tags],
     ...(old.trackers ? { trackers: old.trackers } : {}),
     type: old.type,
+    ...(isStandaloneType(old.type) && old.locked === 1 ? { locked: true as const } : {}),
     ...(old.pinProtected === 1 ? { pinProtected: true as const } : {}),
     ...(by ? { by } : {}),
   };
 }
 
+function samePullContent(a: PullReplacement['next'], b: PullReplacement['next']): boolean {
+  if (isStandaloneType(a.type)) {
+    return sameContent(a, { ...b, type: b.type ?? a.type, id: a.id }) &&
+      (b.tags === undefined || JSON.stringify(a.tags) === JSON.stringify(b.tags));
+  }
+  return a.title === b.title && a.body === b.body && JSON.stringify(a.trackers ?? null) === JSON.stringify(b.trackers ?? null);
+}
+
 /**
- * Keep the text each replacement takes away. Runs inside the pull's write
+ * Keep the text and trackers each replacement takes away. Runs inside the pull's write
  * transaction, which must include `db.replacedCopies`, so a copy exists
  * exactly when its replacement commits. A change to the tags or the flags
  * alone keeps nothing.
  */
-export async function keepReplacedCopies(pairs: PullReplacement[], nowMs = Date.now()): Promise<void> {
+export async function keepReplacedCopies(pairs: PullReplacement[], nowMs = Date.now(), check?: () => void): Promise<void> {
   if (isDemoMode()) return;
-  const changed = pairs.filter((p) => p.old.title !== p.next.title || p.old.body !== p.next.body);
+  const changed = pairs.filter(({ old, next }) => !samePullContent(old, next));
   if (changed.length === 0) return;
-  await dropExpired(nowMs);
+  await dropExpired(nowMs, check);
+  check?.();
   const kept = await db.replacedCopies.where('noteId').anyOf(changed.map((p) => p.old.id)).toArray();
   const byNote = new Map<string, ReplacedCopy[]>();
   for (const c of kept) byNote.set(c.noteId, [...(byNote.get(c.noteId) ?? []), c]);
@@ -73,11 +89,13 @@ export async function keepReplacedCopies(pairs: PullReplacement[], nowMs = Date.
   const drop: string[] = [];
   for (const { old } of changed) {
     const list = (byNote.get(old.id) ?? []).sort((a, b) => b.at.localeCompare(a.at));
-    if (list.some((c) => c.title === old.title && c.body === old.body)) continue;
+    if (list.some((c) => samePullContent(c, old))) continue;
     add.push(copyOf(old, nowMs));
     drop.push(...makeRoom(list, nowMs));
   }
+  check?.();
   if (drop.length > 0) await db.replacedCopies.bulkDelete(drop);
+  check?.();
   if (add.length > 0) await db.replacedCopies.bulkAdd(add);
 }
 
@@ -85,18 +103,35 @@ export async function keepReplacedCopies(pairs: PullReplacement[], nowMs = Date.
  * Keep the note's text as it is now, before something replaces it: a
  * restore of a copy on an account with no server History, or an applied
  * extension edit of a login. The change is then never the only copy of
- * what it replaces. No second copy of the same text.
+ * what it replaces. Skip an identical restorable copy.
  */
-export async function keepCurrentText(note: LocalNote, nowMs = Date.now(), opts?: { by?: 'bridge' | 'totp' }): Promise<void> {
+export async function keepCurrentText(
+  note: LocalNote, nowMs = Date.now(), opts?: { by?: 'bridge' | 'totp'; isCurrent?: () => boolean },
+): Promise<void> {
   if (isDemoMode()) return;
+  // Roll back any pruning too if the phone edit lost its account during a write.
+  const interrupted = new Error('History update canceled');
+  const check = () => {
+    if (opts?.isCurrent && !opts.isCurrent()) throw interrupted;
+  };
   await db.transaction('rw', db.replacedCopies, async () => {
-    await dropExpired(nowMs);
+    await dropExpired(nowMs, check);
     const list = (await db.replacedCopies.where('noteId').equals(note.id).toArray()).sort((a, b) => b.at.localeCompare(a.at));
+    check();
     const trackersKey = JSON.stringify(note.trackers ?? null);
-    if (list.some((c) => c.title === note.title && c.body === note.body && JSON.stringify(c.trackers ?? null) === trackersKey)) return;
+    if (list.some((c) => c.title === note.title && c.body === note.body &&
+      (c.type ?? 'note') === note.type && !!c.pinProtected === (note.pinProtected === 1) &&
+      c.tags.length === note.tags.length && c.tags.every((tag, i) => tag === note.tags[i]) &&
+      JSON.stringify(c.trackers ?? null) === trackersKey)) return;
     const drop = makeRoom(list, nowMs, opts?.by);
-    if (drop.length > 0) await db.replacedCopies.bulkDelete(drop);
+    if (drop.length > 0) {
+      await db.replacedCopies.bulkDelete(drop);
+      check();
+    }
     await db.replacedCopies.add(copyOf(note, nowMs, opts?.by));
+    check();
+  }).catch((error) => {
+    if (error !== interrupted) throw error;
   });
 }
 
@@ -130,8 +165,22 @@ export async function listCopiesOfGoneNotes(nowMs = Date.now()): Promise<Replace
   if (recent.length === 0) return [];
   const noteIds = [...new Set(recent.map((c) => c.noteId))];
   const notes = await db.notes.bulkGet(noteIds);
-  const gone = new Set(noteIds.filter((_, i) => !notes[i] || notes[i]!.deleted === 1));
-  return recent.filter((c) => gone.has(c.noteId)).sort((a, b) => b.at.localeCompare(a.at));
+  const originals = new Map(notes.map((n, i) => [noteIds[i]!, n]));
+  const gone: ReplacedCopy[] = [];
+  for (const copy of recent) {
+    const original = originals.get(copy.noteId);
+    if (original && !original.deleted) continue;
+    // Deleting an unopened row without a local copy creates a blank
+    // 'note' marker. It says nothing about the original section.
+    const placeholder = original?.type === 'note' && !original.title && !original.body && !original.tags.length;
+    gone.push({
+      ...copy,
+      ...(original && !placeholder && !copy.type ? { type: original.type } : {}),
+      ...(isStandaloneType(copy.type) && original?.locked === 1 ? { locked: true } : {}),
+      ...(original?.pinProtected === 1 ? { pinProtected: true } : {}),
+    });
+  }
+  return gone.sort((a, b) => b.at.localeCompare(a.at));
 }
 
 /**
@@ -140,8 +189,22 @@ export async function listCopiesOfGoneNotes(nowMs = Date.now()): Promise<Replace
  * still works; it goes after 30 days like every copy. Answers the new note.
  */
 export async function restoreCopyAsNote(copy: ReplacedCopy): Promise<LocalNote> {
-  const note = await createNote(copy.title, copy.body, copy.tags, false, copy.type ?? 'note', null, { counted: false, pinProtected: copy.pinProtected === true });
-  if (!copy.trackers) return note;
-  await db.notes.update(note.id, { trackers: copy.trackers });
-  return { ...note, trackers: copy.trackers };
+  if (isStandaloneType(copy.type)) {
+    const decoded = readStandalone({ ...copy, id: copy.noteId });
+    const id = crypto.randomUUID();
+    const row = await createNote(copy.title, '', copy.tags, false, copy.type, null, {
+      id, counted: false, pinProtected: copy.pinProtected === true,
+    });
+    const body = decoded.kind === 'group'
+      ? encodeStandalone(row, { v: 1, spaceId: decoded.value.spaceId })
+      : decoded.kind === 'task'
+        ? encodeStandalone(row, silencePast({ ...decoded.value, groupId: null, suppression: undefined }, new Date()))
+        : copy.body;
+    const restored = projectRecord({ ...row, body, locked: copy.locked ? 1 : 0 });
+    await db.notes.put(restored);
+    return restored;
+  }
+  return createNote(copy.title, copy.body, copy.tags, false, copy.type ?? 'note', null, {
+    counted: false, pinProtected: copy.pinProtected === true, trackers: copy.trackers,
+  });
 }

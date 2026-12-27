@@ -17,7 +17,10 @@
  *
  */
 
-import { isRecord } from '../isRecord';
+import { OPENABLE } from '../externalSchemes';
+import { wholeNoteLink } from '../noteLinks';
+import { embeddedPicture, outsidePaint, sceneGrid } from './sceneGuards';
+import { isRecord, PROTOTYPE_KEYS } from '../isRecord';
 
 /** A picture of the drawing as the body stores it. */
 type DrawingFile = {
@@ -50,14 +53,10 @@ export type DrawingScene = {
   [key: string]: unknown;
 };
 
-/** The appState keys a drawing owns. Everything else is the viewer's, and
- *  the background is the note's colour, which shows through the canvas. */
-const SCENE_APP_STATE_KEYS = ['gridSize', 'gridStep', 'gridModeEnabled'] as const;
-
 const SCENE_SOURCE = 'https://privacynotes.app';
 
 export function emptyScene(): DrawingScene {
-  return { type: 'excalidraw', version: 2, source: SCENE_SOURCE, elements: [], appState: {}, files: {} };
+  return { type: 'excalidraw', version: 2, source: SCENE_SOURCE, elements: [], appState: {}, files: Object.create(null) };
 }
 
 /** The body a new drawing is born with. */
@@ -74,7 +73,20 @@ export function emptyDrawingBody(): string {
  * refuses every link, so it draws as an empty box.
  */
 export function withoutFrames(elements: readonly unknown[]): SceneElement[] {
-  return elements.filter((e): e is SceneElement => isRecord(e) && e.type !== 'iframe');
+  const kept: SceneElement[] = [];
+  for (const e of elements) {
+    if (!isRecord(e) || e.type === 'iframe') continue;
+    const invalidLink = e.link != null && (typeof e.link !== 'string' || (!OPENABLE.test(e.link.trim()) && !wholeNoteLink(e.link)));
+    const stroke = outsidePaint(e.strokeColor);
+    const background = outsidePaint(e.backgroundColor);
+    kept.push(invalidLink || stroke || background ? {
+      ...e,
+      ...(invalidLink && { link: null }),
+      ...(stroke && { strokeColor: '#1e1e1e' }),
+      ...(background && { backgroundColor: 'transparent' }),
+    } : e);
+  }
+  return kept;
 }
 
 /**
@@ -91,11 +103,11 @@ export function parseScene(body: string): DrawingScene | null {
   }
   if (!isRecord(data) || data.type !== 'excalidraw') return null;
   const elements = Array.isArray(data.elements) ? withoutFrames(data.elements) : [];
-  const appState = isRecord(data.appState) ? data.appState : {};
-  const files: Record<string, DrawingFile> = {};
+  const appState = sceneGrid(data.appState);
+  const files: Record<string, DrawingFile> = Object.create(null);
   if (isRecord(data.files)) {
     for (const [id, file] of Object.entries(data.files)) {
-      if (isRecord(file) && typeof file.src === 'string') files[id] = file as DrawingFile;
+      if (!PROTOTYPE_KEYS.has(id) && isRecord(file) && typeof file.src === 'string') files[id] = file as DrawingFile;
     }
   }
   return {
@@ -126,20 +138,19 @@ export function serializeScene(
   files: Record<string, { id: string; mimeType: string; created: number }>,
   srcOf: (fileId: string) => string | undefined,
 ): string {
-  const live = liveElements(elements);
+  const live = liveElements(withoutFrames(elements));
   const used = new Set(live.filter((e) => e.type === 'image' && typeof e.fileId === 'string').map((e) => e.fileId as string));
-  const kept: Record<string, DrawingFile> = {};
+  const kept: Record<string, DrawingFile> = Object.create(null);
   for (const id of used) {
+    if (PROTOTYPE_KEYS.has(id)) continue;
     const src = srcOf(id);
-    const file = files[id] ?? previous.files[id];
+    const file = (Object.hasOwn(files, id) ? files[id] : undefined)
+      ?? (Object.hasOwn(previous.files, id) ? previous.files[id] : undefined);
     if (!src || !file) continue;
     const { dataURL: _dataURL, ...rest } = file as typeof file & { dataURL?: unknown };
     kept[id] = { ...rest, id, mimeType: file.mimeType, created: file.created, src };
   }
-  const state: Record<string, unknown> = {};
-  for (const key of SCENE_APP_STATE_KEYS) {
-    if (appState[key] !== undefined) state[key] = appState[key];
-  }
+  const state = sceneGrid(appState);
   return JSON.stringify({ ...previous, elements: live, appState: state, files: kept });
 }
 
@@ -164,12 +175,13 @@ export function isEmptyScene(scene: DrawingScene): boolean {
  * not be read is left out, and Excalidraw draws its empty box.
  */
 export function toExcalidrawFile(scene: DrawingScene, dataUrls: ReadonlyMap<string, string>): string {
-  const files: Record<string, Record<string, unknown>> = {};
+  const files: Record<string, Record<string, unknown>> = Object.create(null);
   for (const [id, file] of Object.entries(scene.files)) {
+    if (PROTOTYPE_KEYS.has(id)) continue;
     const dataURL = dataUrls.get(id);
-    if (!dataURL) continue;
+    if (!embeddedPicture({ dataURL })) continue;
     const { src: _src, ...rest } = file;
     files[id] = { ...rest, dataURL };
   }
-  return JSON.stringify({ ...scene, elements: liveElements(scene.elements), files }, null, 2);
+  return JSON.stringify({ ...scene, elements: liveElements(withoutFrames(scene.elements)), files }, null, 2);
 }

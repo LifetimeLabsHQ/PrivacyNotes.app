@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { TFunction } from 'i18next';
 import type { LocalNote } from '../db';
 import type { FileItem } from '../FilesList';
@@ -5,15 +6,17 @@ import type { DirectoryEntry } from '../markdownFolder/fileAccess';
 import type { ContextMenuItem } from '../ContextMenu';
 import type { HelpSearchHit } from '../helpSearch';
 import type { engineWords, QuickAdd, QuickAddType, readWords } from '../quickAdd';
-import type { previewQuickTaskWithCtx } from '../quickTaskLine';
-import type { TextMatch } from '../textMatch';
+import type { previewQuickTaskWithCtx, TaskReading } from '../quickTaskLine';
+import type { Mark as SearchMark } from '../search/Highlights';
+import type { BodySnippet } from '../searchSnippets';
 import type { LoremSpec } from '../loremIpsum';
 import type { PaletteEntry } from '../commandPalette';
 import type { SectionId, SettingEntry } from '../settingsSearch/registry';
 import type { runSettingsSearch } from '../settingsSearch/SettingsSearchResults';
 import type { CustomThemes } from '../customThemes';
 import type { Icon } from '../icons';
-import { CREATE_PREFIX, FOLDER_PREFIX, HELP_PREFIX, TAG_PREFIX } from '../switcherQuery';
+import type { SpaceId, SpaceView } from '../spaces';
+import { CALCULATE_PREFIX, CREATE_PREFIX, FOLDER_PREFIX, HELP_PREFIX, TAG_PREFIX } from '../switcherQuery';
 import { NEW_GLYPHS, ArrowElbowDownRight, ArrowsHorizontal, BellSimple, Briefcase, CalendarBlank, Clock, Flag, Hash, ListChecks, PencilSimple, Repeat } from '../icons';
 
 export type CommonT = TFunction<'common'>;
@@ -41,12 +44,9 @@ export const APPEND_LIMIT = 5;
 export const HELP_LIMIT = 15;
 /** The types whose body is Markdown: a snippet of any other would read as data. */
 export const SNIPPET_TYPES: ReadonlySet<LocalNote['type']> = new Set(['note', 'task', 'journal', 'event']);
-/** The first line of a Kanban board in a body, read as the callout rule in
- *  `Callout.tsx` reads one: any case, with or without the space after ">". */
-export const KANBAN_BODY = /^>\s?\[!kanban(?:\|[\w-]+)?\]/im;
 /** The command list's entries that type a prefix instead of running. The
  *  quick add's own command types "+" there, as its other doors do. */
-export const PREFIX_ENTRY = { tags: 'jump:tags', folders: 'jump:folders', help: 'jump:help', newTag: 'new:tag', newFolder: 'new:folder', quickAdd: 'cmd:quickAdd', lorem: 'feature:lorem' } as const;
+export const PREFIX_ENTRY = { tags: 'jump:tags', folders: 'jump:folders', help: 'jump:help', newTag: 'new:tag', newFolder: 'new:folder', quickAdd: 'cmd:quickAdd', lorem: 'feature:lorem', calculator: 'feature:calculator' } as const;
 export const PREFIX_OF: Record<string, { prefix: string; creating: boolean }> = {
   [PREFIX_ENTRY.tags]: { prefix: TAG_PREFIX, creating: false },
   [PREFIX_ENTRY.folders]: { prefix: FOLDER_PREFIX, creating: false },
@@ -54,6 +54,7 @@ export const PREFIX_OF: Record<string, { prefix: string; creating: boolean }> = 
   [PREFIX_ENTRY.newTag]: { prefix: TAG_PREFIX, creating: true },
   [PREFIX_ENTRY.newFolder]: { prefix: FOLDER_PREFIX, creating: true },
   [PREFIX_ENTRY.quickAdd]: { prefix: CREATE_PREFIX, creating: false },
+  [PREFIX_ENTRY.calculator]: { prefix: CALCULATE_PREFIX, creating: false },
   [PREFIX_ENTRY.lorem]: { prefix: 'lorem ', creating: false },
 };
 
@@ -67,11 +68,8 @@ export const THEMES_LIMIT = 6;
 export const THEME_WORD_MIN = 4;
 /** A command or a setting that is the query comes first from this length on. */
 export const TOP_MIN = 3;
-/** How many rows the Best match group holds at most. */
-export const TOP_LIMIT = 3;
 
-export type Mark = (Pick<TextMatch, 'start' | 'end'> & { ranges?: ReadonlyArray<readonly [number, number]> }) | null | undefined;
-type Snippet = { text: string; start: number; end: number } | null;
+type Mark = SearchMark | null | undefined;
 
 /**
  * The New menu's kinds the quick add's parser does not read, in that menu's
@@ -100,22 +98,43 @@ type MenuRow = Extract<ContextMenuItem, { onSelect: () => void }>;
 /** Why ">>" adds nothing to an item: `quickAdd.blocked.<reason>`. */
 export type BlockReason = 'trash' | 'pin' | 'readOnly' | 'board' | 'archived';
 
+export const FORMULA_EXAMPLES = [
+  ['quickSwitcher.splitBill', '(48 + 12) / 4'],
+  ['quickSwitcher.increase', '100 * 1.2'],
+  ['quickSwitcher.discount', '100 * 0.8'],
+  ['quickSwitcher.portion', '100 * 0.2'],
+  ['quickSwitcher.tax', '100 * 1.08'],
+  ['quickSwitcher.unitPrice', '36 / 6'],
+  ['quickSwitcher.share', '15 / 60 * 100'],
+  ['editor:table.formula.AVG', 'AVG(72, 88, 95)'],
+  ['quickSwitcher.round', 'ROUND(10 / 3, 2)'],
+  ['quickSwitcher.power', '2 ^ 10'],
+  ['editor:table.formula.SQRT', 'SQRT(144)'],
+  ['editor:table.formula.MAX', 'MAX(18, 42, 36)'],
+] as const;
+
+/** A space as Ninja draws it: its name and its glyph. */
+type SpaceTab = { id: SpaceId; name: string; glyph: ReactNode };
+
 export type Row =
-  | { kind: 'item'; n: LocalNote; m: Mark }
-  | { kind: 'text'; n: LocalNote; snippet: Snippet; place?: true }
+  // `from`: the item's space, on a hit from outside the open one.
+  | { kind: 'item'; n: LocalNote; m: Mark; from?: Pick<SpaceTab, 'name' | 'glyph'> }
+  | { kind: 'text'; n: LocalNote; snippet: BodySnippet | null; place?: true; meaning?: string; attachment?: string; blobId?: string; correction?: string; correctedQuery?: string }
   | { kind: 'day'; day: string }
   | { kind: 'count'; from: string; to: string }
   | { kind: 'lorem'; spec: Pick<LoremSpec, 'unit' | 'count'>; action: 'copy' | 'insert' | 'create' }
-  | { kind: 'append'; n: LocalNote; lines: string[]; asTasks: boolean }
-  | { kind: 'appendNew'; title: string; lines: string[] }
+  | { kind: 'append'; n: LocalNote; lines: string[]; asTasks: boolean; readings?: TaskReading[]; clarify?: boolean }
+  | { kind: 'appendNew'; title: string; lines: string[]; readings?: TaskReading[] }
   | { kind: 'appendHint'; text: string }
   | { kind: 'appendNone' }
   | { kind: 'appendBlocked'; n: LocalNote; why: BlockReason }
-  | { kind: 'action'; item: MenuRow; label: string }
+  | { kind: 'action'; item: MenuRow; label: string; m: Mark; score: number; target?: string }
+  | { kind: 'calculation'; result: string; action: 'copy' | 'insert' }
+  | { kind: 'formula'; label: (typeof FORMULA_EXAMPLES)[number][0]; expression: string; result: string }
   | { kind: 'make'; maker: Maker; text: string }
   | { kind: 'file'; f: FileItem; m: Mark }
   | { kind: 'markdown'; e: DirectoryEntry; title: string; m: Mark }
-  | { kind: 'command'; entry: PaletteEntry; m: Mark }
+  | { kind: 'command'; entry: PaletteEntry; m: Mark; score?: number }
   | { kind: 'tag'; tag: string; count: number; favorite: boolean; m: Mark }
   | { kind: 'untagged'; label: string; count: number; m: Mark }
   | { kind: 'folder'; id: string; name: string; path: string; m: Mark }
@@ -128,7 +147,7 @@ export type Row =
   | { kind: 'search'; everything: boolean }
   // `learn`: plain words with no type, day or priority, where the order came
   // from habit; picking such a row teaches Ninja (#1255).
-  | { kind: 'create'; type: QuickAddType; parsed: QuickAdd; lead: boolean; learn?: boolean }
+  | { kind: 'create'; type: QuickAddType; parsed: QuickAdd; reading?: TaskReading; lead: boolean; learn?: boolean }
   | { kind: 'syntax'; id: SyntaxId }
   | { kind: 'syntaxApps' }
   | { kind: 'example'; n: number; text: string; parsed: QuickAdd };
@@ -162,6 +181,8 @@ export type Group = { header?: string; rows: Row[]; only?: { prefix: string; lab
 export type QuickAddReadCtx = {
   words: ReturnType<typeof readWords>;
   engine: ReturnType<typeof engineWords>;
+  /** The live spaces, for "@name" in a quick add; absent while Spaces is off. */
+  spaces?: readonly Pick<SpaceTab, 'id' | 'name'>[];
 };
 
 type AppendTaskPreviewItem = {
@@ -190,10 +211,11 @@ export type QuickSwitcherProps = {
    */
   remote?: (dialog: HTMLDivElement | null) => void;
   notes: LocalNote[];
-  /** The body an item's snippet and a ">>" may read; null behind the PIN. */
+  /** The body that search, preview and ">>" may read; null behind the PIN. */
   bodyOf: (n: LocalNote) => string | null;
   /** The item's own menu, the one a right click opens: Tab shows it here. */
   actionsOf?: (n: LocalNote) => ContextMenuItem[];
+  currentItemId?: string;
   /** Opens the calendar at a day, for a query that is a date alone. */
   onGoToDay?: (day: string) => void;
   /** Opens the calendar's day counter on two days (#815). */
@@ -207,12 +229,11 @@ export type QuickSwitcherProps = {
    * pane, where its preview lives.
    */
   themes?: { unlocked: boolean; customThemes: CustomThemes; onLocked: () => void };
-  /** Inline Lorem ipsum generator (`lorem`, `lorem 3p`, `lorem 50w`, `lorem 3s`). */
-  lorem?: {
+  textTools?: {
     canInsert: boolean;
-    onCopy: (text: string, amount: string) => void;
+    onCopy: (text: string, message: string) => void;
     onInsert: (text: string) => void;
-    onCreate: (text: string) => void;
+    onCreate: (text: string, title: string) => false | void;
   };
   /** The items opened last, newest first. */
   recentIds: string[];
@@ -255,7 +276,7 @@ export type QuickSwitcherProps = {
   /** The Files section's name and icon, as the sidebar draws them. */
   filesSection: { label: string; icon: Icon } | undefined;
   /** Opens the file's note and scrolls to the file, as the Files list does. */
-  onOpenFile: (f: FileItem) => void;
+  onOpenFile: (f: Pick<FileItem, 'noteId' | 'uuid'>) => void;
   /**
    * The open Markdown folder's files, shown and matched by their full file
    * name, extension included: "MAP.md" says the row opens a file from disk,
@@ -281,13 +302,23 @@ export type QuickSwitcherProps = {
     spaces: boolean;
     /** Pro task reminders are unlocked; when false, date/time tokens stay literal. */
     alertsUnlocked?: boolean;
+    tasks?: {
+      enabled: boolean;
+      groups: LocalNote[];
+      spaceId: SpaceId;
+      name: (n: LocalNote) => string;
+      add: (request: import('../tasks/taskCapture').CaptureRequest, reveal: boolean) => Promise<unknown>;
+      append: (n: LocalNote, lines: string[], asTasks: boolean, prepared?: string[]) => Promise<boolean>;
+      begin: () => void;
+      resumeHere?: () => void;
+    };
     /** Opens the Pro upgrade sheet from a locked reminder preview chip. */
     onUpgradeAlerts?: () => void;
-    onCreate: (q: QuickAdd, type: QuickAddType) => void;
+    onCreate: (q: QuickAdd, type: QuickAddType) => false | void | Promise<void>;
     /** Adds lines to an item that exists: as tasks to a task list. */
     onAppend: (n: LocalNote, lines: string[], asTasks: boolean) => void;
     /** No item has the name typed after ">>": a new task list of that name. */
-    onAppendNew: (title: string, lines: string[]) => void;
+    onAppendNew: (title: string, lines: string[]) => false | void | Promise<void>;
     /** The other kinds of the New menu; the text is the name or the address,
      *  or '' when the text is not one. */
     makers: Partial<Record<MakerId, (text: string) => void>>;
@@ -305,14 +336,30 @@ export type QuickSwitcherProps = {
     /** A new note with the tag, as the sidebar's new tag field makes. */
     onCreateTag: (tag: string) => void;
     /** A new top folder, then its filter. */
-    onCreateFolder: (name: string) => void;
+    onCreateFolder: (name: string) => false | void;
     /** The sidebar's Untagged filter, offered last in "#" while a note has no
      *  tag (#1255). `label` is its sidebar name, which a query matches. */
     untagged?: { count: number; label: string; onPick: () => void };
   };
-  /** Central Ninja learning doors: clicking the header Ninja icon opens the
-   *  overview (or Quick tasks on touch-only), and the empty-query view lists
-   *  the three learn entries under "Learn" directly above Recent. */
+  /**
+   * Spaces is on: the "Switch to" rows and "@" list the spaces. `tabs` also
+   * draws them above the field and names the space of a new item; it is false
+   * while one space holds everything.
+   */
+  spaces?: {
+    /** The live spaces in the sidebar's order; All follows them. */
+    live: readonly SpaceTab[];
+    allGlyph: ReactNode;
+    open: SpaceView;
+    tabs: boolean;
+    onSwitch: (space: SpaceView) => void;
+    /** The live items outside the open space; none in All. */
+    others: readonly LocalNote[];
+    spaceOf: (n: LocalNote) => SpaceId;
+    /** The space a quick add files its item in. */
+    landsIn: (q: QuickAdd) => SpaceId;
+  };
+  /** The guides stay reachable on touch screens too. */
   learn?: {
     onOverview: () => void;
     onQuickTasks: () => void;

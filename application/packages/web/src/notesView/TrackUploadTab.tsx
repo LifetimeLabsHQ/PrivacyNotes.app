@@ -99,7 +99,7 @@ export default function TrackUploadTab({
           if (!busy) setDragOver(true);
         }}
         onDragLeave={(e) => {
-          if (e.currentTarget === e.target) setDragOver(false);
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragOver(false);
         }}
         onDrop={handleDrop}
         className={`relative flex items-center gap-3 rounded-lg border border-dashed px-3 py-2.5 transition ${

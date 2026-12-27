@@ -46,9 +46,9 @@ export function SaveButton({ state, icon, label, busyLabel, doneLabel, variant =
       variant={state === 'done' ? 'successSoft' : variant}
       type={type}
       onClick={onClick}
-      disabled={state === 'busy' || (state === 'idle' && disabled)}
+      disabled={state !== 'idle' || disabled}
       aria-disabled={state === 'done' || undefined}
-      className={`${state === 'done' ? 'pointer-events-none' : ''}${play && state === 'done' ? ' pn-save-done' : ''}${className ? ` ${className}` : ''}`}
+      className={`${state === 'done' ? 'pointer-events-none disabled:opacity-100!' : ''}${play && state === 'done' ? ' pn-save-done' : ''}${className ? ` ${className}` : ''}`}
     >
       <span key={state} className={play ? 'pn-roll' : undefined}>
         {state === 'busy' ? busyLabel : state === 'done' ? doneLabel : label}

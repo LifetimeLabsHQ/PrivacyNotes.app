@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { isValidPhrase } from '@notes/shared';
 import { Eye, EyeSlash, Fingerprint, Key, Lock, Scan, Upload } from '../icons';
@@ -79,6 +79,16 @@ export function ImportPhrase({
     };
   }, []);
 
+  const dismissPendingPasskey = useCallback(() => {
+    clearPendingPasswordSignIn(pendingPasskeyRef.current);
+    pendingPasskeyRef.current = null;
+    setPendingPasskey(null);
+    setInput('');
+    setPasskeyPassword('');
+    setShowPasskeyPassword(false);
+    setPasskeyPasswordError(null);
+  }, []);
+
   // Clear an idle Step-2 password session after PHRASE_INPUT_IDLE_CLEAR_SECONDS
   // (checked on interval, visibilitychange, and focus so a backgrounded tab
   // clears on return, matching PhraseInput).
@@ -88,13 +98,7 @@ export function ImportPhrase({
     const checkIdle = () => {
       if (unlockingRef.current) return;
       if (Date.now() - lastActivityRef.current < PHRASE_INPUT_IDLE_CLEAR_SECONDS * 1000) return;
-      clearPendingPasswordSignIn(pendingPasskeyRef.current);
-      pendingPasskeyRef.current = null;
-      setPendingPasskey(null);
-      setInput('');
-      setPasskeyPassword('');
-      setShowPasskeyPassword(false);
-      setPasskeyPasswordError(null);
+      dismissPendingPasskey();
       setPasskeyError(t('passkeySignIn.passwordClearedIdle'));
     };
     const id = setInterval(checkIdle, 5000);
@@ -106,17 +110,7 @@ export function ImportPhrase({
       document.removeEventListener('visibilitychange', onVisible);
       window.removeEventListener('focus', checkIdle);
     };
-  }, [pendingPasskey, t]);
-
-  function dismissPendingPasskey() {
-    clearPendingPasswordSignIn(pendingPasskeyRef.current);
-    pendingPasskeyRef.current = null;
-    setPendingPasskey(null);
-    setInput('');
-    setPasskeyPassword('');
-    setShowPasskeyPassword(false);
-    setPasskeyPasswordError(null);
-  }
+  }, [pendingPasskey, dismissPendingPasskey, t]);
 
   async function handlePasskey() {
     setPasskeyError(null);
@@ -292,8 +286,8 @@ export function ImportPhrase({
     setQrError(null);
     try {
       const mod = await import('qr-scanner');
-      const QrScanner: any = (mod as any).default ?? mod;
-      const decoded: string = await QrScanner.scanImage(file);
+      const QrScanner = mod.default ?? mod;
+      const decoded = await QrScanner.scanImage(file);
       const phrase = extractPhraseFromScan(decoded);
       if (!phrase) {
         setQrError(t('qrScanner.imageNotSignInCode'));

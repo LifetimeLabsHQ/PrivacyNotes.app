@@ -4,67 +4,63 @@
  * and exposes `probe` and `fill`; a fill is taken only for the run just probed.
  */
 import { browser } from 'wxt/browser';
-import { fill, fillIdentity, fillNewPassword, probe, probeIdentity } from '../src/fill/engine';
-import type { FillApi, FillIdentityProbeMessage, FillProbeMessage, FrameReport, IdentityProbeReport } from '../src/fill/types';
+import { destinationReport, fill, fillCard, fillIdentity, fillNewPassword, fillText, frameLayout, probe, probeCard, probeIdentity } from '../src/fill/engine';
+import type { FillApi, FillCardProbeMessage, FillIdentityProbeMessage, FillProbeMessage } from '../src/fill/types';
 
 export default defineUnlistedScript(() => {
   const scope = globalThis as { __pnFill?: FillApi };
   if (scope.__pnFill) return;
   const open = new Set<string>();
+  const isHttpFrame = (): boolean => {
+    const proto = globalThis.location?.protocol;
+    return proto === undefined || proto === 'http:' || proto === 'https:';
+  };
   const track = (runId: string): void => {
     if (open.size >= 4) open.delete(open.values().next().value!);
     open.add(runId);
   };
+
+  function runProbe<M extends FillProbeMessage | FillIdentityProbeMessage | FillCardProbeMessage>(
+    runId: string, type: M['type'], read: (doc: Document) => M['report'],
+  ): boolean {
+    track(runId);
+    let report: M['report'] = null;
+    if (isHttpFrame()) {
+      try {
+        report = read(document);
+      } catch {
+        report = null;
+      }
+    }
+    // Always an answer, so the background does not wait for this frame.
+    void browser.runtime.sendMessage({ type, runId, report }).catch(() => undefined);
+    return true;
+  }
+
+  async function runFill<Request extends { runId: string }, Result>(
+    request: Request, write: (doc: Document, request: Request) => Promise<Result>, fallback: Result,
+  ): Promise<Result> {
+    if (!isHttpFrame() || !request.runId || !open.has(request.runId)) return fallback;
+    open.clear();
+    try {
+      return await write(document, request);
+    } catch {
+      return fallback;
+    }
+  }
+
   scope.__pnFill = {
-    probe(runId) {
-      track(runId);
-      let report: FrameReport | null = null;
-      try {
-        report = probe(document);
-      } catch {
-        report = null;
-      }
-      // Always an answer, so the background does not wait for this frame.
-      const message: FillProbeMessage = { type: 'fillProbe', runId, report };
-      void browser.runtime.sendMessage(message).catch(() => undefined);
-      return true;
+    frameLayout: () => (isHttpFrame() ? frameLayout(window) : null),
+    destinations(runId, mode, targetId) {
+      return isHttpFrame() && open.has(runId) ? destinationReport(document, mode, targetId) : null;
     },
-    async fill(request) {
-      if (!request.runId || !open.has(request.runId)) return { filled: [], waiting: false };
-      open.clear();
-      try {
-        return await fill(document, request);
-      } catch {
-        return { filled: [], waiting: false };
-      }
-    },
-    async fillNewPassword(request) {
-      try {
-        return await fillNewPassword(document, request);
-      } catch {
-        return { filled: [], waiting: false };
-      }
-    },
-    probeIdentity(runId) {
-      track(runId);
-      let report: IdentityProbeReport | null = null;
-      try {
-        report = probeIdentity(document);
-      } catch {
-        report = null;
-      }
-      const message: FillIdentityProbeMessage = { type: 'fillIdentityProbe', runId, report };
-      void browser.runtime.sendMessage(message).catch(() => undefined);
-      return true;
-    },
-    async fillIdentity(request) {
-      if (!request.runId || !open.has(request.runId)) return { filled: 0 };
-      open.clear();
-      try {
-        return await fillIdentity(document, request);
-      } catch {
-        return { filled: 0 };
-      }
-    },
+    probe: (runId) => runProbe<FillProbeMessage>(runId, 'fillProbe', probe),
+    fill: (request) => runFill(request, fill, { filled: [], waiting: false }),
+    fillText: (request) => runFill(request, fillText, { filled: [], waiting: false }),
+    fillNewPassword: (request) => runFill(request, fillNewPassword, { filled: [], waiting: false }),
+    probeIdentity: (runId) => runProbe<FillIdentityProbeMessage>(runId, 'fillIdentityProbe', probeIdentity),
+    fillIdentity: (request) => runFill(request, fillIdentity, { filled: 0 }),
+    probeCard: (runId) => runProbe<FillCardProbeMessage>(runId, 'fillCardProbe', probeCard),
+    fillCard: (request) => runFill(request, fillCard, { filled: 0 }),
   };
 });

@@ -17,7 +17,7 @@ const PLUGIN_IDENTIFIER: &str = "app.privacynotes.backupfolder";
 tauri::ios_plugin_binding!(init_plugin_backup_folder);
 
 /// The codes the native side may reject with; anything else is `io`.
-const CODES: [&str; 6] = ["no-destination", "bad-name", "gone", "denied", "full", "io"];
+const CODES: [&str; 7] = ["occupied", "no-destination", "bad-name", "gone", "denied", "full", "io"];
 
 /// Access to the folder calls.
 pub struct BackupFolder<R: Runtime>(PluginHandle<R>);
@@ -89,7 +89,10 @@ fn code_of(err: tauri::plugin::mobile::PluginInvokeError) -> String {
 impl<R: Runtime> BackupFolder<R> {
     /// Opens the folder picker and stores the choice. The label of the
     /// folder, or None when the person cancelled. Blocks until they answer.
-    pub fn pick(&self) -> Result<Option<String>, String> {
+    pub fn pick(&self, _webview: &tauri::Webview<R>) -> Result<Option<String>, String> {
+        #[cfg(target_os = "android")]
+        let picked = self.0.run_mobile_plugin_with_webview::<Picked>(_webview, "pick", NoArgs {}).map_err(code_of)?;
+        #[cfg(not(target_os = "android"))]
         let picked = self.0.run_mobile_plugin::<Picked>("pick", NoArgs {}).map_err(code_of)?;
         Ok(picked.picked.then_some(picked.label))
     }

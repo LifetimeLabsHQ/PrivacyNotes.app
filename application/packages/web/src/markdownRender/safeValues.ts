@@ -4,7 +4,7 @@
  * Each function returns the value to write, or null. The raw HTML block scrub
  * (./htmlBlock) and the inline pass (./inline) both ask here.
  */
-import { allowedImageSource } from '../markdownFolder/assetSource';
+import { allowedImageSource } from '../markdownFolder/assetSource.ts';
 
 /**
  * Allowlist a CSS color for the inline color spans emitted by the
@@ -36,7 +36,9 @@ export function sanitizeFontSize(input: string): string | null {
 
 export function sanitizeFontFamily(input: string): string | null {
   const v = input.trim();
-  return /^[a-zA-Z0-9 ,'-]+$/.test(v) ? v : null;
+  if (!v.includes('"')) return /^[a-zA-Z0-9 ,'-]+$/.test(v) ? v : null;
+  const family = /^(?:"[a-zA-Z0-9 '-]+"|'[a-zA-Z0-9 -]+'|[a-zA-Z0-9 -]+)$/;
+  return v.split(',').every((name) => family.test(name.trim())) ? v : null;
 }
 
 /** One of the four keywords TextAlign can store, or null. */
@@ -45,20 +47,9 @@ export function sanitizeAlign(input: string): string | null {
   return v === 'left' || v === 'center' || v === 'right' || v === 'justify' ? v : null;
 }
 
-/**
- * Normalize a URL the way the browser's parser will, BEFORE deciding whether
- * it is safe. The parser strips leading C0 controls and spaces, and removes
- * ASCII tab, newline and carriage return from anywhere in the string.
- * JavaScript does neither: `trim()` leaves U+0001-U+0008 and U+000E-U+001F in
- * place, and `\s` does not match them either. So a scheme test run against the
- * raw attribute sees `\u0001javascript:alert(1)` as having no scheme, lets it
- * through as a relative path, and the parser then executes it.
- *
- * Two values come out of this. `cleaned` has every control character removed
- * and is what may be emitted, so nothing downstream ever sees one. `probe` also
- * has whitespace removed and is what the scheme test runs against. Spaces are
- * kept in `cleaned` because they are legitimate inside a path.
- */
+// Browsers drop controls while parsing a URL. Check the same cleaned address
+// we emit, keeping path spaces. Only images use a space-free probe to reject
+// other schemes before accepting relative paths.
 export function stripUrlControls(value: string): string {
   // eslint-disable-next-line no-control-regex -- strip ASCII control characters from URL
   return value.replace(/[\u0000-\u001F\u007F]/g, '');
@@ -75,8 +66,7 @@ export function stripUrlControls(value: string): string {
  */
 export function sanitizeLinkHref(href: string): string | null {
   const cleaned = stripUrlControls(href).trim();
-  const probe = cleaned.replace(/\s/g, '');
-  if (/^(?:https?|mailto|tel):/i.test(probe) || probe.startsWith('#')) return cleaned;
+  if (/^(?:https?|mailto|tel):/i.test(cleaned) || cleaned.startsWith('#')) return cleaned;
   return null;
 }
 
@@ -87,13 +77,14 @@ export function sanitizeLinkHref(href: string): string | null {
  * did not make (`markdownFolder/assetSource.ts`, beta issue 86).
  */
 export function sanitizeImageSrc(src: string): string | null {
-  const trimmed = src.trim();
+  const trimmed = stripUrlControls(src).trim();
+  const probe = trimmed.replace(/\s/g, '');
   if (trimmed === '') return null;
   if (!allowedImageSource(trimmed)) return null;
   if (/^data:image\//i.test(trimmed)) return trimmed;
   if (/^pn:img\//i.test(trimmed)) return trimmed;
   if (/^https?:\/\//i.test(trimmed)) return trimmed;
-  if (/^[a-z][a-z0-9+.-]*:/i.test(trimmed)) return null;
+  if (/^[a-z][a-z0-9+.-]*:/i.test(probe)) return null;
   return trimmed;
 }
 

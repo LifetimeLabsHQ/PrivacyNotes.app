@@ -12,7 +12,6 @@ import { defaultSettings } from './userSettingsShape';
 import { formatInstantWith, type Clock, type DateOrder, type MeasurementUnits } from './intlFormat';
 
 type Props = {
-  onClose: () => void;
   /** Render inline as a settings pane (no popover chrome). */
   embedded?: boolean;
 };
@@ -65,17 +64,7 @@ export function LanguageSheet({ embedded = false }: Props) {
 
   const languageTab = (
     <>
-      {/* Spell check - on / off. Lives here rather than in Appearance because
-          it is a LANGUAGE setting: the app ships no dictionary, every squiggle
-          comes from the engine the app runs in, and that engine picks the
-          language with no way for us to override it. The only thing we can
-          offer is the off switch, and the person reaching for it is someone
-          whose writing language and device language disagree - which is what
-          brought them to this pane. Device-local, like the app language below.
-          It LEADS the tab because it is the setting nobody comes looking for:
-          under the language grid it sat below the fold on every window short
-          of full height, so the only people who found it were the ones who
-          already knew it was there. */}
+      {/* Keep spell check above the language grid so it stays visible in short windows. */}
       <div data-setting="language.spellCheck" className="border-b border-divider pb-1">
         <Switch
           label={t('appearance.spellCheckTitle')}
@@ -97,13 +86,8 @@ export function LanguageSheet({ embedded = false }: Props) {
         <p className={`${SETTINGS_HELP} mb-2`}>
           {tNotes('settings.languageDesc')}
         </p>
-        {/* One line per tile, 8px of vertical padding. 18 tiles is a tall grid:
-            the old two-line tile (endonym over its English name, p-3) ran 62px
-            a row and pushed the last row - and the spell-check control under it
-            - off a 640px settings modal. At 38px the whole pane fits. Keep any
-            new row this flat, and see languageData.tsx before reviving the
-            English gloss. */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+        {/* Single-line tiles keep more languages in view on small screens. */}
+        <div className="grid grid-cols-2 @xl:grid-cols-3 gap-1.5">
           {tiles.map((tile) => {
             const active = lang === tile.value;
             return (
@@ -131,7 +115,7 @@ export function LanguageSheet({ embedded = false }: Props) {
       </div>
 
       {/* The pane's two outbound links: why a translation may read oddly, and
-          where to say so. The report link is red and carries the same Bug mark
+          where to say so. The report link carries the same Bug mark
           as /changelog's own report link, so the two read as one action. */}
       <HelpChip surface="language" className="pt-4" />
       <a
@@ -139,19 +123,19 @@ export function LanguageSheet({ embedded = false }: Props) {
         target="_blank"
         rel="noopener noreferrer"
         data-setting="language.reportMistake"
-        className="mt-1.5 inline-flex items-center gap-2 max-w-full text-compact text-red-600 hover:underline dark:text-red-400"
+        className="mt-1.5 inline-flex items-center gap-2 max-w-full text-compact text-danger hover:underline"
       >
         <span className="flex h-5 shrink-0 items-center">
           <Bug weight="fill" aria-hidden="true" />
         </span>
         <span>{t('language.reportMistake')}</span>
-        <ArrowSquareOut className="shrink-0 mt-1 opacity-70" aria-hidden="true" />
+        <ArrowSquareOut className="shrink-0 mt-1" aria-hidden="true" />
       </a>
     </>
   );
 
   return (
-    <div className={embedded ? 'flex-1 min-h-0 flex flex-col text-pn' : 'text-pn'}>
+    <div className={embedded ? '@container flex-1 min-h-0 flex flex-col text-pn' : '@container text-pn'}>
       <div className={embedded ? 'flex-1 min-h-0 overflow-y-auto p-6' : 'p-4'}>{languageTab}</div>
     </div>
   );
@@ -165,7 +149,7 @@ export function DateSheet({ journal, ...props }: DateProps & { journal: JournalT
   const now = new Date();
   const prefs = { order: props.dateOrder, clock: props.clock };
   return (
-    <div className="flex-1 min-h-0 overflow-y-auto text-pn">
+    <div className="@container flex-1 min-h-0 overflow-y-auto text-pn">
       <div className="px-6 pb-4 divide-y divide-divider">
         <DateTimeSection {...props} today={formatInstantWith(prefs, now, 'date')} now={formatInstantWith(prefs, now, 'time')} />
         <JournalTitles {...journal} />
@@ -225,7 +209,7 @@ function DateTimeSection({
           <RowTitle icon={CalendarBlank}>{t('language.dateFormat')}</RowTitle>
           <p className={`${SETTINGS_HELP} mt-0.5`}>{t('language.exampleDate', { date: today })}</p>
         </div>
-        <div className={`${SETTINGS_TRACK} max-sm:grid max-sm:grid-cols-2`}>
+        <div className={`${SETTINGS_TRACK} @max-xl:grid @max-xl:grid-cols-2`}>
           {orders.map(({ value, label }) => (
             <button key={value} type="button" onClick={() => onDateOrderChange(value)} aria-pressed={dateOrder === value} className={settingsSegClass(dateOrder === value)}>
               {label}

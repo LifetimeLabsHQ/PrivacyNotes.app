@@ -49,6 +49,7 @@ export const CODE_LANGUAGES: readonly CodeLanguageEntry[] = [
   { fence: 'makefile', label: 'Makefile', aliases: ['mk', 'mak', 'make'] },
   { fence: 'markdown', label: 'Markdown', aliases: ['md', 'mkdown', 'mkd'] },
   { fence: 'matlab', label: 'MATLAB' },
+  { fence: 'mermaid', label: 'Mermaid' },
   { fence: 'nginx', label: 'Nginx config', aliases: ['nginxconf'] },
   { fence: 'objectivec', label: 'Objective-C', aliases: ['objc', 'mm', 'obj-c', 'objective-c'] },
   { fence: 'perl', label: 'Perl', aliases: ['pl', 'pm'] },

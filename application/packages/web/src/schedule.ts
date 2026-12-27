@@ -56,6 +56,13 @@ export const SCHEDULE_KEYS = ['journalDate', 'dateEnd', 'time', 'timeEnd', 'repe
 export const SOURCE_IDENTITY_KEY = 'ics';
 
 /**
+ * The tracker key naming the foreign-app item a note was imported from
+ * (`<importer>:<id-or-path>`). Re-importing skips an active note holding the
+ * same key and type, so a copy of a note must never carry it.
+ */
+export const IMPORT_SOURCE_KEY = 'importKey';
+
+/**
  * The tracker key a clipped web page carries: the address of the bookmark it
  * was saved from, as `normalizeUrl` wrote it. The bookmark finds its note by
  * this key, because a bookmark's own body drops any field it does not know.
@@ -64,13 +71,14 @@ export const CLIP_SOURCE_KEY = 'clipSource';
 
 /** Tracker values without the source identity, for a copy of an item. */
 export function withoutSourceIdentity(trackers: Record<string, unknown>): Record<string, unknown> {
-  if (!(SOURCE_IDENTITY_KEY in trackers)) return trackers;
-  const { [SOURCE_IDENTITY_KEY]: _, ...rest } = trackers;
+  if (!(SOURCE_IDENTITY_KEY in trackers) && !(IMPORT_SOURCE_KEY in trackers)) return trackers;
+  const { [SOURCE_IDENTITY_KEY]: _ics, [IMPORT_SOURCE_KEY]: _imp, ...rest } = trackers;
   return rest;
 }
 
 /** The most alerts an item keeps. */
 export const MAX_ALERTS = 5;
+export const MAX_LEAD_MINUTES = 28 * 24 * 60;
 /** The longest span the calendar draws, so a typo of a year never fills a loop. */
 const MAX_SPAN_DAYS = 366;
 /** The most periods an expansion walks, a guard for a series nobody can see the end of. */
@@ -150,10 +158,10 @@ function isRepeat(v: unknown): v is Repeat {
   return true;
 }
 
-function isAlert(v: unknown): v is Alert {
+export function isAlert(v: unknown): v is Alert {
   if (!v || typeof v !== 'object' || Array.isArray(v)) return false;
   const a = v as Record<string, unknown>;
-  if ('before' in a) return Number.isInteger(a.before) && (a.before as number) >= 0 && (a.before as number) <= 60 * 24 * 28;
+  if ('before' in a) return Number.isInteger(a.before) && (a.before as number) >= 0 && (a.before as number) <= MAX_LEAD_MINUTES;
   if ('on' in a) return isDay(a.on) && isTime(a.at);
   return Number.isInteger(a.days) && (a.days as number) >= 0 && (a.days as number) <= 28 && isTime(a.at);
 }

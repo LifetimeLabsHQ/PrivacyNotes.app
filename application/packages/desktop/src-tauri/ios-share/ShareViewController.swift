@@ -9,9 +9,8 @@ import UniformTypeIdentifiers
 /// `packages/desktop/scripts/sync-version.mjs` writes the UI strings into the `.lproj` folders.
 final class ShareViewController: UIViewController, UITextFieldDelegate, UITextViewDelegate {
     private static let appGroup = "group.app.privacynotes"
-    /// The largest per-file limit the app grants (the storage add-on); the app's
-    /// own check names the lower limits to the user. src/share_inbox.rs holds the
-    /// same cap.
+    /// The share inbox stages files outside the open vault. The in-app picker
+    /// has separate limits.
     private static let maxFileBytes = 100 * 1000 * 1000
     /// The app's own caps on shared text, titles, and tags; past them, text is cut here.
     private static let maxTextChars = 500_000
@@ -28,15 +27,6 @@ final class ShareViewController: UIViewController, UITextFieldDelegate, UITextVi
         f.dateFormat = "yyyy-MM-dd HH.mm.ss"
         return f
     }()
-
-    /// What the card tells the user. `tooLarge` wins over `saved`: a share of
-    /// several files where some were over the limit saves the rest, and the user
-    /// must still learn that some did not arrive.
-    private enum Outcome {
-        case saved
-        case tooLarge(limit: Int)
-        case failed
-    }
 
     private enum ShareTarget: String {
         case bookmark
@@ -87,27 +77,6 @@ final class ShareViewController: UIViewController, UITextFieldDelegate, UITextVi
         }
     }
 
-    private struct CatalogTaskList: Decodable {
-        let id: String
-        let title: String
-    }
-
-    private struct CatalogFolder: Decodable {
-        let id: String
-        let name: String
-    }
-
-    private struct ShareCatalog: Decodable {
-        let v: Int?
-        let foldersUnlocked: Bool?
-        let taskLists: [CatalogTaskList]?
-        let folders: [CatalogFolder]?
-        let tags: [String]?
-        let clipPictures: Bool?
-
-        static let empty = ShareCatalog(v: 1, foldersUnlocked: false, taskLists: [], folders: [], tags: [], clipPictures: nil)
-    }
-
     private let card = UIVisualEffectView(effect: UIBlurEffect(style: .systemMaterial))
     private let stack = UIStackView()
     private var started = false
@@ -144,8 +113,9 @@ final class ShareViewController: UIViewController, UITextFieldDelegate, UITextVi
     private var stagedGroup: URL?
     private var stagedInbox: URL?
     private var stagedFiles: [StagedFile] = []
-    private var stagedTooLarge = 0
-    private var stagedLimit = maxFileBytes
+    private var selectedFiles = 0
+    private var missing = MissingShares()
+    private var filing = FileFiling()
     private var saving = false
 
     deinit {
@@ -248,7 +218,6 @@ final class ShareViewController: UIViewController, UITextFieldDelegate, UITextVi
             configureSheetState(
                 payload: .url(url: url, title: String(title.prefix(Self.maxShortChars)), note: String(extraNote.prefix(Self.maxTextChars))),
                 staged: [],
-                tooLarge: 0,
                 inboxInfo: inboxInfo,
                 catalog: loadedCatalog.catalog,
                 hasCatalog: loadedCatalog.present,
@@ -265,7 +234,6 @@ final class ShareViewController: UIViewController, UITextFieldDelegate, UITextVi
                 configureSheetState(
                     payload: .text(body: String(body.prefix(Self.maxTextChars))),
                     staged: [],
-                    tooLarge: 0,
                     inboxInfo: inboxInfo,
                     catalog: loadedCatalog.catalog,
                     hasCatalog: loadedCatalog.present,
@@ -277,58 +245,33 @@ final class ShareViewController: UIViewController, UITextFieldDelegate, UITextVi
             }
         }
 
-        if urls.isEmpty && !imageProviders.isEmpty && otherFileProviders.isEmpty {
+        let allFileProviders = imageProviders + otherFileProviders
+        if urls.isEmpty && !allFileProviders.isEmpty {
+            selectedFiles = allFileProviders.count
             var staged: [StagedFile] = []
-            var tooLarge = 0
-            for (index, (provider, type)) in imageProviders.enumerated() {
-                switch await Self.stageFile(provider, type: type, index: index, limit: inboxInfo.limit, inbox: inboxInfo.inbox) {
-                case .staged(let file): staged.append(file)
-                case .tooLarge: tooLarge += 1
-                case .failed: break
-                }
-            }
-            guard !staged.isEmpty else {
-                await confirm(tooLarge > 0 ? .tooLarge(limit: inboxInfo.limit) : .failed)
-                extensionContext?.completeRequest(returningItems: nil)
-                return
-            }
-            let thumb = Self.makeThumbnail(from: staged[0].tmp.appendingPathComponent("payload"), maxPixelSize: 240)
-            let initialNote = sharedNote.isEmpty ? (itemText ?? "") : sharedNote
-            configureSheetState(
-                payload: .photos(files: staged, initialNote: String(initialNote.prefix(Self.maxTextChars)), thumbnail: thumb),
-                staged: staged,
-                tooLarge: tooLarge,
-                inboxInfo: inboxInfo,
-                catalog: loadedCatalog.catalog,
-                hasCatalog: loadedCatalog.present,
-                lastPick: lastPick,
-                clipPictures: initialClipPictures
-            )
-            presentUnifiedSheet()
-            return
-        }
-
-        if urls.isEmpty && !otherFileProviders.isEmpty {
-            let allFileProviders = imageProviders + otherFileProviders
-            var staged: [StagedFile] = []
-            var tooLarge = 0
             for (index, (provider, type)) in allFileProviders.enumerated() {
                 switch await Self.stageFile(provider, type: type, index: index, limit: inboxInfo.limit, inbox: inboxInfo.inbox) {
                 case .staged(let file): staged.append(file)
-                case .tooLarge: tooLarge += 1
-                case .failed: break
+                case .tooLarge: missing.add(provider.suggestedName, index: index, oversized: inboxInfo.limit)
+                case .failed: missing.add(provider.suggestedName, index: index)
                 }
             }
             guard !staged.isEmpty else {
-                await confirm(tooLarge > 0 ? .tooLarge(limit: inboxInfo.limit) : .failed)
+                await confirm(shareCompletion(selected: selectedFiles, staged: 0, written: 0, oversizedLimit: missing.limit))
                 extensionContext?.completeRequest(returningItems: nil)
                 return
             }
-            let initialNote = sharedNote.isEmpty ? (itemText ?? "") : sharedNote
+            let initialNote = String((sharedNote.isEmpty ? (itemText ?? "") : sharedNote).prefix(Self.maxTextChars))
+            let payload: SheetPayload
+            if otherFileProviders.isEmpty {
+                let thumb = Self.makeThumbnail(from: staged[0].tmp.appendingPathComponent("payload"), maxPixelSize: 240)
+                payload = .photos(files: staged, initialNote: initialNote, thumbnail: thumb)
+            } else {
+                payload = .files(files: staged, initialNote: initialNote)
+            }
             configureSheetState(
-                payload: .files(files: staged, initialNote: String(initialNote.prefix(Self.maxTextChars))),
+                payload: payload,
                 staged: staged,
-                tooLarge: tooLarge,
                 inboxInfo: inboxInfo,
                 catalog: loadedCatalog.catalog,
                 hasCatalog: loadedCatalog.present,
@@ -340,7 +283,8 @@ final class ShareViewController: UIViewController, UITextFieldDelegate, UITextVi
         }
 
         // Fallback for rare mixed multi-kind batches (e.g. URL + files together).
-        let outcome = await Self.saveAllImmediate(providers: providers, itemText: itemText, inbox: inboxInfo.inbox, limit: inboxInfo.limit)
+        let (outcome, failures) = await Self.saveAllImmediate(providers: providers, itemText: itemText, inbox: inboxInfo.inbox, limit: inboxInfo.limit)
+        missing = failures
         await confirm(outcome)
         extensionContext?.completeRequest(returningItems: nil)
     }
@@ -348,7 +292,6 @@ final class ShareViewController: UIViewController, UITextFieldDelegate, UITextVi
     private func configureSheetState(
         payload: SheetPayload,
         staged: [StagedFile],
-        tooLarge: Int,
         inboxInfo: (group: URL, inbox: URL, limit: Int),
         catalog: ShareCatalog,
         hasCatalog: Bool,
@@ -361,13 +304,10 @@ final class ShareViewController: UIViewController, UITextFieldDelegate, UITextVi
         self.stagedGroup = inboxInfo.group
         self.stagedInbox = inboxInfo.inbox
         self.stagedFiles = staged
-        self.stagedTooLarge = tooLarge
-        self.stagedLimit = inboxInfo.limit
         self.catalog = catalog
         self.hasCatalog = hasCatalog
         self.saveClipPictures = clipPictures
-        let knownTaskIds = Set((catalog.taskLists ?? []).map { $0.id })
-        self.selectedTaskListId = (lastPick != nil && knownTaskIds.contains(lastPick!)) ? lastPick : nil
+        self.selectedTaskListId = catalog.preferred(lastPick)
         self.selectedFolderId = nil
         self.selectedTags = []
     }
@@ -449,6 +389,7 @@ final class ShareViewController: UIViewController, UITextFieldDelegate, UITextVi
         titleInput.autocapitalizationType = .sentences
         titleInput.clearButtonMode = .whileEditing
         titleInput.delegate = self
+        titleInput.addTarget(self, action: #selector(updateSave), for: .editingChanged)
         titleInput.translatesAutoresizingMaskIntoConstraints = false
         titleField = titleInput
 
@@ -874,10 +815,12 @@ final class ShareViewController: UIViewController, UITextFieldDelegate, UITextVi
 
     private func refreshTaskListMenu() {
         guard let btn = taskListButton else { return }
-        let quickTitle = Self.localized("quickTasks", fallback: "Quick Tasks")
+        let quickTitle = catalog.typed || !hasCatalog || catalog.choices.isEmpty
+            ? Self.localized("chooseTask", fallback: "Choose in PrivacyNotes")
+            : Self.localized("quickTasks", fallback: "Quick Tasks")
         let labelPrefix = Self.localized("taskList", fallback: "Task list")
-        let lists = catalog.taskLists ?? []
-        let currentName = lists.first(where: { $0.id == selectedTaskListId })?.title ?? quickTitle
+        let lists = catalog.choices
+        let currentName = lists.first(where: { $0.key == selectedTaskListId })?.title ?? quickTitle
 
         var config = btn.configuration ?? UIButton.Configuration.filled()
         config.title = "\(labelPrefix): \(currentName)"
@@ -887,20 +830,28 @@ final class ShareViewController: UIViewController, UITextFieldDelegate, UITextVi
             UIAction(title: quickTitle, state: selectedTaskListId == nil ? .on : .off) { [weak self] _ in
                 self?.selectedTaskListId = nil
                 self?.refreshTaskListMenu()
+                self?.applyTargetUI()
             }
         ]
         for list in lists {
-            actions.append(UIAction(title: list.title, state: selectedTaskListId == list.id ? .on : .off) { [weak self] _ in
-                self?.selectedTaskListId = list.id
+            actions.append(UIAction(title: list.title, state: selectedTaskListId == list.key ? .on : .off) { [weak self] _ in
+                self?.selectedTaskListId = list.key
                 self?.refreshTaskListMenu()
+                self?.applyTargetUI()
             })
         }
         btn.menu = UIMenu(children: actions)
     }
 
+    private var folderChoices: [CatalogFolder] {
+        if selectedTarget == .task && pickedTask == nil { return [] }
+        return catalog.availableFolders(for: selectedTarget == .task ? pickedTask : nil)
+    }
+
     private func refreshFolderMenu() {
         guard let btn = folderButton else { return }
-        let folders = (catalog.foldersUnlocked == true) ? (catalog.folders ?? []) : []
+        let folders = folderChoices
+        if !folders.contains(where: { $0.id == selectedFolderId }) { selectedFolderId = nil }
         let unfiled = Self.localized("unfiled", fallback: "Unfiled")
         let labelPrefix = Self.localized("folder", fallback: "Folder")
         let currentName = folders.first(where: { $0.id == selectedFolderId })?.name ?? unfiled
@@ -912,12 +863,14 @@ final class ShareViewController: UIViewController, UITextFieldDelegate, UITextVi
         var actions: [UIAction] = [
             UIAction(title: unfiled, state: selectedFolderId == nil ? .on : .off) { [weak self] _ in
                 self?.selectedFolderId = nil
+                self?.filing.unfiled = true
                 self?.refreshFolderMenu()
             }
         ]
         for folder in folders {
             actions.append(UIAction(title: folder.name, state: selectedFolderId == folder.id ? .on : .off) { [weak self] _ in
                 self?.selectedFolderId = folder.id
+                self?.filing.unfiled = false
                 self?.refreshFolderMenu()
             })
         }
@@ -998,8 +951,11 @@ final class ShareViewController: UIViewController, UITextFieldDelegate, UITextVi
         let idx = sender.tag
         guard idx >= 0 && idx < selectedTags.count else { return }
         selectedTags.remove(at: idx)
+        filing.tagsCleared = selectedTags.isEmpty
         refreshTagChips()
     }
+
+    private var pickedTask: CatalogTaskList? { catalog.choices.first { $0.key == selectedTaskListId } }
 
     private func applyTargetUI() {
         guard let payload = activePayload else { return }
@@ -1011,6 +967,7 @@ final class ShareViewController: UIViewController, UITextFieldDelegate, UITextVi
         if case .url = payload { isUrl = true } else { isUrl = false }
         let isClip = isUrl && target == .clip
 
+        updateSave()
         fieldsContainer?.isHidden = isFiles
         filesSummaryLabel?.isHidden = !isFiles
         journalHintLabel?.isHidden = !isJournal
@@ -1023,11 +980,11 @@ final class ShareViewController: UIViewController, UITextFieldDelegate, UITextVi
             titleField?.placeholder = isTask
                 ? Self.localized("taskPlaceholder", fallback: "Task item...")
                 : Self.localized("titlePlaceholder", fallback: "Title (optional)")
-            titleDivider?.isHidden = isTask
-            noteTextView?.isHidden = isTask
+            titleDivider?.isHidden = isTask && !catalog.typed
+            noteTextView?.isHidden = isTask && !catalog.typed
         case .text:
             urlPreviewLabel?.isHidden = true
-            let showTitle = target == .note
+            let showTitle = target == .note || (isTask && catalog.typed)
             titleField?.isHidden = !showTitle
             titleDivider?.isHidden = !showTitle
             noteTextView?.isHidden = false
@@ -1050,9 +1007,11 @@ final class ShareViewController: UIViewController, UITextFieldDelegate, UITextVi
         }
 
         taskListButton?.isHidden = !isTask
-        let showFolder = !isTask && !isJournal && (catalog.foldersUnlocked == true) && !(catalog.folders ?? []).isEmpty
+        let organize = !isTask || pickedTask?.taskDestination?.createsItem == true
+        refreshFolderMenu()
+        let showFolder = organize && !isJournal && !folderChoices.isEmpty
         folderButton?.isHidden = !showFolder
-        tagsRow?.isHidden = isTask
+        tagsRow?.isHidden = !organize
 
         if isFiles {
             view.endEditing(true)
@@ -1081,35 +1040,43 @@ final class ShareViewController: UIViewController, UITextFieldDelegate, UITextVi
         extensionContext?.completeRequest(returningItems: nil)
     }
 
+    @objc private func updateSave() {
+        guard case .text = activePayload else { saveButton?.isEnabled = !saving; return }
+        let body = (noteTextView?.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let title = (titleField?.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        saveButton?.isEnabled = !saving && (!body.isEmpty || (selectedTarget == .note && !title.isEmpty))
+    }
+
     @objc private func saveTapped() {
-        guard !saving, let inbox = stagedInbox, let payload = activePayload else { return }
+        guard !saving, saveButton?.isEnabled == true, let inbox = stagedInbox, let payload = activePayload else { return }
         saving = true
         saveButton?.isEnabled = false
         commitTagInput()
         view.endEditing(true)
 
         let target = selectedTarget
+        let journalDay = target == .journal ? String(Self.stamp.string(from: Date()).prefix(10)) : nil
         let rawTitle = (titleField?.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         let rawText = (noteTextView?.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         let title = String(rawTitle.prefix(Self.maxShortChars))
         let text = String(rawText.prefix(Self.maxTextChars))
-        let taskListId = target == .task ? selectedTaskListId : nil
-        let folderId = (target != .task && target != .journal) ? selectedFolderId : nil
-        let tags = target == .task ? [] : selectedTags
+        let pick = target == .task ? pickedTask : nil
+        let organize = target != .task || pick?.taskDestination?.createsItem == true
+        let folderId = organize && target != .journal
+            ? folderChoices.first(where: { $0.id == selectedFolderId })?.id : nil
+        let tags = organize ? selectedTags : []
         let clipPictures = saveClipPictures
         let canPersistMeta = hasCatalog
         let files = stagedFiles
         stagedFiles = []
-        let tooLarge = stagedTooLarge
-        let limit = stagedLimit
         let groupDir = stagedGroup
 
         composeSheet?.isHidden = true
         card.isHidden = false
 
         Task {
-            if target == .task, let groupDir {
-                Self.writeLastPick(taskListId, in: groupDir)
+            if target == .task, canPersistMeta, let groupDir {
+                Self.writeLastPick(pick?.key, in: groupDir)
             }
             if target == .clip, canPersistMeta, let groupDir {
                 Self.writeClipPictures(clipPictures, in: groupDir)
@@ -1123,24 +1090,25 @@ final class ShareViewController: UIViewController, UITextFieldDelegate, UITextVi
                     "target": target.rawValue,
                 ]
                 if !title.isEmpty { fields["title"] = title }
-                if target != .task && !text.isEmpty { fields["text"] = text }
+                if (target != .task || catalog.typed) && !text.isEmpty { fields["text"] = text }
                 if target == .clip { fields["clipPictures"] = clipPictures }
-                if let taskListId { fields["taskListId"] = taskListId }
+                pick?.attach(to: &fields)
                 if let folderId { fields["folderId"] = folderId }
                 if !tags.isEmpty { fields["tags"] = tags }
+                if let journalDay { fields["journalDay"] = journalDay }
                 if Self.write(fields, inbox: inbox) { written += 1 }
 
-            case .text(let originalBody):
-                let finalBody = text.isEmpty ? originalBody : text
+            case .text:
                 var fields: [String: Any] = [
                     "kind": "text",
-                    "text": finalBody,
+                    "text": text,
                     "target": target.rawValue,
                 ]
-                if target == .note && !title.isEmpty { fields["title"] = title }
-                if let taskListId { fields["taskListId"] = taskListId }
+                if (target == .note || target == .task) && !title.isEmpty { fields["title"] = title }
+                pick?.attach(to: &fields)
                 if let folderId { fields["folderId"] = folderId }
                 if !tags.isEmpty { fields["tags"] = tags }
+                if let journalDay { fields["journalDay"] = journalDay }
                 if Self.write(fields, inbox: inbox) { written += 1 }
 
             case .photos, .files:
@@ -1154,24 +1122,23 @@ final class ShareViewController: UIViewController, UITextFieldDelegate, UITextVi
                     ]
                     if target == .note || target == .journal {
                         fields["group"] = group
+                        if let journalDay { fields["journalDay"] = journalDay }
                         if target == .note && !title.isEmpty { fields["title"] = title }
                         if !text.isEmpty { fields["text"] = text }
                     }
-                    if let folderId { fields["folderId"] = folderId }
-                    if !tags.isEmpty { fields["tags"] = tags }
-                    if Self.finish(fields, tmp: file.tmp, id: file.id, inbox: inbox) {
-                        written += 1
+                    if target == .files {
+                        filing.apply(to: &fields, folderId: folderId, tags: tags)
+                    } else {
+                        if let folderId { fields["folderId"] = folderId }
+                        if !tags.isEmpty { fields["tags"] = tags }
                     }
+                    if Self.finish(fields, tmp: file.tmp, id: file.id, inbox: inbox) { written += 1 }
+                    else { missing.add(file.name, index: written) }
                 }
             }
 
-            let outcome: Outcome
-            if tooLarge > 0 {
-                outcome = .tooLarge(limit: limit)
-            } else {
-                outcome = written > 0 ? .saved : .failed
-            }
-            await self.confirm(outcome)
+            let result = shareCompletion(selected: max(1, selectedFiles), staged: max(1, files.count), written: written, oversizedLimit: missing.limit)
+            await self.confirm(result, pendingTask: target == .task)
             self.extensionContext?.completeRequest(returningItems: nil)
         }
     }
@@ -1195,22 +1162,39 @@ final class ShareViewController: UIViewController, UITextFieldDelegate, UITextVi
 
     func textViewDidChange(_ textView: UITextView) {
         if textView === noteTextView {
+            updateSave()
             notePlaceholderLabel?.isHidden = !textView.text.isEmpty
         }
     }
 
-    private func confirm(_ outcome: Outcome) async {
+    private func shareLimitMessage(_ limit: Int) -> String {
+        if limit == Self.maxFileBytes {
+            return Self.localized("shareLimit", fallback: "Share up to 5 MB per file on Free or 100 MB on Pro. For a larger file on Pro, open Files in PrivacyNotes and check your upload limit before tapping + (Upload).")
+        }
+        return Self.localized("tooLarge", fallback: "Your plan allows up to {{limit}} MB per file.")
+            .replacingOccurrences(of: "{{limit}}", with: String(max(1, limit / 1_000_000)))
+    }
+
+    private func confirm(_ outcome: Outcome, pendingTask: Bool = false) async {
         let message: String
         let symbol: String
         let tint: UIColor
         let seconds: Double
         switch outcome {
+        case .saved where pendingTask:
+            (message, symbol, tint, seconds) = (Self.localized("pendingTask", fallback: "Open PrivacyNotes to finish saving this task."), "clock", .label, 1.5)
         case .saved:
             (message, symbol, tint, seconds) = (Self.localized("saved", fallback: "Saved to PrivacyNotes"), "checkmark.circle.fill", .systemGreen, 0.9)
+        case .partial(let saved, let total):
+            var text = Self.localized("partial", fallback: "Saved {{saved}} of {{total}}. These items were skipped.")
+                .replacingOccurrences(of: "{{saved}}", with: String(saved))
+                .replacingOccurrences(of: "{{total}}", with: String(total))
+            if !missing.names.isEmpty { text += "\n" + missing.names.joined(separator: ", ") }
+            if let limit = missing.limit { text += "\n" + shareLimitMessage(limit) }
+            (message, symbol, tint, seconds) = (text, "exclamationmark.triangle.fill", .systemOrange, 4)
         case .tooLarge(let limit):
-            let megabytes = String(max(1, limit / 1_000_000))
-            let text = Self.localized("tooLarge", fallback: "Too large. Maximum is {{limit}} MB per file.").replacingOccurrences(of: "{{limit}}", with: megabytes)
-            (message, symbol, tint, seconds) = (text, "exclamationmark.triangle.fill", .systemOrange, 2.2)
+            let text = ([shareLimitMessage(limit)] + missing.names).joined(separator: "\n")
+            (message, symbol, tint, seconds) = (text, "exclamationmark.triangle.fill", .systemOrange, 4)
         case .failed:
             (message, symbol, tint, seconds) = (Self.localized("failed", fallback: "Could not save to PrivacyNotes"), "exclamationmark.circle.fill", .systemRed, 1.8)
         }
@@ -1317,7 +1301,7 @@ final class ShareViewController: UIViewController, UITextFieldDelegate, UITextVi
         let url = group.appendingPathComponent("ShareMeta", isDirectory: true).appendingPathComponent("ShareLastPick")
         guard let text = try? String(contentsOf: url, encoding: .utf8) else { return nil }
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        return UUID(uuidString: trimmed) != nil ? trimmed : nil
+        return trimmed.utf8.count <= 64 ? trimmed : nil
     }
 
     private static func writeLastPick(_ id: String?, in group: URL) {
@@ -1327,11 +1311,7 @@ final class ShareViewController: UIViewController, UITextFieldDelegate, UITextVi
             try? FileManager.default.removeItem(at: target)
             return
         }
-        try? FileManager.default.createDirectory(at: meta, withIntermediateDirectories: true, attributes: protectedFolder)
-        var excluded = URLResourceValues()
-        excluded.isExcludedFromBackup = true
-        var metaURL = meta
-        try? metaURL.setResourceValues(excluded)
+        guard FileManager.default.fileExists(atPath: meta.appendingPathComponent("ShareCatalog.json").path) else { return }
         if let data = id.data(using: .utf8) {
             try? data.write(to: target, options: [.atomic, .completeFileProtection])
         }
@@ -1350,11 +1330,11 @@ final class ShareViewController: UIViewController, UITextFieldDelegate, UITextVi
         return (group, inbox, limit)
     }
 
-    private static func saveAllImmediate(providers: [NSItemProvider], itemText: String?, inbox: URL, limit: Int) async -> Outcome {
+    private static func saveAllImmediate(providers: [NSItemProvider], itemText: String?, inbox: URL, limit: Int) async -> (Outcome, MissingShares) {
+        var missing = MissingShares()
         var urls: [URL] = []
         var texts: [String] = []
-        var files = 0
-        var tooLarge = 0
+        var files = 0, selected = 0, stagedCount = 0
 
         for provider in providers.prefix(maxFiles + 1) {
             if let url = await webURL(provider) {
@@ -1362,28 +1342,36 @@ final class ShareViewController: UIViewController, UITextFieldDelegate, UITextVi
             } else if let text = await plainText(provider) {
                 texts.append(text)
             } else if files < maxFiles, let type = fileType(provider) {
+                selected += 1
                 switch await stageFile(provider, type: type, index: files, limit: limit, inbox: inbox) {
                 case .staged(let staged):
+                    stagedCount += 1
                     let item: [String: Any] = ["kind": "file", "name": staged.name, "mime": staged.mime]
                     if finish(item, tmp: staged.tmp, id: staged.id, inbox: inbox) { files += 1 }
-                case .tooLarge: tooLarge += 1
-                case .failed: break
+                    else { missing.add(staged.name, index: selected - 1) }
+                case .tooLarge: missing.add(provider.suggestedName, index: selected - 1, oversized: limit)
+                case .failed: missing.add(provider.suggestedName, index: selected - 1)
                 }
             }
         }
 
         let shared = texts.joined(separator: "\n\n").trimmingCharacters(in: .whitespacesAndNewlines)
         var written = files
-        for url in urls {
+        selected += urls.count
+        stagedCount += urls.count
+        for (index, url) in urls.enumerated() {
             let title = itemText ?? (shared == url.absoluteString ? "" : shared)
             if write(["kind": "url", "url": url.absoluteString, "title": String(title.prefix(maxShortChars))], inbox: inbox) { written += 1 }
+            else { missing.add(url.host, index: index) }
         }
         let note = shared.isEmpty && files == 0 ? (itemText ?? "") : shared
         if urls.isEmpty && !note.isEmpty {
+            selected += 1
+            stagedCount += 1
             if write(["kind": "text", "text": String(note.prefix(maxTextChars))], inbox: inbox) { written += 1 }
+            else { missing.add(nil, index: selected - 1) }
         }
-        if tooLarge > 0 { return .tooLarge(limit: limit) }
-        return written > 0 ? .saved : .failed
+        return (shareCompletion(selected: selected, staged: stagedCount, written: written, oversizedLimit: missing.limit), missing)
     }
 
     private static func plainText(_ provider: NSItemProvider) async -> String? {
@@ -1417,33 +1405,27 @@ final class ShareViewController: UIViewController, UITextFieldDelegate, UITextVi
     private static func stageFile(_ provider: NSItemProvider, type: UTType, index: Int, limit: Int, inbox: URL) async -> StageResult {
         let id = UUID().uuidString
         let tmp = inbox.appendingPathComponent(".tmp-\(id)", isDirectory: true)
-        var overLimit = false
-        let copiedName: String?? = await withCheckedContinuation { done in
+        let copy: Result<String, SharePayloadError> = await withCheckedContinuation { done in
             _ = provider.loadFileRepresentation(forTypeIdentifier: type.identifier) { source, _ in
-                guard let source,
-                      let size = try? source.resourceValues(forKeys: [.fileSizeKey]).fileSize,
-                      size > 0
-                else { done.resume(returning: nil); return }
-                guard size <= limit else {
-                    overLimit = true
-                    done.resume(returning: nil)
-                    return
-                }
+                guard let source else { done.resume(returning: .failure(.unreadable)); return }
+                guard (try? FileManager.default.createDirectory(at: tmp, withIntermediateDirectories: false, attributes: protectedFolder)) != nil
+                else { done.resume(returning: .failure(.unreadable)); return }
                 do {
-                    try FileManager.default.createDirectory(at: tmp, withIntermediateDirectories: true, attributes: protectedFolder)
                     let payload = tmp.appendingPathComponent("payload")
-                    try FileManager.default.copyItem(at: source, to: payload)
+                    try copySharePayload(from: source, to: payload, limit: limit)
                     try protect(payload)
-                    let own = source.lastPathComponent
-                    done.resume(returning: .some(own.isEmpty ? nil : own))
+                    done.resume(returning: .success(source.lastPathComponent))
                 } catch {
-                    done.resume(returning: nil)
+                    try? FileManager.default.removeItem(at: tmp)
+                    done.resume(returning: .failure(error as? SharePayloadError ?? .unreadable))
                 }
             }
         }
-        guard let copiedName else {
-            try? FileManager.default.removeItem(at: tmp)
-            return overLimit ? .tooLarge : .failed
+        let copiedName: String?
+        switch copy {
+        case .success(let name): copiedName = name.isEmpty ? nil : name
+        case .failure(.tooLarge): return .tooLarge
+        case .failure(.unreadable): return .failed
         }
         let ext = type.preferredFilenameExtension.map { ".\($0)" } ?? ""
         let name: String

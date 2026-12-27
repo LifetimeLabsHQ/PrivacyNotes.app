@@ -1,4 +1,4 @@
-import { serializeLoginBody } from '../LoginForm';
+import { serializeLoginBody } from '../loginBody';
 import { domainFromUrlString } from '../favicon';
 import { newLoginField, withLoginExtras, type LoginField } from '../loginExtras';
 import { withVaultExpiry } from '../vaultExpiry';
@@ -14,33 +14,9 @@ import { msg as bw } from './bitwarden';
 const msg = (key: string, options: Record<string, unknown> = {}): string => i18n.t(`importLog:keepass.${key}`, options);
 
 /**
- * KeePass XML import: the "KeePass XML (2.x)" file that KeePass 2 writes
- * (File > Export) and that KeePassXC writes (Database > Export > XML File).
- * One parser for both; the two real exports in the tests differ only in the
- * tag separator (KeePass 2 ";", KeePassXC ",").
- *
- * Facts from the real files (KeePass 2.61.1 through KPScript, KeePassXC
- * 2.8.0, 2026-11-12): every value is plain text, `ProtectInMemory="True"`
- * marks the secret ones; times are ISO 8601 in UTC; attachments sit in
- * `Meta/Binaries`, gzip and base64; old versions of an entry sit in its
- * `History`, and an entry names an attachment by `<Binary><Key>name</Key>
- * <Value Ref="0"/></Binary>`; the Recycle Bin is the group whose UUID is `Meta/RecycleBinUUID`
- * (its name is translated, so the UUID is the only safe test).
- *
- * The map: an entry with a username, password, URL or 2FA key is a login,
- * any other entry is a secure note. Groups below the root and the entry's
- * own tags become tags, as a foreign Bitwarden file's folders do. Extra URLs
- * (`KP2A_URL*`, `URL_*`) and custom strings become the login's extra URLs
- * and custom fields, a protected one hidden. The 2FA key comes from `otp`
- * or KeePass 2's own `TimeOtp-*` fields. An expiry date on a login goes into
- * `trackers.vaultExpiry` (secure notes keep it as a plain-text line). Attachments become files: a login's in its Files section (the
- * `files` key `importBlobs` rewrites), a secure note's as file links at the
- * end of its body. One past the largest upload, or one whose `Ref` names no
- * binary, stays behind with a line in the log; history stays behind too.
- * A file that declares a DOCTYPE is refused before it is parsed: no export
- * writes one, and its entities let a 110 KB file expand to 200 million
- * characters inside the parser (beta #155 part 2). The attachments, held all
- * at once, spend from one `ImportBudget` for the file.
+ * Reject DOCTYPE before parsing because entity expansion can exhaust memory.
+ * Attachments share one ImportBudget because they stay in memory together.
+ * Only RecycleBinUUID identifies the recycle bin across translated group names.
  */
 
 /** The KeePass standard strings, which have their own place. */

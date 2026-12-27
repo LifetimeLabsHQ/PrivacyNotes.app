@@ -2,13 +2,13 @@
 # cached forever: a new deploy produces new URLs. Without this rule the
 # browser revalidates every asset on every load (~100 ms per file).
 #
-# Every worker script (pdf.js, the map, the page scan) starts no worker of its
-# own. Without `worker-src` a nested worker falls under `script-src 'self'` and
-# runs under its own script's policy, which has a network. A second policy on
-# purpose: the /* policy below joins it and both apply, so this one narrows
-# that by one directive and copies nothing of it. A page never comes from
-# /assets. The same as `default_policy` and `PDF_WORKER` in script_csp.rs
-# (beta #218). The plugin worker's rule drops it with the page policy.
+# Every worker script under the default policy (the map, the QR scanner, the
+# page scan) starts no worker of its own. Without `worker-src` a nested worker
+# falls under `script-src 'self'` and runs under its own script's policy, which
+# has a network. A second policy on purpose: the /* policy below joins it and
+# both apply, matching `default_policy` in script_csp.rs. The plugin worker and
+# offline worker rules below (including /assets/pdf.worker.*) drop it with the
+# page policy.
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
   Content-Security-Policy: worker-src 'none'
@@ -17,18 +17,6 @@
 # served from the browser cache.
 /version.json
   Cache-Control: no-cache
-
-/auth/connect*
-  Cache-Control: no-store
-  Referrer-Policy: no-referrer
-
-/auth/desktop*
-  Cache-Control: no-store
-  Referrer-Policy: no-referrer
-
-/auth/callback*
-  Cache-Control: no-store
-  Referrer-Policy: no-referrer
 
 # Apple's app-site-association file, which iOS fetches to check that the app
 # may complete a sign-in on this host. It has no extension, so the assets
@@ -54,6 +42,10 @@
 /changelog.md
   Content-Type: text/plain; charset=utf-8
 
+# The plain-text twin of the features directory (alpine/features.ts).
+/features.md
+  Content-Type: text/plain; charset=utf-8
+
 # Same reason, for the two text bundles at the root: Cloudflare serves .txt
 # as a bare "text/plain", and a client that takes the HTTP default for text/*
 # reads UTF-8 answers as latin-1 and mangles every accent in them.
@@ -70,7 +62,7 @@
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY
   Referrer-Policy: strict-origin-when-cross-origin
-  Permissions-Policy: camera=(self), microphone=(self), geolocation=(), payment=(self "https://buy.paddle.com")
+  Permissions-Policy: camera=(self), microphone=(self), geolocation=(), payment=()
   # Strict-Transport-Security is set at the Cloudflare edge (Edge Certificates > HSTS), not here, to avoid a duplicate header.
   # This is the STRICT policy, naming no payment host. It is a fallback only:
   # wrangler.jsonc sets run_worker_first, and withSecurityHeaders() in worker.ts
@@ -81,7 +73,32 @@
   # checkout visibly instead of loosening the app silently. Keep in sync with
   # CSP in worker.ts. This file is the whole policy on the beta site (Pages,
   # no Worker), which reaches /clip-fetch on use.privacynotes.app (GitHub #849).
-  Content-Security-Policy: default-src 'none'; script-src 'self' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; connect-src 'self' data: blob: https://sync.privacynotes.app https://files.privacynotes.app https://releases.privacynotes.app https://maps.privacynotes.app https://plugins.privacynotes.app https://api.pwnedpasswords.com https://challenges.cloudflare.com https://use.privacynotes.app; img-src 'self' data: blob: https://sync.privacynotes.app; frame-src https://challenges.cloudflare.com; font-src 'self' data:; media-src 'self' blob:; worker-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'none'; script-src 'self' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; connect-src 'self' data: blob: https://sync.privacynotes.app https://files.privacynotes.app https://collab.privacynotes.app wss://collab.privacynotes.app https://releases.privacynotes.app https://maps.privacynotes.app https://plugins.privacynotes.app https://api.pwnedpasswords.com https://challenges.cloudflare.com https://use.privacynotes.app; img-src 'self' data: blob: https://sync.privacynotes.app; frame-src https://challenges.cloudflare.com; font-src 'self' data:; media-src 'self' blob:; worker-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
+
+/checkout
+  Cache-Control: no-store
+
+/crypto-checkout
+  Cache-Control: no-store
+  ! Referrer-Policy
+  Referrer-Policy: no-referrer
+
+# Sign-in returns carry a one-time code in the query. After /* with `!` so the
+# default Referrer-Policy is replaced rather than appended after no-referrer.
+/auth/connect*
+  Cache-Control: no-store
+  ! Referrer-Policy
+  Referrer-Policy: no-referrer
+
+/auth/desktop*
+  Cache-Control: no-store
+  ! Referrer-Policy
+  Referrer-Policy: no-referrer
+
+/auth/callback*
+  Cache-Control: no-store
+  ! Referrer-Policy
+  Referrer-Policy: no-referrer
 
 # The plugin worker (Settings > Plugins), the one script that runs WebAssembly.
 # After /* on purpose: `!` removes only a header an earlier rule set, so this
@@ -94,6 +111,24 @@
 /assets/pluginWorker-*
   ! Content-Security-Policy
   Content-Security-Policy: default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'none'; worker-src 'none'
+
+# Untrusted PDFs, private text and vectors stay offline. Match PDF_WORKER and
+# OFFLINE_WORKER in script_csp.rs. Each rule must replace the page policy
+/assets/pdf.worker.*
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'none'; script-src 'self'; connect-src 'none'; worker-src 'none'
+
+/assets/semanticWorker-*
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'none'; script-src 'self'; connect-src 'none'; worker-src 'none'
+
+/assets/replaceWorker-*
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'none'; script-src 'self'; connect-src 'none'; worker-src 'none'
+
+/assets/mermaidWorker-*
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'none'; script-src 'self'; connect-src 'none'; worker-src 'none'
 
 # The beta site (beta.privacynotes.app) and every Pages preview host serve the
 # same pages as privacynotes.app, so a search engine that indexed them would

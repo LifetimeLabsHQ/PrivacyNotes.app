@@ -88,17 +88,17 @@ export function Callout({ tone = 'info', title, action, look = 'tint', className
     );
   }
   return (
-    <div role={tone === 'danger' ? 'alert' : undefined} className={`flex flex-wrap items-center gap-2 rounded-md border px-3 py-2 text-small leading-relaxed text-pn ${BOX[tone]}${className ? ` ${className}` : ''}`}>
-      {/* The message keeps 20rem before the action goes beside it, so on a
-          phone the action wraps below instead of squeezing the text. */}
-      <div className="flex min-w-0 flex-[1_1_20rem] items-start gap-2">
+    <div role={tone === 'danger' ? 'alert' : undefined} className={`flex flex-wrap items-center gap-2 rounded-md border ps-9 pe-3 py-2 text-small leading-relaxed text-pn ${BOX[tone]}${className ? ` ${className}` : ''}`}>
+      {/* Hang the icon in the start padding so a wrapped action lines up
+          with the text without adding another indent to the 20rem wrap threshold. */}
+      <div className="-ms-6 flex min-w-0 flex-[1_1_20rem] items-start gap-2">
         <Glyph className={`mt-0.5 shrink-0 ${INK[tone]}`} aria-hidden="true" />
         <div className="min-w-0 flex-1">
           {title && <p className="font-semibold">{title}</p>}
           {children}
         </div>
       </div>
-      {action && <div className="ms-6 flex max-w-full flex-wrap items-center gap-2 sm:ms-auto">{action}</div>}
+      {action && <div className="flex max-w-full flex-wrap items-center gap-2">{action}</div>}
     </div>
   );
 }
@@ -180,7 +180,7 @@ export function Snackbar({
       {icon && <span className="shrink-0 flex items-center" aria-hidden="true">{icon}</span>}
       <span className="min-w-0 flex-1 leading-snug">{children}</span>
       {actionLabel && (
-        <button type="button" onClick={onAction} className="shrink-0 rounded-full bg-white/20 px-3 py-1 hover:bg-white/30 transition">
+        <button type="button" onClick={onAction} className="shrink-0 rounded-full bg-black/15 px-3 py-1 hover:bg-black/25 transition">
           {actionLabel}
         </button>
       )}
@@ -190,10 +190,10 @@ export function Snackbar({
 
 const BADGE: Record<Tone | 'neutral', string> = {
   neutral: 'bg-track text-pn-muted',
-  info: 'bg-accent/10 text-accent',
-  warning: 'bg-warning/10 text-warning',
-  danger: 'bg-danger/10 text-danger',
-  success: 'bg-success/10 text-success',
+  info: 'bg-accent/10 text-accent-strong',
+  warning: 'bg-warning/10 text-warning-strong',
+  danger: 'bg-danger/10 text-danger-strong',
+  success: 'bg-success/10 text-success-strong',
 };
 
 const BADGE_SOLID: Record<Tone | 'neutral', string> = {

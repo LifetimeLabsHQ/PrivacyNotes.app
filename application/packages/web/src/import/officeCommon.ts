@@ -9,7 +9,7 @@ import { isUntitledStem } from '../exportNames';
 import { tableFillMarker } from '../tableDelimiterRow';
 import { cleanPath } from './importHelpers';
 import { nearestHighlight } from './paletteColor';
-import { zipEntryText } from './zipEntry';
+import { ImportTooLargeError, zipEntryText } from './zipEntry';
 
 /** OLE2 Compound Document header (legacy .xls/.doc, and encrypted OOXML). */
 const OLE2_MAGIC = [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1] as const;
@@ -107,6 +107,44 @@ export function attr(el: Element, name: string): string | null {
   return null;
 }
 
+// Only open known containers. A nested table owns its rows and must not contribute them twice.
+export function* wrappedChildren(parent: Element, name: string, containers: readonly string[]): Generator<Element> {
+  const todo = childElements(parent).reverse();
+  while (todo.length) {
+    const el = todo.pop()!;
+    const tag = localName(el);
+    if (tag === name) yield el;
+    else if (containers.includes(tag)) {
+      const children = childElements(el);
+      for (let i = children.length - 1; i >= 0; i--) todo.push(children[i]!);
+    }
+  }
+}
+
+export function odfRows(table: Element): Generator<Element> {
+  return wrappedChildren(table, 'table-row', ['table-header-rows', 'table-row-group', 'table-rows']);
+}
+
+export function odfValue(cell: Element): string {
+  return attr(cell, 'string-value') || attr(cell, 'date-value') || attr(cell, 'time-value') ||
+    attr(cell, 'boolean-value')?.toUpperCase() || attr(cell, 'value') || '';
+}
+
+export function unsupportedOdfCell(cell: Element, format: 'ods' | 'odt'): boolean {
+  return childElements(cell).some((el) => {
+    const tag = localName(el);
+    if (tag !== 'p') return ['frame', 'object', 'object-ole', 'table', 'list'].includes(tag) || Boolean(el.textContent?.trim());
+    // A paragraph can have both readable text and an embedded object.
+    return descendants(el, 'frame').some((frame) =>
+      format === 'ods' || firstChild(frame, 'object') || firstChild(frame, 'object-ole') ||
+      (!firstChild(frame, 'text-box') && !firstChild(frame, 'image')));
+  });
+}
+
+export function odfCount(el: Element, name: string): number {
+  return Math.max(1, Number.parseInt(attr(el, name) ?? '1', 10) || 1);
+}
+
 /** Look up an entry in a zip by normalized path, falling back to case-insensitive match. */
 export function findZipEntry(zip: JSZip, target: string): JSZip.JSZipObject | null {
   const norm = cleanPath(target);
@@ -143,53 +181,35 @@ function parseValidDate(raw: string | null | undefined): string | null {
   return d.toISOString();
 }
 
-/** Read `created` and `modified` timestamps from OOXML `docProps/core.xml`. */
-export async function readOoxmlDates(
-  zip: JSZip,
-  fallbackIso: string,
-): Promise<{ createdAt: string; updatedAt: string }> {
-  const entry = findZipEntry(zip, 'docProps/core.xml');
-  if (!entry) return { createdAt: fallbackIso, updatedAt: fallbackIso };
-  try {
-    const xml = await zipEntryText(entry);
-    if (/<!DOCTYPE\b/i.test(xml)) return { createdAt: fallbackIso, updatedAt: fallbackIso };
-    const doc = new DOMParser().parseFromString(xml, 'application/xml');
-    if (doc.getElementsByTagName('parsererror').length > 0) {
-      return { createdAt: fallbackIso, updatedAt: fallbackIso };
-    }
-    const created = parseValidDate(descendants(doc, 'created')[0]?.textContent);
-    const modified = parseValidDate(descendants(doc, 'modified')[0]?.textContent);
-    return {
-      createdAt: created ?? modified ?? fallbackIso,
-      updatedAt: modified ?? created ?? fallbackIso,
-    };
-  } catch {
-    return { createdAt: fallbackIso, updatedAt: fallbackIso };
-  }
+export function readOoxmlDates(zip: JSZip, fallbackIso: string) {
+  return readOfficeDates(zip, fallbackIso, 'docProps/core.xml', 'created', 'modified');
 }
 
-/** Read `creation-date` and `date` timestamps from ODF `meta.xml`. */
-export async function readOdfDates(
+export function readOdfDates(zip: JSZip, fallbackIso: string) {
+  return readOfficeDates(zip, fallbackIso, 'meta.xml', 'creation-date', 'date');
+}
+
+async function readOfficeDates(
   zip: JSZip,
   fallbackIso: string,
+  path: string,
+  createdTag: string,
+  modifiedTag: string,
 ): Promise<{ createdAt: string; updatedAt: string }> {
-  const entry = findZipEntry(zip, 'meta.xml');
-  if (!entry) return { createdAt: fallbackIso, updatedAt: fallbackIso };
+  const entry = findZipEntry(zip, path);
+  const fallback = { createdAt: fallbackIso, updatedAt: fallbackIso };
+  if (!entry) return fallback;
   try {
-    const xml = await zipEntryText(entry);
-    if (/<!DOCTYPE\b/i.test(xml)) return { createdAt: fallbackIso, updatedAt: fallbackIso };
-    const doc = new DOMParser().parseFromString(xml, 'application/xml');
-    if (doc.getElementsByTagName('parsererror').length > 0) {
-      return { createdAt: fallbackIso, updatedAt: fallbackIso };
-    }
-    const created = parseValidDate(descendants(doc, 'creation-date')[0]?.textContent);
-    const modified = parseValidDate(descendants(doc, 'date')[0]?.textContent);
+    const doc = parseOfficeXml(await zipEntryText(entry), path);
+    const created = parseValidDate(descendants(doc, createdTag)[0]?.textContent);
+    const modified = parseValidDate(descendants(doc, modifiedTag)[0]?.textContent);
     return {
       createdAt: created ?? modified ?? fallbackIso,
       updatedAt: modified ?? created ?? fallbackIso,
     };
-  } catch {
-    return { createdAt: fallbackIso, updatedAt: fallbackIso };
+  } catch (err) {
+    if (err instanceof ImportTooLargeError) throw err;
+    return fallback;
   }
 }
 
@@ -245,7 +265,8 @@ export async function parseOoxmlRels(
         if (resolved) map.set(id, { target: resolved, external: false, type });
       }
     }
-  } catch {
+  } catch (err) {
+    if (err instanceof ImportTooLargeError) throw err;
     /* ignore unreadable rels */
   }
   return map;
@@ -316,7 +337,8 @@ export function buildPipeTable(
   },
 ): string {
   if (rows.length === 0) return '';
-  const colCount = Math.max(1, ...rows.map((r) => r.length));
+  let colCount = 1;
+  for (const row of rows) colCount = Math.max(colCount, row.length);
   const alignments = options?.alignments ?? [];
 
   const formatRow = (row: readonly string[]): string => {

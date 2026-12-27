@@ -1,16 +1,17 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { LocalNote } from '../db';
 import type { FolderDef } from '../folders';
 import { Snackbar } from '../ui';
 import {
   cacheDuplicateNotePairs,
+  type DuplicatePage,
   clearDuplicatesSession,
   showMoreDuplicates,
   startComparingDuplicates,
   useDuplicatesSession,
 } from './duplicatesSession';
-import { onJobReady, type Job } from './jobs';
+import { jobSession, onJobGone, onJobReady, type Job } from './jobs';
 import { closePluginSheet, usePluginRequest } from './pluginDoors';
 
 const OcrSheet = lazy(() => import('./OcrSheet').then((m) => ({ default: m.OcrSheet })));
@@ -26,9 +27,10 @@ const READY_MS = 10_000;
  * asked for (Remove noise has none) and says "Text is ready" with "Show" when a
  * job ends while its sheet is closed. Every sheet loads on first use.
  */
-export function PluginSheetHost({ noteId, isPro, onUpgrade, onOpenCard, duplicates }: {
-  /** The note open in the editor, where every door sits. */
+export function PluginSheetHost({ noteId: paneId, canStartCleanup, isPro, onUpgrade, onOpenCard, duplicates }: {
+  /** Fallback for a door without an explicit owner. */
   noteId: string | null;
+  canStartCleanup: (id: string) => boolean;
   isPro: boolean | undefined;
   /** The upgrade window, opened on the gate of the plugin asked for. */
   onUpgrade: (trigger: 'ocr' | 'translate' | 'cleanup') => void;
@@ -45,10 +47,22 @@ export function PluginSheetHost({ noteId, isPro, onUpgrade, onOpenCard, duplicat
 }) {
   const { t } = useTranslation('media');
   const request = usePluginRequest();
+  const noteId = request?.noteId || paneId;
   const duplicatesSession = useDuplicatesSession();
+  const cachePage = useCallback((page: DuplicatePage) => cacheDuplicateNotePairs(duplicatesSession.scanId, page), [duplicatesSession.scanId]);
   // A finished job shown again: its id, and the plugin whose sheet shows it.
   const [resume, setResume] = useState<{ id: string; plugin: 'ocr' | 'voice' } | null>(null);
   const [ready, setReady] = useState<Job | null>(null);
+
+  const mounted = useRef(false);
+  useLayoutEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
+  useEffect(() => onJobGone((id) => {
+    setReady((job) => job?.id === id ? null : job);
+    setResume((current) => current?.id === id ? null : current);
+  }), []);
 
   // Only a text can be shown again: a translation stops when its sheet closes.
   useEffect(() => onJobReady((job) => (job.pluginId === 'ocr' || job.pluginId === 'voice') && setReady(job)), []);
@@ -63,9 +77,13 @@ export function PluginSheetHost({ noteId, isPro, onUpgrade, onOpenCard, duplicat
   useEffect(() => {
     if (request?.kind !== 'cleanup') return;
     closePluginSheet();
+    const session = jobSession();
+    const owner = noteId ?? '';
+    const allowed = () => mounted.current && session === jobSession() && canStartCleanup(owner);
     void import('./cleanup')
-      .then((m) => m.startCleanup(request, noteId ?? '', isPro))
+      .then((m) => allowed() ? m.startCleanup({ ...request, noteId: owner, canStartCleanup: allowed }, isPro) : undefined)
       .then((door) => {
+        if (!allowed()) return;
         if (door === 'upgrade') onUpgrade('cleanup');
         else if (door === 'card') onOpenCard('plugins.cleanup');
       });
@@ -131,7 +149,7 @@ export function PluginSheetHost({ noteId, isPro, onUpgrade, onOpenCard, duplicat
             initialNotePairs={duplicatesSession.notePairs}
             visibleCount={duplicatesSession.visibleCount}
             scanId={duplicatesSession.scanId}
-            onScanned={(pairs) => cacheDuplicateNotePairs(duplicatesSession.scanId, pairs)}
+            onScanned={cachePage}
             onShowMore={showMoreDuplicates}
             onNotDuplicates={duplicates.onNotDuplicates}
             onOpenBoth={(a, b) => {

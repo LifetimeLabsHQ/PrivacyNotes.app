@@ -45,10 +45,10 @@ export const extensionKeysEqual = registerMapsEqual;
 
 /** The map with entries cleared. A cleared entry stays as a tombstone, so a
  *  device that still holds it cannot merge it back. */
-export function withoutEntries(keys: ExtensionKeys, names: readonly string[]): ExtensionKeys {
+export function withoutEntries(keys: ExtensionKeys, names: readonly string[], includeUnseen = false): ExtensionKeys {
   const out = { ...keys };
   for (const name of names) {
-    if (out[name]?.v === null || !out[name]) continue;
+    if (out[name]?.v === null || (!includeUnseen && !out[name])) continue;
     out[name] = { v: null, at: stampAfter(out[name]?.at) };
   }
   return out;

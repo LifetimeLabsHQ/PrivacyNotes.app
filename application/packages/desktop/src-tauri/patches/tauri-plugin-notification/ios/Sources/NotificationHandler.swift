@@ -9,10 +9,19 @@ public class NotificationHandler: NSObject, NotificationHandlerProtocol {
 
   public weak var plugin: Plugin?
 
+  private let mapLock = NSLock()
   private var notificationsMap = [String: Notification]()
 
   internal func saveNotification(_ key: String, _ notification: Notification) {
+    mapLock.lock()
+    defer { mapLock.unlock() }
     notificationsMap.updateValue(notification, forKey: key)
+  }
+
+  private func savedNotification(_ key: String) -> Notification? {
+    mapLock.lock()
+    defer { mapLock.unlock() }
+    return notificationsMap[key]
   }
 
   public func requestPermissions(with completion: ((Bool, Error?) -> Void)? = nil) {
@@ -33,7 +42,7 @@ public class NotificationHandler: NSObject, NotificationHandlerProtocol {
     let notificationData = toActiveNotification(notification.request)
     try? self.plugin?.trigger("notification", data: notificationData)
 
-    if let options = notificationsMap[notification.request.identifier] {
+    if let options = savedNotification(notification.request.identifier) {
       if options.silent ?? false {
         return UNNotificationPresentationOptions.init(rawValue: 0)
       }
@@ -78,7 +87,7 @@ public class NotificationHandler: NSObject, NotificationHandlerProtocol {
   func toActiveNotification(_ request: UNNotificationRequest) -> ActiveNotification {
     // The map holds only what this process scheduled: a notification that
     // a previous launch scheduled is delivered and tapped without an entry.
-    let notificationRequest = notificationsMap[request.identifier]
+    let notificationRequest = savedNotification(request.identifier)
     return ActiveNotification(
       id: Int(request.identifier) ?? -1,
       title: request.content.title,

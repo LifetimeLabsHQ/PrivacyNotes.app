@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Scan } from '../icons';
-import { proUnlocked } from '../demo';
+import { credentialKey, proUnlocked } from '../demo';
 import { useCopyToClipboard } from '../clipboard';
 import { FIELD_CLASS } from '../formFields';
 import { Button, PluginSheet, StatusLine } from '../ui';
@@ -9,13 +9,15 @@ import { cancelJob, dropJob, memoryLooksLow, onJobGone, startJob, useJobs, watch
 import { checkKeptPlugin } from './pluginManager';
 import { pluginFlagOn, pluginState } from './pluginState';
 import { pluginEntry } from './registry';
+import { checkOcrBytes } from './ocrLimits';
 import { ocrImage } from './ocr';
+import { attachmentIndexOn } from '../search/attachmentSearch';
 import type { OcrRequest } from './pluginDoors';
 
 /**
  * The Text in pictures sheet. It runs as a job, so closing the sheet does not stop
  * it; a job that ends while it is closed says "Text is ready" (PluginSheetHost).
- * Nothing is written into the note without a tap, and the text is stored nowhere else.
+ * Nothing is written into the note without a tap; search inside files keeps it sealed.
  */
 
 /** Apple Vision prepares its model once per app install: the first call takes 12 to 28 s. */
@@ -23,7 +25,7 @@ const WARM_KEY = 'privacynotes.plugin.ocr.warm';
 
 function isWarm(): boolean {
   try {
-    return localStorage.getItem(WARM_KEY) === '1';
+    return localStorage.getItem(credentialKey(WARM_KEY)) === '1';
   } catch {
     return true;
   }
@@ -37,35 +39,47 @@ function isWarm(): boolean {
 const jobRequests = new Map<string, Pick<OcrRequest, 'insert' | 'primary'>>();
 onJobGone((id) => jobRequests.delete(id));
 
-/** A job's result: the text, and for a PDF longer than one run reads, how far it got. */
-type OcrResult = { text: string; read?: number; pages?: number };
+/** A job's result: the text, for a PDF each page's text too, and for a PDF longer than one run reads, how far it got. */
+type OcrResult = { text: string; byPage?: { page: number; text: string }[]; read?: number; pages?: number };
 
 /** The work of one request: every page's text, joined. A page with a text layer needs no OCR. */
-function ocrRun(request: OcrRequest, engine: 'apple' | 'web') {
+export function ocrRun(request: OcrRequest, engine: 'apple' | 'web') {
   return async ({ signal, progress }: { signal: AbortSignal; progress: (p: { done: number; total: number }) => void }): Promise<OcrResult> => {
     const bytes = await request.load();
+    signal.throwIfAborted();
     if (!bytes) throw new Error('read-failed');
     const result: OcrResult = { text: '' };
     if (request.source === 'picture') {
       progress({ done: 0, total: 1 });
+      checkOcrBytes(bytes.byteLength);
       result.text = await ocrImage(bytes.slice().buffer, engine, signal);
     } else {
       const { readPdfForOcr } = await import('../PdfPages');
-      const pages: string[] = [];
+      const byPage: { page: number; text: string }[] = [];
       for await (const page of readPdfForOcr(bytes.slice())) {
         signal.throwIfAborted();
         progress({ done: page.page - 1, total: page.total });
-        if (page.text !== null) pages.push(page.text);
-        else if (page.png) pages.push(await ocrImage(page.png, engine, signal));
+        const text = page.text ?? (page.png ? await ocrImage(page.png, engine, signal) : '');
+        if (text) byPage.push({ page: page.page, text });
         if (page.pages > page.total) Object.assign(result, { read: page.total, pages: page.pages });
       }
-      result.text = pages.filter(Boolean).join('\n\n');
+      result.byPage = byPage;
+      result.text = byPage.map((p) => p.text).join('\n\n');
     }
+    signal.throwIfAborted();
     if (engine === 'apple') {
       try {
-        localStorage.setItem(WARM_KEY, '1');
+        localStorage.setItem(credentialKey(WARM_KEY), '1');
       } catch {
         // A private window: the next first call says it again.
+      }
+    }
+    if (attachmentIndexOn()) {
+      try {
+        const { keepJobText } = await import('../search/keepJobText');
+        await keepJobText(request, signal, request.source === 'pdf' ? { source: 'pdf', text: result.text, pages: result.byPage } : { source: 'ocr', text: result.text });
+      } catch {
+        // Search inside files misses this one; the text itself is the result.
       }
     }
     return result;
@@ -111,6 +125,7 @@ export function OcrSheet({ request, noteId, resumeJob, isPro, onUpgrade, onOpenC
       }
       if (engine === 'web') {
         if (pluginState('ocr').status !== 'on') await checkKeptPlugin('ocr', true);
+        if (!live) return;
         if (pluginState('ocr').status !== 'on') {
           onOpenCard();
           onClose();
@@ -121,7 +136,6 @@ export function OcrSheet({ request, noteId, resumeJob, isPro, onUpgrade, onOpenC
         onClose();
         return;
       }
-      if (!live) return;
       const id = startJob('ocr', noteId, ocrRun(request, engine));
       jobRequests.set(id, { insert: request.insert, primary: request.primary });
       setJobId(id);
@@ -205,7 +219,7 @@ export function OcrSheet({ request, noteId, resumeJob, isPro, onUpgrade, onOpenC
       {!go ? (
         <p className="text-body text-pn-soft">{t('lowMemoryWarn')}</p>
       ) : job?.status === 'error' ? (
-        <StatusLine tone="danger">{t(job.error === 'worker-died' ? 'lowMemory' : 'readFailed')}</StatusLine>
+        <StatusLine tone="danger">{t(job.error === 'worker-died' ? 'lowMemory' : job.error === 'bad-size' ? 'ocrTooLarge' : 'readFailed')}</StatusLine>
       ) : busy ? (
         <StatusLine busy>
           {job?.status === 'waiting'

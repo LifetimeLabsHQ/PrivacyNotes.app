@@ -196,8 +196,6 @@ export function MedicationEditor({ initial, remind: initialRemind, supply, runsO
     </div>
   );
 
-  // Hairlines part what it is, when it is taken, and the supply, where a
-  // boxed schedule used to stand.
   const part = 'flex flex-col gap-3 pt-4 border-t border-divider';
 
   return (

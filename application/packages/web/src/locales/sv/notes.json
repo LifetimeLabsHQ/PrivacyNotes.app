@@ -45,6 +45,7 @@
   "vaultNew": {
     "ariaLabel": "Nytt objekt i valvet",
     "sshKey": "SSH-nyckel",
+    "custom": "Eget objekt",
     "generator": "Generator"
   },
   "totpAttach": {
@@ -89,18 +90,31 @@
     "bookmark": "Bokmärke",
     "clipPage": "Klipp webbsida",
     "contact": "Kontakt",
-    "event": "Händelse"
+    "event": "Händelse",
+    "moreVaultItems": "Fler valvobjekt",
+    "moreCanvases": "Fler ritytor",
+    "vaultItemsTitle": "Valvobjekt",
+    "canvasesTitle": "Ritytor"
   },
   "vaultFilter": {
+    "ratingFailed": "Vissa lösenord kunde inte kontrolleras.",
+    "ratingPending": "Kontrollerar lösenordsstyrkan",
+    "expiring": "Går snart ut",
+    "http": "HTTP-webbplatser",
+    "noCode": "Ingen kod eller passkey sparad här",
     "label": "Filtrera Valv efter typ",
     "all": "Alla",
     "logins": "Inloggningar",
     "passkeys": "Passkeys",
+    "totp": "2FA-koder",
     "cards": "Kort",
     "personas": "Personor",
     "identities": "Identiteter",
     "keys": "Nycklar",
     "wifi": "Wi-Fi-nätverk",
+    "custom": "Egna objekt",
+    "softwareLicenses": "Programlicenser",
+    "healthChecks": "Säkerhetskontroller",
     "weak": "Svaga lösenord",
     "leaked": "Läckta lösenord",
     "reused": "Återanvända lösenord"
@@ -117,6 +131,9 @@
     "autoDelete": "Radera automatiskt efter 30 dagar",
     "replacedTitle": "Kopior av raderade anteckningar"
   },
+  "smartViews": {
+    "title": "Smarta vyer"
+  },
   "search": {
     "sortOptions": "Sorterings- och visningsalternativ",
     "placeholderAll": "Sök överallt…",
@@ -129,6 +146,30 @@
     "placeholderEvents": "Sök bland händelser…",
     "placeholderDrawings": "Sök bland ritytor…",
     "resultCount_other": "{{formatted}} resultat",
+    "clearFilter": "Rensa filtret {{filter}}",
+    "closeMatches": "Visar nära träffar för ”{{words}}”",
+    "modeLabel": "Sökläge",
+    "modeSmart": "Smart",
+    "modeExact": "Exakt",
+    "matchedByMeaning": "Matchade efter innebörd",
+    "filters": "Filter",
+    "saveView": "Spara vy",
+    "editView": "Redigera vy",
+    "replaceAcross": "Ersätt i flera anteckningar",
+    "files": {
+      "title": "Sök i filer",
+      "saveFailed": "Kunde inte spara din inställning för filsökning. Försök igen.",
+      "clearFailed": "Kunde inte radera filindexet. Slå på och av filsökning för att försöka igen.",
+      "desc": "Sök i PDF-filer som lagras på den här enheten och text som du extraherar från bilder och inspelningar medan detta är på. Sökindexet är krypterat på den här enheten. Det hoppar över valvobjekt, PIN-skyddade anteckningar och skyddade avsnitt. Om du stänger av detta raderas indexet.",
+      "reading": "Läser PDF {{current}} av {{total}}",
+      "searchable_other": "{{count}} filer sökbara",
+      "none": "Inga sökbara filer på den här enheten ännu",
+      "pdfPage": "PDF · s. {{page}}",
+      "ocr": "OCR · {{name}}",
+      "ocrPicture": "OCR · bild",
+      "transcript": "Transkription · {{name}}",
+      "searchable_one": "{{count}} fil sökbar"
+    },
     "resultCount_one": "{{formatted}} resultat"
   },
   "selection": {
@@ -187,6 +228,7 @@
     "lists_other": "listor",
     "tasks_one": "uppgift",
     "tasks_other": "uppgifter",
+    "openTotal": "öppna totalt",
     "today": "idag"
   },
   "toast": {
@@ -194,8 +236,8 @@
     "imageError": "Bildfel: {{error}}",
     "uploadFailedFor": "Uppladdningen misslyckades för ”{{filename}}”: {{error}}",
     "uploadsHeld": "Du har nått dagens uppladdningsgräns. Dina bilder och filer är säkra på den här enheten och laddas upp efter {{time}}.",
-    "importedSyncing_one": "Importerade {{count}} anteckning. Synkar…",
-    "importedSyncing_other": "Importerade {{count}} anteckningar. Synkar…",
+    "importedSyncing_one": "Importerade {{count}} objekt.",
+    "importedSyncing_other": "Importerade {{count}} objekt.",
     "addedTag_one": "Lade till #{{tag}} på {{count}} objekt",
     "addedTag_other": "Lade till #{{tag}} på {{count}} objekt",
     "restoreSummary": "Återställt. {{added}} tillagda, {{updated}} uppdaterade, {{unchanged}} redan aktuella."
@@ -217,12 +259,14 @@
       "partial": "En del av din kryptobetalning har kommit fram. Skicka resten på betalningssidan innan länken går ut.",
       "ended": "Din länk för kryptobetalning gick ut innan en fullständig betalning kom fram.",
       "paid": "Din kryptobetalning är bekräftad. Pro är på.",
+      "seatWaiting": "Väntar på din kryptobetalning för platser. Dina platser aktiveras när den bekräftas.",
+      "seatSeen": "Kryptobetalningen för platser syns. Dina platser aktiveras när nätverket bekräftar den, oftast inom en timme för Bitcoin.",
+      "seatPaid": "Din kryptobetalning för platser är bekräftad. Dina nya platser är redo under Inställningar > Konto och synk.",
       "openPayment": "Betalningssida"
     },
     "snapshotPaused": "Anteckningshistoriken är pausad. Din Pro-plan verkar inaktiv. Nya ändringar sparas inte som versioner förrän Pro är återställt.",
     "restorePro": "Återställ Pro",
-    "storagePastDue": "Betalningen för din lagringsprenumeration misslyckades. Uppdatera ditt kort i Paddle så att du inte förlorar extrautrymmet.",
-    "updateCard": "Uppdatera kort"
+    "storagePastDue": "Din betalning för lagring är förfallen. Uppdatera din betalningsmetod för att behålla extrautrymmet."
   },
   "sidebar": {
     "collapse": "Fäll ihop sidofältet"
@@ -247,6 +291,7 @@
     "selectFile": "Välj en fil att förhandsgranska",
     "uploadFiles": "Eller ladda upp nya filer till ditt krypterade valv.",
     "selectNote": "Välj en anteckning eller skapa en ny.",
+    "selectVaultItem": "Välj ett objekt eller välj {{action}} för att lägga till en inloggning, ett kort eller en nyckel.",
     "selectMarkdown": "Öppna en Markdown-fil för att läsa den här."
   },
   "zen": {
@@ -265,6 +310,8 @@
   },
   "editor": {
     "backToList": "Tillbaka till anteckningslistan",
+    "navigationHistory": "Besökshistorik",
+    "removeVisit": "Ta bort besöket",
     "pageNumber": "Sida {{value}}",
     "backToGrid": "Tillbaka till rutnätet",
     "closeSide": "Stäng den här sidan",
@@ -274,6 +321,7 @@
     "titlePlaceholderIdentity": "t.ex. Privat",
     "titlePlaceholderWifi": "t.ex. Wi-Fi hemma",
     "titlePlaceholderPersona": "t.ex. Shopping",
+    "titlePlaceholderLicense": "Appens eller programmets namn",
     "unlocked": "Upplåst",
     "lock": "Lås",
     "lockNow": "Lås nu",
@@ -295,7 +343,9 @@
     "footerMore": "Visningsalternativ",
     "footerDivider": "Avdelarlinje",
     "footerAlwaysShow": "Visa alltid",
+    "listTotals": "Listsummeringar",
     "charCount": "Antal tecken",
+    "taskProgress": "Uppgiftsstatus",
     "undo": "Ångra",
     "redo": "Gör om",
     "hide": "Dölj",
@@ -318,7 +368,7 @@
     "shortcutDesc": "Öppna det här från andra appar.",
     "noteLinkDesc": "Länka till det här i en annan anteckning.",
     "formatWebPage": "Webbsida",
-    "formatWord": "Word-dokument",
+    "formatWord": "Word",
     "formatPrint": "Skriv ut",
     "formatPicture": "Bild",
     "formatVector": "Vektor",
@@ -326,6 +376,7 @@
     "printTitle": "Skriv ut / Spara som PDF",
     "burnTitle": "Dela och bränn efter läsning",
     "burnDesc": "Engångslänk som förstör sig själv.",
+    "drawingPngLimit": "PNG tillåter upp till {{size}} px per sida. Välj SVG för full storlek.",
     "drawingExportBackground": "Ta med bakgrund",
     "drawingExportDarkMode": "Mörka färger",
     "formatJson": "JSON"
@@ -406,6 +457,10 @@
   "personaTrashMore": "{{count}} till",
   "personaTrash_one": "{{name}} används av inloggningen {{logins}}. Den behåller alla sina uppgifter; bara kopplingen tas bort. Återställ {{name}} från papperskorgen så kommer kopplingen tillbaka.",
   "bulkTrash": {
+    "checked_other": "Radera <highlight>{{count}} markerade objekt</highlight>? Flytta dem till papperskorgen för att återställa dem senare, eller radera dem för alltid.",
+    "hidden_other": "{{count}} markerade objekt ligger utanför det aktuella filtret.",
+    "hidden_one": "{{count}} markerat objekt ligger utanför det aktuella filtret.",
+    "checked_one": "Radera <highlight>{{count}} markerat objekt</highlight>? Flytta det till papperskorgen för att återställa det senare, eller radera det för alltid.",
     "body_one": "Radera <highlight>{{count}} objekt</highlight>? Flytta det till papperskorgen för att återställa det senare, eller radera det för alltid.",
     "body_other": "Radera <highlight>{{count}} objekt</highlight>? Flytta dem till papperskorgen för att återställa dem senare, eller radera dem för alltid.",
     "confirm": "Flytta till papperskorgen",
@@ -424,6 +479,7 @@
   },
   "tagConfirm": {
     "mergeTitle": "Slå ihop taggar",
+    "exactSpelling": "Flera taggar matchar. Skriv taggen exakt som den visas i sidofältet.",
     "mergeConfirm": "Slå ihop",
     "mergeBody_one": "Taggen <highlight>”{{targetTag}}”</highlight> finns redan. Vill du slå ihop <highlight>{{count}} anteckning</highlight> som är taggad ”{{tag}}” med den?",
     "mergeBody_other": "Taggen <highlight>”{{targetTag}}”</highlight> finns redan. Vill du slå ihop <highlight>{{count}} anteckningar</highlight> som är taggade ”{{tag}}” med den?",
@@ -464,7 +520,7 @@
     "relatedMention": "Nämner {{name}}",
     "meaningDoor": "Smarta kopplingar: hitta anteckningar med samma innebörd, med offline-AI",
     "meaningDoorNo": "Visa inte igen",
-    "meaningDoorHidden": "Dolt i alla anteckningar. Smarta kopplingar finns kvar under Inställningar > Nedladdningar > Plugins.",
+    "meaningDoorHidden": "Dolt i alla anteckningar. Smarta kopplingar finns kvar under Inställningar > Appar och plugins > Hantera plugins.",
     "hideSuggestions": "Dölj föreslagna kopplingar",
     "notRelated": "Inte relaterad",
     "notRelatedDone": "Föreslås inte längre",
@@ -486,7 +542,7 @@
     "hotkeysTitle": "Kortkommandon för teckningar",
     "tools": {
       "label": "Ritverktyg",
-      "keepTool": "Behåll verktyget efter ritning",
+      "keepTool": "Behåll verktyget efter att du har ritat",
       "hand": "Flytta ritytan",
       "rectangle": "Rektangel",
       "diamond": "Romb",
@@ -575,8 +631,8 @@
     "splitColHr": "Puls",
     "splitClickHint": "Klicka på en mellantid för att markera den på kartan",
     "downloadGpx": "Ladda ner GPX",
-    "photoPlacePrompt": "Foto taget nära {{place}} - lägg till den här platsen för kartan Platser?",
-    "photoPlacePromptCoords": "Fotot har GPS-koordinater ({{place}}) - lägg till den här platsen för kartan Platser?"
+    "photoPlacePrompt": "Foto taget nära {{place}} - lägga till den här platsen för kartan Platser?",
+    "photoPlacePromptCoords": "Fotot har GPS-koordinater ({{place}}) - lägga till den här platsen för kartan Platser?"
   },
   "vaultPasskey": {
     "forSite": "Passkey för {{rpId}}",
@@ -594,7 +650,7 @@
     "to": "Till",
     "saveAsNote": "Spara som ny anteckning",
     "needPair": "Ladda ner {{language}} · {{size}}",
-    "noModel": "Det här språket kan inte översättas än.",
+    "noModel": "Översättning är inte tillgänglig för det här språket.",
     "nothing": "Den här anteckningen har inga ord att översätta.",
     "turnOn": "Slå på {{language}}",
     "failed": "Det gick inte att översätta den här anteckningen. Försök igen.",
@@ -694,6 +750,7 @@
     "dismissedToast": "Dolde förslag mellan ”{{source}}” och ”{{target}}”",
     "showMoreRows": "Visa {{count}} till",
     "townsLoadFailed": "Kunde inte läsa in ortslistan offline.",
+    "placesMapFailed": "Kunde inte läsa in kartan. Kontrollera anslutningen och försök igen.",
     "lockLayout": "Lås layout",
     "unlockLayout": "Lås upp layout",
     "layoutLocked": "Låst",
@@ -820,7 +877,7 @@
     "groupDiagrams": "Diagram och planer",
     "groupSketch": "Skiss och visuellt",
     "allKinds": "Alla sorter",
-    "filterLabel": "Filtrera rityor efter sort",
+    "filterLabel": "Filtrera ritytor efter sort",
     "drawingSubtitle": "Excalidraw",
     "unitNodes_other": "{{count}} noder",
     "unitSteps_other": "{{count}} steg",
@@ -831,8 +888,8 @@
     "convertToBoard": "Gör om till tavla",
     "convertTitle": "Göra om tankekartan till en fri tavla?",
     "convertBody": "Det här byter från tankekartans automatiska layout till fri placering av kort. Ångra byter tillbaka.",
-    "hotkeysTitle": "Snabbtangenter för ritytan",
-    "doodleHotkeysTitle": "Snabbtangenter för klotter",
+    "hotkeysTitle": "Kortkommandon för ritytan",
+    "doodleHotkeysTitle": "Kortkommandon för klotter",
     "tools": {
       "label": "Verktyg för ritytan",
       "addChild": "Lägg till undernod",
@@ -852,7 +909,7 @@
       "media": "Bildkort",
       "swatch": "Färgprov",
       "paste": "Klistra in kort",
-      "pill": "Start- eller slutpiller",
+      "pill": "Start- eller slutkapsel",
       "decisionNode": "Beslutsromb",
       "groupBox": "Simbanegrupp",
       "panTool": "Panorera ritytan",

@@ -1,21 +1,12 @@
-// Shared word segmentation for scripts without spaces between words (Japanese,
-// Chinese, Thai), used by search.ts and wordCountUtils.ts so both agree on a
-// "word". Without Intl.Segmenter (ICU, in every browser we ship to) it falls
-// back to per-character CJK handling: over-matches, never under-matches.
-// Korean is not CJK here: it delimits words with spaces, so whitespace works.
+// Search and word counts share dictionary boundaries for scripts without
+// spaces between words. Korean uses spaces even when the text mixes in Hanja.
 
-// Han (unified + ext A + compatibility ideographs), Hiragana, Katakana,
-// halfwidth Katakana, and the Thai block (Thai spaces clauses, never words, so
-// ICU segments it by dictionary). Not Hangul, and not the fullwidth
-// Latin/punctuation block.
-const CJK_SOURCE = '\\u3400-\\u4dbf\\u4e00-\\u9fff\\uf900-\\ufaff\\u3040-\\u309f\\u30a0-\\u30ff\\uff66-\\uff9f\\u0e00-\\u0e7f';
-const CJK_TEST = new RegExp(`[${CJK_SOURCE}]`);
-const CJK_SPLIT = new RegExp(`([${CJK_SOURCE}])`, 'g');
+// Keep the fast path for space-delimited scripts. Include supplementary Han
+// and Myanmar extensions, which a BMP block range misses.
+const DICTIONARY_SCRIPT = /[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Thai}\p{sc=Lao}\p{sc=Khmer}\p{sc=Myanmar}]/u;
 
-/** True when the string contains Han, Kana or Thai, i.e. text the space-based
- *  tokenizer and word counter get wrong. */
 export function hasCJK(s: string): boolean {
-  return CJK_TEST.test(s);
+  return DICTIONARY_SCRIPT.test(s);
 }
 
 const wordSegmenter =
@@ -23,21 +14,34 @@ const wordSegmenter =
     ? new Intl.Segmenter(undefined, { granularity: 'word' })
     : null;
 
-/**
- * Word-like segments of a string that contains CJK or Thai. Latin runs
- * segment into their own words, CJK and Thai runs into ICU word units. The
- * segmenter is locale-independent: a note's script is independent of the UI
- * language, so search and word count segment the same way in every UI language.
- */
-export function segmentWords(s: string): string[] {
-  if (wordSegmenter) {
-    const out: string[] = [];
-    for (const seg of wordSegmenter.segment(s)) {
-      if (seg.isWordLike) out.push(seg.segment);
+// Only switch tokenizers for runs that need it. An unrelated Han character
+// elsewhere must not change the boundaries of "state-of-the-art" or "a.b".
+export function segmentWords(s: string, splitOther?: (run: string) => string[]): string[] {
+  const out: string[] = [];
+  for (const run of s.split(/\s+/)) {
+    if (!run) continue;
+    if (!hasCJK(run)) {
+      if (splitOther) {
+        for (const word of splitOther(run)) if (word) out.push(word);
+      } else out.push(run);
+    } else if (wordSegmenter) {
+      for (const seg of wordSegmenter.segment(run)) {
+        if (seg.isWordLike) out.push(seg.segment);
+      }
+    } else {
+      // Preserve the non-dictionary words even on engines without ICU.
+      let word = '';
+      for (const ch of run) {
+        if (!hasCJK(ch)) {
+          word += ch;
+          continue;
+        }
+        if (word) out.push(word);
+        word = '';
+        out.push(ch);
+      }
+      if (word) out.push(word);
     }
-    return out;
   }
-  // Fallback (no Intl.Segmenter): isolate each Han, Kana or Thai character as
-  // its own token and whitespace-split the rest.
-  return s.replace(CJK_SPLIT, ' $1 ').split(/\s+/).filter(Boolean);
+  return out;
 }

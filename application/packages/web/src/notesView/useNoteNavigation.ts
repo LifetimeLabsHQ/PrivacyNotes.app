@@ -1,11 +1,13 @@
+import { requestLeaveVaultEdit } from '../editorMergeGuard';
 import { useCallback, type Dispatch, type RefObject, type SetStateAction } from 'react';
 import type { TFunction } from 'i18next';
 import type { LocalNote } from '../db';
 import { openExternal } from '../openExternal';
 import { noteLinkKey, parseNoteLinkTarget, resolveNoteLinkMatches } from '../noteLinks';
-import { parseLinkBody } from '../linkBody';
+import { bookmarkHttpUrl, parseLinkBody } from '../linkBody';
 import { inSection, sectionOf, shutSectionOfLink } from '../sectionLock';
-import { noteSpace } from '../spaces';
+import { folderSpaces, liveSpaceIds, noteSpace, type SpaceId } from '../spaces';
+import { loadLocalSettings } from '../userSettings';
 import type { View } from '../views';
 import { matchesVaultFilter } from '../loginBody';
 import { noteLinkName, opensBookmarkOnClick } from '../notesViewUtils';
@@ -15,12 +17,30 @@ import type { useShellState } from './useShellState';
 import type { useSpacesState } from './useSpacesState';
 import type { useNoteLists } from './useNoteLists';
 
+type SpaceSwitch = Pick<ReturnType<typeof useSpacesState>, 'filterSpace' | 'setActiveSpace' | 'spaceName'> & {
+  flashToast: (text: string) => void;
+  t: TFunction<'notes'>;
+};
+
+// An automatic space switch can otherwise look like items have disappeared.
+export function switchToNoteSpace(target: SpaceId | undefined, { filterSpace, setActiveSpace, spaceName, flashToast, t }: SpaceSwitch) {
+  if (!target || target === filterSpace) return;
+  setActiveSpace(target);
+  flashToast(t('shell:spaces.switchedToSpace', { space: spaceName(target) }));
+}
+
+type RevealOptions = {
+  openBookmark?: boolean;
+  selectBookmarkForEdit?: (id: string) => Promise<void>;
+};
+
 /**
  * Opening a template and revealing any note from outside the current list (clearing blocking filters,
  * switching pillar or Space, and opening unlocked bookmarks).
  */
 export function useNoteReveal(args: {
   shell: ReturnType<typeof useShellState>;
+  sideNoteId?: string | null;
   spacesBag: ReturnType<typeof useSpacesState>;
   openTabs: ReturnType<typeof useOpenTabs>;
   tabFollowRef: RefObject<string | null>;
@@ -28,13 +48,13 @@ export function useNoteReveal(args: {
   inScope: (n: LocalNote) => boolean;
   t: TFunction<'notes', undefined>;
 }) {
-  const { shell, spacesBag, openTabs, tabFollowRef, isNoteLocked, inScope, t } = args;
+  const { shell, spacesBag, openTabs, tabFollowRef, isNoteLocked, inScope, sideNoteId, t } = args;
   const {
-    view, setView, openItemsInTabs, setSelectedId, setDrawerOpen, setSelectedTag, setSelectedFolder, flashToast, search,
+    view, setView, openItemsInTabs, selectedId, setSelectedId, setDrawerOpen, setSelectedTag, setSelectedFolder, flashToast, search,
     setSearch, vaultFilter, setVaultFilter, canvasFilter, setCanvasFilter, linkTargetRef,
   } = shell;
   const { filterSpace, spaceOfFolder, setActiveSpace, spaceName } = spacesBag;
-  const openTemplate = useCallback(
+  const openTemplateNow = useCallback(
     (id: string) => {
       if (view === 'trash' || view === 'markdown' || view === 'calendar') setView('all');
       if (openItemsInTabs || openTabs.tabs.length > 0) {
@@ -51,10 +71,10 @@ export function useNoteReveal(args: {
   // Shared by the note-link jump and ID & Sync's "Open": both arrive from
   // outside the list, so both must clear whatever scope would bounce the
   // selection straight back.
-  const revealNote = useCallback(
-    (match: LocalNote, opts?: { openBookmark?: boolean }) => {
+  const revealNoteNow = useCallback(
+    (match: LocalNote, opts?: RevealOptions, target?: SpaceId) => {
       if (match.type === 'template' && match.trashed !== 1) {
-        openTemplate(match.id);
+        openTemplateNow(match.id);
         return;
       }
       // A bookmark is a URL, not an editor document: selecting it would land
@@ -63,7 +83,7 @@ export function useNoteReveal(args: {
       // its address stays behind the PIN. A shortcut passes `openBookmark: false`
       // and lands on the bookmark's own editor in its pillar.
       const bookmarkUrl =
-        opensBookmarkOnClick(match, isNoteLocked(match)) ? parseLinkBody(match.body).url : '';
+        opensBookmarkOnClick(match, isNoteLocked(match)) ? bookmarkHttpUrl(parseLinkBody(match.body).url) : '';
       if (opts?.openBookmark !== false) {
         if (bookmarkUrl) {
           openExternal(bookmarkUrl, { browser: true });
@@ -78,9 +98,9 @@ export function useNoteReveal(args: {
         match.trashed === 1 ? 'trash' :
         match.archived === 1 ? 'archive' :
         match.type === 'journal' ? 'journal' :
-        match.type === 'task' ? 'tasks' :
+        match.type === 'task' || match.type === 'taskItem' || match.type === 'taskGroup' ? 'tasks' :
         match.type === 'file' ? 'files' :
-        match.type === 'login' || match.type === 'card' || match.type === 'identity' || match.type === 'ssh-key' || match.type === 'wifi' || match.type === 'persona' ? 'vault' :
+        match.type === 'login' || match.type === 'card' || match.type === 'identity' || match.type === 'ssh-key' || match.type === 'wifi' || match.type === 'persona' || match.type === 'custom' ? 'vault' :
         match.type === 'contact' ? 'contacts' :
         match.type === 'event' ? 'calendar' :
         match.type === 'drawing' || match.type === 'canvas' || match.type === 'doodle' ? 'drawings' :
@@ -98,15 +118,7 @@ export function useNoteReveal(args: {
         setSelectedTag(null);
         setSelectedFolder(null);
       }
-      // A note in another space opens that space, for the same reason, and
-      // says so: a switch nobody asked for otherwise reads as lost items.
-      if (filterSpace && match.trashed !== 1) {
-        const target = noteSpace(match, spaceOfFolder);
-        if (target !== filterSpace) {
-          setActiveSpace(target);
-          flashToast(t('shell:spaces.switchedToSpace', { space: spaceName(target) }));
-        }
-      }
+      if (match.trashed !== 1) switchToNoteSpace(target, { filterSpace, setActiveSpace, spaceName, flashToast, t });
       // Search is left behind either way: the results list is the thing the
       // reader just navigated out of, and testing membership costs a second
       // index query to keep a box that is now stale.
@@ -115,12 +127,35 @@ export function useNoteReveal(args: {
       if (vaultFilter !== 'all' && !matchesVaultFilter(vaultFilter, match, isNoteLocked(match))) setVaultFilter('all');
       if (targetView === 'drawings' && canvasFilter !== 'all' && (isNoteLocked(match) || canvasItemKindOf(match) !== canvasFilter)) setCanvasFilter('all');
       linkTargetRef.current = match.id;
+      if (match.type === 'link' && opts?.selectBookmarkForEdit) {
+        void opts.selectBookmarkForEdit(match.id);
+        return;
+      }
       setSelectedId(match.id);
       setDrawerOpen(false);
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [inScope, search, vaultFilter, canvasFilter, isNoteLocked, filterSpace, spaceOfFolder, spaceName, openTemplate]
+    [inScope, search, vaultFilter, canvasFilter, isNoteLocked, filterSpace, spaceName, openTemplateNow, setActiveSpace]
   );
+  const show = useCallback((id: string, open: () => void, switchesSpace = false) => {
+    if (id !== selectedId && id !== sideNoteId &&
+      requestLeaveVaultEdit(open, (leaving) => switchesSpace || leaving === selectedId)) return;
+    open();
+  }, [selectedId, sideNoteId]);
+  const revealNote = useCallback((match: LocalNote, opts?: RevealOptions) => {
+    const external = opts?.openBookmark !== false && opensBookmarkOnClick(match, isNoteLocked(match)) && bookmarkHttpUrl(parseLinkBody(match.body).url);
+    if (external) return revealNoteNow(match, opts);
+    // Quick add can persist a new root after this render. The draft guard
+    // and the selection must agree on which space the new item belongs to.
+    let folders = spaceOfFolder;
+    if (filterSpace && match.folderId && !folders.has(match.folderId)) {
+      const latest = loadLocalSettings();
+      folders = folderSpaces(latest.folders, latest.itemStyles, new Set(liveSpaceIds(latest.spaceSlots)));
+    }
+    const target = filterSpace ? noteSpace(match, folders) : undefined;
+    show(match.id, () => revealNoteNow(match, opts, target), !!target && target !== filterSpace);
+  }, [filterSpace, isNoteLocked, revealNoteNow, show, spaceOfFolder]);
+  const openTemplate = useCallback((id: string) => show(id, () => openTemplateNow(id)), [openTemplateNow, show]);
   return { openTemplate, revealNote };
 }
 
@@ -132,7 +167,7 @@ export function useNoteNavigation(args: {
   shell: ReturnType<typeof useShellState>;
   noteLists: ReturnType<typeof useNoteLists>;
   isNoteLocked: (n: LocalNote) => boolean;
-  revealNote: (match: LocalNote, opts?: { openBookmark?: boolean }) => void;
+  revealNote: (match: LocalNote, opts?: RevealOptions) => void;
   setPendingHeading: Dispatch<SetStateAction<{ noteId: string; heading: string; code?: undefined } | { noteId: string; code: string; heading?: undefined } | null>>;
   shutViews: ReadonlySet<View>;
   handleSelectView: (next: View) => Promise<void>;
@@ -157,7 +192,7 @@ export function useNoteNavigation(args: {
       const keys = new Set(liveNotes.map((n) => noteLinkKey(noteLinkName(n, isNoteLocked(n)))));
       const { note, heading } = parseNoteLinkTarget(target, (name) => keys.has(noteLinkKey(name)));
       const here = note === '' ? liveNotes.find((n) => n.id === (sourceNoteId ?? selectedId)) : undefined;
-      const matches = here ? [here] : resolveNoteLinkMatches(liveNotes, note, noteLinkName);
+      const matches = here ? [here] : resolveNoteLinkMatches(liveNotes, note, (n) => noteLinkName(n, isNoteLocked(n)));
       if (matches.length === 1) {
         const match = matches[0]!;
         if (match.id !== selectedId) revealNote(match);
@@ -170,7 +205,7 @@ export function useNoteNavigation(args: {
       // A link into a shut section opens its gate; offering to create the
       // note would make a second item of that title (spec section 5).
       const behind = matches.length === 0 && shutViews.size
-        ? shutSectionOfLink(resolveNoteLinkMatches(allLiveNotes, note, noteLinkName), shutViews)
+        ? shutSectionOfLink(resolveNoteLinkMatches(allLiveNotes, note, (n) => noteLinkName(n, true)), shutViews)
         : undefined;
       if (behind) {
         void handleSelectView(behind);

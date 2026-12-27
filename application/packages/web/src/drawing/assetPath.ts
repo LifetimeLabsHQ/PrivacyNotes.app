@@ -1,12 +1,5 @@
-/**
- * Points Excalidraw at our own copy of its fonts (the `pn-excalidraw-fonts`
- * plugin in vite.config.ts). Without it Excalidraw fetches them from a CDN.
- * `DrawingItem.tsx` and `useExports.ts` import it, not the lazy chunks that
- * hold `@excalidraw/excalidraw`: inside that shared chunk the bundler placed
- * this assignment after Excalidraw's own code, so font URLs fell back to the
- * CDN (beta.privacynotes.app #283). From the NotesView side it runs before
- * either lazy chunk loads.
- */
+// DrawingItem and useExports run before either lazy Excalidraw entry. Inside
+// their shared chunk this assignment can run after font URLs have been resolved.
 
 declare global {
   interface Window {

@@ -5,7 +5,6 @@ import { useAuth } from '../auth';
 import type { OAuthProvider } from '../auth';
 import { LoadingScreen } from '../LoadingScreen';
 import { PHRASE_CHANGE_PREVIEW } from '../phraseLaunch';
-import { isSyncPaused, setSyncPaused } from '../syncPause';
 import { Badge, Button, IconTile } from '../ui';
 import { OAUTH_META, OAUTH_ORDER, PhraseLengthChoice, SyncCheckbox } from './shared';
 
@@ -108,43 +107,32 @@ export function KeyCustodyChoice({ onBack }: { onBack: () => void }) {
   const provider = useSessionProvider();
 
   async function handleContinue() {
-    // The pause is set before the account opens, so the first sync never
-    // runs for a local choice; a failed sign-up puts the old value back.
-    const pausedBefore = isSyncPaused();
-    setSyncPaused(!syncOn);
-    if (choice === 'self-custody') {
-      // Generate phrase and authenticate, then show backup screen.
-      setBusy(true);
-      setError(null);
-      const result = await completeCustodyChoice('self-custody', words);
-      setBusy(false);
-      if (!result.ok) {
-        setSyncPaused(pausedBefore);
-        setError(result.error);
-        return;
-      }
-      // User is now authenticated but we want them to see their phrase.
-      // The auth state is 'authenticated' with showPhraseOnce flag set.
-      // NotesView will pop the phrase tab. Nothing more to do here.
-      return;
-    }
-
-    // Custodial path: authenticate + store phrase server-side.
     setBusy(true);
     setError(null);
-    const result = await completeCustodyChoice('custodial');
+    const result = await completeCustodyChoice(choice, choice === 'self-custody' ? words : undefined, syncOn);
     setBusy(false);
-    if (!result.ok) {
-      setSyncPaused(pausedBefore);
-      setError(result.error);
-    }
-    // On success, auth state transitions to 'authenticated' and
-    // App.tsx renders NotesView. No phrase reveal needed.
+    if (!result.ok) setError(result.error);
   }
 
   if (busy || provider === undefined) {
     return <LoadingScreen inline />;
   }
+
+  // Match PrivacyLadder's badges so neither custody choice reads as a recommendation.
+  const options = [
+    {
+      value: 'custodial',
+      title: t('custody.simpleTitle'),
+      badge: <Badge tone="info">{t('ladder.easyRecovery')}</Badge>,
+      body: t('custody.simpleBody'),
+    },
+    {
+      value: 'self-custody',
+      title: t('custody.maxSecurityTitle'),
+      badge: <Badge tone="success">{t('ladder.zeroKnowledge')}</Badge>,
+      body: t('custody.maxSecurityBody'),
+    },
+  ] as const;
 
   const tradeoffText = choice === 'custodial'
     ? t('custody.tradeoffCustodial')
@@ -169,82 +157,47 @@ export function KeyCustodyChoice({ onBack }: { onBack: () => void }) {
         </p>
       </div>
 
-      {/* Custodial option */}
-      <label
-        className={`block w-full text-start rounded-xl p-4 cursor-pointer transition ${
-          choice === 'custodial'
-            ? 'border-2 border-accent bg-[var(--wl-bg)]'
-            : 'border border-[var(--wl-line)] bg-[var(--wl-bg)]'
-        }`}
-      >
-        <input
-          type="radio"
-          name="custody-choice"
-          checked={choice === 'custodial'}
-          onChange={() => setChoice('custodial')}
-          className="sr-only"
-        />
-        <div className="flex items-start gap-3">
-          <div className={`w-5 h-5 rounded-full border-2 mt-0.5 flex items-center justify-center shrink-0 ${
-            choice === 'custodial' ? 'border-accent' : 'border-[var(--wl-muted)]/60'
-          }`}>
-            {choice === 'custodial' && (
-              <div className="w-2.5 h-2.5 rounded-full bg-accent-fill" />
-            )}
-          </div>
-          <div className="flex-1 min-w-0">
-            <div className="flex items-center justify-between gap-2">
-              <div className="font-medium text-body text-[var(--wl-ink)]">
-                {t('custody.simpleTitle')}
+      {options.map(({ value, title, badge, body }) => {
+        const selected = choice === value;
+        return (
+          <label
+            key={value}
+            className={`block w-full text-start rounded-xl p-4 cursor-pointer transition ${
+              selected
+                ? 'border-2 border-accent bg-[var(--wl-bg)]'
+                : 'border border-[var(--wl-line)] bg-[var(--wl-bg)]'
+            }`}
+          >
+            <input
+              type="radio"
+              name="custody-choice"
+              checked={selected}
+              onChange={() => setChoice(value)}
+              className="sr-only"
+            />
+            <div className="flex items-start gap-3">
+              <div className={`w-5 h-5 rounded-full border-2 mt-0.5 flex items-center justify-center shrink-0 ${
+                selected ? 'border-accent' : 'border-[var(--wl-muted)]/60'
+              }`}>
+                {selected && (
+                  <div className="w-2.5 h-2.5 rounded-full bg-accent-fill" />
+                )}
               </div>
-              {/* The chips the comparison ladder gives these two options
-                  (PrivacyLadder.tsx), not "Recommended": that word on the
-                  least private option read as advice to pick it. */}
-              <Badge tone="info">{t('ladder.easyRecovery')}</Badge>
-            </div>
-            <div className="text-small text-[var(--wl-sub)] mt-1 leading-relaxed">
-              {t('custody.simpleBody')}
-            </div>
-          </div>
-        </div>
-      </label>
-
-      {/* Self-custody option */}
-      <label
-        className={`block w-full text-start rounded-xl p-4 cursor-pointer transition ${
-          choice === 'self-custody'
-            ? 'border-2 border-accent bg-[var(--wl-bg)]'
-            : 'border border-[var(--wl-line)] bg-[var(--wl-bg)]'
-        }`}
-      >
-        <input
-          type="radio"
-          name="custody-choice"
-          checked={choice === 'self-custody'}
-          onChange={() => setChoice('self-custody')}
-          className="sr-only"
-        />
-        <div className="flex items-start gap-3">
-          <div className={`w-5 h-5 rounded-full border-2 mt-0.5 flex items-center justify-center shrink-0 ${
-            choice === 'self-custody' ? 'border-accent' : 'border-[var(--wl-muted)]/60'
-          }`}>
-            {choice === 'self-custody' && (
-              <div className="w-2.5 h-2.5 rounded-full bg-accent-fill" />
-            )}
-          </div>
-          <div className="flex-1 min-w-0">
-            <div className="flex items-center justify-between gap-2">
-              <div className="font-medium text-body text-[var(--wl-ink)]">
-                {t('custody.maxSecurityTitle')}
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="font-medium text-body text-[var(--wl-ink)]">
+                    {title}
+                  </div>
+                  {badge}
+                </div>
+                <div className="text-small text-[var(--wl-sub)] mt-1 leading-relaxed">
+                  {body}
+                </div>
               </div>
-              <Badge tone="success">{t('ladder.zeroKnowledge')}</Badge>
             </div>
-            <div className="text-small text-[var(--wl-sub)] mt-1 leading-relaxed">
-              {t('custody.maxSecurityBody')}
-            </div>
-          </div>
-        </div>
-      </label>
+          </label>
+        );
+      })}
       {choice === 'self-custody' && PHRASE_CHANGE_PREVIEW && (
         <Suspense fallback={null}><PhraseLengthChoice words={words} onChange={setWords} /></Suspense>
       )}

@@ -30,10 +30,10 @@
   },
   "trackerChip": {
     "clear": "Rimuovi il filtro tracker: {{tracker}}",
-    "anyTag": "Qualsiasi tag",
+    "anyTag": "Tutti i tag",
     "tagLabel": "Tag di {{tracker}}",
     "answerLabel": "Risposta di {{tracker}}",
-    "anyAnswer": "Qualsiasi risposta"
+    "anyAnswer": "Tutte"
   },
   "trackerFocus": {
     "every_one": "circa ogni giorno",
@@ -45,6 +45,7 @@
   "vaultNew": {
     "ariaLabel": "Nuovo elemento della cassaforte",
     "sshKey": "Chiave SSH",
+    "custom": "Personalizzato",
     "generator": "Generatore"
   },
   "totpAttach": {
@@ -56,7 +57,7 @@
     "allLoginsHeading": "Scegli un accesso",
     "noMatchingLogins": "Nessun accesso corrisponde al filtro.",
     "hasTotpBadge": "Ha 2FA",
-    "pinLockedHint": "Sblocca con il tuo PIN per allegare",
+    "pinLockedHint": "Sblocca con il tuo PIN per aggiungerlo",
     "createNewLogin": "Crea un nuovo accesso",
     "createNewHint": "Viene salvato come \"{{title}}\" nella tua Cassaforte",
     "replaceNotice": "Questo accesso ha già una chiave 2FA. Salvando la sostituirai (la chiave precedente resta nella Cronologia su questo dispositivo per 30 giorni).",
@@ -89,18 +90,31 @@
     "bookmark": "Segnalibro",
     "clipPage": "Salva pagina web",
     "contact": "Contatto",
-    "event": "Evento"
+    "event": "Evento",
+    "moreVaultItems": "Altri elementi della Cassaforte",
+    "moreCanvases": "Altri canvas",
+    "vaultItemsTitle": "Elementi della Cassaforte",
+    "canvasesTitle": "Canvas"
   },
   "vaultFilter": {
+    "ratingFailed": "Impossibile verificare alcune password.",
+    "ratingPending": "Verifica della robustezza delle password",
+    "expiring": "In scadenza",
+    "http": "Siti HTTP",
+    "noCode": "Né codici né passkey salvati qui",
     "label": "Filtra gli elementi della Cassaforte per tipo",
     "all": "Tutti",
     "logins": "Accessi",
     "passkeys": "Passkey",
+    "totp": "Codici 2FA",
     "cards": "Carte",
     "personas": "Personaggi",
     "identities": "Identità",
     "keys": "Chiavi",
     "wifi": "Reti Wi-Fi",
+    "custom": "Elementi personalizzati",
+    "softwareLicenses": "Licenze software",
+    "healthChecks": "Controlli di sicurezza",
     "weak": "Password deboli",
     "leaked": "Password trapelate",
     "reused": "Password riutilizzate"
@@ -117,6 +131,9 @@
     "autoDelete": "Elimina dopo 30 giorni",
     "replacedTitle": "Copie di note eliminate"
   },
+  "smartViews": {
+    "title": "Viste intelligenti"
+  },
   "search": {
     "sortOptions": "Opzioni di ordinamento e visualizzazione",
     "placeholderAll": "Cerca ovunque…",
@@ -129,6 +146,30 @@
     "placeholderEvents": "Cerca tra gli eventi…",
     "placeholderDrawings": "Cerca tra i canvas…",
     "resultCount_other": "{{formatted}} risultati",
+    "clearFilter": "Rimuovi il filtro {{filter}}",
+    "closeMatches": "Risultati simili per “{{words}}”",
+    "modeLabel": "Modalità di ricerca",
+    "modeSmart": "Intelligente",
+    "modeExact": "Esatta",
+    "matchedByMeaning": "Trovata per significato",
+    "filters": "Filtri",
+    "saveView": "Salva vista",
+    "editView": "Modifica vista",
+    "replaceAcross": "Sostituisci tra le note",
+    "files": {
+      "title": "Cerca nei file",
+      "saveFailed": "Impossibile salvare la preferenza di ricerca nei file. Riprova.",
+      "clearFailed": "Impossibile eliminare l'indice dei file. Attiva e disattiva la ricerca nei file per riprovare.",
+      "desc": "Cerca nei PDF salvati su questo dispositivo e nel testo estratto da immagini e registrazioni mentre questa opzione è attiva. L'indice di ricerca è cifrato su questo dispositivo. Salta gli elementi della Cassaforte, le note protette da PIN e le sezioni protette. Disattivare questa opzione elimina l'indice.",
+      "reading": "Lettura del PDF {{current}} di {{total}}",
+      "searchable_other": "{{count}} file ricercabili",
+      "none": "Nessun file ricercabile su questo dispositivo al momento",
+      "pdfPage": "PDF · pag. {{page}}",
+      "ocr": "OCR · {{name}}",
+      "ocrPicture": "OCR · immagine",
+      "transcript": "Trascrizione · {{name}}",
+      "searchable_one": "{{count}} file ricercabile"
+    },
     "resultCount_one": "{{formatted}} risultato"
   },
   "selection": {
@@ -187,6 +228,7 @@
     "lists_other": "Elenchi",
     "tasks_one": "Attività",
     "tasks_other": "Attività",
+    "openTotal": "aperte in totale",
     "today": "Oggi"
   },
   "toast": {
@@ -194,8 +236,8 @@
     "imageError": "Errore immagine: {{error}}",
     "uploadFailedFor": "Caricamento non riuscito per \"{{filename}}\": {{error}}",
     "uploadsHeld": "Hai raggiunto il limite di caricamento di oggi. Le tue immagini e i tuoi file sono al sicuro su questo dispositivo e verranno caricati dopo {{time}}.",
-    "importedSyncing_one": "Importata {{count}} nota. Sincronizzazione…",
-    "importedSyncing_other": "Importate {{count}} note. Sincronizzazione…",
+    "importedSyncing_one": "Importato {{count}} elemento.",
+    "importedSyncing_other": "Importati {{count}} elementi.",
     "addedTag_one": "Aggiunto #{{tag}} a {{count}} elemento",
     "addedTag_other": "Aggiunto #{{tag}} a {{count}} elementi",
     "restoreSummary": "Ripristino completato. {{added}} aggiunte, {{updated}} aggiornate, {{unchanged}} già aggiornate."
@@ -217,12 +259,14 @@
       "partial": "È arrivata solo una parte del pagamento in criptovalute. Invia il resto sulla pagina di pagamento prima che il link scada.",
       "ended": "Il link di pagamento in criptovalute è scaduto prima che arrivasse il pagamento completo.",
       "paid": "Il pagamento in criptovalute è confermato. Pro è attivo.",
+      "seatWaiting": "In attesa del pagamento in criptovalute per i posti. I tuoi posti si attivano alla conferma.",
+      "seatSeen": "Pagamento in criptovalute per i posti rilevato. I tuoi posti si attivano quando la rete lo conferma, di solito entro un'ora per Bitcoin.",
+      "seatPaid": "Il pagamento in criptovalute per i posti è confermato. I tuoi nuovi posti sono pronti in Impostazioni > Account e sincronizzazione.",
       "openPayment": "Pagina di pagamento"
     },
     "snapshotPaused": "La cronologia delle note è in pausa. Il tuo piano Pro risulta inattivo. Le nuove modifiche non verranno salvate finché Pro non viene ripristinato.",
     "restorePro": "Ripristina Pro",
-    "storagePastDue": "Il pagamento del tuo abbonamento allo spazio non è andato a buon fine. Aggiorna la carta su Paddle per non perdere la capacità extra.",
-    "updateCard": "Aggiorna carta"
+    "storagePastDue": "Il pagamento del tuo spazio di archiviazione è in ritardo. Aggiorna il tuo metodo di pagamento per mantenere lo spazio extra."
   },
   "sidebar": {
     "collapse": "Comprimi barra laterale"
@@ -247,6 +291,7 @@
     "selectFile": "Seleziona un file per l'anteprima",
     "uploadFiles": "Oppure carica nuovi file nella tua cassaforte cifrata.",
     "selectNote": "Seleziona una nota o creane una nuova.",
+    "selectVaultItem": "Seleziona un elemento o scegli {{action}} per aggiungere un accesso, una carta o una chiave.",
     "selectMarkdown": "Apri un file Markdown per leggerlo qui."
   },
   "zen": {
@@ -265,6 +310,8 @@
   },
   "editor": {
     "backToList": "Torna all'elenco note",
+    "navigationHistory": "Cronologia di navigazione",
+    "removeVisit": "Rimuovi questa visita",
     "pageNumber": "Pagina {{value}}",
     "backToGrid": "Torna alla griglia",
     "closeSide": "Chiudi questo lato",
@@ -274,6 +321,7 @@
     "titlePlaceholderIdentity": "es. Personale",
     "titlePlaceholderWifi": "es. Wi-Fi di casa",
     "titlePlaceholderPersona": "es. Acquisti",
+    "titlePlaceholderLicense": "Nome dell'app o del software",
     "unlocked": "Sbloccata",
     "lock": "Blocca",
     "lockNow": "Blocca ora",
@@ -295,7 +343,9 @@
     "footerMore": "Opzioni di visualizzazione",
     "footerDivider": "Linea divisoria",
     "footerAlwaysShow": "Mostra sempre",
+    "listTotals": "Totali elenco",
     "charCount": "Conteggio dei caratteri",
+    "taskProgress": "Avanzamento attività",
     "undo": "Annulla",
     "redo": "Ripeti",
     "hide": "Nascondi",
@@ -318,7 +368,7 @@
     "shortcutDesc": "Aprilo da altre app.",
     "noteLinkDesc": "Collegalo da un'altra nota.",
     "formatWebPage": "Pagina web",
-    "formatWord": "Documento Word",
+    "formatWord": "Word",
     "formatPrint": "Stampa",
     "formatPicture": "Immagine",
     "formatVector": "Vettoriale",
@@ -326,6 +376,7 @@
     "printTitle": "Stampa / Salva come PDF",
     "burnTitle": "Condividi & Burn After Reading",
     "burnDesc": "Link monouso che si autodistrugge.",
+    "drawingPngLimit": "Il formato PNG consente fino a {{size}} px per lato. Scegli SVG per la dimensione completa.",
     "drawingExportBackground": "Includi lo sfondo",
     "drawingExportDarkMode": "Colori scuri",
     "formatJson": "JSON"
@@ -406,6 +457,10 @@
   "personaTrashMore": "altri {{count}}",
   "personaTrash_one": "{{name}} è usato dall'accesso {{logins}}. Mantiene tutti i suoi dati; viene rimosso solo il collegamento. Ripristina {{name}} dal Cestino e il collegamento torna.",
   "bulkTrash": {
+    "checked_other": "Eliminare <highlight>{{count}} elementi selezionati</highlight>? Spostali nel cestino per ripristinarli in seguito, oppure eliminali per sempre.",
+    "hidden_other": "{{count}} elementi selezionati sono fuori dal filtro attuale.",
+    "hidden_one": "{{count}} elemento selezionato è fuori dal filtro attuale.",
+    "checked_one": "Eliminare <highlight>{{count}} elemento selezionato</highlight>? Spostalo nel cestino per ripristinarlo in seguito, oppure eliminalo per sempre.",
     "body_one": "Eliminare <highlight>{{count}} elemento</highlight>? Spostalo nel cestino per ripristinarlo in seguito, oppure eliminalo per sempre.",
     "body_other": "Eliminare <highlight>{{count}} elementi</highlight>? Spostali nel cestino per ripristinarli in seguito, oppure eliminali per sempre.",
     "confirm": "Sposta nel cestino",
@@ -424,6 +479,7 @@
   },
   "tagConfirm": {
     "mergeTitle": "Unisci tag",
+    "exactSpelling": "Corrispondono più tag. Digita il tag esattamente come appare nella barra laterale.",
     "mergeConfirm": "Unisci",
     "mergeBody_one": "Il tag <highlight>“{{targetTag}}”</highlight> esiste già. Unire <highlight>{{count}} nota</highlight> attualmente taggata “{{tag}}”?",
     "mergeBody_other": "Il tag <highlight>“{{targetTag}}”</highlight> esiste già. Unire <highlight>{{count}} note</highlight> attualmente taggate “{{tag}}”?",
@@ -464,7 +520,7 @@
     "relatedMention": "Menziona {{name}}",
     "meaningDoor": "Collegamenti intelligenti: trova note con lo stesso significato, con un'IA offline",
     "meaningDoorNo": "Non mostrare più",
-    "meaningDoorHidden": "Nascosto in tutte le note. Collegamenti intelligenti resta in Impostazioni > Download > Plugin.",
+    "meaningDoorHidden": "Nascosto in tutte le note. I Collegamenti intelligenti restano in Impostazioni > App e plugin > Gestisci i plugin.",
     "hideSuggestions": "Nascondi collegamenti suggeriti",
     "notRelated": "Non correlata",
     "notRelatedDone": "Non verrà più suggerita",
@@ -483,10 +539,10 @@
     },
     "resetTitle": "Reimpostare la tela?",
     "resetBody": "Questo rimuove tutto ciò che c'è sulla tela. Annulla lo riporta indietro.",
-    "hotkeysTitle": "Scorciatoie da tastiera per il disegno",
+    "hotkeysTitle": "Scorciatoie del disegno",
     "tools": {
       "label": "Strumenti di disegno",
-      "keepTool": "Mantieni lo strumento dopo aver disegnato",
+      "keepTool": "Mantieni attivo lo strumento",
       "hand": "Sposta la tela",
       "rectangle": "Rettangolo",
       "diamond": "Rombo",
@@ -594,7 +650,7 @@
     "to": "A",
     "saveAsNote": "Salva come nuova nota",
     "needPair": "Scarica {{language}} · {{size}}",
-    "noModel": "Questa lingua non può ancora essere tradotta.",
+    "noModel": "La traduzione non è disponibile per questa lingua.",
     "nothing": "Questa nota non ha parole da tradurre.",
     "turnOn": "Attiva {{language}}",
     "failed": "Impossibile tradurre questa nota. Riprova.",
@@ -694,6 +750,7 @@
     "dismissedToast": "Suggerimento nascosto tra “{{source}}” e “{{target}}”",
     "showMoreRows": "Mostra altri {{count}}",
     "townsLoadFailed": "Impossibile caricare l'elenco offline delle località.",
+    "placesMapFailed": "Impossibile caricare la mappa. Controlla la connessione e riprova.",
     "lockLayout": "Blocca disposizione",
     "unlockLayout": "Sblocca disposizione",
     "layoutLocked": "Bloccata",
@@ -741,7 +798,7 @@
     "searchPlaceholder": "Filtra i modelli…",
     "freeUsage": "{{used}} di {{limit}} gratuiti",
     "createsLabel": "Crea",
-    "defaultForType": "Predefinito per nuovi {{type}}",
+    "defaultForType": "Predefinito per nuovi elementi: {{type}}",
     "setAsDefault": "Imposta come predefinito per {{type}}",
     "removeDefault": "Rimuovi come predefinito",
     "defaultTitleLabel": "Titolo del nuovo elemento",
@@ -751,7 +808,7 @@
     "duplicateTemplate": "Duplica il modello",
     "deleteTemplate": "Elimina il modello",
     "moreActions": "Altre azioni sul modello",
-    "bannerHint": "Nascosto da Tutto, Attività e Ricerca",
+    "bannerHint": "Nascosto da Tutti, Attività e Ricerca",
     "emptyTitle": "Ancora nessun modello",
     "emptyHint": "Salva una volta le strutture di nota che riusi, poi crea nuovi elementi o inseriscile con / ovunque.",
     "emptySearchTitle": "Nessun modello corrisponde",
@@ -863,7 +920,7 @@
       "bgLines": "Griglia",
       "bgCross": "Crocette",
       "bgNone": "Vuoto",
-      "minimap": "Mostra o nascondi la minimappa",
+      "minimap": "Minimappa",
       "fitView": "Adatta il canvas",
       "editSelected": "Modifica la selezione",
       "lockDrag": "Blocca la posizione",
@@ -903,15 +960,15 @@
       "spatialSection": "Bacheche e diagrammi",
       "edit": "Modifica il testo del nodo",
       "arrows": "Spostati tra i nodi",
-      "delete": "Elimina gli elementi selezionati",
-      "duplicate": "Duplica le schede selezionate",
-      "copyPaste": "Copia o incolla le schede selezionate",
-      "undo": "Annulla la modifica",
-      "redo": "Ripeti la modifica",
+      "delete": "Elimina selezione",
+      "duplicate": "Duplica selezione",
+      "copyPaste": "Copia o incolla la selezione",
+      "undo": "Annulla",
+      "redo": "Ripeti",
       "lasso": "Seleziona più schede con un riquadro di selezione",
       "quickSwitcher": "Ninja",
       "help": "Mostra questa guida",
-      "escape": "Termina la modifica o chiudi il pannello"
+      "escape": "Termina o chiudi il pannello"
     },
     "preset": {
       "mindRoot": "Idea centrale",

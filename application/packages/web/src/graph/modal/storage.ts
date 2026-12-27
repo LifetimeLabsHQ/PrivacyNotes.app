@@ -6,63 +6,33 @@ export const GRAPH_LOCK_STORAGE_KEY = 'privacynotes.graph.locked';
 export const GRAPH_ACTIVE_VIEW_STORAGE_KEY = 'privacynotes.graph.activeView';
 export const GRAPH_PLACES_PANEL_STORAGE_KEY = 'privacynotes.graph.placesPanel';
 
-function activeLensStorageKey(): string {
-  return credentialKey(GRAPH_LENS_STORAGE_KEY);
-}
-
-function activeLockStorageKey(): string {
-  return credentialKey(GRAPH_LOCK_STORAGE_KEY);
-}
-
-function activeViewStorageKey(): string {
-  return credentialKey(GRAPH_ACTIVE_VIEW_STORAGE_KEY);
-}
-
-function activePlacesPanelStorageKey(): string {
-  return credentialKey(GRAPH_PLACES_PANEL_STORAGE_KEY);
-}
-
-export function readSavedPlacesPanelOpen(): boolean {
+function readSavedBool(key: string, fallback: boolean): boolean {
   try {
-    const raw = localStorage.getItem(activePlacesPanelStorageKey());
-    if (raw === '0') return false;
-    if (raw === '1') return true;
-  } catch {
-    // Storage unavailable.
-  }
-  return true;
-}
-
-export function writeSavedPlacesPanelOpen(open: boolean): void {
-  try {
-    localStorage.setItem(activePlacesPanelStorageKey(), open ? '1' : '0');
-  } catch {
-    // Storage unavailable.
-  }
-}
-
-export function readSavedGraphLocked(defaultLocked: boolean): boolean {
-  try {
-    const raw = localStorage.getItem(activeLockStorageKey());
+    const raw = localStorage.getItem(credentialKey(key));
     if (raw === '1') return true;
     if (raw === '0') return false;
   } catch {
     // Storage unavailable.
   }
-  return defaultLocked;
+  return fallback;
 }
 
-export function writeSavedGraphLocked(locked: boolean): void {
+function writeSavedBool(key: string, value: boolean): void {
   try {
-    localStorage.setItem(activeLockStorageKey(), locked ? '1' : '0');
+    localStorage.setItem(credentialKey(key), value ? '1' : '0');
   } catch {
     // Storage unavailable.
   }
 }
+
+export const readSavedPlacesPanelOpen = () => readSavedBool(GRAPH_PLACES_PANEL_STORAGE_KEY, true);
+export const writeSavedPlacesPanelOpen = (open: boolean) => writeSavedBool(GRAPH_PLACES_PANEL_STORAGE_KEY, open);
+export const readSavedGraphLocked = (defaultLocked: boolean) => readSavedBool(GRAPH_LOCK_STORAGE_KEY, defaultLocked);
+export const writeSavedGraphLocked = (locked: boolean) => writeSavedBool(GRAPH_LOCK_STORAGE_KEY, locked);
 
 export function readSavedActiveViewId(): string | null {
   try {
-    const raw = localStorage.getItem(activeViewStorageKey());
+    const raw = localStorage.getItem(credentialKey(GRAPH_ACTIVE_VIEW_STORAGE_KEY));
     if (raw && /^[a-z0-9]{12}$/.test(raw)) return raw;
   } catch {
     // Storage unavailable.
@@ -72,8 +42,8 @@ export function readSavedActiveViewId(): string | null {
 
 export function writeSavedActiveViewId(id: string | null): void {
   try {
-    if (id) localStorage.setItem(activeViewStorageKey(), id);
-    else localStorage.removeItem(activeViewStorageKey());
+    if (id) localStorage.setItem(credentialKey(GRAPH_ACTIVE_VIEW_STORAGE_KEY), id);
+    else localStorage.removeItem(credentialKey(GRAPH_ACTIVE_VIEW_STORAGE_KEY));
   } catch {
     // Storage unavailable.
   }
@@ -81,7 +51,7 @@ export function writeSavedActiveViewId(id: string | null): void {
 
 export function readSavedLens(): GraphLens {
   try {
-    const raw = localStorage.getItem(activeLensStorageKey());
+    const raw = localStorage.getItem(credentialKey(GRAPH_LENS_STORAGE_KEY));
     if (raw === 'graph' || raw === 'places' || raw === 'inbox') return raw;
   } catch {
     // Storage unavailable.
@@ -91,7 +61,7 @@ export function readSavedLens(): GraphLens {
 
 export function writeSavedLens(lens: GraphLens): void {
   try {
-    localStorage.setItem(activeLensStorageKey(), lens);
+    localStorage.setItem(credentialKey(GRAPH_LENS_STORAGE_KEY), lens);
   } catch {
     // Storage unavailable.
   }

@@ -40,6 +40,22 @@ function AppIconArtwork({ id, adaptiveDefault }: { id: AppIconId; adaptiveDefaul
   const grad = `pn-gr-${uid}`;
   const shine = `pn-sh-${uid}`;
 
+  function padlock() {
+    const tinted = id === 'tinted';
+    const liquid = id === 'liquid';
+    const fill = tinted ? '#C7CCD6' : '#FFFFFF';
+    const opacity = liquid ? '0.92' : undefined;
+    const badge = tinted ? '#8C93A0' : liquid ? '#64748B' : '#10B981';
+    return (
+      <g transform="translate(-4.94 -27.7) scale(1.57)">
+        <path fill={fill} fillOpacity={opacity} d="m22 44h26c1.1 0 2 0.9 2 2v16c0 1.1-0.9 2-2 2h-26c-1.1 0-2-0.9-2-2v-16c0-1.1 0.9-2 2-2z" />
+        <path fill={fill} fillOpacity={opacity} d="m26 44v-8q0-8 9-8 9 0 9 8v8h-5v-8q0-3-4-3-4 0-4 3v8z" />
+        <circle cx="48" cy="60" r="11" fill={badge} fillOpacity={liquid ? '0.58' : undefined} />
+        <path fill="none" stroke={tinted ? '#1E2025' : '#FFFFFF'} strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="m42 61l4 3 8-8" />
+      </g>
+    );
+  }
+
   switch (id) {
     case 'default':
       if (adaptiveDefault) {
@@ -50,12 +66,7 @@ function AppIconArtwork({ id, adaptiveDefault }: { id: AppIconId; adaptiveDefaul
               <rect width="100" height="100" fill="#1E40AF" />
               <path fill="#4F6BD5" d="M50 0h50v50z" />
               <path fill="#18181A" d="M0 0L100 100H0Z" />
-              <g transform="translate(-4.94 -27.7) scale(1.57)">
-                <path fill="#FFFFFF" d="m22 44h26c1.1 0 2 0.9 2 2v16c0 1.1-0.9 2-2 2h-26c-1.1 0-2-0.9-2-2v-16c0-1.1 0.9-2 2-2z" />
-                <path fill="#FFFFFF" d="m26 44v-8q0-8 9-8 9 0 9 8v8h-5v-8q0-3-4-3-4 0-4 3v8z" />
-                <circle cx="48" cy="60" r="11" fill="#10B981" />
-                <path fill="none" stroke="#FFFFFF" strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="m42 61l4 3 8-8" />
-              </g>
+              {padlock()}
             </g>
           </svg>
         );
@@ -68,12 +79,7 @@ function AppIconArtwork({ id, adaptiveDefault }: { id: AppIconId; adaptiveDefaul
           <g clipPath={`url(#${clip})`}>
             <rect width="100" height="100" fill="#1E40AF" />
             <path fill="#4F6BD5" d="M50 0h50v50z" />
-            <g transform="translate(-4.94 -27.7) scale(1.57)">
-              <path fill="#FFFFFF" d="m22 44h26c1.1 0 2 0.9 2 2v16c0 1.1-0.9 2-2 2h-26c-1.1 0-2-0.9-2-2v-16c0-1.1 0.9-2 2-2z" />
-              <path fill="#FFFFFF" d="m26 44v-8q0-8 9-8 9 0 9 8v8h-5v-8q0-3-4-3-4 0-4 3v8z" />
-              <circle cx="48" cy="60" r="11" fill="#10B981" />
-              <path fill="none" stroke="#FFFFFF" strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="m42 61l4 3 8-8" />
-            </g>
+            {padlock()}
           </g>
         </svg>
       );
@@ -84,12 +90,7 @@ function AppIconArtwork({ id, adaptiveDefault }: { id: AppIconId; adaptiveDefaul
           <g clipPath={`url(#${clip})`}>
             <rect width="100" height="100" fill="#18181A" />
             <path fill="#2E2E33" d="M50 0h50v50z" />
-            <g transform="translate(-4.94 -27.7) scale(1.57)">
-              <path fill="#FFFFFF" d="m22 44h26c1.1 0 2 0.9 2 2v16c0 1.1-0.9 2-2 2h-26c-1.1 0-2-0.9-2-2v-16c0-1.1 0.9-2 2-2z" />
-              <path fill="#FFFFFF" d="m26 44v-8q0-8 9-8 9 0 9 8v8h-5v-8q0-3-4-3-4 0-4 3v8z" />
-              <circle cx="48" cy="60" r="11" fill="#10B981" />
-              <path fill="none" stroke="#FFFFFF" strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="m42 61l4 3 8-8" />
-            </g>
+            {padlock()}
           </g>
         </svg>
       );
@@ -106,12 +107,7 @@ function AppIconArtwork({ id, adaptiveDefault }: { id: AppIconId; adaptiveDefaul
           <g clipPath={`url(#${clip})`}>
             <rect width="100" height="100" fill={`url(#${grad})`} />
             <path fill="#4B505A" d="M50 0h50v50z" />
-            <g transform="translate(-4.94 -27.7) scale(1.57)">
-              <path fill="#C7CCD6" d="m22 44h26c1.1 0 2 0.9 2 2v16c0 1.1-0.9 2-2 2h-26c-1.1 0-2-0.9-2-2v-16c0-1.1 0.9-2 2-2z" />
-              <path fill="#C7CCD6" d="m26 44v-8q0-8 9-8 9 0 9 8v8h-5v-8q0-3-4-3-4 0-4 3v8z" />
-              <circle cx="48" cy="60" r="11" fill="#8C93A0" />
-              <path fill="none" stroke="#1E2025" strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="m42 61l4 3 8-8" />
-            </g>
+            {padlock()}
           </g>
         </svg>
       );
@@ -135,18 +131,13 @@ function AppIconArtwork({ id, adaptiveDefault }: { id: AppIconId; adaptiveDefaul
             <rect width="100" height="100" fill={`url(#${grad})`} />
             <path fill="#FFFFFF" fillOpacity="0.42" d="M50 0h50v50z" />
             <rect width="100" height="100" fill={`url(#${shine})`} />
-            <g transform="translate(-4.94 -27.7) scale(1.57)">
-              <path fill="#FFFFFF" fillOpacity="0.92" d="m22 44h26c1.1 0 2 0.9 2 2v16c0 1.1-0.9 2-2 2h-26c-1.1 0-2-0.9-2-2v-16c0-1.1 0.9-2 2-2z" />
-              <path fill="#FFFFFF" fillOpacity="0.92" d="m26 44v-8q0-8 9-8 9 0 9 8v8h-5v-8q0-3-4-3-4 0-4 3v8z" />
-              <circle cx="48" cy="60" r="11" fill="#64748B" fillOpacity="0.58" />
-              <path fill="none" stroke="#FFFFFF" strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="m42 61l4 3 8-8" />
-            </g>
+            {padlock()}
             <rect x="1.5" y="1.5" width="97" height="97" rx="20.5" fill="none" stroke="#FFFFFF" strokeOpacity="0.85" strokeWidth="3" />
           </g>
         </svg>
       );
     case 'note-boy':
-      return <NoteBoyMark className="w-12 h-12 shrink-0 drop-shadow-sm" />;
+      return <NoteBoyMark preset className="w-12 h-12 shrink-0 drop-shadow-sm" />;
     case 'plain-page':
       return (
         <svg viewBox="0 0 100 100" className="w-12 h-12 shrink-0 drop-shadow-sm" aria-hidden="true">

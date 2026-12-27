@@ -22,7 +22,8 @@ export type IcsComponent = {
 
 export const ICS_LIMITS = {
   components: 50_000,
-  propsPerComponent: 200,
+  /** A large meeting or a long series can have one ATTENDEE or EXDATE per line. */
+  propsPerComponent: 10_000,
   /** More parameters than any writer puts on one line; such a line is skipped. */
   paramsPerLine: 64,
   /** VCALENDAR > VEVENT > VALARM, VCALENDAR > VTIMEZONE > STANDARD. */
@@ -30,8 +31,12 @@ export const ICS_LIMITS = {
   valueBytes: 1_000_000,
 };
 
-/** Thrown when a file passes one of `ICS_LIMITS`; the import stops with its message. */
-export class IcsLimitError extends Error {}
+export class IcsLimitError extends Error {
+  constructor(readonly limit: Exclude<keyof typeof ICS_LIMITS, 'paramsPerLine'>) {
+    super(limit);
+  }
+}
+export class NotCalendarError extends Error {}
 
 /** Remove every fold (CRLF or LF followed by a space or a tab), then decode. */
 export function unfoldBytes(bytes: Uint8Array): string {
@@ -59,7 +64,7 @@ export function parseLine(line: string): IcsProp | null {
   if (i === 0 || i === line.length) return null;
   const name = line.slice(0, i).toUpperCase();
   if (!/^[A-Z0-9-]+$/.test(name)) return null;
-  const params: Record<string, string[]> = {};
+  const params: Record<string, string[]> = Object.create(null);
   let paramCount = 0;
   while (line[i] === ';') {
     i++;
@@ -67,7 +72,8 @@ export function parseLine(line: string): IcsProp | null {
     if (eq < 0) return null;
     const key = line.slice(i, eq).toUpperCase();
     i = eq + 1;
-    const values: string[] = [];
+    if (++paramCount > ICS_LIMITS.paramsPerLine) return null;
+    const values = (params[key] ??= []);
     for (;;) {
       let v = '';
       if (line[i] === '"') {
@@ -84,8 +90,6 @@ export function parseLine(line: string): IcsProp | null {
       if (line[i] === ',') { i++; continue; }
       break;
     }
-    (params[key] ??= []).push(...values);
-    if (++paramCount > ICS_LIMITS.paramsPerLine) return null;
   }
   if (line[i] !== ':') return null;
   return { name, params, value: line.slice(i + 1) };
@@ -105,12 +109,12 @@ export function parseIcs(text: string): IcsComponent[] {
   for (const raw of text.split(/\r?\n/)) {
     if (!raw) continue;
     // Bounded before the line is parsed, so its parameters cannot be the cost.
-    if (raw.length > ICS_LIMITS.valueBytes + 4096) throw new IcsLimitError('A line in the calendar file is larger than 1 MB.');
+    if (raw.length > ICS_LIMITS.valueBytes + 4096) throw new IcsLimitError('valueBytes');
     const prop = parseLine(raw);
     if (!prop) continue;
     if (prop.name === 'BEGIN') {
-      if (stack.length >= ICS_LIMITS.depth) throw new IcsLimitError('The calendar file nests components deeper than a calendar does.');
-      if (++components > ICS_LIMITS.components) throw new IcsLimitError(`The calendar file holds more than ${ICS_LIMITS.components} entries.`);
+      if (stack.length >= ICS_LIMITS.depth) throw new IcsLimitError('depth');
+      if (++components > ICS_LIMITS.components) throw new IcsLimitError('components');
       const c: IcsComponent = { type: prop.value.trim().toUpperCase(), props: [], children: [] };
       (stack.at(-1)?.children ?? top).push(c);
       stack.push(c);
@@ -125,10 +129,10 @@ export function parseIcs(text: string): IcsComponent[] {
     const current = stack.at(-1);
     if (!current) continue;
     if (current.props.length >= ICS_LIMITS.propsPerComponent) {
-      throw new IcsLimitError(`An entry in the calendar file holds more than ${ICS_LIMITS.propsPerComponent} lines.`);
+      throw new IcsLimitError('propsPerComponent');
     }
     if (prop.value.length > ICS_LIMITS.valueBytes / 4 && encoder.encode(prop.value).length > ICS_LIMITS.valueBytes) {
-      throw new IcsLimitError('A value in the calendar file is larger than 1 MB.');
+      throw new IcsLimitError('valueBytes');
     }
     current.props.push(prop);
   }

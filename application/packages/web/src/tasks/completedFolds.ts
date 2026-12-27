@@ -1,6 +1,6 @@
 // The block model behind the Completed fold moves, and appending a task ahead of a bottom fold.
 import { COMPLETED_FOLD_META } from '../calloutKeywords';
-import { TASK_LINE, indentOf, mapBlock, outsideFences, type TaskNode } from './taskLines';
+import { TASK_LINE, indentOf, mapBlock, outsideFences, readTaskRun, type TaskNode } from './taskLines';
 
 /* ------------------------------------------------------------------ */
 /* Collapsible Completed fold grouping (Markdown equivalent of        */
@@ -28,7 +28,7 @@ export const stripQuote = (lines: string[]) => lines.map((l) => l.replace(/^>[ \
  *  without index drift. */
 export function parseMdBlocks(lines: string[], offset: number): MdBlock[] {
   const blocks: MdBlock[] = [];
-  const prose = outsideFences(lines);
+  const prose = outsideFences(lines, 'level');
   let i = 0;
   while (i < lines.length) {
     const line = lines[i]!;
@@ -38,9 +38,9 @@ export function parseMdBlocks(lines: string[], offset: number): MdBlock[] {
       blocks.push({ kind: 'blank', lines: lines.slice(start, i), start: offset + start, end: offset + i });
       continue;
     }
-    if (line.startsWith('>')) {
+    if (prose[i] && line.startsWith('>')) {
       const start = i;
-      while (i < lines.length && lines[i]!.startsWith('>')) i++;
+      while (prose[i] && lines[i]!.startsWith('>')) i++;
       const raw = lines.slice(start, i);
       if (COMPLETED_FOLD_OPEN.test(raw[0]!)) {
         blocks.push({
@@ -62,40 +62,9 @@ export function parseMdBlocks(lines: string[], offset: number): MdBlock[] {
       continue;
     }
     if (prose[i] && TASK_LINE.test(line) && indentOf(line) === 0) {
-      const start = i;
-      const items: TaskNode[] = [];
-      const gaps: string[][] = [];
-      while (i < lines.length) {
-        const head = lines[i]!;
-        if (!TASK_LINE.test(head) || indentOf(head) !== 0) break;
-        const m = head.match(TASK_LINE)!;
-        const item: TaskNode = { head, rest: [], checked: m[3] !== ' ', line: offset + i };
-        i++;
-        while (i < lines.length) {
-          const next = lines[i]!;
-          if (next.trim() === '') {
-            let j = i + 1;
-            while (j < lines.length && lines[j]!.trim() === '') j++;
-            const after = lines[j];
-            const continues =
-              after != null &&
-              (indentOf(after) > 0 || (TASK_LINE.test(after) && indentOf(after) === 0));
-            if (!continues) break;
-            item.rest.push(...lines.slice(i, j));
-            i = j;
-            continue;
-          }
-          if (indentOf(next) <= 0) break;
-          item.rest.push(next);
-          i++;
-        }
-        let end = item.rest.length;
-        while (end > 0 && item.rest[end - 1]!.trim() === '') end--;
-        gaps.push(item.rest.slice(end));
-        item.rest = item.rest.slice(0, end);
-        items.push(item);
-      }
-      blocks.push({ kind: 'taskList', items, gaps, start: offset + start, end: offset + i });
+      const { items, gaps, next } = readTaskRun(lines, i, offset, prose);
+      blocks.push({ kind: 'taskList', items, gaps, start: offset + i, end: offset + next });
+      i = next;
       continue;
     }
     const start = i;
@@ -252,7 +221,7 @@ function prevNonBlankIdx(blocks: MdBlock[], from: number): number {
   return i;
 }
 
-function moveTaskToGroupEdgeInLines(lines: string[], offset: number, targetLine: number): string[] {
+export function moveTaskToGroupEdgeInLines(lines: string[], offset: number, targetLine: number): string[] {
   return mapBlock(lines, offset, (items) => {
     const self = items.findIndex((it) => it.line === targetLine);
     if (self < 0) return items;

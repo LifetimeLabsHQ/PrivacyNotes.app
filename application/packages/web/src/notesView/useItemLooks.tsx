@@ -1,3 +1,4 @@
+import type { SignInStamp } from '../liveSignIn';
 import { useRef, useMemo, useCallback } from 'react';
 import { subtreeIds, UNFILED_ID } from '../folders';
 import type { UserSettings } from '../userSettings';
@@ -23,7 +24,7 @@ export function useItemLooks(args: {
   handleSelectTag: (tag: string | null) => Promise<void>;
   handleSelectFolder: (id: string | null) => Promise<void>;
   userSettings: UserSettings;
-  mutateSettings: (updater: (prev: UserSettings) => UserSettings) => void;
+  mutateSettings: (updater: (prev: UserSettings) => UserSettings, since?: SignInStamp) => void;
   auth: Authed;
   selected: LocalNote | null;
   folderNames: Map<string, string>;
@@ -99,12 +100,12 @@ export function useItemLooks(args: {
   // An import's tag colors (Google Keep). Pro, like every look, and never
   // over a color the person already picked for that tag.
   const applyImportedTagColors = useCallback(
-    (colors: Map<string, string>) => {
+    (colors: Map<string, string>, since?: SignInStamp) => {
       if (!proUnlocked(auth.isPro)) return;
       mutateSettings((prev) => {
         const itemStyles = importTagColors(prev.itemStyles, colors);
         return itemStyles === prev.itemStyles ? prev : { ...prev, itemStyles };
-      });
+      }, since);
     },
     [auth.isPro, mutateSettings],
   );

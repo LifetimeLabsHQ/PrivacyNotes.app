@@ -4,7 +4,7 @@
  * creation. This module only carries a well-formed word across an origin hop.
  */
 
-import { detectPlatform } from './devices';
+import { detectPlatform } from './devices/platform';
 import { detectDeviceOs } from './deviceFingerprint';
 
 /** sessionStorage key, never localStorage: the word dies with the tab, and a durable

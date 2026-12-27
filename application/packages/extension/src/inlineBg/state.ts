@@ -1,34 +1,36 @@
 import { browser, type Browser } from 'wxt/browser';
 import { clippable } from '../clipping';
-import { originOf } from '../fill/choose';
-import { teardownInlineTabs } from '../inlineDoor';
+import type { DestinationPrompt } from '../fill/types';
+import { clearDestination } from '../fillRun';
+import { openWebTabIds, teardownInlineTabs } from '../inlineDoor';
 import { INLINE_CLICK_GUARD_MS, INLINE_REPOSITION_GUARD_PX } from '../inlineSecurity';
 import type { InlineFieldRole, InlineHostCommand, InlineRect, InlineTheme, InlineViewport } from '../inlineTypes';
+import { clearSiteTrust } from '../lookalike';
 import { sameSite } from '../match';
-import { fromOwnPage } from '../passkeyWire';
+import { isOurOrigin } from '../passkeyWire';
 import type { PopupRoute } from '../route';
 
 const FILL_SUPPRESS_MS = 800;
 export const BLUR_GRACE_MS = 120;
-export const OFFSET_NONCE_TTL_MS = 500;
 export const DEFAULT_LIST_HEIGHT = 180;
 
 export interface InlineBgDeps {
   openPopupOn: (route: Omit<PopupRoute, 'at'>) => void;
 }
 
-interface PendingNonce {
-  nonce: string;
-  frameId: number;
-  expiresAt: number;
-}
-
 export interface TabState {
+  trustChallenge?: string;
+  destination?: { prompt: DestinationPrompt; retry: (challenge: string) => Promise<unknown> };
+  targetId?: string;
+  customLabel?: string;
+  offer?: { requestId: string; check: () => Promise<boolean>; hashes?: Map<string, string>; alias?: string };
   tabId: number;
   frameId: number;
+  documentId?: string;
   tabUrl: string;
   frameUrl: string;
   fieldKind: InlineFieldRole;
+  allowAutoOpen: boolean;
   onlyPassword: boolean;
   candidateEmailOnly: boolean;
   anchorRect: InlineRect;
@@ -41,20 +43,22 @@ export interface TabState {
   listHeight: number;
   lastListRect: InlineRect | null;
   guardUntilMs: number;
+  keyboardSelected: boolean;
+  buttonNonce: string;
+  listNonce: string;
+  buttonMountAt: number;
+  listMountAt: number;
   filterQuery: string;
   typedUsername: string;
   generatedPassword: string;
   generatedFilled: boolean;
   buttonPort: Browser.runtime.Port | null;
-  buttonPortKey: string;
   listPort: Browser.runtime.Port | null;
-  listPortKey: string;
   pointerOver: boolean;
   pointerDown: boolean;
   blurTimer?: ReturnType<typeof setTimeout>;
   totpTimer?: ReturnType<typeof setInterval>;
-  pendingNonce?: PendingNonce;
-  pendingKey?: { key: 'ArrowDown' | 'ArrowUp'; focus: boolean };
+  pendingKey?: 'ArrowDown' | 'ArrowUp';
 }
 
 export const tabs = new Map<number, TabState>();
@@ -76,7 +80,15 @@ export function sendHost(tabId: number, cmd: InlineHostCommand, frameId = 0): vo
   void browser.tabs.sendMessage(tabId, cmd, { frameId }).catch(() => undefined);
 }
 
+export function clearWarning(state: TabState): void {
+  if (state.trustChallenge) clearSiteTrust(state.tabId, state.trustChallenge);
+  if (state.destination?.prompt.challenge) clearDestination(state.tabId, state.destination.prompt.challenge);
+  state.trustChallenge = undefined;
+  state.destination = undefined;
+}
+
 export function clearTimers(state: TabState): void {
+  clearWarning(state);
   if (state.blurTimer) {
     clearTimeout(state.blurTimer);
     state.blurTimer = undefined;
@@ -100,8 +112,8 @@ export async function suppressInlineForTab(tabId: number, nowMs = Date.now()): P
     if (state.frameId !== 0) {
       sendHost(tabId, { type: 'inline:subframeState', showButton: state.showButton, listOpen: false }, state.frameId);
     }
-    await browser.tabs.sendMessage(tabId, { type: 'inline:hideList' } satisfies InlineHostCommand, { frameId: 0 }).catch(() => undefined);
   }
+  await browser.tabs.sendMessage(tabId, { type: 'inline:hideList' } satisfies InlineHostCommand, { frameId: 0 }).catch(() => undefined);
 }
 
 export function isInlineSuppressed(tabId: number, nowMs = Date.now()): boolean {
@@ -114,7 +126,7 @@ export function isInlineSuppressed(tabId: number, nowMs = Date.now()): boolean {
   return true;
 }
 
-export function clearInlineTab(tabId: number): void {
+export function clearInlineTab(tabId: number): boolean {
   const state = tabs.get(tabId);
   if (state) {
     clearTimers(state);
@@ -122,15 +134,31 @@ export function clearInlineTab(tabId: number): void {
   }
   tabFocusSeq.delete(tabId);
   suppressUntil.delete(tabId);
+  return Boolean(state);
 }
 
-function activeInlineTabIds(): number[] {
-  return [...tabs.keys()];
+/** Tear down inline state and overlays only when the tab moved to a different
+ *  URL (SPA route change or cross-page navigation). Same-URL reloads already
+ *  tear down via `pagehide`, so noisy Firefox `status=loading` events stay harmless. */
+export function teardownInlineTabForUrl(tabId: number, nextUrl: string): boolean {
+  const state = tabs.get(tabId);
+  if (!state || state.tabUrl === nextUrl) return false;
+  const frameId = state.frameId;
+  clearInlineTab(tabId);
+  sendHost(tabId, { type: 'inline:teardown' }, 0);
+  if (frameId !== 0) sendHost(tabId, { type: 'inline:teardown' }, frameId);
+  return true;
 }
 
-export async function teardownAllInlineOverlays(): Promise<void> {
-  const ids = activeInlineTabIds();
-  for (const id of ids) clearInlineTab(id);
+export async function teardownAllInlineOverlays(keepTracked = false): Promise<void> {
+  const ids = new Set<number>();
+  if (!keepTracked) {
+    for (const id of tabs.keys()) {
+      ids.add(id);
+      clearInlineTab(id);
+    }
+  }
+  for (const id of await openWebTabIds()) if (!tabs.has(id)) ids.add(id);
   await teardownInlineTabs(ids);
 }
 
@@ -159,39 +187,63 @@ export function clearInlineGeneratedContext(tabId: number): void {
   state.typedUsername = '';
 }
 
-/** Validate whether a sub-frame is allowed to use inline autofill for `tabUrl`. */
-export function isSubframeAllowed(frameUrl: string, tabUrl: string): boolean {
+function isFrameUrlAllowedForTab(frameUrl: string, tabUrl: string): boolean {
   if (!frameUrl || !tabUrl) return false;
-  if (originOf(frameUrl) === null || originOf(tabUrl) === null) return false;
   if (!clippable(frameUrl) || !clippable(tabUrl)) return false;
-  return sameSite(frameUrl, tabUrl) || originOf(frameUrl) === originOf(tabUrl);
+  if (isOurOrigin(frameUrl) || isOurOrigin(tabUrl)) return false;
+  const frame = new URL(frameUrl);
+  const tab = new URL(tabUrl);
+  if (frame.origin === tab.origin) return true;
+  if (frame.protocol !== tab.protocol || frame.hostname === 'localhost' || frame.hostname.startsWith('[')) return false;
+  if (/^(?:\d+\.){3}\d+$/.test(frame.hostname)) return false;
+  return sameSite(frameUrl, tabUrl);
+}
+
+/** Validate whether a sub-frame and every intermediate ancestor frame belong to
+ *  `tabUrl`'s site (rejects 3-level A -> B cross-site -> A framing; inlineBgBoundary.test.ts). */
+export function isSubframeAllowed(frameUrl: string, tabUrl: string, ancestorUrls: readonly string[] = []): boolean {
+  if (!isFrameUrlAllowedForTab(frameUrl, tabUrl)) return false;
+  return ancestorUrls.every((ancestorUrl) => isFrameUrlAllowedForTab(ancestorUrl, tabUrl));
+}
+
+export function sendListKey(state: TabState, key: 'ArrowDown' | 'ArrowUp'): void {
+  if (!state.listOpen || tabs.get(state.tabId) !== state) return;
+  if (state.listPort) {
+    try {
+      state.listPort.postMessage({ type: 'key', key, focus: true });
+      state.pendingKey = undefined;
+      state.keyboardSelected = true;
+      return;
+    } catch {
+      state.listPort = null;
+    }
+  }
+  state.pendingKey = key;
 }
 
 export function armGuardIfShifted(state: TabState, nextListRect: InlineRect | null, opening: boolean): void {
-  const now = Date.now();
-  if (opening) {
-    state.guardUntilMs = now + INLINE_CLICK_GUARD_MS;
-    state.lastListRect = nextListRect;
-    return;
-  }
-  if (!nextListRect) {
-    state.lastListRect = null;
-    return;
-  }
-  if (state.lastListRect) {
-    const dx = Math.abs(nextListRect.left - state.lastListRect.left);
-    const dy = Math.abs(nextListRect.top - state.lastListRect.top);
-    if (dx > INLINE_REPOSITION_GUARD_PX || dy > INLINE_REPOSITION_GUARD_PX) {
-      state.guardUntilMs = now + INLINE_CLICK_GUARD_MS;
-    }
-  }
+  const last = state.lastListRect;
+  if (!opening && nextListRect && last &&
+      Math.abs(nextListRect.left - last.left) <= INLINE_REPOSITION_GUARD_PX &&
+      Math.abs(nextListRect.top - last.top) <= INLINE_REPOSITION_GUARD_PX) return;
+  state.keyboardSelected = false;
+  state.pendingKey = undefined;
   state.lastListRect = nextListRect;
+  if (!nextListRect) return;
+  state.guardUntilMs = Math.max(Date.now() + INLINE_CLICK_GUARD_MS, state.guardUntilMs + 1);
+  // Opening renders the rows. Repositioning can reveal the existing list
+  // again after a small viewport hid it, without another render.
+  if (opening) return;
+  try {
+    state.listPort?.postMessage({ type: 'layout', guardUntilMs: state.guardUntilMs });
+  } catch {
+    state.listPort = null;
+  }
 }
 
 /** Accept both static extension URLs and Chrome `use_dynamic_url` GUID URLs for our own `inline-shell.html`. */
 export function isOwnInlineShellSender(sender: Browser.runtime.MessageSender | undefined): boolean {
   if (!sender || sender.id !== browser.runtime.id || !sender.url) return false;
-  if (fromOwnPage(sender, browser.runtime.id, browser.runtime.getURL('/'))) return true;
   try {
     const u = new URL(sender.url);
     return (u.protocol === 'chrome-extension:' || u.protocol === 'moz-extension:') && u.pathname === '/inline-shell.html';

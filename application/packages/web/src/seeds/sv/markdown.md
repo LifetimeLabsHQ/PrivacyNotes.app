@@ -3,11 +3,11 @@ id: 3d0c
 title: Allt markdown kan här
 ---
 
-Allt nedanför gjordes med verktygsfältet högst upp i den här anteckningen. Inga inställningar, inga tillägg. Markera text så jobbar verktygsfältet på den. Klicka på en tom rad så börjar det något nytt.
+Allt nedanför gjordes med verktygsfältet högst upp i den här anteckningen. Inga inställningar, inga plugins. Markera text så jobbar verktygsfältet på den. Klicka på en tom rad så börjar det något nytt.
 
 ## Ord
 
-Du kan göra ett ord **fett**, eller *kursivt*, eller ***båda***. Du kan stryka över det, ~~så här~~. Du kan <u>stryka under</u> det. Finstilt går i <sub>nedsänkt</sub> och potenser i <sup>upphöjt</sup>.
+Du kan göra ett ord **fett**, eller *kursivt*, eller ***båda***. Du kan dra ett streck genom det, ~~så här~~. Du kan <u>stryka under</u> det. Finstilt går i <sub>nedsänkt</sub> och potenser i <sup>upphöjt</sup>.
 
 Text kan vara <span style="color: #e03131">röd</span>, <span style="color: #1971c2">blå</span>, <span style="color: #2f9e44">grön</span> eller någon av nio färger.
 

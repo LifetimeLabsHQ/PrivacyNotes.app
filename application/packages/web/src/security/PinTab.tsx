@@ -1,6 +1,6 @@
-import { Check, Info, Lock, Shield, ShieldSlash, Timer } from '../icons';
-import { Badge, Button, ButtonRow, Callout, CompareTiles, FeedbackButton, Modal, ModalFooter, type CompareTile } from '../ui';
-import { useEffect, useRef, useState, type RefObject } from 'react';
+import { Lock, ShieldSlash, Timer } from '../icons';
+import { Button, ButtonRow, Callout, Modal, ModalFooter } from '../ui';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import {
   buildPinWrap,
@@ -12,18 +12,15 @@ import {
   sealedLocalPinWrap,
   storeBuiltPinWrap,
 } from '../biometric';
-import { isDemoMode } from '../demo';
 import { isNeverSyncedPausedVault, useLocalTruthOnly } from '../localOnly';
 import { useSyncPaused } from '../syncPause';
 import { HelpChip } from '../HelpChip';
-import { useRevealOnKeyboard } from '../useKeyboardOpen';
 import {
   holdPinSurface,
   cachedPinCredential,
   clearDuressPin,
   clearPinFailures,
   credentialStamp,
-  DURESS_HASH_KEY,
   duressPinIsPasscode,
   getPinLockoutState,
   hasDuressPin,
@@ -34,30 +31,28 @@ import {
   pinCredentialStamp,
   pinIsPasscode,
   recordPinFailure,
-  setDuressPin,
   stagePinHash,
   verifyDuressPin,
   verifyPin,
   type PinCredential,
 } from '../pin';
-import { disableBiometricUnlock } from './disableBiometric';
+import { DuressPinSection } from './DuressPinSection';
 import { clearPin, dropLocalPinWrapIfNotKept, keepsLocalPinWrap, restoreUnsavedClear } from '../pinRecovery';
 import { inNativeShell, noDeviceKeyHere, storedPhraseUnwrapped } from '../phraseAtRest';
 import { isTrustedDevice } from '../trustStorage';
+import { pinChangeSession } from '../authStorage';
 import { signInStamp, signedOutSince } from '../liveSignIn';
 import { ForgotPinLink, PinRecoveryForm } from '../PinRecoveryForm';
-import { PinInput, type PinInputHandle } from '../PinInput';
-import { PasscodeInput, SecretInput } from '../PasscodeInput';
+import { type PinInputHandle } from '../PinInput';
+import { SecretInput } from '../PasscodeInput';
+import { NewPasscodeFields, PinPairFields, SecretKindTiles } from './PinSecretFields';
 import {
   isValidPasscode,
   normalizeSecret,
-  PASSCODE_MAX_CHARS,
-  PASSCODE_MIN_CHARS,
-  passcodeRules,
   secretReady,
   type SecretKind,
 } from '../secretKind';
-import { DeviceOnlyTip, SectionEyebrow, SETTINGS_HELP } from '../settingsUI';
+import { SectionEyebrow, SETTINGS_HELP } from '../settingsUI';
 import { loadLocalSettings, saveCredential, takePinChangeLost, type UserSettings } from '../userSettings';
 
 /**
@@ -71,6 +66,7 @@ export function PinTab({
   localOnly = false,
   onOpenLockTab,
   userSettings,
+  pinTimeoutMinutes = userSettings.pinTimeoutMinutes,
   onSettingsChange,
   reason,
   onPinCreated,
@@ -82,6 +78,7 @@ export function PinTab({
   /** Open the Lock tab, which holds the window this tab's PIN times. */
   onOpenLockTab: () => void;
   userSettings: UserSettings;
+  pinTimeoutMinutes?: number;
   /** `base` is the copy this surface was rendered with; the parent applies
    *  only the credential keys that differ between it and `next`. */
   onSettingsChange: (next: UserSettings, base: UserSettings) => void;
@@ -124,6 +121,7 @@ export function PinTab({
   const [recovered, setRecovered] = useState<SecretKind | null>(null);
   const [oldPin, setOldPin] = useState('');
   const [oldPinError, setOldPinError] = useState<string | null>(null);
+  const checkingOldPin = useRef(false);
   const [oldPinBusy, setOldPinBusy] = useState(false);
   const [pin, setPin] = useState('');
   const [confirm, setConfirm] = useState('');
@@ -146,6 +144,7 @@ export function PinTab({
     });
     return () => { live = false; };
   }, []);
+  const [showRemoveConfirm, setShowRemoveConfirm] = useState(false);
   const [editingMain, setEditingMain] = useState(false);
   const [duressVersion, setDuressVersion] = useState(0);
   const [duressClearedNotice, setDuressClearedNotice] = useState<SecretKind | null>(null);
@@ -153,16 +152,6 @@ export function PinTab({
   const oldPinRef = useRef<PinInputHandle>(null);
   const newPinRef = useRef<PinInputHandle>(null);
   const confirmRef = useRef<PinInputHandle>(null);
-
-  useEffect(() => {
-    if (!lockout.locked) return;
-    const id = setInterval(() => {
-      const state = getPinLockoutState();
-      setLockout(state);
-      if (!state.locked) setOldPinError(null);
-    }, 1000);
-    return () => clearInterval(id);
-  }, [lockout.locked]);
 
   // A secret changed on another device reaches this tab as new settings, after
   // the sync pass refreshed the hash cache. The tab re-reads what the account
@@ -174,6 +163,14 @@ export function PinTab({
   // The cached hash the current-secret step proved, which a change must
   // still find in place when it saves.
   const proved = useRef<PinCredential | null>(null);
+  const provedAt = useRef(0);
+  const proofMinutes = useRef(pinTimeoutMinutes);
+  const proofCurrent = useCallback(() => {
+    const minutes = proofMinutes.current;
+    const age = Date.now() - provedAt.current;
+    return proved.current !== null && pinCredentialStamp() === credentialStamp(proved.current)
+      && age >= 0 && (minutes <= 0 || age < minutes * 60_000);
+  }, []);
   function followAccount() {
     const kind: SecretKind = pinIsPasscode() ? 'passcode' : 'pin';
     setPinExists(hasPin());
@@ -183,6 +180,7 @@ export function PinTab({
     setOldPinVerified(false);
     setEditingMain(false);
     proved.current = null;
+    setShowRemoveConfirm(false);
     setOldPin('');
     setOldPinError(null);
     setPin('');
@@ -202,6 +200,43 @@ export function PinTab({
   // until it closes (pin-wrap-hardening.md section 3).
   useEffect(() => holdPinSurface(), []);
 
+  // A suspended tab may receive a longer timeout before its next tick.
+  // Check the old deadline first.
+  useLayoutEffect(() => {
+    if (oldPinVerified && !proofCurrent()) followAccount();
+    proofMinutes.current = pinTimeoutMinutes;
+  }, [oldPinVerified, pinTimeoutMinutes, proofCurrent]);
+
+  useEffect(() => {
+    if (oldPinVerified && pinTimeoutMinutes === 0) {
+      window.addEventListener('focus', followAccount);
+      document.addEventListener('visibilitychange', followAccount);
+      return () => {
+        window.removeEventListener('focus', followAccount);
+        document.removeEventListener('visibilitychange', followAccount);
+      };
+    }
+    const expiring = oldPinVerified && pinTimeoutMinutes > 0;
+    if (!expiring && !lockout.locked) return;
+    const check = () => {
+      if (expiring && !proofCurrent()) followAccount();
+      if (lockout.locked) {
+        const state = getPinLockoutState();
+        setLockout(state);
+        if (!state.locked) setOldPinError(null);
+      }
+    };
+    const timer = setInterval(check, 1000);
+    window.addEventListener('focus', check);
+    document.addEventListener('visibilitychange', check);
+    check();
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('focus', check);
+      document.removeEventListener('visibilitychange', check);
+    };
+  }, [oldPinVerified, pinTimeoutMinutes, lockout.locked, proofCurrent]);
+
   const needsOldPin = pinExists && !oldPinVerified;
   // While biometric unlock on this device is a presence gate, its wrap key
   // sits beside the wrap it opens, so it is the weaker door and a longer
@@ -213,7 +248,7 @@ export function PinTab({
   const phraseUnwrapped = storedPhraseUnwrapped();
 
   async function verifyOldPin(candidate: string) {
-    if (!secretReady(existingKind, candidate) || oldPinBusy) return;
+    if (!secretReady(existingKind, candidate) || checkingOldPin.current) return;
     // The counter is shared by every PIN surface, so it is read at submit and
     // not only from the state this tab mounted with.
     const current = getPinLockoutState();
@@ -222,56 +257,58 @@ export function PinTab({
       setOldPinError(t('security:lockScreen.tooManyAttempts', { seconds: current.secondsLeft }));
       return;
     }
+    checkingOldPin.current = true;
     setOldPinBusy(true);
     setOldPinError(null);
-    const startedAt = signInStamp();
-    const credentialAtStart = seenCredential.current;
-    const checked = cachedPinCredential();
-    const stamp = credentialStamp(checked);
-    const { valid: ok } = await verifyPin(candidate);
-    // The secret changed during the check, on another device or in another
-    // tab of this browser (which reaches the cache and not these props): this
-    // answer is about a secret the account no longer holds, so it opens nothing.
-    if (seenCredential.current !== credentialAtStart || pinCredentialStamp() !== stamp) {
-      setOldPinBusy(false);
-      return;
-    }
-    if (ok) {
-      clearPinFailures();
-      // If app lock is enabled but no local PIN wrap exists, create it
-      // and sync the blob so all devices get it.
-      // The flag is synced and the wrap is not: a device the user marked
-      // untrusted can be told the lock is on by another device, and must
-      // still not write a durable copy of the phrase here.
-      if (userSettings.appLockEnabled && isTrustedDevice() && !hasPinWrappedPhrase()) {
-        // Built in memory and stored only while the secret is still the
-        // account's, with no await in between, so a wrap under a secret
-        // replaced meanwhile never overwrites the newer one.
-        const blob = await buildPinWrap(phrase, candidate);
-        // This device's copy, sealed under the device key in the apps before
-        // the last check, so the wrap never lands plain (pinWrapSeal.ts).
-        const local = await sealedLocalPinWrap(blob);
-        if (pinCredentialStamp() !== stamp || seenCredential.current !== credentialAtStart) {
-          setOldPinBusy(false);
-          return;
+    try {
+      const startedAt = signInStamp();
+      const credentialAtStart = seenCredential.current;
+      const checked = cachedPinCredential();
+      const stamp = credentialStamp(checked);
+      const { valid: ok } = await verifyPin(candidate);
+      // The secret changed during the check, on another device or in another
+      // tab of this browser (which reaches the cache and not these props): this
+      // answer is about a secret the account no longer holds, so it opens nothing.
+      if (seenCredential.current !== credentialAtStart || pinCredentialStamp() !== stamp) return;
+      if (ok) {
+        clearPinFailures();
+        // If app lock is enabled but no local PIN wrap exists, create it
+        // and sync the blob so all devices get it.
+        // The flag is synced and the wrap is not: a device the user marked
+        // untrusted can be told the lock is on by another device, and must
+        // still not write a durable copy of the phrase here.
+        if (userSettings.appLockEnabled && isTrustedDevice() && !hasPinWrappedPhrase()) {
+          // Built in memory and stored only while the secret is still the
+          // account's, with no await in between, so a wrap under a secret
+          // replaced meanwhile never overwrites the newer one.
+          const blob = await buildPinWrap(phrase, candidate);
+          // This device's copy, sealed under the device key in the apps before
+          // the last check, so the wrap never lands plain (pinWrapSeal.ts).
+          const local = await sealedLocalPinWrap(blob);
+          if (pinCredentialStamp() !== stamp || seenCredential.current !== credentialAtStart) return;
+          storeBuiltPinWrap(blob, startedAt, local);
+          removeStoredPhrase();
+          onSettingsChange({ ...userSettings, ...blob }, userSettings);
         }
-        storeBuiltPinWrap(blob, startedAt, local);
-        removeStoredPhrase();
-        onSettingsChange({ ...userSettings, ...blob }, userSettings);
+        provedAt.current = Date.now();
+        proved.current = checked;
+        setOldPinVerified(true);
+        setOldPin('');
+      } else {
+        const state = recordPinFailure();
+        setLockout(state);
+        setOldPinError(state.locked
+          ? t('security:lockScreen.tooManyAttempts', { seconds: state.secondsLeft })
+          : existingKind === 'passcode' ? t('pinTab.incorrectPasscode') : t('pinTab.incorrectPin'));
+        setOldPin('');
+        oldPinRef.current?.clear();
       }
-      proved.current = checked;
-      setOldPinVerified(true);
-      setOldPin('');
-    } else {
-      const state = recordPinFailure();
-      setLockout(state);
-      setOldPinError(state.locked
-        ? t('security:lockScreen.tooManyAttempts', { seconds: state.secondsLeft })
-        : existingKind === 'passcode' ? t('pinTab.incorrectPasscode') : t('pinTab.incorrectPin'));
-      setOldPin('');
-      oldPinRef.current?.clear();
+    } catch {
+      setOldPinError(existingKind === 'passcode' ? t('phraseGate.checkFailedPasscode') : t('phraseGate.checkFailed'));
+    } finally {
+      checkingOldPin.current = false;
+      setOldPinBusy(false);
     }
-    setOldPinBusy(false);
   }
 
   function reset() {
@@ -296,7 +333,7 @@ export function PinTab({
     // The secret this replaces: the one the current-secret step proved, or
     // none when the account has none yet.
     const replacing: PinCredential | null = pinExists ? proved.current : { pinSalt: null, pinHash: null };
-    if (!replacing) {
+    if (!replacing || (pinExists && !proofCurrent())) {
       followAccount();
       return;
     }
@@ -331,7 +368,7 @@ export function PinTab({
       // Another tab of this browser, or a sync pass, replaced the secret after
       // the step that proved it: this tab saves nothing and asks for the
       // secret the account holds now.
-      if (pinCredentialStamp() !== credentialStamp(replacing)) {
+      if (pinCredentialStamp() !== credentialStamp(replacing) || (pinExists && !proofCurrent())) {
         followAccount();
         return;
       }
@@ -390,15 +427,14 @@ export function PinTab({
       } else {
         setDuressClearedNotice(null);
       }
-      // Mark unlocked and keep the tab open (`proved` points at the saved
-      // hash), so the user can set up a duress secret without re-entering the
-      // secret just created. Leaving the tab re-locks it, and RemovePinDialog
-      // still asks for the secret afresh.
+      // Keep setup open for the duress step unless each change needs
+      // a separate approval.
       markPinUnlocked();
-      proved.current = { pinSalt: updated.pinSalt, pinHash: updated.pinHash };
+      provedAt.current = Date.now();
+      proved.current = pinTimeoutMinutes === 0 ? null : { pinSalt: updated.pinSalt, pinHash: updated.pinHash };
       setPinExists(true);
       setExistingKind(newKind);
-      setOldPinVerified(true);
+      setOldPinVerified(proved.current !== null);
       setEditingMain(false);
       reset();
       onPinCreated?.();
@@ -409,8 +445,6 @@ export function PinTab({
     }
   }
 
-  const [showRemoveConfirm, setShowRemoveConfirm] = useState(false);
-
   /** `checked` is the cached hash the remove dialog proved the secret against. */
   async function doRemovePin(checked: PinCredential) {
     const stamp = credentialStamp(checked);
@@ -419,7 +453,9 @@ export function PinTab({
     // still open it. clearPin answers null, having removed nothing, when the
     // wrap is this device's last door and the phrase did not read back at
     // rest, or when another tab replaced the secret meanwhile.
-    const cleared = await clearPin(userSettings, phrase, () => pinCredentialStamp() === stamp);
+    const { isCurrent } = pinChangeSession(phrase, pubkey);
+    const cleared = await clearPin(userSettings, phrase, () => isCurrent() && pinCredentialStamp() === stamp);
+    if (!isCurrent()) return;
     if (!cleared) {
       if (pinCredentialStamp() === stamp) setError(t('appLock.phraseNotSaved'));
       return;
@@ -435,6 +471,7 @@ export function PinTab({
     }
     void import('../phoneFillCopy')
       .then((m) => m.clearPhoneAutofill({
+        isCurrent,
         mode: 'all',
         drainFirst: pubkey
           ? async () => {
@@ -442,13 +479,21 @@ export function PinTab({
               return drainPhoneFillOutbox({
                 account: pubkey,
                 phrase,
-                isCurrent: () => true,
+                isCurrent,
               });
             }
           : undefined,
       }))
       .catch(() => {});
+    resetClearedPin();
+  }
+
+  function resetClearedPin() {
     seenCredential.current = ':';
+    if (recovering) {
+      setRecovering(false);
+      setRecovered(existingKind);
+    }
     setPinExists(false);
     setExistingKind('pin');
     setNewKind(defaultKindRef.current);
@@ -464,24 +509,12 @@ export function PinTab({
     return (
       <div className="space-y-3">
         <PinRecoveryForm
+          pubkey={pubkey}
           kind={existingKind}
           phrase={phrase}
           userSettings={userSettings}
           onSettingsChange={onSettingsChange}
-          onCleared={() => {
-            seenCredential.current = ':';
-            setRecovering(false);
-            setRecovered(existingKind);
-            setPinExists(false);
-            setExistingKind('pin');
-            setNewKind(defaultKindRef.current);
-            kindFromTiles.current = false;
-            setOldPinVerified(false);
-            setEditingMain(false);
-            setDuressVersion((v) => v + 1);
-            setDuressClearedNotice(null);
-            reset();
-          }}
+          onCleared={resetClearedPin}
           onCancel={() => setRecovering(false)}
         />
         <HelpChip surface="pin" className="pt-2 border-t border-divider" />
@@ -692,6 +725,17 @@ export function PinTab({
             kind={existingKind}
             pinExists={pinExists}
             localOnly={localOnly}
+            proofCurrent={proofCurrent}
+            onChanged={pinTimeoutMinutes === 0 ? followAccount : undefined}
+            confirmation={(onConfirm, onClose) => (
+              <RemovePinDialog
+                duress
+                kind={existingKind}
+                credential={seenCredential}
+                onConfirm={onConfirm}
+                onClose={onClose}
+              />
+            )}
             clearedNotice={duressClearedNotice}
             onClearNotice={() => setDuressClearedNotice(null)}
             phrase={phrase}
@@ -747,12 +791,14 @@ export function PinTab({
  * could remove protection in two clicks.
  */
 function RemovePinDialog({
+  duress = false,
   kind,
   credential,
   onConfirm,
   onClose,
 }: {
   kind: SecretKind;
+  duress?: boolean;
   /** The account credential the tab last saw, so a check that outlives a
    *  change made elsewhere removes nothing. */
   credential: { readonly current: string };
@@ -762,11 +808,14 @@ function RemovePinDialog({
 }) {
   const { t } = useTranslation('security');
   const [pin, setPin] = useState('');
+  const working = useRef(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [lockout, setLockout] = useState(() => getPinLockoutState());
   const inputRef = useRef<PinInputHandle>(null);
   const hasBio = hasBiometricCredential();
+  const alive = useRef(false);
+  useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
 
   useEffect(() => {
     if (!lockout.locked) return;
@@ -779,49 +828,59 @@ function RemovePinDialog({
   }, [lockout.locked]);
 
   async function submit(candidate: string) {
-    if (!secretReady(kind, candidate) || busy) return;
+    if (!secretReady(kind, candidate) || working.current) return;
     const current = getPinLockoutState();
     if (current.locked) {
       setLockout(current);
       setError(t('security:lockScreen.tooManyAttempts', { seconds: current.secondsLeft }));
       return;
     }
+    working.current = true;
     setBusy(true);
     setError(null);
-    const credentialAtStart = credential.current;
-    const checked = cachedPinCredential();
-    const { valid } = await verifyPin(candidate);
-    // A secret replaced during the check, on another device or in another tab
-    // of this browser, is not the one this answer is about.
-    if (credential.current !== credentialAtStart || pinCredentialStamp() !== credentialStamp(checked)) {
-      onClose();
-      return;
-    }
-    if (valid) {
-      clearPinFailures();
-      onConfirm(checked);
-    } else {
-      const state = recordPinFailure();
-      setLockout(state);
-      setError(state.locked
-        ? t('security:lockScreen.tooManyAttempts', { seconds: state.secondsLeft })
-        : kind === 'passcode' ? t('security:lockScreen.incorrectPasscodeRetry') : t('security:lockScreen.incorrectPinRetry'));
-      setPin('');
-      setBusy(false);
-      inputRef.current?.clear();
+    try {
+      const credentialAtStart = credential.current;
+      const checked = cachedPinCredential();
+      const { valid } = await verifyPin(candidate);
+      // A secret replaced during the check, on another device or in another tab
+      // of this browser, is not the one this answer is about.
+      if (credential.current !== credentialAtStart || pinCredentialStamp() !== credentialStamp(checked)) {
+        onClose();
+        return;
+      }
+      if (valid) {
+        clearPinFailures();
+        if (alive.current) onConfirm(checked);
+      } else {
+        const state = recordPinFailure();
+        setLockout(state);
+        setError(state.locked
+          ? t('security:lockScreen.tooManyAttempts', { seconds: state.secondsLeft })
+          : kind === 'passcode' ? t('security:lockScreen.incorrectPasscodeRetry') : t('security:lockScreen.incorrectPinRetry'));
+        setPin('');
+        inputRef.current?.clear();
+      }
+    } catch {
+      if (alive.current) setError(kind === 'passcode' ? t('phraseGate.checkFailedPasscode') : t('phraseGate.checkFailed'));
+    } finally {
+      working.current = false;
+      if (alive.current) setBusy(false);
     }
   }
 
   return (
     <Modal
       onClose={onClose}
-      title={kind === 'passcode' ? t('security:removePinDialog.removePasscode') : t('security:pinTab.removePin')}
+      title={duress
+        ? t(kind === 'passcode' ? 'duressPin.headingPasscode' : 'duressPin.heading')
+        : kind === 'passcode' ? t('security:removePinDialog.removePasscode') : t('security:pinTab.removePin')}
       icon={<ShieldSlash />}
       layer="z-[60]"
       className="max-w-sm p-5 space-y-4"
     >
       <p className="text-body text-pn-soft leading-relaxed">
-        {kind === 'passcode'
+        {duress ? t(kind === 'passcode' ? 'pinTab.enterCurrentPasscode' : 'pinTab.enterCurrent')
+          : kind === 'passcode'
           ? (hasBio ? t('removePinDialog.introWithBioPasscode') : t('removePinDialog.introNoBioPasscode'))
           : (hasBio ? t('removePinDialog.introWithBio') : t('removePinDialog.introNoBio'))}
       </p>
@@ -846,513 +905,17 @@ function RemovePinDialog({
       <ModalFooter>
         <Button action="cancel" onClick={onClose} />
         <Button
-          action="remove"
-          variant="danger"
+          action={duress ? 'confirm' : 'remove'}
+          variant={duress ? 'primary' : 'danger'}
           onClick={() => void submit(pin)}
           disabled={!secretReady(kind, pin) || busy || lockout.locked}
         >
           {busy
             ? t('security:lockScreen.verifying')
+            : duress ? t('pinTab.verify')
             : kind === 'passcode' ? t('removePinDialog.removePasscode') : t('security:pinTab.removePin')}
         </Button>
       </ModalFooter>
     </Modal>
-  );
-}
-
-/** The new and the confirm field side by side once the tab is wide enough for
- *  both rows of PIN boxes, stacked below that. */
-const NEW_SECRET_FIELDS = 'grid grid-cols-1 @md:grid-cols-2 items-start gap-x-6 gap-y-3';
-/** Two 4-digit PIN groups side by side with a centered vertical divider so
- *  full-width boxes never read as one 8-digit PIN. */
-const PIN_PAIR_FIELDS = 'grid grid-cols-1 @md:grid-cols-[1fr_auto_1fr] items-start gap-x-4 gap-y-3';
-
-function PinPairFields({
-  firstRef,
-  confirmRef,
-  firstLabel,
-  confirmLabel,
-  firstAriaLabel,
-  confirmAriaLabel,
-  value,
-  confirm,
-  busy,
-  autoFocus = false,
-  onChange,
-  onConfirmChange,
-  onComplete,
-}: {
-  firstRef?: RefObject<PinInputHandle | null>;
-  confirmRef: RefObject<PinInputHandle | null>;
-  firstLabel: string;
-  confirmLabel: string;
-  firstAriaLabel?: string;
-  confirmAriaLabel?: string;
-  value: string;
-  confirm: string;
-  busy: boolean;
-  autoFocus?: boolean;
-  onChange: (v: string) => void;
-  onConfirmChange: (v: string) => void;
-  onComplete: (confirmVal: string) => void;
-}) {
-  return (
-    <div className={PIN_PAIR_FIELDS}>
-      <div className="space-y-1.5">
-        <SectionEyebrow className="text-center">{firstLabel}</SectionEyebrow>
-        <PinInput
-          ref={firstRef}
-          value={value}
-          onChange={onChange}
-          onComplete={() => confirmRef.current?.focus()}
-          ariaLabel={firstAriaLabel ?? firstLabel}
-          autoFocus={autoFocus}
-          compact
-          fill
-          disabled={busy}
-        />
-      </div>
-      <div className="hidden @md:flex items-center justify-center self-end h-12 px-1" aria-hidden="true">
-        <span className="h-8 w-px bg-divider" />
-      </div>
-      <div className="space-y-1.5">
-        <SectionEyebrow className="text-center">{confirmLabel}</SectionEyebrow>
-        <PinInput
-          ref={confirmRef}
-          value={confirm}
-          onChange={onConfirmChange}
-          onComplete={onComplete}
-          ariaLabel={confirmAriaLabel ?? confirmLabel}
-          compact
-          fill
-          disabled={busy}
-        />
-      </div>
-    </div>
-  );
-}
-
-/**
- * The new passcode, its confirmation and the live rule checks. The set button
- * below stays disabled until both rules pass and the two fields match; the
- * field never submits itself at a length.
- */
-function NewPasscodeFields({
-  value,
-  confirm,
-  busy,
-  onChange,
-  onConfirmChange,
-  onSubmit,
-  autoFocus,
-  firstLabel,
-  confirmLabel,
-}: {
-  value: string;
-  confirm: string;
-  busy: boolean;
-  onChange: (v: string) => void;
-  onConfirmChange: (v: string) => void;
-  onSubmit: () => void;
-  autoFocus: boolean;
-  firstLabel?: string;
-  confirmLabel?: string;
-}) {
-  const { t } = useTranslation('security');
-  const confirmRef = useRef<PinInputHandle>(null);
-  const firstText = firstLabel ?? t('pinTab.newPasscode');
-  const confirmText = confirmLabel ?? t('pinTab.confirmPasscode');
-  const rules = passcodeRules(value);
-  const mismatch = confirm.length > 0 && normalizeSecret(confirm) !== normalizeSecret(value);
-  const checks = [
-    { ok: rules.longEnough, label: t('pinTab.ruleLength', { min: PASSCODE_MIN_CHARS }) },
-    { ok: rules.notOnlyDigits, label: t('pinTab.ruleNotDigits') },
-  ];
-  return (
-    <div className={NEW_SECRET_FIELDS}>
-      <div className="space-y-1.5">
-        <SectionEyebrow className="text-center">{firstText}</SectionEyebrow>
-        <PasscodeInput
-          value={value}
-          onChange={onChange}
-          onSubmit={() => confirmRef.current?.focus()}
-          ariaLabel={firstText}
-          autoFocus={autoFocus}
-          compact
-          disabled={busy}
-        />
-        <ul className="space-y-0.5 pt-1">
-          {checks.map((c) => (
-            <li key={c.label} className={`flex items-center gap-1.5 text-small ${c.ok ? 'text-success' : 'text-pn-soft'}`}>
-              <Check weight="bold" className={c.ok ? '' : 'opacity-30'} aria-hidden="true" />
-              {c.label}
-            </li>
-          ))}
-          {!rules.notTooLong && (
-            <li className="text-small text-danger">{t('pinTab.ruleMax', { max: PASSCODE_MAX_CHARS })}</li>
-          )}
-        </ul>
-      </div>
-      <div className="space-y-1.5">
-        <SectionEyebrow className="text-center">{confirmText}</SectionEyebrow>
-        <PasscodeInput
-          ref={confirmRef}
-          value={confirm}
-          onChange={onConfirmChange}
-          onSubmit={onSubmit}
-          ariaLabel={confirmText}
-          compact
-          disabled={busy}
-        />
-        {mismatch && <p className="text-small text-pn-soft">{t('pinTab.passcodesDoNotMatch')}</p>}
-      </div>
-    </div>
-  );
-}
-
-/**
- * Two tiles comparing the kinds of secret row by row. The real difference is
- * what someone past the screen lock can do with the stored hash: try all
- * 10,000 PINs, or face a passcode. With the app lock off, that row reads the same.
- * Spec: docs/public/THREAT_MODEL.md (PIN protection)
- */
-function SecretKindTiles({
-  value,
-  defaultKind,
-  appLock,
-  onChange,
-  disabled,
-}: {
-  value: SecretKind;
-  defaultKind: SecretKind;
-  appLock: boolean;
-  onChange: (kind: SecretKind) => void;
-  disabled: boolean;
-}) {
-  const { t } = useTranslation('security');
-  const stolenNoLock = { label: t('pinTab.rowStolen'), mark: 'meh', text: t('pinTab.stolenNoLock') } as const;
-  const tiles: CompareTile<SecretKind>[] = [
-    {
-      value: 'pin',
-      title: t('pinTab.kindPin'),
-      ...(defaultKind === 'pin' ? { badge: { label: t('pinTab.badgeDefault'), tone: 'info' as const } } : {}),
-      rows: [
-        { label: t('pinTab.rowTyping'), mark: 'yes', text: t('pinTab.typingPin') },
-        { label: t('pinTab.rowNearby'), mark: 'yes', text: t('pinTab.nearby') },
-        appLock ? { label: t('pinTab.rowStolen'), mark: 'no', text: t('pinTab.stolenPin') } : stolenNoLock,
-        { label: t('pinTab.rowForgot'), mark: 'yes', text: t('pinTab.forgot') },
-      ],
-    },
-    {
-      value: 'passcode',
-      title: t('pinTab.kindPasscode'),
-      badge: { label: t('pinTab.badgeStronger'), tone: 'success' },
-      rows: [
-        { label: t('pinTab.rowTyping'), mark: 'meh', text: t('pinTab.typingPasscode', { min: PASSCODE_MIN_CHARS }) },
-        { label: t('pinTab.rowNearby'), mark: 'yes', text: t('pinTab.nearby') },
-        appLock ? { label: t('pinTab.rowStolen'), mark: 'yes', text: t('pinTab.stolenPasscode') } : stolenNoLock,
-        { label: t('pinTab.rowForgot'), mark: 'yes', text: t('pinTab.forgot') },
-      ],
-    },
-  ];
-  return <CompareTiles label={t('pinTab.kindGroup')} value={value} tiles={tiles} onChange={onChange} disabled={disabled} />;
-}
-
-/**
- * Device-local duress PIN / passcode setup and status, rendered inside the
- * unlocked PIN tab. Matches the account's main secret kind (PIN vs passcode)
- * so it can always be typed into the lock screen's input.
- * Spec: docs/public/THREAT_MODEL.md (Duress PIN)
- */
-function DuressPinSection({
-  kind,
-  pinExists,
-  localOnly,
-  clearedNotice,
-  onClearNotice,
-  phrase,
-  userSettings,
-  onSettingsChange,
-  onOpenLockTab,
-  onBioChanged,
-}: {
-  kind: SecretKind;
-  pinExists: boolean;
-  localOnly: boolean;
-  clearedNotice: SecretKind | null;
-  onClearNotice: () => void;
-  phrase: string;
-  userSettings: UserSettings;
-  onSettingsChange: (next: UserSettings, base: UserSettings) => void;
-  onOpenLockTab: () => void;
-  onBioChanged: () => void;
-}) {
-  const { t } = useTranslation('security');
-  const isPass = kind === 'passcode';
-  const localTruthOnly = useLocalTruthOnly();
-  const syncPaused = useSyncPaused();
-  const neverSyncedPaused = isNeverSyncedPausedVault();
-  const trusted = isTrustedDevice() || isDemoMode();
-  const [active, setActive] = useState(() => hasDuressPin());
-  const unsyncedBlocked = localOnly || localTruthOnly || neverSyncedPaused || (!active && syncPaused);
-  const [editing, setEditing] = useState(false);
-  const [value, setValue] = useState('');
-  const [confirm, setConfirm] = useState('');
-  const [error, setError] = useState<string | null>(null);
-  const [status, setStatus] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [bioBusy, setBioBusy] = useState(false);
-  const [bioError, setBioError] = useState<string | null>(null);
-  const bioOn = hasBiometricCredential();
-  const confirmRef = useRef<PinInputHandle>(null);
-  const formRef = useRef<HTMLDivElement>(null);
-  useRevealOnKeyboard(editing, formRef);
-
-  // Keep badge/warning state current if another tab sets or clears the duress secret.
-  useEffect(() => {
-    const onStorage = (e: StorageEvent) => {
-      if (e.key === null || e.key === DURESS_HASH_KEY) {
-        setActive(hasDuressPin());
-      }
-    };
-    window.addEventListener('storage', onStorage);
-    return () => window.removeEventListener('storage', onStorage);
-  }, []);
-
-  function resetForm() { setValue(''); setConfirm(''); setError(null); }
-
-  async function saveDuress(val: string, confirmVal: string) {
-    if (busy) return;
-    setError(null);
-    setStatus(null);
-    onClearNotice();
-    const problem = isPass
-      ? !isValidPasscode(val) ? ''
-        : normalizeSecret(val) !== normalizeSecret(confirmVal) ? t('pinTab.passcodesDoNotMatch') : null
-      : val.length !== 4 ? t('pinTab.pinFourDigits')
-        : val !== confirmVal ? t('pinTab.pinsDoNotMatch') : null;
-    if (problem !== null) {
-      if (problem) setError(problem);
-      return;
-    }
-    const startedAt = signInStamp();
-    const stamp = pinCredentialStamp();
-    const stillValid = () => !signedOutSince(startedAt) && pinCredentialStamp() === stamp;
-    setBusy(true);
-    try {
-      const { valid: sameAsMain } = await verifyPin(val);
-      if (!stillValid()) return;
-      if (sameAsMain) {
-        setError(isPass ? t('duressPin.sameAsMainPasscode') : t('duressPin.sameAsMainPin'));
-        return;
-      }
-      const saved = await setDuressPin(val, stillValid);
-      if (!stillValid()) return;
-      if (!saved) {
-        setError(t('pinTab.changeNotSaved'));
-        return;
-      }
-      // Preload Onboarding so an offline web duress wipe lands cleanly on the
-      // signed-out view instead of hitting a missing chunk.
-      void import('../Onboarding').catch(() => {});
-      setActive(true);
-      setEditing(false);
-      resetForm();
-      setStatus(isPass ? t('duressPin.savedPasscode') : t('duressPin.saved'));
-    } catch (err) {
-      setError((err as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  function handleRemove() {
-    clearDuressPin();
-    onClearNotice();
-    setActive(false);
-    setEditing(false);
-    resetForm();
-    setStatus(isPass ? t('duressPin.removedPasscode') : t('duressPin.removed'));
-  }
-
-  async function handleDisableBio() {
-    setBioBusy(true);
-    setBioError(null);
-    try {
-      const result = await disableBiometricUnlock({
-        phrase,
-        userSettings,
-        onSettingsChange,
-        promptLabel: t('biometricTab.disable'),
-        cancelLabel: t('common:actions.cancel'),
-      });
-      if (!result.ok) {
-        setBioError(t(result.errorKey));
-        return;
-      }
-      onBioChanged();
-    } finally {
-      setBioBusy(false);
-    }
-  }
-
-  const heading = isPass ? t('duressPin.headingPasscode') : t('duressPin.heading');
-  const description = isPass ? t('duressPin.descriptionPasscode') : t('duressPin.description');
-
-  return (
-    <div data-setting="security.duressPin" className="pt-4 border-t border-divider space-y-3">
-      <div className="flex items-center justify-between gap-2">
-        <SectionEyebrow icon={Shield} className="flex items-center gap-1.5">
-          {heading}
-          <DeviceOnlyTip />
-        </SectionEyebrow>
-        {active && <Badge tone="success">{t('duressPin.badgeActive')}</Badge>}
-      </div>
-
-      <p className={`${SETTINGS_HELP} leading-relaxed`}>{description}</p>
-
-      {clearedNotice && (
-        <Callout tone="info">
-          {clearedNotice === 'passcode' ? t('duressPin.clearedOnKindSwitchPasscode') : t('duressPin.clearedOnKindSwitch')}
-        </Callout>
-      )}
-
-      {unsyncedBlocked ? (
-        <Callout tone="info">
-          {isPass ? t('duressPin.localOnlyBlockedPasscode') : t('duressPin.localOnlyBlocked')}
-        </Callout>
-      ) : !trusted ? (
-        <Callout tone="info">
-          {isPass ? t('duressPin.untrustedBlockedPasscode') : t('duressPin.untrustedBlocked')}
-        </Callout>
-      ) : !pinExists ? (
-        <p className={`${SETTINGS_HELP} leading-relaxed`}>{t('duressPin.needsMainSecret')}</p>
-      ) : (
-        <>
-          {active && syncPaused && (
-            <Callout tone="warning">
-              {t('duressPin.syncPausedWarning')}
-            </Callout>
-          )}
-          {(active || editing) && bioOn && (
-            <Callout
-              tone="warning"
-              title={isPass ? t('duressPin.biometricWarningTitlePasscode') : t('duressPin.biometricWarningTitle')}
-              action={
-                <FeedbackButton icon={<ShieldSlash aria-hidden="true" />} onClick={() => void handleDisableBio()} disabled={bioBusy}>
-                  {t('duressPin.disableBiometrics')}
-                </FeedbackButton>
-              }
-            >
-              {isPass ? t('duressPin.biometricWarningPasscode') : t('duressPin.biometricWarning')}
-            </Callout>
-          )}
-
-          {bioError && <Callout tone="danger">{bioError}</Callout>}
-
-          {editing ? (
-            <div ref={formRef} data-pn-keep-keyboard className="space-y-3">
-              {isPass ? (
-                <NewPasscodeFields
-                  value={value}
-                  confirm={confirm}
-                  busy={busy}
-                  onChange={(v) => { setValue(v); setError(null); }}
-                  onConfirmChange={(v) => { setConfirm(v); setError(null); }}
-                  onSubmit={() => void saveDuress(value, confirm)}
-                  autoFocus
-                  firstLabel={t('duressPin.headingPasscode')}
-                  confirmLabel={t('duressPin.confirmPasscode')}
-                />
-              ) : (
-                <PinPairFields
-                  confirmRef={confirmRef}
-                  firstLabel={t('duressPin.heading')}
-                  confirmLabel={t('duressPin.confirmPin')}
-                  firstAriaLabel={t('duressPin.heading')}
-                  confirmAriaLabel={t('duressPin.confirmPin')}
-                  value={value}
-                  confirm={confirm}
-                  busy={busy}
-                  autoFocus
-                  onChange={(v) => { setValue(v); setError(null); }}
-                  onConfirmChange={(v) => { setConfirm(v); setError(null); }}
-                  onComplete={(v) => void saveDuress(value, v)}
-                />
-              )}
-
-              {error && <p className="text-body text-danger text-center">{error}</p>}
-
-              <ButtonRow>
-                <Button
-                  action="cancel"
-                  onClick={() => { setEditing(false); resetForm(); }}
-                  disabled={busy}
-                />
-                <Button
-                  action="save"
-                  variant="primary"
-                  onClick={() => void saveDuress(value, confirm)}
-                  disabled={busy || (isPass
-                    ? !isValidPasscode(value) || normalizeSecret(value) !== normalizeSecret(confirm)
-                    : value.length !== 4 || confirm.length !== 4)}
-                >
-                  {busy
-                    ? t('common:state.saving')
-                    : isPass ? t('duressPin.setButtonPasscode') : t('duressPin.setButton')}
-                </Button>
-              </ButtonRow>
-            </div>
-          ) : active ? (
-            <ButtonRow>
-              <Button
-                icon={<Lock aria-hidden="true" className="shrink-0" />}
-                onClick={() => { setStatus(null); setEditing(true); }}
-              >
-                {isPass ? t('duressPin.changeButtonPasscode') : t('duressPin.changeButton')}
-              </Button>
-              <Button
-                icon={<ShieldSlash aria-hidden="true" className="shrink-0" />}
-                onClick={handleRemove}
-              >
-                {t('common:actions.remove')}
-              </Button>
-            </ButtonRow>
-          ) : (
-            <Button
-              variant="primary"
-              icon={<Shield aria-hidden="true" className="shrink-0" />}
-              onClick={() => { setStatus(null); setEditing(true); }}
-              className="w-full"
-            >
-              {isPass ? t('duressPin.setupButtonPasscode') : t('duressPin.setupButton')}
-            </Button>
-          )}
-
-          {active && !userSettings.appLockEnabled && (
-            <p className={`${SETTINGS_HELP} leading-relaxed flex items-start gap-1.5`}>
-              <Info className="text-accent shrink-0 mt-0.5" aria-hidden="true" />
-              <span>
-                <Trans
-                  t={t}
-                  i18nKey="duressPin.appLockOff"
-                  components={{
-                    tab: (
-                      <button
-                        type="button"
-                        onClick={onOpenLockTab}
-                        className="text-accent underline underline-offset-2 hover:no-underline"
-                      />
-                    ),
-                  }}
-                />
-              </span>
-            </p>
-          )}
-
-          {status && <p className="text-body text-accent text-center">{status}</p>}
-        </>
-      )}
-    </div>
   );
 }

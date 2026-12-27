@@ -4,12 +4,14 @@
  * can write it to pro_pubkeys on transaction.completed.
  */
 
-import { STORAGE_PACKAGES, type StoragePackage } from './pricing';
+import { EARLY_PRICE_ENDS_AT, STORAGE_PACKAGES, type StoragePackage } from './pricing';
 
 // Paddle.js types (subset we use)
 interface PaddleInstance {
   Environment: { set: (env: 'sandbox' | 'production') => void };
   Setup: (opts: { token: string }) => void;
+  PricePreview: (params: { items: { priceId: string; quantity: number }[]; discountId?: string }) =>
+    Promise<{ data: { currencyCode: string; details: { lineItems: { totals: { total: string }; formattedTotals: { total: string } }[] } } }>;
   Checkout: {
     open: (opts: {
       items: Array<{ priceId: string; quantity: number }>;
@@ -43,6 +45,7 @@ declare global {
 const PADDLE_SANDBOX = import.meta.env.VITE_PADDLE_SANDBOX === 'true';
 const PADDLE_CLIENT_TOKEN = import.meta.env.VITE_PADDLE_CLIENT_TOKEN ?? '';
 const PADDLE_PRO_PRICE_ID = import.meta.env.VITE_PADDLE_PRO_PRICE_ID ?? '';
+const PADDLE_SEAT_PRICE_ID = import.meta.env.VITE_PADDLE_SEAT_PRICE_ID ?? '';
 const PADDLE_BETA_DISCOUNT_ID = import.meta.env.VITE_PADDLE_BETA_DISCOUNT_ID ?? '';
 const PADDLE_STORAGE_10GB_PRICE_ID = import.meta.env.VITE_PADDLE_STORAGE_10GB_PRICE_ID ?? '';
 const PADDLE_STORAGE_50GB_PRICE_ID = import.meta.env.VITE_PADDLE_STORAGE_50GB_PRICE_ID ?? '';
@@ -143,6 +146,8 @@ let initialized = false;
 export async function openProCheckout(
   pubkey: string,
   onSuccess: () => void,
+  confirmed: { amount: number; currency: string },
+  reprice: (offer: { amount: number; currency: string; current: string }) => void,
 ): Promise<void> {
   if (!PADDLE_CLIENT_TOKEN || !PADDLE_PRO_PRICE_ID) {
     console.error('Paddle env vars not configured');
@@ -156,6 +161,24 @@ export async function openProCheckout(
     initialized = true;
   }
 
+  // A suspended tab can cross the cutoff. Confirm the provider total before opening the overlay.
+  const early = isBetaPricing();
+  const params = {
+    items: [{ priceId: PADDLE_PRO_PRICE_ID, quantity: 1 }],
+    ...(early ? { discountId: PADDLE_BETA_DISCOUNT_ID } : {}),
+  };
+  const { data } = await window.Paddle!.PricePreview(params);
+  const line = data.details.lineItems[0];
+  const currency = data.currencyCode;
+  const precision = new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions().maximumFractionDigits ?? 2;
+  const amount = Number(line?.totals.total) / 10 ** precision;
+  if (!line?.formattedTotals.total || !Number.isFinite(amount) || amount <= 0) throw new Error('Invalid price preview');
+  if (early !== isBetaPricing()) return openProCheckout(pubkey, onSuccess, confirmed, reprice);
+  if (amount !== confirmed.amount || currency !== confirmed.currency) {
+    reprice({ current: line.formattedTotals.total, currency, amount });
+    return;
+  }
+
   // Always update so the callback is fresh for this checkout session.
   latestOnComplete = onSuccess;
 
@@ -163,8 +186,7 @@ export async function openProCheckout(
   // signup, long before a purchase, so it would always be null here.
   // Revenue per placement comes from account_origin joined to pro_pubkeys.
   window.Paddle!.Checkout.open({
-    items: [{ priceId: PADDLE_PRO_PRICE_ID, quantity: 1 }],
-    ...(PADDLE_BETA_DISCOUNT_ID ? { discountId: PADDLE_BETA_DISCOUNT_ID } : {}),
+    ...params,
     customData: { pubkey },
   });
 }
@@ -198,9 +220,29 @@ export function isPaddleConfigured(): boolean {
   return !!(PADDLE_CLIENT_TOKEN && PADDLE_PRO_PRICE_ID);
 }
 
+/** Whether Paddle reusable organizer seat checkout is configured. */
+export function isSeatPaddleConfigured(): boolean {
+  return !!(PADDLE_CLIENT_TOKEN && PADDLE_SEAT_PRICE_ID);
+}
+
+/** Open the Paddle checkout overlay for reusable organizer Pro seats (full Pro price). */
+export async function openSeatCheckout(
+  pubkey: string,
+  quantity: number,
+  onSuccess: () => void,
+): Promise<void> {
+  const qty = Math.trunc(quantity);
+  if (!PADDLE_CLIENT_TOKEN || !PADDLE_SEAT_PRICE_ID || !Number.isInteger(qty) || qty < 1 || qty > 25) {
+    console.error('Paddle seat checkout not configured or invalid quantity');
+    return;
+  }
+
+  return openItemCheckout(pubkey, PADDLE_SEAT_PRICE_ID, qty, onSuccess);
+}
+
 /** Whether beta/early-supporter pricing is active. */
 export function isBetaPricing(): boolean {
-  return !!PADDLE_BETA_DISCOUNT_ID;
+  return !!PADDLE_BETA_DISCOUNT_ID && Date.now() < EARLY_PRICE_ENDS_AT;
 }
 
 /** Whether the storage add-on checkout is configured (at least one package). */
@@ -223,6 +265,10 @@ export async function openStorageCheckout(
     return;
   }
 
+  return openItemCheckout(pubkey, priceId, 1, onSuccess);
+}
+
+async function openItemCheckout(pubkey: string, priceId: string, quantity: number, onSuccess: () => void) {
   await loadPaddleScript();
 
   if (!initialized) {
@@ -233,7 +279,7 @@ export async function openStorageCheckout(
   latestOnComplete = onSuccess;
 
   window.Paddle!.Checkout.open({
-    items: [{ priceId, quantity: 1 }],
+    items: [{ priceId, quantity }],
     customData: { pubkey },
   });
 }

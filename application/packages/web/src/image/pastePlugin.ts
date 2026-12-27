@@ -6,7 +6,7 @@ import i18n from '../i18n';
 import { currentImageOptions } from '../imageProcessing';
 import { PENDING_PREFIX, archiveFile, bigEnough, dropLastReport, fetchLocalPicture, fileName, htmlBeatsFiles, imageFilesOf, pendingSources, readPasteboardPictures, releaseLastReport, settleReport, type PendingSource } from './htmlPaste';
 import { IMAGE_URI_PREFIX } from './store';
-import { calloutEdgeTarget, findPlaceholderPos, handleImageUpload, imageUploadPluginKey, looksLikeImage, nextPlaceholderId, placeImage, plaintextViews, removePlaceholder, storePicture } from './upload';
+import { calloutEdgeTarget, findPlaceholderPos, handleImageUpload, imageUploadPluginKey, invalidatePictureSession, looksLikeImage, nextPlaceholderId, pictureSession, placeImage, plaintextViews, removePlaceholder, storePicture } from './upload';
 
 /** Note title lookup per editor view, used to name pasted clipboard images. */
 const viewNoteTitle = new WeakMap<EditorView, () => string>();
@@ -60,12 +60,13 @@ type PendingItem = { id: string; source: PendingSource };
 
 /** Fill the placeholders of one batch, in document order. */
 async function resolvePending(view: EditorView, items: PendingItem[]): Promise<void> {
+  const current = pictureSession(view);
   const archiveItems = items.filter((item) => item.source.viaArchive);
   const archive = archiveItems.length > 0 ? await readPasteboardPictures() : [];
 
   for (const { id, source } of items) {
     let file: File | null = null;
-    if (source.viaArchive) {
+    if (current() && source.viaArchive) {
       const want = [source.src, ...source.srcset];
       // Only a matching address counts. The archive is the last Safari copy,
       // and a drop carries its own pasteboard, so an order match could place
@@ -74,12 +75,12 @@ async function resolvePending(view: EditorView, items: PendingItem[]): Promise<v
       // content hash then keeps one stored copy.
       const match = archive.find((p) => want.includes(p.url));
       if (match) file = archiveFile(match);
-    } else {
+    } else if (current()) {
       file = await fetchLocalPicture(source.src);
     }
 
     let counted = true;
-    if (file && !(await bigEnough(file))) {
+    if (current() && file && !(await bigEnough(file))) {
       file = null;
       counted = false;
     }
@@ -87,23 +88,24 @@ async function resolvePending(view: EditorView, items: PendingItem[]): Promise<v
     let stored: { uuid: string; name: string } | null = null;
     let release = () => {};
     try {
-      if (file && !view.isDestroyed && !plaintextViews.has(view)) {
+      if (file && current() && !plaintextViews.has(view)) {
         const named = !source.alt ? reservePastedImageFile(view, file) : { file, release };
         release = named.release;
-        stored = await storePicture(named.file, currentImageOptions());
+        stored = await storePicture(named.file, currentImageOptions(), undefined, false, current);
         // storePicture already told the reader why it refused.
         counted = false;
       }
       if (!view.isDestroyed) {
         const pos = findPlaceholderPos(view, id);
         removePlaceholder(view, id);
-        if (stored && pos !== null) {
+        if (current() && stored && pos !== null) {
           placeAtPlaceholder(view, `${IMAGE_URI_PREFIX}${stored.uuid}`, source.alt || stored.name, pos);
         }
       }
     } finally {
       release();
     }
+    if (!current()) continue;
     if (!stored && counted) source.report.leftOut += 1;
     source.report.open -= 1;
     settleReport(source.report);
@@ -260,8 +262,11 @@ export function createImageUploadPlugin(plaintextOnly: boolean, getNoteTitle?: (
       if (plaintextOnly) plaintextViews.add(editorView);
       if (getNoteTitle) viewNoteTitle.set(editorView, getNoteTitle);
       const started = new Set<string>();
+      let editable = editorView.editable;
       return {
         update(view) {
+          if (editable && !view.editable) invalidatePictureSession(view);
+          editable = view.editable;
           const decos = imageUploadPluginKey.getState(view.state) as DecorationSet | undefined;
           const fresh = decos?.find(undefined, undefined, (spec) => !!spec.pending && !started.has(spec.id)) ?? [];
           if (fresh.length === 0) return;
@@ -318,13 +323,8 @@ export function createImageUploadPlugin(plaintextOnly: boolean, getNoteTitle?: (
         const html = data.getData('text/html');
         const files = imageFilesOf(data.items);
         if (files.length > 0 && !(html && htmlBeatsFiles(html)) && !plaintextViews.has(view)) {
-          dropLastReport();
           event.preventDefault();
-          const pos = view.state.selection.from;
-          for (const file of files) {
-            const named = reservePastedImageFile(view, file);
-            void handleImageUpload(named.file, view, pos).finally(named.release);
-          }
+          pasteImageFiles(view, files);
           return true;
         }
         releaseLastReport();
@@ -332,4 +332,15 @@ export function createImageUploadPlugin(plaintextOnly: boolean, getNoteTitle?: (
       },
     },
   });
+}
+
+/** A mixed attachment batch has already chosen files over the HTML flavor. */
+export function pasteImageFiles(view: EditorView, files: File[]): void {
+  if (plaintextViews.has(view)) return;
+  dropLastReport();
+  const pos = view.state.selection.from;
+  for (const file of files) {
+    const named = reservePastedImageFile(view, file);
+    void handleImageUpload(named.file, view, pos).finally(named.release);
+  }
 }

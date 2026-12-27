@@ -70,9 +70,9 @@
     "neverBackedUp_one": "Only on this device:",
     "neverBackedUp_other": "Only on this device:",
     "moreNotes": "and {{count}} more",
-    "appLockHint": "Shared device? Turn on app lock under Settings > Security.",
-    "unopenedWarn_one": "1 note has a server copy this device can't open. Signing out deletes the copy here, which may be the only good one. Send it again in Settings > ID & Sync first.",
-    "unopenedWarn_other": "{{count}} notes have a server copy this device can't open. Signing out deletes the copies here, which may be the only good ones. Send them again in Settings > ID & Sync first.",
+    "appLockHint": "Shared device? Turn on app lock under Settings > Privacy & security > App lock.",
+    "unopenedWarn_one": "1 note has a server copy this device can't open. Signing out deletes the copy here, which may be the only good one. Send it again in Settings > Account & sync > Sync options first.",
+    "unopenedWarn_other": "{{count}} notes have a server copy this device can't open. Signing out deletes the copies here, which may be the only good ones. Send them again in Settings > Account & sync > Sync options first.",
     "unopenedKept_one": "1 note has a server copy this device can't open. The copy here stays after you sign out.",
     "unopenedKept_other": "{{count}} notes have a server copy this device can't open. The copies here stay after you sign out.",
     "localOnlyTitle": "Delete everything on this device?",
@@ -148,7 +148,7 @@
   "burnShare": {
     "offline": "You're offline. Burn links require a server round-trip. Try again when you're back online.",
     "demo": "Burn links are stored on a server, and the demo never contacts one. Sign up to create real burn links.",
-    "localOnly": "Burn links require an online account. Turn on sync in Settings > ID & Sync to share burn links.",
+    "localOnly": "Burn links require an online account. Turn on sync in Settings > Account & sync > Sync options to share burn links.",
     "tooLarge": "Note is too large to share via burn link ({{size}}KB). Maximum is {{max}}KB.",
     "storeFailed": "Failed to store burn note on server.",
     "rateLimited": "Too many burn links were made from this connection. Try again later."

@@ -1,6 +1,8 @@
 "saved" = "PrivacyNotes에 저장했어요";
 "failed" = "PrivacyNotes에 저장하지 못했어요";
-"tooLarge" = "너무 커요. 파일당 최대 {{limit}} MB까지 가능해요.";
+"tooLarge" = "현재 플랜에서는 파일당 최대 {{limit}} MB까지 가능해요.";
+"shareLimit" = "무료 플랜은 파일당 최대 5 MB, Pro는 최대 100 MB까지 공유할 수 있어요. Pro에서 더 큰 파일을 올리려면 PrivacyNotes의 파일을 열고 업로드 한도를 확인한 뒤 +(업로드)를 탭하세요.";
+"partial" = "{{total}}개 중 {{saved}}개를 저장했어요. 다음 항목은 건너뛰었어요.";
 "save" = "저장";
 "cancel" = "취소";
 "note" = "노트";
@@ -22,3 +24,5 @@
 "addTagPlaceholder" = "태그 추가...";
 "photoCount" = "사진 {{count}}장";
 "fileCount" = "파일 {{count}}개";
+"chooseTask" = "PrivacyNotes에서 선택";
+"pendingTask" = "이 할 일을 마저 저장하려면 PrivacyNotes를 여세요.";

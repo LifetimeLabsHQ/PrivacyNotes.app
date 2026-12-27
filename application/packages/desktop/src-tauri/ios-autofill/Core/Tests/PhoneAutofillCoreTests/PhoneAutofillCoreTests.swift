@@ -1,9 +1,11 @@
+import AuthenticationServices
 import CryptoKit
 import Foundation
 import XCTest
 @testable import PhoneAutofillCore
 
 final class PhoneAutofillCoreTests: XCTestCase {
+
   private func loadKatJson() throws -> [String: Any] {
     // Package lives at packages/desktop/src-tauri/ios-autofill/Core
     // Repo root is 5 directories above this test file's package root.
@@ -89,8 +91,11 @@ final class PhoneAutofillCoreTests: XCTestCase {
     )
     XCTAssertEqual(derivedWrapKey, dataFromB64(appWrap["expectedWrapKeyB64"] as! String))
 
-    let unwrapped = try FillCrypto.openAppWrap(envelope, fillAppSubkey: derivedSubkey, deviceAppSecret: dApp)
+    let unwrapped = try FillCrypto.openAppWrap(envelope, expectedAccount: envelope.account, fillAppSubkey: derivedSubkey, deviceAppSecret: dApp)
     XCTAssertEqual(unwrapped, fillKey)
+    XCTAssertThrowsError(try FillCrypto.openAppWrap(
+      envelope, expectedAccount: String(repeating: "e", count: 64), fillAppSubkey: derivedSubkey, deviceAppSecret: dApp
+    ))
 
     // Tampered keyEpoch must fail AAD verification
     let tampered = AppWrapEnvelope(
@@ -102,7 +107,7 @@ final class PhoneAutofillCoreTests: XCTestCase {
       nonce: envelope.nonce,
       ct: envelope.ct
     )
-    XCTAssertThrowsError(try FillCrypto.openAppWrap(tampered, fillAppSubkey: derivedSubkey, deviceAppSecret: dApp))
+    XCTAssertThrowsError(try FillCrypto.openAppWrap(tampered, expectedAccount: tampered.account, fillAppSubkey: derivedSubkey, deviceAppSecret: dApp))
   }
 
   func testSecretWrapsPinAndNfcPasscodeKat() throws {
@@ -117,6 +122,14 @@ final class PhoneAutofillCoreTests: XCTestCase {
       SecretWrapEnvelope.self,
       from: JSONSerialization.data(withJSONObject: pinCase["envelope"]!)
     )
+    let short = SecretWrapEnvelope(
+      account: pinEnv.account, secretKind: "pin", iterations: pinEnv.iterations,
+      pbkdf2Salt: pinEnv.pbkdf2Salt, hkdfSalt: pinEnv.hkdfSalt, nonce: pinEnv.nonce,
+      ct: Data(count: 47).base64EncodedString()
+    )
+    XCTAssertThrowsError(try FillCrypto.openSecretWrap(short, expectedAccount: pinEnv.account, secret: "sample", deviceSecret: Data())) {
+      XCTAssertEqual($0 as? FillCryptoError, .invalidEnvelope)
+    }
     let pinWrapKey = try FillCrypto.deriveFillSecretWrapKey(
       secret: pinCase["secret"] as! String,
       pbkdf2Salt: dataFromB64(pinEnv.pbkdf2Salt),
@@ -125,8 +138,12 @@ final class PhoneAutofillCoreTests: XCTestCase {
       iterations: pinEnv.iterations
     )
     XCTAssertEqual(pinWrapKey, dataFromB64(pinCase["expectedWrapKeyB64"] as! String))
-    XCTAssertEqual(try FillCrypto.openSecretWrap(pinEnv, secret: pinCase["secret"] as! String, deviceSecret: dSec), fillKey)
-    XCTAssertThrowsError(try FillCrypto.openSecretWrap(pinEnv, secret: pinCase["wrongSecret"] as! String, deviceSecret: dSec))
+    XCTAssertEqual(try FillCrypto.openSecretWrap(pinEnv, expectedAccount: pinEnv.account, secret: pinCase["secret"] as! String, deviceSecret: dSec), fillKey)
+    XCTAssertThrowsError(try FillCrypto.openSecretWrap(pinEnv, expectedAccount: pinEnv.account, secret: pinCase["wrongSecret"] as! String, deviceSecret: dSec))
+
+    XCTAssertThrowsError(try FillCrypto.openSecretWrap(
+      pinEnv, expectedAccount: String(repeating: "e", count: 64), secret: pinCase["secret"] as! String, deviceSecret: dSec
+    ))
 
     // Passcode: NFC + NFD succeed; NFKC and trimmed MUST fail
     let passCase = wraps["passcode"] as! [String: Any]
@@ -134,10 +151,10 @@ final class PhoneAutofillCoreTests: XCTestCase {
       SecretWrapEnvelope.self,
       from: JSONSerialization.data(withJSONObject: passCase["envelope"]!)
     )
-    XCTAssertEqual(try FillCrypto.openSecretWrap(passEnv, secret: passCase["secretNfc"] as! String, deviceSecret: dSec), fillKey)
-    XCTAssertEqual(try FillCrypto.openSecretWrap(passEnv, secret: passCase["secretNfd"] as! String, deviceSecret: dSec), fillKey)
-    XCTAssertThrowsError(try FillCrypto.openSecretWrap(passEnv, secret: passCase["wrongNfkc"] as! String, deviceSecret: dSec))
-    XCTAssertThrowsError(try FillCrypto.openSecretWrap(passEnv, secret: passCase["wrongTrimmed"] as! String, deviceSecret: dSec))
+    XCTAssertEqual(try FillCrypto.openSecretWrap(passEnv, expectedAccount: passEnv.account, secret: passCase["secretNfc"] as! String, deviceSecret: dSec), fillKey)
+    XCTAssertEqual(try FillCrypto.openSecretWrap(passEnv, expectedAccount: passEnv.account, secret: passCase["secretNfd"] as! String, deviceSecret: dSec), fillKey)
+    XCTAssertThrowsError(try FillCrypto.openSecretWrap(passEnv, expectedAccount: passEnv.account, secret: passCase["wrongNfkc"] as! String, deviceSecret: dSec))
+    XCTAssertThrowsError(try FillCrypto.openSecretWrap(passEnv, expectedAccount: passEnv.account, secret: passCase["wrongTrimmed"] as! String, deviceSecret: dSec))
   }
 
   func testOutboxSealInboxAndPhoneProofKat() throws {
@@ -208,6 +225,84 @@ final class PhoneAutofillCoreTests: XCTestCase {
       fixedNonce: dataFromB64(edit["nonceB64"] as! String)
     )
     XCTAssertEqual(editResealed, editWire)
+  }
+
+  func testQueuedIdentityClearChecksAccountAndGenerationAtRemoval() async throws {
+    let temp = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: temp) }
+    let store = FillStore(containerDir: temp, keychain: InMemoryFillKeychain())
+    try store.ensureDirectories()
+    let owner = String(repeating: "ab", count: 32)
+    try store.writeAtomic(FillStoreReadTests.appWrapData(owner), to: store.appWrapURL)
+    let queue = DispatchQueue(label: "test.queuedClear")
+    let updates = IdentityUpdates(queue: queue)
+    for change in ["account", "generation", "none"] {
+      let gate = AsyncStream<Void>.makeStream()
+      let done = expectation(description: change)
+      var cleared = false
+      try queue.sync {
+        try store.writeMeta(FillMeta(account: owner))
+        updates.enqueue { _ in for await _ in gate.stream { break } }
+        updates.enqueue { current in
+          try? await IdentityUpdates.remove(ifCurrent: { current { store.ownedMeta(account: owner) != nil } }) {
+            cleared = true
+          }
+          done.fulfill()
+        }
+        if change == "account" { try store.writeMeta(FillMeta(account: String(repeating: "cd", count: 32))) }
+        if change == "generation" { updates.enqueue { _ in } }
+      }
+      gate.continuation.finish()
+      await fulfillment(of: [done], timeout: 2)
+      XCTAssertEqual(cleared, change == "none", change)
+    }
+  }
+
+  func testIdentityRemovalIgnoresOnlyDisabledStores() async throws {
+    try await IdentityUpdates.remove { throw ASCredentialIdentityStoreError(.storeDisabled) }
+    do {
+      try await IdentityUpdates.remove { throw CocoaError(.fileWriteUnknown) }
+      XCTFail("A failed removal must reach the caller")
+    } catch let error as CocoaError {
+      XCTAssertEqual(error.code, .fileWriteUnknown)
+    }
+  }
+
+  func testIdentityUpdatesWaitForCompletionAndSkipStaleReplacements() async {
+    let queue = DispatchQueue(label: "test.identity")
+    let updates = IdentityUpdates(queue: queue)
+    let started = expectation(description: "in flight")
+    let done = expectation(description: "drained")
+    let resume = AsyncStream<Void>.makeStream()
+    var events: [String] = []
+    queue.sync {
+      updates.enqueue { current in
+        started.fulfill()
+        for await _ in resume.stream { break }
+        if current({ true }) { events.append("stale") }
+        events.append("finished")
+      }
+    }
+    await fulfillment(of: [started], timeout: 2)
+    queue.sync {
+      updates.enqueue { _ in events.append("clear") }
+      updates.enqueue { current in
+        XCTAssertFalse(current({ false }))
+        XCTAssertTrue(current({ true }))
+        events.append("new")
+        done.fulfill()
+      }
+    }
+    resume.continuation.finish()
+    await fulfillment(of: [done], timeout: 2)
+    XCTAssertEqual(events, ["finished", "clear", "new"])
+  }
+
+  func testLongestListedSuffixDefinesTheTenant() {
+    let suffix = "blob.core.windows.net"
+    XCTAssertNil(SiteMatcher.registrableDomain(suffix))
+    XCTAssertEqual(SiteMatcher.registrableDomain("tenant." + suffix), "tenant." + suffix)
+    XCTAssertEqual(SiteMatcher.registrableDomain("auth.tenant." + suffix), "tenant." + suffix)
   }
 
   func testTotpAndSiteMatcherKat() throws {
@@ -337,6 +432,16 @@ final class PhoneAutofillCoreTests: XCTestCase {
     XCTAssertTrue(FileManager.default.fileExists(atPath: store.installMarkerURL.path))
   }
 
+  func testOnlyAMissingKeychainRecordAllowsALegacyCopy() throws {
+    XCTAssertNil(try SecurityFillKeychain.decodeCopyFloor(errSecItemNotFound, item: nil))
+    XCTAssertThrowsError(try SecurityFillKeychain.decodeCopyFloor(errSecInteractionNotAllowed, item: nil))
+    for data in [Data([1]), Data(repeating: 255, count: 8)] {
+      XCTAssertThrowsError(try SecurityFillKeychain.decodeCopyFloor(errSecSuccess, item: data as CFData))
+    }
+    let bytes = withUnsafeBytes(of: UInt64(1234).bigEndian) { Data($0) }
+    XCTAssertEqual(try SecurityFillKeychain.decodeCopyFloor(errSecSuccess, item: bytes as CFData), 1234)
+  }
+
   func testLoadUnlockedLoginsRejectsRolledBackFillCopy() throws {
     let temp = FileManager.default.temporaryDirectory.appendingPathComponent("pn-fill-rollback-\(UUID().uuidString)")
     defer { try? FileManager.default.removeItem(at: temp) }
@@ -351,7 +456,14 @@ final class PhoneAutofillCoreTests: XCTestCase {
       fillKey: fillKey
     )
     try store.writeAtomic(olderBin, to: store.copyURL)
+    XCTAssertNoThrow(try store.loadUnlockedLogins(fillKey: fillKey, account: account))
+    keychain.lastCopyAt[account] = -1
+    XCTAssertThrowsError(try store.loadUnlockedLogins(fillKey: fillKey, account: account))
+    keychain.lastCopyAt.removeAll()
     try keychain.writeLastCopyAt(2000, account: account)
+    XCTAssertThrowsError(try keychain.writeLastCopyAt(2000, account: account))
+    XCTAssertThrowsError(try keychain.writeLastCopyAt(1000, account: account))
+    XCTAssertEqual(keychain.lastCopyAt[account], 2000)
 
     XCTAssertThrowsError(try store.loadUnlockedLogins(fillKey: fillKey, account: account))
 
@@ -397,6 +509,14 @@ final class PhoneAutofillCoreTests: XCTestCase {
     let loaded = try store.loadUnlockedLogins(fillKey: fillKey, account: account)
     XCTAssertEqual(loaded.first { $0.item == staleId }?.password, "new")
     XCTAssertEqual(loaded.first { $0.item == newId }?.password, "fresh")
+
+    // A wall clock far ahead of the main copy must not extend a pending
+    // entry's lifetime past the next copy.
+    let next = try FillCrypto.sealFillCopy(
+      FillCopyPayload(account: account, updatedAt: 2001, items: []), fillKey: fillKey)
+    try keychain.writeLastCopyAt(2001, account: account)
+    try store.writeAtomic(next, to: store.copyURL)
+    XCTAssertTrue(try store.loadUnlockedLogins(fillKey: fillKey, account: account).isEmpty)
   }
 
   func testPhraseChangeSuspensionNeedsASetUp() throws {
@@ -409,9 +529,25 @@ final class PhoneAutofillCoreTests: XCTestCase {
     store.suspendForPhraseChange(account: account)
     XCTAssertNil(store.readMeta())
 
-    // Set up (app.wrap present): the pause is recorded.
+    let files = [store.copyURL, store.pendingURL, store.secretWrapURL, store.saveSessionsURL]
+    for file in files { try store.writeAtomic(Data([1]), to: file) }
+    try store.keychain.writeFailCount(4, account: account)
+    try store.writeMeta(FillMeta(account: account))
+    store.suspendForPhraseChange(account: account)
     try store.writeAtomic(Data("{}".utf8), to: store.appWrapURL)
     store.suspendForPhraseChange(account: account)
+    XCTAssertTrue(files.allSatisfy { FileManager.default.fileExists(atPath: $0.path) })
+    try store.writeAtomic(FillStoreReadTests.appWrapData(account), to: store.appWrapURL)
+    store.suspendForPhraseChange(account: String(repeating: "cd", count: 32))
+    try FileManager.default.removeItem(at: store.metaURL)
+    store.suspendForPhraseChange(account: String(repeating: "cd", count: 32))
+    XCTAssertNil(store.readMeta())
+    XCTAssertTrue(files.allSatisfy { FileManager.default.fileExists(atPath: $0.path) })
+    XCTAssertEqual(store.keychain.readFailCount(account: account), 4)
+    try store.writeMeta(FillMeta(account: account))
+    store.suspendForPhraseChange(account: account)
+    XCTAssertTrue(store.hasAppWrap())
+    XCTAssertFalse(files.contains { FileManager.default.fileExists(atPath: $0.path) })
     XCTAssertEqual(store.readMeta()?.suspendedByPhraseChange, true)
   }
 

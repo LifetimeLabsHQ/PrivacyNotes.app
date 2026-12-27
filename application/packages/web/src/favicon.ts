@@ -4,9 +4,10 @@
  * caches at the edge for 90 days. faviconQueue.ts throttles the client side.
  */
 
-import { detectPlatform } from './devices';
-import { isDemoMode } from './demo';
-import { APEX_ORIGIN, usesOfficialServer } from './hosts';
+import { faviconLookupHost } from './faviconHost.ts';
+import { detectPlatform } from './devices/platform.ts';
+import { isDemoMode } from './demo.ts';
+import { APEX_ORIGIN, usesOfficialServer } from './hosts.ts';
 
 /**
  * Web: the same Worker answers /favicon. Native (Tauri, tauri://localhost) has
@@ -16,32 +17,6 @@ import { APEX_ORIGIN, usesOfficialServer } from './hosts';
 const PROXY_ORIGIN = APEX_ORIGIN;
 
 /**
- * True for hosts that can never have a public favicon: loopback, private
- * LAN ranges, link-local, and the private-use DNS suffixes. Both upstream
- * sources answer these with a 404, so a link to a dev server or a router
- * page only ever produces a failed request in the console.
- */
-function isPrivateHost(host: string): boolean {
-  // `URL.hostname` drops the port, but domainFromUrlString's catch path
-  // does not - so `localhost:5173` and `[::1]:5173` can both land here.
-  const d = host.replace(/^\[(.+)\](?::\d+)?$/, '$1').replace(/^([^:]+):\d+$/, '$1');
-
-  if (d === 'localhost' || /\.(localhost|local|internal|home\.arpa)$/.test(d)) return true;
-
-  // IPv6: loopback, unique-local (fc00::/7), link-local (fe80::/10).
-  if (d.includes(':')) return d === '::1' || /^f[cde]/.test(d);
-
-  const v4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(d);
-  if (!v4) return false;
-  const a = Number(v4[1]);
-  const b = Number(v4[2]);
-  return a === 0 || a === 10 || a === 127
-    || (a === 169 && b === 254)
-    || (a === 172 && b >= 16 && b <= 31)
-    || (a === 192 && b === 168);
-}
-
-/**
  * A favicon URL for the domain (proxied through our Worker), or '' when there
  * is no point asking; callers treat '' as "no icon". The demo always gets '':
  * it promises that nothing leaves the browser, and a lookup would send every
@@ -49,22 +24,39 @@ function isPrivateHost(host: string): boolean {
  */
 export function faviconUrl(domain: string): string {
   if (isDemoMode()) return '';
-  const d = domain.replace(/^www\./, '').toLowerCase().trim();
-  if (!d || isPrivateHost(d)) return '';
+  const d = faviconLookupHost(domain.trim().replace(/^www\./i, ''));
+  if (!d) return '';
   const native = detectPlatform() !== 'web';
   if (native && !usesOfficialServer()) return '';
   const base = native ? PROXY_ORIGIN : '';
   return `${base}/favicon?domain=${encodeURIComponent(d)}`;
 }
 
+export function faviconUrlFromLink(href: string): string {
+  if (!/^https?:\/\//i.test(href)) return '';
+  try {
+    return faviconUrl(new URL(href).hostname);
+  } catch {
+    return '';
+  }
+}
+
+// Reject colon schemes without "//" (javascript:, data:, etc.) while allowing host:port (dotted host or localhost).
+export const COLON_SCHEME_RE = /^(?!(?:localhost|(?:[a-z0-9-]+\.)+[a-z0-9-]+):\d+(?:[/?#]|$))[a-z][a-z0-9+.-]*:(?!\/\/)/i;
+
 /** The host of a URL string, without `www.`; a bare domain reads as https. */
 export function domainFromUrlString(raw: string): string {
-  let s = raw.trim();
-  if (!s) return '';
-  if (!/^https?:\/\//i.test(s)) s = 'https://' + s;
+  const s = raw.trim();
+  if (!s || /[\r\n\t]/.test(s)) return '';
+  if (COLON_SCHEME_RE.test(s)) return '';
+  const hasScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(s);
+  if (hasScheme && !/^https?:\/\//i.test(s)) return '';
   try {
-    return new URL(s).hostname.replace(/^www\./, '');
+    const u = new URL(hasScheme ? s : 'https://' + s);
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') return '';
+    if (u.username || u.password) return '';
+    return u.hostname.replace(/^www\./, '');
   } catch {
-    return raw.replace(/^https?:\/\//i, '').replace(/\/.*$/, '').replace(/^www\./, '');
+    return '';
   }
 }

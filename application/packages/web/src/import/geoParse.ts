@@ -11,10 +11,10 @@
  * - Validate every coordinate through `importedLocation` / `makeLocation`.
  * - Strip/convert HTML in descriptions; never let raw HTML reach the editor.
  */
-import { type GeoTrack, type TrackWaypoint } from '../geoTrack';
+import { MAX_STORED_WAYPOINTS, type GeoTrack, type TrackWaypoint } from '../geoTrack';
 import { buildGeoTrack, type RawTrackPoint } from '../geoTrackIO';
 import { importedLocation, type NoteLocation } from '../noteLocation';
-import { escapeTypedTags } from './importHelpers';
+import { escapeTypedTags, isJunkEntry } from './importHelpers';
 import { readCsvTable } from './passwordCsv';
 import { openZip } from './zipOpen';
 import { ImportBudget, zipEntryText } from './zipEntry';
@@ -24,21 +24,16 @@ const MAX_POINTS_PER_TRACK = 100_000;
 const MAX_ITEMS_PER_FILE = 5_000;
 const MAX_KML_DEPTH = 32;
 
-/**
- * Thins one track to `MAX_POINTS_PER_TRACK` while it is read, so a long
- * recording keeps its whole route instead of losing its end. The caller
- * counts the track's raw points first (they are already in memory, as the
- * XML tree or the parsed JSON), then feeds each valid point with its place
- * among all raw points. It keeps every `stride`-th place, the first valid
- * point, and the last valid point, and never holds more than the cap plus
- * one, so a hostile file cannot grow the arrays `buildGeoTrack` makes. A
- * track within the cap keeps every valid point.
- */
+// Thin across the entire track, keeping the ends and segment identity so
+// sampling a long recording never invents a line across a gap.
 export class TrackThinner {
   private readonly kept: RawTrackPoint[] = [];
   private readonly stride: number;
   private readonly max: number;
   private tail: RawTrackPoint | null = null;
+  private segment = 0;
+
+  nextSegment(): void { this.segment++; }
 
   constructor(total: number, max = MAX_POINTS_PER_TRACK) {
     this.max = max;
@@ -49,6 +44,7 @@ export class TrackThinner {
 
   /** `at` is the point's place among the track's raw points, valid or not. */
   add(p: RawTrackPoint, at: number): void {
+    if (this.segment) p.segment = this.segment;
     if (this.kept.length < this.max && (this.kept.length === 0 || at % this.stride === 0)) {
       this.kept.push(p);
       this.tail = null;
@@ -537,6 +533,7 @@ export function parseGpxXml(xmlText: string, fileName?: string): ParsedGeoDocume
     const thin = new TrackThinner(total);
     let at = 0;
     for (const seg of segments) {
+      thin.nextSegment();
       for (let pt = seg.firstElementChild; pt; pt = pt.nextElementSibling) {
         if (pt.localName !== ptName) continue;
         const p = readPoint(pt);
@@ -581,22 +578,24 @@ export function parseGpxXml(xmlText: string, fileName?: string): ParsedGeoDocume
     });
   }
 
-  // Waypoints-only GPX (e.g. OsmAnd Favorites, geocaches): each waypoint becomes its own pinned note.
-  if (items.length === 0 && waypoints.length > 0) {
-    const folder = metaName ? [metaName] : undefined;
-    for (const w of waypoints) {
-      const name = w.name ?? `${w.lat.toFixed(4)}, ${w.lng.toFixed(4)}`;
-      const loc = importedLocation(w.lat, w.lng, name);
-      if (!loc) continue;
-      items.push({
-        kind: 'place',
-        name,
-        ...(w.desc ? { description: w.desc } : {}),
-        ...(folder ? { folderPath: folder } : {}),
-        createdAt: w.time ?? metaTime,
-        location: loc,
-      });
+  // Pins beyond a route's storage limit use the same path as a waypoint-only file.
+  const folder = metaName ? [metaName] : undefined;
+  for (const w of attachedWaypoints ? waypoints.slice(MAX_STORED_WAYPOINTS) : waypoints) {
+    if (items.length >= MAX_ITEMS_PER_FILE) {
+      truncated = true;
+      break;
     }
+    const name = w.name ?? `${w.lat.toFixed(4)}, ${w.lng.toFixed(4)}`;
+    const loc = importedLocation(w.lat, w.lng, name);
+    if (!loc) continue;
+    items.push({
+      kind: 'place',
+      name,
+      ...(w.desc ? { description: w.desc } : {}),
+      ...(folder ? { folderPath: folder } : {}),
+      createdAt: w.time ?? metaTime,
+      location: loc,
+    });
   }
 
   return { items, skippedNoCoords: 0, skippedInvalid, ...(truncated ? { truncated: true as const } : {}) };
@@ -633,11 +632,8 @@ function gxCoordCount(trackEl: XmlEl): number {
   return count;
 }
 
-/**
- * Feed a `<gx:Track>` (`<when>` + `<gx:coord>lng lat ele</gx:coord>`) to
- * `thin`, its first coord at place `first`; returns the place after its last.
- */
-function readGxTrack(trackEl: XmlEl, thin: TrackThinner, first: number): number {
+function readGxTrack(trackEl: XmlEl): RawTrackPoint[] {
+  const thin = new TrackThinner(gxCoordCount(trackEl));
   const whens: Array<number | undefined> = [];
   for (let n = trackEl.firstElementChild; n; n = n.nextElementSibling) {
     if (n.localName === 'when') whens.push(parseIsoTime(n.textContent ?? undefined)?.ms);
@@ -648,7 +644,7 @@ function readGxTrack(trackEl: XmlEl, thin: TrackThinner, first: number): number 
   for (let n = trackEl.firstElementChild; n; n = n.nextElementSibling) {
     if (n.localName !== 'coord') continue;
     const timeMs = whens[at];
-    const place = first + at++;
+    const place = at++;
     const parts = (n.textContent ?? '').trim().split(/\s+/);
     if (parts.length < 2) continue;
     const loc = importedLocation(parts[1], parts[0]);
@@ -659,7 +655,7 @@ function readGxTrack(trackEl: XmlEl, thin: TrackThinner, first: number): number 
       place,
     );
   }
-  return first + at;
+  return thin.done();
 }
 
 function readKmlTime(el: XmlEl): string | undefined {
@@ -688,7 +684,7 @@ function collectKmlGeometry(
       if (coords[0]) points.push(coords[0]);
     } else if (tag === 'LineString') {
       const coords = parseKmlCoordinates(childText(n, 'coordinates'));
-      if (coords.length >= 2) lines.push(coords);
+      if (coords.length) lines.push(coords);
     } else if (tag === 'Polygon') {
       for (let sub = n.firstElementChild; sub; sub = sub.nextElementSibling) {
         if (sub.localName !== 'outerBoundaryIs') continue;
@@ -699,21 +695,9 @@ function collectKmlGeometry(
         }
       }
     } else if (tag === 'Track') {
-      const thin = new TrackThinner(gxCoordCount(n));
-      readGxTrack(n, thin, 0);
-      const coords = thin.done();
-      if (coords.length >= 2) lines.push(coords);
-    } else if (tag === 'MultiTrack') {
-      const subs: XmlEl[] = [];
-      for (let sub = n.firstElementChild; sub; sub = sub.nextElementSibling) {
-        if (sub.localName === 'Track') subs.push(sub);
-      }
-      const thin = new TrackThinner(subs.reduce((sum, sub) => sum + gxCoordCount(sub), 0));
-      let at = 0;
-      for (const sub of subs) at = readGxTrack(sub, thin, at);
-      const merged = thin.done();
-      if (merged.length >= 2) lines.push(merged);
-    } else if (tag === 'MultiGeometry') {
+      const coords = readGxTrack(n);
+      if (coords.length) lines.push(coords);
+    } else if (tag === 'MultiGeometry' || tag === 'MultiTrack') {
       collectKmlGeometry(n, points, lines, depth + 1);
     }
   }
@@ -755,12 +739,16 @@ export function parseKmlXml(xmlText: string, fileName?: string): ParsedGeoDocume
         const pts: Array<{ lat: number; lng: number; ele?: number }> = [];
         const lines: RawTrackPoint[][] = [];
         collectKmlGeometry(n, pts, lines);
+        let attached = 0;
 
         if (lines.length > 0) {
           // Several lines in one placemark are one track, so they are thinned together to fit the cap.
           const thin = new TrackThinner(lines.reduce((sum, line) => sum + line.length, 0));
           let at = 0;
-          for (const line of lines) for (const p of line) thin.add(p, at++);
+          for (const line of lines) {
+            thin.nextSegment();
+            for (const p of line) thin.add(p, at++);
+          }
           const allPts = thin.done();
           const waypoints: TrackWaypoint[] = pts.map((p) => ({
             lat: p.lat,
@@ -775,6 +763,7 @@ export function parseKmlXml(xmlText: string, fileName?: string): ParsedGeoDocume
           const first = track?.points[0];
           const loc = first ? importedLocation(first[0], first[1], name) : undefined;
           if (track && loc) {
+            attached = track.waypoints?.length ?? 0;
             items.push({
               kind: 'track',
               name,
@@ -787,8 +776,14 @@ export function parseKmlXml(xmlText: string, fileName?: string): ParsedGeoDocume
           } else {
             skippedNoCoords++;
           }
-        } else if (pts.length > 0) {
-          const p = pts[0]!;
+        } else if (pts.length === 0) {
+          skippedNoCoords++;
+        }
+        for (const p of pts.slice(attached)) {
+          if (items.length >= MAX_ITEMS_PER_FILE) {
+            truncated = true;
+            return;
+          }
           const loc = importedLocation(p.lat, p.lng, name);
           if (loc) {
             items.push({
@@ -803,8 +798,6 @@ export function parseKmlXml(xmlText: string, fileName?: string): ParsedGeoDocume
           } else {
             skippedNoCoords++;
           }
-        } else {
-          skippedNoCoords++;
         }
       }
     }
@@ -942,7 +935,10 @@ export function parseGeoJson(jsonText: string, fileName?: string, folderPath?: s
         const segs: unknown[] = g.coordinates;
         const thin = new TrackThinner(segs.reduce<number>((sum, seg) => sum + (Array.isArray(seg) ? seg.length : 0), 0));
         let at = 0;
-        for (const seg of segs) at = feedGeoJsonLine(seg, thin, at);
+        for (const seg of segs) {
+          thin.nextSegment();
+          at = feedGeoJsonLine(seg, thin, at);
+        }
         pts = thin.done();
       } else if (gType === 'Polygon' && Array.isArray(g.coordinates) && Array.isArray(g.coordinates[0])) {
         pts = geoJsonLine(g.coordinates[0]);
@@ -1112,7 +1108,7 @@ export async function parseSingleGeoFileForEditor(
     const budget = new ImportBudget();
     const zip = await openZip(file, budget);
     const kmlNames = Object.keys(zip.files)
-      .filter((k) => !zip.files[k]!.dir && k.toLowerCase().endsWith('.kml'))
+      .filter((k) => !zip.files[k]!.dir && !isJunkEntry(k) && k.toLowerCase().endsWith('.kml'))
       .sort((a, b) => (a.toLowerCase() === 'doc.kml' ? -1 : b.toLowerCase() === 'doc.kml' ? 1 : a.localeCompare(b)));
     if (kmlNames.length === 0) return null;
     const text = await zipEntryText(zip.files[kmlNames[0]!]!);

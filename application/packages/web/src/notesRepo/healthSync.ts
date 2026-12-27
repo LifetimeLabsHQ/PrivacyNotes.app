@@ -1,14 +1,15 @@
 import { db, notesWriteCount, requestPersistence, type LocalNote } from '../db';
+import type { HealthMetricId } from '../healthSyncTypes';
 import { isRecord } from '../isRecord';
 import { nextStamp, writePatch, type LedgerSlot } from './writeCore';
 
 /** `db.kv` key holding opaque UUIDs and `day:YYYY-MM-DD` tokens of permanently
  *  deleted Health Sync journal entries so Empty Trash / cross-device deletes
- *  (both derived-ID and check-in-created random-ID entries) never resurrect
- *  once sync removes the local tombstone row. Contains zero note text or health
+ *  (both derived-ID and check-in-created random-ID entries) stay deleted
+ *  after tombstone cleanup while their markers remain. Contains zero note text or health
  *  values and is cleared in ACCOUNT_KV_KEYS on sign-out. */
 export const HEALTH_SYNC_DELETED_IDS_KEY = 'healthSyncDeletedIds';
-const HEALTH_SYNC_DELETED_IDS_CAP = 2000;
+const DELETED_PER_KIND = 2000;
 
 /** Extract deletion-memory tokens (`[note.id, 'day:YYYY-MM-DD']`) for a
  *  journal row carrying Health Sync provenance. */
@@ -38,18 +39,18 @@ async function readDeletedHealthSyncIds(): Promise<Set<string>> {
  *  transaction that includes `db.kv`. */
 export async function rememberDeletedHealthSyncIds(ids: readonly string[]): Promise<void> {
   if (ids.length === 0) return;
-  const prev = [...(await readDeletedHealthSyncIds())];
-  const seen = new Set(prev);
-  let added = false;
-  for (const id of ids) {
-    if (!seen.has(id)) {
-      seen.add(id);
-      prev.push(id);
-      added = true;
-    }
-  }
-  if (!added) return;
-  const kept = prev.length > HEALTH_SYNC_DELETED_IDS_CAP ? prev.slice(prev.length - HEALTH_SYNC_DELETED_IDS_CAP) : prev;
+  const seen = await readDeletedHealthSyncIds();
+  const size = seen.size;
+  for (const id of ids) seen.add(id);
+  if (seen.size === size) return;
+
+  // A standalone ID can sit beside an unrelated date after trimming.
+  // Keep insertion order for readers that still use one shared budget.
+  let dates = 0;
+  let rows = 0;
+  const kept = [...seen].reverse().filter((token) =>
+    token.startsWith('day:') ? ++dates <= DELETED_PER_KIND : ++rows <= DELETED_PER_KIND,
+  ).reverse();
   await db.kv.put({ key: HEALTH_SYNC_DELETED_IDS_KEY, value: JSON.stringify(kept) });
 }
 
@@ -64,6 +65,7 @@ export interface HealthSyncBatchResult {
   updated: Array<{ id: string; trackers: Record<string, unknown>; updatedAt: string }>;
   tombstoned: Array<{ day: string; id: string }>;
   quotaStopped: boolean;
+  changedDays: ReadonlySet<string>;
 }
 
 /** Lightweight ID-only journal index reused across chunks of one Health Sync
@@ -84,7 +86,7 @@ export async function applyHealthSyncBatch(params: {
   derivedIds: Readonly<Record<string, string>>;
   maxLiveNotes: number;
   isPersonal: (n: LocalNote) => boolean;
-  pickEntry: (candidates: readonly LocalNote[], day: string) => LocalNote | undefined;
+  targets: (candidates: readonly LocalNote[], day: string) => { existing: LocalNote | undefined; metrics: HealthMetricId[] }[];
   journalDayOf: (n: LocalNote) => string | null;
   isStillActive: () => boolean;
   journalIndex?: HealthJournalIndex;
@@ -92,6 +94,7 @@ export async function applyHealthSyncBatch(params: {
     day: string,
     ctx: {
       existing: LocalNote | undefined;
+      metrics: HealthMetricId[];
       anyJournalOnDay: boolean;
       derivedIdExists: boolean;
       canCreateMore: boolean;
@@ -103,6 +106,7 @@ export async function applyHealthSyncBatch(params: {
   const updated: Array<{ id: string; trackers: Record<string, unknown>; updatedAt: string }> = [];
   const tombstoned: Array<{ day: string; id: string }> = [];
   let quotaStopped = false;
+  const changedDays = new Set<string>();
 
   // Build or refresh the lightweight ID-only journal index OUTSIDE the `rw`
   // transaction so typing saves are never blocked by a full-vault scan.
@@ -115,7 +119,7 @@ export async function applyHealthSyncBatch(params: {
   } else {
     const wcBefore = notesWriteCount();
     const liveScan = await db.notes.where('deleted').equals(0).toArray();
-    if (!params.isStillActive()) return { created, updated, tombstoned, quotaStopped };
+    if (!params.isStillActive()) return { created, updated, tombstoned, quotaStopped, changedDays };
     if (notesWriteCount() === wcBefore) {
       const idsByDay = new Map<string, string[]>();
       for (const n of liveScan) {
@@ -199,16 +203,16 @@ export async function applyHealthSyncBatch(params: {
       const ledger: LedgerSlot = {};
       const tombstonedIds: string[] = [];
 
-      for (const day of params.days) {
+      const targets = params.days.flatMap((day) =>
+        params.targets(personalByDay.get(day) ?? [], day).map((target) => ({ ...target, day })));
+      for (const { day, existing, metrics } of targets) {
         if (!params.isStillActive()) throw ABORTED;
-        const candidates = personalByDay.get(day) ?? [];
-        const existing = candidates.length > 0 ? params.pickEntry(candidates, day) : undefined;
         const derivedId = params.derivedIds[day];
         const derivedIdExists = (derivedId ? existingDerivedIds.has(derivedId) : false) || existingDerivedIds.has(`day:${day}`);
         const canCreateMore = liveCount < params.maxLiveNotes;
 
         const decision = params.decide(day, {
-          existing,
+          existing, metrics,
           anyJournalOnDay: anyOnDay.has(day),
           derivedIdExists,
           canCreateMore,
@@ -250,6 +254,7 @@ export async function applyHealthSyncBatch(params: {
           }
           liveCount += 1;
           mutated = true;
+          changedDays.add(day);
           created.push({ day, id: note.id });
           continue;
         }
@@ -260,11 +265,12 @@ export async function applyHealthSyncBatch(params: {
             existing,
             { trackers: decision.trackers },
             undefined,
-            { edit: false, onWrite: (s) => { writtenStamp = s.updatedAt; } },
+            { edit: false, automaticRefresh: true, onWrite: (s) => { writtenStamp = s.updatedAt; } },
             ledger,
           );
           if (ok) {
             mutated = true;
+            changedDays.add(day);
             updated.push({ id: existing.id, trackers: decision.trackers, updatedAt: writtenStamp });
           }
           continue;
@@ -290,18 +296,19 @@ export async function applyHealthSyncBatch(params: {
               else preparedIndex.idsByDay.delete(day);
             }
           }
+          changedDays.add(day);
           tombstoned.push({ day, id: existing.id });
         }
       }
-
       if (tombstonedIds.length > 0) {
         await rememberDeletedHealthSyncIds(tombstonedIds);
       }
+      if (!params.isStillActive()) throw ABORTED;
     });
   } catch (err) {
     if (err === ABORTED) {
       if (params.journalIndex) params.journalIndex.writeCount = -1;
-      return { created: [], updated: [], tombstoned: [], quotaStopped: false };
+      return { created: [], updated: [], tombstoned: [], quotaStopped: false, changedDays: new Set() };
     }
     throw err;
   }
@@ -317,5 +324,5 @@ export async function applyHealthSyncBatch(params: {
     }
   }
 
-  return { created, updated, tombstoned, quotaStopped };
+  return { created, updated, tombstoned, quotaStopped, changedDays };
 }

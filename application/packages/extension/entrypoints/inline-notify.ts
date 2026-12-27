@@ -3,8 +3,8 @@
  * React, `origin: null`). Enforces `event.isTrusted` and `guardUntilMs`
  * (`INLINE_CLICK_GUARD_MS`); never receives vault passwords or TOTP seeds.
  */
-import { INLINE_CLICK_GUARD_MS, INLINE_REPOSITION_GUARD_PX } from '../src/inlineSecurity';
-import { buildBrandSvg, svgEl, type InlineNotifyRender } from '../src/inlineTypes';
+import { sandboxParent, INLINE_CLICK_GUARD_MS, INLINE_REPOSITION_GUARD_PX } from '../src/inlineSecurity';
+import { buildBrandSvg, svgEl, type InlineNotifyLabels, type InlineNotifyRender } from '../src/inlineTypes';
 
 function makeCloseIcon(): SVGElement {
   const svg = svgEl('svg', { viewBox: '0 0 16 16', width: '14', height: '14', fill: 'none', 'aria-hidden': 'true' });
@@ -47,20 +47,27 @@ function makeWarnIcon(): SVGElement {
 }
 
 export default defineUnlistedScript(() => {
+  if (self.origin !== 'null') return;
   const root = document.getElementById('root');
   if (!root) return;
 
-  let token = '';
+  const { accept, send } = sandboxParent();
+  let acting = false;
+  const submit = (payload: Record<string, unknown>) => {
+    if (acting) return;
+    if (current?.mode === 'update' && (payload.cmd === 'notifyUpdate' || payload.cmd === 'notifyEdit' || payload.cmd === 'notifyConfirmChange')) {
+      if (!chosenCandidateId) return;
+      payload = { ...payload, itemId: chosenCandidateId, requestId: current.requestId };
+    }
+    acting = true;
+    for (const button of root.querySelectorAll<HTMLButtonElement>('button:not(.pn-icon-btn)')) button.disabled = true;
+    send(payload);
+  };
   let current: InlineNotifyRender | null = null;
   let chosenCandidateId = '';
   let ro: ResizeObserver | null = null;
   let lastReportedHeight = 0;
   let localGuardUntilMs = 0;
-
-  const send = (payload: Record<string, unknown>) => {
-    if (!token) return;
-    window.parent.postMessage({ ...payload, token }, '*');
-  };
 
   const guardBlocksPointer = (): boolean => {
     if (!current || current.mode === 'confirmed') return true;
@@ -75,8 +82,29 @@ export default defineUnlistedScript(() => {
     return k;
   };
 
+  function makeEditButton(labels: InlineNotifyLabels): HTMLButtonElement {
+    const editBtn = document.createElement('button');
+    editBtn.type = 'button';
+    editBtn.className = 'pn-secondary-btn pn-tip';
+    editBtn.dataset.tip = labels.editTip;
+    editBtn.dataset.tipPos = 'above';
+    editBtn.setAttribute('aria-label', labels.editButton);
+    editBtn.setAttribute('aria-description', labels.editTip);
+    editBtn.append(makeEditIcon(), document.createTextNode(labels.editButton));
+    editBtn.addEventListener('click', (e) => {
+      if (!e.isTrusted || guardBlocksPointer()) return;
+      e.preventDefault();
+      submit({ cmd: 'notifyEdit' });
+    });
+    return editBtn;
+  }
+
   function render(data: InlineNotifyRender): void {
+    acting = false;
+    const changedMode = current?.mode !== data.mode ||
+      (current.mode === 'warning' && data.mode === 'warning' && current.requestId !== data.requestId);
     current = data;
+    chosenCandidateId = data.mode === 'update' && data.candidates.length === 1 ? data.chosenItemId : '';
     document.documentElement.dataset.theme = data.theme;
     document.documentElement.dir = data.dir;
 
@@ -116,8 +144,8 @@ export default defineUnlistedScript(() => {
     titles.className = 'pn-titles';
     const titleEl = document.createElement('div');
     titleEl.className = 'pn-title';
-    titleEl.textContent =
-      data.mode === 'add'
+    titleEl.textContent = data.mode === 'warning' ? data.title
+      : data.mode === 'add'
         ? data.labels.saveTitle
         : data.mode === 'update'
           ? data.labels.updateTitle
@@ -143,42 +171,39 @@ export default defineUnlistedScript(() => {
     head.append(brand, titles, closeBtn);
     body.appendChild(head);
 
-    if (data.mode === 'update' && data.candidates.length > 0) {
-      if (!data.candidates.some((c) => c.itemId === chosenCandidateId)) {
-        chosenCandidateId = data.chosenItemId || data.candidates[0]!.itemId;
-      }
+    let select: HTMLSelectElement | undefined;
+    let metaValue: string | undefined;
+    if (data.mode === 'warning') {
+      const warning = document.createElement('div');
+      warning.className = 'pn-meta-box';
+      warning.style.overflowWrap = 'anywhere';
+      warning.style.overflowY = 'auto';
+      warning.style.maxHeight = '120px';
+      warning.textContent = data.body;
+      body.appendChild(warning);
+    } else if (data.mode === 'update' && data.candidates.length > 0) {
       if (data.candidates.length > 1) {
-        const select = document.createElement('select');
+        select = document.createElement('select');
         select.className = 'pn-select';
-        select.setAttribute('aria-label', data.labels.updateTitle);
+        select.setAttribute('aria-label', data.labels.chooseLogin);
+        const placeholder = new Option(data.labels.chooseLogin, '', true, true);
+        placeholder.disabled = true;
+        select.appendChild(placeholder);
         for (const c of data.candidates) {
           const opt = document.createElement('option');
           opt.value = c.itemId;
           opt.textContent = c.username ? `${c.name} (${c.username})` : c.name;
-          if (c.itemId === chosenCandidateId) opt.selected = true;
           select.appendChild(opt);
         }
-        select.addEventListener('change', () => {
-          chosenCandidateId = select.value;
-        });
         body.appendChild(select);
       } else {
         const only = data.candidates[0]!;
-        const metaBox = document.createElement('div');
-        metaBox.className = 'pn-meta-box';
-        const row = document.createElement('div');
-        row.className = 'pn-meta-row';
-        const k = document.createElement('span');
-        k.className = 'pn-meta-key';
-        k.textContent = data.labels.usernameLabel;
-        const v = document.createElement('span');
-        v.className = 'pn-meta-val';
-        v.textContent = only.username || only.name;
-        row.append(k, v);
-        metaBox.appendChild(row);
-        body.appendChild(metaBox);
+        metaValue = only.username || only.name;
       }
     } else if (data.username) {
+      metaValue = data.username;
+    }
+    if (metaValue !== undefined) {
       const metaBox = document.createElement('div');
       metaBox.className = 'pn-meta-box';
       const row = document.createElement('div');
@@ -188,7 +213,7 @@ export default defineUnlistedScript(() => {
       k.textContent = data.labels.usernameLabel;
       const v = document.createElement('span');
       v.className = 'pn-meta-val';
-      v.textContent = data.username;
+      v.textContent = metaValue;
       row.append(k, v);
       metaBox.appendChild(row);
       body.appendChild(metaBox);
@@ -197,7 +222,24 @@ export default defineUnlistedScript(() => {
     const actions = document.createElement('div');
     actions.className = 'pn-actions';
 
-    if (data.mode === 'unlock') {
+    if (data.mode === 'warning') {
+      const trust = document.createElement('button');
+      trust.type = 'button';
+      trust.className = 'pn-primary-btn';
+      trust.style.overflowWrap = 'anywhere';
+      trust.textContent = data.confirm;
+      trust.addEventListener('click', (e) => {
+        if (current === data && e.isTrusted && !guardBlocksPointer()) send({ cmd: 'notifyTrust', requestId: data.requestId });
+      });
+      const cancel = document.createElement('button');
+      cancel.type = 'button';
+      cancel.className = 'pn-secondary-btn';
+      cancel.textContent = data.cancel;
+      cancel.addEventListener('click', (e) => {
+        if (current === data && e.isTrusted && !guardBlocksPointer()) send({ cmd: 'notifyClose' });
+      });
+      actions.append(trust, cancel);
+    } else if (data.mode === 'unlock') {
       const unlockBtn = document.createElement('button');
       unlockBtn.type = 'button';
       unlockBtn.className = 'pn-primary-btn';
@@ -218,27 +260,12 @@ export default defineUnlistedScript(() => {
       saveBtn.addEventListener('click', (e) => {
         if (!e.isTrusted || guardBlocksPointer()) return;
         e.preventDefault();
-        send({ cmd: 'notifySave' });
+        submit({ cmd: 'notifySave' });
       });
 
-      const editBtn = document.createElement('button');
-      editBtn.type = 'button';
-      editBtn.className = 'pn-secondary-btn pn-tip';
-      editBtn.dataset.tip = data.labels.editTip;
-      editBtn.dataset.tipPos = 'above';
-      editBtn.setAttribute('aria-label', data.labels.editButton);
-      editBtn.setAttribute('aria-description', data.labels.editTip);
-      editBtn.append(makeEditIcon(), document.createTextNode(data.labels.editButton));
-      editBtn.addEventListener('click', (e) => {
-        if (!e.isTrusted || guardBlocksPointer()) return;
-        e.preventDefault();
-        send({ cmd: 'notifyEdit' });
-      });
-
-      actions.append(saveBtn, editBtn);
+      actions.append(saveBtn, makeEditButton(data.labels));
     } else if (data.mode === 'update') {
-      actions.className = 'pn-actions pn-actions-update';
-      const defaultItemId = data.chosenItemId;
+      actions.className = data.guided ? 'pn-actions pn-actions-stack' : 'pn-actions pn-actions-update';
       const updateBtn = document.createElement('button');
       updateBtn.type = 'button';
       updateBtn.className = 'pn-primary-btn';
@@ -247,34 +274,28 @@ export default defineUnlistedScript(() => {
       updateBtn.addEventListener('click', (e) => {
         if (!e.isTrusted || guardBlocksPointer()) return;
         e.preventDefault();
-        send({ cmd: 'notifyUpdate', itemId: chosenCandidateId || defaultItemId });
+        submit({ cmd: data.guided ? 'notifyConfirmChange' : 'notifyUpdate' });
       });
 
       const newBtn = document.createElement('button');
       newBtn.type = 'button';
       newBtn.className = 'pn-secondary-btn';
-      newBtn.textContent = data.labels.saveAsNew;
+      newBtn.textContent = data.guided ? data.labels.cancel : data.labels.saveAsNew;
       newBtn.addEventListener('click', (e) => {
         if (!e.isTrusted || guardBlocksPointer()) return;
         e.preventDefault();
-        send({ cmd: 'notifySaveAsNew' });
+        submit({ cmd: data.guided ? 'notifyClose' : 'notifySaveAsNew' });
       });
 
-      const editBtn = document.createElement('button');
-      editBtn.type = 'button';
-      editBtn.className = 'pn-secondary-btn pn-tip';
-      editBtn.dataset.tip = data.labels.editTip;
-      editBtn.dataset.tipPos = 'above';
-      editBtn.setAttribute('aria-label', data.labels.editButton);
-      editBtn.setAttribute('aria-description', data.labels.editTip);
-      editBtn.append(makeEditIcon(), document.createTextNode(data.labels.editButton));
-      editBtn.addEventListener('click', (e) => {
-        if (!e.isTrusted || guardBlocksPointer()) return;
-        e.preventDefault();
-        send({ cmd: 'notifyEdit', itemId: chosenCandidateId || defaultItemId });
+      const editBtn = makeEditButton(data.labels);
+      editBtn.disabled = updateBtn.disabled = !chosenCandidateId;
+      select?.addEventListener('change', (e) => {
+        if (!e.isTrusted || acting || current !== data) return;
+        chosenCandidateId = data.candidates.find((c) => c.itemId === select.value)?.itemId ?? '';
+        editBtn.disabled = updateBtn.disabled = !chosenCandidateId;
       });
-
-      actions.append(updateBtn, newBtn, editBtn);
+      actions.append(updateBtn, newBtn);
+      if (!data.guided) actions.appendChild(editBtn);
     }
 
     body.appendChild(actions);
@@ -292,13 +313,15 @@ export default defineUnlistedScript(() => {
     neverBtn.addEventListener('click', (e) => {
       if (!e.isTrusted || guardBlocksPointer()) return;
       e.preventDefault();
-      send({ cmd: 'notifyNever' });
+      submit({ cmd: 'notifyNever' });
     });
     footerLinks.appendChild(neverBtn);
-    body.appendChild(footerLinks);
+    if (data.mode !== 'warning' && (data.mode !== 'update' || !data.guided)) body.appendChild(footerLinks);
 
     shell.appendChild(body);
     root?.replaceChildren(shell);
+    // Delivery and mounting can consume the whole background guard.
+    if (changedMode) localGuardUntilMs = Date.now() + INLINE_CLICK_GUARD_MS;
     reportHeight(shell);
   }
 
@@ -330,20 +353,16 @@ export default defineUnlistedScript(() => {
     } else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
       e.preventDefault();
       if (guardBlocksPointer()) return;
-      if (current.mode === 'add') send({ cmd: 'notifySave' });
-      else if (current.mode === 'update') send({ cmd: 'notifyUpdate', itemId: chosenCandidateId || current.chosenItemId });
+      if (current.mode === 'add') submit({ cmd: 'notifySave' });
+      else if (current.mode === 'update' && !current.guided) submit({ cmd: 'notifyUpdate' });
       else if (current.mode === 'unlock') send({ cmd: 'notifyUnlock' });
     }
   });
 
   window.addEventListener('message', (event) => {
-    if (event.source !== window.parent) return;
+    if (!accept(event)) return;
     const msg = event.data as { type?: string; token?: string; data?: InlineNotifyRender } | null;
     if (!msg || typeof msg !== 'object') return;
-    if (msg.type === 'init' && typeof msg.token === 'string') {
-      token = msg.token;
-      return;
-    }
     if (msg.type === 'render' && msg.data) {
       render(msg.data);
     }

@@ -1,12 +1,12 @@
 /**
- * The one way an importer opens a zip. jszip reads offsets as SIGNED 32-bit
- * numbers, so a zip of 2 GiB or more fails to load ("End of data reached ...
- * Corrupted zip ?"); it is cut into parts under `PART_BYTES`, each opened as
- * a small zip. Bytes before the first entry are refused; one 2 GiB+ entry still fails.
+ * JSZip reads signed 32-bit offsets. Split archives at 2 GiB and open
+ * each part as a small ZIP. Restore reads large stored attachments
+ * directly from the selected backup.
  */
 
 import JSZip from 'jszip';
-import { budgetZip, IMPORT_ENTRY_LIMIT, ImportBudget, ImportFileError, ImportTooLargeError } from './zipEntry';
+import { budgetZip, IMPORT_ENTRY_LIMIT, ImportBudget, ImportFileError, ImportTooLargeError, ZIP_MEDIA_ENTRY_LIMIT, zipEntryText } from './zipEntry';
+import { FILE_SIZE_LIMIT_PRO_APP } from '../attachmentLimits';
 
 /** jszip reads an offset as a signed 32-bit number, so this is the first offset it gets wrong. */
 const SIGNED_LIMIT = 2 ** 31;
@@ -25,9 +25,18 @@ const MAX32 = 0xffffffff;
 type Source = Blob | ArrayBuffer | Uint8Array;
 type Read = (start: number, end: number) => Promise<Uint8Array>;
 type CentralRecord = { bytes: Uint8Array; offset: number };
+export interface StoredZipMedia {
+  name: string;
+  size: number;
+  crc: number;
+  read: Read;
+}
+type Backup = { files: Map<string, StoredZipMedia>; refuse: (name: string, limit?: number) => never };
 
 /** `budget` is the import's, made fresh by default; a test passes a small one. */
-export async function openZip(input: Source, budget = new ImportBudget()): Promise<JSZip> {
+export async function openZip(
+  input: Source, budget = new ImportBudget(), backup?: Backup,
+): Promise<JSZip> {
   try {
     const size = input instanceof Blob ? input.size : input.byteLength;
     const read = reader(input);
@@ -43,7 +52,8 @@ export async function openZip(input: Source, budget = new ImportBudget()): Promi
       }
     }
     return budgetZip(
-      size < SIGNED_LIMIT ? await JSZip.loadAsync(input) : await openZipInParts(input, PART_BYTES),
+      size < SIGNED_LIMIT && (!backup || size <= ZIP_MEDIA_ENTRY_LIMIT)
+        ? await JSZip.loadAsync(input) : await openZipInParts(input, PART_BYTES, backup, end),
       budget,
       endCount,
     );
@@ -53,26 +63,115 @@ export async function openZip(input: Source, budget = new ImportBudget()): Promi
   }
 }
 
+/** Raw UTF-8 central-directory entry names in archive order, before JSZip collapses duplicate paths. */
+export async function zipCentralEntryNames(input: Source): Promise<string[]> {
+  try {
+    const size = input instanceof Blob ? input.size : input.byteLength;
+    const read = reader(input);
+    const { records } = await readCentralDirectory(read, size, CENTRAL_DIRECTORY_LIMIT);
+    const decoder = new TextDecoder('utf-8', { fatal: false });
+    return records.map(({ bytes }) =>
+      decoder.decode(bytes.subarray(46, 46 + view(bytes).getUint16(28, true))),
+    );
+  } catch (err) {
+    if (err instanceof ImportTooLargeError || err instanceof ImportFileError) throw err;
+    throw new ImportFileError(err);
+  }
+}
+
+/** Files only needs names and a possible manifest to offer Import. Opening
+ *  every entry would retain an attachment-sized archive before upload. */
+export async function inspectZip(file: File) {
+  const limit = 8 * 1024 * 1024;
+  const read = reader(file);
+  const { records, centralStart } = await readCentralDirectory(read, file.size, limit);
+  records.sort((a, b) => a.offset - b.offset);
+  const decoder = new TextDecoder('utf-8', { fatal: true });
+  const names = records.map(({ bytes }) => decoder.decode(bytes.subarray(46, 46 + view(bytes).getUint16(28, true))));
+  return {
+    names,
+    async text(name: string): Promise<string | undefined> {
+      const index = names.indexOf(name);
+      if (index < 0) return undefined;
+      const record = records[index]!;
+      const end = nextOffset(records, index + 1, centralStart);
+      if (end <= record.offset || end - record.offset > limit || names.lastIndexOf(name) !== index) {
+        throw broken('ambiguous or oversized manifest');
+      }
+      const part = await loadPart(read, [record], record.offset, end);
+      const entry = part.file(name);
+      if (!entry) throw broken('manifest path mismatch');
+      return zipEntryText(entry, limit);
+    },
+  };
+}
+
 /** Exported for the tests, which split a small zip with a small `partBytes`. */
-export async function openZipInParts(input: Source, partBytes: number): Promise<JSZip> {
+export async function openZipInParts(input: Source, partBytes: number, backup?: Backup, footer?: EndRecord): Promise<JSZip> {
   const size = input instanceof Blob ? input.size : input.byteLength;
   const read = reader(input);
 
-  const { records, centralStart } = await readCentralDirectory(read, size);
+  const { records, centralStart } = await readCentralDirectory(read, size, CENTRAL_DIRECTORY_LIMIT, footer);
   records.sort((a, b) => a.offset - b.offset);
   const parts: JSZip[] = [];
+  const large = (index: number) => backup && view(records[index]!.bytes).getUint32(20, true) > ZIP_MEDIA_ENTRY_LIMIT;
   for (let i = 0; i < records.length; ) {
     const start = records[i]!.offset;
     let j = i + 1;
+    if (backup && large(i)) {
+      const entry = await storedMedia(read, records[i]!, nextOffset(records, j, centralStart), backup.refuse);
+      if (backup.files.has(entry.name)) throw broken('repeated attachment');
+      backup.files.set(entry.name, entry);
+      i++;
+      continue;
+    }
+    if (backup && nextOffset(records, j, centralStart) - start > partBytes) throw broken('entry span too large');
     // A part ends where the next one starts. A plain zip counts its entries in
     // 16 bits, and jszip takes a full count (0xFFFF) as a sign of ZIP64.
-    while (j < records.length && j - i < MAX16 - 1 && nextOffset(records, j + 1, centralStart) - start <= partBytes) j++;
+    while (j < records.length && !large(j) && j - i < MAX16 - 1 && nextOffset(records, j + 1, centralStart) - start <= partBytes) j++;
     parts.push(await loadPart(read, records.slice(i, j), start, nextOffset(records, j, centralStart)));
     i = j;
   }
   const zip = parts[0] ?? new JSZip();
   for (const part of parts.slice(1)) Object.assign(zip.files, part.files);
+  if (backup) for (const name of backup.files.keys()) if (zip.file(name)) throw broken('ambiguous attachment');
   return zip;
+}
+
+// A stored entry has no decompressor and cannot expand. Only our attachment
+// folders qualify. Check both file headers and keep each read inside this
+// entry, including when a ZIP64 data descriptor follows the file.
+async function storedMedia(read: Read, record: CentralRecord, end: number, refuse: Backup['refuse']): Promise<StoredZipMedia> {
+  const { bytes, offset } = record;
+  const c = view(bytes);
+  const length = c.getUint16(28, true);
+  const nameBytes = bytes.subarray(46, 46 + length);
+  const name = new TextDecoder('utf-8', { fatal: true }).decode(nameBytes);
+  const flags = c.getUint16(8, true);
+  if (c.getUint16(10, true) !== 0 || (flags & ~0x808) ||
+      !/^(?:[^/]+\/)?(?:audio|docs|files|video)\/[^/]+$/.test(name) ||
+      name.includes('\\') || name.includes('\0') || name.split('/').some(p => p === '.' || p === '..')) refuse(name);
+  let compressed = c.getUint32(20, true);
+  let size = c.getUint32(24, true);
+  if (compressed === MAX32 || size === MAX32) {
+    let pos = zip64Field(c, 46 + length, c.getUint16(30, true), (Number(size === MAX32) + Number(compressed === MAX32)) * 8);
+    if (size === MAX32) { size = u64(c, pos); pos += 8; }
+    if (compressed === MAX32) compressed = u64(c, pos);
+  }
+  if (size > FILE_SIZE_LIMIT_PRO_APP) refuse(name, FILE_SIZE_LIMIT_PRO_APP);
+  if (size !== compressed || size <= ZIP_MEDIA_ENTRY_LIMIT || end - offset < 30 + length + size) throw broken('invalid stored size');
+  const header = await read(offset, offset + 30 + length);
+  const local = view(header);
+  const start = offset + 30 + length + local.getUint16(28, true);
+  const crc = c.getUint32(16, true);
+  if (local.getUint32(0, true) !== 0x04034b50 || local.getUint16(6, true) !== flags || local.getUint16(8, true) !== 0 ||
+      local.getUint16(26, true) !== length || nameBytes.some((b, i) => b !== header[30 + i]) || start + size > end ||
+      (!(flags & 8) && (local.getUint32(14, true) !== crc || local.getUint32(18, true) !== c.getUint32(20, true) ||
+       local.getUint32(22, true) !== c.getUint32(24, true)))) throw broken('inconsistent local header');
+  return { name, size, crc, read: (a, b) => {
+    if (a < 0 || b <= a || b > size) throw broken('invalid stored range');
+    return read(start + a, start + b);
+  } };
 }
 
 function reader(input: Source): Read {
@@ -179,9 +278,10 @@ async function countCentralRecords(read: Read, start: number, end: number): Prom
   return records;
 }
 
-async function readCentralDirectory(read: Read, size: number): Promise<{ records: CentralRecord[]; centralStart: number }> {
-  const { count, centralSize, centralStart } = await readEndRecord(read, size);
+async function readCentralDirectory(read: Read, size: number, limit = CENTRAL_DIRECTORY_LIMIT, footer?: EndRecord): Promise<{ records: CentralRecord[]; centralStart: number }> {
+  const { count, centralSize, centralStart } = footer ?? await readEndRecord(read, size);
 
+  if (centralSize > limit || count > IMPORT_ENTRY_LIMIT) throw broken('directory too large');
   const central = await read(centralStart, centralStart + centralSize);
   const cv = view(central);
   const records: CentralRecord[] = [];
@@ -205,21 +305,26 @@ async function readCentralDirectory(read: Read, size: number): Promise<{ records
 
 /** The local header offset from a ZIP64 extra field, which lists only the values whose 32-bit field is full. */
 function zip64Offset(v: DataView, start: number, length: number, uncompressedMax: boolean, compressedMax: boolean): number {
+  const skip = (uncompressedMax ? 8 : 0) + (compressedMax ? 8 : 0);
+  return u64(v, zip64Field(v, start, length, skip + 8) + skip);
+}
+
+function zip64Field(v: DataView, start: number, length: number, required: number): number {
   for (let q = start; q + 4 <= start + length; ) {
     const id = v.getUint16(q, true);
     const fieldLength = v.getUint16(q + 2, true);
     if (id === 0x0001) {
-      const at = q + 4 + (uncompressedMax ? 8 : 0) + (compressedMax ? 8 : 0);
-      if (at + 8 > q + 4 + fieldLength) break;
-      return u64(v, at);
+      if (required > fieldLength || q + 4 + fieldLength > start + length) break;
+      return q + 4;
     }
     q += 4 + fieldLength;
   }
-  throw broken('no ZIP64 offset');
+  throw broken('incomplete ZIP64 field');
 }
 
 async function loadPart(read: Read, records: CentralRecord[], start: number, end: number): Promise<JSZip> {
   const centralLength = records.reduce((sum, r) => sum + r.bytes.length, 0);
+  if (end <= start || end - start + centralLength + 22 >= SIGNED_LIMIT) throw broken('entry out of range');
   const out = new Uint8Array(end - start + centralLength + 22);
   out.set(await read(start, end), 0);
   const ov = view(out);

@@ -3,7 +3,7 @@
  * mutation helpers. Zero React and zero `@xyflow/react` imports.
  *
  */
-import { sanitizeCanvasAccent, type CanvasDoc, type CanvasStoredEdge, type CanvasStoredNode, type MindTreeNode } from './doc';
+import { MAX_CANVAS_TREE_DEPTH, sanitizeCanvasAccent, type CanvasDoc, type CanvasStoredEdge, type CanvasStoredNode, type MindTreeNode } from './doc';
 
 const MIND_PALETTE = ['blue', 'teal', 'green', 'yellow', 'pink', 'purple', 'orange', 'indigo'] as const;
 
@@ -233,16 +233,18 @@ export function layoutMindTree(
   return { nodes, edges };
 }
 
-export function mindTreeStats(root: MindTreeNode, targetId?: string): { count: number; targetDepth: number } {
+export function mindTreeStats(root: MindTreeNode, targetId?: string): { count: number; targetDepth: number; maxDepth: number } {
   let count = 0;
   let targetDepth = -1;
+  let maxDepth = 0;
   const walk = (n: MindTreeNode, depth: number) => {
     count += 1;
+    maxDepth = Math.max(maxDepth, depth);
     if (n.id === targetId) targetDepth = depth;
     for (const c of n.children) walk(c, depth + 1);
   };
   walk(root, 0);
-  return { count, targetDepth };
+  return { count, targetDepth, maxDepth };
 }
 
 export function findMindNode(root: MindTreeNode, id: string): MindTreeNode | null {
@@ -419,11 +421,6 @@ export function deleteMindNode(
   return { tree: remove(root), focusId };
 }
 
-function isDescendantOf(ancestor: MindTreeNode, candidateId: string): boolean {
-  if (ancestor.id === candidateId) return true;
-  return ancestor.children.some((c) => isDescendantOf(c, candidateId));
-}
-
 /** Reparent `nodeId` under `newParentId`, rejecting root moves, self-drops, and cycles. */
 export function reparentMindNode(
   root: MindTreeNode,
@@ -433,9 +430,11 @@ export function reparentMindNode(
 ): MindTreeNode {
   if (nodeId === root.id || nodeId === newParentId) return root;
   const moving = findMindNode(root, nodeId);
-  const dest = findMindNode(root, newParentId);
-  if (!moving || !dest) return root;
-  if (isDescendantOf(moving, newParentId)) return root;
+  if (!moving) return root;
+  const branch = mindTreeStats(moving, newParentId);
+  if (branch.targetDepth >= 0) return root;
+  const { targetDepth } = mindTreeStats(root, newParentId);
+  if (targetDepth < 0 || targetDepth + 1 + branch.maxDepth > MAX_CANVAS_TREE_DEPTH) return root;
 
   const { tree: without } = deleteMindNode(root, nodeId);
   const cleanMoving: MindTreeNode =
@@ -512,7 +511,7 @@ export function mindTreeToSpatial(doc: CanvasDoc): CanvasDoc {
     data: {
       title: ln.node.label,
       ...(ln.node.link ? { body: ln.node.link } : {}),
-      ...(ln.accent !== 'default' ? { accent: ln.accent } : {}),
+      ...(ln.accent ? { accent: ln.accent } : {}),
     },
   }));
 
@@ -526,7 +525,7 @@ export function mindTreeToSpatial(doc: CanvasDoc): CanvasDoc {
     data: {
       curve: 'bezier',
       arrow: true,
-      ...(le.accent !== 'default' ? { accent: le.accent } : {}),
+      ...(le.accent ? { accent: le.accent } : {}),
     },
   }));
 

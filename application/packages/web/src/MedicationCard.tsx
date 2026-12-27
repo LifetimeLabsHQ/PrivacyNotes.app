@@ -5,7 +5,7 @@ import { closedMenuJustNow, type ContextMenuItem } from './ContextMenu';
 import { Check, EyeSlash, Gear, LockSimple, Pill } from './icons';
 import { CardGear, Shell } from './CheckInCard';
 import { setMedicationCardShown } from './checkInCardSwitch';
-import { checkInEntry } from './checkIn';
+import { checkInEntry, medicationDay, type TrackerEdits } from './checkIn';
 import { useToday } from './ListGroupHeader';
 import { formatDay } from './intlFormat';
 import { activeLocale } from './i18n';
@@ -42,7 +42,7 @@ type Props = {
   medications: MedicationTemplate[];
   /** Pro or the demo: the low-supply line shows. */
   supplyUnlocked: boolean;
-  onSave: (day: string, patch: JournalTrackerData) => Promise<void>;
+  onSave: (day: string, patch: JournalTrackerData, edits?: TrackerEdits) => Promise<void>;
   onOpenDay: (day: string) => void;
   onOpenTrackers: (tab: TrackerSetupTab) => void;
   openMenu?: (
@@ -111,7 +111,8 @@ export function MedicationCard(p: Props) {
   const isToday = activeDay === today;
   const entry = p.entryOn ? p.entryOn(activeDay) : checkInEntry(p.notes, activeDay);
   const guarded = !!entry && (p.isGated(entry) || entry.locked === 1);
-  const logs = entry && !guarded ? (entry.trackers as JournalTrackerData | undefined)?.medications : undefined;
+  const doses = medicationDay(p.notes, activeDay, p.isGated);
+  const logs = guarded ? undefined : doses.logs;
   const historyDays = historyDaysOf(history);
   const rows = medicationRowsOn(p.medications, logs, activeDay, historyDays, today);
   const upcoming = upcomingAfterTaken(p.medications, activeDay, historyDays, logs, today);
@@ -232,7 +233,8 @@ export function MedicationCard(p: Props) {
             const nextRows = medicationRowsOn(p.medications, next, activeDay, historyDays, today);
             const nextCount = takenOfRows(nextRows, next);
             if (expected > 0 && taken < expected && nextCount.expected > 0 && nextCount.taken === nextCount.expected) setOpen(false);
-            void p.onSave(activeDay, { medications: next });
+            if (entry) void p.onSave(activeDay, {}, doses.edits(next, entry.id));
+            else void p.onSave(activeDay, { medications: next });
           }}
           templates={p.medications}
           supplyUnlocked={p.supplyUnlocked}

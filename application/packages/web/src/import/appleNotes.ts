@@ -5,6 +5,7 @@ import { openZip } from './zipOpen';
 import { normalizeTag } from '../notesRepo';
 import { withBareLinks } from './bareLinks';
 import { mapOutsideCode } from './codeSegments';
+import { ATTACHMENT_EXT } from './blobImport';
 import { FileKeys, fileResolver, keyFileRefs, readKeyedFiles } from './fileRefs';
 import { isUntitledStem } from '../exportNames';
 import type { ImportBlob, ImportedNote, ParsedImport } from './types';
@@ -110,7 +111,6 @@ function parseOneNote(
   const headingMatch = content.match(/^\s*# ([^\n\r\u2028\u2029]+)/);
   if (headingMatch && !content.slice(0, headingMatch.index!).trim()) {
     title = headingMatch[1]!.trim();
-    // Remove the heading line from body
     body = content.slice(headingMatch.index! + headingMatch[0].length).trim();
   } else {
     // The Exporter names each file after the note, so the filename is the
@@ -120,24 +120,42 @@ function parseOneNote(
     title = isUntitledStem(stem) ? '' : stem;
   }
 
-  // Strip duplicate title line
   body = stripDuplicateTitle(title, body);
 
   // Convert ++underline++ to HTML <u> tags (TipTap Underline extension),
   // outside code and only as a mark around text: `i++ and j++` stays.
   // ==highlight== stays as it is: the editor reads it as a highlight.
   let hadUnderline = false;
-  body = mapOutsideCode(body, (prose) => prose.replace(/(?<![\w+])\+\+(?=\S)(.+?)(?<=\S)\+\+(?![\w+])/g, (_, inner: string) => {
-    hadUnderline = true;
-    return `<u>${inner}</u>`;
-  }));
+  body = mapOutsideCode(body, (prose) => {
+    const parts: string[] = [];
+    let open = -1;
+    let last = 0;
+    for (const marker of prose.matchAll(/\+(?=\+)|[\r\n\u2028\u2029]/g)) {
+      const at = marker.index;
+      if (at < last) continue;
+      if (marker[0] !== '+') {
+        open = -1;
+        continue;
+      }
+      const before = prose[at - 1] ?? '';
+      const after = prose[at + 2] ?? '';
+      if (open >= 0 && at > open + 2 && /\S/.test(before) && !/[\w+]/.test(after)) {
+        parts.push(prose.slice(last, open), `<u>${prose.slice(open + 2, at)}</u>`);
+        last = at + 2;
+        open = -1;
+        hadUnderline = true;
+      } else if (open < 0 && !/[\w+]/.test(before) && /\S/.test(after)) {
+        open = at;
+      }
+    }
+    return parts.length ? parts.join('') + prose.slice(last) : prose;
+  });
 
   // NOTE: image/attachment references (images/... and Attachments/...)
   // are left intact here; parseZip resolves each against the note's own
   // folder and gives it a fixed-width key (fileRefs.ts) that the blob
   // import step rewrites to a pn:img/ or pn:file/ URI.
 
-  // Tags from folder path
   const tags = tagsFromPath(relativePath, dropLeading);
 
   // Bare URLs become links after the parse (withBareLinks).
@@ -158,7 +176,6 @@ function parseOneNote(
 /* ------------------------------------------------------------------ */
 
 const MD_EXT = /\.md$/i;
-const ATTACHMENT_EXT = /\.(png|jpe?g|gif|webp|svg|bmp|pdf|mp3|mp4|webm|ogg|wav|m4a)$/i;
 
 interface ParseZipResult {
   notes: ImportedNote[];
@@ -173,10 +190,8 @@ async function parseZip(
   onProgress?: (msg: string) => void,
 ): Promise<ParseZipResult> {
   onProgress?.(i18n.t('importLog:shared.readingZip'));
-  const buf = await file.arrayBuffer();
-  const zip = await openZip(buf);
+  const zip = await openZip(file);
 
-  // Collect all file paths, skipping hidden/system files
   const allPaths: string[] = [];
   zip.forEach((path, entry) => {
     if (!entry.dir && !isJunkEntry(path)) allPaths.push(path);
@@ -213,13 +228,13 @@ async function parseZip(
   // path is what let the answer depend on how deep the zip was taken.
   const dropLeading = accountSegmentsToDrop(prefix, mdFiles.map(([rel]) => rel));
 
-  // Parse markdown notes
   const notes: ImportedNote[] = [];
   let strippedUnderline = 0;
   for (let i = 0; i < mdFiles.length; i++) {
     const [rel, entry] = mdFiles[i]!;
     const text = await zipEntryText(entry);
     const parsed = parseOneNote(text, rel, dropLeading, entry.date ?? null);
+    parsed.sourceKey = rel;
     if (parsed.hadUnderline) strippedUnderline++;
     notes.push(parsed);
     if ((i + 1) % 50 === 0) {
@@ -259,7 +274,6 @@ async function readAppleNotes(
 ): Promise<ParsedImport> {
   const { notes, strippedUnderline, blobs, blobBytes, tooLarge } = await parseZip(file, onProgress);
 
-  // Count images vs non-image attachments
   let imageCount = 0;
   let attachmentCount = 0;
   for (const [, blob] of blobs) {

@@ -751,6 +751,22 @@ export function matchPlaceAddress(rows: PlaceList, address: PlaceAddressInput): 
   let rawRegion = address.region.trim();
   let strictRegion = false;
 
+  const applyPostalPart = (part: string, next: string | undefined) => {
+    const split = next !== undefined && /^[a-z]{2}$/i.test(part)
+      && US_STATE_SET.has(part.toLowerCase()) && /^\d{5}(?:-\d{4})?$/.test(next);
+    const state = split ? part.toUpperCase() : matchUsStateZip(part);
+    const iso = state ? 'US' : extractPostalCountryIso(part);
+    if (!iso) return null;
+    if (countryIso === 'NL' && /^\d{4} [a-z]{2}$/i.test(part)) return 'skip';
+    if ((countryIso && countryIso !== iso) || !index.knownIsoCodes.has(iso)) return 'conflict';
+    countryIso = iso;
+    if (state) {
+      if (!rawRegion) rawRegion = state;
+      strictRegion = true;
+    }
+    return { iso, state, split };
+  };
+
   // Primary path: explicit city field.
   const rawCity = address.city.trim();
   if (rawCity) {
@@ -783,39 +799,13 @@ export function matchPlaceAddress(rows: PlaceList, address: PlaceAddressInput): 
 
       for (let i = 0; i < trailingParts.length; i++) {
         const part = trailingParts[i]!;
-        const stateFromZip = matchUsStateZip(part);
-        if (stateFromZip) {
-          if (countryIso && countryIso !== 'US') return null;
-          if (!index.knownIsoCodes.has('US')) return null;
-          countryIso = 'US';
-          if (!rawRegion) rawRegion = stateFromZip;
-          strictRegion = true;
-          cityQualifiers.push((h) => h.hit.country.toUpperCase() === 'US' && regionMatches(h.hit.region, stateFromZip, 'US'));
-          continue;
-        }
-        if (
-          i + 1 < trailingParts.length
-          && /^[a-z]{2}$/i.test(part)
-          && US_STATE_SET.has(part.toLowerCase())
-          && /^\d{5}(?:-\d{4})?$/.test(trailingParts[i + 1]!)
-        ) {
-          if (countryIso && countryIso !== 'US') return null;
-          if (!index.knownIsoCodes.has('US')) return null;
-          countryIso = 'US';
-          const stateCode = part.toUpperCase();
-          if (!rawRegion) rawRegion = stateCode;
-          strictRegion = true;
-          cityQualifiers.push((h) => h.hit.country.toUpperCase() === 'US' && regionMatches(h.hit.region, stateCode, 'US'));
-          i += 1;
-          continue;
-        }
-        const postalIso = extractPostalCountryIso(part);
-        if (postalIso) {
-          if (countryIso === 'NL' && /^\d{4} [a-z]{2}$/i.test(part)) continue;
-          if (countryIso && countryIso !== postalIso) return null;
-          if (!index.knownIsoCodes.has(postalIso)) return null;
-          countryIso = postalIso;
-          cityQualifiers.push((h) => h.hit.country.toUpperCase() === postalIso);
+        const postal = applyPostalPart(part, trailingParts[i + 1]);
+        if (postal === 'conflict') return null;
+        if (postal === 'skip') continue;
+        if (postal) {
+          const { iso, state, split } = postal;
+          cityQualifiers.push((h) => h.hit.country.toUpperCase() === iso && (!state || regionMatches(h.hit.region, state, iso)));
+          if (split) i += 1;
           continue;
         }
         const stripped = stripPostalCodes(part);
@@ -970,32 +960,14 @@ export function matchPlaceAddress(rows: PlaceList, address: PlaceAddressInput): 
     if (skipIndices.has(i)) continue;
     const part = parts[i]!;
 
-    const stateFromZip = matchUsStateZip(part);
-    const splitUsStateZip =
-      !stateFromZip
-      && i + 1 < parts.length
-      && /^[a-z]{2}$/i.test(part)
-      && US_STATE_SET.has(part.toLowerCase())
-      && /^\d{5}(?:-\d{4})?$/.test(parts[i + 1]!);
-    if (stateFromZip || splitUsStateZip) {
-      if (countryIso && countryIso !== 'US') return null;
-      if (!index.knownIsoCodes.has('US')) return null;
-      countryIso = 'US';
-      const resolvedState = stateFromZip ?? part.toUpperCase();
-      if (!rawRegion) rawRegion = resolvedState;
-      strictRegion = true;
-      if (splitUsStateZip || /^[a-z]{2}$/i.test(resolvedState)) continue;
+    const postal = applyPostalPart(part, parts[i + 1]);
+    if (postal === 'conflict') return null;
+    if (postal === 'skip') continue;
+    if (postal) {
+      if (!postal.state || postal.split || /^[a-z]{2}$/i.test(postal.state)) continue;
+      // A full state name can also be the city, as in "New York 10001".
       const zipStateLower = foldForMatch(stripPostalCodes(part)).trim();
       if (!index.byKey.has(zipStateLower) || hasEarlierCityCandidate(i)) continue;
-    }
-
-    const postalIso = extractPostalCountryIso(part);
-    if (postalIso) {
-      if (countryIso === 'NL' && /^\d{4} [a-z]{2}$/i.test(part)) continue;
-      if (countryIso && countryIso !== postalIso) return null;
-      if (!index.knownIsoCodes.has(postalIso)) return null;
-      countryIso = postalIso;
-      continue;
     }
 
     if (STREET_SUFFIX_RE.test(part)) continue;

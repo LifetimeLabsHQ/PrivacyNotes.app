@@ -39,6 +39,20 @@ let floor: string | null = stored.minVersion;
 let issued: number | null = stored.issued;
 const listeners = new Set<() => void>();
 
+// A floor written in another tab reaches this one via the storage event, so
+// every open tab of this origin stops writing at once (syncPauseTabs.test.ts).
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+  window.addEventListener('storage', (e) => {
+    if (e.key !== STORAGE_KEY && e.key !== null) return;
+    const next = readStored();
+    if (next.minVersion === floor && next.issued === issued) return;
+    const changed = next.minVersion !== floor;
+    floor = next.minVersion;
+    issued = next.issued;
+    if (changed) for (const cb of listeners) cb();
+  });
+}
+
 /**
  * Record the floor this channel's signed policy reported (null when it carries
  * none), with its `issued` time, persisted so the next launch enforces it at
@@ -87,10 +101,10 @@ export function useBelowVersionFloor(): boolean {
   return useSyncExternalStore(subscribe, isBelowVersionFloor, () => false);
 }
 
-// Dev-only console hook: no channel reports a floor in a browser, so this is
-// the only way to exercise the pause against `pnpm dev`. Persists exactly like
-// a real report - clear with __pnVersionFloor(null) when done. Folded out of
-// every shipped build by import.meta.env.DEV.
+// Dev-only console hook: `pnpm dev` does not serve /version.json, so this is
+// the only way to exercise the floor pause locally. Persists like a real
+// report - clear with __pnVersionFloor(null) when done. Folded out of every
+// shipped build by import.meta.env.DEV.
 if (import.meta.env.DEV && typeof window !== 'undefined') {
   (window as unknown as Record<string, unknown>).__pnVersionFloor = (
     minVersion: string | null,

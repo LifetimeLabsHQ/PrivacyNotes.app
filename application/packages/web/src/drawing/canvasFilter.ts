@@ -40,6 +40,14 @@ const EMPTY_OPS: readonly ColorFilterOp[] = Object.freeze([]);
  *  high-resolution photo stays fast and well inside iOS canvas memory limits. */
 const MAX_FILTER_PIXELS = 4_194_304;
 
+export function filterDimensions(width: number, height: number) {
+  const area = width * height;
+  if (area <= MAX_FILTER_PIXELS) return { width, height };
+  const factor = Math.sqrt(MAX_FILTER_PIXELS / area);
+  const scaled = (side: number) => Math.min(MAX_FILTER_PIXELS, Math.max(1, Math.floor(side * factor)));
+  return { width: scaled(width), height: scaled(height) };
+}
+
 const AMOUNT_RE = /^([+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)(%)?$/i;
 const ANGLE_RE = /^([+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)(deg|rad|grad|turn)?$/i;
 const FUNC_RE = /([a-z-]+)\(\s*([^)]*?)\s*\)/gi;
@@ -335,14 +343,10 @@ export function installCanvasFilterFallback(
     const transform = typeof this.getTransform === 'function' ? this.getTransform() : null;
     const scaleX = transform ? Math.hypot(transform.a, transform.b) || 1 : 1;
     const scaleY = transform ? Math.hypot(transform.c, transform.d) || 1 : 1;
-    let tmpW = Math.max(1, Math.min(Math.ceil(Math.abs(sw)), Math.ceil(Math.abs(dw) * scaleX)));
-    let tmpH = Math.max(1, Math.min(Math.ceil(Math.abs(sh)), Math.ceil(Math.abs(dh) * scaleY)));
-    const area = tmpW * tmpH;
-    if (area > MAX_FILTER_PIXELS) {
-      const factor = Math.sqrt(MAX_FILTER_PIXELS / area);
-      tmpW = Math.max(1, Math.floor(tmpW * factor));
-      tmpH = Math.max(1, Math.floor(tmpH * factor));
-    }
+    const { width: tmpW, height: tmpH } = filterDimensions(
+      Math.max(1, Math.min(Math.ceil(Math.abs(sw)), Math.ceil(Math.abs(dw) * scaleX))),
+      Math.max(1, Math.min(Math.ceil(Math.abs(sh)), Math.ceil(Math.abs(dh) * scaleY))),
+    );
 
     const tmp = createCanvas();
     tmp.width = tmpW;

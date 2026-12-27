@@ -9,7 +9,7 @@ import java.security.SecureRandom
  */
 object FillPasswordGenerator {
     data class Options(
-        val length: Int = 20,
+        val length: Int = VaultGeneratorContract.DEFAULT_PASSWORD_LENGTH,
         val includeUppercase: Boolean = true,
         val includeLowercase: Boolean = true,
         val includeDigits: Boolean = true,
@@ -17,26 +17,25 @@ object FillPasswordGenerator {
         val avoidAmbiguous: Boolean = true,
     )
 
-    private const val UPPER = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
-    private const val LOWER = "abcdefghijklmnopqrstuvwxyz"
-    private const val DIGITS = "0123456789"
-    private const val SYMBOLS = "!@#$%^&*()-_=+[]{}?"
-    private const val AMBIGUOUS = "0OoLl1I"
-
     private val rng = SecureRandom()
 
     fun generate(options: Options = Options()): String {
-        val length = options.length.coerceIn(8, 64)
+        val length = options.length.coerceIn(
+            VaultGeneratorContract.PASSWORD_LENGTH_MIN,
+            VaultGeneratorContract.PASSWORD_LENGTH_MAX,
+        )
+        val isPinMode = !options.includeUppercase && !options.includeLowercase && options.includeDigits && !options.includeSymbols
+        val avoid = if (isPinMode) false else options.avoidAmbiguous
         val filterAmbiguous: (String) -> String = { chars ->
-            if (options.avoidAmbiguous) chars.filter { it !in AMBIGUOUS } else chars
+            if (avoid) chars.filter { it !in VaultGeneratorContract.AMBIGUOUS_CHARS } else chars
         }
 
         val activeClasses = mutableListOf<String>()
-        if (options.includeUppercase) activeClasses.add(filterAmbiguous(UPPER))
-        if (options.includeLowercase) activeClasses.add(filterAmbiguous(LOWER))
-        if (options.includeDigits) activeClasses.add(filterAmbiguous(DIGITS))
-        if (options.includeSymbols) activeClasses.add(filterAmbiguous(SYMBOLS))
-        if (activeClasses.isEmpty()) activeClasses.add(filterAmbiguous(LOWER))
+        if (options.includeUppercase) activeClasses.add(filterAmbiguous(VaultGeneratorContract.FULL_UPPERCASE))
+        if (options.includeLowercase) activeClasses.add(filterAmbiguous(VaultGeneratorContract.FULL_LOWERCASE))
+        if (options.includeDigits) activeClasses.add(filterAmbiguous(VaultGeneratorContract.FULL_DIGITS))
+        if (options.includeSymbols) activeClasses.add(VaultGeneratorContract.SYMBOLS)
+        if (activeClasses.isEmpty()) activeClasses.add(filterAmbiguous(VaultGeneratorContract.FULL_LOWERCASE))
 
         val pool = activeClasses.joinToString("")
         val out = CharArray(length)

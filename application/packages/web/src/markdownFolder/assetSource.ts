@@ -1,10 +1,11 @@
 /**
  * Text never chooses an asset address: a Windows network path would make the
  * app hand the account's NTLM response to that host. Only `resolveTauriAsset`
- * and `resolveLoneTauriAsset` (`fileAccess.ts`) issue one; renderers refuse the rest.
+ * and `resolveLoneTauriAsset` (`desktopFolder.ts`) issue one. Renderers refuse the rest.
  */
 
-import { APEX_ORIGIN } from '../hosts';
+import { isDemoMode } from '../demo.ts';
+import { APEX_ORIGIN } from '../hosts.ts';
 
 /** The Website icons switch, read when asked. Not `getFavicons()`: importing
  *  `theme.ts` reads storage at load, which crashes every module that reaches
@@ -44,10 +45,13 @@ function isAssetSource(src: string): boolean {
   return (url.protocol === 'http:' || url.protocol === 'https:') && url.hostname.replace(/\.$/, '') === 'asset.localhost';
 }
 
-/** True when `src` is our icon route, on the page's own origin or on the
- *  apex or any of its subdomains over http or https: the Worker answers
- *  `/favicon` on each of them (`faviconUrl` gives a native build the apex). */
-function isIconRoute(src: string): boolean {
+// Worker routes also answer on the apex and app subdomains. The Worker
+// redirects trailing slashes before serving the icon.
+function isIconPath(url: URL) {
+  return /^\/favicon\/*$/.test(url.pathname);
+}
+
+function blockedRoute(src: string): boolean {
   const own = typeof location === 'undefined' ? APEX_ORIGIN : location.origin;
   let url: URL;
   try {
@@ -55,7 +59,10 @@ function isIconRoute(src: string): boolean {
   } catch {
     return false;
   }
-  if (url.pathname !== '/favicon') return false;
+  const icon = isIconPath(url);
+  if (icon) {
+    if (!isDemoMode() && faviconsOn()) return false;
+  } else if (!/^\/(?:badge|go|dl|clip-fetch)(?:\/|$)/.test(url.pathname)) return false;
   if (url.origin === own) return true;
   const apex = new URL(APEX_ORIGIN).hostname;
   const host = url.hostname.replace(/\.$/, '');
@@ -67,6 +74,6 @@ function isIconRoute(src: string): boolean {
  *  (`/favicon?domain=`) is refused while Website icons are off, because the
  *  note would choose the domain the Worker looks up. */
 export function allowedImageSource(src: string): boolean {
-  if (!faviconsOn() && isIconRoute(src)) return false;
+  if (blockedRoute(src)) return false;
   return !isAssetSource(src) || issued.has(src);
 }

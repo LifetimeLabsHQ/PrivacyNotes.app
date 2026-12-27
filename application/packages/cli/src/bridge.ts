@@ -4,9 +4,10 @@
  * every call because its endpoint and key rotate on each listener start.
  */
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
-import { closeSync, constants as fsConstants, fstatSync, openSync, readFileSync, readSync } from 'node:fs';
+import { closeSync, constants as fsConstants, fstatSync, lstatSync, openSync, readFileSync, readSync } from 'node:fs';
 import { createConnection } from 'node:net';
-import { basename, dirname, join } from 'node:path';
+import { homedir } from 'node:os';
+import { basename, dirname, join, posix, win32 } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CliError, EXIT } from './core';
 
@@ -43,6 +44,12 @@ export type BridgeCaller = <T = Record<string, unknown>>(
 const isLowerHex = (s: unknown, len: number): s is string =>
   typeof s === 'string' && s.length === len && /^[0-9a-f]+$/.test(s);
 
+const PIPE_PREFIX = '\\\\.\\pipe\\app.privacynotes.bridge.';
+
+export function isBridgePipe(endpoint: string): boolean {
+  return endpoint.startsWith(PIPE_PREFIX) && isLowerHex(endpoint.slice(PIPE_PREFIX.length), 32);
+}
+
 /** Pointer file beside `pn.mjs` (`<app local data>/cli/bridge.json`). Never from env. */
 function defaultBridgePointerPath(): string {
   return join(dirname(fileURLToPath(import.meta.url)), 'bridge.json');
@@ -54,6 +61,7 @@ function readBridgePointer(pointerPath = defaultBridgePointerPath()): BridgePoin
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
     if (raw.v !== BRIDGE_PROTOCOL_VERSION) return null;
     if (typeof raw.endpoint !== 'string' || !raw.endpoint.trim()) return null;
+    if (process.platform === 'win32' && !isBridgePipe(raw.endpoint)) return null;
     if (!isLowerHex(raw.key, 64)) return null;
     return { v: 1, endpoint: raw.endpoint, key: raw.key };
   } catch {
@@ -98,6 +106,7 @@ function bridgeTimeout(): CliError {
 
 function actionLabelForMethod(method: string): string {
   switch (method) {
+    case 'tasks.create':
     case 'notes.create':
       return 'Add notes';
     case 'folders.create':
@@ -106,14 +115,16 @@ function actionLabelForMethod(method: string): string {
     case 'notes.move':
     case 'notes.tag':
       return 'Organize';
+    case 'tasks.complete':
     case 'notes.edit':
       return 'Edit notes';
     case 'notes.trash':
     case 'notes.restore':
       return 'Move to trash';
     case 'notes.readImage':
-    case 'notes.attachImage':
       return 'Pictures';
+    case 'notes.attachImage':
+      return 'Pictures and Edit notes';
     default:
       return 'Read';
   }
@@ -139,7 +150,7 @@ function bridgeRefusalToCliError(
         EXIT.refused,
         'not_allowed',
         'NOT ALLOWED',
-        `${label} is switched off for local access on this computer.`,
+        method === 'notes.attachImage' ? `Attaching pictures requires ${label}.` : `${label} is switched off for local access on this computer.`,
         `Turn on ${label} in Settings > CLI on this computer`,
         hasExtra,
       );
@@ -484,7 +495,7 @@ function sniffImageMimeType(buf: Buffer): string | null {
   return null;
 }
 
-const WIN_DEVICE_NAME_RE = /^(con|prn|aux|nul|conin\$|conout\$|com\d|lpt\d)([\s.:]|$)/i;
+const WIN_DEVICE_NAME_RE = /^(con|prn|aux|nul|conin\$|conout\$|com\d|lpt\d) *(?:[.:]|$)/i;
 
 /**
  * Reject Windows UNC shares (`\\host\share`, `//host/share`), device/NT paths
@@ -495,7 +506,7 @@ export function isUnsafeWindowsPath(filePath: string, platform: string = process
   if (platform !== 'win32') return false;
   if (/^[\\/]{2}/.test(filePath)) return true;
   const seg = filePath.split(/[\\/]/).pop() ?? '';
-  return WIN_DEVICE_NAME_RE.test(seg);
+  return WIN_DEVICE_NAME_RE.test(seg.replace(/^[a-z]:/i, ''));
 }
 
 /** True when `filePath` is an absolute local path (no Windows UNC/device or drive-relative paths). */
@@ -511,15 +522,32 @@ export function isAbsoluteLocalPath(filePath: string, platform: string = process
  * checks file type and size via `fstatSync` on that descriptor, reads at most
  * `CLI_MAX_IMAGE_BYTES + 1` bytes from the same handle, and verifies magic bytes.
  */
-export function readLocalImageFile(filePath: string): LocalImageFile {
-  const path = filePath.trim();
+export function readLocalImageFile(filePath: string, client: 'cli' | 'mcp' = 'cli'): LocalImageFile {
+  let path = filePath.trim();
   if (!path) {
     throw new CliError(EXIT.input, 'cannot_read', 'CANNOT READ', 'Name a picture file path.', 'check the path');
   }
   if (isUnsafeWindowsPath(path)) {
     throw new CliError(EXIT.input, 'cannot_read', 'CANNOT READ', 'Network and device paths are not supported.', 'pass a local PNG, JPEG, GIF or WebP file');
   }
-  const openFlags = fsConstants.O_RDONLY | (typeof fsConstants.O_NONBLOCK === 'number' ? fsConstants.O_NONBLOCK : 0);
+  let openFlags = fsConstants.O_RDONLY | (fsConstants.O_NONBLOCK ?? 0);
+  if (client === 'mcp') {
+    const windows = process.platform === 'win32';
+    const paths = windows ? win32 : posix;
+    const pictures = paths.join(homedir(), 'Pictures');
+    const root = paths.join(pictures, 'PrivacyNotes');
+    const name = paths.basename(path);
+    const folder = paths.dirname(windows ? win32.normalize(path) : path);
+    const inside = windows ? folder.toLowerCase() === root.toLowerCase() : path === posix.join(root, name);
+    if (!inside || !name || name === '.' || name === '..' || !isAbsoluteLocalPath(root)
+      || (windows && (name.includes(':') || path.split(/[\\/]/).includes('..')))) throw new Error('picture refused');
+    path = paths.join(root, name);
+    if (isUnsafeWindowsPath(path)
+      || lstatSync(pictures).isSymbolicLink() || lstatSync(root).isSymbolicLink() || lstatSync(path).isSymbolicLink()) {
+      throw new Error('picture refused');
+    }
+    openFlags |= fsConstants.O_NOFOLLOW ?? 0;
+  }
   let fd: number;
   try {
     fd = openSync(path, openFlags);

@@ -42,6 +42,11 @@ targets:
       - path: assets
         buildPhase: resources
         type: folder
+      - path: ../../ios-widgets/Host
+      - path: ../../ios-widgets/Shared
+        excludes: [Package.swift, Tests, .build]
+      - path: ../../ios-widgets
+        includes: ["*.lproj/**"]
       - path: LaunchScreen.storyboard
       - path: PrivacyInfo.xcprivacy
         buildPhase: resources
@@ -60,8 +65,8 @@ targets:
           - UIInterfaceOrientationPortraitUpsideDown
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
-        CFBundleShortVersionString: 0.974.1
-        CFBundleVersion: "0.974.1"
+        CFBundleShortVersionString: 1.0.1
+        CFBundleVersion: "1.0.1"
     entitlements:
       path: privacynotes_iOS/privacynotes_iOS.entitlements
     scheme:
@@ -70,6 +75,7 @@ targets:
         RUST_LOG: info
     settings:
       base:
+        SWIFT_VERSION: "5.0"
         ENABLE_BITCODE: false
         ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: "AppIcon-brand-blue AppIcon-camera AppIcon-dark AppIcon-journal AppIcon-liquid AppIcon-minimal-fold AppIcon-note-boy AppIcon-plain-page AppIcon-tinted AppIcon-utilities AppIcon-weather"
         ARCHS: [arm64]
@@ -81,6 +87,10 @@ targets:
       groups: [app]
     dependencies:
       - target: privacynotes_Share
+      - target: privacynotes_Widgets
+      - sdk: AppIntents.framework
+      - sdk: WidgetKit.framework
+      - sdk: SwiftUI.framework
       - target: privacynotes_AutoFill
       - framework: libapp.a
         embed: false
@@ -93,7 +103,7 @@ targets:
       - sdk: WebKit.framework
     preBuildScripts:
       - script: |
-          pnpm tauri ios xcode-script -v --platform "${PLATFORM_DISPLAY_NAME:?}" --sdk-root "${SDKROOT:?}" --framework-search-paths "${FRAMEWORK_SEARCH_PATHS:?}" --header-search-paths "${HEADER_SEARCH_PATHS:?}" --gcc-preprocessor-definitions "${GCC_PREPROCESSOR_DEFINITIONS:-}" --configuration "${CONFIGURATION:?}" ${FORCE_COLOR} ${ARCHS:?}
+          pnpm tauri ios xcode-script -v --platform "${PLATFORM_DISPLAY_NAME:?}" --sdk-root "${SDKROOT:?}" --framework-search-paths "${FRAMEWORK_SEARCH_PATHS:?}" --header-search-paths "${HEADER_SEARCH_PATHS:?}" --gcc-preprocessor-definitions "${GCC_PREPROCESSOR_DEFINITIONS:-}" --configuration "${CONFIGURATION:?}" ${ARCHS:?}
         name: Build Rust Code
         basedOnDependencyAnalysis: false
         outputFiles:
@@ -123,6 +133,33 @@ targets:
         ARCHS: [arm64]
         EXCLUDED_ARCHS[sdk=iphoneos*]: x86_64
         SKIP_INSTALL: true
+  privacynotes_Widgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: ../../ios-widgets/Extension
+      - path: ../../ios-widgets/Shared
+        excludes: [Package.swift, Tests, .build]
+      - path: ../../ios-widgets
+        includes: ["*.lproj/**"]
+    settings:
+      base:
+        PRODUCT_NAME: PrivacyNotesWidgets
+        PRODUCT_BUNDLE_IDENTIFIER: app.privacynotes.widget
+        DEVELOPMENT_TEAM: PV88JJL329
+        INFOPLIST_FILE: ../../ios-widgets/Info.plist
+        CODE_SIGN_ENTITLEMENTS: ../../ios-widgets/WidgetExtension.entitlements
+        SWIFT_VERSION: "5.0"
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) WIDGET_EXTENSION"
+        IPHONEOS_DEPLOYMENT_TARGET: "17.4"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ARCHS: [arm64]
+        EXCLUDED_ARCHS[sdk=iphoneos*]: x86_64
+        SKIP_INSTALL: true
+    dependencies:
+      - sdk: AppIntents.framework
+      - sdk: WidgetKit.framework
+      - sdk: SwiftUI.framework
   # The AutoFill Credential Provider extension (iOS passwords, 2FA, passkeys).
   # Appended by scripts/apply-ios-appearance-icons.sh when PN_ENABLE_PHONE_AUTOFILL=1.
   # Compiles Core/Sources/PhoneAutofillCore directly so FillCrypto stays single-source

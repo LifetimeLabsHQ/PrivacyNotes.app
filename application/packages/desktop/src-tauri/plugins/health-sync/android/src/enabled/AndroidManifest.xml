@@ -7,9 +7,12 @@
          and isolated in @RequiresApi(28) HealthConnectBridge. -->
     <uses-sdk tools:overrideLibrary="androidx.health.connect.client" />
 
-    <!-- Android 11+ package visibility for Health Connect on Android 9-13. -->
+    <!-- Health Connect is a separate provider through Android 13 and a system action from Android 14. -->
     <queries>
         <package android:name="com.google.android.apps.healthdata" />
+        <intent>
+            <action android:name="android.health.connect.action.HEALTH_HOME_SETTINGS" />
+        </intent>
     </queries>
 
     <!-- Strictly read-only Health Connect permissions (14 trackers + optional >30d history). -->

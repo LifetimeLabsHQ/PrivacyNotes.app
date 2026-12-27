@@ -47,7 +47,7 @@ export interface PillarListProps {
   onClearSelection: () => void;
   onSelectAllVisible: () => void;
   onBulkFavorite: () => void;
-  onBulkArchive: () => void;
+  onBulkArchive?: () => void;
   onBulkTag: () => void;
   onBulkMoveToFolder: () => void;
   foldersUnlocked: boolean;
@@ -125,12 +125,14 @@ export interface ItemListState {
  * becomes a different list (`resetKey`: a new view, search or filter, never
  * an edit). `total` is what the reveal counts.
  */
-export function useItemList(resetKey: readonly unknown[], total: number, place: string | null = null): ItemListState {
+export function useItemList(
+  resetKey: readonly unknown[], total: number, place: string | null = null, tailHeights?: Float64Array,
+): ItemListState {
   // `place` names the view and space the pane draws, null under a search. A
   // list that was open earlier this session comes back at its offset, with
   // its rows drawn down to it first.
   const key = place === null ? null : `${place}|${JSON.stringify(resetKey)}`;
-  const reveal = useProgressiveReveal(() => key === null ? undefined : listTop(key)?.revealed);
+  const reveal = useProgressiveReveal(() => key === null ? undefined : listTop(key)?.revealed, tailHeights);
   const scroll = useScrollRestore(resetKey);
   const keyRef = useRef(key);
   keyRef.current = key;
@@ -226,6 +228,7 @@ export function ItemList({ list, grid, pullToSync = false, as: Root = 'ul', clas
       className={`flex-1 overflow-y-auto ${pullToSync ? 'overscroll-y-contain ' : ''}list-none m-0 ${grid ? GRID_CLASS : 'p-0'} ${className}`.trim()}
     >
       {children}
+      {list.reveal.reserved > 0 && <li aria-hidden="true" style={{ height: list.reveal.reserved }} />}
     </Root>
   );
   if (!pullToSync) return root;
@@ -237,17 +240,27 @@ export function ItemList({ list, grid, pullToSync = false, as: Root = 'ul', clas
   );
 }
 
+/** Shift-click is the range-select gesture, so the browser must not also drag a
+ *  text selection across the rows. MOUSEDOWN is the only place to stop it: the
+ *  selection is painted as that event's default action, before the click handler's
+ *  `preventDefault()` runs. Attach to a list's scroll container; it fires only
+ *  while shift is held. */
+export function suppressShiftTextSelection(e: React.MouseEvent) {
+  if (e.shiftKey) e.preventDefault();
+}
+
 /**
- * Where a click on an item goes. Shift extends a live selection, Cmd or Ctrl
- * toggles one item and is the mouse's way into selection mode, a plain click
- * toggles while a selection is live, and otherwise it opens the item.
+ * Where a click on an item goes. Shift selects a range (from the last picked
+ * item, or from the open item when not yet selecting), Cmd or Ctrl toggles one
+ * item and enters selection mode, a plain click toggles while a selection is
+ * live, and otherwise it opens the item.
  */
 export function routeItemClick(
   e: React.MouseEvent,
   selecting: boolean,
   to: { range: () => void; toggle: () => void; open: () => void },
 ): void {
-  if (e.shiftKey && selecting) {
+  if (e.shiftKey) {
     e.preventDefault();
     to.range();
     return;

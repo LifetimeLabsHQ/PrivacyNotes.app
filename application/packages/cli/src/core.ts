@@ -4,6 +4,9 @@
  * the last note's title and time, and for a version 2 code its sender seed and the account's ML-KEM public key.
  */
 import {
+  BRIDGE_MAX_BATCH_IDS,
+  BRIDGE_TRASH_PER_10_MIN,
+  BRIDGE_TRASH_SPLIT,
   decodePairingCode,
   hashHex,
   INBOX_NOTE_LIMITS,
@@ -104,6 +107,14 @@ export interface Args {
   alt?: string;
   out?: string;
   type?: string;
+  completed?: boolean;
+  due?: string;
+  start?: string;
+  time?: string;
+  notes?: string;
+  priority?: number;
+  steps?: string[];
+  finishSteps?: boolean;
   archived: boolean;
   trashed: boolean;
   limit?: number;
@@ -158,6 +169,18 @@ export function parseArgs(argv: string[]): Args {
     else if (a === '--help' || a === '-h') out.help = true;
     else if (a === '--version' || a === '-v') out.version = true;
     else if (a === '--archived') out.archived = true;
+    else if (a === '--completed') out.completed = true;
+    else if (a === '--finish-steps') out.finishSteps = true;
+    else if (a === '--due' || a.startsWith('--due=')) out.due = value('--due');
+    else if (a === '--start' || a.startsWith('--start=')) out.start = value('--start');
+    else if (a === '--time' || a.startsWith('--time=')) out.time = value('--time');
+    else if (a === '--notes' || a.startsWith('--notes=')) out.notes = value('--notes');
+    else if (a === '--step' || a.startsWith('--step=')) (out.steps ??= []).push(value('--step'));
+    else if (a === '--priority' || a.startsWith('--priority=')) {
+      const raw = value('--priority');
+      if (!/^[123]$/.test(raw)) throw new CliError(EXIT.input, 'bad_option', 'BAD PRIORITY', 'Use --priority 1, 2 or 3.');
+      out.priority = Number(raw);
+    }
     else if (a === '--trashed') out.trashed = true;
     else if (a === '--append') out.append = true;
     else if (a === '--title' || a.startsWith('--title=')) out.title = value('--title');
@@ -186,7 +209,38 @@ export function parseArgs(argv: string[]): Args {
     else if (out.command === null) out.command = a;
     else out.positional.push(a);
   }
+  if (out.command === 'ls' && out.tags.length > 1) {
+    throw new CliError(EXIT.input, 'bad_option', 'BAD FILTER', 'Use only one tag with ls --tag.');
+  }
+  if (out.completed && (out.command !== 'ls' || out.type !== 'taskItem' || out.trashed)) {
+    throw new CliError(EXIT.input, 'bad_option', 'BAD FILTER', 'Use --completed with ls --type taskItem.');
+  }
+  if (out.command !== 'task' && [out.due, out.start, out.time, out.notes, out.steps, out.priority, out.finishSteps].some(v => v !== undefined)) {
+    throw new CliError(EXIT.input, 'bad_option', 'BAD OPTION', 'These options require a task command.');
+  }
   return out;
+}
+
+export function taskRequest(args: Args) {
+  const [action, target] = args.positional;
+  if (args.positional.length > 2 || args.append || args.attach.length || args.add.length || args.remove.length ||
+    args.archived || args.trashed || [args.parent, args.alt, args.out, args.to, args.limit, args.type, args.cursor].some(v => v !== undefined)) {
+    throw new CliError(EXIT.input, 'bad_option', 'BAD TASK OPTIONS', 'Check the task options in privacynotes --help.');
+  }
+  if (action === 'create') {
+    const title = (target ?? args.title)?.trim();
+    if (!title || (target && args.title) || args.base !== undefined || args.finishSteps ||
+        ((args.time || args.start) && !args.due) || args.steps?.some(step => !step.trim())) {
+      throw new CliError(EXIT.input, 'bad_request', 'BAD TASK', 'Name a task and include --due when setting --time or --start.');
+    }
+    const { folder, notes, due, start, time, steps, tags, priority } = args;
+    return { method: 'tasks.create', params: { title, folder, notes, due, start, time, priority, steps, tags } };
+  }
+  if (action === 'complete' && target?.trim() && args.base?.trim() && !args.tags.length &&
+      [args.title, args.folder, args.notes, args.due, args.start, args.time, args.steps, args.priority].every(v => v === undefined)) {
+    return { method: 'tasks.complete', params: { id: target.trim(), base: args.base, finishSteps: args.finishSteps } };
+  }
+  throw new CliError(EXIT.input, 'bad_request', 'BAD TASK COMMAND', 'Use task create TITLE or task complete ID --base REV.');
 }
 
 /** Split `folders create <path-or-name> [--parent <id|path>]` into `{ name, parent? }`. */
@@ -249,7 +303,7 @@ export function sealNote(note: InboxNote, connection: Connection): string {
 
 // ── The server ──────────────────────────────────────────────────────
 
-export type Fetch = (url: string, init: { method: string; headers: Record<string, string>; body: string }) => Promise<{
+export type Fetch = (url: string, init: { redirect: 'error'; signal: AbortSignal; method: string; headers: Record<string, string>; body: string }) => Promise<{
   ok: boolean;
   status: number;
   json: () => Promise<unknown>;
@@ -261,11 +315,19 @@ async function call(
   fn: 'extension-pair' | 'clip-inbox',
   body: unknown,
 ): Promise<Record<string, unknown>> {
+  const signal = AbortSignal.timeout(35_000);
+  const offline = () => new CliError(EXIT.network, 'offline', 'OFFLINE', 'No answer from the server.', 'check the connection, then try again');
   let res: Awaited<ReturnType<Fetch>>;
   try {
-    res = await fetchFn(`${base}/${fn}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    res = await fetchFn(`${base}/${fn}`, {
+      signal,
+      redirect: 'error',
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
   } catch {
-    throw new CliError(EXIT.network, 'offline', 'OFFLINE', 'No answer from the server.', 'check the connection, then try again');
+    throw offline();
   }
   let parsed: Record<string, unknown> = {};
   try {
@@ -274,6 +336,7 @@ async function call(
     const got: unknown = await res.json();
     if (got && typeof got === 'object' && !Array.isArray(got)) parsed = got as Record<string, unknown>;
   } catch {
+    if (signal.aborted) throw offline();
     // An answer with no JSON body reads as the bare status.
   }
   if (res.ok) return parsed;
@@ -305,8 +368,9 @@ export interface PendingLogin {
   token: string;
 }
 
-/** Where `login` keeps its token until the server answers. */
+/** A repeated login needs the same token until the connection is saved. */
 export interface PendingStore {
+  saveConnection?: (connection: Connection) => void;
   read: () => PendingLogin | null;
   write: (pending: PendingLogin | null) => void;
 }
@@ -348,18 +412,22 @@ export async function login(
     if (e instanceof CliError && e.id === 'invalid_code') pending?.write(null);
     throw e;
   });
-  pending?.write(null);
   const { account, id } = answer;
   if (typeof account !== 'string' || !/^[0-9a-f]{64}$/.test(account) || typeof id !== 'string') {
     throw new CliError(EXIT.refused, 'unknown_answer', 'UNKNOWN ANSWER', 'The server gave an answer privacynotes does not know.', 'update the PrivacyNotes app');
   }
   const connection: Connection = { v: 1, token: bytesToHex(token), tokenId: id, account, inboxPublic: bytesToBase64(code.inboxPublic), label };
-  if (!code.signed) return connection;
+  const finish = (result: Connection) => {
+    pending?.saveConnection?.(result);
+    pending?.write(null);
+    return result;
+  };
+  if (!code.signed) return finish(connection);
   // A version 2 code connects only with the ML-KEM key its hash names: never
   // as an unsigned connection.
   const kemPublic = checkedInboxKemPublic(answer.kem, code.signed.kemHash);
   if (!kemPublic) throw new CliError(EXIT.refused, 'unknown_answer', 'UNKNOWN ANSWER', 'The server gave an answer privacynotes does not know.', 'make a new code and try again');
-  return { ...connection, v: 2, signSeed: bytesToBase64(code.signed.seed), kemPublic: bytesToBase64(kemPublic) };
+  return finish({ ...connection, v: 2, signSeed: bytesToBase64(code.signed.seed), kemPublic: bytesToBase64(kemPublic) });
 }
 
 /** Send one note. The row id is printed; the note id is the app's to make.
@@ -395,6 +463,12 @@ export async function forget(fetchFn: Fetch, base: string, connection: Connectio
   }
 }
 
+export function checkTrashBatch(ids: string[]): void {
+  if (ids.length <= BRIDGE_MAX_BATCH_IDS && new Set(ids).size > BRIDGE_TRASH_PER_10_MIN) {
+    throw new CliError(EXIT.refused, 'rate_limited', 'SLOW DOWN', BRIDGE_TRASH_SPLIT);
+  }
+}
+
 export const HELP = `privacynotes - work with PrivacyNotes from a terminal or an AI agent
 
 Usage:
@@ -407,16 +481,24 @@ Usage:
                             else the first line.
       --tag a,b             Tags (repeat or comma-separate).
       --folder F            Folder id or path (requires local access on).
-      --attach FILE         Attach a picture (repeat for multiple; local
-                            access on).
+      --attach FILE         Attach pictures with Pictures and Edit notes
+                            enabled in local access. Repeat for multiple.
       --alt TEXT            Alt text for an attached picture.
                             On Windows, pipe the note in (type note.md |
                             privacynotes save): cmd can change % signs
                             and quotes in words typed on the line.
+  privacynotes task create TITLE [options]  Add an Inbox task via the app.
+      --due YYYY-MM-DD      Due date. Optional --start YYYY-MM-DD and --time HH:MM.
+      --priority 1|2|3      High, medium or low.
+      --notes TEXT          Optional Markdown. Use --step TEXT once per step.
+      --folder F --tag T    Agent folder by default. Use / for shared unfiled.
+  privacynotes task complete ID --base REV [--finish-steps]
+                            Use the rev from cat ID --json. Requires Edit notes.
   privacynotes ls [options] List notes in local access scope.
       --folder F            Filter by folder id or path (/ for outside folders).
       --tag T               Filter by tag (stored or inline #tag).
-      --type T              Filter by type: note, task or journal.
+      --type T              note, journal, task (list document), or taskItem.
+      --completed           Finished standalone tasks only with --type taskItem.
       --archived            Include archived notes.
       --trashed             List trashed notes instead of active ones.
       --limit N             Page size (default 50, max 200).
@@ -442,10 +524,12 @@ Usage:
                             Append Markdown to the end of a note.
   privacynotes attach ID FILE [--alt TEXT]
                             Attach a PNG, JPEG, GIF or WebP picture to a note.
+                            Requires Pictures and Edit notes.
   privacynotes image ID IMAGE_ID -o FILE
                             Save a note's picture to FILE (- for stdout,
                             or --json).
-  privacynotes rm ID...     Move up to 100 notes to the trash.
+  privacynotes rm ID...     Move up to ${BRIDGE_TRASH_PER_10_MIN} notes to the trash every 10 minutes.
+                            Split larger requests into separate batches.
   privacynotes restore ID...
                             Restore up to 100 trashed notes in scope.
   privacynotes mcp          Run as an MCP server over stdio. In your AI app's

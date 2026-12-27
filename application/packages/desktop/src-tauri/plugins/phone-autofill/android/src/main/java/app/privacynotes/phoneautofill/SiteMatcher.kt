@@ -7,68 +7,12 @@ import java.net.URI
  * packages/extension/src/match.ts and SiteMatcher.swift.
  */
 object SiteMatcher {
-    private val multiLabelSuffixes = setOf(
-        // Common public multi-label ccTLDs
-        "co.uk", "org.uk", "ac.uk", "gov.uk", "me.uk", "net.uk",
-        "com.au", "net.au", "org.au", "edu.au", "gov.au",
-        "co.jp", "ne.jp", "or.jp", "go.jp", "ac.jp",
-        "co.nz", "net.nz", "org.nz", "govt.nz", "ac.nz",
-        "com.br", "net.br", "org.br", "gov.br", "edu.br",
-        "com.cn", "net.cn", "org.cn", "gov.cn", "edu.cn",
-        "co.in", "net.in", "org.in", "gov.in", "ac.in", "edu.in",
-        "co.za", "org.za", "gov.za", "ac.za",
-        "co.kr", "or.kr", "go.kr", "ac.kr", "ne.kr", "re.kr", "pe.kr",
-        "com.mx", "org.mx", "gob.mx", "edu.mx",
-        "com.sg", "org.sg", "gov.sg", "edu.sg",
-        "com.hk", "org.hk", "gov.hk", "edu.hk",
-        "com.tw", "org.tw", "gov.tw", "edu.tw",
-        "com.tr", "org.tr", "gov.tr", "edu.tr",
-        "com.ar", "org.ar", "gov.ar", "edu.ar",
-        "com.co", "org.co", "gov.co", "edu.co",
-        "com.pe", "org.pe", "gob.pe", "edu.pe",
-        "com.vn", "net.vn", "org.vn", "gov.vn", "edu.vn",
-        "com.my", "org.my", "gov.my", "edu.my",
-        "com.ph", "org.ph", "gov.ph", "edu.ph",
-        "co.id", "or.id", "go.id", "ac.id",
-        "co.il", "org.il", "gov.il", "ac.il",
-        "co.th", "or.th", "go.th", "ac.th",
-        "com.ua", "org.ua", "gov.ua", "net.ua",
-        "com.pl", "net.pl", "org.pl", "gov.pl", "edu.pl",
-        "com.es", "org.es", "gob.es",
-        "com.pk", "org.pk", "gov.pk", "com.eg", "com.ng", "com.bd",
-        "com.ve", "co.ve", "com.ec", "com.uy", "com.py", "com.bo",
-        "com.do", "com.gt", "com.sv", "com.hn", "com.ni", "com.cr", "co.cr",
-        "com.pa", "com.pr", "com.sa", "com.ae", "com.qa", "com.kw",
-        "com.bh", "com.om", "co.ke", "co.tz", "co.ug", "co.zw",
-        "co.bw", "co.ma", "co.ao", "co.mz", "com.gr", "com.pt",
-        "com.ro", "com.hr", "com.cy", "com.mt", "co.ck", "co.je",
-        "co.gg", "co.im", "co.vi",
-        // Private hosting & multi-tenant suffixes (allowPrivateDomains: true)
-        "github.io", "gitlab.io", "bitbucket.io", "codeberg.page",
-        "pages.dev", "workers.dev", "r2.dev", "trycloudflare.com",
-        "vercel.app", "now.sh", "netlify.app", "netlify.com",
-        "herokuapp.com", "herokudns.com", "appspot.com",
-        "firebaseapp.com", "web.app", "cloudfunctions.net",
-        "a.run.app", "run.app", "fly.dev", "onrender.com",
-        "railway.app", "up.railway.app", "koyeb.app", "deno.dev",
-        "val.run", "surge.sh", "glitch.me", "repl.co", "replit.dev",
-        "replit.app", "adaptable.app", "cyclic.app", "deta.app", "deta.dev",
-        "ngrok-free.app", "ngrok.io", "ngrok.app", "serveo.net",
-        "loca.lt", "localtunnel.me", "tailscale.net", "ts.net",
-        "cloudfront.net", "azurewebsites.net", "azurestaticapps.net",
-        "blob.core.windows.net", "s3.amazonaws.com",
-        "elasticbeanstalk.com", "amplifyapp.com", "b-cdn.net", "fastly.net",
-        "pantheonsite.io", "wpengine.com", "wpenginepowered.com", "kinsta.cloud",
-        "blogspot.com", "wordpress.com", "tumblr.com", "medium.com",
-        "substack.com", "ghost.io", "notion.site", "myshopify.com",
-        "squarespace.com", "wixsite.com", "webflow.io", "framer.website",
-        "framer.app", "carrd.co", "bubbleapps.io", "pythonanywhere.com",
-        "000webhostapp.com", "duckdns.org", "ddns.net", "no-ip.org",
-        "no-ip.biz", "hopto.org", "zapto.org", "eu.org", "us.org",
-        "uk.com", "us.com", "eu.com", "de.com", "cn.com", "jpn.com",
-        "br.com", "za.com", "ru.com", "sa.com", "se.com", "gb.com",
-        "gb.net", "uk.net", "se.net", "co.com", "com.de",
-    )
+    // Missing packaging must disable broad matches, never merge distinct tenants.
+    private val suffixes by lazy {
+        SiteMatcher::class.java.getResourceAsStream("/phone-suffixes.txt")?.bufferedReader()?.useLines { lines ->
+            lines.filterNot { it.startsWith("//") }.flatMap { it.split(' ') }.toHashSet()
+        }.orEmpty()
+    }
 
     private val SCHEME_RE = Regex("^([a-zA-Z][a-zA-Z0-9+.-]*):\\/\\/")
     private val NON_PORT_SCHEME_RE = Regex("^[a-zA-Z][a-zA-Z0-9+.-]*:(?!\\d{1,5}(?:[/?#]|$))")
@@ -88,27 +32,30 @@ object SiteMatcher {
 
     private fun extractHost(url: String): String? {
         return runCatching {
-            val host = URI(url).host?.lowercase()?.trimEnd('.')
+            val uri = URI(url)
+            val normalized = if (uri.rawAuthority?.any { it.code > 127 } == true) {
+                URI(CxfBuilder.webUrl(url) ?: return null)
+            } else uri
+            val host = normalized.host?.lowercase()?.trimEnd('.')
             if (host.isNullOrEmpty()) null else host
         }.getOrNull()
     }
+
+    private val suffixDepth by lazy { suffixes.maxOfOrNull { suffix -> 1 + suffix.count { it == '.' } } ?: 0 }
 
     fun registrableDomain(hostOrUrl: String): String? {
         val host = matchableHost(hostOrUrl) ?: return null
         if (host == "localhost" || isIpAddress(host)) return host
         val labels = host.split('.').filter { it.isNotEmpty() }
-        if (labels.size < 2) return null
-        if (labels.size >= 3) {
-            val last3 = labels.takeLast(3).joinToString(".")
-            if (multiLabelSuffixes.contains(last3)) {
-                return if (labels.size >= 4) labels.takeLast(4).joinToString(".") else null
+        if (labels.size < 2 || suffixDepth == 0) return null
+        for (depth in minOf(labels.size, suffixDepth) downTo 2) {
+            val suffix = labels.takeLast(depth).joinToString(".")
+            if ("!$suffix" in suffixes) return suffix
+            if (suffix in suffixes || "*.${suffix.substringAfter('.')}" in suffixes) {
+                return if (labels.size > depth) labels.takeLast(depth + 1).joinToString(".") else null
             }
         }
-        val last2 = labels.takeLast(2).joinToString(".")
-        if (multiLabelSuffixes.contains(last2)) {
-            return if (labels.size >= 3) labels.takeLast(3).joinToString(".") else null
-        }
-        return last2
+        return labels.takeLast(2).joinToString(".")
     }
 
     private fun isIpAddress(host: String): Boolean {
@@ -139,6 +86,21 @@ object SiteMatcher {
                 registrableDomain(h) == targetDomain
             }
         }
+    }
+
+    /**
+     * Saved web host to surface on a login row whenever the entry does not
+     * match `targetHostOrUrl` by exact host (such as a sibling subdomain under
+     * "For this site" or a search result), or `null` on an exact host match.
+     */
+    fun nonExactSavedHost(entry: FillLoginEntry, targetHostOrUrl: String?): String? {
+        val targetHost = targetHostOrUrl?.let(::matchableHost) ?: return null
+        val savedHosts = entry.urls.mapNotNull(::matchableHost)
+        if (savedHosts.isEmpty() || savedHosts.contains(targetHost)) return null
+        val targetDomain = registrableDomain(targetHost)
+        return savedHosts.firstOrNull { host ->
+            targetDomain != null && registrableDomain(host) == targetDomain
+        } ?: savedHosts.first()
     }
 
     /**

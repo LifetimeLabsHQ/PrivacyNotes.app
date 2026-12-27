@@ -12,8 +12,9 @@ import { isInsecureHttp } from './fill/choose';
 import type { NotifyCapturedCredentials } from './inlineTypes';
 import type { LastFill } from './lastFill';
 import { displayHost } from './favicon';
-import { keyLogins, loginMatchTier } from './match';
+import { keyLogins, loginMatchTier, matchedUsername } from './match';
 import { isOurOrigin } from './passkeyWire';
+import { pendingRowId } from './pending';
 import { sanitizeNeverDomain, type Prefs } from './prefs';
 import { CAPTURE_TEXT_MAX, isObfuscatedMask } from './saveCapture';
 
@@ -67,7 +68,7 @@ export function isDomainExcluded(url: string, excludedDomains: readonly string[]
   if (!excludedDomains.length) return false;
   let host: string;
   try {
-    host = new URL(url).hostname.toLowerCase();
+    host = new URL(url).hostname.toLowerCase().replace(/\.+$/, '');
   } catch {
     return false;
   }
@@ -85,11 +86,18 @@ export interface DecideSavePromptInput {
   logins: readonly LoginCopyEntry[];
   tabUrl: string;
   senderUrl: string;
-  prefs: Pick<Prefs, 'askToSaveLogins' | 'askToUpdatePasswords' | 'neverSaveDomains'>;
+  prefs: Pick<Prefs, 'askToSaveLogins' | 'askToUpdatePasswords' | 'neverSaveDomains'> & {
+    excludedDomains?: readonly string[];
+  };
   passkeyActive: boolean;
   lastFill: LastFill | null;
   generatedFilled: boolean;
   captured: NotifyCapturedCredentials;
+}
+
+export function promptAllowed(prefs: DecideSavePromptInput['prefs'], senderUrl: string, tabUrl: string): boolean {
+  return (prefs.askToSaveLogins || prefs.askToUpdatePasswords) &&
+    ![senderUrl, tabUrl].some((url) => isDomainExcluded(url, prefs.neverSaveDomains) || isDomainExcluded(url, prefs.excludedDomains ?? []));
 }
 
 export function decideSavePrompt(input: DecideSavePromptInput): SavePromptDecision {
@@ -108,10 +116,7 @@ export function decideSavePrompt(input: DecideSavePromptInput): SavePromptDecisi
   if (passkeyActive) return { kind: 'none' };
   if (!clippable(senderUrl) || !clippable(tabUrl)) return { kind: 'none' };
   if (isOurOrigin(senderUrl) || isOurOrigin(tabUrl)) return { kind: 'none' };
-  if (!prefs.askToSaveLogins && !prefs.askToUpdatePasswords) return { kind: 'none' };
-  if (isDomainExcluded(senderUrl, prefs.neverSaveDomains) || isDomainExcluded(tabUrl, prefs.neverSaveDomains)) {
-    return { kind: 'none' };
-  }
+  if (!promptAllowed(prefs, senderUrl, tabUrl)) return { kind: 'none' };
 
   const effectivePw = captured.newPassword || captured.password;
   const cleanUser = captured.username.trim();
@@ -123,7 +128,7 @@ export function decideSavePrompt(input: DecideSavePromptInput): SavePromptDecisi
   }
 
   const host = displayHost(senderUrl);
-  const insecureHttp = isInsecureHttp(senderUrl);
+  const insecureHttp = isInsecureHttp(senderUrl) || isInsecureHttp(tabUrl);
 
   if (!unlocked) {
     // Zero site-existence oracle while locked: unlock prompt only for explicit signup / change / generated fills.
@@ -135,18 +140,15 @@ export function decideSavePrompt(input: DecideSavePromptInput): SavePromptDecisi
 
   // Enforce exact tier >= SAME_SITE_TIER on senderUrl (never tier 1 equivalent domains for duplicate check).
   const strictSameSite = keyLogins(logins, senderUrl, lastFill ?? undefined);
-  const uNorm = cleanUser.toLowerCase();
+  const byUser = cleanUser ? strictSameSite.filter((l) => matchedUsername(l, cleanUser)) : [];
 
   // Rule 1: Oracle-hardened duplicate suppression.
-  const exactDuplicate = strictSameSite.some(
-    (l) =>
-      l.password === effectivePw &&
-      (uNorm !== '' ? l.username.trim().toLowerCase() === uNorm : loginMatchTier(l, senderUrl) === 3),
+  const exactDuplicate = (cleanUser ? byUser : strictSameSite).some(
+    (l) => l.password === effectivePw && (cleanUser || loginMatchTier(l, senderUrl) === 3),
   );
   if (exactDuplicate) return { kind: 'none' };
 
   // Rule 2: Match existing logins BEFORE UUID filtering (gate unmerged pending:<uuid> correctly).
-  const byUser = uNorm ? strictSameSite.filter((l) => l.username.trim().toLowerCase() === uNorm) : [];
   const byOldPw = captured.currentPassword
     ? strictSameSite.filter((l) => l.password === captured.currentPassword)
     : [];
@@ -157,37 +159,28 @@ export function decideSavePrompt(input: DecideSavePromptInput): SavePromptDecisi
         ? byUser
         : byOldPw.length
           ? byOldPw
-          : uNorm || captured.formKind === 'signup'
+          : cleanUser || captured.formKind === 'signup'
             ? []
             : strictSameSite
       : byUser;
 
   if (matched.length > 0) {
     if (!prefs.askToUpdatePasswords) return { kind: 'none' };
-    const uuidMatches = matched.filter((l) => isUuid(l.item));
-    if (uuidMatches.length > 0) {
-      return {
-        kind: 'update',
-        host,
-        username: cleanUser,
-        password: effectivePw,
-        candidates: uuidMatches,
-        chosenItemId: uuidMatches[0]!.item,
-        insecureHttp,
-      };
-    }
-    // Unmerged `pending:<uuid>` login only: offer Add rather than silent drop, gated strictly on askToUpdatePasswords.
+    const candidates = matched.filter((l) => isUuid(l.item) || isUuid(pendingRowId(l.item)));
+    if (!candidates.length) return { kind: 'none' };
     return {
-      kind: 'add',
+      kind: 'update',
       host,
       username: cleanUser,
       password: effectivePw,
+      candidates,
+      chosenItemId: candidates.length === 1 ? candidates[0]!.item : '',
       insecureHttp,
     };
   }
 
   // Rule 3: New login.
-  if (uNorm === '' && !captured.isSignup && !generatedFilled) {
+  if (!cleanUser && !captured.isSignup && !generatedFilled) {
     return { kind: 'none' };
   }
   if (!prefs.askToSaveLogins) return { kind: 'none' };

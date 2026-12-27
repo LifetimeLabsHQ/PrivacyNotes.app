@@ -1,3 +1,5 @@
+import { MATH_RENDER_OPTIONS, withinMathRenderBudget } from '../mathRenderBudget';
+import { BADGE_RE, readBadge } from '../badgeSyntax';
 /**
  * prepareRender and the engines it loads on demand: KaTeX, the code
  * highlighter, the callout and inline icon paths, doodles and ABC notation.
@@ -15,21 +17,20 @@ import { INLINE_ICON_RE, inlineIconId } from '../editorIconSyntax';
  * KaTeX out of the burn viewer's chunk. Callers
  * await prepareMath(body) first, or renderTex returns null and the source prints.
  */
-type KatexRender = (tex: string, options: Record<string, unknown>) => string;
-export let katexRender: KatexRender | null = null;
+export let katexRender: typeof import('katex').default.renderToString | null = null;
 
 async function prepareMath(md: string): Promise<void> {
-  if (katexRender || !md.includes('$')) return;
+  if (katexRender || (!md.includes('$') && !md.includes('data-type="inline-math"'))) return;
   const mod = await import('katex');
-  katexRender = mod.default.renderToString as unknown as KatexRender;
+  katexRender = mod.default.renderToString;
 }
 
 export function renderTex(tex: string, display: boolean): string | null {
-  if (!katexRender || !tex.trim()) return null;
+  if (!katexRender || !tex.trim() || !withinMathRenderBudget(tex)) return null;
   try {
     // throwOnError renders bad LaTeX in red rather than throwing, matching
     // what the editor shows for the same source (Editor.tsx katexOptions).
-    return katexRender(tex, { output: 'mathml', displayMode: display, throwOnError: false });
+    return katexRender(tex, { output: 'mathml', displayMode: display, throwOnError: false, ...MATH_RENDER_OPTIONS });
   } catch {
     return null;
   }
@@ -53,12 +54,11 @@ async function prepareCodeHighlight(md: string): Promise<void> {
   codeLangLabel = mod.codeLanguageLabel;
 }
 
-/** Callout and Kanban Phosphor icon paths, loaded on demand only when a body
- *  contains a callout marker (`[!`), keeping them off the boot path. */
+/** Callouts, Kanban and badges share the same lazily loaded icon paths. */
 export let calloutIconPaths: Readonly<Partial<Record<CalloutType, readonly string[]>>> | null = null;
 
 async function prepareCalloutIcons(md: string): Promise<void> {
-  if (calloutIconPaths || !md.includes('[!')) return;
+  if (calloutIconPaths || (!md.includes('[!') && !md.includes(':badge['))) return;
   calloutIconPaths = (await import('../calloutIconPaths')).CALLOUT_ICON_PATHS;
 }
 
@@ -67,11 +67,16 @@ async function prepareCalloutIcons(md: string): Promise<void> {
 export const inlineIconPaths = new Map<string, readonly string[]>();
 
 async function prepareInlineIcons(md: string): Promise<void> {
-  const ids = [...new Set([...md.matchAll(INLINE_ICON_RE)].map((m) => inlineIconId(m[1]!, m[2]!)))];
-  if (ids.length === 0) return;
+  const ids = new Set([...md.matchAll(INLINE_ICON_RE)].map((m) => inlineIconId(m[1]!, m[2]!)));
+  for (const [run] of md.matchAll(BADGE_RE)) {
+    const icon = readBadge(run)?.icon;
+    if (icon && icon !== 'none' && !icon.startsWith('emoji:')) ids.add(icon);
+  }
+  for (const id of ids) if (id.startsWith('image.')) ids.delete(id);
+  if (ids.size === 0) return;
   const { loadLookPaths } = await import('../looks/lookIconsLoader');
-  const paths = await loadLookPaths(ids);
-  for (const [id, p] of paths) inlineIconPaths.set(id, p);
+  const paths = await loadLookPaths([...ids]);
+  for (const [id, p] of paths) if (Array.isArray(p)) inlineIconPaths.set(id, p);
 }
 
 /** Everything the three export paths and the burn viewer await before renderMarkdown. */

@@ -4,10 +4,10 @@ import { healthDeleteTokensOf, rememberDeletedHealthSyncIds } from '../notesRepo
 import { SCHEDULE_KEYS } from '../schedule';
 import { isRecord } from '../isRecord';
 import { hasManualTrackers } from '../trackerTypes';
-import { heldTombstones, holdTombstones, noteRefusedDelete, releaseTombstoneHold } from '../massDelete';
-import type { SealVerdict } from '../tombstoneSeal';
+import { countRestoredDeletes, heldTombstones, holdTombstones, noteRefusedDelete, releaseTombstoneHold } from '../massDelete';
+import { checkTombstoneSeal, type SealVerdict } from '../tombstoneSeal';
 import { noteBaseOf, sentBack } from './state';
-import { copyUnderNewId, KEPT_GENERATION, sentStampOf } from './types';
+import { copyUnderNewId, KEPT_GENERATION, sentStampOf, type RemoteRow } from './types';
 
 /** True when a local row is purely an automatically created/updated Health Sync
  *  journal entry with no manual writing, rename, tags, star, folder, schedule,
@@ -53,8 +53,9 @@ function removedByTombstone(local: LocalNote | undefined): boolean {
 /** Delete tombstoned rows, keeping each unsynced edit as a new note. Call it
  *  inside a transaction on db.notes and db.kv, so no autosave lands between
  *  the read and the delete and deleted Health Sync IDs are remembered atomically. */
-export async function applyTombstones(ids: string[]): Promise<void> {
+export async function applyTombstones(ids: string[], check?: () => void): Promise<void> {
   const rows = await db.notes.bulkGet(ids);
+  check?.();
   const copies: LocalNote[] = [];
   const deletedHealthTokens: string[] = [];
   for (const r of rows) {
@@ -64,29 +65,52 @@ export async function applyTombstones(ids: string[]): Promise<void> {
     else deletedHealthTokens.push(...healthDeleteTokensOf(r));
   }
   if (copies.length > 0) await db.notes.bulkAdd(copies);
+  check?.();
   if (deletedHealthTokens.length > 0) await rememberDeletedHealthSyncIds(deletedHealthTokens);
+  check?.();
   await db.notes.bulkDelete(ids);
+  check?.();
 }
 
 /**
  * The tombstones of one pull, by their seals (tombstoneSeal.ts). A bad seal
  * was not made with this account's key: the note stays and goes back under
- * keptId. No seal meets the mass delete guard. Run it inside a db.notes txn.
+ * a shared restore id. No seal meets the mass delete guard. Run it inside a db.notes txn.
  */
-export async function settleTombstones(pubkey: string, ids: string[], seals: ReadonlyMap<string, SealVerdict>, appliedOut?: string[]): Promise<number> {
+export async function settleTombstones(
+  pubkey: string, ids: string[], seals: ReadonlyMap<string, SealVerdict>, appliedOut?: string[], check?: () => void,
+): Promise<number> {
   const rows = await db.notes.bulkGet(ids);
+  check?.();
   const removable = ids.filter((_, i) => removedByTombstone(rows[i]));
   const refused = new Set(removable.filter((id) => seals.get(id) === 'bad'));
   const unsealed = removable.filter((id) => (seals.get(id) ?? 'none') === 'none');
   const held = new Set(holdTombstones(pubkey, unsealed));
   if (refused.size > 0) {
-    await keepUnderKeptIds([...refused]);
+    await keepUnderKeptIds([...refused], check);
+    check?.();
     noteRefusedDelete(pubkey, refused.size);
   }
   const now = ids.filter((id) => !held.has(id) && !refused.has(id));
-  if (now.length > 0) await applyTombstones(now);
+  if (now.length > 0) await applyTombstones(now, check);
   if (appliedOut) appliedOut.push(...now);
   return now.length + refused.size;
+}
+
+// A late tombstone needs the same verdict and daily count as one in the pull.
+export async function settlePushTombstone(
+  pubkey: string, id: string, row: Pick<RemoteRow, 'delete_seal' | 'changed_at'>, key: Uint8Array, ownsNow: () => boolean,
+): Promise<boolean> {
+  const verdict = checkTombstoneSeal(row.delete_seal, pubkey, id, key, Date.parse(row.changed_at));
+  const applied: string[] = [];
+  // Cancel the whole transaction if the owner leaves while an unsent edit is being copied.
+  const canceled = new Error('Tombstone settlement canceled');
+  const check = () => { if (!ownsNow()) throw canceled; };
+  await db.transaction('rw', db.notes, db.kv, async () => {
+    check();
+    await settleTombstones(pubkey, [id], new Map([[id, verdict]]), applied, check);
+  }).catch((error) => { if (error !== canceled) throw error; });
+  return ownsNow() && applied.length > 0;
 }
 
 /**
@@ -118,21 +142,25 @@ function keptCopy(n: LocalNote): LocalNote {
 export async function keepHeldNotes(pubkey: string): Promise<void> {
   const ids = heldTombstones(pubkey);
   if (ids.length > 0) await db.transaction('rw', db.notes, () => keepUnderKeptIds(ids));
+  if (ids.length) countRestoredDeletes(pubkey);
   releaseTombstoneHold();
 }
 
 /** Put tombstoned notes back as new notes under keptId (keepHeldNotes) and
  *  remove the tombstoned ids. Call it inside a transaction on db.notes. */
-async function keepUnderKeptIds(ids: string[]): Promise<void> {
+async function keepUnderKeptIds(ids: string[], check?: () => void): Promise<void> {
   const held = (await db.notes.bulkGet(ids)).filter((n): n is LocalNote => n !== undefined && n.deleted !== 1);
   const there = await db.notes.bulkGet(held.map((n) => keptId(n.id)));
+  check?.();
   const copies: LocalNote[] = [];
   held.forEach((n, i) => {
     const other = there[i];
-    if (!other) copies.push(keptCopy(n));
+    if (n.syncedNonce === KEPT_GENERATION) copies.push(copyUnderNewId(n));
+    else if (!other) copies.push(keptCopy(n));
     else if (other.deleted === 1 || !fieldsEqual(fieldsOfLocal(other), fieldsOfLocal(n))) copies.push(copyUnderNewId(n));
   });
   if (copies.length > 0) await db.notes.bulkAdd(copies);
+  check?.();
   await db.notes.bulkDelete(ids);
 }
 
@@ -149,10 +177,11 @@ export async function deleteHeldNotes(pubkey: string): Promise<void> {
  * Send this copy back over that generation only, so a newer write goes to the
  * conflict read. Stamps compare in the form the server holds (sentStampOf).
  */
-export async function sendBackOver(rows: Array<{ id: string; nonce: string; updatedAt: string }>): Promise<void> {
+export async function sendBackOver(rows: Array<{ id: string; nonce: string; updatedAt: string }>, ownsNow: () => boolean): Promise<void> {
   await db.transaction('rw', db.notes, async () => {
     const current = await db.notes.bulkGet(rows.map((r) => r.id));
     for (const [i, r] of rows.entries()) {
+      if (!ownsNow()) return;
       const c = current[i];
       if (!c || c.dirty !== 0 || c.deleted === 1 || c.syncedNonce === r.nonce) continue;
       if (compareStamps(sentStampOf(c), r.updatedAt) <= 0) continue;
@@ -161,7 +190,7 @@ export async function sendBackOver(rows: Array<{ id: string; nonce: string; upda
         syncBase: buildSyncBase(fieldsOfLocal(c), r.nonce, sentStampOf(c)),
         dirty: 1,
       });
-      sentBack.add(r.id);
+      if (ownsNow()) sentBack.add(r.id);
     }
   });
 }

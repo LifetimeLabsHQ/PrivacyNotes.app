@@ -13,7 +13,9 @@ import {
 import { logAuthEvent } from './authDiag';
 import { credentialKey, isDemoMode } from './demo';
 import { isWipeSignOutActive } from './liveSignIn';
-import { readStringList } from './localStore';
+import { PUBKEY_OWNER_KEY } from './authStorage';
+import { localDataLocks } from './localDataLock';
+import { readJson, readStringList } from './localStore';
 
 /**
  * Last-chance copy of an in-flight body edit: pagehide cannot await IndexedDB, so
@@ -29,7 +31,7 @@ export const KEPT_STASH_KEY = credentialKey('privacynotes.flushStash.kept');
  *  list of the stashes as they were stored, oldest first. Only a boot writes
  *  it. */
 const WAITING_STASH_KEY = credentialKey('privacynotes.flushStash.waiting');
-/** The waiting list keeps this many stashes; a longer one loses its oldest. */
+/** A full legacy waiting list leaves the next record in its original slot. */
 const WAITING_MAX = 8;
 const STASH_AAD_PREFIX = 'pn-local-v1:stash:';
 const KEPT_AAD_PREFIX = 'pn-local-v1:stash-kept:';
@@ -80,13 +82,14 @@ function bodyMark(body: string): string {
   return `${body.length}:${(4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36)}`;
 }
 
-/** The body the open editor of a note shows before its pending typing, as
- *  useNoteEditing knows it; undefined when no editor of the note is known. */
-let editorBaseOf: (noteId: string) => string | undefined = () => undefined;
+/** A pane can be replaced while its outgoing save still runs. */
+let editorKeyOf: (noteId: string) => string | undefined = () => undefined;
+let editorBaseOf: (noteId: string, editorKey?: string) => string | undefined = () => undefined;
 
 /** useNoteEditing tells the stash where to read the editor's body, and takes
  *  that back (null) when it unmounts. */
-export function setEditorBaseLookup(lookup: ((noteId: string) => string | undefined) | null): void {
+export function setEditorBaseLookup(lookup: typeof editorBaseOf | null, keyOf?: typeof editorKeyOf): void {
+  editorKeyOf = keyOf ?? (() => undefined);
   editorBaseOf = lookup ?? (() => undefined);
 }
 
@@ -108,7 +111,29 @@ export function stashGeneration(): number {
   return stashCount;
 }
 
-export function stashPendingEdit(noteId: string, body: string): void {
+// Each closing editor writes its own key in one synchronous operation. A
+// shared list would lose simultaneous tab closes between read and write.
+function editPrefix(): string {
+  return `${STASH_KEY}.edit.${localStorage.getItem(PUBKEY_OWNER_KEY) ?? ''}.`;
+}
+
+function editSlot(noteId: string, editorKey?: string): string {
+  return `${editPrefix()}${TAB_ID}.${editorKey ?? noteId}`;
+}
+
+function editSlots(): string[] {
+  const keys: string[] = [];
+  try {
+    const prefix = editPrefix();
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (key?.startsWith(prefix)) keys.push(key);
+    }
+  } catch { /* storage unavailable */ }
+  return keys;
+}
+
+export function stashPendingEdit(noteId: string, body: string, editorKey?: string): string | undefined {
   // The demo keeps nothing once its tab closes, so it has nothing to stash.
   if (isDemoMode()) return;
   // A destructive wipe already started (or announced in another tab): never resurrect edits into storage.
@@ -117,8 +142,10 @@ export function stashPendingEdit(noteId: string, body: string): void {
   if (body.length > MAX_STASH_BYTES) return;
   const stamp = { at: new Date().toISOString(), tab: TAB_ID, seq: ++stashCount };
   try {
+    const key = editorKey ?? editorKeyOf(noteId);
+    const slot = editSlot(noteId, key);
     if (sealedWritesOn()) {
-      const base = editorBaseOf(noteId);
+      const base = editorBaseOf(noteId, key);
       const sealed = base === undefined
         ? seal(body, `${STASH_AAD_PREFIX}${noteId}`)
         : seal([body, bodyMark(base)], `${BASED_AAD_PREFIX}${noteId}`);
@@ -130,15 +157,16 @@ export function stashPendingEdit(noteId: string, body: string): void {
         return;
       }
       localStorage.setItem(
-        STASH_KEY,
+        slot,
         JSON.stringify({ v: base === undefined ? 2 : 4, noteId, sealed, ...stamp, ...epochMarker() }),
       );
-      return;
+      return slot;
     }
     localStorage.setItem(
-      STASH_KEY,
+      slot,
       JSON.stringify({ noteId, body, ...stamp })
     );
+    return slot;
   } catch {
     /* quota or private-mode failure - the async save path may still win */
   }
@@ -183,69 +211,40 @@ export function exitWritesRun(): boolean {
   return exitWrites > 0;
 }
 
-/** Whether the fresh slot holds a stash this tab wrote whose save has not
- *  settled it yet (`settlePendingEdit`). */
+/** A reload must wait for every editor that flushed in this tab. */
 export function tabEditWaits(): boolean {
-  try {
-    const raw = localStorage.getItem(STASH_KEY);
-    return !!raw && (JSON.parse(raw) as Stash).tab === TAB_ID;
-  } catch {
-    return false;
-  }
+  return editSlots().some((key) => {
+    try {
+      return (JSON.parse(localStorage.getItem(key) ?? 'null') as Stash | null)?.tab === TAB_ID;
+    } catch { return false; }
+  });
 }
 
-/**
- * Forget the fresh stash when it holds this note: the editor that wrote it was
- * found behind its row (a save of another device's version arrived), so boot
- * replay would put the old text back over it. The note id sits beside the
- * sealed text, so no key is needed to tell.
- */
 export function dropPendingEdit(noteId: string): void {
-  try {
-    const raw = localStorage.getItem(STASH_KEY);
-    if (raw && (JSON.parse(raw) as { noteId?: string }).noteId === noteId) localStorage.removeItem(STASH_KEY);
-  } catch {
-    /* unreadable slot: the boot settle drops it on its own */
-  }
+  settlePendingEdit(noteId, stashCount, editorKeyOf(noteId));
 }
 
-/**
- * A save of this note committed, one that started when this tab's stash count
- * stood at `upTo`: a stash of this tab numbered at or below it holds typing
- * that save carries, so it goes and can never replay over a later body.
- * A stash written after the save started, or by another tab, stays.
- */
-export function settlePendingEdit(noteId: string, upTo: number): void {
+/** A write can only acknowledge its own mount's typing up to the generation
+ *  it started with. Another editor or a later close still needs its copy. */
+export function settlePendingEdit(noteId: string, upTo: number, editorKey?: string): void {
+  if (!upTo) return;
   try {
-    const raw = localStorage.getItem(STASH_KEY);
+    const slot = editSlot(noteId, editorKey);
+    const raw = localStorage.getItem(slot);
     if (!raw) return;
     const stash = JSON.parse(raw) as Stash;
     if (stash.noteId === noteId && stash.tab === TAB_ID && typeof stash.seq === 'number' && stash.seq <= upTo) {
-      localStorage.removeItem(STASH_KEY);
+      localStorage.removeItem(slot);
     }
-  } catch {
-    /* unreadable slot: the boot settle drops it on its own */
-  }
+  } catch { /* boot will reconcile it */ }
 }
 
-/** Read one slot, clearing it first when asked: the fresh slot is cleared
- *  before anything opens what it held, so a stash that fails on every boot
- *  cannot come back on every boot. */
-function readSlot(slot: string, clear: boolean): string | null {
-  let raw: string | null = null;
+function readSlot(slot: string): string | null {
   try {
-    raw = localStorage.getItem(slot);
+    return localStorage.getItem(slot);
   } catch {
     return null;
   }
-  if (raw && clear) {
-    try {
-      localStorage.removeItem(slot);
-    } catch {
-      /* ignore */
-    }
-  }
-  return raw;
 }
 
 /** The waiting list as stored; an unreadable list reads as empty. */
@@ -268,10 +267,7 @@ export function stashedNoteIds(): string[] {
       if (typeof id === 'string' && id) ids.add(id);
     } catch { /* not a stash */ }
   };
-  try {
-    add(localStorage.getItem(STASH_KEY));
-    add(localStorage.getItem(KEPT_STASH_KEY));
-  } catch { /* storage unavailable */ }
+  for (const key of [STASH_KEY, KEPT_STASH_KEY, ...editSlots()]) add(readSlot(key));
   for (const raw of readWaiting()) add(raw);
   return [...ids];
 }
@@ -291,10 +287,7 @@ export function readFlushStashBodies(): string[] {
       }
     } catch { /* unreadable stash */ }
   };
-  try {
-    inspect(localStorage.getItem(STASH_KEY));
-    inspect(localStorage.getItem(KEPT_STASH_KEY));
-  } catch { /* storage unavailable */ }
+  for (const key of [STASH_KEY, KEPT_STASH_KEY, ...editSlots()]) inspect(readSlot(key));
   for (const raw of readWaiting()) inspect(raw);
   return bodies;
 }
@@ -303,12 +296,10 @@ export function readFlushStashBodies(): string[] {
  *  the write, which leaves the list as it was. */
 function writeWaiting(before: string[], next: string[]): boolean {
   const list = [...new Set(next)];
-  if (list.length > WAITING_MAX) {
-    list.splice(0, list.length - WAITING_MAX);
-    logAuthEvent('seal:stash-wait-dropped');
-  }
+  if (list.length > WAITING_MAX) return false;
   if (list.length === before.length && list.every((s, i) => s === before[i])) return true;
   try {
+    if ((localStorage.getItem(WAITING_STASH_KEY) ?? '[]') !== JSON.stringify(before)) return false;
     if (list.length === 0) localStorage.removeItem(WAITING_STASH_KEY);
     else localStorage.setItem(WAITING_STASH_KEY, JSON.stringify(list));
     return true;
@@ -321,6 +312,14 @@ function writeWaiting(before: string[], next: string[]): boolean {
 /** Keeps a stashed text as a copy of the note it was typed into, beside the
  *  version the note holds now. Resolves true once the copy exists. */
 type KeepCopy = (note: LocalNote, text: string) => Promise<boolean>;
+
+function decryptStash(key: Uint8Array, sealed: string, version: number, noteId: string, epoch: number) {
+  const [n = '', ct = ''] = sealed.split(':');
+  const prefix = version === 3 ? KEPT_AAD_PREFIX : version === 4 ? BASED_AAD_PREFIX : STASH_AAD_PREFIX;
+  const aad = `${prefix}${noteId}`;
+  const payload = openWithRing('local', key, (k) => decryptJsonAad<string | [string, string]>(base64ToBytes(ct), base64ToBytes(n), k, aad), epoch);
+  return { payload, aad };
+}
 
 /** The text a stash holds and what is sealed beside it (the mark of v4, the
  *  fingerprint of v3), or null when it cannot be opened: a shape this build
@@ -338,10 +337,7 @@ function openStash(stash: Stash): [string, string?] | null | 'waits' {
   const key = localDataKeyCopy();
   if (!key) return null;
   try {
-    const [n = '', ct = ''] = stash.sealed.split(':');
-    const prefix = stash.v === 3 ? KEPT_AAD_PREFIX : stash.v === 4 ? BASED_AAD_PREFIX : STASH_AAD_PREFIX;
-    const aad = `${prefix}${stash.noteId}`;
-    const payload = openWithRing('local', key, (k) => decryptJsonAad<string | [string, string]>(base64ToBytes(ct), base64ToBytes(n), k, aad), epochOf(stash.e));
+    const { payload } = decryptStash(key, stash.sealed, stash.v, stash.noteId, epochOf(stash.e));
     return stash.v === 2 ? [payload as string] : (payload as [string, string]);
   } catch (err) {
     if (err instanceof KeyEpochUnknown) {
@@ -371,10 +367,7 @@ function resealStash(raw: string): string | null {
   const key = localDataKeyCopy();
   if (!key) return null;
   try {
-    const [n = '', ct = ''] = stash.sealed.split(':');
-    const prefix = stash.v === 3 ? KEPT_AAD_PREFIX : stash.v === 4 ? BASED_AAD_PREFIX : STASH_AAD_PREFIX;
-    const aad = `${prefix}${stash.noteId}`;
-    const payload = openWithRing('local', key, (k) => decryptJsonAad<unknown>(base64ToBytes(ct), base64ToBytes(n), k, aad), epoch);
+    const { payload, aad } = decryptStash(key, stash.sealed, stash.v, stash.noteId, epoch);
     const sealed = seal(payload, aad);
     if (!sealed) return null;
     const rest: Stash = { ...stash };
@@ -387,20 +380,15 @@ function resealStash(raw: string): string | null {
   }
 }
 
-/**
- * The kept slot and waiting list, sealed again under the current local key
- * after a phrase change, each written only over the text this read. The fresh
- * slot is left alone: only a closing page writes it, and the next boot settles it
- * through the ring.
- */
+/** A phrase change also covers edits still waiting for replay. */
 export function resealStashSlots(): void {
   if (isDemoMode() || !sealedWritesOn()) return;
-  try {
-    const kept = localStorage.getItem(KEPT_STASH_KEY);
-    const next = kept ? resealStash(kept) : null;
-    if (next && localStorage.getItem(KEPT_STASH_KEY) === kept) localStorage.setItem(KEPT_STASH_KEY, next);
-  } catch {
-    /* the slot stays as it was, and opens through the ring */
+  for (const slot of [KEPT_STASH_KEY, ...editSlots()]) {
+    try {
+      const raw = readSlot(slot);
+      const next = raw ? resealStash(raw) : null;
+      if (next && readSlot(slot) === raw) localStorage.setItem(slot, next);
+    } catch { /* the original opens through the ring */ }
   }
   const waiting = readWaiting();
   const resealed = waiting.map((raw) => resealStash(raw) ?? raw);
@@ -441,8 +429,7 @@ async function settleBased(raw: string, noteId: string, at: string, body: string
     const kept = keepCopy ? await keepCopy(row, body).catch(() => false) : false;
     return kept ? 'dropped' : { keep: raw };
   }
-  // Refused: the note is read-only. The text moves to the kept slot,
-  // fingerprinted against the body this refusal saw.
+  // Unlocking changes the stamp. Only a changed body supersedes this edit.
   if (sealedWritesOn()) {
     const sealed = seal([body, await fingerprint(row.body)], `${KEPT_AAD_PREFIX}${noteId}`);
     if (sealed) return { keep: JSON.stringify({ v: 3, noteId, sealed, at, ...epochMarker() }) };
@@ -452,10 +439,15 @@ async function settleBased(raw: string, noteId: string, at: string, body: string
 
 /** One stash against its note: written in, dropped, the form to keep, or
  *  `waits` for the key of its epoch. */
-async function settle(raw: string, keepCopy?: KeepCopy): Promise<'applied' | 'dropped' | 'waits' | { keep: string }> {
+async function settle(raw: string, keepCopy?: KeepCopy): Promise<'applied' | 'dropped' | 'waits' | 'retry' | { keep: string }> {
+  let stash: Stash;
   try {
-    const stash = JSON.parse(raw) as Stash;
-    if (!stash.noteId || !stash.at) return 'dropped';
+    stash = JSON.parse(raw) as Stash;
+  } catch {
+    return 'dropped';
+  }
+  if (typeof stash?.noteId !== 'string' || !stash.noteId || typeof stash.at !== 'string' || !stash.at) return 'dropped';
+  try {
     const opened = openStash(stash);
     if (opened === 'waits') {
       // A note gone from this device takes nothing, as below: a waiting
@@ -468,17 +460,15 @@ async function settle(raw: string, keepCopy?: KeepCopy): Promise<'applied' | 'dr
       }
       return 'waits';
     }
-    if (!opened) return 'dropped';
+    if (!Array.isArray(opened) || typeof opened[0] !== 'string') return 'dropped';
     const [body, base] = opened;
     if (stash.v === 4) return await settleBased(raw, stash.noteId, stash.at, body, base, keepCopy);
     const note = await getNote(stash.noteId);
     // The normal case is that the async save DID land (same content),
     // and this is a no-op. A deleted note takes nothing.
     if (!note || note.deleted === 1 || note.body === body) return 'dropped';
-    if (base === undefined) {
-      if (note.updatedAt >= stash.at) return 'dropped';
-    } else if ((await fingerprint(note.body)) !== base) {
-      logAuthEvent('seal:stash-superseded');
+    if (!(await appliesToRow(stash, base, note))) {
+      if (base !== undefined) logAuthEvent('seal:stash-superseded');
       return 'dropped';
     }
     // Typed before the crash, so the edit's time is the stash's, not the
@@ -502,67 +492,126 @@ async function settle(raw: string, keepCopy?: KeepCopy): Promise<'applied' | 'dr
     }
     return { keep: raw };
   } catch {
-    return 'dropped';
+    // A failed read or aborted transaction says nothing about the edit.
+    return 'retry';
   }
 }
 
-/**
- * Fold stashed edits back into their notes: the fresh slot first, then the kept
- * one, each by its own rule. Called once at boot. Returns true when a note was
- * updated so the caller refreshes the list. `keepCopy` keeps the text of a v4
- * stash whose note a pull rewrote.
- */
-export async function reconcileFlushStash(keepCopy?: KeepCopy): Promise<boolean> {
-  // The demo's own buckets are always empty, and the real account's
-  // stashes are not the demo's to read.
-  if (isDemoMode()) return false;
-  const fresh = readSlot(STASH_KEY, true);
-  // The kept text stays on disk until this boot knows what becomes of it:
-  // it waits across boots by design, and a tab closed mid-boot must not
-  // lose it.
-  const kept = readSlot(KEPT_STASH_KEY, false);
-  // The waiting list, like the kept slot, stays on disk until this boot
-  // knows what becomes of each stash in it.
-  const waiting = readWaiting();
-  let applied = false;
-  let keep: string | null = null;
-  let displaced = false;
-  // The stashes that wait for the key of their epoch, by where they were.
-  const waits: string[][] = [[], [], []];
-  for (const [slot, raw] of [fresh, kept, ...waiting].entries()) {
-    if (!raw) continue;
-    const outcome = await settle(raw, keepCopy);
-    if (outcome === 'applied') applied = true;
-    else if (outcome === 'dropped') continue;
-    else if (outcome === 'waits') waits[Math.min(slot, 2)]!.push(raw);
-    else if (keep === null) keep = outcome.keep;
-    else displaced = true;
+type Draft = { slot: string | null; raw: string };
+
+function draftsByNote(): Map<string, Draft[]> {
+  const groups = new Map<string, Draft[]>();
+  const add = (slot: string | null, raw: string | null) => {
+    if (!raw) return;
+    let id: string;
+    try { id = JSON.parse(raw)?.noteId; } catch { id = ''; }
+    const group = groups.get(id) ?? [];
+    if (slot === STASH_KEY) group.unshift({ slot, raw });
+    else group.push({ slot, raw });
+    groups.set(id, group);
+  };
+  // Free the kept slot first for unrelated notes. On the same note fresh has priority.
+  for (const slot of [KEPT_STASH_KEY, STASH_KEY, ...editSlots()]) add(slot, readSlot(slot));
+  for (const raw of readWaiting()) add(null, raw);
+  return groups;
+}
+
+function acknowledge({ slot, raw }: Draft, replacement?: string): void {
+  if (slot === null) {
+    const list = readWaiting();
+    writeWaiting(list, list.flatMap((entry) => entry !== raw ? [entry] : replacement ? [replacement] : []));
+  } else if (readSlot(slot) === raw) {
+    if (!replacement) localStorage.removeItem(slot);
+    else if (replacement !== raw) localStorage.setItem(slot, replacement);
   }
-  // Oldest first: the list as it was, then the kept text, then the fresh one.
-  const listed = writeWaiting(waiting, [...waits[2]!, ...waits[1]!, ...waits[0]!]);
-  if (keep === kept) return applied;
-  // A kept text that waits leaves its slot only once the list holds it.
-  if (!listed && waits[1]!.length > 0) {
-    if (keep !== null) logAuthEvent('seal:stash-kept-lost');
-    return applied;
-  }
-  if (keep === null) {
-    try {
-      localStorage.removeItem(KEPT_STASH_KEY);
-    } catch {
-      /* ignore */
-    }
-    return applied;
-  }
+}
+
+async function appliesToRow(stash: Stash, base: string | undefined, note: LocalNote): Promise<boolean> {
+  if (!stash.at || typeof stash.at !== 'string') return false;
+  if (stash.v === 4) return bodyMark(note.body) === base;
+  return base === undefined ? note.updatedAt < stash.at : await fingerprint(note.body) === base;
+}
+
+/** A write advances the row's stamp, which would make another editor's
+ *  draft look superseded. Copy distinct drafts before changing that stamp. */
+async function separateDrafts(id: string, drafts: Draft[], keepCopy?: KeepCopy): Promise<Draft[]> {
   try {
-    localStorage.setItem(KEPT_STASH_KEY, keep);
-    // One text is all the kept slot holds, and the fresh refusal, the
-    // newer one, is the text it keeps.
-    if (displaced) logAuthEvent('seal:stash-kept-replaced');
+    const note = await getNote(id);
+    if (!note || note.deleted === 1) return drafts;
+    const ready: Draft[] = [];
+    let text: string | undefined;
+    for (const draft of drafts) {
+      const stash = JSON.parse(draft.raw) as Stash;
+      const opened = openStash(stash);
+      // Settle superseded records before writing a new stamp. They cannot
+      // claim the original note or turn the current edit into a copy.
+      if (!Array.isArray(opened) || typeof opened[0] !== 'string' || opened[0] === note.body ||
+          !(await appliesToRow(stash, opened[1], note))) {
+        ready.unshift(draft);
+        continue;
+      }
+      if (draft.slot === KEPT_STASH_KEY && drafts[0]?.slot === STASH_KEY && text !== undefined) {
+        ready.push(draft);
+        continue;
+      }
+      if (text === undefined || opened[0] === text) {
+        text = opened[0];
+        ready.push(draft);
+        continue;
+      }
+      if (!(await keepCopy?.(note, opened[0]))) return [];
+      acknowledge(draft);
+    }
+    return ready;
   } catch {
-    // Storage is full. The new text is dropped rather than kept in a
-    // weaker form, and the slot keeps what it held, for the next boot.
-    logAuthEvent('seal:stash-kept-lost');
+    return [];
+  }
+}
+
+/** Keep each record on disk until its own write or copy commits. A tab
+ *  closing during replay can replace a slot, so compare again after awaits. */
+async function replay(keepCopy?: KeepCopy): Promise<boolean> {
+  let applied = false;
+  for (const [id, group] of draftsByNote()) {
+    const drafts = id && group.length > 1 ? await separateDrafts(id, group, keepCopy) : group;
+    for (const draft of drafts) {
+      const { slot, raw } = draft;
+      if (slot !== null && readSlot(slot) !== raw) break;
+      const outcome = await settle(raw, keepCopy);
+      // A later write to this note could make the failed draft look obsolete.
+      if (outcome === 'retry') break;
+      if (outcome === 'applied') applied = true;
+      if (slot !== null && readSlot(slot) !== raw) break;
+      try {
+        if (outcome === 'waits') {
+          // Legacy writers need their single slot free. Scoped records wait in place.
+          if (slot !== STASH_KEY && slot !== KEPT_STASH_KEY) continue;
+          const list = readWaiting();
+          if (!writeWaiting(list, [...list, raw])) continue;
+        } else if (typeof outcome === 'object') {
+          if (slot !== STASH_KEY || readSlot(KEPT_STASH_KEY) !== null) {
+            acknowledge(draft, outcome.keep);
+            break;
+          }
+          localStorage.setItem(KEPT_STASH_KEY, outcome.keep);
+        }
+        acknowledge(draft);
+      } catch {
+        // A legacy plaintext refusal must never remain readable on disk.
+        if (slot && sealedWritesOn() && readSlot(slot) === raw && typeof readJson<Stash | null>(slot, null)?.body === 'string') {
+          try { localStorage.removeItem(slot); } catch { /* storage unavailable */ }
+        }
+        logAuthEvent('seal:stash-kept-lost');
+        break;
+      }
+    }
   }
   return applied;
+}
+
+/** Concurrent boots must not make two conflict copies from one edit. */
+export async function reconcileFlushStash(keepCopy?: KeepCopy): Promise<boolean> {
+  if (isDemoMode()) return false;
+  const locks = localDataLocks();
+  return locks ? locks.request('pn-flush-stash', () => replay(keepCopy)) : replay(keepCopy);
 }

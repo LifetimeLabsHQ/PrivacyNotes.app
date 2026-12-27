@@ -194,7 +194,7 @@ Ce ne sono due tipi, e sono diversi di proposito.
 - Un link web può avere un testo al passaggio del mouse. Punta [questo](https://privacynotes.app/it/help "Le nostre pagine di aiuto") e aspetta.
 - Un collegamento fra note apre un'altra delle tue note: [[Come sono protette le tue note]]
 
-Entrambi hanno un pulsante nella barra. La catena fa un link web. Le parentesi quadre fanno un link a una nota: elencano le tue note e scegli quella che vuoi. Digitare `[[` fa la stessa cosa.
+Entrambi hanno un pulsante nella barra. La catena fa un link web. Le parentesi quadre fanno un collegamento fra note: elencano le tue note e scegli quella che vuoi. Digitare `[[` fa la stessa cosa.
 
 Un collegamento fra note non deve per forza mostrare il titolo della nota. Scrivi il titolo, una barra verticale, poi le parole che vuoi vedere nella pagina: [[Come sono protette le tue note|queste parole]] aprono quella nota.
 

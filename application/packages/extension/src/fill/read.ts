@@ -3,6 +3,7 @@
  * order, through shadow roots, each with the texts that say what it is for,
  * whether a person can see and reach it, and its form. It never writes.
  */
+import { documentView, elementAt } from './nativeDom';
 import { EMPTY, prepare, type Prepared } from './text';
 
 const MAX_INPUTS = 300;
@@ -21,8 +22,9 @@ const COVER_MIN_ALPHA = 0.5;
 
 const FIELD_TYPES = new Set(['text', 'email', 'tel', 'number', 'url', 'password']);
 const IDENTITY_INPUT_TYPES = new Set(['text', 'email', 'tel', 'number', 'url', 'date']);
+const CARD_INPUT_TYPES = new Set(['text', 'tel', 'number', 'password', 'month']);
 const DEV_ATTRS = ['data-testid', 'data-test', 'data-qa', 'data-cy', 'data-name', 'data-field', 'formcontrolname'];
-const SHADOW_HOST_TAGS = new Set(['div', 'span', 'section', 'article', 'aside', 'main', 'header', 'footer', 'nav', 'p', 'blockquote', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6']);
+const SHADOW_HOST_TAGS = new Set(['body', 'div', 'span', 'section', 'article', 'aside', 'main', 'header', 'footer', 'nav', 'p', 'blockquote', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6']);
 const ZERO_CLIP = /^(?:inset\(\s*(?:50|100)%|(?:circle|ellipse)\(\s*0(?:px|%)?\b|polygon\(\s*0(?:px|%)?\s+0(?:px|%)?(?:\s*,\s*0(?:px|%)?\s+0(?:px|%)?)*\s*\))/i;
 const ZERO_RECT = /^rect\(\s*([\d.-]+)(?:px)?[,\s]+([\d.-]+)(?:px)?[,\s]+([\d.-]+)(?:px)?[,\s]+([\d.-]+)(?:px)?\s*\)$/i;
 const AFTER_STOP = new Set(['button', 'a', 'input', 'select', 'textarea', 'form', 'table', 'iframe', 'script', 'style']);
@@ -48,22 +50,22 @@ function origAutoMap(): WeakMap<Element, string | null> {
  *  suppressed by the inline autofill menu (shared across isolated-world scripts). */
 export function originalAutocomplete(node: Element): string {
   const m = (globalThis as Record<string, unknown>)[ORIG_AUTO_KEY];
-  if (m instanceof WeakMap && m.has(node)) {
+  const current = node.getAttribute('autocomplete');
+  if (current === SUPPRESSED_AUTOCOMPLETE && m instanceof WeakMap && m.has(node)) {
     return (m.get(node) as string | null) ?? '';
   }
-  return node.getAttribute('autocomplete') ?? '';
+  return current ?? '';
 }
 
 /** Temporarily replace `autocomplete` on a qualifying input so Chrome's native
  *  autofill dropdown does not paint over PrivacyNotes's inline menu. */
 export function suppressNativeAutocomplete(input: HTMLInputElement): void {
   const map = origAutoMap();
-  if (!map.has(input)) {
-    map.set(input, input.getAttribute('autocomplete'));
-  }
-  if (input.getAttribute('autocomplete') !== SUPPRESSED_AUTOCOMPLETE) {
-    input.setAttribute('autocomplete', SUPPRESSED_AUTOCOMPLETE);
-  }
+  const current = input.getAttribute('autocomplete');
+  if (current === SUPPRESSED_AUTOCOMPLETE) return;
+  // A site can reuse a focused field for a different step without a blur.
+  map.set(input, current);
+  input.setAttribute('autocomplete', SUPPRESSED_AUTOCOMPLETE);
 }
 
 /** Restore the input's original `autocomplete` attribute if still ours. */
@@ -93,6 +95,13 @@ export interface Box {
   y: number;
   width: number;
   height: number;
+}
+
+export interface FrameClip {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
 }
 
 export interface Field {
@@ -178,7 +187,7 @@ export interface IdentityPage {
 const cut = (text: string | null | undefined, max = MAX_TEXT): string => (text ?? '').trim().slice(0, max);
 
 /** An open root, or a closed one through the door each browser gives an extension. */
-function shadowOf(el: Element): ShadowRoot | null {
+export function shadowOf(el: Element): ShadowRoot | null {
   if (el.shadowRoot) return el.shadowRoot;
   if (!el.localName.includes('-') && !SHADOW_HOST_TAGS.has(el.localName)) return null;
   try {
@@ -187,6 +196,18 @@ function shadowOf(el: Element): ShadowRoot | null {
   } catch {
     return null;
   }
+}
+
+export function frameHosts(root: Document | ShadowRoot, depth = 0): HTMLIFrameElement[] {
+  const hosts: HTMLIFrameElement[] = [];
+  for (const el of root.querySelectorAll('*')) {
+    if (el.localName === 'iframe') hosts.push(el as HTMLIFrameElement);
+    else if (depth < MAX_ROOTS) {
+      const shadow = shadowOf(el);
+      if (shadow) hosts.push(...frameHosts(shadow, depth + 1));
+    }
+  }
+  return hosts;
 }
 
 function collect(root: Document | ShadowRoot, depth: number, out: HTMLInputElement[]): void {
@@ -203,24 +224,24 @@ function collect(root: Document | ShadowRoot, depth: number, out: HTMLInputEleme
   }
 }
 
-function collectControls(root: Document | ShadowRoot, depth: number, out: FormControl[]): void {
+function collectControls(root: Document | ShadowRoot, depth: number, out: FormControl[], inputTypes: ReadonlySet<string>): void {
   const doc = root.ownerDocument ?? (root as Document);
   const walker = doc.createTreeWalker(root, 1);
   for (let node = walker.nextNode(); node && out.length < MAX_INPUTS; node = walker.nextNode()) {
     const el = node as Element;
     if (el.localName === 'input') {
-      if (IDENTITY_INPUT_TYPES.has((el as HTMLInputElement).type)) out.push(el as HTMLInputElement);
+      if (inputTypes.has((el as HTMLInputElement).type)) out.push(el as HTMLInputElement);
     } else if (el.localName === 'select' || el.localName === 'textarea') {
       out.push(el as HTMLSelectElement | HTMLTextAreaElement);
     } else if (depth < MAX_ROOTS) {
       const shadow = shadowOf(el);
-      if (shadow) collectControls(shadow, depth + 1, out);
+      if (shadow) collectControls(shadow, depth + 1, out, inputTypes);
     }
   }
 }
 
 /** The form of a field, also when the form is outside the field's shadow root. */
-function formOf(el: FormControl): HTMLFormElement | null {
+export function formOf(el: FormControl): HTMLFormElement | null {
   if (el.form) return el.form;
   for (let node: Element | null = el; node; ) {
     const form = node.closest('form');
@@ -396,8 +417,8 @@ function alphaOf(color: string): number {
  * counts up the whole parent chain, `filter: opacity()` included: a form under
  * a parent at 0.01 is hidden, and `checkVisibility` sees only exactly 0.
  */
-function rendered(el: HTMLElement, box: Box): boolean {
-  const view = el.ownerDocument.defaultView;
+function rendered(el: HTMLElement, box: Box, clip?: FrameClip): boolean {
+  const view = documentView(el.ownerDocument);
   if (!view) return false;
   const check = (el as { checkVisibility?: (o: object) => boolean }).checkVisibility;
   const native = typeof check === 'function';
@@ -416,6 +437,22 @@ function rendered(el: HTMLElement, box: Box): boolean {
     shown *= opacityOf(style);
     if (shown < MIN_OPACITY) return false;
     if (a !== el && !crossedFixed && style.display !== 'contents' && a.localName !== 'html' && a.localName !== 'body') {
+      if (clip) {
+        const clips = (value: string) => /^(auto|scroll|hidden|clip|overlay)$/.test(value);
+        const x = clips(style.overflowX || style.overflow);
+        const y = clips(style.overflowY || style.overflow);
+        if (x || y) {
+          const port = clientBox(a, boxOf(a));
+          if (x) {
+            clip.left = Math.max(clip.left, port.x / view.innerWidth);
+            clip.right = Math.min(clip.right, (port.x + port.width) / view.innerWidth);
+          }
+          if (y) {
+            clip.top = Math.max(clip.top, port.y / view.innerHeight);
+            clip.bottom = Math.min(clip.bottom, (port.y + port.height) / view.innerHeight);
+          }
+        }
+      }
       const clipX = style.overflowX === 'hidden' || style.overflowX === 'clip';
       const clipY = style.overflowY === 'hidden' || style.overflowY === 'clip';
       if (clipX || clipY) {
@@ -433,6 +470,20 @@ function rendered(el: HTMLElement, box: Box): boolean {
   return true;
 }
 
+// Client dimensions exclude borders and scrollbars. A transform scales
+// the layout measurements into the same coordinates as the bounding box.
+export function clientBox(el: Element, box: Box): Box {
+  const { offsetWidth, offsetHeight } = el as HTMLElement;
+  const sx = offsetWidth ? box.width / offsetWidth : 1;
+  const sy = offsetHeight ? box.height / offsetHeight : 1;
+  return {
+    x: box.x + el.clientLeft * sx,
+    y: box.y + el.clientTop * sy,
+    width: offsetWidth ? el.clientWidth * sx : box.width,
+    height: offsetHeight ? el.clientHeight * sy : box.height,
+  };
+}
+
 function boxOf(el: Element): Box {
   const r = el.getBoundingClientRect();
   return { x: r.left, y: r.top, width: r.width, height: r.height };
@@ -441,23 +492,23 @@ function boxOf(el: Element): Box {
 /** Pierce shadow roots from `doc.elementFromPoint` to reach the deepest element
  *  at `(x, y)` (so overlays inside shadow roots are caught, and inputs or
  *  floating labels inside shadow roots resolve directly). */
-function deepElementFromPoint(doc: Document, x: number, y: number): Element | null {
-  let hit = doc.elementFromPoint(x, y);
+function deepElementFromPoint(el: Element, x: number, y: number): Element | null {
+  let hit = elementAt(el, x, y);
   for (let depth = 0; hit && depth < MAX_ROOTS; depth++) {
     const shadow = shadowOf(hit);
-    if (!shadow || typeof shadow.elementFromPoint !== 'function') break;
-    const inner = shadow.elementFromPoint(x, y);
-    if (!inner || inner === hit) break;
+    if (!shadow) break;
+    const inner = elementAt(shadow, x, y);
+    if (!inner) return null;
+    if (inner === hit) break;
     hit = inner;
   }
   return hit;
 }
 
-function hitsSelf(el: FormControl, hit: Element | null): boolean {
+function hitsSelf(el: Element, hit: Element | null): boolean {
   if (!hit) return false;
   if (hit === el) return true;
-  // Fallback when a browser's shadow root does not expose elementFromPoint:
-  // the document answers with the outermost shadow host of what is there.
+  // A hit can be retargeted to the host containing the field.
   for (let host = (el.getRootNode() as ShadowRoot).host; host; host = (host.getRootNode() as ShadowRoot).host) {
     if (host === hit) return true;
   }
@@ -467,15 +518,17 @@ function hitsSelf(el: FormControl, hit: Element | null): boolean {
 /** Nothing lies over the field where a person would click it. Asked only
  *  for a point inside the window; a field further down is asked again after
  *  it is scrolled into view, before the write. */
-function onTop(el: FormControl, box: Box): boolean {
+function onTop(el: FormControl | HTMLIFrameElement, box: Box): boolean {
   const doc = el.ownerDocument;
-  const view = doc.defaultView;
-  if (!view || typeof doc.elementFromPoint !== 'function') return true;
+  const view = documentView(doc);
+  if (!view) return false;
   const x = box.x + box.width / 2;
   const y = box.y + box.height / 2;
   if (x < 0 || y < 0 || x > view.innerWidth || y > view.innerHeight) return true;
-  const top = deepElementFromPoint(doc, x, y);
-  if (!top || hitsSelf(el, top)) return true;
+  const top = deepElementFromPoint(el, x, y);
+  if (!top) return false;
+  if (hitsSelf(el, top)) return true;
+  if (!('labels' in el)) return false;
   // Whatever it is, a thing that paints over the whole field hides it. A
   // box around the field paints under it.
   if (!top.contains(el) && hides(top, box)) return false;
@@ -504,7 +557,7 @@ function onTop(el: FormControl, box: Box): boolean {
   const lx = box.x + box.width * 0.25;
   const rx = box.x + box.width * 0.75;
   if (lx >= 0 && rx <= view.innerWidth) {
-    return hitsSelf(el, deepElementFromPoint(doc, lx, y)) && hitsSelf(el, deepElementFromPoint(doc, rx, y));
+    return hitsSelf(el, deepElementFromPoint(el, lx, y)) && hitsSelf(el, deepElementFromPoint(el, rx, y));
   }
   return false;
 }
@@ -516,18 +569,18 @@ function onTop(el: FormControl, box: Box): boolean {
 function hides(over: Element, box: Box): boolean {
   const r = over.getBoundingClientRect();
   if (r.left > box.x + COVER_SLACK || r.top > box.y + COVER_SLACK || r.right < box.x + box.width - COVER_SLACK || r.bottom < box.y + box.height - COVER_SLACK) return false;
-  const style = over.ownerDocument.defaultView?.getComputedStyle(over);
+  const style = documentView(over.ownerDocument)?.getComputedStyle(over);
   if (!style || opacityOf(style) < COVER_MIN_ALPHA) return false;
   return alphaOf(style.backgroundColor) >= COVER_MIN_ALPHA || (!!style.backgroundImage && style.backgroundImage !== 'none');
 }
 
 /** A person can see the field and reach it. */
-export function isVisible(el: FormControl): { visible: boolean; box: Box } {
+export function isVisible(el: FormControl | HTMLIFrameElement, clip?: FrameClip): { visible: boolean; box: Box } {
   const box = boxOf(el);
-  const view = el.ownerDocument.defaultView;
+  const view = documentView(el.ownerDocument);
   const minWidth = el.localName === 'input' && (el as HTMLInputElement).maxLength === 1 ? MIN_HEIGHT : MIN_WIDTH;
   const visible =
-    rendered(el, box) &&
+    rendered(el, box, clip) &&
     box.width >= minWidth &&
     box.height >= MIN_HEIGHT &&
     // Parked to the left of or above the document.
@@ -556,7 +609,8 @@ function formText(form: HTMLFormElement): string {
   const action = form.getAttribute('action');
   if (action) {
     try {
-      path = new URL(action, form.ownerDocument.baseURI).pathname;
+      const url = new URL(action, form.ownerDocument.baseURI);
+      if (url.protocol === 'http:' || url.protocol === 'https:') path = url.pathname;
     } catch {
       path = '';
     }
@@ -648,6 +702,20 @@ function pageContextOf(doc: Document): Prepared {
   return prepare([cut(doc.title, MAX_NEAR_TEXT), cut(path, MAX_NEAR_TEXT)].filter(Boolean).join(' | '));
 }
 
+// Count through nested controls so only a host wrapping a single field
+// can supply its label or autocomplete tokens to that field.
+function shadowFieldCounts(fields: readonly FormControl[]): Map<Node, number> {
+  const counts = new Map<Node, number>();
+  for (const field of fields) {
+    let root = field.getRootNode();
+    for (let depth = 0; root instanceof ShadowRoot && depth < MAX_ROOTS; depth++) {
+      counts.set(root, (counts.get(root) ?? 0) + 1);
+      root = root.host.getRootNode();
+    }
+  }
+  return counts;
+}
+
 /** Single-input custom-element shadow hosts wrapping `el` (e.g.
  *  `<faceplate-text-input>`, `<md-outlined-text-field>`, `<sl-input>`), from
  *  innermost to outermost. A shadow root holding a `<form>` is a form shell,
@@ -666,6 +734,41 @@ function customHostsOf(el: FormControl, rootCounts: ReadonlyMap<Node, number>): 
   return hosts;
 }
 
+// Both scripts share the extension's isolated world. Keep element identities
+// here so a page cannot transfer the offer by cloning the form or its markup.
+const inlineScope = globalThis as { __pnInlineTarget?: (doc: Document, id: string) => HTMLInputElement | null };
+
+/** HTTP documents can lack randomUUID. */
+export function fieldKey(): string {
+  return crypto.getRandomValues(new Uint32Array(4)).join('-');
+}
+
+export function rememberInlineTarget(input: HTMLInputElement, focused: () => boolean, sibling?: HTMLInputElement): string {
+  const key = fieldKey();
+  const { parentElement, value, type } = input;
+  const form = formOf(input);
+  const siblingForm = sibling && formOf(sibling);
+  const siblingValue = sibling?.value;
+  const url = input.ownerDocument.URL;
+  inlineScope.__pnInlineTarget = (doc, id) =>
+    id === key && doc.URL === url && input.ownerDocument === doc && input.isConnected &&
+    formOf(input) === form && input.parentElement === parentElement && input.value === value && input.type === type &&
+    (!sibling || (sibling.isConnected && formOf(sibling) === siblingForm && sibling.value === siblingValue)) &&
+    focused() ? input : null;
+  return key;
+}
+
+// Focusing the field during a write can start a new offer. Recheck the
+// original input and value through the page's event handlers.
+export function inlineTargetReader(doc: Document, id: string) {
+  const check = inlineScope.__pnInlineTarget;
+  return () => check?.(doc, id) ?? null;
+}
+
+export function inlineTarget(doc: Document, id: string): HTMLInputElement | null {
+  return inlineTargetReader(doc, id)();
+}
+
 /** The focused element, also inside shadow roots. */
 export function activeElement(doc: Document): Element | null {
   let active = doc.activeElement;
@@ -677,56 +780,66 @@ export function activeElement(doc: Document): Element | null {
   return active;
 }
 
+function controlContext<G>(
+  el: FormControl,
+  rootCounts: ReadonlyMap<Node, number>,
+  groups: Map<Node, G>,
+  createGroup: (info: Omit<IdentityGroup, 'fields'>) => G,
+  hidden = false,
+) {
+  if (el.closest('[contenteditable]:not([contenteditable="false"])') || el.closest('button')) return null;
+  const hosts = hidden ? [] : customHostsOf(el, rootCounts);
+  const form = formOf(el);
+  const key: Node = form ?? (hosts[hosts.length - 1] ?? el).getRootNode();
+  let group = groups.get(key);
+  if (!group) {
+    group = createGroup({
+      form,
+      formText: form ? prepare(formText(form)) : EMPTY,
+      formClass: form ? prepare(cut(form.getAttribute('class'))) : EMPTY,
+    });
+    groups.set(key, group);
+  }
+  const idNameParts = [cut(el.id), cut(el.getAttribute('name')), ...hosts.flatMap((h) => [cut(h.id), cut(h.getAttribute('name'))])].filter(Boolean);
+  const idName = prepare(idNameParts.join(' '));
+  return { group, hosts, idName };
+}
+
+const autoAttr = (node: Element): string =>
+  originalAutocomplete(node) || node.getAttribute('x-autocompletetype') || node.getAttribute('autocompletetype') || '';
+
+function controlAttributes(el: FormControl, hosts: readonly Element[]) {
+  const rawAuto = autoAttr(el) || hosts.map(autoAttr).find(Boolean) || '';
+  const tokens = rawAuto.toLowerCase().split(/\s+/).filter(Boolean);
+  const extra = tokens.filter((t) => !KNOWN_AUTO.test(t));
+  const dev = [
+    el.id,
+    el.getAttribute('name'),
+    extra.join(' '),
+    ...DEV_ATTRS.map((a) => el.getAttribute(a)),
+    ...hosts.flatMap((h) => [h.id, h.getAttribute('name'), ...DEV_ATTRS.map((a) => h.getAttribute(a))]),
+  ];
+  return { tokens, dev: prepare(dev.map((t) => cut(t)).filter(Boolean).join(' ')) };
+}
+
 export function readPage(doc: Document): Page {
   const inputs: HTMLInputElement[] = [];
   collect(doc, 0, inputs);
-  // Count non-hidden inputs per root so single-input custom-element wrappers
-  // can contribute their attributes and share their parent's formless group.
-  const rootCounts = new Map<Node, number>();
-  for (const el of inputs) {
-    if (el.type === 'hidden' || !FIELD_TYPES.has(el.type)) continue;
-    const r = el.getRootNode();
-    rootCounts.set(r, (rootCounts.get(r) ?? 0) + 1);
-  }
+  const rootCounts = shadowFieldCounts(inputs.filter((el) => FIELD_TYPES.has(el.type)));
   const groups = new Map<Node, Group>();
   const fields: Field[] = [];
   for (const el of inputs) {
     const hidden = el.type === 'hidden';
     if (!hidden && !FIELD_TYPES.has(el.type)) continue;
-    if (el.closest('[contenteditable]:not([contenteditable="false"])') || el.closest('button')) continue;
-    const hosts = hidden ? [] : customHostsOf(el, rootCounts);
-    const form = formOf(el);
-    const key: Node = form ?? (hosts[hosts.length - 1] ?? el).getRootNode();
-    let group = groups.get(key);
-    if (!group) {
-      group = {
-        form,
-        fields: [],
-        hidden: [],
-        formText: form ? prepare(formText(form)) : EMPTY,
-        formClass: form ? prepare(cut(form.getAttribute('class'))) : EMPTY,
-      };
-      groups.set(key, group);
-    }
-    const idNameParts = [cut(el.id), cut(el.getAttribute('name')), ...hosts.flatMap((h) => [cut(h.id), cut(h.getAttribute('name'))])].filter(Boolean);
-    const idName = prepare(idNameParts.join(' '));
+    const context = controlContext(el, rootCounts, groups, (info) => ({ ...info, fields: [], hidden: [] }), hidden);
+    if (!context) continue;
+    const { group, hosts, idName } = context;
     if (hidden) {
       const value = el.value.trim();
       if (value) group.hidden.push({ idName, value });
       continue;
     }
-    const autoAttr = (node: Element): string =>
-      originalAutocomplete(node) || node.getAttribute('x-autocompletetype') || node.getAttribute('autocompletetype') || '';
-    const rawAuto = autoAttr(el) || hosts.map(autoAttr).find(Boolean) || '';
-    const tokens = rawAuto.toLowerCase().split(/\s+/).filter(Boolean);
-    const extra = tokens.filter((t) => !KNOWN_AUTO.test(t));
-    const dev = [
-      el.id,
-      el.getAttribute('name'),
-      extra.join(' '),
-      ...DEV_ATTRS.map((a) => el.getAttribute(a)),
-      ...hosts.flatMap((h) => [h.id, h.getAttribute('name'), ...DEV_ATTRS.map((a) => h.getAttribute(a))]),
-    ];
+    const { tokens, dev } = controlAttributes(el, hosts);
     const { visible, box } = isVisible(el);
     const field: Field = {
       el,
@@ -736,7 +849,7 @@ export function readPage(doc: Document): Page {
       auto: tokens.filter((t) => t !== 'webauthn'),
       webauthn: tokens.includes('webauthn'),
       personAuto: tokens.some((t) => PERSON_AUTO.test(t)),
-      dev: prepare(dev.map((t) => cut(t)).filter(Boolean).join(' ')),
+      dev,
       idName,
       human: prepare(humanText(el, hosts)),
       usable: isUsable(el),
@@ -761,45 +874,17 @@ function selectPlaceholderText(el: HTMLSelectElement): string {
 /** Read identity-eligible controls (`<input>`, `<select>`, `<textarea>`) in
  *  document order through shadow roots, reusing the same visibility, label,
  *  and custom-element rules as login autofill. */
-export function readIdentityControls(doc: Document): IdentityPage {
+function readControls(doc: Document, inputTypes: ReadonlySet<string>): IdentityPage {
   const controls: FormControl[] = [];
-  collectControls(doc, 0, controls);
-  const rootCounts = new Map<Node, number>();
-  for (const el of controls) {
-    const r = el.getRootNode();
-    rootCounts.set(r, (rootCounts.get(r) ?? 0) + 1);
-  }
+  collectControls(doc, 0, controls, inputTypes);
+  const rootCounts = shadowFieldCounts(controls);
   const groups = new Map<Node, IdentityGroup>();
   const fields: ControlField[] = [];
-  const autoAttr = (node: Element): string =>
-    originalAutocomplete(node) || node.getAttribute('x-autocompletetype') || node.getAttribute('autocompletetype') || '';
   for (const el of controls) {
-    if (el.closest('[contenteditable]:not([contenteditable="false"])') || el.closest('button')) continue;
-    const hosts = customHostsOf(el, rootCounts);
-    const form = formOf(el);
-    const key: Node = form ?? (hosts[hosts.length - 1] ?? el).getRootNode();
-    let group = groups.get(key);
-    if (!group) {
-      group = {
-        form,
-        fields: [],
-        formText: form ? prepare(formText(form)) : EMPTY,
-        formClass: form ? prepare(cut(form.getAttribute('class'))) : EMPTY,
-      };
-      groups.set(key, group);
-    }
-    const idNameParts = [cut(el.id), cut(el.getAttribute('name')), ...hosts.flatMap((h) => [cut(h.id), cut(h.getAttribute('name'))])].filter(Boolean);
-    const idName = prepare(idNameParts.join(' '));
-    const rawAuto = autoAttr(el) || hosts.map(autoAttr).find(Boolean) || '';
-    const tokens = rawAuto.toLowerCase().split(/\s+/).filter(Boolean);
-    const extra = tokens.filter((t) => !KNOWN_AUTO.test(t));
-    const dev = [
-      el.id,
-      el.getAttribute('name'),
-      extra.join(' '),
-      ...DEV_ATTRS.map((a) => el.getAttribute(a)),
-      ...hosts.flatMap((h) => [h.id, h.getAttribute('name'), ...DEV_ATTRS.map((a) => h.getAttribute(a))]),
-    ];
+    const context = controlContext(el, rootCounts, groups, (info) => ({ ...info, fields: [] }));
+    if (!context) continue;
+    const { group, hosts, idName } = context;
+    const { tokens, dev } = controlAttributes(el, hosts);
     const tag = el.localName as ControlField['tag'];
     const placeholder = cut(el.getAttribute('placeholder') || hosts.map((h) => h.getAttribute('placeholder')).find(Boolean), MAX_NEAR_TEXT);
     const selectHintText = tag === 'select' ? selectPlaceholderText(el as HTMLSelectElement) : '';
@@ -810,7 +895,7 @@ export function readIdentityControls(doc: Document): IdentityPage {
       tag,
       type: tag === 'input' ? (el as HTMLInputElement).type : tag,
       auto: tokens.filter((t) => t !== 'webauthn'),
-      dev: prepare(dev.map((t) => cut(t)).filter(Boolean).join(' ')),
+      dev,
       idName,
       human: prepare(humanText(el, hosts)),
       placeholder,
@@ -824,4 +909,17 @@ export function readIdentityControls(doc: Document): IdentityPage {
     group.fields.push(field);
   }
   return { fields, groups: [...groups.values()] };
+}
+
+/** Read identity-eligible controls (`<input>`, `<select>`, `<textarea>`) in
+ *  document order through shadow roots, reusing the same visibility, label,
+ *  and custom-element rules as login autofill. */
+export function readIdentityControls(doc: Document): IdentityPage {
+  return readControls(doc, IDENTITY_INPUT_TYPES);
+}
+
+/** Read payment-card-eligible controls (includes `type="password"` for masked
+ *  CVV inputs and `type="month"` for HTML5 expiry pickers). */
+export function readCardControls(doc: Document): IdentityPage {
+  return readControls(doc, CARD_INPUT_TYPES);
 }

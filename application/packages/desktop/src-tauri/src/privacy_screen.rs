@@ -7,16 +7,15 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 
 #[cfg(target_os = "ios")]
-use std::sync::atomic::AtomicPtr;
-
-#[cfg(target_os = "ios")]
 use block2::RcBlock;
-#[cfg(target_os = "ios")]
+#[cfg(any(target_os = "ios", all(test, target_os = "macos")))]
 use objc2::msg_send;
-#[cfg(target_os = "ios")]
+#[cfg(any(target_os = "ios", all(test, target_os = "macos")))]
 use objc2::rc::Retained;
+#[cfg(any(target_os = "ios", all(test, target_os = "macos")))]
+use objc2::runtime::{AnyClass, AnyObject};
 #[cfg(target_os = "ios")]
-use objc2::runtime::{AnyClass, AnyObject, Bool};
+use objc2::runtime::Bool;
 #[cfg(target_os = "ios")]
 use objc2::sel;
 #[cfg(target_os = "ios")]
@@ -32,15 +31,17 @@ static ARMED: AtomicBool = AtomicBool::new(false);
 static CAPTURE_BLOCK: AtomicBool = AtomicBool::new(false);
 
 #[cfg(target_os = "ios")]
-/// Between `willResignActive` and `didBecomeActive`. The cover has two reasons
-/// to be up, so the notifications record the state and `refresh` decides.
-static INACTIVE: AtomicBool = AtomicBool::new(false);
+thread_local! {
+    // Scene identities are compared only and retired on disconnect.
+    static INACTIVE: std::cell::RefCell<Vec<Option<*mut AnyObject>>> = const { std::cell::RefCell::new(Vec::new()) };
+    static SHIELDS: std::cell::RefCell<Vec<Shield>> = const { std::cell::RefCell::new(Vec::new()) };
+}
 
 #[cfg(target_os = "ios")]
-/// The secure text field whose drawing layer holds the window's layer while the
-/// capture block is on, retained here and null while it is off. Touched on the
-/// main thread only.
-static SHIELD: AtomicPtr<AnyObject> = AtomicPtr::new(std::ptr::null_mut());
+struct Shield {
+    attachment: Attachment,
+    field: Retained<AnyObject>,
+}
 
 #[cfg(target_os = "ios")]
 /// Identifies the cover among the window's subviews, so adding and removing it
@@ -148,8 +149,13 @@ pub fn protect<R: tauri::Runtime>(window: &tauri::WebviewWindow<R>) {
     let _ = window.set_content_protected(CAPTURE_ON.load(Ordering::Relaxed));
 }
 
-/// The switch as last pushed, for a window built visible (About on macOS).
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "windows", all(desktop, test)))]
+pub fn protect_prompt_if(enabled: bool, apply: impl FnOnce()) {
+    if enabled { apply(); }
+}
+
+/// The switch as last pushed, for a window built visible.
+#[cfg(any(target_os = "macos", target_os = "windows"))]
 pub fn capture_on() -> bool {
     CAPTURE_ON.load(Ordering::Relaxed)
 }
@@ -177,15 +183,21 @@ pub fn observe() {
         return;
     };
 
-    add_observer(&centre, "UIApplicationWillResignActiveNotification", resign);
-    add_observer(&centre, "UIApplicationDidBecomeActiveNotification", activate);
+    add_observer(&centre, "UIApplicationWillResignActiveNotification", |_| refresh_for(SceneEvent::Inactive(None)));
+    add_observer(&centre, "UIApplicationDidBecomeActiveNotification", |_| refresh_for(SceneEvent::Active(None)));
     // The app adopts `UIApplicationSceneManifest` (iOS 27), so watch scene
     // transitions too: a system sheet (such as HealthKit's remote privacy
     // sheet) can transition scene activation without firing the legacy
     // application pair symmetrically.
-    add_observer(&centre, "UISceneWillDeactivateNotification", resign);
-    add_observer(&centre, "UISceneDidActivateNotification", activate);
-    add_observer(&centre, "UIScreenCapturedDidChangeNotification", refresh);
+    add_observer(&centre, "UISceneWillDeactivateNotification", |scene| refresh_for(SceneEvent::Inactive(scene)));
+    add_observer(&centre, "UISceneDidActivateNotification", |scene| refresh_for(SceneEvent::Active(scene)));
+    add_observer(&centre, "UISceneDidDisconnectNotification", |scene| {
+        if let Some(id) = scene { refresh_for(SceneEvent::Disconnect(id)); }
+    });
+    for name in ["UIScreenCapturedDidChangeNotification", "UIWindowDidBecomeVisibleNotification",
+        "UIWindowDidBecomeHiddenNotification"] {
+        add_observer(&centre, name, |_| refresh());
+    }
     // The shield's frame follows the window through a rotation. Counted, so
     // asking for the notifications cannot stop them for anybody else.
     if let Some(class) = AnyClass::get(c"UIDevice") {
@@ -197,71 +209,162 @@ pub fn observe() {
             }
         }
     }
-    add_observer(&centre, "UIDeviceOrientationDidChangeNotification", refresh);
+    add_observer(&centre, "UIDeviceOrientationDidChangeNotification", |_| refresh());
+}
+
+#[cfg(any(target_os = "ios", all(test, desktop)))]
+#[derive(Clone, Copy)]
+enum SceneEvent<T> {
+    Inactive(Option<T>),
+    Active(Option<T>),
+    Disconnect(T),
+    Refresh,
+}
+
+#[cfg(any(target_os = "ios", all(test, desktop)))]
+impl<T: Copy + PartialEq> SceneEvent<T> {
+    fn update(self, inactive: &mut Vec<Option<T>>) {
+        match self {
+            Self::Inactive(id) if !inactive.contains(&id) => inactive.push(id),
+            Self::Active(id) => inactive.retain(|s| *s != id),
+            Self::Disconnect(id) => inactive.retain(|s| *s != Some(id)),
+            _ => {}
+        }
+    }
+
+    fn away(self, inactive: &[Option<T>], scene: Option<T>, state: isize) -> Option<bool> {
+        match self {
+            Self::Disconnect(id) if Some(id) == scene => None,
+            Self::Active(id) if id == scene => Some(false),
+            _ => Some(state != 0 || inactive.contains(&scene)),
+        }
+    }
+}
+
+#[cfg(any(target_os = "ios", all(test, desktop)))]
+fn needs_cover(armed: bool, inactive: bool, recording: bool, shielded: bool) -> bool {
+    (armed && inactive) || (recording && !shielded)
+}
+
+#[cfg(any(target_os = "ios", all(test, desktop)))]
+fn attached(has_home: bool, contains_window: bool) -> bool {
+    has_home && contains_window
 }
 
 #[cfg(target_os = "ios")]
-fn resign() {
-    INACTIVE.store(true, Ordering::Relaxed);
-    refresh();
-}
-
-#[cfg(target_os = "ios")]
-fn activate() {
-    INACTIVE.store(false, Ordering::Relaxed);
-    refresh();
-}
-
-#[cfg(target_os = "ios")]
-/// Put the cover up or take it down, from the state and nothing else. Runs
-/// whatever the armed state is on the way back: a user who turns the app lock
-/// off while the app is away must not come back to an opaque rectangle.
 fn refresh() {
+    refresh_for(SceneEvent::Refresh);
+}
+
+#[cfg(target_os = "ios")]
+fn refresh_for(event: SceneEvent<*mut AnyObject>) {
+    INACTIVE.with(|scenes| event.update(&mut scenes.borrow_mut()));
     let blocked = CAPTURE_BLOCK.load(Ordering::Relaxed);
-    let shielded = if blocked {
-        shield_on()
-    } else {
-        shield_off();
-        false
-    };
-    let away = INACTIVE.load(Ordering::Relaxed) && ARMED.load(Ordering::Relaxed);
-    // The fallback only: with the shield in place a recording already shows
-    // black, and the cover would black out the user's own screen for nothing.
-    let recorded = blocked && !shielded && screen_captured();
-    if away || recorded {
-        cover();
-    } else {
-        uncover();
+    let armed = ARMED.load(Ordering::Relaxed);
+    let mut old = SHIELDS.with(|slot| slot.take());
+    let mut current = Vec::new();
+    for window in all_windows() {
+        // SAFETY: UIKit delivers these window and scene transitions on the main thread.
+        unsafe {
+            let hidden: Bool = msg_send![&*window, isHidden];
+            let level: f64 = msg_send![&*window, windowLevel];
+            if hidden.as_bool() || level != 0.0 {
+                uncover(&window);
+                continue;
+            }
+            let scene: *mut AnyObject = msg_send![&*window, windowScene];
+            // Will-deactivate arrives before activationState necessarily changes.
+            let state: isize = if scene.is_null() {
+                let Some(class) = AnyClass::get(c"UIApplication") else { continue };
+                let app: *mut AnyObject = msg_send![class, sharedApplication];
+                msg_send![app, applicationState]
+            } else {
+                msg_send![scene, activationState]
+            };
+            let id = (!scene.is_null()).then_some(scene);
+            let Some(away) = INACTIVE.with(|scenes| event.away(&scenes.borrow(), id, state)) else { continue };
+            let recorded = blocked && screen_captured(&window);
+            let shield = blocked.then(|| shield_on(&window, &mut old)).flatten();
+            if needs_cover(armed, away, recorded, shield.is_some()) {
+                cover(&window);
+            } else {
+                uncover(&window);
+            }
+            current.extend(shield);
+        }
+    }
+    for stale in old { shield_off(stale); }
+    SHIELDS.with(|slot| { slot.replace(current); });
+}
+
+#[cfg(all(test, target_os = "macos"))]
+#[link(name = "QuartzCore", kind = "framework")]
+extern "C" {}
+
+#[cfg(any(target_os = "ios", all(test, target_os = "macos")))]
+struct Attachment {
+    layer: Retained<AnyObject>,
+    home: Retained<AnyObject>,
+    index: usize,
+}
+
+#[cfg(any(target_os = "ios", all(test, target_os = "macos")))]
+impl Attachment {
+    fn save(layer: Retained<AnyObject>) -> Option<Self> {
+        // SAFETY: the live layer owns a position in its parent's sublayers on this thread.
+        unsafe {
+            let home: Option<Retained<AnyObject>> = msg_send![&*layer, superlayer];
+            let home = home?;
+            let siblings: *mut AnyObject = msg_send![&*home, sublayers];
+            if siblings.is_null() { return None; }
+            let index: usize = msg_send![siblings, indexOfObjectIdenticalTo: &*layer];
+            let count: usize = msg_send![siblings, count];
+            (index < count).then_some(Self { layer, home, index })
+        }
+    }
+
+    fn valid(&self, field: &AnyObject) -> bool {
+        // SAFETY: retained layers and the field are live on this thread.
+        unsafe {
+            let home: *mut AnyObject = msg_send![field, superlayer];
+            attached(std::ptr::eq(home, &*self.home), has_ancestor_layer(&self.layer, field))
+        }
+    }
+
+    fn restore(&self, field: &AnyObject) {
+        // SAFETY: the original parent stays retained even if UIKit removes the
+        // field. A window already moved elsewhere belongs to its new parent.
+        unsafe {
+            let parent: *mut AnyObject = msg_send![&*self.layer, superlayer];
+            if !parent.is_null() && !has_ancestor_layer(&self.layer, field) { return; }
+            let home: *mut AnyObject = msg_send![field, superlayer];
+            if std::ptr::eq(home, &*self.home) {
+                let _: () = msg_send![&*self.home, insertSublayer: &*self.layer, below: field];
+            } else {
+                let siblings: *mut AnyObject = msg_send![&*self.home, sublayers];
+                let count: usize = if siblings.is_null() { 0 } else { msg_send![siblings, count] };
+                let index = u32::try_from(self.index.min(count)).unwrap_or(u32::MAX);
+                let _: () = msg_send![&*self.home, insertSublayer: &*self.layer, atIndex: index];
+            }
+        }
     }
 }
 
 #[cfg(target_os = "ios")]
-/// Put the window's layer inside a secure text field, or refit it when it is
-/// already there. Returns whether the shield is in place. A window with no
-/// superlayer is refused rather than given the field as a subview, because
-/// moving a window's layer into a layer the window itself holds makes a cycle.
-/// The field takes the window's place in the layer order, so taking the shield
-/// away puts the window back where it was.
-fn shield_on() -> bool {
-    let Some(window) = host_window() else {
-        return false;
-    };
-    // SAFETY: Runs on the main thread; window is a live UIWindow and Retained::into_raw hands ownership to SHIELD until shield_off.
+fn shield_on(window: &AnyObject, old: &mut Vec<Shield>) -> Option<Shield> {
+    // SAFETY: UIKit owns the window and its layer throughout this main-thread refresh.
     unsafe {
-        let bounds: NSRect = msg_send![&*window, bounds];
-        let existing = SHIELD.load(Ordering::Relaxed);
-        if !existing.is_null() {
-            let _: () = msg_send![existing, setFrame: bounds];
-            return true;
+        let bounds: NSRect = msg_send![window, bounds];
+        let layer: *mut AnyObject = msg_send![window, layer];
+        if let Some(i) = old.iter().position(|s| std::ptr::eq(Retained::as_ptr(&s.attachment.layer), layer)) {
+            let existing = old.swap_remove(i);
+            let _: () = msg_send![&*existing.field, setFrame: bounds];
+            let field: &AnyObject = msg_send![&*existing.field, layer];
+            if existing.attachment.valid(field) { return Some(existing); }
+            shield_off(existing);
         }
-        let Some(class) = AnyClass::get(c"UITextField") else {
-            return false;
-        };
-        let layer: *mut AnyObject = msg_send![&*window, layer];
-        let home: *mut AnyObject = msg_send![layer, superlayer];
-        if home.is_null() {
-            return false;
-        }
+        let class = AnyClass::get(c"UITextField")?;
+        let attachment = Attachment::save(Retained::retain(layer)?)?;
         let field: Retained<AnyObject> = msg_send![class, new];
         let _: () = msg_send![&*field, setFrame: bounds];
         let _: () = msg_send![&*field, setUserInteractionEnabled: Bool::NO];
@@ -269,8 +372,8 @@ fn shield_on() -> bool {
         if let Some(black) = black() {
             let _: () = msg_send![&*field, setBackgroundColor: &*black];
         }
-        let field_layer: *mut AnyObject = msg_send![&*field, layer];
-        let _: () = msg_send![home, insertSublayer: field_layer, above: layer];
+        let field_layer: &AnyObject = msg_send![&*field, layer];
+        let _: () = msg_send![&*attachment.home, insertSublayer: field_layer, above: layer];
         // The first sublayer is the field's text canvas, the layer iOS leaves
         // out of captures while the field is secure. No canvas means this iOS
         // draws the field some other way, and the cover takes over.
@@ -282,27 +385,27 @@ fn shield_on() -> bool {
         };
         if canvas.is_null() {
             let _: () = msg_send![field_layer, removeFromSuperlayer];
-            return false;
+            return None;
         }
         let _: () = msg_send![canvas, addSublayer: layer];
-        SHIELD.store(Retained::into_raw(field), Ordering::Relaxed);
+        let valid = attachment.valid(field_layer);
+        let shield = Shield { attachment, field };
+        if valid { return Some(shield); }
+        shield_off(shield);
+        None
     }
-    true
 }
 
-#[cfg(target_os = "ios")]
+#[cfg(any(target_os = "ios", all(test, target_os = "macos")))]
 /// True when `ancestor` appears in `layer`'s superlayer chain (bounded so a
 /// corrupted cycle can never loop forever).
-unsafe fn has_ancestor_layer(layer: *mut AnyObject, ancestor: *mut AnyObject) -> bool {
-    if layer.is_null() || ancestor.is_null() {
-        return false;
-    }
+unsafe fn has_ancestor_layer(layer: &AnyObject, ancestor: &AnyObject) -> bool {
     let mut cursor: *mut AnyObject = msg_send![layer, superlayer];
     for _ in 0..8 {
         if cursor.is_null() {
             return false;
         }
-        if cursor == ancestor {
+        if std::ptr::eq(cursor, ancestor) {
             return true;
         }
         cursor = msg_send![cursor, superlayer];
@@ -311,34 +414,13 @@ unsafe fn has_ancestor_layer(layer: *mut AnyObject, ancestor: *mut AnyObject) ->
 }
 
 #[cfg(target_os = "ios")]
-/// Take the shield away and put every shielded window's layer back in the
-/// field's place. Restores layers BEFORE clearing `secureTextEntry` so UIKit
-/// tearing down the field's secure canvas sublayer cannot detach or strand the
-/// window layer, and sweeps every connected scene window in case `host_window`
-/// transiently shifted.
-fn shield_off() {
-    let field = SHIELD.swap(std::ptr::null_mut(), Ordering::Relaxed);
-    if field.is_null() {
-        return;
-    }
-    // SAFETY: field was stored by Retained::into_raw in shield_on and swapped out atomically so it is reclaimed once on the main thread.
+fn shield_off(shield: Shield) {
+    // SAFETY: restore only our own layer before UIKit tears down the secure canvas.
     unsafe {
-        let Some(field) = Retained::from_raw(field) else {
-            return;
-        };
-        let field_layer: *mut AnyObject = msg_send![&*field, layer];
-        let home: *mut AnyObject = msg_send![field_layer, superlayer];
-        if !home.is_null() {
-            for window in all_windows() {
-                let layer: *mut AnyObject = msg_send![&*window, layer];
-                if has_ancestor_layer(layer, field_layer) {
-                    let _: () = msg_send![layer, removeFromSuperlayer];
-                    let _: () = msg_send![home, insertSublayer: layer, below: field_layer];
-                }
-            }
-        }
-        let _: () = msg_send![&*field, setSecureTextEntry: Bool::NO];
-        let _: () = msg_send![field_layer, removeFromSuperlayer];
+        let field: &AnyObject = msg_send![&*shield.field, layer];
+        shield.attachment.restore(field);
+        let _: () = msg_send![&*shield.field, setSecureTextEntry: Bool::NO];
+        let _: () = msg_send![field, removeFromSuperlayer];
     }
 }
 
@@ -347,13 +429,10 @@ fn shield_off() {
 /// `isCaptured` is marked for a future deprecation in favour of the scene trait
 /// `sceneCaptureState`. It still answers on every iOS this app supports, and it
 /// pairs with a plain notification, where the trait needs a trait observer.
-fn screen_captured() -> bool {
-    let Some(class) = AnyClass::get(c"UIScreen") else {
-        return false;
-    };
-    // SAFETY: UIScreen.mainScreen and isCaptured are public UIKit APIs; screen is checked non-null.
+fn screen_captured(window: &AnyObject) -> bool {
+    // SAFETY: the live UIWindow owns the screen for this main-thread query.
     unsafe {
-        let screen: *mut AnyObject = msg_send![class, mainScreen];
+        let screen: *mut AnyObject = msg_send![window, screen];
         if screen.is_null() {
             return false;
         }
@@ -375,9 +454,13 @@ fn notification_centre() -> Option<Retained<AnyObject>> {
 /// for the main queue would defer the work to a later run loop turn, which this
 /// cannot be. The returned observer token is deliberately leaked: dropping it
 /// would unregister the observer, which we never want.
-fn add_observer(centre: &Retained<AnyObject>, name: &str, action: fn()) {
+fn add_observer(centre: &Retained<AnyObject>, name: &str, action: fn(Option<*mut AnyObject>)) {
     let name = NSString::from_str(name);
-    let block = RcBlock::new(move |_note: *mut AnyObject| action());
+    let block = RcBlock::new(move |note: *mut AnyObject| {
+        // SAFETY: the notification retains its sender for this synchronous callback.
+        let sender: *mut AnyObject = unsafe { msg_send![note, object] };
+        action((!sender.is_null()).then_some(sender));
+    });
     // SAFETY: centre is a live NSNotificationCenter; token and block are deliberately leaked so the observer lives for process lifetime.
     unsafe {
         let token: Retained<AnyObject> = msg_send![
@@ -393,10 +476,7 @@ fn add_observer(centre: &Retained<AnyObject>, name: &str, action: fn()) {
 }
 
 #[cfg(target_os = "ios")]
-fn cover() {
-    let Some(window) = host_window() else {
-        return;
-    };
+fn cover(window: &AnyObject) {
     let Some(class) = AnyClass::get(c"UIView") else {
         return;
     };
@@ -404,7 +484,7 @@ fn cover() {
     unsafe {
         // Already covered: two notifications can both fire before the app comes
         // back, and a second view over the first would never be removed.
-        let existing: *mut AnyObject = msg_send![&*window, viewWithTag: COVER_TAG];
+        let existing: *mut AnyObject = msg_send![window, viewWithTag: COVER_TAG];
         if !existing.is_null() {
             return;
         }
@@ -412,7 +492,7 @@ fn cover() {
         // the allocated-but-uninitialised state as its own type, which an
         // `AnyObject` binding cannot hold. `print.rs` builds its webview the
         // same way, for the same reason.
-        let bounds: NSRect = msg_send![&*window, bounds];
+        let bounds: NSRect = msg_send![window, bounds];
         let view: Retained<AnyObject> = msg_send![class, new];
         let _: () = msg_send![&*view, setFrame: bounds];
         let _: () = msg_send![&*view, setTag: COVER_TAG];
@@ -420,25 +500,18 @@ fn cover() {
         if let Some(black) = black() {
             let _: () = msg_send![&*view, setBackgroundColor: &*black];
         }
-        let _: () = msg_send![&*window, addSubview: &*view];
+        let _: () = msg_send![window, addSubview: &*view];
     }
 }
 
 #[cfg(target_os = "ios")]
-fn uncover() {
-    // Sweep every window across every connected scene so a cover can never be
-    // left stranded if `keyWindow` transiently shifted to a system sheet or
-    // overlay window during dismissal.
-    for window in all_windows() {
-        // SAFETY: Runs on the main thread; window is a live UIWindow and existing is checked non-null before removeFromSuperview.
-        unsafe {
-            for _ in 0..8 {
-                let existing: *mut AnyObject = msg_send![&*window, viewWithTag: COVER_TAG];
-                if existing.is_null() {
-                    break;
-                }
-                let _: () = msg_send![existing, removeFromSuperview];
-            }
+fn uncover(window: &AnyObject) {
+    // SAFETY: the view belongs to this window on the main thread and the tag is app-specific.
+    unsafe {
+        for _ in 0..8 {
+            let existing: *mut AnyObject = msg_send![window, viewWithTag: COVER_TAG];
+            if existing.is_null() { break; }
+            let _: () = msg_send![existing, removeFromSuperview];
         }
     }
 }
@@ -517,36 +590,6 @@ fn all_windows() -> Vec<Retained<AnyObject>> {
     out
 }
 
-#[cfg(target_os = "ios")]
-/// The app's own main window for the cover and capture shield. Prefers a
-/// visible normal-level (`windowLevel == 0.0`) key window from the connected
-/// scenes so transient overlay or keyboard windows (`UITextEffectsWindow`) are
-/// never picked instead.
-fn host_window() -> Option<Retained<AnyObject>> {
-    let windows = all_windows();
-    let pick = |predicate: &dyn Fn(&AnyObject) -> bool| -> Option<Retained<AnyObject>> {
-        windows
-            .iter()
-            .find(|w| predicate(w))
-            .cloned()
-    };
-    // SAFETY: w is a live UIWindow reference and isHidden/windowLevel are public UIKit properties.
-    let is_normal = |w: &AnyObject| unsafe {
-        let hidden: Bool = msg_send![w, isHidden];
-        let level: f64 = msg_send![w, windowLevel];
-        !hidden.as_bool() && level == 0.0
-    };
-    // SAFETY: w is a live UIWindow reference and isKeyWindow is a public UIKit property.
-    let is_key = |w: &AnyObject| unsafe {
-        let key: Bool = msg_send![w, isKeyWindow];
-        key.as_bool()
-    };
-    pick(&|w| is_normal(w) && is_key(w))
-        .or_else(|| pick(&is_normal))
-        .or_else(|| pick(&is_key))
-        .or_else(|| windows.into_iter().next())
-}
-
 /// Nothing to watch anywhere else: Android sets a window property of its own
 /// from MainActivity.kt, and no desktop leaves a stored picture behind.
 #[cfg(not(target_os = "ios"))]
@@ -556,6 +599,92 @@ pub fn observe() {}
 mod tests {
     use super::{set_main_block, take_pending_block};
     use std::sync::Mutex;
+
+    #[test]
+    fn each_scene_keeps_its_own_cover_and_rechecks_its_field() {
+        use super::SceneEvent::*;
+        let mut inactive = Vec::new();
+        Inactive(Some(1)).update(&mut inactive);
+        assert_eq!(Refresh.away(&inactive, Some(1), 0), Some(true));
+        assert_eq!(Refresh.away(&inactive, Some(2), 0), Some(false));
+        Active(Some(2)).update(&mut inactive);
+        assert_eq!(Active(Some(2)).away(&inactive, Some(1), 0), Some(true));
+        assert_eq!(Refresh.away(&inactive, Some(2), 2), Some(true));
+        Active(Some(1)).update(&mut inactive);
+        assert_eq!(Active(Some(1)).away(&inactive, Some(1), 1), Some(false));
+        Inactive(Some(2)).update(&mut inactive);
+        Disconnect(2).update(&mut inactive);
+        assert_eq!(Disconnect(2).away(&inactive, Some(2), 0), None);
+        assert_eq!(Refresh.away(&inactive, Some(2), 0), Some(false));
+        Inactive(None).update(&mut inactive);
+        assert_eq!(Refresh.away(&inactive, None, 0), Some(true));
+        assert_eq!(Refresh.away(&inactive, Some(2), 0), Some(false));
+        assert!(super::needs_cover(true, true, false, true));
+        assert!(!super::needs_cover(true, false, false, true));
+        assert!(!super::needs_cover(false, true, false, false));
+        assert!(super::needs_cover(false, false, true, false));
+        assert!(!super::needs_cover(true, false, true, true));
+        assert!(super::attached(true, true));
+        assert!(!super::attached(false, true));
+        assert!(!super::attached(true, false));
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn a_detached_field_restores_the_window_before_reconnect_and_disable() {
+        use super::*;
+        objc2::rc::autoreleasepool(|_| {
+            let class = AnyClass::get(c"CALayer").unwrap();
+            // SAFETY: isolated Core Animation layers, with no view or screen.
+            unsafe {
+                let make = || -> Retained<AnyObject> { msg_send![class, new] };
+                let (home, before, window, after) = (make(), make(), make(), make());
+                for layer in [&before, &window, &after] {
+                    let _: () = msg_send![&*home, addSublayer: &**layer];
+                }
+                let other = make();
+                for step in ["detach", "disable", "orphan", "reparent"] {
+                    let field = make();
+                    let canvas = make();
+                    let _: () = msg_send![&*field, addSublayer: &*canvas];
+                    let attachment = Attachment::save(window.clone()).unwrap();
+                    let _: () = msg_send![&*home, insertSublayer: &*field, above: &*window];
+                    let _: () = msg_send![&*canvas, addSublayer: &*window];
+                    assert!(attachment.valid(&field));
+                    if step == "detach" {
+                        let _: () = msg_send![&*field, removeFromSuperlayer];
+                        assert!(!attachment.valid(&field));
+                    } else if step == "orphan" {
+                        let _: () = msg_send![&*window, removeFromSuperlayer];
+                        assert!(!attachment.valid(&field));
+                    } else if step == "reparent" {
+                        let _: () = msg_send![&*other, addSublayer: &*window];
+                        assert!(!attachment.valid(&field));
+                    }
+                    attachment.restore(&field);
+                    let _: () = msg_send![&*field, removeFromSuperlayer];
+                    let parent: *mut AnyObject = msg_send![&*window, superlayer];
+                    if step == "reparent" {
+                        assert!(std::ptr::eq(parent, &*other));
+                    } else {
+                        assert!(std::ptr::eq(parent, &*home));
+                        let siblings: *mut AnyObject = msg_send![&*home, sublayers];
+                        let index: usize = msg_send![siblings, indexOfObjectIdenticalTo: &*window];
+                        assert_eq!(index, 1);
+                    }
+                }
+            }
+        });
+    }
+
+    #[test]
+    fn native_prompt_follows_the_capture_switch() {
+        let mut actions = vec![];
+        for enabled in [false, true] {
+            super::protect_prompt_if(enabled, || actions.push(enabled));
+        }
+        assert_eq!(actions, [true]);
+    }
 
     #[test]
     fn visible_update_clears_stale_pending_block() {

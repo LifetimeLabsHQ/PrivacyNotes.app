@@ -1,11 +1,13 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import type { LocalNote } from '../db';
-import { createNote, duplicateNote, getNote, trashNote, updateNote } from '../notesRepo';
+import { createNote, duplicateNote, getNote, trashNote, updateNote, updateNoteFrom } from '../notesRepo';
 import { makeNewItem, newDateTitle, newEventAlerts, newItemBody, newItemDates, newItemTags, newJournalTitle } from '../newItem';
 import type { UserSettings } from '../userSettings';
 import { noteLookKey, noteOwnColor, noteOwnIcon, setItemLook } from '../itemStyles';
 import { proUnlocked } from '../demo';
+import { dayAtNoon } from '../localDate';
 import { toLocalIso } from '../notesViewUtils';
+import { reusableCheckInForDay } from '../checkIn';
 import { sectionOf } from '../sectionLock';
 import type { View } from '../views';
 import { inSpace, type SpaceId } from '../spaces';
@@ -32,12 +34,19 @@ import {
  *  gesture without pulling `templateEngine.ts` onto the boot path. */
 const RAW_CLIPBOARD_RE = /\{\{\s*clipboard\s*\}\}/i;
 
+export const TEMPLATE_PILLARS = {
+  note: 'notes', task: 'tasks', journal: 'journals', event: 'calendar',
+} as const;
+
+type TemplateOpenOptions = { keepOpen?: boolean; onCreated?: (id: string) => void };
+
 export type TemplatesModalState =
-  | { mode: 'create'; initialFilter?: TemplateTargetType }
-  | { mode: 'insert'; range?: SlashRange | null }
+  | { mode: 'create'; initialFilter?: TemplateTargetType; inNewTab?: boolean }
+  | { mode: 'insert'; range: SlashRange | null; ownsEditor: () => boolean }
   | null;
 
 export interface TemplateCreateOverrides {
+  onCreated?: (id: string) => void;
   titleOverride?: string;
   folderId?: string | null;
   extraTags?: string[];
@@ -60,6 +69,7 @@ export interface TemplateFillState {
   mode: 'create' | 'insert';
   prompts: TemplatePrompt[];
   range?: SlashRange | null;
+  stillCurrent?: () => boolean;
   clipboard: string;
   referenceDate: Date;
   overrides?: TemplateCreateOverrides;
@@ -83,13 +93,15 @@ export interface UseTemplatesDeps {
   spaceOfFolder: ReadonlyMap<string, SpaceId>;
   /** Current space filter, or null when Spaces is off / All. */
   filterSpace: SpaceId | null;
-  inheritedFolderId: () => string | null;
+  inheritedFolderId: () => string | null | false;
   inheritedTags: () => string[];
   selected: LocalNote | undefined;
   selectedEditorMode: 'formatted' | 'markdown';
   editorRef: React.RefObject<EditorHandle | null>;
   onTitleChange: (id: string, title: string) => Promise<void> | void;
   withFreshestBody: (note: LocalNote) => LocalNote;
+  journalDraft?: (id: string) => string | undefined;
+  isNoteLocked?: (note: LocalNote) => boolean;
   flushEditingBody: () => void;
   refresh: () => Promise<LocalNote[]>;
   scheduleSync: () => void;
@@ -205,13 +217,14 @@ export function useTemplates(deps: UseTemplatesDeps) {
   }, []);
 
   /** Execute creating a new item (or populating a reusable journal shell) from a template. */
-  const executeCreate = useCallback(async (
+  const executeCreate = useCallback(async function create(
     template: LocalNote,
     answers: Record<string, string>,
     clipboard: string,
     referenceDate: Date,
     overrides?: TemplateCreateOverrides,
-  ): Promise<string | null> => {
+    closeFill?: () => void,
+  ): Promise<string | null> {
     const d = depsRef.current;
     const meta = readTemplateMeta(template.trackers);
     const targetType = meta.targetType;
@@ -219,15 +232,19 @@ export function useTemplates(deps: UseTemplatesDeps) {
     // Respect locked section gates: never create silently behind a shut section.
     const targetSection = sectionOf({ type: targetType });
     if (targetSection && d.shutViews.has(targetSection)) {
-      void d.onSelectView(targetSection);
+      closeFill?.();
+      if (overrides?.onCreated) d.flashToast(d.t('security:protectedGate.sectionTitle'));
+      else void d.onSelectView(targetSection);
       return null;
     }
 
     // Folder inheritance: explicit override > active folder > template's default folder
     // (only when it still exists and belongs to the active space).
-    let folderId: string | null = overrides?.folderId !== undefined
+    let folderId = overrides?.folderId !== undefined
       ? overrides.folderId
       : d.inheritedFolderId();
+    if (folderId === false) return null;
+    closeFill?.();
     if (folderId === null && template.folderId) {
       const exists = d.userSettings.folders.some((f) => f.id === template.folderId);
       const allowedSpace = !d.filterSpace || inSpace({ folderId: template.folderId }, d.filterSpace, d.spaceOfFolder);
@@ -248,6 +265,7 @@ export function useTemplates(deps: UseTemplatesDeps) {
     const newNoteId = overrides?.reuseJournalEntry ? overrides.reuseJournalEntry.id : crypto.randomUUID();
     const { resolveTemplate } = await import('./templateEngine');
 
+    const createdAt = overrides?.reuseJournalEntry?.createdAt ?? new Date().toISOString();
     const titlePattern = overrides?.titleOverride?.trim()
       ? undefined
       : (meta.defaultTitle?.trim() || undefined);
@@ -262,7 +280,7 @@ export function useTemplates(deps: UseTemplatesDeps) {
         title: baseTitle,
         folder: folderName,
         tags,
-        ...(overrides?.reuseJournalEntry ? { createdAt: overrides.reuseJournalEntry.createdAt } : {}),
+        createdAt,
         noteId: newNoteId,
         clipboard,
         answers,
@@ -278,12 +296,34 @@ export function useTemplates(deps: UseTemplatesDeps) {
     // Populate an existing empty check-in entry when reusing today/backfilled journal shell.
     if (overrides?.reuseJournalEntry) {
       const target = overrides.reuseJournalEntry;
-      const mergedTags = [...new Set([...(target.tags ?? []), ...tags])];
-      const nextTitle = meta.defaultTitle?.trim() ? finalTitle : target.title;
+      // Flush before entering Dexie. A fill-in prompt can outlive the empty
+      // entry, and a second draft can arrive while the write is queued.
+      const draft = depsRef.current.withFreshestBody(target).body;
+      const written = await updateNoteFrom(target.id, (current) => {
+        const latest = depsRef.current;
+        if (current.updatedAt !== target.updatedAt || current.body !== target.body || current.archived === 1 ||
+            current.folderId !== target.folderId || draft !== target.body ||
+            (latest.journalDraft?.(target.id) ?? draft) !== target.body ||
+            latest.shutViews.has('journal') ||
+            !reusableCheckInForDay([current], toLocalIso(referenceDate), latest.isNoteLocked ?? ((n) => n.pinProtected === 1))) return null;
+        return {
+          title: meta.defaultTitle?.trim() ? finalTitle : current.title,
+          body: finalBody,
+          tags: [...new Set([...current.tags, ...tags])],
+        };
+      });
+      if (!written) {
+        // New Journal would create a separate entry if this row had
+        // already changed before the prompt. Keep the answers and resolve
+        // any ID tokens against that new entry.
+        return create(template, answers, clipboard, referenceDate, {
+          ...overrides, reuseJournalEntry: undefined,
+          previousId: overrides.previousId === target.id ? undefined : overrides.previousId,
+        });
+      }
       if (resolved.cursorOffset !== null) {
         pendingCursorRef.current = { noteId: target.id, body: finalBody, offset: resolved.cursorOffset };
       }
-      await updateNote(target.id, { title: nextTitle, body: finalBody, tags: mergedTags });
       copyOwnLook(template.id, target.id);
       if (overrides.previousId && overrides.previousId !== target.id) {
         await d.discardIfEmpty(overrides.previousId);
@@ -300,18 +340,19 @@ export function useTemplates(deps: UseTemplatesDeps) {
     const timed = !!overrides?.trackers?.time;
     const { trackers, addedAlerts } = newItemDates(targetType, overrides?.trackers ? { ...overrides.trackers } : undefined, {
       day: toLocalIso(referenceDate),
-      calendarDay: targetType === 'event' ? d.calendarNewDay() : '',
+      calendarDay: toLocalIso(referenceDate),
       today: toLocalIso(new Date()),
       defaultAlerts: newEventAlerts(d.isPro, d.calendarAlertDefaults, timed),
     });
 
+    if (targetType === 'event' && depsRef.current.shutViews.has('calendar')) return null;
     if (resolved.cursorOffset !== null) {
       pendingCursorRef.current = { noteId: newNoteId, body: finalBody, offset: resolved.cursorOffset };
     }
 
     // Asked for, even when the template is title-only or checkbox-only.
     const created = await makeNewItem(
-      { title: finalTitle, body: finalBody, tags, starred: Boolean(overrides?.starred), type: targetType, folderId, id: newNoteId, trackers },
+      { title: finalTitle, body: finalBody, tags, starred: Boolean(overrides?.starred), type: targetType, folderId, id: newNoteId, createdAt, trackers },
       { patch: { title: finalTitle }, mark: 'asked-quiet' },
     );
 
@@ -326,11 +367,39 @@ export function useTemplates(deps: UseTemplatesDeps) {
     const fresh = freshList.find((n) => n.id === created.id) ?? created;
     d.scheduleSync();
     d.pendingFocus.current = resolved.cursorOffset !== null || finalTitle ? 'body' : 'title';
-    if (overrides?.openInCalendar) d.openInCalendar(created.id);
+    if (overrides?.onCreated) overrides.onCreated(created.id);
+    else if (overrides?.openInCalendar) d.openInCalendar(created.id);
     else d.revealNote(fresh, { openBookmark: false });
     d.setDrawerOpen(false);
     return created.id;
   }, [copyOwnLook]);
+
+  // A dock can stay open through a pane switch. Keep the document and
+  // selection from the gesture, before clipboard reads, imports or prompts.
+  const slashTargets = useRef(new WeakMap<SlashRange, () => boolean>());
+  const captureInsert = useCallback((range?: SlashRange | null, editorOnly = false) => {
+    const { selected, selectedEditorMode, editorRef } = depsRef.current;
+    const id = selected?.id;
+    const inNote = () => {
+      const current = depsRef.current.selected;
+      return !!current && current.id === id && current.locked !== 1 && current.trashed !== 1 &&
+        depsRef.current.selectedEditorMode === selectedEditorMode;
+    };
+    if (selectedEditorMode === 'markdown') {
+      const source = sourceHandleRef.current;
+      const valid = editorOnly ? undefined : source?.captureSelection?.();
+      return () => !range && !!source && inNote() &&
+        (source.captureSelection ? sourceHandleRef.current?.captureSelection === source.captureSelection
+          : sourceHandleRef.current === source) && (!valid || valid());
+    }
+    const editor = editorRef.current?.getEditor();
+    if (!editor || editor.isDestroyed) return () => false;
+    const { doc, selection } = editor.state;
+    if (range && (range.from < 0 || range.to > doc.content.size || range.to <= range.from ||
+      !doc.textBetween(range.from, range.to).startsWith('/'))) return () => false;
+    return () => inNote() && depsRef.current.editorRef.current?.getEditor() === editor && !editor.isDestroyed &&
+      (editorOnly || (editor.state.doc === doc && (!!range || editor.state.selection.eq(selection))));
+  }, []);
 
   /** Execute inserting a resolved template body into the currently open markdown note.
    *  When the open note is untitled, also fills its title from the template's
@@ -340,11 +409,12 @@ export function useTemplates(deps: UseTemplatesDeps) {
     answers: Record<string, string>,
     clipboard: string,
     referenceDate: Date,
+    stillCurrent: () => boolean,
     range?: SlashRange | null,
   ): Promise<boolean> => {
     const d = depsRef.current;
     const open = d.selected;
-    if (!open || open.type === 'template' || open.locked === 1 || open.trashed === 1) return false;
+    if (!stillCurrent() || !open || open.type === 'template' || open.locked === 1 || open.trashed === 1) return false;
 
     const folderName = open.folderId
       ? (d.userSettings.folders.find((f) => f.id === open.folderId)?.name ?? '')
@@ -372,13 +442,17 @@ export function useTemplates(deps: UseTemplatesDeps) {
 
     let inserted = false;
     if (isRich) {
-      const editor = d.editorRef.current?.getEditor() ?? null;
-      if (!editor) return false;
       const { insertTemplateMarkdownInEditor } = await import('./editorTemplateInsert');
-      inserted = insertTemplateMarkdownInEditor(editor, resolved.body, range);
+      if (!stillCurrent()) return false;
+      inserted = insertTemplateMarkdownInEditor(depsRef.current.editorRef.current?.getEditor(), resolved.body, range);
+      if (inserted && range) {
+        slashTargets.current.set(range, () => false);
+        setTemplatesModal((modal) => modal?.mode === 'insert' && modal.range === range
+          ? { ...modal, range: null } : modal);
+      }
     } else {
       const source = sourceHandleRef.current;
-      if (!source) return false;
+      if (!source || !stillCurrent()) return false;
       inserted = source.insertText(resolved.body, resolved.cursorOffset);
     }
 
@@ -391,20 +465,24 @@ export function useTemplates(deps: UseTemplatesDeps) {
   /** Entry point: use a template to create a new item (explicit click/Ninja/Banner). */
   const handleUseTemplate = useCallback(async (
     template: LocalNote,
-    opts?: { allowClipboard?: boolean; overrides?: TemplateCreateOverrides; keepOpen?: boolean },
+    opts?: TemplateOpenOptions & { allowClipboard?: boolean; overrides?: TemplateCreateOverrides },
   ): Promise<string | null> => {
     const d = depsRef.current;
     const freshTemplate = d.selected?.id === template.id ? d.withFreshestBody(template) : template;
     const meta = readTemplateMeta(freshTemplate.trackers);
     const allowClipboard = opts?.allowClipboard ?? true;
-    const referenceDate = opts?.overrides?.referenceDate ?? new Date();
+    const now = new Date();
+    const overrides = opts?.onCreated ? { ...opts.overrides, onCreated: opts.onCreated } : opts?.overrides;
+    const chosen = !overrides?.referenceDate && meta.targetType === 'event' ? d.calendarNewDay() : null;
+    const referenceDate = overrides?.referenceDate ?? (chosen && chosen !== toLocalIso(now) ? dayAtNoon(chosen) : now);
     // Capture clipboard synchronously inside the user gesture before awaiting dynamic import.
     const clipboardPromise = captureClipboardForTemplate(meta.defaultTitle, freshTemplate.body, allowClipboard);
 
     const targetSection = sectionOf({ type: meta.targetType });
     if (targetSection && d.shutViews.has(targetSection)) {
       if (!opts?.keepOpen) setTemplatesModal(null);
-      void d.onSelectView(targetSection);
+      if (overrides?.onCreated) d.flashToast(d.t('security:protectedGate.sectionTitle'));
+      else void d.onSelectView(targetSection);
       return null;
     }
 
@@ -422,12 +500,12 @@ export function useTemplates(deps: UseTemplatesDeps) {
         prompts,
         clipboard,
         referenceDate,
-        overrides: opts?.overrides,
+        overrides,
       });
       return null;
     }
 
-    return executeCreate(freshTemplate, {}, clipboard, referenceDate, opts?.overrides);
+    return executeCreate(freshTemplate, {}, clipboard, referenceDate, overrides);
   }, [executeCreate]);
 
   /** Entry point: insert a template body into the currently open editor (toolbar, `/`, Ninja). */
@@ -436,6 +514,11 @@ export function useTemplates(deps: UseTemplatesDeps) {
     range?: SlashRange | null,
     opts?: { keepOpen?: boolean },
   ): Promise<boolean> => {
+    // A picker passes null after consuming its slash range. A direct Ninja
+    // action omits the argument and belongs to the active editor instead.
+    if ((range === null || opts?.keepOpen) && templatesModal?.mode === 'insert' && !templatesModal.ownsEditor()) return false;
+    const stillCurrent = (range && slashTargets.current.get(range)) ?? captureInsert(range);
+    if (!stillCurrent()) return false;
     const d = depsRef.current;
     const freshTemplate = d.selected?.id === template.id ? d.withFreshestBody(template) : template;
     const referenceDate = new Date();
@@ -446,6 +529,7 @@ export function useTemplates(deps: UseTemplatesDeps) {
       import('./templateEngine'),
       clipboardPromise,
     ]);
+    if (!stillCurrent()) return false;
     const prompts = extractTemplatePrompts(titlePattern, freshTemplate.body, referenceDate);
     if (!opts?.keepOpen) setTemplatesModal(null);
 
@@ -453,6 +537,7 @@ export function useTemplates(deps: UseTemplatesDeps) {
       setTemplateFill({
         template: freshTemplate,
         mode: 'insert',
+        stillCurrent,
         prompts,
         range,
         clipboard,
@@ -461,8 +546,8 @@ export function useTemplates(deps: UseTemplatesDeps) {
       return true;
     }
 
-    return executeInsert(freshTemplate, {}, clipboard, referenceDate, range);
-  }, [executeInsert]);
+    return executeInsert(freshTemplate, {}, clipboard, referenceDate, stillCurrent, range);
+  }, [captureInsert, executeInsert, templatesModal]);
 
   /** Apply the user's configured default template for `targetType` if one exists.
    *  Returns `{ handled: true, id }` when a default template took over (or opened
@@ -481,11 +566,12 @@ export function useTemplates(deps: UseTemplatesDeps) {
   const handleFillSubmit = useCallback((answers: Record<string, string>) => {
     const pending = templateFill;
     if (!pending) return;
-    setTemplateFill(null);
     if (pending.mode === 'create') {
-      void executeCreate(pending.template, answers, pending.clipboard, pending.referenceDate, pending.overrides);
-    } else {
-      void executeInsert(pending.template, answers, pending.clipboard, pending.referenceDate, pending.range);
+      return executeCreate(pending.template, answers, pending.clipboard, pending.referenceDate, pending.overrides, () => setTemplateFill(null));
+    }
+    setTemplateFill(null);
+    if (pending.stillCurrent) {
+      void executeInsert(pending.template, answers, pending.clipboard, pending.referenceDate, pending.stillCurrent, pending.range);
     }
   }, [templateFill, executeCreate, executeInsert]);
 
@@ -500,7 +586,7 @@ export function useTemplates(deps: UseTemplatesDeps) {
   /** Create a brand-new blank template and open it in the editor. */
   const handleNewTemplate = useCallback(async (
     targetType: TemplateTargetType = 'note',
-    opts?: { keepOpen?: boolean },
+    opts?: TemplateOpenOptions,
   ) => {
     const d = depsRef.current;
     if (!canAddTemplates(1)) return;
@@ -517,13 +603,13 @@ export function useTemplates(deps: UseTemplatesDeps) {
     await d.refresh();
     d.scheduleSync();
     d.pendingFocus.current = 'title';
-    d.openTemplate(created.id);
+    (opts?.onCreated ?? d.openTemplate)(created.id);
   }, [canAddTemplates]);
 
   /** Create a template from one of the built-in starter blueprints. */
   const handleAddStarter = useCallback(async (
     starter: StarterTemplateDef,
-    opts?: { keepOpen?: boolean },
+    opts?: TemplateOpenOptions,
   ) => {
     const d = depsRef.current;
     if (!canAddTemplates(1)) return;
@@ -546,7 +632,7 @@ export function useTemplates(deps: UseTemplatesDeps) {
     await d.refresh();
     d.scheduleSync();
     if (!opts?.keepOpen) setTemplatesModal(null);
-    d.openTemplate(created.id);
+    (opts?.onCreated ?? d.openTemplate)(created.id);
   }, [canAddTemplates]);
 
   /** Save an existing note/task/journal/event as a reusable template. */
@@ -585,7 +671,7 @@ export function useTemplates(deps: UseTemplatesDeps) {
   /** Duplicate an existing template (Pro-gated by the 3-template Free cap). */
   const handleDuplicateTemplate = useCallback(async (
     template: LocalNote,
-    opts?: { keepOpen?: boolean },
+    opts?: TemplateOpenOptions,
   ) => {
     const d = depsRef.current;
     if (!canAddTemplates(1)) return;
@@ -596,7 +682,7 @@ export function useTemplates(deps: UseTemplatesDeps) {
     await d.refresh();
     d.scheduleSync();
     if (!opts?.keepOpen) setTemplatesModal(null);
-    d.openTemplate(copy.id);
+    (opts?.onCreated ?? d.openTemplate)(copy.id);
   }, [canAddTemplates, copyOwnLook]);
 
   /** Update a template's targetType and/or defaultTitle pattern from the banner. */
@@ -605,7 +691,7 @@ export function useTemplates(deps: UseTemplatesDeps) {
     const current = (await getNote(templateId)) ?? d.templateNotes.find((n) => n.id === templateId);
     if (!current || current.type !== 'template') return;
     const oldMeta = readTemplateMeta(current.trackers);
-    const trackers = writeTemplateMeta(current.trackers as Record<string, unknown> | undefined, nextMeta);
+    const trackers = writeTemplateMeta(current.trackers, nextMeta);
     await updateNote(templateId, { trackers });
     // If targetType changed and this template was the default for the old type, clear that default.
     if (oldMeta.targetType !== nextMeta.targetType) {
@@ -645,14 +731,15 @@ export function useTemplates(deps: UseTemplatesDeps) {
     void d.runSync();
   }, []);
 
-  const handleEditTemplate = useCallback((template: LocalNote, opts?: { keepOpen?: boolean }) => {
+  const handleEditTemplate = useCallback((template: LocalNote, opts?: TemplateOpenOptions) => {
     if (!opts?.keepOpen) setTemplatesModal(null);
-    depsRef.current.openTemplate(template.id);
+    (opts?.onCreated ?? depsRef.current.openTemplate)(template.id);
   }, []);
 
   const handleOpenInsertPicker = useCallback((range?: SlashRange) => {
-    setTemplatesModal({ mode: 'insert', range: range ?? null });
-  }, []);
+    if (range) slashTargets.current.set(range, captureInsert(range));
+    setTemplatesModal({ mode: 'insert', range: range ?? null, ownsEditor: captureInsert(null, true) });
+  }, [captureInsert]);
 
   const handlePickSlashTemplate = useCallback((templateId: string, range: SlashRange) => {
     const tpl = depsRef.current.templateNotes.find((n) => n.id === templateId);
@@ -675,6 +762,7 @@ export function useTemplates(deps: UseTemplatesDeps) {
     setTemplatesModal,
     templateFill,
     canAddTemplates,
+    isCalendarShut: () => depsRef.current.shutViews.has('calendar'),
     findDefaultTemplate,
     applyDefaultTemplateFor,
     consumePendingCursor,
@@ -690,6 +778,8 @@ export function useTemplates(deps: UseTemplatesDeps) {
     handleDuplicateTemplate,
     handleChangeMeta,
     handleToggleDefault,
+    toggleTemplateDefault: (tpl: LocalNote, makeDefault: boolean) =>
+      handleToggleDefault(tpl.id, readTemplateMeta(tpl.trackers).targetType, makeDefault),
     handleDeleteTemplate,
     handleEditTemplate,
     handleOpenInsertPicker,

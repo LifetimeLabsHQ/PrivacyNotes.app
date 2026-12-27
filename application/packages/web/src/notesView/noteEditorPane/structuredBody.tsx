@@ -1,4 +1,5 @@
 import { Suspense, type Dispatch, type SetStateAction } from 'react';
+import { StructuredPaneActive } from '../../useSaveHotkey';
 import { TagInput } from '../../TagInput';
 import { DefaultNotesModeContext, NoteLinkOpenContext } from '../../detailPane';
 import { LeakCheckAsk, leakCheckAskValue } from '../../PasswordHealth';
@@ -21,16 +22,18 @@ function structuredLeading(
   selected: NoteEditorPaneProps['selected'],
   view: NoteEditorPaneProps['view'],
   folderChipFor: NoteEditorPaneProps['folderChipFor'],
-  setPersonaChipSlot: Dispatch<SetStateAction<HTMLSpanElement | null>>,
+  setVaultChipSlot: Dispatch<SetStateAction<HTMLSpanElement | null>>,
+  presetInTagRow: boolean,
 ) {
   const folderChip = folderChipFor(selected);
   const showPersonaSlot = selected.type === 'login'
     && (Boolean(loginPersonaId(selected.body)) || (PERSONAS_OFFERED && selected.locked !== 1 && view !== 'trash'));
-  if (!folderChip && !showPersonaSlot) return null;
+  const showSlot = showPersonaSlot || presetInTagRow;
+  if (!folderChip && !showSlot) return null;
   return (
     <>
       {folderChip}
-      {showPersonaSlot && <span ref={setPersonaChipSlot} className="contents" />}
+      {showSlot && <span ref={setVaultChipSlot} className="contents" />}
     </>
   );
 }
@@ -40,36 +43,41 @@ function structuredLeading(
  */
 export function renderStructuredBody(args: Pick<NoteEditorPaneProps['layout'], 'keyboardUp'>
   & Pick<NoteEditorPaneProps,
+    'notes' | 'onRevealNote' |
     'selectedEditorMode' | 'onOpenNoteLink' | 'view' | 'selected' | 'tagCounts' | 'handleSelectTag' | 'folderChipFor' |
-    'suggestChipsFor' | 'onOpenGraph' | 'auth' | 'bookmarkKeys' | 'bookmarkClip' | 'setShowUpgrade' | 'userSettings' | 'mutateSettings'
+    'suggestChipsFor' | 'onOpenGraph' | 'auth' | 'bookmarkKeys' | 'bookmarkClip' | 'onSetPinForProtect' | 'setShowUpgrade' | 'userSettings' | 'mutateSettings'
   >
-  & Pick<ReturnType<typeof useBodyFocus>, 'structuredColRef' | 'focusFirstField'>
+  & Pick<ReturnType<typeof useBodyFocus>, 'idle' | 'structuredColRef' | 'focusFirstField'>
   & Pick<NoteEditorPaneProps['zen'], 'zenMode'>
   & Pick<NoteEditorPaneProps['paneRefs'], 'tagInputRef'>
   & Pick<NoteEditorPaneProps['editing'], 'handleTagsChange' | 'handleTitleChange' | 'handleBodyChange' | 'handleVaultSave'>
   & Pick<ReturnType<typeof usePaneActions>, 'states' | 'stateActions' | 'setProtectionFromForm'>
   & {
+    column: string;
     notesDock: HTMLDivElement | null;
     setContactDraftName: Dispatch<SetStateAction<string>>;
     setPersonaDraftName: Dispatch<SetStateAction<string>>;
-    setVaultViewingId: Dispatch<SetStateAction<string | null>>;
+    setCustomDraftPreset: Dispatch<SetStateAction<string | undefined>>;
     setNotesDock: Dispatch<SetStateAction<HTMLDivElement | null>>;
-    personaChipSlot: HTMLSpanElement | null;
-    setPersonaChipSlot: Dispatch<SetStateAction<HTMLSpanElement | null>>;
+    presetInTagRow: boolean;
+    vaultChipSlot: HTMLSpanElement | null;
+    setVaultChipSlot: Dispatch<SetStateAction<HTMLSpanElement | null>>;
   }) {
   const {
-    keyboardUp, notesDock, selectedEditorMode, onOpenNoteLink, structuredColRef, zenMode, view, selected, tagInputRef, tagCounts,
+    notes, onRevealNote,
+    idle, column, keyboardUp, notesDock, selectedEditorMode, onOpenNoteLink, structuredColRef, zenMode, view, selected, tagInputRef, tagCounts,
     handleTagsChange, handleSelectTag, focusFirstField, folderChipFor, suggestChipsFor, states, stateActions, setContactDraftName,
-    setPersonaDraftName, setVaultViewingId,
-    handleTitleChange, handleBodyChange, setProtectionFromForm, onOpenGraph, auth, bookmarkKeys, bookmarkClip, handleVaultSave,
-    setShowUpgrade, userSettings, mutateSettings, setNotesDock, personaChipSlot, setPersonaChipSlot,
+    setPersonaDraftName, setCustomDraftPreset,
+    handleTitleChange, handleBodyChange, setProtectionFromForm, onOpenGraph, auth, bookmarkKeys, bookmarkClip, handleVaultSave, onSetPinForProtect,
+    setShowUpgrade, userSettings, mutateSettings, setNotesDock, presetInTagRow, vaultChipSlot, setVaultChipSlot,
   } = args;
   return (
+    <StructuredPaneActive.Provider value={!idle}>
     <NotesDockContext.Provider value={keyboardUp ? notesDock : null}>
     <DefaultNotesModeContext.Provider value={selectedEditorMode}>
     <NoteLinkOpenContext.Provider value={onOpenNoteLink ?? null}>
     <div className="flex-1 overflow-y-auto">
-    <div ref={structuredColRef} className="pn-content-col flex min-h-full flex-col">
+    <div ref={structuredColRef} className={`${column} flex min-h-full flex-col`}>
       {!zenMode && view !== 'trash' && (
         <TagInput
           key={`tags-${selected.id}`}
@@ -79,7 +87,7 @@ export function renderStructuredBody(args: Pick<NoteEditorPaneProps['layout'], '
           onChange={(tags) => handleTagsChange(selected.id, tags)}
           onSelectTag={(tag) => void handleSelectTag(tag)}
           onTabOut={focusFirstField}
-          leading={structuredLeading(selected, view, folderChipFor, setPersonaChipSlot)}
+          leading={structuredLeading(selected, view, folderChipFor, setVaultChipSlot, presetInTagRow)}
           offers={suggestChipsFor(selected)}
           readOnly={selected.locked === 1}
         />
@@ -92,10 +100,11 @@ export function renderStructuredBody(args: Pick<NoteEditorPaneProps['layout'], '
         <ContactItem
           key={selected.id}
           note={selected}
+          notes={notes}
+          onRevealNote={onRevealNote}
           isTrash={view === 'trash'}
           onDraftName={setContactDraftName}
-          onTitleChange={handleTitleChange}
-          onBodyChange={(id, body) => void handleBodyChange(id, body)}
+          onBodyChange={(id, build, image) => handleBodyChange(id, build, undefined, image)}
           onPinProtectedChange={setProtectionFromForm}
           onShowOnMap={onOpenGraph && view !== 'trash' && selected.pinProtected !== 1 ? () => onOpenGraph({ lens: 'places', focusId: selected.id }) : undefined}
           placesPro={!auth.isPro}
@@ -116,20 +125,21 @@ export function renderStructuredBody(args: Pick<NoteEditorPaneProps['layout'], '
       // An idle form takes the new row through its own effect.
       // A login's leak check is Pro and asks first while the setting is on;
       // the window's "Don't ask again" turns it off on every device.
-      <LeakCheckAsk.Provider value={leakCheckAskValue(auth.isPro, userSettings, mutateSettings, setShowUpgrade)}>
+      <LeakCheckAsk.Provider value={leakCheckAskValue(auth, userSettings, mutateSettings, setShowUpgrade)}>
       <VaultItem
         key={selected.id}
         note={selected}
         isTrash={view === 'trash'}
         onTitleChange={handleTitleChange}
         onSave={handleVaultSave}
+        onSetPin={onSetPinForProtect}
         onPinProtectedChange={setProtectionFromForm}
         isPro={auth.isPro}
         onOpenUpgrade={(trigger) => setShowUpgrade({ trigger })}
         defaultVaultAlert={userSettings.calendar.alertVaultExpiry}
         onDraftName={setPersonaDraftName}
-        onViewingChange={setVaultViewingId}
-        personaChipSlot={selected.type === 'login' ? personaChipSlot : null}
+        onDraftPreset={setCustomDraftPreset}
+        tagRowSlot={vaultChipSlot}
       />
       </LeakCheckAsk.Provider>
       )}
@@ -144,5 +154,6 @@ export function renderStructuredBody(args: Pick<NoteEditorPaneProps['layout'], '
     </NoteLinkOpenContext.Provider>
     </DefaultNotesModeContext.Provider>
     </NotesDockContext.Provider>
+    </StructuredPaneActive.Provider>
   );
 }

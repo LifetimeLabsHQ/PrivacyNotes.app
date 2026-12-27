@@ -19,7 +19,7 @@
     "pickColor": "Choose a text color",
     "table": "Table",
     "quote": "Quote",
-    "callout": "Callout",
+    "callout": "Callouts and badges",
     "inlineCode": "Inline code",
     "strikethrough": "Strikethrough",
     "codeBlock": "Code block",
@@ -47,6 +47,8 @@
     "footnote": "Footnote",
     "spoiler": "Spoiler",
     "copyBox": "Copy box",
+    "formatPainter": "Format painter",
+    "formatPainterLocked": "Format painter (locked)",
     "customize": "Customize toolbar"
   },
   "align": {
@@ -72,10 +74,24 @@
   },
   "heading": {
     "normalText": "Normal text",
-    "level": "Heading {{level}}"
+    "level": "Heading {{level}}",
+    "size": "H{{level}} size",
+    "sizeScope": "All H{{level}}s in this note"
+  },
+  "badge": {
+    "tab": "Badges",
+    "edit": "Edit badge",
+    "text": "Badge text",
+    "defaultIcon": "Default icon",
+    "remove": "Remove badge",
+    "noIcon": "No icon",
+    "select": "Place the cursor in text or select a label with uniform formatting."
   },
   "callout": {
+    "label": "Callout",
+    "tab": "Callouts",
     "pickerLabel": "Insert callout",
+    "customIcon": "Custom icon",
     "remove": "Remove callout",
     "collapse": "Collapse callout",
     "expand": "Expand callout",
@@ -197,6 +213,46 @@
     "replacedCount_one": "{{count}} replaced",
     "replacedCount_other": "{{count}} replaced"
   },
+  "vim": {
+    "settings": {
+      "title": "Vim keys in the Markdown view",
+      "configTitle": "Vim config (vimrc)",
+      "tabIntro": "Keyboard-first modal editing: navigate, select, edit, and run commands without touching the mouse. New to Vim? Press <kbd>i</kbd> to type, <kbd>Esc</kbd> to navigate.",
+      "toggleFrom": "Toggle from:",
+      "doorNoteMenu": "... Note menu",
+      "doorFooter": "Markdown footer",
+      "doorNinja": "Ninja ({{key}})",
+      "useExample": "Use example",
+      "proTeaser": "Vim mode and custom vimrc are included with Pro.",
+      "help": "Unmapping a built-in key turns it off.",
+      "browserKeys": "Browsers keep <kbd>Ctrl+W</kbd>, <kbd>Ctrl+N</kbd> and <kbd>Ctrl+T</kbd>.",
+      "vimrc": "vimrc",
+      "line": "Line {{line}}: {{message}}",
+      "more": "Tab types four spaces (set noexpandtab for tabs). :normal cannot read the clipboard. xmap is vmap: there is no select mode. compatible, syntax and filetype do nothing.",
+      "refBasics": "Basics (start here)",
+      "refPower": "Power moves",
+      "ref": {
+        "insert": "Type text (Insert mode)",
+        "normal": "Back to Normal mode",
+        "move": "Move cursor",
+        "deleteUndo": "Delete line / Undo / Redo",
+        "saveClose": "Save note / Close note",
+        "textObjects": "Change word / delete quotes",
+        "visual": "Visual / Line / Block select",
+        "macros": "Record and replay macro",
+        "searchReplace": "Search / Replace all",
+        "markdown": "Jump headings / Reflow",
+        "formatted": "Switch to the Formatted view"
+      }
+    },
+    "door": {
+      "label": "Vim",
+      "on": "ON",
+      "toggleOn": "Turn on Vim keys",
+      "toggleOff": "Turn off Vim keys",
+      "ninjaDetail": "Modal editing and vimrc in the Markdown view"
+    }
+  },
   "outline": {
     "show": "Show outline",
     "showTitle": "Outline (Cmd/Ctrl+Shift+O)",
@@ -299,6 +355,9 @@
     "filter": "Filter by tag"
   },
   "codeBlock": {
+    "diagramAlt": "Mermaid diagram",
+    "diagramFailed": "Can't preview this diagram. Check the syntax or try a smaller flowchart, sequence diagram or ER diagram.",
+    "diagramUnavailable": "Couldn't load the Mermaid preview. Check your connection and try again.",
     "copyFailed": "Failed",
     "wrap": "Wrap long lines",
     "showAll_one": "Show all {{count}} line",
@@ -352,6 +411,7 @@
     "back": "Back to the text",
     "unused": "Not used in the text",
     "remove": "Remove footnote",
+    "pasteTooLarge": "Too much footnote text to paste. Copy a smaller selection and try again.",
     "missing": "No footnote text. Click to add it.",
     "ariaRef": "Footnote {{n}}",
     "ariaSection": "Footnotes"

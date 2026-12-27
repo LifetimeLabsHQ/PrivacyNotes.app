@@ -98,7 +98,11 @@ export function startOsFullScreen(onExternalExit: () => void): () => void {
   let enteredByUs = false;
 
   if (isDesktopApp()) {
-    let winRef: { setFullscreen: (v: boolean) => Promise<void>; isFullscreen: () => Promise<boolean> } | null = null;
+    const setFullscreen = async (enabled: boolean) => {
+      const { invoke } = await import('@tauri-apps/api/core');
+      await invoke('set_main_fullscreen', { enabled });
+    };
+    let winRef: { isFullscreen: () => Promise<boolean> } | null = null;
     const onResize = () => {
       if (!active || !enteredByUs || !winRef) return;
       void winRef.isFullscreen().then((fs) => {
@@ -116,9 +120,9 @@ export function startOsFullScreen(onExternalExit: () => void): () => void {
         winRef = win;
         const already = await win.isFullscreen().catch(() => false);
         if (!active || already) return;
-        await win.setFullscreen(true);
+        await setFullscreen(true);
         if (!active) {
-          await win.setFullscreen(false).catch(() => {});
+          await setFullscreen(false).catch(() => {});
           return;
         }
         enteredByUs = true;
@@ -131,7 +135,7 @@ export function startOsFullScreen(onExternalExit: () => void): () => void {
       window.removeEventListener('resize', onResize);
       if (enteredByUs && winRef) {
         enteredByUs = false;
-        void winRef.setFullscreen(false).catch(() => {});
+        void setFullscreen(false).catch(() => {});
       }
     };
   }

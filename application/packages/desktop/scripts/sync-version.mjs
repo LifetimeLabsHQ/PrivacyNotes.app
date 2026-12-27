@@ -92,32 +92,28 @@ if (existsSync(androidPropsPath)) {
   }
 }
 
-// The iOS share extension: App Store Connect refuses an upload whose extension
-// version differs from the app's, and Tauri stamps only the app's own plist.
-const sharePlistPath = resolve(root, 'packages/desktop/src-tauri/ios-share/Info.plist');
-const sharePlist = readFileSync(sharePlistPath, 'utf8');
-const sharePlistNext = sharePlist.replace(
-  /(<key>(?:CFBundleShortVersionString|CFBundleVersion)<\/key>\s*<string>)[^<]*(<\/string>)/g,
-  `$1${version}$2`,
-);
-if (sharePlistNext !== sharePlist) {
-  writeFileSync(sharePlistPath, sharePlistNext);
-  updated.push('ios-share/Info.plist');
+// XcodeGen can recreate the host plist from the project on a later build.
+// Keep both in sync with the extensions even when the project already exists.
+const appleRoot = resolve(root, 'packages/desktop/src-tauri');
+const project = resolve(appleRoot, 'gen/apple/project.yml');
+if (existsSync(project)) {
+  const spec = readFileSync(project, 'utf8');
+  const next = spec.replace(
+    /^([ \t]*(?:CFBundleShortVersionString|CFBundleVersion):[ \t]*["']?)[0-9.]+(?=["']?[ \t]*$)/gm,
+    (_, prefix) => prefix + version,
+  );
+  if (next !== spec && writeIfChanged(project, next)) updated.push('gen/apple/project.yml');
 }
 
-// The iOS AutoFill Credential Provider extension Info.plist stays version-locked
-// to version.ts alongside ios-share/Info.plist.
-const autofillPlistPath = resolve(root, 'packages/desktop/src-tauri/ios-autofill/Info.plist');
-if (existsSync(autofillPlistPath)) {
-  const autofillPlist = readFileSync(autofillPlistPath, 'utf8');
-  const autofillPlistNext = autofillPlist.replace(
+for (const relative of ['ios-share/Info.plist', 'ios-autofill/Info.plist', 'ios-widgets/Info.plist', 'gen/apple/privacynotes_iOS/Info.plist']) {
+  const path = resolve(appleRoot, relative);
+  if (relative !== 'ios-share/Info.plist' && !existsSync(path)) continue;
+  const plist = readFileSync(path, 'utf8');
+  const stamped = plist.replace(
     /(<key>(?:CFBundleShortVersionString|CFBundleVersion)<\/key>\s*<string>)[^<]*(<\/string>)/g,
-    `$1${version}$2`,
+    (_, open, close) => open + version + close,
   );
-  if (autofillPlistNext !== autofillPlist) {
-    writeFileSync(autofillPlistPath, autofillPlistNext);
-    updated.push('ios-autofill/Info.plist');
-  }
+  if (stamped !== plist && writeIfChanged(path, stamped)) updated.push(relative);
 }
 
 // CFBundleLocalizations: the languages the macOS and iOS bundles declare. iOS hands
@@ -160,6 +156,11 @@ for (const [plistRel, required] of [
   }
 }
 
+function readJson(dirPath, name) {
+  const path = resolve(dirPath, name);
+  return existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : {};
+}
+
 // The share extension's UI strings, from the web catalogs, so the locale checks
 // that guard every other string guard these too. A locale whose catalog lacks
 // the base messages gets no folder, and iOS falls back to English for any newer
@@ -172,18 +173,16 @@ for (const lang of readdirSync(resolve(root, 'packages/web/src/locales'))) {
   const shell = JSON.parse(readFileSync(shellPath, 'utf8'));
   const texts = shell.shareInbox;
   if (!texts?.saved || !texts?.failed || !texts?.tooLarge) continue;
-  const commonPath = resolve(dirPath, 'common.json');
-  const notesPath = resolve(dirPath, 'notes.json');
-  const editorPath = resolve(dirPath, 'editor.json');
-  const extensionPath = resolve(dirPath, 'extension.json');
-  const common = existsSync(commonPath) ? JSON.parse(readFileSync(commonPath, 'utf8')) : {};
-  const notes = existsSync(notesPath) ? JSON.parse(readFileSync(notesPath, 'utf8')) : {};
-  const editor = existsSync(editorPath) ? JSON.parse(readFileSync(editorPath, 'utf8')) : {};
-  const extension = existsSync(extensionPath) ? JSON.parse(readFileSync(extensionPath, 'utf8')) : {};
+  const common = readJson(dirPath, 'common.json');
+  const notes = readJson(dirPath, 'notes.json');
+  const editor = readJson(dirPath, 'editor.json');
+  const extension = readJson(dirPath, 'extension.json');
   const entries = [
     ['saved', texts.saved],
     ['failed', texts.failed],
     ['tooLarge', texts.tooLarge],
+    ['shareLimit', texts.shareLimit],
+    ['partial', texts.partial],
     ['save', common.actions?.save],
     ['cancel', common.actions?.cancel],
     ['note', notes.newMenu?.note],
@@ -204,7 +203,9 @@ for (const lang of readdirSync(resolve(root, 'packages/web/src/locales'))) {
     ['journalHint', texts.journalHint],
     ['addTagPlaceholder', extension.organize?.addTag],
     ['photoCount', texts.photoCount],
-    ['fileCount', shell.noteRow?.files_other],
+    ['fileCount', texts.fileCount ?? shell.noteRow?.files_other],
+    ['chooseTask', texts.chooseTask],
+    ['pendingTask', texts.pendingTask],
   ].filter(([, value]) => typeof value === 'string' && value.length > 0);
   const quote = (s) => JSON.stringify(s);
   const strings = entries.map(([k, v]) => `"${k}" = ${quote(v)};\n`).join('');
@@ -234,34 +235,33 @@ const androidValuesFolder = (lang) => {
   return `values-${lang.replace('-', '-r')}`;
 };
 
+// Native iOS and Android AutoFill read only keys present in the default English
+// catalog; emitting CLDR-only plural forms (_zero/_two/_few/_many) triggers
+// AAPT2 "removing resource ... without required default value" build warnings.
+const enAutofillPath = resolve(root, 'packages/web/src/locales/en/autofill.json');
+const enAutofillKeys = existsSync(enAutofillPath)
+  ? new Set(Object.keys(JSON.parse(readFileSync(enAutofillPath, 'utf8'))))
+  : null;
+
 for (const lang of readdirSync(resolve(root, 'packages/web/src/locales'))) {
   const dirPath = resolve(root, 'packages/web/src/locales', lang);
   const autofillPath = resolve(dirPath, 'autofill.json');
   if (!existsSync(autofillPath)) continue;
   const af = JSON.parse(readFileSync(autofillPath, 'utf8'));
-  const common = existsSync(resolve(dirPath, 'common.json'))
-    ? JSON.parse(readFileSync(resolve(dirPath, 'common.json'), 'utf8'))
-    : {};
-  const security = existsSync(resolve(dirPath, 'security.json'))
-    ? JSON.parse(readFileSync(resolve(dirPath, 'security.json'), 'utf8'))
-    : {};
-  const extension = existsSync(resolve(dirPath, 'extension.json'))
-    ? JSON.parse(readFileSync(resolve(dirPath, 'extension.json'), 'utf8'))
-    : {};
-  const notes = existsSync(resolve(dirPath, 'notes.json'))
-    ? JSON.parse(readFileSync(resolve(dirPath, 'notes.json'), 'utf8'))
-    : {};
-  const auth = existsSync(resolve(dirPath, 'auth.json'))
-    ? JSON.parse(readFileSync(resolve(dirPath, 'auth.json'), 'utf8'))
-    : {};
-  const shell = existsSync(resolve(dirPath, 'shell.json'))
-    ? JSON.parse(readFileSync(resolve(dirPath, 'shell.json'), 'utf8'))
-    : {};
+  const common = readJson(dirPath, 'common.json');
+  const security = readJson(dirPath, 'security.json');
+  const extension = readJson(dirPath, 'extension.json');
+  const notes = readJson(dirPath, 'notes.json');
+  const auth = readJson(dirPath, 'auth.json');
+  const shell = readJson(dirPath, 'shell.json');
+  const collab = readJson(dirPath, 'collab.json');
 
   const merged = {
-    ...af,
+    ...(enAutofillKeys ? Object.fromEntries(Object.entries(af).filter(([k]) => enAutofillKeys.has(k))) : af),
     ...(af.wrongPinRemaining_one || !af.wrongPinRemaining_other ? {} : { wrongPinRemaining_one: af.wrongPinRemaining_other }),
     ...(af.wrongPasscodeRemaining_one || !af.wrongPasscodeRemaining_other ? {} : { wrongPasscodeRemaining_one: af.wrongPasscodeRemaining_other }),
+    ...(af.wrongPinRemaining_other || !af.wrongPinRemaining_many ? {} : { wrongPinRemaining_other: af.wrongPinRemaining_many }),
+    ...(af.wrongPasscodeRemaining_other || !af.wrongPasscodeRemaining_many ? {} : { wrongPasscodeRemaining_other: af.wrongPasscodeRemaining_many }),
     title: notes.settings?.groupBrand ?? 'PrivacyNotes',
     cancel: common.actions?.cancel ?? 'Cancel',
     done: common.actions?.done ?? 'Done',
@@ -292,7 +292,84 @@ for (const lang of readdirSync(resolve(root, 'packages/web/src/locales'))) {
       security.phoneAutofill?.activeStatus_one ??
       security.phoneAutofill?.activeStatus_other ??
       'Active - {{count}} login ready offline',
-    active_other: security.phoneAutofill?.activeStatus_other ?? 'Active - {{count}} logins ready offline',
+    active_other:
+      security.phoneAutofill?.activeStatus_other ??
+      security.phoneAutofill?.activeStatus_many ??
+      'Active - {{count}} logins ready offline',
+    edit: common.actions?.edit ?? 'Edit',
+    back: common.actions?.back ?? 'Back',
+    remove: common.actions?.remove ?? 'Remove',
+    add: common.actions?.add ?? 'Add',
+    copyField: common.actions?.copy ?? 'Copy',
+    copied: auth.createPhrase?.copied ?? 'Copied',
+    filterAll: notes.vaultFilter?.all ?? 'All',
+    filterLogins: notes.vaultFilter?.logins ?? 'Logins',
+    filterCards: notes.vaultFilter?.cards ?? 'Cards',
+    filterIdentities: notes.vaultFilter?.identities ?? 'Identities',
+    generatorTitle: notes.vaultNew?.generator ?? 'Generator',
+    modePassword: auth.loginForm?.passwordLabel ?? 'Password',
+    modePassphrase: common.sshKeyForm?.passphrase ?? 'Passphrase',
+    fillLogin: extension.menu?.fillLogin ?? 'Fill login',
+    customFieldsLabel: auth.loginForm?.customFieldsLabel ?? 'Custom fields',
+    addCustomField: shell.contacts?.addField ?? 'Add field',
+    fieldLabelPlaceholder: shell.vaultItem?.fieldLabel ?? 'Label',
+    fieldValuePlaceholder: auth.loginForm?.fieldValuePlaceholder ?? 'Value',
+    fieldTypeText: auth.loginForm?.fieldTypeText ?? 'Text',
+    fieldTypeHidden: auth.loginForm?.fieldTypeHidden ?? 'Hidden',
+    fieldTypeQuestion: auth.loginForm?.fieldTypeQuestion ?? 'Security question',
+    notesLabel: common.cardForm?.notes ?? 'Notes',
+    cardNumberLabel: common.cardForm?.cardNumber ?? 'Card number',
+    cardExpiryLabel: common.cardForm?.expiry ?? 'Expiry',
+    cardCvvLabel: collab.fields?.securityCode ?? 'Security code',
+    identityEmailLabel: shell.contacts?.groupEmail ?? 'Email',
+    identityPhoneLabel: shell.contacts?.groupPhone ?? 'Phone',
+    identityAddressLabel: shell.contacts?.groupAddress ?? 'Address',
+    identityCompanyLabel: shell.contacts?.company ?? 'Company',
+    identityPassportLabel: common.customForm?.presets?.passport ?? 'Passport',
+    editLoginTitle: extension.logins?.editTitle ?? 'Edit login',
+    modeUsername: auth.loginForm?.modeUsername ?? 'Username',
+    modeAlias: auth.loginForm?.modeAlias ?? 'Alias',
+    wordsLabel: auth.loginForm?.wordsLabel ?? 'Words',
+    separatorLabel: auth.loginForm?.separatorLabel ?? 'Separator',
+    separatorSpace: auth.loginForm?.separatorSpace ?? 'Space',
+    capitalizeLabel: auth.loginForm?.capitalizeLabel ?? 'Capitalize',
+    capitalizeOne: auth.loginForm?.capitalizeOne ?? 'One word',
+    capitalizeAll: auth.loginForm?.capitalizeAll ?? 'All words',
+    capitalizeUpper: auth.loginForm?.capitalizeUpper ?? 'All uppercase',
+    capitalizeRandom: auth.loginForm?.capitalizeRandom ?? 'Random',
+    capitalizeWords: auth.loginForm?.capitalizeWords ?? 'Capitalize words',
+    addNumber: auth.loginForm?.addNumber ?? 'Add a number',
+    addSymbol: auth.loginForm?.addSymbol ?? 'Add a symbol',
+    pinPreset: auth.loginForm?.pinPreset ?? 'PIN (0-9)',
+    avoidAmbiguousLabel: auth.loginForm?.avoidAmbiguousLabel ?? 'Avoid ambiguous',
+    aliasPlus: auth.loginForm?.aliasPlus ?? '+ Plus address',
+    aliasCatchAll: auth.loginForm?.aliasCatchAll ?? 'Catch-all domain',
+    aliasEmailLabel: auth.loginForm?.aliasEmailLabel ?? 'Your email',
+    aliasEmailPlaceholder: auth.loginForm?.aliasEmailPlaceholder ?? 'you@gmail.com',
+    aliasDomainLabel: auth.loginForm?.aliasDomainLabel ?? 'Your domain',
+    aliasDomainPlaceholder: auth.loginForm?.aliasDomainPlaceholder ?? 'mydomain.com',
+    aliasUseSite: auth.loginForm?.aliasUseSite ?? 'Use website name ({{site}})',
+    aliasRandom: auth.loginForm?.aliasRandom ?? 'Add random tag',
+    passphraseProTitle: auth.loginForm?.passphraseProTitle ?? 'Passphrases are Pro',
+    passphraseProBody: auth.loginForm?.passphraseProBody ?? 'A few random words you can say out loud and type on a phone.',
+    strengthWeak: auth.loginForm?.strengthWeak ?? 'Weak',
+    strengthFair: auth.loginForm?.strengthFair ?? 'Fair',
+    strengthStrong: auth.loginForm?.strengthStrong ?? 'Strong',
+    strengthVeryStrong: auth.loginForm?.strengthVeryStrong ?? 'Very strong',
+    strengthBits_one:
+      auth.loginForm?.strengthBits_one ??
+      auth.loginForm?.strengthBits_other ??
+      '{{count}} bit',
+    strengthBits_other:
+      auth.loginForm?.strengthBits_other ??
+      auth.loginForm?.strengthBits_many ??
+      '{{count}} bits',
+    signInLabel: auth.loginForm?.signInLabel ?? 'Signed in with',
+    itemDetails: shell.noteOptionsMenu?.details ?? 'Details',
+    unlock: security.lockScreen?.unlock ?? 'Unlock',
+    capitalizeOff: security.twoFactor?.offBadge ?? 'Off',
+    separatorNone: shell.alerts?.none ?? 'None',
+    identityJobTitleLabel: shell.contacts?.jobTitle ?? 'Job title',
   };
 
   const entries = Object.entries(merged).filter(([, v]) => typeof v === 'string' && v.length > 0);
@@ -319,10 +396,68 @@ for (const lang of readdirSync(resolve(root, 'packages/web/src/locales'))) {
   if (writeIfChanged(androidXmlPath, androidXml)) updated.push(`android-autofill/${lang} strings`);
 }
 
+const xmlTextEscape = (s) => xmlEscape(s).replace(/\n/g, '\\n');
+
+// Keep Android layout IDs stable across translation passes.
+for (const lang of readdirSync(resolve(root, 'packages/web/src/locales'))) {
+  const dirPath = resolve(root, 'packages/web/src/locales', lang);
+  const path = resolve(dirPath, 'shell.json');
+  if (!existsSync(path)) continue;
+  const shell = JSON.parse(readFileSync(path, 'utf8'));
+  if (!shell.mobileWidgets) continue;
+  const common = readJson(dirPath, 'common.json');
+  const notes = readJson(dirPath, 'notes.json');
+  const landing = readJson(dirPath, 'landing.json');
+  const stats = readJson(dirPath, 'stats.json');
+  const trackers = readJson(dirPath, 'trackers.json');
+  const w = {
+    actionNote: notes.newMenu?.note,
+    actionTask: notes.newMenu?.task,
+    actionJournal: notes.newMenu?.journal,
+    actionBlindDrop: shell.mobileWidgets.blindDropTitle,
+    encryptedTag: landing.heroCard?.encrypted,
+    blindDropTitlePlaceholder: shell.shareInbox?.titlePlaceholder,
+    blindDropSave: common.actions?.save,
+    blindDropCancel: common.actions?.cancel,
+    blindDropFailed: shell.shareInbox?.failed,
+    streakDay: shell.repeat?.units?.day_one ?? shell.alerts?.units?.days,
+    streakDays: shell.repeat?.units?.day_other ?? shell.alerts?.units?.days,
+    streakLabel: stats.overview?.checkInStreak,
+    tasksEmpty: shell.taskReminder?.noTasksToday,
+    mood5: trackers.sleep?.quality?.okay,
+    mood7: trackers.sleep?.quality?.good,
+    ...shell.mobileWidgets,
+  };
+  const strings = Object.entries(w)
+    .filter(([, value]) => typeof value === 'string' && value.length)
+    .map(([key, value]) => `"${key}" = ${JSON.stringify(value)};\n`).join('');
+  const ios = resolve(appleRoot, 'ios-widgets', `${appleLocale(lang)}.lproj/Localizable.strings`);
+  if (writeIfChanged(ios, strings)) updated.push(`ios-widgets/${lang} strings`);
+
+  const labels = {
+    capture_bar: w.captureBarName, quick_pad: w.quickPadName, search: w.searchPlaceholder,
+    note: w.actionNote, task: w.actionTask, journal: w.actionJournal, voice: w.actionVoice,
+    streak_mood: w.streakMoodName,
+    streak_one: w.streakDay && `%1$d ${w.streakDay}`,
+    streak: w.streakDays && `%1$d ${w.streakDays}`,
+    tasks: w.tasksName, no_tasks: w.tasksEmpty, pinned_note: w.pinnedNoteName,
+    choose_note: w.pinnedNoteEmptyWidget, sign_in: w.stateSignIn, enable: w.stateEnable,
+    locked: w.stateLocked, blind_drop: w.blindDropTitle, title: w.blindDropTitlePlaceholder,
+    text: w.blindDropPlaceholder, drop: w.blindDropSave, cancel: w.blindDropCancel,
+    drop_sign_in: w.blindDropSignIn, full: w.blindDropQueueFull, title_limit: w.blindDropTooLong,
+    text_limit: w.blindDropTooLong, failed: w.blindDropFailed,
+  };
+  const xml = '<resources>\n' + Object.entries(labels)
+    .filter(([, value]) => typeof value === 'string' && value.length)
+    .map(([key, value]) => `    <string name="widget_${key}">${xmlTextEscape(value)}</string>\n`).join('') +
+    '</resources>\n';
+  const android = resolve(appleRoot, 'plugins/mobile-widgets/android/src/main/res', androidValuesFolder(lang), 'strings.xml');
+  if (writeIfChanged(android, xml)) updated.push(`android-widgets/${lang} strings`);
+}
+
 // Android Health Connect rationale activity strings (`src/enabled/res/values*/strings.xml`),
 // generated from `trackers.json` + borrowed `landing.json` / `common.json` keys so
 // `/translate` reaches the Play-required rationale screen automatically.
-const xmlTextEscape = (s) => xmlEscape(s).replace(/\n/g, '\\n');
 for (const lang of readdirSync(resolve(root, 'packages/web/src/locales'))) {
   const dirPath = resolve(root, 'packages/web/src/locales', lang);
   const trackersPath = resolve(dirPath, 'trackers.json');
@@ -330,12 +465,8 @@ for (const lang of readdirSync(resolve(root, 'packages/web/src/locales'))) {
   const trackers = JSON.parse(readFileSync(trackersPath, 'utf8'));
   const hs = trackers.healthSync;
   if (!hs?.rationaleTitle || !hs?.rationaleBody) continue;
-  const common = existsSync(resolve(dirPath, 'common.json'))
-    ? JSON.parse(readFileSync(resolve(dirPath, 'common.json'), 'utf8'))
-    : {};
-  const landing = existsSync(resolve(dirPath, 'landing.json'))
-    ? JSON.parse(readFileSync(resolve(dirPath, 'landing.json'), 'utf8'))
-    : {};
+  const common = readJson(dirPath, 'common.json');
+  const landing = readJson(dirPath, 'landing.json');
   const hsStrings = [
     ['pn_hs_rationale_title', hs.rationaleTitle],
     ['pn_hs_rationale_body', hs.rationaleBody],

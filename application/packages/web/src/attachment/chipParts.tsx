@@ -151,6 +151,7 @@ type AttachmentChipRenderProps = {
   editable: boolean;
   canRename: boolean;
   downloading: boolean;
+  downloadProgress?: number;
   error: string | null;
   localOnly: boolean;
   missingRemote: boolean;
@@ -169,13 +170,15 @@ type AttachmentChipRenderProps = {
   setPosition: (value: number) => void;
   duration: number;
   audioRef: React.RefObject<HTMLAudioElement | null>;
-  formatUnsupported: boolean;
+  formatUnsupported: string | null;
+  video: { open: boolean; toggle: () => void; mount: React.RefCallback<HTMLVideoElement>; reject: () => void } | null;
   thumbnailUrl: string | null;
   isImage: boolean;
   isPicture: boolean;
   isPdfFile: boolean;
   isMailFile: boolean;
   isTextFile: boolean;
+  isRichDocFile: boolean;
   viewable: boolean;
   showPreview: boolean;
   tileOpens: boolean;
@@ -224,6 +227,7 @@ export function renderAttachmentChip({
   editable,
   canRename,
   downloading,
+  downloadProgress,
   error,
   localOnly,
   missingRemote,
@@ -243,12 +247,14 @@ export function renderAttachmentChip({
   duration,
   audioRef,
   formatUnsupported,
+  video,
   thumbnailUrl,
   isImage,
   isPicture,
   isPdfFile,
   isMailFile,
   isTextFile,
+  isRichDocFile,
   viewable,
   showPreview,
   tileOpens,
@@ -318,7 +324,7 @@ export function renderAttachmentChip({
   ) : (
     <FileTypeIcon
       mime={mimetype || (isPdfFile ? 'application/pdf' : 'application/octet-stream')}
-      text={isTextFile}
+      text={isTextFile || isRichDocFile}
       size={showPreview ? 18 : 20}
     />
   );
@@ -335,7 +341,16 @@ export function renderAttachmentChip({
   if (viewable) labeled.push(<ToolButton key="view" icon={<Eye />} label={t('attachment.view')} compact={iconOnly(labeled.length)} onClick={openViewer} />);
   if (pdfEdit) labeled.push(<ToolButton key="pdfEdit" icon={<SlidersHorizontal />} label={t('common:actions.edit')} pro={proMark} compact={iconOnly(labeled.length)} onClick={pdfEdit} />);
   if (hasTextTool) labeled.push(<ToolButton key="text" icon={<TextT />} label={t('text')} pro={Boolean(pdfText) && proMark} compact={iconOnly(labeled.length)} onClick={openTextMenu} />);
-  if (primaryDownload) labeled.push(<ToolButton key="download" icon={<Download />} label={t('common:updateToast.download')} compact={iconOnly(labeled.length)} disabled={downloading} onClick={() => void handleDownload()} />);
+  if (video) labeled.push(
+    <ToolButton key="video" icon={video.open ? <X /> : <Play weight="fill" />}
+      label={video.open ? t('common:actions.close') : t('attachment.play')} compact={iconOnly(labeled.length)} onClick={video.toggle} />,
+  );
+  const busy = downloadProgress !== undefined && downloadProgress < 1
+    ? { fraction: downloadProgress, cancelLabel: t('common:actions.cancel') } : undefined;
+  if (primaryDownload) labeled.push(
+    <ToolButton key="download" icon={busy ? <Spinner /> : <Download />} label={t('common:updateToast.download')}
+      compact={iconOnly(labeled.length)} busy={busy} disabled={downloading && !busy} onClick={() => void handleDownload()} />,
+  );
   if (audioText) labeled.push(<ToolButton key="voice" icon={<Waveform />} label={t('transcribe')} compact={iconOnly(labeled.length)} onClick={audioText} />);
   if (cleaning && cleanJob) {
     labeled.push(
@@ -362,8 +377,8 @@ export function renderAttachmentChip({
   const fileTools = (
     <>
       {!primaryDownload && (
-        <ActionButton onClick={() => void handleDownload()} disabled={downloading} label={t('common:updateToast.download')}>
-          <Download />
+        <ActionButton onClick={() => void handleDownload()} disabled={downloading && !busy} label={busy?.cancelLabel ?? t('common:updateToast.download')}>
+          {busy ? <X /> : <Download />}
         </ActionButton>
       )}
       {canRename && (
@@ -406,7 +421,7 @@ export function renderAttachmentChip({
                 onPointerDown={(e) => { if (e.pointerType !== 'mouse') suppressSoftKeyboard(editor.view.dom); }}
                 onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); }}
                 onClick={(e) => { e.stopPropagation(); openViewer(); }}
-                className={`${tileFace} ${isMailFile || isTextFile ? 'cursor-pointer' : 'cursor-zoom-in'} transition hover:ring-2 hover:ring-accent/60 ${BUTTON_CONTENT}`}
+                className={`${tileFace} ${isMailFile || isTextFile || isRichDocFile ? 'cursor-pointer' : 'cursor-zoom-in'} transition hover:ring-2 hover:ring-accent/60 ${BUTTON_CONTENT}`}
               >
                 {tileContent}
               </button>
@@ -463,7 +478,7 @@ export function renderAttachmentChip({
           )}
           <div className="text-small text-pn-muted truncate">
             {formatUnsupported && (
-              <span className="text-warning">{t('attachment.cantPlay')}</span>
+              <span className="text-warning">{formatUnsupported}</span>
             )}
             {!formatUnsupported && metaStr}
             {localOnly && (
@@ -476,9 +491,13 @@ export function renderAttachmentChip({
                 {t('attachment.notUploaded')}
               </span>
             )}
-            {downloading && <span className="text-accent ms-1">{t('attachment.downloadingStatus')}</span>}
-            {error && <span className="text-danger ms-1">{error}</span>}
           </div>
+          {downloading && (
+            <div className="text-meta text-accent mt-0.5 leading-tight">
+              {t('attachment.downloadingStatus')}{downloadProgress !== undefined && ' ' + Math.floor(downloadProgress * 100) + '%'}
+            </div>
+          )}
+          {error && <div className="text-meta text-danger mt-0.5 leading-tight break-words">{error}</div>}
           {/* The WHY, always visible - a tooltip is unreachable on touch,
               and this sits outside the truncating meta line so it can wrap. */}
           {localOnly && (
@@ -528,10 +547,9 @@ export function renderAttachmentChip({
               ) : (
               <RangeSlider
                 min={0}
-                max={duration || 1}
+                max={duration}
                 step={0.1}
-                value={duration > 0 ? Math.min(position, duration) : 0}
-                disabled={duration <= 0}
+                value={Math.min(position, duration)}
                 onChange={(e) => {
                   const next = parseFloat(e.target.value);
                   setPosition(next);
@@ -554,6 +572,24 @@ export function renderAttachmentChip({
               </span>
             </div>
           )}
+
+      {video?.open && (
+        // Captions come from the user's file. There is no separate text track to attach.
+        // oxlint-disable-next-line jsx-a11y/media-has-caption
+        <video
+          ref={video.mount}
+          controls playsInline disablePictureInPicture disableRemotePlayback controlsList="nodownload noremoteplayback"
+          aria-label={filename || t('attachment.fallbackName')}
+          className="block w-full max-h-[60vh] mt-2.5 rounded-lg bg-black"
+          onError={video.reject}
+          // A device can decode the audio track alone without reporting a media error.
+          onLoadedData={(e) => { if (!e.currentTarget.videoWidth) video.reject(); }}
+          onClick={(e) => e.stopPropagation()}
+          onPointerDown={(e) => e.stopPropagation()}
+          onMouseDown={(e) => e.stopPropagation()}
+          onKeyDown={(e) => e.stopPropagation()}
+        />
+      )}
 
       {/* ---- Tool row: labeled tools, then the file tools on a narrow chip ---- */}
       {!renaming && (
@@ -604,7 +640,7 @@ export function renderAttachmentChip({
         <div className={`rounded-xl border overflow-hidden bg-surface-2 transition ${frameTone}`}>
           {damaged
             ? <div className="p-3">{damagedNotice}</div>
-            : <FilePreview uuid={uuid} pdf={isPdfFile} mail={isMailFile} text={isTextFile} name={filename || ''} onOpen={openViewer} onDamaged={markDamaged} />}
+            : <FilePreview uuid={uuid} pdf={isPdfFile} mail={isMailFile} text={isTextFile} richDoc={isRichDocFile} name={filename || ''} mime={mimetype || ''} onOpen={openViewer} onDamaged={markDamaged} />}
           {row}
         </div>
       ) : (

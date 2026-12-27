@@ -119,13 +119,6 @@ export function Onboarding({ onAuthedEnterApp }: { onAuthedEnterApp?: () => void
     // alone would miss it and never show the phrase-entry handoff.
   }, [auth]);
 
-  // Force light theme on the landing page - the marketing copy and brand
-  // palette are designed for light mode. The OAuth setup screens (redirect
-  // spinner, custody choice, returning-user phrase handoff) never show the
-  // landing page, so they adopt the stored/system theme like the rest of
-  // the app. On unmount (sign-in), restore the user's stored preference
-  // from localStorage so the app gets the right theme even before
-  // NotesView's useTheme hook runs.
   const inOAuthFlow = oauthLoading || oauthHandoff || auth.status === 'oauth_custody_choice';
 
   // Track which mode spawned the sign-in step so Back returns there.

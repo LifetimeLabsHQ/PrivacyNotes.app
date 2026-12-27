@@ -5,8 +5,10 @@
  */
 
 import type { Editor as TipTapEditor } from '@tiptap/core';
+import { isTableMarker } from './tableDelimiterRow';
 import { insertFootnote } from './footnotes';
 import { nextFence, type Fence } from './markdownFence';
+import { splitInlineCode } from './markdownEscape';
 import {
   noteLinkKey,
   noteLinkTarget,
@@ -150,7 +152,7 @@ export function appendFootnoteNoteLink(
     /^ {0,3}(?:`{3,}|~{3,})\s*$/.test(targetLine) ||
     /^ {0,3}(?:[-*_]\s*){3,}$/.test(targetLine);
 
-  if (isFenceOrRule) {
+  if (isFenceOrRule || isTableMarker(targetLine)) {
     lines.splice(lastProseIdx + 1, 0, '', `[^${label}]`);
   } else {
     lines[lastProseIdx] = `${targetLine.replace(/[ \t]+$/, '')}[^${label}]`;
@@ -164,52 +166,6 @@ function matchesWantedLinkTarget(targetPart: string, wantedKey: string): boolean
   if (noteLinkKey(targetPart) === wantedKey) return true;
   const { note } = parseNoteLinkTarget(targetPart);
   return Boolean(note && noteLinkKey(note) === wantedKey);
-}
-
-/**
- * Split a single line into CommonMark inline code spans and plain-text gaps.
- * Outside code spans, backslash-escaped ASCII punctuation is literal so `\\``
- * does not open a span; an opening run of `n` backticks closes only at the next
- * run of exact length `n`, and stays literal text when unclosed.
- */
-function splitInlineCode(line: string): { text: string; code: boolean }[] {
-  if (!line.includes('`')) return line ? [{ text: line, code: false }] : [];
-  const segments: { text: string; code: boolean }[] = [];
-  let plainStart = 0;
-  let i = 0;
-  while (i < line.length) {
-    const ch = line[i]!;
-    if (ch === '\\' && i + 1 < line.length && /[!-/:-@[-\x60{-~]/.test(line[i + 1]!)) {
-      i += 2;
-      continue;
-    }
-    if (ch !== '`') {
-      i += 1;
-      continue;
-    }
-    let n = 1;
-    while (line[i + n] === '`') n += 1;
-    let close = -1;
-    for (let j = line.indexOf('`', i + n); j !== -1; ) {
-      let k = j + 1;
-      while (line[k] === '`') k += 1;
-      if (k - j === n) {
-        close = j;
-        break;
-      }
-      j = line.indexOf('`', k);
-    }
-    if (close === -1) {
-      i += n;
-      continue;
-    }
-    if (i > plainStart) segments.push({ text: line.slice(plainStart, i), code: false });
-    segments.push({ text: line.slice(i, close + n), code: true });
-    i = close + n;
-    plainStart = i;
-  }
-  if (plainStart < line.length) segments.push({ text: line.slice(plainStart), code: false });
-  return segments;
 }
 
 /**

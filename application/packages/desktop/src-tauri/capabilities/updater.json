@@ -4,5 +4,5 @@
   "description": "Desktop self-update permissions (macOS/Windows/Linux only)",
   "platforms": ["macOS", "windows", "linux"],
   "windows": ["main"],
-  "permissions": ["updater:default", "process:allow-restart"]
+  "permissions": ["process:allow-restart"]
 }

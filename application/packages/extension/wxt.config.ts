@@ -3,12 +3,12 @@ import { relative, resolve } from 'node:path';
 import { defineConfig, type WxtViteConfig } from 'wxt';
 import react from '@vitejs/plugin-react';
 import { BORROWED_KEYS } from './catalog-keys';
+import { advertisedShortcut } from '../web/src/extensionShortcutDefaults';
 
-// One version for every port, the extension included.
-const VERSION = /VERSION = '([0-9.]+)'/.exec(
-  readFileSync(resolve(__dirname, '../web/src/version.ts'), 'utf8'),
-)?.[1];
-if (!VERSION) throw new Error('packages/web/src/version.ts: no VERSION found');
+// The browser extension versions independently from packages/web/src/version.ts
+// because browser stores enforce strictly increasing manifest versions.
+const VERSION = (JSON.parse(readFileSync(resolve(__dirname, 'package.json'), 'utf8')) as { version?: string }).version;
+if (!VERSION || !/^\d+\.\d+\.\d+$/.test(VERSION)) throw new Error('packages/extension/package.json: invalid version');
 
 const REPO = resolve(__dirname, '../..');
 const WEB_SRC = resolve(__dirname, '../web/src');
@@ -16,12 +16,12 @@ const WEB_SRC = resolve(__dirname, '../web/src');
 // The files of packages/web/src the extension build reads. Every build writes
 // the modules it imported into web-sources.json (committed), and the Firefox
 // source zip carries that list, the files read outside the module graph (the
-// version, the locale list, the catalogs, the CSS and the UI folder Tailwind
+// locale list, the catalogs, the CSS and the UI folder Tailwind
 // scans), and nothing else of the app. scripts/check-source-zip.mjs rebuilds
 // from the zip, so a missing file fails there by name.
 const LISTED = resolve(__dirname, 'web-sources.json');
 const WEB_SOURCES = [
-  'packages/web/src/version.ts',
+  'packages/web/src/extensionShortcutDefaults.ts',
   'packages/web/src/i18n.ts',
   'packages/web/src/index.css',
   'packages/web/src/styles/**',
@@ -46,7 +46,7 @@ function recordWebSources(): NonNullable<WxtViteConfig['plugins']>[number] {
     buildEnd() {
       for (const id of this.getModuleIds()) {
         const file = slashes(id.split('?')[0]!);
-        if (file.startsWith(webSrc) && !file.endsWith('.css') && !file.endsWith('.json')) imported.add(slashes(relative(REPO, file)));
+        if (file.startsWith(webSrc) && !file.endsWith('.css') && !file.startsWith(webSrc + 'locales/')) imported.add(slashes(relative(REPO, file)));
       }
     },
   };
@@ -108,10 +108,9 @@ export default defineConfig({
   // a connect code goes to the test server).
   outDir: process.env.PN_EXT_OUT_DIR || '.output',
   zip: {
-    // The store version, not package.json's 0.0.1, so each upload names its version.
     artifactTemplate: `privacynotes-${VERSION}-{{browser}}.zip`,
     sourcesTemplate: `privacynotes-${VERSION}-sources.zip`,
-    sourcesRoot: resolve(__dirname, '../..'),
+    sourcesRoot: REPO,
     includeSources: [
       'package.json',
       'pnpm-lock.yaml',
@@ -120,16 +119,15 @@ export default defineConfig({
       'packages/extension/**',
       'packages/shared/**',
       'packages/clipper/**',
-      // The lockfile names every workspace package, and a frozen install
-      // refuses one whose package.json is missing; their sources stay out.
+      // Include workspace manifests from the public build tree.
       'packages/web/package.json',
       'packages/desktop/package.json',
-      'packages/admin/package.json',
+      'packages/cli/package.json',
       ...WEB_SOURCES,
     ],
     // A build cache would make the rebuild skip a step (a tsbuildinfo tells
     // tsc that shared/dist exists when it does not).
-    excludeSources: ['**/.wxt/**', '**/dist/**', '**/*.tsbuildinfo', 'packages/extension/public/_locales/**'],
+    excludeSources: ['packages/extension/scripts/shared-logins.mjs', '**/.wxt/**', '**/dist/**', '**/*.tsbuildinfo', 'packages/extension/public/_locales/**'],
   },
   vite: () => ({
     plugins: [react(), catalogs(), recordWebSources()],
@@ -157,6 +155,7 @@ export default defineConfig({
     version: VERSION,
     permissions: [
       'scripting',
+      'activeTab',
       'storage',
       'contextMenus',
       'alarms',
@@ -189,11 +188,11 @@ export default defineConfig({
     // MacCtrl+Shift (⌃⇧) never types into inputs and clashes with neither.
     commands: {
       _execute_action: {
-        ...(browser === 'firefox' ? { suggested_key: { default: 'Alt+Shift+S', mac: 'MacCtrl+Shift+S' } } : {}),
+        ...advertisedShortcut('_execute_action', browser),
         description: '__MSG_commandOpen__',
       },
       'copy-login': {
-        suggested_key: { default: 'Alt+Shift+L', mac: 'MacCtrl+Shift+L' },
+        ...advertisedShortcut('copy-login', browser),
         description: '__MSG_commandCopyLogin__',
       },
       'save-note': {
@@ -209,7 +208,7 @@ export default defineConfig({
         description: '__MSG_commandGenerate__',
       },
       'save-bookmark': {
-        ...(browser === 'firefox' ? { suggested_key: { default: 'Alt+Shift+B', mac: 'MacCtrl+Shift+B' } } : {}),
+        ...advertisedShortcut('save-bookmark', browser),
         description: '__MSG_commandSaveBookmark__',
       },
       'save-tabs': {

@@ -13,9 +13,18 @@ import { isLocalTruthOnly, useLocalTruthOnly } from './localOnly';
  */
 
 let pulledClean = false;
+let sharedPull = false;
+
+// A peer clears the shared mark before it empties the database, even when
+// it publishes no wipe notice (extensionCopyTabs.test.ts).
+export function sharedPullIntact(): boolean {
+  const marked = readFlag(PULLED_BEFORE_KEY());
+  if (marked) sharedPull = true;
+  return !sharedPull || marked;
+}
 
 /**
- * The same mark kept across starts, for the automatic backup only: it reads the
+ * The same mark kept across starts for automatic backup: it reads the
  * copy and adds nothing to the vault, so a copy one pull filled and no wipe or
  * account change emptied since is whole to back up, even offline.
  */
@@ -32,6 +41,13 @@ function writePulledBefore(on: boolean): void {
 /** Counts the local wipes, so a pass that began before one cannot mark after it. */
 let wipeGeneration = 0;
 const listeners = new Set<() => void>();
+const cleanPullListeners = new Set<() => void>();
+
+// An incomplete mirror can postpone Trash cleanup past the first clean pass.
+export function onCleanPull(listener: () => void): () => void {
+  cleanPullListeners.add(listener);
+  return () => { cleanPullListeners.delete(listener); };
+}
 
 /** The generation a pass captures as it starts, and hands back with its mark. */
 export function wipeGenerationNow(): number {
@@ -46,16 +62,27 @@ export function wipeGenerationNow(): number {
  */
 export function markPulledClean(startedAt: number = wipeGeneration): void {
   if (startedAt !== wipeGeneration) return;
+  for (const cb of cleanPullListeners) cb();
   if (pulledClean) return;
   pulledClean = true;
   writePulledBefore(true);
+  sharedPull = readFlag(PULLED_BEFORE_KEY());
   for (const cb of listeners) cb();
 }
 
-/** Called by the local wipes: the copy no longer holds what the pull brought. */
+/** After a wipe or an account change, the local copy no longer belongs to the last pull. */
 export function resetPulledClean(): void {
-  wipeGeneration += 1;
   writePulledBefore(false);
+  forgetTabPull();
+}
+
+export function forgetTabPull(): void {
+  sharedPull = false;
+  invalidatePull();
+}
+
+function invalidatePull(): void {
+  wipeGeneration += 1;
   if (!pulledClean) return;
   pulledClean = false;
   for (const cb of listeners) cb();
@@ -71,9 +98,11 @@ export function hasPulledBefore(): boolean {
   return pulledClean || readFlag(PULLED_BEFORE_KEY());
 }
 
-/** A different account arrived: its copy is not the one that pull filled. */
-export function forgetPulledBefore(): void {
-  writePulledBefore(false);
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+  window.addEventListener('storage', (event) => {
+    // Retain sharedPull so an extension copy still detects the missing mark.
+    if (event.newValue === null && (event.key === null || event.key === PULLED_BEFORE_KEY())) invalidatePull();
+  });
 }
 
 /** Whether an automatic backup may read the copy: the restore gate, or a

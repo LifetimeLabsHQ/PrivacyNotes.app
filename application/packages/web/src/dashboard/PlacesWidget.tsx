@@ -100,7 +100,7 @@ export default function PlacesWidget() {
             fitAll: t('notes:graph.fitAllPins'),
             myLocation: t('notes:location.useCurrent'),
             locating: t('notes:location.locating'),
-            mapFailed: t('notes:location.mapFailed'),
+            mapFailed: t('notes:graph.placesMapFailed'),
             osmCredit: t('notes:graph.osmCredit'),
             retry: t('auth:signIn.tryAgain'),
             gestureCtrl: t('notes:location.gestureCtrl'),

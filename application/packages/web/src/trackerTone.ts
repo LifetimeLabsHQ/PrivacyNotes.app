@@ -4,9 +4,9 @@
  * boot-path list row and the lazy Statistics paint a tone the same way.
  */
 export const PILL_TONE = {
-  good: 'bg-success/10 text-success',
-  bad: 'bg-danger/10 text-danger',
-  warn: 'bg-warning/10 text-warning',
+  good: 'bg-success/10 text-success-strong',
+  bad: 'bg-danger/10 text-danger-strong',
+  warn: 'bg-warning/10 text-warning-strong',
   neutral: 'bg-surface-0 text-pn-soft',
 } as const;
 export type PillTone = keyof typeof PILL_TONE;

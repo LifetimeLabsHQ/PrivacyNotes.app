@@ -3,7 +3,11 @@
  * task list, all as inline-styled HTML.
  */
 import { checkedTaskInlineStyle } from '../theme';
-import { formatTaskReminderSpec, parseTaskReminderSpec } from '../taskReminderSyntax';
+import i18n from '../i18n';
+import { formatDay } from '../intlFormat';
+import { timeLabel } from '../timeLabel';
+import { parseTaskReminderSpec, type TaskReminder } from '../taskReminderSyntax';
+import { formatTaskRepeatLabel } from '../taskReminderText';
 import { parseTaskPriority, taskPriorityLabel, type TaskPriority } from '../taskPrioritySyntax';
 import { formatTaskDoneSpec, parseTaskDoneSpec, type TaskDone } from '../taskDoneSyntax';
 import { escapeHtml } from '../escapeHtml';
@@ -40,14 +44,22 @@ export function taskPriorityPillHtml(level: TaskPriority): string {
 }
 
 /** Styled inline date or reminder pill shared by Markdown and aligned-HTML task exports. */
-export function taskReminderPillHtml(parsed: Parameters<typeof formatTaskReminderSpec>[0]): string {
-  const text = escapeHtml(formatTaskReminderSpec(parsed));
-  if (!parsed.time) {
-    const cal = inlineSvg([CALENDAR_ICON_PATH], '0.95em');
-    return `<span class="pn-task-date" style="display:inline-flex;align-items:center;gap:0.3em;padding:0.1em 0.5em;border-radius:999px;border:1px solid rgba(115,115,115,0.28);background:rgba(115,115,115,0.1);color:#525252;font-size:0.8em;font-weight:500;line-height:1.35;white-space:nowrap;vertical-align:0.04em;margin-inline-start:0.25em">${cal}<span>${text}</span></span>`;
+export function taskReminderPillHtml({ start, day, alertDay, time, repeat }: TaskReminder): string {
+  const due = formatDay(day, 'date');
+  const parts = [start ? `${formatDay(start, 'date')} - ${due}` : due];
+  if (time) {
+    const date = alertDay || start ? `${formatDay(alertDay ?? day, 'date')}, ` : '';
+    parts.push(`${i18n.t('shell:alerts.label')}: ${date}${timeLabel(alertDay ?? day, time)}`);
   }
-  const bell = inlineSvg([BELL_ICON_PATH], '0.95em');
-  return `<span class="pn-task-reminder" style="display:inline-flex;align-items:center;gap:0.3em;padding:0.1em 0.5em;border-radius:999px;border:1px solid var(--pn-rem-border,rgba(30,64,175,0.28));background:var(--pn-rem-bg,rgba(30,64,175,0.1));color:var(--pn-rem-fg,#1e40af);font-size:0.8em;font-weight:500;line-height:1.35;white-space:nowrap;vertical-align:0.04em;margin-inline-start:0.25em">${bell}<span>${text}</span></span>`;
+  if (repeat) {
+    parts.push(`${i18n.t('shell:repeat.label')}: ${formatTaskRepeatLabel(repeat, i18n.t.bind(i18n))}`);
+  }
+  const text = escapeHtml(parts.join(' · '));
+  const icon = inlineSvg([time ? BELL_ICON_PATH : CALENDAR_ICON_PATH], '0.95em');
+  const colors = time
+    ? 'border:1px solid var(--pn-rem-border,rgba(30,64,175,0.28));background:var(--pn-rem-bg,rgba(30,64,175,0.1));color:var(--pn-rem-fg,#1e40af)'
+    : 'border:1px solid rgba(115,115,115,0.28);background:rgba(115,115,115,0.1);color:#525252';
+  return `<span class="${time ? 'pn-task-reminder' : 'pn-task-date'}" dir="auto" style="display:inline-flex;align-items:center;gap:0.3em;padding:0.1em 0.5em;border-radius:1em;${colors};font-size:0.8em;font-weight:500;line-height:1.35;box-sizing:border-box;max-width:calc(100% - 0.25em);white-space:normal;overflow-wrap:anywhere;vertical-align:0.04em;margin-inline-start:0.25em">${icon}<span>${text}</span></span>`;
 }
 
 /** Gray "done" pill with a green check, shared by Markdown and aligned-HTML task exports. */
@@ -82,28 +94,26 @@ export function renderTaskListHtml(block: string): string | null {
     const para = holder?.querySelector('p');
     const align = sanitizeAlign(para?.style.textAlign ?? '');
     const rawInner = sanitizeEditorHtml((para ?? holder)?.innerHTML ?? '');
-    const inner = rawInner
-      .replace(
-        /<span\b[^>]*\bdata-pn-task-reminder="([^"]*)"[^>]*><\/span>/gi,
-        (_m, attrVal: string) => {
-          const parsed = parseTaskReminderSpec(attrVal.replace(/&quot;/g, '"').replace(/&amp;/g, '&'));
-          return parsed ? taskReminderPillHtml(parsed) : '';
-        },
-      )
-      .replace(
-        /<span\b[^>]*\bdata-pn-task-priority="([^"]*)"[^>]*><\/span>/gi,
-        (_m, attrVal: string) => {
-          const level = parseTaskPriority(attrVal);
-          return level ? taskPriorityPillHtml(level) : '';
-        },
-      )
-      .replace(
-        /<span\b[^>]*\bdata-pn-task-done="([^"]*)"[^>]*><\/span>/gi,
-        (_m, attrVal: string) => {
-          const parsed = parseTaskDoneSpec(attrVal);
-          return parsed ? taskDonePillHtml(parsed) : '';
-        },
-      );
+    const root = parsedBody(new DOMParser().parseFromString(`<body>${rawInner}</body>`, 'text/html'));
+    for (const span of root.querySelectorAll('span:empty')) {
+      const reminder = span.getAttribute('data-pn-task-reminder');
+      const priority = span.getAttribute('data-pn-task-priority');
+      const done = span.getAttribute('data-pn-task-done');
+      let pill: string;
+      if (reminder !== null) {
+        const parsed = parseTaskReminderSpec(reminder);
+        pill = parsed ? taskReminderPillHtml(parsed) : '';
+      } else if (priority !== null) {
+        const level = parseTaskPriority(priority);
+        pill = level ? taskPriorityPillHtml(level) : '';
+      } else if (done !== null) {
+        const parsed = parseTaskDoneSpec(done);
+        pill = parsed ? taskDonePillHtml(parsed) : '';
+      } else continue;
+      const content = parsedBody(new DOMParser().parseFromString(pill, 'text/html'));
+      span.replaceWith(...content.childNodes);
+    }
+    const inner = root.innerHTML;
     const justify =
       align === 'center' ? ';justify-content:center'
       : align === 'right' ? ';justify-content:flex-end'

@@ -28,8 +28,14 @@ fun FillCrypto.sealFillCopy(
     require(isValidAccount(payload.account)) { "invalid account" }
     require(payload.items.size <= MAX_ITEMS) { "too many items" }
     val json = payload.toJson().toString().toByteArray(StandardCharsets.UTF_8)
-    val padded = padJsonBytes(json)
-    return sealFillCopyRaw(padded, payload.account, fillKey, pending, fixedNonce)
+    var padded: ByteArray? = null
+    return try {
+        padded = padJsonBytes(json)
+        sealFillCopyRaw(padded, payload.account, fillKey, pending, fixedNonce)
+    } finally {
+        zeroize(padded)
+        zeroize(json)
+    }
 }
 
 fun FillCrypto.sealFillCopyRaw(

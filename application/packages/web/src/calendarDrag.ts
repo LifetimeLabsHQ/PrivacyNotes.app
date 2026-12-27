@@ -9,7 +9,7 @@ const CAL_TYPE = 'application/x-privacynotes-calendar';
 
 /** One dated checkbox inside a note: its line and the text the line held when
  *  it was drawn. A write checks the line still holds that text. */
-export type CalendarTask = { line: number; text: string };
+export type CalendarTask = { line: number; text: string; revision?: string; source?: DayEntry['taskSource'] };
 
 /** Which occurrence, the day it was grabbed on, whether it is a bar's end
  *  grip, and the task line when the entry is a dated checkbox. */
@@ -24,7 +24,11 @@ export type CalendarMove = { id: string; occurrence?: string; days: number; time
  *  back to the whole note, and no dated task line holds the empty text, so
  *  its write is refused. */
 export function taskOfEntry(entry: DayEntry): CalendarTask | undefined {
-  return entry.taskLine !== undefined ? { line: entry.taskLine, text: entry.taskText ?? '' } : undefined;
+  if (entry.taskLine === undefined) return undefined;
+  const source = entry.taskSource;
+  const line = source?.item !== undefined ? source.line : entry.taskLine;
+  return { line, text: entry.taskText ?? '', ...(source ? { source } : {}),
+    ...(entry.taskRevision ? { revision: entry.taskRevision } : {}) };
 }
 
 /** A whole item rides with the item ids of a list drag, so a folder row in

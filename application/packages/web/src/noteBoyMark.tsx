@@ -1,13 +1,9 @@
 import { useId } from 'react';
 import type { ThemeLogoProps } from './themeLogos';
 
-/**
- * Shared DMG-01 handheld mark: the NOTE BOY app icon preset, the sidebar
- * brand mark under the Note Boy theme, and the card on `/themes`.
- * Kept pure (React-only, no DOM or storage imports) so static page builds can
- * render it in Node via `renderToStaticMarkup`.
- */
-export function NoteBoyMark({ className = 'w-full h-full' }: ThemeLogoProps) {
+/** The launcher preview must match the bundled three-line preset. The
+ *  theme uses a landscape and also renders in Node for the gallery. */
+export function NoteBoyMark({ className = 'w-full h-full', preset = false }: ThemeLogoProps & { preset?: boolean }) {
   const uid = useId().replace(/:/g, '');
   const clip = `pn-nb-c-${uid}`;
   const body = `pn-nb-b-${uid}`;
@@ -58,9 +54,22 @@ export function NoteBoyMark({ className = 'w-full h-full' }: ThemeLogoProps) {
         <rect x="23" y="19.5" width="54" height="31.5" rx="2.5" fill={`url(#${lcd})`} />
         <path d="M23 22 H77 M24.5 19.5 V51" stroke="#5D7319" strokeWidth="2.6" fill="none" />
         <polygon points="23,19.5 48,19.5 32,51 23,51" fill="#FFFFFF" fillOpacity="0.09" />
-        <rect x="30" y="27" width="25" height="3.4" rx="1" fill="#253D11" />
-        <rect x="30" y="33.8" width="36" height="3.4" rx="1" fill="#35531A" />
-        <rect x="30" y="40.6" width="29" height="3.4" rx="1" fill="#35531A" />
+        {preset ? (
+          <>
+            <rect x="30" y="27" width="25" height="3.4" rx="1" fill="#253D11" />
+            <rect x="30" y="33.8" width="36" height="3.4" rx="1" fill="#35531A" />
+            <rect x="30" y="40.6" width="29" height="3.4" rx="1" fill="#35531A" />
+          </>
+        ) : (
+          <g shapeRendering="crispEdges">
+            <path d="M54 24H62V27H65V33H62V36H54V33H51V27H54Z" fill="#E9F698" />
+            <path d="M25 37H30V34H34V30H38V26H44V30H48V34H53V38H60V35H65V31H70V35H73V38H76V49H25Z" fill="#526C20" />
+            <path d="M25 35H29V39H35V42H46V40H53V42H65V40H72V37H76V50H25Z" fill="#233913" />
+            <path d="M34 33H38V30H40V27H43V30H46V33H43V32H39V35H34ZM65 33H70V35H65ZM46 43H64V45H46ZM40 46H54V48H40Z" fill="#E0EC85" />
+            <path d="M26 27H31V25H35V29H26ZM68 25H73V27H68Z" fill="#DCEA76" />
+            <path d="M28 42V34H30V37H32V42ZM69 42V39H71V36H73V42Z" fill="#395315" />
+          </g>
+        )}
         <g transform="translate(1.8 2.2)" opacity="0.32">
           <rect x="20" y="61.5" width="9" height="24.5" rx="2.2" fill="#000000" />
           <rect x="12" y="69.5" width="25" height="9" rx="2.2" fill="#000000" />

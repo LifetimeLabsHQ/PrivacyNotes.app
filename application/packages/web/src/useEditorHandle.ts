@@ -1,20 +1,17 @@
-// The handle a pane holds on a mounted editor (`EditorHandle` in editorTypes.ts): the jumps to a
-// file or a heading, the list search, replaceBody, insertPlainText, splitParts and the
-// synchronous save flush. `splitParts` is the one place outside useDebouncedMarkdownSave.ts
-// that serializes the note, so it wraps in `collapseMediaGaps(cleanEmptyTaskItems(...))` too.
-// One run of hooks of `EditorInner` in `Editor.tsx`, called in place.
-import { useCallback, useImperativeHandle, type ForwardedRef } from 'react';
+import { useCallback, useEffect, useImperativeHandle, useRef, type ForwardedRef } from 'react';
 import type { Editor as TipTapEditor } from '@tiptap/react';
 import { findHeadingPos, headingCaretPos, headingPosByCode } from './noteHeadings';
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { splitIndex } from './noteSplit';
 import { requestAttachmentRename } from './EncryptedAttachment';
+import { locateSourceTask } from './tasks/extract';
 import { openFoldsAt } from './editorFolds';
 import { setSearchQuery, getSearchInfo, clearSearch } from './editorSearch';
 import type { useEditorPanels } from './useEditorPanels';
 import type { useDebouncedMarkdownSave } from './useDebouncedMarkdownSave';
-import { collapseMediaGaps, cleanEmptyTaskItems, replaceBodyUndoably } from './editorExtensions';
+import { cleanMarkdownForSave, replaceBodyUndoably } from './editorCleanup';
 import type { EditorHandle } from './editorTypes';
+import { registerDevEditor } from './devInspect';
 
 /** Fills `ref` with the handle; returns nothing. */
 export function useEditorHandle(ref: ForwardedRef<EditorHandle>, {
@@ -36,6 +33,31 @@ export function useEditorHandle(ref: ForwardedRef<EditorHandle>, {
   readOnly: boolean;
   flushNow: ReturnType<typeof useDebouncedMarkdownSave>['flushNow'];
 }) {
+  const readDevEditor = () => {
+    if (!editor) return null;
+    const destroyed = editor.isDestroyed;
+    const ser = !destroyed
+      ? (editor.storage.markdown as { serializer?: { serialize(content: ProseMirrorNode): string } } | undefined)?.serializer
+      : undefined;
+    const markdown = !destroyed && ser ? cleanMarkdownForSave(ser.serialize(editor.state.doc)) : null;
+    const sel = !destroyed ? editor.state.selection : null;
+    return {
+      preview,
+      readOnly,
+      destroyed,
+      editable: !destroyed && editor.isEditable,
+      selection: sel ? { from: sel.from, to: sel.to, empty: sel.empty } : null,
+      doc: destroyed ? null : editor.getJSON(),
+      markdown,
+    };
+  };
+  const devEditorRef = useRef(readDevEditor);
+  devEditorRef.current = readDevEditor;
+  useEffect(() => {
+    if (!import.meta.env.DEV) return;
+    return registerDevEditor(() => devEditorRef.current());
+  }, []);
+
   /**
    * Bring the node at the position `find` returns into view and flash it.
    * Shared by the Files pillar's jump and rename and by a note-link to a
@@ -75,7 +97,7 @@ export function useEditorHandle(ref: ForwardedRef<EditorHandle>, {
         if (Math.abs(top - lastTop) < 1) stableFrames++;
         else stableFrames = 0;
         lastTop = top;
-        dom.scrollIntoView({ block, inline: 'nearest' });
+        dom.scrollIntoView({ block, inline: 'nearest', behavior: 'instant' });
         if (stableFrames >= 5 || performance.now() - start > 1200) {
           // Remove + reflow so a repeat jump to the same file re-flashes.
           dom.classList.remove('pn-file-flash');
@@ -118,6 +140,19 @@ export function useEditorHandle(ref: ForwardedRef<EditorHandle>, {
       toggleReplace,
       scrollToFile: (uuid: string) => {
         revealFileNode(uuid);
+      },
+      scrollToTask: (target) => {
+        revealNode(() => {
+          const location = locateSourceTask(target, cleanMarkdownForSave(editor.storage.markdown.getMarkdown()));
+          if (!location) return -1;
+          let count = 0;
+          let found = -1;
+          editor.state.doc.descendants((node, pos) => {
+            if (node.type.name !== 'taskItem') return;
+            if (count++ === location.index && node.attrs.checked === target.task.checked) found = pos;
+          });
+          return count === location.count ? found : -1;
+        }, 'center');
       },
       scrollToHeading: (heading: string, onMissing?: () => void) => {
         if (!editor) return;
@@ -186,7 +221,7 @@ export function useEditorHandle(ref: ForwardedRef<EditorHandle>, {
         for (let i = 0; i < index; i++) cut += doc.child(i).nodeSize;
         const ser = (editor.storage.markdown as { serializer?: { serialize(content: ProseMirrorNode): string } }).serializer;
         if (!ser) return null;
-        const md = (node: ProseMirrorNode) => collapseMediaGaps(cleanEmptyTaskItems(ser.serialize(node)));
+        const md = (node: ProseMirrorNode) => cleanMarkdownForSave(ser.serialize(node));
         return { head: md(doc.cut(0, cut)), tail: md(doc.cut(cut)) };
       },
       flushPendingSave: () => {

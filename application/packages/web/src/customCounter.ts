@@ -84,6 +84,18 @@ export function counterStartAgain(
   return { trackerId, value: count(entry?.value), reset: 0, ts: now.toISOString() };
 }
 
+/** Apply a queued tap to the stored list so intervening edits survive. */
+export function counterPatch(
+  trackerId: string, entries: readonly CustomTrackerEntry[] = [], change: 1 | -1 | 'reset',
+): JournalTrackerData {
+  const entry = entries.find((c) => c.trackerId === trackerId);
+  const next = change === 'reset'
+    ? counterStartAgain(trackerId, entry)
+    : counterSetDay(trackerId, entry, count(entry?.value) + change);
+  const rest = entries.filter((c) => c.trackerId !== trackerId);
+  return { customTrackers: next ? [...rest, next] : rest };
+}
+
 /** The pill's text: "27/30" with a limit, "27" without. */
 export function counterText(total: number, limit: number | undefined): string {
   return limit ? `${total}/${limit}` : `${total}`;

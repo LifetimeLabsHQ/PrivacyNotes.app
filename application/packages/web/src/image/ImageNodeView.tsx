@@ -1,5 +1,7 @@
+import { useMediaRevision } from '../mediaWipe';
 import type React from 'react';
-import { memo, useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
+import { Suspense, lazy, memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
+import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import type { EditorView } from '@tiptap/pm/view';
@@ -10,7 +12,8 @@ import { isBlobDamaged } from '../blobDamaged';
 import { detectPlatform, isOpenLinkModifier } from '../devices';
 import { openLinkHref } from '../editorLinks';
 import i18n from '../i18n';
-import { ArrowsOutSimple, Image as ImageGlyph, LinkSimple, Subtitles, TextAlignLeft, TextT, iconCopy, iconDownload, iconExternal } from '../icons';
+import { ArrowsOutSimple, Image as ImageGlyph, LinkSimple, Scan, Subtitles, TextAlignLeft, TextT, iconCopy, iconDownload, iconExternal } from '../icons';
+import { currentImageOptions } from '../imageProcessing';
 import type { ImageToolbarAlign } from '../imageToolbarPlacement';
 import { IMAGE_WIDTH_MAX, clampImageWidth } from '../imageWidth';
 import { allowedImageSource } from '../markdownFolder/assetSource';
@@ -30,7 +33,10 @@ import { makePictureCover, removeCover, repositionCover } from './cover';
 import { openCoverMenu } from './coverMenu';
 import { copyPictureToClipboard, fetchLocalPicture } from './htmlPaste';
 import { renderImageFrameOverlays, renderImageLoadStatus } from './imageFrameParts';
-import { blobSource, cachedSourceUrl, fetchSourceUrl, getImageStore, inOwnStorage, normalizeCaptionAlign, pendingRetryIds, safeImageLinkHref, saveStoredImage, type CaptionAlign } from './store';
+import { IMAGE_URI_PREFIX, blobSource, cachedSourceUrl, fetchSourceUrl, getImageStore, inOwnStorage, normalizeCaptionAlign, pendingRetryIds, safeImageLinkHref, saveStoredImage, type CaptionAlign } from './store';
+import { pictureSession, plaintextViews, storePicture } from './upload';
+
+const ScanEditor = lazy(() => import('../scan/ScanEditor').then((m) => ({ default: m.ScanEditor })));
 
 type ImageNodeViewProps = {
   node: {
@@ -39,7 +45,7 @@ type ImageNodeViewProps = {
       alt: string;
       title: string;
       captionAlign?: string | null;
-      width: number;
+      width: number | null;
       textAlign?: string | null;
       linkHref?: string | null;
       linkTitle?: string | null;
@@ -49,6 +55,8 @@ type ImageNodeViewProps = {
   selected: boolean;
   editor: {
     isEditable: boolean;
+    on: (event: 'update', listener: () => void) => void;
+    off: (event: 'update', listener: () => void) => void;
     storage: unknown;
     commands: { setNodeSelection: (pos: number) => boolean } & TextTarget['commands'];
     view: { focus: () => void; dom: HTMLElement };
@@ -57,10 +65,16 @@ type ImageNodeViewProps = {
   };
   /** Document position of this image, or undefined once the node is gone. */
   getPos: () => number | undefined;
-  extension?: { options?: { onEditLink?: () => void } };
+  extension?: { options?: { onEditLink?: () => void; plaintextOnly?: boolean } };
   updateAttributes: (attrs: Record<string, unknown>) => void;
   deleteNode: () => void;
 };
+
+async function pictureResponse(url: string) {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error('Picture unavailable');
+  return response;
+}
 
 /**
  * Memoized so keystrokes in adjacent paragraphs trigger no re-render: React
@@ -86,13 +100,17 @@ export const EncryptedImageView = memo(function EncryptedImageView({
   // (image/cover.ts keeps the mark off every other one).
   const coverY = getPos() === 0 ? clampCoverY(node.attrs.cover) : null;
   const isCover = coverY !== null;
-  const source = blobSource(src);
+  const plaintextOnly = !!extension?.options?.plaintextOnly;
+  const blob = blobSource(src);
+  const source = plaintextOnly ? null : blob;
+  const blocked = plaintextOnly && blob !== null;
   // What Download can save: a stored picture, or one the app ships, which a
   // starter note names by its path. Any other address is never fetched, so
   // it has no Download. The viewer follows the same rule (`canSaveMedia`).
   const canSave = source !== null || isSameOriginPath(src);
   // One key per blob, whichever store holds it: the retry set below is shared.
   const imageId = source ? `${source.store}:${source.uuid}` : null;
+  const revision = useMediaRevision();
   const cachedUrl = cachedSourceUrl(source);
   const [objectUrl, setObjectUrl] = useState<string | null>(cachedUrl);
   const [error, setError] = useState<string | null>(null);
@@ -126,10 +144,11 @@ export const EncryptedImageView = memo(function EncryptedImageView({
   const frameRef = useRef<HTMLDivElement>(null);
   const toolbarRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    // ProseMirror can hand this view another picture (an undo that brings a
-    // deleted one back reuses the view), so a cached picture is shown here
-    // too, not only at mount.
+  useLayoutEffect(() => {
+    // ProseMirror can reuse the view for a different picture on undo.
+    setError(null);
+    setDamaged(false);
+    setOwnMiss(null);
     if (cachedUrl) {
       setObjectUrl(cachedUrl);
       setLoading(false);
@@ -142,11 +161,12 @@ export const EncryptedImageView = memo(function EncryptedImageView({
       // A desktop asset address that note text spelled loads a file from
       // disk, a network path included (beta issue 86): shown only when the
       // Markdown folder resolver made it.
-      setObjectUrl(allowedImageSource(src) ? src : null);
+      setObjectUrl(!blocked && allowedImageSource(src) ? src : null);
       setLoading(false);
       return;
     }
 
+    setObjectUrl(null);
     if (source.store === 'img' && !getImageStore()) {
       setError(t('image.storeUnavailable'));
       setLoading(false);
@@ -158,8 +178,8 @@ export const EncryptedImageView = memo(function EncryptedImageView({
     // Try 4 times: 0s, 2s, 5s, 10s.
     const RETRY_DELAYS = [0, 2000, 5000, 10000];
 
+    setLoading(true);
     void (async () => {
-      setOwnMiss(null);
       for (let attempt = 0; attempt < RETRY_DELAYS.length; attempt++) {
         if (cancelled) return;
         if (attempt > 0) {
@@ -209,7 +229,7 @@ export const EncryptedImageView = memo(function EncryptedImageView({
     })();
 
     return () => { cancelled = true; };
-  }, [src, imageId, cachedUrl]);
+  }, [src, imageId, cachedUrl, revision, blocked]);
 
   // Re-attempt download when a sync completes: the uploading device's
   // background upload may have finished by now. The listener is installed
@@ -274,12 +294,14 @@ export const EncryptedImageView = memo(function EncryptedImageView({
   }, [src, imageId, t]);
 
   const handleResize = useCallback((w: number) => {
+    if (!editor.isEditable) return;
     updateAttributes({ width: w });
-  }, [updateAttributes]);
+  }, [editor, updateAttributes]);
 
   const handleAlign = useCallback((next: ImageToolbarAlign) => {
+    if (!editor.isEditable) return;
     updateAttributes({ textAlign: next === 'left' ? null : next });
-  }, [updateAttributes]);
+  }, [editor, updateAttributes]);
 
   const handleToolbarFocusChange = useCallback((focused: boolean, nextTarget?: EventTarget | null) => {
     setToolbarFocused(focused);
@@ -298,8 +320,9 @@ export const EncryptedImageView = memo(function EncryptedImageView({
   // redraws. The edge across from the handle stays put, and a centered
   // picture grows on both sides, so it moves twice as far.
   const [dragWidth, setDragWidth] = useState<number | null>(null);
-  const drag = useRef<{ x: number; px: number; column: number; factor: number } | null>(null);
+  const drag = useRef<{ x: number; px: number; column: number; factor: number; max: number; start: number } | null>(null);
   const handleResizeStart = useCallback((e: ReactPointerEvent<HTMLButtonElement>) => {
+    if (!editor.isEditable) return;
     if (e.button !== 0) return;
     e.preventDefault();
     e.stopPropagation();
@@ -315,29 +338,41 @@ export const EncryptedImageView = memo(function EncryptedImageView({
     // dragging left shrinks immediately instead of crossing a dead zone.
     const renderedPct = (boxRect.width / column) * 100;
     const start = clampImageWidth(Math.min(configured, renderedPct)) ?? configured;
+    // A picture never grows past its own pixels, so the readout stops where
+    // the picture does instead of counting on to 100% (#1289).
+    const natural = box.querySelector('img')?.naturalWidth ?? 0;
+    const max = natural > 0 ? Math.max(start, clampImageWidth((natural / column) * 100) ?? IMAGE_WIDTH_MAX) : IMAGE_WIDTH_MAX;
     drag.current = {
       x: e.clientX,
       px: (start / 100) * column,
       column,
       factor: (onRight ? 1 : -1) * (node.attrs.textAlign === 'center' ? 2 : 1),
+      max,
+      start,
     };
     e.currentTarget.setPointerCapture(e.pointerId);
     setDragWidth(start);
-  }, [node.attrs.width, node.attrs.textAlign]);
+  }, [editor, node.attrs.width, node.attrs.textAlign]);
   const handleResizeMove = useCallback((e: ReactPointerEvent<HTMLButtonElement>) => {
+    if (!editor.isEditable) return;
     const d = drag.current;
     if (!d) return;
     const px = d.px + (e.clientX - d.x) * d.factor;
-    setDragWidth(clampImageWidth((px / d.column) * 100));
-  }, []);
+    const w = clampImageWidth((px / d.column) * 100);
+    setDragWidth(w === null ? null : Math.min(w, d.max));
+  }, [editor]);
   const handleResizeEnd = useCallback((e: ReactPointerEvent<HTMLButtonElement>) => {
-    if (!drag.current) return;
+    if (!editor.isEditable) return;
+    const d = drag.current;
+    if (!d) return;
     drag.current = null;
-    if (e.type === 'pointerup' && dragWidth !== null && dragWidth !== node.attrs.width) {
+    // A press with no move writes nothing, so it never turns the automatic
+    // size into a chosen one.
+    if (e.type === 'pointerup' && dragWidth !== null && dragWidth !== d.start && dragWidth !== node.attrs.width) {
       updateAttributes({ width: dragWidth });
     }
     setDragWidth(null);
-  }, [dragWidth, node.attrs.width, updateAttributes]);
+  }, [editor, dragWidth, node.attrs.width, updateAttributes]);
 
   const handleDownload = useCallback(async () => {
     if (!canSave) return;
@@ -386,6 +421,7 @@ export const EncryptedImageView = memo(function EncryptedImageView({
   }, [editor, getPos]);
 
   const handleSaveCaption = useCallback((next: string | null, nextAlign: CaptionAlign, close: boolean) => {
+    if (!editor.isEditable) return;
     const cur = caption || null;
     const nextStoredAlign = next && nextAlign !== 'left' ? nextAlign : null;
     const curStoredAlign = rawCaptionAlign === 'center' || rawCaptionAlign === 'right' ? rawCaptionAlign : null;
@@ -409,8 +445,8 @@ export const EncryptedImageView = memo(function EncryptedImageView({
 
   const handleView = useCallback(() => {
     const pos = getPos();
-    if (typeof pos === 'number') openMediaViewerInDoc(editor.state.doc, pos);
-  }, [editor, getPos]);
+    if (typeof pos === 'number') openMediaViewerInDoc(editor.state.doc, pos, undefined, editorNote(editor), plaintextOnly);
+  }, [editor, getPos, plaintextOnly]);
 
   // Text in pictures: the sheet reads the picture's decrypted bytes, and
   // "Add text to note" puts the text below it.
@@ -422,7 +458,9 @@ export const EncryptedImageView = memo(function EncryptedImageView({
       source: 'picture',
       primary,
       noteId: editorNote(editor),
-      load: async () => new Uint8Array(await (await fetch(url)).arrayBuffer()),
+      blobId: source?.uuid,
+      filename: typeof alt === 'string' ? alt : '',
+      load: async () => new Uint8Array(await (await pictureResponse(url)).arrayBuffer()),
       // A note that cannot be edited has no place for the text: it would show and never be saved.
       ...(canAddText(editor)
         ? {
@@ -434,11 +472,42 @@ export const EncryptedImageView = memo(function EncryptedImageView({
           }
         : {}),
     });
-  }, [objectUrl, editor, getPos]);
+  }, [objectUrl, editor, getPos, source?.uuid, alt]);
+
+  // Scan a page from a picture already in the note: the flat page takes the
+  // picture's place, with its size, side and caption (#1302). A Markdown
+  // folder note cannot store the page.
+  const [scan, setScan] = useState<{ file: File; current: () => boolean } | null>(null);
+  const [editable, setEditable] = useState(editor.isEditable);
+  useEffect(() => {
+    const sync = () => {
+      setEditable(editor.isEditable);
+      if (editor.isEditable) return;
+      drag.current = null;
+      setDragWidth(null);
+      setScan(null);
+      setEditingCaption(false);
+      setToolbarFocused(false);
+    };
+    sync();
+    editor.on('update', sync);
+    return () => { editor.off('update', sync); };
+  }, [editor]);
+  const canScan = pluginsShown() && editable && !isCover && !plaintextViews.has(editor.view as unknown as EditorView);
+  const handleScan = useCallback(() => {
+    if (!editor.isEditable || !objectUrl) return;
+    const current = pictureSession(editor.view as EditorView);
+    void pictureResponse(objectUrl)
+      .then((r) => r.blob())
+      .then((blob) => {
+        if (current() && editor.isEditable) setScan({ file: new File([blob], alt || 'scan', { type: blob.type }), current });
+      }).catch(() => {});
+  }, [editor, objectUrl, alt]);
 
   const handleDelete = useCallback(() => {
+    if (!editor.isEditable) return;
     deleteNode();
-  }, [deleteNode]);
+  }, [editor, deleteNode]);
 
   // The picture bar's Text button: the two rows of the right-click menu, below it.
   const textRows = () => [
@@ -473,6 +542,7 @@ export const EncryptedImageView = memo(function EncryptedImageView({
         ? [{ label: t('cover.use'), icon: <ImageGlyph size={14} />, onSelect: () => { makePictureCover(pmView, pos); } }]
         : []),
       ...(pluginsShown() ? textRows() : []),
+      ...(canScan ? [{ label: t('scanPage'), icon: <Scan size={14} />, onSelect: handleScan }] : []),
       ...(canSave ? [{ label: t('image.downloadAria'), icon: iconDownload(), onSelect: () => { void handleDownload(); } }] : []),
     ]);
   };
@@ -575,7 +645,7 @@ export const EncryptedImageView = memo(function EncryptedImageView({
     const close = (e: Event) => {
       // `globalThis` qualified because `Node` in this file is TipTap's.
       const target = e.target instanceof globalThis.Node ? e.target : null;
-      const inFrame = frameRef.current?.contains(target);
+      const inFrame = (isCover ? wrapperRef : frameRef).current?.contains(target);
       const inCaption = wrapperRef.current?.querySelector('[data-caption-shell]')?.contains(target);
       const inToolbar = toolbarRef.current?.contains(target);
       if (!target || (!inFrame && !inCaption && !inToolbar)) {
@@ -594,11 +664,11 @@ export const EncryptedImageView = memo(function EncryptedImageView({
       document.removeEventListener('pointerdown', close, true);
       document.removeEventListener('keydown', close, true);
     };
-  }, [tapped]);
+  }, [tapped, isCover]);
 
   // Width style - percentage of container; the handle's width while it drags.
   const widthPercent = dragWidth ?? clampImageWidth(width) ?? IMAGE_WIDTH_MAX;
-  const hasCaptionBox = Boolean(objectUrl && !error && (caption || (editingCaption && editor.isEditable)));
+  const hasCaptionBox = Boolean(objectUrl && !error && (caption || (editingCaption && editable)));
 
   // Mirror the rendered photo frame's actual width into `--pn-frame-w` only
   // when a caption (or its editor) is visible, so wide/tall-clamped photos
@@ -636,7 +706,7 @@ export const EncryptedImageView = memo(function EncryptedImageView({
   const showToolbar = Boolean(
     objectUrl &&
     !error &&
-    editor.isEditable &&
+    editable &&
     (tapped || toolbarFocused || (selected && editorFocused)),
   );
   const portalHost = showToolbar
@@ -656,7 +726,7 @@ export const EncryptedImageView = memo(function EncryptedImageView({
               url={objectUrl}
               alt={alt || ''}
               y={coverY}
-              editable={editor.isEditable}
+              editable={editable}
               // Not the selection a note opens with: see the bar's own rule below.
               active={tapped || (selected && editorFocused)}
               onSelect={handleSelect}
@@ -685,7 +755,7 @@ export const EncryptedImageView = memo(function EncryptedImageView({
     >
       <figure
         ref={wrapperRef}
-        className="pn-image-container"
+        className={`pn-image-container${dragWidth !== null || clampImageWidth(width) !== null ? ' pn-image-sized' : ''}`}
         style={{ '--pn-img-w': `${widthPercent}%` } as CSSProperties}
       >
         {renderImageLoadStatus({ t, loading, damaged, error, ownMiss, handleRetry })}
@@ -747,18 +817,39 @@ export const EncryptedImageView = memo(function EncryptedImageView({
             onDownload={canSave ? handleDownload : null}
             onDelete={handleDelete}
             onText={pluginsShown() ? openTextMenu : null}
+            onScan={canScan ? handleScan : null}
             onToolbarFocusChange={handleToolbarFocusChange}
             onRestoreEditorFocus={handleRestoreEditorFocus}
           />
         )}
         <ContextMenu state={menu.state} onClose={menu.close} />
+        {editable && scan && createPortal(
+          <Suspense fallback={null}>
+            <ScanEditor
+              file={scan.file}
+              withTextOffer={false}
+              replace
+              onRetake={() => {}}
+              onClose={() => setScan(null)}
+              onDone={async (result) => {
+                const { current } = scan;
+                if (!current() || !editor.isEditable) return;
+                const stored = result.kind === 'picture' ? await storePicture(result.file, currentImageOptions(), undefined, false, current) : null;
+                if (!editor.isEditable || !current()) return;
+                setScan(null);
+                if (stored && !pmView.isDestroyed && typeof getPos() === 'number') updateAttributes({ src: `${IMAGE_URI_PREFIX}${stored.uuid}` });
+              }}
+            />
+          </Suspense>,
+          document.body,
+        )}
         {objectUrl && !error && (
           <ImageCaption
             caption={caption}
             captionAlign={captionAlign}
             alignStyle={alignStyle}
-            editing={editingCaption && editor.isEditable}
-            editable={editor.isEditable}
+            editing={editingCaption && editable}
+            editable={editable}
             widthPercent={widthPercent}
             onStartEdit={handleStartCaption}
             onSave={handleSaveCaption}
@@ -775,6 +866,7 @@ export const EncryptedImageView = memo(function EncryptedImageView({
     </NodeViewWrapper>
   );
 }, (prev, next) =>
+  prev.editor === next.editor &&
   prev.node.attrs.src === next.node.attrs.src &&
   prev.node.attrs.alt === next.node.attrs.alt &&
   prev.node.attrs.title === next.node.attrs.title &&

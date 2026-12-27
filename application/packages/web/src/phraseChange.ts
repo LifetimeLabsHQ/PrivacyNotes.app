@@ -152,6 +152,25 @@ export function changeNeedsPin(state: ChangeState): boolean {
   return wrapOf(state.settings.plain) !== null;
 }
 
+/**
+ * The PIN or passcode against the account's PIN wrap. The wizard checks it
+ * at its PIN step, so a wrong one stops there and not after the person wrote
+ * the new phrase down. Throws `pin_required`, `pin_locked` or `pin_wrong`.
+ */
+export async function checkChangePin(state: ChangeState, phrase: string, pin: string | undefined): Promise<void> {
+  const wrap = wrapOf(state.settings.plain);
+  if (!wrap) return;
+  if (!pin) throw new PhraseChangeError('pin_required');
+  // The one counter every PIN surface shares (pin.ts): a try here waits
+  // out a lockout and counts like a try at any gate.
+  if (E().getPinLockoutState().locked) throw new PhraseChangeError('pin_locked');
+  if ((await E().openPinWrapBlob(wrap, pin)) !== phrase) {
+    E().recordPinFailure();
+    throw new PhraseChangeError('pin_wrong');
+  }
+  E().clearPinFailures();
+}
+
 // ── 1. The account as it is now ──────────────────────────────────────
 
 /**
@@ -217,9 +236,7 @@ export async function readChangeState(actor: ChangeActor): Promise<ChangeState> 
 
 // ── 2. The new phrase ────────────────────────────────────────────────
 
-export function newChangePhrase(words: 12 | 24): string {
-  return generatePhrase(words);
-}
+export const newChangePhrase: (words: 12 | 24) => string = generatePhrase;
 
 // ── 3. Prepare ───────────────────────────────────────────────────────
 
@@ -256,18 +273,9 @@ export async function prepareChange(
   const toEpoch = actor.epoch + 1;
 
   // The PIN first: it is the one thing the person can get wrong.
-  const oldWrap = wrapOf(state.settings.plain);
+  await checkChangePin(state, actor.phrase, input.pin);
   let pinWrap: PinWrapBlob | null = null;
-  if (oldWrap) {
-    if (!input.pin) throw new PhraseChangeError('pin_required');
-    // The one counter every PIN surface shares (pin.ts): a try here waits
-    // out a lockout and counts like a try at any gate.
-    if (E().getPinLockoutState().locked) throw new PhraseChangeError('pin_locked');
-    if ((await E().openPinWrapBlob(oldWrap, input.pin)) !== actor.phrase) {
-      E().recordPinFailure();
-      throw new PhraseChangeError('pin_wrong');
-    }
-    E().clearPinFailures();
+  if (input.pin && changeNeedsPin(state)) {
     pinWrap = await E().buildPinWrap(newPhrase, input.pin);
     if ((await E().openPinWrapBlob(pinWrap, input.pin)) !== newPhrase) throw new PhraseChangeError('pin_wrap_failed');
   }
@@ -280,7 +288,8 @@ export async function prepareChange(
 
   // The ring: every earlier epoch this device holds, and the current one.
   // An epoch missing here would be lost to every device for good.
-  const entries = E().ringKeyCopies();
+  const entries = E().ringKeyCopies(actor.accountId);
+  if (!entries) throw new PhraseChangeError('account_auth_required');
   let keyRing: string;
   let storage: PreparedChange['storage'] = null;
   try {
@@ -488,6 +497,14 @@ export type SendResult =
    *  record stays, and `confirmPendingChange` asks again. */
   | { status: 'unknown' };
 
+function currentChange(account: string, since: SignInStamp): boolean {
+  return !E().signedOutSince(since) && E().ownsLocalData(account);
+}
+
+function requireCurrent(current: () => boolean): void {
+  if (!current()) throw new PhraseChangeError('account_auth_required');
+}
+
 /**
  * Send the change. Answers `landed` or `unknown`; throws PhraseChangeError
  * for a refusal (the record is dropped and the prepared doors discarded).
@@ -501,8 +518,12 @@ export async function sendChange(
    *  the sync simulator, which has no prompt, passes its own. */
   verifyFactor: (factorId: string) => Promise<void> = (factorId) =>
     E().ensureLevel2(actor.supabase, { force: true, allowLocalUse: true, factorId }),
+  startedAt: SignInStamp = E().signInStamp(),
+  stillOpen?: () => boolean,
 ): Promise<SendResult> {
   if (E().isDemoMode()) throw new PhraseChangeError('demo');
+  const current = () => currentChange(prepared.accountId, startedAt) && (!stillOpen || stillOpen());
+  requireCurrent(current);
   if (prepared.accountId !== actor.accountId || prepared.fromEpoch !== actor.epoch) throw new PhraseChangeError('phrase_change_conflict');
   if ([...keep.logins, ...keep.factors].some((id) => !isUuid(id))) throw new PhraseChangeError('phrase_change_keep_invalid');
   const { supabase } = actor;
@@ -512,9 +533,11 @@ export async function sendChange(
   if (state.factors.length > 0) {
     if (keep.factors.length === 0) throw new PhraseChangeError('phrase_change_keep_factor');
     await verifyFactor(keep.factors[0]!);
+    requireCurrent(current);
     // The verification can refresh the token; the session stays the same
     // one, and the server refuses a signature over any other.
     const { data } = await supabase.auth.getSession();
+    requireCurrent(current);
     const live = data.session;
     if (live?.user?.id && live.user.id !== actor.authUid) throw new PhraseChangeError('account_auth_required');
     if (typeof live?.access_token === 'string' && live.access_token) session = { accessToken: live.access_token, sessionId: actor.sessionId };
@@ -522,12 +545,15 @@ export async function sendChange(
   const headers = { Authorization: `Bearer ${session.accessToken}` };
   const payload = payloadOf(prepared, keep);
   const bodyDigest = await rotateBodyDigest(payload);
+  requireCurrent(current);
 
   let step3: typeof import('./ownStorageNotes') | null = null;
   if (prepared.settingsObject) {
     const [{ notesStore }, mod] = await Promise.all([import('./ownStorageUse'), import('./ownStorageNotes')]);
+    requireCurrent(current);
     step3 = mod;
     const notesAt = await notesStore(actor.accountId, { supabase, key: () => actor.encryptionKey });
+    requireCurrent(current);
     if (notesAt.where !== 'storage') throw new PhraseChangeError('storage_unavailable');
     const obj = step3.settingsObject(prepared.settingsObject.nonce);
     if (!obj) throw new PhraseChangeError('storage_unavailable');
@@ -537,10 +563,11 @@ export async function sendChange(
     } catch {
       throw new PhraseChangeError('storage_unavailable');
     }
+    requireCurrent(current);
     if (putRes !== 'created') throw new PhraseChangeError('storage_unavailable');
   }
   const queueAbortedSettingsObj = async (): Promise<void> => {
-    if (!prepared.settingsObject || !step3) return;
+    if (!current() || !prepared.settingsObject || !step3) return;
     const name = step3.settingsName(actor.accountId, prepared.settingsObject.nonce);
     if (name) await step3.queueNames(supabase, actor.accountId, [name], 'settings').catch(() => {});
   };
@@ -552,6 +579,7 @@ export async function sendChange(
     await queueAbortedSettingsObj();
     throw new PhraseChangeError('phrase_change_unavailable_now');
   }
+  requireCurrent(current);
   if (issued.error) {
     await queueAbortedSettingsObj();
     const r = await refusalOf(issued.error);
@@ -567,11 +595,14 @@ export async function sendChange(
     epoch: prepared.fromEpoch, newSigningPubkey: prepared.newSigningPubkey, bodyDigest,
   };
   const currentSignature = bytesToHex(await signRotatePhraseChallenge(actor.signingPrivateKey, challenge));
+  requireCurrent(current);
   const newSignature = bytesToHex(await signRotatePhraseChallenge(prepared.newSigningPrivateKey, challenge));
+  requireCurrent(current);
 
   // From here the change may land: the record goes first, and stays until
   // the result is known.
-  await writeHandover(prepared);
+  await writeHandover(prepared, current);
+  requireCurrent(current);
   sentAt.set(prepared, performance.now());
   let answer: Awaited<ReturnType<typeof supabase.functions.invoke>>;
   try {
@@ -579,13 +610,15 @@ export async function sendChange(
       body: { action: 'rotate', nonceId, payload, currentSignature, newSignature }, headers,
     });
   } catch {
-    answer = { data: null, error: new Error('no answer') } as never;
+    answer = { data: null, error: new Error('no answer') };
   }
+  requireCurrent(current);
   if (!answer.error) {
     const epoch = (answer.data as { epoch?: unknown } | null)?.epoch;
     if (epoch === prepared.toEpoch) return { status: 'landed', epoch };
   } else {
     const r = await refusalOf(answer.error);
+    requireCurrent(current);
     if (definitive(r)) {
       // A POST delivered twice is answered by its second delivery: the first
       // landed the change and ended the session, and the second is refused.
@@ -593,19 +626,21 @@ export async function sendChange(
       // find is a refusal.
       E().forgetResolveAnswers();
       const check = await E().resolveSigningKey(supabase, prepared.newSigningPubkey, prepared.newSigningPrivateKey);
+      requireCurrent(current);
       if (check?.status === 'current' && check.accountId === prepared.accountId) return { status: 'landed', epoch: check.epoch };
       // Only when resolveSigningKey positively answers 'unknown' is the new key
       // proven never to have been registered (rotate never landed); on 'retired'
       // (a later rotation superseded our landed change), 'deleted', or null
       // (transient failure), queue nothing so a landed pointer is never removed.
       if (check?.status === 'unknown') await queueAbortedSettingsObj();
-      dropHandover();
+      requireCurrent(current);
+      if (ownsHandover(prepared.accountId, prepared.newSigningPubkey)) dropHandover();
       discardPreparedChange(prepared);
       throw new PhraseChangeError(r.code!);
     }
   }
   // No answer this device can read: ask whether the new key signs now.
-  return confirmChange(supabase, prepared, () => sinceSent(prepared));
+  return confirmChange(supabase, prepared, () => sinceSent(prepared), current);
 }
 
 // When each change of this tab went out, on the monotonic clock: a wall
@@ -622,12 +657,15 @@ async function confirmChange(
   prepared: Pick<PreparedChange, 'accountId' | 'newSigningPubkey' | 'newSigningPrivateKey' | 'toEpoch' | 'biometric'>,
   /** How long ago the change went out, or null when that is not known. */
   elapsed: () => number | null,
+  current: () => boolean,
 ): Promise<SendResult> {
+  requireCurrent(current);
   // A remembered answer can predate the change.
   E().forgetResolveAnswers();
   const answer = supabase
     ? await E().resolveSigningKey(supabase, prepared.newSigningPubkey, prepared.newSigningPrivateKey)
     : await E().resolveRegistered(prepared.newSigningPubkey, prepared.newSigningPrivateKey);
+  requireCurrent(current);
   if (answer?.status === 'current' && answer.accountId === prepared.accountId) return { status: 'landed', epoch: answer.epoch };
   if (answer?.status === 'unknown') {
     // The transaction may still run: its nonce is valid for minutes. Only
@@ -635,21 +673,27 @@ async function confirmChange(
     // the prepared doors go. A send time this device does not know means wait.
     const ago = elapsed();
     if (ago === null || !Number.isFinite(ago) || ago < SETTLE_MS) return { status: 'unknown' };
-    dropHandover();
+    if (ownsHandover(prepared.accountId, prepared.newSigningPubkey)) dropHandover();
     if (prepared.biometric && prepared.biometric !== 'remove') E().discardPreparedBiometric(prepared.biometric);
     throw new PhraseChangeError('phrase_change_not_sent');
   }
   // Retired or deleted: a later change or a deletion followed this one.
   if (answer !== null) {
-    dropHandover();
+    if (ownsHandover(prepared.accountId, prepared.newSigningPubkey)) dropHandover();
     throw new PhraseChangeError('phrase_replaced');
   }
   return { status: 'unknown' };
 }
 
 /** Ask again about a change whose answer was lost (`sendChange` said `unknown`). */
-export function confirmPendingChange(supabase: SupabaseClient, prepared: PreparedChange): Promise<SendResult> {
-  return confirmChange(supabase, prepared, () => sinceSent(prepared));
+export function confirmPendingChange(
+  supabase: SupabaseClient,
+  prepared: PreparedChange,
+  startedAt: SignInStamp = E().signInStamp(),
+  stillOpen?: () => boolean,
+): Promise<SendResult> {
+  const current = () => currentChange(prepared.accountId, startedAt) && (!stillOpen || stillOpen());
+  return confirmChange(supabase, prepared, () => sinceSent(prepared), current);
 }
 
 // ── 5. This device's doors ───────────────────────────────────────────
@@ -663,24 +707,25 @@ export function confirmPendingChange(supabase: SupabaseClient, prepared: Prepare
 export function commitLocalDoors(
   prepared: Pick<PreparedChange, 'pinWrap' | 'localPinWrap' | 'biometric'>,
   since: SignInStamp,
-  /** The new phrase's key: the biometric part runs only while the handover
-   *  record is still this change's. Another tab that took the new phrase in
-   *  meanwhile discarded the prepared hardware key with the record. */
   signingPubkey: string,
-): void {
+): boolean {
+  const handover = readHandover();
+  if (!handover || handover.signingPubkey !== signingPubkey) return false;
+  const current = () => currentChange(handover.account, since) && ownsHandover(handover.account, signingPubkey);
+  if (!current()) return false;
   if (prepared.pinWrap && prepared.localPinWrap) {
     try {
-      E().storeBuiltPinWrap(prepared.pinWrap, since);
+      const local = handover.pinWrap?.pinWrapCiphertext;
+      E().storeBuiltPinWrap(prepared.pinWrap, since, local && E().isSealedPinWrap(local) ? local : null);
     } catch {
+      if (!current()) return false;
       E().removePinWrappedPhrase();
     }
-  } else if (!prepared.pinWrap && E().hasPinWrappedPhrase()) {
+  } else if (!prepared.pinWrap && E().hasPinWrappedPhrase() && current()) {
     E().removePinWrappedPhrase();
   }
-  const ours = readHandover()?.signingPubkey === signingPubkey;
-  if (!ours) {
-    // Nothing of the prepared record is ours to store or remove now.
-  } else if (prepared.biometric === 'remove') {
+  if (!current()) return false;
+  if (prepared.biometric === 'remove') {
     E().removeBiometricCredential('phrase-change');
   } else if (prepared.biometric) {
     let stands = false;
@@ -689,9 +734,9 @@ export function commitLocalDoors(
     } catch {
       stands = false;
     }
-    if (!stands) E().removeBiometricCredential('phrase-change');
+    if (!stands && current()) E().removeBiometricCredential('phrase-change');
   }
-  markHandoverCommitted();
+  return current() && markHandoverCommitted(signingPubkey);
 }
 
 // ── The handover record ──────────────────────────────────────────────
@@ -733,20 +778,27 @@ function readHandover(): Handover | null {
   }
 }
 
+export function ownsHandover(account: string, signingPubkey: string): boolean {
+  const rec = readHandover();
+  return rec?.account === account && rec.signingPubkey === signingPubkey;
+}
+
 function putHandover(rec: Handover): void {
   E().trustAwareStorage.setItem(handoverKey(), JSON.stringify(rec));
 }
 
 /** Written before the change is sent. Throws when the store refuses it:
  *  a change whose result this device could lose is not sent. */
-async function writeHandover(prepared: PreparedChange): Promise<void> {
+async function writeHandover(prepared: PreparedChange, current: () => boolean): Promise<void> {
   const phrase = E().appLockArmed() ? null : await E().sealPhraseForDevice(prepared.newPhrase);
+  requireCurrent(current);
   if (!E().appLockArmed() && phrase === null) throw new PhraseChangeError('handover_unavailable');
   // The record's PIN wrap is sealed under the device key in the apps, so its
   // files give a search nothing without the key store.
   // A device with no lock copy of the wrap (lock off, phrase at rest) writes
   // none here either: the envelope finishes it, and a PIN copy aids a search.
   const pinWrap = prepared.localPinWrap ? await sealedHandoverWrap(prepared.pinWrap) : null;
+  requireCurrent(current);
   try {
     putHandover({
       v: 1, account: prepared.accountId, toEpoch: prepared.toEpoch, signingPubkey: prepared.newSigningPubkey,
@@ -766,15 +818,16 @@ async function sealedHandoverWrap(blob: PinWrapBlob | null): Promise<PinWrapBlob
   return sealed ? { ...blob, pinWrapCiphertext: sealed } : blob;
 }
 
-function markHandoverCommitted(): void {
+function markHandoverCommitted(signingPubkey: string): boolean {
   const rec = readHandover();
-  if (!rec) return;
+  if (!rec || rec.signingPubkey !== signingPubkey) return false;
   try {
     putHandover({ ...rec, phase: 'committed' });
   } catch {
     /* the boot asks again; a record still `sent` commits nothing twice that
        matters: the stamp of a biometric record has moved */
   }
+  return true;
 }
 
 /** Keep the binding record of a new phrase whose change landed. Best effort. */
@@ -812,16 +865,23 @@ export function discardPendingPhraseChange(): void {
 export async function finishPendingPhraseChange(
   /** The app's client; null asks through the one auth.tsx registered (identity.ts). */
   supabase: SupabaseClient | null,
-  opts: { pin?: string; writeStoredPhrase?: boolean } = {},
+  opts: {
+    pin?: string;
+    writeStoredPhrase?: boolean;
+    startedAt?: SignInStamp;
+    stillCurrent?: (account: string) => boolean;
+  } = {},
 ): Promise<string | null> {
+  const startedAt = opts.startedAt ?? E().signInStamp();
   const read = readHandover();
-  if (!read) return null;
-  let owner: string | null = null;
-  try { owner = localStorage.getItem(E().PUBKEY_OWNER_KEY); } catch { /* unread: kept */ }
-  if (owner !== null && owner !== read.account) {
-    dropHandover();
+  if (!read || E().signedOutSince(startedAt)) return null;
+  if (!E().ownsLocalData(read.account)) {
+    if (ownsHandover(read.account, read.signingPubkey)) dropHandover();
     return null;
   }
+  const current = () => currentChange(read.account, startedAt) && opts.stillCurrent?.(read.account) !== false
+    && ownsHandover(read.account, read.signingPubkey);
+  if (!current()) return null;
   // A PIN wrap sealed under the device key (writeHandover) opens here, after
   // the owner check. One the key store does not open: with the phrase in the
   // record's envelope the change still finishes, and this device keeps no
@@ -830,6 +890,7 @@ export async function finishPendingPhraseChange(
   let rec = read;
   if (read.pinWrap && E().isSealedPinWrap(read.pinWrap.pinWrapCiphertext)) {
     const opened = await E().openSealedPinWrap(read.pinWrap.pinWrapCiphertext, read.pinWrap.pinWrapSalt, read.pinWrap.pinWrapIV);
+    if (!current()) return null;
     if (opened === null || opened === 'cancelled') {
       // Only the record's phrase envelope can finish it now. The wrap is
       // kept, never null: a null wrap would make commitLocalDoors remove this
@@ -842,30 +903,37 @@ export async function finishPendingPhraseChange(
   }
   let phrase: string | null = null;
   if (rec.phrase) phrase = await E().unwrapStoredEnvelope(rec.phrase);
+  if (!current()) return null;
   if (!phrase && opts.pin && rec.pinWrap) phrase = await E().openPinWrapBlob(rec.pinWrap, opts.pin);
-  if (!phrase || !isValidPhrase(phrase)) return null;
+  if (!current() || !phrase || !isValidPhrase(phrase)) return null;
   const { privateKey, publicKey } = await deriveSigningKey(phraseToSeed(phrase));
-  if (bytesToHex(publicKey) !== rec.signingPubkey) {
-    dropHandover();
-    return null;
-  }
-  if (rec.phase === 'sent') {
-    let result: SendResult;
-    try {
-      result = await confirmChange(supabase, {
-        accountId: rec.account, newSigningPubkey: rec.signingPubkey, newSigningPrivateKey: privateKey,
-        toEpoch: rec.toEpoch, biometric: rec.biometric,
-      }, () => (typeof rec.sentAt === 'number' && Number.isFinite(rec.sentAt) ? Date.now() - rec.sentAt : null));
-    } catch {
+  try {
+    if (!current()) return null;
+    if (bytesToHex(publicKey) !== rec.signingPubkey) {
+      dropHandover();
       return null;
     }
-    if (result.status === 'unknown') return null;
-    commitLocalDoors(rec, E().signInStamp(), rec.signingPubkey);
+    if (rec.phase === 'sent') {
+      let result: SendResult;
+      try {
+        result = await confirmChange(supabase, {
+          accountId: rec.account, newSigningPubkey: rec.signingPubkey, newSigningPrivateKey: privateKey,
+          toEpoch: rec.toEpoch, biometric: rec.biometric,
+        }, () => (typeof rec.sentAt === 'number' && Number.isFinite(rec.sentAt) ? Date.now() - rec.sentAt : null), current);
+      } catch {
+        return null;
+      }
+      if (result.status === 'unknown' || !current()) return null;
+      if (!commitLocalDoors(rec, startedAt, rec.signingPubkey)) return null;
+    }
+  } finally {
+    privateKey.fill(0);
   }
-  privateKey.fill(0);
+  if (!current()) return null;
   // The change landed: the new phrase signs for the account, and this device
   // keeps that, so an armed lock knows it offline before any sign-in.
   await bindNewPhrase(phrase, { accountId: rec.account, signingPubkey: rec.signingPubkey, epoch: rec.toEpoch });
+  if (!current()) return null;
   if (opts.writeStoredPhrase && rec.phrase) {
     try {
       E().trustAwareStorage.setItem(E().PHRASE_STORAGE_KEY, rec.phrase);
@@ -873,6 +941,7 @@ export async function finishPendingPhraseChange(
       return null;
     }
   }
+  if (!current()) return null;
   dropHandover();
   return phrase;
 }

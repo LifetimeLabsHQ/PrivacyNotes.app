@@ -15,9 +15,8 @@
  * text. Every text entry is parsed whole on the UI thread, so such an entry
  * freezes the app before any preview appears, and no real export carries a
  * single text file of that size. A picture or file is read through
- * `zipEntryMedia`, bounded at the largest file any plan can upload: a few
- * gigabytes of one inflated attachment took the tab down (#656), and a file
- * past that limit could never sync anyway. It is skipped rather than refused,
+ * `zipEntryMedia`, bounded by the in-memory per-entry limit. An oversized
+ * attachment is skipped rather than refused,
  * because one long video in a journal export must not abort the rest of the
  * import; the importer counts it and says so with `mediaTooLargeWarning`.
  *
@@ -30,24 +29,25 @@
  * `ImportBudget` across the whole file. `openZip` gives every entry of a zip
  * the same budget and refuses a zip that lists more than `IMPORT_ENTRY_LIMIT`
  * entries; every text read of those entries spends from it, and the import
- * stops once it passes `IMPORT_TEXT_LIMIT`. Pictures and files keep their own
- * bound per file and do not spend from it, because a journal export with
- * years of photos is real and is read one file at a time; an importer that
- * holds every file at once (KeePass XML) spends its own budget for them.
+ * stops once it passes `IMPORT_TEXT_LIMIT`. Media held together for preview
+ * has its own limit. Backup verification discards the bytes and backup
+ * restoration stores one attachment at a time, so neither spends from it.
  */
 
 import type JSZip from 'jszip';
+import { crc32 } from '../imageMetadata';
 import { formatBytes } from '../formatBytes';
 import i18n from '../i18n';
 
 const msg = (key: string, options: Record<string, unknown> = {}): string => i18n.t(`importLog:zipEntry.${key}`, options);
 
 /** The most text one zip entry may expand to before the import refuses it. */
-const ZIP_TEXT_ENTRY_LIMIT = 256 * 1024 * 1024;
+export const ZIP_TEXT_ENTRY_LIMIT = 256 * 1024 * 1024;
 /** The largest media entry JSZip inflates into RAM at once during archive import.
  *  Kept at 100 MB even though direct uploads support multi-GB streaming, so a
  *  crafted zip cannot expand gigabytes onto the UI thread. */
 export const ZIP_MEDIA_ENTRY_LIMIT = 100 * 1000 * 1000;
+const IMPORT_MEDIA_LIMIT = 512 * 1024 * 1024;
 
 /**
  * The most text one import may read across the whole file, and the most
@@ -91,16 +91,23 @@ export class ImportBudgetError extends ImportTooLargeError {}
 /** What one import may read across the whole file (see the header). */
 export class ImportBudget {
   private spent = 0;
+  private mediaSpent = 0;
   private entries = 0;
   constructor(
     private readonly limit = IMPORT_TEXT_LIMIT,
     private readonly entryLimit = IMPORT_ENTRY_LIMIT,
+    private readonly mediaLimit = IMPORT_MEDIA_LIMIT,
   ) {}
 
   /** Counts `bytes` read; throws once the total passes the limit. */
   spend(bytes: number): void {
     this.spent += bytes;
     if (this.spent > this.limit) throw new ImportBudgetError(msg('importTooLarge', { limit: formatBytes(this.limit) }));
+  }
+
+  spendMedia(bytes: number): void {
+    this.mediaSpent += bytes;
+    if (this.mediaSpent > this.mediaLimit) throw new ImportBudgetError(msg('mediaBudget', { limit: formatBytes(this.mediaLimit) }));
   }
 
   /** Counts `count` zip entries; throws once the total passes the entry limit. */
@@ -140,12 +147,14 @@ function refuseOverLimit(entry: JSZip.JSZipObject, limit: number): void {
  * block; the block in flight still arrives and is dropped, so the overshoot
  * is bounded by what one compressed block can expand to.
  */
-function inflateBounded(entry: JSZip.JSZipObject, limit: number, budget?: ImportBudget): Promise<Uint8Array<ArrayBuffer>> {
+function inflateBounded(entry: JSZip.JSZipObject, limit: number, budget?: ImportBudget, mode?: 'checksum' | 'verifyOnly' | 'media'): Promise<Uint8Array<ArrayBuffer>> {
   refuseOverLimit(entry, limit);
   return new Promise((resolve, reject) => {
     const chunks: Uint8Array[] = [];
     let total = 0;
     let settled = false;
+    let crc = 0;
+    const checkCrc = mode === 'checksum' || mode === 'verifyOnly';
     const stream = (entry as unknown as EntryStream).internalStream('uint8array');
     stream
       .on('data', (chunk) => {
@@ -158,14 +167,16 @@ function inflateBounded(entry: JSZip.JSZipObject, limit: number, budget?: Import
           return;
         }
         try {
-          budget?.spend(chunk.byteLength);
+          if (mode === 'media') budget?.spendMedia(chunk.byteLength);
+          else budget?.spend(chunk.byteLength);
         } catch (err) {
           settled = true;
           stream.pause();
           reject(err);
           return;
         }
-        chunks.push(chunk);
+        if (checkCrc) crc = crc32(chunk, crc);
+        if (mode !== 'verifyOnly') chunks.push(chunk);
       })
       .on('error', (err) => {
         if (settled) return;
@@ -175,6 +186,19 @@ function inflateBounded(entry: JSZip.JSZipObject, limit: number, budget?: Import
       .on('end', () => {
         if (settled) return;
         settled = true;
+        if (checkCrc) {
+          const expected = (entry as unknown as { _data?: { crc32?: number } })._data?.crc32;
+          // JSZip reads the central directory as signed integers and
+          // discards the compressed object of a zero-length file.
+          if ((expected === undefined && total !== 0) || (expected !== undefined && crc !== (expected >>> 0))) {
+            reject(new ImportFileError('CRC32 mismatch'));
+            return;
+          }
+          if (mode === 'verifyOnly') {
+            resolve(new Uint8Array(0));
+            return;
+          }
+        }
         const out = new Uint8Array(total);
         let at = 0;
         for (const chunk of chunks) {
@@ -188,9 +212,9 @@ function inflateBounded(entry: JSZip.JSZipObject, limit: number, budget?: Import
 }
 
 /** The text of one entry, refused when it declares or produces more than `limit`. */
-export async function zipEntryText(entry: JSZip.JSZipObject, limit = ZIP_TEXT_ENTRY_LIMIT): Promise<string> {
+export async function zipEntryText(entry: JSZip.JSZipObject, limit = ZIP_TEXT_ENTRY_LIMIT, mode?: 'checksum'): Promise<string> {
   // A byte-order mark stays in the text, which is how jszip's own decoder reads it.
-  return new TextDecoder('utf-8', { ignoreBOM: true }).decode(await inflateBounded(entry, limit, entryBudgets.get(entry)));
+  return new TextDecoder('utf-8', { ignoreBOM: true }).decode(await inflateBounded(entry, limit, entryBudgets.get(entry), mode));
 }
 
 /**
@@ -201,16 +225,14 @@ export async function zipEntryBytes(entry: JSZip.JSZipObject, limit = ZIP_TEXT_E
   return inflateBounded(entry, limit, entryBudgets.get(entry));
 }
 
-/** The largest picture or file an archive import inflates into RAM at once. */
-const mediaEntryLimit = (): number => ZIP_MEDIA_ENTRY_LIMIT;
-
 /**
  * The bytes of one picture or file, or null when it declares or produces more
- * than the largest upload. Any other failure still throws.
+ * than the archive media limit. Any other failure still throws. Preview uses
+ * `verifyOnly` to check the stream and discard it without allocating a copy.
  */
-export async function zipEntryMedia(entry: JSZip.JSZipObject): Promise<Uint8Array<ArrayBuffer> | null> {
+export async function zipEntryMedia(entry: JSZip.JSZipObject, mode?: 'checksum' | 'verifyOnly'): Promise<Uint8Array<ArrayBuffer> | null> {
   try {
-    return await inflateBounded(entry, mediaEntryLimit());
+    return await inflateBounded(entry, ZIP_MEDIA_ENTRY_LIMIT, mode ? undefined : entryBudgets.get(entry), mode ?? 'media');
   } catch (err) {
     if (err instanceof ImportTooLargeError && !(err instanceof ImportBudgetError)) return null;
     throw err;
@@ -219,7 +241,7 @@ export async function zipEntryMedia(entry: JSZip.JSZipObject): Promise<Uint8Arra
 
 /** The import warning for the files `zipEntryMedia` skipped. */
 export function mediaTooLargeWarning(count: number): string {
-  return msg('mediaTooLarge', { count, size: formatBytes(mediaEntryLimit()) });
+  return msg('mediaTooLarge', { count, size: formatBytes(ZIP_MEDIA_ENTRY_LIMIT) });
 }
 
 /**
@@ -241,13 +263,13 @@ export async function gunzipText(
 
 /**
  * The bytes of one gzip-compressed picture or file (a KeePass attachment), or
- * null when it produces more than the largest upload, as `zipEntryMedia`.
+ * null when it produces more than the archive media limit, as `zipEntryMedia`.
  * With a `budget`, every byte it produces spends from it, and a spent budget
  * throws instead of skipping.
  */
 export async function gunzipMedia(data: Uint8Array<ArrayBuffer>, name: string, budget?: ImportBudget): Promise<Uint8Array<ArrayBuffer> | null> {
   try {
-    return await gunzipBounded(data, name, mediaEntryLimit(), budget);
+    return await gunzipBounded(data, name, ZIP_MEDIA_ENTRY_LIMIT, budget);
   } catch (err) {
     if (err instanceof ImportTooLargeError && !(err instanceof ImportBudgetError)) return null;
     throw err;
@@ -256,7 +278,7 @@ export async function gunzipMedia(data: Uint8Array<ArrayBuffer>, name: string, b
 
 /** True when a file of this many bytes is past the largest upload. */
 export function mediaTooLarge(bytes: number): boolean {
-  return bytes > mediaEntryLimit();
+  return bytes > ZIP_MEDIA_ENTRY_LIMIT;
 }
 
 async function gunzipBounded(data: Uint8Array<ArrayBuffer>, name: string, limit: number, budget?: ImportBudget): Promise<Uint8Array<ArrayBuffer>> {

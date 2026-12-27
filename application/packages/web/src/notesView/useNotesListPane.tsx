@@ -1,7 +1,9 @@
 import { lazyPart } from '../chunkLoad';
 import { LeakCheckAsk, leakCheckAskValue } from '../PasswordHealth';
-import { adoptLeakResults } from '../passwordLeaks';
+import { adoptLeakResults, resetPasswordLeaks } from '../passwordLeaks';
 import { NotesList } from '../NotesList';
+import { SearchCorrectionsContext } from '../search/SearchMetaStrip';
+import { SearchHighlights } from '../search/Highlights';
 import { setCheckInCardShown, setMedicationCardShown } from '../checkInCardSwitch';
 import { toLocalIso, type DayIndex, type DayEntry } from '../notesViewUtils';
 import { NinjaIcon } from '../ui';
@@ -14,6 +16,8 @@ import type { UserSettings, BindSetting } from '../userSettings';
 import type { useTemplates } from '../templates/useTemplates';
 import type { View } from '../views';
 import type { CanvasItemKind } from '../canvas/meta';
+import type { VaultItemType } from '../vaultExpiry';
+import type { CustomPresetId } from '../customPresets';
 import type { useCalendarData } from './useCalendarData';
 import type { TemplateTargetType } from '../templates/templateMeta';
 import type { NewMenuOption } from '../NewButton';
@@ -36,6 +40,7 @@ const CalendarAgendaLazy = lazyPart(() => import('../CalendarAgenda').then((m) =
  * The notes list of every view that lists items, with the Home pane and the Calendar agenda in their views.
  */
 export function useNotesListPane(args: {
+  taskPort: import('./useStandalone').TaskPort;
   shell: ReturnType<typeof useShellState>;
   settingsBag: ReturnType<typeof useSettingsState>;
   storageQuota: ReturnType<typeof useStorageQuota>;
@@ -50,6 +55,7 @@ export function useNotesListPane(args: {
   dashboardPane: { body: JSX.Element; } | undefined;
   checkInCardList: readonly LocalNote[];
   isNoteLocked: (n: LocalNote) => boolean;
+  requestPinGate: (run: () => Promise<void>, purpose: 'unlock') => void;
   refresh: () => Promise<LocalNote[]>;
   revealNote: (match: LocalNote, opts?: { openBookmark?: boolean; }) => void;
   runSync: () => Promise<void>;
@@ -90,7 +96,7 @@ export function useNotesListPane(args: {
   buildNoteMenu: (n: LocalNote, opts?: { alone?: boolean; }) => ContextMenuItem[];
   beginLongPress: (id: string) => void;
   cancelLongPress: () => void;
-  handleNew: (vaultType?: 'login' | 'card' | 'identity' | 'ssh-key' | 'wifi' | 'persona', overrideView?: View, overrideFolderId?: string | null, overrideStarred?: boolean, template?: 'kanban', titleOverride?: string, loginUrl?: string, skipEmptyReuse?: boolean, skipDefaultTemplate?: boolean, canvasKind?: CanvasItemKind) => Promise<string | undefined>;
+  handleNew: (vaultType?: VaultItemType, overrideView?: View, overrideFolderId?: string | null, overrideStarred?: boolean, template?: 'kanban', titleOverride?: string, loginUrl?: string, skipEmptyReuse?: boolean, skipDefaultTemplate?: boolean, canvasKind?: CanvasItemKind, options?: { listDocument?: boolean; onCreated?: (id: string) => void; customPreset?: CustomPresetId }) => Promise<string | undefined>;
   calendar: ReturnType<typeof useCalendarData>['calendar'];
   buildPillarTemplateOptions: (targetType: TemplateTargetType) => NewMenuOption[];
   tShell: TFunction<"translation", undefined>;
@@ -108,10 +114,11 @@ export function useNotesListPane(args: {
   displayStorageUsedBytes: number;
   openStorageUsage: () => void;
   bind: BindSetting;
+  trackersVisible: boolean;
 }) {
   const {
     shell, settingsBag, storageQuota, noteLists, scopeBag, focusList, displayState, calendarItems, checkInCards,
-    buildSelectionMore, placeScope, dashboardPane, checkInCardList, isNoteLocked, refresh, revealNote, runSync, templates,
+    buildSelectionMore, placeScope, dashboardPane, checkInCardList, isNoteLocked, requestPinGate, taskPort, refresh, revealNote, runSync, templates,
     showTextless, mutateSettings, openStatistics, handleSelectView, importOffer, activeFolderName, openBookmark, handleTrash,
     listHeaderLabel, searchInputRef, mobileTabIndex, effectiveViewMode, selectionMode, selectedIds, selectionAllStarred,
     selectionAllArchived, clearSelection, deselectAll, selectAllVisible, toggleSelected, rangeSelect, handleBulkFavorite,
@@ -119,7 +126,7 @@ export function useNotesListPane(args: {
     handleBulkRestore, requestBulkDelete, handleRowClick, openRowMenu, ctxMenu, buildNoteMenu, beginLongPress, cancelLongPress,
     handleNew, calendar, buildPillarTemplateOptions, tShell, openQuickAdd, onUploadTotp, onScanTotp, auth, setShowUpgrade, calendarDays,
     calendarExtras, calendarItemMenu, tabsShown, handleEmptyTrash, canvasNewOptions, displayStorageUsedBytes, openStorageUsage,
-    bind,
+    bind, trackersVisible,
   } = args;
   const {
     setDrawerOpen, view, selectedId, selectedTag, setSelectedFolder, setSelectedTag, search, setSearch, setImportExportModal,
@@ -130,7 +137,7 @@ export function useNotesListPane(args: {
   const { datedLists, liveNotes, trashedNotes } = noteLists;
   const { checkInIds, journalMoods } = scopeBag;
   const { listFocus, hiddenCheckInCount, listTrackerFocus } = focusList;
-  const { hiddenInAllCount, otherSpaceLine, markdownBridge, displayNotes, vaultCounts, canvasCounts } = displayState;
+  const { hiddenInAllCount, otherSpaceLine, markdownBridge, displayNotes, vaultCounts, canvasCounts, fuzzyCorrections, searchHighlight, searchPending } = displayState;
   const { openCalendarCreate, handleBackfillDate, openCalendarItem, inspectCalendarItem, createDatedItem } = calendarItems;
   const {
     checkInCard, medicationCard, cardPlace, checkInCardOn, medicationPlace, medicationSetUp, medicationCardOn,
@@ -138,15 +145,22 @@ export function useNotesListPane(args: {
   } = checkInCards;
   // The Vault picker's "Check all logins for leaks", like a login's own check;
   // its saved results feed the Leaked passwords filter and Home's Vault score.
-  useEffect(() => adoptLeakResults(userSettings.leakResults), [userSettings.leakResults]);
+  // Leak checks off: no saved hits, so the Leaked filter has nothing to show.
+  useEffect(() => resetPasswordLeaks, [auth.pubkey]);
+  useEffect(() => adoptLeakResults(userSettings.leakChecks ? userSettings.leakResults : null), [auth.pubkey, userSettings.leakChecks, userSettings.leakResults]);
   const notesList = (
-    <LeakCheckAsk.Provider value={leakCheckAskValue(auth.isPro, userSettings, mutateSettings, setShowUpgrade)}>
+    <LeakCheckAsk.Provider value={leakCheckAskValue(auth, userSettings, mutateSettings, setShowUpgrade)}>
+    <SearchHighlights {...searchHighlight}>
+    <SearchCorrectionsContext.Provider value={fuzzyCorrections}>
     <NotesList
       selectionMore={buildSelectionMore}
       place={placeScope}
       dashboard={dashboardPane}
       checkInCard={<>{checkInCard}{medicationCard}</>}
       today={{ checkIn: !!checkInCard, medication: !!medicationCard, notes: checkInCardList, isGated: isNoteLocked, medications: userSettings.medications }}
+      shutViews={settingsBag.shutViews}
+      requestPinGate={requestPinGate}
+      taskPort={taskPort}
       onRestoredCopy={(id) => {
         void (async () => {
           const fresh = (await refresh()).find((n) => n.id === id);
@@ -163,16 +177,16 @@ export function useNotesListPane(args: {
         checked: medicationCardOn,
         onChange: setMedicationCardShown,
       } : undefined}
-      checkInToggle={checkInIds.size > 0 && !listFocus ? {
+      checkInToggle={trackersVisible && checkInIds.size > 0 && !listFocus ? {
         on: showTextless,
         onChange: (on: boolean) => mutateSettings((prev) => ({ ...prev, checkIn: { ...prev.checkIn, showTextless: on } })),
       } : undefined}
       hiddenCheckIns={hiddenCheckInCount}
       hiddenInAll={hiddenInAllCount}
       otherSpaceLine={otherSpaceLine}
-      journalMoods={journalMoods}
-      journalDayWellness={journalDayWellness}
-      onOpenStats={() => openStatistics(listFocus?.id)}
+      journalMoods={trackersVisible ? journalMoods : undefined}
+      journalDayWellness={trackersVisible ? journalDayWellness : undefined}
+      onOpenStats={() => openStatistics(trackersVisible ? listFocus?.id : undefined)}
       trackerFocus={listTrackerFocus}
       onSelectView={handleSelectView}
       hiddenViews={userSettings.hiddenViews}
@@ -195,6 +209,7 @@ export function useNotesListPane(args: {
       listHeaderLabel={listHeaderLabel}
       search={search}
       setSearch={setSearch}
+      searchPending={searchPending}
       searchInputRef={searchInputRef}
       mobileTabIndex={mobileTabIndex}
       listPrefs={listPrefs}
@@ -226,7 +241,7 @@ export function useNotesListPane(args: {
       onLongPressStart={beginLongPress}
       onLongPressEnd={cancelLongPress}
       isNoteLocked={isNoteLocked}
-      onNew={(vaultType, overrideView, template) => void handleNew(vaultType, overrideView, undefined, view === 'starred', template)}
+      onNew={(vaultType, overrideView, template, customPreset) => void handleNew(vaultType, overrideView, undefined, view === 'starred', template, undefined, undefined, false, false, undefined, customPreset ? { customPreset } : undefined)}
       onCreateEvent={() => openCalendarCreate(calendar.focus || toLocalIso(new Date()))}
       pillarTemplateOptions={
         view === 'journal'
@@ -295,6 +310,8 @@ export function useNotesListPane(args: {
       autoDeleteTrashDays={userSettings.autoDeleteTrashDays}
       onAutoDeleteTrashDaysChange={bind('autoDeleteTrashDays').onChange}
     />
+    </SearchCorrectionsContext.Provider>
+    </SearchHighlights>
     </LeakCheckAsk.Provider>
   );
   return { notesList };

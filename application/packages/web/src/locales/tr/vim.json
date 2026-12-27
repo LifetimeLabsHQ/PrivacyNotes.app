@@ -1,0 +1,91 @@
+{
+  "write": {
+    "saved": "Kaydedildi.",
+    "autosaved": "Zaten otomatik olarak kaydedildi.",
+    "changedOnDisk": "Kaydedilmedi: dosya diskte değişti.",
+    "failed": "Kaydedilmedi. Metniniz hâlâ burada."
+  },
+  "clipboard": {
+    "readFailed": "Vim panoyu okuyamadı. Bunun yerine her zamanki gibi yapıştırın.",
+    "reading": "Vim panoyu okumayı bekliyor. Esc iptal eder.",
+    "pasteDropped": "Pano yapıştırılmadı: yapıştırılacağı yerdeki metin bu sırada değişti.",
+    "writeFailed": "Vim panoya yazamadı. Metin hâlâ yazmaçta.",
+    "inNormal": "Vim, :normal içinde panoyu okumaz."
+  },
+  "map": {
+    "invalid": "Geçersiz tuş eşlemesi: {{input}}",
+    "none": "Böyle bir tuş eşlemesi yok: {{input}}",
+    "empty": "Tuş eşlemesi bulunamadı",
+    "noKey": "Eklenmedi, burada hiçbir tuş {{input}} göndermiyor"
+  },
+  "unsupported": "Desteklenmiyor: {{input}}",
+  "noFormatted": "Burada biçimlendirilmiş görünüm yok",
+  "nestedGlobal": "Çalıştırılmadı: başka bir :g veya :v içinde :g veya :v kullanılamaz.",
+  "interrupted": "Kesildi",
+  "err": {
+    "address": "E14: Geçersiz adres",
+    "expr": "E15: Geçersiz ifade",
+    "range": "E16: Geçersiz aralık",
+    "noInsert": "E29: Henüz eklenmiş metin yok",
+    "noPrevSub": "E33: Önceki değiştirme düzenli ifadesi yok",
+    "noPrevRe": "E35: Önceki düzenli ifade yok",
+    "moveIntoSelf": "E134: Bir satır aralığı kendi içine taşınamaz",
+    "markName": "E191: Bağımsız değişken bir harf veya ileri/geri tırnak olmalıdır",
+    "hitTop": "E384: Arama BAŞA ulaştı, eşleşme bulunamadı: {{pattern}}",
+    "hitBottom": "E385: Arama SONA ulaştı, eşleşme bulunamadı: {{pattern}}",
+    "argRequired": "E471: Bağımsız değişken gerekli",
+    "positive": "E487: Bağımsız değişken pozitif olmalıdır",
+    "noBang": "E477: ! kullanılamaz",
+    "noRange": "E481: Aralık kullanılamaz",
+    "trailing": "E488: Fazladan karakterler: {{input}}",
+    "markNotSet": "Hata: İşaret ayarlanmamış",
+    "delmarksArg": "Bağımsız değişken gerekli"
+  },
+  "substituted_other": "{{count}} satırda {{subs}} değişiklik",
+  "matchedOne": "1 satırda 1 eşleşme",
+  "matched_other": "{{count}} satırda {{subs}} eşleşme",
+  "patternNotFound": "E486: Desen bulunamadı: {{pattern}}",
+  "regex": {
+    "unmatched": "{{code}}: Eşleşmeyen {{atom}}",
+    "brace": "E554: \\{...} içinde söz dizimi hatası",
+    "backref": "E65: Geçersiz geri başvuru",
+    "multi": "E871: (NFA düzenli ifade) Bir yineleyiciden sonra başka bir yineleyici gelemez",
+    "misplaced": "E866: (NFA düzenli ifade) Yanlış yerleştirilmiş {{char}}",
+    "invalid": "E383: Geçersiz arama dizesi: {{pattern}}"
+  },
+  "nothingIn": "E353: {{name}} yazmacında hiçbir şey yok",
+  "wrapBottom": "arama SONA ulaştı, BAŞTAN devam ediliyor",
+  "wrapTop": "arama BAŞA ulaştı, SONDAN devam ediliyor",
+  "yanked": "{{n}} satır kopyalandı{{into}}",
+  "yankedBlock": "{{n}} satırlık blok kopyalandı{{into}}",
+  "yankedInto": " (\"{{name}})",
+  "moreLines": "{{n}} satır daha fazla",
+  "fewerLines": "{{n}} satır daha az",
+  "shifted_other": "{{n}} satır ({{dir}}) {{count}} kez kaydırıldı",
+  "registersHeader": "Tür Ad İçerik",
+  "mode": {
+    "insert": "-- EKLE --",
+    "insertOne": "-- (ekle) --",
+    "replace": "-- DEĞİŞTİR --",
+    "visual": "-- GÖRSEL --",
+    "visualLine": "-- GÖRSEL SATIR --",
+    "visualBlock": "-- GÖRSEL BLOK --"
+  },
+  "recording": "kaydediliyor @{{name}}",
+  "set": {
+    "unknown": "Bilinmeyen seçenek: {{input}}",
+    "value": "Geçersiz bağımsız değişken: {{input}}",
+    "number": "= işaretinden sonra sayı gerekli: {{input}}",
+    "positive": "Bağımsız değişken pozitif olmalıdır: {{input}}",
+    "trailing": "Fazladan karakterler: {{input}}",
+    "character": "Geçersiz karakter <{{character}}>: {{input}}",
+    "noEffect": "Burada etkisi yok: {{input}}"
+  },
+  "vimrc": {
+    "unknown": "Bilinmeyen komut: {{input}}",
+    "tooBig": "vimrc 64 KB'tan büyük olduğu için hiçbiri uygulanmadı."
+  },
+  "shifted_one": "{{n}} satır ({{dir}}) {{count}} kez kaydırıldı",
+  "matched_one": "{{count}} satırda {{subs}} eşleşme",
+  "substituted_one": "{{count}} satırda {{subs}} değişiklik"
+}

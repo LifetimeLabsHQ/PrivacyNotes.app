@@ -20,12 +20,14 @@ import { fillLogin, personasByRecentUse, typedInLogin, type PersonaSummary } fro
 import { loginPersonaId, withLoginPersona } from './loginBody';
 import { parsePersonaBody } from './personaBody';
 import { loadLocalSettings } from './userSettings';
+import { useSharedSpacesContext } from './collab/SharedSpacesContext';
+import { neutralSharedPwGen } from './passwordGen';
 import type { LoginField } from './loginExtras';
 
 /** A search field shows once there are more personas than this. */
 const SEARCH_FROM = 5;
 
-export function LoginPersona({ noteId, body, fields, isNew, locked, onBodyChange, onFieldsChange, chipSlot, questionSlot }: {
+export function LoginPersona({ noteId, body, fields, isNew, locked, onBodyChange, onFieldsChange, chipSlot, questionSlot, compact = false, openSignal = 0 }: {
   noteId: string;
   body: string;
   fields: LoginField[];
@@ -37,9 +39,15 @@ export function LoginPersona({ noteId, body, fields, isNew, locked, onBodyChange
   chipSlot?: HTMLElement | null;
   /** Where Replace what you typed? goes: a full-width row at the top of the login form. */
   questionSlot?: HTMLElement | null;
+  /** On phones (< sm), keep the unlinked trigger in VaultAddBar instead of crowding the top tag row. */
+  compact?: boolean;
+  /** Incrementing this opens the persona picker from an external chip (e.g. VaultAddBar on phones). */
+  openSignal?: number;
 }) {
   const { t } = useTranslation('common');
   const links = usePersonaLinks();
+  const { activeSpace } = useSharedSpacesContext();
+  const inSharedSpace = activeSpace !== null;
   // The latest links and draft for callbacks that run after a PIN gate or a
   // new persona's save, when the values captured at the click are old.
   const linksRef = useRef<PersonaLinks | null>(links);
@@ -49,6 +57,10 @@ export function LoginPersona({ noteId, body, fields, isNew, locked, onBodyChange
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [asking, setAsking] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (openSignal > 0 && !locked && PERSONAS_OFFERED) setOpen(true);
+  }, [openSignal, locked]);
 
   /** Link the draft to a persona, and fill it on a new login. */
   const apply = (personaId: string, replaceTyped: boolean, retried = false) => {
@@ -62,7 +74,9 @@ export function LoginPersona({ noteId, body, fields, isNew, locked, onBodyChange
       }
       return;
     }
-    const r = fillLogin(draft.current.body, draft.current.fields, parsePersonaBody(pBody), personaId, loadLocalSettings().pwGen, BIP39_WORDS, { replaceTyped, fill: isNew });
+    const rawPwGen = loadLocalSettings().pwGen;
+    const pwGen = inSharedSpace ? neutralSharedPwGen(rawPwGen) : rawPwGen;
+    const r = fillLogin(draft.current.body, draft.current.fields, parsePersonaBody(pBody), personaId, pwGen, BIP39_WORDS, { replaceTyped, fill: isNew });
     onBodyChange(noteId, r.body);
     if (isNew) onFieldsChange(r.fields);
   };
@@ -124,7 +138,7 @@ export function LoginPersona({ noteId, body, fields, isNew, locked, onBodyChange
     >
       {linked.title}
     </RowChip>
-  ) : !locked && PERSONAS_OFFERED ? (
+  ) : !compact && !locked && PERSONAS_OFFERED ? (
     <HoverLabel label={actionLabel} position="below" className="inline-flex shrink-0">
       <RowChip
         icon={<UserCircleDashed className="shrink-0" />}

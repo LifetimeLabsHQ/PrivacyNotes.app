@@ -1,5 +1,5 @@
 /**
- * The Web Lock every page that opens the vault holds for its life, so the
+ * The Web Lock held while a sign-in or a vault uses local data, so the
  * start wipe of an untrusted device's leftover (untrustedLeftover.ts) never
  * runs under a sign-in in any tab. Imports only the demo check: the sign-in
  * paths (auth.tsx, authOAuth.ts) take it at their first step.
@@ -19,10 +19,13 @@ export function localDataLocks(): LockManager | null {
   }
 }
 
-let held: Promise<void> | null = null;
+type Request = { ready: Promise<boolean>; release: () => void };
+let held: Request | null = null;
+let users = 0;
+let retained = false;
 let wipeSeen: string | null = null;
 
-function readWiped(): string | null {
+export function readWiped(): string | null {
   try {
     return localStorage.getItem(WIPED_AT);
   } catch {
@@ -30,51 +33,80 @@ function readWiped(): string | null {
   }
 }
 
-/**
- * Hold the shared lock for the rest of this page's life: a sign-in that runs
- * here, trusted or not, keeps another tab's start wipe away from its data.
- * Resolves once it is held, which waits for a wipe that runs. Never released
- * by hand: the page's end releases it, a crash included.
- */
-export function holdLocalDataLock(): Promise<void> {
-  if (isDemoMode()) return Promise.resolve();
-  const manager = localDataLocks();
-  if (!manager) return Promise.resolve();
-  if (!held) {
-    held = new Promise<void>((resolve) => {
-      manager
-        .request(LOCAL_DATA_LOCK, { mode: 'shared' }, () => {
-          wipeSeen = readWiped();
-          resolve();
-          return new Promise<never>(() => {});
-        })
-        .catch(() => resolve());
-    });
-  }
-  return held;
+function dropRequest(): void {
+  const request = held;
+  held = null;
+  request?.release();
 }
 
-/**
- * The lock for a path that opens the vault (auth.tsx): true once held, false
- * when a wipe in another tab still runs after `ms`. The request stays queued
- * either way, so the next attempt waits on the same one and no sign-in ever
- * runs beside a wipe.
- */
-export function waitForLocalDataLock(ms: number): Promise<boolean> {
+/** The vault, a device-limit screen, or a completed restore still needs the data. */
+export function retainLocalDataLock(): void {
+  void holdLocalDataLock();
+  retained = held !== null;
+}
+
+export function releaseLocalDataLock(): void {
+  retained = false;
+  if (!users) dropRequest();
+}
+
+/** A provider exchange can overlap the handshake it starts or a manual retry. */
+export function beginLocalDataUse(): () => void {
+  if (isDemoMode() || !localDataLocks()) return () => {};
+  users++;
+  void holdLocalDataLock();
+  return () => {
+    users--;
+    if (!users && !retained) dropRequest();
+  };
+}
+
+export function holdLocalDataLock(): Promise<boolean> {
+  if (held) return held.ready;
+  const manager = localDataLocks();
+  if (isDemoMode() || !manager) return Promise.resolve(true);
+  let answer!: (ok: boolean) => void;
+  let release!: () => void;
+  const ready = new Promise<boolean>((resolve) => { answer = resolve; });
+  const done = new Promise<void>((resolve) => { release = resolve; });
+  const request = { ready, release: () => { answer(false); release(); } };
+  held = request;
+  const failed = () => {
+    if (held === request) dropRequest();
+  };
+  try {
+    void manager.request(LOCAL_DATA_LOCK, { mode: 'shared' }, () => {
+      if (held !== request) return;
+      wipeSeen = readWiped();
+      answer(true);
+      return done;
+    }).catch(failed);
+  } catch {
+    failed();
+  }
+  return ready;
+}
+
+// A restore owns its queued writer, so it can cancel it without releasing other readers.
+export function waitForLocalDataLock(ms: number, writer?: Request): Promise<boolean> {
   return new Promise<boolean>((resolve) => {
-    const timer = setTimeout(() => resolve(false), ms);
-    void holdLocalDataLock().then(() => {
+    const timer = setTimeout(() => {
+      writer?.release();
+      resolve(false);
+    }, ms);
+    void (writer?.ready ?? holdLocalDataLock()).then((ok) => {
       clearTimeout(timer);
-      resolve(true);
+      resolve(ok);
     });
   });
 }
 
-
 /** A wipe ran: pages the back/forward cache restores reload (`watchRestoredPage`). */
 export function markLeftoverWiped(): void {
   try {
-    localStorage.setItem(WIPED_AT, String(Date.now()));
+    const next = String(Math.max(Date.now(), (Number(readWiped()) || 0) + 1));
+    localStorage.setItem(WIPED_AT, next);
+    wipeSeen = next;
   } catch {
     /* a restored page then cannot tell; it holds the lock again */
   }
@@ -89,18 +121,29 @@ export function markLeftoverWiped(): void {
  * no live sign-in and still guards this device's notes, so the test is
  * "held the lock", not "signed in".
  */
-export function watchRestoredPage(): void {
-  if (isDemoMode() || typeof window === 'undefined' || !localDataLocks()) return;
-  window.addEventListener('pageshow', (event) => {
+export function watchRestoredPage(pause?: () => () => void): () => void {
+  if (isDemoMode() || typeof window === 'undefined' || !localDataLocks()) return () => {};
+  let resume: (() => void) | undefined;
+  const restore = (event: PageTransitionEvent) => {
     if (!event.persisted || !held) return;
     const before = wipeSeen;
+    resume ??= pause?.();
     if (readWiped() !== before) {
       window.location.reload();
       return;
     }
-    held = null;
-    void holdLocalDataLock().then(() => {
-      if (wipeSeen !== before) window.location.reload();
+    dropRequest();
+    const ready = holdLocalDataLock();
+    void ready.then((ok) => {
+      if (held && held.ready !== ready) return;
+      if ((!ok && (retained || users)) || wipeSeen !== before) {
+        window.location.reload();
+        return;
+      }
+      resume?.();
+      resume = undefined;
     });
-  });
+  };
+  window.addEventListener('pageshow', restore);
+  return () => window.removeEventListener('pageshow', restore);
 }

@@ -12,7 +12,7 @@
   "custom": "사용자 지정",
   "customIcon": "사용자 지정 아이콘",
   "customYourIcons": "내 아이콘",
-  "uploadDropTitle": "사용자 지정 아이콘을 업로드하거나 끌어다 놓기",
+  "uploadDropTitle": "아이콘 업로드 또는 끌어놓기",
   "customHint": "PNG, SVG, WebP, JPG - 48x48 px로 자동 크기 조정되고 동기화돼요.",
   "customLimit": "한도에 도달했어요 (아이콘 {{max}}개). 더 추가하려면 하나를 제거하세요.",
   "customRemoveAria": "사용자 지정 아이콘 제거",

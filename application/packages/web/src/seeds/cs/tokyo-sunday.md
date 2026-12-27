@@ -15,7 +15,7 @@ Káva, pak dlouhá procházka čtvrtí, jejíž název jsem nedokázal přečís
 
 - [ ] Vrátit se na podzim
 
-Skončil jsem na křižovatce Šibuja po setmění. Stovky lidí přecházejí naráz, ze všech čtyř rohů, a nikdo do nikoho nestrčí. Díval jsem se, jak semafory třikrát projedou kolem, než jsem přešel sám.
+Skončil jsem na křižovatce Šibuja po setmění. Stovky lidí přecházejí naráz, ze všech čtyř rohů, a nikdo do nikoho nestrčí. Díval jsem se, jak se semafory třikrát vystřídají, než jsem přešel sám.
 
 > [!success]+ Co si odvážím
 > Osm a půl hodiny spánku a skóre **91**. Doma se to nestalo měsíce.

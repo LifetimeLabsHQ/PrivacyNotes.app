@@ -82,7 +82,7 @@ Carrega em `/` em qualquer nota para inserir um bloco. Carrega em `⌘K` para ch
 > - :icon[desktop] **Computador** - abre ao iniciar sessão, continua a correr na área de notificação e abre ficheiros `.md` com o PrivacyNotes.
 
 > [!fold]+ Plugins no dispositivo
-> Obtém cada um em Definições > Transferências. Funciona no teu dispositivo, sem nuvem.
+> Obtém cada um em Definições > Apps e plugins > Gerir plugins. Funciona no teu dispositivo, sem nuvem.
 >
 > - **Conexões inteligentes** (Pro) - notas relacionadas pelo significado, sugestões de etiquetas e pastas, e um detetor de notas e marcadores duplicados.
 > - **Texto em imagens** (Pro) - OCR para fotos e PDF digitalizados, em escritas latina, CJK, cirílica, árabe, tailandesa e coreana.
@@ -99,13 +99,13 @@ Carrega em `/` em qualquer nota para inserir um bloco. Carrega em `⌘K` para ch
 > - **Armazenamento próprio** (Beta) - guarda as tuas notas e ficheiros encriptados num armazenamento gerido por ti.
 
 > [!fold]+ Torna-o teu
-> - **Temas** - temas incorporados, da equipa e da comunidade, alguns com o seu próprio ícone da app, neve ou fogo de artifício. Cria o teu no Criador de temas e partilha-o como um código `pn1:`.
+> - **Temas** - temas incorporados, da equipa e da comunidade, alguns com o seu próprio ícone da app, neve ou fogo de artifício. Cria o teu no Editor de temas e partilha-o como um código `pn1:`.
 > - **Esquema** - separadores fixados que sincronizam, painéis lado a lado, Modo Zen, zoom da app, números de página.
 > - **Barras de ferramentas** - organiza a Barra de formatação e a Barra de ferramentas de desenho.
 > - **Tipografia** - os teus próprios tipos de letra, tamanho do texto, espaçamento entre linhas e largura do editor.
 > - **Cores** - uma cor e um ícone para qualquer pasta ou etiqueta.
 > - **Atalhos** - para escrever, desenhar e para o Ninja, com atalhos de uma só tecla e uma folha de consulta para imprimir.
-> - **Idioma** - a app fala o teu. Escolhe-o em Definições > Idioma.
+> - **Idioma** - a app fala o teu. Escolhe-o em Definições > Este dispositivo > Idioma.
 
 &nbsp;
 
@@ -121,12 +121,12 @@ Abre uma: [[Tokyo Trip Mind Map]] · [[How Encryption Works]] · [[Morning Ballo
 
 ## :icon[check-circle] Tarefas
 
-- [ ] Escreve a tua frase de recuperação, em **Definições > Segurança > Frase** :p[1] :remind[{{day+1}} 09:00]
+- [ ] Escreve a tua frase de recuperação, em **Definições > Privacidade e segurança > Frase** :p[1] :remind[{{day+1}} 09:00]
 - [ ] Traz as tuas notas antigas :p[2] :remind[{{day+2}}..{{day+4}} 09:00]
   - [ ] Carrega em Tab para criar uma subtarefa
 - [ ] Revisão semanal :p[3] :remind[{{day+7}} 09:00 weekly]
 - [ ] Marca-me para veres uma animação de caixa de verificação
-- [ ] Marca-me também. Escolhe as tuas favoritas ou desativa-as em Definições > Tarefas > Caixas de verificação
+- [ ] Marca-me também. Escolhe as tuas favoritas ou desativa-as em Definições > Tarefas
 - [x] Abre o teu espaço privado :done[{{day+0}} 09:00]
 
 > [!fold|completed]- Concluídas
@@ -380,7 +380,7 @@ Clica no fim desta linha e escreve uma palavra. A nota guarda-se sozinha.
 
 **Negrito**, *itálico*, ***ambos***, <u>sublinhado</u>, ~~rasurado~~, H<sub>2</sub>O, E = mc<sup>2</sup> e `código em linha`.
 
-<span style="font-size: 0.85em">Pequeno</span> · Normal · <span style="font-size: 1.25em">Grande</span> · <span style="font-size: 1.6em">Enorme</span> · <span style="font-family: ui-sans-serif, system-ui, sans-serif">Sans</span> · <span style="font-family: ui-serif, Georgia, Cambria, serif">Serif</span> · <span style="font-family: ui-monospace, SFMono-Regular, Menlo, monospace">Mono</span>
+<span style="font-size: 0.85em">Pequeno</span> · Normal · <span style="font-size: 1.25em">Grande</span> · <span style="font-size: 1.6em">Muito grande</span> · <span style="font-family: ui-sans-serif, system-ui, sans-serif">Sans</span> · <span style="font-family: ui-serif, Georgia, Cambria, serif">Serif</span> · <span style="font-family: ui-monospace, SFMono-Regular, Menlo, monospace">Mono</span>
 
 <span style="color: #868e96">Cinzento</span> · <span style="color: #e03131">Vermelho</span> · <span style="color: #e8590c">Laranja</span> · <span style="color: #f08c00">Amarelo</span> · <span style="color: #66a80f">Lima</span> · <span style="color: #2f9e44">Verde</span> · <span style="color: #0c8599">Azul-petróleo</span> · <span style="color: #1971c2">Azul</span> · <span style="color: #4263eb">Índigo</span> · <span style="color: #7048e8">Roxo</span> · <span style="color: #ae3ec9">Uva</span> · <span style="color: #c2255c">Rosa</span>
 

@@ -7,12 +7,13 @@ import { FIELD_CLASS, FieldLabel } from '../formFields';
 import { activeLocale, SUPPORTED_LOCALES } from '../i18n';
 import { Button, PluginSheet, ProgressBar, Select, StatusLine } from '../ui';
 import { audioSeconds, MAX_AUDIO_S } from './decodeAudio';
-import { cancelJob, dropJob, memoryLooksLow, onJobGone, startJob, useJobs, watchJob } from './jobs';
+import { cancelJob, dropJob, memoryLooksLow, onJobGone, startJob, useJobs, watchJob, type JobRun } from './jobs';
 import { checkKeptPlugin } from './pluginManager';
 import { pluginFlagOn, pluginState } from './pluginState';
 import { pluginEntry } from './registry';
 import { timeLeft } from './timeLeft';
 import { transcribe, type VoiceProgress } from './voice';
+import { attachmentIndexOn } from '../search/attachmentSearch';
 import type { VoiceRequest } from './pluginDoors';
 
 /**
@@ -33,6 +34,29 @@ onJobGone((id) => jobInserts.delete(id));
 const LONG_ON_PHONE_S = 120;
 
 const AUTO = 'auto';
+
+type Progress = (p: { done: number; total: number }) => void;
+
+/** The work of one request: the recording read, refused past an hour, transcribed, and kept for search inside files when that is on. */
+export function voiceRun(request: VoiceRequest, lang: string | null, engine: Parameters<typeof transcribe>[2], onProgress: (p: VoiceProgress, progress: Progress) => void): JobRun {
+  return async ({ signal, progress }) => {
+    const bytes = await request.load();
+    if (!bytes) throw new Error('failed');
+    // Over an hour is refused before the decode, on every engine.
+    if ((await audioSeconds(bytes, request.mimetype)) > MAX_AUDIO_S) throw new Error('audio-too-long');
+    signal.throwIfAborted();
+    const text = await transcribe(bytes.slice().buffer, lang, engine, signal, (p: VoiceProgress) => onProgress(p, progress));
+    if (attachmentIndexOn()) {
+      try {
+        const { keepJobText } = await import('../search/keepJobText');
+        await keepJobText(request, signal, { source: 'voice', text: String(text ?? '') });
+      } catch {
+        // Search inside files misses this one; the transcript itself is the result.
+      }
+    }
+    return text;
+  };
+}
 
 
 export function VoiceSheet({ request, noteId, resumeJob, isPro, onOpenCard, onClose }: {
@@ -101,22 +125,15 @@ export function VoiceSheet({ request, noteId, resumeJob, isPro, onOpenCard, onCl
     if (!request) return;
     const lang = language === AUTO ? null : language;
     started.current = null;
-    const next = startJob('voice', noteId, async ({ signal, progress }) => {
-      const bytes = await request.load();
-      if (!bytes) throw new Error('failed');
-      // Over an hour is refused before the decode, on every engine.
-      if ((await audioSeconds(bytes, request.mimetype)) > MAX_AUDIO_S) throw new Error('audio-too-long');
-      signal.throwIfAborted();
-      return transcribe(bytes.slice().buffer, lang, engine, signal, (p: VoiceProgress) => {
-        if (p.kind === 'apple-model') {
-          setModel(p.fraction);
-          return;
-        }
-        setModel(null);
-        if (started.current === null) started.current = { at: performance.now(), done: p.done };
-        progress({ done: p.done, total: p.total });
-      });
-    });
+    const next = startJob('voice', noteId, voiceRun(request, lang, engine, (p, progress) => {
+      if (p.kind === 'apple-model') {
+        setModel(p.fraction);
+        return;
+      }
+      setModel(null);
+      if (started.current === null) started.current = { at: performance.now(), done: p.done };
+      progress({ done: p.done, total: p.total });
+    }));
     jobInserts.set(next, request.insert);
     setJobId(next);
   };

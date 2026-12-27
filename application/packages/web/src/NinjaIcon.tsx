@@ -1,7 +1,6 @@
 // The Ninja mark, drawn on Phosphor's 24-unit grid (Phosphor has no ninja).
-// Two looks, like the logo (index.css, `.pn-ninja`):
-// - `theme`: one ink in the accent; `.pn-jump` hover or logo=original shows real colors.
-// - `real` (the homepage): the real colors, with a light rim in a dark theme.
+// Defaults to full real colors (`tone = 'real'`, ink face, amber bandana,
+// cream slit, with a light rim in dark themes); pass `tone="theme"` to tint it.
 
 /** The key's memory trick: ⌘K, K for Katana. English in every language on
  *  purpose: the K is the key's letter, so a translation would lose the joke.
@@ -11,7 +10,7 @@ export const KATANA_LINE = 'K for Katana';
  *  would say the K twice: "[⌘K] for Katana". */
 export const KATANA_AFTER_KEY = 'for Katana';
 
-export function NinjaIcon({ size = 16, tone = 'theme', className }: { size?: number; tone?: 'theme' | 'real'; className?: string }) {
+export function NinjaIcon({ size = 16, tone = 'real', className }: { size?: number; tone?: 'theme' | 'real'; className?: string }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" className={`pn-ninja${tone === 'real' ? ' pn-ninja-real' : ''}${className ? ` ${className}` : ''}`}>
       <path className="nj-band" d="M4.2 8.4C2.6 7.2 1.2 7.8.6 9.4c1.3-.5 2.3-.2 3.3.5z" />

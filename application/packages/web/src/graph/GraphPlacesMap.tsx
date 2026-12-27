@@ -10,7 +10,7 @@ import { createProtomapsStyle, ensureMapLibreReady, isMapAbortEvent } from '../m
 import { canReadPosition, readCurrentPosition } from '../currentPosition';
 import { openExternal } from '../openExternal';
 import { isLookColor } from '../itemStyles';
-import { trackBounds, type GeoTrack } from '../geoTrack';
+import { trackBounds, trackGeometry, type GeoTrack } from '../geoTrack';
 import { kindLookColor } from './GraphCanvas';
 import {
   CornersOut,
@@ -139,10 +139,7 @@ function buildTracksGeoJson(items: readonly PlacesMapItem[]) {
         properties: {
           id: item.id,
         },
-        geometry: {
-          type: 'LineString' as const,
-          coordinates: item.track!.points.map((pt) => [pt[1], pt[0]]),
-        },
+        geometry: trackGeometry(item.track!),
       })),
   };
 }
@@ -216,6 +213,20 @@ function isInBounds(bounds: LngLatBounds, lng: number, lat: number): boolean {
   if (nWest <= nEast) return nLng >= nWest && nLng <= nEast;
   // Bounds wrap across the antimeridian.
   return nLng >= nWest || nLng <= nEast;
+}
+
+function focusItemOnMap(map: MapLibreMap, item: PlacesMapItem, animate: boolean): void {
+  const tb = item.track ? trackBounds(item.track) : null;
+  if (tb && (tb.minLat !== tb.maxLat || tb.minLng !== tb.maxLng)) {
+    map.fitBounds(
+      [[tb.minLng, tb.minLat], [tb.maxLng, tb.maxLat]],
+      { padding: 72, maxZoom: 15, duration: animate ? 600 : 0 },
+    );
+  } else if (animate) {
+    map.flyTo({ center: [item.lng, item.lat], zoom: FOCUS_ZOOM, duration: 600 });
+  } else {
+    map.jumpTo({ center: [item.lng, item.lat], zoom: FOCUS_ZOOM });
+  }
 }
 
 function fitItemsOnMap(map: MapLibreMap, items: readonly PlacesMapItem[], animate: boolean, maxZoom = 14): void {
@@ -373,8 +384,6 @@ export default function GraphPlacesMap({
   darkRef.current = dark;
   const focusItemIdRef = useRef(effectiveFocusId);
   focusItemIdRef.current = effectiveFocusId;
-  const focusKeyRef = useRef(effectiveFocusKey);
-  focusKeyRef.current = effectiveFocusKey;
   const onSelectItemRef = useRef(onSelectItem);
   onSelectItemRef.current = onSelectItem;
   const onVisibleIdsChangeRef = useRef(onVisibleIdsChange);
@@ -506,10 +515,7 @@ export default function GraphPlacesMap({
 
       map.getCanvas().addEventListener('webglcontextlost', onContextLost);
 
-      if (initialFocus) {
-        didInitialFitRef.current = true;
-        lastFocusedKeyRef.current = focusKeyRef.current;
-      } else if (initialItems.length > 0) {
+      if (!initialFocus && initialItems.length > 0) {
         fitItemsOnMap(map, initialItems, false);
         didInitialFitRef.current = true;
       }
@@ -531,12 +537,12 @@ export default function GraphPlacesMap({
         }
       });
 
-      map.on('click', TRACKS_LINE_LAYER_ID, (ev) => {
-        const id = ev.features?.[0]?.properties?.['id'];
-        if (typeof id === 'string') {
-          ev.originalEvent?.stopPropagation?.();
-          onSelectItemRef.current(id);
-        }
+      map.on('click', (ev) => {
+        const id = map?.getLayer(TRACKS_LINE_LAYER_ID)
+          ? map.queryRenderedFeatures(ev.point, { layers: [TRACKS_LINE_LAYER_ID] })[0]?.properties?.['id']
+          : undefined;
+        if (typeof id === 'string') ev.originalEvent?.stopPropagation?.();
+        onSelectItemRef.current(typeof id === 'string' ? id : null);
       });
 
       map.on('dragstart', () => {
@@ -567,10 +573,6 @@ export default function GraphPlacesMap({
       map.on('zoomend', () => {
         scheduleClusterUpdateRef.current();
         emitVisibleIdsRef.current();
-      });
-
-      map.on('click', () => {
-        onSelectItemRef.current(null);
       });
 
       // After the first draw a missing tile is only a gap; before it, the map failed.
@@ -648,15 +650,7 @@ export default function GraphPlacesMap({
     if (!didInitialFitRef.current && items.length > 0) {
       const focusTarget = effectiveFocusId ? items.find((item) => item.id === effectiveFocusId) : undefined;
       if (focusTarget) {
-        const tb = focusTarget.track ? trackBounds(focusTarget.track) : null;
-        if (tb && (tb.minLat !== tb.maxLat || tb.minLng !== tb.maxLng)) {
-          map.fitBounds(
-            [[tb.minLng, tb.minLat], [tb.maxLng, tb.maxLat]],
-            { padding: 72, maxZoom: 15, duration: 0 },
-          );
-        } else {
-          map.jumpTo({ center: [focusTarget.lng, focusTarget.lat], zoom: FOCUS_ZOOM });
-        }
+        focusItemOnMap(map, focusTarget, false);
         lastFocusedKeyRef.current = effectiveFocusKey;
       } else {
         fitItemsOnMap(map, items, false);
@@ -706,19 +700,7 @@ export default function GraphPlacesMap({
     lastFocusedKeyRef.current = effectiveFocusKey;
     didInitialFitRef.current = true;
     didPostLoadFitRef.current = true;
-    const tb = target.track ? trackBounds(target.track) : null;
-    if (tb && (tb.minLat !== tb.maxLat || tb.minLng !== tb.maxLng)) {
-      map.fitBounds(
-        [[tb.minLng, tb.minLat], [tb.maxLng, tb.maxLat]],
-        { padding: 72, maxZoom: 15, duration: 600 },
-      );
-    } else {
-      map.flyTo({
-        center: [target.lng, target.lat],
-        zoom: FOCUS_ZOOM,
-        duration: 600,
-      });
-    }
+    focusItemOnMap(map, target, true);
   }, [effectiveFocusId, effectiveFocusKey, items, mapFailed]);
 
   async function handleLocateMe() {

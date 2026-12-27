@@ -12,6 +12,7 @@ import {
   isValidPhrase,
   type SupabaseClient,
 } from '@notes/shared';
+import { forgetMassDeleteState } from './massDelete';
 import { clearLocalDataKey } from './localKey';
 import './bridge/bridgeNative';
 import {
@@ -49,7 +50,8 @@ import {
 } from './trustStorage';
 import { wipeUntrustedLeftover } from './untrustedLeftover';
 import { dropSessionSeal, setSessionStorageName } from './sessionSeal';
-import { watchRestoredPage } from './localDataLock';
+import { resumeSync, syncState } from './sync/state';
+import { releaseLocalDataLock, watchRestoredPage } from './localDataLock';
 
 import './devices';
 import type { DeviceRow } from './devices';
@@ -76,6 +78,7 @@ import {
   endLiveSignIn,
   hasLiveSignIn,
   isWipeSignOutActive,
+  notifySignInEnded,
   signInStamp,
   signedOutSince,
   watchSignOutsElsewhere,
@@ -89,7 +92,9 @@ import {
   PHRASE_CHANGE_KEY,
   PUBKEY_OWNER_KEY,
   clearRegistrationMarker,
+  clearAccountTabState,
   hasPendingPhraseChange,
+  ownsLocalData,
 } from './authStorage';
 import { answerSessionUnbound } from './sessionUnbound';
 import './theme';
@@ -115,8 +120,9 @@ import { buildDeviceLimit } from './authDeviceLimit';
 import { buildReplacedState, buildPhraseAdoption } from './authPhraseReplaced';
 import { buildPhraseSignIn } from './authPhraseSignIn';
 import { buildLocalVault } from './authLocalVault';
-import { buildPhraseChange } from './authPhraseChange';
+import { buildPhraseChange, type ChangeStage } from './authPhraseChange';
 import { buildCustodyChoice } from './authCustodyChoice';
+import { wipeVim } from './vim/vimWipe';
 
 /**
  * "Trust this device" storage model:
@@ -167,7 +173,14 @@ const REGISTER_AGAIN_GAP_MS = 60_000;
 // database such a tab left is removed when nothing can sign in from it.
 purgeOlderTabCopies([PHRASE_STORAGE_KEY, PHRASE_CHANGE_KEY, OAUTH_FLAG_KEY, SHOW_PHRASE_ONCE_KEY, ...PIN_CACHE_KEYS, ...tabPinWrapKeys()]);
 void wipeUntrustedLeftover(AUTH_STORAGE_KEY);
-watchRestoredPage();
+watchRestoredPage(() => {
+  if (syncState.syncSuspended) return () => {};
+  suspendSync();
+  const generation = syncState.syncGeneration;
+  return () => {
+    if (generation === syncState.syncGeneration) resumeSync();
+  };
+});
 // The session is stored sealed while the app lock is armed.
 setSessionStorageName(AUTH_STORAGE_KEY);
 const supabase =
@@ -263,6 +276,8 @@ export type AuthState =
     }
   | {
       status: 'device_limit_reached';
+      priorOwner?: string | null;
+      afterRegistration?: () => Promise<void>;
       // Keep everything we need to retry registration after the user
       // revokes a device. Notably NOT the phrase in URL-addressable form
       // - this state is entirely in memory.
@@ -375,6 +390,8 @@ type AuthContextValue = {
      * removed is signed out instead of coming back (register-device).
      */
     byHand?: boolean,
+    handover?: SignInStamp,
+    syncOn?: boolean,
   ) => Promise<
     | { ok: true }
     /**
@@ -395,8 +412,8 @@ type AuthContextValue = {
   adoptNewPhrase: (
     phrase: string,
     trust: boolean,
-    opts?: { switchConfirmed?: boolean },
-  ) => Promise<{ ok: true } | { ok: false; reason: 'invalid' | 'replaced' | 'switch' | 'failed'; error?: string }>;
+    opts?: { switchConfirmed?: () => boolean },
+  ) => Promise<{ ok: true } | { ok: false; reason: 'switch'; confirmSwitch: () => boolean } | { ok: false; reason: 'invalid' | 'replaced' | 'failed'; error?: string }>;
   /**
    * The open vault's session and keys, for the phrase change's client calls
    * (phraseChange.ts: readChangeState, prepareChange). Null when no vault is
@@ -424,7 +441,7 @@ type AuthContextValue = {
   /** The lock screen's half of an unfinished change (LockScreen.tsx
    *  onPendingPhraseChange): the new phrase from the record's PIN wrap, once
    *  the server confirms the change landed; null otherwise. */
-  finishPhraseChangeWithPin: (pin: string) => Promise<string | null>;
+  finishPhraseChangeWithPin: ReturnType<typeof buildPhraseChange>['finishPhraseChangeWithPin'];
   /** From the `phrase_replaced` state of a custodial account: end older tabs,
    *  then the provider sign-in, which brings the new phrase from custody. */
   adoptWithProvider: (
@@ -444,7 +461,7 @@ type AuthContextValue = {
    * back to the network sign-in. Same eligibility and the same revoked
    * device trade as `tryFastBoot`, which does the work.
    */
-  unlockLocally: (phrase: string) => Promise<boolean>;
+  unlockLocally: (phrase: string, startedAt?: SignInStamp) => Promise<boolean>;
   /**
    * Create an encrypted vault locally on an installed app with zero backend
    * traffic (GitHub #862). Sets `localOnly` + `neverSynced`, pauses sync,
@@ -524,6 +541,7 @@ type AuthContextValue = {
     choice: 'custodial' | 'self-custody',
     /** The phrase length; only the self-custody path offers 24. */
     words?: 12 | 24,
+    syncOn?: boolean,
   ) => Promise<{ ok: true; phrase: string } | { ok: false; error: string }>;
   /**
    * From an `oauth_hydrate_failed` state: re-run hydration against the
@@ -556,6 +574,9 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [auth, setAuth] = useState<AuthState>({ status: 'loading' });
+  useEffect(() => {
+    if (auth.status === 'onboarding' || auth.status === 'oauth_hydrate_failed') releaseLocalDataLock();
+  }, [auth]);
   const mfaPrompt = useMfaPrompt();
 
   /**
@@ -662,7 +683,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // listeners below are registered once.
   const openPubkeyRef = useRef<string | null>(null);
   openPubkeyRef.current =
-    auth.status === 'authenticated' || auth.status === 'device_limit_reached' ? auth.pubkey : null;
+    auth.status === 'authenticated' || auth.status === 'device_limit_reached' || auth.status === 'phrase_replaced' ? auth.pubkey : null;
 
   // Pending backoff for a re-mint refused on quota. One timer at a
   // time; `attempt` drives the delay and resets the moment a re-mint
@@ -737,10 +758,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       void authenticateWithPhrase(phrase, method, undefined, undefined, false, undefined, startedAt, false)
         .then((ran) => {
-          // `false` means the concurrency mutex swallowed the call, so
+          // `skipped` means the concurrency mutex swallowed the call, so
           // nothing was proven - come back round rather than treating
           // it as success.
-          if (ran) {
+          if (ran !== 'skipped') {
             r.attempt = 0;
             setRemintBlocked(0);
           } else {
@@ -902,18 +923,39 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // between the server's answer and the new phrase's sign-in): once
         // the server confirms it landed, the new phrase replaces the stored
         // one before anything signs in.
-        const changed = hasPendingPhraseChange()
-          ? await phraseChangeModule()
-            .then((m) => m.finishPendingPhraseChange(supabase, { writeStoredPhrase: true }))
-            .catch(() => null)
-          : null;
-        if (changed) {
+        let changed: string | null = null;
+        let pendingAccount: string | undefined;
+        if (hasPendingPhraseChange()) {
+          // A record already foreign at boot can be discarded. A new owner
+          // arriving while the module loads must keep its own record.
+          const owner = () => { try { return localStorage.getItem(PUBKEY_OWNER_KEY); } catch { return null; } };
+          const initialOwner = owner();
+          const loading = () => authStateRef.current.status === 'loading';
+          changed = await phraseChangeModule()
+            .then((m) => !loading() || owner() !== initialOwner ? null : m.finishPendingPhraseChange(supabase, {
+              writeStoredPhrase: true, startedAt: bootStamp,
+              stillCurrent: (account) => {
+                if (!loading() || !ownsLocalData(account)) return false;
+                pendingAccount = account;
+                return true;
+              },
+            }))
+            .catch(() => null);
+          if (!loading()) return;
+          if (signedOutSince(bootStamp) || owner() !== initialOwner || (pendingAccount !== undefined && !ownsLocalData(pendingAccount))) {
+            setAuth({ status: 'onboarding' });
+            return;
+          }
+        }
+        if (changed && pendingAccount) {
           phrase = changed;
           // Older tabs of this browser still hold the replaced phrase: the
           // notice ends them, and this boot goes on under a stamp taken
           // after it, as the changing tab does (6.6).
           announceSignOut();
           bootStamp = signInStamp();
+          const expectedOwner = pendingAccount;
+          bootStamp = { ...bootStamp, expectedOwner, stillCurrent: () => ownsLocalData(expectedOwner) };
         } else if (isWrappedEnvelope(stored)) {
           const opened = await unwrapStoredEnvelope(stored, { interactive: true });
           if (!opened || !isValidPhrase(opened)) {
@@ -961,10 +1003,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // (VPN, flaky mobile data, Cloudflare block) doesn't trap the
         // user on the loading screen indefinitely.
         const AUTH_TIMEOUT_MS = 15_000;
+        const boot = new AbortController();
+        bootStamp = { ...bootStamp, bootSignal: boot.signal };
         withMfaAwareTimeout(
           authenticateWithPhrase(phrase, method, undefined, undefined, false, undefined, bootStamp, false),
           AUTH_TIMEOUT_MS,
-          () => { throw new Error('Auth timed out - network may be unreachable.'); },
+          () => {
+            boot.abort();
+            throw new Error('Auth timed out - network may be unreachable.');
+          },
         ).catch(async (err) => {
           console.error('Auto sign-in failed:', err);
           // The account replaced this phrase. Not the sign-in screen: that
@@ -1067,6 +1114,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const startedAt = signInStamp();
     clearRegistrationMarker();
     r.running = authenticateWithPhrase(phrase, method, undefined, undefined, false, undefined, startedAt, false)
+      .then(outcome => outcome === 'authenticated')
       .catch((err: unknown) => {
         backgroundAuthFailed(err, phrase, method, startedAt);
         return false;
@@ -1094,22 +1142,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     function onOwnerChange(e: StorageEvent) {
       if (e.key !== PUBKEY_OWNER_KEY || !e.newValue) return;
+      const mine = openPubkeyRef.current ?? authenticatingRef.current?.pubkey ?? null;
+      if (mine === e.newValue) return;
       // A pass from this tab's account can be in flight while the other
       // tab takes over the shared storage. The generation bump strips
       // it of its remaining writes (push boundaries, cursor persist);
       // the next authentication in this tab calls resumeSync.
       suspendSync();
-      // A pending re-mint would authenticate into the storage the other
-      // tab now owns.
+      // A pending re-mint would authenticate into the other tab's storage.
       cancelRemintRetry();
-      // Nor may this tab's account write its phrase over theirs, whether its
-      // vault is open or its sign-in is still running. A marker put back to
-      // this tab's own account takes nothing away.
-      const mine = openPubkeyRef.current ?? authenticatingRef.current?.pubkey ?? null;
       if (mine !== null && mine !== e.newValue) endLiveSignIn();
-      // The screen of a replaced phrase acts for the shared storage too (its
-      // adoption signs older tabs out and its provider path removes the
-      // doors), so it lets go the same way.
+      if (mine !== null) onSignOutElsewhere(true);
       setAuth((prev) =>
         (prev.status === 'authenticated' || prev.status === 'device_limit_reached' || prev.status === 'phrase_replaced') && prev.pubkey !== e.newValue
           ? { status: 'onboarding' }
@@ -1120,21 +1163,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // reads. Follow it to the signed-out screen: left open, this tab's next
     // sync pass reads the emptied device as one with no door and writes the
     // phrase back. The other tab ran the wipe, so this one only lets go.
-    function onSignOutElsewhere() {
-      // Notices arrive late, and can arrive twice. A sign-in newer than every
-      // notice stays, and so does an authentication that began after the
-      // latest one. Older work in this tab is refused by the notice itself,
-      // so nothing here has to end it.
-      if (hasLiveSignIn()) return;
-      const authenticating = authenticatingRef.current;
-      if (authenticating && !signedOutSince(authenticating.stamp)) return;
-      suspendSync();
-      cancelRemintRetry();
+    function onSignOutElsewhere(ownerChanged = false) {
+      if (!ownerChanged) {
+        // Notices arrive late, and can arrive twice. A sign-in newer than every
+        // notice stays, and so does an authentication that began after the
+        // latest one. Older work in this tab is refused by the notice itself,
+        // so nothing here has to end it.
+        if (hasLiveSignIn()) return;
+        const authenticating = authenticatingRef.current;
+        if (authenticating && !signedOutSince(authenticating.stamp)) return;
+        notifySignInEnded();
+        suspendSync();
+        cancelRemintRetry();
+      }
+      forgetMassDeleteState();
       dismissMfaPrompt();
       setRevalidationExpired(false);
       releaseChangeHold();
       sessionRef.current = null;
-      const wipeActive = isWipeSignOutActive();
+      pendingSwitchWipe.current = null;
+      const wipeActive = !ownerChanged && isWipeSignOutActive();
       if (wipeActive) {
         const cur = authStateRef.current;
         if (cur.status === 'authenticated' || cur.status === 'device_limit_reached') {
@@ -1155,6 +1203,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       for (const store of [tabSecrets, sessionStorage]) {
         try {
           store.removeItem(PHRASE_STORAGE_KEY);
+          store.removeItem(PHRASE_CHANGE_KEY);
           store.removeItem(OAUTH_FLAG_KEY);
           store.removeItem('privacynotes.lastSync');
           for (let i = store.length - 1; i >= 0; i--) {
@@ -1168,8 +1217,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           /* storage unavailable: there is nothing to remove */
         }
       }
+      clearAccountTabState();
       clearTabPinWrapCopy();
+      wipeVim(wipeActive || ownerChanged || !isTrustedDevice() ? '' : undefined);
       dropSessionSeal();
+      if (ownerChanged) return;
       // A tab on an older bundle signs out without knowing every door this
       // bundle writes (the bound biometric record came later), and the next
       // start would open the signed-out account through the one it left. So
@@ -1224,14 +1276,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const replacedPubkey = auth.status === 'phrase_replaced' ? auth.pubkey : null;
   useEffect(() => {
     if (replacedPubkey === null || !hasPendingPhraseChange()) return;
+    const startedAt = signInStamp();
+    const current = () => authStateRef.current.status === 'phrase_replaced' && authStateRef.current.pubkey === replacedPubkey
+      && !signedOutSince(startedAt) && ownsLocalData(replacedPubkey);
     void (async () => {
       let phrase: string | null = null;
       try {
-        phrase = await (await phraseChangeModule()).finishPendingPhraseChange(supabase, { writeStoredPhrase: true });
+        const pc = await phraseChangeModule();
+        if (!current()) return;
+        phrase = await pc.finishPendingPhraseChange(supabase, {
+          writeStoredPhrase: true, startedAt,
+          stillCurrent: (account) => account === replacedPubkey && current(),
+        });
       } catch {
         phrase = null;
       }
-      if (phrase && authStateRef.current.status === 'phrase_replaced') await adoptNewPhrase(phrase, isTrustedDevice());
+      if (phrase && current()) await adoptNewPhrase(phrase, isTrustedDevice());
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [replacedPubkey]);
@@ -1245,7 +1305,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const changeHoldRef = useRef<(() => void) | null>(null);
   // Where a change that did not finish stopped: its answer was lost, or the
   // sign-in with the new phrase failed.
-  const changeStageRef = useRef<'unknown' | 'sign_in' | null>(null);
+  const changeStageRef = useRef<ChangeStage>(null);
 
   function releaseChangeHold(): void {
     changeHoldRef.current?.();

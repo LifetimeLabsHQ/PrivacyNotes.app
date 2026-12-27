@@ -1,7 +1,7 @@
 /**
  * Line numbers (GitHub #727 follow-up): which Markdown line each block of a
  * formatted view starts on. The Markdown view numbers its own lines (the
- * marks copy in MarkdownSourceEditor.tsx); the formatted view and the split
+ * marks copy in sourceSurface/TextareaSurface.tsx); the formatted view and the split
  * view's preview put the same number beside each block (BlockLineNumbers.tsx),
  * so a number points at the same place on both sides. The pairing is the
  * scroll follow's (pairLinesToBlocks): a block is found by its first words.

@@ -12,6 +12,7 @@ import {
   emptyContact,
   type Contact,
 } from '../contactBody';
+import { CONTACT_VCARD_PRODID } from '../contactsVcard';
 import i18n from '../i18n';
 import { sniffImageFormat } from '../imageMetadata';
 import { normalizeTag } from '../notesRepo';
@@ -31,7 +32,7 @@ type Line = {
   name: string;
   /** The parameter text between the name and the colon, verbatim. */
   params: string;
-  /** TYPE values and the bare 2.1 parameters, upper-cased. */
+  /** TYPE values and bare 2.1 parameters, upper-cased except for profile labels. */
   types: string[];
   /** Bare `X-` parameters with their case kept: a 2.1 writer's custom
    *  label (`TEL;X-Fvfgghh:` from the AOSP contacts app). */
@@ -97,10 +98,11 @@ function parseLine(text: string): Line | null {
   const m = NAME.exec(raw);
   if (!m) return null;
   const params = semi < 0 ? '' : head.slice(semi + 1);
+  const profile = m[2]!.toUpperCase() === 'X-SOCIALPROFILE';
   const types: string[] = [];
   const customTypes: string[] = [];
   const named = new Map<string, string>();
-  for (const part of splitOutsideQuotes(params, ';')) {
+  for (const part of splitOutsideQuotes(profile ? decodeBinary(params, 'utf-8') : params, ';')) {
     // `TEL;:` is a parameter list holding one empty entry. Android writes it.
     if (!part.trim()) continue;
     const eq = part.indexOf('=');
@@ -112,7 +114,13 @@ function parseLine(text: string): Line | null {
     }
     const key = part.slice(0, eq).trim().toLowerCase();
     const value = part.slice(eq + 1).trim().replace(/^"(.*)"$/, '$1');
-    if (key === 'type') {
+    if (key === 'type' && profile) {
+      // A quoted social service is one label, even when it contains commas.
+      for (const t of splitOutsideQuotes(part.slice(eq + 1), ',')) {
+        const word = t.trim().replace(/^"(.*)"$/, '$1').trim();
+        if (word) types.push(word);
+      }
+    } else if (key === 'type') {
       for (const t of value.split(',')) if (t.trim()) types.push(t.trim().toUpperCase());
     } else if (!named.has(key)) {
       named.set(key, value);
@@ -245,7 +253,7 @@ const GOOGLE_LABEL_WORDS: Record<string, string> = {
 const GOOGLE_CONSTANT = /^[A-Z][A-Z0-9_]*$/;
 
 /** An X-ABLabel value as the label word it means. */
-function decodeLabel(raw: string): string {
+function decodeLabel(raw: string, profile: boolean): string {
   const label = unescapeText(raw).trim();
   const wrapped = APPLE_WRAPPED.exec(label);
   if (wrapped) {
@@ -257,7 +265,7 @@ function decodeLabel(raw: string): string {
     const key = inner.replace(/ /g, '');
     return Object.hasOwn(APPLE_LABEL_WORDS, key) ? APPLE_LABEL_WORDS[key]! : inner;
   }
-  if (GOOGLE_CONSTANT.test(label)) {
+  if (!profile && GOOGLE_CONSTANT.test(label)) {
     const spaced = label.toLowerCase().replace(/_/g, ' ');
     return Object.hasOwn(GOOGLE_LABEL_WORDS, label) ? GOOGLE_LABEL_WORDS[label]! : spaced;
   }
@@ -435,8 +443,9 @@ function readCard(lines: Line[], sink: PhotoSink): Card {
   }
   const groupLabel = (l: Line): string | undefined => {
     const raw = l.group ? labels.get(l.group) : undefined;
-    return raw === undefined ? undefined : decodeLabel(raw);
+    return raw === undefined ? undefined : decodeLabel(raw, l.name === 'X-SOCIALPROFILE');
   };
+  const appCard = lines.some((l) => l.name === 'PRODID' && l.value === CONTACT_VCARD_PRODID);
   const labelOf = (l: Line): string => groupLabel(l) ?? labelFromTypes(l.types, l.customTypes);
 
   // Single-valued properties keep their first value.
@@ -613,8 +622,10 @@ function readCard(lines: Line[], sink: PhotoSink): Card {
         return true;
       }
       case 'X-SOCIALPROFILE': {
-        const service = l.types.find((t) => t !== 'PREF') ?? '';
-        c.profiles.push({ label: service.toLowerCase(), value: text(l) });
+        const service = l.types.find((t) => t.toUpperCase() !== 'PREF')?.toLowerCase();
+        const appLabel = appCard ? labels.get(l.group) : undefined;
+        const label = appLabel === undefined ? service ?? groupLabel(l) ?? '' : unescapeText(appLabel);
+        c.profiles.push({ label, value: text(l) });
         return true;
       }
       case 'X-ANDROID-CUSTOM':
@@ -678,38 +689,67 @@ function revToIso(rev: string, fallback: string): string {
   return Number.isNaN(t) ? fallback : new Date(t).toISOString();
 }
 
+const CARD_BEGIN = /^BEGIN:VCARD\s*$/i;
+const CARD_END = /^END:VCARD\s*$/i;
 const QP_LINE = /^[^:]*;(?:ENCODING=)?QUOTED-PRINTABLE(?:[;:]|$)/i;
 
-/**
- * Raw file text to content lines: soft breaks joined, then folded lines
- * unfolded. Returns the lines and the count of lines nothing could attach.
- */
 /** A physical line that starts a property, as opposed to a bare value line. */
 const PROPERTY_START = /^(?:[A-Za-z0-9-]+\.)?[A-Za-z][A-Za-z0-9-]*[;:]/;
 
 /** An odd run of backslashes at the end of a line: a 2.1 writer's value break. */
-const BACKSLASH_BREAK = /(?<!\\)(?:\\\\)*\\$/;
+function hasValueBreak(line: string): boolean {
+  let i = line.length;
+  while (i > 0 && line[i - 1] === '\\') i--;
+  return (line.length - i) % 2 === 1;
+}
 
 function unfold(raw: string): { lines: string[]; orphans: number } {
   // Old iOS ended every folded photo line with CR CR LF; the second CR must
   // not become an empty line between a value and its continuation.
   const physical = raw.replace(/^\xEF\xBB\xBF/, '').replace(/\r\r\n/g, '\r\n').split(/\r\n|\r|\n/);
-  const joined: string[] = [];
+  const softJoined: string[] = [];
   for (let i = 0; i < physical.length; i++) {
     let line = physical[i]!;
     if (QP_LINE.test(line)) {
       while (line.endsWith('=') && i + 1 < physical.length) line = line.slice(0, -1) + physical[++i]!;
     }
-    // The AOSP contacts app breaks a long 2.1 value with a bare backslash at
-    // the end of the line; the break is a newline inside the value.
-    while (BACKSLASH_BREAK.test(line) && i + 1 < physical.length && !PROPERTY_START.test(physical[i + 1]!)) {
-      line = line.slice(0, -1) + '\\n' + physical[++i]!;
-    }
-    joined.push(line);
+    softJoined.push(line);
   }
+
   const lines: string[] = [];
   let orphans = 0;
-  for (const line of joined) {
+  let legacy = false;
+  for (let i = 0; i < softJoined.length; i++) {
+    let line = softJoined[i]!;
+    if (CARD_BEGIN.test(line)) {
+      // VERSION can follow the value that needs the legacy repair.
+      legacy = false;
+      for (let j = i + 1; j < softJoined.length; j++) {
+        let next = softJoined[j]!;
+        if (CARD_BEGIN.test(next) || CARD_END.test(next)) break;
+        if (!/^V/i.test(next)) continue;
+        while (j + 1 < softJoined.length && /^[ \t]/.test(softJoined[j + 1]!)) {
+          next += softJoined[++j]!.slice(1);
+        }
+        if (/^VERSION:/i.test(next)) {
+          legacy = /^VERSION:2\.1\s*$/i.test(next);
+          break;
+        }
+      }
+    } else if (CARD_END.test(line)) {
+      legacy = false;
+    }
+    // The AOSP contacts app breaks a long 2.1 value with a bare backslash at
+    // the end of the line; the break is a newline inside the value.
+    if (legacy && line.endsWith('\\')) {
+      const parts: string[] = [];
+      while (hasValueBreak(line) && i + 1 < softJoined.length && !PROPERTY_START.test(softJoined[i + 1]!)) {
+        parts.push(line.slice(0, -1));
+        line = softJoined[++i]!;
+      }
+      parts.push(line);
+      line = parts.join('\\n');
+    }
     if (line.startsWith(' ') || line.startsWith('\t')) {
       if (lines.length === 0) orphans++;
       else lines[lines.length - 1] += line.slice(1);
@@ -734,10 +774,10 @@ export async function parseVcard(file: File, onProgress?: (msg: string) => void)
   let current: string[] | null = null;
   let unread = orphans;
   for (const line of lines) {
-    if (/^BEGIN:VCARD\s*$/i.test(line)) {
+    if (CARD_BEGIN.test(line)) {
       if (current) cards.push(current);
       current = [];
-    } else if (/^END:VCARD\s*$/i.test(line)) {
+    } else if (CARD_END.test(line)) {
       if (current) cards.push(current);
       else unread++;
       current = null;

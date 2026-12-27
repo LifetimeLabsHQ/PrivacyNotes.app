@@ -1,7 +1,6 @@
-//! Open at login (Settings > System). auto-launch writes the entry each system
-//! reads at sign-in. It is called directly because tauri-plugin-autostart leaves
-//! the LaunchAgent's AssociatedBundleIdentifiers empty, so macOS lists a bare
-//! "privacynotes" executable in Login Items. `--autostart` shows no window until
+//! Open at login (Settings > System). On macOS we serialize the LaunchAgent
+//! with its bundle identifier so Login Items shows the app icon. Other systems
+//! use auto-launch to write the entry. `--autostart` shows no window until
 //! the web view says how (`finish_login_start`); `decide` in `tray.rs` is the rule.
 
 use auto_launch::{AutoLaunch, AutoLaunchBuilder};
@@ -133,6 +132,33 @@ fn switched_off_in_entry(text: &str) -> bool {
     text.lines().map(str::trim).any(|l| l == "Hidden=true" || l == "X-GNOME-Autostart-enabled=false")
 }
 
+#[cfg(target_os = "macos")]
+fn agent_plist(name: &str, identifier: &str, path: &str) -> Result<Vec<u8>, String> {
+    use plist::{Dictionary, Value};
+    let mut fields = Dictionary::new();
+    fields.insert("Label".into(), name.into());
+    fields.insert("AssociatedBundleIdentifiers".into(), Value::Array(vec![identifier.into()]));
+    fields.insert("ProgramArguments".into(), Value::Array(vec![path.into(), ARG.into()]));
+    fields.insert("RunAtLoad".into(), true.into());
+    let mut xml = Vec::new();
+    Value::Dictionary(fields).to_writer_xml(&mut xml).map_err(|e| e.to_string())?;
+    Ok(xml)
+}
+
+#[cfg(target_os = "macos")]
+fn enable_agent<R: Runtime>(app: &AppHandle<R>) -> Result<(), String> {
+    use tauri::Manager;
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    if !exe.is_absolute() || !exe.is_file() {
+        return Err("Missing app executable".into());
+    }
+    let name = &app.package_info().name;
+    let xml = agent_plist(name, &app.config().identifier, exe.to_str().ok_or("Invalid app path")?)?;
+    let dir = app.path().home_dir().map_err(|e| e.to_string())?.join("Library/LaunchAgents");
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    std::fs::write(dir.join(format!("{name}.plist")), xml).map_err(|e| e.to_string())
+}
+
 /// Write or remove the sign-in entry, and answer what the system now has.
 /// Refused in debug/dev builds so `target/debug/privacynotes` can never
 /// register itself to start at login.
@@ -140,7 +166,15 @@ fn switched_off_in_entry(text: &str) -> bool {
 pub fn set_autostart<R: Runtime>(app: AppHandle<R>, enabled: bool) -> Result<bool, String> {
     allow_autostart_for_build(is_dev_build())?;
     let launch = entry(&app)?;
-    if enabled { launch.enable() } else { launch.disable() }.map_err(|e| e.to_string())?;
+    if enabled {
+        // auto-launch embeds the executable path verbatim in LaunchAgent XML.
+        #[cfg(target_os = "macos")]
+        enable_agent(&app)?;
+        #[cfg(not(target_os = "macos"))]
+        launch.enable().map_err(|e| e.to_string())?;
+    } else {
+        launch.disable().map_err(|e| e.to_string())?;
+    }
     Ok(launch.is_enabled().unwrap_or(enabled))
 }
 
@@ -158,6 +192,18 @@ pub fn finish_login_start<R: Runtime>(app: AppHandle<R>, minimized: bool, tray: 
 #[cfg(test)]
 mod tests {
     use super::{allow_autostart_for_build, is_dev_build, switched_off_in_entry};
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn agent_path_is_one_literal_argument() {
+        let path = "/Applications/Work & Home <Test>/PrivacyNotes.app/Contents/MacOS/privacynotes";
+        let xml = super::agent_plist("PrivacyNotes", "app.privacynotes", path).unwrap();
+        let parsed = plist::Value::from_reader_xml(xml.as_slice()).unwrap();
+        let args = parsed.as_dictionary().unwrap()["ProgramArguments"].as_array().unwrap();
+        assert_eq!(args.len(), 2);
+        assert_eq!(args[0].as_string(), Some(path));
+        assert_eq!(args[1].as_string(), Some(super::ARG));
+    }
 
     /// Beta issue 200 (5): the rewrite at start keeps an entry the desktop
     /// switched off, and rewrites any other.

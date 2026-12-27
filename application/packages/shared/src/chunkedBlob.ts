@@ -8,7 +8,7 @@ import { hkdf } from '@noble/hashes/hkdf.js';
 import { sha256 } from '@noble/hashes/sha2.js';
 import { randomBytes } from '@noble/hashes/utils.js';
 import { xchacha20poly1305 } from '@noble/ciphers/chacha.js';
-import { UUID_SHAPE } from './crypto.js';
+import { bytesToHex, UUID_SHAPE } from './crypto.js';
 
 const utf8 = new TextEncoder();
 
@@ -156,7 +156,7 @@ export function partSealedRange(
     length: end - start,
     firstChunk,
     lastChunk,
-    includesTrailer: partNumber === totalParts,
+    includesTrailer: end > totalSealed - CHUNKED_TRAILER_BYTES,
   };
 }
 
@@ -221,6 +221,17 @@ export function parseChunkedTrailer(bytes: Uint8Array): ChunkedTrailer {
     salt: bytes.slice(20, 52),
     noncePrefix: bytes.slice(52, 68),
   };
+}
+
+/** A WebDAV commit marker alone is never a complete encrypted file. */
+export function isDetachedChunkedTrailer(bytes: Uint8Array): boolean {
+  if (bytes.length !== CHUNKED_TRAILER_BYTES) return false;
+  try {
+    parseChunkedTrailer(bytes);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -339,8 +350,11 @@ export async function sealChunkedPart(
       }
     }
     if (range.includesTrailer) {
-      out.set(trailerBytes, at);
-      at += trailerBytes.length;
+      // The last ciphertext can leave just enough room for a prefix of the trailer.
+      const start = chunkedSealedSize(trailer.plainSize, trailer.chunkSize) - trailerBytes.length;
+      const piece = trailerBytes.subarray(Math.max(0, range.start - start), range.end - start);
+      out.set(piece, at);
+      at += piece.length;
     }
     if (at !== out.length) {
       throw new Error(`Part ${partNumber} size mismatch: wrote ${at}, expected ${out.length}`);
@@ -465,12 +479,7 @@ export function createSha256HexHasher(): { update(chunk: Uint8Array): void; dige
       h.update(chunk);
     },
     digestHex() {
-      const bytes = h.digest();
-      let hex = '';
-      for (let i = 0; i < bytes.length; i++) {
-        hex += bytes[i]!.toString(16).padStart(2, '0');
-      }
-      return hex;
+      return bytesToHex(h.digest());
     },
   };
 }

@@ -1,23 +1,24 @@
-import { useRef, type MouseEvent } from 'react';
+import { useLayoutEffect, useRef, type MouseEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ArrowUp, ArrowDown } from '../icons';
 import { ContextMenu, useContextMenu } from '../ContextMenu';
-import { DRAG_SOURCE, DragGrip, DragPreview, DropLine, halfOf, nearestRow, usePointerReorder } from '../ui';
+import { DRAG_SOURCE, DragGrip, DragPreview, DropLine, IconButton, halfOf, nearestRow, usePointerReorder } from '../ui';
+import { TOUCH_TARGET } from '../touchTarget';
 import { SETTINGS_HELP } from '../settingsUI';
 import { ViewCheckBox } from '../SidebarOptionsPopover';
 import { allViewRows, moveView, viewRows } from '../viewRows';
+import { isSpaceSection } from '../spaces';
 import type { View } from '../views';
 import { isShownInAll } from '../userSettings';
 
 /**
- * The rows of the Sidebar and All table: a handle that drags the row to a new
- * place and opens Move up and Move down on a click, for the
- * keyboard and a finger, then the two checkboxes.
+ * The grip menu and visible arrows share the same moves and limits.
  */
-export function SidebarViewsBody({ hiddenViews, hiddenInAll, archivedInAll, onToggleHidden, onViewOrderChange }: {
+export function SidebarViewsBody({ hiddenViews, hiddenInAll, archivedInAll, spacesOn = false, onToggleHidden, onViewOrderChange }: {
   hiddenViews: View[];
   hiddenInAll: View[];
   archivedInAll: boolean;
+  spacesOn?: boolean;
   onToggleHidden: (field: 'hiddenViews' | 'hiddenInAll', key: View) => void;
   onViewOrderChange: (order: View[]) => void;
 }) {
@@ -27,6 +28,19 @@ export function SidebarViewsBody({ hiddenViews, hiddenInAll, archivedInAll, onTo
   const keys: View[] = rows.map((r) => r.key);
   const body = useRef<HTMLTableSectionElement>(null);
   const menu = useContextMenu();
+  const movedButton = useRef<HTMLButtonElement | null>(null);
+
+  // Moving a table row can drop focus. At an end only the reverse move remains.
+  useLayoutEffect(() => {
+    const button = movedButton.current;
+    if (!button) return;
+    movedButton.current = null;
+    const next = button.disabled
+      ? button.closest('[data-no-drag]')?.querySelector<HTMLButtonElement>('button:enabled')
+      : button;
+    next?.focus();
+  });
+
   type Slot = { overId: View; place: 'before' | 'after' };
   const orderFor = (id: string, slot: Slot): View[] => {
     const rest = keys.filter((k) => k !== id);
@@ -47,49 +61,72 @@ export function SidebarViewsBody({ hiddenViews, hiddenInAll, archivedInAll, onTo
     onDrop: (id, slot) => onViewOrderChange(orderFor(id, slot)),
   });
 
-  function openMoveMenu(e: MouseEvent<HTMLButtonElement>, key: View) {
+  function movesFor(key: View, at: number) {
+    return [
+      { label: t('editor:formatBar.moveUp'), icon: <ArrowUp />, disabled: at === 0, onSelect: () => onViewOrderChange(moveView(keys, key, at - 1)) },
+      { label: t('editor:formatBar.moveDown'), icon: <ArrowDown />, disabled: at === keys.length - 1, onSelect: () => onViewOrderChange(moveView(keys, key, at + 1)) },
+    ];
+  }
+
+  function openMoveMenu(e: MouseEvent<HTMLButtonElement>, moves: ReturnType<typeof movesFor>) {
     if (endedDrag()) return;
-    const at = keys.indexOf(key);
     const box = e.currentTarget.getBoundingClientRect();
     menu.open(
       { clientX: box.left, clientY: box.bottom + 4, preventDefault: () => e.preventDefault(), stopPropagation: () => e.stopPropagation() },
-      [
-        { label: t('editor:formatBar.moveUp'), icon: <ArrowUp />, disabled: at === 0, onSelect: () => onViewOrderChange(moveView(keys, key, at - 1)) },
-        { label: t('editor:formatBar.moveDown'), icon: <ArrowDown />, disabled: at === keys.length - 1, onSelect: () => onViewOrderChange(moveView(keys, key, at + 1)) },
-      ],
+      moves,
       e.detail === 0,
     );
   }
 
   return (
     <tbody ref={body}>
-      {rows.map((r) => {
+      {rows.map((r, index) => {
+        const moves = movesFor(r.key, index);
         const inAll = allViewRows(tShell).some((a) => a.key === r.key);
         const target = drag?.target?.overId === r.key ? drag.target : null;
         const alwaysShown = r.key === 'home';
         return (
-          <tr key={r.key} data-reorder-id={r.key} {...pressProps(r.key)} className={`group/drag relative border-t border-divider select-none ${drag?.id === r.key ? DRAG_SOURCE : ''}`}>
-            <td className="py-1.5">
+          <tr key={r.key} data-reorder-id={r.key} {...pressProps(r.key)} className={`group/drag relative border-t border-divider select-none hover:bg-pn/5 has-[:focus-visible]:bg-pn/5 ${drag?.id === r.key ? DRAG_SOURCE : ''}`}>
+            <td className="py-0.5">
               {target && <DropLine edge={target.place === 'before' ? 'top' : 'bottom'} />}
-              <span className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center max-[480px]:pt-1">
                 <DragGrip
                   variant="row"
                   active={drag?.id === r.key}
                   aria-label={t('editor:formatBar.optionsFor', { item: r.label })}
-                  tooltip={t('settings:ninjaGuide.actions.keys.move')}
                   {...pressProps(r.key, { grip: true })}
-                  onClick={(e) => openMoveMenu(e, r.key)}
-                  className="-ms-1"
+                  onClick={(e) => openMoveMenu(e, moves)}
+                  className={`-ms-1 ${TOUCH_TARGET}`}
                 />
-                <r.icon size={16} className="text-accent shrink-0" aria-hidden="true" />
-                {r.label}
-              </span>
+                <span className="flex min-w-0 items-center gap-2 px-2 [overflow-wrap:anywhere] max-[480px]:order-first max-[480px]:w-full max-[480px]:ps-0">
+                  <r.icon size={16} className="text-accent shrink-0" aria-hidden="true" />
+                  {r.label}
+                </span>
+                <span data-no-drag className="ms-auto flex shrink-0">
+                  {moves.map(({ label, icon, disabled, onSelect }) => (
+                    <IconButton
+                      key={label}
+                      hideTooltip
+                      label={`${label}: ${r.label}`}
+                      disabled={disabled}
+                      onClick={(e) => {
+                        movedButton.current = e.currentTarget;
+                        onSelect();
+                      }}
+                    >
+                      {icon}
+                    </IconButton>
+                  ))}
+                </span>
+              </div>
             </td>
-            <td className="text-center py-1.5">
+            <td className="text-center py-1.5 [@media(hover:none)]:py-0.5">
               {alwaysShown ? (
-                <span className="inline-flex items-center justify-center p-1 opacity-45" aria-label={`${t('settings:appearance.custom.seed.sidebar')}: ${r.label}`}>
+                <span className="inline-flex items-center justify-center p-1 opacity-80" aria-label={`${t('settings:appearance.custom.seed.sidebar')}: ${r.label}`}>
                   <ViewCheckBox checked />
                 </span>
+              ) : spacesOn && isSpaceSection(r.key) ? (
+                <span className={SETTINGS_HELP} aria-label={tShell('spaces.managedInSpaces')}>-</span>
               ) : (
                 <button
                   type="button"
@@ -98,13 +135,13 @@ export function SidebarViewsBody({ hiddenViews, hiddenInAll, archivedInAll, onTo
                   aria-checked={!hiddenViews.includes(r.key)}
                   aria-label={`${t('settings:appearance.custom.seed.sidebar')}: ${r.label}`}
                   onClick={() => onToggleHidden('hiddenViews', r.key)}
-                  className="inline-flex items-center justify-center p-1"
+                  className={`inline-flex items-center justify-center p-1 ${TOUCH_TARGET}`}
                 >
                   <ViewCheckBox checked={!hiddenViews.includes(r.key)} />
                 </button>
               )}
             </td>
-            <td className="text-center py-1.5">
+            <td className="text-center py-1.5 [@media(hover:none)]:py-0.5">
               {inAll ? (
                 <button
                   type="button"
@@ -113,7 +150,7 @@ export function SidebarViewsBody({ hiddenViews, hiddenInAll, archivedInAll, onTo
                   aria-checked={isShownInAll({ hiddenInAll, archivedInAll }, r.key)}
                   aria-label={`${t('shell:tagsRail.allItems')}: ${r.label}`}
                   onClick={() => onToggleHidden('hiddenInAll', r.key)}
-                  className="inline-flex items-center justify-center p-1"
+                  className={`inline-flex items-center justify-center p-1 ${TOUCH_TARGET}`}
                 >
                   <ViewCheckBox checked={isShownInAll({ hiddenInAll, archivedInAll }, r.key)} />
                 </button>

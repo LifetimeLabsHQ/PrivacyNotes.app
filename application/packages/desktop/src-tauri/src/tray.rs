@@ -1,20 +1,5 @@
-//! Keep running in the tray (GitHub #667). With the Settings switch on, the
-//! close button and minimize put the main window away instead of quitting or
-//! sitting on the taskbar, and an icon in the notification area brings it
-//! back: a left click (Windows; Linux delivers no tray clicks) or Open in its
-//! menu. Settings in the menu brings it back with Settings open (`pn-tray-settings`).
-//! Quit in the menu ends the app.
-//!
-//! Every show of the main window goes through `show` here: the first show at
-//! start (page load, the 5 s fallback, the answer for a start at sign-in) and
-//! each reveal. One pure `decide` says what to do, and `apply` puts the
-//! capture block on first, on every path (privacy_screen.rs). Both run on
-//! the main thread (`show_via`).
-//!
-//! The web view keeps running while the window is away, so desktop reminders
-//! still ring. `pn-tray` tells it when the window goes and comes back: the
-//! idle re-lock in `appReLock.ts` does not count time spent in the tray, so an
-//! app in the tray stays unlocked (the owner's choice, 2026-11-03).
+//! Tray mode keeps the web view running so reminders still ring. The `pn-tray`
+//! event excludes time in the tray from the idle lock timer.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, PoisonError};
@@ -29,11 +14,15 @@ const QUIT_ID: &str = "tray-quit";
 
 /// The Settings switch, as the web view last pushed it.
 static ON: AtomicBool = AtomicBool::new(false);
+/// Its Minimize to the tray sub-switch: off leaves a minimized window on the
+/// taskbar, and only the close button puts it away.
+static MINIMIZE: AtomicBool = AtomicBool::new(true);
 
 /// Turn tray mode on or off. The menu labels come from the web view, which
 /// holds the translations. Pushed at start and on every change of the switch.
 #[tauri::command]
-pub fn set_tray_mode<R: Runtime>(app: AppHandle<R>, enabled: bool, open: String, settings: String, quit: String) -> Result<(), String> {
+pub fn set_tray_mode<R: Runtime>(app: AppHandle<R>, enabled: bool, minimize: bool, open: String, settings: String, quit: String) -> Result<(), String> {
+    MINIMIZE.store(minimize, Ordering::SeqCst);
     // On only once the icon exists: a step below that fails would otherwise
     // leave close and minimize hiding the window with no icon to bring it
     // back (beta issue 174).
@@ -125,12 +114,13 @@ pub fn on_window_event<R: Runtime>(window: &Window<R>, event: &WindowEvent) {
             put_away(window);
         }
         WindowEvent::Resized(size)
-            if resize_means_minimized(
-                cfg!(target_os = "windows"),
-                size.width,
-                size.height,
-                window.is_minimized().unwrap_or(false),
-            ) =>
+            if MINIMIZE.load(Ordering::SeqCst)
+                && resize_means_minimized(
+                    cfg!(target_os = "windows"),
+                    size.width,
+                    size.height,
+                    window.is_minimized().unwrap_or(false),
+                ) =>
         {
             put_away(window)
         }
@@ -293,28 +283,25 @@ pub fn show<R: Runtime>(app: &AppHandle<R>, ask: Ask) {
         at_login,
         ask,
         window,
+        crate::gate::is_open,
     );
 }
 
-/// The decision and the calls on the window for one ask, all on the main
-/// thread. `run_on_main` runs the task at once when it is called there, and
-/// queues it when it is called from another thread (the 5 s timer). A window
-/// call from another thread is queued too, so the timer's flush and show used
-/// to wait in the queue while a show on the main thread (a second launch, a
-/// late Start minimized answer) ran first, after `privacy_screen::flush` had
-/// already given the pending block to the timer: that window showed with no
-/// capture block. On the main thread, each ask's flush and show run together,
-/// in the order the asks reach it.
+/// Keep `decide` and `apply` together on the main thread. Otherwise a reveal
+/// can overtake the timer after it takes the pending capture block and expose
+/// the first frame. See `the_capture_block_is_on_before_every_show_when_the_timer_shows_first`.
 fn show_via<W: MainWindow + Send + 'static>(
     run_on_main: impl FnOnce(Box<dyn FnOnce() + Send>),
     started: &'static Mutex<Started>,
     at_login: bool,
     ask: Ask,
     window: Option<W>,
+    prompt_open: impl FnOnce() -> bool + Send + 'static,
 ) {
     run_on_main(Box::new(move || {
         let show = {
             let mut now = started.lock().unwrap_or_else(PoisonError::into_inner);
+            if prompt_open() { return; }
             let (show, next) = decide(at_login, *now, ask);
             *now = next;
             show
@@ -527,12 +514,25 @@ mod tests {
         };
         let started: &'static Mutex<Started> = Box::leak(Box::new(Mutex::new(Started::default())));
         let (q, w) = (queue.clone(), window.clone());
-        thread::spawn(move || show_via(|task| q.send(task), started, at_login, Ask::Timer, Some(w))).join().unwrap();
+        thread::spawn(move || show_via(|task| q.send(task), started, at_login, Ask::Timer, Some(w), || false)).join().unwrap();
         let q = queue.clone();
-        show_via(|task| q.send(task), started, at_login, then, Some(window.clone()));
+        show_via(|task| q.send(task), started, at_login, then, Some(window.clone()), || false);
         queue.drain();
         let shows = window.shows.lock().unwrap().clone();
         shows
+    }
+
+    #[test]
+    fn a_prompt_opened_while_waiting_prevents_the_queued_show() {
+        let started: &'static Mutex<Started> = Box::leak(Box::new(Mutex::new(Started::default())));
+        let gate = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let check = gate.clone();
+        let mut queued = None;
+        show_via(|task| queued = Some(task), started, false, Ask::Timer, Some(Recorded::default()),
+            move || check.load(std::sync::atomic::Ordering::SeqCst));
+        gate.store(true, std::sync::atomic::Ordering::SeqCst);
+        queued.unwrap()();
+        assert_eq!(*started.lock().unwrap(), Started::default());
     }
 
     #[test]

@@ -21,7 +21,7 @@ import type { LinkHandshakePubkeyArgs } from './types';
 
 export async function linkHandshakePubkey(args: LinkHandshakePubkeyArgs): Promise<void> {
   const {
-    supabase,
+    supabase, withSessionLease,
     pubkey,
     deviceId,
     seed,
@@ -111,6 +111,7 @@ export async function linkHandshakePubkey(args: LinkHandshakePubkeyArgs): Promis
       // server only acts on it for anonymous, email-less users, so an
       // already-credentialed user re-linking is a no-op and OAuth
       // sessions (which never send it) are untouchable either way.
+      args.requireHandover();
       const linkResult = !signature ? {
         data: null,
         error: stampFailure?.fnError ?? new Error(stampFailure?.message ?? 'link-pubkey failed: stamp_unavailable'),
@@ -133,6 +134,7 @@ export async function linkHandshakePubkey(args: LinkHandshakePubkeyArgs): Promis
         },
         headers: { Authorization: `Bearer ${sessionState.accessToken}` },
       });
+      args.requireHandover();
       linkError = (linkResult.error as FnError | null) ?? null;
       if (!linkError) break;
       // A refused stamp call's body was read once already.
@@ -146,7 +148,7 @@ export async function linkHandshakePubkey(args: LinkHandshakePubkeyArgs): Promis
         // Failure shape 1. A session that moved on since the capture is
         // retried as it is; a refresh that failed on the network keeps a
         // verified session of this vault (verifiedSessionKept).
-        const current = await supabase.auth.getSession();
+        const current = await withSessionLease(() => supabase.auth.getSession());
         const now = current.data.session;
         if (now && now.access_token !== sessionState.accessToken && !sessionBelongsElsewhere(now, pubkey)) {
           logAuthEvent('auth:link-stale-token-moved-on');
@@ -274,30 +276,39 @@ export async function linkHandshakePubkey(args: LinkHandshakePubkeyArgs): Promis
     let sessionEstablished = false;
     if (method !== 'oauth' && !oauthSession) {
       if (!holdsCredential) {
+        args.requireHandover();
         holdOwnRefusals();
         const { data: postLink, error: postLinkErr } =
-          await supabase.auth.signInWithPassword({
+          await withSessionLease(() => supabase.auth.signInWithPassword({
             email: authEmailForPubkey(pubkey),
             password: deriveAuthPassword(seed),
-          });
+          }));
         if (!postLinkErr && postLink.session?.access_token) {
+          const prior = sessionState.createdToken;
+          const priorUid = sessionState.authUid;
+          sessionState.mintedThisPass = true;
           sessionState.accessToken = postLink.session.access_token;
           sessionState.authUid = postLink.session.user.id;
           sessionEstablished = true;
           sessionState.createdSession = mfaSessionIdentity(postLink.session);
           sessionState.createdToken = postLink.session.access_token;
+          // A different login held the credential. Retire only this pass's provisional session.
+          if (prior && priorUid && priorUid !== sessionState.authUid && prior !== sessionState.createdToken) {
+            void Promise.resolve().then(() => supabase.auth.admin.signOut(prior, 'local')).catch(() => {});
+          }
         }
       } else if (jwtPayloadPubkey(sessionState.accessToken!) === pubkey) {
         sessionEstablished = true;
       }
     }
     if (!sessionEstablished) {
-      const { error: refreshError } = await supabase.auth.refreshSession();
+      args.requireHandover();
+      const { error: refreshError } = await withSessionLease(() => supabase.auth.refreshSession());
       if (refreshError) return failHandshake(new Error(`Session refresh failed: ${refreshError.message}`));
 
       // The refreshed session has a new access token - use that for the
       // device-registration call (and stash it for any future retry).
-      const { data: refreshed } = await supabase.auth.getSession();
+      const { data: refreshed } = await withSessionLease(() => supabase.auth.getSession());
       sessionState.accessToken = refreshed.session?.access_token ?? sessionState.accessToken;
     }
   }

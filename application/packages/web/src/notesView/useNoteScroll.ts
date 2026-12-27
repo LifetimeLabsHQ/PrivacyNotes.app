@@ -76,12 +76,14 @@ export function useNoteScroll(
   bar: RefObject<HTMLElement | null>,
 ): {
   away: boolean;
+  vimBar: boolean;
   spot: NoteSpot;
   scrolling: boolean;
   keepShown: (on: boolean) => void;
   scrollTo: (where: 'top' | 'end') => void;
 } {
   const [away, setAway] = useState(false);
+  const [vimBar, setVimBar] = useState(false);
   const [spot, setSpot] = useState<NoteSpot>('short');
   const holdUntil = useRef(0);
   const [scrolling, setScrolling] = useState(false);
@@ -100,9 +102,31 @@ export function useNoteScroll(
     setAway(false);
     setScrolling(false);
     pinned.current = false;
-    if (!scroller) { setSpot('short'); return; }
+    if (!scroller) {
+      setSpot('short');
+      setVimBar(false);
+      return;
+    }
+    const parent = scroller.parentElement;
     let s: BarState = { away: false, lastY: scroller.scrollTop };
     let j: SpotState = { spot: 'short', lastY: scroller.scrollTop };
+    const syncVimBar = () => {
+      const shown = hideBar && !!parent?.querySelector('[data-pn-vim-bar]');
+      setVimBar(shown);
+      if (shown) {
+        s = { away: false, lastY: scroller.scrollTop };
+        setAway(false);
+      }
+    };
+    syncVimBar();
+    // Only watch for the vim mode bar when the phone bar can hide, and ignore
+    // mutations inside the scrolling text column so typing never queries DOM.
+    const mo = hideBar && parent && typeof MutationObserver !== 'undefined'
+      ? new MutationObserver((records) => {
+        if (records.some((r) => !scroller.contains(r.target))) syncVimBar();
+      })
+      : null;
+    if (mo && parent) mo.observe(parent, { childList: true, subtree: true });
     const measure = () => {
       j = stepNoteSpot(j, scroller.scrollTop, scroller.scrollHeight - scroller.clientHeight, scroller.clientHeight, window.innerHeight);
       setSpot(j.spot);
@@ -112,7 +136,13 @@ export function useNoteScroll(
       setScrolling(true);
       settle();
       if (!hideBar) return;
-      if (Date.now() < holdUntil.current) { s = { away: false, lastY: scroller.scrollTop }; return; }
+      // Under the vim mode bar (its holder beside the column) the bar stays:
+      // leaving moved the pane's foot, and vim's last line never moves.
+      if (Date.now() < holdUntil.current || scroller.parentElement?.querySelector('[data-pn-vim-bar]')) {
+        if (s.away) setAway(false);
+        s = { away: false, lastY: scroller.scrollTop };
+        return;
+      }
       const next = stepBarAway(s, scroller.scrollTop, scroller.scrollHeight - scroller.clientHeight, bar.current?.offsetHeight ?? 0);
       if (next.away !== s.away) setAway(next.away);
       s = next;
@@ -127,6 +157,7 @@ export function useNoteScroll(
     scroller.addEventListener('scroll', onScroll, { passive: true });
     scroller.addEventListener('scrollend', onScrollEnd);
     return () => {
+      mo?.disconnect();
       ro.disconnect();
       scroller.removeEventListener('scroll', onScroll);
       scroller.removeEventListener('scrollend', onScrollEnd);
@@ -137,7 +168,7 @@ export function useNoteScroll(
     holdUntil.current = Date.now() + HOLD_MS;
     scroller.scrollTo({ top: where === 'top' ? 0 : scroller.scrollHeight, behavior: 'smooth' });
   }, [scroller]);
-  return { away: hideBar && away, spot: scroller ? spot : 'short', scrolling, keepShown, scrollTo };
+  return { away: hideBar && away && !vimBar, vimBar: hideBar && !!scroller && vimBar, spot: scroller ? spot : 'short', scrolling, keepShown, scrollTo };
 }
 
 /**

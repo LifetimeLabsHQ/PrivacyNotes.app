@@ -4,7 +4,7 @@
  * Doodle items (`DoodleItem.tsx`) so drawing physics, settings, and controls stay
  * identical with zero forked UI (rule AD).
  */
-import { useContext, useEffect, useId, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
+import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { Checkbox, Popover, RangeSlider, Select } from '../ui';
@@ -17,7 +17,7 @@ import { isTouchOnly } from '../touchOnly';
 import { useIsTouchDevice } from '../useIsMobile';
 import { ArrowUUpLeft, ArrowUUpRight, ArrowsOut, Eraser, Keyboard, PaintBucket, PencilSimple, SlidersHorizontal, Trash } from '../icons';
 import { setDoodlePen, setDoodleTool, useDoodle } from './doodleStore';
-import { BOARD_WIDTH, type DoodleData } from './doodleFormat';
+import { BOARD_WIDTH, doodlePointBudget, type DoodleData } from './doodleFormat';
 import { hitsStroke, paintOf, strokeOutline, svgPath } from './strokes';
 import {
   DEFAULT_STYLE, EASING_NAMES, INK_COLORS, PAPER_COLORS, RANGES, type DoodleStroke, type DoodleStyle, type Easing,
@@ -31,7 +31,7 @@ function colorKey(name: string): string {
   return EDITOR_COLOR_NAMES.has(name) ? `color.names.${name}` : `doodle.colors.${name}`;
 }
 
-export type DoodleViewBox = { x: number; y: number; w: number; h: number };
+type DoodleViewBox = { x: number; y: number; w: number; h: number };
 
 export type DoodleEdit = {
   data: DoodleData;
@@ -49,13 +49,41 @@ export type DoodleEdit = {
 };
 
 /** Compute a fitted SVG viewBox centered on a board of `BOARD_WIDTH x boardHeight`. */
-export function fitDoodleView(rect: { width: number; height: number }, boardHeight: number): DoodleViewBox | null {
+function fitDoodleView(rect: { width: number; height: number }, boardHeight: number): DoodleViewBox | null {
   if (!rect.width || !rect.height) return null;
   const margin = 24;
   const scale = Math.min(rect.width / (BOARD_WIDTH + margin * 2), rect.height / (boardHeight + margin * 2));
   const w = rect.width / scale;
   const h = rect.height / scale;
   return { x: (BOARD_WIDTH - w) / 2, y: (boardHeight - h) / 2, w, h };
+}
+
+export function useDoodleSurface(edit: DoodleEdit, showSidePanel: boolean, areaClass: string) {
+  const { t } = useTranslation('editor');
+  const title = t('doodle.title');
+  const areaRef = useRef<HTMLDivElement>(null);
+  const [view, setView] = useState<DoodleViewBox | null>(null);
+  const fit = useCallback(() => {
+    const r = areaRef.current?.getBoundingClientRect();
+    if (!r) return;
+    const next = fitDoodleView(r, edit.height);
+    if (next) setView(next);
+  }, [edit.height]);
+
+  const surface = (
+    <div className="flex min-h-0 flex-1 flex-col md:flex-row">
+      <div ref={areaRef} className={`relative flex-1 overflow-hidden ${areaClass}`}>
+        {view && <DoodleBoard edit={edit} view={view} drawable={edit.editable} onView={setView} label={title} />}
+      </div>
+      {showSidePanel && (
+        <div className="max-h-[45%] shrink-0 overflow-y-auto border-t border-divider p-4 md:max-h-none md:w-80 md:border-s md:border-t-0">
+          <h3 className="mb-4 text-body font-semibold text-pn">{t('doodle.settings')}</h3>
+          <DoodlePenPanel edit={edit} />
+        </div>
+      )}
+    </div>
+  );
+  return { areaRef, fit, surface, title };
 }
 
 /** The tool row, in inline blocks, the standalone pane/window, and custom bottom slot. */
@@ -177,6 +205,7 @@ export function DoodleBoard({ edit, view, drawable, onTap, onView, label }: {
   viewRef.current = view;
   const [live, setLive] = useState<DoodleStroke | null>(null);
   const liveRef = useRef<DoodleStroke | null>(null);
+  const budget = useMemo(() => doodlePointBudget(data.strokes), [data.strokes]);
   const [erasing, setErasing] = useState<DoodleStroke[] | null>(null);
   const erasingRef = useRef<DoodleStroke[] | null>(null);
   const pointers = useRef(new Map<number, { x: number; y: number }>());
@@ -235,6 +264,7 @@ export function DoodleBoard({ edit, view, drawable, onTap, onView, label }: {
       return;
     }
     const isPen = e.pointerType === 'pen';
+    if (budget(isPen) === 0) return;
     const stroke = { points: [[x, y, isPen ? e.pressure : 0.5]], fill: pen.fill, stroke: pen.stroke, pressure: isPen };
     liveRef.current = stroke;
     setLive(stroke);
@@ -266,7 +296,9 @@ export function DoodleBoard({ edit, view, drawable, onTap, onView, label }: {
       const [x, y] = toBoard({ ...local(ev), rw: p.rw, rh: p.rh });
       return [x, y, s.pressure ? ev.pressure : 0.5];
     });
-    const next = { ...s, points: [...s.points, ...added] };
+    const remaining = budget(s.pressure) - s.points.length;
+    if (remaining <= 0) return;
+    const next = { ...s, points: [...s.points, ...added.slice(0, remaining)] };
     liveRef.current = next;
     setLive(next);
   };
@@ -293,7 +325,7 @@ export function DoodleBoard({ edit, view, drawable, onTap, onView, label }: {
     const s = liveRef.current;
     liveRef.current = null;
     setLive(null);
-    if (s && e.type === 'pointerup') edit.commit([...data.strokes, s]);
+    if (s && e.type === 'pointerup' && s.points.length <= budget(s.pressure)) edit.commit([...data.strokes, s]);
   };
 
   // The wheel listener is not passive, so the page does not scroll under it.
@@ -356,7 +388,7 @@ function StrokePath({ stroke, outline, style }: { stroke: DoodleStroke; outline:
 }
 
 /** Pen tuning panel shared across inline blocks, standalone Doodles, and full-screen mode. */
-export function DoodlePenPanel({ edit }: { edit: DoodleEdit }) {
+function DoodlePenPanel({ edit }: { edit: DoodleEdit }) {
   const { t } = useTranslation('editor');
   const { pen } = useDoodle();
   const style = edit.data.style;

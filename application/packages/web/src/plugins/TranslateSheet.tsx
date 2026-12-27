@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Translate } from '../icons';
-import { proUnlocked } from '../demo';
+import { credentialKey, proUnlocked } from '../demo';
 import { useCopyToClipboard } from '../clipboard';
 import { formatBytes } from '../formatBytes';
 import { FieldLabel } from '../formFields';
@@ -27,7 +27,7 @@ const LAST_TO_KEY = 'privacynotes.plugin.translateTo';
 
 function lastTo(): string | null {
   try {
-    return localStorage.getItem(LAST_TO_KEY);
+    return localStorage.getItem(credentialKey(LAST_TO_KEY));
   } catch {
     return null;
   }
@@ -75,7 +75,8 @@ export function TranslateSheet({ request, noteId, isPro, onUpgrade, onClose }: {
       return;
     }
     let live = true;
-    void Promise.all([detectLanguage(request.body), languagesOnDevice(isPro === true)]).then(
+    const detection = new AbortController();
+    void Promise.all([detectLanguage(request.body, detection.signal), languagesOnDevice(isPro === true)]).then(
       ([code, here]) => {
         if (!live) return;
         if (code === null) {
@@ -101,6 +102,7 @@ export function TranslateSheet({ request, noteId, isPro, onUpgrade, onClose }: {
     );
     return () => {
       live = false;
+      detection.abort();
     };
     // Once per sheet.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -117,7 +119,7 @@ export function TranslateSheet({ request, noteId, isPro, onUpgrade, onClose }: {
   useEffect(() => {
     if (!ready || !from) return;
     try {
-      localStorage.setItem(LAST_TO_KEY, to);
+      localStorage.setItem(credentialKey(LAST_TO_KEY), to);
     } catch {
       // A private window: the next sheet starts on the app language.
     }

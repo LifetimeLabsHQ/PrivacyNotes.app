@@ -3,7 +3,7 @@ import { Extension } from '@tiptap/core';
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 import { markPlainEscape } from './plainEscape';
-import { fixEmptyTaskItems } from './editorTasks';
+import { cleanEmptyTaskItems, fixEmptyTaskItems } from './editorTasks';
 
 /**
  * Collapse runs of 3+ newlines between consecutive media lines (images
@@ -40,6 +40,18 @@ export function collapseMediaGaps(md: string): string {
   );
 }
 
+export function cleanMarkdownForSave(md: string): string {
+  return collapseMediaGaps(cleanEmptyTaskItems(md));
+}
+
+/**
+ * Marks the step of a rewrite whose caller wrote the row itself: the editor's
+ * save (useDebouncedMarkdownSave) takes it for a load, not an edit, so its own
+ * Markdown of the body (a blank line after a heading) never replaces what was
+ * written, and a replace across notes stays undoable.
+ */
+export const REWRITE_META = 'pnRewrite';
+
 /**
  * Put a rewritten body into the open editor as one step of its history,
  * through the transforms the editor's own load applies, so Undo brings the
@@ -48,15 +60,9 @@ export function collapseMediaGaps(md: string): string {
  */
 export function replaceBodyUndoably(editor: TipTapEditor | null | undefined, md: string): boolean {
   if (!editor || editor.isDestroyed || !editor.isEditable) return false;
-  return editor.commands.setContent(collapseMediaGaps(fixEmptyTaskItems(md)));
+  return editor.chain().setMeta(REWRITE_META, true).setContent(collapseMediaGaps(fixEmptyTaskItems(md))).run();
 }
 
-/**
- * Ensures the document always ends with an empty paragraph so the user
- * can click/tap below block nodes (images, code blocks, tables) to
- * continue typing. Without this, a terminal image swallows the full
- * width and there's no insertion point after it.
- */
 /**
  * Marks an Escape that reached the end of the editor's key handlers unused, so
  * the app's Escape cascade can close the note (plainEscape.ts). The lowest

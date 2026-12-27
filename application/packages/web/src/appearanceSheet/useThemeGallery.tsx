@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type MouseEvent } from 'react';
-import { type Theme, type ThemeMode, type ColorTheme, type ThemeChoice, type CustomSnapshot, customChoice, isFreeTheme, previewCustomTheme, THEME_DISPLAY_NAME, FREE_THEMES, peekThemeMode, customIdOf, themeSwatch, hasSpaceModeOverride } from '../theme';
+import { type Theme, type ThemeMode, type ColorTheme, type ThemeChoice, type CustomSnapshot, customChoice, isFreeTheme, previewCustomTheme, themeDisplayName, FREE_THEMES, peekThemeMode, customIdOf, themeSwatch, hasSpaceModeOverride } from '../theme';
 import type { UpgradeTrigger } from '../UpgradeModal';
 import { PencilSimple, Copy } from '../icons';
 import type { BUILTIN_THEME_CODES } from '../builtinThemeCodes';
@@ -56,7 +56,7 @@ export function useThemeGallery({
     // A custom theme's name is in the card chunk, loaded with the cards.
     const id = customIdOf(dropped);
     if (!id) {
-      setDroppedFav({ mode, name: THEME_DISPLAY_NAME[dropped as ColorTheme], before });
+      setDroppedFav({ mode, name: themeDisplayName(dropped as ColorTheme, mode), before });
       return;
     }
     void import('../customThemeUI').then((m) => setDroppedFav({ mode, name: m.themeNameOf(id, customThemes) ?? '', before }));
@@ -137,7 +137,7 @@ export function useThemeGallery({
   function openBuiltinMenu(e: MouseEvent<HTMLButtonElement>, mode: Theme, ct: ColorTheme) {
     const code = builtinCodes?.[mode][ct];
     if (!code) return;
-    const name = THEME_DISPLAY_NAME[ct];
+    const name = themeDisplayName(ct, mode);
     openCardMenu(e, [
       {
         label: t('shell:contextMenu.duplicate'),
@@ -189,7 +189,7 @@ export function useThemeGallery({
     // Badge only - keyed off isPro, not themesUnlocked, so the demo still
     // shows which palettes are Pro while using them.
     const locked = !isPro && !FREE_THEMES.has(ct);
-    const name = THEME_DISPLAY_NAME[ct];
+    const name = themeDisplayName(ct, mode);
     const showActions = !compact && !!onOpenThemeBuilder;
     return (
       <ThemeSwatchCard

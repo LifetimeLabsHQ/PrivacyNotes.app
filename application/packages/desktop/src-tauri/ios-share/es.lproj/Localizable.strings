@@ -1,6 +1,8 @@
 "saved" = "Guardado en PrivacyNotes";
 "failed" = "No se pudo guardar en PrivacyNotes";
-"tooLarge" = "Demasiado grande. El máximo es {{limit}} MB por archivo.";
+"tooLarge" = "Tu plan permite hasta {{limit}} MB por archivo.";
+"shareLimit" = "Comparte hasta 5 MB por archivo en el plan gratuito o 100 MB en Pro. Para un archivo más grande en Pro, abre Archivos en PrivacyNotes y comprueba tu límite de subida antes de tocar + (Subir).";
+"partial" = "Guardados {{saved}} de {{total}}. Estos elementos se omitieron.";
 "save" = "Guardar";
 "cancel" = "Cancelar";
 "note" = "Nota";
@@ -22,3 +24,5 @@
 "addTagPlaceholder" = "Añadir etiqueta...";
 "photoCount" = "{{count}} fotos";
 "fileCount" = "{{count}} archivos";
+"chooseTask" = "Elegir en PrivacyNotes";
+"pendingTask" = "Abre PrivacyNotes para terminar de guardar esta tarea.";

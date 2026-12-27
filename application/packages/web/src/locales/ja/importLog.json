@@ -1,4 +1,15 @@
 {
+  "authenticator": {
+    "invalid": "選択した認証アプリから書き出した有効なファイルを選んでください。",
+    "protected": "このファイルは暗号化されています。パスワードなしの一時コピーを書き出し、厳重に保管してください。",
+    "text": "1行に1つの時間ベース設定リンクが書かれたプレーンテキストの書き出しファイルを選んでください。",
+    "empty": "この書き出しファイルには時間ベースのコードが含まれていません。",
+    "large": "16 MB 以下で、項目数 10,000 件以下、グループ数 10,000 件以下のファイルを選んでください。",
+    "vault": "パスワード保管庫の場合は、「パスワード」の下にある Bitwarden を選んでください。この読み込み機能は、ローカルの Bitwarden Authenticator のコードのみに対応しています。",
+    "group": "Aegis のグループが見つかりませんでした。該当するコードにはそのグループのタグが付いていません。",
+    "steam_other": "Steam のコード{{count}}件をスキップしました。元のアプリに残しておいてください。",
+    "skipped_other": "未対応、読み取り不能、またはゴミ箱内の項目{{count}}件をスキップしました。元のアプリで確認してください。"
+  },
   "shared": {
     "noteLinks_other": "{{count}}件の内部リンクをノートリンクに変換しました。",
     "checklists_other": "{{count}}件のチェックリストをネイティブのタスクリストに変換しました。",
@@ -44,7 +55,8 @@
     "parsed": "解析中… {{done}} / {{total}}",
     "importedJournalEntries_other": "{{count}}件のエントリーを、それぞれ書かれた日の日付でジャーナルの記録として読み込みました。",
     "foundPhotos_other": "読み込む写真が{{count}}枚見つかりました。",
-    "backupUseRestore": "これはPrivacyNotesのバックアップです。ノートがIDで照合され、保管庫のアイテムが保管庫に残るように、設定 > バックアップ > 復元 > 完全バックアップ(.zip)から復元してください。",
+    "backupUseRestore": "これはPrivacyNotesのバックアップです。ノートがIDで照合され、保管庫のアイテムが保管庫に残るように、設定 > バックアップとストレージ > バックアップから復元 > 完全バックアップ(.zip)から復元してください。",
+    "unsupportedCells_other": "変換できなかった{{count}}個の表のセルの内容をスキップしました。",
     "partLeftOut": "{{file}}は読み込める上限を超えていたため、一部が含まれませんでした。"
   },
   "upnote": {
@@ -135,7 +147,7 @@
     "checklistFailed_other": "{{count}}件のチェックリストは認識できない形式でした。何も失われないよう、プレーンテキストとして読み込みました。",
     "superFailed_other": "{{count}}件のSuperノートを読み取れませんでした。何も失われないよう、プレーンテキストとして読み込みました。",
     "sheetFailed_other": "{{count}}件のスプレッドシートを読み取れませんでした。何も失われないよう、プレーンテキストとして読み込みました。",
-    "authFailed_other": "{{count}}件の認証アプリのノートを読み取れませんでした。何も失われないよう、プレーンテキストとして読み込みました。",
+    "authEntriesSkipped_other": "{{count}}件の認証アプリ用ノートで読み取れない項目をスキップしました。不足がないか元のバックアップを確認してください。",
     "missingFiles_other": "アップロードされた{{count}}個のファイルはバックアップに入っていません。Standard Notesのバックアップにはファイルの中身が含まれないためです。各ノートにはファイルがあった場所が示されています。Standard Notesからファイルをダウンロードして、もう一度追加してください。",
     "emptyTags_other": "ノートが付いていない {{count}} 個のタグをスキップしました。PrivacyNotes では、タグはノートに付いて初めて表示されます。"
   },
@@ -229,15 +241,17 @@
     "unmatchedAttachments_other": "{{count}}件の添付ファイルを1つのアイテムに対応付けられませんでした。そのフォルダ名を持つアイテムがないか、複数あるためです。添付ファイルは、フォルダ名を付けたノートに入っています。",
     "unknownType": "不明な種類 {{type}} のアイテム「{{name}}」をスキップしました。",
     "importedCards_other": "{{count}}件のカードを保管庫のアイテムとして読み込みました。",
-    "importedSecureNotes_other": "{{count}}件のセキュアメモを読み込みました。",
+    "importedSecureNotes_other": "{{count}}件のセキュアノートを読み込みました。",
     "importedSshKeys_other": "{{count}}件のSSH鍵を保管庫のアイテムとして読み込みました。",
     "importedIdentities_other": "{{count}}件のID情報を保管庫の項目として読み込みました。",
     "importedWifis_other": "{{count}}件のWi-Fiネットワークを保管庫の項目として読み込みました。",
+    "importedCustomItems_other": "{{count}}件のカスタムアイテムを保管庫の項目として読み込みました。",
     "keptLoginFields_other": "ログイン情報の{{count}}件のカスタムフィールドを、カスタム項目として保持しました。",
     "keptExtraUrls_other": "ログイン情報の追加のウェブサイト{{count}}件を保持しました。",
     "preservedCustomFields_other": "{{count}}件のカスタムフィールドをメモ欄に保持しました。",
     "keptStarred_other": "{{count}}件のお気に入りをピン留めしました。",
     "markedPinProtected_other": "再入力を求める{{count}}件のアイテムをPINで保護しました。",
+    "skippedOrgFiles_other": "組織の保管庫に属する可能性がある添付ファイル{{count}}件を除外しました。個人ファイルを復元するには、元の ZIP を開いて該当するアイテムに追加してください。",
     "skippedOrg_other": "組織の保管庫の{{count}}件のアイテムをスキップしました（読み込むのは個人の保管庫のアイテムだけです）。"
   },
   "googleKeep": {
@@ -285,7 +299,9 @@
     "badDates_other": "{{count}}件のエントリーは日付を読み取れなかったため、スキップしました。",
     "skippedGoals_other": "{{count}}件の目標は読み込まれませんでした。PrivacyNotesにはまだ目標の機能がありません。",
     "skippedImportantDays_other": "{{count}}件の記念日は読み込まれませんでした。ここで使いたい場合はカレンダーに追加してください。",
-    "csvLimits": "CSVには写真、ボイスメモ、気分のグループが含まれないため、自分で名前を付けた気分や名前を変えた気分は、気分トラッカーではなくエントリーの本文に書き込まれます。.daylioバックアップならすべて保持されます。",
+    "checkRecords": "CSV のレコード {{records}} を確認してください。列が見出しと一致していないため、一部の項目が欠けているか、別の場所に入っている可能性があります。",
+    "factorOverflow": "記録できる要因は最大{{limit}}件までです。それを超えるアクティビティはジャーナルの記録の本文に記載されています。",
+    "csvLimits": "CSVには写真、ボイスメモ、気分のグループが含まれないため、自分で名前を付けた気分や名前を変えた気分は、気分トラッカーではなく記録の本文に書き込まれます。.daylioバックアップならすべて保持されます。",
     "filledMoods_other": "{{count}}件の記録で気分トラッカーを入力しました。",
     "namedMoods_other": "{{count}}件の記録の先頭に、自分で作った気分の名前を書き込みました。",
     "filledFactors_other": "{{count}}件の記録に、アクティビティを要因として追加しました。",
@@ -322,6 +338,9 @@
     "fileTooLarge": "このカレンダーファイルは64 MBを超えています。",
     "noIcs": "この.zipには.icsファイルが含まれていません。Googleカレンダーの Settings > Import & export > Export で作った.zip、または単一の.icsファイルを使ってください。",
     "tooManyEntries": "カレンダーファイルの項目が{{max}}件を超えています。",
+    "tooManyProperties": "カレンダーの項目に{{max}}個を超えるフィールドが含まれています。",
+    "tooDeep": "カレンダーの項目の入れ子が{{max}}階層を超えています。",
+    "fieldTooLarge": "カレンダーのフィールドが{{max}} MB を超えています。",
     "notCalendar": "カレンダーファイルではありません。予定を含むBEGIN:VCALENDARが必要です。",
     "readingCalendar": "カレンダーを読み取り中…",
     "readingEvents": "予定を読み取り中…",
@@ -373,6 +392,7 @@
     "noCanvasRead": "この.zipの.canvasファイルはどれも読み取れませんでした。"
   },
   "samsungNotes": {
+    "skippedWord_other": "読み取れなかった Word 文書{{count}}件({{names}})をスキップしました。もう一度書き出して個別に読み込んでください。",
     "invalidDocx": "無効な.docxです: word/document.xmlがありません",
     "parsingWordDocument": "Word文書を解析中…",
     "parsingWordDocuments_other": "{{count}}件のWord文書を解析中…",
@@ -387,11 +407,15 @@
     "textLosesFormatting": "テキストの書き出しでは書式（太字、斜体など）が失われます。より豊かに読み込むには、代わりにWord（.docx）で書き出してください。"
   },
   "privacynotes": {
+    "oversizeMedia": "{{name}} はこの種類のバックアップ項目の上限({{limit}})を超えています。何も復元されていません。元のバックアップを保管してください。通常の ZIP の場合は、そのファイルを個別に展開してください。",
+    "checkingLargeFile": "大きなファイルを確認中... {{percent}}%",
+    "restoringLargeFile": "大きなファイルを復元中... {{percent}}%",
     "readingBackup": "バックアップを読み取り中…",
     "noManifest": "PrivacyNotesのバックアップではないようです。manifest.jsonが見つかりません。一般的なMarkdownのzipなら、代わりに「Markdownファイル」の読み込みをお試しください。",
     "unrecognizedFormat": "認識できないバックアップ形式です: 「{{format}}」。想定は「privacynotes-backup」です。",
     "parsingNotes": "ノートを解析中…",
     "noMarkdownFiles": "バックアップのzipにMarkdownファイルが見つかりません。",
+    "folderOverflow_other": "読み込みのフォルダ上限({{limit}}個)に達しました。{{count}}件のノートは復元された最も近いフォルダ、または未分類に入ります。",
     "manifestMismatch": "マニフェストには{{manifestCount}}件のノートとありますが、見つかった.mdファイルは{{foundCount}}個です。",
     "restoringImages": "画像を復元中… {{done}} / {{total}}",
     "restoringFiles": "ファイルを復元中… {{done}} / {{total}}"
@@ -417,6 +441,15 @@
   "lastpass": {
     "notLastPass": "このファイルはLastPassの書き出しファイルではありません。LastPassで Advanced options > Export > Export data for use anywhere を選んでください。"
   },
+  "twoFas": {
+    "invalid": "バージョン4形式の 2FAS Auth バックアップ(.2fas)を選んでください。",
+    "encrypted": "この 2FAS バックアップはパスワードで保護されています。パスワードなしのコピーを書き出し、厳重に保管してください。",
+    "tooLarge": "この 2FAS バックアップは大きすぎます。上限は 16 MB、トークン 10,000 件、グループ 10,000 件です。",
+    "empty": "この 2FAS バックアップにはトークンが含まれていません。",
+    "skipped_other": "無効または未対応のトークン{{count}}件をスキップしました。読み込めるのは時間ベースのコード(TOTP)のみです。",
+    "missingGroup": "一致するグループ名がないトークンがあったため、グループタグなしで読み込みました。",
+    "layout": "保管庫では 2FAS のアイコン、バッジ、表示順は保持されません。"
+  },
   "onePassword": {
     "notOnePassword": "このファイルは1Passwordの書き出しファイルではありません。1Passwordアプリで File > Export を選び、アカウントと1PUX形式を選んでください。",
     "leftFiles_other": "{{count}}件の添付ファイルは読み込まれませんでした。1Passwordから保存し、ここでアイテムに添付してください。"
@@ -424,11 +457,22 @@
   "dashlane": {
     "notDashlane": "このファイルはDashlaneの書き出しファイルではありません。Dashlaneで Settings > Export data を選び、CSV形式を選んでから、その.zipをここにドロップしてください。",
     "encrypted": "このDashlaneの書き出しファイルはパスワードでロックされているため、読み取れません。代わりにDashlaneで Settings > Export data を選び、CSV形式を選んでから、その.zipをここにドロップしてください。",
-    "noItems": "このDashlaneの書き出しファイルには、ログイン情報、メモ、カードがありません。"
+    "noItems": "このDashlaneの書き出しファイルには、ログイン情報、ノート、カードがありません。"
   },
   "enpass": {
     "notEnpass": "このファイルはEnpassの書き出しファイルではありません。Enpassで File > Export を選び、.json形式を選んでください。",
     "leftFiles_other": "{{count}}件の添付ファイルは読み込まれませんでした。Enpassから保存し、ここでアイテムに添付してください。"
+  },
+  "aliasVault": {
+    "invalid": "AliasVaultから書き出した暗号化されていない保管庫ファイル(.avux)か、書き出したままのCSVファイルを選んでください。暗号化されたバックアップ(.avex)の場合は、AliasVaultで.avux形式に書き出し直してください。",
+    "empty": "AliasVaultから書き出したこのファイルには、読み込めるアイテムがありません。",
+    "tooLarge": "AliasVaultから読み込めるのは、アイテム10,000件、テキスト16 MBまでです。添付ファイルには別の上限があります。",
+    "csv": "AliasVaultのCSVには、パスキー、ファイル、タグ、カスタム項目、ID情報、Wi-Fiの詳細、自動入力の除外設定は含まれません。2FAキーはアイテムごとに最初の1つだけが含まれます。より多くの情報を移すには、.avux形式で書き出してください。",
+    "history": "移行されるのは現在の値だけです。以前のパスワードや項目の値が必要な場合は、AliasVaultを残しておいてください。",
+    "codes": "追加の2FAキーや未対応の2FAキーは、非表示の項目に保存されています。AliasVaultの利用をやめる前に、コードを確認してください。",
+    "hidden": "AliasVaultで自動入力の対象から外したサイトのURLは、非表示の項目に保存されます。自動入力を使う前に、該当するアイテムを確認してください。",
+    "review": "PrivacyNotesに対応する入力欄がない情報は、カスタムアイテムや非表示の項目で確認してください。",
+    "otherSites": "ログイン情報とは別のサイト用のパスキーがあります。使用する前に、パスキーに登録されたサイトを確認してください。"
   },
   "msecure": {
     "notMSecure": "このファイルはmSecureの書き出しファイルではありません。mSecureで Settings > Backups > Export records to CSV file を選んでください。",
@@ -440,9 +484,35 @@
   "protonPass": {
     "notProton": "このファイルはProton Passの書き出しファイルではありません。Proton Passで Settings > Export を選び、ZIPを選んでください。",
     "encrypted": "このProton Passの書き出しファイルはPGPで暗号化されているため、読み取れません。もう一度書き出し、ZIPを選んでください。",
+    "competingManifests": "このZIPにはProton Passの書き出しファイルが複数含まれているため、安全に読み取れませんでした。Proton Passから新しいZIPを1つ書き出してください。",
+    "emptyExport": "このProton Passの書き出しファイルには、読み込めるアイテムがありません。",
+    "onlyTrash_other": "このProton Passの書き出しファイルにはゴミ箱内の{{count}}件しかないため、読み込むアイテムがありません。",
+    "onlyUnreadable_other": "読み取れない{{count}}件をスキップしたため、読み込むアイテムがありません。",
+    "unnamedField": "項目",
+    "unnamedSection": "セクション",
+    "websiteRule": "ウェブサイトのルール",
+    "rawRecord": "読み込んだレコード",
     "leftTrash_other": "ゴミ箱にある{{count}}件のアイテムを除外しました。",
     "aliasAddress": "エイリアスのアドレス",
     "keptAliases_other": "{{count}}件のhide-my-emailエイリアスを、アドレス付きのノートとして保持しました。Protonアカウントが有効な間は、Protonがそのメールを引き続き転送します。",
+    "rebuiltFolders_other": "Proton Passのフォルダを{{count}}個再構築しました。",
+    "flattenedSections_other": "{{count}}件のカスタムセクションの名前を各項目名の先頭に付けて保持しました。",
+    "emptySections_other": "項目のない空のセクションを{{count}}件除外しました。",
+    "invalidDates_other": "日付の項目{{count}}件は実在しない日付だったため、非表示の項目として値を伏せたまま保持しました。",
+    "extraTotp_other": "追加の2FAキーを{{count}}件、非表示の項目として保持しました。追加のキーは保存されますが、定期的に切り替わるコードは生成されません。",
+    "unknownFields_other": "認識できない項目{{count}}件を非表示の項目として、値を伏せたまま保持しました。",
+    "unsupportedFieldStructures_other": "構造を読み取れない項目を{{count}}件スキップしました。",
+    "wifiSecurityFallback_other": "Wi-Fiネットワーク{{count}}件は書き出しファイルからセキュリティの種類を判別できなかったため、既定のWPA2として表示します。",
+    "restrictedUrlRules_other": "ログイン情報{{count}}件のウェブサイトのルールは照合範囲が制限されており、その範囲を広げられないため、非表示の項目として値を伏せたまま保持しました。",
+    "malformedAutofillRules_other": "ログイン情報{{count}}件のウェブサイトのルールを読み取れなかったため、照合範囲を広げずにウェブサイトのアドレスを伏せたまま保持しました。",
+    "notesAsCustom_other": "追加の項目があるノートまたはエイリアス{{count}}件を、項目の構造と伏せ字を維持するためにカスタムアイテムとして読み込みました。",
+    "unknownTypeFallback_other": "種類を判別できないアイテム{{count}}件を、認識できない値を伏せてカスタムアイテムとして読み込みました。",
+    "skippedUnrecoverable_other": "読み取れないか空の項目を{{count}}件スキップしました。",
+    "folderFallbacks_other": "{{count}}件のフォルダパスを完全に復元できなかったため、最も近い安全なフォルダか、選択した読み込み先に保存しました。",
+    "unresolvedFiles_other": "アーカイブ内にファイルがない、重複している、またはパスが安全でないため、{{count}}件のファイル参照をスキップしました。",
+    "csvCustomLimited_other": "CSVから読み込んだ{{count}}件のカスタムアイテムには項目が含まれていません。項目も含めるには、Proton PassからZIPで書き出してください。",
+    "csvSshLimited_other": "CSVにはSSH鍵{{count}}件の鍵データが含まれていなかったため、カスタムアイテムとして読み込みました。SSH鍵を含めるには、Proton PassからZIPで書き出してください。",
+    "csvMalformedJson_other": "CSV内のカードまたはID情報の{{count}}行でJSONを読み取れなかったため、値を伏せたカスタムアイテムとして保持しました。",
     "wifiCsvLimited_other": "{{count}}件のWi-Fiネットワークは Proton Pass のCSVエクスポートから取り込まれたため、ネットワークのSSIDとセキュリティの種類が含まれていません。これらも移すには、Proton Pass で ZIP としてエクスポートしてください。"
   },
   "keepass": {
@@ -474,10 +544,11 @@
     "browserOnly_other": "ブラウザ専用の{{count}}件のショートカットを除外しました。「Most Visited」のように、ブラウザの中でしか動かないものです。"
   },
   "zipEntry": {
-    "mediaTooLarge_other": "{{size}}を超える{{count}}個のファイルをスキップしました。どのプランでも同期できるファイルの最大サイズです。",
+    "mediaTooLarge_other": "{{size}}を超える{{count}}個のファイルをスキップしました。アーカイブの読み込みにおける1ファイルあたりの上限です。",
     "entryTooLarge": "{{name}}は展開すると、1回の読み込みで読み取れる{{limit}}を超えます。書き出しデータから外して、もう一度お試しください。",
     "entryTooLargeKnown": "{{name}}は展開すると{{size}}になり、1回の読み込みで読み取れる{{limit}}を超えます。書き出しデータから外して、もう一度お試しください。",
     "unreadable": "このファイルを開けませんでした。不完全か破損している可能性があります。もう一度書き出して、新しいファイルを選んでください。",
+    "mediaBudget": "この読み込みに含まれる画像とファイルは、展開すると{{limit}}を超えます。複数回に分けて読み込んでください。",
     "importTooLarge": "このファイルは展開すると{{limit}}を超え、実際の書き出しデータではありえない大きさです。もう一度書き出して、新しいファイルを選んでください。",
     "tooManyEntries": "このzipには{{max}}個を超えるファイルが含まれており、実際の書き出しデータではありえない数です。もう一度書き出して、新しいファイルを選んでください。"
   },
@@ -515,6 +586,7 @@
     "noObjects": "このCapacitiesの書き出しデータには、テキストを含むページやほかのオブジェクトが見つかりません。",
     "typeFolders_other": "{{count}}個のオブジェクトタイプをフォルダとして作り直しました。",
     "properties_other": "{{count}}件のオブジェクトのプロパティを、各ノートの先頭にリストとして保持しました。",
+    "skippedMedia_other": "{{count}}件の画像またはファイルオブジェクト({{names}})を除外しました。",
     "mediaObjects_other": "{{count}}個の画像とファイルを、それらを表示するノートの中に保持しました。単独のノートにはなりません。",
     "queries_other": "{{count}}個のクエリを省きました。クエリはCapacitiesの保存された検索で、それ自体のテキストを持ちません。",
     "collections_other": "{{count}}個のコレクションのリストを省きました。中のオブジェクトはコレクションなしで読み込まれます。",
@@ -545,6 +617,10 @@
     "untitledList": "Microsoft To Doリスト",
     "untitledTask": "無題のタスク",
     "dueValue": "期限: {{value}}",
+    "repeatFrom": "{{day}}から",
+    "repeatThrough": "{{day}}まで",
+    "repeatCount_other": "{{count}}回",
+    "finiteRepeats_other": "{{count}}件のタスクに繰り返しの上限があります。スケジュールはタスクの本文に記載されています。これらのタスクは自動では繰り返されません。",
     "repeatsValue": "繰り返し: {{value}}",
     "statusWaiting": "他者の対応待ち",
     "statusDeferred": "保留中",
@@ -619,6 +695,8 @@
     "googleCsvNoCoords_other": "Google マップの CSV の {{count}} 行はリンクに座標がなかったため、Google マップのリンク付きのノートとして読み込みました。"
   },
   "spreadsheets": {
+    "tooMuchText": "展開後のスプレッドシートのテキストが大きすぎて読み込めません。より小さいファイルに分割して個別に読み込んでください。",
+    "tooManyCells": "この読み込みには{{max}}個を超えるセルが必要です。スプレッドシートをより小さいファイルに分割して個別に読み込んでください。",
     "legacyXls": "古い .xls ファイルには対応していません。Excel、Google スプレッドシート、または LibreOffice で開き、.xlsx または .csv として保存してください。",
     "encrypted": "このスプレッドシートはパスワードで保護されているため読み取れません。パスワードを外すか、暗号化されていない .xlsx、.ods、または .csv として書き出してください。",
     "unsupportedFile": "そのファイルをスプレッドシートとして読み取れませんでした。.xlsx、.ods、.csv、.tsv、またはスプレッドシートをまとめた .zip をドロップしてください。",

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { liveQuery } from 'dexie';
-import { db, type LocalNote } from './db';
+import { attachmentCacheKeys, attachmentCacheUuid, db, type LocalNote } from './db';
 import { Callout } from './ui';
 import { countUnsyncedNotes } from './notesRepo';
 import { countUnopenedCopiesHere } from './unopenedNotes';
@@ -72,6 +72,21 @@ interface OnlyOnThisDevice {
 }
 
 const NOTHING: OnlyOnThisDevice = { notes: 0, files: 0, unopened: 0 };
+
+/** The local-only sync panel and sign-out confirm count files, even when
+ *  an offline restore cached each part separately. Read only keys here. */
+export async function countLocalVaultItems(): Promise<OnlyOnThisDevice> {
+  const [notes, imgIds, attIds, gcIds] = await Promise.all([
+    db.notes.where('deleted').equals(0).count(),
+    db.imageCache.toCollection().primaryKeys(),
+    db.attachmentCache.toCollection().primaryKeys(),
+    db.blobGC.toCollection().primaryKeys(),
+  ]);
+  const files = new Set(imgIds);
+  for (const id of attIds) files.add(attachmentCacheUuid(id));
+  for (const uuid of gcIds) files.delete(uuid);
+  return { notes, files: files.size };
+}
 
 /** The line a local wipe shows before it runs: what exists only on this
  *  device and dies with it, or null when nothing does. Shared by the Danger
@@ -146,11 +161,12 @@ export async function listUnsyncedFiles(): Promise<UnsyncedFileItem[]> {
 
   const entries = [...byUuid.values()];
   const attUuids = entries.filter((e) => e.kind === 'attachment').map((e) => e.uuid);
-  const cachedAtts = attUuids.length > 0 ? await db.attachmentCache.bulkGet(attUuids) : [];
   const cachedNameByUuid = new Map<string, string>();
-  for (let i = 0; i < attUuids.length; i++) {
-    const name = cachedAtts[i]?.meta?.name?.trim();
-    if (name) cachedNameByUuid.set(attUuids[i]!, name);
+  if (attUuids.length) {
+    await db.attachmentCache.where('id').anyOf(attUuids.flatMap(attachmentCacheKeys)).each(row => {
+      const name = row.meta.name?.trim();
+      if (name) cachedNameByUuid.set(attachmentCacheUuid(row.id), name);
+    });
   }
 
   const wanted = new Set(byUuid.keys());

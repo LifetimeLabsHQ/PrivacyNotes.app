@@ -2,6 +2,7 @@
  * A persona's read view: its picture, "Made up" beside the badge, its rows under the form's four headings, the
  * logins that use it. Lazy-loaded with PersonaForm.
  */
+import { LinkedLoginButton } from './vaultItem/viewParts';
 import { usePersonaLinks } from './personaLinksContext';
 import { EmptyState } from './ui/feedback';
 import { Fragment, useState, type ReactNode } from 'react';
@@ -9,11 +10,11 @@ import { VaultExpiryBadge } from './VaultExpiryBadge';
 import { vaultExpiryDay, vaultExpiryStatus } from './vaultExpiry';
 import { HoverLabel } from './HoverLabel';
 import { useTranslation } from 'react-i18next';
-import { Briefcase, GenderIntersex, Heart, Key, Palette, Buildings, Calendar, Envelope, Globe, MapPin, Password, Phone, Quotes, User, UserCircle } from './icons';
+import { Briefcase, GenderIntersex, Heart, Palette, Buildings, Calendar, Envelope, Globe, MapPin, Password, Phone, Quotes, User, UserCircle } from './icons';
 import { type CopyFn } from './clipboard';
 import type { LocalNote } from './db';
-import { DETAIL_COLUMN, DetailCopyAction, DetailGroup, DetailHero, DetailNotes, DetailRow } from './detailPane';
-import { CustomFieldRow, LargeViewAction, RevealAction } from './CustomFields';
+import { DETAIL_COLUMN, DetailCopyAction, DetailGroup, DetailHero, DetailRow } from './detailPane';
+import { LargeViewAction, NotesThenFields, RevealAction } from './CustomFields';
 import { MASKED_SECRET } from './PasswordText';
 import { effectiveDateOrder, formatDay, toLocalIso } from './intlFormat';
 import { formatOrderedIsoDay } from './localDate';
@@ -43,7 +44,7 @@ export function PersonaViewBody({
   onLargeView,
 }: {
   note: LocalNote;
-  onEdit: () => void;
+  onEdit?: () => void;
   locked: boolean;
   copy: CopyFn;
   copied: string | null;
@@ -180,23 +181,16 @@ export function PersonaViewBody({
           </DetailRow>
         )}
 
-        {personaExtrasOf(note.trackers).fields.map((f) => (
-          <CustomFieldRow key={f.id} field={f} copy={copy} copied={copied} peek={peek} peekKeys={peekKeys} onLargeView={onLargeView} />
-        ))}
       </div>
+
+      <NotesThenFields notes={data.notes} fields={personaExtrasOf(note.trackers).fields} copy={copy} copied={copied} peek={peek} peekKeys={peekKeys} onLargeView={onLargeView} />
 
       {/* The logins made with this persona, and a new one. */}
       {links && note.trashed !== 1 && (
         <section className="mt-6 space-y-2">
           <GroupHeading>{t('common:personaForm.loginsUsing')}</GroupHeading>
           {links.index.loginsOf(note.id).map((l) => (
-            <button key={l.id} type="button" aria-label={l.title || t('vaultItem.untitledLogin')} onClick={() => links.openNote(l.id)} className="flex w-full items-center gap-3 rounded-md px-2 py-2 text-start hover:bg-pn/5">
-              <Key aria-hidden="true" className="text-accent" />
-              <span className="min-w-0 flex-1">
-                <span className="block text-body text-pn truncate">{l.title || t('vaultItem.untitledLogin')}</span>
-                {l.username && <span className="block text-small text-pn-muted truncate">{l.username}</span>}
-              </span>
-            </button>
+            <LinkedLoginButton key={l.id} login={l} openNote={links.openNote} />
           ))}
           {links.index.loginsOf(note.id).length === 0 && links.index.gatedLogins === 0 && (
             <EmptyState compact flush>{t('common:personaForm.loginsNone')}</EmptyState>
@@ -208,7 +202,6 @@ export function PersonaViewBody({
         </section>
       )}
 
-      {data.notes && <DetailNotes heading={t('common:cardForm.notes')} markdown>{data.notes}</DetailNotes>}
       {files}
     </div>
   );

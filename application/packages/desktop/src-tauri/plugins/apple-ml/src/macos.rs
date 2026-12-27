@@ -42,6 +42,9 @@ pub fn speech_status<R: Runtime>(_: &AppHandle<R>, locale: String) -> Answer {
 }
 
 extern "C" fn on_progress(context: *const c_void, fraction: f64) {
+    if context.is_null() {
+        return;
+    }
     // Safety: context is the &Channel in speech_install, alive until its call returns.
     let channel = unsafe { &*(context as *const Channel<Progress>) };
     let _ = channel.send(Progress { fraction });

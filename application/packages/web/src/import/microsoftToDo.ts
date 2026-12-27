@@ -166,6 +166,24 @@ const GRAPH_WEEKDAY = new Map<string, number>([
   ['saturday', 6],
 ]);
 
+// The task token cannot stop a series after a date or a number of occurrences.
+function finiteRange(rec: unknown): string | null {
+  const range = isObj(rec) && field(rec, 'range', 'Range');
+  if (!isObj(range)) return null;
+  const type = fieldStr(range, 'type', 'Type').trim().toLowerCase();
+  const count = field(range, 'numberOfOccurrences', 'NumberOfOccurrences');
+  const start = fieldStr(range, 'startDate', 'StartDate');
+  const end = fieldStr(range, 'endDate', 'EndDate');
+  const numbered = typeof count === 'number' && Number.isSafeInteger(count) && count > 0;
+  const dated = end !== '0001-01-01' && isValidIsoDay(end);
+  if (type === 'noend' || (type !== 'numbered' && type !== 'enddate' && !numbered && !dated)) return null;
+  const parts = [];
+  if (isValidIsoDay(start)) parts.push(msg('repeatFrom', { day: start }));
+  if (numbered && type !== 'enddate') parts.push(msg('repeatCount', { count }));
+  if (dated && type !== 'numbered') parts.push(msg('repeatThrough', { day: end }));
+  return parts.join(' ');
+}
+
 /** Convert a Microsoft Graph recurrence pattern into a PrivacyNotes task repeat rule. */
 function parseGraphRecurrence(recVal: unknown): TaskRepeat | undefined {
   if (!isObj(recVal)) return undefined;
@@ -291,36 +309,22 @@ function plainBodyToMarkdown(raw: string, onLink?: () => void): string {
 
 const MAX_HTML_FOLDS = 100;
 
-/**
- * Converts HTML `<details><summary>` elements in a parsed DOM into PrivacyNotes
- * `> [!fold]+/-` callout blocks (innermost first) before `htmlNoteToMarkdown` runs.
- */
-function extractHtmlFolds(doc: Document): Map<string, string> {
-  const folds = new Map<string, string>();
-  for (let i = 0; i < MAX_HTML_FOLDS; i++) {
-    const detailsList = Array.from(doc.body.querySelectorAll('details'));
-    const leaf = detailsList.find((el) => !el.querySelector('details'));
-    if (!leaf) break;
-
-    const open = leaf.hasAttribute('open');
-    const summaryEl = leaf.querySelector(':scope > summary');
-    const title = (summaryEl?.textContent ?? '').replace(/\s+/g, ' ').trim();
-    summaryEl?.remove();
-
-    const innerMd = htmlNoteToMarkdown(leaf.innerHTML).trim();
-    const head = `> [!fold]${open ? '+' : '-'}${title ? ` ${escapeMarkdownText(title)}` : ''}`;
-    const bodyLines = innerMd
-      ? innerMd.split('\n').map((line) => (line.trim() ? `> ${line}` : '>'))
-      : [];
-    const block = [head, ...bodyLines].join('\n');
-
-    const token = `PNMSTODOFOLDTOKEN${i}END`;
-    folds.set(token, block);
-    const p = doc.createElement('p');
-    p.textContent = token;
-    leaf.replaceWith(p);
+// Keep folds in the DOM so the shared callout renderer quotes every nested line.
+function normalizeHtmlFolds(doc: Document): void {
+  const folds = doc.body.querySelectorAll('details');
+  for (let i = 0; i < folds.length && i < MAX_HTML_FOLDS; i++) {
+    const details = folds[i]!;
+    const summary = details.querySelector(':scope > summary');
+    const heading = doc.createElement('h4');
+    heading.textContent = (summary?.textContent ?? '').replace(/\s+/g, ' ').trim();
+    summary?.remove();
+    const callout = doc.createElement('div');
+    callout.className = details.hasAttribute('open') ? 'callout' : 'callout collapsed';
+    callout.dataset.calloutType = 'fold';
+    callout.append(heading);
+    while (details.firstChild) callout.append(details.firstChild);
+    details.replaceWith(callout);
   }
-  return folds;
 }
 
 function formatTaskBody(bodyVal: unknown, onLink?: () => void): string {
@@ -337,12 +341,8 @@ function formatTaskBody(bodyVal: unknown, onLink?: () => void): string {
     for (const img of doc.querySelectorAll('img[src]')) {
       if (!/^https?:\/\//i.test((img.getAttribute('src') ?? '').trim())) img.remove();
     }
-    const folds = extractHtmlFolds(doc);
-    let md = htmlNoteToMarkdown(doc.body.innerHTML).trim();
-    for (const [token, block] of folds) {
-      md = md.replace(token, () => block);
-    }
-    return md;
+    normalizeHtmlFolds(doc);
+    return htmlNoteToMarkdown(doc.body.innerHTML).trim();
   }
   return plainBodyToMarkdown(content, onLink);
 }
@@ -548,6 +548,7 @@ async function readMicrosoftToDo(file: File, onProgress?: (msg: string) => void)
   let totalSubtasks = 0;
   let importedReminders = 0;
   let skippedReminders = 0;
+  let finiteRepeats = 0;
   let missingAttachments = 0;
   let noAttachmentsInJson = 0;
   let linkifiedNotes = 0;
@@ -611,8 +612,10 @@ async function readMicrosoftToDo(file: File, onProgress?: (msg: string) => void)
       const statusTag = statusBadge(rawStatus);
       const due = formatGraphDate(field(task, 'dueDateTime', 'DueDateTime'), source.exportedTimeZone);
       const rawRecurrence = field(task, 'recurrence', 'Recurrence');
-      const recurrence = formatRecurrence(rawRecurrence);
-      const parsedRepeat = parseGraphRecurrence(rawRecurrence);
+      const range = finiteRange(rawRecurrence);
+      const recurrence = [formatRecurrence(rawRecurrence), range].filter(Boolean).join(' ');
+      const parsedRepeat = range === null ? parseGraphRecurrence(rawRecurrence) : undefined;
+      if (range !== null) finiteRepeats++;
       const categories = fieldArr(task, 'categories', 'Categories')
         .filter((c): c is string => typeof c === 'string' && c.trim() !== '')
         .map((c) => c.trim());
@@ -631,7 +634,8 @@ async function readMicrosoftToDo(file: File, onProgress?: (msg: string) => void)
       let dueAsToken = false;
       if (reminderDt) {
         reminderToken = taskReminderMarkdown({
-          day: reminderDt.day,
+          day: isValidIsoDay(due) ? due : reminderDt.day,
+          alertDay: reminderDt.day,
           time: reminderDt.time,
           ...(parsedRepeat ? { repeat: parsedRepeat } : {}),
         });
@@ -653,7 +657,7 @@ async function readMicrosoftToDo(file: File, onProgress?: (msg: string) => void)
       if (importance === 'high') meta.push(taskPriorityMarkdown(1));
       if (statusTag) meta.push(`[${statusTag}]`);
       if (due && !dueAsToken) meta.push(`(${msg('dueValue', { value: due })})`);
-      if (recurrence && !(reminderToken && parsedRepeat)) meta.push(`(${msg('repeatsValue', { value: recurrence })})`);
+      if (recurrence && !(reminderToken && parsedRepeat)) meta.push(`(${msg('repeatsValue', { value: plainInlineToMarkdown(recurrence) })})`);
       for (const cat of categories) {
         meta.push(`[${plainInlineToMarkdown(cat, markLinkified)}]`);
       }
@@ -792,6 +796,7 @@ async function readMicrosoftToDo(file: File, onProgress?: (msg: string) => void)
   const warnings: string[] = [];
   if (emptyLists > 0) warnings.push(msg('emptyLists', { count: emptyLists }));
   if (skippedReminders > 0) warnings.push(msg('reminders', { count: skippedReminders }));
+  if (finiteRepeats > 0) warnings.push(msg('finiteRepeats', { count: finiteRepeats }));
   if (noAttachmentsInJson > 0) warnings.push(msg('noAttachmentsInJson', { count: noAttachmentsInJson }));
   if (missingAttachments > 0) warnings.push(msg('missingAttachments', { count: missingAttachments }));
   if (tooLarge > 0) warnings.push(mediaTooLargeWarning(tooLarge));

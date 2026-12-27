@@ -101,10 +101,10 @@ export function ConnectView({ onConnected }: { onConnected: (c: Connection, note
       // Clear saved view BEFORE opening Firefox's floating biometric window,
       // which closes this toolbar popup as soon as it takes focus.
       if (import.meta.env.FIREFOX) await clearPopupView();
-      const ok = await startEnrollment(result.proof);
+      const ok = await startEnrollment(result.proof, result.connection);
       if (import.meta.env.FIREFOX) return window.close();
       note = ok ? t('biometric.enrolledHere') : t('biometric.failed');
-    }
+    } else result.proof?.fill(0);
     setBusy(false);
     onConnected(result.connection, note);
   };

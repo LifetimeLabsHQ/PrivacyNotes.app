@@ -7,6 +7,7 @@
 import type { SupabaseClient } from '@notes/shared';
 import { isDemoMode } from './demo';
 import { isUnsyncedLocalVault } from './localOnly';
+import { isServerWriteBlocked } from './syncPause';
 
 export type AdminEventType = 'import' | 'export';
 
@@ -56,7 +57,7 @@ export function recordAdminEvent(
   // Demo mode makes zero server calls - the sandbox has no account to
   // attribute an event to, and try.privacynotes.app would otherwise
   // write a real admin_events row on every export/import.
-  if (isDemoMode() || isUnsyncedLocalVault()) return;
+  if (isDemoMode() || isUnsyncedLocalVault() || isServerWriteBlocked()) return;
   // Not awaited. The insert runs in the background while the user's
   // import/export code path finishes. If the network is down or RLS
   // rejects the row for any reason, we do not want that to surface

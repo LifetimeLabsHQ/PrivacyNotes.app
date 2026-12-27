@@ -3,15 +3,15 @@
 import { isMfaRefusal, MfaRequiredError } from '../mfaStep';
 import { encryptJson, bytesToBase64 } from '@notes/shared';
 import { logAuthEvent } from '../authDiag';
-import { recordSyncFault } from '../syncFaults';
+import { isServerWriteBlocked } from '../syncPause';
 import type { UserSettings } from '../userSettingsShape';
 import { isPhraseReplacedRefusal, PhraseReplacedError, phraseReplacedStop } from '../phraseReplaced';
 import { type LocalCache, epochField } from './cacheShape';
 import { unbasedToMark, holderOverMark, blobOf, unheldToOmit, hydrateOver, withDeviceSettings, PIN_GROUP_KEY } from './hydrate';
 import { syncedKeysOf, mergePinGroup, perKeyMerge, pickWrap, pickWrapFields, mergeAtEverySyncPoint, mergeSettings } from './merge';
-import { type RemoteRow, onSameEpoch, onRowRead, hasSettingsObjectMark, parseSettingsObjectRef, buildSplitBlobs, revOfRaw, syncedRowRevOf, syncedObjRevOf, localRowRevOf, localObjRevOf, openSettingsRowAt } from './splitStorage';
-import { markPinChangeLost, savedSince, ptrEpochUnknown } from './cache';
-import { queueObj, resolveServerSplitRow, type OpenedRowResult, openMaybeSplitRow } from './splitSyncPass';
+import { type RemoteRow, onSameEpoch, onRowRead, buildSplitBlobs, syncedRowRevOf, syncedObjRevOf, localRowRevOf, localObjRevOf } from './splitStorage';
+import { markPinChangeLost, savedSince } from './cache';
+import { queueObj, openMaybeSplitRow, openServerRowForPush, putSettingsObject } from './splitSyncPass';
 import { keepDeviceSettings, type SyncPassCtx, type SyncPassEarlyExit, type SyncPassState } from './syncPassShared';
 
 type ConflictMergeInputs = {
@@ -36,21 +36,8 @@ export async function mergeAndPushSettingsConflict(
     console.warn('[settings] conflict detected - merging');
     try {
       const openedConflict = storagePush
-        ? await openMaybeSplitRow(splitCtx, existing as RemoteRow)
-        : await (async (): Promise<OpenedRowResult> => {
-            const { value, ring } = openSettingsRowAt(existing as RemoteRow, passKey);
-            if (hasSettingsObjectMark(value)) {
-              const ptr = parseSettingsObjectRef(value);
-              if (!ptr) throw new Error('settings row: malformed settings object pointer');
-              if (ptrEpochUnknown(ptr.epoch)) return { status: 'epoch-unknown' };
-              const r = revOfRaw(value);
-              const healed = await resolveServerSplitRow(splitCtx, value as Record<string, unknown>, ptr, r, effective);
-              if (healed.status !== 'ok') return { status: 'defer' };
-              return { status: 'ok', combinedRaw: healed.combinedRaw, objRaw: healed.combinedRaw, ptr: null, remoteRowRev: healed.nextRev, remoteObjRev: healed.nextRev, rowOpenedByRing: ring, objOpenedByRing: ring };
-            }
-            const r = revOfRaw(value);
-            return { status: 'ok', combinedRaw: value, objRaw: value, ptr: null, remoteRowRev: r, remoteObjRev: r, rowOpenedByRing: ring, objOpenedByRing: ring };
-          })();
+        ? await openMaybeSplitRow(splitCtx, existing)
+        : await openServerRowForPush(splitCtx, existing, effective);
       if (openedConflict.status === 'epoch-unknown' || openedConflict.status === 'defer') {
         if (report) report.readServer = false;
         return { earlyReturn: effective.settings };
@@ -146,22 +133,7 @@ export async function mergeAndPushSettingsConflict(
           passEpoch,
           key: passKey,
         });
-        const mTarget = step3!.settingsObject(mSplit.objNonce);
-        if (!mTarget) {
-          recordSyncFault({ step: 'settings', code: 'storage-put' });
-          if (report) report.readServer = false;
-          return { earlyReturn: effective.settings };
-        }
-        let mPut: 'created' | 'exists';
-        try {
-          mPut = await notesAt.objects.put(mTarget, mSplit.objCiphertext);
-        } catch {
-          recordSyncFault({ step: 'settings', code: 'storage-put' });
-          if (report) report.readServer = false;
-          return { earlyReturn: effective.settings };
-        }
-        if (mPut !== 'created') {
-          recordSyncFault({ step: 'settings', code: 'storage-put' });
+        if (!(await putSettingsObject(splitCtx, mSplit))) {
           if (report) report.readServer = false;
           return { earlyReturn: effective.settings };
         }
@@ -174,6 +146,11 @@ export async function mergeAndPushSettingsConflict(
         mergeRowNonce = bytesToBase64(enc.nonce);
       }
 
+      if (isServerWriteBlocked()) {
+        if (storagePush) queueObj(splitCtx, mergedObjNonce);
+        if (report) report.readServer = false;
+        return { earlyReturn: effective.settings };
+      }
       const { data: mergedRows, error: mergeErr, status: mergeStatus } = await onSameEpoch(
         onRowRead(supabase
           .from('user_settings')
@@ -187,7 +164,7 @@ export async function mergeAndPushSettingsConflict(
           .lte('updated_at', existing.updated_at), existing as RemoteRow),
         existing as RemoteRow,
       ).select('user_pubkey');
-      if (mergeErr) recordSyncFault({ step: 'settings', status: mergeStatus, code: mergeErr.code || undefined });
+      if (mergeErr) splitCtx.reportFault({ step: 'settings', status: mergeStatus, code: mergeErr.code || undefined });
       if (isMfaRefusal(mergeErr)) throw new MfaRequiredError();
       if (isPhraseReplacedRefusal(mergeErr)) throw phraseReplacedStop('write');
       if (mergeErr) {
@@ -231,7 +208,7 @@ export async function mergeAndPushSettingsConflict(
       if (err instanceof MfaRequiredError || err instanceof PhraseReplacedError) throw err;
       decryptFailed = true;
       console.error('[settings] merge decrypt failed:', err);
-      recordSyncFault({ step: 'settings', code: 'decrypt' });
+      splitCtx.reportFault({ step: 'settings', code: 'decrypt' });
     }
     return null;
   } finally {

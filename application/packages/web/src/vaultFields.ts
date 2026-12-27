@@ -7,14 +7,17 @@
 import i18n, { activeLocale } from './i18n';
 import type { LocalNote } from './db';
 import { parseLoginBody } from './loginBody';
-import { parseCardBody, detectCardNetwork } from './CardForm';
-import { parseSshKeyBody } from './SshKeyForm';
+import { parseCardBody, detectCardNetwork } from './cardBody';
+import { parseSshKeyBody } from './sshKeyBody';
 import { identityAddressText, identityFullName, parseIdentityBody } from './identityBody';
 import { parseWifiBody } from './wifiBody';
 import { formatAddressLines, formatContactDate, parseContactBody } from './contactBody';
 import { dateLocale } from './intlFormat';
-import { cardExtrasOf, identityExtrasOf, isPublicField, loginExtrasOf, personaExtrasOf, sshExtrasOf, wifiExtrasOf } from './loginExtras';
+import { SIGN_IN_NAMES, cardExtrasOf, customExtrasOf, identityExtrasOf, isPublicField, loginExtrasOf, personaExtrasOf, sshExtrasOf, wifiExtrasOf } from './loginExtras';
 import { parsePersonaBody, personaAddressText, personaFullName } from './personaBody';
+import { parseCustomBody } from './customBody';
+import { customPresetById } from './customPresets';
+import { storedVaultExpiryDay } from './vaultExpiry';
 import { noteFileLinks } from './vaultBody';
 
 export interface VaultField {
@@ -49,7 +52,10 @@ export function vaultContent(note: Pick<LocalNote, 'type' | 'body' | 'trackers'>
     // order the form and the view use, so a printed login reads like the one
     // on screen.
     const fields: VaultField[] = [];
-    if (l.username) fields.push({ label: i18n.t('auth:loginForm.usernameLabel'), value: l.username });
+    for (const u of [l.username, ...(extras.extraUsernames ?? [])]) {
+      if (u) fields.push({ label: i18n.t('auth:loginForm.usernameLabel'), value: u });
+    }
+    if (extras.signIn) fields.push({ label: i18n.t('auth:loginForm.signInLabel'), value: SIGN_IN_NAMES[extras.signIn] });
     if (l.password) fields.push({ label: i18n.t('auth:loginForm.passwordLabel'), value: l.password, secret: true });
     if (l.totp) fields.push({ label: i18n.t('auth:loginForm.totpLabel'), value: l.totp, mono: true, secret: true });
     for (const url of [l.url, ...extras.extraUrls]) {
@@ -159,6 +165,34 @@ export function vaultContent(note: Pick<LocalNote, 'type' | 'body' | 'trackers'>
       if (f.value) fields.push({ label: f.label || i18n.t('shell:vaultItem.customField'), value: f.value, secret: !isPublicField(f) });
     }
     return { fields, notes: p.notes, notesLabel: i18n.t('common:cardForm.notes'), files: fileNamesOf(note) };
+  }
+
+  if (note.type === 'custom') {
+    const c = parseCustomBody(note.body);
+    const preset = customPresetById(c.preset);
+    const fields: VaultField[] = [];
+    if (preset) {
+      fields.push({ label: i18n.t('common:customForm.presetLabel'), value: i18n.t(preset.nameKey) });
+    }
+    for (const f of customExtrasOf(note.trackers).fields) {
+      if (!f.value) continue;
+      const secret = !isPublicField(f);
+      fields.push({ label: f.label || i18n.t('shell:vaultItem.customField'), value: f.value, secret, ...(secret ? { mono: true } : {}) });
+    }
+    if (c.website) {
+      fields.push({
+        label: i18n.t(preset?.websiteLabelKey ?? 'shell:contacts.groupWebsite'),
+        value: c.website,
+      });
+    }
+    const expiry = storedVaultExpiryDay(note.trackers);
+    if (expiry) {
+      fields.push({
+        label: i18n.t(preset?.expiryLabelKey ?? 'shell:vaultItem.fieldExpires'),
+        value: expiry,
+      });
+    }
+    return { fields, notes: c.notes, notesLabel: i18n.t('common:cardForm.notes'), files: fileNamesOf(note) };
   }
 
   if (note.type === 'contact') {

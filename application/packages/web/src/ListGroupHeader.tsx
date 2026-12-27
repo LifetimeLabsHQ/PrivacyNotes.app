@@ -102,7 +102,9 @@ const TYPE_LABEL_KEYS: Record<string, string> = {
   'type:card': 'notes:vaultFilter.cards',
   'type:ssh-key': 'notes:vaultFilter.keys',
   'type:identity': 'notes:vaultFilter.identities',
+  'type:wifi': 'notes:vaultFilter.wifi',
   'type:persona': 'notes:vaultFilter.personas',
+  'type:custom': 'notes:vaultFilter.custom',
   'type:image': 'notes:settings.imagesLabel',
   'type:audio': 'shell:filesList.filterAudio',
   'type:document': 'shell:filesList.filterFiles',
@@ -404,20 +406,20 @@ export function useItemGroups<T>({
 }
 
 /**
- * The top-level sections of a list, above its groups (Tasks in list view).
- * Each heading folds like a group header, in the same store under its own
- * scope, so "Collapse all groups" never folds a section.
+ * The top-level sections of a list, above its groups (Tasks in list view,
+ * Files in list and grid). Each heading folds like a group header, in the
+ * same store under its own scope, so "Collapse all groups" never folds a section.
  */
-export function useSectionFold(scope: string, selectionMode: boolean) {
+export function useSectionFold(scope: string, disabled: boolean) {
   const fold = useGroupFold(scope);
-  const isFolded = (key: string) => !selectionMode && fold.folded.has(key);
-  const header = (key: string, label: string, count: number, first: boolean) => (
+  const isFolded = (key: string) => !disabled && fold.folded.has(key);
+  const header = (key: string, label: string, count: number, first: boolean, grid = false) => (
     <ListGroupHeader
       label={label}
       count={count}
       collapsed={isFolded(key)}
-      foldable={!selectionMode}
-      grid={false}
+      foldable={!disabled}
+      grid={grid}
       first={first}
       as="div"
       onToggle={() => fold.update((prev) => toggled(prev, key))}

@@ -24,14 +24,16 @@ interface RailDropTarget {
 
 export function useRailItemDrop({
   folders,
+  unfiledSpace,
   browseMode,
   onDropOnFolder,
   onDropOnTag,
 }: {
   folders: FolderDef[];
+  unfiledSpace?: import('./spaceIds').SpaceId;
   /** The stored Tags | Folders choice. */
   browseMode: BrowseMode;
-  onDropOnFolder: (ids: string[], folderId: string | null) => void;
+  onDropOnFolder: (ids: string[], folderId: string | null, space?: import('./spaceIds').SpaceId) => void;
   onDropOnTag: (ids: string[], tag: string) => void;
 }) {
   const expansion = useFolderExpansion();
@@ -41,8 +43,8 @@ export function useRailItemDrop({
   const overRef = useRef<RailDropTarget | null>(null);
   const spring = useRef<{ key: string; timer: number } | null>(null);
   const opened = useRef(new Set<string>());
-  const latest = useRef({ folders, expansion, onDropOnFolder, onDropOnTag });
-  latest.current = { folders, expansion, onDropOnFolder, onDropOnTag };
+  const latest = useRef({ folders, expansion, onDropOnFolder, onDropOnTag, unfiledSpace });
+  latest.current = { folders, expansion, onDropOnFolder, onDropOnTag, unfiledSpace };
   const shownMode = dragBrowse ?? browseMode;
 
   // The end of a drag that touched the rail: on `dragend` or `drop`
@@ -176,8 +178,9 @@ export function useRailItemDrop({
     const ids = readItemDrag(e.dataTransfer);
     if (ids.length === 0) return;
     const { onDropOnFolder: toFolder, onDropOnTag: toTag } = latest.current;
-    if (hit.target.kind === 'folder') toFolder(ids, hit.target.key === UNFILED_ID ? null : hit.target.key);
-    else toTag(ids, hit.target.key);
+    if (hit.target.kind === 'tag') toTag(ids, hit.target.key);
+    else if (hit.target.key === UNFILED_ID) toFolder(ids, null, latest.current.unfiledSpace);
+    else toFolder(ids, hit.target.key);
   }
 
   /** The halves of the switch take no drop, so the cursor says "not

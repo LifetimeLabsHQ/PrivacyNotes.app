@@ -17,7 +17,7 @@ import { currentKeyEpoch, ringKeyCopies } from './keyRing';
 import { zeroKeyRing } from './keyRingStore';
 import { listDevicesWithDistribution, type DeviceRow } from './devices';
 import { ensureOwnStorageLoaded } from './i18n';
-import { guardRecordCalls, loadRecord, RecordReadError, RecordSaveError, recordOver, recordPlain, removeRecord as removeRecordRow, resealIfStale, saveRecord, removeUnreadableRecord, type LoadedRecord, type RecordState } from './ownStorageRecord';
+import { guardRecordCalls, loadRecord, readRecordRow, RecordReadError, RecordSaveError, recordOver, recordPlain, removeRecord as removeRecordRow, resealIfStale, saveRecord, removeUnreadableRecord, type LoadedRecord, type RecordState } from './ownStorageRecord';
 import { runDavTest } from './ownStorageDavTest';
 import { runStorageTest, type Msg, type StepResult, type TestOutcome } from './ownStorageTest';
 import { nativeS3Transport } from './s3Transport';
@@ -25,11 +25,11 @@ import { pageReaches, requestOf, s3Target, settingsOf, settingsOfFields } from '
 import type { StorageRequest, StorageStatus } from './ownStorageNative';
 import { storageSecretPromptHere } from './ownStoragePlatform';
 import { devicesWithoutStorage, fieldErrors, isIpHost, nativeFieldError, pinIsRecord, promptLine, type Fields } from './ownStorageForm';
-import { askToSendWaiting, hasWebStorageSecret, pinChanging, resetOwnStorage, setWebStorageSecret } from './ownStorageUse';
+import { askToSendWaiting, bucketFor, hasWebStorageSecret, pinChanging, resetOwnStorage, setWebStorageSecret } from './ownStorageUse';
 import { ConnectedView } from './ownStorageTab/ConnectedView';
 import { MovePanel } from './ownStorageTab/MovePanel';
 import { BeforeView, ConnectOrNewKeyView, IntroView, StepLine, TestView } from './ownStorageTab/SetupViews';
-import { isLoaded, isMoveView, reaches, retireAfter, viewAfterFailure, viewOf, type Loaded, type Opened, type View } from './ownStorageTab/shared';
+import { CLOSED_OBJECTS, moveSessionEnded, isLoaded, isMoveView, reaches, retireAfter, viewAfterFailure, viewOf, type Loaded, type Opened, type View } from './ownStorageTab/shared';
 
 // The record's server calls take their demo and local-only check from the module that uses them (ownStorageRecord.ts says why).
 guardRecordCalls(() => isDemoMode() || isUnsyncedLocalVault());
@@ -101,6 +101,8 @@ export default function OwnStorageTab({ onOpenSync, isPro, onUpgrade, onShowLarg
   const [asking, setAsking] = useState(false);
   /** The question before a moved-back storage is forgotten. */
   const [forgetting, setForgetting] = useState(false);
+  /** The question before an unfinished move-in is canceled from the card. */
+  const [cancellingMove, setCancellingMove] = useState(false);
   /** A storage under test on the native side, neither committed nor dropped yet. */
   const pending = useRef(false);
   /** A move that runs, paused or done on its screen: a load meanwhile keeps its view (MovePanel). */
@@ -156,24 +158,20 @@ export default function OwnStorageTab({ onOpenSync, isPro, onUpgrade, onShowLarg
    * A switch (T3): the record turns `active` (the files go to its storage from now on) or `left` (back to ours), over the row it read.
    * With `notes`, the same save says the notes are in the storage from now on (step 3, D1): the one save that turns every device to it.
    */
-  const switchState = useCallback(async (r: LoadedRecord, state: RecordState, notes?: 'storage'): Promise<LoadedRecord | null> => {
+  const switchForMove = useCallback(async (r: LoadedRecord, state: RecordState, notes?: 'storage'): Promise<LoadedRecord | null> => {
     if (!authed) return null;
     const next = recordOver(r.record, { ...r.record, state, ...(notes ? { notes } : {}) });
     try {
       const { nonce } = await saveRecord(supabase, account, next, { key: authed.encryptionKey, epoch: currentKeyEpoch() }, r);
       // From now on this account's files go where the record says (T3).
       resetOwnStorage(account);
-      return { record: next, plain: recordPlain(next, r.plain), nonce, keyEpoch: currentKeyEpoch() };
+      const switched = { record: next, plain: recordPlain(next, r.plain), nonce, keyEpoch: currentKeyEpoch() };
+      setLoaded(switched);
+      return switched;
     } catch {
       return null;
     }
   }, [authed, account, supabase]);
-  /** A move's own switch: the card then shows the record it left (a move back that turned `leaving`, say). A load's and the setup's settle stay out of it. */
-  const switchForMove = useCallback(async (r: LoadedRecord, state: RecordState, notes?: 'storage'): Promise<LoadedRecord | null> => {
-    const switched = await switchState(r, state, notes);
-    if (switched) setLoaded(switched);
-    return switched;
-  }, [switchState]);
 
   /** A load moves the view: a view that holds a storage under test drops it, and a typed secret with it (rules 2 and 14). */
   const moveTo = useCallback((to: View) => {
@@ -225,9 +223,6 @@ export default function OwnStorageTab({ onOpenSync, isPro, onUpgrade, onShowLarg
     if (isLoaded(r)) {
       // Under an earlier epoch's key (a first save that raced a phrase change): sealed again under the current one.
       r = await resealIfStale(supabase, account, r, { key: authed.encryptionKey, epoch: currentKeyEpoch() });
-      // A setup left at step 4 opens on the move again (viewOf), which goes on there: no load turns a record active
-      // by itself any more, since a new setup switches only with its notes (S1). A record of a kind this build does
-      // not reach waits for the app that manages it.
     }
     // This device's storage before the record shows, so the card never flashes "not on this device".
     if (native) {
@@ -304,7 +299,7 @@ export default function OwnStorageTab({ onOpenSync, isPro, onUpgrade, onShowLarg
     );
   }
   if (loaded === 'loading' || !words) return <div className="px-4 sm:px-6 py-5"><Spinner label={t('settings:ownStorage.title')} /></div>;
-  // The web app cannot reach the storage yet (O9); its secret field is the web dev build's alone.
+  // The hosted web app cannot reach own storage (D2); its secret field is the web dev build's alone.
   // The hosted web app, and an app with no window for the secret (iPhone, Play, a Mac without the Apple option), get the line that says where it works.
   if ((!native && /* web developer build: stays at release B */ !import.meta.env.DEV) || (native && !storageSecretPromptHere())) return <div className="px-4 sm:px-6 py-5"><Callout tone="info">{t('before.platforms')}</Callout></div>;
 
@@ -518,35 +513,64 @@ export default function OwnStorageTab({ onOpenSync, isPro, onUpgrade, onShowLarg
     }
   }
 
-  /**
-   * Back from the move offer: nothing has moved yet, so the save is undone over
-   * the row it wrote (a newer one from another device stays, and the tab
-   * follows it). This device forgets the storage it committed, and the fields
-   * stay for another test, the secret typed again.
-   */
-  async function undoSave(r: LoadedRecord) {
-    if (busyRef.current) return;
+  /** Cancel an unfinished move-in: verify row nonce, revert any partial Step 3 server rows, drop record and device pin. */
+  async function cancelMoveIn(r: LoadedRecord, returnTo: 'connect' | 'intro'): Promise<'ok' | 'moved' | 'failed'> {
+    if (!authed || busyRef.current) return 'failed';
+    const stopped = moveSessionEnded(account, authed.encryptionKey);
     setWorking(true);
-    setLine(null);
     try {
-      if ((await removeRecordRow(supabase, account, r.nonce)) === 'moved') {
-        setLine({ msg: { key: 'ownStorage:saveMoved' }, tone: 'danger' });
-      } else {
-        if (native) {
-          const { removeStorage } = await import('./ownStorageNative');
-          await removeStorage().catch(() => {});
-        } else if (webDev) {
-          setWebStorageSecret(account, '');
-        }
-        // A new setup starts only where the setting is open; elsewhere the first screen says what it is.
-        go(canStart ? 'connect' : 'intro');
+      const current = await readRecordRow(supabase, account);
+      if (!current || current.nonce !== r.nonce) return 'moved';
+      const choice = await bucketFor(account, r.record).catch(() => ({ use: 'closed' as const, why: 'no-answer' as const }));
+      const { moveNotesBackRun } = await import('./ownStorageNotesMove');
+      const backRes = await moveNotesBackRun({
+        supabase,
+        pubkey: account,
+        encryptionKey: authed.encryptionKey,
+        stopped,
+        objects: choice.use === 'bucket' ? choice.objects : CLOSED_OBJECTS,
+      }).catch(() => null);
+      if (!backRes?.done || stopped()) return 'failed';
+      if ((await removeRecordRow(supabase, account, r.nonce)) === 'moved') return 'moved';
+      if (stopped()) return 'failed';
+      if (native) {
+        const { removeStorage } = await import('./ownStorageNative');
+        await removeStorage(account).catch(() => {});
+      } else if (webDev) {
+        setWebStorageSecret(account, '');
       }
       resetOwnStorage(account);
+      if (returnTo === 'intro') {
+        clearSecret();
+        setOutcome(null);
+        setTested(null);
+        setSteps(null);
+        setLine(null);
+      }
+      holdMove(false);
+      // A new setup starts only where the setting is open; elsewhere the first screen says what it is.
+      if (returnTo === 'connect') go(canStart ? 'connect' : 'intro');
+      else go('intro');
       await reload();
+      return 'ok';
     } catch {
-      setLine({ msg: { key: 'ownStorage:saveFailed' }, tone: 'danger' });
+      return 'failed';
     } finally {
       setWorking(false);
+    }
+  }
+
+  // Back keeps the fields for another test. Cancel from the card clears the setup.
+  async function undoSave(r: LoadedRecord, returnTo: 'connect' | 'intro') {
+    if (returnTo === 'intro') setCancellingMove(false);
+    setLine(null);
+    const res = await cancelMoveIn(r, returnTo);
+    if (res === 'moved') {
+      setLine({ msg: { key: 'ownStorage:saveMoved' }, tone: 'danger' });
+      resetOwnStorage(account);
+      await reload();
+    } else if (res === 'failed') {
+      setLine({ msg: { key: 'ownStorage:saveFailed' }, tone: 'danger' });
     }
   }
 
@@ -592,6 +616,11 @@ export default function OwnStorageTab({ onOpenSync, isPro, onUpgrade, onShowLarg
           {t('back.forgetBody')}
         </ConfirmModal>
       )}
+      {cancellingMove && isLoaded(loaded) && (
+        <ConfirmModal title={t('move.cancelTitle')} confirmLabel={t('move.cancelConfirm')} cancelLabel={t('move.keepMoving')} variant="warning" onConfirm={() => void undoSave(loaded, 'intro')} onClose={() => setCancellingMove(false)}>
+          {t('move.cancelBody')}
+        </ConfirmModal>
+      )}
       {noTable && <Callout tone="warning">{t('noTable')}</Callout>}
       {loaded === 'offline' && (
         <div className="space-y-3">
@@ -622,7 +651,7 @@ export default function OwnStorageTab({ onOpenSync, isPro, onUpgrade, onShowLarg
           {notKept && <StatusLine tone="danger">{t('commitFailed')}</StatusLine>}
           {!line && isLoaded(loaded) && reaches(loaded) ? (
             <MovePanel direction="in" account={account} supabase={supabase} encryptionKey={authed.encryptionKey} isPro={authed.isPro} loaded={loaded} switchTo={switchForMove} hold={holdMove}
-              onDone={() => void reload()} onStale={follow} onSecret={() => go('connected')} onBack={() => void undoSave(loaded)} />
+              onDone={() => void reload()} onStale={follow} onSecret={() => go('connected')} onAbort={(r) => cancelMoveIn(r, 'intro')} onBack={() => void undoSave(loaded, 'connect')} />
           ) : (
             <section className="rounded-xl border border-divider bg-surface-2 p-4 space-y-3">
               {line ? <StatusLine tone={line.tone}>{say(line.msg)}</StatusLine> : <Spinner />}
@@ -650,7 +679,7 @@ export default function OwnStorageTab({ onOpenSync, isPro, onUpgrade, onShowLarg
         <ConnectedView record={record} loaded={loaded} otherKind={otherKind} davElsewhere={davElsewhere} leftDate={leftDate} status={status} pinned={pinned} native={native} webDev={webDev}
           webHeld={webHeld} busy={busy} notKept={notKept} line={line} fields={fields} account={account} say={say} onShowLargest={onShowLargest} go={go} reload={reload}
           clearSecret={clearSecret} setWorking={setWorking} setLine={setLine} setNotKept={setNotKept} setFields={setFields} setWebHeld={setWebHeld} setErrors={setErrors}
-          setOutcome={setOutcome} setTested={setTested} setSteps={setSteps} setForgetting={setForgetting} />
+          setOutcome={setOutcome} setTested={setTested} setSteps={setSteps} setForgetting={setForgetting} setCancellingMove={setCancellingMove} />
       )}
       </div>
     </div>

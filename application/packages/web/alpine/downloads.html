@@ -1,0 +1,63 @@
+<main id="main">
+  {{hero}}
+<div class="reference">
+{{platforms}}
+<div class="wrap downloads">
+<nav class="jump" aria-label="{{t:alpineProduct.onPage}}"><a href="#d-desk"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="1.5"></rect><path d="M8 20h8M12 16v4"></path></svg>{{t:settings:downloads.desktop}}</a><a href="#d-phone"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="13" height="10" rx="1.5"></rect><path d="M1.5 18h16M19 9h2.5a.5.5 0 0 1 .5.5v9a.5.5 0 0 1-.5.5H19a.5.5 0 0 1-.5-.5v-9a.5.5 0 0 1 .5-.5z"></path></svg>{{t:shell:contacts.labels.mobile}}</a><a href="#extension"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4a2 2 0 1 1 4 0v2h4v4h-2a2 2 0 1 0 0 4h2v4h-4v-2a2 2 0 1 0-4 0v2H6v-4h2a2 2 0 1 0 0-4H6V6h4z"></path></svg>{{t:shell:apps.title}}</a><a href="#d-pkg"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="m7 9 3 3-3 3M12.5 15H17"></path></svg>{{t:alpineProduct.packages}}</a><a href="{{app}}" target="_blank" rel="noopener noreferrer">{{t:alpineProduct.webApp}} <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a></nav>
+
+<section class="dl-group" aria-labelledby="d-desk">
+  <h2 id="d-desk">{{t:alpineProduct.desktop}}</h2>
+  <p>{{t:alpineProduct.desktopIntro}}</p>
+  <div class="dl-rows">
+    <div class="dl" data-platform="macOS" data-get="{{macGet}}"><svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true"><use href="#os-mac"/></svg><span><b>macOS</b><span class="to"><span class="dl-ver" data-version-platform="macOS" dir="ltr"></span><span>{{t:alpineProduct.macVersion}}</span></span></span><p>{{t:alpineProduct.macIntro}}</p><span class="btns"><a class="btn btn-primary btn-small" href="{{mac}}" target="_blank" rel="noopener noreferrer">{{t:alpineProduct.macButton}}</a></span></div>
+    <div class="dl" data-platform="Windows" data-get="{{windowsGet}}"><svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true"><use href="#os-windows"/></svg><span><b>Windows</b><span class="to"><span class="dl-ver" data-version-platform="Windows" dir="ltr"></span><span>{{t:alpineProduct.windowsVersion}}</span></span></span><p>{{t:alpineProduct.windowsIntro}}</p><span class="btns"><a class="btn btn-primary btn-small" href="{{windows}}" target="_blank" rel="noopener noreferrer">{{t:alpineProduct.windowsButton}}</a></span></div>
+    <div class="dl" data-platform="Linux, Intel and AMD"><svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true"><use href="#os-linux"/></svg><span><b>{{t:alpineProduct.linuxX86}}</b><span class="to"><span class="dl-ver" data-version-platform="Linux" dir="ltr"></span><span>x86_64</span></span></span><p>{{t:alpineProduct.linuxIntro}}</p><span class="btns"><a class="btn btn-primary btn-small" href="{{x86App}}" target="_blank" rel="noopener noreferrer">AppImage</a><a class="btn btn-outline btn-small" href="{{x86Deb}}" target="_blank" rel="noopener noreferrer">.deb</a></span></div>
+    <div class="dl" data-platform="Linux, ARM64"><svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true"><use href="#os-linux"/></svg><span><b>Linux, ARM64</b><span class="to"><span class="dl-ver" data-version-platform="LinuxArm" dir="ltr"></span><span>aarch64</span></span></span><p>{{t:downloads.linuxArchArmDesc}}</p><span class="btns"><a class="btn btn-primary btn-small" href="{{armApp}}" target="_blank" rel="noopener noreferrer">AppImage</a><a class="btn btn-outline btn-small" href="{{armDeb}}" target="_blank" rel="noopener noreferrer">.deb</a></span></div>
+  </div>
+  <p class="install-tip">{{t:alpineProduct.linuxTip}}</p>
+</section>
+
+
+
+<section class="dl-group" aria-labelledby="d-phone">
+  <h2 id="d-phone">{{t:settings:downloads.phones}}</h2>
+  <p>{{t:alpineProduct.phonesIntro}}</p>
+  <div class="dl-rows">
+    <div class="dl" data-platform="iPhone and iPad" data-get="{{iosGet}}"><svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true"><use href="#os-ios"/></svg><span><b>{{t:alpineProduct.ios}}</b><span class="to"><span class="dl-ver" data-version-platform="iOS" dir="ltr"></span><span>{{t:alpineProduct.iosVersion}}</span></span></span><p>{{t:alpineProduct.iosIntro}}</p><span class="btns"><a class="btn btn-primary btn-small" href="{{ios}}" target="_blank" rel="noopener noreferrer">{{t:downloads.appStore}}</a></span></div>
+    <div class="dl" data-platform="Android, Google Play" data-get="{{androidGet}}"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true">
+      <path fill="#4285f4" d="M3 1.05Q2.3 1.5 2.3 2.7v18.6q0 1.2.7 1.65L14 12z"/>
+      <path fill="#34a853" d="M3 1.05Q3.9.4 5.2 1.16L18.1 8.4 14 12.6z"/>
+      <path fill="#ea4335" d="M3 22.95q.9.65 2.2-.11L18.1 15.6 14 11.4z"/>
+      <path fill="#fbbc04" d="M17.4 8l4.4 2.49q2.15 1.51 0 3.02L17.4 16l-4-4z"/>
+    </svg><span><b>Android, Google Play</b><span class="to"><span class="dl-ver" data-version-platform="Play" dir="ltr"></span><span>{{t:downloads.recommended}}</span></span></span><p>{{t:downloads.playDesc}}</p><span class="btns"><a class="btn btn-primary btn-small" href="{{play}}" target="_blank" rel="noopener noreferrer">Google Play</a></span></div>
+    <div class="dl" data-platform="Android, Zapstore"><svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true"><use href="#os-android"/></svg><span><b>Android, Zapstore</b><span class="to"><span class="dl-ver" data-version-platform="Android" dir="ltr"></span><span>{{t:downloads.autoUpdates}}</span></span></span><p>{{t:alpineProduct.zapIntro}}</p><span class="btns"><a class="btn btn-outline btn-small" href="{{zap}}" target="_blank" rel="noopener noreferrer">Zapstore</a></span></div>
+    <div class="dl" data-platform="Android, Obtainium or APK"><svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true"><use href="#os-android"/></svg><span><b>{{t:alpineProduct.apk}}</b><span class="to"><span class="dl-ver" data-version-platform="Android" dir="ltr"></span><span>{{t:alpineProduct.apkUpdates}}</span></span></span><p>{{t:alpineProduct.apkIntro}}</p><span class="btns"><a class="btn btn-outline btn-small" href="{{obtainium}}" target="_blank" rel="noopener noreferrer">Obtainium</a><a class="btn btn-outline btn-small" href="{{apk}}" target="_blank" rel="noopener noreferrer">APK</a></span></div>
+  </div>
+</section>
+
+<section class="dl-group" id="extension" aria-labelledby="d-ext">
+  <h2 id="d-ext">{{t:shell:apps.title}}</h2>
+  <p>{{t:alpineProduct.extensionIntro}}</p>
+  {{browsers}}
+  <div class="ext-shortcuts">
+    <h3>{{t:downloads.extensionFirefoxDefaults}}</h3>
+    <dl class="ext-keys">
+      <div><dt>{{openKey}}</dt><dd>{{t:downloads.extensionKeyOpen}}</dd></div>
+      <div><dt>{{fillKey}}</dt><dd>{{t:downloads.extensionKeyLogin}}</dd></div>
+      <div><dt>{{bookmarkKey}}</dt><dd>{{t:downloads.extensionKeyBookmark}}</dd></div>
+    </dl>
+    <p>{{t:downloads.extensionChromiumShortcuts}}</p>
+  </div>
+</section>
+<section class="dl-group" aria-labelledby="d-pkg">
+  <h2 id="d-pkg">{{t:alpineProduct.packageHeading}}</h2>
+  <p>{{t:downloads.pkgFootnote}}</p>
+  <div class="dl-rows">
+    <div class="dl" data-platform="Homebrew"><svg viewBox="0 0 24 24" width="30" height="30" fill="#d58b1e" aria-hidden="true"><path d="M7.938 0a.214.214 0 0 0-.206.156c-.316 1.104.179 2.15.838 2.935.153.181.313.347.476.501a2.039 2.039 0 0 0-.665.02c-1.184.233-2.193.985-2.74 2.532a3.893 3.893 0 0 0-.2 1.466 1.565 1.565 0 0 0-1.156 1.504 1.59 1.59 0 0 0 1.227 1.541l.026 12.046c0 .195.1.377.264.482a.214.214 0 0 0 .008.005c.537.31 2.047.812 5.21.812 3.238 0 4.7-.678 5.181-1.04a.214.214 0 0 0 .008-.007.571.571 0 0 0 .206-.439c.002-.344.002-1.136.002-1.604a.143.143 0 0 1 .147-.144c.397.006.869.006 1.318.005a1.826 1.826 0 0 0 1.832-1.825v-5.804a1.826 1.826 0 0 0-1.825-1.826H16.56a.14.14 0 0 1-.143-.144V10.6h.007v-.001a1.573 1.573 0 0 0 1.356-1.556c0-.816-.627-1.489-1.424-1.563-.025-1.438-.437-2.126-.736-2.58a.214.214 0 0 0-.005-.007c-.364-.51-1.193-1.282-2.275-1.316-.503-.016-.842.124-1.125.254-.217.1-.42.177-.67.22.002-1.286.945-1.981.945-1.981a.214.214 0 0 0 .05-.298s-.087-.122-.21-.26c-.121-.136-.269-.294-.47-.378a.214.214 0 0 0-.079-.017.214.214 0 0 0-.145.055 4.308 4.308 0 0 0-.875 1.101 3.42 3.42 0 0 0-.133.273 3.497 3.497 0 0 0-.381-.846C9.794.978 9.063.436 8.017.016A.214.214 0 0 0 7.939 0zm.156.524c.85.378 1.43.83 1.79 1.403.274.438.426.962.484 1.584a3.07 3.07 0 0 0-.012.462 6.897 6.897 0 0 1-.168-.052 5.487 5.487 0 0 1-1.29-1.106c-.551-.657-.935-1.46-.804-2.291zM11.8 1.618c.07.054.141.101.212.18.034.039.032.04.058.073-.332.308-1.07 1.144-.952 2.453a.214.214 0 0 0 .222.195c.469-.017.782-.172 1.056-.299.273-.126.508-.228.931-.214.875.027 1.639.715 1.939 1.134.295.449.65 1 .663 2.36a1.66 1.66 0 0 0-.41.142 1.938 1.938 0 0 0-1.77-1.16 1.94 1.94 0 0 0-1.87 1.448 1.783 1.783 0 0 0-1.356-.64c-.484 0-.91.205-1.233.517a1.873 1.873 0 0 0-1.85-1.625c-.649 0-1.218.335-1.552.84a3.1 3.1 0 0 1 .157-.735c.51-1.437 1.355-2.045 2.42-2.254.367-.073.664-.011.99.095.325.106.671.262 1.094.342a.214.214 0 0 0 .252-.245c-.112-.67.073-1.266.336-1.744a3.71 3.71 0 0 1 .663-.863zM7.44 6.611a1.442 1.442 0 0 1 1.363 1.925.214.214 0 0 0 .168.283h.005a.214.214 0 0 0 .238-.146 1.373 1.373 0 0 1 2.613-.01.214.214 0 0 0 .417-.09 1.509 1.509 0 0 1 1.504-1.664c.678 0 1.249.445 1.442 1.056a.214.214 0 0 0 .259.143l.15-.04a.214.214 0 0 0 .051-.02 1.139 1.139 0 0 1 1.702.995 1.14 1.14 0 0 1-.985 1.131.214.214 0 0 0-.001 0 2.215 2.215 0 0 0-.485.126 10.65 10.65 0 0 1-1.176.365.214.214 0 0 0-.162.186 1.276 1.276 0 0 1-.146.478 2.07 2.07 0 0 0-.239 1.111l.001.151a.438.438 0 0 1-.16.36.665.665 0 0 1-.43.14.586.586 0 0 1-.588-.59.803.803 0 0 0-.38-.681.214.214 0 0 0-.002-.002c-.24-.145-.43-.37-.532-.636a.214.214 0 0 0-.207-.138 19.469 19.469 0 0 1-5.37-.6l-.003-.002a9.007 9.007 0 0 0-.838-.194h.003a1.16 1.16 0 0 1-.937-1.134c0-.619.488-1.118 1.101-1.14a.214.214 0 0 0 .204-.176 1.443 1.443 0 0 1 1.42-1.187zm8.549 4.106v.455c0 .314.259.573.572.573h1.329a1.397 1.397 0 0 1 1.397 1.397v5.804a1.396 1.396 0 0 1-1.402 1.396.214.214 0 0 0-.002 0c-.448.002-.918 0-1.31-.005a.573.573 0 0 0-.584.573c0 .468 0 1.262-.002 1.603a.214.214 0 0 0 0 .001c0 .042-.019.08-.05.107-.346.26-1.75.95-4.915.95-3.107 0-4.587-.52-4.99-.752a.143.143 0 0 1-.065-.118l-.025-11.955c.145.033.288.07.431.11a.214.214 0 0 0 .003 0c.115.031.246.064.383.097v10.37c0 .129.069.247.18.31.453.217 1.767.732 4.071.732 2.32 0 3.595-.626 4.022-.884a.357.357 0 0 0 .164-.3l.001-10.21c.267-.075.531-.158.792-.254zm-7.99.894a.493.493 0 0 1 .494.493v8.578a.493.493 0 0 1-.493.493.493.493 0 0 1-.494-.493v-8.578A.493.493 0 0 1 8 11.611zm8.652 1.14a.663.663 0 0 0-.662.662v5.208a.663.663 0 0 0 .662.662h1.14a.663.663 0 0 0 .662-.662v-5.209a.663.663 0 0 0-.662-.662zm0 .428h1.14a.233.233 0 0 1 .233.233v5.21a.233.233 0 0 1-.233.232h-1.14a.233.233 0 0 1-.233-.233v-5.209a.233.233 0 0 1 .233-.233z"></path></svg><span><b>Homebrew</b><span class="to">macOS</span></span><p>{{t:alpineProduct.brewUpdates}}</p><span class="btns"><span class="cmd"><code dir="ltr">{{brew}}</code><button type="button" class="copybtn" data-copy="{{brew}}" hidden aria-label="{{brewCopy}}"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"></rect><path d="M5 15V6a1 1 0 0 1 1-1h9"></path></svg><span aria-live="polite">{{t:common:actions.copy}}</span></button></span></span></div>
+    <div class="dl" data-platform="winget"><svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true"><use href="#os-windows"/></svg><span><b>winget</b><span class="to">{{t:alpineProduct.windowsVersion}}</span></span><p>{{t:downloads.pkgWingetDesc}}</p><span class="btns"><span class="cmd"><code dir="ltr">{{winget}}</code><button type="button" class="copybtn" data-copy="{{winget}}" hidden aria-label="{{wingetCopy}}"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"></rect><path d="M5 15V6a1 1 0 0 1 1-1h9"></path></svg><span aria-live="polite">{{t:common:actions.copy}}</span></button></span></span></div>
+  </div>
+</section>
+
+<aside class="callout"><div><h2>{{t:alpineProduct.verify}}</h2><p>{{t:alpineProduct.signature}} <a href="{{releases}}" target="_blank" rel="noopener noreferrer">{{t:downloads.githubLink}}</a></p>{{checksums}}</div>
+    <a class="btn btn-primary btn-small" href="https://github.com/LifetimeLabsHQ/PrivacyNotes.app/blob/main/VERIFY.md" target="_blank" rel="noopener noreferrer">{{t:alpineProduct.guide}}<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8.5 7H17v8.5"></path></svg></a></aside>
+</div></div></main>

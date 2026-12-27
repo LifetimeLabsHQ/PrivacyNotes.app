@@ -27,7 +27,7 @@ Een bifana is een Portugees varkensbroodje. Dun varkensvlees, zachtjes gestoofd 
 | Laurierblaadjes | 3 |
 | Chili | zoveel als je aandurft |
 
-Vet voor de pan: neutrale olie, olijfolie, reuzel of rundervet. Wat er open staat.
+Vet voor de pan: neutrale olie, olijfolie, reuzel of rundervet. Wat je maar in huis hebt.
 
 Dit recept vergeeft veel. Laat weg wat je niet hebt. Vervang wat je liever anders doet. Het werkt nog steeds.
 
@@ -54,7 +54,7 @@ Dit recept vergeeft veel. Laat weg wat je niet hebt. Vervang wat je liever ander
 > [!tip] Waarom de knoflook laat erbij gaat
 > Knoflook die een half uur meekookt, smaakt vlak. Geperst en tegen het eind toegevoegd houdt hij zijn scherpte. Dat is de stap die mensen fout doen.
 
-De saus moet een klein trapje hebben. Niet heet. Net genoeg om te merken.
+De saus moet een klein beetje pit hebben. Niet heet. Net genoeg om te merken.
 
 ## Op het bord
 
@@ -67,4 +67,4 @@ Rijst kan. Pasta kan. En een kom met een vork, staand, om elf uur 's avonds, kan
 
 ---
 
-*Deze notitie gebruikt een tabel, een takenlijst, genummerde stappen en drie kaders. [[Alles wat markdown hier kan]] laat zien hoe je ze alle maakt.*
+*Deze notitie gebruikt een tabel, een takenlijst, genummerde stappen en drie aandachtsblokken. [[Alles wat markdown hier kan]] laat zien hoe je ze allemaal maakt.*

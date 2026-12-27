@@ -1,5 +1,6 @@
 import type JSZip from 'jszip';
 import i18n from '../i18n';
+import { escapeMarkdownText, mapOutsideInlineCode } from '../markdownEscape';
 import { withBareLinks } from './bareLinks';
 import { mapOutsideCode, stripHtmlComments } from './codeSegments';
 import { detailsToFold } from './detailsFold';
@@ -9,8 +10,8 @@ import type { ImportedNote, ParsedImport } from './types';
 import { zipEntryText } from './zipEntry';
 import { openZip } from './zipOpen';
 import { isTime } from '../schedule';
-import { isValidIsoDay, taskReminderMarkdown } from '../taskReminderSyntax';
-import { taskPriorityMarkdown } from '../taskPrioritySyntax';
+import { isValidIsoDay, TASK_REMINDER_RE, taskReminderMarkdown } from '../taskReminderSyntax';
+import { TASK_PRIORITY_RE, taskPriorityMarkdown } from '../taskPrioritySyntax';
 
 const msg = (key: string, options: Record<string, unknown> = {}): string => i18n.t(`importLog:todoist.${key}`, options);
 
@@ -48,6 +49,13 @@ function formatPriority(raw: string): string {
   const n = Number.parseInt(raw.trim(), 10);
   if (n === 1 || n === 2 || n === 3) return taskPriorityMarkdown(n);
   return '';
+}
+
+function escapeTaskMarkers(text: string): string {
+  if (!text.includes(':remind[') && !text.includes(':p[')) return text;
+  return mapOutsideInlineCode(text, (prose) =>
+    prose.replace(TASK_REMINDER_RE, escapeMarkdownText).replace(TASK_PRIORITY_RE, escapeMarkdownText),
+  );
 }
 
 function formatDuration(amount: string, unit: string): string {
@@ -103,7 +111,7 @@ async function readCsvSources(file: File): Promise<{ sources: CsvSource[]; fromZ
   return { sources, fromZip: true };
 }
 
-function parseTodoistReminderDate(raw: string): { day: string; time: string } | null {
+function parseTodoistDate(raw: string): { day: string; time: string } | null {
   const trimmed = raw.trim();
   if (!trimmed) return null;
   const direct = /^(\d{4}-\d{2}-\d{2})(?:[T ](\d{2}:\d{2}))?/.exec(trimmed);
@@ -211,11 +219,15 @@ async function parseProjectCsv(src: CsvSource, fallbackIso: string): Promise<Pro
       const rawRemType = cell(row, 'reminder_type').trim();
       const rawRemDate = cell(row, 'reminder_date').trim();
       const rawRemOffset = cell(row, 'reminder_offset').trim();
-      const parsedRem = !isHeaderTask ? parseTodoistReminderDate(rawRemDate) : null;
+      const parsedRem = !isHeaderTask ? parseTodoistDate(rawRemDate) : null;
       let reminderToken = '';
       let dueAsToken = false;
       if (parsedRem) {
-        reminderToken = taskReminderMarkdown(parsedRem);
+        reminderToken = taskReminderMarkdown({
+          day: parseTodoistDate(due)?.day ?? parsedRem.day,
+          alertDay: parsedRem.day,
+          time: parsedRem.time,
+        });
         remindersImported++;
       } else {
         if (rawRemType || rawRemDate || rawRemOffset) {
@@ -229,14 +241,14 @@ async function parseProjectCsv(src: CsvSource, fallbackIso: string): Promise<Pro
 
       const meta: string[] = [];
       if (priority) meta.push(priority);
-      if (due && !dueAsToken) meta.push(`(${msg('dueValue', { value: due })})`);
-      if (duration) meta.push(`(${duration})`);
-      if (deadline) meta.push(`(${msg('deadlineValue', { value: deadline })})`);
+      if (due && !dueAsToken) meta.push(`(${msg('dueValue', { value: escapeTaskMarkers(due) })})`);
+      if (duration) meta.push(`(${escapeTaskMarkers(duration)})`);
+      if (deadline) meta.push(`(${msg('deadlineValue', { value: escapeTaskMarkers(deadline) })})`);
       if (reminderToken) meta.push(reminderToken);
       const suffix = meta.length > 0 ? ` ${meta.join(' ')}` : '';
 
       const text = escapeTypedTags((isHeaderTask ? trimmed.replace(/^\*\s+/, '') : trimmed).replace(/\n+/g, ' '));
-      const line = isHeaderTask ? `${indentStr}- **${text}**${suffix}` : `${indentStr}- [ ] ${text}${suffix}`;
+      const line = isHeaderTask ? `${indentStr}- **${text}**${suffix}` : `${indentStr}- [ ] ${escapeTaskMarkers(text)}${suffix}`;
       bodyParts.push(line);
       inList = true;
 

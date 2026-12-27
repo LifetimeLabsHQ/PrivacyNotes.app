@@ -1,11 +1,13 @@
 import type JSZip from 'jszip';
 import i18n from '../i18n';
+import { clipGraphemes } from '../clipText';
+import { FOLDER_NAME_MAX_LENGTH, normalizeFolderName } from '../folders';
 import { escapeMarkdownText, guardMarkdownLineStart } from '../markdownEscape';
 import { LOCATION_KEY, importedLocation } from '../noteLocation';
 import { mimeFromExtOrBytes } from './blobImport';
 import { buildFolderTree } from './folderImport';
 import { cleanPath, isJunkEntry, normalizeTagList } from './importHelpers';
-import { blobKey, isoDay, untitledEntryTitle } from './journalImport';
+import { blobKey, isoDay, journalFileLabel, untitledEntryTitle } from './journalImport';
 import { linkifyLiteralText } from './linkify';
 import type { ImportBlob, ImportedNote, ParsedImport } from './types';
 import { mediaTooLargeWarning, zipEntryMedia, zipEntryText } from './zipEntry';
@@ -211,7 +213,7 @@ async function readSource(file: File): Promise<{ xml: string; media: MediaIndex 
       return;
     }
     if (base === 'diarobackup.xml' || (!xmlEntry && (base.endsWith('.xml') || base.endsWith('.drxml')))) {
-      if (base === 'diarobackup.xml' || !xmlEntry) xmlEntry = entry;
+      xmlEntry = entry;
       return;
     }
     const mediaIdx = lower.indexOf('media/');
@@ -280,6 +282,33 @@ export async function parseDiaro(file: File, onProgress?: (msg: string) => void)
   if (rawEntries.length === 0) throw new Error(msg('noEntries'));
 
   const foldersByUid = indexByUid(tables.get('diaro_folders'));
+  const folderNames = new Map<string, string>();
+  const reserved = new Set<string>();
+  // Reserve the unchanged spelling for a literal title before assigning
+  // the sanitized spelling to a title containing a slash.
+  const ordered = [...foldersByUid].sort(([, a], [, b]) =>
+    Number(a.get('title')?.includes('/') ?? false) - Number(b.get('title')?.includes('/') ?? false));
+  for (const [uid, folder] of ordered) {
+    const title = cleanField(folder.get('title')).replace(/\//g, '-').trim();
+    if (!title) continue;
+    folderNames.set(uid, title);
+    reserved.add(normalizeFolderName(title).toLowerCase());
+  }
+  const serial = new Map<string, number>();
+  for (const [uid, title] of folderNames) {
+    const key = normalizeFolderName(title).toLowerCase();
+    let n = serial.get(key);
+    if (n !== undefined) {
+      let name: string;
+      do {
+        const suffix = ` (${++n})`;
+        name = clipGraphemes(normalizeFolderName(title), FOLDER_NAME_MAX_LENGTH - suffix.length).trimEnd() + suffix;
+      } while (reserved.has(name.toLowerCase()));
+      folderNames.set(uid, name);
+      reserved.add(name.toLowerCase());
+    }
+    serial.set(key, n ?? 1);
+  }
   const tagsByUid = indexByUid(tables.get('diaro_tags'));
   const moodsByUid = indexByUid(tables.get('diaro_moods'));
   const locationsByUid = indexByUid(tables.get('diaro_locations'));
@@ -376,7 +405,7 @@ export async function parseDiaro(file: File, onProgress?: (msg: string) => void)
         mediaLines.push(`![](${key})`);
         photos++;
       } else {
-        mediaLines.push(`[${name.replace(/[[\]]/g, '')}](${key})`);
+        mediaLines.push(`[${journalFileLabel(name)}](${key})`);
         files++;
       }
     }
@@ -394,8 +423,7 @@ export async function parseDiaro(file: File, onProgress?: (msg: string) => void)
       .filter(Boolean);
     const tags = normalizeTagList(rawTags);
 
-    const folderRow = foldersByUid.get(cleanField(row.get('folder_uid')));
-    const folderTitle = cleanField(folderRow?.get('title')).replace(/\//g, '-').trim();
+    const folderTitle = folderNames.get(cleanField(row.get('folder_uid')));
     const folderPath = folderTitle ? [folderTitle] : undefined;
 
     notes.push({

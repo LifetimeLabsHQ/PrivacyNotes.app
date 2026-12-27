@@ -1,7 +1,8 @@
 import { Suspense } from 'react';
 import { AppSizeRow } from '../AppSizeRow';
+import { FORMER_DEFAULT_NAMES } from '../builtinThemeCodes';
 import { appSizeSupported } from '../appZoom';
-import { getSystemTheme, LIGHT_THEMES, DARK_THEMES, THEME_DISPLAY_NAME, hasSpaceThemeOverride, clearSpaceTheme, spaceThemeMode, spaceThemeInfo } from '../theme';
+import { getSystemTheme, LIGHT_THEMES, DARK_THEMES, themeDisplayName, hasSpaceThemeOverride, clearSpaceTheme, spaceThemeMode, spaceThemeInfo } from '../theme';
 import { Folder, Palette, Star, SquaresFour, Sparkle, CaretDown, Plus, ClipboardText, ArrowSquareOut, CircleHalf, PaintBucket, Sun, Moon } from '../icons';
 import { featuredSeasonalThemeIds, setSeasonalEffectEnabled } from '../seasonalThemes';
 import { SpaceGlyph } from '../SpaceSwitch';
@@ -108,7 +109,7 @@ export function designRows({ t, isPro, noteColors, layout, themeApi, spacesApi, 
                       <SpaceGlyph space={spaceKey} className="shrink-0 text-accent" />
                       <span dir="auto" className="truncate">{spaceLabel}</span>
                     </span>
-                    <span className="block text-meta text-pn-muted truncate" dir="auto">{sub}</span>
+                    <span className="block text-meta text-pn-soft truncate" dir="auto">{sub}</span>
                   </span>
                 </button>
               );
@@ -243,7 +244,7 @@ export function designRows({ t, isPro, noteColors, layout, themeApi, spacesApi, 
                 {mode === 'dark' ? t('appearance.darkThemesDesc') : t('appearance.lightThemesDesc')}
               </p>
               <div className="pn-theme-gallery grid grid-cols-2 sm:grid-cols-4 gap-2">
-                {(!themeMatch || themeMatch(THEME_DISPLAY_NAME.default)) &&
+                {(!themeMatch || [themeDisplayName('default', mode), FORMER_DEFAULT_NAMES[mode], `Default ${mode}`].some(themeMatch)) &&
                   themeCard(mode, 'default', activeSlot === 'default', false)}
                 {featuredIds.map((id) => (
                   <Suspense key={id} fallback={null}>
@@ -251,7 +252,7 @@ export function designRows({ t, isPro, noteColors, layout, themeApi, spacesApi, 
                   </Suspense>
                 ))}
                 {restBuiltins
-                  .filter((ct) => !themeMatch || themeMatch(THEME_DISPLAY_NAME[ct]))
+                  .filter((ct) => !themeMatch || themeMatch(themeDisplayName(ct, mode)))
                   .map((ct) => themeCard(mode, ct, activeSlot === ct, false))}
                 <Suspense fallback={null}>
                   <ExtraThemeCards

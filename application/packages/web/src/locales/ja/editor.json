@@ -19,7 +19,7 @@
     "pickColor": "文字色を選択",
     "table": "表",
     "quote": "引用",
-    "callout": "コールアウト",
+    "callout": "コールアウトとバッジ",
     "inlineCode": "インラインコード",
     "strikethrough": "取り消し線",
     "codeBlock": "コードブロック",
@@ -47,6 +47,8 @@
     "footnote": "脚注",
     "spoiler": "ネタバレ",
     "copyBox": "コピー用ボックス",
+    "formatPainter": "書式のコピー",
+    "formatPainterLocked": "書式のコピー（固定中）",
     "customize": "ツールバーをカスタマイズ"
   },
   "align": {
@@ -72,10 +74,24 @@
   },
   "heading": {
     "normalText": "標準テキスト",
-    "level": "見出し{{level}}"
+    "level": "見出し{{level}}",
+    "size": "見出し{{level}}のサイズ",
+    "sizeScope": "このノートのすべての見出し{{level}}に適用"
+  },
+  "badge": {
+    "tab": "バッジ",
+    "edit": "バッジを編集",
+    "text": "バッジのテキスト",
+    "defaultIcon": "標準アイコン",
+    "remove": "バッジを削除",
+    "noIcon": "アイコンなし",
+    "select": "テキストにカーソルを置くか、書式が揃ったラベルを選択してください。"
   },
   "callout": {
+    "label": "コールアウト",
+    "tab": "コールアウト",
     "pickerLabel": "コールアウトを挿入",
+    "customIcon": "カスタムアイコン",
     "remove": "コールアウトを削除",
     "collapse": "コールアウトを折りたたむ",
     "expand": "コールアウトを展開",
@@ -196,6 +212,46 @@
     "hideReplace": "置換を隠す",
     "replacedCount_other": "{{count}}件を置換しました"
   },
+  "vim": {
+    "settings": {
+      "title": "Markdown表示での Vimキー",
+      "configTitle": "Vim 設定 (vimrc)",
+      "tabIntro": "キーボード中心のモーダル編集で、マウスに触れずに移動、選択、編集、コマンド実行ができます。Vim が初めての場合は、<kbd>i</kbd> で入力、<kbd>Esc</kbd> で移動モードに戻ります。",
+      "toggleFrom": "切り替え場所:",
+      "doorNoteMenu": "... ノートメニュー",
+      "doorFooter": "Markdown フッター",
+      "doorNinja": "Ninja ({{key}})",
+      "useExample": "例を使う",
+      "proTeaser": "Vimモードとカスタム vimrc は Pro に含まれています。",
+      "help": "組み込みキーの割り当てを解除すると、そのキーは無効になります。",
+      "browserKeys": "ブラウザでは <kbd>Ctrl+W</kbd>、<kbd>Ctrl+N</kbd>、<kbd>Ctrl+T</kbd> が予約されています。",
+      "vimrc": "vimrc",
+      "line": "{{line}}行目: {{message}}",
+      "more": "Tab はスペース4個を入力します(タブ文字にするには set noexpandtab)。:normal ではクリップボードを読み取れません。xmap は vmap と同じで、セレクトモードはありません。compatible、syntax、filetype は効果がありません。",
+      "refBasics": "基本(まずここから)",
+      "refPower": "応用操作",
+      "ref": {
+        "insert": "文字を入力(インサートモード)",
+        "normal": "ノーマルモードに戻る",
+        "move": "カーソル移動",
+        "deleteUndo": "行を削除 / 元に戻す / やり直す",
+        "saveClose": "ノートを保存 / ノートを閉じる",
+        "textObjects": "単語を変更 / 引用符内を削除",
+        "visual": "ビジュアル / 行 / 矩形選択",
+        "macros": "マクロの記録と再生",
+        "searchReplace": "検索 / すべて置換",
+        "markdown": "見出しへ移動 / 折り返し整形",
+        "formatted": "書式付き表示に切り替え"
+      }
+    },
+    "door": {
+      "label": "Vim",
+      "on": "オン",
+      "toggleOn": "Vimキーをオンにする",
+      "toggleOff": "Vimキーをオフにする",
+      "ninjaDetail": "Markdown表示でのモーダル編集と vimrc"
+    }
+  },
   "outline": {
     "show": "アウトラインを表示",
     "showTitle": "アウトライン(Cmd/Ctrl+Shift+O)",
@@ -212,7 +268,7 @@
     "copyAsPlain": "プレーンテキストとしてコピー",
     "copyAsMarkdown": "Markdownとしてコピー",
     "paste": "貼り付け",
-    "pasteAsPlain": "プレーンテキストとして貼り付け",
+    "pasteAsPlain": "書式なしで貼り付け",
     "pasteWithFormatting": "書式を保持して貼り付け",
     "searchWeb": "ウェブで検索",
     "clearFormatting": "書式をクリア",
@@ -291,6 +347,9 @@
     "filter": "タグで絞り込む"
   },
   "codeBlock": {
+    "diagramAlt": "Mermaid図",
+    "diagramFailed": "この図をプレビューできません。構文を確認するか、もっと小さなフローチャート、シーケンス図、ER図でお試しください。",
+    "diagramUnavailable": "Mermaidのプレビューを読み込めませんでした。接続を確認して、もう一度お試しください。",
     "copyFailed": "失敗しました",
     "wrap": "長い行を折り返す",
     "showAll_other": "{{count}}行すべて表示",
@@ -343,6 +402,7 @@
     "back": "本文に戻る",
     "unused": "本文で使われていません",
     "remove": "脚注を削除",
+    "pasteTooLarge": "貼り付ける脚注のテキストが多すぎます。範囲を狭めてコピーし、もう一度お試しください。",
     "missing": "脚注のテキストがありません。クリックして追加します。",
     "ariaRef": "脚注 {{n}}",
     "ariaSection": "脚注"

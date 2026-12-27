@@ -38,7 +38,7 @@ export function RepeatIntervalFields({
 
   return (
     <>
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <span className="shrink-0 text-pn-muted">{t('repeat.every')}</span>
         <TextField
           size="sm"
@@ -50,7 +50,7 @@ export function RepeatIntervalFields({
           onChange={(e) => onIntervalChange(e.target.value)}
           onKeyDown={(e) => e.stopPropagation()}
           aria-label={t('repeat.every')}
-          className={`w-14 h-8 shrink-0 !ps-2 !pe-2 py-0 text-center tabular-nums ${NO_SPIN}`}
+          className={`w-[max(3.5rem,calc(3ch+1.5rem))] min-h-8 shrink-0 !ps-2 !pe-2 py-0 text-center tabular-nums ${NO_SPIN}`}
         />
         <Select
           size="sm"
@@ -58,7 +58,7 @@ export function RepeatIntervalFields({
           onChange={(e) => onEveryChange(e.target.value as RepeatUnit)}
           onKeyDown={(e) => e.stopPropagation()}
           aria-label={t('repeat.every')}
-          className="flex-1 min-w-0 h-8 py-0"
+          className="min-w-0 flex-[1_1_8ch] min-h-8 py-0"
         >
           {UNITS.map((u) => (
             <option key={u} value={u}>
@@ -68,7 +68,7 @@ export function RepeatIntervalFields({
         </Select>
       </div>
       {showWeekdays && (
-        <div role="group" aria-label={t('repeat.onDays')} className="flex justify-between gap-1">
+        <div role="group" aria-label={t('repeat.onDays')} className="flex flex-wrap justify-between gap-1">
           {Array.from({ length: 7 }, (_, i) => (weekStart + i) % 7).map((w) => {
             const on = weekdays.includes(w);
             return (
@@ -78,7 +78,7 @@ export function RepeatIntervalFields({
                 aria-pressed={on}
                 aria-label={weekdayLabel(weekdayDate(w), 'long')}
                 onClick={() => onToggleWeekday(w)}
-                className={`w-8 h-8 rounded-full text-small font-semibold transition ${
+                className={`min-w-8 min-h-8 rounded-full text-small font-semibold transition ${
                   on ? 'bg-accent-fill text-white' : 'bg-surface-1 text-pn-muted hover:text-pn'
                 }`}
               >

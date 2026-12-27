@@ -128,10 +128,12 @@ export function LandingUnderTheHood() {
      #pricing. */
 export function LandingPriceSection({
   priceMath,
+  offer,
   earlyDaysLeft,
   onOpenAuth,
 }: {
   priceMath: ReturnType<typeof usePriceMath>;
+  offer: { current: string; future: string | null };
   earlyDaysLeft: number | null;
   onOpenAuth: (intent: 'create' | 'login') => void;
 }) {
@@ -178,7 +180,7 @@ export function LandingPriceSection({
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
               <span className="text-meta font-bold uppercase tracking-[0.14em] text-[var(--wl-slab-sub)]">{t('billing:checkout.stepPro')}</span>
               {isBetaPricing() && <span className="text-body font-bold text-[var(--wl-slab-sub)] line-through">${PRO_PRICE}</span>}
-              <span className="text-display-2 font-black">${isBetaPricing() ? EARLY_PRICE : PRO_PRICE}</span>
+              <span className="text-display-2 font-black">{offer.current}</span>
               <span className="text-small font-semibold">{t('comparison.usProOnce')}</span>
               {isBetaPricing() && (
                 earlyDaysLeft !== null ? (
@@ -190,6 +192,7 @@ export function LandingPriceSection({
                 )
               )}
             </div>
+            {offer.future && <div className="mt-1.5 text-small font-medium">{t('billing:upgrade.futurePrice', { price: offer.future })}</div>}
             {earlyDaysLeft !== null && (
               <div className="mt-1.5 text-small font-medium leading-relaxed text-[var(--wl-on-slab)]">
                 {t('billing:upgrade.earlyPriceEndsPrice', { early: EARLY_PRICE, price: PRO_PRICE })}

@@ -7,7 +7,7 @@
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { Plugin, PluginKey, AllSelection } from '@tiptap/pm/state';
-import type { EditorState, Transaction } from '@tiptap/pm/state';
+import type { EditorState } from '@tiptap/pm/state';
 import { changedRanges } from './changedRanges';
 import {
   HardBreakNode,
@@ -33,10 +33,11 @@ function spaceWidget(pos: number): Decoration {
   );
 }
 
-/** Mirrors InvisibleCharacter.createDecoration (its own textBetween walk is
- *  private), differing only in the widget it builds. */
 class MarkPreservingSpaceCharacter extends SpaceCharacter {
   createDecoration(from: number, to: number, doc: PMNode, decorations: DecorationSet): DecorationSet {
+    if (from === to) return decorations;
+    // find includes its end, but the space at 'to' belongs to the next range.
+    const old = decorations.find(from, to - 1, (spec) => spec.key === this.type);
     const widgets: Decoration[] = [];
     doc.nodesBetween(from, to, (node, pos) => {
       if (!node.isText || !node.text) return;
@@ -46,7 +47,7 @@ class MarkPreservingSpaceCharacter extends SpaceCharacter {
         if (this.test(text[i]!)) widgets.push(spaceWidget(pos + offset + i));
       }
     });
-    return widgets.length === 0 ? decorations : decorations.add(doc, widgets);
+    return decorations.remove(old).add(doc, widgets);
   }
 }
 
@@ -83,12 +84,6 @@ const lazyInvisiblesKey = new PluginKey<{ visible: boolean; decorations: Decorat
   'invisibleCharacters',
 );
 
-/** The doc ranges this transaction touched, as the package's private
- *  getUpdatedRanges finds them; the whole doc for an attribute step. */
-function updatedRanges(tr: Transaction): [number, number][] {
-  return changedRanges(tr) ?? [[0, tr.doc.content.size]];
-}
-
 /**
  * InvisibleCharacters with lazy decorations: upstream builds every widget at
  * init even hidden (~600 ms at a few thousand blocks); this builds none while
@@ -122,10 +117,10 @@ export const LazyInvisibleCharacters = InvisibleCharacters.extend({
             if (decorations === null) {
               decorations = buildAll(currentState);
             } else if (tr.docChanged) {
-              decorations = updatedRanges(tr).reduce(
+              decorations = changedRanges(tr, { marks: false })?.reduce(
                 (set, [from, to]) => buildBetween(from, to, currentState.doc, set),
                 decorations.map(tr.mapping, tr.doc),
-              );
+              ) ?? buildAll(currentState);
             }
             return { visible, decorations };
           },

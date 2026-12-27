@@ -38,7 +38,7 @@ fn reads_each_kind_oldest_first() {
     assert_eq!(items[0].size, Some(3));
     assert_eq!(items[1].url.as_deref(), Some("https://example.com/a"));
     assert_eq!(items[1].title.as_deref(), Some("A page"));
-    assert_eq!(read_in(&dir, B).unwrap(), b"jpg");
+    assert_eq!(read_in(&dir, B, 0, items[0].revision.as_deref().unwrap()).unwrap(), b"jpg");
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
@@ -71,6 +71,24 @@ fn keeps_a_web_link_it_cannot_parse_as_text() {
 }
 
 #[test]
+fn keeps_long_link_annotation_and_clip_choice_separate() {
+    let dir = inbox();
+    let long = format!("https://example.org/{}", "a".repeat(MAX_URL_CHARS));
+    let raw = serde_json::json!({
+        "v": 1, "kind": "url", "target": "clip", "url": long,
+        "text": "Read tonight", "clipPictures": false
+    });
+    put(&dir, A, &raw.to_string(), None);
+    let saved = serde_json::to_value(&list_in(&dir)[0]).unwrap();
+    std::fs::remove_dir_all(&dir).unwrap();
+    assert_eq!(saved["kind"], "text");
+    assert_eq!(saved["text"], long);
+    assert_eq!(saved["annotation"], "Read tonight");
+    assert_eq!(saved["target"], "clip");
+    assert_eq!(saved["clipPictures"], false);
+}
+
+#[test]
 fn leaves_an_item_still_being_written() {
     let dir = inbox();
     let tmp = format!(".tmp-{A}");
@@ -83,7 +101,7 @@ fn leaves_an_item_still_being_written() {
 #[test]
 fn an_id_is_never_a_path() {
     let dir = inbox();
-    assert_eq!(read_in(&dir, "../item.json"), Err("bad_id".into()));
+    assert_eq!(read_in(&dir, "../item.json", 0, ""), Err("bad_id".into()));
     assert!(!is_uuid("0A1B2C3D-0000-4000-8000-00000000000/"));
     std::fs::create_dir_all(dir.join("keep")).unwrap();
     assert_eq!(remove_in(&dir, "keep"), Err("bad_id".into()));
@@ -104,7 +122,7 @@ fn never_reads_through_a_link() {
     std::fs::create_dir_all(dir.join(B)).unwrap();
     std::fs::write(dir.join(B).join(ITEM_FILE), r#"{"v":1,"kind":"file"}"#).unwrap();
     std::os::unix::fs::symlink(&outside, dir.join(B).join(PAYLOAD_FILE)).unwrap();
-    assert_eq!(read_in(&dir, B), Err("bad_payload".into()));
+    assert_eq!(read_in(&dir, B, 0, ""), Err("bad_payload".into()));
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
@@ -170,9 +188,10 @@ fn keeps_the_finished_folders_of_a_share_that_is_still_copying() {
 }
 
 #[test]
-fn a_limit_is_a_plain_number_within_the_largest_grant() {
+fn a_limit_is_a_plain_number_within_the_share_cap() {
     assert_eq!(limit_text(5_000_000), "5000000");
     assert_eq!(limit_text(0), "1");
+    assert_eq!(limit_text(5_000_000_000), "100000000");
     assert_eq!(limit_text(u64::MAX), MAX_PAYLOAD_BYTES.to_string());
 }
 
@@ -226,6 +245,10 @@ fn clears_waiting_items_staged_folders_and_limit_while_keeping_inbox_dir() {
     std::fs::write(group.join(".share-limit.tmp"), "50000000").unwrap();
     let meta = group.join(META_DIR);
     std::fs::create_dir_all(&meta).unwrap();
+    let staging = ".share-0123456789abcdef0123456789abcdef.tmp";
+    std::fs::write(group.join(staging), "50000000").unwrap();
+    std::fs::write(meta.join(staging), "{}").unwrap();
+    std::fs::write(meta.join(".share-other.tmp"), "other").unwrap();
     std::fs::write(meta.join(CATALOG_FILE), "{}").unwrap();
     std::fs::write(meta.join(".share-catalog.tmp"), "{}").unwrap();
     std::fs::write(meta.join(LAST_PICK_FILE), A).unwrap();
@@ -240,6 +263,9 @@ fn clears_waiting_items_staged_folders_and_limit_while_keeping_inbox_dir() {
     assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 0);
     assert!(!group.join(LIMIT_FILE).exists());
     assert!(!group.join(".share-limit.tmp").exists());
+    assert!(!group.join(staging).exists());
+    assert!(!meta.join(staging).exists());
+    assert!(meta.join(".share-other.tmp").exists());
     assert!(!meta.join(CATALOG_FILE).exists());
     assert!(!meta.join(".share-catalog.tmp").exists());
     assert!(!meta.join(LAST_PICK_FILE).exists());
@@ -348,13 +374,14 @@ fn writes_sanitized_share_catalog_and_clears_it_when_none() {
         Some(ShareCatalogInput {
             folders_unlocked: true,
             task_lists: vec![
-                ShareCatalogTaskList { id: valid_task_id.into(), title: " Work ".into() },
-                ShareCatalogTaskList { id: "not-a-uuid".into(), title: "Bad".into() },
-                ShareCatalogTaskList { id: valid_task_id.into(), title: "Duplicate".into() },
+                ShareCatalogTaskList { task_destination: None, id: valid_task_id.into(), title: " Work ".into() },
+                ShareCatalogTaskList { task_destination: None, id: "not-a-uuid".into(), title: "Bad".into() },
+                ShareCatalogTaskList { task_destination: None, id: valid_task_id.into(), title: "Duplicate".into() },
             ],
             folders: vec![
-                ShareCatalogFolder { id: "fld_1".into(), name: " Projects ".into() },
-                ShareCatalogFolder { id: "../escape".into(), name: "Bad".into() },
+                ShareCatalogFolder { id: "fld_1".into(), name: " Projects ".into(), space_id: Some("work".into()) },
+                ShareCatalogFolder { id: "fld_2".into(), name: "Old".into(), space_id: Some("s5".into()) },
+                ShareCatalogFolder { id: "../escape".into(), name: "Bad".into(), space_id: None },
             ],
             tags: vec![" urgent ".into(), "urgent".into(), " ".into(), "home".into()],
             clip_pictures: Some(false),
@@ -369,7 +396,9 @@ fn writes_sanitized_share_catalog_and_clears_it_when_none() {
     assert_eq!(saved["taskLists"].as_array().unwrap().len(), 1);
     assert_eq!(saved["taskLists"][0]["id"], valid_task_id);
     assert_eq!(saved["taskLists"][0]["title"], "Work");
-    assert_eq!(saved["folders"].as_array().unwrap().len(), 1);
+    assert_eq!(saved["folders"].as_array().unwrap().len(), 2);
+    assert_eq!(saved["folders"][0]["spaceId"], "work");
+    assert!(saved["folders"][1].get("spaceId").is_none());
     assert_eq!(saved["folders"][0]["id"], "fld_1");
     assert_eq!(saved["tags"], serde_json::json!(["urgent", "home"]));
     assert_eq!(saved["clipPictures"], false);
@@ -380,7 +409,7 @@ fn writes_sanitized_share_catalog_and_clears_it_when_none() {
         Some(ShareCatalogInput {
             folders_unlocked: false,
             task_lists: vec![],
-            folders: vec![ShareCatalogFolder { id: "fld_1".into(), name: "Projects".into() }],
+            folders: vec![ShareCatalogFolder { id: "fld_1".into(), name: "Projects".into(), space_id: None }],
             tags: vec![],
             clip_pictures: None,
         }),
@@ -401,4 +430,274 @@ fn writes_sanitized_share_catalog_and_clears_it_when_none() {
     assert!(!group.join(META_DIR).join(LAST_PICK_FILE).exists());
     assert!(!group.join(META_DIR).join(CLIP_PICTURES_FILE).exists());
     std::fs::remove_dir_all(&group).unwrap();
+}
+
+#[test]
+fn keeps_approved_fields_on_the_queued_photo_until_removal() {
+    let dir = inbox();
+    put(&dir, A, r#"{"v":1,"kind":"file","created":123,"name":"photo.jpg","mime":"image/jpeg"}"#, Some(b"jpg"));
+    let input = serde_json::json!({
+        "target": "note", "group": A, "title": "Receipt", "text": "Lunch",
+        "folderId": "food", "tags": ["meal"]
+    });
+    item::approve_in(&dir, A, serde_json::from_value(input).unwrap()).unwrap();
+    let saved = list_in(&dir).pop().unwrap();
+    assert_eq!(saved.title.as_deref(), Some("Receipt"));
+    assert_eq!(saved.text.as_deref(), Some("Lunch"));
+    assert_eq!(saved.target, Some("note"));
+    assert_eq!(saved.group.as_deref(), Some(A));
+    assert_eq!(saved.created, 123);
+    assert_eq!(saved.folder_id.as_deref(), Some("food"));
+    assert_eq!(saved.tags.unwrap(), ["meal"]);
+    assert_eq!(read_in(&dir, A, 0, saved.revision.as_deref().unwrap()).unwrap(), b"jpg");
+    remove_in(&dir, A).unwrap();
+    assert!(list_in(&dir).is_empty());
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn refused_approval_keeps_previous_fields_and_never_recreates_a_removed_item() {
+    let dir = inbox();
+    put(&dir, A, r#"{"v":1,"kind":"text","text":"Original"}"#, None);
+    let approval = |title: &str| serde_json::from_value(serde_json::json!({
+        "target": "note", "text": "Edited", "title": title
+    })).unwrap();
+    assert!(item::approve_in(&dir, A, approval(&"x".repeat(1001))).is_err());
+    assert_eq!(list_in(&dir)[0].text.as_deref(), Some("Original"));
+    remove_in(&dir, A).unwrap();
+    assert!(item::approve_in(&dir, A, approval("Reminder")).is_err());
+    assert!(!dir.join(A).exists());
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn keeps_the_address_when_approving_a_clip_with_an_edited_caption() {
+    let dir = inbox();
+    let long = format!("https://example.org/{}", "a".repeat(MAX_URL_CHARS));
+    let raw = serde_json::json!({ "v": 1, "kind": "text", "text": long });
+    put(&dir, A, &raw.to_string(), None);
+    let choice = serde_json::json!({
+        "target": "clip", "title": "Guide", "text": "Read later", "clipPictures": false, "link": true
+    });
+    item::approve_in(&dir, A, serde_json::from_value(choice).unwrap()).unwrap();
+    let saved = list_in(&dir).pop().unwrap();
+    assert_eq!(saved.text.as_deref(), Some(long.as_str()));
+    assert_eq!(saved.annotation.as_deref(), Some("Read later"));
+    assert_eq!(saved.clip_pictures, Some(false));
+    assert_eq!(saved.target, Some("clip"));
+    clear_in(&dir, None).unwrap();
+    assert!(list_in(&dir).is_empty());
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+#[cfg(unix)]
+fn requires_real_inbox_and_metadata_directories() {
+    use std::os::unix::fs::symlink;
+    let group = inbox();
+    let files = group.join("files");
+    put(&files, A, r#"{"v":1,"kind":"file","name":"day.txt"}"#, Some(b"day"));
+    let alias = group.join("ShareInbox");
+    symlink(&files, &alias).unwrap();
+    symlink(&files, group.join(META_DIR)).unwrap();
+    let catalog = serde_json::from_str("{}").unwrap();
+    assert!(list_in(&alias).is_empty());
+    assert!(read_in(&alias, A, 0, "").is_err());
+    assert!(remove_in(&alias, A).is_err());
+    assert!(clear_in(&alias, Some(&group)).is_err());
+    assert!(write_catalog_in(&group, Some(catalog)).is_err());
+    assert!(!files.join(CATALOG_FILE).exists());
+    let revision = list_in(&files).pop().unwrap().revision.unwrap();
+    assert_eq!(read_in(&files, A, 0, &revision).unwrap(), b"day");
+    std::fs::remove_dir_all(group).unwrap();
+}
+
+#[test]
+fn lists_a_bounded_batch_without_removing_the_rest() {
+    let dir = inbox();
+    for i in 0..513 {
+        let id = format!("0A1B2C3D-0000-4000-8000-{i:012}");
+        put(&dir, &id, r#"{"v":1,"kind":"text","text":"Lunch"}"#, None);
+    }
+    let mut scan = None;
+    let (mut items, more) = list_page(&dir, &mut scan);
+    assert!(more);
+    assert_eq!(items.len(), 512);
+    let (rest, more) = list_page(&dir, &mut scan);
+    assert!(!more);
+    items.extend(rest);
+    assert_eq!(items.iter().map(|item| &item.id).collect::<std::collections::HashSet<_>>().len(), 513);
+    assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 513);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn catalog_does_not_reuse_a_staging_name() {
+    let group = inbox();
+    let meta = group.join(META_DIR);
+    std::fs::create_dir(&meta).unwrap();
+    let old = meta.join(".share-catalog.tmp");
+    std::fs::write(&old, b"unfinished").unwrap();
+    write_catalog_in(&group, Some(serde_json::from_str("{}").unwrap())).unwrap();
+    assert_eq!(std::fs::read(&old).unwrap(), b"unfinished");
+    assert!(meta.join(CATALOG_FILE).is_file());
+    std::fs::remove_dir_all(group).unwrap();
+}
+
+#[test]
+fn journal_day_is_optional_and_validated_without_losing_the_share() {
+    let dir = inbox();
+    put(&dir, A, r#"{"v":1,"kind":"text","created":1,"text":"Bread","target":"journal","journalDay":"2026-12-12"}"#, None);
+    put(&dir, B, r#"{"v":1,"kind":"text","created":2,"text":"Milk","target":"journal","journalDay":"2026-02-29"}"#, None);
+    let items = serde_json::to_value(list_in(&dir)).unwrap();
+    assert_eq!(items[0]["journalDay"], "2026-12-12");
+    assert!(items[1].get("journalDay").is_none());
+    assert_eq!(items[1]["text"], "Milk");
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn preserves_title_only_and_intentional_empty_filing_on_retry() {
+    let dir = inbox();
+    put(&dir, A, r#"{"v":1,"kind":"text","text":"Selection"}"#, None);
+    put(&dir, B, r#"{"v":1,"kind":"file","name":"trip.pdf"}"#, Some(b"trip"));
+    for (id, json) in [(A, r#"{"target":"note","text":"","title":"Title"}"#),
+                       (B, r#"{"target":"files","folderId":"","tags":[]}"#)] {
+        item::approve_in(&dir, id, serde_json::from_str(json).unwrap()).unwrap();
+    }
+    let rows = list_in(&dir);
+    assert_eq!(rows[0].text.as_deref(), Some(""));
+    assert_eq!(rows[1].folder_id.as_deref(), Some(""));
+    assert_eq!(rows[1].tags, Some(Vec::new()));
+    let folder_only = serde_json::from_str(r#"{"target":"files","folderId":""}"#).unwrap();
+    item::approve_in(&dir, B, folder_only).unwrap();
+    let rows = list_in(&dir);
+    assert_eq!(rows[1].folder_id.as_deref(), Some(""));
+    assert_eq!(rows[1].tags, None);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn oversized_file_is_a_notice_without_a_payload() {
+    let dir = inbox();
+    put(&dir, A, r#"{"v":1,"kind":"oversize","name":"movie.mp4"}"#, None);
+    let rows = list_in(&dir);
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].kind, "oversize");
+    assert_eq!(rows[0].name.as_deref(), Some("movie.mp4"));
+    assert!(read_in(&dir, A, 0, "").is_err());
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn a_size_notice_can_share_the_last_slot_with_text() {
+    let dir = inbox();
+    put(&dir, A, r#"{"v":1,"kind":"text","text":"Lunch","skippedName":"summer.mov"}"#, None);
+    let row = serde_json::to_value(&list_in(&dir)[0]).unwrap();
+    assert_eq!(row["text"], "Lunch");
+    assert_eq!(row["skippedName"], "summer.mov");
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn an_unreadable_file_is_not_reported_as_oversized_or_saved() {
+    let dir = inbox();
+    put(&dir, A, r#"{"v":1,"kind":"unreadable","name":"some/path/trip.mov"}"#, None);
+    put(&dir, B, r#"{"v":1,"kind":"text","text":"Lunch","skippedName":"summer.mov","skippedUnreadable":true}"#, None);
+    let rows = list_in(&dir);
+    assert_eq!(rows.len(), 2);
+    assert_eq!(rows[0].kind, "unreadable");
+    assert_eq!(rows[0].name.as_deref(), Some("trip.mov"));
+    let row = serde_json::to_value(&rows[1]).unwrap();
+    assert_eq!(row["skippedUnreadable"], true);
+    assert_eq!(row["text"], "Lunch");
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn a_legacy_payload_reads_in_bounded_slices_and_refuses_stale_or_invalid_ranges() {
+    use std::io::{Seek, SeekFrom, Write};
+    let dir = inbox();
+    put(&dir, A, r#"{"v":1,"kind":"file","name":"movie.mp4"}"#, Some(b"first"));
+    let path = dir.join(A).join(PAYLOAD_FILE);
+    let frame = 1024 * 1024;
+    let mut file = std::fs::File::options().write(true).open(&path).unwrap();
+    for size in [50_000_000, 100_000_000] {
+        file.set_len(size).unwrap();
+        file.seek(SeekFrom::End(-4)).unwrap();
+        file.write_all(b"tail").unwrap();
+        let row = list_in(&dir).pop().unwrap();
+        let revision = row.revision.unwrap();
+        for offset in (0..size).step_by(frame) {
+            let bytes = read_in(&dir, A, offset, &revision).unwrap();
+            assert_eq!(bytes.len(), frame.min((size - offset) as usize));
+            if offset == 0 { assert_eq!(&bytes[..5], b"first"); }
+            if offset + bytes.len() as u64 == size { assert!(bytes.ends_with(b"tail")); }
+        }
+        for offset in [size, u64::MAX] { assert!(read_in(&dir, A, offset, &revision).is_err()); }
+    }
+    let revision = list_in(&dir).pop().unwrap().revision.unwrap();
+    std::fs::rename(&path, dir.join(A).join("old")).unwrap();
+    let replacement = std::fs::File::create(&path).unwrap();
+    replacement.set_len(MAX_PAYLOAD_BYTES).unwrap();
+    assert!(read_in(&dir, A, frame as u64, &revision).is_err());
+    let revision = list_in(&dir).pop().unwrap().revision.unwrap();
+    replacement.set_len(MAX_PAYLOAD_BYTES + 1).unwrap();
+    assert!(read_in(&dir, A, 0, &revision).is_err());
+    assert!(list_in(&dir).is_empty());
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn typed_task_choices_keep_the_space_separate_from_an_item_id() {
+    use serde_json::{from_value, json, to_value};
+    let dir = inbox();
+    put(&dir, A, r#"{"v":1,"kind":"text","text":"Original","target":"task"}"#, None);
+    assert!(list_in(&dir)[0].task_destination.is_none());
+    let inbox = json!({"kind": "inbox", "spaceId": "work"});
+    let list = json!({"kind": "list", "spaceId": "s1", "id": B});
+    let doc = json!({"kind": "document", "spaceId": "personal", "id": B});
+    let approve = |d: serde_json::Value| {
+        let mut value = json!({"target":"task", "taskDestination":d, "text":"Edited"});
+        if value["taskDestination"]["kind"] != "document" {
+            value["folderId"] = json!("work_1");
+            value["tags"] = json!(["trip"]);
+        }
+        item::approve_in(&dir, A, from_value(value).unwrap())
+    };
+    for target in [&inbox, &list, &doc] {
+        approve(target.clone()).unwrap();
+        let read = to_value(&list_in(&dir)[0]).unwrap();
+        assert_eq!(read["id"], A);
+        assert_eq!(&read["taskDestination"], target);
+        assert!(read["taskListId"].is_null());
+        assert_eq!(read["tags"].is_null(), target == &doc);
+        assert_eq!(read["folderId"].is_null(), target == &doc);
+    }
+    for invalid in [
+        json!({"kind":"inbox", "spaceId":"work", "id":B}),
+        json!({"kind":"inbox", "spaceId":"future"}),
+        json!({"kind":"list", "spaceId":"s1", "id":"virtual"}),
+        json!({"kind":"document", "id":B}),
+        json!({"kind":"other", "spaceId":"work"}),
+    ] {
+        assert!(approve(invalid).is_err());
+        assert_eq!(to_value(&list_in(&dir)[0]).unwrap()["taskDestination"], doc);
+    }
+    let input = json!({"foldersUnlocked":false, "taskLists":[
+        {"title":"Work", "taskDestination":inbox},
+        {"title":"Repeated", "taskDestination":inbox},
+        {"title":"Trip", "taskDestination":list},
+        {"title":"Invalid", "taskDestination":{"kind":"inbox","spaceId":"other"}},
+        {"title":"Ambiguous", "id":B,"taskDestination":doc}
+    ]});
+    write_catalog_in(&dir, Some(from_value(input).unwrap())).unwrap();
+    let catalog: serde_json::Value = serde_json::from_slice(
+        &std::fs::read(dir.join(META_DIR).join(CATALOG_FILE)).unwrap()
+    ).unwrap();
+    assert_eq!(catalog["taskLists"].as_array().unwrap().len(), 2);
+    assert_eq!(catalog["taskLists"][0]["taskDestination"], inbox);
+    assert!(catalog["taskLists"][0].get("id").is_none());
+    assert_eq!(catalog["taskLists"][1]["taskDestination"], list);
+    std::fs::remove_dir_all(dir).unwrap();
 }

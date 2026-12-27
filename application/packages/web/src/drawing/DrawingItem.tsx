@@ -19,7 +19,7 @@ import { openExternal } from '../openExternal';
 import { wholeNoteLink } from '../noteLinks';
 import { deriveDisplayTitle } from '../notesViewUtils';
 import { stashPendingEdit } from '../flushStash';
-import { dataUrlToFile, pictureDataUrl, storeDrawingPicture } from './pictures';
+import { looseDrawingFile, pictureDataUrl, storeDrawingPicture } from './pictures';
 import { parseScene, serializeScene, withoutFrames } from './scene';
 import { keepExtraThinOption, type ExtraThinHandle } from './extraThin';
 import { keepLinkPopupInView } from './linkPopup';
@@ -74,8 +74,6 @@ export function DrawingItem({ note, readOnly, onBodyChange, onOpenNoteLink, open
   const { t } = useTranslation('notes');
   const [fullScreen, setFullScreen] = useState(false);
   const [canvasOwnsEscape, setCanvasOwnsEscape] = useState(false);
-  // The body the canvas wrote last, which the row may not hold yet: the
-  // canvas that opens next starts from it.
   const keys = useDrawingKeys();
   const tips = useDrawingTips();
   // What the toolbar shows: the canvas reports it on every change.
@@ -184,6 +182,8 @@ export function DrawingItem({ note, readOnly, onBodyChange, onOpenNoteLink, open
     <Suspense fallback={<div className="flex flex-1 items-center justify-center"><Spinner size={24} /></div>}>
       <DrawingCanvas
         key={`${id}-${where}`}
+        noteId={id}
+        hostRef={where === 'pane' ? paneRef : windowRef}
         body={latestBody.current}
         scene={SCENE}
         readOnly={readOnly}
@@ -191,7 +191,7 @@ export function DrawingItem({ note, readOnly, onBodyChange, onOpenNoteLink, open
         onBodyChange={handleBody}
         loadPicture={pictureDataUrl}
         storePicture={storeDrawingPicture}
-        toFile={dataUrlToFile}
+        toFile={looseDrawingFile}
         onOpenLink={openLink}
         onToolState={setToolState}
         onEscapeOwnedChange={setCanvasOwnsEscape}

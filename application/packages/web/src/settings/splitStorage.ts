@@ -41,12 +41,8 @@ export function onRowRead<Q extends { eq(column: string, value: string): Q }>(up
   return typeof read?.nonce === 'string' ? update.eq('nonce', read.nonce) : update;
 }
 
-/** Open a settings row with the key of its epoch. The epoch is the opening
- * key's, never the row's label alone: a row whose `key_epoch` names another
- * epoch than that key does not open, or a replaced phrase's row written back
- * with the current label would pass as current and give the lock screen its
- * PIN wrap. `ring`: a key of an earlier epoch opened it.
- */
+/** Rotation replaces the settings row atomically. Its storage pointer can
+ * still name an older object until background re-encryption reaches it. */
 export type SettingsObjectRef = { nonce: string; epoch: number };
 
 const PIN_FIELD_SET: ReadonlySet<string> = new Set(PIN_GROUP);
@@ -266,6 +262,8 @@ export function openSettingsRowAt(row: { ciphertext: string; nonce: string; key_
   const ct = base64ToBytes(row.ciphertext);
   const nonce = base64ToBytes(row.nonce);
   const declared = epochOf(row.key_epoch);
+  // Rotation always replaces the row, even when a referenced object still needs a ring key.
+  if (!(declared >= currentKeyEpoch())) throw new Error('settings row: stale key epoch');
   const opened = openWithRingAt('sync', key, (k) => decryptJson(ct, nonce, k), declared);
   if (opened.epoch !== declared) throw new Error('settings row: its key_epoch is not the epoch of its key');
   // A note payload copied over the settings row carries a row binding, which

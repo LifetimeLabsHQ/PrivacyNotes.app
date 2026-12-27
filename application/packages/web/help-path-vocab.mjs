@@ -12,6 +12,8 @@ export const HELP_FILES = new Set(['faq', 'guides']);
 // `quickAdd` holds the words the quick add reads out of typed text, never a
 // label on screen.
 export const NOT_SCANNED = new Set(['helpQuestions', 'quickAdd']);
+// Website instructions reference app labels. Their demos and sample note titles cannot define one.
+export const NON_UI_CATALOGS = new Set([...HELP_FILES, ...NOT_SCANNED, 'website']);
 
 // Labels that only the settings search shows (settingsSearch/registry.ts),
 // never a menu: the Security tabs render their short labels, and the long
@@ -24,7 +26,8 @@ export const NOT_SCANNED = new Set(['helpQuestions', 'quickAdd']);
 export const SEARCH_ONLY_KEYS = new Set(['security:modal.tabPhrase']);
 
 export const isArabic = (locale) => locale === 'ar' || locale.startsWith('ar-');
-export const lower = (s, locale) => s.toLocaleLowerCase(locale);
+const LOCALE_LOWER_RE = /^(?:tr|az|lt)(?:-|$)/i;
+export const lower = (s, locale) => (LOCALE_LOWER_RE.test(locale) ? s.toLocaleLowerCase(locale) : s.toLowerCase());
 
 /** The exemption model, read out of i18nExempt.ts so the two cannot drift. */
 export function parseExemptions(src) {
@@ -49,17 +52,28 @@ export function parseExemptions(src) {
   return { renderTranslated };
 }
 
-/**
- * The settings categories whose label lives outside notes:settings, read out
- * of settingsCategories.tsx as [namespace, key] pairs ("Hotkeys" is
- * landing:about.tabs.hotkeys; "Templates" is notes:templates.title). A key
- * starting with `settings.` belongs to notes:settings, which pathVocab reads
- * whole anyway.
- */
-export function parseCategoryKeys(src) {
-  return [...src.matchAll(/label: t\('(?:([a-zA-Z]+):)?([A-Za-z0-9_.]+)'/g)]
-    .filter((m) => m[1] || !m[2].startsWith('settings.'))
-    .map((m) => [m[1] ?? 'notes', m[2]]);
+// Read only the destinations the menu actually exposes. A topic can
+// replace a pane with the same id (Backup), so read topics last.
+export function parseCategoryKeys(panes, overview) {
+  const labels = new Map();
+  for (const [src, ns] of [[panes, 'notes'], [overview, 'settings']]) {
+    for (const [, id, namespace, key] of src.matchAll(/id: '(\w+)',\s*label: t\('(?:(\w+):)?([\w.]+)'/g)) {
+      labels.set(id, [namespace ?? ns, key]);
+    }
+  }
+  const groups = overview.match(/const menuGroups = (\[[\s\S]*?\]) as const/)?.[1];
+  if (!groups) throw new Error('Cannot read Settings menu groups');
+  return [...groups.matchAll(/'(\w+)'/g)].map(([, id]) => {
+    if (!labels.has(id)) throw new Error(`Missing Settings menu label for ${id}`);
+    return labels.get(id);
+  });
+}
+
+export function readCategoryKeys(webSrc) {
+  return parseCategoryKeys(
+    readFileSync(join(webSrc, 'notesView/settingsCategories.tsx'), 'utf8'),
+    readFileSync(join(webSrc, 'SettingsOverview.tsx'), 'utf8'),
+  );
 }
 
 /** The string a reader of `locale` actually sees for `qualifiedKey`. */
@@ -146,12 +160,19 @@ const WORD_TAIL = /[\p{Script=Latin}\p{Script=Cyrillic}\p{Script=Greek}\p{N}]/u;
 /** A vocabulary indexed by lowercased first character, longest entry first. */
 export function buildVocab(labels, locale) {
   const byHead = new Map();
-  for (const label of new Set(labels)) {
+  const seen = new Set();
+  for (const label of labels) {
+    if (seen.has(label)) continue;
+    seen.add(label);
     const key = lower(label, locale);
     if (key.length < 2) continue;
     const head = key[0];
-    if (!byHead.has(head)) byHead.set(head, []);
-    byHead.get(head).push({ label, key });
+    let list = byHead.get(head);
+    if (!list) {
+      list = [];
+      byHead.set(head, list);
+    }
+    list.push({ label, key });
   }
   for (const list of byHead.values()) list.sort((a, b) => b.key.length - a.key.length);
   return byHead;
@@ -178,8 +199,11 @@ export function matchLabel(segment, vocab, locale) {
  */
 export function pathVocab(locale, catalogs, english, ex) {
   const shown = (ns, key, own) => {
+    if (locale === 'en') return own;
+    const qk = `${ns}:${key}`;
+    if (!ex.renderTranslated.has(qk)) return own;
     const en = key.split('.').reduce((o, k) => (o && typeof o === 'object' ? o[k] : undefined), english[ns]);
-    return rendered(`${ns}:${key}`, locale, own, typeof en === 'string' ? en : undefined, ex);
+    return rendered(qk, locale, own, typeof en === 'string' ? en : undefined, ex);
   };
   // The Settings label as the Settings window title renders it. Until
   // 2026-11-09 this read settings:shell.title, a key merged into this one on
@@ -191,7 +215,7 @@ export function pathVocab(locale, catalogs, english, ex) {
 
   // First level: the settings category labels, as rendered.
   const at = (json, key) => key.split('.').reduce((o, k) => (o && typeof o === 'object' ? o[k] : undefined), json);
-  const categoryLabels = Object.entries(catalogs.notes?.settings ?? {})
+  const categoryLabels = ex.categoryKeys ? [] : Object.entries(catalogs.notes?.settings ?? {})
     .filter(([k, v]) => k.endsWith('Label') && typeof v === 'string')
     .map(([k, v]) => shown('notes', `settings.${k}`, v));
   for (const [ns, key] of ex.categoryKeys ?? []) {
@@ -205,17 +229,39 @@ export function pathVocab(locale, catalogs, english, ex) {
   // markup and a trailing ellipsis are trimmed off, because copy quotes a
   // label without them.
   const uiLabels = [];
-  for (const [ns, json] of Object.entries(catalogs)) {
-    if (HELP_FILES.has(ns) || NOT_SCANNED.has(ns)) continue;
-    for (const [key, value] of leaves(json)) {
-      if (SEARCH_ONLY_KEYS.has(`${ns}:${key}`)) continue;
-      let v = shown(ns, key, value).replace(/<[^>]+>/g, '');
-      if (v.includes('{{')) v = v.slice(0, v.indexOf('{{')).replace(/[\s:：]+$/, '');
-      v = v.trim();
-      uiLabels.push(v);
+  const pushLabel = (raw) => {
+    let v = raw.includes('<') ? raw.replace(/<[^>]+>/g, '') : raw;
+    const ph = v.indexOf('{{');
+    if (ph >= 0) v = v.slice(0, ph).replace(/[\s:：]+$/, '');
+    v = v.trim();
+    uiLabels.push(v);
+    if (v.endsWith('...') || v.endsWith('…')) {
       const noEllipsis = v.replace(/(\.\.\.|…)$/, '').trim();
       if (noEllipsis !== v) uiLabels.push(noEllipsis);
     }
+  };
+  const walkPlain = (node) => {
+    if (typeof node === 'string') pushLabel(node);
+    else if (node && typeof node === 'object') {
+      for (const val of Object.values(node)) walkPlain(val);
+    }
+  };
+  const walkChecked = (ns, node, prefix) => {
+    if (typeof node === 'string') {
+      if (SEARCH_ONLY_KEYS.has(`${ns}:${prefix}`)) return;
+      pushLabel(shown(ns, prefix, node));
+    } else if (node && typeof node === 'object') {
+      for (const [k, val] of Object.entries(node)) walkChecked(ns, val, prefix ? `${prefix}.${k}` : k);
+    }
+  };
+  const checkedNs = new Set(['security']);
+  if (locale !== 'en') {
+    for (const qk of ex.renderTranslated.keys()) checkedNs.add(qk.slice(0, qk.indexOf(':')));
+  }
+  for (const [ns, json] of Object.entries(catalogs)) {
+    if (NON_UI_CATALOGS.has(ns)) continue;
+    if (checkedNs.has(ns)) walkChecked(ns, json, '');
+    else walkPlain(json);
   }
   const ui = buildVocab(uiLabels, locale);
   return { anchor, categories, ui, shown };
@@ -229,6 +275,24 @@ export function readCatalogs(dir) {
   return out;
 }
 
+function readUiCatalogs(dir) {
+  const out = {};
+  for (const file of readdirSync(dir)) {
+    if (!file.endsWith('.json')) continue;
+    const ns = file.slice(0, -5);
+    if (NON_UI_CATALOGS.has(ns)) continue;
+    out[ns] = JSON.parse(readFileSync(join(dir, file), 'utf8'));
+  }
+  return out;
+}
+
+const loadSharedCache = new Map();
+
+/** Clears cached exemptions and English catalogs so dev edits reload fresh. */
+export function clearPathVocabCache() {
+  loadSharedCache.clear();
+}
+
 /**
  * The vocabulary of one locale, read from the web package's own files
  * (`webSrc` is packages/web/src). Used by help-page.ts and changelog-page.ts
@@ -236,11 +300,15 @@ export function readCatalogs(dir) {
  * `past` lists labels the app no longer shows, for the changelog.
  */
 export function loadPathVocab(webSrc, locale, past = { categories: [], ui: [] }) {
-  const ex = parseExemptions(readFileSync(join(webSrc, 'i18nExempt.ts'), 'utf8'));
-  ex.categoryKeys = parseCategoryKeys(readFileSync(join(webSrc, 'notesView/settingsCategories.tsx'), 'utf8'));
-  const own = readCatalogs(join(webSrc, 'locales', locale));
-  const en = locale === 'en' ? own : readCatalogs(join(webSrc, 'locales', 'en'));
-  const v = pathVocab(locale, own, en, ex);
+  let shared = loadSharedCache.get(webSrc);
+  if (!shared) {
+    const ex = parseExemptions(readFileSync(join(webSrc, 'i18nExempt.ts'), 'utf8'));
+    ex.categoryKeys = readCategoryKeys(webSrc);
+    shared = { ex, en: readUiCatalogs(join(webSrc, 'locales', 'en')) };
+    loadSharedCache.set(webSrc, shared);
+  }
+  const own = locale === 'en' ? shared.en : readUiCatalogs(join(webSrc, 'locales', locale));
+  const v = pathVocab(locale, own, shared.en, shared.ex);
   // `past` adds labels the app no longer shows, for a page about the past.
   const plus = (vocab, extra) =>
     extra.length ? buildVocab([...[...vocab.values()].flat().map((e) => e.label), ...extra], locale) : vocab;

@@ -19,7 +19,7 @@ Una icona o un logotip poden anar dins d'una línia de text, com :icon[gift] :ic
 
 El botó **Aa** canvia la mida i la tipografia. El text pot ser <span style="font-size: 0.85em">petit</span>, normal o <span style="font-size: 1.6em">gran</span>. Pot ser <span style="font-family: ui-sans-serif, system-ui, sans-serif">senzill</span>, <span style="font-family: ui-serif, Georgia, Cambria, serif">amb serifa</span> o <span style="font-family: ui-monospace, SFMono-Regular, Menlo, monospace">monoespaiat</span>.
 
-## On seuen les paraules
+## On se situen les paraules
 
 <p style="text-align: center;">Aquest paràgraf està centrat.</p>
 
@@ -192,9 +192,9 @@ N'hi ha de dues menes, i es veuen diferents a propòsit.
 
 - Un enllaç web obre un lloc: [privacynotes.app](https://privacynotes.app/ca)
 - Un enllaç web pot portar un text emergent. Passa el punter per sobre d'[aquest](https://privacynotes.app/ca/help "Les nostres pàgines d'ajuda") i espera.
-- Un enllaç de nota obre una altra nota teva: [[Com estan protegides les teves notes]]
+- Un enllaç entre notes obre una altra nota teva: [[Com estan protegides les teves notes]]
 
-Tots dos tenen botó a la barra. La cadena fa un enllaç web. Els claudàtors fan un enllaç de nota: llisten les teves notes i tries la que vols. Escriure `[[` fa el mateix.
+Tots dos tenen botó a la barra. La cadena fa un enllaç web. Els claudàtors fan un enllaç entre notes: llisten les teves notes i tries la que vols. Escriure `[[` fa el mateix.
 
 Un enllaç entre notes no ha de mostrar per força el títol de la nota. Escriu el títol, una barra vertical i les paraules que vols a la pàgina: [[Com estan protegides les teves notes|aquestes paraules]] obren aquesta nota.
 

@@ -72,7 +72,7 @@ export function QuotaRing({
         <div className={`relative shrink-0 ${small ? 'h-12 w-12' : 'h-16 w-16'}`}>
           <Ring pct={pct} stroke={9} className={small ? 'h-12 w-12' : 'h-16 w-16'} />
           <div className="absolute inset-0 flex items-center justify-center">
-            <span className={`font-medium leading-none text-pn ${small ? 'text-small' : 'text-row'}`}>
+            <span dir="ltr" className={`font-medium leading-none text-pn ${small ? 'text-small' : 'text-row'}`}>
               {pctLabel}
             </span>
           </div>
@@ -80,7 +80,7 @@ export function QuotaRing({
         <div className="min-w-0">
           <div className={`font-medium text-pn ${small ? 'text-row' : 'text-heading'}`}>
             {/* A narrow pane breaks between the used amount and "of 50 MB", never inside either. */}
-            <span className="whitespace-nowrap">{formatBytes(usedBytes)}</span>{' '}
+            <bdi dir="ltr" className="whitespace-nowrap">{formatBytes(usedBytes)}</bdi>{' '}
             <span className="font-normal text-pn-muted whitespace-nowrap">
               <Trans
                 i18nKey="settings:quota.ofMax"
@@ -100,7 +100,7 @@ export function QuotaRing({
       <div className="relative h-[152px] w-[152px]">
         <Ring pct={pct} stroke={8} className="h-[152px] w-[152px]" />
         <div className="absolute inset-0 flex flex-col items-center justify-center">
-          <span className="text-display-3 font-medium leading-none text-pn">
+          <span dir="ltr" className="text-display-3 font-medium leading-none text-pn">
             {pctLabel}
           </span>
           <span className={`mt-1 ${SETTINGS_EYEBROW}`}>
@@ -109,7 +109,7 @@ export function QuotaRing({
         </div>
       </div>
       <div className="mt-3 text-row font-medium text-pn">
-        {formatBytes(usedBytes)}{' '}
+        <bdi dir="ltr" className="whitespace-nowrap">{formatBytes(usedBytes)}</bdi>{' '}
         <span className="font-normal text-pn-muted">
           <Trans
             i18nKey="settings:quota.ofMax"

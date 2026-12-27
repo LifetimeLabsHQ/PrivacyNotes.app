@@ -11,7 +11,7 @@ journalDay: today
 
 Preniesť sem môžeš štyri druhy vecí: poznámky, záznamy v denníku, záložky a heslá.
 
-Všetko sa začína na rovnakom mieste: **Nastavenia > Prenos**.
+Otvor **Nastavenia > Zálohovanie a úložisko** a vyber **Import z inej aplikácie**.
 
 ## Čo si môžeš preniesť
 
@@ -45,7 +45,7 @@ Záznam v denníku obsahuje viac ako text. Nad plochou na písanie sú sledovan�
 ## Záložky
 
 - [ ] Exportuj záložky z prehliadača ako súbor `.html`
-- [ ] Importuj ten súbor: **Nastavenia > Prenos > Import > Záložky z prehliadača**
+- [ ] Importuj ten súbor: **Nastavenia > Zálohovanie a úložisko > Import z inej aplikácie > Záložky z prehliadača**
 
 Môžeš aj vložiť odkaz do prázdnej poznámky. Názov a ikona stránky sa doplnia samy: [privacynotes.app/sk/help/import/browser-bookmarks](https://privacynotes.app/sk/help/import/browser-bookmarks)
 
@@ -59,4 +59,4 @@ Ako importovať heslá z prehliadača: [privacynotes.app/sk/help/import/browser-
 > [!warning] Export hesiel je obyčajný text
 > Ktokoľvek ten súbor otvorí, prečíta v ňom každé heslo. Importuj ho, skontroluj **Trezor**, potom súbor odstráň a vyprázdni kôš.
 
-Trezor uchováva prihlasovacie údaje, karty, SSH kľúče a kódy 2FA. Používa rovnaký zámok ako tvoje poznámky a ten popisuje [[Ako sú tvoje poznámky chránené]].
+Trezor uchováva prihlasovacie údaje, karty, SSH kľúče a kódy 2FA. Používa rovnaký zámok ako tvoje poznámky a ten opisuje [[Ako sú tvoje poznámky chránené]].

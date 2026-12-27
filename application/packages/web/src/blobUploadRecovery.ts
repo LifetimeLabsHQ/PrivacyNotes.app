@@ -43,17 +43,18 @@ type PendingTable<T extends PendingRow> = EntityTable<T, 'hash'>;
  *  (a frozen tab) checks again and gives up when its claim is gone, replaced
  *  or too old: an uncounted object is the server recount's to correct, a
  *  removal under a settled row loses the object. */
-export async function claimRemoval<T extends PendingRow>(table: PendingTable<T>, uuid: string): Promise<boolean> {
+export async function claimRemoval<T extends PendingRow>(table: PendingTable<T>, uuid: string, stopped?: () => boolean): Promise<boolean> {
   const claim = Date.now();
   const claimed = await table.db.transaction('rw', table, async () => {
     const row = await table.where('uuid').equals(uuid).first();
-    if (row?.pendingUpload !== 1) return false;
+    if (stopped?.() || row?.pendingUpload !== 1) return false;
     await table.where('uuid').equals(uuid).modify((obj) => {
+      if (stopped?.()) return false;
       obj.removingAt = claim;
     });
     return true;
   });
-  if (!claimed) return false;
+  if (!claimed || stopped?.()) return false;
   const row = await table.where('uuid').equals(uuid).first();
   return row?.pendingUpload === 1 && row.removingAt === claim && Date.now() - claim < REMOVAL_CLAIM_MS / 2;
 }
@@ -65,10 +66,11 @@ export function settleUnlessClaimed<T extends PendingRow>(
   uuid: string,
   attemptAt: number,
   patch: Partial<T>,
+  stopped?: () => boolean,
 ): Promise<boolean> {
   return table.db.transaction('rw', table, async () => {
     const row = await table.where('uuid').equals(uuid).first();
-    if (!row) return false;
+    if (!row || stopped?.()) return false;
     if (row.removingAt !== undefined && row.removingAt >= attemptAt - REMOVAL_CLAIM_MS) return false;
     const { removingAt: _claim, ...rest } = row;
     await table.put({ ...rest, ...patch } as T);
@@ -79,8 +81,9 @@ export function settleUnlessClaimed<T extends PendingRow>(
 /** A field change that applies only while the row still reads pending: the
  *  refusal and quota branches after an upload must not mark a row another
  *  instance settled meanwhile. */
-export async function markIfPending<T extends PendingRow>(table: PendingTable<T>, uuid: string, patch: Partial<T>): Promise<void> {
+export async function markIfPending<T extends PendingRow>(table: PendingTable<T>, uuid: string, patch: Partial<T>, stopped?: () => boolean): Promise<void> {
   await table.where('uuid').equals(uuid).and((r) => r.pendingUpload === 1).modify((obj) => {
+    if (stopped?.()) return false;
     Object.assign(obj, patch);
   });
 }

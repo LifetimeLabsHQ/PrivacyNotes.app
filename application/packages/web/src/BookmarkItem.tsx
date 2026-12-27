@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { LocalNote } from './db';
-import { parseLinkBody, updateLinkBody, normalizeUrl, linkDomain, duplicateBookmarkId } from './linkBody';
+import { bookmarkHttpUrl, parseLinkBody, updateLinkBody, normalizeUrl, linkDomain, duplicateBookmarkId } from './linkBody';
 import { NotesField } from './NotesField';
-import { NO_TEXT_ASSIST } from './formFields';
+import { NO_TEXT_ASSIST, VAULT_MAX } from './formFields';
 import { BOOKMARK_NOTES_OFFERED } from './bookmarkNotesLaunch';
 import { SiteChip } from './NoteRow';
 import { useCopyToClipboard } from './clipboard';
@@ -28,12 +28,6 @@ export interface BookmarkClip {
 }
 
 /**
- * The vault's `VAULT_COLUMN` one size up: the URL row carries a long value
- * plus the Copy and Open buttons. Wider than 720 the field trails empty space.
- */
-const BOOKMARK_COLUMN = 'w-full max-w-[720px]';
-
-/**
  * A URL edit saves only once it parses as http(s); one another bookmark holds
  * (the quick-add bar's account-wide key map) saves only after a confirm.
  */
@@ -47,6 +41,7 @@ export function BookmarkItem({
   onBodyChange,
   onPinProtectedChange,
   clip,
+  shared = false,
 }: {
   note: LocalNote;
   /** Every saved bookmark URL in the account, keyed by dedupe key -> note id
@@ -58,6 +53,8 @@ export function BookmarkItem({
   onPinProtectedChange: (id: string, pinProtected: boolean) => void;
   /** Absent in the trash: a trashed bookmark is not clipped. */
   clip?: BookmarkClip;
+  /** True inside a Shared Space: per-note PIN locks stay out of V1. */
+  shared?: boolean;
 }) {
   const { t } = useTranslation('shell');
   const { copy, copied } = useCopyToClipboard();
@@ -120,7 +117,7 @@ export function BookmarkItem({
     if (normalized === parseLinkBody(latestBody.current).url) return;
     // Soft duplicate warning: warn when another bookmark has the same URL,
     // but let the user confirm with "Save anyway" or a second Enter.
-    if (!force && !duplicate && duplicateBookmarkId(bookmarkKeys, normalized, note.id)) {
+    if (!force && duplicateBookmarkId(bookmarkKeys, normalized, note.id)) {
       setDuplicate(true);
       return;
     }
@@ -129,7 +126,7 @@ export function BookmarkItem({
   }
 
   return (
-    <div className={`@container flex-1 p-6 ${BOOKMARK_COLUMN}`}>
+    <div className="@container flex-1 w-full p-6">
       {/* The pane holds one field, so the label carries it as a heading, two
           steps under `pn-note-title` (H3 to the title's H1): at H2 a
           one-field pane reads as two titles competing. */}
@@ -166,8 +163,9 @@ export function BookmarkItem({
             value={draft}
             onChange={(e) => { setDraft(e.target.value); setInvalid(false); setDuplicate(false); }}
             onBlur={() => commit(draft)}
-            onKeyDown={(e) => { if (e.key === 'Enter' && !isImeComposing(e)) { e.preventDefault(); commit(draft); } }}
+            onKeyDown={(e) => { if (e.key === 'Enter' && !isImeComposing(e)) { e.preventDefault(); if (!e.repeat) commit(draft, duplicate); } }}
             readOnly={isTrash || note.locked === 1}
+            maxLength={VAULT_MAX.url}
             dir="ltr"
             enterKeyHint="done"
             autoComplete="off"
@@ -184,7 +182,10 @@ export function BookmarkItem({
           {/* A fixed label keeps clipboard feedback from resizing the URL field. */}
           {t('common:actions.copy')}
         </Button>
-        <Button action="open" onClick={() => openExternal(savedUrl, { browser: true })} className={`shrink-0 ${wide ? '@max-[44rem]:flex-1' : '@max-[30rem]:flex-1'}`}>
+        <Button action="open" onClick={() => {
+          const target = bookmarkHttpUrl(savedUrl);
+          if (target) openExternal(target, { browser: true });
+        }} className={`shrink-0 ${wide ? '@max-[44rem]:flex-1' : '@max-[30rem]:flex-1'}`}>
           {t('shell:contacts.open')}
         </Button>
         {clip && savedUrl && (
@@ -288,7 +289,7 @@ export function BookmarkItem({
 
       {/* PIN-protect toggle - the vault form's exact block (LoginForm),
           same strings, same info modal, same disabled state without a PIN. */}
-      {!isTrash && (
+      {!isTrash && !shared && (
         <PinProtectToggle
           checked={pinProtected}
           pinConfigured={pinConfigured}

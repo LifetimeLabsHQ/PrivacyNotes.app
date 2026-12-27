@@ -2,11 +2,27 @@
 //
 // Runs synchronously from <head> before index.css paints, so reloads (such as
 // the app lock reload in src/lockReload.ts) never flash the :root light default
-// (#F5F5F5) while the deferred module entry graph is still loading.
+// (#F1F6FE) while the deferred module entry graph is still loading.
 //
 // CSP allows script-src 'self' with no 'unsafe-inline', so this lives in
 // public/ like theme-toggle.js. Mirrors src/theme.ts.
 (function () {
+  // A first website visit can leave before the app paints. Any stored state
+  // or unfamiliar URL needs the app's session, language and deep-link routing.
+  if (document.currentScript?.hasAttribute('data-website') &&
+      !window.__TAURI_INTERNALS__ && !window.__TAURI__ &&
+      location.pathname === '/' && !location.search &&
+      /^(privacynotes\.app|beta\.privacynotes\.app|localhost|127\.0\.0\.1)$/.test(location.hostname) &&
+      /^(?:#(?:security|under-the-hood|pricing|imports|features))?$/.test(location.hash) &&
+      /^en(?:-|$)/i.test(navigator.language)) {
+    try {
+      if (!localStorage.length && !sessionStorage.length) {
+        location.replace('/en' + location.hash);
+        return;
+      }
+    } catch (e) { /* Storage blocked. Let the app decide. */ }
+  }
+
   var root = document.documentElement;
   var read = function (key) {
     try { return localStorage.getItem(key); } catch (e) { return null; }
@@ -25,6 +41,7 @@
       : (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
   if (theme === 'dark') root.classList.add('dark');
 
+  var DEFAULT_BG = { light: '#F1F6FE', dark: '#171514' };
   var head = document.head;
   if (head) {
     var mediaMetas = head.querySelectorAll('meta[name="theme-color"][media]');
@@ -35,14 +52,13 @@
       meta.name = 'theme-color';
       head.appendChild(meta);
     }
-    meta.content = theme === 'dark' ? '#171514' : '#F5F5F5';
+    meta.content = DEFAULT_BG[theme];
   }
 
   var BUILTIN = {
     light: { 'warm-cream': '#E1D8C4', slate: '#DDE1E8', sage: '#E1E7DE' },
     dark: { 'soft-dark': '#1C1F26', 'navy-depths': '#0D1321', oled: '#000000' },
   };
-  var DEFAULT_BG = { light: '#F5F5F5', dark: '#171514' };
   var TOKENS = [
     'surface-0', 'surface-1', 'surface-2', 'track', 'divider',
     'text', 'text-soft', 'text-muted',

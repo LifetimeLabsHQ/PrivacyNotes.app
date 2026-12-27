@@ -1,23 +1,25 @@
 // The settings sync pass and the read the phrase change takes the row
 // through. Part of the settings sync; userSettings.ts is the public entry
 // point.
+import { diagnosticWriter } from '../syncDiagnostics';
 import type { SupabaseClient } from '@notes/shared';
+import { ownsLocalData } from '../authStorage';
 import { isDemoMode } from '../demo';
 import { hasHeldPinUpgrade } from '../pin';
 import { isServerWriteBlocked } from '../syncPause';
 import { dmsGate, dropForeignDmsHold } from '../dms';
 import { logAuthEvent } from '../authDiag';
+import { recordSyncFault } from '../syncFaults';
 import { signInStamp, signedOutSince, type SignInStamp } from '../liveSignIn';
 import type { UserSettings } from '../userSettingsShape';
 import { currentKeyEpoch, epochOf, holdsEpoch, keyEpochColumn, ringKeyCopies } from '../keyRing';
 import { isPhraseReplacedRefusal } from '../phraseReplaced';
 import { getDeviceId } from '../devices';
-import './cacheShape';
 import type { LocalCache } from './cacheShape';
 import { type NewerScalar, type MergedList, serverClockOf, PIN_GROUP } from './hydrate';
-import { syncedKeysOf } from './merge';
+import { lacksTrackerBase, perKeyMerge, syncedKeysOf, trackerBaseOf } from './merge';
 import { type RemoteRow, hasSettingsObjectMark, parseSettingsObjectRef, openSettingsObjectAt, localObjRevOf, isDirtyRow, openSettingsRow } from './splitStorage';
-import { settingsState, readLocal, writeLocal, updateLocalSettings, hasUnpushedSettings, hasSettingsPulled, clearLocalSettings, isPinWrapWithheld, settingsKeyEpoch, rowEpochUnknown, ptrEpochUnknown } from './cache';
+import { settingsState, readLocal, writeLocal, updateLocalSettings, hasUnpushedSettings, clearLocalSettings, isPinWrapWithheld, settingsKeyEpoch, rowEpochUnknown, ptrEpochUnknown } from './cache';
 import type { SplitPassCtx } from './splitSyncPass';
 import type { SyncPassCtx } from './syncPassShared';
 import { pullSettingsPhase } from './syncPassPull';
@@ -189,11 +191,16 @@ export async function syncUserSettings(
   supabase: SupabaseClient,
   pubkey: string,
   encryptionKey: Uint8Array,
-  report?: { readServer: boolean },
+  report?: { readServer: boolean; serverRow?: boolean },
   /** The stamp of the sync pass this runs inside, taken before its notes
    *  pull, so a sign-out during that pull counts too. */
   startedAt?: SignInStamp,
+  stillCurrent?: () => boolean,
 ): Promise<UserSettings> {
+  if (report) {
+    report.readServer = false;
+    report.serverRow = false;
+  }
   // Always consume any one-shot tick hint up front so an early return never
   // leaves a stale watermark behind for a later call.
   const tickHint = settingsState.pendingSettingsTick;
@@ -206,9 +213,16 @@ export async function syncUserSettings(
   // would put the account's settings back, PIN wrap included. So every
   // write of this pass asks first (liveSignIn.ts).
   const signedInAt = startedAt ?? signInStamp();
+  const reportFault = diagnosticWriter(recordSyncFault, pubkey);
+  let persistFailed = false;
   const commit = (cache: LocalCache): void => {
     if (signedOutSince(signedInAt)) return;
-    writeLocal(cache);
+    const persisted = writeLocal(cache);
+    if (!persisted) {
+      persistFailed = true;
+      settingsState.trashPolicyPending = true;
+      settingsState.lastSyncedSettings = null;
+    }
     // Asked again once written: another tab's sign-out can fall between the
     // check and the write, and the sign-out clears this cache again at its
     // end, so clearing it here takes nothing anyone keeps.
@@ -218,6 +232,7 @@ export async function syncUserSettings(
   // save, and still moves its base to the row it wrote: on the old base, a
   // setting changed back during the push read as unchanged here, and the
   // next pass took the server's value over it.
+  let pushSnapshot: UserSettings;
   const advanceBase = (
     pushed: UserSettings,
     unheld: readonly NewerScalar[],
@@ -225,8 +240,15 @@ export async function syncUserSettings(
     splitMeta?: { rowRev: number; objRev: number; objNonce: string },
   ): void => {
     const now = readLocal();
+    // An unrelated save still carries the pre-push scalars. Only differences
+    // from that snapshot are edits to replay over the accepted values.
+    const settings = perKeyMerge(
+      now.settings, now.settings, pushed, syncedKeysOf(pushSnapshot, false),
+      now.wrapWithheld, () => {}, false, { skipPin: true },
+    );
     commit({
       ...now,
+      settings,
       syncedRev: pushed.settingsRev,
       syncedKeys: syncedKeysOf(pushed, !now.wrapWithheld, unheld, unbased),
       ...(splitMeta ? {
@@ -291,9 +313,13 @@ export async function syncUserSettings(
   if (local.sealedLocked) return local.settings;
   // A clean cache holds what it last synced, or the defaults where no row
   // exists yet, so it is its own base. This gives one to a cache written
-  // before the base shipped, and to a device that has only ever seen no row.
-  if (!local.dirty && !local.syncedKeys) {
-    local = { ...local, syncedKeys: syncedKeysOf(local.settings, !local.wrapWithheld) };
+  // before the base shipped, backfills tracker preference bases on upgraded
+  // caches, and covers a device that has only ever seen no row.
+  if (!local.dirty && (!local.syncedKeys || lacksTrackerBase(local.syncedKeys))) {
+    const syncedKeys = local.syncedKeys
+      ? { ...local.syncedKeys, ...trackerBaseOf(local.settings.trackerSettings) }
+      : syncedKeysOf(local.settings, !local.wrapWithheld);
+    local = { ...local, syncedKeys };
     commit(local);
   }
   // This device took the keys of a later epoch than the row its cache was
@@ -320,7 +346,7 @@ export async function syncUserSettings(
     local = asRead(readLocal());
   }
 
-  const splitCtx: SplitPassCtx = { supabase, pubkey, passKey, markClock, notesAt, step3, unnamed, resolvedServerMode: { current: null } };
+  const splitCtx: SplitPassCtx = { reportFault, supabase, pubkey, passKey, markClock, notesAt, step3, unnamed, resolvedServerMode: { current: null } };
 
   // ── 1. PULL ────────────────────────────────────────────────────
   // When sync_tick already confirmed the server row's nonce and key_epoch are
@@ -328,11 +354,13 @@ export async function syncUserSettings(
   // held PIN upgrades, withheld wrap, epoch adoption, or own-storage split
   // state, skip the full user_settings row download (zero TOAST egress).
   if (
+    !settingsState.trashPolicyPending &&
     tickHint &&
     tickHint.pubkey === pubkey &&
     settingsState.lastSyncedSettings &&
     settingsState.lastSyncedSettings.pubkey === pubkey &&
     settingsState.lastSyncedSettings.nonce === tickHint.nonce &&
+    settingsState.lastSyncedSettings.trashDays === local.settings.autoDeleteTrashDays &&
     (tickHint.keyEpoch ?? 1) === settingsKeyEpoch() &&
     local.everPulled &&
     !local.wrapUnknown &&
@@ -344,7 +372,10 @@ export async function syncUserSettings(
     !((local.settingsObjNonce !== undefined)) &&
     notesAt.where === 'server'
   ) {
-    if (report) report.readServer = true;
+    if (report) {
+      report.readServer = true;
+      report.serverRow = tickHint.nonce !== null;
+    }
     return local.settings;
   }
 
@@ -356,11 +387,12 @@ export async function syncUserSettings(
   const pulled = await pullSettingsPhase(ctx, local);
   if (pulled.kind === 'return') return pulled.settings;
   const { pullErr, state } = pulled;
+  pushSnapshot = state.effective.settings;
   const pushExit = await pushSettingsPhase(ctx, state);
   if (pushExit) return pushExit.earlyReturn;
   const { finalServerNonce, effective, decryptFailed } = state;
 
-  if ((notesAt.where === 'storage') && !signedOutSince(signedInAt)) {
+  if (notesAt.where === 'storage' && !isServerWriteBlocked() && !signedOutSince(signedInAt)) {
     const devId = typeof window !== 'undefined' && window.localStorage ? getDeviceId(pubkey) : null;
     if (devId) {
       await (await import('../ownStorageVersionList')).publishVersionListIfDue({
@@ -369,20 +401,28 @@ export async function syncUserSettings(
         deviceId: devId,
         encryptionKey: passKey,
         objects: notesAt.objects,
-        epoch: currentKeyEpoch(),
+        epoch: passEpoch,
         ringCopies: ringKeyCopies,
+        stillCurrent: () => !isServerWriteBlocked() && stillCurrent?.() !== false && ownsLocalData(pubkey) && !signedOutSince(signedInAt) && currentKeyEpoch() === passEpoch,
       }).catch(() => {});
     }
   }
-  const readServerOk = !pullErr && !decryptFailed && !readLocal().dirty && !((notesAt.where === 'unreachable'));
-  if (readServerOk && !signedOutSince(signedInAt) && hasSettingsPulled()) {
-    settingsState.lastSyncedSettings = { pubkey, nonce: finalServerNonce };
+  const stored = readLocal();
+  const readServerOk = !persistFailed && !pullErr && !decryptFailed && !stored.dirty &&
+    !stored.sealedLocked && stored.everPulled && stored.settings.autoDeleteTrashDays === effective.settings.autoDeleteTrashDays &&
+    notesAt.where !== 'unreachable' && !signedOutSince(signedInAt);
+  if (readServerOk) {
+    settingsState.trashPolicyPending = false;
+    settingsState.lastSyncedSettings = { pubkey, nonce: finalServerNonce, trashDays: stored.settings.autoDeleteTrashDays };
   }
-  if (report) report.readServer = readServerOk;
-  return effective.settings;
+  if (report) {
+    report.readServer = readServerOk;
+    report.serverRow = readServerOk && finalServerNonce !== null;
+  }
+  return stored.dirty ? stored.settings : effective.settings;
   } finally {
     passKey.fill(0);
-    if (step3 && unnamed.length > 0) {
+    if (step3 && unnamed.length > 0 && !isServerWriteBlocked()) {
       await step3.queueNames(supabase, pubkey, unnamed, 'settings').catch(() => {});
     }
   }

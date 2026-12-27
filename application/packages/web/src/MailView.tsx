@@ -5,12 +5,13 @@
  */
 import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { File } from './icons';
+import { File as FileIcon } from './icons';
 import { loadAttachmentData } from './EncryptedAttachment';
 import { parseEml, type ParsedMail } from './mailParse';
 import { formatInstant } from './intlFormat';
 import { formatBytes } from './formatBytes';
 import { openExternal } from './openExternal';
+import { mediaWipeSignal, onMediaWipe, useMediaRevision } from './mediaWipe';
 
 const URL_RE = /\bhttps?:\/\/[^\s<>()]+/gi;
 
@@ -47,6 +48,7 @@ function linkifyMailText(text: string): ReactNode {
 
 /** One parse per stored file for the session, shared by the card and the viewer. */
 const parsed = new Map<string, Promise<ParsedMail | null>>();
+onMediaWipe(() => parsed.clear());
 
 function loadMail(uuid: string): Promise<ParsedMail | null> {
   let p = parsed.get(uuid);
@@ -54,30 +56,35 @@ function loadMail(uuid: string): Promise<ParsedMail | null> {
     p = loadAttachmentData(uuid).then((att) => (att ? parseEml(new Uint8Array(att.data)) : null)).catch(() => null);
     parsed.set(uuid, p);
     // A failure is not kept, so the next open tries again.
-    void p.then((m) => { if (!m) parsed.delete(uuid); });
+    void p.then((m) => { if (!m && parsed.get(uuid) === p) parsed.delete(uuid); });
   }
   return p;
 }
 
-function useMail(uuid: string): ParsedMail | null | 'loading' {
+function useMail(source: string | File, revision = 0): ParsedMail | null | 'loading' {
   const [mail, setMail] = useState<ParsedMail | null | 'loading'>('loading');
   useEffect(() => {
     let alive = true;
+    const session = typeof source === 'string' ? mediaWipeSignal() : null;
     setMail('loading');
-    void loadMail(uuid).then((m) => { if (alive) setMail(m); });
+    const read = typeof source === 'string'
+      ? loadMail(source)
+      : source.arrayBuffer().then((bytes) => parseEml(new Uint8Array(bytes))).catch(() => null);
+    void read.then((m) => { if (alive && !session?.aborted) setMail(m); });
     return () => { alive = false; };
-  }, [uuid]);
+  }, [source, revision]);
   return mail;
 }
 
 /** The mail in the viewer: the header lines, the text, the attachment names. */
-export function MailView({ uuid }: { uuid: string }) {
+export function MailView({ source }: { source: string | File }) {
   const { t } = useTranslation('media');
-  const mail = useMail(uuid);
+  const mail = useMail(source);
+  const local = typeof source !== 'string';
   if (mail === 'loading' || !mail) {
     return (
       <div data-backdrop="" className="h-full flex items-center justify-center px-6 text-body text-white/70 text-center">
-        {mail === 'loading' ? t('mail.loading') : t('mail.failed')}
+        {mail === 'loading' ? t('mail.loading') : t(local ? 'viewer.localFailed' : 'mail.failed')}
       </div>
     );
   }
@@ -100,7 +107,7 @@ export function MailView({ uuid }: { uuid: string }) {
           ))}
         </dl>
         <div className="mt-4 pt-4 border-t border-divider text-body leading-relaxed whitespace-pre-wrap break-words" dir="auto">
-          {mail.text ? linkifyMailText(mail.text) : <span className="text-pn-muted">{t('mail.empty')}</span>}
+          {mail.text ? (local ? mail.text : linkifyMailText(mail.text)) : <span className="text-pn-muted">{t('mail.empty')}</span>}
         </div>
         {mail.attachments.length > 0 && (
           <div className="mt-4 pt-3 border-t border-divider">
@@ -108,7 +115,7 @@ export function MailView({ uuid }: { uuid: string }) {
             <ul className="space-y-1">
               {mail.attachments.map((a, i) => (
                 <li key={i} className="flex items-center gap-2 text-compact">
-                  <File className="shrink-0 text-pn-muted" aria-hidden="true" />
+                  <FileIcon className="shrink-0 text-pn-muted" aria-hidden="true" />
                   <span className="min-w-0 truncate" dir="auto">{a.name}</span>
                   <span className="shrink-0 text-pn-muted text-small">{formatBytes(a.size)}</span>
                 </li>
@@ -125,7 +132,7 @@ export function MailView({ uuid }: { uuid: string }) {
  *  first lines. Spans throughout, because this is the content of a button. */
 export function MailCover({ uuid }: { uuid: string }) {
   const { t } = useTranslation('media');
-  const mail = useMail(uuid);
+  const mail = useMail(uuid, useMediaRevision());
   if (mail === 'loading' || !mail) {
     return (
       <span className="block px-4 py-10 text-body text-center text-pn-muted">

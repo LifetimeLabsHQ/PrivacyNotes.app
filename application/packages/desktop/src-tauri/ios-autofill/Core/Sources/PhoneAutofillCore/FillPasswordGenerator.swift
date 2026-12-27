@@ -11,7 +11,7 @@ public struct FillPasswordOptions: Equatable, Sendable {
   public var avoidAmbiguous: Bool
 
   public init(
-    length: Int = 20,
+    length: Int = VaultGeneratorContract.defaultPasswordLength,
     includeUppercase: Bool = true,
     includeLowercase: Bool = true,
     includeDigits: Bool = true,
@@ -54,15 +54,20 @@ public struct PasswordRulesSpec: Equatable, Sendable {
 /// syntax (`minlength`, `maxlength`, `max-consecutive`, `required`, `allowed`)
 /// up to 256 characters. Zero network calls.
 public enum FillPasswordGenerator {
-  private static let upperAll = Array("ABCDEFGHIJKLMNOPQRSTUVWXYZ")
-  private static let lowerAll = Array("abcdefghijklmnopqrstuvwxyz")
-  private static let digitsAll = Array("0123456789")
-  private static let symbolsSafe = Array("!@#$%^&*-_=+")
-  private static let asciiPrintable = Array("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~")
-  private static let ambiguous: Set<Character> = Set("0OoLl1I")
+  private static let upperAll = Array(VaultGeneratorContract.fullUppercase)
+  private static let lowerAll = Array(VaultGeneratorContract.fullLowercase)
+  private static let digitsAll = Array(VaultGeneratorContract.fullDigits)
+  private static let symbolsSafe = Array(VaultGeneratorContract.symbols)
+  private static let asciiPrintable = Array(
+    VaultGeneratorContract.fullUppercase
+      + VaultGeneratorContract.fullLowercase
+      + VaultGeneratorContract.fullDigits
+      + "!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~"
+  )
+  private static let ambiguous: Set<Character> = Set(VaultGeneratorContract.ambiguousChars)
 
   private static let maxSupportedLength = 256
-  private static let minSupportedLength = 4
+  private static let minSupportedLength = VaultGeneratorContract.passwordLengthMin
 
   /// Unbiased uniform integer in `0 ..< upperBound` via SecRandomCopyBytes rejection sampling.
   public static func randomIndex(upperBound: Int) -> Int {
@@ -91,8 +96,8 @@ public enum FillPasswordGenerator {
     return filtered.isEmpty ? chars : filtered
   }
 
-  /// Splits `password-rules` directives on `;` while ignoring `;` inside `[...]`.
-  private static func splitDirectives(_ raw: String) -> [String] {
+  // Escapes and bracketed character classes can contain either separator.
+  private static func splitRules(_ raw: String, on separator: Character) -> [String] {
     var out: [String] = []
     var current = ""
     var inBracket = false
@@ -113,42 +118,7 @@ public enum FillPasswordGenerator {
       } else if ch == "]" {
         inBracket = false
       }
-      if ch == ";" && !inBracket {
-        let trimmed = current.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !trimmed.isEmpty { out.append(trimmed) }
-        current = ""
-      } else {
-        current.append(ch)
-      }
-    }
-    let trimmed = current.trimmingCharacters(in: .whitespacesAndNewlines)
-    if !trimmed.isEmpty { out.append(trimmed) }
-    return out
-  }
-
-  /// Splits comma-separated tokens inside `allowed:` / `required:`, ignoring commas inside `[...]`.
-  private static func splitClassList(_ raw: String) -> [String] {
-    var out: [String] = []
-    var current = ""
-    var inBracket = false
-    var escaped = false
-    for ch in raw {
-      if escaped {
-        current.append(ch)
-        escaped = false
-        continue
-      }
-      if ch == "\\" {
-        current.append(ch)
-        escaped = true
-        continue
-      }
-      if ch == "[" {
-        inBracket = true
-      } else if ch == "]" {
-        inBracket = false
-      }
-      if ch == "," && !inBracket {
+      if ch == separator && !inBracket {
         let trimmed = current.trimmingCharacters(in: .whitespacesAndNewlines)
         if !trimmed.isEmpty { out.append(trimmed) }
         current = ""
@@ -199,7 +169,7 @@ public enum FillPasswordGenerator {
   private static func parseClassUnion(_ value: String) -> [Character] {
     var result: [Character] = []
     var seen: Set<Character> = []
-    for tok in splitClassList(value) {
+    for tok in splitRules(value, on: ",") {
       for ch in expandCharacterClass(tok) where seen.insert(ch).inserted {
         result.append(ch)
       }
@@ -216,9 +186,10 @@ public enum FillPasswordGenerator {
     var maxLen: Int?
     var maxConsec: Int?
     var required: [[Character]] = []
+    var seen = Set<Set<Character>>()
     var allowedParts: [[Character]] = []
 
-    for directive in splitDirectives(raw) {
+    for directive in splitRules(raw, on: ";") {
       guard let colon = directive.firstIndex(of: ":") else { continue }
       let key = directive[..<colon].trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
       let value = String(directive[directive.index(after: colon)...]).trimmingCharacters(in: .whitespacesAndNewlines)
@@ -239,7 +210,7 @@ public enum FillPasswordGenerator {
         }
       case "required":
         let union = parseClassUnion(value)
-        if !union.isEmpty { required.append(union) }
+        if !union.isEmpty, seen.insert(Set(union)).inserted { required.append(union) }
       case "allowed":
         let union = parseClassUnion(value)
         if !union.isEmpty { allowedParts.append(union) }
@@ -282,6 +253,7 @@ public enum FillPasswordGenerator {
     var maxLen: Int?
     var maxConsec: Int?
     var required: [[Character]] = []
+    var seen = Set<Set<Character>>()
     var allowedSet: Set<Character>?
     var allowedOrder: [Character]?
 
@@ -289,7 +261,9 @@ public enum FillPasswordGenerator {
       if let lo = spec.minLength { minLen = minLen.map { max($0, lo) } ?? lo }
       if let hi = spec.maxLength { maxLen = maxLen.map { min($0, hi) } ?? hi }
       if let mc = spec.maxConsecutive { maxConsec = maxConsec.map { min($0, mc) } ?? mc }
-      required.append(contentsOf: spec.requiredGroups)
+      for group in spec.requiredGroups where seen.insert(Set(group)).inserted {
+        required.append(group)
+      }
       if let allowed = spec.allowedCharacters {
         if let existing = allowedSet {
           allowedSet = existing.intersection(allowed)
@@ -367,9 +341,12 @@ public enum FillPasswordGenerator {
       ruleAllowedSet = nil
     }
 
+    let isPinMode = !options.includeUppercase && !options.includeLowercase && options.includeDigits && !options.includeSymbols
+    let effectiveAvoidAmbiguous = isPinMode ? false : options.avoidAmbiguous
+
     let filterOptionPool: ([Character]) -> [Character] = { group in
       let base = ruleAllowedSet.map { set in group.filter { set.contains($0) } } ?? group
-      return filterPool(base, avoidAmbiguous: options.avoidAmbiguous)
+      return filterPool(base, avoidAmbiguous: effectiveAvoidAmbiguous)
     }
 
     var optionPools: [[Character]] = []
@@ -456,34 +433,13 @@ public enum FillPasswordGenerator {
             let forbidden = chars[idx]
             let prev = chars[idx - 1]
             let next: Character? = (idx + 1 < chars.count) ? chars[idx + 1] : nil
-            let soleGroups = requiredPools.indices.filter { isSoleWitness(idx, reqSets[$0]) }
-            var replaced = false
-            if let firstSole = soleGroups.first {
-              let intersection = requiredPools[firstSole].filter { ch in
-                soleGroups.allSatisfy { reqSets[$0].contains(ch) }
-              }
-              let strictSameGroup = intersection.filter { ch in
-                ch != forbidden && ch != prev && (limit > 1 || ch != next)
-              }
-              if !strictSameGroup.isEmpty {
-                chars[idx] = strictSameGroup[randomIndex(upperBound: strictSameGroup.count)]
-                replaced = true
-              } else {
-                let relaxedSameGroup = intersection.filter { $0 != forbidden && $0 != prev }
-                if !relaxedSameGroup.isEmpty {
-                  chars[idx] = relaxedSameGroup[randomIndex(upperBound: relaxedSameGroup.count)]
-                  replaced = true
-                }
-              }
+            // The identical previous character still satisfies every group this one covers.
+            let strictAlts = combinedPool.filter { ch in
+              ch != forbidden && ch != prev && (limit > 1 || ch != next)
             }
-            if !replaced {
-              let strictAlts = combinedPool.filter { ch in
-                ch != forbidden && ch != prev && (limit > 1 || ch != next)
-              }
-              let alts = !strictAlts.isEmpty ? strictAlts : combinedPool.filter { $0 != forbidden && $0 != prev }
-              if !alts.isEmpty {
-                chars[idx] = alts[randomIndex(upperBound: alts.count)]
-              }
+            let alts = !strictAlts.isEmpty ? strictAlts : combinedPool.filter { $0 != forbidden && $0 != prev }
+            if !alts.isEmpty {
+              chars[idx] = alts[randomIndex(upperBound: alts.count)]
             }
             run = 1
           }
@@ -540,7 +496,7 @@ public enum FillPasswordGenerator {
   /// Convenience helper for generating an alphanumeric password matching rules (without symbols unless required).
   public static func generateAlphanumeric(rules: [String?] = []) -> String {
     let opts = FillPasswordOptions(
-      length: 20,
+      length: VaultGeneratorContract.defaultPasswordLength,
       includeUppercase: true,
       includeLowercase: true,
       includeDigits: true,

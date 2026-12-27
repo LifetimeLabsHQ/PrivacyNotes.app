@@ -7,6 +7,7 @@
   "dead-mans-switch": "Que supprime le dispositif d'homme mort, et que reste-t-il sur mes appareils ?",
   "delete-account": "Comment supprimer mon compte ?",
   "device-limit": "Que signifie \"Limite d'appareils atteinte\" ?",
+  "email-alias": "PrivacyNotes propose-t-il des alias e-mail pour masquer mon adresse ?",
   "enable-2fa": "Comment activer l’authentification à deux facteurs (2FA) ?",
   "export": "Puis-je exporter mes notes, ou suis-je enfermé ?",
   "forgot-pin": "J'ai oublié mon PIN ou mon code d'accès. Comment revenir dans l'app ?",

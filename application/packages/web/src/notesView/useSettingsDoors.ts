@@ -1,5 +1,8 @@
+import type { SignInStamp } from '../liveSignIn';
 import { useCallback, useMemo, useEffect, useState, type RefObject } from 'react';
 import { type UserSettings, updateLocalSettings, settingsBinder } from '../userSettings';
+import { resetPasswordLeaks } from '../passwordLeaks';
+import i18n from '../i18n';
 import { useThemeBuilder } from './useThemeBuilder';
 import { proUnlocked } from '../demo';
 import type { GraphLens } from '../graph/GraphModal';
@@ -27,7 +30,7 @@ export function useSettingsWrites(args: {
 }) {
   const { shell, settingsBag, settingsGenRef, auth } = args;
   const {
-    setShowSettings, setShowAppearance, setShowUpgrade, setSettingsCategory, setSettingsRow, setSettingsSolo, setDrawerOpen,
+    flashToast, setShowSettings, setShowAppearance, setShowUpgrade, setSettingsCategory, setSettingsRow, setSettingsSolo, setDrawerOpen,
   } = shell;
   const { setUserSettings, userSettings } = settingsBag;
   // Mutate + persist user settings locally; the next runSync pass pushes the dirty flag.
@@ -36,18 +39,25 @@ export function useSettingsWrites(args: {
   // change built from that copy would carry an empty folder tree to the server. The
   // generation only moves for a real change, so a no-op never stops an in-flight pass.
   const mutateSettings = useCallback(
-    (updater: (prev: UserSettings) => UserSettings) => {
+    (updater: (prev: UserSettings) => UserSettings, since?: SignInStamp): false | void => {
+      let before: UserSettings | undefined;
       let changed = false;
       const next = updateLocalSettings((prev) => {
+        before = prev;
         const out = updater(prev);
+        if (prev.leakChecks && !out.leakChecks) resetPasswordLeaks();
         changed = out !== prev;
         return out;
-      });
+      }, since);
       if (!changed) return;
+      if (next === before) {
+        flashToast(i18n.t('shell:markdown.saveFailed'));
+        return false;
+      }
       settingsGenRef.current += 1;
       setUserSettings(next);
     },
-    []
+    [flashToast, setUserSettings, settingsGenRef]
   );
   // One setting's value and setter for a pane: `bind('typedSymbols')`. The
   // fields with writers of their own do not build here (UNBOUND_SETTINGS).
@@ -133,12 +143,6 @@ export function useSettingsDoors(args: {
     setSettingsRow({ id: 'calendar.feeds', tab: 'calendar', flash: false });
     setShowSettings(true);
   }, []);
-  const openNoteColorSettings = useCallback(() => {
-    setShowAppearance(false);
-    setSettingsCategory('design');
-    setSettingsRow({ id: 'appearance.tintNotes' });
-    setShowSettings(true);
-  }, []);
   // Devices on the phrase release notice: Settings > Account > Overview at
   // the device list.
   const openDevices = useCallback(() => {
@@ -189,13 +193,8 @@ export function useSettingsDoors(args: {
   }, []);
   // The note whose icon picker is open. Icons are Pro; a note's color is free.
   const [noteIconId, setNoteIconId] = useState<string | null>(null);
-  const pickNoteIcon = useCallback(
-    (noteId: string) => {
-      if (proUnlocked(auth.isPro)) setNoteIconId(noteId);
-      else setShowUpgrade({ trigger: 'noteIcon' });
-    },
-    [auth.isPro],
-  );
+  const pickNoteIcon = useCallback((id: string) => setNoteIconId(id), []);
+  const onNoteIconLocked = proUnlocked(auth.isPro) ? undefined : () => setShowUpgrade({ trigger: 'noteIcon' });
   const openFormatBarUpgrade = useCallback(() => {
     setShowSettings(false);
     setShowUpgrade({ trigger: 'formatBar' });
@@ -265,8 +264,8 @@ export function useSettingsDoors(args: {
     }));
   }, [mutateSettings]);
   return {
-    openImageSettings, openCalendarSettings, openNoteColorSettings, openDevices, openOnDeviceAiSettings, openGraphWorkspace,
-    noteIconId, setNoteIconId, pickNoteIcon, formatBarContext, formatBarBoard, importOffer, folderSortField, folderSortDir,
+    openImageSettings, openCalendarSettings, openDevices, openOnDeviceAiSettings, openGraphWorkspace,
+    noteIconId, setNoteIconId, pickNoteIcon, onNoteIconLocked, formatBarContext, formatBarBoard, importOffer, folderSortField, folderSortDir,
     setFolderSortField, setFolderSortDir,
   };
 }
@@ -277,8 +276,9 @@ export function useSettingsDoors(args: {
 export function useStatisticsDoors(args: {
   shell: ReturnType<typeof useShellState>;
   handleSelectView: (next: View) => Promise<void>;
+  trackersVisible: boolean;
 }) {
-  const { shell, handleSelectView } = args;
+  const { shell, handleSelectView, trackersVisible } = args;
   const {
     setSettingsCategory, setSettingsRow, setSettingsLanding, setShowSettings, setStatsTracker, setSettingsSolo, setShowStats,
     view, calendarTrackers, selectedId, setSelectedId,
@@ -297,10 +297,19 @@ export function useStatisticsDoors(args: {
    * page when given: the doors from Journals and the Calendar.
    */
   function openStatistics(trackerId?: string) {
+    openStatsTab(trackersVisible ? 'wellness' : 'overview', trackersVisible ? trackerId : undefined);
+  }
+
+  function openStatsOverview() {
+    openStatsTab('overview');
+  }
+
+  function openStatsTab(tab: 'overview' | 'wellness', trackerId?: string) {
     setStatsTracker(trackerId ?? null);
     setSettingsCategory('stats');
-    setSettingsRow({ id: 'stats.wellness', tab: 'wellness', flash: false });
+    setSettingsRow(tab === 'wellness' ? { id: 'stats.wellness', tab, flash: false } : undefined);
     setSettingsSolo(false);
+    setSettingsLanding(n => n + 1);
     setShowSettings(true);
   }
 
@@ -327,5 +336,5 @@ export function useStatisticsDoors(args: {
     await handleSelectView('journal');
     if (open) setSelectedId(open);
   }
-  return { openStorageUsage, openStatistics, showTrackerEntries, showTrackerInCalendar, focusFromPanel };
+  return { openStorageUsage, openStatistics, openStatsOverview, showTrackerEntries, showTrackerInCalendar, focusFromPanel };
 }

@@ -1,16 +1,18 @@
+import { isStandaloneType } from '../tasks/standaloneType';
+import { taskTextOf } from '../tasks/standaloneProjection';
 import { Suspense, type Dispatch, type SetStateAction, type RefObject } from 'react';
-import { deriveDisplayTitle, opensBookmarkOnClick } from '../notesViewUtils';
+import { deriveDisplayTitle, isCheckIn, opensBookmarkOnClick } from '../notesViewUtils';
 import { type View, VIEW_NOTE_TYPES } from '../views';
 import { sidebarViewRows } from '../viewRows';
-import { parseLinkBody, linkDomain } from '../linkBody';
+import { bookmarkHttpUrl, parseLinkBody, linkDomain } from '../linkBody';
 import { SETTINGS_SECTION_ICONS } from './settingsCategories';
 import { proUnlocked } from '../demo';
 import { PILLAR_GLYPHS } from '../icons';
 import { readOpenedFile } from '../markdownFolder/adapter';
-import { openFailedText } from '../markdownFolder/fileAccess';
+import { beginFolderRead, openFailedText } from '../markdownFolder/fileAccess';
 import { asWebAddress } from '../switcherQuery';
 import { openBoxNoteMode, attachRemoteNinja, remoteNinjaClosed } from '../ninjaHost';
-import { canInsertEditorText, insertEditorPlainText } from '../editorCommands';
+import { insertEditorPlainText } from '../editorCommands';
 import { createNote, updateNote } from '../notesRepo';
 import type { FileItem } from '../FilesList';
 import type { LocalNote } from '../db';
@@ -20,18 +22,25 @@ import type { TFunction } from 'i18next';
 import type { Authed } from './shellTypes';
 import type { OpenedMarkdownDir, OpenedMarkdownFile } from '../markdownFolder/types';
 import type { CanvasItemKind } from '../canvas/meta';
+import type { VaultItemType } from '../vaultExpiry';
 import type { useClipper } from './useClipper';
 import type { useCalendarData } from './useCalendarData';
-import type { SpaceId } from '../spaces';
+import { noteSpace, type SpaceId } from '../spaces';
+import { isSoftKeyboardDevice } from '../softKeyboard';
+import { SpaceGlyph } from '../SpaceSwitch';
 import type { useShellState, useSettingsState } from './useShellState';
 import type { useSpacesState } from './useSpacesState';
 import type { useTagRail } from './useTagRail';
 import type { useQuickAdd } from './useQuickAdd';
 import type { useQuickSwitcher } from './useQuickSwitcher';
 
-/**
- * The quick switcher and the Ninja box.
- */
+// Reuse the translated view labels across the whole result list and on each keystroke.
+function itemSections(tShell: TFunction) {
+  const views = sidebarViewRows(tShell);
+  const byType = new Map(views.flatMap((row) => (VIEW_NOTE_TYPES[row.key] ?? []).map((type) => [type, row] as const)));
+  return (n: LocalNote) => byType.get(n.type);
+}
+
 export function renderQuickSwitcher(args: {
   shell: ReturnType<typeof useShellState>;
   settingsBag: ReturnType<typeof useSettingsState>;
@@ -40,6 +49,8 @@ export function renderQuickSwitcher(args: {
   quickAddBag: ReturnType<typeof useQuickAdd>;
   quickSwitcherBag: ReturnType<typeof useQuickSwitcher>;
   switcherNotes: LocalNote[];
+  otherSpaceNotes: LocalNote[];
+  selectionMode: boolean;
   recentItems: () => string[];
   isNoteLocked: (n: LocalNote) => boolean;
   tShell: TFunction<"translation", undefined>;
@@ -56,7 +67,7 @@ export function renderQuickSwitcher(args: {
   setMarkdownFile: Dispatch<SetStateAction<OpenedMarkdownFile | null>>;
   t: TFunction<"notes", undefined>;
   setPendingFileScroll: Dispatch<SetStateAction<{ noteId: string; uuid: string; rename?: boolean; } | null>>;
-  handleNew: (vaultType?: 'login' | 'card' | 'identity' | 'ssh-key' | 'wifi' | 'persona', overrideView?: View, overrideFolderId?: string | null, overrideStarred?: boolean, template?: 'kanban', titleOverride?: string, loginUrl?: string, skipEmptyReuse?: boolean, skipDefaultTemplate?: boolean, canvasKind?: CanvasItemKind) => Promise<string | undefined>;
+  handleNew: (vaultType?: VaultItemType, overrideView?: View, overrideFolderId?: string | null, overrideStarred?: boolean, template?: 'kanban', titleOverride?: string, loginUrl?: string, skipEmptyReuse?: boolean, skipDefaultTemplate?: boolean, canvasKind?: CanvasItemKind) => Promise<string | undefined>;
   handleNewCanvas: (kind: CanvasItemKind, titleOverride?: string) => void;
   filesUploadRef: RefObject<HTMLInputElement | null>;
   handleNewContact: (name?: string) => void;
@@ -72,29 +83,30 @@ export function renderQuickSwitcher(args: {
   handleCreateTag: (rawTag: string) => Promise<void>;
   handleCreateFolder: (name: string, parentId: string | null, space?: SpaceId) => string | null;
   inheritedTags: () => string[];
-  inheritedFolderId: () => string | null;
+  inheritedFolderId: () => string | null | false;
   refresh: () => Promise<LocalNote[]>;
   pendingFocus: RefObject<"body" | "title" | null>;
+  requestNoteFocus: (noteId: string) => void;
   helpMenuActions: { onHotkeys: () => void; onNinja: () => void; onQuickTasks: () => void; onQuickEvents: () => void; onExtension: () => void; onPlugins: () => void; onDownloads: () => void; onCommandLine: () => void; onImport: () => void; onFeedback: () => void; onRate: () => void; };
 }) {
   const {
-    shell, settingsBag, spacesBag, tagRail, quickAddBag, quickSwitcherBag, switcherNotes, recentItems, isNoteLocked,
+    shell, settingsBag, spacesBag, tagRail, quickAddBag, quickSwitcherBag, switcherNotes, otherSpaceNotes, selectionMode, recentItems, isNoteLocked,
     tShell, openInTab, revealNote, handleSelectView, selectBookmarkForEdit, auth, searchInputRef, paletteEntriesRef,
     gatedNoteIds, fileItems, markdownDir, setMarkdownFile, t, setPendingFileScroll, handleNew, handleNewCanvas,
     filesUploadRef, handleNewContact, handleQuickBookmark, handleNewBookmark, clipper, buildNoteMenu, calendar, isMobile,
     foldersUnlocked, handleSelectTag, handleSelectFolder, handleCreateTag, handleCreateFolder, inheritedTags,
-    inheritedFolderId, refresh, pendingFocus, helpMenuActions,
+    inheritedFolderId, refresh, pendingFocus, requestNoteFocus, helpMenuActions,
   } = args;
   const {
     quickSwitcherInTab, setSettingsCategory, setSettingsRow, setShowSettings, view, selectedTag, selectedFolder, setView,
     setSelectedTag, setSelectedFolder, setSearch, flashToast, setShowUpgrade, setDrawerOpen, setQuickSwitcherInTab,
   } = shell;
   const { userSettings, notes } = settingsBag;
-  const { spacesOn, spaceFolderList } = spacesBag;
+  const { spacesOn, spaceFolderList, liveSpaces, viewSpace, filterSpace, inUse, setActiveSpace, spaceOfFolder, trackersVisible } = spacesBag;
   const { railTagCounts, favoriteTagsList } = tagRail;
   const { createFromQuickAdd, handleAppendFromQuickAdd, handleNewListFromQuickAdd } = quickAddBag;
   const {
-    quickSwitcherQuery, quickSwitcherHelpId, QuickSwitcher, quickSwitcherMount, quickAddAt, quickSwitcherRemote,
+    quickSwitcherQuery, quickSwitcherHelpId, QuickSwitcher, insertTarget, quickSwitcherMount, quickAddAt, quickSwitcherRemote,
     setQuickSwitcherQuery, setQuickSwitcherHelpId, setQuickAddAt, setQuickSwitcherMount, setQuickSwitcherRemote,
   } = quickSwitcherBag;
   return quickSwitcherQuery !== null && (
@@ -106,14 +118,24 @@ export function renderQuickSwitcher(args: {
         notes={switcherNotes}
         recentIds={recentItems()}
         titleOf={(n) => deriveDisplayTitle(n, isNoteLocked(n))}
-        sectionOf={(n) => {
-          const view = (Object.keys(VIEW_NOTE_TYPES) as View[]).find((v) => VIEW_NOTE_TYPES[v]?.includes(n.type));
-          return view ? sidebarViewRows(tShell).find((r) => r.key === view) : undefined;
-        }}
+        sectionOf={itemSections(tShell)}
         canOpenInTab
         forceNewTab={quickSwitcherInTab}
-        onOpen={(n, inTab) => (inTab ? openInTab([n.id]) : revealNote(n))}
-        linkOf={(n) => (opensBookmarkOnClick(n, isNoteLocked(n)) ? parseLinkBody(n.body).url || null : null)}
+        onOpen={(n, inTab) => {
+          const focus = () => { if (!isSoftKeyboardDevice()) requestNoteFocus?.(n.id); };
+          if (!inTab) {
+            focus();
+            return revealNote(n);
+          }
+          const target = noteSpace(n, spaceOfFolder);
+          const open = () => {
+            focus();
+            openInTab([n.id]);
+          };
+          if (filterSpace && target !== filterSpace) setActiveSpace(target, open);
+          else open();
+        }}
+        linkOf={(n) => (opensBookmarkOnClick(n, isNoteLocked(n)) ? bookmarkHttpUrl(parseLinkBody(n.body).url) : null)}
         onEditLink={(n) => { void handleSelectView('bookmarks').then(() => selectBookmarkForEdit(n.id)); }}
         sectionIcons={SETTINGS_SECTION_ICONS}
         themes={{
@@ -174,12 +196,16 @@ export function renderQuickSwitcher(args: {
           // Read first, then set the file and the view together, as a
           // file opened from the OS does: a pane that mounts with no file
           // opens the folder's first one by itself.
+          if (!markdownDir) return;
+          const folder = markdownDir.ref;
+          const current = beginFolderRead(folder);
           readOpenedFile(e.ref)
             .then((file) => {
-              setMarkdownFile(file);
+              if (!current()) return;
+              setMarkdownFile({ ...file, folder });
               void handleSelectView('markdown');
             })
-            .catch((err) => flashToast(openFailedText(t, err)));
+            .catch((err) => { if (current()) flashToast(openFailedText(t, err)); });
         }}
         onOpenFile={(f) => {
           const parent = notes.find((n) => n.id === f.noteId);
@@ -192,10 +218,27 @@ export function renderQuickSwitcher(args: {
           folders: userSettings.folders.map((f) => ({ id: f.id, name: f.name })),
           spaces: spacesOn,
           alertsUnlocked: proUnlocked(auth.isPro),
+          tasks: quickAddBag.taskPort ? {
+            enabled: quickAddBag.taskPort.writable,
+            groups: notes.filter(n => n.type === 'taskGroup' && !n.deleted && (!filterSpace || noteSpace(n, spaceOfFolder) === filterSpace)),
+            spaceId: spacesBag.activeSpace,
+            name: n => [spacesOn && spacesBag.spaceName(noteSpace(n, spaceOfFolder)), n.folderId &&
+              userSettings.folders.find(f => f.id === n.folderId)?.name].filter(Boolean).join(' / '),
+            add: quickAddBag.taskPort.capture,
+            append: handleAppendFromQuickAdd,
+            begin: () => quickAddBag.taskPort.begin('inbox'),
+            // The box mirrors one field. Detach before dismissing it so
+            // pn-ninja-close leaves this instance and its draft in place.
+            resumeHere: quickSwitcherRemote ? () => {
+              attachRemoteNinja(null);
+              setQuickSwitcherRemote(false);
+              remoteNinjaClosed();
+            } : undefined,
+          } : undefined,
           onUpgradeAlerts: () => setShowUpgrade({ trigger: 'alerts' }),
-          onCreate: (q, type) => void createFromQuickAdd(q, type),
+          onCreate: createFromQuickAdd,
           onAppend: (n, lines, asTasks) => void handleAppendFromQuickAdd(n, lines, asTasks),
-          onAppendNew: (title, lines) => void handleNewListFromQuickAdd(title, lines),
+          onAppendNew: handleNewListFromQuickAdd,
           // The New menu's other kinds, through the same calls it makes.
           makers: {
             kanban: (name) => {
@@ -223,7 +266,8 @@ export function renderQuickSwitcher(args: {
             ...(quickSwitcherRemote ? { writeNote: (text: string) => openBoxNoteMode(text) } : {}),
           },
         }}
-        bodyOf={(n) => (isNoteLocked(n) ? null : n.body)}
+        bodyOf={(n) => isNoteLocked(n) ? null : isStandaloneType(n.type) ? taskTextOf(n) : n.body}
+        currentItemId={!selectionMode && !quickSwitcherInTab && !quickSwitcherRemote ? shell.selectedId ?? undefined : undefined}
         actionsOf={(n) => buildNoteMenu(n, { alone: true })}
         onGoToDay={(day) => void calendar.openAt(day, { mark: true })}
         // The counter lives on the large calendar, which a phone does not show.
@@ -241,7 +285,8 @@ export function renderQuickSwitcher(args: {
           onCreateTag: (tag) => void handleCreateTag(tag),
           onCreateFolder: (name) => {
             const id = handleCreateFolder(name, null);
-            if (id) void handleSelectFolder(id);
+            if (!id) return false;
+            void handleSelectFolder(id);
           },
           untagged: {
             count: railTagCounts.untagged,
@@ -249,21 +294,32 @@ export function renderQuickSwitcher(args: {
             onPick: () => void handleSelectTag('__untagged__'),
           },
         }}
+        spaces={spacesOn ? {
+          live: liveSpaces.map((s) => ({ id: s.id, name: s.name, glyph: <SpaceGlyph space={s.id} /> })),
+          allGlyph: <SpaceGlyph space="all" />,
+          open: viewSpace,
+          tabs: inUse,
+          onSwitch: setActiveSpace,
+          others: trackersVisible ? otherSpaceNotes : otherSpaceNotes?.filter((n) => !isCheckIn(n)),
+          spaceOf: (n) => noteSpace(n, spaceOfFolder),
+          landsIn: (q) => quickAddBag.destination(q).space,
+        } : undefined}
         remote={quickSwitcherRemote ? attachRemoteNinja : undefined}
-        lorem={{
-          canInsert: canInsertEditorText(),
-          onCopy: (text, amount) => {
+        textTools={{
+          canInsert: !!insertTarget,
+          onCopy: (text, message) => {
             void navigator.clipboard.writeText(text)
-              .then(() => flashToast(t('common:ninja.lorem.copied', { amount })))
+              .then(() => flashToast(message))
               .catch(() => flashToast(t('common:ninja.lorem.copyFailed')));
           },
           onInsert: (text) => {
-            insertEditorPlainText(text);
+            insertEditorPlainText(text, insertTarget);
           },
-          onCreate: (text) => {
+          onCreate: (text, title) => {
+            const folderId = inheritedFolderId();
+            if (folderId === false) return false;
             void (async () => {
-              const title = t('common:ninja.features.lorem.label');
-              const note = await createNote(title, text, inheritedTags(), false, 'note', inheritedFolderId());
+              const note = await createNote(title, text, inheritedTags(), false, 'note', folderId);
               await updateNote(note.id, { title });
               const fresh = (await refresh()).find((n) => n.id === note.id);
               pendingFocus.current = 'body';

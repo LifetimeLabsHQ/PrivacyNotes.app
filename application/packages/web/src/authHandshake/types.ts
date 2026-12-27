@@ -42,27 +42,31 @@ export interface ResolvedHandshakeIdentity {
   identity: SignInIdentity;
   holdOwnRefusals: () => void;
   pubkey: string;
-  localKey: Uint8Array;
-  ringTaken: boolean;
+  ring: { install?: (localKey: Uint8Array) => Promise<void> | void };
 }
 
 export interface BindHandshakeKeyEpochArgs {
+  signal?: AbortSignal;
+  requireHandover: () => void;
   supabase: SupabaseClient;
   accessToken: string;
   authUid: string;
   pubkey: string;
   signingPrivateKey: Uint8Array;
   encryptionKey: Uint8Array;
-  localKey: Uint8Array;
+  ring: ResolvedHandshakeIdentity['ring'];
   identity: SignInIdentity;
-  ringTaken: boolean;
   wipePrior: boolean;
   ownerHint: string | null;
   ownRefusalHold: { current: (() => void) | null };
   failHandshake: (err: Error) => Promise<never>;
 }
 
+export type WithSessionLease = <T>(operation: () => Promise<T>) => Promise<T>;
+
 export interface EstablishHandshakeSessionArgs {
+  withSessionLease: WithSessionLease;
+  requireHandover: () => void;
   supabase: SupabaseClient;
   AUTH_STORAGE_KEY: string;
   pubkey: string;
@@ -85,6 +89,8 @@ export interface HandshakeSessionHelpers {
 }
 
 export interface LinkHandshakePubkeyArgs extends HandshakeSessionHelpers {
+  withSessionLease: WithSessionLease;
+  requireHandover: () => void;
   supabase: SupabaseClient;
   pubkey: string;
   deviceId: string;

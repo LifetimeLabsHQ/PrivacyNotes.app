@@ -242,7 +242,7 @@ export default function BurnNote() {
     () => {
       if (!note?.body) return '';
       const md = note.fields.length ? keepBlankLines(note.body) : note.body;
-      return renderNoteBody(renderMarkdownSafe(md, locale), note.spacing);
+      return renderNoteBody(renderMarkdownSafe(md, locale, { favicons: false }), note.spacing);
     },
     [note?.body, note?.fields, note?.spacing, locale, renderReady],
   );
@@ -265,7 +265,7 @@ export default function BurnNote() {
         <div className="flex items-center justify-between mb-8">
           <div className="flex items-center gap-3">
             {/* Flame icon */}
-            <Fire size={28} className="text-orange-500" />
+            <Fire size={28} className="text-warning" />
             <div>
               <h1 className="text-display font-bold tracking-tight">{t('burnView.title')}</h1>
               <p className="text-small text-pn-muted">{t('burnView.tagline')}</p>
@@ -379,6 +379,7 @@ export default function BurnNote() {
                     // root carries the reader's own preferences if they use the app.
                     style={{
                       '--pn-para-gap': paragraphGapCss(note.spacing),
+                      fontSize: 'var(--pn-editor-body)',
                       lineHeight: lineHeightCss(note.spacing),
                       ...(note.font ? { fontFamily: `${noteFontCssStack(note.font, {})}, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji"` } : {}),
                     } as CSSProperties}
@@ -397,37 +398,16 @@ export default function BurnNote() {
           </div>
         )}
 
-        {/* Destroyed - plaintext cleared from memory */}
-        {phase === 'destroyed' && (
+        {(phase === 'destroyed' || phase === 'gone') && (
           <div className="rounded-lg border border-divider bg-surface-1 p-8 text-center space-y-4">
             <div className="text-pn-muted mx-auto">
               <Fire size={48} weight="duotone" className="mx-auto" />
             </div>
-            <p className="text-heading font-semibold">{t('burnView.destroyed.heading')}</p>
-            <p className="text-body text-pn-muted">
-              {t('burnView.destroyed.body')}
+            <p className="text-heading font-semibold">
+              {phase === 'destroyed' ? t('burnView.destroyed.heading') : t('burnView.gone.heading')}
             </p>
-            <a
-              href={marketingHomeHref()}
-              className="inline-block mt-2 text-body text-accent hover:underline"
-            >
-              <Trans
-                i18nKey="notesChrome:burnView.goToApp"
-                components={{ brand: <Brand suffix=".app" /> }}
-              />
-            </a>
-          </div>
-        )}
-
-        {/* Gone - already consumed or expired */}
-        {phase === 'gone' && (
-          <div className="rounded-lg border border-divider bg-surface-1 p-8 text-center space-y-4">
-            <div className="text-pn-muted mx-auto">
-              <Fire size={48} weight="duotone" className="mx-auto" />
-            </div>
-            <p className="text-heading font-semibold">{t('burnView.gone.heading')}</p>
             <p className="text-body text-pn-muted">
-              {t('burnView.gone.body')}
+              {phase === 'destroyed' ? t('burnView.destroyed.body') : t('burnView.gone.body')}
             </p>
             <a
               href={marketingHomeHref()}

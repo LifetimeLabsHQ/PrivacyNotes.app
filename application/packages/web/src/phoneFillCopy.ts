@@ -1,17 +1,30 @@
-/**
- * Raw `localDataKey` and `fillAppSubkey` never cross Tauri IPC: JS derives the
- * subkey and seals/opens `app.wrap` with `D_app` from `fill_device_derive`.
- * Never imported from `pin.ts` (keeps `fill_*` out of AboutWindow bundles).
- */
-import { isAppBoundLogin, type LoginCopyEntry } from '@notes/shared/extension';
-import { bytesToBase64, base64ToBytes, phraseToSeed } from '@notes/shared';
-import type { AppWrapEnvelope, PhoneFillCopyPayload } from '@notes/shared/phone-fill';
+// Keep raw localDataKey and fillAppSubkey off Tauri IPC. JS opens app.wrap
+// with D_app. Importing this from pin.ts would pull fill_* into AboutWindow.
+// Preserve the strongest pending clear across retries to prevent stale logins.
+import { buildQuickTypeIdentities } from './phoneFillCopyQuickType';
+import {
+  collectPhoneAliasConfig,
+  computeFillSnapshotHash,
+  extractFillCardsAndIdentities,
+  sealPhoneFillBundle,
+  type FillCopyBundle,
+} from './security/phoneFillCopyBundle';
+import type { CopyEntry, LoginCopyEntry } from '@notes/shared/extension';
+import { bytesToBase64, phraseToSeed } from '@notes/shared';
+import { db, PHONE_EDIT_VERIFIER_PREFIX } from './db';
 import { credentialKey, isDemoMode } from './demo';
-import { currentKeyEpoch, holdsEpoch, openWithRingAt } from './keyRing';
+import { currentKeyEpoch } from './keyRing';
 import { localDataKeyCopy } from './localKey';
 import { registerExtraUnsyncedCounter } from './neverBackedUp';
 import { verifyPin } from './pin';
 import { isPhoneAutofillPlatform, isPhoneAutofillShown } from './phoneAutofillRelease';
+import {
+  buildAppWrapInJs,
+  peekAppWrapEpoch,
+  randomBytes,
+  tauriInvoke,
+  unwrapPhoneFillKeyFromWrap,
+} from './phoneFillCopyWrap';
 import type { SecretKind } from './secretKind';
 
 export type PhoneFillBiometryType = 'faceId' | 'touchId' | 'fingerprint' | 'none';
@@ -25,23 +38,13 @@ export interface PhoneFillStatus {
   itemCount: number;
   updatedAt: number;
   systemEnabled: boolean;
-  chromeThirdPartyMode?: boolean | null;
-  blockedBrowserPackage?: string | null;
+  blockedBrowserPackages?: string[];
   quickTypeEnabled: boolean;
   biometryType?: PhoneFillBiometryType | null;
   secretKind?: SecretKind | null;
   account?: string | null;
   appWrapJson?: string | null;
-}
-
-export interface QuickTypeIdentity {
-  kind: 'password' | 'passkey' | 'totp';
-  item: string;
-  host: string;
-  username: string;
-  rpId?: string;
-  userHandle?: string;
-  credentialId?: string;
+  outboxWritersIdle?: boolean;
 }
 
 export interface FillOutboxSummary {
@@ -115,6 +118,8 @@ async function runFillTeardown<T>(body: () => Promise<T>, fromSyncPass = false):
 }
 
 export { isPhoneAutofillPlatform, isPhoneAutofillShown };
+export { buildQuickTypeIdentities, unwrapPhoneFillKeyFromWrap };
+export type { QuickTypeIdentity } from './phoneFillCopyQuickType';
 
 /** True when Phone autofill native IPC commands may run (real account on iOS/Android). */
 export function isPhoneAutofillSupported(): boolean {
@@ -187,101 +192,10 @@ export function resetPhoneFillSyncCache(): void {
   cachedInboxPublic = null;
 }
 
-async function tauriInvoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
-  if (isDemoMode()) throw new Error('demo_mode');
-  const { invoke } = await import('@tauri-apps/api/core');
-  return invoke<T>(cmd, args);
-}
-
-function randomBytes(len: number): Uint8Array {
-  const buf = new Uint8Array(len);
-  crypto.getRandomValues(buf);
-  return buf;
-}
-
-function extractMatchableHost(raw: string): string | null {
-  const trimmed = raw.trim();
-  if (!trimmed) return null;
-  if (/^androidapp:\/\//i.test(trimmed) || /^android:apk-key-hash:/i.test(trimmed)) return null;
-  try {
-    const withScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
-    const u = new URL(withScheme);
-    if (u.protocol !== 'http:' && u.protocol !== 'https:') return null;
-    return u.hostname.toLowerCase().replace(/\.+$/, '') || null;
-  } catch {
-    return null;
-  }
-}
-
-/** Builds iOS QuickType identities (site domains + usernames only; never passwords/secrets). */
-export function buildQuickTypeIdentities(
-  items: readonly LoginCopyEntry[],
-  _isPro = true,
-): QuickTypeIdentity[] {
-  const out: QuickTypeIdentity[] = [];
-  for (const entry of items) {
-    const seenHosts = new Set<string>();
-    for (const rawUrl of entry.urls) {
-      const host = extractMatchableHost(rawUrl);
-      if (!host || seenHosts.has(host)) continue;
-      seenHosts.add(host);
-      if (entry.password.length > 0) {
-        out.push({
-          kind: 'password',
-          item: entry.item,
-          host,
-          username: entry.username,
-        });
-      }
-      // Built-in 2FA codes are free on every tier.
-      if (entry.totp.trim()) {
-        out.push({
-          kind: 'totp',
-          item: entry.item,
-          host,
-          username: entry.username,
-        });
-      }
-    }
-    // A passkey an Android app made is that app's alone: iOS gets no identity for it.
-    if (entry.passkeys?.length && !isAppBoundLogin(entry.urls)) {
-      for (const pk of entry.passkeys) {
-        out.push({
-          kind: 'passkey',
-          item: entry.item,
-          host: pk.rpId,
-          username: pk.userName || entry.username,
-          rpId: pk.rpId,
-          userHandle: pk.userHandle,
-          credentialId: pk.credentialId,
-        });
-      }
-    }
-  }
-  return out;
-}
-
-async function computeSnapshotHash(
-  items: readonly LoginCopyEntry[],
-  isPro: boolean,
-  quickTypeEnabled: boolean,
-  inboxPublicB64: string,
-  systemEnabled: boolean,
-): Promise<string> {
-  const payload = JSON.stringify({ items, isPro, quickTypeEnabled, inboxPublicB64, systemEnabled });
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(payload));
-  return bytesToBase64(new Uint8Array(digest));
-}
-
-async function collectFillLogins(): Promise<LoginCopyEntry[]> {
-  const { vaultCopy } = await import('./extensionSync');
-  const entries = await vaultCopy();
+async function collectFillLogins(entries: readonly CopyEntry[]): Promise<LoginCopyEntry[]> {
   const logins: LoginCopyEntry[] = [];
   for (const e of entries) {
     if (e.kind !== 'login') continue;
-    // Project only the fields mobile autofill/passkeys use: strip vault notes,
-    // custom fields (including hidden values), and CopyVaultExtras flags so
-    // unused secrets never enter fill-copy.bin or trigger 8 MiB cap / hash churn.
     logins.push({
       v: e.v,
       kind: 'login',
@@ -293,9 +207,25 @@ async function collectFillLogins(): Promise<LoginCopyEntry[]> {
       totp: e.totp,
       urls: e.urls,
       ...(e.passkeys?.length ? { passkeys: e.passkeys } : {}),
+      ...(e.extrasV === 1 ? { extrasV: 1 as const } : {}),
+      ...(e.notes ? { notes: e.notes } : {}),
+      ...(e.notesOmitted ? { notesOmitted: true as const } : {}),
+      ...(e.fields?.length ? { fields: e.fields } : {}),
+      ...(e.fieldsOmitted ? { fieldsOmitted: true as const } : {}),
+      ...(e.signIn ? { signIn: e.signIn } : {}),
+      ...(e.expires ? { expires: e.expires } : {}),
     });
   }
   return logins;
+}
+
+async function collectFillBundle(): Promise<FillCopyBundle> {
+  const { vaultCopy } = await import('./extensionSync');
+  const entries = await vaultCopy();
+  const items = await collectFillLogins(entries);
+  const { cards, identities } = extractFillCardsAndIdentities(entries);
+  const aliasConfig = await collectPhoneAliasConfig();
+  return { items, cards, identities, ...(aliasConfig ? { aliasConfig } : {}) };
 }
 
 async function deriveCurrentInboxPublicB64(phrase: string): Promise<string> {
@@ -313,97 +243,6 @@ async function deriveCurrentInboxPublicB64(phrase: string): Promise<string> {
     return publicB64;
   } finally {
     seed.fill(0);
-  }
-}
-
-function peekAppWrapEpoch(appWrapJson: string): number | null {
-  try {
-    const parsed = JSON.parse(appWrapJson) as { keyEpoch?: unknown };
-    return typeof parsed.keyEpoch === 'number' && Number.isInteger(parsed.keyEpoch) ? parsed.keyEpoch : null;
-  } catch {
-    return null;
-  }
-}
-
-async function buildAppWrapInJs(
-  account: string,
-  fillKey: Uint8Array,
-  localDataKey: Uint8Array,
-  keyEpoch: number,
-  createDeviceKeyIfMissing: boolean,
-): Promise<string> {
-  const phoneFill = await import('@notes/shared/phone-fill');
-  const hkdfSalt = randomBytes(32);
-  const derived = await tauriInvoke<{ secretB64: string; peerPubB64?: string | null }>('fill_device_derive', {
-    account,
-    context: 'app',
-    wrapSaltB64: bytesToBase64(hkdfSalt),
-    createIfMissing: createDeviceKeyIfMissing,
-  });
-  const dApp = base64ToBytes(derived.secretB64);
-  const subkey = phoneFill.deriveFillAppSubkey(localDataKey);
-  try {
-    const env = phoneFill.sealAppWrap(fillKey, {
-      fillAppSubkey: subkey,
-      deviceDApp: dApp,
-      account,
-      keyEpoch,
-      hkdfSalt,
-      ...(derived.peerPubB64 ? { peerPub: derived.peerPubB64 } : {}),
-    });
-    return JSON.stringify(env);
-  } finally {
-    dApp.fill(0);
-    subkey.fill(0);
-  }
-}
-
-/**
- * Unwraps the Fill Key `F` in JS via `app.wrap` and hardware `D_app`, trying
- * the key ring across phrase-change epochs via `openWithRingAt('local', ...)`.
- */
-export async function unwrapPhoneFillKeyFromWrap(
-  account: string,
-  appWrapJson: string,
-  localDataKey: Uint8Array,
-): Promise<{ fillKey: Uint8Array; epoch: number }> {
-  const phoneFill = await import('@notes/shared/phone-fill');
-  const env = JSON.parse(appWrapJson) as AppWrapEnvelope;
-  if (env.v !== 1 || env.account !== account) {
-    throw new Error('app.wrap account mismatch');
-  }
-  if (!Number.isSafeInteger(env.keyEpoch) || env.keyEpoch < 1 || !holdsEpoch(env.keyEpoch)) {
-    throw new Error('app.wrap epoch unavailable');
-  }
-  const derived = await tauriInvoke<{ secretB64: string; peerPubB64?: string | null }>('fill_device_derive', {
-    account,
-    context: 'app',
-    peerPubB64: env.peerPub ?? null,
-    wrapSaltB64: env.hkdfSalt,
-    createIfMissing: false,
-  });
-  const dApp = base64ToBytes(derived.secretB64);
-  try {
-    const opened = openWithRingAt(
-      'local',
-      localDataKey,
-      (ringLocalKey) => {
-        const subkey = phoneFill.deriveFillAppSubkey(ringLocalKey);
-        try {
-          return phoneFill.openAppWrap(env, {
-            account,
-            fillAppSubkey: subkey,
-            deviceDApp: dApp,
-          });
-        } finally {
-          subkey.fill(0);
-        }
-      },
-      env.keyEpoch,
-    );
-    return { fillKey: opened.value, epoch: opened.epoch };
-  } finally {
-    dApp.fill(0);
   }
 }
 
@@ -444,6 +283,34 @@ export async function getPhoneFillStatus(
   }
 }
 
+// A resume and a background refresh can both read the same initial status.
+// Keep the final iOS status read, write and cache update together (phoneFillCopy.test.ts).
+let copyPublished: Promise<void> | null = null;
+
+function publishFillCopy<T>(
+  account: string,
+  bundle: FillCopyBundle,
+  fillKey: Uint8Array,
+  write: (copy: { copyBinB64: string; itemCount: number; updatedAt: number }) => Promise<T>,
+): Promise<T> {
+  const publish = async () => {
+    const { sealFillCopy } = await import('@notes/shared/phone-fill');
+    const status = __PN_BUILD_PLATFORM__ === 'ios' ? await getPhoneFillStatus(account) : null;
+    const updatedAt = status ? Math.max(Date.now(), (status.updatedAt ?? 0) + 1) : Date.now();
+    if (!Number.isSafeInteger(updatedAt)) throw new Error('bad-arg');
+    const copyBin = sealPhoneFillBundle(sealFillCopy, account, updatedAt, bundle, fillKey);
+    return write({ copyBinB64: bytesToBase64(copyBin), itemCount: bundle.items.length, updatedAt });
+  };
+  if (__PN_BUILD_PLATFORM__ !== 'ios') return publish();
+  const result = (copyPublished ?? Promise.resolve()).then(publish);
+  const finish = () => {
+    if (copyPublished === tail) copyPublished = null;
+  };
+  const tail = result.then(finish, finish);
+  copyPublished = tail;
+  return result;
+}
+
 export async function enablePhoneAutofill(
   pinOrPasscode: string,
   opts: {
@@ -482,45 +349,40 @@ async function enablePhoneAutofillTracked(
   if (!localDataKey) throw new Error('local_key_missing');
 
   const account = opts.account.toLowerCase();
-  const phoneFill = await import('@notes/shared/phone-fill');
   const fillKey = randomBytes(32);
   try {
     assertFillGeneration(gen);
     const appWrapJson = await buildAppWrapInJs(account, fillKey, localDataKey, currentKeyEpoch(), true);
     const inboxPublicB64 = await deriveCurrentInboxPublicB64(opts.phrase);
-    const items = await collectFillLogins();
-    const updatedAt = Date.now();
-    const copyPayload: PhoneFillCopyPayload = { v: 1, account, updatedAt, items };
-    const copyBin = phoneFill.sealFillCopy(copyPayload, fillKey, account, 'copy');
-    const identities = buildQuickTypeIdentities(items, opts.isPro);
-
-    assertFillGeneration(gen);
-    const status = await tauriInvoke<PhoneFillStatus>('fill_setup', {
-      args: {
-        account,
-        fillKeyB64: bytesToBase64(fillKey),
-        appWrapJson,
-        secret: pinOrPasscode,
-        secretKind: opts.secretKind,
+    const bundle = await collectFillBundle();
+    const identities = buildQuickTypeIdentities(bundle.items, opts.isPro);
+    return await publishFillCopy(account, bundle, fillKey, async (copy) => {
+      assertFillGeneration(gen);
+      const status = await tauriInvoke<PhoneFillStatus>('fill_setup', {
+        args: {
+          account,
+          fillKeyB64: bytesToBase64(fillKey),
+          appWrapJson,
+          secret: pinOrPasscode,
+          secretKind: opts.secretKind,
+          inboxPublicB64,
+          useBiometric: opts.useBiometric,
+          quickTypeEnabled: opts.quickTypeEnabled,
+          isPro: opts.isPro,
+          ...copy,
+          identities,
+        },
+      });
+      cachedQuickTypePref = opts.quickTypeEnabled;
+      lastFillHash = await computeFillSnapshotHash(
+        bundle,
+        opts.isPro,
+        opts.quickTypeEnabled,
         inboxPublicB64,
-        useBiometric: opts.useBiometric,
-        quickTypeEnabled: opts.quickTypeEnabled,
-        isPro: opts.isPro,
-        copyBinB64: bytesToBase64(copyBin),
-        itemCount: items.length,
-        updatedAt,
-        identities,
-      },
+        Boolean(status.systemEnabled),
+      );
+      return status;
     });
-    cachedQuickTypePref = opts.quickTypeEnabled;
-    lastFillHash = await computeSnapshotHash(
-      items,
-      opts.isPro,
-      opts.quickTypeEnabled,
-      inboxPublicB64,
-      Boolean(status.systemEnabled),
-    );
-    return status;
   } finally {
     fillKey.fill(0);
     ownedKey?.fill(0);
@@ -625,9 +487,9 @@ async function runSyncPhoneFillCopy(opts: SyncPhoneFillCopyOpts): Promise<SyncPh
 
     const inboxPublicB64 = await deriveCurrentInboxPublicB64(opts.phrase);
     const quickTypeEnabled = opts.quickTypeEnabled ?? cachedQuickTypePref ?? status.quickTypeEnabled ?? true;
-    const items = await collectFillLogins();
-    const hash = await computeSnapshotHash(
-      items,
+    const bundle = await collectFillBundle();
+    const hash = await computeFillSnapshotHash(
+      bundle,
       opts.isPro,
       quickTypeEnabled,
       inboxPublicB64,
@@ -645,7 +507,7 @@ async function runSyncPhoneFillCopy(opts: SyncPhoneFillCopyOpts): Promise<SyncPh
       !status.suspendedByPhraseChange &&
       !verifiedStagedSecret &&
       !needsEpochUpgrade &&
-      lastFillHash === hash
+      !copyPublished && lastFillHash === hash
     ) {
       return 'skipped';
     }
@@ -691,32 +553,20 @@ async function runSyncPhoneFillCopy(opts: SyncPhoneFillCopyOpts): Promise<SyncPh
       }
 
       if (clearGeneration !== gen) return 'skipped';
-      if (!opts.force && !clearPending && !status.suspendedByPhraseChange && lastFillHash === hash) {
+      if (!opts.force && !clearPending && !status.suspendedByPhraseChange && !copyPublished && lastFillHash === hash) {
         return 'skipped';
       }
 
-      const phoneFill = await import('@notes/shared/phone-fill');
-      const updatedAt = Date.now();
-      const copyBin = phoneFill.sealFillCopy({ v: 1, account, updatedAt, items }, fillKey, account, 'copy');
-      const identities = buildQuickTypeIdentities(items, opts.isPro);
-
-      if (clearGeneration !== gen) return 'skipped';
-      await tauriInvoke('fill_copy_write', {
-        args: {
-          account,
-          copyBinB64: bytesToBase64(copyBin),
-          itemCount: items.length,
-          updatedAt,
-          isPro: opts.isPro,
-          quickTypeEnabled,
-          inboxPublicB64,
-          clearPending,
-          identities,
-        },
+      const identities = buildQuickTypeIdentities(bundle.items, opts.isPro);
+      return await publishFillCopy<SyncPhoneFillResult>(account, bundle, fillKey, async (copy) => {
+        if (clearGeneration !== gen) return 'skipped';
+        await tauriInvoke('fill_copy_write', {
+          args: { account, ...copy, isPro: opts.isPro, quickTypeEnabled, inboxPublicB64, clearPending, identities },
+        });
+        cachedQuickTypePref = quickTypeEnabled;
+        lastFillHash = hash;
+        return status.suspendedByPhraseChange && !verifiedStagedSecret ? 'resumed-needs-secret' : 'updated';
       });
-      cachedQuickTypePref = quickTypeEnabled;
-      lastFillHash = hash;
-      return status.suspendedByPhraseChange && !verifiedStagedSecret ? 'resumed-needs-secret' : 'updated';
     } finally {
       fillKey.fill(0);
     }
@@ -815,35 +665,33 @@ async function resumePhoneAutofillTracked(
               args: { account, fillKeyB64: bytesToBase64(fillKey), enabled: true },
             }).catch(() => {});
           }
-          const phoneFill = await import('@notes/shared/phone-fill');
-          const items = await collectFillLogins();
-          const updatedAt = Date.now();
-          const copyBin = phoneFill.sealFillCopy({ v: 1, account, updatedAt, items }, fillKey, account, 'copy');
-          const identities = buildQuickTypeIdentities(items, opts.isPro);
-          assertFillGeneration(gen);
-          await tauriInvoke('fill_copy_write', {
-            args: {
-              account,
-              copyBinB64: bytesToBase64(copyBin),
-              itemCount: items.length,
-              updatedAt,
-              isPro: opts.isPro,
-              quickTypeEnabled: opts.quickTypeEnabled,
+          const bundle = await collectFillBundle();
+          const identities = buildQuickTypeIdentities(bundle.items, opts.isPro);
+          const refreshed = await publishFillCopy(account, bundle, fillKey, async (copy) => {
+            assertFillGeneration(gen);
+            await tauriInvoke('fill_copy_write', {
+              args: {
+                account,
+                ...copy,
+                isPro: opts.isPro,
+                quickTypeEnabled: opts.quickTypeEnabled,
+                inboxPublicB64,
+                clearPending: drainedKept === 0,
+                identities,
+              },
+            });
+            cachedQuickTypePref = opts.quickTypeEnabled;
+            const next = await getPhoneFillStatus(account);
+            lastFillHash = await computeFillSnapshotHash(
+              bundle,
+              opts.isPro,
+              opts.quickTypeEnabled,
               inboxPublicB64,
-              clearPending: drainedKept === 0,
-              identities,
-            },
+              Boolean(next?.systemEnabled ?? status.systemEnabled),
+            );
+            return next;
           });
-          cachedQuickTypePref = opts.quickTypeEnabled;
-          const next = await getPhoneFillStatus(account);
-          lastFillHash = await computeSnapshotHash(
-            items,
-            opts.isPro,
-            opts.quickTypeEnabled,
-            inboxPublicB64,
-            Boolean(next?.systemEnabled ?? status.systemEnabled),
-          );
-          if (next) return next;
+          if (refreshed) return refreshed;
         } finally {
           fillKey.fill(0);
         }
@@ -985,16 +833,48 @@ export async function suspendPhoneAutofillForPhraseChange(account: string): Prom
   });
 }
 
+// Each setup uses a different fill key. A second disable must not overwrite
+// the verifier for an earlier batch still waiting for acknowledgment.
+export function pendingPhoneVerifiers(account: string) {
+  return db.kv.where('key').startsWith(`${PHONE_EDIT_VERIFIER_PREFIX}${account.toLowerCase()}:`);
+}
+
+// Snapshot the handles before asking about providers. A session that still
+// holds the old key can publish an edit after any earlier empty list.
+export async function retirePhoneVerifiers(account: string, isCurrent?: () => boolean): Promise<void> {
+  const keys = await pendingPhoneVerifiers(account).primaryKeys();
+  if (!keys.length || teardownsRunning || pendingPhoneFillClearMode()) return;
+  const status = await getPhoneFillStatus(account);
+  if (status?.outboxWritersIdle !== true) return;
+  const remaining = await listPhoneFillOutbox();
+  if (remaining.length === 0 && (!isCurrent || isCurrent())) await db.kv.bulkDelete(keys);
+}
+
+async function savePhoneVerifier(account: string): Promise<void> {
+  const fillKey = await unwrapPhoneFillKey(account);
+  if (!fillKey) return;
+  try {
+    const { phoneEditVerifier } = await import('@notes/shared/phone-fill');
+    const key = `${PHONE_EDIT_VERIFIER_PREFIX}${account.toLowerCase()}:${crypto.randomUUID()}`;
+    await db.kv.put({ key, value: await phoneEditVerifier(fillKey) });
+  } finally {
+    fillKey.fill(0);
+  }
+}
+
 /**
- * Clears Phone autofill state. `mode: 'all'` also wipes `VaultInbox/` (pass
- * `drainFirst` on voluntary disable, sign-out or local PIN removal);
+ * A full wipe without a drain also wipes VaultInbox/. Voluntary disable
+ * and local PIN removal supply a drain so only acknowledged files go;
  * 'keep-outbox' keeps it (forced sign-out with `keepUnsyncedNotes`). Failures
  * retry via `privacynotes.phoneFillClearPending` before any vault opens.
  */
 export async function clearPhoneAutofill(opts: {
   mode: PhoneFillClearMode;
+  disableAccount?: string;
+  isCurrent?: () => boolean;
   drainFirst?: () => Promise<void | { kept: number }>;
 }): Promise<boolean> {
+  if (opts.isCurrent && !opts.isCurrent()) return false;
   return clearPhoneAutofillFrom(opts, false);
 }
 
@@ -1014,28 +894,39 @@ async function clearPhoneAutofillFrom(
   // before its next native write and is waited for, and no new one starts
   // until `fill_clear` is done, so none can put the copy, a wrap or QuickType
   // identities back after it.
-  return runFillTeardown(() => clearPhoneAutofillNow(opts), fromSyncPass);
+  const cleared = await runFillTeardown(() => clearPhoneAutofillNow(opts), fromSyncPass);
+  if (cleared && opts.disableAccount && (!opts.isCurrent || opts.isCurrent())) await retirePhoneVerifiers(opts.disableAccount, opts.isCurrent).catch(() => {});
+  return cleared;
 }
 
 async function clearPhoneAutofillNow(opts: Parameters<typeof clearPhoneAutofill>[0]): Promise<boolean> {
-  let keepOutbox = opts.mode === 'keep-outbox';
+  if (opts.isCurrent && !opts.isCurrent()) return false;
+  // A save can arrive after the last list, even when that list was empty.
+  // Only the drain acknowledges individual IDs. A retry must keep this mode.
+  const keepOutbox = opts.mode === 'keep-outbox' || !!opts.drainFirst;
   if (opts.mode === 'all' && opts.drainFirst) {
     try {
-      const drained = await opts.drainFirst();
-      if (drained && typeof drained === 'object' && drained.kept > 0) {
-        keepOutbox = true;
-      }
+      await opts.drainFirst();
     } catch {
-      // Preserve VaultInbox/ if drain failed so newly saved passkeys or logins are never lost.
-      keepOutbox = true;
+      // Disable the provider even when the queue cannot be read.
     }
   }
 
+  const account = opts.mode === 'all' && opts.drainFirst ? opts.disableAccount : undefined;
+  // Save before native clear deletes app.wrap, even if the last list was empty.
+  // If persistence fails, still disable and use the existing safe separate-login fallback.
+  if (opts.isCurrent && !opts.isCurrent()) return false;
+  if (account) await savePhoneVerifier(account).catch(() => {});
+
+  if (opts.isCurrent && !opts.isCurrent()) return false;
   const effectiveMode: PhoneFillClearMode = keepOutbox ? 'keep-outbox' : 'all';
   markPhoneFillClearPending(effectiveMode);
 
   try {
     await tauriInvoke('fill_clear', { keepOutbox });
+    if (!keepOutbox) {
+      await db.kv.where('key').startsWith(PHONE_EDIT_VERIFIER_PREFIX).delete().catch(() => {});
+    }
     clearPhoneFillPendingMark();
     return true;
   } catch {
@@ -1060,11 +951,7 @@ export async function openPhoneAutofillOsSettings(browserPackage?: string): Prom
 
 export async function listPhoneFillOutbox(): Promise<FillOutboxSummary[]> {
   if (!isPhoneAutofillSupported()) return [];
-  try {
-    return await tauriInvoke<FillOutboxSummary[]>('fill_outbox_list');
-  } catch {
-    return [];
-  }
+  return tauriInvoke<FillOutboxSummary[]>('fill_outbox_list');
 }
 
 export async function readPhoneFillOutbox(id: string): Promise<FillOutboxEntry | null> {

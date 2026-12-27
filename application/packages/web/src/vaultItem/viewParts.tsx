@@ -1,13 +1,35 @@
 // Display parts of the Vault view modes. None of them takes a secret or the decrypted item.
-import { useCallback, useState } from 'react';
+import { useCallback, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { exemptOpts } from '../i18nExempt';
-import { ArrowSquareOut, Key, CreditCard, Globe, Terminal, IdentificationCard, WifiHigh, UserCircleDashed } from '../icons';
+import type { LinkedLogin } from '../personaLinks';
+import { ArrowSquareOut, CaretRight, Key, CreditCard, Globe, Terminal, IdentificationCard, WifiHigh, UserCircleDashed } from '../icons';
+import { customPresetBadgeKey } from '../customPresets';
+import { customPresetGlyph } from '../customPresetIcons';
+import type { VaultItemType } from '../vaultExpiry';
 import { openExternal } from '../openExternal';
 import { DetailAction, DetailCopyAction, DetailLink, DetailRow, DetailTile } from '../detailPane';
 import type { CopyFn } from '../clipboard';
 import { webHref } from '../loginExtras';
 import { Favicon } from './Favicon';
+
+export function LinkedLoginButton({ login, openNote }: { login: LinkedLogin; openNote: (id: string) => void }) {
+  const { t } = useTranslation('shell');
+  const detailId = useId();
+  const { id, title, username, site } = login;
+  const label = title || t('vaultItem.untitledLogin');
+  const detail = [username, site !== title && site].filter(Boolean).join(' · ');
+  return (
+    <button type="button" aria-label={label} aria-describedby={detail ? detailId : undefined} onClick={() => openNote(id)} className="flex w-full items-center gap-3 rounded-md px-2 py-2 text-start hover:bg-pn/5">
+      <Key aria-hidden="true" className="shrink-0 text-accent" />
+      <span className="min-w-0 flex-1">
+        <span dir="auto" className="block text-body text-pn truncate">{label}</span>
+        {detail && <span id={detailId} dir="auto" className="block text-small text-pn-muted truncate">{detail}</span>}
+      </span>
+      <CaretRight aria-hidden="true" className="shrink-0 text-pn-muted" />
+    </button>
+  );
+}
 
 /** The login's tile in its detail view: the site icon on the light tile, or,
  *  while there is none, a lock on the themed tile the card and SSH key views
@@ -26,8 +48,17 @@ export function LoginTile({ domain }: { domain: string }) {
   );
 }
 
-export function TypeBadge({ type }: { type: 'login' | 'card' | 'ssh-key' | 'identity' | 'wifi' | 'persona' }) {
+export function TypeBadge({ type, preset }: { type: VaultItemType; preset?: string }) {
   const { t } = useTranslation('shell');
+  if (type === 'custom') {
+    const PresetIcon = customPresetGlyph(preset);
+    return (
+      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-meta font-medium bg-accent/10 text-accent-strong">
+        <PresetIcon size={10} aria-hidden="true" />
+        {t(customPresetBadgeKey(preset))}
+      </span>
+    );
+  }
   const cfg = {
     login: { label: t('vaultItem.badgeLogin'), bg: 'bg-accent/10', text: 'text-accent-strong', icon: (
       <Key size={10} />
@@ -61,14 +92,10 @@ export function TypeBadge({ type }: { type: 'login' | 'card' | 'ssh-key' | 'iden
 /** The copy cell's hover label: "Copied" while this row is the copied one. */
 export function useCopyTip(copied: string | null) {
   const { t } = useTranslation('shell');
-  return (id: string) => (copied === id ? t('vaultItem.copied') : t('vaultItem.copyField', { label: id }));
+  return (id: string, label = id) => (copied === id ? t('vaultItem.copied') : t('vaultItem.copyField', { label }));
 }
 
-/** An additional website: a link when it is a web address, plain text
- *  otherwise (an app scheme such as `androidapp://`). */
-/** A saved address as a login's view shows it: no `http(s)://`, no `www.`
- *  and no lone trailing `/`, the path kept, so two addresses on one site
- *  tell apart (#1278). */
+/** Keep the path so logins on the same site remain distinguishable. */
 export function shownUrl(url: string): string {
   return url.trim().replace(/^https?:\/\//i, '').replace(/^www\./i, '').replace(/^([^/?#]+)\/$/, '$1');
 }
@@ -82,7 +109,7 @@ export function ExtraUrlRow({ url, id, copy, copied }: {
   const { t } = useTranslation('shell');
   const copyTip = useCopyTip(copied);
   const href = webHref(url);
-  const tip = copied === id ? copyTip(id) : copyTip('url');
+  const tip = copyTip(id, 'url');
   return (
     <DetailRow
       label={t('vaultItem.fieldUrl')}

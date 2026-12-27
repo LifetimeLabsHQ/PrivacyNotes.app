@@ -1,3 +1,4 @@
+import { diagnosticHistory } from './syncDiagnostics';
 import { isDemoMode } from './demo';
 
 /**
@@ -80,7 +81,7 @@ function cleanFault(f: Partial<Record<keyof SyncFault, unknown>>, at: number): S
 
 function readStored(): SyncFault[] {
   try {
-    if (typeof localStorage === 'undefined') return [];
+    if (isDemoMode() || typeof localStorage === 'undefined') return [];
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw) as unknown;
@@ -98,15 +99,7 @@ function readStored(): SyncFault[] {
   }
 }
 
-let entries: SyncFault[] = readStored();
-
-function persist(): void {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(entries));
-  } catch {
-    // Storage blocked: the in-memory ring still serves this session.
-  }
-}
+const history = diagnosticHistory(STORAGE_KEY, readStored);
 
 export function recordSyncFault(f: Omit<SyncFault, 'at' | 'n'>): void {
   // Observe-only: a failure site calls this just before it throws or
@@ -115,16 +108,16 @@ export function recordSyncFault(f: Omit<SyncFault, 'at' | 'n'>): void {
     if (isDemoMode()) return;
     const fault = cleanFault(f, Date.now());
     if (!fault) return;
+    const entries = history.read();
     const last = entries[entries.length - 1];
     if (
       last && last.step === fault.step && last.status === fault.status &&
       last.code === fault.code && last.ref === fault.ref
     ) {
-      entries = [...entries.slice(0, -1), { ...fault, n: (last.n ?? 1) + 1 }];
+      history.write([...entries.slice(0, -1), { ...fault, n: (last.n ?? 1) + 1 }]);
     } else {
-      entries = [...entries, fault].slice(-MAX_ENTRIES);
+      history.write([...entries, fault].slice(-MAX_ENTRIES));
     }
-    persist();
   } catch {
     // A diagnostic must never break the pass it observes.
   }
@@ -139,24 +132,17 @@ export function recordStorageFault(
 ): void {
   recordSyncFault({
     step,
-    status: error?.status as number | undefined,
-    code: (typeof error?.code === 'string' && error.code ? error.code : error?.name) as string | undefined,
+    status: cleanStatus(error?.status),
+    code: typeof error?.code === 'string' && error.code ? error.code : error?.name,
     ref,
   });
 }
 
-/** Forget this account's faults, in memory and on disk. Called on
- *  sign-out beside clearSyncLog(), for the same reason. */
 export function clearSyncFaults(): void {
-  entries = [];
-  try {
-    localStorage.removeItem(STORAGE_KEY);
-  } catch {
-    // Storage blocked: the in-memory copy is gone, which is what the report reads.
-  }
+  history.clear();
 }
 
 /** The ring, oldest first. */
 export function readSyncFaults(): SyncFault[] {
-  return entries;
+  return history.read();
 }

@@ -4,8 +4,10 @@ import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import { usePersonaLinks } from '../personaLinksContext';
 import { PersonaAvatarLazy as PersonaAvatar } from '../PersonaAvatarLazy';
 import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import type { LocalNote } from '../db';
 import { parseLoginBody } from '../LoginForm';
+import { LoginHistory } from './LoginHistory';
 import { LoginPersona } from '../LoginPersona';
 import { detectCardNetwork, formatCardNumber, parseCardBody } from '../CardForm';
 import { CardNetworkLogo } from '../CardNetworkLabel';
@@ -15,19 +17,22 @@ import { parseWifiBody } from '../wifiBody';
 import { activeLocale } from '../i18n';
 import { parsePersonaBody, personaAddressText } from '../personaBody';
 import { domainFromUrlString } from '../favicon';
-import { Copy, Check, Download, ArrowSquareOut, Key, CreditCard, Fingerprint, Lock, Globe, User, Calendar, MapPin, Tag, Shield, BellSimple, Terminal, TextAa, UserCircleDashed } from '../icons';
+import { Copy, Check, Download, ArrowSquareOut, Key, CreditCard, Fingerprint, Lock, Globe, SignIn, User, Calendar, MapPin, Tag, Shield, BellSimple, Terminal, TextAa, UserCircleDashed } from '../icons';
 import { openExternal } from '../openExternal';
-import { DETAIL_COLUMN, DetailAction, DetailCopyAction, DetailHero, DetailLink, DetailNotes, DetailRow, DetailTile } from '../detailPane';
+import { DETAIL_COLUMN, DetailAction, DetailCopyAction, DetailHero, DetailLink, DetailRow, DetailTile } from '../detailPane';
 import { Button, ButtonRow, Kbd } from '../ui';
 import type { CopyFn } from '../clipboard';
 import { parseTotpInput, generateTotpCode, totpSecondsRemaining } from '@notes/shared';
 import { MASKED_SECRET, PasswordText } from '../PasswordText';
-import { LoginStrength, PasswordHealth } from '../PasswordHealth';
-import { cardExtrasOf, loginExtrasOf, sshExtrasOf } from '../loginExtras';
+import { LoginStrength, PasswordHealth, ReusedLogins } from '../PasswordHealth';
+import { cardExtrasOf, customExtrasOf, loginExtrasOf, sshExtrasOf, webHref } from '../loginExtras';
+import { parseCustomBody, vendorWebHref } from '../customBody';
+import { singleLicenseKeyField } from '../customPresets';
 import { sshKeyFingerprint, sshKeyType } from '../sshKeyBody';
 import { saveFailureText } from '../saveFile';
 import { TotpRing, groupTotpCode } from '../TotpRing';
-import { CustomFieldRow, RevealAction } from '../CustomFields';
+import { NotesThenFields, RevealAction } from '../CustomFields';
+import { ProviderName } from '../ProviderName';
 import type { LargeSecretCharView } from '../LargeSecretModal';
 import { formatDay, formatInstant, toLocalIso } from '../intlFormat';
 import { VaultExpiryBadge } from '../VaultExpiryBadge';
@@ -39,6 +44,7 @@ import { ExtraUrlRow, LoginTile, TypeBadge, shownUrl, useCopyTip } from './viewP
 const IdentityViewBody = lazy(() => import('../vaultPeopleForms').then((m) => ({ default: m.IdentityViewBody })));
 const PersonaViewBody = lazy(() => import('../vaultPeopleForms').then((m) => ({ default: m.PersonaViewBody })));
 const WifiViewBody = lazy(() => import('../WifiForm').then((m) => ({ default: m.WifiViewBody })));
+const CustomViewBody = lazy(() => import('../CustomForm').then((m) => ({ default: m.CustomViewBody })));
 
 /* The TOTP code is free on every tier: no Pro gate here. */
 function TotpField({ raw, copy, copied, showKeyHints }: {
@@ -97,9 +103,26 @@ function ExpiryAlertNote({ note, defaultVaultAlert }: { note: LocalNote; default
   );
 }
 
-export function LoginViewMode({ note, onEdit, onQuickSave, locked, copy, copied, defaultVaultAlert, files, peek, peekKeys, showKeyHints, onLargeView, personaChipSlot }: {
+function expiryDetails(note: LocalNote, defaultVaultAlert: VaultDayAlert | null, t: TFunction) {
+  const day = vaultExpiryDay(note);
+  if (!day) return { status: null, row: null };
+  const status = vaultExpiryStatus(day, toLocalIso(new Date()));
+  const row = (
+    <DetailRow label={t('vaultItem.fieldExpires')} icon={<Calendar />}>
+      <span className="inline-flex flex-wrap items-center gap-2">
+        <span>{formatDay(day, 'date')}</span>
+        <VaultExpiryBadge status={status} />
+        <ExpiryAlertNote note={note} defaultVaultAlert={defaultVaultAlert} />
+      </span>
+    </DetailRow>
+  );
+  return { status, row };
+}
+
+export function LoginViewMode({ note, historyEnabled, onEdit, onQuickSave, locked, copy, copied, defaultVaultAlert, files, peek, peekKeys, showKeyHints, onLargeView, personaChipSlot }: {
   note: LocalNote;
-  onEdit: () => void;
+  onEdit?: () => void;
+  historyEnabled?: boolean;
   /** Immediate body save for tag-row persona linking in view mode. */
   onQuickSave: (id: string, body: string) => void;
   locked: boolean;
@@ -122,12 +145,9 @@ export function LoginViewMode({ note, onEdit, onQuickSave, locked, copy, copied,
   const [showPassword, setShowPassword] = useState(false);
   const passwordVisible = showPassword || peek;
   const domain = domainFromUrlString(data.url);
-  const fullUrl = data.url.trim() && !/^https?:\/\//i.test(data.url.trim())
-    ? 'https://' + data.url.trim()
-    : data.url.trim();
+  const fullUrl = webHref(data.url);
   const copyTip = useCopyTip(copied);
-  const expiryDay = vaultExpiryDay(note);
-  const expiryStatus = expiryDay ? vaultExpiryStatus(expiryDay, toLocalIso(new Date())) : null;
+  const expiry = expiryDetails(note, defaultVaultAlert, t);
   const totpParams = useMemo(() => (data.totp.trim() ? parseTotpInput(data.totp) : null), [data.totp]);
 
   useVaultViewShortcuts(true, {
@@ -161,7 +181,7 @@ export function LoginViewMode({ note, onEdit, onQuickSave, locked, copy, copied,
         subtitle={
           <span className="inline-flex flex-wrap items-center gap-1.5">
             <TypeBadge type="login" />
-            <VaultExpiryBadge status={expiryStatus} />
+            <VaultExpiryBadge status={expiry.status} />
           </span>
         }
         onEdit={onEdit}
@@ -170,11 +190,29 @@ export function LoginViewMode({ note, onEdit, onQuickSave, locked, copy, copied,
       />
 
       <div className="mt-3">
-        {data.username && (
-          <DetailRow label={t('vaultItem.fieldUser')} icon={<User />} actions={<DetailCopyAction value={data.username} id="username" copied={copied} onCopy={copy} label={copyTip('username')} keys={showKeyHints ? 'U' : undefined} />}>
-            <span className="break-all">{data.username}</span>
+        {(extras.signIn || data.username) && (
+          <DetailRow
+            label={extras.signIn ? t('auth:loginForm.signInLabel') : t('vaultItem.fieldUser')}
+            icon={extras.signIn ? <SignIn /> : <User />}
+            actions={data.username ? <DetailCopyAction value={data.username} id="username" copied={copied} onCopy={copy} label={copyTip('username')} keys={showKeyHints ? 'U' : undefined} /> : undefined}
+          >
+            <span className="inline-flex flex-wrap items-center gap-x-1.5">
+              {extras.signIn && <ProviderName provider={extras.signIn} />}
+              {data.username && <span className="break-all" dir="auto">{data.username}</span>}
+            </span>
           </DetailRow>
         )}
+
+        {(extras.extraUsernames ?? []).map((extraUser, i) => (
+          <DetailRow
+            key={`${i}-${extraUser}`}
+            label={t('vaultItem.fieldUser')}
+            icon={<User />}
+            actions={<DetailCopyAction value={extraUser} id={`username-${i}`} copied={copied} onCopy={copy} label={copyTip(`username-${i}`)} />}
+          >
+            <span className="break-all" dir="auto">{extraUser}</span>
+          </DetailRow>
+        ))}
 
         {data.password && (
           <DetailRow
@@ -215,12 +253,16 @@ export function LoginViewMode({ note, onEdit, onQuickSave, locked, copy, copied,
             icon={<Globe />}
             actions={
               <>
-                <DetailAction label={t('shell:contacts.open')} keys={showKeyHints ? 'O' : undefined} onClick={() => openExternal(fullUrl, { browser: true })}><ArrowSquareOut /></DetailAction>
+                {fullUrl && <DetailAction label={t('shell:contacts.open')} keys={showKeyHints ? 'O' : undefined} onClick={() => openExternal(fullUrl, { browser: true })}><ArrowSquareOut /></DetailAction>}
                 <DetailCopyAction value={data.url} id="url" copied={copied} onCopy={copy} label={copyTip('url')} keys={showKeyHints ? 'L' : undefined} />
               </>
             }
           >
-            <DetailLink href={fullUrl}>{shownUrl(data.url)}</DetailLink>
+            {fullUrl ? (
+              <DetailLink href={fullUrl}>{shownUrl(data.url)}</DetailLink>
+            ) : (
+              <span dir="ltr" className="font-mono text-small break-all" /* rtl-ok: an address, never reordered */>{data.url}</span>
+            )}
           </DetailRow>
         )}
 
@@ -228,19 +270,7 @@ export function LoginViewMode({ note, onEdit, onQuickSave, locked, copy, copied,
           <ExtraUrlRow key={`${i}-${url}`} url={url} id={`url-${i}`} copy={copy} copied={copied} />
         ))}
 
-        {expiryDay && (
-          <DetailRow label={t('vaultItem.fieldExpires')} icon={<Calendar />}>
-            <span className="inline-flex flex-wrap items-center gap-2">
-              <span>{formatDay(expiryDay, 'date')}</span>
-              <VaultExpiryBadge status={expiryStatus} />
-              <ExpiryAlertNote note={note} defaultVaultAlert={defaultVaultAlert} />
-            </span>
-          </DetailRow>
-        )}
-
-        {extras.fields.map((f) => (
-          <CustomFieldRow key={f.id} field={f} copy={copy} copied={copied} peek={peek} peekKeys={peekKeys} onLargeView={onLargeView} />
-        ))}
+        {expiry.row}
 
         {/* The persona this login was made with; none when it is in Trash or
             gone, its title only when it is behind the PIN. */}
@@ -257,7 +287,7 @@ export function LoginViewMode({ note, onEdit, onQuickSave, locked, copy, copied,
       </div>
 
       {/* Bottom action pair: 2-col row when both fit on one line, auto-stacks on narrow/long labels. */}
-      {(data.url || data.username || data.password) && (
+      {(data.url || data.username || (extras.extraUsernames?.length ?? 0) > 0 || data.password) && (
         <ButtonRow className="mt-3">
           <Button
             variant="secondary"
@@ -266,6 +296,9 @@ export function LoginViewMode({ note, onEdit, onQuickSave, locked, copy, copied,
               const lines: string[] = [];
               if (data.url.trim()) lines.push(data.url.trim());
               if (data.username) lines.push(data.username);
+              for (const extraUser of extras.extraUsernames ?? []) {
+                if (extraUser) lines.push(extraUser);
+              }
               if (data.password) lines.push(data.password);
               copy(lines.join('\n'), 'all', { secret: true });
             }}
@@ -287,16 +320,18 @@ export function LoginViewMode({ note, onEdit, onQuickSave, locked, copy, copied,
         </ButtonRow>
       )}
 
-      <PasswordHealth password={data.password} username={data.username} url={data.url} revealed={passwordVisible} note={note} />
-      {data.notes && <DetailNotes heading={t('common:cardForm.notes')} markdown>{data.notes}</DetailNotes>}
+      <NotesThenFields notes={data.notes} fields={extras.fields} copy={copy} copied={copied} peek={peek} peekKeys={peekKeys} onLargeView={onLargeView} />
       {files}
+      <PasswordHealth password={data.password} username={data.username} url={data.url} revealed={passwordVisible} note={note} />
+      {data.password && personaLinks && <ReusedLogins key={note.id} note={note} openNote={personaLinks.openNote} />}
+      <LoginHistory note={note} enabled={historyEnabled} copy={copy} copied={copied} />
     </div>
   );
 }
 
 export function CardViewMode({ note, onEdit, locked, copy, copied, defaultVaultAlert, files, peek, peekKeys, showKeyHints, onLargeView }: {
   note: LocalNote;
-  onEdit: () => void;
+  onEdit?: () => void;
   locked: boolean;
   /** The item's Files section, drawn last. */
   files: React.ReactNode;
@@ -410,9 +445,6 @@ export function CardViewMode({ note, onEdit, locked, copy, copied, defaultVaultA
           </DetailRow>
         )}
 
-        {cardExtrasOf(note.trackers).fields.map((f) => (
-          <CustomFieldRow key={f.id} field={f} copy={copy} copied={copied} peek={peek} peekKeys={peekKeys} onLargeView={onLargeView} />
-        ))}
       </div>
 
       {digits && (
@@ -427,7 +459,7 @@ export function CardViewMode({ note, onEdit, locked, copy, copied, defaultVaultA
         </Button>
       )}
 
-      {data.notes && <DetailNotes heading={t('common:cardForm.notes')} markdown>{data.notes}</DetailNotes>}
+      <NotesThenFields notes={data.notes} fields={cardExtrasOf(note.trackers).fields} copy={copy} copied={copied} peek={peek} peekKeys={peekKeys} onLargeView={onLargeView} />
       {files}
     </div>
   );
@@ -435,7 +467,7 @@ export function CardViewMode({ note, onEdit, locked, copy, copied, defaultVaultA
 
 export function SshKeyViewMode({ note, onEdit, locked, copy, copied, defaultVaultAlert, files, peek, peekKeys, showKeyHints, onLargeView }: {
   note: LocalNote;
-  onEdit: () => void;
+  onEdit?: () => void;
   locked: boolean;
   /** The item's Files section, drawn last. */
   files: React.ReactNode;
@@ -455,8 +487,7 @@ export function SshKeyViewMode({ note, onEdit, locked, copy, copied, defaultVaul
   const [downloadError, setDownloadError] = useState<string | null>(null);
   const [fingerprint, setFingerprint] = useState('');
   const copyTip = useCopyTip(copied);
-  const expiryDay = vaultExpiryDay(note);
-  const expiryStatus = expiryDay ? vaultExpiryStatus(expiryDay, toLocalIso(new Date())) : null;
+  const expiry = expiryDetails(note, defaultVaultAlert, t);
 
   useVaultViewShortcuts(true, {
     copyUser: data.host ? () => copy(data.host, 'host') : undefined,
@@ -498,7 +529,7 @@ export function SshKeyViewMode({ note, onEdit, locked, copy, copied, defaultVaul
         subtitle={
           <span className="inline-flex flex-wrap items-center gap-1.5">
             <TypeBadge type="ssh-key" />
-            <VaultExpiryBadge status={expiryStatus} />
+            <VaultExpiryBadge status={expiry.status} />
           </span>
         }
         onEdit={onEdit}
@@ -606,19 +637,8 @@ export function SshKeyViewMode({ note, onEdit, locked, copy, copied, defaultVaul
           </DetailRow>
         )}
 
-        {expiryDay && (
-          <DetailRow label={t('vaultItem.fieldExpires')} icon={<Calendar />}>
-            <span className="inline-flex flex-wrap items-center gap-2">
-              <span>{formatDay(expiryDay, 'date')}</span>
-              <VaultExpiryBadge status={expiryStatus} />
-              <ExpiryAlertNote note={note} defaultVaultAlert={defaultVaultAlert} />
-            </span>
-          </DetailRow>
-        )}
+        {expiry.row}
 
-        {sshExtrasOf(note.trackers).fields.map((f) => (
-          <CustomFieldRow key={f.id} field={f} copy={copy} copied={copied} peek={peek} peekKeys={peekKeys} onLargeView={onLargeView} />
-        ))}
       </div>
 
       {data.passphrase && (
@@ -633,7 +653,7 @@ export function SshKeyViewMode({ note, onEdit, locked, copy, copied, defaultVaul
         </Button>
       )}
 
-      {data.notes && <DetailNotes heading={t('common:cardForm.notes')} markdown>{data.notes}</DetailNotes>}
+      <NotesThenFields notes={data.notes} fields={sshExtrasOf(note.trackers).fields} copy={copy} copied={copied} peek={peek} peekKeys={peekKeys} onLargeView={onLargeView} />
       {files}
     </div>
   );
@@ -654,7 +674,7 @@ export function IdentityViewMode({
   onLargeView,
 }: {
   note: LocalNote;
-  onEdit: () => void;
+  onEdit?: () => void;
   locked: boolean;
   copy: CopyFn;
   copied: string | null;
@@ -719,7 +739,7 @@ export function WifiViewMode({
   onLargeView,
 }: {
   note: LocalNote;
-  onEdit: () => void;
+  onEdit?: () => void;
   locked: boolean;
   files: React.ReactNode;
   copy: CopyFn;
@@ -780,7 +800,7 @@ export function PersonaViewMode({
   onLargeView,
 }: {
   note: LocalNote;
-  onEdit: () => void;
+  onEdit?: () => void;
   locked: boolean;
   copy: CopyFn;
   copied: string | null;
@@ -822,6 +842,68 @@ export function PersonaViewMode({
         showKeyHints={showKeyHints}
         revealed={revealed}
         onToggleReveal={() => setRevealed((v) => !v)}
+        onLargeView={onLargeView}
+      />
+    </Suspense>
+  );
+}
+
+/* Shortcuts live here; the body lazy-loads with CustomForm. */
+export function CustomViewMode({
+  note,
+  onEdit,
+  locked,
+  copy,
+  copied,
+  defaultVaultAlert,
+  files,
+  peek,
+  peekKeys,
+  showKeyHints,
+  onLargeView,
+}: {
+  note: LocalNote;
+  onEdit?: () => void;
+  locked: boolean;
+  copy: CopyFn;
+  copied: string | null;
+  defaultVaultAlert: VaultDayAlert | null;
+  files: React.ReactNode;
+  peek: boolean;
+  peekKeys?: string;
+  showKeyHints: boolean;
+  onLargeView: (title: string, value: string) => void;
+}) {
+  const { t } = useTranslation('auth');
+  const data = parseCustomBody(note.body);
+  const fields = customExtrasOf(note.trackers).fields;
+  const licenseKey = singleLicenseKeyField(data.preset, fields);
+  const websiteHref = vendorWebHref(data.website);
+
+  useVaultViewShortcuts(true, {
+    copySecret: licenseKey ? () => copy(licenseKey.value, 'licenseKey', { secret: true }) : undefined,
+    copyUrl: data.website ? () => copy(data.website, 'website') : undefined,
+    openUrl: websiteHref ? () => openExternal(websiteHref, { browser: true }) : undefined,
+    largeView: licenseKey
+      ? () => onLargeView(licenseKey.label || t('loginForm.licenseKeyField'), licenseKey.value)
+      : undefined,
+    edit: !locked ? onEdit : undefined,
+  });
+
+  return (
+    <Suspense fallback={null}>
+      <CustomViewBody
+        note={note}
+        onEdit={onEdit}
+        locked={locked}
+        copy={copy}
+        copied={copied}
+        badge={<TypeBadge type="custom" preset={data.preset} />}
+        expiryAlertNote={<ExpiryAlertNote note={note} defaultVaultAlert={defaultVaultAlert} />}
+        files={files}
+        peek={peek}
+        peekKeys={peekKeys}
+        showKeyHints={showKeyHints}
         onLargeView={onLargeView}
       />
     </Suspense>

@@ -26,7 +26,7 @@ Une bifana est un sandwich portugais au porc. Du porc en fines tranches, mijoté
 | Feuilles de laurier | 3 |
 | Piment | autant que tu oses |
 
-Matière grasse pour la poêle : huile neutre, huile d'olive, saindoux ou graisse de bœuf. Celle qui est ouverte.
+Matière grasse pour la poêle : huile neutre, huile d'olive, saindoux ou graisse de bœuf. Celle que tu as sous la main.
 
 Cette recette pardonne beaucoup. Laisse de côté ce que tu n’as pas. Remplace par ce que tu préfères. Ça marche quand même.
 

@@ -108,6 +108,10 @@
       .pn-icon-btn:hover, .pn-icon-btn:focus-visible { background: var(--pn-surface-0); color: var(--pn-text); }
       .pn-icon-btn:focus-visible { outline: 2px solid var(--pn-accent); outline-offset: -1px; }
       .pn-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+      .pn-actions:not(.pn-actions-update):not(.pn-actions-stack) > .pn-primary-btn { flex: 2 1 auto; }
+      .pn-actions:not(.pn-actions-update):not(.pn-actions-stack) > .pn-secondary-btn { flex: 1 0 auto; }
+      .pn-actions-stack { display: flex; flex-direction: column; align-items: stretch; gap: 6px; }
+      .pn-actions-stack > button { width: 100%; flex: none; }
       .pn-actions-update { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
       .pn-actions-update > .pn-primary-btn { grid-column: 1 / -1; }
       .pn-primary-btn {

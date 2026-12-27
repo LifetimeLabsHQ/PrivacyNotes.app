@@ -41,12 +41,10 @@ extension FillCrypto {
     return key.withUnsafeBytes { Data($0) }
   }
 
-  public static func openAppWrap(
-    _ envelope: AppWrapEnvelope,
-    fillAppSubkey: Data,
-    deviceAppSecret: Data
-  ) throws -> Data {
-    guard envelope.v == 1, envelope.keyEpoch >= 1, isValidAccount(envelope.account) else {
+  static func appWrapParts(
+    _ envelope: AppWrapEnvelope, expectedAccount: String
+  ) throws -> (Data, Data, Data) {
+    guard envelope.v == 1, envelope.account == expectedAccount, envelope.keyEpoch >= 1, isValidAccount(envelope.account) else {
       throw FillCryptoError.invalidEnvelope
     }
     guard
@@ -54,10 +52,21 @@ extension FillCrypto {
       let nonceBytes = Data(base64Encoded: envelope.nonce),
       let ctAndTag = Data(base64Encoded: envelope.ct),
       nonceBytes.count == 12,
-      ctAndTag.count >= 16
+      hkdfSalt.count == 32,
+      ctAndTag.count == 48
     else {
       throw FillCryptoError.invalidEnvelope
     }
+    return (hkdfSalt, nonceBytes, ctAndTag)
+  }
+
+  public static func openAppWrap(
+    _ envelope: AppWrapEnvelope,
+    expectedAccount: String,
+    fillAppSubkey: Data,
+    deviceAppSecret: Data
+  ) throws -> Data {
+    let (hkdfSalt, nonceBytes, ctAndTag) = try appWrapParts(envelope, expectedAccount: expectedAccount)
     var wrapKey = try deriveFillAppWrapKey(
       fillAppSubkey: fillAppSubkey,
       deviceAppSecret: deviceAppSecret,
@@ -65,6 +74,10 @@ extension FillCrypto {
     )
     defer { zeroize(&wrapKey) }
     let aad = Data("privacynotes-phone-fill-app:v1:\(envelope.account):\(envelope.keyEpoch)".utf8)
+    return try openWrappedFillKey(ctAndTag, nonceBytes: nonceBytes, wrapKey: wrapKey, aad: aad)
+  }
+
+  private static func openWrappedFillKey(_ ctAndTag: Data, nonceBytes: Data, wrapKey: Data, aad: Data) throws -> Data {
     let ct = ctAndTag.prefix(ctAndTag.count - 16)
     let tag = ctAndTag.suffix(16)
     do {
@@ -85,7 +98,7 @@ extension FillCrypto {
     deviceSecret: Data,
     iterations: Int = pbkdf2Iterations
   ) throws -> Data {
-    guard deviceSecret.count == 32, hkdfSalt.count == 32, pbkdf2Salt.count >= 16, iterations >= 100_000 else {
+    guard deviceSecret.count == 32, hkdfSalt.count == 32, (16...64).contains(pbkdf2Salt.count), iterations >= 100_000 else {
       throw FillCryptoError.invalidKeyLength
     }
     // Unicode NFC, never trimmed and never NFKC.
@@ -93,7 +106,7 @@ extension FillCrypto {
     var pwBytes = Data(normalized.utf8)
     defer { zeroize(&pwBytes) }
 
-    guard iterations > 0, iterations <= 10_000_000, let iterCount = UInt32(exactly: iterations) else {
+    guard iterations > 0, iterations <= 2_000_000, let iterCount = UInt32(exactly: iterations) else {
       throw FillCryptoError.invalidEnvelope
     }
     var secretKey = Data(count: 32)
@@ -188,10 +201,11 @@ extension FillCrypto {
 
   public static func openSecretWrap(
     _ envelope: SecretWrapEnvelope,
+    expectedAccount: String,
     secret: String,
     deviceSecret: Data
   ) throws -> Data {
-    guard envelope.v == 1, isValidAccount(envelope.account), envelope.iterations >= 100_000 else {
+    guard envelope.v == 1, envelope.account == expectedAccount, isValidAccount(envelope.account), envelope.iterations >= 100_000 else {
       throw FillCryptoError.invalidEnvelope
     }
     guard
@@ -200,7 +214,8 @@ extension FillCrypto {
       let nonceBytes = Data(base64Encoded: envelope.nonce),
       let ctAndTag = Data(base64Encoded: envelope.ct),
       nonceBytes.count == 12,
-      ctAndTag.count >= 16
+      hkdfSalt.count == 32,
+      ctAndTag.count == 48
     else {
       throw FillCryptoError.invalidEnvelope
     }
@@ -215,15 +230,6 @@ extension FillCrypto {
     defer { zeroize(&wrapKey) }
 
     let aad = Data("privacynotes-phone-fill-secret:v1:\(envelope.account)".utf8)
-    let ct = ctAndTag.prefix(ctAndTag.count - 16)
-    let tag = ctAndTag.suffix(16)
-    do {
-      let box = try AES.GCM.SealedBox(nonce: try AES.GCM.Nonce(data: nonceBytes), ciphertext: ct, tag: tag)
-      let fillKey = try AES.GCM.open(box, using: SymmetricKey(data: wrapKey), authenticating: aad)
-      guard fillKey.count == 32 else { throw FillCryptoError.decryptFailed }
-      return fillKey
-    } catch {
-      throw FillCryptoError.decryptFailed
-    }
+    return try openWrappedFillKey(ctAndTag, nonceBytes: nonceBytes, wrapKey: wrapKey, aad: aad)
   }
 }

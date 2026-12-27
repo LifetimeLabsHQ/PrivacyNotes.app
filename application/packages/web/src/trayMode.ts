@@ -12,17 +12,31 @@ import { createListeners } from './listeners';
 import { readFlag } from './localStore';
 
 const KEY = 'privacynotes.trayMode';
+/** Minimize to the tray, under the switch (#1298). On unless stored '0'. */
+const MINIMIZE_KEY = 'privacynotes.trayMinimize';
 export const TRAY_SETTINGS_EVENT = 'pn:tray-settings';
 
 /** Every desktop app; never a phone or the browser. */
 const traySupported = appZoomSupported;
 
 let on: boolean | null = null;
+let minimize: boolean | null = null;
 
 /** The stored switch. Also sent with a start at sign-in (`openAtLogin.ts`). */
 export function getTrayMode(): boolean {
   if (on === null) on = readFlag(KEY);
   return on;
+}
+
+export function getTrayMinimize(): boolean {
+  if (minimize === null) {
+    try {
+      minimize = localStorage.getItem(MINIMIZE_KEY) !== '0';
+    } catch {
+      minimize = true;
+    }
+  }
+  return minimize;
 }
 
 /** Counts pushes, so only the last one may set the switch back. */
@@ -39,6 +53,7 @@ async function push(enabled: boolean): Promise<void> {
   try {
     await invoke('set_tray_mode', {
       enabled,
+      minimize: getTrayMinimize(),
       open: i18n.t('settings:appearance.trayOpen'),
       settings: i18n.t('shell:contextMenu.settings'),
       quit: i18n.t('settings:appearance.trayQuit'),
@@ -87,4 +102,19 @@ export function setTrayMode(next: boolean): void {
 
 export function useTrayMode(): boolean {
   return useSyncExternalStore(subscribe, getTrayMode);
+}
+
+export function setTrayMinimize(next: boolean): void {
+  minimize = next;
+  try {
+    localStorage.setItem(MINIMIZE_KEY, next ? '1' : '0');
+  } catch {
+    /* Storage refused: the switch holds for this session only. */
+  }
+  if (getTrayMode()) void push(true);
+  notify();
+}
+
+export function useTrayMinimize(): boolean {
+  return useSyncExternalStore(subscribe, getTrayMinimize);
 }

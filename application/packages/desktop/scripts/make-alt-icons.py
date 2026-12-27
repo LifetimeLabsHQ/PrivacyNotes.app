@@ -25,30 +25,20 @@ Tinted, or Clear icon appearance can still force the Brand Blue icon; Windows,
 Linux, and Android already use static Brand Blue for the bundle default.
 """
 import json
-import math
 import subprocess
 import sys
 import tempfile
+from importlib import import_module
 from pathlib import Path
 
-from PIL import Image, ImageChops, ImageDraw, ImageFilter
+from PIL import Image, ImageDraw
 
+app_icons = import_module("make-app-icons")
 HERE = Path(__file__).resolve().parent.parent
 ICONS = HERE / "src-tauri" / "icons"
 ALT = ICONS / "alt"
 GLYPH_SVG = HERE.parent / "web" / "icon" / "app-icon-glyph.svg"
 
-# Shared geometry from make-app-icons.py so every preset aligns with the
-# default icon in the Dock, taskbar, and app launcher.
-BRAND_BLUE = (0x1E, 0x40, 0xAF)
-BRAND_FOLD = (0x4F, 0x6B, 0xD5)
-DARK_GROUND = (0x18, 0x18, 0x1A)
-DARK_FOLD = (0x2E, 0x2E, 0x33)
-FOLD_START = 0.5
-TILE_INSET = 16
-TILE_RADIUS = 0.22
-MAC_BODY = (100, 824)
-MAC_RADIUS = 185
 SS = 2
 
 
@@ -61,20 +51,6 @@ def rasterize_glyph(tmp: Path) -> Image.Image:
         stdout=subprocess.DEVNULL,
     )
     return Image.open(out / "1024x1024.png").convert("RGBA")
-
-
-def rounded_mask(box: tuple[int, int, int, int], radius: int, size: int = 1024) -> Image.Image:
-    big = Image.new("L", (size * SS, size * SS), 0)
-    ImageDraw.Draw(big).rounded_rectangle([v * SS for v in box], radius=radius * SS, fill=255)
-    return big.resize((size, size), Image.LANCZOS)
-
-
-def fold_polygon(side: int, color: tuple[int, int, int, int]) -> Image.Image:
-    c = side * SS
-    k = int(round(side * FOLD_START * SS))
-    big = Image.new("RGBA", (c, c), (0, 0, 0, 0))
-    ImageDraw.Draw(big).polygon([(k, 0), (c, 0), (c, c - k)], fill=color)
-    return big.resize((side, side), Image.LANCZOS)
 
 
 def vertical_gradient(side: int, top: tuple[int, int, int], bottom: tuple[int, int, int]) -> Image.Image:
@@ -168,22 +144,22 @@ def draw_padlock(
 
 
 def make_brand_blue(glyph: Image.Image) -> Image.Image:
-    im = Image.new("RGBA", (1024, 1024), BRAND_BLUE + (255,))
-    im.alpha_composite(fold_polygon(1024, BRAND_FOLD + (255,)))
+    im = Image.new("RGBA", (1024, 1024), app_icons.BLUE + (255,))
+    im.alpha_composite(app_icons.fold_layer(1024, ss=SS))
     im.alpha_composite(glyph)
     return im
 
 
 def make_dark(glyph: Image.Image) -> Image.Image:
-    im = Image.new("RGBA", (1024, 1024), DARK_GROUND + (255,))
-    im.alpha_composite(fold_polygon(1024, DARK_FOLD + (255,)))
+    im = Image.new("RGBA", (1024, 1024), app_icons.DARK_GROUND + (255,))
+    im.alpha_composite(app_icons.fold_layer(1024, color=app_icons.DARK_FOLD, ss=SS))
     im.alpha_composite(glyph)
     return im
 
 
 def make_tinted() -> Image.Image:
     im = vertical_gradient(1024, (0x33, 0x36, 0x3D), (0x1E, 0x20, 0x25))
-    im.alpha_composite(fold_polygon(1024, (0x4B, 0x50, 0x5A, 255)))
+    im.alpha_composite(app_icons.fold_layer(1024, color=(0x4B, 0x50, 0x5A, 255), ss=SS))
     draw_padlock(
         im,
         lock_fill=(0xC7, 0xCC, 0xD6, 255),
@@ -195,7 +171,7 @@ def make_tinted() -> Image.Image:
 
 def make_liquid() -> Image.Image:
     im = diagonal_gradient(1024, (0xE8, 0xEE, 0xF8), (0xCB, 0xD6, 0xE8), (0xA8, 0xB8, 0xD4))
-    im.alpha_composite(fold_polygon(1024, (0xFF, 0xFF, 0xFF, 107)))
+    im.alpha_composite(app_icons.fold_layer(1024, color=(0xFF, 0xFF, 0xFF, 107), ss=SS))
     # Top glass highlight band
     shine = Image.new("RGBA", (1, 1024))
     spx = shine.load()
@@ -247,7 +223,7 @@ def make_journal() -> Image.Image:
 
 def make_minimal_fold() -> Image.Image:
     im = Image.new("RGBA", (1024, 1024), (0x33, 0x41, 0x55, 255))
-    im.alpha_composite(fold_polygon(1024, (0x64, 0x74, 0x8B, 255)))
+    im.alpha_composite(app_icons.fold_layer(1024, color=(0x64, 0x74, 0x8B, 255), ss=SS))
     return im
 
 
@@ -386,11 +362,6 @@ CAMERA_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" wi
 </svg>"""
 
 
-def make_note_boy(tmp: Path) -> Image.Image:
-    """Rasterize the 3D molded DMG-01 SVG via Tauri CLI so gradients and shading match LogoIcon."""
-    return rasterize_svg(tmp, "note-boy", NOTE_BOY_SVG)
-
-
 def add_rim(im: Image.Image, box: tuple[int, int, int, int], radius: int, color: tuple[int, int, int, int], width: int) -> None:
     s = im.size[0]
     big = Image.new("RGBA", (s * SS, s * SS), (0, 0, 0, 0))
@@ -411,25 +382,19 @@ def fit_rounded(square: Image.Image, box: tuple[int, int, int, int], radius: int
     out.alpha_composite(resized, (box[0], box[1]))
     if rim is not None:
         add_rim(out, box, radius, rim[0], rim[1])
-    out.putalpha(rounded_mask(box, radius))
+    out.putalpha(app_icons.rounded_mask(box, radius, ss=SS))
     return out
 
 
 def make_mac_icon(square: Image.Image, rim: tuple[tuple[int, int, int, int], int] | None = None) -> Image.Image:
-    o, s = MAC_BODY
-    box = (o, o, o + s, o + s)
-    shadow_a = rounded_mask(box, MAC_RADIUS).filter(ImageFilter.GaussianBlur(24))
-    shadow_a = ImageChops.offset(shadow_a, 0, 10).point(lambda v: v * 30 // 100)
-    mac = Image.new("RGBA", (1024, 1024), (0, 0, 0, 0))
-    mac.putalpha(shadow_a)
-    mac.alpha_composite(fit_rounded(square, box, MAC_RADIUS, rim=rim))
-    return mac.resize((512, 512), Image.LANCZOS)
+    icon = fit_rounded(square, app_icons.MAC_BOX, app_icons.MAC_RADIUS, rim=rim)
+    return app_icons.with_mac_shadow(icon).resize((512, 512), Image.LANCZOS)
 
 
 def make_tile_icon(square: Image.Image, rim: tuple[tuple[int, int, int, int], int] | None = None) -> Image.Image:
-    side = 1024 - 2 * TILE_INSET
-    box = (TILE_INSET, TILE_INSET, 1024 - TILE_INSET, 1024 - TILE_INSET)
-    radius = round(side * TILE_RADIUS)
+    inset = app_icons.TILE_INSET
+    box = (inset, inset, 1024 - inset, 1024 - inset)
+    radius = round((1024 - 2 * inset) * app_icons.TILE_RADIUS)
     return fit_rounded(square, box, radius, rim=rim)
 
 
@@ -573,7 +538,7 @@ def main() -> None:
             ("dark", make_dark(glyph), None),
             ("tinted", make_tinted(), None),
             ("liquid", make_liquid(), ((255, 255, 255, 215), 24)),
-            ("note-boy", make_note_boy(tmp), ((0x85, 0x80, 0x75, 166), 16)),
+            ("note-boy", rasterize_svg(tmp, "note-boy", NOTE_BOY_SVG), ((0x85, 0x80, 0x75, 166), 16)),
             ("plain-page", make_plain_page(), ((0xD5, 0xD0, 0xC1, 255), 14)),
             ("minimal-fold", make_minimal_fold(), None),
             ("journal", make_journal(), None),

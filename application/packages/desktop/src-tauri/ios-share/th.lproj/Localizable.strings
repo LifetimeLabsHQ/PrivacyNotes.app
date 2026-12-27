@@ -1,6 +1,8 @@
 "saved" = "บันทึกใน PrivacyNotes แล้ว";
 "failed" = "บันทึกใน PrivacyNotes ไม่สำเร็จ";
-"tooLarge" = "ใหญ่เกินไป สูงสุด {{limit}} MB ต่อไฟล์";
+"tooLarge" = "แพ็กเกจของคุณรองรับสูงสุด {{limit}} MB ต่อไฟล์";
+"shareLimit" = "แชร์ได้สูงสุด 5 MB ต่อไฟล์ในแพ็กเกจฟรี หรือ 100 MB ใน Pro สำหรับไฟล์ที่ใหญ่กว่าบน Pro เปิด ไฟล์ ใน PrivacyNotes แล้วตรวจสอบขีดจำกัดการอัปโหลดก่อนแตะ + (อัปโหลด)";
+"partial" = "บันทึกแล้ว {{saved}} จาก {{total}} รายการเหล่านี้ถูกข้าม";
 "save" = "บันทึก";
 "cancel" = "ยกเลิก";
 "note" = "โน้ต";
@@ -17,8 +19,10 @@
 "quickTasks" = "Quick Tasks";
 "titlePlaceholder" = "ชื่อเรื่อง (ไม่บังคับ)";
 "notePlaceholder" = "เพิ่มโน้ต...";
-"taskPlaceholder" = "รายการงาน...";
+"taskPlaceholder" = "งานที่ต้องทำ...";
 "journalHint" = "เพิ่มต่อท้ายบันทึกประจำวันของวันนี้";
 "addTagPlaceholder" = "เพิ่มแท็ก...";
 "photoCount" = "รูปถ่าย {{count}} รูป";
 "fileCount" = "{{count}} ไฟล์";
+"chooseTask" = "เลือกใน PrivacyNotes";
+"pendingTask" = "เปิด PrivacyNotes เพื่อบันทึกงานนี้ให้เสร็จ";

@@ -252,7 +252,6 @@ export function pickCheckboxEffect(
     ? CHECKBOX_EFFECTS.map((e) => e.id)
     : enabled.filter(isCheckboxEffectId);
   const pool: readonly CheckboxEffectId[] = filtered.length > 0 ? filtered : CHECKBOX_EFFECTS.map((e) => e.id);
-  if (pool.length === 0) return null;
   if (pool.length === 1) return pool[0]!;
   let chosen = pool[Math.floor(Math.random() * pool.length)]!;
   if (lastId && chosen === lastId) {

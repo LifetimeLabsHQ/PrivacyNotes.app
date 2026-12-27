@@ -8,12 +8,15 @@ import { captureBlockSupported } from '../privacyScreen';
 import { clearClipboardSupported } from '../clipboard';
 import { isPhoneAutofillShown } from '../phoneAutofillRelease';
 import { canUseHealthSync } from '../healthSyncRelease';
-import { commandLineShown } from '../cliRelease';
+import { commandLineShown, localAccessShown } from '../cliRelease';
 import { ownRecordHere, ownStorageOpen } from '../ownStorageRelease';
 import { pluginsShown } from '../onDeviceAi';
 import { isDemoMode } from '../demo';
 import { exemptOpts } from '../i18nExempt';
-import { ArrowSquareOut, X } from '../icons';
+import type { Topic } from '../SettingsOverview';
+import { Highlighted } from '../search/Highlights';
+import { textMatcher } from '../textMatch';
+import { ArrowSquareOut, CaretRight, X } from '../icons';
 import { helpPath } from '../localeRoutes';
 import { SETTINGS_EYEBROW } from '../settingsUI';
 import { Button, EmptyState } from '../ui';
@@ -32,7 +35,9 @@ function fromCatalog(lng: string, key: string): string | undefined {
 }
 
 /** A row some devices never draw is left out where its pane leaves it out. */
-function isShown(entry: SettingEntry): boolean {
+function isShown(entry: SettingEntry, small: boolean): boolean {
+  if (entry.tab === 'plugins' && !pluginsShown()) return false;
+  if (entry.shownOn === 'wide') return !small;
   if (entry.shownOn === 'storeBuild') return isNativeStoreBuild();
   if (entry.shownOn === 'keyboard') return !isTouchOnly();
   if (entry.shownOn === 'realAccount') return !isDemoMode();
@@ -40,29 +45,55 @@ function isShown(entry: SettingEntry): boolean {
   if (entry.shownOn === 'appSize') return appSizeSupported();
   if (entry.shownOn === 'captureBlock') return captureBlockSupported();
   if (entry.shownOn === 'clearClipboard') return clearClipboardSupported();
+  if (entry.shownOn === 'localAccess') return commandLineShown() && localAccessShown() && !isDemoMode();
   if (entry.shownOn === 'commandLine') return commandLineShown();
   if (entry.shownOn === 'plugins') return pluginsShown();
   if (entry.shownOn === 'phoneApp') return canReadPosition();
   if (entry.shownOn === 'phoneAutofill') return isPhoneAutofillShown();
   if (entry.shownOn === 'healthSync') return canUseHealthSync();
   if (entry.shownOn === 'ownStorageOpen') return ownStorageOpen() || ownRecordHere();
+  // vimPlatformOk's rule (vim/vimAllowed.ts) written out: imported into
+  // this lazy file, vimAllowed.ts became a boot chunk of its own.
+  if (entry.shownOn === 'vim') return __PN_BUILD_PLATFORM__ !== 'ios' && __PN_BUILD_PLATFORM__ !== 'android' && !isTouchOnly();
   return true;
 }
 
-/**
- * The settings that match `query` in the language on screen. `railLabels`
- * are the section names as the rail draws them: a few stay English on
- * purpose in some languages (i18nExempt.ts), and the search matches the
- * word the reader sees.
- */
-export function runSettingsSearch(query: string, railLabels: ReadonlyMap<string, string>): SettingHit[] {
+const TRACKER_SETTING_IDS = new Set([
+  'stats.wellness', 'stats.medication', 'stats.patterns', 'stats.moodTrend', 'stats.yearInPixels',
+  'import.wellness', 'calendar.checkInReminder',
+]);
+
+/** Whether a settings search entry surfaces tracker or medication UI. */
+export function isTrackerSettingEntry(entry: SettingEntry): boolean {
+  return entry.section === 'trackers'
+    || entry.tab === 'wellness'
+    || entry.tab === 'medication'
+    || entry.tab === 'mood'
+    || TRACKER_SETTING_IDS.has(entry.id)
+    || entry.id.startsWith('wellness.');
+}
+
+// Match the displayed section labels, including names kept in English by i18nExempt.
+export function runSettingsSearch(
+  query: string,
+  railLabels: ReadonlyMap<string, string>,
+  small = false,
+  opts?: { allowedSections?: ReadonlySet<string>; trackersVisible?: boolean },
+): SettingHit[] {
   const lng = activeLocale();
   const sectionOf = new Map(Object.entries(SECTION_LABEL).map(([section, key]) => [key, section]));
   const resolve = (at: string, key: string) => {
     const section = at === lng ? sectionOf.get(key) : undefined;
     return (section && railLabels.get(section)) || fromCatalog(at, key);
   };
-  const raw = searchSettings(query, lng, resolve, isShown);
+  const allowed = opts?.allowedSections;
+  const showTrackers = opts?.trackersVisible ?? true;
+  const raw = searchSettings(query, lng, resolve, (entry) => {
+    if (!isShown(entry, small)) return false;
+    if (allowed && !allowed.has(entry.section)) return false;
+    if (!showTrackers && isTrackerSettingEntry(entry)) return false;
+    return true;
+  });
   // Drop a whole-section hit when a concrete setting row in the same section
   // already carries the exact same visible label (e.g. searching "local"
   // matched both section.language and language.language as "Language", SA-16).
@@ -73,24 +104,36 @@ export function runSettingsSearch(query: string, railLabels: ReadonlyMap<string,
     if (!set) { set = new Set(); rowLabelsBySection.set(hit.entry.section, set); }
     set.add(hit.label);
   }
-  return raw.filter((hit) => !(hit.entry.isSection && rowLabelsBySection.get(hit.entry.section)?.has(hit.label)));
+  const ids = new Set(raw.map(hit => hit.entry.id));
+  return raw.filter(({ entry, label, tier }) => {
+    if (entry.isSection && tier === 2 && rowLabelsBySection.has(entry.section)) return false;
+    if (entry.isSection && rowLabelsBySection.get(entry.section)?.has(label)) return false;
+    if (entry.id === 'section.downloads' && ids.has('downloads.plugins')) return false;
+    if (entry.id === 'about.favicons' && ids.has('appearance.favicons')) return false;
+    if (entry.id === 'appearance.smartConnectionsLink' && ids.has('plugins.smartConnections')) return false;
+    if (entry.id === 'appearance.confirmLeakCheck' && ids.has('appearance.leakChecks')) return false;
+    return true;
+  });
 }
 
-/**
- * Each section's name as the rail draws it, for a search outside the
- * settings window (the quick switcher). The rail forces a few names to
- * English in some languages, through the same helper.
- */
+// Ninja needs the same section labels even when Settings is closed.
 export function railLabels(): Map<string, string> {
-  const touchOnly = isTouchOnly();
-  return new Map(
-    Object.entries(SECTION_LABEL).map(([section, key]) => {
-      if (section === 'hotkeys' && touchOnly) {
-        return [section, i18n.t('settings:ninjaGuide.overviewTab')];
-      }
-      return [section, i18n.t(key, exemptOpts(key))];
-    }),
-  );
+  return new Map(Object.entries(SECTION_LABEL).map(([section, key]) => [section, i18n.t(key, exemptOpts(key))]));
+}
+
+export type WindowHit = SettingHit | { topic: Topic };
+
+/** The window also offers the topics shown on its home screen. A precise
+ * topic name takes priority, while a cue comes after the matching controls. */
+export function withTopics(query: string, topics: Topic[], hits: SettingHit[]): WindowHit[] {
+  const match = textMatcher(query);
+  const rows: WindowHit[] = [...hits];
+  for (const topic of topics) {
+    const title = match(topic.label);
+    if (title && title.start === 0 && title.end === topic.label.length) rows.unshift({ topic });
+    else if (title || topic.cues.some(cue => match(cue.label))) rows.push({ topic });
+  }
+  return rows;
 }
 
 /** The id the results list gives each option, for `aria-activedescendant`. */
@@ -105,24 +148,14 @@ export function tabOf(hit: SettingHit): string | null {
   return i18n.t(key);
 }
 
-function Highlighted({ text, mark }: { text: string; mark: SettingHit['mark'] }) {
-  if (!mark) return <>{text}</>;
-  return (
-    <>
-      {text.slice(0, mark.start)}
-      <mark className="rounded-sm bg-accent/20 text-inherit">{text.slice(mark.start, mark.end)}</mark>
-      {text.slice(mark.end)}
-    </>
-  );
-}
-
 /**
  * The results pane: grouped by section, the group header carrying the
  * section's rail icon. The active result is the one the arrows point at;
- * the field keeps the focus, so the list is a listbox driven from there.
+ * the field keeps the focus, so Enter opens the pane without changing a value.
  */
 export function SettingsSearchResults({
   query,
+  controls,
   hits,
   activeIndex,
   onPick,
@@ -132,9 +165,10 @@ export function SettingsSearchResults({
   sectionIcon,
 }: {
   query: string;
-  hits: SettingHit[];
+  controls: Record<string, ReactNode>;
+  hits: WindowHit[];
   activeIndex: number;
-  onPick: (hit: SettingHit) => void;
+  onPick: (hit: WindowHit) => void;
   onHover: (index: number) => void;
   onClear: () => void;
   sectionLabel: (id: SectionId) => string;
@@ -142,6 +176,7 @@ export function SettingsSearchResults({
 }) {
   const { t } = useTranslation('settingsSearch');
   const listRef = useRef<HTMLDivElement | null>(null);
+  const match = textMatcher(query);
 
   useEffect(() => {
     listRef.current?.querySelector(`#${resultOptionId(activeIndex)}`)?.scrollIntoView({ block: 'nearest' });
@@ -172,44 +207,57 @@ export function SettingsSearchResults({
     );
   }
 
-  let index = -1;
   return (
     <div className="flex-1 min-h-0 overflow-y-auto px-4 pt-2 pb-4">
       <p role="status" className="sr-only">{t('resultCount', { count: hits.length })}</p>
-      <div ref={listRef} role="listbox" id="settings-search-results" aria-label={t('common:actions.search')}>
+      <div ref={listRef} role="grid" aria-colcount={1} id="settings-search-results" aria-label={t('common:actions.search')}>
         {hits.map((hit, i) => {
-          const newGroup = hit.entry.section !== hits[i - 1]?.entry.section;
-          index += 1;
-          const at = index;
-          const crumb = tabOf(hit);
+          const previous = hits[i - 1];
+          const newGroup = !('topic' in hit) && (!previous || 'topic' in previous || hit.entry.section !== previous.entry.section);
+          const control = 'topic' in hit ? undefined : controls[hit.entry.id];
+          const crumb = 'topic' in hit ? null : tabOf(hit);
           return (
-            <Fragment key={hit.entry.id}>
+            <Fragment key={'topic' in hit ? hit.topic.id : hit.entry.id}>
               {newGroup && (
-                <div className={`flex items-center gap-1.5 px-2 pt-3 pb-1 first:pt-1 ${SETTINGS_EYEBROW}`}>
+                <div role="presentation" className={`flex items-center gap-1.5 px-2 pt-3 pb-1 first:pt-1 ${SETTINGS_EYEBROW}`}>
                   <span className="shrink-0">{sectionIcon(hit.entry.section)}</span>
                   {sectionLabel(hit.entry.section)}
                 </div>
               )}
               <div
-                id={resultOptionId(at)}
-                role="option"
-                aria-selected={at === activeIndex}
-                onClick={() => onPick(hit)}
-                onMouseMove={() => { if (at !== activeIndex) onHover(at); }}
-                className={`cursor-pointer rounded-md px-2 py-1.5 text-start ${at === activeIndex ? 'bg-surface-1' : ''}`}
+                id={resultOptionId(i)}
+                role="row"
+                aria-selected={i === activeIndex}
+                onMouseMove={() => { if (i !== activeIndex) onHover(i); }}
+                className={`rounded-lg px-3 text-start [overflow-wrap:anywhere] ${i === activeIndex ? 'bg-surface-1' : ''}`}
               >
-                <div className="text-body text-pn">
-                  <Highlighted text={hit.label} mark={hit.english ? null : hit.mark} />
-                  {crumb && <span className="text-small text-pn-soft"> · {crumb}</span>}
-                  {hit.entry.section === 'help' && (
-                    <ArrowSquareOut className="inline ms-1.5 text-accent" aria-hidden="true" />
+                <div role="gridcell" className="text-body">
+                  {'topic' in hit ? (
+                    <button type="button" className="flex items-center gap-2 w-full text-start py-3 font-medium" onClick={() => onPick(hit)}>
+                      <span className="text-accent">{hit.topic.icon}</span>
+                      <span>
+                        <Highlighted text={hit.topic.label} mark={match(hit.topic.label)} />
+                        <span className="block text-small font-normal text-pn-soft">
+                          {hit.topic.cues.map((c, j) => (
+                            <Fragment key={j}>{j > 0 && ' · '}<Highlighted text={c.label} mark={match(c.label)} /></Fragment>
+                          ))}
+                        </span>
+                      </span>
+                      <CaretRight aria-hidden="true" className="ms-auto text-pn-muted" />
+                    </button>
+                  ) : control ?? (
+                    <button type="button" className="w-full text-start py-2" onClick={() => onPick(hit)}>
+                      <Highlighted text={hit.label} mark={hit.why ? null : hit.mark} />
+                      {crumb && <span className="text-small text-pn-soft"> · {crumb}</span>}
+                      {hit.entry.section === 'help' && <ArrowSquareOut className="inline ms-1.5 text-accent" aria-hidden="true" />}
+                      {hit.why && (
+                        <span className="block text-small text-pn-muted">
+                          {hit.english ? t('matchedInEnglish') : t('matched')} <bdi><Highlighted text={hit.why} mark={hit.mark} /></bdi>
+                        </span>
+                      )}
+                    </button>
                   )}
                 </div>
-                {hit.why && (
-                  <div className="text-small text-pn-muted">
-                    {hit.english ? t('matchedInEnglish') : t('matched')} <bdi>{hit.why}</bdi>
-                  </div>
-                )}
               </div>
             </Fragment>
           );
@@ -220,7 +268,7 @@ export function SettingsSearchResults({
 }
 
 function accentColor(alpha: number): string {
-  const rgb = getComputedStyle(document.documentElement).getPropertyValue('--pn-accent').trim() || '30 64 175';
+  const rgb = getComputedStyle(document.documentElement).getPropertyValue('--pn-accent').trim() || '40 88 217';
   return `rgb(${rgb} / ${alpha})`;
 }
 
@@ -286,7 +334,8 @@ export function jumpToSetting(root: HTMLElement, id: string): () => void {
   const step = () => {
     if (stopped) return;
     const now = performance.now();
-    const el = root.querySelector<HTMLElement>(`[data-setting="${CSS.escape(id)}"]`);
+    const el = root.querySelector<HTMLElement>(`[data-setting="${CSS.escape(id)}"]`)
+      ?? (id === 'appearance.confirmLeakCheck' ? root.querySelector<HTMLElement>('[data-setting="appearance.leakChecks"]') : null);
     if (!el) {
       if (now - start < 1500) frame = requestAnimationFrame(step);
       return;

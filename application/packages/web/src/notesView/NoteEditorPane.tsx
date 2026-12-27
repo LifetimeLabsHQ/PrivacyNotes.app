@@ -12,6 +12,7 @@ import { traitsOf } from '../noteTypes';
 import { ProtectedNoteGate } from '../ProtectedNoteGate';
 import { useHasPhoneBar } from '../useIsMobile';
 import { useTheme } from '../theme';
+import { useSpaces } from '../SpacesContext';
 import { useEditorSession } from '../useNoteEditing';
 import { proUnlocked } from '../demo';
 import { usePushFailure } from '../pushFailures';
@@ -22,16 +23,22 @@ import { canOpenFullScreen } from '../fullScreen';
 import { readPageNumbers } from '../pageNumbers';
 import { sameSelectionCounts, type SelectionCounts } from '../wordCountUtils';
 import type { NoteEditorPaneProps } from './noteEditorPane/types';
+import { NavigationHistory } from './NavigationHistory';
 import { useTextViews } from './noteEditorPane/useTextViews';
 import { useBodyFocus } from './noteEditorPane/useBodyFocus';
 import { useTagRow } from './noteEditorPane/useTagRow';
 import { usePaneActions } from './noteEditorPane/usePaneActions';
 import { useCornerPills } from './noteEditorPane/useCornerPills';
 import { renderStatusBar } from './noteEditorPane/statusBar';
-import { renderPaneHeader } from './noteEditorPane/paneHeader';
+import { detailColumn } from '../detailPane';
+import { renderPaneHeader, useTitleWrap } from './noteEditorPane/paneHeader';
 import { renderCanvasBody } from './noteEditorPane/canvasBody';
 import { renderStructuredBody } from './noteEditorPane/structuredBody';
 import { renderTextBody } from './noteEditorPane/textBody';
+import { useSourceMountKey } from '../sourceSurface/mountKey';
+import { focusNextSurface } from '../sourceSurface/registry';
+import { setVimKeys, useVimKeys } from '../vim/vimPrefs';
+import { vimAllowed, vimPlatformOk } from '../vim/vimAllowed';
 // Template editor banner loads on demand only while editing a template.
 const TemplateEditorBannerLazy = lazy(() => import('../templates/TemplateEditorBanner').then((m) => ({ default: m.TemplateEditorBanner })));
 
@@ -39,10 +46,15 @@ export type { NoteEditorPaneProps } from './noteEditorPane/types';
 
 export function NoteEditorPane(props: NoteEditorPaneProps) {
   const { t } = useTranslation('notes');
+  const { trackersVisible } = useSpaces();
   const { position: barPosition, layout: barLayout } = useContext(FormatBarContext);
   const [barSlot, setBarSlot] = useState<HTMLDivElement | null>(null);
+  // The vim editor's mode bar: its row under the scrolling column, and
+  // whether it is in it.
+  const [vimBarSlot, setVimBarSlot] = useState<HTMLDivElement | null>(null);
+  const [vimBar, setVimBar] = useState(false);
   const [notesDock, setNotesDock] = useState<HTMLDivElement | null>(null);
-  const [personaChipSlot, setPersonaChipSlot] = useState<HTMLSpanElement | null>(null);
+  const [vaultChipSlot, setVaultChipSlot] = useState<HTMLSpanElement | null>(null);
   const footerPinned = useFooterPinnedPref();
   const footerDivider = useFooterDividerPref();
   /** The name the contact form's draft spells, while it is still being typed.
@@ -52,9 +64,7 @@ export function NoteEditorPane(props: NoteEditorPaneProps) {
    *  outlive the edit that spelled it. */
   const [contactDraftName, setContactDraftName] = useState('');
   const [personaDraftName, setPersonaDraftName] = useState('');
-  /** The Vault item showing in View mode, whose title is read-only so its
-   *  single-key shortcuts never type into it. */
-  const [vaultViewingId, setVaultViewingId] = useState<string | null>(null);
+  const [customDraftPreset, setCustomDraftPreset] = useState<string | undefined>(undefined);
   // The last sync pass could not push this note (pushFailures.ts).
   const pushFailure = usePushFailure(props.selected.id);
   const { theme, contentWidth, cycleContentWidth, openReadOnly } = useTheme();
@@ -110,6 +120,7 @@ export function NoteEditorPane(props: NoteEditorPaneProps) {
     setSelectedId,
     setDeleteConfirm,
     onRequestRemoveProtection,
+    isItemProtected,
     removeProtectionFor,
     setRemoveProtectionFor,
     openHistory,
@@ -121,7 +132,7 @@ export function NoteEditorPane(props: NoteEditorPaneProps) {
     layout: { gridMode, isMobile, mobileTabIndex, mobileEditing, footerVisible, keyboardUp, noteJump, barOver },
     zen: { zenMode, setZenMode, zenToolbar, setZenToolbar },
     fullScreen,
-    headerNav: { quickActionsTier, headerCompact, headerShowCalendar, canGoBack, canGoForward, onHistoryStep },
+    headerNav: { quickActionsTier, headerCompact, headerShowCalendar, history },
     paneRefs: {
       titleInputRef, tagInputRef, editorRef, drawingFlushRef, setHeaderRow, noteOptionsButtonRef,
       setStickyTagRow, setNoteScroller,
@@ -131,7 +142,7 @@ export function NoteEditorPane(props: NoteEditorPaneProps) {
       handleTagsChange, handleTrackersChange, handleTrackersPatch, handleVaultSave,
     },
     noteMenu: {
-      noteColor, onSetNoteColor, onOpenColorSettings, onOpenOnDeviceAi, onPickNoteIcon, handleToggleStar, handleToggleArchive, setJournalDate, setNoteDate, setNotePriority,
+      noteColor, onOpenOnDeviceAi, onPickNoteIcon, handleToggleStar, handleToggleArchive, setJournalDate, setNoteDate, setNotePriority, setCreatedAt,
       journalDays, requestTrash, handleRestore, handleDuplicate, translateNote, saveIdentityAsContact, splitNote, onOverSyncLimit, canUncheckAllTasks,
       handleUncheckAllTasks, canDeleteCheckedTasks, handleDeleteCheckedTasks,
       canSortTasksByStatus, handleSortTasksByStatus, handleSetLocked, handleSetPinProtected,
@@ -148,6 +159,9 @@ export function NoteEditorPane(props: NoteEditorPaneProps) {
   // The drawing's full-screen call, set by DrawingItem for the header button.
   const drawingFullScreen = useRef<(() => void) | null>(null);
   const hasPhoneBar = useHasPhoneBar();
+  const { wrapTitle, phoneLayout } = useTitleWrap({ titleInputRef, titleFocused, selected });
+  const presetInTagRow = selected.type === 'custom' && customDraftPreset !== undefined && !phoneLayout && !headerCompact;
+  const presetSlot = presetInTagRow ? vaultChipSlot : null;
   const structuredBody = hasStructuredBody(selected.type);
   /**
    * True when the markdown editor is under the header, so Zen's markdown toggle
@@ -180,8 +194,6 @@ export function NoteEditorPane(props: NoteEditorPaneProps) {
     && editingId !== selected.id && !createdHere(selected.id);
   /** No edits to the text (readOnlyText) or to the header title (titleLocked). */
   const readOnlyText = selected.locked === 1 || deviceReadOnly, titleLocked = readOnlyText || !knownType || isNoteLocked(selected) || removingProtection;
-  /** A Vault item in View mode: the title reads as usual but takes no typing. */
-  const titleReadOnly = vaultViewingId === selected.id;
   /**
    * The open note's editing session (useNoteEditing.ts): each mount saves
    * under its own key and records the body it mounted with, so a save from an
@@ -194,6 +206,7 @@ export function NoteEditorPane(props: NoteEditorPaneProps) {
   // shows no format bar (the bar turned off, a read-only note), and not for
   // a person who hid both: hidden in Settings means hidden everywhere.
   const isCanvasLike = selected.type === 'drawing' || selected.type === 'canvas' || selected.type === 'doodle';
+  const column = structuredBody && !isCanvasLike && knownType ? detailColumn(selected.type) : 'pn-content-col';
   const isCanvasSelected = selected.type === 'canvas';
   const embedSource = liveLinkNotes ?? notes;
   const embedLockedKey = isCanvasSelected ? embedSource.filter(isNoteLocked).map((n) => n.id).join(' ') : '';
@@ -243,26 +256,36 @@ export function NoteEditorPane(props: NoteEditorPaneProps) {
     { handleBodyChange, registerEditorBody, flushEditingBody },
   );
   const editorKey = session.key;
+  // The Markdown view's mount: with vim allowed, a newer version of the note
+  // goes into it in place instead of a remount (spec 6.4, Sync).
+  const vimKeys = useVimKeys();
+  const vimOn = vimAllowed({
+    on: vimKeys, isPro: proUnlocked(auth.isPro), isProtected: isItemProtected(selected), readOnly: view === 'trash' || readOnlyText,
+  });
+  const sourceKey = useSourceMountKey(selected.id, editorRevision, vimOn);
   // The two views of a text note (noteEditorPane/useTextViews.tsx)
   const {
     titleSymbolRef, toggleEditorMode, enterFullScreen, canSwitchEditorMode, noteSpellOff, titleSpellcheck, paneEl, setScroller,
     footerScreen, split, previewFirst, lineNumbers, sourceControls, formattedControls, scrollPage, editorPageBadge, hasCenterPage,
+    sourceRef, showFormattedFocused, formattedReady,
   } = useTextViews({
     editorRef, session, setEditorModeOverrides, selected, selectedEditorMode, fullScreen, markdownBody, view, readOnlyText,
-    spellcheck, setNoteScroller, editorShown, props, showFsPageNumbers, showEditorPageNumbers, inFullScreen, pageNumbers, t,
+    spellcheck, setNoteScroller, editorShown, props, showFsPageNumbers, showEditorPageNumbers, inFullScreen, vimOn, pageNumbers, t,
   });
 
   // Focus and keys of the body (noteEditorPane/useBodyFocus.ts)
   const {
-    sourceRef, idle, bindSourceRef, focusBody, structuredColRef, focusFirstField,
+    idle, bindSourceRef, focusBody, structuredColRef, focusFirstField,
   } = useBodyFocus({
     props, selectedEditorMode, selected, editorRevision, editorRef, canSwitchEditorMode, toggleEditorMode, showNoteOptions, session,
+    sourceRef,
   });
   /** Where Share sits for this note: nowhere while it is gated (shareSurface). */
   const share = shareSurface(isNoteLocked(selected), zenMode || headerCompact);
   // The view the "..." menu opens on: the header's convert button opens it
   // straight on the type list, the "..." button on the main view.
   const [optionsStartView, setOptionsStartView] = useState<NoteOptionsView>('main');
+  const [historyAnchor, setHistoryAnchor] = useState<HTMLButtonElement | null>(null);
   // The tag row and the place (noteEditorPane/useTagRow.ts)
   const {
     locationOpenFor, setLocationOpenFor, photoPlaceOffer, setPhotoPlaceOffer, handlePhotoGps, folderChip, touchHistoryInRow,
@@ -311,10 +334,8 @@ export function NoteEditorPane(props: NoteEditorPaneProps) {
   );
 
   // The note status bar (counts, view menu, page number, Markdown switch).
-  // When pinned on desktop, it lives as a sibling below the scrolling column
-  // (like `barRow`) rather than `sticky bottom-0` inside it, so typing near
-  // the end of a long note, split preview and side-by-side panes never slide
-  // under it.
+  // Pinned below the scrolling column so long notes and split panes never slide
+  // under it. Vim's mode bar pins it too so it sits flush on the footer row.
   const [selectionCounts, setSelectionCounts] = useState<SelectionCounts | null>(null);
   const onSelectionChange = useCallback((next: SelectionCounts | null) => {
     setSelectionCounts((prev) => (sameSelectionCounts(prev, next) ? prev : next));
@@ -322,27 +343,44 @@ export function NoteEditorPane(props: NoteEditorPaneProps) {
   useEffect(() => {
     setSelectionCounts(null);
   }, [selected.id, selectedEditorMode, editorRevision, editorShown, inFullScreen]);
-
   const showStatusBar = !zenMode && !inFullScreen;
-  const pinStatusBar = showStatusBar && footerPinned && footerScreen;
+  const pinStatusBar = showStatusBar && ((footerScreen && footerPinned) || vimBar);
+  const canToggleVim = canSwitchEditorMode && vimPlatformOk() && !isItemProtected(selected);
+  const vimDoorOn = vimKeys && proUnlocked(auth.isPro);
+  const vimMenuActive = vimDoorOn && selectedEditorMode === 'markdown';
+  const toggleVimDoor = (switchToMarkdown: boolean) => {
+    if (!proUnlocked(auth.isPro)) {
+      setShowNoteOptions(false);
+      setShowUpgrade({ trigger: 'vim' });
+      return;
+    }
+    // From Formatted view the pill shows off because Vim is not running there;
+    // one click enters Markdown with Vim on instead of turning the saved pref off.
+    if (switchToMarkdown && selectedEditorMode !== 'markdown') {
+      if (!vimKeys) setVimKeys(true);
+      toggleEditorMode();
+      return;
+    }
+    focusNextSurface(paneEl);
+    setVimKeys(!vimKeys);
+  };
+  const vimMenuDoor = canToggleVim ? { on: vimMenuActive, onToggle: () => toggleVimDoor(true) } : undefined;
+  const vimFooterDoor = canToggleVim && selectedEditorMode === 'markdown'
+    ? { on: vimDoorOn, isPro: auth.isPro ?? false, onToggle: () => toggleVimDoor(false) }
+    : undefined;
   const statusBarRow = renderStatusBar({
-    showStatusBar, footerDivider, hasCenterPage, pageNumbers, editorPageBadge, session, selected, splitNote, view, isTemplate,
+    showStatusBar, footerDivider, vimBar, hasCenterPage, pageNumbers, editorPageBadge, session, selected, splitNote, view, isTemplate,
     onOverSyncLimit, selectedEditorMode, invisibles, setInvisibles, showEditorPageNumbers, mutateSettings, footerScreen,
-    footerPinned, readOnlyText, toggleEditorMode, t, selectionCounts,
+    footerPinned, readOnlyText, toggleEditorMode, t, selectionCounts, vimFooterDoor,
   });
 
   return (
     <>
-      {/* Editor header - fixed h-14 so its bottom border lines up with the
-          sidebar brand row and list header. The title is one line (it truncates)
-          so the height never changes. In Zen the per-note actions collapse into
-          the "..." menu. */}
-      {/* data-pn-dock-header: the docked Settings panel starts below it. */}
       {renderPaneHeader({
-        inFullScreen, setHeaderRow, split, handleCloseEditor, t, gridMode, props, headerCompact, view, mobileTabIndex, onHistoryStep,
-        canGoBack, canGoForward, titleInputRef, selected, titleLocked, titleReadOnly, titleSymbolRef, userSettings, handleTitleChange, tagInputRef,
+        wrapTitle, column, inFullScreen, setHeaderRow, split, handleCloseEditor, t, gridMode, props, headerCompact, view, mobileTabIndex, history,
+        setHistoryAnchor, titleInputRef, selected, titleLocked, titleSymbolRef, userSettings, handleTitleChange, tagInputRef,
         canToggleTagRow, openTagRow, focusBody, setTitleFocused, handleTitleFocus, handleTitleBlur, titleLongPress, titleSpellcheck,
-        isNoteLocked, traits, contactDraftName, personaDraftName, titleFocused, zenMode, isTemplate, auth, quickActionsTier, noteGuards,
+        isNoteLocked, traits, contactDraftName, personaDraftName, customDraftPreset, presetSlot, titleFocused, zenMode, isTemplate, auth, quickActionsTier, noteGuards,
         handleDuplicate, setOptionsStartView, setShowNoteOptions, toggleTagRow, tagRowShown, handleRestore, setDeleteConfirm, share,
         handleTrackersPatch,
         showShareMenu, setShowShareMenu, noteOptionsButtonRef, exportSingleMarkdown, exportSingleHtml, exportSingleImage, exportSingleDocx, printNote,
@@ -351,11 +389,14 @@ export function NoteEditorPane(props: NoteEditorPaneProps) {
         zenToolbar, setZenToolbar, contentWidth, cycleContentWidth, toolbarSwitch, toolbarVisible, isMobile, toggleToolbar,
         setScheduleSub, showNoteOptions, session, spaceMove, translateNote, saveIdentityAsContact, handleToggleStar, unarchive,
         handleToggleArchive, onLockProtected, requestTrash, optionsStartView, convertNoteType, setJournalDate, journalDays,
-        setNoteDate, setNotePriority, scheduleSub, noteColor, onSetNoteColor, onOpenColorSettings, onPickNoteIcon, readOnlyText,
+        setNoteDate, setNotePriority, setCreatedAt, scheduleSub, noteColor, onPickNoteIcon, readOnlyText,
         addLocation, canSwitchEditorMode, selectedEditorMode, toggleEditorMode, canFullScreen, enterFullScreen, spellcheck,
         noteSpellOff, editorRef, canUncheckAllTasks, handleUncheckAllTasks, canDeleteCheckedTasks, handleDeleteCheckedTasks,
-        canSortTasksByStatus, handleSortTasksByStatus, setZenMode,
+        canSortTasksByStatus, handleSortTasksByStatus, setZenMode, vimMenuDoor,
       })}
+      {historyAnchor && (
+        <NavigationHistory anchor={historyAnchor} history={history} notes={notes} isNoteLocked={isNoteLocked} onClose={() => setHistoryAnchor(null)} />
+      )}
       {/* Not backed up: the server refused this note on the last pass. Sits
           under the header so the header keeps its fixed height, and has no
           dismiss - the only thing that clears it is a pass that pushes the
@@ -376,7 +417,6 @@ export function NoteEditorPane(props: NoteEditorPaneProps) {
               noteId={selected.id}
               meta={meta}
               isDefaultForType={isDefaultForType}
-              isPro={proUnlocked(auth.isPro)}
               split={split}
               onChangeMeta={(next) => props.templates!.onChangeMeta(selected.id, next)}
               onToggleDefault={(on) => props.templates!.onToggleDefault(selected.id, meta.targetType, on)}
@@ -431,18 +471,15 @@ export function NoteEditorPane(props: NoteEditorPaneProps) {
         renderCanvasBody({
           zenMode, view, selected, tagInputRef, tagCounts, handleTagsChange, handleSelectTag, folderChipFor, suggestChipsFor, states,
           stateActions, editorRevision, drawingFullScreen, drawingFlushRef, barSlot, handleBodyChange, editorKey, onOpenNoteLink,
-          lookupEmbedNote, barRow,
+          lookupEmbedNote, barRow, isItemProtected,
         })
       ) : structuredBody ? (
-        /* The same centered reading column the notes editor uses - the
-           header row wears pn-content-col already, so a left-hugging body
-           under a centered title read as two different layouts on wide
-           screens (2026-08-22 review). */
         renderStructuredBody({
-          keyboardUp, notesDock, selectedEditorMode, onOpenNoteLink, structuredColRef, zenMode, view, selected, tagInputRef,
+          notes, onRevealNote,
+          idle, column, keyboardUp, notesDock, selectedEditorMode, onOpenNoteLink, structuredColRef, zenMode, view, selected, tagInputRef,
           tagCounts, handleTagsChange, handleSelectTag, focusFirstField, folderChipFor, suggestChipsFor, states, stateActions,
-          setContactDraftName, setPersonaDraftName, setVaultViewingId, handleTitleChange, handleBodyChange, setProtectionFromForm, onOpenGraph, auth, bookmarkKeys,
-          bookmarkClip, handleVaultSave, setShowUpgrade, userSettings, mutateSettings, setNotesDock, personaChipSlot, setPersonaChipSlot,
+          setContactDraftName, setPersonaDraftName, setCustomDraftPreset, handleTitleChange, handleBodyChange, setProtectionFromForm, onOpenGraph, auth, bookmarkKeys,
+          bookmarkClip, handleVaultSave, onSetPinForProtect, setShowUpgrade, userSettings, mutateSettings, setNotesDock, presetInTagRow, vaultChipSlot, setVaultChipSlot,
         })
       ) : (
         renderTextBody({
@@ -453,10 +490,11 @@ export function NoteEditorPane(props: NoteEditorPaneProps) {
           photoPlaceOffer, setPhotoPlaceOffer, schedule, mobileEditing, session, openScheduleAt, setShowUpgrade,
           handleTrackersChange, userSettings, mutateSettings, readOnlyText, onOpenTrackerSettings, notes, isNoteLocked,
           selectedEditorMode, states, stateActions, editorRevision, bindSourceRef, idle, noteSpellOff, sourceSearch, zenToolbar,
-          toolbarVisible, toggleEditorMode, barPosition, barSlot, props, sourceControls, lineNumbers, paneEl, previewFirst, findPill,
+          toolbarVisible, toggleEditorMode, barPosition, barSlot, vimBar, vimBarSlot, setVimBarSlot, setVimBar, props, sourceControls,
+          lineNumbers, paneEl, previewFirst, findPill,
           connections, editorRef, handlePhotoGps, setEditorFocused, setCursorNoteId, handleTitleChange, bodyControls,
-          canSwitchEditorMode, formattedControls, noteJump, showStatusBar, statusBarRow, barRow,
-          onSelectionChange,
+          canSwitchEditorMode, formattedControls, noteJump, showStatusBar, statusBarRow, barRow, sourceKey,
+          onSelectionChange, showFormattedFocused, formattedReady, trackersVisible,
         })
       )}
     </>

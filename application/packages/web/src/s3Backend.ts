@@ -4,6 +4,7 @@
  * goes to a transport. A refusal is a BlobError whose message is the S3 code, never a key, signature or
  * address; a full bucket is `transient`. Demo mode returns first, then a local vault throws LocalOnlyNetworkBlockedError.
  */
+import { diagnosticWriter } from './syncDiagnostics';
 import { UUID_SHAPE } from '@notes/shared';
 import { BlobError, type BlobBackend, type BlobEntry } from './blobStore';
 import { isDemoMode } from './demo';
@@ -28,12 +29,6 @@ function refusalOf(a: StorageAnswer, create = false): BlobError {
   const code = a.s3Code ?? `HTTP ${a.status}`;
   const kind = create && a.status === 412 ? 'exists' : a.status === 413 || a.s3Code === 'EntityTooLarge' ? 'too_large' : 'transient';
   return new BlobError(kind, code, a.status, { status: a.status, s3Code: a.s3Code });
-}
-
-/** A refusal or no answer as a `bucket` fault: the status and the S3 code of an answer, the transport's code of none. */
-function bucketFault(e: BlobError, uuid: string): void {
-  const s3Code = (e.cause as { s3Code?: string | null } | undefined)?.s3Code;
-  recordStorageFault('bucket', { status: e.status, code: e.status === undefined ? e.message : s3Code ?? undefined }, uuid);
 }
 
 const text = (bytes: Uint8Array) => new TextDecoder().decode(bytes);
@@ -99,22 +94,29 @@ export function parseCommonPrefixes(xml: string): string[] {
 }
 
 export function s3Backend(account: string, transport: S3Transport): BlobBackend {
+  const reportFault = diagnosticWriter(recordStorageFault, account);
+  function bucketFault(e: BlobError, uuid: string): void {
+    const s3Code = (e.cause as { s3Code?: string | null } | undefined)?.s3Code;
+    reportFault('bucket', { status: e.status, code: e.status === undefined ? e.message : s3Code ?? undefined }, uuid);
+  }
   const prefix = `${account}/`;
 
-  async function send(op: StorageOp, body?: Uint8Array): Promise<StorageAnswer> {
+  async function send(op: StorageOp, body?: Uint8Array, beforeSend?: () => void): Promise<StorageAnswer> {
     try {
-      return await transport.send(op, body);
+      return await transport.send(op, body, beforeSend);
     } catch (err) {
+      // A policy hold during signing is not a bucket fault.
+      beforeSend?.();
       throw noAnswer(err);
     }
   }
 
   return {
-    async put(uuid, sealed) {
+    async put(uuid, sealed, beforeSend) {
       if (isDemoMode()) return;
       if (isUnsyncedLocalVault()) throw new LocalOnlyNetworkBlockedError();
       try {
-        const a = await send({ kind: 'put', uuid, cond: 'create' }, sealed);
+        const a = await send({ kind: 'put', uuid, cond: 'create' }, sealed, beforeSend);
         if (!ok(a.status)) throw refusalOf(a, true);
       } catch (e) {
         if (e instanceof BlobError && e.kind !== 'exists') bucketFault(e, uuid);
@@ -217,7 +219,8 @@ export function s3Backend(account: string, transport: S3Transport): BlobBackend 
         }
         let a: StorageAnswer;
         try {
-          a = await send({ kind: 'mpCreate', uuid });
+          opts?.beforeSend?.();
+          a = await send({ kind: 'mpCreate', uuid }, undefined, opts?.beforeSend);
         } catch (e) {
           if (e instanceof BlobError) bucketFault(e, uuid);
           throw e;
@@ -232,12 +235,13 @@ export function s3Backend(account: string, transport: S3Transport): BlobBackend 
         return { uploadId, partSize: 67_108_992 };
       },
 
-      async uploadPart(uuid, uploadId, partNumber, body) {
+      async uploadPart(uuid, uploadId, partNumber, body, _sha256, _signal, beforeSend) {
+        beforeSend?.();
         if (isDemoMode()) return { etag: '"demo"' };
         if (isUnsyncedLocalVault()) throw new LocalOnlyNetworkBlockedError();
         let a: StorageAnswer;
         try {
-          a = await send({ kind: 'mpPart', uuid, uploadId, partNumber }, body);
+          a = await send({ kind: 'mpPart', uuid, uploadId, partNumber }, body, beforeSend);
         } catch (e) {
           if (e instanceof BlobError) bucketFault(e, uuid);
           throw e;
@@ -255,7 +259,8 @@ export function s3Backend(account: string, transport: S3Transport): BlobBackend 
         return { etag };
       },
 
-      async complete(uuid, uploadId, parts) {
+      async complete(uuid, uploadId, parts, _signal, beforeSend) {
+        beforeSend?.();
         if (isDemoMode()) return;
         if (isUnsyncedLocalVault()) throw new LocalOnlyNetworkBlockedError();
         let a: StorageAnswer;
@@ -265,7 +270,7 @@ export function s3Backend(account: string, transport: S3Transport): BlobBackend 
             uuid,
             uploadId,
             parts: parts.map((p) => ({ partNumber: p.partNumber, etag: p.etag })),
-          });
+          }, undefined, beforeSend);
         } catch (e) {
           if (e instanceof BlobError) bucketFault(e, uuid);
           throw e;
@@ -279,32 +284,38 @@ export function s3Backend(account: string, transport: S3Transport): BlobBackend 
           throw refused;
         }
         // S3 CompleteMultipartUpload may answer HTTP 200 with an inline <Error> XML body.
-        const bodyXml = text(a.body);
+        const bodyXml = text(a.body).trim();
         if (/<Error[\s>]/.test(bodyXml)) {
           const code = tagText(bodyXml, 'Code') ?? 'CompleteMultipartUploadFailed';
           const err = new BlobError(code === 'NoSuchUpload' ? 'not_found' : 'transient', code, a.status, { status: a.status, s3Code: code });
           bucketFault(err, uuid);
           throw err;
         }
+        if (!/^(<\?xml[^>]*\?>\s*)?<CompleteMultipartUploadResult[\s>]/.test(bodyXml) ||
+            !bodyXml.endsWith('</CompleteMultipartUploadResult>') || !tagText(bodyXml, 'ETag')?.trim()) {
+          const err = new BlobError('transient', 'Incomplete S3 completion response', a.status);
+          bucketFault(err, uuid);
+          throw err;
+        }
       },
 
-      async abort(uuid, uploadId) {
+      async abort(uuid, uploadId, beforeSend) {
         if (isDemoMode()) return;
         if (isUnsyncedLocalVault()) throw new LocalOnlyNetworkBlockedError();
-        const a = await send({ kind: 'mpAbort', uuid, uploadId });
+        const a = await send({ kind: 'mpAbort', uuid, uploadId }, undefined, beforeSend);
         if (ok(a.status) || (a.status === 404 && a.s3Code === 'NoSuchUpload')) return;
         throw refusalOf(a);
       },
     },
 
-    async remove(uuids) {
+    async remove(uuids, beforeSend) {
       if (uuids.length === 0 || isDemoMode()) return { removed: [], failed: [] };
       if (isUnsyncedLocalVault()) throw new LocalOnlyNetworkBlockedError();
       const removed: string[] = [];
       const failed: string[] = [];
       for (const uuid of uuids) {
         try {
-          const a = await transport.send({ kind: 'delete', uuid });
+          const a = await transport.send({ kind: 'delete', uuid }, undefined, beforeSend);
           // S3 answers 204 for a name that is gone as well; some stores say NoSuchKey.
           if (ok(a.status) || (a.status === 404 && a.s3Code === 'NoSuchKey')) removed.push(uuid);
           else {

@@ -1,0 +1,29 @@
+<resources>
+    <string name="widget_capture_bar">Invoerbalk</string>
+    <string name="widget_quick_pad">Snelpaneel</string>
+    <string name="widget_search">Zoeken of vastleggen...</string>
+    <string name="widget_note">Notitie</string>
+    <string name="widget_task">Taak</string>
+    <string name="widget_journal">Dagboek</string>
+    <string name="widget_voice">Spraak</string>
+    <string name="widget_streak_mood">Reeks en stemming</string>
+    <string name="widget_streak_one">%1$d dag</string>
+    <string name="widget_streak">%1$d dagen</string>
+    <string name="widget_tasks">Taken voor vandaag</string>
+    <string name="widget_no_tasks">Geen taken voor vandaag</string>
+    <string name="widget_pinned_note">Vastgezette notitie</string>
+    <string name="widget_choose_note">Kies een notitie via Instellingen &gt; Dit apparaat &gt; Systeem</string>
+    <string name="widget_sign_in">Aanmelden bij PrivacyNotes</string>
+    <string name="widget_enable">Zet aan via Instellingen &gt; Dit apparaat &gt; Systeem</string>
+    <string name="widget_locked">Kluis vergrendeld</string>
+    <string name="widget_blind_drop">Blinde invoer</string>
+    <string name="widget_title">Titel (optioneel)</string>
+    <string name="widget_text">Waar denk je aan?</string>
+    <string name="widget_drop">Opslaan</string>
+    <string name="widget_cancel">Annuleren</string>
+    <string name="widget_drop_sign_in">Meld je aan bij PrivacyNotes om Blinde invoer te gebruiken.</string>
+    <string name="widget_full">Open PrivacyNotes om de items in de wachtrij te synchroniseren</string>
+    <string name="widget_title_limit">Kort de titel of tekst in en probeer het opnieuw.</string>
+    <string name="widget_text_limit">Kort de titel of tekst in en probeer het opnieuw.</string>
+    <string name="widget_failed">Opslaan in PrivacyNotes is mislukt</string>
+</resources>

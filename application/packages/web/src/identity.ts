@@ -108,11 +108,12 @@ export async function clearIdentityBinding(): Promise<void> {
 // One answer per key for a minute, so the account-switch question and the
 // sign-in right after it ask once.
 const MEMO_MS = 60_000;
-const memo = new Map<string, { at: number; answer: ResolveAnswer }>();
+let memo = new Map<string, { at: number; answer: ResolveAnswer }>();
 
 /** Forget every remembered answer (sign-out, tests). */
 export function forgetResolveAnswers(): void {
-  memo.clear();
+  memo = new Map();
+  replacedChecks.clear();
 }
 
 /**
@@ -125,8 +126,10 @@ export async function resolveSigningKey(
   supabase: SupabaseClient,
   signingPubkey: string,
   signingPrivateKey: Uint8Array,
+  options?: { fresh?: boolean },
 ): Promise<ResolveAnswer | null> {
-  const kept = memo.get(signingPubkey);
+  const answers = memo;
+  const kept = options?.fresh ? undefined : answers.get(signingPubkey);
   if (kept && Date.now() - kept.at < MEMO_MS) return kept.answer;
   if (!anonBearer) return null;
   const headers = { Authorization: `Bearer ${anonBearer}` };
@@ -139,7 +142,7 @@ export async function resolveSigningKey(
     const second = await supabase.functions.invoke('link-pubkey', { body: { op: 'resolve', pubkey: signingPubkey, nonce, signature }, headers });
     if (second.error) return null;
     const answer = readAnswer(second.data, signingPubkey);
-    if (answer) memo.set(signingPubkey, { at: Date.now(), answer });
+    if (answer) answers.set(signingPubkey, { at: Date.now(), answer });
     return answer;
   } catch {
     return null;
@@ -167,28 +170,35 @@ export function registerIdentityClient(client: SupabaseClient | null, anonKey: s
 }
 
 /** `resolveSigningKey` through the registered client; null without one or in the demo. */
-export async function resolveRegistered(signingPubkey: string, signingPrivateKey: Uint8Array): Promise<ResolveAnswer | null> {
+export async function resolveRegistered(signingPubkey: string, signingPrivateKey: Uint8Array, options?: { fresh?: boolean }): Promise<ResolveAnswer | null> {
   if (!registered || isDemoMode()) return null;
-  return resolveSigningKey(registered, signingPubkey, signingPrivateKey);
+  return resolveSigningKey(registered, signingPubkey, signingPrivateKey, options);
 }
 
 /**
  * Whether the account replaced this phrase (`resolve` says `retired`), for a
- * device meeting a refusal that says nothing about the phrase. At most once
- * per phrase in ten minutes, keyed by a mark of the phrase, never a copy.
+ * device meeting a refusal that says nothing about the phrase. Throttle only answered
+ * checks for ten minutes, keyed by a mark of the phrase, never a copy.
  */
 const REPLACED_CHECK_MS = 10 * 60_000;
-const replacedChecks = new Map<string, number>();
+const replacedChecks = new Map<string, number | symbol>();
 export async function phraseWasReplaced(phrase: string): Promise<boolean> {
   const mark = hash53(53, phrase);
   const at = replacedChecks.get(mark);
-  if (at !== undefined && Date.now() - at < REPLACED_CHECK_MS) return false;
-  replacedChecks.set(mark, Date.now());
+  if (typeof at === 'symbol' || (at !== undefined && Date.now() - at < REPLACED_CHECK_MS)) return false;
+  const pending = Symbol();
+  replacedChecks.set(mark, pending);
   try {
     const { privateKey, publicKey } = await deriveSigningKey(phraseToSeed(phrase));
-    return (await resolveRegistered(bytesToHex(publicKey), privateKey))?.status === 'retired';
+    if (replacedChecks.get(mark) !== pending) return false;
+    const answer = await resolveRegistered(bytesToHex(publicKey), privateKey, { fresh: true });
+    if (!answer || replacedChecks.get(mark) !== pending) return false;
+    replacedChecks.set(mark, Date.now());
+    return answer.status === 'retired';
   } catch {
     return false;
+  } finally {
+    if (replacedChecks.get(mark) === pending) replacedChecks.delete(mark);
   }
 }
 

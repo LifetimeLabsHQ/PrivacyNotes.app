@@ -4,18 +4,24 @@
  * top-level side effects or `./ownStorageUse` imports: release builds tree-shake every byte
  * (decision 8) and simulated devices keep per-device Dexie isolation.
  */
+import { diagnosticWriter } from './syncDiagnostics';
 import { base64ToBytes, type SupabaseClient } from '@notes/shared';
+import { db } from './db';
+import { currentKeyEpoch, epochOf } from './keyRing';
+import { canInspectNoteRefs } from './unopenedRows';
+import { openVerifiedNote, type NoteMoveRow } from './ownStorageNotesMoveRows';
+import { readVersionListState } from './ownStorageVersionListState';
 import { recalculateQuota } from './devices';
 import { parseObjectName } from './ownStorageNames';
 import type { StorageObject } from './ownStorageNative';
-import { historyName, runBounded, settingsName, versionName } from './ownStorageNotes';
+import { historyName, listName, listObject, runBounded, settingsName, versionName } from './ownStorageNotes';
 import { moveNotesBackRun, moveNotesInRun } from './ownStorageNotesMove';
 import type { ObjectEntry, ObjectStore } from './ownStorageObjects';
 import { mergeSweepFirstSeen, weekFromNotes } from './ownStorageCleanupState';
 import { compareIso, openVersionList } from './ownStorageVersionList';
 import { clientBindColumn, isClientBindMissing } from './sync';
 import { recordSyncFault } from './syncFaults';
-import { hasSettingsObjectMark, openSettingsRowAt, parseSettingsObjectRef } from './userSettings';
+import { localSettingsCleanupMeta, revOfRaw, hasSettingsObjectMark, openSettingsRowAt, parseSettingsObjectRef } from './userSettings';
 
 const PAGE = 500;
 const DELETE_BATCH = 50;
@@ -24,6 +30,7 @@ const LIVE_REF_CAP = 100_000;
 const MAX_CONSECUTIVE_SHARD_FAILS = 3;
 
 export type CleanupContext = {
+  recordNonce?: string;
   supabase: SupabaseClient;
   pubkey: string;
   encryptionKey: Uint8Array;
@@ -54,7 +61,10 @@ export async function collectLiveStorageRefs(
   supabase: SupabaseClient,
   pubkey: string,
   encryptionKey: Uint8Array,
+  objects?: ObjectStore,
 ): Promise<Set<string> | null> {
+  const reportFault = diagnosticWriter(recordSyncFault, pubkey);
+  if (!(await canInspectNoteRefs(pubkey))) return null;
   const refs = new Set<string>();
 
   // 1. Live notes exact count + keyset scan.
@@ -65,7 +75,7 @@ export async function collectLiveStorageRefs(
     .is('deleted_at', null);
   if (noteCountErr || noteCount === null || noteCount === undefined) return null;
   if (noteCount > LIVE_REF_CAP) {
-    recordSyncFault({ step: 'bucket', code: 'gc-cap-exceeded' });
+    reportFault({ step: 'bucket', code: 'gc-cap-exceeded' });
     return null;
   }
   let notesScanned = 0;
@@ -99,7 +109,7 @@ export async function collectLiveStorageRefs(
     .eq('user_pubkey', pubkey);
   if (verCountErr || verCount === null || verCount === undefined) return null;
   if (verCount > LIVE_REF_CAP) {
-    recordSyncFault({ step: 'bucket', code: 'gc-cap-exceeded' });
+    reportFault({ step: 'bucket', code: 'gc-cap-exceeded' });
     return null;
   }
   let versScanned = 0;
@@ -125,30 +135,86 @@ export async function collectLiveStorageRefs(
   }
   if (versScanned !== verCount) return null;
 
-  // 3. user_settings split #settingsObject pointer (fail closed on bad pointer / decrypt / unknown epoch).
-  const { data: sData, error: sErr } = await supabase
-    .from('user_settings')
-    .select('*')
-    .eq('user_pubkey', pubkey)
-    .maybeSingle();
-  if (sErr) return null;
-  if (sData) {
-    let raw: unknown;
+  return addLocalAndSettingsRefs(supabase, pubkey, encryptionKey, refs, objects);
+}
+
+// Recheck the same evidence for each deletion batch, even one containing
+// only history. A missing split row can invalidate the whole scan.
+// Tests: ownStorageCleanup.test.ts.
+async function addLocalAndSettingsRefs(
+  supabase: SupabaseClient,
+  pubkey: string,
+  encryptionKey: Uint8Array,
+  refs: Set<string>,
+  objects: ObjectStore | undefined,
+  noteIds?: string[],
+): Promise<Set<string> | null> {
+  const { data, error } = await supabase.from('user_settings').select('*').eq('user_pubkey', pubkey).maybeSingle();
+  if (error) return null;
+  const list = await readVersionListState();
+  const { settingsObjNonce, rowFloor } = localSettingsCleanupMeta();
+  // A failed upload leaves lastNonce pointing at an older snapshot than
+  // the pending entries. Keep both until publication succeeds.
+  let publishedSettings: string | undefined;
+  if (list.lastNonce !== undefined) {
+    const name = listName(pubkey, list.lastNonce);
+    const object = listObject(list.lastNonce);
+    if (!name || !object || !objects) return null;
+    refs.add(name);
     try {
-      raw = openSettingsRowAt(sData as SettingsRow, encryptionKey).value;
+      const bytes = await objects.get(object);
+      if (!bytes) return null;
+      const { payload } = openVersionList(bytes, object.nonce, pubkey, encryptionKey);
+      publishedSettings = payload.settings?.nonce;
+      for (const entry of payload.notes) {
+        if ('deleted' in entry) continue;
+        const version = versionName(pubkey, entry.id, entry.nonce);
+        if (!version) return null;
+        refs.add(version);
+      }
     } catch {
       return null;
     }
+  }
+  const expectsSplit = !!settingsObjNonce || !!list.settings || !!publishedSettings;
+  if (!data && (expectsSplit || rowFloor > 0)) return null;
+  if (data) {
+    let raw: unknown;
+    try {
+      raw = openSettingsRowAt(data as SettingsRow, encryptionKey).value;
+    } catch {
+      return null;
+    }
+    if (revOfRaw(raw) < rowFloor) return null;
     if (hasSettingsObjectMark(raw)) {
       const ptr = parseSettingsObjectRef(raw);
-      if (!ptr) return null;
-      const name = settingsName(pubkey, ptr.nonce);
+      const name = ptr && settingsName(pubkey, ptr.nonce);
       if (!name) return null;
       refs.add(name);
-    }
+    } else if (expectsSplit) return null;
   }
-
-  return refs;
+  for (const nonce of [settingsObjNonce, list.settings?.nonce, publishedSettings]) {
+    if (!nonce) continue;
+    const name = settingsName(pubkey, nonce);
+    if (!name) return null;
+    refs.add(name);
+  }
+  for (const id of noteIds ?? Object.keys(list.entries)) {
+    const entry = list.entries[id];
+    if (!entry || entry.d === 1) continue;
+    const name = versionName(pubkey, id, entry.n);
+    if (!name) return null;
+    refs.add(name);
+  }
+  const notes = noteIds ? db.notes.where('id').anyOf(noteIds) : db.notes.where('deleted').equals(0);
+  let complete = true;
+  await notes.each((note) => {
+    if (note.deleted || !note.syncedNonce) return;
+    const name = versionName(pubkey, note.id, note.syncedNonce);
+    if (name) refs.add(name);
+    else complete = false;
+  });
+  return complete && await canInspectNoteRefs(pubkey) ? refs : null;
 }
 
 /**
@@ -157,14 +223,11 @@ export async function collectLiveStorageRefs(
  * Returns `null` on any query/open error (aborting the batch).
  */
 async function recheckBatchLive(
-  supabase: SupabaseClient,
-  pubkey: string,
-  encryptionKey: Uint8Array,
+  { supabase, pubkey, encryptionKey, objects }: CleanupContext,
   batch: ReadonlyArray<{ name: string; object: StorageObject }>,
 ): Promise<Set<string> | null> {
   const noteIds = [...new Set(batch.filter((b) => b.object.kind === 'note').map((b) => (b.object as { id: string }).id))];
   const verIds = [...new Set(batch.filter((b) => b.object.kind === 'history').map((b) => (b.object as { id: string }).id))];
-  const hasSettings = batch.some((b) => b.object.kind === 'settings');
   const live = new Set<string>();
 
   if (noteIds.length > 0) {
@@ -196,31 +259,7 @@ async function recheckBatchLive(
     }
   }
 
-  if (hasSettings) {
-    const { data, error } = await supabase
-      .from('user_settings')
-      .select('*')
-      .eq('user_pubkey', pubkey)
-      .maybeSingle();
-    if (error) return null;
-    if (data) {
-      let raw: unknown;
-      try {
-        raw = openSettingsRowAt(data as SettingsRow, encryptionKey).value;
-      } catch {
-        return null;
-      }
-      if (hasSettingsObjectMark(raw)) {
-        const ptr = parseSettingsObjectRef(raw);
-        if (!ptr) return null;
-        const name = settingsName(pubkey, ptr.nonce);
-        if (!name) return null;
-        live.add(name);
-      }
-    }
-  }
-
-  return live;
+  return addLocalAndSettingsRefs(supabase, pubkey, encryptionKey, live, objects, noteIds);
 }
 
 /**
@@ -238,7 +277,7 @@ async function keptVersionListNames(
 
   const cutoff = ctx.serverNow - ctx.graceMs;
   const keep = new Set<string>();
-  const newestByDevice = new Map<string, { name: string; writtenAt: string }>();
+  const newestByDevice = new Map<string, { name: string; writtenAt: string; epoch: number }>();
   let fetchThrew = false;
 
   await runBounded(entries, SWEEP_CONCURRENCY, async (entry) => {
@@ -257,14 +296,20 @@ async function keptVersionListNames(
     }
     if (!bytes) return;
     try {
-      const { payload } = openVersionList(bytes, entry.object.nonce, ctx.pubkey, ctx.encryptionKey);
+      const { payload, epoch } = openVersionList(bytes, entry.object.nonce, ctx.pubkey, ctx.encryptionKey);
+      // Keep the newest fallback for an offline device until it publishes under the current key.
+      if (epoch > currentKeyEpoch() || !(Date.parse(payload.writtenAt) <= ctx.serverNow)) {
+        keep.add(entry.name);
+        return;
+      }
       const prev = newestByDevice.get(payload.deviceId);
       if (
         !prev ||
-        compareIso(payload.writtenAt, prev.writtenAt) > 0 ||
-        (compareIso(payload.writtenAt, prev.writtenAt) === 0 && entry.name > prev.name)
+        epoch > prev.epoch ||
+        (epoch === prev.epoch && (compareIso(payload.writtenAt, prev.writtenAt) > 0 ||
+        (compareIso(payload.writtenAt, prev.writtenAt) === 0 && entry.name > prev.name)))
       ) {
-        newestByDevice.set(payload.deviceId, { name: entry.name, writtenAt: payload.writtenAt });
+        newestByDevice.set(payload.deviceId, { epoch, name: entry.name, writtenAt: payload.writtenAt });
       }
     } catch {
       // Unreadable, unknown schema, or future unknown epoch: ALWAYS preserve.
@@ -288,7 +333,10 @@ export async function drainPendingStorageGC(
   ctx: CleanupContext,
   liveRefs: ReadonlySet<string>,
 ): Promise<{ removed: number; cancelled: number } | null> {
-  const cutoffIso = new Date(ctx.serverNow - ctx.graceMs).toISOString();
+  if (ctx.sessionMoved() || !(await ctx.canDelete()) || !(await canInspectNoteRefs(ctx.pubkey))) return null;
+  const now = Date.now();
+  const cutoff = Math.min(ctx.serverNow, now) - ctx.graceMs;
+  const cutoffIso = new Date(cutoff).toISOString();
   const dueNames: string[] = [];
   for (let after = ''; ;) {
     let q = ctx.supabase
@@ -324,8 +372,10 @@ export async function drainPendingStorageGC(
     }
   }
 
+  if (!(await ctx.sameStore()) || ctx.sessionMoved()) return null;
+  const seen = await mergeSweepFirstSeen(ctx.pubkey, [{ orphanNames: deadCandidates.map((item) => item.name) }], now, () => !ctx.sessionMoved(), ctx.recordNonce);
   let keepLists: Set<string> | null = null;
-  const hasListCandidates = deadCandidates.some((c) => c.object.kind === 'list');
+  const hasListCandidates = deadCandidates.some((c) => c.object.kind === 'list' && seen.get(c.name)! < cutoff);
   if (hasListCandidates) {
     keepLists = await keptVersionListNames(ctx);
   }
@@ -346,19 +396,33 @@ export async function drainPendingStorageGC(
   for (let i = 0; i < eligible.length; i += DELETE_BATCH) {
     if (ctx.sessionMoved() || !(await ctx.sameStore()) || !(await ctx.canDelete())) return null;
     const batch = eligible.slice(i, i + DELETE_BATCH);
-    const batchLive = await recheckBatchLive(ctx.supabase, ctx.pubkey, ctx.encryptionKey, batch);
+    const aged = new Set<string>();
+    const absent = new Set<string>();
+    await runBounded(batch, SWEEP_CONCURRENCY, async (item) => {
+      const first = seen.get(item.name);
+      if (ctx.sessionMoved() || first === undefined || first >= cutoff) return;
+      try {
+        const head = await ctx.objects.head(item.object);
+        if (!head) absent.add(item.name);
+        else if (head.modified && Date.parse(head.modified) < cutoff) aged.add(item.name);
+      } catch {
+        // Missing age evidence leaves the queue entry for a later pass.
+      }
+    });
+    if (ctx.sessionMoved() || !(await ctx.sameStore()) || !(await ctx.canDelete())) return null;
+    const batchLive = await recheckBatchLive(ctx, batch);
     if (batchLive === null) return null;
 
-    const newlyLive: string[] = [];
+    const cancel: string[] = [];
     const stillDead: Array<{ name: string; object: StorageObject }> = [];
     for (const item of batch) {
-      if (batchLive.has(item.name)) newlyLive.push(item.name);
-      else stillDead.push(item);
+      if (batchLive.has(item.name) || absent.has(item.name)) cancel.push(item.name);
+      else if (aged.has(item.name)) stillDead.push(item);
     }
 
-    if (newlyLive.length > 0) {
-      await deletePendingNames(ctx.supabase, ctx.pubkey, newlyLive);
-      cancelled += newlyLive.length;
+    if (cancel.length > 0) {
+      await deletePendingNames(ctx.supabase, ctx.pubkey, cancel);
+      cancelled += cancel.length;
     }
 
     const removedNow: string[] = [];
@@ -385,14 +449,17 @@ export async function sweepStorageFolders(
   ctx: CleanupContext,
   liveRefs: ReadonlySet<string>,
 ): Promise<{ removed: number } | null> {
+  if (ctx.sessionMoved() || !(await ctx.canDelete()) || !(await canInspectNoteRefs(ctx.pubkey))) return null;
   const succeededFolders: Array<{ prefix: string; orphanNames: string[] }> = [];
   const orphans: ObjectEntry[] = [];
 
+  const unavailableNotes: string[] = [];
+  const unavailableHistory: string[] = [];
   const [sEntries, iEntries, nShards, hShards] = await Promise.all([
     ctx.objects.list({ kind: 'settings' }),
     ctx.objects.list({ kind: 'lists' }),
-    ctx.objects.listShards('notes'),
-    ctx.objects.listShards('history'),
+    ctx.objects.listShards('notes', { unavailable: unavailableNotes }),
+    ctx.objects.listShards('history', { unavailable: unavailableHistory }),
   ]);
 
   if (sEntries !== null) {
@@ -405,31 +472,28 @@ export async function sweepStorageFolders(
     succeededFolders.push({ prefix: 'i/', orphanNames: iOrphans.map((e) => e.name) });
     orphans.push(...iOrphans);
   }
-  if (nShards !== null) {
-    await runBounded(nShards, SWEEP_CONCURRENCY, async (shard) => {
+  for (const [kind, prefix, shards] of [['notes', 'n', nShards], ['history', 'h', hShards]] as const) {
+    if (shards === null) continue;
+    await runBounded(shards, SWEEP_CONCURRENCY, async (shard) => {
       if (ctx.sessionMoved()) return;
-      const entries = await ctx.objects.list({ kind: 'notes', shard });
+      const entries = await ctx.objects.list({ kind, shard });
       if (entries === null) return;
       const shardOrphans = entries.filter((e) => !liveRefs.has(e.name));
-      succeededFolders.push({ prefix: `n/${shard}/`, orphanNames: shardOrphans.map((e) => e.name) });
-      orphans.push(...shardOrphans);
-    });
-  }
-  if (hShards !== null) {
-    await runBounded(hShards, SWEEP_CONCURRENCY, async (shard) => {
-      if (ctx.sessionMoved()) return;
-      const entries = await ctx.objects.list({ kind: 'history', shard });
-      if (entries === null) return;
-      const shardOrphans = entries.filter((e) => !liveRefs.has(e.name));
-      succeededFolders.push({ prefix: `h/${shard}/`, orphanNames: shardOrphans.map((e) => e.name) });
+      succeededFolders.push({ prefix: `${prefix}/${shard}/`, orphanNames: shardOrphans.map((e) => e.name) });
       orphans.push(...shardOrphans);
     });
   }
 
-  if (succeededFolders.length === 0 || ctx.sessionMoved()) return null;
+  if ((succeededFolders.length === 0 && !nShards && !hShards) || ctx.sessionMoved()) return null;
 
-  const seen = await mergeSweepFirstSeen(ctx.pubkey, succeededFolders, ctx.serverNow);
-  const cutoff = ctx.serverNow - ctx.graceMs;
+  const now = Date.now();
+  if (!(await ctx.sameStore()) || ctx.sessionMoved()) return null;
+  const seen = await mergeSweepFirstSeen(ctx.pubkey, succeededFolders, now, () => !ctx.sessionMoved(), ctx.recordNonce, {
+    n: nShards && nShards.concat(unavailableNotes),
+    h: hShards && hShards.concat(unavailableHistory),
+  });
+  if (succeededFolders.length === 0) return null;
+  const cutoff = Math.min(ctx.serverNow, now) - ctx.graceMs;
   const agedOrphans = orphans.filter((entry) => {
     const modMs = entry.modified ? Date.parse(entry.modified) : NaN;
     const first = seen.get(entry.name);
@@ -452,7 +516,7 @@ export async function sweepStorageFolders(
   for (let i = 0; i < eligible.length; i += DELETE_BATCH) {
     if (ctx.sessionMoved() || !(await ctx.sameStore()) || !(await ctx.canDelete())) return null;
     const batch = eligible.slice(i, i + DELETE_BATCH);
-    const batchLive = await recheckBatchLive(ctx.supabase, ctx.pubkey, ctx.encryptionKey, batch);
+    const batchLive = await recheckBatchLive(ctx, batch);
     if (batchLive === null) return null;
 
     const stillDead = batch.filter((entry) => !batchLive.has(entry.name));
@@ -487,7 +551,9 @@ export async function retireOurNotesCopies(
   recordNonce: string,
   sameRecord: () => Promise<boolean>,
 ): Promise<{ retired: number } | null> {
-  const since = await weekFromNotes(ctx.pubkey, recordNonce, ctx.serverNow);
+  const epoch = currentKeyEpoch();
+  if (ctx.sessionMoved() || !(await ctx.sameStore()) || !(await sameRecord()) || ctx.sessionMoved()) return null;
+  const since = await weekFromNotes(ctx.pubkey, recordNonce, ctx.serverNow, ctx.sessionMoved);
   await moveNotesInRun({
     supabase: ctx.supabase,
     pubkey: ctx.pubkey,
@@ -529,7 +595,7 @@ export async function retireOurNotesCopies(
   for (let after = ''; ;) {
     let q = ctx.supabase
       .from('notes')
-      .select('id, nonce, ciphertext')
+      .select('id, nonce, ciphertext, key_epoch, updated_at, changed_at')
       .eq('user_pubkey', ctx.pubkey)
       .eq('in_storage', true)
       .is('deleted_at', null)
@@ -539,14 +605,16 @@ export async function retireOurNotesCopies(
     if (after) q = q.gt('id', after);
     const { data, error } = await q;
     if (error || !Array.isArray(data)) return null;
-    const rows = data as Array<{ id: string; nonce: string; ciphertext: string | null }>;
+    const rows = data as NoteMoveRow[];
     for (const row of rows) {
-      if (typeof row.ciphertext !== 'string') continue;
+      if (typeof row.ciphertext !== 'string' || epochOf(row.key_epoch) !== epoch) continue;
       const name = versionName(ctx.pubkey, row.id, row.nonce);
       if (!name) continue;
       let expectedSize: number;
       try {
-        expectedSize = base64ToBytes(row.ciphertext).length;
+        const bytes = base64ToBytes(row.ciphertext);
+        if (openVerifiedNote(bytes, row, ctx.encryptionKey) !== 'current') continue;
+        expectedSize = bytes.length;
       } catch {
         continue;
       }
@@ -559,9 +627,10 @@ export async function retireOurNotesCopies(
   }
 
   for (let i = 0; i < verifiedNotes.length; i += DELETE_BATCH) {
-    if (ctx.sessionMoved() || !(await sameRecord())) return null;
+    if (!(await sameRecord()) || !(await ctx.canDelete()) || ctx.sessionMoved()) return null;
     const batch = verifiedNotes.slice(i, i + DELETE_BATCH);
     for (const row of batch) {
+      if (ctx.sessionMoved() || currentKeyEpoch() !== epoch) return null;
       const sendRetire = () =>
         ctx.supabase
           .from('notes')
@@ -569,12 +638,13 @@ export async function retireOurNotesCopies(
           .eq('id', row.id)
           .eq('user_pubkey', ctx.pubkey)
           .eq('nonce', row.nonce)
+          .eq('key_epoch', epoch)
           .eq('in_storage', true)
           .is('deleted_at', null)
           .not('ciphertext', 'is', null)
           .select('id');
       let { data, error } = await sendRetire();
-      if (isClientBindMissing(error)) ({ data, error } = await sendRetire());
+      if (!ctx.sessionMoved() && currentKeyEpoch() === epoch && isClientBindMissing(error)) ({ data, error } = await sendRetire());
       if (!error && Array.isArray(data) && data.length > 0) retired++;
     }
   }
@@ -613,7 +683,7 @@ export async function retireOurNotesCopies(
   }
 
   for (let i = 0; i < verifiedVers.length; i += DELETE_BATCH) {
-    if (ctx.sessionMoved() || !(await sameRecord())) return null;
+    if (!(await sameRecord()) || !(await ctx.canDelete()) || ctx.sessionMoved()) return null;
     const batch = verifiedVers.slice(i, i + DELETE_BATCH);
     for (const row of batch) {
       const { data, error } = await ctx.supabase.rpc('note_version_retire', {
@@ -674,46 +744,32 @@ async function listAllStep3Folders(
   allEntries: ObjectEntry[];
   succeededFolders: Array<{ prefix: string; orphanNames: string[] }>;
 } | null> {
+  // A partial inventory can neither replace all first sightings nor prove the store empty.
+  const unavailable: string[] = [];
   const [sEntries, iEntries, nShards, hShards] = await Promise.all([
     objects.list({ kind: 'settings' }),
     objects.list({ kind: 'lists' }),
-    objects.listShards('notes'),
-    objects.listShards('history'),
+    objects.listShards('notes', { unavailable }),
+    objects.listShards('history', { unavailable }),
   ]);
-  if (sEntries === null || iEntries === null || nShards === null || hShards === null) return null;
+  if (unavailable.length || sEntries === null || iEntries === null || nShards === null || hShards === null) return null;
 
   const allEntries: ObjectEntry[] = [...sEntries, ...iEntries];
-  const succeededFolders: Array<{ prefix: string; orphanNames: string[] }> = [
-    { prefix: 's/', orphanNames: sEntries.map((e) => e.name) },
-    { prefix: 'i/', orphanNames: iEntries.map((e) => e.name) },
-  ];
-
   let anyNull = false;
-  await runBounded(nShards, SWEEP_CONCURRENCY, async (shard) => {
-    if (anyNull || stopped()) return;
-    const entries = await objects.list({ kind: 'notes', shard });
-    if (entries === null) {
-      anyNull = true;
-      return;
-    }
-    allEntries.push(...entries);
-    succeededFolders.push({ prefix: `n/${shard}/`, orphanNames: entries.map((e) => e.name) });
-  });
-  if (anyNull || stopped()) return null;
+  for (const [kind, shards] of [['notes', nShards], ['history', hShards]] as const) {
+    await runBounded(shards, SWEEP_CONCURRENCY, async (shard) => {
+      if (anyNull || stopped()) return;
+      const entries = await objects.list({ kind, shard });
+      if (entries === null) {
+        anyNull = true;
+        return;
+      }
+      allEntries.push(...entries);
+    });
+    if (anyNull || stopped()) return null;
+  }
 
-  await runBounded(hShards, SWEEP_CONCURRENCY, async (shard) => {
-    if (anyNull || stopped()) return;
-    const entries = await objects.list({ kind: 'history', shard });
-    if (entries === null) {
-      anyNull = true;
-      return;
-    }
-    allEntries.push(...entries);
-    succeededFolders.push({ prefix: `h/${shard}/`, orphanNames: entries.map((e) => e.name) });
-  });
-  if (anyNull || stopped()) return null;
-
-  return { allEntries, succeededFolders };
+  return { allEntries, succeededFolders: [{ prefix: '', orphanNames: allEntries.map((e) => e.name) }] };
 }
 
 /**
@@ -739,9 +795,9 @@ export async function retireLeftNotesCopies(
   if (ctx.serverNow - sinceMs < ctx.retireAfterMs) return { empty: false };
 
   const listed = await listAllStep3Folders(ctx.objects, ctx.sessionMoved);
-  if (!listed) return null;
+  if (!listed || !(await sameRecord()) || !(await ctx.sameStore()) || ctx.sessionMoved()) return null;
 
-  const seen = await mergeSweepFirstSeen(ctx.pubkey, listed.succeededFolders, ctx.serverNow);
+  const seen = await mergeSweepFirstSeen(ctx.pubkey, listed.succeededFolders, ctx.serverNow, () => !ctx.sessionMoved(), ctx.recordNonce);
   if ((await hasAnyStoredRows(ctx.supabase, ctx.pubkey, ctx.encryptionKey)) !== false) {
     return { empty: false };
   }
@@ -764,6 +820,7 @@ export async function retireLeftNotesCopies(
     if (
       ctx.sessionMoved() ||
       !(await sameRecord()) ||
+      !(await ctx.canDelete()) ||
       (await hasAnyStoredRows(ctx.supabase, ctx.pubkey, ctx.encryptionKey)) !== false
     ) {
       return { empty: false };

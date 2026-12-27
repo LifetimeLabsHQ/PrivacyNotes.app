@@ -17,7 +17,7 @@ import { VIEW_NOTE_TYPES, type View } from '../views';
 type WidgetSize = 's' | 'm' | 'l';
 export type WidgetGroup = 'today' | 'notes' | 'graph' | 'stats' | 'keep';
 /** What a widget points at, chosen by the person. */
-export type WidgetTarget = 'note' | 'tag' | 'folder' | 'tracker' | 'types' | 'counter';
+export type WidgetTarget = 'note' | 'tag' | 'folder' | 'tracker' | 'types' | 'counter' | 'smartView';
 /** Smallest, default, largest. */
 type Range = readonly [number, number, number];
 
@@ -71,9 +71,12 @@ const WIDGET_DEFS = {
   tag: { group: 'notes', w: [1, 1, 4], h: [2, 4, 12], target: 'tag' },
   folder: { group: 'notes', w: [1, 1, 4], h: [2, 4, 12], target: 'folder', pro: true },
   types: { group: 'notes', w: [1, 2, 4], h: [2, 4, 12], target: 'types' },
+  // A saved list search (smartViews.ts); its target is the view's register id alone.
+  smartView: { group: 'notes', w: [1, 2, 4], h: [2, 4, 12], target: 'smartView' },
   onThisDay: { group: 'notes', w: [1, 1, 4], h: [2, 3, 12] },
   graph: { group: 'graph', w: [1, 2, 4], h: [3, 4, 8] },
   places: { group: 'graph', w: [1, 2, 4], h: [3, 4, 8], pro: true },
+  rewind: { group: 'stats', w: [1, 1, 2], h: [2, 2, 3] },
   // Four tiles in a row from 512px of content (the card's @lg), else two by
   // two: measured 110px and 235px of tiles, plus the head and the padding.
   // The content box is the card less its 24px of padding and its 1px border
@@ -239,9 +242,9 @@ const fromSpec = (spec: Spec): Widget[] => spec.map(([i, k, w, h]) => ({ i, k, w
 // fills what narrower panes leave.
 const LAYOUTS: Record<LayoutId, Spec> = {
   everyday: [
-    ['e1', 'checkIn', 2, 2], ['e2', 'calendar', 1, 5], ['e3', 'upcoming', 1, 5],
-    ['e4', 'week', 2, 3],
-    ['e5', 'recent', 2, 4], ['e6', 'tasks', 1, 6], ['e7', 'pinned', 1, 6],
+    ['e1', 'checkIn', 2, 2], ['e10', 'rewind', 1, 2], ['e2', 'calendar', 1, 6],
+    ['e3', 'upcoming', 1, 6], ['e4', 'week', 2, 3],
+    ['e5', 'recent', 2, 5], ['e6', 'tasks', 1, 6], ['e7', 'pinned', 1, 4],
     ['e8', 'streak', 1, 2], ['e9', 'onThisDay', 1, 2],
   ],
   journal: [
@@ -279,9 +282,10 @@ const LAYOUTS: Record<LayoutId, Spec> = {
 export function demoShowcaseDashboard(counterId: string): Widget[] {
   return [
     { i: 'd1', k: 'checkIn', w: 2, h: 2 },
+    { i: 'd16', k: 'rewind', w: 1, h: 2 },
     { i: 'd2', k: 'quickCapture', w: 2, h: 2 },
     { i: 'd3', k: 'medication', w: 2, h: 3 },
-    { i: 'd4', k: 'tasks', w: 1, h: 5 },
+    { i: 'd4', k: 'tasks', w: 1, h: 3 },
     { i: 'd5', k: 'counter', w: 1, h: 2, r: counterId },
     { i: 'd6', k: 'storage', w: 1, h: 3 },
     { i: 'd10', k: 'places', w: 2, h: 4 },
@@ -365,8 +369,8 @@ export function widgetFor(list: readonly Widget[], k: WidgetKind, r: string): Wi
   return list.find((w) => w.k === k && w.r === r);
 }
 
-/** Sync a repeatable target widget kind (`note`, `tag`, `folder`, `tracker`, or
- *  `counter`) to a chosen set of targets: existing widgets for kept targets
+/** Sync a repeatable target widget kind (`note`, `tag`, `folder`, `tracker`,
+ *  `counter` or `smartView`) to a chosen set of targets: existing widgets for kept targets
  *  stay in place with their ids and sizes, unchecked ones leave, and new ones
  *  append in order. Refused (same list back) when the result would not fit the
  *  register or nothing changed. */
@@ -534,7 +538,7 @@ export function fillHoles(
  *  across a tall empty column leaves a giant dead void instead of letting
  *  neighboring wide cards expand sideways. */
 const COMPACT_FILL: ReadonlySet<string> = new Set<WidgetKind>([
-  'checkIn', 'quickCapture', 'streak', 'checkInStreak', 'milestone', 'storage', 'vaultScore', 'counter', 'week', 'weekRecap',
+  'checkIn', 'quickCapture', 'rewind', 'streak', 'checkInStreak', 'milestone', 'storage', 'vaultScore', 'counter', 'week', 'weekRecap',
 ]);
 
 /** The rows a kind needs at a card width (`heightAt`), 0 when it asks for none. */
@@ -612,7 +616,25 @@ export function drawBoxes(
     const maxH = compact ? Math.min(def.h[2], b.h + 1) : def.h[2];
     return [b.id, { maxW: def.w[2], maxH, ...(compact ? { exactOnly: true } : {}) }] as const;
   }));
-  return { packed, boxes: fillHoles(packed, cols, limits) };
+  const result = { packed, boxes: fillHoles(packed, cols, limits) };
+  // A card straddling unequal columns can trap a gap that no whole edge
+  // can grow into. Try one full-width row, keeping the original resize sizes.
+  const bottom = Array<number>(cols).fill(0);
+  const bridge = result.boxes.find(({ x, y, w, h }) => {
+    for (let c = x; c < x + w; c++) {
+      if (bottom[c]! < y) return true;
+      bottom[c] = y + h;
+    }
+    return false;
+  });
+  if (!bridge || bridge.w === cols || limits.get(bridge.id)!.maxW < cols) return result;
+
+  const retry = packBoxes(items.map(item => item.id === bridge.id ? { ...item, w: cols } : item), cols);
+  if (retry.some((b, i) => b.id !== packed[i]!.id)) return result;
+  const boxes = fillHoles(retry, cols, limits);
+  const rows = Math.max(...boxes.map(b => b.y + b.h));
+  const area = boxes.reduce((sum, b) => sum + b.w * b.h, 0);
+  return area === rows * cols ? { packed, boxes } : result;
 }
 
 /**

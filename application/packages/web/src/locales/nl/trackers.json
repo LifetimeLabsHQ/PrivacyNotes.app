@@ -488,7 +488,7 @@
     "titleAndroid": "Health Connect",
     "searchLabel": "Apple Health en Health Connect",
     "toggleLabel": "Gezondheidsgegevens automatisch synchroniseren",
-    "toggleHelp": "Uitgelezen op dit apparaat en versleuteld in je dagboek. Handmatige invoer wordt nooit overschreven. Een meting verwijderen in je gezondheidsapp wist het dagboek niet; wis in plaats daarvan de knop van die dag.",
+    "toggleHelp": "Uitgelezen op dit apparaat en versleuteld in je dagboek. Als je de laatst gesynchroniseerde waarde opnieuw intypt, kan synchronisatie die weer bijwerken. Andere waarden en gewiste velden blijven staan zoals je ze achterliet. Om een meting te verwijderen, wis je ook de knop van die dag in je dagboek.",
     "metricsHelp": "Kies wat je van je telefoon wilt uitlezen. Als je een meting aanzet, wordt de bijbehorende trackerknop ook aangezet.",
     "importHeading": "Eerdere dagen importeren",
     "preset90d": "90 dagen",
@@ -500,14 +500,14 @@
     "progressLabel": "Voortgang van import van gezondheidsgeschiedenis",
     "lastSynced": "Laatst gesynchroniseerd {{time}}",
     "neverSynced": "Nog niet gesynchroniseerd",
-    "updatedSummary_other": "{{count}} dagen bijgewerkt. Handmatige invoer is bewaard.",
+    "updatedSummary_other": "{{count}} dagen bijgewerkt.",
     "upToDate": "De gezondheidsgegevens zijn al bijgewerkt.",
     "noNewData": "Geen nieuwe gezondheidsgegevens gevonden in deze periode.",
     "noDataIos": "Er zijn geen gezondheidsgegevens teruggekomen. Als je metingen hebt in Apple Health, controleer dan of PrivacyNotes ze mag lezen.",
     "keptSummary": "Gezondheidsgegevens gevonden, maar je dagboek is gelaten zoals het was.",
     "takeOverLabel": "Dagen bijwerken die een ander apparaat of een eerdere installatie heeft gesynchroniseerd",
-    "takeOverBody_other": "{{count}} dagen tonen nog waarden die een ander apparaat of een eerdere installatie heeft gesynchroniseerd, en {{source}} heeft nu andere. Dit apparaat neemt ze over en houdt ze bij. Waarden die jij hebt getypt of gewist, blijven onaangeroerd. Doe dit alleen als het andere apparaat geen gezondheidsgegevens meer synchroniseert.",
-    "takeOverBody_one": "{{count}} dag toont nog een waarde die een ander apparaat of een eerdere installatie heeft gesynchroniseerd, en {{source}} heeft nu een andere. Dit apparaat neemt hem over en houdt hem bij. Waarden die jij hebt getypt of gewist, blijven onaangeroerd. Doe dit alleen als het andere apparaat geen gezondheidsgegevens meer synchroniseert.",
+    "takeOverBody_other": "{{count}} dagen tonen nog waarden die een ander apparaat of een eerdere installatie heeft gesynchroniseerd, en {{source}} heeft nu andere. Dit apparaat neemt ze over en houdt ze bij. Als je de laatst gesynchroniseerde waarde opnieuw intypt, kan dit apparaat die bijwerken. Andere waarden en gewiste velden blijven staan zoals je ze achterliet. Doe dit alleen als het andere apparaat geen gezondheidsgegevens meer synchroniseert.",
+    "takeOverBody_one": "{{count}} dag toont nog een waarde die een ander apparaat of een eerdere installatie heeft gesynchroniseerd, en {{source}} heeft nu een andere. Dit apparaat neemt hem over en houdt hem bij. Als je de laatst gesynchroniseerde waarde opnieuw intypt, kan dit apparaat die bijwerken. Andere waarden en gewiste velden blijven staan zoals je ze achterliet. Doe dit alleen als het andere apparaat geen gezondheidsgegevens meer synchroniseert.",
     "quotaStopped": "Gestopt met het aanmaken van oudere dagen om ruimte over te houden onder je notitielimiet.",
     "pausedBackground": "Importeren op de achtergrond gepauzeerd. Tik op Geschiedenis importeren om verder te gaan.",
     "pausedRateLimit": "Synchronisatie gepauzeerd vanwege verzoeklimieten. Probeer het zo meteen opnieuw.",
@@ -526,7 +526,7 @@
     "errorDenied": "Toestemming is niet gegeven. Open de gezondheidsinstellingen om toegang toe te staan.",
     "errorGeneric": "Kon gezondheidsgegevens nu niet lezen. Probeer het zo meteen opnieuw.",
     "rationaleTitle": "Health Connect & PrivacyNotes",
-    "rationaleBody": "PrivacyNotes leest alleen de gezondheidsmetingen die jij uitdrukkelijk aanzet (zoals stappen, slaap, hartslag in rust, bloeddruk, gewicht, water, cafeïne of beweging) om je dagelijkse dagboektrackers aan te vullen.\n\nJe gezondheidsgegevens worden op je apparaat uitgelezen en versleuteld. PrivacyNotes schrijft nooit naar Health Connect, verkoopt of deelt nooit gezondheidsgegevens en gebruikt ze nooit voor advertenties.",
-    "updatedSummary_one": "1 dag bijgewerkt. Handmatige invoer is bewaard."
+    "rationaleBody": "PrivacyNotes leest alleen de gezondheidsmetingen die jij uitdrukkelijk aanzet (zoals stappen, slaap, hartslag in rust, HRV, bloeddruk, zuurstofsaturatie, ademhalingsfrequentie, bloedglucose, gewicht, vetpercentage, water, cafeïne, mindfulness of beweging) om je dagelijkse dagboektrackers aan te vullen.\n\nJe gezondheidsgegevens worden op je apparaat uitgelezen en versleuteld. PrivacyNotes schrijft nooit naar Health Connect, verkoopt of deelt nooit gezondheidsgegevens en gebruikt ze nooit voor advertenties.",
+    "updatedSummary_one": "1 dag bijgewerkt."
   }
 }

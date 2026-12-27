@@ -29,17 +29,17 @@ U každé možnosti se tvoje poznámky šifrují na tvém zařízení. Liší se
 
 Spodní dvě mají nulovou znalost: na našem serveru neexistuje žádný klíč k tvým poznámkám, takže je neotevře ani soudní příkaz. První to mění za pohodlí: tvoje fráze leží na našem serveru pod naším klíčem, takže novému zařízení stačí tvůj účet. Kdyby náš server někdy prolomili, ten klíč by se mohl dostat ven.
 
-Přihlašuješ se přes Google, Apple nebo GitHub? Mezi prvními dvěma možnostmi můžeš později přepnout v **Nastavení > Účet > Správa klíče**. U účtu jen s frází zůstává fráze vždycky u tebe.
+Přihlašuješ se přes Google, Apple nebo GitHub? Mezi prvními dvěma možnostmi můžeš později přepnout v **Nastavení > Účet a synchronizace > Správa klíče**. U účtu jen s frází zůstává fráze vždycky u tebe.
 
 > [!warning] Měj vlastní kopii fráze
 > Tvoje fráze otevírá tvoje poznámky. Při vlastní správě ztracenou frázi nikdo neobnoví. <span style="color: #e03131">Napiš si ji dnes na papír.</span>
 
-## Ověř si to sám
+## Ověř si to
 
 [Podrobný návod k ověření na GitHubu](https://github.com/LifetimeLabsHQ/PrivacyNotes.app/blob/main/VERIFY.md)
 
 - [ ] Otevři v prohlížeči záložku Síť a pak uprav poznámku. Podívej se, co k nám dorazí: blok nečitelného textu.
-- [ ] Přečti si kód šifrování. Je veřejný a dost krátký na to, abys ho dočetl najednou.
+- [ ] Přečti si kód šifrování. Je veřejný a dost krátký na to, aby se dal přečíst najednou.
 
 | Co | Kde |
 | --- | --- |

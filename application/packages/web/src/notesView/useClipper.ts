@@ -9,15 +9,17 @@ import i18n from '../i18n';
 import type { LocalNote } from '../db';
 import { buildClipNoteMap, clipTrackers } from '../clipLink';
 import { buildLinkBody, buildLinkKeyMap, linkDedupeKey, parseLinkBody } from '../linkBody';
-import { createNote, updateNote } from '../notesRepo';
+import { createNote } from '../notesRepo';
 import type { ClipErrorReason } from '../clipDownload';
-import { sessionTokenOf } from '../sessionToken';
+import { useDownloadToken } from '../sessionToken';
 import type { ClipDraft, SavedClip } from '../clipPage';
 import { clipLabels, noticeFor, readClipPictures, resultText, type ClipJob, type ClipNotice } from '../clipMessages';
 
 export type { ClipJob, ClipNotice } from '../clipMessages';
 
 export function useClipper({
+  pubkey,
+  imageStoreRef,
   supabase,
   notes,
   refresh,
@@ -26,22 +28,21 @@ export function useClipper({
   flashToast,
   revealNote,
 }: {
+  pubkey: string;
+  imageStoreRef: React.RefObject<import('../imageStore').ImageStore | null>;
   supabase: SupabaseClient;
   /** Every note that is not deleted, trashed ones included. */
   notes: readonly LocalNote[];
   refresh: () => Promise<unknown>;
   runSync: () => Promise<void>;
   /** The folder a new item goes into: the open space's, or none. */
-  folderForNew: () => string | null;
+  folderForNew: () => string | null | false;
   flashToast: (message: string) => void;
   revealNote: (note: LocalNote) => void;
 }) {
   const [jobs, setJobs] = useState<Record<string, ClipJob>>({});
   const [notices, setNotices] = useState<Record<string, ClipNotice>>({});
-  const [windowOpen, setWindowOpen] = useState(false);
-  // The address the window opens with: the quick add's "Clip a page" hands
-  // over the link it was given, every other door opens it empty.
-  const [windowUrl, setWindowUrl] = useState('');
+  const [clipWindow, setClipWindow] = useState<{ url: string; onCreated?: (id: string) => void } | null>(null);
 
   const clipNotes = useMemo(() => buildClipNoteMap(notes), [notes]);
   const clipNoteFor = useCallback(
@@ -58,24 +59,40 @@ export function useClipper({
     [clipNotes],
   );
 
-  const token = useMemo(() => sessionTokenOf(supabase), [supabase]);
+  const token = useDownloadToken(supabase, pubkey);
+  const ownerFor = useCallback((open?: () => boolean) => ({
+    pubkey, current: () => token.current() && open?.() !== false,
+  }), [pubkey, token]);
 
   /** The bookmark for `url`, made when none is saved, as New Bookmark makes one. */
-  const ensureBookmark = useCallback(async (url: string): Promise<void> => {
+  const ensureBookmark = useCallback(async (url: string, open: () => boolean) => {
+    const owner = ownerFor(open);
     const keys = buildLinkKeyMap(notes.filter((n) => n.trashed !== 1));
-    if (keys.has(linkDedupeKey(url))) return;
-    await createNote('', buildLinkBody(url), [], false, 'link', folderForNew());
-  }, [notes, folderForNew]);
+    if (!owner.current() || keys.has(linkDedupeKey(url))) return;
+    try {
+      const folderId = folderForNew();
+      if (folderId === false) throw new Error(i18n.t('shell:markdown.saveFailed'));
+      return await createNote('', buildLinkBody(url), [], false, 'link', folderId, { owner });
+    } catch (error) {
+      if (owner.current()) throw error;
+    }
+  }, [notes, folderForNew, ownerFor]);
 
   /** Write the clipped note for the bookmark at `url`, then say how it went. */
-  const writeNote = useCallback(async (url: string, saved: SavedClip): Promise<LocalNote> => {
-    const note = await createNote(saved.title, saved.body, [], false, 'note', folderForNew());
-    await updateNote(note.id, { trackers: clipTrackers(url) }, undefined, { edit: false });
+  const writeNote = useCallback(async (url: string, saved: SavedClip, open?: () => boolean): Promise<LocalNote> => {
+    const owner = ownerFor(open);
+    token.signal?.throwIfAborted();
+    if (!owner.current()) throw new Error('cancelled');
+    const folderId = folderForNew();
+    if (folderId === false) throw new Error(i18n.t('shell:markdown.saveFailed'));
+    const note = await createNote(saved.title, saved.body, [], false, 'note', folderId, { trackers: clipTrackers(url), owner });
+    if (!owner.current()) return note;
     await refresh();
+    if (!owner.current()) return note;
     void runSync();
     flashToast(resultText(saved));
     return note;
-  }, [folderForNew, refresh, runSync, flashToast]);
+  }, [folderForNew, refresh, runSync, flashToast, token, ownerFor]);
 
   const setJob = (id: string, job: ClipJob | null) =>
     setJobs((all) => {
@@ -90,7 +107,8 @@ export function useClipper({
    *  page cannot be clipped, it stays as it is and its pane says why. */
   const saveBookmarkAsNote = useCallback(async (bookmark: LocalNote) => {
     const { url } = parseLinkBody(bookmark.body);
-    if (!url || jobs[bookmark.id]) return;
+    if (!url || jobs[bookmark.id] || !token.current()) return;
+    const origin = imageStoreRef.current;
     setNotices((all) => {
       const next = { ...all };
       delete next[bookmark.id];
@@ -100,6 +118,7 @@ export function useClipper({
     try {
       const clip = await import('../clipPage');
       const source = await clip.downloadPage(url, token);
+      if (!token.current()) return;
       const found = await clip.clipOf(source, 'main');
       if (!found || !(await clip.clipFitsNote(found))) {
         const notice = { text: i18n.t(found ? 'shell:clipper.tooLong' : 'shell:clipper.noMainText') };
@@ -109,7 +128,8 @@ export function useClipper({
       }
       const progress = (done: number, total: number) => setJob(bookmark.id, { step: 'pictures', done, total });
       const draft: ClipDraft = await clip.downloadPictures(found, source, token, progress, readClipPictures());
-      const saved = await clip.finishClip(draft, clipLabels(), progress);
+      if (!token.current()) return;
+      const saved = await clip.finishClip(draft, clipLabels(), progress, undefined, token.current, origin);
       await writeNote(url, saved);
       // No window asked first: the pane says what the window would have.
       const { isShortText } = await import('@notes/clipper');
@@ -117,6 +137,7 @@ export function useClipper({
         setNotices((all) => ({ ...all, [bookmark.id]: { text: i18n.t('shell:clipper.shortTextSaved') } }));
       }
     } catch (err) {
+      if (!token.current()) return;
       const reason = (err as { reason?: ClipErrorReason }).reason ?? 'failed';
       const notice = noticeFor(reason);
       setNotices((all) => ({ ...all, [bookmark.id]: notice }));
@@ -125,21 +146,26 @@ export function useClipper({
     } finally {
       setJob(bookmark.id, null);
     }
-  }, [jobs, token, writeNote, flashToast]);
+  }, [jobs, token, writeNote, flashToast, imageStoreRef]);
 
   /** The window saved a clip: only the note, which names its page in
    *  `clipSource`; a second bookmark item would double every clip. */
-  const saveFromWindow = useCallback(async (url: string, saved: SavedClip): Promise<void> => {
-    const note = await writeNote(url, saved);
-    revealNote(note);
-  }, [writeNote, revealNote]);
+  const saveFromWindow = useCallback(async (url: string, saved: SavedClip, open: () => boolean): Promise<void> => {
+    const note = await writeNote(url, saved, open);
+    if (!open() || !token.current()) return;
+    if (clipWindow?.onCreated) clipWindow.onCreated(note.id);
+    else revealNote(note);
+  }, [writeNote, revealNote, token, clipWindow]);
 
   /** The page could not be clipped: the bookmark is kept as the fallback. */
-  const keepBookmark = useCallback(async (url: string): Promise<void> => {
-    await ensureBookmark(url);
+  const keepBookmark = useCallback(async (url: string, open: () => boolean): Promise<void> => {
+    const bookmark = await ensureBookmark(url, open);
+    if (!open() || !token.current()) return;
     await refresh();
+    if (!open() || !token.current()) return;
+    if (bookmark) clipWindow?.onCreated?.(bookmark.id);
     void runSync();
-  }, [ensureBookmark, refresh, runSync]);
+  }, [ensureBookmark, refresh, runSync, token, clipWindow]);
 
   return {
     jobs,
@@ -147,13 +173,12 @@ export function useClipper({
     clipNoteFor,
     clipNoteForUrl,
     saveBookmarkAsNote,
-    windowOpen,
-    windowUrl,
-    openClipWindow: (url = '') => {
-      setWindowUrl(url);
-      setWindowOpen(true);
-    },
-    closeClipWindow: () => setWindowOpen(false),
+    windowOpen: clipWindow !== null,
+    imageStoreRef,
+    windowUrl: clipWindow?.url ?? '',
+    onCreated: clipWindow?.onCreated,
+    openClipWindow: (url = '', onCreated?: (id: string) => void) => setClipWindow({ url, onCreated }),
+    closeClipWindow: () => setClipWindow(null),
     saveFromWindow,
     keepBookmark,
     token,

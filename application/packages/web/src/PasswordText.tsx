@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ChangeEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type ClipboardEvent, type RefObject } from 'react';
 import { passwordCharClass, type PasswordCharClass, type Strength } from './passwordGen';
 import { StrengthLine } from './PasswordStrengthLine';
 
@@ -76,15 +76,32 @@ const PAINTED_OVER = {
   caretColor: 'rgb(var(--pn-text))',
 } as const;
 
-/** The copy wears the field's own class string, so the two layers can never
- *  disagree about padding, face, size or border width. What it must not
- *  inherit is the paint: an inline value beats any class, whatever order
- *  the utilities land in. */
+/** Both layers need identical spacing. Keep important background styles
+ *  off their shared classes so the copy cannot hide the caret or selection. */
 const COPY_PAINT = { borderColor: 'transparent', background: 'transparent' } as const;
 
+/** Reveal and Apply hand the keyboard back to the field, even when
+ *  closing the generator has to mount the form again. */
+export function usePasswordReveal() {
+  const [revealed, setRevealed] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  const focusRequested = useRef(false);
+  useLayoutEffect(() => {
+    if (!focusRequested.current) return;
+    focusRequested.current = false;
+    input.current?.focus({ preventScroll: true });
+  });
+  return [revealed, (show: boolean) => {
+    focusRequested.current = true;
+    setRevealed(show);
+  }, input] as const;
+}
+
 export function PasswordField({
+  inputRef: externalRef,
   value,
   onChange,
+  onPaste,
   revealed,
   disabled,
   placeholder,
@@ -93,8 +110,10 @@ export function PasswordField({
   maxLength,
   strength,
 }: {
+  inputRef?: RefObject<HTMLInputElement | null>;
   value: string;
   onChange: (e: ChangeEvent<HTMLInputElement>) => void;
+  onPaste?: (e: ClipboardEvent<HTMLInputElement>) => void;
   revealed: boolean;
   disabled?: boolean;
   placeholder?: string;
@@ -106,7 +125,8 @@ export function PasswordField({
   /** A login's password rating, drawn as a line inside the field's bottom edge. */
   strength?: Strength | null;
 }) {
-  const inputRef = useRef<HTMLInputElement>(null);
+  const localRef = useRef<HTMLInputElement>(null);
+  const inputRef = externalRef ?? localRef;
   const copyRef = useRef<HTMLDivElement>(null);
   const box = `${fieldClass} font-mono`;
 
@@ -116,7 +136,7 @@ export function PasswordField({
     const copy = copyRef.current;
     if (input && copy) copy.scrollLeft = input.scrollLeft;
   };
-  useEffect(followScroll, [value, revealed]);
+  useEffect(followScroll, [value, revealed, inputRef]);
 
   return (
     <div className="relative flex-1 min-w-0">
@@ -127,6 +147,7 @@ export function PasswordField({
         dir="ltr" /* rtl-ok: a secret is a code, never reordered */
         value={value}
         onChange={onChange}
+        onPaste={onPaste}
         onScroll={followScroll}
         placeholder={placeholder}
         disabled={disabled}

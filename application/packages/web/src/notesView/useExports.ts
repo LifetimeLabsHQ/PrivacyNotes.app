@@ -1,4 +1,5 @@
-import { useEffect, useRef, type Dispatch, type MutableRefObject, type SetStateAction } from 'react';
+import { importSession } from '../import/importSession';
+import { useCallback, useEffect, useRef, type Dispatch, type MutableRefObject, type SetStateAction } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { SupabaseClient } from '@notes/shared';
 import type { LocalNote } from '../db';
@@ -9,12 +10,16 @@ import type { BulkExportResult, ExportStep, ExportStepName, MissingBlob } from '
 import { setExportStep } from '../ExportProgressModal';
 import { holdLockReload } from '../lockReload';
 import { RESTORE_WAIT_LINE, restoreGateNow } from '../pullState';
-import { carriedSettings, remapFolderLooks, settingsAfterRestore, type RawCarriedSettings } from '../backupRestore';
+import { carriedSettings, remapFolderLooks, remapRestoredNotes, settingsAfterRestore, type RawCarriedSettings } from '../backupRestore';
 import type { ImageStore } from '../imageStore';
 import type { AttachmentStore } from '../attachmentStore';
 import type { UserSettings } from '../userSettings';
-import { isChunkLoadError, prefetchChunk } from '../chunkLoad';
-import { proUnlocked } from '../demo';
+import { isChunkLoadError, prefetchWhenOnline } from '../chunkLoad';
+import { isDemoMode, proUnlocked } from '../demo';
+import { PUBKEY_OWNER_KEY, currentOwner, ownsLocalData } from '../authStorage';
+import { signInStamp, signedOutSince, type SignInStamp } from '../liveSignIn';
+import { wipeGeneration } from '../lockWipe';
+import type { SaveSignal } from '../saveFile';
 import type { ParsedSettingsBackup, SettingsResetScope } from '../settingsBackup';
 // Set before the lazy drawing export chunk loads.
 import '../drawing/assetPath';
@@ -41,7 +46,15 @@ export interface ExportProgress {
   /** A full backup of everything just finished. The window offers the
    *  automatic one under it. */
   fullBackup?: boolean;
+  confirmPrint?: (answer: boolean) => void;
 }
+
+export type MergeRestoredSettings = (
+  settings: RawCarriedSettings,
+  savedToFinal: ReadonlyMap<string, string>,
+  approve: (before: UserSettings, after: UserSettings) => boolean,
+  since?: SignInStamp,
+) => void;
 
 export function useExports({
   supabase,
@@ -50,42 +63,62 @@ export function useExports({
   mutateSettings,
   imageStoreRef,
   attachmentStoreRef,
-  setExportProgress,
+  setExportProgress: showProgress,
+  trackersVisible = true,
 }: {
   supabase: SupabaseClient;
-  auth: { encryptionKey: Uint8Array; isPro?: boolean };
+  auth: { pubkey?: string; encryptionKey: Uint8Array; isPro?: boolean };
   userSettings: UserSettings;
-  mutateSettings: (updater: (prev: UserSettings) => UserSettings) => void;
+  mutateSettings: (updater: (prev: UserSettings) => UserSettings, since?: SignInStamp) => void;
   imageStoreRef: MutableRefObject<ImageStore | null>;
   attachmentStoreRef: MutableRefObject<AttachmentStore | null>;
   setExportProgress: Dispatch<SetStateAction<ExportProgress | null>>;
+  trackersVisible?: boolean;
 }) {
   const { t } = useTranslation('notes');
+  const pendingPrint = useRef<ExportProgress['confirmPrint']>(undefined);
+  const exportNumber = useRef(0);
+  const setExportProgress = (next: ExportProgress | null) => {
+    pendingPrint.current?.(false);
+    pendingPrint.current = next?.confirmPrint;
+    showProgress(next);
+  };
   // The bulk export that has the progress window open. Cancel, the X and
   // Escape abort it and close the window at once; the export stops at its
   // next step and saves nothing.
   const bulkAbortRef = useRef<AbortController | null>(null);
+  const retireExport = useCallback(() => {
+    exportNumber.current++;
+    pendingPrint.current?.(false);
+    pendingPrint.current = undefined;
+    bulkAbortRef.current?.abort();
+    bulkAbortRef.current = null;
+  }, []);
+  useEffect(() => {
+    const changed = (event: StorageEvent) => {
+      if (!isDemoMode() && (event.key === null || (event.key === PUBKEY_OWNER_KEY && event.newValue !== auth.pubkey))) {
+        bulkAbortRef.current?.abort();
+      }
+    };
+    window.addEventListener('storage', changed);
+    return () => {
+      window.removeEventListener('storage', changed);
+      retireExport();
+    };
+  }, [auth.pubkey, retireExport]);
   // export.ts, with the renderer it pulls in, loads on the first export and
   // not at boot. It is fetched a few seconds after sign-in so an export made
   // offline later still works: nothing else caches the chunk. Offline at that
   // moment, it is fetched when the connection is back.
-  useEffect(() => {
-    const prefetch = () => prefetchChunk(loadExport);
-    const id = window.setTimeout(() => {
-      if (navigator.onLine) prefetch();
-      else window.addEventListener('online', prefetch, { once: true });
-    }, 4000);
-    return () => {
-      window.clearTimeout(id);
-      window.removeEventListener('online', prefetch);
-    };
-  }, []);
+  useEffect(() => prefetchWhenOnline(loadExport, 4000), []);
   // Export wrappers - identical to the raw functions in ./export but they
   // also fire an anonymous admin_events row (`export` + format, no content or
   // pubkey) so we can see which export paths users use.
   // Every one routes through runExport, which owns the failure UI: without a
   // shared catch, an Android export that saved 0 bytes looks like one that worked.
   const runExport = async (format: ExportSource | null, run: () => Promise<void>) => {
+    exportNumber.current++;
+    if (pendingPrint.current) setExportProgress(null);
     try {
       await run();
       if (format) recordAdminEvent(supabase, 'export', format);
@@ -118,7 +151,7 @@ export function useExports({
     runExport('md', async () => {
       const ex = await loadExport();
       reportMissing(
-        await ex.exportSingleMarkdown(n, imageStoreRef.current, userSettings.folders, attachmentStoreRef.current),
+        await ex.exportSingleMarkdown(n, imageStoreRef.current, userSettings.folders, attachmentStoreRef.current, trackersVisible),
         ex.describeMissing,
       );
     });
@@ -131,7 +164,7 @@ export function useExports({
     runExport('html', async () => {
       const ex = await loadExport();
       reportMissing(
-        await ex.exportSingleHtml(n, imageStoreRef.current, userSettings.folders, attachmentStoreRef.current, noteColorSettings(), titleOnly),
+        await ex.exportSingleHtml(n, imageStoreRef.current, userSettings.folders, attachmentStoreRef.current, noteColorSettings(), titleOnly, trackersVisible),
         ex.describeMissing,
       );
     });
@@ -141,7 +174,7 @@ export function useExports({
     runExport(null, async () => {
       const ex = await loadExport();
       reportMissing(
-        await ex.exportSingleImage(n, format, imageStoreRef.current, userSettings.folders, attachmentStoreRef.current, titleOnly, noteColorSettings()),
+        await ex.exportSingleImage(n, format, imageStoreRef.current, userSettings.folders, attachmentStoreRef.current, titleOnly, noteColorSettings(), trackersVisible),
         ex.describeMissing,
       );
     });
@@ -150,7 +183,7 @@ export function useExports({
     runExport(null, async () => {
       const ex = await loadExport();
       reportMissing(
-        await ex.exportSingleDocx(n, imageStoreRef.current, userSettings.folders, attachmentStoreRef.current, titleOnly, noteColorSettings()),
+        await ex.exportSingleDocx(n, imageStoreRef.current, userSettings.folders, attachmentStoreRef.current, titleOnly, noteColorSettings(), trackersVisible),
         ex.describeMissing,
       );
     });
@@ -194,13 +227,23 @@ export function useExports({
   const runBulkExport = async (
     format: ExportSource | null,
     steps: (ex: typeof import('../export')) => readonly ExportStepName[],
-    run: (signal: AbortSignal, onProgress: (at: ExportStep) => void) => Promise<BulkExportResult>,
+    run: (signal: SaveSignal, onProgress: (at: ExportStep) => void) => Promise<BulkExportResult>,
     fullBackup = false,
   ) => {
     bulkAbortRef.current?.abort();
     const controller = new AbortController();
     bulkAbortRef.current = controller;
-    const { signal } = controller;
+    const stamp = signInStamp();
+    const generation = wipeGeneration();
+    const owner = currentOwner();
+    const signal: SaveSignal = {
+      throwIfAborted() {
+        if (generation !== wipeGeneration() || signedOutSince(stamp) ||
+            (owner !== null && owner !== currentOwner()) ||
+            (!isDemoMode() && auth.pubkey && !ownsLocalData(auth.pubkey))) controller.abort();
+        controller.signal.throwIfAborted();
+      },
+    };
     setExportStep(undefined);
     setExportProgress({ status: '', done: false });
     await runExport(format, async () => {
@@ -208,6 +251,7 @@ export function useExports({
       signal.throwIfAborted();
       setExportProgress({ status: '', done: false, steps: steps(ex) });
       const { missing, savedPath, cancelled } = await run(signal, setExportStep);
+      signal.throwIfAborted();
       // A dismissed Save As dialog wrote nothing: the window closes as a
       // cancel does, and no export is counted.
       if (cancelled) {
@@ -216,25 +260,28 @@ export function useExports({
       }
       setExportProgress({ status: ex.describeMissing(missing), done: true, savedPath, fullBackup });
     });
-    if (bulkAbortRef.current === controller) bulkAbortRef.current = null;
+    if (bulkAbortRef.current === controller) {
+      bulkAbortRef.current = null;
+      if (controller.signal.aborted) setExportProgress(null);
+    }
   };
   /** Closes the progress window; a running bulk export stops with it. */
   const closeExportProgress = () => {
-    bulkAbortRef.current?.abort();
-    bulkAbortRef.current = null;
-    setExportProgress(null);
+    retireExport();
+    showProgress(null);
   };
+  const zipSettings = () => ({ ...carriedSettings(userSettings), protectedViews: userSettings.protectedViews });
   // A picked set passes `privacynotes-selection`, so its file never reads
   // as a full backup.
   const exportAllMarkdownZip = (ns: LocalNote[], fileStem?: string) =>
     runBulkExport('md-zip', (ex) => ex.FULL_BACKUP_STEPS, async (signal, onProgress) =>
-      (await loadExport()).exportAllMarkdownZip(ns, imageStoreRef.current, attachmentStoreRef.current, onProgress, userSettings.folders, carriedSettings(userSettings), signal, fileStem), !fileStem);
+      (await loadExport()).exportAllMarkdownZip(ns, imageStoreRef.current, attachmentStoreRef.current, onProgress, userSettings.folders, zipSettings(), signal, fileStem), !fileStem);
   const exportNotesMarkdownZip = (ns: LocalNote[]) =>
     runBulkExport('md-zip', (ex) => ex.FULL_BACKUP_STEPS, async (signal, onProgress) =>
       (await loadExport()).exportNotesMarkdownZip(ns, imageStoreRef.current, attachmentStoreRef.current, onProgress, userSettings.folders, signal));
   const exportEncryptedFullBackup = (ns: LocalNote[]) =>
     runBulkExport('encrypted-zip', (ex) => ex.FULL_BACKUP_STEPS, async (signal, onProgress) =>
-      (await loadExport()).exportEncryptedFullBackup(ns, imageStoreRef.current, attachmentStoreRef.current, auth.encryptionKey, onProgress, userSettings.folders, carriedSettings(userSettings), signal), true);
+      (await loadExport()).exportEncryptedFullBackup(ns, imageStoreRef.current, attachmentStoreRef.current, auth.encryptionKey, onProgress, userSettings.folders, zipSettings(), signal), true);
   /** Decrypt a picked .pnbackupz into the plain full-backup zip. The
    *  modal then runs it through the NORMAL zip restore flow - preview,
    *  quota preflight and blob restore all reuse. Errors arrive already
@@ -249,22 +296,34 @@ export function useExports({
   };
   const exportAllHtmlZip = (ns: LocalNote[], fileStem?: string) =>
     runBulkExport('html-zip', (ex) => ex.HTML_ARCHIVE_STEPS, async (signal, onProgress) =>
-      (await loadExport()).exportAllHtmlZip(ns, imageStoreRef.current, userSettings.folders, onProgress, attachmentStoreRef.current, signal, fileStem, noteColorSettings()));
+      (await loadExport()).exportAllHtmlZip(ns, imageStoreRef.current, userSettings.folders, onProgress, attachmentStoreRef.current, signal, fileStem, noteColorSettings(), userSettings.protectedViews));
   const exportAllDocxZip = (ns: LocalNote[], fileStem?: string) =>
     runBulkExport(null, (ex) => ex.HTML_ARCHIVE_STEPS, async (signal, onProgress) =>
-      (await loadExport()).exportAllDocxZip(ns, imageStoreRef.current, userSettings.folders, onProgress, attachmentStoreRef.current, signal, fileStem, noteColorSettings()));
+      (await loadExport()).exportAllDocxZip(ns, imageStoreRef.current, userSettings.folders, onProgress, attachmentStoreRef.current, signal, fileStem, noteColorSettings(), userSettings.protectedViews));
   const exportAllJson = (ns: LocalNote[]) =>
-    runExport('json', async () => (await loadExport()).exportAllJson(ns, userSettings.folders, userSettings.itemStyles, userSettings.customThemes, userSettings.factors, userSettings.customHabits, userSettings.customIcons, userSettings.spaceSlots));
+    runExport('json', async () => (await loadExport()).exportAllJson(ns, userSettings.folders, userSettings.itemStyles, userSettings.customThemes, userSettings.factors, userSettings.customHabits, userSettings.customIcons, userSettings.spaceSlots, userSettings.themeIcons));
   const exportEncryptedBackup = (ns: LocalNote[]) =>
     runExport('encrypted', async () =>
-      (await loadExport()).exportEncryptedBackup(ns, auth.encryptionKey, userSettings.folders, userSettings.itemStyles, userSettings.customThemes, userSettings.factors, userSettings.customHabits, userSettings.customIcons, userSettings.spaceSlots));
+      (await loadExport()).exportEncryptedBackup(ns, auth.encryptionKey, userSettings.folders, userSettings.itemStyles, userSettings.customThemes, userSettings.factors, userSettings.customHabits, userSettings.customIcons, userSettings.spaceSlots, userSettings.themeIcons));
+  const vaultOmissionLines = (omittedFiles: number, omittedReminders: number): string[] => [
+    ...(omittedFiles > 0 ? [t('importExport:export.vaultOmittedFiles', { count: omittedFiles })] : []),
+    ...(omittedReminders > 0 ? [t('importExport:export.vaultOmittedReminders', { count: omittedReminders })] : []),
+  ];
   const exportVault = (ns: LocalNote[]) =>
-    runExport('vault', async () => (await loadExport()).exportVaultBitwarden(ns, userSettings.folders));
+    runExport('vault', async () => {
+      const { omittedFiles, omittedReminders } = await (await loadExport()).exportVaultBitwarden(ns, userSettings.folders);
+      const notesOut = vaultOmissionLines(omittedFiles, omittedReminders);
+      if (notesOut.length > 0) setExportProgress({ status: notesOut.join('\n\n'), done: true });
+    });
   const exportVaultCxf = (ns: LocalNote[]) =>
     runExport('vault', async () => {
       // An SSH key the format cannot carry as a key is in the file as text; the window says how many.
-      const { demotedSshKeys } = await (await loadExport()).exportVaultCxf(ns, userSettings.folders);
-      if (demotedSshKeys > 0) setExportProgress({ status: t('importExport:export.cxfDemotedSshKeys', { count: demotedSshKeys }), done: true });
+      const { demotedSshKeys, omittedFiles = 0, omittedReminders = 0 } = await (await loadExport()).exportVaultCxf(ns, userSettings.folders);
+      const notesOut = [
+        ...(demotedSshKeys > 0 ? [t('importExport:export.cxfDemotedSshKeys', { count: demotedSshKeys })] : []),
+        ...vaultOmissionLines(omittedFiles, omittedReminders),
+      ];
+      if (notesOut.length > 0) setExportProgress({ status: notesOut.join('\n\n'), done: true });
     });
   // iOS 26: the same document, handed to another app through the system sheet.
   const exportVaultCxp = (ns: LocalNote[]) =>
@@ -281,16 +340,30 @@ export function useExports({
   const exportContacts = (ns: LocalNote[]) =>
     runExport('contacts', async () => (await loadExport()).exportContactsVcf(ns));
   const exportCalendar = (ns: LocalNote[]) =>
-    runExport('calendar', async () => (await loadExport()).exportCalendarIcs(ns));
+    runExport('calendar', async () => (await loadExport()).exportCalendarIcs(ns, userSettings.protectedViews));
   // Every drawing as a .excalidraw file in one .zip, through the bulk
   // window: pictures are read one by one, and a missing one is reported.
   const exportDrawings = (ns: LocalNote[]) =>
     runBulkExport('drawing', (ex) => ex.DRAWINGS_STEPS, async (signal, onProgress) =>
       (await loadExport()).exportDrawingsZip(ns, imageStoreRef.current, onProgress, signal));
   const printNote = (n: LocalNote, titleOnly = false) =>
-    runExport('pdf', async () =>
-      (await loadExport()).printNote(n, imageStoreRef.current, userSettings.folders, attachmentStoreRef.current, titleOnly, noteColorSettings()));
-  const importEncryptedBackup = async (file: File, foreignPhrase?: string): Promise<{ imported: number; updated: number; unchanged: number }> => {
+    runExport('pdf', async () => {
+      const request = exportNumber.current;
+      const ex = await loadExport();
+      await ex.printNote(n, imageStoreRef.current, userSettings.folders, attachmentStoreRef.current, titleOnly, noteColorSettings(),
+        (missing) => new Promise<boolean>((resolve, reject) => {
+          const cancel = () => reject(new DOMException('Print cancelled', 'AbortError'));
+          if (request !== exportNumber.current) return cancel();
+          const confirmPrint = (answer: boolean) => {
+            if (pendingPrint.current !== confirmPrint) return;
+            pendingPrint.current = undefined;
+            if (answer) resolve(true);
+            else cancel();
+          };
+          setExportProgress({ status: ex.describeMissing(missing), done: false, confirmPrint });
+        }), trackersVisible);
+    });
+  const importEncryptedBackup = async (file: File, foreignPhrase?: string, session = importSession(auth.pubkey)): Promise<{ imported: number; updated: number; unchanged: number }> => {
     // The restore matches the backup's notes by id against this device's
     // copy, so it waits for this device's first clean pull (pullState.ts).
     const gate = restoreGateNow();
@@ -329,11 +402,13 @@ export function useExports({
         source: 'privacynotes' as const,
       };
       await ensureImportLogLoaded();
-      const result = await applyImport(parsed);
+      session.check();
+      const result = await applyImport(parsed, undefined, [], undefined, session);
+      session.check();
       if (result.errors.length > 0) throw new Error(result.errors.join('\n'));
       // Settings have no undo, so v3 backup folders, looks, custom themes, and
       // trackers merge only after the note transaction succeeds (backupRestore.ts).
-      mutateSettings((prev) => settingsAfterRestore(prev, backup));
+      mutateSettings((prev) => settingsAfterRestore(prev, remapRestoredNotes(backup, result.restoredIds)), session.stamp);
       recordAdminEvent(supabase, 'import', 'encrypted');
       return {
         imported: result.imported,
@@ -348,12 +423,9 @@ export function useExports({
   /** The looks and custom themes a full backup zip carries, merged as the
    *  .pnbackup restore merges them, with each folder look moved to the id its
    *  folder came back under. */
-  const mergeRestoredSettings = (
-    settings: RawCarriedSettings,
-    savedToFinal: ReadonlyMap<string, string>,
-  ) =>
-    mutateSettings((prev) =>
-      settingsAfterRestore(prev, {
+  const mergeRestoredSettings: MergeRestoredSettings = (settings, savedToFinal, approve, since) =>
+    mutateSettings((prev) => {
+      const next = settingsAfterRestore(prev, {
         itemStyles: remapFolderLooks(settings.itemStyles, savedToFinal),
         spaceSlots: settings.spaceSlots,
         customThemes: settings.customThemes,
@@ -365,13 +437,16 @@ export function useExports({
         customTrackers: settings.customTrackers,
         favoriteTags: settings.favoriteTags,
         calendarFeeds: settings.calendarFeeds,
+        pauseRestoredFeeds: settings.pauseRestoredFeeds,
         dashboard: settings.dashboard,
         defaultTemplates: settings.defaultTemplates,
         // The folder came back under a new id when the vault had lost it.
         agentFolder: typeof settings.agentFolder === 'string' ? savedToFinal.get(settings.agentFolder) ?? settings.agentFolder : undefined,
         trackerSetup: settings.trackerSetup,
-      }),
-    );
+      });
+      // Returning the cache object itself skips the write and the sync generation.
+      return approve(prev, next) ? next : prev;
+    }, since);
   const exportSettingsBackup = async (): Promise<boolean> => {
     let saved = false;
     await runExport('json', async () => {
@@ -401,7 +476,7 @@ export function useExports({
         return next;
       });
       await applyDeviceSettingsBackup(parsed, {
-        allowProThemes: proUnlocked(Boolean(auth.isPro)),
+        allowPro: proUnlocked(Boolean(auth.isPro)),
         customThemes: nextCustomThemes,
         themeIcons: nextThemeIcons,
       });

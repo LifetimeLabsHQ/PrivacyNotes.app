@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@notes/shared';
 import type { BlobBackend } from '../blobStore';
 import type { ObjectStore } from '../ownStorageObjects';
-import { loadWords, noAnswer, ownStorageChoice, ownStorageNow, resetOwnStorage, st, type EmptyJob, type StorageEmptying } from './state';
+import { bindPinnedStore, loadWords, noAnswer, ownStorageChoice, ownStorageNow, resetOwnStorage, st, type EmptyJob, type StorageEmptying } from './state';
 
 /** Holds that keep a pin with no record: O3's emptying of the storage after the account is deleted (PR 3; rule 10), and S10's after the dead man's switch fired. */
 let keepingPin = 0;
@@ -41,7 +41,7 @@ async function dropPin(account: string, still: () => boolean): Promise<void> {
   if (!inNativeShell()) return;
   const { storageStatus, removeStorage } = await import('../ownStorageNative');
   const status = await storageStatus().catch(() => null);
-  if (status?.pinned?.account === account && still()) await removeStorage().catch(() => undefined);
+  if (status?.pinned?.account === account && still()) await removeStorage(account).catch(() => undefined);
 }
 
 /**
@@ -50,17 +50,19 @@ async function dropPin(account: string, still: () => boolean): Promise<void> {
  * holds no pin, the one this page last had open. Null when it holds none it
  * could use.
  */
-async function pinnedTarget(account: string): Promise<{ files: BlobBackend; objects: ObjectStore } | null> {
+async function pinnedTarget(account: string): Promise<{ files: BlobBackend; objects: ObjectStore } | 'again' | null> {
   const { inNativeShell } = await import('../appShell');
   if (!inNativeShell()) {
     const last = st().shown.get(account);
     return last?.use === 'bucket' && st().webSecrets.has(account) ? { files: last.backend, objects: last.objects } : null;
   }
   const { storageStatus } = await import('../ownStorageNative');
-  const status = await storageStatus().catch(() => null);
+  // A failed lookup says nothing about whether this device still holds the pin.
+  const status = await storageStatus().catch(() => 'again' as const);
+  if (status === 'again') return 'again';
   if (!status || status.pinned?.account !== account || status.secret === 'none' || status.secret === 'refused') return null;
   const [{ openStores }, { nativeS3Transport }] = await Promise.all([import('../ownStorageKind'), import('../s3Transport')]);
-  return openStores(status.pinned.kind, account, nativeS3Transport(account, 'pinned'));
+  return openStores(status.pinned.kind, account, bindPinnedStore(account, nativeS3Transport(account, 'pinned', status.pinGeneration)));
 }
 
 /**
@@ -101,6 +103,7 @@ async function notesWereInStorage(account: string): Promise<boolean> {
  */
 async function emptyForFiredSwitch(account: string, supabase: SupabaseClient, current: () => boolean): Promise<'again' | 'started' | false> {
   const target = await armedTarget(account);
+  if (target === 'again') return 'again';
   if (!target) return false;
   const { dmsFiredHere } = await import('../dms');
   let fired: boolean;
@@ -127,9 +130,9 @@ async function emptyForFiredSwitch(account: string, supabase: SupabaseClient, cu
  * files only) empties nothing, since for files only the switch's panel says
  * the files stay.
  */
-async function armedTarget(account: string): Promise<{ files: BlobBackend; objects: ObjectStore } | null> {
+export async function armedTarget(account: string): Promise<{ files: BlobBackend; objects: ObjectStore } | 'again' | null> {
   const target = await pinnedTarget(account);
-  if (!target) return null;
+  if (!target || target === 'again') return target;
   const { loadLocalSettings } = await import('../userSettings');
   if (loadLocalSettings().dmsWipesStorage !== true) return null;
   if (!(await notesWereInStorage(account))) return null;
@@ -229,8 +232,10 @@ export function onStorageEmptying(fn: () => void): () => void {
 export async function emptyingAfterWipe(account: string): Promise<StorageEmptying | null> {
   const running = st().emptying.get(account);
   if (running) return running.state;
-  if (!(await armedTarget(account))) return null;
+  const target = await armedTarget(account);
+  if (!target) return null;
   await loadWords();
+  if (target === 'again') return { phase: 'left', left: null };
   resetOwnStorage(account);
   const c = await ownStorageChoice(account);
   const job = st().emptying.get(account);

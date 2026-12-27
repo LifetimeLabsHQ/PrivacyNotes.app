@@ -1,15 +1,9 @@
-/**
- * Copy from the popup: the clipboard now, and the background clears it after
- * 30 seconds if it still holds the value. A shortcut is not a secret and
- * stays.
- */
+// The worker owns both the write and the deadline, even if the popup closes.
 import { browser } from 'wxt/browser';
 
 export async function copyAndClear(value: string): Promise<boolean> {
   try {
-    await navigator.clipboard.writeText(value);
-    await browser.runtime.sendMessage({ type: 'copy', text: value, clearAfter: true });
-    return true;
+    return (await browser.runtime.sendMessage({ type: 'copy', text: value, clearAfter: true })) === true;
   } catch {
     return false;
   }

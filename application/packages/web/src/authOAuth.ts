@@ -14,24 +14,23 @@ import {
   setTrustedDevice,
   setTabTrust,
 } from './trustStorage';
-import { detectPlatform, invokeFnWithRetry, readFnErrorBody, type FnError, type Platform } from './devices';
+import { detectPlatform, invokeFnWithRetry, readFnErrorBody, type FnError } from './devices';
 import { appLockArmed, hasLockWrap, isWrappedEnvelope, persistStoredPhrase } from './phraseAtRest';
 import { requestCode } from './releaseNotice';
 import { APP_ORIGIN, isApexHost } from './hosts';
 import {
   PHRASE_STORAGE_KEY,
   OAUTH_FLAG_KEY,
-  OAUTH_APP_LINK_REDIRECT,
-  OAUTH_DESKTOP_RETURN,
   switchWouldWipe,
   hasLocalAccountState,
   PUBKEY_OWNER_KEY,
 } from './authStorage';
+import { isOAuthCallbackUrl, nativeOAuthRedirect } from './authOAuthRedirect';
 import { logAuthEvent } from './authDiag';
-import { signInStamp, signOutFinishSettled, type SignInStamp } from './liveSignIn';
+import { isLivePhrase, signedOutSince, signInStamp, signOutFinishSettled, type SignInStamp } from './liveSignIn';
 import { ensureLevel2, MfaCancelledError, mfaSessionIdentity } from './mfaStep';
 import { consumeOAuthPending, markOAuthPending } from './oauthPending';
-import { holdLocalDataLock } from './localDataLock';
+import { beginLocalDataUse, holdLocalDataLock } from './localDataLock';
 import { exchangeAccountOAuth, type AccountOAuthProvider } from './accountOAuth';
 import { openExternalAsync } from './openExternal';
 import { takeDeepLinks } from './deepLinks';
@@ -66,47 +65,7 @@ export async function custodialPhraseMatchesAccount(
   return phraseSignsFor(phrase, expectedPubkey, true);
 }
 
-/**
- * The redirect a native build asks the auth server to return to.
- *
- * Android and iOS get the same https address: on Android an App Link, which
- * the operating system hands only to the package and signing certificate
- * named in assetlinks.json; on iOS the callback the in-app auth sheet
- * completes on, which iOS grants only to the app whose entitlement names the
- * host. Desktop gets a page on our own origin, because no desktop operating
- * system can say which application owns a custom scheme; the person carries
- * the code back from there.
- *
- * Every one of these is a return address that no other application can
- * silently receive. No native build asks for the custom scheme.
- */
-export function nativeOAuthRedirect(platform: Platform): string {
-  if (platform === 'desktop') return OAUTH_DESKTOP_RETURN;
-  return OAUTH_APP_LINK_REDIRECT;
-}
-
-/**
- * True when a URL the OS handed the app is the OAuth callback this platform
- * asked for.
- *
- * The deep-link plugin emits every opened URL, and the desktop build claims
- * Markdown files, so a note opened during a pending sign-in arrives at the
- * same handler. The expected form comes from the redirect the app gives
- * providers, so the two cannot drift apart: one exact https origin and path,
- * with the code in the query. A custom-scheme URL has no origin and never
- * matches, so the scheme the desktop builds register cannot reach the
- * exchange. Desktop asks for a page rather than a deep link, so no
- * callback URL reaches this function there at all.
- */
-export function isOAuthCallbackUrl(rawUrl: string, platform: Platform): boolean {
-  try {
-    const url = new URL(rawUrl);
-    const expected = new URL(nativeOAuthRedirect(platform));
-    return url.origin === expected.origin && url.pathname === expected.pathname;
-  } catch {
-    return false;
-  }
-}
+export { isOAuthCallbackUrl, nativeOAuthRedirect } from './authOAuthRedirect';
 
 export function useOAuthFlows({
   authenticateWithPhrase,
@@ -125,9 +84,9 @@ export function useOAuthFlows({
     oauthSession?: { accessToken: string; authUid: string },
     freshVault?: boolean,
     captchaToken?: string,
-    startedAt?: SignInStamp,
+    startedAt?: SignInStamp & { afterRegistration?: () => Promise<void>; onProviderProof?: (clear: () => void) => void },
     byHand?: boolean,
-  ) => Promise<boolean>;
+  ) => Promise<'authenticated' | 'device_limit_reached' | 'revoked' | 'skipped'>;
   /**
    * Asks the person whether the account already on this device may be
    * cleared. The provider renders it, because this hook runs inside an
@@ -151,6 +110,24 @@ export function useOAuthFlows({
     // broker preflight before boot reaches this listener and never
     // auto-exchange inside SDK initialization.
     let handled = false;
+
+    function beginHydration() {
+      handled = true;
+      // Drop a bare "#" left in the address.
+      const h = window.location.hash;
+      if (h === '' || h === '#') {
+        history.replaceState(null, '', window.location.pathname + window.location.search || '/');
+      }
+    }
+
+    function hydrationFailed(err: unknown) {
+      console.error('OAuth session hydrate failed:', err);
+      // Re-arm so a retry can hydrate without restarting. Falling back to
+      // onboarding would make a failed restore look like a sign-out.
+      handled = false;
+      setAuth({ status: 'oauth_hydrate_failed', trust: true });
+    }
+
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       (event, session) => {
         // Callback exchanges own hydration, including managed canonical
@@ -188,27 +165,12 @@ export function useOAuthFlows({
           // (handleNativeOAuthCallback), which is always registered even
           // when this boot-path listener is not. Web hydrates here.
           if (detectPlatform() !== 'web') return;
-          handled = true;
-          // Drop a bare "#" left in the address.
-          const h = window.location.hash;
-          if (h === '' || h === '#') {
-            history.replaceState(null, '', window.location.pathname + window.location.search || '/');
-          }
+          beginHydration();
           // Not a sign-in made by hand: under PKCE that one arrives through
           // the exchange, so what reaches this listener is the library
           // announcing a session it found, which must not bring back a
           // device the owner removed (beta.privacynotes.app #213 item 9).
-          hydrateFromOAuthSession(session.access_token, /*trust*/ true, undefined, undefined, /*byHand*/ false, 'found').catch(
-            (err) => {
-              console.error('OAuth session hydrate failed:', err);
-              // Re-arm so a retry can hydrate without restarting.
-              handled = false;
-              // Loud, not silent: falling back to onboarding here made
-              // an unexpected hydrate failure look like a signed-out
-              // state.
-              setAuth({ status: 'oauth_hydrate_failed', trust: true });
-            },
-          );
+          hydrateFromOAuthSession(session.access_token, /*trust*/ true, undefined, undefined, /*byHand*/ false, 'found').catch(hydrationFailed);
         } else if (event === 'INITIAL_SESSION' && !session) {
           // An unhandled ?code= here has no callback owned by this boot.
           // The normal preflight path runs before this listener. Drop it from
@@ -238,24 +200,8 @@ export function useOAuthFlows({
           handled = true;
           setAuth({ status: 'onboarding' });
         } else if (event === 'INITIAL_SESSION' && session && eligible) {
-          // Session was already in storage (e.g. second reload after
-          // OAuth). Process it the same way.
-          handled = true;
-          const h2 = window.location.hash;
-          if (h2 === '' || h2 === '#') {
-            history.replaceState(null, '', window.location.pathname + window.location.search || '/');
-          }
-          hydrateFromOAuthSession(session.access_token, /*trust*/ true, undefined, undefined, false, 'start').catch(
-            (err) => {
-              console.error('OAuth session hydrate failed:', err);
-              // Re-arm so a retry can hydrate without restarting.
-              handled = false;
-              // Loud, not silent: falling back to onboarding here made
-              // an unexpected hydrate failure look like a signed-out
-              // state.
-              setAuth({ status: 'oauth_hydrate_failed', trust: true });
-            },
-          );
+          beginHydration();
+          hydrateFromOAuthSession(session.access_token, /*trust*/ true, undefined, undefined, false, 'start').catch(hydrationFailed);
         } else if (event === 'INITIAL_SESSION') {
           // Non-OAuth session (e.g. stale anonymous session with no
           // stored phrase). Treat as onboarding.
@@ -280,9 +226,7 @@ export function useOAuthFlows({
    *       automatically. 1-click sign-in on any device.
    *
    *   (b) Existing OAuth user without custodial phrase (self-custody):
-   *       route to phrase entry / QR sign-in. Legacy oauth-phrase
-   *       fallback for pre-v0.152.0 users still applies during the
-   *       migration window.
+   *       route to phrase entry / QR sign-in.
    *
    *   (c) New OAuth user (no pubkey on file): park in the
    *       `oauth_custody_choice` state so the onboarding UI can
@@ -298,6 +242,7 @@ export function useOAuthFlows({
   // `wait`: the person said they do not have their other device, so the
   // release may start its wait (custodial_release_approval).
   async function hydrateFromOAuthSession(accessToken: string, trust: boolean, verifiedProvider?: AccountOAuthProvider, expectedGeneration?: number, byHand = true, cause: 'start' | 'found' | 'retry' = 'start', wait = false) {
+    const finishUse = beginLocalDataUse();
     return withBackendNetworkAllowed(async () => {
     // Abort marker: true once the user has started their own phrase
     // sign-in (or one is mid-flight). Checked before every side effect
@@ -311,12 +256,9 @@ export function useOAuthFlows({
     // no sign-out began during the lookups ahead of it (liveSignIn.ts).
     const startedAt = signInStamp();
 
-    // Asked before the flag is written, so a start wipe that ends now sees a
-    // sign-in waiting and keeps it (localDataLock.ts).
-    void holdLocalDataLock();
     await signOutFinishSettled();
     if (superseded()) return;
-    setTrustedDevice(trust);
+    setTabTrust(trust);
 
     // Existing user? Check app_metadata.pubkey, written by link-pubkey
     // on first signup. This claim is service-role-only (not user-
@@ -473,31 +415,27 @@ export function useOAuthFlows({
           // Custodial user - 1-click sign-in! Pass the OAuth session
           // explicitly so _authenticateWithPhrase never falls through
           // to signInAnonymously (#131).
+          let clearHandover: (() => void) | undefined;
+          const onProviderProof = (clear: () => void) => { clearHandover = clear; };
           const ran = await authenticateWithPhrase(custodialPhrase, 'oauth', true, {
             accessToken,
             authUid,
-          }, false, undefined, startedAt, byHand);
-          // A swallowed call (mutex held by a concurrent handshake)
-          // must not persist anything: the phrase write below lands in
-          // shared storage and would stomp the account the OTHER
-          // handshake is signing in. That flow owns the UI - stand
-          // down. Same discipline as completeCustodyChoice (v0.262.3).
-          if (!ran) {
-            console.warn('[oauth] custodial sign-in skipped: another sign-in is in progress');
-            return;
+          }, false, undefined, { ...startedAt, afterRegistration: persist, onProviderProof }, byHand);
+          if (ran !== 'authenticated' || superseded()) return;
+          await persist();
+
+          async function persist() {
+            if (signedOutSince(startedAt) || !isLivePhrase(custodialPhrase)) return;
+            setTrustedDevice(trust);
+            if (appLockArmed()) {
+              logAuthEvent('auth:phrase-persist-skipped-applock');
+            } else {
+              logAuthEvent('auth:phrase-persisted', { by: 'oauth-hydrate' });
+              const saved = await persistStoredPhrase(custodialPhrase, { startedAt });
+              if (saved && !signedOutSince(startedAt) && isLivePhrase(custodialPhrase)) clearHandover?.();
+            }
+            if (!signedOutSince(startedAt) && isLivePhrase(custodialPhrase)) trustAwareStorage.setItem(OAUTH_FLAG_KEY, '1');
           }
-          // Arming the app lock strips the stored phrase on purpose, so
-          // that the PIN or the fingerprint really is the only door.
-          // Writing it back here would re-open that door on a device
-          // whose owner closed it, and nothing would say so. The phrase
-          // sign-in has always asked; this path reaches the same write.
-          if (appLockArmed()) {
-            logAuthEvent('auth:phrase-persist-skipped-applock');
-          } else {
-            logAuthEvent('auth:phrase-persisted', { by: 'oauth-hydrate' });
-            await persistStoredPhrase(custodialPhrase);
-          }
-          trustAwareStorage.setItem(OAUTH_FLAG_KEY, '1');
         } catch (err) {
           // The server just proved this user IS custodial - a failure
           // here (register-device, link-pubkey, network) must NEVER
@@ -581,7 +519,7 @@ export function useOAuthFlows({
 
     // Fallback: no auth.uid (shouldn't happen, but be safe)
     setAuth({ status: 'onboarding' });
-    });
+    }).finally(finishUse);
   }
 
   /**
@@ -597,6 +535,7 @@ export function useOAuthFlows({
    */
   async function signInWithOAuth(provider: OAuthProvider) {
     return withBackendNetworkAllowed(async () => {
+    let cancel: (() => void) | undefined;
     try {
       await signOutFinishSettled();
       userAuthGen.current++;
@@ -631,23 +570,15 @@ export function useOAuthFlows({
         // is fresh and unconsumed, so it must exist before the browser or the
         // iOS sheet can send one back. One call covers every platform: the
         // iOS branch below feeds the same handler.
-        markOAuthPending();
-        // iOS presents the flow in-app (ASWebAuthenticationSession) instead
-        // of bouncing to Safari: App Review guideline 4 rejects the external
-        // browser for sign-in (rejected 2026-08-22). The sheet completes on
-        // the https return address above, which iOS grants only to the app
-        // whose associated-domains entitlement names that host, and resolves
-        // with the callback URL, so the deep-link listener below never fires
-        // for it and the same handler runs either way. The host and path are
-        // read off the address the provider was given, so the two cannot
-        // drift. Android and desktop keep the system browser: Custom Tabs is
-        // not required there, and desktop has no in-app equivalent.
+        cancel = markOAuthPending();
+        // App Review requires in-app sign-in. The iOS sheet returns the callback
+        // directly and binds it to the app's associated HTTPS host and path.
         if (platform === 'ios') {
           const { invoke } = await import('@tauri-apps/api/core');
           const returnTo = new URL(nativeOAuthRedirect(platform));
           try {
             const callbackUrl = await invoke<string>(
-              'plugin:auth-session|start',
+              'start_auth_session',
               {
                 authUrl: data.url,
                 callbackHost: returnTo.hostname,
@@ -657,6 +588,7 @@ export function useOAuthFlows({
             void handleNativeOAuthCallback(callbackUrl);
             return { ok: true as const };
           } catch (e) {
+            cancel();
             // The plugin rejects with the plain string 'user_cancelled' when
             // the user dismisses the sheet. That is not an error: reset the
             // buttons silently (empty string renders no error line).
@@ -674,51 +606,31 @@ export function useOAuthFlows({
         return { ok: true as const, awaitPastedCode: platform === 'desktop' };
       }
 
-      markOAuthPending();
+      cancel = markOAuthPending();
       const { error } = await supabase.auth.signInWithOAuth({
         provider,
         options: {
           // Land back on the same origin. The mount effect handles the
           // session hydration, so we don't need a bespoke callback URL.
-          // Except on the apex: sessions live on the app host since the
-          // domain-split retirement, so any OAuth that still starts
-          // from an apex context must land on use.privacynotes.app -
-          // otherwise the return mints a session onto the origin we
-          // just retired (the auth logs caught exactly that on
-          // 2026-08-24, hours after the landing CTAs were redirected).
+          // Apex sign-ins must return to the app origin where the session lives.
           redirectTo: isApexHost() ? APP_ORIGIN : window.location.origin,
         },
       });
-      if (error) return { ok: false as const, error: error.message };
+      if (error) {
+        cancel();
+        return { ok: false as const, error: error.message };
+      }
       return { ok: true as const };
     } catch (err) {
+      cancel?.();
       return { ok: false as const, error: (err as Error).message };
     }
     });
   }
 
-  // Receives the OAuth redirect on native (Tauri) after the system browser
-  // completes sign-in. Exchanges the PKCE ?code= off the deep link for a
-  // session, then hydrates directly (this handler owns native OAuth
-  // hydration). Tokens in the URL fragment are never read: the
-  // client runs PKCE, so a real return never carries them, and a URL that
-  // does is not ours.
-  //
-  // Any URL the OS hands the app reaches this handler, and some are open to
-  // the world: the desktop builds register the privacynotes:// scheme, which
-  // any web page can send behind one "Open PrivacyNotes?" prompt. Two locks
-  // keep a foreign URL out. The pending-
-  // sign-in marker: the URL is acted on only when signInWithOAuth started a
-  // flow within the marker's time limit, at most once per flow, and never
-  // while a signed-in phrase is stored; anything else is dropped before it
-  // is parsed, with a breadcrumb and no other side effect, because silence
-  // gives a rogue link no oracle. And PKCE: a code is single-use and
-  // exchangeable only with the verifier this install stored when it built
-  // the authorize URL, so a code minted for anyone else fails the exchange.
-  // Either failure lands a legitimate flow on the retry screen instead of a
-  // hang. What both locks protect is the owner-mismatch wipe in
-  // authenticateWithPhrase: a URL that installs another account's session
-  // would otherwise destroy this device's local data and stored phrase.
+  // An unsolicited link could switch accounts and wipe local data. Require a
+  // fresh, single-use sign-in marker and a PKCE code bound to this install's
+  // verifier. Accepting tokens from the fragment would bypass PKCE
   async function handleNativeOAuthCallback(rawUrl: string) {
     // Anything that is not the callback this platform asked for is somebody
     // else's URL, and the marker is worth one acceptance per flow: spending
@@ -733,7 +645,6 @@ export function useOAuthFlows({
     // Consumed synchronously, before the first await: two deliveries of one
     // URL (onOpenUrl and the resume check can both fire) cannot both pass.
     const gate = consumeOAuthPending();
-    void holdLocalDataLock();
     // Signed in means the vault is open, not merely that a phrase sits on
     // disk. A session the library ends on its own leaves the phrase behind
     // and lands the person on the sign-in screen, and reading the blob alone
@@ -742,18 +653,9 @@ export function useOAuthFlows({
     if (gate !== 'ok' || signedIn) {
       const reason = signedIn ? 'signed-in' : gate;
       logAuthEvent('auth:oauth-callback-refused', { reason });
-      // A marker that was present proves THIS install started the flow, so
-      // the person is watching a button that reads "Redirecting..." and
-      // `Onboarding` resets it only on an error return. Refusing in silence
-      // there strands them for ever: the button stays disabled and the only
-      // way out is restarting the app. Observed on a signed-out phone whose
-      // stored phrase had outlived its session, where the refusal was
-      // `signed-in` and the screen never moved again. A missing marker is
-      // the opposite case, a URL this install never asked for, and it stays
-      // silent, because an answer hands an unsolicited link an oracle.
-      // Never over an open vault: the refusal is right, and the retry
-      // screen in place of the notes ends the session from its Back button
-      // (beta.privacynotes.app #213 item 5).
+      // Stay silent for unsolicited links. A pending sign-in needs the retry
+      // screen to unblock the button. Showing it over an open vault would let
+      // its Back button end the active session.
       if (gate !== 'missing' && !vaultOpenRef.current) {
         setAuth({ status: 'oauth_hydrate_failed', trust: true });
       }
@@ -801,6 +703,7 @@ export function useOAuthFlows({
   async function exchangeAndHydrate(code: string, flowId?: string): Promise<boolean> {
     if (oauthExchangeInFlight.current) return false;
     oauthExchangeInFlight.current = true;
+    const finishUse = beginLocalDataUse();
     let isCurrent = () => false;
     try {
       return await withBackendNetworkAllowed(async () => {
@@ -816,7 +719,7 @@ export function useOAuthFlows({
           trustAwareStorage.getItem(PHRASE_STORAGE_KEY) === storedPhrase && trustAwareStorage.getItem(PUBKEY_OWNER_KEY) === owner;
         // The code verifier must outlive the exchange: no start wipe of another
         // tab (untrustedLeftover.ts) runs while this page holds the lock.
-        await holdLocalDataLock();
+        if (!(await holdLocalDataLock())) throw new MfaCancelledError();
         const result = await exchangeAccountOAuth(supabase, code, { storageKey, flowId, isCurrent });
         if (!isCurrent()) throw new MfaCancelledError();
         const identity = mfaSessionIdentity(result.session);
@@ -837,6 +740,7 @@ export function useOAuthFlows({
       return false;
     } finally {
       oauthExchangeInFlight.current = false;
+      finishUse();
     }
   }
 
@@ -846,12 +750,9 @@ export function useOAuthFlows({
     if (detectPlatform() !== 'web') return false;
     const url = new URL(window.location.href);
     const code = url.searchParams.get('code');
-    if (!code) return false;
+    if (!code || url.searchParams.has('pn_connect')) return false;
     if (oauthExchangeInFlight.current) return true;
-    const webGate = consumeOAuthPending();
-    // A provider return holds the local data lock from here, so no start wipe
-    // in another tab removes its code verifier during the exchange.
-    void holdLocalDataLock();
+    const webGate = url.pathname === '/' ? consumeOAuthPending() : 'missing';
     const clearCode = () => {
       const current = new URL(window.location.href);
       if (current.searchParams.get('code') !== code) return;
@@ -865,6 +766,7 @@ export function useOAuthFlows({
       return false;
     }
     const generation = userAuthGen.current;
+    const finishUse = beginLocalDataUse();
     void (async () => {
       // Old clients did not mark web redirects. They can finish a first
       // login with their PKCE verifier, but cannot replace retained data.
@@ -876,7 +778,7 @@ export function useOAuthFlows({
       await exchangeAndHydrate(code, url.searchParams.get('sb_flow_id') ?? undefined);
     })().catch(() => {
       if (userAuthGen.current === generation && !vaultOpenRef.current) setAuth({ status: 'oauth_hydrate_failed', trust: true });
-    }).finally(clearCode);
+    }).finally(() => { finishUse(); clearCode(); });
     return true;
   }
 
@@ -899,7 +801,6 @@ export function useOAuthFlows({
     const code = rawCode.trim();
     if (!code) return { ok: false as const, error: 'Paste the code from the browser first.' };
     const gate = consumeOAuthPending();
-    void holdLocalDataLock();
     if (gate !== 'ok') {
       logAuthEvent('auth:oauth-paste-refused', { reason: gate });
       return {
@@ -955,17 +856,8 @@ export function useOAuthFlows({
         }
         return;
       }
-      // Android never fires onOpenUrl for a callback that returns to an
-      // already-running app. The intent IS delivered - getCurrent() returns
-      // it with its token fragment intact - but the event never reaches the
-      // webview, so sign-in hangs on "Redirecting..." forever with no error
-      // and no failed request. Retrying appears to fix it only because a
-      // relaunch takes the launch path above instead. Diagnosed on a Pixel 10
-      // against v0.404.0 on 2026-08-16 (CDP showed zero webview activity
-      // while logcat showed the intent arriving 1.4s after the tap). So on
-      // resume deepLinks.ts asks for the current link rather than waiting to
-      // be told. Idempotent via `seen`, and a no-op on platforms where
-      // onOpenUrl already delivered it.
+      // Android can deliver the intent without firing onOpenUrl. The resume
+      // check can also repeat a link the listener already handled.
       if (way === 'resume' && url === seen) return;
       seen = url;
       void handleNativeOAuthCallback(url);

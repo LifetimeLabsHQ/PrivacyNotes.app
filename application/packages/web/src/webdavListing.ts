@@ -87,8 +87,9 @@ function openings(xml: string, tag: string): number {
 }
 
 /** The path of an `href` (a path, or a whole URL), its segments decoded; null when it does not decode. */
-function hrefPath(href: string): string | null {
+function hrefPath(href: string, strict: boolean): string | null {
   const raw = unescapeXml(href.trim());
+  if (strict && /%2f|%5c|[?#\\]|(?:^|\/)(?:\.|%2e){1,2}(?:\/|$)/i.test(raw)) return null;
   let path = raw;
   if (/^https?:\/\//i.test(raw)) {
     try {
@@ -128,7 +129,7 @@ export interface DavEntry {
  * an answer that is not a whole multistatus: none at all, cut on the way, an
  * element left open, or a response without exactly one `href`.
  */
-export function parseMultistatus(xml: string): DavEntry[] | null {
+export function parseMultistatus(xml: string, unknownTypes?: Set<string>): DavEntry[] | null {
   const body = xml.trim();
   const head = new RegExp(`^(<\\?xml[^>]*\\?>\\s*)?<${PREFIX}multistatus[\\s>]`).exec(body);
   if (!head) return null;
@@ -141,15 +142,21 @@ export function parseMultistatus(xml: string): DavEntry[] | null {
   for (const r of responses) {
     const hrefs = elements(r, 'href');
     if (hrefs.length !== 1) return null;
-    const path = hrefPath(hrefs[0]!);
-    if (path === null) continue;
+    const path = hrefPath(hrefs[0]!, !!unknownTypes);
+    if (path === null) {
+      // A skipped child cannot count as absent before removing a collection.
+      if (unknownTypes) return null;
+      continue;
+    }
     let folder = false;
+    let typed = false;
     let size = 0;
     let modified: string | null = null;
     for (const ps of elements(r, 'propstat')) {
       const status = elements(ps, 'status')[0] ?? '';
       if (!/\s200\s/.test(` ${status} `)) continue;
       const prop = elements(ps, 'prop')[0] ?? '';
+      if (unknownTypes && new RegExp(`<${PREFIX}resourcetype[\\s/>]`).test(prop)) typed = true;
       const type = elements(prop, 'resourcetype')[0] ?? '';
       if (new RegExp(`<${PREFIX}collection[\\s/>]`).test(type)) folder = true;
       const length = elements(prop, 'getcontentlength')[0];
@@ -160,6 +167,7 @@ export function parseMultistatus(xml: string): DavEntry[] | null {
       const at = elements(prop, 'getlastmodified')[0];
       if (at !== undefined) modified = instant(unescapeXml(at.trim()));
     }
+    if (!typed) unknownTypes?.add(path);
     out.push({ path, folder, size, modified });
   }
   return out;

@@ -1,3 +1,4 @@
+import { isStandaloneType } from '../tasks/standaloneType';
 import type { LocalNote } from '../db';
 import { isUntouchedKanbanBody } from '../kanbanLayout';
 import { isKnownNoteType } from '../noteTypes';
@@ -10,9 +11,13 @@ import { isEmptyScene, parseScene } from '../drawing/scene';
 import { isEmptyCanvas, isUntouchedCanvasPreset } from '../canvas/doc';
 import { isEmptyDoodle } from '../doodle/doodleBody';
 import { hasLoggedTrackers } from '../trackerTypes';
+import { hasLoginExtras, vaultExtrasOf } from '../loginExtras';
+import { isVaultItemType, storedVaultExpiryDay } from '../vaultExpiry';
+import { readLocation } from '../noteLocation';
 import { emptyIdentityData } from '../identityBody';
 import { EMPTY_WIFI_BODY } from '../wifiBody';
 import { serializePersonaBody } from '../personaBody';
+import { parseVaultObject } from '../vaultBody';
 
 /**
  * The body a new task list starts with: one empty checkbox, in the form the
@@ -31,6 +36,7 @@ export const VAULT_EMPTY_BODIES: Record<string, string> = {
   identity: JSON.stringify(emptyIdentityData()),
   wifi: EMPTY_WIFI_BODY,
   persona: serializePersonaBody({}),
+  custom: '{}',
   // A contact stores only what exists, so its empty body is the empty document.
   contact: '{}',
 };
@@ -65,7 +71,7 @@ export function isNoteEmpty(
   if (!note) return false;
   // An item of a type this build does not know is opaque: nothing here can
   // tell an empty one from a full one, so it is never discarded.
-  if (!isKnownNoteType(note.type)) return false;
+  if (!isKnownNoteType(note.type) || isStandaloneType(note.type)) return false;
   const body = (note.body ?? '').trim();
   const hasTags = (note.tags ?? []).length > 0;
   const title = (note.title ?? '').trim();
@@ -81,13 +87,15 @@ export function isNoteEmpty(
   // The editor saves an empty line as `&nbsp;`, so a draft typed in and then
   // cleared holds only those: no content (#602).
   const hasBody = vaultTemplate ? body !== '' && body !== vaultTemplate : body.replace(/&nbsp;/g, '').trim() !== '';
+  const trackers = note.trackers as Record<string, unknown> | undefined;
+  if (readLocation(trackers)) return false;
+  if (isVaultItemType(note.type) && (storedVaultExpiryDay(trackers) || hasLoginExtras(vaultExtrasOf(note.type, trackers)))) return false;
   // A schedule is content once it was written after the item was born, or
   // when the item was born with more than its day and alerts (a time, an end
   // or a repeat, as the quick add and a dragged range give it): the calendar
   // shows it and its reminders ring. An item born on a day with only that
   // day and the default alerts (the New button, a day in the calendar) is
   // still a draft until something is written to it.
-  const trackers = note.trackers as Record<string, unknown> | undefined;
   const schedule = SCHEDULE_KEYS.filter((key) => trackers?.[key] !== undefined);
   const untouched = note.createdAt === note.updatedAt;
   if (schedule.length > 0 && (!untouched || schedule.some((key) => key !== 'journalDate' && key !== 'alerts'))) return false;
@@ -118,6 +126,12 @@ export function isNoteEmpty(
   }
   if (note.type === 'template') {
     return !hasTitle && !hasBody && !hasTags && !hasTemplateDefaultTitle(trackers);
+  }
+  if (note.type === 'custom') {
+    if (hasTitle || hasTags) return false;
+    if (!body) return true;
+    const parsed = parseVaultObject(body);
+    return parsed !== null && Object.keys(parsed).every((k) => k === 'preset');
   }
   if (hasTitle) return false;
   if (hasBody) return false;

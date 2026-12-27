@@ -35,6 +35,9 @@ unsafe impl Encode for Range {
 }
 
 unsafe fn dispatch(webview: *mut AnyObject, detail_json: &str) {
+    if crate::gate::is_open() {
+        return;
+    }
     if webview.is_null() {
         return;
     }
@@ -65,6 +68,9 @@ extern "C" fn point_inside(
 }
 
 extern "C" fn delete_backward(this: *mut AnyObject, _cmd: Sel) {
+    if crate::gate::is_open() {
+        return;
+    }
     // SAFETY: UIKit invokes deleteBackward on the main thread with a valid PNLockKeyboardField receiver.
     unsafe {
         let webview: *mut AnyObject = msg_send![this, superview];
@@ -79,6 +85,9 @@ extern "C" fn should_change_characters(
     _range: Range,
     replacement: *mut AnyObject,
 ) -> Bool {
+    if crate::gate::is_open() {
+        return Bool::NO;
+    }
     // SAFETY: UIKit invokes this UITextFieldDelegate method on the main thread; replacement if non-null is an NSString.
     unsafe {
         if !replacement.is_null() {
@@ -99,6 +108,9 @@ extern "C" fn should_change_characters(
 }
 
 extern "C" fn should_return(_this: *mut AnyObject, _cmd: Sel, field: *mut AnyObject) -> Bool {
+    if crate::gate::is_open() {
+        return Bool::NO;
+    }
     // SAFETY: UIKit invokes textFieldShouldReturn: on the main thread with a valid UITextField pointer.
     unsafe {
         let webview: *mut AnyObject = msg_send![field, superview];
@@ -119,6 +131,9 @@ extern "C" fn did_end_editing(_this: *mut AnyObject, _cmd: Sel, field: *mut AnyO
 /// request arrived before the UIWindowScene finished activating (cold launch or
 /// app-switcher return). No-ops if `hide()` already detached the field.
 extern "C" fn retry_focus(_this: *mut AnyObject, _cmd: Sel, field: *mut AnyObject) {
+    if crate::gate::is_open() {
+        return;
+    }
     // SAFETY: performSelector:withObject:afterDelay: runs retryFocus: on the main thread; field is checked non-null.
     unsafe {
         if field.is_null() {
@@ -126,6 +141,18 @@ extern "C" fn retry_focus(_this: *mut AnyObject, _cmd: Sel, field: *mut AnyObjec
         }
         let webview: *mut AnyObject = msg_send![field, superview];
         if webview.is_null() {
+            return;
+        }
+        let window: *mut AnyObject = msg_send![webview, window];
+        if window.is_null() {
+            return;
+        }
+        let root: *mut AnyObject = msg_send![window, rootViewController];
+        if root.is_null() {
+            return;
+        }
+        let modal: *mut AnyObject = msg_send![root, presentedViewController];
+        if !crate::gate::lock_keyboard_can_focus(!modal.is_null()) {
             return;
         }
         let is_first: Bool = msg_send![field, isFirstResponder];
@@ -212,6 +239,9 @@ unsafe fn cancel_retry(field: *mut AnyObject) {
 }
 
 unsafe fn show(webview: *mut AnyObject, passcode: bool) {
+    if crate::gate::is_open() {
+        return;
+    }
     if webview.is_null() {
         return;
     }
@@ -289,7 +319,9 @@ unsafe fn show(webview: *mut AnyObject, passcode: bool) {
     }
 }
 
-unsafe fn hide(webview: *mut AnyObject) {
+/// # Safety
+/// Pass the live WKWebView on its UI thread.
+pub(crate) unsafe fn hide(webview: *mut AnyObject) {
     if webview.is_null() {
         return;
     }

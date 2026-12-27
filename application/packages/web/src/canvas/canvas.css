@@ -43,7 +43,7 @@
 
   --xy-minimap-background-color: rgb(var(--pn-surface-2));
   --xy-minimap-mask-background-color: rgb(var(--pn-surface-0) / 0.68);
-  --xy-minimap-mask-stroke-color: rgb(var(--pn-accent) / 0.45);
+  --xy-minimap-mask-stroke-color: rgb(var(--pn-accent) / 0.7);
   --xy-minimap-mask-stroke-width: 1.5;
   --xy-minimap-node-background-color: rgb(var(--pn-text-muted) / 0.35);
   --xy-minimap-node-stroke-color: transparent;

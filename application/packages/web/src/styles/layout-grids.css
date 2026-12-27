@@ -12,14 +12,12 @@
  * heuristic. The viewport meta in index.html (maximum-scale=1) is the
  * belt; this is the braces.
  *
- * Text size still applies above the floor (GitHub #646): on a phone the
- * body scales off 16px instead of 15px, so Large and Largest grow the
- * body, and the smaller sizes stop at 16px. Headings, code and copy
- * boxes derive from --pn-editor-body and follow it.
+ * Legacy presets scale off 16px. Numeric preferences use the same base
+ * as desktop so a 20px choice reads as 20px on either screen.
  * ------------------------------------------------------------------ */
 @media (max-width: 640px) {
   :root {
-    --pn-editor-body: max(16px, calc(16px * var(--pn-text-scale)));
+    --pn-editor-body: max(16px, calc(var(--pn-phone-text-base, 16px) * var(--pn-text-scale)));
   }
   input,
   textarea:not(.pn-note-title),
@@ -473,4 +471,13 @@
   .pn-account-id-row > code {
     flex: 1;
   }
+}
+
+/* Keep the beginning legible even when the note and shell read opposite ways.
+   The title drops its mask during editing so the caret stays visible. */
+.pn-title-fade {
+  mask-image: linear-gradient(to right, #000 calc(100% - 14px), transparent);
+}
+.pn-title-fade:dir(rtl) {
+  mask-image: linear-gradient(to left, #000 calc(100% - 14px), transparent);
 }

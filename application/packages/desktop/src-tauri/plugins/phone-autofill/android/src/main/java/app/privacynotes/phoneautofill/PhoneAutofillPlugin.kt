@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.os.CancellationSignal
 import android.provider.Settings
 import android.view.autofill.AutofillManager
 import android.webkit.WebView
@@ -24,12 +25,58 @@ import app.tauri.annotation.Command
 import app.tauri.annotation.InvokeArg
 import app.tauri.annotation.TauriPlugin
 import app.tauri.plugin.Invoke
+import app.tauri.plugin.JSArray
 import app.tauri.plugin.JSObject
 import app.tauri.plugin.Plugin
 import java.io.File
 import java.nio.charset.StandardCharsets
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.SynchronousQueue
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+
+internal object BrowserProbe {
+    private fun singleFlight() = ThreadPoolExecutor(0, 1, 30, TimeUnit.SECONDS, SynchronousQueue())
+    private val probes = singleFlight()
+    private var active: CompletableFuture<List<String>>? = null
+    private val cancellations = singleFlight()
+    private val timer = Executors.newSingleThreadScheduledExecutor()
+
+    fun trusted(pkg: String, cert: String?, owner: String?): Boolean =
+        owner == pkg && BrowserAllowlist.isVerifiedBrowser(pkg, cert)
+
+    // A provider can ignore cancellation. Never queue another probe behind it or wait on the store worker.
+    @Synchronized
+    fun run(timeoutMs: Long = 2000, cancel: () -> Unit = {}, query: () -> List<String>, reply: (List<String>) -> Unit) {
+        // Focus and visibility can refresh together. Both need the same warning and deadline.
+        active?.takeUnless { it.isDone }?.let {
+            it.thenAccept(reply)
+            return
+        }
+        val result = CompletableFuture<List<String>>()
+        result.thenAccept(reply)
+        val task = try {
+            probes.submit {
+                result.complete(runCatching(query).getOrDefault(emptyList()))
+            }
+        } catch (_: RejectedExecutionException) {
+            // Completion callbacks run before the worker can accept its next task.
+            result.complete(active?.getNow(emptyList()) ?: emptyList())
+            return
+        }
+        active = result
+        timer.schedule({
+            if (result.complete(emptyList())) {
+                task.cancel(true)
+                // Cancellation itself can call the provider over Binder. Keep the timeout thread free.
+                runCatching { cancellations.execute { runCatching(cancel) } }
+            }
+        }, timeoutMs, TimeUnit.MILLISECONDS)
+    }
+}
 
 @InvokeArg
 class StatusArgs {
@@ -46,7 +93,6 @@ class AccountArgs {
 class DeviceDeriveArgs {
     var account: String = ""
     var context: String = ""
-    var peerPubB64: String? = null
     var wrapSaltB64: String? = null
     var createIfMissing: Boolean = false
 }
@@ -122,11 +168,6 @@ class OpenOsSettingsArgs {
     var browserPackage: String? = null
 }
 
-private data class BrowserThirdPartyStatus(
-    val thirdPartyEnabled: Boolean,
-    val blockedBrowserPackage: String?,
-)
-
 /** How a Credential Transfer import that ended without a document answers the
  *  web app: null for a cancel (`{ cancelled: true }`, no message), else the
  *  error code. */
@@ -185,12 +226,13 @@ class PhoneAutofillPlugin(private val activity: Activity) : Plugin(activity) {
         private const val CXP_TRANSFER_DIR = "import_export_temp"
     }
 
-    private val worker = Executors.newSingleThreadExecutor()
+    private val queue = Executors.newSingleThreadExecutor()
+    private val worker = FillStore.storeWorker(queue)
     private val cxpImporting = AtomicBoolean(false)
 
     override fun load(webView: WebView) {
         super.load(webView)
-        worker.execute {
+        queue.execute {
             sweepCxpTransferDir()
             // Upgrades and a reinstall: bring the transfer entry in line with the store.
             runCatching { CredentialExportRegistry.sync(activity, openStore()) }
@@ -224,60 +266,51 @@ class PhoneAutofillPlugin(private val activity: Activity) : Plugin(activity) {
         }.getOrNull()
     }
 
-    /**
-     * Queries Chrome / Chrome Beta / Brave / Vivaldi AutofillThirdPartyModeContentProvider
-     * so Settings can warn the user when an installed Chromium browser is still blocking
-     * native 3rd-party autofill services, and offer a 1-tap jump to that browser's
-     * Autofill services settings screen.
-     */
-    private fun queryChromeThirdPartyMode(): BrowserThirdPartyStatus? {
-        var anyExposed = false
+    // A browser without a readable setting is unknown. Only an explicit 0 needs a warning.
+    private fun blockedBrowserPackages(signal: CancellationSignal): List<String> {
         val blocked = mutableListOf<String>()
         for (pkg in THIRD_PARTY_AUTOFILL_BROWSERS) {
+            if (signal.isCanceled || Thread.currentThread().isInterrupted) break
             val cert = AndroidPackageCertResolver.signingCertSha256(activity, pkg)
-            if (!BrowserAllowlist.isVerifiedBrowser(pkg, cert)) continue
+            val authority = "$pkg.AutofillThirdPartyModeContentProvider"
+            val owner = runCatching { activity.packageManager.resolveContentProvider(authority, 0)?.packageName }.getOrNull()
+            if (!BrowserProbe.trusted(pkg, cert, owner)) continue
             val uri = Uri.Builder()
                 .scheme("content")
-                .authority("$pkg.AutofillThirdPartyModeContentProvider")
+                .authority(authority)
                 .path("autofill_third_party_mode")
                 .build()
             val result = runCatching {
-                activity.contentResolver.query(uri, arrayOf("autofill_third_party_state"), null, null, null)?.use { c ->
+                activity.contentResolver.query(uri, arrayOf("autofill_third_party_state"), null, null, null, signal)?.use { c ->
                     if (c.moveToFirst()) {
                         val col = c.getColumnIndex("autofill_third_party_state")
-                        if (col >= 0) c.getInt(col) != 0 else null
+                        if (col >= 0 && !c.isNull(col)) c.getInt(col) else null
                     } else {
                         null
                     }
                 }
             }.getOrNull()
-            if (result != null) {
-                anyExposed = true
-                if (!result) blocked.add(pkg)
-            }
+            if (result == 0) blocked.add(pkg)
         }
-        if (!anyExposed) return null
-        if (blocked.isEmpty()) {
-            return BrowserThirdPartyStatus(thirdPartyEnabled = true, blockedBrowserPackage = null)
-        }
-        val preferred = defaultBrowserPackage()?.takeIf { it in blocked } ?: blocked.first()
-        return BrowserThirdPartyStatus(thirdPartyEnabled = false, blockedBrowserPackage = preferred)
+        if (blocked.size < 2) return blocked
+        val preferred = defaultBrowserPackage()
+        return blocked.sortedByDescending { it == preferred }
     }
 
     private fun buildStatusObject(
         store: FillStore,
         expectedAccount: String?,
-        includeChromeStatus: Boolean = false,
+        blocked: List<String>? = null,
     ): JSObject {
         val meta = store.readMeta()
         val storedAccount = meta?.account
         val accountMatch = expectedAccount == null || storedAccount == null || storedAccount == expectedAccount
         val hasCopy = accountMatch && store.copyFile.isFile
-        val hasAppWrap = accountMatch && store.appWrapFile.isFile
+        val appWrapStr = if (accountMatch) store.readAppWrapJson() else null
+        val hasAppWrap = appWrapStr != null
         val hasSecret = accountMatch && store.secretWrapFile.isFile
         val bioWrap = if (accountMatch) store.readBioWrap() else null
         val hasBio = bioWrap != null
-        val appWrapStr = if (hasAppWrap) runCatching { store.appWrapFile.readText(StandardCharsets.UTF_8) }.getOrNull() else null
 
         val wiped = meta?.wipedByLockout ?: false
         val suspended = meta?.suspendedByPhraseChange ?: false
@@ -285,6 +318,7 @@ class PhoneAutofillPlugin(private val activity: Activity) : Plugin(activity) {
 
         val ret = JSObject()
         ret.put("enabled", enabled)
+        ret.put("outboxWritersIdle", store.outboxWritersIdle())
         ret.put("hasSecretWrap", hasSecret)
         ret.put("hasBiometricWrap", hasBio)
         ret.put("wipedByLockout", wiped)
@@ -292,12 +326,7 @@ class PhoneAutofillPlugin(private val activity: Activity) : Plugin(activity) {
         ret.put("itemCount", if (enabled) (meta?.itemCount ?: 0) else 0)
         ret.put("updatedAt", if (enabled) (meta?.updatedAt ?: 0L) else 0L)
         ret.put("systemEnabled", isSystemAutofillEnabled())
-        if (includeChromeStatus) {
-            queryChromeThirdPartyMode()?.let { chromeStatus ->
-                ret.put("chromeThirdPartyMode", chromeStatus.thirdPartyEnabled)
-                chromeStatus.blockedBrowserPackage?.let { ret.put("blockedBrowserPackage", it) }
-            }
-        }
+        if (blocked != null) ret.put("blockedBrowserPackages", JSArray(blocked))
         ret.put("quickTypeEnabled", meta?.quickTypeEnabled ?: true)
         val hasStrongBio = BiometricManager.from(activity).canAuthenticate(BIOMETRIC_STRONG) ==
             BiometricManager.BIOMETRIC_SUCCESS
@@ -311,20 +340,17 @@ class PhoneAutofillPlugin(private val activity: Activity) : Plugin(activity) {
     @Command
     fun status(invoke: Invoke) {
         val args = runCatching { invoke.parseArgs(StatusArgs::class.java) }.getOrNull()
-        worker.execute {
+        fun resolve(blocked: List<String>?) = worker.execute {
             try {
-                val store = openStore()
-                invoke.resolve(
-                    buildStatusObject(
-                        store = store,
-                        expectedAccount = args?.account?.lowercase(),
-                        includeChromeStatus = args?.includeChromeStatus == true,
-                    )
-                )
+                invoke.resolve(buildStatusObject(openStore(), args?.account?.lowercase(), blocked))
             } catch (e: Exception) {
                 invoke.reject("io", "io")
             }
         }
+        if (args?.includeChromeStatus == true) {
+            val signal = CancellationSignal()
+            BrowserProbe.run(cancel = signal::cancel, query = { blockedBrowserPackages(signal) }, reply = ::resolve)
+        } else resolve(null)
     }
 
     @Command
@@ -385,28 +411,10 @@ class PhoneAutofillPlugin(private val activity: Activity) : Plugin(activity) {
             try {
                 val store = openStore()
                 store.ensureDirs()
-                store.keystore.ensureDeviceHmacKey()
-
-                val hkdfSalt = FillCrypto.randomBytes(32)
-                val dSec = store.keystore.deriveDeviceSecret(hkdfSalt, FillCrypto.DEVICE_SECRET_CONTEXT)
-                val secretWrap = try {
-                    FillCrypto.sealSecretWrap(
-                        fillKey = fillKey,
-                        secret = args.secret,
-                        secretKind = args.secretKind,
-                        account = account,
-                        deviceSecret = dSec,
-                        fixedHkdfSalt = hkdfSalt,
-                    )
-                } finally {
-                    FillCrypto.zeroize(dSec)
-                }
-
-                store.writeAtomic(store.secretWrapFile, secretWrap.toJson().toString().toByteArray(StandardCharsets.UTF_8))
+                writeSecretWrap(store, account, fillKey, args.secret, args.secretKind)
                 store.writeAtomic(store.appWrapFile, args.appWrapJson.toByteArray(StandardCharsets.UTF_8))
                 store.writeAtomic(store.copyFile, copyBin)
                 store.removePendingCopy()
-                runCatching { store.passkeyRpIdsFile.delete() }
                 AutofillRequestVault.clearAll()
                 store.writeFailCount(0, account)
 
@@ -453,21 +461,17 @@ class PhoneAutofillPlugin(private val activity: Activity) : Plugin(activity) {
         worker.execute {
             val account = args.account.lowercase()
             val copyBin = runCatching { PnBase64.decode(args.copyBinB64) }.getOrNull()
-            if (!FillCrypto.isValidAccount(account) || copyBin == null) {
+            if (!FillCrypto.isValidAccount(account) || !FillStore.validInboxPublic(args.inboxPublicB64) || copyBin == null) {
                 return@execute invoke.reject("bad-arg", "bad-arg")
             }
             try {
                 val store = openStore()
-                // Refuse late writes after fill_clear / lockout removed app.wrap.
-                if (!store.appWrapFile.isFile) {
-                    return@execute invoke.reject("gone", "gone")
-                }
+                val prev = store.ownedMeta(account) ?: return@execute invoke.reject("gone", "gone")
                 store.writeAtomic(store.copyFile, copyBin)
                 if (args.clearPending) {
                     store.removePendingCopy()
                 }
                 val hasUnlockWrap = store.secretWrapFile.isFile || store.readBioWrap() != null
-                val prev = store.readMeta() ?: FillMeta(v = 1, account = account)
                 val suspended = prev.suspendedByPhraseChange && !hasUnlockWrap
                 store.writeMeta(
                     prev.copy(
@@ -501,18 +505,15 @@ class PhoneAutofillPlugin(private val activity: Activity) : Plugin(activity) {
         val args = invoke.parseArgs(AppWrapWriteArgs::class.java)
         worker.execute {
             val account = args.account.lowercase()
-            if (!FillCrypto.isValidAccount(account)) {
+            if (!FillCrypto.isValidAccount(account) || !FillStore.validInboxPublic(args.inboxPublicB64)) {
                 return@execute invoke.reject("bad-arg", "bad-arg")
             }
             try {
                 val store = openStore()
-                if (!store.appWrapFile.isFile) {
-                    return@execute invoke.reject("gone", "gone")
-                }
+                val prev = store.ownedMeta(account) ?: return@execute invoke.reject("gone", "gone")
                 store.writeAtomic(store.appWrapFile, args.appWrapJson.toByteArray(StandardCharsets.UTF_8))
                 val pub = args.inboxPublicB64
                 if (pub != null) {
-                    val prev = store.readMeta() ?: FillMeta(v = 1, account = account)
                     store.writeMeta(prev.copy(inboxPublicB64 = pub))
                 }
                 invoke.resolve()
@@ -520,6 +521,25 @@ class PhoneAutofillPlugin(private val activity: Activity) : Plugin(activity) {
                 invoke.reject("io", "io")
             }
         }
+    }
+
+    private fun writeSecretWrap(store: FillStore, account: String, fillKey: ByteArray, secret: String, secretKind: String) {
+        store.keystore.ensureDeviceHmacKey()
+        val hkdfSalt = FillCrypto.randomBytes(32)
+        val dSec = store.keystore.deriveDeviceSecret(hkdfSalt, FillCrypto.DEVICE_SECRET_CONTEXT)
+        val secretWrap = try {
+            FillCrypto.sealSecretWrap(
+                fillKey = fillKey,
+                secret = secret,
+                secretKind = secretKind,
+                account = account,
+                deviceSecret = dSec,
+                fixedHkdfSalt = hkdfSalt,
+            )
+        } finally {
+            FillCrypto.zeroize(dSec)
+        }
+        store.writeAtomic(store.secretWrapFile, secretWrap.toJson().toString().toByteArray(StandardCharsets.UTF_8))
     }
 
     @Command
@@ -540,22 +560,7 @@ class PhoneAutofillPlugin(private val activity: Activity) : Plugin(activity) {
                 if (!store.appWrapFile.isFile || (store.readMeta()?.account?.let { it != account } == true)) {
                     return@execute invoke.reject("gone", "gone")
                 }
-                store.keystore.ensureDeviceHmacKey()
-                val hkdfSalt = FillCrypto.randomBytes(32)
-                val dSec = store.keystore.deriveDeviceSecret(hkdfSalt, FillCrypto.DEVICE_SECRET_CONTEXT)
-                val secretWrap = try {
-                    FillCrypto.sealSecretWrap(
-                        fillKey = fillKey,
-                        secret = args.secret,
-                        secretKind = args.secretKind,
-                        account = account,
-                        deviceSecret = dSec,
-                        fixedHkdfSalt = hkdfSalt,
-                    )
-                } finally {
-                    FillCrypto.zeroize(dSec)
-                }
-                store.writeAtomic(store.secretWrapFile, secretWrap.toJson().toString().toByteArray(StandardCharsets.UTF_8))
+                writeSecretWrap(store, account, fillKey, args.secret, args.secretKind)
                 store.writeFailCount(0, account)
                 val prev = store.readMeta() ?: FillMeta(v = 1, account = account)
                 store.writeMeta(
@@ -589,29 +594,14 @@ class PhoneAutofillPlugin(private val activity: Activity) : Plugin(activity) {
             }
             try {
                 val store = openStore()
-                if (args.enabled &&
-                    (!store.appWrapFile.isFile || (store.readMeta()?.account?.let { it != account } == true))
-                ) {
-                    return@execute invoke.reject("gone", "gone")
+                val meta = store.ownedMeta(account) ?: return@execute invoke.reject("gone", "gone")
+                val rebound = store.rebindBiometric(meta, fillKey, args.enabled) {
+                    BiometricManager.from(activity).canAuthenticate(BIOMETRIC_STRONG) == BiometricManager.BIOMETRIC_SUCCESS
                 }
-                store.keystore.deleteAllBioKeys()
-                store.bioWrapFile.delete()
-                var stored = false
-                if (args.enabled) {
-                    if (BiometricManager.from(activity).canAuthenticate(BIOMETRIC_STRONG) != BiometricManager.BIOMETRIC_SUCCESS) {
-                        syncCxp(store)
-                        return@execute invoke.reject("unsupported", "unsupported")
-                    }
-                    val bioWrap = store.keystore.createBioWrap(fillKey)
-                    store.writeAtomic(store.bioWrapFile, bioWrap.toJson().toString().toByteArray(StandardCharsets.UTF_8))
-                    stored = true
-                }
-                store.readMeta()?.let { meta ->
-                    store.writeMeta(meta.copy(biometricEnabled = stored))
-                }
+                if (!rebound) return@execute invoke.reject("unsupported", "unsupported")
                 syncCxp(store)
                 val ret = JSObject()
-                ret.put("value", stored)
+                ret.put("value", args.enabled)
                 invoke.resolve(ret)
             } catch (e: Exception) {
                 invoke.reject("io", "io")
@@ -623,9 +613,13 @@ class PhoneAutofillPlugin(private val activity: Activity) : Plugin(activity) {
 
     @Command
     fun secretDrop(invoke: Invoke) {
+        val args = invoke.parseArgs(AccountArgs::class.java)
         worker.execute {
+            val account = args.account.lowercase()
+            if (!FillCrypto.isValidAccount(account)) return@execute invoke.reject("bad-arg", "bad-arg")
             try {
                 val store = openStore()
+                store.ownedMeta(account) ?: return@execute invoke.reject("gone", "gone")
                 runCatching { store.secretWrapFile.delete() }
                 runCatching { store.counterFile.delete() }
                 store.keystore.deleteCounterKey()
@@ -730,7 +724,7 @@ class PhoneAutofillPlugin(private val activity: Activity) : Plugin(activity) {
      *  `CredentialExportRegistry` keeps), so this app never starts one. */
     @Command
     fun cxpStatus(invoke: Invoke) {
-        worker.execute {
+        queue.execute {
             val supported = CredentialExportRegistry.isAvailable(activity)
             val ret = JSObject()
             ret.put("supported", supported)
@@ -784,7 +778,7 @@ class PhoneAutofillPlugin(private val activity: Activity) : Plugin(activity) {
         }
         activity.runOnUiThread {
             try {
-                ProviderEventsManager.create(activity).importCredentialsAsync(activity, request, null, worker, callback)
+                ProviderEventsManager.create(activity).importCredentialsAsync(activity, request, null, queue, callback)
             } catch (_: Exception) {
                 sweepCxpTransferDir()
                 cxpImporting.set(false)

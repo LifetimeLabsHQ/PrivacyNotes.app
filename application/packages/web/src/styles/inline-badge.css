@@ -1,0 +1,24 @@
+/* The same relative units in prose, narrow cells and printed pages. */
+.pn-badge {
+  font-size: 0.9em;
+  font-weight: 600;
+  display: inline-block;
+  max-width: 100%;
+  line-height: 1.28;
+  vertical-align: baseline;
+  color: color-mix(in srgb, var(--badge-color) 45%, currentColor);
+  background-color: color-mix(in srgb, var(--badge-color) 15%, transparent);
+  padding: 0.08em 0.38em;
+  border-radius: 0.38em;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  unicode-bidi: isolate;
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
+.pn-badge svg {
+  display: inline-block;
+  width: 1.1em;
+  height: 1.1em;
+  vertical-align: -0.16em;
+}

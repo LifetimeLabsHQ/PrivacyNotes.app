@@ -3,6 +3,7 @@
  * login on its own: the inbox key only seals, and Kext needs the server's half.
  */
 import { browser } from 'wxt/browser';
+import { belongs, bindQueue, groups, SESSION_KEY, QUEUE_KEY, readQueue, refreshQueueBadge, sameConnection, schedule, withAccountStore } from './accountStore';
 import { base64ToBytes, bytesToBase64, bytesToHex, hexToBytes } from '@notes/shared';
 import { decodePairingCode, deriveUnlockProof, hashHex, sealInbox, unlockChecker, UNLOCK_SALT_BYTES, type InboxKind } from '@notes/shared/extension';
 import { checkedInboxKemPublic, deriveInboxSender, sealInboxSigned } from '@notes/shared/inbox-signed';
@@ -62,26 +63,63 @@ export async function readConnection(): Promise<Connection | null> {
   return got.v === 2 && got.signSeed && got.kemPublic ? got : null;
 }
 
-/** Store the connection; a new PIN or passcode changes its salt and kind. */
+// Bind pre-upgrade rows before replacing the only record of their owner.
 export async function saveConnection(connection: Connection): Promise<void> {
-  await browser.storage.local.set({ [KEY]: connection });
+  const count = await withAccountStore(async () => {
+    const previous = await readConnection();
+    const rows = await readQueue();
+    const bound = bindQueue(rows, previous);
+    if (previous && !sameConnection(previous, connection)) await browser.storage.session.remove(SESSION_KEY);
+    await browser.storage.local.set({ [KEY]: connection, ...(rows.length ? { [QUEUE_KEY]: bound } : {}) });
+    const active = bound.filter((r) => belongs(r, connection));
+    if (rows.length) await schedule(active).catch(() => undefined);
+    return groups(active);
+  });
+  await refreshQueueBadge(readConnection, count);
 }
 
-/** Settle a pending new PIN or passcode: `held`, the server holds its
- *  checker, so its salt and kind become the connection's; otherwise it goes. */
-export async function settlePending(connection: Connection, held: boolean): Promise<Connection> {
-  const { pendingSalt, pendingKind, ...rest } = connection;
-  const settled: Connection = held && pendingSalt ? { ...rest, salt: pendingSalt, secretKind: pendingKind ?? rest.secretKind } : rest;
-  await saveConnection(settled);
-  return settled;
+/** The caller holds the account lock and checked the active connection. */
+export function writeConnectionInside(connection: Connection): Promise<void> {
+  return browser.storage.local.set({ [KEY]: connection });
+}
+
+// A change can overlap a key rotation. Keep the active halves and only
+// replace the salt state the caller actually observed.
+export function updateSecret(
+  expected: Connection,
+  next: Partial<Pick<Connection, 'pendingSalt' | 'pendingKind' | 'salt' | 'secretKind'>>,
+  after?: () => Promise<void>,
+): Promise<Connection | null> {
+  return withAccountStore(async () => {
+    const current = await readConnection();
+    if (!current || !sameConnection(current, expected) || current.salt !== expected.salt || current.pendingSalt !== expected.pendingSalt) return null;
+    const { pendingSalt: _salt, pendingKind: _kind, ...rest } = current;
+    const changed = { ...rest, ...next };
+    await writeConnectionInside(changed);
+    await after?.();
+    return changed;
+  });
+}
+
+export function settlePending(connection: Connection, held: boolean, after?: () => Promise<void>): Promise<Connection | null> {
+  const { pendingSalt, pendingKind } = connection;
+  return updateSecret(connection, held && pendingSalt ? { salt: pendingSalt, secretKind: pendingKind ?? connection.secretKind } : {}, after);
 }
 
 /** Forget everything this browser holds for the account. A password copied
  *  in the last 30 seconds is cleared first, while its marker still exists. */
-export async function forgetLocal(): Promise<void> {
-  await clearIfStill().catch(() => undefined);
-  await browser.storage.local.clear();
-  await browser.storage.session.clear().catch(() => undefined);
+export async function forgetLocal(expected?: Connection, ticket?: string): Promise<boolean> {
+  return withAccountStore(async () => {
+    if (expected && !sameConnection(await readConnection(), expected)) return false;
+    if (ticket) {
+      const active = (await browser.storage.session.get(SESSION_KEY))[SESSION_KEY] as { ticket?: string } | undefined;
+      if (active?.ticket !== ticket) return false;
+    }
+    await clearIfStill().catch(() => undefined);
+    await browser.storage.session.clear().catch(() => undefined);
+    await browser.storage.local.clear();
+    return true;
+  });
 }
 
 /** "Chrome on macOS": the name the device list shows. */
@@ -208,5 +246,5 @@ export async function redeem(text: string, secret?: { value: string; kind: Secre
  *  disconnect that cannot reach the server still forgets here. */
 export async function disconnect(connection: Connection): Promise<void> {
   await call('extension-pair', { action: 'forget', token: connection.token }).catch(() => undefined);
-  await forgetLocal();
+  await forgetLocal(connection);
 }

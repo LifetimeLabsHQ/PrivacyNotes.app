@@ -3,7 +3,7 @@ import { Trans, useTranslation } from 'react-i18next';
 import { generatePhrase } from '@notes/shared';
 import { Check, Copy, EyeSlash, FileText, QrCode } from '../icons';
 import { QRCodeCanvas } from 'qrcode.react';
-import { copySecretText } from '../clipboard';
+import { clearClipboardSupported, copySecretText } from '../clipboard';
 import { buildPhraseFile, PHRASE_FILE_NAME } from '../phraseFile';
 import { buildSignInCode } from '../qrSignIn';
 import { saveBlob } from '../saveFile';
@@ -32,11 +32,14 @@ export function CreatePhrase({
 }) {
   const { t } = useTranslation('auth');
   const [phrase, setPhrase] = useState(() => initialPhrase || generatePhrase());
-  const [sealed, setSealed] = useState(true);
+  const [visibility, setVisibility] = useState<'unseen' | 'visible' | 'hidden'>('unseen');
+  const sealed = visibility !== 'visible';
+  const canConfirm = visibility !== 'unseen';
   // The new phrase is on screen only while revealed: no capture of it.
   useSecretOnScreen(!sealed);
   const [confirmed, setConfirmed] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [copyFailed, setCopyFailed] = useState(false);
   // The phrase files whose last save failed. A failed native save can leave an
   // empty or partial file, so a file's message stays until that same file
   // saves; a dismissed dialog changes nothing.
@@ -50,18 +53,22 @@ export function CreatePhrase({
   function switchLength(length: 12 | 24) {
     if (length === words.length) return;
     setPhrase(generatePhrase(length));
+    if (sealed) setVisibility('unseen');
     setConfirmed(false);
     setCopied(false);
+    setCopyFailed(false);
     setFailedFiles(new Set());
   }
 
   async function copyPhrase() {
     try {
       await copySecretText(phrase);
+      setCopyFailed(false);
       setCopied(true);
       setTimeout(() => setCopied(false), 1800);
     } catch {
-      /* ignore */
+      setCopied(false);
+      setCopyFailed(clearClipboardSupported());
     }
   }
 
@@ -119,7 +126,7 @@ export function CreatePhrase({
           heading={t('security:phraseView.sealedHeading')}
           body={t('security:phraseView.sealedBody', { count: words.length })}
           actionLabel={t('security:phraseView.sealedReveal')}
-          onReveal={() => setSealed(false)}
+          onReveal={() => setVisibility('visible')}
         />
       ) : (
         <>
@@ -143,7 +150,7 @@ export function CreatePhrase({
           <Button
             variant="primary"
             icon={<EyeSlash aria-hidden="true" />}
-            onClick={() => setSealed(true)}
+            onClick={() => setVisibility('hidden')}
             className="w-full"
           >
             {t('security:phraseView.hidePhrase')}
@@ -173,6 +180,7 @@ export function CreatePhrase({
         </>
       )}
 
+      {copyFailed && <Callout tone="danger">{t('common:ninja.lorem.copyFailed')}</Callout>}
       {failedFiles.size > 0 && (
         <p className="text-body text-danger">{t('createPhrase.saveFailed')}</p>
       )}
@@ -186,6 +194,7 @@ export function CreatePhrase({
 
       <Checkbox
         card
+        disabled={!canConfirm}
         checked={confirmed}
         onChange={(e) => setConfirmed(e.target.checked)}
         label={<span className="font-medium">{t('createPhrase.stored')}</span>}
@@ -215,7 +224,7 @@ export function CreatePhrase({
           action="next"
           variant="primary"
           onClick={() => onReady(phrase)}
-          disabled={!confirmed}
+          disabled={!canConfirm || !confirmed}
         >
           {t('continue')}
         </Button>

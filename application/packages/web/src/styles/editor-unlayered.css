@@ -241,6 +241,19 @@ img.ProseMirror-separator {
   text-align: center;
   overflow-x: auto;
 }
+.tiptap .pn-math-rendered {
+  display: inline-block;
+  max-inline-size: 100%;
+  max-block-size: 12em;
+  overflow: auto;
+  contain: paint;
+  /* Keep overhanging KaTeX glyphs inside the scrollable area. */
+  padding: 0.35em 0.2em;
+}
+.tiptap [data-type='inline-math'] .pn-math-rendered {
+  /* Offset the padding in prose. A block's scrollable parent would clip it. */
+  margin-block: -0.35em;
+}
 .tiptap .tiptap-mathematics-render--editable {
   cursor: pointer;
   border-radius: 3px;

@@ -72,23 +72,8 @@ export function markdownSupport(): MarkdownSupport {
   return 'needs-desktop-app';
 }
 
-/**
- * Brave, which is the one Chromium that fails the check above.
- *
- * It builds Blink with `kFileSystemAccessAPI` disabled by default and exposes
- * the switch as `brave://flags/#file-system-access-api`, so `window` has no
- * picker until the user flips it. Nothing about that is detectable from the
- * capability itself - a Brave with the flag off and a Firefox look identical
- * from here - and the remedies are opposites: twenty seconds in a flags page
- * versus a download. Hence the sniff.
- *
- * `navigator.brave` is Brave's own marker (it carries `isBrave()`, which is a
- * promise and so unusable in a synchronous gate; the object's presence says the
- * same thing). Brave deliberately keeps itself out of the UA and out of
- * `userAgentData.brands`, so there is no other signal. If they ever drop the
- * marker this returns false and Brave users get today's generic message back,
- * which is the right way for this to fail.
- */
+// Brave omits its name from the user agent. Check the marker directly
+// because navigator.brave.isBrave() is async and this gate is synchronous.
 function isBrave(): boolean {
   return typeof navigator !== 'undefined' && 'brave' in navigator;
 }

@@ -203,8 +203,11 @@ async function backfillMissingVersionListNotes(
   pubkey: string,
   existingEntries: Record<string, CompactVersionListEntry>,
   targetDb: typeof db,
+  stillCurrent: () => boolean,
 ): Promise<boolean> {
+  if (!stillCurrent()) return false;
   const allLocal = await targetDb.notes.toArray();
+  if (!stillCurrent()) return false;
   const missingById = new Map<string, string>();
   for (const n of allLocal) {
     if (n.deleted === 0 && n.dirty === 0 && typeof n.syncedNonce === 'string' && n.syncedNonce.length > 0 && !(n.id in existingEntries)) {
@@ -223,6 +226,7 @@ async function backfillMissingVersionListNotes(
       .eq('user_pubkey', pubkey)
       .is('deleted_at', null)
       .in('id', chunk);
+    if (!stillCurrent()) return false;
     if (error || !Array.isArray(data)) {
       complete = false;
       break;
@@ -238,11 +242,12 @@ async function backfillMissingVersionListNotes(
       });
     }
   }
-  if (updates.length > 0) await recordVersionListNotes(updates, { database: targetDb });
-  return complete;
+  if (!stillCurrent()) return false;
+  if (updates.length > 0) await recordVersionListNotes(updates, { database: targetDb, stillCurrent });
+  return complete && stillCurrent();
 }
 
-export async function publishVersionListIfDue(opts: {
+type PublishOptions = {
   supabase: SupabaseClient;
   pubkey: string;
   deviceId: string;
@@ -252,14 +257,31 @@ export async function publishVersionListIfDue(opts: {
   force?: boolean;
   database?: typeof db;
   epoch?: number;
-  ringCopies?: () => Map<number, EpochKeys>;
-  /** Asked after the upload: false (a sign-out's wipe began) records nothing; the folder sweep takes the object. */
+  ringCopies?: (account: string) => Map<number, EpochKeys> | null;
+  /** If the pass ends during upload, the folder sweep takes the object. */
   stillCurrent?: () => boolean;
-}): Promise<{ published: boolean; nonce?: string }> {
+  deletingAccount?: () => boolean;
+};
+type PublishResult = { published: boolean; nonce?: string };
+
+export async function publishVersionListIfDue(opts: PublishOptions): Promise<PublishResult> {
+  const stillCurrent = opts.stillCurrent ?? (() => true);
+  if (!stillCurrent() || opts.encryptionKey.every((b) => b === 0)) return { published: false };
+  const encryptionKey = new Uint8Array(opts.encryptionKey);
+  try {
+    return await publishCurrentVersionList({ ...opts, encryptionKey }, stillCurrent);
+  } finally {
+    encryptionKey.fill(0);
+  }
+}
+
+async function publishCurrentVersionList(opts: PublishOptions, stillCurrent: () => boolean): Promise<PublishResult> {
   const targetDb = opts.database ?? db;
   const now = opts.now ?? Date.now();
   const curEpoch = opts.epoch ?? currentKeyEpoch();
+  if (!stillCurrent()) return { published: false };
   const initial = await readVersionListState(targetDb);
+  if (!stillCurrent()) return { published: false };
   const initialEpochChanged =
     (initial.lastEpoch !== undefined && initial.lastEpoch !== curEpoch) ||
     (initial.lastEpoch === undefined && (Object.keys(initial.entries).length > 0 || initial.settings != null));
@@ -278,11 +300,14 @@ export async function publishVersionListIfDue(opts: {
   }
 
   if (initial.backfilled !== true) {
-    const ok = await backfillMissingVersionListNotes(opts.supabase, opts.pubkey, initial.entries, targetDb);
-    if (ok) await markVersionListBackfilled(targetDb);
+    const ok = await backfillMissingVersionListNotes(opts.supabase, opts.pubkey, initial.entries, targetDb, stillCurrent);
+    if (!stillCurrent()) return { published: false };
+    if (ok) await markVersionListBackfilled(targetDb, stillCurrent);
   }
 
+  if (!stillCurrent()) return { published: false };
   const snap = await readVersionListState(targetDb);
+  if (!stillCurrent()) return { published: false };
   const epochChanged =
     (snap.lastEpoch !== undefined && snap.lastEpoch !== curEpoch) ||
     (snap.lastEpoch === undefined && (Object.keys(snap.entries).length > 0 || snap.settings != null));
@@ -309,7 +334,9 @@ export async function publishVersionListIfDue(opts: {
         : { id, nonce: e.n, keyEpoch: e.e, changedAt: e.c };
     });
 
-  const ring = (opts.ringCopies ?? ringKeyCopies)();
+  if (!stillCurrent()) return { published: false };
+  const ring = (opts.ringCopies ?? ringKeyCopies)(opts.pubkey);
+  if (!ring) return { published: false };
   const keyRing: Array<{ epoch: number; syncKeyB64: string }> = [];
   try {
     for (const ep of [...ring.keys()].sort((a, b) => a - b)) {
@@ -330,25 +357,27 @@ export async function publishVersionListIfDue(opts: {
     keyRing,
   };
 
+  if (!stillCurrent()) return { published: false };
   const { ciphertext, nonce } = sealVersionList(payload, opts.encryptionKey, opts.pubkey);
   const { listName, listObject, queueNames } = await import('./ownStorageNotes');
   const target = listObject(nonce);
-  if (!target) return { published: false };
+  if (!target || !stillCurrent()) return { published: false };
 
   const put = await opts.objects.put(target, ciphertext);
   if (put !== 'created') return { published: false };
-  if (opts.stillCurrent && !opts.stillCurrent()) return { published: false };
-
-  await commitVersionListPublished({ nonce, writtenAt: now, epoch: curEpoch, snapRev }, targetDb);
+  const committed = stillCurrent() &&
+    await commitVersionListPublished({ nonce, writtenAt: now, epoch: curEpoch, snapRev }, targetDb, stillCurrent);
+  if (!committed) {
+    // Only this fresh, uncommitted list missed the account's storage cleanup.
+    if (opts.deletingAccount?.()) await opts.objects.remove(target).catch(() => {});
+    return { published: false };
+  }
+  if (!stillCurrent()) return { published: false };
 
   if (prevNonce && prevNonce !== nonce) {
     const prevName = listName(opts.pubkey, prevNonce);
-    const queued = prevName ? await queueNames(opts.supabase, opts.pubkey, [prevName], 'push', opts.objects).catch(() => 'failed' as const) : 'queued';
-    // The account was deleted meanwhile (its storage emptied by another device): the list just written goes too.
-    if (queued === 'gone') {
-      await opts.objects.remove(target).catch(() => {});
-      return { published: false };
-    }
+    if (prevName) await queueNames(opts.supabase, opts.pubkey, [prevName], 'push', opts.objects, stillCurrent).catch(() => {});
+    if (!stillCurrent()) return { published: false };
   }
 
   return { published: true, nonce };

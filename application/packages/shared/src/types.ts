@@ -17,7 +17,7 @@ export interface StoredNote {
  * it (PersonaForm).
  * A 'template' keeps its target type in `trackers.template` and stays out of
  * regular lists, Tasks, Search, Graph and Stats. */
-export type NoteType = 'note' | 'task' | 'journal' | 'file' | 'login' | 'card' | 'ssh-key' | 'identity' | 'wifi' | 'persona' | 'link' | 'contact' | 'event' | 'drawing' | 'canvas' | 'doodle' | 'template';
+export type NoteType = 'note' | 'task' | 'taskItem' | 'taskGroup' | 'journal' | 'file' | 'login' | 'card' | 'ssh-key' | 'identity' | 'wifi' | 'persona' | 'custom' | 'link' | 'contact' | 'event' | 'drawing' | 'canvas' | 'doodle' | 'template';
 
 /**
  * Runtime shape after decryption, never persisted in plaintext. Flags such as

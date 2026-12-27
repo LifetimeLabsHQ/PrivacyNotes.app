@@ -52,38 +52,22 @@ export type View =
 /**
  * The Vault's kind filter, the chips above its list. `passkey` is not a note
  * type: it keeps the logins that hold a site passkey (`matchesVaultFilter` in
- * loginBody.ts), `weak` the logins whose password rates Weak and `reused`
+ * loginBody.ts), `totp` those with a usable authenticator key, `oauth` those with a saved provider,
+ * `weak` the logins whose password rates Weak and `reused`
  * those sharing a password with another login (`passwordStrength.ts`),
- * `leaked` those a leak check found (`passwordLeaks.ts`), and `expired` any
- * item past its expiration day. One union here, as `View` above, for the list and the view.
+ * `leaked` those a leak check found (`passwordLeaks.ts`). Expiration checks
+ * include all supported kinds. HTTP and saved codes apply only to logins.
  */
-export type VaultFilter = 'all' | 'login' | 'passkey' | 'card' | 'identity' | 'ssh-key' | 'wifi' | 'persona' | 'weak' | 'leaked' | 'reused' | 'expired';
+export type VaultFilter = 'all' | 'login' | 'passkey' | 'totp' | 'oauth' | 'card' | 'identity' | 'ssh-key' | 'wifi' | 'persona' | 'custom' | 'software-license' | 'weak' | 'leaked' | 'reused' | 'expired' | 'expiring' | 'http' | 'noCode';
 
 /**
  * Canvas kind filter, the header-right dropdown in the Canvas view.
  */
 export type CanvasFilter = 'all' | CanvasKind | 'drawing' | 'doodle';
 
-/**
- * Whether a view's row is drawn, given the user's hidden list and the view
- * that is open right now.
- *
- * A switched-off row still draws while it IS the open view. Several actions
- * move the app into a view on their own - an upload opens Files, a search hit
- * opens its item, the New menu opens the pillar it created into - and a hidden
- * target would leave the sidebar highlighting nothing with the user unable to
- * tell where they are. It is the rule Pinned has always followed at zero count.
- *
- * The exemption covers navigation the APP performs, never a hide the user
- * just asked for: switching a view off while standing in it moves the user to
- * All first (NotesView.handleToggleHiddenView), so the row goes at once. Left
- * to this rule alone the row stayed until the next view change or reload, and
- * the menu read as a dead control (reported for Bookmarks 2026-08-25).
- *
- * Read by all three lists that draw views: the wide rail (`TagsRail`), the
- * narrow icon strip (`CollapsedSidebar`) and the pillar dropdown in a list
- * title (`notesView/ListNav`). Platform availability is checked separately, and
- * first: Markdown stays hidden where no filesystem API exists whatever this
+/** Keep the active row visible when navigation opens a hidden view.
+ * Hiding the current row explicitly moves to All first so it disappears
+ * immediately. Platform availability takes precedence over what this
  * says. Governs Show in sidebar only, separate from Show in All.
  */
 export function isViewShown(view: View, hidden: View[] | undefined, current: View): boolean {
@@ -103,11 +87,11 @@ export const VIEW_NOTE_TYPES: Partial<Record<View, NoteType[]>> = {
   // 'all' is the Notes pillar, NOT the All list - see the union above, where
   // 'home' is All Items. The two names read backwards from their labels.
   all: ['note'],
-  tasks: ['task'],
+  tasks: ['task', 'taskItem', 'taskGroup'],
   journal: ['journal'],
   files: ['file'],
   // A persona is behind the Vault's lock only through this list.
-  vault: ['login', 'card', 'identity', 'ssh-key', 'wifi', 'persona'],
+  vault: ['login', 'card', 'identity', 'ssh-key', 'wifi', 'persona', 'custom'],
   bookmarks: ['link'],
   contacts: ['contact'],
   calendar: ['event'],

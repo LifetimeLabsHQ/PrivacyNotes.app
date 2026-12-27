@@ -1,40 +1,45 @@
 import type { CheckboxEffectId } from '../checkboxEffectsCatalog';
 import {
   addP,
+  trace,
   rnd,
   pick,
   drawStar4,
   shakeElement,
   type EffectContext,
 } from './engine';
+import { accents, fitRise, smoothStep } from './motion';
 
 export function playArtOfficeEffect(id: CheckboxEffectId, ctx: EffectContext): void {
-  const { x, y, opts, rowWidth, light, accent } = ctx;
+  const fx = accents(ctx);
+  const { x, y, opts, rowWidth, textStart, light, accent } = ctx;
+  const paper = x + textStart;
+  const line = Math.max(10, Math.min(rowWidth - textStart, 280));
 
   if (id === 'highlight') {
-    const span = Math.max(20, Math.min(rowWidth - 12, 280));
+    fx.sweep('gold', 0.22, 0.48, [paper, y + 6], [paper + line * 0.6, y + 8], [paper + line, y + 5]);
     addP({
       life: 0.92,
       draw(c, _p, t) {
         const sw = Math.min(1, t / 0.44);
         const ease = 1 - Math.pow(1 - sw, 2.2);
-        const w = span * ease;
-        const alpha = t < 0.66 ? 1 : (1 - t) / 0.34;
-        c.globalAlpha = alpha;
+        const w = line * ease;
+        const alpha = smoothStep(1 - t, 0.34);
+        c.globalAlpha = smoothStep(t, 0.06) * alpha;
 
         // Slanted chisel-tip highlighter ink swath with realistic wet ink edge
         if (w > 2) {
           c.fillStyle = light ? 'rgba(250, 204, 21, 0.48)' : 'rgba(250, 204, 21, 0.34)';
           c.beginPath();
-          c.moveTo(x + 12, y - 7.5);
-          c.lineTo(x + 12 + w, y - 7.5);
-          c.lineTo(x + 8 + w, y + 7.5);
-          c.lineTo(x + 8, y + 7.5);
+          c.moveTo(paper + 2, y - 7.5);
+          c.lineTo(paper + 2 + w, y - 7.5);
+          c.lineTo(paper - 2 + w, y + 7.5);
+          c.lineTo(paper - 2, y + 7.5);
           c.closePath();
           c.fill();
           // Subtle brighter top wet-ink sheen
           c.fillStyle = light ? 'rgba(254, 240, 138, 0.45)' : 'rgba(254, 240, 138, 0.25)';
-          c.fillRect(x + 11, y - 6.8, Math.max(0, w - 2), 2.4);
+          c.fillRect(paper + 1, y - 6.8, Math.max(0, w - 2), 2.4);
         }
 
         // Angled neon-yellow highlighter pen gliding along the leading edge
@@ -42,8 +47,8 @@ export function playArtOfficeEffect(id: CheckboxEffectId, ctx: EffectContext): v
           const penAlpha = t < 0.44 ? 1 : (0.62 - t) / 0.18;
           const lift = t < 0.44 ? 0 : ((t - 0.44) / 0.18) * 10;
           c.save();
-          c.globalAlpha = penAlpha;
-          c.translate(x + 10 + w, y - lift);
+          c.globalAlpha = smoothStep(t, 0.06) * penAlpha;
+          c.translate(paper + w, y - lift);
           c.rotate(-0.62);
           // Felt chisel nib
           c.fillStyle = '#facc15';
@@ -76,12 +81,13 @@ export function playArtOfficeEffect(id: CheckboxEffectId, ctx: EffectContext): v
   }
 
   if (id === 'scribble') {
-    const span = Math.max(20, Math.min(rowWidth - 10, 280));
     const pts: [number, number][] = [];
-    const zigs = Math.max(10, Math.round(span / 11));
+    const zigs = Math.max(3, Math.round(line / 10));
     for (let i = 0; i <= zigs; i++) {
-      pts.push([x + 10 + (i / zigs) * span, y + (i % 2 ? 5.2 : -5.2) + rnd(-1.4, 1.4)]);
+      pts.push([paper + (i / zigs) * line, y + (i % 2 ? 5.2 : -5.2) + rnd(-1.4, 1.4)]);
     }
+    const [tipX, tipY] = pts[pts.length - 1]!;
+    fx.fan('graphite', 0.43, tipX, tipY, -0.68, 0.86, 12);
     addP({
       life: 0.92,
       draw(c, _p, t) {
@@ -89,8 +95,8 @@ export function playArtOfficeEffect(id: CheckboxEffectId, ctx: EffectContext): v
         const exact = prog * (pts.length - 1);
         const idx = Math.floor(exact);
         const frac = exact - idx;
-        const alpha = t < 0.64 ? 0.94 : (1 - t) / 0.36;
-        c.globalAlpha = alpha;
+        const alpha = smoothStep(1 - t, 0.36) * 0.94;
+        c.globalAlpha = smoothStep(t, 0.065) * alpha;
 
         // Textured double graphite pencil scribble stroke
         const tipX = idx < pts.length - 1 ? pts[idx]![0] + (pts[idx + 1]![0] - pts[idx]![0]) * frac : pts[pts.length - 1]![0];
@@ -110,7 +116,7 @@ export function playArtOfficeEffect(id: CheckboxEffectId, ctx: EffectContext): v
         if (t < 0.62) {
           const lift = t < 0.48 ? 0 : ((t - 0.48) / 0.14) * 12;
           c.save();
-          c.globalAlpha = t < 0.48 ? 1 : (0.62 - t) / 0.14;
+          c.globalAlpha = smoothStep(t, 0.065) * (t < 0.48 ? 1 : (0.62 - t) / 0.14);
           c.translate(tipX, tipY - lift);
           c.rotate(-0.78);
           // Graphite lead tip + shaved cedar wood cone
@@ -149,18 +155,22 @@ export function playArtOfficeEffect(id: CheckboxEffectId, ctx: EffectContext): v
   }
 
   if (id === 'stamp') {
-    shakeElement(opts.rowEl);
-    const cx = x + 38;
+    const contact = 0.14;
+    shakeElement(opts.rowEl, contact);
+    const cx = x + Math.min(38, ctx.maxSpan - 4);
     const tilt = -0.14;
+    fx.fan('rose', contact, cx - 22, y + 1, Math.PI, 1.52, 12);
+    fx.fan('rose', contact, cx + 22, y - 5, 0, 1.52, 12);
     addP({
       life: 1.02,
-      draw(c, _p, t) {
-        const slam = t < 0.14 ? 1.55 - 0.55 * (t / 0.14) : 1;
-        const alpha = t < 0.72 ? 0.94 : (1 - t) / 0.28 * 0.94;
+      draw(c, p, t) {
+        const fall = Math.min(1, p.age / contact);
+        const slam = 1.4 - 0.4 * fall * fall;
+        const alpha = smoothStep(1 - t, 0.28) * 0.94;
         const ink = light ? '#c92a2a' : '#ff6b6b';
-        c.globalAlpha = alpha;
+        c.globalAlpha = alpha * smoothStep(fall, 0.72);
         c.save();
-        c.translate(cx, y - 2);
+        c.translate(cx, y - 2 - 8 * (1 - fall * fall));
         c.rotate(tilt);
         c.scale(slam, slam);
 
@@ -189,18 +199,24 @@ export function playArtOfficeEffect(id: CheckboxEffectId, ctx: EffectContext): v
     // Crisp micro ink splatter droplets flying off impact
     for (let i = 0; i < 12; i++) {
       const a = (i / 12) * Math.PI * 2 + rnd(-0.2, 0.2);
-      const d = rnd(18, 34);
+      // Start at the rotated border to leave the lettering clear.
+      const dx = Math.cos(a);
+      const dy = Math.sin(a);
+      const edge = 1 / Math.max(Math.abs(dx) / 24, Math.abs(dy) / 10.5);
+      const travel = rnd(3, 10);
       const r = rnd(0.9, 2.2);
       addP({
         life: 0.58,
+        delay: contact,
         col: light ? '#c92a2a' : '#ff6b6b',
         update(p, _dt, t) {
           const s = 1 - Math.pow(1 - Math.min(1, t * 4.5), 3);
-          p.x = cx + Math.cos(a) * d * s;
-          p.y = y - 2 + Math.sin(a) * d * 0.55 * s;
+          const distance = edge + travel * s;
+          p.x = cx + Math.cos(a + tilt) * distance;
+          p.y = y - 2 + Math.sin(a + tilt) * distance;
         },
         draw(c, p, t) {
-          c.globalAlpha = t < 0.48 ? 0.88 : (1 - t) / 0.52;
+          c.globalAlpha = 0.88 * smoothStep(t, 0.09) * (1 - smoothStep(t - 0.48, 0.52));
           c.fillStyle = p.col!;
           c.beginPath();
           c.arc(p.x!, p.y!, r, 0, Math.PI * 2);
@@ -212,12 +228,14 @@ export function playArtOfficeEffect(id: CheckboxEffectId, ctx: EffectContext): v
   }
 
   if (id === 'wax') {
+    fx.arc('gold', 0.19, 0.47, x, y, 12, 12, 2.7, 2.85);
+    fx.shine('gold', 0.45, x + 9, y - 8, 5);
     addP({
       life: 0.96,
       draw(c, _p, t) {
         const press = t < 0.16 ? 0.35 + 0.78 * (t / 0.16) : t < 0.26 ? 1.13 - 0.13 * ((t - 0.16) / 0.1) : 1;
         const r = 15 * press;
-        c.globalAlpha = t < 0.7 ? 0.96 : (1 - t) / 0.3 * 0.96;
+        c.globalAlpha = smoothStep(t, 0.09) * smoothStep(1 - t, 0.3) * 0.96;
         c.translate(x, y);
 
         // Organic melted royal-crimson wax rim with 3D specular shading
@@ -249,7 +267,12 @@ export function playArtOfficeEffect(id: CheckboxEffectId, ctx: EffectContext): v
         c.beginPath();
         c.arc(0, 0, r * 0.68, 0, Math.PI * 2);
         c.stroke();
-        // Embossed gold checkmark inside seal
+        // Keep the embossed check upright as the rest of the scene mirrors.
+        c.save();
+        if (ctx.rtl) c.scale(-1, 1);
+        const reveal = Math.min(1, Math.max(0, (t - 0.13) / 0.25));
+        c.setLineDash([r * 1.1]);
+        c.lineDashOffset = (1 - reveal) * r * 1.1;
         c.strokeStyle = '#ffe066';
         c.lineWidth = 1.9;
         c.lineCap = 'round';
@@ -259,6 +282,7 @@ export function playArtOfficeEffect(id: CheckboxEffectId, ctx: EffectContext): v
         c.lineTo(-r * 0.06, r * 0.26);
         c.lineTo(r * 0.32, -r * 0.24);
         c.stroke();
+        c.restore();
         // Glossy top wax shine
         c.strokeStyle = 'rgba(255, 255, 255, 0.38)';
         c.lineWidth = 1.3;
@@ -271,7 +295,7 @@ export function playArtOfficeEffect(id: CheckboxEffectId, ctx: EffectContext): v
   }
 
   if (id === 'tape') {
-    const span = Math.max(20, Math.min(rowWidth - 10, 280));
+    fx.sweep('rose', 0.29, 0.31, [paper + line - 6, y + 9], [paper + line + 3, y], [paper + line, y - 10], 2);
     const tone = pick([
       { bg: light ? 'rgba(139, 92, 246, 0.36)' : 'rgba(196, 181, 253, 0.36)', stripe: 'rgba(255,255,255,0.48)', dot: '#7c3aed' },
       { bg: light ? 'rgba(236, 72, 153, 0.32)' : 'rgba(249, 168, 212, 0.34)', stripe: 'rgba(255,255,255,0.48)', dot: '#db2777' },
@@ -281,11 +305,11 @@ export function playArtOfficeEffect(id: CheckboxEffectId, ctx: EffectContext): v
       life: 0.95,
       draw(c, _p, t) {
         const sw = Math.min(1, t / 0.36);
-        const w = span * (1 - Math.pow(1 - sw, 2.2));
-        const alpha = t < 0.66 ? 1 : (1 - t) / 0.34;
+        const w = line * (1 - Math.pow(1 - sw, 2.2));
+        const alpha = smoothStep(1 - t, 0.34);
         c.globalAlpha = alpha;
         c.save();
-        c.translate(x + 8, y);
+        c.translate(paper - 2, y);
         c.rotate(-0.025);
         // Zig-zag torn-edge Japanese washi tape silhouette
         c.beginPath();
@@ -331,30 +355,30 @@ export function playArtOfficeEffect(id: CheckboxEffectId, ctx: EffectContext): v
   }
 
   if (id === 'chalk') {
-    const span = Math.max(20, Math.min(rowWidth - 10, 280));
+    fx.sweep('graphite', 0.3, 0.42, [paper + line, y + 4], [paper + line - 8, y + 7], [paper, y + 6], 1.1);
     // Soft dusty chalk swipe + little white chalk stick wiping across the row
     addP({
       life: 0.88,
       draw(c, _p, t) {
         const sw = Math.min(1, t / 0.42);
-        const w = span * (1 - Math.pow(1 - sw, 2));
-        const alpha = t < 0.62 ? 0.92 : (1 - t) / 0.38 * 0.92;
-        c.globalAlpha = alpha;
+        const w = line * (1 - Math.pow(1 - sw, 2));
+        const alpha = smoothStep(1 - t, 0.38) * 0.92;
+        c.globalAlpha = smoothStep(t, 0.07) * alpha;
         // Powdery multi-pass chalk stroke
         for (let pass = 0; pass < 3; pass++) {
-          c.strokeStyle = light ? 'rgba(100, 116, 139, 0.24)' : 'rgba(241, 245, 249, 0.32)';
+          c.strokeStyle = light ? 'rgba(71, 85, 105, 0.34)' : 'rgba(241, 245, 249, 0.4)';
           c.lineWidth = 3.6 - pass * 0.8;
           c.lineCap = 'round';
           c.beginPath();
-          c.moveTo(x + 10, y + (pass - 1) * 2.2);
-          c.lineTo(x + 10 + w, y + (pass - 1) * 2.2);
+          c.moveTo(paper, y + (pass - 1) * 2.2);
+          c.lineTo(paper + w, y + (pass - 1) * 2.2);
           c.stroke();
         }
         // Little angled white chalk stick gliding at leading tip
         if (t < 0.56) {
           c.save();
-          c.globalAlpha = t < 0.42 ? 0.96 : (0.56 - t) / 0.14;
-          c.translate(x + 12 + w, y - 2);
+          c.globalAlpha = smoothStep(t, 0.07) * (t < 0.42 ? 0.96 : (0.56 - t) / 0.14);
+          c.translate(paper + 2 + w, y - 2);
           c.rotate(-0.65);
           c.fillStyle = '#f8fafc';
           c.strokeStyle = '#94a3b8';
@@ -372,8 +396,8 @@ export function playArtOfficeEffect(id: CheckboxEffectId, ctx: EffectContext): v
       const f = i / 20;
       addP({
         life: rnd(0.65, 0.98),
-        delay: f * 0.24,
-        x: x + 10 + span * f,
+        delay: (1 - Math.sqrt(1 - f)) * 0.42 * 0.88,
+        x: paper + line * f,
         y: y + rnd(-5, 5),
         vx: rnd(-10, 20),
         vy: rnd(-20, 8),
@@ -409,8 +433,8 @@ export function playArtOfficeEffect(id: CheckboxEffectId, ctx: EffectContext): v
       life: 0.96,
       draw(c, _p, t) {
         const pop = Math.min(1, t / 0.14);
-        const alpha = t < 0.65 ? 0.92 : (1 - t) / 0.35 * 0.92;
-        c.globalAlpha = alpha;
+        const alpha = smoothStep(1 - t, 0.35) * 0.92;
+        c.globalAlpha = smoothStep(t, 0.09) * alpha;
         c.save();
         c.translate(x, y);
         c.scale(pop, pop);
@@ -438,19 +462,22 @@ export function playArtOfficeEffect(id: CheckboxEffectId, ctx: EffectContext): v
       const d = rnd(14, 48);
       const r = rnd(2.2, 5.4);
       const str = rnd(1.3, 2.2);
+      // Include peak horizontal stretch and downward drift. Keep shorter drops full size.
+      const fit = Math.min(1, ctx.maxRadius / (d + r * str * 1.18 + 6));
       const col = i % 4 === 0 ? pal.alt : pal.main;
       addP({
         life: rnd(0.75, 1.05),
         col,
-        r,
+        r: r * fit,
         update(p, _dt, t) {
           const s = 1 - Math.pow(1 - Math.min(1, t * 4.8), 3);
-          p.x = x + Math.cos(a) * d * s;
-          p.y = y + Math.sin(a) * d * s + t * t * 6;
+          p.x = x + Math.cos(a) * d * s * fit;
+          p.y = y + (Math.sin(a) * d * s + t * t * 6) * fit;
         },
         draw(c, p, t) {
-          c.globalAlpha = t < 0.62 ? 0.94 : (1 - t) / 0.38;
+          c.globalAlpha = smoothStep(1 - t, 0.38) * 0.94;
           c.translate(p.x!, p.y!);
+          c.scale(1 + 0.18 * Math.sin(t * Math.PI), smoothStep(t, 0.11));
           c.rotate(a);
           c.fillStyle = p.col!;
           c.beginPath();
@@ -467,26 +494,27 @@ export function playArtOfficeEffect(id: CheckboxEffectId, ctx: EffectContext): v
   }
 
   if (id === 'plane') {
+    const lift = fitRise(ctx, 66, 13) / 66;
     const span = Math.max(36, Math.min(rowWidth - 6, 260));
+    fx.sweep('indigo', 0.02, 0.47, [x - 9, y + 5], [x + span * 0.18, y + 1], [x + span * 0.4, y - 27 * lift]);
     addP({
       life: 1.06,
       trail: [],
       update(p, _dt, t) {
         const e = 1 - Math.pow(1 - t, 1.55);
         const nx = x + span * e;
-        const ny = y - 52 * Math.pow(e, 1.1) - Math.sin(t * Math.PI * 2.2) * 14;
+        const ny = y - (52 * Math.pow(e, 1.1) + Math.sin(t * Math.PI * 2.2) * 14) * lift;
         if (p.x !== undefined) p.ang = Math.atan2(ny - p.y!, nx - p.x);
         p.x = nx;
         p.y = ny;
-        p.trail!.push([nx, ny]);
-        if (p.trail!.length > 28) p.trail!.shift();
+        trace(p, nx, ny, 28);
       },
       draw(c, p, t) {
-        const alpha = t < 0.76 ? 1 : (1 - t) / 0.24;
+        const alpha = smoothStep(1 - t, 0.24);
         // Crisp curved dashed flight trail fading behind the glider
         if (p.trail!.length > 2) {
           c.save();
-          c.globalAlpha = alpha * 0.55;
+          c.globalAlpha = smoothStep(t, 0.1) * (alpha * 0.55);
           c.strokeStyle = accent;
           c.lineWidth = 1.4;
           c.setLineDash([3.5, 4]);
@@ -498,7 +526,7 @@ export function playArtOfficeEffect(id: CheckboxEffectId, ctx: EffectContext): v
           c.restore();
         }
         // Detailed 3D-folded origami paper airplane with shaded underside & keel fold!
-        c.globalAlpha = alpha;
+        c.globalAlpha = smoothStep(t, 0.1) * alpha;
         c.translate(p.x!, p.y!);
         c.rotate(p.ang ?? -0.35);
         // Far upper wing (bright crisp paper)
@@ -537,23 +565,23 @@ export function playArtOfficeEffect(id: CheckboxEffectId, ctx: EffectContext): v
   }
 
   if (id === 'crane') {
+    const lift = fitRise(ctx, 52, 18);
     // Faceted 3D Japanese origami crane folded from coral-crimson & ivory washi paper soaring gracefully!
     addP({
       life: 1.15,
       trail: [],
       update(p, _dt, t) {
         const e = 1 - Math.pow(1 - t, 1.45);
-        p.x = x + 108 * e;
-        p.y = y - 52 * e + Math.sin(t * 14) * 5.5;
-        p.trail!.push([p.x, p.y]);
-        if (p.trail!.length > 10) p.trail!.shift();
+        p.x = x + Math.min(ctx.maxSpan - 8, 108) * e;
+        p.y = y - lift * e + Math.sin(t * 14) * 5.5;
+        trace(p, p.x, p.y, 10);
       },
       draw(c, p, t) {
-        const alpha = t < 0.76 ? 0.98 : (1 - t) / 0.24;
+        const alpha = smoothStep(1 - t, 0.24) * 0.98;
         // Soft delicate gold paper-wind shimmer trail
         for (let k = 1; k < p.trail!.length; k++) {
           const f = k / p.trail!.length;
-          c.globalAlpha = f * alpha * 0.4;
+          c.globalAlpha = smoothStep(t, 0.12) * (f * alpha * 0.4);
           c.strokeStyle = '#f87171';
           c.lineWidth = f * 1.6;
           c.setLineDash([2, 3]);
@@ -563,14 +591,14 @@ export function playArtOfficeEffect(id: CheckboxEffectId, ctx: EffectContext): v
           c.stroke();
           c.setLineDash([]);
         }
-        c.globalAlpha = alpha;
+        c.globalAlpha = smoothStep(t, 0.12) * alpha;
         c.translate(p.x!, p.y!);
         c.rotate(-0.26);
-        const flap = Math.sin(t * 20);
+        const flap = Math.sin(t * (25 - 7 * t));
         const wy = flap * 8.5;
         const rim = '#991b1b';
         // Back wing (deeper coral shadow facet)
-        c.fillStyle = '#dc2626';
+        c.fillStyle = light ? '#b91c1c' : '#fb585e';
         c.strokeStyle = rim;
         c.lineWidth = 0.85;
         c.lineJoin = 'round';
@@ -626,13 +654,16 @@ export function playArtOfficeEffect(id: CheckboxEffectId, ctx: EffectContext): v
   }
 
   if (id === 'kaleidoscope') {
+    for (let i = 0; i < 6; i++) {
+      fx.arc(i % 2 ? 'iris' : 'rose', 0.18 + i * 0.035, 0.51, x, y, 28, 28, i * Math.PI / 3, 1.24);
+    }
     // Ornate 12-petal stained-glass jewel mandala with counter-rotating crystal rosettes & bright central gem!
     const slices = 12;
     const jewelPal = ['#ef4444', '#f59e0b', '#10b981', '#06b6d4', '#3b82f6', '#8b5cf6', '#ec4899'];
     addP({
       life: 1.02,
       draw(c, _p, t) {
-        const env = t < 0.2 ? t / 0.2 : t < 0.78 ? 1 : (1 - t) / 0.22;
+        const env = smoothStep(t, 0.2) * smoothStep(1 - t, 0.22);
         const r = 27 * (0.45 + 0.55 * env);
         c.globalAlpha = env * 0.94;
         c.translate(x, y);
@@ -692,14 +723,16 @@ export function playArtOfficeEffect(id: CheckboxEffectId, ctx: EffectContext): v
 
   // Brass Vault: heavy brushed-steel & antique-brass Swiss bank-vault door spinning its wheel & flashing emerald unlock LED!
   if (id === 'vaultLock') {
+    fx.arc('gold', 0.04, 0.53, x, y, 19, 19, -1.6, 5.8);
+    fx.fan('gold', 0.54, x, y - 15, -Math.PI / 2, 1.3, 10);
     addP({
       life: 1.05,
       draw(c, _p, t) {
         const pop = t < 0.14 ? 0.45 + 0.55 * (t / 0.14) : 1;
-        const alpha = t < 0.78 ? 0.98 : (1 - t) / 0.22;
+        const alpha = smoothStep(1 - t, 0.22) * 0.98;
         const spin = t < 0.52 ? (1 - Math.pow(1 - t / 0.52, 2.2)) * Math.PI * 2.8 : Math.PI * 2.8;
         const locked = t >= 0.52;
-        c.globalAlpha = alpha;
+        c.globalAlpha = smoothStep(t, 0.11) * alpha;
         c.translate(x, y);
         c.scale(pop, pop);
         // Solid brushed-steel vault door body

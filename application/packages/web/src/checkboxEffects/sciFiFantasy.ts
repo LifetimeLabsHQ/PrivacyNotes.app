@@ -1,6 +1,7 @@
 import type { CheckboxEffectId } from '../checkboxEffectsCatalog';
 import {
   addP,
+  trace,
   rnd,
   pick,
   drawStar4,
@@ -10,8 +11,10 @@ import {
   beamOutCheckbox,
   type EffectContext,
 } from './engine';
+import { accents, fitRise, smoothStep } from './motion';
 
 export function playSciFiFantasyEffect(id: CheckboxEffectId, ctx: EffectContext): void {
+  const fx = accents(ctx);
   const { x, y, opts, rowWidth, light } = ctx;
 
   // Star Wars (Jedi / Darth Vader): detailed ridged chrome/black hilt igniting a blazing plasma lightsaber with emitter flare!
@@ -26,11 +29,11 @@ export function playSciFiFantasyEffect(id: CheckboxEffectId, ctx: EffectContext)
     addP({
       life: 1.05,
       draw(c, _p, t) {
-        const extend = t < 0.22 ? t / 0.22 : t > 0.78 ? (1 - t) / 0.22 : 1;
+        const extend = t < 0.22 ? t / 0.22 : 1 - smoothStep(t - 0.7, 0.3);
         const len = Math.max(2, span * (1 - Math.pow(1 - extend, 2.2)));
         const hum = 1 + Math.sin(t * 75) * 0.08;
-        const alpha = t < 0.86 ? 1 : (1 - t) / 0.14;
-        c.globalAlpha = alpha;
+        const alpha = smoothStep(1 - t, 0.14);
+        c.globalAlpha = smoothStep(t, 0.08) * alpha;
         c.lineCap = 'round';
         // Wide soft plasma aura
         c.strokeStyle = blade.aura;
@@ -102,12 +105,13 @@ export function playSciFiFantasyEffect(id: CheckboxEffectId, ctx: EffectContext)
     const focusY = y;
     const targetX = x + Math.max(46, Math.min(rowWidth, 260));
     const green = light ? '#16a34a' : '#4ade80';
+    fx.ripple('mint', 0.47, 0.34, targetX, y, 17, 17);
     addP({
       life: 1.05,
       draw(c, _p, t) {
         const pop = t < 0.14 ? t / 0.14 : 1;
         const charge = Math.min(1, t / 0.34);
-        const alpha = t < 0.78 ? 1 : (1 - t) / 0.22;
+        const alpha = smoothStep(1 - t, 0.22);
         c.globalAlpha = alpha;
 
         // Detailed spherical Death Star hull with equatorial trench & superlaser dish
@@ -222,10 +226,10 @@ export function playSciFiFantasyEffect(id: CheckboxEffectId, ctx: EffectContext)
       life: 0.98,
       draw(c, _p, t) {
         const sx = x - 8 + span * t;
-        const sy = y - 6 - Math.sin(t * Math.PI) * 14;
+        const sy = y - 6 - Math.sin(t * Math.PI) * (11 + 7 * t);
         const bank = Math.cos(t * Math.PI) * -0.18;
-        const alpha = t < 0.84 ? 1 : (1 - t) / 0.16;
-        c.globalAlpha = alpha;
+        const alpha = smoothStep(1 - t, 0.16);
+        c.globalAlpha = smoothStep(t, 0.12) * alpha;
 
         // Twin glowing green turbo-laser bolt pairs racing ahead of the TIE fighter
         const boltLead = (t * 2.1) % 0.65;
@@ -348,6 +352,9 @@ export function playSciFiFantasyEffect(id: CheckboxEffectId, ctx: EffectContext)
   }
 
   if (id === 'warp') {
+    const fit = Math.min(1, ctx.maxRadius / 39);
+    fx.ripple('indigo', 0.035, 0.46, x, y, 39 * fit, 39 * fit);
+    fx.ripple('ice', 0.12, 0.42, x, y, 29 * fit, 29 * fit);
     // Deep hyperspace portal glow + central blue-white flash
     addP({
       life: 0.68,
@@ -404,7 +411,7 @@ export function playSciFiFantasyEffect(id: CheckboxEffectId, ctx: EffectContext)
 
   if (id === 'ufo') {
     // Classic chrome flying saucer hovering over checkbox with blinking rim lights, glass dome alien & shimmering green tractor beam!
-    const uy = y - 28;
+    const uy = y - fitRise(ctx, 28, 13);
     addP({
       life: 1.05,
       draw(c, _p, t) {
@@ -412,16 +419,16 @@ export function playSciFiFantasyEffect(id: CheckboxEffectId, ctx: EffectContext)
         let tilt = 0;
         if (t < 0.16) {
           const f = 1 - t / 0.16;
-          ux = x - 52 * f * f;
+          ux = x - Math.min(52, Math.max(0, ctx.spaceBefore - 16)) * f * f;
           tilt = 0.18 * f;
         } else if (t > 0.8) {
           const f = (t - 0.8) / 0.2;
           ux = x + 78 * f * f;
           tilt = -0.22 * f;
         }
-        const bob = Math.sin(t * 18) * 1.4;
-        const cy = uy + bob;
-        c.globalAlpha = t < 0.86 ? 1 : (1 - t) / 0.14;
+        const bob = Math.sin(t * 14) * 1.8 - 8 * (1 - smoothStep(t, 0.26)) - 10 * smoothStep(t - 0.76, 0.24);
+        const cy = Math.max(y - ctx.spaceAbove + 10, uy + bob);
+        c.globalAlpha = smoothStep(t, 0.15) * smoothStep(1 - t, 0.14);
         // Shimmering neon-emerald conical tractor beam with levitating rings
         if (t >= 0.15 && t <= 0.8) {
           const bm = Math.sin(((t - 0.15) / 0.65) * Math.PI);
@@ -488,7 +495,7 @@ export function playSciFiFantasyEffect(id: CheckboxEffectId, ctx: EffectContext)
         c.stroke();
         // Blinking rainbow rim lights chasing around the saucer edge
         const lightCols = ['#ef4444', '#fde047', '#4ade80', '#38bdf8'];
-        const phase = Math.floor(t * 16);
+        const phase = Math.floor(t * 10);
         for (let k = -2; k <= 2; k++) {
           const lx = k * 5.2;
           const ly = 0.8 + (1 - Math.abs(k) * 0.25) * 1.4;
@@ -515,7 +522,7 @@ export function playSciFiFantasyEffect(id: CheckboxEffectId, ctx: EffectContext)
       life: 1.22,
       draw(c, _p, t) {
         const emerge = t < 0.16 ? 1 - Math.pow(1 - t / 0.16, 2.2) : 1;
-        const retract = t > 0.76 ? Math.max(0, 1 - (t - 0.76) / 0.24) : 1;
+        const retract = smoothStep(1 - t, 0.24);
         const env = emerge * retract;
         // Organic breathing contractions synced with the two spore puffs (t ~ 0.24 & t ~ 0.50)
         const breath = 1 + Math.sin(t * Math.PI * 6) * 0.09;
@@ -550,7 +557,7 @@ export function playSciFiFantasyEffect(id: CheckboxEffectId, ctx: EffectContext)
         ];
         c.lineCap = 'round';
         for (const [sa, ma, len, dir, w] of vines) {
-          const reach = len * env;
+          const reach = len * env * (0.92 + 0.08 * Math.cos(t * 12 + ma));
           const wriggle = Math.sin(t * 10 + sa * 2) * 1.4 * dir;
           const mx = Math.cos(ma) * reach * 0.56 + wriggle;
           const my = Math.sin(ma) * reach * 0.56 - wriggle * 0.5;
@@ -658,7 +665,7 @@ export function playSciFiFantasyEffect(id: CheckboxEffectId, ctx: EffectContext)
       const driftX = rnd(14, Math.min(54, span * 0.65));
       addP({
         life: rnd(0.95, 1.38),
-        delay: (wave2 ? 0.44 : 0.16) + rnd(0, 0.14),
+        delay: (wave2 ? 0.51 : 0.19) + rnd(0, 0.09),
         x: x + rnd(-2, 2),
         y: y + rnd(-2, 2),
         vx: Math.cos(launchAng) * burstSp + driftX * 0.45,
@@ -712,28 +719,27 @@ export function playSciFiFantasyEffect(id: CheckboxEffectId, ctx: EffectContext)
 
   // Harry Potter: gleaming engraved 3D Golden Snitch with fluttering filigree feathered silver wings & golden dust ribbon!
   if (id === 'snitch') {
+    const lift = fitRise(ctx, 74, 10) / 74;
+    const swing = Math.min(32, Math.max(0, ctx.spaceBefore - 13));
     addP({
       life: 1.12,
       trail: [],
       update(p, _dt, t) {
         // Zip left, dart right, shoot skyward!
-        const sx = t < 0.62
-          ? x + Math.sin(t * 13) * 32 + t * 24
-          : x + 28 + Math.pow((t - 0.62) / 0.38, 1.9) * 76;
-        const sy = t < 0.62
-          ? y - 16 + Math.cos(t * 16) * 10
-          : y - 16 - Math.pow((t - 0.62) / 0.38, 1.7) * 52;
+        const turn = Math.min(t, 0.62);
+        const climb = Math.max(0, (t - 0.62) / 0.38);
+        const sx = x + Math.sin(turn * 13) * swing + turn * 24 + 58 * climb ** 1.9;
+        const sy = y - (16 - Math.cos(turn * 16) * 10 + 48 * climb ** 1.7) * lift;
         p.x = sx;
         p.y = sy;
-        p.trail!.push([sx, sy]);
-        if (p.trail!.length > 14) p.trail!.shift();
+        trace(p, sx, sy, 14);
       },
       draw(c, p, t) {
-        const alpha = t < 0.82 ? 1 : (1 - t) / 0.18;
+        const alpha = smoothStep(1 - t, 0.18);
         // Shimmering golden magic ribbon & sparkles behind the darting Snitch
         for (let idx = 1; idx < p.trail!.length; idx++) {
           const f = idx / p.trail!.length;
-          c.globalAlpha = f * alpha * 0.55;
+          c.globalAlpha = smoothStep(t, 0.091) * (f * alpha * 0.55);
           c.strokeStyle = '#fde047';
           c.lineWidth = f * 2.2;
           c.lineCap = 'round';
@@ -747,7 +753,7 @@ export function playSciFiFantasyEffect(id: CheckboxEffectId, ctx: EffectContext)
             c.fill();
           }
         }
-        c.globalAlpha = alpha;
+        c.globalAlpha = smoothStep(t, 0.091) * alpha;
         c.translate(p.x!, p.y!);
         // Golden halo around the Snitch
         const hg = c.createRadialGradient(0, 0, 1, 0, 0, 14);
@@ -809,15 +815,17 @@ export function playSciFiFantasyEffect(id: CheckboxEffectId, ctx: EffectContext)
 
   // Harry Potter (Patronus): luminous silvery-blue protective mist ribbons + ethereal leaping stag silhouette
   if (id === 'patronus') {
+    const lift = fitRise(ctx, 18.5, 28) / 18.5;
     const col = light ? '#0284c7' : '#bae6fd';
-    const hi = light ? '#7dd3fc' : '#ffffff';
+    const hi = light ? '#075985' : '#ffffff';
     // Glowing silver-blue protective charm aura + leaping ethereal stag
     addP({
       life: 1.08,
       draw(c, _p, t) {
         const env = Math.sin(t * Math.PI);
         const sx = x + 6 + t * Math.max(32, Math.min(rowWidth - 6, 180));
-        const sy = y - 12 - Math.sin(t * Math.PI) * 14;
+        const stride = Math.sin(t * Math.PI * 3) ** 2;
+        const sy = y - 12 - (env * 14 + stride * 4.5) * lift;
         c.globalAlpha = env * 0.96;
 
         // Luminous ethereal glow around the stag
@@ -851,18 +859,22 @@ export function playSciFiFantasyEffect(id: CheckboxEffectId, ctx: EffectContext)
         c.closePath();
         c.fill();
         c.stroke();
-        // Leaping front & hind legs
+        // Extend at the crest of each bound and gather on the descent.
         c.strokeStyle = hi;
         c.lineWidth = 1.6;
         c.beginPath();
         c.moveTo(5.5, 1);
-        c.lineTo(10.5, 6.5);
+        c.lineTo(8, 4);
+        c.lineTo(6 + 7 * stride, 8 - 4 * stride);
         c.moveTo(4, 1.2);
-        c.lineTo(7.5, 8.5);
+        c.lineTo(5.5, 5);
+        c.lineTo(3 + 6 * stride, 9 - 2 * stride);
         c.moveTo(-7.5, 2);
-        c.lineTo(-13.5, 7.5);
+        c.lineTo(-10, 5);
+        c.lineTo(-8 - 7 * stride, 9 - 4 * stride);
         c.moveTo(-6, 2.2);
-        c.lineTo(-10, 8.5);
+        c.lineTo(-7, 5.5);
+        c.lineTo(-5 - 6 * stride, 9 - 2 * stride);
         c.stroke();
         // Glowing branching antlers
         c.strokeStyle = col;
@@ -889,8 +901,7 @@ export function playSciFiFantasyEffect(id: CheckboxEffectId, ctx: EffectContext)
           const a = a0 + t * 5.2;
           p.x = x + t * 52 + Math.cos(a) * r;
           p.y = y - 8 + Math.sin(a) * r * 0.65;
-          p.trail!.push([p.x, p.y]);
-          if (p.trail!.length > 14) p.trail!.shift();
+          trace(p, p.x, p.y, 14);
         },
         draw(c, p, t) {
           const al = Math.sin(t * Math.PI);
@@ -921,30 +932,30 @@ export function playSciFiFantasyEffect(id: CheckboxEffectId, ctx: EffectContext)
       life: 1.08,
       draw(c, _p, t) {
         const prog = Math.min(1, t / 0.72);
-        const bx = x + 22 + prog * (span - 24);
-        const by = y - 14;
-        const alpha = t < 0.72 ? 0.94 : (1 - t) / 0.28 * 0.94;
-        c.globalAlpha = alpha;
+        const bx = x + Math.min(ctx.maxSpan - 14, 32 + prog * Math.max(0, span - 36));
+        const by = y - 17;
+        const alpha = smoothStep(1 - t, 0.28) * 0.94;
+        c.globalAlpha = smoothStep(t, 0.16) * alpha;
         c.save();
         c.translate(bx, by);
         c.fillStyle = '#f5e6c8';
         c.strokeStyle = '#7c5333';
         c.lineWidth = 0.9;
         c.beginPath();
-        c.moveTo(-20, -4.5);
-        c.quadraticCurveTo(0, -6.5, 20, -4.5);
-        c.lineTo(17.5, 0);
-        c.lineTo(20, 4.5);
-        c.quadraticCurveTo(0, 2.5, -20, 4.5);
-        c.lineTo(-17.5, 0);
+        c.moveTo(-31, -6.5);
+        c.quadraticCurveTo(0, -9, 31, -6.5);
+        c.lineTo(28, 0);
+        c.lineTo(31, 6.5);
+        c.quadraticCurveTo(0, 5, -31, 6.5);
+        c.lineTo(-28, 0);
         c.closePath();
         c.fill();
         c.stroke();
         c.fillStyle = '#5c3d28';
-        c.font = 'italic 700 6.2px Georgia, serif';
+        c.font = 'italic 700 9.5px Georgia, serif';
         c.textAlign = 'center';
         c.textBaseline = 'middle';
-        c.fillText('MANAGED', 0, -0.4);
+        c.fillText('MANAGED', 0, -0.6, 52);
         c.restore();
       },
     });
@@ -953,15 +964,15 @@ export function playSciFiFantasyEffect(id: CheckboxEffectId, ctx: EffectContext)
       const isLeft = i % 2 === 0;
       const py = y + (isLeft ? -4.2 : 4.2);
       addP({
-        life: 0.92,
-        delay: i * 0.085,
+        life: 0.74,
+        delay: 0.72 * 1.08 * i / (steps - 1),
         draw(c, _p, t) {
           const appear = Math.min(1, t / 0.14);
           const alpha = t < 0.55 ? 0.9 * appear : ((1 - t) / 0.45) * 0.9;
           c.globalAlpha = alpha;
           c.save();
           c.translate(px, py);
-          c.rotate(isLeft ? -0.1 : 0.1);
+          c.rotate((isLeft ? -1 : 1) * (0.1 + 0.17 * (1 - appear)));
           c.fillStyle = ink;
           // Separate rounded boot heel
           c.beginPath();
@@ -982,11 +993,13 @@ export function playSciFiFantasyEffect(id: CheckboxEffectId, ctx: EffectContext)
   }
 
   if (id === 'runes') {
+    fx.arc('iris', 0.1, 0.73, x, y, 25, 25, -1.57, 5.28);
+    fx.arc('gold', 0.24, 0.66, x, y, 25, 25, -1.57, -4.24);
     // Mystical Doctor-Strange / Eldritch rotating double rune mandala with glowing violet-gold sacred geometry!
     addP({
       life: 1.05,
       draw(c, _p, t) {
-        const env = t < 0.16 ? t / 0.16 : t < 0.78 ? 1 : (1 - t) / 0.22;
+        const env = smoothStep(t, 0.16) * smoothStep(1 - t, 0.22);
         const r = 21 * (0.65 + 0.35 * Math.min(1, t / 0.22));
         c.globalAlpha = env * 0.96;
         c.translate(x, y);
@@ -1069,14 +1082,15 @@ export function playSciFiFantasyEffect(id: CheckboxEffectId, ctx: EffectContext)
 
   // Friendly ghost: glowing translucent cheerful ghost waving with rosy cheeks & soft ectoplasm halo
   if (id === 'ghost') {
+    const lift = fitRise(ctx, 54, 23);
     addP({
       life: 1.15,
       draw(c, _p, t) {
         const gx = x + Math.sin(t * 8.5) * 11;
-        const gy = y - 10 - t * 54;
-        const tilt = Math.cos(t * 8.5) * 0.14;
-        const alpha = t < 0.76 ? 0.96 : (1 - t) / 0.24 * 0.96;
-        c.globalAlpha = alpha;
+        const gy = y - 6 - t * lift - Math.sin(t * 12) * 3.5;
+        const tilt = Math.cos(t * 8.5 - 0.38) * 0.17;
+        const alpha = smoothStep(1 - t, 0.24) * 0.96;
+        c.globalAlpha = smoothStep(t, 0.19) * alpha;
         c.save();
         c.translate(gx, gy);
         c.rotate(tilt);
@@ -1096,8 +1110,8 @@ export function playSciFiFantasyEffect(id: CheckboxEffectId, ctx: EffectContext)
         gg.addColorStop(0.65, '#f1f5f9');
         gg.addColorStop(1, '#cbd5e1');
         c.fillStyle = gg;
-        c.strokeStyle = light ? '#64748b' : '#e2e8f0';
-        c.lineWidth = 1.05;
+        c.strokeStyle = light ? '#475569' : '#e2e8f0';
+        c.lineWidth = 1.3;
         const wave = Math.sin(t * 18) * 1.4;
         c.beginPath();
         c.arc(0, -4, 9.6, Math.PI, 0);
@@ -1130,7 +1144,7 @@ export function playSciFiFantasyEffect(id: CheckboxEffectId, ctx: EffectContext)
         c.ellipse(5.4, -2.0, 1.8, 1.1, 0, 0, Math.PI * 2);
         c.fill();
         c.strokeStyle = '#334155';
-        c.lineWidth = 1.05;
+        c.lineWidth = 1.3;
         c.lineCap = 'round';
         c.beginPath();
         c.arc(0, -1.8, 2.0, 0.2, Math.PI - 0.2);
@@ -1143,20 +1157,21 @@ export function playSciFiFantasyEffect(id: CheckboxEffectId, ctx: EffectContext)
 
   // Tarot flip: ornate gilded obsidian tarot card flipping 180deg in 3D over the checkbox to reveal an illuminated Sun card!
   if (id === 'tarot') {
+    fx.shine('gold', 0.38, x + 10, y - 30, 5.3, 0.4);
     addP({
       life: 1.08,
       draw(c, _p, t) {
-        const flip = Math.cos(Math.min(1, t / 0.52) * Math.PI);
-        const sx = Math.max(0.07, Math.abs(flip));
+        const flip = Math.cos(smoothStep(t, 0.57) * Math.PI);
+        const sx = Math.hypot(0.075, flip);
         const revealed = flip <= 0;
-        const alpha = t < 0.78 ? 0.98 : (1 - t) / 0.22 * 0.98;
+        const alpha = smoothStep(1 - t, 0.22) * 0.98;
         const cy = y - 10 - Math.sin(t * Math.PI) * 8;
-        c.globalAlpha = alpha;
+        c.globalAlpha = smoothStep(t, 0.13) * alpha;
 
         // Warm mystical gold halo once The Sun face is revealed!
         if (revealed) {
           const halo = c.createRadialGradient(x, cy, 2, x, cy, 24);
-          halo.addColorStop(0, 'rgba(250, 204, 21, 0.55)');
+          halo.addColorStop(0, 'rgba(250, 204, 21, ' + (0.55 * smoothStep(-flip, 0.75)) + ')');
           halo.addColorStop(1, 'rgba(250, 204, 21, 0)');
           c.fillStyle = halo;
           c.beginPath();
@@ -1244,9 +1259,6 @@ export function playSciFiFantasyEffect(id: CheckboxEffectId, ctx: EffectContext)
     return;
   }
 
-  // =========================================================================
-  // REVIEW (17) - Pop-culture, retro arcade & sci-fi/fantasy specials
-
   // Back to the Future: DMC-12 DeLorean Time Machine (Mr. Fusion, rear vents, flux bands, turbine wheels) hitting 88 MPH!
   if (id === 'delorean88') {
     const span = Math.max(44, Math.min(rowWidth - 6, 260));
@@ -1257,7 +1269,7 @@ export function playSciFiFantasyEffect(id: CheckboxEffectId, ctx: EffectContext)
         const jumpT = 0.56;
         const carProg = Math.min(1, t / jumpT);
         const carX = x + 12 + (span - 12) * Math.pow(carProg, 1.25);
-        const fireFade = t < 0.72 ? 1 : (1 - t) / 0.28;
+        const fireFade = smoothStep(t, 0.105) * smoothStep(1 - t, 0.28);
         c.globalAlpha = fireFade;
 
         // Twin blazing flaming tire tracks laid down behind the rear wheels
@@ -1303,6 +1315,7 @@ export function playSciFiFantasyEffect(id: CheckboxEffectId, ctx: EffectContext)
         if (t < jumpT) {
           const charge = Math.max(0, (t - 0.15) / (jumpT - 0.15));
           c.save();
+          c.globalAlpha = fireFade * (1 - smoothStep(t - jumpT + 0.1, 0.1));
           c.translate(carX, y);
 
           // Ground shadow underneath the DeLorean
@@ -1459,12 +1472,13 @@ export function playSciFiFantasyEffect(id: CheckboxEffectId, ctx: EffectContext)
             }
           }
           c.restore();
-        } else if (t < jumpT + 0.22) {
+        }
+        if (t > jumpT - 0.08 && t < jumpT + 0.22) {
           // 88 MPH blazing blue-white temporal jump flash + ring!
-          const ft = (t - jumpT) / 0.22;
+          const ft = Math.max(0, (t - jumpT) / 0.22);
           const fx = x + span;
           c.save();
-          c.globalAlpha = 1 - ft;
+          c.globalAlpha = smoothStep(t - jumpT + 0.08, 0.08) * (1 - ft);
           const fg = c.createRadialGradient(fx, y, 1, fx, y, 26 * ft + 6);
           fg.addColorStop(0, '#ffffff');
           fg.addColorStop(0.4, 'rgba(56, 189, 248, 0.92)');
@@ -1491,12 +1505,12 @@ export function playSciFiFantasyEffect(id: CheckboxEffectId, ctx: EffectContext)
     addP({
       life: 1.2,
       draw(c, _p, t) {
-        const alpha = t < 0.82 ? 1 : (1 - t) / 0.18;
+        const alpha = smoothStep(t, 0.12) * (1 - smoothStep(t - 0.82, 0.18));
         c.globalAlpha = alpha;
 
         // Ghost wriggles above trap (0..0.38), then stretches & gets yanked into the containment beam (0.38..0.72)
         const pull = t < 0.38 ? 0 : Math.min(1, (t - 0.38) / 0.34);
-        const pullEase = pull * pull;
+        const pullEase = smoothStep(pull * pull, 1);
         const gx = trapX + Math.sin(t * 24) * (1 - pullEase) * 5.5;
         const gy = (y - 16) * (1 - pullEase) + (trapY - 3) * pullEase + Math.cos(t * 16) * (1 - pullEase) * 2.2;
 
@@ -1514,7 +1528,7 @@ export function playSciFiFantasyEffect(id: CheckboxEffectId, ctx: EffectContext)
 
         // Conical containment light beam + rising capture rings while trap is open
         if (trapOpen) {
-          const conePulse = 0.8 + Math.sin(t * 28) * 0.2;
+          const conePulse = Math.sin(doorAngle) * (0.84 + Math.sin(t * 21) * 0.16);
           const coneG = c.createLinearGradient(0, -3, 0, -27);
           coneG.addColorStop(0, `rgba(255, 255, 255, ${0.85 * conePulse})`);
           coneG.addColorStop(0.35, `rgba(56, 189, 248, ${0.52 * conePulse})`);
@@ -1590,6 +1604,7 @@ export function playSciFiFantasyEffect(id: CheckboxEffectId, ctx: EffectContext)
 
         // Crackling orange plasma + electric blue writhing proton stream from checkbox to ghost
         if (t < 0.7) {
+          c.globalAlpha = alpha * (1 - smoothStep(t - 0.61, 0.09));
           for (const [col, w, freq, amp] of [
             ['rgba(249, 115, 22, 0.38)', 5.2, 16, 4.5],
             ['#f97316', 2.4, 20, 4.8],
@@ -1616,6 +1631,7 @@ export function playSciFiFantasyEffect(id: CheckboxEffectId, ctx: EffectContext)
           const sx = 1 - pullEase * 0.78;
           const sy = 1 + Math.sin(pull * Math.PI) * 0.45 - pullEase * 0.65;
           c.save();
+          c.globalAlpha = alpha * (1 - smoothStep(pull - 0.72, 0.25));
           c.translate(gx, gy);
           c.scale(sx, Math.max(0.15, sy));
 
@@ -1725,7 +1741,7 @@ export function playSciFiFantasyEffect(id: CheckboxEffectId, ctx: EffectContext)
       life: 1.28,
       draw(c, _p, t) {
         const rise = 1 - Math.pow(1 - Math.min(1, t / 0.32), 2.3);
-        const alpha = t < 0.8 ? 1 : (1 - t) / 0.2;
+        const alpha = smoothStep(1 - t, 0.2);
         const tiltWave = Math.sin(t * 3.4) * 0.14;
         const rx = 14.2;
         const ry = 7.4 + Math.sin(t * 3.1) * 1.4;
@@ -1736,7 +1752,7 @@ export function playSciFiFantasyEffect(id: CheckboxEffectId, ctx: EffectContext)
         const scriptReveal = Math.max(0, Math.min(1, (t - 0.16) / 0.42));
 
         c.save();
-        c.globalAlpha = alpha;
+        c.globalAlpha = smoothStep(t, 0.135) * alpha;
 
         // 1. Warm Mount Doom fiery furnace aura behind the Ring
         const auraR = Math.max(2, 24 + 5 * fireHeat);
@@ -1844,7 +1860,7 @@ export function playSciFiFantasyEffect(id: CheckboxEffectId, ctx: EffectContext)
         }
 
         // 5. Razor-sharp metallic diamond glint sweeping along the upper-left gold rim
-        const glintAng = Math.PI * 1.18 + t * 0.95;
+        const glintAng = Math.PI * 1.1 + smoothStep(t - 0.12, 0.65) * 1.83;
         const glX = Math.cos(glintAng) * rx;
         const glY = -bandH * 0.46 + Math.sin(glintAng) * ry;
         const glSize = Math.max(0.4, 5.2 * Math.sin(t * Math.PI));
@@ -1895,12 +1911,12 @@ export function playSciFiFantasyEffect(id: CheckboxEffectId, ctx: EffectContext)
       life: 1.32,
       draw(c, _p, t) {
         const rise = t < 0.2 ? 1 - Math.pow(1 - t / 0.2, 2.2) : 1;
-        const fade = t > 0.8 ? Math.max(0, 1 - (t - 0.8) / 0.2) : 1;
+        const fade = smoothStep(1 - t, 0.2);
         const env = rise * fade;
         const gazeProg = t < 0.3 ? 0 : Math.min(1, (t - 0.3) / 0.28);
         const gazeEase = 1 - Math.pow(1 - gazeProg, 2.2);
         const gazeFade = t < 0.76 ? 1 : Math.max(0, 1 - (t - 0.76) / 0.24);
-        const flicker = 0.88 + Math.sin(t * 58) * 0.12;
+        const flicker = 0.9 + Math.sin(t * 29) * 0.1;
 
         c.save();
         c.globalAlpha = env;
@@ -2090,7 +2106,7 @@ export function playSciFiFantasyEffect(id: CheckboxEffectId, ctx: EffectContext)
       const sx = x + 10 + f * Math.max(18, span - 6);
       addP({
         life: rnd(0.46, 0.78),
-        delay: 0.34 + f * 0.28 + rnd(0, 0.06),
+        delay: 1.32 * (0.3 + f * 0.28) + rnd(0, 0.04),
         x: sx,
         y: y + rnd(-4, 4),
         vx: rnd(-6, 12),
@@ -2121,10 +2137,12 @@ export function playSciFiFantasyEffect(id: CheckboxEffectId, ctx: EffectContext)
     const sandY = y + 5.5;
     const segCount = 13;
 
+    fx.ripple('gold', 0.07, 0.44, x + 5, sandY, 19, 4);
+    fx.ripple('copper', 0.84, 0.34, x + span, sandY, 22, 5);
     addP({
       life: 1.24,
       draw(c, _p, t) {
-        const alpha = t < 0.84 ? 1 : (1 - t) / 0.16;
+        const alpha = smoothStep(1 - t, 0.16);
         c.save();
         c.globalAlpha = alpha;
 
@@ -2285,14 +2303,16 @@ export function playSciFiFantasyEffect(id: CheckboxEffectId, ctx: EffectContext)
 
   // Hitchhiker's Guide to the Galaxy: Friendly "DON'T PANIC" + cosmic 42 & starfield!
   if (id === 'dontPanic') {
-    const cx = x + Math.max(52, Math.min(rowWidth * 0.52, 92));
+    const cx = x + Math.max(56, Math.min(rowWidth * 0.52, 92));
+    fx.sweep('ice', 0.13, 0.48, [cx - 37, y + 7], [cx, y + 8], [cx + 30, y + 7]);
+    fx.shine('gold', 0.44, cx + 37, y - 12, 4.5);
     addP({
       life: 1.12,
       draw(c, _p, t) {
         const flip = Math.cos(Math.min(1, t / 0.22) * Math.PI * 0.5);
         const sc = 0.75 + 0.25 * (1 - flip);
-        const alpha = t < 0.76 ? 1 : (1 - t) / 0.24;
-        c.globalAlpha = alpha;
+        const alpha = smoothStep(1 - t, 0.24);
+        c.globalAlpha = smoothStep(t, 0.12) * alpha;
 
         c.save();
         c.translate(cx, y - 5 - Math.sin(t * Math.PI) * 4);
@@ -2312,12 +2332,16 @@ export function playSciFiFantasyEffect(id: CheckboxEffectId, ctx: EffectContext)
         c.textAlign = 'center';
         c.textBaseline = 'middle';
         c.fillStyle = '#facc15';
-        c.fillText("DON'T PANIC", -4, -0.5);
+        c.fillText("DON'T PANIC", -8, -0.5, 64);
 
         // Mini glowing "42" badge at the end
-        c.fillStyle = '#38bdf8';
+        c.fillStyle = '#16416b';
+        c.beginPath();
+        c.roundRect(26, -7.5, 15, 14, 3);
+        c.fill();
+        c.fillStyle = '#9beaff';
         c.font = '800 8.5px monospace';
-        c.fillText('42', 35, -0.5);
+        c.fillText('42', 33.5, -0.5, 12);
         c.restore();
       },
     });
@@ -2358,12 +2382,12 @@ export function playSciFiFantasyEffect(id: CheckboxEffectId, ctx: EffectContext)
         }
         const converge = Math.min(1, t / 0.42);
         const ease = 1 - Math.pow(1 - converge, 2.6);
-        const alpha = t < 0.8 ? 1 : Math.max(0, (1 - t) / 0.2);
+        const alpha = smoothStep(1 - t, 0.2);
 
         // Spread shrinks from wide sweep into crisp distinct equilateral triangle over the task row
         const triR = 6.2 + (1 - ease) * 18;
         const rot = (1 - ease) * 1.15;
-        const jitter = t > 0.42 && t < 0.62 ? Math.sin(t * 95) * 0.35 : 0;
+        const jitter = t > 0.42 && t < 0.62 ? Math.sin((t - 0.42) * 46) * (1 - smoothStep(t - 0.42, 0.2)) * 0.32 : 0;
         const pts: [number, number][] = [];
         for (let i = 0; i < 3; i++) {
           const a = -Math.PI / 2 + rot + (i * Math.PI * 2) / 3;
@@ -2371,7 +2395,7 @@ export function playSciFiFantasyEffect(id: CheckboxEffectId, ctx: EffectContext)
         }
 
         c.save();
-        c.globalAlpha = alpha;
+        c.globalAlpha = smoothStep(t, 0.105) * alpha;
 
         // Faint crimson converging laser sight rays from upper-left origin
         if (t < 0.68) {
@@ -2404,7 +2428,7 @@ export function playSciFiFantasyEffect(id: CheckboxEffectId, ctx: EffectContext)
           for (let g = 0; g < 3; g++) {
             const gx = targetX + 16 + g * 6.5;
             const gy = y - 11;
-            c.globalAlpha = alpha * (0.45 + 0.55 * Math.abs(Math.sin(t * 22 + g * 1.4)));
+            c.globalAlpha = smoothStep(t, 0.105) * (alpha * (0.45 + 0.55 * Math.abs(Math.sin(t * 22 + g * 1.4))));
             c.beginPath();
             c.moveTo(gx, gy - 3);
             c.lineTo(gx + 3.2, gy);
@@ -2415,7 +2439,7 @@ export function playSciFiFantasyEffect(id: CheckboxEffectId, ctx: EffectContext)
             }
             c.stroke();
           }
-          c.globalAlpha = alpha;
+          c.globalAlpha = smoothStep(t, 0.105) * alpha;
 
           // Subtle outer targeting brackets
           c.strokeStyle = 'rgba(239, 68, 68, 0.68)';
@@ -2447,7 +2471,7 @@ export function playSciFiFantasyEffect(id: CheckboxEffectId, ctx: EffectContext)
         if (t >= 0.56) {
           const bt = Math.min(1, (t - 0.56) / 0.24);
           const boltX = x + bt * boltEnd;
-          const boltAlpha = t < 0.86 ? 1 : Math.max(0, (1 - t) / 0.14);
+          const boltAlpha = smoothStep(1 - t, 0.14);
           c.save();
           c.globalAlpha = boltAlpha;
           const tailX = Math.max(x, boltX - 54);
@@ -2496,6 +2520,7 @@ export function playSciFiFantasyEffect(id: CheckboxEffectId, ctx: EffectContext)
     const span = Math.min(rowWidth, 240);
     let flashed = false;
 
+    fx.sweep('rose', 0.39, 0.36, [x, y - 7], [x + span / 2, y - 10], [x + span, y - 7]);
     addP({
       life: 1.06,
       draw(c, _p, t) {
@@ -2504,7 +2529,7 @@ export function playSciFiFantasyEffect(id: CheckboxEffectId, ctx: EffectContext)
           recoilCheckbox(opts.boxEl);
         }
         const pop = Math.min(1, t / 0.16);
-        const alpha = t < 0.78 ? 1 : Math.max(0, (1 - t) / 0.22);
+        const alpha = smoothStep(1 - t, 0.22);
 
         c.save();
         c.globalAlpha = alpha;
@@ -2536,7 +2561,7 @@ export function playSciFiFantasyEffect(id: CheckboxEffectId, ctx: EffectContext)
         c.fillRect(-3.8, -11.5, 7.6, 1.4);
 
         // Glowing crimson charge LED at the emitter window
-        const blink = t < 0.38 ? 0.4 + 0.6 * Math.abs(Math.sin(t * 48)) : Math.max(0, 1 - (t - 0.38) * 3);
+        const blink = t < 0.38 ? 0.32 + 0.68 * smoothStep(t, 0.38) : Math.max(0, 1 - (t - 0.38) * 3);
         const ledG = c.createRadialGradient(0, -8.3, 0.3, 0, -8.3, 4.5);
         ledG.addColorStop(0, '#ffffff');
         ledG.addColorStop(0.4, '#ef4444');
@@ -2620,8 +2645,8 @@ export function playSciFiFantasyEffect(id: CheckboxEffectId, ctx: EffectContext)
     addP({
       life: 1.1,
       draw(c, _p, t) {
-        const env = Math.sin(t * Math.PI);
-        const flicker = 0.72 + 0.28 * Math.sin(t * 44);
+        const env = smoothStep(t, 0.36) * smoothStep(1 - t, 0.42);
+        const flicker = 0.85 + 0.15 * Math.sin(t * 26);
         c.save();
 
         // Main vertical transporter column enveloping the checkbox (softly feathered top & bottom!)
@@ -2672,7 +2697,7 @@ export function playSciFiFantasyEffect(id: CheckboxEffectId, ctx: EffectContext)
       const col = i % 3 === 0 ? '#ffffff' : i % 3 === 1 ? gold : cyan;
       addP({
         life: rnd(0.68, 1.02),
-        delay: onBox ? rnd(0, 0.16) : ((i - 16) / 12) * 0.35,
+        delay: onBox ? rnd(0, 0.16) : ((i - 16) / 12) * 0.56,
         x: x + ox,
         y: y + rnd(-11, 11),
         vy: dir * rnd(8, 18),
@@ -2703,8 +2728,8 @@ export function playSciFiFantasyEffect(id: CheckboxEffectId, ctx: EffectContext)
       life: 1.16,
       draw(c, _p, t) {
         // Iconic wheeze-groan materialization fade pulse (3 swells before settling & departing)
-        const pulse = Math.sin(t * Math.PI) * (0.52 + 0.48 * Math.sin(t * Math.PI * 5 - 0.4));
-        const alpha = Math.max(0.08, Math.min(1, pulse * 1.45)) * (t < 0.84 ? 1 : Math.max(0, (1 - t) / 0.16));
+        const pulse = Math.sin(t * Math.PI) * (0.64 + 0.36 * Math.sin(t * Math.PI * 5 - 0.4));
+        const alpha = Math.max(0.08, Math.min(1, pulse * 1.45)) * smoothStep(1 - t, 0.16);
 
         c.save();
         // Swirling electric cobalt & violet time-vortex ribbons corkscrewing across the task text
@@ -2820,7 +2845,7 @@ export function playSciFiFantasyEffect(id: CheckboxEffectId, ctx: EffectContext)
         c.stroke();
 
         // Pulsing top lantern beacon!
-        const lampPulse = 0.55 + 0.45 * Math.sin(t * 26);
+        const lampPulse = 0.62 + 0.38 * Math.cos(t * Math.PI * 5 - 0.4);
         const lg = c.createRadialGradient(0, -boxH / 2 - 5.2, 0.5, 0, -boxH / 2 - 5.2, 7.5 * lampPulse);
         lg.addColorStop(0, '#ffffff');
         lg.addColorStop(0.45, '#7dd3fc');

@@ -3,6 +3,7 @@ import { ownStorageLoader, recheckOwnStorage, setOwnStorageLoader, ownStorageCho
 import { ImageStore } from '../imageStore';
 import { setImageStore, setImageUploadContext } from '../EncryptedImage';
 import { proUnlocked } from '../demo';
+import { uploadFailure } from '../uploadFailure';
 import { AttachmentStore } from '../attachmentStore';
 import { formatInstant } from '../intlFormat';
 import { setAttachmentStore, setAttachmentUploadContext } from '../EncryptedAttachment';
@@ -38,7 +39,14 @@ export function useBlobStores(args: {
     // files find their store, handed in before any store makes a call
     const ownLoader = ownStorageLoader(supabase, auth.pubkey, () => auth.encryptionKey);
     // After each sync pass the record is checked again: another device may have changed it (T3, T4).
-    const recheck = () => { void recheckOwnStorage(auth.pubkey); };
+    const recheck = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ pubkey?: unknown; ownStorageNonce?: unknown } | undefined>).detail;
+      const known = detail?.pubkey === auth.pubkey &&
+        (detail.ownStorageNonce === null || typeof detail.ownStorageNonce === 'string')
+        ? detail.ownStorageNonce
+        : undefined;
+      void recheckOwnStorage(auth.pubkey, Date.now(), known);
+    };
     if (ownLoader) {
       setOwnStorageLoader(auth.pubkey, ownLoader);
       // Looked up now, so the editor's checks below know it before the first file.
@@ -48,13 +56,14 @@ export function useBlobStores(args: {
     // Files of an account in its own storage use none of our room: the
     // editor's room checks pass, the per-file tier stays.
     const getQuota = () => (quotaForFiles(quotaRef.current, auth.pubkey));
+    const showToast = (msg: string, ms = 6000) => {
+      setImportToast(msg);
+      window.setTimeout(() => setImportToast(null), ms);
+    };
     const store = new ImageStore(supabase, auth.encryptionKey, auth.pubkey);
     // A refusal of the person's own storage comes as its code (EntityTooLarge, say): the toast says it in words (fig 9).
-    const uploadWords = (inOwn: boolean, error: string) => (inOwn ? t('ownStorage:app.uploadRefused') : error);
-    store.onBackgroundError = (error) => {
-      setImportToast(t('toast.imageUploadFailed', { error: uploadWords(store.inOwnStorageNow(), error) }));
-      window.setTimeout(() => setImportToast(null), 8000);
-    };
+    const uploadWords = (inOwn: boolean, error: string) => uploadFailure(error, inOwn, true).error;
+    store.onBackgroundError = (error) => showToast(t('toast.imageUploadFailed', { error: uploadWords(store.inOwnStorageNow(), error) }), 8000);
     imageStoreRef.current = store;
     setImageStore(store);
     // Retry any blobs that were cached locally but never made it to the server.
@@ -62,7 +71,7 @@ export function useBlobStores(args: {
       console.warn('[imageStore] processPendingUploads failed:', err),
     );
 
-    // isPro picks the 5/50/100 MB per-file cap, which applies to an image
+    // The per-file plan cap applies to an image
     // only when the space saver is off and the bytes are stored as they
     // arrived; a shrunk image is guarded by the module's own ceiling.
     setImageUploadContext({
@@ -73,27 +82,15 @@ export function useBlobStores(args: {
         setShowSyncOptions(true);
       },
       getQuota,
-      onError: (msg) => {
-        setImportToast(t('toast.imageError', { error: msg }));
-        window.setTimeout(() => setImportToast(null), 6000);
-      },
-      onNotice: (msg) => {
-        setImportToast(msg);
-        window.setTimeout(() => setImportToast(null), 6000);
-      },
+      onError: (msg) => showToast(t('toast.imageError', { error: msg })),
+      onNotice: (msg) => showToast(msg),
     });
 
     // Attachment store - same pattern, same bucket, same quota.
     const attachStore = new AttachmentStore(supabase, auth.encryptionKey, auth.pubkey);
-    attachStore.onBackgroundError = (filename, error) => {
-      setImportToast(t('toast.uploadFailedFor', { filename, error: uploadWords(attachStore.inOwnStorageNow(), error) }));
-      window.setTimeout(() => setImportToast(null), 8000);
-    };
+    attachStore.onBackgroundError = (filename, error) => showToast(t('toast.uploadFailedFor', { filename, error: uploadWords(attachStore.inOwnStorageNow(), error) }), 8000);
     // The day's upload limit holds new uploads of both stores (blobStore.ts).
-    const uploadsHeld = (until: number) => {
-      setImportToast(t('toast.uploadsHeld', { time: formatInstant(new Date(until), 'row') }));
-      window.setTimeout(() => setImportToast(null), 8000);
-    };
+    const uploadsHeld = (until: number) => showToast(t('toast.uploadsHeld', { time: formatInstant(new Date(until), 'row') }), 8000);
     store.onUploadsHeld = uploadsHeld;
     attachStore.onUploadsHeld = uploadsHeld;
     attachmentStoreRef.current = attachStore;
@@ -102,8 +99,7 @@ export function useBlobStores(args: {
       console.warn('[attachmentStore] processPendingUploads failed:', err),
     );
     setAttachmentUploadContext({
-      // Drives the per-file size cap only (5 MB free / 50 MB Pro), so the
-      // demo gets the Pro cap like every other client-side gate.
+      // Plan limits apply alongside the local or remote transfer limit.
       isPro: proUnlocked(auth.isPro),
       attachmentStore: attachStore,
       onQuotaExceeded: () => {
@@ -111,6 +107,7 @@ export function useBlobStores(args: {
         setShowSyncOptions(true);
       },
       getQuota,
+      onError: (msg) => showToast(msg),
     });
 
     return () => {

@@ -1,6 +1,6 @@
 /**
  * Scroll-scrubbed "20 Big Tech apps -> 1 app" showcase at the end of the Pillar Band,
- * handing off into #downloads. Only Big Tech / corporate cloud apps, never browsers or
+ * handing off to the download tiles. Only Big Tech / corporate cloud apps, never browsers or
  * privacy-focused alternatives. Its WebPs in public/marketing/sweep/ are stripped
  * from native builds. Exempt from UI lint like LandingPage.tsx and LandingShowcase.tsx.
  */

@@ -4,6 +4,23 @@
  * fallback, a write is dropped and the caller's memory copy holds for the page.
  */
 
+import { isDemoMode } from './demo';
+
+// Which pubkey owns the local IndexedDB. On a mismatch at sign-in the notes,
+// blobs and lastSync are wiped first; without it the prior user's dirty notes
+// would push under the new pubkey (a cross-user leak). Plain localStorage:
+// the pubkey is not a secret and surviving sign-out is the point.
+export const PUBKEY_OWNER_KEY = 'privacynotes.currentPubkey';
+
+export function currentOwner(unreadable: string | null = null): string | null {
+  if (isDemoMode()) return null;
+  try {
+    return localStorage.getItem(PUBKEY_OWNER_KEY);
+  } catch {
+    return unreadable;
+  }
+}
+
 /** A '1' / '0' switch; off when unset or unreadable. */
 export function readFlag(key: string): boolean {
   try {

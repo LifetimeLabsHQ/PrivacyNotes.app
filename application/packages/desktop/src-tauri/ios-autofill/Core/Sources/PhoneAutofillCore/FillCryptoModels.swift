@@ -49,6 +49,75 @@ public struct FillSitePasskey: Codable, Equatable, Sendable {
   }
 }
 
+public struct FillCustomField: Codable, Equatable, Sendable {
+  public var type: String
+  public var label: String
+  public var value: String
+}
+
+public struct FillCardEntry: Codable, Equatable, Sendable {
+  public let v: Int
+  public let kind: String
+  public let item: String
+  public let name: String
+  public let pinned: Bool
+  public let holder: String
+  public let number: String
+  public let expMonth: String
+  public let expYear: String
+  public let cvv: String
+  public let network: String
+  public let billingZip: String?
+  public let extrasV: Int?
+  public let notes: String?
+  public let notesOmitted: Bool?
+  public let fields: [FillCustomField]?
+  public let fieldsOmitted: Bool?
+}
+
+public struct FillIdentityEntry: Codable, Equatable, Sendable {
+  public let v: Int
+  public let kind: String
+  public let item: String
+  public let name: String
+  public let pinned: Bool
+  public let title: String
+  public let firstName: String
+  public let middleName: String
+  public let lastName: String
+  public let suffix: String
+  public let birthDate: String
+  public let username: String
+  public let company: String
+  public let jobTitle: String
+  public let ssn: String
+  public let passportNumber: String
+  public let licenseNumber: String
+  public let email: String
+  public let phone: String
+  public let address1: String
+  public let address2: String
+  public let address3: String
+  public let city: String
+  public let state: String
+  public let postalCode: String
+  public let country: String
+  public let expires: String?
+  public let extrasV: Int?
+  public let notes: String?
+  public let notesOmitted: Bool?
+  public let fields: [FillCustomField]?
+  public let fieldsOmitted: Bool?
+}
+
+public struct FillAliasConfig: Codable, Equatable, Sendable {
+  public var style: String
+  public var email: String
+  public var domain: String
+  public var useSite: Bool
+  public var random: Bool
+}
+
 public struct FillLoginEntry: Codable, Equatable, Sendable {
   public let v: Int
   public let kind: String
@@ -60,6 +129,13 @@ public struct FillLoginEntry: Codable, Equatable, Sendable {
   public let totp: String
   public let urls: [String]
   public let passkeys: [FillSitePasskey]?
+  public let extrasV: Int?
+  public let notes: String?
+  public let notesOmitted: Bool?
+  public let fields: [FillCustomField]?
+  public let fieldsOmitted: Bool?
+  public let signIn: String?
+  public let expires: String?
 
   public init(
     v: Int = 2,
@@ -71,7 +147,14 @@ public struct FillLoginEntry: Codable, Equatable, Sendable {
     password: String,
     totp: String,
     urls: [String],
-    passkeys: [FillSitePasskey]? = nil
+    passkeys: [FillSitePasskey]? = nil,
+    extrasV: Int? = nil,
+    notes: String? = nil,
+    notesOmitted: Bool? = nil,
+    fields: [FillCustomField]? = nil,
+    fieldsOmitted: Bool? = nil,
+    signIn: String? = nil,
+    expires: String? = nil
   ) {
     self.v = v
     self.kind = kind
@@ -83,6 +166,13 @@ public struct FillLoginEntry: Codable, Equatable, Sendable {
     self.totp = totp
     self.urls = urls
     self.passkeys = passkeys
+    self.extrasV = extrasV
+    self.notes = notes
+    self.notesOmitted = notesOmitted
+    self.fields = fields
+    self.fieldsOmitted = fieldsOmitted
+    self.signIn = signIn
+    self.expires = expires
   }
 }
 
@@ -91,12 +181,23 @@ public struct FillCopyPayload: Codable, Equatable, Sendable {
   public let account: String
   public let updatedAt: Int64
   public let items: [FillLoginEntry]
+  public let cards: [FillCardEntry]?
+  public let identities: [FillIdentityEntry]?
+  public let aliasConfig: FillAliasConfig?
 
-  public init(v: Int = 1, account: String, updatedAt: Int64, items: [FillLoginEntry]) {
+  public init(
+    v: Int = 1, account: String, updatedAt: Int64, items: [FillLoginEntry],
+    cards: [FillCardEntry]? = nil,
+    identities: [FillIdentityEntry]? = nil,
+    aliasConfig: FillAliasConfig? = nil
+  ) {
     self.v = v
     self.account = account
     self.updatedAt = updatedAt
     self.items = items
+    self.cards = cards
+    self.identities = identities
+    self.aliasConfig = aliasConfig
   }
 }
 
@@ -210,5 +311,85 @@ public struct OutboxFile: Codable, Equatable, Sendable {
     self.id = id
     self.kind = kind
     self.payload = payload
+  }
+}
+
+extension FillLoginEntry {
+  var website: String {
+    urls.first { $0.lowercased().hasPrefix("https://") || $0.lowercased().hasPrefix("http://") } ?? ""
+  }
+
+  func replacing(name: String? = nil, username: String? = nil, password: String? = nil,
+                 urls: [String]? = nil, passkeys: [FillSitePasskey]? = nil,
+                 notes: String? = nil, fields: [FillCustomField]? = nil) -> FillLoginEntry {
+    FillLoginEntry(v: v, kind: kind, item: item, name: name ?? self.name, pinned: pinned,
+                   username: username ?? self.username, password: password ?? self.password,
+                   totp: totp, urls: urls ?? self.urls, passkeys: passkeys ?? self.passkeys,
+                   extrasV: extrasV, notes: notes ?? self.notes, notesOmitted: notesOmitted,
+                   fields: fields ?? self.fields, fieldsOmitted: fieldsOmitted, signIn: signIn, expires: expires)
+  }
+}
+
+struct FillLoginDraft: Equatable {
+  var name: String
+  var url: String
+  var username: String
+  var password: String
+  var notes: String
+  var fields: [FillCustomField]
+  let canEditNotes: Bool
+  let canEditFields: Bool
+
+  init(_ entry: FillLoginEntry? = nil) {
+    name = entry?.name ?? ""
+    url = entry?.website ?? ""
+    username = entry?.username ?? ""
+    password = entry?.password ?? ""
+    notes = entry?.notes ?? ""
+    fields = entry?.fields ?? []
+    canEditNotes = entry == nil || (entry?.extrasV == 1 && entry?.notesOmitted != true)
+    canEditFields = entry == nil || (entry?.extrasV == 1 && entry?.fieldsOmitted != true)
+  }
+
+  // Match parseInboxLogin and parseInboxLoginEdit before committing to an offline queue.
+  static let maxFields = 50
+  var valid: Bool {
+    name.utf16.count <= 1000 && username.utf16.count <= 1000 && url.utf16.count <= 4096 &&
+      !password.isEmpty && password.utf16.count <= 1000 && notes.utf16.count <= 10_000 &&
+      fields.count <= Self.maxFields && fields.allSatisfy {
+        ["text", "hidden", "question"].contains($0.type) && $0.label.utf16.count <= 200 &&
+          $0.value.utf16.count <= 4000 && ($0.value.isEmpty || $0.label.contains { !$0.isWhitespace })
+      }
+  }
+
+  var fieldObjects: [[String: String]] {
+    fields.map { ["type": $0.type, "label": $0.label, "value": $0.value] }
+  }
+
+  func edit(_ target: FillLoginEntry, rowId: String, sequence: Int64) throws
+    -> (payload: [String: Any], entry: FillLoginEntry) {
+    let original = FillLoginDraft(target)
+    guard valid else { throw FillCryptoError.invalidEnvelope }
+    var set: [String: String] = [:]
+    if name != target.name { set["name"] = name }
+    if username != target.username { set["username"] = username }
+    if !password.utf8.elementsEqual(target.password.utf8) { set["password"] = password }
+    var urls = target.urls
+    if url != original.url {
+      set["url"] = url
+      if let i = urls.firstIndex(of: original.url) { urls.remove(at: i) }
+      if !url.isEmpty { urls.insert(url, at: 0) }
+    }
+    if original.canEditNotes && notes != original.notes { set["notes"] = notes }
+    let replaceFields = original.canEditFields && fields != original.fields
+    guard !set.isEmpty || replaceFields else { throw FillCryptoError.invalidEnvelope }
+    var payload: [String: Any] = [
+      "v": 1, "id": rowId, "item": target.item, "queuedAt": sequence, "set": set,
+      "base": ["name": target.name, "username": target.username, "url": original.url],
+      "addPasskeys": [] as [Any],
+    ]
+    if replaceFields { payload["setFields"] = fieldObjects }
+    return (payload, target.replacing(name: name, username: username, password: password, urls: urls,
+                                      notes: set["notes"], fields: replaceFields ? fields : nil))
   }
 }

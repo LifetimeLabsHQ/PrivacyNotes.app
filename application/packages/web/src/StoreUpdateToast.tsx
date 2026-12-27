@@ -30,12 +30,35 @@ const POLICY_URL = IS_IOS
 // device (verified app links), so no market:// / itms-apps:// schemes needed.
 const STORE_URL = IS_IOS ? APP_STORE_URL : PLAY_STORE_URL;
 
-// Same cadence as AndroidUpdateToast: mobile OSes freeze webview timers in
-// the background, so the visibilitychange re-check (throttled by the same
-// floor) is what actually keeps a daily-opened-never-closed app current.
+// Mobile WebViews freeze timers in the background. Check again on resume,
+// throttled by the same floor, even while showing a required update.
 const POLL_INTERVAL_MS = 6 * 60 * 60 * 1000; // 6h
 const INITIAL_DELAY_MS = 20 * 1000;
 const FIRST_REPORT_RETRY_MS = 60 * 1000;
+
+export function pollMobileUpdates(check: () => Promise<boolean>, lastCheckRef: React.RefObject<number>, immediate = false) {
+  // Retry within a minute until a signed floor is held. Keep polling after a
+  // prompt appears so a rollback can lift the pause without a relaunch.
+  const run = async (): Promise<void> => {
+    const reported = await check();
+    if (timer === null) return;
+    const unguarded = !reported && knownVersionFloor() === null;
+    timer = setTimeout(() => void run(), unguarded ? FIRST_REPORT_RETRY_MS : POLL_INTERVAL_MS);
+  };
+  let timer: ReturnType<typeof setTimeout> | null = setTimeout(() => void run(), immediate ? 0 : INITIAL_DELAY_MS);
+
+  // Android WebView reliably fires visibilitychange on resume, unlike focus.
+  const onVisible = (): void => {
+    if (document.hidden || Date.now() - lastCheckRef.current < POLL_INTERVAL_MS) return;
+    void check();
+  };
+  document.addEventListener('visibilitychange', onVisible);
+  return () => {
+    if (timer !== null) clearTimeout(timer);
+    timer = null;
+    document.removeEventListener('visibilitychange', onVisible);
+  };
+}
 
 export function StoreUpdateToast() {
   const { t } = useTranslation('common');
@@ -57,7 +80,6 @@ export function StoreUpdateToast() {
     if (!IS_STORE_BUILD) return;
     let cancelled = false;
     let checking = false;
-    let timer: ReturnType<typeof setTimeout> | null = null;
 
     /** True when the policy was read, signed, and carried a floor. */
     async function check(): Promise<boolean> {
@@ -83,35 +105,10 @@ export function StoreUpdateToast() {
       }
     }
 
-    // No floor held yet: the first check runs at once and a failed one retries
-    // within a minute, so a first launch is not unguarded for a full poll.
-    const run = async (): Promise<void> => {
-      const reported = await check();
-      if (cancelled) return;
-      const unguarded = !reported && knownVersionFloor() === null;
-      timer = setTimeout(() => void run(), unguarded ? FIRST_REPORT_RETRY_MS : POLL_INTERVAL_MS);
-    };
-    const initial = setTimeout(
-      () => void run(),
-      knownVersionFloor() === null ? 0 : INITIAL_DELAY_MS,
-    );
-
-    // No latch: the toast here is a pure render of
-    // floor state, so polling stays on for the whole session and a floor that
-    // gets LOWERED (a rollback) un-pauses within one poll instead of waiting
-    // for a relaunch.
-    const onVisible = (): void => {
-      if (document.hidden) return;
-      if (Date.now() - lastCheckRef.current < POLL_INTERVAL_MS) return;
-      void check();
-    };
-    document.addEventListener('visibilitychange', onVisible);
-
+    const stop = pollMobileUpdates(check, lastCheckRef, knownVersionFloor() === null);
     return () => {
       cancelled = true;
-      clearTimeout(initial);
-      if (timer) clearTimeout(timer);
-      document.removeEventListener('visibilitychange', onVisible);
+      stop();
     };
   }, []);
 

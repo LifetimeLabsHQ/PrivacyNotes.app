@@ -56,10 +56,12 @@ function vocabOf(W: QuickAddWords, E: EngineWords): Vocab {
   if (v) return v;
   const catalog = Object.values(W).flat();
   const patterns = [...E.inDays, ...E.inWeeks, E.nextWeek].flat();
+  // Skip #-glued patterns (e.g. zh-CN "#天后"): stripping "#" would add "天后"
+  // to `words` and split "3天后" into ["3", "天后"] instead of ["3天", "后"].
   const words = new Set([
     ...catalog.filter((w) => !w.includes(' ')),
     ...E.weekdays.flat(), ...E.months.flat(), ...E.relative.keys(),
-    ...patterns.map((w) => w.replace('#', '')),
+    ...patterns.filter((w) => !w.includes('#')),
     ...E.dayPeriods.am, ...E.dayPeriods.pm,
   ].filter(Boolean));
   // A word glued to a number: "31日", "30分", "3시", "10회".
@@ -155,4 +157,63 @@ export function prepare(tokens: Token[], W: QuickAddWords, E: EngineWords): Toke
     i += hit.length - 1;
   }
   return out;
+}
+
+/** Parse a compact duration token: `1h30m`, `1.5h`, `60m`, `2h`. */
+export function parseCompactDuration(word: string): { minutes: number; canonical: string } | null {
+  const w = word.toLowerCase();
+  const hm = /^(\d{1,2})h(\d{1,2})m$/.exec(w);
+  if (hm) {
+    const minutes = Number(hm[1]) * 60 + Number(hm[2]);
+    return minutes >= 1 && minutes <= 1440 ? { minutes, canonical: `${hm[1]}h${hm[2]}m` } : null;
+  }
+  const dec = /^(\d{1,2}\.\d{1,2})h$/.exec(w);
+  if (dec) {
+    const minutes = Math.round(Number(dec[1]) * 60);
+    return minutes >= 1 && minutes <= 1440 ? { minutes, canonical: `${dec[1]}h` } : null;
+  }
+  const simple = /^(\d{1,4})(m|h)$/.exec(w);
+  if (simple) {
+    const n = Number(simple[1]);
+    const minutes = simple[2] === 'h' ? n * 60 : n;
+    return minutes >= 1 && minutes <= 1440 ? { minutes, canonical: `${n}${simple[2]}` } : null;
+  }
+  return null;
+}
+
+/** Parse an explicit shorthand duration: `t60m`, `t60m/t25m`, `30m/1h`, `=30m`, `~30m`, `1h30m`, `1.5h`.
+ *  Bare `15h` / `60m` is handled AFTER `timeAt` (or when `allowBare` is true), so French/Portuguese
+ *  clock times like `15h` always win as times before being considered a bare duration. */
+export function parseShorthandDuration(rawWord: string, allowBare: boolean): { minutes: number; canonical: string } | null {
+  // Super Productivity spent/estimate pair: `t60m/t25m`, `30m/1h`, `30m/`.
+  if (rawWord.includes('/')) {
+    const parts = rawWord.split('/');
+    if (parts.length !== 2) return null;
+    const stripT = (s: string) => s.replace(/^t(?=\d)/i, '');
+    const left = parts[0] ? parseCompactDuration(stripT(parts[0])) : null;
+    const right = parts[1] ? parseCompactDuration(stripT(parts[1])) : null;
+    // Reject non-duration slashes like `3/1` or `12/24`.
+    if ((parts[0] && !left) || (parts[1] && !right)) return null;
+    return right ?? left;
+  }
+  const prefixed = /^[t=~](.+)$/i.exec(rawWord);
+  if (prefixed) {
+    const hit = parseCompactDuration(prefixed[1]!);
+    if (hit) return hit;
+  }
+  // Compound `1h30m` and decimal `1.5h` are never clock times.
+  if (/^\d{1,2}h\d{1,2}m$/i.test(rawWord) || /^\d{1,2}\.\d{1,2}h$/i.test(rawWord)) {
+    return parseCompactDuration(rawWord);
+  }
+  return allowBare ? parseCompactDuration(rawWord) : null;
+}
+
+/** `@14h`, `@09h`, `@14h30`, `!09h`: Super Productivity / French clock hour right after `@` or `!`. */
+export function parseClockH(word: string): string | null {
+  const m = /^(\d{1,2})h(\d{2})?$/i.exec(word);
+  if (!m) return null;
+  const h = Number(m[1]);
+  const min = m[2] ? Number(m[2]) : 0;
+  if (h > 23 || min > 59) return null;
+  return `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
 }

@@ -13,6 +13,7 @@ import {
   HEX32_KEY,
   type SupabaseClient,
 } from '@notes/shared';
+import { currentKeyEpoch } from './keyRing';
 import { db, IDENTITY_BINDING_KEY } from './db';
 import { LOCAL_ONLY_OWNER_KEY } from './localOnly';
 import { localAad } from './localSeal';
@@ -28,27 +29,36 @@ export async function versionListPendingHere(): Promise<boolean> {
   }
 }
 
-/** Step 3, a developer build only: publish that list now, when the account's notes are in its storage. */
+/** Publish the pending list while the sign-out still owns the storage. */
 export async function flushVersionListHere(
   supabase: SupabaseClient,
   auth: { pubkey: string; encryptionKey: Uint8Array; deviceId: string },
   /** False once the wipe has begun: a publish that answers later records nothing on this device. */
-  stillCurrent?: () => boolean,
+  stillCurrent: () => boolean,
 ): Promise<void> {
-  const vl = await import('./ownStorageVersionList');
-  if (!(await vl.hasPendingVersionList())) return;
-  const { notesStore } = await import('./ownStorageUse');
-  const at = await notesStore(auth.pubkey, { supabase, key: () => auth.encryptionKey });
-  if (at.where !== 'storage') return;
-  await vl.publishVersionListIfDue({
-    supabase,
-    pubkey: auth.pubkey,
-    deviceId: auth.deviceId,
-    encryptionKey: auth.encryptionKey,
-    objects: at.objects,
-    force: true,
-    ...(stillCurrent ? { stillCurrent } : {}),
-  });
+  if (!stillCurrent() || auth.encryptionKey.every((b) => b === 0)) return;
+  const epoch = currentKeyEpoch();
+  const current = () => stillCurrent() && currentKeyEpoch() === epoch;
+  const key = new Uint8Array(auth.encryptionKey);
+  try {
+    const vl = await import('./ownStorageVersionList');
+    if (!current() || !(await vl.hasPendingVersionList()) || !current()) return;
+    const { notesStore } = await import('./ownStorageUse');
+    if (!current()) return;
+    const at = await notesStore(auth.pubkey, { supabase, key: () => key });
+    if (!current() || at.where !== 'storage') return;
+    await vl.publishVersionListIfDue({
+      supabase,
+      pubkey: auth.pubkey,
+      deviceId: auth.deviceId,
+      encryptionKey: key,
+      objects: at.objects,
+      force: true,
+      stillCurrent: current,
+    });
+  } finally {
+    key.fill(0);
+  }
 }
 
 /**

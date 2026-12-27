@@ -25,6 +25,8 @@ import { clearPluginFolders } from './plugins/pluginStore';
 import { clearShareInbox } from './useShareInbox';
 import { clearAllStorageKeys, forgetDeviceLeftovers, markPhoneShareInboxPending } from './signOutFinish';
 import { cancelDeviceReminders, remindersTeardownSettled } from './notesView/useReminders';
+import { clearVimPrefs } from './vim/vimPrefs';
+import { wipeVim } from './vim/vimWipe';
 
 /** How long the reload after a wipe waits for the reminders' teardown. */
 const RELOAD_WAIT_MS = 10_000;
@@ -52,18 +54,20 @@ export async function wipeThisDevice(
   // between this wipe and the reload, here or in another tab of this
   // browser (liveSignIn.ts).
   endLiveSignIn();
-  announceSignOut();
   // The mark that this wipe began: a page that ends before the sweep below
   // leaves it, and the next start finishes the job (signOutFinish.ts). The
   // sweep takes the mark with every other app key.
   beginSignOutMark('wipe');
-  markPhoneShareInboxPending();
+  announceSignOut('wipe');
+  markPhoneShareInboxPending('device');
   // The phrase and the wrapped doors go before the first await: a wipe that does not end must not leave the phrase
   // at rest for the next start to sign in with.
   trustAwareStorage.removeItem(PHRASE_STORAGE_KEY);
   removeBiometricCredential('wipe');
   removePinWrappedPhrase();
   clearLocalOnlyFlagsSync();
+  clearVimPrefs();
+  wipeVim('');
   // A phone's scheduled reminders, while the map that names them
   // exists: the sweep below removes it, and the OS would ring them with
   // this account's titles after it is gone.
@@ -102,12 +106,14 @@ export async function wipeThisDevice(
   await deleteEntireLocalDatabase();
   // Wipe all localStorage/sessionStorage privacynotes.* + sb-* keys but the theme and language.
   clearAllStorageKeys();
+  clearVimPrefs();
+  wipeVim('');
   // If iOS file protection held ShareInbox while locked, keep the pending
   // inbox-clear flag so the next unlocked boot or vault open clears it.
   if (!shareInboxCleared) markPhoneShareInboxPending();
   // The sweep took the sign-out notice too, and a stamp taken before
   // any notice existed would read as current again without one.
-  announceSignOut();
+  announceSignOut('wipeEnd');
   // The reload below drops the page, and with it the reminders'
   // second cancel if the OS was slow to answer; it goes first.
   await remindersTeardownSettled(RELOAD_WAIT_MS);
@@ -328,7 +334,7 @@ export function DangerZone({ onDeleteStarted, ownFiles = false }: { onDeleteStar
             // The wipe's mark before the emptying, which can take long: a page that ends meanwhile finishes the wipe at its next start (signOutFinish.ts).
             markIfOurs();
             // One emptying for the files and every kind of step 3 (PR 7a, D7): the notes, their history and the settings go with the files.
-            return (await emptyAccountStorage(target).catch(() => null))?.left ?? -1;
+            return (await emptyAccountStorage(target, () => !stillOurs()).catch(() => null))?.left ?? -1;
           });
         } else {
           await deleting();

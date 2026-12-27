@@ -3,11 +3,73 @@
 use super::*;
 
 #[test]
+fn foundation_round_trips_binary_data_in_debug_builds() {
+    autoreleasepool(|_| {
+        for bytes in [&[][..], &[0, 1, 127, 128, 255, 0]] {
+            assert_eq!(bytes_of(&data(bytes)), bytes);
+        }
+    });
+}
+
+#[test]
+fn interaction_refused_is_never_evidence_of_changed_enrollment() {
+    let refused = classify(Some(("NSOSStatusErrorDomain".into(), -25308)));
+    assert_eq!(after_set_check(refused, SetCheck::Changed), KeyFailure::Cancelled);
+    assert_eq!(classify(Some(("Other".into(), -128))), KeyFailure::Failed);
+}
+
+#[test]
+fn lockout_cancels_creation_and_rebuilding_does_not_prove_key_loss() {
+    assert_eq!(check_creation(Some(LA_BIOMETRY_LOCKOUT)), Err(KeyFailure::Cancelled));
+    assert_eq!(check_creation(Some(LA_BIOMETRY_NOT_ENROLLED)), Err(KeyFailure::Unsupported));
+    assert_eq!(check_creation(None), Ok(()));
+    let rebuild = |code| rebuild_error(Some(("com.apple.LocalAuthentication".into(), code)));
+    assert_eq!(rebuild(LA_PASSCODE_NOT_SET), KeyFailure::Failed);
+    assert_eq!(rebuild(LA_BIOMETRY_NOT_ENROLLED), KeyFailure::Failed);
+    assert_eq!(rebuild(LA_BIOMETRY_LOCKOUT), KeyFailure::Cancelled);
+    assert_eq!(rebuild_error(Some(("NSOSStatusErrorDomain".into(), -25308))), KeyFailure::Cancelled);
+}
+
+#[test]
+fn a_mac_without_an_enclave_can_create_an_own_storage_key() {
+    let missing = Err(KeyFailure::Unsupported);
+    assert_eq!(with_keychain_fallback(missing, || Ok(false), || Ok(7)), Ok(7));
+    assert_eq!(with_keychain_fallback(missing, || Ok(true), || panic!()), missing);
+    assert_eq!(with_keychain_fallback(Ok(9), || panic!(), || panic!()), Ok(9));
+}
+
+#[test]
+fn creation_keeps_the_no_enclave_path_and_honors_cancellation() {
+    let status = |code| creation_error(Some(("NSOSStatusErrorDomain".into(), code)));
+    for error in [status(-4), status(-50), status(-25291), creation_error(None)] {
+        assert_eq!(error, KeyFailure::Unsupported);
+        assert_eq!(with_keychain_fallback(Err(error), || Ok(false), || Ok("kc1.")), Ok("kc1."));
+        assert_eq!(with_keychain_fallback(Err(error), || Ok(true), || panic!()), Err::<(), _>(error));
+    }
+    for error in [status(-128), status(-25308), creation_error(Some(("com.apple.LocalAuthentication".into(), -8)))] {
+        assert_eq!(error, KeyFailure::Cancelled);
+        assert_eq!(with_keychain_fallback(Err(KeyFailure::Unsupported), || Err(error), || panic!()), Err::<(), _>(error));
+        assert_eq!(with_keychain_fallback(Err(error), || panic!(), || panic!()), Err::<(), _>(error));
+    }
+}
+
+#[test]
+fn transient_bytes_are_scrubbed_even_on_early_return() {
+    fn fail(bytes: &mut [u8]) -> Result<(), KeyFailure> {
+        let _secret = SecretBytes(bytes);
+        Err(KeyFailure::Failed)
+    }
+    let mut bytes = [7; SECRET_BYTES];
+    assert_eq!(fail(&mut bytes), Err(KeyFailure::Failed));
+    assert_eq!(bytes, [0; SECRET_BYTES]);
+}
+
+#[test]
 #[ignore = "needs a Secure Enclave; CI's macOS runners are VMs without one"]
 fn a_sealed_secret_round_trips_through_its_handle() {
     // SAFETY: kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly is an immutable Security framework constant.
     let bound = || unsafe {
-        seal_new_secret(kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly, ACCESS_FLAGS, HANDLE_PREFIX, &[])
+        seal_new_secret(kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly, ACCESS_FLAGS, HANDLE_PREFIX, BIO_TAG)
     };
     let (handle, secret) = bound().expect("this Mac has a Secure Enclave");
     let (sealed, ciphertext, _) = parse_handle(&with_set(handle.clone(), &[])).expect("the handle parses");
@@ -23,7 +85,7 @@ fn a_sealed_secret_round_trips_through_its_handle() {
 fn the_device_key_opens_with_no_prompt() {
     let open = |h: &str| device_open_secret(h).map(|s| to_hex(&s));
     let (handle, secret) = create_device_key().expect("this Mac has a Secure Enclave");
-    assert!(handle.starts_with(DEVICE_HANDLE_PREFIX));
+    assert!(handle.starts_with(LEGACY_DEVICE));
     assert!(!handle.contains(&secret), "the secret is not in the handle");
     assert_eq!(open(&handle), Ok(secret.clone()));
     // A flipped byte of the sealed key or the ciphertext opens nothing.
@@ -40,7 +102,7 @@ fn the_device_key_opens_with_no_prompt() {
 fn a_relabelled_biometric_key_opens_nothing_and_never_prompts() {
     // SAFETY: kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly is an immutable Security framework constant.
     let (handle, _) = unsafe {
-        seal_new_secret(kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly, ACCESS_FLAGS, HANDLE_PREFIX, &[])
+        seal_new_secret(kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly, ACCESS_FLAGS, HANDLE_PREFIX, BIO_TAG)
     }
     .expect("this Mac has a Secure Enclave");
     let relabelled = handle.replacen(HANDLE_PREFIX, DEVICE_HANDLE_PREFIX, 1);
@@ -55,7 +117,7 @@ fn a_relabelled_biometric_key_opens_nothing_and_never_prompts() {
 fn own_storage_key_round_trips_and_never_crosses_with_device_key() {
     let (handle, secret) = own_storage_create().expect("this Mac has a Secure Enclave");
     // A Mac with an enclave never takes the keychain fallback (#1276).
-    assert!(enclave_present());
+    assert_eq!(enclave_present(), Ok(true));
     assert!(handle.starts_with(OWN_STORAGE_HANDLE_PREFIX));
     assert!(!handle.contains(&secret), "the secret is not in the handle");
     assert_eq!(own_storage_open(&handle), Ok(secret.clone()));
@@ -65,7 +127,7 @@ fn own_storage_key_round_trips_and_never_crosses_with_device_key() {
     assert_eq!(device_open_secret(&as_device), Err(KeyFailure::Failed));
     // Symmetrically, a device wrap handle relabelled as own-storage fails the tag check.
     let (dev_handle, _) = create_device_key().expect("this Mac has a Secure Enclave");
-    let dev_as_own = dev_handle.replacen(DEVICE_HANDLE_PREFIX, OWN_STORAGE_HANDLE_PREFIX, 1);
+    let dev_as_own = dev_handle.replacen(LEGACY_DEVICE, OWN_STORAGE_HANDLE_PREFIX, 1);
     assert_eq!(own_storage_open_secret(&dev_as_own), Err(KeyFailure::Failed));
     // A flipped byte of the ciphertext opens nothing.
     let mut flipped = handle.into_bytes();
@@ -97,7 +159,7 @@ fn a_null_reference_is_never_released() {
 #[test]
 fn a_malformed_handle_opens_nothing() {
     for bad in [
-        "", "se1.", "se1.zz.00", "se1.00", "se1..00", "se1.0.00", "se1.00.00.00", "se3.00.00.00",
+        "", "se1.", "se1.zz.00", "se1.00", "se1..00", "se1.0.00", "se1.00.00.00", "se4.00.00.00",
         "se2.", "se2.00.00", "se2.00.00.0", "se2.00.00.zz", "se2..00.00", "se2.00..00", "se2.00.00.00.00",
     ] {
         assert!(parse_handle(bad).is_none(), "{bad:?} parsed");
@@ -108,6 +170,7 @@ fn a_malformed_handle_opens_nothing() {
 
 #[test]
 fn a_current_set_handle_carries_its_set_and_an_older_one_has_none() {
+    assert_eq!(parse_handle("se3.0a.0b.0c"), Some((vec![10], vec![11], Some(vec![12]))));
     assert_eq!(parse_handle("se2.0a.0b.0c"), Some((vec![0x0a], vec![0x0b], Some(vec![0x0c]))));
     assert_eq!(parse_handle("se2.0a.0b."), Some((vec![0x0a], vec![0x0b], Some(vec![]))));
     assert_eq!(parse_handle("se1.0a.0b"), Some((vec![0x0a], vec![0x0b], None)));
@@ -185,4 +248,116 @@ fn only_a_destroyed_key_reads_as_gone() {
     assert_eq!(classify(Some(("NSOSStatusErrorDomain".to_owned(), -50))), KeyFailure::Failed);
     assert_eq!(classify(Some(("NSOSStatusErrorDomain".to_owned(), SEC_USER_CANCELED))), KeyFailure::Cancelled);
     assert_eq!(classify(None), KeyFailure::Failed);
+}
+
+#[test]
+fn tagged_handles_have_distinct_payloads_and_read_the_set() {
+    assert_ne!(DEVICE_TAG, BIO_TAG);
+    assert!(needs_interaction(&Some(("NSOSStatusErrorDomain".into(), -25308))));
+    assert!(needs_interaction(&Some(("com.apple.LocalAuthentication".into(), LA_NOT_INTERACTIVE))));
+    assert!(!needs_interaction(&None));
+    assert!(!needs_interaction(&Some(("com.apple.LocalAuthentication".into(), LA_USER_CANCEL))));
+    assert_eq!(biometric_tag("se2.0a.0b."), b"");
+    assert_eq!(biometric_tag("se3.0a.0b."), BIO_TAG);
+}
+
+#[test]
+#[ignore = "needs a Secure Enclave, uses only nonpersistent test keys and never prompts"]
+fn apple_reader_round_trips_device_formats_without_interaction() {
+    // SAFETY: the protection class is an immutable Security framework constant.
+    let protection = unsafe { kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly };
+    for (prefix, tag) in [DEVICE_WRITE, (DEVICE_HANDLE_PREFIX, DEVICE_TAG)] {
+        let (handle, secret) = seal_new_secret(protection, PRIVATE_KEY_USAGE, prefix, tag).unwrap();
+        assert_eq!(device_open_secret(&handle), Ok(secret));
+    }
+}
+
+#[test]
+#[ignore = "needs enrolled Touch ID, uses only nonpersistent test keys and never prompts"]
+fn os_requests_interaction_for_each_legacy_enrollment() {
+    // SAFETY: the protection class is an immutable Security framework constant.
+    let protection = unsafe { kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly };
+    for (prefix, flags) in [(ANY_SET_HANDLE_PREFIX, (1 << 1) | PRIVATE_KEY_USAGE), (LEGACY_CURRENT_SET, ACCESS_FLAGS)] {
+        let (handle, _) = seal_new_secret(protection, flags, prefix, &[]).unwrap();
+        let (sealed, ciphertext) = parse_handle_with(&handle, prefix).unwrap();
+        assert!(check_legacy_interaction(&sealed, &ciphertext).unwrap().is_none());
+    }
+}
+
+#[test]
+#[ignore = "needs a Secure Enclave, uses a nonpersistent device key and never prompts"]
+fn legacy_biometric_reader_rejects_a_silent_device_key() {
+    // SAFETY: the protection class is an immutable Security framework constant.
+    let device = unsafe { kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly };
+    let (device_handle, _) = seal_new_secret(device, PRIVATE_KEY_USAGE, LEGACY_DEVICE, &[]).unwrap();
+    for prefix in [ANY_SET_HANDLE_PREFIX, LEGACY_CURRENT_SET] {
+        let raw = device_handle.replacen(LEGACY_DEVICE, prefix, 1);
+        let handle = if prefix == LEGACY_CURRENT_SET { with_set(raw, &[]) } else { raw };
+        let result = open_biometric(&handle, parse_handle(&handle).unwrap(), &[], check_legacy_interaction,
+            |_, _, _| panic!("device key reached the prompt"));
+        assert_eq!(result, Err(KeyFailure::Failed));
+    }
+}
+
+#[test]
+#[ignore = "manual test with the owner present, three Touch ID prompts for temporary keys"]
+fn touch_id_opens_all_three_biometric_formats() {
+    autoreleasepool(|_| {
+        let context = new_context().unwrap();
+        assert_eq!(biometric_blocker(&context), None);
+        let set = enrolled_set(&context);
+        assert!(!set.is_empty());
+        // SAFETY: the protection class is an immutable Security framework constant.
+        let protection = unsafe { kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly };
+        let formats = [
+            (ANY_SET_HANDLE_PREFIX, (1 << 1) | PRIVATE_KEY_USAGE, &[][..]),
+            (LEGACY_CURRENT_SET, ACCESS_FLAGS, &[][..]),
+            (HANDLE_PREFIX, ACCESS_FLAGS, BIO_TAG),
+        ];
+        for (index, (prefix, flags, tag)) in formats.into_iter().enumerate() {
+            let (raw, expected) = seal_new_secret(protection, flags, prefix, tag).unwrap();
+            let handle = if prefix == ANY_SET_HANDLE_PREFIX { raw } else { with_set(raw, &set) };
+            let reason = format!("PrivacyNotes temporary test {} of 3", index + 1);
+            assert!(open_secret(&handle, &reason).unwrap() == expected);
+        }
+    });
+}
+
+#[test]
+fn legacy_opens_use_the_original_pair_and_classify_only_real_failures() {
+    for handle in ["se1.0a.0b", "se2.0a.0b.0c", "se2.0a.0b."] {
+        let mut prompts = 0;
+        let opened = open_biometric(handle, parse_handle(handle).unwrap(), &[12], |key, data| {
+            assert_eq!((key, data), (&[10][..], &[11][..]));
+            Ok(None::<()>)
+        }, |key, data, tag| {
+            prompts += 1;
+            assert_eq!((key, data, tag), (&[10][..], &[11][..], &[][..]));
+            Ok(SecretBytes(vec![42; SECRET_BYTES]))
+        });
+        assert_eq!(opened, Ok(SecretBytes(vec![42; SECRET_BYTES])));
+        assert_eq!(prompts, 1);
+        assert_eq!(open_biometric(handle, parse_handle(handle).unwrap(), &[99], |_, _| Ok(Some(())), |_, _, _| panic!()), Err(KeyFailure::Failed));
+        assert_eq!(open_biometric(handle, parse_handle(handle).unwrap(), &[99], |_, _| Ok(None::<()>), |_, _, _| Err(KeyFailure::Cancelled)), Err(KeyFailure::Cancelled));
+    }
+    assert_eq!(open_biometric("se2.0a.0b.0c", parse_handle("se2.0a.0b.0c").unwrap(), &[99], |_, _| Err::<Option<()>, _>(KeyFailure::Failed),
+        |_, _, _| panic!()), Err(KeyFailure::Gone));
+    assert_eq!(open_biometric::<()>("se3.0a.0b.0c", parse_handle("se3.0a.0b.0c").unwrap(), &[12], |_, _| panic!(),
+        |_, _, tag| Ok(SecretBytes(tag.to_vec()))), Ok(SecretBytes(BIO_TAG.to_vec())));
+}
+
+#[test]
+fn legacy_opens_and_selected_writes_match_their_readers() {
+    assert_eq!(BIO_WRITE, ("se2.", &[][..]));
+    assert_eq!(DEVICE_WRITE, ("sd1.", &[][..]));
+    let secret = [42; SECRET_BYTES];
+    for tag in [&[][..], BIO_TAG, DEVICE_TAG] {
+        let payload = [tag, &secret].concat();
+        assert_eq!(secret_bytes(&payload, tag), Ok(SecretBytes(secret.to_vec())));
+        for other in [&[][..], BIO_TAG, DEVICE_TAG] {
+            if tag != other {
+                assert_eq!(secret_bytes(&payload, other), Err(KeyFailure::Failed));
+            }
+        }
+    }
 }

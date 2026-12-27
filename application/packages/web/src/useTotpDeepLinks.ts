@@ -1,9 +1,12 @@
 import { useEffect, useRef } from 'react';
 import type { ParsedTotpUri, TotpScanResult } from '@notes/shared';
 import { detectPlatform } from './devices';
+import { hasLiveSignIn, signedOutSince, signInStamp } from './liveSignIn';
 import { isDemoMode } from './demo';
-import { takeDeepLinks, type DeepLinkWay } from './deepLinks';
+import { takeDeepLinks } from './deepLinks';
 
+// The modal unmounts on lock. Keep only a digest across remounts.
+let lastDigest: string | null = null;
 const TTL_MS = 5 * 60 * 1000;
 
 export type TotpDeepLinkEvent =
@@ -24,8 +27,6 @@ export function useTotpDeepLinks(
   const onExpireRef = useRef(onExpire);
   onExpireRef.current = onExpire;
 
-  // In-memory SHA-256 hex of the last handled launch/resume URL. Never persisted.
-  const lastDigestRef = useRef<string | null>(null);
   const timerRef = useRef<number | null>(null);
 
   const clearPendingTimer = () => {
@@ -37,15 +38,17 @@ export function useTotpDeepLinks(
 
   useEffect(() => {
     if (detectPlatform() === 'web' || isDemoMode()) return;
+    const stamp = signInStamp();
     let alive = true;
     let chain = Promise.resolve();
 
-    const handleUrl = async (url: string, way: DeepLinkWay) => {
+    const handleUrl = async (url: string, delivery: number | undefined) => {
       const { parseTotpScan, totpLinkDigest } = await import('@notes/shared');
-      if (!alive) return;
-      const digest = totpLinkDigest(url);
-      if (way !== 'open' && lastDigestRef.current === digest) return;
-      lastDigestRef.current = digest;
+      // Identical scans can be distinct native deliveries, even on unlock.
+      const digest = totpLinkDigest(`${delivery}:${url}`);
+      const replay = lastDigest === digest;
+      lastDigest = digest;
+      if (!alive || replay || !hasLiveSignIn() || signedOutSince(stamp)) return;
 
       const result = parseTotpScan(url);
       if (!result.ok) {
@@ -62,14 +65,13 @@ export function useTotpDeepLinks(
       onEventRef.current({ kind: 'parsed', parsed: result.value });
     };
 
-    const link = takeDeepLinks('totp', (url, way) => {
-      chain = chain.then(() => handleUrl(url, way)).catch(() => {});
+    const link = takeDeepLinks('totp', (url, _way, delivery) => {
+      chain = chain.then(() => handleUrl(url, delivery)).catch(() => {});
     }, { launch: true });
 
     return () => {
       alive = false;
       clearPendingTimer();
-      lastDigestRef.current = null;
       link.stop();
     };
   }, []);

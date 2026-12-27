@@ -4,8 +4,8 @@ import { ArrowsClockwise, CheckCircle } from '../icons';
 import { Button, Callout, StatusLine } from '../ui';
 import { SETTINGS_HELP } from '../settingsUI';
 import { useAuth } from '../auth';
-import type { LoadedRecord } from '../ownStorageRecord';
-import { bucketFor } from '../ownStorageUse';
+import { readRecordRow, type LoadedRecord } from '../ownStorageRecord';
+import { bucketFor, storageStillCurrent } from '../ownStorageUse';
 import type { NotesStorageCheck, StorageCheck } from '../ownStorageCheck';
 
 /**
@@ -76,9 +76,13 @@ export function CheckPanel({ account, loaded }: { account: string; loaded: Loade
     if (!key || !stillHere(gen)) return;
     setPutBack({ state: 'running' });
     // The store as it stands now: the record or this device's secret may have changed since the check.
-    const bucket = await bucketNow();
-    const answer = bucket
-      ? await import('../ownStorageCheck').then((m) => m.reuploadMissingNotes(supabase, account, key, bucket.objects, missing)).catch(() => null)
+    const currentChoice = storageStillCurrent(account);
+    const stopped = () => !stillHere(gen) || current.current?.status !== 'authenticated' ||
+      current.current.encryptionKey !== key || !currentChoice();
+    const same = async () => !stopped() && (await readRecordRow(supabase, account).catch(() => null))?.nonce === loaded.nonce && !stopped();
+    const bucket = await same() ? await bucketNow() : null;
+    const answer = bucket && !stopped()
+      ? await import('../ownStorageCheck').then((m) => m.reuploadMissingNotes(supabase, account, key, bucket.objects, missing, { stopped, same, nonce: loaded.nonce })).catch(() => null)
       : null;
     if (!stillHere(gen)) return;
     setPutBack(answer ? { state: 'done', ...answer } : { state: 'stopped' });

@@ -3,6 +3,8 @@
  * `@zumer/snapdom` imports, so `exportCanvas.ts` and read-only `CanvasVersion`
  * previews share one deterministic pure-TS implementation.
  */
+import { base64ToBytes } from '@notes/shared';
+import { extractExif, readImageDimensions, readOrientation, sniffImageFormat } from '../imageMetadata';
 import { NOTE_LIGHT_BG, type LookColor } from '../itemStyles';
 import { noteLinkDisplayText, splitNoteLinkSegments } from '../noteLinks';
 import {
@@ -86,6 +88,36 @@ export function escapeXml(raw: string): string {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
+}
+
+// A symbol needs intrinsic coordinates for renderers that resolve percentage
+// image dimensions against the outer SVG instead of each use's viewport.
+function rasterSymbol(id: string, href: string): string {
+  let size = null;
+  try {
+    const bytes = base64ToBytes(href.slice(href.indexOf(',') + 1));
+    const format = sniffImageFormat(bytes);
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    if (format === 'gif') {
+      size = { width: view.getUint16(6, true), height: view.getUint16(8, true) };
+    } else if (format === 'bmp') {
+      size = view.getUint32(14, true) === 12
+        ? { width: view.getUint16(18, true), height: view.getUint16(20, true) }
+        : { width: view.getInt32(18, true), height: Math.abs(view.getInt32(22, true)) };
+    } else {
+      size = readImageDimensions(bytes);
+      const exif = extractExif(bytes);
+      const orientation = exif && readOrientation(exif);
+      if (size && orientation && orientation >= 5 && orientation <= 8) {
+        size = { width: size.height, height: size.width };
+      }
+    }
+  } catch {
+    // Keep the browser's fallback for pictures without readable metadata.
+  }
+  const known = size && size.width > 0 && size.height > 0 ? size : null;
+  const box = known ? ` viewBox="0 0 ${known.width} ${known.height}"` : '';
+  return `<defs><symbol id="${id}"${box}><image width="${known?.width ?? '100%'}" height="${known?.height ?? '100%'}" href="${href}" preserveAspectRatio="xMidYMid meet" /></symbol></defs>`;
 }
 
 function accentColor(accent: string | undefined, dark: boolean): string {
@@ -291,15 +323,39 @@ export function canvasToSvgXml(
       const curve = edge.data?.curve ?? 'bezier';
       const dash = edge.data?.dashed ? ' stroke-dasharray="6 4"' : '';
       let pathD: string;
+      let lx = Math.round((p1.x + p2.x) / 2);
+      let ly = Math.round((p1.y + p2.y) / 2);
       let arrowFromX = p1.x;
       let arrowFromY = p1.y;
       if (curve === 'straight') {
         pathD = `M ${p1.x} ${p1.y} L ${p2.x} ${p2.y}`;
       } else if (curve === 'step') {
-        const my = Math.round((p1.y + p2.y) / 2);
-        pathD = `M ${p1.x} ${p1.y} L ${p1.x} ${my} L ${p2.x} ${my} L ${p2.x} ${p2.y}`;
-        arrowFromX = p2.x;
-        arrowFromY = my;
+        const side = edge.targetHandle ?? 'top';
+        const normal = side === 'right' ? 1 : side === 'left' ? -1 : 0;
+        const level = p1.y === p2.y;
+        const start = p1.x + (edge.sourceHandle === 'right' ? 20 : edge.sourceHandle === 'left' ? -20 : 0);
+        if (level && normal === 0) {
+          // Enter a top or bottom handle vertically even when the endpoints share a row.
+          arrowFromX = p2.x;
+          arrowFromY = p2.y + (side === 'bottom' ? 20 : -20);
+          lx = (start + p2.x) / 2;
+          ly = arrowFromY;
+          pathD = `M ${p1.x} ${p1.y} L ${start} ${p1.y} L ${start} ${ly} L ${p2.x} ${ly} L ${p2.x} ${p2.y}`;
+        } else if (level && normal * (p1.x - p2.x) <= 0) {
+          // The straight approach would paint the arrow under the target.
+          arrowFromX = p2.x + normal * 20;
+          ly = Math.min(sb.y, tb.y) - 20;
+          lx = (start + arrowFromX) / 2;
+          pathD = `M ${p1.x} ${p1.y} L ${start} ${p1.y} L ${start} ${ly} L ${arrowFromX} ${ly} L ${arrowFromX} ${p2.y} L ${p2.x} ${p2.y}`;
+        } else {
+          const my = level ? p2.y : ly;
+          pathD = `M ${p1.x} ${p1.y} L ${p1.x} ${my} L ${p2.x} ${my} L ${p2.x} ${p2.y}`;
+          arrowFromX = my === p2.y ? p1.x : p2.x;
+          arrowFromY = my === p2.y && p1.x === p2.x ? p1.y : my;
+          if (arrowFromX === p2.x && arrowFromY === p2.y) {
+            arrowFromY += side === 'bottom' ? 1 : -1;
+          }
+        }
       } else {
         const cx = (p1.x + p2.x) / 2;
         const cy1 = p1.y + (p2.y - p1.y) * 0.5;
@@ -314,14 +370,19 @@ export function canvasToSvgXml(
         parts.push(arrowTriangle(arrowFromX, arrowFromY, p2.x, p2.y, stroke));
       }
       if (edge.data?.label) {
-        const lx = Math.round((p1.x + p2.x) / 2);
-        const ly = Math.round((p1.y + p2.y) / 2);
         const pw = Math.max(48, edge.data.label.length * 7 + 16);
         parts.push(`<rect x="${lx - pw / 2}" y="${ly - 11}" width="${pw}" height="22" rx="11" fill="${cardBg}" stroke="${border}" stroke-width="1" />`);
         parts.push(renderLines([edge.data.label], lx, ly + 4, 14, textPrimary, 12, '500', 'middle'));
       }
     }
 
+    const counts = new Map<string, number>();
+    for (const { node } of boxes) {
+      if (node.type !== 'media' || !node.data.src) continue;
+      const href = pictures.get(node.data.src);
+      if (href) counts.set(href, (counts.get(href) ?? 0) + 1);
+    }
+    const symbols = new Map<string, string>();
     // Draw foreground nodes
     for (const b of boxes) {
       const { node: n, x, y, w, h } = b;
@@ -330,8 +391,9 @@ export function canvasToSvgXml(
       if (n.type === 'sticky') {
         const rawTone = sanitizeStickyTone(d.tone);
         const tone = rawTone ?? 'yellow';
-        const stickyBg = tone === 'none' ? cardBg : dark ? STICKY_DARK_BG[tone] : NOTE_LIGHT_BG[tone];
-        const stickyBd = tone === 'none' ? border : dark ? LABEL_INK_DARK[tone] : LABEL_INK_LIGHT[tone];
+        const stickyBg = tone === 'none' ? cardBg
+          : dark && Object.hasOwn(STICKY_DARK_BG, tone) ? STICKY_DARK_BG[tone] : NOTE_LIGHT_BG[tone];
+        const stickyBd = tone === 'none' ? border : accentColor(tone, dark);
         parts.push(`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="10" fill="${stickyBg}" stroke="${stickyBd}" stroke-width="1.5" />`);
         parts.push(renderLines(wrapLines(d.text ?? '', 24, 5), x + 12, y + 26, 18, textPrimary, 13, '400'));
         continue;
@@ -352,8 +414,19 @@ export function canvasToSvgXml(
       if (n.type === 'media') {
         parts.push(`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="12" fill="${cardBg}" stroke="${border}" stroke-width="1.2" />`);
         const href = d.src ? pictures.get(d.src) : undefined;
-        if (href && SAFE_RASTER_DATA_URL_RE.test(href)) {
-          parts.push(`<image x="${x + 6}" y="${y + 6}" width="${Math.max(1, w - 12)}" height="${Math.max(1, h - 12)}" href="${escapeXml(href)}" preserveAspectRatio="xMidYMid meet" />`);
+        const viewport = `x="${x + 6}" y="${y + 6}" width="${Math.max(1, w - 12)}" height="${Math.max(1, h - 12)}"`;
+        let symbol = href && symbols.get(href);
+        if (!symbol && href && SAFE_RASTER_DATA_URL_RE.test(href)) {
+          if (counts.get(href) === 1) {
+            parts.push(`<image ${viewport} href="${href}" preserveAspectRatio="xMidYMid meet" />`);
+            continue;
+          }
+          symbol = 'pn-raster-' + symbols.size;
+          symbols.set(href, symbol);
+          parts.push(rasterSymbol(symbol, href));
+        }
+        if (symbol) {
+          parts.push(`<use ${viewport} href="#${symbol}" />`);
         } else {
           parts.push(renderLines([d.alt || tr('shell:fileTypes.image', 'Image')], x + w / 2, y + h / 2 + 5, 16, textMuted, 13, '500', 'middle'));
         }
@@ -375,13 +448,21 @@ export function canvasToSvgXml(
         parts.push(`<rect x="${x}" y="${y}" width="${w}" height="4" rx="2" fill="${accentColor(d.accent, dark)}" />`);
       }
       if (n.type === 'checklist') {
-        parts.push(renderLines([d.title || tr('notes:canvas.tools.checklist', 'Checklist')], x + 12, y + 26, 18, textPrimary, 14, '600'));
-        const items = (d.items ?? []).slice(0, 6);
-        items.forEach((it, idx) => {
+        const items = d.items ?? [];
+        // Imported cards can be shorter than the editor's minimum height.
+        const scale = Math.min(1, h / (items.length ? 40 : 32));
+        const titleY = items.length ? Math.min(26, h - 24 * scale) : 26 * scale;
+        parts.push(renderLines([d.title || tr('notes:canvas.tools.checklist', 'Checklist')], x + 12, y + titleY, 18, textPrimary, 14 * scale, '600'));
+        const capacity = Math.max(0, Math.floor((h - 40) / 20));
+        const visible = items.length > capacity ? Math.max(0, capacity - 1) : items.length;
+        items.slice(0, visible).forEach((it, idx) => {
           const iy = y + 48 + idx * 20;
           parts.push(`<rect x="${x + 12}" y="${iy - 10}" width="12" height="12" rx="3" fill="${it.done ? accentMain : 'none'}" stroke="${it.done ? accentMain : border}" stroke-width="1.2" />`);
           parts.push(renderLines([it.text], x + 30, iy, 16, it.done ? textMuted : textPrimary, 12, '400'));
         });
+        if (visible < items.length) {
+          parts.push(renderLines(['+' + (items.length - visible)], x + 12, y + Math.min(h - 8 * scale, 48 + visible * 20), 16, textMuted, 12 * scale, '500'));
+        }
       } else if (n.type === 'embed') {
         parts.push(renderLines([d.noteTitle || tr('editor:formatBar.items.notelink', 'Note-link')], x + 12, y + 28, 18, accentMain, 14, '600'));
       } else if (n.type === 'bookmark') {

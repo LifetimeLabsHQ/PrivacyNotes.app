@@ -134,7 +134,9 @@ class PnAutofillService : AutofillService() {
         val usernameIds = ArrayList<AutofillId>(parsed.usernameFields.mapNotNull { it.autofillId })
         val passwordIds = ArrayList<AutofillId>(parsed.passwordFields.mapNotNull { it.autofillId })
         val otpIds = ArrayList<AutofillId>(parsed.otpFields.mapNotNull { it.autofillId })
-        val allIds = (usernameIds + passwordIds + otpIds).distinct()
+        val checkoutFields = parsed.fields.filter { !it.kind.isLogin && it.autofillId != null }
+            .map { it.copy(value = null) }
+        val allIds = parsed.fields.mapNotNull { it.autofillId }.distinct()
         if (allIds.isEmpty()) {
             debugLog("onFillRequest skipped: pkg=${parsed.callingPackage} noAutofillIds")
             callback.onSuccess(null)
@@ -169,6 +171,7 @@ class PnAutofillService : AutofillService() {
                 ignoredAutofillIds = parsed.ignoredAutofillIds,
                 inlineSpecs = inlineSpecs,
                 initialUsername = initialUsername,
+                checkoutFields = checkoutFields,
             )
         )
         val authIntent = Intent(this, UnlockActivity::class.java).apply {

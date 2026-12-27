@@ -136,7 +136,7 @@ export function usePullToSync(
       });
     }
 
-    function onTouchEnd() {
+    async function onTouchEnd() {
       const a = active;
       active = null;
       if (!a || !a.locked) return;
@@ -144,26 +144,22 @@ export function usePullToSync(
       if (a.pullPx >= PULL_TRIGGER_PX && runRef.current) {
         setView({ pullPx: PULL_BAR_HEIGHT_PX, state: 'syncing', dragging: false });
         const startedAt = performance.now();
-        let job: Promise<void>;
         try {
-          job = Promise.resolve(runRef.current());
+          await runRef.current();
         } catch {
-          job = Promise.resolve();
+          if (mounted) setView(IDLE_VIEW);
+          return;
         }
-        void job
-          .catch(() => {})
-          .finally(() => {
-            const wait = Math.max(0, MIN_SYNC_DWELL_MS - (performance.now() - startedAt));
-            clearDoneTimer();
-            doneTimer = window.setTimeout(() => {
-              if (!mounted) return;
-              setView({ pullPx: PULL_BAR_HEIGHT_PX, state: 'done', dragging: false });
-              doneTimer = window.setTimeout(() => {
-                if (!mounted) return;
-                setView(IDLE_VIEW);
-              }, DONE_DWELL_MS);
-            }, wait);
-          });
+        if (!mounted) return;
+        const wait = Math.max(0, MIN_SYNC_DWELL_MS - (performance.now() - startedAt));
+        clearDoneTimer();
+        doneTimer = window.setTimeout(() => {
+          if (!mounted) return;
+          setView({ pullPx: PULL_BAR_HEIGHT_PX, state: 'done', dragging: false });
+          doneTimer = window.setTimeout(() => {
+            if (mounted) setView(IDLE_VIEW);
+          }, DONE_DWELL_MS);
+        }, wait);
         return;
       }
 

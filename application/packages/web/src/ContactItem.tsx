@@ -6,17 +6,21 @@ import {
   contactDisplayName,
   contactFullName,
   contactInitialsFor,
+  contactSecondLine,
   formatAddressLines,
   formatContactDate,
   isAddressEmpty,
+  normalizeContactName,
   parseContactBody,
   smsHref,
   telHref,
   type Contact,
-  type ContactLabelled,
   BIRTHDAY_LABEL,
 } from './contactBody';
-import { ContactForm, withTrailingBlank } from './ContactForm';
+import { getNote } from './notesRepo';
+import { TITLE_MAX_LENGTH, type ContactEdit } from './useNoteEditing';
+import type { PreparedImage } from './imageStore';
+import { ContactExtras, ContactForm, withTrailingBlank, type RelatedContact } from './ContactForm';
 import { mergeVaultDraft } from './vaultBody';
 import { ContactChip } from './NoteRow';
 import { useCopyToClipboard } from './clipboard';
@@ -25,7 +29,6 @@ import { dateOrderSetting, useDateFormatKey, writtenDateLocale } from './intlFor
 import { HoverLabel } from './HoverLabel';
 import { ArrowSquareOut, At, Cake, Calendar, ChatCircle, EnvelopeSimple, Globe, MapPin, Phone, User, Users } from './icons';
 import { DETAIL_COLUMN, DETAIL_TILE_PX, DetailAction, DetailCopyAction, DetailGroup, DetailHero, DetailLink, DetailNotes, DetailRow } from './detailPane';
-import { Disclosure } from './ui';
 import { openMediaViewer } from './mediaRefs';
 import { readLocation } from './noteLocation';
 import { CustomFieldRow } from './CustomFields';
@@ -71,24 +74,32 @@ function toDraft(c: Contact): Contact {
  */
 export function ContactItem({
   note,
+  notes,
+  onRevealNote,
   isTrash,
   onDraftName,
-  onTitleChange,
   onBodyChange,
   onPinProtectedChange,
   onShowOnMap,
   placesPro = false,
+  readNote,
+  shared = false,
 }: {
   note: LocalNote;
+  notes?: readonly LocalNote[];
+  onRevealNote?: (note: LocalNote) => void;
   isTrash: boolean;
   /** The name the draft spells, reported on every keystroke so the header can
    *  show it while it is typed. '' whenever the form is not open. */
   onDraftName: (name: string) => void;
-  onTitleChange: (id: string, title: string) => void;
-  onBodyChange: (id: string, body: string) => void;
+  onBodyChange: (id: string, build: ContactEdit, image?: PreparedImage) => void | Promise<boolean | void>;
   onPinProtectedChange: (id: string, value: boolean) => void;
   onShowOnMap?: () => void;
   placesPro?: boolean;
+  /** Optional isolated reader (Shared Spaces) so validation never reads private `notesRepo`. */
+  readNote?: (id: string) => LocalNote | undefined;
+  /** True inside a Shared Space: omits unsupported PIN locks and private-vault photo storage. */
+  shared?: boolean;
 }) {
   const { t } = useTranslation('shell');
   const saved = useMemo(() => parseContactBody(note.body), [note.body]);
@@ -136,27 +147,74 @@ export function ContactItem({
 
   const locked = isTrash || note.locked === 1;
 
-  const handleSave = useCallback(() => {
-    const body = mergeVaultDraft(baseBodyRef.current, buildContactBody(draft), buildContactBody(toDraft(saved)));
+  // The pane's notes already exclude closed sections. Never copy a PIN contact's
+  // name into another card, even during its unlock window.
+  const picking = editing && draft.related.length > 0;
+  const canLink = !shared && !!onRevealNote;
+  const contacts = useMemo(() => {
+    const choices = new Map<string, RelatedContact>();
+    if (!canLink || !notes) return choices;
+    const linked = new Set(saved.related.map((r) => r.contactId).filter(Boolean));
+    if (!picking && !linked.size) return choices;
+    for (const n of notes) {
+      if (n.type !== 'contact' || n.id === note.id || n.deleted || n.trashed || n.pinProtected) continue;
+      if (!linked.has(n.id) && (!picking || n.archived)) continue;
+      const c = parseContactBody(n.body);
+      const name = contactDisplayName(n.title, c);
+      if (name) choices.set(n.id, { note: n, name, hint: contactSecondLine(c), search: normalizeContactName(name) });
+    }
+    return choices;
+  }, [notes, note.id, canLink, picking, saved.related]);
+
+  const saving = useRef(false);
+  const latest = useRef({ draft, draftPinProtected });
+  latest.current = { draft, draftPinProtected };
+  const merge = useCallback((current: LocalNote, edited: Contact) => {
+    const stored = parseContactBody(current.body);
+    const body = mergeVaultDraft(baseBodyRef.current, buildContactBody(edited), buildContactBody(toDraft(stored)));
     const next = parseContactBody(body);
-    if (isContactEmpty(next)) {
-      setSaveError(t('contacts.fillOne'));
-      return;
-    }
+    if (isContactEmpty(next)) return null;
+    const title = current.title.trim();
+    const automatic = !title || title === contactDisplayName('', stored);
+    const name = contactDisplayName('', next).slice(0, TITLE_MAX_LENGTH);
+    return automatic && name && name !== title ? { body, title: name } : { body };
+  }, []);
+  const validate = useCallback(async () => {
+    // Avoid preparing a photo-only draft. The write checks again after the photo is ready.
+    if (merge(note, draft)) return true;
+    const stored = readNote ? readNote(note.id) : await getNote(note.id).catch(() => undefined);
+    if (stored && merge(stored, draft)) return true;
+    setSaveError(t('contacts.fillOne'));
+    return false;
+  }, [draft, merge, note, readNote, t]);
+  const handleSave = useCallback(async (picture?: { image: PreparedImage; bytes: number }) => {
+    if (saving.current || locked) return;
+    const effPicture = shared ? undefined : picture;
+    const edited = effPicture ? { ...draft, photo: 'pn:img/' + effPicture.image.uuid, photoBytes: effPicture.bytes } : draft;
     setSaveError('');
-    onBodyChange(note.id, body);
-    // The display name follows the name fields until the user names the
-    // contact by hand in the header.
-    const derivedBefore = contactDisplayName('', saved);
-    if (!note.title.trim() || note.title.trim() === derivedBefore) {
-      const derived = contactDisplayName('', next);
-      if (derived && derived !== note.title) onTitleChange(note.id, derived);
+    saving.current = true;
+    let empty = false;
+    try {
+      const written = await onBodyChange(note.id, (current) => {
+        const patch = merge(current, edited);
+        empty = !patch;
+        return patch;
+      }, effPicture?.image);
+      if (empty) setSaveError(t('contacts.fillOne'));
+      if (written === false || empty) return;
+    } catch {
+      // The editing hook reports the error. Keep this draft available to retry.
+      return;
+    } finally {
+      saving.current = false;
     }
-    if (draftPinProtected !== (note.pinProtected === 1)) {
+    // Typing while the write runs belongs to the next save.
+    if (latest.current.draft !== draft || (!shared && latest.current.draftPinProtected !== draftPinProtected)) return;
+    if (!shared && draftPinProtected !== (note.pinProtected === 1)) {
       onPinProtectedChange(note.id, draftPinProtected);
     }
     setEditing(false);
-  }, [draft, draftPinProtected, note.id, note.title, note.pinProtected, saved, onBodyChange, onTitleChange, onPinProtectedChange, t]);
+  }, [locked, shared, draft, draftPinProtected, note.id, note.pinProtected, onBodyChange, onPinProtectedChange, merge, t]);
 
   const handleCancel = useCallback(() => {
     setDraft(toDraft(saved));
@@ -174,7 +232,8 @@ export function ContactItem({
   if (!editing && !isNew) {
     return (
       <div className={`flex-1 overflow-y-auto p-6 ${DETAIL_COLUMN}`}>
-        <ContactView note={note} contact={saved} locked={locked} onEdit={handleEdit} onShowOnMap={onShowOnMap} placesPro={placesPro} />
+        <ContactView note={note} contact={saved} contacts={contacts} onRevealNote={onRevealNote}
+          locked={locked} shared={shared} onEdit={handleEdit} onShowOnMap={onShowOnMap} placesPro={placesPro} />
       </div>
     );
   }
@@ -185,10 +244,14 @@ export function ContactItem({
         noteId={note.id}
         title={contactDisplayName(note.title, draft)}
         draft={draft}
+        contacts={contacts}
+        dirty={buildContactBody(draft) !== baseBodyRef.current || (!shared && draftPinProtected !== (note.pinProtected === 1))}
         onDraftChange={setDraft}
         locked={locked}
+        shared={shared}
         pinProtected={draftPinProtected}
         onPinProtectedChange={setDraftPinProtected}
+        validate={validate}
         onSave={handleSave}
         onCancel={handleCancel}
         isNew={isNew}
@@ -206,10 +269,13 @@ function webHref(value: string): string | null {
   return null;
 }
 
-function ContactView({ note, contact, locked, onEdit, onShowOnMap, placesPro = false }: {
+function ContactView({ note, contact, contacts, onRevealNote, locked, shared = false, onEdit, onShowOnMap, placesPro = false }: {
   note: LocalNote;
   contact: Contact;
+  contacts: ReadonlyMap<string, RelatedContact>;
+  onRevealNote?: (note: LocalNote) => void;
   locked: boolean;
+  shared?: boolean;
   onEdit: () => void;
   onShowOnMap?: () => void;
   placesPro?: boolean;
@@ -217,7 +283,6 @@ function ContactView({ note, contact, locked, onEdit, onShowOnMap, placesPro = f
   const { t } = useTranslation('shell');
   useDateFormatKey();
   const { copy, copied } = useCopyToClipboard();
-  const [extrasOpen, setExtrasOpen] = useState(false);
   const locale = writtenDateLocale();
   const dateOrder = dateOrderSetting();
   const name = contactDisplayName(note.title, contact) || t('contacts.unnamed');
@@ -229,13 +294,6 @@ function ContactView({ note, contact, locked, onEdit, onShowOnMap, placesPro = f
   );
 
   const group = (heading: string, rows: React.ReactNode) => <DetailGroup heading={heading}>{rows}</DetailGroup>;
-
-  const textRows = (rows: ContactLabelled[], keyPrefix: string, icon: React.ReactNode) =>
-    rows.map((r, i) => (
-      <DetailRow key={`${keyPrefix}${i}`} icon={icon} label={labelText(r.label)} actions={copyAction(r.value, `${keyPrefix}${i}`)}>
-        {r.value}
-      </DetailRow>
-    ));
 
   const nameRows: React.ReactNode[] = [];
   if (contact.nickname.trim()) nameRows.push(<DetailRow key="nick" icon={<User />} label={t('contacts.nickname')}>{contact.nickname}</DetailRow>);
@@ -249,13 +307,13 @@ function ContactView({ note, contact, locked, onEdit, onShowOnMap, placesPro = f
     <div>
       {/* Hero: the chip the row draws, the name, the job and the company. */}
       <DetailHero
-        tile={contact.photo ? (
+        tile={!shared && contact.photo ? (
           <HoverLabel label={t('contacts.showPhoto')} position="end">
             <button
               type="button"
               // The shared viewer, as a list of one: the photo at its stored
               // size, never scaled up. ui-patterns.md section 98.
-              onClick={() => openMediaViewer({ items: [{ src: contact.photo, name, mime: '' }], index: 0 })}
+              onClick={() => openMediaViewer({ items: [{ src: contact.photo, noteId: note.id, name, mime: '' }], index: 0 })}
               aria-label={t('contacts.showPhoto')}
               className="shrink-0 rounded-full hover:opacity-90 focus-visible:outline-2 focus-visible:outline-accent transition"
             >
@@ -263,7 +321,7 @@ function ContactView({ note, contact, locked, onEdit, onShowOnMap, placesPro = f
             </button>
           </HoverLabel>
         ) : (
-          <ContactChip name={name} initials={contactInitialsFor(note.title, contact)} photo={contact.photo} size={DETAIL_TILE_PX} />
+          <ContactChip name={name} initials={contactInitialsFor(note.title, contact)} photo={shared ? '' : contact.photo} size={DETAIL_TILE_PX} />
         )}
         title={name}
         subtitle={subtitle ? <div className="text-body text-pn-muted truncate" dir="auto">{subtitle}</div> : undefined}
@@ -374,7 +432,19 @@ function ContactView({ note, contact, locked, onEdit, onShowOnMap, placesPro = f
         <DetailRow key={`dt${i}`} icon={d.label === BIRTHDAY_LABEL ? <Cake /> : <Calendar />} label={labelText(d.label)}>{formatContactDate(d.value, locale, dateOrder)}</DetailRow>
       )))}
 
-      {contact.related.length > 0 && group(t('contacts.groupRelated'), textRows(contact.related, 'rel', <Users />))}
+      {contact.related.length > 0 && group(t('contacts.groupRelated'), contact.related.map((row, i) => {
+        const target = row.contactId ? contacts.get(row.contactId) : undefined;
+        const value = target?.name ?? row.value;
+        return (
+          <DetailRow key={i} icon={<Users />} label={labelText(row.label)} actions={copyAction(value, `rel${i}`)}>
+            {target && onRevealNote ? (
+              <button type="button" className="max-w-full break-words text-start text-accent hover:underline" onClick={() => onRevealNote(target.note)}>
+                {value}
+              </button>
+            ) : value}
+          </DetailRow>
+        );
+      }))}
 
       {nameRows.length > 0 && group(t('shell:contacts.menuName'), nameRows)}
 
@@ -387,25 +457,7 @@ function ContactView({ note, contact, locked, onEdit, onShowOnMap, placesPro = f
         </DetailGroup>
       ))}
 
-      {contact.extras.length > 0 && (
-        <div className="mt-5 rounded-md border border-divider px-3 py-2">
-          <Disclosure
-            open={extrasOpen}
-            onOpenChange={setExtrasOpen}
-            label={t('contacts.alsoInFile')}
-            meta={t('contacts.extrasCount', { count: contact.extras.length })}
-            panelClassName="mt-2 flex flex-col gap-1"
-          >
-            {contact.extras.map((x, i) => (
-              <div key={i} className="flex gap-3 text-small">
-                <span className="shrink-0 w-36 truncate font-mono text-pn-muted" dir="ltr">{x.name}</span>
-                <span className="min-w-0 break-all text-pn-soft" dir="auto">{x.value}</span>
-              </div>
-            ))}
-            <p className="mt-1 text-meta text-pn-muted">{t('contacts.extrasNote')}</p>
-          </Disclosure>
-        </div>
-      )}
+      <ContactExtras extras={contact.extras} />
     </div>
   );
 }

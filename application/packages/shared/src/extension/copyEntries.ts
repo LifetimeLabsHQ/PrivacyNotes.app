@@ -1,9 +1,10 @@
+import { isSignInProvider, type SignInProvider } from '../signInProviders.js';
 import { parseSitePasskey } from '../sitePasskey.js';
 import type { SitePasskey } from '../sitePasskey.js';
-import { isBoundedString, isIsoExpiryDay, parseInboxCustomFields } from './payloads.js';
+import { INBOX_LOGINEDIT_LIMITS, isBoundedString, isIsoExpiryDay, parseInboxCustomFields } from './payloads.js';
 import type { InboxCustomField } from './payloads.js';
-import { IDENTITY_BODY_FIELDS, INBOX_CARD_LIMITS } from './vaultPayloads.js';
-import type { IdentityBodyField } from './vaultPayloads.js';
+import { IDENTITY_BODY_FIELDS, INBOX_CARD_LIMITS, INBOX_CUSTOM_LIMITS, parseInboxCustomItemFields } from './vaultPayloads.js';
+import type { IdentityBodyField, InboxCustomItemField } from './vaultPayloads.js';
 
 const utf8 = new TextEncoder();
 
@@ -13,7 +14,7 @@ const utf8 = new TextEncoder();
  * An extension skips a kind or version it does not know, so an older add-on keeps working on a newer copy.
  */
 export const COPY_VERSION = 2;
-export const COPY_KINDS = ['login', 'card', 'identity', 'ssh', 'bookmark'] as const;
+export const COPY_KINDS = ['login', 'card', 'identity', 'ssh', 'custom', 'bookmark'] as const;
 export type CopyKind = (typeof COPY_KINDS)[number];
 
 interface CopyEntryBase {
@@ -38,7 +39,10 @@ interface CopyVaultExtras {
 }
 export interface LoginCopyEntry extends CopyEntryBase, CopyVaultExtras {
   kind: 'login';
+  signIn?: SignInProvider;
   username: string;
+  /** Additional usernames or emails after `username`; absent when none. Older extensions ignore it. */
+  extraUsernames?: string[];
   password: string;
   totp: string;
   urls: string[];
@@ -114,6 +118,16 @@ export interface IdentityCopyEntry extends CopyEntryBase, CopyVaultExtras {
   /** Optional expiration date (`YYYY-MM-DD`); older extensions ignore it. */
   expires?: string;
 }
+export interface CustomCopyEntry extends CopyEntryBase {
+  kind: 'custom';
+  extrasV?: 1;
+  preset?: string;
+  website?: string;
+  notes?: string;
+  fields?: InboxCustomItemField[];
+  /** Optional expiration date (`YYYY-MM-DD`). */
+  expires?: string;
+}
 export interface BookmarkCopyEntry extends CopyEntryBase {
   kind: 'bookmark';
   url: string;
@@ -122,7 +136,7 @@ export interface BookmarkCopyEntry extends CopyEntryBase {
   /** When the bookmark was made (ISO). */
   savedAt: string;
 }
-export type CopyEntry = LoginCopyEntry | CardCopyEntry | IdentityCopyEntry | SshKeyCopyEntry | BookmarkCopyEntry;
+export type CopyEntry = LoginCopyEntry | CardCopyEntry | IdentityCopyEntry | SshKeyCopyEntry | CustomCopyEntry | BookmarkCopyEntry;
 
 /** Fixed item id of the single organizer copy row (folders + unlocked tags),
  *  packed into one row under key P so the server never sees folder/tag counts
@@ -286,6 +300,11 @@ export function parseCopyEntry(value: unknown): CopyEntry | null {
         ...base, ...parseCopyVaultExtras(r), kind: 'login', username: r.username, password: r.password, totp: r.totp, urls: r.urls,
         ...(isIsoExpiryDay(r.expires) ? { expires: r.expires } : {}),
       };
+      if (isSignInProvider(r.signIn)) login.signIn = r.signIn;
+      const extraUsernames = strs(r.extraUsernames)
+        ? r.extraUsernames.map((u) => u.trim()).filter((u) => u.length > 0 && u.length <= INBOX_LOGINEDIT_LIMITS.text).slice(0, INBOX_LOGINEDIT_LIMITS.extraUsernames)
+        : [];
+      if (extraUsernames.length) login.extraUsernames = extraUsernames;
       // The login stays when its passkeys do not hold: only those go.
       const passkeys = sitePasskeys(r.passkeys);
       if (passkeys.length) login.passkeys = passkeys;
@@ -322,6 +341,28 @@ export function parseCopyEntry(value: unknown): CopyEntry | null {
       }
       return {
         ...base, ...parseCopyVaultExtras(r), kind: 'identity', ...fields,
+        ...(isIsoExpiryDay(r.expires) ? { expires: r.expires } : {}),
+      };
+    }
+    case 'custom': {
+      let preset: string | undefined;
+      if (r.preset !== undefined && r.preset !== '') {
+        if (!str(r.preset) || r.preset.length > INBOX_CUSTOM_LIMITS.preset) return null;
+        preset = r.preset;
+      }
+      const website = r.website === undefined ? '' : r.website;
+      const notes = r.notes === undefined ? '' : r.notes;
+      if (!isBoundedString(website, INBOX_CUSTOM_LIMITS.website) || !isBoundedString(notes, INBOX_CUSTOM_LIMITS.notes)) return null;
+      const fields = parseInboxCustomItemFields(r.fields);
+      if (fields === null) return null;
+      return {
+        ...base,
+        kind: 'custom',
+        extrasV: 1,
+        ...(preset ? { preset } : {}),
+        ...(website ? { website } : {}),
+        ...(notes ? { notes } : {}),
+        ...(fields.length ? { fields } : {}),
         ...(isIsoExpiryDay(r.expires) ? { expires: r.expires } : {}),
       };
     }

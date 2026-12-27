@@ -1,5 +1,5 @@
 import type JSZip from 'jszip';
-import { ImportTooLargeError, mediaTooLargeWarning, zipEntryBytes, zipEntryMedia, zipEntryText } from './zipEntry';
+import { ImportBudget, ImportTooLargeError, mediaTooLargeWarning, zipEntryBytes, zipEntryMedia, zipEntryText } from './zipEntry';
 import { openZip } from './zipOpen';
 import { withBareLinks } from './bareLinks';
 import { escapeTypedTags } from './importHelpers';
@@ -12,22 +12,9 @@ const msg = (key: string, options: Record<string, unknown> = {}): string =>
 /**
  * Samsung Notes importer. Text export (.txt, "Note Title_YYMMDD_HHMMSS.txt"): one file per
  * note, zipped by the user, all formatting and images lost. Word export (.docx, one per note):
- * bold, italic, underline, strike, lists and checkboxes via OOXML; images are embedded but
- * not imported (warning). Accepts a .zip of either, or a single .txt or .docx.
+ * bold, italic, underline, strike, lists and checkboxes via OOXML with embedded images.
+ * Accepts a .zip of either, or a single .txt or .docx.
  */
-
-/* ------------------------------------------------------------------ */
-/* XML namespaces (OOXML)                                             */
-/* ------------------------------------------------------------------ */
-
-/**
- * DOMParser in browsers handles namespace-prefixed tags from OOXML
- * transparently - getElementsByTagName('w:p') just works. This
- * wrapper exists so the intent is clear and greppable.
- */
-function wTag(name: string): string {
-  return name;
-}
 
 /* ------------------------------------------------------------------ */
 /* Filename → title + timestamp                                       */
@@ -117,9 +104,8 @@ function trimTrailing(text: string): string {
  * upperLetter/lowerLetter/lowerRoman sub-ordered.
  */
 interface NumDef {
-  type: 'bullet' | 'checkbox' | 'ordered';
-  /** numFmt per indent level. */
-  levels: Map<number, string>;
+  type: 'bullet' | 'ordered';
+  checked: Map<number, boolean | null>;
 }
 
 function parseNumbering(xml: string): Map<string, NumDef> {
@@ -128,48 +114,41 @@ function parseNumbering(xml: string): Map<string, NumDef> {
 
   // Build abstractNum map
   const abstractMap = new Map<string, NumDef>();
-  const abstractNums = doc.getElementsByTagName(wTag('w:abstractNum'));
+  const abstractNums = doc.getElementsByTagName('w:abstractNum');
   for (let i = 0; i < abstractNums.length; i++) {
     const el = abstractNums[i]!;
     const absId = el.getAttribute('w:abstractNumId') ?? '';
-    const levels = new Map<number, string>();
+    const checked = new Map<number, boolean | null>();
     let type: NumDef['type'] = 'bullet';
 
-    const lvls = el.getElementsByTagName(wTag('w:lvl'));
+    const lvls = el.getElementsByTagName('w:lvl');
     for (let j = 0; j < lvls.length; j++) {
       const lvl = lvls[j]!;
       const ilvl = parseInt(lvl.getAttribute('w:ilvl') ?? '0', 10);
-      const numFmtEl = lvl.getElementsByTagName(wTag('w:numFmt'))[0];
+      const numFmtEl = lvl.getElementsByTagName('w:numFmt')[0];
       const numFmt = numFmtEl?.getAttribute('w:val') ?? 'bullet';
-      const lvlTextEl = lvl.getElementsByTagName(wTag('w:lvlText'))[0];
+      const lvlTextEl = lvl.getElementsByTagName('w:lvlText')[0];
       const lvlText = lvlTextEl?.getAttribute('w:val') ?? '';
 
-      levels.set(ilvl, numFmt);
+      checked.set(ilvl, lvlText === '☑' ? true : lvlText === '☐' ? false : null);
 
       // Detect type from ilvl=0 (Samsung always defines the root level)
       if (ilvl === 0) {
-        if (lvlText === '☐' || lvlText === '☑') {
-          type = 'checkbox';
-        } else if (numFmt === 'decimal' || numFmt === 'upperLetter' ||
-                   numFmt === 'lowerLetter' || numFmt === 'lowerRoman' ||
-                   numFmt === 'upperRoman') {
-          type = 'ordered';
-        } else {
-          type = 'bullet';
-        }
+        type = ['decimal', 'upperLetter', 'lowerLetter', 'lowerRoman', 'upperRoman'].includes(numFmt)
+          ? 'ordered' : 'bullet';
       }
     }
 
-    abstractMap.set(absId, { type, levels });
+    abstractMap.set(absId, { type, checked });
   }
 
   // Map numId → abstractNumId
   const result = new Map<string, NumDef>();
-  const nums = doc.getElementsByTagName(wTag('w:num'));
+  const nums = doc.getElementsByTagName('w:num');
   for (let i = 0; i < nums.length; i++) {
     const el = nums[i]!;
     const numId = el.getAttribute('w:numId') ?? '';
-    const absRef = el.getElementsByTagName(wTag('w:abstractNumId'))[0];
+    const absRef = el.getElementsByTagName('w:abstractNumId')[0];
     const absId = absRef?.getAttribute('w:val') ?? '';
     const def = abstractMap.get(absId);
     if (def) result.set(numId, def);
@@ -193,8 +172,8 @@ function docxToMarkdown(docXml: string, numDefs: Map<string, NumDef>): {
 } {
   const parser = new DOMParser();
   const doc = parser.parseFromString(docXml, 'application/xml');
-  const body = doc.getElementsByTagName(wTag('w:body'))[0];
-  if (!body) return { body: '', imageRIds: [], hadImages: false, hadFormatting: false, hadLists: false, hadCheckboxes: false };
+  const body = doc.getElementsByTagName('w:body')[0];
+  if (!body) throw new Error(msg('invalidDocx'));
 
   const lines: string[] = [];
   const imageRIds: string[] = [];
@@ -206,12 +185,12 @@ function docxToMarkdown(docXml: string, numDefs: Map<string, NumDef>): {
   // Track ordered list counters per numId to generate correct numbers
   const orderedCounters = new Map<string, number>();
 
-  const paragraphs = body.getElementsByTagName(wTag('w:p'));
+  const paragraphs = body.getElementsByTagName('w:p');
   for (let pi = 0; pi < paragraphs.length; pi++) {
     const para = paragraphs[pi]!;
 
     // Check for images (w:drawing elements) and extract relationship IDs
-    const drawings = para.getElementsByTagName(wTag('w:drawing'));
+    const drawings = para.getElementsByTagName('w:drawing');
     const paraImagePlaceholders: string[] = [];
     if (drawings.length > 0) {
       hadImages = true;
@@ -230,15 +209,15 @@ function docxToMarkdown(docXml: string, numDefs: Map<string, NumDef>): {
     }
 
     // Get paragraph properties
-    const pPr = para.getElementsByTagName(wTag('w:pPr'))[0];
+    const pPr = para.getElementsByTagName('w:pPr')[0];
     let numId: string | null = null;
     let ilvl = 0;
 
     if (pPr) {
-      const numPr = pPr.getElementsByTagName(wTag('w:numPr'))[0];
+      const numPr = pPr.getElementsByTagName('w:numPr')[0];
       if (numPr) {
-        const numIdEl = numPr.getElementsByTagName(wTag('w:numId'))[0];
-        const ilvlEl = numPr.getElementsByTagName(wTag('w:ilvl'))[0];
+        const numIdEl = numPr.getElementsByTagName('w:numId')[0];
+        const ilvlEl = numPr.getElementsByTagName('w:ilvl')[0];
         numId = numIdEl?.getAttribute('w:val') ?? null;
         ilvl = parseInt(ilvlEl?.getAttribute('w:val') ?? '0', 10);
       }
@@ -246,23 +225,23 @@ function docxToMarkdown(docXml: string, numDefs: Map<string, NumDef>): {
 
     // Extract text from runs with formatting
     let paraText = '';
-    const runs = para.getElementsByTagName(wTag('w:r'));
+    const runs = para.getElementsByTagName('w:r');
     for (let ri = 0; ri < runs.length; ri++) {
       const run = runs[ri]!;
 
       // For runs that contain drawings, emit placeholders instead of
       // skipping them entirely.
-      const runDrawings = run.getElementsByTagName(wTag('w:drawing'));
+      const runDrawings = run.getElementsByTagName('w:drawing');
       if (runDrawings.length > 0) {
         // Text in the same run as a drawing - grab it
-        const runTexts = run.getElementsByTagName(wTag('w:t'));
+        const runTexts = run.getElementsByTagName('w:t');
         for (let ti = 0; ti < runTexts.length; ti++) {
           paraText += escapeTypedTags(runTexts[ti]!.textContent ?? '');
         }
         continue;
       }
 
-      const runTexts = run.getElementsByTagName(wTag('w:t'));
+      const runTexts = run.getElementsByTagName('w:t');
       let runStr = '';
       for (let ti = 0; ti < runTexts.length; ti++) {
         runStr += runTexts[ti]!.textContent ?? '';
@@ -273,18 +252,18 @@ function docxToMarkdown(docXml: string, numDefs: Map<string, NumDef>): {
       runStr = escapeTypedTags(runStr);
 
       // Check run formatting
-      const rPr = run.getElementsByTagName(wTag('w:rPr'))[0];
+      const rPr = run.getElementsByTagName('w:rPr')[0];
       let bold = false;
       let italic = false;
       let underline = false;
       let strike = false;
 
       if (rPr) {
-        bold = rPr.getElementsByTagName(wTag('w:b')).length > 0;
-        italic = rPr.getElementsByTagName(wTag('w:i')).length > 0;
-        const uEl = rPr.getElementsByTagName(wTag('w:u'))[0];
+        bold = rPr.getElementsByTagName('w:b').length > 0;
+        italic = rPr.getElementsByTagName('w:i').length > 0;
+        const uEl = rPr.getElementsByTagName('w:u')[0];
         underline = uEl != null && (uEl.getAttribute('w:val') ?? 'single') !== 'none';
-        strike = rPr.getElementsByTagName(wTag('w:strike')).length > 0;
+        strike = rPr.getElementsByTagName('w:strike').length > 0;
 
         if (bold || italic || underline || strike) hadFormatting = true;
       }
@@ -316,9 +295,10 @@ function docxToMarkdown(docXml: string, numDefs: Map<string, NumDef>): {
       const def = numDefs.get(numId);
       const indent = '  '.repeat(ilvl);
 
-      if (def?.type === 'checkbox') {
+      const checked = def?.checked.get(ilvl);
+      if (typeof checked === 'boolean' || typeof def?.checked.get(0) === 'boolean') {
         hadCheckboxes = true;
-        lines.push(`${indent}- [ ] ${paraText}`);
+        lines.push(`${indent}- [${checked ? 'x' : ' '}] ${paraText}`);
       } else if (def?.type === 'ordered') {
         hadLists = true;
         // Track counter per numId+ilvl combo
@@ -474,6 +454,7 @@ async function parseDocxFile(
 
 async function extractEntries(
   file: File,
+  failed: string[],
   onProgress?: (m: string) => void,
 ): Promise<SamsungEntry[]> {
   const lowerName = file.name.toLowerCase();
@@ -496,7 +477,8 @@ async function extractEntries(
   // .zip archive - may contain .txt and/or .docx files
   if (lowerName.endsWith('.zip')) {
     onProgress?.(i18n.t('importLog:shared.unzipping'));
-    const zip = await openZip(file);
+    const budget = new ImportBudget();
+    const zip = await openZip(file, budget);
     const entries: SamsungEntry[] = [];
 
     // Collect all relevant files
@@ -515,7 +497,7 @@ async function extractEntries(
       onProgress?.(msg('parsingWordDocuments', { count: docxFiles.length }));
       for (const entry of docxFiles) {
         try {
-          const innerZip = await openZip(await zipEntryBytes(entry));
+          const innerZip = await openZip(await zipEntryBytes(entry), budget);
           const { body, meta, blobs } = await parseDocxFile(innerZip);
           entries.push({
             name: entry.name,
@@ -526,9 +508,9 @@ async function extractEntries(
             blobs: blobs.size > 0 ? blobs : undefined,
           });
         } catch (err) {
-          // A docx that expands past the limit refuses the import; any other
-          // failure skips it - will be counted as a warning
+          // A size failure belongs to the whole archive, even if earlier notes succeeded.
           if (err instanceof ImportTooLargeError) throw err;
+          failed.push(entry.name);
         }
       }
     }
@@ -550,13 +532,6 @@ async function extractEntries(
     return entries;
   }
 
-  // Single .txt file
-  if (lowerName.endsWith('.txt')) {
-    const text = await file.text();
-    return [{ name: file.name, format: 'txt', body: text, zipDate: null }];
-  }
-
-  // Fallback: try as text
   const text = await file.text();
   return [{ name: file.name, format: 'txt', body: text, zipDate: null }];
 }
@@ -572,7 +547,8 @@ async function readSamsungNotes(
   onProgress?: (msg: string) => void,
 ): Promise<ParsedImport> {
   onProgress?.(i18n.t('importExport:status.readingFile'));
-  const entries = await extractEntries(file, onProgress);
+  const failed: string[] = [];
+  const entries = await extractEntries(file, failed, onProgress);
 
   if (entries.length === 0) {
     throw new Error(msg('noFiles'));
@@ -581,6 +557,7 @@ async function readSamsungNotes(
   onProgress?.(i18n.t('importLog:shared.parsingNotes'));
   const notes: ImportedNote[] = [];
   const warnings: string[] = [];
+  if (failed.length) warnings.push(msg('skippedWord', { count: failed.length, names: failed.join(', ') }));
 
   // Aggregate image blobs from all docx entries into one map
   const allBlobs = new Map<string, { data: Uint8Array; mime: string; name: string }>();
@@ -645,9 +622,10 @@ async function readSamsungNotes(
     }
 
     // Strip duplicate first line (Samsung often repeats the title)
-    const firstLine = body.split('\n')[0]?.trim() ?? '';
+    const newline = body.indexOf('\n');
+    const firstLine = (newline < 0 ? body : body.slice(0, newline)).trim();
     if (firstLine && (firstLine === title.trim() || firstLine === escapeTypedTags(title.trim()))) {
-      body = body.slice(body.indexOf('\n') + 1).trimStart();
+      body = newline < 0 ? '' : body.slice(newline + 1).trimStart();
     }
 
     if (!body && !title) {
@@ -696,9 +674,6 @@ async function readSamsungNotes(
   if (txtCount > 0 && docxCount === 0) {
     warnings.push(msg('textLosesFormatting'));
   }
-
-  const uniqueTags = new Set<string>();
-  for (const n of notes) for (const t of n.tags) uniqueTags.add(t);
 
   // Sum blob sizes for quota preflight
   let blobBytes = 0;

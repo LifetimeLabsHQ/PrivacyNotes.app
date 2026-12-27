@@ -22,6 +22,7 @@ export type SectionId =
   | 'trackers'
   | 'language'
   | 'date'
+  | 'ninja'
   | 'hotkeys'
   | 'system'
   | 'autofill'
@@ -42,7 +43,7 @@ export type SettingEntry = {
   /** The entry has a list under `settingsSearch:keywords.<id with dots as underscores>`. */
   keywords?: true;
   /** The pane's own rule for a row some devices never show; read through `isShown` in SettingsSearchResults.tsx, which keeps this file data. */
-  shownOn?: 'storeBuild' | 'keyboard' | 'realAccount' | 'desktopApp' | 'appSize' | 'captureBlock' | 'clearClipboard' | 'commandLine' | 'phoneApp' | 'phoneAutofill' | 'healthSync' | 'plugins' | 'ownStorageOpen';
+  shownOn?: 'wide' | 'storeBuild' | 'keyboard' | 'realAccount' | 'desktopApp' | 'appSize' | 'captureBlock' | 'clearClipboard' | 'localAccess' | 'commandLine' | 'phoneApp' | 'phoneAutofill' | 'healthSync' | 'plugins' | 'ownStorageOpen' | 'vim';
   /** An entry for a whole section: it opens the pane and flashes nothing. */
   isSection?: true;
 };
@@ -57,7 +58,7 @@ export const SECTION_LABEL: Record<SectionId, string> = {
   storage: 'notes:settings.storageLabel',
   security: 'notes:settings.securityLabel',
   me: 'notes:settings.accountLabel',
-  design: 'notes:settings.appearanceLabel',
+  design: 'common:palette.groups.themes',
   editor: 'notes:settings.editorLabel',
   tasks: 'shell:tagsRail.tasks',
   formatBar: 'notes:settings.formatBarLabel',
@@ -65,6 +66,7 @@ export const SECTION_LABEL: Record<SectionId, string> = {
   trackers: 'notes:settings.trackersLabel',
   language: 'notes:settings.languageLabel',
   date: 'notes:settings.calendarLabel',
+  ninja: 'common:quickSwitcher.jumpTo',
   hotkeys: 'landing:about.tabs.hotkeys',
   system: 'settings:system.railLabel',
   autofill: 'security:phoneAutofill.heading',
@@ -86,6 +88,7 @@ export const TAB_LABEL: Record<string, string> = {
   'backup/automatic': 'importExport:shell.tabAutomatic',
   'backup/restore': 'importExport:shell.tabRestore',
   'import/wellness': 'notes:settings.trackersLabel',
+  'security/vault': 'settings:overview.privacyTab',
   'security/pin': 'security:modal.tabPin',
   'security/biometric': 'security:modal.tabBiometricShort',
   'security/phrase': 'security:modal.tabPhrase',
@@ -97,11 +100,8 @@ export const TAB_LABEL: Record<string, string> = {
   'storage/images': 'notes:settings.imagesLabel',
   'date/format': 'notes:settings.dateLabel',
   'date/calendar': 'settings:appearance.listsTabGeneral',
-  'date/ninja': 'settings:ninjaGuide.eventsTab',
   'editor/display': 'settings:appearance.editorTabDisplay',
   'editor/behavior': 'settings:appearance.editorTabBehavior',
-  'tasks/checkboxes': 'settings:appearance.checkboxesTitle',
-  'tasks/ninja': 'settings:ninjaGuide.tasksTab',
   'lists/general': 'settings:appearance.listsTabGeneral',
   'lists/sidebar': 'settings:appearance.listsTabSidebar',
   'lists/spaces': 'settings:appearance.spacesTitle',
@@ -113,19 +113,34 @@ export const TAB_LABEL: Record<string, string> = {
   'trackers/medications': 'trackers:labels.medication',
   'trackers/custom': 'trackers:config.tabCustom',
   'about/about': 'landing:about.tabs.about',
+  'ninja/overview': 'stats:tabs.overview',
+  'ninja/tasks': 'settings:ninjaGuide.tasksTab',
+  'ninja/events': 'settings:ninjaGuide.eventsTab',
+  'formatBar/typing': 'settings:appearance.toolbarTabTyping',
+  'formatBar/drawing': 'notes:newMenu.drawing',
   'hotkeys/typing': 'settings:appearance.toolbarTabTyping',
   'hotkeys/drawing': 'notes:newMenu.drawing',
-  'hotkeys/ninja': 'settings:ninjaGuide.overviewTab',
   'downloads/extension': 'shell:apps.title',
   'downloads/plugins': 'notes:settings.pluginsLabel',
   'downloads/apps': 'settings:downloads.appsTab',
   'about/rating': 'landing:about.tabs.rating',
 };
 
+// A topic may name a pane after the action it opens. Reuse those exact translations.
+const SECTION_OPTIONS: Partial<Record<SectionId, string[]>> = {
+  design: ['notes:settings.appearanceLabel', 'settings:overview.appearance'],
+  editor: ['stats:tabs.writing'],
+  plan: ['settings:overview.planBilling', 'settings:overview.billing'],
+  me: ['settings:overview.syncOptions'],
+  tasks: ['settings:overview.taskOptions'],
+  language: ['settings:overview.languageRegion'],
+};
+
 const SECTION_ENTRIES: SettingEntry[] = (Object.keys(SECTION_LABEL) as SectionId[]).map((section) => ({
   id: `section.${section}`,
   section,
   label: SECTION_LABEL[section],
+  options: SECTION_OPTIONS[section],
   keywords: true,
   isSection: true,
   // Touch-only devices have no Hotkeys pane.
@@ -161,6 +176,7 @@ const ROW_ENTRIES: SettingEntry[] = [
   { id: 'stats.streak', section: 'stats', label: 'stats:writing.currentStreak', options: ['stats:writing.longestStreak'], keywords: true },
   { id: 'stats.milestones', section: 'stats', label: 'stats:milestones.heading', keywords: true },
   { id: 'stats.wellness', section: 'stats', tab: 'wellness', label: 'stats:home.trackers', keywords: true },
+  { id: 'stats.rewind', section: 'stats', label: 'stats:rewind.title' },
   { id: 'stats.overview', section: 'stats', label: 'stats:tabs.overview', keywords: true },
   { id: 'stats.medication', section: 'stats', tab: 'medication', label: 'stats:wellness.subTabs.medication', keywords: true },
   { id: 'stats.patterns', section: 'stats', tab: 'wellness', label: 'stats:home.standsOut', keywords: true },
@@ -172,7 +188,7 @@ const ROW_ENTRIES: SettingEntry[] = [
   { id: 'journals.suffix', section: 'date', tab: 'format', label: 'settings:journals.suffixTitle', keywords: true },
 
   // Import & Export
-  { id: 'import.import', section: 'import', tab: 'import', label: 'importExport:shell.tabImport' },
+  { id: 'import.import', section: 'import', tab: 'import', label: 'importExport:shell.tabImport', options: ['settings:overview.importData'] },
   keyedImporter('browser-bookmarks', 'importExport:sourceLabel.browserBookmarks'),
   importer('raindrop', 'Raindrop.io'),
   keyedImporter('vcard', 'importExport:sourceLabel.vcard'),
@@ -217,7 +233,7 @@ const ROW_ENTRIES: SettingEntry[] = [
   importer('typora', 'Typora'),
   importer('upnote', 'UpNote'),
   importer('zettlr', 'Zettlr'),
-  { id: 'import.export', section: 'import', tab: 'export', label: 'importExport:shell.tabExport', keywords: true },
+  { id: 'import.export', section: 'import', tab: 'export', label: 'importExport:shell.tabExport', keywords: true, options: ['importExport:shell.exportTitle'] },
   { id: 'export.zipBackup', section: 'backup', tab: 'manual', label: 'importExport:export.zipBackupTitle', keywords: true },
   { id: 'export.encryptedZip', section: 'backup', tab: 'manual', label: 'importExport:export.encryptedZipBackupTitle' },
   { id: 'export.encryptedBackup', section: 'backup', tab: 'manual', label: 'importExport:export.encryptedBackupTitle' },
@@ -232,9 +248,9 @@ const ROW_ENTRIES: SettingEntry[] = [
   { id: 'export.drawings', section: 'import', tab: 'export', label: 'importExport:export.drawingsExportTitle' },
   { id: 'export.places', section: 'import', tab: 'export', label: 'importExport:export.placesExportTitle' },
   { id: 'export.vault', section: 'import', tab: 'export', label: 'importExport:export.vaultExportTitle', keywords: true },
-  { id: 'backup.manual', section: 'backup', tab: 'manual', label: 'importExport:shell.tabManual' },
+  { id: 'backup.manual', section: 'backup', tab: 'manual', label: 'importExport:shell.tabManual', options: ['settings:overview.manualBackup'] },
   { id: 'import.automatic', section: 'backup', tab: 'automatic', label: 'importExport:auto.title', keywords: true },
-  { id: 'import.restore', section: 'backup', tab: 'restore', label: 'importExport:shell.tabRestore' },
+  { id: 'import.restore', section: 'backup', tab: 'restore', label: 'importExport:shell.tabRestore', options: ['settings:overview.restoreBackup'] },
   { id: 'restore.fullBackup', section: 'backup', tab: 'restore', label: 'importExport:restorePick.fullBackupTitle' },
   { id: 'restore.encryptedBackup', section: 'backup', tab: 'restore', label: 'importExport:restorePick.encryptedBackupTitle' },
   { id: 'restore.settingsBackup', section: 'backup', tab: 'restore', label: 'importExport:restorePick.settingsBackupTitle', keywords: true },
@@ -245,6 +261,14 @@ const ROW_ENTRIES: SettingEntry[] = [
   { id: 'wellness.json', section: 'import', tab: 'wellness', label: 'stats:wellness.export.downloadJSON' },
   { id: 'wellness.csv', section: 'import', tab: 'wellness', label: 'stats:wellness.export.downloadCSV' },
   importer('1password', '1Password'),
+  importer('2fas', '2FAS Auth'),
+  importer('aegis', 'Aegis Authenticator'),
+  importer('aliasvault', 'AliasVault'),
+  importer('bitwarden-authenticator', 'Bitwarden Authenticator'),
+  importer('ente-auth', 'Ente Auth'),
+  importer('google-authenticator', 'Google Authenticator'),
+  importer('proton-authenticator', 'Proton Authenticator'),
+  keyedImporter('otpauth', 'importExport:importPick.textCodes'),
   importer('bitwarden', 'Bitwarden'),
   { ...keyedImporter('cxf', 'importExport:sourceLabel.cxf'), keywords: true },
   importer('dashlane', 'Dashlane'),
@@ -266,9 +290,9 @@ const ROW_ENTRIES: SettingEntry[] = [
   { id: 'plan.dangerZone', section: 'plan', label: 'settings:danger.heading', keywords: true },
 
   // Storage
-  { id: 'storage.quota', section: 'storage', label: 'settings:storage.quotaLabel', keywords: true },
+  { id: 'storage.quota', section: 'storage', label: 'settings:storage.quotaLabel', keywords: true, options: ['settings:overview.storageSpace'] },
   { id: 'storage.addon', section: 'storage', label: 'settings:storage.addonHeading', keywords: true },
-  { id: 'storage.usage', section: 'storage', tab: 'usage', label: 'settings:storage.usage.tab', keywords: true },
+  { id: 'storage.usage', section: 'storage', tab: 'usage', label: 'settings:storage.usage.tab', keywords: true, options: ['settings:storage.seeBreakdown'] },
 
   // Images, a tab of Storage.
   { id: 'storage.images', section: 'storage', tab: 'images', label: 'notes:settings.imagesLabel', keywords: true },
@@ -284,6 +308,9 @@ const ROW_ENTRIES: SettingEntry[] = [
   { id: 'account.connectedAccounts', section: 'plan', tab: 'connectedAccounts', label: 'security:connectedAccounts.title', options: ['security:connectedAccounts.providers.google', 'security:connectedAccounts.providers.apple', 'security:connectedAccounts.providers.github'], shownOn: 'realAccount' },
 
   // Security
+  { id: 'security.vault', section: 'security', tab: 'vault', label: 'settings:overview.privacyTab' },
+  { id: 'appearance.leakChecks', section: 'security', tab: 'vault', label: 'auth:loginForm.leakChecksLabel', keywords: true },
+  { id: 'appearance.confirmLeakCheck', section: 'security', tab: 'vault', label: 'settings:appearance.confirmLeakCheckTitle', keywords: true },
   { id: 'security.pin', section: 'security', tab: 'pin', label: 'security:modal.tabPin', keywords: true },
   { id: 'security.duressPin', section: 'security', tab: 'pin', label: 'security:duressPin.heading', options: ['security:duressPin.headingPasscode'], keywords: true },
   { id: 'security.setPin', section: 'security', tab: 'pin', label: 'security:pinTab.setPin', options: ['security:pinTab.updatePin'] },
@@ -327,7 +354,7 @@ const ROW_ENTRIES: SettingEntry[] = [
   { id: 'appearance.tintNotes', section: 'design', label: 'settings:appearance.noteColorsTitle', options: ['settings:appearance.custom.seed.background', 'settings:appearance.noteColorsAccent', 'settings:appearance.noteColorsOff'], keywords: true },
   { id: 'appearance.textSize', section: 'editor', label: 'settings:appearance.textSizeTitle', options: ['settings:appearance.textSizeSmallest', 'settings:appearance.textSizeSmall', 'settings:appearance.textSizeDefault', 'settings:appearance.textSizeLarge', 'settings:appearance.textSizeLargest'], keywords: true },
   { id: 'appearance.lineSpacing', section: 'editor', label: 'settings:appearance.lineSpacingTitle', options: ['settings:appearance.lineSpacingTight', 'settings:appearance.lineSpacingCompact', 'settings:appearance.lineSpacingNormal'], keywords: true },
-  { id: 'appearance.contentWidth', section: 'editor', label: 'settings:appearance.contentWidthTitle', options: ['settings:appearance.contentWidthWide', 'settings:appearance.contentWidthFull'], keywords: true },
+  { id: 'appearance.contentWidth', section: 'editor', shownOn: 'wide', label: 'settings:appearance.contentWidthTitle', options: ['settings:appearance.contentWidthWide', 'settings:appearance.contentWidthFull'], keywords: true },
   { id: 'appearance.editor', section: 'editor', label: 'notes:settings.editorLabel', options: ['settings:appearance.editorFormatted', 'settings:appearance.editorMarkdown'], keywords: true },
   { id: 'appearance.openReadOnly', section: 'editor', tab: 'behavior', label: 'settings:appearance.openReadOnlyTitle', keywords: true },
   { id: 'appearance.copyFormat', section: 'editor', tab: 'behavior', label: 'settings:appearance.copyFormatTitle', options: ['settings:appearance.copyFormatMarkdown', 'settings:appearance.copyFormatPlain'], keywords: true },
@@ -335,6 +362,7 @@ const ROW_ENTRIES: SettingEntry[] = [
   { id: 'appearance.invisibles', section: 'editor', label: 'settings:appearance.invisiblesTitle', keywords: true },
   { id: 'appearance.lineNumbers', section: 'editor', label: 'settings:appearance.lineNumbersTitle', keywords: true },
   { id: 'appearance.pageNumbers', section: 'editor', label: 'settings:appearance.pageNumbersTitle', options: ['settings:appearance.pageNumbersLeft', 'settings:appearance.pageNumbersCenter', 'settings:appearance.pageNumbersRight'], keywords: true },
+  { id: 'appearance.showLinks', section: 'editor', tab: 'behavior', label: 'settings:appearance.showLinksTitle', keywords: true, options: ['settings:overview.linkSettings'] },
   { id: 'appearance.linkModifier', section: 'editor', tab: 'behavior', label: 'settings:appearance.linkModifierTitle', keywords: true },
   { id: 'appearance.typedSymbols', section: 'editor', tab: 'behavior', label: 'settings:appearance.typedSymbolsTitle', keywords: true },
   { id: 'appearance.linkSuggestions', section: 'editor', tab: 'behavior', label: 'notes:connections.related', keywords: true },
@@ -342,6 +370,7 @@ const ROW_ENTRIES: SettingEntry[] = [
   { id: 'appearance.smartConnectionsLink', section: 'editor', tab: 'behavior', label: 'settings:onDeviceAi.title', shownOn: 'plugins' },
   { id: 'plugins.smartConnections', section: 'downloads', tab: 'plugins', label: 'settings:onDeviceAi.title', keywords: true, shownOn: 'plugins' },
   { id: 'plugins.ocr', section: 'downloads', tab: 'plugins', label: 'settings:plugins.ocr.title', keywords: true, shownOn: 'plugins' },
+  { id: 'plugins.searchFiles', section: 'downloads', tab: 'plugins', label: 'notes:search.files.title', keywords: true, shownOn: 'realAccount' },
   { id: 'plugins.translate', section: 'downloads', tab: 'plugins', label: 'settings:plugins.translate.title', keywords: true, shownOn: 'plugins' },
   { id: 'plugins.voice', section: 'downloads', tab: 'plugins', label: 'settings:plugins.voice.title', keywords: true, shownOn: 'plugins' },
   { id: 'plugins.cleanup', section: 'downloads', tab: 'plugins', label: 'settings:plugins.cleanup.title', keywords: true, shownOn: 'plugins' },
@@ -349,27 +378,30 @@ const ROW_ENTRIES: SettingEntry[] = [
   { id: 'plugins.suggestions', section: 'downloads', tab: 'plugins', label: 'settings:plugins.smart.suggestions', keywords: true, shownOn: 'plugins' },
   { id: 'appearance.noteFont', section: 'editor', label: 'settings:appearance.noteFontTitle', keywords: true },
   { id: 'appearance.nestedNumbers', section: 'editor', label: 'settings:appearance.nestedNumbersTitle', options: ['settings:appearance.nestedNumbersFlat', 'settings:appearance.nestedNumbersOutline'], keywords: true },
-  { id: 'appearance.favicons', section: 'lists', label: 'settings:appearance.faviconsTitle', keywords: true },
+  { id: 'appearance.favicons', section: 'security', tab: 'vault', label: 'settings:appearance.faviconsTitle', keywords: true },
+  { id: 'appearance.trashRetention', section: 'editor', tab: 'behavior', label: 'notes:trash.autoDelete', keywords: true },
+  { id: 'formatBar.typing', section: 'formatBar', tab: 'typing', label: 'settings:appearance.toolbarTabTyping', keywords: true },
+  { id: 'formatBar.drawing', section: 'formatBar', tab: 'drawing', label: 'notes:newMenu.drawing', keywords: true },
   { id: 'appearance.formatBar', section: 'formatBar', label: 'notes:settings.formatBarLabel', keywords: true },
-  { id: 'appearance.startView', section: 'lists', label: 'settings:appearance.startViewTitle', keywords: true },
-  { id: 'appearance.view', section: 'lists', label: 'settings:appearance.viewTitle', options: ['settings:appearance.viewList', 'settings:appearance.viewGrid'], keywords: true },
+  { id: 'appearance.startView', section: 'lists', label: 'settings:appearance.startViewTitle', keywords: true, options: ['settings:overview.startup'] },
+  { id: 'appearance.view', section: 'lists', label: 'settings:appearance.viewTitle', options: ['settings:overview.listLayout', 'settings:appearance.viewList', 'settings:appearance.viewGrid'], keywords: true },
   { id: 'appearance.confirmTrash', section: 'editor', tab: 'behavior', label: 'settings:appearance.confirmTrashTitle', keywords: true },
   { id: 'appearance.confirmArchive', section: 'editor', tab: 'behavior', label: 'settings:appearance.confirmArchiveTitle', keywords: true },
-  { id: 'appearance.confirmLeakCheck', section: 'editor', tab: 'behavior', label: 'settings:appearance.confirmLeakCheckTitle', keywords: true },
   { id: 'appearance.autoLocationNotes', section: 'editor', tab: 'behavior', label: 'settings:appearance.autoLocationTitle', keywords: true, shownOn: 'phoneApp' },
   { id: 'appearance.autoLocationJournal', section: 'editor', tab: 'behavior', label: 'settings:appearance.autoLocationJournal', keywords: true, shownOn: 'phoneApp' },
-  { id: 'appearance.taskConfetti', section: 'tasks', tab: 'checkboxes', label: 'settings:appearance.taskConfettiTitle', keywords: true },
-  { id: 'appearance.sinkChecked', section: 'tasks', tab: 'checkboxes', label: 'settings:appearance.sinkCheckedTitle', options: ['settings:appearance.sinkCheckedKeep', 'settings:appearance.sinkCheckedDown', 'settings:appearance.sinkCheckedGroup'], keywords: true },
-  { id: 'appearance.checkedTaskStyle', section: 'tasks', tab: 'checkboxes', label: 'settings:appearance.checkedTaskStyleTitle', options: ['settings:appearance.checkedTaskStyleFadeStrike', 'settings:appearance.checkedTaskStyleFade', 'settings:appearance.checkedTaskStyleStrike', 'settings:appearance.checkedTaskStyleNone'], keywords: true },
-  { id: 'appearance.taskDoneStamp', section: 'tasks', tab: 'checkboxes', label: 'settings:appearance.taskDoneStampTitle', keywords: true },
-  { id: 'tasks.ninja', section: 'tasks', tab: 'ninja', label: 'settings:ninjaGuide.searchTitle', keywords: true },
+  { id: 'appearance.taskConfetti', section: 'tasks', label: 'settings:appearance.taskConfettiTitle', keywords: true },
+  { id: 'appearance.sinkChecked', section: 'tasks', label: 'settings:appearance.sinkCheckedTitle', options: ['settings:appearance.sinkCheckedKeep', 'settings:appearance.sinkCheckedDown', 'settings:appearance.sinkCheckedGroup'], keywords: true },
+  { id: 'appearance.checkedTaskStyle', section: 'tasks', label: 'settings:appearance.checkedTaskStyleTitle', options: ['settings:appearance.checkedTaskStyleFadeStrike', 'settings:appearance.checkedTaskStyleFade', 'settings:appearance.checkedTaskStyleStrike', 'settings:appearance.checkedTaskStyleNone'], keywords: true },
+  { id: 'appearance.taskDoneStamp', section: 'tasks', label: 'settings:appearance.taskDoneStampTitle', keywords: true },
   { id: 'appearance.defaultApps', section: 'system', label: 'settings:appearance.defaultAppsTitle', keywords: true, shownOn: 'desktopApp' },
   { id: 'system.openAtLogin', section: 'system', label: 'settings:system.openAtLoginTitle', keywords: true, shownOn: 'desktopApp' },
   { id: 'system.startMinimized', section: 'system', label: 'settings:system.startMinimizedTitle', shownOn: 'desktopApp' },
   { id: 'system.appIcon', section: 'system', label: 'settings:system.appIconTitle', keywords: true, shownOn: 'appSize' },
+  { id: 'system.mobileWidgets', section: 'system', label: 'shell:mobileWidgets.settingsTitle', shownOn: 'phoneApp' },
   { id: 'appearance.tray', section: 'system', label: 'settings:appearance.trayTitle', keywords: true, shownOn: 'desktopApp' },
+  { id: 'appearance.trayMinimize', section: 'system', label: 'settings:appearance.trayMinimizeTitle', shownOn: 'desktopApp' },
   { id: 'appearance.ninjaKey', section: 'system', label: 'settings:appearance.ninjaKeyTitle', keywords: true, shownOn: 'desktopApp' },
-  { id: 'trackers.setup', section: 'trackers', tab: 'trackers', label: 'shell:checkIn.chooseTrackers', keywords: true },
+  { id: 'trackers.setup', section: 'trackers', tab: 'trackers', label: 'shell:checkIn.chooseTrackers', keywords: true, options: ['settings:overview.manageTrackers'] },
   { id: 'trackers.habitQuestions', section: 'trackers', tab: 'questions', label: 'trackers:config.habitQuestions', keywords: true },
   { id: 'trackers.ownHabits', section: 'trackers', tab: 'questions', label: 'trackers:config.addHabit' },
   { id: 'trackers.custom', section: 'trackers', tab: 'custom', label: 'trackers:config.customTrackers', keywords: true },
@@ -378,6 +410,7 @@ const ROW_ENTRIES: SettingEntry[] = [
   { id: 'trackers.medicationCard', section: 'trackers', tab: 'medications', label: 'trackers:config.medicationCard' },
   { id: 'trackers.healthSync', section: 'trackers', tab: 'health', label: 'trackers:healthSync.searchLabel', keywords: true, shownOn: 'healthSync' },
   { id: 'appearance.spaces', section: 'lists', tab: 'spaces', label: 'settings:appearance.spacesTitle', keywords: true },
+  { id: 'appearance.spaceTrackers', section: 'lists', tab: 'spaces', label: 'shell:spaces.showTrackersIn', keywords: true },
   { id: 'appearance.sidebar', section: 'lists', tab: 'sidebar', label: 'settings:appearance.sidebarTitle', options: ['settings:appearance.custom.seed.sidebar', 'shell:tagsRail.allItems'], keywords: true },
 
   // Language
@@ -389,7 +422,7 @@ const ROW_ENTRIES: SettingEntry[] = [
   { id: 'language.reportMistake', section: 'language', label: 'settings:language.reportMistake' },
 
   // Calendar
-  { id: 'calendar.alertTimed', section: 'date', tab: 'calendar', label: 'settings:calendar.alertTimed', keywords: true },
+  { id: 'calendar.alertTimed', section: 'date', tab: 'calendar', label: 'settings:calendar.alertTimed', keywords: true, options: ['settings:calendar.groupReminders'] },
   { id: 'calendar.alertAllDay', section: 'date', tab: 'calendar', label: 'settings:calendar.alertAllDay', keywords: true },
   { id: 'calendar.alertBirthday', section: 'date', tab: 'calendar', label: 'shell:calendar.birthdays', keywords: true },
   { id: 'calendar.alertVaultExpiry', section: 'date', tab: 'calendar', label: 'shell:calendar.kinds.vault', keywords: true },
@@ -401,18 +434,24 @@ const ROW_ENTRIES: SettingEntry[] = [
   { id: 'calendar.hours', section: 'date', tab: 'calendar', label: 'settings:calendar.hours', keywords: true },
   // The subscribed calendars, first in the tab; the calendar's gear lands here.
   { id: 'calendar.feeds', section: 'date', tab: 'calendar', label: 'importExport:webcal.subscribed' },
-  { id: 'date.ninja', section: 'date', tab: 'ninja', label: 'settings:ninjaGuide.eventsSearchTitle', keywords: true },
+
+  { id: 'hotkeys.ninja', section: 'ninja', tab: 'overview', label: 'settings:ninjaGuide.overviewTab', keywords: true },
+  { id: 'tasks.ninja', section: 'ninja', tab: 'tasks', label: 'settings:ninjaGuide.searchTitle', keywords: true, options: ['settings:ninjaGuide.tasksTab'] },
+  { id: 'date.ninja', section: 'ninja', tab: 'events', label: 'settings:ninjaGuide.eventsSearchTitle', keywords: true },
 
   // Hotkeys
   { id: 'hotkeys.typing', section: 'hotkeys', tab: 'typing', label: 'settings:appearance.toolbarTabTyping', shownOn: 'keyboard' },
   { id: 'hotkeys.singleKeys', section: 'hotkeys', tab: 'typing', label: 'landing:about.singleKeysTitle', keywords: true, shownOn: 'keyboard' },
+  { id: 'hotkeys.vimKeys', section: 'hotkeys', tab: 'vim', label: 'editor:vim.settings.title', keywords: true, shownOn: 'vim' },
   { id: 'hotkeys.drawing', section: 'hotkeys', tab: 'drawing', label: 'notes:drawing.hotkeysTitle', shownOn: 'keyboard' },
-  { id: 'hotkeys.ninja', section: 'hotkeys', tab: 'ninja', label: 'settings:ninjaGuide.overviewTab', keywords: true },
 
   // Downloads (Browser extension, Plugins, Apps)
-  { id: 'browser.install', section: 'downloads', tab: 'extension', label: 'shell:apps.stepInstall' },
+  { id: 'browser.install', section: 'downloads', tab: 'extension', label: 'shell:apps.stepInstall', options: ['shell:apps.title'] },
   { id: 'browser.features', section: 'downloads', tab: 'extension', label: 'shell:apps.stepFeatures', options: ['shell:extensionConnect.clips', 'shell:tagsRail.vault'], shownOn: 'realAccount' },
   { id: 'browser.connect', section: 'downloads', tab: 'extension', label: 'shell:apps.makeCode', shownOn: 'realAccount' },
+  { id: 'commandLine.setup', section: 'commandLine', label: 'shell:cli.aiSetupTitle', keywords: true, shownOn: 'commandLine' },
+  { id: 'commandLine.local', section: 'commandLine', label: 'shell:cli.localTitle', keywords: true, shownOn: 'localAccess' },
+  { id: 'downloads.plugins', section: 'downloads', tab: 'plugins', label: 'notes:settings.pluginsLabel', keywords: true, shownOn: 'plugins', options: ['settings:overview.managePlugins'] },
   { id: 'downloads.apps', section: 'downloads', tab: 'apps', label: 'settings:downloads.appsTab', keywords: true },
 
   // About

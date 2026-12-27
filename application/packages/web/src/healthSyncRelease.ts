@@ -7,13 +7,8 @@
  * pulling native invoke callers into the boot path, NinjaWindow, or
  * AboutWindow.
  *
- * Hours-only `sleep` readers ship ungated in `HEALTH_SYNC_GUARD_VERSION`.
- * `HEALTH_SYNC_RELEASED` went on in v0.892.0 with `update-policy.json`
- * `minVersion` still below the guard; raising the floor is owed in
- * `release-steps-pending.md`. A night an
- * older reader drops is written again by the next automatic sync inside its
- * window or by a manual import, thanks to the clear mark
- * (`withHealthClearMarks` in `healthSyncTypes.ts`).
+ * Builds below HEALTH_SYNC_GUARD_VERSION drop hours-only sleep.
+ * A test keeps the release floor above those builds.
  */
 import { isDemoMode } from './demo';
 import { detectPlatform } from './devices';

@@ -16,6 +16,7 @@ import { mapOutsideCode, mapOutsideFences } from './codeSegments';
 import { detailsToFold } from './detailsFold';
 import { cleanPath, escapeTypedTags, isJunkEntry, normalizeTagList, noteLink } from './importHelpers';
 import { escapeMarkdownText } from '../markdownEscape';
+import { parseCsvRows } from './passwordCsv';
 import { parseNotionHtml } from './notionHtml';
 import { refusePrivacyNotesBackupZip } from './privacynotes';
 import { isUntitledStem } from '../exportNames';
@@ -235,31 +236,46 @@ async function readNotion(file: File, onProgress?: (msg: string) => void): Promi
   const docPaths = (hasNotionIds ? [...notionHtmlPaths, ...notionMdPaths] : [...htmlPaths, ...mdPaths]).sort();
   if (docPaths.length === 0) throw new Error(msg('notNotion'));
 
-  // Strip one top-level wrapper folder when every page sits inside it (e.g. `Private & Shared/`).
-  const rootPrefix = commonRootPrefix(docPaths);
-  const stripRoot = (p: string) => (rootPrefix && p.startsWith(rootPrefix) ? p.slice(rootPrefix.length) : p);
-
-  // Identify database CSV files and their matching row-page folders.
-  const csvPaths = new Set<string>();
+  // Row pages alone can make their database look like an archive wrapper.
+  const rowDir = (path: string) => {
+    const slash = path.lastIndexOf('/') + 1;
+    const { clean, id } = stripNotionId(path.slice(slash));
+    return path.slice(0, slash) + clean + (id ? ' ' + id : '');
+  };
+  const pageDirs = new Map<string, Set<string>>();
+  for (const path of docPaths) {
+    const slash = path.lastIndexOf('/');
+    const dir = rowDir(path.slice(0, Math.max(0, slash)));
+    const pages = pageDirs.get(dir) ?? new Set<string>();
+    pages.add(stripNotionId(path.slice(slash + 1).replace(/\.(?:md|html?)$/i, '')).clean);
+    pageDirs.set(dir, pages);
+  }
+  const databasePaths = new Set<string>();
   const uniqueDbs = new Set<string>();
   const dbFolderDirs = new Set<string>();
   for (const path of entries.keys()) {
     if (!/\.csv$/i.test(path)) continue;
-    csvPaths.add(path);
     const slash = path.lastIndexOf('/');
-    const dir = slash >= 0 ? path.slice(0, slash) : '';
-    const name = slash >= 0 ? path.slice(slash + 1) : path;
-    const { clean, id } = parseCsvName(name);
-    uniqueDbs.add(`${dir}/${id ?? clean.toLowerCase()}`);
-    if (clean) {
-      const cleanRelDir = stripRoot(dir ? `${dir}/${clean}` : clean)
-        .split('/')
-        .map((seg) => stripNotionId(seg).clean || seg)
-        .filter(Boolean)
-        .join('/');
-      if (cleanRelDir) dbFolderDirs.add(cleanRelDir);
+    const dir = path.slice(0, slash + 1);
+    const { clean, id } = parseCsvName(path.slice(slash + 1));
+    if (!clean) continue;
+    const rows = dir + clean;
+    const pair = path.replace(/(?:_all)?\.csv$/i, /_all\.csv$/i.test(path) ? '.csv' : '_all.csv');
+    const identified = id && pageDirs.has(`${rows} ${id}`);
+    if (!identified && !entries.has(pair)) {
+      // Legacy exports may omit IDs. A directory name alone also fits an
+      // ordinary report, so require the CSV's title column to name row pages.
+      const pages = pageDirs.get(rows);
+      if (!pages) continue;
+      const [, ...records] = parseCsvRows(await zipEntryText(entries.get(path)!), ',');
+      if (!records.length || !records.every(([name]) => name && pages.has(name.trim()))) continue;
     }
+    databasePaths.add(path);
+    uniqueDbs.add(dir + (id ?? clean));
+    dbFolderDirs.add(identified ? `${rows} ${id}` : rows);
   }
+  const rootPrefix = commonRootPrefix([...docPaths, ...databasePaths]);
+  const stripRoot = (p: string) => (rootPrefix && p.startsWith(rootPrefix) ? p.slice(rootPrefix.length) : p);
 
   const nowMs = Date.now();
   const fileTimeMs = file.lastModified && file.lastModified <= nowMs ? file.lastModified : nowMs;
@@ -324,7 +340,7 @@ async function readNotion(file: File, onProgress?: (msg: string) => void): Promi
       title,
       body,
       isHtml,
-      isDbRow: Boolean(cleanFolderDir) && dbFolderDirs.has(cleanFolderDir),
+      isDbRow: dbFolderDirs.has(rowDir(rawDir)),
       entryDate,
     });
   }
@@ -336,9 +352,13 @@ async function readNotion(file: File, onProgress?: (msg: string) => void): Promi
     if (d.notionId && !docById.has(d.notionId)) docById.set(d.notionId, d);
   }
   const docResolve = fileResolver(docPaths);
-  const csvResolve = fileResolver(csvPaths);
-  const mediaPaths = [...entries.keys()].filter((p) => !docSet.has(p) && !csvPaths.has(p));
-  const mediaResolve = fileResolver(mediaPaths);
+  // A distant database can share a basename with an ordinary local attachment.
+  const resolveFile = fileResolver([...entries.keys()].filter((path) => !docSet.has(path)));
+  const isDatabase = (target: string, dir: string) => /\.csv$/i.test(target) && databasePaths.has(resolveFile(target, dir) ?? '');
+  const mediaResolve = (target: string, dir: string) => {
+    const path = resolveFile(target, dir);
+    return path && !databasePaths.has(path) ? path : null;
+  };
   const keys = new FileKeys('ntfile');
 
   const counts = { noteLinks: 0, deadLinks: 0, callouts: 0, columns: 0, colors: 0, untitled: 0 };
@@ -352,57 +372,45 @@ async function readNotion(file: File, onProgress?: (msg: string) => void): Promi
     let body: string;
     let tags: string[];
 
+    const resolveLink = (href: string, label: string, plainText: string, pageId?: string | null): string | null => {
+      const pageLink = (dest: NotionDoc) => {
+        if (!dest.title) return label;
+        const link = noteLink(dest.title, plainText);
+        if (!link.startsWith('[[')) return label;
+        counts.noteLinks++;
+        return link;
+      };
+
+      // A title can contain a literal #, so try the full path before stripping a fragment.
+      let hit = docResolve(href, d.rawDir);
+      if (!hit && href.includes('#') && !href.startsWith('#')) {
+        const base = href.slice(0, href.lastIndexOf('#'));
+        if (/\.(?:html?|md)$/i.test(base)) hit = docResolve(base, d.rawDir);
+      }
+      const dest = hit && docByPath.get(hit);
+      if (dest) return pageLink(dest);
+      if (isDatabase(href, d.rawDir)) return label;
+
+      const id = pageId ?? NOTION_URL_ID.exec(href)?.[1]?.toLowerCase();
+      if (id) {
+        const page = docById.get(id);
+        if (page && (page.title || pageId)) return pageLink(page);
+        if (!d.isHtml) return null;
+      }
+
+      const pageExtension = d.isHtml ? /\.html?(?:$|\?|#)/i : /\.md(?:$|\?|#)/i;
+      if (!mediaResolve(href, d.rawDir) && !/^[a-z][a-z0-9+.-]*:/i.test(href) && !href.startsWith('#') && pageExtension.test(href)) {
+        counts.deadLinks++;
+        return label || escapeMarkdownText(href);
+      }
+      return null;
+    };
+
     if (d.isHtml) {
       const parsedHtml = parseNotionHtml(d.body, {
         resolveCalloutType: calloutTypeForEmoji,
-        resolveLink: (href, label, plainText, pageId) => {
-          // 1. Resolve relative .html path in the export (try full target before stripping #fragment so `#` in titles like `#2` works).
-          let hit = docResolve(href, d.rawDir);
-          if (!hit && href.includes('#') && !href.startsWith('#')) {
-            const base = href.slice(0, href.lastIndexOf('#'));
-            if (/\.(?:html?|md)$/i.test(base)) hit = docResolve(base, d.rawDir);
-          }
-          if (hit) {
-            const dest = docByPath.get(hit);
-            if (dest) {
-              if (!dest.title) return label;
-              const nl = noteLink(dest.title, plainText);
-              if (!nl.startsWith('[[')) return label;
-              counts.noteLinks++;
-              return nl;
-            }
-          }
-
-          // 2. Database .csv link: keep readable text.
-          if (/\.csv$/i.test(href) && csvResolve(href, d.rawDir)) {
-            return label;
-          }
-
-          // 3. Match by data-notion-page-id or Notion web URL 32-char hex ID.
-          const idHit = pageId ?? NOTION_URL_ID.exec(href)?.[1]?.toLowerCase() ?? null;
-          if (idHit) {
-            const dest = docById.get(idHit);
-            if (dest && dest.title) {
-              const nl = noteLink(dest.title, plainText);
-              if (nl.startsWith('[[')) {
-                counts.noteLinks++;
-                return nl;
-              }
-              return label;
-            }
-            if (dest && !dest.title && pageId) {
-              return label;
-            }
-          }
-
-          // 4. Unresolved relative .html link (outside exported subtree or missing): keep text, count warning.
-          if (!mediaResolve(href, d.rawDir) && !/^[a-z][a-z0-9+.-]*:/i.test(href) && !href.startsWith('#') && /\.html?(?:$|\?|#)/i.test(href)) {
-            counts.deadLinks++;
-            return label || escapeMarkdownText(href);
-          }
-
-          return `[${label}](${href})`;
-        },
+        resolveLink: (href, label, plainText, pageId) =>
+          resolveLink(href, label, plainText, pageId) ?? `[${label}](${href})`,
       });
       body = parsedHtml.body;
       tags = parsedHtml.tags;
@@ -431,50 +439,7 @@ async function readNotion(file: File, onProgress?: (msg: string) => void): Promi
           const target = (angled ?? bare!.replace(/\s+"[^"\n]*"\s*$/, '')).trim();
           if (!target) return whole;
 
-          // First try resolving as a .md path in the export (try full target before stripping #fragment so `#` in titles like `#2` works).
-          let mdHit = docResolve(target, d.rawDir);
-          if (!mdHit && target.includes('#') && !target.startsWith('#')) {
-            const base = target.slice(0, target.lastIndexOf('#'));
-            if (/\.(?:md|html?)$/i.test(base)) mdHit = docResolve(base, d.rawDir);
-          }
-          if (mdHit) {
-            const dest = docByPath.get(mdHit);
-            if (dest) {
-              if (!dest.title) return label.trim();
-              const nl = noteLink(dest.title, label);
-              if (!nl.startsWith('[[')) return label.trim();
-              counts.noteLinks++;
-              return nl;
-            }
-          }
-
-          // Database `.csv` link inside a parent page: keep its readable label instead of a broken `.csv` link.
-          if (/\.csv$/i.test(target) && csvResolve(target, d.rawDir)) {
-            return label.trim();
-          }
-
-          // Notion web URL pointing to a page that IS in this export (matched by 32-char hex ID).
-          const urlId = NOTION_URL_ID.exec(target)?.[1]?.toLowerCase();
-          if (urlId) {
-            const dest = docById.get(urlId);
-            if (dest && dest.title) {
-              const nl = noteLink(dest.title, label);
-              if (nl.startsWith('[[')) {
-                counts.noteLinks++;
-                return nl;
-              }
-              return label.trim();
-            }
-            return whole;
-          }
-
-          // Unresolved relative `.md` link (outside exported subtree or missing): keep text, count warning.
-          if (!mediaResolve(target, d.rawDir) && !/^[a-z][a-z0-9+.-]*:/i.test(target) && !target.startsWith('#') && /\.md(?:$|\?|#)/i.test(target)) {
-            counts.deadLinks++;
-            return label.trim() || escapeMarkdownText(target);
-          }
-
-          return whole;
+          return resolveLink(target, label.trim(), label) ?? whole;
         }),
       );
     }

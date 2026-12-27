@@ -6,12 +6,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
-import { PickerModal } from './ui';
+import { PickerModal, SettingsSegmented } from './ui';
 import { Button, ButtonRow, IconButton } from './ui/Button';
 import { Callout } from './ui/feedback';
-import { ArrowUUpLeft, UserCircleDashed } from './icons';
+import { ArrowUUpLeft, CheckCircle, UserCircleDashed } from './icons';
 import { PersonaAvatar } from './PersonaAvatar';
-import { AVATAR_STYLES, type AvatarStyle } from './personaBody';
+import { AVATAR_COLLECTIONS, type AvatarStyle } from './personaBody';
 import { avatarPng } from './persona/avatarPng';
 import { personaThemeIconId } from './persona/themeAvatars';
 import { saveBlob, saveFailureText } from './saveFile';
@@ -22,6 +22,12 @@ const COPIED_MS = 2000;
 const ROLL_HISTORY_MAX = 30;
 
 const canCopyImage = () => typeof (globalThis as { ClipboardItem?: unknown }).ClipboardItem !== 'undefined' && !!navigator.clipboard?.write;
+
+type Collection = keyof typeof AVATAR_COLLECTIONS;
+function collectionFor(style: AvatarStyle, current: Collection): Collection {
+  if (style === 'icons') return current;
+  return AVATAR_COLLECTIONS.studio.some((s) => s === style) ? 'studio' : 'classic';
+}
 
 export function PersonaAvatarPicker({ style, n, icon, name, onChange, onNewPicture, onClose }: {
   style: AvatarStyle;
@@ -37,7 +43,8 @@ export function PersonaAvatarPicker({ style, n, icon, name, onChange, onNewPictu
   const { t } = useTranslation('common');
   const [copied, setCopied] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
-  const [history, setHistory] = useState<{ style: AvatarStyle; n: number; icon?: string }[]>([]);
+  const [collection, setCollection] = useState(() => collectionFor(style, 'studio'));
+  const [history, setHistory] = useState<{ style: AvatarStyle; n: number; icon?: string; collection: Collection }[]>([]);
   // A new picture is not the one that was copied.
   useEffect(() => { setCopied(false); }, [style, n, icon]);
   const fileName = `${(name.trim() || 'persona').replace(/\s+/g, '-').toLowerCase()}-picture.png`;
@@ -46,7 +53,8 @@ export function PersonaAvatarPicker({ style, n, icon, name, onChange, onNewPictu
     setHistory((prev) => {
       const last = prev[prev.length - 1];
       if (last && last.style === style && last.n === n && last.icon === icon) return prev;
-      return [...prev.slice(-(ROLL_HISTORY_MAX - 1)), ...(icon ? [{ style, n, icon }] : [{ style, n }])];
+      const entry = { style, n, ...(icon ? { icon } : {}), collection: collectionFor(style, collection) };
+      return [...prev.slice(-(ROLL_HISTORY_MAX - 1)), entry];
     });
   };
   const pickStyle = (nextStyle: AvatarStyle) => {
@@ -63,11 +71,13 @@ export function PersonaAvatarPicker({ style, n, icon, name, onChange, onNewPictu
   const rollPicture = () => {
     if (!onNewPicture) return;
     rememberCurrent();
+    setCollection(collectionFor(style, collection));
     onNewPicture();
   };
   const undoRoll = () => {
     if (!onChange || history.length === 0) return;
-    const prev = history[history.length - 1]!;
+    const { collection: previousCollection, ...prev } = history[history.length - 1]!;
+    setCollection(previousCollection);
     setHistory((items) => items.slice(0, -1));
     onChange(prev);
   };
@@ -112,7 +122,7 @@ export function PersonaAvatarPicker({ style, n, icon, name, onChange, onNewPictu
       // A narrow short window keeps stacked 3x3 tiles. The read-only window has no tiles, so it keeps its width.
       maxWidth={`max-w-lg ${onChange ? '[@media(max-height:500px)_and_(min-width:560px)]:max-w-2xl' : ''}`}
       maxHeight="max-h-[82vh] [@media(max-height:500px)]:max-h-[92vh]"
-      bodyClassName="flex-1 min-h-0 overflow-y-auto px-5 pb-3"
+      bodyClassName="flex-1 min-h-0 overflow-y-auto px-5 pb-3 [@media(max-height:500px)]:pb-1"
       footer={
         // The app's button row: side by side while each label fits on one line, stacked once one would wrap.
         // In a short wide window, 3 or 4 buttons sit on one row so the 3x3 style grid stays visible without scrolling.
@@ -128,29 +138,50 @@ export function PersonaAvatarPicker({ style, n, icon, name, onChange, onNewPictu
         </ButtonRow>
       }
     >
-      <div className="flex items-center gap-4 py-2 [@media(max-height:500px)]:py-1">
-        <PersonaAvatar style={style} n={n} icon={icon} name={name} size={72} className="[@media(max-height:500px)]:size-12" />
-        <p className="flex-1 text-small text-pn-muted">{t('personaForm.avatarNote')}</p>
+      <div className="flex items-center gap-4 py-2 max-[375px]:gap-2 [@media(max-height:500px)]:py-1">
+        <PersonaAvatar style={style} n={n} icon={icon} name={name} size={72} className="max-[375px]:size-12 [@media(max-height:500px)]:size-12" />
+        <div className="flex-1 min-w-0 flex flex-col gap-1">
+          <p className="text-small text-pn-muted">{t('personaForm.avatarNote')}</p>
+          {onChange && (
+            <SettingsSegmented<Collection>
+              label={t('personaForm.pictureCollection')}
+              compact
+              fill
+              value={collection}
+              options={[
+                { value: 'studio', label: t('personaForm.studio') },
+                { value: 'classic', label: t('personaForm.classic') },
+              ]}
+              onChange={setCollection}
+            />
+          )}
+        </div>
         {onChange && (
           <IconButton label={t('notes:editor.undo')} onClick={undoRoll} disabled={history.length === 0}>
             <ArrowUUpLeft size={16} aria-hidden="true" />
           </IconButton>
         )}
       </div>
-      {onChange && <div className="grid grid-cols-3 gap-2 pt-2">
-        {AVATAR_STYLES.map((s) => (
+      {onChange && <div className="grid grid-cols-3 gap-2 pt-2 [@media(max-height:500px)]:gap-y-1 [@media(max-height:500px)]:pt-1">
+        {AVATAR_COLLECTIONS[collection].map((s) => (
           <button
             key={s}
             type="button"
             aria-label={t(`personaForm.avatarStyles.${s}`)}
             aria-pressed={s === style}
             onClick={() => pickStyle(s)}
-            className={`relative w-full rounded-md flex flex-col items-center gap-1.5 py-2.5 text-small transition [@media(max-height:500px)_and_(min-width:560px)]:flex-row [@media(max-height:500px)_and_(min-width:560px)]:justify-start [@media(max-height:500px)_and_(min-width:560px)]:gap-2.5 [@media(max-height:500px)_and_(min-width:560px)]:px-2.5 [@media(max-height:500px)_and_(min-width:560px)]:py-1.5 ${
-              s === style ? 'bg-accent/15 text-accent-strong ring-1 ring-inset ring-accent' : 'text-pn-soft ring-1 ring-inset ring-divider hover:bg-pn/5'
+            className={`relative w-full rounded-lg ring-1 ring-inset flex flex-col items-center gap-1.5 py-2.5 text-small transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent max-[375px]:gap-1 max-[375px]:py-1 [@media(max-height:500px)_and_(min-width:560px)]:flex-row [@media(max-height:500px)_and_(min-width:560px)]:justify-start [@media(max-height:500px)_and_(min-width:560px)]:gap-1.5 [@media(max-height:500px)_and_(min-width:560px)]:px-2 [@media(max-height:500px)_and_(min-width:560px)]:py-1 ${
+              s === style ? 'bg-accent/10 text-accent-strong font-semibold ring-accent' : 'text-pn-soft ring-divider hover:ring-accent/50 hover:bg-pn/5'
             }`}
           >
-            <PersonaAvatar style={s} n={n} icon={s === 'icons' && style === 'icons' ? icon : undefined} name={name} size={64} decorative className="[@media(max-height:500px)_and_(min-width:560px)]:size-8" />
-            <span aria-hidden="true">{t(`personaForm.avatarStyles.${s}`)}</span>
+            <PersonaAvatar style={s} n={n} icon={s === 'icons' && style === 'icons' ? icon : undefined} name={name} size={64} decorative className="max-[375px]:size-11 [@media(max-height:500px)_and_(min-width:560px)]:size-8" />
+            <span aria-hidden="true" className="min-w-0 max-w-full [overflow-wrap:anywhere]">{t(`personaForm.avatarStyles.${s}`)}</span>
+            {s === style && (
+              <CheckCircle
+                aria-hidden="true" weight="fill" size={18}
+                className="absolute end-2 top-2 max-[430px]:size-3.5 max-[430px]:end-1 max-[430px]:top-1 [@media(max-height:500px)_and_(min-width:560px)]:static [@media(max-height:500px)_and_(min-width:560px)]:ms-auto [@media(max-height:500px)_and_(min-width:560px)]:size-4 shrink-0"
+              />
+            )}
           </button>
         ))}
       </div>}

@@ -19,7 +19,7 @@ const MARKDOWN_BODY: ReadonlySet<NoteType> = new Set(['note', 'task', 'journal',
  *  run (the Markdown pillar's "Save to notes"). */
 export function linkifyNote<N extends Pick<ImportedNote, 'body' | 'type'>>(n: N): N {
   if (!MARKDOWN_BODY.has(n.type ?? 'note')) return n;
-  const body = linkifyMarkdown(n.body);
+  const body = linkifyMarkdown(n.body, n.type === 'task');
   return body === n.body ? n : { ...n, body };
 }
 

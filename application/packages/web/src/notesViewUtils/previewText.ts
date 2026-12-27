@@ -1,4 +1,6 @@
+import { BADGE_RE, readBadge } from '../badgeSyntax';
 import i18n from '../i18n';
+import { codeSpans } from '../markdownFence';
 import { ANY_PICTURE, FILE_LINK, MEDIA_PICTURE, markdownLinks } from '../linkScan';
 import { INLINE_ICON_RE } from '../editorIconSyntax';
 import { parseTaskReminderSpec, TASK_REMINDER_RE } from '../taskReminderSyntax';
@@ -121,13 +123,82 @@ export function imageExcerpt(body: string): string {
   return (first ?? '').trim() || i18n.t('shell:fileTypes.image');
 }
 
+// Aligned blocks and HTML tables wrap the spoiler text in additional spans.
+// Count those spans so a style ending inside the spoiler cannot end the mask.
+function maskHtmlSpoilers(text: string, multilineOnly = false): string {
+  if (!/data-spoiler/i.test(text)) return text;
+  let out = '';
+  let from = 0;
+  let depth = 0;
+  let open = 0;
+  for (const { 0: tag, index } of text.matchAll(/<\/?span\b[^<>]*>/gi)) {
+    if (depth) {
+      depth += tag[1] === '/' ? -1 : 1;
+      if (!depth && (!multilineOnly || text.slice(open, index).includes('\n'))) {
+        out += text.slice(from, open) + '•••';
+        from = index + tag.length;
+      }
+    } else if (tag[1] !== '/' && /\sdata-spoiler(?:\s|=|>)/i.test(tag)) {
+      open = index;
+      depth = 1;
+    }
+  }
+  return depth && !multilineOnly ? out + text.slice(from, open) + '•••' : out + text.slice(from);
+}
+
+/** A spoiler can cross a hard break. Mask those runs before splitting, leaving
+ * ordinary lines for the preview's code span and escape handling. */
+export function previewLines(body: string): string[] {
+  // Shield delimiters before the multiline pass. Backticks stay in place
+  // for shieldLiterals, and fence lines still delimit the preview's code.
+  if (body.includes('||') || /data-spoiler/i.test(body)) {
+    let from = 0;
+    let out = '';
+    for (const { start, end } of codeSpans(body)) {
+      out += body.slice(from, start) + body.slice(start, end).replace(/[<>|]/g, shield);
+      from = end;
+    }
+    body = out + body.slice(from);
+  }
+  const text = body.includes('\n') ? maskHtmlSpoilers(body, true) : body;
+  return (/\\\r?\n/.test(text) && text.includes('||') ? maskSpoilers(text, true) : text).split(/\r?\n/);
+}
+
+// An imported table can contain bare spoiler bars. Mask them before splitting
+// cells and in the regular preview, with the same opener and closer guards.
+export function maskSpoilers(line: string, multilineOnly = false): string {
+  if (!multilineOnly) line = maskHtmlSpoilers(line);
+  let lastBreak = -1;
+  let out = '';
+  let start = 0;
+  let open = -1;
+  for (let i = 0; i < line.length; i++) {
+    if (line[i] === '\n') {
+      lastBreak = i;
+      if (line[i - (line[i - 1] === '\r' ? 2 : 1)] !== '\\') open = -1;
+    }
+    if (line[i] !== '|' || line[i + 1] !== '|') continue;
+    if (open < 0) {
+      if (line[i - 1] !== '|' && line[i - 1] !== '\\' && !/[\s|]/.test(line[i + 2] ?? ' ')) open = i;
+    } else if (i > open + 2 && !/\s/.test(line[i - 1]!) && line[i + 2] !== '|') {
+      if (!multilineOnly || lastBreak > open) {
+        out += line.slice(start, open) + '•••';
+        start = i + 2;
+      }
+      open = -1;
+      i++;
+    }
+  }
+  return out + line.slice(start);
+}
+
 // Strips cheap inline markdown (link syntax, inline formatting markers)
 // out of a single line so the notes-list previews don't leak raw
 // markdown like `[google.com](http://google.com)` at the user.
 // Intentionally not a full parser - just the common cases that make
 // previews look noisy.
 function stripInlineMarkdown(line: string): string {
-  return line
+  const text = line
     // ![alt](url){width=N align=X} -> "" - strip image references entirely
     // (before links, otherwise the link regex eats the inner [alt](url)
     // and leaves `!`). The optional suffix carries size and alignment; it
@@ -154,16 +225,17 @@ function stripInlineMarkdown(line: string): string {
     // Footnote markers `[^1]` and inline notes `^[text]` -> ""; the
     // number they show is not in the stored text anyway.
     .replace(/\[\^[^\]\s]+\](?!:)/g, '')
-    .replace(/\^\[[^\]]*\]/g, '')
-    // ||spoiler|| -> a fixed mask, so a list row or a title never shows the
-    // hidden text, nor its length. Same guard as the parse rule in
-    // editorSpoiler.ts.
-    .replace(/(^|[^|\\])\|\|(?![\s|])[^\n]*?\S\|\|(?!\|)/g, '$1•••')
+    .replace(/\^\[[^\]]*\]/g, '');
+  return maskSpoilers(text)
     // ==highlight== -> highlight, with the guards of the parse rule in
     // editorInlineSyntax.ts, so "a == b" stays as typed.
     .replace(/==(?![\s=])([^\n]*?)==/g, (run, inner: string) => (inner && !/\s$/.test(inner) ? inner : run))
     // :icon[name] and :logo[name] -> nothing: an icon in the text is a
     // picture, not words. Same for :remind[...], :p[1..3] and :done[...] task directives.
+    .replace(BADGE_RE, (run) => {
+      const badge = readBadge(run);
+      return badge ? shieldAll(badge.label) : run;
+    })
     .replace(INLINE_ICON_RE, '')
     .replace(TASK_REMINDER_RE, (run, inner: string) => (parseTaskReminderSpec(inner) ? '' : run))
     .replace(TASK_PRIORITY_RE, '')
@@ -273,7 +345,7 @@ export const FENCE_LINE = /^(?:`{3,}[^`]*|~{3,}.*)$/;
 // that has a body string but no note to hand it to.
 export function firstBodyLine(body: string): string {
   if (!body) return '';
-  const lines = withoutDoodleData(body).split(/\r?\n/);
+  const lines = previewLines(withoutDoodleData(body));
   for (const line of lines) {
     const t = line.trim();
     if (!t || FENCE_LINE.test(t)) continue;

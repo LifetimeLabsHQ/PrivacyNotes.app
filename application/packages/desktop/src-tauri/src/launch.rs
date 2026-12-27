@@ -9,38 +9,12 @@ pub(crate) fn wants_ninja_box(args: &[String]) -> bool {
     crate::ninja::wants_box(args) && !crate::opened_file::carries_app_link(args)
 }
 
-/// Whether the process holding the single-instance rendezvous is this app.
-///
-/// The desktop app answers "am I already running?" by seeing whether anything
-/// replies at a meeting point, and on macOS that meeting point is a Unix
-/// socket. The patched plugin (`patches/tauri-plugin-single-instance`, beta
-/// #174) keeps it in this user's own app data folder,
-/// `~/Library/Application Support/<identifier>/si.sock`, not in `/tmp`, which
-/// every account on the machine can write to. This check stays as a second
-/// line: the plugin's rule is that whatever replies there IS
-/// the running app: it hands that listener this launch's arguments and its
-/// working directory, then exits. So anything that gets there first stops the
-/// app from ever starting and reads the path of the file somebody tried to
-/// open with it.
-///
-/// Two questions, because one test cannot answer both. A socket owned by
-/// another account is not ours and never can be, since nobody else can create
-/// one owned by us. A socket owned by THIS user still proves nothing, because
-/// a program running as the person owns whatever it creates, so the listener
-/// is asked which executable it is and the answer has to be this one.
-///
-/// The order matters. Nothing there at all means the plugin creates the
-/// socket and owns it. A socket nothing listens on is a leftover from a
-/// crash, which the plugin removes before taking the rendezvous over. Past
-/// that point something is listening, and anything short of proof is refused:
-/// the plugin stays unregistered and the app starts. Losing second-launch
-/// forwarding for one run is a far smaller cost than a run that never
-/// happens.
-///
-/// The connection this makes carries nothing. Arguments and the working
-/// directory travel on the plugin's own connect, which happens after this has
-/// decided, so a listener that fails the test learns only that somebody
-/// looked.
+/// The plugin sends argv and the working directory to the listener and exits.
+/// An impostor could learn file paths and prevent startup. Probe without sending
+/// data and check both socket ownership and the peer executable, since another
+/// program can run under the same user. The plugin can claim a missing or stale
+/// socket. If a live peer cannot be verified, start without forwarding.
+/// See `rendezvous_tests`.
 #[cfg(all(desktop, target_os = "macos"))]
 pub(crate) fn rendezvous_is_ours(config: &tauri::Config) -> bool {
     let Some(home) = std::env::var_os("HOME") else { return false };

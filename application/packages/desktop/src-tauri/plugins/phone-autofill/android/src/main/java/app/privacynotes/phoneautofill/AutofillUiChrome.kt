@@ -11,6 +11,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.PersistableBundle
+import android.os.SystemClock
 import android.text.Editable
 import android.text.InputFilter
 import android.text.InputType
@@ -21,6 +22,7 @@ import android.text.TextWatcher
 import android.text.style.ForegroundColorSpan
 import android.util.TypedValue
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
@@ -28,14 +30,76 @@ import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import android.text.method.HideReturnsTransformationMethod
 import android.text.method.PasswordTransformationMethod
+import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import java.util.Locale
+
+internal fun obscuredTouch(flags: Int, sdk: Int): Boolean =
+    (flags and MotionEvent.FLAG_WINDOW_IS_OBSCURED) != 0 ||
+        (sdk >= Build.VERSION_CODES.Q && (flags and MotionEvent.FLAG_WINDOW_IS_PARTIALLY_OBSCURED) != 0)
+
+// Keep FLAG_SECURE unconditional in release builds; lift only when Android marks the APK debuggable for local debugging.
+internal fun shouldApplyFlagSecure(appFlags: Int): Boolean =
+    (appFlags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) == 0
+
+internal fun applyAutofillFlagSecure(activity: android.app.Activity) {
+    if (shouldApplyFlagSecure(activity.applicationInfo.flags)) {
+        activity.window.setFlags(
+            android.view.WindowManager.LayoutParams.FLAG_SECURE,
+            android.view.WindowManager.LayoutParams.FLAG_SECURE,
+        )
+    }
+}
+
+// Backgrounding or locking an autofill prompt must wipe secrets; only config
+// changes or a locked-state OEM biometric overlay keep the activity alive
+internal fun shouldTearDownOnStop(
+    changingConfig: Boolean,
+    hasUnlockedState: Boolean,
+    hasActiveKey: Boolean,
+    biometricInFlight: Boolean,
+): Boolean = !changingConfig && (hasUnlockedState || hasActiveKey || !biometricInFlight)
+
+internal inline fun protectPrompt(sdk: Int, filterTouches: () -> Unit, hideOverlays: () -> Unit) {
+    filterTouches()
+    if (sdk >= Build.VERSION_CODES.S) hideOverlays()
+}
+
+internal fun protectPrompt(window: android.view.Window) {
+    protectPrompt(Build.VERSION.SDK_INT, { window.decorView.filterTouchesWhenObscured = true }) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) window.setHideOverlayWindows(true)
+    }
+}
+
+internal fun androidx.appcompat.app.AlertDialog.Builder.protectedConfirmation() =
+    create().also { it.window?.let(::protectPrompt) }
+
+abstract class AutofillActivity : AppCompatActivity() {
+    override fun onCreate(savedInstanceState: android.os.Bundle?) {
+        super.onCreate(savedInstanceState)
+        protectPrompt(window)
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) AutofillUiChrome.clearExpiredClip(this)
+    }
+
+    final override fun dispatchTouchEvent(ev: MotionEvent): Boolean =
+        obscuredTouch(ev.flags, Build.VERSION.SDK_INT) || super.dispatchTouchEvent(ev)
+}
+
+internal fun privateImeOptions(options: Int): Int =
+    options or EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING or EditorInfo.IME_FLAG_NO_EXTRACT_UI
+
+internal fun privateTextType(type: Int): Int = type or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
 
 /**
  * Shared native Android UI builders for UnlockActivity and PasskeyActivity so
@@ -48,39 +112,145 @@ internal object AutofillUiChrome {
 
     fun color(context: Context, resId: Int): Int = ContextCompat.getColor(context, resId)
 
-    /**
-     * Copies a 2FA code marked sensitive (API 33+) and clears it after 90
-     * seconds while this process still runs. From Android 10 a background app
-     * reads an empty clipboard, so when the clip cannot be read it is cleared
-     * anyway: a 2FA code is stale by then.
-     */
-    fun copySensitiveTotp(context: Context, code: String) {
-        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
-        val clip = ClipData.newPlainText(context.getString(R.string.pn_af_badge_totp), code)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            clip.description.extras = PersistableBundle().apply {
+    private const val CLEAR_AFTER_MS = 90_000L
+    private var clipMarker: String? = null
+    private var clipExpiresAt = 0L
+
+    // Android can hide the clipboard while the provider is in the background.
+    // Retry on focus without ever clearing an unrelated, newer clipboard item.
+    fun clearExpiredClip(context: Context) {
+        val marker = clipMarker ?: return
+        if (SystemClock.elapsedRealtime() < clipExpiresAt) return
+        runCatching {
+            val cm = context.getSystemService(ClipboardManager::class.java) ?: return
+            val description = cm.primaryClipDescription ?: return
+            if (description.extras?.getString("pn.clip") == marker) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) cm.clearPrimaryClip()
+                else cm.setPrimaryClip(ClipData.newPlainText("", ""))
+            }
+            clipMarker = null
+        }
+    }
+
+    fun copySensitiveTotp(context: Context, code: String) =
+        copySensitiveField(context, context.getString(R.string.pn_af_badge_totp), code, R.string.pn_af_totp_copied)
+
+    fun copySensitiveField(context: Context, label: String, value: String, toast: Int = R.string.pn_af_copied) {
+        val manager = context.getSystemService(ClipboardManager::class.java) ?: return
+        // A unique marker keeps the timer from retaining the secret or clearing
+        // a later copy, even if both clips contain the same text.
+        val marker = java.util.UUID.randomUUID().toString()
+        val clip = ClipData.newPlainText(label, value)
+        clip.description.extras = PersistableBundle().apply {
+            putString("pn.clip", marker)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true)
             }
         }
-        cm.setPrimaryClip(clip)
-        Toast.makeText(context, context.getString(R.string.pn_af_totp_copied), Toast.LENGTH_SHORT).show()
-        val appCtx = context.applicationContext
-        Handler(Looper.getMainLooper()).postDelayed({
-            runCatching {
-                val mgr = appCtx.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return@runCatching
-                val current = runCatching { mgr.primaryClip }.getOrNull()
-                    ?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString()
-                val unreadable = current == null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
-                if (current == code || unreadable) {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                        mgr.clearPrimaryClip()
-                    } else {
-                        mgr.setPrimaryClip(ClipData.newPlainText("", ""))
-                    }
-                }
-            }
-        }, 90_000L)
+        if (runCatching { manager.setPrimaryClip(clip) }.isFailure) return
+        Toast.makeText(context, toast, Toast.LENGTH_SHORT).show()
+        val app = context.applicationContext
+        clipMarker = marker
+        clipExpiresAt = SystemClock.elapsedRealtime() + CLEAR_AFTER_MS
+        Handler(Looper.getMainLooper()).postDelayed({ clearExpiredClip(app) }, CLEAR_AFTER_MS)
     }
+
+    fun colorizedPassword(context: Context, password: String): SpannableString {
+        val result = SpannableString(password)
+        var i = 0
+        while (i < password.length) {
+            val cp = password.codePointAt(i)
+            val end = i + Character.charCount(cp)
+            val res = when (Character.getType(cp).toByte()) {
+                Character.UPPERCASE_LETTER, Character.TITLECASE_LETTER -> R.color.pn_vault_pw_upper
+                Character.DECIMAL_DIGIT_NUMBER -> R.color.pn_vault_pw_digit
+                Character.LOWERCASE_LETTER, Character.OTHER_LETTER, Character.MODIFIER_LETTER,
+                Character.NON_SPACING_MARK, Character.COMBINING_SPACING_MARK, Character.ENCLOSING_MARK -> null
+                else -> R.color.pn_vault_pw_symbol
+            }
+            if (res != null) result.setSpan(ForegroundColorSpan(color(context, res)), i, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            i = end
+        }
+        return result
+    }
+
+    fun buildStrengthMeter(
+        context: Context, bits: Double, strength: FillStrength = FillVaultGenerator.strengthOf(bits), estimated: Boolean = false,
+    ): View {
+        val (label, tint) = when (strength) {
+            FillStrength.WEAK -> R.string.pn_af_strength_weak to R.color.pn_vault_danger
+            FillStrength.FAIR -> R.string.pn_af_strength_fair to R.color.pn_vault_warning
+            FillStrength.STRONG -> R.string.pn_af_strength_strong to R.color.pn_vault_accent
+            FillStrength.VERY_STRONG -> R.string.pn_af_strength_very_strong to R.color.pn_vault_success
+        }
+        val count = bits.toInt()
+        val amount = (if (estimated) "≈" else "") + count
+        val units = context.getString(if (count == 1) R.string.pn_af_strength_bits_one else R.string.pn_af_strength_bits_other)
+        return row(context).apply {
+            repeat(4) { i ->
+                addView(View(context).apply {
+                    background = roundedFill(color(context, if (i <= strength.ordinal) tint else R.color.pn_vault_track), dp(context, 2))
+                }, LinearLayout.LayoutParams(0, dp(context, 5), 1f).apply { marginEnd = dp(context, 4) })
+            }
+            addView(buildFieldLabel(context, context.getString(label) + " · " + units.replace("{{count}}", amount)).apply {
+                setPadding(0, dp(context, 8), 0, dp(context, 8))
+                setTextColor(color(context, tint))
+            })
+        }
+    }
+
+    fun row(context: Context) = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
+
+    fun column(context: Context) = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+
+    fun surface(context: Context, matched: Boolean = false): GradientDrawable =
+        roundedFill(color(context, R.color.pn_vault_surface2), dp(context, 12)).apply {
+            setStroke(dp(context, if (matched) 2 else 1), color(context,
+                if (matched) R.color.pn_vault_accent else R.color.pn_vault_divider))
+        }
+
+    private fun selectChip(view: TextView, selected: Boolean) {
+        view.isSelected = selected
+        view.setTextColor(if (selected) Color.WHITE else color(view.context, R.color.pn_vault_text_soft))
+        view.background = if (selected) roundedFill(color(view.context, R.color.pn_vault_accent_fill), dp(view.context, 12))
+            else surface(view.context)
+    }
+
+    fun chips(
+        context: Context, labels: List<String>, selected: Set<Int>, multiple: Boolean = false, onChoose: (Int) -> Unit,
+    ): HorizontalScrollView {
+        val choices = row(context)
+        labels.forEachIndexed { i, label ->
+            val chip = buildSecondaryActionPill(context, label) {
+                if (multiple && choices.getChildAt(i).isSelected &&
+                    (0 until choices.childCount).count { choices.getChildAt(it).isSelected } == 1) return@buildSecondaryActionPill
+                repeat(choices.childCount) { j ->
+                    val view = choices.getChildAt(j) as TextView
+                    if (!multiple || i == j) selectChip(view, if (multiple) !view.isSelected else i == j)
+                }
+                onChoose(i)
+            }
+            selectChip(chip, i in selected)
+            choices.addView(chip, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(context, 5) })
+        }
+        return HorizontalScrollView(context).apply {
+            isHorizontalScrollBarEnabled = false
+            setPadding(0, dp(context, 5), 0, dp(context, 8))
+            addView(choices)
+            selected.singleOrNull()?.let { index ->
+                val active = choices.getChildAt(index)
+                post { if (active.right > width) scrollTo(active.right - width, 0) }
+            }
+        }
+    }
+
+    enum class Filter(val label: Int) {
+        ALL(R.string.pn_af_filter_all), LOGINS(R.string.pn_af_filter_logins),
+        CARDS(R.string.pn_af_filter_cards), IDENTITIES(R.string.pn_af_filter_identities)
+    }
+
+    fun filterBar(context: Context, selected: Filter, action: (Filter) -> Unit) =
+        chips(context, Filter.entries.map { context.getString(it.label) }, setOf(selected.ordinal)) { action(Filter.entries[it]) }
 
     fun dp(context: Context, value: Int): Int =
         TypedValue.applyDimension(
@@ -101,6 +271,7 @@ internal object AutofillUiChrome {
         subtitle: String?,
         isWebTarget: Boolean,
         onCancel: () -> Unit,
+        navigationLabel: Int = R.string.pn_af_cancel,
     ): LinearLayout {
         val row = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -135,7 +306,7 @@ internal object AutofillUiChrome {
                 text = formatTitle(context, title)
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 16.5f)
                 setTypeface(null, Typeface.BOLD)
-                setTextColor(color(context, R.color.pn_af_text))
+                setTextColor(color(context, R.color.pn_vault_text))
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
             },
@@ -160,7 +331,7 @@ internal object AutofillUiChrome {
                 TextView(context).apply {
                     text = subtitle
                     setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-                    setTextColor(color(context, R.color.pn_af_text_muted))
+                    setTextColor(color(context, R.color.pn_vault_text_muted))
                     maxLines = 1
                     ellipsize = TextUtils.TruncateAt.MIDDLE
                 },
@@ -171,11 +342,13 @@ internal object AutofillUiChrome {
         row.addView(leftStack)
 
         val cancelBtn = TextView(context).apply {
-            text = context.getString(R.string.pn_af_cancel)
+            text = context.getString(navigationLabel)
+            minHeight = dp(context, 40)
+            gravity = Gravity.CENTER
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
             setTypeface(null, Typeface.BOLD)
-            setTextColor(color(context, R.color.pn_af_cancel_text))
-            background = ContextCompat.getDrawable(context, R.drawable.pn_autofill_cancel_bg)
+            setTextColor(color(context, R.color.pn_vault_text_soft))
+            background = roundedFill(color(context, R.color.pn_vault_track), dp(context, 12))
             setPadding(dp(context, 11), dp(context, 6), dp(context, 11), dp(context, 6))
             isClickable = true
             isFocusable = true
@@ -189,7 +362,7 @@ internal object AutofillUiChrome {
         if (title != BRAND_NAME) return title
         val span = SpannableString(BRAND_NAME)
         span.setSpan(
-            ForegroundColorSpan(color(context, R.color.pn_af_brand_blue)),
+            ForegroundColorSpan(color(context, R.color.pn_vault_brand_blue)),
             0,
             BRAND_PREFIX.length,
             Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
@@ -199,14 +372,16 @@ internal object AutofillUiChrome {
 
     fun buildSearchBox(context: Context, hintText: String): EditText = EditText(context).apply {
         importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
-        background = ContextCompat.getDrawable(context, R.drawable.pn_autofill_input_bg)
+        background = surface(context)
         setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_pn_af_search, 0, 0, 0)
         compoundDrawablePadding = dp(context, 8)
         setPadding(dp(context, 12), dp(context, 10), dp(context, 12), dp(context, 10))
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-        setTextColor(color(context, R.color.pn_af_text))
-        setHintTextColor(color(context, R.color.pn_af_text_muted))
+        setTextColor(color(context, R.color.pn_vault_text))
+        setHintTextColor(color(context, R.color.pn_vault_text_muted))
         hint = hintText
+        inputType = privateTextType(InputType.TYPE_CLASS_TEXT)
+        imeOptions = privateImeOptions(imeOptions)
         isSingleLine = true
         layoutParams = LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
@@ -223,7 +398,7 @@ internal object AutofillUiChrome {
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
             setTypeface(null, Typeface.BOLD)
             letterSpacing = 0.06f
-            setTextColor(color(context, R.color.pn_af_text_muted))
+            setTextColor(color(context, R.color.pn_vault_text_muted))
             setPadding(dp(context, 3), dp(context, if (isFirst) 2 else 12), dp(context, 3), dp(context, 7))
         }
 
@@ -233,22 +408,24 @@ internal object AutofillUiChrome {
         subtitle: String,
         isMatchedSite: Boolean,
         badges: List<String> = emptyList(),
+        hostHint: String? = null,
+        preview: View? = null,
+        onInspect: (() -> Unit)? = null,
         onClick: () -> Unit,
     ): LinearLayout {
-        val bgRes = if (isMatchedSite) R.drawable.pn_autofill_tile_match_bg else R.drawable.pn_autofill_tile_bg
         val avatarBg = color(
             context,
-            if (isMatchedSite) R.color.pn_af_avatar_match_bg else R.color.pn_af_avatar_bg,
+            if (isMatchedSite) R.color.pn_vault_track else R.color.pn_vault_surface0,
         )
         val avatarFg = color(
             context,
-            if (isMatchedSite) R.color.pn_af_avatar_match_text else R.color.pn_af_avatar_text,
+            if (isMatchedSite) R.color.pn_vault_accent else R.color.pn_vault_text_soft,
         )
 
         return LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            background = ContextCompat.getDrawable(context, bgRes)
+            background = surface(context, isMatchedSite)
             setPadding(dp(context, 12), dp(context, 11), dp(context, 12), dp(context, 11))
             isClickable = true
             isFocusable = true
@@ -282,7 +459,7 @@ internal object AutofillUiChrome {
                     text = title
                     setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
                     setTypeface(null, Typeface.BOLD)
-                    setTextColor(color(context, R.color.pn_af_text))
+                    setTextColor(color(context, R.color.pn_vault_text))
                     maxLines = 1
                     ellipsize = TextUtils.TruncateAt.END
                 },
@@ -292,7 +469,23 @@ internal object AutofillUiChrome {
                     TextView(context).apply {
                         text = subtitle
                         setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-                        setTextColor(color(context, R.color.pn_af_text_muted))
+                        setTextColor(color(context, R.color.pn_vault_text_muted))
+                        maxLines = 1
+                        ellipsize = TextUtils.TruncateAt.MIDDLE
+                        setPadding(0, dp(context, 1), 0, 0)
+                    },
+                )
+            }
+            if (
+                !hostHint.isNullOrBlank() &&
+                !hostHint.equals(title, ignoreCase = true) &&
+                !hostHint.equals(subtitle, ignoreCase = true)
+            ) {
+                metaCol.addView(
+                    TextView(context).apply {
+                        text = hostHint
+                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+                        setTextColor(color(context, R.color.pn_vault_text_muted))
                         maxLines = 1
                         ellipsize = TextUtils.TruncateAt.MIDDLE
                         setPadding(0, dp(context, 1), 0, 0)
@@ -302,10 +495,17 @@ internal object AutofillUiChrome {
             addView(metaCol)
 
             for (badge in badges) {
-                addView(buildPill(context, badge))
+                metaCol.addView(buildPill(context, badge))
             }
 
-            if (isMatchedSite) {
+            if (preview != null) metaCol.addView(preview)
+            if (onInspect != null) {
+                addView(buildSecondaryActionPill(context, "i", onInspect).apply {
+                    contentDescription = context.getString(R.string.pn_af_filter_logins) + " · " + title
+                    gravity = Gravity.CENTER
+                    minWidth = dp(context, 42)
+                })
+            } else if (isMatchedSite) {
                 addView(
                     ImageView(context).apply {
                         setImageResource(R.drawable.ic_pn_af_chevron)
@@ -323,8 +523,8 @@ internal object AutofillUiChrome {
         this.text = text
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
         setTypeface(null, Typeface.BOLD)
-        setTextColor(color(context, R.color.pn_af_pill_text))
-        background = ContextCompat.getDrawable(context, R.drawable.pn_autofill_pill_bg)
+        setTextColor(color(context, R.color.pn_vault_accent))
+        background = roundedFill(color(context, R.color.pn_vault_track), dp(context, 12))
         setPadding(dp(context, 7), dp(context, 2), dp(context, 7), dp(context, 2))
         layoutParams = LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -349,11 +549,11 @@ internal object AutofillUiChrome {
         onComplete: (String) -> Unit,
     ): PinBoxesHandle {
         val slotCount = 4
-        val surfaceAlt = color(context, R.color.pn_af_surface_alt)
-        val tileBg = color(context, R.color.pn_af_tile_bg)
-        val borderIdle = color(context, R.color.pn_af_input_border)
-        val borderActive = color(context, R.color.pn_af_accent)
-        val textColor = color(context, R.color.pn_af_text)
+        val surfaceAlt = color(context, R.color.pn_vault_surface1)
+        val tileBg = color(context, R.color.pn_vault_surface2)
+        val borderIdle = color(context, R.color.pn_vault_divider)
+        val borderActive = color(context, R.color.pn_vault_accent)
+        val textColor = color(context, R.color.pn_vault_text)
         val radiusPx = dp(context, 12).toFloat()
         val strokeIdle = dp(context, 1).coerceAtLeast(1)
         val strokeActive = dp(context, 2).coerceAtLeast(2)
@@ -380,7 +580,7 @@ internal object AutofillUiChrome {
             contentDescription = contentDesc
             inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
             filters = arrayOf(InputFilter.LengthFilter(slotCount))
-            imeOptions = EditorInfo.IME_ACTION_DONE
+            imeOptions = privateImeOptions(EditorInfo.IME_ACTION_DONE)
             isSingleLine = true
             isCursorVisible = false
             background = null
@@ -466,8 +666,26 @@ internal object AutofillUiChrome {
     fun buildFieldLabel(context: Context, label: String): TextView = TextView(context).apply {
         text = label
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-        setTextColor(color(context, R.color.pn_af_text_muted))
+        setTextColor(color(context, R.color.pn_vault_text_muted))
         setPadding(0, dp(context, 8), 0, dp(context, 4))
+    }
+
+    fun buildPasscode(context: Context, label: String, export: Boolean = false): EditText {
+        val type = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        val input = if (export) buildTextInput(context, "", type, label) else EditText(context).apply {
+            importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
+            background = surface(context)
+            val x = dp(context, 14)
+            val y = dp(context, 12)
+            setPadding(x, y, x, y)
+            setTextColor(color(context, R.color.pn_vault_text))
+            setHintTextColor(color(context, R.color.pn_vault_text_muted))
+            hint = label
+            isSingleLine = true
+            inputType = type
+        }
+        input.imeOptions = privateImeOptions(EditorInfo.IME_ACTION_GO)
+        return input
     }
 
     fun buildTextInput(
@@ -478,14 +696,15 @@ internal object AutofillUiChrome {
     ): EditText = EditText(context).apply {
         importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
         setText(initial)
-        this.inputType = inputType
+        this.inputType = privateTextType(inputType)
+        imeOptions = privateImeOptions(imeOptions)
         hintText?.let { hint = it }
         isSingleLine = true
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-        background = ContextCompat.getDrawable(context, R.drawable.pn_autofill_input_bg)
+        background = surface(context)
         setPadding(dp(context, 12), dp(context, 10), dp(context, 12), dp(context, 10))
-        setTextColor(color(context, R.color.pn_af_text))
-        setHintTextColor(color(context, R.color.pn_af_text_muted))
+        setTextColor(color(context, R.color.pn_vault_text))
+        setHintTextColor(color(context, R.color.pn_vault_text_muted))
     }
 
     fun buildPrimaryButton(
@@ -496,7 +715,7 @@ internal object AutofillUiChrome {
     ): Button = Button(context).apply {
         text = label
         isAllCaps = false
-        background = roundedFill(color(context, R.color.pn_af_accent), dp(context, 10))
+        background = roundedFill(color(context, R.color.pn_vault_accent_fill), dp(context, 10))
         setTextColor(color(context, R.color.pn_af_accent_text))
         layoutParams = LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
@@ -513,9 +732,11 @@ internal object AutofillUiChrome {
         text = label
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
         setTypeface(null, Typeface.BOLD)
-        setTextColor(color(context, R.color.pn_af_pill_text))
-        background = ContextCompat.getDrawable(context, R.drawable.pn_autofill_pill_bg)
+        setTextColor(color(context, R.color.pn_vault_accent))
+        background = roundedFill(color(context, R.color.pn_vault_track), dp(context, 12))
         setPadding(dp(context, 10), dp(context, 6), dp(context, 10), dp(context, 6))
+        minHeight = dp(context, 40)
+        gravity = Gravity.CENTER
         isClickable = true
         isFocusable = true
         setOnClickListener { onClick() }
@@ -544,7 +765,7 @@ internal object AutofillUiChrome {
         val row = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            background = ContextCompat.getDrawable(context, R.drawable.pn_autofill_input_bg)
+            background = surface(context)
             setPadding(dp(context, 12), dp(context, 4), dp(context, 8), dp(context, 4))
         }
         var revealed = false
@@ -553,11 +774,12 @@ internal object AutofillUiChrome {
             setText(initialPassword)
             hint = context.getString(R.string.pn_af_password_placeholder)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-            setTextColor(color(context, R.color.pn_af_text))
-            setHintTextColor(color(context, R.color.pn_af_text_muted))
+            setTextColor(color(context, R.color.pn_vault_text))
+            setHintTextColor(color(context, R.color.pn_vault_text_muted))
             background = null
             isSingleLine = true
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            imeOptions = privateImeOptions(imeOptions)
             transformationMethod = PasswordTransformationMethod.getInstance()
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         }
@@ -567,7 +789,7 @@ internal object AutofillUiChrome {
             text = context.getString(R.string.pn_af_show_password)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
             setTypeface(null, Typeface.BOLD)
-            setTextColor(color(context, R.color.pn_af_accent))
+            setTextColor(color(context, R.color.pn_vault_accent))
             setPadding(dp(context, 8), dp(context, 6), dp(context, 4), dp(context, 6))
             isClickable = true
             isFocusable = true
@@ -592,7 +814,7 @@ internal object AutofillUiChrome {
         val errorView = TextView(context).apply {
             text = context.getString(R.string.pn_af_password_too_long)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-            setTextColor(color(context, R.color.pn_af_danger))
+            setTextColor(color(context, R.color.pn_vault_danger))
             setPadding(dp(context, 2), dp(context, 4), 0, 0)
             visibility = if (initialPassword.length > 1000) View.VISIBLE else View.GONE
         }
@@ -679,7 +901,7 @@ internal object AutofillUiChrome {
                 TextView(context).apply {
                     text = readOnlyPackageLabel
                     setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-                    setTextColor(color(context, R.color.pn_af_text_muted))
+                    setTextColor(color(context, R.color.pn_vault_text_muted))
                     maxLines = 1
                     ellipsize = TextUtils.TruncateAt.MIDDLE
                     setPadding(dp(context, 4), dp(context, 4), dp(context, 4), dp(context, 8))

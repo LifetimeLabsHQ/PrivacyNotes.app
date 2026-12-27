@@ -9,7 +9,8 @@ import { resumeSync } from './sync';
 import { ensureLevel2, MfaCancelledError } from './mfaStep';
 import { registerDevice, revokeDevice } from './devices';
 import { flushPendingShareInbox } from './signOutFinish';
-import { isLivePhrase } from './liveSignIn';
+import { adoptSessionSeal, holdSessionSeal } from './sessionSeal';
+import { acceptSwitchWipe, isLivePhrase } from './liveSignIn';
 import {
   PUBKEY_OWNER_KEY,
   readCachedAccountFlags,
@@ -55,12 +56,19 @@ export function buildDeviceLimit(deps: {
   } = deps;
 
   async function verifiedDeviceSession(pubkey: string) {
-    await ensureLevel2(supabase, { allowLocalUse: vaultOpenRef.current });
-    const live = (await supabase.auth.getSession()).data.session;
-    if (!live || jwtPayloadPubkey(live.access_token) !== pubkey) throw new MfaCancelledError();
-    const session = { accessToken: live.access_token, authUid: live.user.id };
-    sessionRef.current = session;
-    return session;
+    const pending = authStateRef.current;
+    if (pending.status !== 'device_limit_reached' || pending.pubkey !== pubkey) throw new MfaCancelledError();
+    const release = holdSessionSeal(pending.phrase, 'open');
+    try {
+      await ensureLevel2(supabase, { allowLocalUse: vaultOpenRef.current });
+      const live = (await supabase.auth.getSession()).data.session;
+      if (!live || jwtPayloadPubkey(live.access_token) !== pubkey) throw new MfaCancelledError();
+      const session = { accessToken: live.access_token, authUid: live.user.id };
+      sessionRef.current = session;
+      return session;
+    } finally {
+      release();
+    }
   }
 
   async function resolveDeviceLimit(
@@ -164,6 +172,8 @@ export function buildDeviceLimit(deps: {
             prev.status === 'device_limit_reached' && prev.pubkey === target.pubkey
               ? {
                   status: 'device_limit_reached',
+                  priorOwner: target.priorOwner,
+                  afterRegistration: target.afterRegistration,
                   method: target.method,
                   phrase: target.phrase,
                   pubkey: target.pubkey,
@@ -195,6 +205,10 @@ export function buildDeviceLimit(deps: {
         if (pending?.pubkey === target.pubkey) {
           let owner: string | null = null;
           try { owner = localStorage.getItem(PUBKEY_OWNER_KEY); } catch { /* unreadable: the unknown owner a switch can find */ }
+          if (owner !== pending.priorOwner && owner !== target.pubkey) {
+            return { ok: false, error: 'No pending device-limit state.' };
+          }
+          // Both recovery paths must finish pending share and widget wipes before admitting the owner.
           if (owner === pending.priorOwner) await pending.wipe();
           else {
             if (!(await flushPendingShareInbox())) {
@@ -206,6 +220,7 @@ export function buildDeviceLimit(deps: {
           if (!stillAtLimit() || !isLivePhrase(target.phrase)) {
             return { ok: false, error: 'No pending device-limit state.' };
           }
+          acceptSwitchWipe(target.pubkey);
         } else {
           if (!(await flushPendingShareInbox())) {
             return { ok: false, error: 'share_inbox_not_cleared' };
@@ -239,6 +254,11 @@ export function buildDeviceLimit(deps: {
           if (!stillAtLimit() || !isLivePhrase(target.phrase)) {
             return { ok: false, error: 'No pending device-limit state.' };
           }
+        }
+        adoptSessionSeal(target.phrase);
+        await target.afterRegistration?.();
+        if (!stillAtLimit() || !isLivePhrase(target.phrase)) {
+          return { ok: false, error: 'No pending device-limit state.' };
         }
         markRegistered(target.pubkey, target.deviceId);
         // A custodial OAuth user can hit the device limit like anyone

@@ -45,7 +45,7 @@ export interface PersonaIndex {
   personas: ReadonlyMap<string, PersonaSummary>;
   loginsOf(personaId: string): readonly LinkedLogin[];
   /** The live persona a login links to, or null (none, gone, in Trash, or the login is gated). */
-  personaOf(login: Pick<LocalNote, 'id' | 'type' | 'body'>): PersonaSummary | null;
+  personaOf(login: Pick<LocalNote, 'id' | 'type'>): PersonaSummary | null;
   /** Live logins behind the PIN, whose links are not read. */
   gatedLogins: number;
   /** Readable live logins that link the persona, a gated one too (for the trash question only). */
@@ -56,7 +56,7 @@ export interface PersonaIndex {
 
 /** Each distinct non-empty value, newest first by the persona's Modified date,
  *  one per spelling ignoring case (the newest spelling). A gated persona gives none. */
-export interface PersonaChoices {
+interface PersonaChoices {
   gender: readonly string[];
   language: readonly string[];
 }
@@ -158,7 +158,7 @@ export interface FillResult {
 
 /** The label of the custom field a fill writes the persona's username to: not
  *  "Username", which read like the login's own Username / email field above it. */
-export const USERNAME_FIELD_LABEL = 'Persona username';
+const USERNAME_FIELD_LABEL = 'Persona username';
 /** The label an earlier developer build wrote; a fill takes that field over. */
 const EARLIER_USERNAME_FIELD_LABEL = 'Username';
 const isUsernameField = (label: string) => [USERNAME_FIELD_LABEL, EARLIER_USERNAME_FIELD_LABEL].some((l) => label.trim().toLowerCase() === l.toLowerCase());

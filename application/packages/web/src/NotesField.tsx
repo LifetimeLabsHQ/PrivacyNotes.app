@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { NotePencil, PencilSimpleSlash, TextAa } from './icons';
-import { FieldLabel } from './formFields';
+import { FieldLabel, VAULT_MAX } from './formFields';
 import { notesFieldItems, SourceButtons } from './MarkdownSourceBar';
 import { FormatBarContext } from './formatBarContext';
 import { TB_ICON, TipSideContext, ToolbarBtn } from './editorToolbarParts';
@@ -133,6 +133,7 @@ export function NotesField({ label, value, onChange, placeholder, disabled, rows
           placeholder={placeholder}
           disabled={disabled}
           aria-label={label}
+          maxLength={VAULT_MAX.note}
           rows={rows}
           hidden={formatted && !disabled}
           dir="auto"

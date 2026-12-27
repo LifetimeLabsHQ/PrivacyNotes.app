@@ -30,7 +30,7 @@ export function useCustody({
 }) {
   const authRef = useRef(auth);
   authRef.current = auth;
-  const confirmedCustody = useRef<{ pubkey: string; identity: string; value: boolean } | null>(null);
+  const confirmedCustody = useRef<{ pubkey: string; identity: string } | null>(null);
 
   // Custody reconciliation. The custodial_phrases row is the truth; the
   // `app_metadata.custodial` JWT claim is its cache, read so a UI decision needs no
@@ -125,7 +125,7 @@ export function useCustody({
         if (!next || (error as Error).message !== 'store-custodial-phrase failed: already_stored') throw error;
       }
       await custodySession(pubkey, initial.identity);
-      confirmedCustody.current = { pubkey, identity: initial.identity, value: next };
+      confirmedCustody.current = { pubkey, identity: initial.identity };
       // Refresh the mirrored claim. A transient failure leaves the successful
       // server operation in force; the next refresh can reconcile the claim.
       try { await supabase.auth.refreshSession(); } catch { /* retry on next refresh */ }

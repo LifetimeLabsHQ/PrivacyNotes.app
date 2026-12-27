@@ -1,0 +1,29 @@
+<resources>
+    <string name="widget_capture_bar">Barra de captura</string>
+    <string name="widget_quick_pad">Tauler ràpid</string>
+    <string name="widget_search">Cerca o captura...</string>
+    <string name="widget_note">Nota</string>
+    <string name="widget_task">Tasca</string>
+    <string name="widget_journal">Diari</string>
+    <string name="widget_voice">Veu</string>
+    <string name="widget_streak_mood">Ratxa i ànim</string>
+    <string name="widget_streak_one">%1$d dia</string>
+    <string name="widget_streak">%1$d dies</string>
+    <string name="widget_tasks">Tasques d\'avui</string>
+    <string name="widget_no_tasks">No hi ha cap tasca per avui</string>
+    <string name="widget_pinned_note">Nota fixada</string>
+    <string name="widget_choose_note">Tria una nota a Configuració &gt; Aquest dispositiu &gt; Sistema</string>
+    <string name="widget_sign_in">Inicia la sessió a PrivacyNotes</string>
+    <string name="widget_enable">Activa-ho a Configuració &gt; Aquest dispositiu &gt; Sistema</string>
+    <string name="widget_locked">Caixa forta bloquejada</string>
+    <string name="widget_blind_drop">Anota sense desbloquejar</string>
+    <string name="widget_title">Títol (opcional)</string>
+    <string name="widget_text">Què et passa pel cap?</string>
+    <string name="widget_drop">Desa</string>
+    <string name="widget_cancel">Cancel·la</string>
+    <string name="widget_drop_sign_in">Inicia la sessió a PrivacyNotes per fer servir «Anota sense desbloquejar».</string>
+    <string name="widget_full">Obre PrivacyNotes per sincronitzar els elements en cua</string>
+    <string name="widget_title_limit">Escurça el títol o el text i torna-ho a provar.</string>
+    <string name="widget_text_limit">Escurça el títol o el text i torna-ho a provar.</string>
+    <string name="widget_failed">No s\'ha pogut desar a PrivacyNotes</string>
+</resources>

@@ -1,7 +1,7 @@
-import type { Dispatch, MouseEvent, RefObject, SetStateAction } from 'react';
+import { useEffect, useRef, type Dispatch, type MouseEvent, type RefObject, type SetStateAction } from 'react';
 import { useTranslation } from 'react-i18next';
 import { browser } from 'wxt/browser';
-import { Browsers, CaretDown, CreditCard, GearSix, IdentificationCard, Key, LockSimple, NotePencil, Password, Question, Scissors, Terminal } from '@web/icons';
+import { ArrowLeft, Browsers, CaretDown, CreditCard, GearSix, Key, LockSimple, NotePencil, Password, Question, Scissors, ShieldWarning, SignIn, SquaresFour } from '@web/icons';
 import { Button, IconButton } from '@web/ui/Button';
 import { HoverLabel } from '@web/HoverLabel';
 import { Badge } from '@web/ui/feedback';
@@ -10,8 +10,10 @@ import type { ContextMenuItem } from '@web/ContextMenu';
 import { bindingKeyText, keyText } from '@web/shortcutMatch';
 import { SETTINGS_TRACK, settingsSegClass } from '@web/settingsUI';
 import { Brand } from '@web/Brand';
+import type { CopyEntry } from '@notes/shared/extension';
+import { visibleFilters, type WeakRatings } from './vaultShared';
 import type { Connection } from '../connection';
-import { writePrefs, type PopupTab, type TypeFilter } from '../prefs';
+import { isHealthFilter, isLoginFilter, writePrefs, type PopupTab, type TypeFilter } from '../prefs';
 import type { Shortcuts } from '../shortcuts';
 import { HELP_URL, HOME_URL } from '../config';
 import { ADD_LOGIN_KEY, readAddLoginPrefillDraft, type PopupView } from './popupViewState';
@@ -19,7 +21,7 @@ import { ConnectView } from '../../entrypoints/popup/ConnectView';
 import { SettingsView, type ViewPrefs } from '../../entrypoints/popup/SettingsView';
 import { SheetHeader } from '../../entrypoints/popup/Sheet';
 import { ShortcutsView } from '../../entrypoints/popup/ShortcutsView';
-import { KIND_ORDER, TYPE_ICONS, typeLabel as kindLabel } from '../../entrypoints/popup/VaultView';
+import { TYPE_ICONS, typeFilterOrder, typeLabel as kindLabel } from '../../entrypoints/popup/VaultView';
 
 function openHomepage(e: MouseEvent<HTMLAnchorElement>) {
   e.preventDefault();
@@ -30,7 +32,7 @@ function openHomepage(e: MouseEvent<HTMLAnchorElement>) {
  *  28 px, near the Add button's height, linking to privacynotes.app. */
 function HeaderBrand() {
   return (
-    <HoverLabel label="privacynotes.app" position="below-start" className="min-w-0">
+    <HoverLabel label="PrivacyNotes.app" position="below-start" className="min-w-0">
       <a
         href={HOME_URL}
         target="_blank"
@@ -85,7 +87,7 @@ export function DisconnectedShell({ view, setView, viewPrefs, changeView, onConn
   );
 }
 
-export function PopupMainHeader({ connection, bothTabs, shownTab, siteLogins, unlocked, keys, query, setQuery, typeFilter, setTypeFilter, url, tabId, searchRef, searchFocused, setSearchFocused, setFocusNonce, openUnder, pickTab, setView, lockVault }: {
+export function PopupMainHeader({ connection, bothTabs, shownTab, siteLogins, unlocked, keys, query, setQuery, typeFilter, setTypeFilter, filterEntries, ratings, url, tabId, searchRef, addBtnRef, menuOpen, searchFocused, setSearchFocused, setFocusNonce, openUnder, setMenuItems, pickTab, setView, lockVault }: {
   connection: Connection;
   bothTabs: boolean;
   shownTab: PopupTab;
@@ -95,34 +97,107 @@ export function PopupMainHeader({ connection, bothTabs, shownTab, siteLogins, un
   query: string;
   setQuery: Dispatch<SetStateAction<string>>;
   typeFilter: TypeFilter;
+  filterEntries?: readonly CopyEntry[];
+  ratings: WeakRatings;
   setTypeFilter: Dispatch<SetStateAction<TypeFilter>>;
   url: string;
   tabId: number | null;
   searchRef: RefObject<HTMLInputElement | null>;
+  addBtnRef?: RefObject<HTMLButtonElement | null>;
+  menuOpen?: boolean;
   searchFocused: boolean;
   setSearchFocused: Dispatch<SetStateAction<boolean>>;
   setFocusNonce: Dispatch<SetStateAction<number>>;
-  openUnder: (el: HTMLElement | null, items: ContextMenuItem[]) => void;
+  openUnder: (el: HTMLElement | null, items: ContextMenuItem[], altItems?: ContextMenuItem[]) => void;
+  setMenuItems?: (items: ContextMenuItem[], keyboard?: boolean) => void;
   pickTab: (next: PopupTab) => void;
   setView: Dispatch<SetStateAction<PopupView>>;
   lockVault: () => Promise<void>;
 }) {
   const { t } = useTranslation('extension');
+  const filterPageRef = useRef<'root' | 'health' | null>(null);
   const typeLabel = (f: TypeFilter) => kindLabel(f, t);
-  const typeItems = (): ContextMenuItem[] =>
-    (['all', ...KIND_ORDER] as const).flatMap((f, i): ContextMenuItem[] => {
+
+  const visible = visibleFilters(typeFilterOrder(), filterEntries ?? [], typeFilter, ratings);
+  const rootFilters = visible.filter((f) => !isHealthFilter(f));
+  const healthFilters = visible.filter((f) => isHealthFilter(f));
+
+  const buildHealthItems = (): ContextMenuItem[] => [
+    {
+      label: t('common:actions.back'),
+      icon: <ArrowLeft className="rtl:-scale-x-100" />,
+      isBack: true,
+      stayOpen: true,
+      onSelect: () => {
+        filterPageRef.current = 'root';
+        setMenuItems?.(buildRootItems(true), true);
+      },
+    },
+    { type: 'separator' },
+    ...healthFilters.map((f, idx): ContextMenuItem => {
+      const Glyph = TYPE_ICONS[f];
+      return {
+        label: typeLabel(f),
+        wrap: true,
+        icon: <Glyph />,
+        checked: typeFilter === f,
+        initialFocus: idx === 0,
+        onSelect: () => {
+          filterPageRef.current = null;
+          setTypeFilter(f);
+          void writePrefs({ typeFilter: f });
+        },
+      };
+    }),
+  ];
+
+  const buildRootItems = (focusHealth = false): ContextMenuItem[] => {
+    const items = rootFilters.flatMap((f, i, filters): ContextMenuItem[] => {
       const Glyph = TYPE_ICONS[f];
       const row: ContextMenuItem = {
         label: typeLabel(f),
         icon: <Glyph />,
         checked: typeFilter === f,
         onSelect: () => {
+          filterPageRef.current = null;
           setTypeFilter(f);
           void writePrefs({ typeFilter: f });
         },
       };
-      return i === 1 ? [{ type: 'separator' }, row] : [row];
+      const divider = isLoginFilter(f) && !isLoginFilter(filters[i - 1]);
+      return divider ? [{ type: 'separator' }, row] : [row];
     });
+    if (healthFilters.length > 0) {
+      items.push(
+        { type: 'separator' },
+        {
+          label: t('notes:vaultFilter.healthChecks'),
+          icon: <ShieldWarning />,
+          checked: isHealthFilter(typeFilter),
+          trailingCaret: true,
+          stayOpen: true,
+          initialFocus: focusHealth,
+          onSelect: () => {
+            filterPageRef.current = 'health';
+            setMenuItems?.(buildHealthItems(), true);
+          },
+        },
+      );
+    }
+    return items;
+  };
+
+  useEffect(() => {
+    if (!menuOpen) {
+      filterPageRef.current = null;
+      return;
+    }
+    if (filterPageRef.current === 'health' && healthFilters.length === 0) {
+      filterPageRef.current = 'root';
+      setMenuItems?.(buildRootItems(false), true);
+    }
+  });
+
   const addItems = (): ContextMenuItem[] => {
     const items: ContextMenuItem[] = [];
     if (connection.logins) {
@@ -137,9 +212,18 @@ export function PopupMainHeader({ connection, bothTabs, shownTab, siteLogins, un
             });
           },
         },
+        {
+          label: t('auth:loginForm.oauth'),
+          icon: <SignIn />,
+          onSelect: () => setView({ kind: 'addLogin', oauth: true }),
+        },
         { label: t('shell:vaultItem.badgeCard'), icon: <CreditCard />, onSelect: () => setView({ kind: 'addCard' }) },
-        { label: t('shell:vaultItem.badgeIdentity'), icon: <IdentificationCard />, onSelect: () => setView({ kind: 'addIdentity' }) },
-        { label: t('shell:vaultItem.badgeSshKey'), icon: <Terminal />, onSelect: () => setView({ kind: 'addSsh' }) },
+        {
+          label: t('auth:loginForm.signInMore'),
+          icon: <SquaresFour />,
+          trailingCaret: true,
+          onSelect: () => setView({ kind: 'vaultMore' }),
+        },
       );
     }
     if (connection.logins && connection.clips) items.push({ type: 'separator' });
@@ -203,13 +287,23 @@ export function PopupMainHeader({ connection, bothTabs, shownTab, siteLogins, un
           value={query}
           onChange={setQuery}
           inputRef={searchRef}
-          placeholder={!unlocked ? t('vault.unlockToSearch') : typeFilter === 'all' ? t('vault.search') : t('vault.searchKind', { kind: typeLabel(typeFilter).toLowerCase() })}
+          placeholder={!unlocked ? t('vault.unlockToSearch') : typeFilter === 'all' || isHealthFilter(typeFilter) ? t('vault.search') : t('vault.searchKind', { kind: typeFilter === 'totp' || typeFilter === 'oauth' ? typeLabel(typeFilter) : typeLabel(typeFilter).toLowerCase() })}
           ariaLabel={t('vault.search')}
         />
       </HoverLabel>
-      <Button icon={<CaretDown aria-hidden="true" />} onClick={(e) => openUnder(e.currentTarget, typeItems())} aria-haspopup="menu" className="shrink-0 max-w-[45%] bg-surface-2 shadow-xs">
-        <span className="truncate">{typeLabel(typeFilter)}</span>
-      </Button>
+      {filterEntries && (filterEntries.length > 0 || typeFilter !== 'all') && (
+        <Button
+          icon={<CaretDown aria-hidden="true" />}
+          onClick={(e) => {
+            filterPageRef.current = 'root';
+            openUnder(e.currentTarget, buildRootItems(false), healthFilters.length > 0 ? buildHealthItems() : undefined);
+          }}
+          aria-haspopup="menu"
+          className="shrink-0 max-w-[55%] bg-surface-2 shadow-xs"
+        >
+          <span className="truncate">{typeLabel(typeFilter)}</span>
+        </Button>
+      )}
     </div>
   );
 
@@ -221,7 +315,7 @@ export function PopupMainHeader({ connection, bothTabs, shownTab, siteLogins, un
       <header className="flex items-center gap-1.5 px-2.5 py-2 border-b border-divider bg-surface-0">
         {bothTabs ? (
           <>
-            <HoverLabel label="privacynotes.app" position="below-start" className="shrink-0">
+            <HoverLabel label="PrivacyNotes.app" position="below-start" className="shrink-0">
               <a
                 href={HOME_URL}
                 target="_blank"
@@ -243,10 +337,14 @@ export function PopupMainHeader({ connection, bothTabs, shownTab, siteLogins, un
           {(connection.logins || connection.clips) && (
             <HoverLabel label={t('common:actions.add')} position="below" className="shrink-0">
               <Button
+                ref={addBtnRef}
                 action="add"
                 aria-label={t('common:actions.add')}
                 aria-haspopup="menu"
-                onClick={(e) => openUnder(e.currentTarget, addItems())}
+                onClick={(e) => {
+                  filterPageRef.current = null;
+                  openUnder(e.currentTarget, addItems());
+                }}
                 className="!px-2 !py-1.5 !gap-0.5"
               >
                 <CaretDown aria-hidden="true" className="shrink-0" />

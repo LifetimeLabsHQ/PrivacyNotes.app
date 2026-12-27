@@ -5,6 +5,7 @@
  */
 import type * as Ort from 'onnxruntime-web/wasm';
 import { PaddleOcrService } from 'ppu-paddle-ocr/web';
+import { MAX_CANVAS_PIXELS, OCR_MAX_SIDE } from './ocrLimits';
 import type { Engine } from './pluginWorker';
 
 export type OcrScript = 'base' | 'eslav' | 'arabic' | 'th' | 'korean';
@@ -21,8 +22,23 @@ export function arabicLine(line: string): string {
   return [...line].reverse().join('').replace(LTR_RUN, (run) => [...run].reverse().join(''));
 }
 
-/** The two model sessions of a service: the library keeps them as fields after `initialize()` (ppu-paddle-ocr 6.7.1). */
+/** The failure wrapper relies on these fields after `initialize()`. See ocrEngineRead.test.ts. */
 type Sessions = { detectionSession: Ort.InferenceSession | null; recognitionSession: Ort.InferenceSession | null };
+
+async function pictureCanvas(image: ArrayBuffer): Promise<OffscreenCanvas> {
+  const bitmap = await createImageBitmap(new Blob([image]));
+  try {
+    const { width, height } = bitmap;
+    const scale = Math.min(1, Math.sqrt(MAX_CANVAS_PIXELS / (width * height)), OCR_MAX_SIDE / Math.max(width, height));
+    const canvas = new OffscreenCanvas(Math.max(1, Math.floor(width * scale)), Math.max(1, Math.floor(height * scale)));
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    if (!ctx) throw new Error('bad-image');
+    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    return canvas;
+  } finally {
+    bitmap.close();
+  }
+}
 
 /** The file keys the main thread sends: `det`, and `rec-<script>` and `dict-<script>` for each script. */
 export async function load(files: Record<string, ArrayBuffer>, ort: typeof Ort): Promise<Engine> {
@@ -69,7 +85,7 @@ export async function load(files: Record<string, ArrayBuffer>, ort: typeof Ort):
       progress(0, 1);
       const svc = await service(script);
       failure = null;
-      const result = await svc.recognize(image, { noCache: true });
+      const result = await svc.recognize(await pictureCanvas(image), { noCache: true });
       if (failure) throw failure instanceof Error ? failure : new Error('failed');
       progress(1, 1);
       const text = script === 'arabic' ? result.text.split('\n').map(arabicLine).join('\n') : result.text;

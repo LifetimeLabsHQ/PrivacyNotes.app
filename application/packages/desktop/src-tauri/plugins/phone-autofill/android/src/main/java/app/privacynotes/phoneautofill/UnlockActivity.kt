@@ -8,14 +8,10 @@ import android.os.Bundle
 import android.service.autofill.Dataset
 import android.service.autofill.Field
 import android.service.autofill.Presentations
-import android.text.Editable
-import android.text.InputType
-import android.text.TextWatcher
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
-import android.view.WindowManager
 import android.view.autofill.AutofillId
 import android.view.autofill.AutofillManager
 import android.view.autofill.AutofillValue
@@ -28,12 +24,15 @@ import android.widget.LinearLayout
 import android.widget.RemoteViews
 import android.widget.ScrollView
 import android.widget.TextView
+import androidx.activity.OnBackPressedCallback
 import androidx.annotation.RequiresApi
 import androidx.appcompat.app.AlertDialog
-import androidx.appcompat.app.AppCompatActivity
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
+import androidx.core.widget.doAfterTextChanged
+import app.privacynotes.phoneautofill.AutofillUiChrome as Ui
+import app.privacynotes.phoneautofill.AutofillUiChrome.Filter
 import java.util.concurrent.Executors
 
 /**
@@ -42,9 +41,10 @@ import java.util.concurrent.Executors
  * falls back to the app PIN / passcode (never the Android lockscreen PIN).
  */
 @RequiresApi(Build.VERSION_CODES.O)
-class UnlockActivity : AppCompatActivity() {
+class UnlockActivity : AutofillActivity() {
     private val worker = Executors.newSingleThreadExecutor()
     private lateinit var store: FillStore
+    private lateinit var outboxSession: java.io.Closeable
     private lateinit var cardContainer: LinearLayout
 
     private var callingPackage: String = ""
@@ -60,36 +60,65 @@ class UnlockActivity : AppCompatActivity() {
 
     private var requestToken: String? = null
     private var meta: FillMeta? = null
-    private var unlockedItems: List<FillLoginEntry> = emptyList()
+    private var unlocked: FillCopyPayload? = null
+    private var checkoutFields: List<ParsedField> = emptyList()
+    private var backAction: (() -> Unit)? = null
+    private var filter = Filter.ALL
+    private var search = ""
+    private val target get() = webHost ?: callingPackage
+    private val canSave get() = !meta?.inboxPublicB64.isNullOrBlank() && activeFillKey != null
     private var activeFillKey: ByteArray? = null
     private var busy: Boolean = false
+    private var biometricInFlight: Boolean = false
     private var autoBioAttempted: Boolean = false
     private var pinFallbackInput: EditText? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        // Set FLAG_SECURE before any view attaches so screenshots and recents never leak secrets.
-        window.setFlags(
-            WindowManager.LayoutParams.FLAG_SECURE,
-            WindowManager.LayoutParams.FLAG_SECURE,
-        )
+        // Set FLAG_SECURE on release builds before any view attaches so screenshots and recents never leak secrets.
+        applyAutofillFlagSecure(this)
         super.onCreate(savedInstanceState)
 
         store = FillStore.forApp(this)
+        outboxSession = store.beginOutboxSession()
         if (!readRequestFromVault()) {
             finishCancelled()
             return
         }
         buildRootShell()
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() = backAction?.invoke() ?: finishCancelled()
+        })
 
         meta = store.readMeta()
         renderInitialState()
     }
 
+    override fun onStop() {
+        super.onStop()
+        if (shouldTearDownOnStop(isChangingConfigurations, unlocked != null, activeFillKey != null, biometricInFlight)) {
+            unlocked = null
+            backAction = null
+            pinFallbackInput?.text?.clear()
+            pinFallbackInput = null
+            search = ""
+            if (::cardContainer.isInitialized) cardContainer.removeAllViews()
+            clearActiveFillKey()
+            if (!isFinishing) finishCancelled()
+        }
+    }
+
     override fun onDestroy() {
         super.onDestroy()
-        unlockedItems = emptyList()
+        unlocked = null
+        backAction = null
+        pinFallbackInput?.text?.clear()
+        pinFallbackInput = null
+        initialUsername = ""
+        search = ""
+        if (::cardContainer.isInitialized) cardContainer.removeAllViews()
         clearActiveFillKey()
         worker.shutdownNow()
+        outboxSession.close()
     }
 
     private fun clearActiveFillKey() {
@@ -109,6 +138,7 @@ class UnlockActivity : AppCompatActivity() {
         usernameIds = pending.usernameIds
         passwordIds = pending.passwordIds
         otpIds = pending.otpIds
+        checkoutFields = pending.checkoutFields
         inlineSpecs = pending.inlineSpecs
         initialUsername = pending.initialUsername
         return true
@@ -127,8 +157,8 @@ class UnlockActivity : AppCompatActivity() {
 
         cardContainer = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = ContextCompat.getDrawable(this@UnlockActivity, R.drawable.pn_autofill_card_bg)
-            setPadding(dp(20), dp(18), dp(20), dp(18))
+            background = Ui.roundedFill(color(R.color.pn_vault_surface0), dp(22))
+            setPadding(dp(14), dp(16), dp(14), dp(16))
             isClickable = true
             layoutParams = FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -221,6 +251,7 @@ class UnlockActivity : AppCompatActivity() {
             executor,
             object : BiometricPrompt.AuthenticationCallback() {
                 override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                    biometricInFlight = false
                     val unlockedCipher = result.cryptoObject?.cipher
                     if (unlockedCipher == null) {
                         cardContainer.visibility = View.VISIBLE
@@ -240,19 +271,7 @@ class UnlockActivity : AppCompatActivity() {
                         try {
                             val sealed = PnBase64.decode(bioWrap.sealed)
                             fillKey = unlockedCipher.doFinal(sealed)
-                            val items = store.loadUnlockedLogins(fillKey, account)
-                            val keyCopy = fillKey.copyOf()
-                            runOnUiThread {
-                                busy = false
-                                // Dismissed while unlocking: onDestroy already ran, so this copy is the last one.
-                                if (isFinishing || isDestroyed) {
-                                    FillCrypto.zeroize(keyCopy)
-                                    return@runOnUiThread
-                                }
-                                clearActiveFillKey()
-                                activeFillKey = keyCopy
-                                handleUnlocked(items)
-                            }
+                            loadAndDeliver(fillKey, account)
                         } catch (_: Exception) {
                             runOnUiThread {
                                 busy = false
@@ -273,6 +292,7 @@ class UnlockActivity : AppCompatActivity() {
                 }
 
                 override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                    biometricInFlight = false
                     // Also fires when the user taps the PIN/passcode fallback or cancels biometrics.
                     if (!hasSecretWrap) {
                         finishCancelled()
@@ -295,13 +315,19 @@ class UnlockActivity : AppCompatActivity() {
             .setNegativeButtonText(negativeText)
             .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
             .build()
-        prompt.authenticate(info, BiometricPrompt.CryptoObject(cipher))
+        biometricInFlight = true
+        try {
+            prompt.authenticate(info, BiometricPrompt.CryptoObject(cipher))
+        } catch (e: Exception) {
+            biometricInFlight = false
+            throw e
+        }
     }
 
     private fun renderHeader(title: String, subtitle: String? = null) {
         val isWeb = isVerifiedBrowser && !webHost.isNullOrBlank()
         cardContainer.addView(
-            AutofillUiChrome.buildBrandHeader(
+            Ui.buildBrandHeader(
                 context = this,
                 title = title,
                 subtitle = subtitle,
@@ -331,7 +357,7 @@ class UnlockActivity : AppCompatActivity() {
             TextView(this).apply {
                 text = body
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-                setTextColor(if (danger) color(R.color.pn_af_danger) else color(R.color.pn_af_text_muted))
+                setTextColor(if (danger) color(R.color.pn_vault_danger) else color(R.color.pn_vault_text_muted))
                 setPadding(0, dp(12), 0, dp(16))
             }
         )
@@ -339,7 +365,7 @@ class UnlockActivity : AppCompatActivity() {
             Button(this).apply {
                 text = getString(R.string.pn_af_done)
                 isAllCaps = false
-                background = AutofillUiChrome.roundedFill(color(R.color.pn_af_accent), dp(10))
+                background = Ui.roundedFill(color(R.color.pn_vault_accent_fill), dp(10))
                 setTextColor(color(R.color.pn_af_accent_text))
                 setOnClickListener { finishCancelled() }
             }
@@ -363,7 +389,7 @@ class UnlockActivity : AppCompatActivity() {
             val bioBtn = Button(this).apply {
                 text = getString(R.string.pn_af_unlock_with_fingerprint)
                 isAllCaps = false
-                background = AutofillUiChrome.roundedFill(color(R.color.pn_af_accent), dp(10))
+                background = Ui.roundedFill(color(R.color.pn_vault_accent_fill), dp(10))
                 setTextColor(color(R.color.pn_af_accent_text))
                 layoutParams = LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
@@ -392,7 +418,7 @@ class UnlockActivity : AppCompatActivity() {
                 TextView(this).apply {
                     text = promptLabel
                     setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-                    setTextColor(color(R.color.pn_af_text_muted))
+                    setTextColor(color(R.color.pn_vault_text_muted))
                     gravity = if (isPasscode) Gravity.START else Gravity.CENTER_HORIZONTAL
                     setPadding(0, dp(16), 0, dp(8))
                 }
@@ -400,20 +426,10 @@ class UnlockActivity : AppCompatActivity() {
 
             val input: EditText
             if (isPasscode) {
-                input = EditText(this).apply {
-                    importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
-                    background = ContextCompat.getDrawable(this@UnlockActivity, R.drawable.pn_autofill_input_bg)
-                    setPadding(dp(14), dp(12), dp(14), dp(12))
-                    setTextColor(color(R.color.pn_af_text))
-                    setHintTextColor(color(R.color.pn_af_text_muted))
-                    hint = promptLabel
-                    isSingleLine = true
-                    inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-                    imeOptions = EditorInfo.IME_ACTION_GO
-                }
+                input = Ui.buildPasscode(this, promptLabel)
                 cardContainer.addView(input)
             } else {
-                val pinBoxes = AutofillUiChrome.buildPinBoxes(
+                val pinBoxes = Ui.buildPinBoxes(
                     context = this,
                     contentDesc = promptLabel,
                     isBusy = { busy },
@@ -435,7 +451,7 @@ class UnlockActivity : AppCompatActivity() {
                     TextView(this).apply {
                         text = errText
                         setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-                        setTextColor(color(R.color.pn_af_danger))
+                        setTextColor(color(R.color.pn_vault_danger))
                         gravity = if (isPasscode) Gravity.START else Gravity.CENTER_HORIZONTAL
                         setPadding(0, dp(10), 0, 0)
                     }
@@ -446,7 +462,7 @@ class UnlockActivity : AppCompatActivity() {
                 val submitBtn = Button(this).apply {
                     text = getString(R.string.pn_af_unlock_title)
                     isAllCaps = false
-                    background = AutofillUiChrome.roundedFill(color(R.color.pn_af_accent), dp(10))
+                    background = Ui.roundedFill(color(R.color.pn_vault_accent_fill), dp(10))
                     setTextColor(color(R.color.pn_af_accent_text))
                     layoutParams = LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT,
@@ -478,7 +494,7 @@ class UnlockActivity : AppCompatActivity() {
                 TextView(this).apply {
                     text = note
                     setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-                    setTextColor(color(R.color.pn_af_text_muted))
+                    setTextColor(color(R.color.pn_vault_text_muted))
                     setPadding(0, dp(10), 0, 0)
                 }
             )
@@ -490,51 +506,49 @@ class UnlockActivity : AppCompatActivity() {
         if (!isPasscode && secret.length != 4) return
         busy = true
         worker.execute {
-            var fillKey: ByteArray? = null
-            try {
-                fillKey = store.unlockWithSecret(secret, account)
-                val items = store.loadUnlockedLogins(fillKey, account)
-                val keyCopy = fillKey.copyOf()
-                runOnUiThread {
+            runSecretUnlock(store, secret, account,
+                onRetry = { remaining ->
                     busy = false
-                    // Dismissed while unlocking: onDestroy already ran, so this copy is the last one.
-                    if (isFinishing || isDestroyed) {
-                        FillCrypto.zeroize(keyCopy)
-                        return@runOnUiThread
-                    }
-                    clearActiveFillKey()
-                    activeFillKey = keyCopy
-                    handleUnlocked(items)
-                }
-            } catch (e: WrongSecretException) {
-                runOnUiThread {
-                    busy = false
-                    renderUnlockForm(account, isPasscode, hasSecretWrap = true, hasBio = hasBio, remainingTries = e.remaining)
-                }
-            } catch (_: LockedOutException) {
-                runOnUiThread {
+                    val hasSecret = remaining != null || store.secretWrapFile.isFile
+                    renderUnlockForm(account, isPasscode, hasSecret, hasBio, remaining)
+                },
+                onLockout = {
                     busy = false
                     meta = store.readMeta()
-                    renderNotice(
-                        getString(R.string.pn_af_locked_out_title),
-                        getString(R.string.pn_af_locked_out_body),
-                        danger = true,
-                    )
-                }
-            } catch (_: Exception) {
-                runOnUiThread {
-                    busy = false
-                    renderUnlockForm(account, isPasscode, hasSecretWrap = store.secretWrapFile.isFile, hasBio = hasBio, remainingTries = null)
-                }
-            } finally {
-                FillCrypto.zeroize(fillKey)
+                    renderNotice(getString(R.string.pn_af_locked_out_title), getString(R.string.pn_af_locked_out_body), danger = true)
+                },
+            ) { fillKey ->
+                loadAndDeliver(fillKey, account)
             }
         }
     }
 
-    private fun handleUnlocked(items: List<FillLoginEntry>) {
-        unlockedItems = items
-        val fillable = items.filter(::canPopulateRequestedFields)
+    private fun loadAndDeliver(fillKey: ByteArray, account: String) {
+        val items = store.loadUnlockedPayload(fillKey, account)
+        val keyCopy = fillKey.copyOf()
+        runOnUiThread {
+            busy = false
+            // Dismissed while unlocking: onDestroy already ran, so this copy is the last one.
+            if (isFinishing || isDestroyed) {
+                FillCrypto.zeroize(keyCopy)
+                return@runOnUiThread
+            }
+            clearActiveFillKey()
+            activeFillKey = keyCopy
+            handleUnlocked(items)
+        }
+    }
+
+    private fun handleUnlocked(payload: FillCopyPayload) {
+        unlocked = payload
+        if (checkoutFields.any { it.kind.isCard }) filter = Filter.CARDS
+        else if (checkoutFields.any { it.kind != ParsedFieldKind.EMAIL }) filter = Filter.IDENTITIES
+        showPicker(initial = true)
+    }
+
+    private fun showPicker(initial: Boolean = false) {
+        val payload = unlocked ?: return
+        val fillable = payload.items.filter(::canPopulateRequestedFields)
         val siteMatches: List<FillLoginEntry>
         val unpinnedManual: List<FillLoginEntry>
         val canAutoFillSingle: Boolean
@@ -565,234 +579,166 @@ class UnlockActivity : AppCompatActivity() {
         }
 
         if (canAutoFillSingle) {
-            val single = siteMatches.first()
-            if (buildConcreteDataset(single, inlineSpecs.firstOrNull(), copyTotpNow = false) != null) {
-                clearActiveFillKey()
-                completeWithLogin(single)
+            if (initial && allowAutomaticLogin(checkoutFields, passwordIds.isNotEmpty())) {
+                completeWithLogin(siteMatches.first())
                 return
             }
         }
 
-        renderLoginPicker(siteMatches, unpinnedManual, fillable)
+        renderLoginPicker(siteMatches, unpinnedManual, payload)
     }
 
     private fun canPopulateRequestedFields(entry: FillLoginEntry): Boolean {
         if (usernameIds.isNotEmpty() && entry.username.isNotEmpty()) return true
         if (passwordIds.isNotEmpty() && entry.password.isNotEmpty()) return true
-        if (otpIds.isNotEmpty() && TotpGenerator.parse(entry.totp) != null) return true
+        if (otpIds.isNotEmpty() && TotpGenerator.hasCode(entry.totp)) return true
         return false
     }
 
+    internal fun showSheet(
+        title: String, body: View, back: () -> Unit, subtitle: String? = target, footer: View? = null,
+    ) {
+        backAction = back
+        cardContainer.removeAllViews()
+        cardContainer.addView(Ui.buildBrandHeader(this, title, subtitle, isVerifiedBrowser, back, R.string.pn_af_back))
+        cardContainer.addView(ScrollView(this).apply { addView(body) },
+            LinearLayout.LayoutParams(-1, -2, 1f).apply { topMargin = dp(10) })
+        if (footer != null) cardContainer.addView(footer)
+    }
+
+    internal fun openGenerator(
+        site: String? = webHost,
+        mode: AutofillGeneratorSheet.Mode = AutofillGeneratorSheet.Mode.PASSWORD,
+        use: ((String) -> Unit)? = null,
+    ) {
+        // Keep drafts in the detached form, never in a Bundle or an Intent.
+        val previous = List(cardContainer.childCount) { cardContainer.getChildAt(it) }
+        val previousBack = backAction
+        val back = {
+            cardContainer.removeAllViews()
+            previous.forEach { cardContainer.addView(it) }
+            backAction = previousBack
+        }
+        AutofillGeneratorSheet(this, meta?.isPro == true, site, unlocked?.aliasConfig, back, use).show(mode)
+    }
+
     private fun renderLoginPicker(
-        exactMatches: List<FillLoginEntry>,
-        unpinnedManual: List<FillLoginEntry>,
-        allItems: List<FillLoginEntry>,
+        matches: List<FillLoginEntry>, manual: List<FillLoginEntry>, payload: FillCopyPayload,
     ) {
+        backAction = null
         cardContainer.visibility = View.VISIBLE
         pinFallbackInput = null
         cardContainer.removeAllViews()
-        val targetLabel = webHost ?: callingPackage.ifBlank { null }
-        renderHeader(getString(R.string.pn_af_title), targetLabel)
-        val canAddLogin = !meta?.inboxPublicB64.isNullOrBlank() && activeFillKey != null
-
-        val searchBox = AutofillUiChrome.buildSearchBox(this, getString(R.string.pn_af_search_placeholder))
+        val header = Ui.buildBrandHeader(this, getString(R.string.pn_af_title), target, isVerifiedBrowser, ::finishCancelled)
+        cardContainer.addView(header)
+        val actions = Ui.row(this).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply { topMargin = dp(10) }
+        }
+        actions.addView(
+            Ui.buildSecondaryActionPill(this, getString(R.string.pn_af_generator_title)) { openGenerator() },
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                if (canSave) marginEnd = dp(8)
+            },
+        )
+        if (canSave) {
+            actions.addView(
+                Ui.buildSecondaryActionPill(this, "+ " + getString(R.string.pn_af_add_login)) { editLogin(null) }.apply {
+                    contentDescription = getString(R.string.pn_af_add_login)
+                },
+                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
+            )
+        }
+        cardContainer.addView(actions)
+        val searchBox = Ui.buildSearchBox(this, getString(android.R.string.search_go))
+        searchBox.setText(search)
         cardContainer.addView(searchBox)
-
-        if (canAddLogin) {
-            val addTopBtn = AutofillUiChrome.buildSecondaryActionPill(
-                this,
-                "+ ${getString(R.string.pn_af_add_login)}",
-            ) {
-                renderAddLoginForm(exactMatches, unpinnedManual, allItems)
-            }
-            addTopBtn.layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-            ).apply { bottomMargin = dp(8) }
-            cardContainer.addView(addTopBtn)
+        val list = Ui.column(this).apply {
+            background = Ui.roundedFill(color(R.color.pn_vault_surface1), dp(14))
+            setPadding(dp(5), 0, dp(5), 0)
         }
-
-        val listContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val scroll = ScrollView(this).apply {
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                dp(340),
-            )
-            addView(listContainer)
+        val scroll = ScrollView(this).apply { addView(list) }
+        val browser = AutofillFieldBrowserSheet(this, checkoutFields) { showPicker() }
+        val marked = (matches + manual).map { it.item }.toSet()
+        val remaining = SiteMatcher.sortedForDisplay(payload.items.filterNot { it.item in marked })
+        fun populate() {
+            searchBox.hint = when (filter) {
+                Filter.ALL -> getString(android.R.string.search_go)
+                Filter.LOGINS -> getString(R.string.pn_af_search_placeholder)
+                else -> getString(android.R.string.search_go) + " · " + getString(filter.label)
+            }
+            list.removeAllViews()
+            scroll.scrollTo(0, 0)
+            val q = search.trim()
+            fun section(title: Int, items: List<FillLoginEntry>, matched: Boolean = false) {
+                val rows = SiteMatcher.searchLogins(items, q, 80)
+                if (rows.isEmpty()) return
+                list.addView(Ui.buildSectionHeader(this, getString(title), list.childCount == 0))
+                rows.forEach { list.addView(loginRow(it, matched)) }
+            }
+            if (filter == Filter.ALL || filter == Filter.LOGINS) {
+                section(R.string.pn_af_for_this_site, matches, true)
+                section(R.string.pn_af_pin_app_confirm_title, manual)
+                section(R.string.pn_af_all_logins, remaining)
+            }
+            if (filter == Filter.ALL || filter == Filter.CARDS) browser.cards(list, payload.cards, q, filter == Filter.CARDS)
+            if (filter == Filter.ALL || filter == Filter.IDENTITIES) browser.identities(list, payload.identities, q, filter == Filter.IDENTITIES)
+            if (list.childCount == 0) list.addView(Ui.buildFieldLabel(this, getString(R.string.pn_af_no_matches)))
         }
-        cardContainer.addView(scroll)
-
-        fun populate(query: String) {
-            listContainer.removeAllViews()
-            val q = query.trim()
-            val filteredMatches = if (q.isEmpty()) exactMatches else SiteMatcher.searchLogins(exactMatches, q)
-            val filteredUnpinned = if (q.isEmpty()) unpinnedManual else SiteMatcher.searchLogins(unpinnedManual, q)
-            val matchIds = (filteredMatches + filteredUnpinned).map { it.item }.toSet()
-            val filteredAll = SiteMatcher.sortedForDisplay(
-                (if (q.isEmpty()) allItems else SiteMatcher.searchLogins(allItems, q))
-                    .filter { !matchIds.contains(it.item) }
-            ).take(80)
-
-            var hasSection = false
-            if (filteredMatches.isNotEmpty()) {
-                val secTitle = getString(R.string.pn_af_for_this_site)
-                listContainer.addView(AutofillUiChrome.buildSectionHeader(this, secTitle, isFirst = !hasSection))
-                hasSection = true
-                for (entry in filteredMatches) {
-                    listContainer.addView(loginRow(entry, isMatchedSite = true) { completeWithLogin(entry) })
-                }
-            }
-
-            if (filteredUnpinned.isNotEmpty()) {
-                listContainer.addView(
-                    AutofillUiChrome.buildSectionHeader(
-                        this,
-                        getString(R.string.pn_af_pin_app_confirm_title),
-                        isFirst = !hasSection,
-                    ),
-                )
-                hasSection = true
-                for (entry in filteredUnpinned) {
-                    listContainer.addView(loginRow(entry, isMatchedSite = false) { confirmAndFillUnpinned(entry) })
-                }
-            }
-
-            if (filteredAll.isNotEmpty()) {
-                listContainer.addView(
-                    AutofillUiChrome.buildSectionHeader(
-                        this,
-                        getString(R.string.pn_af_all_logins),
-                        isFirst = !hasSection,
-                    ),
-                )
-                for (entry in filteredAll) {
-                    listContainer.addView(loginRow(entry, isMatchedSite = false) { completeWithLogin(entry) })
-                }
-            }
-
-            if (filteredMatches.isEmpty() && filteredUnpinned.isEmpty() && filteredAll.isEmpty()) {
-                listContainer.addView(
-                    TextView(this).apply {
-                        text = getString(R.string.pn_af_no_matches)
-                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-                        setTextColor(color(R.color.pn_af_text_muted))
-                        setPadding(dp(4), dp(16), dp(4), dp(8))
-                    }
-                )
-                if (canAddLogin) {
-                    listContainer.addView(
-                        AutofillUiChrome.buildPrimaryButton(
-                            this,
-                            "+ ${getString(R.string.pn_af_add_login)}",
-                            topMarginDp = 6,
-                        ) {
-                            renderAddLoginForm(exactMatches, unpinnedManual, allItems)
-                        }
-                    )
-                }
-            }
-        }
-
-        populate("")
-        searchBox.addTextChangedListener(object : TextWatcher {
-            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
-            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
-            override fun afterTextChanged(s: Editable?) {
-                populate(s?.toString() ?: "")
-            }
+        cardContainer.addView(Ui.filterBar(this, filter) {
+            filter = it
+            populate()
         })
+        cardContainer.addView(scroll, LinearLayout.LayoutParams(-1, dp(360), 1f))
+        populate()
+        searchBox.doAfterTextChanged {
+            search = it.toString()
+            populate()
+        }
     }
 
-    private fun renderAddLoginForm(
-        exactMatches: List<FillLoginEntry>,
-        unpinnedManual: List<FillLoginEntry>,
-        allItems: List<FillLoginEntry>,
-    ) {
-        cardContainer.visibility = View.VISIBLE
-        pinFallbackInput = null
-        cardContainer.removeAllViews()
-        val targetLabel = webHost ?: callingPackage.ifBlank { null }
-        cardContainer.addView(
-            AutofillUiChrome.buildBrandHeader(
-                context = this,
-                title = getString(R.string.pn_af_add_login),
-                subtitle = targetLabel,
-                isWebTarget = isVerifiedBrowser,
-                onCancel = { renderLoginPicker(exactMatches, unpinnedManual, allItems) },
-            )
-        )
-        val handle = AutofillUiChrome.buildInlineAddLoginForm(
-            context = this,
-            initialName = webHost ?: callingPackage.ifBlank { "" },
-            initialUrl = if (isVerifiedBrowser) (webOrigin ?: "") else "",
-            readOnlyPackageLabel = if (!isVerifiedBrowser && callingPackage.isNotBlank()) callingPackage else null,
-            isEditableWebUrl = isVerifiedBrowser,
-            initialUsername = initialUsername,
-            actionLabel = getString(R.string.pn_af_save_and_fill),
-        ) { name, enteredUrl, username, password ->
-            sealAddLoginAndFill(name, enteredUrl, username, password)
-        }
-        val scroll = ScrollView(this).apply {
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-            ).apply { topMargin = dp(8) }
-            addView(handle.content)
-        }
-        cardContainer.addView(scroll)
-    }
+    internal fun canFillNewLogin(username: String) =
+        passwordIds.isNotEmpty() || (usernameIds.isNotEmpty() && username.isNotEmpty())
 
-    private fun sealAddLoginAndFill(
-        name: String,
-        enteredUrl: String,
-        username: String,
-        password: String,
-    ) {
-        val account = meta?.account
-        val fillKey = activeFillKey
-        if (account.isNullOrBlank() || fillKey == null || password.isEmpty() || password.length > 1000) {
-            finishCancelled()
-            return
-        }
-        val cleanUrl = if (isVerifiedBrowser) SaveActivity.normalizeWebUrl(enteredUrl) else ""
-        val androidUri = if (!isVerifiedBrowser && callingPackage.isNotBlank() && !callingCertSha256.isNullOrBlank()) {
+    private fun editLogin(old: FillLoginEntry?) {
+        val back = { if (old == null) showPicker() else inspect(old) }
+        val appUri = if (!isVerifiedBrowser && !callingCertSha256.isNullOrBlank()) {
             "androidapp://$callingPackage#sha256:$callingCertSha256"
-        } else {
-            null
-        }
-        val rowId = runCatching {
-            SaveActivity.sealLoginToOutbox(
-                store = store,
-                name = name,
-                webUrl = cleanUrl,
-                extraAndroidAppUri = androidUri,
-                username = username,
-                password = password,
-            )
-        }.getOrNull()
-        if (rowId == null) {
-            finishCancelled()
-            return
-        }
-        val fallbackName = SiteMatcher.matchableHost(cleanUrl)
-            ?: webHost
-            ?: callingPackage.ifBlank { username }
-        val entryUrls = buildList {
-            if (cleanUrl.isNotEmpty()) add(cleanUrl)
-            if (!androidUri.isNullOrBlank()) add(androidUri)
-        }
-        val optimistic = FillLoginEntry(
-            item = "pending:$rowId",
-            name = PasskeyAuthenticator.clipUtf16(name.trim().ifEmpty { fallbackName }, 1000),
-            pinned = false,
-            username = PasskeyAuthenticator.clipUtf16(username, 1000),
-            password = password,
-            totp = "",
-            urls = entryUrls,
-        )
-        runCatching { store.upsertPendingLogin(optimistic, fillKey, account) }
-        clearActiveFillKey()
-        completeWithLogin(optimistic)
+        } else null
+        AutofillAddLoginSheet(this, old, back) { draft ->
+            val key = activeFillKey ?: return@AutofillAddLoginSheet false
+            val next = runCatching { store.queueLogin(requireNotNull(meta), key, draft, old, appUri) }
+                .getOrNull() ?: return@AutofillAddLoginSheet false
+            if (old == null && canFillNewLogin(next.username)) {
+                completeWithLogin(next)
+            } else {
+                unlocked = unlocked?.let { payload ->
+                    val items = if (old == null) payload.items + next else payload.items.map { if (it.item == next.item) next else it }
+                    payload.copy(items = items)
+                }
+                if (next != old) android.widget.Toast.makeText(this, R.string.pn_af_saved_changes_queued,
+                    android.widget.Toast.LENGTH_SHORT).show()
+                inspect(next)
+            }
+            true
+        }.show(old?.name ?: target, old?.website ?: webOrigin.orEmpty(), old?.username ?: initialUsername,
+            if (old == null && !isVerifiedBrowser) callingPackage else null)
+    }
+
+    private fun fillAction(entry: FillLoginEntry): (() -> Unit)? {
+        if (!canPopulateRequestedFields(entry)) return null
+        val cert = callingCertSha256
+        val needsConfirmation = !isVerifiedBrowser && !cert.isNullOrBlank() &&
+            SiteMatcher.matchUnpinnedAndroidApp(listOf(entry), callingPackage).isNotEmpty() &&
+            SiteMatcher.matchAndroidApp(listOf(entry), callingPackage, cert).isEmpty()
+        return { if (needsConfirmation) confirmAndFillUnpinned(entry) else completeWithLogin(entry) }
+    }
+
+    private fun inspect(entry: FillLoginEntry) {
+        val edit = if (canSave && FillCrypto.isValidUuid(entry.item)) ({ editLogin(entry) }) else null
+        AutofillItemDetailSheet(this) { showPicker() }.show(entry, fillAction(entry), edit)
     }
 
     private fun confirmAndFillUnpinned(entry: FillLoginEntry) {
@@ -807,7 +753,7 @@ class UnlockActivity : AppCompatActivity() {
                 completeWithLogin(entry)
             }
             .setNegativeButton(getString(R.string.pn_af_cancel), null)
-            .show()
+            .protectedConfirmation().show()
     }
 
     private fun sealAppPinToOutbox(entry: FillLoginEntry) {
@@ -861,125 +807,62 @@ class UnlockActivity : AppCompatActivity() {
         }
     }
 
-    private fun loginRow(entry: FillLoginEntry, isMatchedSite: Boolean, onClick: () -> Unit): View {
-        val hasTotp = TotpGenerator.parse(entry.totp) != null
-        val hasPasskey = entry.passkeys.isNotEmpty()
-        val badges = buildList {
-            if (hasPasskey) add(getString(R.string.pn_af_badge_passkey))
-            if (hasTotp) add(getString(R.string.pn_af_badge_totp))
-        }
-        return AutofillUiChrome.buildLoginTile(
+    private fun loginRow(entry: FillLoginEntry, matched: Boolean): View {
+        val details = { inspect(entry) }
+        return Ui.buildLoginTile(
             context = this,
             title = entry.name.ifBlank { entry.urls.firstOrNull() ?: getString(R.string.pn_af_title) },
             subtitle = entry.username,
-            isMatchedSite = isMatchedSite,
-            badges = badges,
-            onClick = onClick,
+            isMatchedSite = matched,
+            badges = entry.badges(this),
+            hostHint = if (isVerifiedBrowser) SiteMatcher.nonExactSavedHost(entry, webOrigin ?: webHost) else null,
+            preview = liveCode(this, entry.totp, compact = true),
+            onInspect = details,
+            onClick = fillAction(entry) ?: details,
         )
-    }
-
-    private fun buildConcreteDataset(
-        entry: FillLoginEntry,
-        specObj: Any?,
-        copyTotpNow: Boolean,
-    ): Dataset? {
-        val totpCode = TotpGenerator.parse(entry.totp)?.let {
-            TotpGenerator.generateCode(it, System.currentTimeMillis())
-        }
-
-        val title = entry.name.ifBlank { entry.urls.firstOrNull() ?: getString(R.string.pn_af_title) }
-        val presentation = RemoteViews(packageName, R.layout.pn_autofill_row).apply {
-            setTextViewText(R.id.pn_af_row_title, title)
-            setTextViewText(R.id.pn_af_row_subtitle, entry.username)
-        }
-        val inlinePresentation = PnAutofillService.buildInlinePresentationForSpec(
-            context = this,
-            specObj = specObj,
-            title = title,
-            subtitle = entry.username,
-            attributionIntent = PnAutofillService.buildAttributionPendingIntent(this),
-        )
-
-        var setAny = false
-        val dataset = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            val presBuilder = Presentations.Builder()
-                .setMenuPresentation(presentation)
-            if (inlinePresentation != null) {
-                presBuilder.setInlinePresentation(inlinePresentation)
-            }
-            val presentations = presBuilder.build()
-            val dsBuilder = Dataset.Builder()
-            fun addField(id: AutofillId, value: String) {
-                dsBuilder.setField(
-                    id,
-                    Field.Builder()
-                        .setValue(AutofillValue.forText(value))
-                        .setFilter(PnAutofillService.MATCH_ANY_FILTER)
-                        .setPresentations(presentations)
-                        .build(),
-                )
-                setAny = true
-            }
-            if (entry.username.isNotEmpty()) {
-                for (id in usernameIds) addField(id, entry.username)
-            }
-            if (entry.password.isNotEmpty()) {
-                for (id in passwordIds) addField(id, entry.password)
-            }
-            if (!totpCode.isNullOrEmpty()) {
-                for (id in otpIds) addField(id, totpCode)
-            }
-            if (!setAny) return null
-            dsBuilder.build()
-        } else {
-            @Suppress("DEPRECATION")
-            val dsBuilder = Dataset.Builder(presentation)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && inlinePresentation != null) {
-                @Suppress("DEPRECATION")
-                dsBuilder.setInlinePresentation(inlinePresentation)
-            }
-            if (entry.username.isNotEmpty()) {
-                for (id in usernameIds) {
-                    @Suppress("DEPRECATION")
-                    dsBuilder.setValue(id, AutofillValue.forText(entry.username), PnAutofillService.MATCH_ANY_FILTER, presentation)
-                    setAny = true
-                }
-            }
-            if (entry.password.isNotEmpty()) {
-                for (id in passwordIds) {
-                    @Suppress("DEPRECATION")
-                    dsBuilder.setValue(id, AutofillValue.forText(entry.password), PnAutofillService.MATCH_ANY_FILTER, presentation)
-                    setAny = true
-                }
-            }
-            if (!totpCode.isNullOrEmpty()) {
-                for (id in otpIds) {
-                    @Suppress("DEPRECATION")
-                    dsBuilder.setValue(id, AutofillValue.forText(totpCode), PnAutofillService.MATCH_ANY_FILTER, presentation)
-                    setAny = true
-                }
-            }
-            if (!setAny) return null
-            dsBuilder.build()
-        }
-        if (copyTotpNow && !totpCode.isNullOrEmpty()) {
-            AutofillUiChrome.copySensitiveTotp(this, totpCode)
-        }
-        return dataset
     }
 
     private fun completeWithLogin(entry: FillLoginEntry) {
+        val otp = TotpGenerator.withParams(entry.totp) { TotpGenerator.generateCode(it, System.currentTimeMillis()) }
+        val values = linkedMapOf<AutofillId, AutofillValue>()
+        fun include(ids: List<AutofillId>, text: String) {
+            if (text.isNotEmpty()) ids.forEach { values[it] = AutofillValue.forText(text) }
+        }
+        include(usernameIds, entry.username)
+        include(passwordIds, entry.password)
+        include(otpIds, otp.orEmpty())
+        if (values.isEmpty()) return finishCancelled()
+        if (otp != null) Ui.copySensitiveTotp(this, otp)
+        completeFields(values)
+    }
+
+    @Suppress("DEPRECATION")
+    internal fun completeFields(values: Map<AutofillId, AutofillValue>) {
+        if (activeFillKey == null || values.isEmpty()) return finishCancelled()
         clearActiveFillKey()
-        val dataset = buildConcreteDataset(entry, inlineSpecs.firstOrNull(), copyTotpNow = true)
-        if (dataset == null) {
-            finishCancelled()
-            return
+        val title = getString(R.string.pn_af_title)
+        val presentation = RemoteViews(packageName, R.layout.pn_autofill_row).apply {
+            setTextViewText(R.id.pn_af_row_title, title)
+            setTextViewText(R.id.pn_af_row_subtitle, target)
+        }
+        val inline = PnAutofillService.buildInlinePresentationForSpec(
+            this, inlineSpecs.firstOrNull(), title, "", PnAutofillService.buildAttributionPendingIntent(this))
+        val dataset = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val presentations = Presentations.Builder().setMenuPresentation(presentation).apply {
+                if (inline != null) setInlinePresentation(inline)
+            }.build()
+            Dataset.Builder().apply {
+                for ((id, value) in values) setField(id, Field.Builder().setValue(value)
+                    .setFilter(PnAutofillService.MATCH_ANY_FILTER).setPresentations(presentations).build())
+            }.build()
+        } else {
+            Dataset.Builder(presentation).apply {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && inline != null) setInlinePresentation(inline)
+                for ((id, value) in values) setValue(id, value, PnAutofillService.MATCH_ANY_FILTER, presentation)
+            }.build()
         }
         AutofillRequestVault.removeFill(requestToken)
-        val resultIntent = Intent().apply {
-            putExtra(AutofillManager.EXTRA_AUTHENTICATION_RESULT, dataset)
-        }
-        setResult(Activity.RESULT_OK, resultIntent)
+        setResult(Activity.RESULT_OK, Intent().putExtra(AutofillManager.EXTRA_AUTHENTICATION_RESULT, dataset))
         finish()
     }
 
@@ -994,3 +877,39 @@ class UnlockActivity : AppCompatActivity() {
     private fun dp(value: Int): Int =
         TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, value.toFloat(), resources.displayMetrics).toInt()
 }
+
+internal fun AutofillActivity.runSecretUnlock(
+    store: FillStore, secret: String, account: String,
+    onRetry: (remainingTries: Int?) -> Unit,
+    onLockout: () -> Unit,
+    onUnlocked: (fillKey: ByteArray) -> Unit,
+) {
+    var fillKey: ByteArray? = null
+    try {
+        fillKey = store.unlockWithSecret(secret, account)
+        onUnlocked(fillKey)
+    } catch (e: WrongSecretException) {
+        runOnUiThread { onRetry(e.remaining) }
+    } catch (_: LockedOutException) {
+        runOnUiThread { onLockout() }
+    } catch (_: Exception) {
+        runOnUiThread { onRetry(null) }
+    } finally {
+        FillCrypto.zeroize(fillKey)
+    }
+}
+
+// The store owns pending generations and the passkey indexes. Keep its merge
+// and the bounded main-copy read in a single snapshot.
+internal fun FillStore.loadUnlockedPayload(key: ByteArray, account: String): FillCopyPayload = synchronized(FillStore.STORE_LOCK) {
+    val items = loadUnlockedLogins(key, account)
+    val bytes = copyFile.inputStream().use { stream ->
+        val size = stream.channel.size()
+        require(size in 0L..(FillCrypto.MAX_PLAINTEXT_BYTES + 33L))
+        ByteArray(size.toInt()).also { java.io.DataInputStream(stream).readFully(it) }
+    }
+    FillCrypto.openFillCopy(bytes, key, account).copy(items = items)
+}
+
+internal fun allowAutomaticLogin(checkout: List<ParsedField>, hasPassword: Boolean) =
+    checkout.isEmpty() || (hasPassword && checkout.all { it.kind == ParsedFieldKind.EMAIL })

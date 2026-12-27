@@ -1,4 +1,4 @@
-import { saveBlob } from '../saveFile';
+import { saveBlob, type SaveSignal } from '../saveFile';
 import type { MissingBlob } from './blobs';
 
 /**
@@ -20,8 +20,9 @@ export async function downloadBlob(blob: Blob, filename: string): Promise<string
 
 /** downloadBlob for a bulk export, which also says when the Save As dialog
  *  was dismissed: the export window must not call an unsaved file complete. */
-export async function saveBulkBlob(blob: Blob, filename: string): Promise<Omit<BulkExportResult, 'missing'>> {
-  const saved = await saveBlob(blob, filename);
+export async function saveBulkBlob(blob: Blob, filename: string, signal?: SaveSignal): Promise<Omit<BulkExportResult, 'missing'>> {
+  signal?.throwIfAborted();
+  const saved = await saveBlob(blob, filename, signal);
   if (!saved.ok && saved.reason === 'failed') throw saved.error;
   return saved.ok ? { savedPath: saved.path } : { cancelled: true };
 }

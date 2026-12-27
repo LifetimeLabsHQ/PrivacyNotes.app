@@ -17,11 +17,40 @@
  * Kept free of runtime `theme.ts` imports so data-layer modules (`trackerTypes`,
  * `trackerExport`, `editStamp`, tests) never trigger storage reads at import.
  */
-import { FONT_FAMILIES } from './editorColors';
+import { BODY_PX, FONT_FAMILIES, FONT_SIZE_MIN, FONT_SIZE_MAX } from './editorColors';
+import { isRecord } from './isRecord';
 import type { CustomFonts, NoteFont } from './theme';
 
 /** The tracker key that holds the per-note font override. */
 export const NOTE_FONT_KEY = 'font';
+export const HEADING_SIZES_KEY = 'headingSizes';
+
+export const DEFAULT_HEADING_PX = { 1: 22.5, 2: 19.5, 3: 17.5, 4: 16.5, 5: 16, 6: BODY_PX };
+export type HeadingLevel = keyof typeof DEFAULT_HEADING_PX;
+export type HeadingSizes = Partial<Record<HeadingLevel, number>>;
+export const HEADING_LEVELS = Object.keys(DEFAULT_HEADING_PX).map(Number) as HeadingLevel[];
+
+export function readHeadingSizes(trackers: Record<string, unknown> | undefined): HeadingSizes | undefined {
+  const raw = trackers?.[HEADING_SIZES_KEY];
+  if (!isRecord(raw)) return undefined;
+  const sizes: HeadingSizes = {};
+  for (const level of HEADING_LEVELS) {
+    const px = raw[level];
+    if (typeof px === 'number' && px >= FONT_SIZE_MIN && px <= FONT_SIZE_MAX) sizes[level] = px;
+  }
+  return Object.keys(sizes).length ? sizes : undefined;
+}
+
+export function changeHeadingSize(trackers: Record<string, unknown> | undefined, level: HeadingLevel, px: number | null) {
+  const sizes = readHeadingSizes(trackers) ?? {};
+  if (px === null || px === DEFAULT_HEADING_PX[level]) delete sizes[level];
+  else sizes[level] = px;
+  return Object.keys(sizes).length ? sizes : undefined;
+}
+
+export function headingScale(px: number): number {
+  return px / BODY_PX;
+}
 
 /** Display names of our three self-hosted variable fonts (fonts.css). */
 export const BUNDLED_FONT_NAMES: Readonly<Record<NoteFont, string>> = {
@@ -78,24 +107,10 @@ export function serializeNoteFont(
   return name ? { family: override.family, name } : override.family;
 }
 
-/** The face that draws a built-in stack's Arabic larger (fonts.css, GitHub #1253). */
-const ARABIC_FACE: Readonly<Record<NoteFont, string>> = {
-  sans: "'PN Arabic Sans'",
-  serif: "'PN Arabic Serif'",
-  mono: "'PN Arabic Mono'",
-};
-
-/**
- * Live editor CSS `font-family` stack for a per-note override. Always falls
- * back to our bundled `var(--font-<family>)` so missing device fonts degrade
- * cleanly on every OS and phone. The built-in stack starts with its larger
- * Arabic face, as the note font rules in shell-and-chrome.css do; a font
- * picked by name draws its own Arabic.
- */
+/** Share the editor's built-in stacks. Named fonts draw their own Arabic. */
 export function noteFontCssStack(override: NoteFontOverride, customFonts: CustomFonts): string {
-  const fallback = `var(--font-${override.family})`;
   const chosen = override.name ? cleanName(override.name) : customFonts[override.family];
-  return chosen ? `"${chosen}", ${fallback}` : `${ARABIC_FACE[override.family]}, ${fallback}`;
+  return chosen ? `"${chosen}", var(--font-${override.family})` : `var(--pn-prose-${override.family})`;
 }
 
 /**
@@ -140,6 +155,7 @@ export function parseInlineFontFamily(css: string | undefined | null): NoteFontO
 
 /** True when a CSS `font-family` looks like one of our inline custom stacks. */
 export function isInlineCustomFontStack(css: string): boolean {
+  if (/[;{}<>\p{Cc}]/u.test(css)) return false;
   const lower = css.replace(/["']/g, '').replace(/\s*,\s*/g, ',').trim().toLowerCase();
   return (
     lower.endsWith(',inter,system-ui,sans-serif')

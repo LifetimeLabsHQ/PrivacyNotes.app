@@ -6,7 +6,8 @@
 
 /** The places of each pane, best first. */
 const PLACE: Record<string, string[]> = {
-  editor: ['.ProseMirror[contenteditable="true"]', 'textarea', 'input'],
+  // `.cm-content`: the Markdown view's text when vim keys are on.
+  editor: ['.ProseMirror[contenteditable="true"]', '.cm-content', 'textarea', 'input'],
   list: ['[data-item-id][aria-current]', '[data-item-id]', 'input'],
   sidebar: ['[data-row-name]'],
 };
@@ -22,7 +23,8 @@ function focusIn(pane: HTMLElement): boolean {
     if (!shown(el)) continue;
     // A row is not a control: it takes the focus only from the keyboard.
     if (el.matches('[data-item-id]')) el.tabIndex = -1;
-    el.focus();
+    // The source text keeps its own caret, where the browser would go to its start.
+    el.focus({ preventScroll: el.matches('.cm-content') });
     if (document.activeElement === el) return true;
   }
   return false;

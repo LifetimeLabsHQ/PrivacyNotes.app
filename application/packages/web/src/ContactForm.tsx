@@ -1,6 +1,8 @@
-import { Button, ButtonRow, Callout, DeleteButton, Disclosure, PinProtectToggle, Spinner } from './ui';
+import { Button, ButtonRow, Callout, DeleteButton, Disclosure, PinProtectToggle, Spinner, SuggestionItem, SuggestionPopup, TextField } from './ui';
+import { DraftLeaveGuard } from './DraftLeaveGuard';
 import { useSaveHotkey } from './useSaveHotkey';
-import { useRef, useState, type Dispatch, type SetStateAction } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
+import type { LocalNote } from './db';
 import { useTranslation } from 'react-i18next';
 import { ContextMenu, type ContextMenuItem, type ContextMenuState } from './ContextMenu';
 import { hasPin } from './pin';
@@ -12,6 +14,7 @@ import {
   isAddressEmpty,
   newContactField,
   newContactSection,
+  normalizeContactName,
   type Contact,
   type ContactAddress,
   type ContactLabelled,
@@ -20,11 +23,13 @@ import {
 import { CustomFieldList } from './CustomFields';
 import { isPublicField } from './loginExtras';
 import { ContactChip } from './NoteRow';
+import type { PreparedImage } from './imageStore';
 import { storePicture } from './EncryptedImage';
 import { contactPhotoOptions } from './imageProcessing';
 import { Camera, CaretDown, iconTrash, Minus, NotePencil, Plus, Rows, User } from './icons';
 import { FIELD_CLASS, FieldLabel, GroupHeading, NO_TEXT_ASSIST } from './formFields';
 import { isImeComposing } from './imeComposing';
+import { clipGraphemes } from './clipText';
 
 /**
  * The contact form, the edit state of ContactItem. Fields the app does not
@@ -69,16 +74,16 @@ const NOTE_MAX = 10_000;
 
 const fieldClass = FIELD_CLASS;
 
-/** Append one blank row when the last row holds a value, and keep exactly one blank at the end. */
+/** Clearing a field must not move the next row under the cursor. Save drops blank values. */
 export function withTrailingBlank(rows: ContactLabelled[], defaultLabel: string): ContactLabelled[] {
-  const out = rows.filter((r, i) => r.value.trim() !== '' || i === rows.length - 1);
+  const out = rows.slice();
   const last = out[out.length - 1];
   if (!last || last.value.trim() !== '') out.push({ label: defaultLabel, value: '' });
   return out;
 }
 
 function withTrailingBlankAddress(rows: ContactAddress[]): ContactAddress[] {
-  const out = rows.filter((r, i) => !isAddressEmpty(r) || i === rows.length - 1);
+  const out = rows.slice();
   const last = out[out.length - 1];
   if (!last || !isAddressEmpty(last)) {
     out.push({ label: 'home', street: '', city: '', region: '', postal: '', country: '' });
@@ -86,28 +91,132 @@ function withTrailingBlankAddress(rows: ContactAddress[]): ContactAddress[] {
   return out;
 }
 
+export type RelatedContact = { note: LocalNote; name: string; hint: string; search: string };
+
+function RelatedField({ row, contacts, placeholder, disabled, onChange }: {
+  row: ContactLabelled;
+  contacts?: ReadonlyMap<string, RelatedContact>;
+  placeholder: string;
+  disabled: boolean;
+  onChange: (patch: Partial<ContactLabelled>) => void;
+}) {
+  const listId = useId();
+  const [active, setActive] = useState<number | null>(null);
+  const target = row.contactId ? contacts?.get(row.contactId) : undefined;
+  const query = active === null || disabled ? '' : normalizeContactName(row.value);
+  const matches: RelatedContact[] = [];
+  if (query && contacts) {
+    for (const contact of contacts.values()) {
+      if (!contact.note.archived && contact.search.includes(query)) matches.push(contact);
+      if (matches.length === 8) break;
+    }
+  }
+  const selected = Math.min(active ?? 0, matches.length - 1);
+  const optionId = (i: number) => `${listId}-${i}`;
+  useLayoutEffect(() => {
+    if (selected >= 0) document.getElementById(`${listId}-${selected}`)?.scrollIntoView?.({ block: 'nearest' });
+  }, [listId, selected]);
+  function pick(contact: RelatedContact) {
+    setActive(null);
+    onChange({ value: clipGraphemes(contact.name, VALUE_MAX), contactId: contact.note.id });
+  }
+  return (
+    <>
+      <TextField
+        value={target?.name ?? row.value}
+        className={target ? 'text-accent' : ''}
+        placeholder={placeholder}
+        aria-label={placeholder}
+        disabled={disabled}
+        maxLength={VALUE_MAX}
+        autoComplete="off"
+        role="combobox"
+        aria-autocomplete="list"
+        aria-expanded={selected >= 0}
+        aria-controls={selected >= 0 ? listId : undefined}
+        aria-activedescendant={selected >= 0 ? optionId(selected) : undefined}
+        onChange={(e) => { setActive(0); onChange({ value: e.target.value, contactId: undefined }); }}
+        onBlur={() => setActive(null)}
+        onKeyDown={(e) => {
+          if (isImeComposing(e) || e.ctrlKey || e.metaKey || e.altKey) return;
+          if (selected < 0) {
+            if (e.key === 'ArrowDown' && !target) setActive(0);
+            return;
+          }
+          if (e.key === 'ArrowDown') setActive((selected + 1) % matches.length);
+          else if (e.key === 'ArrowUp') setActive((selected + matches.length - 1) % matches.length);
+          else if (e.key === 'Enter') pick(matches[selected]!);
+          else if (e.key === 'Escape') setActive(null);
+          else return;
+          e.preventDefault();
+          e.stopPropagation();
+        }}
+      />
+      {selected >= 0 && (
+        <SuggestionPopup id={listId} role="listbox" aria-label={placeholder} className="absolute inset-x-0 top-full z-10 mt-1">
+          {matches.map((contact, i) => (
+            <SuggestionItem key={contact.note.id} optionId={optionId(i)} active={selected === i}
+              label={contact.name} hint={contact.hint} onMouseEnter={() => setActive(i)} onSelect={() => pick(contact)} />
+          ))}
+        </SuggestionPopup>
+      )}
+    </>
+  );
+}
+
+export function ContactExtras({ extras, editing = false }: { extras: Contact['extras']; editing?: boolean }) {
+  const { t } = useTranslation('shell');
+  const [extrasOpen, setExtrasOpen] = useState(false);
+  if (!extras.length) return null;
+  return (
+    <div className={`${editing ? '' : 'mt-5 '}rounded-md border border-divider px-3 py-2`}>
+      <Disclosure
+        open={extrasOpen}
+        onOpenChange={setExtrasOpen}
+        label={t('contacts.alsoInFile')}
+        meta={t('contacts.extrasCount', { count: extras.length })}
+        panelClassName={`${editing ? 'pt-2 pb-1' : 'mt-2'} flex flex-col gap-1`}
+      >
+        {extras.map((x, i) => (
+          <div key={i} className="flex gap-3 text-small">
+            <span className="shrink-0 w-36 truncate font-mono text-pn-muted" dir="ltr">{x.name}</span>
+            <span className="min-w-0 break-all text-pn-soft" dir="auto">{x.value}</span>
+          </div>
+        ))}
+        <p className="mt-1 text-meta text-pn-muted">{t('contacts.extrasNote')}</p>
+      </Disclosure>
+    </div>
+  );
+}
+
 type ContactFormProps = {
   noteId: string;
   title: string;
   draft: Contact;
-  /** The React setter, so a picture that finishes storing after a
-   *  keystroke patches the current draft rather than the one it started
-   *  from. */
+  contacts?: ReadonlyMap<string, RelatedContact>;
+  dirty?: boolean;
   onDraftChange: Dispatch<SetStateAction<Contact>>;
   locked: boolean;
+  shared?: boolean;
   pinProtected: boolean;
   onPinProtectedChange: (value: boolean) => void;
-  onSave: () => void;
+  validate?: () => Promise<boolean>;
+  onSave: (picture?: { image: PreparedImage; bytes: number }) => void | Promise<void>;
   onCancel: () => void;
   isNew: boolean;
   saveError: string;
 };
 
 export function ContactForm({
+  noteId,
+  validate,
   title,
   draft,
+  contacts,
+  dirty = false,
   onDraftChange,
   locked,
+  shared = false,
   pinProtected,
   onPinProtectedChange,
   onSave,
@@ -120,13 +229,22 @@ export function ContactForm({
   // can appear or vanish while the toggle below is on screen, and
   // localStorage fires nothing that would refresh a frozen value.
   const pinConfigured = hasPin();
-  const saveKeys = useSaveHotkey(!locked, onSave);
   const [menu, setMenu] = useState<ContextMenuState>(null);
   /** Singles the user added this session, so an empty field stays on screen. */
   const [added, setAdded] = useState<Set<string>>(() => new Set());
-  /** The row whose label is being typed as custom text: `kind:index`. */
+  // Appends keep their positions. Only an explicit removal shifts the keys.
+  type Group = RowKind | 'addresses';
+  const [keys, setKeys] = useState<Partial<Record<Group, number[]>>>({});
+  function rowKey(kind: Group, index: number) {
+    const ids = keys[kind];
+    return ids?.[index] ?? (ids?.at(-1) ?? -1) + 1 + index;
+  }
+  function forgetRow(kind: Group, index: number) {
+    const ids = draft[kind].map((_, i) => rowKey(kind, i));
+    ids.splice(index, 1);
+    setKeys({ ...keys, [kind]: ids });
+  }
   const [customLabel, setCustomLabel] = useState<string | null>(null);
-  const [extrasOpen, setExtrasOpen] = useState(false);
   const photoInputRef = useRef<HTMLInputElement | null>(null);
   const photoButtonRef = useRef<HTMLButtonElement | null>(null);
   const [photoBusy, setPhotoBusy] = useState(false);
@@ -138,28 +256,53 @@ export function ContactForm({
     onDraftChange((prev) => ({ ...prev, ...patch }));
   }
 
-  /**
-   * Store a chosen picture as this contact's photo. The size goes in beside
-   * the reference, because the row size and the size sort read it rather
-   * than the blob. The picture the photo replaces is left to the blob
-   * collector, which keeps a blob only while a note body still names it.
-   */
-  async function choosePhoto(file: File | undefined) {
+  const [picture, setPicture] = useState<{ file: File; url: string } | null>(null);
+  const storing = useRef<File | null>(null);
+  const latest = useRef({ locked, onSave });
+  latest.current = { locked, onSave };
+  useLayoutEffect(() => () => {
+    storing.current = null;
+    if (picture) URL.revokeObjectURL(picture.url);
+  }, [picture]);
+
+  function choosePhoto(file: File | undefined) {
     if (photoInputRef.current) photoInputRef.current.value = '';
-    if (!file) return;
+    if (file) setPicture({ file, url: URL.createObjectURL(file) });
+  }
+
+  function cancel() {
+    storing.current = null;
+    setPicture(null);
+    setPhotoBusy(false);
+    onCancel();
+  }
+
+  async function save() {
+    if (locked || storing.current) return;
+    if (shared || !picture) return onSave();
+    storing.current = picture.file;
     setPhotoBusy(true);
     try {
-      const stored = await storePicture(file, contactPhotoOptions());
-      if (stored) update({ photo: `pn:img/${stored.uuid}`, photoBytes: stored.bytes });
+      if (validate && !(await validate())) return;
+      if (storing.current !== picture.file || latest.current.locked) return;
+      const stored = await storePicture(picture.file, contactPhotoOptions(), undefined, true);
+      if (!stored?.prepared || storing.current !== picture.file || latest.current.locked) return;
+      await latest.current.onSave({ image: stored.prepared, bytes: stored.bytes });
     } finally {
-      setPhotoBusy(false);
+      if (storing.current === picture.file) {
+        storing.current = null;
+        setPhotoBusy(false);
+      }
     }
   }
+
+  const formRef = useRef<HTMLDivElement>(null);
+  const saveKeys = useSaveHotkey(!locked, save, false, formRef);
 
   /** The chip: a picker while the contact has no photo, a two-entry menu once
    *  it has one. */
   function openPhotoMenu() {
-    if (!draft.photo) {
+    if (!draft.photo && !picture) {
       photoInputRef.current?.click();
       return;
     }
@@ -170,7 +313,7 @@ export function ContactForm({
       y: rect.bottom + 4,
       items: [
         { label: t('contacts.changePhoto'), icon: <Camera />, onSelect: () => photoInputRef.current?.click() },
-        { label: t('contacts.removePhoto'), icon: iconTrash(), destructive: true, onSelect: () => update({ photo: '', photoBytes: 0 }) },
+        { label: t('contacts.removePhoto'), icon: iconTrash(), destructive: true, onSelect: () => { setPicture(null); update({ photo: '', photoBytes: 0 }); } },
       ],
     });
   }
@@ -185,6 +328,7 @@ export function ContactForm({
   }
 
   function removeRow(kind: RowKind, index: number) {
+    forgetRow(kind, index);
     setRows(kind, draft[kind].filter((_, i) => i !== index));
   }
 
@@ -212,6 +356,7 @@ export function ContactForm({
   }
 
   function removeAddress(index: number) {
+    forgetRow('addresses', index);
     update({ addresses: withTrailingBlankAddress(draft.addresses.filter((_, i) => i !== index)) });
   }
 
@@ -227,7 +372,7 @@ export function ContactForm({
       onSelect: () => choose(label),
     }));
     items.push({ type: 'separator' });
-    items.push({ label: t('contacts.labelCustom'), onSelect: () => setCustomLabel(`${kind}:${index}`) });
+    items.push({ label: t('contacts.labelCustom'), onSelect: () => setCustomLabel(`${kind}:${rowKey(kind, index)}`) });
     setMenu({ x: rect.left, y: rect.bottom + 4, items });
   }
 
@@ -279,7 +424,7 @@ export function ContactForm({
    *  custom label is typed. A render helper rather than a component, so the
    *  inputs around it are not remounted (and unfocused) on every keystroke. */
   function labelControl(kind: RowKind | 'addresses', index: number, label: string) {
-    const key = `${kind}:${index}`;
+    const key = `${kind}:${rowKey(kind, index)}`;
     if (customLabel === key) {
       return (
         <input
@@ -327,21 +472,24 @@ export function ContactForm({
         <GroupHeading>{heading}</GroupHeading>
         <div className="flex flex-col gap-1.5">
           {draft[kind].map((row, i) => (
-            <div key={i} className="flex items-center gap-1.5">
+            <div key={rowKey(kind, i)} className="relative flex items-center gap-1.5">
               {labelControl(kind, i, row.label)}
-              <input
-                value={row.value}
-                onChange={(e) => setRow(kind, i, { value: e.target.value })}
-                placeholder={placeholder}
-                disabled={locked}
-                maxLength={VALUE_MAX}
-                inputMode={inputMode}
-                autoComplete="off"
-                {...(kind === 'related' ? {} : NO_TEXT_ASSIST)}
-                dir="auto"
-                className={fieldClass}
-              />
-              {removeButton(() => removeRow(kind, i), row.value.trim() === '')}
+              {kind === 'related' ? (
+                <RelatedField row={row} contacts={contacts} placeholder={placeholder} disabled={locked}
+                  onChange={(patch) => setRow(kind, i, patch)} />
+              ) : (
+                <TextField
+                  value={row.value}
+                  onChange={(e) => setRow(kind, i, { value: e.target.value })}
+                  placeholder={placeholder}
+                  disabled={locked}
+                  maxLength={VALUE_MAX}
+                  inputMode={inputMode}
+                  autoComplete="off"
+                  {...NO_TEXT_ASSIST}
+                />
+              )}
+              {removeButton(() => removeRow(kind, i), i === draft[kind].length - 1 && row.value.trim() === '')}
             </div>
           ))}
         </div>
@@ -350,32 +498,39 @@ export function ContactForm({
   }
 
   return (
-    <div className="flex-1 overflow-y-auto p-6">
+    <div ref={formRef} data-structured-form="" className="flex-1 overflow-y-auto p-6">
       <div className="flex flex-col gap-5">
         {/* Hero: the chip the row draws, beside the two name fields. */}
         <div className="flex items-center gap-4">
           {/* The chip is the picture control: a camera badge over the avatar,
-              which is where a person looks for one. ui-patterns.md section 120. */}
-          <button
-            ref={photoButtonRef}
-            type="button"
-            onClick={openPhotoMenu}
-            disabled={locked || photoBusy}
-            aria-label={draft.photo ? t('contacts.changePhoto') : t('contacts.addPhoto')}
-            className="relative shrink-0 rounded-full group focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-60"
-          >
-            <ContactChip name={title} initials={contactInitialsFor(title, draft)} photo={draft.photo} size={56} />
-            <span className="absolute -bottom-0.5 -end-0.5 w-5 h-5 rounded-full bg-surface-1 border border-divider inline-flex items-center justify-center text-pn-soft group-hover:border-accent group-hover:text-accent transition">
-              {photoBusy ? <Spinner size={12} /> : <Camera />}
-            </span>
-          </button>
-          <input
-            ref={photoInputRef}
-            type="file"
-            accept="image/*"
-            className="hidden"
-            onChange={(e) => void choosePhoto(e.target.files?.[0])}
-          />
+              which is where a person looks for one. ui-patterns.md section 120.
+              Shared Spaces omit private-vault photo storage. */}
+          {shared ? (
+            <ContactChip name={title} initials={contactInitialsFor(title, draft)} photo="" size={56} />
+          ) : (
+            <>
+              <button
+                ref={photoButtonRef}
+                type="button"
+                onClick={openPhotoMenu}
+                disabled={locked || photoBusy}
+                aria-label={picture || draft.photo ? t('contacts.changePhoto') : t('contacts.addPhoto')}
+                className="relative shrink-0 rounded-full group focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-60"
+              >
+                <ContactChip name={title} initials={contactInitialsFor(title, draft)} photo={draft.photo} preview={picture?.url} size={56} />
+                <span className="absolute -bottom-0.5 -end-0.5 w-5 h-5 rounded-full bg-surface-1 border border-divider inline-flex items-center justify-center text-pn-soft group-hover:border-accent group-hover:text-accent transition">
+                  {photoBusy ? <Spinner size={12} /> : <Camera />}
+                </span>
+              </button>
+              <input
+                ref={photoInputRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={(e) => void choosePhoto(e.target.files?.[0])}
+              />
+            </>
+          )}
           <div className="flex-1 flex flex-col gap-1.5 min-w-0">
             <input
               value={draft.first}
@@ -454,10 +609,10 @@ export function ContactForm({
             <GroupHeading>{t('contacts.groupAddress')}</GroupHeading>
             <div className="flex flex-col gap-3">
               {draft.addresses.map((a, i) => (
-                <div key={i} className="flex flex-col sm:flex-row sm:items-start gap-1.5">
+                <div key={rowKey('addresses', i)} className="flex flex-col sm:flex-row sm:items-start gap-1.5">
                   <div className="flex items-center justify-between gap-1.5 sm:contents">
                     {labelControl('addresses', i, a.label)}
-                    <span className="sm:order-last">{removeButton(() => removeAddress(i), isAddressEmpty(a))}</span>
+                    <span className="sm:order-last">{removeButton(() => removeAddress(i), i === draft.addresses.length - 1 && isAddressEmpty(a))}</span>
                   </div>
                   <div className="flex-1 flex flex-col gap-1.5 min-w-0">
                     {/* One field for the street on purpose: an address that
@@ -555,41 +710,26 @@ export function ContactForm({
           </Button>
         </ButtonRow>
 
-        {draft.extras.length > 0 && (
-          <div className="rounded-md border border-divider px-3 py-2">
-            <Disclosure
-              open={extrasOpen}
-              onOpenChange={setExtrasOpen}
-              label={t('contacts.alsoInFile')}
-              meta={t('contacts.extrasCount', { count: draft.extras.length })}
-              panelClassName="pt-2 pb-1 flex flex-col gap-1"
-            >
-              {draft.extras.map((x, i) => (
-                <div key={i} className="flex gap-3 text-small">
-                  <span className="shrink-0 w-36 truncate font-mono text-pn-muted" dir="ltr">{x.name}</span>
-                  <span className="min-w-0 break-all text-pn-soft" dir="auto">{x.value}</span>
-                </div>
-              ))}
-              <p className="mt-1 text-meta text-pn-muted">{t('contacts.extrasNote')}</p>
-            </Disclosure>
-          </div>
-        )}
+        <ContactExtras extras={draft.extras} editing />
 
-        {/* PIN-protect toggle - the vault form's exact block. */}
-        <PinProtectToggle
-          checked={pinProtected}
-          pinConfigured={pinConfigured}
-          onChange={onPinProtectedChange}
-        />
+        {/* PIN-protect toggle - the vault form's exact block. Omitted in Shared Spaces. */}
+        {!shared && (
+          <PinProtectToggle
+            checked={pinProtected}
+            pinConfigured={pinConfigured}
+            onChange={onPinProtectedChange}
+          />
+        )}
 
         {saveError && <Callout tone="danger">{saveError}</Callout>}
         <ButtonRow>
           {!isNew && (
-            <Button action="cancel" onClick={onCancel} />
+            <Button action="cancel" onClick={cancel} />
           )}
-          <Button action="save" onClick={onSave} disabled={locked} keys={saveKeys} />
+          <Button action="save" onClick={() => void save()} disabled={locked} keys={saveKeys} />
         </ButtonRow>
       </div>
+      <DraftLeaveGuard id={noteId} dirty={dirty || !!picture} onDiscard={cancel} />
       <ContextMenu state={menu} onClose={() => setMenu(null)} />
     </div>
   );

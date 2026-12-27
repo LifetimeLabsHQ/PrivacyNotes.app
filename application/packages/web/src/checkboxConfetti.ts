@@ -198,16 +198,6 @@ export function measureCheckboxTextMetrics(
   return { rowWidth: 96, textOffset: fallbackOffset };
 }
 
-function measureRow(
-  box: HTMLElement,
-  rect: DOMRect,
-): { rowWidth: number; textOffset: number; rowEl: HTMLElement | null; rtl: boolean } {
-  const rowEl = box.closest<HTMLElement>('li, [data-task-row], .pn-callout');
-  const rtl = isRowRtl(rowEl, box);
-  const { rowWidth, textOffset } = measureCheckboxTextMetrics(rowEl, rect, rtl);
-  return { rowWidth, textOffset, rowEl, rtl };
-}
-
 /**
  * Play the user's active checkbox effect at the anchor element, or at a lazy
  * resolver's result when the target mounts or slides into place after a
@@ -238,10 +228,9 @@ export function triggerCheckboxEffectAt(
       return;
     }
     const explicitRow = typeof opts.rowEl === 'function' ? opts.rowEl() : opts.rowEl;
-    const measured = measureRow(el, rect);
-    const rowEl = explicitRow ?? measured.rowEl;
-    const rtl = explicitRow ? isRowRtl(explicitRow, el) : measured.rtl;
-    const metrics = explicitRow ? measureCheckboxTextMetrics(explicitRow, rect, rtl) : measured;
+    const rowEl = explicitRow ?? el.closest<HTMLElement>('li, [data-task-row], .pn-callout');
+    const rtl = isRowRtl(rowEl, el);
+    const metrics = measureCheckboxTextMetrics(rowEl, rect, rtl);
     void import('./checkboxEffects')
       .then((m) =>
         m.playCheckboxEffect(chosen, rect, {

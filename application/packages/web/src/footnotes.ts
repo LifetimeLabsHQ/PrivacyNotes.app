@@ -6,9 +6,9 @@
 import i18n from './i18n';
 import footnotePlugin from 'markdown-it-footnote';
 import { Extension, InputRule, Node, mergeAttributes, type Editor as TipTapEditor } from '@tiptap/core';
-import { sanitizePastedHtml } from './EncryptedImage';
+import { carriesFit, carryDefinitions, pasteDefinitions, repairCarriers } from './footnoteClipboard';
 import { shouldFocusEditorOnAction } from './softKeyboard';
-import { DOMParser as PMDOMParser, DOMSerializer, Fragment, Slice, type Node as ProseMirrorNode, type Schema } from '@tiptap/pm/model';
+import type { Node as ProseMirrorNode, Schema } from '@tiptap/pm/model';
 import {
   NodeSelection,
   Plugin,
@@ -21,23 +21,28 @@ import {
 import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
 import { DEF, REF, SECTION, SECTION_ATTRS, definitionsOf, footnotesTouched, indexFootnotes, sectionOf } from './footnoteIndex';
 
+export { carriedSection } from './footnoteClipboard';
 export { indexFootnotes } from './footnoteIndex';
 
 
-/** One more than the largest number label, skipping any label in use. */
-function nextFreeLabel(doc: ProseMirrorNode, taken: Iterable<string> = []): string {
-  const used = new Set<string>(taken);
+function freeLabels(used: ReadonlySet<string>): () => string {
+  let next = 1;
+  // Nine digits at most: past 2^53 adding one changes nothing, and the
+  // free-label loop below would never end.
+  for (const label of used) if (/^\d{1,9}$/.test(label)) next = Math.max(next, Number(label) + 1);
+  return () => {
+    while (used.has(String(next))) next++;
+    return String(next++);
+  };
+}
+
+function nextFreeLabel(doc: ProseMirrorNode): string {
+  const used = new Set<string>();
   doc.descendants((node) => {
     if (node.type.name === REF || node.type.name === DEF) used.add(node.attrs['label'] as string);
     return true;
   });
-  let max = 0;
-  // Nine digits at most: past 2^53 adding one changes nothing, and the
-  // free-label loop below would never end.
-  for (const l of used) if (/^\d{1,9}$/.test(l)) max = Math.max(max, Number(l));
-  let n = max + 1;
-  while (used.has(String(n))) n++;
-  return String(n);
+  return freeLabels(used)();
 }
 
 /**
@@ -162,18 +167,7 @@ function footnoteTail(state: MdCoreState): void {
   if (!groups.length && !list.length) return;
   state.tokens = kept;
 
-  const used = new Set<string>(groups.map((g) => g.label));
-  let max = 0;
-  // Nine digits at most: past 2^53 adding one changes nothing, and the
-  // free-label loop below would never end.
-  for (const l of used) if (/^\d{1,9}$/.test(l)) max = Math.max(max, Number(l));
-  const fresh = () => {
-    let n = max + 1;
-    while (used.has(String(n))) n++;
-    max = n;
-    used.add(String(n));
-    return String(n);
-  };
+  const fresh = freeLabels(new Set(groups.map((g) => g.label)));
 
   const bound = new Map<string, { label: string; tokens: MdToken[] }>();
   const extras: { label: string; tokens: MdToken[] }[] = [];
@@ -335,142 +329,9 @@ function rewritePastedFootnotes(html: string): string {
 /* Copy and paste                                                     */
 /* ------------------------------------------------------------------ */
 
-/**
- * A copy carries every marker's definition, and those they point at, as the
- * `carry` attribute (HTML), so a footnote moved between notes never binds to the
- * target's footnote of the same label. A string, not a node: ProseMirror compares
- * attributes deeply and would walk the schema's cycles. `repairFootnotes` strips it.
- */
-function carryDefinitions(slice: Slice, doc: ProseMirrorNode): Slice {
-  const defs = new Map([...indexFootnotes(doc).defs].map(([label, d]) => [label, d.node]));
-  const content = attachCarry(slice.content, defs);
-  return content === slice.content ? slice : new Slice(content, slice.openStart, slice.openEnd);
-}
-
-/**
- * Gives every marker in `fragment` whose definition is in `defs` the HTML of
- * that definition, with its own markers carried in turn. A label already on
- * the way down is not carried again, so two definitions that point at each
- * other end. Returns the same fragment when nothing was carried.
- */
-function attachCarry(fragment: Fragment, defs: Map<string, ProseMirrorNode>, visiting = new Set<string>()): Fragment {
-  let touched = false;
-  const out: ProseMirrorNode[] = [];
-  fragment.forEach((node) => {
-    const label = node.attrs['label'] as string;
-    if (node.type.name === REF && !node.attrs['carry'] && defs.has(label) && !visiting.has(label)) {
-      touched = true;
-      const def = defs.get(label)!;
-      const carried = def.copy(attachCarry(def.content, defs, new Set(visiting).add(label)));
-      out.push(node.type.create({ ...node.attrs, carry: carryHtml(carried) }));
-      return;
-    }
-    if (node.isLeaf) {
-      out.push(node);
-      return;
-    }
-    const inner = attachCarry(node.content, defs, visiting);
-    if (inner !== node.content) touched = true;
-    out.push(inner === node.content ? node : node.copy(inner));
-  });
-  return touched ? Fragment.fromArray(out) : fragment;
-}
-
-/** The schema's own parser: the view caches it, from the same module as the nodes. */
-function parserOf(schema: Schema): PMDOMParser {
-  return (schema.cached['domParser'] as PMDOMParser | undefined) ?? PMDOMParser.fromSchema(schema);
-}
-
-/** A definition's content as HTML. Built in a detached document. */
-function carryHtml(def: ProseMirrorNode): string {
-  const doc = document.implementation.createHTMLDocument('');
-  const holder = doc.createElement('div');
-  const serializer = (def.type.schema.cached['domSerializer'] as DOMSerializer | undefined) ?? DOMSerializer.fromSchema(def.type.schema);
-  holder.append(serializer.serializeFragment(def.content, { document: doc }));
-  return holder.innerHTML;
-}
-
-/**
- * The definition a marker carries, as a node, or null. The HTML is never data
- * a node is built from: it goes through the paste's picture step (only the
- * app's own pictures stay) and is parsed in a detached document, which loads
- * and runs nothing, by the schema's own rules.
- */
-function carriedNode(html: unknown, schema: Schema, label: string): ProseMirrorNode | null {
-  if (typeof html !== 'string') return null;
-  try {
-    const holder = document.implementation.createHTMLDocument('').createElement('div');
-    holder.innerHTML = sanitizePastedHtml(html, { store: false });
-    const node = parserOf(schema).parse(holder, { topNode: schema.nodes[DEF]!.create({ label }) });
-    node.check();
-    return node;
-  } catch {
-    return null;
-  }
-}
-
-/**
- * A pasted slice can hold a section of its own (a paste of Markdown text with
- * definitions, a copy that reached the end of a note, web HTML). A section
- * can only be the last child of a document, so it cannot land in the middle
- * of a paragraph: its definitions move onto the markers as `carry` instead.
- */
-function liftPastedSection(slice: Slice): Slice {
-  const last = slice.content.lastChild;
-  if (!last || last.type.name !== SECTION) return slice;
-  const defs = new Map<string, ProseMirrorNode>();
-  last.forEach((def) => {
-    const label = def.attrs['label'] as string;
-    if (!defs.has(label)) defs.set(label, def);
-  });
-  const rest = attachCarry(slice.content.cut(0, slice.content.size - last.nodeSize), defs);
-  if (rest.size === 0) return Slice.empty;
-  // Open the new end, so the last pasted line joins the text after the caret
-  // as it would have without the section behind it.
-  return new Slice(rest, slice.openStart, Slice.maxOpen(rest).openEnd);
-}
-
-/** The definitions a copied fragment carries, as a section, for the text form of the copy. */
-export function carriedSection(content: Fragment, schema: Schema): ProseMirrorNode | null {
-  const defs: ProseMirrorNode[] = [];
-  const seen = new Set<string>();
-  const walk = (fragment: Fragment) =>
-    fragment.descendants((node) => {
-      if (node.type.name !== REF) return true;
-      const label = node.attrs['label'] as string;
-      if (seen.has(label)) return false;
-      const def = carriedNode(node.attrs['carry'], schema, label);
-      if (!def) return false;
-      seen.add(label);
-      defs.push(def);
-      walk(def.content);
-      return false;
-    });
-  walk(content);
-  return defs.length ? schema.nodes[SECTION]!.create(SECTION_ATTRS, defs) : null;
-}
-
-/** A node with every `carry` taken off, for comparing a carried definition with a stored one. */
-function withoutCarry(node: ProseMirrorNode): ProseMirrorNode {
-  if (node.type.name === REF) return node.attrs['carry'] ? node.type.create({ ...node.attrs, carry: null }) : node;
-  if (node.isLeaf) return node;
-  const children: ProseMirrorNode[] = [];
-  node.forEach((child) => children.push(withoutCarry(child)));
-  return node.copy(Fragment.fromArray(children));
-}
-
-function sameContent(stored: ProseMirrorNode, carried: ProseMirrorNode): boolean {
-  return stored.content.eq(withoutCarry(carried).content);
-}
-
-/**
- * Adopts the definitions pasted markers carry, looping until none carries
- * anything: a carried definition can hold markers that carry their own, and
- * ProseMirror never shows a plugin its own appended transaction. Also repairs a
- * label used by two definitions and drops the empty definition of a deleted marker.
- */
+// A duplicate label on load and a marker removed during editing need repair
+// even when no paste handler ran.
 function repairFootnotes(state: EditorState, trs: readonly Transaction[], old: EditorState): Transaction | null {
-  const { schema } = state;
   // In the history: the history merges an appended change into the event of
   // the change that caused it, so one undo takes a paste and its footnotes.
   const tr = state.tr;
@@ -483,40 +344,7 @@ function repairFootnotes(state: EditorState, trs: readonly Transaction[], old: E
     seen.add(label);
   }
 
-  const renamed = new Map<string, string>();
-  for (let round = 0; round < 16; round++) {
-    const carriers: { pos: number; node: ProseMirrorNode }[] = [];
-    tr.doc.descendants((node, pos) => {
-      if (node.type.name === REF && node.attrs['carry']) carriers.push({ pos, node });
-      return true;
-    });
-    if (!carriers.length) break;
-    const start = tr.mapping.maps.length;
-    for (const c of carriers) {
-      const pos = tr.mapping.slice(start).map(c.pos);
-      const label = c.node.attrs['label'] as string;
-      const carried = carriedNode(c.node.attrs['carry'], schema, label);
-      // One key per carried text, so two pasted markers of one footnote land on one definition.
-      const key = `${label}\u0000${c.node.attrs['carry'] as string}`;
-      let finalLabel = renamed.get(key) ?? label;
-      if (carried && !renamed.has(key)) {
-        const existing = indexFootnotes(tr.doc).defs.get(label);
-        if (!existing) {
-          insertDefinition(tr, carried.type.create({ label }, carried.content));
-        } else if (!sameContent(existing.node, carried)) {
-          finalLabel = nextFreeLabel(tr.doc);
-          insertDefinition(tr, carried.type.create({ label: finalLabel }, carried.content));
-        }
-        renamed.set(key, finalLabel);
-      }
-      tr.setNodeMarkup(pos, undefined, { label: finalLabel, carry: null });
-    }
-  }
-  // Deeper than the rounds allow: drop what is still carried, never store it.
-  tr.doc.descendants((node, pos) => {
-    if (node.type.name === REF && node.attrs['carry']) tr.setNodeMarkup(pos, undefined, { ...node.attrs, carry: null });
-    return true;
-  });
+  repairCarriers(tr);
   dropEmptyOrphans(tr, trs, old);
   return tr.docChanged ? tr : null;
 }
@@ -1133,9 +961,15 @@ export const Footnotes = Extension.create({
             },
           },
           transformCopied: (slice, view) => carryDefinitions(slice, view.state.doc),
-          transformPasted: (slice) => liftPastedSection(slice),
+          handlePaste: (view, _event, slice) => pasteDefinitions(view, slice),
+          handleDrop(view, event, slice, moved) {
+            if (moved || slice.content.lastChild?.type.name !== SECTION) return false;
+            const point = view.posAtCoords({ left: event.clientX, top: event.clientY });
+            return !!point && pasteDefinitions(view, slice, point.pos);
+          },
           transformPastedHTML: (html) => normalizePastedFootnotes(html),
         },
+        filterTransaction: (tr) => !tr.docChanged || !footnotesTouched(tr) || carriesFit(tr),
         appendTransaction(trs, old, state) {
           if (!editor.isEditable || !trs.some((t) => t.docChanged && footnotesTouched(t))) return null;
           return repairFootnotes(state, trs, old);

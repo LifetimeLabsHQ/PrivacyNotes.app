@@ -22,33 +22,73 @@ type ClipMark = isize;
 #[cfg(target_os = "windows")]
 type ClipMark = u32;
 
-/// The newest secret copy that recorded itself, and the clear it still owes
-/// (its mark; none when it asked for no clear or the clear ran). The timed
-/// clear and the clear at quit both take it, so a secret is cleared at most
-/// once, and only while the clipboard still holds it.
 #[cfg(any(target_os = "macos", target_os = "windows"))]
-static PENDING_CLEAR: std::sync::Mutex<(u64, Option<ClipMark>)> = std::sync::Mutex::new((0, None));
-
-/// Record the clear a copy owes, or none when it asked for no clear. Only a
-/// copy at least as new as the recorded one replaces it: two copies at once
-/// can record in either order, and the newest one's clear must stay.
-#[cfg(any(target_os = "macos", target_os = "windows"))]
-fn set_pending_clear(gen: u64, mark: Option<ClipMark>) {
-    let mut slot = PENDING_CLEAR.lock().unwrap_or_else(|e| e.into_inner());
-    if gen >= slot.0 {
-        *slot = (gen, mark);
-    }
+struct PendingClear {
+    retired: u64,
+    owner: Option<u64>,
+    generation: u64,
+    mark: Option<ClipMark>,
 }
 
-/// Take the owed clear: for the copy `gen` only (the timer), or whichever is
-/// owed (`None`, at quit).
 #[cfg(any(target_os = "macos", target_os = "windows"))]
-fn take_pending_clear(gen: Option<u64>) -> Option<ClipMark> {
-    let mut slot = PENDING_CLEAR.lock().unwrap_or_else(|e| e.into_inner());
-    if gen.is_some_and(|want| want != slot.0) {
-        return None;
+static PENDING_CLEAR: std::sync::Mutex<PendingClear> = std::sync::Mutex::new(PendingClear {
+    retired: 0, owner: None, generation: 0, mark: None,
+});
+
+// Native IDs survive a page reload. The page must know its ID before sending any timed write.
+#[tauri::command]
+pub fn pasteboard_begin_secret_session() -> u64 {
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
+    {
+        COPY_GEN.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1
     }
-    slot.1.take()
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+    { 0 }
+}
+
+/// Check after dispatch to the window thread: a wipe can beat a queued write.
+#[cfg(any(target_os = "macos", target_os = "windows"))]
+fn record_copy(seconds: u64, session: Option<u64>, write: impl FnOnce() -> Result<ClipMark, String>) -> Result<u64, String> {
+    let mut slot = PENDING_CLEAR.lock().unwrap_or_else(|e| e.into_inner());
+    if session.is_some_and(|id| id <= slot.retired || id < slot.owner.unwrap_or(0)) {
+        return Err("clipboard write cancelled".into());
+    }
+    let mark = write()?;
+    if session != slot.owner {
+        slot.retired = slot.retired.max(slot.owner.unwrap_or(0));
+    }
+    slot.owner = session;
+    slot.generation = COPY_GEN.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
+    slot.mark = (seconds > 0).then_some(mark);
+    Ok(slot.generation)
+}
+
+#[cfg(any(target_os = "macos", target_os = "windows"))]
+fn try_clear(gen: Option<u64>, clear: impl FnOnce(ClipMark) -> Option<bool>) -> bool {
+    clear_matching(gen, None, clear)
+}
+
+/// A busy clipboard (None) keeps the mark for the timer or quit. See a_wipe_retires_queued_writes_and_only_takes_its_own_timed_mark.
+#[cfg(any(target_os = "macos", target_os = "windows"))]
+fn clear_matching(gen: Option<u64>, session: Option<u64>, clear: impl FnOnce(ClipMark) -> Option<bool>) -> bool {
+    let mut slot = PENDING_CLEAR.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(id) = session {
+        slot.retired = slot.retired.max(id);
+        if slot.owner != Some(id) { return false; }
+    }
+    if gen.is_some_and(|want| want != slot.generation) { return false; }
+    let Some(cleared) = slot.mark.and_then(clear) else { return false };
+    slot.mark = None;
+    cleared
+}
+
+#[cfg(any(target_os = "windows", all(test, target_os = "macos")))]
+fn retry_open(mut open: impl FnMut() -> bool) -> bool {
+    for delay in [0, 5, 10, 20, 40] {
+        if delay != 0 { std::thread::sleep(std::time::Duration::from_millis(delay)); }
+        if open() { return true; }
+    }
+    false
 }
 
 /// At quit, clear a copied secret whose timed clear has not run yet, if the
@@ -57,16 +97,27 @@ fn take_pending_clear(gen: Option<u64>) -> Option<ClipMark> {
 /// (Linux drops its copy at quit: no `store()`). Returns whether it cleared.
 #[cfg_attr(any(target_os = "ios", target_os = "android"), allow(dead_code))]
 pub fn clear_pending_secret_at_quit() -> bool {
+    clear_pending_secret(None)
+}
+
+// Synchronous dispatch keeps Windows clears on the window thread.
+#[tauri::command]
+pub fn pasteboard_clear_pending_secret(session: u64) {
+    clear_pending_secret(Some(session));
+}
+
+fn clear_pending_secret(session: Option<u64>) -> bool {
     #[cfg(target_os = "macos")]
     {
-        take_pending_clear(None).is_some_and(apple::clear_macos_if_unchanged)
+        clear_matching(None, session, |mark| Some(apple::clear_macos_if_unchanged(mark)))
     }
     #[cfg(target_os = "windows")]
     {
-        take_pending_clear(None).is_some_and(win::clear_if_unchanged)
+        clear_matching(None, session, win::clear_if_unchanged)
     }
     #[cfg(not(any(target_os = "macos", target_os = "windows")))]
     {
+        let _ = session;
         false
     }
 }
@@ -117,11 +168,14 @@ pub async fn pasteboard_copy_secret(
     #[allow(unused_variables)] app: tauri::AppHandle,
     text: String,
     clear_after_secs: u64,
+    session: Option<u64>,
 ) -> Result<(), String> {
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+    let _ = session;
     let secs = validate_secret_copy(&text, clear_after_secs)?;
     #[cfg(target_os = "macos")]
     {
-        apple::copy_secret_macos(&text, secs)
+        apple::copy_secret_macos(&text, secs, session)
     }
     #[cfg(target_os = "ios")]
     {
@@ -129,7 +183,7 @@ pub async fn pasteboard_copy_secret(
     }
     #[cfg(target_os = "windows")]
     {
-        win::copy_secret(&text, secs)
+        win::copy_secret(app, text, secs, session).await
     }
     #[cfg(target_os = "linux")]
     {
@@ -366,53 +420,42 @@ mod apple {
 
     /// macOS: write UTF-8 text alongside `org.nspasteboard.ConcealedType` and
     /// `org.nspasteboard.TransientType` so clipboard managers (Maccy, Raycast,
-    /// Alfred, Universal Clipboard) ignore secrets. Auto-clear checks the
+    /// Alfred) can ignore secrets. Auto-clear checks the
     /// monotonic `changeCount` without ever reading back clipboard contents.
     #[cfg(target_os = "macos")]
-    pub fn copy_secret_macos(text: &str, clear_after_secs: u64) -> Result<(), String> {
-        let gen = super::COPY_GEN.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
-        let saved_count = write_macos_concealed(text)?;
-        super::set_pending_clear(gen, (clear_after_secs > 0).then_some(saved_count));
+    pub fn copy_secret_macos(text: &str, clear_after_secs: u64, session: Option<u64>) -> Result<(), String> {
+        let gen = super::record_copy(clear_after_secs, session, || write_macos_concealed(text))?;
         if clear_after_secs > 0 {
             tokio::spawn(async move {
                 tokio::time::sleep(std::time::Duration::from_secs(clear_after_secs)).await;
-                if let Some(saved_count) = super::take_pending_clear(Some(gen)) {
-                    clear_macos_if_unchanged(saved_count);
-                }
+                super::try_clear(Some(gen), |mark| Some(clear_macos_if_unchanged(mark)));
             });
         }
         Ok(())
     }
 
+    #[cfg(all(target_os = "macos", test))]
+    use super::tests::isolated_pasteboard as secret_board;
+
+    #[cfg(all(target_os = "macos", not(test)))]
+    fn secret_board() -> Option<Retained<AnyObject>> {
+        let class = AnyClass::get(c"NSPasteboard")?;
+        // SAFETY: NSPasteboard.generalPasteboard returns a nullable pasteboard.
+        unsafe { msg_send![class, generalPasteboard] }
+    }
+
     #[cfg(target_os = "macos")]
     pub(super) fn write_macos_concealed(text: &str) -> Result<isize, String> {
         autoreleasepool(|_| {
-            let pb_class = AnyClass::get(c"NSPasteboard").ok_or("NSPasteboard unavailable")?;
-            // SAFETY: NSPasteboard.generalPasteboard is a public AppKit class method.
-            let board: Option<Retained<AnyObject>> = unsafe { msg_send![pb_class, generalPasteboard] };
-            let board = board.ok_or("generalPasteboard unavailable")?;
-            // SAFETY: board is a live NSPasteboard and clearContents returns the new changeCount.
-            let _: isize = unsafe { msg_send![&*board, clearContents] };
-
-            let ns_text = NSString::from_str(text);
-            let ty_text = NSString::from_str("public.utf8-plain-text");
-            // SAFETY: board is a live NSPasteboard and both ns_text and ty_text are live NSStrings.
-            let ok: bool = unsafe { msg_send![&*board, setString: &*ns_text, forType: &*ty_text] };
-            if !ok {
-                return Err("pasteboard write failed".into());
-            }
-
-            if let Some(data_class) = AnyClass::get(c"NSData") {
-                // SAFETY: NSData.data returns an empty autoreleased NSData inside this autoreleasepool.
-                let empty: Option<Retained<AnyObject>> = unsafe { msg_send![data_class, data] };
-                if let Some(empty) = empty {
-                    for marker in ["org.nspasteboard.ConcealedType", "org.nspasteboard.TransientType"] {
-                        let ty = NSString::from_str(marker);
-                        // SAFETY: board is a live NSPasteboard, empty is a live NSData, and ty is a live NSString.
-                        let _: bool = unsafe { msg_send![&*board, setData: &*empty, forType: &*ty] };
-                    }
-                }
-            }
+            let board = secret_board().ok_or("generalPasteboard unavailable")?;
+            let (item, options) = secret_item(text)?;
+            let items = one_item_array(&item).ok_or("pasteboard write failed")?;
+            // SAFETY: AppKit takes NSPasteboardContentsCurrentHostOnly and a live array of prepared items.
+            let ok: bool = unsafe {
+                let _: isize = msg_send![&*board, prepareForNewContentsWithOptions: options];
+                msg_send![&*board, writeObjects: &*items]
+            };
+            if !ok { return Err("pasteboard write failed".into()); }
             // SAFETY: board is a live NSPasteboard and changeCount returns an isize.
             let count: isize = unsafe { msg_send![&*board, changeCount] };
             Ok(count)
@@ -420,12 +463,30 @@ mod apple {
     }
 
     #[cfg(target_os = "macos")]
+    pub(super) fn secret_item(text: &str) -> Result<(Retained<AnyObject>, usize), String> {
+        const CURRENT_HOST_ONLY: usize = 1;
+        let item_class = AnyClass::get(c"NSPasteboardItem").ok_or("pasteboard item unavailable")?;
+        let data_class = AnyClass::get(c"NSData").ok_or("pasteboard data unavailable")?;
+        // SAFETY: the item stays private until all three types are set. AppKit copies their values.
+        unsafe {
+            let item: Retained<AnyObject> = msg_send![item_class, new];
+            let empty: Retained<AnyObject> = msg_send![data_class, data];
+            for marker in ["org.nspasteboard.ConcealedType", "org.nspasteboard.TransientType"] {
+                let ty = NSString::from_str(marker);
+                let ok: bool = msg_send![&*item, setData: &*empty, forType: &*ty];
+                if !ok { return Err("pasteboard marker failed".into()); }
+            }
+            let ty = NSString::from_str("public.utf8-plain-text");
+            let ok: bool = msg_send![&*item, setString: &*NSString::from_str(text), forType: &*ty];
+            if !ok { return Err("pasteboard write failed".into()); }
+            Ok((item, CURRENT_HOST_ONLY))
+        }
+    }
+
+    #[cfg(target_os = "macos")]
     pub(super) fn clear_macos_if_unchanged(saved_count: isize) -> bool {
         autoreleasepool(|_| {
-            let Some(pb_class) = AnyClass::get(c"NSPasteboard") else { return false };
-            // SAFETY: NSPasteboard.generalPasteboard is a public AppKit class method.
-            let board: Option<Retained<AnyObject>> = unsafe { msg_send![pb_class, generalPasteboard] };
-            let Some(board) = board else { return false };
+            let Some(board) = secret_board() else { return false };
             // SAFETY: board is a live NSPasteboard and changeCount returns an isize.
             let current: isize = unsafe { msg_send![&*board, changeCount] };
             if current == saved_count {
@@ -506,13 +567,47 @@ mod apple {
     }
 }
 
+// EmptyClipboard can synchronously notify the previous owner. Dispatch before
+// taking the lock so the HWND thread never waits on a worker that needs it.
+#[cfg(any(target_os = "windows", all(test, target_os = "macos")))]
+fn queue_windows_copy(
+    dispatch: impl FnOnce(Box<dyn FnOnce() + Send>) -> Result<(), ()>,
+    seconds: u64,
+    session: Option<u64>,
+    write: impl FnOnce() -> Result<ClipMark, String> + Send + 'static,
+) -> Result<tokio::sync::oneshot::Receiver<Result<u64, String>>, String> {
+    let (send, reply) = tokio::sync::oneshot::channel();
+    dispatch(Box::new(move || {
+        if !send.is_closed() {
+            let _ = send.send(record_copy(seconds, session, write));
+        }
+    })).map_err(|_| "clipboard write cancelled")?;
+    Ok(reply)
+}
+
+// EmptyClipboard assigns ownership to the window passed to OpenClipboard.
+// Keep the sequence paired with this write until all formats are published.
+#[cfg(any(target_os = "windows", all(test, target_os = "macos")))]
+fn publish_windows<T: Copy>(
+    owner: T, mut open: impl FnMut(T) -> bool, write: impl FnOnce() -> Result<(), String>,
+    mut flag: impl FnMut(&'static str), sequence: impl FnOnce() -> u32, close: impl FnOnce(),
+) -> Result<u32, String> {
+    if !retry_open(|| open(owner)) { return Err("clipboard-busy".into()); }
+    let result = write().map(|()| {
+        for name in ["ExcludeClipboardContentFromMonitorProcessing", "CanIncludeInClipboardHistory", "CanUploadToCloudClipboard"] {
+            flag(name);
+        }
+        sequence()
+    });
+    close();
+    result
+}
+
 #[cfg(target_os = "windows")]
 mod win {
     use std::ptr::copy_nonoverlapping;
-    use std::sync::atomic::Ordering;
-
-    use windows::core::w;
-    use windows::Win32::Foundation::{GlobalFree, HANDLE, HGLOBAL};
+    use windows::core::HSTRING;
+    use windows::Win32::Foundation::{GlobalFree, HANDLE, HGLOBAL, HWND};
     use windows::Win32::System::DataExchange::{
         CloseClipboard, EmptyClipboard, GetClipboardSequenceNumber, OpenClipboard,
         RegisterClipboardFormatW, SetClipboardData,
@@ -538,61 +633,67 @@ mod win {
         Ok(())
     }
 
-    pub fn copy_secret(text: &str, clear_after_secs: u64) -> Result<(), String> {
-        let gen = super::COPY_GEN.fetch_add(1, Ordering::SeqCst) + 1;
-        let utf16: Vec<u16> = text.encode_utf16().chain(std::iter::once(0)).collect();
-        // SAFETY: utf16 is a contiguous initialized Vec of u16, safely viewable as utf16.len() * 2 bytes.
-        let utf16_bytes = unsafe {
-            std::slice::from_raw_parts(utf16.as_ptr().cast::<u8>(), utf16.len() * 2)
-        };
-        // SAFETY: OpenClipboard(None) opens the process clipboard and CloseClipboard always runs before returning.
-        let saved_seq = unsafe {
-            OpenClipboard(None).map_err(|e| format!("OpenClipboard failed: {e}"))?;
-            let res = (|| -> Result<(), String> {
-                EmptyClipboard().map_err(|e| format!("EmptyClipboard failed: {e}"))?;
-                set_global_bytes(CF_UNICODETEXT, utf16_bytes)?;
-                let excl = RegisterClipboardFormatW(w!("ExcludeClipboardContentFromMonitorProcessing"));
-                if excl != 0 {
-                    let _ = set_global_bytes(excl, &0u32.to_ne_bytes());
-                }
-                let no_hist = RegisterClipboardFormatW(w!("CanIncludeInClipboardHistory"));
-                if no_hist != 0 {
-                    let _ = set_global_bytes(no_hist, &0u32.to_ne_bytes());
-                }
-                let no_cloud = RegisterClipboardFormatW(w!("CanUploadToCloudClipboard"));
-                if no_cloud != 0 {
-                    let _ = set_global_bytes(no_cloud, &0u32.to_ne_bytes());
-                }
-                Ok(())
-            })();
-            let _ = CloseClipboard();
-            res?;
-            GetClipboardSequenceNumber()
-        };
-
-        super::set_pending_clear(gen, (clear_after_secs > 0).then_some(saved_seq));
-        if clear_after_secs > 0 {
+    pub async fn copy_secret(app: tauri::AppHandle, text: String, seconds: u64, session: Option<u64>) -> Result<(), String> {
+        use tauri::Manager;
+        let main = app.clone();
+        let reply = super::queue_windows_copy(
+            |job| app.run_on_main_thread(job).map_err(|_| ()), seconds, session,
+            move || {
+                let window = main.get_webview_window("main").ok_or("window unavailable")?;
+                let owner = window.hwnd().map_err(|_| "window unavailable")?;
+                write_secret(owner, &text)
+            },
+        )?;
+        let gen = reply.await.map_err(|_| "clipboard write cancelled")??;
+        if seconds > 0 {
             tokio::spawn(async move {
-                tokio::time::sleep(std::time::Duration::from_secs(clear_after_secs)).await;
-                if let Some(saved_seq) = super::take_pending_clear(Some(gen)) {
-                    clear_if_unchanged(saved_seq);
-                }
+                tokio::time::sleep(std::time::Duration::from_secs(seconds)).await;
+                let _ = app.run_on_main_thread(move || {
+                    super::try_clear(Some(gen), clear_if_unchanged);
+                });
             });
         }
         Ok(())
     }
 
+    fn write_secret(owner: HWND, text: &str) -> Result<u32, String> {
+        let utf16: Vec<u16> = text.encode_utf16().chain(std::iter::once(0)).collect();
+        // SAFETY: utf16 is a contiguous initialized Vec of u16, safely viewable as utf16.len() * 2 bytes.
+        let utf16_bytes = unsafe {
+            std::slice::from_raw_parts(utf16.as_ptr().cast::<u8>(), utf16.len() * 2)
+        };
+        // SAFETY: the main window supplies the owner. All bytes live through the copy and
+        // publish_windows closes every successful open, including on a failed write.
+        unsafe {
+            super::publish_windows(
+                owner, |hwnd| OpenClipboard(Some(hwnd)).is_ok(),
+                || {
+                    EmptyClipboard().map_err(|e| format!("EmptyClipboard failed: {e}"))?;
+                    set_global_bytes(CF_UNICODETEXT, utf16_bytes)
+                },
+                |name| {
+                    let format = RegisterClipboardFormatW(&HSTRING::from(name));
+                    if format != 0 { let _ = set_global_bytes(format, &0u32.to_ne_bytes()); }
+                },
+                || GetClipboardSequenceNumber(), || { let _ = CloseClipboard(); },
+            )
+        }
+    }
+
     /// Empty the clipboard only if its sequence number is still the one the
     /// secret was written under. Returns whether it emptied it.
-    pub(super) fn clear_if_unchanged(saved_seq: u32) -> bool {
+    pub(super) fn clear_if_unchanged(saved_seq: u32) -> Option<bool> {
         // SAFETY: GetClipboardSequenceNumber is safe anytime; CloseClipboard runs whenever OpenClipboard succeeds.
         unsafe {
-            if GetClipboardSequenceNumber() != saved_seq || OpenClipboard(None).is_err() {
-                return false;
-            }
-            let cleared = GetClipboardSequenceNumber() == saved_seq && EmptyClipboard().is_ok();
+            if GetClipboardSequenceNumber() != saved_seq { return Some(false); }
+            if !super::retry_open(|| OpenClipboard(None).is_ok()) { return (GetClipboardSequenceNumber() != saved_seq).then_some(false); }
+            let result = if GetClipboardSequenceNumber() != saved_seq {
+                Some(false)
+            } else {
+                EmptyClipboard().ok().map(|_| true)
+            };
             let _ = CloseClipboard();
-            cleared
+            result
         }
     }
 }
@@ -673,152 +774,4 @@ mod linux {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{base64, validate_secret_copy, MAX_CLEAR_AFTER_SECS, MAX_SECRET_BYTES};
-
-    #[test]
-    fn base64_matches_the_standard_alphabet_and_padding() {
-        assert_eq!(base64(b""), "");
-        assert_eq!(base64(b"f"), "Zg==");
-        assert_eq!(base64(b"fo"), "Zm8=");
-        assert_eq!(base64(b"foo"), "Zm9v");
-        assert_eq!(base64(b"foobar"), "Zm9vYmFy");
-        assert_eq!(base64(&[0xff, 0xfe, 0x00]), "//4A");
-    }
-
-    #[test]
-    fn secret_copy_bounds_clamp_timeout_and_reject_oversized_text() {
-        assert_eq!(validate_secret_copy("hunter2", 0).unwrap(), 0);
-        assert_eq!(validate_secret_copy("hunter2", 30).unwrap(), 30);
-        assert_eq!(validate_secret_copy("hunter2", 99_999).unwrap(), MAX_CLEAR_AFTER_SECS);
-        let huge = "a".repeat(MAX_SECRET_BYTES + 1);
-        assert!(validate_secret_copy(&huge, 30).is_err());
-    }
-
-    /// The tests below write the real pasteboard and share the owed clear.
-    #[cfg(target_os = "macos")]
-    static BOARD: std::sync::Mutex<()> = std::sync::Mutex::new(());
-
-    #[cfg(target_os = "macos")]
-    fn board() -> std::sync::MutexGuard<'static, ()> {
-        BOARD.lock().unwrap_or_else(|e| e.into_inner())
-    }
-
-    #[cfg(target_os = "macos")]
-    #[test]
-    fn the_owed_clear_is_taken_once_and_only_by_its_own_copy() {
-        let _board = board();
-        // Generations of their own, ahead of the copies so far; later real copies are newer still.
-        let base = super::COPY_GEN.fetch_add(20, std::sync::atomic::Ordering::SeqCst);
-        super::set_pending_clear(base + 5, Some(10));
-        assert_eq!(super::take_pending_clear(Some(base + 4)), None);
-        assert_eq!(super::take_pending_clear(Some(base + 5)), Some(10));
-        assert_eq!(super::take_pending_clear(None), None);
-        // A copy that asked for no clear replaces an older copy's clear.
-        super::set_pending_clear(base + 6, Some(11));
-        super::set_pending_clear(base + 7, None);
-        assert_eq!(super::take_pending_clear(None), None);
-        // Two copies at once: the older one records last and must not drop the newer one's clear.
-        super::set_pending_clear(base + 9, Some(13));
-        super::set_pending_clear(base + 8, Some(12));
-        assert_eq!(super::take_pending_clear(Some(base + 8)), None);
-        assert_eq!(super::take_pending_clear(Some(base + 9)), Some(13));
-        super::set_pending_clear(base + 10, Some(14));
-        super::set_pending_clear(base + 8, None);
-        assert_eq!(super::take_pending_clear(None), Some(14));
-    }
-
-    #[cfg(target_os = "macos")]
-    #[test]
-    fn macos_quit_clears_a_pending_secret_only_while_the_clipboard_holds_it() {
-        let _board = board();
-        let rt = tokio::runtime::Builder::new_current_thread().enable_time().build().unwrap();
-        rt.block_on(quit_clear_cases());
-    }
-
-    #[cfg(target_os = "macos")]
-    async fn quit_clear_cases() {
-        let count = || super::apple::write_macos_concealed("pn-test-probe").unwrap();
-
-        // A secret still waiting for its timed clear is cleared at quit, once.
-        super::apple::copy_secret_macos("pn-test-secret", 3600).unwrap();
-        assert!(super::clear_pending_secret_at_quit());
-        assert!(!super::clear_pending_secret_at_quit());
-
-        // Something else was copied after the secret: quit leaves it alone.
-        super::apple::copy_secret_macos("pn-test-secret", 3600).unwrap();
-        let other = count();
-        assert!(!super::clear_pending_secret_at_quit());
-        assert!(!super::apple::clear_macos_if_unchanged(other - 1));
-        assert!(super::apple::clear_macos_if_unchanged(other), "the other copy was cleared");
-
-        // A copy that asked for no clear, or one that replaced a timed copy, is not cleared.
-        super::apple::copy_secret_macos("pn-test-secret", 0).unwrap();
-        assert!(!super::clear_pending_secret_at_quit());
-        super::apple::copy_secret_macos("pn-test-secret", 3600).unwrap();
-        super::apple::copy_secret_macos("pn-test-secret", 0).unwrap();
-        assert!(!super::clear_pending_secret_at_quit());
-
-        // The timed clear ran first: nothing is owed at quit.
-        super::apple::copy_secret_macos("pn-test-secret", 1).unwrap();
-        tokio::time::sleep(std::time::Duration::from_millis(1500)).await;
-        assert!(!super::clear_pending_secret_at_quit());
-        let after = count();
-        assert!(super::apple::clear_macos_if_unchanged(after));
-    }
-
-    #[cfg(target_os = "macos")]
-    #[test]
-    fn macos_concealed_copy_clears_only_when_change_count_matches() {
-        let _board = board();
-        let count = super::apple::write_macos_concealed("pn-test-secret").unwrap();
-        // Mismatched count simulates another app replacing the clipboard: must not clear.
-        assert!(!super::apple::clear_macos_if_unchanged(count - 1));
-        // Matching count clears cleanly.
-        assert!(super::apple::clear_macos_if_unchanged(count));
-        // Second call sees a new changeCount after clearContents and does nothing.
-        assert!(!super::apple::clear_macos_if_unchanged(count));
-    }
-
-    #[cfg(target_os = "linux")]
-    #[test]
-    fn linux_secret_targets_offer_text_and_the_kde_password_hint() {
-        let targets = super::linux::SECRET_TARGETS;
-        assert!(targets.contains(&("x-kde-passwordManagerHint", 1)));
-        assert!(targets.contains(&("UTF8_STRING", 0)));
-        assert_eq!(targets.iter().filter(|(_, info)| *info == 1).count(), 1);
-    }
-
-    /// Needs an X display:
-    /// `GDK_BACKEND=x11 xvfb-run -a cargo test --lib pasteboard -- --ignored`.
-    #[cfg(target_os = "linux")]
-    #[test]
-    #[ignore = "needs an X display for a real GTK clipboard"]
-    fn linux_secret_copy_offers_the_kde_password_hint() {
-        gtk::init().unwrap();
-        let cb = gtk::Clipboard::get(&gtk::gdk::SELECTION_CLIPBOARD);
-        assert!(super::linux::write_secret(&cb, "pn-test-secret".into()));
-        let targets: Vec<String> =
-            cb.wait_for_targets().unwrap_or_default().iter().map(|a| a.name().to_string()).collect();
-        assert!(targets.iter().any(|t| t == "x-kde-passwordManagerHint"), "targets: {targets:?}");
-        assert!(targets.iter().any(|t| t == "COMPOUND_TEXT"), "targets: {targets:?}");
-        let hint = cb.wait_for_contents(&gtk::gdk::Atom::intern("x-kde-passwordManagerHint"));
-        assert_eq!(hint.map(|d| d.data()).as_deref(), Some(&b"secret"[..]));
-        assert_eq!(cb.wait_for_text().as_deref(), Some("pn-test-secret"));
-        cb.clear();
-        assert_eq!(cb.wait_for_text(), None);
-    }
-
-    /// Manual: copy text and a picture in Safari on this Mac, then run
-    /// `cargo test --lib pasteboard -- --ignored --nocapture`.
-    #[cfg(target_os = "macos")]
-    #[test]
-    #[ignore = "reads the real pasteboard after a Safari copy"]
-    fn reads_the_safari_archive_on_this_mac() {
-        let pictures = super::apple::read();
-        for p in &pictures {
-            println!("{} {} {} base64 chars", p.url, p.mime, p.data.len());
-        }
-        assert!(!pictures.is_empty(), "no picture in the pasteboard's web archive");
-    }
-}
+mod tests;

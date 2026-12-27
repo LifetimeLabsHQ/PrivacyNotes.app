@@ -41,7 +41,7 @@ DARK_FOLD = (0x2E, 0x2E, 0x33)
 ANDROID_VIEW = 72 / 108     # share of the adaptive canvas that a launcher shows
 TILE_INSET = 16             # Windows / Linux tile margin at 1024px
 TILE_RADIUS = 0.22          # of the tile side
-MAC_BODY = (100, 824)       # Apple's macOS grid: offset and side of the squircle at 1024px
+MAC_BOX = (100, 100, 924, 924)  # Apple's 824px macOS squircle at 1024px
 MAC_RADIUS = 185
 SS = 4                      # supersampling for the drawn shapes
 
@@ -53,15 +53,15 @@ def rasterize(svg: Path, tmp: Path) -> Image.Image:
     return Image.open(out / "2048x2048.png").convert("RGBA")
 
 
-def fold_layer(frame: int, canvas: int = 1024, color: tuple = FOLD) -> Image.Image:
+def fold_layer(frame: int, canvas: int = 1024, color: tuple = FOLD, ss: int = SS) -> Image.Image:
     """The fold of a centered frame of side `frame`, carried out to the canvas edges.
 
     The frame offset cancels out of the line, so it is x - y = frame * FOLD_START in
     canvas pixels whatever the frame size.
     """
-    c, k = canvas * SS, frame * FOLD_START * SS
+    c, k = canvas * ss, frame * FOLD_START * ss
     big = Image.new("RGBA", (c, c), (0, 0, 0, 0))
-    ImageDraw.Draw(big).polygon([(k, 0), (c, 0), (c, c - k)], fill=color + (255,))
+    ImageDraw.Draw(big).polygon([(k, 0), (c, 0), (c, c - k)], fill=color)
     return big.resize((canvas, canvas), Image.LANCZOS)
 
 
@@ -80,9 +80,9 @@ def avatar(src: Image.Image, side: int = 1024, ground: tuple = BLUE, fold: tuple
     return im
 
 
-def rounded_mask(box: tuple, radius: int, size: int = 1024) -> Image.Image:
-    big = Image.new("L", (size * SS, size * SS), 0)
-    ImageDraw.Draw(big).rounded_rectangle([v * SS for v in box], radius=radius * SS, fill=255)
+def rounded_mask(box: tuple, radius: int, size: int = 1024, ss: int = SS) -> Image.Image:
+    big = Image.new("L", (size * ss, size * ss), 0)
+    ImageDraw.Draw(big).rounded_rectangle([v * ss for v in box], radius=radius * ss, fill=255)
     return big.resize((size, size), Image.LANCZOS)
 
 
@@ -92,6 +92,14 @@ def tile(src: Image.Image, box: tuple, radius: int) -> Image.Image:
     out.alpha_composite(avatar(src, box[2] - box[0]), (box[0], box[1]))
     out.putalpha(rounded_mask(box, radius))
     return out
+
+
+def with_mac_shadow(icon: Image.Image) -> Image.Image:
+    shadow = icon.getchannel("A").filter(ImageFilter.GaussianBlur(24))
+    mac = Image.new("RGBA", icon.size)
+    mac.putalpha(ImageChops.offset(shadow, 0, 10).point(lambda v: v * 30 // 100))
+    mac.alpha_composite(icon)
+    return mac
 
 
 def main() -> None:
@@ -119,14 +127,7 @@ def main() -> None:
         fold_layer(1024).save(assets / "fold.png")
 
         # macOS 11 to 15: the .icns shows as drawn, so the squircle and its shadow are baked in.
-        o, s = MAC_BODY
-        box = (o, o, o + s, o + s)
-        shadow_a = rounded_mask(box, MAC_RADIUS).filter(ImageFilter.GaussianBlur(24))
-        shadow_a = ImageChops.offset(shadow_a, 0, 10).point(lambda v: v * 30 // 100)
-        mac = Image.new("RGBA", (1024, 1024), (0, 0, 0, 0))
-        mac.putalpha(shadow_a)
-        mac.alpha_composite(tile(src, box, MAC_RADIUS))
-        mac.save(ICONS / "macos-master-1024.png")
+        with_mac_shadow(tile(src, MAC_BOX, MAC_RADIUS)).save(ICONS / "macos-master-1024.png")
 
         # Windows, Linux and the Android sets: the Tauri CLI sizes them from these inputs.
         side = 1024 - 2 * TILE_INSET

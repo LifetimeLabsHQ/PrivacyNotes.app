@@ -2,7 +2,8 @@
 //! action's own button for Yes/No, run on the main thread, light or dark as
 //! the app is.
 
-use super::{Ask, Kind, Reply, NOTE, TITLE};
+pub(super) use super::informative_text;
+use super::{Ask, Kind, Reply, TITLE};
 use objc2::msg_send;
 use objc2::rc::{Allocated, Retained};
 use objc2::runtime::{AnyClass, AnyObject, Bool};
@@ -15,13 +16,6 @@ const STYLE_INFORMATIONAL: usize = 1;
 const STYLE_CRITICAL: usize = 2;
 
 pub(super) static MENU: std::sync::OnceLock<tauri::menu::Menu<tauri::Wry>> = std::sync::OnceLock::new();
-
-pub(super) fn informative_text(ask: &Ask) -> String {
-    match ask.kind {
-        Kind::Secret => format!("{}\n\n{}", ask.text(), ask.note.unwrap_or(NOTE)),
-        Kind::Confirm => ask.text(),
-    }
-}
 
 pub(super) fn ask(app: &tauri::AppHandle, window: &tauri::WebviewWindow, ask: &Ask) -> Result<Reply, &'static str> {
     // The menu the app built at start, back in place: none of its items
@@ -67,6 +61,9 @@ fn alert(ask: &Ask, dark: bool) -> Result<Reply, &'static str> {
         let _: () = msg_send![&*alert, layout];
         let window: *mut AnyObject = msg_send![&*alert, window];
         if !window.is_null() {
+            crate::privacy_screen::protect_prompt_if(crate::privacy_screen::capture_on(), || {
+                let _: () = msg_send![window, setSharingType: 0usize];
+            });
             let _: () = msg_send![window, setTitle: &*NSString::from_str(TITLE)];
             if let Some(app_class) = AnyClass::get(c"NSAppearance") {
                 let name = if dark { "NSAppearanceNameDarkAqua" } else { "NSAppearanceNameAqua" };

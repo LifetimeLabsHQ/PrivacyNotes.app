@@ -42,11 +42,11 @@ export function dropPhraseFragment(): boolean {
   if (!hasPhraseFragment(hash)) return false;
   // Some sandboxed web views block replaceState. Leaving the phrase in the
   // address bar (and the Referer of a link click) is worse than a reload.
-  const cleanUrl = window.location.pathname + window.location.search;
+  const cleanUrl = '/' + window.location.pathname.replace(/^\/+/, '') + window.location.search;
   try {
-    history.replaceState(null, '', cleanUrl || '/');
+    history.replaceState(null, '', cleanUrl);
   } catch {
-    window.location.replace(cleanUrl || '/');
+    window.location.replace(new URL(cleanUrl, window.location.href).href);
     return false;
   }
   return phraseOfFragment(hash) !== null;

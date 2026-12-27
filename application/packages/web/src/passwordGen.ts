@@ -111,6 +111,7 @@ export interface UsernameOptions {
  * the set by a hair on every draw.
  */
 export function randomIndex(n: number): number {
+  if (!Number.isSafeInteger(n) || n > 0x1_0000_0000) throw new RangeError('Invalid random bound');
   if (n <= 1) return 0;
   const limit = Math.floor(0x1_0000_0000 / n) * n;
   const draw = new Uint32Array(1);
@@ -126,13 +127,6 @@ function pick(chars: string): string {
 
 function pickChar(chars: readonly string[]): string {
   return chars[randomIndex(chars.length)]!;
-}
-
-function shuffle(arr: string[]): void {
-  for (let i = arr.length - 1; i > 0; i--) {
-    const j = randomIndex(i + 1);
-    [arr[i], arr[j]] = [arr[j]!, arr[i]!];
-  }
 }
 
 /** True when only digits are enabled (PIN mode). */
@@ -302,22 +296,58 @@ export function idleIncludeChars(o: PasswordOptions): { chars: string; groups: C
   return { chars: chars.join(''), groups: CHAR_GROUPS.filter((g) => groups.has(g)) };
 }
 
-/**
- * Pick at least one character from each enabled group, fill the remaining
- * length uniformly from the combined active pool, and shuffle so every
- * position is equally likely.
+function randomRank(count: bigint): bigint {
+  if (count <= 0x1_0000_0000n) return BigInt(randomIndex(Number(count)));
+  const bits = (count - 1n).toString(2).length;
+  const words = new Uint32Array(Math.ceil(bits / 32));
+  for (;;) {
+    crypto.getRandomValues(words);
+    let rank = BigInt(words[0]! >>> (words.length * 32 - bits));
+    for (let i = 1; i < words.length; i++) rank = (rank << 32n) | BigInt(words[i]!);
+    if (rank < count) return rank;
+  }
+}
+
+/** Count valid suffixes by missing group mask. Each password gets one rank,
+ * even when filters leave a required group with a single character.
  */
 export function generatePassword(o: PasswordOptions): string {
   const n = Math.max(0, Math.round(o.length));
   const { groups, combined } = resolvePasswordPools(o);
-  if (n === 0 || combined.length === 0) return '';
-  const out: string[] = [];
-  for (const g of groups) {
-    if (out.length < n) out.push(pickChar(g));
+  if (!n || !combined.length) return '';
+  if (groups.length === 1) return Array.from({ length: n }, () => pickChar(combined)).join('');
+  if (n > groups.length) {
+    // A single uniform attempt usually suffices. Count suffixes only on a miss.
+    const draw = Array.from({ length: n }, () => pickChar(combined));
+    if (groups.every((group) => group.some((ch) => draw.includes(ch)))) return draw.join('');
   }
-  while (out.length < n) out.push(pickChar(combined));
-  shuffle(out);
-  return out.join('');
+  const active = groups.slice(0, n);
+  let missing = (1 << active.length) - 1;
+  const counts: bigint[][] = [Array<bigint>(missing + 1).fill(0n)];
+  counts[0]![0] = 1n;
+  for (let left = 1; left <= n; left++) {
+    const prev = counts[left - 1]!;
+    counts.push(prev.map((_, mask) => active.reduce((sum, group, i) =>
+      sum + BigInt(group.length) * prev[mask & ~(1 << i)]!, 0n)));
+  }
+
+  let rank = randomRank(counts[n]![missing]!);
+  let result = '';
+  for (let left = n - 1; left >= 0; left--) {
+    for (const [i, group] of active.entries()) {
+      const next = missing & ~(1 << i);
+      const suffixes = counts[left]![next]!;
+      const size = BigInt(group.length) * suffixes;
+      if (rank < size) {
+        result += group[Number(rank / suffixes)]!;
+        rank %= suffixes;
+        missing = next;
+        break;
+      }
+      rank -= size;
+    }
+  }
+  return result;
 }
 
 function normCap(c: boolean | PassphraseCapitalize): PassphraseCapitalize {
@@ -424,7 +454,8 @@ export function passwordBits(o: PasswordOptions): number {
   const { groups, combined } = resolvePasswordPools(o);
   const N = combined.length;
   if (n === 0 || N <= 1) return 0;
-  if (groups.length <= 1 || n < groups.length) return n * Math.log2(N);
+  if (groups.length <= 1) return n * Math.log2(N);
+  if (n < groups.length) return groups.slice(0, n).reduce((bits, g) => bits + Math.log2(g.length), log2Factorial(n));
   let ratio = 1;
   const maskMax = 1 << groups.length;
   for (let mask = 1; mask < maskMax; mask++) {
@@ -747,4 +778,26 @@ export function generateUsername(o: UsernameOptions, list: readonly string[], si
  *  so a caller that only makes passwords does not load it. */
 export function generateFrom(g: PwGen, words: readonly string[]): string {
   return g.mode === 'passphrase' ? generatePassphrase(passphraseOptions(g), words) : generatePassword(passwordOptions(g));
+}
+
+/** Neutral generator settings for Shared Spaces: preserves harmless format
+ *  preferences while stripping personal email aliases and custom domains. */
+export function neutralSharedPwGen(pwGen: PwGen): PwGen {
+  return {
+    ...pwGen,
+    aliasEmail: '',
+    aliasDomain: '',
+    usernameKind: pwGen.usernameKind === 'alias' ? 'words' : pwGen.usernameKind,
+  };
+}
+
+/** Merge generator preference changes made while in a Shared Space back into
+ *  global settings without overwriting the user's private email alias setup. */
+export function mergeSharedPwGenPrefs(privatePwGen: PwGen, updatedFromShared: PwGen): PwGen {
+  return {
+    ...updatedFromShared,
+    aliasEmail: privatePwGen.aliasEmail,
+    aliasDomain: privatePwGen.aliasDomain,
+    usernameKind: privatePwGen.usernameKind,
+  };
 }

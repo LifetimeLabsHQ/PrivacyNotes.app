@@ -2,69 +2,17 @@ import Foundation
 
 /// Host and registrable-domain matching aligned with packages/extension/src/match.ts.
 public enum SiteMatcher {
-  private static let multiLabelSuffixes: Set<String> = [
-    // Common public multi-label ccTLDs
-    "co.uk", "org.uk", "ac.uk", "gov.uk", "me.uk", "net.uk",
-    "com.au", "net.au", "org.au", "edu.au", "gov.au",
-    "co.jp", "ne.jp", "or.jp", "go.jp", "ac.jp",
-    "co.nz", "net.nz", "org.nz", "govt.nz", "ac.nz",
-    "com.br", "net.br", "org.br", "gov.br", "edu.br",
-    "com.cn", "net.cn", "org.cn", "gov.cn", "edu.cn",
-    "co.in", "net.in", "org.in", "gov.in", "ac.in", "edu.in",
-    "co.za", "org.za", "gov.za", "ac.za",
-    "co.kr", "or.kr", "go.kr", "ac.kr", "ne.kr", "re.kr", "pe.kr",
-    "com.mx", "org.mx", "gob.mx", "edu.mx",
-    "com.sg", "org.sg", "gov.sg", "edu.sg",
-    "com.hk", "org.hk", "gov.hk", "edu.hk",
-    "com.tw", "org.tw", "gov.tw", "edu.tw",
-    "com.tr", "org.tr", "gov.tr", "edu.tr",
-    "com.ar", "org.ar", "gov.ar", "edu.ar",
-    "com.co", "org.co", "gov.co", "edu.co",
-    "com.pe", "org.pe", "gob.pe", "edu.pe",
-    "com.vn", "net.vn", "org.vn", "gov.vn", "edu.vn",
-    "com.my", "org.my", "gov.my", "edu.my",
-    "com.ph", "org.ph", "gov.ph", "edu.ph",
-    "co.id", "or.id", "go.id", "ac.id",
-    "co.il", "org.il", "gov.il", "ac.il",
-    "co.th", "or.th", "go.th", "ac.th",
-    "com.ua", "org.ua", "gov.ua", "net.ua",
-    "com.pl", "net.pl", "org.pl", "gov.pl", "edu.pl",
-    "com.es", "org.es", "gob.es",
-    "com.pk", "org.pk", "gov.pk", "com.eg", "com.ng", "com.bd",
-    "com.ve", "co.ve", "com.ec", "com.uy", "com.py", "com.bo",
-    "com.do", "com.gt", "com.sv", "com.hn", "com.ni", "com.cr", "co.cr",
-    "com.pa", "com.pr", "com.sa", "com.ae", "com.qa", "com.kw",
-    "com.bh", "com.om", "co.ke", "co.tz", "co.ug", "co.zw",
-    "co.bw", "co.ma", "co.ao", "co.mz", "com.gr", "com.pt",
-    "com.ro", "com.hr", "com.cy", "com.mt", "co.ck", "co.je",
-    "co.gg", "co.im", "co.vi",
-    // Private hosting & multi-tenant suffixes (allowPrivateDomains: true)
-    // so distinct tenant subdomains never share credentials.
-    "github.io", "gitlab.io", "bitbucket.io", "codeberg.page",
-    "pages.dev", "workers.dev", "r2.dev", "trycloudflare.com",
-    "vercel.app", "now.sh", "netlify.app", "netlify.com",
-    "herokuapp.com", "herokudns.com", "appspot.com",
-    "firebaseapp.com", "web.app", "cloudfunctions.net",
-    "a.run.app", "run.app", "fly.dev", "onrender.com",
-    "railway.app", "up.railway.app", "koyeb.app", "deno.dev",
-    "val.run", "surge.sh", "glitch.me", "repl.co", "replit.dev",
-    "replit.app", "adaptable.app", "cyclic.app", "deta.app", "deta.dev",
-    "ngrok-free.app", "ngrok.io", "ngrok.app", "serveo.net",
-    "loca.lt", "localtunnel.me", "tailscale.net", "ts.net",
-    "cloudfront.net", "azurewebsites.net", "azurestaticapps.net",
-    "blob.core.windows.net", "s3.amazonaws.com",
-    "elasticbeanstalk.com", "amplifyapp.com", "b-cdn.net", "fastly.net",
-    "pantheonsite.io", "wpengine.com", "wpenginepowered.com", "kinsta.cloud",
-    "blogspot.com", "wordpress.com", "tumblr.com", "medium.com",
-    "substack.com", "ghost.io", "notion.site", "myshopify.com",
-    "squarespace.com", "wixsite.com", "webflow.io", "framer.website",
-    "framer.app", "carrd.co", "bubbleapps.io", "pythonanywhere.com",
-    "000webhostapp.com", "duckdns.org", "ddns.net", "no-ip.org",
-    "no-ip.biz", "hopto.org", "zapto.org", "eu.org", "us.org",
-    "uk.com", "us.com", "eu.com", "de.com", "cn.com", "jpn.com",
-    "br.com", "za.com", "ru.com", "sa.com", "se.com", "gb.com",
-    "gb.net", "uk.net", "se.net", "co.com", "com.de",
-  ]
+  private static let suffixes: Set<String> = {
+    #if SWIFT_PACKAGE
+    let bundle = Bundle.module
+    #else
+    let bundle = Bundle.main
+    #endif
+    guard let url = bundle.url(forResource: "phone-suffixes", withExtension: "txt"),
+          let text = try? String(contentsOf: url, encoding: .utf8) else { return [] }
+    return Set(text.split(separator: "\n").filter { !$0.hasPrefix("//") }
+      .flatMap { $0.split(separator: " ").map(String.init) })
+  }()
 
   /// True for a login only an Android app vouches for: a cert-bound app URI and
   /// no web address. Its passkeys came from that app, whose RP ID claim nothing
@@ -130,25 +78,24 @@ public enum SiteMatcher {
     return host.isEmpty ? nil : host
   }
 
+  private static let suffixDepth = suffixes.map { $0.split(separator: ".").count }.max() ?? 0
+
   public static func registrableDomain(_ hostOrUrl: String) -> String? {
     guard let host = matchableHost(hostOrUrl) else { return nil }
     if host == "localhost" || isIPAddress(host) {
       return host
     }
     let labels = host.split(separator: ".").map(String.init)
-    guard labels.count >= 2 else { return nil }
+    guard labels.count >= 2, suffixDepth > 0 else { return nil }
 
-    if labels.count >= 3 {
-      let lastThree = labels.suffix(3).joined(separator: ".")
-      if multiLabelSuffixes.contains(lastThree) {
-        return labels.count >= 4 ? labels.suffix(4).joined(separator: ".") : nil
+    for depth in stride(from: min(labels.count, suffixDepth), through: 2, by: -1) {
+      let suffix = labels.suffix(depth).joined(separator: ".")
+      if suffixes.contains("!" + suffix) { return suffix }
+      if suffixes.contains(suffix) || suffixes.contains("*." + labels.suffix(depth - 1).joined(separator: ".")) {
+        return labels.count > depth ? labels.suffix(depth + 1).joined(separator: ".") : nil
       }
     }
-    let lastTwo = labels.suffix(2).joined(separator: ".")
-    if multiLabelSuffixes.contains(lastTwo) {
-      return labels.count >= 3 ? labels.suffix(3).joined(separator: ".") : nil
-    }
-    return lastTwo
+    return labels.suffix(2).joined(separator: ".")
   }
 
   private static func isIPAddress(_ host: String) -> Bool {
@@ -176,6 +123,33 @@ public enum SiteMatcher {
         registrableDomain(host) == targetDomain
       }
     }
+  }
+
+  public static func pickerPartition(
+    _ entries: [FillLoginEntry], matching host: String?, eligible: (FillLoginEntry) -> Bool
+  ) -> (matches: [FillLoginEntry], other: [FillLoginEntry]) {
+    let candidates = entries.filter(eligible)
+    let matches = host.map { matchLogins(candidates, for: $0) } ?? []
+    let matchedIDs = Set(matches.map(\.item))
+    return (matches, candidates.filter { !matchedIDs.contains($0.item) })
+  }
+
+  /// Saved web host to surface on a login row whenever the entry does not match
+  /// `targetHostOrUrl` by exact host (such as a sibling subdomain under "For this
+  /// site" or a search result), or `nil` on an exact host match.
+  public static func nonExactSavedHost(for entry: FillLoginEntry, target targetHostOrUrl: String?) -> String? {
+    guard let rawTarget = targetHostOrUrl, let targetHost = matchableHost(rawTarget) else {
+      return nil
+    }
+    let savedHosts = entry.urls.compactMap(matchableHost)
+    guard !savedHosts.isEmpty, !savedHosts.contains(targetHost) else {
+      return nil
+    }
+    if let targetDomain = registrableDomain(targetHost),
+       let sameSiteHost = savedHosts.first(where: { registrableDomain($0) == targetDomain }) {
+      return sameSiteHost
+    }
+    return savedHosts.first
   }
 
   /// Matches cert-bound `androidapp://<pkg>#sha256:<64-hex>` URLs (for cross-platform KAT parity).

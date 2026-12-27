@@ -82,7 +82,7 @@ Druk in een notitie op `/` om een blok in te voegen. Druk op `⌘K` om met Ninja
 > - :icon[desktop] **Desktop** - openen bij aanmelden, blijven draaien in het systeemvak en `.md`-bestanden openen met PrivacyNotes.
 
 > [!fold]+ Plug-ins op je apparaat
-> Haal ze op in Instellingen > Downloads. Elke plug-in draait op je apparaat, zonder cloud.
+> Haal ze op in Instellingen > Apps & plug-ins > Plug-ins beheren. Elke plug-in draait op je apparaat, zonder cloud.
 >
 > - **Slimme verbanden** (Pro) - gerelateerde notities op betekenis, tag- en mapsuggesties, en een zoeker voor dubbele notities en bladwijzers.
 > - **Tekst in afbeeldingen** (Pro) - OCR voor foto's en gescande PDF's, in Latijns, CJK, Cyrillisch, Arabisch, Thais en Koreaans schrift.
@@ -105,7 +105,7 @@ Druk in een notitie op `/` om een blok in te voegen. Druk op `⌘K` om met Ninja
 > - **Tekst** - je eigen lettertypes, tekstgrootte, regelafstand en editorbreedte.
 > - **Kleuren** - een kleur en een icoon voor elke map of tag.
 > - **Sneltoetsen** - voor typen, tekenen en Ninja, met sneltoetsen van één toets en een overzicht om te printen.
-> - **Taal** - de app spreekt de jouwe. Kies hem in Instellingen > Taal.
+> - **Taal** - de app spreekt de jouwe. Kies hem in Instellingen > Dit apparaat > Taal.
 
 &nbsp;
 
@@ -121,12 +121,12 @@ Open er een: [[Tokyo Trip Mind Map]] · [[How Encryption Works]] · [[Morning Ba
 
 ## :icon[check-circle] Taken
 
-- [ ] Schrijf je herstelzin op, onder **Instellingen > Beveiliging > Herstelzin** :p[1] :remind[{{day+1}} 09:00]
+- [ ] Schrijf je herstelzin op, onder **Instellingen > Privacy & beveiliging > Herstelzin** :p[1] :remind[{{day+1}} 09:00]
 - [ ] Neem je oude notities mee :p[2] :remind[{{day+2}}..{{day+4}} 09:00]
   - [ ] Druk op Tab om er een subtaak van te maken
 - [ ] Wekelijkse terugblik :p[3] :remind[{{day+7}} 09:00 weekly]
 - [ ] Vink me aan voor een animatie van het selectievakje
-- [ ] Vink mij ook aan. Kies je favorieten of zet ze uit in Instellingen > Taken > Selectievakjes
+- [ ] Vink mij ook aan. Kies je favorieten of zet ze uit in Instellingen > Taken
 - [x] Open je privéwerkplek :done[{{day+0}} 09:00]
 
 > [!fold|completed]- Voltooid
@@ -148,7 +148,7 @@ Open er een: [[Tokyo Trip Mind Map]] · [[How Encryption Works]] · [[Morning Ba
 > [!fold]+ Meer in Taken
 > - **Herinneringen** - systeemmeldingen op desktop en telefoon voor taken, afspraken, verjaardagen, medicatie, nieuwe voorraad, verlopende kluisitems, dagelijkse check-ins en back-ups.
 > - **Herhalingen** - volgens een vast schema, of geteld vanaf de dag dat je klaar bent: `+3d`, `+2w`, `+1m`, `+1y`.
-> - **Privé titels voor herinneringen** - houd gevoelige woorden van je vergrendelscherm, in Instellingen > Agenda.
+> - **Privétitels voor herinneringen** - houd gevoelige woorden van je vergrendelscherm, in Instellingen > Agenda.
 > - **Sleep** een taak aan zijn greep, over secties en borden heen.
 > - **Afgevinkte items** blijven staan, zakken naar onderen of verzamelen zich onder Voltooid, elk met de datum waarop ze klaar waren.
 > - **Ninja** voegt overal vandaan een taak toe: `Call mom tomorrow 5pm`.
@@ -290,7 +290,7 @@ Elk bestand, versleuteld zoals je notities.
 [PrivacyNotes Quick Guide.pdf|3.4 KB|application/pdf](pn:file/d0000001-0000-4000-8000-000000000001)
 
 > [!fold]+ Meer in Bestanden
-> - **PDF-editor** - pagina's herschikken, draaien, uitpakken, samenvoegen, comprimeren en omzetten, op je apparaat.
+> - **PDF-editor** - pagina's herschikken, draaien, extraheren, samenvoegen, comprimeren en omzetten, op je apparaat.
 > - **Grote bestanden** - een uploadbeheer dat verdergaat waar het stopte.
 > - **Ruimtebespaarder** - verkleint afbeeldingen en haalt de locatie uit foto's.
 > - **Audiorecorder** - neem op in een notitie.
@@ -321,7 +321,7 @@ Typ `[!` op een lege regel om er een te kiezen. Klik op het icoon om het in te k
 > > > Elke soort heeft een eigen icoon.
 >
 > > [!col]+
-> > > [!box]+ Kader
+> > > [!box]+ Vak
 > > > Een eenvoudige rand en een kop.
 > >
 > > > [!panel]+ Paneel
@@ -416,7 +416,7 @@ Een link kan [[Hoe je notities beschermd zijn#Wie je sleutel heeft|een kop in ee
 > - **Een sectie inklappen** - beweeg over een kop en klik op het pijltje.
 > - **Kopieer** inline code en filter op een tag met een `⌘`-klik.
 > - **Getypte symbolen** worden pijlen en wiskundige tekens.
-> - **Comfort** - alleen-lezen notities, regelnummers, verborgen tekens, spellingcontrole van je apparaat.
+> - **Comfort** - alleen-lezen notities, regelnummers, onzichtbare tekens, spellingcontrole van je apparaat.
 > - **Markdown tonen** - de ruwe tekst achter elke notitie, rechtsonder.
 
 &nbsp;

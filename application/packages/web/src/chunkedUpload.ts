@@ -22,6 +22,7 @@ import {
   createChunkedTrailer,
   createSha256HexHasher,
   deriveChunkedFileKey,
+  encodeChunkedTrailer,
   openChunkWithFileKey,
   partCountFor,
   partSealedRange,
@@ -30,29 +31,28 @@ import {
   uuidToBytes,
   type ChunkedTrailer,
 } from '@notes/shared/chunked-blob';
-import { HEX32_KEY } from '@notes/shared';
+import { HEX32_KEY, bytesToHex, hexToBytes } from '@notes/shared';
 import { db, type MultipartUploadPart, type MultipartUploadState } from './db';
-import { attachmentHeaderFits, isBoundBlobId, newBlobId } from './blobBind';
+import { encodeAttachmentHeaderPrefix, MAX_ATTACHMENT_HEADER_BYTES } from './attachmentHeader';
+import { attachmentHeaderFits } from './blobBind';
 import { BlobDamagedError } from './blobDamaged';
-import { BlobError, type BlobBackend, type MultipartCompletePart } from './blobStore';
+import { BlobError, retryBlobRequest, type BlobBackend, type MultipartCompletePart } from './blobStore';
 import { currentKeyEpoch, openWithRingAt } from './keyRing';
+import { signInStamp, signedOutSince } from './liveSignIn';
+import { abortMultipartRow, openMultipartUpload, STALE_MULTIPART_MS, withMultipartLock } from './multipartCreate';
 import { localDataKeyCopy } from './localKey';
+import { isServerWriteBlocked } from './syncPause';
+import { uploadsHeldForWifi } from './wifiOnly';
 import { sha256Hex } from './sha256Hex';
 import type { AttachmentMeta, DecryptedAttachment } from './attachmentStore';
 
 /** Largest format 2 file decrypted into a single in-memory Uint8Array (inline preview).
  *  Larger files stream straight to disk via `streamDecryptFormat2` + `saveStreamToDisk`. */
-const MAX_INLINE_FORMAT2_BYTES = 200 * 1000 * 1000;
-
-/** Local resume rows older than 7 days match R2's 7-day abort rule; they are aborted, then pruned. */
-const STALE_MULTIPART_MS = 7 * 24 * 60 * 60 * 1000;
+export const MAX_INLINE_FORMAT2_BYTES = 200 * 1000 * 1000;
 
 /** A resume row's key: `k1:` and an HMAC under the local data key. A bare
  *  64-hex key (`HEX32_KEY`) is a row from before that (v0.927.0), which is never resumed. */
 const RESUME_KEY_PREFIX = 'k1:';
-
-const PART_RETRIES = 3;
-const BACKOFF_MS = [500, 1500, 3500];
 
 const utf8 = new TextEncoder();
 const utf8Dec = new TextDecoder();
@@ -63,34 +63,6 @@ export class Format2TooLargeError extends Error {
     super(`Attachment (${Math.round(plainSize / (1000 * 1000))} MB) is too large for inline preview - download to disk instead.`);
     this.name = 'Format2TooLargeError';
   }
-}
-
-function bytesToHex(bytes: Uint8Array): string {
-  let out = '';
-  for (let i = 0; i < bytes.length; i++) out += bytes[i]!.toString(16).padStart(2, '0');
-  return out;
-}
-
-function hexToBytes(hex: string): Uint8Array {
-  const out = new Uint8Array(hex.length / 2);
-  for (let i = 0; i < out.length; i++) out[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
-  return out;
-}
-
-/** Encode the 4-byte LE length prefix + JSON attachment header (same layout as format 1 `packAttachment`). */
-function encodeAttachmentHeaderPrefix(meta: AttachmentMeta, uuid: string): Uint8Array {
-  const headerObj = isBoundBlobId(uuid)
-    ? { name: meta.name, mime: meta.mime, size: meta.size, id: uuid.toLowerCase() }
-    : { name: meta.name, mime: meta.mime, size: meta.size };
-  const headerBytes = utf8.encode(JSON.stringify(headerObj));
-  const out = new Uint8Array(4 + headerBytes.length);
-  const len = headerBytes.length;
-  out[0] = len & 0xff;
-  out[1] = (len >> 8) & 0xff;
-  out[2] = (len >> 16) & 0xff;
-  out[3] = (len >> 24) & 0xff;
-  out.set(headerBytes, 4);
-  return out;
 }
 
 /** Parse and validate the packed attachment header at the start of chunk 0. */
@@ -104,7 +76,7 @@ function parseHeaderFromChunk0(
     (chunk0[1]! << 8) |
     (chunk0[2]! << 16) |
     (chunk0[3]! << 24);
-  if (headerLen < 2 || headerLen > 10000 || 4 + headerLen > chunk0.length) {
+  if (headerLen < 2 || headerLen > MAX_ATTACHMENT_HEADER_BYTES || 4 + headerLen > chunk0.length) {
     throw new BlobDamagedError(uuid);
   }
   let parsed: unknown;
@@ -126,7 +98,11 @@ function parseHeaderFromChunk0(
 }
 
 /** Read a slice `[start, end)` from the virtual plaintext stream `headerPrefix || file`. */
-function makePlainReader(headerPrefix: Uint8Array, file: Blob): (start: number, end: number) => Promise<Uint8Array> {
+type UploadSource = Pick<File, 'name' | 'size' | 'lastModified'> & {
+  slice(start: number, end: number): Pick<Blob, 'arrayBuffer'>;
+};
+
+function makePlainReader(headerPrefix: Uint8Array, file: UploadSource): (start: number, end: number) => Promise<Uint8Array> {
   const hLen = headerPrefix.byteLength;
   return async (start: number, end: number): Promise<Uint8Array> => {
     const len = end - start;
@@ -135,12 +111,15 @@ function makePlainReader(headerPrefix: Uint8Array, file: Blob): (start: number, 
       return headerPrefix.slice(start, end);
     }
     if (start >= hLen) {
-      return new Uint8Array(await file.slice(start - hLen, end - hLen).arrayBuffer());
+      const bytes = new Uint8Array(await file.slice(start - hLen, end - hLen).arrayBuffer());
+      if (bytes.length !== len) throw new Error('Incomplete file read');
+      return bytes;
     }
     const out = new Uint8Array(len);
     const fromHeader = hLen - start;
     out.set(headerPrefix.subarray(start, hLen), 0);
     const fromFile = new Uint8Array(await file.slice(0, end - hLen).arrayBuffer());
+    if (fromFile.length !== end - hLen) throw new Error('Incomplete file read');
     out.set(fromFile, fromHeader);
     return out;
   };
@@ -200,51 +179,6 @@ async function partDigest(
   return resumeMac('part', `${uuid}:${partNumber}:${plain}`);
 }
 
-async function waitMs(ms: number, signal?: AbortSignal): Promise<void> {
-  if (ms <= 0) return;
-  await new Promise<void>((resolve, reject) => {
-    const onAbort = () => {
-      clearTimeout(timer);
-      reject(new DOMException('Upload aborted', 'AbortError'));
-    };
-    const timer = setTimeout(() => {
-      signal?.removeEventListener('abort', onAbort);
-      resolve();
-    }, ms);
-    if (signal) {
-      if (signal.aborted) {
-        onAbort();
-        return;
-      }
-      signal.addEventListener('abort', onAbort, { once: true });
-    }
-  });
-}
-
-function isRetryableBlobError(err: unknown): boolean {
-  return err instanceof BlobError && (err.kind === 'transient' || err.kind === 'rate_limited');
-}
-
-async function withRetries<T>(
-  run: () => Promise<T>,
-  opts: { retries?: number; backoffMs?: readonly number[]; signal?: AbortSignal } = {},
-): Promise<T> {
-  const retries = opts.retries ?? PART_RETRIES;
-  const delays = opts.backoffMs ?? BACKOFF_MS;
-  let lastErr: unknown;
-  for (let attempt = 0; attempt < retries; attempt++) {
-    if (opts.signal?.aborted) throw new DOMException('Operation aborted', 'AbortError');
-    try {
-      return await run();
-    } catch (err) {
-      lastErr = err;
-      if (!isRetryableBlobError(err) || attempt === retries - 1) throw err;
-      await waitMs(delays[Math.min(attempt, delays.length - 1)]!, opts.signal);
-    }
-  }
-  throw lastErr;
-}
-
 export interface ChunkedUploadProgress {
   fraction: number;
   bytesSent: number;
@@ -286,22 +220,50 @@ export interface ChunkedUploadResult {
  *   same nonce is never reused over different bytes.
  */
 export async function uploadChunkedAttachment(
-  file: File,
+  file: UploadSource,
   meta: AttachmentMeta,
   keyCopy: () => Uint8Array | null,
   backend: BlobBackend,
-  opts: ChunkedUploadOptions = {},
+  opts: ChunkedUploadOptions & { repairId?: string } = {},
 ): Promise<ChunkedUploadResult> {
+  const owner = signInStamp();
+  const keyEpoch = currentKeyEpoch();
+  const partChunks = opts.partChunks ?? await backend.multipart?.partChunks?.() ?? CHUNKED_PART_CHUNKS;
+  const purpose = opts.repairId ? 'repair:' + opts.repairId : 'file';
+  const fingerprint = RESUME_KEY_PREFIX + (await resumeMac(purpose, `${file.name}|${file.size}|${file.lastModified}|${meta.mime}`));
+  const run = () => transfer(file, meta, keyCopy, backend, opts, owner, keyEpoch, partChunks, fingerprint);
+  // Two readers of the same WebDAV resume row must never seal different
+  // versions of a part with the same nonce, even after creation has finished.
+  return partChunks === 1 || opts.repairId ? withMultipartLock('pn-mp-transfer:' + fingerprint, run) : run();
+}
+
+async function transfer(
+  file: UploadSource, meta: AttachmentMeta, keyCopy: () => Uint8Array | null, backend: BlobBackend,
+  opts: ChunkedUploadOptions & { repairId?: string }, owner: ReturnType<typeof signInStamp>, keyEpoch: number, partChunks: number, fingerprint: string,
+): Promise<ChunkedUploadResult> {
+  const requireCurrent = () => {
+    if (opts.signal?.aborted || signedOutSince(owner) || keyEpoch !== currentKeyEpoch()) {
+      throw new DOMException('Upload canceled', 'AbortError');
+    }
+  };
+  const checkUploadPolicy = () => {
+    requireCurrent();
+    if (isServerWriteBlocked()) throw new Error('Sync is paused - resume sync before uploading large files.');
+    if (uploadsHeldForWifi()) throw new Error('Uploads are paused until connected to Wi-Fi.');
+  };
+  checkUploadPolicy();
   const mp = backend.multipart;
   if (!mp) {
     throw new BlobError('too_large', 'Multipart uploads are not supported on this storage target');
   }
 
   const chunkSize = opts.chunkSize ?? CHUNKED_PLAIN_SIZE;
-  const partChunks = opts.partChunks ?? CHUNKED_PART_CHUNKS;
   const partBytes = partChunks * (chunkSize + 16);
-  const fingerprint = RESUME_KEY_PREFIX + (await resumeMac('file', `${file.name}|${file.size}|${file.lastModified}|${meta.mime}`));
-
+  // The outer retry and the adapter's own waits can both outlive a policy change.
+  const send = <T>(run: () => Promise<T>) => retryBlobRequest(() => {
+    checkUploadPolicy();
+    return run();
+  }, { signal: opts.signal, backoffMs: opts.backoffMs });
   // Expired resume rows (older than 7 days) and rows keyed by a bare SHA-256
   // (v0.927.0, never resumed) are dropped best-effort, each after an abort of
   // its upload: a storage with no lifecycle rule keeps the parts of an upload
@@ -309,8 +271,8 @@ export async function uploadChunkedAttachment(
   const stale = Date.now() - STALE_MULTIPART_MS;
   const dropped = await db.multipartUploads.filter((r) => r.updatedAt < stale || HEX32_KEY.test(r.fingerprint)).toArray().catch(() => []);
   for (const r of dropped) {
-    await mp.abort(r.uuid, r.uploadId).catch(() => {});
-    await db.multipartUploads.delete(r.fingerprint).catch(() => {});
+    await abortMultipartRow(r, mp, checkUploadPolicy, fingerprint).catch(() => {});
+    requireCurrent();
   }
 
   // At most one restart if the server dropped an expired uploadId mid-resume.
@@ -331,6 +293,7 @@ export async function uploadChunkedAttachment(
       readPlainSlice = makePlainReader(headerPrefix, file);
 
       let canResume =
+        (!opts.repairId || state.uuid === opts.repairId) &&
         state.plainSize === expectedPlain &&
         state.sealedSize === expectedSealed &&
         state.partSize === partBytes &&
@@ -345,8 +308,11 @@ export async function uploadChunkedAttachment(
         // Spec 8.3: verify every previously recorded part's plaintext bytes
         // match the file currently on disk before reusing salt/noncePrefix.
         for (const p of state.parts) {
+          if (opts.signal?.aborted) throw new DOMException('Upload aborted', 'AbortError');
+          checkUploadPolicy();
           const actualHash = await partDigest(state.uuid, p.partNumber, expectedPlain, chunkSize, partChunks, readPlainSlice);
-          if (actualHash !== p.plainSha256) {
+          if (actualHash !== p.plainSha256 || (partChunks === 1 && mp.verifyPart && p.sealedSha256 &&
+            !await send(() => mp.verifyPart!(state!.uuid, state!.uploadId, p.partNumber, p.sealedSha256!, checkUploadPolicy)))) {
             canResume = false;
             break;
           }
@@ -364,42 +330,39 @@ export async function uploadChunkedAttachment(
         resumed = true;
       } else {
         // File changed or shape drifted: abort server-side upload and start fresh.
-        await mp.abort(state.uuid, state.uploadId).catch(() => {});
+        await mp.abort(state.uuid, state.uploadId, checkUploadPolicy).catch(() => {});
         await db.multipartUploads.delete(fingerprint);
         state = undefined;
       }
     }
 
     if (!state) {
-      const uuid = newBlobId();
-      headerPrefix = encodeAttachmentHeaderPrefix(meta, uuid);
-      const plainSize = headerPrefix.byteLength + file.size;
-      const sealedSize = chunkedSealedSize(plainSize, chunkSize);
-      const totalParts = partCountFor(plainSize, chunkSize, partChunks);
-      trailer = createChunkedTrailer(plainSize, chunkSize);
-      readPlainSlice = makePlainReader(headerPrefix, file);
+      state = await openMultipartUpload(fingerprint, keyEpoch, requireCurrent, async uuid => {
+        headerPrefix = encodeAttachmentHeaderPrefix(meta, uuid);
+        const plainSize = headerPrefix.byteLength + file.size;
+        const sealedSize = chunkedSealedSize(plainSize, chunkSize);
+        const totalParts = partCountFor(plainSize, chunkSize, partChunks);
+        trailer = createChunkedTrailer(plainSize, chunkSize);
+        readPlainSlice = makePlainReader(headerPrefix, file);
 
-      const created = await withRetries(
-        () => mp.create(uuid, sealedSize, totalParts, { signal: opts.signal }),
-        { signal: opts.signal, backoffMs: opts.backoffMs },
-      );
+        const created = await send(() => mp.create(uuid, sealedSize, totalParts, { trailer: encodeChunkedTrailer(trailer), signal: opts.signal, beforeSend: checkUploadPolicy }));
 
-      state = {
-        fingerprint,
-        uuid,
-        uploadId: created.uploadId,
-        saltHex: bytesToHex(trailer.salt),
-        prefixHex: bytesToHex(trailer.noncePrefix),
-        plainSize,
-        sealedSize,
-        partSize: partBytes,
-        totalParts,
-        headerLen: headerPrefix.byteLength,
-        keyEpoch: currentKeyEpoch(),
-        parts: [],
-        updatedAt: Date.now(),
-      };
-      await db.multipartUploads.put(state);
+        return {
+          fingerprint,
+          uuid,
+          uploadId: created.uploadId,
+          saltHex: bytesToHex(trailer.salt),
+          prefixHex: bytesToHex(trailer.noncePrefix),
+          plainSize,
+          sealedSize,
+          partSize: partBytes,
+          totalParts,
+          headerLen: headerPrefix.byteLength,
+          keyEpoch,
+          parts: [],
+          updatedAt: Date.now(),
+        };
+      }, opts.repairId);
     }
 
     const partsByNum = new Map<number, MultipartUploadPart>(state.parts.map((p) => [p.partNumber, p]));
@@ -429,18 +392,24 @@ export async function uploadChunkedAttachment(
 
     for (let partNumber = 1; partNumber <= state.totalParts; partNumber++) {
       if (opts.signal?.aborted) throw new DOMException('Upload aborted', 'AbortError');
+      checkUploadPolicy();
       const done = partsByNum.get(partNumber);
-      if (done?.etag && done.sealedSha256) {
-        emitProgress(partNumber, Math.min(state.totalParts, partNumber + 1));
-        continue;
-      }
+      // Already included in the initial resume count. Replaying these
+      // acknowledgements would move the progress bar backwards.
+      if (done?.etag && done.sealedSha256) continue;
 
       emitProgress(completedCount, partNumber);
 
-      const plainSha256 = await partDigest(state.uuid, partNumber, state.plainSize, chunkSize, partChunks, readPlainSlice!);
+      // WebDAV parts contain at most one plaintext chunk. Digest and seal
+      // the very same bytes, avoiding a second read through the mobile picker.
+      let cached: Uint8Array | undefined;
+      const read = partChunks === 1
+        ? async (a: number, b: number) => cached ??= await readPlainSlice!(a, b)
+        : readPlainSlice!;
+      const plainSha256 = await partDigest(state.uuid, partNumber, state.plainSize, chunkSize, partChunks, read);
       if (done && done.plainSha256 !== plainSha256) {
         // File modified mid-upload before this part finished: abort and restart with a fresh nonce.
-        await mp.abort(state.uuid, state.uploadId).catch(() => {});
+        await mp.abort(state.uuid, state.uploadId, checkUploadPolicy).catch(() => {});
         await db.multipartUploads.delete(fingerprint);
         uploadExpired = true;
         break;
@@ -450,23 +419,24 @@ export async function uploadChunkedAttachment(
       partsByNum.set(partNumber, { partNumber, plainSha256 });
       state.parts = [...partsByNum.values()].sort((a, b) => a.partNumber - b.partNumber);
       state.updatedAt = Date.now();
+      requireCurrent();
       await db.multipartUploads.put(state);
+      checkUploadPolicy();
 
       const passKey = keyCopy();
       if (!passKey) throw new Error('Sign-out in progress');
       let sealedPart: Uint8Array;
       try {
-        sealedPart = await sealChunkedPart(passKey, state.uuid, trailer!, partNumber, readPlainSlice!, partChunks);
+        sealedPart = await sealChunkedPart(passKey, state.uuid, trailer!, partNumber, read, partChunks);
       } finally {
+        cached = undefined;
         passKey.fill(0);
       }
       const sealedSha256 = await sha256Hex(sealedPart);
 
       try {
-        const uploaded = await withRetries(
-          () => mp.uploadPart(state!.uuid, state!.uploadId, partNumber, sealedPart, sealedSha256, opts.signal),
-          { signal: opts.signal, backoffMs: opts.backoffMs },
-        );
+        const uploaded = await send(() => mp.uploadPart(state!.uuid, state!.uploadId, partNumber, sealedPart, sealedSha256, opts.signal, checkUploadPolicy));
+        requireCurrent();
         partsByNum.set(partNumber, {
           partNumber,
           plainSha256,
@@ -482,7 +452,7 @@ export async function uploadChunkedAttachment(
       } catch (err) {
         // Upload expired server-side (e.g. >24h grant or aborted): abort stale reservation, clear row, and restart once.
         if (err instanceof BlobError && err.kind === 'not_found' && restart === 0) {
-          await mp.abort(state.uuid, state.uploadId).catch(() => {});
+          await mp.abort(state.uuid, state.uploadId, checkUploadPolicy).catch(() => {});
           await db.multipartUploads.delete(fingerprint);
           uploadExpired = true;
           break;
@@ -508,20 +478,19 @@ export async function uploadChunkedAttachment(
     }
 
     try {
-      await withRetries(
-        () => mp.complete(state!.uuid, state!.uploadId, completeParts, opts.signal),
-        { signal: opts.signal, backoffMs: opts.backoffMs },
-      );
+      await send(() => mp.complete(state!.uuid, state!.uploadId, completeParts, opts.signal, checkUploadPolicy));
     } catch (err) {
       if (err instanceof BlobError && err.kind === 'not_found' && restart === 0) {
-        await mp.abort(state.uuid, state.uploadId).catch(() => {});
+        await mp.abort(state.uuid, state.uploadId, checkUploadPolicy).catch(() => {});
         await db.multipartUploads.delete(fingerprint);
         continue;
       }
       if (!(err instanceof BlobError && err.kind === 'exists')) throw err;
     }
 
+    requireCurrent();
     await db.multipartUploads.delete(fingerprint);
+    requireCurrent();
     emitProgress(state.totalParts, state.totalParts);
     return {
       uuid: state.uuid,
@@ -540,26 +509,23 @@ export async function abortSavedChunkedUpload(
   meta: AttachmentMeta,
   backend: BlobBackend,
 ): Promise<boolean> {
+  const owner = signInStamp();
+  const check = () => { if (signedOutSince(owner)) throw new Error('Sign-out in progress'); };
   const fingerprint = RESUME_KEY_PREFIX + (await resumeMac('file', `${file.name}|${file.size}|${file.lastModified}|${meta.mime}`));
   const state = await db.multipartUploads.get(fingerprint).catch(() => undefined);
-  if (!state) return false;
-  if (backend.multipart) {
-    await backend.multipart.abort(state.uuid, state.uploadId).catch(() => {});
-  }
-  await db.multipartUploads.delete(fingerprint).catch(() => {});
-  return true;
+  return state ? abortMultipartRow(state, backend.multipart, check) : false;
 }
 
 export type Format2Probe =
   | { kind: 'no-range' }
   | { kind: 'missing' }
   | { kind: 'format1'; total: number; wholeBytes?: Uint8Array }
-  | { kind: 'format2'; trailer: ChunkedTrailer; trailerBytes: Uint8Array; total: number };
+  | { kind: 'format2'; trailer: ChunkedTrailer; trailerBytes: Uint8Array; total: number; wholeBytes?: Uint8Array };
 
 /** Probe the last 80 bytes of an object via HTTP Range to detect format 2 without downloading the body. */
 export async function probeFormat2(uuid: string, backend: BlobBackend): Promise<Format2Probe> {
   if (!backend.getRange) return { kind: 'no-range' };
-  const tail = await backend.getRange(uuid, `bytes=-${CHUNKED_TRAILER_BYTES}`);
+  const tail = await retryBlobRequest(() => backend.getRange!(uuid, `bytes=-${CHUNKED_TRAILER_BYTES}`));
   if (tail === undefined) return { kind: 'no-range' };
   if (tail === null) return { kind: 'missing' };
   const last80 = tail.bytes.length >= CHUNKED_TRAILER_BYTES
@@ -567,16 +533,36 @@ export async function probeFormat2(uuid: string, backend: BlobBackend): Promise<
     : tail.bytes;
   const trailer = tryParseChunkedTrailer(last80, tail.total);
   if (trailer) {
-    return { kind: 'format2', trailer, trailerBytes: new Uint8Array(last80), total: tail.total };
+    return { kind: 'format2', trailer, trailerBytes: new Uint8Array(last80), total: tail.total, ...(tail.whole ? { wholeBytes: tail.bytes } : {}) };
   }
   return { kind: 'format1', total: tail.total, ...(tail.whole ? { wholeBytes: tail.bytes } : {}) };
+}
+
+function firstChunkOpener(
+  uuid: string,
+  uuidBytes: Uint8Array,
+  trailer: ChunkedTrailer,
+  trailerBytes: Uint8Array,
+  isFinal: boolean,
+  bytes: Uint8Array,
+) {
+  return (candidateKey: Uint8Array) => {
+    const derived = deriveChunkedFileKey(candidateKey, trailer.salt, uuid);
+    try {
+      const plain = openChunkWithFileKey(derived, trailerBytes, trailer.noncePrefix, uuidBytes, 0, isFinal, bytes);
+      return { plain, derived };
+    } catch (err) {
+      derived.fill(0);
+      throw err;
+    }
+  };
 }
 
 /**
  * Stream-decrypt a format 2 attachment chunk-by-chunk via HTTP Range requests,
  * passing only raw file bytes (header stripped and row-binding verified) to `onChunk`.
  *
- * Peak memory: ~16 MiB (one sealed chunk + one decrypted chunk).
+ * The file reader holds one sealed and one decrypted chunk at a time.
  */
 export async function streamDecryptFormat2(
   uuid: string,
@@ -585,7 +571,7 @@ export async function streamDecryptFormat2(
   keyCopy: () => Uint8Array | null,
   backend: BlobBackend,
   onChunk: (chunk: Uint8Array) => Promise<void> | void,
-  opts: { onProgress?: (fraction: number) => void; onMeta?: (meta: AttachmentMeta) => void; backoffMs?: readonly number[] } = {},
+  opts: { onProgress?: (fraction: number) => void; onMeta?: (meta: AttachmentMeta) => void; backoffMs?: readonly number[]; signal?: AbortSignal } = {},
 ): Promise<{ meta: AttachmentMeta; epoch: number }> {
   if (!backend.getRange) {
     throw new BlobError('transient', 'Storage backend does not support range reads');
@@ -600,10 +586,11 @@ export async function streamDecryptFormat2(
   try {
     for (let i = 0; i < totalChunks; i++) {
       const range = chunkSealedRange(i, trailer.plainSize, trailer.chunkSize);
-      const res = await withRetries(
-        () => backend.getRange!(uuid, `bytes=${range.start}-${range.end - 1}`),
-        { backoffMs: opts.backoffMs },
+      const res = await retryBlobRequest(
+        () => backend.getRange!(uuid, `bytes=${range.start}-${range.end - 1}`, trailerBytes),
+        { backoffMs: opts.backoffMs, signal: opts.signal },
       );
+      opts.signal?.throwIfAborted();
       if (!res || res.bytes.length !== range.length) {
         throw new BlobDamagedError(uuid);
       }
@@ -613,24 +600,8 @@ export async function streamDecryptFormat2(
         const passKey = keyCopy();
         if (!passKey) throw new Error('Sign-out in progress');
         try {
-          const opened = openWithRingAt('sync', passKey, (candidateKey) => {
-            const derived = deriveChunkedFileKey(candidateKey, trailer.salt, uuid);
-            try {
-              const plain = openChunkWithFileKey(
-                derived,
-                trailerBytes,
-                trailer.noncePrefix,
-                uuidBytes,
-                0,
-                range.isFinal,
-                res.bytes,
-              );
-              return { plain, derived };
-            } catch (err) {
-              derived.fill(0);
-              throw err;
-            }
-          });
+          const open = firstChunkOpener(uuid, uuidBytes, trailer, trailerBytes, range.isFinal, res.bytes);
+          const opened = openWithRingAt('sync', passKey, open);
           fileKey = opened.value.derived;
           openedEpoch = opened.epoch;
           plainChunk = opened.value.plain;
@@ -641,6 +612,7 @@ export async function streamDecryptFormat2(
         }
 
         const parsed = parseHeaderFromChunk0(uuid, plainChunk);
+        if (parsed.meta.size !== trailer.plainSize - parsed.dataOffset) throw new BlobDamagedError(uuid);
         meta = parsed.meta;
         opts.onMeta?.(meta);
         const bodySlice = plainChunk.subarray(parsed.dataOffset);
@@ -662,6 +634,7 @@ export async function streamDecryptFormat2(
         if (plainChunk.byteLength > 0) await onChunk(plainChunk);
       }
 
+      opts.signal?.throwIfAborted();
       opts.onProgress?.((i + 1) / totalChunks);
     }
 
@@ -687,28 +660,15 @@ export async function decryptFormat2ToMemory(
   if (trailer.plainSize > MAX_INLINE_FORMAT2_BYTES) {
     throw new Format2TooLargeError(uuid, trailer.plainSize);
   }
-  const chunks: Uint8Array[] = [];
-  let totalLen = 0;
-  const { meta } = await streamDecryptFormat2(
-    uuid,
-    trailer,
-    trailerBytes,
-    keyCopy,
-    backend,
-    (chunk) => {
-      const copy = new Uint8Array(chunk);
-      chunks.push(copy);
-      totalLen += copy.byteLength;
-    },
-    opts,
-  );
-  const data = new Uint8Array(totalLen);
+  const opened = await openFormat2Stream(uuid, trailer, trailerBytes, keyCopy, backend, opts);
+  const data = new Uint8Array(opened.meta.size);
   let at = 0;
-  for (const c of chunks) {
-    data.set(c, at);
-    at += c.byteLength;
+  for await (const chunk of opened.chunks) {
+    data.set(chunk, at);
+    at += chunk.byteLength;
   }
-  return { meta, data };
+  if (at !== data.length) throw new BlobDamagedError(uuid);
+  return { meta: opened.meta, data };
 }
 
 /**
@@ -722,50 +682,49 @@ export async function openFormat2Stream(
   uuid: string,
   trailer: ChunkedTrailer,
   trailerBytes: Uint8Array,
-  keyCopy: () => Uint8Array | null,
-  backend: BlobBackend,
+  source: (() => Uint8Array | null) | { fromRestore: <T>(open: (key: Uint8Array) => T) => T | null },
+  backend: Pick<BlobBackend, 'getRange'>,
   opts: { backoffMs?: readonly number[] } = {},
-): Promise<{ meta: AttachmentMeta; chunks: AsyncGenerator<Uint8Array, void, void> }> {
+): Promise<{ meta: AttachmentMeta; chunks: AsyncGenerator<Uint8Array, void, void>; epoch: number | null }> {
   if (!backend.getRange) {
     throw new BlobError('transient', 'Storage backend does not support range reads');
   }
   const totalChunks = chunkCountFor(trailer.plainSize, trailer.chunkSize);
   const uuidBytes = uuidToBytes(uuid);
   const r0 = chunkSealedRange(0, trailer.plainSize, trailer.chunkSize);
-  const res0 = await withRetries(
-    () => backend.getRange!(uuid, `bytes=${r0.start}-${r0.end - 1}`),
+  const res0 = await retryBlobRequest(
+    () => backend.getRange!(uuid, `bytes=${r0.start}-${r0.end - 1}`, trailerBytes),
     { backoffMs: opts.backoffMs },
   );
   if (!res0 || res0.bytes.length !== r0.length) {
     throw new BlobDamagedError(uuid);
   }
 
-  const passKey = keyCopy();
-  if (!passKey) throw new Error('Sign-out in progress');
+  const passKey = typeof source === 'function' ? source() : null;
+  if (typeof source === 'function' && !passKey) throw new Error('Sign-out in progress');
+  let epoch: number | null = null;
   let fileKey: Uint8Array;
   let plain0: Uint8Array;
   try {
-    const opened = openWithRingAt('sync', passKey, (candidateKey) => {
-      const derived = deriveChunkedFileKey(candidateKey, trailer.salt, uuid);
-      try {
-        const plain = openChunkWithFileKey(derived, trailerBytes, trailer.noncePrefix, uuidBytes, 0, r0.isFinal, res0.bytes);
-        return { plain, derived };
-      } catch (err) {
-        derived.fill(0);
-        throw err;
-      }
-    });
-    fileKey = opened.value.derived;
-    plain0 = opened.value.plain;
+    const open = firstChunkOpener(uuid, uuidBytes, trailer, trailerBytes, r0.isFinal, res0.bytes);
+    // A device restore knows only its phrase and the keys its authenticated lists handed on.
+    const result = typeof source === 'function' ? openWithRingAt('sync', passKey!, open)
+      : { value: source.fromRestore(open), epoch: null };
+    const opened = result.value;
+    if (!opened) throw new BlobDamagedError(uuid);
+    epoch = result.epoch;
+    fileKey = opened.derived;
+    plain0 = opened.plain;
   } catch {
     throw new BlobDamagedError(uuid);
   } finally {
-    passKey.fill(0);
+    passKey?.fill(0);
   }
 
   let parsed: { meta: AttachmentMeta; dataOffset: number };
   try {
     parsed = parseHeaderFromChunk0(uuid, plain0);
+    if (parsed.meta.size !== trailer.plainSize - parsed.dataOffset) throw new BlobDamagedError(uuid);
   } catch (err) {
     fileKey.fill(0);
     throw err;
@@ -777,8 +736,8 @@ export async function openFormat2Stream(
       if (firstBody.byteLength > 0) yield firstBody;
       for (let i = 1; i < totalChunks; i++) {
         const range = chunkSealedRange(i, trailer.plainSize, trailer.chunkSize);
-        const res = await withRetries(
-          () => backend.getRange!(uuid, `bytes=${range.start}-${range.end - 1}`),
+        const res = await retryBlobRequest(
+          () => backend.getRange!(uuid, `bytes=${range.start}-${range.end - 1}`, trailerBytes),
           { backoffMs: opts.backoffMs },
         );
         if (!res || res.bytes.length !== range.length) {
@@ -797,7 +756,7 @@ export async function openFormat2Stream(
     }
   }
 
-  return { meta: parsed.meta, chunks: iterate() };
+  return { meta: parsed.meta, chunks: iterate(), epoch };
 }
 
 /**
@@ -815,22 +774,30 @@ export async function reencryptFormat2Object(
   trailerBytes: Uint8Array,
   currentKey: Uint8Array,
   backend: BlobBackend,
-  opts: { writtenAt?: number; partChunks?: number; backoffMs?: readonly number[] } = {},
+  opts: { beforeSend?: () => void; writtenAt?: number; partChunks?: number; backoffMs?: readonly number[] } = {},
 ): Promise<'current' | 'rewritten'> {
+  const epoch = currentKeyEpoch();
+  const owner = signInStamp();
+  const check = () => {
+    opts.beforeSend?.();
+    if (signedOutSince(owner) || epoch !== currentKeyEpoch() || isServerWriteBlocked() || uploadsHeldForWifi()) {
+      throw new DOMException('Rewrite canceled', 'AbortError');
+    }
+  };
+  const send = <T>(request: () => Promise<T>) => retryBlobRequest(() => { check(); return request(); }, { backoffMs: opts.backoffMs });
+  check();
   const mp = backend.multipart;
   if (!backend.getRange || !mp) {
     throw new BlobError('transient', 'Storage backend does not support streaming re-encryption');
   }
   const totalChunks = chunkCountFor(trailer.plainSize, trailer.chunkSize);
-  const partChunks = opts.partChunks ?? CHUNKED_PART_CHUNKS;
+  const partChunks = opts.partChunks ?? await mp.partChunks?.() ?? CHUNKED_PART_CHUNKS;
   const uuidBytes = uuidToBytes(uuid);
 
   // Open chunk 0 with the key ring to check whether it is already current.
   const r0 = chunkSealedRange(0, trailer.plainSize, trailer.chunkSize);
-  const c0 = await withRetries(
-    () => backend.getRange!(uuid, `bytes=${r0.start}-${r0.end - 1}`),
-    { backoffMs: opts.backoffMs },
-  );
+  const c0 = await send(() => backend.getRange!(uuid, `bytes=${r0.start}-${r0.end - 1}`, trailerBytes));
+  check();
   if (!c0 || c0.bytes.length !== r0.length) {
     throw new BlobDamagedError(uuid);
   }
@@ -842,16 +809,7 @@ export async function reencryptFormat2Object(
     const opened = openWithRingAt(
       'sync',
       currentKey,
-      (candidateKey) => {
-        const derived = deriveChunkedFileKey(candidateKey, trailer.salt, uuid);
-        try {
-          const plain = openChunkWithFileKey(derived, trailerBytes, trailer.noncePrefix, uuidBytes, 0, r0.isFinal, c0.bytes);
-          return { plain, derived };
-        } catch (err) {
-          derived.fill(0);
-          throw err;
-        }
-      },
+      firstChunkOpener(uuid, uuidBytes, trailer, trailerBytes, r0.isFinal, c0.bytes),
       undefined,
       opts.writtenAt,
     );
@@ -879,7 +837,8 @@ export async function reencryptFormat2Object(
     const cutOff = await db.multipartUploads.get(rowKey).catch(() => undefined);
     if (cutOff) {
       // An upload the server no longer holds answers not_found, which abort takes for done.
-      await withRetries(() => mp.abort(uuid, cutOff.uploadId), { backoffMs: opts.backoffMs });
+      await send(() => mp.abort(uuid, cutOff.uploadId, check));
+      check();
       await db.multipartUploads.delete(rowKey).catch(() => {});
     }
 
@@ -888,10 +847,10 @@ export async function reencryptFormat2Object(
     const totalSealed = chunkedSealedSize(trailer.plainSize, trailer.chunkSize);
     const totalParts = partCountFor(trailer.plainSize, trailer.chunkSize, partChunks);
 
-    const created = await withRetries(
-      () => mp.create(uuid, totalSealed, totalParts, { overwrite: true }),
-      { backoffMs: opts.backoffMs },
-    );
+    const created = await send(() => mp.create(uuid, totalSealed, totalParts, {
+      overwrite: true, previousTrailer: trailerBytes, trailer: encodeChunkedTrailer(nextTrailer), beforeSend: check,
+    }));
+    check();
     // Before the first part, so the id outlives this tab. The upload id alone:
     // no salt, nonce prefix or part digest, since this upload is never resumed.
     await db.multipartUploads
@@ -929,10 +888,7 @@ export async function reencryptFormat2Object(
         }
         if (chunkIndex >= totalChunks) throw new BlobDamagedError(uuid);
         const sr = chunkSealedRange(chunkIndex, trailer.plainSize, trailer.chunkSize);
-        const res = await withRetries(
-          () => backend.getRange!(uuid, `bytes=${sr.start}-${sr.end - 1}`),
-          { backoffMs: opts.backoffMs },
-        );
+        const res = await send(() => backend.getRange!(uuid, `bytes=${sr.start}-${sr.end - 1}`, trailerBytes));
         if (!res || res.bytes.length !== sr.length) throw new BlobDamagedError(uuid);
         try {
           return openChunkWithFileKey(oldFileKey!, trailerBytes, trailer.noncePrefix, uuidBytes, chunkIndex, sr.isFinal, res.bytes);
@@ -944,10 +900,7 @@ export async function reencryptFormat2Object(
       for (let partNumber = 1; partNumber <= totalParts; partNumber++) {
         const sealedPart = await sealChunkedPart(currentKey, uuid, nextTrailer, partNumber, readPlainChunkSlice, partChunks);
         const sha = await sha256Hex(sealedPart);
-        const uploaded = await withRetries(
-          () => mp.uploadPart(uuid, created.uploadId, partNumber, sealedPart, sha),
-          { backoffMs: opts.backoffMs },
-        );
+        const uploaded = await send(() => mp.uploadPart(uuid, created.uploadId, partNumber, sealedPart, sha, undefined, check));
         completed.push({
           partNumber,
           etag: uploaded.etag,
@@ -956,15 +909,15 @@ export async function reencryptFormat2Object(
         });
       }
 
-      await withRetries(
-        () => mp.complete(uuid, created.uploadId, completed),
-        { backoffMs: opts.backoffMs },
-      );
+      await send(() => mp.complete(uuid, created.uploadId, completed, undefined, check));
+      check();
       await db.multipartUploads.delete(rowKey).catch(() => {});
       return 'rewritten';
     } catch (err) {
       // An abort that did not land keeps the row: the next pass aborts with it.
-      if (await mp.abort(uuid, created.uploadId).then(() => true, () => false)) {
+      check();
+      if (await mp.abort(uuid, created.uploadId, check).then(() => true, () => false)) {
+        check();
         await db.multipartUploads.delete(rowKey).catch(() => {});
       }
       throw err;

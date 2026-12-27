@@ -30,6 +30,7 @@ const STRUCTURED_TYPES: ReadonlySet<string> = new Set([
   'identity',
   'wifi',
   'persona',
+  'custom',
   'link',
 ]);
 
@@ -77,20 +78,45 @@ export interface VaultStorageBreakdown {
   largest: VaultStorageItem[];
 }
 
-const utf8Encoder = new TextEncoder();
-
-/** Plain UTF-8 byte length of a string. */
-function utf8Bytes(text: string): number {
-  if (!text) return 0;
-  return utf8Encoder.encode(text).byteLength;
+/** Plain UTF-8 byte length of a string (allocation-free, byte-exact with TextEncoder). */
+export function utf8ByteLength(text: string): number {
+  const len = text.length;
+  if (len === 0) return 0;
+  let bytes = 0;
+  for (let i = 0; i < len; i++) {
+    const code = text.charCodeAt(i);
+    if (code < 0x80) {
+      bytes += 1;
+    } else if (code < 0x800) {
+      bytes += 2;
+    } else if (code >= 0xd800 && code <= 0xdbff) {
+      if (i + 1 < len) {
+        const next = text.charCodeAt(i + 1);
+        if (next >= 0xdc00 && next <= 0xdfff) {
+          bytes += 4;
+          i++;
+          continue;
+        }
+      }
+      bytes += 3;
+    } else {
+      bytes += 3;
+    }
+  }
+  return bytes;
 }
 
-/** Plain UTF-8 size of a note's own content (title, body, tags). */
+const plainBytesCache = new WeakMap<LocalNote, number>();
+
+/** Plain UTF-8 size of a note's own content (title, body, tags), cached per note object. */
 function notePlainBytes(note: LocalNote): number {
-  let bytes = utf8Bytes(note.title) + utf8Bytes(note.body);
+  const hit = plainBytesCache.get(note);
+  if (hit !== undefined) return hit;
+  let bytes = utf8ByteLength(note.title) + utf8ByteLength(note.body);
   if (note.tags && note.tags.length > 0) {
-    for (const tag of note.tags) bytes += utf8Bytes(tag);
+    for (const tag of note.tags) bytes += utf8ByteLength(tag);
   }
+  plainBytesCache.set(note, bytes);
   return bytes;
 }
 
@@ -110,19 +136,26 @@ export function collectAllBlobUuids(notes: readonly LocalNote[]): {
   const sizedFileSet = new Set<string>();
   for (const note of notes) {
     if (note.deleted === 1 || !note.body) continue;
-    const isStructured = STRUCTURED_TYPES.has(note.type ?? '');
-    let m: RegExpExecArray | null;
-    IMAGE_REF_RE.lastIndex = 0;
-    while ((m = IMAGE_REF_RE.exec(note.body)) !== null) {
-      if (m[1]) imageSet.add(m[1]);
+    const hasImg = note.body.includes('pn:img');
+    const hasFile = note.body.includes('pn:file');
+    if (!hasImg && !hasFile) continue;
+    if (hasImg) {
+      let m: RegExpExecArray | null;
+      IMAGE_REF_RE.lastIndex = 0;
+      while ((m = IMAGE_REF_RE.exec(note.body)) !== null) {
+        if (m[1]) imageSet.add(m[1]);
+      }
     }
-    for (const link of noteFileLinks(note)) {
-      fileSet.add(link.uuid);
-      if (parseSizeToBytes(link.size) > 0) sizedFileSet.add(link.uuid);
-    }
-    if (!isStructured) {
-      for (const id of extractAttachmentIds(note.body)) {
-        fileSet.add(id);
+    if (hasFile) {
+      const isStructured = STRUCTURED_TYPES.has(note.type ?? '');
+      for (const link of noteFileLinks(note)) {
+        fileSet.add(link.uuid);
+        if (parseSizeToBytes(link.size) > 0) sizedFileSet.add(link.uuid);
+      }
+      if (!isStructured) {
+        for (const id of extractAttachmentIds(note.body)) {
+          fileSet.add(id);
+        }
       }
     }
   }
@@ -198,7 +231,19 @@ export function computeVaultStorage(
   let trashCount = 0;
 
   const blobs = new Map<string, BlobRecord>();
-  const noteItems: VaultStorageItem[] = [];
+  // Keep only the top `largestLimit` note items instead of allocating and sorting
+  // one VaultStorageItem per note across hundreds of thousands of rows.
+  const topNotes: VaultStorageItem[] = [];
+  let minNoteBytes = 0;
+  const compareStorageItem = (a: VaultStorageItem, b: VaultStorageItem) =>
+    b.bytes - a.bytes || a.title.localeCompare(b.title);
+  const insertTopNote = (item: VaultStorageItem) => {
+    let idx = topNotes.length;
+    while (idx > 0 && compareStorageItem(item, topNotes[idx - 1]!) < 0) idx--;
+    topNotes.splice(idx, 0, item);
+    if (topNotes.length > largestLimit) topNotes.pop();
+    minNoteBytes = topNotes.length >= largestLimit ? topNotes[topNotes.length - 1]!.bytes : 0;
+  };
 
   for (const note of allNotes) {
     if (note.deleted === 1) continue;
@@ -206,8 +251,6 @@ export function computeVaultStorage(
       note.trashed === 1 ? 'trash' : note.archived === 1 ? 'archive' : 'active';
     const absent = isAbsent(note);
     const isGated = absent || gated.has(note.id);
-    const noteTitle = titleOf(note, isGated);
-    const spaceLabel = absent ? null : spaceLabelOf(note);
     const textBytes = notePlainBytes(note);
 
     if (location === 'trash') {
@@ -219,11 +262,25 @@ export function computeVaultStorage(
       notesCount += 1;
     }
 
-    // Standalone file items (`type === 'file'`) are represented by their file
-    // row below rather than duplicating a tiny ~60 B wrapper note row.
+    const body = note.body;
+    const hasImg = Boolean(body && body.includes('pn:img'));
+    const hasFile = Boolean(body && body.includes('pn:file'));
+    const wantsTopNote =
+      largestLimit > 0 &&
+      textBytes > 0 &&
+      !absent &&
+      note.type !== 'file' &&
+      (topNotes.length < largestLimit || textBytes >= minNoteBytes);
+
+    if (!wantsTopNote && !hasImg && !hasFile) continue;
+
+    // Resolve title and space only for top-K candidates or notes holding blobs.
+    const noteTitle = titleOf(note, isGated);
+    const spaceLabel = absent ? null : spaceLabelOf(note);
     const isStructured = STRUCTURED_TYPES.has(note.type ?? '');
-    if (textBytes > 0 && !absent && note.type !== 'file') {
-      noteItems.push({
+
+    if (wantsTopNote) {
+      insertTopNote({
         key: `note:${note.id}`,
         kind: 'note',
         noteType: note.type,
@@ -232,61 +289,65 @@ export function computeVaultStorage(
         noteTitle,
         mime: '',
         bytes: textBytes,
-        chars: isGated || isStructured ? 0 : (note.body?.length ?? 0),
+        chars: isGated || isStructured ? 0 : (body?.length ?? 0),
         location,
         spaceLabel,
         gated: isGated,
       });
     }
 
-    if (!note.body) continue;
+    if (!hasImg && !hasFile) continue;
 
     // 1. Embedded images (`pn:img/<uuid>`) - includes contact photos when stored as pn:img/.
-    let m: RegExpExecArray | null;
     let imgIdx = 0;
-    IMAGE_REF_RE.lastIndex = 0;
-    while ((m = IMAGE_REF_RE.exec(note.body)) !== null) {
-      const uuid = m[1];
-      if (!uuid) continue;
-      imgIdx++;
-      const fallbackContact = note.type === 'contact' ? contactPhotoBytes(note.body) : 0;
-      const bytes = blobSizes.get(uuid) ?? fallbackContact;
-      const title = isGated
-        ? noteTitle
-        : imgIdx === 1
-          ? `Image, ${noteTitle}`
-          : `Image ${imgIdx}, ${noteTitle}`;
-      const existing = blobs.get(uuid);
-      if (!existing) {
-        blobs.set(uuid, {
-          uuid,
-          kind: 'image',
-          noteType: note.type,
-          title,
-          mime: isGated ? '' : 'image/*',
-          bytes,
-          noteId: note.id,
-          noteTitle,
-          location,
-          spaceLabel,
-          gated: isGated,
-          absent,
-        });
-      } else {
-        if (bytes > existing.bytes) existing.bytes = bytes;
-        if (isBetterBlobOwner(existing, { location, absent, gated: isGated })) {
-          existing.location = location;
-          existing.noteId = note.id;
-          existing.noteType = note.type;
-          existing.noteTitle = noteTitle;
-          existing.title = title;
-          existing.mime = isGated ? '' : 'image/*';
-          existing.spaceLabel = spaceLabel;
-          existing.gated = isGated;
-          existing.absent = absent;
+    if (hasImg) {
+      let m: RegExpExecArray | null;
+      IMAGE_REF_RE.lastIndex = 0;
+      while ((m = IMAGE_REF_RE.exec(body)) !== null) {
+        const uuid = m[1];
+        if (!uuid) continue;
+        imgIdx++;
+        const fallbackContact = note.type === 'contact' ? contactPhotoBytes(body) : 0;
+        const bytes = blobSizes.get(uuid) ?? fallbackContact;
+        const title = isGated
+          ? noteTitle
+          : imgIdx === 1
+            ? `Image, ${noteTitle}`
+            : `Image ${imgIdx}, ${noteTitle}`;
+        const existing = blobs.get(uuid);
+        if (!existing) {
+          blobs.set(uuid, {
+            uuid,
+            kind: 'image',
+            noteType: note.type,
+            title,
+            mime: isGated ? '' : 'image/*',
+            bytes,
+            noteId: note.id,
+            noteTitle,
+            location,
+            spaceLabel,
+            gated: isGated,
+            absent,
+          });
+        } else {
+          if (bytes > existing.bytes) existing.bytes = bytes;
+          if (isBetterBlobOwner(existing, { location, absent, gated: isGated })) {
+            existing.location = location;
+            existing.noteId = note.id;
+            existing.noteType = note.type;
+            existing.noteTitle = noteTitle;
+            existing.title = title;
+            existing.mime = isGated ? '' : 'image/*';
+            existing.spaceLabel = spaceLabel;
+            existing.gated = isGated;
+            existing.absent = absent;
+          }
         }
       }
     }
+
+    if (!hasFile) continue;
 
     // 2. File attachments - uses `noteFileLinks` so JSON vault items (`login`,
     //    `card`, `ssh-key`) read their `files` array and never regex-scan passwords.
@@ -338,7 +399,7 @@ export function computeVaultStorage(
     //    `pn:file/` without a `[name|size|mime]` attachment chip. Skipped for
     //    structured JSON items so vault passwords are never regex-scanned.
     if (!isStructured) {
-      for (const uuid of extractAttachmentIds(note.body)) {
+      for (const uuid of extractAttachmentIds(body)) {
         if (seenFileUuids.has(uuid)) continue;
         const bytes = blobSizes.get(uuid) ?? 0;
         const title = isGated ? noteTitle : `Image, ${noteTitle}`;
@@ -382,7 +443,7 @@ export function computeVaultStorage(
   let filesBytes = 0;
   let filesCount = 0;
   let archivedFilesCount = 0;
-  const allItems: VaultStorageItem[] = [...noteItems];
+  const allItems: VaultStorageItem[] = [...topNotes];
 
   for (const blob of blobs.values()) {
     if (blob.location === 'trash') {
@@ -410,7 +471,7 @@ export function computeVaultStorage(
     }
   }
 
-  allItems.sort((a, b) => b.bytes - a.bytes || a.title.localeCompare(b.title));
+  allItems.sort(compareStorageItem);
 
   return {
     filesBytes,

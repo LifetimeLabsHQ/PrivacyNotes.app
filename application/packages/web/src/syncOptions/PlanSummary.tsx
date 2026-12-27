@@ -18,7 +18,7 @@ type Props = {
   localOnly: boolean;
   onOpenRating?: () => void;
   restoreBusy: boolean;
-  restoreOutcome: RestoreOutcome | null;
+  restoreOutcome: RestoreOutcome | 'storageRestored' | 'proRestored' | null;
   slots: DeviceSlot[];
   t: TFunction<'settings'>;
 };
@@ -130,12 +130,15 @@ export function PlanSummary({ authed, devices, freeLimit, handleRestore, isEarly
             onClick={() => void handleRestore()}
             className="mt-3"
           >
-            {restoreBusy ? t('plan.restore.ctaBusy') : t('plan.restore.cta')}
+            {restoreBusy ? t('plan.restore.ctaBusy')
+              : restoreOutcome === 'partialStorage' ? t('plan.restore.retryStorage')
+              : restoreOutcome === 'partialPro' ? t('plan.restore.retryPro')
+              : t('plan.restore.cta')}
           </Button>
           {restoreOutcome && (
             <p
               className={`mt-2 text-small leading-relaxed ${
-                restoreOutcome === 'restored'
+                restoreOutcome === 'restored' || restoreOutcome === 'storageRestored' || restoreOutcome === 'proRestored'
                   ? 'text-success'
                   : restoreOutcome === 'none'
                     ? 'text-pn-muted'

@@ -4,7 +4,7 @@ import { Trans, useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { HoverLabel } from './HoverLabel';
 import { ProGlyph } from './ui';
-import { Briefcase, CaretDown, Cube, House, Plus, SlidersHorizontal, Stack, type IconWeight } from './icons';
+import { Briefcase, CaretDown, Cube, Gear, House, Plus, SlidersHorizontal, Stack, UserPlus, UsersThree, type IconWeight } from './icons';
 import { Brand } from './Brand';
 import { OverflowTip } from './OverflowTip';
 import { closedMenuJustNow, ContextMenu, type ContextMenuItem, type ContextMenuState } from './ContextMenu';
@@ -13,6 +13,8 @@ import type { CustomIcons } from './customIcons';
 import { isLiveLookIcon, LooksContext, PathGlyph } from './looks/LookGlyph';
 import { useLookPaths } from './looks/lookIconsLoader';
 import { useSpaces } from './SpacesContext';
+import { useSharedSpacesContext } from './collab/SharedSpacesContext';
+import { runAfterDraftLeave } from './editorMergeGuard';
 import { defaultSpaceIcon, type SpaceDefaultIcon, type SpaceId, type SpaceView } from './spaces';
 
 const LookPicker = lazy(() => import('./looks/LookPicker').then((m) => ({ default: m.LookPicker })));
@@ -62,6 +64,27 @@ export function SpaceGlyph({
   return <PathGlyph paths={paths} size={size} className={className} />;
 }
 
+/** Render a Shared Space's custom icon when set, falling back to `UsersThree`. */
+export function SharedSpaceGlyph({
+  icon,
+  size,
+  weight,
+  className,
+}: {
+  icon?: string | null;
+  size?: number;
+  weight?: IconWeight;
+  className?: string;
+}) {
+  const { customIcons } = useContext(LooksContext);
+  const strokeWeight = weight && weight !== 'fill' && weight !== 'duotone' ? weight : undefined;
+  const paths = useLookPaths(icon ?? null, customIcons, strokeWeight);
+  if (!paths) {
+    return <UsersThree size={size} weight={weight} className={className} aria-hidden="true" />;
+  }
+  return <PathGlyph paths={paths} size={size} className={className} />;
+}
+
 /** "Move to <space>" with the space's resolved name in bold. */
 export function SpaceMoveLabel({ to }: { to: SpaceId }) {
   const { spaceName } = useSpaces();
@@ -87,7 +110,6 @@ export function SpaceIconPicker({
   onPick: (icon: string | null) => void;
   onClose: () => void;
 }) {
-  const [before] = useState(icon);
   const { styles: ctxStyles } = useContext(LooksContext);
   const lookKey = 'space:draft';
   const styles = useMemo(() => setItemLook(ctxStyles, lookKey, { icon }), [ctxStyles, icon]);
@@ -96,10 +118,7 @@ export function SpaceIconPicker({
       <LookPicker
         target={{ kind: 'space', lookKey, name, defaultIcon }}
         styles={styles}
-        noteColors="off"
-        onNoteColors={() => {}}
         onPick={(patch) => onPick(patch.icon ?? null)}
-        onCancel={() => onPick(before)}
         onClose={onClose}
       />
     </Suspense>
@@ -124,9 +143,15 @@ function useFitName(ref: RefObject<HTMLSpanElement | null>, name: string, hasGly
       }
     };
     fit();
-    const ro = new ResizeObserver(fit);
+    // Larger system text can change the observed header's height while we
+    // fit the name. Writing in the callback makes WebKit drop the next resize.
+    let frame = 0;
+    const ro = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(fit);
+    });
     ro.observe(row);
-    return () => ro.disconnect();
+    return () => { ro.disconnect(); cancelAnimationFrame(frame); };
   }, [ref, name, hasGlyph]);
 }
 
@@ -159,6 +184,7 @@ export function SpaceMenu({
   rail = false,
   footer = true,
   compact = false,
+  includeShared = !compact,
   tabIndex,
   onBeforeAction,
 }: {
@@ -170,20 +196,24 @@ export function SpaceMenu({
   rail?: boolean;
   footer?: boolean;
   compact?: boolean;
+  /** Include Shared Spaces in the compact pill trigger and menu (off by default in Graph). */
+  includeShared?: boolean;
   tabIndex?: number;
   onBeforeAction?: () => void;
 }) {
   const { t } = useTranslation(['shell', 'settings']);
   const { liveSpaces, spaceById, spaceSlots, spaceName, emptyOffSlot, openCreateSpace, openManageSpaces } = useSpaces();
+  const shared = useSharedSpacesContext();
   const { customIcons } = useContext(LooksContext);
   const [menu, setMenu] = useState<ContextMenuState>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const nameRef = useRef<HTMLSpanElement>(null);
-  const name = active === 'all' ? t('spaces.allSpaces') : spaceName(active);
-  const headerName = active === 'all' ? t('settings:appearance.spacesTitle') : name;
+  const sharedOpen = includeShared && shared.activeSpace;
+  const name = sharedOpen ? sharedOpen.name : active === 'all' ? t('spaces.allSpaces') : spaceName(active);
+  const headerName = sharedOpen ? sharedOpen.name : active === 'all' ? t('settings:appearance.spacesTitle') : name;
   const activeCustomIcon = active === 'all' ? null : (spaceById.get(active)?.icon ?? spaceSlots[`${active}.icon`]?.v ?? null);
-  const strongRail = !noAll && active !== 'all' && active !== 'personal';
-  const showHeaderGlyph = shouldShowSpaceHeaderGlyph(active, noAll, activeCustomIcon, customIcons);
+  const strongRail = Boolean(sharedOpen) || (!noAll && active !== 'all' && active !== 'personal');
+  const showHeaderGlyph = Boolean(sharedOpen) || shouldShowSpaceHeaderGlyph(active, noAll, activeCustomIcon, customIcons);
   useFitName(nameRef, compact || rail ? '' : headerName, showHeaderGlyph);
   const tip = noAll ? t('spaces.label') : `${t('spaces.label')}: ${name}`;
   const toggle = () => {
@@ -192,33 +222,101 @@ export function SpaceMenu({
     const rect = buttonRef.current?.getBoundingClientRect();
     if (!rect) return;
     const items: ContextMenuItem[] = [];
+    const hasSharedSection = includeShared && shared.enabled && shared.spaces.length > 0;
+    if (hasSharedSection) {
+      items.push({ type: 'header', label: t('spaces.privateSpaces') });
+    }
     if (!noAll) {
       items.push({
         label: t('spaces.allSpaces'),
         icon: <SpaceGlyph space="all" />,
-        checked: active === 'all',
-        onSelect: () => onChange('all'),
+        checked: !sharedOpen && active === 'all',
+        onSelect: () => {
+          runAfterDraftLeave(() => {
+            shared.closeSharedSpace();
+            onChange('all');
+          });
+        },
       });
     }
     for (const s of liveSpaces) {
       items.push({
         label: <span dir="auto" className="truncate">{s.name}</span>,
         icon: <SpaceGlyph space={s.id} />,
-        checked: !noAll && active === s.id,
+        checked: !sharedOpen && !noAll && active === s.id,
         pro: locked && (noAll || active !== s.id),
-        onSelect: () => onChange(s.id),
+        onSelect: () => {
+          runAfterDraftLeave(() => {
+            shared.closeSharedSpace();
+            onChange(s.id);
+          });
+        },
       });
+    }
+    if (hasSharedSection) {
+      items.push({ type: 'separator' });
+      items.push({ type: 'header', label: t('spaces.sharedSpaces') });
+      for (const sp of shared.spaces) {
+        items.push({
+          label: <span dir="auto" className="truncate">{sp.name}</span>,
+          icon: <SharedSpaceGlyph icon={sp.icon} />,
+          checked: shared.activeSpaceId === sp.spaceId,
+          pro: locked && shared.activeSpaceId !== sp.spaceId,
+          onSelect: () => {
+            runAfterDraftLeave(() => {
+              onBeforeAction?.();
+              shared.openSharedSpace(sp.spaceId);
+            });
+          },
+        });
+      }
+    }
+    if (sharedOpen && shared.activeNav) {
+      const nav = shared.activeNav;
+      items.push({ type: 'separator' });
+      items.push({
+        label: t('spaces.spaceSettings'),
+        icon: <Gear aria-hidden="true" />,
+        onSelect: () => {
+          onBeforeAction?.();
+          nav.onOpenSettings();
+        },
+      });
+      if (nav.canInvite) {
+        items.push({
+          label: t('collab:workspace.invite', { defaultValue: 'Invite' }),
+          icon: <UserPlus aria-hidden="true" />,
+          onSelect: () => {
+            onBeforeAction?.();
+            nav.onOpenInvite();
+          },
+        });
+      }
     }
     if (footer && !noAll) {
       items.push({ type: 'separator' });
-      if (emptyOffSlot !== null) {
+      if (emptyOffSlot !== null || shared.enabled) {
         items.push({
           label: t('spaces.newSpace'),
           icon: <Plus aria-hidden="true" />,
           pro: locked,
           onSelect: () => {
-            onBeforeAction?.();
-            openCreateSpace();
+            runAfterDraftLeave(() => {
+              onBeforeAction?.();
+              openCreateSpace();
+            });
+          },
+        });
+      }
+      if (shared.enabled) {
+        items.push({
+          label: t('spaces.joinSharedSpace'),
+          icon: <UserPlus aria-hidden="true" />,
+          onSelect: () => {
+            runAfterDraftLeave(() => {
+              onBeforeAction?.();
+              shared.openJoinSharedSpace();
+            });
           },
         });
       }
@@ -227,8 +325,11 @@ export function SpaceMenu({
         icon: <SlidersHorizontal aria-hidden="true" />,
         pro: locked,
         onSelect: () => {
-          onBeforeAction?.();
-          openManageSpaces();
+          runAfterDraftLeave(() => {
+            if (sharedOpen) shared.closeSharedSpace();
+            onBeforeAction?.();
+            openManageSpaces();
+          });
         },
       });
     }
@@ -259,7 +360,9 @@ export function SpaceMenu({
             <ProGlyph pro={noAll}>
               {noAll
                 ? <Stack size={20} weight="regular" aria-hidden="true" />
-                : <SpaceGlyph space={active} size={20} weight="fill" />}
+                : sharedOpen
+                  ? <SharedSpaceGlyph icon={sharedOpen.icon} size={20} weight="fill" />
+                  : <SpaceGlyph space={active} size={20} weight="fill" />}
             </ProGlyph>
           </button>
         </HoverLabel>
@@ -274,8 +377,10 @@ export function SpaceMenu({
           tabIndex={tabIndex}
           className="inline-flex min-w-0 items-center gap-1.5 rounded-lg bg-accent/10 px-2.5 py-1.5 text-compact font-medium text-accent-strong transition-colors hover:bg-accent/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
         >
-          <SpaceGlyph space={active} weight={active !== 'all' ? 'fill' : 'regular'} className="shrink-0" />
-          <span dir="auto" className="truncate max-w-36">{compact ? name : headerName}</span>
+          {sharedOpen
+            ? <SharedSpaceGlyph icon={sharedOpen.icon} weight="fill" className="shrink-0" />
+            : <SpaceGlyph space={active} weight={active !== 'all' ? 'fill' : 'regular'} className="shrink-0" />}
+          <span dir="auto" className="truncate max-w-36">{name}</span>
           <CaretDown className={`shrink-0 text-accent-strong/70 transition-transform duration-150 ${menu ? 'rotate-180' : ''}`} aria-hidden="true" />
         </button>
       ) : (
@@ -289,7 +394,9 @@ export function SpaceMenu({
           tabIndex={tabIndex}
           className={`flex min-w-0 items-center gap-1.5 rounded-lg px-1.5 py-1 text-heading font-semibold tracking-tight text-pn transition-colors [@media(hover:hover)]:hover:bg-pn/5 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 ${TOUCH_ROW}`}
         >
-          {showHeaderGlyph && <SpaceGlyph space={active} weight="fill" className="text-accent shrink-0" />}
+          {showHeaderGlyph && (sharedOpen
+            ? <SharedSpaceGlyph icon={sharedOpen.icon} weight="fill" className="text-accent shrink-0" />
+            : <SpaceGlyph space={active} weight="fill" className="text-accent shrink-0" />)}
           <OverflowTip text={noAll ? t('spaces.label') : headerName} className="min-w-0">
             <span ref={nameRef} dir="auto" className="block truncate">{noAll ? <Brand /> : headerName}</span>
           </OverflowTip>

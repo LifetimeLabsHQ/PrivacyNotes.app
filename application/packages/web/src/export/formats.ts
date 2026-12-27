@@ -1,3 +1,11 @@
+import { FILE_LINK, markdownLinks, replaceMatches } from '../linkScan';
+import { mapOutsideCode } from '../import/codeSegments';
+import { isEscaped } from '../noteLinks';
+import { unescapeMarkdownText } from '../fileNames';
+import { escapeMarkdownText } from '../markdownEscape';
+import { readingNote } from '../tasks/readableTask';
+import { loadLocalSettings } from '../userSettings';
+import type { View } from '../views';
 import type { RegisterMap } from '../registers';
 import type { CustomHabitDef } from '../habitList';
 import { buildBackupPayload, bytesToBase64 } from '@notes/shared';
@@ -14,8 +22,10 @@ import type { FactorDef } from '../trackerTypes';
 import { linkExportMarkdown } from '../linkBody';
 import { slugify, zipEntryStems } from '../exportNames';
 import { parseScene, toExcalidrawFile } from '../drawing/scene';
+import { allowedImageSource } from '../markdownFolder/assetSource';
 import { isSameOriginPath } from '../sameOriginPath';
 import { type ImageStore, type AttachmentStore, type MissingBlob, readForExport, sniffImageMime, resolveBodyImages } from './blobs';
+import type { SaveSignal } from '../saveFile';
 import { downloadBlob, saveBulkBlob, type ExportStep, type BulkExportResult } from './save';
 
 /**
@@ -57,16 +67,29 @@ export async function exportPlacesGeoJsonFile(
  * not read, which stay references in the file.
  */
 
-export async function exportSingleMarkdown(
+export async function prepareSingleMarkdown(
   note: LocalNote,
   imageStore?: ImageStore | null,
   folders: FolderDef[] = [],
   attachmentStore?: AttachmentStore | null,
-): Promise<MissingBlob[]> {
+  includeTrackers = true,
+) {
   // A vault item is written out readable here, and as its stored JSON in the
   // backup zip below. Nothing reads a single .md back as a vault item - it
   // carries no `type` line and `import/markdown.ts` reads none - so the blob
   // would restore nothing and hide every field. See vaultToMarkdown.
+  const task = note.type === 'taskItem';
+  note = readingNote(note);
+  // A single Markdown file carries pictures, but has no sibling files for
+  // attachment links. Give readers the same labels as the printable page.
+  if (task && note.body.includes('pn:file/')) {
+    note.body = mapOutsideCode(note.body, text => replaceMatches(text, markdownLinks(text, { ...FILE_LINK, balancedLabel: true }), link => {
+      if (isEscaped(text, link.index)) return null;
+      const [name, size] = link.text.split('|');
+      const label = name ? unescapeMarkdownText(name) : i18n.t('shell:fileTypes.attachment');
+      return escapeMarkdownText(size ? label + ' (' + size + ')' : label);
+    }), 'links');
+  }
   const vault = vaultContent(note);
   // A bookmark exports as its bare autolink - readable as text in the
   // .md file, clickable everywhere markdown renders. See linkExportMarkdown.
@@ -74,7 +97,12 @@ export async function exportSingleMarkdown(
   const { body, missing } = plain === null
     ? await resolveBodyImages(note.body, imageStore, attachmentStore)
     : { body: plain, missing: [] };
-  const md = noteToMarkdown({ ...note, body }, false, folderNamePath(folders, note.folderId));
+  return { md: noteToMarkdown({ ...note, body }, false, folderNamePath(folders, note.folderId), includeTrackers), missing };
+}
+
+export async function exportSingleMarkdown(...args: Parameters<typeof prepareSingleMarkdown>): Promise<MissingBlob[]> {
+  const [note] = args;
+  const { md, missing } = await prepareSingleMarkdown(...args);
   const { cancelled } = await saveBulkBlob(
     new Blob([md], { type: 'text/markdown;charset=utf-8' }),
     `${slugify(note.title)}.md`
@@ -96,11 +124,12 @@ export async function exportAllJson(
   customHabits: CustomHabitDef[] = [],
   customIcons: CustomIcons = {},
   spaceSlots: RegisterMap = {},
+  themeIcons: CustomIcons = {},
 ): Promise<void> {
   // Same payload builder as the encrypted .pnbackup. Folders must go in: a
   // note's `folderId` would otherwise point at a folder the file lacks, and a
   // restore would have the membership and no tree. An older reader ignores it.
-  const payload = buildBackupPayload(notes, folders, undefined, itemStyles, customThemes, factors, customHabits, customIcons, spaceSlots);
+  const payload = buildBackupPayload(notes, folders, undefined, itemStyles, customThemes, factors, customHabits, customIcons, spaceSlots, themeIcons);
   const blob = new Blob([JSON.stringify(payload, null, 2)], {
     type: 'application/json',
   });
@@ -152,7 +181,7 @@ export async function exportContactsVcf(notes: LocalNote[]): Promise<void> {
   // out, because a contact without its picture beats a failed export.
   const loadPhoto = async (ref: string): Promise<Uint8Array | null> => {
     if (ref.startsWith('pn:img/')) return loadStoredImageBytes(ref.slice('pn:img/'.length));
-    if (!isSameOriginPath(ref)) return null;
+    if (!isSameOriginPath(ref) || !allowedImageSource(ref)) return null;
     try {
       const res = await fetch(ref);
       if (!res.ok) return null;
@@ -183,9 +212,9 @@ export async function exportContactsVcf(notes: LocalNote[]): Promise<void> {
  * Outlook. Past Google's 1 MB import limit the file is cut into parts of
  * whole events and saved as one .zip. Loaded on demand like the vCard writer.
  */
-export async function exportCalendarIcs(notes: LocalNote[]): Promise<void> {
+export async function exportCalendarIcs(notes: LocalNote[], protectedViews: readonly View[] = loadLocalSettings().protectedViews): Promise<void> {
   const { buildCalendarFiles } = await import('../calendarIcs');
-  const parts = buildCalendarFiles(notes, { split: true });
+  const parts = buildCalendarFiles(notes, { split: true, protectedViews });
   if (parts.length === 0) return;
   const stamp = toLocalIso(new Date());
   if (parts.length === 1) {
@@ -207,7 +236,7 @@ export async function exportDrawingsZip(
   notes: LocalNote[],
   imageStore?: ImageStore | null,
   onProgress?: (at: ExportStep) => void,
-  signal?: AbortSignal,
+  signal?: SaveSignal,
 ): Promise<BulkExportResult> {
   const progress = (at: ExportStep) => {
     signal?.throwIfAborted();
@@ -248,11 +277,11 @@ export async function exportDrawingsZip(
   const blob = await zip.generateAsync({ type: 'blob' });
   signal?.throwIfAborted();
   const stamp = toLocalIso(new Date());
-  return { missing, ...(await saveBulkBlob(blob, `privacynotes-drawings-${stamp}.zip`)) };
+  return { missing, ...(await saveBulkBlob(blob, `privacynotes-drawings-${stamp}.zip`, signal)) };
 }
 
 /** The one-file calendar a backup zip carries, or null when nothing is dated. */
-export async function calendarFileForBackup(notes: LocalNote[]): Promise<string | null> {
+export async function calendarFileForBackup(notes: LocalNote[], protectedViews: readonly View[] = loadLocalSettings().protectedViews): Promise<string | null> {
   const { buildCalendarFiles } = await import('../calendarIcs');
-  return buildCalendarFiles(notes, { split: false })[0] ?? null;
+  return buildCalendarFiles(notes, { split: false, protectedViews })[0] ?? null;
 }

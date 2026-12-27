@@ -14,7 +14,7 @@ import { Callout } from '@web/ui/feedback';
 import { HoverLabel } from '@web/HoverLabel';
 import { bindingKeyText } from '@web/shortcutMatch';
 import { FIELD_CLASS, FieldLabel } from '@web/formFields';
-import { clearPopupDraft, writePopupDraft } from '../../src/draft';
+import { clearPopupDraft, POPUP_DRAFT_KEY, writePopupDraft } from '../../src/draft';
 import { mergeTags } from '../../src/organize';
 import type { NoteResult } from '../../src/save';
 import type { OrganizeContext } from './ClipView';
@@ -62,10 +62,19 @@ export function NoteView({ start, organize, onDone }: {
   const { t } = useTranslation('extension');
   const [draft, setDraft] = useState<Draft | null>(null);
   const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState(false);
+  const [accepted, setAccepted] = useState<{ draft: Draft; newFolder: InboxNewFolder | null; close: () => void } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [newFolder, setNewFolder] = useState<InboxNewFolder | null>(null);
   const bodyRef = useRef<HTMLTextAreaElement>(null);
+  // Every edit replaces the draft. An earlier reply must never clear or close a newer revision.
+  const done = accepted !== null && accepted.draft === draft && accepted.newFolder === newFolder;
+
+  useEffect(() => {
+    if (!done) return;
+    void browser.storage.session.remove([DRAFT_KEY, POPUP_DRAFT_KEY]);
+    const timer = window.setTimeout(accepted.close, DONE_HOLD_MS);
+    return () => window.clearTimeout(timer);
+  }, [accepted, done]);
 
   useEffect(() => {
     void browser.storage.session.get(DRAFT_KEY).then((got) => {
@@ -121,17 +130,13 @@ export function NoteView({ start, organize, onDone }: {
       ...(folder ? { folder } : {}),
       ...(pendingNew ? { newFolder: pendingNew } : {}),
     };
-    const result = (await browser.runtime.sendMessage({ type: 'saveNote', request })) as NoteResult | null;
+    const result = (await browser.runtime.sendMessage({ type: 'saveNote', request }).catch(() => null)) as NoteResult | null;
     setBusy(false);
     if (result?.state === 'sent' || result?.state === 'queued') {
-      await browser.storage.session.remove(DRAFT_KEY);
-      await clearPopupDraft();
-      // Save says Saved for a moment, then the sheet closes and the footer says where it went.
-      setDone(true);
-      const sent = result.state === 'sent';
-      window.setTimeout(() => onDone(sent
+      const notice: Notice = result.state === 'sent'
         ? { title: t('notice.noteSaved'), detail: t('notice.notesNextSync') }
-        : { tone: 'info', title: t('notice.savedHere'), detail: t('notice.goesOutOnline') }), DONE_HOLD_MS);
+        : { tone: 'info', title: t('notice.savedHere'), detail: t('notice.goesOutOnline') };
+      setAccepted({ draft, newFolder, close: () => onDone(notice) });
       return;
     }
     setError(result?.state === 'tooLong' ? t('common:quickNote.tooLong') : result?.state === 'full' ? t('clip.queueFull') : t('note.failed'));

@@ -7,7 +7,7 @@ import type { LocalNote } from '../../db';
 import { PathGlyph, useItemLook } from '../../looks/LookGlyph';
 import { typeGlyph } from '../../NoteRow';
 import { deriveDisplayTitle } from '../../notesViewUtils';
-import type { GraphToast } from './types';
+import type { GraphModalProps, GraphToast } from './types';
 
 export function NoteGlyph({ note }: { note: LocalNote }) {
   const { iconPaths: paths, icon } = useItemLook(note.id, note.tags, note.folderId);
@@ -80,6 +80,7 @@ export function renderGraphLinkPicker(args: {
 
 export function renderGraphToastPortal(args: {
   toast: GraphToast | null;
+  onUnlinkNotes: GraphModalProps['onUnlinkNotes'];
   setToast: (toast: GraphToast | null) => void;
   t: TFunction;
 }): ReactNode {
@@ -95,7 +96,7 @@ export function renderGraphToastPortal(args: {
               ? () => {
                   const fn = toast.undo;
                   setToast(null);
-                  fn?.();
+                  fn?.(args.onUnlinkNotes);
                 }
               : undefined
           }

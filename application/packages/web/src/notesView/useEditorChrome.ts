@@ -4,6 +4,7 @@ import { useRef, useCallback, useEffect, useMemo, useState, useLayoutEffect, typ
 import { useNoteScroll } from './useNoteScroll';
 import { headerLayoutForWidth } from './NoteQuickActions';
 import { createLongPressGuard, suppressSoftKeyboard, isSoftKeyboardDevice } from '../softKeyboard';
+import { focusedSourceSurface, sourceSurfaceIn } from '../sourceSurface/registry';
 import type { LocalNote } from '../db';
 import type { EditorHandle } from '../Editor';
 import type { UserSettings } from '../userSettings';
@@ -70,13 +71,12 @@ export function useEditorChrome(args: {
   }, [fullScreenMode]);
   const phoneBarRef = useRef<HTMLDivElement | null>(null);
   const barHideable = hasPhoneBar && !!selected && footerVisible;
-  const { away: barAway, spot: noteSpot, scrolling: noteScrolling, keepShown: keepJumpShown, scrollTo: scrollNoteTo } = useNoteScroll(noteScrollerEl, barHideable, selectedId, phoneBarRef);
-  // While a note's text is read the bar floats over the column and slides
-  // with a transform, so leaving and coming back never resize the column
-  // under a scrolling finger. Every other item keeps the bar's row.
-  // The column and the format bar row read the bar's height from
-  // --pn-phone-bar-h.
-  const barOver = barHideable && !!noteScrollerEl;
+  const { away: barAway, vimBar: vimBarShown, spot: noteSpot, scrolling: noteScrolling, keepShown: keepJumpShown, scrollTo: scrollNoteTo } = useNoteScroll(noteScrollerEl, barHideable, selectedId, phoneBarRef);
+  // While a note is read, the phone bar floats over the column and slides with
+  // a transform so scrolling never resizes it. Notes showing the vim mode bar
+  // keep the bar in normal flow so it never overlaps the pinned vim bar.
+  // Height comes from --pn-phone-bar-h.
+  const barOver = barHideable && !!noteScrollerEl && !vimBarShown;
   useLayoutEffect(() => {
     const bar = phoneBarRef.current;
     if (!barOver || !bar) return;
@@ -171,33 +171,40 @@ export function useHeaderHistory(args: {
   useEffect(() => titleLongPress.cancel, [titleLongPress]);
 
   /**
-   * Undo/redo for the header buttons, routed to the focused field. The title
-   * textarea lives outside TipTap's history; `execCommand` drives its own undo
-   * stack. Both branches suppress the keyboard first, as skipping `.focus()` is
-   * not enough: Android re-asserts the IME for a focused editable that changes.
+   * Undo/redo for the header buttons, routed to `pane`'s Markdown view (even
+   * when focus sits in the other side's pane) or its focused title textarea.
+   * Both branches suppress the keyboard first: Android re-asserts the IME for
+   * a focused editable that changes.
    */
-  const handleHistory = useCallback((action: 'undo' | 'redo') => {
-    // Any focused textarea, not just the title: the markdown source view is
-    // one too, and it lives outside TipTap's history for the same reason the
-    // title does.
+  const handleHistory = useCallback((action: 'undo' | 'redo', pane?: HTMLElement | null) => {
+    // The Markdown view lives outside TipTap's history for the same reason
+    // the title does; its surface steps its own history. The focused one
+    // counts only inside the pressed pane.
+    const focused = focusedSourceSurface();
+    if (focused && (!pane || pane.contains(focused.root))) {
+      focused[action]();
+      return;
+    }
+    // Any other focused textarea: the title, only in the pressed side when
+    // two items are side by side.
     const active = document.activeElement;
-    if (active instanceof HTMLTextAreaElement) {
+    const side = pane?.closest('[data-side]');
+    if (active instanceof HTMLTextAreaElement && !focused && (!side || side.contains(active))) {
       suppressSoftKeyboard(active);
       document.execCommand(action);
       return;
     }
-    const editor = editorRef.current?.getEditor();
-    if (!editor) {
-      // Markdown source view with focus elsewhere. execCommand acts on the
-      // focused editable, so the field has to be focused first - the rich
-      // branch below does the same thing through `chain.focus()`.
-      const source = document.querySelector<HTMLTextAreaElement>('textarea[data-pn-source]');
-      if (!source) return;
-      suppressSoftKeyboard(source);
-      source.focus();
-      document.execCommand(action);
+    // The pressed pane's Markdown view with focus elsewhere, before the rich
+    // editor, which may be the other pane's. The surface focuses its text
+    // first, as the rich branch below does through `chain.focus()`, with the
+    // touch keyboard kept down.
+    const source = sourceSurfaceIn(pane);
+    if (source) {
+      source[action]();
       return;
     }
+    const editor = editorRef.current?.getEditor();
+    if (!editor) return;
     suppressSoftKeyboard(editor.view.dom as HTMLElement);
     const chain = editor.chain();
     if (!isSoftKeyboardDevice()) chain.focus();

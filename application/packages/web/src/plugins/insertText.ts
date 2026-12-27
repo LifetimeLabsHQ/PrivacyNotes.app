@@ -12,10 +12,14 @@ export type TextTarget = {
  * parsed as HTML or Markdown: it came from a picture or recording, not the person.
  */
 export function insertTextAfter(editor: TextTarget, pos: number, text: string): void {
-  const node = editor.state.doc.nodeAt(pos);
+  const doc = editor.state.doc;
+  const node = doc.nodeAt(pos);
   if (!node) throw new Error('gone');
   const paragraphs = toParagraphs(text);
-  if (paragraphs.length) editor.commands.insertContentAt(pos + node.nodeSize, paragraphs);
+  // A transaction filter can discard an insertion even when the command returns true.
+  if (!paragraphs.length || !editor.commands.insertContentAt(pos + node.nodeSize, paragraphs) || editor.state.doc === doc) {
+    throw new Error('gone');
+  }
 }
 
 /** The same paragraphs at a cursor position, for a scan kept as text only. */

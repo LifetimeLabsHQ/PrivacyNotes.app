@@ -1,5 +1,7 @@
-import { useMemo, useRef, useState } from 'react';
+import { importSession } from '../importSession';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { TFunction } from 'i18next';
+import { db } from '../../db';
 import { isOversizeImport } from '../../noteSplit';
 import { importerIdToSource, sourceLabel } from '../registry';
 import { createSupabaseQuotaPort, prepareImportPreview, type PhotoEstimate, type QuotaCheck } from '../importPreflight';
@@ -13,6 +15,9 @@ import { proUnlocked } from '../../demo';
 import { RESTORE_WAIT_LINE, restoreGateNow, useRestoreGate } from '../../pullState';
 import { formatBytes } from '../../formatBytes';
 import { ImportFileError } from '../zipEntry';
+import { restoreEffects, sameEffects, tryRestoreSettings, type PendingRestore } from './restoreEffects';
+import { reLockGeneration } from '../../appReLock';
+import { holdBlobIds } from '../../imageGC';
 import { holdLockReload } from '../../lockReload';
 import { usesOwnStorage } from '../../ownStorageUse';
 import type { ImportModalProps, Phase } from './types';
@@ -54,14 +59,19 @@ function importFailure(err: unknown, imp: ImporterEntry, size: number | undefine
  */
 export function useImportFlow({
   t, auth, supabase, isPro, importTarget, onCreateImportFolder, onImportFolders, onUndoImportFolders,
-  onImportSettings, onImportTagColors, onBlobsRestored, onImported, onClose,
+  onImportSettings, onImportTagColors, onBlobsRestored, onImported, onOpenImportResult, onClose,
 }: {
   t: TFunction<'importExport'>;
   auth: ReturnType<typeof useAuth>['auth'];
   supabase: ReturnType<typeof useAuth>['supabase'];
   isPro: boolean;
-} & Pick<ImportModalProps, 'importTarget' | 'onCreateImportFolder' | 'onImportFolders' | 'onUndoImportFolders' | 'onImportSettings' | 'onImportTagColors' | 'onBlobsRestored' | 'onImported' | 'onClose'>) {
+} & Pick<ImportModalProps, 'importTarget' | 'onCreateImportFolder' | 'onImportFolders' | 'onUndoImportFolders' | 'onImportSettings' | 'onImportTagColors' | 'onBlobsRestored' | 'onImported' | 'onOpenImportResult' | 'onClose'>) {
   const [phase, setPhase] = useState<Phase>({ kind: 'pick' });
+  useLayoutEffect(() => {
+    if (phase.kind === 'preview' && phase.parsed.cachedMedia) {
+      return holdBlobIds(phase.parsed.cachedMedia.map((file) => file.id));
+    }
+  }, [phase]);
   const restoreGate = useRestoreGate();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   /** Keep the raw file around so restoreBlobs can re-read it after applyImport. */
@@ -95,7 +105,33 @@ export function useImportFlow({
   /** Quota preflight result. null = not checked yet (e.g. RPC failed,
    *  unauthenticated). Surfaces a warning + blocks the Import button
    *  when the estimated ciphertext exceeds available capacity. */
-  const [quotaCheck, setQuotaCheck] = useState<QuotaCheck | null>(null);
+  const [estimates, setQuotaCheck] = useState<{ quotaCheck: QuotaCheck | null; splitQuota?: QuotaCheck } | null>(null);
+  const fullQuota = (splitOversize && estimates?.splitQuota) || estimates?.quotaCheck || null;
+  const mounted = useRef(true);
+  const behindLock = useRef(false);
+  const active = useRef<ReturnType<typeof importSession> | null>(null);
+  useLayoutEffect(() => {
+    mounted.current = true;
+    const locks = reLockGeneration();
+    return () => {
+      mounted.current = false;
+      behindLock.current = locks !== reLockGeneration();
+    };
+  }, []);
+  const [bookmarkArchiveAcknowledged, setBookmarkArchiveAcknowledged] = useState(false);
+
+  function startSession() {
+    const session = importSession(auth.status === 'authenticated' ? auth.pubkey : undefined,
+      () => (mounted.current || behindLock.current) && active.current === session);
+    active.current = session;
+    return session;
+  }
+  const quotaCheck = useMemo(() => {
+    if (!fullQuota || importPhotos || !photoEstimate?.fits || photoEstimate.available === null) return fullQuota;
+    const estimatedBytes = fullQuota.estimatedBytes - photoEstimate.bytes;
+    const exceedsBytes = estimatedBytes > fullQuota.availableBytes;
+    return { ...fullQuota, estimatedBytes, exceedsBytes, exceeds: exceedsBytes || !!fullQuota.exceedsNotes };
+  }, [fullQuota, importPhotos, photoEstimate]);
 
   function handlePickImporter(importer: ImporterEntry) {
     if (!importer.enabled) return;
@@ -119,8 +155,10 @@ export function useImportFlow({
    *  oversize warnings, preview. The picker enters here with the chosen
    *  file; the .pnbackupz restore enters with the DECRYPTED zip, so the
    *  sealed backup reuses the whole flow, blob restore included. */
-  async function runParseFlow(importer: ImporterEntry, file: File) {
+  async function runParseFlow(importer: ImporterEntry, file: File, session = startSession(), recover = false) {
+    if (!session.current()) return;
     selectedFileRef.current = file;
+    setBookmarkArchiveAcknowledged(false);
 
     setPhase({
       kind: 'parsing',
@@ -130,7 +168,13 @@ export function useImportFlow({
 
     try {
       const prepared = await prepareImportPreview({
-        importer,
+        importer: recover && importer.restore ? {
+          async parse(input, progress) {
+            const parsed = await importer.parse(input, progress);
+            const { recoverNoteCopies } = await import('../privacynotes');
+            return recoverNoteCopies(input, parsed);
+          },
+        } : importer,
         file,
         quota: {
           // The demo's room is Pro's, not the Free cap (beta.privacynotes.app #288).
@@ -139,39 +183,70 @@ export function useImportFlow({
           filesElsewhere: async () => auth.status === 'authenticated' && (await usesOwnStorage(auth.pubkey)),
         },
         isPro,
-        onProgress: (msg) =>
-          setPhase((prev) =>
-            prev.kind === 'parsing' ? { ...prev, status: msg } : prev,
-          ),
+        check: session.check,
+        onProgress: (msg) => {
+          if (importer.restore) session.check();
+          if (session.current()) setPhase(prev => prev.kind === 'parsing' ? { ...prev, status: msg } : prev);
+        },
       });
+      if (!session.current()) return;
       setPhotoEstimate(prepared.photoEstimate);
       setImportPhotos(prepared.importPhotos);
-      setQuotaCheck(prepared.quotaCheck);
+      setQuotaCheck({ quotaCheck: prepared.quotaCheck, splitQuota: prepared.splitQuota });
       setPhase({
         kind: 'preview',
         importer,
         file: { name: file.name, size: file.size },
         parsed: prepared.parsed,
+        ...(prepared.duplicatePreview
+          ? {
+              alreadyImported: prepared.duplicatePreview.alreadyImported,
+              newNotes: prepared.duplicatePreview.newNotes,
+            }
+          : {}),
       });
     } catch (err) {
+      if (!session.current()) return;
       setPhase({ kind: 'error', importer, ...importFailure(err, importer, file.size, t) });
     }
   }
 
   /** The "Add to" folder; a new one it makes goes into `made`. */
-  function resolveDestination(importer: ImporterEntry, made: string[]): string | null {
+  function resolveDestination(importer: ImporterEntry, made: string[]): string | null | false {
     if (!importTarget || destination === 'none') return null;
     if (destination === 'new') {
       const folder = onCreateImportFolder?.(sourceLabel(importer, t)) ?? null;
       if (folder?.created) made.push(folder.id);
-      return folder?.id ?? null;
+      return folder?.id ?? false;
     }
     return importTarget.folders.some((f) => f.id === destination.folderId) ? destination.folderId : null;
   }
 
+  const bookmarkArchiveBlocked = phase.kind === 'preview'
+    && phase.parsed.confirmBookmarkArchive === true && !bookmarkArchiveAcknowledged;
+
+  function setRecovery(enabled: boolean) {
+    if (phase.kind === 'preview' && phase.importer.restore && selectedFileRef.current && active.current?.current()) {
+      void runParseFlow(phase.importer, selectedFileRef.current, startSession(), enabled);
+    }
+  }
+
+  const effects = phase.kind === 'preview' ? restoreEffects(phase.parsed.settings) : undefined;
+
   async function handleConfirm() {
-    if (phase.kind !== 'preview') return;
+    const session = active.current;
+    if (phase.kind !== 'preview' || !session?.current() || bookmarkArchiveBlocked || quotaCheck?.exceeds) return;
     const { importer, parsed } = phase;
+    if (parsed.recovery && !parsed.notes.length) return;
+    if ((phase.alreadyImported ?? 0) > 0 && phase.newNotes && phase.newNotes.length === 0) return;
+    if (effects && !sameEffects(effects, restoreEffects(parsed.settings))) {
+      // Refresh the preview before accepting a change from a concurrent sync.
+      setPhase({ ...phase });
+      return;
+    }
+    const file = selectedFileRef.current;
+    const canReview = () => session.current() && mounted.current && selectedFileRef.current === file;
+    let pending: PendingRestore | undefined;
     // Our own backups match their notes by id against this device's copy, so
     // they wait for its first clean pull, before the folder merge below or
     // any other write (pullState.ts).
@@ -182,7 +257,6 @@ export function useImportFlow({
         return;
       }
     }
-    setPhase({ kind: 'applying', importer });
     // The "Add to" folder this import made: the run takes it back with its
     // own folders if the notes do not land (backlog 217). A throw anywhere
     // ends on the error screen, never on "applying".
@@ -199,11 +273,15 @@ export function useImportFlow({
       });
     };
     // The import runs on behind the lock: the lock reloads the page only when it ends (lockReload.ts).
+    // Take over the preview hold before React cleans up that phase.
+    const releaseMedia = parsed.cachedMedia && holdBlobIds(parsed.cachedMedia.map((file) => file.id));
     const releaseLockReload = holdLockReload();
     try {
       // A restore keeps the backup's own folders, so the row is for other apps.
       const restore = importer.restore === true;
       const target = restore ? null : resolveDestination(importer, madeFolders);
+      if (target === false) return;
+      setPhase({ kind: 'applying', importer });
       // Every step of the import, in its one order (importRun.ts). A restore
       // puts notes back as the backup holds them, and its preview counts no
       // folder tags, so a backup takes none.
@@ -219,15 +297,29 @@ export function useImportFlow({
       }, {
         mergeFolders: onImportFolders,
         undoFolders: onUndoImportFolders,
-        applySettings: onImportSettings,
-        applyTagColors: onImportTagColors,
+        applySettings: (settings, ids) => {
+          if (onImportSettings && session.current() && restoreGateNow() === 'open') {
+            pending = tryRestoreSettings(
+              (data, mapping, approve) => onImportSettings(data, mapping, approve, session.stamp),
+              settings, ids, effects,
+            );
+          }
+        },
+        applyTagColors: (colors) => onImportTagColors?.(colors, session.stamp),
         blobsStored: onBlobsRestored,
         media: {
           start: () => setPhase({ kind: 'parsing', importer, status: t('status.importingBlobs') }),
           progress: (msg) => setPhase((prev) => (prev.kind === 'parsing' ? { ...prev, status: msg } : prev)),
           end: () => setPhase({ kind: 'applying', importer }),
         },
-      });
+        onWriteProgress: (writtenCount, total) =>
+          setPhase((prev) =>
+            prev.kind === 'applying'
+              ? { ...prev, status: `${t('status.writingNotes')} (${writtenCount.toLocaleString()} / ${total.toLocaleString()})` }
+              : prev,
+          ),
+      }, session);
+      if (!session.current()) return;
       if (run.kind === 'refused') {
         setPhase({
           kind: 'error',
@@ -258,7 +350,8 @@ export function useImportFlow({
 
       // For PrivacyNotes full backups, restore images + attachments from
       // the zip (uses manifest-based restoration, not parsed.blobs).
-      if (importer.restore && selectedFileRef.current) {
+      if (!session.current()) return;
+      if (importer.restore && file) {
         setPhase({
           kind: 'parsing',
           importer,
@@ -266,11 +359,15 @@ export function useImportFlow({
         });
         try {
           const { restoreBlobs } = await import('../privacynotes');
+          if (!session.current()) return;
           const restored = await restoreBlobs(
-            selectedFileRef.current,
+            file,
             (msg) => setPhase((prev) => (prev.kind === 'parsing' ? { ...prev, status: msg } : prev)),
             auth.status === 'authenticated' ? { supabase, pubkey: auth.pubkey } : undefined,
+            parsed.recovery,
+            session,
           );
+          if (!session.current()) return;
           // Re-trigger pending uploads so restored blobs reach Supabase.
           // Without this, blobs sit in local cache but never get uploaded,
           // making them unavailable on other devices.
@@ -285,11 +382,15 @@ export function useImportFlow({
           // Notes are already imported, so this never rolls anything back -
           // but a backup that restored its notes and lost its images is not
           // a restore, and the user has to be told.
+          if (!session.current()) return;
           console.warn('Blob restore failed:', err);
-          mediaError ??= err instanceof Error ? err.message : String(err);
+          mediaError ??= (err as { name?: unknown } | null)?.name === 'QuotaExceededError'
+            ? t('upload.deviceFull')
+            : importFailure(err, importer, file.size, t).message;
         }
       }
 
+      if (restore && !session.current()) return;
       // Fire anonymous import telemetry. No user identifier, no content -
       // just `{type: 'import', source: 'google-keep' | 'standard-notes'}`
       // so we can see which import paths are actually getting exercised.
@@ -299,38 +400,88 @@ export function useImportFlow({
         recordAdminEvent(supabase, 'import', source);
       }
 
+      // Resolve newly committed Custom item IDs for post-import navigation on Proton Pass runs.
+      let customIds: string[] = [];
+      if (importer.id === 'proton-pass' && result.noteIds.length > 0 && onOpenImportResult) {
+        try {
+          const committed = await db.notes.bulkGet(result.noteIds);
+          customIds = committed
+            .filter((r): r is NonNullable<typeof r> => !!r && r.type === 'custom' && r.deleted !== 1 && r.trashed !== 1)
+            .map((r) => r.id);
+        } catch {
+          customIds = [];
+        }
+      }
+
       // The notes exist locally whatever happened to the media, so the
       // parent hears about them first: the list has to refresh and the sync
-      // has to run even when the error phase below keeps the modal open.
+      // has to run even when the modal stays open on a summary or warning.
+      if (!session.current() || !mounted.current) return;
       onImported(result.imported, result.skippedDuplicates, { updated: result.updated ?? 0, unchanged: result.unchanged ?? 0 });
       const message = mediaError
-        ? t('errors.blobImportFailed', { detail: mediaError })
+        ? t(restore ? 'errors.restoreMediaFailed' : 'errors.blobImportFailed', { detail: mediaError })
         : missingMessage;
-      if (message) {
-        setPhase({ kind: 'error', importer, message });
-        return;
+      const warning = run.unprocessedImages
+        ? t('errors.unprocessedImages', { count: run.unprocessedImages })
+        : null;
+      const notice = [message, warning].filter(Boolean).join('\n\n');
+      const runPubkey = auth.status === 'authenticated' ? auth.pubkey : null;
+      // Media and the notes notification finish before any question. The
+      // reload hold ends in finally even if the user never answers.
+      function finish(review?: PendingRestore, revision = 0) {
+        if (review) {
+          let answered = false;
+          setPhase({
+            kind: 'reviewSettings', effects: review.effects, revision,
+            decide: (apply) => {
+              // ConfirmModal also calls onClose after onConfirm.
+              if (answered || !canReview()) return;
+              answered = true;
+              try {
+                finish(apply && restoreGateNow() === 'open' ? review.retry() : undefined, revision + 1);
+              } catch (err) {
+                showFailure(err);
+              }
+            },
+          });
+        } else if (customIds.length > 0 && canReview()) {
+          setPhase({
+            kind: 'done',
+            importer,
+            imported: result.imported,
+            skippedDuplicates: result.skippedDuplicates ?? 0,
+            customIds,
+            pubkey: runPubkey,
+            ...(notice ? { notice, warningOnly: !message } : {}),
+          });
+        } else if (notice) setPhase({ kind: 'error', importer, message: notice, warning: !message });
+        else if (canReview()) onClose();
       }
-      onClose();
+      finish(pending);
     } catch (err) {
+      if (!session.current()) return;
       if (!notesWritten) onUndoImportFolders?.(madeFolders);
       showFailure(err);
     } finally {
+      releaseMedia?.();
       releaseLockReload();
     }
   }
 
   function handleBackToPick() {
     setActiveImporter(null);
+    active.current = null;
     selectedFileRef.current = null;
     setQuotaCheck(null);
     setPhase({ kind: 'pick' });
   }
 
   return {
-    phase, setPhase, restoreGate, fileInputRef, startedInitialRestore, activeImporter,
+    phase, effects, setPhase, restoreGate, fileInputRef, startedInitialRestore, activeImporter, startSession, mounted,
     autoTag, setAutoTag, destination, setDestination, folderTags, setFolderTags, browserTags, setBrowserTags,
     splitOversize, setSplitOversize, oversizeCount, importPhotos, setImportPhotos, photoEstimate, quotaCheck,
-    handlePickImporter, handleFileSelected, runParseFlow, handleConfirm, handleBackToPick,
+    bookmarkArchiveBlocked, bookmarkArchiveAcknowledged, setBookmarkArchiveAcknowledged,
+    handlePickImporter, handleFileSelected, runParseFlow, setRecovery, handleConfirm, handleBackToPick,
   };
 }
 

@@ -1,3 +1,4 @@
+import { stripFrontMatterPadding } from '../noteMarkdown';
 import type JSZip from 'jszip';
 import { mediaTooLargeWarning, zipEntryMedia, zipEntryText } from './zipEntry';
 import { openZip } from './zipOpen';
@@ -10,7 +11,8 @@ import { buildFolderTree, commonRootPrefix } from './folderImport';
 import { withBareLinks } from './bareLinks';
 import { detailsToFold } from './detailsFold';
 import { parseFrontMatterDate } from './markdown';
-import { noteLinkTarget } from '../noteLinks';
+import { codeSegments, mapOutsideCode } from './codeSegments';
+import { rewriteImportedNoteLinks } from './importedNoteLinks';
 import i18n from '../i18n';
 import { isUntitledStem } from '../exportNames';
 import { DRAWING_FILE, drawingNote, drawingWarnings, readDrawing } from './excalidraw';
@@ -45,7 +47,7 @@ function parseFrontMatter(content: string): {
   body: string;
 } {
   const fmMatch = content.match(FRONT_MATTER);
-  if (!fmMatch || !fmMatch[1]) {
+  if (!fmMatch || fmMatch[1] === undefined) {
     return {
       meta: { tags: [], title: '', createdAt: null, updatedAt: null },
       body: content,
@@ -115,29 +117,33 @@ function parseFrontMatter(content: string): {
 
 /**
  * Convert the Obsidian syntax the editor does not read into syntax it does. Runs before linkify
- * so URLs and code stay untouched. Handles %% comments %%, attachment embeds and qualified
- * [[note links]]; highlights, math and footnotes pass through, the editor reads them.
+ * so URLs and code stay untouched. Note-links wait until all titles are known.
  */
 function preprocessObsidianMarkdown(body: string): string {
-  // Step 1: Pull fenced code blocks out so we don't mangle them.
-  const fences: string[] = [];
-  let text = body.replace(/```[\s\S]*?```/g, (m) => {
-    const idx = fences.length;
-    fences.push(m);
-    return `\x00F${idx}\x00`;
-  });
+  // A comment may surround code. Only delimiters in prose can start or end it.
+  if (body.includes('%%')) {
+    let offset = 0;
+    let start = -1;
+    let keep = 0;
+    let visible = '';
+    for (const { code, text } of codeSegments(body, true, 'indented')) {
+      if (!code) for (const m of text.matchAll(/%%/g)) {
+        const pos = offset + m.index;
+        if (start < 0) start = pos;
+        else {
+          visible += body.slice(keep, start);
+          keep = pos + 2;
+          start = -1;
+        }
+      }
+      offset += text.length;
+    }
+    body = visible + body.slice(keep);
+  }
+  return mapOutsideCode(body, convertEmbeds, 'references');
+}
 
-  // Step 2: Pull inline code spans out.
-  const codeSpans: string[] = [];
-  text = text.replace(/`[^`\n]+`/g, (m) => {
-    const idx = codeSpans.length;
-    codeSpans.push(m);
-    return `\x00C${idx}\x00`;
-  });
-
-  // Strip multiline %% comments %% (Obsidian comments are invisible).
-  text = text.replace(/%%[\s\S]*?%%/g, '');
-
+function convertEmbeds(text: string): string {
   // Targets that name a FILE rather than a note (`![[photo.png]]`, `[[report.pdf]]`) become standard
   // markdown so the shared blob pipeline can find them; a note target is left for the editor. The
   // embedding and plain forms convert TOGETHER: only a file a markdown link names ships (`keyFileRefs`),
@@ -145,50 +151,19 @@ function preprocessObsidianMarkdown(body: string): string {
   text = text.replace(
     /(!?)\[\[([^\]\n|]+)(?:\|[^\]\n]*)?\]\]/g,
     (whole: string, bang: string, target: string) => {
-      const path = target.trim();
+      // The attachment URI holds only the file ID. Keep the page as adjacent text.
+      const ref = target.trim();
+      const page = /(?<=\.pdf)#page=\d+$/i.exec(ref);
+      const path = page ? ref.slice(0, page.index) : ref;
       if (!ATTACHMENT_EXT.test(path)) return whole;
       // A name with a parenthesis goes in angle brackets, so the link's end
       // is never read out of the file name (`Scan 1).png`).
       const dest = /[()]/.test(path) && !/[<>]/.test(path) ? `<${path}>` : path;
-      return `${bang}[${path.split('/').pop() ?? path}](${dest})`;
+      return `${bang}[${path.split('/').pop() ?? path}](${dest})${page?.[0] ?? ''}`;
     },
   );
 
-  // Qualified note targets: a note is found by its title alone and a block is not a target, so
-  // `[[folder/Note]]` and `[[Note#^b1c2]]` would resolve to nothing and offer a junk note. The
-  // folder path and block part are dropped and the shown text kept as the label; a heading
-  // (`[[Note#Heading]]`) is a target and stays. `[[#^b1c2]]` has no target left and becomes text.
-  text = text.replace(
-    /(?<!!)\[\[([^\]\n]+)\]\]/g,
-    (whole: string, inner: string) => {
-      const pipe = inner.indexOf('|');
-      const path = (pipe >= 0 ? inner.slice(0, pipe) : inner).trim();
-      const alias = pipe >= 0 ? inner.slice(pipe + 1).trim() : '';
-      const hash = path.indexOf('#');
-      const notePath = hash >= 0 ? path.slice(0, hash) : path;
-      const anchor = hash >= 0 ? path.slice(hash + 1).trim() : '';
-      const name = noteLinkTarget(notePath.split('/').pop() ?? '');
-      const heading = anchor && !anchor.startsWith('^') ? noteLinkTarget(anchor) : '';
-      if (!name && !heading) return alias || path.replace(/^#\^?/, '');
-      const dest = heading ? `${name}#${heading}` : name;
-      if (dest === path) return whole;
-      const label = alias || (heading && !notePath.includes('/') ? '' : path);
-      return label ? `[[${dest}|${label}]]` : `[[${dest}]]`;
-    },
-  );
-
-  // Restore inline code spans.
-  // eslint-disable-next-line no-control-regex -- internal inline-code placeholder sentinel
-  text = text.replace(/\x00C(\d+)\x00/g, (_m, i: string) => codeSpans[Number(i)] ?? '');
-
-  // Restore fenced code blocks.
-  // eslint-disable-next-line no-control-regex -- internal code-fence placeholder sentinel
-  text = text.replace(/\x00F(\d+)\x00/g, (_m, i: string) => fences[Number(i)] ?? '');
-
-  // Clean up any runs of 3+ blank lines left by stripping comments.
-  text = text.replace(/\n{3,}/g, '\n\n');
-
-  return text;
+  return text.replace(/\n{3,}/g, '\n\n');
 }
 
 /* ------------------------------------------------------------------ */
@@ -237,7 +212,7 @@ function parseOneObsidian(
 
   // Convert Obsidian-specific syntax; bare URLs become links after the parse
   // (withBareLinks).
-  const processedBody = detailsToFold(preprocessObsidianMarkdown(body.trim()));
+  const processedBody = detailsToFold(preprocessObsidianMarkdown(stripFrontMatterPadding(body).trimEnd()));
 
   return {
     title,
@@ -358,6 +333,7 @@ async function parseZip(
     const [rel, entry] = mdFiles[i]!;
     const text = await zipEntryText(entry);
     const note = parseOneObsidian(text, rel, entry.date ?? null);
+    note.sourceKey = rel;
     const dir = dirOf(rel);
     if (dir) {
       note.folderId = dirToFolderId.get(dir) ?? null;
@@ -368,6 +344,8 @@ async function parseZip(
       onProgress?.(i18n.t('importLog:shared.parsed', { done: i + 1, total: mdFiles.length }));
     }
   }
+
+  rewriteImportedNoteLinks(notes, mdFiles.map(([rel]) => rel), prefix, true);
 
   // Drawings: the Excalidraw plugin's files, then the canvases. A picture
   // a canvas shows is read from the vault by its path, once per path.
@@ -380,16 +358,23 @@ async function parseZip(
     if (read === 'compressed') counts.compressed.push(name);
     else if (read === 'refused') counts.refused.push(name);
     else {
+      read.note.sourceKey = rel;
       drawings.push(read.note);
       counts.outsidePictures += read.outsidePictures;
       counts.unreadablePictures += read.unreadablePictures;
     }
   }
   const attachmentAt = new Map(attachments);
+  // A canvas uses vault paths, which can include the one directory shared by all entries.
+  const picturePath = (path: string) => {
+    const exact = prefix && path.startsWith(prefix) ? path.slice(prefix.length) : path;
+    return attachmentAt.has(exact) ? exact : path;
+  };
   const canvasPictures = new Map<string, { key: string; mime: string } | null>();
   for (const [rel, entry] of canvasFiles) {
     const text = await zipEntryText(entry);
-    for (const path of canvasFilePaths(text)) {
+    for (const filePath of canvasFilePaths(text)) {
+      const path = picturePath(filePath);
       if (canvasPictures.has(path) || !CANVAS_PICTURE_EXT.test(path)) continue;
       const source = attachmentAt.get(path);
       const data = source ? await zipEntryMedia(source) : null;
@@ -401,8 +386,11 @@ async function parseZip(
       blobs.set(key, { data, mime: mimeFromExt(path), name: path.split('/').pop() ?? path });
       canvasPictures.set(path, { key, mime: mimeFromExt(path) });
     }
-    const note = canvasNote(rel, text, entry.date ?? null, (path) => canvasPictures.get(path) ?? null, counts);
-    if (note) drawings.push(note);
+    const note = canvasNote(rel, text, entry.date ?? null, (path) => canvasPictures.get(picturePath(path)) ?? null, counts);
+    if (note) {
+      note.sourceKey = rel;
+      drawings.push(note);
+    }
   }
   for (const note of drawings) {
     const dir = note.folderPath?.join('/');

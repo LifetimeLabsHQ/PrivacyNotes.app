@@ -1,3 +1,5 @@
+import { onLockWipe } from './lockWipe';
+
 /**
  * Holder for the local-data key (the at-rest seal key). Auth registers it
  * BEFORE setAuth: the fresh-vault seed writes notes first. Sign-out zeroes it
@@ -22,16 +24,50 @@ export function onLocalDataKeyReplaced(cb: () => void): void {
   replaceListeners.add(cb);
 }
 
+/** A view cache belongs to one unlocked session, even across a key swap without a reload. */
+export function onSessionWipe(clear: () => void): () => void {
+  sessionListeners.add(clear);
+  return () => { sessionListeners.delete(clear); };
+}
+
+const sessionListeners = new Set<() => void>();
+const wipeSession = () => notify(sessionListeners);
+onLockWipe(wipeSession);
+onLocalDataKeyCleared(wipeSession);
+onLocalDataKeyReplaced(wipeSession);
+
+function notify(listeners: Set<() => void>): void {
+  for (const cb of listeners) {
+    try { cb(); } catch { /* One failed cleanup must not skip the rest. */ }
+  }
+}
+
+export function hasLocalDataKey(copy?: Uint8Array): boolean {
+  return current !== null && current.some((b) => b !== 0)
+    && (!copy || (current.length === copy.length && current.every((b, i) => b === copy[i])));
+}
+
 export function registerLocalDataKey(key: Uint8Array): void {
-  const same = current !== null && current.length === key.length && current.some((b) => b !== 0) && current.every((b, i) => b === key[i]);
+  const same = hasLocalDataKey(key);
+  const previous = current;
   current = key;
-  if (!same) for (const cb of replaceListeners) cb();
+  if (same) return;
+  if (previous && previous !== key) {
+    // Two views can share storage. Preserve the bytes of the incoming key.
+    if (previous.buffer !== key.buffer) previous.fill(0);
+    else {
+      const start = key.byteOffset - previous.byteOffset;
+      previous.fill(0, 0, Math.max(0, start));
+      previous.fill(0, Math.max(0, start + key.length));
+    }
+  }
+  notify(replaceListeners);
 }
 
 export function clearLocalDataKey(): void {
   if (current) current.fill(0);
   current = null;
-  for (const cb of clearListeners) cb();
+  notify(clearListeners);
 }
 
 /**
@@ -40,14 +76,5 @@ export function clearLocalDataKey(): void {
  * place - callers must treat that exactly like "no key registered".
  */
 export function localDataKeyCopy(): Uint8Array | null {
-  if (!current) return null;
-  let nonZero = false;
-  for (const b of current) {
-    if (b !== 0) {
-      nonZero = true;
-      break;
-    }
-  }
-  if (!nonZero) return null;
-  return new Uint8Array(current);
+  return current && hasLocalDataKey() ? new Uint8Array(current) : null;
 }

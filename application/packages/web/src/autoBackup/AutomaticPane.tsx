@@ -23,7 +23,7 @@ import {
 } from './destination';
 import { backupName, isOverdue, KEEP_CHOICES, PERIOD_CHOICES, type BackupKeep, type BackupPeriod, type BackupType } from './plan';
 import {
-  checkBackup, confirmShrunk, destinationChanged, dismissBackupMessage, runBackup, snoozeBackup, stopBackup,
+  changeBackupFolder, checkBackup, confirmShrunk, destinationChanged, dismissBackupMessage, runBackup, snoozeBackup, stopBackup,
   turnOffBackups, turnOnWithFirstBackup, useBackupLive,
 } from './runner';
 import { patchConfig, useAutoBackupState, type FailureCause, type RunLogEntry } from './store';
@@ -73,11 +73,10 @@ function RhythmRow() {
 function FolderRow({ status, onPicked }: { status: DestinationStatus | null; onPicked: () => Promise<void> }) {
   const { t } = useTranslation('importExport');
   const [refused, setRefused] = useState<string | null>(null);
-  const hadFolder = status !== null;
   const choose = async () => {
     setRefused(null);
     const picked = await pickDestination();
-    if (!picked) return;
+    if (!picked) return false as const;
     // A folder the app must never write into is refused with its reason,
     // as Save As does (saveFile.ts).
     if (picked.path && detectPlatform() === 'desktop') {
@@ -89,20 +88,20 @@ function FolderRow({ status, onPicked }: { status: DestinationStatus | null; onP
         // The pick already replaced the earlier folder on the Rust side, so
         // the earlier folder's list goes with it.
         await clearDestination();
-        if (hadFolder) destinationChanged();
+        await destinationChanged();
         setRefused(saveFailureText({ blockedFolder: folder }, ''));
         await onPicked();
         return;
       }
     }
-    if (hadFolder) destinationChanged();
+    await destinationChanged();
     await onPicked();
   };
   return (
     <div className="space-y-1.5">
       <div className="flex flex-wrap items-center gap-2">
         {status && <span className="min-w-0 flex-1 truncate rounded-md border border-divider bg-surface-0 px-2.5 py-1.5 font-mono text-small text-pn" title={status.path ?? status.label}>{status.path ?? status.label}</span>}
-        <Button icon={<Folder aria-hidden="true" />} onClick={() => void choose()}>
+        <Button icon={<Folder aria-hidden="true" />} onClick={() => void changeBackupFolder(choose)}>
           {status ? t('auto.changeFolder') : t('auto.chooseFolder')}
         </Button>
         {status && detectPlatform() === 'desktop' && (
@@ -198,7 +197,7 @@ function StatusBadge({ status }: { status: DestinationStatus | null }) {
   if (config.lastGood === undefined) return <Badge>{t('auto.statusNever')}</Badge>;
   if (isOverdue(config.lastGood, config.period, Date.now())) return <Badge tone="warning">{t('auto.statusOverdue', { when: when(config.lastGood) })}</Badge>;
   if (last?.result === 'unchanged') return <Badge tone="success">{t('auto.statusUnchanged', { when: when(config.lastGood) })}</Badge>;
-  const placed = log.find((e) => e.result === 'ok');
+  const placed = log.find((e) => e.result === 'ok' && !e.missing);
   return <Badge tone="success">{t('auto.statusLast', { when: when(placed?.at ?? config.lastGood), size: formatBytes(placed?.bytes ?? 0) })}</Badge>;
 }
 
@@ -273,7 +272,7 @@ export function AutomaticPane() {
         <Callout
           tone="warning"
           title={t('auto.shrunkTitle')}
-          action={<FeedbackButton icon={<Check aria-hidden="true" />} onClick={confirmShrunk}>{t('auto.shrunkConfirm')}</FeedbackButton>}
+          action={<FeedbackButton icon={<Check aria-hidden="true" />} onClick={() => confirmShrunk(config.shrunk)}>{t('auto.shrunkConfirm')}</FeedbackButton>}
         >
           {t('auto.shrunkBody', { items: config.shrunk.items, previous: config.shrunk.previous })}
         </Callout>
@@ -327,7 +326,7 @@ export function AutomaticPane() {
         {!download && (
           <p className={SETTINGS_HELP}>
             {log.some((e) => e.checked) && `${t('auto.checkedHint')} `}
-            {config.keep !== 0 && t('auto.pruneHint')}
+            {config.keep !== 0 && (detectPlatform() === 'android' ? t('auto.pruneHintAndroid') : t('auto.pruneHint'))}
           </p>
         )}
       </section>
@@ -362,7 +361,10 @@ export function AutoBackupToast({ onOpenSettings }: { onOpenSettings: () => void
   if (!message || running) return null;
   const icon = <ClockCounterClockwise aria-hidden="true" />;
   const settings = { label: t('shell:contextMenu.settings'), onAction: () => { dismissBackupMessage(); onOpenSettings(); } };
-  const again = () => { dismissBackupMessage(); void runBackup(true); };
+  const again = () => {
+    dismissBackupMessage();
+    void (message.kind === 'failed' && message.setup ? turnOnWithFirstBackup() : runBackup(true));
+  };
   if (message.kind === 'failed') {
     return <UpdateToast title={t('auto.toastFailed')} icon={icon} meta={causeText(t, message.cause)} actionLabel={t('auth:signIn.tryAgain')} onAction={again} secondary={settings} onDismiss={dismissBackupMessage} />;
   }

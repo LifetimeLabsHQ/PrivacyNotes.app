@@ -5,10 +5,10 @@
 // Imported only by auth.tsx and the modules split out of it.
 import type { Dispatch, SetStateAction } from 'react';
 import { phraseToSeed, deriveSigningKey, bytesToHex, generatePhrase, type SupabaseClient } from '@notes/shared';
-import { trustAwareStorage } from './trustStorage';
+import { isTrustedDevice, setTrustedDevice, trustAwareStorage } from './trustStorage';
 import { adoptCustodyServer } from './devices';
 import { persistStoredPhrase } from './phraseAtRest';
-import { signInStamp } from './liveSignIn';
+import { isLivePhrase, signedOutSince, signInStamp } from './liveSignIn';
 import { OAUTH_FLAG_KEY, SHOW_PHRASE_ONCE_KEY, switchWouldWipe, patchCachedCustodial } from './authStorage';
 import { logAuthEvent } from './authDiag';
 import { withBackendNetworkAllowed } from './localOnly';
@@ -41,6 +41,7 @@ export function buildCustodyChoice(deps: {
   async function completeCustodyChoice(
     choice: 'custodial' | 'self-custody',
     words: 12 | 24 = 12,
+    syncOn?: boolean,
   ): Promise<{ ok: true; phrase: string } | { ok: false; error: string }> {
     return withBackendNetworkAllowed(async () => {
     if (auth.status !== 'oauth_custody_choice') {
@@ -49,7 +50,7 @@ export function buildCustodyChoice(deps: {
     const { accessToken, authUid } = auth;
     const isCustodial = choice === 'custodial';
     // Before the first await: the Back button signs out from this screen.
-    const startedAt = signInStamp();
+    const startedAt = { ...signInStamp(), syncOn };
 
     try {
       // The length is the person's choice on the self-custody path; a
@@ -78,11 +79,13 @@ export function buildCustodyChoice(deps: {
       // derives its target account from exactly that token - overwriting
       // an unrelated account's custodial phrase with this one and
       // locking that account out of 1-click sign-in permanently.
-      if (!authenticated) {
+      if (authenticated !== 'authenticated' || signedOutSince(startedAt) || !isLivePhrase(phrase)) {
         throw new Error('Sign-in is already in progress. Please try again.');
       }
       logAuthEvent('auth:phrase-persisted', { by: 'oauth-custody' });
-      await persistStoredPhrase(phrase);
+      setTrustedDevice(isTrustedDevice());
+      await persistStoredPhrase(phrase, { startedAt });
+      if (signedOutSince(startedAt) || !isLivePhrase(phrase)) return { ok: false, error: '' };
       trustAwareStorage.setItem(OAUTH_FLAG_KEY, '1');
 
       if (isCustodial) {

@@ -12,9 +12,12 @@ import { cryptoCheckoutReleased } from './cryptoRelease';
 import { dropDoorsLeftBySignOut } from './biometric';
 import { logAuthEvent } from './authDiag';
 import { isAppHost } from './hosts';
+import { LOCALE_TO_SLUG } from './localeRoutes';
 import { dropApexPhraseFragment } from './qrSignIn';
 import { captureShortcutFromLocation } from './noteShortcut';
+import { captureCollabLinkFromLocation } from './collab/joinLink';
 import { detectPlatform, isLinuxNative } from './devices';
+import { desktopPanel } from './devices/platform';
 import { IconDefaults } from './icons';
 import { installAndroidBackBridge } from './androidBack';
 import { installStrayDropGuard } from './strayDropGuard';
@@ -45,6 +48,8 @@ initTheme();
 initAppZoom();
 initMacTitlebar();
 initSystemTextSize();
+if (isLinuxNative()) void import('./linuxArabic');
+
 // Windows omits country flag glyphs from Segoe UI Emoji; load the bundled
 // flag-only WOFF2 fallback on Windows only so every other OS pays zero bytes.
 if (typeof navigator !== 'undefined' && /\bWindows\b/i.test(navigator.userAgent)) {
@@ -82,6 +87,9 @@ if (!isLinuxNative()) document.documentElement.dataset.lazyTiles = 'on';
 // re-blur on every keystroke and scroll. Keep them solid in the Linux
 // desktop app; every other platform keeps the blur.
 if (isLinuxNative()) document.documentElement.dataset.noBlur = 'on';
+// WebKitGTK paints overlay scrollbars above menus and dialogs; the attribute
+// swaps them for styled ones (themes-prose-brand.css).
+if (isLinuxNative()) document.documentElement.dataset.classicScrollbars = 'on';
 
 // A fresh demo tab session must not inherit the previous visitor's
 // demo PIN or app lock - see clearFreshDemoCredentials. Must run
@@ -136,6 +144,7 @@ const leavingApex = dropApexPhraseFragment();
 // A shortcut (`/note#<id>`) waits in this tab for the vault to open, and the
 // address goes back to `/` before anything reads the path below.
 captureShortcutFromLocation();
+captureCollabLinkFromLocation();
 
 // A chunk that fails to load: one reload per tab session picks up a new
 // deploy, never offline and never for a prefetch (chunkLoad.tsx).
@@ -155,7 +164,17 @@ const CryptoCheckoutLauncher = lazy(() => import('./CryptoCheckoutLauncher'));
 const AboutWindow = lazy(() => import('./AboutWindow'));
 const NinjaWindow = lazy(() => import('./NinjaWindow'));
 const UiCatalog = lazy(() => import('./ui/Catalog'));
+const CollabProtoPage = lazy(() => import('./collab/CollabProtoPage'));
 const pathname = window.location.pathname.replace(/\/+$/, '');
+// A URL fragment never reaches the Worker. Handle old site bookmarks
+// even for a returning visitor who would otherwise open the app at /.
+if ((!pathname || Object.values(LOCALE_TO_SLUG).includes(pathname)) && detectPlatform() === 'web' && !isDemoMode()) {
+  const followDownloadBookmark = () => {
+    if (location.hash === '#downloads') location.replace('/downloads' + location.search);
+  };
+  followDownloadBookmark();
+  window.addEventListener('hashchange', followDownloadBookmark);
+}
 const isBurnRoute = pathname === '/burn';
 const isCheckoutRoute = pathname === '/checkout';
 // While the crypto release switch is off, the path opens the normal app.
@@ -163,20 +182,12 @@ const isCryptoCheckoutRoute = pathname === '/crypto-checkout' && cryptoCheckoutR
 // The UI catalog (every standard part in every state) for sessions and
 // reviews, in the demo and in a dev build only.
 const isUiCatalog = window.location.hash === '#ui-catalog' && (isDemoMode() || import.meta.env.DEV);
+// Dev-only 2-editor live E2EE collab prototype. Dead-code-eliminated in prod builds.
+const isCollabProto = import.meta.env.DEV && window.location.hash === '#collab-proto';
 
-// The desktop About menu opens a small dedicated window that loads this same
-// bundle with ?about-window=1 - render just the About panel there, no auth,
-// no app shell. Desktop-gated so the param is inert on the web.
-// See desktop/src-tauri/src/lib.rs (open_about_window).
-const isAboutWindow =
-  new URLSearchParams(window.location.search).has('about-window') &&
-  detectPlatform() === 'desktop';
-// The Ninja box the global key shows above any app (ninja.rs) loads this
-// bundle with ?ninja-window=1: it draws the main window's Ninja, no auth, no
-// app shell.
-const isNinjaWindow =
-  new URLSearchParams(window.location.search).has('ninja-window') &&
-  detectPlatform() === 'desktop';
+// About and the global Ninja hotkey use separate desktop panels without
+// an auth provider or app shell.
+const panel = desktopPanel();
 
 // Privacy policy and ToS live on lifetimelabs.dev - redirect legacy routes
 if (pathname === '/privacy') {
@@ -210,8 +221,8 @@ function BootErrorScreen({ error }: { error: Error }) {
     typeof window.matchMedia !== 'function' ||
     !window.matchMedia('(prefers-color-scheme: light)').matches;
   const c = dark
-    ? { bg: '#171514', card: '#23211E', line: '#302D29', text: '#D9D4CC', dim: '#958E84', link: '#4A90D9' }
-    : { bg: '#F5F5F5', card: '#FFFFFF', line: '#D9D9D9', text: '#1F1F1F', dim: '#6B6B6B', link: '#1D4ED8' };
+    ? { bg: '#171514', card: '#23211E', line: '#403C37', text: '#E4E0D9', dim: '#ABA69E', link: '#96B7FF' }
+    : { bg: '#F1F6FE', card: '#FFFFFF', line: '#D4DFEF', text: '#101B2D', dim: '#54637A', link: '#2858D9' };
 
   const report = bootErrorReport(error);
   const reportRef = useRef<HTMLPreElement>(null);
@@ -259,7 +270,10 @@ function BootErrorScreen({ error }: { error: Error }) {
         fontFamily: 'system-ui, sans-serif',
         fontSize: 15,
         lineHeight: 1.5,
-        padding: 24,
+        padding: `calc(24px + var(--pn-safe-top, 0px))
+                  calc(24px + var(--pn-safe-right, 0px))
+                  calc(24px + var(--pn-safe-bottom, 0px))
+                  calc(24px + var(--pn-safe-left, 0px))`,
       }}
     >
       <div style={{ maxWidth: 640, margin: '0 auto' }}>
@@ -302,7 +316,7 @@ function BootErrorScreen({ error }: { error: Error }) {
         </div>
         <p style={{ margin: '16px 0 0', color: c.dim, fontSize: 13 }}>
           Report it at{' '}
-          <a href={ISSUES_URL} style={{ color: c.link }}>
+          <a href={ISSUES_URL} style={{ color: c.link, wordBreak: 'break-all' }}>
             {ISSUES_URL}
           </a>
         </p>
@@ -344,15 +358,19 @@ const tree = (
   <React.StrictMode>
     <BootErrorBoundary>
       <ThemedIconDefaults>
-        {isUiCatalog ? (
+        {isCollabProto ? (
+          <Suspense fallback={null}>
+            <CollabProtoPage />
+          </Suspense>
+        ) : isUiCatalog ? (
           <Suspense fallback={null}>
             <UiCatalog />
           </Suspense>
-        ) : isAboutWindow ? (
+        ) : panel === 'about' ? (
           <Suspense fallback={null}>
             <AboutWindow />
           </Suspense>
-        ) : isNinjaWindow ? (
+        ) : panel === 'ninja' ? (
           <Suspense fallback={null}>
             <NinjaWindow />
           </Suspense>

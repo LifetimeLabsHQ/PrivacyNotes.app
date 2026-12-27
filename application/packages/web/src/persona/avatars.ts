@@ -7,127 +7,16 @@
  * number seeds a small fixed generator (mulberry32), not a random source.
  */
 import type { AvatarStyle } from '../personaBody';
+import {
+  type AvatarShape, type AvatarDrawing, type AvatarGradient, type AvatarClip, type Look, type Painted, type Rand,
+  seeded, pick, f1, f2, shade, linear, radial, rect, circle, ellipse, path, line, backdrop, rotate, detail, pf, ps, initialsOf,
+} from './avatarShapes';
+import { arcade, wildlife, carnival, droid, vista, cosmos, facet, monogram } from './studioAvatars';
+
+export { initialsOf, type AvatarShape, type AvatarDrawing } from './avatarShapes';
 
 /** Styles drawn procedurally here (`icons` renders lazy theme SVG marks via `persona/themeAvatars.ts`). */
 export type ProceduralAvatarStyle = Exclude<AvatarStyle, 'icons'>;
-
-export interface AvatarShape {
-  tag: 'rect' | 'circle' | 'ellipse' | 'path' | 'line' | 'text';
-  attrs: Record<string, string | number>;
-  /** Text content, for `text` only. Never markup. */
-  text?: string;
-  /** A detail the page may leave out where it is too small to see (a star, a whisker, a hairline); the drawing,
-   *  its pins and the PNG keep it. Not drawn as an attribute. */
-  detail?: true;
-}
-
-/** A gradient a picture's shapes fill with as `url(#<id>)`. The id is the picture's own: PersonaAvatar makes it the
- *  page's with the picture's clip id, so two pictures on a page never share one; the saved PNG holds one picture. */
-interface AvatarGradient {
-  id: string;
-  kind: 'linear' | 'radial';
-  attrs: Record<string, string | number>;
-  stops: { offset: number; color: string; opacity?: number }[];
-}
-
-/** An inner clip region referenced by shapes via `clip-path: url(#<id>)`. */
-interface AvatarClip {
-  id: string;
-  shape: AvatarShape;
-}
-
-export interface AvatarDrawing {
-  viewBox: '0 0 48 48';
-  /** Corner radius of the rounded square the picture is clipped to on screen. */
-  clipRadius: 11;
-  shapes: AvatarShape[];
-  gradients: AvatarGradient[];
-  /** Optional inner clip paths (for planet bands, ring shadows, etc.). */
-  clips?: AvatarClip[];
-  /** What the picture shows, for screen readers. */
-  label: string;
-}
-
-/** What a style chose for a number (the archetype, animal, mask, scene, etc.): the branch it reached. */
-type Look = Record<string, string | boolean>;
-type Rand = () => number;
-type Painted = { shapes: AvatarShape[]; gradients: AvatarGradient[]; clips?: AvatarClip[] };
-
-/** A fixed generator of numbers in [0, 1) from a 32-bit seed. */
-function seeded(seed: number): Rand {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-const pick = <T>(rand: Rand, l: readonly T[]): T => l[Math.floor(rand() * l.length)]!;
-const f1 = (v: number) => Math.round(v * 10) / 10;
-const f2 = (v: number) => Math.round(v * 100) / 100;
-
-/** A color lightened towards white (f > 0) or darkened towards black (f < 0) by a fraction. */
-function shade(hex: string, f: number): string {
-  const n = parseInt(hex.slice(1), 16);
-  return `#${[n >> 16, (n >> 8) & 255, n & 255]
-    .map((v) => Math.max(0, Math.min(255, Math.round(f < 0 ? v * (1 + f) : v + (255 - v) * f))).toString(16).padStart(2, '0'))
-    .join('')}`;
-}
-
-const linear = (id: string, stops: readonly [number, string, number?][], x1 = 0, y1 = 0, x2 = 0, y2 = 1): AvatarGradient => ({
-  id,
-  kind: 'linear',
-  attrs: { x1, y1, x2, y2 },
-  stops: stops.map(([offset, color, opacity]) => (opacity !== undefined ? { offset, color, opacity } : { offset, color })),
-});
-const radial = (id: string, cx: number, cy: number, r: number, stops: readonly [number, string, number?][]): AvatarGradient => ({
-  id,
-  kind: 'radial',
-  attrs: { cx, cy, r },
-  stops: stops.map(([offset, color, opacity]) => (opacity !== undefined ? { offset, color, opacity } : { offset, color })),
-});
-const rect = (attrs: AvatarShape['attrs']): AvatarShape => ({ tag: 'rect', attrs });
-const circle = (attrs: AvatarShape['attrs']): AvatarShape => ({ tag: 'circle', attrs });
-const ellipse = (attrs: AvatarShape['attrs']): AvatarShape => ({ tag: 'ellipse', attrs });
-const path = (d: string, attrs: AvatarShape['attrs']): AvatarShape => ({ tag: 'path', attrs: { d, ...attrs } });
-const line = (attrs: AvatarShape['attrs']): AvatarShape => ({ tag: 'line', attrs });
-const filled = (d: string, fill: string, opacity?: number): AvatarShape => path(d, opacity !== undefined ? { fill, opacity } : { fill });
-const backdrop = (): AvatarShape => rect({ width: 48, height: 48, fill: 'url(#bg)' });
-const rotate = (deg: number, x: number, y: number) => `rotate(${deg} ${x} ${y})`;
-const detail = (s: AvatarShape): AvatarShape => ({ ...s, detail: true });
-
-/** Scale a 0..100 SVG path string cleanly into the 0..48 coordinate box, preserving arc rotation and flags. */
-function p48(d: string): string {
-  const sc = (v: string) => String(f2(Number(v) * 0.48));
-  return d.replace(/([A-Za-z])([^A-Za-z]*)/g, (_, cmd: string, args: string) => {
-    const nums = args.match(/-?\d*\.?\d+/g);
-    if (!nums) return cmd;
-    if (cmd === 'A' || cmd === 'a') {
-      const out: string[] = [];
-      for (let i = 0; i < nums.length; i += 7) {
-        out.push(sc(nums[i]!), sc(nums[i + 1]!), nums[i + 2]!, nums[i + 3]!, nums[i + 4]!, sc(nums[i + 5]!), sc(nums[i + 6]!));
-      }
-      return `${cmd}${out.join(' ')}`;
-    }
-    return `${cmd}${nums.map(sc).join(' ')}`;
-  });
-}
-const pf = (d: string, fill: string, opacity?: number) => filled(p48(d), fill, opacity);
-const ps = (d: string, attrs: AvatarShape['attrs']) => path(p48(d), attrs);
-
-/** The first letter of the first two words, by character, upper-cased; '?' for none. */
-export function initialsOf(name: string): string {
-  // NFC first: a letter typed as a base and a combining accent is one letter.
-  // toUpperCase, not the host locale's, so a picture is the same on every device.
-  const letters = name.normalize('NFC').trim().split(/\s+/).filter(Boolean).slice(0, 2)
-    .map((w) => Array.from(w).find((ch) => /\p{L}|\p{N}/u.test(ch)) ?? '')
-    .filter(Boolean)
-    .map((ch) => ch.toUpperCase());
-  return letters.length ? letters.join('') : '?';
-}
 
 const DARK = '#111018';
 
@@ -1744,6 +1633,7 @@ function initials(rand: Rand, name: string, look: Look): Painted {
 
 const DRAW: Record<ProceduralAvatarStyle, (rand: Rand, name: string, look: Look) => Painted> = {
   pixel, critter, mask, bot, landscape, orbit, prism, initials,
+  arcade, wildlife, carnival, droid, vista, cosmos, facet, monogram,
 };
 
 /** Each style's own seed for a number, so one number draws unrelated pictures in two styles. */
@@ -1756,6 +1646,14 @@ const SEED: Record<ProceduralAvatarStyle, (n: number) => number> = {
   orbit: (n) => n * 23 + 11,
   prism: (n) => n * 43 + 23,
   initials: (n) => n * 29 + 13,
+  arcade: (n) => n * 47 + 31,
+  wildlife: (n) => n * 53 + 37,
+  carnival: (n) => n * 59 + 41,
+  droid: (n) => n * 61 + 43,
+  vista: (n) => n * 67 + 47,
+  cosmos: (n) => n * 71 + 53,
+  facet: (n) => n * 73 + 59,
+  monogram: (n) => n * 79 + 61,
 };
 
 function paint(style: ProceduralAvatarStyle, n: number, name: string): Painted & { look: Look } {

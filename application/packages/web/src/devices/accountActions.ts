@@ -12,6 +12,11 @@ import { isDemoMode } from '../demo';
 import { mfaSessionIdentity } from '../sessionWriteGuard';
 import { fetchChallengeStamp, invokeFnWithRetry, readFnErrorBody, readWithRetry, type FnError } from './edgeTransport';
 
+async function accountActionError(fn: string, error: FnError): Promise<Error> {
+  const body = (await readFnErrorBody(error)) as { error?: string } | null;
+  return new Error(`${fn} failed: ${body?.error ?? error.message}`);
+}
+
 type RevokeDeviceArgs = {
   supabase: SupabaseClient;
   accessToken: string;
@@ -34,21 +39,14 @@ export async function revokeDevice(args: RevokeDeviceArgs): Promise<void> {
   });
   const signed = await signedAccountAction('revoke-device', 'device-revoke', targetDeviceId, invoke, args);
   const { error } = await invoke({ action: 'revoke', ...signed, target_device_id: targetDeviceId });
-  if (error) {
-    const body = (await readFnErrorBody(error as FnError)) as
-      | { error?: string }
-      | null;
-    throw new Error(
-      `revoke-device failed: ${body?.error ?? (error as Error).message}`,
-    );
-  }
+  if (error) throw await accountActionError('revoke-device', error);
 }
 
 // ------------------------------------------------------------------
 // Account deletion
 // ------------------------------------------------------------------
 
-type DeleteAccountArgs = {
+type AccountActionArgs = {
   supabase: SupabaseClient;
   accessToken: string;
   authUid: string;
@@ -62,7 +60,7 @@ type DeleteAccountArgs = {
  * data: a one-use nonce, then the deletion signed over it and this session
  * (signedAccountAction). The caller wipes local data afterward.
  */
-export async function deleteAccountServer(args: DeleteAccountArgs): Promise<void> {
+export async function deleteAccountServer(args: AccountActionArgs): Promise<void> {
   const { supabase, accessToken } = args;
   const invoke = (body: Record<string, unknown>) => supabase.functions.invoke('delete-account', {
     headers: { Authorization: `Bearer ${accessToken}` },
@@ -70,28 +68,12 @@ export async function deleteAccountServer(args: DeleteAccountArgs): Promise<void
   });
   const signed = await signedAccountAction('delete-account', 'account-delete', null, invoke, args);
   const { error } = await invoke({ action: 'delete', ...signed });
-  if (error) {
-    const body = (await readFnErrorBody(error as FnError)) as
-      | { error?: string }
-      | null;
-    throw new Error(
-      `delete-account failed: ${body?.error ?? (error as Error).message}`,
-    );
-  }
+  if (error) throw await accountActionError('delete-account', error);
 }
 
 // ------------------------------------------------------------------
 // Custodial release (custodial -> self-custody)
 // ------------------------------------------------------------------
-
-type ReleaseCustodyArgs = {
-  supabase: SupabaseClient;
-  accessToken: string;
-  authUid: string;
-  /** The account id (the session's pubkey claim), which the signed text names. */
-  account: string;
-  signingPrivateKey: Uint8Array;
-};
 
 type ReleaseCustodyResult = {
   /** False when the server held no phrase, i.e. the call was a no-op. */
@@ -107,7 +89,7 @@ type ReleaseCustodyResult = {
  * A second call is safe and returns wasCustodial: false.
  */
 export async function releaseCustodyServer(
-  args: ReleaseCustodyArgs,
+  args: AccountActionArgs,
 ): Promise<ReleaseCustodyResult> {
   const { supabase, accessToken } = args;
   const body = await signedCustodyBody('delete-custodial-phrase', 'custody-delete', null, args);
@@ -115,14 +97,7 @@ export async function releaseCustodyServer(
     headers: { Authorization: `Bearer ${accessToken}` },
     body,
   });
-  if (error) {
-    const body = (await readFnErrorBody(error as FnError)) as
-      | { error?: string }
-      | null;
-    throw new Error(
-      `delete-custodial-phrase failed: ${body?.error ?? (error as Error).message}`,
-    );
-  }
+  if (error) throw await accountActionError('delete-custodial-phrase', error);
   const res = (data ?? {}) as { wasCustodial?: boolean; flagCleared?: boolean };
   return {
     wasCustodial: res.wasCustodial === true,
@@ -139,7 +114,7 @@ async function signedCustodyBody(
   fn: 'store-custodial-phrase' | 'delete-custodial-phrase',
   action: 'custody-store' | 'custody-delete',
   phrase: string | null,
-  args: ReleaseCustodyArgs,
+  args: AccountActionArgs,
 ): Promise<Record<string, unknown>> {
   const { supabase, accessToken, authUid, account, signingPrivateKey } = args;
   const bodyDigest = await custodyBodyDigest(action, phrase);
@@ -185,16 +160,13 @@ async function fnNonce(
   const sessionId = identity?.slice(authUid.length + 1);
   if (!sessionId) throw new Error(`${fn} failed: account_auth_required`);
   const issued = await invoke({ action: 'nonce', bodyDigest });
-  if (issued.error) {
-    const body = (await readFnErrorBody(issued.error as FnError)) as { error?: string } | null;
-    throw new Error(`${fn} failed: ${body?.error ?? (issued.error as Error).message}`);
-  }
+  if (issued.error) throw await accountActionError(fn, issued.error);
   const nonceId = (issued.data as { nonceId?: unknown } | null)?.nonceId;
   if (typeof nonceId !== 'string') throw new Error(`${fn} failed: service_unavailable`);
   return { nonceId, sessionId };
 }
 
-type AdoptCustodyArgs = ReleaseCustodyArgs & {
+type AdoptCustodyArgs = AccountActionArgs & {
   /** The 12-word phrase to hand to the server. */
   phrase: string;
 };
@@ -212,14 +184,7 @@ export async function adoptCustodyServer(args: AdoptCustodyArgs): Promise<void> 
     headers: { Authorization: `Bearer ${accessToken}` },
     body,
   });
-  if (error) {
-    const body = (await readFnErrorBody(error as FnError)) as
-      | { error?: string }
-      | null;
-    throw new Error(
-      `store-custodial-phrase failed: ${body?.error ?? (error as Error).message}`,
-    );
-  }
+  if (error) throw await accountActionError('store-custodial-phrase', error);
 }
 
 // ------------------------------------------------------------------
@@ -250,15 +215,15 @@ export type StorageSubRow = {
  *  that wait for Pro (`gated`) included, live ones first. */
 export async function fetchMyStorageSubs(
   supabase: SupabaseClient,
-): Promise<StorageSubRow[]> {
+): Promise<StorageSubRow[] | null> {
   // Demo mode never queries the server - the sandbox has no billing.
   if (isDemoMode()) return [];
   const { data, error } = await readWithRetry(() => supabase.rpc('get_my_storage_subs'));
   if (error) {
     console.error('get_my_storage_subs failed', error);
-    return [];
+    return null;
   }
-  return (data ?? []) as StorageSubRow[];
+  return Array.isArray(data) ? data as StorageSubRow[] : null;
 }
 
 type ManageStorageArgs = {

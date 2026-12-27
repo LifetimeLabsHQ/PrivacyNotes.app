@@ -67,4 +67,4 @@ Reis geht. Nudeln gehen. Und eine Schüssel mit einer Gabel, im Stehen, um elf U
 
 ---
 
-*Diese Notiz nutzt eine Tabelle, eine Checkliste, nummerierte Schritte und drei Hinweisboxen. [[Alles, was Markdown hier kann]] zeigt, wie jedes davon gemacht wird.*
+*Diese Notiz nutzt eine Tabelle, eine Aufgabenliste, nummerierte Schritte und drei Hinweisboxen. [[Alles, was Markdown hier kann]] zeigt, wie jedes davon gemacht wird.*

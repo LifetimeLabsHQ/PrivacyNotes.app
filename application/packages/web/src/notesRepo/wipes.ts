@@ -1,5 +1,7 @@
+import { isMarkdownEditorType } from '../noteTypes';
+import { encodeStandalone, readStandalone } from '../tasks/standaloneFormat';
 import type { SupabaseClient } from '@notes/shared';
-import { db, IDENTITY_BINDING_KEY, KEY_RING_CACHE_KEY, QUICK_NOTE_INBOX_KEY } from '../db';
+import { attachmentCacheUuid, db, HISTORY_GENERATION_PREFIX, IDENTITY_BINDING_KEY, KEY_RING_CACHE_KEY, PHONE_EDIT_VERIFIER_PREFIX, QUICK_NOTE_INBOX_KEY } from '../db';
 import { clearFaviconCache } from '../faviconQueue';
 import { resetPulledClean } from '../pullState';
 import { hasMedia, stripMediaReferencesTo } from '../imageProcessing';
@@ -61,23 +63,7 @@ export async function abortOpenUploads(supabase: SupabaseClient, pubkey: string,
   clearTimeout(timer);
 }
 
-/**
- * Wipe the notes table plus the decrypted blob caches that ride
- * alongside it. Used on sign-out and on pubkey-mismatch sign-in.
- *
- * Clears each table in place rather than calling db.delete() so the
- * Dexie instance stays usable - no reopen, no reload required. The
- * schema and version pointer survive.
- *
- * Cache tables (imageCache, attachmentCache, *Dedup) are wiped
- * because they carry the prior session's blobs and content hashes.
- * The blob bytes seal at rest, and rows written before the seal stay
- * plaintext until the sweep converts them, but either way they are
- * the prior account's data: leaving them also lets
- * processPendingUploads on the next sign-in re-encrypt cached blobs
- * under the new user's key (cross-account leak).
- */
-export async function clearLocalDatabase(opts?: { keepUnsyncedNotes?: boolean; chosen?: boolean }): Promise<void> {
+export async function clearLocalDatabase(opts?: { keepUnsyncedNotes?: boolean; chosen?: boolean; deferFavicons?: boolean }): Promise<void> {
   // From here the copy stops holding what the last pull brought, so a restore
   // of our own backup waits for the next one (pullState.ts).
   resetPulledClean();
@@ -88,23 +74,14 @@ export async function clearLocalDatabase(opts?: { keepUnsyncedNotes?: boolean; c
   // The key ring this device kept goes with it: the next sign-in takes it
   // from the server again.
   await db.kv.delete(KEY_RING_CACHE_KEY);
+  await db.kv.where('key').startsWithAnyOf([
+    'mp-create:', 'bucketFirstSeen:', 'ourCopiesSince:', 'theirCopiesSince:', 'ourCopiesSeen:', 'theirCopiesSeen:',
+  ]).delete();
   if (opts?.keepUnsyncedNotes) {
-    // Forced sign-outs (device revoked, session expired) preserve rows
-    // the server has not confirmed (either dirty value, pending
-    // tombstones included): they exist nowhere else, so clearing them is
-    // permanent data loss the user never chose. A same-pubkey
-    // re-sign-in keeps them (the pubkey-owner check skips the mismatch
-    // wipe) and the next sync pushes them; a different user signing in
-    // still wipes them via the owner-mismatch path in auth.tsx.
-    // Keys-only deletion, deliberately: this wipe runs AFTER sign-out
-    // zeroes the local data key, and streaming row VALUES through the
-    // seal middleware would throw on any sealed row. Index reads,
-    // primaryKeys() and bulkDelete never touch values. Both dirty
-    // values are unsynced data (2 = sealed, invisible to old bundles).
-    // So are the notes the mass delete guard holds: the server deleted
-    // them and the question waits (massDelete.ts), and the notes whose
-    // server row this device could not open: this copy may be the only
-    // good one left (unopenedRows.ts, beta #203). Their list stays too.
+    // Sign-out clears the key, so reading sealed values would abort the wipe.
+    // Either dirty value can mark an unsynced edit or deletion.
+    // Held notes and notes with unreadable server rows may be the only good copies.
+    // The same owner can recover them on sign-in. An owner mismatch wipes them.
     const allNoteIds = await db.notes.toCollection().primaryKeys();
     // And the notes whose last typing waits in the flush stash: their rows
     // are clean, and the replay at the next sign-in needs them.
@@ -115,20 +92,9 @@ export async function clearLocalDatabase(opts?: { keepUnsyncedNotes?: boolean; c
       ...(await unopenedRowIds()),
       ...stashedNoteIds(),
     ]);
-    // Own storage step 3
-    // : a device whose last pass ran with the account's notes in
-    // its own storage keeps EVERY note through a forced sign-out. A clean
-    // row here may be the only readable copy of its version: the row our
-    // server holds only names an object, and the storage's copy may be gone
-    // or out of reach (a move back this device did not see). A forced
-    // sign-out has no session to write such a version back with first, as
-    // the chosen one does (signOutUpload.ts). The mark of that mode stays
-    // with the notes (below), so the first pass after the next sign-in of
-    // the same person finds the rows only this device can heal and writes
-    // them back (sync.ts, the straggler scan), or pushes them as it does
-    // any note; another person's sign-in still wipes all of it. The read is
-    // of db.kv, which needs no key, like the lists above.
-    // A sign-out the person chose (finished at the next start) already wrote such versions back: it keeps only unsent rows.
+    // With Own Storage, even a clean row can be the only readable copy.
+    // A chosen sign-out uploads it first. A forced one must keep it and the
+    // sync mode so the same account can repair storage after signing back in.
     const keepAll = !opts?.chosen ? (await readLastNotesSyncMode().catch(() => null)) === 'storage' : false;
     if (!keepAll) await db.notes.bulkDelete(allNoteIds.filter((id) => !keepNotes.has(id)));
     // Blobs that never reached the server (pendingUpload=1, or 2 when the
@@ -149,12 +115,15 @@ export async function clearLocalDatabase(opts?: { keepUnsyncedNotes?: boolean; c
     const pendingAtt = await db.attachmentDedup.filter(onlyCopy).toArray();
     const keepAtt = new Set(pendingAtt.map((r) => r.uuid));
     const attIds = await db.attachmentCache.toCollection().primaryKeys();
-    await db.attachmentCache.bulkDelete(attIds.filter((id) => !keepAtt.has(id)));
+    await db.attachmentCache.bulkDelete(attIds.filter((id) => !keepAtt.has(attachmentCacheUuid(id))));
     await db.attachmentDedup.filter((r) => !onlyCopy(r)).delete();
     // The parsed-doc cache holds note bodies (sealed at rest like the
     // notes) and is rebuildable derived data - clear it on every
     // sign-out, kept dirty rows included (they re-cache on next open).
     await db.editorDocCache.clear();
+    // The text read out of files for search inside them: derived from the
+    // blobs, read again once the same person turns it on after sign-in.
+    await db.attachmentTextCache.clear();
     // Every queue entry is deferred-deletion metadata for a blob already
     // gone from the note body. One that was still waiting to upload keeps
     // its bytes and dedup row through the rule above, so once its queue
@@ -194,12 +163,15 @@ export async function clearLocalDatabase(opts?: { keepUnsyncedNotes?: boolean; c
   await db.blobGC.clear();
   await db.multipartUploads.clear();
   await db.editorDocCache.clear();
+  await db.attachmentTextCache.clear();
   // The day ledger is this account's writing history on this device. A forced
   // sign-out keeps it with the unsynced notes, for the same returning owner.
   await db.dayLedger.clear();
   // History versions still waiting are this account's; a forced sign-out
   // keeps them with the unsynced notes, for the same returning owner.
   await db.versionQueue.clear();
+  if (isDemoMode()) await db.demoVersions.clear();
+  await db.kv.where('key').startsWith(HISTORY_GENERATION_PREFIX).delete();
   // The text sync pulls replaced (replacedCopies.ts) is this account's too, and
   // a forced sign-out keeps it the same way: it may be the only copy left.
   await db.replacedCopies.clear();
@@ -211,13 +183,11 @@ export async function clearLocalDatabase(opts?: { keepUnsyncedNotes?: boolean; c
   // Which extension inbox rows this device already applied (`loginedit`).
   // The rows name their account, but nothing of a signed-out account stays.
   await db.appliedInbox.clear();
+  await db.kv.where('key').startsWith(PHONE_EDIT_VERIFIER_PREFIX).delete();
+  if (!opts?.deferFavicons) await clearFaviconCache();
   // Account kv mirrors (including localOnlyOwner) go after the data tables so
   // an interrupted local-only sign-out still sees the mirror on the next boot.
   await db.kv.bulkDelete(ACCOUNT_KV_KEYS);
-  // The favicon cache is a separate IndexedDB, so it is not covered by any
-  // db.*.clear() above. It holds a per-domain record derived from the user's
-  // links, so it must go on sign-out too. See clearFaviconCache.
-  await clearFaviconCache();
 }
 
 /**
@@ -235,25 +205,33 @@ export async function dropReferencesToBlobsOnlyHere(): Promise<number> {
     ...(await db.attachmentDedup.filter(onlyHere).toArray()).map((r) => r.uuid),
   ]);
   if (lost.size === 0) return 0;
-  return db.transaction('rw', db.notes, async () => {
-    const rows = await db.notes.where('deleted').equals(0).toArray();
-    let written = 0;
-    for (const n of rows) {
-      const body = stripMediaReferencesTo(n.body, lost);
-      if (body === n.body) continue;
+  let updated = 0;
+  const rows = await db.notes.where('deleted').equals(0).toArray();
+  for (const n of rows) {
+    if (n.type === 'taskItem') {
+      const decoded = readStandalone(n);
+      if (decoded.kind !== 'task' || !decoded.value.notes || n.locked || n.pinProtected) continue;
+      const trimmed = stripMediaReferencesTo(decoded.value.notes, lost);
+      if (trimmed === decoded.value.notes) continue;
       const updatedAt = nextStamp(n.updatedAt);
-      // A read-only note is edited too: the content it points at is gone
-      // whatever the switch says. The person did not make that edit, so the
-      // "last edited" date stays.
-      if (n.type === 'file' && !hasMedia(body)) {
-        await db.notes.update(n.id, { deleted: 1, updatedAt, dirty: 1 });
-      } else {
-        await db.notes.update(n.id, { body, updatedAt, editedAt: n.editedAt ?? n.updatedAt, dirty: 1 });
-      }
-      written++;
+      const body = encodeStandalone(n, { ...decoded.value, notes: trimmed || undefined });
+      await db.notes.update(n.id, { body, updatedAt, editedAt: n.editedAt ?? n.updatedAt, dirty: 1 });
+      updated++;
+      continue;
     }
-    return written;
-  });
+    if (!isMarkdownEditorType(n.type)) continue;
+    const body = stripMediaReferencesTo(n.body, lost);
+    if (body === n.body) continue;
+    const updatedAt = nextStamp(n.updatedAt);
+    // This system edit preserves the person's last edited date.
+    if (n.type === 'file' && !hasMedia(body)) {
+      await db.notes.update(n.id, { deleted: 1, updatedAt, dirty: 1 });
+    } else {
+      await db.notes.update(n.id, { body, updatedAt, editedAt: n.editedAt ?? n.updatedAt, dirty: 1 });
+    }
+    updated++;
+  }
+  return updated;
 }
 
 /** Count of local rows with unsynced changes (either dirty value),
@@ -274,8 +252,6 @@ export async function countUnsyncedNotes(): Promise<number> {
  */
 export async function deleteEntireLocalDatabase(opts?: { keepAutoOpen?: boolean }): Promise<void> {
   resetPulledClean();
-  // db.delete() drops the Dexie database only; the favicon cache is its own
-  // IndexedDB and would outlive account deletion by up to 90 days without this.
-  await clearFaviconCache();
   await db.delete({ disableAutoOpen: !opts?.keepAutoOpen });
+  await clearFaviconCache();
 }

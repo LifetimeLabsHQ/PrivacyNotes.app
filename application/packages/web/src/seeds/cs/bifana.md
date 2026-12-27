@@ -67,4 +67,4 @@ Rýže jde. Těstoviny jdou. A miska s vidličkou, vestoje, v jedenáct večer, 
 
 ---
 
-*Tahle poznámka používá tabulku, zaškrtávací seznam, číslované kroky a tři rámečky. [[Všechno, co tu markdown umí]] ukazuje, jak se každý z nich dělá.*
+*Tahle poznámka používá tabulku, seznam úkolů, číslované kroky a tři callouty. [[Všechno, co tu markdown umí]] ukazuje, jak se každý z nich dělá.*

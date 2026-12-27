@@ -10,26 +10,27 @@ import type { NotifyCapturedCredentials, NotifyTrigger } from './inlineTypes';
 export const CAPTURE_TEXT_MAX = 1000;
 const OBFUSCATED_MASK_RE = /^[\u2022*\u25cf\u25e6\u25aa]{4,}$/;
 
-const TRUSTED_MAP_KEY = '__pnTrustedValues';
-
-function getTrustedMap(): WeakMap<HTMLInputElement, string> {
-  const g = globalThis as Record<string, unknown>;
-  let map = g[TRUSTED_MAP_KEY];
-  if (!(map instanceof WeakMap)) {
-    map = new WeakMap<HTMLInputElement, string>();
-    g[TRUSTED_MAP_KEY] = map;
-  }
-  return map as WeakMap<HTMLInputElement, string>;
+interface TrustedEdit {
+  value: string;
+  password: boolean;
 }
 
-/** Record an input element's current value as user-typed or PrivacyNotes-filled. */
-export function recordTrustedInputValue(input: HTMLInputElement): void {
-  getTrustedMap().set(input, input.value);
+function getTrustedMap(): WeakMap<HTMLInputElement, TrustedEdit> {
+  const scope = globalThis as { __pnTrustedValues?: WeakMap<HTMLInputElement, TrustedEdit> };
+  return (scope.__pnTrustedValues ??= new WeakMap());
 }
 
-/** True ONLY if `input`'s exact current `.value` came from a trusted user edit or our fill. */
-export function isTrustedInputValue(input: HTMLInputElement): boolean {
-  return getTrustedMap().get(input) === input.value;
+export function recordTrustedInputValue(input: HTMLInputElement, password = input.type === 'password'): void {
+  getTrustedMap().set(input, { value: input.value, password });
+}
+
+export function wasPasswordInput(input: HTMLInputElement): boolean {
+  return getTrustedMap().get(input)?.password === true;
+}
+
+export function isTrustedInputValue(input: HTMLInputElement, password = false): boolean {
+  const edit = getTrustedMap().get(input);
+  return edit?.value === input.value && (!password || edit.password);
 }
 
 /** True when `value` is an empty/blank mask string (bullets, asterisks, etc.). */
@@ -64,6 +65,7 @@ function resolveUsernameFromGroup(
   group: Group,
   roles: ReturnType<typeof readGroup>['roles'],
   lastTypedUsername: string,
+  passwordTrusted: boolean,
 ): string {
   // 1. Explicit autocomplete="username" visible text field or user-classified fields.
   const candidates: Field[] = [];
@@ -95,7 +97,7 @@ function resolveUsernameFromGroup(
   }
   // 3. Hidden DOM input with explicit autocomplete="username".
   const root = group.form ?? group.fields[0]?.el.ownerDocument;
-  if (root) {
+  if (root && passwordTrusted) {
     const hiddenAuto = root.querySelector?.('input[type="hidden"][autocomplete~="username"]');
     if (hiddenAuto instanceof HTMLInputElement && hiddenAuto.value.trim()) {
       return hiddenAuto.value.trim();
@@ -107,6 +109,11 @@ function resolveUsernameFromGroup(
 export interface CaptureExtractionResult {
   captured: NotifyCapturedCredentials;
   primaryPasswordEl: HTMLInputElement;
+}
+
+function submitForm(control?: Element | null): HTMLFormElement | null {
+  if (control instanceof HTMLButtonElement || control instanceof HTMLInputElement) return control.form;
+  return control?.closest('form') ?? null;
 }
 
 /**
@@ -125,17 +132,16 @@ export function extractCapturedCredentials(
   const page = readPage(doc);
   if (!page.groups.length) return null;
 
-  const targetForm =
-    opts.form ??
-    (opts.submitControl instanceof HTMLElement ? opts.submitControl.closest('form') : null);
+  const targetForm = opts.form ?? submitForm(opts.submitControl);
 
   let chosenGroup: Group | undefined;
   if (targetForm) {
     chosenGroup = page.groups.find((g) => g.form === targetForm);
   }
   if (!chosenGroup && opts.submitControl) {
+    const container = opts.submitControl.closest('form,[role="dialog"]');
     chosenGroup = page.groups.find((g) =>
-      g.fields.some((f) => f.el === opts.submitControl || f.el.closest('form,[role="dialog"]') === opts.submitControl?.closest('form,[role="dialog"]')),
+      g.fields.some((f) => f.el === opts.submitControl || (container && f.el.closest('form,[role="dialog"]') === container)),
     );
   }
   if (!chosenGroup) {
@@ -201,7 +207,9 @@ export function extractCapturedCredentials(
   const effectivePassword = newPassword || currentPassword;
   if (!effectiveField || !isUsablePasswordValue(effectivePassword)) return null;
 
-  const username = resolveUsernameFromGroup(chosenGroup, read.roles, opts.lastTypedUsername ?? '');
+  const currentPasswordTrusted = !!currentField && isTrustedInputValue(currentField.el, true);
+  const passwordTrusted = isTrustedInputValue(effectiveField.el, true);
+  const username = resolveUsernameFromGroup(chosenGroup, read.roles, opts.lastTypedUsername ?? '', passwordTrusted);
   if (username.length > CAPTURE_TEXT_MAX) return null;
 
   const formKind =
@@ -219,11 +227,12 @@ export function extractCapturedCredentials(
     captured: {
       username,
       password: effectivePassword,
-      currentPassword,
+      currentPassword: currentPasswordTrusted ? currentPassword : '',
       newPassword,
       isSignup: read.signup || formKind === 'signup',
       formKind,
-      passwordTrusted: isTrustedInputValue(effectiveField.el),
+      passwordTrusted,
+      currentPasswordTrusted,
       trigger: opts.trigger,
     },
     primaryPasswordEl: effectiveField.el,
@@ -238,9 +247,7 @@ export function extractStageUsername(
   opts: { form?: HTMLFormElement | null; submitControl?: Element | null },
 ): string | null {
   const page = readPage(doc);
-  const targetForm =
-    opts.form ??
-    (opts.submitControl instanceof HTMLElement ? opts.submitControl.closest('form') : null);
+  const targetForm = opts.form ?? submitForm(opts.submitControl);
   const group = targetForm
     ? page.groups.find((g) => g.form === targetForm)
     : page.groups[0];

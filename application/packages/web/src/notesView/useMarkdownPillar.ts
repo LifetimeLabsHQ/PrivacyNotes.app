@@ -1,13 +1,16 @@
-import { useEffect, useState, type Dispatch, type MutableRefObject, type SetStateAction } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type Dispatch, type MutableRefObject, type SetStateAction } from 'react';
 import type { TFunction } from 'i18next';
-import { createNote, updateNote } from '../notesRepo';
-import { parseMarkdownFile } from '../import/markdown';
+import { canonical } from '../trackerTypes';
+import { createNote } from '../notesRepo';
+import { parseMarkdownFile } from '../import/markdownFile';
 import type { LocalNote } from '../db';
 import type { View } from '../views';
 import type { OpenedMarkdownFile, OpenedMarkdownDir } from '../markdownFolder/types';
+import { onFileExitBlocked, unwrittenFile } from '../markdownFolder/fileExit';
+import { findDraft, trashAfterSave } from '../markdownFolder/fileDraft';
 import { useTagIndex } from '../markdownFolder/useTagIndex';
 import { usePendingFileOpens } from '../markdownFolder/usePendingFileOpens';
-import { openFailedText } from '../markdownFolder/fileAccess';
+import { beginFolderRead, isMissingFile, openFailedText, type OpenedFileRef } from '../markdownFolder/fileAccess';
 import { useFolderRestore } from '../markdownFolder/useFolderRestore';
 import { useFolderRefresh } from '../markdownFolder/useFolderRefresh';
 
@@ -20,6 +23,7 @@ export function useMarkdownPillar({
   view,
   setView,
   openMarkdownView,
+  onTransfer,
   notes,
   setNotes,
   setSelectedId,
@@ -37,13 +41,14 @@ export function useMarkdownPillar({
    *  open note (tabbed or not) clears out of the editor pane instead of hiding
    *  the opened file underneath it. */
   openMarkdownView: () => void;
+  onTransfer: Parameters<typeof usePendingFileOpens>[2];
   notes: LocalNote[];
   setNotes: Dispatch<SetStateAction<LocalNote[]>>;
   setSelectedId: Dispatch<SetStateAction<string | null>>;
   t: TFunction;
   flashToast: (message: string) => void;
   /** The folder a new item lands in, so a saved file follows the open space. */
-  spaceFolderForNew: () => string | null;
+  spaceFolderForNew: () => string | null | false;
   fileFocusRef: MutableRefObject<boolean | null>;
   notesListCollapsed: boolean;
   setSidebarCollapsed: Dispatch<SetStateAction<boolean>>;
@@ -69,148 +74,213 @@ export function useMarkdownPillar({
   const [markdownFilterSeed, setMarkdownFilterSeed] = useState('');
   useEffect(() => {
     if (view !== 'markdown') setMarkdownFilterSeed('');
+    else {
+      const file = unwrittenFile();
+      if (file) setMarkdownFile((current) => current ?? file);
+    }
   }, [view]);
+  useEffect(() => onFileExitBlocked((file) => {
+    setMarkdownFile(file);
+    openMarkdownView();
+  }), [openMarkdownView]);
   /** The Markdown reference card, opened by the `?` on the folder row. */
   const [markdownExplain, setMarkdownExplain] = useState(false);
   const [markdownDelete, setMarkdownDelete] = useState<OpenedMarkdownFile | null>(null);
-  const [markdownDeleteMany, setMarkdownDeleteMany] = useState<string[] | null>(null);
-
-  /**
-   * Bodies already in the encrypted notes, for "have I saved this file before?".
-   * Matching content avoids a new path field on the synced `LocalNote` shape.
-   * Trashed notes do not count: someone who threw the note away and saves
-   * again means it.
-   */
-  function savedNoteBodies(): Set<string> {
-    const bodies = new Set<string>();
-    for (const n of notes) {
-      if (n.trashed === 0 && n.type === 'note') bodies.add(n.body);
-    }
-    return bodies;
+  type Target = { file?: OpenedFileRef; id?: string | null };
+  const confirmation = useRef(0);
+  useLayoutEffect(() => () => { confirmation.current++; }, [markdownDir?.ref]);
+  const [bulkTrash, setBulkTrash] = useState<{
+    ref: OpenedMarkdownDir['ref']; paths: string[]; files: Target[];
+  } | null>(null);
+  const markdownDeleteMany = bulkTrash?.paths ?? null;
+  async function setMarkdownDeleteMany(paths: string[] | null) {
+    const request = ++confirmation.current;
+    if (!paths || !markdownDir) { setBulkTrash(null); return; }
+    const byPath = new Map(markdownDir.entries.map((e) => [e.relPath, e.ref]));
+    const files = await Promise.all(paths.map(async (path) => {
+      const file = byPath.get(path);
+      return { file, id: await file?.trashIdentity?.() };
+    }));
+    if (request === confirmation.current) setBulkTrash({ ref: markdownDir.ref, paths, files });
   }
 
-  /** Copy a plaintext file into the encrypted notes. One-way on purpose: the
-   *  original file is left exactly where it is, so nobody loses a copy they
-   *  still rely on in another editor. */
+  useLayoutEffect(() => {
+    const folder = markdownDir?.ref;
+    return () => { if (folder) beginFolderRead(folder); };
+  }, [markdownDir?.ref, markdownFile?.ref]);
+
+  // A second click can arrive before React publishes the first commit.
+  const queue = useRef(Promise.resolve());
+  const index = useRef<{ rows: LocalNote[]; saved?: Map<string, LocalNote[]> }>({ rows: notes });
+  useLayoutEffect(() => { index.current = { rows: notes }; }, [notes]);
+
+  const active = useRef(0);
+  const [question, setQuestion] = useState<{ many: boolean; answer: (yes: boolean) => void } | null>(null);
+  const pending = useRef<((yes: boolean) => void) | null>(null);
+  useEffect(() => () => {
+    active.current++;
+    pending.current?.(false);
+  }, [view, markdownDir?.ref]);
+  function copies(many = false) {
+    const session = active.current;
+    let permission: boolean | undefined;
+    function key(note: Pick<LocalNote, 'title' | 'tags' | 'trackers'> & { type?: string }) {
+      return canonical([note.type ?? 'note', note.title, [...new Set(note.tags)].sort(), note.trackers ?? {}]);
+    }
+    async function copy(filename: string, raw: string, folder: () => string | null | false) {
+      const current = index.current;
+      const saved = current.saved ?? new Map<string, LocalNote[]>();
+      function add(note: LocalNote) {
+        const matches = saved.get(note.body);
+        if (matches) matches.push(note);
+        else saved.set(note.body, [note]);
+      }
+      if (!current.saved) {
+        for (const n of current.rows) if (!n.trashed && !n.deleted) add(n);
+        current.saved = saved;
+      }
+      const parsed = parseMarkdownFile(filename, raw);
+      const { title, body, tags, type, trackers } = parsed;
+      // Older copies stored the whole file as a plain note, front matter included.
+      const legacy = raw !== body && saved.get(raw);
+      const id = key(parsed);
+      // Unannotated files cannot express trackers added to the saved copy.
+      const plain = raw === body && !type && !trackers;
+      const existing = saved.get(body)?.find((n) => key(plain && n.trackers ? { ...n, trackers: undefined } : n) === id)
+        ?? (legacy ? legacy.find((n) => n.type === 'note') : undefined);
+      if (existing) return { note: existing, title, skipped: true };
+
+      if (active.current !== session) return null;
+      if (saved.has(body)) {
+        permission ??= await new Promise<boolean>((resolve) => {
+          pending.current?.(false);
+          const answer = (yes: boolean) => {
+            if (pending.current !== answer) return;
+            pending.current = null;
+            setQuestion(null);
+            resolve(yes);
+          };
+          pending.current = answer;
+          setQuestion({ many, answer });
+        });
+        if (!permission || active.current !== session) return null;
+      }
+      const folderId = folder();
+      if (folderId === false) return null;
+      const note = await createNote(title, body, tags, false, type ?? 'note', folderId, { counted: false, trackers });
+      add(note);
+      if (index.current !== current) index.current.rows = [note, ...index.current.rows];
+      setNotes((prev) => [note, ...prev]);
+      return { note, title, skipped: false };
+    }
+    return (filename: string, raw: string, folder: () => string | null | false) => {
+      const result = queue.current.then(() => copy(filename, raw, folder));
+      queue.current = result.then(() => {}, () => {});
+      return result;
+    };
+  }
+
   async function handleImportMarkdown(filename: string, raw: string) {
-    // Converted the way a DROPPED .md is: front matter becomes the title, the
-    // tags and the trackers, and the body arrives without it, so the same file
-    // gives the same note whether dropped or saved from the folder view.
-    const parsed = parseMarkdownFile(filename, raw);
-    // Saving the same unchanged file twice opens the existing note instead of
-    // making a second one. Matched against BOTH shapes: an older note holds the
-    // file's raw text, so comparing only the converted body would duplicate it.
-    const already = notes.find(
-      (n) => n.trashed === 0 && (n.body === parsed.body || n.body === raw),
-    );
-    if (already) {
+    try {
+      const result = await copies()(filename, raw, spaceFolderForNew);
+      if (!result) return;
+      const { note, title, skipped } = result;
       setView('all');
-      setSelectedId(already.id);
-      flashToast(t('shell:markdown.alreadySavedToast', { title: parsed.title }));
-      return;
+      setSelectedId(note.id);
+      flashToast(skipped ? t('shell:markdown.alreadySavedToast', { title }) : t('shell:markdown.importedToast', { title }));
+    } catch {
+      flashToast(t('shell:vaultItem.saveFailed'));
     }
-    const created = await createNote(
-      parsed.title,
-      parsed.body,
-      parsed.tags,
-      false,
-      parsed.type ?? 'note',
-      spaceFolderForNew(),
-      { counted: false },
-    );
-    // Trackers have no `createNote` parameter, and a journal file that lost
-    // them would look identical and silently be a different note.
-    if (parsed.trackers) await updateNote(created.id, { trackers: parsed.trackers });
-    setNotes((prev) => [created, ...prev]);
-    setView('all');
-    setSelectedId(created.id);
-    flashToast(t('shell:markdown.importedToast', { title: parsed.title }));
   }
 
-  /** Copy several plaintext files into the encrypted notes at once. Reads run
-   *  in sequence rather than in parallel: each one is a note write plus a state
-   *  update, and a burst of them starves the editor for no gain. */
+  function reportBatch(result: { saved: number; skipped: number; failed: string[]; missing: string[] }) {
+    const { saved, skipped, missing, failed } = result;
+    if (failed.length || missing.length) flashToast(t('shell:markdown.copySummary', {
+      saved, skipped, failed: failed.length, missing: missing.length,
+    }));
+    else flashToast(skipped > 0
+      ? t('shell:markdown.importedManySkippedToast', { saved, skipped })
+      : t('shell:markdown.importedManyToast', { count: saved }));
+  }
+
   async function handleImportMarkdownMany(paths: string[]) {
     if (!markdownDir) return;
     const byPath = new Map(markdownDir.entries.map((e) => [e.relPath, e.ref]));
-    // Seeded from what is already saved and then added to as we go, so the skip
-    // covers both "saved on an earlier run" and two identical files inside THIS
-    // selection. `notes` cannot do the second job on its own: `setNotes` has not
-    // applied yet by the time the next file is read.
-    const seen = savedNoteBodies();
-    // Once for the batch: a second call would not yet see a folder the first
-    // one made.
+    const copy = copies(true);
     const folderId = spaceFolderForNew();
-    let done = 0;
-    let skipped = 0;
+    if (folderId === false) return;
+    const result = { saved: 0, skipped: 0, declined: [] as string[], missing: [] as string[], failed: [] as string[] };
     for (const path of paths) {
       const ref = byPath.get(path);
-      if (!ref) continue;
+      if (!ref) { result.missing.push(path); continue; }
+      let raw: string;
       try {
-        const raw = await ref.read();
-        // Same conversion and the same both-shapes check as the single save
-        // above, for the same two reasons.
-        const parsed = parseMarkdownFile(ref.name, raw);
-        if (seen.has(parsed.body) || seen.has(raw)) { skipped++; continue; }
-        seen.add(parsed.body);
-        const created = await createNote(
-          parsed.title,
-          parsed.body,
-          parsed.tags,
-          false,
-          parsed.type ?? 'note',
-          folderId,
-          { counted: false },
-        );
-        if (parsed.trackers) await updateNote(created.id, { trackers: parsed.trackers });
-        setNotes((prev) => [created, ...prev]);
-        done++;
-      } catch { /* one unreadable file must not abort the rest */ }
+        const draft = findDraft(ref, markdownDir.ref);
+        draft?.pane?.flush();
+        raw = draft?.raw ?? await ref.read();
+      } catch (err) {
+        (isMissingFile(err) ? result.missing : result.failed).push(path);
+        continue;
+      }
+      try {
+        const saved = await copy(ref.name, raw, () => folderId);
+        if (!saved) { result.declined.push(path); continue; }
+        if (saved.skipped) result.skipped++;
+        else result.saved++;
+      } catch { result.failed.push(path); }
     }
-    // Bulk gets a count, never a prompt: a modal per already-saved file in a
-    // fifty-file selection is worse than the duplicates were.
-    flashToast(
-      skipped > 0
-        ? t('shell:markdown.importedManySkippedToast', { saved: done, skipped })
-        : t('shell:markdown.importedManyToast', { count: done }),
-    );
+    if (result.declined.length) flashToast(t('shell:markdown.declinedSummary', {
+      saved: result.saved, skipped: result.skipped, declined: result.declined.length,
+      missing: result.missing.length, failed: result.failed.length,
+    }));
+    else reportBatch(result);
+    return result;
   }
 
-  /** Move several files to `.trash/`, then rescan once at the end. */
+  async function moveToTrash(ref: OpenedMarkdownDir['ref'], files: Target[]) {
+    let failed = false;
+    for (const { file, id } of files) {
+      if (!file) { failed = true; continue; }
+      try {
+        const original = await trashAfterSave(ref, file, id);
+        setMarkdownFile((current) => current && (current.ref === file || current.ref === original) ? null : current);
+      } catch {
+        failed = true;
+      }
+    }
+    try {
+      const next = await ref.scan();
+      setMarkdownDir((current) => current?.ref === ref ? { ref, entries: next } : current);
+    } catch {
+      failed = true;
+    }
+    if (failed) flashToast(t('shell:markdown.deleteFailed'));
+  }
+
   async function handleMarkdownDeleteMany(paths: string[]) {
     setMarkdownDeleteMany(null);
-    if (!markdownDir) return;
-    // One unwritable file must not abort the rest, but it must not pass in
-    // silence either: the rescan below simply leaves that row in place, which
-    // on its own reads as the delete never having been asked for.
-    let failed = 0;
-    for (const path of paths) {
-      try { await markdownDir.ref.trashFile(path); } catch { failed++; }
+    if (!bulkTrash || paths !== bulkTrash.paths || bulkTrash.ref !== markdownDir?.ref) {
+      flashToast(t('shell:markdown.deleteFailed'));
+      return;
     }
-    setMarkdownFile(null);
-    setMarkdownDir({ ref: markdownDir.ref, entries: await markdownDir.ref.scan() });
-    if (failed > 0) flashToast(t('shell:markdown.deleteFailed'));
+    await moveToTrash(bulkTrash.ref, bulkTrash.files);
   }
 
-  /** Move a plaintext file to `.trash/` inside the user's own folder - never an
-   *  unlink, so a regretted delete is recoverable in their file manager. */
   async function handleMarkdownDelete(file: OpenedMarkdownFile) {
     setMarkdownDelete(null);
-    if (!markdownDir) return;
-    try {
-      await markdownDir.ref.trashFile(file.ref.location);
-      setMarkdownFile(null);
-      setMarkdownDir({ ref: markdownDir.ref, entries: await markdownDir.ref.scan() });
-    } catch {
+    const folder = file.folder ?? findDraft(file.ref)?.folder;
+    if (!markdownDir || (folder ? folder !== markdownDir.ref : !markdownDir.entries.some((e) => e.ref === file.ref))) {
       flashToast(t('shell:markdown.deleteFailed'));
+      return;
     }
+    await moveToTrash(markdownDir.ref, [{ file: file.ref, id: file.desktopId }]);
   }
   // Tags live inside files, so they need a read of every one - a background
   // pass, deliberately not part of the scan, so the list is usable immediately.
-  const markdownTags = useTagIndex(markdownDir?.entries ?? null);
+  const markdownTags = useTagIndex(markdownDir?.entries ?? null, markdownDir?.ref);
   // Restored at app start rather than when the pillar is first opened, so the
   // sidebar's file count is there on launch instead of only after a visit.
-  const markdownRestore = useFolderRestore(markdownDir, setMarkdownDir);
+  const markdownRestore = useFolderRestore(markdownDir, setMarkdownDir, markdownFile !== null);
   // Nothing watches the folder, so this is what notices a file added or removed
   // by Obsidian, git or Finder while the app was in the background. Straight to
   // `setMarkdownDir` and not through the list's `onDir`, which also clears the
@@ -239,6 +309,7 @@ export function useMarkdownPillar({
     // The window came forward because the user double-clicked something. Saying
     // nothing at that point is indistinguishable from the app ignoring them.
     (err) => flashToast(openFailedText(t, err)),
+    onTransfer,
   );
 
   return {
@@ -252,6 +323,6 @@ export function useMarkdownPillar({
     markdownDeleteMany, setMarkdownDeleteMany,
     handleImportMarkdown, handleImportMarkdownMany,
     handleMarkdownDelete, handleMarkdownDeleteMany,
-    markdownTags, markdownRestore,
+    markdownTags, markdownRestore, markdownCopyPrompt: question,
   };
 }

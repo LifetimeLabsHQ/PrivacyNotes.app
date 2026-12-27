@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { ArrowSquareOut, Fingerprint, Key, Keyboard } from '../icons';
 import { canUseBiometric } from '../biometric';
 import { ConfirmModal } from '../ConfirmModal';
+import { pinChangeSession } from '../authStorage';
 import { isDemoMode } from '../demo';
 import { SecretInput } from '../PasscodeInput';
 import {
@@ -34,6 +35,13 @@ import { isTrustedDevice } from '../trustStorage';
 import { Button, ButtonRow, Callout, FeedbackButton } from '../ui';
 
 type PinAction = 'enable' | 'resume-suspended' | 'restore-secret' | 'enable-bio';
+
+const browserSettings = new Map([
+  ['com.android.chrome', { browser: 'Chrome', warning: 'phoneAutofill.chromeThirdPartyWarning' }],
+  ['com.chrome.beta', { browser: 'Chrome Beta', warning: 'phoneAutofill.chromeThirdPartyWarning' }],
+  ['com.brave.browser', { browser: 'Brave', warning: 'phoneAutofill.braveThirdPartyWarning' }],
+  ['com.vivaldi.browser', { browser: 'Vivaldi', warning: 'phoneAutofill.vivaldiThirdPartyWarning' }],
+]);
 
 /**
  * Settings > Phone autofill pane for iOS AutoFill Credential Provider and
@@ -100,6 +108,11 @@ export function PhoneAutofillPane({
   );
 }
 
+async function drainOutbox(account: string, phrase: string, isCurrent: () => boolean) {
+  const { drainPhoneFillOutbox } = await import('../useFillOutbox');
+  return drainPhoneFillOutbox({ account, phrase, isCurrent });
+}
+
 function PhoneAutofillSection({
   phrase,
   pubkey,
@@ -135,33 +148,30 @@ function PhoneAutofillSection({
   const secretKind: SecretKind = pinIsPasscode() ? 'passcode' : 'pin';
   const ready = pinSet && trusted;
 
-  const refreshStatus = useCallback(async () => {
+  const refreshStatus = useCallback(async (fallback?: PhoneFillStatus) => {
     if (demo) return;
-    const next = await getPhoneFillStatus(pubkey, { includeChromeStatus: true });
+    const { isCurrent } = pinChangeSession(phrase, pubkey);
+    // Setup and resume return the copy status without Android's browser settings.
+    const next = fallback && !isAndroid
+      ? fallback
+      : (await getPhoneFillStatus(pubkey, { includeChromeStatus: isAndroid })) ?? fallback ?? null;
     const prev = prevSystemEnabledRef.current;
     prevSystemEnabledRef.current = next?.systemEnabled ?? false;
     setStatus(next);
     if (!trusted && next?.enabled) {
       // Untrusted session must not leave an active fill copy behind.
       void clearPhoneAutofill({
+        isCurrent,
         mode: 'all',
-        drainFirst: async () => {
-          const { drainPhoneFillOutbox } = await import('../useFillOutbox');
-          return drainPhoneFillOutbox({
-            account: pubkey,
-            phrase,
-            isCurrent: () => true,
-          });
-        },
+        drainFirst: () => drainOutbox(pubkey, phrase, isCurrent),
       })
-        .then(() => getPhoneFillStatus(pubkey, { includeChromeStatus: true }))
+        .then(() => getPhoneFillStatus(pubkey, { includeChromeStatus: isAndroid }))
         .then((after) => setStatus(after))
         .catch(() => {});
       return;
     }
-    if (next?.enabled && next.systemEnabled && prev === false && phrase) {
-      // Populate iOS QuickType identities immediately after the user turns
-      // PrivacyNotes on in iOS Settings and returns to the app.
+    if (isIos && next?.enabled && next.systemEnabled && prev === false && phrase) {
+      // QuickType couldn't receive identities until the provider was enabled.
       void syncPhoneFillCopy({
         account: pubkey,
         phrase,
@@ -170,7 +180,7 @@ function PhoneAutofillSection({
         force: true,
       }).catch(() => {});
     }
-  }, [demo, isPro, phrase, pubkey, trusted]);
+  }, [demo, isAndroid, isIos, isPro, phrase, pubkey, trusted]);
 
   useEffect(() => {
     if (!isPhoneAutofillShown() || demo) return;
@@ -203,16 +213,22 @@ function PhoneAutofillSection({
   const suspended = Boolean(status?.suspendedByPhraseChange);
   const quickTypeOn = status?.quickTypeEnabled ?? true;
   const systemEnabled = Boolean(status?.systemEnabled);
-  const chromeBlocked = isAndroid && status?.chromeThirdPartyMode === false;
-  const blockedBrowserPackage = status?.blockedBrowserPackage || 'com.android.chrome';
-  const blockedBrowserName =
-    blockedBrowserPackage === 'com.brave.browser'
-      ? 'Brave'
-      : blockedBrowserPackage === 'com.vivaldi.browser'
-        ? 'Vivaldi'
-        : blockedBrowserPackage === 'com.chrome.beta'
-          ? 'Chrome Beta'
-          : 'Chrome';
+  const blockedBrowsers = isAndroid && enabled && systemEnabled
+    ? (status?.blockedBrowserPackages ?? []).flatMap(pkg => {
+        const settings = browserSettings.get(pkg);
+        return settings ? [{ pkg, ...settings }] : [];
+      })
+    : [];
+
+  async function openSettings(browserPackage?: string) {
+    try {
+      await openPhoneAutofillOsSettings(browserPackage);
+      // iOS can accept the prompt in place, without a focus or visibility event.
+      if (isIos) await refreshStatus();
+    } catch {
+      // The manual steps stay visible if the settings shortcut isn't available.
+    }
+  }
 
   function openPinPrompt(action: PinAction) {
     setPinAction(action);
@@ -238,6 +254,7 @@ function PhoneAutofillSection({
     setPinError(null);
     setSectionError(null);
     try {
+      const { isCurrent } = pinChangeSession(phrase, pubkey);
       const { valid } = await verifyPin(candidate);
       if (!valid) {
         const nextLock = recordPinFailure();
@@ -263,7 +280,7 @@ function PhoneAutofillSection({
           quickTypeEnabled: true,
           isPro,
         });
-        setStatus(next);
+        await refreshStatus(next);
       } else if (pinAction === 'resume-suspended') {
         const next = await resumePhoneAutofill(candidate, {
           account: pubkey,
@@ -272,16 +289,9 @@ function PhoneAutofillSection({
           useBiometric: deviceSupported,
           quickTypeEnabled: status?.quickTypeEnabled ?? true,
           isPro,
-          drainFirst: async () => {
-            const { drainPhoneFillOutbox } = await import('../useFillOutbox');
-            return drainPhoneFillOutbox({
-              account: pubkey,
-              phrase,
-              isCurrent: () => true,
-            });
-          },
+          drainFirst: () => drainOutbox(pubkey, phrase, isCurrent),
         });
-        setStatus(next);
+        await refreshStatus(next);
       } else if (pinAction === 'restore-secret') {
         await rewrapPhoneFillSecret(candidate, { account: pubkey, secretKind });
         await refreshStatus();
@@ -313,16 +323,12 @@ function PhoneAutofillSection({
     setBusy(true);
     setSectionError(null);
     try {
+      const { isCurrent } = pinChangeSession(phrase, pubkey);
       await clearPhoneAutofill({
+        isCurrent,
+        disableAccount: pubkey,
         mode: 'all',
-        drainFirst: async () => {
-          const { drainPhoneFillOutbox } = await import('../useFillOutbox');
-          return drainPhoneFillOutbox({
-            account: pubkey,
-            phrase,
-            isCurrent: () => true,
-          });
-        },
+        drainFirst: () => drainOutbox(pubkey, phrase, isCurrent),
       });
       await refreshStatus();
     } finally {
@@ -451,7 +457,9 @@ function PhoneAutofillSection({
             icon={<Key className="text-accent" />}
             label={t('phoneAutofill.toggleLabel')}
             labelClassName={`${ROW_TITLE} ${ready || enabled ? 'text-pn' : 'text-pn-muted'}`}
-            description={t('phoneAutofill.toggleHint')}
+            description={ready && systemEnabled && !enabled && !wipedByLockout && !suspended
+              ? t('phoneAutofill.finishSetup')
+              : t('phoneAutofill.toggleHint')}
             checked={enabled}
             onChange={(checked) => void handleMainToggle(checked)}
             disabled={!enabled && !ready}
@@ -543,7 +551,7 @@ function PhoneAutofillSection({
           action={
             <FeedbackButton
               icon={<ArrowSquareOut aria-hidden="true" />}
-              onClick={() => void openPhoneAutofillOsSettings()}
+              onClick={() => void openSettings()}
             >
               {isIos ? t('phoneAutofill.openIosSettings') : t('phoneAutofill.openAndroidSettings')}
             </FeedbackButton>
@@ -553,26 +561,29 @@ function PhoneAutofillSection({
         </Callout>
       )}
 
-      {enabled && chromeBlocked && (
+      {blockedBrowsers.map(({ pkg, browser, warning }) => (
         <Callout
+          key={pkg}
           tone="warning"
           action={
             <FeedbackButton
               icon={<ArrowSquareOut aria-hidden="true" />}
-              onClick={() => void openPhoneAutofillOsSettings(blockedBrowserPackage)}
+              onClick={() => void openSettings(pkg)}
             >
-              {t('phoneAutofill.openBrowserAutofillSettings', { browser: blockedBrowserName })}
+              {t('phoneAutofill.openBrowserAutofillSettings', { browser })}
             </FeedbackButton>
           }
         >
-          {t('phoneAutofill.chromeThirdPartyWarning', { browser: blockedBrowserName })}
+          {t(warning, { browser })}
         </Callout>
-      )}
+      ))}
 
       {enabled && systemEnabled && (
-        <Callout tone="success">
+        <Callout tone={blockedBrowsers.length ? 'info' : 'success'}>
           <span className="font-medium">
-            {t('phoneAutofill.activeStatus', { count: status?.itemCount ?? 0 })}
+            {blockedBrowsers.length
+              ? t('phoneAutofill.offlineStatus', { count: status?.itemCount ?? 0 })
+              : t('phoneAutofill.activeStatus', { count: status?.itemCount ?? 0 })}
           </span>
         </Callout>
       )}

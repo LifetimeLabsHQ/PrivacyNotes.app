@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { traitsOf } from '../noteTypes';
+import { TEMPLATE_PILLARS } from './useTemplates';
 import { ClipboardText, PILLAR_GLYPHS, Play } from '../icons';
 import { Button, Select, Switch, TextField } from '../ui';
 import { PathGlyph, useNoteIconPaths } from '../looks/LookGlyph';
 import { HoverLabel } from '../HoverLabel';
-import { ProGlyph } from '../proMark';
 import {
   TEMPLATE_DEFAULT_TITLE_MAX,
   TEMPLATE_TARGET_TYPES,
@@ -13,25 +14,10 @@ import {
 } from './templateMeta';
 import { TemplateTokenPopover } from './TemplateTokenPopover';
 
-const TARGET_LABEL_KEYS: Record<TemplateTargetType, string> = {
-  note: 'newMenu.note',
-  task: 'newMenu.task',
-  journal: 'newMenu.journal',
-  event: 'newMenu.event',
-};
-
-const TARGET_GLYPHS: Record<TemplateTargetType, typeof PILLAR_GLYPHS.notes> = {
-  note: PILLAR_GLYPHS.notes,
-  task: PILLAR_GLYPHS.tasks,
-  journal: PILLAR_GLYPHS.journals,
-  event: PILLAR_GLYPHS.calendar,
-};
-
 export interface TemplateEditorBannerProps {
   noteId: string;
   meta: TemplateMeta;
   isDefaultForType: boolean;
-  isPro: boolean;
   split?: boolean;
   onChangeMeta: (next: TemplateMeta) => void;
   onToggleDefault: (on: boolean) => void;
@@ -53,7 +39,6 @@ export function TemplateEditorBanner({
   noteId,
   meta,
   isDefaultForType,
-  isPro,
   split = false,
   onChangeMeta,
   onToggleDefault,
@@ -73,7 +58,7 @@ export function TemplateEditorBanner({
   }, [noteId, meta.defaultTitle]);
 
   const customIcon = useNoteIconPaths(noteId);
-  const FallbackGlyph = TARGET_GLYPHS[meta.targetType];
+  const FallbackGlyph = PILLAR_GLYPHS[TEMPLATE_PILLARS[meta.targetType]];
 
   const commitDefaultTitle = (nextValue: string) => {
     const clean = nextValue.replace(/[\r\n]+/g, ' ').slice(0, TEMPLATE_DEFAULT_TITLE_MAX);
@@ -102,7 +87,7 @@ export function TemplateEditorBanner({
     onInsertBodyToken(token);
   };
 
-  const targetName = t(TARGET_LABEL_KEYS[meta.targetType]);
+  const targetName = t(traitsOf(meta.targetType).labelKey);
 
   return (
     <div className="shrink-0 border-b border-divider bg-surface-2">
@@ -121,20 +106,18 @@ export function TemplateEditorBanner({
             </Button>
           </HoverLabel>
 
-          <HoverLabel label={t('templates.chooseIcon')} position="below">
+          <HoverLabel label={t('shell:looks.menu')} position="below">
             <button
               type="button"
               onClick={onPickIcon}
-              aria-label={t('templates.chooseIcon')}
+              aria-label={t('shell:looks.menu')}
               className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-divider bg-surface-2 text-pn transition hover:border-accent/50"
             >
-              <ProGlyph pro={!isPro}>
-                {customIcon ? (
-                  <PathGlyph paths={customIcon} size={16} />
-                ) : (
-                  <FallbackGlyph aria-hidden="true" />
-                )}
-              </ProGlyph>
+              {customIcon ? (
+                <PathGlyph paths={customIcon} size={16} />
+              ) : (
+                <FallbackGlyph aria-hidden="true" />
+              )}
             </button>
           </HoverLabel>
 
@@ -155,7 +138,7 @@ export function TemplateEditorBanner({
               }}
             >
               {TEMPLATE_TARGET_TYPES.map((kind) => (
-                <option key={kind} value={kind}>{t(TARGET_LABEL_KEYS[kind])}</option>
+                <option key={kind} value={kind}>{t(traitsOf(kind).labelKey)}</option>
               ))}
             </Select>
           </label>

@@ -3,6 +3,7 @@ import type { MarkdownSourceHandle } from '../../MarkdownSourceEditor';
 import type { useEditorSession } from '../../useNoteEditing';
 import { APP_KEYS, matchesKey } from '../../shortcutMatch';
 import { registerEditorCommand } from '../../editorCommands';
+import { jumpSource } from '../../search/searchMode';
 import type { NoteEditorPaneProps } from './types';
 import type { useTextViews } from './useTextViews';
 
@@ -14,35 +15,52 @@ export function useBodyFocus(args: Pick<NoteEditorPaneProps,
     'selectedEditorMode' | 'selected' | 'editorRevision' | 'showNoteOptions'
   >
   & Pick<NoteEditorPaneProps['paneRefs'], 'editorRef'>
-  & Pick<ReturnType<typeof useTextViews>, 'canSwitchEditorMode' | 'toggleEditorMode'>
+  & Pick<ReturnType<typeof useTextViews>, 'canSwitchEditorMode' | 'toggleEditorMode' | 'sourceRef'>
   & {
     props: NoteEditorPaneProps;
     session: ReturnType<typeof useEditorSession>;
   }) {
   const {
     props, selectedEditorMode, selected, editorRevision, editorRef, canSwitchEditorMode, toggleEditorMode, showNoteOptions, session,
+    sourceRef,
   } = args;
-  // Tab from the title or the tag field lands in whichever body is mounted.
-  // False when none is, so the caller lets the browser's own Tab run.
-  const sourceRef = useRef<MarkdownSourceHandle | null>(null);
   const idle = props.focused === false;
+  const focusSource = useRef<string | null>(null);
   const setSourceHandleRef = useRef(props.templates?.setSourceHandle);
   setSourceHandleRef.current = props.templates?.setSourceHandle;
+  // The focused side's source view is also where a search-by-meaning hit jumps (search/searchMode.ts).
   const bindSourceRef = useCallback((handle: MarkdownSourceHandle | null) => {
     sourceRef.current = handle;
-    if (!idle) setSourceHandleRef.current?.(handle);
-  }, [idle]);
+    if (idle) return;
+    setSourceHandleRef.current?.(handle);
+    jumpSource.current = handle;
+  }, [idle, sourceRef]);
   useEffect(() => {
+    const requested = focusSource.current;
+    focusSource.current = null;
     if (!idle && selectedEditorMode === 'markdown') {
-      setSourceHandleRef.current?.(sourceRef.current);
+      const handle = sourceRef.current;
+      // Vim inherits focus from the textarea only if it still has it when the chunk loads.
+      if (requested === selected.id && document.activeElement === document.body) handle?.focus();
+      setSourceHandleRef.current?.(handle);
+      // Side by side, the side that takes the focus takes the jump too, after any ref the other side let go.
+      jumpSource.current = handle;
       const pending = props.templates?.consumePendingCursor(selected.id);
-      if (pending) sourceRef.current?.setCursor(pending.offset);
-      return () => { setSourceHandleRef.current?.(null); };
+      if (pending) handle?.setCursor(pending.offset);
+      return () => {
+        setSourceHandleRef.current?.(null);
+        if (jumpSource.current === handle) jumpSource.current = null;
+      };
     }
-    if (!idle) setSourceHandleRef.current?.(null);
+    if (!idle) {
+      setSourceHandleRef.current?.(null);
+      jumpSource.current = null;
+    }
     return undefined;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [idle, selected.id, selectedEditorMode, editorRevision]);
+  }, [idle, selected.id, selectedEditorMode, editorRevision, sourceRef]);
+  // Tab from the title or the tag field lands in whichever body is mounted.
+  // False when none is, so the caller lets the browser's own Tab run.
   const focusBody = () =>
     (selectedEditorMode === 'markdown' ? sourceRef.current?.focus() : editorRef.current?.focus()) ?? false;
   // A contact, bookmark or vault item has fields instead of a body: Tab goes
@@ -60,7 +78,10 @@ export function useBodyFocus(args: Pick<NoteEditorPaneProps,
   // Mod+Shift+M flips the open note between the two views, wherever the focus
   // is, on the notes that offer the switch.
   const markdownKeyRef = useRef<(() => void) | null>(null);
-  markdownKeyRef.current = canSwitchEditorMode && !idle ? toggleEditorMode : null;
+  markdownKeyRef.current = canSwitchEditorMode && !idle ? () => {
+    if (selectedEditorMode !== 'markdown') focusSource.current = selected.id;
+    toggleEditorMode();
+  } : null;
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       if (!markdownKeyRef.current || !matchesKey(e, APP_KEYS.markdownView)) return;
@@ -84,6 +105,6 @@ export function useBodyFocus(args: Pick<NoteEditorPaneProps,
     session.flush();
   }, [showNoteOptions]); // eslint-disable-line react-hooks/exhaustive-deps
   return {
-    sourceRef, idle, bindSourceRef, focusBody, structuredColRef, focusFirstField,
+    idle, bindSourceRef, focusBody, structuredColRef, focusFirstField,
   };
 }

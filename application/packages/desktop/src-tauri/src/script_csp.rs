@@ -41,9 +41,19 @@ const PDF_WORKER: &str = "default-src 'none'; script-src 'self'; worker-src 'non
 /// `packages/web/public/_headers`.
 const PLUGIN_WORKER: &str = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'none'; worker-src 'none'";
 
+/// These workers receive private text or vectors from the app. Keep their
+/// network policy in sync with the web rules.
+const OFFLINE_WORKER: &str = "default-src 'none'; script-src 'self'; connect-src 'none'; worker-src 'none'";
+
 /// Workers that get a narrower policy than the default, by the start of the
 /// file name Vite gives their script. The first match wins.
-const NAMED: &[(&str, &str)] = &[("pdf.worker.", PDF_WORKER), ("pluginWorker-", PLUGIN_WORKER)];
+const NAMED: &[(&str, &str)] = &[
+    ("pdf.worker.", PDF_WORKER),
+    ("pluginWorker-", PLUGIN_WORKER),
+    ("semanticWorker-", OFFLINE_WORKER),
+    ("replaceWorker-", OFFLINE_WORKER),
+    ("mermaidWorker-", OFFLINE_WORKER),
+];
 
 /// The policy of every other script: its own scripts only, no `eval`, no
 /// WebAssembly, the page's `connect-src`, because the MapLibre worker fetches
@@ -164,6 +174,17 @@ mod tests {
         assert!(!default_policy(&page_csp()).contains("wasm-unsafe-eval"));
         assert!(!page_csp().contains("wasm-unsafe-eval"));
         assert!(!csp_of(&served("/assets/index-Ab12Cd34.js", "text/javascript")).unwrap().contains("wasm-unsafe-eval"));
+    }
+
+    #[test]
+    fn offline_workers_get_no_network() {
+        for name in ["semanticWorker", "replaceWorker", "mermaidWorker"] {
+            let path = format!("/assets/{name}-Ab12Cd34.js");
+            let csp = csp_of(&served(&path, "text/javascript")).unwrap();
+            assert_eq!(csp, OFFLINE_WORKER);
+            assert_eq!(directive(&csp, "connect-src"), Some("connect-src 'none'"));
+            assert!(!csp.contains("wasm-unsafe-eval"));
+        }
     }
 
     #[test]

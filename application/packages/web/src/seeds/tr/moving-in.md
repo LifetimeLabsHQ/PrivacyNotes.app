@@ -7,7 +7,7 @@ title: Taşınma
 
 Dört tür şeyi buraya getirebilirsiniz: notlar, günlük kayıtları, yer imleri ve parolalar.
 
-Hepsi aynı yerden başlar: **Ayarlar > Aktarım**.
+**Ayarlar > Yedekleme ve depolama** bölümünü açın ve **Başka bir uygulamadan içe aktar** seçeneğini seçin.
 
 ## Neleri getirebilirsiniz
 
@@ -16,7 +16,7 @@ Hepsi aynı yerden başlar: **Ayarlar > Aktarım**.
 | Başka bir uygulamadaki notlar | Notlar | Etiketler, klasörler, not bağlantıları, ekler |
 | Apple Journal dışa aktarımı | Günlük kayıtları | Fotoğraflar, videolar, ses notları, yerler |
 | Tarayıcı yer imleri | Yer imleri | Başlıklar ve site simgeleri |
-| Parola dışa aktarımı | Kasa öğeleri | Girişler, kartlar, anahtarlar, 2FA kodları |
+| Parola dışa aktarımı | Kasa öğeleri | Giriş bilgileri, kartlar, anahtarlar, 2FA kodları |
 
 ## Notlar
 
@@ -34,14 +34,14 @@ Hepsi aynı yerden başlar: **Ayarlar > Aktarım**.
 - [ ] `AppleJournalEntries` klasörünüzü bir zip dosyasına koyun ve buraya bırakın
 - [ ] **Günlükler** görünümünü açın ve bugünü yazın
 
-Bir günlük kaydı metinden fazlasını tutar. Yazma alanının üstünde takipçiler durur: ruh hâli, uyku, enerji, adım ve daha fazlası. İlgilendiklerinizi doldurun, kalanını boş bırakın. İki hafta sonra uygulama size örüntüler göstermeye başlar.
+Bir günlük kaydı metinden fazlasını tutar. Yazma alanının üstünde takipler durur: ruh hâli, uyku, enerji, adım ve daha fazlası. İlgilendiklerinizi doldurun, kalanını boş bırakın. İki hafta sonra uygulama size örüntüler göstermeye başlar.
 
-[[Cumartesi: Fuji Dağı]] tüm takipçileriyle birlikte tamamlanmış bir kayıttır.
+[[Cumartesi: Fuji Dağı]] tüm takipleriyle birlikte tamamlanmış bir kayıttır.
 
 ## Yer imleri
 
 - [ ] Tarayıcınızın yer imlerini `.html` dosyası olarak dışa aktarın
-- [ ] O dosyayı içe aktarın: **Ayarlar > Aktarım > İçe aktar > Tarayıcı yer imleri**
+- [ ] O dosyayı içe aktarın: **Ayarlar > Yedekleme ve depolama > Başka bir uygulamadan içe aktar > Tarayıcı yer imleri**
 
 Boş bir nota bağlantı da yapıştırabilirsiniz. Başlık ve site simgesi kendiliğinden gelir: [privacynotes.app/tr/help/import/browser-bookmarks](https://privacynotes.app/tr/help/import/browser-bookmarks)
 
@@ -55,4 +55,4 @@ Tarayıcı parolalarını nasıl içe aktarırsınız: [privacynotes.app/tr/help
 > [!warning] Parola dışa aktarımı düz metindir
 > O dosyayı açan herkes içindeki her parolayı okur. İçe aktarın, **Kasa**'yı kontrol edin, sonra dosyayı silin ve çöp kutusunu boşaltın.
 
-Kasa girişleri, kartları, SSH anahtarlarını ve 2FA kodlarını tutar. Notlarınızla aynı kilidi kullanır; bunu [[Notlarınız nasıl korunuyor]] anlatır.
+Kasa; giriş bilgilerini, kartları, SSH anahtarlarını ve 2FA kodlarını tutar. Notlarınızla aynı kilidi kullanır; bunu [[Notlarınız nasıl korunuyor]] anlatır.

@@ -8,6 +8,8 @@
 import { Node, mergeAttributes } from '@tiptap/core';
 import { ReactNodeViewRenderer } from '@tiptap/react';
 import { EncryptedImageView } from './image/ImageNodeView';
+import { escapeEntityStarts } from './markdownEscape';
+import { PICTURE_PLACEHOLDER } from './mediaRefs';
 import { PENDING_PREFIX } from './image/htmlPaste';
 import { besideClickPlugin } from './image/besideClick';
 import { coverAttributes, coverRulePlugin } from './image/cover';
@@ -83,18 +85,23 @@ export const EncryptedImage = Node.create<{ plaintextOnly: boolean; getNoteTitle
         renderHTML: (attrs: Record<string, unknown>) =>
           attrs['linkHref'] && attrs['linkTitle'] ? { 'data-link-title': String(attrs['linkTitle']) } : {},
       },
+      // Null is the automatic size: the column, held under the screen's
+      // height. A width the person chose, 100 included, is kept as given and
+      // lifts that height cap (#1289).
       width: {
-        default: 100,
+        default: null,
         parseHTML: (el: HTMLElement) => {
           // Parse from data attribute (set by our markdown-it plugin below)
-          // or from inline style width percentage.
+          // or from inline style width percentage. A pasted page's
+          // `width: 100%` is its layout, not a size anyone chose here.
           const dataW = clampImageWidth(parseInt(el.getAttribute('data-width') ?? '', 10));
           if (dataW !== null) return dataW;
           const match = (el.getAttribute('style') || '').match(/width:\s*(\d+)%/);
-          return (match && clampImageWidth(parseInt(match[1]!, 10))) ?? IMAGE_WIDTH_MAX;
+          const styleW = match ? clampImageWidth(parseInt(match[1]!, 10)) : null;
+          return styleW === IMAGE_WIDTH_MAX ? null : styleW;
         },
         renderHTML: (attrs: Record<string, unknown>) => {
-          if (!attrs['width'] || attrs['width'] === 100) return {};
+          if (typeof attrs['width'] !== 'number') return {};
           return { 'data-width': String(attrs['width']) };
         },
       },
@@ -114,7 +121,7 @@ export const EncryptedImage = Node.create<{ plaintextOnly: boolean; getNoteTitle
     // here with no node view as the content unmounts, and an `<img>` loads `src` at once.
     if (typeof attrs.src === 'string' && (isBlobRef(attrs.src) || !allowedImageSource(attrs.src))) {
       attrs[IMAGE_REF_ATTR] = attrs.src;
-      attrs.src = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+      attrs.src = PICTURE_PLACEHOLDER;
     }
     return ['img', attrs];
   },
@@ -123,7 +130,7 @@ export const EncryptedImage = Node.create<{ plaintextOnly: boolean; getNoteTitle
     return ReactNodeViewRenderer(EncryptedImageView as never, {
       stopEvent: ({ event }) => {
         const target = event.target as Element | null;
-        if (target?.closest?.('[data-caption-editor]')) {
+        if (target?.closest?.('[data-caption-editor], .pn-cover--positioning')) {
           return !/^(dragover|dragenter|dragleave|drop)$/.test(event.type);
         }
         return false;
@@ -174,7 +181,7 @@ export const EncryptedImage = Node.create<{ plaintextOnly: boolean; getNoteTitle
             ? node.attrs.title.replace(/[\r\n]+/g, ' ').trim()
             : '';
           const title = cleanTitle
-            ? ` "${cleanTitle.replace(/[\\"]/g, '\\$&')}"`
+            ? ` "${escapeEntityStarts(cleanTitle).replace(/[\\"]/g, '\\$&')}"`
             : '';
           // Append a `{width=N align=X}` suffix for anything that is not the
           // default, so size and alignment survive the markdown roundtrip (the
@@ -186,7 +193,7 @@ export const EncryptedImage = Node.create<{ plaintextOnly: boolean; getNoteTitle
           // `width=100` is for a client older than the cover (noteCover.ts).
           const cover = clampCoverY(node.attrs.cover);
           if (cover !== null) attrs.push('width=100', `cover=${cover}`);
-          else if (node.attrs.width && node.attrs.width !== 100) attrs.push(`width=${node.attrs.width}`);
+          else if (typeof node.attrs.width === 'number') attrs.push(`width=${node.attrs.width}`);
           const align = node.attrs.textAlign;
           if (cover === null && align && align !== 'left') attrs.push(`align=${align}`);
           const capAlign = node.attrs.captionAlign;
@@ -198,7 +205,7 @@ export const EncryptedImage = Node.create<{ plaintextOnly: boolean; getNoteTitle
             const cleanLinkTitle = typeof node.attrs.linkTitle === 'string'
               ? node.attrs.linkTitle.replace(/[\r\n]+/g, ' ').trim()
               : '';
-            const lTitle = cleanLinkTitle ? ` "${cleanLinkTitle.replace(/[\\"]/g, '\\$&')}"` : '';
+            const lTitle = cleanLinkTitle ? ` "${escapeEntityStarts(cleanLinkTitle).replace(/[\\"]/g, '\\$&')}"` : '';
             state.write(`[${imgMd}](${href.replace(/[\\()"]/g, '\\$&')}${lTitle})${suffix}`);
           } else {
             state.write(`${imgMd}${suffix}`);

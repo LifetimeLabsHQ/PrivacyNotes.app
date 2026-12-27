@@ -1,4 +1,15 @@
 {
+  "authenticator": {
+    "invalid": "선택한 인증 앱에서 내보낸 올바른 파일을 선택하세요.",
+    "protected": "이 파일은 암호화되어 있어요. 비밀번호 없이 임시 사본을 내보내고 안전하게 보관하세요.",
+    "text": "한 줄에 시간 기반 설정 링크가 하나씩 적힌 일반 텍스트 내보내기 파일을 선택하세요.",
+    "empty": "이 내보내기 파일에는 시간 기반 코드가 없어요.",
+    "large": "최대 16 MB이며 항목 10,000개, 그룹 10,000개 이하인 파일을 선택하세요.",
+    "vault": "비밀번호 보관함은 비밀번호 아래에서 Bitwarden을 선택하세요. 이 가져오기는 로컬 Bitwarden Authenticator 코드만 받아요.",
+    "group": "Aegis 그룹 하나가 누락되어 해당 코드에는 그 그룹 태그가 붙지 않았어요.",
+    "steam_other": "Steam 코드 {{count}}개를 건너뛰었어요. 원래 앱에 그대로 두세요.",
+    "skipped_other": "지원하지 않거나 읽을 수 없거나 휴지통에 있는 항목 {{count}}개를 건너뛰었어요. 원래 앱을 확인하세요."
+  },
   "shared": {
     "noteLinks_other": "내부 링크 {{count}}개를 노트 링크로 바꿨어요.",
     "checklists_other": "체크리스트 {{count}}개를 기본 할 일 목록으로 바꿨어요.",
@@ -44,7 +55,8 @@
     "parsed": "{{total}}개 중 {{done}}개 분석함...",
     "importedJournalEntries_other": "항목 {{count}}개를 저널 항목으로 가져오고, 각각 작성한 날짜로 지정했어요.",
     "foundPhotos_other": "가져올 사진 {{count}}장을 찾았어요.",
-    "backupUseRestore": "이 파일은 PrivacyNotes 백업이에요. 노트가 ID로 대조되고 보관함 항목이 보관함에 그대로 남도록 설정 > 백업 > 복원 > 전체 백업 (.zip)에서 복원하세요.",
+    "backupUseRestore": "이 파일은 PrivacyNotes 백업이에요. 노트가 ID로 대조되고 보관함 항목이 보관함에 그대로 남도록 설정 > 백업 및 저장 공간 > 백업에서 복원 > 전체 백업 (.zip)에서 복원하세요.",
+    "unsupportedCells_other": "변환할 수 없는 표 셀 {{count}}개의 내용을 건너뛰었어요.",
     "partLeftOut": "{{file}}이(가) 가져오기에서 받을 수 있는 크기보다 커서 일부를 빼고 가져왔어요."
   },
   "upnote": {
@@ -135,7 +147,7 @@
     "checklistFailed_other": "체크리스트 {{count}}개가 알 수 없는 형식이었어요. 아무것도 잃지 않도록 일반 텍스트로 가져왔어요.",
     "superFailed_other": "Super 노트 {{count}}개를 읽을 수 없었어요. 아무것도 잃지 않도록 일반 텍스트로 가져왔어요.",
     "sheetFailed_other": "스프레드시트 {{count}}개를 읽을 수 없었어요. 아무것도 잃지 않도록 일반 텍스트로 가져왔어요.",
-    "authFailed_other": "인증 노트 {{count}}개를 읽을 수 없었어요. 아무것도 잃지 않도록 일반 텍스트로 가져왔어요.",
+    "authEntriesSkipped_other": "인증 앱 노트 {{count}}개에서 읽을 수 없는 항목을 건너뛰었어요. 빠진 항목이 있는지 원본 백업을 확인하세요.",
     "missingFiles_other": "업로드된 파일 {{count}}개가 백업에 없어요. Standard Notes 백업에는 파일 내용이 절대 들어가지 않기 때문이에요. 각 노트에 파일이 있던 자리가 표시돼 있어요. Standard Notes에서 파일을 다운로드해 다시 추가하세요.",
     "emptyTags_other": "노트가 없는 태그 {{count}}개를 건너뛰었어요. PrivacyNotes에서는 노트에 붙은 태그만 표시돼요."
   },
@@ -233,11 +245,13 @@
     "importedSshKeys_other": "SSH 키 {{count}}개를 보관함 항목으로 가져왔어요.",
     "importedIdentities_other": "신원 {{count}}개를 보관함 항목으로 가져왔어요.",
     "importedWifis_other": "Wi-Fi 네트워크 {{count}}개를 보관함 항목으로 가져왔어요.",
+    "importedCustomItems_other": "사용자 지정 항목 {{count}}개를 보관함 항목으로 가져왔어요.",
     "keptLoginFields_other": "로그인 항목의 사용자 지정 필드 {{count}}개를 사용자 지정 필드로 유지했어요.",
     "keptExtraUrls_other": "로그인 항목의 추가 웹사이트 {{count}}개를 유지했어요.",
     "preservedCustomFields_other": "사용자 지정 필드 {{count}}개를 메모 섹션에 유지했어요.",
     "keptStarred_other": "즐겨찾기 {{count}}개를 고정했어요.",
     "markedPinProtected_other": "다시 확인 항목 {{count}}개를 PIN 보호로 표시했어요.",
+    "skippedOrgFiles_other": "조직 보관함에 속할 수 있는 첨부 파일 {{count}}개를 제외했어요. 개인 파일을 복구하려면 원본 ZIP을 열어 알맞은 항목에 추가하세요.",
     "skippedOrg_other": "조직 보관함 항목 {{count}}개를 건너뛰었어요(개인 보관함 항목만 가져와요)."
   },
   "googleKeep": {
@@ -285,6 +299,8 @@
     "badDates_other": "항목 {{count}}개는 날짜를 읽을 수 없어서 건너뛰었어요.",
     "skippedGoals_other": "목표 {{count}}개는 가져오지 않았어요. PrivacyNotes에는 아직 목표 기능이 없어요.",
     "skippedImportantDays_other": "중요한 날 {{count}}개는 가져오지 않았어요. 여기서도 보고 싶다면 캘린더에 추가하세요.",
+    "checkRecords": "CSV 레코드 {{records}}을(를) 확인하세요. 열이 헤더와 맞지 않아 일부 필드가 빠졌거나 잘못된 자리에 들어갔을 수 있어요.",
+    "factorOverflow": "요인은 최대 {{limit}}개까지 추적할 수 있어요. 추가 활동은 저널 항목 본문에 적혀요.",
     "csvLimits": "CSV에는 사진, 음성 메모, 기분 그룹이 없어서, 이름을 붙이거나 바꾼 기분은 기분 트래커 대신 항목 안에 적었어요. .daylio 백업은 이 모두를 유지해요.",
     "filledMoods_other": "항목 {{count}}개의 기분 트래커를 채웠어요.",
     "namedMoods_other": "직접 만든 기분의 이름을 항목 {{count}}개의 맨 위에 적었어요.",
@@ -322,6 +338,9 @@
     "fileTooLarge": "이 캘린더 파일은 64 MB보다 커요.",
     "noIcs": "이 .zip에는 .ics 파일이 없어요. Google Calendar > Settings > Import & export > Export에서 받은 .zip, 또는 .ics 파일 하나를 사용하세요.",
     "tooManyEntries": "캘린더 파일에 항목이 {{max}}개보다 많아요.",
+    "tooManyProperties": "캘린더 항목 하나에 필드가 {{max}}개를 넘어요.",
+    "tooDeep": "캘린더 항목이 {{max}}단계를 넘어 중첩돼 있어요.",
+    "fieldTooLarge": "캘린더 필드가 {{max}} MB보다 커요.",
     "notCalendar": "캘린더 파일이 아니에요. 일정이 담긴 BEGIN:VCALENDAR가 있어야 해요.",
     "readingCalendar": "캘린더 읽는 중…",
     "readingEvents": "일정 읽는 중…",
@@ -373,6 +392,7 @@
     "noCanvasRead": "이 .zip 안의 .canvas 파일을 하나도 읽을 수 없었어요."
   },
   "samsungNotes": {
+    "skippedWord_other": "읽을 수 없는 Word 문서 {{count}}개({{names}})를 건너뛰었어요. 다시 내보내서 따로 가져오세요.",
     "invalidDocx": "올바르지 않은 .docx예요: word/document.xml이 없어요",
     "parsingWordDocument": "Word 문서 분석 중…",
     "parsingWordDocuments_other": "Word 문서 {{count}}개 분석 중…",
@@ -387,11 +407,15 @@
     "textLosesFormatting": "텍스트로 내보내면 서식(굵게, 기울임꼴 등)이 사라져요. 더 풍부하게 가져오려면 Word(.docx)로 내보내세요."
   },
   "privacynotes": {
+    "oversizeMedia": "{{name}}은(는) 이 백업 항목 유형의 {{limit}} 한도를 넘어요. 아무것도 복원되지 않았어요. 원본 백업을 보관하세요. 일반 ZIP이라면 파일을 따로 압축 해제하세요.",
+    "checkingLargeFile": "큰 파일 확인 중... {{percent}}%",
+    "restoringLargeFile": "큰 파일 복원 중... {{percent}}%",
     "readingBackup": "백업 읽는 중...",
     "noManifest": "PrivacyNotes 백업이 아닌 것 같아요. manifest.json이 없어요. 일반 Markdown zip이라면 \"Markdown 파일\" 가져오기를 대신 사용해 보세요.",
     "unrecognizedFormat": "알 수 없는 백업 형식이에요: \"{{format}}\". \"privacynotes-backup\"이어야 해요.",
     "parsingNotes": "노트 분석 중...",
     "noMarkdownFiles": "백업 zip에서 Markdown 파일을 찾지 못했어요.",
+    "folderOverflow_other": "가져오기가 폴더 한도 {{limit}}개에 도달했어요. 노트 {{count}}개는 가장 가까운 복원된 폴더 또는 미분류로 이동해요.",
     "manifestMismatch": "매니페스트에는 노트가 {{manifestCount}}개라고 되어 있지만 .md 파일은 {{foundCount}}개 있어요.",
     "restoringImages": "이미지 복원 중... {{total}}개 중 {{done}}개",
     "restoringFiles": "파일 복원 중... {{total}}개 중 {{done}}개"
@@ -417,6 +441,15 @@
   "lastpass": {
     "notLastPass": "이 파일은 LastPass 내보내기가 아니에요. LastPass에서 Advanced options > Export > Export data for use anywhere를 선택하세요."
   },
+  "twoFas": {
+    "invalid": "버전 4 형식의 2FAS Auth 백업(.2fas)을 선택하세요.",
+    "encrypted": "이 2FAS 백업은 비밀번호로 보호되어 있어요. 비밀번호 없는 사본을 내보내고 안전하게 보관하세요.",
+    "tooLarge": "이 2FAS 백업은 너무 커요. 한도는 16 MB, 토큰 10,000개, 그룹 10,000개예요.",
+    "empty": "이 2FAS 백업에는 토큰이 없어요.",
+    "skipped_other": "올바르지 않거나 지원하지 않는 토큰 {{count}}개를 건너뛰었어요. 시간 기반 코드(TOTP)만 가져올 수 있어요.",
+    "missingGroup": "일치하는 그룹 이름이 없는 일부 토큰은 그룹 태그 없이 들어왔어요.",
+    "layout": "보관함은 2FAS 아이콘, 배지, 표시 순서를 유지하지 않아요."
+  },
   "onePassword": {
     "notOnePassword": "이 파일은 1Password 내보내기가 아니에요. 1Password 앱에서 File > Export를 선택하고 계정과 1PUX 형식을 고르세요.",
     "leftFiles_other": "첨부 파일 {{count}}개는 가져오지 않았어요. 1Password에서 저장한 뒤 여기서 항목에 첨부하세요."
@@ -424,11 +457,22 @@
   "dashlane": {
     "notDashlane": "이 파일은 Dashlane 내보내기가 아니에요. Dashlane에서 Settings > Export data를 선택하고 CSV 형식을 고른 다음, 그 .zip을 여기에 놓으세요.",
     "encrypted": "이 Dashlane 내보내기는 비밀번호로 잠겨 있어서 읽을 수 없어요. 대신 Dashlane에서 Settings > Export data를 선택하고 CSV 형식을 고른 다음, 그 .zip을 여기에 놓으세요.",
-    "noItems": "이 Dashlane 내보내기에는 로그인 항목, 메모, 카드가 없어요."
+    "noItems": "이 Dashlane 내보내기에는 로그인 항목, 노트, 카드가 없어요."
   },
   "enpass": {
     "notEnpass": "이 파일은 Enpass 내보내기가 아니에요. Enpass에서 File > Export를 선택하고 .json 형식을 고르세요.",
     "leftFiles_other": "첨부 파일 {{count}}개는 가져오지 않았어요. Enpass에서 저장한 뒤 여기서 항목에 첨부하세요."
+  },
+  "aliasVault": {
+    "invalid": "AliasVault에서 내보낸 암호화되지 않은 보관함(.avux)이나 원본 CSV 파일을 선택하세요. 암호화된 .avex 백업이 있다면 AliasVault에서 .avux로 다시 내보내세요.",
+    "empty": "AliasVault에서 내보낸 이 파일에는 가져올 항목이 없어요.",
+    "tooLarge": "AliasVault에서 가져올 수 있는 항목은 최대 10,000개, 텍스트는 최대 16 MB예요. 첨부 파일에는 별도의 한도가 적용돼요.",
+    "csv": "AliasVault의 CSV 파일에는 패스키, 파일, 태그, 사용자 지정 필드, 신원 및 Wi-Fi 세부 정보, 자동 완성 제외 설정이 빠져 있어요. 2FA 키는 항목마다 첫 번째 키만 포함돼요. 더 많은 정보를 가져오려면 .avux 파일을 사용하세요.",
+    "history": "현재 값만 가져와요. 이전 비밀번호나 필드 값이 필요하다면 AliasVault를 그대로 두세요.",
+    "codes": "추가 2FA 키와 지원하지 않는 2FA 키는 숨김 필드에 있어요. AliasVault 사용을 중단하기 전에 인증 코드를 확인하세요.",
+    "hidden": "AliasVault에서 자동 완성에 표시되지 않도록 설정한 웹사이트는 숨김 필드에 그대로 남아요. 자동 완성을 사용하기 전에 해당 항목을 확인하세요.",
+    "review": "PrivacyNotes에 해당 필드가 없는 정보는 사용자 지정 항목과 숨김 필드에서 확인하세요.",
+    "otherSites": "패스키가 등록된 사이트와 로그인 항목의 사이트가 달라요. 사용하기 전에 패스키에 표시된 사이트를 확인하세요."
   },
   "msecure": {
     "notMSecure": "mSecure 내보내기 파일이 아니에요. mSecure에서 Settings > Backups > Export records to CSV file을 선택하세요.",
@@ -440,9 +484,35 @@
   "protonPass": {
     "notProton": "이 파일은 Proton Pass 내보내기가 아니에요. Proton Pass에서 Settings > Export를 선택하고 ZIP을 고르세요.",
     "encrypted": "이 Proton Pass 내보내기는 PGP로 암호화되어 있어서 읽을 수 없어요. 다시 내보내고 ZIP을 고르세요.",
+    "competingManifests": "이 ZIP에는 Proton Pass 내보내기 파일이 여러 개 들어 있어 안전하게 읽을 수 없어요. Proton Pass에서 ZIP 파일 하나로 다시 내보내세요.",
+    "emptyExport": "이 Proton Pass 내보내기 파일에는 가져올 항목이 없어요.",
+    "onlyTrash_other": "이 Proton Pass 내보내기 파일에는 휴지통에 있는 항목 {{count}}개뿐이라 가져올 활성 항목이 없어요.",
+    "onlyUnreadable_other": "읽을 수 없는 항목 {{count}}개를 건너뛰고 나니 가져올 항목이 없어요.",
+    "unnamedField": "필드",
+    "unnamedSection": "섹션",
+    "websiteRule": "웹사이트 규칙",
+    "rawRecord": "가져온 기록",
     "leftTrash_other": "휴지통에 있는 항목 {{count}}개는 가져오지 않았어요.",
     "aliasAddress": "별칭 주소",
     "keptAliases_other": "hide-my-email 별칭 {{count}}개를 주소와 함께 노트로 유지했어요. Proton 계정이 열려 있는 동안 Proton은 계속 그 메일을 전달해요.",
+    "rebuiltFolders_other": "Proton Pass의 폴더 {{count}}개를 다시 구성했어요.",
+    "flattenedSections_other": "사용자 지정 섹션 {{count}}개의 이름을 각 필드의 라벨 앞에 붙여 유지했어요.",
+    "emptySections_other": "필드가 없는 빈 섹션 {{count}}개를 제외했어요.",
+    "invalidDates_other": "날짜 필드 {{count}}개에 유효하지 않은 날짜가 있어 값을 가린 채 숨김 필드로 유지했어요.",
+    "extraTotp_other": "추가 2FA 키 {{count}}개를 숨김 필드로 유지했어요. 추가 2FA 키는 저장만 하고 주기적으로 바뀌는 실시간 코드는 생성하지 않아요.",
+    "unknownFields_other": "인식하지 못한 필드 {{count}}개는 값을 가린 채 숨김 필드로 유지했어요.",
+    "unsupportedFieldStructures_other": "구조를 읽을 수 없는 필드 {{count}}개를 건너뛰었어요.",
+    "wifiSecurityFallback_other": "내보내기 파일에서 Wi-Fi 네트워크 {{count}}개의 보안 유형을 인식할 수 없어 기본값인 WPA2로 표시해요.",
+    "restrictedUrlRules_other": "로그인 항목 {{count}}개의 웹사이트 규칙은 일치 범위를 넓힐 수 없는 제한적 일치 방식을 사용해요. 이 규칙은 값을 가린 채 숨김 필드로 유지했어요.",
+    "malformedAutofillRules_other": "로그인 항목 {{count}}개의 웹사이트 규칙을 읽을 수 없었어요. 로그인 일치 범위를 넓히지 않고 웹사이트 주소를 가린 채 유지했어요.",
+    "notesAsCustom_other": "추가 필드가 있는 노트나 별칭 {{count}}개는 필드 구조를 유지하고 값을 가리기 위해 사용자 지정 항목으로 가져왔어요.",
+    "unknownTypeFallback_other": "인식하지 못한 유형의 항목 {{count}}개를 사용자 지정 항목으로 가져오고 인식할 수 없는 값은 가렸어요.",
+    "skippedUnrecoverable_other": "읽을 수 없거나 비어 있는 항목 {{count}}개를 건너뛰었어요.",
+    "folderFallbacks_other": "폴더 경로 {{count}}개를 완전히 복원할 수 없어 가장 가까운 안전한 상위 폴더나 선택한 대상 폴더에 두었어요.",
+    "unresolvedFiles_other": "압축 파일 안에서 누락됐거나 중복됐거나 경로가 안전하지 않은 파일 참조 {{count}}개를 건너뛰었어요.",
+    "csvCustomLimited_other": "CSV에서 가져온 사용자 지정 항목 {{count}}개에 필드가 빠져 있어요. 필드도 포함하려면 Proton Pass에서 ZIP으로 내보내세요.",
+    "csvSshLimited_other": "CSV에 SSH 키 {{count}}개의 실제 키 데이터가 없어 사용자 지정 항목으로 가져왔어요. SSH 키도 포함하려면 Proton Pass에서 ZIP으로 내보내세요.",
+    "csvMalformedJson_other": "CSV에서 카드나 신원 정보가 담긴 행 {{count}}개의 JSON을 읽을 수 없어 값을 가린 채 사용자 지정 항목으로 유지했어요.",
     "wifiCsvLimited_other": "Wi-Fi 네트워크 {{count}}개는 Proton Pass CSV 내보내기에서 왔는데, 이 형식에는 네트워크 SSID와 보안 유형이 빠져 있어요. 이것까지 옮기려면 Proton Pass에서 ZIP으로 내보내세요."
   },
   "keepass": {
@@ -474,10 +544,11 @@
     "browserOnly_other": "브라우저 전용 바로가기 {{count}}개는 뺐어요. Most Visited처럼 브라우저 안에서만 작동하는 항목이에요."
   },
   "zipEntry": {
-    "mediaTooLarge_other": "{{size}}보다 큰 파일 {{count}}개를 건너뛰었어요. 어떤 플랜에서든 동기화할 수 있는 가장 큰 파일 크기예요.",
+    "mediaTooLarge_other": "압축 파일 가져오기의 파일당 한도인 {{size}}보다 큰 파일 {{count}}개를 건너뛰었어요.",
     "entryTooLarge": "{{name}}은(는) 압축을 풀면 가져오기가 한 번에 읽을 수 있는 {{limit}}을(를) 넘어요. 내보내기에서 이 파일을 빼고 다시 시도하세요.",
     "entryTooLargeKnown": "{{name}}은(는) 압축을 풀면 {{size}}이(가) 되어, 가져오기가 한 번에 읽을 수 있는 {{limit}}보다 커요. 내보내기에서 이 파일을 빼고 다시 시도하세요.",
     "unreadable": "이 파일을 열 수 없어요. 파일이 불완전하거나 손상됐을 수 있어요. 다시 내보낸 다음 새 파일을 선택하세요.",
+    "mediaBudget": "이 가져오기의 이미지와 파일은 압축을 풀면 {{limit}}을(를) 넘어요. 더 작은 묶음으로 나눠서 가져오세요.",
     "importTooLarge": "이 파일은 압축을 풀면 {{limit}}을(를) 넘어서, 실제 내보내기 파일보다 커요. 다시 내보낸 다음 새 파일을 선택하세요.",
     "tooManyEntries": "이 zip에는 파일이 {{max}}개보다 많이 들어 있어서, 실제 내보내기 파일보다 많아요. 다시 내보낸 다음 새 파일을 선택하세요."
   },
@@ -515,6 +586,7 @@
     "noObjects": "이 Capacities 내보내기에서 텍스트가 있는 페이지나 다른 개체를 찾지 못했어요.",
     "typeFolders_other": "개체 유형 {{count}}개를 폴더로 다시 만들었어요.",
     "properties_other": "개체 {{count}}개의 속성을 각 노트 맨 위에 목록으로 적었어요.",
+    "skippedMedia_other": "이미지 또는 파일 개체 {{count}}개({{names}})를 제외했어요.",
     "mediaObjects_other": "이미지와 파일 {{count}}개를 별도의 노트 없이, 그것을 보여 주는 노트 안에 유지했어요.",
     "queries_other": "쿼리 {{count}}개를 뺐어요. 쿼리는 Capacities의 저장된 검색이고, 자체 텍스트가 없어요.",
     "collections_other": "컬렉션 목록 {{count}}개를 뺐어요. 그 안의 개체는 컬렉션 없이 함께 와요.",
@@ -545,6 +617,10 @@
     "untitledList": "Microsoft To Do 목록",
     "untitledTask": "제목 없는 할 일",
     "dueValue": "마감일 {{value}}",
+    "repeatFrom": "{{day}}부터",
+    "repeatThrough": "{{day}}까지",
+    "repeatCount_other": "{{count}}회",
+    "finiteRepeats_other": "할 일 {{count}}개에 반복 한도가 있어요. 반복 정보는 할 일 본문에 적혀 있어요. 이 할 일들은 자동으로 반복되지 않아요.",
     "repeatsValue": "반복 {{value}}",
     "statusWaiting": "다른 사람 대기 중",
     "statusDeferred": "연기됨",
@@ -619,6 +695,8 @@
     "googleCsvNoCoords_other": "Google 지도 CSV 행 {{count}}개의 링크에 좌표가 없어서 Google 지도 링크가 담긴 노트로 가져왔어요."
   },
   "spreadsheets": {
+    "tooMuchText": "스프레드시트에서 풀어낸 텍스트가 너무 커서 가져올 수 없어요. 더 작은 파일로 나눠서 따로 가져오세요.",
+    "tooManyCells": "이 가져오기에는 셀이 {{max}}개를 넘게 필요해요. 스프레드시트를 더 작은 파일로 나눠서 따로 가져오세요.",
     "legacyXls": "구형 .xls 파일은 지원하지 않아요. Excel, Google Sheets 또는 LibreOffice에서 파일을 열어 .xlsx나 .csv로 저장하세요.",
     "encrypted": "이 스프레드시트는 비밀번호로 보호되어 있어 읽을 수 없어요. 비밀번호를 해제하거나 암호화되지 않은 .xlsx, .ods, .csv로 내보내세요.",
     "unsupportedFile": "이 파일을 스프레드시트로 읽을 수 없어요. .xlsx, .ods, .csv, .tsv 또는 스프레드시트가 담긴 .zip을 놓으세요.",

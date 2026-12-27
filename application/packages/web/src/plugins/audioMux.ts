@@ -80,6 +80,8 @@ export function aacConfig(description: Uint8Array | null): Uint8Array {
 export function muxM4a(packets: readonly Uint8Array[], config: Uint8Array, sampleRate: number, bitrate: number, samples = packets.length * 1024, priming = 0): Uint8Array {
   const count = packets.length;
   const duration = count * 1024;
+  // Version zero MP4 boxes use unsigned 32-bit sizes and durations (cleanup.test.ts).
+  if (duration > 0xffffffff || packets.reduce((size, p) => size + p.length, 8) > 0xffffffff) throw new Error('audio-too-long');
   const shown = Math.min(samples, duration - priming);
   const ftyp = box('ftyp', ascii('M4A '), u32(0), ascii('M4A '), ascii('isom'), ascii('mp42'));
   const moovFor = (dataOffset: number) => {

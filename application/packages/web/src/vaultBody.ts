@@ -1,3 +1,4 @@
+import { readStandalone, type TaskBody } from './tasks/standaloneFormat';
 import { attachmentLinks, cleanFileName } from './fileNames';
 
 /**
@@ -10,24 +11,40 @@ import { attachmentLinks, cleanFileName } from './fileNames';
  * dropped `pn:file/` reference lets blob GC delete the file it names. The
  * caller writes its own fields after the spread, so they always win.
  */
-export function storedVaultKeys(previous: string): Record<string, unknown> {
+/** Keys never carried across saves: assigning them onto a plain object rewrites its prototype. */
+const NEVER_CARRIED = new Set(['__proto__', 'constructor', 'prototype']);
+
+export function parseVaultObject(raw: string): Record<string, unknown> | null {
   try {
-    const parsed: unknown = JSON.parse(previous);
-    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : {};
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+    const out: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(parsed as Record<string, unknown>)) {
+      if (!NEVER_CARRIED.has(key)) out[key] = value;
+    }
+    return out;
   } catch {
-    return {};
+    return null;
   }
 }
 
+export function storedVaultKeys(previous: string): Record<string, unknown> {
+  return parseVaultObject(previous) ?? {};
+}
+
 /** The form items whose JSON body has a freeform `notes` field. */
-const NOTES_FIELD_TYPES = new Set(['contact', 'link', 'login', 'card', 'ssh-key', 'identity', 'wifi', 'persona']);
+const NOTES_FIELD_TYPES = new Set(['contact', 'link', 'login', 'card', 'ssh-key', 'identity', 'wifi', 'persona', 'custom']);
 
 /**
  * The freeform notes of a contact, bookmark, login, card or SSH key, or '' for
  * any other item. A note-link typed there joins the Connections of the note it
  * names, so a contact or bookmark can link to a note.
  */
-export function formNotesText(note: { type?: string; body: string }): string {
+export function formNotesText(note: { type?: string; body: string; id?: string; title?: string }): string {
+  if (note.type === 'taskItem') {
+    const d = readStandalone(note);
+    return d.kind === 'task' ? d.value.notes ?? '' : '';
+  }
   if (!NOTES_FIELD_TYPES.has(note.type ?? '')) return '';
   const notes = storedVaultKeys(note.body).notes;
   return typeof notes === 'string' ? notes : '';
@@ -38,40 +55,44 @@ export function formNotesText(note: { type?: string; body: string }): string {
  * every other key untouched. Removes `notes` when blank ("empty is absent" in
  * contactBody.ts and updateLinkBody in linkBody.ts).
  */
-export function withFormNotes(body: string, notes: string): string {
+export function withFormNotes(body: string, notes: string): string;
+export function withFormNotes(body: TaskBody, notes: string): TaskBody;
+export function withFormNotes(body: string | TaskBody, notes: string): string | TaskBody {
+  if (typeof body !== 'string') return { ...body, notes: notes || undefined };
   const data = storedVaultKeys(body);
   if (notes.trim()) data.notes = notes;
   else delete data.notes;
   return JSON.stringify(data);
 }
 
-/**
- * The body a vault or contact form saves when the stored item changed while
- * the form was open. `base` is the body the form opened on, `draft` what it
- * would write, `current` the body stored now (another device's edit may have
- * landed). Each top-level key the form changed takes the draft's value; every
- * other key keeps the current one. Without this, Save wrote the whole draft
- * and undid the other device's change with no conflict (external report,
- * 2026-10-24). A body that is not a JSON object falls back to the draft.
- */
-export function mergeVaultDraft(base: string, draft: string, current: string): string {
-  if (current === base || current === draft) return draft;
-  const parse = (s: string): Record<string, unknown> | null => {
-    try {
-      const v: unknown = JSON.parse(s);
-      return v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
-    } catch {
-      return null;
-    }
-  };
-  const b = parse(base);
-  const d = parse(draft);
-  const c = parse(current);
-  if (!b || !d || !c) return draft;
+// An open form owns the keys it edited. Keep live changes to every other key.
+export function mergeVaultDraft(base: string, draft: string, current: string, conflict?: () => void): string {
+  if (current === base || current === draft) {
+    const clean = parseVaultObject(draft);
+    return clean ? JSON.stringify(clean) : draft;
+  }
+  const b = parseVaultObject(base);
+  const d = parseVaultObject(draft);
+  const c = parseVaultObject(current);
+  if (!b || !d || !c) {
+    conflict?.();
+    return draft;
+  }
   const out: Record<string, unknown> = { ...c };
   for (const key of new Set([...Object.keys(b), ...Object.keys(d)])) {
     if (key === PASSKEYS_KEY) continue;
     if (JSON.stringify(d[key]) === JSON.stringify(b[key])) continue;
+    if (JSON.stringify(c[key]) !== JSON.stringify(b[key]) && JSON.stringify(c[key]) !== JSON.stringify(d[key])) {
+      if (key === 'files') {
+        const files = mergeFileLinks(b.files, d.files, c.files);
+        if (files) {
+          if (files.length) out.files = files;
+          else delete out.files;
+          continue;
+        }
+      }
+      conflict?.();
+    }
     if (key in d) out[key] = d[key];
     else delete out[key];
   }
@@ -79,6 +100,31 @@ export function mergeVaultDraft(base: string, draft: string, current: string): s
   if (passkeys.length) out[PASSKEYS_KEY] = passkeys;
   else delete out[PASSKEYS_KEY];
   return JSON.stringify(out);
+}
+
+// Keep the stored order and original link strings. Do not guess at duplicate or unknown entries.
+function mergeFileLinks(base: unknown, draft: unknown, current: unknown): string[] | null {
+  function byId(raw: unknown) {
+    const links = new Map<string, string>();
+    if (raw === undefined) return links;
+    if (!Array.isArray(raw)) return null;
+    for (const link of raw) {
+      const id = typeof link === 'string' && attachmentLinks(link)[0]?.uuid;
+      if (!id || links.has(id)) return null;
+      links.set(id, link);
+    }
+    return links;
+  }
+  const b = byId(base), d = byId(draft), c = byId(current);
+  if (!b || !d || !c) return null;
+  for (const id of new Set([...b.keys(), ...d.keys()])) {
+    const before = b.get(id), edited = d.get(id), stored = c.get(id);
+    if (edited === before || edited === stored) continue;
+    if (stored !== before) return null;
+    if (edited === undefined) c.delete(id);
+    else c.set(id, edited);
+  }
+  return [...c.values()];
 }
 
 /** A login's site passkeys (loginBody.ts). */
@@ -142,7 +188,7 @@ export function vaultFiles(body: string): VaultFile[] {
   });
 }
 
-const VAULT_FILE_TYPES = new Set(['login', 'card', 'ssh-key', 'identity', 'wifi', 'persona']);
+const VAULT_FILE_TYPES = new Set(['login', 'card', 'ssh-key', 'identity', 'wifi', 'persona', 'custom']);
 
 /**
  * The files a note names, read the way its body is written. A note body is
@@ -152,6 +198,7 @@ const VAULT_FILE_TYPES = new Set(['login', 'card', 'ssh-key', 'identity', 'wifi'
  * through `vaultFiles`. The uuid, which blob GC reads, is right either way.
  */
 export function noteFileLinks(note: { type?: string; body: string }): VaultFile[] {
+  if (!note.body || !note.body.includes('pn:file')) return [];
   if (VAULT_FILE_TYPES.has(note.type ?? '')) return vaultFiles(note.body);
   return attachmentLinks(note.body).map(({ uuid, name, size, mime }) => ({ uuid, name, size, mime }));
 }

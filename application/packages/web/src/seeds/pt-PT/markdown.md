@@ -3,7 +3,7 @@ id: 3d0c
 title: Tudo o que o markdown faz aqui
 ---
 
-Tudo o que está abaixo foi feito com a barra no topo desta nota. Sem definições, sem extensões. Seleciona texto e a barra atua sobre ele. Clica numa linha vazia e começa algo novo.
+Tudo o que está abaixo foi feito com a barra no topo desta nota. Sem definições, sem plugins. Seleciona texto e a barra atua sobre ele. Clica numa linha vazia e começa algo novo.
 
 ## Palavras
 
@@ -195,6 +195,8 @@ Há dois tipos, e são diferentes de propósito.
 - Uma ligação entre notas abre outra nota tua: [[Como as tuas notas estão protegidas]]
 
 Os dois têm botão na barra. A corrente faz uma ligação web. Os parênteses retos fazem uma ligação entre notas: listam as tuas notas e escolhes a que queres. Escrever `[[` faz o mesmo.
+
+Uma ligação entre notas não tem de aparecer com o título da nota. Escreve o título, uma barra vertical e depois as palavras que queres na página: [[Como as tuas notas estão protegidas|estas palavras]] abrem essa nota.
 
 Uma ligação entre notas também pode abrir uma nota num dos seus títulos. Escreve um `#` depois do título da nota e escolhe o título da secção: [[Como as tuas notas estão protegidas#Quem tem a tua chave]] abre essa nota na secção sobre a chave. O ícone de ligação num título da estrutura copia essa ligação por ti.
 

@@ -25,9 +25,45 @@ function cancelFileLinkDrop(e: DragEvent): void {
   if (/^\s*file:/i.test(text)) e.preventDefault();
 }
 
+const NOTE_BODY = '[data-content-col] .ProseMirror[contenteditable="true"]';
+const DRAG_REST_MS = 100;
+
+function installWindowsFileDrop(target: Window): void {
+  let lastMove: { x: number; y: number; at: number } | undefined;
+
+  // WebView2 can cancel a quick release based on the previous drag position.
+  // It can repeat a position mid-drag, so wait for a pause before refusing it.
+  function inTransit(e: DragEvent): void {
+    if (e.defaultPrevented || !e.dataTransfer?.types.includes('Files')) return;
+    if (!(e.target instanceof Element) || !e.target.closest('.pn-shell-panes')?.querySelector(NOTE_BODY)) return;
+    if (e.type === 'dragenter' || lastMove?.x !== e.clientX || lastMove.y !== e.clientY) {
+      lastMove = { x: e.clientX, y: e.clientY, at: e.timeStamp };
+    } else if (e.timeStamp - lastMove.at >= DRAG_REST_MS) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'copy';
+  }
+
+  target.addEventListener('dragenter', inTransit);
+  target.addEventListener('dragover', inTransit);
+  target.addEventListener('drop', (e) => {
+    if (e.defaultPrevented || !e.dataTransfer?.files?.length || !(e.target instanceof Element)) return;
+    const panes = e.target.closest('.pn-shell-panes');
+    if (!panes) return;
+    // The target can still be the margin when the coordinates are inside
+    // the note, or vice versa. Only the editor under the release may insert.
+    const hit = target.document.elementFromPoint(e.clientX, e.clientY);
+    const editor = hit?.closest(NOTE_BODY) ?? null;
+    if (editor === e.target.closest(NOTE_BODY)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (editor && panes.contains(editor)) hit?.dispatchEvent(new DragEvent('drop', e));
+  }, true);
+}
+
 /** Called once from main.tsx, before React mounts. */
 export function installStrayDropGuard(target: Window = window): void {
   target.addEventListener('drop', cancelFileLinkDrop, true);
+  if (__PN_BUILD_PLATFORM__ === 'windows') installWindowsFileDrop(target);
   target.addEventListener('dragover', cancelUnclaimedFileDrop);
   target.addEventListener('drop', cancelUnclaimedFileDrop);
 }

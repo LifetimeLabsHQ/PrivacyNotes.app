@@ -35,11 +35,18 @@
       .pn-row-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 9px; background: transparent; border: 0; color: inherit; font: inherit; text-align: start; cursor: pointer; padding: 0; }
       .pn-row-main:focus-visible { outline: none; }
       .pn-tile { width: 24px; height: 24px; border-radius: 6px; background: var(--pn-surface-1); border: 1px solid var(--pn-divider); color: var(--pn-accent); font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0; overflow: hidden; }
+      .pn-tile-passkey { background: var(--pn-accent-soft); border-color: transparent; }
       .pn-tile img { width: 16px; height: 16px; object-fit: contain; display: block; }
       .pn-row-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
       .pn-row-name { font-size: 13px; font-weight: 600; color: var(--pn-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       .pn-row-sub { font-size: 12px; color: var(--pn-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       .pn-row-meta { font-size: 11px; color: var(--pn-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .pn-provider { display: flex; align-items: center; gap: 4px; }
+      .pn-row:has(.pn-usernames, .pn-more-fields) { flex: none; flex-wrap: wrap; row-gap: 4px; }
+      .pn-row .pn-copy-field { flex-basis: 100%; overflow-wrap: anywhere; }
+      .pn-copy-field[hidden] { display: none; }
+      .pn-more-fields.is-active, .pn-actions button.is-active { outline: 2px solid var(--pn-accent); outline-offset: -1px; }
+      .pn-usernames { width: calc(100% - 37px); margin-inline-start: 37px; min-width: 0; font: inherit; color: inherit; background: var(--pn-surface-1); border: 1px solid var(--pn-divider); border-radius: 5px; padding: 2px 4px; }
       .pn-kbd {
         display: inline-flex;
         align-items: center;
@@ -105,13 +112,18 @@
       .pn-actions { display: flex; align-items: center; gap: 6px; }
       .pn-primary-btn { width: 100%; min-height: 32px; flex-shrink: 0; border: 0; border-radius: 7px; background: var(--pn-accent); color: #ffffff; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 6px 10px; text-align: center; transition: filter 120ms ease; }
       .pn-actions .pn-primary-btn { width: auto; flex: 1; }
+      .pn-actions > .pn-secondary-btn:only-child { flex: 1; }
       .pn-primary-btn:hover { filter: brightness(1.06); }
       .pn-primary-btn:focus-visible, .pn-secondary-btn:focus-visible, .pn-footer-btn:focus-visible { outline: 2px solid var(--pn-accent); outline-offset: 1px; }
-      .pn-secondary-btn { height: 32px; min-width: 32px; border: 1px solid var(--pn-divider); border-radius: 7px; background: var(--pn-surface-1); color: var(--pn-text); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 5px; padding: 0 8px; }
+      .pn-secondary-btn { min-height: 32px; min-width: 32px; border: 1px solid var(--pn-divider); border-radius: 7px; background: var(--pn-surface-1); color: var(--pn-text); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 5px; padding: 5px 8px; }
       .pn-secondary-btn:hover { background: var(--pn-surface-0); }
-      .pn-footer { border-top: 1px solid var(--pn-divider); background: var(--pn-surface-1); padding: 4px 5px; }
-      .pn-footer-btn { width: 100%; min-height: 30px; border: 0; border-radius: 6px; background: transparent; color: var(--pn-accent); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 5px; padding: 5px 8px; text-align: center; }
+      .pn-footer { border-top: 1px solid var(--pn-divider); background: var(--pn-surface-1); padding: 4px 5px; display: flex; align-items: center; gap: 4px; }
+      .pn-footer-btn { flex: 1; min-width: 0; min-height: 30px; border: 0; border-radius: 6px; background: transparent; color: var(--pn-accent); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 5px; padding: 5px 8px; text-align: center; }
       .pn-footer-btn:hover, .pn-footer-btn.is-active { background: var(--pn-accent-soft); }
+      .pn-footer-icon-btn { width: 30px; height: 30px; flex-shrink: 0; border: 0; border-radius: 6px; background: transparent; color: var(--pn-text-muted); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+      .pn-footer-icon-btn:hover, .pn-footer-icon-btn:focus-visible { background: var(--pn-surface-0); color: var(--pn-text); }
+      .pn-footer-muted-btn { width: 100%; min-height: 28px; border: 0; border-radius: 6px; background: transparent; color: var(--pn-text-muted); font: inherit; font-size: 11px; font-weight: 500; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 5px; padding: 4px 8px; }
+      .pn-footer-muted-btn:hover, .pn-footer-muted-btn:focus-visible { background: var(--pn-surface-0); color: var(--pn-text); }
       @media (prefers-reduced-motion: reduce) { .pn-list-shell, .pn-ring-fill, .pn-row, .pn-view-btn { animation: none; transition: none; } }
     </style>
     <script defer src="inline-list.js"></script>

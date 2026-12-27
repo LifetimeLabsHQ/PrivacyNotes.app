@@ -77,7 +77,6 @@ function findTouchTipHost(target: EventTarget | null): HTMLElement | null {
   if (el.closest(NO_TIP_ANCESTOR)) return null;
   const host = el.closest<HTMLElement>('.pn-tip-host[data-pn-touch-tip]');
   if (!host) return null;
-  if (host.closest('[data-pn-no-touch-tip]')) return null;
   if (!host.dataset.pnTouchTip?.trim()) return null;
   return host;
 }
@@ -159,16 +158,20 @@ export function installTouchTooltips(): () => void {
   const triggerHold = (host: HTMLElement) => {
     clearHold();
     fired = true;
-    suppressClickUntil = Infinity;
     showPill(host);
   };
 
-  const onTouchStart = (e: TouchEvent) => {
+  const onDismiss = () => {
     hidePill();
     clearHold();
     fired = false;
     touchId = null;
     activeHost = null;
+  };
+
+  const onTouchStart = (e: TouchEvent) => {
+    onDismiss();
+    suppressClickUntil = 0;
     if (e.touches.length !== 1) return;
     const host = findTouchTipHost(e.target);
     if (!host) return;
@@ -187,10 +190,7 @@ export function installTouchTooltips(): () => void {
   const onTouchMove = (e: TouchEvent) => {
     if (touchId === null) return;
     if (e.touches.length > 1) {
-      clearHold();
-      hidePill();
-      touchId = null;
-      activeHost = null;
+      onDismiss();
       return;
     }
     let t: Touch | undefined;
@@ -201,9 +201,7 @@ export function installTouchTooltips(): () => void {
       }
     }
     if (!t) {
-      clearHold();
-      touchId = null;
-      activeHost = null;
+      onDismiss();
       return;
     }
     const dx = t.clientX - startX;
@@ -254,16 +252,11 @@ export function installTouchTooltips(): () => void {
   };
 
   const onClickCapture = (e: MouseEvent) => {
-    if (performance.now() < suppressClickUntil) {
+    if (fired || performance.now() < suppressClickUntil) {
       suppressClickUntil = 0;
       e.preventDefault();
       e.stopPropagation();
     }
-  };
-
-  const onDismiss = () => {
-    clearHold();
-    hidePill();
   };
 
   document.addEventListener('touchstart', onTouchStart, { capture: true, passive: true });

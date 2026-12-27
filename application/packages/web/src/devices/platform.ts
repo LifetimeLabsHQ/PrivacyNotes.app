@@ -1,4 +1,4 @@
-import { detectDeviceOs } from '../deviceFingerprint';
+import { detectDeviceOs } from '../deviceFingerprint.ts';
 
 export type Platform = 'web' | 'desktop' | 'ios' | 'android';
 
@@ -34,6 +34,15 @@ export function detectPlatform(): Platform {
     return 'desktop';
   }
   return 'web';
+}
+
+// Use the same routing decision before profile migration and at mount.
+// A prewarmed desktop window must never own the main vault's handoff.
+export function desktopPanel() {
+  if (detectPlatform() !== 'desktop') return null;
+  const query = new URLSearchParams(window.location.search);
+  if (query.has('about-window')) return 'about';
+  return query.has('ninja-window') ? 'ninja' : null;
 }
 
 /**

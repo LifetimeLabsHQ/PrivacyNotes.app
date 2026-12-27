@@ -4,31 +4,36 @@
  * good copy is never overwritten. Delete: a sealed tombstone (`tombstoneSeal.ts`).
  */
 import { db, type LocalNote } from './db';
-import { nextStamp } from './notesRepo';
+import { healthDeleteTokensOf, nextStamp, rememberDeletedHealthSyncIds } from './notesRepo';
 import { forgetUnopenedRows, listUnopenedRows, type UnopenedRow } from './unopenedRows';
+import { inSection } from './sectionLock';
+import type { View } from './views';
+import { isViewShut } from './useShutViews';
+import { loadLocalSettings } from './userSettings';
 
 export type UnopenedNote = UnopenedRow & {
   /** This device's copy, or null when it holds none (or only a delete). */
   local: LocalNote | null;
 };
 
-/** The rows the list shows, the ones with a copy here first, and how many
- *  rows there are in all: a session can insert up to the note limit, so only
- *  the first `limit` rows read their local copy. */
-export async function listUnopenedNotes(limit: number): Promise<{ total: number; rows: UnopenedNote[] }> {
-  const list = await listUnopenedRows();
-  if (list.length === 0) return { total: 0, rows: [] };
-  const shown = [...list]
-    .sort((a, b) => Number(b.hasLocalCopy) - Number(a.hasLocalCopy) || a.seenAt.localeCompare(b.seenAt))
-    .slice(0, limit);
-  const locals = await db.notes.bulkGet(shown.map((r) => r.id));
-  return {
-    total: list.length,
-    rows: shown.map((r, i) => {
+// Only the sealed local copy tells us its section. With a shut section,
+// count in batches so the list never holds all the bodies at once.
+export async function listUnopenedNotes(limit: number, shut?: ReadonlySet<View>): Promise<{ total: number; rows: UnopenedNote[] }> {
+  const list = (await listUnopenedRows())
+    .sort((a, b) => Number(b.hasLocalCopy) - Number(a.hasLocalCopy) || a.seenAt.localeCompare(b.seenAt));
+  const rows: UnopenedNote[] = [];
+  let total = list.length;
+  const end = shut?.size ? list.length : Math.min(limit, list.length);
+  for (let start = 0; start < end; start += 50) {
+    const batch = list.slice(start, Math.min(end, start + 50));
+    const locals = await db.notes.bulkGet(batch.map((r) => r.id));
+    for (const [i, row] of batch.entries()) {
       const local = locals[i];
-      return { ...r, local: local && local.deleted !== 1 ? local : null };
-    }),
-  };
+      if (local && shut?.size && inSection(local, shut)) total--;
+      else if (rows.length < limit) rows.push({ ...row, local: local && local.deleted !== 1 ? local : null });
+    }
+  }
+  return { rows, total };
 }
 
 /**
@@ -70,10 +75,21 @@ export async function resendUnopenedNote(id: string): Promise<boolean> {
  * the row is no longer on the list. The caller starts a sync pass.
  */
 export async function deleteUnopenedNote(id: string): Promise<boolean> {
+  const [{ getImageStore }, { getAttachmentStore }, { gcOnNoteDelete }] = await Promise.all([
+    import('./image/store'), import('./attachment/store'), import('./imageGC'),
+  ]);
+  const store = getImageStore();
+  const files = getAttachmentStore();
+  let body: string | undefined;
   const done = await db.transaction('rw', db.notes, db.kv, async () => {
     if (!(await listUnopenedRows()).some((r) => r.id === id)) return false;
     const local = await db.notes.get(id);
     if (local) {
+      const { protectedViews, pinTimeoutMinutes } = loadLocalSettings();
+      const shut = protectedViews.filter((view) => isViewShut(view, pinTimeoutMinutes));
+      if (local.pinProtected === 1 || local.locked === 1 || inSection(local, shut)) return false;
+      await rememberDeletedHealthSyncIds(healthDeleteTokensOf(local));
+      body = local.body;
       await db.notes.update(id, { deleted: 1, dirty: 1, updatedAt: nextStamp(local.updatedAt) });
     } else {
       const now = new Date().toISOString();
@@ -87,5 +103,9 @@ export async function deleteUnopenedNote(id: string): Promise<boolean> {
   });
   // The parsed-doc cache, as permanentlyDelete drops it.
   if (done) await db.editorDocCache.delete(id).catch(() => { /* best-effort */ });
+  if (done && store && body !== undefined) {
+    // The delete has committed. A cleanup failure must not suppress sync.
+    await gcOnNoteDelete(store, body, id, files).catch(() => {});
+  }
   return done;
 }

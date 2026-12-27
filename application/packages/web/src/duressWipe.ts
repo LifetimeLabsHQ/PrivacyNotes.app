@@ -1,5 +1,9 @@
+import { raceBounded } from './raceBounded';
+import { wipeMedia } from './mediaWipe';
 import type { SupabaseClient } from '@notes/shared';
 import { credentialKey, isDemoMode } from './demo';
+import { runLockWipes } from './lockWipe';
+import { dropPendingTotpAsync } from './lockReload';
 import { clearDuressPin, clearPinCache } from './pin';
 import { clearSupabaseAuthKeys, ownsLocalData } from './authStorage';
 import { isLocalOnly, isLocalTruthOnly, isNeverSyncedPausedVault } from './localOnly';
@@ -23,6 +27,8 @@ import {
   removeAccountKeys,
 } from './signOutFinish';
 import { deleteEntireLocalDatabase } from './notesRepo';
+import { clearTabVimPrefs, clearVimPrefs } from './vim/vimPrefs';
+import { wipeVim } from './vim/vimWipe';
 
 /** Bounded teardown budgets so offline, hanging chunks, or blocked IDB tabs never stall the wipe. */
 const LOCAL_SIGN_OUT_MS = 1_500;
@@ -32,7 +38,12 @@ const REMINDERS_TIMEOUT_MS = 1_500;
 const EXTRA_CLEANUP_TIMEOUT_MS = 800;
 
 /** Boot-resident IndexedDB names deleted as a fallback if dynamic leftover chunks fail offline. */
-const EXTRA_IDB_NAMES = ['privacynotes-markdown', 'privacynotes-backup'] as const;
+const EXTRA_IDB_NAMES = [
+  'privacynotes-markdown',
+  'privacynotes-backup',
+  'privacynotes-collab-v1',
+  'privacynotes-collab-demo-v1',
+] as const;
 
 type DuressAuthed = {
   pubkey?: string | null;
@@ -65,19 +76,6 @@ let offlineReloadBound = false;
  */
 export function setLiveDuressHandle(handle: DuressSessionHandle): void {
   liveHandle = handle;
-}
-
-function raceBounded<T>(promise: Promise<T>, ms: number, onTimeout: T): Promise<{ timedOut: boolean; value: T }> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  return Promise.race([
-    promise.then((value) => {
-      clearTimeout(timer);
-      return { timedOut: false, value };
-    }),
-    new Promise<{ timedOut: boolean; value: T }>((resolve) => {
-      timer = setTimeout(() => resolve({ timedOut: true, value: onTimeout }), ms);
-    }),
-  ]);
 }
 
 /**
@@ -235,6 +233,9 @@ export function executeDuressWipe(opts?: {
   supabase?: SupabaseClient | null;
   reload?: () => void;
 }): Promise<boolean> {
+  // Vim's memory, before anything else (spec 6.5, "Wiping").
+  wipeVim();
+  runLockWipes();
   if (inFlight) return inFlight;
   const run = runDuressWipe(opts).finally(() => {
     inFlight = null;
@@ -258,6 +259,8 @@ async function runDuressWipe(opts?: {
     try {
       clearPinCache();
       clearAllStorageKeys();
+      clearVimPrefs();
+      wipeVim('');
       try { onWiped?.(); } catch { /* best effort */ }
       try {
         await raceBounded(deleteEntireLocalDatabase(), DB_DELETE_TIMEOUT_MS, undefined);
@@ -294,12 +297,16 @@ async function runDuressWipe(opts?: {
     try {
       suspendSync();
       endLiveSignIn();
+      wipeMedia();
+      clearTabVimPrefs();
+      wipeVim('');
       liveHandle = { authed: null, supabase: null };
       try { authed.encryptionKey?.fill(0); } catch { /* best effort */ }
       try { authed.signingPrivateKey?.fill(0); } catch { /* best effort */ }
       try { authed.fpPepper?.fill(0); } catch { /* best effort */ }
       try { dropSessionSeal(); } catch { /* best effort */ }
       try { onWiped?.(); } catch { /* best effort */ }
+      await dropPendingTotpAsync('signedOut');
     } finally {
       doReload();
     }
@@ -317,9 +324,12 @@ async function runDuressWipe(opts?: {
     //    cache (the plain PIN wrap on web).
     suspendSync();
     endLiveSignIn();
+    wipeMedia();
+    clearVimPrefs();
+    wipeVim('');
     const mark = beginSignOutMark('wipe');
     announceSignOut('wipe');
-    markPhoneShareInboxPending();
+    markPhoneShareInboxPending('device');
     if (platform === 'ios' || platform === 'android') {
       try { localStorage.setItem(credentialKey('privacynotes.phoneFillClearPending'), 'all'); } catch { /* ignore */ }
     }
@@ -330,11 +340,11 @@ async function runDuressWipe(opts?: {
     try { authed?.fpPepper?.fill(0); } catch { /* best effort */ }
     try { dropSessionSeal(); } catch { /* best effort */ }
     clearLocalDataKey();
-    removeAccountKeys(false);
+    const cleanup = removeAccountKeys(false);
     try { onWiped?.(); } catch { /* best effort */ }
 
     // 2. Best-effort bounded teardown of server session and optional/native surfaces.
-    const auxTasks: Promise<unknown>[] = [];
+    const auxTasks: Promise<unknown>[] = [raceBounded(Promise.resolve(cleanup), EXTRA_CLEANUP_TIMEOUT_MS, undefined)];
 
     if (!localOnlyVault) {
       auxTasks.push(raceBounded(revokeLocalServerSession(sessionToken), LOCAL_SIGN_OUT_MS, undefined));
@@ -383,8 +393,8 @@ async function runDuressWipe(opts?: {
       auxTasks.push(
         raceBounded(
           Promise.all([
-            import('@tauri-apps/api/event')
-              .then(({ emitTo }) => emitTo('ninja', 'pn-ninja-frame', { locked: true, queue: false, wipe: true }))
+            import('@tauri-apps/api/core')
+              .then(({ invoke }) => invoke('ninja_message', { event: 'pn-ninja-wipe', payload: null }))
               .catch(() => {}),
             import('@tauri-apps/api/core')
               .then(({ invoke }) => invoke('ninja_dismiss', { reveal: false }))
@@ -432,6 +442,8 @@ async function runDuressWipe(opts?: {
     // Keep the interrupted-wipe mark during the storage sweep; drop it ONLY once
     // both leftovers and IndexedDB deletion succeeded cleanly.
     clearAllStorageKeys(keepSignOutMarkKey);
+    clearVimPrefs();
+    wipeVim('');
     if (leftoversOk && dbDeleted && mark !== null && holdsSignOutMark(mark)) {
       endSignOutMark(mark);
     }
@@ -443,6 +455,7 @@ async function runDuressWipe(opts?: {
     if (remindersWait.fn) {
       try { await raceBounded(remindersWait.fn(), REMINDERS_TIMEOUT_MS, undefined); } catch { /* best effort */ }
     }
+    await dropPendingTotpAsync('signedOut');
   } finally {
     doReload();
   }

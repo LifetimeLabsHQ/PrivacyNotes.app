@@ -3,7 +3,7 @@ id: 3d0c
 title: Tout ce que markdown sait faire ici
 ---
 
-Tout ce qui suit a été fait avec la barre en haut de cette note. Aucun réglage, aucune extension. Sélectionne du texte et la barre agit dessus. Clique dans une ligne vide et elle commence quelque chose de neuf.
+Tout ce qui suit a été fait avec la barre en haut de cette note. Aucun paramètre, aucun plugin. Sélectionne du texte et la barre agit dessus. Clique dans une ligne vide et elle commence quelque chose de neuf.
 
 ## Les mots
 
@@ -195,6 +195,8 @@ Il y en a deux sortes, et elles ne se ressemblent pas, exprès.
 - Un lien de note ouvre une autre de tes notes : [[Comment tes notes sont protégées]]
 
 Les deux ont un bouton dans la barre. La chaîne fait un lien web. Les crochets font un lien de note : ils listent tes notes et tu choisis celle que tu veux. Taper `[[` fait la même chose.
+
+Un lien de note n'est pas obligé d'afficher le titre de la note. Tape le titre, une barre verticale, puis les mots que tu veux voir sur la page : [[Comment tes notes sont protégées|ces mots]] ouvrent cette note.
 
 Un lien de note peut aussi ouvrir une note à l'un de ses titres. Tape un `#` après le titre et choisis le titre de section : [[Comment tes notes sont protégées#Qui détient ta clé]] ouvre cette note à sa section sur la clé. L'icône de lien sur un titre dans le plan copie un tel lien pour toi.
 

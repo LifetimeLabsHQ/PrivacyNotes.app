@@ -117,7 +117,7 @@ export type LocationParse =
 
 const NUM = String.raw`~?[+-]?\d{1,3}(?:\.\d+)?`;
 /** Two numbers, an optional degree sign after each, and a separator: a comma, a semicolon or a space. */
-const PAIR = new RegExp(String.raw`^\(?\[?\s*(${NUM})\s*°?\s*([,;\s])\s*(${NUM})\s*°?\s*\]?\)?$`);
+const PAIR = new RegExp(String.raw`^\(?\[?\s*(${NUM})(?:\s*°)?(?:\s*([,;])\s*|\s+)(${NUM})(?:\s*°)?\s*\]?\)?$`);
 
 /** Hosts whose links are redirects: the coordinates are only behind a network call. */
 const SHORT_LINK = /^(?:maps\.app\.goo\.gl|goo\.gl|g\.co|maps\.apple|apple\.co)$/i;
@@ -128,13 +128,12 @@ const PAIR_PARAMS = ['ll', 'q', 'query', 'coordinate', 'center', 'daddr', 'desti
 function pairOf(text: string): LocationParse | undefined {
   const m = PAIR.exec(text.trim());
   if (!m) return undefined;
-  const [, rawA, sep, rawB] = m as unknown as [string, string, string, string];
   // "~35.36" is an approximate value, read as the value.
-  const a = rawA.replace('~', '');
-  const b = rawB.replace('~', '');
+  const a = m[1]!.replace('~', '');
+  const b = m[3]!.replace('~', '');
   // "35,36" reads as one number with a comma decimal as easily as a pair, so
   // a bare comma between two whole numbers is no answer either way.
-  if (sep === ',' && !a.includes('.') && !b.includes('.') && !/,\s/.test(text)) return { ok: false, error: 'unreadable' };
+  if (m[2] === ',' && !a.includes('.') && !b.includes('.') && !/,\s/.test(text)) return { ok: false, error: 'unreadable' };
   return checked(Number(a), Number(b));
 }
 
@@ -143,7 +142,7 @@ function pairOf(text: string): LocationParse | undefined {
  * "N 35.3606") or degrees, minutes and seconds ("35°21'38\"N"). A "~" before
  * it is allowed. The letter gives the sign and says which axis it is.
  */
-const VALUE = String.raw`~?\s*(\d{1,3}(?:\.\d+)?)\s*°?\s*(?:(\d{1,2}(?:\.\d+)?)\s*['′’]\s*(?:(\d{1,2}(?:\.\d+)?)\s*(?:["″”]|'')\s*)?)?`;
+const VALUE = String.raw`(?:~\s*)?(\d{1,3}(?:\.\d+)?)(?:\s*°)?\s*(?:(\d{1,2}(?:\.\d+)?)\s*['′’]\s*(?:(\d{1,2}(?:\.\d+)?)\s*(?:["″”]|'')\s*)?)?`;
 const AFTER = new RegExp(String.raw`${VALUE}([NSEWnsew])\b`, 'g');
 const BEFORE = new RegExp(String.raw`\b([NSEWnsew])\s*${VALUE}`, 'g');
 
@@ -151,19 +150,18 @@ type Axis = { value: number; letter: string };
 
 /** The lettered values of one reading order, in text order. */
 function axesIn(text: string, order: RegExp, letterFirst: boolean): Axis[] {
-  const found: { at: number; axis: Axis }[] = [];
-  const add = (at: number, deg?: string, min?: string, sec?: string, letter?: string) => {
-    if (!deg || !letter) return;
-    const m = Number(min ?? 0);
-    const sc = Number(sec ?? 0);
-    if (m >= 60 || sc >= 60) return;
-    found.push({ at, axis: { value: Number(deg) + m / 60 + sc / 3600, letter: letter.toUpperCase() } });
-  };
-  for (const m of text.matchAll(order)) {
-    if (letterFirst) add(m.index ?? 0, m[2], m[3], m[4], m[1]);
-    else add(m.index ?? 0, m[1], m[2], m[3], m[4]);
+  const found: Axis[] = [];
+  for (const match of text.matchAll(order)) {
+    const first = letterFirst ? 2 : 1;
+    const deg = match[first];
+    const letter = match[letterFirst ? 1 : 4];
+    if (!deg || !letter) continue;
+    const min = Number(match[first + 1] ?? 0);
+    const sec = Number(match[first + 2] ?? 0);
+    if (min >= 60 || sec >= 60) continue;
+    found.push({ value: Number(deg) + min / 60 + sec / 3600, letter: letter.toUpperCase() });
   }
-  return found.map((f) => f.axis);
+  return found;
 }
 
 /**
@@ -195,9 +193,7 @@ function checked(lat: number, lng: number): LocationParse {
 }
 
 function fromUrl(url: URL): LocationParse | undefined {
-  if (SHORT_LINK.test(url.hostname) || (url.hostname === 'goo.gl' && url.pathname.startsWith('/maps'))) {
-    return { ok: false, error: 'shortLink' };
-  }
+  if (SHORT_LINK.test(url.hostname)) return { ok: false, error: 'shortLink' };
   const p = url.searchParams;
   const mlat = p.get('mlat');
   const mlon = p.get('mlon');

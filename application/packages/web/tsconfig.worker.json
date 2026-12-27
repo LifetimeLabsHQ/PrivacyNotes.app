@@ -10,7 +10,8 @@
   "compilerOptions": {
     "lib": ["ES2022", "WebWorker"],
     "types": [],
-    "noEmit": true
+    "noEmit": true,
+    "allowImportingTsExtensions": true
   },
   "files": ["worker.ts"],
   "include": ["worker/**/*.ts"]

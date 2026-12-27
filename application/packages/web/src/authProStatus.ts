@@ -8,7 +8,6 @@ import { type SupabaseClient } from '@notes/shared';
 import { isNativeStoreBuild, restoreNativePurchases } from './billing';
 import { isDemoMode } from './demo';
 import { isLocalOnly, withBackendNetworkAllowed } from './localOnly';
-import { PRO_PRICE_CENTS } from './pricing';
 import { writeCachedAccountFlags } from './authStorage';
 import type { AuthState } from './auth';
 import { lastSyncTickAt, onProTick } from './devices';
@@ -26,22 +25,11 @@ export function markFreshProVerdict(pubkey: string): void {
   freshProVerdict = { pubkey, at: Date.now() };
 }
 
-/**
- * True when a recorded Pro purchase amount qualifies for early-supporter
- * pricing (below the current Pro list price).
- */
-export function isEarlySupporterAmount(cents: unknown): boolean {
-  return typeof cents === 'number' && cents < PRO_PRICE_CENTS;
-}
-
-/**
- * Check if the current user bought Pro at the early-supporter price
- * by reading their pro_pubkeys row (RLS allows owner SELECT).
- */
+// The purchase phase survives late delivery and restores. A low regional price conveys no badge.
 export async function checkEarlySupporter(sb: SupabaseClient, pubkey: string): Promise<boolean> {
   try {
-    const { data } = await sb.from('pro_pubkeys').select('amount_cents').eq('pubkey', pubkey).maybeSingle();
-    return isEarlySupporterAmount(data?.amount_cents);
+    const { data } = await sb.from('pro_pubkeys').select('price_phase').eq('pubkey', pubkey).maybeSingle();
+    return data?.price_phase === 'early';
   } catch {
     return false;
   }
@@ -67,13 +55,15 @@ export function useProStatus({
   const localOnly = auth.status === 'authenticated' && auth.localOnly;
 
   async function refreshProStatus(opts?: { silent?: boolean; attempts?: number }) {
-    if (auth.status === 'authenticated' && auth.localOnly) return;
     const limitBlocked = auth.status === 'device_limit_reached';
     if (auth.status !== 'authenticated' && !limitBlocked) return;
     const run = async () => {
       const stillCurrent = () => {
         const current = authRef.current;
-        return current.status === auth.status && current.pubkey === auth.pubkey;
+        // Checkout can start before local registration. Keep the initiating
+        // account, but require its live permission to contact the service.
+        return current.status === auth.status && current.pubkey === auth.pubkey &&
+          (current.status !== 'authenticated' || !current.localOnly);
       };
       // A successful checkout may precede its webhook. Background checks do one read.
       const attempts = opts?.attempts ?? 6;
@@ -107,7 +97,7 @@ export function useProStatus({
             // minute, and a new auth object would render the whole app again
             // and re-read the vault.
             setAuth((prev) =>
-              prev.status === 'authenticated' && prev.pubkey === auth.pubkey &&
+              prev.status === 'authenticated' && !prev.localOnly && prev.pubkey === auth.pubkey &&
               (prev.isPro !== data || prev.isEarlySupporter !== early)
                 ? { ...prev, isPro: data, isEarlySupporter: early }
                 : prev,
@@ -175,7 +165,7 @@ export function useProStatus({
       const current = authRef.current;
       if (current.status !== 'authenticated' || current.pubkey !== account) return;
       if (ev.isPro) {
-        const early = isEarlySupporterAmount(ev.amountCents);
+        const early = ev.early ?? current.isEarlySupporter;
         if (current.isPro !== true || current.isEarlySupporter !== early) {
           writeCachedAccountFlags({
             pubkey: current.pubkey,

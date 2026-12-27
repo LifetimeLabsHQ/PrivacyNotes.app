@@ -1,12 +1,26 @@
 import type { LocalNote } from '../db';
 import type { ListPrefs } from '../listPrefs';
-import { gatedSearchCopy, indexedBodyText, indexedPlaceText, isPhraseQuery, notesHolding, searchNotes } from '../search';
+import { gatedSearchCopy, indexedBodyText, indexedPlaceText, isPhraseQuery, notesHolding, searchIndexSize, searchNotes } from '../search';
 import { parseSearchQuery, queryMatchesFields, textMatcher } from '../textMatch';
 import { effectiveNoteTags } from '../inlineTags';
+import { hasAdvancedQuerySyntax, requestSearchQuery, searchQueryModule } from '../search/lazySearch';
 import { noteSizeBytes } from './storageSize';
 import { stripToPlainText } from './previewText';
 import { entryDayOf } from './journalDates';
 import { deriveDisplayTitle } from './titlesAndExcerpts';
+
+function noteContainsWithMatcher(n: LocalNote, says: ReturnType<typeof textMatcher>): boolean {
+  if (says(n.title) || says(indexedPlaceText(n))) return true;
+  for (const tag of effectiveNoteTags(n)) if (says(tag)) return true;
+  return bodySaysPhrase(n, says);
+}
+
+export function bodySaysPhrase(n: LocalNote, says: ReturnType<typeof textMatcher>): boolean {
+  for (const line of indexedBodyText(n).split(/\r?\n/)) {
+    if (says(stripToPlainText(line)) || says(line)) return true;
+  }
+  return false;
+}
 
 /**
  * Whether `n` holds `phrase` as a contiguous match inside its title, place
@@ -15,13 +29,7 @@ import { deriveDisplayTitle } from './titlesAndExcerpts';
  * raw line is tried too for strings the stripper would eat (underscores).
  */
 function noteContainsExact(n: LocalNote, phrase: string): boolean {
-  const says = textMatcher(phrase);
-  if (says(n.title) || says(indexedPlaceText(n))) return true;
-  for (const tag of effectiveNoteTags(n)) if (says(tag)) return true;
-  for (const line of indexedBodyText(n).split(/\r?\n/)) {
-    if (says(stripToPlainText(line)) || says(line)) return true;
-  }
-  return false;
+  return noteContainsWithMatcher(n, textMatcher(phrase, true));
 }
 
 /**
@@ -53,8 +61,8 @@ export function noteMatchesStrictTerms(n: LocalNote, query: string): boolean {
 
 /**
  * Shared list search over a candidate array: ranked MiniSearch AND hits first, then multi-term
- * substring and compound-split matches (`notesHolding`) and optional date hits. Quoted phrases and
- * single punctuated tokens stay strict. Used by `NotesView` and the desktop bridge host.
+ * substring, compound-split (`notesHolding`) and date hits; quoted phrases stay strict. Used by
+ * `NotesView` and the desktop bridge; only the view sets `allowAdvanced` (`tag:work -draft`).
  */
 export function filterNotesByListSearch(
   query: string,
@@ -63,47 +71,78 @@ export function filterNotesByListSearch(
     dated?: ReadonlySet<string>;
     isGated?: (n: LocalNote) => boolean;
     compareFallback?: (a: LocalNote, b: LocalNote) => number;
+    allowAdvanced?: boolean;
+    folderPaths?: ReadonlyMap<string, string>;
+    byId?: ReadonlyMap<string, LocalNote>;
+    unordered?: boolean;
   },
 ): LocalNote[] {
+  if (opts?.allowAdvanced && hasAdvancedQuerySyntax(query)) {
+    const engine = searchQueryModule();
+    if (!engine) {
+      requestSearchQuery();
+      return [];
+    }
+    const { isGated, folderPaths, compareFallback } = opts;
+    if (opts.unordered) return engine.filterByQuery(query, list, { isGated, folderPaths });
+    return engine.filterByQuery(query, list, { isGated, folderPaths, compareFallback, rank: searchNotes });
+  }
   const terms = parseSearchQuery(query);
   const dated = opts?.dated;
   if (terms.length === 0 && !dated?.size) return [];
 
-  const hitIds = searchNotes(query);
-  const byId = new Map(list.map((n) => [n.id, n] as const));
-  const ordered: LocalNote[] = [];
-  for (const id of hitIds) {
-    const hit = byId.get(id);
-    if (hit) ordered.push(hit);
-  }
+  const hitIds = searchNotes(query, opts?.unordered);
   const ranked = new Set(hitIds);
-  const holding = notesHolding(query);
-  const extra = list.filter((n) => (holding.has(n.id) || Boolean(dated?.has(n.id))) && !ranked.has(n.id));
-  if (opts?.compareFallback) extra.sort(opts.compareFallback);
-  ordered.push(...extra);
+  // Every live indexed doc already hit: no note can exist in notesHolding outside ranked.
+  const indexSize = searchIndexSize();
+  const holding = indexSize > 0 && ranked.size >= indexSize ? null : notesHolding(query, ranked);
+  const extraHit = (n: LocalNote) => holding?.has(n.id) || dated?.has(n.id);
+  const ordered: LocalNote[] = [];
+  if (opts?.unordered) {
+    for (const n of list) if (ranked.has(n.id) || extraHit(n)) ordered.push(n);
+  } else {
+    let byId = opts?.byId;
+    if (!byId) {
+      const map = new Map<string, LocalNote>();
+      for (const n of list) map.set(n.id, n);
+      byId = map;
+    }
+    for (const id of hitIds) {
+      const hit = byId.get(id);
+      if (hit) ordered.push(hit);
+    }
+    if (holding?.size || dated?.size) {
+      const extra = list.filter((n) => !ranked.has(n.id) && extraHit(n));
+      if (extra.length > 1 && opts?.compareFallback) extra.sort(opts.compareFallback);
+      for (const n of extra) ordered.push(n);
+    }
+  }
 
   const isGated = opts?.isGated;
-  const strictTerms = terms.filter((t) => t.quoted || isPhraseQuery(t.raw));
+  const strictMatchers = terms
+    .filter((t) => t.quoted || isPhraseQuery(t.raw))
+    .map((t) => textMatcher(t.raw, t.quoted));
   const gatedMatch = isGated ? queryMatchesFields(query) : null;
   const filtered = ordered.filter((n) => {
     if (dated?.has(n.id)) return true;
     const gated = Boolean(isGated?.(n));
     if (gated && gatedMatch && !gatedMatch([n.title, ...n.tags])) return false;
-    if (strictTerms.length > 0) {
+    if (strictMatchers.length > 0) {
       const safe = gated ? gatedSearchCopy(n) : n;
-      for (const term of strictTerms) {
-        if (!noteContainsExact(safe, term.raw)) return false;
+      for (const says of strictMatchers) {
+        if (!noteContainsWithMatcher(safe, says)) return false;
       }
     }
     return true;
   });
 
-  if (terms.length >= 2 && !terms.some((t) => t.quoted)) {
+  if (!opts?.unordered && terms.length >= 2 && !terms.some((t) => t.quoted) && isPhraseQuery(query)) {
+    const saysPhrase = textMatcher(query);
     const exact: LocalNote[] = [];
     const rest: LocalNote[] = [];
     for (const n of filtered) {
       const safe = isGated?.(n) ? gatedSearchCopy(n) : n;
-      if (noteSaysPhrase(safe, query)) exact.push(n);
+      if (noteContainsWithMatcher(safe, saysPhrase)) exact.push(n);
       else rest.push(n);
     }
     return [...exact, ...rest];
@@ -152,7 +191,6 @@ export function compareNotes(
       const db = entryDayOf(b);
       cmp = da < db ? -1 : da > db ? 1 : 0;
     }
-    if (cmp === 0) cmp = a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : 0;
   } else {
     const ea = editedAtOf(a);
     const eb = editedAtOf(b);

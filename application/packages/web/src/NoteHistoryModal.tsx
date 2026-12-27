@@ -1,3 +1,6 @@
+import { TaskVersionPreview, versionState } from './tasks/TaskVersionPreview';
+import type { TaskPort } from './notesView/useStandalone';
+import { isStandaloneType } from './tasks/standaloneType';
 import { Suspense, useEffect, useMemo, useState } from 'react';
 import { lazyPart } from './chunkLoad';
 import { Trans, useTranslation } from 'react-i18next';
@@ -18,6 +21,7 @@ import { vaultContent, vaultToMarkdown } from './vaultFields';
 import { linkDomain, linkExportMarkdown, parseLinkBody } from './linkBody';
 import { trackerHeading, trackerRows } from './trackerExport';
 import { trackerContent } from './editStamp';
+import { useSpaces } from './SpacesContext';
 import { loadLocalSettings } from './userSettings';
 import { deleteReplacedCopies, deleteReplacedCopy, listReplacedCopies, REPLACED_COPY_DAYS } from './replacedCopies';
 import { vaultVersionChanges } from './vaultVersionDiff';
@@ -53,18 +57,18 @@ const VaultVersionPreview = lazyPart(() => import('./VaultVersionPreview').then(
  * Each entry has a trash button, and the list head deletes them all: the
  * server versions (every device) and the copies this device kept.
  */
-const VAULT_TYPES: ReadonlySet<NoteType> = new Set(['login', 'card', 'ssh-key', 'identity', 'wifi', 'persona']);
+const VAULT_TYPES: ReadonlySet<NoteType> = new Set(['login', 'card', 'ssh-key', 'identity', 'wifi', 'persona', 'custom']);
 const ROW_TYPES: ReadonlySet<NoteType> = new Set([...VAULT_TYPES, 'contact']);
 
 /** A body as a person reads it: a contact as its fields in markdown, a
  *  bookmark as its link, a journal entry with its tracker values under the
  *  text, as an export prints them, anything else as written. */
-function readableBody(type: NoteType, body: string, trackers?: Record<string, unknown>): string {
+function readableBody(type: NoteType, body: string, trackers?: Record<string, unknown>, showTrackers = true): string {
   if (type === 'contact') {
     const content = vaultContent({ type, body });
     return content ? vaultToMarkdown(content) : body;
   }
-  if (type === 'journal' && trackers) {
+  if (showTrackers && type === 'journal' && trackers) {
     const settings = loadLocalSettings();
     const rows = trackerRows(trackers, settings.trackerSettings, settings.trackerSettings.customTrackers, settings.factors);
     if (rows.length === 0) return body;
@@ -95,6 +99,7 @@ function copyAsVersion(c: ReplacedCopy, type: NoteType): NoteVersion {
   return {
     id: COPY_PREFIX + c.id,
     noteId: c.noteId,
+    type: c.type,
     createdAt: c.at,
     title: c.title,
     body: c.body,
@@ -105,6 +110,13 @@ function copyAsVersion(c: ReplacedCopy, type: NoteType): NoteVersion {
     ...(type === 'identity' ? { identity: c.trackers?.identity ?? null } : {}),
     ...(type === 'wifi' ? { wifi: c.trackers?.wifi ?? null } : {}),
     ...(type === 'persona' ? { persona: c.trackers?.persona ?? null } : {}),
+    ...(type === 'custom'
+      ? {
+          custom: c.trackers?.custom ?? null,
+          vaultExpiry: c.trackers?.vaultExpiry ?? null,
+          vaultExpiryAlerts: c.trackers?.vaultExpiryAlerts ?? null,
+        }
+      : {}),
     ...(type === 'journal' && c.trackers ? { trackers: trackerContent(c.trackers) } : {}),
     ...(c.by === 'totp' ? { localReason: 'totp' as const } : {}),
     bodyBytes: computeSnapshotTotalSize(c.title, c.body, c.tags),
@@ -124,7 +136,8 @@ const noop = () => {
 
 type Props = {
   noteId: string;
-  /** The live note's type: a snapshot does not record it. */
+  /** Older snapshots may omit their type. */
+  taskContext?: { row: LocalNote; port: TaskPort };
   noteType: NoteType;
   supabase: SupabaseClient;
   encryptionKey: Uint8Array;
@@ -145,11 +158,14 @@ type Props = {
   /** After Delete all: the next edit starts a new version session, so the
    *  state it replaces is kept even when a deleted version held the same. */
   onHistoryCleared?: () => void;
+  /** Whether tracker values are shown in journal history previews. */
+  showTrackers?: boolean;
 };
 
 export function NoteHistoryModal({
   noteId,
   noteType,
+  taskContext,
   supabase,
   encryptionKey,
   serverHistory,
@@ -160,8 +176,11 @@ export function NoteHistoryModal({
   doodleVersion,
   onOpenSync,
   onHistoryCleared,
+  showTrackers,
 }: Props) {
   const { t } = useTranslation('billing');
+  const { trackersVisible } = useSpaces();
+  const trackersShown = showTrackers ?? trackersVisible;
   const isPhone = useIsSmallScreen();
   const localTruth = useLocalTruthOnly();
   const [versions, setVersions] = useState<NoteVersion[] | null>(null);
@@ -173,7 +192,7 @@ export function NoteHistoryModal({
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   // Drawings, Canvases, and Doodles have no prose diff: their versions are visual previews.
-  const canCompare = !VAULT_TYPES.has(noteType) && noteType !== 'drawing' && noteType !== 'canvas' && noteType !== 'doodle';
+  const textFormat = !isStandaloneType(noteType) && !VAULT_TYPES.has(noteType) && noteType !== 'drawing' && noteType !== 'canvas' && noteType !== 'doodle';
   // On by default where the two sides fit next to each other (the lg width
   // the layout below switches at); a narrow screen opens on the preview.
   const [compare, setCompare] = useState(() => window.matchMedia?.('(min-width: 1024px)').matches ?? false);
@@ -219,7 +238,7 @@ export function NoteHistoryModal({
   }, [noteId, noteType, supabase, encryptionKey, serverListed, reload]);
 
   useEffect(() => {
-    if (!compare || current) return;
+    if (!compare || current || !textFormat) return;
     let cancelled = false;
     void getNote(noteId).then((n) => {
       if (!cancelled && n) setCurrent(n);
@@ -227,7 +246,7 @@ export function NoteHistoryModal({
     return () => {
       cancelled = true;
     };
-  }, [compare, current, noteId]);
+  }, [compare, current, noteId, textFormat]);
 
   useEffect(() => {
     if (!compare || !olderEditor || !currentEditor || olderEditor.isDestroyed || currentEditor.isDestroyed) return;
@@ -267,6 +286,8 @@ export function NoteHistoryModal({
 
   const selectedIndex = versions?.findIndex((v) => v.id === selectedId) ?? -1;
   const selected = versions?.[selectedIndex] ?? null;
+  const preview = versionState(noteType, selected, taskContext);
+  const canCompare = textFormat && !preview && !isStandaloneType(current?.type);
   const comparing = compare && canCompare && !!selected && !!current;
   const titleChanged = comparing && selected.title.trim() !== current.title.trim();
   const tagsChanged = comparing && [...selected.tags].sort().join('\n') !== [...current.tags].sort().join('\n');
@@ -333,7 +354,7 @@ export function NoteHistoryModal({
   ) : null;
 
   async function handleRestore() {
-    if (!selected || busy) return;
+    if (!selected || busy || preview?.blocked) return;
     setBusy(true);
     try {
       await onRestore(selected);
@@ -529,7 +550,7 @@ export function NoteHistoryModal({
                       </span>
                       {titleChanged && <span className="rounded bg-pn/10 px-1.5 py-0.5 text-pn-soft">{t('history.titleChanged')}</span>}
                       {tagsChanged && <span className="rounded bg-pn/10 px-1.5 py-0.5 text-pn-soft">{t('history.tagsChanged')}</span>}
-                      {noteType === 'journal' && selected.trackers === undefined && <span className="text-pn-muted">{t('history.trackersNotRecorded')}</span>}
+                      {trackersShown && noteType === 'journal' && selected.trackers === undefined && <span className="text-pn-muted">{t('history.trackersNotRecorded')}</span>}
                       <span className="ms-auto inline-flex flex-wrap gap-x-3 gap-y-1 text-pn-muted">
                         <span><del className="pn-diff-del">{t('history.onlyInVersion')}</del></span>
                         <span><ins className="pn-diff-ins">{t('history.onlyInCurrent')}</ins></span>
@@ -544,7 +565,7 @@ export function NoteHistoryModal({
                           {t('history.thisVersion')}
                         </div>
                         <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-4">
-                          <Editor key={selected.id} value={readableBody(noteType, selected.body, selected.trackers)} onChange={noop} readOnly preview onReady={setOlderEditor} />
+                          <Editor key={selected.id} value={readableBody(noteType, selected.body, selected.trackers, trackersShown)} onChange={noop} readOnly preview onReady={setOlderEditor} />
                         </div>
                       </section>
                       <section
@@ -555,14 +576,16 @@ export function NoteHistoryModal({
                           {t('history.currentNote')}
                         </div>
                         <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-4">
-                          <Editor key="current" value={readableBody(noteType, current.body, selected.trackers && trackerContent(current.trackers))} onChange={noop} readOnly preview onReady={setCurrentEditor} />
+                          <Editor key="current" value={readableBody(noteType, current.body, selected.trackers && trackerContent(current.trackers), trackersShown)} onChange={noop} readOnly preview onReady={setCurrentEditor} />
                         </div>
                       </section>
                     </div>
                   </>
                 ) : (
                 <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-4">
-                  {ROW_TYPES.has(noteType) ? (
+                  {preview ? (
+                    <TaskVersionPreview state={preview} context={taskContext} />
+                  ) : ROW_TYPES.has(noteType) ? (
                     <Suspense fallback={null}>
                       <VaultVersionPreview key={selected.id} version={selected} type={noteType} before={versions?.[selectedIndex + 1] ?? null} />
                     </Suspense>
@@ -572,12 +595,12 @@ export function NoteHistoryModal({
                     <div key={selected.id} className="contents">{canvasVersion(selected.body)}</div>
                   ) : noteType === 'doodle' && doodleVersion ? (
                     <div key={selected.id} className="contents">{doodleVersion(selected.body)}</div>
-                  ) : readableBody(noteType, selected.body, selected.trackers).trim() ? (
-                    <Editor key={selected.id} value={readableBody(noteType, selected.body, selected.trackers)} onChange={noop} readOnly preview />
+                  ) : readableBody(noteType, selected.body, selected.trackers, trackersShown).trim() ? (
+                    <Editor key={selected.id} value={readableBody(noteType, selected.body, selected.trackers, trackersShown)} onChange={noop} readOnly preview />
                   ) : (
                     <div className="text-pn-muted italic">{t('history.emptyBody')}</div>
                   )}
-                  {noteType === 'journal' && selected.trackers === undefined && (
+                  {trackersShown && noteType === 'journal' && selected.trackers === undefined && (
                     <p className="mt-3 text-small text-pn-muted">{t('history.trackersNotRecorded')}</p>
                   )}
                 </div>
@@ -587,7 +610,7 @@ export function NoteHistoryModal({
                   <Button
                     action="restore"
                     onClick={() => void handleRestore()}
-                    disabled={busy}
+                    disabled={busy || preview?.blocked}
                     className="whitespace-nowrap"
                   >
                     {busy ? t('history.restoring') : t('shell:contextMenu.restore')}

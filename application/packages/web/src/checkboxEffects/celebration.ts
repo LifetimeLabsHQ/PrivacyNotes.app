@@ -1,19 +1,49 @@
 import type { CheckboxEffectId } from '../checkboxEffectsCatalog';
 import {
   addP,
-  EFFECT_SCALE,
+  trace,
   PN_COLORS,
   rnd,
   pick,
   drawStar4,
   drawHeart,
   type EffectContext,
+  type Particle,
 } from './engine';
+import { accents, fitRise, smoothStep } from './motion';
+
+function fireworkMotion(drag: number, gravity: number, length: number) {
+  return (p: Particle, dt: number) => {
+    const decay = Math.pow(drag, dt);
+    p.vx! *= decay;
+    p.vy = p.vy! * decay + gravity * dt;
+    p.x! += p.vx! * dt;
+    p.y! += p.vy! * dt;
+    trace(p, p.x!, p.y!, length);
+  };
+}
+
+function drawTrail(c: CanvasRenderingContext2D, p: Particle, style: (fraction: number, last: boolean) => void) {
+  const trail = p.trail!;
+  for (let j = 1; j < trail.length; j++) {
+    style(j / trail.length, j === trail.length - 1);
+    c.lineCap = 'round';
+    c.beginPath();
+    c.moveTo(trail[j - 1]![0], trail[j - 1]![1]);
+    c.lineTo(trail[j]![0], trail[j]![1]);
+    c.stroke();
+  }
+}
 
 export function playCelebrationEffect(id: CheckboxEffectId, ctx: EffectContext): void {
-  const { x, y, rect, rowWidth, light, vibrant } = ctx;
+  const fx = accents(ctx);
+  const { x, y, rim, rowWidth, light, vibrant } = ctx;
 
   if (id === 'confetti') {
+    const lift = fitRise(ctx, 106, 7) / 106;
+    const spread = Math.min(1, ctx.spaceBefore / 81);
+    fx.sweep('rose', 0.03, 0.52, [x, y], [x - 29 * spread, y - 48 * lift], [x - 34 * spread, y - 15 * lift], 2.1);
+    fx.sweep('gold', 0.08, 0.59, [x, y], [x + 20, y - 59 * lift], [x + 37, y - 22 * lift], 1.8);
     // Crisp celebratory pop flash right at the checkbox
     addP({
       life: 0.22,
@@ -33,7 +63,7 @@ export function playCelebrationEffect(id: CheckboxEffectId, ctx: EffectContext):
     for (let i = 0; i < 26; i++) {
       const a = (i / 26) * Math.PI * 2 + rnd(-0.22, 0.22);
       const reach = rnd(26, 72);
-      const dx = Math.cos(a) * reach;
+      const dx = Math.cos(a) * reach * (Math.cos(a) < 0 ? spread : 1);
       const dy = Math.sin(a) * reach - rnd(14, 34);
       const drop = rnd(36, 66);
       const sz = rnd(5.2, 8.2);
@@ -50,11 +80,11 @@ export function playCelebrationEffect(id: CheckboxEffectId, ctx: EffectContext):
         update(p, dt, t) {
           const o = 1 - Math.pow(1 - t, 3);
           p.x = x + dx * o + Math.sin(p.ph! + t * 8) * 5 * t;
-          p.y = y + dy * o + drop * t * t;
+          p.y = y + dy * o * (dy < 0 ? lift : 1) + drop * t * t;
           p.rot = (p.rot ?? 0) + (p.spin ?? 0) * dt;
         },
         draw(c, p, t) {
-          c.globalAlpha = t < 0.68 ? 0.98 : (1 - t) / 0.32;
+          c.globalAlpha = smoothStep(t, 0.053) * smoothStep(1 - t, 0.32) * 0.98;
           c.translate(p.x!, p.y!);
           c.rotate(p.rot!);
           const flip = Math.cos(t * 13 + i);
@@ -69,7 +99,7 @@ export function playCelebrationEffect(id: CheckboxEffectId, ctx: EffectContext):
             c.fill();
           } else {
             c.scale(1, Math.max(0.16, Math.abs(flip)));
-            c.fillStyle = flip > 0 ? p.col! : '#fff9db';
+            c.fillStyle = flip > 0 ? p.col! : light ? '#d99722' : '#fff9db';
             c.beginPath();
             c.roundRect(-p.sz! / 2, -p.h! / 2, p.sz!, p.h!, 1);
             c.fill();
@@ -80,8 +110,8 @@ export function playCelebrationEffect(id: CheckboxEffectId, ctx: EffectContext):
     return;
   }
 
-  // UPGRADED FIREWORKS: 3 grand staggered chrysanthemum shells with inner/outer rings + crackling gold willow tips
   if (id === 'fireworks') {
+    const launch = fitRise(ctx, 51, 13) / 51;
     // High-fidelity choreographed pyrotechnic triad:
     // 1. Golden Brocade Weeping Willow + crimson pistil core
     // 2. 3D-projected Dual-Tone Sapphire/Violet Chrysanthemum + silver strobe crackles
@@ -141,10 +171,11 @@ export function playCelebrationEffect(id: CheckboxEffectId, ctx: EffectContext):
 
     shells.forEach((sh, idx) => {
       const bx = x + sh.ox + rnd(-3, 3);
-      const by = y + sh.oy + rnd(-3, 3);
+      const by = y + (sh.oy + rnd(-3, 3)) * launch;
       const ctrlX = x + sh.arcX;
-      const ctrlY = y + sh.oy * 0.48;
+      const ctrlY = y + (by - y) * 0.48;
 
+      fx.ripple(idx === 1 ? 'iris' : 'gold', sh.delay + sh.launchLife, 0.27, bx, by, 13, 13);
       // Ballistic curved mortar rocket with glittering golden tail
       addP({
         life: sh.launchLife,
@@ -155,8 +186,7 @@ export function playCelebrationEffect(id: CheckboxEffectId, ctx: EffectContext):
           const u = 1 - e;
           p.x = u * u * x + 2 * u * e * ctrlX + e * e * bx;
           p.y = u * u * y + 2 * u * e * ctrlY + e * e * by;
-          p.trail!.push([p.x, p.y]);
-          if (p.trail!.length > 11) p.trail!.shift();
+          trace(p, p.x, p.y, 11);
         },
         draw(c, p, t) {
           const tr = p.trail!;
@@ -230,31 +260,17 @@ export function playCelebrationEffect(id: CheckboxEffectId, ctx: EffectContext):
                 vx: Math.cos(a) * sp,
                 vy: Math.sin(a) * sp,
                 trail: [[bx, by]],
-                update(p, dt) {
-                  p.vx! *= Math.pow(0.11, dt);
-                  p.vy = p.vy! * Math.pow(0.11, dt) + 76 * dt;
-                  p.x! += p.vx! * dt;
-                  p.y! += p.vy! * dt;
-                  p.trail!.push([p.x!, p.y!]);
-                  if (p.trail!.length > 13) p.trail!.shift();
-                },
+                update: fireworkMotion(0.11, 76, 13),
                 draw(c, p, t) {
                   const shimmer = t > 0.5 ? 0.65 + 0.35 * Math.sin(t * 58 + i * 2.1) : 1;
                   const al = Math.max(0, (1 - Math.pow(t, 1.7)) * shimmer);
-                  const tr = p.trail!;
-                  for (let j = 1; j < tr.length; j++) {
-                    const f = j / tr.length;
+                  drawTrail(c, p, (f) => {
                     c.globalAlpha = al * f * 0.92;
-                    c.strokeStyle = f > 0.78 ? '#fffbeb' : f > 0.42 ? sh.main : sh.mid;
+                    c.strokeStyle = !light && f > 0.78 ? '#fffbeb' : f > 0.42 ? sh.main : sh.mid;
                     c.lineWidth = (0.65 + f * 1.45) * (1 - t * 0.35);
-                    c.lineCap = 'round';
-                    c.beginPath();
-                    c.moveTo(tr[j - 1]![0], tr[j - 1]![1]);
-                    c.lineTo(tr[j]![0], tr[j]![1]);
-                    c.stroke();
-                  }
+                  });
                   c.globalAlpha = al;
-                  c.fillStyle = '#ffffff';
+                  c.fillStyle = light ? sh.main : '#ffffff';
                   c.beginPath();
                   c.arc(p.x!, p.y!, Math.max(0.5, 1.45 * (1 - t * 0.45)), 0, Math.PI * 2);
                   c.fill();
@@ -272,30 +288,16 @@ export function playCelebrationEffect(id: CheckboxEffectId, ctx: EffectContext):
                 vx: Math.cos(a) * sp,
                 vy: Math.sin(a) * sp,
                 trail: [[bx, by]],
-                update(p, dt) {
-                  p.vx! *= Math.pow(0.08, dt);
-                  p.vy = p.vy! * Math.pow(0.08, dt) + 52 * dt;
-                  p.x! += p.vx! * dt;
-                  p.y! += p.vy! * dt;
-                  p.trail!.push([p.x!, p.y!]);
-                  if (p.trail!.length > 7) p.trail!.shift();
-                },
+                update: fireworkMotion(0.08, 52, 7),
                 draw(c, p, t) {
                   const al = Math.max(0, 1 - Math.pow(t, 1.5));
-                  const tr = p.trail!;
-                  for (let j = 1; j < tr.length; j++) {
-                    const f = j / tr.length;
+                  drawTrail(c, p, (f) => {
                     c.globalAlpha = al * f;
                     c.strokeStyle = sh.core;
                     c.lineWidth = 0.8 + f * 1.2;
-                    c.lineCap = 'round';
-                    c.beginPath();
-                    c.moveTo(tr[j - 1]![0], tr[j - 1]![1]);
-                    c.lineTo(tr[j]![0], tr[j]![1]);
-                    c.stroke();
-                  }
+                  });
                   c.globalAlpha = al;
-                  c.fillStyle = '#fff1f2';
+                  c.fillStyle = light ? sh.core : '#fff1f2';
                   c.beginPath();
                   c.arc(p.x!, p.y!, 1.35, 0, Math.PI * 2);
                   c.fill();
@@ -326,33 +328,19 @@ export function playCelebrationEffect(id: CheckboxEffectId, ctx: EffectContext):
                 vy: y3 * sp * 0.94,
                 sz: depth,
                 trail: [[bx, by]],
-                update(p, dt) {
-                  p.vx! *= Math.pow(0.075, dt);
-                  p.vy = p.vy! * Math.pow(0.075, dt) + 64 * dt;
-                  p.x! += p.vx! * dt;
-                  p.y! += p.vy! * dt;
-                  p.trail!.push([p.x!, p.y!]);
-                  if (p.trail!.length > 10) p.trail!.shift();
-                },
+                update: fireworkMotion(0.075, 64, 10),
                 draw(c, p, t) {
                   const d = p.sz ?? 1;
-                  const strobe = t > 0.58 ? (Math.sin(t * 78 + i * 3.7) > -0.15 ? 1 : 0.16) : 1;
+                  const strobe = t > 0.58 ? 0.74 + 0.26 * Math.sin(t * 32 + i * 3.7) : 1;
                   const al = Math.max(0, (1 - Math.pow(t, 1.65)) * strobe * Math.min(1, d));
-                  const tr = p.trail!;
                   const bodyCol = t > 0.45 && outerRing ? sh.mid : outerRing ? sh.main : sh.core;
-                  for (let j = 1; j < tr.length; j++) {
-                    const f = j / tr.length;
+                  drawTrail(c, p, (f, last) => {
                     c.globalAlpha = al * f;
-                    c.strokeStyle = j === tr.length - 1 ? '#ffffff' : bodyCol;
+                    c.strokeStyle = !light && last ? '#ffffff' : bodyCol;
                     c.lineWidth = (0.75 + f * 1.45) * d * (1 - t * 0.35);
-                    c.lineCap = 'round';
-                    c.beginPath();
-                    c.moveTo(tr[j - 1]![0], tr[j - 1]![1]);
-                    c.lineTo(tr[j]![0], tr[j]![1]);
-                    c.stroke();
-                  }
+                  });
                   c.globalAlpha = al;
-                  c.fillStyle = '#ffffff';
+                  c.fillStyle = light ? bodyCol : '#ffffff';
                   if (t > 0.55 && i % 2 === 0 && strobe > 0.5) {
                     drawStar4(c, p.x!, p.y!, 2.9 * d, 0.7);
                   } else {
@@ -394,30 +382,16 @@ export function playCelebrationEffect(id: CheckboxEffectId, ctx: EffectContext):
               vy: Math.sin(a) * sp,
               col,
               trail: [[bx, by]],
-              update(p, dt) {
-                p.vx! *= Math.pow(0.14, dt);
-                p.vy = p.vy! * Math.pow(0.14, dt) + 56 * dt;
-                p.x! += p.vx! * dt;
-                p.y! += p.vy! * dt;
-                p.trail!.push([p.x!, p.y!]);
-                if (p.trail!.length > 9) p.trail!.shift();
-              },
+              update: fireworkMotion(0.14, 56, 9),
               draw(c, p, t) {
                 const al = Math.max(0, 1 - t * 0.35);
-                const tr = p.trail!;
-                for (let j = 1; j < tr.length; j++) {
-                  const f = j / tr.length;
+                drawTrail(c, p, (f, last) => {
                   c.globalAlpha = al * f;
-                  c.strokeStyle = j > tr.length - 2 ? '#ffffff' : p.col!;
+                  c.strokeStyle = !light && last ? '#ffffff' : p.col!;
                   c.lineWidth = (1.1 + f * 1.5) * (1 - t * 0.2);
-                  c.lineCap = 'round';
-                  c.beginPath();
-                  c.moveTo(tr[j - 1]![0], tr[j - 1]![1]);
-                  c.lineTo(tr[j]![0], tr[j]![1]);
-                  c.stroke();
-                }
+                });
                 c.globalAlpha = al;
-                c.fillStyle = '#ffffff';
+                c.fillStyle = light ? p.col! : '#ffffff';
                 c.beginPath();
                 c.arc(p.x!, p.y!, 1.8, 0, Math.PI * 2);
                 c.fill();
@@ -437,30 +411,16 @@ export function playCelebrationEffect(id: CheckboxEffectId, ctx: EffectContext):
                     vy: Math.sin(ka) * ksp,
                     col: k % 2 === 0 ? p.col! : '#fef08a',
                     trail: [[sx, sy]],
-                    update(p2, dt) {
-                      p2.vx! *= Math.pow(0.12, dt);
-                      p2.vy = p2.vy! * Math.pow(0.12, dt) + 62 * dt;
-                      p2.x! += p2.vx! * dt;
-                      p2.y! += p2.vy! * dt;
-                      p2.trail!.push([p2.x!, p2.y!]);
-                      if (p2.trail!.length > 6) p2.trail!.shift();
-                    },
+                    update: fireworkMotion(0.12, 62, 6),
                     draw(c, p2, t2) {
                       const al2 = Math.max(0, 1 - Math.pow(t2, 1.5));
-                      const tr2 = p2.trail!;
-                      for (let j = 1; j < tr2.length; j++) {
-                        const f = j / tr2.length;
+                      drawTrail(c, p2, (f) => {
                         c.globalAlpha = al2 * f;
                         c.strokeStyle = p2.col!;
                         c.lineWidth = 0.65 + f * 0.9;
-                        c.lineCap = 'round';
-                        c.beginPath();
-                        c.moveTo(tr2[j - 1]![0], tr2[j - 1]![1]);
-                        c.lineTo(tr2[j]![0], tr2[j]![1]);
-                        c.stroke();
-                      }
+                      });
                       c.globalAlpha = al2;
-                      c.fillStyle = '#ffffff';
+                      c.fillStyle = light ? p2.col! : '#ffffff';
                       c.beginPath();
                       c.arc(p2.x!, p2.y!, 1.15 * (1 - t2 * 0.4), 0, Math.PI * 2);
                       c.fill();
@@ -477,6 +437,8 @@ export function playCelebrationEffect(id: CheckboxEffectId, ctx: EffectContext):
   }
 
   if (id === 'sparkles') {
+    fx.arc('iris', 0.05, 0.67, x, y - 4, 22, 19, 2.9, 2.5);
+    fx.shine('gold', 0.45, x + 14, y - 19, 6.5, 0.42);
     // Shimmering warm golden aura at checkbox
     addP({
       life: 0.45,
@@ -500,9 +462,9 @@ export function playCelebrationEffect(id: CheckboxEffectId, ctx: EffectContext):
       : ['#ffd43b', '#ffe066', '#74c0fc', '#c084fc', '#67e8f9', '#f472b6'];
     for (let i = 0; i < 18; i++) {
       const a = (i / 18) * Math.PI * 2 + rnd(-0.22, 0.22);
-      const d = rnd(10, 44);
+      const d = rnd(10, 44) * Math.min(1, ctx.maxRadius / 52);
       const sx = x + Math.cos(a) * d;
-      const sy = y + Math.sin(a) * d - rnd(2, 12);
+      const sy = y + Math.sin(a) * d - rnd(2, 12) * Math.min(1, ctx.spaceAbove / 70);
       const mr = i % 3 === 0 ? rnd(7.5, 11.5) : rnd(3.5, 6.8);
       const col = pal[i % pal.length]!;
       addP({
@@ -555,13 +517,15 @@ export function playCelebrationEffect(id: CheckboxEffectId, ctx: EffectContext):
   }
 
   if (id === 'popper') {
+    const lift = Math.sqrt(fitRise(ctx, 100, 8) / 100);
+    fx.fan('gold', 0, x + 2, y - 1, -0.7, 1.14, 23, 5);
     // Festive striped party popper cone recoiling at the checkbox as it fires!
     addP({
       life: 0.78,
       draw(c, _p, t) {
         const kick = t < 0.14 ? Math.sin((t / 0.14) * Math.PI) * 5 : 0;
-        const alpha = t < 0.62 ? 1 : (1 - t) / 0.38;
-        c.globalAlpha = alpha;
+        const alpha = smoothStep(1 - t, 0.38);
+        c.globalAlpha = smoothStep(t, 0.07) * alpha;
         c.save();
         c.translate(x - 3 - kick * 0.7, y + 3 + kick * 0.7);
         c.rotate(-0.68);
@@ -605,7 +569,7 @@ export function playCelebrationEffect(id: CheckboxEffectId, ctx: EffectContext):
         x: x + 3,
         y: y - 3,
         vx: Math.cos(a) * sp,
-        vy: Math.sin(a) * sp,
+        vy: Math.sin(a) * sp * lift,
         col: pick([...vibrant, '#ffd43b']),
         r: rnd(2.4, 4.4),
         rot: rnd(0, 6.28),
@@ -618,7 +582,7 @@ export function playCelebrationEffect(id: CheckboxEffectId, ctx: EffectContext):
           p.rot! += p.spin! * dt;
         },
         draw(c, p, t) {
-          c.globalAlpha = t < 0.68 ? 1 : (1 - t) / 0.32;
+          c.globalAlpha = smoothStep(t, 0.07) * smoothStep(1 - t, 0.32);
           c.translate(p.x!, p.y!);
           c.rotate(p.rot!);
           c.fillStyle = p.col!;
@@ -641,7 +605,7 @@ export function playCelebrationEffect(id: CheckboxEffectId, ctx: EffectContext):
         x: x + 3,
         y: y - 3,
         vx: Math.cos(a) * sp,
-        vy: Math.sin(a) * sp,
+        vy: Math.sin(a) * sp * lift,
         col: pick(vibrant),
         ph: rnd(0, 6.28),
         pts: [[x + 3, y - 3]],
@@ -655,7 +619,7 @@ export function playCelebrationEffect(id: CheckboxEffectId, ctx: EffectContext):
         },
         draw(c, p, t) {
           if (p.pts!.length < 2) return;
-          c.globalAlpha = t < 0.65 ? 0.96 : (1 - t) / 0.35;
+          c.globalAlpha = smoothStep(t, 0.07) * smoothStep(1 - t, 0.35) * 0.96;
           c.strokeStyle = p.col!;
           c.lineWidth = 2.4;
           c.lineCap = 'round';
@@ -673,6 +637,8 @@ export function playCelebrationEffect(id: CheckboxEffectId, ctx: EffectContext):
   }
 
   if (id === 'balloons') {
+    const height = fitRise(ctx, 98, 13) / 98;
+    const spread = Math.min(1, ctx.spaceBefore / 44);
     const pal = [
       { hi: '#ffc9c9', mid: '#fa5252', dark: '#c92a2a' },
       { hi: '#a5d8ff', mid: '#339af0', dark: '#1864ab' },
@@ -683,7 +649,7 @@ export function playCelebrationEffect(id: CheckboxEffectId, ctx: EffectContext):
     for (let i = 0; i < 5; i++) {
       const tone = pal[i % pal.length]!;
       const sp = (i - 2) * 14 + rnd(-3, 3);
-      const rise = rnd(66, 98);
+      const rise = rnd(66, 98) * height;
       const r = rnd(7.2, 9.6);
       const ph = rnd(0, 6.28);
       addP({
@@ -691,13 +657,14 @@ export function playCelebrationEffect(id: CheckboxEffectId, ctx: EffectContext):
         delay: i * 0.05,
         r,
         update(p, _dt, t) {
-          p.x = x + sp * Math.min(1, t * 2.1) + Math.sin(ph + t * 6.5) * 6.5;
+          const dx = sp * (1 - (1 - t) ** 3) + Math.sin(ph + t * 6.5) * 6.5 * smoothStep(t, 0.24);
+          p.x = x + (dx < 0 ? dx * spread : dx);
           p.y = y - rise * (1 - Math.pow(1 - t, 1.5));
         },
         draw(c, p, t) {
-          const g = Math.min(1, t / 0.16);
+          const g = smoothStep(t, 0.16) * (1 + 0.08 * Math.sin(Math.min(1, t / 0.32) * Math.PI));
           const tilt = Math.cos(ph + t * 6.5) * 0.14;
-          c.globalAlpha = t < 0.78 ? 0.96 : (1 - t) / 0.22;
+          c.globalAlpha = smoothStep(1 - t, 0.22) * 0.96;
           c.translate(p.x!, p.y!);
           c.rotate(tilt);
           c.scale(g, g);
@@ -741,6 +708,8 @@ export function playCelebrationEffect(id: CheckboxEffectId, ctx: EffectContext):
   }
 
   if (id === 'hearts') {
+    const height = fitRise(ctx, 86, 9) / 86;
+    const spread = Math.min(1, ctx.spaceBefore / 51);
     // Warm rosy bloom halo at the checkbox
     addP({
       life: 0.55,
@@ -766,19 +735,20 @@ export function playCelebrationEffect(id: CheckboxEffectId, ctx: EffectContext):
     for (let i = 0; i < 9; i++) {
       const tone = pal[i % pal.length]!;
       const sp = (i - 4) * 8 + rnd(-5, 5);
-      const rise = rnd(48, 86);
+      const rise = rnd(48, 86) * height;
       const ph = rnd(0, 6.28);
       addP({
         life: rnd(0.92, 1.28),
         delay: i * 0.038,
         sz: rnd(5.2, 8.6),
         update(p, _dt, t) {
-          p.x = x + sp * Math.min(1, t * 1.7) + Math.sin(ph + t * 7.5) * 6.5;
+          const dx = sp * Math.sin(Math.min(1, t / 0.72) * Math.PI / 2) + Math.sin(ph + t * 7.5) * 6.5 * smoothStep(t, 0.22);
+          p.x = x + (dx < 0 ? dx * spread : dx);
           p.y = y - rise * (1 - Math.pow(1 - t, 1.55));
         },
         draw(c, p, t) {
-          const pop = t < 0.16 ? 0.3 + 0.85 * (t / 0.16) : t < 0.28 ? 1.15 - 0.15 * ((t - 0.16) / 0.12) : 1;
-          c.globalAlpha = t < 0.72 ? 0.96 : (1 - t) / 0.28;
+          const pop = t < 0.16 ? 1.15 * smoothStep(t, 0.16) : t < 0.28 ? 1.15 - 0.15 * ((t - 0.16) / 0.12) : 1;
+          c.globalAlpha = smoothStep(1 - t, 0.28) * 0.96;
           c.translate(p.x!, p.y!);
           c.rotate(Math.sin(ph + t * 7.5) * 0.22);
           c.scale(pop, pop);
@@ -799,9 +769,12 @@ export function playCelebrationEffect(id: CheckboxEffectId, ctx: EffectContext):
   }
 
   if (id === 'crown') {
+    const drop = fitRise(ctx, 16, rim + 17);
     // Sit the crown's base directly on the top edge of the checkbox with zero gap
-    const boxTopOffset = (rect.height || 16) / (2 * EFFECT_SCALE);
-    const seatBaseY = y - boxTopOffset + 0.6;
+    const seatBaseY = y - rim + 0.6;
+    fx.shine('gold', 0.32, x - 9, seatBaseY - 10, 4.8);
+    fx.shine('gold', 0.44, x + 1, seatBaseY - 15, 6);
+    fx.shine('gold', 0.56, x + 10, seatBaseY - 10, 4);
     addP({
       life: 0.96,
       draw(c, _p, t) {
@@ -810,15 +783,15 @@ export function playCelebrationEffect(id: CheckboxEffectId, ctx: EffectContext):
         let tilt = 0;
         if (t < 0.24) {
           const u = t / 0.24;
-          lift = (1 - u * u) * 16;
+          lift = (1 - u * u) * drop;
           tilt = (1 - u) * -0.15;
         } else if (t < 0.38) {
           const u = (t - 0.24) / 0.14;
           lift = Math.sin(u * Math.PI) * 3.0;
           tilt = Math.sin(u * Math.PI) * 0.05;
         }
-        const alpha = t < 0.74 ? 1 : (1 - t) / 0.26;
-        c.globalAlpha = alpha;
+        const alpha = smoothStep(1 - t, 0.26);
+        c.globalAlpha = smoothStep(t, 0.13) * alpha;
         c.translate(x, seatBaseY - lift);
         c.rotate(tilt);
 
@@ -945,6 +918,11 @@ export function playCelebrationEffect(id: CheckboxEffectId, ctx: EffectContext):
     const stageW = Math.max(42, Math.min(rowWidth, 160));
     const stageTop = y - 10;
     const stageH = 19;
+    const seam = leftEdge + stageW / 2;
+    fx.shine('gold', 0.27, seam, stageTop + 2, 5);
+    for (const edge of [leftEdge, leftEdge + stageW]) {
+      fx.sweep('gold', 0.49, 0.39, [seam, y + 6], [(seam + edge) / 2, y + 13], [edge, y + 7]);
+    }
     addP({
       life: 1.0,
       draw(c, _p, t) {
@@ -954,27 +932,25 @@ export function playCelebrationEffect(id: CheckboxEffectId, ctx: EffectContext):
           t < 0.34 ? ease(t / 0.34)
             : t < 0.5 ? 1
               : 1 - ease((t - 0.5) / 0.5);
-        const alpha = t < 0.8 ? 0.96 : (1 - t) / 0.2;
+        const alpha = smoothStep(1 - t, 0.2) * 0.96;
         const half = stageW * 0.505 * sweep;
         const pull = (1 - sweep) * 4.2;
-        c.globalAlpha = alpha;
+        c.globalAlpha = smoothStep(t, 0.1) * alpha;
 
         // Warm golden stage spotlight behind the parting curtains
         const spotAlpha = (1 - sweep * 0.65) * 0.32;
-        if (spotAlpha > 0.02) {
-          const grad = c.createRadialGradient(
-            leftEdge + stageW * 0.5,
-            stageTop + stageH * 0.48,
-            1.5,
-            leftEdge + stageW * 0.5,
-            stageTop + stageH * 0.5,
-            stageW * 0.5,
-          );
-          grad.addColorStop(0, `rgba(255, 224, 102, ${spotAlpha})`);
-          grad.addColorStop(1, 'rgba(255, 224, 102, 0)');
-          c.fillStyle = grad;
-          c.fillRect(leftEdge, stageTop, stageW, stageH);
-        }
+        const grad = c.createRadialGradient(
+          leftEdge + stageW * 0.5,
+          stageTop + stageH * 0.48,
+          1.5,
+          leftEdge + stageW * 0.5,
+          stageTop + stageH * 0.5,
+          stageW * 0.5,
+        );
+        grad.addColorStop(0, `rgba(255, 224, 102, ${spotAlpha})`);
+        grad.addColorStop(1, 'rgba(255, 224, 102, 0)');
+        c.fillStyle = grad;
+        c.fillRect(leftEdge, stageTop, stageW, stageH);
 
         const drawDrape = (isRight: boolean) => {
           if (half < 1.5) return;
@@ -1088,12 +1064,13 @@ export function playCelebrationEffect(id: CheckboxEffectId, ctx: EffectContext):
       { main: light ? '#d6336c' : '#f06595', hi: '#ffdeeb', sgn: 1 },
       { main: light ? '#f59f00' : '#ffd43b', hi: '#fff9db', sgn: -1 },
     ];
+    fx.shine('rose', 0.33, x + 6 + span, y, 4.2);
     addP({
       life: 0.92,
       draw(c, _p, t) {
-        const head = Math.min(1, t / 0.45);
+        const head = smoothStep(t, 0.49);
         const tail = Math.max(0, (t - 0.28) / 0.72);
-        const alpha = t < 0.72 ? 0.96 : (1 - t) / 0.28;
+        const alpha = smoothStep(1 - t, 0.28) * 0.96;
         c.globalAlpha = alpha;
         // Draw intertwined satin ribbons with glossy specular center ridge
         for (const r of ribbons) {
@@ -1130,16 +1107,17 @@ export function playCelebrationEffect(id: CheckboxEffectId, ctx: EffectContext):
 
   // Peppermint swirl: glossy 3D wrapped peppermint candy spinning over the checkbox with crinkled wrapper twists!
   if (id === 'candyCane') {
+    fx.arc('rose', 0.08, 0.57, x, y - 2, 17, 17, 0.6, 3.8);
     addP({
       life: 0.96,
       draw(c, _p, t) {
-        const pop = t < 0.18 ? 0.35 + 0.78 * (t / 0.18) : t < 0.28 ? 1.13 - 0.13 * ((t - 0.18) / 0.1) : 1;
-        const alpha = t < 0.74 ? 0.98 : (1 - t) / 0.26 * 0.98;
+        const pop = t < 0.18 ? 1.13 * smoothStep(t, 0.18) : t < 0.28 ? 1.13 - 0.13 * ((t - 0.18) / 0.1) : 1;
+        const alpha = smoothStep(1 - t, 0.26) * 0.98;
         const r = 12.5 * pop;
         c.globalAlpha = alpha;
         c.save();
         c.translate(x, y - 5 * t);
-        c.rotate(t * Math.PI * 3.2);
+        c.rotate((1 - (1 - t) ** 2) * Math.PI * 3);
 
         // Translucent crinkled cellophane wrapper ends on left & right
         for (const sgn of [-1, 1] as const) {
@@ -1204,9 +1182,9 @@ export function playCelebrationEffect(id: CheckboxEffectId, ctx: EffectContext):
     const wireY = (f: number) => y - 10 + Math.sin(f * Math.PI) * 5.5;
     // Sagging dark holiday wire string
     addP({
-      life: 1.12,
+      life: 1.05 + (bulbs - 1) * 0.045,
       draw(c, _p, t) {
-        c.globalAlpha = t < 0.78 ? 0.85 : (1 - t) / 0.22 * 0.85;
+        c.globalAlpha = smoothStep(t, 0.09) * smoothStep(1 - t, 0.22) * 0.85;
         c.strokeStyle = light ? '#1e293b' : '#94a3b8';
         c.lineWidth = 1.35;
         c.beginPath();
@@ -1228,9 +1206,9 @@ export function playCelebrationEffect(id: CheckboxEffectId, ctx: EffectContext):
         life: 1.05,
         delay: i * 0.045,
         draw(c, _p, t) {
-          const fade = t < 0.76 ? 1 : (1 - t) / 0.24;
-          const flick = Math.sin(t * 24 + i * 1.9) > -0.35 ? 1 : 0.3;
-          c.globalAlpha = fade;
+          const fade = smoothStep(1 - t, 0.24);
+          const flick = 0.76 + 0.24 * Math.cos(t * 15 - i * 0.63);
+          c.globalAlpha = smoothStep(t, 0.09) * fade;
           // Dark green/brass screw socket hanging from wire
           c.fillStyle = '#334155';
           c.fillRect(bx - 1.6, wy - 0.5, 3.2, 2.8);
@@ -1238,7 +1216,7 @@ export function playCelebrationEffect(id: CheckboxEffectId, ctx: EffectContext):
           const glowR = 10.5 * (0.65 + flick * 0.45);
           const g = c.createRadialGradient(bx, wy + 6, 0.5, bx, wy + 6, glowR);
           g.addColorStop(0, `rgba(255, 255, 255, ${0.9 * flick})`);
-          g.addColorStop(0.35, col + (flick > 0.5 ? 'cc' : '44'));
+          g.addColorStop(0.35, col + Math.round(204 * flick).toString(16));
           g.addColorStop(1, 'rgba(255, 255, 255, 0)');
           c.fillStyle = g;
           c.beginPath();
@@ -1255,12 +1233,10 @@ export function playCelebrationEffect(id: CheckboxEffectId, ctx: EffectContext):
           c.closePath();
           c.fill();
           c.stroke();
-          if (flick > 0.5) {
-            c.fillStyle = '#ffffff';
-            c.beginPath();
-            c.arc(bx - 0.6, wy + 5.6, 1.15, 0, Math.PI * 2);
-            c.fill();
-          }
+          c.fillStyle = '#ffffff';
+          c.beginPath();
+          c.arc(bx - 0.6, wy + 5.6, 1.15, 0, Math.PI * 2);
+          c.fill();
         },
       });
     }
@@ -1269,21 +1245,23 @@ export function playCelebrationEffect(id: CheckboxEffectId, ctx: EffectContext):
 
   // Krusty Krab: shiny SpongeBob spatula flipping a detailed juicy Krabby Patty high into a 360-degree somersault!
   if (id === 'pattyFlip') {
+    const height = fitRise(ctx, 44, 18);
+    fx.arc('copper', 0.24, 0.52, x + 3, y - height - 2, 18, 15, 2.95, 3.65);
     addP({
       life: 1.04,
       draw(c, _p, t) {
-        const arc = Math.sin(t * Math.PI);
-        const by = y - 4 - 44 * arc;
-        const rot = t * Math.PI * 2;
-        const alpha = t < 0.8 ? 1 : (1 - t) / 0.2;
-        c.globalAlpha = alpha;
+        const arc = 4 * t * (1 - t);
+        const by = y - 4 - height * arc;
+        const rot = (0.4 * t + 0.6 * smoothStep(t, 1)) * Math.PI * 2;
+        const alpha = smoothStep(1 - t, 0.2);
+        c.globalAlpha = smoothStep(t, 0.08) * alpha;
 
         // Chrome slotted spatula flicking upward underneath at takeoff (0..0.38)
         if (t < 0.38) {
           const st = t / 0.38;
           const flick = Math.sin(st * Math.PI) * -0.55;
           c.save();
-          c.globalAlpha = t < 0.24 ? 1 : (0.38 - t) / 0.14;
+          c.globalAlpha = smoothStep(t, 0.08) * (t < 0.24 ? 1 : (0.38 - t) / 0.14);
           c.translate(x + 2, y + 6);
           c.rotate(flick);
           c.fillStyle = '#cbd5e1';

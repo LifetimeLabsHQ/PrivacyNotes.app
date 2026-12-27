@@ -122,6 +122,7 @@ export const HOTKEY_GROUPS: HotkeyGroup[] = [
       { commands: ['inlineCode'], label: 'Inline code', i18nKey: 'inlineCode', labelKey: 'editor:toolbar.inlineCode' },
       { commands: ['superscript'], label: 'Superscript', i18nKey: 'superscript', labelKey: 'editor:toolbar.superscript' },
       { commands: ['fontSizeIncrease', 'fontSizeDecrease'], label: 'Font size larger / smaller', i18nKey: 'fontSizeStep' },
+      { commands: ['formatPainter'], label: 'Format painter', i18nKey: 'formatPainter', labelKey: 'editor:toolbar.formatPainter' },
       // Short on purpose: the keys show the range, and a longer label wraps the
       // Ctrl+Shift range onto a second line of the printed sheet.
       { commands: ['headings'], range: true, label: 'Headings', i18nKey: 'headings' },

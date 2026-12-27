@@ -1,9 +1,11 @@
+import { isUuid } from './uuid';
+import { currentSchedule, standalonePrefix } from './tasks/standaloneSchedule';
 import type { LocalNote } from './db';
 import { notificationId, type ReminderItem } from './reminders';
 import { inSection } from './sectionLock';
-import { extractAllTasks } from './tasks';
-import { stripTaskReminders } from './taskReminderSyntax';
+import { extractDatedOpenTasksFromBody, stripTaskReminders } from './taskReminderSyntax';
 import { hasStructuredBody, stripToPlainText } from './notesViewUtils';
+import { extractAllTasks } from './tasks/extract';
 import type { View } from './views';
 
 /**
@@ -17,16 +19,33 @@ export const TASK_REMINDER_PREFIX = 'task:';
 
 /** Extract the parent note id from a `task:<noteId>:<hash>` reminder id, or null. */
 export function noteIdFromTaskReminderId(id: string): string | null {
+  if (id.startsWith(standalonePrefix)) {
+    const [, owner, index, extra] = id.split('/');
+    return isUuid(owner) && /^(0|[1-9]\d*)$/.test(index ?? '') && extra === undefined ? owner : null;
+  }
   if (!id.startsWith(TASK_REMINDER_PREFIX)) return null;
   const rest = id.slice(TASK_REMINDER_PREFIX.length);
   const sep = rest.indexOf(':');
   return sep > 0 ? rest.slice(0, sep) : null;
 }
 
-/**
- * Build `ReminderItem`s for every unchecked checkbox that carries a valid
- * `:remind[...]` token across the user's live notes.
- */
+// Text and its per-note ordinal survive edits above the line. Resolve that
+// same identity against the current body when the user opens an alert.
+function checkboxIdentity(noteId: string, text: string, counts: Map<string, number>) {
+  const title = stripToPlainText(stripTaskReminders(text)).trim();
+  const key = `${noteId}|${title}`;
+  const index = counts.get(key) ?? 0;
+  counts.set(key, index + 1);
+  return { title, id: `${TASK_REMINDER_PREFIX}${noteId}:${notificationId(`${title}|${index}`).toString(36)}` };
+}
+
+export function checkboxForReminder(note: LocalNote, id: string) {
+  const counts = new Map<string, number>();
+  return extractAllTasks([note]).find(t => !t.checked && t.reminder?.time &&
+    checkboxIdentity(note.id, t.text, counts).id === id);
+}
+
+/** One alert per timed checkbox or current standalone task. */
 export function taskReminderItems(
   notes: readonly LocalNote[],
   opts: {
@@ -34,50 +53,45 @@ export function taskReminderItems(
     titleOf: (n: LocalNote) => string;
   },
 ): ReminderItem[] {
-  const liveNotes: LocalNote[] = [];
-  const noteById = new Map<string, LocalNote>();
-  for (const n of notes) {
-    if (n.deleted !== 0 || n.trashed !== 0 || n.archived === 1) continue;
-    if (n.type === 'template' || hasStructuredBody(n.type)) continue;
-    if (!n.body || !n.body.includes(':remind[')) continue;
-    liveNotes.push(n);
-    noteById.set(n.id, n);
-  }
-  if (liveNotes.length === 0) return [];
-
-  const tasks = extractAllTasks(liveNotes);
   const seenCounts = new Map<string, number>();
   const out: ReminderItem[] = [];
+  for (const note of notes) {
+    if (note.deleted !== 0 || note.trashed !== 0 || note.archived === 1) continue;
+    if (note.type === 'taskItem') {
+      const current = currentSchedule(note);
+      const r = current?.reminder;
+      if (!current || !r?.time) continue;
+      const gated = !!note.pinProtected || inSection(note, opts.protectedViews);
+      out.push({
+        id: current.id, title: gated ? '' : note.title, gated, taskList: true,
+        schedule: { day: r.day, time: r.time, alerts: [{ on: r.alertDay ?? r.day, at: r.time }] },
+        alarmRevision: note.taskAlertId ?? note.id,
+      });
+      continue;
+    }
+    if (note.type === 'template' || hasStructuredBody(note.type)) continue;
+    for (const t of extractDatedOpenTasksFromBody(note.body)) {
+      if (!t.reminder.time) continue;
+      const gated = note.pinProtected === 1 || opts.protectedViews.includes('tasks') || inSection(note, opts.protectedViews);
+      const { id, title } = checkboxIdentity(note.id, t.text, seenCounts);
 
-  for (const t of tasks) {
-    if (t.checked || !t.reminder?.time) continue;
-    const note = noteById.get(t.noteId);
-    if (!note) continue;
-    const gated = note.pinProtected === 1 || inSection(note, opts.protectedViews);
-    const cleanText = stripToPlainText(stripTaskReminders(t.text)).trim();
-    // Key by normalized text + per-note occurrence index so edits above this
-    // line don't churn OS notification ids or drop an active snooze.
-    const countKey = `${t.noteId}|${cleanText}`;
-    const occ = seenCounts.get(countKey) ?? 0;
-    seenCounts.set(countKey, occ + 1);
-    const stableHash = notificationId(`${cleanText}|${occ}`).toString(36);
-
-    out.push({
-      id: `${TASK_REMINDER_PREFIX}${t.noteId}:${stableHash}`,
-      schedule: t.reminder.alertDay
-        ? {
-            day: t.reminder.day,
-            alerts: [{ on: t.reminder.alertDay, at: t.reminder.time }],
-          }
-        : {
-            day: t.reminder.day,
-            time: t.reminder.time,
-            alerts: [{ before: 0 }],
-          },
-      title: gated ? '' : cleanText,
-      folder: gated ? undefined : opts.titleOf(note),
-      gated,
-    });
+      out.push({
+        id,
+        schedule: t.reminder.alertDay
+          ? {
+              day: t.reminder.day,
+              alerts: [{ on: t.reminder.alertDay, at: t.reminder.time }],
+            }
+          : {
+              day: t.reminder.day,
+              time: t.reminder.time,
+              alerts: [{ before: 0 }],
+            },
+        title: gated ? '' : title,
+        folder: gated ? undefined : opts.titleOf(note),
+        gated,
+      });
+    }
   }
 
   return out;

@@ -29,10 +29,53 @@ public enum CoreFailure: Error {
   }
 }
 
-/// The largest picture Vision reads, in pixels: 100 million, more than a
-/// 48 MP phone photo, and about 400 MB once decoded. A picture can come from
-/// someone else, and its header can ask for a far larger bitmap.
-let maxPixels = 100_000_000
+private let maxDecodedBytes = 400_000_000
+private let maxSide = 16_384
+
+func fitsOcrRows(bytesPerRow: Int, height: Int) -> Bool {
+  height > 0 && height <= maxSide && bytesPerRow > 0 && bytesPerRow <= maxDecodedBytes / height
+}
+
+func fitsOcrImage(width: Int, height: Int, depth: Int) -> Bool {
+  guard (1...maxSide).contains(width), (1...64).contains(depth) else { return false }
+  // Allow for four channels even if the source omits alpha or uses a palette.
+  let bytesPerChannel = (depth + 7) / 8
+  return fitsOcrRows(bytesPerRow: width * 4 * bytesPerChannel, height: height)
+}
+
+// A long panorama can fit the old pixel limit but exceed a single axis.
+// Ask ImageIO for a smaller working copy in that case, keeping the original.
+func decodeOcrImage(_ data: Data) throws -> (CGImage, [CFString: Any]) {
+  let options = [kCGImageSourceShouldCache: false] as CFDictionary
+  guard let source = CGImageSourceCreateWithData(data as CFData, options),
+    let props = CGImageSourceCopyPropertiesAtIndex(source, 0, options) as? [CFString: Any],
+    let width = props[kCGImagePropertyPixelWidth] as? Int,
+    let height = props[kCGImagePropertyPixelHeight] as? Int,
+    width > 0, height > 0, width <= maxDecodedBytes / 4 / height
+  else { throw CoreFailure.code("bad-image") }
+  let depth = props[kCGImagePropertyDepth] as? Int ?? 16
+  guard (1...64).contains(depth) else { throw CoreFailure.code("bad-image") }
+  let full = fitsOcrImage(width: width, height: height, depth: depth)
+  let decoded: CGImage?
+  if full {
+    decoded = CGImageSourceCreateImageAtIndex(source, 0, options)
+  } else {
+    let bytes = width * height * 4 * ((depth + 7) / 8)
+    let scale = min(1, sqrt(Double(maxDecodedBytes) / Double(bytes)))
+    let limit = min(maxSide, Int(Double(max(width, height)) * scale))
+    decoded = CGImageSourceCreateThumbnailAtIndex(source, 0, [
+      kCGImageSourceCreateThumbnailFromImageAlways: true,
+      kCGImageSourceThumbnailMaxPixelSize: limit,
+      kCGImageSourceShouldCache: false,
+    ] as CFDictionary)
+  }
+  guard let image = decoded,
+    full ? (image.width == width && image.height == height) : (image.width <= width && image.height <= height),
+    fitsOcrImage(width: image.width, height: image.height, depth: image.bitsPerComponent),
+    fitsOcrRows(bytesPerRow: image.bytesPerRow, height: image.height)
+  else { throw CoreFailure.code("bad-image") }
+  return (image, props)
+}
 
 /// Image bytes in, lines out. Rust lets only JPEG, PNG, WebP, GIF, HEIC and
 /// AVIF through, by their first bytes; the size is read before any decode.
@@ -42,13 +85,7 @@ let maxPixels = 100_000_000
 /// Japanese as Latin noise. Runs on the calling thread.
 public func recognizeText(_ data: Data, languages: [String]) throws -> OcrResult {
   let start = Date()
-  guard let source = CGImageSourceCreateWithData(data as CFData, nil),
-    let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
-    let width = props[kCGImagePropertyPixelWidth] as? Int,
-    let height = props[kCGImagePropertyPixelHeight] as? Int,
-    width > 0, height > 0, width <= maxPixels / height,
-    let image = CGImageSourceCreateImageAtIndex(source, 0, nil)
-  else { throw CoreFailure.code("bad-image") }
+  let (image, props) = try decodeOcrImage(data)
   // EXIF orientation: a phone photo is often stored on its side.
   var orientation = CGImagePropertyOrientation.up
   if let raw = props[kCGImagePropertyOrientation] as? UInt32,

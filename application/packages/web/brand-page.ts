@@ -1,3 +1,4 @@
+import { alpinePage, breadcrumbJsonLd, metadata, originalSite, siteCopy, sitePath, siteRoutes, template } from './alpine/shell.ts';
 import { type Plugin } from 'vite';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -7,29 +8,10 @@ import { brandMark, CHROME_CSS, OG_IMAGE_TAGS, ogLocaleTag, SITE_FOOTER, siteNav
 import { formatBytes } from './src/formatBytes.ts';
 import { DEMO_SCREENSHOTS } from './src/demoScreenshots.ts';
 
-// Pre-renders the static /brand page: brand assets + press kit. Emitted as
-// brand/index.html so Cloudflare serves it directly at /brand, same pattern
-// as roadmap-page.ts. English-only by the i18n tier policy (like changelog
-// and roadmap).
-//
-// The downloadable files live in public/marketing/brand/ ON PURPOSE: the
-// app build's pn-strip-marketing-assets plugin deletes dist/marketing/
-// from native binaries, so the assets ride that gate automatically and
-// never ship in a DMG/APK.
-// This page plugin itself sits in the isAppBuild
-// exclusion list in vite.config.ts like the other static pages.
-//
-// The page ships zero inline scripts (CSP allows style-src 'unsafe-inline'
-// but script-src is 'self' only). The copy buttons are wired by the
-// external /static-pages.js via body data-static-page="brand"; they ship
-// hidden and the page renders complete without JS - every text block is
-// selectable as-is.
-//
-// Wordmark rule (the reason half these files exist): "Privacy" is always
-// Fold Blue #4F6BD5, on light and on dark backgrounds, and "Notes" is always
-// ink, #0A0A0A on light, #FFFFFF on dark. The icon never changes between the
-// light and dark lockups; only the ink half adapts. Two-tone lives only in
-// the logo, never in running text.
+// Keep downloads under public/marketing/brand/ so pn-strip-marketing-assets
+// excludes them from native builds.
+
+// The icon is identical in both lockups. The two text colors follow the background.
 
 const M = '/marketing';
 const B = `${M}/brand`;
@@ -145,7 +127,7 @@ const COPY: CopyBlock[] = [
 ];
 
 function esc(s: string): string {
-  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
 /**
@@ -186,18 +168,6 @@ ${rows}
 </div>`;
 }
 
-/**
- * The product name with its required two-tone split, for use in the page's
- * own prose. A brand page that spells its own name in flat text is arguing
- * against itself.
- *
- * Deliberately NOT applied to three kinds of text: the copy-ready
- * description blocks (they are verbatim strings, and coloring half a string
- * implies the color is part of it), the wrong forms being warned against,
- * and the quoted words "Privacy" / "Notes" in the two-tone rule itself -
- * there they are words being talked about, not the name.
- */
-
 function copyBlock(c: CopyBlock): string {
   return `<div class="cp"><div class="cph"><strong>${c.label}</strong><span class="cnt">${c.text.length} chars</span><button class="pill cbtn" type="button" data-copy="${c.id}" hidden>Copy</button></div>
 <p id="${c.id}">${esc(c.text)}</p></div>`;
@@ -221,9 +191,12 @@ const FACTS: Array<[string, string]> = [
 
 const SWATCHES: Array<{ name: string; hex: string; rgb: string; cmyk: string; role: string; border?: boolean }> = [
   { name: 'Brand Blue', hex: '#1E40AF', rgb: '30 64 175', cmyk: '83 63 0 31', role: 'icon body' },
-  { name: 'Fold Blue', hex: '#4F6BD5', rgb: '79 107 213', cmyk: '63 50 0 16', role: 'corner fold, "Privacy"' },
+  { name: 'Fold Blue', hex: '#4F6BD5', rgb: '79 107 213', cmyk: '63 50 0 16', role: 'corner fold' },
   { name: 'Check Green', hex: '#10B981', rgb: '16 185 129', cmyk: '91 0 30 27', role: 'check badge only' },
+  { name: 'Alpine Blue', hex: '#2858D9', rgb: '40 88 217', cmyk: '82 59 0 15', role: '"Privacy" on light' },
+  { name: 'Alpine Night', hex: '#96B7FF', rgb: '150 183 255', cmyk: '41 28 0 0', role: '"Privacy" on dark' },
   { name: 'Ink', hex: '#0A0A0A', rgb: '10 10 10', cmyk: '0 0 0 96', role: '"Notes" on light' },
+  { name: 'Snow', hex: '#F4F8FE', rgb: '244 248 254', cmyk: '4 2 0 0', role: 'website background', border: true },
   { name: 'Paper', hex: '#FFFFFF', rgb: '255 255 255', cmyk: '0 0 0 0', role: '"Notes" on dark, lock, check', border: true },
 ];
 
@@ -378,7 +351,7 @@ ${ICONS.map(card).join('\n')}
 </div>
 
 ${h2('wordmark')}
-<p class="lead"><strong>The two-tone rule:</strong> "Privacy" is always Fold Blue, on light and on dark. "Notes" is always ink, near-black on light and white on dark. One word, never inverted, never two-toned in running text.</p>
+<p class="lead"><strong>The two-tone rule:</strong> "Privacy" uses Alpine Blue on light and Alpine Night on dark. "Notes" is always ink, near-black on light and white on dark. One word, never inverted, never two-toned in running text.</p>
 <div class="grid">
 ${WORDMARKS.map(card).join('\n')}
 </div>
@@ -394,7 +367,7 @@ ${clearspaceDiagram('dark')}
 </div>
 
 ${h2('color')}
-<p class="lead">Five colors, no exceptions in logo files. CMYK values are uncalibrated reference conversions.</p>
+<p class="lead">CMYK values are uncalibrated reference conversions.</p>
 <div class="sws">
 ${swatches()}
 </div>
@@ -409,7 +382,7 @@ ${SHOTS.map(shotCard).join('\n')}
 </div>
 
 ${h2('descriptions')}
-<p class="lead">Always ${brandMark()}: one word, capital P, capital N, with "Privacy" in Fold Blue wherever the medium allows it. The domain is written the same way, ${brandMark('.app')}, everywhere except inside an actual URL. Never "Privacy Notes", "Privacynotes", or "PN".</p>
+<p class="lead">Always ${brandMark()}: one word, capital P, capital N, with the blue chosen for the background. The domain is written the same way, ${brandMark('.app')}, everywhere except inside an actual URL. Never "Privacy Notes", "Privacynotes", or "PN".</p>
 ${COPY.map(copyBlock).join('\n')}
 
 ${h2('facts')}
@@ -448,22 +421,62 @@ ${SITE_FOOTER}
 </html>`;
 }
 
+function alpineAsset({ file, kind, tile, png }: Card, copy: ReturnType<typeof siteCopy>) {
+  const src = `${B}/${file}`;
+  const [width, height] = png.split(' x ').map(Number);
+  const size = { icon: 96, avatar: 110, lockup: 260, wordmark: 240 }[kind];
+  const paired = kind === 'lockup' || kind === 'wordmark';
+  const ground = paired ? tile : 'check';
+  const asset = copy.t(paired ? `alpineMedia.${kind}_${tile}` : `alpineMedia.${kind}`);
+  const alt = copy.t('alpineMedia.assetAlt', { asset, interpolation: { escapeValue: false } });
+  const links = ['SVG', 'PNG'].map(format => {
+    const label = copy.t('alpineMedia.download', { asset, format, interpolation: { escapeValue: false } });
+    return `<a href="${src}.${format.toLowerCase()}" download aria-label="${esc(label)}">${format}</a>`;
+  }).join('');
+  return `<figure class="asset"><div class="show ${ground}"><img src="${src}.svg" alt="${esc(alt)}" width="${size}" height="${Math.round(size * height! / width!)}"></div>
+    <figcaption class="info"><b>${esc(asset)}</b><span>${links}</span></figcaption></figure>`;
+}
+
+function alpineBrand(locale: string) {
+  const copy = siteCopy(locale);
+  const title = copy.t('shell:logoMenu.brandKit');
+  const assets = [ICONS[0]!, ...LOCKUPS, ...WORDMARKS, ICONS[1]!].map(card => alpineAsset(card, copy)).join('\n');
+  const swatches = SWATCHES.map(({ name, hex }) => {
+    const label = copy.t('shell:vaultItem.copyField', { label: `${name} ${hex}` });
+    return `<div class="swatch"><i style="background:${hex}"></i><b>${esc(name)}</b><button type="button" class="copybtn" data-copy="${hex}" aria-label="${esc(label)}" hidden><span aria-live="polite" dir="ltr">${hex}</span></button><noscript><code dir="ltr">${hex}</code></noscript></div>`;
+  }).join('\n');
+  const day = 'Alps Day';
+  const night = 'Alps Night';
+  const head = metadata('/brand', `${title} - PrivacyNotes`, copy.t('alpineMedia.brandMeta'), locale)
+    + breadcrumbJsonLd(title, '/brand', locale);
+  const body = template('brand', {
+    assets, swatches, themes: sitePath(locale, '/themes'),
+    spelling: esc(copy.t('alpineMedia.spelling', { blue: 'Alpine Blue', night: 'Alpine Night' })).replace('&lt;brand/&gt;', brandMark()),
+    colorRule: esc(copy.t('alpineMedia.colorRule', { notes: 'Notes' })),
+    dayAlt: esc(copy.t('alpineMedia.themeAlt', { name: day })),
+    nightAlt: esc(copy.t('alpineMedia.themeAlt', { name: night })),
+    downloadDay: esc(copy.t('alpineMedia.download', { asset: day, format: 'PNG' })),
+    downloadNight: esc(copy.t('alpineMedia.download', { asset: night, format: 'PNG' })),
+    preview: esc(copy.t('alpineMedia.preview', { day, night })),
+  }, copy);
+  return alpinePage('/brand', 'product', head, body, '', copy);
+}
+
 export function brandPagePlugin(): Plugin {
+  const routes = new Map(siteRoutes('/brand'));
   return {
     name: 'emit-brand-page',
     generateBundle() {
-      this.emitFile({
-        type: 'asset',
-        fileName: 'brand/index.html',
-        source: renderHtml(),
-      });
+      for (const [route, locale] of routes) {
+        this.emitFile({ type: 'asset', fileName: `${route.slice(1)}/index.html`, source: alpineBrand(locale) });
+      }
     },
     configureServer(server) {
-      // Serve /brand in dev so the page can be verified locally without a
-      // production build.
-      server.middlewares.use('/brand', (_req, res) => {
+      server.middlewares.use((req, res, next) => {
+        const locale = routes.get((req.url ?? '').split('?')[0]!);
+        if (!locale) return next();
         res.setHeader('Content-Type', 'text/html; charset=utf-8');
-        res.end(renderHtml());
+        res.end(originalSite(req) ? renderHtml() : alpineBrand(locale));
       });
     },
   };

@@ -18,6 +18,8 @@
  * Demo mode sends nothing; an unsynced local vault is refused before any call,
  * as the file modules do.
  */
+import { HEX32_KEY, UUID_SHAPE } from '@notes/shared';
+import { diagnosticWriter } from './syncDiagnostics';
 import { BlobError } from './blobStore';
 import { isDemoMode } from './demo';
 import { isUnsyncedLocalVault, LocalOnlyNetworkBlockedError } from './localOnly';
@@ -39,26 +41,15 @@ export interface ObjectEntry {
 }
 
 export interface ObjectStore {
-  put(object: StorageObject, bytes: Uint8Array): Promise<'created' | 'exists'>;
+  put(object: StorageObject, bytes: Uint8Array, beforeSend?: () => void): Promise<'created' | 'exists'>;
   get(object: StorageObject): Promise<Uint8Array | null>;
-  head(object: StorageObject): Promise<{ size: number } | null>;
-  remove(object: StorageObject): Promise<void>;
-  list(folder: StorageFolder): Promise<ObjectEntry[] | null>;
-  listShards(kind: 'notes' | 'history'): Promise<string[] | null>;
+  head(object: StorageObject): Promise<{ size: number; modified?: string | null } | null>;
+  remove(object: StorageObject, beforeSend?: () => void): Promise<void>;
+  list(folder: StorageFolder, options?: { requireFolder?: boolean }): Promise<ObjectEntry[] | null>;
+  listShards(kind: 'notes' | 'history', options?: { requireFolder?: boolean; unavailable?: string[] }): Promise<string[] | null>;
   /**
-   * The emptying's part of step 3 (own-storage.md 8.10; O3 and S10; PR 7a,
-   * D7): every object of the account's note, history, settings and list
-   * folders, and nothing else. S3: a listing of everything under the
-   * account, without the delimiter, read page by page; each page's names of
-   * 8.3 are deleted before the next page is asked for (a file's name is the
-   * file module's to remove, and a name of another account is never touched,
-   * whatever the listing holds). There is no cap on the pages, so an account
-   * of any size is emptied; a page that fails ends it there, with what the
-   * pages before it held gone. `stopped` is asked between pages and before
-   * each delete. WebDAV: one DELETE of each kind's folder. Answers how many
-   * names stayed, or null when that is not known: the storage did not list
-   * to its end, the emptying was stopped, or a folder was refused.
-   * A store without it is emptied folder by folder (ownStorageEmpty.ts).
+   * Only this account's notes, history, settings and lists are in scope.
+   * A null result means the number of remaining objects is unknown.
    */
   removeAll?(stopped?: () => boolean): Promise<{ left: number } | null>;
 }
@@ -110,11 +101,13 @@ function foldersOf(object: StorageObject): StorageFolder[] {
 }
 
 export function objectStore(transport: S3Transport, account: string, kind: Kind): ObjectStore {
+  if (typeof account !== 'string' || !HEX32_KEY.test(account)) throw new Error('bad-account');
+  const reportFault = diagnosticWriter(recordStorageFault, account);
   const accountPrefix = `${account}/`;
 
-  async function send(op: StorageOp, body?: Uint8Array): Promise<StorageAnswer> {
+  async function send(op: StorageOp, body?: Uint8Array, beforeSend?: () => void): Promise<StorageAnswer> {
     try {
-      return await transport.send(op, body);
+      return await transport.send(op, body, beforeSend);
     } catch (err) {
       throw noAnswer(err);
     }
@@ -123,17 +116,16 @@ export function objectStore(transport: S3Transport, account: string, kind: Kind)
   function fault(e: unknown, object: StorageObject): void {
     if (!(e instanceof BlobError)) return;
     const s3Code = (e.cause as { s3Code?: string | null } | undefined)?.s3Code;
-    recordStorageFault('bucket', { status: e.status, code: e.status === undefined ? e.message : s3Code ?? undefined }, refOf(object));
+    reportFault('bucket', { status: e.status, code: e.status === undefined ? e.message : s3Code ?? undefined }, refOf(object));
   }
 
-  async function makeFolders(object: StorageObject): Promise<void> {
-    for (const op of [{ kind: 'mkcol' } as StorageOp, ...foldersOf(object).map((folder): StorageOp => ({ kind: 'mkcol', folder }))]) {
-      const made = await send(op);
+  async function makeFolders(object: StorageObject, beforeSend?: () => void): Promise<void> {
+    for (const folder of [undefined, ...foldersOf(object)]) {
+      const made = await send(folder ? { kind: 'mkcol', folder } : { kind: 'mkcol' }, undefined, beforeSend);
       if (made.status === 201 || made.status === 405) continue;
       // Two puts of one move make the same folder at once, and a server may refuse the slower MKCOL with
       // another answer than 405 (Apache: 403, "File exists"; the phone run of PR 7a). A folder that is
       // there is made, whoever made it.
-      const folder = op.kind === 'mkcol' && 'folder' in op ? op.folder : undefined;
       const there = await send(folder ? { kind: 'propfind', depth: 0, folder } : { kind: 'propfind', depth: 0 });
       if (there.status !== 207) throw refusalOf(made);
     }
@@ -142,17 +134,17 @@ export function objectStore(transport: S3Transport, account: string, kind: Kind)
   const rootExists = () => accountRootExists(transport);
 
   const store: ObjectStore = {
-    async put(object, bytes) {
+    async put(object, bytes, beforeSend) {
       if (isDemoMode()) return 'created';
       if (isUnsyncedLocalVault()) throw new LocalOnlyNetworkBlockedError();
       try {
-        let a = await send({ kind: 'put', object, cond: 'create' }, bytes);
+        let a = await send({ kind: 'put', object, cond: 'create' }, bytes, beforeSend);
         if (kind === 'webdav' && (a.status === 409 || a.status === 404)) {
           // Creates the account/object folders on first write. If the configured
           // folder is itself an empty unmounted mount point, MKCOL creates the
           // account folder there and the 404 anchor only protects until that write.
-          await makeFolders(object);
-          a = await send({ kind: 'put', object, cond: 'create' }, bytes);
+          await makeFolders(object, beforeSend);
+          a = await send({ kind: 'put', object, cond: 'create' }, bytes, beforeSend);
         }
         if (a.status === 412) return 'exists';
         if (!ok(a.status)) throw refusalOf(a);
@@ -192,19 +184,20 @@ export function objectStore(transport: S3Transport, account: string, kind: Kind)
         if (!Number.isSafeInteger(size) || size < 0) {
           throw new BlobError('transient', 'missing content-length', a.status);
         }
-        return { size };
+        const modified = instant(a.headers['last-modified'] ?? null);
+        return modified ? { size, modified } : { size };
       } catch (e) {
         fault(e, object);
         throw e;
       }
     },
 
-    async remove(object) {
+    async remove(object, beforeSend) {
       if (isDemoMode()) return;
       if (isUnsyncedLocalVault()) throw new LocalOnlyNetworkBlockedError();
       try {
-        const a = await send({ kind: 'delete', object });
-        if (ok(a.status)) return;
+        const a = await send({ kind: 'delete', object }, undefined, beforeSend);
+        if (ok(a.status) && !(kind === 'webdav' && a.status === 207)) return;
         if (kind === 'webdav' ? a.status === 404 && (await rootExists()) : isGone(kind, a)) return;
         throw refusalOf(a);
       } catch (e) {
@@ -213,7 +206,7 @@ export function objectStore(transport: S3Transport, account: string, kind: Kind)
       }
     },
 
-    async list(folder) {
+    async list(folder, options) {
       if (isDemoMode()) return null;
       if (isUnsyncedLocalVault()) throw new LocalOnlyNetworkBlockedError();
       if ((folder.kind === 'notes' || folder.kind === 'history') && !folder.shard) return null;
@@ -256,7 +249,14 @@ export function objectStore(transport: S3Transport, account: string, kind: Kind)
       }
       try {
         const a = await transport.send({ kind: 'propfind', depth: 1, folder });
-        if (a.status === 404) return (await rootExists()) ? [] : null;
+        if (a.status === 404) {
+          if (!options?.requireFolder) return (await rootExists()) ? [] : null;
+          // A whole history shard may have been cleaned up. Only a fresh h/
+          // listing can distinguish it from an unavailable folder (ownStorageObjects.test.ts).
+          if (folder.kind !== 'history' || !folder.shard) return null;
+          const shards = await store.listShards('history', { requireFolder: true });
+          return shards && !shards.includes(folder.shard) ? [] : null;
+        }
         if (a.status !== 207) return null;
         const entries = parseMultistatus(text(a.body));
         if (!entries) return null;
@@ -282,7 +282,7 @@ export function objectStore(transport: S3Transport, account: string, kind: Kind)
       }
     },
 
-    async listShards(folderKind) {
+    async listShards(folderKind, options) {
       if (isDemoMode()) return null;
       if (isUnsyncedLocalVault()) throw new LocalOnlyNetworkBlockedError();
       const folder: StorageFolder = { kind: folderKind };
@@ -316,9 +316,10 @@ export function objectStore(transport: S3Transport, account: string, kind: Kind)
       }
       try {
         const a = await transport.send({ kind: 'propfind', depth: 1, folder });
-        if (a.status === 404) return (await rootExists()) ? [] : null;
+        if (a.status === 404) return !options?.requireFolder && (await rootExists()) ? [] : null;
         if (a.status !== 207) return null;
-        const entries = parseMultistatus(text(a.body));
+        const unknownTypes = options?.unavailable ? new Set<string>() : undefined;
+        const entries = parseMultistatus(text(a.body), unknownTypes);
         if (!entries) return null;
         const suffix = `/${prefix.replace(/\/+$/, '')}`;
         const self = entries.find((e) => e.folder && withoutTrailingSlashes(e.path).endsWith(suffix));
@@ -326,9 +327,13 @@ export function objectStore(transport: S3Transport, account: string, kind: Kind)
         const base = `${withoutTrailingSlashes(self.path)}/`;
         const shards = new Set<string>();
         for (const e of entries) {
-          if (!e.folder || !e.path.startsWith(base)) continue;
+          // A failed propstat still names the shard. It cannot prove absence
+          // during Move Back (ownStorageObjects.test.ts).
+          if (!e.path.startsWith(base)) continue;
           const seg = withoutTrailingSlashes(e.path.slice(base.length));
-          if (SHARD_RE.test(seg)) shards.add(seg);
+          if (!SHARD_RE.test(seg)) continue;
+          if (e.folder || options?.requireFolder) shards.add(seg);
+          else if (unknownTypes?.has(e.path)) options?.unavailable?.push(seg);
         }
         return [...shards].sort();
       } catch {
@@ -337,6 +342,7 @@ export function objectStore(transport: S3Transport, account: string, kind: Kind)
     },
 
     async removeAll(stopped = () => false) {
+      const beforeSend = () => { if (stopped()) throw new Error('Emptying stopped'); };
       if (isDemoMode()) return null;
       if (isUnsyncedLocalVault()) throw new LocalOnlyNetworkBlockedError();
       if (kind === 'webdav') {
@@ -344,7 +350,7 @@ export function objectStore(transport: S3Transport, account: string, kind: Kind)
         let unknown = false;
         for (const folderKind of ['notes', 'history', 'settings', 'lists'] as const) {
           if (stopped()) return null;
-          const a = await transport.send({ kind: 'deleteFolder', folder: { kind: folderKind } }).catch(() => null);
+          const a = await transport.send({ kind: 'deleteFolder', folder: { kind: folderKind } }, undefined, beforeSend).catch(() => null);
           // 207 is a folder some of whose members stayed: not done.
           if (a && ok(a.status) && a.status !== 207) continue;
           // A folder that was never made is done, but only on a storage that answers for the account's own
@@ -366,7 +372,7 @@ export function objectStore(transport: S3Transport, account: string, kind: Kind)
               continue;
             }
             try {
-              await store.remove(object);
+              await store.remove(object, beforeSend);
             } catch {
               stayed++;
             }
@@ -376,6 +382,8 @@ export function objectStore(transport: S3Transport, account: string, kind: Kind)
         return stayed;
       };
       let left = 0;
+      const seenTokens = new Set<string>();
+      let lastFile = '';
       let token: string | null = null;
       // Pages in a row that named nothing while saying there is more: a storage that goes on so is not asked for ever.
       let empty = 0;
@@ -391,19 +399,24 @@ export function objectStore(transport: S3Transport, account: string, kind: Kind)
           const page = parseListing(text(a.body));
           if (!page) return null;
           const found: StorageObject[] = [];
+          const before = lastFile;
           for (const k of page.keys) {
             // Only under this account, whatever the listing holds.
             if (!k.key.startsWith(accountPrefix)) continue;
-            const object = parseObjectName(k.key.slice(accountPrefix.length));
+            const name = k.key.slice(accountPrefix.length);
+            const object = parseObjectName(name);
             if (object) found.push(object);
+            // Files are removed separately. Large buckets can have many pages of just those names.
+            else if (name > lastFile && UUID_SHAPE.test(name)) lastFile = name;
           }
           // This page's names go before the next page is asked for (the token names a place in the listing by its
           // last key, so a delete moves nothing): no listing is held whole, and no count of pages ends the emptying.
           left += await removeEach(found);
           if (!page.truncated) break;
           // More to come, but no next page named, or the same one again: not the end of the listing.
-          if (!page.token || page.token === token) return null;
-          empty = page.keys.length === 0 ? empty + 1 : 0;
+          if (!page.token || seenTokens.has(page.token)) return null;
+          seenTokens.add(page.token);
+          empty = found.length === 0 && before === lastFile ? empty + 1 : 0;
           if (empty >= MAX_PAGES) return null;
           token = page.token;
         }

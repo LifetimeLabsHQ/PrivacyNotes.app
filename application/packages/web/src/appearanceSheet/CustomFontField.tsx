@@ -26,23 +26,29 @@ function FontSlotPicker({
 }) {
   const { t } = useTranslation(['settings', 'editor']);
   const [open, setOpen] = useState(false);
-  const anchor = useRef<HTMLDivElement>(null);
+  const anchor = useRef<HTMLButtonElement>(null);
   const fontLabel = t(`editor:font.families.${font}`);
   const displayName = name || BUNDLED_FONT_NAMES[font];
   const stack = name ? noteFontStack(font, { [font]: name }) : `var(--font-${font})`;
 
+  function close() {
+    setOpen(false);
+    anchor.current?.focus({ preventScroll: true });
+  }
+
   return (
-    <div ref={anchor} className="min-w-0">
+    <div className="min-w-0">
       <div className="flex items-center gap-1.5 mb-1">
         <span className="text-small text-pn-muted">{fontLabel}</span>
         {active && <span className="w-1.5 h-1.5 rounded-full bg-accent shrink-0" aria-hidden="true" />}
       </div>
       <button
+        ref={anchor}
         type="button"
         aria-label={t('appearance.noteFontCustomLabel', { font: fontLabel })}
         aria-haspopup="listbox"
         aria-expanded={open}
-        onClick={() => setOpen((o) => !o)}
+        onClick={open ? close : () => setOpen(true)}
         className={`${SETTINGS_SELECT} inline-flex w-full items-center justify-between gap-1.5 text-start`}
       >
         <span className="min-w-0 truncate" style={{ fontFamily: stack }}>
@@ -50,13 +56,13 @@ function FontSlotPicker({
         </span>
         <CaretDown className="shrink-0 text-pn-muted" aria-hidden="true" />
       </button>
-      <Popover open={open} anchorRef={anchor} onClose={() => setOpen(false)} align="start" className="w-72">
+      <Popover open={open} anchorRef={anchor} onClose={close} align="start" className="w-72">
         <FontNameList
           font={font}
           value={name}
           onSelect={(next) => {
             onChange(next);
-            setOpen(false);
+            close();
           }}
           showHelp
         />

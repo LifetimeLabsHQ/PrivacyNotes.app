@@ -2,7 +2,7 @@ import { QRCodeCanvas } from 'qrcode.react';
 import { useEffect, useRef, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { CaretDown, Check, Copy, EyeSlash, FileText } from '../icons';
-import { copySecretText } from '../clipboard';
+import { clearClipboardSupported, copySecretText } from '../clipboard';
 import { buildPhraseFile, PHRASE_FILE_NAME } from '../phraseFile';
 import { buildSignInCode } from '../qrSignIn';
 import { RevealGate } from '../RevealGate';
@@ -60,6 +60,7 @@ export function PhraseView({
   // module size a 12-word QR has at 180 px (measured on the longest words).
   const long = words.length > 12;
   const [copied, setCopied] = useState(false);
+  const [copyFailed, setCopyFailed] = useState(false);
   // The phrase files whose last save failed. A failed native save can leave an
   // empty or partial file, so a file's message stays until that same file
   // saves; a dismissed dialog changes nothing.
@@ -68,6 +69,12 @@ export function PhraseView({
   // Starts covered whenever the caller gates it. Everything that can put
   // the phrase on screen, in the clipboard or in a file hangs off this.
   const [sealed, setSealed] = useState(gated);
+  const [source, setSource] = useState({ phrase, gated });
+  if (source.phrase !== phrase || source.gated !== gated) {
+    setSource({ phrase, gated });
+    setSealed(gated);
+    setShowQR(false);
+  }
   // The words and the QR exist only while not sealed: no capture of them.
   useSecretOnScreen(!sealed);
   const [secondsLeft, setSecondsLeft] = useState(AUTO_HIDE_SECONDS);
@@ -81,26 +88,35 @@ export function PhraseView({
     if (!gated || sealed) return;
     const deadline = Date.now() + AUTO_HIDE_SECONDS * 1000;
     setSecondsLeft(AUTO_HIDE_SECONDS);
-    const id = setInterval(() => {
+    const check = () => {
       const left = Math.ceil((deadline - Date.now()) / 1000);
-      if (left > 0) {
+      if (document.visibilityState !== 'hidden' && left > 0) {
         setSecondsLeft(left);
         return;
       }
-      clearInterval(id);
       setShowQR(false);
       setSealed(true);
-    }, 1000);
-    return () => clearInterval(id);
+    };
+    const id = setInterval(check, 1000);
+    document.addEventListener('visibilitychange', check);
+    window.addEventListener('focus', check);
+    check();
+    return () => {
+      clearInterval(id);
+      document.removeEventListener('visibilitychange', check);
+      window.removeEventListener('focus', check);
+    };
   }, [gated, sealed]);
 
   async function handleCopy() {
     try {
       await copySecretText(phrase);
+      setCopyFailed(false);
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
     } catch {
-      /* clipboard unavailable */
+      setCopied(false);
+      setCopyFailed(clearClipboardSupported());
     }
   }
 
@@ -262,6 +278,7 @@ export function PhraseView({
             </Button>
           </ButtonRow>
 
+          {copyFailed && <Callout tone="danger">{t('common:ninja.lorem.copyFailed')}</Callout>}
           {failedFiles.size > 0 && (
             <p className="text-body text-danger">{t('auth:createPhrase.saveFailed')}</p>
           )}

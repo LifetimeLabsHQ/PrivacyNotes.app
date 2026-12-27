@@ -4,7 +4,7 @@
  * Security boundary: SSN and passport number are NEVER persisted in popup
  * session drafts.
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { browser } from 'wxt/browser';
 import {
@@ -15,7 +15,9 @@ import {
 } from '@notes/shared/extension';
 import { deriveIdentityTitle, emptyIdentityData, identityHasContent, type IdentityData } from '@web/identityBody';
 import { IdentityFields } from '@web/IdentityFields';
-import { NotePencil, Tag } from '@web/icons';
+import { Calendar, NotePencil, Tag } from '@web/icons';
+import { newLoginField } from '@web/loginExtras';
+import { VaultAddBar, type VaultAddChip } from '@web/VaultAddBar';
 import { GENERATOR_TAB_ICONS, GENERATOR_TAB_TITLES } from '@web/PasswordGeneratorPanel';
 import type { GeneratorTab } from '@web/passwordGen';
 import { FIELD_CLASS, FieldLabel } from '@web/formFields';
@@ -81,6 +83,10 @@ export function AddIdentityView({ organize, pro = false, syncedAlias, onDone, ed
   const [genTab, setGenTab] = useState<GeneratorTab>('username');
   const sheet = useItemSheet({ edit, initialDraft, organize, onDone });
   const { fieldsOmitted, notesOmitted, customFields, customItems, customError, pinned, busy, done } = sheet;
+  const [showExpiry, setShowExpiry] = useState(() => Boolean(expires));
+  const [showNotes, setShowNotes] = useState(() => Boolean(data.notes));
+
+  useEffect(() => { if (expires) setShowExpiry(true); }, [expires]);
 
   const patchData = (patch: Partial<IdentityData>) => setData((prev) => ({ ...prev, ...patch }));
 
@@ -207,6 +213,34 @@ export function AddIdentityView({ organize, pro = false, syncedAlias, onDone, ed
     );
   }
 
+  const expiryVisible = showExpiry || Boolean(expires);
+  const notesVisible = !notesOmitted && (showNotes || Boolean(data.notes));
+  const addChips: VaultAddChip[] = [];
+  if (customFields.length === 0 && !customError) {
+    addChips.push({
+      key: 'field',
+      label: t('shell:repeat.custom'),
+      icon: <Tag />,
+      onAdd: () => sheet.setCustomFields([...customFields, newLoginField('text')]),
+    });
+  }
+  if (!expiryVisible) {
+    addChips.push({
+      key: 'expiry',
+      label: t('shell:vaultItem.fieldExpires'),
+      icon: <Calendar />,
+      onAdd: () => setShowExpiry(true),
+    });
+  }
+  if (!notesOmitted && !notesVisible) {
+    addChips.push({
+      key: 'notes',
+      label: t('notes:newMenu.note'),
+      icon: <NotePencil />,
+      onAdd: () => setShowNotes(true),
+    });
+  }
+
   return (
     <ItemSheetForm canSave={canSave} onSave={() => void save()}>
       <SheetHeader
@@ -242,19 +276,14 @@ export function AddIdentityView({ organize, pro = false, syncedAlias, onDone, ed
         }}
       />
 
-      <VaultExpiryField
-        value={expires}
-        onChange={setExpires}
-      />
+      {expiryVisible && (
+        <VaultExpiryField
+          value={expires}
+          onChange={setExpires}
+        />
+      )}
 
-      <VaultCustomFields
-        fields={customFields}
-        onChange={sheet.setCustomFields}
-        appendOnly={fieldsOmitted}
-      />
-      {customError && <p className="text-small text-danger">{customError}</p>}
-
-      {!notesOmitted && (
+      {notesVisible && (
         <div>
           <FieldLabel icon={<NotePencil />} htmlFor="pn-id-notes">{t('common:cardForm.notes')}</FieldLabel>
           <textarea
@@ -270,6 +299,19 @@ export function AddIdentityView({ organize, pro = false, syncedAlias, onDone, ed
           />
         </div>
       )}
+
+      {(customFields.length > 0 || Boolean(customError)) && (
+        <>
+          <VaultCustomFields
+            fields={customFields}
+            onChange={sheet.setCustomFields}
+            appendOnly={fieldsOmitted}
+          />
+          {customError && <p className="text-small text-danger">{customError}</p>}
+        </>
+      )}
+
+      <VaultAddBar chips={addChips} disabled={busy || done} />
 
       {!edit && organize && <OrganizeFields {...organize} {...sheet.organizeProps} />}
 

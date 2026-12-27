@@ -11,23 +11,27 @@ import { allViewRows, hiddenAtZero, sidebarViewRows, viewRows } from './viewRows
 import { onRowListKeyDown, onSwitchKeyDown } from './sidebarKeys';
 import { isShownInAll, type UserSettings } from './userSettings';
 import { useRailItemDrop } from './useRailItemDrop';
-import { Badge, CloseButton, Kbd } from './ui';
+import { Badge, CloseButton, IconButton, Kbd } from './ui';
 import {
   BellSimple,
   CaretDown,
   Eye,
   Folder,
   FunnelSimple,
+  Gear,
   Hash,
   LockSimple,
   LockSimpleOpen,
   PILLAR_GLYPHS,
   Trash,
+  UserPlus,
+  UsersThree,
 } from './icons';
 import { KATANA_LINE, NinjaIcon } from './NinjaIcon';
 import { SideNewFallback } from './NewButton';
-import { useUnseenAlerts } from './reminders';
 import { SpaceMenu } from './SpaceSwitch';
+import { useSharedSpacesContext } from './collab/SharedSpacesContext';
+import { useSpaces } from './SpacesContext';
 import type { SpaceView } from './spaces';
 import { keyText, sectionKeyText } from './shortcutMatch';
 import { isViewShown, type View } from './views';
@@ -40,6 +44,7 @@ import { useSidebarSplit } from './useSidebarSplit';
 import { latestChangelogHref } from './latestRelease';
 import { MAC_DRAG_PROPS } from './macTitlebar';
 import { BrowseSortButton, SidebarBrowse, type SidebarBrowseData } from './SidebarBrowse';
+import { SmartViewsRail } from './search/SmartViewsRail';
 
 // ── Types ──────────────────────────────────────────────────────────────
 
@@ -51,6 +56,7 @@ export interface TagsRailProps {
   /** Right-click menu on the sidebar logo (GitHub #1157). */
   onLogoContextMenu?: (e: React.MouseEvent) => void;
   handleSelectView: (next: View) => void;
+  openUnseen?: () => void;
 
   // Drawer
   setDrawerOpen: (open: boolean) => void;
@@ -69,7 +75,6 @@ export interface TagsRailProps {
   };
 
   // About modal
-  setShowAbout: (v: false | { tab?: 'about' | 'rating' }) => void;
 
   /** The footer row of icons (SidebarFooterRow): Settings, storage, sync,
    *  Lock app and Help. Drawn here only where the desktop footer under the
@@ -134,12 +139,12 @@ function viewBtnClass(active: boolean) {
 
 export function TagsRail(props: TagsRailProps) {
   const { t } = useTranslation('shell');
-  const calendarBell = useUnseenAlerts();
+  const { activeNav: sharedNav } = useSharedSpacesContext();
   const {
-    view,
+    view: privateView,
     logoTargetView = 'home',
     onLogoContextMenu,
-    handleSelectView,
+    handleSelectView: privateSelectView,
     setDrawerOpen,
     onJump,
     spaces,
@@ -147,8 +152,8 @@ export function TagsRail(props: TagsRailProps) {
     newSlotRef,
     viewsCollapsed,
     setViewsCollapsed,
-    viewCounts,
-    trashedCount,
+    viewCounts: privateViewCounts,
+    trashedCount: privateTrashedCount,
     browseMode: storedBrowseMode,
     onBrowseChange,
     browse,
@@ -156,14 +161,26 @@ export function TagsRail(props: TagsRailProps) {
     onToggleHidden,
     sectionLock,
     mobileTabIndex,
-    markdownRail,
+    markdownRail: privateMarkdownRail,
   } = props;
+
+  const view: View = sharedNav ? sharedNav.view : privateView;
+  const handleSelectView = sharedNav
+    ? (next: View) => {
+        sharedNav.onSelectView(next);
+        setDrawerOpen(false);
+      }
+    : privateSelectView;
+  const viewCounts = sharedNav ? sharedNav.viewCounts : privateViewCounts;
+  const trashedCount = sharedNav ? sharedNav.trashedCount : privateTrashedCount;
+  const markdownRail = sharedNav ? undefined : privateMarkdownRail;
 
   // Drops of list items on the rows below, and the list a resting drag asks
   // for, which it shows for that drag only.
   const railDrop = useRailItemDrop({
     folders: browse.folders,
     browseMode: storedBrowseMode,
+    unfiledSpace: browse.spaces?.active === 'all' ? undefined : browse.spaces?.active,
     onDropOnFolder: browse.onDropOnFolder,
     onDropOnTag: browse.onDropOnTag,
   });
@@ -212,18 +229,22 @@ export function TagsRail(props: TagsRailProps) {
   const viewsGutter = useScrollbarWidth(viewsListRef, !viewsCollapsed);
   const allMenuBtnRef = useRef<HTMLButtonElement>(null);
 
+  const { spacesOn, effectiveHiddenViews } = useSpaces();
+  const activeHiddenViews = spacesOn ? effectiveHiddenViews : userSettings.hiddenViews;
+
   /** A switched-off row still draws while it IS the open view. */
-  const showRow = (v: View) => isViewShown(v, userSettings.hiddenViews, view);
+  const showRow = (v: View) => (sharedNav ? (v === 'starred' || sharedNav.allowedViews.has(v)) : isViewShown(v, activeHiddenViews, view));
 
   const sidebarOptionRows = sidebarViewRows(t);
   const allOptionRows = allViewRows(t);
 
-  // Trash scrolls with the tags and folds away with them. An empty trash has
-  // no row, like Pinned and Archive, unless it is the open view.
+  // Trash scrolls and folds with tags. Local recovery can still need the
+  // row after the last regular item leaves the Trash.
   // Section lock: a protected row shows a lock where its count was. An open
   // one draws "Lock now" as a sibling button over that slot, because a button
   // inside the row's button is invalid.
   const lockSlot = (key: View, normal: React.ReactNode) => {
+    if (sharedNav) return normal;
     const lock = sectionLock.stateOf(key);
     if (lock === 'shut') {
       return (
@@ -236,7 +257,7 @@ export function TagsRail(props: TagsRailProps) {
     if (lock === 'open') return <span className="inline-block w-4 h-4" aria-hidden="true" />;
     return normal;
   };
-  const lockNowButton = (key: View) => sectionLock.stateOf(key) === 'open' && (
+  const lockNowButton = (key: View) => !sharedNav && sectionLock.stateOf(key) === 'open' && (
     // HoverLabel's host is `relative`, so the placement sits on a wrapper.
     <div className="absolute end-2 top-1/2 -translate-y-1/2 flex">
       <HoverLabel label={t('notes:editor.lockNow')} position="above" className="flex">
@@ -254,9 +275,9 @@ export function TagsRail(props: TagsRailProps) {
 
   const sectionMenuProps = useLongPressContextMenu(sectionLock.openMenu, isProtectableView);
 
-  const trashRow = (trashedCount > 0 || view === 'trash' || sectionLock.stateOf('trash') !== 'none') && (
+  const trashRow = (trashedCount > 0 || view === 'trash' || (!sharedNav && sectionLock.stateOf('trash') !== 'none')) && (
     <div className="mt-2 -mx-3 px-3 border-t border-divider pt-2">
-      <div className="relative select-none" style={{ WebkitTouchCallout: 'none' }} {...sectionMenuProps('trash')}>
+      <div className="relative select-none" style={{ WebkitTouchCallout: 'none' }} {...(sharedNav ? {} : sectionMenuProps('trash'))}>
         <button
           onClick={() => handleSelectView('trash')}
           className={viewBtnClass(view === 'trash')}
@@ -285,16 +306,28 @@ export function TagsRail(props: TagsRailProps) {
   const sectionRows = viewRows(t)
     .filter((r) => (r.key === 'home' || showRow(r.key)) && !hiddenAtZero(r.key, viewCounts[r.key], view))
     .map((r) => r.key);
-  const logoLabel = logoTargetView === 'home'
+  const effectiveLogoTarget: View = sharedNav ? 'home' : logoTargetView;
+  const effectiveLogoContextMenu = sharedNav ? undefined : onLogoContextMenu;
+  const logoLabel = effectiveLogoTarget === 'home'
     ? t('tagsRail.showAllItems')
-    : (viewRows(t).find((r) => r.key === logoTargetView)?.label ?? t('tagsRail.showAllItems'));
-  const logoKeyIndex = sectionRows.indexOf(logoTargetView) + 1;
+    : (viewRows(t).find((r) => r.key === effectiveLogoTarget)?.label ?? t('tagsRail.showAllItems'));
+  const logoKeyIndex = sharedNav ? 0 : sectionRows.indexOf(effectiveLogoTarget) + 1;
   const logoKeys = logoKeyIndex >= 1 && logoKeyIndex <= 9 ? sectionKeyText(logoKeyIndex) : undefined;
 
   const ensureTagsMode = () => {
     split.unfold();
     if (browseMode !== 'tags') onBrowseChange('tags');
   };
+
+  const sharedStatusLabel = sharedNav
+    ? sharedNav.syncState === 'live'
+      ? t('collab:workspace.statusLive')
+      : sharedNav.syncState === 'revoked'
+        ? t('collab:workspace.statusRevoked')
+        : sharedNav.syncState === 'offline'
+          ? t('settings:syncStatus.offline')
+          : t('collab:workspace.statusReconnecting')
+    : '';
 
   return (
     <div className="h-full flex flex-col min-h-0">
@@ -311,8 +344,8 @@ export function TagsRail(props: TagsRailProps) {
             <HoverLabel label={logoLabel} keys={logoKeys} position="below-start" className="pn-mac-sidebar-logo flex shrink-0">
               <button
                 type="button"
-                onClick={() => handleSelectView(logoTargetView)}
-                onContextMenu={onLogoContextMenu}
+                onClick={() => handleSelectView(effectiveLogoTarget)}
+                onContextMenu={effectiveLogoContextMenu}
                 aria-label={logoLabel}
                 tabIndex={mobileTabIndex}
                 className={`pn-logo-host hover:opacity-80 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 rounded flex items-center justify-center ${TOUCH_TARGET}`}
@@ -328,8 +361,8 @@ export function TagsRail(props: TagsRailProps) {
             <HoverLabel label={logoLabel} keys={logoKeys} position="end">
             <button
               type="button"
-              onClick={() => handleSelectView(logoTargetView)}
-              onContextMenu={onLogoContextMenu}
+              onClick={() => handleSelectView(effectiveLogoTarget)}
+              onContextMenu={effectiveLogoContextMenu}
               aria-label={logoLabel}
               tabIndex={mobileTabIndex}
               className={`pn-logo-host hover:opacity-80 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 rounded flex items-center gap-2 max-w-full ${TOUCH_ROW}`}
@@ -359,6 +392,84 @@ export function TagsRail(props: TagsRailProps) {
           <CloseButton onClick={() => setDrawerOpen(false)} label={t('tagsRail.closeMenu')} />
         </span>
       </div>
+      {sharedNav && (
+        <div className="shrink-0 flex items-center justify-between gap-1.5 px-3 py-1.5 border-b border-divider bg-accent/10">
+          <HoverLabel
+            label={`${sharedStatusLabel} · ${t('collab:workspace.keyVersion', { version: sharedNav.keyVersion })}`}
+            position="below-start"
+            className="min-w-0 flex-1 flex"
+          >
+            <button
+              type="button"
+              onClick={() => {
+                setDrawerOpen(false);
+                sharedNav.onOpenPeople();
+              }}
+              tabIndex={mobileTabIndex}
+              className={`flex min-w-0 flex-1 items-center gap-2 rounded-md px-1.5 py-1 -ms-1.5 text-small font-medium text-pn hover:bg-pn/5 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 ${TOUCH_ROW}`}
+            >
+              <span
+                className={`h-2 w-2 shrink-0 rounded-full ${
+                  sharedNav.syncState === 'live'
+                    ? 'bg-success'
+                    : sharedNav.syncState === 'revoked'
+                      ? 'bg-danger'
+                      : 'bg-warning'
+                }`}
+                aria-hidden="true"
+              />
+              {sharedNav.onlinePeers.length > 0 ? (
+                <span className="inline-flex shrink-0 items-center -space-x-1" aria-hidden="true">
+                  {sharedNav.onlinePeers.slice(0, 3).map((peer) => (
+                    <span
+                      key={peer.clientId}
+                      className="inline-flex h-4 w-4 items-center justify-center rounded-full text-meta font-semibold text-white ring-1 ring-pn/10"
+                      style={{ backgroundColor: peer.color }}
+                    >
+                      {peer.name.slice(0, 1).toUpperCase()}
+                    </span>
+                  ))}
+                </span>
+              ) : (
+                <UsersThree size={15} className="shrink-0 text-accent" aria-hidden="true" />
+              )}
+              <span className="truncate tabular-nums">
+                {t('collab:workspace.deviceCount', { count: sharedNav.memberCount })}
+              </span>
+            </button>
+          </HoverLabel>
+          <div className="flex shrink-0 items-center gap-0.5">
+            {sharedNav.canInvite && (
+              <IconButton
+                label={t('collab:workspace.invite')}
+                tone="accent"
+                position="below-end"
+                tabIndex={mobileTabIndex}
+                onClick={() => {
+                  setDrawerOpen(false);
+                  sharedNav.onOpenInvite();
+                }}
+                className={TOUCH_TARGET}
+              >
+                <UserPlus size={16} aria-hidden="true" />
+              </IconButton>
+            )}
+            <IconButton
+              label={t('shell:spaces.spaceSettings')}
+              tone="quiet"
+              position="below-end"
+              tabIndex={mobileTabIndex}
+              onClick={() => {
+                setDrawerOpen(false);
+                sharedNav.onOpenSettings();
+              }}
+              className={TOUCH_TARGET}
+            >
+              <Gear size={16} aria-hidden="true" />
+            </IconButton>
+          </div>
+        </div>
+      )}
       {/* The app's two main actions in one row, from lg up: Ninja (the quick
           switcher, which also runs commands) and New. Below lg the list
           header carries Ninja (ListNav) and the phone bar carries New, so the
@@ -368,21 +479,24 @@ export function TagsRail(props: TagsRailProps) {
       <div className="pn-side-actions hidden lg:flex items-center gap-1.5 shrink-0 px-3 pt-3">
         {/* Ninja is as wide as its mark and its key, no wider, so New beside
             it has room for its word in every language (the longest today is
-            eight letters). */}
-        <HoverLabel label={t('common:quickSwitcher.jumpTo')} keys={`${keyText('quickSwitcher')} · ${KATANA_LINE}`} position="below-start" className="flex shrink-0">
-          <button
-            type="button"
-            onClick={onJump}
-            aria-label={t('common:quickSwitcher.jumpTo')}
-            className={`pn-jump h-8 flex items-center gap-1.5 rounded-md bg-track ps-1.5 pe-1.5 text-pn-soft hover:bg-pn/10 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40 ${TOUCH_TARGET}`}
-          >
-            <span className="pn-jump-charge" aria-hidden="true" />
-            <NinjaIcon size={24} className="shrink-0" />
-            <span dir="ltr" className="pn-sb-wide shrink-0 inline-flex">
-              <Kbd>{keyText('quickSwitcher')}</Kbd>
-            </span>
-          </button>
-        </HoverLabel>
+            eight letters). Hidden inside Shared Spaces so private search and
+            commands cannot cross the boundary. */}
+        {!sharedNav && (
+          <HoverLabel label={t('common:quickSwitcher.jumpTo')} keys={`${keyText('quickSwitcher')} · ${KATANA_LINE}`} position="below-start" className="flex shrink-0">
+            <button
+              type="button"
+              onClick={onJump}
+              aria-label={t('common:quickSwitcher.jumpTo')}
+              className={`pn-jump h-8 flex items-center gap-1.5 rounded-md bg-track ps-1.5 pe-1.5 text-pn-soft hover:bg-pn/10 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40 ${TOUCH_TARGET}`}
+            >
+              <span className="pn-jump-charge" aria-hidden="true" />
+              <NinjaIcon size={24} className="shrink-0" />
+              <span dir="ltr" className="pn-sb-wide shrink-0 inline-flex">
+                <Kbd>{keyText('quickSwitcher')}</Kbd>
+              </span>
+            </button>
+          </HoverLabel>
+        )}
         <div className="pn-new-side flex flex-1 min-w-0">
           <div ref={newSlotRef} className="pn-new-slot contents" />
           <div className="pn-new-fallback contents"><SideNewFallback label={t('notes:header.new')} /></div>
@@ -406,7 +520,7 @@ export function TagsRail(props: TagsRailProps) {
             list) and a button cannot contain another one. The eye sits outside
             the fold below, so the one control that brings a hidden row back
             never disappears together with the rows. */}
-        <HoverLabel label={t('tagsRail.sidebarOptions')} position="below-end" disabled={viewsMenuOpen} className="w-full flex items-center gap-1 px-2 mb-1">
+        <HoverLabel label={t('tagsRail.sidebarOptions')} position="below-end" disabled={viewsMenuOpen || Boolean(sharedNav)} className="w-full flex items-center gap-1 px-2 mb-1">
           <button
             type="button"
             onClick={() => setViewsCollapsed((v) => !v)}
@@ -416,31 +530,35 @@ export function TagsRail(props: TagsRailProps) {
             <CaretDown className={`transition-transform ${viewsCollapsed ? '-rotate-90' : ''}`} aria-hidden="true" />
             <span>{t('tagsRail.views')}</span>
           </button>
-          <button
-            ref={viewsMenuBtnRef}
-            type="button"
-            onClick={() => { setAllMenuOpen(false); setViewsMenuOpen((o) => !o); }}
-            aria-label={t('tagsRail.sidebarOptions')}
-            aria-expanded={viewsMenuOpen}
-            className={`shrink-0 -me-2 inline-flex items-center justify-end rounded ps-2 pe-2 py-0.5 transition ${TOUCH_TARGET} ${
-              viewsMenuOpen
-                ? 'text-accent'
-                : 'text-pn-muted hover:text-accent dark:hover:text-accent'
-            }`}
-          >
-            <Eye aria-hidden="true" />
-          </button>
-          {viewsMenuOpen && (
-            <SidebarOptionsPopover
-              title={t('tagsRail.showInSidebar')}
-              anchorRef={viewsMenuBtnRef}
-              onClose={() => setViewsMenuOpen(false)}
-              onToggle={(key) => onToggleHidden('hiddenViews', key)}
-              options={sidebarOptionRows.map((r) => ({
-                ...r,
-                checked: !userSettings.hiddenViews.includes(r.key),
-              }))}
-            />
+          {!sharedNav && (
+            <>
+              <button
+                ref={viewsMenuBtnRef}
+                type="button"
+                onClick={() => { setAllMenuOpen(false); setViewsMenuOpen((o) => !o); }}
+                aria-label={t('tagsRail.sidebarOptions')}
+                aria-expanded={viewsMenuOpen}
+                className={`shrink-0 -me-2 inline-flex items-center justify-end rounded ps-2 pe-2 py-0.5 transition ${TOUCH_TARGET} ${
+                  viewsMenuOpen
+                    ? 'text-accent'
+                    : 'text-pn-muted hover:text-accent dark:hover:text-accent'
+                }`}
+              >
+                <Eye aria-hidden="true" />
+              </button>
+              {viewsMenuOpen && (
+                <SidebarOptionsPopover
+                  title={t('tagsRail.showInSidebar')}
+                  anchorRef={viewsMenuBtnRef}
+                  onClose={() => setViewsMenuOpen(false)}
+                  onToggle={(key) => onToggleHidden('hiddenViews', key)}
+                  options={sidebarOptionRows.map((r) => ({
+                    ...r,
+                    checked: !activeHiddenViews.includes(r.key),
+                  }))}
+                />
+              )}
+            </>
           )}
         </HoverLabel>
         </div>
@@ -450,10 +568,11 @@ export function TagsRail(props: TagsRailProps) {
             (NotesView.tsx allNewOptions + contextMenus.tsx buildGlobalMenu) MUST
             list types in this same order. Reorder all three together, never one. */}
         {viewRows(t).map((r) => {
-          if (r.key !== 'home' && !showRow(r.key)) return null;
+          if (r.key === 'home' ? (sharedNav && !sharedNav.allowedViews.has('home')) : !showRow(r.key)) return null;
           if (hiddenAtZero(r.key, viewCounts[r.key], view)) return null;
-          const sectionKey = sectionKeyText(sectionRows.indexOf(r.key) + 1);
+          const sectionKey = sharedNav ? undefined : sectionKeyText(sectionRows.indexOf(r.key) + 1);
           if (r.key === 'home') {
+            const homeCount = sharedNav ? viewCounts.home : undefined;
             return (
               <div key="home" className="relative group group/sec">
                 <button
@@ -471,43 +590,53 @@ export function TagsRail(props: TagsRailProps) {
                       {sectionKey}
                     </span>
                   )}
+                  {homeCount !== undefined && (
+                    <span className={`text-small tabular-nums ${homeCount === 0 ? 'text-pn-muted/40' : 'text-pn-muted'}`}>
+                      {homeCount}
+                    </span>
+                  )}
                 </button>
-                <span className="absolute end-0 inset-y-0 flex items-center">
-                <HoverLabel label={t('tagsRail.allOptions')} position="below-end" disabled={allMenuOpen} className="flex h-full items-center">
-                  <button
-                    ref={allMenuBtnRef}
-                    type="button"
-                    onClick={() => { setViewsMenuOpen(false); setAllMenuOpen((o) => !o); }}
-                    aria-label={t('tagsRail.allOptions')}
-                    aria-expanded={allMenuOpen}
-                    className={`inline-flex h-full items-center justify-end rounded ps-2 pe-2 transition ${TOUCH_TARGET} ${
-                      allMenuOpen
-                        ? 'text-accent'
-                        : 'text-pn-muted group-hover:text-accent hover:text-accent dark:group-hover:text-accent dark:hover:text-accent'
-                    }`}
-                  >
-                    <FunnelSimple aria-hidden="true" />
-                  </button>
-                </HoverLabel>
-                </span>
-                {allMenuOpen && (
-                  <SidebarOptionsPopover
-                    title={t('tagsRail.showInAll')}
-                    anchorRef={allMenuBtnRef}
-                    onClose={() => setAllMenuOpen(false)}
-                    onToggle={(key) => onToggleHidden('hiddenInAll', key)}
-                    options={allOptionRows.map((o) => ({
-                      ...o,
-                      checked: isShownInAll(userSettings, o.key),
-                    }))}
-                  />
+                {!sharedNav && (
+                  <>
+                    <span className="absolute end-0 inset-y-0 flex items-center">
+                    <HoverLabel label={t('tagsRail.allOptions')} position="below-end" disabled={allMenuOpen} className="flex h-full items-center">
+                      <button
+                        ref={allMenuBtnRef}
+                        type="button"
+                        onClick={() => { setViewsMenuOpen(false); setAllMenuOpen((o) => !o); }}
+                        aria-label={t('tagsRail.allOptions')}
+                        aria-expanded={allMenuOpen}
+                        className={`inline-flex h-full items-center justify-end rounded ps-2 pe-2 transition ${TOUCH_TARGET} ${
+                          allMenuOpen
+                            ? 'text-accent'
+                            : 'text-pn-muted group-hover:text-accent hover:text-accent dark:group-hover:text-accent dark:hover:text-accent'
+                        }`}
+                      >
+                        <FunnelSimple aria-hidden="true" />
+                      </button>
+                    </HoverLabel>
+                    </span>
+                    {allMenuOpen && (
+                      <SidebarOptionsPopover
+                        title={t('tagsRail.showInAll')}
+                        anchorRef={allMenuBtnRef}
+                        onClose={() => setAllMenuOpen(false)}
+                        onToggle={(key) => onToggleHidden('hiddenInAll', key)}
+                        options={allOptionRows.map((o) => ({
+                          ...o,
+                          checked: isShownInAll(userSettings, o.key),
+                        }))}
+                      />
+                    )}
+                  </>
                 )}
               </div>
             );
           }
           const count = viewCounts[r.key];
+          const bell = r.key === 'calendar' && !sharedNav && sectionLock.stateOf(r.key) !== 'shut' && props.openUnseen;
           const row = (
-            <div className="relative w-full group/sec select-none" style={{ WebkitTouchCallout: 'none' }} {...sectionMenuProps(r.key)}>
+            <div className="relative w-full group/sec select-none flex items-center" style={{ WebkitTouchCallout: 'none' }} {...(sharedNav ? {} : sectionMenuProps(r.key))}>
             <button
               onClick={() => handleSelectView(r.key)}
               className={viewBtnClass(view === r.key)}
@@ -525,17 +654,18 @@ export function TagsRail(props: TagsRailProps) {
                   {sectionKey}
                 </span>
               )}
-              {lockSlot(r.key, r.key === 'calendar' && calendarBell ? (
-                <span className="inline-flex items-center gap-0.5 rounded-full bg-accent-fill text-white px-1.5 text-small font-semibold tabular-nums">
-                  <BellSimple weight="fill" aria-hidden="true" />
-                  {count}
-                </span>
-              ) : count !== undefined && (
+              {lockSlot(r.key, count !== undefined && (
                 <span className={`text-small tabular-nums ${count === 0 ? 'text-pn-muted/40' : 'text-pn-muted'}`}>
                   {count}
                 </span>
               ))}
             </button>
+            {bell && (
+              <IconButton label={t('alerts.unseen')} position="above-end" tone="accent" onClick={bell}
+                className={sectionLock.stateOf(r.key) === 'open' ? 'me-7' : ''}>
+                <BellSimple weight="fill" aria-hidden="true" />
+              </IconButton>
+            )}
             {lockNowButton(r.key)}
             </div>
           );
@@ -578,11 +708,13 @@ export function TagsRail(props: TagsRailProps) {
          above the scrollable list so its height is always reserved. */}
       <div className="shrink-0 relative px-3 pt-3">
         <div className="flex items-center gap-1.5 mb-1">
-          <BrowseSortButton
-            browseMode={browseMode}
-            browse={browse}
-            onBeforeOpen={split.unfold}
-          />
+          {!sharedNav && (
+            <BrowseSortButton
+              browseMode={browseMode}
+              browse={browse}
+              onBeforeOpen={split.unfold}
+            />
+          )}
           <div
             role="group"
             aria-label={t('browseToggle.label')}
@@ -626,18 +758,27 @@ export function TagsRail(props: TagsRailProps) {
         </div>
       </div>
       {split.folded ? (
-        <SidebarBrowse
-          browseMode={browseMode}
-          browse={browse}
-          dropOver={null}
-          mobileTabIndex={mobileTabIndex}
-          onEnsureTagsMode={ensureTagsMode}
-          renderList={false}
-        />
+        !sharedNav && (
+          <SidebarBrowse
+            browseMode={browseMode}
+            browse={browse}
+            dropOver={null}
+            mobileTabIndex={mobileTabIndex}
+            onEnsureTagsMode={ensureTagsMode}
+            renderList={false}
+          />
+        )
+      ) : sharedNav ? (
+        <div ref={browseListRef} className="flex-1 overflow-y-auto overflow-x-hidden px-3 pb-2 min-h-0">
+          {sharedNav.renderBrowse(browseMode, () => setDrawerOpen(false))}
+          {trashRow}
+        </div>
       ) : (
         // pb-1, not more: the bottom padding counts as content, so a deeper one
         // shows the scrollbar while Trash still has room under it.
         <div ref={browseListRef} onKeyDown={onRowListKeyDown} {...railDrop.listProps} className="flex-1 overflow-y-auto overflow-x-hidden px-3 pb-1 min-h-0">
+          {/* Saved searches: sealed settings, never beside the disk folder. */}
+          {view !== 'markdown' && <SmartViewsRail />}
           <SidebarBrowse
             browseMode={browseMode}
             browse={browse}

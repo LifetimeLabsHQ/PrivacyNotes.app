@@ -17,13 +17,14 @@ const BRIGHT_COLORS: readonly string[] = ['#ff6b6b', '#ff922b', '#ffd43b', '#51c
 export const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 export const pick = <T,>(arr: readonly T[]): T => arr[Math.floor(Math.random() * arr.length)]!;
 
-interface Particle {
+export interface Particle {
   life: number;
   age: number;
   ox: number;
   oy: number;
   rtl: boolean;
   scale: number;
+  rate: number;
   runId: number;
   delay?: number;
   update?: (p: Particle, dt: number, t: number) => void;
@@ -50,6 +51,7 @@ interface Particle {
   dx?: number;
   sx?: number;
   trail?: [number, number][];
+  trailAge?: number;
   pts?: [number, number][];
 }
 
@@ -190,15 +192,18 @@ function scheduleTeardown(): void {
   }, IDLE_TEARDOWN_MS);
 }
 
-/** Slows every effect uniformly (0.5x speed) while preserving exact trajectories and cadence. */
-const TIME_SCALE = 0.5;
 /** Scales every effect's vector geometry and reach cleanly around its checkbox anchor (1.5x). */
-export const EFFECT_SCALE = 1.5;
+const EFFECT_SCALE = 1.5;
+
+// Apply once per run. Chained particles inherit their parent's rate.
+// Row shake and checkbox recoil use this speed without a scene multiplier.
+export const EFFECT_PLAYBACK_RATE = 0.65;
 
 let currentOriginX = 0;
 let currentOriginY = 0;
 let currentRtl = false;
 let currentScale = EFFECT_SCALE;
+let currentRate = 1;
 let nextRunId = 1;
 let currentRunId = 0;
 const runCounts = new Map<number, number>();
@@ -243,9 +248,60 @@ export function finalizeEffectSetup(runId: number): void {
   if (!runCounts.get(runId)) finishRun(runId);
 }
 
+function advanceParticle(ctx: CanvasRenderingContext2D, i: number, dt: number): void {
+  const p = particles[i]!;
+  p.age += dt;
+  if (p.age < 0) return;
+  if (p.age >= p.life) {
+    if (p.onEnd) {
+      currentOriginX = p.ox;
+      currentOriginY = p.oy;
+      currentRtl = p.rtl;
+      currentScale = p.scale;
+      currentRate = p.rate;
+      currentRunId = p.runId;
+      const firstChild = particles.length;
+      const remainder = p.age - p.life;
+      try {
+        p.age = p.life;
+        p.update?.(p, Math.min(p.life, dt - remainder), 1);
+        p.onEnd(p);
+      } catch {
+        // Drop misbehaving follow-up particle without stalling other effects
+      } finally {
+        currentRunId = 0;
+      }
+      // A splash or burst starts at the point of contact in this frame.
+      // The remainder is already in scene seconds, including the playback rate.
+      for (let j = particles.length - 1; j >= firstChild; j--) {
+        advanceParticle(ctx, j, remainder);
+      }
+    }
+    particles.splice(i, 1);
+    decrementRun(p.runId);
+    return;
+  }
+  const t = Math.max(0, Math.min(1, p.age / p.life));
+  try {
+    p.update?.(p, Math.min(dt, p.age), t);
+    ctx.save();
+    try {
+      ctx.translate(p.ox, p.oy);
+      ctx.scale(p.rtl ? -p.scale : p.scale, p.scale);
+      ctx.translate(-p.ox, -p.oy);
+      p.draw(p.rtl && rtlCtx ? rtlCtx : ctx, p, t);
+    } finally {
+      ctx.restore();
+    }
+  } catch {
+    particles.splice(i, 1);
+    decrementRun(p.runId);
+  }
+}
+
 function tick(ts: number): void {
-  // Always clear rafId first so an unexpected error can never wedge the loop shut.
-  rafId = null;
+  // Keep the frame claimed during onEnd. A follow-up shares this clock
+  // even if its parent was the last particle in the queue.
   if (!ctx || !canvas || !canvas.isConnected) {
     particles.length = 0;
     teardownCanvas();
@@ -253,52 +309,16 @@ function tick(ts: number): void {
     return;
   }
   const now = Number.isFinite(ts) ? ts : performance.now();
-  const dt = (Math.min(40, Math.max(1, now - lastTs)) / 1000) * TIME_SCALE;
+  const elapsed = Math.min(50, Math.max(0, now - lastTs)) / 1000;
   lastTs = now;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, cw, ch);
 
   for (let i = particles.length - 1; i >= 0; i--) {
-    const p = particles[i]!;
-    p.age += dt;
-    if (p.age < 0) continue;
-    if (p.age >= p.life) {
-      if (p.onEnd) {
-        currentOriginX = p.ox;
-        currentOriginY = p.oy;
-        currentRtl = p.rtl;
-        currentScale = p.scale;
-        currentRunId = p.runId;
-        try {
-          p.onEnd(p);
-        } catch {
-          // Drop misbehaving follow-up particle without stalling other effects
-        } finally {
-          currentRunId = 0;
-        }
-      }
-      particles.splice(i, 1);
-      decrementRun(p.runId);
-      continue;
-    }
-    const t = Math.max(0, Math.min(1, p.age / p.life));
-    try {
-      if (p.update) p.update(p, dt, t);
-      ctx.save();
-      try {
-        ctx.translate(p.ox, p.oy);
-        ctx.scale(p.rtl ? -p.scale : p.scale, p.scale);
-        ctx.translate(-p.ox, -p.oy);
-        p.draw(p.rtl && rtlCtx ? rtlCtx : ctx, p, t);
-      } finally {
-        ctx.restore();
-      }
-    } catch {
-      particles.splice(i, 1);
-      decrementRun(p.runId);
-    }
+    advanceParticle(ctx, i, elapsed * particles[i]!.rate);
   }
 
+  rafId = null;
   if (particles.length > 0) {
     rafId = requestAnimationFrame(tick);
   } else {
@@ -309,7 +329,7 @@ function tick(ts: number): void {
   }
 }
 
-export function addP(spec: Omit<Particle, 'age' | 'ox' | 'oy' | 'rtl' | 'scale' | 'runId'>): void {
+export function addP(spec: Omit<Particle, 'age' | 'ox' | 'oy' | 'rtl' | 'scale' | 'rate' | 'runId'>): void {
   cancelScheduledTeardown();
   const p: Particle = {
     ...spec,
@@ -318,6 +338,7 @@ export function addP(spec: Omit<Particle, 'age' | 'ox' | 'oy' | 'rtl' | 'scale' 
     oy: currentOriginY,
     rtl: currentRtl,
     scale: currentScale,
+    rate: currentRate,
     runId: currentRunId,
   };
   if (currentRunId > 0) {
@@ -328,6 +349,26 @@ export function addP(spec: Omit<Particle, 'age' | 'ox' | 'oy' | 'rtl' | 'scale' 
     lastTs = performance.now();
     rafId = requestAnimationFrame(tick);
   }
+}
+
+/**
+ * Trail lengths are in samples of effect time (120/s in the original art).
+ * Keep a live tip between samples. At low refresh rates interpolate the
+ * missing points so a swoop keeps its length without stretching its tail.
+ */
+export function trace(p: Particle, x: number, y: number, length: number): void {
+  const points = p.trail!;
+  const previous = points.pop();
+  const from = p.trailAge ?? 0;
+  if (previous) {
+    for (let i = Math.ceil(from * 120); i < p.age * 120; i++) {
+      const f = (i / 120 - from) / (p.age - from);
+      points.push([previous[0] + (x - previous[0]) * f, previous[1] + (y - previous[1]) * f]);
+    }
+  }
+  points.push([x, y]);
+  if (points.length > length) points.splice(0, points.length - length);
+  p.trailAge = p.age;
 }
 
 function getThemeColors(): { light: boolean; accent: string } {
@@ -394,43 +435,42 @@ export function drawSnowflake(c: CanvasRenderingContext2D, r: number): void {
   }
 }
 
-export function shakeElement(el?: HTMLElement | null): void {
+export function shakeElement(el?: HTMLElement | null, delay = 0): void {
   if (!el || typeof el.animate !== 'function') return;
   el.animate(
     [
       { transform: 'translateX(0)' },
-      { transform: 'translateX(3px)' },
-      { transform: 'translateX(-3px)' },
-      { transform: 'translateX(1.5px)' },
+      { transform: 'translateX(1.8px)', offset: 0.12 },
+      { transform: 'translateX(-1.4px)', offset: 0.32 },
+      { transform: 'translateX(0.6px)', offset: 0.58 },
       { transform: 'translateX(0)' },
     ],
-    { duration: 380, easing: 'ease-out' },
+    { duration: 245 / EFFECT_PLAYBACK_RATE, delay: delay * 1000 / currentRate, easing: 'ease-in-out' },
   );
 }
 
+function checkboxTarget(boxEl?: Element | null) {
+  const target = boxEl?.parentElement?.tagName === 'LABEL' ? boxEl.parentElement : boxEl;
+  return typeof target?.animate === 'function' ? target : null;
+}
+
 export function swallowCheckbox(boxEl?: Element | null): void {
-  if (!boxEl) return;
-  const target = boxEl.parentElement && boxEl.parentElement.tagName === 'LABEL' ? boxEl.parentElement : boxEl;
-  if (typeof target.animate !== 'function') return;
-  target.animate(
+  checkboxTarget(boxEl)?.animate(
     [
       { transform: 'scale(1) rotate(0deg)', opacity: 1, offset: 0 },
       { transform: 'scale(1.08) rotate(-14deg)', opacity: 1, offset: 0.12 },
-      { transform: 'scale(0.52, 0.22) rotate(220deg)', opacity: 0.82, offset: 0.3 },
-      { transform: 'scale(0.01) rotate(560deg)', opacity: 0, offset: 0.44 },
-      { transform: 'scale(0.01) rotate(720deg)', opacity: 0, offset: 0.78 },
-      { transform: 'scale(1.12) rotate(720deg)', opacity: 1, offset: 0.91 },
-      { transform: 'scale(1) rotate(720deg)', opacity: 1, offset: 1 },
+      { transform: 'scale(0.58, 0.38) rotate(95deg)', opacity: 0.82, offset: 0.3 },
+      { transform: 'scale(0.05) rotate(280deg)', opacity: 0, offset: 0.44 },
+      { transform: 'scale(0.01) rotate(360deg)', opacity: 0, offset: 0.78 },
+      { transform: 'scale(1.07) rotate(360deg)', opacity: 1, offset: 0.91 },
+      { transform: 'scale(1) rotate(360deg)', opacity: 1, offset: 1 },
     ],
-    { duration: 2240, easing: 'cubic-bezier(0.32, 0, 0.24, 1)' },
+    { duration: 1120 / currentRate, easing: 'ease-in-out' },
   );
 }
 
 export function pulseSporeCheckbox(boxEl?: Element | null): void {
-  if (!boxEl) return;
-  const target = boxEl.parentElement && boxEl.parentElement.tagName === 'LABEL' ? boxEl.parentElement : boxEl;
-  if (typeof target.animate !== 'function') return;
-  target.animate(
+  checkboxTarget(boxEl)?.animate(
     [
       { transform: 'scale(1, 1) rotate(0deg)', offset: 0 },
       { transform: 'scale(1.14, 0.88) rotate(-4deg)', offset: 0.2 },
@@ -439,15 +479,12 @@ export function pulseSporeCheckbox(boxEl?: Element | null): void {
       { transform: 'scale(0.94, 1.08) rotate(2deg)', offset: 0.72 },
       { transform: 'scale(1, 1) rotate(0deg)', offset: 1 },
     ],
-    { duration: 2100, easing: 'ease-in-out' },
+    { duration: 1050 / currentRate, easing: 'ease-in-out' },
   );
 }
 
 export function pulseGoldCheckbox(boxEl?: Element | null): void {
-  if (!boxEl) return;
-  const target = boxEl.parentElement && boxEl.parentElement.tagName === 'LABEL' ? boxEl.parentElement : boxEl;
-  if (typeof target.animate !== 'function') return;
-  target.animate(
+  checkboxTarget(boxEl)?.animate(
     [
       { transform: 'scale(1)', filter: 'drop-shadow(0 0 0 rgba(250, 204, 21, 0))', offset: 0 },
       { transform: 'scale(1)', filter: 'drop-shadow(0 0 0 rgba(250, 204, 21, 0))', offset: 0.32 },
@@ -455,15 +492,12 @@ export function pulseGoldCheckbox(boxEl?: Element | null): void {
       { transform: 'scale(1.04)', filter: 'drop-shadow(0 0 5px rgba(253, 224, 71, 0.7))', offset: 0.72 },
       { transform: 'scale(1)', filter: 'drop-shadow(0 0 0 rgba(250, 204, 21, 0))', offset: 1 },
     ],
-    { duration: 2240, easing: 'ease-out' },
+    { duration: 1120 / currentRate, easing: 'ease-out' },
   );
 }
 
 export function recoilCheckbox(boxEl?: Element | null): void {
-  if (!boxEl) return;
-  const target = boxEl.parentElement && boxEl.parentElement.tagName === 'LABEL' ? boxEl.parentElement : boxEl;
-  if (typeof target.animate !== 'function') return;
-  target.animate(
+  checkboxTarget(boxEl)?.animate(
     [
       { transform: 'scale(1, 1)', offset: 0 },
       { transform: 'scale(0.82, 1.18)', offset: 0.16 },
@@ -471,15 +505,12 @@ export function recoilCheckbox(boxEl?: Element | null): void {
       { transform: 'scale(0.96, 1.04)', offset: 0.7 },
       { transform: 'scale(1, 1)', offset: 1 },
     ],
-    { duration: 480, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
+    { duration: 320 / EFFECT_PLAYBACK_RATE, easing: 'ease-in-out' },
   );
 }
 
 export function rainbowPulseCheckbox(boxEl?: Element | null): void {
-  if (!boxEl) return;
-  const target = boxEl.parentElement && boxEl.parentElement.tagName === 'LABEL' ? boxEl.parentElement : boxEl;
-  if (typeof target.animate !== 'function') return;
-  target.animate(
+  checkboxTarget(boxEl)?.animate(
     [
       { transform: 'scale(1)', filter: 'hue-rotate(0deg) drop-shadow(0 0 0 rgba(250, 204, 21, 0))', offset: 0 },
       { transform: 'scale(1.22)', filter: 'hue-rotate(90deg) drop-shadow(0 0 8px rgba(250, 204, 21, 0.95))', offset: 0.18 },
@@ -488,15 +519,12 @@ export function rainbowPulseCheckbox(boxEl?: Element | null): void {
       { transform: 'scale(1.06)', filter: 'hue-rotate(360deg) drop-shadow(0 0 6px rgba(74, 222, 128, 0.85))', offset: 0.82 },
       { transform: 'scale(1)', filter: 'hue-rotate(360deg) drop-shadow(0 0 0 rgba(250, 204, 21, 0))', offset: 1 },
     ],
-    { duration: 2100, easing: 'ease-in-out' },
+    { duration: 1050 / currentRate, easing: 'ease-in-out' },
   );
 }
 
 export function beamOutCheckbox(boxEl?: Element | null): void {
-  if (!boxEl) return;
-  const target = boxEl.parentElement && boxEl.parentElement.tagName === 'LABEL' ? boxEl.parentElement : boxEl;
-  if (typeof target.animate !== 'function') return;
-  target.animate(
+  checkboxTarget(boxEl)?.animate(
     [
       { opacity: 1, filter: 'brightness(1) drop-shadow(0 0 0 rgba(56, 189, 248, 0))', offset: 0 },
       { opacity: 0.85, filter: 'brightness(1.8) drop-shadow(0 0 7px rgba(250, 204, 21, 0.95))', offset: 0.16 },
@@ -506,15 +534,12 @@ export function beamOutCheckbox(boxEl?: Element | null): void {
       { opacity: 1, filter: 'brightness(1.4) drop-shadow(0 0 5px rgba(250, 204, 21, 0.6))', offset: 0.86 },
       { opacity: 1, filter: 'brightness(1) drop-shadow(0 0 0 rgba(56, 189, 248, 0))', offset: 1 },
     ],
-    { duration: 2240, easing: 'ease-in-out' },
+    { duration: 1120 / currentRate, easing: 'ease-in-out' },
   );
 }
 
 export function smokeSwapCheckbox(boxEl?: Element | null): void {
-  if (!boxEl) return;
-  const target = boxEl.parentElement && boxEl.parentElement.tagName === 'LABEL' ? boxEl.parentElement : boxEl;
-  if (typeof target.animate !== 'function') return;
-  target.animate(
+  checkboxTarget(boxEl)?.animate(
     [
       { opacity: 1, transform: 'scale(1)', offset: 0 },
       { opacity: 0, transform: 'scale(0.5)', offset: 0.1 },
@@ -522,7 +547,7 @@ export function smokeSwapCheckbox(boxEl?: Element | null): void {
       { opacity: 1, transform: 'scale(1.16)', offset: 0.86 },
       { opacity: 1, transform: 'scale(1)', offset: 1 },
     ],
-    { duration: 2160, easing: 'ease-out' },
+    { duration: 1080 / currentRate, easing: 'ease-out' },
   );
 }
 
@@ -541,25 +566,30 @@ export interface CheckboxEffectOptions {
   onDone?: () => void;
 }
 
-/** Play one checkbox special effect anchored to the checkbox's bounding rect. */
-
 export interface EffectContext {
   x: number;
   y: number;
-  rect: DOMRect;
+  /** Half the actual checkbox height in the scaled drawing space. */
+  rim: number;
+  rtl: boolean;
   opts: CheckboxEffectOptions;
   rowWidth: number;
   /** Logical horizontal offset from `x` to the visual start of the task text. */
   textStart: number;
   /** Maximum logical horizontal span from `x` that stays safely inside the viewport. */
   maxSpan: number;
+  /** Logical space above the center and toward the leading edge, with stroke padding. */
+  spaceAbove: number;
+  spaceBefore: number;
+  /** Radius available for a centered ring, allowing room for its stroke. */
+  maxRadius: number;
   light: boolean;
   accent: string;
   vibrant: readonly string[];
   runId: number;
 }
 
-export function prepareEffect(rect: DOMRect, opts: CheckboxEffectOptions): EffectContext | null {
+export function prepareEffect(rect: DOMRect, opts: CheckboxEffectOptions, rate: number): EffectContext | null {
   if (typeof window === 'undefined' || !ensureCanvas()) {
     opts.onDone?.();
     return null;
@@ -568,10 +598,7 @@ export function prepareEffect(rect: DOMRect, opts: CheckboxEffectOptions): Effec
   const x = rect.left + rect.width / 2;
   const y = rect.top + rect.height / 2;
   const rtl =
-    opts.rtl ??
-    ((opts.rowEl ?? opts.boxEl ?? document.documentElement)
-      ? getComputedStyle(opts.rowEl ?? opts.boxEl ?? document.documentElement).direction === 'rtl'
-      : false);
+    opts.rtl ?? (getComputedStyle(opts.rowEl ?? opts.boxEl ?? document.documentElement).direction === 'rtl');
   // Adapt scale gently on narrow phones or tight leading/top viewport margins
   // so radial bursts and tall flourishes never clip off the viewport edges.
   const leadMargin = rtl ? cw - x : x;
@@ -587,6 +614,7 @@ export function prepareEffect(rect: DOMRect, opts: CheckboxEffectOptions): Effec
   currentOriginY = y;
   currentRtl = rtl;
   currentScale = scale;
+  currentRate = rate;
   currentRunId = runId;
   if (opts.onDone) runCallbacks.set(runId, opts.onDone);
   const trailPad = 28;
@@ -596,5 +624,12 @@ export function prepareEffect(rect: DOMRect, opts: CheckboxEffectOptions): Effec
   const textStart = Math.max((rect.width * 0.5 + 4) / scale, (opts.textOffset ?? (rect.width * 0.5 + 8)) / scale);
   const { light, accent } = getThemeColors();
   const vibrant = light ? PN_COLORS : BRIGHT_COLORS;
-  return { x, y, rect, opts, rowWidth, textStart, maxSpan, light, accent, vibrant, runId };
+  const rim = (rect.height || 16) / (2 * scale);
+  const spaceAbove = Math.max(0, y / scale - 3);
+  const spaceBefore = Math.max(0, leadMargin / scale - 3);
+  const maxRadius = Math.max(rim, Math.min(x, cw - x, y, ch - y) / scale - 3);
+  return {
+    x, y, rim, rtl, opts, rowWidth, textStart, maxSpan, spaceAbove, spaceBefore, maxRadius,
+    light, accent, vibrant, runId,
+  };
 }

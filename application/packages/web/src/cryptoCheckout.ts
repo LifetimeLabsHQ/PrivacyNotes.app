@@ -11,6 +11,7 @@ import { APEX_ORIGIN } from './hosts';
 
 /** 'new': registered by the app, not confirmed on the page yet, so no checkout exists. */
 export type CryptoState = 'none' | 'new' | 'open' | 'seen' | 'partial' | 'expired' | 'paid';
+export type CryptoProduct = 'pro' | 'seat';
 
 /** What the server says about one order. Every field but `state` is absent for 'none'. Never the pubkey. */
 export type CryptoStatus = {
@@ -23,6 +24,8 @@ export type CryptoStatus = {
   payment_url?: string | null;
   paid_coin?: string | null;
   paid_amount?: string | null;
+  product_type?: CryptoProduct;
+  quantity?: number;
 };
 
 export type CryptoResult<T> = { ok: true; data: T } | { ok: false; code: string };
@@ -63,9 +66,19 @@ async function call<T>(body: Record<string, unknown>, accessToken?: string): Pro
  * `register`, never into BlockBee's return address. The page lives on the apex,
  * apart from the app origin; a web dev build uses its own origin.
  */
-export function cryptoCheckoutLink(order: string, pubkey: string, secret: string | null): string {
+export function cryptoCheckoutLink(
+  order: string,
+  pubkey: string,
+  secret: string | null,
+  opts?: { product?: CryptoProduct; qty?: number },
+): string {
   const origin = detectPlatform() === 'web' && import.meta.env.DEV ? window.location.origin : APEX_ORIGIN;
-  const query = new URLSearchParams({ order, pubkey, ...(secret ? { secret } : {}) });
+  const query = new URLSearchParams({
+    order,
+    pubkey,
+    ...(secret ? { secret } : {}),
+    ...(opts?.product === 'seat' ? { product: 'seat', qty: String(opts.qty ?? 1) } : {}),
+  });
   return `${origin}/crypto-checkout?${query}`;
 }
 
@@ -78,18 +91,35 @@ export function newCryptoOrderId(): string {
 /** Same rule as the server and the table. An order's secret has the same shape. */
 export const isCryptoOrderId = (s: string | null | undefined): s is string => !!s && /^[A-Za-z0-9_-]{22,64}$/.test(s);
 
-export const quoteCryptoPrice = () => call<{ amount_cents: number; currency: string }>({ action: 'quote' });
+export const quoteCryptoPrice = (product?: CryptoProduct, quantity?: number) =>
+  call<{ amount_cents: number; currency: string }>(
+    product === 'seat' ? { action: 'quote', product: 'seat', quantity: quantity ?? 1 } : { action: 'quote' },
+  );
 
 /** The app, signed in: the order pays for the session's account and nobody else's. The server keeps only a hash of `secret`. */
-export const registerCryptoOrder = (order: string, secret: string | null, accessToken: string) =>
-  call<{ order: string; expires_at: string }>({ action: 'register', order, ...(secret ? { secret } : {}) }, accessToken);
+export const registerCryptoOrder = (
+  order: string,
+  secret: string | null,
+  accessToken: string,
+  product?: CryptoProduct,
+  quantity?: number,
+) =>
+  call<{ order: string; expires_at: string }>(
+    {
+      action: 'register',
+      order,
+      ...(secret ? { secret } : {}),
+      ...(product === 'seat' ? { product: 'seat', quantity: quantity ?? 1 } : {}),
+    },
+    accessToken,
+  );
 
 /**
  * The page, after the confirm step. `order` in the answer can be another one
  * of this account's: the one whose checkout is already open, never a second.
  */
-export const createCryptoCheckout = (order: string, pubkey: string, secret: string | null) =>
-  call<{ order: string; payment_url: string }>({ action: 'create', order, pubkey, ...(secret ? { secret } : {}) });
+export const createCryptoCheckout = (order: string, pubkey: string, secret: string | null, expectedCents?: number) =>
+  call<{ order: string; payment_url: string } | { order: string; amount_cents: number }>({ action: 'create', order, pubkey, expected_cents: expectedCents, ...(secret ? { secret } : {}) });
 
 /**
  * With `pubkey`, the order's secret goes too: a wrong Account ID or secret
@@ -117,6 +147,8 @@ const PENDING_KEY = 'privacynotes.cryptoOrder';
 
 /** Sent on `window` when a new order is remembered, so the waiting banner picks it up at once. */
 export const CRYPTO_ORDER_EVENT = 'privacynotes:crypto-order';
+/** Sent on `window` when a crypto seat order confirms, so Settings > Plan reloads seats. */
+export const CRYPTO_SEATS_PAID_EVENT = 'privacynotes:crypto-seats-paid';
 
 /** The wait ends this long after the link expires, so a payment seen at the last minute can still confirm. */
 const WAIT_AFTER_EXPIRY_MS = 60 * 60 * 1000;
@@ -137,6 +169,10 @@ type PendingOrder = {
   registered: boolean;
   /** When the order (registration, then link) closes, as last heard from the server; null before. */
   expiresAt: number | null;
+  /** Product bought: 'pro' (default) or reusable organizer 'seat'. */
+  product: CryptoProduct;
+  /** Number of reusable seats when product === 'seat' (1 for 'pro'). */
+  quantity: number;
 };
 
 /** The order, when storage refused it. */
@@ -163,9 +199,15 @@ function readPending(): Partial<PendingOrder> | null {
   return parsed ?? sessionOrder;
 }
 
-export function rememberCryptoOrder(order: string, secret: string | null, pubkey: string): void {
+export function rememberCryptoOrder(
+  order: string,
+  secret: string | null,
+  pubkey: string,
+  product: CryptoProduct = 'pro',
+  quantity = 1,
+): void {
   if (isDemoMode()) return;
-  store({ order, secret, pubkey, startedAt: Date.now(), registered: false, expiresAt: null });
+  store({ order, secret, pubkey, startedAt: Date.now(), registered: false, expiresAt: null, product, quantity });
   window.dispatchEvent(new Event(CRYPTO_ORDER_EVENT));
 }
 
@@ -181,6 +223,8 @@ export function noteCryptoOrder(order: string, expiresAt: string | null | undefi
     startedAt: current.startedAt,
     registered: true,
     expiresAt: Number.isNaN(at) ? (current.expiresAt ?? null) : at,
+    product: current.product === 'seat' ? 'seat' : 'pro',
+    quantity: typeof current.quantity === 'number' && Number.isInteger(current.quantity) && current.quantity >= 1 ? current.quantity : 1,
   });
 }
 
@@ -200,6 +244,8 @@ export function pendingCryptoOrder(pubkey: string | null | undefined): PendingOr
     startedAt: parsed.startedAt,
     registered: parsed.registered === true,
     expiresAt: typeof parsed.expiresAt === 'number' ? parsed.expiresAt : null,
+    product: parsed.product === 'seat' ? 'seat' : 'pro',
+    quantity: typeof parsed.quantity === 'number' && Number.isInteger(parsed.quantity) && parsed.quantity >= 1 ? parsed.quantity : 1,
   };
 }
 
@@ -209,9 +255,14 @@ export function pendingCryptoOrder(pubkey: string | null | undefined): PendingOr
  * last heard. The server gives an account one open checkout in any case; this
  * keeps the app watching that one.
  */
-export function reusableCryptoOrder(pubkey: string): PendingOrder | null {
+export function reusableCryptoOrder(
+  pubkey: string,
+  product: CryptoProduct = 'pro',
+  quantity = 1,
+): PendingOrder | null {
   const pending = pendingCryptoOrder(pubkey);
   if (!pending) return null;
+  if (pending.product !== product || pending.quantity !== quantity) return null;
   if (!pending.registered) return pending;
   return pending.expiresAt !== null && Date.now() < pending.expiresAt ? pending : null;
 }

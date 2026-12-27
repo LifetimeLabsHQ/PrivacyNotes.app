@@ -51,6 +51,68 @@ class CxfBuilderTest {
     )
 
     @Test
+    fun nativeRegistrationKeepsBothAppIdentifiers() {
+        val (hash, cert) = CredManVerifier.apkKeyHashFromCert(byteArrayOf(1, 2, 3))
+        val caller = VerifiedCallerOrigin(hash, null, true, hash, cert)
+        assertEquals(listOf(hash, "androidapp://app.example#sha256:$cert"), caller.appBindings("app.example"))
+        assertTrue(VerifiedCallerOrigin("https://example.org", "example.org", false, null, null).appBindings("browser").isEmpty())
+    }
+
+    private fun loginWithPasskey(): FillLoginEntry {
+        val rows = loadKat().getJSONArray("entries")
+        return (0 until rows.length()).map { FillLoginEntry.fromJson(rows.getJSONObject(it)) }.first { it.passkeys.isNotEmpty() }
+    }
+
+    @Test
+    fun nativeLoginTransfersWithThePinnedPackageAndNoWebScope() {
+        val (hash, cert) = CredManVerifier.apkKeyHashFromCert(byteArrayOf(1, 2, 3))
+        val login = loginWithPasskey().copy(urls = listOf(hash, "androidapp://app.example#sha256:$cert"), username = "user")
+        val item = CxfBuilder.build(listOf(login), 1L, "a").getJSONArray("accounts").getJSONObject(0)
+            .getJSONArray("items").getJSONObject(0)
+        val scope = item.getJSONObject("scope")
+        assertEquals(0, scope.getJSONArray("urls").length())
+        val apps = scope.getJSONArray("androidApps")
+        assertEquals(1, apps.length())
+        val app = apps.getJSONObject(0)
+        assertEquals("app.example", app.getString("bundleId"))
+        val certificate = app.getJSONObject("certificate")
+        assertEquals("sha256", certificate.getString("hashAlg"))
+        assertEquals(hash.removePrefix("android:apk-key-hash:"), certificate.getString("fingerprint"))
+        val credentials = item.getJSONArray("credentials")
+        assertTrue((0 until credentials.length()).none { credentials.getJSONObject(it).getString("type") == "passkey" })
+    }
+
+    @Test
+    fun certificateCaseDoesNotChangeTheTransfer() {
+        val source = loginWithPasskey().copy(username = "user")
+        fun transfer(pin: String, web: Boolean): Any? {
+            val urls = listOf("androidapp://app.Example#sha256:$pin") + if (web) listOf("https://example.org") else emptyList()
+            return canon(CxfBuilder.build(listOf(source.copy(urls = urls)), 1L, "a"))
+        }
+        for (web in listOf(false, true)) {
+            val expected = transfer("ab".repeat(32), web)
+            assertTrue(expected == transfer("AB".repeat(32), web))
+            assertTrue(expected == transfer("Ab".repeat(32), web))
+        }
+    }
+
+    @Test
+    fun appOnlyPasskeysStayLocalWhileOtherCredentialsAndMixedLoginsTransfer() {
+        val source = loginWithPasskey()
+        fun types(urls: List<String>): List<String> {
+            val login = source.copy(urls = urls, username = "user")
+            val creds = CxfBuilder.build(listOf(login), 1L, "a").getJSONArray("accounts").getJSONObject(0)
+                .getJSONArray("items").getJSONObject(0).getJSONArray("credentials")
+            return (0 until creds.length()).map { creds.getJSONObject(it).getString("type") }
+        }
+        for (binding in listOf("android:apk-key-hash:" + "a".repeat(43), "androidapp://app.example#sha256:" + "ab".repeat(32))) {
+            val app = types(listOf(binding))
+            assertTrue("basic-auth" in app && "passkey" !in app)
+            assertTrue("passkey" in types(listOf(binding, "https://example.org")))
+        }
+    }
+
+    @Test
     fun matchesTheSharedKnownAnswers() {
         val kat = loadKat()
         val arr = kat.getJSONArray("entries")

@@ -17,6 +17,8 @@
  *   through, so nothing inside one can navigate the app.
  *
  */
+import { MAX_CANVAS_PIXELS, OCR_MAX_SIDE } from './plugins/ocrLimits';
+import { useMediaRevision } from './mediaWipe';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -25,6 +27,7 @@ import {
   getDocument,
   version as pdfjsVersion,
   type PDFDocumentProxy,
+  type PDFPageProxy,
   type RenderTask,
 } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
@@ -54,13 +57,6 @@ function decoderDir(): string {
   return new URL(`pdfjs/${pdfjsVersion}/`, document.baseURI).href;
 }
 
-/**
- * The largest canvas one page may use, in device pixels. iOS refuses a canvas
- * much past this, and a zoomed page on a wide screen would otherwise ask for
- * several times the memory it can show.
- */
-const MAX_CANVAS_PIXELS = 16_000_000;
-
 export type PdfLoader = () => Promise<Uint8Array | null>;
 
 type Opened =
@@ -75,7 +71,7 @@ type Opened =
  * task, and a locked PDF would otherwise stay in the shared worker for the
  * session, once for every chip that asks for its cover again.
  */
-async function openPdf(bytes: Uint8Array) {
+export async function openPdf(bytes: Uint8Array) {
   const task = getDocument({
     data: bytes,
     worker: pdfWorker(),
@@ -199,8 +195,9 @@ function capturePageAnchor(pagesEl: HTMLElement, clientX: number, clientY: numbe
 
 // ── The viewer: every page, drawn as it nears the screen ────────────
 
-export function PdfPages({ load, zoom, onZoom, maxZoom = 3, fitMax = Infinity, edgeToEdge = false, onSingleTap, label }: {
+export function PdfPages({ load, localFile, zoom, onZoom, maxZoom = 3, fitMax = Infinity, edgeToEdge = false, onSingleTap, label }: {
   load: PdfLoader;
+  localFile?: boolean;
   /** 1 fits the page to the pane; larger values scroll sideways. */
   zoom: number;
   /** Called by Ctrl+wheel, trackpad pinch, two-finger touch pinch, or double-tap zoom. */
@@ -219,8 +216,7 @@ export function PdfPages({ load, zoom, onZoom, maxZoom = 3, fitMax = Infinity, e
   const { t } = useTranslation('media');
   const scrollRef = useRef<HTMLDivElement>(null);
   const pagesRef = useRef<HTMLDivElement>(null);
-  // The viewer mounts one of these per file (it is keyed by the file), so the
-  // loader is read once; a ref keeps a new closure from reopening the file.
+  // A new loader closure must not reopen the same file on every render.
   const loadRef = useRef(load);
   loadRef.current = load;
   const onZoomRef = useRef(onZoom);
@@ -699,8 +695,8 @@ export function PdfPages({ load, zoom, onZoom, maxZoom = 3, fitMax = Infinity, e
           {opened.status === 'loading'
             ? t('viewer.pdfLoading')
             : opened.status === 'password'
-              ? t('viewer.pdfPassword')
-              : t('viewer.pdfFailed')}
+              ? t(localFile ? 'viewer.localPdfPassword' : 'viewer.pdfPassword')
+              : t(localFile ? 'pdfEdit.loadFailed' : 'viewer.pdfFailed')}
         </div>
       )}
       {opened.status === 'ready' && opened.doc.numPages > 1 && (
@@ -796,8 +792,34 @@ export const OCR_MAX_PAGES = 50;
  */
 const OCR_SPARSE_TEXT = 50;
 
-/** The longest side of a page drawn for OCR: a browser refuses a canvas side far past this, area cap or not. */
-const OCR_MAX_SIDE = 8192;
+function boundedScale(base: { width: number; height: number }, scale: number): number {
+  const area = base.width * base.height * scale * scale;
+  if (area > MAX_CANVAS_PIXELS) scale *= Math.sqrt(MAX_CANVAS_PIXELS / area);
+  const side = Math.max(base.width, base.height) * scale;
+  if (side > OCR_MAX_SIDE) scale *= OCR_MAX_SIDE / side;
+  return scale;
+}
+
+async function renderPageBlob(
+  page: PDFPageProxy,
+  scale: number,
+  minSide = 0,
+  mime: 'image/jpeg' | 'image/png' = 'image/png',
+  quality?: number,
+): Promise<Blob | null> {
+  const viewport = page.getViewport({ scale });
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(minSide, Math.floor(viewport.width));
+  canvas.height = Math.max(minSide, Math.floor(viewport.height));
+  await page.render({ canvas, viewport }).promise;
+  const blob = await new Promise<Blob | null>((resolve) =>
+    canvas.toBlob(resolve, mime, mime === 'image/jpeg' ? quality : undefined),
+  );
+  // Release the pixels before the next page, without waiting for garbage collection.
+  canvas.width = 0;
+  canvas.height = 0;
+  return blob;
+}
 
 /**
  * Each page of a PDF for Text in pictures, up to `OCR_MAX_PAGES`: a page
@@ -820,20 +842,7 @@ export async function* readPdfForOcr(bytes: Uint8Array): AsyncGenerator<PdfPageF
           continue;
         }
         const base = page.getViewport({ scale: 1 });
-        let scale = OCR_SCALE;
-        const area = base.width * base.height * scale * scale;
-        if (area > MAX_CANVAS_PIXELS) scale *= Math.sqrt(MAX_CANVAS_PIXELS / area);
-        const side = Math.max(base.width, base.height) * scale;
-        if (side > OCR_MAX_SIDE) scale *= OCR_MAX_SIDE / side;
-        const viewport = page.getViewport({ scale });
-        const canvas = document.createElement('canvas');
-        canvas.width = Math.floor(viewport.width);
-        canvas.height = Math.floor(viewport.height);
-        await page.render({ canvas, viewport }).promise;
-        const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
-        // The canvas's pixels go now, not when the collector gets to them.
-        canvas.width = 0;
-        canvas.height = 0;
+        const blob = await renderPageBlob(page, boundedScale(base, OCR_SCALE));
         const png = blob ? await blob.arrayBuffer() : null;
         // A page that would not draw keeps what its text layer had.
         yield { page: n, total, pages, text: png || !text ? null : text, png };
@@ -873,14 +882,7 @@ export async function renderPdfThumbnails(
       try {
         const base = page.getViewport({ scale: 1 });
         const aspect = base.height / base.width;
-        const viewport = page.getViewport({ scale: EDIT_THUMB_WIDTH_PX / base.width });
-        const canvas = document.createElement('canvas');
-        canvas.width = Math.max(1, Math.floor(viewport.width));
-        canvas.height = Math.max(1, Math.floor(viewport.height));
-        await page.render({ canvas, viewport }).promise;
-        const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.82));
-        canvas.width = 0;
-        canvas.height = 0;
+        const blob = await renderPageBlob(page, EDIT_THUMB_WIDTH_PX / base.width, 1, 'image/jpeg', 0.82);
         if (signal?.aborted) break;
         if (blob) onThumb(n - 1, URL.createObjectURL(blob), aspect);
       } finally {
@@ -924,21 +926,7 @@ export async function renderPdfPagesToBlobs(
       const page = await doc.getPage(n);
       try {
         const base = page.getViewport({ scale: 1 });
-        let scale = opts.scale;
-        const area = base.width * base.height * scale * scale;
-        if (area > MAX_CANVAS_PIXELS) scale *= Math.sqrt(MAX_CANVAS_PIXELS / area);
-        const side = Math.max(base.width, base.height) * scale;
-        if (side > OCR_MAX_SIDE) scale *= OCR_MAX_SIDE / side;
-        const viewport = page.getViewport({ scale });
-        const canvas = document.createElement('canvas');
-        canvas.width = Math.max(1, Math.floor(viewport.width));
-        canvas.height = Math.max(1, Math.floor(viewport.height));
-        await page.render({ canvas, viewport }).promise;
-        const blob = await new Promise<Blob | null>((resolve) =>
-          canvas.toBlob(resolve, opts.mime, opts.mime === 'image/jpeg' ? opts.quality : undefined),
-        );
-        canvas.width = 0;
-        canvas.height = 0;
+        const blob = await renderPageBlob(page, boundedScale(base, opts.scale), 1, opts.mime, opts.quality);
         if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
         if (!blob) throw new Error(`Failed to render page ${n}.`);
         out.push({ pageNumber: n, blob, widthPt: base.width, heightPt: base.height });
@@ -958,14 +946,7 @@ async function drawPagePng(doc: Awaited<ReturnType<typeof openPdf>>['doc'], n: n
   const page = await doc.getPage(n);
   try {
     const base = page.getViewport({ scale: 1 });
-    const viewport = page.getViewport({ scale: width / base.width });
-    const canvas = document.createElement('canvas');
-    canvas.width = Math.floor(viewport.width);
-    canvas.height = Math.floor(viewport.height);
-    await page.render({ canvas, viewport }).promise;
-    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
-    canvas.width = 0;
-    canvas.height = 0;
+    const blob = await renderPageBlob(page, width / base.width);
     if (!blob) throw new Error('cover');
     return URL.createObjectURL(blob);
   } finally {
@@ -1005,6 +986,7 @@ export async function drawStrip(bytes: Uint8Array, last: number): Promise<string
 
 export function PdfCover({ uuid, name }: { uuid: string; name: string }) {
   const { t } = useTranslation('media');
+  const revision = useMediaRevision();
   const [cover, setCover] = useState<PdfCoverImage | null>(() => cachedPdfCover(uuid));
   const [failed, setFailed] = useState<'password' | 'failed' | null>(null);
   // Read and drawn once the card comes near the screen, like the chip's tile:
@@ -1013,7 +995,7 @@ export function PdfCover({ uuid, name }: { uuid: string; name: string }) {
   const near = useNearScreen(placeholderRef, !cover && !failed);
 
   useEffect(() => {
-    if (!near) return;
+    if (!near && !cover) return;
     // Another reader (the chip's tile, a Files tile) may have drawn it
     // since this mounted: take it, or the card waits forever.
     const drawn = cachedPdfCover(uuid);
@@ -1027,7 +1009,7 @@ export function PdfCover({ uuid, name }: { uuid: string; name: string }) {
       (err: unknown) => { if (alive) setFailed(failureStatus(err)); },
     );
     return () => { alive = false; };
-  }, [near, uuid]);
+  }, [near, uuid, revision, cover]);
 
   // Spans, because the file card renders this inside a button.
   if (failed) {
@@ -1044,10 +1026,8 @@ export function PdfCover({ uuid, name }: { uuid: string; name: string }) {
       </span>
     );
   }
-  return cover.pages > 1 ? <PdfStrip uuid={uuid} name={name} cover={cover} /> : (
-    // One page: the top of it at the card's full width, cut off at a fixed
-    // height with a fade, so the heading reads and the card has no empty
-    // sides (owner, 2026-11-20).
+  return cover.pages > 1 ? <PdfStrip key={revision} uuid={uuid} name={name} cover={cover} /> : (
+    // A full-width crop keeps the heading legible without empty margins.
     <span className="relative block max-h-[260px] overflow-hidden px-3 pt-3">
       <img
         src={cover.url}

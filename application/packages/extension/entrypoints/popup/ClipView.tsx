@@ -3,12 +3,13 @@
  * page is read and turned into a clip here, once, when the tab opens; the
  * background seals, queues and sends it, so the popup may close at once.
  */
-import { useEffect, useRef, useState } from 'react';
+import { Activity, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { browser } from 'wxt/browser';
+import type { Clip } from '@notes/clipper';
 import type { BookmarkCopyEntry, InboxNewFolder } from '@notes/shared/extension';
-import { BookmarkSimple, Browsers, CaretRight, FileText, Image, NotePencil, Scissors, TextAlignLeft } from '@web/icons';
-import { Button } from '@web/ui/Button';
+import { BookmarkSimple, Browsers, Camera, CaretRight, Eye, FileText, Image, NotePencil, Scissors, TextAlignLeft } from '@web/icons';
+import { Button, ButtonRow } from '@web/ui/Button';
 import { Badge, Callout, EmptyState, StatusLine } from '@web/ui/feedback';
 import { Switch } from '@web/Switch';
 import { SETTINGS_HELP, SETTINGS_TRACK, settingsSegClass } from '@web/settingsUI';
@@ -21,9 +22,9 @@ import { savedOn, type SaveRequest, type SaveResult } from '../../src/save';
 import type { Connection } from '../../src/connection';
 import { displayHost } from '../../src/favicon';
 import { CLIP_FOLDER_SESSION_KEY, shortcutUrl } from '../../src/logins';
-import { mergeTags } from '../../src/organize';
-import { activeTab } from '../../src/tabs';
+import { organizeRequest } from './ItemSheet';
 import { OrganizeFields, type OrganizeFieldsProps } from './OrganizeFields';
+import { ClipCrop, ClipText, currentCapture, type ClipCropSelection, type ClipEdit, type ClipTarget } from './ClipCapture';
 import { SaveButton } from './SaveButton';
 import { Tile } from './VaultView';
 
@@ -35,7 +36,8 @@ export type OrganizeContext = Pick<OrganizeFieldsProps, 'canFolder' | 'unlocked'
 type Phase =
   | { at: 'reading' }
   | { at: 'cannot' }
-  | { at: 'ready'; page: CapturedPage; savedAt: string | null };
+  | { at: 'changed' }
+  | ({ at: 'ready'; savedAt: string | null } & ClipTarget);
 
 type Which = 'note' | 'bookmark';
 /** What the last press did: busy, saved (with the result), or refused. */
@@ -56,7 +58,9 @@ function countsOf(built: Built | undefined): Counts | null {
   return clip ? { words: countWords(clip.markdown), pictures: clip.images.length } : null;
 }
 
-export function ClipView({ connection, bookmark, bookmarkKeys, noteKeys, saveTabsKeys, organize, openTabCount = 0, onOpenSaveTabs }: {
+interface ClipProps {
+  tabId: number | null;
+  pageUrl: string;
   connection: Connection;
   bookmark: BookmarkCopyEntry | null;
   bookmarkKeys?: string;
@@ -65,22 +69,21 @@ export function ClipView({ connection, bookmark, bookmarkKeys, noteKeys, saveTab
   organize?: OrganizeContext;
   openTabCount?: number;
   onOpenSaveTabs?: () => void;
-}) {
+}
+
+interface ClipOptions {
+  pictures: boolean;
+  setPictures: (on: boolean) => void;
+  refusal?: SaveResult;
+}
+
+export function ClipView({ organize, ...props }: ClipProps) {
   const { t } = useTranslation('extension');
-  const [phase, setPhase] = useState<Phase>({ at: 'reading' });
-  const [pictures, setPictures] = useState(true);
-  const [mode, setMode] = useState<ClipMode>('note');
+  const [options, setOptions] = useState<ClipOptions | null>(null);
   const [folderId, setFolderId] = useState<string | null>(null);
   const [newFolder, setNewFolder] = useState<InboxNewFolder | null>(null);
   const [tags, setTags] = useState<string[]>([]);
   const [tagDraft, setTagDraft] = useState('');
-  // Very little main text: Save as note becomes Save anyway, and a callout says why.
-  const [short, setShort] = useState(false);
-  const [act, setAct] = useState<Act | null>(null);
-  // The clip of each mode, built once: the counts read it, and Save sends it.
-  const built = useRef(new Map<ClipMode, Built>());
-  const [counts, setCounts] = useState<Partial<Record<ClipMode, Counts | null>>>({});
-
   const hydrated = organize?.hydrated ?? true;
   const canUseFolder = !!organize?.canFolder && organize.unlocked && organize.pro;
 
@@ -110,22 +113,116 @@ export function ClipView({ connection, bookmark, bookmarkKeys, noteKeys, saveTab
     else void browser.storage.session.remove(CLIP_FOLDER_SESSION_KEY);
   };
 
+  // Folder and tag edits belong to the form. Only the capture and save follow the page.
+  const fields = organize && {
+    ...organize, folderId, onFolderChange: pickFolder, newFolder, onNewFolderChange: setNewFolder,
+    tags, onTagsChange: setTags, tagDraft, onTagDraftChange: setTagDraft,
+  };
+  const organizeClip = () => fields ? organizeRequest(organize, fields) : {};
+  return (
+    <>
+      <ClipPage key={`${props.connection.tokenId}:${props.tabId}:${props.pageUrl}:${organize?.unlocked}`} {...props} organizeClip={organizeClip} onOptions={setOptions} />
+      <Activity mode={options ? 'visible' : 'hidden'}>
+        <div className="mt-3 space-y-2.5">
+          <div className="rounded-lg border border-divider bg-surface-2 px-3 py-2 shadow-xs">
+            <Switch
+              label={t('clip.includePictures')}
+              description={t('clip.includePicturesHelp')}
+              checked={options?.pictures ?? false}
+              onChange={(on) => {
+                options?.setPictures(on);
+                void writePrefs({ pictures: on });
+              }}
+            />
+          </div>
+          {fields && <OrganizeFields {...fields} />}
+        </div>
+      </Activity>
+      {options?.refusal && <div className="mt-3"><Refused result={options.refusal} /></div>}
+    </>
+  );
+}
+
+function ClipPage({ tabId, pageUrl, connection, bookmark, bookmarkKeys, noteKeys, saveTabsKeys, organizeClip, onOptions, openTabCount = 0, onOpenSaveTabs }: ClipProps & { organizeClip: () => ReturnType<typeof organizeRequest>; onOptions: (options: ClipOptions | null) => void }) {
+  const { t } = useTranslation('extension');
+  const [phase, setPhase] = useState<Phase>({ at: 'reading' });
+  const [pictures, setPictures] = useState(true);
+  const [mode, setMode] = useState<ClipMode>('note');
+  const [preview, setPreview] = useState(false);
+  const [tool, setTool] = useState<'edit' | 'pick' | 'crop' | null>(null);
+  const [cropFailed, setCropFailed] = useState(false);
+  const [cropped, setCropped] = useState(false);
+  const [edits, setEdits] = useState<Partial<Record<ClipMode, ClipEdit>>>({});
+  const [picked, setPicked] = useState<ClipEdit | null>(null);
+  const editAttempt = useRef(0);
+  const alive = useRef(false);
+  useLayoutEffect(() => {
+    alive.current = true;
+    return () => { alive.current = false; };
+  }, []);
+  // Very little main text: Save as note becomes Save anyway, and a callout says why.
+  const [short, setShort] = useState(false);
+  const [outcomes, setOutcomes] = useState<Partial<Record<Which, Act>> & { latest?: Which }>({});
+  const act = outcomes.latest && outcomes[outcomes.latest];
+  const editing = connection.clips && phase.at === 'ready' && act?.state !== 'done';
+  const refusal = act?.state === 'refused' ? act.result : undefined;
+  useLayoutEffect(() => {
+    onOptions(editing ? { pictures, setPictures, refusal } : null);
+  }, [editing, pictures, refusal, onOptions]);
+
+  // The clip of each mode, built once: the counts read it, and Save sends it.
+  const built = useRef(new Map<ClipMode, Built>());
+  const [counts, setCounts] = useState<Partial<Record<ClipMode, Counts | null>>>({});
+
   useEffect(() => {
+    if (!connection.clips || tabId == null || !clippable(pageUrl)) return setPhase({ at: 'cannot' });
+    let stopped = false;
+    let windowId: number | undefined;
+    const changed = () => {
+      stopped = true;
+      alive.current = false;
+      setPhase({ at: 'changed' });
+      setEdits({});
+      setPicked(null);
+      built.current.clear();
+    };
+    const updated = (id: number, change: { status?: string; url?: string }) => {
+      if (id === tabId && (change.status === 'loading' || (change.url && change.url !== pageUrl))) changed();
+    };
+    const activated = (info: { tabId: number; windowId: number }) => {
+      if (info.windowId === windowId && info.tabId !== tabId) changed();
+    };
+    const removed = (id: number) => { if (id === tabId) changed(); };
+    browser.tabs.onUpdated?.addListener(updated);
+    browser.tabs.onActivated?.addListener(activated);
+    browser.tabs.onRemoved?.addListener(removed);
     void readPrefs().then((p) => setPictures(p.pictures));
     void (async () => {
-      const tab = await activeTab();
-      if (!tab?.id || !clippable(tab.url)) return setPhase({ at: 'cannot' });
       try {
-        const [res] = await browser.scripting.executeScript({ target: { tabId: tab.id }, func: capturePage });
+        const tab = await browser.tabs.get(tabId);
+        windowId = tab.windowId;
+        const { incognito } = tab;
+        if (stopped) return;
+        if (tab.active === false) return changed();
+        const [res] = await browser.scripting.executeScript({ target: { tabId }, func: capturePage });
         const page = res?.result as CapturedPage | undefined;
-        if (!page) return setPhase({ at: 'cannot' });
+        if (stopped) return;
+        if (!page || page.url !== pageUrl) return setPhase({ at: 'cannot' });
+        const savedAt = incognito ? null : await savedOn(page.url);
+        if (stopped) return;
         if (page.selectionHtml) setMode('selection');
-        setPhase({ at: 'ready', page, savedAt: await savedOn(page.url) });
+        setPhase({ at: 'ready', page, incognito, savedAt, tabId, windowId, documentId: res?.documentId });
       } catch {
-        setPhase({ at: 'cannot' });
+        if (!stopped) setPhase({ at: 'cannot' });
       }
     })();
-  }, []);
+    return () => {
+      stopped = true;
+      browser.tabs.onUpdated?.removeListener(updated);
+      browser.tabs.onActivated?.removeListener(activated);
+      browser.tabs.onRemoved?.removeListener(removed);
+    };
+  }, [tabId, pageUrl, connection.clips]);
 
   // The counts come after the card has painted: the whole-page clip is the
   // slow part, and the Save that follows uses it instead of building again.
@@ -143,62 +240,102 @@ export function ClipView({ connection, bookmark, bookmarkKeys, noteKeys, saveTab
     return () => window.clearTimeout(timer);
   }, [page]);
 
-  const send = async (which: Which, request: SaveRequest, tooLong = false) => {
-    setAct({ which, state: 'busy' });
-    const result = ((await browser.runtime.sendMessage({ type: 'save', request })) as SaveResult | null) ?? { state: 'failed' as const };
-    if (result.state === 'sent' || result.state === 'queued') {
-      const long = tooLong || result.tooLong === true;
-      // A page too long for one note was saved as its bookmark instead.
-      setAct({ which: long ? 'bookmark' : which, state: 'done', result: { ...result, tooLong: long } });
-    } else setAct({ which, state: 'refused', result });
+  const saving = useRef(new Map<Which, SaveRequest>());
+  const explainBookmark = useRef(false);
+  const showOutcome = (action: Act, clear?: Which) => {
+    setOutcomes((previous) => {
+      const next = { ...previous, latest: action.which };
+      if (clear && clear !== action.which) delete next[clear];
+      next[action.which] = action;
+      return next;
+    });
   };
-
-  const chosenTags = () => mergeTags(tags, tagDraft);
-  const chosenFolder = () =>
-    canUseFolder && !newFolder && folderId && organize?.folders.some((f) => f.id === folderId)
-      ? folderId
-      : undefined;
-  const chosenNewFolder = () => (canUseFolder && newFolder ? newFolder : undefined);
+  const send = async (which: Which, request: SaveRequest, tooLong = false, crop?: ClipCropSelection) => {
+    const prior = outcomes[which];
+    if (prior?.state === 'done') {
+      // An oversized note can use the bookmark already saved for this page.
+      if (tooLong) showOutcome({ ...prior, result: { ...prior.result, tooLong: true } });
+      return;
+    }
+    if (which === 'bookmark' && tooLong) explainBookmark.current = true;
+    if (saving.current.has(which)) return;
+    saving.current.set(which, request);
+    let result: SaveResult;
+    try {
+      // Keep Cancel and the original crop deadline live until the final document check.
+      if (!crop) showOutcome({ which, state: 'busy' });
+      if (which === 'note' && (picked || edits[mode] || 'crop' in request)) {
+        const now = phase.at === 'ready' && await currentCapture(phase);
+        if (!alive.current || ('crop' in request && !crop?.valid())) return;
+        if (!now || (crop && (now.x !== crop.viewport.x || now.y !== crop.viewport.y))) {
+          setPhase({ at: 'changed' });
+          return;
+        }
+      }
+      if (crop) {
+        setTool(null);
+        showOutcome({ which, state: 'busy' });
+      }
+      result = ((await browser.runtime.sendMessage({ type: 'save', request, incognito: phase.at === 'ready' && phase.incognito }).catch(() => null)) as SaveResult | null) ?? { state: 'failed' };
+    } finally {
+      if (saving.current.get(which) === request) saving.current.delete(which);
+    }
+    const fallback = which === 'bookmark' && explainBookmark.current;
+    if (which === 'bookmark') explainBookmark.current = false;
+    if (result.state === 'sent' || result.state === 'queued') {
+      const long = fallback || result.tooLong === true;
+      // A page too long for one note was saved as its bookmark instead.
+      const savedAs = long ? 'bookmark' : which;
+      showOutcome({ which: savedAs, state: 'done', result: { ...result, tooLong: long } }, which);
+    } else showOutcome({ which, state: 'refused', result });
+  };
 
   const saveBookmark = (p: CapturedPage, tooLong = false) => {
-    const nextTags = chosenTags();
-    const folder = chosenFolder();
-    const pendingNew = chosenNewFolder();
-    return send('bookmark', { mode: 'bookmark', url: p.url, title: p.title, ...(nextTags.length ? { tags: nextTags } : {}), ...(folder ? { folder } : {}), ...(pendingNew ? { newFolder: pendingNew } : {}) }, tooLong);
+    const organized = organizeClip();
+    return send('bookmark', { mode: 'bookmark', url: p.url, title: p.title, ...organized }, tooLong);
   };
 
+  const edited = picked ?? edits[mode];
+  const custom = edited?.clip;
   const note = (p: CapturedPage, anyway: boolean) => {
-    const b = !anyway && built.current.get(mode) ? built.current.get(mode)! : buildClip(p, mode, anyway);
+    if (custom) return saveNote(p, custom);
+    const b = (!anyway ? built.current.get(mode) : undefined) ?? buildClip(p, mode, anyway);
     if (b.kind === 'short') return setShort(true);
     if (b.kind === 'tooLong') return void saveBookmark(p, true);
-    const nextTags = chosenTags();
-    const folder = chosenFolder();
-    const pendingNew = chosenNewFolder();
-    void send('note', { mode, url: p.url, title: p.title || b.clip.title, clip: b.clip, pictures, ...(nextTags.length ? { tags: nextTags } : {}), ...(folder ? { folder } : {}), ...(pendingNew ? { newFolder: pendingNew } : {}) });
+    saveNote(p, b.clip);
+  };
+  const saveNote = (p: CapturedPage, clip: Clip, crop?: ClipCropSelection) => {
+    setCropped(!!crop);
+    const organized = organizeClip();
+    void send('note', { mode: crop || picked ? 'selection' : mode, url: p.url, title: p.title || clip.title,
+      clip, pictures: crop ? true : pictures, ...(crop ? { crop: crop.data } : {}), ...organized }, false, crop);
   };
 
   if (!connection.clips) return <p className={SETTINGS_HELP}>{t('clip.off')}</p>;
 
+  if (phase.at === 'changed') return <Callout tone="warning" look="card">{t('clip.pageChanged')}</Callout>;
   if (phase.at === 'reading') return <StatusLine busy>{t('clip.reading')}</StatusLine>;
+  const saveTabsButton = onOpenSaveTabs && (
+    <HoverLabel label={t('menu.saveOpenTabs')} keys={saveTabsKeys} position="below" disabled={!saveTabsKeys}>
+      <button
+        type="button"
+        onClick={onOpenSaveTabs}
+        className="flex w-full items-center gap-2 rounded-lg border border-divider bg-surface-2 px-3 py-2 text-start text-small font-medium text-pn shadow-xs hover:border-accent/50 transition-colors"
+      >
+        <Browsers aria-hidden="true" className="shrink-0 text-accent" />
+        <span className="flex-1 truncate">{t('menu.saveOpenTabs')}</span>
+        {openTabCount > 0 && <Badge tone="info">{openTabCount}</Badge>}
+        <CaretRight aria-hidden="true" className="shrink-0 text-pn-muted" />
+      </button>
+    </HoverLabel>
+  );
+
   // All the tab has: the page itself is closed to extensions (still allow Save open tabs).
   if (phase.at === 'cannot') {
     return (
       <div className="space-y-3">
         <EmptyState icon={<Scissors weight="duotone" />} title={t('clip.cannotClip')}>{t('clip.cannotClipBody')}</EmptyState>
-        {onOpenSaveTabs && (
-          <HoverLabel label={t('menu.saveOpenTabs')} keys={saveTabsKeys} position="below" disabled={!saveTabsKeys}>
-            <button
-              type="button"
-              onClick={onOpenSaveTabs}
-              className="flex w-full items-center gap-2 rounded-lg border border-divider bg-surface-2 px-3 py-2 text-start text-small font-medium text-pn shadow-xs hover:border-accent/50 transition-colors"
-            >
-              <Browsers aria-hidden="true" className="shrink-0 text-accent" />
-              <span className="flex-1 truncate">{t('menu.saveOpenTabs')}</span>
-              {openTabCount > 0 && <Badge tone="info">{openTabCount}</Badge>}
-              <CaretRight aria-hidden="true" className="shrink-0 text-pn-muted" />
-            </button>
-          </HoverLabel>
-        )}
+        {saveTabsButton}
       </div>
     );
   }
@@ -206,9 +343,25 @@ export function ClipView({ connection, bookmark, bookmarkKeys, noteKeys, saveTab
   const { savedAt } = phase;
   const p = phase.page;
   const saved = act?.state === 'done' ? act : null;
-  const stateOf = (which: Which) => (act?.which === which && act.state !== 'refused' ? act.state : 'idle');
-  const shown = counts[mode];
-  const pictureCount = saved?.which === 'note' && pictures ? (counts[mode]?.pictures ?? 0) - saved.result.failedPictures : 0;
+  const stateOf = (which: Which) => {
+    const state = outcomes[which]?.state;
+    return state === 'done' || state === 'busy' ? state : 'idle';
+  };
+  const current = built.current.get(mode);
+  const clip = custom ?? (current?.kind === 'clip' && !short ? current.clip : null);
+  const shown = custom ? { words: countWords(custom.markdown), pictures: custom.images.length } : counts[mode];
+  const pictureCount = saved?.which === 'note' && (cropped || pictures) ? (cropped ? 1 : shown?.pictures ?? 0) - saved.result.failedPictures : 0;
+  const apply = async (value: ClipEdit) => {
+    const attempt = ++editAttempt.current;
+    const same = await currentCapture(phase);
+    if (!alive.current || attempt !== editAttempt.current) return;
+    if (!same) return setPhase({ at: 'changed' });
+    if (tool === 'pick' || picked) setPicked(value);
+    else setEdits({ ...edits, [mode]: value });
+    setShort(false);
+    setPreview(true);
+    setTool(null);
+  };
 
   return (
     <div className="space-y-3">
@@ -238,21 +391,53 @@ export function ClipView({ connection, bookmark, bookmarkKeys, noteKeys, saveTab
           <p className={SETTINGS_HELP}>{t('clip.alreadySaved', { date: new Date(savedAt).toLocaleDateString() })}</p>
         ) : null}
       </div>
-      {p.selectionHtml && !saved && (
+      {(p.selectionHtml || picked) && !saved && !tool && (
         <div role="group" aria-label={t('clip.whatToSave')} className={`${SETTINGS_TRACK} border border-divider/70`}>
-          {(['note', 'selection'] as const).map((m) => (
-            <button key={m} type="button" aria-pressed={mode === m} onClick={() => { setMode(m); setShort(false); }} className={settingsSegClass(mode === m, true)}>
+          {(['note', 'selection'] as const).map((m) => (m === 'note' || p.selectionHtml) && (
+            <button key={m} type="button" aria-pressed={!picked && mode === m} onClick={() => { setPicked(null); setMode(m); setShort(false); }} className={settingsSegClass(!picked && mode === m, true)}>
               {m === 'note' ? t('clip.wholePage') : t('clip.selection')}
               {m === 'selection' && counts.selection && <span className="ms-1.5 font-normal text-pn-muted">{t('editor:wordCount.words', { count: counts.selection.words, formatted: counts.selection.words.toLocaleString() })}</span>}
             </button>
           ))}
         </div>
       )}
-      {short && !saved && <Callout look="card" tone="warning" title={t('clip.shortText')}>{t('clip.shortTextBody')}</Callout>}
+      {cropFailed && !saved && !tool && <Callout tone="warning" look="card">{t('clip.cropUnavailable')}</Callout>}
+      {!saved && act?.state !== 'busy' && (tool === 'crop' ? (
+        <ClipCrop target={phase} onExit={(reason) => {
+          saving.current.delete('note');
+          setTool(null);
+          if (reason === 'changed') setPhase({ at: 'changed' });
+          if (reason === 'failed') setCropFailed(true);
+        }} onSave={(crop) => {
+          saveNote(p, {
+            title: p.title, byline: '', siteName: '', published: '', description: '',
+            markdown: '![](pn-clip:0)', images: [{ src: p.url, alt: '' }],
+          }, crop);
+        }} />
+      ) : tool ? (
+        <ClipText page={p} edit={tool === 'edit' ? edited?.source ?? clip ?? undefined : undefined} onApply={apply}
+          onCancel={() => { editAttempt.current++; setTool(null); }} />
+      ) : (
+        <>
+          <ButtonRow balanced gap="gap-1.5" className="[&>button]:px-1">
+            {clip && (
+              <>
+                <Button icon={<Eye aria-hidden="true" />} aria-expanded={preview} onClick={() => setPreview(!preview)}>{t('importExport:preview.previewLabel')}</Button>
+                <Button action="edit" onClick={() => setTool('edit')} />
+              </>
+            )}
+            <Button icon={<Scissors aria-hidden="true" />} onClick={() => setTool('pick')}>{t('clip.pick')}</Button>
+            <Button icon={<Camera aria-hidden="true" />} onClick={() => { setCropFailed(false); setTool('crop'); }}>{t('clip.capture')}</Button>
+          </ButtonRow>
+          {preview && clip && <pre dir="auto" className="max-h-52 overflow-auto whitespace-pre-wrap wrap-anywhere select-text rounded-lg border border-divider bg-surface-2 p-3 text-small">{clip.markdown}</pre>}
+        </>
+      ))}
+      {short && !saved && !tool && <Callout look="card" tone="warning" title={t('clip.shortText')}>{t('clip.shortTextBody')}</Callout>}
       <div className="grid grid-cols-[3fr_2fr] gap-2">
         {/* The tooltips name the keys that do the same from any page. */}
         <HoverLabel label={t('menu.savePageNote')} keys={noteKeys} position="below">
           <SaveButton
+            disabled={!!tool}
             state={stateOf('note')}
             variant="primary"
             icon={<FileText aria-hidden="true" />}
@@ -265,6 +450,7 @@ export function ClipView({ connection, bookmark, bookmarkKeys, noteKeys, saveTab
         </HoverLabel>
         <HoverLabel label={t('menu.savePageBookmark')} keys={bookmarkKeys} position="below">
           <SaveButton
+            disabled={!!tool}
             state={stateOf('bookmark')}
             icon={<BookmarkSimple aria-hidden="true" />}
             label={bookmark ? t('saveTabs.bookmarkAgain') : t('notes:newMenu.bookmark')}
@@ -275,56 +461,13 @@ export function ClipView({ connection, bookmark, bookmarkKeys, noteKeys, saveTab
           />
         </HoverLabel>
       </div>
-      {onOpenSaveTabs && !saved && (
-        <HoverLabel label={t('menu.saveOpenTabs')} keys={saveTabsKeys} position="below" disabled={!saveTabsKeys}>
-          <button
-            type="button"
-            onClick={onOpenSaveTabs}
-            className="flex w-full items-center gap-2 rounded-lg border border-divider bg-surface-2 px-3 py-2 text-start text-small font-medium text-pn shadow-xs hover:border-accent/50 transition-colors"
-          >
-            <Browsers aria-hidden="true" className="shrink-0 text-accent" />
-            <span className="flex-1 truncate">{t('menu.saveOpenTabs')}</span>
-            {openTabCount > 0 && <Badge tone="info">{openTabCount}</Badge>}
-            <CaretRight aria-hidden="true" className="shrink-0 text-pn-muted" />
-          </button>
-        </HoverLabel>
-      )}
+      {!saved && saveTabsButton}
       {bookmark?.note && (
         <Button icon={<NotePencil aria-hidden="true" />} onClick={() => void browser.tabs.create({ url: shortcutUrl(bookmark.note!) })} className="w-full bg-surface-2 shadow-xs">
           {t('editor:noteLink.open')}
         </Button>
       )}
-      {saved ? (
-        <Saved result={saved.result} pictureCount={pictureCount} />
-      ) : (
-        <div className="space-y-2.5">
-          <div className="rounded-lg border border-divider bg-surface-2 px-3 py-2 shadow-xs">
-            <Switch
-              label={t('clip.includePictures')}
-              description={t('clip.includePicturesHelp')}
-              checked={pictures}
-              onChange={(on) => {
-                setPictures(on);
-                void writePrefs({ pictures: on });
-              }}
-            />
-          </div>
-          {organize && (
-            <OrganizeFields
-              {...organize}
-              folderId={folderId}
-              onFolderChange={pickFolder}
-              newFolder={newFolder}
-              onNewFolderChange={setNewFolder}
-              tags={tags}
-              onTagsChange={setTags}
-              tagDraft={tagDraft}
-              onTagDraftChange={setTagDraft}
-            />
-          )}
-        </div>
-      )}
-      {act?.state === 'refused' && <Refused result={act.result} />}
+      {saved && <Saved result={saved.result} pictureCount={pictureCount} />}
     </div>
   );
 }

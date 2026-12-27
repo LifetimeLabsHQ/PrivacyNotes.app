@@ -6,7 +6,7 @@ import { ArrowCounterClockwise, ArrowLeft, ArrowRight, TextAa } from './icons';
 import { intlLocale } from './languages';
 import { PasswordText, passwordCharClass, passwordCharColor } from './PasswordText';
 import { useSecretOnScreen } from './privacyScreen';
-import { Button, ButtonRow, IconButton, Modal, ProgressBar, Select, SettingsSegmented } from './ui';
+import { Button, ButtonRow, Callout, IconButton, Modal, ProgressBar, Select, SettingsSegmented } from './ui';
 import { useIsSmallScreen, useIsTouchDevice } from './useIsMobile';
 
 const PHRASE_SEPARATORS = [' ', '\u3000', '-', '_', '.'] as const;
@@ -181,7 +181,8 @@ export function LargeSecretModal({ title, value, view, onClose }: {
   const { t } = useTranslation('shell');
   const isPhone = useIsSmallScreen();
   const isTouch = useIsTouchDevice();
-  const { copy, copied } = useCopyToClipboard();
+  const [copyFailed, setCopyFailed] = useState(false);
+  const { copy, copied } = useCopyToClipboard(setCopyFailed);
   const chars = useMemo(() => Array.from(value), [value]);
   const phrase = useMemo(() => parseSecretPhrase(value), [value]);
   const [mode, setMode] = useState<LargeSecretMode>(() => (phrase ? 'words' : view ?? readLargeSecretView()));
@@ -354,12 +355,12 @@ export function LargeSecretModal({ title, value, view, onClose }: {
         </div>
 
         {showStepperBar && (
-          <div className="flex flex-wrap items-center justify-between gap-2" data-large-secret-progress="">
-            <div className="flex items-center gap-2.5 min-w-0">
+          <div className="flex items-center gap-2" data-large-secret-progress="">
+            <div className="flex min-w-0 flex-1 flex-col gap-1 sm:flex-row sm:items-center sm:gap-2.5">
               <span className="font-mono text-small text-pn-muted tabular-nums">
                 {progressText}
               </span>
-              <div className="w-24 shrink-0">
+              <div className="sm:w-24 sm:shrink-0">
                 <ProgressBar
                   value={progress}
                   tone={allTyped ? 'success' : 'info'}
@@ -367,7 +368,7 @@ export function LargeSecretModal({ title, value, view, onClose }: {
                 />
               </div>
             </div>
-            <div className="flex items-center gap-0.5">
+            <div className="flex shrink-0 items-center gap-0.5">
               <IconButton
                 label={t('editor:find.previousTitle')}
                 keys="←"
@@ -384,14 +385,13 @@ export function LargeSecretModal({ title, value, view, onClose }: {
               >
                 <ArrowRight />
               </IconButton>
-              {clampedIdx > 0 && (
-                <IconButton
-                  label={t('settings:appearance.custom.reset')}
-                  onClick={() => setActiveIdx(0)}
-                >
-                  <ArrowCounterClockwise />
-                </IconButton>
-              )}
+              <IconButton
+                label={t('settings:appearance.custom.reset')}
+                disabled={clampedIdx <= 0}
+                onClick={() => setActiveIdx(0)}
+              >
+                <ArrowCounterClockwise />
+              </IconButton>
             </div>
           </div>
         )}
@@ -685,6 +685,7 @@ export function LargeSecretModal({ title, value, view, onClose }: {
         </div>
       </div>
 
+      {copyFailed && <Callout tone="danger" className="shrink-0 mx-4 mb-2">{t('common:ninja.lorem.copyFailed')}</Callout>}
       <div className="shrink-0 flex items-center justify-between gap-2 px-4 py-3 border-t border-divider bg-surface-1">
         <span className="text-meta text-pn-muted min-w-0 truncate">
           {footerHint}

@@ -1,4 +1,5 @@
 import { adoptFactor } from '../factorList';
+import { escapeMarkdownText } from '../markdownEscape';
 import { activeLocale } from '../i18n';
 import { journalTitle } from '../notesViewUtils';
 import { cleanFactorName, type FactorDef } from '../trackerTypes';
@@ -70,4 +71,9 @@ export function isoDay(year: number, month1: number, day: number): string | null
 /** Fixed-width blob key, so no key is a prefix of another. */
 export function blobKey(prefix: string, index: number): string {
   return `${prefix}:${String(index).padStart(6, '0')}`;
+}
+
+/** The blob reader needs a bracket-free label on a single line. */
+export function journalFileLabel(name: string): string {
+  return escapeMarkdownText(name.replace(/[[\]]/g, '').replace(/[\r\n]+/g, ' '));
 }

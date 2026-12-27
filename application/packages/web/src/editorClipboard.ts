@@ -46,9 +46,7 @@ export function markdownForClipboard(
   // copies as it shows.
   if (format === 'plain') return plainTextForClipboard(content);
   if (unformatted(content)) return linesForClipboard(content);
-  const serialize = render
-    ? (fragment: Fragment) => dropNeedlessEscapes(serializeFile(fragment), render)
-    : serializeFile;
+  const simplify = (md: string) => render ? dropNeedlessEscapes(md, render) : md;
 
   // A copy keeps every parent of the selection, so a command copied out of a
   // list item arrives as a list and pastes with a `- ` in front of it. A
@@ -59,14 +57,14 @@ export function markdownForClipboard(
   const line = singleTextblock(content);
   if (line) {
     const paragraph = line.type.schema.nodes.paragraph!.create(null, line.content);
-    const md = serialize(Fragment.from(paragraph));
+    const md = simplify(serializeFile(Fragment.from(paragraph)));
     return tidyClipboardLines(md === EMPTY_PARAGRAPH_MARKDOWN ? '' : md);
   }
 
-  const blocks: { node: ProseMirrorNode; md: string }[] = [];
+  const blocks: { node: ProseMirrorNode; md: string; original: string }[] = [];
   let at = 0;
   content.forEach((node) => {
-    let md = serialize(content.cut(at, at + node.nodeSize));
+    let md = serializeFile(content.cut(at, at + node.nodeSize));
     // A task list is stored loose, a blank line between tasks, because
     // tiptap-markdown's tight-list attribute covers bullets and numbers only.
     // The screen shows no gap, so the copy closes it where every task is one
@@ -75,16 +73,37 @@ export function markdownForClipboard(
       md = md.replace(/\n\n(?=[ \t]*[-*+] \[[ xX]\] )/g, '\n');
     }
     // An empty paragraph is a blank line here, never its file spelling.
-    blocks.push({ node, md: md === EMPTY_PARAGRAPH_MARKDOWN ? '' : md });
+    const original = md === EMPTY_PARAGRAPH_MARKDOWN ? '' : md;
+    blocks.push({ node, original, md: simplify(original) });
     at += node.nodeSize;
   });
 
+  const hardBreak = '  \n';
   let joined = '';
-  for (let i = 0; i < blocks.length; i++) {
-    const cur = blocks[i]!;
-    // Two lines of text meet at a hard break, written as two trailing spaces.
-    if (i > 0) joined += blockJoin(blocks[i - 1]!.node, cur.node, '  \n');
-    joined += cur.md;
+  for (let i = 0; i < blocks.length; ) {
+    const first = i++;
+    if (first) joined += blockJoin(blocks[first - 1]!.node, blocks[first]!.node, hardBreak);
+    while (render && i < blocks.length && blockJoin(blocks[i - 1]!.node, blocks[i]!.node, hardBreak) === hardBreak) i++;
+    if (!render || i === first + 1) {
+      joined += blocks[first]!.md;
+      continue;
+    }
+    // A literal tag can span a hard break. Keep the file spelling only
+    // where an opener can reach a later line in this paragraph run.
+    const run = blocks.slice(first, i);
+    let text = run.map((b) => b.md).join(hardBreak);
+    if (text.includes('<') && text.includes('>') && run.some((b) => b.md !== b.original && /&(?:lt|gt);/.test(b.original))) {
+      const original = run.map((b) => b.original).join(hardBreak);
+      // An indent becomes spaces on the clipboard and can complete a tag.
+      const expected = render(tidyClipboardLines(original));
+      if (render(tidyClipboardLines(text)) !== expected) {
+        text = run.map((b, index) =>
+          index + 1 < run.length && /<[a-z!?/]/i.test(b.md) && b.original.includes('&lt;') ? b.original : b.md,
+        ).join(hardBreak);
+        if (render(tidyClipboardLines(text)) !== expected) text = original;
+      }
+    }
+    joined += text;
   }
   return tidyClipboardLines(joined);
 }
@@ -111,7 +130,12 @@ function blockJoin(prev: ProseMirrorNode, cur: ProseMirrorNode, lineBreak: strin
  *  block, and a paste target prints empty lines at the end of a copy as
  *  blank lines under the text. */
 function dropTrailingBlankLines(text: string): string {
-  return text.replace(/(?:\n[ \t]*)+$/, '');
+  let end = text.length;
+  for (let i = end - 1; i >= 0; i--) {
+    if (text[i] === '\n') end = i;
+    else if (text[i] !== ' ' && text[i] !== '\t') break;
+  }
+  return text.slice(0, end);
 }
 
 const UNESCAPED: Record<string, string> = { '&lt;': '<', '&gt;': '>', '&amp;': '&' };
@@ -128,6 +152,10 @@ const UNESCAPED: Record<string, string> = { '&lt;': '<', '&gt;': '>', '&amp;': '
  * and this parser does not.
  */
 function dropNeedlessEscapes(markdown: string, render: (markdown: string) => string): string {
+  // A trial parses the entire block. File escapes already preserve the text.
+  if (markdown.length > 16_384) return markdown;
+  const spots = [...markdown.matchAll(/\\[!-/:-@[-`{-~]|&(?:lt|gt|amp);/g)];
+  if (spots.length === 0 || spots.length > 64) return markdown;
   const expected = render(markdown);
   // A strike needs a tilde that can close it, and a closer stands right after
   // text. Two `~/` home paths after a space cannot strike anything, so their
@@ -136,8 +164,7 @@ function dropNeedlessEscapes(markdown: string, render: (markdown: string) => str
   const tildes = /\S~/.test(plain) ? (plain.match(/~/g) ?? []).length : 0;
   let out = markdown;
   // Right to left, so a removal never moves a spot still to be tried.
-  const spots = [...markdown.matchAll(/\\[!-/:-@[-`{-~]|&(?:lt|gt|amp);/g)].reverse();
-  for (const spot of spots) {
+  for (const spot of spots.reverse()) {
     const escape = spot[0];
     if (escape === '\\~' && tildes > 1) continue;
     const at = spot.index;
@@ -188,73 +215,96 @@ function everyItemIsOneLine(list: ProseMirrorNode): boolean {
  * paragraph, and a blank line around the other blocks.
  */
 function plainTextForClipboard(content: Fragment): string {
-  const line = singleTextblock(content);
+  const line = singleTextblock(content, true);
   if (line) return plainInline(line);
 
   let out = '';
   let prev: ProseMirrorNode | null = null;
+  let tableEnd = 0;
   content.forEach((node) => {
-    const text = plainBlock(node, '');
-    if (text === null) return;
+    const block = plainBlock(node, '');
+    if (!block) return;
     if (prev) out += blockJoin(prev, node, '\n');
-    out += text;
+    if (block.tableEnd !== undefined) tableEnd = out.length + block.tableEnd;
+    out += block.text;
     prev = node;
   });
-  return dropTrailingBlankLines(out).replace(/\s+$/, '');
+  // The last row's tabs are fields, even inside a list or a quote.
+  return out.slice(0, tableEnd) + out.slice(tableEnd).trimEnd();
 }
 
 /** The words of an inline run: a note-link writes its label, a formula its
  *  source, a hard break a new line. Text marks have no characters here. */
-function plainInline(block: ProseMirrorNode): string {
+export function inlineText(block: ProseMirrorNode): string {
   return block.textBetween(0, block.content.size, '\n', (leaf) => {
     if (leaf.type.name === 'hardBreak') return '\n';
     const attrs = leaf.attrs as { label?: string | null; target?: string; latex?: string };
     return attrs.label || attrs.target || attrs.latex || '';
-  }).replace(/\u00a0/g, ' ');
+  });
 }
 
-/** One block as plain lines, or null for a block that has no words (a picture,
- *  a file, a rule). `indent` nests list items. */
-function plainBlock(node: ProseMirrorNode, indent: string): string | null {
+function plainInline(block: ProseMirrorNode): string {
+  return inlineText(block).replace(/\u00a0/g, ' ');
+}
+
+interface PlainBlock { text: string; tableEnd?: number }
+
+function joinBlocks(parts: PlainBlock[]): PlainBlock {
+  let text = '';
+  let tableEnd: number | undefined;
+  parts.forEach((part, i) => {
+    if (i) text += '\n';
+    if (part.tableEnd !== undefined) tableEnd = text.length + part.tableEnd;
+    text += part.text;
+  });
+  return { text, tableEnd };
+}
+
+/** Null skips a picture, file or rule without adding an extra line. */
+function plainBlock(node: ProseMirrorNode, indent: string): PlainBlock | null {
   const name = node.type.name;
-  if (name === 'codeBlock') return node.textContent;
-  if (name === 'blockMath') return (node.attrs as { latex?: string }).latex ?? '';
-  if (name === 'abcMusic') return (node.attrs as { code?: string }).code ?? '';
-  if (node.isTextblock) return indent + plainInline(node);
+  if (name === 'codeBlock') return { text: node.textContent };
+  if (name === 'blockMath') return { text: (node.attrs as { latex?: string }).latex ?? '' };
+  if (name === 'abcMusic') return { text: (node.attrs as { code?: string }).code ?? '' };
+  if (node.isTextblock) return { text: indent + plainInline(node) };
   if (name === 'bulletList' || name === 'taskList' || name === 'orderedList') {
     const start = Number((node.attrs as { start?: number }).start ?? 1);
-    const items: string[] = [];
+    const items: PlainBlock[] = [];
     node.forEach((item, _offset, i) => {
       const prefix = name === 'orderedList' ? `${start + i}. ` : '';
-      const parts: string[] = [];
+      const parts: PlainBlock[] = [];
       item.forEach((child, _o, j) => {
-        const text = plainBlock(child, j === 0 ? indent : `${indent}  `);
-        if (text !== null) parts.push(j === 0 ? text.replace(indent, indent + prefix) : text);
+        const part = plainBlock(child, j === 0 ? indent : `${indent}  `);
+        if (!part) return;
+        if (j === 0 && prefix) {
+          part.text = part.text.replace(indent, indent + prefix);
+          if (part.tableEnd !== undefined) part.tableEnd += prefix.length;
+        }
+        parts.push(part);
       });
-      items.push(parts.join('\n'));
+      items.push(joinBlocks(parts));
     });
-    return items.join('\n');
+    return joinBlocks(items);
   }
   if (name === 'table') {
     const rows: string[] = [];
     node.forEach((row) => {
       const cells: string[] = [];
-      row.forEach((cell) => cells.push(cell.textContent.replace(/\s+/g, ' ').trim()));
+      row.forEach((cell) => cells.push(plainInline(cell).replace(/\s+/g, ' ').trim()));
       rows.push(indent + cells.join('\t'));
     });
-    return rows.join('\n');
+    const text = rows.join('\n');
+    return { text, tableEnd: text.length };
   }
   if (node.isLeaf || node.isAtom) return null;
-  const parts: string[] = [];
+  const parts: PlainBlock[] = [];
   node.forEach((child) => {
-    const text = plainBlock(child, indent);
-    if (text !== null) parts.push(text);
+    const part = plainBlock(child, indent);
+    if (part) parts.push(part);
   });
-  return parts.join('\n');
+  return joinBlocks(parts);
 }
 
-/** The one textblock a fragment reduces to when every level above it holds a
- *  single child, or null when the fragment spans more than one block. */
 /** The text of unformatted lines as they were typed, on every Line spacing: a
  *  hard break and a paragraph break are one newline, and every empty
  *  paragraph keeps its line. */
@@ -286,9 +336,12 @@ function unformatted(content: Fragment): boolean {
   return plain;
 }
 
-function singleTextblock(content: Fragment): ProseMirrorNode | null {
+/** The one textblock a fragment reduces to when every level above it holds a
+ *  single child, or null when the fragment spans more than one block. */
+function singleTextblock(content: Fragment, skipTables = false): ProseMirrorNode | null {
   let node = content.childCount === 1 ? content.firstChild : null;
   while (node && !node.isTextblock) {
+    if (skipTables && node.type.name === 'table') return null;
     node = node.childCount === 1 ? node.firstChild : null;
   }
   return node;

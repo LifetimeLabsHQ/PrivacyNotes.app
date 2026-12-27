@@ -17,11 +17,15 @@ import {
   hasManualTrackers,
   weightToDisplay,
   type ActivityLevel,
+  type BuiltinTrackerId,
   type FactorDef,
   type JournalTrackerData,
+  type MedicationLogEntry,
   type SleepQuality,
   type TrackerSettings,
 } from './trackerTypes';
+import { historyDaysOf } from './medicationDoses';
+import { journalOrder } from './trackerLastLogged';
 import { moodAnchor } from './moodMark';
 import { bloodGlucoseText, caffeineText, hoursText, waterText, type TrackerUnits } from './trackerExport';
 
@@ -44,9 +48,65 @@ export function checkInEntry(notes: readonly LocalNote[], day: string): LocalNot
     const trackers = n.trackers as Record<string, unknown> | undefined;
     const rank = typeof trackers?.mood === 'number' ? 0 : hasLoggedTrackers(trackers, false) ? 1 : 2;
     const held = best[rank];
-    if (!held || n.createdAt > held.createdAt) best[rank] = n;
+    if (!held || journalOrder(n, held) > 0) best[rank] = n;
   }
   return best[0] ?? best[1] ?? best[2];
+}
+
+// History keeps list order within a day and counts the first copy only.
+// A different journal can own the mood, even on a day with a counter.
+export function counterEntry(
+  listed: readonly LocalNote[], day: string, trackerId: string, isGated: (n: LocalNote) => boolean,
+): LocalNote | undefined {
+  return listed.find((n) => n.type === 'journal' && !n.deleted && !n.trashed && !n.archived &&
+    journalDateOf(n) === day && !isGated(n) &&
+    (n.trackers as JournalTrackerData | undefined)?.customTrackers?.some((c) => c.trackerId === trackerId))
+    ?? checkInEntry(listed, day);
+}
+
+export type TrackerEdits = ReadonlyMap<string, (current: LocalNote) => JournalTrackerData>;
+
+// The card shows a single day, but its dose edits belong to the journals
+// that recorded them. Never copy another entry's list into the mood entry.
+export function medicationDay(notes: readonly LocalNote[], day: string, isGated: (n: LocalNote) => boolean) {
+  const entries = notes.filter((n) => n.type === 'journal' && !n.trashed && !n.deleted && !n.archived
+    && journalDateOf(n) === day && Array.isArray(n.trackers?.medications) && !n.locked && !isGated(n)).sort(journalOrder);
+  const data = entries.map((n) => n.trackers as JournalTrackerData);
+  const logs = historyDaysOf(data)[0]?.logs;
+  function edits(next: MedicationLogEntry[], fallback: string) {
+    const before = new Map(logs?.map((l) => [l.medicationId, l]));
+    const after = new Map(next.map((l) => [l.medicationId, l]));
+    const targets = new Map<string, Map<string, MedicationLogEntry | undefined>>();
+    for (const id of new Set([...before.keys(), ...after.keys()])) {
+      const prev = before.get(id);
+      const value = after.get(id);
+      if (prev === value) continue;
+      // A clear must remove all copies. A correction belongs to its source.
+      const owners = !prev ? [fallback] : entries.filter((_, i) =>
+        data[i]!.medications!.some((l) => value ? l === prev : l.medicationId === id)).map((n) => n.id);
+      for (const owner of owners) {
+        const changes = targets.get(owner) ?? new Map<string, MedicationLogEntry | undefined>();
+        changes.set(id, value);
+        targets.set(owner, changes);
+      }
+    }
+    // Rebase just the tapped doses on the stored list so a queued tap
+    // cannot discard unrelated doses logged while the card was open.
+    const patches = new Map<string, (current: LocalNote) => JournalTrackerData>();
+    for (const [owner, changes] of targets) {
+      patches.set(owner, (current) => {
+        const list = (current.trackers as JournalTrackerData | undefined)?.medications ?? [];
+        const doses = new Map(list.map((l) => [l.medicationId, l]));
+        for (const [id, value] of changes) {
+          if (value) doses.set(id, value);
+          else doses.delete(id);
+        }
+        return { medications: [...doses.values()] };
+      });
+    }
+    return patches;
+  }
+  return { logs: logs && [...logs], edits };
 }
 
 /**
@@ -137,7 +197,7 @@ export function checkInSummary(
  */
 export function checkInParts(data: JournalTrackerData, settings: TrackerSettings, factors: readonly FactorDef[]): string[] {
   const t = (k: string, o?: Record<string, unknown>) => i18n.t(`trackers:${k}`, o ?? {});
-  const on = (id: string) => settings.activeBuiltins.includes(id as never);
+  const on = (id: BuiltinTrackerId) => settings.activeBuiltins.includes(id);
   const out: string[] = [];
   if (on('emotions') && data.emotions?.length) {
     const first = data.emotions[0]!;
@@ -152,17 +212,17 @@ export function checkInParts(data: JournalTrackerData, settings: TrackerSettings
       ? names.join(', ')
       : t('factors.count', { count: data.factors.length }));
   }
-  if (on('habits') && answeredHabitIds(data.habits, customHabitsNow()).length > 0) {
-    // The things done, by name when one or two habits to build; past that,
-    // or when a habit to watch is among them, the yes count over the
-    // answered questions, so a watched habit is never named on this line.
+  if (on('habits')) {
     const custom = customHabitsNow();
     const answered = answeredHabitIds(data.habits, custom);
-    const yes = answered.filter((id) => data.habits?.[id] === true);
-    const nameable = yes.length > 0 && yes.length <= 2 && !yes.some((id) => isWatchHabit(id, custom));
-    out.push(nameable
-      ? yes.map((id) => habitLabel(id, custom)).join(', ')
-      : t('habits.count', { yes: yes.length, total: answered.length }));
+    if (answered.length > 0) {
+      // Only two names fit, and watched habits stay private on the summary line.
+      const yes = answered.filter((id) => data.habits?.[id] === true);
+      const nameable = yes.length > 0 && yes.length <= 2 && !yes.some((id) => isWatchHabit(id, custom));
+      out.push(nameable
+        ? yes.map((id) => habitLabel(id, custom)).join(', ')
+        : t('habits.count', { yes: yes.length, total: answered.length }));
+    }
   }
   if (on('sleep') && data.sleep) {
     const q = data.sleep.quality ? t(`sleep.quality.${data.sleep.quality as SleepQuality}`) : null;
@@ -243,7 +303,7 @@ export const DEFAULT_CHECK_IN_TIME = '20:00';
 function reminderKey(): string {
   return isDemoMode() ? 'privacynotes.demo.checkInReminder' : 'privacynotes.checkInReminder';
 }
-const reminderListeners = new Set<() => void>();
+const reminderListeners = createListeners();
 /** The time when storage refuses it (a private window): this page only. */
 let pageReminder: string | null = null;
 function readReminder(): string | null {
@@ -257,10 +317,7 @@ function readReminder(): string | null {
 
 /** The reminder time of this device, `HH:MM`, or null while it is off. */
 export function useCheckInReminder(): string | null {
-  return useSyncExternalStore(
-    (l) => { reminderListeners.add(l); return () => { reminderListeners.delete(l); }; },
-    readReminder,
-  );
+  return useSyncExternalStore(reminderListeners.subscribe, readReminder);
 }
 
 /** Set the time, or switch the reminder off (`null`). */
@@ -272,7 +329,7 @@ export function setCheckInReminder(time: string | null): void {
   } catch {
     // Storage refused (a private window): `pageReminder` holds it for this page.
   }
-  reminderListeners.forEach((l) => l());
+  reminderListeners.notify();
 }
 
 /**

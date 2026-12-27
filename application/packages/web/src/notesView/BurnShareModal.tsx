@@ -58,7 +58,7 @@ export function BurnShareModal({
 
   if (localOnly) {
     return (
-      <Modal onClose={onClose} title={t('burnShareModal.title')} icon={<Fire className="text-orange-500" />} className="max-w-md p-6 space-y-4">
+      <Modal onClose={onClose} title={t('burnShareModal.title')} icon={<Fire className="text-warning" />} className="max-w-md p-6 space-y-4">
         <LocalOnlyNotice feature="burnShare" onOpenSync={onOpenSync} />
       </Modal>
     );
@@ -118,7 +118,7 @@ export function BurnShareModal({
   }
 
   return (
-    <Modal onClose={onClose} title={t('burnShareModal.title')} icon={<Fire className="text-orange-500" />} className="max-w-md p-6 space-y-4">
+    <Modal onClose={onClose} title={t('burnShareModal.title')} icon={<Fire className="text-warning" />} className="max-w-md p-6 space-y-4">
         <p className="text-body text-pn-muted leading-relaxed">
           <Trans
             i18nKey="notesChrome:burnShareModal.body"

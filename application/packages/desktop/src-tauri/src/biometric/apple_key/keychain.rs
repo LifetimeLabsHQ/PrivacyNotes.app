@@ -4,11 +4,15 @@
 //! that only the handle carries. The file-based login keychain needs no entitlement (the data
 //! protection keychain does, and fails with -34018); its item trusts this signed app alone.
 
-use super::{bytes_of, data, dictionary, from_hex, number_bool, obj, random_secret, set, to_hex, CFTypeRef, KeyFailure, Owned, SECRET_BYTES};
+use super::{bytes_of, data, dictionary, from_hex, number_bool, obj, random_secret, set, to_hex, CFTypeRef, KeyFailure, Owned, SecretBytes, SECRET_BYTES};
 use objc2::rc::Retained;
 use objc2::runtime::AnyObject;
 use objc2_foundation::NSString;
-use ring::hmac;
+use std::ffi::c_void;
+
+extern "C" {
+    fn CCHmac(algorithm: u32, key: *const c_void, key_len: usize, data: *const c_void, len: usize, out: *mut c_void);
+}
 
 #[link(name = "Security", kind = "framework")]
 extern "C" {
@@ -37,21 +41,21 @@ const INFO: &[u8] = b"privacynotes-own-storage-keychain-v1";
 const ERR_DUPLICATE_ITEM: i32 = -25299;
 const ERR_ITEM_NOT_FOUND: i32 = -25300;
 
-pub(super) fn create() -> Result<(String, [u8; SECRET_BYTES]), KeyFailure> {
+pub(super) fn create() -> Result<(String, SecretBytes), KeyFailure> {
     create_in(ACCOUNT)
 }
 
-pub(super) fn open(handle: &str) -> Result<Vec<u8>, KeyFailure> {
+pub(super) fn open(handle: &str) -> Result<SecretBytes, KeyFailure> {
     open_in(ACCOUNT, handle)
 }
 
-fn create_in(account: &str) -> Result<(String, [u8; SECRET_BYTES]), KeyFailure> {
+fn create_in(account: &str) -> Result<(String, SecretBytes), KeyFailure> {
     let master = match read_master(account)? {
         Some(master) => master,
         None => {
             let fresh = random_secret().ok_or(KeyFailure::Unsupported)?;
             match add_master(account, &fresh) {
-                0 => fresh.to_vec(),
+                0 => fresh,
                 // Another seal made it first: use that one.
                 ERR_DUPLICATE_ITEM => read_master(account)?.ok_or(KeyFailure::Unsupported)?,
                 _ => return Err(KeyFailure::Unsupported),
@@ -68,20 +72,27 @@ fn create_in(account: &str) -> Result<(String, [u8; SECRET_BYTES]), KeyFailure> 
     }
 }
 
-fn open_in(account: &str, handle: &str) -> Result<Vec<u8>, KeyFailure> {
+fn open_in(account: &str, handle: &str) -> Result<SecretBytes, KeyFailure> {
     let nonce = handle.strip_prefix(PREFIX).and_then(from_hex).filter(|n| n.len() == SECRET_BYTES).ok_or(KeyFailure::Failed)?;
     let master = read_master(account).map_err(|_| KeyFailure::Failed)?.ok_or(KeyFailure::Failed)?;
-    derive(&master, &nonce).map(|s| s.to_vec()).map_err(|_| KeyFailure::Failed)
+    derive(&master, &nonce).map_err(|_| KeyFailure::Failed)
 }
 
-fn derive(master: &[u8], nonce: &[u8]) -> Result<[u8; SECRET_BYTES], KeyFailure> {
+fn derive(master: &[u8], nonce: &[u8]) -> Result<SecretBytes, KeyFailure> {
     if master.len() != SECRET_BYTES {
         return Err(KeyFailure::Unsupported);
     }
     let mut message = INFO.to_vec();
     message.extend_from_slice(nonce);
-    let tag = hmac::sign(&hmac::Key::new(hmac::HMAC_SHA256, master), &message);
-    tag.as_ref().try_into().map_err(|_| KeyFailure::Unsupported)
+    // CommonCrypto writes directly into the buffer we can wipe on drop.
+    const HMAC_SHA256: u32 = 2;
+    let mut secret = SecretBytes(vec![0; 32]);
+    // SAFETY: the slices stay live and kCCHmacAlgSHA256 writes exactly 32 bytes.
+    unsafe {
+        CCHmac(HMAC_SHA256, master.as_ptr().cast(), master.len(), message.as_ptr().cast(),
+            message.len(), secret.0.as_mut_ptr().cast());
+    }
+    Ok(secret)
 }
 
 /// The item's query: this app's generic password of `account`.
@@ -97,7 +108,7 @@ fn query(account: &str) -> Retained<AnyObject> {
 }
 
 /// The master, `None` when there is none yet; any other refusal is `Unsupported`.
-fn read_master(account: &str) -> Result<Option<Vec<u8>>, KeyFailure> {
+fn read_master(account: &str) -> Result<Option<SecretBytes>, KeyFailure> {
     let q = query(account);
     // SAFETY: q is a live NSMutableDictionary and the kSec* extern statics are valid Security constants.
     unsafe {
@@ -109,7 +120,7 @@ fn read_master(account: &str) -> Result<Option<Vec<u8>>, KeyFailure> {
     let status = unsafe { SecItemCopyMatching(&*q as *const AnyObject as CFTypeRef, &mut out) };
     let found = Owned::new(out);
     match (status, found) {
-        (0, Some(found)) => Ok(Some(bytes_of(found.obj()))),
+        (0, Some(found)) => Ok(Some(SecretBytes(bytes_of(found.obj())))),
         (ERR_ITEM_NOT_FOUND, _) => Ok(None),
         _ => Err(KeyFailure::Unsupported),
     }
@@ -130,6 +141,15 @@ fn add_master(account: &str, master: &[u8]) -> i32 {
 mod tests {
     use super::*;
 
+    #[test]
+    fn the_keychain_secret_matches_existing_handles() {
+        let master = [7; SECRET_BYTES];
+        let nonce = [9; SECRET_BYTES];
+        let expected = from_hex("dc0b8645d78d0eaf774c05095c6cb6b5f0c8f963f18b427eb6b20ff7ece463e2").unwrap();
+        assert_eq!(&*derive(&master, &nonce).unwrap(), expected);
+        assert_eq!(derive(&[], &nonce), Err(KeyFailure::Unsupported));
+    }
+
     /// Writes to this Mac's login keychain under a test account, and removes it.
     #[test]
     #[ignore = "writes to the login keychain; run by hand on a Mac"]
@@ -144,15 +164,15 @@ mod tests {
         let (handle, secret) = create_in(account).expect("the login keychain takes the master");
         assert!(handle.starts_with(PREFIX));
         assert!(!handle.contains(&to_hex(&secret)), "the secret is not in the handle");
-        assert_eq!(open_in(account, &handle), Ok(secret.to_vec()));
+        assert_eq!(open_in(account, &handle), Ok(SecretBytes(secret.to_vec())));
         let (other, again) = create_in(account).unwrap();
         assert_ne!(other, handle, "every seal has its own nonce");
         assert_ne!(again, secret, "and its own secret");
-        assert_eq!(open_in(account, &handle), Ok(secret.to_vec()), "a second seal leaves the first one opening");
+        assert_eq!(open_in(account, &handle), Ok(SecretBytes(secret.to_vec())), "a second seal leaves the first one opening");
         let mut flipped = handle.clone().into_bytes();
         let last = flipped.len() - 1;
         flipped[last] = if flipped[last] == b'0' { b'1' } else { b'0' };
-        assert_ne!(open_in(account, std::str::from_utf8(&flipped).unwrap()), Ok(secret.to_vec()));
+        assert_ne!(open_in(account, std::str::from_utf8(&flipped).unwrap()), Ok(SecretBytes(secret.to_vec())));
         assert_eq!(open_in(account, &handle.replacen(PREFIX, "sd1.", 1)), Err(KeyFailure::Failed));
         remove();
         assert_eq!(open_in(account, &handle), Err(KeyFailure::Failed), "no master, nothing opens");

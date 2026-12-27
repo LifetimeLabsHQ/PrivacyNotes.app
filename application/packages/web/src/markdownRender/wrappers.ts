@@ -5,7 +5,7 @@
 import { joinParagraphLinesHtml } from '../paragraphLines';
 import type { LineSpacing } from '../theme';
 import { escapeHtml } from '../escapeHtml';
-import { setNoteLinkAnchors } from './inline';
+import { setLinkIcons, setNoteLinkAnchors } from './inline';
 import { detectListItem } from './lists';
 import { renderMarkdown } from './blocks';
 
@@ -49,8 +49,9 @@ export function keepBlankLines(md: string): string {
     }
     const inList = /^\s/.test(line) || (detectListItem(line) !== null && (detectListItem(prev) !== null || /^\s/.test(prev)));
     if (blanks && out.length) {
-      if (inList || blanks === 1) out.push(...Array<string>(blanks).fill(''));
-      else out.push('', ...Array<string>(blanks - 1).fill('&nbsp;'), '');
+      out.push('');
+      for (let i = 1; i < blanks; i++) out.push(inList ? '' : '&nbsp;');
+      if (!inList && blanks > 1) out.push('');
     }
     blanks = 0;
     prev = line;
@@ -76,11 +77,14 @@ export function renderMarkdownWithNoteLinks(md: string, locale?: string): string
   }
 }
 
-export function renderMarkdownSafe(md: string, locale?: string): string {
+export function renderMarkdownSafe(md: string, locale?: string, options?: { favicons?: boolean }): string {
+  const previous = setLinkIcons(options?.favicons !== false);
   try {
     return renderMarkdown(md, locale);
   } catch (err) {
     console.error('[render] falling back to plain text:', err);
     return `<pre>${escapeHtml(md)}</pre>`;
+  } finally {
+    setLinkIcons(previous);
   }
 }

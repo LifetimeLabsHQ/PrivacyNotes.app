@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { DetailAction, DetailCopyAction, DetailRow } from './detailPane';
+import { DetailAction, DetailCopyAction, DetailGroup, DetailNotes, DetailRow } from './detailPane';
 import { Calendar, CheckSquare, Eye, EyeSlash, Hash, Lock, Question, Tag, TextAa } from './icons';
+import { customFieldGlyph } from './customPresetIcons';
 import { formatDay } from './intlFormat';
 import { isPublicField, type LoginField } from './loginExtras';
 import { MASKED_SECRET, PasswordText } from './PasswordText';
@@ -39,8 +40,7 @@ export function LargeViewAction({ onClick, keys }: { onClick: () => void; keys?:
 
 /** A custom field in a view. A hidden value is masked until revealed and is
  *  not in the DOM at all while masked. */
-export function CustomFieldRow({ field, copy, copied, peek = false, peekKeys, onLargeView }: {
-  field: LoginField;
+type FieldRowProps = {
   copy: (text: string, label: string, opts?: { secret?: boolean }) => void;
   copied: string | null;
   /** Temporary hold-to-peek reveal active on the parent vault view. */
@@ -49,12 +49,38 @@ export function CustomFieldRow({ field, copy, copied, peek = false, peekKeys, on
   peekKeys?: string;
   /** Open the large-type character modal for a secret value. */
   onLargeView?: (title: string, value: string) => void;
-}) {
+};
+
+/** A vault item's Notes, then its custom fields under their own heading, the
+ *  order other password managers use (#1295). Every vault view draws this
+ *  after its own rows, and every vault form keeps the same order. */
+export function NotesThenFields({ notes, fields, ...rowProps }: FieldRowProps & { notes: string; fields: LoginField[] }) {
+  const { t } = useTranslation('auth');
+  return (
+    <>
+      {notes && <DetailNotes heading={t('common:cardForm.notes')} markdown>{notes}</DetailNotes>}
+      {fields.length > 0 && (
+        <DetailGroup heading={t('loginForm.customFieldsLabel')}>
+          {fields.map((f) => <CustomFieldRow key={f.id} field={f} {...rowProps} />)}
+        </DetailGroup>
+      )}
+    </>
+  );
+}
+
+export function CustomFieldRow({ field, copy, copied, peek = false, peekKeys, onLargeView }: FieldRowProps & { field: LoginField }) {
   const { t } = useTranslation('shell');
   const [shown, setShown] = useState(false);
   const secret = !isPublicField(field);
+  useEffect(() => {
+    if (!shown) return;
+    const hide = () => { if (document.hidden) setShown(false); };
+    document.addEventListener('visibilitychange', hide);
+    return () => document.removeEventListener('visibilitychange', hide);
+  }, [shown]);
   const visible = !secret || shown || peek;
   const id = `field-${field.id}`;
+  const SlotIcon = field.slot && customFieldGlyph(field.slot, field.type);
   const name = field.label || t('vaultItem.customField');
   const tip = copied === id ? t('vaultItem.copied') : t('vaultItem.copyField', { label: name });
   if (field.type === 'yesno') {
@@ -99,7 +125,7 @@ export function CustomFieldRow({ field, copy, copied, peek = false, peekKeys, on
   return (
     <DetailRow
       label={<span dir="auto">{name}</span>}
-      icon={secret ? <Lock /> : field.type === 'number' ? <Hash /> : field.type === 'date' ? <Calendar /> : <Tag />}
+      icon={SlotIcon ? <SlotIcon /> : secret ? <Lock /> : field.type === 'number' ? <Hash /> : field.type === 'date' ? <Calendar /> : <Tag />}
       actions={
         field.value ? (
           <>
@@ -113,7 +139,7 @@ export function CustomFieldRow({ field, copy, copied, peek = false, peekKeys, on
       {secret && !visible ? (
         <span dir="ltr" className="font-mono tracking-wider" /* rtl-ok: a mask, symbols only */>{field.value ? MASKED_SECRET : ''}</span>
       ) : secret ? (
-        <span dir="ltr" className="font-mono tracking-wider break-all" /* rtl-ok: a secret is a code, never reordered */>
+        <span dir="ltr" className="font-mono tracking-wider whitespace-pre-wrap break-all" /* rtl-ok: a secret is a code, never reordered */>
           <PasswordText value={field.value} />
         </span>
       ) : field.type === 'date' ? (

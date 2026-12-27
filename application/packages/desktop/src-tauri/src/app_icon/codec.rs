@@ -1,4 +1,5 @@
 use base64::Engine as _;
+#[cfg(any(target_os = "windows", test))]
 use tauri::image::Image;
 
 #[cfg(any(desktop, test))]
@@ -27,11 +28,34 @@ pub(super) fn encode_rgba_png(rgba: &[u8], width: u32, height: u32) -> Result<Ve
 
 #[cfg(any(desktop, test))]
 pub(super) fn validate_and_reencode_png_bytes(raw: &[u8], expected_side: u32) -> Result<Vec<u8>, String> {
-    let img = Image::from_bytes(raw).map_err(|_| "Invalid icon image.".to_owned())?;
-    if img.width() != expected_side || img.height() != expected_side {
+    let bytes = (expected_side as usize).pow(2) * 4;
+    let mut decoder = png::Decoder::new_with_limits(std::io::Cursor::new(raw), png::Limits { bytes });
+    let header = decoder.read_header_info().map_err(|_| "Invalid icon image.".to_owned())?;
+    if header.width != expected_side || header.height != expected_side {
         return Err("Icon image has unexpected dimensions.".to_owned());
     }
-    encode_rgba_png(img.rgba(), expected_side, expected_side)
+    decoder.set_ignore_text_chunk(true);
+    decoder.set_ignore_iccp_chunk(true);
+    decoder.set_transformations(png::Transformations::normalize_to_color8() | png::Transformations::ALPHA);
+    let invalid = || "Invalid icon image.".to_owned();
+    let mut reader = decoder.read_info().map_err(|_| invalid())?;
+    let mut rgba = vec![0; bytes];
+    let frame = reader.next_frame(&mut rgba).map_err(|_| invalid())?;
+    if frame.width != expected_side || frame.height != expected_side {
+        return Err(invalid());
+    }
+    match frame.color_type {
+        png::ColorType::Rgba => {}
+        png::ColorType::GrayscaleAlpha => {
+            // Expand backwards to keep unread grayscale samples intact.
+            for i in (0..bytes / 4).rev() {
+                let (gray, alpha) = (rgba[2 * i], rgba[2 * i + 1]);
+                rgba[4 * i..4 * i + 4].copy_from_slice(&[gray, gray, gray, alpha]);
+            }
+        }
+        _ => return Err(invalid()),
+    }
+    encode_rgba_png(&rgba, expected_side, expected_side)
 }
 
 #[cfg(any(desktop, test))]

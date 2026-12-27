@@ -11,7 +11,7 @@ Criticism, bug reports, and disagreement are always welcome. Critique ideas, not
 - **One issue, one ask.** Several bugs or ideas go in separate issues.
 - **Show, then tell.** A screenshot and a few sentences beat a page of text. If we need more detail, we will ask.
 - **Write it yourself.** Asking an AI agent to search our Help center is fine, and so is a translator for writing in your own language. Pasting AI-generated reports, rebuttals, or point-by-point essays is not: they take seconds to generate and a long time to read, and that time comes out of building the app.
-- **Search first.** Check open and closed issues and [what fits right now (#1051)](https://github.com/LifetimeLabsHQ/PrivacyNotes.app/issues/1051) before you file.
+- **Search first.** Check open and closed issues and the [feature request guidelines (#1051)](https://github.com/LifetimeLabsHQ/PrivacyNotes.app/issues/1051) before you file.
 
 ## 3. Pitch ideas on their own merits
 

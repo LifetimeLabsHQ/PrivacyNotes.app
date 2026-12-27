@@ -1,57 +1,19 @@
-/**
- * The at-rest sweep: every session verifies that stored rows are
- * sealed, and converts the ones that are not. A RESCAN, deliberately
- * not a one-shot with a completion flag: a rollback window or a stale
- * tab can write plaintext at any time, and a flag would hide those
- * rows forever, while a cheap scan self-heals them next session.
- *
- * What one pass does, in order:
- *  1. notes - keyset pages over the RAW connection (sv checks cost IO
- *     only), converting unsealed rows in per-page transactions with an
- *     in-transaction re-read (the sync pull's race guard). A conversion
- *     preserves every plain field: updatedAt and syncedNonce stay
- *     byte-identical (no sync storm, #156 intact); dirty 1 becomes 2
- *     via the seal itself (the stale-bundle fence).
- *  2. editorDocCache - unsealed rows are DELETED, not converted: the
- *     cache is derived, rebuildable, and capped at 12 rows.
- *  3. imageCache and attachmentCache - unsealed rows seal one row per
- *     transaction (a single blob can be tens of MB).
- *  4. dayLedger - counts only, one row a day: unsealed rows seal in one
- *     transaction with an in-transaction read.
- *  5. replacedCopies - converted like the notes, in step 1's pages.
- *     A copy of a note step 1 saw behind the PIN gets the PIN mark on its
- *     raw row, the blob untouched and never opened, so a copy kept before
- *     the PIN went on, or one that does not open, never restores without it.
- *     When the account has a PIN, a copy whose note row is gone from this
- *     device gets the mark too: nothing here says whether that note was
- *     behind the PIN, so the copy asks for it (the fail-safe side; a copy of
- *     a note that never had the PIN asks too). The note row is looked up
- *     again by key inside the write, so a row that came back meanwhile keeps
- *     its copies as they are. The mark only goes on (owner card 19). Spec:
- *     Steps 1 and 5 also move the row type into the blob of a sealed row
- *     while the move is on (localSeal.ts `sealPending`, `lateFields`); a row
- *     that does not open is passed by with a breadcrumb, never the pass.
- *  6. After a phrase change only (key epoch above 1): every sealed row,
- *     the kept stash slots and the sealed settings cache whose envelope a
- *     key of an earlier epoch sealed are sealed again under the current
- *     key, plain fields untouched. A read that opens such an envelope
- *     starts a pass soon (lazy on read, localSeal.ts onStaleSealRead).
- *
- * Failure policy: ANY page failure ends the pass (after step 5's copies
- * pages, which still run after a notes page failed) - one raw-connection
- * reopen absorbs the iOS severed-IndexedDB case, then stop with a
- * breadcrumb. The next session's pass is the retry; no hot loops. A
- * zeroed key (sign-out) aborts between pages. Demo never sweeps. A Web
- * Lock lets one tab do the work; without lock support the pass runs
- * anyway - conversions are idempotent and transactional.
- *
- * Module-scoped on purpose: a re-lock unmounts the UI but keys stay in
- * memory by the existing app-lock design, and the sweep keeps going.
- *
- */
+// A stale tab or rollback can write plaintext after any pass, so every
+// session scans again. Sealing must preserve sync timestamps and nonces
+// to avoid another upload.
+// A re-lock can unmount the UI while the key is still available. The sweep
+// lives outside React and stops between pages if sign-out clears the key.
+
+// Transactional, idempotent writes let tabs run safely without Web Locks.
+// Retry once for a dropped iOS connection, then wait for the next session
+// so a persistent failure cannot start a retry loop.
+
+// Mark copies of PIN-protected notes even when their bodies cannot open.
+// With a PIN set, a missing note leaves its protection unknown, so its
+// copies also require the PIN.
+
 import { db, openRawDb } from './db';
-import type { LocalNote } from './db';
-import { isSealedRow, LocalSealKeyMissing, noteInstalledSchema, onStaleSealRead, resealPending, resealRow, sealedTableNames, sealPending, sealRow } from './localSeal';
+import { isSealedRow, LocalSealKeyMissing, noteInstalledSchema, onStaleSealRead, resealPending, resealRow, sealedTableNames, sealPending, sealRow, type RawRow } from './localSeal';
 import { localDataKeyCopy } from './localKey';
 import { currentKeyEpoch } from './keyRing';
 import { resealStashSlots } from './flushStash';
@@ -60,6 +22,7 @@ import { PUBKEY_OWNER_KEY } from './authStorage';
 import { isDemoMode } from './demo';
 import { logAuthEvent } from './authDiag';
 import { hasPin } from './pin';
+import { nextTask } from './nextTask';
 
 const PAGE_ROWS = 200;
 const PAGE_BYTES = 2_000_000;
@@ -79,24 +42,31 @@ function keyGone(): boolean {
   return false;
 }
 
+type SweepRow = RawRow & {
+  id: string;
+  noteId?: string;
+  title?: string;
+  body?: string;
+  pinProtected?: number | boolean;
+};
+
 /** The note a raw copy row belongs to, when the row has no PIN mark yet. */
-function unmarkedNoteId(name: 'notes' | 'replacedCopies', row: object): string | null {
-  const r = row as { noteId?: string; pinProtected?: unknown };
-  return name === 'replacedCopies' && r.pinProtected !== true && r.noteId ? r.noteId : null;
+function unmarkedNoteId(name: 'notes' | 'replacedCopies', row: SweepRow): string | null {
+  return name === 'replacedCopies' && row.pinProtected !== true && row.noteId ? row.noteId : null;
 }
 
-/** A raw copy row whose note step 1 saw behind the PIN, or whose note row is
+/** A raw copy row whose note requires the PIN, or whose note row is
  *  gone while the account has a PIN, without the mark. */
-function owesPinMark(name: 'notes' | 'replacedCopies', row: object, pinned: ReadonlySet<string>, gone: ReadonlySet<string>): boolean {
+function owesPinMark(name: 'notes' | 'replacedCopies', row: SweepRow, pinned: ReadonlySet<string>, gone: ReadonlySet<string>): boolean {
   const noteId = unmarkedNoteId(name, row);
   return noteId !== null && (pinned.has(noteId) || gone.has(noteId));
 }
 
 /** The ids among the copies' notes that have no row in the notes table: a
  *  lookup by key, no row read. Empty unless the account has a PIN. A local
- *  tombstone (`deleted: 1`) is a row, and step 1 reads its PIN flag, so a
+ *  tombstone (`deleted: 1`) is a row, and the notes pass reads its PIN flag, so a
  *  copy of it is judged by `pinned` instead; the Trash calls both gone. */
-async function goneNoteIds(name: 'notes' | 'replacedCopies', rows: readonly (object | undefined)[], pinned: ReadonlySet<string>, pinSet: boolean): Promise<Set<string>> {
+async function goneNoteIds(name: 'notes' | 'replacedCopies', rows: readonly (SweepRow | undefined)[], pinned: ReadonlySet<string>, pinSet: boolean): Promise<Set<string>> {
   if (!pinSet) return new Set();
   const ids = new Set<string>();
   for (const row of rows) {
@@ -112,15 +82,17 @@ async function goneNoteIds(name: 'notes' | 'replacedCopies', rows: readonly (obj
  *  and the copies pass marks their copies from it; with `pinSet`, it also
  *  marks the copies whose note row is gone. */
 async function sweepRows(name: 'notes' | 'replacedCopies', pinned: Set<string>, pinSet = false): Promise<void> {
-  const table = raw()[name] as unknown as ReturnType<typeof openRawDb>['notes'];
+  const table = raw().table<SweepRow, string, RawRow>(name);
   let last: string | null = null;
+  let pages = 0;
   for (;;) {
     if (keyGone()) throw new Error('key cleared mid-sweep');
-    const page = (await (last === null
+    const page: SweepRow[] = await (last === null
       ? table.orderBy(':id').limit(PAGE_ROWS).toArray()
-      : table.where(':id').above(last).limit(PAGE_ROWS).toArray())) as LocalNote[];
+      : table.where(':id').above(last).limit(PAGE_ROWS).toArray());
     if (page.length === 0) return;
     last = page[page.length - 1]!.id;
+    pages++;
     // Byte-capped chunks: 200 unbounded rows could be 100+ MB of
     // synchronous crypto inside one transaction.
     // `recheck`: the chunk holds a copy of a gone note.
@@ -130,11 +102,11 @@ async function sweepRows(name: 'notes' | 'replacedCopies', pinned: Set<string>, 
     if (name === 'notes') for (const row of page) if (row.pinProtected === 1) pinned.add(row.id);
     const gonePage = await goneNoteIds(name, page, pinned, pinSet);
     for (const row of page) {
-      if (!sealPending(name, row as never) && !owesPinMark(name, row, pinned, gonePage)) continue;
+      if (!sealPending(name, row) && !owesPinMark(name, row, pinned, gonePage)) continue;
       const goneCopy = gonePage.has(unmarkedNoteId(name, row) ?? '');
       chunk.ids.push(row.id);
       chunk.recheck ||= goneCopy;
-      bytes += isSealedRow(row) ? sealedBytes(row as never) : (row.body?.length ?? 0) + (row.title?.length ?? 0);
+      bytes += isSealedRow(row) ? sealedBytes(row) : (row.body?.length ?? 0) + (row.title?.length ?? 0);
       if (chunk.ids.length >= PAGE_ROWS || bytes >= PAGE_BYTES) {
         chunks.push(chunk);
         chunk = { ids: [], recheck: false };
@@ -156,25 +128,25 @@ async function sweepRows(name: 'notes' | 'replacedCopies', pinned: Set<string>, 
         // wins and an already-sealed row is skipped.
         const fresh = await table.bulkGet(ids);
         const gone = recheck ? await goneNoteIds(name, fresh, pinned, pinSet) : new Set<string>();
-        const updates: LocalNote[] = [];
+        const updates: RawRow[] = [];
         for (const found of fresh) {
           if (!found) continue;
           const mark = owesPinMark(name, found, pinned, gone);
           // The mark sits beside the blob: it goes on without opening it.
-          const row = mark ? ({ ...found, pinProtected: true } as unknown as LocalNote) : found;
-          if (!sealPending(name, row as never)) {
+          const row = mark ? { ...found, pinProtected: true } : found;
+          if (!sealPending(name, row)) {
             if (mark) updates.push(row);
             continue;
           }
           if (!isSealedRow(row)) {
-            updates.push(sealRow(name, row as never) as unknown as LocalNote);
+            updates.push(sealRow(name, row));
             continue;
           }
           // Moving a late field opens the blob: a row that does not open
           // stays as it is, with the PIN mark when it owes one, and the
           // pass goes on.
           try {
-            updates.push(sealRow(name, row as never) as unknown as LocalNote);
+            updates.push(sealRow(name, row));
           } catch (err) {
             if (err instanceof LocalSealKeyMissing) throw err;
             logAuthEvent('seal:move-skipped', { message: name });
@@ -183,6 +155,10 @@ async function sweepRows(name: 'notes' | 'replacedCopies', pinned: Set<string>, 
         }
         if (updates.length) await table.bulkPut(updates);
       });
+    }
+    // Pace large-vault read-only rescans so background verification stays invisible to user input.
+    if (chunks.length === 0 && page.length === PAGE_ROWS && pages >= 5) {
+      await nextTask();
     }
   }
 }
@@ -203,6 +179,8 @@ async function sweepDocCache(): Promise<void> {
   // Derived data, max 12 rows: deleting the unsealed backlog is free
   // and a converted stale row would be worthless.
   await raw().editorDocCache.filter((r) => !isSealedRow(r)).delete();
+  // The text read out of files: derived too, read again from the file.
+  await raw().attachmentTextCache.filter((r) => !isSealedRow(r)).delete();
 }
 
 async function sweepBlobTable(table: 'imageCache' | 'attachmentCache'): Promise<void> {
@@ -223,7 +201,7 @@ function sealedBytes(row: Record<string, unknown>): number {
   return typeof ct === 'string' ? ct.length : ct instanceof Uint8Array ? ct.length : 0;
 }
 
-/** The blob tables: one row per read, as in step 3, because a row can be
+/** The blob tables: one row per read because a row can be
  *  tens of MB and IndexedDB cannot read its marker without its bytes. */
 const ONE_ROW_TABLES = new Set(['imageCache', 'attachmentCache']);
 /** The account and epoch a re-seal last finished at: `{ account, epoch }`. */
@@ -233,7 +211,7 @@ const RESEALED_EPOCH_KEY = 'atRestResealedEpoch';
  * Seal again, under the current local key, every row a key of an earlier
  * epoch sealed. Pages over the primary keys read the markers (no crypto) to
  * find those rows; a blob table is read one row at a time. The rows are then
- * sealed in chunks capped like step 1 (200 rows or about 2 MB), each read
+ * sealed in chunks capped like the notes pass (200 rows or about 2 MB), each read
  * again inside its own transaction, so an edit or a pull in between wins. A
  * row that does not open is left as it is, with a breadcrumb, and the sweep
  * goes on: no key will ever open it, so it does not hold the sweep either.

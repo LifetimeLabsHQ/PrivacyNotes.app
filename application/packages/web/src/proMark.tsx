@@ -45,7 +45,7 @@ export function ProGlyph({ pro, children }: { pro: boolean; children: ReactNode 
  *  `!isPro`, never `proUnlocked`, so the demo still labels what it unlocks. */
 export function ProMark() {
   return (
-    <span className="shrink-0 inline-flex items-center gap-1 text-meta font-semibold normal-case tracking-normal text-accent">
+    <span className="shrink-0 inline-flex items-center gap-1 text-meta font-semibold normal-case tracking-normal text-accent-strong">
       <IconUpgrade size={12} /> Pro
     </span>
   );

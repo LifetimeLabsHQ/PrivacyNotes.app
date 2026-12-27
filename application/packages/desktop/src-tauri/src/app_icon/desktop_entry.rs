@@ -13,6 +13,11 @@ pub(super) fn has_icon_marker(text: &str) -> bool {
 /// restoring `Default` knows it is safe to remove our override over `/usr/share`.
 #[cfg(any(target_os = "linux", test))]
 fn rewrite_desktop_key(source: &str, key: &str, value: &str, add_marker: bool) -> String {
+    if value.contains(['\n', '\r', '\0']) {
+        return source.to_owned();
+    }
+    let icon = (key == "Icon").then(|| icon_string(value));
+    let value = icon.as_deref().unwrap_or(value);
     let prefix = format!("{key}=");
     let mut out = Vec::new();
     let mut seen_marker = false;
@@ -74,12 +79,33 @@ pub(super) fn desktop_entry_with_exec(source: &str, exec_line: &str) -> String {
     rewrite_desktop_key(source, "Exec", exec_line, false)
 }
 
-/// Tokenize a Desktop Entry `Exec=` value (double quotes, single quotes from
-/// Python's `shlex.quote` as used by Gear Lever, backslash escapes, and `%%`).
+/// Desktop Entry string escapes apply before Exec quoting.
 #[cfg(any(target_os = "linux", test))]
-fn split_exec_tokens(exec_value: &str) -> Vec<String> {
+fn decode_entry_string(exec_value: &str) -> String {
+    let mut decoded = String::new();
+    let mut input = exec_value.chars().peekable();
+    while let Some(ch) = input.next() {
+        if ch == '\\' {
+            let escaped = match input.peek() {
+                Some('\\') => '\\',
+                Some('s') => ' ',
+                Some('t') => '\t',
+                Some('n') => '\n',
+                Some('r') => '\r',
+                _ => { decoded.push(ch); continue; }
+            };
+            input.next();
+            decoded.push(escaped);
+        } else {
+            decoded.push(ch);
+        }
+    }
+    decoded
+}
+
+fn split_exec_tokens(decoded: &str) -> Vec<String> {
     let mut tokens = Vec::new();
-    let mut chars = exec_value.chars().peekable();
+    let mut chars = decoded.chars().peekable();
     while let Some(&c) = chars.peek() {
         if c.is_ascii_whitespace() {
             chars.next();
@@ -149,6 +175,11 @@ fn is_env_assignment(token: &str) -> bool {
 /// and `\\` / `\"` / `%%` escapes.
 #[cfg(any(target_os = "linux", test))]
 pub(super) fn parse_exec_executable(exec_value: &str) -> Option<String> {
+    executable(&decode_entry_string(exec_value))
+}
+
+// Some launchers quote only the Exec tokens. A still-working target in either spelling stays put.
+fn executable(exec_value: &str) -> Option<String> {
     let tokens = split_exec_tokens(exec_value);
     let mut iter = tokens.into_iter().peekable();
     let first = iter.peek()?.as_str();
@@ -200,6 +231,7 @@ pub(super) fn desktop_targets_appimage(source: &str, appimage_path: &str) -> boo
     let mut in_entry = false;
     let mut exec_bin: Option<String> = None;
     let mut try_exec: Option<String> = None;
+    let mut literal = None;
     let mut no_display = false;
     for line in source.lines() {
         let trimmed = line.trim();
@@ -216,6 +248,7 @@ pub(super) fn desktop_targets_appimage(source: &str, appimage_path: &str) -> boo
             }
         } else if let Some(val) = trimmed.strip_prefix("Exec=") {
             exec_bin = parse_exec_executable(val);
+            literal = executable(val);
         } else if let Some(val) = trimmed.strip_prefix("TryExec=") {
             let t = val.trim();
             if !t.is_empty() {
@@ -229,7 +262,73 @@ pub(super) fn desktop_targets_appimage(source: &str, appimage_path: &str) -> boo
     try_exec
         .as_deref()
         .is_some_and(|p| path_matches_appimage(p, appimage_path))
+        || literal.as_deref().is_some_and(|p| path_matches_appimage(p, appimage_path))
         || exec_bin
             .as_deref()
             .is_some_and(|p| path_matches_appimage(p, appimage_path))
+}
+
+/// A package and an older AppImage may share one desktop ID. Only a matching
+/// command identifies a package's own icon override.
+pub(super) fn entry_exec(source: &str) -> Option<&str> {
+    source.lines().map(str::trim)
+        .skip_while(|line| *line != "[Desktop Entry]").skip(1)
+        .take_while(|line| !line.starts_with('['))
+        .find_map(|line| line.strip_prefix("Exec="))
+}
+
+pub(super) fn managed_appimage(source: &str, image: &str) -> bool {
+    if !has_icon_marker(source) || !desktop_targets_appimage(source, image) {
+        return false;
+    }
+    // Some older writers quoted Exec once. A TryExec alone can name a wrapper.
+    let Some(exec) = entry_exec(source) else { return false };
+    [parse_exec_executable(exec), executable(exec)].into_iter().flatten()
+        .any(|p| path_matches_appimage(&p, image))
+}
+
+pub(super) fn icon_string(value: &str) -> String {
+    value.replace('\\', r"\\").replace('\t', r"\t")
+}
+
+pub(super) fn launcher_entry(exec: &str, icon: &str) -> String {
+    let icon_value = icon_string(icon);
+    format!(
+        "{DESKTOP_ICON_MARKER}\n\
+         [Desktop Entry]\n\
+         Type=Application\n\
+         Name=PrivacyNotes\n\
+         Exec={exec}\n\
+         StartupWMClass=privacynotes\n\
+         Icon={icon_value}\n\
+         Terminal=false\n\
+         Categories=Office;TextEditor;\n"
+    )
+}
+
+/// Only our two generated layouts can qualify. A packaged command or wrapper belongs to its installer.
+pub(crate) fn needs_repair(source: &str, current: &str, missing: impl Fn(&str) -> bool) -> bool {
+    let body = source.strip_prefix(DESKTOP_ICON_MARKER).unwrap_or(source).trim_start();
+    let Some(body) = body.strip_prefix("[Desktop Entry]\nType=Application\nName=PrivacyNotes\nExec=") else { return false };
+    let Some((exec, rest)) = body.split_once('\n') else { return false };
+    let launcher = rest.starts_with("StartupWMClass=privacynotes\n");
+    if launcher && !source.starts_with(DESKTOP_ICON_MARKER) { return false; }
+    let rest = rest.strip_prefix("StartupWMClass=privacynotes\n").unwrap_or(rest);
+    let Some((_, tail)) = rest.strip_prefix("Icon=").and_then(|s| s.split_once('\n')) else { return false };
+    let Some(mime) = tail.strip_prefix("Terminal=false\nCategories=Office;TextEditor;\n") else { return false };
+    if launcher {
+        if !mime.is_empty() { return false; }
+    } else if !matches!(mime, "MimeType=text/markdown;text/x-markdown;\n" | "MimeType=text/markdown;text/x-markdown\n") {
+        #[cfg(desktop)]
+        if mime != format!("MimeType={};\n", crate::file_assoc::handler_mimes()) {
+            return false;
+        }
+        #[cfg(not(desktop))]
+        return false;
+    }
+    let Some(path) = parse_exec_executable(exec) else { return false };
+    if !exec.starts_with('"') || !exec.ends_with("\" %F") || !path.starts_with('/') || path == current || !missing(&path) {
+        return false;
+    }
+    executable(exec).is_none_or(|old| old == path || (old != current && missing(&old)))
 }

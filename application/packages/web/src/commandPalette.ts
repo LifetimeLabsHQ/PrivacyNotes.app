@@ -1,6 +1,6 @@
 import { createContext, type ComponentType, type ReactNode, type RefObject } from 'react';
 import type { IconProps } from './icons';
-import { textMatcher } from './textMatch';
+import { foldForMatch, textTermsMatcher, type TextMatch } from './textMatch';
 
 /**
  * Command mode: ">" in the quick switcher lists the commands by name in the
@@ -30,6 +30,8 @@ export type PaletteEntry = {
   checked?: boolean;
   /** Also a Create row of the quick add ("+"). */
   inCreate?: boolean;
+  /** Running it keeps Ninja open: a switch of space changes what its rows hold. */
+  stay?: boolean;
   run: () => void;
 };
 
@@ -49,31 +51,36 @@ export const COMMAND_PREFIX = '>';
 
 export const GROUP_ORDER: PaletteGroup[] = ['features', 'commands', 'new', 'goTo', 'themes'];
 
-/**
- * The order the command-mode groups show in: the group of the best match
- * first, so ">Trash" leads with Go to: Trash rather than Empty Trash.
- * `found` is a `matchEntries` result, which an
- * empty query sorts by GROUP_ORDER; a group with no match keeps its place.
- */
-export function groupOrderFor(found: PaletteEntry[]): PaletteGroup[] {
-  const seen = [...new Set(found.map((e) => e.group))];
-  return [...seen, ...GROUP_ORDER.filter((g) => !seen.includes(g))];
+// An exact name wins even after repeated picks of a longer one. A description
+// is a fallback, so it cannot displace a match in the label.
+export function commandScore(m: { rank: TextMatch['rank']; exactPhrase?: boolean } | null, exact: boolean): number {
+  if (!m) return 0;
+  if (exact) return 5;
+  if (m.exactPhrase === false) return m.rank >= 2 ? 3 : 2;
+  return m.rank === 3 ? 4 : m.rank === 2 ? 3 : 1;
 }
 
-/**
- * The entries that match the query, best match first, then in list order.
- * `learned` weighs an entry by how much it was picked (readPicks in
- * ninjaFeatures.ts): among equal matches the one picked more leads, so "New
- * note" rises above "New medication" for a reader who makes notes.
- */
+export function rankEntries(entries: PaletteEntry[], query: string, learned?: (id: string) => number) {
+  const q = foldForMatch(query.trim());
+  const match = q ? textTermsMatcher(query) : null;
+  return entries.flatMap((entry) => {
+    const m = match?.(entry.label) ?? null;
+    const alias = entry.match && match ? match(entry.match) : null;
+    if (match && !m && !alias) {
+      if (q.length < 3 || entry.group !== 'features' || !entry.detail || !match(entry.label + ' ' + entry.detail)) return [];
+    }
+    const score = Math.max(
+      commandScore(m, !!m && foldForMatch(entry.label) === q),
+      commandScore(alias, !!alias && foldForMatch(entry.match!) === q),
+    );
+    // A partial theme name like "Spellbook" should not outrank a spell check command.
+    const partialTheme = match && entry.group === 'themes' && score < 5 && !q.includes(' ');
+    // Keep Delete and Empty Trash out of the lead on broad prefixes like ">e".
+    const partialDelete = (entry.id === 'cmd:emptyTrash' || entry.id === 'cmd:moveToTrash') && score < 5;
+    return [{ entry, m, score: partialDelete ? 0 : partialTheme ? 1 : score, weight: match ? learned?.(entry.id) ?? 0 : 0 }];
+  }).sort((a, b) => b.score - a.score || b.weight - a.weight || GROUP_ORDER.indexOf(a.entry.group) - GROUP_ORDER.indexOf(b.entry.group));
+}
+
 export function matchEntries(entries: PaletteEntry[], query: string, learned?: (id: string) => number): PaletteEntry[] {
-  const q = query.trim();
-  const byGroup = (a: PaletteEntry, b: PaletteEntry) => GROUP_ORDER.indexOf(a.group) - GROUP_ORDER.indexOf(b.group);
-  if (!q) return [...entries].sort(byGroup);
-  const match = textMatcher(q);
-  return entries
-    .map((entry, i) => ({ entry, i, m: match(entry.match ?? entry.label), w: learned?.(entry.id) ?? 0 }))
-    .filter((x) => x.m)
-    .sort((a, b) => b.m!.rank - a.m!.rank || b.w - a.w || byGroup(a.entry, b.entry) || a.i - b.i)
-    .map((x) => x.entry);
+  return rankEntries(entries, query, learned).map(({ entry }) => entry);
 }

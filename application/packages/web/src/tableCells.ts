@@ -1,3 +1,4 @@
+import { gridBudget } from './tableGrid';
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 
 /**
@@ -15,4 +16,26 @@ export function tableCells(table: ProseMirrorNode): Map<number, ProseMirrorNode>
   table.forEach((row, rowOffset) => row.forEach((cell, cellOffset) => cells.set(rowOffset + 1 + cellOffset, cell)));
   cache.set(table, cells);
   return cells;
+}
+
+/** Keep hard breaks and paragraphs distinct so adjacent amounts never join. */
+export function formulaCellText(cell: ProseMirrorNode): string {
+  return cell.textBetween(0, cell.content.size, '\n', (node) => node.type.name === 'hardBreak' ? '\n' : '');
+}
+
+const fit = new WeakMap<ProseMirrorNode, boolean>();
+
+export function fitsTableGrid(table: ProseMirrorNode): boolean {
+  const known = fit.get(table);
+  if (known !== undefined) return known;
+  const budget = gridBudget(table.childCount);
+  let ok = true;
+  table.forEach((row, _offset, r) => {
+    budget.start(r);
+    row.forEach((cell) => {
+      if (!budget.fits(r, cell.attrs['colspan'], cell.attrs['rowspan'])) ok = false;
+    });
+  });
+  fit.set(table, ok);
+  return ok;
 }

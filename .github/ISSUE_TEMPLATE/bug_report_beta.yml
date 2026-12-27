@@ -13,6 +13,9 @@ body:
         If the same bug also happens at [use.privacynotes.app](https://use.privacynotes.app),
         use the normal bug report instead.
 
+        Own storage (your own S3 bucket or WebDAV server) is community-supported: setup, provider
+        and compatibility questions go to [r/PrivacyNotes](https://www.reddit.com/r/PrivacyNotes/), not here.
+
   - type: textarea
     attributes:
       label: What happened?

@@ -1,6 +1,6 @@
 //! The asset protocol reads only what the person opened: it serves files by
 //! the path in its address and has no static allow. Its scope copies every
-//! allowed fs scope pattern at start (after tauri-plugin-persisted-scope
+//! allowed fs scope pattern at start (after folder_scope
 //! restores it) and after each later fs grant. The fs scope grows only by the
 //! person's own acts: the pickers, Save As, `take_pending_opens`.
 
@@ -80,7 +80,7 @@ fn follow(from: &Scope, to: &Scope) {
 }
 
 /// The asset scope follows the fs runtime scope. Register in `setup`, after
-/// the fs and persisted-scope plugins restored it.
+/// folder_scope restores the durable grants.
 pub fn watch<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
     use tauri::Manager;
     use tauri_plugin_fs::FsExt;
@@ -137,6 +137,8 @@ mod tests {
     #[test]
     fn asset_scope_allows_no_picture_before_a_grant() {
         let app = app();
+        let config: serde_json::Value = serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
+        assert_eq!(config["app"]["security"]["assetProtocol"]["scope"]["requireLiteralLeadingDot"], true);
         let asset = configured(&app);
         let home = tauri::Manager::path(&app).home_dir().expect("home");
         for path in [home.join("Pictures/x.png"), home.join("Documents/Notes/x.png"), PathBuf::from("/etc/x.png")] {
@@ -160,6 +162,10 @@ mod tests {
 
         assert!(asset.is_allowed(folder.join("pic.png")));
         assert!(asset.is_allowed(folder.join("attachments/deep/pic.png")));
+        for dot in [".trash/pic.png", ".hidden/pic.png"] {
+            touch(&folder.join(dot));
+            assert!(!asset.is_allowed(folder.join(dot)), "{dot}");
+        }
         assert!(asset.is_allowed(folder.join("not-there-yet.png")));
         assert!(!asset.is_allowed(dir.join("beside.png")));
         assert!(!asset.is_allowed(dir.join("Notes2/pic.png")));
@@ -167,7 +173,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// At start persisted-scope has already restored the fs scope, before
+    /// At start folder_scope has already restored the fs scope, before
     /// `watch` runs: the copy takes those grants too.
     #[test]
     fn asset_scope_takes_the_folder_restored_at_start() {
@@ -216,6 +222,10 @@ mod tests {
         fs.allow_file(&file).unwrap();
         fs.allow_file(format!("{}.pn-tmp", file.display())).unwrap();
         assert!(asset.is_allowed(&file));
+        let explicit = dir.join("Downloads/.kept/chosen.png");
+        touch(&explicit);
+        fs.allow_file(&explicit).unwrap();
+        assert!(asset.is_allowed(&explicit));
         assert!(!asset.is_allowed(dir.join("Downloads/pic.png")));
         let _ = std::fs::remove_dir_all(&dir);
     }

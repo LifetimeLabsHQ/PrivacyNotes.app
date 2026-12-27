@@ -82,8 +82,11 @@ object CredentialExportRegistry {
     /** Android 8+ with a Play services build that carries the transfer API. */
     fun isAvailable(ctx: Context): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false
-        return gmsVersion(ctx) >= MIN_GMS_VERSION
+        return supportedBuild(gmsVersion(ctx), AndroidPackageCertResolver.signingCertSha256(ctx, GMS_PACKAGE))
     }
+
+    internal fun supportedBuild(version: Long, cert: String?): Boolean =
+        version >= MIN_GMS_VERSION && CxpExportGuard.isPlaySigner(cert)
 
     private fun gmsVersion(ctx: Context): Long = runCatching {
         val info = ctx.packageManager.getPackageInfo(GMS_PACKAGE, 0)

@@ -1,10 +1,10 @@
-import { HelpChip } from '../HelpChip';
-import { List, SquaresFour, Sparkle, CaretDown, Globe, HouseLine, ClockCounterClockwise, Layout, Tabs } from '../icons';
+import { WebsiteIcons } from '../PrivacySettings';
+import { List, SquaresFour, Sparkle, CaretDown, HouseLine, ClockCounterClockwise, Layout, Tabs } from '../icons';
 import { exemptOpts } from '../i18nExempt';
-import { DeviceOnlyTip, ROW_TITLE, RowTitle, SETTINGS_HELP, settingsSegClass } from '../settingsUI';
+import { ROW_TITLE, RowTitle, SETTINGS_HELP, settingsSegClass } from '../settingsUI';
 import { Switch } from '../Switch';
 import { ViewMenu } from '../ViewMenu';
-import type { SheetT, ThemeApi, SheetSettings, RowLayout, ListPrefs, StartRows } from './types';
+import type { SheetT, SheetSettings, RowLayout, ListPrefs, StartRows } from './types';
 
 /**
  * Settings > Lists > General: the start view, reopen where I left off, the
@@ -12,34 +12,24 @@ import type { SheetT, ThemeApi, SheetSettings, RowLayout, ListPrefs, StartRows }
  * A render function `AppearanceSheet` calls, not a component, so React keeps
  * the rows across a tab switch. It must never call a hook; state is in the sheet.
  */
-export function listsGeneralRows({ t, viewMode, onViewModeChange, startRows, startRow, layout, themeApi, settings, listPrefs }: {
+export function listsGeneralRows({ t, viewMode, onViewModeChange, startRows, startRow, layout, settings, listPrefs }: {
   t: SheetT;
   viewMode: 'auto' | 'list' | 'grid';
   onViewModeChange: (mode: 'auto' | 'list' | 'grid') => void;
   startRows: StartRows;
   startRow: StartRows[number] | undefined;
   layout: RowLayout;
-  themeApi: ThemeApi;
   settings: SheetSettings;
   listPrefs: ListPrefs;
 }) {
   const { row, track, helpExplain } = layout;
-  const { favicons, setFavicons } = themeApi;
   const { startView, onStartViewChange } = settings;
-  const { startMenuOpen, setStartMenuOpen, startBtnRef, openItemsInTabs, setOpenItemsInTabs, reopenLastOpen, setReopenLastOpen, exampleFavicon } = listPrefs;
+  const { startMenuOpen, setStartMenuOpen, startBtnRef, openItemsInTabs, setOpenItemsInTabs, reopenLastOpen, setReopenLastOpen } = listPrefs;
   const generalRows = (
     <>
-      {/* Start in - which view the app opens on. First on the tab because
-          it answers the question a person arrives with, and because a menu
-          here has the whole pane below it to open into. The menu is the one
-          the phone pillar switcher uses, so a pillar added later appears in
-          both without a second list. */}
-      {/* While "Reopen where I left off" is on, it decides where a start
-          lands, so this row dims and says so. It stays clickable: picking
-          a view turns the switch off. The two never both apply (#828). */}
       <div data-setting="appearance.startView" className={row}>
         <div className="min-w-0">
-          <div className={reopenLastOpen ? 'opacity-50' : undefined}>
+          <div className={reopenLastOpen ? 'text-pn-muted' : undefined}>
             <RowTitle icon={HouseLine}>{t('appearance.startViewTitle')}</RowTitle>
           </div>
           {reopenLastOpen && <p className={`${SETTINGS_HELP} mt-0.5`}>{t('appearance.startViewReopenOn')}</p>}
@@ -51,7 +41,7 @@ export function listsGeneralRows({ t, viewMode, onViewModeChange, startRows, sta
           aria-haspopup="menu"
           aria-expanded={startMenuOpen}
           aria-label={`${t('appearance.startViewTitle')}: ${startRow?.label ?? ''}`}
-          className={`shrink-0 self-start lg:self-auto inline-flex items-center gap-2 rounded-md bg-track px-3 py-1.5 text-body font-medium text-pn hover:bg-pn-muted/20 transition${reopenLastOpen ? ' opacity-50 hover:opacity-100' : ''}`}
+          className={`shrink-0 self-start lg:self-auto inline-flex items-center gap-2 rounded-md bg-track px-3 py-1.5 text-body font-medium hover:bg-pn-muted/20 hover:text-pn transition ${reopenLastOpen ? 'text-pn-soft' : 'text-pn'}`}
         >
           {startRow && <startRow.icon size={15} className="text-accent shrink-0" aria-hidden="true" />}
           {startRow?.label}
@@ -121,54 +111,7 @@ export function listsGeneralRows({ t, viewMode, onViewModeChange, startRows, sta
         className="gap-x-5 py-3"
       />
 
-      {/* Website icons - the site logo on links and vault logins. The one
-          thing they cost is a request per new domain to our proxy, so the
-          off switch is device-local like text size, not synced. The full
-          privacy story lives in About > Trust; the row keeps the one-line
-          version. */}
-      <div>
-      <Switch
-        setting="appearance.favicons"
-        icon={<Globe className="text-accent" />}
-        labelClassName={ROW_TITLE}
-        label={t('appearance.faviconsTitle')}
-        hint={<DeviceOnlyTip />}
-        description={
-          <>
-            {/* The example is live: real domain, real proxy response, and the
-                icon disappears with the toggle, so the control demonstrates
-                itself rather than describing itself. Where there is no lookup
-                (the demo) it draws the globe the rows draw instead. */}
-            <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
-              <span>{t('appearance.faviconsDesc')}</span>
-              <span className="inline-flex items-center gap-1.5">
-                {t('appearance.faviconsExample')}
-                {favicons && (exampleFavicon ? (
-                  <img
-                    src={exampleFavicon}
-                    alt=""
-                    width={14}
-                    height={14}
-                    className="rounded-[3px]"
-                    onError={(e) => { e.currentTarget.style.visibility = 'hidden'; }}
-                  />
-                ) : (
-                  <Globe aria-hidden="true" />
-                ))}
-                <span className="text-accent">google.com</span>
-              </span>
-            </span>
-            {/* The proxy line describes the lookup, so it shows only where
-                there is one. */}
-            {exampleFavicon && <span className="block mt-0.5">{t('appearance.faviconsProxy')}</span>}
-          </>
-        }
-        checked={favicons}
-        onChange={setFavicons}
-        className="gap-x-5 py-3"
-      />
-      <HelpChip surface="favicons" className="-mt-1 mb-2" />
-      </div>
+      <WebsiteIcons example />
     </>
   );
   return generalRows;

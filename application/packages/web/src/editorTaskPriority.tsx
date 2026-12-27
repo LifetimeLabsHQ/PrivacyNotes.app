@@ -4,6 +4,7 @@ import { NodeViewWrapper, ReactNodeViewRenderer, type ReactNodeViewProps } from 
 import { useTranslation } from 'react-i18next';
 import { Flag } from './icons';
 import { atomDeleteKeys } from './editorAtomKeys';
+import type { TaskParseState } from './editorTaskDone';
 import { findEnclosingTaskItemPos } from './editorTaskReminder';
 import { suppressSoftKeyboard } from './softKeyboard';
 import {
@@ -22,14 +23,7 @@ import {
  * clickable priority chip.
  */
 
-interface PriorityParseState {
-  src: string;
-  pos: number;
-  posMax: number;
-  push: (type: string, tag: string, nesting: number) => { content: string };
-}
-
-function taskPriorityRule(state: PriorityParseState, silent: boolean): boolean {
+function taskPriorityRule(state: TaskParseState, silent: boolean): boolean {
   if (state.src.charCodeAt(state.pos) !== 0x3a) return false;
   const slice = state.src.slice(state.pos, Math.min(state.posMax, state.pos + 8));
   const m = TASK_PRIORITY_HEAD_RE.exec(slice);
@@ -252,9 +246,14 @@ export function setTaskItemPriority(
     const nodePos = paraContentStart + existing.offsetInPara;
     tr.setNodeMarkup(nodePos, undefined, { level: priority });
   } else {
-    const insertAt = paraContentStart + para.content.size;
-    const needsSpace =
-      para.content.size > 0 && !/\s$/.test(para.textBetween(Math.max(0, para.content.size - 1), para.content.size));
+    // Tasks reads priority from the checkbox line only.
+    let end = 0;
+    for (const child of para.children) {
+      if (child.type.name === 'hardBreak') break;
+      end += child.nodeSize;
+    }
+    const insertAt = paraContentStart + end;
+    const needsSpace = end > 0 && !/\s$/.test(para.textBetween(end - 1, end));
     const chip = nodeType.create({ level: priority });
     tr.insert(insertAt, needsSpace ? [state.schema.text(' '), chip] : chip);
   }

@@ -19,7 +19,7 @@
     "pickColor": "글자 색 선택",
     "table": "표",
     "quote": "인용",
-    "callout": "콜아웃",
+    "callout": "콜아웃 및 배지",
     "inlineCode": "인라인 코드",
     "strikethrough": "취소선",
     "codeBlock": "코드 블록",
@@ -47,6 +47,8 @@
     "footnote": "각주",
     "spoiler": "스포일러",
     "copyBox": "복사 상자",
+    "formatPainter": "서식 복사",
+    "formatPainterLocked": "서식 복사 (고정됨)",
     "customize": "도구 모음 사용자화"
   },
   "align": {
@@ -72,10 +74,24 @@
   },
   "heading": {
     "normalText": "본문",
-    "level": "제목 {{level}}"
+    "level": "제목 {{level}}",
+    "size": "H{{level}} 크기",
+    "sizeScope": "이 노트의 모든 H{{level}}에 적용"
+  },
+  "badge": {
+    "tab": "배지",
+    "edit": "배지 편집",
+    "text": "배지 텍스트",
+    "defaultIcon": "기본 아이콘",
+    "remove": "배지 제거",
+    "noIcon": "아이콘 없음",
+    "select": "텍스트에 커서를 두거나 서식이 동일한 라벨을 선택하세요."
   },
   "callout": {
+    "label": "콜아웃",
+    "tab": "콜아웃",
     "pickerLabel": "콜아웃 삽입",
+    "customIcon": "사용자 지정 아이콘",
     "remove": "콜아웃 제거",
     "collapse": "콜아웃 접기",
     "expand": "콜아웃 펼치기",
@@ -196,6 +212,46 @@
     "hideReplace": "바꾸기 숨기기",
     "replacedCount_other": "{{count}}개 바꿈"
   },
+  "vim": {
+    "settings": {
+      "title": "markdown 보기에서 Vim 키 사용",
+      "configTitle": "Vim 설정 (vimrc)",
+      "tabIntro": "키보드 중심 모드 편집: 마우스에 손을 대지 않고 이동, 선택, 편집, 명령 실행을 할 수 있어요. Vim이 처음인가요? <kbd>i</kbd>를 눌러 입력하고, <kbd>Esc</kbd>를 눌러 이동하세요.",
+      "toggleFrom": "전환 위치:",
+      "doorNoteMenu": "... 노트 메뉴",
+      "doorFooter": "Markdown 하단 표시줄",
+      "doorNinja": "Ninja ({{key}})",
+      "useExample": "예시 사용",
+      "proTeaser": "Vim 모드와 사용자 지정 vimrc는 Pro에 포함되어 있어요.",
+      "help": "기본 키의 매핑을 해제하면 해당 키가 꺼져요.",
+      "browserKeys": "브라우저가 <kbd>Ctrl+W</kbd>, <kbd>Ctrl+N</kbd>, <kbd>Ctrl+T</kbd>를 먼저 가로채요.",
+      "vimrc": "vimrc",
+      "line": "{{line}}번 줄: {{message}}",
+      "more": "Tab 키는 공백 4칸을 입력해요(탭 문자를 쓰려면 set noexpandtab). :normal은 클립보드를 읽지 못해요. xmap은 vmap과 같아요(Select 모드는 없어요). compatible, syntax, filetype은 동작하지 않아요.",
+      "refBasics": "기초 (여기서 시작)",
+      "refPower": "고급 동작",
+      "ref": {
+        "insert": "텍스트 입력 (입력 모드)",
+        "normal": "일반 모드로 돌아가기",
+        "move": "커서 이동",
+        "deleteUndo": "줄 삭제 / 실행 취소 / 다시 실행",
+        "saveClose": "노트 저장 / 노트 닫기",
+        "textObjects": "단어 바꾸기 / 따옴표 삭제",
+        "visual": "비주얼 / 줄 / 블록 선택",
+        "macros": "매크로 기록 및 재생",
+        "searchReplace": "검색 / 모두 바꾸기",
+        "markdown": "제목 이동 / 줄 다시 맞추기",
+        "formatted": "서식 보기로 전환"
+      }
+    },
+    "door": {
+      "label": "Vim",
+      "on": "켜짐",
+      "toggleOn": "Vim 키 켜기",
+      "toggleOff": "Vim 키 끄기",
+      "ninjaDetail": "markdown 보기에서 모드 편집 및 vimrc 사용"
+    }
+  },
   "outline": {
     "show": "개요 표시",
     "showTitle": "개요 (Cmd/Ctrl+Shift+O)",
@@ -235,7 +291,7 @@
     "textLabel": "링크 텍스트",
     "textPlaceholder": "선택 사항, 비우면 URL이 표시돼요",
     "selectedTextHint": "선택한 텍스트가 링크로 사용돼요",
-    "titleLabel": "마우스 오버 텍스트",
+    "titleLabel": "툴팁 텍스트",
     "titleHint": "링크에 포인터를 올리면 보여요",
     "update": "업데이트",
     "menuOpen": "링크 열기",
@@ -291,6 +347,9 @@
     "filter": "태그로 필터링"
   },
   "codeBlock": {
+    "diagramAlt": "Mermaid 다이어그램",
+    "diagramFailed": "이 다이어그램을 미리 볼 수 없어요. 문법을 확인하거나 더 작은 순서도, 시퀀스 다이어그램 또는 ER 다이어그램으로 시도하세요.",
+    "diagramUnavailable": "Mermaid 미리 보기를 불러오지 못했어요. 연결을 확인하고 다시 시도하세요.",
     "copyFailed": "실패",
     "wrap": "긴 줄 줄바꿈",
     "showAll_other": "{{count}}줄 모두 보기",
@@ -343,6 +402,7 @@
     "back": "본문으로 돌아가기",
     "unused": "본문에서 사용되지 않음",
     "remove": "각주 삭제",
+    "pasteTooLarge": "붙여넣을 각주 텍스트가 너무 길어요. 더 적게 선택해서 복사한 뒤 다시 시도하세요.",
     "missing": "각주 내용이 없어요. 클릭해서 추가하세요.",
     "ariaRef": "각주 {{n}}",
     "ariaSection": "각주"

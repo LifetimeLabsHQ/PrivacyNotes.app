@@ -4,8 +4,8 @@ import { COMMAND_PREFIX, type CommandPaletteContextValue, type PaletteEntry } fr
 import type { ContextMenuItem } from '../ContextMenu';
 import type { LocalNote } from '../db';
 import { isDemoMode, proUnlocked } from '../demo';
-import { getLiveEditorActions } from '../editorCommands';
-import { ClipboardText, Pause, PILLAR_GLYPHS, Play } from '../icons';
+import { editorCommands, getLiveEditorActions } from '../editorCommands';
+import { ClipboardText, Swap, Pause, PILLAR_GLYPHS, Play } from '../icons';
 import { sweepLocalOnlyBlobGC } from '../imageGC';
 import { activeLocale } from '../languages';
 import { helpPath } from '../localeRoutes';
@@ -13,9 +13,9 @@ import { clearNeverSynced } from '../localOnly';
 import { NINJA_DOORS, pickRandom, randomItemPool, type NinjaAction } from '../ninjaFeatures';
 import { isOnCalendar, noteLinkName } from '../notesViewUtils';
 import { openExternal } from '../openExternal';
+import { openVaultReplace } from '../search/replaceDoor';
 import { keyText } from '../shortcutMatch';
 import { marketingHomeHref, siteHref } from '../siteLinks';
-import { SpaceGlyph } from '../SpaceSwitch';
 import { setSyncPaused } from '../syncPause';
 import type { useTemplates } from '../templates/useTemplates';
 import { textTermsMatcher } from '../textMatch';
@@ -23,6 +23,9 @@ import { PALETTE_COMMANDS, PALETTE_ICONS, type PaletteCommand, type PaletteRunne
 import type { UserSettings } from '../userSettings';
 import { hiddenAtZero, sidebarViewRows } from '../viewRows';
 import { isViewShown, type View } from '../views';
+import { vimPlatformOk } from '../vim/vimAllowed';
+import { setVimKeys, vimKeysOn } from '../vim/vimPrefs';
+import { VimDiamond } from '../vim/VimToggleControls';
 import type { Authed } from './shellTypes';
 import type { useCalendarData } from './useCalendarData';
 import type { useCheckIn } from './useCheckIn';
@@ -32,7 +35,6 @@ import type { useNoteLists } from './useNoteLists';
 import type { useQuickSwitcher } from './useQuickSwitcher';
 import type { useSettingsDoors } from './useSettingsDoors';
 import type { useShellState } from './useShellState';
-import type { useSpacesState } from './useSpacesState';
 
 /**
  * Command Palette entries, Ninja doors, and CommandPaletteContext value.
@@ -41,7 +43,6 @@ import type { useSpacesState } from './useSpacesState';
  */
 export function usePaletteEntries(args: {
   shell: ReturnType<typeof useShellState>;
-  spacesBag: ReturnType<typeof useSpacesState>;
   noteLists: ReturnType<typeof useNoteLists>;
   displayState: ReturnType<typeof useDisplayNotes>;
   quickSwitcherBag: ReturnType<typeof useQuickSwitcher>;
@@ -54,6 +55,7 @@ export function usePaletteEntries(args: {
   isNoteLocked: (n: LocalNote) => boolean;
   handleLockClick: () => void;
   selected: LocalNote | null;
+  selectedEditorMode: 'formatted' | 'markdown';
   runSync: () => Promise<void>;
   handleEmptyTrash: () => void;
   selectionMode: boolean;
@@ -65,20 +67,21 @@ export function usePaletteEntries(args: {
   openGraphWorkspace: ReturnType<typeof useSettingsDoors>['openGraphWorkspace'];
   openCalendarItem: (id: string, occurrence?: string) => void;
   openTrackerSettings: ReturnType<typeof useCheckIn>['openTrackerSettings'];
-  buildNewList: () => ContextMenuItem[];
+  buildNewList: (scope?: 'vaultKinds') => ContextMenuItem[];
   getHomePool: () => LocalNote[];
+  trackersVisible: boolean;
+  effectiveHiddenViews?: View[];
 }) {
   const {
-    shell, spacesBag, noteLists, displayState, quickSwitcherBag, palette, t, tShell, railCounts, handleSelectView, auth,
-    isNoteLocked, handleLockClick, selected, runSync, handleEmptyTrash, selectionMode, handleSelectNote, templates,
+    shell, noteLists, displayState, quickSwitcherBag, palette, t, tShell, railCounts, handleSelectView, auth,
+    isNoteLocked, handleLockClick, selected, selectedEditorMode, runSync, handleEmptyTrash, selectionMode, handleSelectNote, templates,
     searchInputRef, userSettings, hiddenTypesInAll, openGraphWorkspace, openCalendarItem, openTrackerSettings, buildNewList,
-    getHomePool,
+    getHomePool, trackersVisible, effectiveHiddenViews,
   } = args;
   const {
     view, search, selectedId, setGeneratorMode, lockNote, syncPaused, flashToast, setSettingsCategory, setSettingsRow,
-    setSettingsSolo, setShowSettings,
+    setSettingsSolo, setShowSettings, setShowUpgrade,
   } = shell;
-  const { spacesOn, viewSpace, setActiveSpace, liveSpaces } = spacesBag;
   const { listedNotes, trashedNotes, templateNotes } = noteLists;
   const { taskContainingNotes, displayNotes } = displayState;
   const { setQuickSwitcherQuery, setQuickSwitcherMount } = quickSwitcherBag;
@@ -96,14 +99,20 @@ export function usePaletteEntries(args: {
       icon: PALETTE_ICONS[id],
       run: () => palette.run(id),
     }));
-    const created: PaletteEntry[] = buildNewList().flatMap((it, i) =>
+    commands.push({ id: 'cmd:replaceAcross', group: 'commands', label: t('notes:search.replaceAcross'), icon: Swap, pro: !auth.isPro, run: () => openVaultReplace() });
+    const newRows = (scope?: 'vaultKinds'): PaletteEntry[] => buildNewList(scope).flatMap((it, i) =>
       // The palette searches its labels, so it takes the rows that are plain text.
       'onSelect' in it && typeof it.label === 'string'
-        ? [{ id: `new:${i}`, group: 'new' as const, label: it.label, glyph: it.icon, run: it.onSelect, ...('shortcut' in it && it.shortcut ? { keys: it.shortcut } : {}) }]
+        ? [{
+            id: scope ? `new:vault:${i}` : `new:${i}`, group: 'new' as const, label: it.label, glyph: it.icon,
+            run: it.onSelect, keys: it.shortcut, pro: it.pro, inCreate: !!scope,
+          }]
         : [],
     );
+    const created = [...newRows(), ...newRows('vaultKinds')];
+    const activeHiddenViews = effectiveHiddenViews ?? userSettings.hiddenViews;
     const rows = sidebarViewRows(tShell).filter(
-      (r) => isViewShown(r.key, userSettings.hiddenViews, view) && !hiddenAtZero(r.key, railCounts[r.key], view),
+      (r) => isViewShown(r.key, activeHiddenViews, view) && !hiddenAtZero(r.key, railCounts[r.key], view),
     );
     // The trash has no sidebar row of its own, so it joins the list here:
     // the switcher is a way to every place.
@@ -115,23 +124,6 @@ export function usePaletteEntries(args: {
       icon: r.icon,
       run: () => void handleSelectView(r.key),
     }));
-    // With Spaces on, every other live view is a place to go.
-    const spaceRow: PaletteEntry[] = spacesOn
-      ? [
-          ...(viewSpace !== 'all'
-            ? [{ id: 'space:all', group: 'goTo' as const, label: t('shell:spaces.switchToAll'), glyph: <SpaceGlyph space="all" />, run: () => setActiveSpace('all') }]
-            : []),
-          ...liveSpaces
-            .filter((s) => s.id !== viewSpace)
-            .map((s) => ({
-              id: `space:${s.id}`,
-              group: 'goTo' as const,
-              label: t('shell:spaces.switchToSpace', { space: s.name }),
-              glyph: <SpaceGlyph space={s.id} />,
-              run: () => setActiveSpace(s.id),
-            })),
-        ]
-      : [];
     // Ninja's doors to the buried features (ninjaFeatures.ts): each action
     // says here when it is offered and what it runs.
     const signedIn = auth.status === 'authenticated' && !isDemoMode();
@@ -192,11 +184,40 @@ export function usePaletteEntries(args: {
           }, 100);
         },
       },
+      vimToggle: {
+        available: vimPlatformOk(),
+        run: () => {
+          if (!proUnlocked(auth.isPro)) {
+            setShowUpgrade({ trigger: 'vim' });
+            return;
+          }
+          // Match 2B: when the open note is in Formatted view, one Enter from
+          // Ninja switches it to Markdown with Vim on instead of turning the
+          // saved pref off first.
+          if (selected && selectedEditorMode !== 'markdown' && editorCommands.markdownView) {
+            if (!vimKeysOn()) setVimKeys(true);
+            editorCommands.markdownView();
+            return;
+          }
+          setVimKeys(!vimKeysOn());
+        },
+      },
     };
     const openPage = (path: string) =>
       openExternal(path === '/' ? marketingHomeHref() : siteHref(path === '/help' ? helpPath(activeLocale()) : path));
+    const HIDDEN_TRACKER_DOOR_ENTRIES = new Set([
+      'stats.wellness', 'stats.medication', 'stats.patterns', 'stats.moodTrend', 'stats.yearInPixels', 'import.wellness',
+      'calendar.checkInReminder',
+    ]);
     const doors: PaletteEntry[] = NINJA_DOORS.flatMap((door): PaletteEntry[] => {
       const { to } = door;
+      if (!trackersVisible) {
+        if (to.kind === 'tracker') return [];
+        if (to.kind === 'settings' && (to.entry.startsWith('trackers.') || to.entry.startsWith('wellness.') || HIDDEN_TRACKER_DOOR_ENTRIES.has(to.entry))) {
+          return [];
+        }
+      }
+      if (door.id === 'feature:vimKeys' && !vimPlatformOk()) return [];
       if (to.kind === 'action' && !ACTIONS[to.id].available) return [];
       const run =
         to.kind === 'action' ? ACTIONS[to.id].run
@@ -214,12 +235,17 @@ export function usePaletteEntries(args: {
       const resume = to.kind === 'action' && to.id === 'syncPause' && syncPaused;
       // In Bookmarks the random pick opens a website, and its label says so.
       const randomBookmark = to.kind === 'action' && to.id === 'randomItem' && view === 'bookmarks';
+      const openNoteInFormatted = !!selected && selectedEditorMode !== 'markdown' && !!editorCommands.markdownView;
+      const isVimDoor = door.id === 'cmd:vimToggle' || door.id === 'feature:vimKeys';
+      const vimToggleOff = to.kind === 'action' && to.id === 'vimToggle' && vimKeysOn() && proUnlocked(auth.isPro) && !openNoteInFormatted;
+      const label = resume ? t('common:ninja.commands.syncResume') : randomBookmark ? t('common:ninja.commands.randomBookmark') : vimToggleOff ? t('editor:vim.door.toggleOff') : t(door.label);
       return [{
         id: door.id,
         group: door.group,
-        label: resume ? t('common:ninja.commands.syncResume') : randomBookmark ? t('common:ninja.commands.randomBookmark') : t(door.label),
+        label,
+        ...(door.id === 'cmd:vimToggle' ? { match: t('editor:vim.door.label') } : {}),
         ...(door.detail ? { detail: t(door.detail) } : {}),
-        icon: resume ? Play : to.kind === 'action' && to.id === 'syncPause' ? Pause : door.icon,
+        ...(isVimDoor ? { glyph: <VimDiamond size={18} /> } : { icon: resume ? Play : to.kind === 'action' && to.id === 'syncPause' ? Pause : door.icon }),
         ...(door.pro && !proUnlocked(auth.isPro) ? { pro: true } : {}),
         ...(door.inCreate ? { inCreate: true } : {}),
         run,
@@ -278,7 +304,7 @@ export function usePaletteEntries(args: {
           };
         })
       : [];
-    return [...doors.filter((d) => d.group === 'features'), ...commands, ...templateCommands, ...templateInsertEntries, ...editorActions, ...doors.filter((d) => d.group !== 'features'), ...created, ...templateCreateEntries, ...sections, ...spaceRow];
+    return [...doors.filter((d) => d.group === 'features'), ...commands, ...templateCommands, ...templateInsertEntries, ...editorActions, ...created, ...doors.filter((d) => d.group !== 'features'), ...templateCreateEntries, ...sections];
   };
   const paletteContext = useMemo<CommandPaletteContextValue>(
     () => ({

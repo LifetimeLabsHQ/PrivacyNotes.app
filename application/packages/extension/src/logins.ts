@@ -4,23 +4,27 @@
  * disconnect this browser); P lives in session storage (trusted pages only) until a lock or browser close.
  */
 import { browser } from 'wxt/browser';
+import { sameConnection, SESSION_KEY, withAccountStore } from './accountStore';
 import { base64ToBytes, bytesToBase64, bytesToHex, decryptJsonAad } from '@notes/shared';
-import { browserHalfId, isAppBoundLogin, joinLoginsKey, loginsCopyAad, padInboxJson, parseCopyEntry, parseOrganizerEntry, type CopyEntry, type InboxKeyHalf, type OrganizerFolder } from '@notes/shared/extension';
+import { browserHalfId, hashHex, isAppBoundLogin, joinLoginsKey, loginsCopyAad, padInboxJson, parseCopyEntry, parseOrganizerEntry, type CopyEntry, type InboxKeyHalf, type OrganizerFolder } from '@notes/shared/extension';
 import { call, type Answer } from './api';
 import { APP_URL } from './config';
-import { forgetLocal, readConnection, saveConnection, sealRow, settlePending, type Connection } from './connection';
+import { forgetLocal, readConnection, writeConnectionInside, sealRow, settlePending, type Connection } from './connection';
 import { clearBiometricAutoSkip, forgetBiometric } from './biometric';
 import { copySecret } from './clipboard';
 import { isVaultOnlyView, POPUP_DRAFT_KEY, POPUP_QUERY_KEY, POPUP_VIEW_KEY, readPopupView } from './draft';
+import { permitsLoginTransport } from './fill/choose';
 import { keyLogins, loginsOf } from './match';
 import { readPrefs } from './prefs';
 import { deriveProof } from './proof';
 import { activeTab } from './tabs';
-import { notSavedEdits, overlayPending, readPending, rekeyPending, writePending, type NotSavedEdit, type PendingSyncState } from './pending';
+import { notSavedEdits, overlayPending, readPending, withPendingStore, type NotSavedEdit, type PendingSyncState, type ReadyPendingFollowUp } from './pending';
+import { PENDING_RESOLVED_KEY, rememberResolvedPending } from './pendingFollowUp';
+import type { BackgroundMessage } from './messages';
 import { clearNoMatchHolds, PASSKEY_COUNT_KEY } from './passkeyDoor';
 import { passkeysReleased } from './passkeyRelease';
 import { PASSKEY_TRACE_KEY } from './passkeyWire';
-import { enqueue, flush, queuedIds } from './queue';
+import { enqueue, flashBadge, flush, queuedIds } from './queue';
 
 /** Session keys owned by post-submit save prompts, wiped deterministically on lock. */
 export const PENDING_SAVE_KEY = 'pendingSavePrompts';
@@ -60,7 +64,7 @@ export async function locksOn(state: 'active' | 'idle' | 'locked'): Promise<bool
 
 /** The session storage key that says the vault is open; the popup and the
  *  menus listen for it. */
-export const SESSION_KEY = 'unlocked';
+export { SESSION_KEY };
 /** The session storage key for the last chosen clip folder (cleared on lock). */
 export const CLIP_FOLDER_SESSION_KEY = 'clipFolder';
 export const PRO_HINT_KEY = 'proHint';
@@ -110,21 +114,43 @@ export async function isUnlocked(): Promise<boolean> {
   return (await session()) !== null;
 }
 
-export async function lockLogins(): Promise<void> {
-  // A fingerprint set-up that never finished leaves nothing behind either;
-  // clear session-remembered folder ids, search query, and vault-only views.
-  const [got, savedView] = await Promise.all([
-    browser.storage.session.get('noteDraft'),
-    readPopupView(),
-  ]);
-  const draft = got.noteDraft as Record<string, unknown> | undefined;
-  if (draft && typeof draft === 'object' && draft.folderId) {
-    await browser.storage.session.set({ noteDraft: { ...draft, folderId: null } });
-  }
-  const drop = [SESSION_KEY, 'enrollProof', CLIP_FOLDER_SESSION_KEY, POPUP_DRAFT_KEY, POPUP_QUERY_KEY, PENDING_SAVE_KEY, STAGE_USERNAME_KEY, PASSKEY_TRACE_KEY];
-  if (isVaultOnlyView(savedView)) drop.push(POPUP_VIEW_KEY);
-  await browser.storage.session.remove(drop);
-  await browser.alarms.clear(KEEP_ALARM);
+/** Bind a post-submit prompt to this account and unlock across worker sleeps. */
+export async function unlockId(): Promise<string | null> {
+  const [owner, state] = await Promise.all([readConnection(), session()]);
+  if (!owner?.logins || !state?.ticket || !state.tag) return null;
+  return hashHex(new TextEncoder().encode(JSON.stringify([owner.account, owner.tokenId, owner.token, state.ticket, state.tag])));
+}
+
+/** Background only. A new unlock of the same vault invalidates earlier actions. */
+export async function watchUnlock(): Promise<(() => Promise<boolean>) | null> {
+  const [owner, state] = await Promise.all([readConnection(), session()]);
+  if (!owner?.logins || !state?.ticket || !state.tag) return null;
+  const { ticket, tag } = state;
+  return async () => {
+    const [current, active] = await Promise.all([readConnection(), session()]);
+    return !!current?.logins && sameConnection(current, owner) && active?.ticket === ticket && active.tag === tag;
+  };
+}
+
+export function lockLogins(ticket?: string, expected?: Connection): Promise<void> {
+  return withAccountStore(async () => {
+    if (ticket && (await session())?.ticket !== ticket) return;
+    if (expected && !sameConnection(await readConnection(), expected)) return;
+    // A fingerprint set-up that never finished leaves nothing behind either;
+    // clear session-remembered folder ids, search query, and vault-only views.
+    const [got, savedView] = await Promise.all([
+      browser.storage.session.get('noteDraft'),
+      readPopupView(),
+    ]);
+    const draft = got.noteDraft as Record<string, unknown> | undefined;
+    if (draft && typeof draft === 'object' && draft.folderId) {
+      await browser.storage.session.set({ noteDraft: { ...draft, folderId: null } });
+    }
+    const drop = [SESSION_KEY, 'enrollProof', CLIP_FOLDER_SESSION_KEY, POPUP_DRAFT_KEY, POPUP_QUERY_KEY, PENDING_SAVE_KEY, STAGE_USERNAME_KEY, PASSKEY_TRACE_KEY, PENDING_RESOLVED_KEY];
+    if (isVaultOnlyView(savedView)) drop.push(POPUP_VIEW_KEY);
+    await browser.storage.session.remove(drop);
+    await browser.alarms.clear(KEEP_ALARM);
+  });
 }
 
 export type UnlockResult =
@@ -169,21 +195,26 @@ export async function unlock(input: { secret: string } | { proof: Uint8Array }):
     if (answer.status === 0) return { kind: 'offline' };
     if (answer.error === 'wrong') return { kind: 'wrong', left: Number(answer.body.left) || 0 };
     if (answer.error === 'disconnected' || answer.error === 'not_connected') {
-      await forgetLocal();
+      await forgetLocal(connection);
       return { kind: 'disconnected' };
     }
     return { kind: 'failed' };
   }
-  // Read again: a settled PIN change above saved the connection.
-  const kext = await halfFor((await readConnection()) ?? connection, answer.body.half_id);
-  const p = joinLoginsKey(kext, base64ToBytes(answer.body.ksrv));
-  const isPro = answer.body.pro === true;
-  await browser.storage.session.set({ [SESSION_KEY]: { p: bytesToBase64(p), tag: answer.body.key_tag, ticket, pro: isPro } });
+  const body = answer.body;
+  const installed = await withAccountStore(async () => {
+    const active = await readConnection();
+    if (!active || !sameConnection(active, connection)) return false;
+    const kext = await halfFor(active, body.half_id);
+    const p = joinLoginsKey(kext, base64ToBytes(body.ksrv));
+    const pro = body.pro === true;
+    await browser.storage.session.set({ [SESSION_KEY]: { p: bytesToBase64(p), tag: body.key_tag, ticket, pro } });
+    await browser.storage.local.set({ [PRO_HINT_KEY]: pro });
+    return true;
+  });
+  if (!installed) return { kind: 'disconnected' };
   await clearBiometricAutoSkip();
-  // Not a secret: only whether the generator offers the passphrase while locked.
-  await browser.storage.local.set({ [PRO_HINT_KEY]: isPro });
   if (passkeysReleased()) void clearNoMatchHolds().catch(() => undefined);
-  if (needsFreshHalf(answer.body)) await sendFreshHalf().catch(() => undefined);
+  if (needsFreshHalf(answer.body)) await sendFreshHalf(connection).catch(() => undefined);
   await applyLockTime();
   browser.alarms.create(KEEP_ALARM, { periodInMinutes: KEEP_ALARM_MINUTES });
   void pull();
@@ -198,7 +229,7 @@ export async function unlock(input: { secret: string } | { proof: Uint8Array }):
 async function halfFor(connection: Connection, halfId: string | null | undefined): Promise<Uint8Array> {
   if (halfId && connection.kextNext && browserHalfId(base64ToBytes(connection.kextNext)) === halfId) {
     const { kextNext, ...rest } = connection;
-    await saveConnection({ ...rest, kext: kextNext });
+    await writeConnectionInside({ ...rest, kext: kextNext });
     return base64ToBytes(kextNext);
   }
   return base64ToBytes(connection.kext!);
@@ -214,17 +245,20 @@ function needsFreshHalf(body: { key_tag: string; account_tag?: string | null }):
  * would give the new key to whoever kept that browser's key. So a fresh half is made once and
  * stored before anything is sent, then sent sealed (`keyhalf`) at each unlock until an app writes its half.
  */
-async function sendFreshHalf(): Promise<void> {
-  let connection = await readConnection();
-  if (!connection?.logins) return;
-  if (!connection.kextNext) {
-    connection = { ...connection, kextNext: bytesToBase64(crypto.getRandomValues(new Uint8Array(32))) };
-    await saveConnection(connection);
-  }
+async function sendFreshHalf(expected: Connection): Promise<void> {
+  const connection = await withAccountStore(async () => {
+    const current = await readConnection();
+    if (!current?.logins || !sameConnection(current, expected)) return null;
+    if (current.kextNext) return current;
+    const next = { ...current, kextNext: bytesToBase64(crypto.getRandomValues(new Uint8Array(32))) };
+    await writeConnectionInside(next);
+    return next;
+  });
+  if (!connection?.kextNext) return;
   const id = crypto.randomUUID();
-  const payload: InboxKeyHalf = { v: 1, id, kext: connection.kextNext! };
+  const payload: InboxKeyHalf = { v: 1, id, kext: connection.kextNext };
   const sealed = sealRow(connection, 'keyhalf', id, padInboxJson(payload));
-  if (await enqueue([{ id, kind: 'keyhalf', group: id, payload: sealed }])) await flush();
+  if (await enqueue([{ id, kind: 'keyhalf', group: id, payload: sealed, account: connection.account, tokenId: connection.tokenId }])) await flush();
 }
 
 async function readRows(): Promise<StoredRows | null> {
@@ -245,25 +279,26 @@ export async function lastPullAt(): Promise<number | undefined> {
  *  the next pull tries again. */
 export type PullResult = 'ok' | 'locked' | 'offline' | 'disconnected' | 'failed';
 
-let pulling: Promise<PullResult> | null = null;
+let pulling: { connection: Connection; ticket: string; result: Promise<PullResult> } | null = null;
 
-/** A delta pull of the copy, a page at a time from a minute before the last
- *  cursor, so a row committed late is not skipped. One at a time: a second
- *  caller joins the pull in flight. */
-export function pull(): Promise<PullResult> {
-  if (!pulling) pulling = pullNow().finally(() => (pulling = null));
-  return pulling;
+/** A later unlock needs its own pull even if the previous response is still
+ *  on the way. Release the storage lock before waiting for either response. */
+export async function pull(): Promise<PullResult> {
+  const request = await withAccountStore(async () => {
+    const [connection, state] = await Promise.all([readConnection(), session()]);
+    if (!connection || !state) return null;
+    if (pulling && sameConnection(pulling.connection, connection) && pulling.ticket === state.ticket) return pulling;
+    const result = pullNow(connection, state).finally(() => {
+      if (pulling?.result === result) pulling = null;
+    });
+    pulling = { connection, ticket: state.ticket, result };
+    return pulling;
+  });
+  return request?.result ?? 'locked';
 }
 
-/** Whether a pull runs now, for the popup's status line. */
-export function pullInFlight(): boolean {
-  return pulling !== null;
-}
-
-async function pullNow(): Promise<PullResult> {
-  const connection = await readConnection();
-  let state = await session();
-  if (!connection || !state) return 'locked';
+/** Start a minute before the last cursor so a row committed late is not skipped. */
+async function pullNow(connection: Connection, state: Unlocked): Promise<PullResult> {
   let stored = await readRows();
   let rowsChanged = !stored || stored.tag !== state.tag;
   let anyPasskeyDataChanged = rowsChanged;
@@ -278,68 +313,73 @@ async function pullNow(): Promise<PullResult> {
     if (!answer.ok) {
       if (answer.status === 0) return 'offline';
       if (answer.error === 'not_connected' || answer.error === 'disconnected') {
-        await forgetLocal();
+        await forgetLocal(connection, state.ticket);
         return 'disconnected';
       }
       // Only the server's "locked" ends the unlock: the ticket ran out (24
       // hours with no request, or 7 days) or another unlock replaced it. Check
       // the session ticket first so a stale pull cannot wipe a newer unlock.
       if (answer.error === 'locked') {
-        if ((await session())?.ticket === state.ticket) await lockLogins();
+        await lockLogins(state.ticket, connection);
         return 'locked';
       }
       return 'failed';
     }
     const body: PullBody = answer.body;
-    // A lock while the request was out wins: nothing is written back.
-    if (!(await session())) return 'locked';
-    if (body.key_tag !== stored.tag) {
-      // The apps moved to a new key: its half came with the answer. The
-      // pending store moves with it while the old key is still at hand.
-      const old = state;
-      const kext = await halfFor((await readConnection()) ?? connection, body.half_id);
-      state = { ...state, tag: body.key_tag, p: bytesToBase64(joinLoginsKey(kext, base64ToBytes(body.ksrv))) };
-      await rekeyPending(base64ToBytes(old.p), old.tag, base64ToBytes(state.p), state.tag, connection.account).catch(() => undefined);
-      await browser.storage.session.set({ [SESSION_KEY]: state });
-      stored = { tag: body.key_tag, cursor: null, rows: {} };
-      rowsChanged = true;
+    const before: Unlocked = state;
+    const rotating = body.key_tag !== stored.tag;
+    const pageRows: StoredRows = rotating ? { tag: body.key_tag, cursor: null, rows: {} } : stored;
+    if (!rotating) {
+      for (const row of body.rows) {
+        if (row.deleted) {
+          if (row.id in pageRows.rows) {
+            delete pageRows.rows[row.id];
+            rowsChanged = true;
+          }
+        } else {
+          const prev = pageRows.rows[row.id];
+          if (!prev || prev.ciphertext !== row.ciphertext || prev.nonce !== row.nonce || prev.at !== row.changed_at) {
+            pageRows.rows[row.id] = { ciphertext: row.ciphertext, nonce: row.nonce, at: row.changed_at };
+            rowsChanged = true;
+            anyPasskeyDataChanged = true;
+          }
+        }
+        if (pageRows.cursor?.at !== row.changed_at || pageRows.cursor?.id !== row.id) {
+          pageRows.cursor = { at: row.changed_at, id: row.id };
+          rowsChanged = true;
+        }
+      }
+    }
+    const committed: Unlocked | null = await withPendingStore(async ({ rekeyPending }) => {
+      const active = await session();
+      const current = await readConnection();
+      if (!current || !sameConnection(current, connection) || active?.ticket !== before.ticket || active.tag !== before.tag) return null;
+      let next = active;
+      if (rotating) {
+        const kext = await halfFor(current, body.half_id);
+        const p = joinLoginsKey(kext, base64ToBytes(body.ksrv));
+        await rekeyPending(base64ToBytes(active.p), active.tag, p, body.key_tag, current.account);
+        next = { ...active, tag: body.key_tag, p: bytesToBase64(p) };
+      }
+      const pro = body.pro === true;
+      if (next.pro !== pro) next = { ...next, pro };
+      const changes: Record<string, unknown> = {};
+      if ((await browser.storage.local.get(PRO_HINT_KEY))[PRO_HINT_KEY] !== pro) changes[PRO_HINT_KEY] = pro;
+      if (rotating || rowsChanged) changes[ROWS_KEY] = pageRows;
+      if (rotating) await browser.storage.local.remove(SYNCED_AT_KEY);
+      else if (!body.more && answer.serverTime) changes[SYNCED_AT_KEY] = answer.serverTime;
+      if (Object.keys(changes).length) await browser.storage.local.set(changes);
+      if (next !== active) await browser.storage.session.set({ [SESSION_KEY]: next });
+      return next;
+    });
+    if (!committed) return 'locked';
+    state = committed;
+    stored = pageRows;
+    rowsChanged = false;
+    if (rotating) {
       anyPasskeyDataChanged = true;
       after = null;
       continue;
-    }
-    for (const row of body.rows) {
-      if (row.deleted) {
-        if (row.id in stored.rows) {
-          delete stored.rows[row.id];
-          rowsChanged = true;
-        }
-      } else {
-        const prev = stored.rows[row.id];
-        if (!prev || prev.ciphertext !== row.ciphertext || prev.nonce !== row.nonce || prev.at !== row.changed_at) {
-          stored.rows[row.id] = { ciphertext: row.ciphertext, nonce: row.nonce, at: row.changed_at };
-          rowsChanged = true;
-          anyPasskeyDataChanged = true;
-        }
-      }
-      if (stored.cursor?.at !== row.changed_at || stored.cursor?.id !== row.id) {
-        stored.cursor = { at: row.changed_at, id: row.id };
-        rowsChanged = true;
-      }
-    }
-    const nextPro = body.pro === true;
-    if (state.pro !== nextPro) {
-      state = { ...state, pro: nextPro };
-      await browser.storage.session.set({ [SESSION_KEY]: state });
-      await browser.storage.local.set({ [PRO_HINT_KEY]: nextPro });
-    } else if ((await browser.storage.local.get(PRO_HINT_KEY))[PRO_HINT_KEY] !== nextPro) {
-      await browser.storage.local.set({ [PRO_HINT_KEY]: nextPro });
-    }
-    if (rowsChanged) {
-      await browser.storage.local.set({ [ROWS_KEY]: stored });
-      rowsChanged = false;
-    }
-    if (!body.more && answer.serverTime) {
-      await browser.storage.local.set({ [SYNCED_AT_KEY]: answer.serverTime });
     }
     if (!body.more) {
       if (passkeysReleased()) {
@@ -361,13 +401,15 @@ export interface OrganizerData {
   aliasDomain?: string;
 }
 
-/** Every entry the copy holds, opened with P and checked for shape. A row
- *  that does not open or is not a kind this build knows is left out, never
- *  shown half. The single organizer row (folders + unlocked tags) is returned
- *  separately so Vault views never treat it as a vault item. */
-export async function allEntries(): Promise<{ entries: CopyEntry[]; organizer: OrganizerData | null; pro: boolean; notSaved?: NotSavedEdit[]; pendingStates?: Record<string, PendingSyncState> } | null> {
+let followUpPromoter: (() => void) | null = null;
+/** Registered by the background service worker so follow-up promotions run in one serialized context. */
+export function setFollowUpPromoter(fn: () => void): void {
+  followUpPromoter = fn;
+}
+
+async function readDecryptedVault() {
   const [connection, state, stored, syncedAt] = await Promise.all([readConnection(), session(), readRows(), lastPullAt()]);
-  if (!connection || !state || !stored || stored.tag !== state.tag) return state ? { entries: [], organizer: null, pro: state.pro } : null;
+  if (!connection || !state || !stored || stored.tag !== state.tag) return { connection, state, entries: null as CopyEntry[] | null, organizer: null as OrganizerData | null, changedAt: new Map<string, number>(), syncedAt };
   const p = base64ToBytes(state.p);
   const entries: CopyEntry[] = [];
   let organizer: OrganizerData | null = null;
@@ -394,21 +436,56 @@ export async function allEntries(): Promise<{ entries: CopyEntry[]; organizer: O
       // Not under this key: a row the next pull replaces.
     }
   }
-  if (!passkeysReleased()) return { entries, organizer, pro: state.pro };
-  // What this browser sent and the copy does not show yet (passkeys.md section 6).
+  return { connection, state, p, entries, organizer, changedAt, syncedAt };
+}
+
+/** Pending follow-up edits whose creation row has arrived in the copy (for background promotion). */
+export async function readReadyFollowUps(): Promise<ReadyPendingFollowUp[]> {
+  if (!passkeysReleased()) return [];
+  const { connection, state, p, entries, changedAt, syncedAt } = await readDecryptedVault();
+  if (!connection || !state || !p || !entries) return [];
   const pending = await readPending(p, state.tag, connection.account);
-  if (!pending.length) return { entries, organizer, pro: state.pro };
-  const laid = overlayPending(entries, pending, changedAt, Date.now(), syncedAt, await queuedIds());
-  if (laid.kept.length !== pending.length) await writePending(laid.kept, p, state.tag, connection.account);
-  return { entries: laid.entries, organizer, pro: state.pro, notSaved: notSavedEdits(laid.kept, entries), pendingStates: laid.states };
+  if (!pending.length) return [];
+  return overlayPending(entries, pending, changedAt, Date.now(), syncedAt, await queuedIds()).readyFollowUps;
+}
+
+/** Every entry the copy holds, opened with P and checked for shape. A row
+ *  that does not open or is not a kind this build knows is left out, never
+ *  shown half. The single organizer row (folders + unlocked tags) is returned
+ *  separately so Vault views never treat it as a vault item. */
+export async function allEntries(): Promise<{ entries: CopyEntry[]; organizer: OrganizerData | null; pro: boolean; notSaved?: NotSavedEdit[]; pendingStates?: Record<string, PendingSyncState> } | null> {
+  // Reading a large copy must not block Lock. Recheck before reconciling it.
+  const { connection, state, p, entries, organizer, changedAt, syncedAt } = await readDecryptedVault();
+  if (!connection || !state || !p || !entries) return state ? { entries: [], organizer: null, pro: state.pro } : null;
+  return withPendingStore(async ({ readPending, writePending }) => {
+    const active = await session();
+    if (!active || active.ticket !== state.ticket || active.tag !== state.tag || !sameConnection(await readConnection(), connection)) return null;
+    if (!passkeysReleased()) return { entries, organizer, pro: state.pro };
+    // What this browser sent and the copy does not show yet (passkeys.md section 6).
+    const pending = await readPending(p, state.tag, connection.account);
+    if (!pending.length) return { entries, organizer, pro: state.pro };
+    const laid = overlayPending(entries, pending, changedAt, Date.now(), syncedAt, await queuedIds());
+    // Exclusions only grow, even when promotion leaves every row pending.
+    if (laid.kept.length !== pending.length || laid.kept.some((edit, i) => edit.notItems?.length !== pending[i]?.notItems?.length)) {
+      await writePending(laid.kept, p, state.tag, connection.account);
+    }
+    if (laid.settledNew.length) await rememberResolvedPending(laid.settledNew);
+    if (laid.readyFollowUps.length) {
+      if (followUpPromoter) followUpPromoter();
+      else void browser.runtime.sendMessage({ type: 'promotePendingFollowUps' } satisfies BackgroundMessage).catch(() => undefined);
+    }
+    return { entries: laid.entries, organizer, pro: state.pro, notSaved: notSavedEdits(laid.kept, entries), pendingStates: laid.states };
+  });
 }
 
 /** The person read the not-saved notice: the edit leaves the pending store. */
 export async function dismissNotSaved(row: string): Promise<void> {
-  const key = await loginsKey();
-  if (!key) return;
-  const pending = await readPending(key.p, key.tag, key.account);
-  await writePending(pending.filter((e) => e.row !== row), key.p, key.tag, key.account);
+  await withPendingStore(async ({ readPending, writePending }) => {
+    const key = await loginsKey();
+    if (!key) return;
+    const pending = await readPending(key.p, key.tag, key.account);
+    await writePending(pending.filter((e) => e.row !== row), key.p, key.tag, key.account);
+  });
 }
 
 /** The logins key while unlocked, for a write to the pending store. */
@@ -439,13 +516,18 @@ const SHORTCUT_KEY = 'shortcutStep';
 
 /** Alt+Shift+L: the first press copies the username, the second, within 30
  *  seconds on the same page, the password. Only a login of the page's own
- *  site counts, as for the fill (`SAME_SITE_TIER`). With none, or two or
+ *  site with matching transport counts, as for the fill (`SAME_SITE_TIER`). With none, or two or
  *  more, it opens the popup instead of guessing. */
 export async function copyLoginShortcut(openFallback?: (url: string) => void): Promise<void> {
   const tab = await activeTab();
   const url = tab?.url;
   const found = url && (await isUnlocked()) ? await allEntries() : null;
-  const matches = found && url ? keyLogins(loginsOf(found.entries), url) : [];
+  const site = found && url ? keyLogins(loginsOf(found.entries), url) : [];
+  const matches = url ? site.filter((login) => permitsLoginTransport(login, url)) : [];
+  if (site.length && !matches.length) {
+    await flashBadge('problem');
+    return;
+  }
   if (matches.length !== 1) {
     if (openFallback) {
       openFallback(url ?? '');

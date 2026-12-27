@@ -17,7 +17,7 @@ import { clearHistoryOnlyBlobs, inspectHistoryOnlyBlobs, type HistoryOnlyBlobsSu
 import type { ImageStore } from './imageStore';
 import type { VaultStorageBreakdown, VaultStorageItem } from './vaultStorage';
 import { isDemoMode } from './demo';
-import { useSyncing } from './syncingStore';
+import { isSyncing, useSyncing } from './syncingStore';
 import { getSyncLog, pullStanding } from './syncLog';
 import { db } from './db';
 
@@ -133,6 +133,7 @@ function itemKindLabel(
     case 'identity': return t('shell:vaultItem.badgeIdentity');
     case 'wifi': return t('shell:vaultItem.badgeWifi');
     case 'persona': return t('shell:vaultItem.badgePersona');
+    case 'custom': return t('shell:vaultItem.badgeCustom');
     case 'link': return t('notes:newMenu.bookmark');
     default:
       return t('settings:storage.usage.kindNote', {
@@ -231,21 +232,27 @@ export function StorageUsagePane({
       if (res !== null) {
         historyScanCache = { key: cacheKey, at: Date.now(), result: res };
       }
-      setHistoryBlobs(res);
+      if (res || !clearError) setHistoryBlobs(res);
     });
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- re-inspect when vault totals or sync change
-  }, [isPro, localOnly, historyContext?.pubkey, historyContext?.imageStore, own, breakdown.filesCount, breakdown.trashCount, breakdown.notesCount, syncDoneTick]);
+  }, [isPro, localOnly, historyContext?.pubkey, historyContext?.imageStore, own, breakdown.filesCount, breakdown.trashCount, breakdown.notesCount, syncDoneTick, clearError]);
 
   async function handleClearHistory() {
     if (!historyContext?.imageStore || !historyBlobs || historyBlobs.uuids.length === 0 || clearingHistory) return;
     setClearingHistory(true);
+    setClearedNote(null);
     setClearError(false);
     try {
       // Run a fresh sync pull first so any cross-device restore of an older
       // version lands in db.notes before clearHistoryOnlyBlobs checks live refs.
+      const before = getSyncLog();
+      const requestedAt = Date.now();
+      const busy = isSyncing();
       await historyContext.onSyncBeforeClear();
-      if (pullStanding(getSyncLog()) !== 'ok') {
+      const after = getSyncLog();
+      // A queued or skipped call can return with the previous success still on top.
+      if (busy || after === before || (after.at(-1)?.at ?? 0) < requestedAt || pullStanding(after) !== 'ok') {
         setClearError(true);
         return;
       }
@@ -258,6 +265,13 @@ export function StorageUsagePane({
       );
       if (res) {
         historyScanCache = null;
+        if (res.failed?.length) {
+          setHistoryBlobs({ count: res.failed.length, bytes: Math.max(0, historyBlobs.bytes - res.removedBytes), uuids: res.failed });
+          setClearError(true);
+          setSyncDoneTick((n) => n + 1);
+          if (res.removedCount) historyContext.onCleared?.();
+          return;
+        }
         setClearedNote(res.removedBytes);
         setHistoryBlobs({ count: 0, bytes: 0, uuids: [] });
         historyContext.onCleared?.();
@@ -285,7 +299,7 @@ export function StorageUsagePane({
       <div>
         <div className="flex flex-wrap items-baseline justify-between gap-2 mb-2">
           <div className="text-heading font-semibold text-pn tabular-nums">
-            <span>{formatBytes(usedBytes)}</span>
+            <bdi dir="ltr" className="whitespace-nowrap">{formatBytes(usedBytes)}</bdi>
             {capLabel && (
               <>
                 {' '}
@@ -301,7 +315,7 @@ export function StorageUsagePane({
           </div>
           <span className="text-small text-pn-muted tabular-nums">
             {hasCap
-              ? t('settings:storage.usage.usedLive', { percent: pctLabel })
+              ? t('settings:storage.usage.usedLive', { percent: `\u2066${pctLabel}\u2069` })
               : t('settings:storage.usage.localVault')}
           </span>
         </div>
@@ -356,7 +370,7 @@ export function StorageUsagePane({
               </button>
             )}
           </div>
-          <span className="shrink-0 font-semibold text-pn tabular-nums">
+          <span dir="ltr" className="shrink-0 font-semibold text-pn tabular-nums">
             {formatBytes(breakdown.filesBytes)}
           </span>
         </div>
@@ -369,7 +383,7 @@ export function StorageUsagePane({
               {t('settings:storage.usage.notesCount', { count: breakdown.notesCount })}
             </span>
           </div>
-          <span className="shrink-0 font-semibold text-pn tabular-nums">
+          <span dir="ltr" className="shrink-0 font-semibold text-pn tabular-nums">
             {formatBytes(breakdown.notesBytes)}
           </span>
         </div>
@@ -393,7 +407,7 @@ export function StorageUsagePane({
               </button>
             )}
           </div>
-          <span className="shrink-0 font-semibold text-pn tabular-nums">
+          <span dir="ltr" className="shrink-0 font-semibold text-pn tabular-nums">
             {formatBytes(trashRowBytes)}
           </span>
         </div>
@@ -490,7 +504,7 @@ export function StorageUsagePane({
                     )}
                   </div>
                 </div>
-                <span className="shrink-0 text-small font-semibold text-pn tabular-nums">
+                <span dir="ltr" className="shrink-0 text-small font-semibold text-pn tabular-nums">
                   {formatBytes(item.bytes)}
                 </span>
               </button>

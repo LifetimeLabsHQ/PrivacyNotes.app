@@ -1,4 +1,7 @@
 import { type SupabaseClient } from '@notes/shared';
+import { ownsLocalData } from './authStorage';
+import { hasLiveSignIn, liveAccount, signedOutSince, signInStamp } from './liveSignIn';
+import { isUnsyncedLocalVault } from './localOnly';
 import { db } from './db';
 import { isDemoMode } from './demo';
 
@@ -11,6 +14,13 @@ import { isDemoMode } from './demo';
 
 /** Rows are compared in pages; PostgREST caps a single response. */
 const PAGE = 1000;
+// Room for tombstones beyond the live limit.
+const MAX_PAGES = 500;
+
+export function canVerify(pubkey: string): boolean {
+  return !!pubkey && !isDemoMode() && !isUnsyncedLocalVault() && hasLiveSignIn() &&
+    liveAccount() === pubkey && ownsLocalData(pubkey);
+}
 
 /** The all-zero UUID sorts before any real id, so it seeds the sweep. */
 const ID_FLOOR = '00000000-0000-0000-0000-000000000000';
@@ -52,11 +62,12 @@ export type SyncReport = {
 
 /** Newest change-time on the server, used to detect concurrent writers. */
 async function serverWatermark(
-  supabase: SupabaseClient,
+  supabase: SupabaseClient, pubkey: string,
 ): Promise<string | null> {
   const { data, error } = await supabase
     .from('notes')
     .select('changed_at')
+    .eq('user_pubkey', pubkey)
     .order('changed_at', { ascending: false })
     .limit(1);
   if (error) throw error;
@@ -69,27 +80,26 @@ async function serverWatermark(
  * someone else is writing skips rows, and a verification tool that under-reports
  * is worse than none.
  */
-async function fetchServerRows(supabase: SupabaseClient) {
+async function fetchServerRows(supabase: SupabaseClient, pubkey: string, check: () => void) {
   const rows: Array<{ id: string; updated_at: string; deleted_at: string | null }> = [];
   let after = ID_FLOOR;
   // Bounded so a pathological account cannot spin here forever.
-  for (let page = 0; page < 200; page++) {
+  for (let page = 0; page < MAX_PAGES; page++) {
+    check();
     const { data, error } = await supabase
       .from('notes')
       .select('id,updated_at,deleted_at')
+      .eq('user_pubkey', pubkey)
       .gt('id', after)
       .order('id', { ascending: true })
       .limit(PAGE);
     if (error) throw error;
     const batch = (data ?? []) as typeof rows;
-    if (batch.length === 0) break;
     rows.push(...batch);
-    const last = batch[batch.length - 1];
-    if (!last) break;
-    after = last.id;
-    if (batch.length < PAGE) break;
+    if (batch.length < PAGE) return rows;
+    after = batch[batch.length - 1]!.id;
   }
-  return rows;
+  throw new Error('Sync verification incomplete');
 }
 
 /**
@@ -98,8 +108,7 @@ async function fetchServerRows(supabase: SupabaseClient) {
  * snapshot of two moments, not evidence, so it returns `busy` instead of a
  * divergence the user would reasonably panic about.
  */
-export async function verifySync(supabase: SupabaseClient): Promise<SyncReport> {
-  const cursor = localStorage.getItem('privacynotes.lastSync') ?? '(never synced)';
+export async function verifySync(supabase: SupabaseClient, pubkey: string): Promise<SyncReport> {
   const empty: SyncReport = {
     verdict: 'in_sync',
     serverLive: 0,
@@ -109,16 +118,31 @@ export async function verifySync(supabase: SupabaseClient): Promise<SyncReport> 
     neverPushed: [],
     pendingTombstones: [],
     dirty: 0,
-    cursor,
+    cursor: '(never synced)',
   };
 
   if (isDemoMode()) return empty;
+  const since = signInStamp();
+  const check = () => {
+    if (signedOutSince(since) || !canVerify(pubkey)) throw new Error('Sync verification canceled');
+  };
+  const checkSession = async () => {
+    check();
+    const { data, error } = await supabase.auth.getSession();
+    check();
+    if (error || data.session?.user.app_metadata?.pubkey !== pubkey) throw new Error('Sync verification unavailable');
+  };
 
   try {
-    const before = await serverWatermark(supabase);
-    const server = await fetchServerRows(supabase);
+    await checkSession();
+    const cursor = localStorage.getItem('privacynotes.lastSync') ?? empty.cursor;
+    const before = await serverWatermark(supabase, pubkey);
+    const server = await fetchServerRows(supabase, pubkey, check);
+    check();
     const local = await db.notes.toArray();
-    const after = await serverWatermark(supabase);
+    check();
+    const after = await serverWatermark(supabase, pubkey);
+    await checkSession();
 
     const localById = new Map(local.map((n) => [n.id, n]));
     const serverIds = new Set(server.map((r) => r.id));
@@ -192,7 +216,8 @@ export async function verifySync(supabase: SupabaseClient): Promise<SyncReport> 
  * `processBatch` keeps local dirty rows and anything already newer, so a full re-read
  * cannot clobber pending work. Costs one full pull.
  */
-export function resetSyncCursor(): void {
+export function resetSyncCursor(pubkey: string): void {
+  if (!canVerify(pubkey)) return;
   try {
     localStorage.removeItem('privacynotes.lastSync');
     sessionStorage.removeItem('privacynotes.lastSync');

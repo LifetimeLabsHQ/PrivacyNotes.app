@@ -48,15 +48,24 @@ export function setSyncPaused(next: boolean): void {
 
 /**
  * The dead man's switch hold: set when the server says this account was wiped
- * after this device last looked, cleared only by the dialog answer (dms.ts). In memory
- * on purpose: an app closed mid-dialog asks again, and no sign-in or account switch may lift it like suspendSync().
+ * after this device last looked. It lasts until the answer or the end of
+ * the vault key's lifetime. Closing the app mid-dialog leaves the wipe unacknowledged.
  */
 let dmsHeld = false;
+
+export function isDmsHeld(): boolean {
+  return dmsHeld;
+}
 
 export function setDmsHold(next: boolean): void {
   if (dmsHeld === next) return;
   dmsHeld = next;
   notify();
+}
+
+/** Subscribe to local sync pause or DMS hold changes. */
+export function subscribeSyncPause(listener: () => void): () => void {
+  return subscribe(listener);
 }
 
 /**

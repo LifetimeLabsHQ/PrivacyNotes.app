@@ -1,0 +1,24 @@
+<main id="main" class="reference"><header class="mast theme-hero"><div class="wrap mast-in">
+    <div class="mast-text">
+      <p class="kicker"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1"></rect><rect x="13" y="4" width="7" height="7" rx="1"></rect><rect x="4" y="13" width="7" height="7" rx="1"></rect><rect x="13" y="13" width="7" height="7" rx="1"></rect></svg>{{t:alpineMedia.personalization}}</p>
+      <h1>{{t:header.themes}}</h1>
+      <p class="standfirst">{{intro}}</p>
+
+    </div><div class="alpine" id="alpine">
+      <input class="sr" type="radio" name="alpine" id="day"><input class="sr" type="radio" name="alpine" id="night">
+      <div class="alpine-images"><img class="app-light" src="/marketing/alpine/alpine-light-640.webp" srcset="/marketing/alpine/alpine-light-640.webp 640w, /marketing/alpine/alpine-light-1184.webp 1184w" sizes="auto, 640px" fetchpriority="high" width="1184" height="740" alt="{{dayAlt}}"><img class="app-dark" src="/marketing/alpine/alpine-dark-640.webp" srcset="/marketing/alpine/alpine-dark-640.webp 640w, /marketing/alpine/alpine-dark-1184.webp 1184w" sizes="auto, 640px" fetchpriority="high" width="1184" height="740" alt="{{nightAlt}}"></div>
+      <div class="alpine-bar"><label for="day"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path></svg>Alps Day</label><label for="night"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"></path></svg>Alps Night</label></div>
+    </div>
+  </div></header>
+  <div class="wrap gallery" data-filter="themes">
+    <div class="toolbar js-only">
+      <select aria-label="{{t:alpineMedia.creator}}" data-maker><option value="all">{{t:alpineMedia.allCreators}}</option><option value="community">{{t:shell:logoMenu.community}}</option><option value="team">{{t:shell:folders.seedTeam}}</option></select>
+      <select aria-label="{{t:alpineMedia.colorMode}}" data-color><option value="all">{{t:alpineMedia.allModes}}</option><option value="light">{{t:settings:appearance.light}}</option><option value="dark">{{t:settings:appearance.dark}}</option></select>
+      <select aria-label="{{t:alpineMedia.order}}" data-order><option value="votes">{{t:alpineMedia.mostVotes}}</option><option value="new">{{t:alpineMedia.newest}}</option></select>
+      <label class="search js-only"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.6-3.6"></path></svg><span class="sr">{{t:alpineMedia.search}}</span>
+    <input type="search" autocomplete="off" placeholder="{{t:alpineMedia.search}}" spellcheck="false"><kbd>/</kbd>
+  </label>
+    </div><div class="results" hidden><p data-count role="status"></p><button type="button" class="plain" data-reset>{{t:common:palette.commands.clearFilters}}<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button></div>
+    <p class="vote-tip">{{voteTip}}</p>
+    <div class="theme-grid tgrid">{{cards}}</div>
+  </div></main>

@@ -14,6 +14,7 @@
  * of text makes that line a heading.
  */
 
+import { diffChars } from 'diff';
 import { setSourceFolded, sourceFoldSummary } from './markdownSourceFolds';
 import { ABC_FENCE, DEFAULT_ABC_SOURCE } from './abc/abcFence';
 import { shouldFocusEditorOnAction } from './softKeyboard';
@@ -61,9 +62,14 @@ function wrapRange(text: string, s: number, e: number, mark: string): SourceEdit
 // included (`> - [ ] `): a mark goes after it, never around it.
 const LINE_MARKER = /^[ \t]*(?:(?:- \[[ xX]\] |[-*+] |\d+[.)] |> ?|#{1,6} )[ \t]*)*/;
 
+function lineStartAt(text: string, pos: number): number {
+  return pos === 0 ? 0 : text.lastIndexOf('\n', pos - 1) + 1;
+}
+
 /** [s, e) without the spaces at its edges and a line marker at its start. */
 function words(text: string, s: number, e: number): [number, number] {
-  const lineStart = text.lastIndexOf('\n', s - 1) + 1;
+  while (s < e && text[s] === '\n') s++;
+  const lineStart = lineStartAt(text, s);
   s = Math.max(s, lineStart + LINE_MARKER.exec(text.slice(lineStart))![0].length);
   while (s < e && /\s/.test(text[s]!)) s++;
   while (e > s && /\s/.test(text[e - 1]!)) e--;
@@ -114,7 +120,7 @@ const LINE_PREFIX: Record<'tasks' | 'bullets' | 'numbered' | 'quote', RegExp> = 
 const ANY_LIST = /^([ \t]*)(?:- \[[ xX]\] |[-*+] |\d+[.)] |> ?)/;
 
 function lines(text: string, s: number, e: number, map: (line: string, i: number) => string): SourceEdit {
-  const from = text.lastIndexOf('\n', s - 1) + 1;
+  const from = lineStartAt(text, s);
   // A selection that ends at the start of a line does not take that line.
   const endAt = e > s && text[e - 1] === '\n' ? e - 1 : e;
   const nl = text.indexOf('\n', endAt);
@@ -138,7 +144,7 @@ function columns(indent: string): number {
 }
 
 function listToggle(text: string, s: number, e: number, kind: keyof typeof LINE_PREFIX): SourceEdit {
-  const from = text.lastIndexOf('\n', s - 1) + 1;
+  const from = lineStartAt(text, s);
   const endAt = e > s && text[e - 1] === '\n' ? e - 1 : e;
   const nl = text.indexOf('\n', endAt);
   const block = text.slice(from, nl === -1 ? text.length : nl).split('\n');
@@ -179,6 +185,29 @@ function heading(text: string, s: number, e: number): SourceEdit {
     const body = line.slice(m[0].length);
     return m[1]!.length >= 3 ? body : `${m[1]}# ${body}`;
   });
+}
+
+// Only a selection endpoint on the marker line needs the individual edits.
+// A title can gain quotes at the same time as its fence gains a fold flag.
+function mapFoldEdge(pos: number, offset: number, old: string, next: string, start: boolean): number {
+  if (pos < offset) return pos;
+  if (pos > offset + old.length) return pos + next.length - old.length;
+  const runs = diffChars(old, next, { maxEditLength: 128, timeout: 10 });
+  if (!runs) return offset + Math.min(pos - offset, next.length);
+  let before = offset;
+  let after = offset;
+  for (const run of runs) {
+    const size = run.value.length;
+    if (run.added) {
+      if (before === pos && !start) return after;
+      after += size;
+    } else {
+      if (pos < before + size) return run.removed ? after : after + pos - before;
+      before += size;
+      if (!run.removed) after += size;
+    }
+  }
+  return after;
 }
 
 /** `content` on its own lines, with a blank line before and after it. */
@@ -227,7 +256,8 @@ export function sourceEdit(action: SourceAction, text: string, selStart: number,
       const cell = sel.includes('\n') ? '' : sel;
       const head = cell || 'Column';
       const content = `| ${head} | Column |\n| --- | --- |\n|  |  |`;
-      return block(text, s, e, content, [2, 2 + head.length]);
+      // A whole paragraph cannot serve as one header. Keep it above the table.
+      return block(text, sel.includes('\n') ? e : s, e, content, [2, 2 + head.length]);
     }
     case 'hr': {
       // After the selection, which it keeps; the caret goes under the line.
@@ -270,29 +300,38 @@ export function sourceEdit(action: SourceAction, text: string, selStart: number,
       // closed, as the formatted view's button does. Only the lines that
       // change are replaced; the selection stays where it was.
       const { foldable, open } = sourceFoldSummary(text);
-      const next = setSourceFolded(text, open > 0 || foldable === 0);
+      let selFrom = s;
+      let selTo = e;
+      const next = setSourceFolded(text, open > 0 || foldable === 0, (offset, old, line) => {
+        selFrom = mapFoldEdge(selFrom, offset, old, line, s !== e);
+        selTo = mapFoldEdge(selTo, offset, old, line, false);
+      });
       let from = 0;
       while (from < text.length && from < next.length && text[from] === next[from]) from++;
       let tail = 0;
       while (tail < text.length - from && tail < next.length - from && text[text.length - 1 - tail] === next[next.length - 1 - tail]) tail++;
-      const shift = (at: number) => (at <= from ? at : Math.max(from, at + next.length - text.length));
-      return { from, to: text.length - tail, insert: next.slice(from, next.length - tail), selFrom: shift(s), selTo: shift(e) };
+      return { from, to: text.length - tail, insert: next.slice(from, next.length - tail), selFrom, selTo };
     }
   }
 }
 
+/** A toolbar press on the vault Notes box: the edit above, through
+ *  `applySourceEdit`. */
+export function applySourceAction(el: HTMLTextAreaElement, action: SourceAction): string | null {
+  return applySourceEdit(el, sourceEdit(action, el.value, el.selectionStart, el.selectionEnd));
+}
+
 /**
- * A toolbar press on a text field: the edit above, written through the same
- * change as typing, so the field's own undo takes it back in one step, then
- * the selection the action leaves. The one function here that touches a
- * field; the Markdown view and the vault Notes box both call it.
+ * One edit on a text field, written through the same change as typing, so
+ * the field's own undo takes it back in one step, then the selection it
+ * leaves. The one function here that touches a field; the vault Notes box
+ * and the Markdown view's textarea both write through it.
  *
  * Returns the new text when the browser had no typed change to make (no
  * `execCommand`), because then no input event reports it and the caller must
  * store it itself; null when the field's own input event already did.
  */
-export function applySourceAction(el: HTMLTextAreaElement, action: SourceAction): string | null {
-  const edit = sourceEdit(action, el.value, el.selectionStart, el.selectionEnd);
+export function applySourceEdit(el: HTMLTextAreaElement, edit: SourceEdit): string | null {
   const focus = shouldFocusEditorOnAction(el);
   if (focus) el.focus();
   // Nothing to change (Collapse all with every fold already closed): a

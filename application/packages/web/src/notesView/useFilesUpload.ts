@@ -1,27 +1,29 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { SupabaseClient } from '@notes/shared';
 import { fetchQuotaUsage } from '../devices';
 import { isUnsyncedLocalVault } from '../localOnly';
-import { CHUNKED_UPLOAD_THRESHOLD, type AttachmentStore } from '../attachmentStore';
-import type { ChunkedUploadProgress } from '../chunkedUpload';
-import { formatFileSize, validateAttachment } from '../attachmentValidation';
+import { CHUNKED_UPLOAD_THRESHOLD, type AttachmentStore, type UploadAttachmentOptions } from '../attachmentStore';
+import { formatFileSize, perFileLimit, validateAttachment } from '../attachmentValidation';
+import { FILE_SIZE_LIMIT_WHOLE } from '../attachmentLimits';
 import { attachmentLine } from '../fileNames';
 import { PRO_BASE_STORAGE_BYTES } from '../pricing';
 import { proUnlocked } from '../demo';
 import { currentImageOptions, isSupportedImage, processImage } from '../imageProcessing';
 import type { LocalNote } from '../db';
-import { parseMarkdown } from '../import/markdown';
 import { ensureImportLogLoaded } from '../i18n';
 import type { FolderDef } from '../folders';
 import { SUPPORTED_EXT } from '../markdownFolder/adapter';
+import { importSession } from '../import/importSession';
 import { signInStamp, signedOutSince } from '../liveSignIn';
 import { holdLockReload } from '../lockReload';
+import { commitShare, reservedShares, type ShareSource } from '../shareReceipts';
 import { createNote } from '../notesRepo';
+import { applyChunkProgress as updateChunkProgress, bindEditorUploadHandlers, executeEditorUpload, type EditorUploadJob } from './editorUpload';
 import type { FileUploadEntry } from '../UploadProgressModal';
 import type { View } from '../views';
-import { isPermanentUploadError } from '../blobStore';
+import { uploadFailure } from '../uploadFailure';
 
 /**
  * A file whose bytes are read only when its turn in the upload comes: the
@@ -29,9 +31,10 @@ import { isPermanentUploadError } from '../blobStore';
  * from the start while only one file is ever held in memory.
  */
 export interface LaterFile {
+  source?: ShareSource;
   name: string;
   size: number;
-  read: () => Promise<File>;
+  read: (active?: () => boolean) => Promise<File>;
   /** Removes the file from where it waits (the share inbox), for a file the
    *  upload keeps; the upload window offers it on that file's row. */
   discard?: () => Promise<void>;
@@ -39,22 +42,22 @@ export interface LaterFile {
 
 type UploadSource = File | LaterFile;
 
+function canPauseFile(file: UploadSource) {
+  return file.size > CHUNKED_UPLOAD_THRESHOLD && perFileLimit(true) > FILE_SIZE_LIMIT_WHOLE;
+}
+
 const ENCRYPTED_BACKUP_EXT = /\.(pnbackup|pnbackupz)$/i;
 
-export type PendingFilesPrompt =
+export type PendingFilesPrompt = (
   | { kind: 'markdown'; files: File[] }
-  | { kind: 'backup'; file: File };
+  | { kind: 'backup'; file: File }
+) & { onCreated?: (id: string) => void };
 
-interface UploadJobRuntime {
-  id: string;
-  file?: File;
+interface UploadJobRuntime extends EditorUploadJob {
+  shared?: LaterFile;
+  stored?: boolean;
   filters: { folderId: string | null; tags: string[] };
-  controller?: AbortController;
-  abortReason?: 'pause' | 'cancel';
-  cancelled?: boolean;
-  lastBytes: number;
-  lastAt: number;
-  speedBps: number;
+  onCreated?: (id: string) => void;
 }
 
 function isAbortError(err: unknown): boolean {
@@ -78,8 +81,11 @@ export function useFilesUpload({
   importDestination,
   onBlobsRestored,
   inheritFilters,
+  isNoteProtected,
+  flushEditingBody,
+  onNoteBodyUpdated,
 }: {
-  auth: { status?: string; isPro: boolean };
+  auth: { status?: string; isPro: boolean; pubkey?: string };
   supabase: SupabaseClient;
   attachmentStoreRef: MutableRefObject<AttachmentStore | null>;
   quotaRef: MutableRefObject<{ usedBytes: number; maxBytes: number } | null>;
@@ -108,7 +114,13 @@ export function useFilesUpload({
    *  effect then drops the selection, so the upload reads as doing nothing.
    *  Read at upload time, not
    *  at render time, because the New menu switches to Files on the way here. */
-  inheritFilters?: () => { tags: string[]; folderId: string | null };
+  inheritFilters?: () => { tags: string[]; folderId: string | null | false };
+  /** Whether a note is PIN-protected or in a protected section (hides filename in Upload Manager). */
+  isNoteProtected?: (noteId: string) => boolean;
+  /** Flush any live editor for `noteId` before appending a finished upload to disk. */
+  flushEditingBody?: (noteId: string) => void;
+  /** Notify the open editor to reload if `noteId` was reopened while its upload finished in the background. */
+  onNoteBodyUpdated?: (noteId: string) => void;
 }) {
   const { t } = useTranslation('notes');
 
@@ -117,7 +129,44 @@ export function useFilesUpload({
   const [uploadMinimized, setUploadMinimized] = useState(false);
   const entriesRef = useRef<FileUploadEntry[] | null>(null);
   const jobsRef = useRef<Map<string, UploadJobRuntime>>(new Map());
+  const retries = useRef(new Map<string, Promise<void>>());
+  const editorQueueRef = useRef<Promise<unknown>>(Promise.resolve());
+  const slowTimersRef = useRef(new Set<number>());
+  const dismissed = useRef<FileUploadEntry[]>([]);
   const nextEntryIdRef = useRef(1);
+  const selectionId = useRef(0);
+
+  function releaseUnlessRetained(source: ShareSource) {
+    const retained = (entriesRef.current ?? dismissed.current).some((row) =>
+      row.id && (row.status === 'paused' || row.canRetry) && jobsRef.current.get(row.id)?.shared?.source === source);
+    if (!retained) reservedShares.delete(source);
+  }
+
+  function releaseShare(job?: UploadJobRuntime) {
+    if (job?.shared?.source) reservedShares.delete(job.shared.source);
+  }
+
+  useEffect(() => {
+    const jobs = jobsRef.current;
+    const waiting = retries.current;
+    const timers = slowTimersRef.current;
+    return () => {
+      selectionId.current += 1;
+      waiting.clear();
+      for (const timer of timers) window.clearTimeout(timer);
+      timers.clear();
+      for (const job of jobs.values()) {
+        if (job.controller || !job.stored) {
+          job.cancelled = true;
+          job.controller?.abort();
+        }
+        if (!job.resuming) releaseShare(job);
+      }
+      jobs.clear();
+      entriesRef.current = null;
+      dismissed.current = [];
+    };
+  }, []);
 
   function setUploadEntries(next: FileUploadEntry[] | null) {
     entriesRef.current = next;
@@ -137,6 +186,7 @@ export function useFilesUpload({
   }
 
   function removeEntry(id: string) {
+    releaseShare(jobsRef.current.get(id));
     jobsRef.current.delete(id);
     const list = entriesRef.current;
     if (!list) return;
@@ -149,47 +199,83 @@ export function useFilesUpload({
     }
   }
 
+  function retryableRows() {
+    return (entriesRef.current ?? dismissed.current).filter((row) => {
+      const job = row.id && jobsRef.current.get(row.id);
+      return row.status === 'failed' && row.canRetry && job && job.file && !signedOutSince(job.stamp);
+    });
+  }
+
   function closeUploadWindow() {
-    jobsRef.current.clear();
+    // A streaming failure may leave only the picker's File. Keep Retry for this sign-in.
+    dismissed.current = retryableRows();
+    const keep = new Set(dismissed.current.map((row) => row.id));
+    for (const [id, job] of jobsRef.current) if (!keep.has(id)) {
+      if (!job.resuming) releaseShare(job);
+      jobsRef.current.delete(id);
+    }
     setUploadEntries(null);
     setUploadMinimized(false);
   }
 
-  function applyChunkProgress(job: UploadJobRuntime, fraction: number, info?: ChunkedUploadProgress) {
-    if (!info) {
-      patchEntry(job.id, { progress: fraction });
+  function openOrAppendEntries(entries: FileUploadEntry[], opts?: { minimizeIfIdle?: boolean }) {
+    const existing = entriesRef.current ?? [];
+    const hasActiveExisting = existing.some((e) => e.status === 'uploading' || e.status === 'paused' || e.status === 'pending');
+    if (hasActiveExisting) {
+      setUploadEntries([...existing, ...entries]);
       return;
     }
-    const now = Date.now();
-    if (job.lastAt === 0 || info.bytesSent < job.lastBytes) {
-      job.lastAt = now;
-      job.lastBytes = info.bytesSent;
-    } else if (info.bytesSent > job.lastBytes) {
-      const dt = (now - job.lastAt) / 1000;
-      if (dt >= 0.05) {
-        const inst = (info.bytesSent - job.lastBytes) / dt;
-        job.speedBps = job.speedBps > 0 ? job.speedBps * 0.6 + inst * 0.4 : inst;
-        job.lastAt = now;
-        job.lastBytes = info.bytesSent;
-      }
-    }
-    const rem = Math.max(0, info.totalBytes - info.bytesSent);
-    const etaSec = job.speedBps > 0 && rem > 0 ? rem / job.speedBps : undefined;
-    patchEntry(job.id, {
-      progress: fraction,
-      bytesSent: info.bytesSent,
-      partNumber: info.partNumber,
-      totalParts: info.totalParts,
-      completedParts: info.completedParts,
-      resumed: info.resumed,
-      ...(job.speedBps > 0 ? { speedBps: job.speedBps } : {}),
-      etaSec,
-    });
+    const retained = retryableRows();
+    const keep = new Set(retained.map((row) => row.id));
+    for (const old of entriesRef.current ?? dismissed.current) if (old.id && !keep.has(old.id)) jobsRef.current.delete(old.id);
+    dismissed.current = [];
+    setUploadMinimized(Boolean(opts?.minimizeIfIdle));
+    setUploadEntries([...retained, ...entries]);
   }
+
+  const editorEnv = () => ({
+    supabase, t, canPauseFile, isAbortError, patchEntry, removeEntry, beginNoteWrite,
+    refresh, runSync, refreshStorage, isNoteProtected, flushEditingBody, onNoteBodyUpdated,
+    isCurrentStore: (s: AttachmentStore) => attachmentStoreRef.current === s,
+  });
+
+  function runEditorJob(entryId: string, store: AttachmentStore) {
+    const job = jobsRef.current.get(entryId);
+    return job ? executeEditorUpload(job, store, editorEnv()) : Promise.resolve(null);
+  }
+
+  // Editor, paperclip and Vault uploads share the Upload Manager for large
+  // streaming transfers and error reporting, keeping sequential queueing,
+  // pause/resume, retry and cancel without creating separate Files notes.
+  useEffect(() => {
+    const store = attachmentStoreRef.current;
+    if (!store) return;
+    return bindEditorUploadHandlers(store, {
+      nextId: () => `up-${nextEntryIdRef.current++}`,
+      registerJob: (id, job) => {
+        jobsRef.current.set(id, Object.assign(job, { filters: { folderId: null, tags: [] } }));
+      },
+      openOrAppendEntry: (entry, opts) => openOrAppendEntries([entry], opts),
+      slowTimers: slowTimersRef.current,
+      enqueue: (fn) => {
+        const next = editorQueueRef.current.catch(() => undefined).then(fn);
+        editorQueueRef.current = next;
+        return next;
+      },
+      env: editorEnv(),
+    });
+  });
 
   // Files-pillar upload: when the user picks .md/.zip files, ask whether
   // to import-as-notes (or restore, for our own backup .zip) or store as
   // encrypted attachments before proceeding.
+  const noticeTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(noticeTimer.current), []);
+  function clearNoticeLater() {
+    window.clearTimeout(noticeTimer.current);
+    noticeTimer.current = window.setTimeout(() => setImportToast(null), 4000);
+  }
+
   const [pendingImportableFiles, setPendingImportableFiles] = useState<PendingFilesPrompt | null>(null);
   const filesUploadRef = useRef<HTMLInputElement | null>(null);
 
@@ -197,68 +283,54 @@ export function useFilesUpload({
    *  type the vault does: the type tabs choose what the list shows, never
    *  what may be added. */
   function handleFilesUpload() {
+    if (!entriesRef.current && dismissed.current.length) {
+      const rows = retryableRows();
+      dismissed.current = [];
+      if (rows.length) setUploadEntries(rows);
+      else jobsRef.current.clear();
+    }
     filesUploadRef.current?.click();
   }
 
-  /** Handle file(s) selected via the hidden input.
-   *  Single file → its own note. Multiple files → one shared note.
-   *  When every selected file is .md or .zip, sniff any .zip for a
-   *  PrivacyNotes backup manifest so our own backups route to Backup > Restore
-   *  instead of being flattened by the plain markdown importer. */
   async function handleFilesSelected(e: React.ChangeEvent<HTMLInputElement>) {
-    const files = e.target.files;
-    if (!files || files.length === 0) return;
-    const store = attachmentStoreRef.current;
-    if (!store) return;
-    const fileArr = Array.from(files);
-    // Reset so re-selecting the same file fires onChange again.
+    const files = Array.from(e.target.files ?? []);
     e.target.value = '';
+    await handleFilesDropped(files);
+  }
 
-    // A lone encrypted PrivacyNotes backup (.pnbackup / .pnbackupz) routes to
-    // the same Restore or store? prompt as a full backup .zip.
-    if (fileArr.length === 1 && ENCRYPTED_BACKUP_EXT.test(fileArr[0]!.name)) {
-      setPendingImportableFiles({ kind: 'backup', file: fileArr[0]! });
-      return;
-    }
-
-    // Detect importable files: anything the markdown importer reads, plus a
-    // zip. The extension list is the adapter's, not a second copy - a `.txt`
-    // or `.markdown` the importer accepts but this check does not would be
-    // silently attached as a file instead of offered as notes.
-    const allImportable = fileArr.every(
-      (f) => SUPPORTED_EXT.test(f.name) || f.name.toLowerCase().endsWith('.zip'),
-    );
-    if (allImportable) {
-      const zips = fileArr.filter((f) => f.name.toLowerCase().endsWith('.zip'));
-      if (zips.length > 0) {
-        let kinds: Array<'backup' | 'markdown' | 'attachment'>;
-        try {
-          // Dynamic import keeps jszip and the backup parser off the boot path.
-          const { classifyFilesZip } = await import('../import/privacynotes');
-          kinds = await Promise.all(zips.map((f) => classifyFilesZip(f)));
-        } catch {
-          // Offline or chunk load failure: store the files locally rather than dropping the upload.
-          await doAttachmentUpload(fileArr, store);
+  // Sharing this decision across both drop targets and the picker keeps
+  // a backup at the end of a mixed selection out of the upload queue.
+  async function handleFilesDropped(files: File[], onCreated?: (id: string) => void) {
+    const store = attachmentStoreRef.current;
+    if (!store || !files.length) return;
+    const stamp = signInStamp();
+    const selection = ++selectionId.current;
+    setPendingImportableFiles(null);
+    try {
+      const { classifyFilesZip } = await import('../import/privacynotes');
+      let markdown = true;
+      for (const file of files) {
+        const kind = ENCRYPTED_BACKUP_EXT.test(file.name) ? 'backup' : await classifyFilesZip(file);
+        if (selection !== selectionId.current || signedOutSince(stamp)) return;
+        if (kind === 'backup') {
+          if (files.length === 1) setPendingImportableFiles({ kind, file, onCreated });
+          else {
+            await ensureImportLogLoaded();
+            if (selection !== selectionId.current || signedOutSince(stamp)) return;
+            setImportToast(t('importLog:shared.backupUseRestore'));
+            clearNoticeLater();
+          }
           return;
         }
-        if (fileArr.length === 1 && kinds[0] === 'backup') {
-          setPendingImportableFiles({ kind: 'backup', file: fileArr[0]! });
-          return;
-        }
-        if (kinds.every((k) => k === 'markdown')) {
-          setPendingImportableFiles({ kind: 'markdown', files: fileArr });
-          return;
-        }
-        // Non-markdown archives (HTML/Drawings/Calendar/photo/corrupt zips)
-        // and multi-file batches containing a backup zip store as files.
-        await doAttachmentUpload(fileArr, store);
-        return;
+        if (kind !== 'markdown' && !SUPPORTED_EXT.test(file.name)) markdown = false;
       }
-      setPendingImportableFiles({ kind: 'markdown', files: fileArr });
-      return; // Wait for user choice in the prompt dialog.
+      if (markdown) setPendingImportableFiles({ kind: 'markdown', files, onCreated });
+      else await doAttachmentUpload(files, store, undefined, undefined, onCreated);
+    } catch (err) {
+      if (selection !== selectionId.current || signedOutSince(stamp)) return;
+      setImportToast(t('importExport:errors.importNothingChanged', { detail: err instanceof Error ? err.message : String(err) }));
+      clearNoticeLater();
     }
-
-    await doAttachmentUpload(fileArr, store);
   }
 
   /** Run the import pipeline on markdown/.zip files from the Files pillar.
@@ -268,15 +340,22 @@ export function useFilesUpload({
    *  (undone if no notes land), folder tags for free accounts, oversize-note
    *  splitting, and the `markdown` source tag. */
   async function handleImportFromFiles(files: File[]) {
+    const selection = selectionId.current;
+    const stamp = signInStamp();
+    const session = importSession(auth.pubkey);
     setPendingImportableFiles(null);
     const releaseLockReload = holdLockReload();
     try {
+      let firstImported: string | undefined;
       let totalImported = 0;
       let anyWritten = false;
+      let totalSkipped = 0;
       let lastFailure: { fileName: string; detail: string } | null = null;
       let lastMediaError: string | null = null;
+      let unprocessedImages = 0;
       const isPro = (auth.status === undefined || auth.status === 'authenticated') && auth.isPro;
       const folderTags = !proUnlocked(isPro);
+      // Bind the destination now. Only the returned function creates a folder.
       const makeTarget = importDestination?.() ?? null;
       let target: string | null = null;
       let createdTarget = false;
@@ -284,10 +363,19 @@ export function useFilesUpload({
 
       for (const file of files) {
         try {
-          await ensureImportLogLoaded();
+          const [{ parseMarkdown }] = await Promise.all([import('../import/markdown'), ensureImportLogLoaded()]);
+          if (!session.current()) return;
           const parsed = await parseMarkdown(file);
+          if (!session.current()) return;
           if (!targetResolved) {
             const resolved = makeTarget ? makeTarget() : null;
+            if (makeTarget && resolved === null) {
+              // Parsing can outlive the prompt. Never replace a newer selection.
+              if (selection === selectionId.current && !signedOutSince(stamp)) {
+                setPendingImportableFiles(current => current ?? pendingImportableFiles);
+              }
+              return;
+            }
             if (typeof resolved === 'string') {
               target = resolved;
               createdTarget = false;
@@ -315,7 +403,9 @@ export function useFilesUpload({
               undoFolders: onUndoImportFolders,
               blobsStored: onBlobsRestored,
             },
+            session,
           );
+          if (!session.current()) return;
           if (run.kind === 'refused') {
             const detail = run.errors.join('\n');
             console.warn('[Files->Import] write failed for', file.name, run.errors);
@@ -336,7 +426,10 @@ export function useFilesUpload({
             console.warn('[Files->Import] media failed for', file.name, run.mediaError);
             lastMediaError = run.mediaError;
           }
+          unprocessedImages += run.unprocessedImages ?? 0;
+          firstImported ??= run.result.noteIds[0];
           totalImported += run.result.imported;
+          totalSkipped += run.result.skippedDuplicates ?? 0;
         } catch (err) {
           const detail = err instanceof Error ? err.message : String(err);
           console.warn('[Files->Import] failed for', file.name, err);
@@ -344,30 +437,46 @@ export function useFilesUpload({
         }
       }
 
+      if (!session.current()) return;
       if (!anyWritten && totalImported === 0 && createdTarget && target !== null) {
         onUndoImportFolders?.([target]);
       }
 
       if (anyWritten || totalImported > 0) {
-        setImportToast(
-          lastMediaError
-            ? t('importExport:errors.blobImportFailed', { detail: lastMediaError })
-            : lastFailure
-              ? t('toast.uploadFailedFor', { filename: lastFailure.fileName, error: lastFailure.detail })
-              : t('toast.importedSyncing', { count: totalImported }),
-        );
+        const failure = lastMediaError
+          ? t('importExport:errors.blobImportFailed', { detail: lastMediaError })
+          : lastFailure
+            ? t('toast.uploadFailedFor', { filename: lastFailure.fileName, error: lastFailure.detail })
+            : '';
+        const mediaWarning = unprocessedImages
+          ? t('importExport:errors.unprocessedImages', { count: unprocessedImages })
+          : '';
+        const notice = [failure, mediaWarning].filter(Boolean).join(' ');
+        const summary = totalSkipped > 0
+          ? [totalImported > 0 ? t('toast.importedSyncing', { count: totalImported }) : '', t('shell:bookmarks.importSkipped', { count: totalSkipped })].filter(Boolean).join(' ')
+          : t('toast.importedSyncing', { count: totalImported });
+        setImportToast(notice || summary);
         await refresh();
+        if (!session.current()) return;
         void runSync();
         // Switch to Notes so the user sees the imported content immediately
         // instead of staring at the Files pillar wondering if it worked.
-        setView('all');
-        window.setTimeout(() => setImportToast(null), 4000);
+        if (pendingImportableFiles?.onCreated && firstImported) pendingImportableFiles.onCreated(firstImported);
+        else setView('all');
+        clearNoticeLater();
+      } else if (totalSkipped > 0) {
+        setImportToast(t('shell:bookmarks.importSkipped', { count: totalSkipped }));
+        clearNoticeLater();
       } else if (lastFailure) {
         setImportToast(
           t('importExport:errors.importNothingChanged', { detail: lastFailure.detail }),
         );
-        window.setTimeout(() => setImportToast(null), 4000);
+        clearNoticeLater();
       }
+    } catch (err) {
+      if (!session.current()) return;
+      setImportToast(t('importExport:errors.importNothingChanged', { detail: err instanceof Error ? err.message : String(err) }));
+      clearNoticeLater();
     } finally {
       releaseLockReload();
     }
@@ -379,68 +488,113 @@ export function useFilesUpload({
     files: T[],
     isCurrent?: () => boolean,
     overrideFilters?: { folderId?: string | null; tags?: string[] },
+    onCreated?: (id: string) => void,
   ): Promise<T[]> {
-    setPendingImportableFiles(null);
     const store = attachmentStoreRef.current;
     if (!store) return [];
-    return doAttachmentUpload(files, store, isCurrent, overrideFilters);
+    const busy = new Set((entriesRef.current ?? []).flatMap((entry) => {
+      const source = entry.id && jobsRef.current.get(entry.id)?.shared?.source;
+      return source && ['uploading', 'paused', 'pending'].includes(entry.status) ? [source.id] : [];
+    }));
+    const waiting = files.filter((file) => file instanceof File || !file.source || !busy.has(file.source.id));
+    if (!waiting.length) return [];
+    const sources = waiting.flatMap((file) => file instanceof File || !file.source ? [] : [file.source]);
+    for (const source of sources) reservedShares.add(source);
+    try {
+      return await doAttachmentUpload(waiting, store, isCurrent, overrideFilters, onCreated);
+    } finally {
+      for (const source of sources) releaseUnlessRetained(source);
+    }
   }
 
-  /** Core attachment upload logic (extracted from handleFilesSelected).
-   *  Answers the files that are handled: stored on this device, or refused
-   *  for good on their size. A file that failed for a reason that can pass
-   *  (no room yet, a failed read, a failed local store) is left out, so the
-   *  share inbox keeps it. */
-  /** A server upload that failed, as the row says it: for an account in its own storage, that the file waits here (its store's message is no sentence). */
-  function uploadFailed(err: unknown, message: string, store: AttachmentStore): string {
-    if (!store.inOwnStorageNow()) return message;
-    // A refusal for good (the storage's size limit; the store marks it) is never tried again: "kept until it takes it" would not be true.
-    const forGood = (err as { refusedForGood?: unknown } | null)?.refusedForGood === true || isPermanentUploadError(message);
-    return forGood ? t('ownStorage:app.uploadRefused') : t('ownStorage:app.uploadKept');
+  function beginNoteWrite(jobs: EditorUploadJob[]) {
+    // Once the note write starts, removing a row cannot remove its line from the note.
+    const ids = new Set(jobs.map((job) => job.id));
+    for (const job of jobs) job.controller = undefined;
+    if (entriesRef.current) setUploadEntries(entriesRef.current.map((row) =>
+      row.id && ids.has(row.id) ? { ...row, committing: true, canPause: false, canRetry: false } : row));
   }
 
-  async function runSingleFileRetry(entryId: string, store: AttachmentStore) {
-    const job = jobsRef.current.get(entryId);
-    if (!job?.file || job.cancelled) return;
-    const uploadStamp = signInStamp();
-    const current = () => !signedOutSince(uploadStamp);
-    const file = job.file;
+  async function saveFileNote(title: string, body: string, filters: UploadJobRuntime['filters'], jobs: UploadJobRuntime[], current: () => boolean) {
+    const write = () => createNote(title, body, filters.tags, undefined, 'file', filters.folderId);
+    const sources = jobs.flatMap((job) => job.shared?.source ? [job.shared.source] : []);
+    if (!sources.length) return write();
+    const id = await commitShare(sources, async () => current() ? (await write()).id : null);
+    if (!id) throw new Error('share changed');
+    return { id };
+  }
+
+  function prepareUpload(job: UploadJobRuntime, file: File, current: () => boolean): UploadAttachmentOptions {
     const controller = new AbortController();
     job.controller = controller;
     job.abortReason = undefined;
     job.lastAt = 0;
     job.lastBytes = 0;
     job.speedBps = 0;
-    const canPause = file.size > CHUNKED_UPLOAD_THRESHOLD;
-    patchEntry(entryId, {
+    patchEntry(job.id, {
       status: 'uploading',
-      error: undefined,
-      errorCode: undefined,
+      ...(job.resuming && { error: undefined, errorCode: undefined, speedBps: undefined, etaSec: undefined }),
+      canPause: canPauseFile(file),
+    });
+    return {
+      signal: controller.signal,
+      onProgress: (fraction, info) => {
+        if (!current() || job.cancelled) return;
+        updateChunkProgress(job, patchEntry, fraction, info);
+      },
+    };
+  }
+
+  function pauseOrFail(job: UploadJobRuntime, store: AttachmentStore, err: unknown, { saved = false, later = false }: { saved?: boolean; later?: boolean }) {
+    if (job.abortReason === 'pause' && isAbortError(err)) {
+      patchEntry(job.id, { status: 'paused', speedBps: undefined, etaSec: undefined, canPause: true });
+      return;
+    }
+    patchEntry(job.id, {
+      status: 'failed',
+      committing: false,
+      ...uploadFailure(err, store.inOwnStorageNow(), saved),
       speedBps: undefined,
       etaSec: undefined,
-      canPause,
+      canRetry: !saved && !later && Boolean(job.file) && !(err as { refusedForGood?: boolean } | null)?.refusedForGood,
     });
+  }
+
+  async function runSingleFileRetry(entryId: string, store: AttachmentStore) {
+    const job = jobsRef.current.get(entryId);
+    if (!job?.file || job.cancelled || job.controller || job.resuming || signedOutSince(job.stamp)) return;
+    if (job.editor) {
+      await runEditorJob(entryId, store);
+      return;
+    }
+    job.resuming = true;
+    if (job.shared?.source) reservedShares.add(job.shared.source);
+    const current = () => !signedOutSince(job.stamp);
+    const file = job.file;
+    const options = prepareUpload(job, file, current);
+    let saved = false;
     try {
-      const result = await store.uploadAttachment(file, {
-        signal: controller.signal,
-        onProgress: (fraction, info) => {
-          if (!current() || job.cancelled) return;
-          applyChunkProgress(job, fraction, info);
-        },
-      });
+      const result = await store.uploadAttachment(file, options);
+      void result.uploaded.catch(() => {});
       if (!current() || job.cancelled) return;
       const { uuid, meta, uploaded } = result;
       const line = attachmentLine(meta.name, formatFileSize(meta.size), meta.mime, uuid);
-      const note = await createNote(meta.name, line, job.filters.tags, undefined, 'file', job.filters.folderId);
+      beginNoteWrite([job]);
+      const note = await saveFileNote(meta.name, line, job.filters, [job], current);
+      if (current() && job.shared) {
+        if (!job.shared.source?.acknowledge) await job.shared.discard?.().catch(() => {});
+        patchEntry(entryId, { discard: undefined });
+      }
+      saved = true;
+      job.file = undefined;
+      patchEntry(entryId, { committing: false, noteId: note.id });
       if (!current()) return;
       await refresh().catch((err) => console.warn('[upload] list refresh failed:', err));
       if (!current()) return;
       void runSync();
-      setSelectedId(note.id);
+      (job.onCreated ?? setSelectedId)(note.id);
       await uploaded;
       if (!current()) return;
-      job.file = undefined;
-      job.controller = undefined;
       patchEntry(entryId, {
         status: 'done',
         progress: 1,
@@ -459,25 +613,10 @@ export function useFilesUpload({
         removeEntry(entryId);
         return;
       }
-      if (job.abortReason === 'pause' && isAbortError(err)) {
-        patchEntry(entryId, {
-          status: 'paused',
-          speedBps: undefined,
-          etaSec: undefined,
-          canPause: true,
-        });
-        return;
-      }
-      const msg = err instanceof Error ? err.message : 'Upload failed';
-      const quota = /quota exceeded/i.test(msg);
-      patchEntry(entryId, {
-        status: 'failed',
-        error: uploadFailed(err, msg, store),
-        speedBps: undefined,
-        etaSec: undefined,
-        canRetry: Boolean(job.file),
-        ...(quota ? { errorCode: 'storage-full-kept' as const } : {}),
-      });
+      pauseOrFail(job, store, err, { saved });
+    } finally {
+      job.resuming = false;
+      if (job.shared?.source) releaseUnlessRetained(job.shared.source);
     }
   }
 
@@ -491,10 +630,24 @@ export function useFilesUpload({
   function resumeUpload(entryId: string): Promise<void> {
     const store = attachmentStoreRef.current;
     if (!store) return Promise.resolve();
-    return runSingleFileRetry(entryId, store);
+    // Like the initial batch, keep just one retry's buffers live. A second
+    // Resume All joins the same jobs. Cancel can still remove a waiting job.
+    const queue = retries.current;
+    const started = queue.get(entryId);
+    if (started) return started;
+    const previous = [...queue.values()].at(-1) ?? Promise.resolve();
+    const next: Promise<void> = previous.catch(() => {}).then(async () => {
+      if (queue.get(entryId) === next && attachmentStoreRef.current === store) await runSingleFileRetry(entryId, store);
+    }).finally(() => {
+      if (queue.get(entryId) === next) queue.delete(entryId);
+    });
+    queue.set(entryId, next);
+    return next;
   }
 
   function cancelUpload(entryId: string) {
+    const row = entriesRef.current?.find((entry) => entry.id === entryId);
+    if (row?.committing || (row?.noteId && row.status !== 'failed')) return;
     const job = jobsRef.current.get(entryId);
     const store = attachmentStoreRef.current;
     if (job) {
@@ -511,6 +664,7 @@ export function useFilesUpload({
   }
 
   function pauseAllUploads() {
+    retries.current.clear();
     for (const e of entriesRef.current ?? []) {
       if (e.id && e.status === 'uploading' && e.canPause) pauseUpload(e.id);
     }
@@ -522,40 +676,40 @@ export function useFilesUpload({
     }
   }
 
+  /** Core attachment upload logic (extracted from handleFilesSelected).
+   *  Answers the files that are handled: stored on this device, or refused
+   *  for good on their size. A file that failed for a reason that can pass
+   *  (no room yet, a failed read, a failed local store) is left out, so the
+   *  share inbox keeps it. */
   async function doAttachmentUpload<T extends UploadSource>(
     fileArr: T[],
     store: AttachmentStore,
     isCurrent?: () => boolean,
     overrideFilters?: { folderId?: string | null; tags?: string[] },
+    onCreated?: (id: string) => void,
   ): Promise<T[]> {
     const uploadStamp = signInStamp();
     const current = () => !signedOutSince(uploadStamp) && (isCurrent ? isCurrent() : true);
     if (!current()) return [];
-    const handled: T[] = [];
+    let handled: T[] = [];
     const multi = fileArr.length > 1;
-    // Read once, before the first await: the note is written minutes later
-    // on a slow batch, and the file belongs to the list the user started
-    // from, not to whatever they filtered to while it uploaded.
+    // A slow batch still belongs to the list where the upload began.
     const inherited = inheritFilters?.() ?? { tags: [], folderId: null };
-    const filters = overrideFilters
-      ? {
-          folderId: overrideFilters.folderId !== undefined ? overrideFilters.folderId : inherited.folderId,
-          tags: overrideFilters.tags !== undefined ? overrideFilters.tags : inherited.tags,
-        }
-      : inherited;
+    const folderId = overrideFilters?.folderId !== undefined ? overrideFilters.folderId : inherited.folderId;
+    if (folderId === false) return [];
+    if (pendingImportableFiles) setPendingImportableFiles(null);
+    const filters = { folderId, tags: overrideFilters?.tags ?? inherited.tags };
 
-    // Build initial entries with stable ids. If a batch is already running or
-    // paused, append to the live queue; otherwise start a fresh window.
-    const existing = entriesRef.current ?? [];
-    const hasActiveExisting = existing.some((e) => e.status === 'uploading' || e.status === 'paused' || e.status === 'pending');
     const batchIds: string[] = [];
     const batchEntries: FileUploadEntry[] = fileArr.map((f) => {
       const id = `up-${nextEntryIdRef.current++}`;
       batchIds.push(id);
       const job: UploadJobRuntime = {
         id,
+        stamp: uploadStamp,
         file: f instanceof File ? f : undefined,
-        filters,
+        shared: f instanceof File ? undefined : f,
+        filters, onCreated,
         lastBytes: 0,
         lastAt: 0,
         speedBps: 0,
@@ -567,33 +721,34 @@ export function useFilesUpload({
         size: f.size,
         mime: f instanceof File ? f.type || undefined : undefined,
         status: 'pending' as const,
-        canPause: f.size > CHUNKED_UPLOAD_THRESHOLD,
+        canPause: canPauseFile(f),
       };
     });
 
-    if (hasActiveExisting) {
-      setUploadEntries([...existing, ...batchEntries]);
-    } else {
-      // Clear finished job refs from the prior settled batch.
-      for (const old of existing) {
-        if (old.id) jobsRef.current.delete(old.id);
-      }
-      setUploadMinimized(false);
-      setUploadEntries(batchEntries);
-    }
+    openOrAppendEntries(batchEntries);
 
-    // For multi-file uploads we collect all body lines and create one
-    // note at the end. For single-file uploads we create immediately.
-    const bodyLines: string[] = [];
-    const bodyNames: string[] = [];
-    const multiEntryIds: string[] = [];
+    // Stored files survive unmount while the rest of their batch is still being read.
+    const placed: { job: UploadJobRuntime; index: number; line: string; name: string; size: number; uploaded: Promise<void> }[] = [];
     const serverUploads: Promise<void>[] = [];
 
-    // Quota preflight: one fresh server read for the whole
-    // batch. A file that clearly cannot fit is refused BEFORE anything is
-    // created - no note, no cached blob, no half-state - and the row says
-    // so. The server check stays the authority for races; a best-effort
-    // failure here just skips the gate.
+    // A row is saved only after the note write succeeds.
+    async function finishSaved(job: UploadJobRuntime, noteId: string, size: number, uploaded: Promise<void>) {
+      job.file = undefined;
+      patchEntry(job.id, { committing: false, noteId });
+      try {
+        await uploaded;
+        if (current()) patchEntry(job.id, {
+          status: 'done', progress: 1, bytesSent: size, speedBps: undefined, etaSec: undefined,
+        });
+      } catch (err) {
+        if (!current()) return;
+        patchEntry(job.id, {
+          status: 'failed', ...uploadFailure(err, store.inOwnStorageNow(), true), speedBps: undefined, etaSec: undefined,
+        });
+      }
+    }
+
+    // Refuse files that cannot fit before caching them. The server still checks races.
     let freeBytes: number | null = null;
     let maxTotalBytes: number | null = null;
     if (!isUnsyncedLocalVault()) {
@@ -631,20 +786,27 @@ export function useFilesUpload({
       const later = !(source instanceof File);
       let file: File;
       try {
-        file = later ? await source.read() : source;
-      } catch (err) {
+        file = later ? await source.read(() => current() && !job.cancelled) : source;
+      } catch {
         if (!current()) return multi ? [] : handled;
-        patchEntry(entryId, { status: 'failed', error: err instanceof Error ? err.message : 'Upload failed', canPause: false });
+        if (job.cancelled) continue;
+        patchEntry(entryId, { status: 'failed', error: t('shell:shareInbox.readRetry'), canPause: false });
         continue;
       }
-      if (!current() || job.cancelled) return multi ? [] : handled;
+      if (!current()) return multi ? [] : handled;
+      if (job.cancelled) continue;
       // Images obey the two image switches at this door too, and the row
       // then shows the file that is actually stored. A picture the module
       // cannot read is stored as it arrived, the way every non-image is.
       let upload = file;
       if (isSupportedImage(file)) {
         const processed = await processImage(file, currentImageOptions());
-        if (!current() || job.cancelled) return multi ? [] : handled;
+        if (!current()) return multi ? [] : handled;
+        if (job.cancelled) continue;
+        if (!processed.ok && processed.tooLarge && currentImageOptions().stripMetadata) {
+          patchEntry(entryId, { status: 'failed', error: processed.error, canPause: false, canRetry: false });
+          continue;
+        }
         if (processed.ok) {
           upload = new File([processed.image.data as BlobPart], processed.image.name, { type: processed.image.mime });
           patchEntry(entryId, { name: upload.name, size: upload.size, mime: upload.type || undefined });
@@ -653,90 +815,41 @@ export function useFilesUpload({
       job.file = upload;
       if (freeBytes !== null) {
         if (upload.size > freeBytes) {
-          patchEntry(entryId, { status: 'failed', errorCode: 'storage-full', canPause: false });
+          patchEntry(entryId, { status: 'failed', errorCode: 'storage-full', canPause: false, canRetry: !later });
           continue;
         }
         // Reserve headroom so a batch cannot collectively overshoot.
         freeBytes -= upload.size;
       }
-      const controller = new AbortController();
-      job.controller = controller;
-      job.abortReason = undefined;
-      job.lastAt = 0;
-      job.lastBytes = 0;
-      job.speedBps = 0;
-      const canPause = upload.size > CHUNKED_UPLOAD_THRESHOLD;
-      patchEntry(entryId, { status: 'uploading', canPause });
-
+      const options = prepareUpload(job, upload, current);
       try {
-        if (!current() || job.cancelled) return multi ? [] : handled;
-        const result = await store.uploadAttachment(upload, {
-          signal: controller.signal,
-          onProgress: (fraction, info) => {
-            if (!current() || job.cancelled) return;
-            applyChunkProgress(job, fraction, info);
-          },
-        });
-        if (!current() || job.cancelled) return multi ? [] : handled;
+        const result = await store.uploadAttachment(upload, options);
+        void result.uploaded.catch(() => {});
+        if (!current()) return multi ? [] : handled;
+        if (job.cancelled) {
+          if (freeBytes !== null) freeBytes += upload.size;
+          continue;
+        }
+        job.stored = true;
         const { uuid, meta, uploaded } = result;
         const line = attachmentLine(meta.name, formatFileSize(meta.size), meta.mime, uuid);
 
         if (multi) {
+          placed.push({ job, index: handled.length, line, name: meta.name, size: meta.size, uploaded });
+          job.controller = undefined;
+          patchEntry(entryId, { canPause: false });
           handled.push(source);
-          bodyLines.push(line);
-          bodyNames.push(meta.name);
-          multiEntryIds.push(entryId);
           serverUploads.push(uploaded);
-          // Keep the row on "uploading" until the SERVER upload settles.
-          // Marking done at local-cache time told the user a large batch
-          // was complete while megabytes were still streaming - closing
-          // the app then stranded blobs this modal had reported as Done.
-          uploaded
-            .then(() => {
-              job.controller = undefined;
-              if (!current()) return;
-              job.file = undefined;
-              patchEntry(entryId, {
-                status: 'done',
-                progress: 1,
-                bytesSent: meta.size,
-                speedBps: undefined,
-                etaSec: undefined,
-                canPause: false,
-                canRetry: false,
-              });
-            })
-            .catch((uploadErr) => {
-              job.controller = undefined;
-              if (!current()) return;
-              if (job.abortReason === 'cancel' || job.cancelled) {
-                removeEntry(entryId);
-                return;
-              }
-              if (job.abortReason === 'pause' && isAbortError(uploadErr)) {
-                patchEntry(entryId, { status: 'paused', speedBps: undefined, etaSec: undefined, canPause: true });
-                return;
-              }
-              const uploadMsg = uploadErr instanceof Error ? uploadErr.message : 'Server upload failed';
-              const quota = /quota exceeded/i.test(uploadMsg);
-              // Quota race lost after the preflight: the blob + note stay
-              // local (quotaBlocked) - say that, not just "failed".
-              patchEntry(entryId, {
-                status: 'failed',
-                error: uploadFailed(uploadErr, uploadMsg, store),
-                speedBps: undefined,
-                etaSec: undefined,
-                canPause: false,
-                ...(quota ? { errorCode: 'storage-full-kept' as const } : {}),
-              });
-            });
           // A file read later waits for its server upload before the next one
           // is read, so the batch holds one file's bytes at a time.
-          if (later) await uploaded.catch(() => {});
+          if (later) {
+            await uploaded.catch(() => {});
+            job.file = undefined;
+          }
           if (!current()) return [];
         } else {
-          // Single file - create its own note immediately.
-          const note = await createNote(meta.name, line, filters.tags, undefined, 'file', filters.folderId);
+          beginNoteWrite([job]);
+          const note = await saveFileNote(meta.name, line, filters, [job], current);
           // Saved from here on, whatever the refresh answers, or the next
           // drain of the share inbox saves the file a second time.
           handled.push(source);
@@ -744,87 +857,48 @@ export function useFilesUpload({
           await refresh().catch((err) => console.warn('[upload] list refresh failed:', err));
           if (!current()) return handled;
           void runSync();
-          setSelectedId(note.id);
-          try {
-            await uploaded;
-            job.controller = undefined;
-            job.file = undefined;
-            patchEntry(entryId, {
-              status: 'done',
-              progress: 1,
-              bytesSent: meta.size,
-              speedBps: undefined,
-              etaSec: undefined,
-              canPause: false,
-              canRetry: false,
-              noteId: note.id,
-            });
-          } catch (uploadErr) {
-            job.controller = undefined;
-            if (job.abortReason === 'cancel' || job.cancelled) {
-              removeEntry(entryId);
-              continue;
-            }
-            if (job.abortReason === 'pause' && isAbortError(uploadErr)) {
-              patchEntry(entryId, { status: 'paused', speedBps: undefined, etaSec: undefined, canPause: true });
-              continue;
-            }
-            const uploadMsg = uploadErr instanceof Error ? uploadErr.message : 'Server upload failed';
-            const quota = /quota exceeded/i.test(uploadMsg);
-            patchEntry(entryId, {
-              status: 'failed',
-              error: uploadFailed(uploadErr, uploadMsg, store),
-              speedBps: undefined,
-              etaSec: undefined,
-              canPause: false,
-              ...(quota ? { errorCode: 'storage-full-kept' as const } : {}),
-            });
-          }
+          (onCreated ?? setSelectedId)(note.id);
+          await finishSaved(job, note.id, meta.size, uploaded);
         }
       } catch (err) {
         if (!current()) return multi ? [] : handled;
         job.controller = undefined;
         if (job.abortReason === 'cancel' || job.cancelled) {
+          if (freeBytes !== null) freeBytes += upload.size;
           removeEntry(entryId);
           continue;
         }
-        if (job.abortReason === 'pause' && isAbortError(err)) {
-          patchEntry(entryId, {
-            status: 'paused',
-            speedBps: undefined,
-            etaSec: undefined,
-            canPause: true,
-          });
-          continue;
-        }
-        const msg = err instanceof Error ? err.message : 'Upload failed';
-        const quota = /quota exceeded/i.test(msg);
-        patchEntry(entryId, {
-          status: 'failed',
-          error: uploadFailed(err, msg, store),
-          speedBps: undefined,
-          etaSec: undefined,
-          canRetry: !later && Boolean(job.file) && !(err as { refusedForGood?: unknown } | null)?.refusedForGood,
-          ...(quota ? { errorCode: 'storage-full-kept' as const } : {}),
-        });
+        pauseOrFail(job, store, err, { later });
       }
     }
 
     // Multi-file: create one note containing all successfully uploaded files.
     if (!current()) return multi ? [] : handled;
-    if (multi && bodyLines.length > 0) {
+    const survivors = placed.filter(({ job }) => !job.cancelled);
+    if (survivors.length !== placed.length) {
+      const canceled = new Set(placed.filter(({ job }) => job.cancelled).map(({ index }) => index));
+      handled = handled.filter((_, index) => !canceled.has(index));
+    }
+    if (multi && survivors.length > 0) {
       // One survivor of a batch is a single file and is named like one.
-      const title = bodyLines.length === 1
-        ? bodyNames[0]!
-        : t('importExport:upload.batchTitle', { count: bodyLines.length });
-      const body = bodyLines.join('\n');
-      const note = await createNote(title, body, filters.tags, undefined, 'file', filters.folderId);
+      const title = survivors.length === 1
+        ? survivors[0]!.name
+        : t('importExport:upload.batchTitle', { count: survivors.length });
+      const body = survivors.map(({ line }) => line).join('\n');
+      beginNoteWrite(survivors.map(({ job }) => job));
+      const note = await saveFileNote(title, body, filters, survivors.map(({ job }) => job), current).catch((error) => {
+        for (const { job } of survivors) patchEntry(job.id, {
+          status: 'failed', committing: false, ...uploadFailure(error, store.inOwnStorageNow()),
+          canRetry: Boolean(job.file),
+        });
+        throw error;
+      });
       if (!current()) return handled;
-      for (const id of multiEntryIds) patchEntry(id, { noteId: note.id });
+      for (const { job, size, uploaded } of survivors) void finishSaved(job, note.id, size, uploaded);
       await refresh().catch((err) => console.warn('[upload] list refresh failed:', err));
       if (!current()) return handled;
       void runSync();
-      setSelectedId(note.id);
+      (onCreated ?? setSelectedId)(note.id);
     }
 
     // Refresh the storage bar once the bytes have actually been charged.
@@ -868,6 +942,7 @@ export function useFilesUpload({
     filesUploadRef,
     handleFilesUpload,
     handleFilesSelected,
+    handleFilesDropped,
     handleImportFromFiles,
     handleAttachFromFiles,
   };

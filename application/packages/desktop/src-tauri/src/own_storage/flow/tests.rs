@@ -141,7 +141,7 @@ fn the_pending_storage_goes_on_a_cancel_after_a_while_and_at_a_restart() {
     flow.cancel();
     assert_eq!(flow.prepare(Which::Pending, ACCOUNT, get(), now, &env).err(), Some("no-pin"));
     begun(&mut flow, &env, s3(), "secret", now);
-    let restarted = Flow::load(env.file());
+    let mut restarted = Flow::load(env.file());
     assert!(restarted.status(now).pending.is_none());
 }
 
@@ -306,6 +306,8 @@ fn a_removal_keeps_the_kind_host_and_port_for_the_next_window() {
     begun(&mut flow, &env, s3(), "secret", now);
     send(&mut flow, &env, Which::Pending, Verdict::Passed, now);
     flow.commit(now, &env).unwrap();
+    assert!(!flow.can_remove_for(OTHER));
+    assert!(flow.can_remove_for(ACCOUNT));
     flow.remove(&env).unwrap();
     let file = env.file();
     assert_eq!((file.pin.clone(), file.sealed.clone()), (None, None));
@@ -509,4 +511,54 @@ fn the_verdicts() {
     assert_eq!(judge(&dav, &answer(207, None)), Verdict::Passed);
     assert_eq!(judge(&dav, &answer(401, None)), Verdict::Refused);
     assert_eq!(judge(&dav, &answer(403, None)), Verdict::Other);
+}
+
+#[test]
+fn a_pinned_request_cannot_follow_a_replacement_for_the_same_account() {
+    let (env, now) = (Fake::new(true), Instant::now());
+    let mut flow = Flow::load(Disk::default());
+    flow.adopt(s3(), "first".into()).unwrap();
+    let generation = flow.status(now).pin_generation.unwrap();
+    flow.adopt(dav(), "second".into()).unwrap();
+    assert_ne!(flow.status(now).pin_generation, Some(generation));
+    assert_eq!(flow.prepare_bound(Which::Pinned, ACCOUNT, get(), Some(generation), now, &env).err(), Some("no-pin"));
+    assert!(flow.prepare_bound(Which::Pinned, ACCOUNT, get(), None, now, &env).is_ok());
+}
+
+#[test]
+fn removing_storage_invalidates_an_open_window_even_without_a_saved_pin() {
+    let (env, now) = (Fake::new(true), Instant::now());
+    let mut flow = Flow::load(Disk::default());
+    let ask = flow.begin_ask(&s3(), now, T0).unwrap();
+    let generation = flow.pin_generation();
+    flow.remove(&env).unwrap();
+    let reply = flow.answer(generation, |f| f.begin_reply(s3(), &ask, Reply::Secret("sample".into()), now, T0, &env));
+    assert_eq!(reply, Err("no-pin"));
+    assert!(flow.status(now).pending.is_none());
+    let current = flow.pin_generation();
+    flow.answer(current, |f| f.adopt(dav(), "sample".into())).unwrap();
+    assert!(flow.answer(current, |f| f.adopt(s3(), "sample".into())).is_err());
+    assert_eq!(flow.status(now).pinned, Some(View::of(&dav())));
+}
+
+#[test]
+fn setup_expires_on_either_clock_before_any_command() {
+    let (env, now) = (Fake::new(true), Instant::now());
+    let mut flow = Flow::load(Disk::default());
+    let deadline = T0 + PENDING_FOR.as_millis() as u64;
+    begun(&mut flow, &env, s3(), "sample", now);
+    send(&mut flow, &env, Which::Pending, Verdict::Passed, now);
+    assert!(flow.at(now, deadline - 1, |f| f.status(now)).tested);
+    flow.at(now, deadline, |f| {
+        assert!(f.pending.is_none());
+        assert_eq!(f.commit(now, &env), Err("no-pin"));
+        assert_eq!(f.prepare(Which::Pending, ACCOUNT, get(), now, &env).err(), Some("no-pin"));
+    });
+    begun(&mut flow, &env, s3(), "sample", now);
+    flow.at(now + PENDING_FOR, T0 - 1, |f| assert!(f.pending.is_none()));
+    begun(&mut flow, &env, s3(), "sample", now);
+    let host = s3_at(ACCOUNT, "https://nas.example.net:9000", Style::Host);
+    let ask = flow.begin_ask(&host, now, deadline - 1).unwrap();
+    assert_eq!(ask.kind, Kind::Confirm);
+    assert_eq!(flow.begin_reply(host, &ask, Reply::Yes, now, deadline, &env), Err("no-pin"));
 }

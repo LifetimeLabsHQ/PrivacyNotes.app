@@ -1,5 +1,7 @@
 import type { LocalNote } from './db';
+import { prefetchChunk } from './chunkLoad';
 import { MARKDOWN_NOTE_TYPES } from './noteTypes';
+import { wipeGeneration } from './lockWipe';
 import type { NotesIndexOps } from './searchIndexSync';
 
 /**
@@ -15,10 +17,21 @@ type RelatedModule = {
 };
 
 let loaded: RelatedModule | null = null;
-let loading: Promise<RelatedModule> | null = null;
+let loading: Promise<RelatedModule | null> | null = null;
+let failed = false;
 
-function loadRelated(): Promise<RelatedModule> {
-  loading ??= import('./relatedNotes').then((m) => (loaded = { index: m.RELATED_INDEX, relatedNotes: m.relatedNotes, plainNoteText: m.plainNoteText }));
+function loadRelated() {
+  // A cached chunk can load offline. After a miss, edits cannot bring it back.
+  if (failed && navigator.onLine === false) return null;
+  loading ??= prefetchChunk(() => import('./relatedNotes')).then(m => {
+    failed = !m;
+    if (!m) {
+      loading = null;
+      return null;
+    }
+    loaded = { index: m.RELATED_INDEX, relatedNotes: m.relatedNotes, plainNoteText: m.plainNoteText };
+    return loaded;
+  });
   return loading;
 }
 
@@ -29,10 +42,16 @@ export function relatedModule(): RelatedModule | null {
 
 /** The related index as `useIndexSync` drives it; the first build loads the module. */
 export const RELATED_INDEX: NotesIndexOps = {
+  retryOnReconnect: true,
   ready: () => !!loaded && loaded.index.ready(),
   wantsFullBuild: (changed) => !loaded || loaded.index.wantsFullBuild(changed),
   update: (notes, changed) => loaded?.index.update(notes, changed),
-  buildSliced: async (notes) => (await loadRelated()).index.buildSliced(notes),
+  async buildSliced(notes) {
+    const generation = wipeGeneration();
+    const mod = await loadRelated();
+    if (!mod || generation !== wipeGeneration()) return false;
+    return mod.index.buildSliced(notes);
+  },
 };
 
 /**

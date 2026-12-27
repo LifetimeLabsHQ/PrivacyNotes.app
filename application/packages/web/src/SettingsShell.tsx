@@ -3,22 +3,15 @@ import type { ReactNode } from 'react';
 export type SettingsCategory = {
   id: string;
   label: string;
-  /** The pane's headline, when it says more than the short rail label. */
+  /** The pane's headline, when it says more than the short label. */
   title?: string;
   icon: ReactNode;
   /** Optional status dot on the icon with this hover tooltip (e.g. "Update available" on About). */
   badgeTip?: string;
   /**
-   * Optional section label. Consecutive categories sharing a group render
-   * under one header; the header shows when the group changes. Categories
-   * must be ordered so each group is contiguous.
-   */
-  group?: string;
-  /**
    * Turns the row into an external link instead of a pane: it opens in a new
    * tab (the system browser on desktop, via App.tsx's opener interceptor),
-   * never becomes the active selection, and never lands as the desktop
-   * default. Use `siteHref()` so the URL is absolute off the web.
+   * never becomes the active selection. Use `siteHref()` so the URL is absolute off the web.
    * `render` is ignored when this is set.
    */
   href?: string;
@@ -35,8 +28,7 @@ export type SettingsCategory = {
 export type SettingsShellProps = {
   categories: SettingsCategory[];
   /**
-   * Deep-link target. Opens this category's detail on both layouts
-   * (on mobile it skips the list). Takes precedence over defaultCategory.
+   * Deep-link target. Opens this category's detail instead of the overview.
    */
   initialCategory?: string;
   /**
@@ -46,19 +38,10 @@ export type SettingsShellProps = {
    * flash, for a door that lands on a whole tab rather than one row.
    */
   initialSetting?: { id: string; tab?: string; flash?: boolean };
-  /**
-   * Desktop landing category when not deep-linked. Mobile still opens to
-   * the list. Falls back to the first category.
-   */
-  defaultCategory?: string;
-  /** Pinned footer action area (e.g. Sign out). */
+  bind?: import('./userSettings').BindSetting;
+  overview?: { usedBytes: number; maxBytes?: number; isPro: boolean; localOnly: boolean };
   footer?: ReactNode;
-  /**
-   * Desktop only: open on `initialCategory` alone, without the category rail
-   * and the search field, for a door that leads to one pane and needs its
-   * width (the editor's format bar gear, the Design popover). An "All
-   * settings" button in the header brings the rail back.
-   */
+  /** Escape dismisses a standalone pane opened from a contextual shortcut. */
   solo?: boolean;
   onClose: () => void;
 };

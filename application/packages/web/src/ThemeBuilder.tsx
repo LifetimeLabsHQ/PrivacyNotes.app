@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { paintedSlot, peekThemeMode, previewCustomTheme, useTheme, type Theme } from './theme';
+import { removeQuickTheme } from './quickThemes';
+import { customChoice, paintedSlot, peekThemeMode, previewCustomTheme, useTheme, type Theme } from './theme';
 import { BUILTIN_THEME_CODES } from './builtinThemeCodes';
 import { CUSTOM_THEME_MAX, newCustomThemeId } from './customThemes';
 import { THEME_ICON_PX } from './customIcons';
@@ -61,7 +62,6 @@ const ICON_ACCEPT =
 // The tile order. The accent leads, because every suggestion and Fill the
 // rest start from it; a code still writes the seeds in SEED_KEYS order.
 const SEEDS: SeedKey[] = ['accent', 'background', 'sidebar', 'border', 'text', 'muted'];
-const MORE: MoreKey[] = ['list', 'paper', 'well', 'soft', 'hover', 'fill', 'fillhover', 'danger', 'warning', 'success', 'label'];
 
 /** The exact code of the theme on screen in a mode, as a starting point. */
 function paintedCode(mode: Theme): string {
@@ -205,10 +205,7 @@ export function ThemeBuilder({
       return { ...tc.withoutAuthor(d), overrides };
     });
   const fix = (key: SeedKey | MoreKey) => setDraft((d) => (d ? tc.fixTheme(d, key) : d));
-  const value = (key: SeedKey | MoreKey) =>
-    (SEEDS as string[]).includes(key)
-      ? draft.seeds[key as SeedKey]
-      : draft.overrides[key as MoreKey] ?? resolved.suggested[key as MoreKey];
+  const value = (key: MoreKey) => draft.overrides[key] ?? resolved.suggested[key];
   const ready = name !== null && authorOk && failing.length === 0;
   const isCleanAfterSave = savedState !== null && savedState.code === code && savedState.icon === customIcon;
 
@@ -254,6 +251,7 @@ export function ThemeBuilder({
     pickTheme(snapshot.mode, snapshot, writeSpace);
     shownMode.current = null;
     onSave(idRef.current, snapshot.code, customIcon);
+    removeQuickTheme(snapshot.mode === 'light' ? 'dark' : 'light', customChoice(snapshot.id));
     setSavedState({ code: snapshot.code, icon: customIcon });
     const at = Date.now();
     setJustSaved(at);
@@ -424,7 +422,7 @@ export function ThemeBuilder({
             <div className="border-t border-divider/70 px-3 pb-2.5 pt-2">
               <p className="text-meta text-pn-muted">{t('appearance.custom.moreHelp')}</p>
               <div className="mt-1.5 space-y-0.5">
-                {MORE.map((k) => row(k, t(`appearance.custom.moreKey.${k}`), draft.overrides[k] !== undefined))}
+                {tc.MORE_KEYS.map((k) => row(k, t(`appearance.custom.moreKey.${k}`), draft.overrides[k] !== undefined))}
               </div>
             </div>
           )}
@@ -685,9 +683,6 @@ function HexField({ value, label, onChange, wide = false }: { value: string; lab
   const { t } = useTranslation('settings');
   const [text, setText] = useState(value);
   const [focused, setFocused] = useState(false);
-  useEffect(() => {
-    if (!focused) setText(value);
-  }, [value, focused]);
   return (
     <input
       value={focused ? text : value}

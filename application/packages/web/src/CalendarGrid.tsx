@@ -33,7 +33,6 @@ type Props = {
    *  the Calendar shows. */
   renderDayHead?: (day: string) => ReactNode;
   renderBars: (days: readonly string[]) => ReactNode;
-  /** The band's height in lanes of bars, so the chips start under them. */
   renderCard: (block: TimedBlock, day: string) => ReactNode;
   onCreate: (day: string, start: string, end: string) => void;
   onPickDay: (day: string) => void;

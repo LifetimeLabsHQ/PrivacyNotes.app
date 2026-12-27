@@ -8,10 +8,15 @@ import type { DirectoryEntry, FileStamp, OpenedDirectoryRef, OpenedFileRef } fro
 
 export interface OpenedMarkdownFile {
   ref: OpenedFileRef;
+  /** The picked directory, even when a rescan replaces its row handles. */
+  folder?: OpenedDirectoryRef;
   /** The text we last read from or wrote to disk. */
   raw: string;
+  /** A disk encoding marker kept outside the editable text. */
+  utf8Bom?: boolean;
   /** Fingerprint of the file as we last saw it. Compared before every write. */
   stamp: FileStamp | null;
+  desktopId?: string | null;
   adapted: AdaptedFile;
   /**
    * Bumped ONLY when the editor must re-read `raw` from scratch: a different file

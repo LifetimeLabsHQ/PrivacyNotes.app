@@ -9,7 +9,27 @@ import { Archive, Bell, Check, CloudSlash, Fingerprint, Image, Paperclip, Pencil
 import { PILL_TONE, type PillTone } from './trackerTone';
 import { SwipeRow, type SwipeRowAction } from './swipeRow';
 import { HoverLabel } from './HoverLabel';
+import { ResultText } from './search/Highlights';
 import { LazyPicture } from './LazyPicture';
+
+// Resolve start against the row, even when dir="auto" reverses the text and its ellipsis.
+// Chromium still uses the prefixed value.
+export const ITEM_TEXT_ALIGN = '[text-align:-webkit-match-parent] [text-align:match-parent]';
+
+// Capture Alt before the normal click selects the item. Middle-down must
+// suppress autoscroll, but only the completed click opens a tab.
+export function tabGestures(resolve: (target: Element) => (() => void) | undefined) {
+  function handle(e: React.MouseEvent) {
+    if (e.type === 'click' ? e.button !== 0 || !e.altKey || e.metaKey || e.ctrlKey || e.shiftKey : e.button !== 1) return;
+    const open = resolve(e.target as Element);
+    if (!open) return;
+    e.preventDefault();
+    if (e.type === 'mousedown') return;
+    e.stopPropagation();
+    open();
+  }
+  return { onClickCapture: handle, onMouseDown: handle, onAuxClick: handle };
+}
 
 export type ItemFlag = 'notBackedUp' | 'pinned' | 'pinProtected' | 'readOnly' | 'archived' | 'localOnly' | 'passkey';
 
@@ -57,7 +77,7 @@ export interface ListItem {
   glyph: ReactNode;
   title: string;
   /** Null when the row carries no preview line. */
-  preview: { text: string; long: boolean; dir: 'auto' | 'ltr' } | null;
+  preview: { text: ReactNode; long: boolean; dir: 'auto' | 'ltr' } | null;
   /** The short date both layouts print (`tile`), and the label and the long
    *  date a pointer reads on it ("Modified Fri, Dec 4, 5:13 PM"). `long` marks
    *  a date + time string so narrow list panes can drop it below the title. */
@@ -130,14 +150,15 @@ export function ItemFlags({ flags, size, onImage = false }: { flags: readonly It
 /** The counts of an item, in their one order, each an icon and its number.
  *  When `onClick` is given (e.g. a Tasks row), each count acts as an inline
  *  button with an instant hover label. */
-export function ItemCounts({ counts, onClick, muted = false }: {
+export function ItemCounts({ counts, onClick, onOpenTab, muted = false }: {
   counts: ListItem['counts'];
   onClick?: (e: React.MouseEvent) => void;
+  onOpenTab?: () => void;
   muted?: boolean;
 }) {
   const { t } = useTranslation('notes');
   if (!counts) return null;
-  const tone = muted ? 'text-pn-muted' : 'text-accent';
+  const tone = muted ? 'text-pn-muted' : 'text-accent-strong';
   return (
     <>
       {(Object.keys(COUNTS) as ItemCountKind[]).filter((k) => (counts[k] ?? 0) > 0).map((k) => {
@@ -151,8 +172,9 @@ export function ItemCounts({ counts, onClick, muted = false }: {
                 type="button"
                 data-slot={k}
                 onClick={onClick}
+                {...tabGestures(() => onOpenTab)}
                 aria-label={text}
-                className={`shrink-0 inline-flex items-center gap-0.5 text-meta ${tone} hover:opacity-80 tabular-nums transition`}
+                className={`shrink-0 inline-flex items-center gap-0.5 text-meta ${tone} hover:text-pn tabular-nums transition`}
               >
                 <Icon aria-hidden="true" />
                 {n > 1 && n}
@@ -245,12 +267,20 @@ function dateTitle(date: NonNullable<ListItem['date']>): string {
   return `${date.label} ${date.row}`.trim();
 }
 
+/** Omit preview objects whose text is empty so rows and tiles keep layout and status placement clean. */
+export function visiblePreview(preview: ListItem['preview']): ListItem['preview'] {
+  if (!preview) return null;
+  if (typeof preview.text === 'string') return preview.text.trim() ? preview : null;
+  return preview.text === null || preview.text === undefined || typeof preview.text === 'boolean' ? null : preview;
+}
+
 /**
  * The list row: icon, title and short date, then the preview, then folder and
  * tags. Flags, counts and size close the last line (before the date on a
  * one-line row); `item.chips` is null when none, which is how it finds that line.
  */
 export function ItemRow({ item, state, as: Root = 'li', rootProps, onToggleSelect, trailing, badge, swipeActions }: LayoutProps) {
+  const preview = visiblePreview(item.preview);
   const status = (item.flags.length > 0 || hasCounts(item) || !!item.size) && (
     <span className="shrink-0 ms-auto inline-flex items-center gap-1.5">
       {item.flags.length > 0 && (
@@ -266,15 +296,15 @@ export function ItemRow({ item, state, as: Root = 'li', rootProps, onToggleSelec
       )}
     </span>
   );
-  const statusOn = !status ? null : item.chips ? 'chips' : item.preview ? 'preview' : 'title';
+  const statusOn = !status ? null : item.chips ? 'chips' : preview ? 'preview' : 'title';
   const body = (
     <>
       {state.selectionMode && <SelectBox selected={state.selected} onToggle={onToggleSelect} layout="row" />}
       {item.cover && <ItemCover cover={item.cover} />}
       <div className={`pn-row-head flex items-center gap-2${item.date?.long ? ' pn-row-head--long-date' : ''}`}>
         {item.glyph && <span data-slot="icon" className="contents">{item.glyph}</span>}
-        <div data-slot="title" className="min-w-0 flex-1 text-body font-semibold truncate text-pn" dir="auto">
-          {item.title}
+        <div data-slot="title" className={`min-w-0 flex-1 text-body font-semibold truncate text-pn ${ITEM_TEXT_ALIGN}`} dir="auto">
+          <ResultText text={item.title} />
         </div>
         {statusOn === 'title' && status}
         {item.date && (
@@ -287,10 +317,10 @@ export function ItemRow({ item, state, as: Root = 'li', rootProps, onToggleSelec
         {badge}
         {trailing && <span className="pn-row-actions shrink-0 flex items-center gap-1">{trailing}</span>}
       </div>
-      {item.preview && (
+      {preview && (
         <div className="mt-0.5 flex items-end gap-2">
-          <div data-slot="preview" className={`min-w-0 flex-1 text-compact text-pn-muted ${item.preview.long ? 'pn-preview-long' : 'truncate'}`} dir={item.preview.dir}>
-            {item.preview.text}
+          <div data-slot="preview" className={`min-w-0 flex-1 text-compact text-pn-muted ${ITEM_TEXT_ALIGN} ${preview.long ? 'pn-preview-long' : 'truncate'}`} dir={preview.dir}>
+            {typeof preview.text === 'string' ? <ResultText text={preview.text} field="body" /> : preview.text}
           </div>
           {statusOn === 'preview' && status}
         </div>
@@ -383,6 +413,7 @@ function MetaLine({ item }: { item: ListItem }) {
  * where the mini tile's container query places it on the first line.
  */
 export function ItemTile({ item, state, as: Root = 'li', rootProps, onToggleSelect, trailing, badge }: LayoutProps) {
+  const preview = visiblePreview(item.preview);
   // A tile keeps its flags on the meta line even alone: floated into a mini
   // tile's wrapping title they pushed the first word below the glyph.
   const meta = item.date || item.flags.length > 0 || item.size || hasCounts(item);
@@ -399,13 +430,13 @@ export function ItemTile({ item, state, as: Root = 'li', rootProps, onToggleSele
       <div className="pn-card-head flex items-center gap-2.5 min-w-0">
         <div className={`pn-card-title${item.glyph ? '' : ' pn-card-title--bare'} min-w-0 flex-1 text-body font-semibold truncate flex items-center gap-1.5 text-pn`}>
           {item.glyph && <span data-slot="icon" className="contents">{item.glyph}</span>}
-          <span data-slot="title" className="pn-card-titletext truncate" dir="auto">{item.title}</span>
+          <span data-slot="title" className={`pn-card-titletext truncate ${ITEM_TEXT_ALIGN}`} dir="auto"><ResultText text={item.title} /></span>
         </div>
         {badge}
       </div>
-      {item.preview && (
-        <div data-slot="preview" className={`pn-card-preview${item.preview.long ? ' pn-preview-long' : ''} text-compact text-pn-muted leading-snug`} dir={item.preview.dir}>
-          {item.preview.text}
+      {preview && (
+        <div data-slot="preview" className={`pn-card-preview${preview.long ? ' pn-preview-long' : ''} text-compact text-pn-muted leading-snug ${ITEM_TEXT_ALIGN}`} dir={preview.dir}>
+          {typeof preview.text === 'string' ? <ResultText text={preview.text} field="body" /> : preview.text}
         </div>
       )}
       {item.chips}

@@ -10,9 +10,10 @@ import { isUnsyncedLocalVault } from './localOnly';
 import { deviceRegistered, getDeviceId } from './devices';
 import { jwtPayloadPubkey, ownsLocalData } from './authStorage';
 import { logAuthEvent } from './authDiag';
-import { beginSignOutMark } from './liveSignIn';
+import { announceSignOut, beginSignOutMark, endLiveSignIn } from './liveSignIn';
 import { finishInterruptedSignOut, signOutFinishSettled } from './signOutFinish';
 import { stopBridge } from './bridge/bridgeNative';
+import { dropPendingTotpAsync } from './lockReload';
 
 /** Whether the owner removed this device: the server's explicit no, for the
  *  session this device stores and the account that owns its data. */
@@ -23,7 +24,7 @@ export async function removedWhileLocked(supabase: SupabaseClient): Promise<bool
     const token = data.session?.access_token;
     const pubkey = token ? jwtPayloadPubkey(token) : null;
     if (!pubkey || !ownsLocalData(pubkey)) return false;
-    return !(await deviceRegistered(supabase, getDeviceId(pubkey)));
+    return !(await deviceRegistered(supabase, getDeviceId(pubkey), pubkey));
   } catch {
     return false;
   }
@@ -38,10 +39,13 @@ export async function wipeRemovedWhileLocked(forceSignOut: (() => Promise<void>)
   void stopBridge();
   logAuthEvent('auth:locked-device-removed');
   if (forceSignOut) {
+    await dropPendingTotpAsync('signedOut');
     await forceSignOut();
     return;
   }
+  endLiveSignIn();
+  announceSignOut();
   beginSignOutMark('signout');
   finishInterruptedSignOut();
-  await signOutFinishSettled();
+  await Promise.all([signOutFinishSettled(), dropPendingTotpAsync('signedOut')]);
 }

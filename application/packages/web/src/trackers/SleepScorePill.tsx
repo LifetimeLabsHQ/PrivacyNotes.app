@@ -1,43 +1,22 @@
 import { useTranslation } from 'react-i18next';
-import { PillShell } from './PillShell';
+import { NumberInputPill, type NumberPillProps } from './NumberInputPill';
 import { useLastLogged } from '../trackerLastLogged';
-import { TRACKER_ICONS } from './icons';
-import { NumberStepper, PanelQuestion } from './panelUI';
 
 /** The scores the quick picks offer. */
 const QUICK_SCORES = [60, 70, 80, 90] as const;
 
 /** Sleep Score pill - a watch's 0 to 100 score, as a stepper. */
-export function SleepScorePill({
-  value,
-  expanded,
-  onToggle,
-  onChange,
-  readOnly,
-}: {
-  value?: number;
-  expanded: boolean;
-  onToggle: () => void;
-  /** `undefined` removes the value. */
-  onChange: (v: number | undefined) => void;
-  readOnly?: boolean;
-}) {
+export function SleepScorePill(props: NumberPillProps) {
   const { t } = useTranslation('trackers');
   const last = useLastLogged((d) => d.sleepScore);
   return (
-    <PillShell
+    <NumberInputPill
+      {...props}
+      id="sleepScore"
       label={t('labels.sleepScore')}
-      filled={value != null}
-      expanded={expanded}
-      onToggle={onToggle}
-      filledLabel={value != null ? `${value}` : undefined}
-      icon={TRACKER_ICONS.sleepScore}
-      readOnly={readOnly}
-    >
-      <div className="max-w-[420px]">
-        <PanelQuestion>{t('labels.sleepScore')}</PanelQuestion>
-        <NumberStepper value={value} onChange={onChange} onClear={() => onChange(undefined)} min={0} max={100} step={1} quick={QUICK_SCORES} start={last} placeholder="75" expanded={expanded} />
-      </div>
-    </PillShell>
+      unit=""
+      filledText={props.value != null ? String(props.value) : undefined}
+      min={0} max={100} step={1} quick={QUICK_SCORES} start={last} placeholder="75"
+    />
   );
 }

@@ -99,6 +99,13 @@ export function registerMapsEqual(a: RegisterMap, b: RegisterMap): boolean {
   return true;
 }
 
+/** A stamped null prevents an older copy on another device from restoring the entry. */
+export function deleteRegister(map: RegisterMap, id: string): RegisterMap {
+  const prev = map[id];
+  if (!prev || prev.v === null) return map;
+  return { ...map, [id]: { v: null, at: stampAfter(prev.at) } };
+}
+
 /** The shape of a key `newRegisterId` makes. */
 export const REGISTER_ID = /^[a-z0-9]{12}$/;
 

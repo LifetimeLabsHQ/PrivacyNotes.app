@@ -45,7 +45,7 @@ export function ThemeSwatchCard({
       onClick={onClick}
       className={`w-full min-w-0 flex flex-col items-center ${compact ? 'p-1.5 gap-1' : 'p-2 gap-1.5'} rounded-lg border transition ${
         active
-          ? 'border-accent bg-accent/5 ring-1 ring-accent/30'
+          ? 'pn-on-tint border-accent bg-accent/5 ring-1 ring-accent/30'
           : 'border-divider bg-surface-1 hover:border-pn-muted'
       }${className ? ` ${className}` : ''}`}
     >

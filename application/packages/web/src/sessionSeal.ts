@@ -4,6 +4,7 @@
  * first, then `<session name>-sealed`; nothing unopenable is removed.
  */
 import { base64ToBytes, bytesToBase64, decryptBytesAad, deriveSessionSealKey, encryptBytesAad } from '@notes/shared';
+import { sameStoredSession } from './sessionWriteGuard';
 import { isDemoMode } from './demo';
 import { logAuthEvent } from './authDiag';
 
@@ -23,8 +24,12 @@ let armedNow: () => boolean = () => false;
 /** The key that seals: the live sign-in's. */
 let sealKey: Uint8Array | null = null;
 /** Every key this page holds, the sealing one first: a key held for a sign-in
- *  that is not live yet opens, and seals nothing. */
+ *  that is not live yet opens only, except for a matching refresh. */
 const openers: Uint8Array[] = [];
+const attempts = new Set<Uint8Array>();
+// The SDK can remove a prior session before it writes the arriving one.
+// A parked registration keeps this overlay even after its temporary key goes.
+let pending: { value?: string | null; parked: boolean } | null = null;
 let unopenedLogged = false;
 
 /** Whether writes seal at all: the release switch, or a dev build. */
@@ -69,19 +74,31 @@ export function sessionSealKeyFor(phrase: string): Uint8Array | null {
 
 /**
  * A door gave this phrase: its key now opens a sealed session in this page.
- * It seals only once its sign-in goes live (`adoptSessionSeal`), or at once
+ * It seals new sessions only once its sign-in goes live (`adoptSessionSeal`), or at once
  * when this page holds no sealing key yet (the unlock, whose phrase the lock
  * screen proved belongs here).
  */
-export function holdSessionSeal(phrase: string): void {
-  if (isDemoMode()) return;
+export function holdSessionSeal(phrase: string, mode?: 'open'): (park?: boolean) => void {
+  const noop = () => {};
+  if (isDemoMode()) return noop;
   const key = sessionSealKeyFor(phrase);
-  if (!key) return;
+  if (!key) return noop;
+  if (mode === 'open') {
+    pending ??= { parked: false };
+    attempts.add(key);
+    return (park) => {
+      if (!attempts.delete(key)) return;
+      if (pending && park) pending.parked = true;
+      if (!attempts.size && !pending?.parked) pending = null;
+      key.fill(0);
+    };
+  }
   if (!openers.some((k) => sameKey(k, key))) openers.push(key);
   if (!sealKey) {
     sealKey = key;
     settleStoredSession();
   }
+  return noop;
 }
 
 /**
@@ -93,16 +110,21 @@ export function adoptSessionSeal(phrase: string): void {
   const key = sessionSealKeyFor(phrase);
   if (!key) return;
   if (!openers.some((k) => sameKey(k, key))) openers.push(key);
-  if (sealKey && sameKey(sealKey, key)) return;
+  const staged = pending?.value;
+  pending = null;
   sealKey = key;
   openers.sort((a, b) => (sameKey(a, key) ? -1 : sameKey(b, key) ? 1 : 0));
-  settleStoredSession(true);
+  if (sessionName && staged != null) store?.commit(sessionName, staged);
+  else settleStoredSession(true);
 }
 
 /** The live sign-in ended: no key stays in this page. */
 export function dropSessionSeal(): void {
   for (const k of openers) k.fill(0);
   openers.length = 0;
+  for (const key of attempts) key.fill(0);
+  attempts.clear();
+  pending = null;
   sealKey = null;
 }
 
@@ -117,6 +139,18 @@ export function sealsNow(): boolean {
   return sessionSealReleased() && !isDemoMode() && armedNow();
 }
 
+export function awaitingSessionSeal(): boolean {
+  return pending !== null;
+}
+
+export function pendingSession(): string | null | undefined {
+  return pending?.value;
+}
+
+export function stageSession(value: string | null | undefined): void {
+  if (pending) pending.value = value;
+}
+
 export function hasSealKey(): boolean {
   return sealKey !== null;
 }
@@ -124,8 +158,22 @@ export function hasSealKey(): boolean {
 /** `pnsess1:<nonce>:<ciphertext>` under the sealing key, or null without one. */
 export function sealSession(key: string, value: string): string | null {
   if (!sealKey) return null;
-  const { ciphertext, nonce } = encryptBytesAad(utf8.encode(value), sealKey, aad(key));
+  return sealWith(key, value, sealKey);
+}
+
+function sealWith(key: string, value: string, withKey: Uint8Array): string {
+  const { ciphertext, nonce } = encryptBytesAad(utf8.encode(value), withKey, aad(key));
   return `${PREFIX}${bytesToBase64(nonce)}:${bytesToBase64(ciphertext)}`;
+}
+
+// A refresh invalidates the previous copy even when registration later fails.
+// Only the original opener may replace it, and only for the same user and session.
+export function sealRefresh(key: string, raw: string, value: string): string | null {
+  for (const opener of [...openers, ...attempts]) {
+    const previous = openSessionWith(key, raw, opener);
+    if (previous && sameStoredSession(previous, value)) return sealWith(key, value, opener);
+  }
+  return null;
 }
 
 /** A sealed copy opened with one key, or null. */
@@ -142,7 +190,7 @@ export function openSessionWith(key: string, raw: string, with_: Uint8Array): st
 
 /** A sealed copy opened with a key this page holds, or null. */
 export function openSession(key: string, raw: string): string | null {
-  for (const k of openers) {
+  for (const k of [...openers, ...attempts]) {
     const opened = openSessionWith(key, raw, k);
     if (opened !== null) return opened;
   }
@@ -164,6 +212,7 @@ function farFromExpiry(json: string): boolean {
 
 /** The raw reads and writes the settle needs, set by trustStorage.ts. */
 type SessionStore = {
+  commit(key: string, value: string): void;
   /** This tab is trusted: only then does the settle touch the shared copy. */
   trusted(): boolean;
   readPlain(key: string): string | null;
@@ -189,7 +238,7 @@ export function settleStoredSession(reseal = false, pageEnds = false): void {
   if (!store || !sessionName || !sessionSealReleased() || isDemoMode()) return;
   // A tab that is not trusted keeps its own session in memory; the shared
   // copy is a trusted tab's, and its lock rule reads as off here.
-  if (!store.trusted()) return;
+  if (!store.trusted() || awaitingSessionSeal()) return;
   const name = sessionName;
   const plain = store.readPlain(name);
   const sealedRaw = store.readSealed(name);

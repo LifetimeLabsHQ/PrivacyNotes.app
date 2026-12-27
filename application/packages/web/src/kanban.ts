@@ -23,9 +23,11 @@ import {
   parseKanbanMeta,
   type KanbanBoardOptions,
 } from './calloutKeywords';
+import { completeRepeatingTaskItem } from './editorTaskReminder';
 import { stampTaskItemDone } from './editorTaskDone';
-import { taskDoneNow } from './taskDoneSyntax';
+import { taskDoneNow, type TaskDone } from './taskDoneSyntax';
 import { writtenRanges } from './changedRanges';
+import { leadingEmojiText } from './editorIconSyntax';
 import { emojiChar } from './looks/lookIconsLoader';
 import { Plugin, PluginKey, Selection, TextSelection, type EditorState, type Transaction } from '@tiptap/pm/state';
 
@@ -264,20 +266,6 @@ export function setColumnColor(tr: Transaction, boardPos: number, index: number,
   return done;
 }
 
-/** The first grapheme of a text node when it is an emoji (standard pictograph,
- *  flag sequence or keycap), else null. Used to recognize and replace a
- *  leading emoji on a Kanban board or column title. */
-const EMOJI_GRAPHEME = /^(?:\p{Extended_Pictographic}|[\u{1F1E6}-\u{1F1FF}]{2}|[#*0-9]\uFE0F?\u20E3)/u;
-const graphemeSegmenter = typeof Intl !== 'undefined' && 'Segmenter' in Intl ? new Intl.Segmenter('en', { granularity: 'grapheme' }) : null;
-
-function leadingEmojiText(text: string): string | null {
-  if (!text) return null;
-  const first = graphemeSegmenter ? graphemeSegmenter.segment(text)[Symbol.iterator]().next().value?.segment : [...text][0];
-  if (!first || !EMOJI_GRAPHEME.test(first)) return null;
-  const after = text.slice(first.length);
-  return after === '' || /^\s/.test(after) ? first : null;
-}
-
 /**
  * Puts an icon, logo or emoji (a look id: `heart`, `logo:github`, `emoji:...`)
  * at the start of the title of the callout at `pos`, followed by a space. An
@@ -285,15 +273,24 @@ function leadingEmojiText(text: string): string | null {
  * one icon. An icon or logo uses the inline icon form (`:icon[heart]`); an
  * emoji inserts as plain Unicode text so the Markdown stays portable. GitHub #752.
  */
-function setLeadIcon(tr: Transaction, pos: number, node: PMNode, id: string): boolean {
+export function setLeadIcon(tr: Transaction, pos: number, node: PMNode, id: string | null): boolean {
   const iconType = tr.doc.type.schema.nodes.inlineIcon;
   const title = node.firstChild;
   if (!iconType || title?.type.name !== 'calloutTitle') return false;
   const start = pos + 2;
-  const emoji = emojiChar(id);
   const first = title.firstChild;
+  // A regular space at the end of an otherwise empty title is trimmed on reload.
+  const separator = first ? ' ' : '\u00a0';
   const existingEmoji = first?.isText ? leadingEmojiText(first.text ?? '') : null;
 
+  if (id === null) {
+    const size = first?.type === iconType ? 1 : existingEmoji?.length;
+    if (!size) return false;
+    const separatorSize = /^[ \u00a0]/.test(title.content.cut(size).firstChild?.text ?? '') ? 1 : 0;
+    tr.delete(start, start + size + separatorSize);
+    return true;
+  }
+  const emoji = emojiChar(id);
   if (emoji) {
     const emojiNode = tr.doc.type.schema.text(emoji);
     if (first?.type === iconType) {
@@ -301,7 +298,7 @@ function setLeadIcon(tr: Transaction, pos: number, node: PMNode, id: string): bo
     } else if (existingEmoji) {
       tr.replaceWith(start, start + existingEmoji.length, emojiNode);
     } else {
-      tr.insert(start, tr.doc.type.schema.text(`${emoji} `));
+      tr.insert(start, tr.doc.type.schema.text(`${emoji}${separator}`));
     }
     return true;
   }
@@ -309,12 +306,12 @@ function setLeadIcon(tr: Transaction, pos: number, node: PMNode, id: string): bo
   const icon = iconType.create({ id });
   if (first?.type === iconType) tr.replaceWith(start, start + 1, icon);
   else if (existingEmoji) tr.replaceWith(start, start + existingEmoji.length, icon);
-  else tr.insert(start, [icon, tr.doc.type.schema.text(' ')]);
+  else tr.insert(start, [icon, tr.doc.type.schema.text(separator)]);
   return true;
 }
 
 /** The icon of column `index`, before its name. */
-export function setColumnIcon(tr: Transaction, boardPos: number, index: number, id: string): boolean {
+export function setColumnIcon(tr: Transaction, boardPos: number, index: number, id: string | null): boolean {
   const board = boardAt(tr, boardPos);
   if (!board) return false;
   let offset = boardPos + 1;
@@ -328,7 +325,7 @@ export function setColumnIcon(tr: Transaction, boardPos: number, index: number, 
 }
 
 /** The icon of the board, before its title, in place of the Kanban glyph. */
-export function setBoardIcon(tr: Transaction, boardPos: number, id: string): boolean {
+export function setBoardIcon(tr: Transaction, boardPos: number, id: string | null): boolean {
   const board = boardAt(tr, boardPos);
   return !!board && setLeadIcon(tr, boardPos, board, id);
 }
@@ -515,19 +512,22 @@ function moveCardAndPos(
   const listIndexInColumn = $pos.index($pos.depth - 1) - 1;
 
   let movedItem = item;
-  let stampDone: 'add' | 'clear' | null = null;
+  let stampDone: TaskDone | null | undefined;
   if (opts?.syncChecked !== false && boardOptionsOf(board).syncDone && place.column !== to && !isPlaceholderTask(item)) {
     const doneIdx = doneColumnIndex(board);
     if (to === doneIdx) {
       if (!item.attrs.checked) {
+        const now = taskDoneNow();
+        const completed = completeRepeatingTaskItem(tr, pos, now.day, opts?.stampDone === false ? null : now);
+        if (completed !== null) return moveCardAndPos(tr, completed, to, index, { syncChecked: false });
         movedItem = item.type.create({ ...item.attrs, checked: true }, item.content, item.marks);
-        stampDone = 'add';
+        if (opts?.stampDone !== false) stampDone = now;
       }
     } else if (place.column === doneIdx) {
       if (item.attrs.checked) {
         movedItem = item.type.create({ ...item.attrs, checked: false }, item.content, item.marks);
       }
-      stampDone = 'clear';
+      stampDone = null;
     }
   }
 
@@ -590,11 +590,7 @@ function moveCardAndPos(
     });
   }
 
-  if (movedPos !== null && stampDone === 'add' && opts?.stampDone !== false) {
-    stampTaskItemDone(tr, movedPos, taskDoneNow());
-  } else if (movedPos !== null && stampDone === 'clear') {
-    stampTaskItemDone(tr, movedPos, null);
-  }
+  if (movedPos !== null && stampDone !== undefined) stampTaskItemDone(tr, movedPos, stampDone);
   return movedPos;
 }
 

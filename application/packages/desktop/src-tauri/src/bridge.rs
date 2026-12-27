@@ -128,10 +128,18 @@ mod win_pipe {
     };
     use windows::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
 
-    /// Build a self-relative SECURITY_DESCRIPTOR with DACL `D:(A;;GA;;;<current-user-sid>)`
-    /// and open a named pipe instance with `reject_remote_clients(true)`.
+    /// Set the owner and the sole access entry to this user, even for an elevated launch.
     pub fn create_instance(name: &str, first: bool) -> Result<NamedPipeServer, String> {
-        let sddl = current_user_sddl()?;
+        let sid = current_user_sid()?;
+        create_with_descriptor(name, first, &format!("O:{sid}D:(A;;GA;;;{sid})"))
+    }
+
+    #[cfg(test)]
+    pub(super) fn legacy_instance(name: &str) -> Result<NamedPipeServer, String> {
+        create_with_descriptor(name, true, &format!("D:(A;;GA;;;{})", current_user_sid()?))
+    }
+
+    fn create_with_descriptor(name: &str, first: bool, sddl: &str) -> Result<NamedPipeServer, String> {
         let wide: Vec<u16> = OsStr::new(&sddl).encode_wide().chain(std::iter::once(0)).collect();
         let mut sd = PSECURITY_DESCRIPTOR::default();
         // SAFETY: wide is a NUL-terminated UTF-16 SDDL string and sd is a valid out-pointer freed via LocalFree below.
@@ -169,7 +177,44 @@ mod win_pipe {
         res.map_err(|e| format!("pipe: {e}"))
     }
 
-    fn current_user_sddl() -> Result<String, String> {
+    pub(super) fn owned_by_user(client: &tokio::net::windows::named_pipe::NamedPipeClient) -> bool {
+        current_user_sid().is_ok_and(|sid| owned_by_sid(client, &sid))
+    }
+
+    fn owned_by_sid(client: &tokio::net::windows::named_pipe::NamedPipeClient, user: &str) -> bool {
+        use std::os::windows::io::AsRawHandle;
+        use windows::Win32::Security::Authorization::{GetSecurityInfo, SE_KERNEL_OBJECT};
+        use windows::Win32::Security::{OWNER_SECURITY_INFORMATION, PSID};
+
+        let mut owner = PSID::default();
+        let mut sd = PSECURITY_DESCRIPTOR::default();
+        let mut text = PWSTR::null();
+        // SAFETY: the client holds the handle. The owner borrows sd, freed after conversion.
+        unsafe {
+            let handle = HANDLE(client.as_raw_handle());
+            if GetSecurityInfo(handle, SE_KERNEL_OBJECT, OWNER_SECURITY_INFORMATION, Some(&mut owner), None, None, None, Some(&mut sd)).is_err() {
+                return false;
+            }
+            let matches = !owner.0.is_null() && ConvertSidToStringSidW(owner, &mut text).is_ok()
+                && text.to_string().is_ok_and(|sid| sid == user);
+            let _ = LocalFree(Some(HLOCAL(text.0.cast())));
+            let _ = LocalFree(Some(HLOCAL(sd.0)));
+            matches
+        }
+    }
+
+    #[tokio::test]
+    async fn the_client_checks_the_listener_owner() {
+        use tokio::net::windows::named_pipe::ClientOptions;
+        let name = format!(r"\\.\pipe\app.privacynotes.bridge.{:032x}", std::process::id());
+        let server = create_instance(&name, true).unwrap();
+        let client = ClientOptions::new().open(&name).unwrap();
+        server.connect().await.unwrap();
+        assert!(owned_by_user(&client));
+        assert!(!owned_by_sid(&client, "S-1-0-0"));
+    }
+
+    fn current_user_sid() -> Result<String, String> {
         // SAFETY: Win32 token and SID buffers are sized from GetTokenInformation, CloseHandle runs on every exit, and sid_pwstr is freed via LocalFree after decoding.
         unsafe {
             let mut token = HANDLE::default();
@@ -195,9 +240,9 @@ mod win_pipe {
             let mut sid_pwstr = PWSTR::null();
             ConvertSidToStringSidW(user.User.Sid, &mut sid_pwstr)
                 .map_err(|e| format!("sid_str: {e}"))?;
-            let sid = sid_pwstr.to_string().map_err(|e| format!("sid_utf16: {e}"))?;
+            let sid = sid_pwstr.to_string().map_err(|e| format!("sid_utf16: {e}"));
             let _ = LocalFree(Some(HLOCAL(sid_pwstr.0.cast())));
-            Ok(format!("D:(A;;GA;;;{sid})"))
+            sid
         }
     }
 }
@@ -219,7 +264,7 @@ fn spawn_windows_accept_loop(core: Arc<BridgeCore>, first_server: tokio::net::wi
                             Ok(next) => { server = next; continue; }
                             Err(_) => {
                                 if core.stop() {
-                                    (core.on_auto_stopped)();
+                                    (core.on_auto_stopped)(&core);
                                 }
                                 break;
                             }
@@ -244,7 +289,7 @@ fn spawn_windows_accept_loop(core: Arc<BridgeCore>, first_server: tokio::net::wi
                         // Fatal listener failure: stop cleanly so bridge.json is removed and UI reflects Stopped.
                         drop(ready);
                         if core.stop() {
-                            (core.on_auto_stopped)();
+                            (core.on_auto_stopped)(&core);
                         }
                         break;
                     };
@@ -311,14 +356,21 @@ static STOP_GEN: AtomicU64 = AtomicU64::new(0);
 /// Stop any active bridge listener immediately (page reload, app exit, tray quit,
 /// updater exit, or `bridge_stop`). Safe to call from any thread.
 pub fn stop_now() {
-    let prev = {
-        let mut active = lock_active();
-        STOP_GEN.fetch_add(1, Ordering::SeqCst);
-        active.take()
-    };
-    if let Some(core) = prev {
+    stop_generation();
+}
+
+fn stop_generation() -> u64 {
+    let mut active = lock_active();
+    let generation = STOP_GEN.fetch_add(1, Ordering::SeqCst).wrapping_add(1);
+    // Keep the paths reserved through cleanup, including an auto-stop in progress.
+    if let Some(core) = active.take() {
         core.stop();
     }
+    generation
+}
+
+fn clear_stopped(active: &mut Option<Arc<BridgeCore>>, stopped: &BridgeCore) -> bool {
+    active.take_if(|core| std::ptr::eq(core.as_ref(), stopped) && core.is_stopped()).is_some()
 }
 
 /// Called from `on_page_load` on `PageLoadEvent::Started` for `main` only (4.4).
@@ -333,14 +385,14 @@ pub fn on_main_page_load_started(window_label: &str) {
 pub async fn bridge_start<R: Runtime>(
     app: AppHandle<R>,
     window: WebviewWindow<R>,
+    generation: Option<u64>,
 ) -> Result<(), String> {
     main_only(&window)?;
     let _guard = lifecycle_lock().lock().await;
     // Stop our own previous generation if any before starting a fresh one,
     // then snapshot STOP_GEN so any synchronous `stop_now()` during the
     // async stale probe below cancels this start before bind/install.
-    stop_now();
-    let start_gen = STOP_GEN.load(Ordering::SeqCst);
+    let start_gen = stop_generation();
 
     let (base, pointer) = paths_for(&app)?;
     #[cfg(unix)]
@@ -387,14 +439,10 @@ pub async fn bridge_start<R: Runtime>(
         let _ = app_pending.emit_to("main", EVENT_PENDING, ());
     });
     let app_stopped = app.clone();
-    let on_auto_stopped: Arc<dyn Fn() + Send + Sync> = Arc::new(move || {
-        // Clear ACTIVE if it still points to this generation.
-        let mut active = lock_active();
-        if active.as_ref().is_some_and(|c| c.is_stopped()) {
-            *active = None;
+    let on_auto_stopped = Arc::new(move |core: &BridgeCore| {
+        if clear_stopped(&mut lock_active(), core) {
+            let _ = app_stopped.emit_to("main", EVENT_STOPPED, generation);
         }
-        drop(active);
-        let _ = app_stopped.emit_to("main", EVENT_STOPPED, ());
     });
     let is_gate_open: Arc<dyn Fn() -> bool + Send + Sync> = Arc::new(crate::gate::is_open);
 

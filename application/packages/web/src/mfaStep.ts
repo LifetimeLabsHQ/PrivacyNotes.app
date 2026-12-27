@@ -75,6 +75,8 @@ export type MfaPromptRequest = {
   busy: boolean;
   error: string | null;
   allowLocalUse: boolean;
+  /** Session already satisfies MFA; this prompt only confirms a fresh action. */
+  freshConfirmation?: boolean;
 };
 type Pending = {
   view: MfaPromptRequest;
@@ -82,6 +84,7 @@ type Pending = {
   identity: string;
   factorId?: string;
   force: boolean;
+  onBackgroundDismiss?: (identity: string) => void;
   promise: Promise<void>;
   resolve: () => void;
   reject: (error: Error) => void;
@@ -89,11 +92,13 @@ type Pending = {
 let pending: Pending | null = null;
 let nextId = 0;
 let dismissedIdentity: string | null = null;
+let activeChangeChallengeId: number | null = null;
 const listeners = new Set<() => void>();
 const emit = () => { for (const listener of listeners) listener(); };
 const subscribe = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
 export function getMfaPrompt(): MfaPromptRequest | null { return pending?.view ?? null; }
 export function useMfaPrompt(): MfaPromptRequest | null { return useSyncExternalStore(subscribe, getMfaPrompt, () => null); }
+export function mfaChangeChallengeId(): number | null { return activeChangeChallengeId; }
 
 async function currentIdentity(client: SupabaseClient): Promise<string> {
   const { data, error } = await client.auth.getSession();
@@ -118,11 +123,19 @@ export async function verifyMfaCodeForSession(client: SupabaseClient, params: { 
  * calls this synchronously and never makes auth calls under Supabase's lock. */
 export function mfaSessionChanged(session: { access_token?: string; user?: { id?: string } } | null): void {
   const identity = mfaSessionIdentity(session);
-  if (pending && identity !== pending.identity) dismissMfaPrompt();
+  if (pending && identity !== pending.identity) cancelMfaPrompt();
   if (identity !== dismissedIdentity) dismissedIdentity = null;
 }
 
+// Only the caller that opened the background prompt observes a dismissal.
+// A suppressed request, joined challenge or session change never signals it.
 export function dismissMfaPrompt(): void {
+  const request = pending;
+  cancelMfaPrompt();
+  request?.onBackgroundDismiss?.(request.identity);
+}
+
+function cancelMfaPrompt(): void {
   const old = pending;
   if (!old) return;
   pending = null;
@@ -131,24 +144,48 @@ export function dismissMfaPrompt(): void {
   old.reject(new MfaCancelledError());
 }
 
+function dispatchMfaChanged(challengeId: number | null = null): void {
+  dismissedIdentity = null;
+  if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+    const previous = activeChangeChallengeId;
+    activeChangeChallengeId = challengeId;
+    try {
+      window.dispatchEvent(new Event('privacynotes:mfa-changed'));
+    } finally {
+      activeChangeChallengeId = previous;
+    }
+  }
+}
+
 /** Enrollment/removal changes the server verdict even if the token survives. */
 export function notifyMfaChanged(): void {
-  dismissedIdentity = null;
-  if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') window.dispatchEvent(new Event('privacynotes:mfa-changed'));
+  dispatchMfaChanged(null);
 }
 
 export async function ensureLevel2(
   client: SupabaseClient,
-  options: { force?: boolean; factorId?: string; allowLocalUse?: boolean; background?: boolean } = {},
+  options: {
+    force?: boolean; factorId?: string; allowLocalUse?: boolean; background?: boolean;
+    onChallenge?: (challengeId: number) => void;
+    onBackgroundDismiss?: (identity: string) => void;
+    withSessionLease?: <T>(operation: () => Promise<T>) => Promise<T>;
+  } = {},
 ): Promise<void> {
   if (isDemoMode()) return;
-  const identity = await currentIdentity(client);
+  const join = (active: Pending) => {
+    options.onChallenge?.(active.view.id);
+    return active.promise;
+  };
+  const readIdentity = () => options.withSessionLease
+    ? options.withSessionLease(() => currentIdentity(client))
+    : currentIdentity(client);
+  const identity = await readIdentity();
   if (pending?.identity === identity) {
     if (options.force && (!pending.force || pending.factorId !== options.factorId)) throw new MfaUnavailableError();
-    return pending.promise;
+    return join(pending);
   }
   const status = await fetchMfaStatus(client);
-  if (await currentIdentity(client) !== identity) throw new MfaCancelledError();
+  if (await readIdentity() !== identity) throw new MfaCancelledError();
   if (!status.available || (status.satisfied && !options.force)) return;
   if (options.force && !status.enrolled && status.satisfied) return;
   // Managed-account deletion or an invalid broker session has no factor to
@@ -156,20 +193,23 @@ export async function ensureLevel2(
   if (!status.enrolled && !status.satisfied && !status.wrong_login) throw new MfaRequiredError(status);
   if (pending?.identity === identity) {
     if (options.force && (!pending.force || pending.factorId !== options.factorId)) throw new MfaUnavailableError();
-    return pending.promise;
+    return join(pending);
   }
   if (options.background && dismissedIdentity === identity) throw new MfaCancelledError();
-  if (pending) dismissMfaPrompt();
+  if (pending) cancelMfaPrompt();
   let resolve!: () => void;
   let reject!: (error: Error) => void;
   const promise = new Promise<void>((yes, no) => { resolve = yes; reject = no; });
-  pending = {
+  const request: Pending = {
     view: { id: ++nextId, provider: status.provider, wrongLogin: status.wrong_login,
-      busy: false, error: null, allowLocalUse: options.allowLocalUse === true },
+      busy: false, error: null, allowLocalUse: options.allowLocalUse === true,
+      freshConfirmation: options.force === true && status.satisfied },
+    onBackgroundDismiss: options.background && options.allowLocalUse ? options.onBackgroundDismiss : undefined,
     client, identity, factorId: options.factorId, force: options.force === true, promise, resolve, reject,
   };
+  pending = request;
   emit();
-  return promise;
+  return join(request);
 }
 
 /** A new challenge is created for each submitted code so an expired or
@@ -201,10 +241,10 @@ export async function submitMfaCode(code: string): Promise<void> {
     dismissedIdentity = null;
     emit();
     request.resolve();
-    notifyMfaChanged();
+    dispatchMfaChanged(request.view.id);
   } catch (error) {
     if (pending !== request) return;
-    if (error instanceof MfaCancelledError) { dismissMfaPrompt(); return; }
+    if (error instanceof MfaCancelledError) { cancelMfaPrompt(); return; }
     request.view = { ...request.view, busy: false,
       error: error instanceof MfaRequiredError ? 'mfaPrompt.retry' : (error instanceof MfaUnavailableError ? 'mfaPrompt.unavailable' : (error as Error).message) };
     emit();

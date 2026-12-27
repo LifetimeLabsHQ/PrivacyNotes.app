@@ -16,7 +16,7 @@ export interface BridgePendingRequest {
 
 type TauriInvoke = <T>(cmd: string, args?: Record<string, unknown>) => Promise<T>;
 type TauriUnlisten = () => void;
-type TauriListen = (event: string, cb: () => void) => Promise<TauriUnlisten>;
+type TauriListen = (event: string, cb: (generation?: number) => void) => Promise<TauriUnlisten>;
 
 async function loadInvoke(): Promise<TauriInvoke | null> {
   if (!DESKTOP_APP || isDemoMode()) return null;
@@ -27,25 +27,37 @@ async function loadInvoke(): Promise<TauriInvoke | null> {
 async function loadListen(): Promise<TauriListen | null> {
   if (!DESKTOP_APP || isDemoMode()) return null;
   const { listen } = await import('@tauri-apps/api/event');
-  return (event, cb) => listen(event, () => cb());
+  return (event, cb) => listen<number | null>(event, ({ payload }) => cb(payload ?? undefined));
 }
 
 /** Listeners notified whenever `stopBridge()` is called so any mounted host
  *  immediately marks itself `closed` (5.2). */
-const stopHooks = new Set<() => void>();
+type StopHook = (ownRefresh: boolean) => void;
+const stopHooks = new Set<StopHook>();
 
-export function onBridgeStopping(cb: () => void): () => void {
+export function onBridgeStopping(cb: StopHook): () => void {
   stopHooks.add(cb);
   return () => stopHooks.delete(cb);
 }
 
+// Keep native transitions in invocation order across unmounts, even while
+// an import or the previous listener's startup is pending.
+let transition = Promise.resolve();
+function ordered(run: () => Promise<void>) {
+  const current = transition.then(run);
+  transition = current.catch(() => {});
+  return current;
+}
+
 /** Start the Rust bridge listener. Resolves to `{ ok: true }` or `{ ok: false, error }`. */
-export async function startBridge(): Promise<{ ok: true } | { ok: false; error: string }> {
+export async function startBridge(generation?: number): Promise<{ ok: true } | { ok: false; error: string }> {
   if (isDemoMode() || !DESKTOP_APP) return { ok: false, error: 'unavailable' };
-  const invoke = await loadInvoke();
-  if (!invoke) return { ok: false, error: 'unavailable' };
   try {
-    await invoke<void>('bridge_start');
+    await ordered(async () => {
+      const invoke = await loadInvoke();
+      if (!invoke) throw new Error('unavailable');
+      await invoke<void>('bridge_start', { generation });
+    });
     return { ok: true };
   } catch (err) {
     return { ok: false, error: typeof err === 'string' ? err : err instanceof Error ? err.message : 'failed' };
@@ -53,18 +65,20 @@ export async function startBridge(): Promise<{ ok: true } | { ok: false; error: 
 }
 
 /** Stop the Rust bridge listener and mark any live host closed. Never throws. */
-export async function stopBridge(): Promise<void> {
+export async function stopBridge(refreshing?: StopHook): Promise<void> {
   for (const cb of stopHooks) {
     try {
-      cb();
+      cb(cb === refreshing);
     } catch {
       /* continue stopping */
     }
   }
   if (isDemoMode() || !DESKTOP_APP) return;
   try {
-    const invoke = await loadInvoke();
-    if (invoke) await invoke<void>('bridge_stop');
+    await ordered(async () => {
+      const invoke = await loadInvoke();
+      if (invoke) await invoke<void>('bridge_stop');
+    });
   } catch {
     /* best effort */
   }
@@ -92,8 +106,8 @@ export async function listenBridgePending(cb: () => void): Promise<TauriUnlisten
   return listen('pn-bridge-pending', cb);
 }
 
-/** Subscribe to `pn-bridge-stopped` (no payload, 3 consecutive timeouts) from Rust. */
-export async function listenBridgeStopped(cb: () => void): Promise<TauriUnlisten> {
+/** A legacy listener stops without a generation. */
+export async function listenBridgeStopped(cb: (generation?: number) => void): Promise<TauriUnlisten> {
   const listen = await loadListen();
   if (!listen) return () => {};
   return listen('pn-bridge-stopped', cb);

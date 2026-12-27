@@ -32,7 +32,7 @@ Every option keeps your notes encrypted on your device. They differ in where you
 
 The bottom two are zero knowledge: no key to your notes exists on our server, so a court order cannot open them. The first trades that away for convenience: your phrase sits on our server under a key of ours, so a new device needs nothing but your login. If our server were ever breached, that key could be exposed.
 
-Signed in with Google, Apple or GitHub? You can switch between the first two later, in **Settings > Account > Key custody**. With a phrase-only account, the phrase always stays with you.
+Signed in with Google, Apple or GitHub? You can switch between the first two later, in **Settings > Account & sync > Key custody**. With a phrase-only account, the phrase always stays with you.
 
 > [!warning] Keep your own copy of the phrase
 > Your phrase opens your notes. With self-custody, nobody can recover a lost phrase. <span style="color: #e03131">Write it on paper today.</span>

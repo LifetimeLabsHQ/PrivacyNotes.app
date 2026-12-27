@@ -4,7 +4,7 @@ import { canStoreNoteLinks } from '../../noteLinkEdit';
 import { deriveDisplayTitle } from '../../notesViewUtils';
 import { inSpace, type folderSpaces, type SpaceView } from '../../spaces';
 import { isEligibleGraphItem } from '../graphModel';
-import type { GraphToast } from './types';
+import type { GraphModalProps, GraphToast } from './types';
 
 type SpaceOfFolderMap = ReturnType<typeof folderSpaces>;
 
@@ -27,16 +27,19 @@ export async function runUnlinkNotes(args: {
   sourceId: string;
   targetId: string;
   allowUndo: boolean;
-  onUnlinkNotes?: (sourceId: string, targetId: string) => Promise<boolean>;
-  onLinkNotes: (sourceId: string, targetId: string, suggested?: boolean) => Promise<boolean>;
+  onUnlinkNotes?: GraphModalProps['onUnlinkNotes'];
   notesById: ReadonlyMap<string, LocalNote>;
   isNoteLocked: (note: LocalNote) => boolean;
   setToast: (toast: GraphToast | null) => void;
   t: TFunction;
 }): Promise<boolean> {
-  const { sourceId, targetId, allowUndo, onUnlinkNotes, onLinkNotes, notesById, isNoteLocked, setToast, t } = args;
+  const { sourceId, targetId, allowUndo, onUnlinkNotes, notesById, isNoteLocked, setToast, t } = args;
   if (!onUnlinkNotes) return false;
-  const ok = await onUnlinkNotes(sourceId, targetId);
+  let undo: GraphToast['undo'];
+  // A docked graph can stay open while the source moves between editors.
+  const ok = await onUnlinkNotes(sourceId, targetId, allowUndo ? {
+    offerUndo: restore => { undo = unlink => unlink?.(sourceId, targetId, { restore }); },
+  } : undefined);
   const src = notesById.get(sourceId);
   const tgt = notesById.get(targetId);
   if (ok && src && tgt && isEligibleGraphItem(src, isNoteLocked) && isEligibleGraphItem(tgt, isNoteLocked)) {
@@ -45,7 +48,7 @@ export async function runUnlinkNotes(args: {
         source: deriveDisplayTitle(src, false),
         target: deriveDisplayTitle(tgt, false),
       }),
-      ...(allowUndo ? { undo: () => void onLinkNotes(sourceId, targetId, false) } : {}),
+      undo,
     });
   }
   return ok;

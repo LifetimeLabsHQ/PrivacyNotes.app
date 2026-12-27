@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { isDemoMode } from './demo';
+import { APP_VERSION_PLATFORMS, fetchPlatformVersions, type VersionPlatform } from './updates/platformVersions.ts';
 
 /**
  * Single source of truth for PrivacyNotes native app download URLs, per-platform
@@ -59,20 +59,6 @@ export const LINUX_BUILDS: Record<LinuxArch, { appimage: string; deb: string; de
   },
 };
 
-/**
- * Per-platform "latest release" manifests. Platform versions drift on purpose,
- * so each tile reads its own manifest.
- */
-const VERSION_MANIFEST_URLS = {
-  macOS: 'https://releases.privacynotes.app/u/darwin-aarch64/latest.json',
-  Windows: 'https://releases.privacynotes.app/u/windows-x86_64/latest.json',
-  Linux: 'https://releases.privacynotes.app/u/linux-x86_64/latest.json',
-  iOS: 'https://releases.privacynotes.app/ios/latest.json',
-  Android: 'https://releases.privacynotes.app/android/latest.json',
-  Play: 'https://releases.privacynotes.app/play/latest.json',
-} as const;
-
-type VersionPlatform = keyof typeof VERSION_MANIFEST_URLS;
 export type DownloadOs = 'macOS' | 'Windows' | 'Linux' | 'iOS' | 'Android';
 
 /** Best-effort detection of the current OS so Settings > Downloads highlights it. */
@@ -88,25 +74,14 @@ export function detectCurrentOs(): DownloadOs | null {
 }
 
 /** Latest released version per platform, filled in as each manifest loads.
- *  Makes zero network requests in demo mode or when `enabled` is false. */
+ *  Only enabled official builds outside the demo read these manifests. */
 export function usePlatformVersions(enabled: boolean): Partial<Record<VersionPlatform, string>> {
   const [versions, setVersions] = useState<Partial<Record<VersionPlatform, string>>>({});
   useEffect(() => {
-    if (!enabled || isDemoMode()) return;
-    let cancelled = false;
-    for (const [platform, url] of Object.entries(VERSION_MANIFEST_URLS) as [VersionPlatform, string][]) {
-      fetch(url)
-        .then((res) => (res.ok ? res.json() : null))
-        .then((manifest: unknown) => {
-          const version = (manifest as { version?: unknown } | null)?.version;
-          if (cancelled || typeof version !== 'string') return;
-          setVersions((prev) => ({ ...prev, [platform]: version.replace(/^v/, '') }));
-        })
-        .catch(() => {});
-    }
-    return () => {
-      cancelled = true;
-    };
+    if (!enabled) return;
+    return fetchPlatformVersions(APP_VERSION_PLATFORMS, (platform, version) => {
+      setVersions((prev) => ({ ...prev, [platform]: version }));
+    });
   }, [enabled]);
   return versions;
 }

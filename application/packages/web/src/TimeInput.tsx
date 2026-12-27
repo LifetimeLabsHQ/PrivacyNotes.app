@@ -54,6 +54,7 @@ export function TimeInput({ value, onCommit, onDraft, label, className, day, cle
   const wrapRef = useRef<HTMLSpanElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const scrollTargetRef = useRef<HTMLButtonElement>(null);
+  const picking = useRef(false);
   const commitRef = useRef<(raw: string | null) => void>(() => {});
 
   const commitRaw = (raw: string | null) => {
@@ -110,7 +111,10 @@ export function TimeInput({ value, onCommit, onDraft, label, className, day, cle
     onDraft?.(null);
     setOpen(false);
     if (slot !== (value ?? null)) onCommit(slot);
-    ref.current?.blur();
+    // The synchronous blur still sees the draft from before this click.
+    picking.current = true;
+    try { ref.current?.blur(); }
+    finally { picking.current = false; }
   }
 
   const shared = {
@@ -123,7 +127,7 @@ export function TimeInput({ value, onCommit, onDraft, label, className, day, cle
       onDraft?.((native ? nativeTimeCommit(raw, false) : parseTimeLabel(raw)) ?? null);
     },
     onBlur: () => {
-      commit();
+      if (!picking.current) commit();
       setOpen(false);
     },
     onKeyDown: (e: KeyboardEvent<HTMLInputElement>) => {

@@ -21,8 +21,16 @@ extension FillCrypto {
   public static func sealFillCopy(
     _ payload: FillCopyPayload,
     fillKey: Data,
+    pending: Bool = false
+  ) throws -> Data {
+    try sealFillCopy(payload, fillKey: fillKey, pending: pending, fixedNonce: nil)
+  }
+
+  static func sealFillCopy(
+    _ payload: FillCopyPayload,
+    fillKey: Data,
     pending: Bool = false,
-    fixedNonce: Data? = nil
+    fixedNonce: Data?
   ) throws -> Data {
     guard fillKey.count == 32 else { throw FillCryptoError.invalidKeyLength }
     guard payload.v == 1 else { throw FillCryptoError.invalidEnvelope }
@@ -31,8 +39,10 @@ extension FillCrypto {
 
     let encoder = JSONEncoder()
     encoder.outputFormatting = [.withoutEscapingSlashes]
-    let json = try encoder.encode(payload)
-    let padded = try padJsonBytes(json)
+    var json = try encoder.encode(payload)
+    defer { zeroize(&json) }
+    var padded = try padJsonBytes(json)
+    defer { zeroize(&padded) }
     return try sealFillCopyRaw(
       paddedPlaintext: padded,
       account: payload.account,
@@ -46,8 +56,17 @@ extension FillCrypto {
     paddedPlaintext: Data,
     account: String,
     fillKey: Data,
+    pending: Bool = false
+  ) throws -> Data {
+    try sealFillCopyRaw(paddedPlaintext: paddedPlaintext, account: account, fillKey: fillKey, pending: pending, fixedNonce: nil)
+  }
+
+  static func sealFillCopyRaw(
+    paddedPlaintext: Data,
+    account: String,
+    fillKey: Data,
     pending: Bool = false,
-    fixedNonce: Data? = nil
+    fixedNonce: Data?
   ) throws -> Data {
     guard fillKey.count == 32 else { throw FillCryptoError.invalidKeyLength }
     guard paddedPlaintext.count <= maxPlaintextBytes else { throw FillCryptoError.payloadTooLarge }
@@ -78,13 +97,13 @@ extension FillCrypto {
   ) throws -> FillCopyPayload {
     guard fillKey.count == 32 else { throw FillCryptoError.invalidKeyLength }
     guard bin.count >= 5 + 12 + 16 else { throw FillCryptoError.invalidEnvelope }
-    guard bin.prefix(4) == magic, bin[4] == version else { throw FillCryptoError.invalidEnvelope }
+    guard bin.prefix(4) == magic, bin[bin.startIndex + 4] == version else { throw FillCryptoError.invalidEnvelope }
     let plainSize = bin.count - 5 - 12 - 16
     guard plainSize <= maxPlaintextBytes else { throw FillCryptoError.payloadTooLarge }
 
-    let nonceBytes = bin.subdata(in: 5..<17)
-    let ciphertext = bin.subdata(in: 17..<(bin.count - 16))
-    let tag = bin.subdata(in: (bin.count - 16)..<bin.count)
+    let nonceBytes = bin.dropFirst(5).prefix(12)
+    let ciphertext = bin.dropFirst(17).dropLast(16)
+    let tag = bin.suffix(16)
     let aad = try fillCopyAad(account: account, pending: pending)
 
     let box: AES.GCM.SealedBox

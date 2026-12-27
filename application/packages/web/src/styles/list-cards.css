@@ -1,18 +1,3 @@
-/* ── Grid card mini layout (narrow panel) ─────────────────────────────
-   NoteCard normally shows a boxed type icon plus a single-line (truncated)
-   title. When the LIST PANEL is narrow it switches to a compact form: the
-   type icon moves inline so the title can wrap up to 3 lines instead of
-   truncating, the preview drops to one line, and spacing tightens.
-
-   Gated by the same `pn-list` container as the column count above, NOT by
-   the viewport and NOT by whether the editor is docked. Two earlier hooks
-   (`.pn-notes-grid--docked`, keyed on a note being selected, and a
-   `max-width: 640px` viewport media query) carried byte-identical rules and
-   both asked the wrong question: docked said "mini" on a 1490px panel with
-   roomy 282px tiles, while identical 281px tiles in a 6-column full-width
-   grid stayed full-size. The panel's own width is the only thing that knows
-   whether a tile is actually cramped - a phone (panel = viewport) and a
-   genuinely squeezed docked panel both land under this line on their own. */
 /* Replace the WebView's default gray tap flash with each item's own active tint. */
 .pn-row,
 .pn-card {
@@ -55,28 +40,9 @@
 .pn-card-glyph {
   vertical-align: -2px;
 }
-/* Per-item actions (bookmarks' pencil/trash pair, the derived rows' open-note /
-   save-bookmark pair) rest invisible and fade in when the pointer - or the
-   keyboard, via :focus-within - reaches the row or the tile. A list of saved
-   links is read far more often than it is edited, and two buttons per item read
-   as clutter on every one of them.
-
-   They keep their place in the layout either way (opacity, not display), so a
-   title truncates at the same word whether or not the pointer is there, and
-   nothing reflows on hover. `pointer-events: none` while invisible keeps a
-   click landing on the row itself, which opens the link.
-
-   Hover-capable pointers ONLY: a phone has no hover, so touch keeps every
-   button visible at all times - a control that needs a hover there is a control
-   that does not exist. The mini grid moves this cluster into the tile's corner
-   (the rule right below); the list rows keep theirs in the flow. */
-/* Row and tile action clusters (BookmarkRowActions, DerivedLinkItem).
-   The primary Open button stays visible at rest on both desktop and touch so
-   launching a bookmark is always one click/tap away without making row clicks
-   open the browser by mistake (#981, #1027). Secondary desktop actions
-   (.pn-action-hover: delete, source note, save-as-bookmark) sit outside the
-   flow to the start of the always-visible button and fade in on hover or
-   :focus-within, so the row title never shifts or reflows. */
+/* Keep Open visible so a bookmark can launch in one tap without making
+   the entire row open a browser. On desktop, secondary actions overlay
+   the title on hover or focus to avoid shifting it. */
 .pn-row-actions,
 .pn-card-actions {
   position: relative;
@@ -299,14 +265,29 @@
        inline spacer, text-indent adds no break opportunity, so a long unbreakable
        title still fills line 1 instead of orphaning the glyph on its own line. */
     display: block;
-    text-indent: 21px;
+    text-indent: var(--pn-glyph-gap, 21px);
     white-space: normal;
     overflow: visible;
     overflow-wrap: anywhere;
   }
+  /* An assigned icon and a mood share the first line of a journal tile. */
+  .pn-notes-grid .pn-card-glyph + .pn-card-mood {
+    inset-inline-start: 21px;
+  }
+  .pn-notes-grid .pn-card-title:has(.pn-card-glyph + .pn-card-mood) .pn-card-titletext {
+    --pn-glyph-gap: 42px;
+  }
   /* A compact tile has no glyph, so its title starts at the edge. */
   .pn-notes-grid .pn-card-title--bare .pn-card-titletext {
+    --pn-glyph-gap: 0px;
+  }
+  /* The icon and action buttons follow the tile. When the title reads
+     the other way, its first-line indent would clear the wrong edge. */
+  .pn-notes-grid .pn-card:dir(ltr) .pn-card-titletext:dir(rtl),
+  .pn-notes-grid .pn-card:dir(rtl) .pn-card-titletext:dir(ltr) {
     text-indent: 0;
+    padding-inline-end: var(--pn-glyph-gap, 21px);
+    --pn-action-side: inline-start;
   }
   .pn-notes-grid .pn-card-preview {
     -webkit-line-clamp: 2;
@@ -328,7 +309,7 @@
   }
   .pn-notes-grid .pn-card:has(.pn-card-actions) .pn-card-titletext::before {
     content: '';
-    float: inline-end;
+    float: var(--pn-action-side, inline-end);
     width: calc(var(--pn-act-end) + var(--pn-act-w) + 4px - var(--pn-pad));
     height: 26px;
   }
@@ -379,37 +360,20 @@
    branches ran together into one column of folder rows. Top level only -
    nested washes stack into mud. */
 .pn-ftree-branch {
-  /* Negative margin plus equal padding: the wash grows outward without
-     moving a single row, so a tinted branch still lines up with the
-     untinted ones above and below it. Without the padding the guide line
-     ran 12px from the wash's edge and the bracket's rounded corner landed
-     exactly ON its bottom edge, where two curves an inch apart read as one
-     smudge (reported 2026-08-27). */
+  /* Extend the tint past the guide without shifting the rows. */
   margin-inline: -6px;
   padding-inline: 6px;
   padding-block: 3px 7px;
   border-radius: 8px;
-  /* Not one alpha for both themes: a light wash on a dark rail lifts at 3%,
-     while 3% black on a near-white rail is invisible at arm's length
-     (compared side by side on 2026-08-27). The dark value is the quieter one
-     because the light text it washes with is the brighter ink. */
+  /* Light text needs less opacity to tint a dark sidebar. */
   background: rgb(var(--pn-text) / 0.05);
 }
 :root.dark .pn-ftree-branch {
   background: rgb(var(--pn-text) / 0.03);
 }
 
-/* The guide line turns a corner at the bottom, so a branch has a visible END
-   as well as a visible left edge. A bare vertical line says "these rows are
-   nested" and stops saying anything at all where the nesting stops, which in a
-   tree with several open branches leaves the reader counting indents to find
-   where one folder's contents finish (reported 2026-08-27).
-
-   Drawn as one pseudo-element rather than borders on the group, so the turn can
-   be a short 10px stub with a rounded corner instead of a full-width rule
-   underlining the last child - a horizontal line the width of a row reads as a
-   separator between rows, which is the opposite of what this says. Logical
-   properties throughout, so it mirrors in Arabic for free. */
+/* A short turn marks the end of a branch without drawing a divider
+   under its last child. */
 .pn-ftree-group {
   position: relative;
 }
@@ -474,6 +438,12 @@
 .pn-row:has(.pn-cover-fade),
 .pn-card:has(.pn-cover-fade) {
   isolation: isolate;
+  --color-pn-muted: var(--color-pn-soft);
+}
+/* The selection and hover tints alone can overwhelm a small type glyph
+   before the photo starts. Keep the list surface under the entire row. */
+.pn-on-tint:has(> .pn-cover-fade) {
+  background-image: linear-gradient(rgb(var(--pn-surface-1) / 20%), rgb(var(--pn-surface-1) / 20%));
 }
 .pn-cover-fade {
   position: absolute;
@@ -483,9 +453,15 @@
   z-index: -1;
   overflow: hidden;
   pointer-events: none;
-  opacity: 0.5;
+  /* Mix the photo with the list surface first, so its brightest and darkest
+     pixels cannot stack at full strength with the selection and hover tints. */
+  background-color: var(--color-surface-1);
+  opacity: 0.8;
   -webkit-mask-image: linear-gradient(to right, transparent, #000 80%);
   mask-image: linear-gradient(to right, transparent, #000 80%);
+}
+.pn-cover-fade img {
+  opacity: 0.12;
 }
 [dir='rtl'] .pn-cover-fade {
   -webkit-mask-image: linear-gradient(to left, transparent, #000 80%);
@@ -532,4 +508,51 @@
   .pn-notes-grid .pn-card--select > .pn-cover-top {
     margin-inline-start: -36px;
   }
+}
+
+/* A solid pair stays readable over row tints and photo tiles. Padding would
+   change where titles truncate and which tags fit when a search starts. */
+.pn-search-mark {
+  background: #ffe18a; /* theme-ok: find highlight over arbitrary item colors */
+  color: #291c05; /* theme-ok: paired with the find highlight in both modes */
+  border-radius: 2px;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+:root.dark .pn-search-mark {
+  background: #f4bf54; /* theme-ok: softer find highlight on dark surfaces */
+}
+/* "Showing close matches for ...": the list shows what the query was read as. */
+.pn-search-close {
+  color: rgb(var(--pn-accent));
+}
+/* A preview led by its source ("Matched by meaning", "PDF · p. 3"): the badge
+   on a compact line of its own, cut with an ellipsis when it is long, and the
+   snippet on the line below, so the marked word stays in view in a narrow row
+   or tile. */
+.pn-preview-badge,
+.pn-preview-snippet {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pn-preview-badge {
+  margin-block-end: 2px;
+}
+.pn-preview-badge-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* A tile wraps its snippet onto the lines under the badge, one line more than
+   its plain preview, so the marked word is never cut on a narrow tile. */
+.pn-card-preview > .pn-preview-snippet {
+  white-space: normal;
+}
+.pn-card-preview:not(.pn-preview-long):has(> .pn-preview-badge),
+.pn-notes-grid .pn-card-preview:not(.pn-preview-long):has(> .pn-preview-badge) {
+  -webkit-line-clamp: 3;
 }

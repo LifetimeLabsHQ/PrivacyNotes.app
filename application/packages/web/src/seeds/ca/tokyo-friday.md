@@ -12,7 +12,7 @@ El tren cap a la ciutat va ser el primer que em va sorprendre. Ningú no parlava
 > [!warning] Nota per a mi
 > No fer la migdiada. Aguantar fins a les nou o s'espatlla tota la setmana.
 
-Vaig sopar en un carreró darrere de l'estació, en un lloc de sis seients. No hi havia carta en anglès, així que vaig assenyalar una foto de la paret. Va arribar tsukemen: fideus freds que es sucen en brou calent.
+Vaig sopar en un carreró darrere de l'estació, en un lloc de sis seients. No hi havia carta en anglès, així que vaig assenyalar una foto de la paret. Va arribar tsukemen: fideus freds que es suquen en brou calent.
 
 - [x] Sobreviure al vol
 - [x] Trobar l'hotel

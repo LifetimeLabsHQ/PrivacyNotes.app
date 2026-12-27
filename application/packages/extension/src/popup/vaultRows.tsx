@@ -1,41 +1,28 @@
+import { ProviderName } from '@web/ProviderName';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { generateTotpCode, parseTotpInput, totpSecondsRemaining } from '@notes/shared';
-import type { BookmarkCopyEntry, CardCopyEntry, CopyEntry, IdentityCopyEntry, LoginCopyEntry, SshKeyCopyEntry } from '@notes/shared/extension';
+import type { BookmarkCopyEntry, CardCopyEntry, CopyEntry, CustomCopyEntry, IdentityCopyEntry, LoginCopyEntry, SshKeyCopyEntry } from '@notes/shared/extension';
+import { vendorHost } from '@web/customBody';
+import { customPresetBadgeKey, singleLicenseKeyField } from '@web/customPresets';
+import { customPresetGlyph } from '@web/customPresetIcons';
 import { identityAddressText, identityFullName, identitySubtitle } from '@web/identityBody';
-import { ArrowSquareOut, Check, Copy, CreditCard, DotsThreeOutlineVertical, Envelope, Fingerprint, GlobeSimple, IdentificationCard, Key, LinkSimple, MapPin, NotePencil, PencilSimple, PushPin, Terminal, Textbox, User } from '@web/icons';
+import { ArrowSquareOut, Check, Copy, CreditCard, Envelope, Fingerprint, GlobeSimple, IdentificationCard, Key, MapPin, NotePencil, PencilSimple, PushPin, Terminal, Textbox, User } from '@web/icons';
 import { HoverLabel } from '@web/HoverLabel';
 import { IconButton } from '@web/ui/Button';
 import { Badge } from '@web/ui/feedback';
 import { groupTotpCode } from '@web/TotpRing';
-import type { ContextMenuItem } from '@web/ContextMenu';
 import { toLocalIso } from '@web/localDate';
 import { cardExpiryDayFromParts, vaultExpiryStatus } from '@web/vaultExpiry';
 import { VaultExpiryBadge } from '@web/VaultExpiryBadge';
 import { shortcutUrl } from '../logins';
 import { isPendingItem, type PendingSyncState } from '../pending';
 import { displayHost } from '../favicon';
-import { openUrl, Tile, type OpenMenu } from './vaultShared';
+import { openUrl, Tile } from './vaultShared';
 import { TOTP_RED_S, TotpBar, useSecondTick } from '../../entrypoints/popup/TotpBar';
 import { useViewPrefs } from '../../entrypoints/popup/SettingsView';
 
 export type Copy = (value: string, done: string, secret?: boolean) => Promise<boolean>;
-
-/** The row menu (More options and right-click) is hidden for now, since it
- *  may not be useful. True brings both back. */
-const ROW_MENU = false;
-
-/** The row's right-click: the item in the app, its shortcut, its site. */
-function rowMenu(entry: CopyEntry, t: (k: string) => string, copy: Copy, code?: string | null): ContextMenuItem[] {
-  // The site has its own button on the row, so the menu does not repeat it.
-  const items: ContextMenuItem[] = [
-    ...(code ? [{ label: t('logins.copyCode'), icon: <Copy />, onSelect: () => void copy(code, t('logins.codeCopied')) }] : []),
-    { label: t('vault.copyShortcut'), icon: <LinkSimple />, onSelect: () => void copy(shortcutUrl(entry.item), t('vault.shortcutCopied'), false) },
-    { label: t('vault.openInApp'), icon: <ArrowSquareOut />, onSelect: () => openUrl(shortcutUrl(entry.item)) },
-  ];
-  if (entry.kind === 'bookmark' && entry.note) items.push({ label: t('editor:noteLink.open'), icon: <NotePencil />, onSelect: () => openUrl(shortcutUrl(entry.note!)) });
-  return items;
-}
 
 /** The site a row opens: a login's first web address, a bookmark's page.
  *  Only an http or https address: a bookmark's is any text. */
@@ -90,22 +77,18 @@ function FillTool({ onFill, keys }: { onFill: () => Promise<void>; keys?: string
 // adds a second line under them: its site under the username, and the 2FA
 // block under the tools, as wide as the tools or as its own one line,
 // whichever is wider; the words give way.
-function Row({ entry, tile, title, titleEnd, meta, tools, sub, side, copy, menu, code, pendingState, onOpen }: {
+function Row({ entry, tile, title, titleEnd, meta, tools, sub, side, pendingState, onOpen }: {
   entry: CopyEntry;
   tile: ReactNode;
   title: string;
   /** After the title: a login's passkey mark. */
   titleEnd?: ReactNode;
-  meta: string;
+  meta: ReactNode;
   tools: ReactNode;
   /** A second line under the words: a login's site. */
   sub?: ReactNode;
   /** Under the tools: a login's 2FA block. */
   side?: ReactNode;
-  copy: Copy;
-  menu: OpenMenu;
-  /** A 2FA code the row does not show: its menu copies it. */
-  code?: string | null;
   /** Sync status when this row carries a local pending add or edit overlay. */
   pendingState?: PendingSyncState;
   /** Open the read-only detail view for this vault item. */
@@ -113,10 +96,9 @@ function Row({ entry, tile, title, titleEnd, meta, tools, sub, side, copy, menu,
 }) {
   const { t } = useTranslation('extension');
   const site = siteOf(entry);
-  const items = () => rowMenu(entry, t, copy, code);
   const expiryDay = entry.kind === 'card'
     ? cardExpiryDayFromParts(entry.expMonth, entry.expYear)
-    : entry.kind === 'login' || entry.kind === 'ssh' || entry.kind === 'identity'
+    : entry.kind === 'login' || entry.kind === 'ssh' || entry.kind === 'identity' || entry.kind === 'custom'
       ? (entry.expires ?? null)
       : null;
   const expiryStatus = expiryDay ? vaultExpiryStatus(expiryDay, toLocalIso(new Date())) : null;
@@ -141,7 +123,7 @@ function Row({ entry, tile, title, titleEnd, meta, tools, sub, side, copy, menu,
     </>
   );
   return (
-    <li className="group/row grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-0.5 rounded-lg border border-divider bg-surface-2 px-2.5 py-2 shadow-xs transition-colors hover:border-accent/40" onContextMenu={ROW_MENU ? (e) => { e.preventDefault(); menu(e, items()); } : undefined}>
+    <li className="group/row grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-0.5 rounded-lg border border-divider bg-surface-2 px-2.5 py-2 shadow-xs transition-colors hover:border-accent/40">
       {/* The icon opens the site when there is one, or the item view otherwise. */}
       {site ? (
         <button type="button" tabIndex={-1} aria-label={t('logins.openSite')} onClick={() => openUrl(site)} className="shrink-0 rounded-md cursor-pointer hover:opacity-80">
@@ -170,19 +152,6 @@ function Row({ entry, tile, title, titleEnd, meta, tools, sub, side, copy, menu,
             <ArrowSquareOut aria-hidden="true" />
           </IconButton>
         )}
-        {ROW_MENU && (
-          <IconButton
-            label={t('vault.moreOptions')}
-            aria-haspopup="menu"
-            className={ROW_ICON_BTN}
-            onClick={(e) => {
-              const r = e.currentTarget.getBoundingClientRect();
-              menu({ clientX: r.left, clientY: r.bottom + 4 }, items());
-            }}
-          >
-            <DotsThreeOutlineVertical aria-hidden="true" />
-          </IconButton>
-        )}
       </div>
       {(sub || side) && (
         <>
@@ -203,7 +172,7 @@ function loginDisplayUser(login: LoginCopyEntry): string {
   return '';
 }
 
-export function LoginRow({ login, copy, menu, onFill, fillKeys, savedFor, pendingState, onView, onEdit }: { login: LoginCopyEntry; copy: Copy; menu: OpenMenu; onFill?: () => Promise<void>; fillKeys?: string; savedFor?: string; pendingState?: PendingSyncState; onView?: () => void; onEdit?: () => void }) {
+export function LoginRow({ login, copy, onFill, fillKeys, savedFor, pendingState, onView, onEdit }: { login: LoginCopyEntry; copy: Copy; onFill?: () => Promise<void>; fillKeys?: string; savedFor?: string; pendingState?: PendingSyncState; onView?: () => void; onEdit?: () => void }) {
   const { t } = useTranslation('extension');
   const { showTotp, totpBar } = useViewPrefs();
   const totp = login.totp ? parseTotpInput(login.totp) : null;
@@ -216,13 +185,29 @@ export function LoginRow({ login, copy, menu, onFill, fillKeys, savedFor, pendin
   // which site it was saved for, on the line under the username.
   const saved = savedFor ? t('logins.savedFor', { site: savedFor }) : '';
   const twoFa = !!totp && showTotp;
-  const under = user ? saved || (site && twoFa ? site : '') : '';
+  const under = user || login.signIn ? saved || (site && twoFa ? site : '') : '';
+  // Authenticator-only entries have no site to pair with a second line.
+  const compact = !login.urls.length && !login.password && !saved;
+  const codeBlock = totp && showTotp && code ? (
+    <div className={compact ? 'ms-1.5' : undefined}>
+      <div className="flex h-8 items-center gap-2 whitespace-nowrap text-small">
+        <Badge tone="info">{t('security:modal.tabTwoFactor')}</Badge>
+        {/* The code takes the room between the tag and Copy and sits
+            in its middle, however wide the tools make the block. */}
+        <span className={`flex-1 text-center font-mono font-medium tabular-nums ${left <= TOTP_RED_S ? 'text-danger' : 'text-pn'}`} dir="ltr">{groupTotpCode(code)}</span>
+        <span>
+          <CopyTool label={t('logins.copyCode')} done={t('logins.codeCopied')} value={code} copy={copy}><Copy aria-hidden="true" /></CopyTool>
+        </span>
+      </div>
+      {totpBar && <TotpBar period={totp.period} now={now} className="mt-0.5" />}
+    </div>
+  ) : undefined;
   return (
     <Row
       entry={login}
       pendingState={pendingState}
       onOpen={onView}
-      tile={<Tile url={login.urls[0]} letter={login.name || user} glyph={login.urls[0] ? undefined : <GlobeSimple />} />}
+      tile={<Tile url={login.urls[0]} letter={login.name || user} glyph={login.urls[0] || (compact && totp) ? undefined : <GlobeSimple />} />}
       title={login.name || user}
       titleEnd={login.passkeys?.length ? (
         <HoverLabel label={t('notes:vaultPasskey.hasPasskey')} inline>
@@ -233,19 +218,20 @@ export function LoginRow({ login, copy, menu, onFill, fillKeys, savedFor, pendin
       // only beside a 2FA block, where it fills the line's empty start (alone
       // it looks orphaned), or as "Saved for" when the
       // login matches this page only through an equivalent domain.
-      meta={user || saved || site}
+      meta={login.signIn ? (
+        <span className="flex items-center gap-1.5">
+          <ProviderName provider={login.signIn} />
+          {user && <span className="truncate" dir="auto">{user}</span>}
+        </span>
+      ) : user || saved || site}
       sub={under ? (
         <div className={twoFa ? 'flex h-8 items-center text-meta text-pn-muted' : 'text-meta text-pn-muted'} dir="auto">
           <span className="block truncate">{under}</span>
         </div>
       ) : undefined}
-      copy={copy}
-      menu={menu}
-      code={showTotp ? null : code}
       tools={
         <>
           {onFill && <FillTool onFill={onFill} keys={fillKeys} />}
-          {/* Edit beside the tools; the row menu stays off (owner, 2026-11-12; passkeys.md section 6). */}
           {onEdit && (
             <IconButton label={t('common:actions.edit')} className={ROW_ICON_BTN} onClick={onEdit}>
               <PencilSimple aria-hidden="true" />
@@ -253,31 +239,15 @@ export function LoginRow({ login, copy, menu, onFill, fillKeys, savedFor, pendin
           )}
           {user && <CopyTool label={t('auth:loginForm.copyUsername')} done={t('logins.usernameCopied')} value={user} copy={copy}><User aria-hidden="true" /></CopyTool>}
           {login.password && <CopyTool label={t('auth:loginForm.copyPassword')} done={t('logins.passwordCopied')} value={login.password} copy={copy}><Key aria-hidden="true" /></CopyTool>}
+          {compact && codeBlock}
         </>
       }
-      // The 2FA block under the tools: a "2FA" tag so the number says what
-      // it is, the code on one line, and Copy under the open button. Under
-      // it a 2px bar drains over the code's period, red in the last 5
-      // seconds.
-      side={totp && showTotp && code ? (
-        <div>
-          <div className="flex h-8 items-center gap-2 whitespace-nowrap text-small">
-            <Badge tone="info">{t('security:modal.tabTwoFactor')}</Badge>
-            {/* The code takes the room between the tag and Copy and sits
-                in its middle, however wide the tools make the block. */}
-            <span className={`flex-1 text-center font-mono font-medium tabular-nums ${left <= TOTP_RED_S ? 'text-danger' : 'text-pn'}`} dir="ltr">{groupTotpCode(code)}</span>
-            <span>
-              <CopyTool label={t('logins.copyCode')} done={t('logins.codeCopied')} value={code} copy={copy}><Copy aria-hidden="true" /></CopyTool>
-            </span>
-          </div>
-          {code && totpBar && <TotpBar period={totp.period} now={now} className="mt-0.5" />}
-        </div>
-      ) : undefined}
+      side={compact ? undefined : codeBlock}
     />
   );
 }
 
-export function CardRow({ card, copy, menu, pendingState, onView, onEdit }: { card: CardCopyEntry; copy: Copy; menu: OpenMenu; pendingState?: PendingSyncState; onView?: () => void; onEdit?: () => void }) {
+export function CardRow({ card, copy, onFill, pendingState, onView, onEdit }: { card: CardCopyEntry; copy: Copy; onFill?: () => Promise<void>; pendingState?: PendingSyncState; onView?: () => void; onEdit?: () => void }) {
   const { t } = useTranslation('extension');
   const last4 = card.number.replace(/\D/g, '').slice(-4);
   const expiry = card.expMonth && card.expYear ? `${card.expMonth}/${card.expYear.slice(-2)}` : '';
@@ -289,10 +259,9 @@ export function CardRow({ card, copy, menu, pendingState, onView, onEdit }: { ca
       tile={<Tile letter={card.name} glyph={<CreditCard />} />}
       title={card.name || card.holder}
       meta={[card.network, last4 ? `•••• ${last4}` : '', expiry].filter(Boolean).join(' · ')}
-      copy={copy}
-      menu={menu}
       tools={
         <>
+          {onFill && <FillTool onFill={onFill} />}
           {onEdit && (
             <IconButton label={t('common:actions.edit')} className={ROW_ICON_BTN} onClick={onEdit}>
               <PencilSimple aria-hidden="true" />
@@ -307,7 +276,7 @@ export function CardRow({ card, copy, menu, pendingState, onView, onEdit }: { ca
   );
 }
 
-export function IdentityRow({ identity, copy, menu, onFill, pendingState, onView, onEdit }: { identity: IdentityCopyEntry; copy: Copy; menu: OpenMenu; onFill?: () => Promise<void>; pendingState?: PendingSyncState; onView?: () => void; onEdit?: () => void }) {
+export function IdentityRow({ identity, copy, onFill, pendingState, onView, onEdit }: { identity: IdentityCopyEntry; copy: Copy; onFill?: () => Promise<void>; pendingState?: PendingSyncState; onView?: () => void; onEdit?: () => void }) {
   const { t } = useTranslation('extension');
   const fullName = identityFullName(identity);
   const address = identityAddressText(identity);
@@ -321,8 +290,6 @@ export function IdentityRow({ identity, copy, menu, onFill, pendingState, onView
       tile={<Tile letter={title} glyph={<IdentificationCard />} />}
       title={title}
       meta={meta}
-      copy={copy}
-      menu={menu}
       tools={
         <>
           {onFill && <FillTool onFill={onFill} />}
@@ -339,7 +306,7 @@ export function IdentityRow({ identity, copy, menu, onFill, pendingState, onView
   );
 }
 
-export function SshKeyRow({ sshKey, copy, menu, pendingState, onView, onEdit }: { sshKey: SshKeyCopyEntry; copy: Copy; menu: OpenMenu; pendingState?: PendingSyncState; onView?: () => void; onEdit?: () => void }) {
+export function SshKeyRow({ sshKey, copy, pendingState, onView, onEdit }: { sshKey: SshKeyCopyEntry; copy: Copy; pendingState?: PendingSyncState; onView?: () => void; onEdit?: () => void }) {
   const { t } = useTranslation('extension');
   const showLabel = sshKey.label && sshKey.label !== sshKey.name ? sshKey.label : '';
   return (
@@ -350,8 +317,6 @@ export function SshKeyRow({ sshKey, copy, menu, pendingState, onView, onEdit }: 
       tile={<Tile letter={sshKey.name} glyph={<Terminal />} />}
       title={sshKey.name}
       meta={[sshKey.host, showLabel, sshKey.keyType, sshKey.fingerprint].filter(Boolean).join(' · ')}
-      copy={copy}
-      menu={menu}
       tools={
         <>
           {onEdit && (
@@ -366,7 +331,40 @@ export function SshKeyRow({ sshKey, copy, menu, pendingState, onView, onEdit }: 
   );
 }
 
-export function BookmarkRow({ bookmark, copy, menu }: { bookmark: BookmarkCopyEntry; copy: Copy; menu: OpenMenu }) {
+export function CustomRow({ custom, copy, pendingState, onView, onEdit }: { custom: CustomCopyEntry; copy: Copy; pendingState?: PendingSyncState; onView?: () => void; onEdit?: () => void }) {
+  const { t } = useTranslation('extension');
+  const title = custom.name || t('shell:vaultItem.untitledCustom');
+  const host = custom.website ? vendorHost(custom.website) : '';
+  const meta = [t(customPresetBadgeKey(custom.preset)), host].filter(Boolean).join(' · ');
+  const licenseKey = singleLicenseKeyField(custom.preset, custom.fields ?? []);
+  const PresetGlyph = customPresetGlyph(custom.preset);
+  return (
+    <Row
+      entry={custom}
+      pendingState={pendingState}
+      onOpen={onView}
+      tile={<Tile letter={title} glyph={<PresetGlyph size={15} />} />}
+      title={title}
+      meta={meta}
+      tools={
+        <>
+          {onEdit && (
+            <IconButton label={t('common:actions.edit')} className={ROW_ICON_BTN} onClick={onEdit}>
+              <PencilSimple aria-hidden="true" />
+            </IconButton>
+          )}
+          {licenseKey && (
+            <CopyTool label={t('common:customForm.copyLicenseKey')} done={t('vault.licenseKeyCopied')} value={licenseKey.value} copy={copy}>
+              <Key aria-hidden="true" />
+            </CopyTool>
+          )}
+        </>
+      }
+    />
+  );
+}
+
+export function BookmarkRow({ bookmark }: { bookmark: BookmarkCopyEntry }) {
   const { t } = useTranslation('extension');
   return (
     <Row
@@ -374,8 +372,6 @@ export function BookmarkRow({ bookmark, copy, menu }: { bookmark: BookmarkCopyEn
       tile={<Tile url={bookmark.url} letter={bookmark.name || displayHost(bookmark.url)} />}
       title={bookmark.name || displayHost(bookmark.url)}
       meta={[displayHost(bookmark.url), bookmark.savedAt ? new Date(bookmark.savedAt).toLocaleDateString() : ''].filter(Boolean).join(' · ')}
-      copy={copy}
-      menu={menu}
       tools={
         <>
           {bookmark.note && (

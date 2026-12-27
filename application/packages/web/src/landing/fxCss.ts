@@ -1,3 +1,29 @@
+// Shared with static-page-theme.ts so heading, body and caption contrast stay in sync.
+export const SUMI = {
+  bg: '#1D1D1C', card: '#242422', tint: '#262624', line: '#3B3B37', chip: '#41413C',
+  ink: '#D6D5D0', sub: '#B6B5AF', muted: '#999993', blue: '#1D2234', footer: '#191918',
+};
+
+export const RECEIPT_CSS = `
+.pn-receipt-wrap{filter:drop-shadow(0 1px 1px rgba(0,0,0,.08)) drop-shadow(0 6px 14px rgba(0,0,0,.08));transition:transform .35s cubic-bezier(.34,1.56,.64,1)}
+.pn-receipt-wrap[data-cancelled]{transform:rotate(0deg) translateY(-3px)}
+.pn-receipt-line{position:relative;animation:pn-print .32s cubic-bezier(.22,1,.36,1) both;transition:color .2s ease calc(var(--i)*70ms)}
+.pn-receipt-line::after{content:"";position:absolute;inset-inline:-3px;top:52%;height:2px;border-radius:1px;background:var(--wl-cost);transform:scaleX(0);transform-origin:left;transition:transform .16s ease-out calc(var(--i)*70ms)}
+[dir=rtl] .pn-receipt-line::after{transform-origin:right}
+.pn-receipt-wrap[data-cancelled] .pn-receipt-line{color:var(--wl-muted)}
+.pn-receipt-wrap[data-cancelled] .pn-receipt-line::after{transform:scaleX(1)}
+.pn-receipt-total,.pn-receipt-total-sum{transition:background-color .3s ease,color .3s ease}
+.pn-receipt-wrap[data-cancelled] .pn-receipt-total{background:var(--wl-tint-green);transition-delay:var(--settle)}
+.pn-receipt-wrap[data-cancelled] .pn-receipt-total-sum{color:var(--wl-emerald);transition-delay:var(--settle)}
+.pn-receipt-stamp{position:absolute;inset-inline:0;top:38%;display:flex;justify-content:center;pointer-events:none}
+.pn-receipt-stamp>span{color:var(--wl-emerald);border:3px double currentColor;border-radius:6px;padding:3px 12px;font-weight:900;letter-spacing:.18em;text-transform:uppercase;background:color-mix(in srgb,var(--wl-paper) 70%,transparent);opacity:0;transform:rotate(-14deg) scale(2.4);transition:transform .2s cubic-bezier(.34,1.56,.64,1),opacity .12s}
+.pn-receipt-wrap[data-cancelled] .pn-receipt-stamp>span{opacity:.92;transform:rotate(-10deg) scale(1);transition-delay:var(--settle)}
+@keyframes pn-print{from{opacity:0;max-height:0;transform:translateY(-6px)}to{opacity:1;max-height:2em}}
+.pn-receipt{position:relative;margin-bottom:9px}
+.pn-receipt::after{content:"";position:absolute;inset-inline:0;top:100%;height:9px;background:linear-gradient(135deg,var(--wl-paper) 50%,transparent 50%) 0 0/14px 9px repeat-x,linear-gradient(225deg,var(--wl-paper) 50%,transparent 50%) 0 0/14px 9px repeat-x}
+.pn-receipt-code{background:repeating-linear-gradient(90deg,var(--wl-ink) 0 2px,transparent 2px 4px,var(--wl-ink) 4px 5px,transparent 5px 8px,var(--wl-ink) 8px 11px,transparent 11px 13px);opacity:.75}
+`;
+
 /* Landing-only hover effects (scoped pn-fx- classes) plus the washi palette
    variables (--wl-*) the marketing page is tinted with, both rendered in a
    <style> tag. The palette is scoped to the
@@ -25,21 +51,21 @@ export const FX_CSS = `
 --wl-grid-line:rgba(30,64,175,.12);
 }
 .dark .pn-washi{
---wl-bg:#171310;--wl-card:#201B15;--wl-tint:#241E15;
---wl-ink:#EDE7DB;--wl-sub:#A69E8F;--wl-muted:#8F8776;--wl-line:#352D20;
---wl-slab:#29231B;--wl-on-slab:#EDE7DB;--wl-slab-line:#413729;--wl-slab-sub:#A69E8F;
---wl-edge:#3F362A;
---wl-ink-card:#251F17;--wl-ink-line:#3A3226;--wl-ink-text:#D8D2C3;--wl-ink-sub:#A69E8F;
+--wl-bg:${SUMI.bg};--wl-card:${SUMI.card};--wl-tint:${SUMI.tint};
+--wl-ink:${SUMI.ink};--wl-sub:${SUMI.sub};--wl-muted:${SUMI.muted};--wl-line:${SUMI.line};
+--wl-slab:#2B2B29;--wl-on-slab:var(--wl-ink);--wl-slab-line:${SUMI.chip};--wl-slab-sub:var(--wl-sub);
+--wl-edge:${SUMI.chip};
+--wl-ink-card:var(--wl-tint);--wl-ink-line:${SUMI.chip};--wl-ink-text:var(--wl-ink);--wl-ink-sub:var(--wl-sub);
 --wl-pro:#1F3170;
---wl-tint-blue:#212940;--wl-tint-blue-deep:#1D2234;--wl-tint-green:#1E2A1F;--wl-tint-amber:#2C230F;
+--wl-tint-blue:${SUMI.blue};--wl-tint-blue-deep:var(--wl-tint-blue);--wl-tint-green:#1E2A1F;--wl-tint-amber:#2C230F;
 --wl-amber-text:#FBBF24;--wl-amber-border:rgba(251,191,36,.55);
 --wl-emerald:#34D399;
 --wl-cost:#F87171;
---wl-paper:#2A241C;
+--wl-paper:var(--wl-slab);
 --wl-teal:#5DCAA5;--wl-tint-teal:#182A25;
---wl-chip-border:#3A3226;--wl-chip-text:#CFC8B8;
---wl-footer:#1F1A14;
---wl-tile-files:#2B2419;
+--wl-chip-border:${SUMI.chip};--wl-chip-text:#C5C4BE;
+--wl-footer:${SUMI.footer};
+--wl-tile-files:var(--wl-slab);
 --wl-grid-line:rgba(122,155,232,.16);
 }
 @property --pn-spin{syntax:"<angle>";initial-value:0deg;inherits:false}
@@ -159,23 +185,6 @@ export const FX_CSS = `
 .pn-fx-ninja-caret{animation:pn-ninja-blink 1s steps(1) infinite}
 .pn-seen{display:block;transition:transform .35s cubic-bezier(.34,1.56,.64,1)}
 .pn-seen:hover,.pn-seen:focus-visible{transform:translateY(-4px) scale(1.06)}
-.pn-receipt-wrap{filter:drop-shadow(0 1px 1px rgba(0,0,0,.08)) drop-shadow(0 6px 14px rgba(0,0,0,.08));transition:transform .35s cubic-bezier(.34,1.56,.64,1)}
-.pn-receipt-wrap[data-cancelled]{transform:rotate(0deg) translateY(-3px)}
-.pn-receipt-line{position:relative;animation:pn-print .32s cubic-bezier(.22,1,.36,1) both;transition:color .2s ease calc(var(--i)*70ms)}
-.pn-receipt-line::after{content:"";position:absolute;inset-inline:-3px;top:52%;height:2px;border-radius:1px;background:var(--wl-cost);transform:scaleX(0);transform-origin:left;transition:transform .16s ease-out calc(var(--i)*70ms)}
-[dir=rtl] .pn-receipt-line::after{transform-origin:right}
-.pn-receipt-wrap[data-cancelled] .pn-receipt-line{color:var(--wl-muted)}
-.pn-receipt-wrap[data-cancelled] .pn-receipt-line::after{transform:scaleX(1)}
-.pn-receipt-total,.pn-receipt-total-sum{transition:background-color .3s ease,color .3s ease}
-.pn-receipt-wrap[data-cancelled] .pn-receipt-total{background:var(--wl-tint-green);transition-delay:var(--settle)}
-.pn-receipt-wrap[data-cancelled] .pn-receipt-total-sum{color:var(--wl-emerald);transition-delay:var(--settle)}
-.pn-receipt-stamp{position:absolute;inset-inline:0;top:38%;display:flex;justify-content:center;pointer-events:none}
-.pn-receipt-stamp>span{color:var(--wl-emerald);border:3px double currentColor;border-radius:6px;padding:3px 12px;font-weight:900;letter-spacing:.18em;text-transform:uppercase;background:color-mix(in srgb,var(--wl-paper) 70%,transparent);opacity:0;transform:rotate(-14deg) scale(2.4);transition:transform .2s cubic-bezier(.34,1.56,.64,1),opacity .12s}
-.pn-receipt-wrap[data-cancelled] .pn-receipt-stamp>span{opacity:.92;transform:rotate(-10deg) scale(1);transition-delay:var(--settle)}
-@keyframes pn-print{from{opacity:0;max-height:0;transform:translateY(-6px)}to{opacity:1;max-height:2em}}
-.pn-receipt{position:relative;margin-bottom:9px}
-.pn-receipt::after{content:"";position:absolute;inset-inline:0;top:100%;height:9px;background:linear-gradient(135deg,var(--wl-paper) 50%,transparent 50%) 0 0/14px 9px repeat-x,linear-gradient(225deg,var(--wl-paper) 50%,transparent 50%) 0 0/14px 9px repeat-x}
-.pn-receipt-code{background:repeating-linear-gradient(90deg,var(--wl-ink) 0 2px,transparent 2px 4px,var(--wl-ink) 4px 5px,transparent 5px 8px,var(--wl-ink) 8px 11px,transparent 11px 13px);opacity:.75}
 .pn-hero-in{animation:pn-hero-in .35s cubic-bezier(.22,1,.36,1) both}
 @keyframes pn-hero-in{from{opacity:0;transform:translateY(6px)}}
 .pn-hero-totp{animation:pn-hero-totp 30s linear infinite}

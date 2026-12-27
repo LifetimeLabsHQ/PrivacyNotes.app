@@ -22,8 +22,9 @@ export function useListScope(args: {
   isNoteLocked: (n: LocalNote) => boolean;
   /** The tags the sidebar rail lists (`useTagRail`), for the Untagged filter. */
   railTagSet: ReadonlySet<string>;
+  trackersVisible: boolean;
 }) {
-  const { shell, userSettings, graphIsNoteLocked, gatedIdsKey, listedNotes, showTextless, isNoteLocked, railTagSet } = args;
+  const { shell, userSettings, graphIsNoteLocked, gatedIdsKey, listedNotes, showTextless, isNoteLocked, railTagSet, trackersVisible } = args;
   const { selectedFolder, selectedTag, view, trackerFocus, deferredSearch } = shell;
   // Note types the user switched off in the All options menu (the funnel in
   // the sidebar's All row). Empty for everyone who never opened that menu, so
@@ -62,9 +63,13 @@ export function useListScope(args: {
    * check-in) never clutter Journals, All, or general Search; they still feed
    * Statistics, Tracker Focus, the Check-in card, and Calendar's wellness mark.
    */
+  const openJournals = useMemo(() => {
+    const gated = new Set(gatedIdsKey.split(' '));
+    return listedNotes.filter((n) => n.type === 'journal' && !gated.has(n.id));
+  }, [listedNotes, gatedIdsKey]);
   const healthOnlyIds = useMemo(
-    () => new Set(listedNotes.filter(isHealthOnlyJournal).map((n) => n.id)),
-    [listedNotes],
+    () => new Set(openJournals.filter(isHealthOnlyJournal).map((n) => n.id)),
+    [openJournals],
   );
   /**
    * Manual check-ins of the open list: journal entries with manual tracker
@@ -72,18 +77,20 @@ export function useListScope(args: {
    * on; a search shows them. Passive Health Sync shells stay excluded above.
    */
   const checkInIds = useMemo(() => {
-    if (view !== 'journal' && view !== 'home') return new Set<string>();
-    return new Set(listedNotes.filter((n) => isCheckIn(n) && !healthOnlyIds.has(n.id)).map((n) => n.id));
-  }, [view, listedNotes, healthOnlyIds]);
+    if (trackersVisible && view !== 'journal' && view !== 'home') return new Set<string>();
+    return new Set(openJournals.filter((n) => isCheckIn(n) && !healthOnlyIds.has(n.id)).map((n) => n.id));
+  }, [trackersVisible, view, openJournals, healthOnlyIds]);
   // A tracker in focus shows its check-ins (including passive health days): a
   // day with only a value is the point of the filter.
-  const focusShowsCheckIns = view === 'journal' && trackerFocus !== null;
-  const hideCheckIns = !focusShowsCheckIns && !showTextless && !deferredSearch.trim() && checkInIds.size > 0;
+  const focusShowsCheckIns = trackersVisible && view === 'journal' && trackerFocus !== null;
+  const hideCheckIns = (!trackersVisible && checkInIds.size > 0)
+    || (!focusShowsCheckIns && !showTextless && !deferredSearch.trim() && checkInIds.size > 0);
   /** The mood each journal day shows in the Journals calendar's mood look:
    *  the newest entry with a mood, "written" for a day with text and no mood,
    *  or "tracked" for a health/check-in day with neither. PIN-gated entries show nothing. */
   const journalMoods = useMemo(() => {
     const out = new Map<string, number | 'written' | 'tracked'>();
+    if (!trackersVisible) return out;
     const from = new Map<string, string>();
     for (const n of listedNotes) {
       if (n.type !== 'journal' || isNoteLocked(n)) continue;
@@ -106,6 +113,6 @@ export function useListScope(args: {
     return out;
     // gatedIdsKey: the lock predicate is a fresh function each render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [listedNotes, gatedIdsKey]);
+  }, [trackersVisible, listedNotes, gatedIdsKey]);
   return { hiddenTypesInAll, inScope, healthOnlyIds, checkInIds, focusShowsCheckIns, hideCheckIns, journalMoods };
 }

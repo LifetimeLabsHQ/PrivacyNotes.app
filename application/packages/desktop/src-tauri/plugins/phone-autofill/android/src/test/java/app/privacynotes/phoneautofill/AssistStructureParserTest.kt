@@ -47,6 +47,113 @@ class AssistStructureParserTest {
         return listOf(ViewNodeSnapshot(id = "root", children = listOf(user, pass)))
     }
 
+    private val field = ViewNodeSnapshot("input", isFocused = true, htmlTag = "input", htmlAttrs = mapOf("type" to "password"))
+    private val page = ViewNodeSnapshot("page", webDomain = "login.example", webScheme = "https")
+
+    private fun parseChild(child: ViewNodeSnapshot, parent: ViewNodeSnapshot = page) =
+        AssistStructureParser.parseSnapshots("com.android.chrome", chromeCert,
+            listOf(parent.copy(children = listOf(child))), screenWidth = 600, screenHeight = 800)
+
+    @Test
+    fun visibilityIncludesOpacityAndFrameBounds() {
+        assertNull(parseChild(field.copy(alpha = 0.05f)))
+        assertNull(parseChild(field.copy(alpha = 0.2f), page.copy(alpha = 0.2f)))
+        assertNotNull(parseChild(field.copy(alpha = 0.3f), page.copy(alpha = 0.2f)))
+        val frame = page.copy(id = "frame", htmlTag = "iframe", width = 100, height = 100)
+        assertNull(parseChild(frame.copy(children = listOf(field.copy(top = 100)))))
+        assertNotNull(parseChild(frame.copy(children = listOf(field.copy(top = 99)))))
+        val wrapper = ViewNodeSnapshot("wrapper", autofillHints = listOf("password"), autofillType = View.AUTOFILL_TYPE_NONE)
+        val child = ViewNodeSnapshot("child", alpha = 0.2f)
+        assertNull(parseChild(wrapper.copy(alpha = 0.2f, children = listOf(child))))
+    }
+
+    @Test
+    fun clippedContainersConstrainDirectAndRedirectedFields() {
+        val box = ViewNodeSnapshot("box", htmlTag = "div", htmlAttrs = mapOf("overflow" to "hidden"),
+            width = 80, height = 60)
+        val wrapper = ViewNodeSnapshot("wrapper", autofillHints = listOf("password"), autofillType = View.AUTOFILL_TYPE_NONE)
+        val child = ViewNodeSnapshot("child", htmlTag = "input", top = 60)
+        val nested = box.copy(children = listOf(child))
+        assertNull(parseChild(wrapper.copy(children = listOf(nested))))
+        val visible = child.copy(id = "visible", top = 59)
+        val choices = box.copy(children = listOf(child, visible))
+        assertEquals("visible", parseChild(wrapper.copy(children = listOf(choices)))?.fields?.single()?.id)
+        assertNull(parseChild(box.copy(children = listOf(field.copy(left = 80)))))
+        assertNull(parseChild(box.copy(children = listOf(field.copy(top = 60, isFocused = false)))))
+        assertNotNull(parseChild(box.copy(children = listOf(field.copy(left = 79)))))
+    }
+
+    @Test
+    fun scrollingMovesFieldsButNotTheViewport() {
+        val box = ViewNodeSnapshot("box", left = 32, top = 48, width = 80, height = 60,
+            scrollX = 130, scrollY = 240, htmlTag = "div", htmlAttrs = mapOf("overflow" to "hidden"))
+        val frame = box.copy(htmlTag = "iframe", htmlAttrs = emptyMap(), webDomain = page.webDomain, webScheme = page.webScheme)
+        for (viewport in listOf(box, frame, box.copy(htmlAttrs = mapOf("style" to "overflow: clip")))) {
+            fun at(x: Int, y: Int) = parseChild(viewport.copy(children = listOf(field.copy(left = x, top = y))))
+            assertNotNull(at(130, 240))
+            assertNotNull(at(209, 299))
+            assertNull(at(210, 240))
+            assertNull(at(130, 300))
+        }
+    }
+
+    @Test
+    fun redirectedFieldsRespectTheScrolledViewport() {
+        val wrapper = ViewNodeSnapshot("wrapper", autofillHints = listOf("password"), autofillType = View.AUTOFILL_TYPE_NONE)
+        val off = ViewNodeSnapshot("off", htmlTag = "input", left = 70, top = 150)
+        val on = off.copy(id = "on", top = 149)
+        val box = ViewNodeSnapshot("box", htmlTag = "div", htmlAttrs = mapOf("overflow" to "hidden"),
+            scrollX = 70, scrollY = 110, height = 40, children = listOf(off, on))
+        assertEquals("on", parseChild(wrapper.copy(children = listOf(box)))?.fields?.single()?.id)
+    }
+
+    @Test
+    fun nestedClipsIntersectWithoutClippingOrdinaryScrolledForms() {
+        val inner = ViewNodeSnapshot("inner", htmlTag = "section", top = 30, height = 100,
+            htmlAttrs = mapOf("style" to "overflow: clip;"), children = listOf(field.copy(top = 30)))
+        val outer = ViewNodeSnapshot("outer", htmlTag = "div", height = 60,
+            htmlAttrs = mapOf("overflow" to "hidden"), children = listOf(inner))
+        assertNotNull(parseChild(inner))
+        assertNull(parseChild(outer))
+        assertNull(parseChild(inner.copy(children = listOf(field.copy(top = 100)))))
+        val form = ViewNodeSnapshot("form", htmlTag = "form", children = listOf(field.copy(top = 1600)))
+        assertNotNull(parseChild(form))
+        assertNotNull(parseChild(outer.copy(scrollY = 1600, children = listOf(form))))
+    }
+
+    @Test
+    fun aFrameNeedsItsOwnValidOriginAndAnUnbrokenChainToThePage() {
+        val frame = page.copy(id = "frame", htmlTag = "iframe", children = listOf(field))
+        assertEquals("login.example", parseChild(frame)?.webHost)
+        assertNull(parseChild(frame, page.copy(webScheme = "http")))
+        assertNull(parseChild(frame.copy(webDomain = null, webScheme = null)))
+        for (scheme in listOf("data", "about", "blob", "https")) {
+            val opaque = frame.copy(webDomain = "", webScheme = scheme, htmlTag = null)
+            assertNull(parseChild(opaque))
+            assertNull(parseChild(opaque.copy(children = listOf(frame))))
+        }
+    }
+
+    @Test
+    fun focusDoesNotWaiveTheBoundsCheck() {
+        assertNull(parseChild(field.copy(top = -field.height)))
+        assertNotNull(parseChild(field.copy(top = 1 - field.height)))
+        assertNull(parseChild(field.copy(top = 6400)))
+        assertNotNull(parseChild(field.copy(top = 1600)))
+    }
+
+    @Test
+    fun aWrapperCannotRedirectAcrossADocumentOrToAnExcludedControl() {
+        val wrapper = ViewNodeSnapshot("wrapper", autofillHints = listOf("password"), autofillType = View.AUTOFILL_TYPE_NONE)
+        val child = ViewNodeSnapshot("child", htmlTag = "input")
+        for (excluded in listOf(child.copy(webScheme = "about"), child.copy(htmlTag = "iframe"),
+            child.copy(htmlTag = "button"), child.copy(htmlAttrs = mapOf("type" to "search")),
+            child.copy(htmlAttrs = mapOf("type" to "hidden")))) {
+            assertNull(parseChild(wrapper.copy(children = listOf(excluded))))
+        }
+        assertEquals("child", parseChild(wrapper.copy(children = listOf(child)))?.fields?.single()?.id)
+    }
+
     @Test
     fun verifiedBrowserHttpsMatchesOrigin() {
         val parsed = AssistStructureParser.parseSnapshots(

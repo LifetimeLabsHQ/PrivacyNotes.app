@@ -18,6 +18,7 @@ import android.os.Looper
 import android.os.PersistableBundle
 import android.os.SystemClock
 import android.print.PrintAttributes
+import android.print.PrintDocumentAdapter
 import android.print.PrintManager
 import android.provider.OpenableColumns
 import android.webkit.ConsoleMessage
@@ -29,6 +30,9 @@ import android.webkit.MimeTypeMap
 import android.webkit.PermissionRequest
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.view.View
@@ -44,6 +48,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import app.privacynotes.biometrickey.SecretPromptState
+import app.privacynotes.mobilewidgets.WidgetShortcuts
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -52,6 +57,68 @@ import java.util.UUID
 import java.util.concurrent.Executors
 import kotlin.math.max
 import org.json.JSONObject
+
+internal fun printResourceAllowed(scheme: String?): Boolean = scheme.equals("data", ignoreCase = true)
+
+// WebView may finish twice, or after the user opened a prompt. See PrintResourceTest.
+internal class PrintCompletion {
+  private var finished = false
+
+  fun finish(promptOpen: Boolean, current: Boolean, submit: () -> Unit, discard: () -> Unit) {
+    if (finished) return
+    finished = true
+    if (promptOpen || !current) discard() else submit()
+  }
+}
+
+// Keep the view alive while the spooler requests pages. A local reference
+// can be collected before the adapter finishes, leaving blank pages.
+internal class OfflinePrintLoader(private val context: Context) {
+  var current: WebView? = null
+    private set
+
+  fun load(
+    html: String,
+    jobName: String,
+    discarded: () -> Unit = {},
+    submit: (PrintDocumentAdapter) -> Unit,
+  ) {
+    if (SecretPromptState.open) return discarded()
+    val webView = WebView(context)
+    webView.settings.apply {
+      javaScriptEnabled = false
+      blockNetworkLoads = true
+      allowContentAccess = false
+      allowFileAccess = false
+      cacheMode = WebSettings.LOAD_NO_CACHE
+    }
+    webView.webViewClient = object : WebViewClient() {
+      private val completion = PrintCompletion()
+
+      override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
+        if (printResourceAllowed(request.url?.scheme)) null
+        else WebResourceResponse("text/plain", "utf-8", 403, "Forbidden", emptyMap(), null)
+
+      override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean = true
+
+      override fun onPageFinished(view: WebView, url: String) {
+        completion.finish(
+          promptOpen = SecretPromptState.open,
+          current = current === view,
+          submit = { submit(view.createPrintDocumentAdapter(jobName)) },
+          discard = {
+            if (current === view) current = null
+            view.destroy()
+            discarded()
+          },
+        )
+      }
+    }
+    // The note has inline images and needs no base origin.
+    current = webView
+    webView.loadDataWithBaseURL(null, html, "text/html", "utf-8", null)
+  }
+}
 
 // Named AppActivity so `.MainActivity` in AndroidManifest.xml can stay the
 // default enabled `<activity-alias>` (preserving existing home-screen icons on
@@ -66,11 +133,7 @@ class AppActivity : TauriActivity() {
   // under the default 'auto' theme mode.
   private var webBarColor: Int? = null
   private var webBarDark: Boolean? = null
-  // Holds the throwaway webview that renders a note for printing. A local
-  // would be collected while the print job is still pulling pages out of
-  // it, which prints blank; Android's own "print an HTML document" guidance
-  // keeps the same field for the same reason. See PrintBridge below.
-  private var printWebView: WebView? = null
+  private val printLoader = OfflinePrintLoader(this)
   // Whether the app lock is on, pushed by the web layer through the
   // __pnPrivacy bridge below. Decides whether the recents card shows the
   // notes.
@@ -92,6 +155,7 @@ class AppActivity : TauriActivity() {
   private var fillUiCallback: Any? = null
   // The app's web view, told when a share has landed in the inbox. See takeShare().
   private var mainWebView: WebView? = null
+  private var updateDialog: android.app.Dialog? = null
   // Copies shared files off the main thread, one share after another.
   private val shareCopier = Executors.newSingleThreadExecutor()
   // Timed auto-clear for vault secrets copied through __pnClipboard. Tracks a
@@ -124,6 +188,10 @@ class AppActivity : TauriActivity() {
   // creation keeps ours on top of the dispatcher stack.
   // Tracked in git; restore after any `tauri android init`.
   override fun onWebViewCreate(webView: WebView) {
+    updateDialog?.dismiss()
+    updateDialog = webViewUpdateDialog(webView)
+    if (updateDialog != null) return
+
     // Bar-color bridge (#205). wry calls setWebView() before it loads the
     // app URL, so the interface is in place for the very first document
     // and the boot-time paint already pushes. See applyDecorBackground().
@@ -135,7 +203,7 @@ class AppActivity : TauriActivity() {
     webView.addJavascriptInterface(KeyboardBridge(), "__pnKeyboard")
     webView.addJavascriptInterface(AppIconBridge(), "__pnAppIcon")
     mainWebView = webView
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
       webView.importantForContentCapture = View.IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS
     }
     watchFillUi()
@@ -190,16 +258,18 @@ class AppActivity : TauriActivity() {
     // Tracked in git; restore after any `tauri android init`.
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
       window.isNavigationBarContrastEnforced = false
-      // Disable Android Content Capture for the activity and exclude the view
-      // tree (OS-level AI / Android System Intelligence scraping, #1155). No
-      // impact on screenshots, screen sharing, autofill, or TalkBack.
+      // Android 10 can disable Content Capture for the activity but lacks the
+      // per-view setter. Calling it at startup crashes the app (privacyScreen.test.ts).
       getSystemService(ContentCaptureManager::class.java)?.isContentCaptureEnabled = false
+    }
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
       window.decorView.importantForContentCapture = View.IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS
     }
     applyDecorBackground()
     // A restored activity carries the intent it was started with; that share
     // was taken the first time.
     if (savedInstanceState == null) takeShare(intent)
+    if (savedInstanceState == null) WidgetShortcuts.handle(this, intent)
     ViewCompat.setOnApplyWindowInsetsListener(window.decorView) { view, insets ->
       val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
       val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
@@ -212,6 +282,7 @@ class AppActivity : TauriActivity() {
   override fun onNewIntent(intent: Intent) {
     super.onNewIntent(intent)
     takeShare(intent)
+    WidgetShortcuts.handle(this, intent)
   }
 
   /**
@@ -245,8 +316,8 @@ class AppActivity : TauriActivity() {
   private fun takeShare(intent: Intent?) {
     val action = intent?.action
     if (action != Intent.ACTION_SEND && action != Intent.ACTION_SEND_MULTIPLE) return
-    val text = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()?.trim()?.take(SHARE_MAX_TEXT)
-    val subject = intent.getStringExtra(Intent.EXTRA_SUBJECT)?.trim()?.take(SHARE_MAX_SHORT)
+    val text = sharedText(intent.getCharSequenceExtra(Intent.EXTRA_TEXT), SHARE_MAX_TEXT)
+    val subject = sharedText(intent.getStringExtra(Intent.EXTRA_SUBJECT), SHARE_MAX_SHORT)
     val streams = sharedStreams(intent, action == Intent.ACTION_SEND_MULTIPLE).take(SHARE_MAX_FILES)
     shareCopier.execute {
       val inbox = File(dataDir, "ShareInbox").apply { mkdirs() }
@@ -257,14 +328,29 @@ class AppActivity : TauriActivity() {
       val room = (SHARE_MAX_WAITING - waiting).coerceAtLeast(0)
       if (room == 0) return@execute
       val ready = mutableListOf<Pair<File, String>>()
-      for (uri in streams.take(room)) copySharedFile(uri, inbox)?.let { ready.add(it) }
+      val skipped = mutableListOf<ShareNotice>()
+      for (uri in streams.take(room)) copySharedFile(uri, inbox, skipped)?.let { ready.add(it) }
       if (!text.isNullOrEmpty() && ready.size < room) {
         val item = if (Regex("^https?://\\S+$", RegexOption.IGNORE_CASE).matches(text)) {
           JSONObject().put("kind", "url").put("url", text).put("title", subject ?: "")
         } else {
-          JSONObject().put("kind", "text").put("text", text)
+          // Destination fields always come from the unlocked approval sheet.
+          JSONObject().put("kind", "text").put("text", text).put("title", subject)
         }
-        stageShareItem(inbox, item)?.let { ready.add(it) }
+        val inline = noticeWithText(room - ready.size, skipped)
+        if (inline != null) {
+          item.put("skippedName", inline.name)
+          if (inline.unreadable) item.put("skippedUnreadable", true)
+        }
+        stageShareItem(inbox, item)?.let {
+          ready.add(it)
+          if (inline != null) skipped.removeAt(0)
+        }
+      }
+      for (failure in skipped) {
+        val kind = if (failure.unreadable) "unreadable" else "oversize"
+        val notice = JSONObject().put("kind", kind).put("name", failure.name)
+        stageShareItem(inbox, notice)?.let { ready.add(it) }
       }
       for ((tmp, id) in ready) {
         if (!tmp.renameTo(File(inbox, id))) tmp.deleteRecursively()
@@ -287,7 +373,7 @@ class AppActivity : TauriActivity() {
     }
 
   /** Copies one stream into a staged .tmp- folder, or returns null. */
-  private fun copySharedFile(uri: Uri, inbox: File): Pair<File, String>? {
+  private fun copySharedFile(uri: Uri, inbox: File, skipped: MutableList<ShareNotice>): Pair<File, String>? {
     // Android drops a user id in front (`0@authority`) before it looks the
     // provider up, so the comparison is on what follows the last `@`, and any
     // provider of this package is refused (beta issue 176).
@@ -297,6 +383,8 @@ class AppActivity : TauriActivity() {
     val id = UUID.randomUUID().toString()
     val tmp = File(inbox, ".tmp-$id")
     var staged = false
+    var fileName = SimpleDateFormat("yyyy-MM-dd HH.mm.ss", Locale.US).format(Date())
+    var oversized = false
     try {
       var name: String? = null
       contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
@@ -305,39 +393,32 @@ class AppActivity : TauriActivity() {
       val mime = contentResolver.getType(uri) ?: ""
       // A name with no directory part; the time of the share when the sender
       // gives none, which reads the same in every language.
-      var fileName = name?.substringAfterLast('/')?.trim()?.take(SHARE_MAX_SHORT)
-      if (fileName.isNullOrEmpty() || fileName == "." || fileName == "..") {
+      val provided = name?.substringAfterLast('/')?.trim()?.take(SHARE_MAX_SHORT)
+      if (provided.isNullOrEmpty() || provided == "." || provided == "..") {
         val ext = MimeTypeMap.getSingleton().getExtensionFromMimeType(mime)
-        val stamp = SimpleDateFormat("yyyy-MM-dd HH.mm.ss", Locale.US).format(Date())
-        fileName = if (ext != null) "$stamp.$ext" else stamp
-      }
-      tmp.mkdirs()
-      val payload = File(tmp, "payload")
-      var total = 0L
-      val input = contentResolver.openInputStream(uri) ?: return null
-      input.use { src ->
-        payload.outputStream().use { out ->
-          val buf = ByteArray(64 * 1024)
-          while (true) {
-            val n = src.read(buf)
-            if (n < 0) break
-            total += n
-            if (total > SHARE_MAX_FILE_BYTES) return null
-            out.write(buf, 0, n)
-          }
+        if (ext != null) fileName += ".$ext"
+      } else fileName = provided
+      val kind = contentResolver.openAssetFileDescriptor(uri, "r")?.use { asset ->
+        val length = asset.length
+        tmp.mkdirs()
+        asset.createInputStream().use { src ->
+          File(tmp, "payload").outputStream().use { out -> copySharePayload(src, out, SHARE_MAX_FILE_BYTES, length) }
         }
-      }
-      if (total == 0L) return null
-      writeItemJson(tmp, JSONObject().put("kind", "file").put("name", fileName).put("mime", mime))
+      } ?: return null
+      oversized = kind == "oversize"
+      if (oversized) return null
+      writeItemJson(tmp, JSONObject().put("kind", kind).put("name", fileName).put("mime", mime))
       staged = true
       return tmp to id
     } catch (e: Exception) {
-      // An unreadable stream or a full disk: the share is dropped, as on iOS.
       // The class name only: the message can carry the sender's URI.
       android.util.Log.w("PrivacyNotes", "share copy failed: ${e.javaClass.simpleName}")
       return null
     } finally {
-      if (!staged && tmp.exists()) tmp.deleteRecursively()
+      if (!staged) {
+        if (tmp.exists()) tmp.deleteRecursively()
+        skipped.add(ShareNotice(fileName, unreadable = !oversized))
+      }
     }
   }
 
@@ -388,7 +469,7 @@ class AppActivity : TauriActivity() {
     val dark = webBarDark ?: ((resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
       Configuration.UI_MODE_NIGHT_YES)
     window.decorView.setBackgroundColor(
-      webBarColor ?: if (dark) Color.parseColor("#171514") else Color.parseColor("#F5F5F5")
+      webBarColor ?: if (dark) Color.parseColor("#171514") else Color.parseColor("#F1F6FE")
     )
     // The gesture pill, the 3-button glyphs, the clock and the status
     // icons. enableEdgeToEdge() derives these from the system uiMode too,
@@ -506,6 +587,8 @@ class AppActivity : TauriActivity() {
   }
 
   override fun onDestroy() {
+    updateDialog?.dismiss()
+    updateDialog = null
     clipboardClearRunnable?.let { clipboardHandler.removeCallbacks(it) }
     clipboardClearRunnable = null
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -516,6 +599,7 @@ class AppActivity : TauriActivity() {
     super.onDestroy()
   }
 
+  @Synchronized
   private fun clearClipboardIfUnchanged(gen: Long) {
     if (pendingClipboardGen != gen) return
     val cm = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
@@ -622,29 +706,45 @@ class AppActivity : TauriActivity() {
     }
   }
 
+  // A clear must not run between checking the stamp and publishing a replacement.
+  @Synchronized
+  private fun publishSecret(text: String): Long? {
+    val cm = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return null
+    val gen = ++clipboardGen
+    val clip = ClipData.newPlainText("", text)
+    clip.description.extras = PersistableBundle().apply {
+      putBoolean("android.content.extra.IS_SENSITIVE", true)
+      putLong(CLIP_GEN_EXTRA, gen)
+    }
+    cm.setPrimaryClip(clip)
+    return gen
+  }
+
   /**
    * JS -> native channel for copying vault secrets with EXTRA_IS_SENSITIVE and
-   * timed auto-clear. Matches PrivacyBridge: @JavascriptInterface arrives on a
-   * binder thread, so clipboard writes hop to the UI thread.
+   * timed auto-clear. Report a refused write to the caller before it shows
+   * success. Only timer registration needs the UI queue.
    *
    * Tracked in git; restore after any `tauri android init`.
    */
   private inner class ClipboardBridge {
     @JavascriptInterface
-    fun copySecret(text: String, clearAfterSecs: Int) {
-      if (text.length > CLIP_MAX_SECRET_CHARS) return
+    fun copySecret(text: String, clearAfterSecs: Int): Boolean {
+      if (text.length > CLIP_MAX_SECRET_CHARS) return false
       val secs = clearAfterSecs.coerceIn(0, CLIP_MAX_CLEAR_SECS)
+      val gen = try {
+        publishSecret(text) ?: return false
+      } catch (_: Exception) {
+        return false
+      }
+      scheduleClear(gen, secs)
+      return true
+    }
+
+    private fun scheduleClear(gen: Long, secs: Int) {
       runOnUiThread {
         clipboardClearRunnable?.let { clipboardHandler.removeCallbacks(it) }
         clipboardClearRunnable = null
-        val cm = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return@runOnUiThread
-        val gen = ++clipboardGen
-        val clip = ClipData.newPlainText("", text)
-        clip.description.extras = PersistableBundle().apply {
-          putBoolean("android.content.extra.IS_SENSITIVE", true)
-          putLong(CLIP_GEN_EXTRA, gen)
-        }
-        cm.setPrimaryClip(clip)
         if (secs > 0) {
           pendingClipboardGen = gen
           pendingClipboardDeadlineMs = SystemClock.elapsedRealtime() + secs * 1000L
@@ -657,46 +757,29 @@ class AppActivity : TauriActivity() {
         }
       }
     }
+
+    @JavascriptInterface
+    fun clearPending() {
+      // The same UI queue orders copy registration and wipes. A later copy registers after this check.
+      runOnUiThread {
+        val gen = pendingClipboardGen
+        if (gen == 0L) return@runOnUiThread
+        pendingClipboardDeadlineMs = 0L
+        clearClipboardIfUnchanged(gen)
+      }
+    }
   }
 
-  /**
-   * JS -> native channel for printing a note.
-   *
-   * Android's WebView ignores JavaScript's `window.print()` exactly the way
-   * WKWebView does - it returns, throws nothing, logs nothing, and no dialog
-   * appears - so the frontend's hidden-iframe print path was dead here too
-   * Printing on Android belongs to the app: only
-   * PrintManager can start a job, and only a WebView can turn HTML into
-   * printable pages. wry has no Android print of its own (its `print()` is an
-   * empty stub), so unlike macOS and iOS there is nothing to reach from Rust
-   * and this bridge is the whole native side.
-   *
-   * `html` is the standalone note document the frontend already builds for
-   * the .html export, images inlined as data URIs, so a printout matches
-   * every other platform's. Loaded into a webview of its own because the
-   * app's own one is showing the app.
-   *
-   * @JavascriptInterface methods arrive on a binder thread, hence the hop.
-   */
+  // Android WebView ignores window.print(). Bridge calls arrive on a binder thread.
   private inner class PrintBridge {
     @JavascriptInterface
     fun print(html: String, jobName: String) {
+      if (SecretPromptState.open) return
       runOnUiThread {
-        val webView = WebView(this@AppActivity)
-        webView.webViewClient = object : WebViewClient() {
-          override fun onPageFinished(view: WebView, url: String) {
-            val manager = getSystemService(Context.PRINT_SERVICE) as? PrintManager ?: return
-            manager.print(
-              jobName,
-              view.createPrintDocumentAdapter(jobName),
-              PrintAttributes.Builder().build(),
-            )
-          }
+        printLoader.load(html, jobName) { adapter ->
+          val manager = getSystemService(Context.PRINT_SERVICE) as? PrintManager
+          manager?.print(jobName, adapter, PrintAttributes.Builder().build())
         }
-        // No base URL: the document is self-contained, and handing it one
-        // would give it that origin's reach for no reason.
-        webView.loadDataWithBaseURL(null, html, "text/html", "utf-8", null)
-        printWebView = webView
       }
     }
   }
@@ -874,6 +957,7 @@ class AppActivity : TauriActivity() {
           )
         }
       }
+      WidgetShortcuts.rebind(applicationContext, componentFor(desired.second))
       return true
     }
 
@@ -957,8 +1041,8 @@ class AppActivity : TauriActivity() {
   }
 
   private companion object {
-    // The same caps as the iOS extension and src/share_inbox.rs: the largest
-    // per-file limit the app grants, and the app's own text cap.
+    // Unsolicited shares wait on disk before unlock. Keep their cap independent
+    // of in-app uploads.
     const val SHARE_MAX_FILE_BYTES = 100L * 1000 * 1000
     const val SHARE_MAX_TEXT = 500_000
     const val SHARE_MAX_SHORT = 1_000

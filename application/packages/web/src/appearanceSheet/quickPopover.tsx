@@ -1,5 +1,5 @@
 import { Suspense, type ReactNode } from 'react';
-import { type Theme, type ColorTheme, type ThemeChoice, customChoice, LIGHT_THEMES, DARK_THEMES, THEME_DISPLAY_NAME, customIdOf, paintedSlot } from '../theme';
+import { type Theme, type ColorTheme, type ThemeChoice, customChoice, LIGHT_THEMES, DARK_THEMES, themeDisplayName, customIdOf, paintedSlot } from '../theme';
 import { ListBullets, Palette, Star, CaretRight, TextT, TextAlignJustify, FrameCorners, PencilLine, CircleHalf, PILLAR_GLYPHS, type Icon } from '../icons';
 import { seasonalPromoTarget, setSeasonalEffectEnabled } from '../seasonalThemes';
 import { QUICK_THEMES_MAX, quickThemesFor } from '../quickThemes';
@@ -20,10 +20,11 @@ import { SeasonalChipIcon, SeasonalEffectPill } from './seasonalChips';
  * A render function `AppearanceSheet` calls, not a component, so React keeps
  * the rows across a tab switch. It must never call a hook; state is in the sheet.
  */
-export function quickPopover({ t, isPro, isPhone = false, onOpenAll, themeApi, guard, gallery, segments, seasonal, anchor }: {
+export function quickPopover({ t, isPro, isPhone = false, sharedSpaceOnly = false, onOpenAll, themeApi, guard, gallery, segments, seasonal, anchor }: {
   t: SheetT;
   isPro: boolean;
   isPhone?: boolean;
+  sharedSpaceOnly?: boolean;
   onOpenAll?: (pane: AppearancePane, row?: string) => void;
   themeApi: ThemeApi;
   guard: ThemePreviewGuard;
@@ -53,15 +54,32 @@ export function quickPopover({ t, isPro, isPhone = false, onOpenAll, themeApi, g
   // A custom theme's name is the second field of its code.
   const activeName = customIdOf(paintedChoice)
     ? (paintedSlot(painted).snapshot?.code.split(':')[1] ?? '')
-    : THEME_DISPLAY_NAME[paintedChoice as ColorTheme];
+    : themeDisplayName(paintedChoice as ColorTheme, painted);
   const builtins: readonly ThemeChoice[] = painted === 'dark' ? DARK_THEMES : LIGHT_THEMES;
   const quickThemes = quickThemesFor(painted, quickMarks, (c) => customIdOf(c) !== null || builtins.includes(c));
-  const doors: { pane: AppearancePane; label: string; glyph: Icon }[] = [
-    { pane: 'design', label: t('notes:settings.appearanceLabel'), glyph: Palette },
-    { pane: 'editor', label: t('notes:settings.editorLabel'), glyph: PencilLine },
-    { pane: 'lists', label: t('notes:settings.listsLabel'), glyph: ListBullets },
-    { pane: 'tasks', label: t('shell:tagsRail.tasks'), glyph: PILLAR_GLYPHS.tasks },
-  ];
+  const doors: { pane: AppearancePane; label: string; glyph: Icon }[] = sharedSpaceOnly
+    ? [
+        { pane: 'design', label: t('notes:settings.appearanceLabel'), glyph: Palette },
+        { pane: 'editor', label: t('notes:settings.editorLabel'), glyph: PencilLine },
+      ]
+    : [
+        { pane: 'design', label: t('notes:settings.appearanceLabel'), glyph: Palette },
+        { pane: 'editor', label: t('notes:settings.editorLabel'), glyph: PencilLine },
+        { pane: 'lists', label: t('notes:settings.listsLabel'), glyph: ListBullets },
+        { pane: 'tasks', label: t('shell:tagsRail.tasks'), glyph: PILLAR_GLYPHS.tasks },
+      ];
+  const emptySlot = (key: string) => (
+    <button
+      key={key}
+      type="button"
+      onClick={() => onOpenAll?.('design', 'appearance.theme')}
+      disabled={!onOpenAll}
+      className="flex min-h-[3.25rem] flex-col items-center justify-center gap-0.5 rounded-lg border border-dashed border-divider text-meta font-medium text-pn-muted hover:border-pn-muted hover:text-pn-soft transition"
+    >
+      <Star aria-hidden="true" />
+      {t('appearance.favoriteEmpty')}
+    </button>
+  );
   const bodyRows = (
     <>
         {quickRow(TextT, t('appearance.textSizeTitle'), textSizeButtons)}
@@ -89,24 +107,13 @@ export function quickPopover({ t, isPro, isPhone = false, onOpenAll, themeApi, g
               const id = customIdOf(choice);
               return id ? (
                 <Suspense key={choice} fallback={null}>
-                  <ExtraThemeCards mode={painted} compact ctx={galleryCtx} only={id} />
+                  <ExtraThemeCards mode={painted} compact ctx={galleryCtx} only={id} emptySlot={emptySlot(choice)} />
                 </Suspense>
               ) : (
                 themeCard(painted, choice as ColorTheme, paintedChoice === choice, true)
               );
             })}
-            {Array.from({ length: QUICK_THEMES_MAX - quickThemes.length }, (_, i) => (
-              <button
-                key={`empty-${i}`}
-                type="button"
-                onClick={() => onOpenAll?.('design', 'appearance.theme')}
-                disabled={!onOpenAll}
-                className="flex min-h-[3.25rem] flex-col items-center justify-center gap-0.5 rounded-lg border border-dashed border-divider text-meta font-medium text-pn-muted hover:border-pn-muted hover:text-pn-soft transition"
-              >
-                <Star aria-hidden="true" />
-                {t('appearance.favoriteEmpty')}
-              </button>
-            ))}
+            {Array.from({ length: QUICK_THEMES_MAX - quickThemes.length }, (_, i) => emptySlot(`empty-${i}`))}
           </div>
           {(() => {
             const promoTarget = seasonalPromo ? seasonalPromoTarget(seasonalPromo, painted) : null;

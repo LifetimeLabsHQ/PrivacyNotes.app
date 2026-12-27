@@ -4,6 +4,7 @@
  * Per-type switch, this device only, off by default, phones only.
  */
 import { useSyncExternalStore } from 'react';
+import { hasLiveSignIn, signedOutSince, signInStamp } from './liveSignIn';
 import { canReadPosition } from './currentPosition';
 import type { NoteLocation } from './noteLocation';
 import { traitsOf } from './noteTypes';
@@ -17,6 +18,14 @@ const KEY = 'privacynotes.location.auto';
 const OFF: Prefs = { note: false, journal: false };
 const listeners = new Set<() => void>();
 let cached: Prefs | null = null;
+let account = 0;
+
+export function clearAutoLocation(): void {
+  account++;
+  cached = OFF;
+  try { localStorage.removeItem(KEY); } catch { /* private mode */ }
+  for (const fn of listeners) fn();
+}
 
 export function readAutoLocation(): Prefs {
   if (cached) return cached;
@@ -51,17 +60,27 @@ export function autoLocationOn(type: string): boolean {
   return own !== null && readAutoLocation()[own] && canReadPosition();
 }
 
-type Writer = (id: string, place: NoteLocation) => Promise<boolean>;
-let writer: Writer | null = null;
+type Writer = (id: string, place: NoteLocation, current: () => boolean) => Promise<boolean>;
+type LocationSession = { write: Writer; appLockDue: () => boolean; reLockGeneration: () => number };
+let session: LocationSession | null = null;
+let mount = 0;
 
-/** NotesView's tracker write; null when it unmounts. */
-export function setAutoLocationWriter(fn: Writer | null): void {
-  writer = fn;
+// Only NotesView needs the lock watcher. Importing it here would also
+// bring share commands into the About and Ninja windows.
+export function setAutoLocationWriter(next: LocationSession | null): void {
+  mount++;
+  session = next;
 }
 
 /** Read the phone's position once and give the new item its place. Silent on every failure. */
 export function startAutoLocation(id: string, type: string): void {
-  if (!autoLocationOn(type)) return;
+  if (!session || !autoLocationOn(type) || !hasLiveSignIn() || session.appLockDue()) return;
+  const { write, appLockDue, reLockGeneration } = session;
+  const lock = reLockGeneration();
+  const owner = account;
+  const started = mount;
+  // Sign-out flushes edits while NotesView is still mounted.
+  const stamp = signInStamp();
   void (async () => {
     const [{ readCurrentPosition }, { loadPlaces, nearestPlace }, { activeLocale }, { makeLocation }] = await Promise.all([
       import('./currentPosition'),
@@ -69,11 +88,14 @@ export function startAutoLocation(id: string, type: string): void {
       import('./i18n'),
       import('./noteLocation'),
     ]);
+    const current = () => owner === account && started === mount && autoLocationOn(type)
+      && hasLiveSignIn() && !signedOutSince(stamp) && lock === reLockGeneration() && !appLockDue();
+    if (!current()) return;
     const fix = await readCurrentPosition();
-    if (!fix.ok) return;
+    if (!fix.ok || !current()) return;
     const rows = await loadPlaces(activeLocale()).catch(() => []);
     const place = makeLocation(fix.lat, fix.lng, nearestPlace(rows, fix.lat, fix.lng)?.name);
-    if (place && writer) await writer(id, place);
+    if (place && current()) await write(id, place, current);
   })().catch(() => {});
 }
 
@@ -84,8 +106,10 @@ export function startAutoLocation(id: string, type: string): void {
  */
 export async function turnAutoLocation(type: AutoLocationType, on: boolean): Promise<'denied' | 'off' | null> {
   if (on) {
+    const owner = account;
     const { readCurrentPosition } = await import('./currentPosition');
     const fix = await readCurrentPosition();
+    if (owner !== account) return null;
     if (!fix.ok && fix.error !== 'timeout') return fix.error;
   }
   writeAutoLocation(type, on);

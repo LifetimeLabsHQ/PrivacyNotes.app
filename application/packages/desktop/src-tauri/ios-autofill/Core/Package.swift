@@ -16,7 +16,11 @@ let package = Package(
   targets: [
     .target(
       name: "PhoneAutofillCore",
-      path: "Sources/PhoneAutofillCore"
+      path: "Sources/PhoneAutofillCore",
+      resources: [
+        .copy("Resources/phone-suffixes.txt"),
+        .copy("Resources/bip39-en.txt"),
+      ]
     ),
     .testTarget(
       name: "PhoneAutofillCoreTests",

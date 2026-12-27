@@ -14,9 +14,11 @@ import { columnContainerStyle, parseColCalloutHeader, parseColumnBorder } from '
 import { fillAt, tableFillsFromMarker, tableWidthFromMarker } from '../tableDelimiterRow';
 import { cellFillColor } from '../editorColors';
 import { orderFootnotes, replaceMarkers, scanFootnotes } from '../footnoteScan';
+import { leadingEmojiText } from '../editorIconSyntax';
 import { calloutColorOf, canonicalCalloutType, isCompletedFoldCallout, parseKanbanMeta, type CalloutType } from '../calloutKeywords';
+import { MAX_CELLS, normalizeSpans } from '../tableGrid';
 import { evaluateTable, formatFormulaValue, isFormulaText } from '../tableFormula';
-import { writesPersian } from '../textDirection';
+import { letterDirection, writesPersian } from '../textDirection';
 import { escapeHtml } from '../escapeHtml';
 import { sanitizeEditorHtml, parsedBody } from './htmlBlock';
 import { renderTex, codeLangLabel, calloutIconPaths, doodleHtml, abcHtml, renderFenceCode } from './prepare';
@@ -97,38 +99,122 @@ function renderWithFootnotes(text: string): string {
   const prefix = `fn${++footnoteRenders}`;
   const numbers = new Map(used.map((d, i) => [d.label, i + 1]));
   const counts = new Map<string, number>();
-  const slots: string[] = [];
-  const mark = (md: string) =>
-    replaceMarkers(md, (label) => {
+  const labels: string[] = [];
+  // Only a reference that actually reaches the page can receive the backlink.
+  // eslint-disable-next-line no-control-regex -- restore stashed footnote placeholder sentinel
+  const token = /\x01N(\d+)\x01/g;
+  const literal = (raw: string) => raw.replace(token, (_, i: string) => `[^${labels[Number(i)]}]`);
+  const render = (md: string) => {
+    const marked = replaceMarkers(md, (label) => {
+      if (!numbers.has(label)) return `\\[^${label}\\]`;
+      labels.push(label);
+      return `\x01N${labels.length - 1}\x01`;
+    });
+    return renderBlocks(marked, literal).replace(token, (_, i: string) => {
+      const label = labels[Number(i)]!;
       const n = numbers.get(label);
-      if (n === undefined) return `\\[^${label}\\]`;
+      if (n === undefined) return '';
       const k = (counts.get(label) ?? 0) + 1;
       counts.set(label, k);
-      slots.push(`<sup class="footnote-ref"><a href="#${prefix}-${n}" id="${prefix}-ref-${n}-${k}">${n}</a></sup>`);
-      return `\x01N${slots.length - 1}\x01`;
+      return `<sup class="footnote-ref"><a href="#${prefix}-${n}" id="${prefix}-ref-${n}-${k}">${n}</a></sup>`;
     });
-  // eslint-disable-next-line no-control-regex -- restore stashed footnote placeholder sentinel
-  const restore = (html: string) => html.replace(/\x01N(\d+)\x01/g, (_m: string, i: string) => slots[Number(i)] ?? '');
-  const bodyHtml = renderBlocks(mark(scan.body));
-  const items = [...used, ...unused].map((d, i) => {
+  };
+  const bodyHtml = render(scan.body);
+  const definitions = [...used, ...unused].map((d) => ({ label: d.label, body: render(d.body) }));
+  const items = definitions.map((d, i) => {
     const n = i + 1;
-    let html = renderBlocks(mark(d.body));
-    if (numbers.has(d.label)) {
+    let html = d.body;
+    if (counts.has(d.label) && numbers.get(d.label) === n) {
       const back = ` <a href="#${prefix}-ref-${n}-1" class="footnote-backref" role="doc-backlink">\u21a9\uFE0E</a>`;
       html = /<\/p>\s*$/.test(html) ? html.replace(/<\/p>\s*$/, `${back}</p>`) : html + back;
     }
     return `<li id="${prefix}-${n}">${html}</li>`;
   });
   const notes = items.join('\n');
-  return restore(`${bodyHtml}\n<section class="footnotes" role="doc-endnotes"${dirAttr(firstLetterOfHtml(notes))}><hr>\n<ol>\n${notes}\n</ol>\n</section>`);
+  return `${bodyHtml}\n<section class="footnotes" role="doc-endnotes"${dirAttr(firstLetterOfHtml(notes))}><hr>\n<ol>\n${notes}\n</ol>\n</section>`;
 }
 
-/** The text a table cell shows once its inline markdown is rendered. */
+/** Match the editor's hard breaks and paragraph separators, including in HTML tables. */
+function cellText(cell: HTMLElement): string {
+  const copy = cell.cloneNode(true) as HTMLElement;
+  for (const br of copy.querySelectorAll('br')) br.replaceWith('\n');
+  for (const block of copy.querySelectorAll('p, div, li, pre, blockquote, h1, h2, h3, h4, h5, h6')) block.after('\n');
+  return copy.textContent?.trim() ?? '';
+}
+
 function shownText(cell: string): string {
-  return parsedBody(new DOMParser().parseFromString(`<body>${renderInline(cell)}</body>`, 'text/html')).textContent ?? '';
+  // A second multiplication sign can pair with the first as Markdown emphasis.
+  if (isFormulaText(cell)) return cell.replace(/\\([*+\-.=()])/g, '$1');
+  return cellText(parsedBody(new DOMParser().parseFromString(`<body>${renderInline(cell)}</body>`, 'text/html')));
 }
 
-function renderBlocks(text: string): string {
+const MAX_MERGE_EXPANSION = 20_000;
+
+/** Keep alignment, fills and links in place. Only a plain formula gets painted. */
+function renderHtmlTable(block: string): string {
+  const root = parsedBody(new DOMParser().parseFromString(`<body>${block}</body>`, 'text/html'));
+  for (const table of root.querySelectorAll('table')) {
+    if (!table.hasAttribute('style')) table.setAttribute('style', 'border-collapse:collapse;width:100%;margin:1em 0');
+    if (!normalizeSpans(table)) continue;
+    const rows = Array.from(table.rows, (row) => Array.from(row.cells));
+    for (const row of rows) {
+      for (const cell of row) {
+        const letter = firstLetterOfHtml(cell.innerHTML);
+        if (letter && !cell.dir) cell.dir = letterDirection(letter);
+        const style = cell.getAttribute('style');
+        if (style !== null && (!cell.hasAttribute('data-fill') || style.startsWith('border'))) continue;
+        const heading = cell.tagName === 'TH' ? `;text-align:${cell.dir === 'rtl' ? 'right' : 'left'};font-weight:600` : '';
+        cell.setAttribute('style', `border:1px solid var(--pn-table-border,#e5e5e5);padding:6px 10px${heading}${style ? ';' + style : ''}`);
+      }
+    }
+    if (table.querySelector('table')) continue;
+    if (!rows.some((row) => row.some((cell) => isFormulaText(cell.textContent ?? '')))) continue;
+    const grid = rows.map((): string[] => []);
+    const targets = new Map<HTMLTableCellElement, number>();
+    let valid = true;
+    let expansion = 0;
+    rows.forEach((row, r) => {
+      if (!valid) return;
+      let col = 0;
+      for (const cell of row) {
+        while (grid[r]![col] !== undefined) col++;
+        const end = Math.min(rows.length, r + cell.rowSpan);
+        expansion += (end - r) * cell.colSpan - 1;
+        if (!cell.rowSpan || expansion > MAX_MERGE_EXPANSION) {
+          valid = false;
+          return;
+        }
+        targets.set(cell, col);
+        const text = cellText(cell);
+        for (let y = r; y < end; y++) {
+          for (let x = col; x < col + cell.colSpan; x++) {
+            if (grid[y]![x] !== undefined) {
+              valid = false;
+              return;
+            }
+            grid[y]![x] = text;
+          }
+        }
+        col += cell.colSpan;
+      }
+    });
+    if (!valid) continue;
+    const results = evaluateTable(grid);
+    rows.forEach((row, r) => row.forEach((cell) => {
+      const result = results[r]?.[targets.get(cell)!];
+      if (!result || !('value' in result)) return;
+      const target = cell.childElementCount === 1 && cell.firstElementChild?.tagName === 'P' ? cell.firstElementChild : cell;
+      if (target.childElementCount || !isFormulaText(target.textContent ?? '')) return;
+      const span = root.ownerDocument.createElement('span');
+      span.className = 'pn-formula-value';
+      span.textContent = formatFormulaValue(result.value, noteLocale);
+      target.replaceChildren(span);
+    }));
+  }
+  return root.innerHTML;
+}
+
+function renderBlocks(text: string, literalNotes = (raw: string) => raw): string {
 
   // Pull fenced code blocks out of the flow first so nothing inside
   // them gets treated as markdown. A language tag goes through lowlight
@@ -140,10 +226,12 @@ function renderBlocks(text: string): string {
   // body goes through renderMarkdown again: that call drops the sentinel
   // bytes, so it is handed the fence itself instead.
   const fenceSource: string[] = [];
+  const originals: string[] = [];
   // eslint-disable-next-line no-control-regex -- restore stashed fence placeholder sentinel
-  const unplace = (md: string) => md.replace(/\x02F(\d+)\x02/g, (_m: string, n: string) => fenceSource[Number(n)] ?? '');
+  const unplace = (md: string, sources = fenceSource) => md.replace(/\x02F(\d+)\x02/g, (_m: string, n: string) => sources[Number(n)] ?? '');
   const withoutFences = replaceFences(text,
-    (lang: string, body: string, prefix: string) => {
+    (lang, body, prefix, original) => {
+      originals.push(original);
       const idx = fences.length;
       // A fence inside a list item, a task, a callout or a card is written
       // with the container's prefix (`  `, `> `) on every line: take it off
@@ -229,6 +317,7 @@ function renderBlocks(text: string): string {
     // has no stylesheet of ours to lean on.
     fences.push(`<div style="text-align:center;margin:1em 0">${html}</div>`);
     fenceSource.push(whole);
+    originals.push(whole);
     return `\x02F${idx}\x02`;
   });
 
@@ -328,7 +417,7 @@ function renderBlocks(text: string): string {
       } else {
         i++;
       }
-      let block = sanitizeEditorHtml(htmlBuf.join('\n'));
+      let block = sanitizeEditorHtml(literalNotes(unplace(htmlBuf.join('\n'), originals)));
       // An aligned checklist comes through here as one <ul> block; give it
       // the same inline-styled markup the `- [ ] item` path produces so it
       // exports as a checklist rather than as app-CSS-dependent markup.
@@ -339,20 +428,7 @@ function renderBlocks(text: string): string {
           continue;
         }
       }
-      // Add inline border styles to HTML tables that lack them - tiptap
-      // serializes tables as raw HTML without styling. The export CSS
-      // covers it via class selectors, but the burn viewer (Tailwind
-      // prose) needs inline styles for consistent dark-mode borders.
-      // A colored cell (data-fill, #616) already carries a style, its
-      // background, so the border goes in front of it there.
-      if (tag === 'table') {
-        block = block
-          .replace(/<table(?![^>]*style)/gi, '<table style="border-collapse:collapse;width:100%;margin:1em 0"')
-          .replace(/<th(?![^>]*style)/gi, '<th style="border:1px solid var(--pn-table-border,#e5e5e5);padding:6px 10px;text-align:left;font-weight:600"')
-          .replace(/<td(?![^>]*style)/gi, '<td style="border:1px solid var(--pn-table-border,#e5e5e5);padding:6px 10px"')
-          .replace(/(<th\b[^>]*\bdata-fill="[a-z]+"[^>]*\bstyle=")(?!border)/gi, '$1border:1px solid var(--pn-table-border,#e5e5e5);padding:6px 10px;text-align:left;font-weight:600;')
-          .replace(/(<td\b[^>]*\bdata-fill="[a-z]+"[^>]*\bstyle=")(?!border)/gi, '$1border:1px solid var(--pn-table-border,#e5e5e5);padding:6px 10px;');
-      }
+      if (tag === 'table') block = renderHtmlTable(block);
       out.push(block);
       continue;
     }
@@ -419,6 +495,8 @@ function renderBlocks(text: string): string {
             columnCount: colWidths.length,
           });
           const borderAttr = border.style === 'none' ? '' : ` data-border-style="${border.style}"`;
+          const title = callout[4]!.trim();
+          if (title) out.push(`<p>${renderInline(title)}</p>`);
           out.push(`<div class="pn-columns"${borderAttr} style="${styleAttr}">${bodyHtml}</div>`);
           continue;
         }
@@ -487,7 +565,8 @@ function renderBlocks(text: string): string {
         const summaryStrip = canon === 'box' ? ';background:rgba(128,128,128,0.09)' : '';
         const summaryPad = canon === 'fold' ? '0.15em 0' : canon === 'box' ? '0.4em 0.85em' : '0.45em 0.85em 0.2em 0.7em';
         const summaryStyle = `cursor:pointer;list-style:none;display:flex;align-items:center;gap:0.45em;padding:${summaryPad};font-weight:600${color ? `;color:${color}` : ''}${summaryStrip}`;
-        const typePaths = canon !== 'fold' && canon !== 'box' && canon !== 'panel' ? calloutIconPaths?.[canon] : undefined;
+        const ownIcon = titleHtml.startsWith('<svg') || leadingEmojiText(title);
+        const typePaths = color && !ownIcon ? calloutIconPaths?.[canon] : undefined;
         const typeIcon = typePaths
           ? `<span class="pn-callout-type-icon" style="flex-shrink:0;line-height:0;display:inline-flex;align-items:center" aria-hidden="true">${inlineSvg(typePaths, '16')}</span>`
           : '';
@@ -557,15 +636,11 @@ function renderBlocks(text: string): string {
       const headerRow = parseCells(rows[0]!);
       const bodyRows = hasSep ? rows.slice(2) : rows.slice(1);
 
-      // Column alignment rides on the separator's colons (`:---:` center,
-      // `---:` right). It used to be dropped whole: every th hardcoded
-      // text-align:left and every td inherited the stylesheet's left, so an
-      // aligned column looked right in the editor and left in the PDF.
       const aligns: (string | null)[] = hasSep
         ? parseCells(rows[1]!).map((sep) => {
             const colonLeft = sep.startsWith(':');
             const colonRight = sep.endsWith(':');
-            return colonLeft && colonRight ? 'center' : colonRight ? 'right' : null;
+            return colonLeft && colonRight ? 'center' : colonRight ? 'right' : colonLeft ? 'left' : null;
           })
         : [];
 
@@ -595,49 +670,33 @@ function renderBlocks(text: string): string {
           ? `<table style="border-collapse:collapse;${width};margin:1em 0;table-layout:fixed"><colgroup>${widths.map((w) => `<col style="width:${w}%">`).join('')}</colgroup>`
           : `<table style="border-collapse:collapse;${width};margin:1em 0">`,
       ];
+      const startRows = hasSep ? bodyRows : rows;
+      const bodyCells = startRows.map(parseCells);
+      const grid = hasSep ? [headerRow, ...bodyCells] : bodyCells;
+      const computed = grid.every((row) => row.length * grid.length <= MAX_CELLS) && grid.some((row) => row.some(isFormulaText))
+        ? evaluateTable(grid.map((row) => row.map(shownText))) : null;
+      // A cell chooses its own base direction. Reversing the entire table
+      // would also move columns, including formula references.
+      const renderCell = (cell: string, row: number, col: number, tag: 'th' | 'td') => {
+        const result = computed?.[row]?.[col];
+        const body = result && 'value' in result
+          ? `<span class="pn-formula-value">${escapeHtml(formatFormulaValue(result.value, noteLocale))}</span>`
+          : renderInline(cell);
+        const letter = firstLetterOfHtml(body);
+        const alignment = aligns[col] ?? (letter && letterDirection(letter) === 'rtl' ? 'right' : tag === 'th' ? 'left' : null);
+        const align = alignment ? `;text-align:${alignment}` : '';
+        const weight = tag === 'th' ? ';font-weight:600' : '';
+        return `<${tag}${dirAttr(letter)}${fillAttr(row, col)} style="border:1px solid var(--pn-table-border,#e5e5e5);padding:6px 10px${align}${weight}${fillStyle(row, col)}">${body}</${tag}>`;
+      };
       if (hasSep) {
         tableHtml.push('<thead><tr>');
-        headerRow.forEach((cell, idx) => {
-          tableHtml.push(`<th${fillAttr(0, idx)} style="border:1px solid var(--pn-table-border,#e5e5e5);padding:6px 10px;text-align:${aligns[idx] ?? 'left'};font-weight:600${fillStyle(0, idx)}">${renderInline(cell)}</th>`);
-        });
+        headerRow.forEach((cell, idx) => tableHtml.push(renderCell(cell, 0, idx, 'th')));
         tableHtml.push('</tr></thead>');
       }
       tableHtml.push('<tbody>');
-      const startRows = hasSep ? bodyRows : rows;
-      // Formulas. The editor paints the number over the formula with a
-      // decoration, and this file never loads TipTap, so it has to ask the
-      // same engine the same question or an exported note would read
-      // `=SUM(B2:B7)` where the app reads `1,575`. The grid is every row
-      // INCLUDING the header, because a reference counts the header as row 1.
-      const bodyCells = startRows.map(parseCells);
-      const grid = hasSep ? [headerRow, ...bodyCells] : bodyCells;
-      // The engine reads what a cell SHOWS, as the editor does with its
-      // textContent: the raw line held `**1,200**`, `[12](...)` and the
-      // serializer's `\-50`, which no number check accepts, so the export's
-      // totals left them out while the app counted them (external report,
-      // 2026-10-24, bug report 27).
-      const computed = grid.some((row) => row.some(isFormulaText))
-        ? evaluateTable(grid.map((row) => row.map((cell) => (isFormulaText(cell) ? cell : shownText(cell)))))
-        : null;
-      const headerOffset = hasSep ? 1 : 0;
-      startRows.forEach((row, rowIdx) => {
-        const cells = bodyCells[rowIdx] ?? [];
+      bodyCells.forEach((cells, rowIdx) => {
         tableHtml.push('<tr>');
-        cells.forEach((cell, idx) => {
-          const align = aligns[idx] ? `;text-align:${aligns[idx]}` : '';
-          const result = computed?.[rowIdx + headerOffset]?.[idx];
-          // A formula with no number shows its own text, exactly as it does
-          // in the editor and exactly as a free account sees it.
-          // No locale argument on purpose: this file holds no i18n import,
-          // and the number is grouped for whichever browser renders it. The
-          // editor passes the app language; an export is read wherever it
-          // lands.
-          const body = result && 'value' in result
-            ? `<span class="pn-formula-value">${escapeHtml(formatFormulaValue(result.value, noteLocale))}</span>`
-            : renderInline(cell);
-          const row = rowIdx + headerOffset;
-          tableHtml.push(`<td${fillAttr(row, idx)} style="border:1px solid var(--pn-table-border,#e5e5e5);padding:6px 10px${align}${fillStyle(row, idx)}">${body}</td>`);
-        });
+        cells.forEach((cell, idx) => tableHtml.push(renderCell(cell, rowIdx + (hasSep ? 1 : 0), idx, 'td')));
         tableHtml.push('</tr>');
       });
       tableHtml.push('</tbody></table>');

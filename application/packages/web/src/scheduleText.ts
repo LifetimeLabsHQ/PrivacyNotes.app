@@ -3,13 +3,20 @@ import i18n, { activeLocale } from './i18n';
 import { formatDay, weekdayDate, weekdayLabel } from './intlFormat';
 import { intlLocale } from './languages';
 import { isLastDayOfMonth, isLastWeekdayOfMonth, isMonthlyLastDay, isTime, minutesOf, nthOf, weekdayOf, type Alert, type Repeat, type Schedule } from './schedule';
-import { timeLabel } from './JournalCalendar';
+import { timeLabel } from './timeLabel';
 
 /**
  * The words of a schedule: the repeat presets computed from the item's own day (the Google list), the
  * sentence a repeat reads as, the label of an alert, and the one-line summary under the Schedule view and
  * in the quick add. Dates and times go through `intlFormat.ts`, words from the `shell` catalog (`t` is bound to it).
  */
+
+export function documentScheduleKey(type: string) {
+  if (type === 'journal') return 'noteOptionsMenu.entryDate';
+  if (type === 'task') return 'standalone.listSchedule';
+  if (type === 'note') return 'standalone.noteSchedule';
+  return 'noteOptionsMenu.schedule';
+}
 
 function weekdayName(w: number, width: 'long' | 'short' = 'long'): string {
   return weekdayLabel(weekdayDate(w), width);

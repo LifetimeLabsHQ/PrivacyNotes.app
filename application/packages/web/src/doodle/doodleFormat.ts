@@ -12,8 +12,10 @@ export { BOARD_HEIGHT_DEFAULT } from './doodleFence';
 export const BOARD_WIDTH = 800;
 const BOARD_HEIGHT_MIN = 150;
 const BOARD_HEIGHT_MAX = 2400;
-/** Limits on what a parse takes in, against a note made to stall the app. */
 const MAX_STROKES = 5000;
+// Older writers continued drawing beyond the reader limit. Keep a bounded
+// recovery allowance without authoring larger drawings for older devices.
+const MAX_RECOVERED_STROKES = 2 * MAX_STROKES;
 const MAX_NUMBERS = 400_000;
 
 export type DoodleData = {
@@ -57,6 +59,13 @@ function encodePoints(stroke: DoodleStroke): number[] {
     py = y;
   });
   return out;
+}
+
+/** Count the same rounded, non-repeated points the file will contain. */
+export function doodlePointBudget(strokes: DoodleStroke[]) {
+  const left = strokes.length >= MAX_STROKES ? 0
+    : Math.max(0, strokes.reduce((n, stroke) => n - encodePoints(stroke).length, MAX_NUMBERS));
+  return (pressure: boolean) => Math.floor(left / (pressure ? 3 : 2));
 }
 
 function decodePoints(d: number[], pressure: boolean): number[][] {
@@ -122,12 +131,13 @@ export function parseDoodle(text: string): DoodleData | null {
   if (r.v !== 1 || !Array.isArray(r.strokes)) return null;
   const strokes: DoodleStroke[] = [];
   let numbers = 0;
-  for (const s of r.strokes.slice(0, MAX_STROKES)) {
+  if (r.strokes.length > MAX_RECOVERED_STROKES) return null;
+  for (const s of r.strokes) {
     if (!s || typeof s !== 'object') continue;
     const o = s as Record<string, unknown>;
     if (!Array.isArray(o.d) || !o.d.every((n) => typeof n === 'number' && Number.isFinite(n))) continue;
     numbers += o.d.length;
-    if (numbers > MAX_NUMBERS) break;
+    if (numbers > MAX_NUMBERS) return null;
     const pressure = o.p === 1;
     const points = decodePoints(o.d as number[], pressure);
     if (points.length === 0) continue;

@@ -1,6 +1,6 @@
-import { FONT_FAMILIES } from '../editorColors';
+import { BODY_PX, FONT_FAMILIES } from '../editorColors';
 import { credentialKey } from '../demo';
-import { readStringList } from '../localStore';
+import { readFlag, readStringList } from '../localStore';
 import { emitThemeChange } from './store';
 
 // ------------------------------------------------------------------
@@ -52,24 +52,26 @@ export function getIconWeightSnapshot(): IconWeight { return activeIconWeight; }
 
 const TEXT_SIZE_KEY = 'privacynotes.textSize';
 
-/**
- * How big the writing surface renders. Drives `--pn-text-scale` in index.css;
- * nothing else in the app chrome scales (most of it is pinned to pixel sizes).
- * Device-local on purpose: a phone and a 27" monitor want different answers,
- * so syncing would fix one device and break another.
- */
-export const TEXT_SIZES = ['xs', 'sm', 'md', 'lg', 'xl'] as const;
-export type TextSize = (typeof TEXT_SIZES)[number];
+// Keep the legacy ratios exact until the reader chooses a numeric size.
+const legacySteps = { xs: 0.75, sm: 0.875, md: 1, lg: 1.125, xl: 1.25 };
+export const TEXT_SIZE_MIN = 12;
+export const TEXT_SIZE_MAX = 32;
+export type TextSize = keyof typeof legacySteps | number;
 
-/** Type guard. */
-function isTextSize(v: unknown): v is TextSize {
-  return typeof v === 'string' && (TEXT_SIZES as readonly string[]).includes(v);
+export function textSizePixels(size: TextSize): number {
+  return typeof size === 'number' ? size : BODY_PX * legacySteps[size];
 }
 
-/** Read the stored size. Anything unrecognised means the default. */
+export function isTextSize(v: unknown): v is TextSize {
+  return typeof v === 'number'
+    ? v >= TEXT_SIZE_MIN && v <= TEXT_SIZE_MAX
+    : typeof v === 'string' && Object.hasOwn(legacySteps, v);
+}
+
 export function getStoredTextSize(): TextSize {
   const stored = localStorage.getItem(TEXT_SIZE_KEY);
-  return isTextSize(stored) ? stored : 'md';
+  const value = stored && /^\d+(?:\.\d+)?$/.test(stored) ? Number(stored) : stored;
+  return isTextSize(value) ? value : 'md';
 }
 
 /** Currently applied size (mirrors <html>, for the React snapshot). */
@@ -78,8 +80,16 @@ let activeTextSize: TextSize = 'md';
 /** Apply a text size to <html> and persist it. */
 export function applyTextSize(size: TextSize): void {
   activeTextSize = size;
-  document.documentElement.dataset.textSize = size;
-  localStorage.setItem(TEXT_SIZE_KEY, size);
+  const root = document.documentElement;
+  root.dataset.textSize = String(size);
+  if (typeof size === 'number') {
+    root.style.setProperty('--pn-text-step', String(size / BODY_PX));
+    root.style.setProperty('--pn-phone-text-base', BODY_PX + 'px');
+  } else {
+    root.style.removeProperty('--pn-text-step');
+    root.style.removeProperty('--pn-phone-text-base');
+  }
+  localStorage.setItem(TEXT_SIZE_KEY, String(size));
 }
 
 export function getTextSizeSnapshot(): TextSize { return activeTextSize; }
@@ -250,6 +260,16 @@ export function applyContentWidth(width: ContentWidth): void {
   localStorage.setItem(CONTENT_WIDTH_KEY, width);
 }
 
+const FULL_WIDTH_NOTES_KEY = 'privacynotes.fullWidthNotes';
+
+export function isNoteFullWidth(noteId: string): boolean {
+  return readStringList(credentialKey(FULL_WIDTH_NOTES_KEY)).includes(noteId);
+}
+
+export function setNoteFullWidth(noteId: string, full: boolean): void {
+  setNoteFlag(FULL_WIDTH_NOTES_KEY, noteId, full);
+}
+
 export function getContentWidthSnapshot(): ContentWidth { return activeContentWidth; }
 
 // ------------------------------------------------------------------
@@ -264,7 +284,11 @@ const SPELLCHECK_KEY = 'privacynotes.spellcheck';
  * so this is the off switch. Device-local: the dictionary belongs to the machine.
  */
 function getStoredSpellcheck(): boolean {
-  return localStorage.getItem(SPELLCHECK_KEY) !== '0';
+  try {
+    return localStorage.getItem(SPELLCHECK_KEY) !== '0';
+  } catch {
+    return true;
+  }
 }
 
 /** Currently applied value (mirrors localStorage, for the React snapshot). */
@@ -293,9 +317,13 @@ export function isNoteSpellcheckOff(noteId: string): boolean {
 
 /** Turn spell check on (forget the note) or off for one note. */
 export function setNoteSpellcheck(noteId: string, on: boolean): void {
-  const key = credentialKey(SPELLCHECK_OFF_NOTES_KEY);
+  setNoteFlag(SPELLCHECK_OFF_NOTES_KEY, noteId, !on);
+}
+
+function setNoteFlag(name: string, noteId: string, enabled: boolean): void {
+  const key = credentialKey(name);
   const ids = readStringList(key).filter((id) => id !== noteId);
-  if (!on) ids.push(noteId);
+  if (enabled) ids.push(noteId);
   try {
     if (ids.length) localStorage.setItem(key, JSON.stringify(ids));
     else localStorage.removeItem(key);
@@ -416,10 +444,8 @@ export function withPasteFormat(format: PasteFormat, run: () => void): void {
 const LINK_MODIFIER_KEY = 'privacynotes.linkModifier';
 
 /**
- * Whether a mouse click on a link in a note needs Cmd (Ctrl off a Mac) to
- * open it. Default off: a click opens. On, a plain click places the caret. A
- * tap still opens, since a touch screen has no key to hold. Device-local:
- * it follows the pointer in use.
+ * One device preference guards links in notes. A mouse needs Cmd/Ctrl,
+ * a touch screen asks for an explicit Open. Off by default.
  */
 function getStoredLinkModifier(): boolean {
   try {
@@ -484,7 +510,11 @@ const FAVICONS_KEY = 'privacynotes.favicons';
  * so it is device-local. Non-React callers read it through `getFavicons()`.
  */
 function getStoredFavicons(): boolean {
-  return localStorage.getItem(FAVICONS_KEY) !== '0';
+  try {
+    return localStorage.getItem(FAVICONS_KEY) !== '0';
+  } catch {
+    return true;
+  }
 }
 
 /** Currently applied value (mirrors localStorage, for the React snapshot). */
@@ -523,7 +553,7 @@ const INVISIBLES_KEY = 'privacynotes.invisibles';
  * nothing reaches stored markdown.
  */
 function getStoredInvisibles(): boolean {
-  return localStorage.getItem(INVISIBLES_KEY) === '1';
+  return readFlag(INVISIBLES_KEY);
 }
 
 /** Currently applied value (mirrors localStorage, for the React snapshot). */

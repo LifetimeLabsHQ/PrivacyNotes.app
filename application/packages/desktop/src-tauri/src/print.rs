@@ -12,8 +12,9 @@ use objc2::msg_send;
 use objc2::rc::Retained;
 use objc2::runtime::{AnyClass, AnyObject, Bool, ClassBuilder, Sel};
 use objc2::sel;
+use objc2::AnyThread;
 #[cfg(target_os = "macos")]
-use objc2::{AnyThread, DefinedClass};
+use objc2::DefinedClass;
 use objc2_foundation::{NSPoint, NSRect, NSSize, NSString};
 use std::cell::Cell;
 #[cfg(target_os = "macos")]
@@ -154,60 +155,128 @@ pub fn print(
     job_name: String,
     page_numbers: Option<PrintPageNumbers>,
     page_bg: Option<String>,
+    held: crate::gate::Dialog,
 ) -> Result<(), String> {
     let parsed_bg = page_bg.as_deref().and_then(parse_hex_rgb);
     app.run_on_main_thread(move || {
-        let Some(webview) = build_webview() else {
-            eprintln!("print: WKWebView is unavailable");
-            return;
-        };
-        attach(&webview);
-
-        let html = NSString::from_str(&html);
-        // SAFETY: Runs on the main thread; webview is a live WKWebView, html is a live NSString, and null baseURL is valid.
-        unsafe {
-            let _: () = msg_send![
-                &*webview,
-                loadHTMLString: &*html,
-                baseURL: std::ptr::null_mut::<AnyObject>(),
-            ];
-        }
-        print_when_loaded(webview, job_name, page_numbers, parsed_bg);
+        load_offline(html, held, move |webview, guard| {
+            present(webview, &job_name, page_numbers, parsed_bg, guard);
+        });
     })
     .map_err(|e| e.to_string())
 }
 
-/// `[[WKWebView alloc] init]`, then a frame: the zero frame a bare `init` leaves
-/// behind lays nothing out, and an unlaid document prints blank pages.
-fn build_webview() -> Option<Retained<AnyObject>> {
-    let class = AnyClass::get(c"WKWebView")?;
-    // SAFETY: Runs on the main thread; WKWebView new and setFrame: are public WebKit APIs.
+pub(crate) fn load_offline(
+    html: String,
+    held: crate::gate::Dialog,
+    ready: impl FnOnce(Retained<AnyObject>, PrintGuard) + 'static,
+) {
+    let Some(store_class) = AnyClass::get(c"WKContentRuleListStore") else { return };
+    let job = Cell::new(Some((html, ready, held)));
+    let compiled = RcBlock::new(move |rules: *mut AnyObject, error: *mut AnyObject| {
+        let Some((html, ready, held)) = job.take() else { return };
+        if !error.is_null() || rules.is_null() {
+            eprintln!("print: offline rules unavailable");
+            return;
+        }
+        // SAFETY: WebKit supplies a live rule list on the main thread for this callback.
+        let Some((webview, guard)) = build_webview(unsafe { &*rules }, held) else { return };
+        attach(&webview);
+        let html = NSString::from_str(&html);
+        // SAFETY: The configured view and HTML are live on the main thread. nil gives about:blank.
+        unsafe {
+            let _: *mut AnyObject = msg_send![
+                &*webview, loadHTMLString: &*html, baseURL: std::ptr::null_mut::<AnyObject>(),
+            ];
+        }
+        print_when_loaded(webview, guard, ready);
+    });
+    // SAFETY: WebKit copies the completion block. Only the fixed policy goes into the rule store.
     unsafe {
-        let webview: Retained<AnyObject> = msg_send![class, new];
-        let frame = NSRect::new(
-            NSPoint::new(0.0, 0.0),
-            NSSize::new(PAGE_WIDTH, PAGE_HEIGHT),
-        );
-        let _: () = msg_send![&*webview, setFrame: frame];
-        Some(webview)
+        let store: Retained<AnyObject> = msg_send![store_class, defaultStore];
+        let _: () = msg_send![&*store,
+            compileContentRuleListForIdentifier: &*NSString::from_str("PrivacyNotesOfflinePrint"),
+            encodedContentRuleList: &*NSString::from_str(PRINT_RULES),
+            completionHandler: &*compiled,
+        ];
     }
 }
 
-/// Polls `isLoading` until the document settles, then prints. A repeating
-/// `NSTimer` rather than a navigation delegate: the block-based timer keeps
-/// every reference on the main thread, where they all have to live anyway, and
-/// a block carries the captured webview that a delegate class would need an
-/// ivar for.
+// Navigation policy alone misses CSS, fonts and images. The initial document
+// has no base URL. See offline_print_accepts_only_the_initial_document_and_inline_data.
+const PRINT_RULES: &str = r#"[
+    {"trigger":{"url-filter":".*"},"action":{"type":"block"}},
+    {"trigger":{"url-filter":"^data:"},"action":{"type":"ignore-previous-rules"}},
+    {"trigger":{"url-filter":"^about:blank$"},"action":{"type":"ignore-previous-rules"}}
+]"#;
+
+fn print_navigation_allowed(url: &str) -> bool {
+    url == "about:blank" || url.starts_with("data:")
+}
+
+objc2::define_class!(
+    // SAFETY: NSObject has no subclassing requirements. WebKit calls the delegate on the main thread.
+    #[unsafe(super(objc2_foundation::NSObject))]
+    #[ivars = ()]
+    struct PrintNavigation;
+
+    impl PrintNavigation {
+        #[unsafe(method(webView:decidePolicyForNavigationAction:decisionHandler:))]
+        fn decide(&self, _view: &AnyObject, action: &AnyObject, decision: &block2::DynBlock<dyn Fn(isize)>) {
+            // SAFETY: WKNavigationAction supplies an NSURLRequest. Missing URLs cancel the navigation.
+            let url = unsafe {
+                let request: Retained<AnyObject> = msg_send![action, request];
+                let url: Option<Retained<AnyObject>> = msg_send![&*request, URL];
+                url.and_then(|u| msg_send![&*u, absoluteString])
+            };
+            let allow = url.is_some_and(|s: Retained<NSString>| print_navigation_allowed(&s.to_string()));
+            decision.call((isize::from(allow),));
+        }
+    }
+);
+
+// WKWebView's delegate is weak. Keep it and the prompt gate until the sheet finishes.
+pub(crate) struct PrintGuard {
+    _navigation: Retained<PrintNavigation>,
+    _dialog: crate::gate::Dialog,
+}
+
+fn build_webview(rules: &AnyObject, held: crate::gate::Dialog) -> Option<(Retained<AnyObject>, PrintGuard)> {
+    let class = AnyClass::get(c"WKWebView")?;
+    let config_class = AnyClass::get(c"WKWebViewConfiguration")?;
+    let store_class = AnyClass::get(c"WKWebsiteDataStore")?;
+    let nav = PrintNavigation::alloc().set_ivars(());
+    // SAFETY: These WebKit objects and the delegate are created and configured on the main thread before loading.
+    unsafe {
+        let navigation: Retained<PrintNavigation> = msg_send![super(nav), init];
+        let config: Retained<AnyObject> = msg_send![config_class, new];
+        let store: Retained<AnyObject> = msg_send![store_class, nonPersistentDataStore];
+        let _: () = msg_send![&*config, setWebsiteDataStore: &*store];
+        let prefs: Retained<AnyObject> = msg_send![&*config, preferences];
+        let _: () = msg_send![&*prefs, setJavaScriptEnabled: Bool::NO];
+        let page: Retained<AnyObject> = msg_send![&*config, defaultWebpagePreferences];
+        let _: () = msg_send![&*page, setAllowsContentJavaScript: Bool::NO];
+        let controller: Retained<AnyObject> = msg_send![&*config, userContentController];
+        let _: () = msg_send![&*controller, addContentRuleList: rules];
+        let frame = NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(PAGE_WIDTH, PAGE_HEIGHT));
+        let alloc: objc2::rc::Allocated<AnyObject> = msg_send![class, alloc];
+        let webview: Retained<AnyObject> = msg_send![alloc, initWithFrame: frame, configuration: &*config];
+        let _: () = msg_send![&*webview, setNavigationDelegate: &*navigation];
+        Some((webview, PrintGuard { _navigation: navigation, _dialog: held }))
+    }
+}
+
+/// A main-thread timer bounds the wait for layout while the delegate handles navigation.
 fn print_when_loaded(
     webview: Retained<AnyObject>,
-    job_name: String,
-    page_numbers: Option<PrintPageNumbers>,
-    page_bg: Option<(f64, f64, f64)>,
+    guard: PrintGuard,
+    ready: impl FnOnce(Retained<AnyObject>, PrintGuard) + 'static,
 ) {
     let Some(class) = AnyClass::get(c"NSTimer") else {
         return;
     };
     let ticks_left = Cell::new(POLL_TICKS);
+    let job = Cell::new(Some((guard, ready)));
 
     let tick = RcBlock::new(move |timer: *mut AnyObject| {
         // SAFETY: Runs on the main thread inside NSTimer callback; webview is a live retained WKWebView.
@@ -220,14 +289,13 @@ fn print_when_loaded(
         // Take owned copies onto the stack BEFORE invalidating: invalidating
         // releases the timer's copy of this very block, which is the only one
         // left, so everything the closure captured is freed mid-call.
+        let Some((guard, ready)) = job.take() else { return };
         let webview = webview.clone();
-        let job_name = job_name.clone();
-        let page_numbers = page_numbers.clone();
         // SAFETY: timer is the live NSTimer passed to its own callback; captured values were cloned onto the stack first.
         unsafe {
             let _: () = msg_send![timer, invalidate];
         }
-        present(webview, &job_name, page_numbers, page_bg);
+        ready(webview, guard);
     });
 
     // SAFETY: Runs on the main thread; NSTimer copies tick and holds it until invalidate.
@@ -474,6 +542,7 @@ fn present(
     job_name: &str,
     page_numbers: Option<PrintPageNumbers>,
     page_bg: Option<(f64, f64, f64)>,
+    guard: PrintGuard,
 ) {
     let Some(window) = print_window(&webview) else {
         eprintln!("print: the app has no window to hang the print sheet on");
@@ -519,7 +588,7 @@ fn present(
             attach_border_footer(print_view);
         }
 
-        let done = PrintDone::new(webview);
+        let done = PrintDone::new(webview, guard);
         remember(&done);
         let _: () = msg_send![
             &*operation,
@@ -546,7 +615,7 @@ objc2::define_class!(
     // SAFETY: NSObject has no subclassing requirements, and PrintDone
     // implements no Drop of its own.
     #[unsafe(super(objc2_foundation::NSObject))]
-    #[ivars = Mutex<Option<Retained<AnyObject>>>]
+    #[ivars = Mutex<Option<(Retained<AnyObject>, PrintGuard)>>]
     /// Unparents the throwaway webview once the print UI is finished with it.
     /// AppKit does not retain a `didRunSelector` target, so each instance is held
     /// in `PENDING` until its callback has run. Dropping it inside its own
@@ -570,7 +639,7 @@ objc2::define_class!(
                 .lock()
                 .unwrap_or_else(|e| e.into_inner())
                 .take();
-            if let Some(webview) = webview {
+            if let Some((webview, _guard)) = webview {
                 // SAFETY: webview is a live retained WKWebView and performSelectorOnMainThread: schedules removeFromSuperview safely.
                 unsafe {
                     // didRun may fire on AppKit's background printing thread;
@@ -589,8 +658,8 @@ objc2::define_class!(
 
 #[cfg(target_os = "macos")]
 impl PrintDone {
-    fn new(webview: Retained<AnyObject>) -> Retained<Self> {
-        let this = Self::alloc().set_ivars(Mutex::new(Some(webview)));
+    fn new(webview: Retained<AnyObject>, guard: PrintGuard) -> Retained<Self> {
+        let this = Self::alloc().set_ivars(Mutex::new(Some((webview, guard))));
         // SAFETY: this is freshly allocated with initialized ivars; super init follows NSObject's designated initializer.
         unsafe { msg_send![super(this), init] }
     }
@@ -746,6 +815,7 @@ fn present(
     job_name: &str,
     page_numbers: Option<PrintPageNumbers>,
     page_bg: Option<(f64, f64, f64)>,
+    guard: PrintGuard,
 ) {
     // SAFETY: Runs on the main thread; webview is retained inside done until the print sheet completes.
     unsafe {
@@ -786,8 +856,10 @@ fn present(
 
         // Owns the webview until the sheet is gone, then unparents it. Dropping
         // the block drops the last reference and deallocates it.
+        let guard = Cell::new(Some(guard));
         let done = RcBlock::new(
             move |_controller: *mut AnyObject, _completed: Bool, _error: *mut AnyObject| {
+                let _guard = guard.take();
                 set_active_page_numbers(None);
                 set_active_page_bg(None);
                 let _: () = msg_send![&*webview, removeFromSuperview];
@@ -856,6 +928,20 @@ mod tests {
         assert_eq!(seen.placement, "right");
         assert_eq!(seen.format, "of");
         assert!(active_page_numbers().is_none());
+    }
+
+    #[test]
+    fn offline_print_accepts_only_the_initial_document_and_inline_data() {
+        assert!(print_navigation_allowed("about:blank"));
+        assert!(print_navigation_allowed("data:image/png;base64,AA=="));
+        for url in ["", "about:other", "file:///sample", "https://example.test/image"] {
+            assert!(!print_navigation_allowed(url));
+        }
+        let rules: serde_json::Value = serde_json::from_str(PRINT_RULES).expect("WebKit rule list");
+        assert_eq!(rules[0]["action"]["type"], "block");
+        assert_eq!(rules[0]["trigger"]["url-filter"], ".*");
+        assert_eq!(rules[1]["action"]["type"], "ignore-previous-rules");
+        assert_eq!(rules[1]["trigger"]["url-filter"], "^data:");
     }
 
     #[test]

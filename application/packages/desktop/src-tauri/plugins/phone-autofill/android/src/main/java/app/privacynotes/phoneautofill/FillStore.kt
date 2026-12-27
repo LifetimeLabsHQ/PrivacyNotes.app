@@ -4,8 +4,11 @@ import android.content.Context
 import android.os.Build
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.DataInputStream
 import java.io.File
 import java.nio.charset.StandardCharsets
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.util.UUID
 import javax.crypto.Cipher
 
@@ -22,8 +25,24 @@ class FillStore(
     private val onChanged: ((FillStore) -> Unit)? = null,
 ) {
     companion object {
-        /** One lock for `meta.json` across every store of the process: they share the file. */
-        private val META_LOCK = Any()
+        // Each activity has its own worker. A wipe must wait for the whole
+        // transaction on every instance (FillCryptoTest.clearWaitsForAnotherStoresCounterWrite).
+        internal val STORE_LOCK = Any()
+        private var copyGeneration = Any()
+
+        private const val RECORD_LIMIT = 64 * 1024
+        private const val COPY_LIMIT = FillCrypto.MAX_PLAINTEXT_BYTES + 5 + 12 + 16
+        private const val RP_LIMIT = 256 * 1024
+        private const val OUTBOX_LIMIT = 512 * 1024
+
+        internal fun validInboxPublic(value: String?): Boolean =
+            value == null || runCatching { PnBase64.decode(value).size == 32 }.getOrDefault(false)
+
+        internal fun storeWorker(queue: java.util.concurrent.Executor) = java.util.concurrent.Executor { job ->
+            queue.execute { synchronized(STORE_LOCK) { job.run() } }
+        }
+
+        private val outboxSessions = mutableSetOf<Any>()
 
         /** The store every production component opens: the app's `filesDir/fill/`
          *  with the hardware Keystore, wired to the Credential Exchange entry. */
@@ -37,6 +56,16 @@ class FillStore(
             )
         }
     }
+
+    // Both edit activities share this process. Track the entire unlock-to-save
+    // interval across store instances, even after clear removes every wrap.
+    fun beginOutboxSession(): java.io.Closeable {
+        val session = Any()
+        synchronized(outboxSessions) { outboxSessions.add(session) }
+        return java.io.Closeable { synchronized(outboxSessions) { outboxSessions.remove(session) } }
+    }
+
+    fun outboxWritersIdle(): Boolean = synchronized(outboxSessions) { outboxSessions.isEmpty() }
 
     private fun notifyCleared() {
         runCatching { onCleared?.invoke() }
@@ -57,36 +86,65 @@ class FillStore(
         outboxDir.mkdirs()
     }
 
-    fun writeAtomic(file: File, bytes: ByteArray) {
+    // A picker can outlive a same-account replacement, even within one millisecond.
+    private var openedGeneration: Any? = null
+
+    fun writeAtomic(file: File, bytes: ByteArray): Unit = synchronized(STORE_LOCK) {
         ensureDirs()
         val parent = file.parentFile ?: fillDir
         val tmp = File(parent, ".tmp-${UUID.randomUUID()}")
-        tmp.writeBytes(bytes)
-        if (!tmp.renameTo(file)) {
-            file.delete()
-            if (!tmp.renameTo(file)) {
-                tmp.delete()
-                throw IllegalStateException("atomic rename failed for ${file.name}")
+        try {
+            tmp.writeBytes(bytes)
+            // A second copy can share the timestamp. Retire the disk index before
+            // publishing so even a restart between writes cannot reuse old tags.
+            if (file == copyFile) check(passkeyRpIdsFile.delete() || !passkeyRpIdsFile.exists())
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+            } else {
+                check(!file.isDirectory && tmp.renameTo(file)) { "atomic rename failed for ${file.name}" }
             }
+            if (file == copyFile) {
+                copyGeneration = Any()
+                AutofillRequestVault.clearPasskeyIndex()
+            }
+        } finally {
+            tmp.delete()
         }
     }
 
+    // Read exactly the measured length from the same open file, even if a writer replaces it.
+    private fun File.readBounded(limit: Int): ByteArray {
+        require(isFile)
+        return inputStream().use { stream ->
+            val size = stream.channel.size()
+            require(size in 0L..limit.toLong())
+            ByteArray(size.toInt()).also { DataInputStream(stream).readFully(it) }
+        }
+    }
+
+    private fun File.record(limit: Int = RECORD_LIMIT) = String(readBounded(limit), StandardCharsets.UTF_8)
+
+    internal fun readAppWrapJson() = runCatching { appWrapFile.record() }.getOrNull()
+
     fun readMeta(): FillMeta? = runCatching {
         if (!metaFile.isFile) return null
-        FillMeta.fromJson(JSONObject(metaFile.readText(StandardCharsets.UTF_8)))
+        FillMeta.fromJson(JSONObject(metaFile.record()))
     }.getOrNull()
 
+    internal fun ownedMeta(account: String): FillMeta? =
+        if (appWrapFile.isFile && FillCrypto.isValidAccount(account)) readMeta()?.takeIf { it.account == account } else null
+
     fun writeMeta(meta: FillMeta) {
-        synchronized(META_LOCK) {
+        synchronized(STORE_LOCK) {
             writeAtomic(metaFile, meta.toJson().toString().toByteArray(StandardCharsets.UTF_8))
         }
     }
 
     /** Gives a meta written before Credential Exchange its entry id, read and
-     *  written under the meta lock so a newer meta is never overwritten. Leaves
+     *  written under the store lock so a newer meta is never overwritten. Leaves
      *  a wiped or paused store alone. Returns the meta as it now stands. */
     fun backfillCxpEntryId(): FillMeta? {
-        synchronized(META_LOCK) {
+        synchronized(STORE_LOCK) {
             val meta = readMeta() ?: return null
             if (CredentialExportRegistry.isEntryId(meta.cxpEntryId) || meta.wipedByLockout || meta.suspendedByPhraseChange) return meta
             return meta.copy(cxpEntryId = FillMeta.newCxpEntryId()).also { writeMeta(it) }
@@ -95,12 +153,26 @@ class FillStore(
 
     fun readSecretWrap(): SecretWrapEnvelope? = runCatching {
         if (!secretWrapFile.isFile) return null
-        SecretWrapEnvelope.fromJson(JSONObject(secretWrapFile.readText(StandardCharsets.UTF_8)))
+        SecretWrapEnvelope.fromJson(JSONObject(secretWrapFile.record()))
     }.getOrNull()
+
+    internal fun rebindBiometric(
+        meta: FillMeta, fillKey: ByteArray, enabled: Boolean, canAuthenticate: () -> Boolean,
+    ): Boolean = synchronized(STORE_LOCK) {
+        if (enabled && !canAuthenticate()) return false
+        keystore.deleteAllBioKeys()
+        bioWrapFile.delete()
+        if (enabled) {
+            val wrap = keystore.createBioWrap(fillKey)
+            writeAtomic(bioWrapFile, wrap.toJson().toString().toByteArray(StandardCharsets.UTF_8))
+        }
+        writeMeta(meta.copy(biometricEnabled = enabled))
+        true
+    }
 
     fun readBioWrap(): BioWrapEnvelope? = runCatching {
         if (!bioWrapFile.isFile) return null
-        BioWrapEnvelope.fromJson(JSONObject(bioWrapFile.readText(StandardCharsets.UTF_8)))
+        BioWrapEnvelope.fromJson(JSONObject(bioWrapFile.record()))
     }.getOrNull()
 
     /**
@@ -108,7 +180,7 @@ class FillStore(
      * if the underlying Keystore key was missing or invalidated by a new
      * biometric enrollment so Settings accurately prompts PIN re-bind.
      */
-    fun openBioDecryptCipher(): Pair<BioWrapEnvelope, Cipher>? {
+    fun openBioDecryptCipher(): Pair<BioWrapEnvelope, Cipher>? = synchronized(STORE_LOCK) {
         val wrap = readBioWrap() ?: return null
         val cipher = keystore.initBioDecryptCipher(wrap.alias)
         if (cipher != null) return wrap to cipher
@@ -122,21 +194,21 @@ class FillStore(
         return null
     }
 
-    fun removePendingCopy() {
+    fun removePendingCopy(): Unit = synchronized(STORE_LOCK) {
         runCatching { pendingFile.delete() }
     }
 
     fun readFailCount(account: String): Int? {
         if (!counterFile.isFile) return null
-        return keystore.openFailCount(counterFile.readBytes(), account)
+        return keystore.openFailCount(counterFile.readBounded(RECORD_LIMIT), account)
     }
 
-    fun writeFailCount(count: Int, account: String) {
+    fun writeFailCount(count: Int, account: String): Unit = synchronized(STORE_LOCK) {
         val sealed = keystore.sealFailCount(count, account)
         writeAtomic(counterFile, sealed)
     }
 
-    fun unlockWithSecret(secret: String, account: String): ByteArray {
+    fun unlockWithSecret(secret: String, account: String): ByteArray = synchronized(STORE_LOCK) {
         val wrap = readSecretWrap()
             ?: throw IllegalStateException("secret wrap missing")
         require(wrap.account == account) { "account mismatch" }
@@ -176,7 +248,8 @@ class FillStore(
         }
     }
 
-    fun wipeForLockout() {
+    fun wipeForLockout(): Unit = synchronized(STORE_LOCK) {
+        copyGeneration = Any()
         listOf(copyFile, pendingFile, secretWrapFile, appWrapFile, bioWrapFile, counterFile, passkeyRpIdsFile).forEach {
             runCatching { it.delete() }
         }
@@ -188,7 +261,9 @@ class FillStore(
         notifyCleared()
     }
 
-    fun suspendForPhraseChange(account: String) {
+    fun suspendForPhraseChange(account: String): Unit = synchronized(STORE_LOCK) {
+        val prev = ownedMeta(account) ?: return
+        copyGeneration = Any()
         listOf(copyFile, pendingFile, secretWrapFile, bioWrapFile, counterFile, passkeyRpIdsFile).forEach {
             runCatching { it.delete() }
         }
@@ -196,11 +271,6 @@ class FillStore(
         keystore.deleteCounterKey()
         AutofillRequestVault.clearAll()
         notifyCleared()
-        // Nothing set up for this account (never turned on, or already cleared):
-        // leave no meta.json, or Settings would show a pause that never ends.
-        val stored = readMeta()
-        if (!appWrapFile.isFile || stored?.account?.let { it != account } == true) return
-        val prev = stored ?: FillMeta(v = 1, account = account)
         writeMeta(
             prev.copy(
                 account = account,
@@ -211,13 +281,12 @@ class FillStore(
         )
     }
 
-    fun clear(keepOutbox: Boolean) {
+    fun clear(keepOutbox: Boolean): Unit = synchronized(STORE_LOCK) {
+        copyGeneration = Any()
         listOf(copyFile, pendingFile, appWrapFile, secretWrapFile, bioWrapFile, counterFile, passkeyRpIdsFile).forEach {
             runCatching { it.delete() }
         }
-        // Under the lock every meta.json write holds, so a backfill running on
-        // the registry worker cannot write it back after sign-out.
-        synchronized(META_LOCK) { runCatching { metaFile.delete() } }
+        runCatching { metaFile.delete() }
         keystore.deleteAllBioKeys()
         keystore.deleteDeviceHmacKey()
         keystore.deleteCounterKey()
@@ -237,9 +306,9 @@ class FillStore(
     }
 
     fun hasPasskeyRpIdTagsFor(account: String, copyUpdatedAt: Long): Boolean {
-        if (!passkeyRpIdsFile.isFile || passkeyRpIdsFile.length() > 256L * 1024L) return false
+        if (!passkeyRpIdsFile.isFile) return false
         return runCatching {
-            val obj = JSONObject(passkeyRpIdsFile.readText(StandardCharsets.UTF_8))
+            val obj = JSONObject(passkeyRpIdsFile.record(RP_LIMIT))
             obj.optInt("v", -1) == 1 &&
                 obj.optString("account", "") == account &&
                 obj.optLong("updatedAt", -1L) == copyUpdatedAt
@@ -252,7 +321,7 @@ class FillStore(
      * skip prompting on sites with zero passkeys even across process kills and
      * reboots, without ever writing plaintext domain names to disk.
      */
-    fun writePasskeyRpIdTags(account: String, copyUpdatedAt: Long, items: List<FillLoginEntry>) {
+    fun writePasskeyRpIdTags(account: String, copyUpdatedAt: Long, items: List<FillLoginEntry>): Unit = synchronized(STORE_LOCK) {
         runCatching {
             val tags = LinkedHashSet<String>()
             for (entry in items) {
@@ -275,12 +344,13 @@ class FillStore(
         }
     }
 
-    fun addPasskeyRpIdTag(account: String, rpId: String) {
+    fun addPasskeyRpIdTag(account: String, rpId: String): Unit = synchronized(STORE_LOCK) {
+        if (openedGeneration !== copyGeneration) return
+        AutofillRequestVault.addKnownPasskeyRpId(account, rpId)
         runCatching {
             val clean = rpId.trim().lowercase(java.util.Locale.US)
             if (clean.isEmpty() || !passkeyRpIdsFile.isFile) return
-            if (passkeyRpIdsFile.length() > 256L * 1024L) return
-            val obj = JSONObject(passkeyRpIdsFile.readText(StandardCharsets.UTF_8))
+            val obj = JSONObject(passkeyRpIdsFile.record(RP_LIMIT))
             if (obj.optInt("v", -1) != 1 || obj.optString("account", "") != account) return
             val existing = obj.optJSONArray("tags") ?: JSONArray()
             val newTag = blindRpIdTag(account, clean)
@@ -302,11 +372,10 @@ class FillStore(
      * on disk for `(account, copyUpdatedAt)`, `false` if none match, or `null`
      * if no fresh tag index exists yet.
      */
-    fun hasPasskeyForAnyRpId(account: String, copyUpdatedAt: Long, requestedRpIds: Set<String>): Boolean? {
+    fun hasPasskeyForAnyRpId(account: String, copyUpdatedAt: Long, requestedRpIds: Set<String>): Boolean? = synchronized(STORE_LOCK) {
         if (requestedRpIds.isEmpty() || !passkeyRpIdsFile.isFile) return null
-        if (passkeyRpIdsFile.length() > 256L * 1024L) return null
         return runCatching {
-            val obj = JSONObject(passkeyRpIdsFile.readText(StandardCharsets.UTF_8))
+            val obj = JSONObject(passkeyRpIdsFile.record(RP_LIMIT))
             if (obj.optInt("v", -1) != 1) return null
             if (obj.optString("account", "") != account) return null
             if (obj.optLong("updatedAt", -1L) != copyUpdatedAt) return null
@@ -320,13 +389,15 @@ class FillStore(
         }.getOrNull()
     }
 
-    fun loadUnlockedLogins(fillKey: ByteArray, account: String): List<FillLoginEntry> {
+    fun loadUnlockedLogins(fillKey: ByteArray, account: String): List<FillLoginEntry> = synchronized(STORE_LOCK) {
+        openedGeneration = null
         if (!copyFile.isFile) return emptyList()
-        val main = FillCrypto.openFillCopy(copyFile.readBytes(), fillKey, account, pending = false)
+        val main = FillCrypto.openFillCopy(copyFile.readBounded(COPY_LIMIT), fillKey, account, pending = false)
+        openedGeneration = copyGeneration
         val merged = main.items.toMutableList()
         if (pendingFile.isFile) {
             val pending = runCatching {
-                FillCrypto.openFillCopy(pendingFile.readBytes(), fillKey, account, pending = true)
+                FillCrypto.openFillCopy(pendingFile.readBounded(COPY_LIMIT), fillKey, account, pending = true)
             }.getOrNull()
             if (pending != null && pending.updatedAt >= main.updatedAt) {
                 for (item in pending.items) {
@@ -346,7 +417,17 @@ class FillStore(
         return merged
     }
 
-    fun writeOutboxItem(id: String, kind: String, wirePayload: String) {
+    // Autofill activities can hold different store instances in the same process.
+    fun nextEditSequence(now: Long = System.currentTimeMillis()): Long = synchronized(STORE_LOCK) {
+        val file = File(fillDir, "edit-sequence")
+        val last = if (file.exists()) file.record().toLong() else 0L
+        require(last in 0L until 9_007_199_254_740_991L)
+        val next = maxOf(now, last + 1)
+        writeAtomic(file, next.toString().toByteArray(StandardCharsets.UTF_8))
+        next
+    }
+
+    fun writeOutboxItem(id: String, kind: String, wirePayload: String): Unit = synchronized(STORE_LOCK) {
         val lowerId = id.lowercase()
         require(FillCrypto.isValidUuid(lowerId)) { "invalid outbox uuid" }
         val json = JSONObject().apply {
@@ -368,7 +449,7 @@ class FillStore(
             if (isLink) return false
         }
         val len = file.length()
-        if (len <= 0L || len > 512L * 1024L) return false
+        if (len <= 0L || len > OUTBOX_LIMIT) return false
         // Reject symlinks or path escapes by requiring exact canonical placement inside outboxDir.
         val canonicalPath = runCatching { file.canonicalPath }.getOrNull() ?: return false
         return canonicalPath == "$canonicalDir${File.separator}${file.name}"
@@ -389,12 +470,13 @@ class FillStore(
     }
 
     fun listOutbox(maxFiles: Int = 500): List<OutboxSummary> {
-        if (!outboxDir.isDirectory) return emptyList()
-        val canonicalDir = runCatching { outboxDir.canonicalPath }.getOrNull() ?: return emptyList()
-        val files = outboxDir.listFiles() ?: return emptyList()
+        if (!outboxDir.exists()) return emptyList()
+        val canonicalDir = outboxDir.canonicalPath
+        val files = checkNotNull(outboxDir.listFiles())
         val now = System.currentTimeMillis()
         val out = mutableListOf<OutboxSummary>()
-        for (f in files) {
+        // Legacy saves carry no sequence. Sort before applying the batch limit.
+        for (f in files.sortedWith(compareBy<File> { it.lastModified() }.thenBy { it.name })) {
             val name = f.name
             if (name.startsWith(".tmp-")) {
                 if (f.isFile && now - f.lastModified() > 3600_000L) {
@@ -406,13 +488,12 @@ class FillStore(
             val stem = name.removeSuffix(".json").lowercase()
             if (!FillCrypto.isValidUuid(stem)) continue
             if (!isSafeRegularOutboxFile(f, canonicalDir)) continue
-            val bytes = runCatching { f.readBytes() }.getOrNull() ?: continue
-            if (bytes.size > 512 * 1024) continue
+            val bytes = runCatching { f.readBounded(OUTBOX_LIMIT) }.getOrNull() ?: continue
             val parsed = parseOutboxBytes(stem, bytes) ?: continue
             out.add(OutboxSummary(id = parsed.id, kind = parsed.kind, bytes = bytes.size.toLong()))
             if (out.size >= maxFiles) break
         }
-        return out.sortedBy { it.id }
+        return out
     }
 
     fun readOutbox(id: String): OutboxEntry? {
@@ -421,12 +502,11 @@ class FillStore(
         val canonicalDir = runCatching { outboxDir.canonicalPath }.getOrNull() ?: return null
         val file = File(outboxDir, "$lower.json")
         if (!isSafeRegularOutboxFile(file, canonicalDir)) return null
-        val bytes = runCatching { file.readBytes() }.getOrNull() ?: return null
-        if (bytes.size > 512 * 1024) return null
+        val bytes = runCatching { file.readBounded(OUTBOX_LIMIT) }.getOrNull() ?: return null
         return parseOutboxBytes(lower, bytes)
     }
 
-    fun removeOutbox(id: String, clearPending: Boolean): Boolean {
+    fun removeOutbox(id: String, clearPending: Boolean): Boolean = synchronized(STORE_LOCK) {
         val lower = id.lowercase()
         if (!FillCrypto.isValidUuid(lower)) return false
         val file = File(outboxDir, "$lower.json")
@@ -439,14 +519,17 @@ class FillStore(
         return true
     }
 
-    fun upsertPendingLogin(entry: FillLoginEntry, fillKey: ByteArray, account: String) {
-        val floor = readMeta()?.updatedAt ?: 0L
+    fun upsertPendingLogin(entry: FillLoginEntry, fillKey: ByteArray, account: String): Unit = synchronized(STORE_LOCK) {
+        if (openedGeneration !== copyGeneration) return
+        val meta = readMeta() ?: return
+        if (meta.account != account || meta.wipedByLockout || meta.suspendedByPhraseChange || !copyFile.isFile) return
+        val floor = meta.updatedAt
         // Keep only entries `loadUnlockedLogins` would still accept: re-sealing an
         // older pending.bin above the floor would bring back logins a newer copy
         // changed, removed or made PIN-protected.
         val existing = if (pendingFile.isFile) {
             runCatching {
-                FillCrypto.openFillCopy(pendingFile.readBytes(), fillKey, account, pending = true)
+                FillCrypto.openFillCopy(pendingFile.readBounded(COPY_LIMIT), fillKey, account, pending = true)
                     .takeIf { it.updatedAt >= floor }?.items ?: emptyList()
             }.getOrDefault(emptyList())
         } else {

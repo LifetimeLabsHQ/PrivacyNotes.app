@@ -1,6 +1,8 @@
 "saved" = "PrivacyNotes'a kaydedildi";
 "failed" = "PrivacyNotes'a kaydedilemedi";
-"tooLarge" = "Çok büyük. Dosya başına en fazla {{limit}} MB.";
+"tooLarge" = "Planınız dosya başına {{limit}} MB'a kadar izin verir.";
+"shareLimit" = "Ücretsiz planda dosya başına en fazla 5 MB, Pro'da 100 MB paylaşabilirsiniz. Pro'da daha büyük bir dosya için PrivacyNotes'ta Dosyalar bölümünü açın ve + (Yükle) düğmesine dokunmadan önce yükleme sınırınızı kontrol edin.";
+"partial" = "{{total}} öğeden {{saved}} tanesi kaydedildi. Şu öğeler atlandı.";
 "save" = "Kaydet";
 "cancel" = "İptal";
 "note" = "Not";
@@ -16,9 +18,11 @@
 "taskList" = "Görev listesi";
 "quickTasks" = "Quick Tasks";
 "titlePlaceholder" = "Başlık (isteğe bağlı)";
-"notePlaceholder" = "Not ekle...";
+"notePlaceholder" = "Not ekleyin...";
 "taskPlaceholder" = "Görev öğesi...";
 "journalHint" = "Bugünkü günlük kaydına eklenir.";
 "addTagPlaceholder" = "Etiket ekle...";
 "photoCount" = "{{count}} fotoğraf";
 "fileCount" = "{{count}} dosya";
+"chooseTask" = "PrivacyNotes'ta seç";
+"pendingTask" = "Bu görevi kaydetmeyi tamamlamak için PrivacyNotes'u açın.";

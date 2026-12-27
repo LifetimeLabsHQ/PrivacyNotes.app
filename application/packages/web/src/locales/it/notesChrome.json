@@ -30,7 +30,7 @@
     },
     "itemLimit": {
       "free": "Limite di elementi raggiunto ({{freeLimit}} elementi). Alcuni nuovi elementi non sono stati sincronizzati. Svuota il cestino, elimina degli elementi o passa a Pro per arrivare fino a {{proLimit}} elementi.",
-      "pro": "Limite di elementi raggiunto ({{proLimit}} elementi). Alcuni nuovi elementi non sono stati sincronizzati. Svuota il cestino o elimina definitivamente degli elementi per liberare posti."
+      "pro": "Limite di elementi raggiunto ({{proLimit}} elementi). Alcuni nuovi elementi non sono stati sincronizzati. Svuota il cestino o elimina definitivamente degli elementi per fare posto."
     },
     "deletedSpace": "Lo spazio dei file eliminati torna disponibile circa un giorno dopo averli eliminati.",
     "manageStorage": "Gestisci lo spazio",
@@ -70,8 +70,8 @@
     "neverBackedUp_one": "Solo su questo dispositivo:",
     "neverBackedUp_other": "Solo su questo dispositivo:",
     "moreNotes": "e altre {{count}}",
-    "appLockHint": "Dispositivo condiviso? Attiva il blocco app in Impostazioni > Sicurezza.",
-    "unopenedWarn_other": "{{count}} note hanno una copia sul server che questo dispositivo non riesce ad aprire. Uscendo elimini le copie presenti qui, che potrebbero essere le uniche valide. Prima inviale di nuovo in Impostazioni > ID & Sync.",
+    "appLockHint": "Dispositivo condiviso? Attiva il blocco dell'app in Impostazioni > Privacy e sicurezza > Blocco dell'app.",
+    "unopenedWarn_other": "{{count}} note hanno una copia sul server che questo dispositivo non riesce ad aprire. Uscendo elimini le copie presenti qui, che potrebbero essere le uniche valide. Prima inviale di nuovo in Impostazioni > Account e sincronizzazione > Opzioni di sincronizzazione.",
     "unopenedKept_other": "{{count}} note hanno una copia sul server che questo dispositivo non riesce ad aprire. Le copie presenti qui restano dopo che esci.",
     "localOnlyTitle": "Eliminare tutto su questo dispositivo?",
     "localOnlyBody": "Le tue note sono salvate solo su questo dispositivo e non sono mai state sincronizzate. Uscendo le elimini definitivamente da questo dispositivo.",
@@ -79,7 +79,7 @@
     "localOnlyExportBackup": "Esporta backup",
     "localOnlyDeleteConfirm": "Elimina ed esci",
     "unopenedKept_one": "1 nota ha una copia sul server che questo dispositivo non riesce ad aprire. La copia presente qui resta dopo che esci.",
-    "unopenedWarn_one": "1 nota ha una copia sul server che questo dispositivo non riesce ad aprire. Uscendo elimini la copia presente qui, che potrebbe essere l'unica valida. Prima inviala di nuovo in Impostazioni > ID & Sync."
+    "unopenedWarn_one": "1 nota ha una copia sul server che questo dispositivo non riesce ad aprire. Uscendo elimini la copia presente qui, che potrebbe essere l'unica valida. Prima inviala di nuovo in Impostazioni > Account e sincronizzazione > Opzioni di sincronizzazione."
   },
   "signOutUpload": {
     "uploading": "Caricamento delle tue ultime modifiche…",
@@ -148,7 +148,7 @@
   "burnShare": {
     "offline": "Sei offline. I burn link richiedono uno scambio con il server. Riprova quando sei di nuovo online.",
     "demo": "I burn link vengono salvati su un server, e la demo non ne contatta nessuno. Registrati per creare veri burn link.",
-    "localOnly": "I burn link richiedono un account online. Attiva la sincronizzazione in Impostazioni > ID & Sync per condividere i burn link.",
+    "localOnly": "I burn link richiedono un account online. Attiva la sincronizzazione in Impostazioni > Account e sincronizzazione > Opzioni di sincronizzazione per condividere i burn link.",
     "tooLarge": "La nota è troppo grande per essere condivisa tramite burn link ({{size}}KB). Il massimo è {{max}}KB.",
     "storeFailed": "Impossibile archiviare la burn note sul server.",
     "rateLimited": "Sono stati creati troppi burn link da questa connessione Internet. Riprova più tardi."

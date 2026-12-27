@@ -4,7 +4,10 @@ import { useTranslation } from 'react-i18next';
 import { buildPickerGroups, filterPickerCards, type PickerCard, type PickerCardKey, type PickerSectionKey } from '../picker';
 import { sourceLabel } from '../registry';
 import type { ImporterEntry, ImporterIcon } from '../types';
-import { Heartbeat, BookmarkSimple, BookOpenText, CalendarDots, FileArrowDown, Fingerprint, Globe, Key, MapPin, Note, AddressBook, NEW_GLYPHS, PILLAR_GLYPHS } from '../../icons';
+import { GUIDE_META } from '../../guides';
+import { GoogleTransfer } from '../googleAuthenticator';
+import { lazyModal } from '../../chunkLoad';
+import { Scan, Shield, Heartbeat, BookmarkSimple, BookOpenText, CalendarDots, FileArrowDown, Fingerprint, Globe, Key, MapPin, Note, AddressBook, NEW_GLYPHS, PILLAR_GLYPHS } from '../../icons';
 import { useEscapeToClose } from '../../useEscapeToClose';
 import { SETTINGS_BTN, type SectionEyebrow, SettingsCardIcon as RowIcon } from '../../settingsUI';
 import { Button, ListSearchInput } from '../../ui';
@@ -18,6 +21,8 @@ import { SourceTile, SourcePanel, SourceGroup } from './cards';
 import { CalendarFeedForm } from './CalendarFeedForm';
 import { CxpTransferActions, useAndroidCxpImport } from './CxpTransferActions';
 
+const TransferScanner = lazyModal(() => import('../../QrScannerModal').then(m => m.QrScannerModal));
+
 /** The glyphs a card can carry instead of a brand's mark (`ImporterIcon`). */
 type CardGlyph = Extract<ImporterIcon, { glyph: string }>['glyph'];
 const CARD_GLYPH: ReadonlyMap<CardGlyph, ReactNode> = new Map<CardGlyph, ReactNode>([
@@ -26,19 +31,32 @@ const CARD_GLYPH: ReadonlyMap<CardGlyph, ReactNode> = new Map<CardGlyph, ReactNo
   ['address-book', <AddressBook key="address-book" size={20} aria-hidden="true" />],
   // The drawing glyph the app draws everywhere, for a format two apps write.
   ['drawing', <NEW_GLYPHS.drawing key="drawing" size={20} aria-hidden="true" />],
+  ['authenticator', <Shield key="authenticator" size={20} aria-hidden="true" />],
   // The passkey mark the Vault draws: a Credential Exchange file is a
   // standard many apps write, so no vendor's logo fits.
   ['passkey', <Fingerprint key="passkey" size={20} aria-hidden="true" />],
 ]);
 
-/** The panel actions of one importer: Import opens the file picker, Guide
- *  opens its /help/import/<slug> page when one exists. */
-function ImporterActions({ imp, onPick, guide }: { imp: ImporterEntry; onPick: (imp: ImporterEntry) => void; guide: string | null }) {
+function ImporterActions({ imp, onPick, onPickFile, guide }: { imp: ImporterEntry; onPickFile?: (imp: ImporterEntry, file: File) => void; onPick: (imp: ImporterEntry) => void; guide: string | null }) {
   const { t } = useTranslation('importExport');
+  const [transfer, setTransfer] = useState<GoogleTransfer | null>(null);
+  const google = imp.id === 'google-authenticator';
+  const Icon = google ? Scan : FileArrowDown;
   return (
     <>
-      <Button variant="primary" icon={<FileArrowDown aria-hidden="true" />} onClick={() => onPick(imp)}>
-        {t('webcal.import')}
+      {transfer && (
+        <TransferScanner
+          mode="transfer"
+          transfer={transfer}
+          onClose={() => setTransfer(null)}
+          onScanned={data => {
+            setTransfer(null);
+            onPickFile?.(imp, new File([data], imp.label + ' QR'));
+          }}
+        />
+      )}
+      <Button variant="primary" icon={<Icon aria-hidden="true" />} onClick={() => google ? setTransfer(new GoogleTransfer()) : onPick(imp)}>
+        {t(google ? 'importPick.scanTransfer' : 'webcal.import')}
       </Button>
       {guide && (
         <a
@@ -67,6 +85,7 @@ const GROUP_ICON: ReadonlyMap<PickerSectionKey, ComponentProps<typeof SectionEye
   ['calendar', CalendarDots],
   ['bookmarks', BookmarkSimple],
   ['passwords', Key],
+  ['authenticators', Shield],
 ]);
 
 /** Import tab: a search field over source cards grouped by destination pillar.
@@ -90,10 +109,11 @@ export function ImportPickPhase({ onPick, onPickFile, onCalendarFeed, calendarFe
     : healthOs === 'android'
       ? t('trackers:healthSync.titleAndroid')
       : '';
-  const healthMatch = useMemo(() => (query.trim() ? textMatcher(query) : null), [query]);
+  const queryMatch = useMemo(() => (query.trim() ? textMatcher(query) : null), [query]);
+  const manualGuides = Object.entries(GUIDE_META).filter(([, guide]) => guide.manual && queryMatch?.(guide.name));
   const showHealthCard = Boolean(healthOs) && (
-    !healthMatch
-    || healthMatch(`${healthLabel} ${t('importPick.healthGroup')} ${HEALTH_SEARCH_TERMS}`)
+    !queryMatch
+    || queryMatch(`${healthLabel} ${t('importPick.healthGroup')} ${HEALTH_SEARCH_TERMS}`)
   );
 
   const groups = useMemo(() => buildPickerGroups((key) => t(key)), [t]);
@@ -178,7 +198,7 @@ export function ImportPickPhase({ onPick, onPickFile, onCalendarFeed, calendarFe
           <SourcePanel id={panelId} label={card.label} desc={transfer ? t('sourceDesc.cxfAndroid') : card.desc}>
             {transfer
               ? <CxpTransferActions imp={card.pickImporter} onPick={onPick} onPickFile={transfer} />
-              : <ImporterActions imp={card.pickImporter} onPick={onPick} guide={card.guide} />}
+              : <ImporterActions onPickFile={onPickFile} imp={card.pickImporter} onPick={onPick} guide={card.guide} />}
           </SourcePanel>
         )}
       </Fragment>
@@ -214,7 +234,16 @@ export function ImportPickPhase({ onPick, onPickFile, onCalendarFeed, calendarFe
       {shown.map((g) => (
         <SourceGroup key={g.key} icon={GROUP_ICON.get(g.key)} title={g.title}>{g.cards.map(renderCard)}</SourceGroup>
       ))}
-      {shown.length === 0 && !showHealthCard && fallbackCard && (
+      {manualGuides.length > 0 && (
+        <SourceGroup title={t('importPick.manualGuides')} icon={BookOpenText}>
+          {manualGuides.map(([slug, guide]) => (
+            <a key={slug} href={siteHref(`${helpPath(activeLocale())}/import/${slug}`)} className={SETTINGS_BTN} target="_blank" rel="noopener noreferrer">
+              {guide.name}
+            </a>
+          ))}
+        </SourceGroup>
+      )}
+      {shown.length === 0 && !manualGuides.length && !showHealthCard && fallbackCard && (
         // Most note apps can write plain Markdown, which the Markdown
         // importer reads, so a search with no match ends on that card.
         <SourceGroup title={t('importPick.noMatch')}>{renderCard(fallbackCard)}</SourceGroup>

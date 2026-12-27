@@ -1,3 +1,5 @@
+import { cellCount } from '../bodyMergeMarkdown';
+import { dashCounts } from '../tableDelimiterRow';
 import { escapeHtml } from '../escapeHtml';
 import { nextFence, type Fence } from '../markdownFence';
 
@@ -31,6 +33,8 @@ import { nextFence, type Fence } from '../markdownFence';
  */
 
 export type Unit = {
+  /** Visible words for language detection, including link labels but no destinations. */
+  words: string;
   /** For the HTML mode. */
   html: string;
   /** For the second try, in plain mode. */
@@ -94,6 +98,7 @@ class Scan {
     this.s = s;
     this.match = new Int32Array(s.length).fill(-1);
     this.sameTicks = new Int32Array(s.length).fill(-1);
+    let dollar = -1;
     const square: number[] = [];
     const round: number[] = [];
     for (let j = 0; j < s.length; j++) {
@@ -101,6 +106,10 @@ class Scan {
       if (c === '\\') {
         j++;
         continue;
+      }
+      if (c === '$') {
+        if (dollar >= 0) this.match[dollar] = j;
+        dollar = j;
       }
       if (c === '[') square.push(j);
       else if (c === '(') round.push(j);
@@ -119,12 +128,14 @@ class Scan {
       let k = j;
       while (k > 0 && s[k - 1] === '`') k--;
       this.sameTicks[k] = next.get(j - k + 1) ?? -1;
+      // An escape can consume the first tick, leaving the rest as an opener.
+      if (j > k) this.sameTicks[k + 1] = next.get(j - k) ?? -1;
       next.set(j - k + 1, k);
       j = k - 1;
     }
   }
 
-  /** The end of the bracket group that opens at `i` (`[` or `(`), or -1. */
+  /** Matching bracket or next unescaped dollar sign, or -1. */
   closing(i: number): number {
     return this.match[i] ?? -1;
   }
@@ -138,26 +149,21 @@ class Scan {
     return at;
   }
 
-  /** The start of the next run of exactly `len` backticks after the run at `i`, or -1. */
-  ticks(i: number, len: number): number {
-    if (i === 0 || this.s[i - 1] !== '`') return this.sameTicks[i]!;
-    // A run that starts after an escaped backtick: rare, read as it is.
-    const re = new RegExp(`(?<!\`)\`{${len}}(?!\`)`, 'g');
-    re.lastIndex = i + len;
-    return re.exec(this.s)?.index ?? -1;
+  ticks(i: number): number {
+    return this.sameTicks[i]!;
   }
 }
 
 const TAG_AT = /<[a-zA-Z][\w+.-]*:[^\s<>]*>|<\/?[a-zA-Z][^<>]*>/y;
 const ENTITY_AT = /&(#\d+|#x[0-9a-fA-F]+|[a-zA-Z][a-zA-Z0-9]*);/y;
-const ADDRESS_AT = /(https?:\/\/|www\.)[^\s<>]+/y;
+const ADDRESS_AT = /https?:\/\/|www\./y;
 const sticky = (re: RegExp, s: string, i: number): number => {
   re.lastIndex = i;
   return re.exec(s)?.[0].length ?? 0;
 };
 
 /** The length of the protected part at `i`, or 0. */
-function partAt(sc: Scan, i: number): number {
+function partAt(sc: Scan, i: number, start: number, limit: number): number {
   const s = sc.s;
   const c = s[i]!;
   if (c === '⟦' || c === '⟧' || c === '\uFFFD' || (c >= PART && c <= TARGET_END)) return 1;
@@ -165,8 +171,8 @@ function partAt(sc: Scan, i: number): number {
   if (c === '`') {
     let run = 1;
     while (s[i + run] === '`') run++;
-    const end = sc.ticks(i, run);
-    return end >= 0 ? end + run - i : run;
+    const end = sc.ticks(i);
+    return end >= 0 && end + run <= limit ? end + run - i : run;
   }
   if (c === '$') {
     if (s[i + 1] === '$') {
@@ -177,8 +183,7 @@ function partAt(sc: Scan, i: number): number {
     // first unescaped sign closes it, with no space inside either end and no
     // digit right after ("$5 and $10" is text).
     if (i + 1 >= s.length || /\s/.test(s[i + 1]!)) return 0;
-    let end = s.indexOf('$', i + 1);
-    while (end > 0 && s[end - 1] === '\\') end = s.indexOf('$', end + 1);
+    const end = sc.closing(i);
     return end > i + 1 && !/\s/.test(s[end - 1]!) && !/\d/.test(s[end + 1] ?? '') ? end + 1 - i : 0;
   }
   if (c === '[' && s[i + 1] === '[') {
@@ -204,10 +209,14 @@ function partAt(sc: Scan, i: number): number {
     const end = sc.next(']', i + 6);
     return end >= 0 ? end + 1 - i : 0;
   }
-  if ((c === 'h' || c === 'w') && (i === 0 || /\s|\(/.test(s[i - 1]!))) {
-    let len = sticky(ADDRESS_AT, s, i);
-    while (len > 0 && `.,;:!?)'"`.includes(s[i + len - 1]!)) len--;
-    return len;
+  if ((c === 'h' || c === 'w') && (i === start || /\s|\(/.test(s[i - 1]!))) {
+    const prefix = sticky(ADDRESS_AT, s, i);
+    if (!prefix) return 0;
+    let end = i + prefix;
+    while (end < limit && !/[\s<>]/.test(s[end]!)) end++;
+    if (end === i + prefix) return 0;
+    while (end > i && `.,;:!?)'"`.includes(s[end - 1]!)) end--;
+    return end - i;
   }
   return 0;
 }
@@ -231,20 +240,38 @@ function protect(s: string, parts: string[], links: string[], targets: string[],
   const sc = new Scan(s);
   const part = (from: number, to: number) => `${PART}${parts.push(s.slice(from, to)) - 1}${PART_END}`;
   let out = '';
+  let label: { start: number; end: number; after: number; before: string } | null = null;
   for (let i = 0; i < s.length; ) {
+    if (label && i === label.end) {
+      out += LINK_CLOSE;
+      i = label.after;
+      label = null;
+      continue;
+    }
+    const limit: number = label ? label.end : s.length;
     if (s[i] === '[') {
       const end = sc.closing(i);
-      if (end > i && s[end + 1] === '(') {
-        const stop = sc.closing(end + 1);
+      if (end > i && end + 1 < limit && s[end + 1] === '(') {
+        const close = sc.closing(end + 1);
+        const stop = close < limit ? close : -1;
         const target = stop > 0 ? s.slice(end + 1, stop + 1) : '';
         // Only a web, mail or phone link keeps its words translatable: a file
         // or note address names something that must keep its name.
         if (stop > 0 && /^\(\s*<?(https?:|mailto:|tel:|#)/i.test(target)) {
+          // Nested links have no Markdown target of their own. Keep the
+          // complete outer source, as in the plain multi-link fallback.
+          if (label) {
+            out = label.before + part(label.start, label.after);
+            i = label.after;
+            label = null;
+            continue;
+          }
+          label = { start: i, end, after: stop + 1, before: out };
           const n = targets.length;
           targets.push(target);
           links.push(s.slice(i, stop + 1));
-          out += `${LINK}${n}${LINK_END}${protect(s.slice(i + 1, end), parts, links, targets, refs)}${LINK_CLOSE}`;
-          i = stop + 1;
+          out += `${LINK}${n}${LINK_END}`;
+          i++;
           continue;
         }
         if (stop > 0) {
@@ -256,14 +283,14 @@ function protect(s: string, parts: string[], links: string[], targets: string[],
       // A reference link is kept whole, as its definition line is: two
       // translations of one label would leave the link dead (beta #239 item 5).
       const ref = end > i && refs.size ? refEnd(sc, i, end, refs) : -1;
-      if (ref > 0) {
+      if (ref > 0 && ref < limit) {
         out += part(i, ref + 1);
         i = ref + 1;
         continue;
       }
     }
-    const len = partAt(sc, i);
-    if (len > 0) {
+    const len = partAt(sc, i, label ? label.start + 1 : 0, limit);
+    if (len > 0 && i + len <= limit) {
       out += part(i, i + len);
       i += len;
       continue;
@@ -356,13 +383,19 @@ function sourceOf(s: string, prep: Prepared): string {
 function hideRuns(s: string, prep: Prepared): string {
   for (const d of ['~~', '||']) {
     const t = s;
+    if (!t.includes(d)) continue;
+    // Labels cannot nest. Equal owners mean both ends are outside links
+    // or inside the same label, even when many openers share a closer.
+    const owner = new Int32Array(t.length);
+    let link = 0;
+    for (let j = 0; j < t.length; j++) {
+      if (t[j] === LINK) link = j + 1;
+      else if (t[j] === LINK_CLOSE) link = 0;
+      owner[j] = link;
+    }
     s = pair(t, d, () => true, () => true, (p, q) => {
-      let depth = 0;
-      for (let j = p; j < q; j++) {
-        if (t[j] === LINK) depth++;
-        else if (t[j] === LINK_CLOSE && --depth < 0) return null;
-      }
-      return depth ? null : `${PART}${prep.parts.push(sourceOf(t.slice(p, q + d.length), prep)) - 1}${PART_END}`;
+      if (owner[p] !== owner[q]) return null;
+      return `${PART}${prep.parts.push(sourceOf(t.slice(p, q + d.length), prep)) - 1}${PART_END}`;
     });
   }
   return s;
@@ -479,7 +512,10 @@ function unitOf(prep: Prepared, piece: string): Unit | null {
     targets.push(prep.targets[Number(l)]!);
     return `${LINK}${links.push(prep.links[Number(l)]!) - 1}${LINK_END}`;
   });
-  const words = marked.replace(new RegExp(`${PART}\\d+${PART_END}|${MARK}/?[bBiIm]${MARK_CLOSE}`, 'g'), '');
+  const words = marked.replace(
+    new RegExp(`${PART}\\d+${PART_END}|${MARK}/?[bBiIm]${MARK_CLOSE}|${LINK}\\d+${LINK_END}|${LINK_CLOSE}`, 'g'),
+    (token) => token[0] === PART ? ' ' : '',
+  );
   if (!/\p{L}/u.test(words)) return null;
   const plain = plainOf(marked, parts.length);
   const source = sourceOf(piece, prep);
@@ -489,14 +525,14 @@ function unitOf(prep: Prepared, piece: string): Unit | null {
   // Marks that cross each other or a link's edge cannot go as tags: the line goes as its plain form from the start.
   if (tagged === null) {
     const html = escapeHtml(plain);
-    return { html, plain, parts: [...parts, ...links], htmlParts: slots(html).length, targets: [], source };
+    return { html, plain, words, parts: [...parts, ...links], htmlParts: slots(html).length, targets: [], source };
   }
   const html = escapeHtml(tagged)
     .replace(new RegExp(`${PART}(\\d+)${PART_END}`, 'g'), '⟦$1⟧')
     .replace(new RegExp(`${LINK}(\\d+)${LINK_END}`, 'g'), '<a href="#L$1">')
     .replace(new RegExp(LINK_CLOSE, 'g'), '</a>')
     .replace(new RegExp(`${MARK}(/?)([bBiIm])${MARK_CLOSE}`, 'g'), (_, slash: string, k: string) => `<${slash}${MARK_TAG[k]}>`);
-  return { html, plain, parts: [...parts, ...links], htmlParts: parts.length, targets, source };
+  return { html, plain, words, parts: [...parts, ...links], htmlParts: parts.length, targets, source };
 }
 
 function prepare(text: string, refs: ReadonlySet<string>): Prepared {
@@ -552,8 +588,11 @@ function cut(m: string): [string, string][] {
     }
     let pick = stop >= 0 && cuts[stop]!.at - start >= SPLIT / 3 ? stop : best;
     // No cut within the limit: the first one after it.
-    if (pick < 0) pick = cuts.findIndex((c, j) => j >= k && c.at > start);
-    if (pick < 0) break;
+    if (pick < 0) {
+      while (k < cuts.length && cuts[k]!.at <= start) k++;
+      if (k === cuts.length) break;
+      pick = k;
+    }
     out.push([m.slice(start, cuts[pick]!.at), m.slice(cuts[pick]!.at, cuts[pick]!.to)]);
     start = cuts[pick]!.to;
     k = pick + 1;
@@ -640,8 +679,9 @@ export function fromHtml(unit: Unit, answer: string): string | null {
   };
   const md = render(root);
   const expected = slots(unit.html);
+  const allowed = new Set(expected);
   const seen = [...md.matchAll(/⟦(\d+)⟧/g)].map((m) => Number(m[1]));
-  if (seen.length !== expected.length || new Set(seen).size !== seen.length || seen.some((n) => !expected.includes(n))) return null;
+  if (seen.length !== expected.length || new Set(seen).size !== seen.length || seen.some((n) => !allowed.has(n))) return null;
   return restoreParts(md, unit.parts, expected, unit.targets);
 }
 
@@ -655,6 +695,14 @@ const QUOTE = /^((?:[ \t]*>[ \t]?)*)/;
 const REF_DEF = /^ {0,3}\[(?!\^)([^\]]+)\]:/;
 const LIST_ITEM = /^\s*(?:[-*+]|\d+[.)]|\[\^[^\]]+\]:)(?:[ \t]|$)/;
 
+function tableLine(rest: string): boolean {
+  if (!rest.includes('|') || indentOf(rest) >= 4) return false;
+  const start = rest.trimStart();
+  return !/^#{1,6}(?:[ \t]|$)/.test(start) && !LIST_ITEM.test(start) &&
+    !start.startsWith('$$') && !start.startsWith('<!--') && !BLOCK_HTML.test(start) &&
+    !nextFence(null, start).isFence;
+}
+
 /** The columns of a line's indent, a tab to the next stop of four. */
 function indentOf(s: string): number {
   let col = 0;
@@ -666,7 +714,39 @@ function indentOf(s: string): number {
   return col;
 }
 
-const depthOf = (quote: string) => quote.split('>').length - 1;
+const CONTAINER = /[ \t]*(?:(>)[ \t]?|(?:[-*+]|\d+[.)])[ \t]+(?:\[[ xX]\][ \t]+)?)/y;
+
+/** Each quote restarts the list indentation, so "- > " and "> - " close differently. */
+function fencePrefix(line: string) {
+  const indents: number[] = [];
+  let start = 0;
+  let end = 0;
+  const listWidth = () => indentOf(line.slice(start, end).replace(/[^ \t]/g, ' '));
+  for (;;) {
+    CONTAINER.lastIndex = end;
+    const marker = CONTAINER.exec(line);
+    if (!marker) break;
+    if (marker[1]) {
+      indents.push(listWidth());
+      start = CONTAINER.lastIndex;
+    }
+    end = CONTAINER.lastIndex;
+  }
+  indents.push(listWidth());
+  return { indents, content: line.slice(end) };
+}
+
+function fenceBody(line: string, indents: readonly number[]): string | null {
+  let own = line;
+  for (let i = 0; i < indents.length; i++) {
+    if (indentOf(own) < indents[i]! && own.trim()) return null;
+    if (i === indents.length - 1) return own;
+    const quote = /^[ \t]*>[ \t]?/.exec(own);
+    if (!quote) return null;
+    own = own.slice(quote[0].length);
+  }
+  return null;
+}
 
 /**
  * The Markdown of a note as kept text and units, line by line.
@@ -695,14 +775,14 @@ export function planTranslation(md: string): Plan {
   const blankAt = ahead((i) => !rests[i]!.trim());
 
   let fence: Fence | null = null;
-  let fenceQuote = 0;
-  let fenceIndent = 0;
+  let fenceIndents: number[] = [];
   let mathUntil = -1;
   let comment: 'block' | 'inline' | null = null;
   let htmlBlock = false;
   let indented = false;
   let blankBefore = true;
   let inList = false;
+  let tableEnd = -1;
 
   /** The pieces of one run of inline text: its own spaces stay outside, a long run goes in pieces. */
   const inline = (text: string): (string | number)[] => {
@@ -725,17 +805,15 @@ export function planTranslation(md: string): Plan {
     const line = rows[idx]!;
     const quote = quotes[idx]!;
     const rest = rests[idx]!;
-    // Code in a fence. The fence closes only at its own quote depth, indented
-    // at most three past where it opened; a line out of its quote ends it (beta #239 item 5).
     if (fence) {
-      if (depthOf(quote) < fenceQuote) fence = null;
-      else {
-        let own = line;
-        for (let k = 0; k < fenceQuote; k++) own = own.replace(/^[ \t]*>[ \t]?/, '');
-        const lead = own.length - own.trimStart().length;
-        fence = nextFence(fence, own.slice(Math.min(lead, fenceIndent)), 3).fence;
+      const own = fenceBody(line, fenceIndents);
+      if (own !== null) {
+        // The closing fence can be indented three columns from the container, regardless of the opening fence.
+        const indent = fenceIndents[fenceIndents.length - 1]!;
+        if (indentOf(own) <= indent + 3) fence = nextFence(fence, own.trimStart()).fence;
         return [line];
       }
+      fence = null;
     }
     if (idx <= mathUntil) return [line];
     if (comment) {
@@ -754,11 +832,11 @@ export function planTranslation(md: string): Plan {
       }
       indented = false;
     }
-    const f = nextFence(null, rest, 99);
+    const { indents, content } = fencePrefix(line);
+    const f = nextFence(null, content, 99);
     if (f.isFence) {
       fence = f.fence;
-      fenceQuote = depthOf(quote);
-      fenceIndent = rest.length - rest.trimStart().length;
+      fenceIndents = indents;
       return [line];
     }
     const start = rest.trimStart();
@@ -794,7 +872,15 @@ export function planTranslation(md: string): Plan {
       /^ {0,3}(=+|-+)[ \t]*$/.test(rest) ||
       REF_DEF.test(rest)
     ) return [line];
-    if (start.startsWith('|')) {
+    // A leading spoiler also starts with a pipe. A table needs a matching delimiter
+    // and ends when a new block starts, even if that block contains pipes.
+    const delimiter = rests[idx + 1];
+    if (idx > tableEnd && quotes[idx + 1] === quote && delimiter?.includes('|') &&
+        indentOf(delimiter) < 4 && tableLine(rest) && dashCounts(delimiter)?.length === cellCount(rest)) {
+      tableEnd = idx + 1;
+      while (quotes[tableEnd + 1] === quote && tableLine(rests[tableEnd + 1]!)) tableEnd++;
+    }
+    if (idx <= tableEnd && start.startsWith('|')) {
       // A table row: each cell on its own, the pipes as they are.
       const pieces: (string | number)[] = [quote];
       let cell = '';
@@ -866,7 +952,7 @@ export function plainWords(plan: Plan, max = 2000): string {
   let out = '';
   for (const u of plan.units) {
     if (out.length >= max) break;
-    out += `${u.plain.replace(/⟦\d+⟧/g, ' ')}\n`;
+    out += u.words + '\n';
   }
   return out.slice(0, max);
 }

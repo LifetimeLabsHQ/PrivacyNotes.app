@@ -1,8 +1,10 @@
 /**
  * Callout keywords and colors, with no icons, so the export renderer
  * (markdownRender.ts) reads the same table as the editor. Colors reuse the
- * editor's palette (editorColors.ts); the plain types (Fold, Box, Panel) have none.
+ * editor's palette (editorColors.ts); Fold, Box and Panel start without an accent.
  */
+import { PALETTE } from './editorColors';
+import { isLookColor } from './itemStyles';
 
 export type CalloutType =
   | 'fold'
@@ -92,31 +94,27 @@ export const CALLOUT_COLORS: Record<CalloutType, CalloutColor> = {
 
 /** The palette keys a Kanban column can carry as `[!column|key]`, with the
  *  same hues as the text colors and the callouts. */
-const COLUMN_COLORS = {
-  gray: GRAY,
-  red: RED,
-  orange: ORANGE,
-  yellow: YELLOW,
-  green: GREEN,
-  teal: TEAL,
-  blue: BLUE,
-  purple: PURPLE,
-  pink: PINK,
-} as const;
-
-export type ColumnColor = keyof typeof COLUMN_COLORS;
+export type ColumnColor = keyof typeof PALETTE;
 
 /** Metadata token (`> [!fold|completed]- Completed`) marking the collapsible
  *  section where grouped completed tasks live. */
 export const COMPLETED_FOLD_META = 'completed';
 
+// Keep an imported metadata string intact before the optional color suffix.
+export function calloutAccent(meta: string | null | undefined) {
+  const suffix = meta?.match(/(?:^|-)pncolor_([a-z]+)$/);
+  return suffix && isLookColor(suffix[1])
+    ? { base: meta!.slice(0, suffix.index) || null, color: suffix[1] }
+    : { base: meta || null, color: null };
+}
+
 /** True when a callout's canonical type and metadata mark a grouped Completed fold. */
 export function isCompletedFoldCallout(type: unknown, meta: unknown): boolean {
-  return type === 'fold' && String(meta ?? '').toLowerCase() === COMPLETED_FOLD_META;
+  return type === 'fold' && calloutAccent(String(meta ?? '')).base?.toLowerCase() === COMPLETED_FOLD_META;
 }
 
 export function isColumnColor(key: string | null | undefined): key is ColumnColor {
-  return !!key && Object.prototype.hasOwnProperty.call(COLUMN_COLORS, key);
+  return isLookColor(key);
 }
 
 /** Per-board options carried in `> [!kanban|...]+` callout metadata.
@@ -183,11 +181,13 @@ export function columnColorOf(meta: string | null | undefined): ColumnColor | nu
   return null;
 }
 
-/** The color of a callout: a column reads its metadata, every other type its table row. */
+/** Kanban has its own metadata. Ordinary callouts may override their preset. */
 export function calloutColorOf(type: CalloutType, meta: string | null | undefined): CalloutColor {
-  if (type === 'column') {
-    const col = columnColorOf(meta);
-    if (col) return COLUMN_COLORS[col];
+  const key = type === 'column' ? columnColorOf(meta) : type === 'kanban' ? null : calloutAccent(meta).color;
+  if (key) {
+    const color = PALETTE[key];
+    const rgb = color.slice(1).match(/../g)!.map(pair => parseInt(pair, 16)).join(' ');
+    return { color, rgb };
   }
   return CALLOUT_COLORS[type];
 }

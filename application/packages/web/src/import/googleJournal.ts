@@ -3,6 +3,7 @@ import i18n from '../i18n';
 import { escapeMarkdownText, guardMarkdownLineStart } from '../markdownEscape';
 import { toLocalIso } from '../notesViewUtils';
 import { linkifyLiteralText } from './linkify';
+import { cleanPath, isJunkEntry } from './importHelpers';
 import { mediaTooLargeWarning, zipEntryMedia, zipEntryText } from './zipEntry';
 import { openZip } from './zipOpen';
 import { mimeFromExtOrBytes } from './blobImport';
@@ -56,9 +57,9 @@ export async function parseGoogleJournal(file: File, onProgress?: (msg: string) 
   // Entry folders, wherever the archive nests the Journal folder.
   const folders = new Map<string, Folder>();
   zip.forEach((path, entry) => {
-    if (entry.dir) return;
-    const parts = path.replace(/\\/g, '/').split('/').filter(Boolean);
-    if (parts.some((p) => p === '..')) return;
+    const normalized = cleanPath(path);
+    if (entry.dir || !normalized || isJunkEntry(normalized)) return;
+    const parts = normalized.split('/');
     const at = parts.lastIndexOf('Journal');
     if (at < 0 || parts.length !== at + 3) return;
     const key = parts.slice(0, at + 2).join('/');

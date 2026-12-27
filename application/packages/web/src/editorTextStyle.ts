@@ -1,4 +1,6 @@
-import { TextStyle } from '@tiptap/extension-text-style';
+import { escapeHtml } from './escapeHtml';
+import { getStyleProperty, isValidCSSStyleValue } from '@tiptap/core';
+import { Color, FontFamily, FontSize, TextStyle } from '@tiptap/extension-text-style';
 
 /**
  * Text color support.
@@ -80,6 +82,15 @@ type TextStyleAttrs = {
   fontFamily?: string | null;
 };
 
+/** Names with an apostrophe need their original double quotes in CSS. */
+function normalizeFontQuotes(value: string): string {
+  return value.replace(/(^|,\s*)"([a-zA-Z0-9 -]+)"(?=\s*(?:,|$))/g, "$1'$2'");
+}
+
+export function needsQuotedFontBlock(value: unknown): boolean {
+  return typeof value === 'string' && safeTextStyleValue(value) && normalizeFontQuotes(value).includes('"');
+}
+
 /**
  * Build the inline `style` value for a textStyle mark.
  *
@@ -96,11 +107,57 @@ type TextStyleAttrs = {
  */
 function textStyleCss(attrs: TextStyleAttrs): string {
   const parts: string[] = [];
-  if (attrs.color) parts.push(`color: ${attrs.color}`);
-  if (attrs.fontSize) parts.push(`font-size: ${attrs.fontSize}`);
-  if (attrs.fontFamily) parts.push(`font-family: ${attrs.fontFamily.replace(/"/g, "'")}`);
-  return parts.join('; ').replace(/"/g, '&quot;');
+  for (const [prop, value] of [
+    ['color', attrs.color],
+    ['font-size', attrs.fontSize],
+    ['font-family', attrs.fontFamily],
+  ]) {
+    if (!value || !safeTextStyleValue(value)) continue;
+    // Matching quotes around an ordinary name can use the portable spelling.
+    const css = prop === 'font-family' ? normalizeFontQuotes(value) : value;
+    parts.push(`${prop}: ${css}`);
+  }
+  return escapeHtml(parts.join('; '));
 }
+
+/** A single value must fit on one Markdown line and in one CSS declaration. */
+function safeTextStyleValue(value: string): boolean {
+  return isValidCSSStyleValue(value) && !/[<>\p{Cc}]|url\s*\(/iu.test(value);
+}
+
+function styleAttribute(key: keyof TextStyleAttrs, property: string) {
+  return {
+    default: null,
+    parseHTML(element: HTMLElement) {
+      const css = element.style.getPropertyValue(property);
+      if (!safeTextStyleValue(css)) return null;
+      const raw = getStyleProperty(element, property);
+      return raw && safeTextStyleValue(raw) ? raw : css;
+    },
+    renderHTML(attrs: TextStyleAttrs) {
+      const value = attrs[key];
+      return value && safeTextStyleValue(value) ? { style: `${property}: ${value}` } : {};
+    },
+  };
+}
+
+export const TextStyleColor = Color.extend({
+  addGlobalAttributes() {
+    return [{ types: this.options.types, attributes: { color: styleAttribute('color', 'color') } }];
+  },
+});
+
+export const TextStyleFontSize = FontSize.extend({
+  addGlobalAttributes() {
+    return [{ types: this.options.types, attributes: { fontSize: styleAttribute('fontSize', 'font-size') } }];
+  },
+});
+
+export const TextStyleFontFamily = FontFamily.extend({
+  addGlobalAttributes() {
+    return [{ types: this.options.types, attributes: { fontFamily: styleAttribute('fontFamily', 'font-family') } }];
+  },
+});
 
 export const TextStyleMarkdown = TextStyle.extend({
   addStorage() {

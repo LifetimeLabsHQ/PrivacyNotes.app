@@ -12,7 +12,7 @@
   "custom": "カスタム",
   "customIcon": "カスタムアイコン",
   "customYourIcons": "あなたのアイコン",
-  "uploadDropTitle": "カスタムアイコンをアップロードまたはドロップ",
+  "uploadDropTitle": "アイコンをアップロードまたはドロップ",
   "customHint": "PNG、SVG、WebP、JPG - 48x48 pxに自動で縮小され、同期されます。",
   "customLimit": "上限に達しました({{max}}個のアイコン)。追加するには1つ削除してください。",
   "customRemoveAria": "カスタムアイコンを削除",

@@ -1,7 +1,8 @@
 import Dexie from 'dexie';
-import { db } from './db';
+import { db, type LocalNote } from './db';
 import { countWords } from './wordCountUtils';
-import { toLocalIso } from './localDate';
+import { addDays, toLocalIso } from './localDate';
+import { isVaultItemType } from './vaultExpiry';
 
 /**
  * The day ledger: words, edits and creates per local day, edits per hour. Only
@@ -22,9 +23,35 @@ export interface LedgerRow {
 }
 
 /** One write, as the repo saw it. Bodies are the plaintext at the call site. */
-export type LedgerWrite =
+export type LedgerWrite = { wroteText?: boolean } & (
   | { kind: 'create'; body: string }
-  | { kind: 'edit'; prevBody: string; nextBody: string };
+  | { kind: 'edit'; prevBody: string; nextBody: string }
+);
+
+const writingListeners = new Set<(day: string, wroteText: boolean) => void>();
+
+/** Before explicit text tracking, only counted ledger rows can attest to a local write.
+ *  Estimates can come from bulk imports. The ledger itself stays on this device. */
+export function watchWritingDays(since: string | undefined, save: (since: string, dates: string[]) => false | void): () => void {
+  const today = toLocalIso(new Date());
+  let started = !!since;
+  let lastWritten: string | undefined;
+  const record = (day: string, wroteText: boolean) => {
+    if (day === lastWritten || (started && !wroteText)) return;
+    // Mark the boundary even for a blank draft, so reopening cannot count it as historical writing.
+    if (save(since ?? today, wroteText ? [day] : []) === false) return;
+    started = true;
+    if (wroteText) lastWritten = day;
+  };
+  writingListeners.add(record);
+  const through = since && since <= today ? addDays(since, -1) : today;
+  void readLedger('0001-01-01', through).then((rows) => {
+    if (!writingListeners.has(record)) return;
+    const dates = rows.filter((r) => !r.estimated && r.edits > 0).map((r) => r.date);
+    if (dates.length && save(since ?? today, dates) !== false) started = true;
+  }).catch(() => { /* A later open can recover the device's history. */ });
+  return () => { writingListeners.delete(record); };
+}
 
 // Writes run one after another, so a read-modify-write never loses a count,
 // and readers wait for the queue so they see every write already recorded.
@@ -67,6 +94,7 @@ async function apply(write: LedgerWrite, at: Date): Promise<void> {
 export function recordLedgerWrite(write: LedgerWrite, at: Date = new Date()): void {
   try {
     tail = tail.then(() => apply(write, at)).catch(() => {});
+    for (const record of writingListeners) record(toLocalIso(at), write.wroteText === true);
   } catch {
     /* counting is best-effort */
   }
@@ -98,7 +126,16 @@ export async function firstCountedDay(): Promise<string | null> {
  * stamps: its words on the creation day, one edit on the last-changed day. Runs
  * only while the ledger is empty; the rows are marked estimated.
  */
-export async function backfillLedger(notes: ReadonlyArray<{ body: string; createdAt: string; updatedAt: string; deleted: number }>): Promise<boolean> {
+export async function backfillLedger(
+  notes: ReadonlyArray<{
+    body: string;
+    createdAt: string;
+    updatedAt: string;
+    deleted: number;
+    pinProtected?: number;
+    type?: LocalNote['type'];
+  }>,
+): Promise<boolean> {
   await tail;
   if ((await db.dayLedger.count()) > 0) return false;
   const rows = new Map<string, LedgerRow>();
@@ -110,7 +147,7 @@ export async function backfillLedger(notes: ReadonlyArray<{ body: string; create
     return fresh;
   };
   for (const n of notes) {
-    if (n.deleted === 1) continue;
+    if (n.deleted === 1 || n.pinProtected === 1 || (n.type !== undefined && isVaultItemType(n.type))) continue;
     const created = new Date(n.createdAt);
     const updated = new Date(n.updatedAt);
     if (Number.isNaN(created.getTime())) continue;

@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { createListeners } from '../listeners';
 import { detectDeviceOs } from '../deviceFingerprint';
 import { detectPlatform } from '../devices';
 import { pluginsShown } from '../onDeviceAi';
@@ -14,13 +15,19 @@ import { speechIsTooOld } from './pluginState';
 /**
  * The note an editor shows, for the doors inside it: a job takes the note its
  * door sits in, not the one open in the pane (a Home widget). `Editor.tsx`
- * records it; an editor with no note (a vault item's Files) gives '', and a job
- * with no note is not checked against the live notes.
+ * and `VaultFiles.tsx` register the owner before the first interaction.
  */
 const editorNotes = new WeakMap<object, string>();
 
+const noteChanges = createListeners();
+
+export function useEditorNote(editor: object): string {
+  return useSyncExternalStore(noteChanges.subscribe, () => editorNote(editor));
+}
+
 export function setEditorNote(editor: object, noteId: string): void {
   editorNotes.set(editor, noteId);
+  noteChanges.notify();
 }
 
 export function editorNote(editor: object): string {
@@ -37,8 +44,11 @@ export type OcrRequest = {
   insert?: (text: string) => void;
   /** The entry the person used: it decides the sheet's main button. */
   primary: 'copy' | 'add';
-  /** The note the door sits in (`editorNote`); absent, the note open in the pane (the viewer). */
+  /** The note the door sits in (`editorNote`); or the current viewer item. */
   noteId?: string;
+  /** The stored picture or file and its name: search inside files keeps the text under it, only with `noteId`. */
+  blobId?: string;
+  filename?: string;
 };
 
 export type TranslateRequest = {
@@ -62,6 +72,9 @@ export type VoiceRequest = {
   insert?: (text: string) => void;
   /** The note the door sits in (`editorNote`). */
   noteId: string;
+  /** The recording and its name: search inside files keeps the transcript under it, only with `noteId`. */
+  blobId?: string;
+  filename?: string;
 };
 
 /** A recording's attributes: what Remove noise swaps, and Undo swaps back. */
@@ -69,8 +82,8 @@ export type AudioAttrs = { src: string; filename: string; filesize: string; mime
 
 export type CleanupRequest = {
   kind: 'cleanup';
-  /** The recording's attachment id: its chip takes the result. */
-  subject: string;
+  /** The recording id and its occurrence when the note repeats it. */
+  subject: { uuid: string; occurrence: WeakMap<object, object>; canRemount: boolean };
   /** Its name: the cleaned file keeps it, with the extension of its format. */
   filename: string;
   /** The recording's bytes, read when the job runs. */
@@ -88,7 +101,7 @@ export type PluginRequest = OcrRequest | TranslateRequest | VoiceRequest | Clean
  * shows the progress and takes the result, also when it mounts again after the
  * note was closed. The job itself lives in `cleanup.ts`.
  */
-export const cleanupSubjects = new Map<string, string>();
+export const cleanupSubjects = new Map<string, CleanupRequest['subject']>();
 
 /**
  * Whether a recording offers "Remove noise": the encoder runs in the plugin

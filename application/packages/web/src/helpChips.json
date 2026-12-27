@@ -9,6 +9,9 @@
     "restore-backup",
     "backup-strategy"
   ],
+  "alias": [
+    "email-alias"
+  ],
   "vault": [
     "vault",
     "vault-totp"

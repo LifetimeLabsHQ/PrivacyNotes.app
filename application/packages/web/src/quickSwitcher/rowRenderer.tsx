@@ -4,28 +4,39 @@ import type { LocalNote } from '../db';
 import type { IconProps } from '../icons';
 import type { AppendTaskPreviews, CommonT, QuickSwitcherProps, Row, ShellT } from './types';
 import { LINES_JOIN, SYNTAX } from './types';
-import { ACCENT_TONE, FILTER_TONE, GROUP_ICONS, Glyph, Highlighted, ItemIcon, optionId, sentenceOf, toneOf } from './parts';
+import { appendLabel } from './taskCapture';
+import { positiveSearchText } from '../search/lazySearch';
+import { Highlighted, ResultText } from '../search/Highlights';
+import { ACCENT_TONE, FILTER_TONE, GROUP_ICONS, Glyph, ItemIcon, optionId, sentenceOf, toneOf } from './parts';
+import { isVaultItemType } from '../vaultExpiry';
 import { editedAtOf } from '../notesViewUtils';
 import { HELP_PREFIX, quotePart, transformBeforeAppend } from '../switcherQuery';
 import { typeGlyph } from '../NoteRow';
 import { plainWordsHint, replaceShorthandWithPlain } from '../quickAdd';
 import { taskPriorityLabel, taskPriorityToneClass } from '../taskPrioritySyntax';
-import { formatTaskReminderLabel, formatTaskRepeatLabel } from '../taskReminderText';
+import { formatTaskReading, formatTaskReminderLabel, formatTaskRepeatLabel } from '../taskReminderText';
 import { formatDay, formatRelative, relativeDayName, toLocalIso } from '../intlFormat';
 import { dayNumber } from '../schedule';
 import { countDays } from '../dayCount';
-import { ArrowElbowDownRight, ArrowSquareOut, BellSimple, BookOpenText, CalendarBlank, CalendarDot, Check, Copy, DotsThreeOutlineVertical, Eye, Flag, Globe, MagnifyingGlass, MapPin, NotePencil, Paragraph, PencilSimple, Plus, Prohibit, Repeat, Ruler, Sparkle } from '../icons';
+import { ArrowElbowDownRight, ArrowSquareOut, BellSimple, BookOpenText, CalendarBlank, CalendarDot, CaretRight, Check, Copy, DotsThreeOutlineVertical, Eye, Flag, Globe, MagnifyingGlass, MapPin, NotePencil, Paragraph, PencilSimple, Plus, Prohibit, PushPin, Repeat, Ruler, Sparkle } from '../icons';
 import { loremPreview, loremShorthand } from '../loremIpsum';
 import { HoverLabel } from '../HoverLabel';
 import { keyText, sectionKeyText } from '../shortcutMatch';
 import { tabOf } from '../settingsSearch/SettingsSearchResults';
 import { FolderGlyph, TagGlyph } from '../looks/LookGlyph';
-import { Kbd, ProMark } from '../ui';
+import { TOUCH_TARGET } from '../touchTarget';
+import { Badge, IconButton, Kbd, ProMark } from '../ui';
 
 export type RowRenderContext = {
   at: number;
   /** Mod is held: the first nine rows show the key that opens them (ninjaPickIndex). */
   pickHints?: boolean;
+  ranked: boolean;
+  currentItemId?: string;
+  previewAt: (i: number) => LocalNote | null;
+  showPreview: (i: number) => void;
+  isTouch: boolean;
+  folderPath: (f: { parentId: string | null }) => string;
   action: 0 | 1;
   setAction: (which: 0 | 1) => void;
   hover: (i: number, e: { clientX: number; clientY: number }) => void;
@@ -62,10 +73,12 @@ function renderOption(
   RowIcon: ComponentType<IconProps> | ReactNode | undefined,
   title: ReactNode,
   detail: ReactNode,
-  opts: { keys?: string; accent?: boolean; tone?: string; toneStyle?: CSSProperties; rowStyle?: CSSProperties; strong?: boolean; dual?: 'link' | 'help'; more?: () => void; ownText?: 'title' | 'both' } = {},
+  opts: { example?: boolean; meta?: string; keys?: string; accent?: boolean; tone?: string; toneStyle?: CSSProperties; rowStyle?: CSSProperties; strong?: boolean; dual?: 'link' | 'help'; more?: () => void; ownText?: 'title' | 'both' } = {},
 ) {
   const { at, action, setAction, hover, open, t, tShell } = ctx;
   const selected = i === at;
+  const compact = opts.ownText === 'title' && !opts.dual;
+  const previewItem = (selected || ctx.isTouch) && opts.more ? ctx.previewAt(i) : null;
   const pickHint = ctx.pickHints && i < 9 ? sectionKeyText(i + 1) : '';
   // The "Search everything" row wears an accent title: it is the one row
   // that is not a jump but a search of the text of every item.
@@ -75,6 +88,7 @@ function renderOption(
     <div
       key={key}
       id={optionId(i)}
+      data-ninja-row={key}
       role="option"
       aria-selected={selected}
       onMouseMove={(e) => hover(i, e)}
@@ -83,16 +97,33 @@ function renderOption(
       style={rowStyle}
       className={`relative mx-1.5 flex items-center gap-3 rounded-md px-2 py-1.5 cursor-pointer ${selected ? 'bg-accent/10 before:absolute before:inset-y-1.5 before:start-0 before:w-[3px] before:rounded-full before:bg-accent' : ''}`}
     >
-      <span className={`flex w-7 h-7 shrink-0 items-center justify-center rounded-md ${tone}`} style={toneStyle} aria-hidden="true">
-        {/* A component, or a ready-made glyph redrawn at the tile's size. */}
-        {isValidElement(RowIcon) ? cloneElement(RowIcon as ReactElement<IconProps>, { size: 16 }) : RowIcon ? <Glyph as={RowIcon as ComponentType<IconProps>} /> : null}
-      </span>
-      <div className="min-w-0 flex-1">
-        {/* An item's own words take their own direction, as the list's title
-            does: an Arabic title right-aligned under an English interface. */}
-        <div dir={opts.ownText ? 'auto' : undefined} className={`truncate text-body leading-5 ${accent ? 'font-medium text-accent' : 'text-pn'} ${strong ? 'font-semibold' : ''}`}>{title}</div>
-        {detail && <div dir={opts.ownText === 'both' ? 'auto' : undefined} className="truncate text-small leading-4 text-pn-muted">{detail}</div>}
-      </div>
+      {opts.example ? title : (
+        <>
+          <span className={`flex w-7 h-7 shrink-0 items-center justify-center rounded-md ${tone}`} style={toneStyle} aria-hidden="true">
+            {/* A component, or a ready-made glyph redrawn at the tile's size. */}
+            {isValidElement(RowIcon) ? cloneElement(RowIcon as ReactElement<IconProps>, { size: 16 }) : RowIcon ? <Glyph as={RowIcon as ComponentType<IconProps>} /> : null}
+          </span>
+          <div className={`min-w-0 flex-1 ${compact ? 'sm:flex sm:items-center sm:gap-3' : ''}`}>
+            {/* An item's own words take their own direction, as the list's title
+                does: an Arabic title right-aligned under an English interface. */}
+            <div dir={opts.ownText ? 'auto' : undefined} className={`sm:truncate max-sm:line-clamp-2 max-sm:[overflow-wrap:anywhere] text-body leading-5 ${accent ? 'font-medium text-accent' : 'text-pn'} ${strong ? 'font-semibold' : ''}`}>{title}</div>
+            {detail && <div dir={opts.ownText === 'both' ? 'auto' : undefined} className={`truncate text-small leading-4 text-pn-muted ${compact ? 'sm:ms-auto sm:max-w-[45%] sm:shrink-0' : ''}`}>{detail}</div>}
+          </div>
+        </>
+      )}
+      {previewItem && (
+        <IconButton
+          label={t('quickSwitcher.preview')}
+          keys={ctx.isTouch ? undefined : document.dir === 'rtl' ? '←' : '→'}
+          tabIndex={-1}
+          className="!h-7 !w-7 [@media(hover:none)]:-mx-3 [@media(hover:none)]:-my-1.5"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={(e) => { e.stopPropagation(); ctx.showPreview(i); }}
+        >
+          <Eye aria-hidden="true" />
+        </IconButton>
+      )}
+      {opts.meta && <span className="hidden sm:block max-w-[28%] truncate text-small text-pn-muted">{opts.meta}</span>}
       {/* The item's own menu, as Tab lists it: a touch screen has no Tab,
           so every item row shows the button there; a pointer sees it on
           the selected row. */}
@@ -106,9 +137,12 @@ function renderOption(
             opts.more!();
           }}
           aria-label={tShell('selectionToolbar.more')}
-          className={`${selected ? 'inline-flex' : 'hidden [@media(hover:none)]:inline-flex'} w-8 h-8 shrink-0 items-center justify-center rounded-md text-pn-muted hover:text-pn hover:bg-pn/5`}
+          className={`${selected ? 'inline-flex' : 'hidden [@media(hover:none)]:inline-flex'} h-7 w-8 sm:w-auto sm:max-w-[28%] shrink-0 items-center justify-center gap-1.5 rounded-md text-small text-pn-muted hover:text-pn hover:bg-pn/5 ${TOUCH_TARGET} [@media(hover:none)]:-me-2 [@media(hover:none)]:-my-1.5`}
         >
-          <DotsThreeOutlineVertical aria-hidden="true" />
+          <DotsThreeOutlineVertical className="sm:[@media(hover:hover)]:hidden" aria-hidden="true" />
+          <span className="hidden sm:[@media(hover:hover)]:inline-flex items-center gap-1.5 min-w-0">
+            <Kbd variant="keycap">Tab</Kbd><span className="truncate">{t('quickSwitcher.actions')}</span>
+          </span>
         </button>
       )}
       {pickHint ? (
@@ -149,15 +183,57 @@ function renderOption(
             );
           })}
         </span>
-      ) : (keys || selected) && (
-        <Kbd variant="keycap" aria-hidden="true" className="[@media(hover:none)]:hidden">{selected ? '↵' : keys}</Kbd>
+      ) : (keys || selected || opts.example) && (
+        <Kbd variant="keycap" aria-hidden="true" className={`[@media(hover:none)]:hidden ${opts.example && !selected ? 'invisible' : ''}`}>{selected || opts.example ? '↵' : keys}</Kbd>
       )}
     </div>
   );
 }
 
+function quoteButtons({ tShell, setQuery }: RowRenderContext, parts: AppendTaskPreviews['parts'], append: boolean) {
+  return (
+    <span className={`${append ? 'ms-0.5' : 'ms-1.5'} inline-flex flex-wrap gap-1 align-middle`}>
+      {parts.map((part, k) => (
+        <button
+          key={k}
+          type="button"
+          title={tShell('quickAdd.keepAsText')}
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={(e) => {
+            e.stopPropagation();
+            const quote = (text: string) => quotePart(text, part.text);
+            setQuery((cur) => append ? transformBeforeAppend(cur, quote) : quote(cur));
+          }}
+          className="rounded bg-accent/15 px-1 text-meta text-accent-strong hover:bg-accent/25"
+        >
+          {part.text}
+        </button>
+      ))}
+    </span>
+  );
+}
+
+function plainHintButton({ tShell, setQuery }: RowRenderContext, words: string, apply: (query: string) => string) {
+  return (
+    <span className="mt-0.5 block whitespace-normal">
+      <button
+        type="button"
+        title={tShell('quickAdd.plainHintApply')}
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={(e) => {
+          e.stopPropagation();
+          setQuery(apply);
+        }}
+        className="text-start text-meta text-pn-muted hover:text-accent transition"
+      >
+        {tShell('quickAdd.plainHint', { words })}
+      </button>
+    </span>
+  );
+}
+
 function renderAppendTaskDetail(ctx: RowRenderContext, lines: string[], selected: boolean): ReactNode {
-  const { appendTaskPreviews, t, tShell, quickAdd, onClose, setQuery } = ctx;
+  const { appendTaskPreviews, t, quickAdd, onClose } = ctx;
   if (!appendTaskPreviews || !appendTaskPreviews.hasAny) {
     return appendTaskPreviews
       ? appendTaskPreviews.items.map((x) => x.plain).join(LINES_JOIN)
@@ -216,45 +292,12 @@ function renderAppendTaskDetail(ctx: RowRenderContext, lines: string[], selected
             </span>
           );
         })}
-        {selected && parts.length > 0 && (
-          <span className="ms-0.5 inline-flex flex-wrap gap-1 align-middle">
-            {parts.map((part, k) => (
-              <button
-                key={k}
-                type="button"
-                title={tShell('quickAdd.keepAsText')}
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setQuery((cur) => transformBeforeAppend(cur, (head) => quotePart(head, part.text)));
-                }}
-                className="rounded bg-accent/15 px-1 text-meta text-accent-strong hover:bg-accent/25"
-              >
-                {part.text}
-              </button>
-            ))}
-          </span>
-        )}
+        {selected && parts.length > 0 && quoteButtons(ctx, parts, true)}
       </span>
-      {selected && plainHint && (
-        <span className="mt-0.5 block whitespace-normal">
-          <button
-            type="button"
-            title={tShell('quickAdd.plainHintApply')}
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={(e) => {
-              e.stopPropagation();
-              setQuery((cur) =>
-                transformBeforeAppend(cur, (head) =>
-                  items.reduce((acc, x) => (x.preview ? replaceShorthandWithPlain(acc, x.preview.parsed) : acc), head),
-                ),
-              );
-            }}
-            className="text-start text-meta text-pn-muted hover:text-accent transition"
-          >
-            {tShell('quickAdd.plainHint', { words: plainHint })}
-          </button>
-        </span>
+      {selected && plainHint && plainHintButton(ctx, plainHint, (cur) =>
+        transformBeforeAppend(cur, (head) =>
+          items.reduce((acc, x) => (x.preview ? replaceShorthandWithPlain(acc, x.preview.parsed) : acc), head),
+        ),
       )}
     </>
   );
@@ -262,7 +305,7 @@ function renderAppendTaskDetail(ctx: RowRenderContext, lines: string[], selected
 
 export function renderSwitcherRow(row: Row, i: number, ctx: RowRenderContext): ReactNode {
   const {
-    at, t, tShell, lookOf, moreFor, setQuery, sectionOf, titleOf, forceNewTab, linkOf,
+    at, t, tShell, quickAdd, lookOf, moreFor, sectionOf, titleOf, forceNewTab, linkOf,
     daySection, countBoth, webAddress, filesSection, markdown, sectionIcons, sectionLabels,
     settingsReady, q, searchKeys, listSearch,
   } = ctx;
@@ -272,22 +315,36 @@ export function renderSwitcherRow(row: Row, i: number, ctx: RowRenderContext): R
     RowIcon: ComponentType<IconProps> | ReactNode | undefined,
     title: ReactNode,
     detail: ReactNode,
-    opts?: { keys?: string; accent?: boolean; tone?: string; toneStyle?: CSSProperties; rowStyle?: CSSProperties; strong?: boolean; dual?: 'link' | 'help'; more?: () => void; ownText?: 'title' | 'both' },
+    opts?: Parameters<typeof renderOption>[6],
   ) => renderOption(ctx, idx, key, RowIcon, title, detail, opts);
 
   if (row.kind === 'item') {
     const view = sectionOf(row.n);
+    const folder = row.n.folderId && ctx.folderPath({ parentId: row.n.folderId });
+    const icon = isVaultItemType(row.n.type) ? typeGlyph(row.n.type).Icon : view?.icon;
     return option(
       i,
       row.n.id,
-      <ItemIcon noteId={row.n.id} fallback={view?.icon} />,
-      <Highlighted text={titleOf(row.n)} mark={row.m} />,
+      <ItemIcon noteId={row.n.id} fallback={icon} />,
       <>
-        {view?.label}
-        {view?.label ? ' · ' : ''}
+        {row.n.starred === 1 && <PushPin className="inline me-1 text-accent" aria-label={tShell('tagsRail.pinned')} />}
+        <Highlighted text={titleOf(row.n)} mark={row.m} />
+      </>,
+      <>
+        {row.from && (
+          <>
+            <span className="me-1 inline-flex align-[-2px]" aria-hidden="true">
+              {isValidElement(row.from.glyph) ? cloneElement(row.from.glyph as ReactElement<IconProps>, { size: 13 }) : row.from.glyph}
+            </span>
+            <bdi className="font-medium text-pn-soft">{row.from.name}</bdi>
+            {' · '}
+          </>
+        )}
+        {folder ? <bdi>{folder}</bdi> : view?.label}
+        {folder || view?.label ? ' · ' : ''}
         {/* An archived item is out of the lists, so its row says so. */}
         {row.n.archived === 1 ? `${t('notes:noteRow.archived')} · ` : ''}
-        {formatRelative(editedAtOf(row.n))}
+        {row.n.id === ctx.currentItemId ? t('quickSwitcher.current') : formatRelative(editedAtOf(row.n))}
       </>,
       { tone: toneOf(row.n.type), ...lookOf(row.n), strong: true, dual: !forceNewTab && !!linkOf?.(row.n) ? 'link' : undefined, more: moreFor(i), ownText: 'title' },
     );
@@ -298,14 +355,18 @@ export function renderSwitcherRow(row: Row, i: number, ctx: RowRenderContext): R
     return option(
       i,
       `text:${row.n.id}`,
-      <ItemIcon noteId={row.n.id} fallback={view?.icon} />,
-      titleOf(row.n),
-      row.place && row.snippet
+      <ItemIcon noteId={row.n.id} fallback={isVaultItemType(row.n.type) ? typeGlyph(row.n.type).Icon : view?.icon} />,
+      <ResultText text={titleOf(row.n)} query={positiveSearchText(row.correctedQuery ?? q, 'title')} />,
+      row.meaning !== undefined
+        ? <><Badge>{t('notes:search.matchedByMeaning')}</Badge> {row.meaning}</>
+        : row.attachment !== undefined && row.snippet
+        ? <><Badge><bdi>{row.attachment}</bdi></Badge> <span dir="auto"><Highlighted text={row.snippet.text} mark={row.snippet} /></span></>
+        : row.place && row.snippet
         ? <><MapPin className="inline me-1 align-[-2px]" role="img" aria-label={t('notes:location.title')} /><Highlighted text={row.snippet.text} mark={row.snippet} /></>
         : row.snippet
         ? <Highlighted text={row.snippet.text} mark={row.snippet} />
         : <>{view?.label}{view?.label ? ' · ' : ''}{formatRelative(editedAtOf(row.n))}</>,
-      { tone: toneOf(row.n.type), ...lookOf(row.n), strong: true, more: moreFor(i), ownText: row.snippet ? 'both' : 'title' },
+      { tone: toneOf(row.n.type), ...lookOf(row.n), strong: true, dual: !forceNewTab && !row.blobId && !!linkOf?.(row.n) ? 'link' : undefined, more: moreFor(i), ownText: row.snippet ? 'both' : 'title' },
     );
   }
   if (row.kind === 'day') {
@@ -323,6 +384,25 @@ export function renderSwitcherRow(row: Row, i: number, ctx: RowRenderContext): R
       tShell('stats:wellness.units.days', { count: days }),
       { tone: toneOf('event') },
     );
+  }
+  if (row.kind === 'formula') {
+    return option(i, row.expression, null, (
+      <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-0.5 sm:gap-x-3 sm:grid-cols-[2fr_3fr_auto]">
+        <span className="text-body font-medium text-pn hyphens-auto [overflow-wrap:anywhere]">{t(row.label)}</span>
+        <bdi dir="ltr" className="font-mono text-compact text-pn-soft text-start [overflow-wrap:anywhere] max-sm:row-start-2">
+          {row.expression}
+        </bdi>
+        <bdi dir="ltr" className="inline-flex items-center gap-1.5 sm:gap-2 max-sm:col-start-2 max-sm:row-start-1 max-sm:row-span-2">
+          <span className="text-body text-pn-muted">=</span>
+          <span className="min-w-14 sm:min-w-16 rounded-md bg-success/10 px-1.5 py-0.5 text-center text-title font-semibold tabular-nums text-success">{row.result}</span>
+        </bdi>
+      </div>
+    ), null, { example: true });
+  }
+  if (row.kind === 'calculation') {
+    if (row.action === 'insert') return option(i, row.action, Paragraph, t('quickSwitcher.insertResult'), null);
+    return option(i, row.action, Copy, <bdi dir="ltr" className="tabular-nums text-title">{row.result}</bdi>,
+      t('quickSwitcher.copyResult'), { strong: true, tone: toneOf('journal') });
   }
   if (row.kind === 'lorem') {
     const amount = row.spec.unit === 'words'
@@ -346,11 +426,13 @@ export function renderSwitcherRow(row: Row, i: number, ctx: RowRenderContext): R
     );
   }
   if (row.kind === 'append') {
-    const title = titleOf(row.n);
+    const title = appendLabel(row.n, ctx, quickAdd, tShell);
     const label = row.asTasks
       ? tShell('quickAdd.addTasks', { count: row.lines.length, title })
       : tShell('quickAdd.addLine', { title });
-    const detail = row.asTasks ? renderAppendTaskDetail(ctx, row.lines, i === at) : row.lines.join(LINES_JOIN);
+    const detail = row.n.type === 'taskGroup' && row.readings
+      ? row.readings.map(r => formatTaskReading(r, tShell)).join(LINES_JOIN)
+      : row.asTasks ? renderAppendTaskDetail(ctx, row.lines, i === at) : row.lines.join(LINES_JOIN);
     return option(i, `append:${row.n.id}`, ArrowElbowDownRight, label, detail, { tone: toneOf(row.n.type), strong: true });
   }
   if (row.kind === 'appendHint') {
@@ -375,7 +457,7 @@ export function renderSwitcherRow(row: Row, i: number, ctx: RowRenderContext): R
       'append-new',
       typeGlyph('task').Icon,
       tShell('quickAdd.newListWith', { count: row.lines.length, title: row.title }),
-      renderAppendTaskDetail(ctx, row.lines, i === at),
+      row.readings ? row.readings.map(r => formatTaskReading(r, tShell)).join(LINES_JOIN) : renderAppendTaskDetail(ctx, row.lines, i === at),
       { tone: toneOf('task'), strong: true },
     );
   }
@@ -403,12 +485,15 @@ export function renderSwitcherRow(row: Row, i: number, ctx: RowRenderContext): R
       `action:${i}`,
       item.icon,
       <span className="inline-flex items-center gap-2">
-        <span className={item.destructive ? 'text-danger' : undefined}>{item.label}</span>
+        <span className={item.destructive ? 'text-danger' : undefined}>
+          {row.label ? <Highlighted text={row.label} mark={row.m} /> : item.label}
+        </span>
+        {item.submenu && <CaretRight className="text-accent" aria-hidden="true" />}
         {item.pro && <ProMark />}
         {item.checked && <Check className="text-accent" aria-hidden="true" />}
       </span>,
-      null,
-      { keys: item.shortcut },
+      row.target ? <bdi>{row.target}</bdi> : null,
+      { keys: item.shortcut?.startsWith('.') ? undefined : item.shortcut },
     );
   }
   if (row.kind === 'file') {
@@ -496,7 +581,7 @@ export function renderSwitcherRow(row: Row, i: number, ctx: RowRenderContext): R
         </span>
       ) : <Highlighted text={entry.label} mark={row.m} />,
       entry.detail ?? null,
-      { keys: entry.keys, ...(entry.group === 'themes' ? { tone: 'overflow-hidden border border-divider' } : {}) },
+      { keys: entry.keys, meta: ctx.ranked && entry.group === 'goTo' ? t('palette.groups.goTo') : undefined, ...(entry.group === 'themes' ? { tone: 'overflow-hidden border border-divider' } : {}) },
     );
   }
   if (row.kind === 'setting') {
@@ -510,7 +595,7 @@ export function renderSwitcherRow(row: Row, i: number, ctx: RowRenderContext): R
       hit.entry.id,
       sectionIcons[hit.entry.section],
       <>
-        <Highlighted text={hit.label} mark={hit.english ? null : hit.mark} />
+        <Highlighted text={hit.label} mark={hit.why ? null : hit.mark} />
         {hit.entry.section === 'help' && <ArrowSquareOut className="inline ms-1.5 text-accent" aria-hidden="true" />}
       </>,
       <>
@@ -518,7 +603,7 @@ export function renderSwitcherRow(row: Row, i: number, ctx: RowRenderContext): R
         {hit.why && (
           <>
             {' · '}
-            {t(hit.english ? 'settingsSearch:matchedInEnglish' : 'settingsSearch:matched')} <bdi>{hit.why}</bdi>
+            {t(hit.english ? 'settingsSearch:matchedInEnglish' : 'settingsSearch:matched')} <bdi><Highlighted text={hit.why} mark={hit.mark} /></bdi>
           </>
         )}
       </>,
@@ -541,10 +626,10 @@ export function renderSwitcherRow(row: Row, i: number, ctx: RowRenderContext): R
   if (row.kind === 'create') {
     const { parsed, type } = row;
     const { Icon } = typeGlyph(type);
-    const label = parsed.title
-      ? tShell('quickAdd.createNamed', { type: tShell(`quickAdd.types.${type}`), title: parsed.title })
-      : tShell(`quickAdd.types.${type}`);
-    const sentence = sentenceOf(parsed, type, tShell);
+    const name = row.reading ? tShell('contextMenu.newTask') : tShell(`quickAdd.types.${type}`);
+    const label = parsed.title ? tShell('quickAdd.createNamed', { type: name, title: parsed.title }) : name;
+    const sentence = row.reading ?
+      [tShell('standalone.inbox'), formatTaskReading(row.reading, tShell, false)].filter(Boolean).join(' · ') : sentenceOf(parsed, type, tShell);
     const plainHint = row.lead ? plainWordsHint(parsed) : null;
     return option(
       i,
@@ -556,42 +641,9 @@ export function renderSwitcherRow(row: Row, i: number, ctx: RowRenderContext): R
           {sentence}
           {/* What the words were read as. A click keeps that text in the
               title instead, by putting it in quotes. */}
-          {parsed.parts.length > 0 && row.lead && (
-            <span className="ms-1.5 inline-flex flex-wrap gap-1 align-middle">
-              {parsed.parts.map((part, k) => (
-                <button
-                  key={k}
-                  type="button"
-                  title={tShell('quickAdd.keepAsText')}
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setQuery((cur) => quotePart(cur, part.text));
-                  }}
-                  className="rounded bg-accent/15 px-1 text-meta text-accent-strong hover:bg-accent/25"
-                >
-                  {part.text}
-                </button>
-              ))}
-            </span>
-          )}
+          {parsed.parts.length > 0 && row.lead && quoteButtons(ctx, parsed.parts, false)}
         </span>
-        {plainHint && (
-          <span className="mt-0.5 block whitespace-normal">
-            <button
-              type="button"
-              title={tShell('quickAdd.plainHintApply')}
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={(e) => {
-                e.stopPropagation();
-                setQuery((cur) => replaceShorthandWithPlain(cur, parsed));
-              }}
-              className="text-start text-meta text-pn-muted hover:text-accent transition"
-            >
-              {tShell('quickAdd.plainHint', { words: plainHint })}
-            </button>
-          </span>
-        )}
+        {plainHint && plainHintButton(ctx, plainHint, (cur) => replaceShorthandWithPlain(cur, parsed))}
       </>,
       { tone: toneOf(type), strong: true },
     );
@@ -602,7 +654,7 @@ export function renderSwitcherRow(row: Row, i: number, ctx: RowRenderContext): R
       i,
       `help:${hit.id}`,
       BookOpenText,
-      <Highlighted text={hit.q} mark={hit.titleMark} />,
+      hit.titleMark ? <Highlighted text={hit.q} mark={hit.titleMark} /> : <ResultText text={hit.q} query={q} />,
       hit.snippet ? (
         <Highlighted text={hit.snippet.text} mark={hit.snippet} />
       ) : (

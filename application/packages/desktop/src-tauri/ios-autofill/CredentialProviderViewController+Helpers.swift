@@ -88,15 +88,85 @@ extension CredentialProviderViewController {
     return ""
   }
 
+  @discardableResult
+  func sealLoginOutboxItem(
+    store: FillStore,
+    inboxPublic: Data,
+    account: String,
+    rowId: String,
+    name: String,
+    cleanUrl: String,
+    fallbackUrlLabel: String,
+    username: String,
+    password: String
+  ) throws -> (rowId: String, clampedName: String, clampedUsername: String) {
+    let trimmedFallback = fallbackUrlLabel.trimmingCharacters(in: .whitespacesAndNewlines)
+    let fallbackName = SiteMatcher.matchableHost(cleanUrl)
+      ?? (trimmedFallback.isEmpty ? username : trimmedFallback)
+    let clampedName = PasskeyAuthenticator.clipUtf16(name.isEmpty ? fallbackName : name, maxUnits: 1000)
+    let clampedUsername = PasskeyAuthenticator.clipUtf16(username, maxUnits: 1000)
+    let loginObj: [String: Any] = [
+      "v": 1,
+      "id": rowId,
+      "name": clampedName,
+      "url": cleanUrl,
+      "username": clampedUsername,
+      "password": password,
+    ]
+    try sealOutboxItem(
+      store: store, inboxPublic: inboxPublic, account: account, rowId: rowId, kind: "login", payload: loginObj
+    )
+    return (rowId, clampedName, clampedUsername)
+  }
+
+  func sealOutboxItem(
+    store: FillStore, inboxPublic: Data, account: String, rowId: String, kind: String, payload: [String: Any]
+  ) throws {
+    var rawJson = try JSONSerialization.data(withJSONObject: payload, options: [.withoutEscapingSlashes])
+    defer { FillCrypto.zeroize(&rawJson) }
+    var padded = try FillCrypto.padJsonBytes(rawJson, maxBytes: 1_572_864)
+    defer { FillCrypto.zeroize(&padded) }
+    let wire = try FillCrypto.sealInbox(
+      plaintext: padded,
+      inboxPublic: inboxPublic,
+      account: account,
+      rowId: rowId,
+      kind: kind
+    )
+    try store.writeOutboxItem(id: rowId, kind: kind, wirePayload: wire)
+  }
+
   /// The website a list request is for. Only a domain or URL identifier names
   /// one: an app's bundle ID (iOS 26.2+ `.app`) is not a host, so a request
   /// carrying only that matches nothing and the list shows search alone.
-  func firstHost(from identifiers: [ASCredentialServiceIdentifier]) -> String? {
+  func firstHost(from identifiers: [ASCredentialServiceIdentifier], matching: Bool = true) -> String? {
+    guard !matching || !isUnencrypted(identifiers) else { return nil }
     for id in identifiers where id.type == .domain || id.type == .URL {
       if let host = SiteMatcher.matchableHost(id.identifier) {
         return host
       }
     }
     return nil
+  }
+
+  func isUnencrypted(_ identifiers: [ASCredentialServiceIdentifier]) -> Bool {
+    identifiers.contains { $0.type == .URL && isRemoteHTTP($0.identifier) }
+  }
+
+  func isRemoteHTTP(_ url: String) -> Bool {
+    guard URLComponents(string: url.trimmingCharacters(in: .whitespacesAndNewlines))?.scheme?.lowercased() == "http" else {
+      return false
+    }
+    let host = SiteMatcher.matchableHost(url)
+    return host != "localhost" && host != "127.0.0.1"
+  }
+
+  func quickTypeHost(_ url: String) -> String? {
+    isRemoteHTTP(url) ? nil : SiteMatcher.matchableHost(url)
+  }
+
+  func matchesQuickType(_ entry: FillLoginEntry, url: String) -> Bool {
+    guard let host = quickTypeHost(url), !SiteMatcher.isAppBoundLogin(urls: entry.urls) else { return false }
+    return entry.urls.contains { quickTypeHost($0) == host }
   }
 }

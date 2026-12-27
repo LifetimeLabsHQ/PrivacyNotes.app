@@ -22,8 +22,6 @@ const msg = (key: string, options: Record<string, unknown> = {}): string => i18n
 
 export const DRAWING_FILE = /\.excalidraw(?:\.md)?$/i;
 
-const noDrawing = (): string => msg('noDrawing');
-
 /** A date from the file, or now when it is missing or impossible. */
 function stampOf(date: Date | null): string {
   const ms = date?.getTime();
@@ -142,7 +140,7 @@ async function readFiles(file: File, onProgress?: (msg: string) => void): Promis
 
 export async function parseExcalidraw(file: File, onProgress?: (msg: string) => void): Promise<ParsedImport> {
   const files = await readFiles(file, onProgress);
-  if (files.length === 0) throw new Error(noDrawing());
+  if (files.length === 0) throw new Error(msg('noDrawing'));
 
   const notes: ImportedNote[] = [];
   const blobs = new Map<string, ImportBlob>();
@@ -165,7 +163,7 @@ export async function parseExcalidraw(file: File, onProgress?: (msg: string) => 
   }
 
   if (notes.length === 0) {
-    throw new Error(compressed.length > 0 ? compressedLine(compressed) : noDrawing());
+    throw new Error(compressed.length > 0 ? compressedLine(compressed) : msg('noDrawing'));
   }
   // Folders only for the drawings that came in, so a folder of refused
   // files is never made empty.

@@ -117,7 +117,7 @@ export function beginAccountConnection(provider: ConnectedAccountProvider, optio
         const { invoke } = await import('@tauri-apps/api/core');
         if (settled) return;
         try {
-          const callback = await invoke<string>('plugin:auth-session|start', {
+          const callback = await invoke<string>('start_auth_session', {
             authUrl: authorize.toString(), callbackHost: redirect.hostname, callbackPath: redirect.pathname,
           });
           if (!settled && !acceptReturn(callback)) finish();

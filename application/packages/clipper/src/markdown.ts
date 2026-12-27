@@ -10,8 +10,10 @@
  * replaces with a stored picture or a text link that loads nothing.
  */
 import TurndownService from 'turndown';
-import { strikethrough, tables, taskListItems } from 'turndown-plugin-gfm';
+import { tables, taskListItems } from 'turndown-plugin-gfm';
 import { httpAddress, pictureAddress } from './clean';
+import { isSafeMarkdown, pictureOffsets } from './safety';
+import { bodyFits } from './noteBody';
 
 export interface ClipImage {
   src: string;
@@ -21,6 +23,35 @@ export interface ClipImage {
 
 /** The address a picture token carries: `pn-clip:<index>`. */
 export const IMAGE_TOKEN_SCHEME = 'pn-clip:';
+
+const PICTURE_TOKEN = new RegExp(`!\\[((?:\\\\.|[^[\\]\\\\])*)\\]\\(${IMAGE_TOKEN_SCHEME}(\\d+)([ \\t]+"(?:\\\\.|[^"\\\\\\r\\n])*")?\\)`, 'g');
+
+// The same token can occur in code and in a real image. Mark occurrences
+// by source offset for parsing only, so a replacement never edits an example.
+function livePictures(markdown: string, count = Infinity): Set<number> | null {
+  const marked = markdown.replace(PICTURE_TOKEN, (_whole, alt, index, title, offset) =>
+    `![${alt}](${IMAGE_TOKEN_SCHEME}${index}#${offset}${title ?? ''})`);
+  return pictureOffsets(marked, count);
+}
+
+export function replacePictureTokens(
+  markdown: string,
+  replace: (token: string, alt: string, index: string, title?: string) => string,
+  live?: Set<number>,
+): string {
+  if (!markdown.includes(IMAGE_TOKEN_SCHEME)) return markdown;
+  const positions = live ?? livePictures(markdown);
+  return markdown.replace(PICTURE_TOKEN, (token, alt, index, title, offset) =>
+    positions?.has(offset) ? replace(token, alt, index, title) : token);
+}
+
+/** Check the original destinations before marking, then retain only pictures
+ *  still present, in reading order. Unrecognized syntax must never start a fetch. */
+export function checkedClipText(markdown: string, images: ClipImage[]): { markdown: string; images: ClipImage[] } | null {
+  if (!markdown.trim() || !bodyFits(markdown) || markdown.includes('pn:img/') || !isSafeMarkdown(markdown, 'tokens')) return null;
+  const live = livePictures(markdown, images.length);
+  return live && keepPlacedPictures(markdown, images, live);
+}
 
 const LINK_SCHEMES = new Set(['http:', 'https:', 'mailto:']);
 
@@ -48,18 +79,14 @@ export function toMarkdown(root: Node, base: string, page = base): { markdown: s
   // link or picture that follows it into a picture of its own. `$`, `=` and
   // `|` open the editor's own pair rules (math, highlight, spoiler), and a
   // pair that reaches into a code span would end that span early.
-  // A character Turndown escaped already keeps its one backslash. The match
-  // starts only where a run of backslashes starts: from every position inside
-  // a long run the pattern re-scanned the rest of it, and a page holding
-  // 160,000 backslashes froze the app for 10 s (external report, 2026-10-24,
-  // bug report 25).
+  // Preserve Turndown's escapes. Match only at the start of a backslash run
+  // to avoid quadratic rescanning on long runs (clipperBackslashRun.test.ts).
   service.escape = (s: string) =>
     escapeMarkdown(s)
       .replace(/(?<!\\)(\\*)([<$=|])/g, (whole, slashes: string, c: string) => (slashes.length % 2 ? whole : `${slashes}\\${c}`))
       .replace(/!$/, '\\!');
 
   service.use([tables, taskListItems]);
-  strikethrough(service);
   service.addRule('strikethrough', {
     filter: ['del', 's', 'strike'] as (keyof HTMLElementTagNameMap)[],
     replacement: (content) => (content.trim() ? `~~${content}~~` : content),
@@ -198,7 +225,8 @@ export function toMarkdown(root: Node, base: string, page = base): { markdown: s
   });
 
   // Figures, pictures and media wrappers carry no Markdown of their own.
-  service.remove(['button', 'input', 'select', 'textarea', 'video', 'audio', 'source', 'track', 'map', 'area']);
+  service.remove((node) => node.nodeName === 'PARAM');
+  service.remove(['datalist', 'option', 'title', 'head', 'meta', 'button', 'input', 'select', 'textarea', 'video', 'audio', 'source', 'track', 'map', 'area']);
 
   const converted = service
     .turndown(root as HTMLElement)
@@ -210,20 +238,21 @@ export function toMarkdown(root: Node, base: string, page = base): { markdown: s
 /** Drop the pictures whose token a parent rule threw away (a picture inside
  *  a button or a code block), and number the rest again, so no picture is
  *  downloaded or stored that the note never shows. */
-function keepPlacedPictures(markdown: string, images: ClipImage[]): { markdown: string; images: ClipImage[] } {
-  const token = new RegExp(`(!\\[(?:\\\\.|[^\\]\\\\])*\\]\\()${IMAGE_TOKEN_SCHEME}(\\d+)((?:[ \\t]+"(?:\\\\.|[^"\\\\\\r\\n])*")?\\))`, 'g');
+function keepPlacedPictures(markdown: string, images: ClipImage[], live?: Set<number>): { markdown: string; images: ClipImage[] } {
+
   const renumber = new Map<number, number>();
   const kept: ClipImage[] = [];
-  const out = markdown.replace(token, (_whole, head: string, index: string, tail: string) => {
+  const out = replacePictureTokens(markdown, (whole, alt: string, index: string, title: string | undefined) => {
     const old = Number(index);
+    if (!(old >= 0 && old < images.length)) return whole;
     let next = renumber.get(old);
     if (next === undefined) {
       next = kept.length;
       kept.push(images[old]!);
       renumber.set(old, next);
     }
-    return `${head}${IMAGE_TOKEN_SCHEME}${next}${tail}`;
-  });
+    return `![${alt}](${IMAGE_TOKEN_SCHEME}${next}${title ?? ''})`;
+  }, live);
   return { markdown: out, images: kept };
 }
 
@@ -352,7 +381,7 @@ function linkTarget(raw: string, base: string): string | null {
 /** A link destination Markdown reads as one token. `URL.href` encodes
  *  spaces and angle brackets for http addresses but not inside a mailto
  *  address, so those are encoded here; parentheses are escaped. */
-function destination(href: string): string {
+export function destination(href: string): string {
   return href.replace(/[ <>]/g, (c) => encodeURIComponent(c)).replace(/[()]/g, (c) => `\\${c}`);
 }
 
@@ -387,4 +416,10 @@ function escapeCaption(caption: string): string {
  *  pair characters escaped. */
 export function escapeAlt(alt: string): string {
   return alt.replace(/[\\[\]<$=|]/g, (c) => `\\${c}`);
+}
+
+/** Plain text that Markdown must read as text: its control characters and
+ *  `<` escaped. */
+export function escapeText(text: string): string {
+  return text.replace(/[\\`*_[\]<>#|~$=]/g, (c) => `\\${c}`);
 }

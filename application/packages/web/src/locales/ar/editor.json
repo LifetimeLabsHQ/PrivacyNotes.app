@@ -19,7 +19,7 @@
     "pickColor": "اختيار لون النص",
     "table": "جدول",
     "quote": "اقتباس",
-    "callout": "تنبيه",
+    "callout": "التنبيهات والشارات",
     "inlineCode": "كود مضمّن",
     "strikethrough": "يتوسطه خط",
     "codeBlock": "كتلة كود",
@@ -47,6 +47,8 @@
     "footnote": "حاشية سفلية",
     "spoiler": "نص مخفي",
     "copyBox": "مربع نسخ",
+    "formatPainter": "نسخ التنسيق",
+    "formatPainterLocked": "نسخ التنسيق (مثبّت)",
     "customize": "تخصيص شريط الأدوات"
   },
   "align": {
@@ -72,10 +74,24 @@
   },
   "heading": {
     "normalText": "نص عادي",
-    "level": "عنوان {{level}}"
+    "level": "عنوان {{level}}",
+    "size": "حجم H{{level}}",
+    "sizeScope": "كل عناوين H{{level}} في هذه الملاحظة"
+  },
+  "badge": {
+    "tab": "الشارات",
+    "edit": "تعديل الشارة",
+    "text": "نص الشارة",
+    "defaultIcon": "الأيقونة الافتراضية",
+    "remove": "إزالة الشارة",
+    "noIcon": "بلا أيقونة",
+    "select": "ضع المؤشر داخل النص أو حدّد تسمية ذات تنسيق موحّد."
   },
   "callout": {
+    "label": "تنبيه",
+    "tab": "التنبيهات",
     "pickerLabel": "إدراج تنبيه",
+    "customIcon": "أيقونة مخصّصة",
     "remove": "إزالة التنبيه",
     "collapse": "طي التنبيه",
     "expand": "توسيع التنبيه",
@@ -145,7 +161,7 @@
     "addRowBelow": "إضافة صف أسفله",
     "addColumnLeft": "إضافة عمود إلى اليسار",
     "addColumnRight": "إضافة عمود إلى اليمين",
-    "toggleHeaderRow": "تفعيل صف الرأس أو إلغاؤه",
+    "toggleHeaderRow": "تبديل صف الرأس",
     "equalColumnWidths": "توحيد عرض الأعمدة",
     "cellColor": "لون الخلية",
     "sortAscending": "فرز من أ إلى ي",
@@ -200,6 +216,46 @@
     "replacedCount_few": "تم استبدال {{count}}",
     "replacedCount_many": "تم استبدال {{count}}",
     "replacedCount_other": "تم استبدال {{count}}"
+  },
+  "vim": {
+    "settings": {
+      "title": "مفاتيح Vim في عرض Markdown",
+      "configTitle": "إعدادات Vim (vimrc)",
+      "tabIntro": "تحرير بالأوضاع يعتمد على لوحة المفاتيح أولًا: تنقّل، حدّد، عدّل، وشغّل الأوامر دون لمس الفأرة. جديد على Vim؟ اضغط <kbd>i</kbd> للكتابة، و<kbd>Esc</kbd> للتنقل.",
+      "toggleFrom": "التبديل من:",
+      "doorNoteMenu": "... قائمة الملاحظة",
+      "doorFooter": "تذييل Markdown",
+      "doorNinja": "Ninja ({{key}})",
+      "useExample": "استخدام المثال",
+      "proTeaser": "وضع Vim وملف vimrc المخصّص مضمّنان في Pro.",
+      "help": "إلغاء ربط مفتاح مدمج يوقف عمله.",
+      "browserKeys": "تحتفظ المتصفحات بـ <kbd>Ctrl+W</kbd> و<kbd>Ctrl+N</kbd> و<kbd>Ctrl+T</kbd>.",
+      "vimrc": "vimrc",
+      "line": "السطر {{line}}: {{message}}",
+      "more": "يدرج Tab أربع مسافات (استخدم set noexpandtab لعلامات الجدولة). لا يستطيع :normal قراءة الحافظة. يعمل xmap مثل vmap لعدم وجود وضع التحديد. ولا تأثير لـ compatible وsyntax وfiletype.",
+      "refBasics": "الأساسيات (ابدأ هنا)",
+      "refPower": "اختصارات متقدمة",
+      "ref": {
+        "insert": "كتابة النص (وضع الإدراج)",
+        "normal": "العودة إلى الوضع العادي",
+        "move": "تحريك المؤشر",
+        "deleteUndo": "حذف سطر / تراجع / إعادة",
+        "saveClose": "حفظ الملاحظة / إغلاق الملاحظة",
+        "textObjects": "تغيير كلمة / حذف علامتي التنصيص",
+        "visual": "تحديد مرئي / سطر / كتلة",
+        "macros": "تسجيل ماكرو وإعادة تشغيله",
+        "searchReplace": "بحث / استبدال الكل",
+        "markdown": "الانتقال بين العناوين / إعادة التفاف النص",
+        "formatted": "التبديل إلى العرض المنسّق"
+      }
+    },
+    "door": {
+      "label": "Vim",
+      "on": "مفعّل",
+      "toggleOn": "تشغيل مفاتيح Vim",
+      "toggleOff": "إيقاف مفاتيح Vim",
+      "ninjaDetail": "تحرير بالأوضاع وvimrc في عرض Markdown"
+    }
   },
   "outline": {
     "show": "إظهار المخطط التفصيلي",
@@ -331,6 +387,9 @@
     "filter": "تصفية حسب الوسم"
   },
   "codeBlock": {
+    "diagramAlt": "مخطط Mermaid",
+    "diagramFailed": "تعذّرت معاينة هذا المخطط. تحقّق من الصياغة أو جرّب مخططًا انسيابيًا أو مخطط تسلسل أو مخطط كيانات وعلاقات أصغر حجمًا.",
+    "diagramUnavailable": "تعذّر تحميل معاينة Mermaid. تحقّق من اتصالك وحاول مرة أخرى.",
     "copyFailed": "فشل",
     "wrap": "التفاف الأسطر الطويلة",
     "showAll_zero": "عرض كل الأسطر ({{count}})",
@@ -388,6 +447,7 @@
     "back": "العودة إلى النص",
     "unused": "غير مستخدمة في النص",
     "remove": "إزالة الحاشية",
+    "pasteTooLarge": "نص الحاشية السفلية كبير جدًا للصق. انسخ جزءًا أصغر وحاول مرة أخرى.",
     "missing": "لا يوجد نص للحاشية. انقر لإضافته.",
     "ariaRef": "الحاشية {{n}}",
     "ariaSection": "الحواشي السفلية"
@@ -427,7 +487,7 @@
     "showsRecording": "يعرض التسجيل",
     "refuse": {
       "menuNotAllowed": "يمكن أن يكون {{item}} على الشريط أو مخفيًا، لا في القائمة +.",
-      "attachNotAllowed": "لا يتسع في قائمة الإرفاق إلا زر الصورة وزر الملف وزر التسجيل.",
+      "attachNotAllowed": "لا تتسع قائمة الإرفاق إلا لزر الصورة وزر الملف وزر التسجيل.",
       "lastOnBar": "أبقِ زرًا واحدًا على الأقل على الشريط."
     },
     "items": {

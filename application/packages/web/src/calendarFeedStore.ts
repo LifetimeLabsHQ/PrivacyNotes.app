@@ -7,12 +7,14 @@ import { useSyncExternalStore } from 'react';
 import type { LocalNote } from './db';
 import type { ClipErrorReason } from './clipDownload';
 import type { TokenSource } from './sessionToken';
+import { IcsLimitError, NotCalendarError } from './icsLines';
+import { SOURCE_IDENTITY_KEY } from './schedule';
 import { feedItemId } from './calendarFeeds';
 import { ensureImportLogLoaded } from './i18n';
 
-/** Why a feed shows no fresh events: a download refusal, or a file that is
- *  not a calendar the importer reads. */
-export type FeedError = ClipErrorReason | 'not-calendar';
+export type FeedError = ClipErrorReason | 'not-calendar' | IcsLimitError['limit'] | 'unreadable' | 'event-error';
+
+type FeedResult = FeedError | 'cancelled' | null;
 
 export type FeedState = {
   /** The calendar's own name (`X-WR-CALNAME`), else the address's host. */
@@ -43,7 +45,7 @@ let states = new Map<string, FeedState>();
 let epoch = 0;
 const gens = new Map<string, number>();
 const listeners = new Set<() => void>();
-const running = new Map<string, { mark: string; run: Promise<FeedError | null> }>();
+const running = new Map<string, { mark: string; run: Promise<FeedResult> }>();
 const markOf = (id: string) => `${epoch}.${gens.get(id) ?? 0}`;
 
 function put(id: string, state: FeedState) {
@@ -90,10 +92,18 @@ export function feedHost(url: string): string {
   }
 }
 
+// Keep feed UIDs out of DOM IDs and never recycle a removed or unidentified
+// event's slot. The parser emits one item per UID and recurrence ID.
+let nextItem = 0;
+function eventKey(event: Pick<LocalNote, 'trackers'>): string | null {
+  const source = event.trackers?.[SOURCE_IDENTITY_KEY] as { uid: string; rid?: string } | undefined;
+  return source?.uid ? JSON.stringify([source.uid, source.rid]) : null;
+}
+
 /** A parsed event as the read-only item the calendar index reads. */
-function asItem(feedId: string, n: number, e: { title: string; body: string; createdAt: string; updatedAt: string; trackers?: Record<string, unknown> }): LocalNote {
+function asItem(id: string, e: { title: string; body: string; createdAt: string; updatedAt: string; trackers?: Record<string, unknown> }): LocalNote {
   return {
-    id: feedItemId(feedId, n),
+    id,
     title: e.title,
     body: e.body,
     tags: [],
@@ -115,7 +125,8 @@ function asItem(feedId: string, n: number, e: { title: string; body: string; cre
  * Download one feed and replace its events. Resolves with the reason it
  * failed, or null. Two calls for one feed share one download.
  */
-export function refreshFeed(id: string, url: string, token: TokenSource): Promise<FeedError | null> {
+export function refreshFeed(id: string, url: string, token: TokenSource): Promise<FeedResult> {
+  if (token.current?.() === false) return Promise.resolve('cancelled');
   const mark = markOf(id);
   const held = running.get(id);
   if (held?.mark === mark) return held.run;
@@ -126,18 +137,27 @@ export function refreshFeed(id: string, url: string, token: TokenSource): Promis
   return run;
 }
 
-async function download(id: string, url: string, token: TokenSource, mark: string): Promise<FeedError | null> {
+async function download(id: string, url: string, token: TokenSource, mark: string): Promise<FeedResult> {
   const prev = states.get(id);
   const base: FeedState = prev ?? { name: feedHost(url), items: [], checkedAt: 0, error: null, busy: false };
   put(id, { ...base, busy: true });
-  const done = (patch: Partial<FeedState>): FeedError | null => {
+  const current = () => markOf(id) === mark && token.current?.() !== false;
+  const done = (patch: Partial<FeedState>): FeedResult => {
     const failures = !patch.error ? 0 : (base.failures ?? 0) + (NOT_THE_FEED.has(patch.error) ? 0 : 1);
-    if (markOf(id) === mark) put(id, { ...base, ...patch, failures, busy: false, checkedAt: Date.now() });
+    if (!current()) {
+      if (markOf(id) === mark) {
+        if (prev) put(id, prev);
+        else forgetFeed(id);
+      }
+      return 'cancelled';
+    }
+    put(id, { ...base, ...patch, failures, busy: false, checkedAt: Date.now() });
     return patch.error ?? null;
   };
   // The download code loads on the first download, off the boot path.
   const { calendarFeedUrl, downloadCalendarFeed } = await import('./import/calendarFeed');
   const { ClipError } = await import('./clipDownload');
+  if (!current()) return done({ error: 'failed' });
   const address = calendarFeedUrl(url);
   if (!address) return done({ error: 'refused' });
   let bytes: Uint8Array;
@@ -147,15 +167,32 @@ async function download(id: string, url: string, token: TokenSource, mark: strin
   } catch (err) {
     return done({ error: err instanceof ClipError ? err.reason : 'failed' });
   }
+  let parsed;
   try {
     const { parseCalendarFiles } = await import('./import/googleCalendar');
     await ensureImportLogLoaded();
-    const parsed = parseCalendarFiles([{ name: base.name || 'calendar', bytes }]);
-    const name = parsed.folders?.[0]?.name || parsed.notes[0]?.folderPath?.[0] || feedHost(address);
-    return done({ name, items: parsed.notes.map((e, n) => asItem(id, n, e)), error: null });
-  } catch {
-    return done({ error: 'not-calendar' });
+    parsed = parseCalendarFiles([{ name: base.name || 'calendar', bytes }]);
+  } catch (err) {
+    if (err instanceof NotCalendarError) return done({ error: 'not-calendar' });
+    if (err instanceof IcsLimitError) return done({ error: err.limit });
+    return done({ error: 'unreadable' });
   }
+  const name = parsed.folders?.[0]?.name || parsed.notes[0]?.folderPath?.[0] || feedHost(address);
+  let items: LocalNote[];
+  try {
+    const previous = new Map<string, string>();
+    for (const item of base.items) {
+      const key = eventKey(item);
+      if (key) previous.set(key, item.id);
+    }
+    items = parsed.notes.map((event) => {
+      const key = eventKey(event);
+      return asItem((key && previous.get(key)) ?? feedItemId(id, nextItem++), event);
+    });
+  } catch {
+    return done({ error: 'event-error' });
+  }
+  return done({ name, items, error: null });
 }
 
 /** Cancel any in-flight download for a paused feed while keeping its last

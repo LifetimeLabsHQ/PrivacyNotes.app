@@ -3,7 +3,7 @@ id: 3d0c
 title: Všechno, co tu markdown umí
 ---
 
-Všechno níž vzniklo pomocí lišty nahoře v téhle poznámce. Žádná nastavení, žádné doplňky. Označ text a lišta na něj působí. Klikni na prázdný řádek a začne něco nového.
+Všechno níž vzniklo pomocí lišty nahoře v téhle poznámce. Žádná nastavení, žádné pluginy. Označ text a lišta na něj působí. Klikni na prázdný řádek a začne něco nového.
 
 ## Slova
 
@@ -38,7 +38,7 @@ Zarovnání hýbe celým odstavcem, nikdy jedním slovem. Dej kurzor do odstavce
 2. Druhý krok
 3. Vlož krok kamkoli a čísla se opraví sama
 
-- [x] Políčko, které jsi zaškrtl
+- [x] Políčko, které máš zaškrtnuté
 
 - [ ] Políčko
 

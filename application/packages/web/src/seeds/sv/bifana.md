@@ -5,7 +5,7 @@ title: Bifana
 
 ![En bifana i ett knaprigt bröd, med såsen som rinner ner på tallriken.](/onboarding/bifana.webp){width=100 cover=65}
 
-En bifana är en portugisisk fläskmacka. Tunt skuret fläsk, långsamt kokt i vitlök, vin och öl, och sedan lagt i bröd som suger upp såsen. Det här är grundarens eget recept på PrivacyNotes och hans favoritmat, äntligen nedskrivet så att det inte går förlorat.
+En bifana är en portugisisk fläskmacka. Tunt skuret fläsk, långsamt kokt i vitlök, vin och öl, och sedan lagt i bröd som suger upp såsen. Det här är PrivacyNotes-grundarens eget recept och hans favoritmat, äntligen nedskrivet så att det inte går förlorat.
 
 <p style="text-align: center"><strong>En gryta. Ungefär en halvtimme. Räcker till fyra hungriga.</strong></p>
 
@@ -67,4 +67,4 @@ Ris funkar. Pasta funkar. Och en skål med en gaffel, stående, klockan elva på
 
 ---
 
-*Den här anteckningen använder en tabell, en checklista, numrerade steg och tre rutor. [[Allt markdown kan här]] visar hur var och en görs.*
+*Den här anteckningen använder en tabell, en checklista, numrerade steg och tre informationsrutor. [[Allt markdown kan här]] visar hur var och en görs.*

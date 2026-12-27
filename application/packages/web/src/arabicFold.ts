@@ -13,7 +13,7 @@ const ARABIC_INDIC_DIGIT = /[٠-٩۰-۹]/g;
 
 /**
  * Strips tashkeel and tatweel, unifies alef variants (أ إ آ ٱ -> ا), alef
- * maqsura (ى -> ي) and teh marbuta (ة -> ه), and maps both Arabic-Indic digit
+ * maqsura and Persian yeh/kaf (ى ی -> ي, ک -> ك), teh marbuta (ة -> ه), and maps both Arabic-Indic digit
  * blocks to ASCII 0-9. Terms with no Arabic-range characters pass unchanged.
  */
 export function foldArabic(term: string): string {
@@ -21,7 +21,8 @@ export function foldArabic(term: string): string {
   return term
     .replace(TASHKEEL_OR_TATWEEL, '')
     .replace(ALEF_VARIANTS, 'ا')
-    .replace(/ى/g, 'ي')
+    .replace(/ک/g, 'ك')
+    .replace(/[ىی]/g, 'ي')
     .replace(/ة/g, 'ه')
     .replace(ARABIC_INDIC_DIGIT, (d) => {
       const code = d.codePointAt(0) as number;
@@ -54,4 +55,12 @@ export function withoutArabicArticle(term: string): string | null {
     if (term.length >= article.length + 2 && term.startsWith(article)) return term.slice(article.length);
   }
   return null;
+}
+
+// Persian keyboards use a half-space within a word. A joiner in a different
+// script (e.g. an Indic conjunct) can distinguish two different spellings.
+const HALF_SPACE = /(?<=\p{Script=Arabic})\u200c(?=\p{Script=Arabic})/gu;
+
+export function arabicSpacing(text: string, separator: '' | ' '): string {
+  return text.includes('\u200c') ? text.replace(HALF_SPACE, separator) : text;
 }

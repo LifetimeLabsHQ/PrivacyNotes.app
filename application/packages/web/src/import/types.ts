@@ -12,10 +12,9 @@ import type { FolderDef } from '../folders';
 /** One note, normalized to the shape PrivacyNotes cares about. */
 export interface ImportedNote {
   /**
-   * The note's OWN id, set only by the PrivacyNotes backup formats. It makes
-   * restoring a backup a repair: `applyImport` matches on it and keeps the
-   * newer version. An importer for another app leaves it unset, so a
-   * re-import adds everything again.
+   * The note's OWN id, set only by PrivacyNotes backup formats so restore
+   * repairs in place. Foreign importers leave it unset and rely on `sourceKey`
+   * or `dedupe.ts` to skip items already saved.
    */
   id?: string;
   title: string;
@@ -55,6 +54,11 @@ export interface ImportedNote {
    *  address-bar keywords. `withBrowserTags` merges them into `tags`.
    *  Not persisted. */
   browserTags?: string[];
+  /** Transient: stable source identity within the exporting app (e.g. a
+   *  vault-relative path or foreign item UUID). `applyImport` stores it under
+   *  `trackers.importKey` (scoped by importer id) so re-importing skips items
+   *  already saved even after local edits. Not present on first-run body/tags. */
+  sourceKey?: string;
   /** Transient: a folder and tag color key the source gave the note (Google
    *  Keep's note colors). The import turns it into a tag named after the
    *  color, in the reader's language, and gives that tag the color. Not
@@ -93,13 +97,23 @@ export interface ParsedImport {
   transforms: string[];
   /** Machine id of the importer that produced this. */
   source: ImporterId;
+  /** Detected source file format label shown in preview (e.g. "ZIP", "CSV"). */
+  formatLabel?: string;
+  /** A bookmark-shaped entry without a recognized bookmarks filename. */
+  confirmBookmarkArchive?: true;
   /** Total uncompressed size of image/attachment blobs in the backup.
    *  Only set for importers that restore blobs (privacynotes). Used by
    *  the quota preflight to avoid under-counting. */
   blobBytes?: number;
+  /** The Files tile counts references when several share one staged resource. */
+  previewFileCount?: number;
   /** The same sizes per blob id (privacynotes), so a restore counts only
    *  the blobs this device lacks (`restoreAdds`). */
   blobSizes?: Record<string, number>;
+  /** A file past the entry limit can only come from this device's cache. */
+  cachedMedia?: { id: string; image: boolean; error: string }[];
+  /** Only the backup media needed by an explicit recovery copy, keyed by original URI. */
+  recovery?: Map<string, string>;
   /**
    * Image and attachment blobs keyed by fixed-width scheme tokens (`FileKeys`
    * in `fileRefs.ts`, or importer-minted such as `keepimg:...`) so no key is a
@@ -173,7 +187,15 @@ export type ImporterId =
   | 'keepassxc'
   | 'keepass'
   | 'lastpass'
+  | 'aliasvault'
   | '1password'
+  | '2fas'
+  | 'aegis'
+  | 'bitwarden-authenticator'
+  | 'ente-auth'
+  | 'google-authenticator'
+  | 'proton-authenticator'
+  | 'otpauth'
   | 'enpass'
   | 'msecure'
   | 'raindrop'
@@ -220,6 +242,7 @@ export type ImporterGroup =
   | 'notes'
   | 'tasks'
   | 'passwords'
+  | 'authenticators'
   | 'bookmarks'
   | 'journal'
   | 'calendar'
@@ -231,7 +254,7 @@ export type ImporterGroup =
 /** The mark on an importer's card: a picture from the /help/import guides
  *  (`public/help/icons`), or a glyph for a source no single vendor owns.
  *  Set `invertDark` on a monochrome black SVG so it flips to white on dark tiles. */
-export type ImporterIcon = { src: string; invertDark?: boolean } | { glyph: 'address-book' | 'drawing' | 'passkey' };
+export type ImporterIcon = { src: string; invertDark?: boolean } | { glyph: 'address-book' | 'drawing' | 'passkey' | 'authenticator' };
 
 /** An app card that opens a shared family importer under its own brand name
  *  (e.g. Chrome under Browser bookmarks, or Apple Calendar under Google Calendar). */
@@ -313,10 +336,14 @@ export interface ApplyResult {
   errors: string[];
   /** IDs of all rows written in the transaction (newly created and updated restored rows). */
   noteIds: string[];
-  /** Items skipped because a matching live item already exists: `'link'` rows
+  storedBlobs?: boolean;
+  /** Only changed IDs, including matches that required no write. */
+  restoredIds?: ReadonlyMap<string, string>;
+  /** Items skipped because a matching active item already exists: `'link'` rows
    *  by exact URL, `'contact'` rows by `contactMatches`, `'event'` rows by
-   *  iCalendar `UID` or `<id>@privacynotes.app`, and `'login'` rows that held
-   *  only passkeys a live login already holds. */
+   *  iCalendar `UID` or `<id>@privacynotes.app`, `'login'` rows by normalized
+   *  URL + username (or already-held passkeys), and every other type by stable
+   *  source identity (`sourceKey`) or same-type title + content hash. */
   skippedDuplicates?: number;
   /** Restoring our own backup: notes the vault already had, where the
    *  backup's copy was newer and replaced it. */

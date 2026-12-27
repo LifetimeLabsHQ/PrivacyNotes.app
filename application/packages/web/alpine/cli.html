@@ -1,0 +1,50 @@
+<main id="main" class="reference">
+<header class="mast cli-hero"><div class="wrap mast-in">
+    <div class="mast-text">
+      <p class="kicker"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="m7 9 3 3-3 3M12.5 15H17"></path></svg>{{t:security:phraseChange.cliConnection}} · Pro</p>
+      <h1>{{headline}}</h1>
+      <p class="standfirst">{{t:alpineProduct.cliIntro}}</p>
+      <div class="acts"><a class="btn btn-primary" href="/downloads">{{t:shell:markdown.getDesktopApp}}<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"></path></svg></a>
+      <a class="btn btn-outline" href="#c-uses">{{t:alpineProduct.seeExamples}}</a></div>
+    </div><figure class="console"><figcaption><i></i><i></i><i></i>{{t:looks:icons.terminal-window}}<button type="button" class="copybtn" data-copy="{{command}}" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"></rect><path d="M5 15V6a1 1 0 0 1 1-1h9"></path></svg><span aria-live="polite">{{t:common:actions.copy}}</span></button></figcaption>
+    <code dir="ltr"><span>$</span> {{command}}</code>
+    <div class="receipt"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="4"></rect><path d="m8 12 2.6 2.6L16.5 9"></path></svg>{{t:alpineProduct.saved}}</div>
+    <dl><dt>{{t:notes:newMenu.note}}</dt><dd>{{noteTitle}}</dd><dt>{{t:looks:captionTag}}</dt><dd dir="ltr">#dev</dd><dt>{{t:shell:listPrefs.size}}</dt><dd>{{t:alpineProduct.encrypted}}</dd></dl>
+  </figure>
+  </div></header>
+<div class="wrap command-line">
+  <nav class="jump" aria-label="{{t:alpineProduct.onPage}}"><a href="#install"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"></path></svg>{{t:importExport:auto.setUp}}</a><a href="#c-rules"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V8a4 4 0 0 1 8 0v3"></path></svg>{{t:common:customForm.fields.permissions}}</a><a href="#c-uses"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="m7 9 3 3-3 3M12.5 15H17"></path></svg>{{t:alpineProduct.examples}}</a></nav>
+  <section class="install" id="install">
+    <h2>{{t:alpineProduct.setup}}</h2>
+    <ol><li><b>{{t:alpineProduct.open}}</b><p>{{t:alpineProduct.enable}}</p></li>
+    <li><b>{{t:alpineProduct.install}}</b><p>{{login}}</p></li>
+    <li><b>{{t:shell:cli.stepSave}}</b><p>{{firstNote}}</p></li></ol>
+  </section>
+<hr class="crease">
+<section class="sec" aria-labelledby="c-rules">
+  <h2 id="c-rules">{{t:alpineProduct.permissions}}</h2>
+  <ul class="rules-list">
+    <li><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V8a4 4 0 0 1 8 0v3"></path></svg><span>{{t:alpineProduct.inbox}}</span></li>
+    <li><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg><span>{{t:alpineProduct.tags}}</span></li>
+    <li><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 20 6v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"></path></svg><span>{{t:alpineProduct.collect}}</span></li>
+    <li><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="13" height="10" rx="1.5"></rect><path d="M1.5 18h16M19 9h2.5a.5.5 0 0 1 .5.5v9a.5.5 0 0 1-.5.5H19a.5.5 0 0 1-.5-.5v-9a.5.5 0 0 1 .5-.5z"></path></svg><span>{{t:alpineProduct.local}}</span></li>
+    <li><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="8" width="14" height="11" rx="2"></rect><path d="M12 4v4M9 13h.01M15 13h.01M9.5 16h5M2 13h3M19 13h3"></path></svg><span>{{mcp}}</span></li>
+    <li><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"></path></svg><span>{{t:alpineProduct.disconnect}} <a href="/help/cli-security">{{t:alpineProduct.access}}</a></span></li>
+  </ul>
+</section>
+<hr class="crease">
+<section class="sec" aria-labelledby="c-uses">
+  <h2 id="c-uses">{{t:alpineProduct.scriptExamples}}</h2>
+  <ul class="examples">
+    <li><b>{{t:cli.usePlanTitle}}</b><p>{{t:cli.usePlanBody}}</p><div class="cmd"><code dir="ltr">privacynotes save --tag plan plan.md</code><button type="button" class="copybtn" data-copy="privacynotes save --tag plan plan.md" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"></rect><path d="M5 15V6a1 1 0 0 1 1-1h9"></path></svg><span aria-live="polite">{{t:common:actions.copy}}</span></button></div></li>
+    <li><b>{{t:cli.useChatTitle}}</b><p>{{t:cli.useChatBody}}</p><div class="cmd"><code dir="ltr">privacynotes mcp</code><button type="button" class="copybtn" data-copy="privacynotes mcp" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"></rect><path d="M5 15V6a1 1 0 0 1 1-1h9"></path></svg><span aria-live="polite">{{t:common:actions.copy}}</span></button></div></li>
+    <li><b>{{t:cli.useNightlyTitle}}</b><p>{{t:cli.useNightlyBody}}</p><div class="cmd"><code dir="ltr">privacynotes save --tag nightly report.md</code><button type="button" class="copybtn" data-copy="privacynotes save --tag nightly report.md" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"></rect><path d="M5 15V6a1 1 0 0 1 1-1h9"></path></svg><span aria-live="polite">{{t:common:actions.copy}}</span></button></div></li>
+    <li><b>{{t:cli.useGitTitle}}</b><p>{{t:cli.useGitBody}}</p><div class="cmd"><code dir="ltr">git log --since=8am | privacynotes save</code><button type="button" class="copybtn" data-copy="git log --since=8am | privacynotes save" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"></rect><path d="M5 15V6a1 1 0 0 1 1-1h9"></path></svg><span aria-live="polite">{{t:common:actions.copy}}</span></button></div></li>
+    <li><b>{{t:cli.useClipTitle}}</b><p>{{t:alpineProduct.macClip}}</p><div class="cmd"><code dir="ltr">pbpaste | privacynotes save --tag inbox</code><button type="button" class="copybtn" data-copy="pbpaste | privacynotes save --tag inbox" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"></rect><path d="M5 15V6a1 1 0 0 1 1-1h9"></path></svg><span aria-live="polite">{{t:common:actions.copy}}</span></button></div></li>
+    <li><b>{{t:alpineProduct.search}}</b><p>{{t:alpineProduct.searchIntro}}</p><div class="cmd"><code dir="ltr">{{searchCommand}}</code><button type="button" class="copybtn" data-copy="{{searchCommand}}" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"></rect><path d="M5 15V6a1 1 0 0 1 1-1h9"></path></svg><span aria-live="polite">{{t:common:actions.copy}}</span></button></div></li>
+  </ul>
+  <div class="acts">
+    <a class="btn btn-primary" href="/downloads">{{t:shell:markdown.getDesktopApp}}</a>
+    <a class="btn btn-outline" href="/help/command-line">{{t:alpineProduct.questions}}</a>
+  </div>
+</section></div></main>

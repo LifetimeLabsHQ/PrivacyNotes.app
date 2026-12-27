@@ -1,5 +1,89 @@
 //! Desktop self-updater policy, Scoop and bundle writability checks, update-restart argv marker, and AppImage relaunch.
 
+use tauri::Manager;
+use tauri_plugin_updater::UpdaterExt;
+
+#[derive(serde::Deserialize)]
+#[serde(tag = "action", rename_all = "camelCase", deny_unknown_fields)]
+pub enum UpdaterRequest {
+    Check {},
+    Download { rid: u32 },
+    DownloadAndInstall { rid: u32 },
+    Install { rid: u32 },
+    Close { rid: u32 },
+}
+
+// Keep the verified bytes attached to the exact update that verified them.
+struct PendingUpdate {
+    update: tauri_plugin_updater::Update,
+    bytes: std::sync::Mutex<Option<Vec<u8>>>,
+}
+
+impl tauri::Resource for PendingUpdate {}
+
+#[tauri::command]
+pub async fn updater_request(
+    window: tauri::WebviewWindow,
+    request: UpdaterRequest,
+    on_event: Option<tauri::ipc::JavaScriptChannelId>,
+) -> Result<serde_json::Value, String> {
+    use serde_json::{json, Value};
+    use std::time::Duration;
+    use UpdaterRequest::*;
+    crate::backup_dest::main_only(&window)?;
+    let missing = || "Update unavailable".to_owned();
+    let rid = match request {
+        Check {} => {
+            let updater = window
+                .updater_builder()
+                .timeout(Duration::from_secs(30))
+                .header("Cache-Control", "no-cache")
+                .and_then(|b| b.header("X-App-Version", window.package_info().version.to_string()))
+                .and_then(|b| b.build())
+                .map_err(|_| missing())?;
+            let Some(mut update) = updater.check().await.map_err(|_| missing())? else {
+                return Ok(Value::Null);
+            };
+            // Allow slow links a full hour for the installer, independently of the check.
+            update.timeout = Some(Duration::from_secs(3600));
+            let version = update.version.clone();
+            let rid = window.resources_table().add(PendingUpdate { update, bytes: Default::default() });
+            return Ok(json!({ "rid": rid, "version": version }));
+        }
+        Close { rid } => {
+            window.resources_table().take::<PendingUpdate>(rid).map_err(|_| missing())?;
+            return Ok(Value::Null);
+        }
+        Download { rid } | DownloadAndInstall { rid } | Install { rid } => rid,
+    };
+    let pending = window.resources_table().get::<PendingUpdate>(rid).map_err(|_| missing())?;
+    if matches!(request, Install { .. }) {
+        let bytes = pending.bytes.lock().map_err(|_| missing())?.take().ok_or_else(missing)?;
+        pending.update.install(bytes).map_err(|_| "Installation failed".to_owned())?;
+    } else {
+        let events = on_event
+            .ok_or_else(missing)?
+            .channel_on::<_, Value>(window.as_ref().clone());
+        let mut first = true;
+        let bytes = pending.update.download(
+            |size, length| {
+                if first {
+                    first = false;
+                    let _ = events.send(json!({"event":"Started","data":{"contentLength":length}}));
+                }
+                let _ = events.send(json!({"event":"Progress","data":{"chunkLength":size}}));
+            },
+            || { let _ = events.send(json!({"event":"Finished"})); },
+        ).await.map_err(|_| "Download or signature verification failed".to_owned())?;
+        if matches!(request, Download { .. }) {
+            *pending.bytes.lock().map_err(|_| missing())? = Some(bytes);
+        } else {
+            pending.update.install(bytes).map_err(|_| "Installation failed".to_owned())?;
+        }
+    }
+    Ok(Value::Null)
+}
+
 /// Whether `path` points at or inside a Linux AppImage FUSE mount, so a
 /// restarted AppImage never pins the old mount as its working directory (#987).
 #[cfg(all(desktop, any(target_os = "linux", test)))]
@@ -323,6 +407,26 @@ pub fn prepare_update_restart<R: tauri::Runtime>(app: tauri::AppHandle<R>, activ
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn updater_handler_accepts_an_optional_progress_channel() {
+        fn check_handler(_: impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool) {}
+        check_handler(tauri::generate_handler![crate::updater::updater_request]);
+        let id = serde_json::from_str::<Option<tauri::ipc::JavaScriptChannelId>>;
+        assert!(id("null").unwrap().is_none());
+        assert!(id(r#""__CHANNEL__:7""#).unwrap().is_some());
+    }
+
+    #[test]
+    fn check_accepts_no_network_options() {
+        use serde_json::json;
+        let parse = serde_json::from_value::<UpdaterRequest>;
+        assert!(parse(json!({"action":"check"})).is_ok());
+        for key in ["proxy", "target", "headers", "url", "timeout"] {
+            assert!(parse(json!({"action":"check", (key):null})).is_err());
+        }
+        assert!(parse(json!({"action":"download", "rid":7, "headers":[]})).is_err());
+    }
 
     /// Issue #987: a relaunched Linux AppImage must pick a working directory
     /// outside the old `/tmp/.mount_*` / `$APPDIR` mount so FUSE unmounts it.

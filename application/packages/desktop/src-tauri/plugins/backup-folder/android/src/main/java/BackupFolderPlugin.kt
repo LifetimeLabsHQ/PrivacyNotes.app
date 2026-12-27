@@ -6,6 +6,7 @@ import android.content.Intent
 import android.net.ConnectivityManager
 import android.net.Uri
 import android.provider.DocumentsContract
+import android.provider.DocumentsContract.Document
 import android.system.ErrnoException
 import android.system.OsConstants
 import androidx.activity.result.ActivityResult
@@ -19,8 +20,19 @@ import app.tauri.plugin.Plugin
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileNotFoundException
+import java.io.IOException
 import java.security.MessageDigest
 import java.util.concurrent.Executors
+
+internal class BackupReceipts(private val load: () -> Set<String>, private val save: (Set<String>) -> Boolean) {
+    fun owns(ref: String) = ref in load()
+    // Unknown files are outside retention. A provider error for an owned file still pauses cleanup.
+    inline fun present(ref: String, check: () -> Boolean) = owns(ref) && check()
+    fun record(ref: String) {
+        if (!save(load() + ref)) throw java.io.IOException()
+    }
+    fun forget(ref: String) { save(load() - ref) }
+}
 
 @InvokeArg
 class PlaceArgs {
@@ -38,7 +50,7 @@ class RefArgs {
  *
  * The person picks a folder with the system picker (Storage Access
  * Framework). The app keeps the tree URI and a persisted read and write
- * permission for it, and nothing else: it can reach that folder and no other
+ * permission for it, plus the exact references it created. It reaches that folder and no other
  * place on the device. A backup is a new document in the tree, filled from
  * the staging file in the app's cache directory and then read back, so the
  * Rust side (src/backup_dest.rs) can compare what the provider stored with
@@ -54,6 +66,10 @@ class BackupFolderPlugin(private val activity: Activity) : Plugin(activity) {
     private val worker = Executors.newSingleThreadExecutor()
     private val resolver get() = activity.contentResolver
     private val prefs get() = activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private val receipts = BackupReceipts(
+        { prefs.getStringSet(KEY_RECEIPTS, null).orEmpty() },
+        { prefs.edit().putStringSet(KEY_RECEIPTS, it).commit() },
+    )
 
     @Command
     fun pick(invoke: Invoke) {
@@ -88,6 +104,7 @@ class BackupFolderPlugin(private val activity: Activity) : Plugin(activity) {
             // in it, and this app stops reaching it.
             storedTree()?.takeIf { it != tree }?.let { old -> runCatching { resolver.releasePersistableUriPermission(old, RW) } }
             val label = displayName(treeDocument(tree)) ?: tree.lastPathSegment ?: ""
+            if (storedTree() != tree) prefs.edit().remove(KEY_RECEIPTS).apply()
             prefs.edit().putString(KEY_TREE, tree.toString()).putString(KEY_LABEL, label).apply()
             val ret = JSObject()
             ret.put("picked", true)
@@ -125,6 +142,7 @@ class BackupFolderPlugin(private val activity: Activity) : Plugin(activity) {
             try {
                 val made = DocumentsContract.createDocument(resolver, treeDocument(tree), MIME, args.name)
                     ?: throw FileNotFoundException("no document")
+                if (!insideTree(tree, made)) throw SecurityException()
                 document = made
                 FileInputStream(staging).use { input ->
                     (resolver.openOutputStream(made, "w") ?: throw FileNotFoundException("no stream")).use { output ->
@@ -149,6 +167,7 @@ class BackupFolderPlugin(private val activity: Activity) : Plugin(activity) {
                 ret.put("name", displayName(made) ?: args.name)
                 ret.put("bytes", bytes)
                 ret.put("sha256", digest.digest().joinToString("") { "%02x".format(it) })
+                receipts.record(made.toString())
                 invoke.resolve(ret)
             } catch (e: Exception) {
                 document?.let { runCatching { DocumentsContract.deleteDocument(resolver, it) } }
@@ -161,10 +180,12 @@ class BackupFolderPlugin(private val activity: Activity) : Plugin(activity) {
     fun exists(invoke: Invoke) {
         val args = invoke.parseArgs(RefArgs::class.java)
         worker.execute {
-            val document = ownDocument(invoke, args.ref) ?: return@execute
             val ret = JSObject()
             try {
-                ret.put("value", presentOrThrow(document))
+                ret.put("value", receipts.present(args.ref) {
+                    val document = ownDocument(invoke, args.ref) ?: return@execute
+                    checkedBackup(document)
+                })
             } catch (e: Exception) {
                 return@execute invoke.reject("Not checked", codeFor(e))
             }
@@ -176,22 +197,26 @@ class BackupFolderPlugin(private val activity: Activity) : Plugin(activity) {
     fun delete(invoke: Invoke) {
         val args = invoke.parseArgs(RefArgs::class.java)
         worker.execute {
+            if (!receipts.owns(args.ref)) return@execute invoke.reject("Unknown backup", DENIED)
             val document = ownDocument(invoke, args.ref) ?: return@execute
             val ret = JSObject()
             val there = try {
-                presentOrThrow(document)
+                checkedBackup(document)
             } catch (e: Exception) {
                 return@execute invoke.reject("Not checked", codeFor(e))
             }
             if (!there) {
+                receipts.forget(args.ref)
                 ret.put("value", false)
                 return@execute invoke.resolve(ret)
             }
             try {
                 if (!DocumentsContract.deleteDocument(resolver, document)) return@execute invoke.reject("Not deleted", IO)
+                receipts.forget(args.ref)
                 ret.put("value", true)
                 invoke.resolve(ret)
             } catch (e: FileNotFoundException) {
+                receipts.forget(args.ref)
                 ret.put("value", false)
                 invoke.resolve(ret)
             } catch (e: Exception) {
@@ -202,9 +227,11 @@ class BackupFolderPlugin(private val activity: Activity) : Plugin(activity) {
 
     @Command
     fun clear(invoke: Invoke) {
-        storedTree()?.let { tree -> runCatching { resolver.releasePersistableUriPermission(tree, RW) } }
-        prefs.edit().remove(KEY_TREE).remove(KEY_LABEL).apply()
-        invoke.resolve()
+        worker.execute {
+            storedTree()?.let { tree -> runCatching { resolver.releasePersistableUriPermission(tree, RW) } }
+            prefs.edit().remove(KEY_TREE).remove(KEY_LABEL).remove(KEY_RECEIPTS).apply()
+            invoke.resolve()
+        }
     }
 
     @Command
@@ -228,25 +255,10 @@ class BackupFolderPlugin(private val activity: Activity) : Plugin(activity) {
         return held && present(treeDocument(tree))
     }
 
-    /** Whether the provider has a row for the document. */
-    private fun present(document: Uri): Boolean = try {
-        presentOrThrow(document)
-    } catch (e: Exception) {
-        false
-    }
-
-    /** The same, but only a missing row or a `FileNotFoundException` is
-     *  "not there": any other failure throws, so `exists` and `delete` reject.
-     *  The page then keeps the file on its list (`backupExists`), and does not
-     *  count it as the unchanged copy that lets a run skip (`backupConfirmed`
-     *  in autoBackup/destination.ts), so the run writes a new one. A provider
-     *  error must read as neither "gone" nor "there" (beta issue 175). */
-    private fun presentOrThrow(document: Uri): Boolean = try {
-        resolver.query(document, arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID), null, null, null)
+    private fun present(document: Uri): Boolean = runCatching {
+        resolver.query(document, arrayOf(Document.COLUMN_DOCUMENT_ID), null, null, null)
             ?.use { it.moveToFirst() } ?: false
-    } catch (e: FileNotFoundException) {
-        false
-    }
+    }.getOrDefault(false)
 
     private fun displayName(document: Uri): String? = try {
         resolver.query(document, arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME), null, null, null)
@@ -255,15 +267,20 @@ class BackupFolderPlugin(private val activity: Activity) : Plugin(activity) {
         null
     }
 
-    /** The name and MIME type of a document, or null when it is not there. */
-    private fun nameAndType(document: Uri): Pair<String?, String?>? = try {
-        resolver.query(
-            document,
-            arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME, DocumentsContract.Document.COLUMN_MIME_TYPE),
-            null, null, null,
-        )?.use { if (it.moveToFirst()) Pair(it.getString(0), it.getString(1)) else null }
-    } catch (e: Exception) {
-        null
+    private fun insideTree(tree: Uri, document: Uri): Boolean = runCatching {
+        inBackupTree(document.scheme, document.authority, tree.authority,
+            DocumentsContract.isDocumentUri(activity, document), DocumentsContract.getTreeDocumentId(document),
+            DocumentsContract.getTreeDocumentId(tree), DocumentsContract.getDocumentId(document))
+    }.getOrDefault(false)
+
+    private fun checkedBackup(document: Uri): Boolean = backupPresent(DocumentsContract.getDocumentId(document)) {
+        val columns = arrayOf(Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME, Document.COLUMN_MIME_TYPE)
+        val cursor = resolver.query(document, columns, null, null, null) ?: throw IOException()
+        cursor.use {
+            if (!it.moveToFirst()) return@use null
+            fun read(column: String): String? = it.getString(it.getColumnIndexOrThrow(column))
+            BackupRow(read(Document.COLUMN_DOCUMENT_ID), read(Document.COLUMN_DISPLAY_NAME), read(Document.COLUMN_MIME_TYPE))
+        }
     }
 
     /**
@@ -280,13 +297,7 @@ class BackupFolderPlugin(private val activity: Activity) : Plugin(activity) {
             return null
         }
         val document = runCatching { Uri.parse(ref) }.getOrNull()
-        val inside = document != null &&
-            document.scheme == "content" &&
-            document.authority == tree.authority &&
-            DocumentsContract.isDocumentUri(activity, document) &&
-            runCatching { DocumentsContract.getTreeDocumentId(document) }.getOrNull() == DocumentsContract.getTreeDocumentId(tree) &&
-            DocumentsContract.getDocumentId(document) != DocumentsContract.getTreeDocumentId(tree)
-        if (!inside) {
+        if (document == null || !insideTree(tree, document)) {
             invoke.reject("Not a file of this folder", BAD_NAME)
             return null
         }
@@ -294,27 +305,13 @@ class BackupFolderPlugin(private val activity: Activity) : Plugin(activity) {
             invoke.reject("Folder unreachable", GONE)
             return null
         }
-        // Only a backup file of ours, as on desktop and iOS: never a folder,
-        // never another file under the tree. A document that is gone passes
-        // here, and the caller answers false for it.
-        val info = nameAndType(document)
-        if (info != null) {
-            val (name, type) = info
-            if (type == DocumentsContract.Document.MIME_TYPE_DIR) {
-                invoke.reject("Not a backup file", DENIED)
-                return null
-            }
-            if (name == null || !OWN_NAME.matches(name)) {
-                invoke.reject("Not a backup file", BAD_NAME)
-                return null
-            }
-        }
         return document
     }
 
     private fun codeFor(e: Throwable): String {
         var cause: Throwable? = e
         while (cause != null) {
+            if (cause is ErrnoException && cause.errno == OsConstants.EEXIST) return OCCUPIED
             if (cause is ErrnoException && (cause.errno == OsConstants.ENOSPC || cause.errno == OsConstants.EDQUOT)) return FULL
             if (cause.message?.contains("ENOSPC") == true) return FULL
             cause = cause.cause
@@ -329,6 +326,7 @@ class BackupFolderPlugin(private val activity: Activity) : Plugin(activity) {
     private companion object {
         const val PREFS = "backup-folder"
         const val KEY_TREE = "tree"
+        const val KEY_RECEIPTS = "created-documents"
         const val KEY_LABEL = "label"
         const val MIME = "application/octet-stream"
         const val BUFFER = 1 shl 16
@@ -337,16 +335,34 @@ class BackupFolderPlugin(private val activity: Activity) : Plugin(activity) {
         const val BAD_NAME = "bad-name"
         const val GONE = "gone"
         const val DENIED = "denied"
+        const val OCCUPIED = "occupied"
         const val FULL = "full"
         const val IO = "io"
         // The same check as device_of in src/backup_dest.rs.
         // `matches` wants the whole name. `[0-9]`, because `\d` also takes
         // the digits of other scripts on Android.
         val NAME = Regex("privacynotes-backup-[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9]{4}-[a-z0-9-]{1,40}\\.(pnbackupz|pnbackup)")
-        // A placed backup as the provider may have named it: NAME, or NAME
-        // with " (1)" before the extension when the provider renamed it on
-        // create. `exists` and `delete` take only these, so a caller cannot
-        // reach any other file under the picked folder.
-        val OWN_NAME = Regex("privacynotes-backup-[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9]{4}-[a-z0-9-]{1,40}( \\([0-9]{1,4}\\))?\\.(pnbackupz|pnbackup)")
     }
+}
+
+internal fun inBackupTree(
+    scheme: String?, authority: String?, provider: String?, document: Boolean,
+    tree: String?, selected: String, id: String?,
+): Boolean = scheme == "content" && provider != null && authority == provider && document &&
+    tree == selected && !id.isNullOrEmpty() && id != selected
+
+// Providers may add a collision number before the extension.
+private val OWN_NAME = Regex("privacynotes-backup-[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9]{4}-[a-z0-9-]{1,40}( \\([0-9]{1,4}\\))?\\.(pnbackupz|pnbackup)")
+
+internal data class BackupRow(val id: String?, val name: String?, val mime: String?)
+
+internal fun backupPresent(id: String, read: () -> BackupRow?): Boolean {
+    val row = try {
+        read()
+    } catch (_: FileNotFoundException) {
+        null
+    } ?: return false
+    if (row.id != id || row.mime.isNullOrBlank() || row.name.isNullOrBlank()) throw SecurityException()
+    // An unrelated entry must give the same answer as a missing backup.
+    return row.mime != Document.MIME_TYPE_DIR && OWN_NAME.matches(row.name)
 }

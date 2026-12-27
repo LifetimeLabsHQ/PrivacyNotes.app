@@ -1,6 +1,7 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ConfirmModal } from '../ConfirmModal';
 import { CaretDown, Folder } from '../icons';
 import { FolderGlyph } from '../looks/LookGlyph';
 import { HoverLabel, IconUpgrade, RowChip } from '../ui';
@@ -14,18 +15,22 @@ import {
   reconcileImportedFolders,
   removeImportedFolders,
   renameFolder,
+  subtreeIds,
   validateFolders,
   type FolderDef,
 } from '../folders';
-import { dropFolderLooks } from '../itemStyles';
-import { carrySpaces, folderSpaces, setRootSpace, type SpaceId } from '../spaces';
+import { dropFolderLooks, validateItemStyles } from '../itemStyles';
+import { carrySpaces, firstRootIn, folderSpaces, storedFolderSpaces, setRootSpace, storedRootSpace, type SpaceId } from '../spaces';
 import { liveItemIds } from '../itemDrag';
+import { requestLeaveVaultEdit } from '../editorMergeGuard';
 import { keepsOpenItem } from './closedPane';
 import { bulkMoveToFolder } from '../notesRepo';
-import type { UserSettings } from '../userSettings';
+import { loadLocalSettings, type UserSettings } from '../userSettings';
+import type { FolderEdit } from '../tasks/taskFolders';
 import { viewForFilterPick, type View } from '../views';
 
 export function useFolderActions({
+  taskPort,
   userSettings,
   mutateSettings,
   notes,
@@ -42,15 +47,15 @@ export function useFolderActions({
   setSelectedId,
   setDrawerOpen,
   setNotesListCollapsed,
-  selectedFolder,
   setSelectedFolder,
   view,
   setView,
   activeSpace,
   liveIds,
 }: {
+  taskPort?: import('./useStandalone').TaskPort;
   userSettings: UserSettings;
-  mutateSettings: (updater: (prev: UserSettings) => UserSettings) => void;
+  mutateSettings: (updater: (prev: UserSettings) => UserSettings) => false | void;
   /** The space a new root folder lands in ('personal' while spaces are off). */
   activeSpace: SpaceId;
   liveIds?: ReadonlySet<SpaceId>;
@@ -82,13 +87,16 @@ export function useFolderActions({
   const spaceRef = useRef(activeSpace);
   spaceRef.current = activeSpace;
   // `space` overrides the active space for a caller that decided it earlier.
-  const mutateFolders = useCallback(
-    (updater: (prev: UserSettings) => UserSettings, space?: SpaceId) => mutateSettings((prev) => {
+  function treeEdit(updater: FolderEdit, space?: SpaceId): FolderEdit {
+    return (prev) => {
       const next = updater(prev);
       if (next === prev || next.folders === prev.folders) return next;
       const itemStyles = carrySpaces(prev.folders, next.folders, next.itemStyles, space ?? spaceRef.current, prev.itemStyles);
       return itemStyles === next.itemStyles ? next : { ...next, itemStyles };
-    }),
+    };
+  }
+  const mutateFolders = useCallback(
+    (updater: FolderEdit, space?: SpaceId) => mutateSettings(treeEdit(updater, space)),
     [mutateSettings],
   );
 
@@ -106,6 +114,60 @@ export function useFolderActions({
   /** Folder delete confirmation (contents move up to the parent). */
   const [folderDeleteConfirm, setFolderDeleteConfirm] = useState<{ id: string; name: string } | null>(null);
 
+  const [filing, setFiling] = useState<{
+    rows: LocalNote[]; owner: string; space: SpaceId; count: number; folder: string; run: () => unknown; cancel?: () => void;
+  } | null>(null);
+  const canFile = filing && filing.owner === taskPort?.scope.owner &&
+    filing.rows.every(n => taskPort.scope.access()?.canRead(n));
+  const filingConfirm = canFile && (
+      <ConfirmModal title={t('shell:spaces.moveToSpaceTitle')} confirmLabel={t('shell:standalone.moveTo')}
+        focusCancel onConfirm={() => void filing.run()} onClose={() => { filing.cancel?.(); setFiling(null); }}>
+        {t('shell:standalone.fileInbox', { count: filing.count, space: taskPort.spaceName(filing.space), folder: filing.folder })}
+      </ConfirmModal>
+    );
+
+  useEffect(() => {
+    if (filing && !canFile) { filing.cancel?.(); setFiling(null); }
+  }, [filing, canFile]);
+
+  function hasTasks(id: string) {
+    if (!taskPort) return false;
+    const subtree = subtreeIds(userSettings.folders, id);
+    return notes.some(n => n.type === 'taskItem' && !n.deleted && n.folderId && subtree.has(n.folderId));
+  }
+
+  async function changeBranch(id: string, edit: FolderEdit, reverse?: FolderEdit) {
+    const port = taskPort!;
+    const fail = () => port.toast(t('shell:standalone.changed'));
+    try {
+      const { planFiling, commitFiling } = await import('../tasks/taskFolders');
+      const plan = planFiling(port.scope, notes, id, userSettings, edit);
+      const crossing = plan.moves.filter(m => plan.before.find(n => n.id === m.id)?.trackers?.taskSpace !== m.spaceId);
+      if (crossing.length) {
+        const agreed = await new Promise<boolean>(resolve => {
+          setFiling({ rows: plan.before, owner: port.scope.owner, space: crossing[0]!.spaceId, count: crossing.length,
+            folder: userSettings.folders.find(f => f.id === id)!.name, run: () => resolve(true), cancel: () => resolve(false) });
+        });
+        if (!agreed) return false as const;
+      }
+      const result = await commitFiling(port.scope, plan, edit, mutateSettings);
+      await port.committed(result.after, result.before);
+      if (!reverse) return;
+      return async () => {
+        try {
+          const back = planFiling(port.scope, result.after, id, loadLocalSettings(), reverse, result);
+          if (back.tree !== plan.next || back.next !== plan.tree) return fail();
+          const undone = await commitFiling(port.scope, back, reverse, mutateSettings);
+          await port.committed(undone.after, undone.before);
+        } catch { fail(); }
+      };
+    } catch (err) {
+      if (err instanceof Error && err.message === 'access') port.toast(t('shell:standalone.unlockFolder'));
+      else fail();
+      return false as const;
+    }
+  }
+
   // Merge folders rebuilt by an importer (Obsidian) into the settings tree.
   // Reuses any existing folder whose path already matches (so re-importing
   // the same vault does not duplicate the tree), or, for our own backup, the
@@ -121,6 +183,7 @@ export function useFolderActions({
       originalIds?: ReadonlyMap<string, string>,
       rootParent: string | null = null,
       space?: SpaceId,
+      restoreStyles?: unknown,
     ): { idMap: Map<string, string>; created: string[] } => {
       if (incoming.length === 0) return { idMap: new Map(), created: [] };
       // Reconciled against the tree the updater is handed, never against a
@@ -130,15 +193,20 @@ export function useFolderActions({
       // filled by the time the caller reads it.
       let idMap = new Map<string, string>();
       let created: string[] = [];
-      mutateFolders((prev) => {
-        const merged = reconcileImportedFolders(prev.folders, incoming, originalIds, rootParent);
+      const saved = mutateFolders((prev) => {
+        const saved = restoreStyles === undefined ? undefined : validateItemStyles(restoreStyles);
+        const merged = reconcileImportedFolders(prev.folders, incoming, originalIds, rootParent,
+          saved && ((id, source) => source === 'saved'
+            ? storedRootSpace(saved, originalIds?.get(id) ?? id)
+            : storedRootSpace(prev.itemStyles, id)));
         idMap = merged.idMap;
         created = merged.created;
         return { ...prev, folders: validateFolders(merged.folders) };
       }, space);
+      if (saved === false) throw new Error(t('shell:markdown.saveFailed'));
       return { idMap, created };
     },
-    [mutateFolders]
+    [mutateFolders, t]
   );
 
   // The "Add to" row's new folder, named after the source, at the top of the
@@ -148,7 +216,7 @@ export function useFolderActions({
     (name: string, space?: SpaceId): { id: string; created: boolean } | null => {
       const into = space ?? spaceRef.current;
       let made: { id: string; created: boolean } | null = null;
-      mutateFolders((prev) => {
+      const saved = mutateFolders((prev) => {
         const res = createFolder(prev.folders, name, null);
         if (!res) return prev;
         const spaces = folderSpaces(prev.folders, prev.itemStyles, liveIds);
@@ -158,7 +226,7 @@ export function useFolderActions({
         made = same ? { id: same.id, created: false } : { id: res.created.id, created: true };
         return same ? prev : { ...prev, folders: res.folders };
       }, into);
-      return made;
+      return saved === false ? null : made;
     },
     [mutateFolders, liveIds]
   );
@@ -190,6 +258,11 @@ export function useFolderActions({
   // through mutateSettings so the settings generation guard applies.
 
   async function handleSelectFolder(id: string | null) {
+    if (!keepsOpenItem(viewForFilterPick(view, id !== null)) && requestLeaveVaultEdit(() => void selectFolderNow(id))) return;
+    await selectFolderNow(id);
+  }
+
+  async function selectFolderNow(id: string | null) {
     const previousId = selectedId;
     setSelectedFolder(id);
     // The current view and any active tag are kept: folder + tag + view
@@ -230,7 +303,7 @@ export function useFolderActions({
   }
 
   /** Create a folder and return its id (used by tree + picker). */
-  function handleCreateFolder(name: string, parentId: string | null, space?: SpaceId): string | null {
+  function handleCreateFolder(name: string, parentId: string | null, space?: SpaceId, firstOnly = false): string | null {
     if (!foldersUnlocked) {
       openFoldersUpsell();
       return null;
@@ -240,43 +313,43 @@ export function useFolderActions({
     // taken from React can be older than the cache on a device whose first
     // sync has just landed.
     let created: FolderDef | null = null;
-    mutateFolders((prev) => {
+    let existing: string | undefined;
+    const saved = mutateFolders((prev) => {
+      if (firstOnly && space && !parentId) {
+        existing = firstRootIn(prev.folders, storedFolderSpaces(prev.folders, prev.itemStyles), space) ?? undefined;
+        if (existing) return prev;
+      }
       const result = createFolder(prev.folders, name, parentId);
       if (!result) return prev;
       created = result.created;
       return { ...prev, folders: result.folders };
     }, space);
-    if (!created) return null;
-    scheduleFolderSync();
+    if (existing) return existing;
+    if (saved === false || !created) return null;
+    void runSync();
     return (created as FolderDef).id;
   }
 
-  /** Push the settings blob promptly after a folder mutation instead of
-   *  waiting for the 30s poller, so the tree lands on other devices right
-   *  away. `mutateSettings` has already written the cache by the time this
-   *  runs, and the sync pass reads that cache, so there is nothing to wait
-   *  for. */
-  function scheduleFolderSync() {
-    void runSync();
-  }
-
-  function handleRenameFolder(id: string, name: string) {
+  function handleRenameFolder(id: string, name: string): false | void {
     if (!foldersUnlocked) {
       openFoldersUpsell();
       return;
     }
-    mutateFolders((prev) => ({ ...prev, folders: renameFolder(prev.folders, id, name) }));
-    scheduleFolderSync();
+    if (mutateFolders((prev) => ({ ...prev, folders: renameFolder(prev.folders, id, name) })) === false) return false;
+    void runSync();
   }
 
   /** Put a root folder, its subfolders and their items in a space. */
   function handleMoveFolderToSpace(id: string, space: SpaceId) {
     if (!foldersUnlocked) {
       openFoldersUpsell();
-      return;
+      return false;
     }
-    mutateSettings((prev) => ({ ...prev, itemStyles: setRootSpace(prev.itemStyles, id, space) }));
-    scheduleFolderSync();
+    const assign = (to: SpaceId): FolderEdit => prev => ({ ...prev, itemStyles: setRootSpace(prev.itemStyles, id, to) });
+    if (hasTasks(id)) return changeBranch(id, assign(space), assign(storedRootSpace(userSettings.itemStyles, id)));
+    const saved = mutateSettings(assign(space));
+    if (saved === false) return false;
+    void runSync();
   }
 
   function handleMoveFolder(id: string, newParentId: string | null) {
@@ -284,8 +357,10 @@ export function useFolderActions({
       openFoldersUpsell();
       return;
     }
-    mutateFolders((prev) => ({ ...prev, folders: moveFolder(prev.folders, id, newParentId) }));
-    scheduleFolderSync();
+    const move: FolderEdit = prev => ({ ...prev, folders: moveFolder(prev.folders, id, newParentId) });
+    if (hasTasks(id)) { void changeBranch(id, treeEdit(move)); return; }
+    if (mutateFolders(move) === false) return;
+    void runSync();
   }
 
   /**
@@ -305,24 +380,20 @@ export function useFolderActions({
       openFoldersUpsell();
       return;
     }
-    mutateFolders((prev) => ({
-      ...prev,
-      folders: applyFolderPlacement(prev.folders, id, parentId, orderedIds),
-    }));
-    scheduleFolderSync();
+    const place: FolderEdit = prev => ({ ...prev, folders: applyFolderPlacement(prev.folders, id, parentId, orderedIds) });
+    if (hasTasks(id)) { void changeBranch(id, treeEdit(place)); return; }
+    const saved = mutateFolders(place);
+    if (saved === false) return;
+    void runSync();
   }
 
   /** Delete a folder: its notes move up to its parent, and its subfolders
    *  move up too, or with `withSubfolders` are deleted with it. Ungated so
    *  free accounts can always remove imported or starter folders. */
   async function handleDeleteFolder(id: string, withSubfolders = false) {
-    // One call, against the tree the updater is handed, so the tombstones,
-    // the folders whose notes move and the parent they move to describe the
-    // same delete. mutateSettings runs the updater before it returns, so
-    // both are set by the line after it.
     let reparentTo: string | null = null;
     let removed = new Set<string>([id]);
-    mutateFolders((prev) => {
+    const remove: FolderEdit = prev => {
       const next = deleteFolder({ folders: prev.folders, deleted: prev.foldersDeleted }, id, withSubfolders);
       reparentTo = next.reparentTo;
       removed = next.removed;
@@ -332,29 +403,52 @@ export function useFolderActions({
         foldersDeleted: next.deleted,
         itemStyles: dropFolderLooks(prev.itemStyles, next.removed),
       };
-    });
-    // Every note of every removed folder, in one move, so none is left
-    // pointing at a folder that no longer exists. The trash too: a restored
-    // note on a dead id is in no folder view, not in Unfiled, and reads as
-    // Personal whatever space the folder was in.
-    const memberIds = notes.filter((n) => n.folderId && removed.has(n.folderId)).map((n) => n.id);
-    if (memberIds.length > 0) {
-      await bulkMoveToFolder(memberIds, reparentTo);
-      await refresh();
-    }
-    if (selectedFolder && removed.has(selectedFolder)) setSelectedFolder(reparentTo);
+    };
+    const guarded = hasTasks(id);
+    const saved = guarded ? await changeBranch(id, treeEdit(remove)) : mutateFolders(remove);
+    if (saved === false) return;
+    const reparentSelection = () => setSelectedFolder((current) => current && removed.has(current) ? reparentTo : current);
+    // The rail can clear missing folders as soon as the new tree renders.
+    reparentSelection();
+    if (!guarded && removed.size && await bulkMoveToFolder({ removedFolders: removed }, reparentTo)) await refresh();
+    reparentSelection();
     void runSync();
   }
 
   /** File note(s) into a folder via the shared picker. */
-  async function handleMoveNotesToFolder(noteIds: string[], folderId: string | null) {
+  async function handleMoveNotesToFolder(noteIds: string[], folderId: string | null, space?: SpaceId) {
     if (!foldersUnlocked) {
       openFoldersUpsell();
-      return;
+      return false;
     }
-    await bulkMoveToFolder(noteIds, folderId);
+    const ids = new Set(noteIds);
+    const tasks = notes.filter(n => n.type === 'taskItem' && ids.has(n.id));
+    if (!folderId && space && space !== 'personal' && tasks.length !== ids.size) {
+      taskPort?.toast(t('shell:standalone.fileBeforeMove'));
+      setFolderPicker({ mode: 'note', noteIds, currentFolderId: undefined, space });
+      return false;
+    }
+    if (tasks.length) {
+      const access = taskPort?.scope.access();
+      if (!taskPort || !access || tasks.some(n => n.locked || !access.canRead(n))) {
+        taskPort?.toast(t('shell:standalone.unlockFolder'));
+        return false;
+      }
+      const spaceId = folderId ? access.folderSpace(folderId) : space;
+      if (folderId && !spaceId) return false;
+      const crossing = tasks.filter(n => spaceId && n.trackers?.taskSpace !== spaceId);
+      const save = () => taskPort.selection(noteIds, { kind: 'file', folderId, spaceId, confirmed: !!crossing.length },
+        rest => bulkMoveToFolder(rest, folderId));
+      if (spaceId && crossing.length) {
+        setFiling({ rows: tasks, owner: taskPort.scope.owner, space: spaceId, count: crossing.length,
+          folder: userSettings.folders.find(f => f.id === folderId)?.name ?? t('shell:folders.unfiled'), run: save });
+        return false;
+      }
+      if (await save() === undefined) return false;
+    } else await bulkMoveToFolder(noteIds, folderId);
     await refresh();
     void runSync();
+    return true;
   }
 
   /**
@@ -363,11 +457,12 @@ export function useFolderActions({
    * can delete one during the drag. The move then takes the Move dialog's
    * path, so a free account gets the same upgrade window.
    */
-  function handleDropOnFolder(ids: string[], folderId: string | null) {
+  function handleDropOnFolder(ids: string[], folderId: string | null, space?: SpaceId) {
     const live = liveItemIds(ids, activeNotes);
     if (live.length === 0) return;
     if (folderId !== null && !userSettings.folders.some((f) => f.id === folderId)) return;
-    void handleMoveNotesToFolder(live, folderId);
+    if (live.length !== ids.length && !folderId && space && space !== 'personal') return;
+    void handleMoveNotesToFolder(live, folderId, space);
   }
 
   const folderCounts = useMemo(() => computeFolderCounts(listedNotes), [listedNotes]);
@@ -445,14 +540,20 @@ export function useFolderActions({
     });
   }
 
+  const picked = folderPicker?.mode === 'note' ? new Set(folderPicker.noteIds) : null;
+  const members = picked ? notes.filter(n => picked.has(n.id)) : [];
+  const onlyTasks = !!picked?.size && picked.size === members.length && members.every(n => n.type === 'taskItem');
+  const spaces = new Set(members.map(n => n.type === 'taskItem' ? n.trackers?.taskSpace as SpaceId : 'personal'));
+
   return {
     mutateFolders,
     mergeImportedFolders,
     createImportFolder,
     undoImportedFolders,
-    folderPicker,
+    folderPicker: folderPicker && { ...folderPicker, onlyTasks, currentSpace: spaces.size === 1 ? [...spaces][0] : null },
     setFolderPicker,
     folderDeleteConfirm,
+    filingConfirm,
     setFolderDeleteConfirm,
     handleSelectFolder,
     effectiveBrowseMode,

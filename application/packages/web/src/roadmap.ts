@@ -3,7 +3,7 @@
  * Items render in array order, most-done first and furthest-out last.
  */
 
-export type RoadmapStatus = 'shipped' | 'in-progress' | 'in-review' | 'up-next' | 'final';
+export type RoadmapStatus = 'shipped' | 'in-progress' | 'in-review' | 'up-next';
 
 /** Display label per status. Single source for the badge wording. */
 export const ROADMAP_STATUS_LABEL: Record<RoadmapStatus, string> = {
@@ -11,7 +11,6 @@ export const ROADMAP_STATUS_LABEL: Record<RoadmapStatus, string> = {
   'in-progress': 'In progress',
   'in-review': 'In Apple review',
   'up-next': 'Up next',
-  final: 'After 1.0',
 };
 
 /**
@@ -175,7 +174,7 @@ export const PUBLIC_ROADMAP: RoadmapItem[] = [
     title: 'Storage you can buy',
     status: 'shipped',
     description:
-      'Any file type in the vault, at 50 MB per file on Pro and 100 MB once you add storage. The extra space comes in 10, 50 or 100 GB add-ons, for when you need more than your plan includes.',
+      'Attach any file type. Pro supports up to 5 GB per file in the apps or 2 GB in a browser, within your available storage. Add 10, 50 or 100 GB of space without changing the per-file limit.',
     icon: 'database',
   },
   {
@@ -532,7 +531,7 @@ export const PUBLIC_ROADMAP: RoadmapItem[] = [
     title: 'Paying in crypto',
     status: 'shipped',
     description:
-      'Pro can be paid with Bitcoin, Ethereum, Lightning, USDC, USDT, Litecoin, Bitcoin Cash, Dogecoin or TON, at the card price, on the web and in the desktop app. The payment page asks for no name and no email. Crypto payments are final, so try the free plan first. A way to pay, not a blockchain in the app.',
+      'Pro can be paid with Bitcoin, Ethereum, Lightning, USDC, USDT, Litecoin, Bitcoin Cash, Dogecoin or TON, at one worldwide US dollar price, on the web and in the desktop app. The payment page asks for no name and no email. Crypto payments are final, so try the free plan first. A way to pay, not a blockchain in the app.',
     icon: 'coin',
   },
   {
@@ -540,7 +539,7 @@ export const PUBLIC_ROADMAP: RoadmapItem[] = [
     title: 'On-device AI and offline plugins',
     status: 'shipped',
     description:
-      'Add optional tools one at a time in Settings > Downloads > Plugins: each downloads once and runs locally with no internet connection. Scan pages, read text from pictures and PDFs, translate notes, transcribe voice recordings, remove background noise, and find Smart connections by meaning.',
+      'Add optional tools one at a time in Settings > Apps & plugins > Manage plugins: each downloads once and runs locally with no internet connection. Scan pages, read text from pictures and PDFs, translate notes, transcribe voice recordings, remove background noise, and find Smart connections by meaning.',
     icon: 'puzzle',
   },
   {
@@ -621,7 +620,7 @@ export const PUBLIC_ROADMAP: RoadmapItem[] = [
     title: 'Your own storage',
     status: 'shipped',
     description:
-      'Keep your encrypted notes, history, settings and files in your own S3-compatible bucket or WebDAV server (such as Nextcloud or Synology) instead of PrivacyNotes storage. Your storage secret stays only on your devices, and you can move in or back anytime.',
+      'Keep your encrypted notes, history, settings and files in your own S3-compatible bucket or WebDAV server (such as Nextcloud or Synology) instead of PrivacyNotes storage. Your storage secret stays on your devices. The app checks compatibility before moving your files.',
     icon: 'server',
   },
   {
@@ -665,12 +664,9 @@ export const PUBLIC_ROADMAP: RoadmapItem[] = [
     icon: 'shapes',
   },
   {
-    // At the end of the `shipped` run: renderItems() puts the "You are
-    // here" marker at the FIRST non-shipped item, so a shipped card placed
-    // after a non-shipped one would render green, on the done-colored rail,
-    // underneath a marker saying the shipped work is above it. Keep every
-    // shipped card above `early-pricing-ends`. The id keeps its old slug so links
-    // still land.
+    // Keep every shipped card above `early-pricing-ends` so renderItems() places
+    // the "You are here" marker at the first non-shipped item. The id keeps its
+    // old slug so links still land.
     id: 'adding-features',
     title: 'Adding main features',
     status: 'shipped',
@@ -679,50 +675,114 @@ export const PUBLIC_ROADMAP: RoadmapItem[] = [
     icon: 'sparkles',
   },
   {
+    id: 'vault-personas',
+    title: 'Vault Personas',
+    status: 'shipped',
+    description:
+      'Generate realistic made-up identities for sign-ups, complete with names, addresses, usernames, emails and custom portraits, encrypted on your device.',
+    icon: 'fingerprint',
+  },
+  {
+    id: 'credential-exchange',
+    title: 'Credential Exchange',
+    status: 'shipped',
+    description:
+      'Move logins, passkeys, 2FA keys, cards and identities between password managers in the open Credential Exchange format, including direct transfers with Apple Passwords on iOS 26 and password managers on Android.',
+    icon: 'sync',
+  },
+  {
+    id: 'vault-health-and-custom-items',
+    title: 'Vault health, custom items and password history',
+    status: 'shipped',
+    description:
+      'Spot weak, reused, expired and leaked passwords without your password ever leaving your device, keep a history of past passwords with Pro, store software licenses, passports or bank accounts with custom presets and fields, and import 2FA codes from major authenticator apps.',
+    icon: 'shield',
+  },
+  {
+    id: 'vim-and-file-viewer',
+    title: 'Vim mode and desktop file viewer',
+    status: 'shipped',
+    description:
+      'Edit Markdown with Vim motions, macros, marks, undo tree and your own vimrc on desktop and web (Pro). On desktop, open PDFs, Word, OpenDocument, RTF, email, CSV, code and canvas files directly from your disk without importing them, or set PrivacyNotes as your default viewer.',
+    icon: 'terminal',
+  },
+  {
+    id: 'editor-diagrams-and-covers',
+    title: 'Mermaid diagrams, note covers and media previews',
+    status: 'shipped',
+    description:
+      'Render Mermaid flowcharts, sequence and relationship diagrams right inside notes, highlight words with inline badges, add repositionable note covers, play videos inline, and preview or search Word, OpenDocument and RTF attachments.',
+    icon: 'pencil',
+  },
+  {
+    id: 'smart-views-and-search',
+    title: 'Smart Views, replace across notes and file search',
+    status: 'shipped',
+    description:
+      'Save searches as synced Smart Views in the sidebar or on Home, replace text across notes with preview and undo (Pro), search inside downloaded PDFs, pictures and recordings, and preview items straight inside Ninja.',
+    icon: 'command',
+  },
+  {
+    id: 'rewind',
+    title: 'PrivacyNotes Rewind',
+    status: 'shipped',
+    description:
+      'Replay your week, month, year or all time with a local activity skyline, 24-hour rhythm, mood wave and note-link constellations, computed on your device. Save a summary card as an image with zero note titles, tags or secrets included.',
+    icon: 'chart',
+  },
+  {
+    id: 'standalone-tasks',
+    title: 'Standalone Tasks',
+    status: 'shipped',
+    description:
+      'Collect standalone tasks in Inbox or named lists right beside the checklists from your notes and tables, with steps, repeating schedules and timed alerts (Pro), plus quick capture from Ninja, the CLI and MCP.',
+    icon: 'check',
+  },
+  {
+    id: 'mobile-widgets',
+    title: 'Phone widgets and Blind Drop',
+    status: 'shipped',
+    description:
+      'Capture notes, tasks and journal entries from your iPhone or Android home screen, Lock Screen, Control Center or Quick Settings. Blind Drop queues items encrypted on your device without unlocking your vault, alongside opt-in Streak & Mood, Today’s Tasks and Pinned Note widgets.',
+    icon: 'smartphone',
+  },
+  {
+    id: 'shared-spaces',
+    title: 'Shared Spaces',
+    status: 'shipped',
+    description:
+      'Edit notes together in real time with live cursors, check off shared lists, and share calendars, files and logins in a Shared Space (Pro), encrypted on your device. Invite by one-use link or QR code with four-word verification, and include a spare Pro seat in an invitation.',
+    icon: 'layers',
+  },
+  {
     id: 'early-pricing-ends',
     title: 'The early adopter deal retires',
     status: 'up-next',
     description:
-      "We keep the launch discount until the native apps are stable everywhere. Then Pro moves to its full price, and the people who trusted us early keep the best deal we'll ever offer.",
+      'Early pricing ends December 31, 2026. New one-time Pro prices start January 1, 2027. Existing owners pay nothing more.',
     icon: 'chart',
-  },
-  {
-    id: 'improvements',
-    title: 'Improvements and small features',
-    status: 'in-progress',
-    description:
-      'A release every week or two, made of improvements to what is already here and the smaller features people ask for. Most of it started as somebody asking. The changelog is the full record.',
-    icon: 'sparkles',
-    link: { text: 'changelog', href: '/changelog' },
-  },
-  {
-    id: 'fixing-bugs',
-    title: 'Fixing bugs',
-    status: 'in-progress',
-    description:
-      'Reports get triaged quickly and fixes ship in the next release rather than waiting for a milestone. Found something? The bug tracker is open.',
-    icon: 'bug',
-  },
-  {
-    id: 'app-polish',
-    title: 'App polish',
-    status: 'up-next',
-    description:
-      'A stretch aimed at the apps we have already shipped rather than new pillars: platform quirks, rough edges, and everything the bug tracker has collected, until each app feels native to the device it runs on. This is the work the early adopter price waits on.',
-    icon: 'sparkles',
   },
   {
     id: 'fair-pricing',
     title: 'Fair global pricing',
     status: 'up-next',
     description:
-      'Arrives together with full pricing: a price that is fair in one country can be a week of pay in another, so Pro will be priced to local purchasing power and shown in your currency, on the website, at checkout, and in the app stores. Buying today still beats waiting - the early adopter price is the lowest Pro will ever cost, in any country.',
+      'Regional prices for lifetime Pro start January 1, 2027. The website estimates the card price. Your billing country or app store determines the final price. Crypto uses one worldwide US dollar price.',
     icon: 'globe',
+  },
+  {
+    id: 'app-polish',
+    title: 'Ongoing maintenance, fine-tuning and bug fixes',
+    status: 'up-next',
+    description:
+      'Continuous releases focused on maintaining and refining the apps we have already shipped: platform quirks, rough edges, small improvements people ask for, and quick bug fixes rather than waiting for a milestone. The changelog is the full record.',
+    icon: 'sparkles',
+    link: { text: 'changelog', href: '/changelog' },
   },
   {
     id: 'faster-everywhere',
     title: 'Faster everywhere',
-    status: 'final',
+    status: 'up-next',
     description:
       'A dedicated pass on speed and size: quicker startup, snappier search, smaller downloads. Tune the machine before the inspection.',
     icon: 'rocket',
@@ -730,7 +790,7 @@ export const PUBLIC_ROADMAP: RoadmapItem[] = [
   {
     id: 'security-audit',
     title: 'Independent security audit',
-    status: 'final',
+    status: 'up-next',
     description:
       "An independent, end-to-end audit of the entire stack, published in full. We're bootstrapped and a proper audit is a major expense, so we won't put a date on it we can't honor. But the day we can afford to do it right, we do it.",
     icon: 'certificate',

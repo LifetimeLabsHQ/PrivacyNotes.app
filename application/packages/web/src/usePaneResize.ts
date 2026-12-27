@@ -47,6 +47,10 @@ const KEY_STEP_PX = 16;
 // How far past the limit the pointer travels before a release collapses.
 const SNAP_PX = 56;
 
+function inlineDelta(dx: number): number {
+  return document.documentElement.dir === 'rtl' ? -dx : dx;
+}
+
 type DragState = {
   pointerId: number;
   startX: number;
@@ -150,6 +154,7 @@ export function usePaneResize(cfg: {
       return;
     }
     if (drag.snap) {
+      setVar(cfg.width);
       if (released) cfg.onCollapse();
       return;
     }
@@ -213,7 +218,7 @@ export function usePaneResize(cfg: {
   const onPointerMove = (e: React.PointerEvent<HTMLElement>) => {
     const drag = dragRef.current;
     if (!drag || drag.pointerId !== e.pointerId) return;
-    const rawDx = e.clientX - drag.startX;
+    const rawDx = inlineDelta(e.clientX - drag.startX);
     const dx = cfg.invert ? -rawDx : rawDx;
     if (!drag.moved) {
       if (Math.abs(dx) <= DRAG_THRESHOLD_PX) return;
@@ -301,7 +306,7 @@ export function useExpandDrag(onExpand: () => void, direction: 1 | -1) {
     onPointerMove: (e: React.PointerEvent<HTMLElement>) => {
       const d = drag.current;
       if (!d || d.pointerId !== e.pointerId) return;
-      d.ready = (e.clientX - d.startX) * direction > SNAP_PX / 2;
+      d.ready = inlineDelta(e.clientX - d.startX) * direction > SNAP_PX / 2;
       if (d.ready) d.el.dataset.dragging = '1';
       else delete d.el.dataset.dragging;
     },

@@ -1,7 +1,7 @@
 /** The glyph of each Home widget: its card head, the catalog row, the menus. */
 import {
-  CalendarCheck, CalendarDots, Cake, ChartLineUp, CheckCircle, CheckFat, ClockCounterClockwise, Fire, Flag, Folder, Graph, GridFour, HardDrives, Hash, ShieldCheck,
-  Lightning, ListBullets, MapPin, NotePencil, PenNib, Pill, Pulse, PushPin, Smiley, Sparkle, SquaresFour, Tag, PILLAR_GLYPHS, type Icon,
+  CalendarCheck, CalendarDots, Cake, ChartLineUp, CheckCircle, CheckFat, ClockCounterClockwise, FilmStrip, Fire, Flag, Folder, Graph, GridFour, HardDrives, Hash, ShieldCheck,
+  Lightning, ListBullets, ListMagnifyingGlass, MapPin, NotePencil, PenNib, Pill, Pulse, PushPin, Smiley, Sparkle, SquaresFour, Tag, PILLAR_GLYPHS, type Icon,
 } from '../icons';
 import type { WidgetGroup, WidgetKind } from './dashboardLayout';
 
@@ -19,9 +19,11 @@ export const WIDGET_GLYPH: Record<WidgetKind, Icon> = {
   tag: Tag,
   folder: Folder,
   types: ListBullets,
+  smartView: ListMagnifyingGlass,
   onThisDay: ClockCounterClockwise,
   graph: Graph,
   places: MapPin,
+  rewind: FilmStrip,
   week: ChartLineUp,
   streak: Fire,
   checkInStreak: CheckCircle,
@@ -50,6 +52,7 @@ const NAME_KEY: Partial<Record<WidgetKind, string>> = {
   bookmarks: 'shell:tagsRail.bookmarks',
   birthdays: 'shell:calendar.birthdays',
   storage: 'notes:settings.storageLabel',
+  rewind: 'stats:rewind.title',
   week: 'stats:overview.thisWeek',
   streak: 'stats:overview.streak',
   checkInStreak: 'stats:overview.checkInStreak',

@@ -9,13 +9,13 @@ title: "Zondag: niets gepland"
 
 Koffie, daarna een lange wandeling door een wijk waarvan ik de naam niet kon lezen, daarna nog meer koffie.
 
-- [x] Eindelijk, het eiersandwich van de konbini
+- [x] Eindelijk, de eiersandwich van de konbini
 
 - [x] Het mes kopen
 
 - [ ] In de herfst terugkomen
 
-Ik kwam na donker uit bij de kruising van Shibuya. Honderden mensen steken tegelijk over, uit alle vier de hoeken, en niemand raakt iemand aan. Ik keek de lichten drie keer rond gaan voordat ik zelf overstak.
+Ik kwam na donker uit bij de kruising van Shibuya. Honderden mensen steken tegelijk over, uit alle vier de hoeken, en niemand raakt iemand aan. Ik keek hoe de lichten drie keer rondgingen voordat ik zelf overstak.
 
 > [!success]+ Wat ik meeneem
 > Achteneenhalf uur slaap, en een slaapscore van **91**. Dat is thuis in maanden niet gebeurd.

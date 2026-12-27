@@ -4,7 +4,7 @@ import { formatFileSize } from '../attachmentValidation';
 import { contactPhotoOptions, currentImageOptions, processImage } from '../imageProcessing';
 import { withContactPhotoBytes } from '../contactBody';
 import { sniffImageFormat } from '../imageMetadata';
-import { cleanFileName, cleanMimeType } from '../fileNames';
+import { attachmentLine, cleanFileName, cleanMimeType } from '../fileNames';
 import { hasVaultFiles, storedVaultKeys } from '../vaultBody';
 import i18n from '../i18n';
 import type { ImportBlob, ImportedNote, StagedBlob } from './types';
@@ -48,6 +48,18 @@ export function mimeFromExtOrBytes(path: string, data: Uint8Array): string {
   if (mime !== 'application/octet-stream') return mime;
   const format = sniffImageFormat(data);
   return format === 'unknown' ? mime : `image/${format}`;
+}
+
+const ACTIVE_FILE_TYPES = new Set(['text/html', 'application/xhtml+xml', 'image/svg+xml']);
+
+export function importedFileMime(name: string, declared: string, data: Uint8Array): string {
+  const ext = mimeFromExt(name);
+  if (ACTIVE_FILE_TYPES.has(declared) || ACTIVE_FILE_TYPES.has(ext)) {
+    const image = sniffImageFormat(data);
+    if (image !== 'unknown') return `image/${image}`;
+    return ACTIVE_FILE_TYPES.has(ext) || ext.startsWith('image/') ? 'application/octet-stream' : ext;
+  }
+  return /^[a-z]+\/[\w.+-]+$/.test(declared) ? declared : ext;
 }
 
 /* ------------------------------------------------------------------ */
@@ -104,18 +116,45 @@ function blobKeyCandidates(key: string): string[] {
   return [...new Set(paths.flatMap(encodingVariants))];
 }
 
-/** A markdown image or link whose target is `search`, angle brackets
- *  tolerated (`mdLinkTarget` in export.ts wraps a target holding a space),
- *  and so is any run of `./` and `../` before it: a note in a folder
- *  directory reaches the zip's images/ through `../` (the Notes only
- *  export, #682). */
-function blobRefPattern(search: string, keepAlt: boolean): RegExp {
+/** Match file links in one pass while retaining escaped and multiline labels. */
+function* blobRefs(text: string, search: string, imagesOnly: boolean) {
+  if (!text.includes(search)) return;
   const escaped = search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const target = `<?(?:\\.{1,2}/)*${escaped}>?`;
-  return new RegExp(
-    keepAlt ? `!\\[([^\\]]*)\\]\\(${target}\\)` : `!?\\[[^\\]]*\\]\\(${target}\\)`,
-    'g',
-  );
+  const target = new RegExp(`\\(<?(?:\\.{1,2}/)*${escaped}>?\\)`, 'y');
+  let open = -1;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (ch === '[' && open < 0 && (!imagesOnly || text[i - 1] === '!')) {
+      open = i;
+    } else if (ch === '\\') {
+      i++;
+    } else if (ch === ']') {
+      if (open >= 0 && text[i + 1] === '(') {
+        target.lastIndex = i + 1;
+        if (target.test(text)) {
+          const start = text[open - 1] === '!' ? open - 1 : open;
+          yield { start, end: target.lastIndex, alt: text.slice(open + 1, i) };
+          i = target.lastIndex - 1;
+        }
+      }
+      open = -1;
+    }
+  }
+}
+
+function replaceBlobRefs(
+  text: string,
+  search: string,
+  imagesOnly: boolean,
+  replace: (alt: string) => string,
+): string {
+  const parts: string[] = [];
+  let last = 0;
+  for (const { start, end, alt } of blobRefs(text, search, imagesOnly)) {
+    parts.push(text.slice(last, start), replace(alt));
+    last = end;
+  }
+  return parts.length ? parts.join('') + text.slice(last) : text;
 }
 
 /**
@@ -128,7 +167,7 @@ function blobRefPattern(search: string, keepAlt: boolean): RegExp {
  * never get rewritten, which is the same waste with an extra step.
  */
 export function isBlobReferenced(key: string, text: string): boolean {
-  return blobKeyCandidates(key).some((c) => blobRefPattern(c, false).test(text));
+  return blobKeyCandidates(key).some((c) => !blobRefs(text, c, false).next().done);
 }
 
 /**
@@ -170,7 +209,8 @@ export async function importBlobs(
   blobs: Map<string, ImportBlob>,
   notes: ImportedNote[],
   onProgress?: (msg: string) => void,
-): Promise<{ images: number; attachments: number; notes: ImportedNote[]; staged: StagedBlob[] }> {
+  check?: () => void,
+): Promise<{ images: number; attachments: number; notes: ImportedNote[]; staged: StagedBlob[]; unprocessedImages?: number }> {
   // Build the key -> pn: URI mapping first and store nothing yet: a blob is
   // stored only once a rewritten body names it (see the end of this
   // function). New blobs wait here, keyed by uuid; `newByHash` lets
@@ -179,24 +219,34 @@ export async function importBlobs(
   const fresh = new Map<string, StagedBlob>();
   const newByHash = new Map<string, string>();
   // The stored bytes per URI: a contact records its photo's size in its body.
+  const unprocessed = new Set<string>();
   const uriToBytes = new Map<string, number>();
+  const fileHashes = new WeakMap<Uint8Array, string>();
   const entries = [...blobs.entries()];
   const imageOptions = currentImageOptions();
 
   for (let i = 0; i < entries.length; i++) {
     const [key, blob] = entries[i]!;
-    const { name } = blob;
-    const mime = cleanMimeType(blob.mime) || mimeFromExt(name);
+    check?.();
+    let mime = cleanMimeType(blob.mime) || mimeFromExt(blob.name);
+    let name = cleanFileName(blob.name, 'Attachment');
     let data = blob.data;
-    const isImage = !blob.file && mime.startsWith('image/');
+    let isImage = !blob.file && mime.startsWith('image/');
+    let keptOriginal = false;
     // Every importer's pictures obey the image switches here, in one place.
     // A picture the module cannot read is stored as it arrived.
     if (isImage && !blob.processed) {
       const opts = blob.ceiling === 'contact' ? contactPhotoOptions() : imageOptions;
       const result = await processImage(new File([data as BlobPart], name, { type: mime }), opts);
-      if (result.ok) data = result.image.data;
+      if (result.ok) ({ data, mime, name } = result.image);
+      // An undecodable Apple photo still needs a downloadable original.
+      else if (key.startsWith('anfile:') && mime === 'image/heic') isImage = false;
+      else keptOriginal = true;
     }
-    const hash = await sha256Hex(data);
+    // KeePass XML shares the decoded bytes across references with their own labels.
+    const hash = (blob.file ? fileHashes.get(data) : undefined) ?? await sha256Hex(data);
+    if (blob.file) fileHashes.set(data, hash);
+    check?.();
     const existing = isImage
       ? await db.imageDedup.get(hash)
       : await db.attachmentDedup.get(hash);
@@ -206,6 +256,7 @@ export async function importBlobs(
       newByHash.set(hash, uuid);
       fresh.set(uuid, { uuid, hash, data, image: isImage, meta: { name, mime, size: data.length } });
     }
+    if (keptOriginal) unprocessed.add(uuid);
     keyToUri.set(key, `${isImage ? 'pn:img' : 'pn:file'}/${uuid}`);
     // Same hash, same bytes: the length holds for a deduplicated picture too.
     if (isImage) uriToBytes.set(keyToUri.get(key)!, data.length);
@@ -245,10 +296,7 @@ export async function importBlobs(
   // (UpNote flattens media inside a table cell to text). A blob stored with
   // no note naming it uploads anyway, and no delete ever queues it, so it
   // counts against the account's storage after every note is gone.
-  const named = new Set<string>();
-  for (const note of rewritten) {
-    for (const m of note.body.matchAll(/pn:(?:img|file)\/([0-9a-f-]{36})/g)) named.add(m[1]!);
-  }
+  const named = namedBlobIds(rewritten);
   const staged = [...fresh.values()].filter((blob) => named.has(blob.uuid));
 
   let images = 0;
@@ -258,11 +306,20 @@ export async function importBlobs(
     if (uri.startsWith('pn:img/')) images++;
     else attachments++;
   }
-  return { images, attachments, notes: rewritten, staged };
+  const unprocessedImages = [...unprocessed].filter((id) => named.has(id)).length;
+  return { images, attachments, notes: rewritten, staged, ...(unprocessedImages ? { unprocessedImages } : {}) };
+}
+
+export function namedBlobIds(notes: readonly { body: string }[]): Set<string> {
+  const named = new Set<string>();
+  for (const note of notes) {
+    for (const m of note.body.matchAll(/pn:(?:img|file)\/([0-9a-f-]{36})/g)) named.add(m[1]!);
+  }
+  return named;
 }
 
 /** One entry of a vault body's `files` list, `[name](KEY)` with nothing around it. */
-const VAULT_FILE_ENTRY = /^\[[^\]]*\]\(([^()\s]+)\)$/;
+export const VAULT_FILE_ENTRY = /^\[[^\]]*\]\(([^()\s]+)\)$/;
 
 /**
  * Swap the blob keys in a login's, card's or SSH key's `files` list for the
@@ -287,7 +344,7 @@ function rewriteVaultFiles(
     if (!uri?.startsWith('pn:file/') || !blob) return entry;
     changed = true;
     const mime = cleanMimeType(blob.mime) || mimeFromExt(blob.name);
-    return `[${cleanFileName(blob.name, 'Attachment')}|${formatFileSize(blob.data.length)}|${mime}](${uri})`;
+    return attachmentLine(blob.name, formatFileSize(blob.data.length), mime, uri.slice('pn:file/'.length));
   });
   return changed ? JSON.stringify({ ...keys, files }) : null;
 }
@@ -409,7 +466,7 @@ function rewriteBlobRefs(
         continue;
       }
       for (const search of candidates) {
-        const replaced = out.replace(blobRefPattern(search, true), (_m, alt: string) => `![${alt}](${uri})`);
+        const replaced = replaceBlobRefs(out, search, true, (alt) => `![${alt}](${uri})`);
         if (replaced !== out) { out = replaced; changed = true; }
       }
       continue;
@@ -425,15 +482,14 @@ function rewriteBlobRefs(
     // The name goes through `cleanFileName`, as a vault item's does: a pipe
     // in it would split the label (beta #199 item 6).
     const safeMime = blob ? (cleanMimeType(blob.mime) || mimeFromExt(blob.name)) : '';
-    const linkText = blob
-      ? `${cleanFileName(blob.name, 'Attachment')}|${formatFileSize(blob.data.length)}|${safeMime}`
-      : 'Attachment||';
-    const replacement = `[${linkText}](${uri})`;
+    const replacement = blob
+      ? attachmentLine(blob.name, formatFileSize(blob.data.length), safeMime, uri.slice('pn:file/'.length))
+      : `[Attachment||](${uri})`;
     for (const search of candidates) {
       // `keepAlt: false` tolerates a leading `!` so a mislabelled
       // ![text](path) audio ref still becomes a clean attachment link, not
       // a broken image.
-      const replaced = out.replace(blobRefPattern(search, false), () => replacement);
+      const replaced = replaceBlobRefs(out, search, false, () => replacement);
       if (replaced !== out) { out = replaced; changed = true; }
     }
   }

@@ -5,6 +5,7 @@ import { MonthGrid, addDays, dayAtNoon, dayKindColor, monthCells, useWeekStart }
 import { CalendarItemRow, useEntryLook } from './JournalCalendar';
 import { formatInstant, relativeDayName, toLocalIso } from './intlFormat';
 import { intlLocale } from './languages';
+import { SearchHighlights } from './search/Highlights';
 import { textTermsMatcher } from './textMatch';
 import { setItemDragImage, writeItemDrag, type ItemDragPayload } from './itemDrag';
 import { taskOfEntry, writeCalDrag } from './calendarDrag';
@@ -13,7 +14,7 @@ import type { DayEntry, DayIndex } from './notesViewUtils';
 import { dayNumber } from './schedule';
 import { ReminderPermissionHint } from './notesView/useReminders';
 import { useProgressiveReveal } from './useProgressiveReveal';
-import { routeItemClick } from './itemList';
+import { routeItemClick, suppressShiftTextSelection } from './itemList';
 import { DayMarks, TrackersMenu, type CalendarTrackers } from './CalendarTrackers';
 import { filterDayIndex, useHiddenKinds } from './calendarLegend';
 import { CalendarKindsMenu } from './CalendarKindsMenu';
@@ -25,6 +26,7 @@ import { Button, EmptyState, SETTINGS_TRACK, settingsSegClass } from './ui';
 import { SearchCountStrip } from './ListFilterChips';
 import { PhoneSheet } from './ui/misc';
 import { TOUCH_ROW } from './touchTarget';
+import { useMediaQuery } from './useIsMobile';
 import { swallowNextTouchClick } from './usePopoverPosition';
 
 /**
@@ -344,10 +346,20 @@ export default function CalendarAgenda({ index, onOpen, onAdd, search, place = n
     const past = query ? 2 * SEARCH_DAYS : back;
     const forward = query ? 2 * SEARCH_DAYS : ahead;
     const match = query ? textTermsMatcher(query) : null;
+    const range: string[] = [];
+    for (let i = -past; i <= forward; i++) range.push(addDays(today, i));
+    // A search also reaches every dated item outside the window (#1294); only
+    // repeating events and yearly contact dates, which never end, stay inside it.
+    if (match) {
+      const first = range[0]!;
+      const last = range[range.length - 1]!;
+      const outside = (shown.datedDays?.() ?? []).filter((d) => d < first || d > last).sort();
+      range.unshift(...outside.filter((d) => d < first));
+      range.push(...outside.filter((d) => d > last));
+    }
     const out: { day: string; entries: readonly DayEntry[]; offset: number }[] = [];
     let offset = 0;
-    for (let i = -past; i <= forward; i++) {
-      const day = addDays(today, i);
+    for (const day of range) {
       let entries = shown.has(day) ? byTime(shown.entriesOf(day)) : [];
       if (match) entries = entries.filter((e) => match(e.title));
       // Today always has its header, so the agenda has an anchor.
@@ -535,7 +547,7 @@ export default function CalendarAgenda({ index, onOpen, onAdd, search, place = n
     }, { root });
     io.observe(el);
     return () => io.disconnect();
-  }, [days, today, reveal.visible]);
+  }, [days, today, reveal.visible, showPhoneMonth]);
 
   function loadEarlier(revealNewlyLoaded: boolean) {
     const next = nextPastRange(back, today, shown);
@@ -650,7 +662,7 @@ export default function CalendarAgenda({ index, onOpen, onAdd, search, place = n
       role="group"
       aria-label={t('calendar.viewLabel')}
       data-phone-cal-view={phoneView}
-      className={`${SETTINGS_TRACK} !p-0.5 shrink-0`}
+      className={`${SETTINGS_TRACK} !p-0.5 shrink-0 ms-auto`}
     >
       <button
         type="button"
@@ -673,8 +685,14 @@ export default function CalendarAgenda({ index, onOpen, onAdd, search, place = n
     </div>
   ) : null;
 
+  // A mouse shows a longer month name. Leave room for Show today even
+  // before stepping away, so the controls stay put on the next tap.
+  const narrow = useMediaQuery('(max-width: 379px), (hover: hover) and (max-width: 431px)');
+  const tight = useMediaQuery('(max-width: 499px)');
+  const wideTools = hiddenKinds.size > 0 || (trackers?.shown.length ?? 0) > 1;
+  const separateTools = narrow || (tight && wideTools);
   const stripTools = (
-    <div className="flex items-center gap-1.5">
+    <div className={`flex items-center ${separateTools ? (showPhoneMonth ? 'gap-4 px-4 pt-2' : 'gap-4 mb-2') : 'gap-1.5'}`}>
       <CalendarKindsMenu hiddenKinds={hiddenKinds} />
       {trackers && trackers.choices.length > 0 && <TrackersMenu trackers={trackers} />}
       {phoneViewSwitch}
@@ -695,6 +713,7 @@ export default function CalendarAgenda({ index, onOpen, onAdd, search, place = n
     return (
       <div ref={monthWrapRef} data-phone-month-grid="" className="relative flex-1 min-h-0 flex flex-col">
         <ReminderPermissionHint />
+        {separateTools && stripTools}
         <div className="flex-1 min-h-0 flex flex-col">
           <MonthGrid
             size="large"
@@ -704,7 +723,7 @@ export default function CalendarAgenda({ index, onOpen, onAdd, search, place = n
             onToday={() => { setStripFocus(today); setStripDay(today); }}
             onPick={(day) => { setStripDay(day); setPickedDay(day); }}
             onAdd={(day) => { setStripDay(day); setPickedDay(day); }}
-            headerEnd={stripTools}
+            headerEnd={!separateTools && stripTools}
             weekNumbers={weekNumbers}
             renderDay={(day) => {
               const row = rowLanes.get(day);
@@ -791,6 +810,7 @@ export default function CalendarAgenda({ index, onOpen, onAdd, search, place = n
       <SearchCountStrip search={search} count={searchResultCount} />
       {strip && (
         <div className="shrink-0 px-4 pt-2 bg-surface-2 border-b border-divider">
+          {separateTools && stripTools}
           <MonthGrid
             marked={markedForStrip}
             selected={stripDay}
@@ -802,7 +822,7 @@ export default function CalendarAgenda({ index, onOpen, onAdd, search, place = n
             weeks={weeks}
             onToggleWeeks={() => setWeeks((w) => (w === 6 ? 1 : 6))}
             onPick={(day) => { setStripDay(day); goTo(day); }}
-            headerEnd={stripTools}
+            headerEnd={!separateTools && stripTools}
           />
           <div
             role="presentation"
@@ -818,6 +838,7 @@ export default function CalendarAgenda({ index, onOpen, onAdd, search, place = n
       <div
         ref={scroller}
         onScroll={onScroll}
+        onMouseDown={suppressShiftTextSelection}
         onWheel={() => { userGestureAt.current = Date.now(); }}
         onTouchMove={() => { userGestureAt.current = Date.now(); }}
         className="@container/agenda relative flex-1 min-h-0 overflow-y-auto overscroll-contain pb-16"
@@ -835,6 +856,7 @@ export default function CalendarAgenda({ index, onOpen, onAdd, search, place = n
           </div>
         )}
         {days.length === 0 && <EmptyState compact>{t('notes:empty.noMatches')}</EmptyState>}
+        <SearchHighlights query={query}>
         <ul>
           {days.filter((d) => d.offset < reveal.visible).map(({ day, entries, offset }, i) => {
             const prev = days[i - 1];
@@ -930,6 +952,7 @@ export default function CalendarAgenda({ index, onOpen, onAdd, search, place = n
             );
           })}
         </ul>
+        </SearchHighlights>
         {!query && <div ref={tail} aria-hidden="true" />}
       </div>
       {todayOut && (

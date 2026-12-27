@@ -14,7 +14,7 @@ export async function establishHandshakeSession(
   args: EstablishHandshakeSessionArgs,
 ): Promise<HandshakeSessionHelpers> {
   const {
-    supabase,
+    supabase, withSessionLease,
     AUTH_STORAGE_KEY,
     pubkey,
     seed,
@@ -62,7 +62,7 @@ export async function establishHandshakeSession(
       return storedToken && storedToken !== token ? 'unsettled' : 'refused';
     };
     try {
-      const refreshed = await supabase.auth.refreshSession();
+      const refreshed = await withSessionLease(() => supabase.auth.refreshSession());
       if (refreshed.error) {
         const refreshStatus = (refreshed.error as { status?: number }).status;
         const refused =
@@ -75,7 +75,7 @@ export async function establishHandshakeSession(
       if (!session?.access_token || session.user?.id !== cachedUserId || sessionBelongsElsewhere(session, pubkey)) {
         return 'unsettled';
       }
-      const { data: again, error: againError } = await supabase.auth.getUser();
+      const { data: again, error: againError } = await withSessionLease(() => supabase.auth.getUser());
       const againStatus = (againError as { status?: number } | null)?.status;
       if (againError?.name === 'AuthApiError' && (againStatus === 401 || againStatus === 403)) {
         return refusedFor(session.access_token);
@@ -98,7 +98,8 @@ export async function establishHandshakeSession(
     sessionState.authUid = oauthSession.authUid;
     sessionState.accessToken = oauthSession.accessToken;
   } else {
-    const cached = await supabase.auth.getSession();
+    const cached = await withSessionLease(() => supabase.auth.getSession());
+    args.requireHandover();
     if (cached.data.session && sessionBelongsElsewhere(cached.data.session, pubkey)) {
       // Another account's login, typically a provider login whose
       // two-factor prompt was dismissed. Linking through it would bind
@@ -107,12 +108,13 @@ export async function establishHandshakeSession(
       // flag is set only after its own link, so its own session carries
       // the claim, and without one the boot stops at "session lost".
       logAuthEvent('auth:foreign-session-dropped');
-      await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
+      await withSessionLease(() => supabase.auth.signOut({ scope: 'local' })).catch(() => {});
     } else if (cached.data.session) {
       // Validate the cached session is still live server-side (user may
       // have been deleted via dashboard purge, etc).
       const { data: userCheck, error: userCheckError } =
-        await supabase.auth.getUser();
+        await withSessionLease(() => supabase.auth.getUser());
+      args.requireHandover();
       const checkStatus = (userCheckError as { status?: number } | null)
         ?.status;
       if (!userCheckError && userCheck.user?.id) {
@@ -151,7 +153,8 @@ export async function establishHandshakeSession(
             code: (userCheckError as { code?: string } | null)?.code,
             message: userCheckError.message,
           });
-          await supabase.auth.signOut({ scope: 'local' });
+          args.requireHandover();
+          await withSessionLease(() => supabase.auth.signOut({ scope: 'local' }));
         }
       } else {
         // Anything else (network failure, 5xx, 429, an unparseable response) is no verdict on
@@ -177,23 +180,42 @@ export async function establishHandshakeSession(
     }
   }
 
+  function mintError(error: Parameters<typeof isRateLimitError>[0], grant: 'password' | 'anonymous') {
+    const code = error?.code;
+    // A GoTrue CAPTCHA refusal needs an interactive sign-in with Turnstile.
+    // CaptchaRequiredError extends SessionExpiredError so revalidation asks
+    // for that prompt. The intended CAPTCHA gate is in link-pubkey.
+    if (code === 'captcha_failed' || /captcha/i.test(error?.message ?? '')) {
+      return new CaptchaRequiredError();
+    }
+    // A quota refusal needs backoff, never a re-auth prompt (sync/errors.ts).
+    if (isRateLimitError(error)) {
+      return new RateLimitedError(`Sign-in failed: ${error?.message ?? 'rate limit reached'}`);
+    }
+    // Invariant: only these password refusals reach the anonymous mint, or a
+    // banned user re-enters through a fresh identity.
+    if (grant === 'password' && (code === 'invalid_credentials' || code === 'email_provider_disabled')) return null;
+    return new Error(`Sign-in failed: ${error?.message ?? 'no session returned'}`);
+  }
+
   // Mint a provably fresh session from the phrase. Returning users take the password grant
   // against the credential link-pubkey attached (one request, no new auth user, the roomy
   // password cap instead of the tight per-IP anonymous one); new accounts, accounts without
   // the credential and the provider-toggle-off window fall through to an anonymous mint.
   // Throws on a definitive refusal; callers set mintedThisPass. The stale-token retry reuses it.
   const remintSession = async (): Promise<{ authUid: string; accessToken: string; user: HandshakeLinkedUser | undefined }> => {
+    args.requireHandover();
     holdOwnRefusals();
     if (!freshVault && !localOnlyOpts?.skipPasswordRemint) {
       // Skipped when the caller KNOWS the vault is brand new: the
       // credential cannot exist yet, so the grant would be a guaranteed
       // 400.
       const { data: pwData, error: pwError } =
-        await supabase.auth.signInWithPassword({
+        await withSessionLease(() => supabase.auth.signInWithPassword({
           email: authEmailForPubkey(pubkey),
           password: deriveAuthPassword(seed),
           ...(captchaToken ? { options: { captchaToken } } : {}),
-        });
+        }));
       if (!pwError && pwData.session?.user?.id && pwData.session.access_token) {
         return {
           authUid: pwData.session.user.id,
@@ -201,23 +223,9 @@ export async function establishHandshakeSession(
           user: pwData.session.user,
         };
       }
-      const pwCode = (pwError as { code?: string } | null)?.code ?? '';
-      // Same taxonomy as the anonymous path below, same reasons.
-      if (pwCode === 'captcha_failed' || /captcha/i.test(pwError?.message ?? '')) {
-        throw new CaptchaRequiredError();
-      }
-      if (isRateLimitError(pwError)) {
-        throw new RateLimitedError(
-          `Sign-in failed: ${pwError?.message ?? 'rate limit reached'}`,
-        );
-      }
-      // Invariant: only invalid_credentials or email_provider_disabled reach the anonymous mint, or a
-      // banned user re-enters through a fresh identity.
-      if (pwCode !== 'invalid_credentials' && pwCode !== 'email_provider_disabled') {
-        throw new Error(
-          `Sign-in failed: ${pwError?.message ?? 'no session returned'}`,
-        );
-      }
+      const refusal = mintError(pwError, 'password');
+      if (refusal) throw refusal;
+      const pwCode = pwError?.code;
       // The credential is refused. A phrase its account replaced, or of an account deleted
       // after a change, never gets an account of its own, so the server is asked before an
       // anonymous user exists (the answer is remembered for a minute).
@@ -237,44 +245,24 @@ export async function establishHandshakeSession(
       if (pwCode === 'invalid_credentials' && identity.source === 'record') {
         const answer = await resolveSigningKey(supabase, signingPubkey, signingPrivateKey);
         if (answer?.status === 'retired' || answer?.status === 'deleted') {
+          args.requireHandover();
           if (answer.status === 'deleted') await clearIdentityBinding();
           throw new PhraseReplacedError(answer.status);
         }
       }
     }
 
+    args.requireHandover();
     const { data: signInData, error: signInError } =
-      await supabase.auth.signInAnonymously(
+      await withSessionLease(() => supabase.auth.signInAnonymously(
         captchaToken ? { options: { captchaToken } } : undefined,
-      );
+      ));
     if (
       signInError ||
       !signInData.session?.user?.id ||
       !signInData.session.access_token
     ) {
-      // A CAPTCHA rejection is a definitive server response: with Attack Protection on, a
-      // tokenless re-mint is refused and only an interactive sign-in with the widget recovers.
-      // A SessionExpiredError lets callers tell "needs re-auth" from "offline".
-      const code = (signInError as { code?: string } | null)?.code ?? '';
-      if (code === 'captcha_failed' || /captcha/i.test(signInError?.message ?? '')) {
-        // CaptchaRequiredError extends SessionExpiredError, so background revalidation treats
-        // it as "needs re-auth", and the sign-in screen narrows to it to mount the Turnstile
-        // widget. GoTrue answers this only when the dashboard CAPTCHA toggle is on by mistake;
-        // the real gate is in link-pubkey.
-        throw new CaptchaRequiredError();
-      }
-      // A quota refusal is a definitive "not now", never a definitive
-      // "no" - RateLimitedError's doc in sync.ts carries the taxonomy.
-      // Its own class so the background caller can back off and retry
-      // instead of demoting the session to the re-auth prompt.
-      if (isRateLimitError(signInError)) {
-        throw new RateLimitedError(
-          `Sign-in failed: ${signInError?.message ?? 'rate limit reached'}`,
-        );
-      }
-      throw new Error(
-        `Sign-in failed: ${signInError?.message ?? 'no session returned'}`,
-      );
+      throw mintError(signInError, 'anonymous');
     }
     return {
       authUid: signInData.session.user.id,

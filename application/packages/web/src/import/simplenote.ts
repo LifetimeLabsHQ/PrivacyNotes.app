@@ -4,7 +4,7 @@ import { withBareLinks } from './bareLinks';
 import { mapOutsideFences } from './codeSegments';
 import i18n from '../i18n';
 import type { Importer, ImportedNote, ParsedImport } from './types';
-import { isoOrNow, normalizeTagList } from './importHelpers';
+import { escapeTypedTags, isoOrNow, normalizeTagList } from './importHelpers';
 
 const msg = (key: string, options: Record<string, unknown> = {}): string =>
   i18n.t(`importLog:simplenote.${key}`, options);
@@ -114,18 +114,26 @@ const simplenoteImporterBase: Importer = {
       // Lines that start block syntax (lists, headings, quotes), fences and tables get none: a
       // <br> breaks parsing or shows as text. A prose part's start (the blank line after a fence)
       // and end (a fence or nothing) get none either. A line starting with inline code keeps its <br>.
-      const hardBroken = mapOutsideFences(rawBody, (prose) => prose.replace(
-        /(?<!\n)\n(?!\n)/g,
-        (_, offset: number) => {
-          const after = prose.slice(offset + 1);
-          if (!after || offset === 0) return '\n';
+      const hardBroken = mapOutsideFences(isMarkdown ? rawBody : escapeTypedTags(rawBody), (prose) => {
+        const whitespace = /\s*/y;
+        let nextText = 0;
+        return prose.replace(/(?<!\n)\n(?!\n)/g, (_, offset: number) => {
+          if (offset === 0 || offset + 1 === prose.length) return '\n';
+          const nextBreak = prose.indexOf('\n', offset + 1);
+          const after = prose.slice(offset + 1, nextBreak < 0 ? prose.length : nextBreak);
           const line = prose.slice(prose.lastIndexOf('\n', offset - 1) + 1, offset);
-          // Don't insert <br> before markdown block-level syntax.
           if (/^(?:[-*+] |\d+\. |#{1,6} |> |```|~~~)/.test(after)) return '\n';
-          if (/^\s*\|/.test(line) || /^\s*\|/.test(after)) return '\n';
+          // A whitespace-only spacer before a table must stay blank. Reuse
+          // the end of the whitespace run for breaks inside that same run.
+          if (nextText <= offset) {
+            whitespace.lastIndex = offset + 1;
+            whitespace.test(prose);
+            nextText = whitespace.lastIndex;
+          }
+          if (/^\s*\|/.test(line) || prose[nextText] === '|') return '\n';
           return '<br>\n';
-        },
-      ));
+        });
+      });
 
       // Bare URLs become links after the parse (withBareLinks).
       notes.push({
@@ -136,6 +144,7 @@ const simplenoteImporterBase: Importer = {
         updatedAt: isoOrNow(raw.lastModified ?? raw.creationDate),
         starred: pinned,
         trashed: isTrashed,
+        ...(typeof raw.id === 'string' && raw.id ? { sourceKey: raw.id } : {}),
       });
     };
 
@@ -161,9 +170,6 @@ const simplenoteImporterBase: Importer = {
     if (collaboratorCount > 0) {
       warnings.push(msg('collaborators', { count: collaboratorCount }));
     }
-
-    const uniqueTags = new Set<string>();
-    for (const n of notes) for (const t of n.tags) uniqueTags.add(t);
 
     return {
       notes,

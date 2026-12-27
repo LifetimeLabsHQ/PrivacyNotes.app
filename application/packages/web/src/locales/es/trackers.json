@@ -488,7 +488,7 @@
     "titleAndroid": "Health Connect",
     "searchLabel": "Apple Health y Health Connect",
     "toggleLabel": "Sincronizar datos de salud automáticamente",
-    "toggleHelp": "Se leen en este dispositivo y se cifran en tu diario. Las entradas manuales nunca se sobrescriben. Borrar una lectura en tu app de salud no la borra del diario; borra en su lugar el registro de ese día.",
+    "toggleHelp": "Se leen en este dispositivo y se cifran en tu diario. Si vuelves a escribir el último valor sincronizado, la sincronización podrá actualizarlo de nuevo. Los valores distintos y los campos borrados se quedan tal como los dejaste. Para quitar una lectura, borra también el registro de ese día en tu diario.",
     "metricsHelp": "Elige qué leer de tu teléfono. Activar una métrica también activa su registro.",
     "importHeading": "Importar días anteriores",
     "preset90d": "90 días",
@@ -500,14 +500,14 @@
     "progressLabel": "Progreso de importación del historial de salud",
     "lastSynced": "Última sincronización {{time}}",
     "neverSynced": "Aún sin sincronizar",
-    "updatedSummary_other": "Se actualizaron {{count}} días. Se conservaron las entradas manuales.",
+    "updatedSummary_other": "Se actualizaron {{count}} días.",
     "upToDate": "Los datos de salud ya están al día.",
     "noNewData": "No se encontraron datos de salud nuevos en este rango.",
     "noDataIos": "No se devolvieron datos de salud. Si tienes mediciones en Apple Health, comprueba que PrivacyNotes tenga permiso para leerlas.",
     "keptSummary": "Se encontraron datos de salud, pero tu diario se quedó como estaba.",
     "takeOverLabel": "Actualizar los días sincronizados por otro dispositivo o una instalación anterior",
-    "takeOverBody_other": "{{count}} días todavía muestran valores que sincronizó otro dispositivo o una instalación anterior, y {{source}} ahora tiene otros distintos. Este dispositivo se encargará de ellos y los mantendrá al día. Los valores que escribiste o borraste no se tocan. Haz esto solo cuando el otro dispositivo ya no sincronice datos de salud.",
-    "takeOverBody_one": "{{count}} día todavía muestra un valor que sincronizó otro dispositivo o una instalación anterior, y {{source}} ahora tiene otro distinto. Este dispositivo se encargará de él y lo mantendrá al día. Los valores que escribiste o borraste no se tocan. Haz esto solo cuando el otro dispositivo ya no sincronice datos de salud.",
+    "takeOverBody_other": "{{count}} días todavía muestran valores que sincronizó otro dispositivo o una instalación anterior, y {{source}} ahora tiene otros distintos. Este dispositivo se encargará de ellos y los mantendrá al día. Si vuelves a escribir el último valor sincronizado, este dispositivo podrá actualizarlo. Los valores distintos y los campos borrados se quedan tal como los dejaste. Haz esto solo cuando el otro dispositivo ya no sincronice datos de salud.",
+    "takeOverBody_one": "{{count}} día todavía muestra un valor que sincronizó otro dispositivo o una instalación anterior, y {{source}} ahora tiene otro distinto. Este dispositivo se encargará de él y lo mantendrá al día. Si vuelves a escribir el último valor sincronizado, este dispositivo podrá actualizarlo. Los valores distintos y los campos borrados se quedan tal como los dejaste. Haz esto solo cuando el otro dispositivo ya no sincronice datos de salud.",
     "quotaStopped": "Se detuvo la creación de días más antiguos para dejar margen bajo tu límite de notas.",
     "pausedBackground": "Importación pausada en segundo plano. Toca Importar historial para continuar.",
     "pausedRateLimit": "Sincronización pausada por límites de frecuencia. Inténtalo de nuevo en un momento.",
@@ -526,7 +526,7 @@
     "errorDenied": "No se concedió el permiso. Abre los ajustes de salud para permitir el acceso.",
     "errorGeneric": "No se pudieron leer los datos de salud ahora mismo. Inténtalo de nuevo en un momento.",
     "rationaleTitle": "Health Connect y PrivacyNotes",
-    "rationaleBody": "PrivacyNotes lee solo las métricas de salud que activas expresamente (como pasos, sueño, frecuencia cardíaca en reposo, presión arterial, peso, agua, cafeína o ejercicio) para rellenar tus registros diarios del diario.\n\nTus datos de salud se leen y se cifran en tu dispositivo. PrivacyNotes nunca escribe en Health Connect, nunca vende ni comparte datos de salud y nunca los usa para publicidad.",
-    "updatedSummary_one": "Se actualizó 1 día. Se conservaron las entradas manuales."
+    "rationaleBody": "PrivacyNotes lee solo las métricas de salud que activas expresamente (como pasos, sueño, frecuencia cardíaca en reposo, VFC, presión arterial, oxígeno en sangre, frecuencia respiratoria, glucosa en sangre, peso, grasa corporal, agua, cafeína, mindfulness o ejercicio) para rellenar tus registros diarios del diario.\n\nTus datos de salud se leen y se cifran en tu dispositivo. PrivacyNotes nunca escribe en Health Connect, nunca vende ni comparte datos de salud y nunca los usa para publicidad.",
+    "updatedSummary_one": "Se actualizó 1 día."
   }
 }

@@ -56,6 +56,10 @@ const TARGET_STOPS = { paren: /\)/, space: /[)\s]/, line: /[)\n\r\u2028\u2029]/ 
 export type LinkShape = {
   /** Opens on `![` instead of `[`. */
   picture?: boolean;
+  /** In editor source, labels can contain escaped brackets and nested pairs. */
+  balancedLabel?: boolean;
+  /** A zip path with spaces or parentheses is enclosed in angle brackets. */
+  angleTarget?: boolean;
   /** A `[` right after a `!` opens nothing: `(?<!!)\[`. */
   notAfterBang?: boolean;
   /** The text stops at a line break: `[^\]\n]*` instead of `[^\]]*`. */
@@ -87,12 +91,26 @@ export type LinkMatch = {
   suffix: string | undefined;
 };
 
+// Pair once, so a line with many open labels still takes one pass.
+function labelEnds(body: string) {
+  const open: number[] = [];
+  const pairs = new Map<number, number>();
+  for (let i = 0; i < body.length; i++) {
+    if (body[i] === '\\') { i++; continue; }
+    if (body[i] === '[') open.push(i);
+    if (body[i] === ']' && open.length) pairs.set(open.pop()!, i);
+  }
+  return (start: number) => pairs.get(start) ?? body.length;
+}
+
 /** Every match of the pattern `shape` describes, as its global regex finds them. */
 export function markdownLinks(body: string, shape: LinkShape): LinkMatch[] {
   const matches: LinkMatch[] = [];
   const opener = shape.picture ? '![' : '[';
-  const close = nextStop(body, shape.oneLine ? /[\]\n]/ : /\]/);
+  const close = shape.balancedLabel ? labelEnds(body) : nextStop(body, shape.oneLine ? /[\]\n]/ : /\]/);
   const targetEnd = nextStop(body, shape.title ? /[)\s]/ : TARGET_STOPS[shape.target]);
+  const angleEnd = shape.angleTarget ? nextStop(body, /[>\r\n]/) : null;
+  const parenEnd = shape.title && shape.target === 'paren' ? nextStop(body, TARGET_STOPS.paren) : null;
   const dqClose = shape.title ? nextQuoteClose(body, '"') : null;
   const sqClose = shape.title ? nextQuoteClose(body, "'") : null;
   const suffixEnd = shape.suffix ? nextStop(body, /\}/) : null;
@@ -110,7 +128,9 @@ export function markdownLinks(body: string, shape: LinkShape): LinkMatch[] {
     const q = close(textAt - 1);
     if (body[q] !== ']' || body[q + 1] !== '(') return null;
     if (shape.textRequired && q === textAt) return null;
-    const w = targetEnd(q + 1);
+    const angled = angleEnd && body[q + 2] === '<';
+    const w = angled ? angleEnd(q + 2) + 1 : targetEnd(q + 1);
+    if (angled && body[w - 1] !== '>') return null;
     let target: string;
     let rawTitle: string | undefined;
     let closeParen = w;
@@ -123,15 +143,16 @@ export function markdownLinks(body: string, shape: LinkShape): LinkMatch[] {
       target = body.slice(q + 2, w);
       rawTitle = body.slice(w, qEnd + 1);
       closeParen = qEnd + 1;
-    } else if (shape.title && shape.target === 'paren') {
+    } else if (parenEnd) {
       // No valid quoted title started here; fall back to scanning to `)` as `target: 'paren'` did.
-      const p = body.indexOf(')', w);
-      if (p < 0) return null;
+      const p = parenEnd(w);
+      if (body[p] !== ')') return null;
       target = body.slice(q + 2, p);
       closeParen = p;
     } else {
       return null;
     }
+    if (angled) target = target.slice(1, -1);
     if (shape.target === 'space' && !target) return null;
     if (shape.targetIs && !shape.targetIs.test(target)) return null;
     let end = closeParen + 1;

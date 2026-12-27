@@ -13,6 +13,7 @@ import {
   isValidPhrase,
   type SupabaseClient,
 } from '@notes/shared';
+import { retainLocalDataLock } from './localDataLock';
 import { registerLocalDataKey } from './localKey';
 import {
   forgetResolveAnswers,
@@ -23,6 +24,7 @@ import {
 } from './identity';
 import type { PhraseReplacedSource } from './phraseReplaced';
 import i18n from './i18n';
+import { clearPinUnlock } from './pin';
 import { suspendSync } from './sync';
 import { dismissMfaPrompt } from './mfaStep';
 import { trustAwareStorage } from './trustStorage';
@@ -31,12 +33,13 @@ import { announceSignOut, endLiveSignIn, signInStamp, signedOutSince, type SignI
 import {
   PHRASE_STORAGE_KEY,
   PUBKEY_OWNER_KEY,
+  currentOwner,
   ownsLocalData,
   switchWouldWipe,
   readCachedAccountFlags,
   readOwnerMirror,
   markReplacedAccount,
-  hasPendingPhraseChange,
+  PHRASE_CHANGE_KEY,
   removePendingPhraseChange,
 } from './authStorage';
 import { logAuthEvent } from './authDiag';
@@ -115,6 +118,7 @@ export function buildReplacedState(deps: {
     // Nothing more goes out under the replaced phrase: sync stops, a pending
     // re-mint stands down, and the phrase stops being the live sign-in, so
     // work that began before this cannot write it back (liveSignIn.ts).
+    clearPinUnlock();
     suspendSync();
     cancelRemintRetry();
     dismissMfaPrompt();
@@ -127,6 +131,10 @@ export function buildReplacedState(deps: {
         .then((m) => m.suspendPhoneAutofillForPhraseChange(next.pubkey!))
         .catch(() => {});
     }
+    void import('./mobileWidgets')
+      .then((m) => m.clearBlockedMobileSurfaces())
+      .catch(() => {});
+    retainLocalDataLock();
     setAuth(next);
   }
 
@@ -220,10 +228,15 @@ export function buildPhraseAdoption(deps: {
       replacedStampRef.current !== null && !signedOutSince(replacedStampRef.current);
   }
 
-  async function adoptNewPhrase(phrase: string, trust: boolean, opts?: { switchConfirmed?: boolean }) {
+  async function adoptNewPhrase(phrase: string, trust: boolean, opts?: { switchConfirmed?: () => boolean }) {
     if (auth.status !== 'phrase_replaced') return { ok: false as const, reason: 'failed' as const };
     // With this account's notes here, only while the storage is still its.
+    if (opts?.switchConfirmed && !opts.switchConfirmed()) return { ok: false as const, reason: 'failed' as const };
+    const owner = currentOwner();
+    const record = trustAwareStorage.getItem(PHRASE_CHANGE_KEY);
     const holds = holdsReplacedAccount();
+    const startedAt = signInStamp();
+    const current = () => currentOwner() === owner && (holds ? holdsReplacedAccount() : !signedOutSince(startedAt));
     if (auth.pubkey !== null && !holds) return { ok: false as const, reason: 'failed' as const };
     const trimmed = phrase.trim().toLowerCase().replace(/\s+/g, ' ');
     if (!isValidPhrase(trimmed)) return { ok: false as const, reason: 'invalid' as const };
@@ -239,24 +252,40 @@ export function buildPhraseAdoption(deps: {
     } catch {
       answer = null;
     }
-    if (answer === null) return { ok: false as const, reason: 'failed' as const };
+    if (answer === null || !current()) return { ok: false as const, reason: 'failed' as const };
     if (answer.status === 'retired' || answer.status === 'deleted') return { ok: false as const, reason: 'replaced' as const };
     // A phrase of another account, or a new one, takes this device's data
     // away: today's account-switch question comes first, with today's words.
-    if (!opts?.switchConfirmed && (await switchWouldWipe(trimmed))) return { ok: false as const, reason: 'switch' as const };
+    const askSwitch = !opts?.switchConfirmed && await switchWouldWipe(trimmed);
     // Older tabs end only for this account's own storage.
+    if (!current()) return { ok: false as const, reason: 'failed' as const };
+    if (askSwitch) return { ok: false as const, reason: 'switch' as const, confirmSwitch: current };
     if (holds) endOlderTabs();
-    const result = await signInWithPhrase(trimmed, trust);
-    // A change this device sent and could not finish (its record holds the
-    // new phrase only inside a door it cannot open now) is finished by this.
-    if (result.ok && hasPendingPhraseChange()) {
+    const expectedOwner = auth.pubkey;
+    let marker = owner;
+    const handover = holds && expectedOwner && !opts?.switchConfirmed
+      ? { ...signInStamp(), expectedOwner, stillCurrent: () => ownsLocalData(expectedOwner) }
+      : {
+          ...signInStamp(), stillCurrent: () => currentOwner() === marker,
+          ownerWritten: (account: string) => { marker = account; },
+        };
+    const sameRecord = () => record !== null && current() && !signedOutSince(handover)
+      && trustAwareStorage.getItem(PHRASE_CHANGE_KEY) === record;
+    const finish = async () => {
+      if (!sameRecord()) return;
       try {
-        (await phraseChangeModule()).discardPendingPhraseChange();
+        const pc = await phraseChangeModule();
+        if (sameRecord()) pc.discardPendingPhraseChange();
       } catch {
-        removePendingPhraseChange();
+        if (sameRecord()) removePendingPhraseChange();
       }
+    };
+    const result = await signInWithPhrase(trimmed, trust, false, undefined, true, { ...handover, afterLimit: finish });
+    if (signedOutSince(handover)) return { ok: false as const, reason: 'failed' as const };
+    if (result.ok) {
+      if (!result.parked) await finish();
+      return { ok: true as const };
     }
-    if (result.ok) return { ok: true as const };
     return { ok: false as const, reason: result.phraseReplaced ? ('replaced' as const) : ('failed' as const), error: result.error };
   }
 

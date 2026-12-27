@@ -29,7 +29,7 @@ Toutes les options gardent tes notes chiffrées sur ton appareil. Elles diffère
 
 Les deux dernières sont zero-knowledge : aucune clé de tes notes n'existe sur notre serveur, donc une décision de justice ne peut pas les ouvrir. La première échange cela contre du confort : ta phrase est sur notre serveur sous une clé à nous, donc un nouvel appareil n'a besoin que de ton compte. Si notre serveur était un jour compromis, cette clé pourrait être exposée.
 
-Connecté avec Google, Apple ou GitHub ? Tu peux basculer entre les deux premières plus tard, dans **Paramètres > Compte > Gestion des clés**. Avec un compte à phrase seule, la phrase reste toujours avec toi.
+Connecté avec Google, Apple ou GitHub ? Tu peux basculer entre les deux premières plus tard, dans **Paramètres > Compte et synchro > Gestion des clés**. Avec un compte à phrase seule, la phrase reste toujours avec toi.
 
 > [!warning] Garde ta propre copie de la phrase
 > Ta phrase ouvre tes notes. En autoconservation, personne ne peut récupérer une phrase perdue. <span style="color: #e03131">Écris-la sur du papier aujourd'hui.</span>

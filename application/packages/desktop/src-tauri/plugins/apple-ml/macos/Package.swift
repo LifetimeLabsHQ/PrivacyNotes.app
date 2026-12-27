@@ -10,13 +10,13 @@ let package = Package(
     .library(name: "AppleMLMac", type: .static, targets: ["AppleMLMac"])
   ],
   dependencies: [
-    .package(name: "SwiftRs", url: "https://github.com/Brendonovich/swift-rs", from: "1.0.0"),
+    .package(url: "https://github.com/Brendonovich/swift-rs", from: "1.0.0"),
     .package(name: "AppleMLCore", path: "../core"),
   ],
   targets: [
     .target(
       name: "AppleMLMac",
-      dependencies: [.byName(name: "SwiftRs"), .product(name: "AppleMLCore", package: "AppleMLCore")],
+      dependencies: [.product(name: "SwiftRs", package: "swift-rs"), .product(name: "AppleMLCore", package: "AppleMLCore")],
       path: "Sources/AppleMLMac")
   ]
 )

@@ -3,7 +3,7 @@
  * identity fields, choosing the single best form group on the page, and
  * resolving formatted values and `<select>` option aliases for each slot.
  */
-import type { ControlField, IdentityGroup, IdentityPage } from './read';
+import { readIdentityControls, type ControlField, type IdentityGroup, type IdentityPage } from './read';
 import { compile, fold, has, without, type Prepared, type WordList } from './text';
 import type { IdentityFillValues } from './types';
 import { VOCAB } from './vocab';
@@ -47,11 +47,12 @@ export interface IdentityPlan {
   focused: boolean;
 }
 
-const w = (sub: string[], tok: string[] = []): WordList => compile({ sub, tok } satisfies Words);
+export const compileWordList = (sub: string[], tok: string[] = []): WordList => compile({ sub, tok } satisfies Words);
+const w = compileWordList;
 
 // ── Autocomplete token map (HTML Living Standard) ─────────────────────
 
-const AUTO_MODIFIERS = /^(shipping|billing|home|work|mobile|fax|pager|section-.+)$/;
+export const AUTO_MODIFIERS = /^(shipping|billing|home|work|mobile|fax|pager|section-.+)$/;
 
 const AUTO_IGNORE = new Set([
   'current-password',
@@ -342,7 +343,7 @@ const COUNTRY_GROUPS: readonly (readonly string[])[] = [
   ['ID', 'IDN', 'Indonesia', 'Indonesien'],
 ];
 
-const MONTHS: readonly (readonly string[])[] = [
+export const MONTHS: readonly (readonly string[])[] = [
   ['01', '1', 'January', 'Jan', 'Januar', 'Janvier', 'Enero', 'Gennaio', 'Janeiro', 'Januari'],
   ['02', '2', 'February', 'Feb', 'Februar', 'Février', 'Febrero', 'Febbraio', 'Fevereiro', 'Februari'],
   ['03', '3', 'March', 'Mar', 'März', 'Mars', 'Marzo', 'Março', 'Maart'],
@@ -379,8 +380,9 @@ function lookupAliases(index: Map<string, readonly string[]>, value: string): re
 
 // ── Classification helpers ────────────────────────────────────────────
 
-function sectionKeyOf(field: ControlField): string {
-  const mods = field.auto.filter((t) => t === 'shipping' || t === 'billing' || t.startsWith('section-'));
+function sectionKeyOf(field: ControlField, kind: 'identity' | 'card'): string {
+  // Card fields often omit "billing" on everything except the postal code.
+  const mods = field.auto.filter((t) => t === 'shipping' || (kind === 'identity' && t === 'billing') || t.startsWith('section-'));
   return mods.join(' ');
 }
 
@@ -396,11 +398,11 @@ function autoDecision(field: ControlField): { kind: 'slot'; slot: IdentitySlot }
   return null;
 }
 
-function anyHas(texts: readonly Prepared[], list: WordList): boolean {
+export function anyHas(texts: readonly Prepared[], list: WordList): boolean {
   return texts.some((t) => has(t, list));
 }
 
-function isSearchField(field: ControlField, texts: readonly Prepared[]): boolean {
+export function isSearchField(field: ControlField, texts: readonly Prepared[]): boolean {
   if (field.type === 'search') return true;
   if (field.idName.squashed === 'q') return true;
   return texts.some((t) => has(without(t, SEARCH_EXCEPT), VOCAB.search));
@@ -524,26 +526,25 @@ interface CandidateBucket {
   firstIndex: number;
 }
 
-function buildBuckets(group: IdentityGroup, active: Element | null): CandidateBucket[] {
+export function visibleSections(group: IdentityGroup, kind: 'identity' | 'card'): ControlField[][] {
   const visible = group.fields.filter((f) => f.visible && f.usable);
   if (!visible.length) return [];
 
-  // If a single form uses distinct `shipping` / `billing` / `section-*`
-  // autocomplete prefixes, keep each section as its own bucket so filling a
-  // checkout page targets the focused section (or shipping first) cleanly.
-  const explicitSections = new Set(visible.map(sectionKeyOf).filter(Boolean));
-  const splitBySection = explicitSections.size > 1;
-
   const byKey = new Map<string, ControlField[]>();
   for (const f of visible) {
-    const key = splitBySection ? sectionKeyOf(f) : '';
+    const key = sectionKeyOf(f, kind);
     const list = byKey.get(key) ?? [];
     list.push(f);
     byKey.set(key, list);
   }
 
+  if (kind === 'identity' && [...byKey.keys()].filter(Boolean).length <= 1) return [visible];
+  return [...byKey.values()];
+}
+
+function buildBuckets(group: IdentityGroup, active: Element | null): CandidateBucket[] {
   const buckets: CandidateBucket[] = [];
-  for (const fields of byKey.values()) {
+  for (const fields of visibleSections(group, 'identity')) {
     const raw: { field: ControlField; slot: IdentitySlot; confirmEmail?: boolean; bareName?: boolean }[] = [];
     for (const field of fields) {
       const classified = classifyControl(field);
@@ -594,6 +595,27 @@ export function analyzeIdentity(page: IdentityPage, active: Element | null): Ide
   );
   const best = buckets[0]!;
   return { group: best.group, matches: best.matches, focused: best.focused };
+}
+
+const STRONG_IDENTITY_AUTO = new Set([
+  'honorific-prefix', 'honorific-suffix', 'given-name', 'additional-name', 'family-name',
+  'organization', 'organization-title', 'bday', 'bday-year', 'bday-month', 'bday-day',
+  'tel', 'tel-country-code', 'tel-national', 'street-address', 'address-line1',
+  'address-line2', 'address-line3', 'address-level2', 'address-level1', 'postal-code',
+  'country', 'country-name',
+]);
+
+/** True when `el` is a live input inside a real identity/checkout/profile form
+ *  (never a lone email, newsletter, or comment field). */
+export function classifyIdentityField(doc: Document, el: Element | null): boolean {
+  if (!el || el.tagName?.toLowerCase() !== 'input') return false;
+  const input = el as HTMLInputElement;
+  if (input.dataset?.pnIgnore === '1' || input.closest('[role~="search"]')) return false;
+  const plan = analyzeIdentity(readIdentityControls(doc), input);
+  const matched = plan.matches.find((m) => m.field.el === input);
+  if (!matched) return false;
+  if (matched.field.auto.some((tok) => STRONG_IDENTITY_AUTO.has(tok))) return true;
+  return plan.matches.length >= 2 && plan.matches.some((m) => m.slot !== 'email' && m.slot !== 'username');
 }
 
 // ── Value & <select> alias resolution ─────────────────────────────────

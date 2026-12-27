@@ -1,5 +1,6 @@
+import { dayAtNoon } from './localDate';
 import { parseTimeText } from './schedule';
-import { latinTimeText, latinTimeTextWith, type DatePrefs } from './intlFormat';
+import { formatInstant, latinTimeText, latinTimeTextWith, type DatePrefs } from './intlFormat';
 
 /**
  * A time a person typed into a time field, as "HH:MM", or null: the Latin
@@ -14,4 +15,11 @@ export function parseTimeLabelWith(prefs: DatePrefs, text: string): string | nul
 /** `parseTimeLabelWith` under the synced date settings. */
 export function parseTimeLabel(text: string): string | null {
   return parseTimeText(text) ?? parseTimeText(latinTimeText(text));
+}
+
+/** A time of day ("15:00") as the clock setting writes it. */
+export function timeLabel(day: string, time: string): string {
+  const d = dayAtNoon(day);
+  d.setHours(Number(time.slice(0, 2)), Number(time.slice(3, 5)), 0, 0);
+  return formatInstant(d, 'time');
 }

@@ -5,9 +5,10 @@ import { Plugin, PluginKey, type Transaction } from '@tiptap/pm/state';
 import { TableMap } from '@tiptap/pm/tables';
 import type { EditorView } from '@tiptap/pm/view';
 import i18n from './i18n';
+import type { RectBox } from './TableControls';
 import { commitWidths, dragColumn, dragTableWidth, dragWidths, effectiveWidths, mirrorEdge, widthsFromTableLines } from './tableColumnWidths';
 import { fillAt, tableFillsFromMarker, tableWidthFromMarker, type TableFills } from './tableDelimiterRow';
-import { tableCells } from './tableCells';
+import { fitsTableGrid, tableCells } from './tableCells';
 
 /**
  * Column widths in the editor: reading them out of the markdown, drawing
@@ -40,11 +41,12 @@ function tableColumnWeights(table: ProseMirrorNode): (number | null)[] {
 
 /** The column percentages a table shows, or null when its columns are equal. */
 export function tableWidths(table: ProseMirrorNode): number[] | null {
-  return effectiveWidths(tableColumnWeights(table));
+  return fitsTableGrid(table) ? effectiveWidths(tableColumnWeights(table)) : null;
 }
 
 /** The `<colgroup>` for a table: a percentage per column, or bare cols for equal ones. */
 function colSpecs(table: ProseMirrorNode): DOMOutputSpec[] {
+  if (!fitsTableGrid(table)) return [];
   const widths = tableWidths(table);
   const count = TableMap.get(table).width;
   return Array.from({ length: count }, (_, i) => (widths ? ['col', { style: `width: ${widths[i]}%` }] : ['col', {}]));
@@ -69,6 +71,11 @@ export function tableWidthOf(table: ProseMirrorNode): number | null {
 }
 
 function applyColumnWidths(node: ProseMirrorNode, table: HTMLTableElement, colgroup: HTMLElement, cellMinWidth: number): void {
+  if (!fitsTableGrid(node)) {
+    table.style.width = '';
+    table.style.minWidth = '';
+    return;
+  }
   const count = TableMap.get(node).width;
   while (colgroup.children.length < count) colgroup.appendChild(document.createElement('col'));
   while (colgroup.children.length > count) colgroup.lastElementChild!.remove();
@@ -88,12 +95,14 @@ function applyColumnWidths(node: ProseMirrorNode, table: HTMLTableElement, colgr
  */
 export class ColumnWidthTableView extends TableView {
   constructor(node: ProseMirrorNode, cellMinWidth: number, view?: EditorView, HTMLAttributes: Record<string, any> = {}) {
-    super(node, cellMinWidth, view, HTMLAttributes);
+    super(fitsTableGrid(node) ? node : node.copy(), cellMinWidth, view, HTMLAttributes);
+    this.node = node;
     applyColumnWidths(node, this.table, this.colgroup, cellMinWidth);
   }
 
   override update(node: ProseMirrorNode): boolean {
-    if (!super.update(node)) return false;
+    if (!super.update(fitsTableGrid(node) ? node : node.copy())) return false;
+    this.node = node;
     applyColumnWidths(node, this.table, this.colgroup, this.cellMinWidth);
     return true;
   }
@@ -203,7 +212,7 @@ const resizeKey = new PluginKey('pnColumnResize');
 /** A transaction that stores `widths` (null for equal) on every cell of the table at `tablePos`. */
 function setTableWidths(tr: Transaction, tablePos: number, widths: readonly number[] | null): Transaction {
   const table = tr.doc.nodeAt(tablePos);
-  if (!table) return tr;
+  if (!table || !fitsTableGrid(table)) return tr;
   const map = TableMap.get(table);
   const cells = tableCells(table);
   const seen = new Set<number>();
@@ -249,7 +258,7 @@ function borderAt(view: EditorView, event: PointerEvent): Handle | null {
     if (role !== 'cell' && role !== 'header_cell') continue;
     const tablePos = $pos.before(depth - 2);
     const table = view.state.doc.nodeAt(tablePos);
-    if (!table || table.type.spec['tableRole'] !== 'table') return null;
+    if (!table || table.type.spec['tableRole'] !== 'table' || !fitsTableGrid(table)) return null;
     const map = TableMap.get(table);
     const cellPos = $pos.before(depth) - tablePos - 1;
     const first = map.colCount(cellPos);
@@ -269,12 +278,10 @@ function borderAt(view: EditorView, event: PointerEvent): Handle | null {
   return null;
 }
 
-/** The visible viewport rectangle of a table, clipped to scroll containers and sticky top bars. */
-function visibleTableBounds(tableEl: HTMLTableElement): { top: number; bottom: number; left: number; right: number; tableHeight: number } {
-  const r = tableEl.getBoundingClientRect();
-  let { top, bottom, left, right } = r;
+export function clipToAncestors(element: HTMLElement, box: RectBox) {
+  let { top, bottom, left, right } = box;
   let scrollEl: HTMLElement | null = null;
-  for (let el = tableEl.parentElement; el && el !== document.documentElement; el = el.parentElement) {
+  for (let el = element.parentElement; el && el !== document.documentElement; el = el.parentElement) {
     const cs = getComputedStyle(el);
     const clipX = cs.overflowX !== 'visible';
     const clipY = cs.overflowY !== 'visible';
@@ -294,6 +301,13 @@ function visibleTableBounds(tableEl: HTMLTableElement): { top: number; bottom: n
     }
     if (cs.position === 'fixed') break;
   }
+  return { top, bottom, left, right, scrollEl };
+}
+
+/** The visible viewport rectangle of a table, clipped to scroll containers and sticky top bars. */
+function visibleTableBounds(tableEl: HTMLTableElement): { top: number; bottom: number; left: number; right: number; tableHeight: number } {
+  const r = tableEl.getBoundingClientRect();
+  let { top, bottom, left, right, scrollEl } = clipToAncestors(tableEl, r);
   if (scrollEl) {
     for (const sticky of scrollEl.querySelectorAll<HTMLElement>('.pn-editor-toolbar, .pn-tagrow, .pn-notice-row')) {
       const cs = getComputedStyle(sticky);
@@ -355,7 +369,7 @@ function startDrag(
 ): (() => void) | null {
   const tableEl = handle.tableEl;
   const table = view.state.doc.nodeAt(handle.table);
-  if (!tableEl.isConnected || !table) return null;
+  if (!tableEl.isConnected || !table || !fitsTableGrid(table)) return null;
   const count = TableMap.get(table).width;
   const edge = handle.border === count - 1;
   // The table's own width is a share of the wrapper, which is as wide as the note.

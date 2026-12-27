@@ -20,8 +20,60 @@ export type NoteDiff = {
  *  about one per character), no comparison is drawn: the word lists cost
  *  too much. */
 const MAX_COMPARE_CHARS = 400_000;
-/** Myers gives up past this many edits and the result says so. */
 const MAX_EDIT_LENGTH = 4_000;
+const MAX_PAIR_EDITS = 1_000;
+const MAX_KEY_CHARS = 2_000_000;
+const COMPARE_MS = 200;
+const STOP = Symbol('comparison too large');
+
+class CompareBudget {
+  edits = MAX_EDIT_LENGTH;
+  private chars = MAX_KEY_CHARS;
+  private readonly deadline = performance.now() + COMPARE_MS;
+
+  remaining() {
+    const ms = this.deadline - performance.now();
+    if (ms <= 0) throw STOP;
+    return ms;
+  }
+
+  private operations = 0;
+
+  checkpoint() {
+    if (++this.operations % 128 === 0) this.remaining();
+  }
+
+  compare = (left: string, right: string) => {
+    this.checkpoint();
+    return left === right;
+  };
+
+  // A pre-order sequence with child counts records the shape without
+  // materializing the entire subtree in one call to node.toJSON().
+  key(root: PMNode, charge: boolean) {
+    this.remaining();
+    let available = charge ? this.chars : MAX_KEY_CHARS;
+    const pieces: string[] = [];
+    const add = (node: PMNode) => {
+      let room = available;
+      const piece = JSON.stringify([node.type.name, node.attrs, node.marks, node.text, node.childCount], (k, value) => {
+        this.checkpoint();
+        room -= k.length + (typeof value === 'string' ? value.length : 0);
+        if (room < 0) throw STOP;
+        return value;
+      });
+      available -= piece.length;
+      if (available < 0) throw STOP;
+      pieces.push(piece);
+    };
+    add(root);
+    root.descendants(add);
+    if (charge) this.chars = available;
+    this.remaining();
+    return pieces.join('');
+  }
+}
+
 /** Below this share of common text, two blocks are not one block edited. */
 const MIN_SHARED = 0.3;
 
@@ -40,58 +92,68 @@ const segmenter =
 const FALLBACK_WORD =
   /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}]|[\p{L}\p{M}\p{N}_]+|\s+|./gsu;
 
-function words(text: string): { s: string; at: number }[] {
-  if (segmenter) return Array.from(segmenter.segment(text), (seg) => ({ s: seg.segment, at: seg.index }));
-  return Array.from(text.matchAll(FALLBACK_WORD), (m) => ({ s: m[0], at: m.index ?? 0 }));
+function appendWords(text: string, start: number, out: Token[], budget: CompareBudget) {
+  const add = (s: string, at: number) => {
+    if (out.length % 256 === 0) budget.remaining();
+    out.push({ s, from: start + at, to: start + at + s.length });
+  };
+  if (segmenter) {
+    for (const seg of segmenter.segment(text)) add(seg.segment, seg.index);
+  } else {
+    for (const m of text.matchAll(FALLBACK_WORD)) add(m[0], m.index ?? 0);
+  }
 }
 
 /** A leaf inside text (a note-link, an image, a hard break) is one token,
  *  keyed by everything it stores, so a changed target counts as a change. */
-function atomToken(node: PMNode, from: number): Token {
-  return { s: '￼' + JSON.stringify(node.toJSON()), from, to: from + node.nodeSize };
+function atomToken(node: PMNode, from: number, budget: CompareBudget): Token {
+  // The containing block already counted this inline value.
+  return { s: '￼' + budget.key(node, false), from, to: from + node.nodeSize };
 }
 
-function textblockTokens(tb: PMNode, contentStart: number, out: Token[]) {
+function textblockTokens(tb: PMNode, contentStart: number, out: Token[], budget: CompareBudget) {
   let buf = '';
   let bufFrom = 0;
   const flush = () => {
-    for (const w of words(buf)) out.push({ s: w.s, from: bufFrom + w.at, to: bufFrom + w.at + w.s.length });
+    if (buf) appendWords(buf, bufFrom, out, budget);
     buf = '';
   };
   tb.forEach((inline, offset) => {
+    budget.checkpoint();
     if (inline.isText) {
       if (!buf) bufFrom = contentStart + offset;
       buf += inline.text ?? '';
     } else {
       flush();
-      out.push(atomToken(inline, contentStart + offset));
+      out.push(atomToken(inline, contentStart + offset, budget));
     }
   });
   flush();
 }
 
-function blockTokens(block: Block): Token[] {
+function blockTokens(block: Block, budget: CompareBudget): Token[] {
   const out: Token[] = [];
   if (block.node.isTextblock) {
-    textblockTokens(block.node, block.pos + 1, out);
+    textblockTokens(block.node, block.pos + 1, out, budget);
     return out;
   }
   block.node.descendants((child, pos) => {
+    budget.checkpoint();
     const at = block.pos + 1 + pos;
     if (child.isTextblock) {
       if (out.length) out.push(SEPARATOR);
-      textblockTokens(child, at + 1, out);
+      textblockTokens(child, at + 1, out, budget);
       return false;
     }
-    if (child.isLeaf) out.push(atomToken(child, at));
+    if (child.isLeaf) out.push(atomToken(child, at, budget));
     return true;
   });
   return out;
 }
 
-function blocksOf(doc: PMNode): Block[] {
+function blocksOf(doc: PMNode, budget: CompareBudget): Block[] {
   const blocks: Block[] = [];
-  doc.forEach((node, pos) => blocks.push({ node, pos, key: JSON.stringify(node.toJSON()) }));
+  doc.forEach((node, pos) => blocks.push({ node, pos, key: budget.key(node, true) }));
   return blocks;
 }
 
@@ -126,13 +188,26 @@ export function computeNoteDiff(
   formatLabel: string,
 ): NoteDiff | null {
   if (olderDoc.content.size + currentDoc.content.size > MAX_COMPARE_CHARS) return null;
-  const olderBlocks = blocksOf(olderDoc);
-  const currentBlocks = blocksOf(currentDoc);
+  const budget = new CompareBudget();
+  try {
+    const result = compareDocs(olderDoc, currentDoc, formatLabel, budget);
+    budget.remaining();
+    return result;
+  } catch (err) {
+    if (err === STOP) return null;
+    throw err;
+  }
+}
+
+function compareDocs(olderDoc: PMNode, currentDoc: PMNode, formatLabel: string, budget: CompareBudget): NoteDiff | null {
+  const olderBlocks = blocksOf(olderDoc, budget);
+  const currentBlocks = blocksOf(currentDoc, budget);
   const blockChanges = diffArrays(
     olderBlocks.map((b) => b.key),
     currentBlocks.map((b) => b.key),
-    { maxEditLength: MAX_EDIT_LENGTH },
+    { maxEditLength: MAX_EDIT_LENGTH, comparator: budget.compare, timeout: budget.remaining() },
   );
+  budget.remaining();
   if (!blockChanges) return null;
 
   const olderDecos: Decoration[] = [];
@@ -146,25 +221,41 @@ export function computeNoteDiff(
   };
 
   const pair = (o: Block, c: Block) => {
+    budget.remaining();
     if (o.node.isLeaf || c.node.isLeaf) return wholeBlocks([o], [c]);
-    const ot = blockTokens(o);
-    const ct = blockTokens(c);
+    const ot = blockTokens(o, budget);
+    const ct = blockTokens(c, budget);
     if (ot.map((t) => t.s).join('') === ct.map((t) => t.s).join('')) {
       olderDecos.push(blockDecoration(o, 'pn-diff-block-format', formatLabel));
       currentDecos.push(blockDecoration(c, 'pn-diff-block-format', formatLabel));
       changes += 1;
       return;
     }
-    const tokenChanges = diffArrays(ot.map((t) => t.s), ct.map((t) => t.s), { maxEditLength: MAX_EDIT_LENGTH });
-    if (!tokenChanges) return wholeBlocks([o], [c]);
+    if (!budget.edits) return wholeBlocks([o], [c]);
+    const maxEditLength = Math.min(MAX_PAIR_EDITS, budget.edits);
+    const tokenChanges = diffArrays(
+      ot.map((t) => t.s),
+      ct.map((t) => t.s),
+      { maxEditLength, comparator: budget.compare, timeout: budget.remaining() },
+    );
+    budget.remaining();
+    if (!tokenChanges) {
+      budget.edits -= maxEditLength;
+      return wholeBlocks([o], [c]);
+    }
     let shared = 0;
-    for (const ch of tokenChanges) if (!ch.added && !ch.removed) shared += ch.value.join('').length;
+    for (const ch of tokenChanges) {
+      budget.checkpoint();
+      if (ch.added || ch.removed) budget.edits -= ch.count;
+      else shared += ch.value.join('').length;
+    }
     const longer = Math.max(ot.reduce((n, t) => n + t.s.length, 0), ct.reduce((n, t) => n + t.s.length, 0));
     if (shared / longer < MIN_SHARED) return wholeBlocks([o], [c]);
     let oi = 0;
     let ci = 0;
     let previousWasRemoval = false;
     for (const ch of tokenChanges) {
+      budget.checkpoint();
       if (ch.removed) {
         markTokens(ot.slice(oi, oi + ch.count), olderDecos, 'del');
         oi += ch.count;
@@ -194,6 +285,7 @@ export function computeNoteDiff(
     added = [];
   };
   for (const ch of blockChanges) {
+    budget.remaining();
     if (ch.removed) {
       removed.push(...olderBlocks.slice(oi, oi + ch.count));
       oi += ch.count;
@@ -207,6 +299,7 @@ export function computeNoteDiff(
     }
   }
   flush();
+  budget.remaining();
 
   return {
     older: DecorationSet.create(olderDoc, olderDecos),

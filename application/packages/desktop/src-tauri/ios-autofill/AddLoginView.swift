@@ -1,146 +1,226 @@
 import SwiftUI
 
-/// Native AutoFill sheet for creating and saving a new login into the sealed
-/// local outbox + optimistic pending copy, then immediately filling it.
 struct AddLoginView: View {
-  let initialName: String
-  let initialUrl: String
-  let initialUsername: String
-  let passwordRules: [String?]
-  let onSave: (_ name: String, _ url: String, _ username: String, _ password: String) -> Void
+  let targetHost: String?
+  let onSave: (FillLoginDraft) -> Bool
   let onCancel: () -> Void
-
-  @State private var name: String
-  @State private var url: String
-  @State private var username: String
-  @State private var password: String = ""
-  @State private var revealPassword: Bool = false
-
-  init(
-    initialName: String,
-    initialUrl: String,
-    initialUsername: String,
-    passwordRules: [String?] = [],
-    onSave: @escaping (_ name: String, _ url: String, _ username: String, _ password: String) -> Void,
-    onCancel: @escaping () -> Void
-  ) {
-    self.initialName = initialName
-    self.initialUrl = initialUrl
-    self.initialUsername = initialUsername
-    self.passwordRules = passwordRules
-    self.onSave = onSave
-    self.onCancel = onCancel
-    _name = State(initialValue: initialName)
-    _url = State(initialValue: initialUrl)
-    _username = State(initialValue: initialUsername)
-  }
-
-  private var passwordTooLong: Bool {
-    password.utf16.count > 1000
-  }
-
-  private var cannotSave: Bool {
-    password.isEmpty || passwordTooLong
-  }
+  @Environment(FillVaultSession.self) private var vault
+  @State private var saving = false
 
   var body: some View {
     NavigationStack {
-      Form {
-        Section {
-          TextField(AutofillStrings.text("fieldName", fallback: "Name"), text: $name)
-          TextField(AutofillStrings.text("websiteLabel", fallback: "Website"), text: $url)
-            .keyboardType(.URL)
-            .textInputAutocapitalization(.never)
-            .autocorrectionDisabled()
-          TextField(AutofillStrings.text("usernameLabel", fallback: "Username"), text: $username)
-            .textInputAutocapitalization(.never)
-            .autocorrectionDisabled()
+      LoginEditor(original: nil, targetHost: targetHost, isPro: vault.isPro,
+                  aliasConfig: vault.aliasConfig, suggested: vault.suggested, onSave: { draft in
+        guard !saving else { return true }
+        saving = onSave(draft)
+        return saving
+      }, onCancel: onCancel)
+      .disabled(saving)
+    }
+  }
+}
 
-          HStack(spacing: 8) {
-            if revealPassword {
-              TextField(
-                AutofillStrings.text("passwordPlaceholder", fallback: "Enter password"),
-                text: $password
-              )
-              .font(.system(.body, design: .monospaced))
+struct LoginEditor: View {
+  let original: FillLoginEntry?
+  let isPro: Bool
+  let aliasConfig: FillAliasConfig?
+  let onSave: (FillLoginDraft) -> Bool
+  let onCancel: () -> Void
+  @Environment(\.colorScheme) private var scheme
+  @State private var draft: FillLoginDraft
+  @State private var reveal = false
+  @State private var generator: GeneratorMode?
+  @State private var fieldIDs: [UUID]
+  @State private var extrasOpen: Bool
+  @State private var message: String?
+  @State private var generatedBits: Double?
+
+  init(original: FillLoginEntry?, targetHost: String? = nil, isPro: Bool, aliasConfig: FillAliasConfig?,
+       suggested: (value: String, mode: GeneratorMode, bits: Double?)? = nil,
+       onSave: @escaping (FillLoginDraft) -> Bool, onCancel: @escaping () -> Void) {
+    self.original = original
+    self.isPro = isPro
+    self.aliasConfig = aliasConfig
+    self.onSave = onSave
+    self.onCancel = onCancel
+    var initial = FillLoginDraft(original)
+    if let host = targetHost, !host.isEmpty {
+      initial.name = host
+      initial.url = "https://\(host)"
+    }
+    if let suggested {
+      if suggested.mode.isSecret { initial.password = suggested.value }
+      else { initial.username = suggested.value }
+    }
+    _generatedBits = State(initialValue: suggested?.bits)
+    _draft = State(initialValue: initial)
+    _fieldIDs = State(initialValue: initial.fields.map { _ in UUID() })
+    _extrasOpen = State(initialValue: original != nil)
+  }
+
+  private var palette: VaultPalette { scheme.vault }
+
+  var body: some View {
+    ScrollView {
+      VStack(alignment: .leading, spacing: 16) {
+        PnBrandHeader().font(.headline)
+        VStack(alignment: .leading, spacing: 14) {
+          TextField(AutofillStrings.text("fieldName", fallback: "Name"), text: $draft.name)
+          Divider()
+          if !SiteMatcher.isAppBoundLogin(urls: original?.urls ?? []) {
+            TextField(AutofillStrings.text("websiteLabel", fallback: "Website"), text: $draft.url)
+              .keyboardType(.URL).textInputAutocapitalization(.never)
+            Divider()
+          }
+          HStack {
+            TextField(AutofillStrings.text("usernameLabel", fallback: "Username / email"), text: $draft.username)
               .textInputAutocapitalization(.never)
-              .autocorrectionDisabled()
-            } else {
-              SecureField(
-                AutofillStrings.text("passwordPlaceholder", fallback: "Enter password"),
-                text: $password
-              )
-              .textInputAutocapitalization(.never)
-              .autocorrectionDisabled()
-            }
-
-            Button {
-              revealPassword.toggle()
-            } label: {
-              Image(systemName: revealPassword ? "eye.slash" : "eye")
-                .foregroundStyle(.secondary)
-            }
-            .buttonStyle(.borderless)
-            .accessibilityLabel(
-              revealPassword
-                ? AutofillStrings.text("hidePassword", fallback: "Hide password")
-                : AutofillStrings.text("showPassword", fallback: "Show password")
-            )
+            Button(GeneratorMode.alias.title) { generator = .alias }
+              .buttonStyle(.bordered).buttonBorderShape(.capsule)
           }
-
-          Button {
-            password = FillPasswordGenerator.generate(rules: passwordRules)
-            revealPassword = true
+          Divider()
+          passwordField
+        }.pnCard(palette)
+        if draft.canEditNotes || draft.canEditFields {
+          DisclosureGroup(isExpanded: $extrasOpen) {
+            extras.padding(.top, 10)
           } label: {
-            Label(
-              password.isEmpty
-                ? AutofillStrings.text("generatePassword", fallback: "Generate password")
-                : AutofillStrings.text("regenerate", fallback: "Regenerate"),
-              systemImage: "key.fill"
-            )
-          }
-        } footer: {
-          if passwordTooLong {
-            Text(
-              AutofillStrings.text(
-                "passwordTooLong",
-                fallback: "Passwords can be at most 1,000 characters."
-              )
-            )
-            .foregroundStyle(.red)
-          } else {
-            Text(
-              AutofillStrings.text(
-                "saveSubtitle",
-                fallback: "Encrypted on this device and added to your Vault next time you open PrivacyNotes."
-              )
-            )
-          }
+            Label(AutofillStrings.text("optionalSection", fallback: "Notes & custom fields"), systemImage: "text.badge.plus")
+              .font(.subheadline.weight(.semibold))
+          }.pnCard(palette)
         }
-
-        Section {
-          Button {
-            onSave(
-              name.trimmingCharacters(in: .whitespacesAndNewlines),
-              url.trimmingCharacters(in: .whitespacesAndNewlines),
-              username,
-              password
-            )
-          } label: {
-            Text(AutofillStrings.text("saveAndFill", fallback: "Save & fill"))
-              .frame(maxWidth: .infinity)
-              .fontWeight(.semibold)
-          }
-          .disabled(cannotSave)
+        if draft.password.utf16.count > 1000 {
+          Text(AutofillStrings.text("passwordTooLong", fallback: "Passwords can be at most 1,000 characters."))
+            .foregroundStyle(Color(palette.danger)).font(.footnote)
+        } else if original == nil {
+          Text(AutofillStrings.text("saveSubtitle", fallback: "Encrypted on this device and added to your Vault next time you open PrivacyNotes."))
+            .foregroundStyle(Color(palette.textMuted)).font(.footnote)
         }
-      }
-      .navigationTitle(AutofillStrings.text("addLogin", fallback: "Add login"))
-      .navigationBarTitleDisplayMode(.inline)
-      .toolbar {
-        ToolbarItem(placement: .cancellationAction) {
-          Button(AutofillStrings.text("cancel", fallback: "Cancel"), action: onCancel)
+      }.padding()
+    }
+    .autocorrectionDisabled().scrollDismissesKeyboard(.interactively)
+    .safeAreaInset(edge: .bottom) {
+      Button {
+        if !onSave(draft) {
+          message = AutofillStrings.text("saveFailed", fallback: "Could not save. Check the website and try again.")
         }
+      } label: {
+        Label(original == nil ? AutofillStrings.text("saveAndFill", fallback: "Save & fill")
+              : AutofillStrings.text("save", fallback: "Save"), systemImage: "checkmark")
+          .foregroundStyle(.white)
+          .frame(maxWidth: .infinity)
+      }.buttonStyle(.borderedProminent).controlSize(.large).tint(Color(palette.accentFill))
+        .disabled(!draft.valid || (original != nil && draft == FillLoginDraft(original) &&
+                                   draft.password.utf8.elementsEqual(original?.password.utf8 ?? "".utf8)))
+        .padding().background(Color(palette.surface1))
+    }
+    .pnSurface(palette).pnFeedback($message)
+    .navigationTitle(original == nil ? AutofillStrings.text("addLogin", fallback: "Add login")
+                     : AutofillStrings.text("editLoginTitle", fallback: "Edit login"))
+    .navigationBarTitleDisplayMode(.inline)
+    .navigationBarBackButtonHidden(true)
+    .toolbar {
+      ToolbarItem(placement: .cancellationAction) {
+        Button(AutofillStrings.text("cancel", fallback: "Cancel"), action: onCancel)
       }
     }
+    .sheet(item: $generator) { mode in
+      GeneratePasswordView(serviceLabel: draft.url, isPro: isPro, aliasConfig: aliasConfig, mode: mode,
+                           onUse: { value, kind, bits in
+        if kind.isSecret {
+          draft.password = value
+          generatedBits = bits
+          reveal = true
+        } else {
+          draft.username = value
+        }
+        generator = nil
+      }, onCancel: { generator = nil })
+    }
+  }
+
+  @ViewBuilder private var passwordField: some View {
+    let label = AutofillStrings.text("passwordPlaceholder", fallback: "Enter password")
+    let binding = Binding(get: { draft.password }, set: { draft.password = $0; generatedBits = nil })
+    HStack(spacing: 6) {
+      Group {
+        if reveal { TextField(label, text: binding) }
+        else { SecureField(label, text: binding) }
+      }.font(.body.monospaced()).textInputAutocapitalization(.never)
+      PnReveal(revealed: $reveal)
+      Button(AutofillStrings.text("generatorTitle", fallback: "Generator")) { generator = .password }
+        .buttonStyle(.bordered).buttonBorderShape(.capsule)
+        .accessibilityLabel(AutofillStrings.text("generatePassword", fallback: "Generate password"))
+    }
+    if !draft.password.isEmpty {
+      if reveal { PnPasswordText(value: draft.password) }
+      PnStrengthBar(bits: generatedBits ?? FillVaultGenerator.estimatedBits(draft.password), estimated: generatedBits == nil)
+    }
+  }
+
+  // A removed row must not transfer its reveal state or a late keystroke to its neighbor.
+  private func binding(for id: UUID) -> Binding<FillCustomField> {
+    Binding(get: {
+      guard let index = fieldIDs.firstIndex(of: id) else { return .init(type: "text", label: "", value: "") }
+      return draft.fields[index]
+    }, set: { value in
+      if let index = fieldIDs.firstIndex(of: id) { draft.fields[index] = value }
+    })
+  }
+
+  private var extras: some View {
+    VStack(alignment: .leading, spacing: 12) {
+      if draft.canEditNotes {
+        TextField(AutofillStrings.text("notesPlaceholder", fallback: "Add notes..."), text: $draft.notes, axis: .vertical)
+          .lineLimit(3...10).textFieldStyle(.roundedBorder)
+      }
+      if draft.canEditFields {
+        ForEach(fieldIDs, id: \.self) { id in
+          Divider()
+          CustomFieldEditor(field: binding(for: id)) {
+            if let index = fieldIDs.firstIndex(of: id) {
+              fieldIDs.remove(at: index)
+              draft.fields.remove(at: index)
+            }
+          }
+        }
+        Button {
+          draft.fields.append(.init(type: "text", label: "", value: ""))
+          fieldIDs.append(UUID())
+        } label: {
+          Label(AutofillStrings.text("addCustomField", fallback: "Add field"), systemImage: "plus")
+        }.disabled(draft.fields.count >= FillLoginDraft.maxFields)
+      }
+    }
+  }
+}
+
+private struct CustomFieldEditor: View {
+  @Binding var field: FillCustomField
+  let remove: () -> Void
+  @State private var revealed = false
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 8) {
+      HStack {
+        Picker(AutofillStrings.text("customFieldsLabel", fallback: "Custom fields"), selection: $field.type) {
+          Text(AutofillStrings.text("fieldTypeText", fallback: "Text")).tag("text")
+          Text(AutofillStrings.text("fieldTypeHidden", fallback: "Hidden")).tag("hidden")
+          Text(AutofillStrings.text("fieldTypeQuestion", fallback: "Security question")).tag("question")
+        }.labelsHidden()
+        Spacer()
+        Button(role: .destructive, action: remove) {
+          Label(AutofillStrings.text("remove", fallback: "Remove"), systemImage: "trash").labelStyle(.iconOnly)
+        }
+      }
+      TextField(field.type == "question" ? AutofillStrings.text("fieldTypeQuestion", fallback: "Security question")
+                : AutofillStrings.text("fieldLabelPlaceholder", fallback: "Label"), text: $field.label)
+      HStack {
+        let title = AutofillStrings.text("fieldValuePlaceholder", fallback: "Value")
+        if field.type == "text" || revealed { TextField(title, text: $field.value, axis: .vertical) }
+        else { SecureField(title, text: $field.value) }
+        if field.type != "text" { PnReveal(revealed: $revealed) }
+      }.textInputAutocapitalization(.never)
+    }.textFieldStyle(.roundedBorder)
   }
 }

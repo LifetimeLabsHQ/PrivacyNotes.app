@@ -2,6 +2,7 @@ import { dayNumber, isTime, occurrencesOf, shiftDay, weekdayOf, type Repeat } fr
 import { hhmm, toLocalIso } from './localDate';
 import {
   activeMedications,
+  mergeTrackers,
   type MedicationDose,
   type MedicationLogEntry,
   type MedicationScheduleEntry,
@@ -168,7 +169,18 @@ export type MedicationHistoryDay = { date: string; logs: readonly MedicationLogE
 export function historyDaysOf(
   history: readonly { journalDate?: unknown; medications?: readonly MedicationLogEntry[] }[],
 ): MedicationHistoryDay[] {
-  return history.map((d) => ({ date: typeof d.journalDate === 'string' ? d.journalDate : '', logs: d.medications }));
+  const days = new Map<string | number, MedicationHistoryDay>();
+  for (const d of history) {
+    const date = typeof d.journalDate === 'string' ? d.journalDate : '';
+    // Undated legacy entries have no shared day to collapse.
+    const key = date || days.size;
+    const prior = days.get(key)?.logs;
+    const logs = prior && d.medications
+      ? mergeTrackers({ medications: d.medications }, { medications: prior })?.medications as MedicationLogEntry[]
+      : d.medications ?? prior;
+    days.set(key, { date, logs });
+  }
+  return [...days.values()];
 }
 
 /** Whether a schedule counts its interval from the day the previous dose was taken. */
@@ -274,14 +286,14 @@ export function logsOf(logs: readonly MedicationLogEntry[] | undefined, medId: s
  *  or late days as false misses. */
 function owedDoses(med: MedicationTemplate, logs: readonly MedicationLogEntry[] | undefined, day: string, now: Date): { doses: MedicationDose[]; byDose: Map<string, MedicationLogEntry> } {
   const byDose = new Map(logsOf(logs, med.id).map((l) => [logDoseId(l.medicationId), l]));
-  if (isLiveOn(med, day)) {
-    const s = scheduleOn(med, day);
-    if (isAfterTaken(s) && !(s.endsOn && day > s.endsOn)) {
-      const doses = byDose.size > 0 ? sortDoses(s.doses.length ? s.doses : ONE_DOSE) : [];
-      return { doses, byDose };
-    }
+  const s = scheduleOn(med, day);
+  let doses: MedicationDose[];
+  if (isAfterTaken(s)) {
+    const counted = isLiveOn(med, day) && (!s.endsOn || day <= s.endsOn) && byDose.size > 0;
+    doses = counted ? sortDoses(s.doses.length ? s.doses : ONE_DOSE) : [];
+  } else {
+    doses = dosesOn(med, day);
   }
-  let doses = dosesOn(med, day);
   if (day === toLocalIso(now)) {
     const clock = hhmm(now);
     doses = doses.filter((d) => byDose.has(d.id) || (d.time !== undefined && d.time < clock));

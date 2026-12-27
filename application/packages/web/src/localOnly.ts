@@ -21,11 +21,43 @@ const NEVER_SYNCED_KEY = 'privacynotes.neverSynced';
 export const LOCAL_ONLY_OWNER_KEY = 'localOnlyOwner';
 export const NEVER_SYNCED_OWNER_KEY = 'neverSyncedOwner';
 
+// Same-tab storage clears do not fire an event. Reread when possible, but
+// keep a refused write ahead of stale storage (localOnlyGraduation.test.ts).
+function mirrorFlag(key: string) {
+  let value = readFlag(key);
+  let refused = false;
+  return {
+    read() {
+      if (!refused) {
+        try { value = localStorage.getItem(key) === '1'; } catch { /* keep the last choice */ }
+      }
+      return value;
+    },
+    write(on: boolean) {
+      value = on;
+      try {
+        if (on) localStorage.setItem(key, '1');
+        else localStorage.removeItem(key);
+        refused = false;
+      } catch {
+        refused = true;
+      }
+    },
+    reload() {
+      refused = false;
+      this.read();
+    },
+  };
+}
+const localOnly = mirrorFlag(LOCAL_ONLY_KEY);
+const neverSynced = mirrorFlag(NEVER_SYNCED_KEY);
 const { subscribe, notify } = createListeners();
 
 if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
   window.addEventListener('storage', (e) => {
     if (e.key === null || e.key === LOCAL_ONLY_KEY || e.key === NEVER_SYNCED_KEY) {
+      if (e.key === null || e.key === LOCAL_ONLY_KEY) localOnly.reload();
+      if (e.key === null || e.key === NEVER_SYNCED_KEY) neverSynced.reload();
       notify();
     }
   });
@@ -61,13 +93,13 @@ export async function withBackendNetworkAllowed<T>(fn: () => Promise<T>): Promis
 
 /** True when the active install holds an unregistered local-only vault. */
 export function isLocalOnly(): boolean {
-  return !isDemoMode() && readFlag(LOCAL_ONLY_KEY);
+  return !isDemoMode() && localOnly.read();
 }
 
 /** True when this vault was created locally and has never synced (includes
  *  `localOnly`, and stays true after buying Pro with Sync off). */
 export function isLocalTruthOnly(): boolean {
-  return !isDemoMode() && (readFlag(LOCAL_ONLY_KEY) || readFlag(NEVER_SYNCED_KEY));
+  return !isDemoMode() && (localOnly.read() || neverSynced.read());
 }
 
 /** True when cloud sync is paused and this device has never completed a sync
@@ -90,29 +122,22 @@ export function isNeverSyncedPausedVault(): boolean {
 export function isUnsyncedLocalVault(): boolean {
   return (
     !isDemoMode() &&
-    (readFlag(LOCAL_ONLY_KEY) ||
-      (readFlag(NEVER_SYNCED_KEY) && (isSyncPaused() || readFlag('privacynotes.syncPaused'))))
+    (localOnly.read() ||
+      (neverSynced.read() && (isSyncPaused() || readFlag('privacynotes.syncPaused'))))
   );
-}
-
-function writeFlag(key: string, on: boolean): void {
-  try {
-    if (on) localStorage.setItem(key, '1');
-    else localStorage.removeItem(key);
-  } catch {
-    /* storage unavailable - the Dexie mirror carries the state across starts */
-  }
 }
 
 /** Synchronously set or clear the localStorage flags and notify subscribers. */
 export function setLocalOnlyFlags(opts: { localOnly?: boolean; neverSynced?: boolean }): void {
-  if (opts.localOnly !== undefined) writeFlag(LOCAL_ONLY_KEY, opts.localOnly);
-  if (opts.neverSynced !== undefined) writeFlag(NEVER_SYNCED_KEY, opts.neverSynced);
+  if (isDemoMode()) return;
+  if (opts.localOnly !== undefined) localOnly.write(opts.localOnly);
+  if (opts.neverSynced !== undefined) neverSynced.write(opts.neverSynced);
   notify();
 }
 
 /** Mark this vault as local-only and never-synced in both localStorage and Dexie. */
 export async function markLocalOnlyVault(pubkey: string): Promise<void> {
+  if (isDemoMode()) return;
   setLocalOnlyFlags({ localOnly: true, neverSynced: true });
   try {
     const { db } = await import('./db');
@@ -128,6 +153,7 @@ export async function markLocalOnlyVault(pubkey: string): Promise<void> {
 /** Clear localOnly after successful server registration; also clear neverSynced
  *  when sync is being turned on. */
 export async function commitLocalOnlyGraduation(enableSync: boolean): Promise<void> {
+  if (isDemoMode()) return;
   setLocalOnlyFlags(enableSync ? { localOnly: false, neverSynced: false } : { localOnly: false });
   try {
     const { db } = await import('./db');
@@ -140,14 +166,8 @@ export async function commitLocalOnlyGraduation(enableSync: boolean): Promise<vo
 
 /** Clear neverSynced once a registered vault begins its first sync pass. */
 export async function clearNeverSynced(): Promise<void> {
-  if (!readFlag(NEVER_SYNCED_KEY)) {
-    try {
-      const { db } = await import('./db');
-      await db.kv.delete(NEVER_SYNCED_OWNER_KEY);
-    } catch { /* ignore */ }
-    return;
-  }
-  setLocalOnlyFlags({ neverSynced: false });
+  if (isDemoMode()) return;
+  if (neverSynced.read()) setLocalOnlyFlags({ neverSynced: false });
   try {
     const { db } = await import('./db');
     await db.kv.delete(NEVER_SYNCED_OWNER_KEY);
@@ -180,7 +200,7 @@ async function readMirror(key: string): Promise<string | null> {
  *  localStorage first and falling back to the Dexie mirror after eviction. */
 export async function isLocalOnlyFor(pubkey: string): Promise<boolean> {
   if (isDemoMode()) return false;
-  if (readFlag(LOCAL_ONLY_KEY)) return true;
+  if (localOnly.read()) return true;
   return (await readMirror(LOCAL_ONLY_OWNER_KEY)) === pubkey;
 }
 
@@ -189,7 +209,7 @@ export async function isLocalOnlyFor(pubkey: string): Promise<boolean> {
  *  eviction so cold-start LockScreen never opens the backend transport gate. */
 export async function hasLocalOnlyVault(): Promise<boolean> {
   if (isDemoMode()) return false;
-  if (readFlag(LOCAL_ONLY_KEY)) return true;
+  if (localOnly.read()) return true;
   const mirror = await readMirror(LOCAL_ONLY_OWNER_KEY);
   if (mirror !== null) {
     setLocalOnlyFlags({ localOnly: true, neverSynced: true });
@@ -207,7 +227,7 @@ export async function hasUnsyncedLocalVault(): Promise<boolean> {
     return true;
   }
   if (isDemoMode()) return false;
-  if (readFlag(NEVER_SYNCED_KEY)) return isSyncPaused();
+  if (neverSynced.read()) return isSyncPaused();
   const mirror = await readMirror(NEVER_SYNCED_OWNER_KEY);
   if (mirror !== null) {
     setLocalOnlyFlags({ neverSynced: true });
@@ -220,7 +240,7 @@ export async function hasUnsyncedLocalVault(): Promise<boolean> {
 /** True if this device holds a locally-born never-synced vault for `pubkey`. */
 export async function isNeverSyncedFor(pubkey: string): Promise<boolean> {
   if (isDemoMode()) return false;
-  if (readFlag(LOCAL_ONLY_KEY) || readFlag(NEVER_SYNCED_KEY)) return true;
+  if (localOnly.read() || neverSynced.read()) return true;
   if ((await readMirror(LOCAL_ONLY_OWNER_KEY)) === pubkey) return true;
   return (await readMirror(NEVER_SYNCED_OWNER_KEY)) === pubkey;
 }

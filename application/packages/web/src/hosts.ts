@@ -80,14 +80,24 @@ export const APP_STORE_URL = `https://apps.apple.com/app/id${APP_STORE_ID}`;
  */
 export const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=app.privacynotes';
 
-let cachedApp: boolean | null = null;
-let cachedApex: boolean | null = null;
-let cachedBeta: boolean | null = null;
+function hostCheck(override: string, matches: (host: string) => boolean): () => boolean {
+  let cached: boolean | undefined;
+  return () => {
+    if (cached !== undefined) return cached;
+    try {
+      const host = typeof window !== 'undefined' ? window.location.hostname : '';
+      cached = matches(host) || (host === 'localhost' && new URLSearchParams(window.location.search).get(override) === '1');
+    } catch {
+      cached = false;
+    }
+    return cached;
+  };
+}
 
 /** The contributor beta site. Its demo lives at `/demo` on the same origin
  *  (demo.ts; legacy `/?demo=1` redirects there): try.privacynotes.app runs the
  *  regular app, not the beta. */
-export const BETA_ORIGIN = 'https://beta.privacynotes.app';
+const BETA_ORIGIN = 'https://beta.privacynotes.app';
 export const BETA_DEMO_URL = `${BETA_ORIGIN}/demo`;
 
 /** The beta site's changelog page. The beta GitHub repository is private, so
@@ -99,39 +109,18 @@ export const BETA_CHANGELOG_URL = `${BETA_ORIGIN}/changelog`;
  * and the per-deploy previews under it). Swaps the header version stamp for
  * the BETA stamp. `?betahost=1` forces it on localhost only, like `?apphost=1`.
  */
-export function isBetaHost(): boolean {
-  if (cachedBeta !== null) return cachedBeta;
-  try {
-    const host = typeof window !== 'undefined' ? window.location.hostname : '';
-    cachedBeta =
-      host === 'beta.privacynotes.app' ||
-      host === 'privacynotes-beta.pages.dev' ||
-      host.endsWith('.privacynotes-beta.pages.dev') ||
-      (host === 'localhost' && new URLSearchParams(window.location.search).get('betahost') === '1');
-  } catch {
-    cachedBeta = false;
-  }
-  return cachedBeta;
-}
+export const isBetaHost = hostCheck('betahost', (host) =>
+  host === 'beta.privacynotes.app' ||
+  host === 'privacynotes-beta.pages.dev' ||
+  host.endsWith('.privacynotes-beta.pages.dev'),
+);
 
 /**
  * True on the dedicated app host (use.privacynotes.app). `?apphost=1` forces
  * it on localhost only: the branches it gates are unreachable in dev
  * otherwise, and it decides where links point, so production must ignore it.
  */
-export function isAppHost(): boolean {
-  if (cachedApp !== null) return cachedApp;
-  try {
-    cachedApp =
-      typeof window !== 'undefined' &&
-      (window.location.hostname === APP_HOSTNAME ||
-        (window.location.hostname === 'localhost' &&
-          new URLSearchParams(window.location.search).get('apphost') === '1'));
-  } catch {
-    cachedApp = false;
-  }
-  return cachedApp;
-}
+export const isAppHost = hostCheck('apphost', (host) => host === APP_HOSTNAME);
 
 /**
  * True on the apex, the marketing host. Gates the retirement routing in
@@ -139,16 +128,4 @@ export function isAppHost(): boolean {
  * and the phrase-fragment drop in qrSignIn.ts. `?apexhost=1` forces it on
  * localhost only, like `?apphost=1`.
  */
-export function isApexHost(): boolean {
-  if (cachedApex !== null) return cachedApex;
-  try {
-    cachedApex =
-      typeof window !== 'undefined' &&
-      (window.location.hostname === 'privacynotes.app' ||
-        (window.location.hostname === 'localhost' &&
-          new URLSearchParams(window.location.search).get('apexhost') === '1'));
-  } catch {
-    cachedApex = false;
-  }
-  return cachedApex;
-}
+export const isApexHost = hostCheck('apexhost', (host) => host === 'privacynotes.app');

@@ -19,7 +19,7 @@
     "pickColor": "Vybrať farbu textu",
     "table": "Tabuľka",
     "quote": "Citát",
-    "callout": "Callout",
+    "callout": "Callouty a odznaky",
     "inlineCode": "Kód v riadku",
     "strikethrough": "Prečiarknuté",
     "codeBlock": "Blok kódu",
@@ -47,6 +47,8 @@
     "footnote": "Poznámka pod čiarou",
     "spoiler": "Spoiler",
     "copyBox": "Pole na kopírovanie",
+    "formatPainter": "Kopírovať formát",
+    "formatPainterLocked": "Kopírovať formát (uzamknuté)",
     "customize": "Prispôsobiť panel nástrojov"
   },
   "align": {
@@ -72,10 +74,24 @@
   },
   "heading": {
     "normalText": "Normálny text",
-    "level": "Nadpis {{level}}"
+    "level": "Nadpis {{level}}",
+    "size": "Veľkosť H{{level}}",
+    "sizeScope": "Všetky nadpisy H{{level}} v tejto poznámke"
+  },
+  "badge": {
+    "tab": "Odznaky",
+    "edit": "Upraviť odznak",
+    "text": "Text odznaku",
+    "defaultIcon": "Predvolená ikona",
+    "remove": "Odobrať odznak",
+    "noIcon": "Bez ikony",
+    "select": "Umiestni kurzor do textu alebo vyber označenie s jednotným formátovaním."
   },
   "callout": {
+    "label": "Callout",
+    "tab": "Callouty",
     "pickerLabel": "Vložiť callout",
+    "customIcon": "Vlastná ikona",
     "remove": "Odstrániť callout",
     "collapse": "Zbaliť callout",
     "expand": "Rozbaliť callout",
@@ -145,7 +161,7 @@
     "addRowBelow": "Pridať riadok pod",
     "addColumnLeft": "Pridať stĺpec vľavo",
     "addColumnRight": "Pridať stĺpec vpravo",
-    "toggleHeaderRow": "Zapnúť alebo vypnúť riadok hlavičky",
+    "toggleHeaderRow": "Prepnúť riadok hlavičky",
     "equalColumnWidths": "Vyrovnať šírku stĺpcov",
     "cellColor": "Farba bunky",
     "sortAscending": "Zoradiť od A po Z",
@@ -198,6 +214,46 @@
     "replacedCount_few": "Nahradené: {{count}}",
     "replacedCount_many": "Nahradené: {{count}}",
     "replacedCount_other": "Nahradené: {{count}}"
+  },
+  "vim": {
+    "settings": {
+      "title": "Klávesy Vim v zobrazení Markdown",
+      "configTitle": "Konfigurácia Vim (vimrc)",
+      "tabIntro": "Modálne úpravy zamerané na klávesnicu: pohybuj sa, vyberaj, upravuj a spúšťaj príkazy bez dotyku myši. Začínaš s Vimom? Stlač <kbd>i</kbd> na písanie, <kbd>Esc</kbd> na pohyb.",
+      "toggleFrom": "Prepnúť z:",
+      "doorNoteMenu": "... Ponuka poznámky",
+      "doorFooter": "Päta zobrazenia Markdown",
+      "doorNinja": "Ninja ({{key}})",
+      "useExample": "Použiť príklad",
+      "proTeaser": "Režim Vim a vlastný vimrc sú súčasťou Pro.",
+      "help": "Zrušením mapovania vstavaného klávesu sa tento kláves vypne.",
+      "browserKeys": "Prehliadače si ponechávajú <kbd>Ctrl+W</kbd>, <kbd>Ctrl+N</kbd> a <kbd>Ctrl+T</kbd>.",
+      "vimrc": "vimrc",
+      "line": "Riadok {{line}}: {{message}}",
+      "more": "Tab napíše štyri medzery (pre tabulátory nastav set noexpandtab). Príkaz :normal nevie čítať zo schránky. xmap je vmap: režim select neexistuje. compatible, syntax a filetype nič nerobia.",
+      "refBasics": "Základy (začni tu)",
+      "refPower": "Pokročilé skratky",
+      "ref": {
+        "insert": "Písanie textu (režim Insert)",
+        "normal": "Späť do režimu Normal",
+        "move": "Pohyb kurzora",
+        "deleteUndo": "Odstrániť riadok / Vrátiť späť / Znova",
+        "saveClose": "Uložiť poznámku / Zavrieť poznámku",
+        "textObjects": "Zmeniť slovo / odstrániť úvodzovky",
+        "visual": "Výber Visual / riadkový / blokový",
+        "macros": "Nahrať a prehrať makro",
+        "searchReplace": "Hľadať / Nahradiť všetko",
+        "markdown": "Skákať po nadpisoch / Preformátovať riadky",
+        "formatted": "Prepnúť na formátované zobrazenie"
+      }
+    },
+    "door": {
+      "label": "Vim",
+      "on": "ZAP",
+      "toggleOn": "Zapnúť klávesy Vim",
+      "toggleOff": "Vypnúť klávesy Vim",
+      "ninjaDetail": "Modálne úpravy a vimrc v zobrazení Markdown"
+    }
   },
   "outline": {
     "show": "Zobraziť osnovu",
@@ -312,6 +368,9 @@
     "filter": "Filtrovať podľa značky"
   },
   "codeBlock": {
+    "diagramAlt": "Diagram Mermaid",
+    "diagramFailed": "Náhľad diagramu sa nedá zobraziť. Skontroluj syntax alebo skús menší vývojový, sekvenčný či ER diagram.",
+    "diagramUnavailable": "Náhľad diagramu Mermaid sa nepodarilo načítať. Skontroluj pripojenie a skús to znova.",
     "copyFailed": "Nepodarilo sa",
     "wrap": "Zalamovať dlhé riadky",
     "showAll_one": "Zobraziť {{count}} riadok",
@@ -367,6 +426,7 @@
     "back": "Späť do textu",
     "unused": "Nepoužitá v texte",
     "remove": "Odobrať poznámku pod čiarou",
+    "pasteTooLarge": "Na vloženie je v poznámke pod čiarou príliš veľa textu. Skopíruj menší výber a skús to znova.",
     "missing": "Poznámka pod čiarou nemá text. Klikni a pridaj ho.",
     "ariaRef": "Poznámka pod čiarou {{n}}",
     "ariaSection": "Poznámky pod čiarou"

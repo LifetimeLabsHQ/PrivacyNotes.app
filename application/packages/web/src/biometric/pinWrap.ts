@@ -67,14 +67,7 @@ export async function buildPinWrap(phrase: string, pin: string): Promise<PinWrap
   };
 }
 
-/**
- * Store a built wrap with no await after the caller's last check, so a wrap
- * under a replaced secret never overwrites a newer one. Throws when the store
- * refuses or a sign-out began at `since` (taken before the key derivation).
- * Answers an undo for a failed next write; a no-op once another wrap or a sign-out came.
- */
-export function storeBuiltPinWrap(blob: PinWrapBlob, since: SignInStamp, local?: string | null): () => void {
-  if (signedOutSince(since)) throw new Error('Signed out while the PIN wrap was built.');
+function withPinWrapRollback(write: () => void): () => void {
   const keys = [PIN_PBKDF2_SALT, PIN_IV, PIN_WRAPPED, PIN_ITERATIONS_KEY];
   const previous = keys.map((k) => localStorage.getItem(k));
   // Putting the old values back returns the store to a size it already held.
@@ -86,12 +79,7 @@ export function storeBuiltPinWrap(blob: PinWrapBlob, since: SignInStamp, local?:
     } catch { /* */ }
   });
   try {
-    localStorage.setItem(PIN_PBKDF2_SALT, blob.pinWrapSalt);
-    localStorage.setItem(PIN_IV, blob.pinWrapIV);
-    // The value sealed under the device key when the caller made one
-    // (`sealedLocalPinWrap`), so a new wrap never lands plain.
-    localStorage.setItem(PIN_WRAPPED, local ?? blob.pinWrapCiphertext);
-    localStorage.setItem(PIN_ITERATIONS_KEY, String(blob.pinWrapIterations));
+    write();
   } catch (err) {
     // A store that refuses one of the four keeps the wrap it had, never a
     // salt of one wrap beside the ciphertext of another, which opens with no
@@ -99,6 +87,25 @@ export function storeBuiltPinWrap(blob: PinWrapBlob, since: SignInStamp, local?:
     putBack();
     throw err;
   }
+  return putBack;
+}
+
+/**
+ * Store a built wrap with no await after the caller's last check, so a wrap
+ * under a replaced secret never overwrites a newer one. Throws when the store
+ * refuses or a sign-out began at `since` (taken before the key derivation).
+ * Answers an undo for a failed next write; a no-op once another wrap or a sign-out came.
+ */
+export function storeBuiltPinWrap(blob: PinWrapBlob, since: SignInStamp, local?: string | null): () => void {
+  if (signedOutSince(since)) throw new Error('Signed out while the PIN wrap was built.');
+  const putBack = withPinWrapRollback(() => {
+    localStorage.setItem(PIN_PBKDF2_SALT, blob.pinWrapSalt);
+    localStorage.setItem(PIN_IV, blob.pinWrapIV);
+    // The value sealed under the device key when the caller made one
+    // (`sealedLocalPinWrap`), so a new wrap never lands plain.
+    localStorage.setItem(PIN_WRAPPED, local ?? blob.pinWrapCiphertext);
+    localStorage.setItem(PIN_ITERATIONS_KEY, String(blob.pinWrapIterations));
+  });
   // Asked again once written: another tab's sign-out can fall between the
   // check and the writes, and then this wrap undoes itself.
   if (signedOutSince(since)) {
@@ -267,29 +274,14 @@ export function hydrateLocalPinWrap(blob: PinWrapBlob): void {
   // A sync pass that outlived a sign-out must not put the wrap back, or the
   // four-digit PIN opens the signed-out device (liveSignIn.ts).
   if (!hasLiveSignIn()) return;
-  const keys = [PIN_PBKDF2_SALT, PIN_IV, PIN_WRAPPED, PIN_ITERATIONS_KEY];
-  let previous: (string | null)[];
   try {
-    previous = keys.map((k) => localStorage.getItem(k));
-  } catch {
-    return;
-  }
-  try {
-    localStorage.setItem(PIN_PBKDF2_SALT, blob.pinWrapSalt);
-    localStorage.setItem(PIN_IV, blob.pinWrapIV);
-    localStorage.setItem(PIN_WRAPPED, blob.pinWrapCiphertext);
-    localStorage.setItem(PIN_ITERATIONS_KEY, String(blob.pinWrapIterations ?? LEGACY_PIN_WRAP_ITERATIONS));
-  } catch {
-    // A store that refuses one of the four keeps the wrap it had, never a
-    // salt of one wrap beside the ciphertext of another, which no secret
-    // opens (as storeBuiltPinWrap).
-    keys.forEach((k, i) => {
-      try {
-        const v = previous[i];
-        if (v === null || v === undefined) localStorage.removeItem(k);
-        else localStorage.setItem(k, v);
-      } catch { /* */ }
+    withPinWrapRollback(() => {
+      localStorage.setItem(PIN_PBKDF2_SALT, blob.pinWrapSalt);
+      localStorage.setItem(PIN_IV, blob.pinWrapIV);
+      localStorage.setItem(PIN_WRAPPED, blob.pinWrapCiphertext);
+      localStorage.setItem(PIN_ITERATIONS_KEY, String(blob.pinWrapIterations ?? LEGACY_PIN_WRAP_ITERATIONS));
     });
+  } catch {
     return;
   }
   // Asked again once written, as storeBuiltPinWrap does.

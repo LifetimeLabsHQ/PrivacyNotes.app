@@ -1,10 +1,10 @@
 import { COMMAND_PREFIX } from './commandPalette';
-import { APPEND_MARK, CREATE_PREFIX, FOLDER_PREFIX, HELP_PREFIX, TAG_PREFIX, type SwitcherMode } from './switcherQuery';
+import { APPEND_MARK, CALCULATE_PREFIX, CREATE_PREFIX, FOLDER_PREFIX, HELP_PREFIX, SPACE_PREFIX, TAG_PREFIX, type SwitcherMode } from './switcherQuery';
 import type { PaletteCommand } from './useKeyboardShortcuts';
 
 /**
  * Single source of truth for the three Ninja settings tabs: Quick tasks,
- * Quick events and Hotkeys > Ninja (`NinjaGuideTab.tsx`). Prefixes come from
+ * Quick events and Overview (`NinjaGuideTab.tsx`). Prefixes come from
  * `switcherQuery.ts` and `commandPalette.ts`; A test runs
  * every example and token through the live parsers so no tab can drift.
  */
@@ -52,7 +52,7 @@ export const NINJA_EVENT_ALERT_TOKENS: readonly { readonly code: string; readonl
   { code: 'alert 1d and 1h', probe: 'Flight oct 31 9am alert 1d and 1h' },
   { code: '#tag', probe: 'Dinner tonight #friends' },
   { code: '/Folder', probe: 'Conference oct 20-25 /Travel' },
-  { code: '@work', probe: 'Quarterly review fri 2pm @work' },
+  { code: '@Space', probe: 'Quarterly review fri 2pm @work' },
 ];
 
 export interface NinjaModeSpec {
@@ -100,6 +100,14 @@ export const NINJA_MODES: readonly NinjaModeSpec[] = [
     probe: `${COMMAND_PREFIX}dark`,
   },
   {
+    id: 'calculate',
+    mode: 'calculate',
+    trigger: CALCULATE_PREFIX,
+    titleKey: 'common:quickSwitcher.calculate',
+    descKey: 'settings:ninjaGuide.modes.calculateDesc',
+    probe: `${CALCULATE_PREFIX}48/4`,
+  },
+  {
     id: 'tags',
     mode: 'tags',
     trigger: TAG_PREFIX,
@@ -114,6 +122,14 @@ export const NINJA_MODES: readonly NinjaModeSpec[] = [
     titleKey: 'settings:ninjaGuide.modes.foldersTitle',
     descKey: 'settings:ninjaGuide.modes.foldersDesc',
     probe: `${FOLDER_PREFIX}Travel`,
+  },
+  {
+    id: 'spaces',
+    mode: 'spaces',
+    trigger: SPACE_PREFIX,
+    titleKey: 'settings:ninjaGuide.modes.spacesTitle',
+    descKey: 'settings:ninjaGuide.modes.spacesDesc',
+    probe: `${SPACE_PREFIX}work`,
   },
   {
     id: 'help',
@@ -178,6 +194,7 @@ export const NINJA_ACTION_KEYS: readonly NinjaKeyRow[] = [
   // Hold the key to see each row's number (ninjaPickIndex in ninjaHost.ts).
   { id: 'pickRow', labelKey: 'settings:ninjaGuide.actions.keys.pickRow', desktopOnly: true, mac: [['⌘', '1–9']], other: [['Ctrl', '1–9']] },
   { id: 'openTab', labelKey: 'settings:ninjaGuide.actions.keys.openTab', mac: [['⌥', '↵']], other: [['Alt', 'Enter']] },
+  { id: 'preview', labelKey: 'common:quickSwitcher.preview', mac: [['→']], other: [['→']] },
   { id: 'itemMenu', labelKey: 'settings:ninjaGuide.actions.keys.itemMenu', mac: [['Tab']], other: [['Tab']] },
   { id: 'itemMenuBack', labelKey: 'settings:ninjaGuide.actions.keys.itemMenuBack', mac: [['⇧', 'Tab']], other: [['Shift', 'Tab']] },
   { id: 'editBookmark', labelKey: 'settings:ninjaGuide.actions.keys.editBookmark', mac: [['⇧', '↵']], other: [['Shift', 'Enter']] },
@@ -282,7 +299,7 @@ export const NINJA_DATE_GROUPS: readonly NinjaTokenGroup[] = [
       { code: 'alert 1d and 1h', probe: 'Flight oct 31 9am alert 1d and 1h' },
       { code: '#tag', probe: 'Read book #reading' },
       { code: '/Folder', probe: 'Passport /Travel' },
-      { code: '@work', probe: 'Roadmap @work' },
+      { code: '@work', probe: 'Roadmap @work', hintKey: 'settings:ninjaGuide.dates.anySpace' },
     ],
   },
 ];

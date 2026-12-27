@@ -20,7 +20,7 @@ import { proUnlocked } from './demo';
 import { FormatBarContext } from './formatBarContext';
 import { SLOT_PILL_HEIGHT, SLOT_PILL_WIDTH } from './EditorSlotPill';
 import { stepEditorFontSize } from './editorToolbarParts';
-import { detectPlatform } from './devices';
+import { isAndroidViewport } from './useKeyboardOpen';
 
 /** First non-empty text position inside `container`, falling back to the start of `container`. */
 function firstTextPoint(container: HTMLElement): [Node, number] {
@@ -113,10 +113,7 @@ export function clampReadOnlySelection(
 /** True on Android (native app or Android browser), where Blink's native
  *  "Select all" ignores `select-none` for handle bounds and disabled
  *  `<textarea>` highlights whenever the selection has no editing host (#901). */
-export function isAndroidSelectionHostNeeded(): boolean {
-  if (detectPlatform() === 'android') return true;
-  return typeof navigator !== 'undefined' && /android/i.test(navigator.userAgent);
-}
+export const isAndroidSelectionHostNeeded = isAndroidViewport;
 
 /**
  * Temporarily gives Android Blink a read-only editing host on `.ProseMirror`
@@ -200,6 +197,251 @@ export function createReadOnlySelectHost(
  * float that keeps text beside them only covers what hangs below it.
  */
 const EDITOR_TOP_PAD_PX = 16;
+
+/** Breathing room (px) kept below the sticky pill cluster when exposing a focused body control. */
+const FOCUSED_CONTROL_CLEARANCE_PX = 8;
+/** Grace window (ms) after manual downward input so scrolling never fights the reader. */
+const MANUAL_DOWN_GRACE_MS = 220;
+/** Extension (ms) per strictly downward scroll frame while inertial or smooth coasting continues. */
+const MOMENTUM_EXTEND_MS = 240;
+
+function isSpaceNonScrollTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  if (target.isContentEditable && !target.closest('[data-pn-ro-select="1"]')) return true;
+  return !!target.closest(
+    'input, textarea, select, button, summary, [role="button"], [role="textbox"], [role="combobox"]',
+  );
+}
+
+function findVerticalScroller(start: HTMLElement): HTMLElement | null {
+  let cur: HTMLElement | null = start;
+  while (cur) {
+    const oy = getComputedStyle(cur).overflowY;
+    if (oy === 'auto' || oy === 'scroll') return cur;
+    cur = cur.parentElement;
+  }
+  return null;
+}
+
+function stickyPillsBounds(pillsEl: HTMLElement): { left: number; top: number; right: number; bottom: number } | null {
+  const pills = pillsEl.querySelectorAll<HTMLElement>('[data-pn-slot-pill]');
+  let left = Infinity;
+  let top = Infinity;
+  let right = -Infinity;
+  let bottom = -Infinity;
+  for (const pill of pills) {
+    const r = pill.getBoundingClientRect();
+    if (r.width <= 0 || r.height <= 0) continue;
+    if (r.left < left) left = r.left;
+    if (r.top < top) top = r.top;
+    if (r.right > right) right = r.right;
+    if (r.bottom > bottom) bottom = r.bottom;
+  }
+  if (!Number.isFinite(left)) return null;
+  const hostTop = pillsEl.getBoundingClientRect().top;
+  return { left, top: Math.min(hostTop, top), right, bottom };
+}
+
+function exposeFocusedBodyControl(
+  root: HTMLElement,
+  pillsEl: HTMLElement,
+  scroller: HTMLElement,
+  fromFocus: boolean,
+): boolean {
+  const active = document.activeElement;
+  if (!(active instanceof Element) || pillsEl.contains(active)) return false;
+  const pm = root.querySelector('.ProseMirror');
+  if (!pm || active === pm || !pm.contains(active)) return false;
+  if (scroller.scrollHeight <= scroller.clientHeight + 1) return false;
+
+  const rect = active.getBoundingClientRect();
+  if (rect.width <= 0 || rect.height <= 0) return false;
+  const pills = stickyPillsBounds(pillsEl);
+  if (!pills) return false;
+
+  const noticeEl = root.querySelector<HTMLElement>('.pn-notice-row');
+  const noticeRect = noticeEl ? noticeEl.getBoundingClientRect() : null;
+  const hasNotice = !!noticeRect && noticeRect.height > 0;
+  const obstacleBottom = hasNotice ? Math.max(pills.bottom, noticeRect.bottom) : pills.bottom;
+
+  const hitsPills =
+    rect.right > pills.left - 2
+    && rect.left < pills.right + 2
+    && rect.bottom > pills.top
+    && rect.top < pills.bottom + 2;
+  const hitsNotice = hasNotice && rect.bottom > noticeRect.top && rect.top < noticeRect.bottom + 2;
+  const scrollerTop = scroller.getBoundingClientRect().top;
+  const behindTopChrome = fromFocus && rect.bottom > scrollerTop && rect.top < pills.top;
+
+  if (!hitsPills && !hitsNotice && !behindTopChrome) return false;
+  const needDown = Math.ceil(obstacleBottom + FOCUSED_CONTROL_CLEARANCE_PX - rect.top);
+  if (needDown <= 0) return false;
+  const nextTop = Math.max(0, scroller.scrollTop - needDown);
+  if (Math.abs(nextTop - scroller.scrollTop) < 1) return false;
+  scroller.scrollTop = nextTop;
+  return true;
+}
+
+/**
+ * Keeps focused controls inside `.ProseMirror` clear of the sticky corner pills
+ * on focus and programmatic scroll without fighting manual downward scrolls.
+ */
+export function useStickyPillFocusClearance(
+  rootRef: RefObject<HTMLDivElement | null>,
+  pills: HTMLDivElement | RefObject<HTMLDivElement | null> | null,
+  disabled = false,
+): void {
+  useEffect(() => {
+    const pillsEl = pills && 'current' in pills ? pills.current : pills;
+    if (disabled || !pillsEl) return;
+    const root = rootRef.current;
+    if (!root) return;
+    const scroller = findVerticalScroller(root);
+    if (!scroller) return;
+
+    let lastScrollTop = scroller.scrollTop;
+    let manualDownUntil = 0;
+    let continueDown = false;
+    let touchActive = false;
+    let touchMovedUp = false;
+    let scrollbarActive = false;
+    let scrollbarMovedUp = false;
+
+    const armManualDown = (ms: number) => {
+      manualDownUntil = Math.max(manualDownUntil, performance.now() + ms);
+      continueDown = true;
+    };
+    const clearManualDown = () => {
+      manualDownUntil = 0;
+      continueDown = false;
+    };
+
+    const check = (fromFocus: boolean) => {
+      if (!fromFocus && (touchActive || scrollbarActive || performance.now() < manualDownUntil)) return;
+      if (exposeFocusedBodyControl(root, pillsEl, scroller, fromFocus)) {
+        lastScrollTop = scroller.scrollTop;
+      }
+    };
+
+    const onScrollbarRelease = () => releaseScrollbar(true);
+    const onWindowBlur = () => releaseScrollbar(false);
+    function releaseScrollbar(keepGrace: boolean) {
+      if (!scrollbarActive) return;
+      scrollbarActive = false;
+      window.removeEventListener('pointerup', onScrollbarRelease);
+      window.removeEventListener('pointercancel', onScrollbarRelease);
+      window.removeEventListener('blur', onWindowBlur);
+      if (!keepGrace) {
+        scrollbarMovedUp = false;
+        return;
+      }
+      if (scrollbarMovedUp) {
+        scrollbarMovedUp = false;
+        clearManualDown();
+        check(false);
+      } else {
+        armManualDown(MANUAL_DOWN_GRACE_MS);
+      }
+    }
+
+    const onFocusIn = () => {
+      clearManualDown();
+      check(true);
+    };
+    const onScroll = () => {
+      const curTop = scroller.scrollTop;
+      const delta = curTop - lastScrollTop;
+      lastScrollTop = curTop;
+
+      if (touchActive) {
+        if (delta < -0.5) touchMovedUp = true;
+        else if (delta > 0.5) touchMovedUp = false;
+        return;
+      }
+      if (scrollbarActive) {
+        if (delta < -0.5) scrollbarMovedUp = true;
+        else if (delta > 0.5) scrollbarMovedUp = false;
+        return;
+      }
+
+      if (delta < -0.5) {
+        clearManualDown();
+      } else if (delta > 0.5 && continueDown && performance.now() < manualDownUntil) {
+        manualDownUntil = performance.now() + MOMENTUM_EXTEND_MS;
+        return;
+      }
+      check(false);
+    };
+    const onWheel = (e: WheelEvent) => {
+      if (e.deltaY > 0) armManualDown(MANUAL_DOWN_GRACE_MS);
+      else if (e.deltaY < 0) clearManualDown();
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (isImeComposing(e) || e.defaultPrevented) return;
+      const isSpace = e.key === ' ' && !e.ctrlKey && !e.metaKey && !e.altKey && !isSpaceNonScrollTarget(e.target);
+      if (e.key === 'ArrowDown' || e.key === 'PageDown' || e.key === 'End' || (isSpace && !e.shiftKey)) {
+        armManualDown(MANUAL_DOWN_GRACE_MS);
+      } else if (e.key === 'ArrowUp' || e.key === 'PageUp' || e.key === 'Home' || (isSpace && e.shiftKey)) {
+        clearManualDown();
+      }
+    };
+    const onPointerDown = (e: PointerEvent) => {
+      if (e.target !== scroller || e.button !== 0 || e.pointerType === 'touch') return;
+      scrollbarMovedUp = false;
+      if (!scrollbarActive) {
+        scrollbarActive = true;
+        window.addEventListener('pointerup', onScrollbarRelease, { passive: true });
+        window.addEventListener('pointercancel', onScrollbarRelease, { passive: true });
+        window.addEventListener('blur', onWindowBlur);
+      }
+    };
+    const onTouchStart = () => {
+      touchActive = true;
+      touchMovedUp = false;
+      clearManualDown();
+    };
+    const onTouchEnd = (e: Event) => {
+      if ('touches' in e && (e as TouchEvent).touches.length > 0) return;
+      if (!touchActive) return;
+      touchActive = false;
+      if (touchMovedUp) {
+        touchMovedUp = false;
+        clearManualDown();
+        check(false);
+      } else {
+        armManualDown(MANUAL_DOWN_GRACE_MS);
+      }
+    };
+
+    const ro = new ResizeObserver(() => check(false));
+    ro.observe(pillsEl);
+    ro.observe(scroller);
+    const pm = root.querySelector('.ProseMirror');
+    if (pm) ro.observe(pm);
+
+    root.addEventListener('focusin', onFocusIn);
+    scroller.addEventListener('scroll', onScroll, { passive: true });
+    scroller.addEventListener('wheel', onWheel, { passive: true });
+    scroller.addEventListener('keydown', onKeyDown);
+    scroller.addEventListener('pointerdown', onPointerDown, { passive: true });
+    scroller.addEventListener('touchstart', onTouchStart, { passive: true });
+    scroller.addEventListener('touchend', onTouchEnd, { passive: true });
+    scroller.addEventListener('touchcancel', onTouchEnd, { passive: true });
+
+    return () => {
+      releaseScrollbar(false);
+      ro.disconnect();
+      root.removeEventListener('focusin', onFocusIn);
+      scroller.removeEventListener('scroll', onScroll);
+      scroller.removeEventListener('wheel', onWheel);
+      scroller.removeEventListener('keydown', onKeyDown);
+      scroller.removeEventListener('pointerdown', onPointerDown);
+      scroller.removeEventListener('touchstart', onTouchStart);
+      scroller.removeEventListener('touchend', onTouchEnd);
+      scroller.removeEventListener('touchcancel', onTouchEnd);
+    };
+  }, [rootRef, pills, disabled]);
+}
 
 type PillsReserve = { width: number; height: number };
 const NO_PILLS: PillsReserve = { width: 0, height: 0 };
@@ -688,6 +930,8 @@ export function useEditorPanels({
     // beside the pills, so it starts below them instead (pn-top-line-pad).
     setRootVar(root, '--pn-pills-clear', `${reserve.height}px`, !preview);
   }, [pillsReserve, preview]);
+
+  useStickyPillFocusClearance(rootRef, pillsEl, preview);
 
   // Pin the find and replace bars just below the formatting toolbar. The toolbar height
   // varies (one row, or two when the overflow row is expanded), so measure it

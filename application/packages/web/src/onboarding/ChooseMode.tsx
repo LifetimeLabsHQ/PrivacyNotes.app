@@ -8,7 +8,7 @@ import { warmAuthEdgeFunctions } from '../devices';
 import { ensureOwnStorageLoaded } from '../i18n';
 import { PrivacyLadder } from '../PrivacyLadder';
 import { isUnsyncedLocalVault } from '../localOnly';
-import { marketingHomeHref } from '../siteLinks';
+import { downloadsHref } from '../siteLinks';
 import { Badge, Button, ButtonRow, TextField } from '../ui';
 import { isImeComposing } from '../imeComposing';
 import { isInstalledApp, OAUTH_META, OAUTH_OFF, OAUTH_ORDER } from './shared';
@@ -355,7 +355,7 @@ export function ChooseMode({ onPick }: { onPick: (m: Mode) => void }) {
                     FX_CSS, the download tiles' effect). Its border is 2px, so
                     the padding gives back 1px to keep the neighbours' height. */}
                 <a
-                  href={`${marketingHomeHref()}#downloads`}
+                  href={downloadsHref()}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="pn-fx-conic-tile w-full rounded-lg px-[15px] py-[11px] text-body font-medium text-[var(--wl-ink)] flex items-center justify-center gap-1.5"

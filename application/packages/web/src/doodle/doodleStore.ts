@@ -1,11 +1,8 @@
-/**
- * The doodle blocks' shared state, outside React: pen, tool, and the open
- * full-screen block. A sync pass can remount the editor and draw every block
- * again, so the window is named by its block's id and reopens with the block.
- * The pen, colors, paper and open panel are kept in this browser.
- */
+// Pen settings survive a reload. A full-screen window belongs to one mounted block.
+import type { Editor } from '@tiptap/core';
+import { editorNote } from '../plugins/pluginDoors';
 import { useSyncExternalStore } from 'react';
-import { readStyle } from './doodleFormat';
+import { parseDoodle, readStyle } from './doodleFormat';
 import { DEFAULT_PAPER, DEFAULT_STYLE, INK_COLORS, PAPER_COLORS, type DoodleStyle } from './doodleStyle';
 
 export type DoodlePen = {
@@ -21,8 +18,7 @@ export type DoodlePen = {
 
 export type DoodleState = {
   tool: 'draw' | 'erase';
-  /** The id of the block open full screen, or null. */
-  fullId: string | null;
+  full: { editor: WeakRef<Editor>; note: string; side: string | null; id: string; uniqueAtOpen: boolean; owner?: symbol } | null;
   pen: DoodlePen;
 };
 
@@ -61,7 +57,7 @@ let state: DoodleState | null = null;
 const listeners = new Set<() => void>();
 
 export function doodleState(): DoodleState {
-  if (!state) state = { tool: 'draw', fullId: null, pen: loadPen() };
+  if (!state) state = { tool: 'draw', full: null, pen: loadPen() };
   return state;
 }
 
@@ -83,9 +79,39 @@ export function setDoodleTool(tool: 'draw' | 'erase'): void {
   set({ tool });
 }
 
-/** Opens a block full screen, or closes the window with null. */
-export function setFullDoodle(id: string | null): void {
-  set({ fullId: id });
+function sideOf(editor: Editor): string | null {
+  return editor.view.dom.closest('[data-side]')?.getAttribute('data-side') ?? null;
+}
+
+function hasUniqueBlock(editor: Editor, id: string): boolean {
+  let matches = 0;
+  editor.state.doc.descendants((node) => {
+    if (node.type.name === 'doodle' && parseDoodle(node.attrs['text'])?.id === id) matches++;
+  });
+  return matches === 1;
+}
+
+export function setFullDoodle(target: { editor: Editor; id: string; owner?: symbol } | null): void {
+  if (!target) return set({ full: null });
+  const { editor, id, owner } = target;
+  const uniqueAtOpen = hasUniqueBlock(editor, id);
+  set({ full: { editor: new WeakRef(editor), note: editorNote(editor), side: sideOf(editor), id, uniqueAtOpen, owner } });
+}
+
+// A touch insert has no view yet. After a sync remount, only an unambiguous block in the same pane can resume.
+export function claimFullDoodle(editor: Editor, id: string, owner: symbol): void {
+  const full = doodleState().full;
+  if (!full || full.id !== id) return;
+  const source = full.editor.deref();
+  if (source === editor) {
+    if (full.owner) return;
+  } else {
+    // Tiptap detaches the old editor before its delayed destroy runs.
+    if (!full.uniqueAtOpen) return;
+    if (source && !source.isDestroyed && (source.view.dom.isConnected || !hasUniqueBlock(source, id))) return;
+    if (!full.note || editorNote(editor) !== full.note || sideOf(editor) !== full.side) return;
+  }
+  if (hasUniqueBlock(editor, id)) setFullDoodle({ editor, id, owner });
 }
 
 export function setDoodlePen(patch: Partial<DoodlePen>): void {

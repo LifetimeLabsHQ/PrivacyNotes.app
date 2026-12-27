@@ -1,51 +1,28 @@
 /**
- * The look picker of a folder, a tag or a note: a color, an icon, and the one
- * switch that decides whether an open note takes its color as its background.
- * A note target shows the icon grid alone: its color keeps the note menu's
- * own view, which knows "take the tag's or folder's color" and "no color".
- *
- * Tabs: Icon, Logo and Color (a note and a tracker have no Color tab). Icon
- * comes first, because the icon search needs the room: with the colors above
- * it, a phone keyboard left the hits no space at all. Logo is the same grid
- * and search over the brand logos, a catalog of its own that loads with the
- * tab (section 3.6).
- *
- * A window in the middle of the screen; a bottom sheet under `lg`, where the
- * sidebar is a drawer. While a soft keyboard is up, the sheet spans the
- * visible viewport from its top to the keyboard, so the hits stay in view
- * whether or not the browser resizes the page for the keyboard. A pick saves at once and keeps the picker open, so a
- * color and an icon can be set in one visit. Cancel puts back what the
- * picker found; Done, the close button, Escape and a click outside keep the
- * picks, because they are already saved. Picks happen on a
- * click, never on pointer-down, so a finger that starts a scroll in the sheet
- * never picks. Hovering an icon shows it, with its name, in the header: the
- * grid scrolls, and a hover label above a cell would be clipped by it. A
- * query in the search field swaps the groups for one list of hits; with no
- * query, the icons the folders and tags already wear lead as one row.
+ * Keep edits local until Done. Dismissing a picker must not change
+ * another note or overwrite a newer settings register.
  */
-import { useContext, useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type UIEvent } from 'react';
+import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type UIEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
-import { AppWindow, ArrowCounterClockwise, Briefcase, Check, Cube, File, Folder, Globe, Hash, Heartbeat, House, Image, Palette, Shapes, Star, Trash, Upload, X } from '../icons';
+import { AppWindow, ArrowCounterClockwise, Briefcase, Check, Cube, File, Folder, Globe, Hash, Heartbeat, House, Image, Shapes, Star, Trash, Upload, X } from '../icons';
 import type { SpaceDefaultIcon } from '../spaces';
 import { keepTabInside, useWindowFocus } from '../ui/Modal';
 import { ColorSwatchRow } from '../ColorSwatch';
 import { useEscapeToClose } from '../useEscapeToClose';
-import { useIsMobile } from '../useIsMobile';
+import { useIsMobile, useMediaQuery } from '../useIsMobile';
 import {
   folderLookKey,
   isLookColor,
   lookOf,
   NOTES_ON,
-  NOTE_COLOR_CHOICES,
-  NOTE_COLOR_LABEL,
+  NOTE_NO_COLOR,
   type ItemStyles,
-  type LookAttr,
   type LookColor,
-  type NoteColorChoice,
+  type Look,
 } from '../itemStyles';
-import { inkStyle, LooksContext, PathGlyph } from './LookGlyph';
-import { NoteColorExample } from './NoteColorExample';
+import { inkStyle, isLiveLookIcon, LooksContext, PathGlyph } from './LookGlyph';
+import { embeddedIconId, embeddedIconUrl } from '../editorIconSyntax';
 import {
   CUSTOM_ICON_MAX,
   customIconDataUrl,
@@ -61,12 +38,12 @@ import { recentLookIcons, searchLookIcons } from './lookIconSearch';
 import i18n, { activeLocale, ensureLooksLoaded } from '../i18n';
 import { isImeComposing } from '../imeComposing';
 import { isSoftKeyboardDevice } from '../softKeyboard';
-import { HeadlineRule, SETTINGS_HELP, SETTINGS_TRACK, SettingsTabStrip, settingsSegClass, settingsTabClass } from '../settingsUI';
+import { HeadlineRule, SETTINGS_HELP, SettingsTabStrip, settingsTabClass } from '../settingsUI';
 import { useKeyboardRect } from '../useKeyboardOpen';
 import { Switch } from '../Switch';
 import { useProgressiveReveal } from '../useProgressiveReveal';
 import { ListSearchInput } from '../ListSearchInput';
-import { Button, CloseButton, ModalFooter } from '../ui';
+import { Button, CloseButton, ModalFooter, ProMark } from '../ui';
 
 /** The hits from all logos shown under the curated ones; each row of them
  *  may load another shard, so the list stops here. */
@@ -118,8 +95,7 @@ function splitEmojiMeta(raw: string | undefined): [name: string, words: string] 
 }
 
 export interface LookTarget {
-  /** A tracker, note, insert, or space is icon-only: no Color tab. */
-  kind: 'folder' | 'tag' | 'note' | 'tracker' | 'insert' | 'calendar' | 'space';
+  kind: 'folder' | 'tag' | 'note' | 'tracker' | 'insert' | 'calendar' | 'space' | 'column' | 'board' | 'badge' | 'callout';
   /** `folderLookKey(id)`, `tagLookKey(tag)`, `noteLookKey(id)`, `feedLookKey(id)`,
    *  or synthetic `space:draft` for a space icon pick. */
   lookKey: string;
@@ -127,6 +103,8 @@ export interface LookTarget {
   folderId?: string;
   name: string;
   favorite?: boolean;
+  caption?: string;
+  glyph?: { Icon: typeof File; color: string };
   /** Default Phosphor icon when `kind === 'space'`. */
   defaultIcon?: SpaceDefaultIcon;
 }
@@ -135,27 +113,25 @@ export function LookPicker({
   target,
   styles,
   subfolderIds = [],
-  noteColors,
-  onPick,
+  onPick: apply,
   onSubfoldersFollow,
-  onNoteColors,
-  onCancel,
-  onClose,
+  onIconLocked,
+  onCustomLocked,
+  inherited,
+  onClose: close,
 }: {
   target: LookTarget;
   styles: ItemStyles;
-  /** Every folder below a folder target; empty for a tag. */
   subfolderIds?: readonly string[];
-  /** The "Note colors" control of Appearance, shown here because this is
-   *  where a color is chosen. */
-  noteColors: NoteColorChoice;
-  onPick: (patch: Partial<Record<LookAttr, string | null>>) => void;
-  /** The subfolder switch: on copies the folder's color to every folder
-   *  below it, off clears those copies. */
+  onPick: (patch: Partial<Look>) => void;
   onSubfoldersFollow?: (on: boolean) => void;
-  onNoteColors: (next: NoteColorChoice) => void;
-  /** Undo every pick of this visit. The picker closes itself after it. */
-  onCancel: () => void;
+  onIconLocked?: () => void;
+  onCustomLocked?: () => void;
+  inherited?: {
+    color?: { value: LookColor; source: string };
+    icon?: { value: string; source: string };
+    accent: boolean;
+  };
   onClose: () => void;
 }) {
   const { t } = useTranslation('looks');
@@ -170,15 +146,46 @@ export function LookPicker({
   const gridRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const { customIcons = {}, onCustomIconsChange } = useContext(LooksContext);
-  const iconOnly = target.kind === 'note' || target.kind === 'tracker' || target.kind === 'insert' || target.kind === 'space';
-  const showCustomTab = target.kind !== 'insert' && !!onCustomIconsChange;
-  const [tab, setTab] = useState<'icon' | 'logo' | 'emoji' | 'custom' | 'color'>(() => {
-    const current = lookOf(styles, target.lookKey).icon;
-    if (showCustomTab && isCustomIconId(current)) return 'custom';
-    return isEmojiId(current) ? 'emoji' : isLogoId(current) ? 'logo' : 'icon';
-  });
+  const { customIcons: savedIcons, onCustomIconsChange } = useContext(LooksContext);
+  const [edits, setEdits] = useState<Record<string, string | null>>({});
+  const editedIcons = useCallback((prev: import('../customIcons').CustomIcons) => {
+    let next = prev;
+    for (const [id, url] of Object.entries(edits)) {
+      next = url ? saveCustomIcon(next, id, url) : deleteCustomIcon(next, id);
+    }
+    return next;
+  }, [edits]);
+  const customIcons = useMemo(() => editedIcons(savedIcons ?? {}), [savedIcons, editedIcons]);
+  const iconOnly = target.kind === 'insert' || target.kind === 'space' || target.kind === 'board';
+  const inText = ['insert', 'badge', 'callout', 'board', 'column'].includes(target.kind);
+  const withNotes = target.kind === 'tag' || target.kind === 'folder';
+  const [patch, setPatch] = useState<Partial<Look>>({});
+  const [followDraft, setFollow] = useState<boolean>();
+  const initial = lookOf(styles, target.lookKey);
+  const look = { ...initial, ...patch };
+  const embedded = embeddedIconUrl(look.icon);
+  const ownIcon = look.icon && isLiveLookIcon(look.icon, customIcons) ? look.icon : null;
+  const selectedIcon = ownIcon ?? inherited?.icon?.value;
+  const [tab, setTab] = useState<'icon' | 'logo' | 'emoji' | 'custom'>(() =>
+    isCustomIconId(selectedIcon) || embedded ? 'custom' : isEmojiId(selectedIcon) ? 'emoji' : isLogoId(selectedIcon) ? 'logo' : 'icon');
+  const lockUpload = onIconLocked ?? onCustomLocked;
+  function onPick(change: Partial<Look>) {
+    if (target.kind === 'tracker' && change.color === null) change = { ...change, color: 'gray' };
+    if (change.icon !== undefined && onIconLocked) return onIconLocked();
+    if (isCustomIconId(change.icon) && onCustomLocked) return onCustomLocked();
+    setPatch(prev => ({ ...prev, ...change }));
+  }
   const [customBusy, setCustomBusy] = useState(false);
+  const upload = useRef(0);
+  const cancelUpload = useCallback(() => { upload.current++; }, []);
+  useLayoutEffect(() => {
+    setCustomBusy(false);
+    return cancelUpload;
+  }, [target.lookKey, cancelUpload]);
+  function onClose() {
+    cancelUpload();
+    close();
+  }
   const [customError, setCustomError] = useState<string | null>(null);
   const [customRemoveMode, setCustomRemoveMode] = useState(false);
   const [customDragOver, setCustomDragOver] = useState(false);
@@ -198,6 +205,7 @@ export function LookPicker({
   const [query, setQuery] = useState('');
   const logoIndex = useLogoIndex(tab === 'logo' && (!!query.trim() || browseAll || wornOther));
   const keyboard = useKeyboardRect(isSheet);
+  const compact = useMediaQuery('(max-height: 600px)') || (keyboard !== null && keyboard.height < 320);
   const [hoverIcon, setHoverIcon] = useState<string | null>(null);
   // The names load with the picker (i18n.ts, ensureLooksLoaded); the state
   // redraws it once they are in.
@@ -236,8 +244,8 @@ export function LookPicker({
     return () => cancelAnimationFrame(id);
   }, [tab, emojiCatalog, emojiAll]);
   useEffect(() => {
-    if (bodyRef.current) bodyRef.current.scrollTop = 0;
-  }, [tab]);
+    if (!compact && bodyRef.current) bodyRef.current.scrollTop = 0;
+  }, [tab, compact]);
 
   // Escape clears a query first, and closes the picker after that.
   useEscapeToClose(() => (query ? setQuery('') : onClose()));
@@ -255,36 +263,57 @@ export function LookPicker({
     },
   };
 
-  const look = lookOf(styles, target.lookKey);
-  const ownColor: LookColor | null = isLookColor(look.color) ? look.color : null;
-  // On when every folder below shows this folder's color (subfoldersFollow).
-  const follow =
-    ownColor !== null &&
-    subfolderIds.length > 0 &&
-    subfolderIds.every((id) => lookOf(styles, folderLookKey(id)).color === ownColor);
+  const ownColor = isLookColor(look.color) ? look.color : null;
+  const inheritedColor = look.color === null ? inherited?.color : undefined;
+  const color = ownColor ?? inheritedColor?.value ?? null;
+  const initialFollow = initial.color !== null && subfolderIds.length > 0 &&
+    subfolderIds.every((id) => lookOf(styles, folderLookKey(id)).color === initial.color);
+  const follow = followDraft ?? initialFollow;
+
+  function done() {
+    const changes: Partial<Look> = {};
+    for (const key of Object.keys(patch) as (keyof Look)[]) {
+      if (look[key] !== initial[key]) changes[key] = look[key];
+    }
+    if (changes.icon !== undefined && onIconLocked) return onIconLocked();
+    if (lockUpload && (isCustomIconId(changes.icon) || Object.keys(edits).length)) return lockUpload();
+    if (inText && isCustomIconId(changes.icon)) {
+      const url = customIconDataUrl(customIcons, changes.icon);
+      if (!url) return;
+      changes.icon = embeddedIconId(url);
+    }
+    if (Object.keys(edits).length) onCustomIconsChange?.(editedIcons);
+    if (Object.keys(changes).length) apply(changes);
+    if (follow !== initialFollow && ownColor) onSubfoldersFollow?.(follow);
+    onClose();
+  }
 
   // Straight into the search field where a keyboard is already out; a phone
   // would otherwise raise its keyboard over the icons on open.
   useEffect(() => {
-    if (tab !== 'color' && tab !== 'custom' && !isSoftKeyboardDevice()) searchRef.current?.focus({ preventScroll: true });
+    if (tab !== 'custom' && !isSoftKeyboardDevice()) searchRef.current?.focus({ preventScroll: true });
     if (tab !== 'custom') setCustomRemoveMode(false);
   }, [tab]);
 
   async function handleCustomFiles(files: FileList | File[] | null) {
-    if (!files || files.length === 0 || !onCustomIconsChange) return;
+    if (!files || files.length === 0) return;
+    if (lockUpload) return lockUpload();
     const remaining = CUSTOM_ICON_MAX - customList.length;
     if (remaining <= 0) {
       setCustomError(t('customLimit', { max: CUSTOM_ICON_MAX }));
       return;
     }
+    // A drop's FileList is only readable during the event.
+    const batch = [...files].slice(0, remaining);
+    const generation = ++upload.current;
     setCustomBusy(true);
     setCustomError(null);
     try {
       const { processCustomIcon, CustomIconError } = await import('./customIconProcess');
-      const batch = [...files].slice(0, remaining);
       const added: { id: string; dataUrl: string }[] = [];
       let lastError: string | null = null;
       for (const file of batch) {
+        if (generation !== upload.current) return;
         try {
           const dataUrl = await processCustomIcon(file);
           added.push({ id: newCustomIconId(), dataUrl });
@@ -298,24 +327,23 @@ export function LookPicker({
                 : t('customErrorDecode');
         }
       }
+      if (generation !== upload.current) return;
       if (added.length > 0) {
-        onCustomIconsChange((prev) => {
-          let next = prev;
-          for (const item of added) next = saveCustomIcon(next, item.id, item.dataUrl);
-          return next;
-        });
+        setEdits(prev => ({ ...prev, ...Object.fromEntries(added.map(item => [item.id, item.dataUrl])) }));
         onPick({ icon: customIconLookId(added[0]!.id) });
       }
       if (lastError) setCustomError(lastError);
     } finally {
-      setCustomBusy(false);
-      if (fileInputRef.current) fileInputRef.current.value = '';
+      if (generation === upload.current) {
+        setCustomBusy(false);
+        if (fileInputRef.current) fileInputRef.current.value = '';
+      }
     }
   }
 
   function handleRemoveCustom(id: string) {
-    if (!onCustomIconsChange) return;
-    onCustomIconsChange((prev) => deleteCustomIcon(prev, id));
+    if (lockUpload) return lockUpload();
+    setEdits(prev => ({ ...prev, [id]: null }));
     const removedLookId = customIconLookId(id);
     if (look.icon === removedLookId) onPick({ icon: null });
     if (hoverIcon === removedLookId) setHoverIcon(null);
@@ -329,7 +357,7 @@ export function LookPicker({
   }
 
   function iconName(id: string): string {
-    if (isCustomIconId(id)) return t('customIcon');
+    if (isCustomIconId(id) || embeddedIconUrl(id)) return t('customIcon');
     if (isEmojiId(id)) {
       const idx = emojiCatalog?.LOOK_EMOJI_INDEX.get(id);
       if (idx !== undefined) {
@@ -431,15 +459,15 @@ export function LookPicker({
     return emojiChar(id) ?? (isLogoId(id) ? logoPaths(id) : iconPaths?.[id]);
   };
 
-  const previewIcon = hoverIcon ?? look.icon;
+  const previewIcon = hoverIcon ?? selectedIcon;
   const previewPaths = useLookPaths(previewIcon, customIcons);
   const DefaultGlyph = target.kind === 'folder'
     ? Folder
     : target.kind === 'note'
-      ? File
+      ? target.glyph?.Icon ?? File
       : target.kind === 'tracker'
         ? Heartbeat
-        : target.kind === 'insert'
+        : inText
           ? Shapes
           : target.kind === 'calendar'
             ? Globe
@@ -451,20 +479,16 @@ export function LookPicker({
     : target.kind === 'folder'
       ? t('captionFolder')
       : target.kind === 'note'
-        ? t('notes:newMenu.note')
+        ? target.caption ?? t('notes:newMenu.note')
         : target.kind === 'tracker'
           ? t('captionTracker')
-          : target.kind === 'insert'
+          : inText
             ? ''
             : target.kind === 'calendar'
               ? tShell('tagsRail.calendar')
               : target.kind === 'space'
                 ? tShell('spaces.label')
                 : t('captionTag');
-  // A note's color belongs to the note menu, so its reset leaves the color.
-  const reset: Partial<Record<LookAttr, null>> = iconOnly ? { icon: null } : { icon: null, color: null, notes: null };
-  const resettable = iconOnly ? !!look.icon : !!look.icon || !!look.color;
-
   /** Arrow keys walk the grid by position, across the group headings. */
   function onGridKeyDown(e: KeyboardEvent<HTMLDivElement>) {
     const list = [...(gridRef.current?.querySelectorAll<HTMLButtonElement>('[data-look-icon]') ?? [])];
@@ -539,84 +563,71 @@ export function LookPicker({
 
   const header = (
     <div className="flex items-center gap-3">
-      <span
-        className="w-10 h-10 rounded-lg flex items-center justify-center shrink-0 border border-divider bg-surface-2"
-        style={ownColor ? { background: `var(--pn-label-${ownColor}-tint)` } : undefined}
-      >
-        {previewPaths ? (
-          <PathGlyph
-            paths={previewPaths}
-            size={24}
-            className={ownColor ? undefined : 'text-label'}
-            style={inkStyle(ownColor)}
-          />
-        ) : (
-          <DefaultGlyph
-            size={24}
-            weight={target.kind === 'tag' && target.favorite ? 'fill' : undefined}
-            className={ownColor ? undefined : 'text-label'}
-            style={inkStyle(ownColor)}
-            aria-hidden="true"
-          />
-        )}
-      </span>
-      <div className="min-w-0 flex-1">
-        <p className="text-body font-medium text-pn truncate" dir="auto">
-          {target.kind === 'tag' ? `#${target.name}` : target.name}
-        </p>
-        <p className="text-meta text-pn-muted truncate" aria-live="polite">{caption}</p>
+      <div className="flex min-w-0 flex-1 items-center gap-3 rounded-lg py-1"
+        style={target.kind === 'note' && color ? (inheritedColor && inherited?.accent
+          ? { borderInlineStart: `3px solid var(--pn-label-${color}-ink)`, paddingInlineStart: 6 }
+          : { background: `var(--pn-label-${color}-tint)`, paddingInlineStart: 6 }) : undefined}>
+        <span
+          className="w-10 h-10 rounded-lg flex items-center justify-center shrink-0 border border-divider bg-surface-2"
+          style={color && target.kind !== 'note' ? { background: `var(--pn-label-${color}-tint)` } : undefined}
+        >
+          {previewPaths ? (
+            <PathGlyph
+              paths={previewPaths}
+              size={24}
+              className={target.glyph?.color ?? (color ? undefined : 'text-label')}
+              style={target.glyph ? undefined : inkStyle(color)}
+            />
+          ) : (
+            <DefaultGlyph
+              size={24}
+              weight={target.kind === 'tag' && target.favorite ? 'fill' : undefined}
+              className={target.glyph?.color ?? (color ? undefined : 'text-label')}
+              style={target.glyph ? undefined : inkStyle(color)}
+              aria-hidden="true"
+            />
+          )}
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="text-body font-medium text-pn truncate" dir="auto">
+            {target.kind === 'tag' ? `#${target.name}` : target.name}
+          </p>
+          <p className="text-meta text-pn-muted truncate" aria-live="polite">{caption}</p>
+        </div>
       </div>
-      {target.kind !== 'insert' && <button
-        type="button"
-        onClick={() => onPick(reset)}
-        disabled={!resettable}
-        className="shrink-0 inline-flex items-center gap-1 text-small font-medium px-2 py-1 rounded-md text-accent hover:bg-accent/10 disabled:opacity-40 disabled:hover:bg-transparent transition"
-      >
-        <ArrowCounterClockwise aria-hidden="true" />
-        {t('useDefault')}
-      </button>}
       <CloseButton onClick={onClose} className="shrink-0" />
     </div>
   );
 
-  // A folder or tag icon can show on its notes: on the Icon, Logo, Emoji and
-  // Custom tabs, pinned above the footer so the scrolling grid never hides it.
-  // Off and greyed while there is no icon to show.
-  const onNotesSwitch = !iconOnly && target.kind !== 'calendar' && tab !== 'color' && (
+  // A folder or tag needs a live icon before it can be shown on its items.
+  const onNotesSwitch = withNotes && (
+    <>
+    {onSubfoldersFollow && subfolderIds.length > 0 && (
+      <Switch className="shrink-0 border-t border-divider px-4 py-2"
+        label={t('applyToSubfolders')} checked={!!ownColor && follow} disabled={!ownColor} onChange={setFollow} />
+    )}
     <Switch
       className="shrink-0 border-t border-divider px-4 py-2.5"
       label={t(target.kind === 'folder' ? 'applyToFolderItems' : 'applyToTagItems')}
-      checked={!!look.icon && look.notes === NOTES_ON}
-      disabled={!look.icon}
+      checked={!!ownIcon && look.notes === NOTES_ON}
+      disabled={!ownIcon}
       onChange={(on) => onPick({ notes: on ? NOTES_ON : null })}
     />
+    </>
   );
 
   const footer = (
     <div className="shrink-0 border-t border-divider px-4 pt-1">
       <ModalFooter>
-        <Button
-          action="cancel"
-          onClick={() => {
-            onCancel();
-            onClose();
-          }}
-        />
-        <Button action="done" onClick={onClose} />
+        <Button action="cancel" onClick={onClose} />
+        <Button action="done" disabled={customBusy || (target.kind === 'insert' && !look.icon)} onClick={done} />
       </ModalFooter>
     </div>
   );
 
-  const tabIds: readonly ('icon' | 'logo' | 'emoji' | 'custom' | 'color')[] = iconOnly
-    ? showCustomTab
-      ? ['icon', 'logo', 'emoji', 'custom']
-      : ['icon', 'logo', 'emoji']
-    : showCustomTab
-      ? ['icon', 'logo', 'emoji', 'custom', 'color']
-      : ['icon', 'logo', 'emoji', 'color'];
-
+  const tabIds = ['icon', 'logo', 'emoji', 'custom'] as const;
   const tabs = (
-    <SettingsTabStrip role="tablist" aria-label={tShell('looks.menu')} className="mt-3">
+    <SettingsTabStrip role="tablist" aria-label={t('icon')} className="mt-1">
       {tabIds.map((id) => {
         const TabGlyph =
           id === 'icon'
@@ -625,9 +636,7 @@ export function LookPicker({
               ? AppWindow
               : id === 'custom'
                 ? Image
-                : id === 'color'
-                  ? Palette
-                  : null;
+                : null;
         const preload = id === 'logo' ? preloadLookLogos : id === 'emoji' ? preloadLookEmojis : undefined;
         const label =
           id === 'logo'
@@ -639,93 +648,53 @@ export function LookPicker({
             type="button"
             role="tab"
             aria-selected={tab === id}
-            onClick={() => setTab(id)}
+            onClick={() => { setTab(id); setQuery(''); setHoverIcon(null); }}
             onPointerEnter={preload}
             onPointerDown={preload}
             onFocus={preload}
             className={settingsTabClass(tab === id)}
           >
             {TabGlyph ? <TabGlyph size={16} aria-hidden="true" /> : <PathGlyph paths={EMOJI_TAB_PATHS} size={16} />}
-            <span>{label}</span>
+            <span>{label}</span>{id === 'custom' && onCustomLocked && <ProMark />}
           </button>
         );
       })}
     </SettingsTabStrip>
   );
 
-  const colorSection = (
-    <>
-      <div className="mt-4">
-        <ColorSwatchRow
-          selected={ownColor ?? 'none'}
-          noneLabel={tShell('noteOptionsMenu.colorNone')}
-          colorLabel={(c) => tEditor(`color.names.${c}`)}
-          labelSide="below"
-          onPick={(c) => onPick({ color: c })}
-        />
+  const reset = (attr: 'icon' | 'color') => (
+    <button type="button" className="ms-auto inline-flex shrink-0 items-center gap-1 text-small font-medium px-1 py-1 rounded-md text-accent hover:bg-accent/10"
+      aria-label={t(attr) + ', ' + t('useDefault')}
+      onClick={() => onPick(attr === 'icon' ? { icon: null, ...(withNotes ? { notes: null } : {}) } : { color: null })}>
+      <ArrowCounterClockwise aria-hidden="true" />{t('useDefault')}
+    </button>
+  );
+  const colorSection = !iconOnly && (
+    <div className="py-1.5 border-b border-divider">
+      <div className="flex items-center gap-2 min-h-8 text-compact font-medium">
+        {t('color')}
+        <span className="text-meta text-pn-muted truncate">{inheritedColor?.source ??
+          (ownColor ? tEditor(`color.names.${ownColor}`) : tShell('noteOptionsMenu.colorNone'))}</span>
+        {look.color !== null && !(target.kind === 'tracker' && look.color === 'gray') && reset('color')}
       </div>
-      {/* A calendar's color marks its events only: no note setting. */}
-      {target.kind !== 'calendar' && <div className="mt-3 border-t border-divider divide-y divide-divider">
-        {onSubfoldersFollow && subfolderIds.length > 0 && (
-          <Switch
-            className="py-2.5"
-            label={t('applyToSubfolders')}
-            checked={follow}
-            disabled={!ownColor}
-            onChange={onSubfoldersFollow}
-          />
-        )}
-        {/* One setting for every folder and tag, shown here because this is
-            where a color is chosen. The heading says so, because inside one
-            tag's picker it otherwise reads as a setting of that tag, and the
-            example shows the picked color under the chosen option. */}
-        <div className="py-2.5">
-          <p className="text-body font-medium flex items-center gap-1.5">
-            <Globe className="shrink-0 text-pn-muted" aria-hidden="true" />
-            {tSettings('appearance.noteColorsPickerTitle')}
-          </p>
-          <p className={`${SETTINGS_HELP} mt-0.5`}>{tSettings('appearance.noteColorsDesc')}</p>
-          {/* The options fill the narrow window at every width. */}
-          <div className={`mt-2 ${SETTINGS_TRACK} [&>button]:flex-1`} role="group" aria-label={tSettings('appearance.noteColorsTitle')}>
-            {NOTE_COLOR_CHOICES.map((c) => (
-              <button
-                key={c}
-                type="button"
-                onClick={() => onNoteColors(c)}
-                aria-pressed={noteColors === c}
-                className={settingsSegClass(noteColors === c)}
-              >
-                {tSettings(NOTE_COLOR_LABEL[c])}
-              </button>
-            ))}
-          </div>
-          {/* Always shown, so the choice can be seen before a color is
-              picked: with no color yet, it draws the sample's own green. */}
-          <div className="mt-2 rounded-md bg-track p-2">
-            <NoteColorExample
-              choice={noteColors}
-              color={ownColor ?? 'green'}
-              title={tSettings('appearance.noteColorsExampleTitle')}
-              source={
-                <>
-                  {target.kind === 'folder' ? (
-                    <Folder weight="fill" style={inkStyle(ownColor ?? 'green')} aria-hidden="true" />
-                  ) : (
-                    <Hash style={inkStyle(ownColor ?? 'green')} aria-hidden="true" />
-                  )}
-                  <span className="truncate">{target.name}</span>
-                </>
-              }
-            />
-          </div>
-        </div>
-      </div>}
-    </>
+      <div className="py-1 px-1 [&>div]:flex-wrap">
+        <ColorSwatchRow selected={inheritedColor ? null : ownColor ?? 'none'} inherited={inheritedColor?.value ?? null}
+          noneLabel={target.kind === 'tracker' ? undefined : tShell('noteOptionsMenu.colorNone')} colorLabel={c => tEditor(`color.names.${c}`)}
+          labelSide="below" onPick={c => onPick({ color: c ?? (target.kind === 'note' ? NOTE_NO_COLOR : null) })} />
+      </div>
+    </div>
+  );
+  const iconHeading = target.kind !== 'insert' && (
+    <div className="flex items-center gap-2 min-h-8 mt-1 text-compact font-medium">
+      {t('icon')}{onIconLocked && <ProMark />}
+      <span className="text-meta text-pn-muted truncate">{ownIcon ? iconName(ownIcon) : inherited?.icon?.source}</span>
+      {look.icon && !onIconLocked && reset('icon')}
+    </div>
   );
 
   function iconButton(id: string) {
     if (!shown) return null;
-    const pressed = look.icon === id;
+    const pressed = selectedIcon === id;
     return (
       <button
         key={id}
@@ -826,7 +795,7 @@ export function LookPicker({
         if (!atCustomCap && !customBusy) setCustomDragOver(true);
       }}
       onDragLeave={(e) => {
-        if (e.currentTarget === e.target) setCustomDragOver(false);
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setCustomDragOver(false);
       }}
       onDrop={onCustomDrop}
     >
@@ -840,6 +809,7 @@ export function LookPicker({
         }`}
       >
         <input
+          onClick={e => { if (lockUpload) { e.preventDefault(); lockUpload(); } }}
           ref={fileInputRef}
           type="file"
           accept="image/png,image/jpeg,image/webp,image/gif,image/bmp,image/svg+xml,image/x-icon,image/vnd.microsoft.icon,.png,.jpg,.jpeg,.webp,.gif,.bmp,.svg,.ico"
@@ -876,7 +846,7 @@ export function LookPicker({
             <HeadlineRule />
             <Button
               icon={customRemoveMode ? <Check aria-hidden="true" /> : <Trash aria-hidden="true" />}
-              onClick={() => setCustomRemoveMode((v) => !v)}
+              onClick={() => lockUpload ? lockUpload() : setCustomRemoveMode(v => !v)}
             >
               {customRemoveMode ? tCommon('actions.done') : tCommon('actions.remove')}
             </Button>
@@ -889,7 +859,7 @@ export function LookPicker({
             className={customGrid}
           >
             {customList.map((item) => {
-              const pressed = look.icon === item.lookId;
+              const pressed = selectedIcon === item.lookId || embedded === item.dataUrl;
               return (
                 <button
                   key={item.id}
@@ -931,27 +901,42 @@ export function LookPicker({
   );
 
   const dialogLabel = iconOnly ? t('icon') : tShell('looks.menu');
-  const top = (
+  // In landscape, let the controls scroll with the results. Keeping the same
+  // input mounted preserves focus when the soft keyboard changes the height.
+  const scroll = { ref: bodyRef, onScroll: onBodyScroll };
+  const content = (
     <>
-      {header}
-      {tabs}
-      {tab !== 'color' && tab !== 'custom' && searchField}
-      {emojiGroupBar}
+      <div className={compact ? 'min-h-0 flex-1 overflow-y-auto overscroll-contain' : 'contents'}
+        {...(compact && scroll)}>
+        <div className={`px-4 shrink-0 ${keyboard ? 'pt-3' : isSheet ? '' : 'pt-4'}`}>
+          {!keyboard && <>{header}{colorSection}{compact && onNotesSwitch}{iconHeading}</>}
+          {tabs}
+          {tab !== 'custom' && searchField}
+          {emojiGroupBar}
+        </div>
+        <div className={`px-4 pt-1 pb-3 ${compact ? '' : 'overflow-y-auto min-h-0 flex-1 overscroll-contain'}`}
+          {...(!compact && scroll)}>
+          {tab === 'custom' ? customSection : grid}
+        </div>
+        {!compact && !keyboard && onNotesSwitch}
+      </div>
+      {footer}
     </>
   );
-  const body = tab === 'color' ? colorSection : tab === 'custom' ? customSection : grid;
 
+  // A locked choice opens the upgrade dialog at 55. Keep the draft underneath.
+  const layer = lockUpload ? 'z-50' : 'z-[60]';
   if (isSheet) {
     return createPortal(
       <>
         {/* Nearly the whole screen, and a fixed height, so a search with few
             hits does not shrink the sheet under the finger. */}
-        <div className="fixed inset-0 z-[60] bg-black/30 dark:bg-black/50" {...backdropProps} />
+        <div className={`fixed inset-0 ${layer} bg-black/30 dark:bg-black/50`} {...backdropProps} />
         <div
           ref={panelRef}
           role="dialog"
           aria-label={dialogLabel}
-          className={`fixed inset-x-0 z-[60] flex flex-col bg-surface-1 border-divider ${
+          className={`fixed inset-x-0 ${layer} flex flex-col bg-surface-1 border-divider ${
             keyboard
               ? 'border-b rounded-b-xl pb-2'
               : 'bottom-0 h-[calc(100dvh-var(--pn-safe-top)-1rem)] border-t rounded-t-xl pb-[max(0.75rem,var(--pn-safe-bottom))]'
@@ -961,11 +946,7 @@ export function LookPicker({
           {!keyboard && (
             <div className="w-8 h-1 bg-pn-muted/35 rounded-full mx-auto mt-3 mb-3 shrink-0" />
           )}
-          <div className={`px-4 shrink-0 ${keyboard ? 'pt-3' : ''}`}>{top}</div>
-          <div ref={bodyRef} className="px-4 pt-1 pb-2 overflow-y-auto min-h-0 flex-1 overscroll-contain" onScroll={onBodyScroll}>{body}</div>
-          {/* Done is the close button, which stays in the header. */}
-          {!keyboard && onNotesSwitch}
-          {!keyboard && footer}
+          {content}
         </div>
       </>,
       document.body,
@@ -976,7 +957,7 @@ export function LookPicker({
   // must not make it jump. The grid is always taller than the panel.
   return createPortal(
     <div
-      className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/30 dark:bg-black/50"
+      className={`fixed inset-0 ${layer} flex items-center justify-center p-4 bg-black/30 dark:bg-black/50`}
       {...backdropProps}
     >
       <div
@@ -988,10 +969,7 @@ export function LookPicker({
         onKeyDown={(e) => keepTabInside(e, panelRef.current)}
         className="w-[540px] max-w-[calc(100vw-32px)] h-[min(640px,calc(100dvh-32px))] flex flex-col bg-surface-1 border border-divider rounded-xl shadow-xl pb-3 outline-none"
       >
-        <div className="px-4 pt-4 shrink-0">{top}</div>
-        <div ref={bodyRef} className="px-4 pt-1 pb-3 overflow-y-auto min-h-0 flex-1 overscroll-contain" onScroll={onBodyScroll}>{body}</div>
-        {onNotesSwitch}
-        {footer}
+        {content}
       </div>
     </div>,
     document.body,

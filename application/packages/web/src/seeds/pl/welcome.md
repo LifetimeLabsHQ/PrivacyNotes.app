@@ -72,7 +72,7 @@ Naciśnij `/` w dowolnej notatce, aby wstawić blok. Naciśnij `⌘K`, aby dotrz
 > - **Kalendarz** - dzień, tydzień i miesiąc, numery tygodni i subskrypcje Webcal.
 > - **Kontakty** - urodziny, zdjęcia oraz import i eksport vCard.
 > - **Zakładki** - prywatne ikony stron, import z przeglądarki i wyszukiwarka duplikatów.
-> - **Pulpit** - widżety, które sam układasz, i przestrzenie, z których każda ma własne foldery i motyw.
+> - **Pulpit** - widżety, które układasz po swojemu, i przestrzenie, z których każda ma własne foldery i motyw.
 
 > [!fold]+ Dostępne z każdego miejsca
 > - :icon[lightning] **Ninja** (`⌘K`) - przejdź gdziekolwiek, uruchom polecenie albo wpisz zwykłe słowa: `Dentysta pt 15:00 1h przed` albo `mleko, jajka >> zakupy`. Rozumie składnię Todoist, TickTick, Things, Obsidian i todo.txt. Globalny skrót klawiszowy otwiera go z każdej aplikacji na komputerze, nawet z zasobnika systemowego.
@@ -82,13 +82,13 @@ Naciśnij `/` w dowolnej notatce, aby wstawić blok. Naciśnij `⌘K`, aby dotrz
 > - :icon[desktop] **Komputer** - otwieraj przy logowaniu, działaj w zasobniku i otwieraj pliki `.md` w PrivacyNotes.
 
 > [!fold]+ Wtyczki na urządzeniu
-> Każdą pobierzesz w Ustawienia > Do pobrania. Działa na twoim urządzeniu, bez chmury.
+> Każdą pobierzesz w Ustawienia > Aplikacje i wtyczki > Zarządzaj wtyczkami. Działa na twoim urządzeniu, bez chmury.
 >
 > - **Inteligentne powiązania** (Pro) - powiązane notatki według znaczenia, sugestie tagów i folderów oraz wyszukiwarka zduplikowanych notatek i zakładek.
 > - **Tekst na obrazach** (Pro) - OCR zdjęć i zeskanowanych plików PDF, w pismach łacińskim, CJK, cyrylicy, arabskim, tajskim i koreańskim.
-> - **Zeskanuj stronę** (Free) - znajduje rogi, prostuje stronę i oczyszcza papier, jako zdjęcie albo PDF.
+> - **Zeskanuj stronę** (Darmowe) - znajduje rogi, prostuje stronę i oczyszcza papier, jako zdjęcie albo PDF.
 > - **Tłumaczenie notatek** (Pro) - całe notatki, offline, z nienaruszonym Markdownem, linkami, kodem i wzorami.
-> - **Mowa na tekst** (Free) - transkrybuje nagrania do godziny.
+> - **Mowa na tekst** (Darmowe) - transkrybuje nagrania do godziny.
 > - **Usuwanie szumu** (Pro) - oczyszcza nagranie głosu, z możliwością cofnięcia.
 
 > [!fold]+ Import, eksport, kopia zapasowa
@@ -96,7 +96,7 @@ Naciśnij `/` w dowolnej notatce, aby wstawić blok. Naciśnij `⌘K`, aby dotrz
 > - **Eksport** do Markdown, HTML, JSON, PNG albo PDF. Kalendarze wychodzą jako `.ics`, kontakty jako `.vcf`, zakładki jako `.html`, miejsca i ślady jako `.geojson`, dane trackerów jako CSV.
 > - **Automatyczne kopie zapasowe** - zaszyfrowane, według harmonogramu, z ochroną przed kopią, która nagle się kurczy.
 > - **Kopia zapasowa ustawień** - zapisz, przywróć albo zresetuj same ustawienia.
-> - **Własna pamięć** (Beta) - trzymaj zaszyfrowane notatki i pliki w pamięci, którą sam prowadzisz.
+> - **Własna pamięć** (Beta) - trzymaj zaszyfrowane notatki i pliki w pamięci, którą prowadzisz samodzielnie.
 
 > [!fold]+ Dopasuj do siebie
 > - **Motywy** - wbudowane, zespołowe i od społeczności, niektóre z własną ikoną aplikacji, śniegiem albo fajerwerkami. Zbuduj własny w kreatorze motywów i udostępnij go jako kod `pn1:`.
@@ -105,7 +105,7 @@ Naciśnij `/` w dowolnej notatce, aby wstawić blok. Naciśnij `⌘K`, aby dotrz
 > - **Pismo** - własne czcionki, rozmiar tekstu, interlinia i szerokość edytora.
 > - **Kolory** - kolor i ikona dla każdego folderu i tagu.
 > - **Skróty klawiszowe** - do pisania, rysowania i Ninja, ze skrótami jednoklawiszowymi i ściągą do wydruku.
-> - **Język** - aplikacja mówi twoim językiem. Wybierz go w Ustawienia > Język.
+> - **Język** - aplikacja mówi twoim językiem. Wybierz go w Ustawienia > To urządzenie > Język.
 
 &nbsp;
 
@@ -121,12 +121,12 @@ Otwórz jedno: [[Tokyo Trip Mind Map]] · [[How Encryption Works]] · [[Morning 
 
 ## :icon[check-circle] Zadania
 
-- [ ] Zapisz swoją frazę odzyskiwania, w **Ustawienia > Bezpieczeństwo > Fraza** :p[1] :remind[{{day+1}} 09:00]
+- [ ] Zapisz swoją frazę odzyskiwania, w **Ustawienia > Prywatność i bezpieczeństwo > Fraza** :p[1] :remind[{{day+1}} 09:00]
 - [ ] Przenieś tu swoje stare notatki :p[2] :remind[{{day+2}}..{{day+4}} 09:00]
   - [ ] Naciśnij Tab, aby zrobić podzadanie
 - [ ] Przegląd tygodnia :p[3] :remind[{{day+7}} 09:00 weekly]
 - [ ] Odhacz mnie, aby zobaczyć animację pola wyboru
-- [ ] Mnie też. Wybierz ulubione albo wyłącz je w Ustawienia > Zadania > Pola wyboru
+- [ ] Mnie też. Wybierz ulubione albo wyłącz je w Ustawienia > Zadania
 - [x] Otwórz swoją prywatną przestrzeń :done[{{day+0}} 09:00]
 
 > [!fold|completed]- Ukończone
@@ -177,8 +177,8 @@ Kliknij strzałkę w nagłówku, aby sortować. Przeciągnij krawędź kolumny, 
 
 | Funkcja | Obszar | Plan |
 | ------------------ | :------: | ------: |
-| Szyfrowanie na twoim urządzeniu | Rdzeń | Free |
-| Mapy myśli i tablice na Płótnie | Wizualne | Free |
+| Szyfrowanie na twoim urządzeniu | Rdzeń | Darmowy |
+| Mapy myśli i tablice na Płótnie | Wizualne | Darmowy |
 | Edytor PDF | Pliki | Pro |
 <!-- table-fill: r0=blue -->
 
@@ -274,7 +274,7 @@ Jedno stuknięcie dziennie. Wzorce pojawiają się same.
 
 > [!fold]+ Więcej w Samopoczuciu
 > - **Statystyki** - otwórz je ze stopki: serie pisania i check-inów, kamienie milowe, rok rytmu w jednym spojrzeniu.
-> - **Rok w pikselach** i **Tydzień w skrócie**.
+> - **Rok w pikselach** i **Podsumowanie tygodnia**.
 > - **Wzorce** - co zwykle idzie w parze z dobrym dniem, tego samego dnia i następnego.
 > - **Trackery** - nastrój, sen, energia i więcej, a do tego nawyki, własne trackery i czynniki.
 > - Synchronizacja z **Apple Health i Health Connect**.

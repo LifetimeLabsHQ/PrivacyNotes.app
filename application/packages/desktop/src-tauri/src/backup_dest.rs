@@ -233,14 +233,20 @@ mod folder {
             let run = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_nanos());
             partial = dest.join(run_partial_name(device, std::process::id(), run));
         }
-        let written = (|| {
-            let mut to = fs::OpenOptions::new().write(true).create_new(true).open(&partial)?;
-            io::copy(&mut from, &mut to)?;
-            to.sync_all()?;
-            drop(to);
-            fs::rename(&partial, &target)
-        })();
+        let mut to = fs::OpenOptions::new().write(true).create_new(true).open(&partial).map_err(|e| dest_code(&e))?;
+        let written = io::copy(&mut from, &mut to).and_then(|_| to.sync_all());
+        drop(to);
         if let Err(error) = written {
+            let _ = fs::remove_file(&partial);
+            return Err(dest_code(&error));
+        }
+        // Only a collision at the final name warrants a different backup name.
+        if let Err(error) = fs::OpenOptions::new().write(true).create_new(true).open(&target) {
+            let _ = fs::remove_file(&partial);
+            return Err(if error.kind() == io::ErrorKind::AlreadyExists { "occupied".to_owned() } else { dest_code(&error) });
+        }
+        if let Err(error) = fs::rename(&partial, &target) {
+            let _ = fs::remove_file(&target);
             let _ = fs::remove_file(&partial);
             return Err(dest_code(&error));
         }
@@ -414,8 +420,8 @@ mod platform {
     use std::path::Path;
     use tauri_plugin_backup_folder::BackupFolderExt;
 
-    pub fn pick(app: &tauri::AppHandle, _window: &tauri::WebviewWindow) -> Result<Option<DestInfo>, String> {
-        Ok(app.backup_folder().pick()?.map(|label| DestInfo { label, path: None }))
+    pub fn pick(app: &tauri::AppHandle, window: &tauri::WebviewWindow) -> Result<Option<DestInfo>, String> {
+        Ok(app.backup_folder().pick(window.as_ref())?.map(|label| DestInfo { label, path: None }))
     }
 
     pub fn status(app: &tauri::AppHandle) -> Result<Option<DestStatus>, String> {
@@ -453,7 +459,7 @@ mod platform {
     }
 }
 
-pub(crate) fn main_only(window: &tauri::WebviewWindow) -> Result<(), String> {
+pub(crate) fn main_only<R: tauri::Runtime>(window: &tauri::WebviewWindow<R>) -> Result<(), String> {
     if window.label() == "main" { Ok(()) } else { Err("not-main".to_owned()) }
 }
 
@@ -463,18 +469,18 @@ pub(crate) async fn blocking<T: Send + 'static>(work: impl FnOnce() -> Result<T,
     tauri::async_runtime::spawn_blocking(work).await.map_err(|_| "io".to_owned())?
 }
 
+pub(crate) async fn pick_folder(
+    launch: impl FnOnce() -> Result<Option<DestInfo>, String> + Send + 'static,
+) -> Result<Option<DestInfo>, String> {
+    blocking(move || crate::gate::activity_dialog(launch)).await
+}
+
 /// Opens the folder picker and remembers the choice. None when the person
 /// cancels; the stored destination is then unchanged.
 #[tauri::command]
 pub async fn backup_dest_pick(app: tauri::AppHandle, window: tauri::WebviewWindow) -> Result<Option<DestInfo>, String> {
     main_only(&window)?;
-    blocking(move || {
-        // Never beside the prompt for a storage secret: the picked path comes
-        // back to the page (own-storage.md, PR 4, rule 13; gate.rs).
-        let _beside = crate::gate::dialog();
-        platform::pick(&app, &window)
-    })
-    .await
+    pick_folder(move || platform::pick(&app, &window)).await
 }
 
 /// The stored destination and whether it can be reached now. None when
@@ -707,6 +713,21 @@ mod tests {
         assert_eq!(json_piece(&serde_json::json!({ "b64": "not base64!" })), None);
         assert_eq!(json_piece(&serde_json::json!([115, 101])), None);
         assert_eq!(json_piece(&serde_json::json!({ "b64": 7 })), None);
+    }
+
+    #[test]
+    fn backup_dest_never_replaces_an_existing_copy() {
+        let temp = Temp::new("collision");
+        let dest = temp.0.join("dest");
+        fs::create_dir(&dest).expect("dest");
+        fs::write(dest.join(NAME), b"first").expect("previous copy");
+        let (staging, ..) = stage(&temp, &[b"second"]);
+        assert_eq!(folder::place(&dest, &staging, NAME).err().as_deref(), Some("occupied"));
+        let retry = "privacynotes-backup-2026-11-11-0930-work-laptop-0123456789abcdef.pnbackupz";
+        let stored = folder::place(&dest, &staging, retry).expect("places with a different name");
+        assert_eq!(stored.reference, retry);
+        assert_eq!(fs::read(dest.join(retry)).expect("retry"), b"second");
+        assert_eq!(fs::read(dest.join(NAME)).expect("still there"), b"first");
     }
 
     #[test]

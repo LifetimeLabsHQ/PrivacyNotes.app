@@ -3,7 +3,7 @@ id: 3d0c
 title: Todo lo que markdown puede hacer aquí
 ---
 
-Todo lo de abajo se hizo con la barra de arriba de esta nota. Sin ajustes, sin extensiones. Selecciona texto y la barra actúa sobre él. Haz clic en una línea vacía y empieza algo nuevo.
+Todo lo de abajo se hizo con la barra de arriba de esta nota. Sin ajustes, sin plugins. Selecciona texto y la barra actúa sobre él. Haz clic en una línea vacía y empieza algo nuevo.
 
 ## Palabras
 
@@ -42,11 +42,11 @@ La alineación mueve un párrafo entero, nunca una sola palabra. Pon el cursor e
 
 - [ ] Casilla
 
-  - [ ] Pulsa Tab para indentar una tarea
+  - [ ] Pulsa Tab para aumentar la sangría de una tarea
 
   - [ ] Marca la casilla y mira la animación
 
-- [ ] Pulsa Mayús y Tab para reducir la indentación
+- [ ] Pulsa Mayús y Tab para reducir la sangría
 
 ## Tablas
 
@@ -192,9 +192,9 @@ Hay dos tipos, y se ven distintos a propósito.
 
 - Un enlace web abre un sitio: [privacynotes.app](https://privacynotes.app/es)
 - Un enlace web puede llevar texto emergente. Pasa el puntero sobre [este](https://privacynotes.app/es/help "Nuestras páginas de ayuda") y espera.
-- Un enlace de nota abre otra de tus notas: [[Cómo se protegen tus notas]]
+- Un enlace entre notas abre otra de tus notas: [[Cómo se protegen tus notas]]
 
-Los dos tienen botón en la barra. La cadena hace un enlace web. Los corchetes hacen un enlace de nota: listan tus notas y eliges la que quieres. Escribir `[[` hace lo mismo.
+Los dos tienen botón en la barra. La cadena hace un enlace web. Los corchetes hacen un enlace entre notas: listan tus notas y eliges la que quieres. Escribir `[[` hace lo mismo.
 
 Un enlace entre notas no tiene por qué mostrar el título de la nota. Escribe el título, una barra y luego las palabras que quieres ver en la página: [[Cómo se protegen tus notas|estas palabras]] abren esa nota.
 

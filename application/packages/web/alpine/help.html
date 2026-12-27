@@ -1,0 +1,34 @@
+<main id="main" class="reference"><div data-filter="help">
+    <header class="mast help-hero"><div class="wrap mast-in">
+    <div class="mast-text">
+      <p class="kicker"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6C9 4 6 3.5 2 4v15c4-.5 7 0 10 2 3-2 6-2.5 10-2V4c-4-.5-7 0-10 2Zm0 0v15"></path></svg>{{t:about.windowHelp}}</p>
+      <h1>{{headline}}</h1>
+
+      <div class="acts"><label class="search js-only"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.6-3.6"></path></svg><span class="sr">{{t:alpineHelp.search}}</span>
+    <input id="faq-q" type="search" autocomplete="off" placeholder="{{t:alpineHelp.search}}" spellcheck="false"><kbd>/</kbd>
+  </label>{{askMini}}</div>
+    </div>
+  </div></header>
+    <div class="wrap columns hub" id="answers">
+      <nav class="rail" aria-label="{{t:faq:page.topics}}">
+        <h2>{{t:faq:page.topics}}</h2>
+        <select class="jump-select js-only" aria-label="{{t:faq:page.topics}}" data-topic-select><option value="" disabled hidden>{{t:alpineHelp.results}}</option><option value="faq">{{t:alpineHelp.top}}</option><option value="guides">{{t:faq:page.guides}}</option>{{options}}</select>
+        <div class="topic-list"><a href="#faq" data-topic><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 3.1 6.4 7 1-5 4.9 1.2 7-6.3-3.4-6.3 3.4 1.2-7-5-4.9 7-1z"></path></svg>{{t:alpineHelp.top}}</a><a href="#guides" data-topic><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M8 11l4 4 4-4M4 15v5h16v-5"></path></svg>{{t:faq:page.guides}}<span>{{count}}</span></a>{{topics}}</div>
+        <div class="resources-list"><h2>{{t:faq:page.docsRail}}</h2><a href="https://github.com/LifetimeLabsHQ/PrivacyNotes.app/blob/main/SECURITY.md" target="_blank" rel="noopener noreferrer">SECURITY.md<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8.5 7H17v8.5"></path></svg></a><a href="https://github.com/LifetimeLabsHQ/PrivacyNotes.app/blob/main/THREAT_MODEL.md" target="_blank" rel="noopener noreferrer">THREAT_MODEL.md<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8.5 7H17v8.5"></path></svg></a><a href="https://github.com/LifetimeLabsHQ/PrivacyNotes.app/blob/main/VERIFY.md" target="_blank" rel="noopener noreferrer">VERIFY.md<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8.5 7H17v8.5"></path></svg></a><a href="https://github.com/LifetimeLabsHQ/PrivacyNotes.app/blob/main/crypto/crypto.ts" target="_blank" rel="noopener noreferrer">crypto/crypto.ts<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8.5 7H17v8.5"></path></svg></a></div>
+      </nav>
+      <div class="matches">
+        <div class="results" hidden><p data-count role="status"></p><button type="button" class="plain" data-reset>{{t:faq:page.clearSearch}}<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button></div>
+        <section class="qgroup" id="faq" data-featured aria-labelledby="g-faq">
+    <h2 id="g-faq">{{t:alpineHelp.faq}}</h2>
+    <div class="qlist">{{featured}}</div>
+  </section>
+        <a class="import-link" href="#guides" data-import-link><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M8 11l4 4 4-4M4 15v5h16v-5"></path></svg>{{t:alpineHelp.switch}} <strong>{{allGuides}}</strong><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></a>
+
+        {{groups}}<section class="qgroup" id="guides" data-group aria-labelledby="g-guides">
+          <h2 id="g-guides">{{t:faq:page.guides}}</h2><p class="muted">{{t:alpineHelp.choose}}</p>
+          <div class="guides">{{directory}}</div>
+        </section>
+        {{ask}}
+      </div>
+    </div>
+  </div></main>

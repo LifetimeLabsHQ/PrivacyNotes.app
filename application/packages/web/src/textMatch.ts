@@ -1,23 +1,23 @@
-import { withoutArabicArticle } from './arabicFold';
+import { graphemesOf } from './clipText';
+import { onSessionWipe } from './localKey';
+import { arabicSpacing, withoutArabicArticle } from './arabicFold';
 import { ASCII_ONLY, foldText } from './textFold';
 import { ARABIC_LETTER } from './textDirection';
 
 /**
  * One match of a query in a text. `rank` says where it starts: 3 at the start
  * of the text, 2 at the start of a word, 1 inside a word. `start` and `end`
- * are offsets into the text as written, for a highlight.
+ * locate the best hit in the original text. `ranges` lazily returns all hits.
  */
-export type TextMatch = { rank: 1 | 2 | 3; start: number; end: number };
-
-/**
- * Multi-term match in one text. `exactPhrase` is true when the full query
- * matched as one contiguous run; `ranges` holds the sorted, merged highlight
- * spans in the original text (computed lazily on first read).
- */
-export type TextTermsMatch = TextMatch & {
-  exactPhrase: boolean;
+export type TextMatch = {
+  rank: 1 | 2 | 3;
+  start: number;
+  end: number;
   ranges: ReadonlyArray<readonly [number, number]>;
 };
+
+/** Whether the whole query also matched as one contiguous phrase. */
+export type TextTermsMatch = TextMatch & { exactPhrase: boolean };
 
 export type SearchQueryTerm = {
   /** Raw term text, without surrounding quotes. */
@@ -46,6 +46,9 @@ const COMPOUND_MAX_UNITS = 24;
 const LONG_TEXT = 1000;
 const REMEMBERED_TEXTS = 500;
 const remembered = new Map<string, string>();
+
+export function clearTextMatches(): void { remembered.clear(); }
+onSessionWipe(clearTextMatches);
 
 /**
  * What a match compares: the fold, with every run of whitespace as one space.
@@ -108,34 +111,21 @@ function rankAt(folded: string, at: number): 1 | 2 | 3 {
   return startsWord(folded, at) ? 2 : 1;
 }
 
-const graphemes =
-  typeof Intl !== 'undefined' && 'Segmenter' in Intl
-    ? new Intl.Segmenter(undefined, { granularity: 'grapheme' })
-    : null;
-
-function graphemesOf(text: string): Iterable<{ segment: string; index: number }> {
-  if (graphemes) return graphemes.segment(text);
-  const out: { segment: string; index: number }[] = [];
-  let index = 0;
-  for (const segment of text) {
-    out.push({ segment, index });
-    index += segment.length;
+// A split Arabic word can lose letter joining, so keep the whole word in the mark.
+function wholeWord(text: string, start: number, end: number): [number, number] {
+  if (ARABIC_LETTER.test(text.slice(start, end))) {
+    for (let ch = charBefore(text, start); ch && LETTER_OR_MARK.test(ch); ch = charBefore(text, start)) start -= ch.length;
+    for (let ch = charFrom(text, end); ch && LETTER_OR_MARK.test(ch); ch = charFrom(text, end)) end += ch.length;
   }
-  return out;
+  return [start, Math.max(start, end)];
 }
 
-/**
- * The folded range [from, to) as offsets into the text as written. The fold
- * changes lengths (ß becomes "ss", İ loses its dot, a mark goes), so the walk
- * folds the text one grapheme at a time, with the same whitespace rule, and
- * stops at the end of the match. A range that ends inside a grapheme takes the
- * whole grapheme, and in Arabic the whole word, because a mark that splits an
- * Arabic word can break its letter joining. The range never leaves the text.
- */
-function originalRange(text: string, folded: string, from: number, to: number): [number, number] {
-  if (folded.length === text.length && ASCII_ONLY.test(text)) return [from, to];
+// Project sorted, merged hits back to the original spelling in one walk. A fold
+// can expand a grapheme (ß becomes ss) or collapse whitespace between hits.
+function originalRanges(text: string, folded: string, spans: Array<readonly [number, number]>) {
+  if (!spans.length || (folded.length === text.length && ASCII_ONLY.test(text))) return spans;
+  const out: Array<readonly [number, number]> = [];
   let start = -1;
-  let end = text.length;
   let emitted = 0;
   let inSpace = false;
   for (const { segment, index } of graphemesOf(text)) {
@@ -147,25 +137,27 @@ function originalRange(text: string, folded: string, from: number, to: number): 
       length += space ? 1 : ch.length;
     }
     if (length === 0) continue;
-    if (start < 0 && emitted + length > from) start = index;
     emitted += length;
-    if (emitted >= to) {
-      end = index + segment.length;
-      break;
+    while (out.length < spans.length && emitted > spans[out.length]![0]) {
+      if (start < 0) start = index;
+      if (emitted < spans[out.length]![1]) break;
+      out.push(wholeWord(text, start, index + segment.length));
+      start = -1;
     }
+    if (out.length === spans.length) break;
   }
-  if (start < 0) start = Math.min(from, text.length);
-  if (ARABIC_LETTER.test(text.slice(start, end))) {
-    for (let ch = charBefore(text, start); ch && LETTER_OR_MARK.test(ch); ch = charBefore(text, start)) start -= ch.length;
-    for (let ch = charFrom(text, end); ch && LETTER_OR_MARK.test(ch); ch = charFrom(text, end)) end += ch.length;
+  while (out.length < spans.length) {
+    out.push(wholeWord(text, start < 0 ? Math.min(spans[out.length]![0], text.length) : start, text.length));
+    start = -1;
   }
-  return [start, Math.max(start, end)];
+  return mergeRanges(out);
 }
 
 // Most lists only filter, so the offsets are worked out on the first read.
-function located(text: string, folded: string, from: number, to: number, rank: 1 | 2 | 3): TextMatch {
-  let range: [number, number] | undefined;
-  const bounds = () => (range ??= originalRange(text, folded, from, to));
+function located(text: string, folded: string, needle: string, strict: boolean, hit: { from: number; to: number; rank: TextMatch['rank'] }): TextMatch {
+  const { from, to, rank } = hit;
+  let range: readonly [number, number] | undefined;
+  const bounds = () => (range ??= originalRanges(text, folded, [[from, to]])[0]!);
   return {
     rank,
     get start() {
@@ -173,6 +165,9 @@ function located(text: string, folded: string, from: number, to: number, rank: 1
     },
     get end() {
       return bounds()[1];
+    },
+    get ranges() {
+      return originalRanges(text, folded, mergeRanges([...literalHits(folded, needle, strict)]));
     },
   };
 }
@@ -188,20 +183,48 @@ function located(text: string, folded: string, from: number, to: number, rank: 1
  * their letters ranks 1. A query that folds to nothing matches nothing; an
  * empty query is the caller's to handle, and a list shows every item for it.
  */
-export function textMatcher(query: string): (text: string) => TextMatch | null {
+export function textMatcher(query: string, strict = false): (text: string) => TextMatch | null {
   const needle = foldForMatch(query).trim();
   if (!needle) return () => null;
   return (text) => {
     const folded = foldedText(text);
-    const span = findInFolded(folded, needle);
+    const span = findInFolded(folded, needle, strict);
     if (!span) return null;
-    return located(text, folded, span.from, span.to, span.rank);
+    return located(text, folded, needle, strict, span);
   };
 }
 
-function findInFolded(folded: string, needle: string): { from: number; to: number; rank: 1 | 2 | 3 } | null {
+function* occurrences(text: string, needle: string) {
+  if (!needle) return;
+  for (let i = text.indexOf(needle); i >= 0; i = text.indexOf(needle, i + 1)) {
+    yield [i, i + needle.length] as const;
+  }
+}
+
+// A space preserves offsets. Joining Persian words requires mapping every
+// removed half-space back to its original position before marking the hit.
+function* halfSpaceRanges(text: string, needle: string) {
+  const spaced = arabicSpacing(text, ' ');
+  yield* occurrences(spaced, arabicSpacing(needle, ' '));
+  const joined = arabicSpacing(text, '');
+  const target = arabicSpacing(needle, '');
+  if ((joined === text && target === needle) || !joined.includes(target)) return;
+  const positions: number[] = [];
+  for (let i = 0; i < text.length; i++) {
+    if (text[i] === spaced[i]) positions.push(i);
+  }
+  for (const [from, to] of occurrences(joined, target)) yield [positions[from]!, positions[to - 1]! + 1] as const;
+}
+
+function halfSpaceHit(text: string, needle: string) {
+  if (!text.includes('\u200c') && !needle.includes('\u200c')) return null;
+  const hit = halfSpaceRanges(text, needle).next().value;
+  return hit ? { from: hit[0], to: hit[1], rank: rankAt(text, hit[0]) } : null;
+}
+
+function findInFolded(folded: string, needle: string, strict = false): { from: number; to: number; rank: 1 | 2 | 3 } | null {
   let at = folded.indexOf(needle);
-  if (at < 0) return null;
+  if (at < 0) return strict ? null : halfSpaceHit(folded, needle);
   let best = at;
   let rank = rankAt(folded, at);
   while (rank === 1) {
@@ -266,23 +289,42 @@ function compoundSplitRegex(foldedTerm: string): RegExp | null {
 type CompiledTerm = {
   term: SearchQueryTerm;
   compound: RegExp | null;
+  /** Exact necessary condition for a single-split compound match: at least one
+   *  half of the folded term must appear contiguously inside the text. */
+  compoundHalfA: string;
+  compoundHalfB: string;
 };
 
 function compileTerms(query: string): CompiledTerm[] {
-  return parseSearchQuery(query).map((term) => ({
-    term,
-    compound: term.quoted ? null : compoundSplitRegex(term.folded),
-  }));
+  return parseSearchQuery(query).map((term) => {
+    const compound = term.quoted ? null : compoundSplitRegex(term.folded);
+    if (!compound) return { term, compound: null, compoundHalfA: '', compoundHalfB: '' };
+    const mid = Math.floor(term.folded.length / 2);
+    return {
+      term,
+      compound,
+      compoundHalfA: term.folded.slice(0, mid),
+      compoundHalfB: term.folded.slice(mid),
+    };
+  });
+}
+
+function possibleCompound(folded: string, c: CompiledTerm) {
+  return c.compound && (folded.includes(c.compoundHalfA) || folded.includes(c.compoundHalfB)) ? c.compound : null;
+}
+
+function matchesCompound(folded: string, c: CompiledTerm): boolean {
+  if (!c.term.quoted && halfSpaceHit(folded, c.term.folded)) return true;
+  return possibleCompound(folded, c)?.test(folded) ?? false;
 }
 
 function matchCompiledInFolded(
   folded: string,
   compiled: CompiledTerm,
 ): { from: number; to: number; rank: 1 | 2 | 3; direct: boolean } | null {
-  const direct = findInFolded(folded, compiled.term.folded);
+  const direct = findInFolded(folded, compiled.term.folded, compiled.term.quoted);
   if (direct) return { ...direct, direct: true };
-  if (!compiled.compound) return null;
-  const hit = compiled.compound.exec(folded);
+  const hit = possibleCompound(folded, compiled)?.exec(folded);
   if (!hit) return null;
   return { from: hit.index, to: hit.index + hit[0].length, rank: rankAt(folded, hit.index), direct: false };
 }
@@ -300,16 +342,58 @@ function mergeRanges(spans: Array<readonly [number, number]>): Array<readonly [n
   return out;
 }
 
+function* literalHits(folded: string, needle: string, strict: boolean) {
+  yield* occurrences(folded, needle);
+  if (!strict && (folded.includes('\u200c') || needle.includes('\u200c'))) yield* halfSpaceRanges(folded, needle);
+}
+
+// Terms can land in different fields. Collect every occurrence in the displayed
+// field without changing which hit ranks the result or anchors its snippet.
+function fieldRanges(text: string, folded: string, terms: CompiledTerm[]) {
+  const spans: Array<readonly [number, number]> = [];
+  for (const c of terms) {
+    const needle = c.term.folded;
+    const compound = possibleCompound(folded, c);
+    for (const span of literalHits(folded, needle, c.term.quoted)) spans.push(span);
+    if (compound) {
+      for (const m of folded.matchAll(new RegExp(compound.source, 'gu'))) spans.push([m.index, m.index + m[0].length]);
+    }
+  }
+  return originalRanges(text, folded, mergeRanges(spans));
+}
+
+export function highlightRanges(query: string) {
+  const terms = compileTerms(query);
+  return (text: string) => terms.length ? fieldRanges(text, foldedText(text), terms) : [];
+}
+
+// Keep the ranked hit in view. Only the original text can match, never the ellipses.
+export function matchWindow(line: string, query: string, hit: TextMatch, side: number) {
+  const from = Math.max(0, hit.start - side);
+  const to = Math.min(line.length, hit.end + side);
+  const head = from > 0 ? '...' : '';
+  const visible = line.slice(from, to);
+  const ranges = highlightRanges(query)(visible).map(([a, b]) => [a + head.length, b + head.length] as const);
+  return {
+    text: `${head}${visible}${to < line.length ? '...' : ''}`,
+    start: hit.start - from + head.length,
+    end: hit.end - from + head.length,
+    ranges,
+  };
+}
+
 function locatedMany(
   text: string,
   folded: string,
+  terms: CompiledTerm[],
   spans: ReadonlyArray<{ from: number; to: number }>,
   rank: 1 | 2 | 3,
   exactPhrase: boolean,
 ): TextTermsMatch {
   let resolved: Array<readonly [number, number]> | undefined;
+  let highlights: TextTermsMatch['ranges'] | undefined;
   const getRanges = () =>
-    (resolved ??= mergeRanges(spans.map((s) => originalRange(text, folded, s.from, s.to))));
+    (resolved ??= originalRanges(text, folded, mergeRanges(spans.map((s) => [s.from, s.to]))));
   return {
     rank,
     exactPhrase,
@@ -320,27 +404,34 @@ function locatedMany(
       return getRanges()[0]![1];
     },
     get ranges() {
-      return getRanges();
+      return highlights ??= fieldRanges(text, folded, terms);
     },
   };
 }
 
 /**
- * Fast predicate over already-folded text (such as `foldedNotes` in `search.ts`):
- * every term must appear in `folded`, with quoted terms matched literally on one
- * line and unquoted pure words allowed to match a two-word compound split.
+ * Fast predicate over already-folded text: every term must match (quoted terms
+ * literally on one line, unquoted words allowing two-word compound splits).
+ * Optional `rankTerm` orders checks rarest-first (by index df).
  */
-export function buildFoldedTermsPredicate(query: string): ((folded: string) => boolean) | null {
+export function buildFoldedTermsPredicate(
+  query: string,
+  rankTerm?: (foldedTerm: string) => number,
+): ((folded: string) => boolean) | null {
   const compiled = compileTerms(query);
   if (compiled.length === 0) return null;
-  // Check longer/quoted terms first so the cheapest `.includes` rejects early.
-  const ordered = [...compiled].sort(
-    (a, b) => Number(b.term.quoted) - Number(a.term.quoted) || b.term.folded.length - a.term.folded.length,
-  );
+  const ordered = [...compiled].sort((a, b) => {
+    if (rankTerm) {
+      const ra = rankTerm(a.term.folded);
+      const rb = rankTerm(b.term.folded);
+      if (ra !== rb) return ra - rb;
+    }
+    return Number(b.term.quoted) - Number(a.term.quoted) || b.term.folded.length - a.term.folded.length;
+  });
   return (folded) => {
-    for (const { term, compound } of ordered) {
-      if (folded.includes(term.folded)) continue;
-      if (!compound || !compound.test(folded)) return false;
+    for (const c of ordered) {
+      if (folded.includes(c.term.folded)) continue;
+      if (!matchesCompound(folded, c)) return false;
     }
     return true;
   };
@@ -363,11 +454,11 @@ export function textTermsMatcher(query: string): (text: string) => TextTermsMatc
     if (compiled.length === 1) {
       const hit = matchCompiledInFolded(folded, compiled[0]!);
       if (!hit) return null;
-      return locatedMany(text, folded, [hit], hit.rank, hit.direct);
+      return locatedMany(text, folded, compiled, [hit], hit.rank, hit.direct);
     }
     if (fullNeedle) {
       const whole = findInFolded(folded, fullNeedle);
-      if (whole) return locatedMany(text, folded, [whole], whole.rank, true);
+      if (whole) return locatedMany(text, folded, compiled, [whole], whole.rank, true);
     }
     const spans: Array<{ from: number; to: number }> = [];
     let minRank: 1 | 2 | 3 = 3;
@@ -377,7 +468,7 @@ export function textTermsMatcher(query: string): (text: string) => TextTermsMatc
       spans.push(hit);
       if (hit.rank < minRank) minRank = hit.rank;
     }
-    return locatedMany(text, folded, spans, minRank, false);
+    return locatedMany(text, folded, compiled, spans, minRank, false);
   };
 }
 
@@ -395,10 +486,10 @@ export function queryMatchesFields(query: string): (fields: readonly string[]) =
       if (field) foldedFields.push(foldedText(field));
     }
     if (foldedFields.length === 0) return false;
-    for (const { term, compound } of compiled) {
+    for (const c of compiled) {
       let matched = false;
       for (const folded of foldedFields) {
-        if (folded.includes(term.folded) || (compound !== null && compound.test(folded))) {
+        if (folded.includes(c.term.folded) || matchesCompound(folded, c)) {
           matched = true;
           break;
         }

@@ -1,6 +1,8 @@
 "saved" = "تم الحفظ في PrivacyNotes";
 "failed" = "تعذّر الحفظ في PrivacyNotes";
-"tooLarge" = "الملف كبير جدًا. الحد الأقصى {{limit}} ميغابايت لكل ملف.";
+"tooLarge" = "تسمح خطتك بحد أقصى {{limit}} ميغابايت لكل ملف.";
+"shareLimit" = "شارك حتى 5 ميغابايت لكل ملف في الخطة المجانية أو 100 ميغابايت في Pro. لملف أكبر في Pro، افتح «الملفات» في PrivacyNotes وتحقّق من حد الرفع قبل لمس + (رفع).";
+"partial" = "تم حفظ {{saved}} من {{total}}. تم تخطّي هذه العناصر.";
 "save" = "حفظ";
 "cancel" = "إلغاء";
 "note" = "ملاحظة";
@@ -21,4 +23,6 @@
 "journalHint" = "يُضاف إلى يومية اليوم.";
 "addTagPlaceholder" = "أضف وسمًا...";
 "photoCount" = "الصور: {{count}}";
-"fileCount" = "{{count}} ملف";
+"fileCount" = "الملفات: {{count}}";
+"chooseTask" = "الاختيار في PrivacyNotes";
+"pendingTask" = "افتح PrivacyNotes لإكمال حفظ هذه المهمة.";

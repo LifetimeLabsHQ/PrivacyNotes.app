@@ -1,20 +1,18 @@
 import type { TFunction } from 'i18next';
 import { customHabitsNow, habitLabel } from './habitList';
 import i18n from './i18n';
-import { CLIP_SOURCE_KEY, SCHEDULE_KEYS } from './schedule';
+import { isRecord } from './isRecord';
+import { CLIP_SOURCE_KEY, IMPORT_SOURCE_KEY, SCHEDULE_KEYS } from './schedule';
 import { LOCATION_KEY } from './noteLocation';
-import { NOTE_FONT_KEY } from './noteFont';
+import { HEADING_SIZES_KEY, NOTE_FONT_KEY } from './noteFont';
 import { TEMPLATE_KEY } from './templates/templateMeta';
 import { VAULT_EXPIRY_ALERTS_KEY, VAULT_EXPIRY_KEY } from './vaultExpiry';
 import {
   EMOTION_TAGS,
   HABIT_IDS,
-  type ActivityLevel,
   type BloodGlucoseUnit,
   type CustomTrackerTemplate,
   type FactorDef,
-  type JournalTrackerData,
-  type SleepQuality,
   type CaffeineUnit,
   type WaterUnit,
   type WeightUnit,
@@ -94,17 +92,12 @@ export interface TrackerRow {
  *  their own under the title, so they are never tracker rows. The place on
  *  the note is an object and would be skipped anyway; it is named so the next
  *  reader sees it is not a tracker value. */
-const SKIP_KEYS = new Set<string>(['backfilled', 'weekReflection', 'healthSync', 'customTrackers', 'factors', 'habits', CLIP_SOURCE_KEY, LOCATION_KEY, NOTE_FONT_KEY, TEMPLATE_KEY, VAULT_EXPIRY_KEY, VAULT_EXPIRY_ALERTS_KEY, ...SCHEDULE_KEYS]);
+const SKIP_KEYS = new Set<string>(['backfilled', 'weekReflection', 'healthSync', 'customTrackers', 'factors', 'habits', CLIP_SOURCE_KEY, IMPORT_SOURCE_KEY, LOCATION_KEY, NOTE_FONT_KEY, HEADING_SIZES_KEY, TEMPLATE_KEY, VAULT_EXPIRY_KEY, VAULT_EXPIRY_ALERTS_KEY, ...SCHEDULE_KEYS]);
 
-interface SleepValue {
-  quality?: SleepQuality;
-  hours?: number;
-}
-
-function isSleep(v: unknown): v is SleepValue {
-  if (typeof v !== 'object' || v === null) return false;
-  const s = v as Record<string, unknown>;
-  return typeof s.quality === 'string' || (typeof s.hours === 'number' && Number.isFinite(s.hours));
+// Non-journal imports can carry tracker values outside the journal
+// input ranges. Printing only needs the shape and a finite number.
+function finite(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value);
 }
 
 /**
@@ -119,20 +112,21 @@ export function trackerRows(
   customTemplates: readonly CustomTrackerTemplate[] = [],
   factors: readonly FactorDef[] = [],
 ): TrackerRow[] {
-  if (!trackers) return [];
-  const d = trackers as JournalTrackerData & Record<string, unknown>;
+  if (!isRecord(trackers)) return [];
+  const d = trackers;
   const t = (k: string, o?: Record<string, unknown>): string => i18n.t(`trackers:${k}`, o ?? {});
   const rows: TrackerRow[] = [];
   const add = (labelKey: string, value: string | null): void => {
     if (value !== null && value !== '') rows.push({ label: t(`labels.${labelKey}`), value });
   };
 
-  add('mood', d.mood != null ? `${d.mood}/10` : null);
+  add('mood', finite(d.mood) ? `${d.mood}/10` : null);
 
-  if (d.emotions?.length) {
+  if (Array.isArray(d.emotions)) {
     add(
       'emotions',
       d.emotions
+        .filter((key) => typeof key === 'string')
         .map((key) =>
           EMOTION_TAGS.some((tag) => tag.key === key) ? t(`emotions.tags.${key}`) : key,
         )
@@ -144,14 +138,15 @@ export function trackerRows(
   // held (another device's, not synced yet) prints as its short id.
   if (Array.isArray(d.factors) && d.factors.length) {
     add('factors', d.factors
-      .map((id) => factors.find((f) => f.id === id)?.name ?? String(id).slice(0, 8))
+      .filter((id) => typeof id === 'string')
+      .map((id) => factors.find((f) => f.id === id)?.name ?? id.slice(0, 8))
       .join(', '));
   }
 
   // Habits print as the short name and the answer, in the asked order; a
   // person's own habit prints its name, an id nothing names prints as it is.
-  if (d.habits && typeof d.habits === 'object') {
-    const answers = d.habits as Record<string, unknown>;
+  if (isRecord(d.habits)) {
+    const answers = d.habits;
     const custom = customHabitsNow();
     const ids = [...HABIT_IDS.filter((id) => id in answers), ...Object.keys(answers).filter((k) => !(HABIT_IDS as readonly string[]).includes(k))];
     add('habits', ids
@@ -160,46 +155,52 @@ export function trackerRows(
       .join(', '));
   }
 
-  if (isSleep(d.sleep)) {
-    const quality = d.sleep.quality ? t(`sleep.quality.${d.sleep.quality}`) : null;
-    const hours = d.sleep.hours != null ? hoursText(d.sleep.hours) : null;
+  if (isRecord(d.sleep)) {
+    const quality = typeof d.sleep.quality === 'string' && d.sleep.quality ? t(`sleep.quality.${d.sleep.quality}`) : null;
+    const hours = finite(d.sleep.hours) ? hoursText(d.sleep.hours) : null;
     add('sleep', quality && hours ? `${quality} (${hours})` : (quality ?? hours));
   }
 
-  add('sleepScore', d.sleepScore != null ? `${d.sleepScore}` : null);
-  add('heartRate', d.heartRate != null ? `${d.heartRate}${t('units.bpm')}` : null);
-  add('hrv', d.hrv != null ? `${d.hrv} ${t('units.ms')}` : null);
-  add('bloodPressure', hasBloodPressure(d.bloodPressure) ? `${bloodPressureText(d.bloodPressure)} ${t('units.mmHg')}` : null);
-  add('bloodOxygen', d.bloodOxygen != null ? `${d.bloodOxygen}${t('units.percent')}` : null);
-  add('respiratoryRate', d.respiratoryRate != null ? `${d.respiratoryRate} ${t('units.breathsPerMin')}` : null);
-  add('bloodGlucose', d.bloodGlucose != null ? bloodGlucoseText(d.bloodGlucose, units.bloodGlucoseUnit) : null);
-  add('activity', d.activity ? t(`activity.level.${d.activity as ActivityLevel}`) : null);
-  add('energy', d.energy != null ? `${d.energy}/10` : null);
-  add('focus', d.focus != null ? `${d.focus}/10` : null);
-  add('mindfulness', d.mindfulness != null ? `${d.mindfulness} ${t('units.min')}` : null);
-  add('pain', d.pain != null ? `${d.pain}/10` : null);
-  add('social', d.social != null ? `${d.social}/5` : null);
-  add('steps', d.steps != null ? `${d.steps}` : null);
+  add('sleepScore', finite(d.sleepScore) ? `${d.sleepScore}` : null);
+  add('heartRate', finite(d.heartRate) ? `${d.heartRate}${t('units.bpm')}` : null);
+  add('hrv', finite(d.hrv) ? `${d.hrv} ${t('units.ms')}` : null);
+  if (isRecord(d.bloodPressure)) {
+    const { systolic, diastolic } = d.bloodPressure;
+    const bp = { systolic: finite(systolic) ? systolic : undefined, diastolic: finite(diastolic) ? diastolic : undefined };
+    if (hasBloodPressure(bp)) add('bloodPressure', `${bloodPressureText(bp)} ${t('units.mmHg')}`);
+  }
+  add('bloodOxygen', finite(d.bloodOxygen) ? `${d.bloodOxygen}${t('units.percent')}` : null);
+  add('respiratoryRate', finite(d.respiratoryRate) ? `${d.respiratoryRate} ${t('units.breathsPerMin')}` : null);
+  add('bloodGlucose', finite(d.bloodGlucose) ? bloodGlucoseText(d.bloodGlucose, units.bloodGlucoseUnit) : null);
+  add('activity', typeof d.activity === 'string' && d.activity ? t(`activity.level.${d.activity}`) : null);
+  add('energy', finite(d.energy) ? `${d.energy}/10` : null);
+  add('focus', finite(d.focus) ? `${d.focus}/10` : null);
+  add('mindfulness', finite(d.mindfulness) ? `${d.mindfulness} ${t('units.min')}` : null);
+  add('pain', finite(d.pain) ? `${d.pain}/10` : null);
+  add('social', finite(d.social) ? `${d.social}/5` : null);
+  add('steps', finite(d.steps) ? `${d.steps}` : null);
   const weightUnit = units.weightUnit ?? 'kg';
-  add('weight', d.weight != null
+  add('weight', finite(d.weight)
     ? `${weightToDisplay(d.weight, weightUnit)}${t(`units.${weightUnit}`)}`
     : null);
-  add('bodyFat', d.bodyFat != null ? `${d.bodyFat}${t('units.percent')}` : null);
-  add('water', d.water != null ? waterText(d.water, units.waterUnit) : null);
-  add('caffeine', d.caffeine != null ? caffeineText(d.caffeine, units.caffeineUnit) : null);
-  add('screenTime', d.screenTime != null ? `${d.screenTime}${t('units.hoursSuffix')}` : null);
-  add('medication', d.medications?.length ? `${d.medications.length}` : null);
+  add('bodyFat', finite(d.bodyFat) ? `${d.bodyFat}${t('units.percent')}` : null);
+  add('water', finite(d.water) ? waterText(d.water, units.waterUnit) : null);
+  add('caffeine', finite(d.caffeine) ? caffeineText(d.caffeine, units.caffeineUnit) : null);
+  add('screenTime', finite(d.screenTime) ? `${d.screenTime}${t('units.hoursSuffix')}` : null);
+  add('medication', Array.isArray(d.medications) && d.medications.length ? `${d.medications.length}` : null);
 
   // Custom values print under the template's name, tombstoned templates
   // included: a value logged before a tracker was deleted is still the data.
-  for (const entry of d.customTrackers ?? []) {
+  for (const entry of Array.isArray(d.customTrackers) ? d.customTrackers : []) {
+    if (!isRecord(entry) || typeof entry.trackerId !== 'string') continue;
     const tpl = customTemplates.find((c) => c.id === entry.trackerId);
     const v = entry.value;
-    if (v == null || v === '') continue;
+    if (v === '' || !(typeof v === 'boolean' || typeof v === 'string' || finite(v))) continue;
+    const second = finite(entry.value2) ? entry.value2 : undefined;
     const label = tpl?.name ?? entry.trackerId.slice(0, 8);
     let value: string;
     if (typeof v === 'boolean') value = v ? t('custom.yes') : t('custom.no');
-    else if (typeof v === 'number' && (tpl?.type === 'pair' || entry.value2 !== undefined)) value = pairText(v, entry.value2, tpl?.unit);
+    else if (typeof v === 'number' && (tpl?.type === 'pair' || second !== undefined)) value = pairText(v, second, tpl?.unit);
     else if (typeof v === 'number' && tpl?.type === 'duration') value = hoursText(v);
     else if (tpl?.type === 'scale10') value = `${v}/10`;
     else if (tpl?.type === 'scale5') value = `${v}/5`;

@@ -1,6 +1,6 @@
 import type { Locale } from './i18n';
 import { stripHelpMd, type HelpLocaleBundle } from './helpIndexData';
-import { parseSearchQuery, textMatcher, textTermsMatcher, type TextTermsMatch } from './textMatch';
+import { matchWindow, parseSearchQuery, textMatcher, textTermsMatcher, type TextTermsMatch } from './textMatch';
 
 // Each locale's Help index is built on the fly from `src/locales/<lng>/faq.json`
 // by the `pn-ninja-help-index` Vite plugin (`vite.config.ts`), never checked in
@@ -36,11 +36,7 @@ export function loadHelpIndex(locale: Locale): Promise<HelpLocaleBundle> {
   return pending;
 }
 
-export interface HelpSnippet {
-  text: string;
-  start: number;
-  end: number;
-}
+type HelpSnippet = ReturnType<typeof matchWindow>;
 
 export interface HelpArticle {
   id: string;
@@ -106,28 +102,16 @@ export function helpAnswerSnippet(answer: string, query: string): HelpSnippet | 
   const fullMatch = textTermsMatcher(query);
   for (const para of paragraphs) {
     const m = fullMatch(para);
-    if (m) return sliceWindow(para, m.start, m.end);
+    if (m) return matchWindow(para, query, m, SNIPPET_SIDE);
   }
   for (const term of terms) {
-    const match = term.quoted ? textMatcher(term.raw) : textTermsMatcher(term.raw);
+    const match = term.quoted ? textMatcher(term.raw, true) : textTermsMatcher(term.raw);
     for (const para of paragraphs) {
       const m = match(para);
-      if (m) return sliceWindow(para, m.start, m.end);
+      if (m) return matchWindow(para, query, m, SNIPPET_SIDE);
     }
   }
   return null;
-}
-
-function sliceWindow(line: string, start: number, end: number): HelpSnippet {
-  const from = Math.max(0, start - SNIPPET_SIDE);
-  const to = Math.min(line.length, end + SNIPPET_SIDE);
-  const head = from > 0 ? '...' : '';
-  const tail = to < line.length ? '...' : '';
-  return {
-    text: `${head}${line.slice(from, to)}${tail}`,
-    start: start - from + head.length,
-    end: end - from + head.length,
-  };
 }
 
 /**

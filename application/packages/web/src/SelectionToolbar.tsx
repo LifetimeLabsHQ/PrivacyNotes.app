@@ -40,7 +40,8 @@ type Props = {
   allArchived: boolean;
   onClear: () => void;
   onFavorite: () => void;
-  onArchive: () => void;
+  /** Omit in workspaces without an Archive view (e.g. Shared Spaces). */
+  onArchive?: () => void;
   /** Opens the shared tag picker for the current selection. */
   onTag: () => void;
   /** Bulk move to folder (Pro). Opens the shared folder picker, or the
@@ -69,6 +70,7 @@ type Action = {
   icon: ReactNode;
   onClick: () => void;
   tone?: 'default' | 'danger' | 'success';
+  /** Keep the button clickable so it can open the upgrade window. */
   pro?: boolean;
 };
 
@@ -127,12 +129,14 @@ export function SelectionToolbar({
             onClick: onFavorite,
             icon: <PushPin weight={allStarred ? 'fill' : 'bold'} />,
           },
-          {
-            key: 'archive',
-            label: allArchived ? t('shell:contextMenu.unarchive') : t('shell:contextMenu.archive'),
-            onClick: onArchive,
-            icon: iconArchive(allArchived, 16),
-          },
+          ...(onArchive
+            ? [{
+                key: 'archive',
+                label: allArchived ? t('shell:contextMenu.unarchive') : t('shell:contextMenu.archive'),
+                onClick: onArchive,
+                icon: iconArchive(allArchived, 16),
+              }]
+            : []),
           { key: 'tag', label: t('selectionToolbar.tag'), onClick: onTag, icon: <Tag /> },
           {
             key: 'folder',
@@ -243,21 +247,7 @@ export function SelectionToolbar({
 
 // ── Toolbar button ─────────────────────────────────────────────────────
 
-import { forwardRef } from 'react';
-
-const ToolbarButton = forwardRef<
-  HTMLButtonElement,
-  {
-    label: string;
-    onClick: () => void;
-    icon: React.ReactNode;
-    tone?: 'default' | 'danger' | 'success';
-    /** Corner upgrade badge, same treatment as the collapsed sidebar's
-     *  Folders button. The button stays clickable - the handler routes to
-     *  the upsell. */
-    pro?: boolean;
-  }
->(function ToolbarButton({ label, onClick, icon, tone = 'default', pro = false }, ref) {
+function ToolbarButton({ label, onClick, icon, tone = 'default', pro = false }: Omit<Action, 'key'>) {
   const base =
     `relative shrink-0 inline-flex items-center justify-center w-8 h-8 ${TOUCH_TARGET} rounded-md transition`;
   const toneClass =
@@ -269,7 +259,6 @@ const ToolbarButton = forwardRef<
   return (
     <HoverLabel label={label} pro={pro} position="below">
     <button
-      ref={ref}
       onClick={onClick}
       aria-label={label}
       className={`${base} ${toneClass}`}
@@ -283,4 +272,4 @@ const ToolbarButton = forwardRef<
     </button>
     </HoverLabel>
   );
-});
+}

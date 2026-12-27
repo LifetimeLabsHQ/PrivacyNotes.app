@@ -200,8 +200,7 @@ export async function handleCampaignRoute(
     // A /go link on the demo host lands on the demo, not the homepage: the
     // partner chose the sandbox as the destination and the redirect must not
     // second-guess that.
-    const sep = home.includes('?') ? '&' : '?';
-    target = `${home}${sep}ref=${encodeURIComponent(slug)}`;
+    target = `${home}?ref=${encodeURIComponent(slug)}`;
     blobs = ['go', slug, campaign, country];
   }
 

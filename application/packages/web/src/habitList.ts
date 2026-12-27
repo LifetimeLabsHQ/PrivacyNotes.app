@@ -1,3 +1,4 @@
+import { onSessionWipe } from './localKey';
 import { useSyncExternalStore } from 'react';
 import i18n from 'i18next';
 import { foldForMatch } from './textMatch';
@@ -180,6 +181,8 @@ export function answeredHabitIds(answers: HabitAnswers | undefined, custom: read
 
 let current: CustomHabitDef[] = NO_CUSTOM_HABITS;
 const listeners = new Set<() => void>();
+
+onSessionWipe(() => setCustomHabitsStore(NO_CUSTOM_HABITS));
 
 /** The list the notes view holds; the registry, the check-in line and the
  *  exports read it from here rather than through every caller. */

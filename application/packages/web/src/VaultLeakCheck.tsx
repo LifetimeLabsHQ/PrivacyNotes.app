@@ -11,13 +11,13 @@ import { CloseButton, ProgressBar } from './ui';
 
 /**
  * "Check all logins for leaks" (Pro), the last row of the Vault's type
- * picker: the same window as a login's own check, with the count, then one
- * range lookup per password (`checkVaultLeaks`). The hits fill the Leaked
- * passwords filter. A free account gets the Pro teaser. Not in the demo.
+ * picker: a login's own window with the count, then one range lookup per
+ * password (`checkVaultLeaks`) whose hits fill the Leaked filter. A free
+ * account gets the teaser. Not in the demo, nor while Leak checks is off.
  */
 export function VaultLeakCheck({ children, onShowLeaked }: { children: (footer: ((close: () => void) => ReactNode) | undefined) => ReactNode; onShowLeaked: () => void }) {
   const { t } = useTranslation('auth');
-  const { pro, ask, save } = useContext(LeakCheckAsk);
+  const { pro, ask, save, enabled } = useContext(LeakCheckAsk);
   const state = useSyncExternalStore(subscribeLeakRun, leakRunState);
   const [asking, setAsking] = useState(0);
   // The run's outcome, kept under the picker until dismissed or opened:
@@ -26,11 +26,16 @@ export function VaultLeakCheck({ children, onShowLeaked }: { children: (footer: 
   const wasRunning = useRef(false);
   useEffect(() => {
     if (state.running) { wasRunning.current = true; setOutcome(null); return; }
+    if (!state.last && !state.failedAll) {
+      wasRunning.current = false;
+      setOutcome(null);
+      return;
+    }
     if (!wasRunning.current) return;
     wasRunning.current = false;
     setOutcome(state.failedAll ? 'failed' : currentVaultLogins().filter(isLeakedLogin).length);
-  }, [state.running, state.failedAll]);
-  if (isDemoMode()) return children(undefined);
+  }, [state.running, state.failedAll, state.last]);
+  if (isDemoMode() || !enabled) return children(undefined);
   const run = () => void checkVaultLeaks(currentVaultLogins()).then((r) => r && save?.(r));
   const progress = state.running && t('loginForm.leakCheckingAll', { done: state.running.done, total: state.running.total });
   // One look for the menu's row and the line under the picker while it runs.
@@ -99,7 +104,7 @@ export function VaultLeakCheck({ children, onShowLeaked }: { children: (footer: 
                 </span>
                 {note0 && outcome !== 'failed' && <span className="text-meta text-pn-muted">{note0}</span>}
               </span>
-              {found > 0 && <CaretRight aria-hidden="true" className="shrink-0 text-pn-muted rtl:rotate-180" />}
+              {found > 0 && <CaretRight aria-hidden="true" className="shrink-0 text-pn-muted" />}
             </button>
             <CloseButton onClick={() => setOutcome(null)} />
           </div>

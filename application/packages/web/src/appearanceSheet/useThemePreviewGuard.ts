@@ -1,4 +1,4 @@
-import { useEffect, useRef, type RefObject } from 'react';
+import { useEffect, useEffectEvent, useRef, type RefObject } from 'react';
 import { useEscapeToClose } from '../useEscapeToClose';
 import { type Theme, type ThemeChoice, isFreeTheme, peekThemeMode } from '../theme';
 import { proUnlocked } from '../demo';
@@ -7,8 +7,7 @@ import type { ThemeApi } from './types';
 /**
  * A free account may try a Pro theme, and the sheet puts the old pair back
  * when it closes: on Escape, on a click outside the popover, and on unmount
- * (the embedded pane never reaches `handleClose`). Six hook calls, in the
- * order `AppearanceSheet` made them itself.
+ * (the embedded pane never reaches `handleClose`).
  */
 export function useThemePreviewGuard({ isPro, embedded, onClose, themeApi, panelRef }: {
   isPro: boolean;
@@ -26,10 +25,6 @@ export function useThemePreviewGuard({ isPro, embedded, onClose, themeApi, panel
   // Remember the pair when the sheet opened so we can revert previews.
   const savedThemesRef = useRef<Record<Theme, ThemeChoice>>({ light: lightTheme, dark: darkTheme });
 
-  // The live pair for the unmount cleanup below (avoids a stale closure).
-  const liveThemesRef = useRef<Record<Theme, ThemeChoice>>({ light: lightTheme, dark: darkTheme });
-  liveThemesRef.current = { light: lightTheme, dark: darkTheme };
-
   // Put back any slot that shows a Pro palette a free user only previewed.
   function revertPreviews(live: Record<Theme, ThemeChoice>) {
     if (themesUnlocked) return;
@@ -41,6 +36,7 @@ export function useThemePreviewGuard({ isPro, embedded, onClose, themeApi, panel
   // True while handing off to the upgrade modal - the modal owns the
   // revert then (NotesView reverts on upgrade-modal close).
   const upgradeHandoffRef = useRef(false);
+  const revertOnUnmount = useEffectEvent(() => revertPreviews({ light: lightTheme, dark: darkTheme }));
 
   // Revert un-persisted pro previews on unmount. The embedded settings
   // pane never reaches handleClose (no escape/outside-click/X), so
@@ -50,9 +46,8 @@ export function useThemePreviewGuard({ isPro, embedded, onClose, themeApi, panel
     return () => {
       peekThemeMode(null);
       if (upgradeHandoffRef.current) return;
-      revertPreviews(liveThemesRef.current);
+      revertOnUnmount();
     };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEscapeToClose(() => handleClose(), !embedded);
@@ -84,6 +79,11 @@ export function useThemePreviewGuard({ isPro, embedded, onClose, themeApi, panel
 
   // A free user previewing a Pro palette in either slot.
   const previewing = !themesUnlocked && (!isFreeTheme(lightTheme) || !isFreeTheme(darkTheme));
+
+  // Embedded Settings can stay mounted through the upgrade and a later preview.
+  useEffect(() => {
+    if (!previewing) upgradeHandoffRef.current = false;
+  }, [previewing]);
 
   return { themesUnlocked, savedThemesRef, upgradeHandoffRef, handleClose, previewing };
 }

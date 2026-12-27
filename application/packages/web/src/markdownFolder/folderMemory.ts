@@ -3,7 +3,10 @@
  * the Markdown pillar must not be able to reach the app's encrypted store.
  */
 
+import { invoke } from '@tauri-apps/api/core';
 import { createKeyStore } from '../keyStore';
+import { isDemoMode } from '../demo';
+import { isTrustedDevice } from '../trustStorage';
 
 const DB_NAME = 'privacynotes-markdown';
 // `?demo=1` runs on the same origin as a real install, so the demo keeps its
@@ -14,8 +17,7 @@ const STORE = 'folder';
 const KEY = 'last';
 
 export type StoredFolder =
-  /** The path opens while the fs scope holds it, which
-   *  `tauri-plugin-persisted-scope` restores at start, so it reopens silently.
+  /** The path opens silently while the saved fs scope holds it.
    *  A folder the saved scope lacks is a one-click re-pick (`useFolderRestore`). */
   | { kind: 'path'; path: string }
   /** The handle survives a reload but its permission does not, and
@@ -27,30 +29,83 @@ export type StoredFolder =
 // the picker still works.
 const withStore = createKeyStore(DB_NAME, DEMO_DB, STORE);
 
-export async function rememberFolder(folder: StoredFolder): Promise<void> {
-  await withStore('readwrite', (s) => s.put(folder, KEY) as IDBRequest<unknown>);
+// A switch and its removal list must commit together. Never retire the
+// active path on an aborted switch, or lose a failed removal on Close.
+const RETRY = 'retire';
+let pending = Promise.resolve();
+
+export function canRememberFolder(): boolean {
+  return isDemoMode() || isTrustedDevice();
+}
+
+export function rememberFolder(folder: StoredFolder): Promise<void> {
+  if (canRememberFolder()) return replaceFolder(folder);
+  return folder.kind === 'path' ? releaseUnusedPick(folder) : Promise.resolve();
 }
 
 export async function recallFolder(): Promise<StoredFolder | null> {
+  if (!canRememberFolder()) {
+    await forgetFolder();
+    return null;
+  }
+  await replaceFolder();
+  if (!canRememberFolder()) return null;
   return withStore<StoredFolder>('readonly', (s) => s.get(KEY) as IDBRequest<StoredFolder>);
 }
 
-/**
- * Forget the folder. On desktop its grant leaves the fs scope that
- * `tauri-plugin-persisted-scope` restores at start too (`forget_folder_scope`,
- * src-tauri/src/folder_scope.rs): otherwise the folder of an account that
- * left stays reachable after every restart. Only a desktop stores a path.
- */
-export async function forgetFolder(): Promise<void> {
-  const folder = await recallFolder();
-  await withStore('readwrite', (s) => s.delete(KEY) as IDBRequest<unknown>);
-  if (folder?.kind !== 'path') return;
-  try {
-    const { invoke } = await import('@tauri-apps/api/core');
-    await invoke('forget_folder_scope', { path: folder.path });
-  } catch {
-    /* The grant ends with the run; a failed call is no reason to keep the record. */
+export function forgetFolder(): Promise<void> {
+  return replaceFolder(null);
+}
+
+// A desktop pick grants access before its scan succeeds.
+export function releaseUnusedPick(pick: StoredFolder) {
+  return replaceFolder(undefined, pick);
+}
+
+function replaceFolder(next?: StoredFolder | null, unused?: StoredFolder) {
+  pending = pending.then(() => updateFolder(next, unused));
+  return pending;
+}
+
+async function updateFolder(next?: StoredFolder | null, unused?: StoredFolder, retryClose = true) {
+  const retire = new Set<string>();
+  let keep: string | undefined;
+  const committed = await withStore('readwrite', (store) => {
+    const last = store.get(KEY) as IDBRequest<StoredFolder | undefined>;
+    const retry = store.getAll(RETRY) as IDBRequest<string[][]>;
+    retry.onsuccess = () => {
+      const previous = last.result;
+      for (const path of retry.result[0] ?? []) retire.add(path);
+      if (previous?.kind === 'path') retire.add(previous.path);
+      if (unused?.kind === 'path') retire.add(unused.path);
+      const current = next === undefined ? previous : next;
+      if (current?.kind === 'path') {
+        keep = current.path;
+        retire.delete(keep);
+      }
+      if (next) store.put(next, KEY);
+      else if (next === null) store.delete(KEY);
+      if (retire.size) store.put([...retire], RETRY);
+      else if (retry.result.length) store.delete(RETRY);
+    };
+    return retry;
+  });
+  if (!committed) {
+    // An abandoned pick can still carry a grant even if its record failed.
+    if (next?.kind === 'path') await updateFolder(undefined, next);
+    if (next === null && retryClose) await updateFolder(null, undefined, false);
+    return;
   }
+  if (!retire.size) return;
+  for (const path of retire) {
+    try {
+      await invoke('forget_folder_scope', keep ? { path, keep } : { path });
+      retire.delete(path);
+    } catch { /* Retry on the next switch or Close. */ }
+  }
+  await withStore('readwrite', (s) => retire.size
+    ? s.put([...retire], RETRY) as IDBRequest<unknown>
+    : s.delete(RETRY) as IDBRequest<unknown>);
 }
 
 /** Whether a remembered handle can be used without asking again. */

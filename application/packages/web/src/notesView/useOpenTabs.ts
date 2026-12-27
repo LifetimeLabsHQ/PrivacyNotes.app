@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { LocalNote } from '../db';
 import { isDemoMode } from '../demo';
 import { readReopenLastOpen, useReopenLastOpen } from './listPlace';
@@ -102,6 +102,71 @@ function read(remember: boolean): Stored {
   }
 }
 
+function withPair(ids: ReadonlySet<string>, pair: SidePair | null) {
+  if (!pair || (ids.has(pair.left) && ids.has(pair.right))) return ids;
+  return new Set(ids).add(pair.left).add(pair.right);
+}
+
+function covers(have: ReadonlySet<string>, need: ReadonlySet<string>) {
+  for (const id of need) {
+    if (!have.has(id)) return false;
+  }
+  return true;
+}
+
+type Membership = {
+  wanted: ReadonlySet<string>;
+  byId: Map<string, LocalNote> | null;
+  live: Set<string>;
+  trashed: Set<string>;
+  templates: Set<string>;
+};
+type RowMembership = Membership & { byId: Map<string, LocalNote> };
+
+function tabMembership(source: LocalNote[], wanted: ReadonlySet<string>, visible: true): RowMembership;
+function tabMembership(source: LocalNote[], wanted: ReadonlySet<string>, visible?: boolean): Membership;
+function tabMembership(source: LocalNote[], wanted: ReadonlySet<string>, visible = false): Membership {
+  // Only the visible scope may supply rows to the strip. Pruning and template
+  // persistence still track any trash, live, or template row for a repeated ID.
+  const byId = visible ? new Map<string, LocalNote>() : null;
+  const live = new Set<string>();
+  const trashed = new Set<string>();
+  const templates = new Set<string>();
+  if (wanted.size > 0) {
+    for (const n of source) {
+      const id = n.id;
+      if (!wanted.has(id)) continue;
+      byId?.set(id, n);
+      if (n.trashed === 0) live.add(id);
+      else trashed.add(id);
+      if (n.type === 'template') templates.add(id);
+    }
+  }
+  return { wanted, byId, live, trashed, templates };
+}
+
+// One batch per snapshot. Keeping every visited ID here would turn tab
+// navigation into a second vault index.
+function tabStore(source: LocalNote[]) {
+  let checked: Membership | undefined;
+  function read(ids: ReadonlySet<string>, withRows: true): RowMembership;
+  function read(ids: ReadonlySet<string>, withRows?: boolean): Membership;
+  function read(ids: ReadonlySet<string>, withRows = false): Membership {
+    const prior = checked;
+    if (prior && (!withRows || prior.byId !== null) && covers(prior.wanted, ids)) return prior;
+    checked = tabMembership(source, ids, withRows);
+    return checked;
+  }
+  function isTemplate(id: string, ids: ReadonlySet<string>, visible: RowMembership) {
+    // A newly opened visible item already carries its template flag. Hidden
+    // items and the first read of a new snapshot still check the full store.
+    if (!checked) return read(ids).templates.has(id);
+    if (checked.wanted.has(id)) return checked.templates.has(id);
+    return visible.byId.has(id) ? visible.templates.has(id) : read(ids).templates.has(id);
+  }
+  return { read, isTemplate };
+}
+
 /** `notes` is the list the strip draws from; `everything` is every item, the
  *  ones of a shut section included, and only an item gone from it takes its
  *  tab away: a section that shuts hides its tabs and keeps them. */
@@ -133,26 +198,33 @@ export function useOpenTabs(
     [state.pair, tabIds],
   );
 
-  const templateIdSet = useMemo(
-    () => new Set(everything.filter((n) => n.type === 'template').map((n) => n.id)),
-    [everything],
+  const wanted = useMemo(() => withPair(tabIds, state.pair), [tabIds, state.pair]);
+  const snapshot = useMemo(() => tabStore(everything), [everything]);
+  const sameScope = notes === everything;
+  const visibleStore = useMemo(() => (sameScope ? snapshot : tabStore(notes)), [sameScope, snapshot, notes]);
+  const shared = useMemo(
+    () => (sameScope ? snapshot.read(wanted, true) : null),
+    [sameScope, snapshot, wanted],
   );
+  const visible = useMemo(
+    () => shared ?? visibleStore.read(tabIds, true),
+    [shared, visibleStore, tabIds],
+  );
+  const byId = visible.byId;
+  const readMembership = useCallback(() => shared ?? snapshot.read(wanted), [shared, snapshot, wanted]);
   // Latest values for callbacks without forcing callers to rebind every render.
-  const latestRef = useRef({ pinned, pinnedIds, unpinned, allIds, tabIds, syncedPinned, templateIdSet });
-  latestRef.current = { pinned, pinnedIds, unpinned, allIds, tabIds, syncedPinned, templateIdSet };
+  const latestRef = useRef({ pinned, pinnedIds, unpinned, allIds, tabIds, syncedPinned, readMembership });
+  latestRef.current = { pinned, pinnedIds, unpinned, allIds, tabIds, syncedPinned, readMembership };
 
   useEffect(() => {
     try {
       // Templates open as ephemeral session tabs and are never persisted across reloads.
-      const toPersist: Stored = templateIdSet.size === 0
-        ? state
-        : {
-            ids: state.ids.filter((id) => !templateIdSet.has(id)),
-            pinned: state.pinned.filter((id) => !templateIdSet.has(id)),
-            pair: state.pair && !templateIdSet.has(state.pair.left) && !templateIdSet.has(state.pair.right)
-              ? state.pair
-              : null,
-          };
+      const keep = (id: string) => !(shared ? shared.templates.has(id) : snapshot.isTemplate(id, wanted, visible));
+      const toPersist: Stored = {
+        ids: state.ids.filter(keep),
+        pinned: state.pinned.filter(keep),
+        pair: state.pair && keep(state.pair.left) && keep(state.pair.right) ? state.pair : null,
+      };
       store(reopenLastOpen).setItem(KEY, JSON.stringify(toPersist));
       if (!isDemoMode()) {
         if (reopenLastOpen) {
@@ -162,7 +234,7 @@ export function useOpenTabs(
         }
       }
     } catch { /* storage unavailable */ }
-  }, [state, reopenLastOpen, templateIdSet]);
+  }, [state, reopenLastOpen, shared, snapshot, wanted, visible]);
 
   // One-time migration: carry pre-upgrade local pinned tabs into the synced
   // register once notes have loaded, stamped at the epoch so any real edit from
@@ -182,7 +254,7 @@ export function useOpenTabs(
       return;
     }
     if (state.pinned.length === 0 || everything.length === 0) return;
-    const live = new Set(everything.filter((n) => n.trashed === 0).map((n) => n.id));
+    const { live } = readMembership();
     const liveLegacy = state.pinned.filter((id) => live.has(id));
     const legacy = new Set(state.pinned);
     if (liveLegacy.length > 0) {
@@ -193,7 +265,7 @@ export function useOpenTabs(
       ids: prev.ids.filter((id) => !legacy.has(id)),
       pinned: [],
     }));
-  }, [syncedPinned, hasRegister, state.pinned, everything]);
+  }, [syncedPinned, hasRegister, state.pinned, everything, readMembership]);
 
   // An item that is trashed or gone takes its tab with it, pinned or not. The
   // list is empty for a moment at boot, and a missing id then means "not
@@ -202,15 +274,19 @@ export function useOpenTabs(
   // only once `canPruneMissing` is true, so a fresh or mid-pull device never
   // deletes another device's pinned tabs before its notes arrive.
   const canPruneMissing = syncedPinned?.canPruneMissing ?? false;
-  useEffect(() => {
+  const prune = useEffectEvent(() => {
     if (everything.length === 0) return;
-    const live = new Set<string>();
-    const trashed = new Set<string>();
-    for (const n of everything) {
-      if (n.trashed === 0) live.add(n.id);
-      else trashed.add(n.id);
-    }
+    const membership = readMembership();
+    // A queued update can introduce IDs outside this render's lookup. Check
+    // them against the same snapshot before treating any of them as missing.
+    const forUpdate = (ids: string[], sides: SidePair | null = null) => {
+      const covered = membership.wanted;
+      const pairCovered = !sides || (covered.has(sides.left) && covered.has(sides.right));
+      if (pairCovered && ids.every((id) => covered.has(id))) return membership;
+      return tabMembership(everything, withPair(new Set(ids), sides));
+    };
     setState((prev) => {
+      const { live } = prev === state ? membership : forUpdate(prev.ids, prev.pair);
       const nextIds = prev.ids.filter((id) => live.has(id));
       const nextPinned = prev.pinned.filter((id) => live.has(id));
       const nextPair = prev.pair && live.has(prev.pair.left) && live.has(prev.pair.right) ? prev.pair : null;
@@ -220,21 +296,25 @@ export function useOpenTabs(
       return { ids: nextIds, pinned: nextPinned, pair: nextPair };
     });
     if (syncedPinned && hasRegister && pinned.length > 0) {
-      const shouldDrop = (id: string) => trashed.has(id) || (canPruneMissing && !live.has(id));
-      if (pinned.some(shouldDrop)) {
+      const shouldDrop = (id: string, rows: typeof membership) =>
+        rows.trashed.has(id) || (canPruneMissing && !rows.live.has(id));
+      if (pinned.some((id) => shouldDrop(id, membership))) {
         syncedPinned.onChange((prev) => {
           const cur = readPinnedTabs(prev);
-          const kept = cur.filter((id) => !shouldDrop(id));
+          const rows = forUpdate(cur);
+          const kept = cur.filter((id) => !shouldDrop(id, rows));
           return kept.length === cur.length ? prev : writePinnedTabs(prev, kept);
         });
       }
     }
-  }, [everything, syncedPinned, hasRegister, pinned, canPruneMissing]);
+  });
+  // A local tab may open before its item arrives. Only a store or pin
+  // refresh should trigger pruning, never a change to that tab alone.
+  useEffect(() => { prune(); }, [everything, syncedPinned, hasRegister, pinned, canPruneMissing]);
 
   const tabs = useMemo(() => {
-    const byId = new Map(notes.map((n) => [n.id, n]));
     return allIds.map((id) => byId.get(id)).filter((n): n is LocalNote => !!n && n.trashed === 0);
-  }, [allIds, notes]);
+  }, [allIds, byId]);
 
   /** Adds the ids that have no tab yet, in order, at the end. */
   const addTabs = useCallback((add: string[]) => {
@@ -277,9 +357,9 @@ export function useOpenTabs(
   /** Pinning moves a tab to the end of the pinned group, unpinning to the
    *  start of the rest, which is where a browser puts it. */
   const setPinned = useCallback((id: string, pin: boolean) => {
-    const { pinned: curPinned, pinnedIds: curPinnedSet, tabIds: curTabIds, syncedPinned: synced, templateIdSet: templates } = latestRef.current;
-    if (pin && templates.has(id)) return;
+    const { pinned: curPinned, pinnedIds: curPinnedSet, tabIds: curTabIds, syncedPinned: synced, readMembership: readTabs } = latestRef.current;
     if (!curTabIds.has(id) || curPinnedSet.has(id) === pin) return;
+    if (pin && readTabs().templates.has(id)) return;
     if (pin && curPinned.length >= MAX_PINNED_TABS) return;
     if (synced) {
       synced.onChange((prev) => {
@@ -354,7 +434,7 @@ export function useOpenTabs(
       if (nextPair.left === nextPair.right) return prev;
       if (prev.pair?.left === nextPair.left && prev.pair.right === nextPair.right) return prev;
       const missing = [nextPair.left, nextPair.right].filter((id) => !curPinned.has(id) && !prev.ids.includes(id));
-      return { ...prev, ids: [...prev.ids, ...missing], pair: nextPair };
+      return { ...prev, ids: missing.length ? [...prev.ids, ...missing] : prev.ids, pair: nextPair };
     });
   }, []);
 
@@ -391,6 +471,5 @@ function subscribeOpenInTabs(onChange: () => void): () => void {
 
 export function useOpenItemsInTabs(): [boolean, (on: boolean) => void] {
   const on = useSyncExternalStore(subscribeOpenInTabs, readOpenInTabs, () => true);
-  const set = useCallback((next: boolean) => setOpenInTabs(next), []);
-  return [on, set];
+  return [on, setOpenInTabs];
 }

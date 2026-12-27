@@ -5,40 +5,32 @@
        out of the centring space. Two declarations of the same number would
        drift apart the first time one of them was tuned. */
     & :where(ul):not(:where([class~='not-prose'] *)) {
-      /* prose's own 1.625em at the list's 18px, restated in rem because it
-         is now load-bearing twice. It has to be rem: the padding sits on the
-         LIST and the cancelling margin on the ITEM, and an em resolves
-         against whichever element carries it - 18px here, 15px there - so an
-         em-for-em cancel lands ~5px short and the item reads off-centre.
-         Both values must stay in the same font-size-independent unit. */
+      /* In rem: the padding sits on the list and the cancelling margin of an
+         aligned item on the item, so both need a unit that resolves the same
+         on each. */
       --pn-list-pad: 1.828rem;
       padding-inline-start: var(--pn-list-pad);
     }
-    /* Ordered lists need a wider gutter than prose's 1.625em: markers are
-       right-aligned against the text edge, and once the list passes item
-       9 the two-digit marker overflows the narrow gutter and shoves its
-       text out of column alignment. 2em fits "99." at the body size. */
+    /* A number marker that outgrows its gutter spills left of the editor's
+       edge, where .ProseMirror's overflow-x: auto clips its first digit. The
+       gutter counts in ch, the width of a digit in the note's own font and
+       size, so it grows with Text size and a wider font: 4ch holds "99. "
+       even in a monospace font, whose period and space are digit-wide. The
+       item inherits the list's font, so the cancelling margin matches. */
     & :where(ol):not(:where([class~='not-prose'] *)) {
-      /* 2em at the list's 18px, in rem for the reason above. */
-      --pn-list-pad: 2.25rem;
+      --pn-list-pad: 4ch;
       padding-inline-start: var(--pn-list-pad);
     }
-    /* Past 99 the marker outgrows even that gutter and spills left of the
-       editor's own edge, where .ProseMirror's overflow-x: auto clips it -
-       issue #221 saw "100." render as "|00." with the 1 sheared off. A
-       digit costs ~0.6em at the body size, so the gutter steps up once per
-       decade; :has() reads the item count off the list itself, which keeps
-       short lists at the tight 2em and needs no JS. Ordered as ascending
-       overrides - identical (zeroed) specificity, so source order wins.
-       Browsers without :has() (Firefox < 121) keep 2em, the old behavior. */
+    /* One more digit per decade; :has() reads the count off the list, so
+       short lists keep the tight gutter. Same specificity, so the later wins. */
     & :where(ol:has(> li:nth-child(100))):not(:where([class~='not-prose'] *)) {
-      --pn-list-pad: 2.925rem;
+      --pn-list-pad: 5ch;
     }
     & :where(ol:has(> li:nth-child(1000))):not(:where([class~='not-prose'] *)) {
-      --pn-list-pad: 3.6rem;
+      --pn-list-pad: 6ch;
     }
     & :where(ol:has(> li:nth-child(10000))):not(:where([class~='not-prose'] *)) {
-      --pn-list-pad: 4.275rem;
+      --pn-list-pad: 7ch;
     }
     /* A list's side comes from its own text: editorDirection.ts gives each
        list, quote, callout and the footnotes a `dir` from its first letter,
@@ -125,10 +117,13 @@
     /* `auto` also clips what an item draws outside its own box, on screen or
        not, and a hover tip on a task's first line sits above the item. An
        item under the pointer or holding focus is on screen anyway, so it
-       drops the containment; its ancestors are hovered too. */
+       drops the containment; its ancestors are hovered too. A task inside a
+       selection carries `pn-task-in-selection`: iOS WebKit left tasks made
+       inside a selection blank once it collapsed (editorTaskDrawn.ts). */
     & ul[data-type='taskList'] li:hover,
     & ul[data-type='taskList'] li:focus-within,
-    & ul[data-type='taskList'] li.pn-task-caret {
+    & ul[data-type='taskList'] li.pn-task-caret,
+    & ul[data-type='taskList'] li.pn-task-in-selection {
       content-visibility: visible;
     }
     /* Nested task items sit inside an already-visible ancestor item; keeping

@@ -62,14 +62,6 @@ export function LandingClosing({
         </div>
       </div>
 
-      {/* ── As seen on: the three sites that list us ──────────
-           A credential strip, not an endorsement: each mark links
-           back to the listing it names. One slim bar between hairlines,
-           the marks set to one height, in their own colours. Hovering one
-           lifts it (.pn-seen in FX_CSS). PrivacyTools is
-           here as a listing too; its rated badge up by the demo shot stays,
-           because it carries the live star rating. AlternativeTo publishes
-           its logo in one colour only, so it stays in the page ink. */}
       <div className="mx-auto max-w-5xl px-5 sm:px-8 mt-12 sm:mt-16">
         <div className="flex flex-col sm:flex-row items-center gap-5 sm:gap-10 border-y border-[var(--wl-line)] py-6">
           <Kicker className="!mb-0 shrink-0 text-[var(--wl-muted)]">{t('badges.asSeenOn')}</Kicker>
@@ -152,7 +144,7 @@ export function LandingClosing({
               {t('closing.importNote')}
             </p>
             <div className="mt-4 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
-              {GUIDE_ORDER.map((id) => {
+              {GUIDE_ORDER.filter(id => !GUIDE_META[id]?.manual).map((id) => {
                 const meta = GUIDE_META[id];
                 if (!meta) return null;
                 return (

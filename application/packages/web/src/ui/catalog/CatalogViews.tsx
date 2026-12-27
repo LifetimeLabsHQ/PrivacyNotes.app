@@ -24,7 +24,7 @@ import { textMatcher } from '../../textMatch';
 import {
   DARK_THEMES,
   LIGHT_THEMES,
-  THEME_DISPLAY_NAME,
+  themeDisplayName,
   themeSwatch,
   type ColorTheme,
 } from '../../theme';
@@ -209,38 +209,22 @@ export function TokensView({
       <section className="space-y-3">
         <SectionEyebrow icon={Sparkle}>Built-in Themes (click to preview live)</SectionEyebrow>
         <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
-          {LIGHT_THEMES.map((ct) => {
-            const [s0, acc, txt] = themeSwatch(ct, false);
+          {(['light', 'dark'] as const).flatMap((mode) => (mode === 'light' ? LIGHT_THEMES : DARK_THEMES).map((ct) => {
+            const [s0, acc, txt] = themeSwatch(ct, mode === 'dark');
             return (
-              <button key={`l-${ct}`} type="button" onClick={() => onSelectTheme('light', ct)} className="flex items-center gap-3 rounded-lg border border-divider bg-surface-2 p-3 text-start hover:border-accent">
+              <button key={`${mode[0]}-${ct}`} type="button" onClick={() => onSelectTheme(mode, ct)} className="flex items-center gap-3 rounded-lg border border-divider bg-surface-2 p-3 text-start hover:border-accent">
                 <span className="flex h-8 w-12 overflow-hidden rounded border border-divider shrink-0">
                   <span className="flex-1" style={{ background: s0 }} />
                   <span className="flex-1" style={{ background: acc }} />
                   <span className="flex-1" style={{ background: txt }} />
                 </span>
                 <div>
-                  <p className="text-body font-medium">{THEME_DISPLAY_NAME[ct]}</p>
-                  <p className="text-meta text-pn-muted">Light</p>
+                  <p className="text-body font-medium">{themeDisplayName(ct, mode)}</p>
+                  <p className="text-meta text-pn-muted">{mode === 'light' ? 'Light' : 'Dark'}</p>
                 </div>
               </button>
             );
-          })}
-          {DARK_THEMES.map((ct) => {
-            const [s0, acc, txt] = themeSwatch(ct, true);
-            return (
-              <button key={`d-${ct}`} type="button" onClick={() => onSelectTheme('dark', ct)} className="flex items-center gap-3 rounded-lg border border-divider bg-surface-2 p-3 text-start hover:border-accent">
-                <span className="flex h-8 w-12 overflow-hidden rounded border border-divider shrink-0">
-                  <span className="flex-1" style={{ background: s0 }} />
-                  <span className="flex-1" style={{ background: acc }} />
-                  <span className="flex-1" style={{ background: txt }} />
-                </span>
-                <div>
-                  <p className="text-body font-medium">{THEME_DISPLAY_NAME[ct]}</p>
-                  <p className="text-meta text-pn-muted">Dark</p>
-                </div>
-              </button>
-            );
-          })}
+          }))}
         </div>
       </section>
 

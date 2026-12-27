@@ -45,16 +45,8 @@ const SNAP_STEP = 20;
 const PHONE_BREAKPOINT = 640;
 
 const XY_RUNTIME: XyFlowRuntime = {
-  Handle,
-  NodeResizer,
-  NodeToolbar,
-  BaseEdge,
-  EdgeLabelRenderer,
-  Position,
-  MarkerType,
-  getBezierPath,
-  getSmoothStepPath,
-  getStraightPath,
+  Handle, NodeResizer, NodeToolbar, BaseEdge, EdgeLabelRenderer, Position, MarkerType,
+  getBezierPath, getSmoothStepPath, getStraightPath,
 };
 
 interface CanvasClipboard {
@@ -66,13 +58,15 @@ interface CanvasClipboard {
 
 let canvasClipboard: CanvasClipboard | null = null;
 
-/** Test/security helper to wipe in-memory Canvas clipboard state. */
-export function clearCanvasClipboard(): void {
+function clearCanvasClipboard(): void {
   canvasClipboard = null;
 }
 
 if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
   window.addEventListener('pn-security-clear', clearCanvasClipboard);
+  window.addEventListener('pn-pin-relock', () => {
+    if (canvasClipboard?.sourceProtected) clearCanvasClipboard();
+  });
 }
 
 export interface CanvasFlowCommands {
@@ -446,8 +440,9 @@ function CanvasFlowInner({
 
   const {
     updateMindLabel, addMindChildNode, addMindSiblingNode, toggleMindCollapse,
-    patchNodeData, toggleNodeLock, duplicateNodes,
+    patchNodeData, toggleNodeLock, duplicateNodes, setNodePicture,
   } = useCanvasNodeActions({
+    noteId, activeIdRef, flushRef, storePicture,
     readOnly, t, applyDocUpdate, docStateRef, setSelectedNodeIds, setEditingId,
   });
 
@@ -777,13 +772,13 @@ function CanvasFlowInner({
     onOpenLink,
     lookupNote,
     loadPicture,
-    storePicture,
+    setNodePicture: storePicture ? setNodePicture : undefined,
   }), [
     readOnly, editingId, selectedNodeIds.length, ctxMenuOpen, dropTargetId,
     stopEdit, registerActiveCommit,
     updateMindLabel, addMindChildNode, toggleMindCollapse,
     patchNodeData, duplicateNodes, deleteByIds, toggleNodeLock,
-    patchEdgeData, onOpenLink, lookupNote, loadPicture, storePicture,
+    patchEdgeData, onOpenLink, lookupNote, loadPicture, storePicture, setNodePicture,
   ]);
 
   if (!doc) {

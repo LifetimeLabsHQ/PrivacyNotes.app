@@ -11,22 +11,17 @@ function contentSide(el: HTMLElement, side: 'width' | 'height'): number {
   return el.getBoundingClientRect()[side] - frame;
 }
 
-function useElementSide(el: HTMLElement | null, side: 'width' | 'height'): number {
+export function useElementHeight(el: HTMLElement | null): number {
   const [size, setSize] = useState(0);
   useLayoutEffect(() => {
     if (!el) return;
-    setSize(contentSide(el, side));
+    setSize(contentSide(el, 'height'));
     if (typeof ResizeObserver === 'undefined') return;
-    const ro = new ResizeObserver((entries) => setSize(entries[0]?.contentRect[side] ?? 0));
+    const ro = new ResizeObserver((entries) => setSize(entries[0]?.contentRect.height ?? 0));
     ro.observe(el);
     return () => ro.disconnect();
-  }, [el, side]);
+  }, [el]);
   return size;
-}
-
-/** The height of an element, kept current. */
-export function useElementHeight(el: HTMLElement | null): number {
-  return useElementSide(el, 'height');
 }
 
 /** The content width and height of an element, kept current together. */

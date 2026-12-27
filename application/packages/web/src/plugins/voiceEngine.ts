@@ -56,7 +56,7 @@ export async function load(files: Record<string, ArrayBuffer>, ort: typeof Ort):
   const empty = new ort.Tensor('float32', new Float32Array(0), [1, HEADS, 0, HEAD_DIM]);
 
   type Cache = Record<string, Ort.Tensor>;
-  const step = (ids: number[], hidden: Ort.Tensor, cache: Cache | null) => {
+  const step = async (ids: number[], hidden: Ort.Tensor, cache: Cache | null) => {
     const feeds: Cache = {
       input_ids: new ort.Tensor('int64', BigInt64Array.from(ids, (n) => BigInt(n)), [1, ids.length]),
       encoder_hidden_states: hidden,
@@ -67,7 +67,12 @@ export async function load(files: Record<string, ArrayBuffer>, ort: typeof Ort):
         for (const kv of ['key', 'value']) feeds[`past_key_values.${i}.${part}.${kv}`] = cache?.[`${i}.${part}.${kv}`] ?? empty;
       }
     }
-    return decoder.run(feeds);
+    try {
+      return await decoder.run(feeds);
+    } finally {
+      feeds.input_ids!.dispose();
+      feeds.use_cache_branch!.dispose();
+    }
   };
   /** The cache for the next step: this step's decoder part, the first step's encoder part. */
   const nextCache = (out: Cache, encoderPart: Cache | null): Cache => {
@@ -97,27 +102,43 @@ export async function load(files: Record<string, ArrayBuffer>, ort: typeof Ort):
     return Math.exp(a[i]! - max) / sum;
   };
 
-  return {
-    run: async (input, progress) => {
-      const { pcm, language } = input as VoiceInput;
+  const infer = async ({ pcm, language }: VoiceInput, progress: Parameters<Engine['run']>[1]) => {
+    const held = new Set<Ort.Tensor>();
+    const track = (out: Cache) => {
+      for (const tensor of Object.values(out)) held.add(tensor);
+      return out;
+    };
+    // The first encoder cache stays live across decoder steps (voiceEngine.test.ts).
+    const release = (keep = new Set<Ort.Tensor>()) => {
+      for (const tensor of held) {
+        if (keep.has(tensor)) continue;
+        tensor.dispose();
+        held.delete(tensor);
+      }
+    };
+    try {
       let lang = language && langIds.has(language) ? language : null;
       const segments: { start: number; end: number; text: string }[] = [];
       for (let seek = 0; seek < pcm.length; ) {
+        release();
         progress(seek, pcm.length);
         const slice = pcm.subarray(seek, Math.min(seek + WINDOW, pcm.length));
         // A tail under a fifth of a second holds no word.
         if (slice.length < SAMPLE_RATE / 5) break;
-        const enc = await encoder.run({ input_features: new ort.Tensor('float32', logMel(slice), [1, 80, 3000]) }, ['last_hidden_state']);
+        const features = new ort.Tensor('float32', logMel(slice), [1, 80, 3000]);
+        held.add(features);
+        const enc = track(await encoder.run({ input_features: features }, ['last_hidden_state']));
         const hidden = enc.last_hidden_state!;
         if (!lang) {
           // "Auto": the language token Whisper finds likeliest after <|startoftranscript|>.
-          const first = lastRow((await step([config.decoder_start_token_id], hidden, null)).logits!);
+          const first = lastRow(track(await step([config.decoder_start_token_id], hidden, null)).logits!);
+          release(new Set([hidden]));
           let best = '';
           for (const [code, id] of langIds) if (!best || first[id]! > first[langIds.get(best)!]!) best = code;
           lang = best;
         }
         const prompt = [config.decoder_start_token_id, langIds.get(lang)!, config.task_to_id.transcribe];
-        let out = await step(prompt, hidden, null);
+        let out = track(await step(prompt, hidden, null));
         // "No speech" is what the model says right after <|startoftranscript|>: the first row of this step, not the last.
         const afterStart = (out.logits!.data as Float32Array).subarray(0, out.logits!.dims[2]!);
         if (softmaxAt(afterStart, noSpeech) > NO_SPEECH) {
@@ -125,7 +146,7 @@ export async function load(files: Record<string, ArrayBuffer>, ort: typeof Ort):
           continue;
         }
         const firstLogits = lastRow(out.logits!);
-        const encoderPart = nextCache(out, null);
+        let cache = nextCache(out, null);
         const generated: number[] = [];
         let logits = firstLogits;
         for (;;) {
@@ -136,7 +157,9 @@ export async function load(files: Record<string, ArrayBuffer>, ort: typeof Ort):
           // A timestamp says how far into the window the words are: the progress inside a window.
           if (next >= tk.timestampBegin) progress(Math.min(seek + (next - tk.timestampBegin) * SAMPLES_PER_TIMESTAMP, pcm.length), pcm.length);
           if (prompt.length + generated.length >= MAX_TOKENS) break;
-          out = await step([next], hidden, nextCache(out, encoderPart));
+          release(new Set([hidden, ...Object.values(cache)]));
+          out = track(await step([next], hidden, cache));
+          cache = nextCache(out, cache);
           logits = lastRow(out.logits!);
         }
         const cut = cutWindow(generated, tk, seek / SAMPLE_RATE, slice.length);
@@ -145,8 +168,16 @@ export async function load(files: Record<string, ArrayBuffer>, ort: typeof Ort):
       }
       progress(pcm.length, pcm.length);
       return { text: joinSegments(segments), language: lang ?? 'en' } satisfies VoiceResult;
-    },
+    } finally {
+      pcm.fill(0);
+      release();
+    }
+  };
+
+  return {
+    run: (input, progress) => infer(input as VoiceInput, progress),
     unload: () => {
+      empty.dispose();
       void encoder.release();
       void decoder.release();
     },

@@ -1,3 +1,5 @@
+import { generalItem } from '../tasks/standaloneProjection';
+import { isStandaloneType } from '../tasks/standaloneType';
 import { useMemo, useCallback, type RefObject } from 'react';
 import type { LocalNote } from '../db';
 import { inSpace } from '../spaces';
@@ -14,6 +16,8 @@ import type { AttachmentStore } from '../attachmentStore';
 import type { useSettingsState } from './useShellState';
 import type { useSpacesState } from './useSpacesState';
 import type { useStorageQuota } from './useStorageUsage';
+
+const NO_NOTES: LocalNote[] = [];
 
 /**
  * The lists every view starts from (live, active, listed, archived, trashed, templates), the open tabs of the
@@ -51,7 +55,8 @@ export function useNoteLists(args: {
   // still FIND an item reads this - note-link resolution and the duplicate
   // guards, so a link into the other space still resolves.
   const liveNotes = useMemo(
-    () => notes.filter((n) => n.trashed === 0 && n.type !== 'template'),
+    () => notes.filter(n => !n.trashed && n.type !== 'template' && generalItem(n) &&
+      (n.type !== 'taskItem' || n.trackers?.taskState !== 'completed')),
     [notes]
   );
   // The open space as a test, for writes that must stay inside it; undefined
@@ -70,6 +75,9 @@ export function useNoteLists(args: {
     () => (shutViews.size ? allNotes.filter((n) => n.trashed === 0 && n.type !== 'template') : liveNotes),
     [allNotes, shutViews, liveNotes]
   );
+  const taskOwners = useMemo(() => shutViews.has('tasks') ? NO_NOTES : notes.filter(n =>
+    !n.deleted && !n.trashed && !n.archived && n.type !== 'template' && (!spaceScope || spaceScope(n))),
+  [notes, spaceScope, shutViews]);
   const activeNotes = useMemo(
     () => (spaceScope ? liveNotes.filter(spaceScope) : liveNotes),
     [liveNotes, spaceScope]
@@ -78,10 +86,16 @@ export function useNoteLists(args: {
   // folders follow the space; the Trash too, so ">>" can name a trashed list.
   const switcherNotes = useMemo(
     () => {
-      const nonTemplates = notes.filter((n) => n.type !== 'template');
+      const nonTemplates = notes.filter(n => n.type !== 'template' && (!isStandaloneType(n.type) ||
+        (!n.trashed && !n.archived && generalItem(n))));
       return spaceScope ? nonTemplates.filter(spaceScope) : nonTemplates;
     },
     [notes, spaceScope]
+  );
+  // What Ninja can still name from the other spaces; none in All or with Spaces off.
+  const otherSpaceNotes = useMemo(
+    () => (spaceScope ? liveNotes.filter((n) => !spaceScope(n)) : NO_NOTES),
+    [liveNotes, spaceScope]
   );
   const updatePinnedTabs = useCallback(
     (updater: (prev: PinnedTabsSetting) => PinnedTabsSetting) => {
@@ -103,7 +117,8 @@ export function useNoteLists(args: {
   // Tabs draw from the list, but prune against the store: a shut section
   // hides its items' tabs and keeps them, pinned ones too.
   // Pinned tabs sync via userSettings.pinnedTabs; regular open tabs stay per device.
-  const openTabs = useOpenTabs(notes, allNotes, syncedPinnedTabs);
+  const tabItems = useMemo(() => notes.filter(n => n.type !== 'taskGroup' && generalItem(n)), [notes]);
+  const openTabs = useOpenTabs(tabItems, allNotes, syncedPinnedTabs);
   // The strip shows the tabs of the open space only. The stored list keeps
   // every tab, so the other space's tabs come back with it, and a tab
   // follows its item when the item moves space.
@@ -128,13 +143,13 @@ export function useNoteLists(args: {
   const datedLists = useMemo(() => {
     const kinds = new Set<string>();
     for (const n of listedNotes) if (isOnCalendar(n, isNoteLocked)) kinds.add(n.type);
-    return { notes: kinds.has('note'), tasks: kinds.has('task'), all: kinds.size > 0 };
+    return { notes: kinds.has('note'), tasks: kinds.has('task') || kinds.has('taskItem'), all: kinds.size > 0 };
     // gatedIdsKey: the lock predicate is a fresh function each render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [listedNotes, gatedIdsKey]);
   const archivedNotes = useMemo(
-    () => activeNotes.filter((n) => n.archived === 1),
-    [activeNotes]
+    () => notes.filter(n => !n.trashed && n.archived === 1 && n.type !== 'template' && generalItem(n) && (!spaceScope || spaceScope(n))),
+    [notes, spaceScope]
   );
   // What All and the tag and folder views built on it hold, so their counts
   // match their lists: archived items join when the All switch lets them in.
@@ -149,6 +164,10 @@ export function useNoteLists(args: {
      field. Neither may derive its own: a guard built from a rendered list
      misses the copy the current filter hides. */
   const bookmarkKeys = useMemo(() => buildLinkKeyMap(liveNotes), [liveNotes]);
+  const spaceBookmarkKeys = useMemo(
+    () => activeNotes === liveNotes ? undefined : buildLinkKeyMap(activeNotes),
+    [activeNotes, liveNotes],
+  );
 
   // The purge reads the store, so a shut section's trashed items count too:
   // a Trash that holds only those still expires them (section-lock.md, section 8).
@@ -159,7 +178,7 @@ export function useNoteLists(args: {
   // without waiting for a server sync. useTrashAutoPurge.ts has the rest.
   useTrashAutoPurge({ ready: trashPurgeReady || localTruth, demo: isDemoMode() || localTruth, trashedCount: allTrashedCount, dayCount: userSettings.autoDeleteTrashDays, imageStoreRef, attachmentStoreRef, refresh, runSync, refreshStorage });
   return {
-    templateNotes, liveNotes, spaceScope, tagScope, allLiveNotes, activeNotes, switcherNotes, openTabs, spaceTabIds, spaceTabs,
-    listedNotes, datedLists, archivedNotes, allViewNotes, trashedNotes, bookmarkKeys,
+    templateNotes, liveNotes, spaceScope, tagScope, allLiveNotes, activeNotes, switcherNotes, otherSpaceNotes, openTabs, spaceTabIds, spaceTabs,
+    listedNotes, taskOwners, datedLists, archivedNotes, allViewNotes, trashedNotes, bookmarkKeys, spaceBookmarkKeys,
   };
 }

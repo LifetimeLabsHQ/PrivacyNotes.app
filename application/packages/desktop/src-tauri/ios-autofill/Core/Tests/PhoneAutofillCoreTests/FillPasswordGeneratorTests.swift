@@ -2,14 +2,50 @@ import XCTest
 @testable import PhoneAutofillCore
 
 final class FillPasswordGeneratorTests: XCTestCase {
+
+  func testRepeatedRequirementsUseOneSlotPerClass() {
+    let rule = "required: [abc]; required: [cba]; required: digit;"
+    XCTAssertEqual(FillPasswordGenerator.parsePasswordRules(rule)?.requiredGroups.count, 2)
+    XCTAssertEqual(FillPasswordGenerator.mergePasswordRules([rule, rule, "required: digit"])?.requiredGroups.count, 2)
+  }
+
   func testDefaultGeneratesTwentyUnambiguousCharacters() {
-    let pw = FillPasswordGenerator.generate()
-    XCTAssertEqual(pw.count, 20)
-    let ambiguous = Set("0OoLl1I")
-    XCTAssertFalse(pw.contains { ambiguous.contains($0) })
-    XCTAssertTrue(pw.contains { $0.isUppercase })
-    XCTAssertTrue(pw.contains { $0.isLowercase })
-    XCTAssertTrue(pw.contains { $0.isNumber })
+    let ambiguous = Set(VaultGeneratorContract.ambiguousChars)
+    let allowedSymbols = Set(VaultGeneratorContract.symbols)
+    var sawCapitalL = false
+    for _ in 0 ..< 40 {
+      let pw = FillPasswordGenerator.generate()
+      XCTAssertEqual(pw.count, VaultGeneratorContract.defaultPasswordLength)
+      XCTAssertFalse(pw.contains { ambiguous.contains($0) })
+      XCTAssertTrue(pw.contains { $0.isUppercase })
+      XCTAssertTrue(pw.contains { $0.isLowercase })
+      XCTAssertTrue(pw.contains { $0.isNumber })
+      XCTAssertTrue(pw.contains { allowedSymbols.contains($0) })
+      for ch in pw where !ch.isLetter && !ch.isNumber {
+        XCTAssertTrue(allowedSymbols.contains(ch), "Unexpected non-contract symbol \(ch) in \(pw)")
+      }
+      if pw.contains("L") { sawCapitalL = true }
+    }
+    XCTAssertTrue(sawCapitalL, "Uppercase L is not ambiguous in VaultGeneratorContract")
+  }
+
+  func testPinModeUsesFullZeroToNineDigits() {
+    let opts = FillPasswordOptions(
+      length: 32,
+      includeUppercase: false,
+      includeLowercase: false,
+      includeDigits: true,
+      includeSymbols: false,
+      avoidAmbiguous: true
+    )
+    var seen = Set<Character>()
+    for _ in 0 ..< 20 {
+      let pin = FillPasswordGenerator.generate(options: opts)
+      XCTAssertEqual(pin.count, 32)
+      XCTAssertTrue(pin.allSatisfy { $0.isASCII && $0.isNumber })
+      seen.formUnion(pin)
+    }
+    XCTAssertTrue(seen.contains("0") && seen.contains("1"), "PIN mode must keep 0 and 1")
   }
 
   func testParsesAndEnforcesApplePasswordRules() {
@@ -140,6 +176,55 @@ final class FillPasswordGeneratorTests: XCTestCase {
     XCTAssertEqual(pw.count, 12)
     XCTAssertTrue(pw.contains { "!@#".contains($0) })
     XCTAssertFalse(pw.contains { $0.isNumber || $0.isUppercase })
+  }
+
+  func testEditSequenceSurvivesReopeningAndClockRollback() throws {
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let store = FillStore(containerDir: dir, keychain: InMemoryFillKeychain())
+    XCTAssertEqual(try store.nextEditSequence(now: 100), 100)
+    XCTAssertEqual(try store.nextEditSequence(now: 100), 101)
+    let reopened = FillStore(containerDir: dir, keychain: InMemoryFillKeychain())
+    XCTAssertEqual(try reopened.nextEditSequence(now: 50), 102)
+  }
+
+  func testIdleRequiresEveryProviderToFinishEvenAcrossClear() throws {
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let app = FillStore(containerDir: dir, keychain: InMemoryFillKeychain())
+    try app.ensureDirectories()
+    XCTAssertTrue(app.outboxWritersIdle())
+    let first = try app.beginOutboxSession()
+    let second = try app.beginOutboxSession()
+    defer { try? first.close(); try? second.close() }
+    app.clear(keepOutbox: true)
+    let reopened = FillStore(containerDir: dir, keychain: InMemoryFillKeychain())
+    XCTAssertTrue(try FileManager.default.contentsOfDirectory(atPath: app.inboxDir.path).isEmpty)
+    XCTAssertFalse(reopened.outboxWritersIdle())
+    try first.close()
+    XCTAssertFalse(reopened.outboxWritersIdle())
+    let id = UUID().uuidString.lowercased()
+    try app.writeOutboxItem(id: id, kind: "loginedit", wirePayload: "late")
+    try second.close()
+    XCTAssertTrue(reopened.outboxWritersIdle())
+    XCTAssertTrue(FileManager.default.fileExists(atPath: app.inboxDir.appendingPathComponent("\(id).json").path))
+  }
+
+  func testDisableKeepsTheEditOnlyUntilAcknowledged() throws {
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let store = FillStore(containerDir: dir, keychain: InMemoryFillKeychain())
+    let id = UUID().uuidString.lowercased()
+    let file = store.inboxDir.appendingPathComponent("\(id).json")
+    try store.writeOutboxItem(id: id, kind: "loginedit", wirePayload: "queued")
+    let original = try Data(contentsOf: file)
+    let artifacts = [store.copyURL, store.pendingURL, store.appWrapURL, store.secretWrapURL]
+    for url in artifacts { try store.writeAtomic(Data([1]), to: url) }
+    store.clear(keepOutbox: true)
+    XCTAssertFalse(artifacts.contains { FileManager.default.fileExists(atPath: $0.path) })
+    XCTAssertEqual(try Data(contentsOf: file), original)
+    try store.removeOutboxItem(id: id)
+    XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))
   }
 
   func testOutboxRemoveAndSaveSessionsTtlPruning() throws {

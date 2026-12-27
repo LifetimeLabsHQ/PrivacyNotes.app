@@ -3,6 +3,8 @@
  * file is called, which old copies go, and when nothing may go. Pure
  * functions, so a test can state each rule as a table.
  */
+import { buildBackupPayload, type BackupNote } from '@notes/shared';
+
 export type BackupType = 'full' | 'text';
 export type BackupPeriod = 'day' | 'week' | 'month';
 /** How many copies stay; 0 keeps every one. */
@@ -18,6 +20,7 @@ const RETRY_AFTER_MS = 6 * HOUR;
 export const SNOOZE_MS = 20 * HOUR;
 const SHRINK_FLOOR = 20;
 const DEVICE_ID_PART = 4;
+const DEVICE_MAX = 40;
 
 const EXTENSION: Record<BackupType, string> = { full: 'pnbackupz', text: 'pnbackup' };
 
@@ -31,6 +34,9 @@ export interface PlacedFile {
   bytes: number;
   /** Live rows in it: not trashed, not deleted. */
   items: number;
+  /** Only complete snapshots count toward Keep and the shrink baseline. */
+  partial?: boolean;
+  owner?: string;
 }
 
 /** A backup is due when the last good run is one period old, less an hour so
@@ -61,23 +67,22 @@ export function mayRetry(lastFailure: number | undefined, startedAt: number, now
 
 const pad = (n: number) => (n < 10 ? `0${n}` : String(n));
 
-/** The device part of a file name: lower-case letters, digits and hyphens,
- *  at most 40, never empty. The native side checks the same shape. A device
- *  with no name gets the platform and the start of its device id, so two
- *  unnamed computers that share a folder never write one name. */
+/** The native checks accept only lower-case letters, digits and hyphens.
+ *  A label can be shared by several devices, so it cannot prove ownership. */
 export function deviceSlug(deviceName: string, fallback: string, deviceId = ''): string {
   // Not `slugify` (exportNames.ts): that one answers 'untitled' for a name
   // with no letter in it, and here the platform name is the better fallback.
-  const clean = (s: string) => s.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40).replace(/-+$/, '');
+  const clean = (s: string) => s.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, DEVICE_MAX).replace(/-+$/, '');
   const id = clean(deviceId).replace(/-/g, '').slice(0, DEVICE_ID_PART);
   const base = clean(fallback) || 'device';
   return clean(deviceName) || (id ? `${base}-${id}` : base);
 }
 
 /** `privacynotes-backup-YYYY-MM-DD-HHMM-macbook.pnbackupz`, in local time. */
-export function backupName(at: Date, device: string, type: BackupType): string {
+export function backupName(at: Date, device: string, type: BackupType, suffix = ''): string {
+  const slug = suffix ? `${device.slice(0, DEVICE_MAX - suffix.length - 1).replace(/-+$/, '')}-${suffix}` : device;
   const day = `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`;
-  return `privacynotes-backup-${day}-${pad(at.getHours())}${pad(at.getMinutes())}-${device}.${EXTENSION[type]}`;
+  return `privacynotes-backup-${day}-${pad(at.getHours())}${pad(at.getMinutes())}-${slug}.${EXTENSION[type]}`;
 }
 
 /** What makes two vault states the same for a backup. A run whose
@@ -87,9 +92,7 @@ export function fingerprint(v: {
   destination: string;
   live: number;
   trashed: number;
-  /** A hash over every live row's id, edit time and trash state
-   *  (`editsText`): an older edit pulled in from another device changes it
-   *  as surely as a new one. */
+  /** A hash of the saved fields of every live row. */
   edits: string;
   /** A hash of what the backup carries of the settings (backupSettingsKey). */
   settings: string;
@@ -97,10 +100,9 @@ export function fingerprint(v: {
   return [v.type, v.destination, v.live, v.trashed, v.edits, v.settings].join('|');
 }
 
-/** The text `fingerprint` hashes for `edits`: one line per row, sorted, so
- *  the order the vault lists them in never counts as a change. */
-export function editsText(rows: readonly { id: string; updatedAt: string; trashed?: number }[]): string {
-  return rows.map((n) => `${n.id}|${n.updatedAt}|${n.trashed === 1 ? 1 : 0}`).sort().join('\n');
+/** Exclude sync bookkeeping and the export clock from change detection. */
+export function editsText(rows: BackupNote[]): string {
+  return JSON.stringify(buildBackupPayload([...rows].sort((a, b) => a.id.localeCompare(b.id)), [], '').notes);
 }
 
 /** A backup with far fewer items than the one before it: fewer than half,
@@ -135,5 +137,12 @@ export async function stillThere(files: readonly PlacedFile[], exists: (ref: str
 export function pruneList(files: readonly PlacedFile[], keep: BackupKeep, placedNow?: string): PlacedFile[] {
   if (keep === 0 || files.length <= keep) return [];
   const oldestFirst = files.filter((f) => f.ref !== placedNow).sort((a, b) => a.at - b.at);
-  return oldestFirst.slice(0, files.length - keep);
+  let complete = files.filter((f) => !f.partial).length;
+  const remove: PlacedFile[] = [];
+  for (const file of oldestFirst) {
+    if (complete < keep || (complete === keep && !file.partial)) break;
+    remove.push(file);
+    if (!file.partial) complete--;
+  }
+  return remove;
 }

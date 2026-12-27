@@ -3,7 +3,6 @@ import { useState, useRef, useEffect, useDeferredValue, useSyncExternalStore, us
 import { type PersonaIndex, buildPersonaIndex } from '../personaLinks';
 import { runAtRestSweep } from '../localSweep';
 import { reopenNote, clearReopenNote, reopenScrollRatio } from '../appReLock';
-import type { SharedItem, ShareApproval } from '../useShareInbox';
 import { useOpenItemsInTabs } from './useOpenTabs';
 import type { GraphLens } from '../graph/GraphModal';
 import { useTrackerFocus } from '../trackerFocusStore';
@@ -19,6 +18,7 @@ import type { GeneratorTab } from '../passwordGen';
 import type { ImporterId } from '../import/types';
 import type { ParsedTotpUri } from '@notes/shared';
 import { useSyncPaused } from '../syncPause';
+import { registerDevShell } from '../devInspect';
 import { useUnsyncedLocalVault } from '../localOnly';
 import type { HealthMetricId } from '../healthSyncTypes';
 import type { SizeToast, Authed } from './shellTypes';
@@ -35,6 +35,7 @@ import type { NewMilestone } from '../milestones';
 import { isDemoMode } from '../demo';
 import { syncPinWrap } from '../pinRecovery';
 import { protectedSections, inSection } from '../sectionLock';
+import { useVimProtectWipe, wipeVim } from '../vim/vimWipe';
 import { useShutViews } from '../useShutViews';
 import { viewToPillar, prefsScopeOf, scopedPrefs, type ListPrefs, resolvePrefs, type ListPrefsStore, type ScopedListPrefsStore, pruneScopedPrefs } from '../listPrefs';
 import { UNFILED_ID } from '../folders';
@@ -89,8 +90,6 @@ export function useShellState(args: {
   /** The open note as of the latest render, for callbacks that run later. */
   const latestSelectedIdRef = useRef(selectedId);
   latestSelectedIdRef.current = selectedId;
-  // The share sheet's open question, answered by ShareApprovalModal.
-  const [shareAsk, setShareAsk] = useState<{ items: SharedItem[]; resolve: (choice: ShareApproval) => void } | null>(null);
   /** The note a `[[note-link]]` click just jumped to, held until the list
    *  catches up. `navigateToNoteByTitle` drops the filters that hide its
    *  target, but the list does not always widen in the same render: the
@@ -126,6 +125,7 @@ export function useShellState(args: {
   // commits.
   const [search, setSearch] = useState('');
   const deferredSearch = useDeferredValue(search);
+  const [showRewind, setShowRewind] = useState(false);
   const [showStats, setShowStats] = useState(false);
   const [showGraph, setShowGraph] = useState<null | { lens?: GraphLens; focusId?: string | null; tick: number }>(null);
   /** The tracker page Statistics opens on, from a door in Journals or the
@@ -231,6 +231,7 @@ export function useShellState(args: {
   function lockNote(id: string) {
     flushEditingBodyRef.current();
     relockNote(id);
+    wipeVim();
     setPinUnlockVersion((v) => v + 1);
   }
   /** The PIN on a note's own gate: that note follows the window again, and
@@ -256,8 +257,6 @@ export function useShellState(args: {
   >({ open: false });
   const [showShareMenu, setShowShareMenu] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
-  // A door's tracker page is for that one opening of Settings.
-  useEffect(() => { if (!showSettings) setStatsTracker(null); }, [showSettings]);
   // The password generator on its own, from the Vault's New menu and Ninja:
   // it copies, it fills no field. `'default'` uses the remembered mode; a tab
   // name lands straight on that tab.
@@ -297,6 +296,7 @@ export function useShellState(args: {
   const [preselectHealthMetric, setPreselectHealthMetric] = useState<HealthMetricId | undefined>(undefined);
   useEffect(() => {
     if (!showSettings) {
+      setStatsTracker(null);
       setSettingsCategory(undefined);
       setSettingsRow(undefined);
       setSettingsAutoVerify(false);
@@ -338,10 +338,13 @@ export function useShellState(args: {
     for (const f of pushFailures.values()) if (f.reason === 'too_large') noteOverLimit(f.id);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- noteOverLimit only reads refs and sets state
   }, [pushFailures]);
-  function flashToast(message: string) {
+  const flashTimer = useRef(0);
+  useEffect(() => () => window.clearTimeout(flashTimer.current), []);
+  const flashToast = useCallback((message: string) => {
+    window.clearTimeout(flashTimer.current);
     setImportToast(message);
-    window.setTimeout(() => setImportToast(null), 3000);
-  }
+    flashTimer.current = window.setTimeout(() => setImportToast(null), 3000);
+  }, []);
   // A part of the app that never loaded is asked for while offline or blocked:
   // the page does not reload into an error page, so say why nothing opened.
   useEffect(() => {
@@ -353,7 +356,7 @@ export function useShellState(args: {
       window.removeEventListener('pn:chunk-offline', offline);
       window.removeEventListener('pn:chunk-failed', failed);
     };
-  }, [t]);
+  }, [t, flashToast]);
   const [burnTarget, setBurnTarget] = useState<
     ({ title: string; color: LookColor | null; font?: NoteFontOverride } & NonNullable<ReturnType<typeof prepareBurnPayload>>) | null
   >(null);
@@ -381,7 +384,8 @@ export function useShellState(args: {
     const stored = loadLocalSettings();
     const reopened = reopenView(saved.view, stored.hiddenViews);
     if (!reopened) return null;
-    const folder = reopened !== 'dashboard' && stored.folders.some((f) => f.id === saved.folder) ? saved.folder : null;
+    const folder = reopened !== 'dashboard' && (saved.folder === UNFILED_ID || stored.folders.some((f) => f.id === saved.folder))
+      ? saved.folder : null;
     return { view: reopened, folder };
   });
   const [view, setView] = useState<View>(() => {
@@ -389,6 +393,11 @@ export function useShellState(args: {
     const stored = loadLocalSettings();
     return resolveStartView(stored.startView, stored.hiddenViews);
   });
+  const [visibleTasks, setVisibleTasks] = useState<number>();
+  const [taskSources, setTaskSources] = useState(false);
+  useEffect(() => {
+    if (view !== 'tasks') setTaskSources(false);
+  }, [view]);
   /** Vault sub-filter: narrow by item type within the vault view. */
   const [vaultFilter, setVaultFilter] = useState<VaultFilter>('all');
   /** Canvas sub-filter: narrow by item kind inside the Canvas view. */
@@ -407,11 +416,30 @@ export function useShellState(args: {
   const [toast, setToast] = useState<NewMilestone | null>(null);
   const [donationReason, setDonationReason] = useState<string | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const readDevShell = () => ({
+    view: String(view),
+    selectedId,
+    selectedFolder,
+    selectedTag,
+    showSettings,
+    settingsCategory: String(settingsCategory),
+    search,
+    noteCount: allNotes.length,
+    syncPaused,
+    unsyncedLocal,
+    loadError,
+  });
+  const devShellRef = useRef(readDevShell);
+  devShellRef.current = readDevShell;
+  useEffect(() => {
+    if (!import.meta.env.DEV) return;
+    return registerDevShell(() => devShellRef.current());
+  }, []);
   return {
-    allNotes, setNotes, personaIndexRef, loadError, setLoadError, selectedId, setSelectedId, latestSelectedIdRef, shareAsk,
-    setShareAsk, linkTargetRef, openItemsInTabs, mobileTabsOpen, setMobileTabsOpen, quickSwitcherInTab, setQuickSwitcherInTab,
+    allNotes, setNotes, personaIndexRef, loadError, setLoadError, selectedId, setSelectedId, latestSelectedIdRef,
+    linkTargetRef, openItemsInTabs, mobileTabsOpen, setMobileTabsOpen, quickSwitcherInTab, setQuickSwitcherInTab,
     snapshotForbidden, setSnapshotForbidden, snapshotBannerDismissed, setSnapshotBannerDismissed, proActivationPending,
-    setProActivationPending, search, setSearch, deferredSearch, showStats, setShowStats, showGraph, setShowGraph, statsTracker,
+    setProActivationPending, search, setSearch, deferredSearch, showStats, setShowStats, showRewind, setShowRewind, showGraph, setShowGraph, statsTracker,
     setStatsTracker, trackerFocus, calendarTrackers, calendarWellness, showAbout, setShowAbout, showFeedback, setShowFeedback,
     showRate, setShowRate, showSyncOptions, setShowSyncOptions, syncOptionsSection, setSyncOptionsSection, showAppearance,
     setShowAppearance, showSecurity, setShowSecurity, showUpgrade, setShowUpgrade, exportProgress, setExportProgress, dmsWipe,
@@ -423,7 +451,7 @@ export function useShellState(args: {
     settingsSolo, setSettingsSolo, settingsCategory, setSettingsCategory, settingsRow, setSettingsRow, settingsLanding,
     setSettingsLanding, settingsAutoVerify, settingsSecurityReason, setSettingsSecurityReason, preselectHealthMetric,
     setPreselectHealthMetric, openSyncVerify, importToast, setImportToast, sizeToast, setSizeToast, sizeToastTimer, sizeToastShown,
-    showSizeToast, noteOverLimit, flashToast, burnTarget, setBurnTarget, burnError, setBurnError, view, setView, vaultFilter,
+    showSizeToast, noteOverLimit, flashToast, burnTarget, setBurnTarget, burnError, setBurnError, view, setView, taskSources, setTaskSources, visibleTasks, setVisibleTasks, vaultFilter,
     setVaultFilter, canvasFilter, setCanvasFilter, fileFilter, setFileFilter, selectedTag, setSelectedTag, selectedFolder,
     setSelectedFolder, toast, setToast, donationReason, setDonationReason, drawerOpen, setDrawerOpen,
   };
@@ -472,6 +500,8 @@ export function useSettingsState(args: {
   // view shows its gate instead of a list, so nothing below needs them.
   const protectedViews = useMemo(() => protectedSections(userSettings.protectedViews), [userSettings.protectedViews]);
   const shutViews = useShutViews(protectedViews, userSettings.pinTimeoutMinutes);
+  // Vim's memory goes on an account switch and when a note or section becomes protected (spec 6.5).
+  useVimProtectWipe(auth.pubkey, allNotes, protectedViews, inSection);
   const notes = useMemo(
     () => (shutViews.size ? allNotes.filter((n) => !inSection(n, shutViews)) : allNotes),
     [allNotes, shutViews],
@@ -507,9 +537,6 @@ export function useSettingsState(args: {
     setTagSortDir(field === 'name' ? 'asc' : 'desc');
   }, [tagSortField]);
 
-  // The share menu's Popover owns its Escape entry: a second one here sat above
-  // it on the stack and blocked outside-click dismissal (beta.privacynotes.app #284).
-
   useEffect(() => {
     window.localStorage.setItem('privacynotes.tagSort.field', tagSortField);
   }, [tagSortField]);
@@ -529,11 +556,12 @@ export function useSettingsState(args: {
   // A folder or tag that remembers its own settings ("Keep for this
   // folder" or "for this tag") replaces Global while it is the one filter
   // open, in the lists that read Global.
-  const prefsScope = viewToPillar(view as any) === 'global' ? prefsScopeOf(selectedFolder, selectedTag) : null;
+  const pillar = viewToPillar(view);
+  const prefsScope = pillar === 'global' ? prefsScopeOf(selectedFolder, selectedTag) : null;
   const scopeEntry = scopedPrefs(userSettings.scopedListPrefs, prefsScope);
   const listPrefs: ListPrefs = useMemo(
-    () => scopeEntry?.prefs ?? resolvePrefs(userSettings.listPrefs, viewToPillar(view as any)),
-    [userSettings.listPrefs, view, scopeEntry]
+    () => scopeEntry?.prefs ?? resolvePrefs(userSettings.listPrefs, pillar),
+    [userSettings.listPrefs, pillar, scopeEntry]
   );
 
   function handleListPrefsChange(nextStore: ListPrefsStore) {

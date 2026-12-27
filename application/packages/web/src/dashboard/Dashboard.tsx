@@ -19,6 +19,7 @@ import {
   SquaresFour, Trash, NEW_GLYPHS, PILLAR_GLYPHS, iconExternal, iconSettings, iconSidebar, iconZen, type Icon,
 } from '../icons';
 import { addDays } from '../MonthGrid';
+import { useToday } from '../ListGroupHeader';
 import { pixelYears } from '../yearPixels';
 import type { RhythmLayer } from '../stats/overviewParts';
 import { weekRecapMonday } from '../stats/WeekRecap';
@@ -30,11 +31,10 @@ import { useSteppedWidth } from '../useElementSize';
 import { WIDGET_GLYPH, WidgetGlyph, widgetNameKey } from './widgetGlyphs';
 import { formatDay } from '../intlFormat';
 import { intlLocale } from '../languages';
-import { toLocalIso } from '../notesViewUtils';
 import { noteHasTag } from '../inlineTags';
-import { checkInEntry } from '../checkIn';
+import { checkInEntry, medicationDay } from '../checkIn';
 import { isTaskReminderOverdue } from '../taskReminderText';
-import { activeCustomTrackers, type JournalTrackerData } from '../trackerTypes';
+import { activeCustomTrackers } from '../trackerTypes';
 import { historyDaysOf, medicationRowsOn, takenOfRows } from '../medicationDoses';
 import { useTrackerHistory } from '../trackerLastLogged';
 import { trackerName } from '../stats/wellnessModel';
@@ -46,14 +46,22 @@ import { VaultScoreWidget } from './VaultScoreWidget';
 import { useDashboardEnv, type QuickCaptureMode } from './env';
 import {
   BirthdaysWidget, BookmarksWidget, CheckInStreakWidget, FilesWidget, FolderWidget, GraphWidgetSlot, InteractiveCounterWidget, MilestoneWidget,
-  NoteWidget, OnThisDayWidget, PatternsWidget, PinnedWidget, PlacesWidgetSlot, QuickCaptureWidget, RecentWidget, RhythmWidget, StorageWidget,
+  NoteWidget, PatternsWidget, PinnedWidget, PlacesWidgetSlot, QuickCaptureWidget, RecentWidget, RhythmWidget, StorageWidget,
   StreakWidget, TagWidget, TasksWidget, TodayWidget, TrackerWidget, TypesWidget, UpcomingWidget, WeekRecapWidget, WeekWidget, YearPixelsWidget,
   MonthModelContext, useBuildMonthModel, useOpenTasks, useTrackerChoices, useWritingStats,
 } from './widgets';
-import { WidgetCatalog, TargetChooser, type ChooserKind } from './WidgetCatalog';
+import { OnThisDayWidget } from './OnThisDayWidget';
+import { RewindWidget } from './RewindWidget';
+import { WidgetCatalog, TargetChooser, TRACKER_WIDGET_KINDS, type ChooserKind } from './WidgetCatalog';
+import { SmartViewWidget, smartViewLink, smartViewTarget } from './SmartViewWidget';
+import { useSmartViews } from '../search/smartViewsContext';
 import { WidgetPreview } from './WidgetPreview';
 
 const fmt = (n: number) => n.toLocaleString(intlLocale());
+
+function isVisibleWidget(w: Widget, trackersVisible: boolean): boolean {
+  return isWidgetKind(w.k) && (trackersVisible || !TRACKER_WIDGET_KINDS.has(w.k));
+}
 
 /** The widgets that are one number: a tile with its own label, no head. */
 const NUMBERS: ReadonlySet<string> = new Set<WidgetKind>(['streak', 'checkInStreak', 'milestone']);
@@ -138,8 +146,9 @@ export default function Dashboard({ widgets, onWrite, ownHome }: {
   const { t } = useTranslation(['shell', 'common', 'editor', 'notes', 'stats', 'media', 'trackers']);
   const { t: tStats } = useTranslation('stats');
   const env = useDashboardEnv();
-  const today = toLocalIso(new Date());
-  const { stats, live } = useWritingStats();
+  const smartViews = useSmartViews();
+  const today = useToday();
+  const { stats, live } = useWritingStats(today);
   const openTasks = useOpenTasks();
   const month = useBuildMonthModel();
   const trackers = useTrackerChoices(month);
@@ -175,11 +184,15 @@ export default function Dashboard({ widgets, onWrite, ownHome }: {
     const mood = month.byId('mood');
     return mood ? month.entries.some((e) => typeof e.data.mood === 'number') : false;
   }, [month]);
+  const visibleWidgets = useMemo(
+    () => widgets.filter((w) => isVisibleWidget(w, env.trackersVisible)),
+    [widgets, env.trackersVisible],
+  );
   // The rows the check-in card and the month card need for what is open in them.
-  const { rows: grown, compact: compactCards } = useContentRows(gridEl, widgets.filter((w) => GROWS.has(w.k)).map((w) => w.i));
+  const { rows: grown, compact: compactCards } = useContentRows(gridEl, visibleWidgets.filter((w) => GROWS.has(w.k)).map((w) => w.i));
   // Home draws again only when a width step changes what it shows: the
   // columns, or the size of a card.
-  const sizeAt = (width: number) => sizeWidgets(widgets, width, resizing, grown, compactCards);
+  const sizeAt = (width: number) => sizeWidgets(visibleWidgets, width, resizing, grown, compactCards);
   const [gridWidth, liveWidth] = useSteppedWidth(gridEl, (width) => sizeKey(sizeAt(width)));
   const sized = sizeAt(gridWidth);
   const { cols, narrow } = sized;
@@ -308,7 +321,7 @@ export default function Dashboard({ widgets, onWrite, ownHome }: {
   function widgetMenuItems(w: Widget, opts: { asContextMenu?: boolean } = {}): ContextMenuItem[] {
     // Moves step over the widgets drawn here: one from a newer app is not
     // drawn, and stepping past it would look like nothing happened.
-    const shownList = widgets.filter((x) => isWidgetKind(x.k));
+    const shownList = widgets.filter((item) => isVisibleWidget(item, env.trackersVisible));
     const at = shownList.findIndex((x) => x.i === w.i);
     const stepTo = (to: number) => {
       focusAfter.current = { grip: w.i };
@@ -426,7 +439,7 @@ export default function Dashboard({ widgets, onWrite, ownHome }: {
         },
         { type: 'separator' as const },
       ] : []),
-      ...LAYOUT_IDS.map((id: LayoutId): ContextMenuItem => ({
+      ...LAYOUT_IDS.filter((id) => env.trackersVisible || id !== 'wellness').map((id: LayoutId): ContextMenuItem => ({
         label: t(id === 'journal' ? 'notes:newMenu.journal' : `dashboard.layout.${id}`),
         icon: <LayoutGlyph id={id} />,
         checked: sameLayout(widgets, layoutWidgets(id)),
@@ -596,19 +609,23 @@ export default function Dashboard({ widgets, onWrite, ownHome }: {
   // The header line: what is on today, from the page's own numbers.
   const eventsToday = useMemo(() => env.calendarDays.entriesOf(today).filter((e) => e.kind === 'event').length, [env.calendarDays, today]);
   const overdueTasks = useMemo(
-    () => openTasks.filter((task) => task.reminder && isTaskReminderOverdue(task.reminder)).length,
-    [openTasks],
+    () => {
+      const now = Date.now();
+      return openTasks.filter((task) => task.reminder && isTaskReminderOverdue(task.reminder, now, undefined, today)).length;
+    },
+    [openTasks, today],
   );
   const trackerHistory = useTrackerHistory();
   const dosesRemaining = useMemo(() => {
+    if (!env.trackersVisible) return 0;
     const entry = checkInEntry(env.listed, today);
     const guarded = !!entry && (env.isNoteLocked(entry) || entry.locked === 1);
-    const logs = entry && !guarded ? (entry.trackers as JournalTrackerData | undefined)?.medications : undefined;
+    const logs = guarded ? undefined : medicationDay(env.listed, today, env.isNoteLocked).logs;
     const rows = medicationRowsOn(env.medications, logs, today, historyDaysOf(trackerHistory), today);
     const { expected, taken } = takenOfRows(rows, logs);
     return Math.max(0, expected - taken);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- gatedKey tracks lock changes
-  }, [env.listed, env.medications, env.gatedKey, today, trackerHistory]);
+  }, [env.trackersVisible, env.listed, env.medications, env.gatedKey, today, trackerHistory]);
   const summaryParts = [
     eventsToday > 0 ? { key: 'events', text: t('dashboard.headerEvents', { count: eventsToday, formatted: fmt(eventsToday) }), tone: 'muted' as const } : null,
     overdueTasks > 0 ? { key: 'overdue', text: t('dashboard.headerOverdue', { count: overdueTasks, formatted: fmt(overdueTasks) }), tone: 'danger' as const } : null,
@@ -648,6 +665,7 @@ export default function Dashboard({ widgets, onWrite, ownHome }: {
       if (env.listed.some((n) => noteHasTag(n, r, env.isNoteLocked(n)))) return { state: 'ok', title: `#${r}` };
       return { state: env.everywhere.some((n) => noteHasTag(n, r, env.isNoteLocked(n))) ? 'otherSpace' : 'gone', title: `#${r}` };
     }
+    if (w.k === 'smartView') return smartViewTarget(smartViews, r);
     if (w.k === 'folder') {
       const f = env.folders.find((x) => x.id === r);
       return f ? { state: 'ok', title: f.name } : { state: 'gone' };
@@ -685,14 +703,15 @@ export default function Dashboard({ widgets, onWrite, ownHome }: {
       case 'note': return target.note ? <NoteWidget note={target.note} /> : null;
       case 'tag': return <TagWidget tag={w.r!} />;
       case 'folder': return <FolderWidget folderId={w.r!} />;
+      case 'smartView': return <SmartViewWidget id={w.r!} />;
       case 'types': return target.views?.length ? <TypesWidget views={target.views} /> : null;
-      case 'onThisDay': return <OnThisDayWidget />;
       case 'graph': return <GraphWidgetSlot />;
       case 'places': return <PlacesWidgetSlot />;
+      case 'rewind': return <RewindWidget />;
       case 'week': return <WeekWidget stats={stats} live={live} />;
       case 'streak': return <StreakWidget stats={stats} />;
       case 'checkInStreak': return <CheckInStreakWidget />;
-      case 'rhythm': return <RhythmWidget stats={stats} layer={rhythmLayer} />;
+      case 'rhythm': return <RhythmWidget stats={stats} layer={hasMoodData ? rhythmLayer : 'writing'} />;
       case 'yearPixels': return <YearPixelsWidget year={pixelsYear} />;
       case 'patterns': return <PatternsWidget />;
       case 'milestone': return <MilestoneWidget stats={stats} />;
@@ -704,6 +723,7 @@ export default function Dashboard({ widgets, onWrite, ownHome }: {
       case 'birthdays': return <BirthdaysWidget />;
       case 'storage': return <StorageWidget />;
       case 'vaultScore': return <VaultScoreWidget />;
+      case 'onThisDay':
       case 'checkIn':
       case 'medication':
       case 'calendar':
@@ -718,6 +738,7 @@ export default function Dashboard({ widgets, onWrite, ownHome }: {
       case 'note': return target.note ? { label: t('contacts.open'), onClick: () => env.open(target.note!.id) } : undefined;
       case 'tag': return { label: t('tagsRail.allItems'), onClick: () => env.openTag(w.r!) };
       case 'folder': return { label: t('tagsRail.allItems'), onClick: () => env.openFolder(w.r!) };
+      case 'smartView': return smartViewLink(smartViews, w.r!, t('contacts.open'));
       case 'types': {
         const only = target.views?.length === 1 ? typeRows.find((row) => row.key === target.views![0]) : undefined;
         return only
@@ -746,8 +767,8 @@ export default function Dashboard({ widgets, onWrite, ownHome }: {
   // Live reflow preview while dragging: pack the tentative order so every
   // other card parts cleanly around the dragged card's dashed landing zone.
   const displayWidgets = drag?.target ? orderFor(drag.id, drag.target) : widgets;
-  const shown = displayWidgets.filter((w) => isWidgetKind(w.k));
-  const displaySized = drag?.target ? sizeWidgets(displayWidgets, gridWidth, resizing, grown, compactCards) : sized;
+  const shown = displayWidgets.filter((item) => isVisibleWidget(item, env.trackersVisible));
+  const displaySized = drag?.target ? sizeWidgets(shown, gridWidth, resizing, grown, compactCards) : sized;
   // The cards grow into the holes beside them within their own max bounds
   // (`drawBoxes`). A resize starts from the size before that growth.
   const byId = new Map(shown.map((w) => [w.i, w]));
@@ -882,6 +903,10 @@ export default function Dashboard({ widgets, onWrite, ownHome }: {
     };
 
     // The cards that are their own grid items.
+    if (kind === 'onThisDay') {
+      cards.push(<OnThisDayWidget key={w.i} {...common} title={name} today={today} />);
+      continue;
+    }
     if (kind === 'checkIn' || kind === 'medication' || kind === 'calendar') {
       const card = kind === 'checkIn' ? env.checkInCard : kind === 'medication' ? env.medicationCard : env.calendarCard;
       if (isValidElement(card)) {
@@ -938,7 +963,7 @@ export default function Dashboard({ widgets, onWrite, ownHome }: {
           { value: 'note', label: t('notes:newMenu.note') },
         ]}
       />
-    ) : kind === 'rhythm' && month.entries.length > 0 ? (
+    ) : kind === 'rhythm' && env.trackersVisible && hasMoodData ? (
       <SettingsSegmented
         label={name}
         value={rhythmLayer}
@@ -1074,7 +1099,8 @@ export default function Dashboard({ widgets, onWrite, ownHome }: {
           isPro={env.isPro}
           unlocked={proUnlocked(env.isPro)}
           onUpgrade={env.onUpgrade}
-          trackersExist={trackers.length > 0}
+          trackersExist={env.trackersVisible && trackers.length > 0}
+          trackersVisible={env.trackersVisible}
           onAdd={add}
           onRemove={removeKind}
           onClose={() => setCatalog(false)}

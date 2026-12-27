@@ -15,15 +15,17 @@ import { validateExtensionKeys } from '../extensionKeys';
 import { validateCustomThemes } from '../customThemes';
 import { validateCustomIcons } from '../customIcons';
 import { validateGraphViews } from '../graphViews';
+import { validateSmartViews } from '../smartViews';
 import { validateCalendarFeeds } from '../calendarFeeds';
 import { validateFormatBarSetting } from '../formatBar';
 import { validateDashboardSetting } from '../dashboard/dashboardLayout';
 import { validatePinnedTabs } from '../pinnedTabs';
 import { validateDefaultTemplates } from '../templates/defaultTemplates';
 import { validateSpaceSlots } from '../spaces';
-import { defaultCalendarSettings, defaultCheckInSettings, defaultSettings, type CalendarSettings, type CheckInSettings, type LeakResults, type UserSettings } from '../userSettingsShape';
+import { PIN_GROUP, defaultCalendarSettings, defaultCheckInSettings, defaultSettings, type CalendarSettings, type CheckInSettings, type LeakResults, type UserSettings } from '../userSettingsShape';
 import { isTime, type Alert } from '../schedule';
 import { isValidVaultAlert } from '../vaultExpiry';
+import { isValidIsoDay } from '../taskReminderSyntax';
 import { readPwGen } from '../passwordGen';
 import { readPageNumbers } from '../pageNumbers';
 import { normalizeCheckboxEffects } from '../checkboxEffectsCatalog';
@@ -129,6 +131,7 @@ export function hydrate(raw: unknown): UserSettings {
   if (typeof obj.typedSymbols === 'boolean') {
     base.typedSymbols = obj.typedSymbols;
   }
+  if (typeof obj.showLinks === 'boolean') base.showLinks = obj.showLinks;
   if (typeof obj.linkSuggestions === 'boolean') {
     base.linkSuggestions = obj.linkSuggestions;
   }
@@ -140,6 +143,9 @@ export function hydrate(raw: unknown): UserSettings {
   }
   if (typeof obj.confirmLeakCheck === 'boolean') {
     base.confirmLeakCheck = obj.confirmLeakCheck;
+  }
+  if (typeof obj.leakChecks === 'boolean') {
+    base.leakChecks = obj.leakChecks;
   }
   base.leakResults = parseLeakResults(obj.leakResults) ?? base.leakResults;
   // Own storage step 3, S10 (a developer build only): the dead man's switch armed for the storage.
@@ -312,6 +318,9 @@ export function hydrate(raw: unknown): UserSettings {
   if (obj.graphViews !== undefined) {
     base.graphViews = validateGraphViews(obj.graphViews);
   }
+  if (obj.smartViews !== undefined) {
+    base.smartViews = validateSmartViews(obj.smartViews);
+  }
   if (obj.calendarFeeds !== undefined) {
     base.calendarFeeds = validateCalendarFeeds(obj.calendarFeeds);
   }
@@ -358,11 +367,19 @@ export function hydrate(raw: unknown): UserSettings {
   if (obj.imageContactCeiling === 'on' || obj.imageContactCeiling === 'off') {
     base.imageContactCeiling = obj.imageContactCeiling;
   }
+  const writing = obj.writingDays;
+  if (writing && typeof writing.since === 'string' && isValidIsoDay(writing.since) && Array.isArray(writing.dates)) {
+    const dates = writing.dates.filter((d) => typeof d === 'string' && isValidIsoDay(d));
+    base.writingDays = { since: writing.since, dates: [...new Set(dates)].sort() };
+  }
   if (Array.isArray(obj.milestonesSeen)) {
     base.milestonesSeen = obj.milestonesSeen.filter((k): k is string => typeof k === 'string');
   }
   if (typeof obj.firstSeenAt === 'string' && !Number.isNaN(Date.parse(obj.firstSeenAt))) {
     base.firstSeenAt = obj.firstSeenAt;
+  }
+  if (typeof obj.launchFirstSeenAt === 'string' && !Number.isNaN(Date.parse(obj.launchFirstSeenAt))) {
+    base.launchFirstSeenAt = obj.launchFirstSeenAt;
   }
   if (typeof obj.ratingDone === 'boolean') {
     base.ratingDone = obj.ratingDone;
@@ -458,7 +475,7 @@ export function alertDefaults(s: Pick<UserSettings, 'calendar'>): { timed: Alert
  * the blob as it is, so without an entry a blob without the key dropped
  * every section lock on each device that pulled.
  */
-export const NEWER_SCALARS = ['tintNotes', 'noteColorStyle', 'archivedInAll', 'includeSubfolders', 'sinkCheckedTasks', 'groupCheckedTasks', 'taskConfetti', 'taskCheckboxEffects', 'checkedTaskStyle', 'taskDoneStamp', 'agentFolder', 'typedSymbols', 'linkSuggestions', 'confirmTrash', 'confirmArchive', 'confirmLeakCheck', 'leakResults', 'spaces', 'dateOrder', 'clock', 'weekStart', 'measurementUnits', 'viewOrder', 'journalTitlePattern', 'dateTitleTypes', 'calendar', 'checkIn', 'nestedNumbers', 'pageNumbers', 'scopedListPrefs', 'dismissedSuggestions', 'protectedViews', 'imageSpaceSaverLevel', 'imagePhotoLocation', 'personaCountry'] as const;
+export const NEWER_SCALARS = ['tintNotes', 'noteColorStyle', 'archivedInAll', 'includeSubfolders', 'sinkCheckedTasks', 'groupCheckedTasks', 'taskConfetti', 'taskCheckboxEffects', 'checkedTaskStyle', 'taskDoneStamp', 'agentFolder', 'typedSymbols', 'showLinks', 'linkSuggestions', 'confirmTrash', 'confirmArchive', 'confirmLeakCheck', 'leakChecks', 'leakResults', 'spaces', 'dateOrder', 'clock', 'weekStart', 'measurementUnits', 'viewOrder', 'journalTitlePattern', 'dateTitleTypes', 'calendar', 'checkIn', 'nestedNumbers', 'pageNumbers', 'scopedListPrefs', 'dismissedSuggestions', 'protectedViews', 'imageSpaceSaverLevel', 'imagePhotoLocation', 'personaCountry'] as const;
 
 /**
  * Whether the blob lacks a newer scalar this device holds at a value of its
@@ -471,11 +488,11 @@ export function keptNewerScalar(local: UserSettings, raw: unknown): boolean {
   const defaults = defaultSettings();
   return (
     NEWER_SCALARS.some((key) => !(key in raw) && !atDefault(local, key, defaults)) ||
-    (lacksWeightUnit(raw) && local.trackerSettings.weightUnit !== defaults.trackerSettings.weightUnit) ||
+    (lacksTrackerKey(raw, 'weightUnit') && local.trackerSettings.weightUnit !== defaults.trackerSettings.weightUnit) ||
     (lacksTrackerKey(raw, 'waterUnit') && local.trackerSettings.waterUnit !== defaults.trackerSettings.waterUnit) ||
     (lacksTrackerKey(raw, 'caffeineUnit') && local.trackerSettings.caffeineUnit !== defaults.trackerSettings.caffeineUnit) ||
     (lacksTrackerKey(raw, 'bloodGlucoseUnit') && local.trackerSettings.bloodGlucoseUnit !== defaults.trackerSettings.bloodGlucoseUnit) ||
-    (lacksHabits(raw) && JSON.stringify(local.trackerSettings.habits) !== JSON.stringify(defaults.trackerSettings.habits))
+    (lacksTrackerKey(raw, 'habits') && JSON.stringify(local.trackerSettings.habits) !== JSON.stringify(defaults.trackerSettings.habits))
   );
 }
 
@@ -650,7 +667,7 @@ export function hydrateOver(local: UserSettings, raw: unknown): UserSettings {
   // The weight unit sits inside `trackerSettings`, which every client
   // writes, so a blob from a client that predates the unit carries the
   // object without the key.
-  if (lacksWeightUnit(raw)) {
+  if (lacksTrackerKey(raw, 'weightUnit')) {
     out.trackerSettings = { ...out.trackerSettings, weightUnit: local.trackerSettings.weightUnit };
   }
   // The water unit and the Habits question list sit there too, and are
@@ -664,18 +681,10 @@ export function hydrateOver(local: UserSettings, raw: unknown): UserSettings {
   if (lacksTrackerKey(raw, 'bloodGlucoseUnit')) {
     out.trackerSettings = { ...out.trackerSettings, bloodGlucoseUnit: local.trackerSettings.bloodGlucoseUnit };
   }
-  if (lacksHabits(raw)) {
+  if (lacksTrackerKey(raw, 'habits')) {
     out.trackerSettings = { ...out.trackerSettings, habits: local.trackerSettings.habits };
   }
   return out;
-}
-
-function lacksWeightUnit(raw: object): boolean {
-  return lacksTrackerKey(raw, 'weightUnit');
-}
-
-function lacksHabits(raw: object): boolean {
-  return lacksTrackerKey(raw, 'habits');
 }
 
 function lacksTrackerKey(raw: object, key: string): boolean {
@@ -713,10 +722,7 @@ export function withDeviceSettings(s: UserSettings, from: UserSettings): UserSet
 
 /** The credential fields that change together: a hash from one edit beside a
  *  wrap from another opens nothing. */
-export const PIN_GROUP = [
-  'pinSalt', 'pinHash', 'pinIterations',
-  'pinWrapSalt', 'pinWrapIV', 'pinWrapCiphertext', 'pinWrapIterations',
-] as const;
+export { PIN_GROUP };
 export const PIN_GROUP_KEY = '#pin';
 // The group as it was before the app lock switch became a device setting. A
 // base written then fingerprints this shape, so a group that matches either
@@ -727,9 +733,9 @@ export const LEGACY_PIN_GROUP = [...PIN_GROUP, 'appLockEnabled'] as const;
  *  maximum, a flag that never goes back), never by the per-key base. */
 export const OWN_RULE_KEYS = new Set<string>([
   'settingsRev', 'notesCreated', 'folders', 'foldersDeleted', 'itemStyles', 'spaceSlots', 'deviceLabels', 'extensionKeys',
-  'customThemes', 'customIcons', 'themeIcons', 'graphViews', 'calendarFeeds', 'formatBar', 'dashboard', 'pinnedTabs', 'defaultTemplates', 'factors', 'customHabits', 'medications', 'trackerSettings',
+  'customThemes', 'customIcons', 'themeIcons', 'graphViews', 'smartViews', 'calendarFeeds', 'formatBar', 'dashboard', 'pinnedTabs', 'defaultTemplates', 'factors', 'customHabits', 'medications', 'trackerSettings',
   'favoriteTags', 'dismissedAnnouncements', 'dismissedSuggestions', 'welcomeNoteSeeded', 'importHintDismissed',
-  'milestonesSeen', 'firstSeenAt', 'ratingDone', 'importPromptDismissed', 'clipperHintDismissed', ...PIN_GROUP,
+  'writingDays', 'milestonesSeen', 'firstSeenAt', 'launchFirstSeenAt', 'ratingDone', 'importPromptDismissed', 'clipperHintDismissed', ...PIN_GROUP,
   ...DEVICE_SETTINGS, 'protectedViews',
 ]);
 

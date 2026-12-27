@@ -2,34 +2,40 @@ import type { Transaction } from '@tiptap/pm/state';
 import type { Step } from '@tiptap/pm/transform';
 import type { Decoration, DecorationSet } from '@tiptap/pm/view';
 
+function isReplaceStep(step: Step): boolean {
+  return 'slice' in step && 'from' in step;
+}
+
+function isMarkStep(step: Step): step is Step & { from: number; to: number } {
+  return 'mark' in step && 'from' in step && 'to' in step && typeof step.from === 'number' && typeof step.to === 'number';
+}
+
+/** A step's kind from its fields: `instanceof` fails when a test loads the transform module twice. */
+export function stepKind(step: Step): 'replace' | 'mark' | 'other' {
+  return isReplaceStep(step) ? 'replace' : isMarkStep(step) ? 'mark' : 'other';
+}
+
 /**
  * The document ranges a change wrote, in the final document, for plugins that
  * redo only what it touched. Null when a step has no range to report (an
  * attribute step), so the caller redoes everything. `marks: false` skips mark steps.
  */
-/** A step's kind from its fields: `instanceof` fails when a test loads the transform module twice. */
-export function stepKind(step: Step): 'replace' | 'mark' | 'other' {
-  if ('slice' in step && 'from' in step) return 'replace';
-  if ('mark' in step && 'from' in step && 'to' in step) return 'mark';
-  return 'other';
-}
-
 export function changedRanges(tr: Transaction, { marks = true }: { marks?: boolean } = {}): [number, number][] | null {
   const out: [number, number][] = [];
   for (let i = 0; i < tr.steps.length; i++) {
     const step = tr.steps[i]!;
-    const kind = stepKind(step);
-    if (kind === 'mark' && !marks) continue;
-    const rest = tr.mapping.slice(i + 1);
-    if (kind === 'mark') {
-      const { from, to } = step as unknown as { from: number; to: number };
-      out.push([rest.map(from, -1), rest.map(to, 1)]);
-      continue;
+    if (isReplaceStep(step)) {
+      const rest = tr.mapping.slice(i + 1);
+      step.getMap().forEach((_oldStart, _oldEnd, newStart, newEnd) => {
+        out.push([rest.map(newStart, -1), rest.map(newEnd, 1)]);
+      });
+    } else if (isMarkStep(step)) {
+      if (!marks) continue;
+      const rest = tr.mapping.slice(i + 1);
+      out.push([rest.map(step.from, -1), rest.map(step.to, 1)]);
+    } else {
+      return null;
     }
-    if (kind !== 'replace') return null;
-    step.getMap().forEach((_oldStart, _oldEnd, newStart, newEnd) => {
-      out.push([rest.map(newStart, -1), rest.map(newEnd, 1)]);
-    });
   }
   return out;
 }

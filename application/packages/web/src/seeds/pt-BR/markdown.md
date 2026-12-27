@@ -52,9 +52,9 @@ O alinhamento move um parágrafo inteiro, nunca uma palavra sozinha. Ponha o cur
 
 | Região | Notas | Fatia |
 | --- | :---: | ---: |
-| Europa | 1.204 | 48 % |
-| Américas | 902 | 36 % |
-| Ásia | 401 | 16 % |
+| Europa | 1.204 | 48% |
+| Américas | 902 | 36% |
+| Ásia | 401 | 16% |
 <!-- table-fill: r0=blue r1c2=green r3c2=red -->
 
 A coluna do meio está centralizada e a última alinhada à direita. Arraste a borda de uma coluna para deixá-la mais larga. Uma célula ou uma linha inteira pode ganhar uma cor pela barra da tabela. A setinha em uma célula de cabeçalho ordena as linhas abaixo dela, e um segundo clique ordena na ordem inversa.

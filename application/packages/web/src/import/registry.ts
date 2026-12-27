@@ -31,6 +31,9 @@ import { cxfImporter } from './cxf';
 import { keepassImporter, keepassxcImporter, passwordCsvImporter } from './passwordCsv';
 import { lastpassImporter, nordpassImporter, protonPassImporter } from './passwordManagers';
 import { onePasswordImporter } from './onePassword';
+import { authenticatorParser } from './authenticators';
+import { aliasVaultImporter } from './aliasVault';
+import { parseTwoFas } from './twoFas';
 import { enpassImporter } from './enpass';
 import { msecureImporter } from './msecure';
 import { dashlaneImporter } from './dashlane';
@@ -86,6 +89,23 @@ function browserAliases(bareExt: '.html' | '.csv', safariTypes: string): Importe
   }));
 }
 
+function authenticatorCard(source: Parameters<typeof authenticatorParser>[0], label: string, format: string): Omit<ImporterEntry, 'id' | 'description'> {
+  return {
+    label,
+    accept: format,
+    fileTypes: format,
+    enabled: true,
+    sourceTag: source,
+    parse: authenticatorParser(source),
+    group: 'authenticators',
+    icon: source === 'otpauth' ? { glyph: 'authenticator' } : { src: `/help/icons/${source}.webp` },
+    labelKey: source === 'otpauth' ? 'importPick.textCodes' : null,
+    descKey: `sourceDesc.${source.replaceAll('-', '_')}`,
+    guide: source === 'otpauth' ? null : source,
+    searchKeywords: 'authenticator totp 2fa tokens two factor otpauth',
+  };
+}
+
 /**
  * Registry of available importers, keyed by id at every call site. Each entry
  * carries the facts its card shows (`ImporterCard` in `types.ts`), its picker
@@ -101,7 +121,11 @@ export const IMPORTERS: ImporterEntry[] = [
     accept: '.zip',
     enabled: true,
     sourceTag: '',
-    parse: parsePrivacyNotesBackup,
+    parse: async (file, progress) => {
+      const parsed = await parsePrivacyNotesBackup(file, progress);
+      if (parsed.settings?.calendarFeeds) parsed.settings.pauseRestoredFeeds = true;
+      return parsed;
+    },
     group: null,
     icon: null,
     labelKey: 'sourceLabel.privacynotes',
@@ -216,7 +240,7 @@ export const IMPORTERS: ImporterEntry[] = [
     labelKey: null,
     descKey: 'sourceDesc.excalidraw',
     fileTypes: '.excalidraw, .zip',
-    guide: null,
+    guide: 'excalidraw',
   },
   {
     id: 'obsidian-canvas',
@@ -232,7 +256,7 @@ export const IMPORTERS: ImporterEntry[] = [
     labelKey: null,
     descKey: 'sourceDesc.obsidianCanvas',
     fileTypes: '.canvas, .zip',
-    guide: null,
+    guide: 'obsidian-canvas',
   },
   {
     id: 'gpx',
@@ -265,7 +289,7 @@ export const IMPORTERS: ImporterEntry[] = [
     labelKey: null,
     descKey: 'sourceDesc.strava',
     fileTypes: '.zip, .gpx',
-    guide: null,
+    guide: 'strava',
     sortKey: '1',
   },
   {
@@ -282,7 +306,7 @@ export const IMPORTERS: ImporterEntry[] = [
     labelKey: null,
     descKey: 'sourceDesc.googleMaps',
     fileTypes: '.json, .csv, .kml, .kmz, .zip',
-    guide: null,
+    guide: 'google-maps',
     sortKey: '2',
   },
   {
@@ -299,7 +323,7 @@ export const IMPORTERS: ImporterEntry[] = [
     labelKey: null,
     descKey: 'sourceDesc.organicMaps',
     fileTypes: '.kmz, .kml, .gpx',
-    guide: null,
+    guide: 'organic-maps',
     sortKey: '3',
   },
   {
@@ -520,6 +544,16 @@ export const IMPORTERS: ImporterEntry[] = [
     counted: true,
   },
   {
+    ...aliasVaultImporter,
+    group: 'passwords',
+    icon: { src: '/help/icons/aliasvault.svg' },
+    labelKey: null,
+    descKey: 'sourceDesc.aliasVault',
+    fileTypes: '.avux, .csv',
+    guide: 'aliasvault',
+    searchKeywords: 'alias vault avux',
+  },
+  {
     ...bitwardenImporter,
     group: 'passwords',
     icon: { src: '/help/icons/bitwarden.svg' },
@@ -611,6 +645,52 @@ export const IMPORTERS: ImporterEntry[] = [
     descKey: 'sourceDesc.onePassword',
     fileTypes: '.1pux, .csv',
     guide: '1password',
+  },
+  {
+    id: 'aegis',
+    ...authenticatorCard('aegis', 'Aegis Authenticator', '.json'),
+    description: 'Settings > Import & Export > Export > Aegis (.JSON). For a temporary copy, turn off Encrypt the vault and keep the file private. Groups become tags. Each time-based code gets a new Vault login.',
+  },
+  {
+    id: 'bitwarden-authenticator',
+    ...authenticatorCard('bitwarden-authenticator', 'Bitwarden Authenticator', '.json'),
+    description: 'Settings > Export > .json > Export items. Only local codes are included. Use the Bitwarden importer for a password vault. Each time-based code gets a new Vault login.',
+  },
+  {
+    id: 'ente-auth',
+    ...authenticatorCard('ente-auth', 'Ente Auth', '.txt'),
+    description: 'Settings > Data > Export codes > Plain text. Keep the file private. Each time-based code gets a new Vault login.',
+  },
+  {
+    id: 'google-authenticator',
+    ...authenticatorCard('google-authenticator', 'Google Authenticator', 'QR'),
+    description: 'Menu > Transfer codes > Export codes. Select accounts and choose Next. Scan every transfer QR code here before importing. Each time-based code gets a new Vault login.',
+  },
+  {
+    id: 'proton-authenticator',
+    ...authenticatorCard('proton-authenticator', 'Proton Authenticator', '.json'),
+    description: 'Settings > Export > Export data without password. Keep the JSON file private. Each time-based code gets a new Vault login.',
+  },
+  {
+    id: 'otpauth',
+    ...authenticatorCard('otpauth', 'OTPAuth', '.txt'),
+    description: 'Choose a plain text file with one otpauth://totp/ link per line. Keep the file private. Each time-based code gets a new Vault login.',
+  },
+  {
+    id: '2fas',
+    label: '2FAS Auth',
+    description: 'Import time-based tokens from a 2FAS Auth backup without a password. Each token becomes a separate Vault login.',
+    accept: '.2fas',
+    enabled: true,
+    sourceTag: '2fas',
+    parse: parseTwoFas,
+    group: 'authenticators',
+    icon: { src: '/help/icons/2fas.webp' },
+    labelKey: null,
+    descKey: 'sourceDesc.twoFas',
+    fileTypes: '.2fas',
+    guide: '2fas',
+    searchKeywords: 'authenticator totp 2fa tokens two factor',
   },
   {
     ...enpassImporter,

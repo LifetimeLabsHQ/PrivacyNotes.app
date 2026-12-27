@@ -13,23 +13,33 @@ use tauri::{
 mod ios;
 
 pub fn init<R: Runtime>() -> TauriPlugin<R> {
-    Builder::new("auth-session")
-        .invoke_handler(tauri::generate_handler![start])
-        .build()
+    let plugin = Builder::new("auth-session");
+    #[cfg(target_os = "ios")]
+    let plugin = plugin.invoke_handler(tauri::generate_handler![command::start]);
+    #[cfg(not(target_os = "ios"))]
+    let plugin = plugin.invoke_handler(tauri::generate_handler![start]);
+    plugin.build()
 }
 
-/// Present the sheet at `auth_url` and resolve with the first https URL on
-/// `callback_host` and `callback_path` it navigates to. Rejects with the plain
-/// string `user_cancelled` when the person dismisses the sheet.
+// Tauri exports a public command's macros at crate root and imports them in
+// the declaring module. Keep those namespaces separate.
 #[cfg(target_os = "ios")]
-#[tauri::command]
-async fn start(
-    auth_url: String,
-    callback_host: String,
-    callback_path: String,
-) -> Result<String, String> {
-    ios::start_session(auth_url, callback_host, callback_path).await
+mod command {
+    /// Present the sheet at `auth_url` and resolve with the first https URL on
+    /// `callback_host` and `callback_path` it navigates to. Rejects with the plain
+    /// string `user_cancelled` when the person dismisses the sheet.
+    #[tauri::command]
+    pub async fn start(
+        auth_url: String,
+        callback_host: String,
+        callback_path: String,
+    ) -> Result<String, String> {
+        super::ios::start_session(auth_url, callback_host, callback_path).await
+    }
 }
+
+#[cfg(target_os = "ios")]
+pub use command::start;
 
 /// The app compiles this crate for iOS alone; the stub only keeps a plain
 /// `cargo check` of the crate green on any other host.

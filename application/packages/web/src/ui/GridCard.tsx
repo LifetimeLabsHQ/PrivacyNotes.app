@@ -12,6 +12,7 @@ export function GridCard({
   icon,
   link,
   headerEnd,
+  compactHeader,
   controls,
   style,
   children,
@@ -22,6 +23,8 @@ export function GridCard({
   icon?: Icon;
   link?: { label: string; onClick: () => void };
   headerEnd?: ReactNode;
+  /** Keep small controls beside a truncating title on a single row. */
+  compactHeader?: boolean;
   controls?: ReactNode;
   style?: CSSProperties;
   children?: ReactNode;
@@ -37,7 +40,7 @@ export function GridCard({
         <div className={`${headerEnd ? 'mb-2 min-h-7' : 'mb-1.5 min-h-6'} flex min-w-0 flex-wrap items-center justify-between gap-2`}>
           <SectionEyebrow
             icon={icon}
-            className={headerEnd ? 'shrink-0 whitespace-nowrap' : 'min-w-0 flex-1 [&>span]:truncate'}
+            className={headerEnd && !compactHeader ? 'shrink-0 whitespace-nowrap' : 'min-w-0 flex-1 [&>span]:truncate'}
           >
             <span>{title}</span>
           </SectionEyebrow>

@@ -2,7 +2,7 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
-use super::item::{capped, is_uuid, sanitize_tags, valid_folder_id, MAX_TAG_CHARS};
+use super::item::{capped, is_uuid, sanitize_tags, valid_folder_id, valid_space, TaskDestination, MAX_TAG_CHARS};
 
 /// Non-sensitive organizer metadata (non-PIN task list titles, folder names,
 /// tags) mirrored for the iOS share extension while App Lock is off, plus the
@@ -26,13 +26,18 @@ const MAX_CATALOG_LABEL_CHARS: usize = 120;
 #[derive(Deserialize, Serialize, Debug, PartialEq, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct ShareCatalogTaskList {
+    #[serde(default, skip_serializing_if = "String::is_empty")]
     pub id: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub task_destination: Option<TaskDestination>,
     pub title: String,
 }
 
 #[derive(Deserialize, Serialize, Debug, PartialEq, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct ShareCatalogFolder {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub space_id: Option<String>,
     pub id: String,
     pub name: String,
 }
@@ -74,8 +79,13 @@ fn sanitize_catalog(input: ShareCatalogInput) -> ShareCatalogFile {
         let Some(title) = capped(Some(item.title), MAX_CATALOG_LABEL_CHARS) else {
             continue;
         };
-        if is_uuid(&id) && !task_lists.iter().any(|t: &ShareCatalogTaskList| t.id == id) {
-            task_lists.push(ShareCatalogTaskList { id, title });
+        let task_destination = item.task_destination;
+        let valid = match &task_destination {
+            None => is_uuid(&id),
+            Some(d) => id.is_empty() && d.valid(),
+        };
+        if valid && !task_lists.iter().any(|t: &ShareCatalogTaskList| t.id == id && t.task_destination == task_destination) {
+            task_lists.push(ShareCatalogTaskList { id, title, task_destination });
         }
     }
     let mut folders = Vec::new();
@@ -91,7 +101,8 @@ fn sanitize_catalog(input: ShareCatalogInput) -> ShareCatalogFile {
                 continue;
             };
             if !folders.iter().any(|f: &ShareCatalogFolder| f.id == id) {
-                folders.push(ShareCatalogFolder { id, name });
+                let space_id = item.space_id.filter(|space| valid_space(space));
+                folders.push(ShareCatalogFolder { id, name, space_id });
             }
         }
     }
@@ -110,19 +121,18 @@ fn sanitize_catalog(input: ShareCatalogInput) -> ShareCatalogFile {
 /// directly to a file or directory descriptor so metadata is encrypted by the
 /// OS hardware key while the phone is locked.
 #[cfg(target_os = "ios")]
-fn protect_complete_ios(path: &Path) {
+pub(crate) fn protect_complete_ios(file: &std::fs::File) -> std::io::Result<()> {
     use std::os::unix::io::AsRawFd;
     const F_SETPROTECTIONCLASS: std::ffi::c_int = 64;
     const PROTECTION_CLASS_A: std::ffi::c_int = 1;
     extern "C" {
         fn fcntl(fd: std::ffi::c_int, cmd: std::ffi::c_int, ...) -> std::ffi::c_int;
     }
-    if let Ok(file) = std::fs::File::open(path) {
-        // SAFETY: file.as_raw_fd() is a valid open descriptor and F_SETPROTECTIONCLASS takes a single c_int protection class.
-        unsafe {
-            let _ = fcntl(file.as_raw_fd(), F_SETPROTECTIONCLASS, PROTECTION_CLASS_A);
-        }
+    // SAFETY: file is open and F_SETPROTECTIONCLASS takes a single c_int.
+    if unsafe { fcntl(file.as_raw_fd(), F_SETPROTECTIONCLASS, PROTECTION_CLASS_A) } < 0 {
+        return Err(std::io::Error::last_os_error());
     }
+    Ok(())
 }
 
 /// Keeps a folder out of iCloud and computer backups of the phone
@@ -131,7 +141,7 @@ fn protect_complete_ios(path: &Path) {
 /// that folder only at load and when the app next becomes active, and a backup
 /// in between would carry the names. Built on macOS too, for the tests.
 #[cfg(any(target_os = "ios", target_os = "macos"))]
-fn exclude_from_backup(path: &Path) {
+pub(crate) fn exclude_from_backup(path: &Path) {
     use objc2::runtime::AnyObject;
     use objc2_foundation::{NSNumber, NSString, NSURL, NSURLIsExcludedFromBackupKey};
     let Some(path) = path.to_str() else { return };
@@ -148,34 +158,29 @@ fn exclude_from_backup(path: &Path) {
 #[cfg_attr(not(target_os = "ios"), allow(dead_code))]
 pub(super) fn write_catalog_in(group: &Path, catalog: Option<ShareCatalogInput>) -> Result<(), String> {
     let meta_dir = group.join(META_DIR);
-    let Some(input) = catalog else {
-        for name in [
-            CATALOG_FILE,
-            ".share-catalog.tmp",
-            LAST_PICK_FILE,
-            ".share-last-pick.tmp",
-            CLIP_PICTURES_FILE,
-            ".share-clip-pictures.tmp",
-        ] {
-            if std::fs::remove_file(meta_dir.join(name))
-                .is_err_and(|e| e.kind() != std::io::ErrorKind::NotFound)
-            {
-                return Err("not_cleared".into());
-            }
+    if catalog.is_some() {
+        if let Err(e) = std::fs::create_dir(&meta_dir) {
+            if e.kind() != std::io::ErrorKind::AlreadyExists { return Err("not_written".into()); }
         }
-        return Ok(());
+    }
+    let dir = match super::Dir::open(&meta_dir) {
+        Ok(dir) => dir,
+        Err(e) if catalog.is_none() && e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+        Err(_) => return Err("no_metadata".into()),
     };
-    std::fs::create_dir_all(&meta_dir).map_err(|_| "not_written".to_string())?;
+    let Some(input) = catalog else {
+        let mut failed = false;
+        for name in [CATALOG_FILE, ".share-catalog.tmp", LAST_PICK_FILE, ".share-last-pick.tmp",
+            CLIP_PICTURES_FILE, ".share-clip-pictures.tmp"] {
+            failed |= super::removal_failed(dir.unlink(name, false));
+        }
+        failed |= dir.clear_staging().is_err();
+        return if failed { Err("not_cleared".into()) } else { Ok(()) };
+    };
     #[cfg(target_os = "ios")]
-    protect_complete_ios(&meta_dir);
+    protect_complete_ios(&dir.file).map_err(|_| "not_protected")?;
     #[cfg(any(target_os = "ios", target_os = "macos"))]
     exclude_from_backup(&meta_dir);
-    let sanitized = sanitize_catalog(input);
-    let bytes = serde_json::to_vec(&sanitized).map_err(|_| "not_written".to_string())?;
-    let tmp = meta_dir.join(".share-catalog.tmp");
-    std::fs::write(&tmp, bytes).map_err(|_| "not_written".to_string())?;
-    #[cfg(target_os = "ios")]
-    protect_complete_ios(&tmp);
-    std::fs::rename(&tmp, meta_dir.join(CATALOG_FILE)).map_err(|_| "not_written".to_string())?;
-    Ok(())
+    let bytes = serde_json::to_vec(&sanitize_catalog(input)).map_err(|_| "not_written")?;
+    dir.replace(CATALOG_FILE, &bytes).map_err(|_| "not_written".to_string())
 }

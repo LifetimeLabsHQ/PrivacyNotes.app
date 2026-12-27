@@ -12,12 +12,12 @@
  * in the app through the app's note shortcut; a right-click copies that
  * shortcut. Add a login sends it to the Vault through the sealed inbox.
  */
-import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
-import { browser } from 'wxt/browser';
-import type { CardCopyEntry, CopyEntry, CopyKind, IdentityCopyEntry, LoginCopyEntry, SshKeyCopyEntry } from '@notes/shared/extension';
-import { ArrowCounterClockwise, ArrowSquareOut, BookmarkSimple, CreditCard, Fingerprint, GlobeSimple, IdentificationCard, Key, Keyboard, ListBullets, PushPin, Terminal, X } from '@web/icons';
-import { isPendingItem, type PendingSyncState } from '../../src/pending';
+import type { CardCopyEntry, CopyEntry, CopyKind, CustomCopyEntry, IdentityCopyEntry, LoginCopyEntry, SshKeyCopyEntry } from '@notes/shared/extension';
+import { BookmarkSimple, CalendarX, Clock, CreditCard, Fingerprint, GlobeSimple, IdentificationCard, Key, Keyboard, ListBullets, PushPin, Repeat, Shield, SignIn, SquaresFour, Terminal, Warning, X } from '@web/icons';
+import type { PendingSyncState } from '../../src/pending';
+import { toLocalIso } from '@web/localDate';
 import { APP_URL } from '../../src/config';
 import { Button } from '@web/ui/Button';
 import { Callout, Spinner, StatusLine } from '@web/ui/feedback';
@@ -31,18 +31,18 @@ import { isUnlocked, unlock } from '../../src/logins';
 import { biometricReady, consumeBiometricAutoSkip, unlockWithBiometric } from '../../src/biometric';
 import { copyAndClear, copyPlain } from '../../src/copy';
 import { clippable } from '../../src/clipping';
-import { hasIdentityFillValues, type FillOutcome } from '../../src/fill/types';
-import type { BackgroundMessage } from '../../src/messages';
+import { hasCardFillValues, hasIdentityFillValues } from '../../src/fill/types';
 import { useNotify } from './Footer';
 import { useViewPrefs } from './SettingsView';
 import { byName, equivalentSiteOf, forSite, loginMatchTier, SAME_SITE_TIER, searchEntries } from '../../src/match';
-import { secure } from '../../src/fill/choose';
+import { isInsecureHttp, permitsLoginTransport, secure } from '../../src/fill/choose';
+import { passkeysReleased } from '../../src/passkeyRelease';
 import { readLastFill, type LastFill } from '../../src/lastFill';
 import { displayHost } from '../../src/favicon';
 import { isMacOptionOnlyShortcut, openShortcutSettings } from '../../src/shortcuts';
-import type { TypeFilter } from '../../src/prefs';
-import { BookmarkRow, CardRow, IdentityRow, LoginRow, SshKeyRow, type Copy } from '../../src/popup/vaultRows';
-import { fillNotice, filterByType, hasLoginFillValues, MismatchFillCallout, openUrl, type OpenMenu, type Vault } from '../../src/popup/vaultShared';
+import { HEALTH_FILTERS, isHealthFilter, isLoginFilter, LOGIN_FILTERS, type TypeFilter } from '../../src/prefs';
+import { BookmarkRow, CardRow, CustomRow, IdentityRow, LoginRow, SshKeyRow, type Copy } from '../../src/popup/vaultRows';
+import { fillNotice, hasLoginFillValues, MismatchFillCallout, SyncWait, filterByType, usePopupFill, type WeakRatings, type OpenMenu, type Vault } from '../../src/popup/vaultShared';
 
 export { filterByType, fillNotice, hasLoginFillValues, MismatchFillCallout, Tile, useVault, type OpenMenu, type Vault } from '../../src/popup/vaultShared';
 
@@ -119,7 +119,7 @@ export function Unlock({
     if (result.kind === 'wrong') return setError({ tone: 'warning', text: t('logins.wrong', { count: result.left }) });
     if (result.kind === 'offline') return setError({ tone: 'danger', text: t('logins.unreachable') });
     if (result.kind === 'disconnected') {
-      await forgetLocal();
+      await forgetLocal(connection);
       return setError({ tone: 'danger', text: t('account.revokedBody') });
     }
     if (mode === 'biometric') {
@@ -201,62 +201,84 @@ export function Unlock({
           {busyKind === 'biometric' ? t('vault.unlocking') : t('logins.useBiometric')}
         </Button>
       )}
-      {/* The tries left show only after a wrong PIN, in its message (owner, 2026-11-11). */}
       {busyKind === 'secret' && <StatusLine busy>{t('vault.unlocking')}</StatusLine>}
       {error && <Callout look="card" tone={error.tone}>{error.text}</Callout>}
     </div>
   );
 }
 
-function EntryRow({ entry, copy, menu, fillLogin, fillIdentity, fillKeys, savedFor, pendingState, view, edit, editCard, editIdentity, editSsh }: {
+function EntryRow({ entry, copy, fillLogin, fillIdentity, fillKeys, savedFor, pendingState, view, edit, editCard, editIdentity, editSsh, editCustom }: {
   entry: CopyEntry;
   copy: Copy;
-  menu: OpenMenu;
   fillLogin?: (login: LoginCopyEntry) => Promise<void>;
-  fillIdentity?: (item: string, kind: 'login' | 'identity') => Promise<void>;
+  fillIdentity?: (item: string, kind: 'login' | 'identity' | 'card') => Promise<void>;
   fillKeys?: string;
   /** A login's saved site, when it matches the page only through an equivalent domain. */
   savedFor?: string;
   pendingState?: PendingSyncState;
-  view?: (entry: LoginCopyEntry | CardCopyEntry | IdentityCopyEntry | SshKeyCopyEntry) => void;
+  view?: (entry: LoginCopyEntry | CardCopyEntry | IdentityCopyEntry | SshKeyCopyEntry | CustomCopyEntry) => void;
   edit?: (login: LoginCopyEntry) => void;
   editCard?: (card: CardCopyEntry) => void;
   editIdentity?: (identity: IdentityCopyEntry) => void;
   editSsh?: (ssh: SshKeyCopyEntry) => void;
+  editCustom?: (custom: CustomCopyEntry) => void;
 }) {
   switch (entry.kind) {
     case 'login':
-      // An item this browser made that the copy does not hold yet has no vault id to edit.
-      return <LoginRow login={entry} copy={copy} menu={menu} onFill={fillLogin && hasLoginFillValues(entry) ? () => fillLogin(entry) : undefined} fillKeys={fillKeys} savedFor={savedFor} pendingState={pendingState} onView={view && (() => view(entry))} onEdit={edit && !isPendingItem(entry.item) ? () => edit(entry) : undefined} />;
+      return <LoginRow login={entry} copy={copy} onFill={fillLogin && hasLoginFillValues(entry) ? () => fillLogin(entry) : undefined} fillKeys={fillKeys} savedFor={savedFor} pendingState={pendingState} onView={view && (() => view(entry))} onEdit={edit ? () => edit(entry) : undefined} />;
     case 'card':
-      return <CardRow card={entry} copy={copy} menu={menu} pendingState={pendingState} onView={view && (() => view(entry))} onEdit={editCard && !isPendingItem(entry.item) ? () => editCard(entry) : undefined} />;
+      return <CardRow card={entry} copy={copy} onFill={fillIdentity && hasCardFillValues(entry) ? () => fillIdentity(entry.item, 'card') : undefined} pendingState={pendingState} onView={view && (() => view(entry))} onEdit={editCard ? () => editCard(entry) : undefined} />;
     case 'identity':
-      return <IdentityRow identity={entry} copy={copy} menu={menu} onFill={fillIdentity && hasIdentityFillValues(entry) ? () => fillIdentity(entry.item, 'identity') : undefined} pendingState={pendingState} onView={view && (() => view(entry))} onEdit={editIdentity && !isPendingItem(entry.item) ? () => editIdentity(entry) : undefined} />;
+      return <IdentityRow identity={entry} copy={copy} onFill={fillIdentity && hasIdentityFillValues(entry) ? () => fillIdentity(entry.item, 'identity') : undefined} pendingState={pendingState} onView={view && (() => view(entry))} onEdit={editIdentity ? () => editIdentity(entry) : undefined} />;
     case 'ssh':
-      return <SshKeyRow sshKey={entry} copy={copy} menu={menu} pendingState={pendingState} onView={view && (() => view(entry))} onEdit={editSsh && !isPendingItem(entry.item) ? () => editSsh(entry) : undefined} />;
+      return <SshKeyRow sshKey={entry} copy={copy} pendingState={pendingState} onView={view && (() => view(entry))} onEdit={editSsh ? () => editSsh(entry) : undefined} />;
+    case 'custom':
+      return <CustomRow custom={entry} copy={copy} pendingState={pendingState} onView={view && (() => view(entry))} onEdit={editCustom ? () => editCustom(entry) : undefined} />;
     case 'bookmark':
-      return <BookmarkRow bookmark={entry} copy={copy} menu={menu} />;
+      return <BookmarkRow bookmark={entry} />;
   }
 }
 
 /** The kinds in the type menu's order; the vault lists them in the same
  *  order, each under its own heading (owner, 2026-11-11). */
-export const KIND_ORDER: readonly CopyKind[] = ['login', 'card', 'identity', 'ssh', 'bookmark'];
-export const TYPE_ICONS = { all: ListBullets, login: Key, card: CreditCard, identity: IdentificationCard, ssh: Terminal, bookmark: BookmarkSimple } as const;
+const KIND_ORDER: readonly CopyKind[] = ['login', 'card', 'identity', 'ssh', 'bookmark', 'custom'];
+export function typeFilterOrder(): readonly TypeFilter[] {
+  return ['all', ...KIND_ORDER, ...LOGIN_FILTERS.filter((f) => f !== 'passkey' || passkeysReleased()), ...HEALTH_FILTERS];
+}
+export const TYPE_ICONS = {
+  all: ListBullets, login: Key, passkey: Fingerprint, totp: Shield, oauth: SignIn, card: CreditCard, identity: IdentificationCard, ssh: Terminal, custom: SquaresFour, bookmark: BookmarkSimple,
+  weak: Warning, reused: Repeat, expired: CalendarX, expiring: Clock, http: GlobeSimple, noCode: Shield,
+} as const;
+
+function sectionIcon(kind: TypeFilter) {
+  return Object.hasOwn(TYPE_ICONS, kind) ? TYPE_ICONS[kind] : TYPE_ICONS.all;
+}
 
 /** The type menu's words for a kind, and the heading of its group. */
 export function typeLabel(f: TypeFilter, t: (key: string) => string): string {
+  if (f === 'weak') return t('notes:vaultFilter.weak');
+  if (f === 'reused') return t('notes:vaultFilter.reused');
+  if (f === 'expired') return t('shell:vaultItem.expired');
+  if (f === 'expiring') return t('notes:vaultFilter.expiring');
+  if (f === 'http') return t('notes:vaultFilter.http');
+  if (f === 'noCode') return t('vault.noCode');
+  if (f === 'oauth') return t('auth:loginForm.oauth');
+  if (f === 'totp') return t('notes:vaultFilter.totp');
   return f === 'all'
     ? t('notes:vaultFilter.all')
     : f === 'login'
       ? t('notes:vaultFilter.logins')
-      : f === 'card'
-        ? t('notes:vaultFilter.cards')
-        : f === 'identity'
-          ? t('notes:vaultFilter.identities')
-          : f === 'ssh'
-            ? t('notes:vaultFilter.keys')
-            : t('shell:tagsRail.bookmarks');
+      : f === 'passkey'
+        ? t('notes:vaultFilter.passkeys')
+        : f === 'card'
+          ? t('notes:vaultFilter.cards')
+          : f === 'identity'
+            ? t('notes:vaultFilter.identities')
+            : f === 'ssh'
+              ? t('notes:vaultFilter.keys')
+              : f === 'custom'
+                ? t('notes:vaultFilter.custom')
+                : t('shell:tagsRail.bookmarks');
 }
 
 /** By kind in the menu's order. */
@@ -286,7 +308,7 @@ function Section({ icon, title, count, tools, children }: { icon: typeof GlobeSi
   );
 }
 
-export function VaultSections({ vault, url, tabId, settleUntil = 0, query, typeFilter, menu, loginKeys, onView, onEdit, onEditCard, onEditIdentity, onEditSsh }: {
+export function VaultSections({ vault, url, tabId, settleUntil = 0, query, typeFilter, ratings, loginKeys, onView, onEdit, onEditCard, onEditIdentity, onEditSsh, onEditCustom }: {
   vault: Vault;
   url: string;
   /** The tab the window was opened for; without it no row offers Fill. */
@@ -295,16 +317,18 @@ export function VaultSections({ vault, url, tabId, settleUntil = 0, query, typeF
   settleUntil?: number;
   query: string;
   typeFilter: TypeFilter;
+  ratings?: WeakRatings;
   menu: OpenMenu;
   /** The browser's key for Copy login, for the hint under one match. */
   loginKeys?: string;
-  /** Open read-only detail view on click of a login, card, identity, or SSH key row. */
-  onView?: (entry: LoginCopyEntry | CardCopyEntry | IdentityCopyEntry | SshKeyCopyEntry) => void;
-  /** Edit on each login, card, identity, or SSH key row. */
+  /** Open read-only detail view on click of a login, card, identity, SSH key, or custom item row. */
+  onView?: (entry: LoginCopyEntry | CardCopyEntry | IdentityCopyEntry | SshKeyCopyEntry | CustomCopyEntry) => void;
+  /** Edit on each login, card, identity, SSH key, or custom item row. */
   onEdit?: (login: LoginCopyEntry) => void;
   onEditCard?: (card: CardCopyEntry) => void;
   onEditIdentity?: (identity: IdentityCopyEntry) => void;
   onEditSsh?: (ssh: SshKeyCopyEntry) => void;
+  onEditCustom?: (custom: CustomCopyEntry) => void;
 }) {
   const { t } = useTranslation('extension');
   const notify = useNotify();
@@ -345,28 +369,21 @@ export function VaultSections({ vault, url, tabId, settleUntil = 0, query, typeF
 
   const [pendingMismatch, setPendingMismatch] = useState<{ login: LoginCopyEntry; section: string } | null>(null);
   const [confirmFilling, setConfirmFilling] = useState(false);
-  useEffect(() => setPendingMismatch(null), [query, typeFilter, url]);
+  useEffect(() => setPendingMismatch(null), [query, typeFilter, url, tabId]);
 
   // Login fill works immediately for matching/equivalent domains, and asks for
   // an explicit one-step confirmation for cross-domain logins on secure pages.
   // Identity fill works on any clippable secure page.
-  const canFillTab = tabId != null && clippable(url);
-  const sendFill = canFillTab
-    ? async (item: string, kind: 'login' | 'identity' = 'login', allowDomainMismatch = false): Promise<void> => {
-        if (Date.now() < settleUntil) return;
-        const message: BackgroundMessage = allowDomainMismatch
-          ? { type: 'fill', item, tabId, pageUrl: url, allowDomainMismatch: true }
-          : { type: 'fill', item, tabId, pageUrl: url };
-        const outcome = (await browser.runtime.sendMessage(message).catch(() => 'nothing')) as FillOutcome | null;
-        // A full fill: the window goes, and the cursor is in the page's field.
-        if (outcome === 'filled' || outcome === 'waiting') return window.close();
-        if (outcome === 'locked') return void (await vault.lock());
-        notify(fillNotice(outcome ?? 'nothing', t, kind));
-      }
-    : undefined;
+  const { sendFill: fill, warning } = usePopupFill(vault, tabId, url, settleUntil, notify);
+  const sendFill = tabId != null && clippable(url) ? fill : undefined;
 
   const site = /^https?:\/\//i.test(url) ? displayHost(url) : '';
-  const entries = filterByType(vault.entries, typeFilter);
+  const health = isHealthFilter(typeFilter);
+  const pending = typeFilter === 'weak' && ratings?.pending;
+  const failed = typeFilter === 'weak' && ratings?.failed;
+  const weak = typeFilter === 'weak' ? ratings?.weak : undefined;
+  const today = toLocalIso(new Date());
+  const entries = useMemo(() => filterByType(vault.entries, typeFilter, weak, today), [vault.entries, typeFilter, weak, today]);
   const rows = (list: CopyEntry[], section: string, showShortcut = false) => (
     <ul className="space-y-2">
       {list.map((e) => {
@@ -396,10 +413,9 @@ export function VaultSections({ vault, url, tabId, settleUntil = 0, query, typeF
             <EntryRow
               entry={e}
               copy={copy}
-              menu={menu}
               fillLogin={fillLogin}
               fillIdentity={sendFill ? (item, kind) => sendFill(item, kind, false) : undefined}
-              fillKeys={showShortcut && tier >= SAME_SITE_TIER ? loginKeys : undefined}
+              fillKeys={showShortcut && shortcutItems.has(e.item) ? loginKeys : undefined}
               savedFor={savedFor}
               pendingState={vault.pendingStates?.[e.item]}
               view={onView}
@@ -407,6 +423,7 @@ export function VaultSections({ vault, url, tabId, settleUntil = 0, query, typeF
               editCard={onEditCard}
               editIdentity={onEditIdentity}
               editSsh={onEditSsh}
+              editCustom={onEditCustom}
             />
             {showConfirm && sendFill && (
               <li>
@@ -440,31 +457,25 @@ export function VaultSections({ vault, url, tabId, settleUntil = 0, query, typeF
   ));
   const waitingCount = Object.values(vault.pendingStates ?? {}).filter((s) => s === 'waiting').length;
   const waitingNotice = waitingCount > 0 && (
-    <Callout
-      look="card"
-      tone="info"
-      title={t('vault.waitingForAppTitle', { count: waitingCount })}
-      action={
-        <>
-          <Button icon={<ArrowSquareOut aria-hidden="true" />} onClick={() => openUrl(APP_URL)}>
-            {t('manifest.commandOpen')}
-          </Button>
-          <Button icon={<ArrowCounterClockwise aria-hidden="true" />} disabled={vault.pulling} onClick={() => vault.refresh()}>
-            {t('common:updateToast.refresh')}
-          </Button>
-        </>
-      }
-    >
-      {t('vault.waitingForAppBody')}
-    </Callout>
+    <SyncWait count={waitingCount} url={APP_URL} pulling={vault.pulling} onRefresh={vault.refresh} />
   );
+  const notices = (
+    <>
+      {warning}
+      {notSaved}
+      {waitingNotice}
+      {health && <p className={SETTINGS_HELP}>{t('vault.healthScope')}</p>}
+      {pending && <StatusLine busy>{t('notes:vaultFilter.ratingPending')}</StatusLine>}
+      {failed && <Callout look="card" tone="warning">{t('notes:vaultFilter.ratingFailed')}</Callout>}
+    </>
+  );
+  if (pending || (failed && !entries.length)) return <div className="px-3 pb-3 space-y-2">{notices}{checking}</div>;
 
   if (query.trim()) {
-    const found = searchEntries(entries, query, 50, url);
+    const found = searchEntries(entries, query, 50, url, t);
     return (
       <div className="px-3 pb-3 space-y-2">
-        {notSaved}
-        {waitingNotice}
+        {notices}
         <Section icon={ListBullets} title={t('settingsSearch:resultCount', { count: found.length })}>
           {found.length ? rows(found, 'search') : <p className={SETTINGS_HELP}>{t('logins.noMatch')}</p>}
         </Section>
@@ -475,11 +486,17 @@ export function VaultSections({ vault, url, tabId, settleUntil = 0, query, typeF
 
   // The key's order (match.ts): the strongest match, then the one filled
   // last; the sort by kind is stable, so it keeps that order within a kind.
-  const here = url ? forSite(entries, url, lastFill).sort(byKind) : [];
-  const keyLogins = here.filter((e) => e.kind === 'login' && loginMatchTier(e, url) >= SAME_SITE_TIER).length;
+  const here = url && !health ? forSite(entries, url, lastFill).sort(byKind) : [];
+  const siteLogins = here.filter((e): e is LoginCopyEntry => e.kind === 'login' && loginMatchTier(e, url) >= SAME_SITE_TIER);
+  const shortcutItems = new Set(siteLogins.filter((login) => permitsLoginTransport(login, url)).map((login) => login.item));
+  const keyLogins = shortcutItems.size;
+  if (keyLogins && keyLogins < siteLogins.length) {
+    here.sort((a, b) => Number(shortcutItems.has(b.item)) - Number(shortcutItems.has(a.item)));
+  }
+  const warnHttp = isInsecureHttp(url) && siteLogins.length > 0 && !keyLogins;
   const cards = typeFilter === 'all' && here.length === 0 ? entries.filter((e) => e.kind === 'card').sort(byName).slice(0, 10) : [];
-  const pinned = entries.filter((e) => e.pinned).sort(byKindThenName);
-  const all = entries.sort(byKindThenName);
+  const pinned = health ? [] : entries.filter((e) => e.pinned).sort(byKindThenName);
+  const all = entries.slice().sort(byKindThenName);
   total.current = all.length;
   // All items, one group a kind. The reveal counts rows across the groups,
   // so a group shows once its first row is revealed.
@@ -490,13 +507,13 @@ export function VaultSections({ vault, url, tabId, settleUntil = 0, query, typeF
     budget -= shown.length;
     return { kind, count: list.length, shown };
   }).filter((g) => g.shown.length > 0);
-  const showHere = !!site && typeFilter !== 'card' && typeFilter !== 'identity' && typeFilter !== 'ssh';
+  const showHere = !!site && !health && typeFilter !== 'card' && typeFilter !== 'identity' && typeFilter !== 'ssh' && typeFilter !== 'custom';
   return (
     <div className="px-3 pb-3 space-y-2">
-      {notSaved}
-      {waitingNotice}
+      {notices}
       {showHere && (
         <Section icon={GlobeSimple} title={t('logins.forSite', { site })}>
+          {warnHttp && <Callout look="card" tone="warning">{t('inline.httpWarning')}</Callout>}
           {here.length ? rows(here, 'here', true)
             : cards.length ? <><p className={SETTINGS_HELP}>{t('vault.cardsHere')}</p>{rows(cards, 'cards')}</>
             : <p className={SETTINGS_HELP}>{typeFilter === 'bookmark' ? t('vault.noBookmarkHere') : t('logins.none')}</p>}
@@ -532,15 +549,18 @@ export function VaultSections({ vault, url, tabId, settleUntil = 0, query, typeF
         </Section>
       )}
       {all.length === 0 && vault.loaded && !vault.pulling ? (
-        <Section icon={ListBullets} title={t('vault.all')} count={0}>
-          <p className={SETTINGS_HELP}>{t('vault.noneAtAll')}</p>
+        <Section icon={sectionIcon(typeFilter)} title={typeLabel(typeFilter, t)} count={0}>
+          <p className={SETTINGS_HELP}>{typeFilter === 'all' ? t('vault.noneAtAll') : t('logins.noMatch')}</p>
         </Section>
       ) : (
-        groups.map((g) => (
-          <Section key={g.kind} icon={TYPE_ICONS[g.kind]} title={typeLabel(g.kind, t)} count={g.count}>
-            {rows(g.shown, `all-${g.kind}`)}
-          </Section>
-        ))
+        groups.map((g) => {
+          const headingKind: TypeFilter = isLoginFilter(typeFilter) && g.kind === 'login' ? typeFilter : g.kind;
+          return (
+            <Section key={g.kind} icon={sectionIcon(headingKind)} title={typeLabel(headingKind, t)} count={g.count}>
+              {rows(g.shown, `all-${g.kind}`)}
+            </Section>
+          );
+        })
       )}
       {checking}
     </div>

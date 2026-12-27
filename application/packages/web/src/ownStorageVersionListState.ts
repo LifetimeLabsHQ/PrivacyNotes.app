@@ -124,7 +124,7 @@ export async function readVersionListState(database: typeof db = db): Promise<St
 
 export async function recordVersionListNotes(
   updates: ReadonlyArray<VersionListNoteEntry>,
-  opts?: { provisional?: boolean; database?: typeof db },
+  opts?: { provisional?: boolean; database?: typeof db; stillCurrent?: () => boolean },
 ): Promise<void> {
   if (updates.length === 0) return;
   const provisional = opts?.provisional === true;
@@ -184,6 +184,7 @@ export async function recordVersionListNotes(
 
     state.rev += 1;
     state.pending = true;
+    if (opts?.stillCurrent && !opts.stillCurrent()) return;
     await targetDb.kv.put({ key: VERSION_LIST_STATE_KEY, value: JSON.stringify(state) });
   });
 }
@@ -218,10 +219,10 @@ export async function hasPendingVersionList(database: typeof db = db): Promise<b
   );
 }
 
-export async function markVersionListBackfilled(database: typeof db = db): Promise<void> {
+export async function markVersionListBackfilled(database: typeof db, stillCurrent: () => boolean): Promise<void> {
   await database.transaction('rw', database.kv, async () => {
     const cur = await readVersionListState(database);
-    if (cur.backfilled === true) return;
+    if (cur.backfilled === true || !stillCurrent()) return;
     await database.kv.put({ key: VERSION_LIST_STATE_KEY, value: JSON.stringify({ ...cur, backfilled: true }) });
   });
 }
@@ -243,10 +244,12 @@ export async function clearLastNotesSyncMode(database: typeof db = db): Promise<
 
 export async function commitVersionListPublished(
   params: { nonce: string; writtenAt: number; epoch: number; snapRev: number },
-  database: typeof db = db,
-): Promise<void> {
-  await database.transaction('rw', database.kv, async () => {
+  database: typeof db,
+  stillCurrent: () => boolean,
+): Promise<boolean> {
+  return database.transaction('rw', database.kv, async () => {
     const cur = await readVersionListState(database);
+    if (!stillCurrent()) return false;
     const nextState: StoredVersionListState = {
       ...cur,
       lastNonce: params.nonce,
@@ -255,5 +258,6 @@ export async function commitVersionListPublished(
       pending: cur.rev !== params.snapRev,
     };
     await database.kv.put({ key: VERSION_LIST_STATE_KEY, value: JSON.stringify(nextState) });
+    return true;
   });
 }

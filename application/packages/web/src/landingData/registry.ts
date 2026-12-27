@@ -1,5 +1,6 @@
 /**
- * Shared registry for the static landing pages (/vs/<x>, /<feature>, /for/<x>).
+ * Draft concepts for /vs/<x>, /<feature> and /for/<x>. While LANDING_PAGES_PUBLIC
+ * is false, keep these routes out of navigation. Verify claims in the product.
  *
  * Everything selectable across pages lives here: trust chips, benefit cards,
  * the comparison row set (including OUR cell per row) and shared FAQ

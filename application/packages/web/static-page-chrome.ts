@@ -14,13 +14,14 @@
 // ink (`--footer` from static-page-theme.ts, `--wl-footer` on the homepage).
 
 import fs from 'node:fs';
+import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { ArrowUpRight, SignIn } from '@phosphor-icons/react';
 import { VERSION } from './src/version.ts';
 import { THEME_TOGGLE_BUTTON } from './static-page-theme.ts';
-import { DEMO_HREF, FOOTER_COLUMNS, NAV_SECTIONS, type FooterIcon } from './src/footerData.ts';
+import { COMPANY_URL, CONTACT_URL, DEMO_HREF, FOOTER_COLUMNS, NAV_SECTIONS, type FooterIcon } from './src/footerData.ts';
 import { APP_ORIGIN, APEX_ORIGIN } from './src/hosts.ts';
 import { LOCALE_TO_SLUG, helpPath } from './src/localeRoutes.ts';
 import { ogLocale } from './src/marketingMeta.ts';
@@ -156,8 +157,28 @@ const CHECK_ICON =
 const SYSTEM_ICON =
   '<svg width="26" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="padding:2px 6px"><path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="m22 22-5-10-5 10"/><path d="M14 18h6"/></svg>';
 
+const flagSvgCache = new Map<string, string>();
 function flagSvg(code: string): string {
-  return renderToStaticMarkup(createElement(Flag, { code }));
+  let svg = flagSvgCache.get(code);
+  if (!svg) {
+    svg = renderToStaticMarkup(createElement(Flag, { code }));
+    flagSvgCache.set(code, svg);
+  }
+  return svg;
+}
+
+const sortedLocalesCache = new Map<string, { sorted: string[]; prefixesEsc: string }>();
+function localeMenuMeta(locales: readonly string[]) {
+  const key = locales.join(',');
+  let cached = sortedLocalesCache.get(key);
+  if (!cached) {
+    const sorted = sortByNative([...locales]);
+    const prefixes: Record<string, string> = {};
+    for (const l of locales) prefixes[l] = l === 'en' ? '' : LOCALE_TO_SLUG[l];
+    cached = { sorted, prefixesEsc: esc(JSON.stringify(prefixes)) };
+    sortedLocalesCache.set(key, cached);
+  }
+  return cached;
 }
 
 /**
@@ -183,16 +204,15 @@ export function languageMenu(opts: {
   systemHref?: string;
 }): string {
   const { current, label, pathOf, locales = Object.keys(LOCALE_TO_SLUG), id = 'lang-menu', systemHref } = opts;
-  const rows = sortByNative([...locales]).map((l) => {
+  const { sorted, prefixesEsc } = localeMenuMeta(locales);
+  const rows = sorted.map((l) => {
     const on = l === current;
     return `<a${on ? ' class="on"' : ''} href="${pathOf(l)}" hreflang="${l}" data-lang="${l}">${flagSvg(l)}<span>${esc(LANGUAGE_META[l].native)}</span>${on ? CHECK_ICON : ''}</a>`;
   }).join('\n');
-  const prefixes: Record<string, string> = {};
-  for (const l of locales) prefixes[l] = l === 'en' ? '' : LOCALE_TO_SLUG[l];
   const system = systemHref
     ? `<a href="${systemHref}" data-lang="system">`
     : `<a href="${HOME_EN}" data-lang="system" data-system-home>`;
-  return `<details class="langmenu" id="${id}" data-locales="${esc(JSON.stringify(prefixes))}">
+  return `<details class="langmenu" id="${id}" data-locales="${prefixesEsc}">
 <summary aria-label="${esc(label)}">${flagSvg(current)}<span class="lm-name">${esc(LANGUAGE_META[current].native)}</span>${CARET_ICON}</summary>
 <div class="langlist">
 ${system}${SYSTEM_ICON}<span>System</span></a>
@@ -284,7 +304,7 @@ export function siteNav(opts: {
 </a>
 <div class="actions">
 <nav class="nav-secs" aria-label="${text.sections}">
-<a class="btn btn-ghost" href="${home}#downloads">${iconSvg('download', 15)}${text.downloads}</a>
+<a class="btn btn-ghost" href="/downloads">${iconSvg('download', 15)}${text.downloads}</a>
 <a class="btn btn-ghost" href="${home}#price">${iconSvg('price', 15)}${text.price}</a>
 ${sectionLinks}
 </nav>
@@ -330,9 +350,7 @@ function iconSvg(icon: FooterIcon, size = 18): string {
 
 // Builds the footer link columns from the shared data. The first column
 // also carries the brand wordmark + version pill above its heading, to
-// match the homepage footer. The FAQ and Download links can be re-pointed
-// at a locale's hub (/de/faq) and homepage (/de#downloads) so a translated
-// page's footer stays in-language.
+// match the homepage footer. The Help link follows the reader's locale.
 function footerColumns(faqHref: string, home: string): string {
   return FOOTER_COLUMNS.map((col, i) => {
     const brand = i === 0
@@ -347,7 +365,7 @@ ${brandMark()}
       .map((l) => {
         const ext = l.external ? ` target="_blank" rel="noopener noreferrer${l.relMe ? ' me' : ''}"` : '';
         const href =
-          l.icon === 'faq' ? faqHref : l.icon === 'download' ? `${home}#downloads` : l.href;
+          l.icon === 'faq' ? faqHref : l.href;
         return `<a class="f-link" href="${href}"${ext}>${iconSvg(l.icon)}${l.label}</a>`;
       })
       .join('\n');
@@ -409,7 +427,7 @@ ${footerColumns(faqHref, home)}
 <div class="f-bottom">
 <div class="f-legal">
 <p>Notes Stored in ${CH_FLAG} Switzerland. Encrypted on your device.</p>
-<p>No subscriptions. Just Software. Not a service. &copy; ${YEAR} <a href="https://lifetimelabs.dev" target="_blank" rel="noopener noreferrer">Lifetime Labs LLC</a>. All rights reserved. <a href="https://lifetimelabs.dev/contact/" target="_blank" rel="noopener noreferrer">Contact</a></p>
+<p>No subscriptions. Just Software. Not a service. &copy; ${YEAR} <a href="${COMPANY_URL}" target="_blank" rel="noopener noreferrer">Lifetime Labs LLC</a>. All rights reserved. <a href="${CONTACT_URL}" target="_blank" rel="noopener noreferrer">Contact</a></p>
 </div>
 ${lang}
 </div>
@@ -441,14 +459,16 @@ export function brandMark(suffix = ''): string {
  * inside a `.sub` or a `.lead` the blue stayed full strength and the ink went
  * --muted, so the mark read as two colors of text rather than as one wordmark.
  *
- * The blue half is Fold Blue, the blue of the logo files, on every ground and
- * in both themes; it does not follow --accent, which links and buttons do. The
+ * Use the two /brand blues on their respective backgrounds. The
  * ink half follows --fg, except on two fixed grounds: `.site-footer`, a dark
  * slab in both themes, and `.sheet`, the printable shortcut card in
  * help-page.ts, which is light paper in both themes and reads no theme vars.
  */
 export const BRAND_CSS = `.pn-mark{font-weight:700;color:var(--fg)}
-.pn-mark-a{color:#4F6BD5}
+.pn-mark-a{color:#2858D9}
+:root[data-theme=dark] .pn-mark-a,.site-footer .pn-mark-a{color:#96B7FF}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .pn-mark-a{color:#96B7FF}}
+:root .sheet .pn-mark-a{color:#2858D9}
 .site-footer .pn-mark{color:#fff}
 .sheet .pn-mark{color:#15171a}`;
 
@@ -755,3 +775,68 @@ h1{font-size:var(--fs-display-2)}
 .nav-ctl .nav-app .btn-lbl{display:none}
 .nav-ctl .nav-app{padding:5px 9px}
 }`;
+
+export function createStaticBuildCache() {
+  const strMap = new Map<string, unknown>();
+  const weak = new WeakMap<object, Map<string, unknown>>();
+  const weakSingle = new WeakMap<object, unknown>();
+  return {
+    byId<V>(k: string, fn: () => V): V {
+      if (strMap.has(k)) return strMap.get(k) as V;
+      const v = fn();
+      strMap.set(k, v);
+      return v;
+    },
+    byObj<K extends object, V>(k: K, fn: () => V): V {
+      if (weakSingle.has(k)) return weakSingle.get(k) as V;
+      const v = fn();
+      weakSingle.set(k, v);
+      return v;
+    },
+    byObjKey<K extends object, V>(k: K, sub: string, fn: () => V): V {
+      let m = weak.get(k);
+      if (!m) { m = new Map(); weak.set(k, m); }
+      if (m.has(sub)) return m.get(sub) as V;
+      const v = fn();
+      m.set(sub, v);
+      return v;
+    },
+  };
+}
+
+export function createBatchFileWriter(outRoot: string, concurrency = 128) {
+  fs.mkdirSync(outRoot, { recursive: true });
+  const dirs = new Map<string, Promise<unknown>>([[outRoot, Promise.resolve()]]);
+  const inFlight = new Set<Promise<void>>();
+  let firstErr: unknown;
+  const ensureDir = (dir: string): Promise<unknown> => {
+    let p = dirs.get(dir);
+    if (!p) {
+      const parent = path.dirname(dir);
+      const ready = parent === dir ? Promise.resolve() : ensureDir(parent);
+      p = ready.then(() =>
+        fs.promises.mkdir(dir).catch((e: NodeJS.ErrnoException) => {
+          if (e.code !== 'EEXIST') throw e;
+        }),
+      );
+      dirs.set(dir, p);
+    }
+    return p;
+  };
+  return {
+    async write(fileName: string, source: string) {
+      if (firstErr) throw firstErr;
+      const dest = path.join(outRoot, fileName);
+      const p = ensureDir(path.dirname(dest))
+        .then(() => fs.promises.writeFile(dest, source))
+        .catch((err) => { firstErr ??= err; })
+        .finally(() => inFlight.delete(p));
+      inFlight.add(p);
+      if (inFlight.size >= concurrency) await Promise.race(inFlight);
+    },
+    async flush() {
+      await Promise.all(inFlight);
+      if (firstErr) throw firstErr;
+    },
+  };
+}

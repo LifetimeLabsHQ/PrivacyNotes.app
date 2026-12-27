@@ -10,7 +10,7 @@ use ring::hmac;
 use ring::rand::{SecureRandom, SystemRandom};
 use serde::{Deserialize, Serialize};
 
-use super::pin::Pin;
+use super::{pin::Pin, sigv4::hex};
 
 /// The derivation's info: the device key seals nothing but a storage secret.
 const INFO: &[u8] = b"privacynotes-own-storage-seal-v1";
@@ -91,10 +91,6 @@ fn seal_key(device_secret_hex: &str, pin: &Pin) -> Result<LessSafeKey, &'static 
     message.extend_from_slice(&pin_bytes(pin)?);
     let derived = hmac::sign(&hmac::Key::new(hmac::HMAC_SHA256, &device_secret), &message);
     Ok(LessSafeKey::new(UnboundKey::new(&AES_256_GCM, derived.as_ref()).map_err(|_| "failed")?))
-}
-
-fn hex(bytes: &[u8]) -> String {
-    bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
 fn unhex(text: &str) -> Option<Vec<u8>> {

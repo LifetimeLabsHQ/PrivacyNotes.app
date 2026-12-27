@@ -1,19 +1,18 @@
 import { VaultFormActions } from './ui/VaultFormActions';
-import { DashedAddButton, PinProtectToggle } from './ui';
+import { DashedAddButton } from './ui';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { hasPin } from './pin';
 import { Buildings, Calendar, Envelope, IdentificationCard, Lock, MapPin, NotePencil, Paperclip, Phone, Tag, User } from './icons';
 import { useCopyToClipboard, type CopyFn } from './clipboard';
 import type { LocalNote } from './db';
-import { DETAIL_COLUMN, DetailCopyAction, DetailHero, DetailNotes, DetailRow, DetailTile } from './detailPane';
-import { CustomFieldRow, LargeViewAction, RevealAction } from './CustomFields';
+import { DETAIL_COLUMN, DetailCopyAction, DetailHero, DetailRow, DetailTile } from './detailPane';
+import { LargeViewAction, NotesThenFields, RevealAction } from './CustomFields';
 import { MASKED_SECRET } from './PasswordText';
 import { effectiveDateOrder, formatDay, toLocalIso, useDateFormatKey } from './intlFormat';
 import { intlLocale } from './languages';
 import { useWeekStart } from './MonthGrid';
 import { VaultExpiryBadge } from './VaultExpiryBadge';
-import { FieldLabel } from './formFields';
+import { FieldLabel, VAULT_MAX } from './formFields';
 import { NotesField } from './NotesField';
 import { PasswordGeneratorModal } from './PasswordGenerator';
 import { CustomFieldList } from './CustomFieldEditor';
@@ -42,10 +41,9 @@ interface IdentityFormProps {
   title: string;
   body: string;
   locked: boolean;
-  pinProtected: boolean;
+  pinControl: ReactNode;
   onTitleChange: (id: string, title: string) => void;
   onBodyChange: (id: string, body: string) => void;
-  onPinProtectedChange: (id: string, value: boolean) => void;
   onSave: () => void;
   onCancel: () => void;
   isNew: boolean;
@@ -70,10 +68,9 @@ export function IdentityForm({
   title,
   body,
   locked,
-  pinProtected,
+  pinControl,
   onTitleChange,
   onBodyChange,
-  onPinProtectedChange,
   onSave,
   onCancel,
   isNew,
@@ -94,7 +91,6 @@ export function IdentityForm({
   const weekStart = useWeekStart();
   const data = parseIdentityBody(body);
   const { copy, copied } = useCopyToClipboard();
-  const pinConfigured = hasPin();
   const [generatorTarget, setGeneratorTarget] = useState<
     | { kind: 'username' }
     | { kind: 'field'; id: string }
@@ -135,32 +131,26 @@ export function IdentityForm({
   }, [syncAutoTitle, data]);
 
   const hasFiles = vaultFiles(body).length > 0;
-  const [showFields, setShowFields] = useState(fields.length > 0);
   const [showExpiry, setShowExpiry] = useState(Boolean(expiryDay));
   const [showNotes, setShowNotes] = useState(Boolean(data.notes));
   const [showFiles, setShowFiles] = useState(hasFiles);
 
   useEffect(() => {
-    setShowFields(fields.length > 0);
     setShowExpiry(Boolean(expiryDay));
     setShowNotes(Boolean(parseIdentityBody(body).notes));
     setShowFiles(vaultFiles(body).length > 0);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [noteId]);
 
-  useEffect(() => { if (fields.length > 0) setShowFields(true); }, [fields.length]);
   useEffect(() => { if (expiryDay) setShowExpiry(true); }, [expiryDay]);
 
   const addChips: VaultAddChip[] = [];
-  if (onFieldsChange && !showFields && fields.length === 0) {
+  if (onFieldsChange && fields.length === 0) {
     addChips.push({
       key: 'field',
-      label: t('shell:contacts.addField'),
+      label: t('shell:repeat.custom'),
       icon: <Tag />,
-      onAdd: () => {
-        setShowFields(true);
-        onFieldsChange([...fields, newLoginField('text')]);
-      },
+      onAdd: () => onFieldsChange([...fields, newLoginField('text')]),
     });
   }
   if (onExpiryDayChange && onExpiryAlertsChange && onOpenUpgrade && !showExpiry && !expiryDay) {
@@ -174,7 +164,7 @@ export function IdentityForm({
   if (!showNotes && !data.notes) {
     addChips.push({
       key: 'notes',
-      label: t('cardForm.notes'),
+      label: t('notes:newMenu.note'),
       icon: <NotePencil />,
       onAdd: () => setShowNotes(true),
     });
@@ -182,7 +172,7 @@ export function IdentityForm({
   if (files && !showFiles && !hasFiles) {
     addChips.push({
       key: 'files',
-      label: t('editor:toolbar.attachFile'),
+      label: t('shell:fileTypes.file'),
       icon: <Paperclip />,
       onAdd: () => setShowFiles(true),
     });
@@ -190,7 +180,7 @@ export function IdentityForm({
 
   return (
     /* Width comes from VAULT_COLUMN on the VaultItem wrapper. */
-    <div className="flex-1 overflow-y-auto p-6">
+    <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-6">
       <div className="space-y-4">
         <IdentityFields
           data={data}
@@ -207,8 +197,34 @@ export function IdentityForm({
           weekStart={weekStart}
         />
 
-        {/* Custom fields (shown when open or populated) */}
-        {onFieldsChange && (showFields || fields.length > 0) && (
+        {/* Optional expiration date and reminder */}
+        {onExpiryDayChange && onExpiryAlertsChange && onOpenUpgrade && (showExpiry || Boolean(expiryDay)) && (
+          <VaultExpiryFields
+            day={expiryDay}
+            alerts={expiryAlerts}
+            defaultAlert={defaultVaultAlert}
+            locked={locked}
+            isPro={isPro}
+            onOpenUpgrade={onOpenUpgrade}
+            onDayChange={onExpiryDayChange}
+            onAlertsChange={onExpiryAlertsChange}
+          />
+        )}
+
+        {/* Notes (shown when open or populated) */}
+        {(showNotes || Boolean(data.notes)) && (
+          <NotesField
+            label={t('cardForm.notes')}
+            value={data.notes}
+            onChange={(notes) => updateBody({ notes })}
+            placeholder={t('cardForm.notesPlaceholder')}
+            disabled={locked}
+            rows={3}
+          />
+        )}
+
+        {/* Custom fields - shown only while populated */}
+        {onFieldsChange && fields.length > 0 && (
           <div>
             <FieldLabel icon={<Tag />}>{t('auth:loginForm.customFieldsLabel')}</FieldLabel>
             <CustomFieldList
@@ -216,6 +232,8 @@ export function IdentityForm({
               types={IDENTITY_FIELD_TYPES}
               locked={locked}
               noTextAssist
+              nameMax={VAULT_MAX.fieldName}
+              valueMax={VAULT_MAX.fieldValue}
               onChange={onFieldsChange}
               onGenerate={(f) => setGeneratorTarget({ kind: 'field', id: f.id })}
               revealSignals={fieldRevealSignals}
@@ -261,43 +279,12 @@ export function IdentityForm({
           />
         )}
 
-        {/* Optional expiration date and reminder */}
-        {onExpiryDayChange && onExpiryAlertsChange && onOpenUpgrade && (showExpiry || Boolean(expiryDay)) && (
-          <VaultExpiryFields
-            day={expiryDay}
-            alerts={expiryAlerts}
-            defaultAlert={defaultVaultAlert}
-            locked={locked}
-            isPro={isPro}
-            onOpenUpgrade={onOpenUpgrade}
-            onDayChange={onExpiryDayChange}
-            onAlertsChange={onExpiryAlertsChange}
-          />
-        )}
-
-        {/* Notes (shown when open or populated) */}
-        {(showNotes || Boolean(data.notes)) && (
-          <NotesField
-            label={t('cardForm.notes')}
-            value={data.notes}
-            onChange={(notes) => updateBody({ notes })}
-            placeholder={t('cardForm.notesPlaceholder')}
-            disabled={locked}
-            rows={3}
-          />
-        )}
-
         {files && (showFiles || hasFiles) && files}
 
         {/* Progressive disclosure + Add chips for remaining empty optional sections */}
         <VaultAddBar chips={addChips} disabled={locked} />
 
-        {/* PIN-protect toggle */}
-        <PinProtectToggle
-          checked={pinProtected}
-          pinConfigured={pinConfigured}
-          onChange={(next) => onPinProtectedChange(noteId, next)}
-        />
+        {pinControl}
 
         <VaultFormActions locked={locked} isNew={isNew} saveError={saveError} onSave={onSave} onCancel={onCancel} />
       </div>
@@ -321,7 +308,7 @@ export function IdentityViewBody({
   onLargeView,
 }: {
   note: LocalNote;
-  onEdit: () => void;
+  onEdit?: () => void;
   locked: boolean;
   copy: CopyFn;
   copied: string | null;
@@ -514,12 +501,9 @@ export function IdentityViewBody({
           </DetailRow>
         )}
 
-        {identityExtrasOf(note.trackers).fields.map((f) => (
-          <CustomFieldRow key={f.id} field={f} copy={copy} copied={copied} peek={peek} peekKeys={peekKeys} onLargeView={onLargeView} />
-        ))}
       </div>
 
-      {data.notes && <DetailNotes heading={t('common:cardForm.notes')} markdown>{data.notes}</DetailNotes>}
+      <NotesThenFields notes={data.notes} fields={identityExtrasOf(note.trackers).fields} copy={copy} copied={copied} peek={peek} peekKeys={peekKeys} onLargeView={onLargeView} />
       {files}
     </div>
   );

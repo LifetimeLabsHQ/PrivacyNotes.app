@@ -15,7 +15,7 @@ export function GlyphTile({ color, size, children }: { color?: string; size: num
     <span
       aria-hidden="true"
       className="inline-flex shrink-0 items-center justify-center rounded-md"
-      style={{ width: size, height: size, color: tint, backgroundColor: `color-mix(in srgb, ${tint} 14%, transparent)` }}
+      style={{ width: size, height: size, color: `color-mix(in srgb, ${tint} 48%, var(--color-pn))`, backgroundColor: `color-mix(in srgb, ${tint} 14%, transparent)` }}
     >
       {children ?? <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: tint }} />}
     </span>

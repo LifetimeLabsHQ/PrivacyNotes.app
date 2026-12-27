@@ -1,3 +1,4 @@
+import { useOfferClock } from './useProOffer';
 import { useTranslation } from 'react-i18next';
 import { isNativeStoreBuild } from './billing';
 import { isBetaPricing } from './paddle';
@@ -16,9 +17,10 @@ type Props = {
  * itself once `earlyPriceDaysLeft()` returns null at the cutoff.
  */
 export function EarlyPriceBanner({ onUpgrade, onDismiss }: Props) {
+  const priceTime = useOfferClock();
   const { t } = useTranslation('billing');
   const nativeStore = isNativeStoreBuild();
-  const daysLeft = (isBetaPricing() || nativeStore) ? earlyPriceDaysLeft() : null;
+  const daysLeft = (isBetaPricing() || nativeStore) ? earlyPriceDaysLeft(priceTime) : null;
   if (daysLeft === null) return null;
 
   return (

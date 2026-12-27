@@ -1,0 +1,29 @@
+<resources>
+    <string name="widget_capture_bar">キャプチャバー</string>
+    <string name="widget_quick_pad">クイックパネル</string>
+    <string name="widget_search">検索または記録...</string>
+    <string name="widget_note">ノート</string>
+    <string name="widget_task">タスク</string>
+    <string name="widget_journal">ジャーナル</string>
+    <string name="widget_voice">音声</string>
+    <string name="widget_streak_mood">連続日数と気分</string>
+    <string name="widget_streak_one">%1$d 日前</string>
+    <string name="widget_streak">%1$d 日</string>
+    <string name="widget_tasks">今日のタスク</string>
+    <string name="widget_no_tasks">今日が期限のタスクはありません</string>
+    <string name="widget_pinned_note">ピン留めしたノート</string>
+    <string name="widget_choose_note">設定 &gt; このデバイス &gt; システム でノートを選択</string>
+    <string name="widget_sign_in">PrivacyNotesにサインイン</string>
+    <string name="widget_enable">設定 &gt; このデバイス &gt; システム でオンにしてください</string>
+    <string name="widget_locked">保管庫はロック中です</string>
+    <string name="widget_blind_drop">ロック中の記録</string>
+    <string name="widget_title">タイトル（任意）</string>
+    <string name="widget_text">今、何を考えていますか？</string>
+    <string name="widget_drop">保存</string>
+    <string name="widget_cancel">キャンセル</string>
+    <string name="widget_drop_sign_in">「ロック中の記録」を使うにはPrivacyNotesにサインインしてください。</string>
+    <string name="widget_full">PrivacyNotesを開いて保留中の項目を同期してください</string>
+    <string name="widget_title_limit">タイトルか本文を短くして、もう一度お試しください。</string>
+    <string name="widget_text_limit">タイトルか本文を短くして、もう一度お試しください。</string>
+    <string name="widget_failed">PrivacyNotesに保存できませんでした</string>
+</resources>

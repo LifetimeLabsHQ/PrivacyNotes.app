@@ -1,6 +1,8 @@
 "saved" = "Sparat i PrivacyNotes";
 "failed" = "Det gick inte att spara i PrivacyNotes";
-"tooLarge" = "För stor. Max {{limit}} MB per fil.";
+"tooLarge" = "Din plan tillåter upp till {{limit}} MB per fil.";
+"shareLimit" = "Dela upp till 5 MB per fil på Gratisplan eller 100 MB med Pro. För en större fil med Pro öppnar du Filer i PrivacyNotes och kontrollerar din uppladdningsgräns innan du trycker på + (Ladda upp).";
+"partial" = "Sparade {{saved}} av {{total}}. De här objekten hoppades över.";
 "save" = "Spara";
 "cancel" = "Avbryt";
 "note" = "Anteckning";
@@ -22,3 +24,5 @@
 "addTagPlaceholder" = "Lägg till tagg...";
 "photoCount" = "{{count}} foton";
 "fileCount" = "{{count}} filer";
+"chooseTask" = "Välj i PrivacyNotes";
+"pendingTask" = "Öppna PrivacyNotes för att spara klart den här uppgiften.";

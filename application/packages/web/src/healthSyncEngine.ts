@@ -5,6 +5,8 @@
  */
 import type { LocalNote } from './db';
 import { isDemoMode } from './demo';
+import { restoreGateNow } from './pullState';
+import { journalOrder } from './trackerLastLogged';
 import { isRecord } from './isRecord';
 import { checkInEntry } from './checkIn';
 import { toLocalIso } from './localDate';
@@ -17,12 +19,14 @@ import {
 } from './trackerTypes';
 import {
   HEALTH_METRIC_IDS,
+  ownsHealthMetric,
   type HealthDaySample,
   type HealthMetricId,
   type HealthSyncEntry,
   type HealthSyncProvenance,
   type HealthSyncSource,
 } from './healthSyncTypes';
+import { appLockDue, reLockGeneration } from './appReLock';
 import { healthSyncPlatform } from './healthSyncRelease';
 import {
   HealthBridgeError,
@@ -401,23 +405,41 @@ async function readChunkWithBackoff(
   toDay: string,
   metrics: HealthMetricId[],
   sleepMs: (ms: number, signal?: AbortSignal) => Promise<void>,
+  active: () => boolean,
   signal?: AbortSignal,
 ): Promise<HealthDaySample[]> {
   let attempt = 0;
   while (true) {
-    if (signal?.aborted) throw new HealthBridgeError('io');
+    if (!active()) throw new HealthBridgeError('io');
     try {
       return await port.readDays(fromDay, toDay, metrics);
     } catch (err) {
       if (err instanceof HealthBridgeError && err.code === 'rate-limited' && attempt < MAX_RATE_RETRIES) {
         attempt += 1;
         await sleepMs(1000 * Math.pow(2, attempt), signal);
-        if (signal?.aborted) throw new HealthBridgeError('io');
         continue;
       }
       throw err;
     }
   }
+}
+
+// An evening mood cannot own a morning reading or undo a clear. Resolve
+// each metric against its original row, keeping the usual target for gaps.
+function healthTargets(candidates: readonly LocalNote[], day: string, metrics: HealthMetricId[]) {
+  const primary = checkInEntry(candidates, day);
+  if (!primary || candidates.length < 2 || primary.locked || primary.pinProtected) {
+    return [{ existing: primary, metrics }];
+  }
+  const ordered = [...candidates].sort((a, b) => journalOrder(b, a));
+  const groups = new Map<LocalNote, HealthMetricId[]>();
+  for (const metric of metrics) {
+    const owner = ordered.find((n) => ownsHealthMetric(n.trackers, metric)) ?? primary;
+    const group = groups.get(owner) ?? [];
+    group.push(metric);
+    groups.set(owner, group);
+  }
+  return [...groups].map(([existing, metrics]) => ({ existing, metrics }));
 }
 
 /**
@@ -426,12 +448,15 @@ async function readChunkWithBackoff(
  * `checkInQueue` while atomic Dexie commits run inside `checkInQueue`.
  */
 export async function runHealthSync(ctx: HealthSyncRunContext): Promise<HealthSyncRunResult> {
-  if (isDemoMode()) return { status: 'disabled', daysUpdated: 0, daysCreated: 0, daysKept: 0, daysRead: 0, quotaStopped: false };
+  if (isDemoMode() || restoreGateNow() !== 'open') return { status: 'disabled', daysUpdated: 0, daysCreated: 0, daysKept: 0, daysRead: 0, quotaStopped: false };
   if (inFlight) return { status: 'busy', daysUpdated: 0, daysCreated: 0, daysKept: 0, daysRead: 0, quotaStopped: false };
   const validMetrics = ctx.metrics.filter((m) => (HEALTH_METRIC_IDS as readonly string[]).includes(m));
   if (validMetrics.length === 0) return { status: 'ok', daysUpdated: 0, daysCreated: 0, daysKept: 0, daysRead: 0, quotaStopped: false };
 
   inFlight = true;
+  const generation = reLockGeneration();
+  const active = () => !ctx.signal?.aborted && restoreGateNow() === 'open' && ctx.isStillActive()
+    && generation === reLockGeneration() && !appLockDue();
   const port = ctx.port ?? nativeHealthSyncPort;
   const writerId = ctx.writerId ?? healthSyncWriterId();
   const syncPlatform = healthSyncPlatform();
@@ -454,7 +479,7 @@ export async function runHealthSync(ctx: HealthSyncRunContext): Promise<HealthSy
 
   try {
     for (const chunk of chunks) {
-      if (ctx.signal?.aborted || !ctx.isStillActive()) {
+      if (!active()) {
         return { status: 'cancelled', daysUpdated, daysCreated, daysKept, daysRead, quotaStopped };
       }
       // Pause multi-chunk backfill cleanly if the phone backgrounds the app.
@@ -466,9 +491,9 @@ export async function runHealthSync(ctx: HealthSyncRunContext): Promise<HealthSy
       // 1. Native read OUTSIDE checkInQueue so manual check-in taps are never blocked.
       let samples: HealthDaySample[];
       try {
-        samples = await readChunkWithBackoff(port, chunk.fromDay, chunk.toDay, validMetrics, sleepMs, ctx.signal);
+        samples = await readChunkWithBackoff(port, chunk.fromDay, chunk.toDay, validMetrics, sleepMs, active, ctx.signal);
       } catch (err) {
-        if (ctx.signal?.aborted) return { status: 'cancelled', daysUpdated, daysCreated, daysKept, daysRead, quotaStopped };
+        if (!active()) return { status: 'cancelled', daysUpdated, daysCreated, daysKept, daysRead, quotaStopped };
         if (err instanceof HealthBridgeError) {
           if (err.code === 'locked') return { status: 'locked', daysUpdated, daysCreated, daysKept, daysRead, quotaStopped, errorCode: err.code };
           if (err.code === 'denied') return { status: 'denied', daysUpdated, daysCreated, daysKept, daysRead, quotaStopped, errorCode: err.code };
@@ -479,7 +504,7 @@ export async function runHealthSync(ctx: HealthSyncRunContext): Promise<HealthSy
         return { status: 'error', daysUpdated, daysCreated, daysKept, daysRead, quotaStopped, errorCode: 'io' };
       }
 
-      if (ctx.signal?.aborted || !ctx.isStillActive()) {
+      if (!active()) {
         return { status: 'cancelled', daysUpdated, daysCreated, daysKept, daysRead, quotaStopped };
       }
 
@@ -499,7 +524,7 @@ export async function runHealthSync(ctx: HealthSyncRunContext): Promise<HealthSy
         derivedIds[day] = await deriveHealthJournalId(ctx.encryptionKey, day);
       }
 
-      if (ctx.signal?.aborted || !ctx.isStillActive()) {
+      if (!active()) {
         return { status: 'cancelled', daysUpdated, daysCreated, daysKept, daysRead, quotaStopped };
       }
 
@@ -508,6 +533,7 @@ export async function runHealthSync(ctx: HealthSyncRunContext): Promise<HealthSy
       const chunkKept = new Set<string>();
       const chunkOtherWriter = new Set<string>();
       const batch = await ctx.enqueueWrite(async () => {
+        if (!active()) return null;
         chunkKept.clear();
         chunkOtherWriter.clear();
         const res = await applyHealthSyncBatch({
@@ -515,11 +541,11 @@ export async function runHealthSync(ctx: HealthSyncRunContext): Promise<HealthSy
           derivedIds,
           maxLiveNotes,
           isPersonal: ctx.isPersonal,
-          pickEntry: checkInEntry,
+          targets: (candidates, day) => healthTargets(candidates, day, validMetrics),
           journalDayOf: journalDateOf,
-          isStillActive: ctx.isStillActive,
+          isStillActive: active,
           journalIndex,
-          decide: (day, { existing, anyJournalOnDay, derivedIdExists, canCreateMore }): HealthSyncBatchDecision => {
+          decide: (day, { existing, metrics, anyJournalOnDay, derivedIdExists, canCreateMore }): HealthSyncBatchDecision => {
             const sample = byDay.get(day);
             const nextDay = shiftDay(day, 1);
             const nextDayHasSleep = seenSleepDays.has(nextDay);
@@ -532,7 +558,7 @@ export async function runHealthSync(ctx: HealthSyncRunContext): Promise<HealthSy
               const plan = planDayHealthUpdate({
                 day,
                 today,
-                metrics: validMetrics,
+                metrics,
                 sample,
                 nextDayHasSleep,
                 existingTrackers: existing.trackers as Record<string, unknown> | undefined,
@@ -598,21 +624,23 @@ export async function runHealthSync(ctx: HealthSyncRunContext): Promise<HealthSy
         return res;
       });
 
+      if (!batch) return { status: 'cancelled', daysUpdated, daysCreated, daysKept, daysRead, quotaStopped };
       if (batch.created.length > 0 || batch.updated.length > 0 || batch.tombstoned.length > 0) {
         await ctx.onChunkCommitted(batch);
       }
 
       daysCreated += batch.created.length;
-      daysKept += chunkKept.size;
+      for (const day of chunkKept) if (!batch.changedDays.has(day)) daysKept += 1;
       for (const day of chunkOtherWriter) otherWriterDays.add(day);
-      daysUpdated += batch.created.length + batch.updated.length + batch.tombstoned.length;
+      daysUpdated += batch.changedDays.size;
       if (batch.quotaStopped || chunkQuotaHit) quotaStopped = true;
       completedChunks += 1;
       ctx.onProgress?.({ completedChunks, totalChunks: chunks.length, daysUpdated });
     }
 
     // Persist sync cursor (timestamps only, zero health values) unless this was a single-metric sync.
-    if (ctx.isStillActive() && ctx.updateCursor !== false) {
+    if (!active()) return { status: 'cancelled', daysUpdated, daysCreated, daysKept, daysRead, quotaStopped };
+    if (ctx.updateCursor !== false) {
       // The takeover offer (spec 4.2): this pass's days replace the offer inside its range;
       // days outside it stay, so a 7-day catch-up never drops what a longer import found.
       const keptOutside = (readHealthSyncPrefs().otherWriterDays ?? [])

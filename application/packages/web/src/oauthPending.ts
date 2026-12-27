@@ -4,6 +4,8 @@
  * costs one retry, a foreign one accepted hands the device to another account.
  */
 
+import { isDemoMode } from './demo';
+
 export type OAuthPendingVerdict = 'ok' | 'missing' | 'stale';
 
 export interface PendingStore {
@@ -22,7 +24,7 @@ export const OAUTH_PENDING_TTL_MS = 10 * 60 * 1000;
 // when storage throws. Plain localStorage (never trustAwareStorage: the marker
 // predates any trust decision and must survive a restart) serves the cold
 // start, as Android can kill the process while the browser is open.
-let inMemory: number | null = null;
+let inMemory: { started: number; saved: boolean } | null = null;
 
 function defaultStore(): PendingStore | null {
   try {
@@ -36,13 +38,39 @@ function defaultStore(): PendingStore | null {
 export function markOAuthPending(
   store: PendingStore | null = defaultStore(),
   now: number = Date.now(),
-): void {
-  inMemory = now;
+): () => void {
+  if (isDemoMode()) return () => {};
+  const mark = { started: now, saved: false };
+  inMemory = mark;
   try {
     store?.setItem(PENDING_KEY, String(now));
+    mark.saved = !!store;
   } catch {
     // The in-memory copy still serves the warm path.
   }
+  // A late failure must not cancel another attempt in this tab or another tab.
+  return () => {
+    if (inMemory !== mark) return;
+    inMemory = null;
+    try {
+      if (mark.saved && store?.getItem(PENDING_KEY) === String(now)) store.removeItem(PENDING_KEY);
+    } catch { /* storage unavailable */ }
+  };
+}
+
+function readPending(store: PendingStore | null): number | null {
+  if (isDemoMode()) return null;
+  if (store) {
+    try {
+      const raw = store.getItem(PENDING_KEY);
+      const value = raw ? Number(raw) : NaN;
+      // A failed write may leave an older start on disk. A newer one supersedes this tab's attempt.
+      if (inMemory && !inMemory.saved && !(Number.isFinite(value) && value > inMemory.started)) return inMemory.started;
+      if (value !== inMemory?.started) inMemory = null;
+      return Number.isFinite(value) ? value : null;
+    } catch { /* use the warm copy */ }
+  }
+  return inMemory?.started ?? null;
 }
 
 /**
@@ -55,24 +83,8 @@ export function consumeOAuthPending(
   store: PendingStore | null = defaultStore(),
   now: number = Date.now(),
 ): OAuthPendingVerdict {
-  const fromMemory = inMemory;
-  inMemory = null;
-  let fromStore: number | null = null;
-  try {
-    const raw = store?.getItem(PENDING_KEY);
-    if (raw) {
-      const n = Number(raw);
-      fromStore = Number.isFinite(n) ? n : null;
-    }
-  } catch {
-    // Unreadable reads as missing.
-  }
-  try {
-    store?.removeItem(PENDING_KEY);
-  } catch {
-    // Nothing left to clear.
-  }
-  const started = fromMemory ?? fromStore;
+  const started = readPending(store);
+  dropOAuthPending(store);
   if (started === null) return 'missing';
   return now - started <= OAUTH_PENDING_TTL_MS ? 'ok' : 'stale';
 }
@@ -80,14 +92,7 @@ export function consumeOAuthPending(
 /** Whether a provider sign-in this install started is still in time, without
  *  taking the marker. */
 export function hasOAuthPending(store: PendingStore | null = defaultStore(), now: number = Date.now()): boolean {
-  let started = inMemory;
-  try {
-    const raw = store?.getItem(PENDING_KEY);
-    const n = raw ? Number(raw) : NaN;
-    if (Number.isFinite(n)) started = Math.max(started ?? 0, n);
-  } catch {
-    /* unreadable: the in-memory copy alone */
-  }
+  const started = readPending(store);
   return started !== null && now - started <= OAUTH_PENDING_TTL_MS;
 }
 
@@ -98,6 +103,7 @@ export function hasOAuthPending(store: PendingStore | null = defaultStore(), now
  * install never asked for.
  */
 export function dropOAuthPending(store: PendingStore | null = defaultStore()): void {
+  if (isDemoMode()) return;
   inMemory = null;
   try {
     store?.removeItem(PENDING_KEY);

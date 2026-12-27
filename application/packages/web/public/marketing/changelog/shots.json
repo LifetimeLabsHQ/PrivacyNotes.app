@@ -2288,5 +2288,295 @@
       "bytes": 56554,
       "sha256": "774b65c115ab82e007e74304028b0f43d87078fe3b750155d48143e3283ded86"
     }
+  },
+  "0.993": {
+    "vim-editor": {
+      "w": 1456,
+      "h": 1402,
+      "bytes": 40924,
+      "sha256": "d351fa8475eb2f46e1f85402781372f10a0f1f06d2190968b85b6c71d212e4c5"
+    },
+    "vim-settings": {
+      "w": 2000,
+      "h": 1706,
+      "bytes": 169370,
+      "sha256": "c38826dd257fd23374fa53f65d3a879a1bc6880b85e960b713ae222c2028991e"
+    }
+  },
+  "0.994": {
+    "alpine-dusk": {
+      "w": 2000,
+      "h": 1648,
+      "bytes": 148828,
+      "sha256": "a091c04e1b023108a93c53cf4264f31907c42b7f67063e67beea43192a58dcec"
+    },
+    "calendar-alerts": {
+      "w": 776,
+      "h": 704,
+      "bytes": 17526,
+      "sha256": "b3be95c72dc39da51d462e5fad7d6219a5a3dbecf71d81f10f93e8b855b907d6"
+    },
+    "category-counts": {
+      "w": 1080,
+      "h": 1640,
+      "bytes": 158658,
+      "sha256": "7ba1875b4ce08f1e9927e81db33585beeda4b8c699e43dc5d953b3b097f994b7"
+    },
+    "related-contacts": {
+      "w": 1496,
+      "h": 946,
+      "bytes": 26460,
+      "sha256": "86c637d1ce609273e2213c0d156e3ff08782c79c1ca8c124ba8f325888f93ad9"
+    },
+    "settings-overview": {
+      "w": 2000,
+      "h": 1265,
+      "bytes": 125026,
+      "sha256": "5bb9db7858d6a08a85bdb5578ec15ef9f6963bb3b646238f8b293b5060b695ea"
+    }
+  },
+  "0.995": {
+    "document-preview": {
+      "w": 1640,
+      "h": 1060,
+      "bytes": 52396,
+      "sha256": "501ad816296acc58abf9a21442d9af32ab94103462989786384d5e04a74f53eb"
+    },
+    "video-player": {
+      "w": 1432,
+      "h": 1660,
+      "bytes": 639820,
+      "sha256": "76287d5e5a895c05b7364260e327b22a14877ab20ecd71e72e8e20753157a793"
+    }
+  },
+  "0.996": {
+    "heading-size": {
+      "w": 1472,
+      "h": 1200,
+      "bytes": 40980,
+      "sha256": "04c5cb3f590fd8a4ea14d03106b4270dbcd04e802520a864419db004ee97c793"
+    },
+    "image-scan": {
+      "w": 1456,
+      "h": 700,
+      "bytes": 252748,
+      "sha256": "8d4b72a4630ab9a8e934323b0de2cb878baeee5dc06ad18985460e332a73136a"
+    },
+    "inline-badges": {
+      "w": 1456,
+      "h": 1562,
+      "bytes": 67594,
+      "sha256": "b597b11ac422ab6a3cba579036b328d3be9c0a5110bf127e426f16c61df9d424"
+    },
+    "mermaid-preview": {
+      "w": 1452,
+      "h": 1220,
+      "bytes": 35620,
+      "sha256": "6e5ab0a33ac0c4cb027927e2a0abb116660037249819bbaf85458f3e86b23cd2"
+    },
+    "text-size": {
+      "w": 2000,
+      "h": 1236,
+      "bytes": 111182,
+      "sha256": "c665e13dd5717905f2f669a8a83ea844015b5281474bcb6542993be85e1b9481"
+    }
+  },
+  "0.997": {
+    "navigation-history": {
+      "w": 648,
+      "h": 490,
+      "bytes": 12308,
+      "sha256": "4244992ff2a723dd4f7df010dc5a91ce8ec558a28954e98efd802356b9a4ab73"
+    },
+    "ninja-actions": {
+      "w": 1288,
+      "h": 526,
+      "bytes": 26678,
+      "sha256": "e670b5ba47ab34e05192cc77e06ba9a83a5b732b83a52e6c365b5b511d30a099"
+    },
+    "ninja-calc": {
+      "w": 1288,
+      "h": 580,
+      "bytes": 26064,
+      "sha256": "1691cffe4f3a9179ec430bfc71f02d5512518886076db0926fd6ab4ae94d617a"
+    },
+    "ninja-preview": {
+      "w": 1288,
+      "h": 1162,
+      "bytes": 49924,
+      "sha256": "08836872975d471bc8e87cbd150b0dccc28af62db03e9a6bcd9b9117c061a555"
+    },
+    "ninja-spaces": {
+      "w": 1288,
+      "h": 872,
+      "bytes": 48026,
+      "sha256": "c125474e148793d161c461a258c23ab1af3bbaace500fca839f0c1530563d677"
+    }
+  },
+  "0.998": {
+    "authenticators-import": {
+      "w": 2000,
+      "h": 1324,
+      "bytes": 162392,
+      "sha256": "4e06416595fd735c66e45f00d36f20580cf4da028dc6bd1cc03efeb6a245015c"
+    },
+    "custom-presets": {
+      "w": 852,
+      "h": 772,
+      "bytes": 25806,
+      "sha256": "e50216ae08d9368cd8fcf956d2f6d86dd5fd0e28aad269fb1cbb6b97eae6d5d3"
+    },
+    "oauth-login": {
+      "w": 2000,
+      "h": 1207,
+      "bytes": 84550,
+      "sha256": "6ec2dced43a1d709b13db0a87321fbafb9d17911812d4d1e4f2d3ca01b4f346f"
+    },
+    "password-history": {
+      "w": 1576,
+      "h": 1522,
+      "bytes": 54170,
+      "sha256": "1335dbc64e753584495c8ca01207b4cfc6be38b66fa49b4b6744b6c4025c717a"
+    },
+    "same-password": {
+      "w": 1456,
+      "h": 1152,
+      "bytes": 41518,
+      "sha256": "269995c2267561ae51d4990f6a31026e025896a0bf0c32119dcc18687243d2d2"
+    },
+    "software-license": {
+      "w": 1496,
+      "h": 1252,
+      "bytes": 40722,
+      "sha256": "bc561eb3366b77853e5cb10c55af3d83cd90311e7574872eb65ae223ca695826"
+    }
+  },
+  "0.999": {
+    "replace-across": {
+      "w": 1352,
+      "h": 1232,
+      "bytes": 46974,
+      "sha256": "87c2063376529c86fe08ff81e75ad333100f644caad4620f24fda27ae3ba4a6d"
+    },
+    "search-highlights": {
+      "w": 704,
+      "h": 906,
+      "bytes": 29222,
+      "sha256": "e7181eaf6f57f90fcf6f9b01a4b291fe50a3b74f96fbf60e2889837d5b3f685a"
+    },
+    "smart-view": {
+      "w": 1080,
+      "h": 1560,
+      "bytes": 113156,
+      "sha256": "ac085785331f6356cd3929531bbb70b6264c79343b327d7374e971570b90b4f8"
+    }
+  },
+  "1.0": {
+    "shared-groceries": {
+      "w": 2000,
+      "h": 671,
+      "bytes": 68732,
+      "sha256": "488ba067c528b7e8e585db435e8b941b8aac47b1cfbf8c3a93bb4f640b0039a6"
+    },
+    "shared-sections": {
+      "w": 1032,
+      "h": 1250,
+      "bytes": 45974,
+      "sha256": "727aaa080b2cadefa7f17ae1c7b19397ef4f8d247747fe74fd10aed90ca06663"
+    }
+  },
+  "1.0-autofill": {
+    "autofill-android-cards": {
+      "w": 375,
+      "h": 549,
+      "bytes": 22184,
+      "sha256": "a42e528ed2561b2c9e99fc330bc9a44e9f2182d52e6959bc4181d36cd7de28cf"
+    },
+    "autofill-android-detail": {
+      "w": 375,
+      "h": 730,
+      "bytes": 44008,
+      "sha256": "bce8cf042c926c1fedb5c1877bc1a2a393ecdbd26477e68bf0514339112c3302"
+    },
+    "autofill-ios-add-login": {
+      "w": 1146,
+      "h": 2283,
+      "bytes": 174676,
+      "sha256": "a1794815fe48267da449e8fd8cb47f30805bdb6755bcaf5c3e4c9344dab5eca7"
+    },
+    "autofill-ios-generator": {
+      "w": 380,
+      "h": 762,
+      "bytes": 32756,
+      "sha256": "d7d8d6ff39566775ad9c8e1e73c56d5c11493ea1e4816b9eefb2fc6cea5b1111"
+    },
+    "autofill-ios-picker": {
+      "w": 380,
+      "h": 500,
+      "bytes": 31248,
+      "sha256": "e1eda3f4b0fcce6719ddebf05809955211cb616276f3011e2c9aef4a48b65006"
+    }
+  },
+  "1.0-features": {
+    "features-defenses": {
+      "w": 2000,
+      "h": 1458,
+      "bytes": 171124,
+      "sha256": "f18ad547cc6aee8aeb0a98aecc1ef581942ea039b948393b58647b0bca6badef"
+    },
+    "features-explorer": {
+      "w": 2000,
+      "h": 1438,
+      "bytes": 519384,
+      "sha256": "fa7dc29655f02ea92a00dc9d6ae0735a37a64a452d29b124ac6b473bdcb01720"
+    }
+  },
+  "1.0-rewind": {
+    "rewind-card": {
+      "w": 2000,
+      "h": 1344,
+      "bytes": 88208,
+      "sha256": "ee81a68e095a3a54a4ea64ede0cf379d2ee00394a49bef31db827cca91e2be4a"
+    },
+    "rewind-skyline": {
+      "w": 2000,
+      "h": 1344,
+      "bytes": 45840,
+      "sha256": "edccb918d5f20c189a353d75b0e94ab457943185f76564a06db643b1ace41828"
+    }
+  },
+  "1.0-tasks": {
+    "tasks-inbox": {
+      "w": 2000,
+      "h": 1429,
+      "bytes": 106678,
+      "sha256": "7be3a0630768e7af87ca444e4d269d3e1f8ffd44ce0a5fb2814c8c930e1dcd1e"
+    },
+    "tasks-schedule": {
+      "w": 2000,
+      "h": 1481,
+      "bytes": 109808,
+      "sha256": "610fc8f4e6fad1d579581ccc316ca44410ef497ac7605dc82b67a6301825fb5f"
+    }
+  },
+  "1.0-widgets": {
+    "mobile-widgets-android": {
+      "w": 1080,
+      "h": 940,
+      "bytes": 43172,
+      "sha256": "d7e6ba186e9dedcddd3b017e722e0ca2781d71161e1a15157a9e8f1159c48076"
+    },
+    "mobile-widgets-blind-drop": {
+      "w": 1206,
+      "h": 950,
+      "bytes": 20842,
+      "sha256": "33cf1307d9ed24da22778f1be12dc661a28545b4430c00fb255f7abc49c60aeb"
+    },
+    "mobile-widgets-ios": {
+      "w": 1157,
+      "h": 1679,
+      "bytes": 75930,
+      "sha256": "478089c11482c6c028c2a5bdc1a17638c5087a0386461150a363394048e8673a"
+    }
   }
 }

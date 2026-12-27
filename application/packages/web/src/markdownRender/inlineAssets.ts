@@ -1,3 +1,5 @@
+import { allowedImageSource } from '../markdownFolder/assetSource';
+import { isDemoMode } from '../demo';
 import { faviconUrl } from '../favicon';
 import { SRC_PICTURE, markdownLinks, replaceMatches } from '../linkScan';
 import { getFavicons } from '../theme';
@@ -48,7 +50,7 @@ export async function inlineSameOriginImages(
   const targets: string[] = [];
   for (const { target: src } of pictures) {
     if (seen.has(src)) continue;
-    if (!isSameOriginSrc(src)) continue;
+    if (!isSameOriginSrc(src) || !allowedImageSource(src)) continue;
     seen.add(src);
     targets.push(src);
   }
@@ -117,7 +119,7 @@ export async function inlineRenderedFavicons(html: string): Promise<string> {
   }
   // With Website icons off the renderer drew no icon, so a match is a picture
   // the note chose: never ask our Worker to look up its domain.
-  if (domains.size === 0 || !getFavicons()) return html;
+  if (domains.size === 0 || isDemoMode() || !getFavicons()) return html;
 
   const resolved = new Map<string, string>();
   await Promise.all(

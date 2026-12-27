@@ -1,0 +1,74 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <receiver
+            android:name=".CaptureBarWidgetProvider"
+            android:exported="false"
+            android:label="@string/widget_capture_bar">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_capture_bar" />
+        </receiver>
+        <receiver
+            android:name=".QuickPadWidgetProvider"
+            android:exported="false"
+            android:label="@string/widget_quick_pad">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_quick_pad" />
+        </receiver>
+        <receiver
+            android:name=".StreakMoodWidgetProvider"
+            android:exported="false"
+            android:label="@string/widget_streak_mood">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_streak_mood" />
+        </receiver>
+        <receiver
+            android:name=".TasksWidgetProvider"
+            android:exported="false"
+            android:label="@string/widget_tasks">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_tasks" />
+        </receiver>
+        <receiver
+            android:name=".PinnedNoteWidgetProvider"
+            android:exported="false"
+            android:label="@string/widget_pinned_note">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_pinned_note" />
+        </receiver>
+        <receiver android:name=".WidgetActionReceiver" android:exported="false" />
+        <activity
+            android:name=".WidgetLaunchActivity"
+            android:exported="false"
+            android:taskAffinity=""
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.NoDisplay" />
+        <activity
+            android:name=".BlindDropActivity"
+            android:exported="false"
+            android:taskAffinity=""
+            android:excludeFromRecents="true"
+            android:launchMode="singleInstance"
+            android:theme="@style/PnWidgetBlindDropTheme"
+            android:windowSoftInputMode="stateAlwaysVisible|adjustResize" />
+        <service
+            android:name=".BlindDropTileService"
+            android:exported="true"
+            android:icon="@drawable/widget_ic_drop"
+            android:label="@string/widget_blind_drop"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+    </application>
+</manifest>

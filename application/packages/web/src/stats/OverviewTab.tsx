@@ -8,7 +8,7 @@ import { SectionEyebrow } from '../settingsUI';
 import { ProgressBar } from '../ui';
 import { Bell, CalendarBlank, CaretRight, ChartBar, ChartLineUp, Clock, Fire, Flag, NotePencil, PencilSimple, Plus, Pulse, SquaresFour, Tag } from '../icons';
 import { formatDay, formatInstant } from '../intlFormat';
-import { toLocalIso } from '../notesViewUtils';
+import { editedAtOf, isCheckIn, isHealthOnlyJournal, toLocalIso } from '../notesViewUtils';
 import { milestoneLabel, milestoneProgress } from '../milestones';
 import { aggregate, buildSeries, previousWindow } from '../trackerSeries';
 import { intlLocale } from '../languages';
@@ -39,7 +39,7 @@ const PILLAR_LABEL: Record<string, string> = {
  * week before, the streaks, the writing rhythm, the counts per kind, the
  * growing tags, the next milestones, and one card that leads to Trackers.
  */
-export function OverviewTab({ notes, stats, isNoteLocked, trackerSettings, factors = NO_FACTORS, medications, notesCreated, firstSeenAt, onOpenTrackers }: {
+export function OverviewTab({ notes, stats, isNoteLocked, trackerSettings, factors = NO_FACTORS, medications, notesCreated, firstSeenAt, trackersVisible = true, onOpenTrackers }: {
   notes: LocalNote[];
   stats: Stats;
   isNoteLocked: (n: LocalNote) => boolean;
@@ -48,6 +48,7 @@ export function OverviewTab({ notes, stats, isNoteLocked, trackerSettings, facto
   medications: MedicationTemplate[];
   notesCreated: number;
   firstSeenAt: string | null;
+  trackersVisible?: boolean;
   onOpenTrackers: () => void;
 }) {
   const { t } = useTranslation('stats');
@@ -58,7 +59,7 @@ export function OverviewTab({ notes, stats, isNoteLocked, trackerSettings, facto
   const month = useMemo(() => buildWellnessModel(notes, isNoteLocked, trackerSettings, medications, '30d', factors), [notes, isNoteLocked, trackerSettings, medications, factors]);
   const tStats = useMemo(() => computeTrackerStats(notes, medications, isNoteLocked), [notes, medications, isNoteLocked]);
 
-  const ledger = useLedger(notes);
+  const ledger = useLedger(notes, 'overview', isNoteLocked);
   const ledgerByDay = useMemo(() => new Map((ledger?.rows ?? []).map((r) => [r.date, r])), [ledger]);
   const wordsOn = (d: string) => Math.max(0, ledgerByDay.get(d)?.words ?? 0);
 
@@ -71,8 +72,8 @@ export function OverviewTab({ notes, stats, isNoteLocked, trackerSettings, facto
     let next: { title: string; time: string } | null = null;
     const nowTime = new Date().toTimeString().slice(0, 5);
     for (const n of live) {
-      const updated = new Date(n.updatedAt).getTime();
-      if (dayOf(n.updatedAt) === today) edited++;
+      const updated = new Date(editedAtOf(n)).getTime();
+      if (dayOf(updated) === today) edited++;
       if (dayOf(n.createdAt) === today) created++;
       if (updated > lastEdit) lastEdit = updated;
       if (n.type === 'journal') continue;
@@ -84,10 +85,10 @@ export function OverviewTab({ notes, stats, isNoteLocked, trackerSettings, facto
     return { edited, created, lastEdit, scheduled, next };
   }, [live, today, t]);
 
-  const mood = month.byId('mood');
+  const mood = trackersVisible ? month.byId('mood') : undefined;
   const todayMood = mood ? month.seriesOf(mood).points.find((p) => p.date === today)?.value : undefined;
 
-  const tracks = month.entries.length > 0;
+  const tracks = trackersVisible && month.entries.length > 0;
 
   // Edits by hour over the last 30 days, from the ledger.
   const hours = useMemo(() => {
@@ -107,13 +108,13 @@ export function OverviewTab({ notes, stats, isNoteLocked, trackerSettings, facto
   const hour = (h: number) => `${String(h).padStart(2, '0')}:00`;
 
   const pillars = useMemo(() => {
-    const count = (type: string) => live.filter((n) => n.type === type);
+    const count = (type: string) => live.filter((n) => n.type === type && (trackersVisible || type !== 'journal' || (!isCheckIn(n) && !isHealthOnlyJournal(n))));
     const fresh = (xs: LocalNote[]) => xs.filter((n) => dayOf(n.createdAt) >= weekFrom).length;
-    return (['note', 'journal', 'task', 'file', 'bookmark', 'contact', 'login'] as const)
-      .map((type) => ({ key: type === 'note' ? 'notes' : type === 'login' ? 'logins' : `${type}s`, xs: count(type) }))
+    return (['note', 'journal', 'task', 'file', 'link', 'contact', 'login'] as const)
+      .map((type) => ({ key: type === 'link' ? 'bookmarks' : `${type}s`, xs: count(type) }))
       .map(({ key, xs }) => ({ key, n: xs.length, sub: fresh(xs) }))
       .filter((p) => p.n > 0);
-  }, [live, weekFrom]);
+  }, [live, weekFrom, trackersVisible]);
 
   // Tags used on more items made this month than the month before.
   const tags = useMemo(() => {
@@ -165,14 +166,14 @@ export function OverviewTab({ notes, stats, isNoteLocked, trackerSettings, facto
       <div>
         <div className="flex items-center justify-between gap-2 mb-2">
           <SectionEyebrow icon={ChartLineUp}>{t('overview.thisWeek')}</SectionEyebrow>
-          <span className="hidden sm:inline text-small text-pn-muted">{t('overview.thisWeekHint')}</span>
+          <span className="hidden @lg/stats:inline text-small text-pn-muted">{t('overview.thisWeekHint')}</span>
         </div>
-        <WeekTiles stats={stats} live={live} month={month} ledger={ledger} gridClass="grid-cols-2 sm:grid-cols-4" />
+        <WeekTiles stats={stats} live={live} month={month} ledger={ledger} trackersVisible={trackersVisible} gridClass="grid-cols-2 @[38rem]/stats:grid-cols-4" />
       </div>
 
       <div>
         <SectionEyebrow className="mb-2" icon={Fire}>{t('overview.streaks')}</SectionEyebrow>
-        <div className={`grid grid-cols-1 gap-2 ${tracks ? 'sm:grid-cols-2' : ''}`}>
+        <div className={`grid grid-cols-1 gap-2 ${tracks ? '@lg/stats:grid-cols-2' : ''}`}>
           <div data-setting="stats.streak" className="min-w-0">
             <WritingStreakTile stats={stats} />
           </div>
@@ -183,8 +184,9 @@ export function OverviewTab({ notes, stats, isNoteLocked, trackerSettings, facto
       <div>
         <RhythmHeatmap
           heatmap={stats.heatmap}
-          moodHeatmap={tStats.moodHeatmap}
+          moodHeatmap={trackersVisible ? tStats.moodHeatmap : {}}
           tracks={tracks}
+          layer={trackersVisible ? undefined : 'writing'}
           header={(layerSwitch) => (
             <div className="flex items-center justify-between mb-2 gap-2">
               <SectionEyebrow icon={SquaresFour}>{t('overview.rhythm', { weeks: RHYTHM_WEEKS })}</SectionEyebrow>
@@ -257,7 +259,7 @@ export function OverviewTab({ notes, stats, isNoteLocked, trackerSettings, facto
 
       <div data-setting="stats.milestones">
         <SectionEyebrow className="mb-2" icon={Flag}>{t('stats:milestones.heading')}</SectionEyebrow>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        <div className="grid grid-cols-1 @lg/stats:grid-cols-2 gap-2">
           {meters.filter((row) => row.next !== null).map((row) => (
             <div key={row.family} className="rounded-lg border border-divider bg-surface-2 px-3 py-2.5">
               <p className="text-small text-pn-muted truncate">{t('milestones.next', { label: milestoneLabel(row.family, row.next!) })}</p>

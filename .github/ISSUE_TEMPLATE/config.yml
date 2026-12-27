@@ -17,7 +17,8 @@ contact_links:
     about: >
       Questions, tips, and general feedback belong on r/PrivacyNotes. GitHub Issues is for bugs
       and feature requests only.
-  - name: Share a color theme
-    url: https://github.com/LifetimeLabsHQ/PrivacyNotes.app/discussions/categories/themes
+  - name: Own storage help (Reddit)
+    url: https://www.reddit.com/r/PrivacyNotes/
     about: >
-      Themes live in Discussions, where each one keeps an open thread for feedback.
+      Own storage (your own S3 bucket or WebDAV server) is community-supported. Setup, provider
+      and compatibility questions go to r/PrivacyNotes, not GitHub Issues.

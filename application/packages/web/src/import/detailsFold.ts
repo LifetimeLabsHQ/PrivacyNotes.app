@@ -25,6 +25,12 @@ function nestingDepth(text: string): number {
   return max;
 }
 
+export function trimBlankLines(lines: readonly string[], start = 0, end = lines.length): string[] {
+  while (start < end && !lines[start]!.trim()) start++;
+  while (start < end && !lines[end - 1]!.trim()) end--;
+  return lines.slice(start, end);
+}
+
 function convert(text: string): string {
   if (nestingDepth(text) > MAX_DEPTH) return text;
   let out = text;
@@ -32,8 +38,8 @@ function convert(text: string): string {
   for (let m = out.match(DETAILS); m && blocks < MAX_BLOCKS; m = out.match(DETAILS), blocks++) {
     const open = Boolean(m[1]);
     const title = m[2]!.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
-    const lines = m[3]!.replace(/^\s*\n|\n\s*$/g, '').split('\n');
-    const body = lines.join('').trim() === '' ? [] : lines.map((l) => (l.trim() ? `> ${l}` : '>'));
+    const lines = trimBlankLines(m[3]!.split('\n'));
+    const body = lines.map((l) => (l.trim() ? `> ${l}` : '>'));
     const head = `> [!fold]${open ? '+' : '-'} ${title}`.trimEnd();
     const block = [head, ...body].join('\n');
     out = `${out.slice(0, m.index)}\n${block}\n${out.slice(m.index! + m[0].length)}`;

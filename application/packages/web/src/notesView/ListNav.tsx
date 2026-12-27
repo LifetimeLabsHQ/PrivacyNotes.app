@@ -1,15 +1,20 @@
+import { lazyModal } from '../chunkLoad';
 import { useMenuInBar } from '../useIsMobile';
 import { TOUCH_ROW } from '../touchTarget';
 import { useContext, useState, useRef } from 'react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ViewMenu } from '../ViewMenu';
+import { ViewCountsContext, ViewMenu } from '../ViewMenu';
 import { switcherViewRows } from '../viewRows';
 import { List, CaretDown } from '../icons';
 import { NinjaIcon } from '../NinjaIcon';
 import { CommandPaletteContext } from '../commandPalette';
+import { useSharedSpacesContext } from '../collab/SharedSpacesContext';
+import { useSpaces } from '../SpacesContext';
 
 import { isViewShown, type View } from '../views';
+
+export const ListPrefsPopover = lazyModal(() => import('../ListPrefsPopover').then(m => m.ListPrefsPopover));
 
 /**
  * Left cluster of a list pane's title row: drawer button, view icon, title,
@@ -38,6 +43,10 @@ export function ListNav({
   const [open, setOpen] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const palette = useContext(CommandPaletteContext);
+  const viewCounts = useContext(ViewCountsContext);
+  const { spacesOn, effectiveHiddenViews } = useSpaces();
+  const { activeNav: sharedNav } = useSharedSpacesContext();
+  const activeHiddenViews = sharedNav ? hiddenViews : (spacesOn ? effectiveHiddenViews : hiddenViews);
   // Under 1024 px the bottom bar starts with Menu and Ninja, under the thumb,
   // so this header draws neither. A window too short for any bar keeps them.
   const menuInBar = useMenuInBar();
@@ -72,11 +81,13 @@ export function ListNav({
       </button>
       {open && (
         <ViewMenu
-          rows={switcherViewRows(t).filter((r) => isViewShown(r.key, hiddenViews, view))}
+          rows={switcherViewRows(t).filter((r) => isViewShown(r.key, activeHiddenViews, view))}
           current={view}
           onPick={onSelectView}
           anchorRef={buttonRef}
           onClose={() => setOpen(false)}
+          counts={viewCounts?.counts}
+          sectionStateOf={viewCounts?.sectionStateOf}
         />
       )}
       {/* The quick switcher below lg, where the sidebar and its "Jump to" row

@@ -1,12 +1,13 @@
-import { useId, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { useEscapeToClose } from './useEscapeToClose';
 import { ArrowsOutSimple, ClockCounterClockwise, CreditCard, CurrencyBtc, Columns, Database, Folder, Lock, Monitor, Palette } from './icons';
-import { isPaddleConfigured, isBetaPricing } from './paddle';
+import { isPaddleConfigured } from './paddle';
 import { startProCheckout, startCryptoProCheckout, cryptoCheckoutOffered, PRO_PRODUCT_ID, isNativeStoreBuild } from './billing';
 import { CRYPTO_TICKERS } from './cryptoCheckout';
-import { PRO_PRICE, EARLY_PRICE, earlyPriceDaysLeft } from './pricing';
-import { useStorePrices } from './storePrices';
+import { useProOffer } from './useProOffer';
+import { PRO_PRICE, EARLY_PRICE } from './pricing';
+import { StorePriceRetry, useStorePrices } from './storePrices';
 import { useLocalOnly } from './localOnly';
 import { isDemoMode, DEMO_APP_URL } from './demo';
 import { withSource } from './campaignSource';
@@ -65,14 +66,17 @@ export function UpgradeModal({ onClose, pubkey, onCheckoutComplete, onGraduateLo
   const nativeStore = isNativeStoreBuild();
   // StoreKit / Play product pricing runs locally via the OS store plugin,
   // never against PrivacyNotes servers, so keep live prices visible here.
-  const storePrices = useStorePrices();
-  const storePro = storePrices?.[PRO_PRODUCT_ID]?.formatted ?? null;
-
   const demo = isDemoMode();
-  // The price the person pays today: the store's own figure on a store build,
-  // else the Paddle price. No "was" price: the window names one number.
-  const price = storePro ?? (nativeStore ? '…' : `$${isBetaPricing() ? EARLY_PRICE : PRO_PRICE}`);
-  const earlyDaysLeft = (isBetaPricing() || nativeStore) ? earlyPriceDaysLeft() : null;
+  const quotes = useStorePrices({ disabled: demo });
+  const storePro = quotes?.prices[PRO_PRODUCT_ID]?.formatted;
+  const liveStorePro = useRef(storePro);
+  liveStorePro.current = storePro;
+  useEffect(() => {
+    liveStorePro.current = storePro;
+    return () => { liveStorePro.current = undefined; };
+  }, [storePro]);
+  const { price, future, days: earlyDaysLeft, crypto } = useProOffer(nativeStore, quotes, isLocalOnlyVault);
+  const canCheckout = configured && !!price?.trim() && !loading;
   // A second way to pay only where it exists: never in the demo or a store build.
   const showCrypto = !demo && cryptoCheckoutOffered();
   // The card line names the methods Paddle shows; a store and the demo have their own.
@@ -101,13 +105,17 @@ export function UpgradeModal({ onClose, pubkey, onCheckoutComplete, onGraduateLo
       window.location.href = withSource(DEMO_APP_URL);
       return;
     }
-    if (!configured) return;
+    if (!canCheckout) return;
+    const acceptedStorePro = nativeStore ? storePro : undefined;
     setLoading(true);
     setPurchaseError(null);
     try {
       // Keep non-local-only callers free of any await before startProCheckout
       // so web window.open stays synchronous inside the click handler.
       if (isLocalOnlyVault && !(await ensureRegisteredForBilling())) return;
+      // A storefront refresh can drop or change the quote during registration.
+      if (nativeStore && (!liveStorePro.current?.trim() || liveStorePro.current !== acceptedStorePro)) return;
+      if (nativeStore && quotes?.confirmPro && !(await quotes.confirmPro())) return;
       await startProCheckout(
         pubkey,
         () => {
@@ -184,12 +192,15 @@ export function UpgradeModal({ onClose, pubkey, onCheckoutComplete, onGraduateLo
 
         <div className="px-4 pt-5 pb-4 sm:p-7 grid gap-4 sm:gap-5 content-start">
           <h2 id={titleId} className="m-0 text-display-5 font-black tracking-tighter text-pn">
-            <span className="block">
-              <Trans t={t} i18nKey="upgrade.headlinePrice" values={{ price }} components={{ price: <span className="text-pro" /> }} />
-            </span>
+            {price && (
+              <span className="block">
+                <Trans t={t} i18nKey="upgrade.headlinePrice" values={{ price }} components={{ price: <span className="text-pro" /> }} />
+              </span>
+            )}
             <span className="block">{t('upgrade.headlineLife')}</span>
           </h2>
 
+          {future && <p className="m-0 text-compact font-medium text-pn-muted">{t('upgrade.futurePrice', { price: future })}</p>}
           {earlyDaysLeft !== null && (
             <div className="flex flex-col items-start gap-2 text-compact font-medium text-pn">
               <Badge tone="warning" size="md" solid>
@@ -223,20 +234,23 @@ export function UpgradeModal({ onClose, pubkey, onCheckoutComplete, onGraduateLo
           <div className="grid gap-2">
             <button
               type="button"
-              disabled={(!configured && !demo) || loading}
+              disabled={!demo && !canCheckout}
               onClick={handleUpgrade}
               className={`${PAY_ROW} border-transparent bg-amber-700 text-white hover:bg-amber-800`}
             >
               {demo ? <IconUpgrade size={18} onFill /> : <CreditCard size={20} aria-hidden="true" className={showCardMethods ? 'row-span-2' : ''} />}
-              <span className="text-body font-bold">
+              <span className="text-body font-bold" aria-live="polite">
                 {demo
                   ? t('upgrade.ctaSignUp')
                   : loading
                     ? t('upgrade.ctaOpening')
-                    : t('upgrade.ctaUnlockPrice', { price })}
+                    : price
+                      ? t('upgrade.ctaUnlockPrice', { price })
+                      : t(quotes?.pending.inapp === false ? 'storePrice.unavailable' : 'storePrice.loading')}
               </span>
               {showCardMethods && <span className="col-start-2 text-meta text-white/80">{t('upgrade.cardMethods')}</span>}
             </button>
+            {!demo && !price && <StorePriceRetry quotes={quotes} kind="inapp" />}
             {showCrypto && (
               <button
                 type="button"
@@ -245,10 +259,12 @@ export function UpgradeModal({ onClose, pubkey, onCheckoutComplete, onGraduateLo
                 className={`${PAY_ROW} border-divider bg-surface-1 text-pn hover:bg-amber-50 dark:hover:bg-amber-950/30`}
               >
                 <CurrencyBtc size={20} aria-hidden="true" className="row-span-2 text-pro" />
-                <span className="text-body font-bold">{t('upgrade.payWithCrypto')}</span>
-                {/* Tickers, not names: a new coin is one more word on this line. */}
+                <span className="text-body font-bold">{t('upgrade.payWithCrypto')}{crypto.future && <> · {crypto.current} USD</>}</span>
                 <span className="col-start-2 text-meta text-pn-muted tabular-nums">{CRYPTO_TICKERS.join(' · ')}</span>
               </button>
+            )}
+            {showCrypto && crypto.future && future !== crypto.future && (
+              <p className="m-0 text-center text-small text-pn-muted">{t('upgrade.futurePrice', { price: crypto.future })}</p>
             )}
           </div>
 
@@ -278,7 +294,7 @@ export function UpgradeModal({ onClose, pubkey, onCheckoutComplete, onGraduateLo
  *  zen preview behind the window and the theme builder's return after it. */
 export type UpgradeTrigger =
   | 'lock' | 'protect' | 'history' | 'devices' | 'graph' | 'zen' | 'theme' | 'storage'
-  | 'fileSize' | 'folders' | 'looks' | 'noteIcon' | 'spaces' | 'formatBar' | 'totp' | 'replace' | 'passphrase' | 'alerts' | 'vaultFiles' | 'cli' | 'browsers' | 'smartConnections' | 'ocr' | 'translate' | 'cleanup' | 'pdfEdit' | 'templates' | 'persona' | 'leakCheck' | null;
+  | 'fileSize' | 'folders' | 'looks' | 'noteIcon' | 'spaces' | 'formatBar' | 'totp' | 'replace' | 'passphrase' | 'alerts' | 'vaultFiles' | 'cli' | 'browsers' | 'smartConnections' | 'ocr' | 'translate' | 'cleanup' | 'pdfEdit' | 'templates' | 'persona' | 'leakCheck' | 'vim' | null;
 
 // The Pro mark lives in proMark.tsx, a leaf the UI parts import without this
 // window and its billing code.

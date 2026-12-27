@@ -1,0 +1,91 @@
+{
+  "write": {
+    "saved": "Desat.",
+    "autosaved": "Ja desat automàticament.",
+    "changedOnDisk": "No s'ha desat: el fitxer ha canviat al disc.",
+    "failed": "No s'ha desat. El teu text continua aquí."
+  },
+  "clipboard": {
+    "readFailed": "Vim no ha pogut llegir el porta-retalls. Enganxa com sempre.",
+    "reading": "Vim espera per llegir el porta-retalls. Esc cancel·la.",
+    "pasteDropped": "El porta-retalls no s'ha enganxat: el text de destinació ha canviat mentrestant.",
+    "writeFailed": "Vim no ha pogut escriure al porta-retalls. El text continua al registre.",
+    "inNormal": "Vim no llegeix el porta-retalls a :normal."
+  },
+  "map": {
+    "invalid": "Assignació no vàlida: {{input}}",
+    "none": "No existeix aquesta assignació: {{input}}",
+    "empty": "No s'ha trobat cap assignació",
+    "noKey": "No s'ha afegit, cap tecla aquí no envia {{input}}"
+  },
+  "unsupported": "No compatible: {{input}}",
+  "noFormatted": "Aquí no hi ha vista Amb format",
+  "nestedGlobal": "No s'ha executat: un :g o :v dins d'un altre :g o :v.",
+  "interrupted": "Interromput",
+  "err": {
+    "address": "E14: Adreça no vàlida",
+    "expr": "E15: Expressió no vàlida",
+    "range": "E16: Interval no vàlid",
+    "noInsert": "E29: Encara no hi ha text inserit",
+    "noPrevSub": "E33: No hi ha cap expressió regular de substitució prèvia",
+    "noPrevRe": "E35: No hi ha cap expressió regular prèvia",
+    "moveIntoSelf": "E134: No es pot moure un interval de línies dins de si mateix",
+    "markName": "E191: L'argument ha de ser una lletra o una cometa simple o invertida",
+    "hitTop": "E384: La cerca ha arribat al PRINCIPI sense coincidència per a: {{pattern}}",
+    "hitBottom": "E385: La cerca ha arribat al FINAL sense coincidència per a: {{pattern}}",
+    "argRequired": "E471: Cal un argument",
+    "positive": "E487: L'argument ha de ser positiu",
+    "noBang": "E477: No es permet !",
+    "noRange": "E481: No es permet cap interval",
+    "trailing": "E488: Caràcters sobrants: {{input}}",
+    "markNotSet": "Error: marca no definida",
+    "delmarksArg": "Cal un argument"
+  },
+  "substituted_other": "{{subs}} substitucions en {{count}} línies",
+  "matchedOne": "1 coincidència en 1 línia",
+  "matched_other": "{{subs}} coincidències en {{count}} línies",
+  "patternNotFound": "E486: No s'ha trobat el patró: {{pattern}}",
+  "regex": {
+    "unmatched": "{{code}}: {{atom}} sense emparellar",
+    "brace": "E554: Error de sintaxi a \\{...}",
+    "backref": "E65: Referència enrere no permesa",
+    "multi": "E871: (NFA regexp) No pot haver-hi un multiplicador després d'un altre",
+    "misplaced": "E866: (NFA regexp) {{char}} mal col·locat",
+    "invalid": "E383: Cadena de cerca no vàlida: {{pattern}}"
+  },
+  "nothingIn": "E353: No hi ha res al registre {{name}}",
+  "wrapBottom": "la cerca ha arribat al FINAL, continua al PRINCIPI",
+  "wrapTop": "la cerca ha arribat al PRINCIPI, continua al FINAL",
+  "yanked": "{{n}} línies copiades{{into}}",
+  "yankedBlock": "bloc de {{n}} línies copiat{{into}}",
+  "yankedInto": " al registre \"{{name}}",
+  "moreLines": "{{n}} línies més",
+  "fewerLines": "{{n}} línies menys",
+  "shifted_other": "{{n}} línies desplaçades ({{dir}}) {{count}} vegades",
+  "registersHeader": "Tipus Nom Contingut",
+  "mode": {
+    "insert": "-- INSERCIÓ --",
+    "insertOne": "-- (inserció) --",
+    "replace": "-- SUBSTITUCIÓ --",
+    "visual": "-- VISUAL --",
+    "visualLine": "-- VISUAL LÍNIA --",
+    "visualBlock": "-- VISUAL BLOC --"
+  },
+  "recording": "s'està gravant @{{name}}",
+  "set": {
+    "unknown": "Opció desconeguda: {{input}}",
+    "value": "Argument no vàlid: {{input}}",
+    "number": "Cal un nombre després del signe =: {{input}}",
+    "positive": "L'argument ha de ser positiu: {{input}}",
+    "trailing": "Sobren caràcters al final: {{input}}",
+    "character": "Caràcter no permès <{{character}}>: {{input}}",
+    "noEffect": "Sense efecte aquí: {{input}}"
+  },
+  "vimrc": {
+    "unknown": "Ordre desconeguda: {{input}}",
+    "tooBig": "El vimrc supera els 64 KB, així que no se n'ha aplicat res."
+  },
+  "shifted_one": "{{n}} línies desplaçades ({{dir}}) {{count}} vegada",
+  "matched_one": "{{subs}} coincidències en {{count}} línia",
+  "substituted_one": "{{subs}} substitucions en {{count}} línia"
+}

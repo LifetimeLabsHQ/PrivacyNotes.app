@@ -1,13 +1,15 @@
-import { zipEntryText } from './zipEntry';
+import { TableBudget } from './tableBudget';
+import { ImportBudget, mediaTooLargeWarning, zipEntryText } from './zipEntry';
 import { openZip } from './zipOpen';
 import { TAG_MAX_LENGTH } from '../notesRepo';
 import { createFolder, type FolderDef } from '../folders';
 import { IMPORT_FOLDER_LIMIT } from './folderImport';
 import { linkifyLiteralText, linkifyMarkdown } from './linkify';
 import type { Importer, ImportBlob, ImportedNote, ParsedImport } from './types';
-import { escapeMarkdownText, guardMarkdownLineStart, superToMarkdown, type SnLinkedItem } from './standardNotesSuper';
+import { escapeMarkdownText, guardMarkdownLineStart } from '../markdownEscape';
+import { superToMarkdown, type SnLinkedItem } from './standardNotesSuper';
 import { htmlNoteToMarkdown } from './notesnook';
-import { serializeLoginBody } from '../LoginForm';
+import { serializeLoginBody } from '../loginBody';
 import i18n from '../i18n';
 import { isoOrNow, normalizeTagList, str } from './importHelpers';
 
@@ -15,22 +17,7 @@ const msg = (key: string, options: Record<string, unknown> = {}): string =>
   i18n.t(`importLog:standardNotes.${key}`, options);
 
 /**
- * Standard Notes import adapter.
- *
- * Reads Standard Notes' "decrypted data backup" format. Two accepted
- * shapes:
- *   (a) The official .zip export - contains a file named
- *       "Standard Notes Backup and Import File.txt" at the root.
- *   (b) That .txt file on its own - users sometimes unzip manually and
- *       just grab the JSON.
- *
- * Encrypted backups are NOT supported yet. Standard Notes also lets you
- * export "encrypted" which is per-item E2E ciphertext that needs the
- * user's SN password + keyParams to decrypt. We can add that later if
- * anyone asks - for V1, we tell them to re-export as "decrypted".
- * Detecting them is not optional: an encrypted backup is still valid
- * JSON with an items array, so without the isEncryptedBackup() guard it
- * imports as a pile of blank notes rather than failing.
+ * Decrypted Standard Notes backups are JSON in a text file, alone or zipped.
  *
  * Flag mapping → PrivacyNotes:
  *   - pinned, starred → starred
@@ -195,6 +182,8 @@ export const standardNotesImporter: Importer = {
     const linkedItems = buildItemIndex(backup.items);
     const legacyEditor = buildLegacyEditors(backup.items);
     const blobs = new Map<string, ImportBlob>();
+    const mediaBudget = new ImportBudget();
+    let tooLarge = 0;
 
     onProgress?.(i18n.t('importLog:shared.buildingNotes'));
     const notes: ImportedNote[] = [];
@@ -260,9 +249,11 @@ export const standardNotesImporter: Importer = {
       // Each becomes a Vault login, which is what they are; the note that
       // held them has no text of its own worth keeping.
       if (kind === 'authentication') {
-        const entries = parseAuthEntries(rawBody);
-        if (entries) {
-          for (const e of entries) {
+        const { entries, skipped } = parseAuthEntries(rawBody);
+        if (skipped) authFailedCount++;
+        if (entries.length) {
+          for (let idx = 0; idx < entries.length; idx++) {
+            const e = entries[idx]!;
             notes.push({
               title: e.service,
               body: serializeLoginBody({
@@ -278,15 +269,16 @@ export const standardNotesImporter: Importer = {
               trashed,
               ...(archived ? { archived: true } : {}),
               type: 'login',
+              ...(item.uuid ? { sourceKey: `${item.uuid}:${idx}` } : {}),
               ...folder,
             });
           }
           authEntryCount += entries.length;
-          if (entries.length > 0) for (const id of noteTagIds) usedTagIds.add(id);
+          for (const id of noteTagIds) usedTagIds.add(id);
           if (trashed) trashedImportCount += entries.length;
-          continue;
         }
-        if (rawBody.trim()) authFailedCount++;
+        // An unreadable authenticator must never become an ordinary note.
+        continue;
       }
 
       let source = rawBody;
@@ -296,12 +288,13 @@ export const standardNotesImporter: Importer = {
       let type: 'task' | undefined;
       switch (kind) {
         case 'super': {
-          const res = superToMarkdown(rawBody, { items: linkedItems, blobs });
+          const res = superToMarkdown(rawBody, { items: linkedItems, blobs, mediaBudget });
           if (res) {
             source = res.markdown;
             madeLinks = res.links;
             extraTags = res.hashtags;
             missingFileCount += res.missingFiles;
+            tooLarge += res.tooLarge;
             superCount++;
           } else if (rawBody.trim()) {
             // A note switched to Super keeps its old text until the editor
@@ -363,15 +356,6 @@ export const standardNotesImporter: Importer = {
       // Pre-wrap bare URLs in <...> autolink syntax so they load as
       // clickable links on first render, not after the user presses
       // Enter next to each one.
-      //
-      // Checklists go through it too. They used to be skipped on the
-      // grounds that "converted checklists are ours, not user prose",
-      // which is only half true: the `- [ ]` scaffolding is ours, but
-      // every task description inside it was typed by the user and is
-      // exactly as likely to hold a URL as any other note. Linkifying
-      // the converted markdown is safe - the scaffolding carries no URLs
-      // of its own, and the pass already skips code spans and existing
-      // links. Caught in the v0.300.0 importer audit.
       const body = linkifyMarkdown(source);
       if (body !== source || madeLinks > 0) linkifiedCount++;
 
@@ -394,10 +378,12 @@ export const standardNotesImporter: Importer = {
         ...(archived ? { archived: true } : {}),
         ...(locked ? { locked: true } : {}),
         ...(type ? { type } : {}),
+        ...(item.uuid ? { sourceKey: item.uuid } : {}),
         ...folder,
       });
     }
 
+    if (tooLarge) warnings.push(mediaTooLargeWarning(tooLarge));
     const transforms: string[] = [];
     if (linkifiedCount > 0) {
       transforms.push(
@@ -482,7 +468,7 @@ export const standardNotesImporter: Importer = {
     }
     if (authFailedCount > 0) {
       warnings.push(
-        msg('authFailed', { count: authFailedCount })
+        msg('authEntriesSkipped', { count: authFailedCount })
       );
     }
     if (missingFileCount > 0) {
@@ -504,9 +490,6 @@ export const standardNotesImporter: Importer = {
     if (emptyTagCount > 0) {
       warnings.push(msg('emptyTags', { count: emptyTagCount }));
     }
-
-    const uniqueTags = new Set<string>();
-    for (const n of notes) for (const t of n.tags) uniqueTags.add(t);
 
     const parsed: ParsedImport = {
       notes,
@@ -601,7 +584,7 @@ function noteKind(c: SnContent, legacyEditorId: string | undefined): SnNoteKind 
  * non-breaking ones. A paragraph carries no gap on the default line spacing,
  * so this draws the note line for line as Standard Notes did.
  */
-function plainTextToMarkdown(text: string): { markdown: string; links: number } {
+export function plainTextToMarkdown(text: string): { markdown: string; links: number } {
   const out: string[] = [];
   let links = 0;
   let blanks = 0;
@@ -693,6 +676,7 @@ function sheetsToMarkdown(rawBody: string): string | null {
     return String(v).replace(/\|/g, '\\|').replace(/\r?\n/g, '<br>').trim();
   };
 
+  const budget = new TableBudget();
   const blocks: string[] = [];
   for (const sheet of sheets as Array<{ name?: unknown; rows?: unknown }>) {
     // Row -> column -> text. Maps, not arrays: the file sets the indexes,
@@ -727,14 +711,19 @@ function sheetsToMarkdown(rawBody: string): string | null {
     };
     const used = [...grid.keys()].sort((a, b) => a - b);
     const cols = withGaps([...new Set([...grid.values()].flatMap((line) => [...line.keys()]))].sort((a, b) => a - b), -1);
+    const rowIds = withGaps(used, used[0]! - 1);
+    if (!budget.reserve(rowIds.length, cols.length)) return null;
+    for (const row of grid.values()) for (const value of row.values()) if (!budget.text(value)) return null;
     const lines: string[] = [];
-    for (const r of withGaps(used, used[0]! - 1)) {
+    for (const r of rowIds) {
       const row = r === null ? undefined : grid.get(r);
       lines.push(`| ${cols.map((c) => (c === null ? '' : row?.get(c) ?? '')).join(' | ')} |`);
       if (lines.length === 1) lines.push(`|${' --- |'.repeat(cols.length)}`);
     }
     const name = typeof sheet.name === 'string' ? sheet.name.trim() : '';
-    blocks.push(sheets.length > 1 && name ? `## ${name}\n\n${lines.join('\n')}` : lines.join('\n'));
+    const heading = sheets.length > 1 && name ? `## ${name}\n\n` : '';
+    if (!budget.text(heading + '\n\n')) return null;
+    blocks.push(heading + lines.join('\n'));
   }
   return blocks.join('\n\n');
 }
@@ -747,25 +736,18 @@ interface AuthEntry {
   notes: string;
 }
 
-/**
- * The authenticator editor stores a JSON array of entries, each
- * `{ service, account, secret, password, notes, color }`: a 2FA entry
- * carries the base32 `secret`, a password entry carries `password`.
- * Returns null when the text is not that shape.
- */
-function parseAuthEntries(rawBody: string): AuthEntry[] | null {
+function parseAuthEntries(rawBody: string): { entries: AuthEntry[]; skipped: boolean } {
   let parsed: unknown;
   try {
     parsed = JSON.parse(rawBody);
   } catch {
-    return null;
+    return { entries: [], skipped: !!rawBody.trim() };
   }
-  if (!Array.isArray(parsed)) return null;
-  const str = (v: unknown) => (typeof v === 'string' ? v : '');
+  if (!Array.isArray(parsed)) return { entries: [], skipped: true };
   const out: AuthEntry[] = [];
   for (const raw of parsed) {
     const e = raw as Record<string, unknown> | null;
-    if (!e || typeof e !== 'object' || !('service' in e)) return null;
+    if (!e || typeof e !== 'object' || !('service' in e || str(e.secret) || str(e.password))) continue;
     out.push({
       service: str(e.service).trim(),
       account: str(e.account).trim(),
@@ -774,7 +756,7 @@ function parseAuthEntries(rawBody: string): AuthEntry[] | null {
       notes: str(e.notes),
     });
   }
-  return out;
+  return { entries: out, skipped: out.length !== parsed.length };
 }
 
 /**

@@ -1,5 +1,6 @@
 import { CHECKBOX_EFFECTS, type CheckboxEffectCategory, type CheckboxEffectId } from './checkboxEffectsCatalog';
-import { finalizeEffectSetup, prepareEffect, type CheckboxEffectOptions } from './checkboxEffects/engine';
+import { EFFECT_PLAYBACK_RATE, finalizeEffectSetup, prepareEffect, type CheckboxEffectOptions } from './checkboxEffects/engine';
+import { RATES } from './checkboxEffects/motion';
 import { playCelebrationEffect } from './checkboxEffects/celebration';
 import { playArtOfficeEffect } from './checkboxEffects/artOffice';
 import { playScienceSpaceEffect } from './checkboxEffects/scienceSpace';
@@ -25,7 +26,7 @@ const CATEGORY_BY_ID: ReadonlyMap<CheckboxEffectId, CheckboxEffectCategory> = ne
 
 /** Play one checkbox special effect anchored to the checkbox's bounding rect. */
 export function playCheckboxEffect(id: CheckboxEffectId, rect: DOMRect, opts: CheckboxEffectOptions = {}): void {
-  const ctx = prepareEffect(rect, opts);
+  const ctx = prepareEffect(rect, opts, RATES[id] * EFFECT_PLAYBACK_RATE);
   if (!ctx) return;
   try {
     switch (CATEGORY_BY_ID.get(id)) {

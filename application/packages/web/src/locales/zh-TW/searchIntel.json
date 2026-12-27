@@ -1,0 +1,48 @@
+{
+  "filter": {
+    "status": "狀態",
+    "overdue": "已逾期",
+    "codeBlocks": "程式碼區塊",
+    "last7": "過去 7 天",
+    "thisMonth": "本月",
+    "thisYear": "今年",
+    "since": "自"
+  },
+  "editor": {
+    "titleNew": "新增智慧檢視",
+    "titleEdit": "編輯智慧檢視",
+    "opensIn": "開啟位置",
+    "limit": "你最多可保留 {{max}} 個智慧檢視。",
+    "tooLong": "這個智慧檢視太長，無法儲存。請縮短名稱或搜尋條件。"
+  },
+  "replace": {
+    "find": "尋找",
+    "scope": "僅限符合以下條件的筆記",
+    "scopeHint": "包含這個空間中已封存的筆記。可用 tag:work 或其他搜尋條件進行篩選。",
+    "resultsHint": "僅限這些結果。可用 tag:work 等篩選條件縮小範圍。",
+    "wholeWord": "全字拼寫須相符",
+    "regex": "正規表示式",
+    "errorTooLong": "請將比對樣式控制在 {{max}} 個字元以內。",
+    "errorInvalid": "這不是有效的正規表示式。",
+    "errorUnsafe": "這個比對樣式可能會執行過久。請避免巢狀重複與反向參照。",
+    "errorSlow": "這次搜尋耗時過長。請簡化比對樣式，或縮小筆記範圍。",
+    "matches": "符合項目：{{n}}",
+    "notes": "筆記：{{n}}",
+    "capped": "僅顯示前 {{max}} 個符合項目。請縮小搜尋範圍以進行取代。",
+    "leftAlone": "已略過 {{list}}",
+    "skipLocked": "{{n}} 篇唯讀",
+    "skipGated": "{{n}} 篇受 PIN 碼保護",
+    "skipOther_other": "{{n}} 個其他項目",
+    "skipTrashed": "{{n}} 個在垃圾桶中",
+    "errorWorker": "無法使用正規表示式。請改用純文字搜尋。",
+    "errorWrite": "無法驗證這項變更。再次嘗試前請先檢查你的筆記。",
+    "omitted": "因筆記大小上限或附件參照而略過：{{n}}",
+    "confirm_other": "要在 {{formatted}} 篇筆記中取代所選的符合項目嗎？",
+    "confirmRemoval_other": "取代內容是空的。要從 {{formatted}} 篇筆記中移除所選文字嗎？",
+    "replaced": "已變更的筆記：{{n}}",
+    "restored": "已還原的筆記：{{n}}",
+    "changedSince": "預覽後有變更，已保留原狀：{{n}}",
+    "undoHint_other": "在應用程式鎖定之前，你可以復原對 {{formatted}} 篇筆記的最後一次變更。",
+    "undoUntilLock": "在應用程式鎖定之前，你可以復原這個動作。"
+  }
+}

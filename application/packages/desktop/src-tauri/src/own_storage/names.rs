@@ -1,7 +1,6 @@
 //! The names of the objects and folders under one account's folder, built
-//! from typed values only: a lowercase uuid, a nonce of 48 lowercase hex
-//! characters, a shard of two. Nothing else becomes part of a key, so a key
-//! never holds `/`, `.` or `%` beyond the ones its shape has.
+//! from typed values only. The caller never supplies a path or an encoded
+//! component. Each shape below owns its separators.
 //!
 
 /// The folders of step 3.
@@ -29,6 +28,8 @@ impl Kind {
 pub enum Name {
     /// A picture or file of step 2: `<account>/<uuid>`.
     File { uuid: String },
+    /// A create-only piece of a WebDAV file, stored beside the UUID root.
+    DavPart { id: String, generation: String, part: u16 },
     /// A note version: `<account>/n/<ab>/<id>.<nonce>`.
     Note { id: String, nonce: String },
     /// A history version: `<account>/h/<ab>/<id>.<nonce>`.
@@ -57,6 +58,10 @@ impl Name {
         match self {
             Name::File { uuid } if is_uuid(uuid) => Ok(format!("{account}/{uuid}")),
             Name::File { .. } => Err("bad-name"),
+            Name::DavPart { id, generation, part: part @ 1..=600 } => {
+                Ok(format!("{}{part}", dav_parts_key(account, id, generation)?))
+            }
+            Name::DavPart { .. } => Err("bad-name"),
             Name::Note { id, nonce } => split(Kind::Notes, id, nonce),
             Name::History { id, nonce } => split(Kind::History, id, nonce),
             Name::Settings { nonce } => flat(Kind::Settings, nonce),
@@ -69,11 +74,11 @@ impl Name {
     }
 }
 
-/// A folder of the account: its own (step 2), one of step 3's, or a shard of
-/// the note or history folder.
+/// Only a typed folder can be listed or created.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Folder {
     Account,
+    DavParts { id: String, generation: String },
     Kind(Kind),
     Shard(Kind, String),
 }
@@ -83,6 +88,7 @@ impl Folder {
     pub fn key(&self, account: &str) -> Result<String, &'static str> {
         match self {
             Folder::Account => Ok(format!("{account}/")),
+            Folder::DavParts { id, generation } => dav_parts_key(account, id, generation),
             Folder::Kind(kind) => Ok(format!("{account}/{}/", kind.letter())),
             Folder::Shard(kind @ (Kind::Notes | Kind::History), shard) if is_shard(shard) => Ok(format!("{account}/{}/{shard}/", kind.letter())),
             Folder::Shard(..) => Err("bad-name"),
@@ -90,8 +96,15 @@ impl Folder {
     }
 }
 
-/// A uuid in lower case, the only file name a store uses (7.2) and the id of a
-/// note or history version.
+// A generation is the format 2 trailer's 32-byte salt in lowercase hex.
+fn dav_parts_key(account: &str, id: &str, generation: &str) -> Result<String, &'static str> {
+    if !is_uuid(id) || generation.len() != 64 || !generation.bytes().all(is_lower_hex) {
+        return Err("bad-name");
+    }
+    Ok(format!("{account}/{id}.{generation}.pn2/"))
+}
+
+/// A lowercase UUID identifies a file root, a note or a history version.
 pub fn is_uuid(s: &str) -> bool {
     let b = s.as_bytes();
     b.len() == 36

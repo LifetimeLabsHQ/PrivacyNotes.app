@@ -11,7 +11,9 @@ data class TotpParams(
     val digits: Int,
     val period: Int,
     val algorithm: String, // "SHA1" | "SHA256" | "SHA512"
-)
+) {
+    override fun toString() = "TotpParams(secret=[redacted], digits=$digits, period=$period, algorithm=$algorithm)"
+}
 
 /**
  * RFC 6238 TOTP parser and generator matching packages/shared/src/totp.ts.
@@ -30,7 +32,10 @@ object TotpGenerator {
         var bits = 0
         for (ch in cleaned) {
             val idx = ALPHABET.indexOf(ch)
-            if (idx < 0) return null
+            if (idx < 0) {
+                FillCrypto.zeroize(out)
+                return null
+            }
             buffer = (buffer shl 5) or idx
             bits += 5
             if (bits >= 8) {
@@ -66,13 +71,13 @@ object TotpGenerator {
             val uri = otpauthUri(trimmed) ?: return null
             if (uri.scheme?.lowercase() != "otpauth" || uri.host?.lowercase() != "totp") return null
             val params = parseQuery(uri.rawQuery ?: "")
-            val secret = decodeBase32(params["secret"] ?: return null) ?: return null
             val digits = params["digits"]?.toIntOrNull() ?: if (params.containsKey("digits")) return null else 6
             if (digits !in 6..8) return null
             val period = params["period"]?.toIntOrNull() ?: if (params.containsKey("period")) return null else 30
             if (period !in 5..300) return null
             val alg = (params["algorithm"] ?: "SHA1").uppercase()
             if (alg != "SHA1" && alg != "SHA256" && alg != "SHA512") return null
+            val secret = decodeBase32(params["secret"] ?: return null) ?: return null
             return TotpParams(secret = secret, digits = digits, period = period, algorithm = alg)
         }
 
@@ -100,6 +105,17 @@ object TotpGenerator {
         return map
     }
 
+    inline fun <T> withParams(raw: String, block: (TotpParams) -> T): T? {
+        val params = parse(raw) ?: return null
+        return try {
+            block(params)
+        } finally {
+            FillCrypto.zeroize(params.secret)
+        }
+    }
+
+    fun hasCode(raw: String): Boolean = withParams(raw) { true } == true
+
     fun generateCode(params: TotpParams, nowMs: Long): String {
         val counter = Math.floorDiv(Math.floorDiv(nowMs, 1000L), params.period.toLong())
         val counterBytes = ByteBuffer.allocate(8).putLong(counter).array()
@@ -111,14 +127,18 @@ object TotpGenerator {
         val mac = Mac.getInstance(jcaAlg)
         mac.init(SecretKeySpec(params.secret, jcaAlg))
         val digest = mac.doFinal(counterBytes)
-        val offset = digest[digest.size - 1].toInt() and 0x0F
-        val binary = ((digest[offset].toInt() and 0x7F) shl 24) or
-            ((digest[offset + 1].toInt() and 0xFF) shl 16) or
-            ((digest[offset + 2].toInt() and 0xFF) shl 8) or
-            (digest[offset + 3].toInt() and 0xFF)
-        var mod = 1
-        repeat(params.digits) { mod *= 10 }
-        return (binary % mod).toString().padStart(params.digits, '0')
+        return try {
+            val offset = digest[digest.size - 1].toInt() and 0x0F
+            val binary = ((digest[offset].toInt() and 0x7F) shl 24) or
+                ((digest[offset + 1].toInt() and 0xFF) shl 16) or
+                ((digest[offset + 2].toInt() and 0xFF) shl 8) or
+                (digest[offset + 3].toInt() and 0xFF)
+            var mod = 1
+            repeat(params.digits) { mod *= 10 }
+            (binary % mod).toString().padStart(params.digits, '0')
+        } finally {
+            FillCrypto.zeroize(digest)
+        }
     }
 
     fun secondsRemaining(period: Int, nowMs: Long): Int {

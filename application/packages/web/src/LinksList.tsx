@@ -7,6 +7,9 @@ export type ModalLink = {
   desc: string;
   rel: string;
   icon: ReactNode;
+  /** Bypass the iOS in-app Safari sheet so native store links jump straight
+   *  into the App Store or Google Play app. */
+  openInBrowser?: boolean;
 };
 
 /**
@@ -37,6 +40,7 @@ export function LinksList({
       target="_blank"
       rel={l.rel}
       onClick={onLinkClick}
+      {...(l.openInBrowser ? { 'data-open-browser': '' } : {})}
       className={`flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-surface-1 transition group${grid ? ' border border-divider' : ''}`}
     >
       <span className="text-pn-muted group-hover:text-accent transition">{l.icon}</span>

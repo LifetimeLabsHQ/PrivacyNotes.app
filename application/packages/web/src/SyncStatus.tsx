@@ -1,10 +1,11 @@
 import { TOUCH_TARGET } from './touchTarget';
 import { useEffect, useId, useState } from 'react';
+import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { ArrowCircleDown, ArrowsClockwise, Clock, CloudSlash, Database, Key, Laptop, Lock, PauseCircle, WifiHigh } from './icons';
 import { useOnlineStatus } from './useOnlineStatus';
-import { usePendingUploads } from './usePendingUploads';
-import { useSyncing } from './syncingStore';
+import { usePendingUploads, type PendingUploads } from './usePendingUploads';
+import { useSyncing, useSyncProgress } from './syncingStore';
 import { HoverLabel } from './HoverLabel';
 import { keyText } from './shortcutMatch';
 import { isDemoMode } from './demo';
@@ -14,8 +15,9 @@ import { useSyncPaused } from './syncPause';
 import { useFilesWifiOnly } from './wifiOnly';
 import { usePushFailures, usePushHalt } from './pushFailures';
 import { pullStanding, useSyncLog } from './syncLog';
-import { notesInStorageNow, onOwnStorageChoice, ownStorageStanding } from './ownStorageUse';
+import { notesInStorageNow, onOwnStorageChoice, ownStorageStanding, type OwnStorageStanding } from './ownStorageUse';
 import { readSyncFaults } from './syncFaults';
+import { useSharedSpacesContext } from './collab/SharedSpacesContext';
 import { Spinner } from './ui';
 
 /** Phosphor bold `ArrowsClockwise` path (256x256 viewBox), shared across the
@@ -114,6 +116,63 @@ export function SyncArrowsIcon({
   );
 }
 
+export function syncStatusOf(t: TFunction<'settings'>, {
+  belowFloor, paused, online, syncing, failed, halt, standing, own, ownNotes, pending, wifiHeld,
+}: {
+  belowFloor: boolean;
+  paused: boolean;
+  online: boolean;
+  syncing: boolean;
+  failed: number;
+  halt: ReturnType<typeof usePushHalt>;
+  standing: ReturnType<typeof pullStanding>;
+  own: OwnStorageStanding | null;
+  ownNotes: boolean;
+  pending: PendingUploads;
+  wifiHeld: boolean;
+}) {
+  // An update blocks writes. A deliberate pause also takes precedence over activity.
+  if (belowFloor) return { state: 'floor', word: t('common:updateToast.required') } as const;
+  if (paused) return { state: 'paused', word: t('syncStatus.paused') } as const;
+  if (!online) return { state: 'offline', word: t('syncStatus.offline') } as const;
+  if (syncing) return { state: 'syncing', word: t('syncStatus.syncing') } as const;
+  // Upload progress must never hide notes the server refused or never received.
+  if (failed > 0 || halt) {
+    const detail = halt ? t('syncStatus.haltedAria', { count: halt.unreached }) : t('syncStatus.notBackedUpAria', { count: failed });
+    return { state: 'notBackedUp', word: t('syncStatus.notBackedUp'), detail } as const;
+  }
+  // A clean pull is required for a check. If the notes are in storage, a
+  // storage failure explains why the pull cannot finish.
+  if (standing !== 'ok' && !(own && ownNotes)) {
+    const detail = standing === 'never' ? t('syncStatus.firstSyncPending') : t('syncStatus.pullFailed');
+    return { state: 'notSynced', word: t('syncStatus.notSynced'), detail } as const;
+  }
+  const { count, blocked, refused } = pending;
+  if (own) {
+    const alert = own === 'no-reach'
+      ? { Icon: CloudSlash, word: t('ownStorage:app.noReach'), detail: t('ownStorage:app.noReachAria') }
+      : own === 'enter-secret'
+      ? { Icon: Lock, word: t('ownStorage:app.enterSecret'), detail: t('ownStorage:app.enterSecretAria') }
+      : own === 'secret-refused'
+      ? { Icon: Key, word: t('ownStorage:app.secretRefused'), detail: t('ownStorage:app.secretRefusedAria') }
+      : own === 'keys-refused'
+      ? { Icon: Key, word: t('ownStorage:app.keysRefused'), detail: t('ownStorage:app.keysRefusedAria') }
+      : own === 'clock'
+      ? { Icon: Clock, word: t('ownStorage:app.clock'), detail: t('ownStorage:app.clockAria', { count }) }
+      : { Icon: CloudSlash, word: t('ownStorage:app.unreachable'), detail: ownNotes ? t('ownStorage:app.unreachableAriaAll') : t('ownStorage:app.unreachableAria', { count }) };
+    const cls = own === 'secret-refused' || own === 'keys-refused' ? 'text-danger' : 'text-warning';
+    return { state: 'own', ...alert, cls } as const;
+  }
+  if (count > 0 && wifiHeld) return { state: 'wifiHold', word: t('syncStatus.wifiHold') } as const;
+  // A full queue of quota-blocked files has no upload in progress.
+  if (count > 0 && blocked >= count) {
+    return { state: 'storageFull', word: t('syncStatus.storageFull'), detail: t('syncStatus.pendingBlobsBlocked', { count: blocked }) } as const;
+  }
+  if (count > 0) return { state: 'uploading', word: t('syncStatus.uploading'), detail: t('syncStatus.pendingBlobs', { count }) } as const;
+  if (refused > 0) return { state: 'refusedFiles', word: t('syncStatus.notBackedUp'), detail: t('syncStatus.refusedFilesAria', { count: refused }) } as const;
+  return { state: 'synced', word: t('syncStatus.synced') } as const;
+}
+
 interface SyncStatusProps {
   /** Icon size in px: the footer's 20, the phone bar's 22. The icon is the whole status, so it is larger than a glyph beside a word. */
   size?: number;
@@ -154,39 +213,18 @@ interface SyncStatusProps {
 }
 
 /**
- * Sync status indicator with offline awareness.
- * Offline (amber) > Syncing (accent spinner) > Not synced (amber, the
- * last pass could not push a note, or its push stopped before it reached
- * every note; the footer slot fits one short word, so the fuller "not
- * backed up" lives in the tooltip and in ID & Sync) > Not synced (amber,
- * no clean pull in the log yet, or the newest pull failed) > Uploading (accent
- * spinner, blobs still queued) > Synced (accent check).
- *
- * The check is a promise that nothing is still on its way up, so
- * it must not show while blobs wait in the upload queue - "Synced" next
- * to ID & Sync's "58 files waiting to upload" is a contradiction, and a
- * user who trusts the check closes the app before the files ever leave.
- *
- * Icon only (owner, 2026-11-21; round `ArrowsClockwise` states, 2026-11-25):
- * one round glyph per state so the gear, the storage ring and the sync icon
- * balance in the footer, while the words live in the tip (the state's short
- * word) and the `aria-label` (the full sentence), which translate in every
- * language. Clean circular arrows (`ArrowsClockwise`) in `text-success`: synced.
- * Turning arrows, faint and gray so a running pass does not pull the eye: syncing
- * or uploading. Circular arrows struck: offline. Circular arrows with a bottom-right
- * cutout `!` badge: not synced. Pause circle: paused by the person. Wi-Fi: files
- * wait for Wi-Fi. Database: storage full. Arrow circle down: an update is
- * required. Circular arrows with a bottom-right cutout danger `x` badge: the demo
- * saves nothing. The counts live in ID & Sync, one click away.
+ * Reporting "Synced" while uploads wait could prompt someone to close
+ * the app before their files leave the device.
  */
 export function SyncStatus({ size = 20, onOpen, tipPosition = 'above-start', tipHostClassName, ready = true, ownStorage }: SyncStatusProps) {
   const { t } = useTranslation('settings');
+  const { activeNav: sharedNav } = useSharedSpacesContext();
   const online = useOnlineStatus();
   const pendingUploads = usePendingUploads();
-  const refusedUploads = pendingUploads.refused ?? 0;
   // Subscribed here, at the leaf, so a sync-pass status flip renders only
   // this pill instead of the whole NotesView tree (backlog #141).
   const syncing = useSyncing();
+  const syncProgress = useSyncProgress();
   const belowFloor = useBelowVersionFloor();
   const paused = useSyncPaused();
   const unsyncedLocal = useUnsyncedLocalVault();
@@ -220,162 +258,73 @@ export function SyncStatus({ size = 20, onOpen, tipPosition = 'above-start', tip
     );
   }
 
-  // "Synced" is a claim this component cannot actually substantiate: it
-  // only knows whether a pass is running, not whether this device holds
-  // what the server holds. Clicking it opens ID & Sync and runs the
-  // verification, so the claim is at least one click from being tested.
-  // Below the release floor sync is PAUSED (versionFloor.ts gates every
-  // server write), so this outranks every other state: a check or a
-  // spinner would claim work that is deliberately not happening. The pill is
-  // the permanent carrier of that truth, same job it does for demo's "Not
-  // saved" - the required update toast can cover content, this cannot.
-  // Local-only mode (and registered-but-never-synced vaults with sync still
-  // off) shows a calm neutral device icon instead of an amber warning.
-  const state = unsyncedLocal
-    ? {
-        body: <Laptop size={size} className="text-pn-muted" />,
-        tip: t('syncStatus.localOnly'),
-        aria: t('syncStatus.localOnlyAria'),
-      }
-    : belowFloor
-    ? {
-        body: <ArrowCircleDown size={size} className="text-warning" />,
-        tip: t('common:updateToast.required'),
-        aria: t('syncStatus.updateRequiredAria'),
-      }
-    : paused
-    ? {
-        // The user's own pause (syncPause.ts). Outranks everything below:
-        // offline, spinners and the check all describe work that is
-        // deliberately not happening. Never auto-clears, so the pill is
-        // the permanent carrier of the paused state.
-        body: <PauseCircle size={size} className="text-warning" />,
-        tip: t('syncStatus.paused'),
-        aria: t('syncStatus.paused'),
-      }
-    : !online
-    ? {
-        body: <SyncArrowsIcon mark="slash" size={size} className="text-warning" />,
-        tip: t('syncStatus.offline'),
-        aria: t('syncStatus.offline'),
-      }
-    : syncing
+  // While a Shared Space is open, the footer sync slot reflects its live Yjs relay status.
+  if (sharedNav) {
+    const sharedState = sharedNav.syncState === 'revoked'
       ? {
-          body: <Spinner size={size} className="!text-pn-muted opacity-60 [animation-duration:2s]" />,
-          tip: t('syncStatus.syncing'),
-          aria: t('syncStatus.syncingAria'),
+          body: <SyncArrowsIcon mark="x" size={size} className="text-danger" />,
+          label: t('collab:workspace.statusRevoked'),
         }
-      : failures.size > 0 || halt
+      : sharedNav.syncState === 'offline'
         ? {
-            // The last pass could not push these notes (pushFailures.ts),
-            // or its push stopped with notes still waiting. Outranks every
-            // upload state below: a check or an "Uploading" spinner
-            // would claim the notes are on their way while the server has
-            // refused them or was never reached. The stop speaks for the
-            // pass; the count and the reason per note live in ID & Sync,
-            // one click away.
-            body: <SyncArrowsIcon mark="warning" size={size} className="text-warning" />,
-            tip: t('syncStatus.notSynced'),
-            aria: halt
-              ? t('syncStatus.haltedAria', { count: halt.unreached })
-              : t('syncStatus.notBackedUpAria', { count: failures.size }),
+            body: <SyncArrowsIcon mark="slash" size={size} className="text-warning" />,
+            label: t('syncStatus.offline'),
           }
-      : standing !== 'ok' && !(own && ownNotes)
-        ? {
-            // No pass on this device has finished a clean pull, or the
-            // newest one could not read the server. The check would claim
-            // this device holds what the server holds while a fresh
-            // browser can still be thousands of notes short of it, which
-            // reads as lost notes.
-            body: <SyncArrowsIcon mark="warning" size={size} className="text-warning" />,
-            tip: t('syncStatus.notSynced'),
-            aria: standing === 'never' ? t('syncStatus.firstSyncPending') : t('syncStatus.pullFailed'),
-          }
-      : own === 'no-reach'
-        ? {
-            // A storage of a kind this build has no backend for: nothing done here changes it (step 3, D4).
-            body: <CloudSlash size={size} className="text-warning" />,
-            tip: t('ownStorage:app.noReach'),
-            aria: t('ownStorage:app.noReachAria'),
-            own: true,
-          }
-      : own === 'enter-secret'
-        ? {
-            // Files of this account go to its own storage, and this device
-            // has not confirmed it or its secret: they wait here (fig 8).
-            body: <Lock size={size} className="text-warning" />,
-            tip: t('ownStorage:app.enterSecret'),
-            aria: t('ownStorage:app.enterSecretAria'),
-            own: true,
-          }
-      : own === 'secret-refused'
-        ? {
-            body: <Key size={size} className="text-danger" />,
-            tip: t('ownStorage:app.secretRefused'),
-            aria: t('ownStorage:app.secretRefusedAria'),
-            own: true,
-          }
-      : own === 'keys-refused'
-        ? {
-            body: <Key size={size} className="text-danger" />,
-            tip: t('ownStorage:app.keysRefused'),
-            aria: t('ownStorage:app.keysRefusedAria'),
-            own: true,
-          }
-      : own === 'clock'
-        ? {
-            // The storage refuses this device's signatures for its clock: files wait here until it is set.
-            body: <Clock size={size} className="text-warning" />,
-            tip: t('ownStorage:app.clock'),
-            aria: t('ownStorage:app.clockAria', { count: pendingUploads.count }),
-            own: true,
-          }
-      : own === 'unreachable'
-        ? {
-            body: <CloudSlash size={size} className="text-warning" />,
-            tip: t('ownStorage:app.unreachable'),
-            aria: ownNotes ? t('ownStorage:app.unreachableAriaAll') : t('ownStorage:app.unreachableAria', { count: pendingUploads.count }),
-            own: true,
-          }
-      : pendingUploads.count > 0 && wifi.held
-        ? {
-            // "Files on wifi only" is holding the queue on cellular. Not an
-            // error: say what is waited for, not that something is wrong.
-            body: <WifiHigh size={size} className="text-warning" />,
-            tip: t('syncStatus.wifiHold'),
-            aria: t('syncStatus.wifiHold'),
-          }
-      : pendingUploads.count > 0 && pendingUploads.blocked >= pendingUploads.count
-        ? {
-            // Every pending blob is quota-blocked: nothing is actually
-            // uploading, so a spinner + "Uploading..." would be a lie
-            // (backlog #143). Amber warning instead.
-            body: <Database size={size} className="text-warning" />,
-            tip: t('syncStatus.storageFull'),
-            aria: t('syncStatus.pendingBlobsBlocked', { count: pendingUploads.blocked }),
-          }
-      : pendingUploads.count > 0
-        ? {
-            body: <Spinner size={size} className="!text-pn-muted opacity-60 [animation-duration:2s]" />,
-            tip: t('syncStatus.uploading'),
-            aria: t('syncStatus.pendingBlobs', { count: pendingUploads.count }),
-          }
-      : refusedUploads > 0
-        ? {
-            body: <SyncArrowsIcon mark="warning" size={size} className="text-warning" />,
-            tip: t('syncStatus.notBackedUp'),
-            aria: t('syncStatus.refusedFilesAria', { count: refusedUploads }),
-          }
-        : {
-            body: <ArrowsClockwise size={size} className="text-success" />,
-            tip: t('syncStatus.syncedTooltip'),
-            aria: onOpen ? t('syncStatus.syncedVerifyAria') : t('syncStatus.synced'),
-          };
+        : sharedNav.syncState === 'reconnecting'
+          ? {
+              body: <Spinner size={size} className="!text-pn-muted opacity-60 [animation-duration:2s]" />,
+              label: t('collab:workspace.statusReconnecting'),
+            }
+          : {
+              body: <ArrowsClockwise size={size} className="text-success" />,
+              label: t('collab:workspace.statusLive'),
+            };
+    const sharedTip = `${sharedState.label} · ${t('collab:workspace.keyVersion', { version: sharedNav.keyVersion })}`;
+    return (
+      <HoverLabel label={sharedTip} position={tipPosition} className={tipHostClassName}>
+        <button
+          type="button"
+          onClick={sharedNav.onOpenPeople}
+          className={`inline-flex items-center justify-center rounded-md p-1 hover:bg-pn/5 transition ${TOUCH_TARGET}`}
+          aria-live="polite"
+          aria-label={sharedTip}
+        >
+          {sharedState.body}
+        </button>
+      </HoverLabel>
+    );
+  }
 
-  const tip = state.tip;
+  const status = unsyncedLocal
+    ? { state: 'local', word: t('syncStatus.localOnly'), detail: t('syncStatus.localOnlyAria') } as const
+    : syncStatusOf(t, { belowFloor, paused, online, syncing, failed: failures.size, halt, standing, own, ownNotes, pending: pendingUploads, wifiHeld: wifi.held });
+  const { state, word } = status;
+  const body =
+    state === 'local' ? <Laptop size={size} className="text-pn-muted" />
+    : state === 'floor' ? <ArrowCircleDown size={size} className="text-warning" />
+    : state === 'paused' ? <PauseCircle size={size} className="text-warning" />
+    : state === 'offline' ? <SyncArrowsIcon mark="slash" size={size} className="text-warning" />
+    : state === 'syncing' || state === 'uploading' ? <Spinner size={size} className="!text-pn-muted opacity-60 [animation-duration:2s]" />
+    : state === 'own' ? <status.Icon size={size} className={status.cls} />
+    : state === 'wifiHold' ? <WifiHigh size={size} className="text-warning" />
+    : state === 'storageFull' ? <Database size={size} className="text-warning" />
+    : state === 'synced' ? <ArrowsClockwise size={size} className="text-success" />
+    : <SyncArrowsIcon mark="warning" size={size} className="text-warning" />;
+  const progressSuffix = state === 'syncing' && syncProgress
+    ? syncProgress.total !== undefined
+      ? ` (${syncProgress.done.toLocaleString()} / ${syncProgress.total.toLocaleString()})`
+      : ` (${syncProgress.done.toLocaleString()})`
+    : '';
+  const tip = state === 'synced' ? t('syncStatus.syncedTooltip')
+    : state === 'notBackedUp' ? t('syncStatus.notSynced')
+    : word + progressSuffix;
+  const aria = state === 'floor' ? t('syncStatus.updateRequiredAria')
+    : state === 'syncing' ? t('syncStatus.syncingAria') + progressSuffix
+    : state === 'synced' && onOpen ? t('syncStatus.syncedVerifyAria')
+    : 'detail' in status ? status.detail : word;
   const canForceSync = !unsyncedLocal && !paused && online && !belowFloor;
   // An own storage state that shows opens its own tab, where it is fixed; any other state opens ID & Sync.
-  const open = 'own' in state && state.own && ownStorage ? ownStorage.onOpen : onOpen;
+  const open = state === 'own' && ownStorage ? ownStorage.onOpen : onOpen;
 
   return (
     <HoverLabel label={tip} keys={canForceSync ? keyText('syncNow') : undefined} position={tipPosition} className={tipHostClassName}>
@@ -385,17 +334,17 @@ export function SyncStatus({ size = 20, onOpen, tipPosition = 'above-start', tip
           onClick={open}
           className={`inline-flex items-center justify-center rounded-md p-1 hover:bg-pn/5 transition ${TOUCH_TARGET}`}
           aria-live="polite"
-          aria-label={state.aria}
+          aria-label={aria}
         >
-          {state.body}
+          {body}
         </button>
       ) : (
         <span
           className="inline-flex items-center justify-center p-1"
           aria-live="polite"
-          aria-label={state.aria}
+          aria-label={aria}
         >
-          {state.body}
+          {body}
         </span>
       )}
     </HoverLabel>

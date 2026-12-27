@@ -82,13 +82,13 @@ Drück in einer Notiz `/`, um einen Block einzufügen. Drück `⌘K`, um mit Nin
 > - :icon[desktop] **Desktop** - beim Anmelden öffnen, im Infobereich weiterlaufen und `.md`-Dateien mit PrivacyNotes öffnen.
 
 > [!fold]+ Plugins auf dem Gerät
-> Hol dir jedes unter Einstellungen > Downloads. Es läuft auf deinem Gerät, ohne Cloud.
+> Hol dir jedes unter Einstellungen > Apps & Plugins > Plugins verwalten. Es läuft auf deinem Gerät, ohne Cloud.
 >
 > - **Intelligente Verknüpfungen** (Pro) - verwandte Notizen nach Bedeutung, Vorschläge für Tags und Ordner und eine Suche nach doppelten Notizen und Lesezeichen.
 > - **Text in Bildern** (Pro) - Texterkennung (OCR) für Fotos und gescannte PDFs, in lateinischer, CJK-, kyrillischer, arabischer, thailändischer und koreanischer Schrift.
-> - **Seite scannen** (Free) - findet die Ecken, glättet die Seite und bereinigt das Papier, als Foto oder PDF.
+> - **Seite scannen** (Kostenlos) - findet die Ecken, glättet die Seite und bereinigt das Papier, als Foto oder PDF.
 > - **Notizen übersetzen** (Pro) - ganze Notizen, offline, mit unveränderten Markdown-Elementen, Links, Code und Formeln.
-> - **Sprache zu Text** (Free) - transkribiert Aufnahmen von bis zu einer Stunde.
+> - **Sprache zu Text** (Kostenlos) - transkribiert Aufnahmen von bis zu einer Stunde.
 > - **Rauschen entfernen** (Pro) - säubert eine Sprachaufnahme, mit Rückgängig.
 
 > [!fold]+ Import, Export, Backup
@@ -99,13 +99,13 @@ Drück in einer Notiz `/`, um einen Block einzufügen. Drück `⌘K`, um mit Nin
 > - **Eigener Speicher** (Beta) - bewahre deine verschlüsselten Notizen und Dateien in einem Speicher auf, den du selbst betreibst.
 
 > [!fold]+ Mach es zu deinem
-> - **Designs** - eingebaute, Team- und Community-Designs, manche mit eigenem App-Symbol, Schnee oder Feuerwerk. Bau dein eigenes im Theme Builder und teile es als `pn1:`-Code.
+> - **Designs** - eingebaute, Team- und Community-Designs, manche mit eigenem App-Symbol, Schnee oder Feuerwerk. Bau dein eigenes im Design-Editor und teile es als `pn1:`-Code.
 > - **Layout** - angepinnte Tabs, die sich synchronisieren, Notizen nebeneinander, Zen-Modus, App-Zoom, Seitenzahlen.
 > - **Symbolleisten** - ordne die Formatleiste und die Zeichen-Symbolleiste an.
 > - **Schrift** - deine eigenen Schriften, Textgröße, Zeilenabstand und Editorbreite.
 > - **Farben** - eine Farbe und ein Symbol für jeden Ordner und jedes Tag.
 > - **Tastenkürzel** - fürs Schreiben, Zeichnen und Ninja, mit Ein-Tasten-Kürzeln und einer Übersicht zum Ausdrucken.
-> - **Sprache** - die App spricht deine. Wähle sie unter Einstellungen > Sprache.
+> - **Sprache** - die App spricht deine. Wähle sie unter Einstellungen > Dieses Gerät > Sprache.
 
 &nbsp;
 
@@ -121,12 +121,12 @@ Mindmaps, Boards, Flussdiagramme, Zeichnungen und Kritzeleien. In jedem Tarif ko
 
 ## :icon[check-circle] Aufgaben
 
-- [ ] Schreib deine Wiederherstellungsphrase auf, unter **Einstellungen > Sicherheit > Phrase** :p[1] :remind[{{day+1}} 09:00]
+- [ ] Schreib deine Wiederherstellungsphrase auf, unter **Einstellungen > Datenschutz & Sicherheit > Phrase** :p[1] :remind[{{day+1}} 09:00]
 - [ ] Hol deine alten Notizen herüber :p[2] :remind[{{day+2}}..{{day+4}} 09:00]
   - [ ] Drück Tab, um eine Unteraufgabe zu machen
 - [ ] Wochenrückblick :p[3] :remind[{{day+7}} 09:00 weekly]
 - [ ] Hak mich ab für eine Checkbox-Animation
-- [ ] Mich auch. Wähle deine Favoriten oder schalte sie aus unter Einstellungen > Aufgaben > Checkboxen
+- [ ] Mich auch. Wähle deine Favoriten oder schalte sie aus unter Einstellungen > Aufgaben
 - [x] Deinen privaten Arbeitsplatz öffnen :done[{{day+0}} 09:00]
 
 > [!fold|completed]- Erledigt
@@ -262,7 +262,7 @@ K:C
 "C"C E G c | "F"A F c2 | "G"B G D F | "C"E4 |]
 ```
 
-Noten spielen ab. Drück auf Play.
+Noten lassen sich abspielen. Drück auf Abspielen.
 
 &nbsp;
 
@@ -380,9 +380,9 @@ Klick ans Ende dieser Zeile und tipp ein Wort. Die Notiz speichert sich selbst.
 
 **Fett**, *kursiv*, ***beides***, <u>unterstrichen</u>, ~~durchgestrichen~~, H<sub>2</sub>O, E = mc<sup>2</sup> und `Inline-Code`.
 
-<span style="font-size: 0.85em">Klein</span> · Normal · <span style="font-size: 1.25em">Groß</span> · <span style="font-size: 1.6em">Riesig</span> · <span style="font-family: ui-sans-serif, system-ui, sans-serif">Sans</span> · <span style="font-family: ui-serif, Georgia, Cambria, serif">Serif</span> · <span style="font-family: ui-monospace, SFMono-Regular, Menlo, monospace">Mono</span>
+<span style="font-size: 0.85em">Klein</span> · Normal · <span style="font-size: 1.25em">Groß</span> · <span style="font-size: 1.6em">Sehr groß</span> · <span style="font-family: ui-sans-serif, system-ui, sans-serif">Sans</span> · <span style="font-family: ui-serif, Georgia, Cambria, serif">Serif</span> · <span style="font-family: ui-monospace, SFMono-Regular, Menlo, monospace">Mono</span>
 
-<span style="color: #868e96">Grau</span> · <span style="color: #e03131">Rot</span> · <span style="color: #e8590c">Orange</span> · <span style="color: #f08c00">Gelb</span> · <span style="color: #66a80f">Limette</span> · <span style="color: #2f9e44">Grün</span> · <span style="color: #0c8599">Petrol</span> · <span style="color: #1971c2">Blau</span> · <span style="color: #4263eb">Indigo</span> · <span style="color: #7048e8">Lila</span> · <span style="color: #ae3ec9">Traube</span> · <span style="color: #c2255c">Pink</span>
+<span style="color: #868e96">Grau</span> · <span style="color: #e03131">Rot</span> · <span style="color: #e8590c">Orange</span> · <span style="color: #f08c00">Gelb</span> · <span style="color: #66a80f">Limettengrün</span> · <span style="color: #2f9e44">Grün</span> · <span style="color: #0c8599">Türkis</span> · <span style="color: #1971c2">Blau</span> · <span style="color: #4263eb">Indigo</span> · <span style="color: #7048e8">Lila</span> · <span style="color: #ae3ec9">Violett</span> · <span style="color: #c2255c">Pink</span>
 
 - Ein Aufzählungspunkt
   - Drück Tab, um ihn einzurücken
@@ -391,7 +391,7 @@ Klick ans Ende dieser Zeile und tipp ein Wort. Die Notiz speichert sich selbst.
 1. Ein nummerierter Schritt
 2. Füg irgendwo einen ein, und die Nummern folgen
 
-==Gelb== · <mark style="background-color: rgba(255, 107, 107, 0.35)">Rot</mark> · <mark style="background-color: rgba(255, 146, 43, 0.35)">Orange</mark> · <mark style="background-color: rgba(64, 192, 87, 0.35)">Grün</mark> · <mark style="background-color: rgba(18, 184, 134, 0.35)">Petrol</mark> · <mark style="background-color: rgba(51, 154, 240, 0.35)">Blau</mark> · <mark style="background-color: rgba(151, 117, 250, 0.35)">Lila</mark> · <mark style="background-color: rgba(240, 101, 149, 0.35)">Pink</mark>
+==Gelb== · <mark style="background-color: rgba(255, 107, 107, 0.35)">Rot</mark> · <mark style="background-color: rgba(255, 146, 43, 0.35)">Orange</mark> · <mark style="background-color: rgba(64, 192, 87, 0.35)">Grün</mark> · <mark style="background-color: rgba(18, 184, 134, 0.35)">Türkis</mark> · <mark style="background-color: rgba(51, 154, 240, 0.35)">Blau</mark> · <mark style="background-color: rgba(151, 117, 250, 0.35)">Lila</mark> · <mark style="background-color: rgba(240, 101, 149, 0.35)">Pink</mark>
 
 Symbole und Logos: :icon[rocket-launch] :icon[coffee] :icon[heart] :icon[campfire] :logo[privacynotes] :logo[github] :logo[obsidian] :logo[markdown]
 

@@ -3,7 +3,7 @@ import { PRIMARY_BTN_SKIN } from './settingsUI';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from './auth';
 import { db } from './db';
-import { sync } from './sync';
+import { sync, type NoteConflict } from './sync';
 import { announceBodyMerged, editorsLetMerge } from './editorMergeGuard';
 import { APP_ORIGIN } from './hosts';
 import { marketingHomeHref } from './siteLinks';
@@ -24,26 +24,12 @@ const PhraseTab = lazy(() =>
 
 type MoveState = 'idle' | 'syncing' | 'error' | 'conflict';
 
-export function MoveScreen({ onOpenNotes }: { onOpenNotes: () => void }) {
-  const { t } = useTranslation('notesChrome');
+export function useMoveToApp(onConflict?: (conflict: NoteConflict) => void) {
   const { auth, supabase } = useAuth();
   const [state, setState] = useState<MoveState>('idle');
-  // The PIN facts PhraseTab gates on, read from the local settings when
-  // the phrase is asked for, the source Settings reads them from.
-  const [phraseGate, setPhraseGate] = useState<{ hasPin: boolean; pinTimeoutMinutes: number } | null>(null);
-
-  // Rendered only for an authenticated session (App.tsx routing), but
-  // the union still needs narrowing before the fields can be captured.
   if (auth.status !== 'authenticated') return null;
-  const { phrase, pubkey, encryptionKey, deviceId } = auth;
-
-  function openPhrase() {
-    const settings = loadLocalSettings();
-    setPhraseGate({
-      hasPin: Boolean(settings.pinHash && settings.pinSalt),
-      pinTimeoutMinutes: settings.pinTimeoutMinutes,
-    });
-  }
+  // Capture the authenticated fields before the async move can outlive this session.
+  const { pubkey, encryptionKey, deviceId } = auth;
 
   async function handleMove() {
     setState('syncing');
@@ -59,8 +45,9 @@ export function MoveScreen({ onOpenNotes }: { onOpenNotes: () => void }) {
         () => {
           pushErrors++;
         },
-        () => {
+        (conflict) => {
           conflicts++;
+          onConflict?.(conflict);
         },
         // No line merge under an editor of another tab that may still change the note.
         { mayMergeBody: editorsLetMerge, onBodyMerged: announceBodyMerged },
@@ -81,6 +68,27 @@ export function MoveScreen({ onOpenNotes }: { onOpenNotes: () => void }) {
     // Clean state confirmed - leave for the app host's sign-in screen.
     // Navigates away; nothing wiped.
     window.location.assign(APP_HOME);
+  }
+
+  return { auth, state, handleMove };
+}
+
+export function MoveScreen({ onOpenNotes }: { onOpenNotes: () => void }) {
+  const { t } = useTranslation('notesChrome');
+  const move = useMoveToApp();
+  // The PIN facts PhraseTab gates on, read from the local settings when
+  // the phrase is asked for, the source Settings reads them from.
+  const [phraseGate, setPhraseGate] = useState<{ hasPin: boolean; pinTimeoutMinutes: number } | null>(null);
+
+  if (!move) return null;
+  const { state, handleMove, auth: { phrase, pubkey } } = move;
+
+  function openPhrase() {
+    const settings = loadLocalSettings();
+    setPhraseGate({
+      hasPin: Boolean(settings.pinHash && settings.pinSalt),
+      pinTimeoutMinutes: settings.pinTimeoutMinutes,
+    });
   }
 
   const stuck = state === 'error' || state === 'conflict';

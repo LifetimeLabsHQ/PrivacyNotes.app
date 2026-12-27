@@ -11,8 +11,10 @@ import { INBOX_CARD_LIMITS, type CardCopyEntry } from '@notes/shared/extension';
 import { cardExpiryYear, cvvDigitsForNetwork, deriveCardTitle, expectedDigitsForNetwork, formatCardNumber, isAutoCardTitle, maxDigitsForNetwork } from '@web/cardBody';
 import { CardNetworkLabel } from '@web/CardNetworkLabel';
 import { Calendar, CreditCard, Lock, MapPin, NotePencil, Tag, User } from '@web/icons';
+import { newLoginField } from '@web/loginExtras';
 import { Select } from '@web/ui/fields';
 import { VaultFieldAction } from '@web/ui/VaultFieldAction';
+import { VaultAddBar, type VaultAddChip } from '@web/VaultAddBar';
 import { FIELD_CLASS, FieldLabel, NO_TEXT_ASSIST } from '@web/formFields';
 import { copyAndClear } from '../../src/copy';
 import type { CardFormDraft } from '../../src/draft';
@@ -74,6 +76,7 @@ export function AddCardView({ organize, onDone, edit, persistDraft = true, initi
   const [notes, setNotes] = useState(initialDraft?.notes ?? (edit && !edit.notesOmitted ? (edit.notes ?? '') : ''));
   const sheet = useItemSheet({ edit, initialDraft, organize, onDone });
   const { fieldsOmitted, notesOmitted, customFields, customItems, customError, pinned, busy, done } = sheet;
+  const [showNotes, setShowNotes] = useState(() => Boolean(notes));
 
   useSheetDraft(!done && persistDraft, () => {
     const hasDraft = edit
@@ -182,6 +185,25 @@ export function AddCardView({ organize, onDone, edit, persistDraft = true, initi
     }, savedNotice(t, t('notice.cardSaved')));
   };
 
+  const notesVisible = !notesOmitted && (showNotes || Boolean(notes));
+  const addChips: VaultAddChip[] = [];
+  if (customFields.length === 0 && !customError) {
+    addChips.push({
+      key: 'field',
+      label: t('shell:repeat.custom'),
+      icon: <Tag />,
+      onAdd: () => sheet.setCustomFields([...customFields, newLoginField('text')]),
+    });
+  }
+  if (!notesOmitted && !notesVisible) {
+    addChips.push({
+      key: 'notes',
+      label: t('notes:newMenu.note'),
+      icon: <NotePencil />,
+      onAdd: () => setShowNotes(true),
+    });
+  }
+
   return (
     <ItemSheetForm canSave={canSave} onSave={() => void save()}>
       <SheetHeader
@@ -231,6 +253,8 @@ export function AddCardView({ organize, onDone, edit, persistDraft = true, initi
           <VaultFieldAction kind="reveal" active={showNumber} title={showNumber ? t('common:cardForm.hideNumber') : t('common:cardForm.showNumber')} onClick={() => setShowNumber((v) => !v)} />
           <VaultFieldAction
             kind="copy"
+            disabled={!cardNumber.trim()}
+            position="above-end"
             active={copiedNumber}
             title={t('common:cardForm.copyCardNumber')}
             onClick={() => {
@@ -285,6 +309,8 @@ export function AddCardView({ organize, onDone, edit, persistDraft = true, initi
             <VaultFieldAction kind="reveal" active={showCvv} title={showCvv ? t('common:cardForm.hideCvv') : t('common:cardForm.showCvv')} onClick={() => setShowCvv((v) => !v)} />
             <VaultFieldAction
               kind="copy"
+              disabled={!cvv.trim()}
+              position="above-end"
               active={copiedCvv}
               title={t('vault.copyCvv')}
               onClick={() => {
@@ -309,9 +335,7 @@ export function AddCardView({ organize, onDone, edit, persistDraft = true, initi
           dir="auto"
         />
       </div>
-      <VaultCustomFields fields={customFields} onChange={sheet.setCustomFields} appendOnly={fieldsOmitted} />
-      {customError && <p className="text-small text-danger">{customError}</p>}
-      {!notesOmitted && (
+      {notesVisible && (
         <div>
           <FieldLabel icon={<NotePencil />} htmlFor="pn-card-notes">{t('common:cardForm.notes')}</FieldLabel>
           <textarea
@@ -326,6 +350,13 @@ export function AddCardView({ organize, onDone, edit, persistDraft = true, initi
           />
         </div>
       )}
+      {(customFields.length > 0 || Boolean(customError)) && (
+        <>
+          <VaultCustomFields fields={customFields} onChange={sheet.setCustomFields} appendOnly={fieldsOmitted} />
+          {customError && <p className="text-small text-danger">{customError}</p>}
+        </>
+      )}
+      <VaultAddBar chips={addChips} disabled={busy || done} />
       {!edit && organize && <OrganizeFields {...organize} {...sheet.organizeProps} />}
       <ItemSheetFooter error={sheet.error} busy={busy} done={done} canSave={canSave} onCancel={sheet.cancel} />
     </ItemSheetForm>

@@ -1,0 +1,2 @@
+# The iOS and Android builds copy the Tauri API package here.
+.tauri

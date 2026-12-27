@@ -1,9 +1,12 @@
+import { resetSyncProgress } from './syncingStore';
+import { diagnosticWriter } from './syncDiagnostics';
 import type { SupabaseClient } from '@notes/shared';
 import { logAuthEvent } from './authDiag';
 import { ownsLocalData } from './authStorage';
 import { db, notesWriteCount } from './db';
 import { consumeLastSyncTick } from './devices';
 import { isDemoMode } from './demo';
+import { recordSyncFault } from './syncFaults';
 import { signInStamp } from './liveSignIn';
 import { assertMfaAccess } from './mfaStep';
 import { dmsGate, dropForeignDmsHold } from './dms';
@@ -12,8 +15,6 @@ import { isServerWriteBlocked } from './syncPause';
 import type { ObjectStore } from './ownStorageObjects';
 import type { NotesStore } from './ownStorageUse';
 import type { SealVerdict } from './tombstoneSeal';
-// Static on purpose: a list in this device's own database, every use behind
-// the literal `import.meta.env.DEV`, so a release build keeps none of it.
 import { waitingList } from './waitingVersions';
 import { writeLastNotesSyncMode } from './ownStorageVersionListState';
 import { SessionExpiredError } from './sync/errors';
@@ -25,6 +26,7 @@ import {
   CURSOR_EPOCH_KEY,
   FUTURE_CURSOR_CHECK_KEY,
   INGESTED_HEAL_KEY,
+  isImportWriting,
   KEYSET_HEAL_KEY,
   LAST_SYNC_KEY,
   PULL_RETRY_KEY,
@@ -119,7 +121,7 @@ export async function sync(
    * line merge of it then waits for a later pass (no dialog), and a body
    * that cannot merge goes to the dialog as always.
    * onBodyMerged: called once a line merge landed on a note's row. */
-  opts?: { flushOnly?: boolean; wantCustodial?: boolean; forceHeartbeat?: boolean; mayMergeBody?: (noteId: string) => boolean; onBodyMerged?: (noteId: string) => void },
+  opts?: PassCtx['inputs']['opts'],
 ): Promise<SyncResult> {
   // Demo mode never touches the server. No session, no pushes, no pulls.
   if (isDemoMode()) return { ran: false, pullOk: false, changed: false };
@@ -138,11 +140,12 @@ export async function sync(
   if (isServerWriteBlocked()) return { ran: false, pullOk: false, changed: false };
   // If account deletion is in flight, do nothing - we don't want to
   // upsert dirty rows that would land after the server-side wipe.
+  if (opts?.flushOnly && isImportWriting()) return { ran: false, importDeferred: true, pullOk: false, changed: false };
   if (syncState.deletingAccount) return { ran: false, pullOk: false, changed: false };
   // Sign-out wipe in progress - see suspendSync().
   if (syncState.syncSuspended) return { ran: false, pullOk: false, changed: false };
   // Mutex guard - if a sync is already running, skip silently.
-  if (syncState.syncInFlight) return { ran: false, pullOk: false, changed: false };
+  if (syncState.syncInFlight) return { ran: false, busy: true, pullOk: false, changed: false };
   syncState.syncInFlight = true;
   // The pushes a lock's reload cut off, before any conflict read (sync/state.ts).
   adoptKeptSent();
@@ -159,9 +162,11 @@ export async function sync(
   try {
     const inner = await syncInner(supabase, pubkey, passKey, deviceId, onBatch, onPushError, onConflict, opts);
     return {
-      ran: true,
+      ran: !inner.importDeferred,
+      ...(inner.importDeferred ? { importDeferred: true } : {}),
       pullOk: inner.pullOk,
       changed: inner.changed,
+      ...(opts?.flushOnly && inner.pushed === undefined ? { pushSkipped: true } : {}),
       pushed: inner.pushed ?? 0,
       pulled: inner.pulled ?? 0,
       ...(inner.halted ? { halted: inner.halted } : {}),
@@ -169,6 +174,7 @@ export async function sync(
     };
   } finally {
     passKey.fill(0);
+    resetSyncProgress();
     syncState.syncInFlight = false;
   }
 }
@@ -181,8 +187,8 @@ async function syncInner(
   onBatch?: () => unknown,
   onPushError?: (noteId: string, message: string) => void,
   onConflict?: (conflict: NoteConflict) => void,
-  opts?: { flushOnly?: boolean; wantCustodial?: boolean; forceHeartbeat?: boolean; mayMergeBody?: (noteId: string) => boolean; onBodyMerged?: (noteId: string) => void },
-): Promise<{ pullOk: boolean; changed: boolean; pushed?: number; pulled?: number; halted?: PushHalt; quotaRefused?: boolean; quotaRefusedReason?: 'storage' | 'noteCount' }> {
+  opts?: PassCtx['inputs']['opts'],
+): Promise<{ importDeferred?: boolean; pullOk: boolean; changed: boolean; pushed?: number; pulled?: number; halted?: PushHalt; quotaRefused?: boolean; quotaRefusedReason?: 'storage' | 'noteCount' }> {
   // Flush-only mode (sign-out rescue): no heartbeat, no pull, no cursor
   // advance - jump straight to the push phase. See sync() docs.
   const flushOnly = opts?.flushOnly === true;
@@ -196,6 +202,7 @@ async function syncInner(
   // but must not persist cursor or heal state afterwards.
   const generation = syncState.syncGeneration;
   const signedInAt = signInStamp();
+  const reportFault = diagnosticWriter(recordSyncFault, pubkey);
 
   // The session must prove it is THIS vault's session before any server
   // call. Under a missing or foreign pubkey claim, RLS does not error -
@@ -292,9 +299,7 @@ async function syncInner(
   // Step 3 (sync-protocol.md section 9): where this account's notes are,
   // read once a pass. In the person's storage every version this pass
   // writes goes there first, create-only under its name, and its row then
-  // names it; the pass's helpers load only then. A release build reads
-  // nothing of own storage (decision 8): each step 3 branch below starts
-  // with the same literal.
+  // names it. Only those passes load the storage helpers.
   const notesAt: NotesStore = await (await import('./ownStorageUse')).notesStore(pubkey, { supabase, key: () => encryptionKey });
   if (notesAt.where === 'storage') {
     await writeLastNotesSyncMode('storage').catch(() => {});
@@ -308,6 +313,15 @@ async function syncInner(
   // block after the pull). Setting them up front consumed the one-time
   // full re-read even when the healing pull failed or was aborted.
   const healFlagsPending: string[] = [];
+  const queueHeal = (flag: string, message: string) => {
+    if (flushOnly || localStorage.getItem(flag)) return;
+    if (lastSync > EPOCH_CURSOR) {
+      console.warn(message);
+      lastSync = EPOCH_CURSOR;
+      localStorage.removeItem(LAST_SYNC_KEY);
+    }
+    healFlagsPending.push(flag);
+  };
 
   // One-time heal for notes stranded behind the cursor by a backdated
   // import (see migration 0063). Adding ingested_at stops FUTURE imports
@@ -327,38 +341,11 @@ async function syncInner(
   // whose local copy is dirty (1 or 2) or newer, and under an equal stamp
   // applies it only when it carries another device's nonce, so no pending
   // local edit is clobbered and no note is duplicated.
-  if (!flushOnly && !localStorage.getItem(INGESTED_HEAL_KEY)) {
-    if (lastSync > '1970-01-01T00:00:00Z') {
-      console.warn('[sync] one-time full pull to recover backdated imported notes');
-      lastSync = '1970-01-01T00:00:00Z';
-      localStorage.removeItem(LAST_SYNC_KEY);
-    }
-    healFlagsPending.push(INGESTED_HEAL_KEY);
-  }
+  queueHeal(INGESTED_HEAL_KEY, '[sync] one-time full pull to recover backdated imported notes');
 
-  // One-time full re-pull for rows stranded by the offset-paging race
-  // this cursor scheme replaced (migration 0065).
-  //
-  // Every device that ever ran a pull while another device was pushing
-  // may hold silently stale rows: the old DESC+OFFSET pull could skip
-  // them and then advance the cursor beyond them, after which no filter
-  // could ever match them again. Measured on a live account at 503 of
-  // 525 rows stale, reporting "Synced" throughout. Switching to the
-  // keyset sweep stops NEW divergence but cannot rescue rows that are
-  // already behind this device's cursor - only a full re-read can.
-  //
-  // Same shape as the 0063 heal above, and safe for the same reason:
-  // processBatch skips a row whose local copy is dirty (1 or 2) or newer,
-  // so no pending edit is clobbered and nothing is duplicated. Costs one
-  // full pull, once per device, ever.
-  if (!flushOnly && !localStorage.getItem(KEYSET_HEAL_KEY)) {
-    if (lastSync > EPOCH_CURSOR) {
-      console.warn('[sync] one-time full pull to recover rows stranded by offset paging');
-      lastSync = EPOCH_CURSOR;
-      localStorage.removeItem(LAST_SYNC_KEY);
-    }
-    healFlagsPending.push(KEYSET_HEAL_KEY);
-  }
+  // Offset paging can skip rows during concurrent writes. Once the cursor
+  // advances past them, only a full pull can recover them.
+  queueHeal(KEYSET_HEAL_KEY, '[sync] one-time full pull to recover rows stranded by offset paging');
 
   // One-time full re-read that gives every row its recorded generation and
   // base. A row last synced before generations were recorded has neither,
@@ -369,15 +356,8 @@ async function syncInner(
   // against a base like any other. A row with an unsynced change keeps its
   // content. Same shape and same safety as the heals above; costs one full
   // pull, once per device.
-  const healBases = !flushOnly && !localStorage.getItem(BASE_HEAL_KEY);
-  if (healBases) {
-    if (lastSync > EPOCH_CURSOR) {
-      console.warn('[sync] one-time full pull to record every row\'s server generation');
-      lastSync = EPOCH_CURSOR;
-      localStorage.removeItem(LAST_SYNC_KEY);
-    }
-    healFlagsPending.push(BASE_HEAL_KEY);
-  }
+  queueHeal(BASE_HEAL_KEY, '[sync] one-time full pull to record every row\'s server generation');
+  const healBases = healFlagsPending.includes(BASE_HEAL_KEY);
 
   // Guard: if IndexedDB is empty but lastSync claims we've synced
   // before, something wiped the local DB without resetting the cursor
@@ -401,22 +381,9 @@ async function syncInner(
   // in between. GitHub #127.
   let [cursorAt, cursorId] = parseCursor(lastSync);
 
-  // Safety valve: a cursor sitting in the FUTURE can never be caught up
-  // to - every server-stamped changed_at lands behind it, so the device
-  // pulls nothing while reporting Synced. Since migration 0066 the
-  // server cannot mint future values, but cursors persisted during the
-  // 0065 window can carry a fast client clock's timestamp (the 0066
-  // backfill stamps rows at migration time, which is BEHIND such a
-  // cursor, so the fleet-wide re-read never reaches these devices).
-  // Comparing against this device's clock is imperfect either way it
-  // errs: a slow local clock triggers one redundant full re-read
-  // (idempotent), a fast one just leaves the clamp idle - and the
-  // device that IS fast never victimises itself, only its peers, whose
-  // normal clocks catch this. 5 minutes of slack for ordinary skew.
-  // The clock comparison runs once per device, like the other one-time
-  // heals: every cursor saved since 0066 is server time, and on a device
-  // more than 5 minutes slow every one of them looked like the future, so
-  // each pass reset it and read the whole account again (beta #197 item 8).
+  // A future cursor hides server changes until the server clock catches up.
+  // Allow five minutes of skew and compare clocks only once per device so
+  // a slow local clock cannot force a full pull on every pass.
   if (cursorAt > EPOCH_CURSOR) {
     const atMs = Date.parse(cursorAt);
     const checkClock = !localStorage.getItem(FUTURE_CURSOR_CHECK_KEY);
@@ -447,7 +414,7 @@ async function syncInner(
       opts,
       flushOnly,
       generation,
-      signedInAt,
+      signedInAt, reportFault,
       lastSync,
       passEpoch,
       cursorEpochMoved,
@@ -477,6 +444,7 @@ async function syncInner(
       healFlagsPending,
       pullOk: false,
       changed: false,
+      attemptWrites: 0,
       pushedCount: 0,
       pulledCount: 0,
       passTombstones: [],
@@ -490,6 +458,8 @@ async function syncInner(
       haltReason: 'aborted',
       unreachedIds: new Set<string>(),
       quotaRefused: false,
+      touchedIds: new Set<string>(),
+      touchedOverflow: false,
     },
   };
 
@@ -534,21 +504,29 @@ async function syncInner(
     }
   }
 
-  // The push changed this device only if it wrote a local row: a pushed row
-  // marked clean, a delete, an applied tombstone, a merge. A dirty row that
-  // cannot push (too large, or failing) writes nothing, and reporting it as a
-  // change made the caller re-read the whole vault every pass (issue #643).
+  // Each pending fingerprint transaction commits once without changing
+  // the displayed note. A refused or offline retry must not force a full
+  // refresh, but a concurrent edit in this tab or another still counts.
   const writesBeforePush = notesWriteCount();
+  const attemptsBeforePush = ctx.state.attemptWrites;
   await pushPass(ctx);
 
   // The cursor was already persisted at the end of the pull phase (see
   // the block after `pullOk = !batchHadError`), so a push-phase throw
   // above never costs the pull its progress.
+  const internalWrites = ctx.state.attemptWrites - attemptsBeforePush;
+  const pushWrote = notesWriteCount() - writesBeforePush !== internalWrites;
+  const changed = ctx.state.changed || pushWrote;
+  // Safety net: if a push/conflict path wrote db.notes without recording touchedIds, force full refresh.
+  const touchedOverflow = ctx.state.touchedOverflow || (changed && ctx.state.touchedIds.size === 0);
   return {
+    importDeferred: flushOnly && ctx.state.importDeferred,
     pullOk: ctx.state.pullOk,
-    changed: ctx.state.changed || notesWriteCount() !== writesBeforePush,
+    changed,
     pushed: ctx.state.pushedCount,
     pulled: ctx.state.pulledCount,
+    ...(changed && !touchedOverflow ? { touchedIds: [...ctx.state.touchedIds] } : {}),
+    ...(changed && touchedOverflow ? { touchedOverflow: true } : {}),
     ...(ctx.state.pushEnded ? { halted: { reason: ctx.state.haltReason, unreached: ctx.state.unreachedIds.size } } : {}),
     ...(ctx.state.quotaRefused ? { quotaRefused: true, quotaRefusedReason: ctx.state.quotaRefusedReason } : {}),
   };

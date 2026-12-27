@@ -1,9 +1,8 @@
 /**
- * Theme-aware miniature previews for the Add a widget gallery. Uses only
- * semantic theme tokens and type roles, so every preview adapts across
- * Warm Cream, Note Boy, Default Dark, and custom themes.
+ * Gallery previews use theme tokens.
  */
 import type { WidgetKind } from './dashboardLayout';
+import { RewindBook } from '../stats/RewindBook';
 
 function Bar({ pct, tone = 'accent' }: { pct: number; tone?: 'accent' | 'success' | 'danger' | 'warning' }) {
   const fill = tone === 'success' ? 'bg-success' : tone === 'danger' ? 'bg-danger' : tone === 'warning' ? 'bg-warning' : 'bg-accent';
@@ -147,6 +146,7 @@ function PreviewInner({ kind }: { kind: WidgetKind }) {
     case 'pinned':
     case 'tag':
     case 'folder':
+    case 'smartView':
     case 'onThisDay':
     case 'bookmarks':
     case 'birthdays':
@@ -216,6 +216,19 @@ function PreviewInner({ kind }: { kind: WidgetKind }) {
           <circle cx="114" cy="36" r="6.5" className="fill-warning" />
           <circle cx="148" cy="20" r="4.5" className="fill-success" />
         </svg>
+      );
+
+    case 'rewind':
+      return (
+        <div className="flex items-center gap-3 px-0.5">
+          <span className="aspect-[7/4] h-14 shrink-0 overflow-hidden rounded-md border border-divider bg-track">
+            <RewindBook />
+          </span>
+          <div className="flex flex-1 flex-col gap-1.5">
+            <span className="h-2 w-20 rounded-full bg-pn-muted/45" />
+            <span className="h-1.5 w-14 rounded-full bg-pn-muted/25" />
+          </div>
+        </div>
       );
 
     case 'week':

@@ -62,7 +62,7 @@ export function useSidebarPanels(args: {
   openFoldersUpsell: () => void;
   setFolderPicker: ReturnType<typeof useFolderActions>['setFolderPicker'];
   setFolderDeleteConfirm: Dispatch<SetStateAction<{ id: string; name: string; } | null>>;
-  handleDropOnFolder: (ids: string[], folderId: string | null) => void;
+  handleDropOnFolder: (ids: string[], folderId: string | null, space?: import('../spaceIds').SpaceId) => void;
   dropOnTag: (ids: string[], tag: string) => void;
   creatingTag: boolean;
   setCreatingTag: Dispatch<SetStateAction<boolean>>;
@@ -95,6 +95,7 @@ export function useSidebarPanels(args: {
   viewsCollapsed: boolean;
   setViewsCollapsed: Dispatch<SetStateAction<boolean>>;
   railCounts: ReturnType<typeof useCalendarData>['railCounts'];
+  openUnseen?: () => void;
   effectiveBrowseMode: "folders" | "tags";
   handleBrowseChange: (mode: 'tags' | 'folders') => void;
   handleToggleHiddenView: (field: 'hiddenViews' | 'hiddenInAll', key: View) => void;
@@ -111,11 +112,11 @@ export function useSidebarPanels(args: {
     handleDeleteTag, handleDeleteTagAndNotes, mutateSettings, runSync, setQuickSwitcherQuery, setSideNewSlot, markdownDir,
     markdownTags, markdownDirFilter, setMarkdownDirFilter, markdownTagFilter, setMarkdownTagFilter, setNotesListCollapsed,
     handleSelectView, viewsCollapsed, setViewsCollapsed, railCounts, effectiveBrowseMode, handleBrowseChange,
-    handleToggleHiddenView, sectionLockControls, openContextMenu,
+    handleToggleHiddenView, sectionLockControls, openContextMenu, openUnseen,
   } = args;
   const {
     setDrawerOpen, setImportExportModal, setShowFeedback, setShowRate, setShowSettings, setShowAppearance, openSyncVerify,
-    selectedTag, selectedFolder, setShowUpgrade, view, setShowAbout, flashToast,
+    selectedTag, selectedFolder, setShowUpgrade, view, flashToast,
   } = shell;
   const { userSettings, tagSortField, setTagSortField, tagSortDir, setTagSortDir } = settingsBag;
   const { setFolderSortField, folderSortField, folderSortDir, setFolderSortDir } = settingsDoors;
@@ -123,8 +124,6 @@ export function useSidebarPanels(args: {
   const { railTagCounts, favoriteTagsList, nonFavoriteTagsList, railNotes, unfiledCount } = tagRail;
   const { t } = useTranslation('shell');
   const updateVersion = useUpdateAvailable();
-  // Tags rail - extracted to TagsRail.tsx. The variable is still used in
-  // the JSX below (desktop sidebar + mobile drawer).
   // Clicking the sidebar logo opens the configured "Show when app opens" view,
   // or falls back to Home (dashboard) when "Reopen where I left off" is on.
   const [reopenLastOpen] = useReopenLastOpen();
@@ -135,9 +134,9 @@ export function useSidebarPanels(args: {
   // One set of Help menu actions shared by SidebarFooterRow, FullFooter, and MiniFooter.
   const helpMenuActions = {
     onHotkeys: () => { setDrawerOpen(false); openHotkeys(); },
-    onNinja: () => openSettingsDoor('hotkeys', { id: 'hotkeys.ninja', tab: 'ninja', flash: false }),
-    onQuickTasks: () => openSettingsDoor('tasks', { id: 'tasks.ninja', tab: 'ninja', flash: false }),
-    onQuickEvents: () => openSettingsDoor('date', { id: 'date.ninja', tab: 'ninja', flash: false }),
+    onNinja: () => openSettingsDoor('ninja', { id: 'hotkeys.ninja', tab: 'overview', flash: false }),
+    onQuickTasks: () => openSettingsDoor('ninja', { id: 'tasks.ninja', tab: 'tasks', flash: false }),
+    onQuickEvents: () => openSettingsDoor('ninja', { id: 'date.ninja', tab: 'events', flash: false }),
     onExtension: () => openSettingsDoor('downloads', { id: 'browser.install', tab: 'extension', flash: false }),
     onPlugins: () => openSettingsDoor('downloads', { id: 'plugins.smartConnections', tab: 'plugins', flash: false }),
     onDownloads: () => openSettingsDoor('downloads', { id: 'downloads.apps', tab: 'apps', flash: false }),
@@ -185,7 +184,7 @@ export function useSidebarPanels(args: {
     selectedFolder,
     openNoteFolder: selected ? selected.folderId : undefined,
     onSelectFolder: (id) => void handleSelectFolder(id),
-    onCreateFolder: (name, parentId) => void handleCreateFolder(name, parentId),
+    onCreateFolder: handleCreateFolder,
     onRenameFolder: handleRenameFolder,
     onReorderFolders: (id, parentId, orderedIds) => {
       handleReorderFolders(id, parentId, orderedIds);
@@ -275,10 +274,10 @@ export function useSidebarPanels(args: {
       view={view}
       handleSelectView={handleSelectView}
       setDrawerOpen={setDrawerOpen}
-      setShowAbout={setShowAbout}
       viewsCollapsed={viewsCollapsed}
       setViewsCollapsed={setViewsCollapsed}
       viewCounts={railCounts}
+      openUnseen={openUnseen}
       trashedCount={trashedNotes.length}
       browseMode={effectiveBrowseMode}
       onBrowseChange={handleBrowseChange}

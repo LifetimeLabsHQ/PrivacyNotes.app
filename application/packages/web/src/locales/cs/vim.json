@@ -1,0 +1,94 @@
+{
+  "write": {
+    "saved": "Uloženo.",
+    "autosaved": "Už automaticky uloženo.",
+    "changedOnDisk": "Neuloženo: soubor se na disku změnil.",
+    "failed": "Neuloženo. Tvůj text tu pořád je."
+  },
+  "clipboard": {
+    "readFailed": "Vim nemohl přečíst schránku. Místo toho vlož text běžným způsobem.",
+    "reading": "Vim čeká na přečtení schránky. Esc akci zruší.",
+    "pasteDropped": "Obsah schránky nebyl vložen: cílový text se mezitím změnil.",
+    "writeFailed": "Vim nemohl zapsat do schránky. Text zůstává v registru.",
+    "inNormal": "Vim v příkazu :normal nečte schránku."
+  },
+  "map": {
+    "invalid": "Neplatné mapování: {{input}}",
+    "none": "Takové mapování neexistuje: {{input}}",
+    "empty": "Žádné mapování nenalezeno",
+    "noKey": "Nepřidáno, žádná klávesa tu neposílá {{input}}"
+  },
+  "unsupported": "Nepodporováno: {{input}}",
+  "noFormatted": "Formátované zobrazení tu není",
+  "nestedGlobal": "Nespustilo se: příkaz :g nebo :v uvnitř jiného :g nebo :v.",
+  "interrupted": "Přerušeno",
+  "err": {
+    "address": "E14: Neplatná adresa",
+    "expr": "E15: Neplatný výraz",
+    "range": "E16: Neplatný rozsah",
+    "noInsert": "E29: Zatím nebyl vložen žádný text",
+    "noPrevSub": "E33: Žádný předchozí regulární výraz pro nahrazení",
+    "noPrevRe": "E35: Žádný předchozí regulární výraz",
+    "moveIntoSelf": "E134: Rozsah řádků nelze přesunout do sebe sama",
+    "markName": "E191: Argument musí být písmeno nebo jednoduchá či zpětná uvozovka",
+    "hitTop": "E384: Hledání dosáhlo ZAČÁTKU bez shody pro: {{pattern}}",
+    "hitBottom": "E385: Hledání dosáhlo KONCE bez shody pro: {{pattern}}",
+    "argRequired": "E471: Je vyžadován argument",
+    "positive": "E487: Argument musí být kladný",
+    "noBang": "E477: Znak ! není povolen",
+    "noRange": "E481: Rozsah není povolen",
+    "trailing": "E488: Nadbytečné znaky na konci: {{input}}",
+    "markNotSet": "Chyba: Značka není nastavena",
+    "delmarksArg": "Je vyžadován argument"
+  },
+  "substituted_other": "Nahrazení: {{subs}} na {{count}} řádcích",
+  "matchedOne": "1 shoda na 1 řádku",
+  "matched_other": "Shod: {{subs}} na {{count}} řádcích",
+  "patternNotFound": "E486: Vzor nenalezen: {{pattern}}",
+  "regex": {
+    "unmatched": "{{code}}: Nespárovaný prvek {{atom}}",
+    "brace": "E554: Chyba syntaxe v \\{...}",
+    "backref": "E65: Neplatný zpětný odkaz",
+    "multi": "E871: (NFA regexp) Kvantifikátor nemůže následovat po kvantifikátoru",
+    "misplaced": "E866: (NFA regexp) Chybně umístěný znak {{char}}",
+    "invalid": "E383: Neplatný hledaný řetězec: {{pattern}}"
+  },
+  "nothingIn": "E353: V registru {{name}} nic není",
+  "wrapBottom": "hledání dosáhlo KONCE, pokračuje se od ZAČÁTKU",
+  "wrapTop": "hledání dosáhlo ZAČÁTKU, pokračuje se od KONCE",
+  "yanked": "Zkopírováno řádků: {{n}}{{into}}",
+  "yankedBlock": "Zkopírován blok o {{n}} řádcích{{into}}",
+  "yankedInto": " do \"{{name}}",
+  "moreLines": "Přibylo řádků: {{n}}",
+  "fewerLines": "Ubylo řádků: {{n}}",
+  "shifted_other": "Řádky ({{n}}) posunuty ({{dir}}) {{count}}×",
+  "registersHeader": "Typ Název Obsah",
+  "mode": {
+    "insert": "-- VKLÁDÁNÍ --",
+    "insertOne": "-- (vkládání) --",
+    "replace": "-- NAHRAZOVÁNÍ --",
+    "visual": "-- VIZUÁLNÍ --",
+    "visualLine": "-- VIZUÁLNÍ ŘÁDKY --",
+    "visualBlock": "-- VIZUÁLNÍ BLOK --"
+  },
+  "recording": "nahrávání @{{name}}",
+  "set": {
+    "unknown": "Neznámá volba: {{input}}",
+    "value": "Neplatný argument: {{input}}",
+    "number": "Za znakem = musí být číslo: {{input}}",
+    "positive": "Argument musí být kladný: {{input}}",
+    "trailing": "Přebývající znaky na konci: {{input}}",
+    "character": "Nepovolený znak <{{character}}>: {{input}}",
+    "noEffect": "Tady nemá žádný účinek: {{input}}"
+  },
+  "vimrc": {
+    "unknown": "Neznámý příkaz: {{input}}",
+    "tooBig": "Soubor vimrc přesahuje 64 KB, takže se nic z něj nepoužilo."
+  },
+  "shifted_one": "Řádky ({{n}}) posunuty ({{dir}}) {{count}}×",
+  "shifted_few": "Řádky ({{n}}) posunuty ({{dir}}) {{count}}×",
+  "matched_one": "Shod: {{subs}} na {{count}} řádku",
+  "matched_few": "Shod: {{subs}} na {{count}} řádcích",
+  "substituted_one": "Nahrazení: {{subs}} na {{count}} řádku",
+  "substituted_few": "Nahrazení: {{subs}} na {{count}} řádcích"
+}

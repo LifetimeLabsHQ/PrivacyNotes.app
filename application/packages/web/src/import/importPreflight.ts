@@ -13,13 +13,21 @@ import { fetchQuotaUsage, recalculateQuota } from '../devices';
 import { formatBytes } from '../formatBytes';
 import i18n, { ensureImportLogLoaded } from '../i18n';
 import { contactPhotoOptions, processImage } from '../imageProcessing';
+import { isRecord } from '../isRecord';
 import { isUnsyncedLocalVault } from '../localOnly';
 import { estimateBlobBytes, estimateNoteStoredBytes } from '../notesViewUtils';
+import { previewImportDuplicates } from './dedupe';
+import { splitForImport } from './importSplit';
 import type { ImportedNote, ImporterEntry, ParsedImport } from './types';
 
 export interface QuotaCheck {
   estimatedBytes: number;
   availableBytes: number;
+  exceedsBytes?: boolean;
+  incomingCount?: number;
+  availableNotes?: number;
+  maxNotes?: number;
+  exceedsNotes?: boolean;
   exceeds: boolean;
 }
 
@@ -40,6 +48,8 @@ export interface QuotaUsageSnapshot {
   maxTotalBytes: number;
   totalBytes: number;
   imageBytes: number;
+  noteCount?: number;
+  maxNotes?: number;
 }
 
 export interface QuotaPort {
@@ -54,8 +64,11 @@ export interface QuotaPort {
 export interface PreparedImportPreview {
   parsed: ParsedImport;
   quotaCheck: QuotaCheck | null;
+  splitQuota?: QuotaCheck;
   photoEstimate: PhotoEstimate | null;
   importPhotos: boolean;
+  /** Pre-computed foreign-import duplicate count and non-duplicate items for the preview UI. */
+  duplicatePreview?: { alreadyImported: number; newNotes: ImportedNote[] };
 }
 
 /** Live Supabase quota adapter: skips network calls for unsynced local vaults,
@@ -127,28 +140,45 @@ export async function prepareImportPreview({
   importer,
   file,
   quota,
+  check,
   isPro,
   onProgress,
 }: {
   importer: Pick<ImporterEntry, 'parse'>;
   file: File;
   quota: QuotaPort;
+  check?: () => void;
   isPro: boolean;
   onProgress?: (status: string) => void;
 }): Promise<PreparedImportPreview> {
   await ensureImportLogLoaded();
+  check?.();
   const parsed = await importer.parse(file, onProgress);
+  check?.();
+
+  let duplicatePreview: { alreadyImported: number; newNotes: ImportedNote[] } | undefined;
+  if (parsed.source !== 'privacynotes') {
+    try {
+      duplicatePreview = await previewImportDuplicates(parsed);
+    } catch (err) {
+      if (isRecord(err) && err.name === 'AbortError') throw err;
+    }
+    check?.();
+  }
 
   // Sample contact photos before reading quota so count and size still show when quota is unavailable.
   const photos = await sampleContactPhotos(parsed);
   let photoEstimate: PhotoEstimate | null = photos ? { ...photos, available: null, fits: true } : null;
   let importPhotos = true;
   let quotaCheck: QuotaCheck | null = null;
+  let splitQuota: QuotaCheck | undefined;
   let oversize = 0;
   let capLabel = '';
 
   try {
+    check?.();
     const usage = await quota.readUsage();
+    check?.();
     if (usage !== null) {
       const available = Math.max(
         0,
@@ -165,31 +195,53 @@ export async function prepareImportPreview({
 
       let blobBytes = photos && photosFit ? photos.bytes : 0;
       if (parsed.blobs && parsed.blobs.size > 0) {
+        const countedFiles = new Set<Uint8Array>();
         for (const blob of parsed.blobs.values()) {
           if (blob.ceiling === 'contact') continue;
+          if (blob.file) {
+            if (countedFiles.has(blob.data)) continue;
+            countedFiles.add(blob.data);
+          }
           blobBytes += estimateBlobBytes(blob.data.length);
         }
       } else {
         blobBytes = parsed.blobBytes ?? 0;
       }
 
-      let countedNotes = parsed.notes;
-      // Our own backup adds only what the vault lacks.
-      if (parsed.source === 'privacynotes' && parsed.blobSizes) {
-        const readAdds =
-          quota.restoreAdds ??
-          (async (p: ParsedImport) => (await import('./privacynotes')).restoreAdds(p));
-        const adds = await readAdds(parsed);
-        countedNotes = adds.notes;
-        blobBytes = adds.blobBytes;
-      }
-
-      const estimatedBytes = estimateImportBytes(countedNotes) + (own ? 0 : blobBytes);
-      quotaCheck = {
-        estimatedBytes,
-        availableBytes: available,
-        exceeds: estimatedBytes > available,
+      const readAdds = parsed.source === 'privacynotes' && parsed.blobSizes
+        ? quota.restoreAdds ?? (async (p: ParsedImport) => (await import('./privacynotes')).restoreAdds(p))
+        : undefined;
+      const estimate = async (notes: ImportedNote[]): Promise<QuotaCheck> => {
+        check?.();
+        const { notes: countedNotes, blobBytes: countedBytes } = readAdds
+          ? await readAdds(notes === parsed.notes ? parsed : { ...parsed, notes })
+          : { notes, blobBytes };
+        check?.();
+        const estimatedBytes = estimateImportBytes(countedNotes) + (own ? 0 : countedBytes);
+        const exceedsBytes = estimatedBytes > available;
+        const hasNoteLimit = typeof usage.noteCount === 'number' && typeof usage.maxNotes === 'number';
+        const incomingCount = countedNotes.length;
+        const availableNotes = hasNoteLimit ? Math.max(0, usage.maxNotes! - usage.noteCount!) : undefined;
+        const exceedsNotes = hasNoteLimit ? incomingCount > availableNotes! : false;
+        return {
+          estimatedBytes,
+          availableBytes: available,
+          exceedsBytes,
+          ...(hasNoteLimit
+            ? {
+                incomingCount,
+                availableNotes,
+                maxNotes: usage.maxNotes!,
+                exceedsNotes,
+              }
+            : {}),
+          exceeds: exceedsBytes || exceedsNotes,
+        };
       };
+      const notesForQuota = duplicatePreview ? duplicatePreview.newNotes : parsed.notes;
+      quotaCheck = await estimate(notesForQuota);
+      const parts = splitForImport(notesForQuota);
+      if (parts !== notesForQuota) splitQuota = await estimate(parts);
 
       const cap = perFileLimit(
         proUnlocked(isPro),
@@ -201,7 +253,8 @@ export async function prepareImportPreview({
       }
       capLabel = formatBytes(cap);
     }
-  } catch {
+  } catch (err) {
+    if (isRecord(err) && err.name === 'AbortError') throw err;
     quotaCheck = null;
   }
 
@@ -220,7 +273,9 @@ export async function prepareImportPreview({
           }
         : parsed,
     quotaCheck,
+    ...(splitQuota && { splitQuota }),
     photoEstimate,
     importPhotos,
+    ...(duplicatePreview ? { duplicatePreview } : {}),
   };
 }

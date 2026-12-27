@@ -1,8 +1,10 @@
 import { useEffect, useRef } from 'react';
 import type { AttachmentStore } from './attachmentStore';
+import { hasLiveSignIn, signedOutSince, signInStamp } from './liveSignIn';
 import { gcOnNotesDelete } from './imageGC';
 import type { ImageStore } from './imageStore';
 import { purgeExpiredTrash, trashPurgeMayRun } from './trashPurge';
+import { onCleanPull } from './pullState';
 import { loadLocalSettings } from './userSettings';
 
 /**
@@ -33,27 +35,36 @@ export function useTrashAutoPurge({
   refreshStorage: () => void;
 }): void {
   const ranRef = useRef(false);
+  const mounted = useRef(false);
   useEffect(() => {
-    if (ranRef.current) return;
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
+  useEffect(() => {
     if (!trashPurgeMayRun(ready, demo)) return;
     if (trashedCount === 0) return;
-    const days = loadLocalSettings().autoDeleteTrashDays;
-    if (days <= 0) return;
-    ranRef.current = true;
-    void (async () => {
-      const purged = await purgeExpiredTrash(days, demo);
-      if (purged.length === 0) return;
+    const stamp = signInStamp();
+    const current = () => mounted.current && (demo || (hasLiveSignIn() && !signedOutSince(stamp)));
+    const check = async () => {
+      if (ranRef.current || !current()) return;
+      const days = loadLocalSettings().autoDeleteTrashDays;
+      if (days <= 0) return;
+      ranRef.current = true;
+      const purged = await purgeExpiredTrash(days, demo, Date.now(), () => { ranRef.current = false; });
+      if (!current() || purged.length === 0) return;
+      if (!demo) {
+        // The conditional push owns the file queue and the note refresh.
+        await runSync();
+        if (current()) refreshStorage();
+        return;
+      }
       await refresh();
-      // Awaited before the sync, so the recount after it leaves them out.
-      if (imageStoreRef.current) {
+      if (current() && imageStoreRef.current) {
         await gcOnNotesDelete(imageStoreRef.current, purged, attachmentStoreRef.current);
       }
-      // Sync deletes to server, then refresh quota so the storage bar updates.
-      // Local-truth vaults (demo, local-only, or never-synced) have nothing
-      // on the server to push or recount.
-      if (!demo) {
-        runSync().then(refreshStorage);
-      }
-    })();
+    };
+    const attempt = () => { void check().catch(() => { ranRef.current = false; }); };
+    attempt();
+    if (!demo) return onCleanPull(attempt);
   }, [ready, demo, trashedCount, dayCount, imageStoreRef, attachmentStoreRef, refresh, runSync, refreshStorage]);
 }

@@ -1,14 +1,19 @@
+import { normalizeSpan, normalizeSpans } from './tableGrid';
 import type { Editor as TipTapEditor } from '@tiptap/react';
+import type { EditorState, Transaction } from '@tiptap/pm/state';
 import { Table, type TableOptions } from '@tiptap/extension-table';
 import { getHTMLFromFragment } from '@tiptap/core';
-import { Fragment } from '@tiptap/pm/model';
-import { Selection } from '@tiptap/pm/state';
+import { Fragment, type Node as PMNode } from '@tiptap/pm/model';
+import { Plugin, Selection } from '@tiptap/pm/state';
+import { blockContains, touchesTopBlock } from './editorDirection';
+import { fitsTableGrid } from './tableCells';
 import { CellSelection, selectionCell } from '@tiptap/pm/tables';
 import { TABLE_MIN_WIDTH, delimiterRow } from './tableColumnWidths';
 import { tableFillMarker, tableWidthMarker } from './tableDelimiterRow';
 import { cellFillColor } from './editorColors';
 import { ColumnWidthTableView, columnResizePlugin, registerTableWidthsMarkdown, renderTableHTML, tableWidthOf, tableWidths } from './tableColumnResize';
 import { isStoredAlignment } from './editorAlignment';
+import { renderInlineWithBadges } from './editorTextNodes';
 import { tableFormulaPlugin } from './editorTableFormula';
 import { tableSortPlugin } from './editorTableSort';
 import { formulaSuggestion } from './FormulaSuggestion';
@@ -148,9 +153,9 @@ function serializeTableToMarkdown(this: any, state: any, node: any, _parent: any
   // pipe table - fall back to HTML, identical to tiptap-markdown's default.
   if (!tableIsPipeSerializable(node)) {
     if (this?.editor?.storage?.markdown?.options?.html ?? true) {
-      // `text` rather than `write`: a code block in a cell carries newlines,
-      // and each line needs the quote or list prefix the table sits under.
-      state.text(getHTMLFromFragment(Fragment.from(node), node.type.schema), false);
+      // A blank line in a code cell would terminate Markdown's raw HTML block.
+      const html = getHTMLFromFragment(Fragment.from(node), node.type.schema);
+      state.text(html.replace(/\n/g, '&#10;'), false);
     }
     if (node.isBlock) state.closeBlock(node);
     return;
@@ -173,7 +178,7 @@ function serializeTableToMarkdown(this: any, state: any, node: any, _parent: any
       } else if (cell && plainFormulaCell(cell)) {
         state.text(plainFormulaCell(cell)!, false);
       } else if (cell && cellHasContent(cell)) {
-        state.renderInline(cell);
+        renderInlineWithBadges(state, cell);
       }
       escapeCellPipes(state, cellStart);
     });
@@ -207,6 +212,22 @@ function serializeTableToMarkdown(this: any, state: any, node: any, _parent: any
   state.inTable = false;
 }
 
+const overBudget = (node: PMNode) => blockContains(node, (n) => n.type.name === 'table' && !fitsTableGrid(n));
+
+// Table editing pads every short row to the widest one. Intercept its repair
+// before it allocates a TableMap, even for a paste with no merged cells.
+function guardTableRepair(plugin: Plugin): Plugin {
+  const append = plugin.spec.appendTransaction;
+  if (!append) return plugin;
+  return new Plugin({
+    ...plugin.spec,
+    appendTransaction(transactions, old, state) {
+      if (transactions.some((tr) => touchesTopBlock(tr, overBudget)) && overBudget(state.doc)) return null;
+      return append.call(this, transactions, old, state);
+    },
+  });
+}
+
 /**
  * Our serializer is merged over tiptap-markdown's table spec (empty `parse`;
  * ours reads the widths). `colwidth` is a relative weight, so the view and
@@ -222,6 +243,30 @@ export const TableWithMarkdown = Table.extend<TableOptions & TableFormulaOptions
     // 80px cell floor in index.css so wide tables scroll in `.tableWrapper`
     // instead of crushing columns on narrow viewports or split panes.
     return { ...this.parent!(), cellMinWidth: 80, View: ColumnWidthTableView, formulasUnlocked: () => false };
+  },
+  parseHTML() {
+    return [{
+      tag: 'table',
+      getAttrs: (element) => {
+        normalizeSpans(element as HTMLTableElement);
+        return {};
+      },
+    }];
+  },
+  addCommands() {
+    const parent = this.parent!();
+    return {
+      ...parent,
+      fixTables: () => (props) => !overBudget(props.state.doc) && parent.fixTables!()(props),
+    };
+  },
+  addKeyboardShortcuts() {
+    // TipTap's own handler deletes the table when every cell is selected;
+    // any other cell selection is emptied here, ahead of prosemirror-tables.
+    const parent = this.parent?.() ?? {};
+    const clear = (key: string) => (props: { editor: TipTapEditor }) =>
+      Boolean(parent[key]?.(props as never)) || clearSelectedCells(props.editor.state, (tr) => props.editor.view.dispatch(tr));
+    return { ...parent, Backspace: clear('Backspace'), 'Mod-Backspace': clear('Mod-Backspace'), Delete: clear('Delete'), 'Mod-Delete': clear('Mod-Delete') };
   },
   addAttributes() {
     return {
@@ -247,6 +292,9 @@ export const TableWithMarkdown = Table.extend<TableOptions & TableFormulaOptions
         // back.
         types: ['tableCell', 'tableHeader'],
         attributes: {
+          // A clipboard fragment can start at a cell, without a table parse rule.
+          colspan: { default: 1, rendered: false, parseHTML: (el) => normalizeSpan(el, 'colspan') },
+          rowspan: { default: 1, rendered: false, parseHTML: (el) => normalizeSpan(el, 'rowspan') },
           fill: {
             default: null,
             parseHTML: (element: HTMLElement) => (cellFillColor(element.getAttribute('data-fill')) ? element.getAttribute('data-fill') : null),
@@ -266,7 +314,7 @@ export const TableWithMarkdown = Table.extend<TableOptions & TableFormulaOptions
     type Serializer = { serialize(n: unknown): string; nodes: unknown; marks: unknown };
     let cellSerializer: Serializer | null = null;
     return [
-      ...(this.parent?.() ?? []),
+      ...(this.parent?.() ?? []).map(guardTableRepair),
       columnResizePlugin(),
       tableFormulaPlugin(),
       // The cell's own markdown, read when a sort needs it: the serializer
@@ -378,6 +426,26 @@ export function setCellFill(editor: TipTapEditor, name: string | null): void {
     paint($cell.nodeAfter, $cell.pos);
   }
   if (tr.docChanged) editor.view.dispatch(tr);
+}
+
+/**
+ * Empty every selected cell, keeping its first block's kind and alignment:
+ * prosemirror-tables' `deleteCellSelection` puts a bare paragraph in, so a
+ * centered cell went back to the left (#1287). Fill and width live on the
+ * cell; marks leave with the text. False when no cells are selected.
+ */
+function clearSelectedCells(state: EditorState, dispatch?: (tr: Transaction) => void): boolean {
+  const sel = state.selection;
+  if (!(sel instanceof CellSelection)) return false;
+  const tr = state.tr;
+  sel.forEachCell((cell, pos) => {
+    const first = cell.firstChild;
+    const empty = first?.isTextblock ? first.type.create(first.attrs) : state.schema.nodes['paragraph']!.create();
+    if (cell.childCount === 1 && first!.eq(empty)) return;
+    tr.replaceWith(tr.mapping.map(pos + 1), tr.mapping.map(pos + cell.nodeSize - 1), empty);
+  });
+  if (tr.docChanged) dispatch?.(tr);
+  return true;
 }
 
 /** The color name of the caret's cell (the anchor cell of a cell selection), or null. */

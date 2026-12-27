@@ -12,11 +12,13 @@
 // entry point. The lines below stay in this order: the modules syncPass.ts
 // imports load before cache.ts registers its key handlers.
 export { hydrateKnownSettings, alertDefaults, DEVICE_SETTINGS } from './settings/hydrate';
+export { mergeWritingDays } from './settings/merge';
 export { readSettingsRowForChange, syncUserSettings, type ChangeSettingsState } from './settings/syncPass';
 export { UNBOUND_SETTINGS, settingsBinder, type BindSetting, type BoundSetting, type SettingBinding } from './settings/binder';
-export { takePinChangeLost, loadLocalSettings, saveLocalSettings, updateLocalSettings, hasUnpushedSettings, hasSettingsPulled, setPendingSettingsTick, clearLocalSettings, tabPinWrapKeys, clearTabPinWrapCopy, isPinWrapWithheld, settingsKeyEpoch, saveCredential } from './settings/cache';
+export { takePinChangeLost, loadLocalSettings, saveLocalSettings, updateLocalSettings, hasUnpushedSettings, hasSettingsPulled, localSettingsCleanupMeta, setPendingSettingsTick, clearLocalSettings, tabPinWrapKeys, clearTabPinWrapCopy, isPinWrapWithheld, settingsKeyEpoch, saveCredential } from './settings/cache';
 export { isPinGroupField, hasSettingsObjectMark, parseSettingsObjectRef, openSettingsObjectAt, buildSplitRowPlain, buildSplitBlobs, revOfRaw, combineSplitRaw, settingsFromRestoredObject, openSettingsRowAt, type SettingsObjectRef } from './settings/splitStorage';
 
 // The settings shape and its defaults live in userSettingsShape.ts; callers
 // keep importing them from here.
 export { checkedTaskBehavior, defaultSettings, toggleHiddenView, isShownInAll, withCredentialChanges, type CalendarSettings, type CheckedTaskBehavior, type CheckInSettings, type ImageSwitch, type SpaceSaverLevel, type UserSettings } from './userSettingsShape';
+export { trashPolicyNonce } from './settings/cache';

@@ -13,6 +13,7 @@ import type { ExtensionKeys } from './extensionKeys';
 import type { CustomThemes } from './customThemes';
 import type { CustomIcons } from './customIcons';
 import type { GraphViews } from './graphViews';
+import type { SmartViews } from './smartViews';
 import type { CalendarFeeds } from './calendarFeeds';
 import type { FormatBarSetting } from './formatBar';
 import type { DashboardSetting } from './dashboard/dashboardLayout';
@@ -252,6 +253,8 @@ export type UserSettings = {
    * editorMode, because it describes how somebody writes. Off by default.
    */
   typedSymbols: boolean;
+  /** Render clickable links in formatted notes without changing the saved text or destinations. */
+  showLinks: boolean;
   /**
    * Whether Connections lists link suggestions: notes on the same topic that
    * no link joins (`relatedNotes.ts`). Off, the Connections icon shows only
@@ -279,6 +282,12 @@ export type UserSettings = {
    * default; the window's "Don't ask again" box turns it off (#1158).
    */
   confirmLeakCheck: boolean;
+  /**
+   * Whether leak checks show at all: Check for leaks on a login, Check all
+   * and the Leaked filter. On by default, and a check still runs only when
+   * asked; off, the app never contacts the leak service (#1290).
+   */
+  leakChecks: boolean;
   /** The last check of every login for leaks, on every device; null before
    *  the first (`passwordLeaks.ts`). */
   leakResults: LeakResults | null;
@@ -578,6 +587,12 @@ export type UserSettings = {
    */
   graphViews: GraphViews;
   /**
+   * Named list searches (Smart Views): a name, a query and the pillar each
+   * opens. Merged per view at every sync point like `graphViews`, and sealed
+   * at rest, so names and queries never sit in plaintext storage.
+   */
+  smartViews: SmartViews;
+  /**
    * The calendars a person subscribes to (#619), one address per feed id.
    * Merged per feed at every sync point; sealed in the device cache, since
    * a private calendar address is a secret. Each device downloads them
@@ -634,24 +649,12 @@ export type UserSettings = {
    * on upgrade.
    */
   sidebarBrowse: 'tags' | 'folders';
-  /**
-   * How many items the user created IN the app, all pillars (every
-   * pillar is a note internally). createNote() is the only writer;
-   * the importer writes rows directly (import/apply.ts), so a mass
-   * import never advances this number. That is the point: milestone
-   * thresholds read this counter, never stats.totalNotes, so an
-   * imported archive cannot fire them on day one. Monotonic - merges
-   * take the larger value, and saveLocalSettings refuses to regress
-   * it (React state can hold a copy older than the last bump).
-   */
+  /** Only createNote advances milestones across all pillars, so imports never
+   *  trigger them. Merge and save keep the larger value even with stale React state. */
   notesCreated: number;
-  /**
-   * Milestone keys already celebrated for this account, e.g. `notes:25`.
-   * SYNCED, not per-device: the free plan allows two devices, and while
-   * this lived in localStorage every milestone re-fired the first time
-   * someone opened the app on their second device - the rating ask
-   * included. Union-merged, so it can only ever grow.
-   */
+  /** Calendar dates only. Before `since`, other devices can contribute their locally counted history. */
+  writingDays: { since: string; dates: string[] } | null;
+  /** Union across devices so a milestone or rating prompt fires once per account. */
   milestonesSeen: string[];
   /**
    * When this account first ran the app, ISO timestamp. Stamped on first
@@ -664,6 +667,12 @@ export type UserSettings = {
    * two devices stamping independently must settle on the first one.
    */
   firstSeenAt: string | null;
+  /**
+   * When this account first opened v1.0+, ISO timestamp. Oldest-wins like
+   * `firstSeenAt`. Used to schedule a single post-1.0 rating ask for existing
+   * accounts once they have used 1.0 for 7+ days and written on 3+ days.
+   */
+  launchFirstSeenAt: string | null;
   /**
    * Whether the user ever opened a link from the rating modal. Once true
    * the app never asks again - they did the thing we asked for, and a
@@ -786,11 +795,13 @@ export function defaultSettings(): UserSettings {
     taskDoneStamp: true,
     agentFolder: null,
     typedSymbols: false,
+    showLinks: true,
     linkSuggestions: true,
     dismissedSuggestions: [],
     confirmTrash: true,
     confirmArchive: true,
     confirmLeakCheck: true,
+    leakChecks: true,
     leakResults: null,
     spaces: true,
     spaceSlots: {},
@@ -837,6 +848,7 @@ export function defaultSettings(): UserSettings {
     customIcons: {},
     themeIcons: {},
     graphViews: {},
+    smartViews: {},
     calendarFeeds: {},
     formatBar: {},
     dashboard: {},
@@ -852,8 +864,10 @@ export function defaultSettings(): UserSettings {
     imagePhotoLocation: 'on',
     imageContactCeiling: 'on',
     notesCreated: 0,
+    writingDays: null,
     milestonesSeen: [],
     firstSeenAt: null,
+    launchFirstSeenAt: null,
     ratingDone: false,
     importPromptDismissed: false,
     clipperHintDismissed: false,
@@ -896,19 +910,9 @@ export function isShownInAll(s: Pick<UserSettings, 'hiddenInAll' | 'archivedInAl
   return key === 'archive' ? s.archivedInAll : !s.hiddenInAll.includes(key);
 }
 
-/**
- * The fields the security surfaces write: the PIN hash, the PIN wrap of the
- * phrase and the two lock switches. Those surfaces hand back a whole settings
- * object built from the copy they were rendered with, which can be older than
- * the cache by the time a PIN derivation or an OS prompt finishes. So the
- * surface also hands back that copy, and the caller applies only the
- * credential keys that DIFFER between the two: those are the surface's own
- * changes. Everything else, including a credential another device set in the
- * meantime, comes from the cache. Taking all nine keys from the result was
- * not enough: a PIN set on another device during a biometric prompt here was
- * overwritten by this device's stale nulls.
- */
-export const CREDENTIAL_FIELDS = [
+// A pull can land while a PIN derivation or biometric prompt is open.
+// The hash, iterations and wrap form one change. Each lock switch stands alone.
+export const PIN_GROUP = [
   'pinSalt',
   'pinHash',
   'pinIterations',
@@ -916,9 +920,19 @@ export const CREDENTIAL_FIELDS = [
   'pinWrapIV',
   'pinWrapCiphertext',
   'pinWrapIterations',
+] as const;
+
+export const CREDENTIAL_FIELDS = [
+  ...PIN_GROUP,
   'appLockEnabled',
   'biometricEnabled',
 ] as const;
+
+export function changedCredentials(base: UserSettings, next: UserSettings) {
+  const pinChanged = PIN_GROUP.some((key) => next[key] !== base[key]);
+  return CREDENTIAL_FIELDS.filter((key) =>
+    key === 'appLockEnabled' || key === 'biometricEnabled' ? next[key] !== base[key] : pinChanged);
+}
 
 export function withCredentialChanges(
   prev: UserSettings,
@@ -926,10 +940,8 @@ export function withCredentialChanges(
   next: UserSettings,
 ): UserSettings {
   const picked: Partial<UserSettings> = {};
-  for (const key of CREDENTIAL_FIELDS) {
-    if (next[key] !== base[key]) {
-      (picked as Record<string, unknown>)[key] = next[key];
-    }
+  for (const key of changedCredentials(base, next)) {
+    (picked as Record<string, unknown>)[key] = next[key];
   }
   return { ...prev, ...picked };
 }

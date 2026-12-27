@@ -55,7 +55,7 @@ export interface PasskeyParts {
 
 function isoOrNow(v: unknown): string {
   const at = typeof v === 'number' ? v : typeof v === 'string' ? Date.parse(v) : NaN;
-  return Number.isFinite(at) && at > 0 ? new Date(at).toISOString() : new Date().toISOString();
+  return at > 0 && at < 253_402_300_800_000 ? new Date(at).toISOString() : new Date().toISOString();
 }
 
 export class FilePasskeys {

@@ -21,8 +21,9 @@ export interface PendingUploads {
  * amber chip on attachment cards.
  */
 export function useBlobQuotaBlocked(uuid: string | null): boolean {
-  const [blocked, setBlocked] = useState(false);
+  const [blockedUuid, setBlockedUuid] = useState<string | null>(null);
   useEffect(() => {
+    setBlockedUuid(null);
     if (!uuid) return;
     const sub = liveQuery(async () => {
       const img = await db.imageDedup.where('uuid').equals(uuid).first();
@@ -30,12 +31,12 @@ export function useBlobQuotaBlocked(uuid: string | null): boolean {
       const row = img ?? att;
       return row?.pendingUpload === 1 && row?.quotaBlocked === 1;
     }).subscribe({
-      next: setBlocked,
-      error: () => setBlocked(false),
+      next: (blocked) => setBlockedUuid(blocked ? uuid : null),
+      error: () => setBlockedUuid(null),
     });
     return () => sub.unsubscribe();
   }, [uuid]);
-  return blocked;
+  return uuid !== null && blockedUuid === uuid;
 }
 
 /**

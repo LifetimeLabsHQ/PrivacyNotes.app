@@ -45,6 +45,7 @@
   "vaultNew": {
     "ariaLabel": "Novo item do cofre",
     "sshKey": "Chave SSH",
+    "custom": "Personalizado",
     "generator": "Gerador"
   },
   "totpAttach": {
@@ -89,18 +90,31 @@
     "bookmark": "Marcador",
     "clipPage": "Recortar página",
     "contact": "Contato",
-    "event": "Evento"
+    "event": "Evento",
+    "moreVaultItems": "Mais itens do Cofre",
+    "moreCanvases": "Mais telas",
+    "vaultItemsTitle": "Itens do Cofre",
+    "canvasesTitle": "Telas"
   },
   "vaultFilter": {
+    "ratingFailed": "Não foi possível verificar algumas senhas.",
+    "ratingPending": "Verificando a força das senhas",
+    "expiring": "Perto de vencer",
+    "http": "Sites HTTP",
+    "noCode": "Sem código ou passkey salvos aqui",
     "label": "Filtrar o Cofre por tipo",
     "all": "Todos",
     "logins": "Logins",
     "passkeys": "Passkeys",
+    "totp": "Códigos 2FA",
     "cards": "Cartões",
     "personas": "Personas",
     "identities": "Identidades",
     "keys": "Chaves",
     "wifi": "Redes Wi-Fi",
+    "custom": "Itens personalizados",
+    "softwareLicenses": "Licenças de software",
+    "healthChecks": "Verificações de segurança",
     "weak": "Senhas fracas",
     "leaked": "Senhas vazadas",
     "reused": "Senhas reutilizadas"
@@ -117,6 +131,9 @@
     "autoDelete": "Excluir automaticamente após 30 dias",
     "replacedTitle": "Cópias de notas excluídas"
   },
+  "smartViews": {
+    "title": "Visualizações inteligentes"
+  },
   "search": {
     "sortOptions": "Opções de ordenação e visão",
     "placeholderAll": "Buscar em tudo…",
@@ -129,7 +146,31 @@
     "placeholderEvents": "Buscar eventos…",
     "placeholderDrawings": "Buscar telas…",
     "resultCount_one": "{{formatted}} resultado",
-    "resultCount_other": "{{formatted}} resultados"
+    "resultCount_other": "{{formatted}} resultados",
+    "clearFilter": "Limpar o filtro {{filter}}",
+    "closeMatches": "Mostrando resultados próximos de “{{words}}”",
+    "modeLabel": "Modo de busca",
+    "modeSmart": "Inteligente",
+    "modeExact": "Exata",
+    "matchedByMeaning": "Encontrada pelo significado",
+    "filters": "Filtros",
+    "saveView": "Salvar visualização",
+    "editView": "Editar visualização",
+    "replaceAcross": "Substituir em várias notas",
+    "files": {
+      "title": "Buscar dentro de arquivos",
+      "saveFailed": "Não foi possível salvar sua preferência de busca em arquivos. Tente de novo.",
+      "clearFailed": "Não foi possível excluir o índice de arquivos. Ative e desative a busca em arquivos para tentar de novo.",
+      "desc": "Busca em PDFs guardados neste dispositivo e em textos extraídos de imagens e gravações enquanto esta opção estiver ativada. O índice de busca fica criptografado neste dispositivo. Ele ignora itens do Cofre, notas protegidas por PIN e seções protegidas. Desativar esta opção exclui o índice.",
+      "reading": "Lendo PDF {{current}} de {{total}}",
+      "searchable_one": "{{count}} arquivo pesquisável",
+      "searchable_other": "{{count}} arquivos pesquisáveis",
+      "none": "Ainda não há arquivos pesquisáveis neste dispositivo",
+      "pdfPage": "PDF · p. {{page}}",
+      "ocr": "OCR · {{name}}",
+      "ocrPicture": "OCR · imagem",
+      "transcript": "Transcrição · {{name}}"
+    }
   },
   "selection": {
     "countOf": "{{selected}} de {{total}} selecionados",
@@ -187,6 +228,7 @@
     "lists_other": "Listas",
     "tasks_one": "Tarefa",
     "tasks_other": "Tarefas",
+    "openTotal": "em aberto no total",
     "today": "Hoje"
   },
   "toast": {
@@ -194,8 +236,8 @@
     "imageError": "Erro de imagem: {{error}}",
     "uploadFailedFor": "Falha ao enviar \"{{filename}}\": {{error}}",
     "uploadsHeld": "Você atingiu o limite de envios de hoje. Suas imagens e arquivos estão seguros neste dispositivo e serão enviados depois de {{time}}.",
-    "importedSyncing_one": "{{count}} nota importada. Sincronizando…",
-    "importedSyncing_other": "{{count}} notas importadas. Sincronizando…",
+    "importedSyncing_one": "{{count}} item importado.",
+    "importedSyncing_other": "{{count}} itens importados.",
     "addedTag_one": "#{{tag}} adicionada a {{count}} item",
     "addedTag_other": "#{{tag}} adicionada a {{count}} itens",
     "restoreSummary": "Restaurado. {{added}} adicionadas, {{updated}} atualizadas, {{unchanged}} já atualizadas."
@@ -217,12 +259,14 @@
       "partial": "Parte do seu pagamento em cripto chegou. Envie o restante na página de pagamento antes que o link expire.",
       "ended": "Seu link de pagamento em cripto expirou antes que um pagamento completo chegasse.",
       "paid": "Seu pagamento em cripto foi confirmado. O Pro está ativo.",
+      "seatWaiting": "Aguardando seu pagamento de vagas em cripto. Suas vagas serão ativadas quando ele for confirmado.",
+      "seatSeen": "Pagamento em cripto de vagas recebido. Suas vagas serão ativadas quando a rede o confirmar, geralmente em até uma hora para Bitcoin.",
+      "seatPaid": "Seu pagamento em cripto de vagas foi confirmado. Suas novas vagas estão prontas em Configurações > Conta e sincronização.",
       "openPayment": "Página de pagamento"
     },
     "snapshotPaused": "O histórico de notas está pausado. Seu plano Pro parece inativo. Novas edições não serão registradas até o Pro ser restaurado.",
     "restorePro": "Restaurar Pro",
-    "storagePastDue": "O pagamento da sua assinatura de armazenamento falhou. Atualize seu cartão no Paddle para não perder a capacidade extra.",
-    "updateCard": "Atualizar cartão"
+    "storagePastDue": "O pagamento do seu armazenamento está vencido. Atualize sua forma de pagamento para manter o espaço extra."
   },
   "sidebar": {
     "collapse": "Recolher barra lateral"
@@ -247,6 +291,7 @@
     "selectFile": "Selecione um arquivo para visualizar",
     "uploadFiles": "Ou envie novos arquivos para seu cofre criptografado.",
     "selectNote": "Selecione uma nota ou crie uma nova.",
+    "selectVaultItem": "Selecione um item ou escolha {{action}} para adicionar um login, cartão ou chave.",
     "selectMarkdown": "Abra um arquivo Markdown para lê-lo aqui."
   },
   "zen": {
@@ -265,6 +310,8 @@
   },
   "editor": {
     "backToList": "Voltar à lista de notas",
+    "navigationHistory": "Histórico de navegação",
+    "removeVisit": "Remover esta visita",
     "pageNumber": "Página {{value}}",
     "backToGrid": "Voltar à grade",
     "closeSide": "Fechar este painel",
@@ -274,6 +321,7 @@
     "titlePlaceholderIdentity": "ex.: Pessoal",
     "titlePlaceholderWifi": "ex.: Wi-Fi de casa",
     "titlePlaceholderPersona": "ex.: Compras",
+    "titlePlaceholderLicense": "Nome do app ou software",
     "unlocked": "Desbloqueada",
     "lock": "Bloquear",
     "lockNow": "Bloquear agora",
@@ -283,7 +331,7 @@
     "unarchiveHint": "Mostrar nas suas listas de novo",
     "showFormatted": "Ver formatado",
     "splitView": "Visualização dividida",
-    "showSplitView": "Ver visualização dividida",
+    "showSplitView": "Mostrar visualização dividida",
     "hideSplitView": "Ocultar visualização dividida",
     "splitViewNeedsWidth": "Amplie a janela para ativar a visualização dividida",
     "swapSides": "Trocar os lados",
@@ -295,7 +343,9 @@
     "footerMore": "Opções de exibição",
     "footerDivider": "Linha divisória",
     "footerAlwaysShow": "Mostrar sempre",
+    "listTotals": "Totais da lista",
     "charCount": "Contagem de caracteres",
+    "taskProgress": "Progresso das tarefas",
     "undo": "Desfazer",
     "redo": "Refazer",
     "hide": "Ocultar",
@@ -318,7 +368,7 @@
     "shortcutDesc": "Abra isto a partir de outros apps.",
     "noteLinkDesc": "Crie um link para isto em outra nota.",
     "formatWebPage": "Página web",
-    "formatWord": "Documento Word",
+    "formatWord": "Word",
     "formatPrint": "Imprimir",
     "formatPicture": "Imagem",
     "formatVector": "Vetor",
@@ -326,6 +376,7 @@
     "printTitle": "Imprimir / Salvar como PDF",
     "burnTitle": "Compartilhar e Queimar Após Ler",
     "burnDesc": "Link de uso único que se autodestrói.",
+    "drawingPngLimit": "O PNG permite até {{size}} px por lado. Escolha SVG para o tamanho completo.",
     "drawingExportBackground": "Incluir fundo",
     "drawingExportDarkMode": "Cores escuras",
     "formatJson": "JSON"
@@ -407,6 +458,10 @@
   "personaTrash_other": "{{name}} é usada por {{count}} logins: {{logins}}. Eles mantêm todos os dados; só os vínculos são removidos. Restaure {{name}} da Lixeira e os vínculos voltam.",
   "personaTrashMore": "mais {{count}}",
   "bulkTrash": {
+    "checked_one": "Excluir <highlight>{{count}} item marcado</highlight>? Mova-o para a lixeira para restaurá-lo depois, ou exclua-o para sempre.",
+    "checked_other": "Excluir <highlight>{{count}} itens marcados</highlight>? Mova-os para a lixeira para restaurá-los depois, ou exclua-os para sempre.",
+    "hidden_one": "{{count}} item marcado está fora do filtro atual.",
+    "hidden_other": "{{count}} itens marcados estão fora do filtro atual.",
     "body_one": "Excluir <highlight>{{count}} item</highlight>? Mova-o para a lixeira para restaurá-lo depois, ou exclua-o para sempre.",
     "body_other": "Excluir <highlight>{{count}} itens</highlight>? Mova-os para a lixeira para restaurá-los depois, ou exclua-os para sempre.",
     "confirm": "Mover para a Lixeira",
@@ -425,6 +480,7 @@
   },
   "tagConfirm": {
     "mergeTitle": "Mesclar etiquetas",
+    "exactSpelling": "Várias etiquetas correspondem. Digite a etiqueta exatamente como ela aparece na barra lateral.",
     "mergeConfirm": "Mesclar",
     "mergeBody_one": "A etiqueta <highlight>“{{targetTag}}”</highlight> já existe. Mesclar <highlight>{{count}} nota</highlight> atualmente com a etiqueta “{{tag}}” nela?",
     "mergeBody_other": "A etiqueta <highlight>“{{targetTag}}”</highlight> já existe. Mesclar <highlight>{{count}} notas</highlight> atualmente com a etiqueta “{{tag}}” nela?",
@@ -465,7 +521,7 @@
     "relatedMention": "Menciona {{name}}",
     "meaningDoor": "Conexões inteligentes: encontre notas com o mesmo significado, com IA offline",
     "meaningDoorNo": "Não mostrar novamente",
-    "meaningDoorHidden": "Oculto em todas as notas. As Conexões inteligentes continuam em Configurações > Downloads > Plugins.",
+    "meaningDoorHidden": "Oculto em todas as notas. As Conexões inteligentes continuam em Configurações > Apps e plugins > Gerenciar plugins.",
     "hideSuggestions": "Ocultar conexões sugeridas",
     "notRelated": "Não relacionada",
     "notRelatedDone": "Não será mais sugerida",
@@ -595,7 +651,7 @@
     "to": "Para",
     "saveAsNote": "Salvar como nova nota",
     "needPair": "Baixar {{language}} · {{size}}",
-    "noModel": "Este idioma ainda não pode ser traduzido.",
+    "noModel": "A tradução não está disponível para este idioma.",
     "nothing": "Esta nota não tem palavras para traduzir.",
     "turnOn": "Ativar {{language}}",
     "failed": "Não foi possível traduzir esta nota. Tente novamente.",
@@ -700,6 +756,7 @@
     "dismissedToast": "Sugestão ocultada entre “{{source}}” e “{{target}}”",
     "showMoreRows": "Mostrar mais {{count}}",
     "townsLoadFailed": "Não foi possível carregar a lista de cidades offline.",
+    "placesMapFailed": "Não foi possível carregar o mapa. Verifique sua conexão e tente de novo.",
     "lockLayout": "Bloquear layout",
     "unlockLayout": "Desbloquear layout",
     "layoutLocked": "Bloqueado",
@@ -742,7 +799,7 @@
     "searchPlaceholder": "Filtrar modelos…",
     "freeUsage": "{{used}} de {{limit}} grátis",
     "createsLabel": "Cria",
-    "defaultForType": "Padrão para novo {{type}}",
+    "defaultForType": "Padrão ao criar {{type}}",
     "setAsDefault": "Definir como padrão para {{type}}",
     "removeDefault": "Remover como padrão",
     "defaultTitleLabel": "Título do novo item",
@@ -868,7 +925,7 @@
       "bgLines": "Linhas de grade",
       "bgCross": "Cruzes",
       "bgNone": "Em branco",
-      "minimap": "Mostrar ou ocultar minimapa",
+      "minimap": "Alternar minimapa",
       "fitView": "Ajustar a tela",
       "editSelected": "Editar selecionados",
       "lockDrag": "Travar posição",
@@ -908,15 +965,15 @@
       "spatialSection": "Quadros e diagramas",
       "edit": "Editar o texto do nó",
       "arrows": "Mover entre nós",
-      "delete": "Excluir os itens selecionados",
-      "duplicate": "Duplicar os cartões selecionados",
+      "delete": "Excluir itens selecionados",
+      "duplicate": "Duplicar cartões selecionados",
       "copyPaste": "Copiar ou colar os cartões selecionados",
       "undo": "Desfazer alteração",
       "redo": "Refazer alteração",
       "lasso": "Selecionar vários cartões com uma caixa",
       "quickSwitcher": "Seletor rápido",
       "help": "Mostrar esta ajuda",
-      "escape": "Concluir a edição ou fechar o painel"
+      "escape": "Concluir edição ou fechar painel"
     },
     "preset": {
       "mindRoot": "Ideia central",

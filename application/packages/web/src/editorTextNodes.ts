@@ -8,34 +8,10 @@ import { OrderedList } from '@tiptap/extension-ordered-list';
 import { getHTMLFromFragment, mergeAttributes } from '@tiptap/core';
 import { Fragment, type Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { KEY_OS } from './shortcutMatch';
-import { serializeAlignedBlock } from './editorAlignment';
+import { needsQuotedFontBlock } from './editorTextStyle';
+import { keepInnerRuns, serializeAlignedBlock } from './editorAlignment';
 import { detectDeviceOs } from './deviceFingerprint';
 
-/**
- * Paragraph with the markdown spec declared the TipTap 3 way, so empty
- * paragraphs survive the markdown round-trip.
- *
- * The default prosemirror-markdown paragraph serializer outputs
- * nothing for empty paragraphs - closeBlock just adds the standard
- * "\n\n" separator, which is indistinguishable from a normal
- * paragraph break. On re-parse, the empty paragraph vanishes.
- *
- * Fix: serialize empty paragraphs as `&nbsp;` so markdown-it
- * creates a paragraph node with NBSP content. The NbspParagraphCleaner
- * plugin strips the NBSP back to a truly empty paragraph on load.
- *
- * HISTORY: before TipTap 3 this spec was monkey-patched into StarterKit's
- * paragraph extension from an onCreate hook. TipTap 3's Extension exposes
- * `storage` as a getter that spreads addStorage() into a FRESH object on
- * every access, so writes to it became silent no-ops and the patch died
- * without a trace (caught 2026-07-16 when empty paragraphs stopped
- * round-tripping in the v3 verification note). Owning the extension and
- * declaring the spec in addStorage is the supported mechanism on both
- * majors; StarterKit registers `paragraph: false` so this is the only
- * paragraph in the schema.
- *
- * Fix: GitHub #101 (empty line spacing removed after reopening notes)
- */
 function breaksOnly(node: ProseMirrorNode): boolean {
   let only = node.childCount > 0;
   node.forEach((child) => {
@@ -60,21 +36,14 @@ function breaksOnly(node: ProseMirrorNode): boolean {
  * Inline code is left alone: its text is copied out exactly as written.
  */
 const LEADING_INDENT = /^[ \u00a0]+/;
-const INNER_RUN = /[ \u00a0]{2,}/g;
-
-function keepInnerRuns(child: ProseMirrorNode, text: string): ProseMirrorNode {
-  if (child.marks.some((m) => m.type.spec.code)) return child.type.schema.text(text, child.marks);
-  const kept = text.replace(INNER_RUN, (run) => ' ' + '\u00a0'.repeat(run.length - 1));
-  return child.type.schema.text(kept, child.marks);
-}
-
 function renderIndentedInline(state: any, node: ProseMirrorNode): void {
   let lead = 0;
   let lineStart = true;
   const children: ProseMirrorNode[] = [];
   node.forEach((child, _offset, index) => {
     if (child.isText) {
-      const run = lineStart ? LEADING_INDENT.exec(child.text!)?.[0].length ?? 0 : 0;
+      const code = child.marks.some((mark) => mark.type.spec.code);
+      const run = lineStart && !code ? LEADING_INDENT.exec(child.text!)?.[0].length ?? 0 : 0;
       if (run > 0) {
         if (index === 0) lead = run;
         else children.push(child.type.schema.text('\u00a0'.repeat(run), child.marks));
@@ -93,7 +62,7 @@ function renderIndentedInline(state: any, node: ProseMirrorNode): void {
   // flush, and its whitespace trim would otherwise eat the `> ` prefix and
   // save a callout's first body line outside the callout.
   state.write('&nbsp;'.repeat(lead));
-  state.renderInline(node.copy(Fragment.fromArray(children)));
+  renderInlineWithBadges(state, node.copy(Fragment.fromArray(children)));
 }
 
 /**
@@ -108,6 +77,10 @@ function renderIndentedInline(state: any, node: ProseMirrorNode): void {
 const PHONE_PARAGRAPH_TAG = 'pn-p';
 const PHONE_OS = new Set(['Android', 'iPhone', 'iPad']);
 
+// Markdown collapses empty paragraphs into block separators. The &nbsp;
+// placeholder survives until NbspParagraphCleaner removes it on load.
+// TipTap returns fresh storage on each access, so the serializer belongs
+// in addStorage() with StarterKit's paragraph disabled.
 export const ParagraphWithMarkdown = Paragraph.extend({
   parseHTML() {
     return [...(this.parent?.() ?? []), { tag: PHONE_PARAGRAPH_TAG }];
@@ -140,7 +113,7 @@ export const ParagraphWithMarkdown = Paragraph.extend({
     return {
       markdown: {
         serialize(state: any, node: any, parent: any, index: number) {
-          if (serializeAlignedBlock(state, node, parent, index)) return;
+          if (serializeAlignedBlock(state, node, parent, index, needsTextBlockHtml(node, parent))) return;
           // The empty line kept in front of the footnote section is the
           // editor's, not the note's: it writes nothing.
           // `parent` is a Fragment when a copy serializes a selection.
@@ -167,6 +140,8 @@ export const ParagraphWithMarkdown = Paragraph.extend({
           // block follows it. A load collapses that newline; a paste keeps
           // whitespace and would turn it into a line break at the end of the item.
           updateDOM(element: HTMLElement) {
+            // ProseMirror collapses runs of spaces unless the DOM marks them as preformatted.
+            element.querySelectorAll<HTMLElement>('code:not(pre code)').forEach((code) => { code.style.whiteSpace = 'pre'; });
             element.querySelectorAll('li').forEach((item) => {
               item.childNodes.forEach((child) => {
                 const next = child.nextSibling;
@@ -243,50 +218,43 @@ export const HardBreakWithMarkdown = HardBreak.extend({
 const ENTITY = /&(?=#\d+;|#x[0-9a-f]+;|[a-z][a-z0-9]*;)/gi;
 const ALNUM = /[A-Za-z0-9]/;
 
-/** Whether `inlineMathRule` (editorInlineSyntax.ts) opens a formula at the `$` at `i`: its guards, read on the escaped line. */
-function opensInlineMath(s: string, i: number): boolean {
-  const start = i + 1;
-  if (s[start] === undefined || s[start] === '$' || /\s/.test(s[start]!)) return false;
-  let end = s.indexOf('$', start);
-  while (end >= 0 && s[end - 1] === '\\') end = s.indexOf('$', end + 1);
-  return end > start && !/\s/.test(s[end - 1]!) && !/\d/.test(s[end + 1] ?? '');
-}
-
-/** Whether `spoilerRule` (editorSpoiler.ts) opens a spoiler at the `||` at `i`: its guards, read on the escaped line. */
-function opensSpoiler(s: string, i: number): boolean {
-  if (i > 0 && /[|\\]/.test(s[i - 1]!)) return false;
-  const start = i + 2;
-  if (s[start] === undefined || /[\s|]/.test(s[start]!)) return false;
-  const end = s.indexOf('||', start);
-  return end >= 0 && !/[\s\\]/.test(s[end - 1]!) && s[end + 2] !== '|';
-}
-
-/**
- * Escape the opening `$` of each pair the inline math rule would read, and
- * the opening `||` of each pair the spoiler rule would read, walking the line
- * as markdown-it does, so `from $5$ to $10$` and `||1234||` read back as text
- * while a lone `$5`, `Total $5 and $10` and `a || b` stay as they are. Every
- * backslash in `s` already starts an escape (the escapes above double a typed
- * one), so it is skipped with the character it escapes. An escape can make an
- * earlier delimiter open (`$a $b$`: once the `$` of `$b$` is escaped, the
- * first `$` pairs with the last), so the walk starts over after each one and
- * ends when the line opens nothing. A table cell escapes
- * its own pipes afterwards (`escapeCellPipes` in editorTables.ts), so the
- * spoiler escape is left out there. The rules read the whole paragraph and
- * this only one text node, so a pair split across a mark is not seen.
- */
+// Escaping a delimiter can expose another pair to its left. Keep pending
+// openers until a closer consumes them or a literal delimiter blocks them.
+// A table cell escapes its own pipes later in escapeCellPipes.
 function escapeSyntaxPairs(s: string, spoilers: boolean): string {
+  if (!s.includes('$') && !(spoilers && s.includes('||'))) return s;
+  const math: number[] = [];
+  const pipes: number[] = [];
+  const escape = new Set<number>();
   for (let i = 0; i < s.length; i++) {
-    if (s[i] === '\\') i++;
-    else if (s[i] === '$' && opensInlineMath(s, i)) {
-      s = s.slice(0, i) + '\\' + s.slice(i);
-      i = -1;
-    } else if (spoilers && s[i] === '|' && s[i + 1] === '|' && opensSpoiler(s, i)) {
-      s = s.slice(0, i) + '\\|\\|' + s.slice(i + 2);
-      i = -1;
+    if (s[i] === '\\') {
+      i++;
+    } else if (s[i] === '$') {
+      if (i > 0 && !/[\s\\]/.test(s[i - 1]!) && !/\d/.test(s[i + 1] ?? '')) {
+        // Adjacent dollars cannot pair until the second one is escaped.
+        // A dollar following a backslash can open, but earlier openers skip it.
+        const skipped = math[math.length - 1] === i - 1 && s[i - 2] === '\\';
+        if (skipped) math.pop();
+        while (math.length && math[math.length - 1]! < i - 1) escape.add(math.pop()!);
+        if (skipped) math.push(i - 1);
+      }
+      if (!/\s/.test(s[i + 1] ?? ' ')) math.push(i);
+      else if (s[i - 1] !== '\\') math.length = 0;
+    } else if (spoilers && s[i] === '|' && s[i + 1] === '|') {
+      if (i > 0 && !/[\s\\]/.test(s[i - 1]!) && s[i + 2] !== '|') {
+        while (pipes.length) {
+          const at = pipes.pop()!;
+          escape.add(at);
+          escape.add(at + 1);
+        }
+      }
+      if (!/[|\\]/.test(s[i - 1] ?? '') && !/[\s|]/.test(s[i + 2] ?? ' ')) pipes.push(i);
+      else pipes.length = 0;
+      i++;
     }
   }
-  return s;
+  if (!escape.size) return s;
+  return s.replace(/[$|]/g, (char, at: number) => escape.has(at) ? '\\' + char : char);
 }
 
 function escapeMarkdownText(str: string, startOfLine: boolean, inTable = false): string {
@@ -317,6 +285,10 @@ export const TextWithMarkdown = Text.extend({
         // block: without the line-start escapes, `1. `, `- ` or `---` typed
         // after Shift+Enter reads back as a list or a heading.
         serialize(state: any, node: ProseMirrorNode, parent: ProseMirrorNode, index: number) {
+          if (state.inAutolink) {
+            state.text(node.text!, false);
+            return;
+          }
           const afterBreak = index > 0 && parent.child(index - 1).type.name === 'hardBreak';
           const lines = node.text!.split('\n');
           for (let i = 0; i < lines.length; i++) {
@@ -332,6 +304,63 @@ export const TextWithMarkdown = Text.extend({
     };
   },
 });
+
+const HTML_TEXT_CONTAINERS = new Set(['doc', 'blockquote', 'callout', 'columnsCol']);
+const HTML_TEXT_MARKS = new Set(['bold', 'italic', 'strike', 'underline', 'subscript', 'superscript', 'textStyle', 'code']);
+const START_PUNCTUATION = /^[\p{P}\p{S}]/u;
+const END_PUNCTUATION = /[\p{P}\p{S}]$/u;
+const START_WORD = /^[^\s\p{P}\p{S}]/u;
+const END_WORD = /[^\s\p{P}\p{S}]$/u;
+
+// Next to a word, Markdown moves an emphasis delimiter past the colon
+// or bracket of a badge. Use paired tags for that mark in this block so
+// the badge token and the surrounding word both survive the next load.
+export function renderInlineWithBadges(state: {
+  marks: Record<string, unknown>;
+  renderInline(node: ProseMirrorNode): void;
+}, node: ProseMirrorNode): void {
+  const marks = state.marks;
+  for (let i = 0; i < node.childCount; i++) {
+    const badge = node.child(i);
+    if (badge.type.name !== 'inlineBadge') continue;
+    const before = node.maybeChild(i - 1);
+    const after = node.maybeChild(i + 1);
+    for (const mark of badge.marks) {
+      const name = mark.type.name;
+      const tag = name === 'italic' ? 'em' : name === 'bold' ? 'strong' : name === 'strike' ? 's' : null;
+      if (!tag) continue;
+      if ((before && !mark.isInSet(before.marks) && END_WORD.test(before.text ?? '')) ||
+          (after && !mark.isInSet(after.marks) && START_WORD.test(after.text ?? ''))) {
+        if (state.marks === marks) state.marks = { ...marks };
+        state.marks[name] = { open: `<${tag}>`, close: `</${tag}>`, mixable: true };
+      }
+    }
+  }
+  try { state.renderInline(node); } finally { state.marks = marks; }
+}
+
+function needsTextBlockHtml(node: ProseMirrorNode, parent?: ProseMirrorNode): boolean {
+  // The standalone list reader only recognizes HTML paragraphs with alignment.
+  if (!parent?.type || !HTML_TEXT_CONTAINERS.has(parent.type.name)) return false;
+  let needsHtml = false;
+  for (let i = 0; i < node.childCount; i++) {
+    const run = node.child(i);
+    if (!run.isText || run.marks.some((mark) => !HTML_TEXT_MARKS.has(mark.type.name))) return false;
+    if (run.marks.some((mark) => mark.type.name === 'textStyle' && needsQuotedFontBlock(mark.attrs.fontFamily))) {
+      needsHtml = true;
+    }
+    const bold = run.marks.find((mark) => mark.type.name === 'bold');
+    if (!bold) continue;
+    const before = node.maybeChild(i - 1);
+    const after = node.maybeChild(i + 1);
+    // A Markdown delimiter cannot flank punctuation on the word side.
+    if (before && !bold.isInSet(before.marks) && END_WORD.test(before.text ?? '')
+      && START_PUNCTUATION.test(run.text!.trimStart())) needsHtml = true;
+    if (after && !bold.isInSet(after.marks) && START_WORD.test(after.text ?? '')
+      && END_PUNCTUATION.test(run.text!.trimEnd())) needsHtml = true;
+  }
+  return needsHtml;
+}
 
 /**
  * Heading with the same alignment-aware markdown spec as the paragraph above.
@@ -358,10 +387,10 @@ export const HeadingWithMarkdown = Heading.extend({
     return {
       markdown: {
         serialize(state: any, node: any, parent: any, index: number) {
-          if (serializeAlignedBlock(state, node, parent, index)) return;
+          if (serializeAlignedBlock(state, node, parent, index, needsTextBlockHtml(node, parent))) return;
           state.write(state.repeat('#', node.attrs.level) + ' ');
           const contentStart = state.out.length;
-          state.renderInline(node);
+          renderInlineWithBadges(state, node);
           // CommonMark treats a trailing `#` run after space or tab (or
           // filling the line after the opening `## `) as an optional closing
           // sequence and drops it. Escaping the first `#` keeps it literal.

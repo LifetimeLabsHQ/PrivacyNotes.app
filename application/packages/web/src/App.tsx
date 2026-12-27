@@ -22,10 +22,11 @@ import {
 import { shouldPromptForAppLock, markAppUnlocked, clearPinUnlock, hasDuressPin, hasPin, holdPinWrapUpgrade } from './pin';
 import { executeDuressWipe, setLiveDuressHandle } from './duressWipe';
 import { clearPin, phraseMatches } from './pinRecovery';
-import { phraseOwnsThisDevice } from './authStorage';
+import { signedOutSince, type SignInStamp } from './liveSignIn';
+import { currentOwner, phraseOwnsThisDevice, readOwnerMirror } from './authStorage';
 import { phraseSignsFor } from './identity';
 import { clearManualLock, lockCurtainIsStale, lockReloadKeptReminders, manualLockArmed, startReLockWatch } from './appReLock';
-import { lockReloadHeld, lockReloadsPage, reloadForLock } from './lockReload';
+import { dropPendingTotpAsync as dropPendingTotp, lockReloadHeld, lockReloadsPage, reloadForLock } from './lockReload';
 import { exitWritesRun, flushEditorsForExit, tabEditWaits } from './flushStash';
 import { keepSentForReload, syncPassRunning } from './sync';
 import { startAppIcon } from './appIcon';
@@ -41,7 +42,7 @@ import { isDemoMode } from './demo';
 import { hasLocalOnlyVault, hasUnsyncedLocalVault, isLocalOnly, isUnsyncedLocalVault } from './localOnly';
 import { reopenDb } from './db';
 import { detectPlatform, isOpenLinkModifier } from './devices';
-import { isApexHost, usesOfficialServer } from './hosts';
+import { isApexHost, isBetaHost, usesOfficialServer } from './hosts';
 import { isTouchPointer } from './useIsMobile';
 import { readLinkModifier } from './theme';
 import { isComputerBrowser, peekPendingShortcut } from './noteShortcut';
@@ -53,7 +54,9 @@ import { applyMarketingSeo } from './seo';
 import i18n from './i18n';
 import { stopAllJobs } from './plugins/jobs';
 import { closePluginSheet } from './plugins/pluginDoors';
+import { runLockWipes } from './lockWipe';
 import { createBootRoute, prefetchChunk } from './chunkLoad';
+import { installVimWipeTriggers } from './vim/vimWipe';
 
 /** Native (Tauri) apps never show the marketing page; see LandingPage. */
 const IS_DESKTOP = detectPlatform() !== 'web';
@@ -189,6 +192,16 @@ export default function App() {
     }
   }, [marketingSlug, auth.status]);
 
+  useEffect(() => {
+    if (
+      (auth.status === 'authenticated' || auth.status === 'device_limit_reached') &&
+      (import.meta.env.DEV || isBetaHost()) &&
+      window.location.pathname.replace(/\/+$/, '') === '/app'
+    ) {
+      window.history.replaceState(null, '', '/');
+    }
+  }, [auth.status]);
+
   // Marketing pages own their localized SEO (title, description, canonical,
   // hreflang, html lang); the authenticated app just uses the short brand title.
   useEffect(() => {
@@ -266,6 +279,38 @@ export default function App() {
     return shouldPromptForAppLock(settings.appLockTimeoutMinutes);
   });
 
+  useEffect(() => {
+    const end = () => void dropPendingTotp('signedOut');
+    window.addEventListener('pn-sign-in-ended', end);
+    return () => window.removeEventListener('pn-sign-in-ended', end);
+  }, []);
+  useEffect(() => {
+    if (!locked && auth.status !== 'loading' && auth.status !== 'authenticated') void dropPendingTotp('signedOut');
+  }, [auth.status, locked]);
+
+  useEffect(() => {
+    const platform = detectPlatform();
+    if ((platform !== 'ios' && platform !== 'android') || isDemoMode()) return;
+    let live = true;
+    let stopCatalog: (() => void) | undefined;
+    let stopWidgets: (() => void) | undefined;
+    // Blocked auth states hide vault surfaces even when App Lock is off; exclude
+    // 'loading' so a normal cold boot does not wipe valid widgets or catalog.
+    const blockedAuth = auth.status === 'phrase_replaced' || auth.status === 'device_limit_reached';
+    const hidden = () => locked || blockedAuth || manualLockArmed() || loadLocalSettings().appLockEnabled;
+    if (platform === 'ios') void import('./useShareInbox').then(m => {
+      if (live) stopCatalog = m.watchShareCatalogClear(hidden);
+    }).catch(() => {});
+    void import('./mobileWidgets').then(m => {
+      if (live) stopWidgets = m.watchWidgetClear(hidden, () => m.isBlockedWidgetAuth(auth.status));
+    }).catch(() => {});
+    return () => {
+      live = false;
+      stopCatalog?.();
+      stopWidgets?.();
+    };
+  }, [locked, auth.status]);
+
   // Push the device-local capture block (and phone app-switcher cover) at boot
   // so native state matches this device's stored switch, off included.
   useEffect(() => {
@@ -302,9 +347,11 @@ export default function App() {
   const lockedNow = useRef(locked);
   lockedNow.current = locked;
   useEffect(() => {
-    if (locked || auth.status !== 'authenticated') return;
+    if (locked || (auth.status !== 'authenticated' && auth.status !== 'phrase_replaced' && auth.status !== 'device_limit_reached')) return;
     return startReLockWatch((away) => {
+      void dropPendingTotp('lock');
       if (!lockReloadsPage()) {
+        lockedNow.current = true;
         setLocked(true);
         return;
       }
@@ -350,6 +397,13 @@ export default function App() {
     }
   }, [locked]);
 
+  // Search-by-meaning passages and other session-only caches clear at a lock.
+  useEffect(() => {
+    if (locked) {
+      runLockWipes();
+    }
+  }, [locked]);
+
   // The lock screen replaces the notes view and its reminder timer: ring the
   // view's last plan from here while the lock is up. A dynamic
   // import keeps it off the boot path; a plan exists only after the notes
@@ -369,6 +423,8 @@ export default function App() {
   // mark is one key for the whole browser: only a tab that was locked clears
   // it, or a reload of the locked tab opens with no PIN.
   const lockedBefore = useRef(locked);
+  // The lock's clearPinUnlock wipes vim's memory too (spec 6.5, "Wiping").
+  useEffect(installVimWipeTriggers, []);
   useEffect(() => {
     const leftTheLock = lockedBefore.current && !locked;
     lockedBefore.current = locked;
@@ -383,6 +439,8 @@ export default function App() {
   // again on the wrap change below.
   const authStatusRef = useRef(auth.status);
   authStatusRef.current = auth.status;
+  const forceSignOutRef = useRef(forceSignOut);
+  forceSignOutRef.current = forceSignOut;
   useEffect(() => {
     if (locked && lockCurtainIsStale(auth.status)) setLocked(false);
   }, [locked, auth.status]);
@@ -400,7 +458,7 @@ export default function App() {
       if (wiping || !(await removedWhileLocked(supabase)) || gone || wiping) return;
       wiping = true;
       const live = authStatusRef.current === 'authenticated';
-      await wipeRemovedWhileLocked(live ? () => forceSignOut('device revoked') : null);
+      await wipeRemovedWhileLocked(live ? () => forceSignOutRef.current('device revoked') : null);
       // The doors are gone with the wipe; a start from nothing shows the
       // signed-out screen.
       if (!live) window.location.reload();
@@ -446,9 +504,9 @@ export default function App() {
   // The post-unlock sign-in state, rendered by LockScreen. The lock holds
   // until the sign-in resolves, with a retry: a fire-and-forget sign-in lets a
   // transient failure land a user who just proved their PIN on the signed-out
-  // page. The phrase sits in a ref for the retry only, cleared on success.
+  // page. The retry holds the phrase only until success, cancel or timeout.
   const [unlockSignIn, setUnlockSignIn] = useState<'idle' | 'busy' | 'error'>('idle');
-  const unlockPhraseRef = useRef<string | null>(null);
+  const unlockPhraseRef = useRef<{ phrase: string; startedAt?: SignInStamp } | null>(null);
   // Held beside the phrase so the retry button keeps the intent.
   const unlockRecoverRef = useRef(false);
 
@@ -477,13 +535,13 @@ export default function App() {
     holdPinWrapUpgrade({ blob, replaced });
   }
 
-  async function runUnlockSignIn(phrase: string) {
+  async function runUnlockSignIn(phrase: string, startedAt?: SignInStamp) {
     setUnlockSignIn('busy');
     // No Turnstile widget here, so no captchaToken: if the link-pubkey gate
     // demands one on this rare path, fall through to onboarding, which has it.
     // An unlock is no sign-in made by hand: a device the owner removed is
     // signed out, not brought back (register-device `reactivate`).
-    const result = await signInWithPhrase(phrase, isTrustedDevice(), false, undefined, false);
+    const result = await signInWithPhrase(phrase, isTrustedDevice(), false, undefined, false, startedAt);
     if (result.ok) {
       if (unlockRecoverRef.current) await applyPinRecovery(phrase);
       unlockPhraseRef.current = null;
@@ -513,7 +571,7 @@ export default function App() {
    * says only that the words are well formed, never whose they are. Answers
    * false when the phrase does not belong to the session behind the lock.
    */
-  async function handleLockScreenUnlock(phrase: string, recover = false): Promise<boolean> {
+  async function handleLockScreenUnlock(phrase: string, recover = false, startedAt?: SignInStamp): Promise<boolean> {
     // The lock screen is not a sign-in screen: the phrase must be the one of
     // the account behind the lock, refused before any side effect. A re-lock
     // compares the live phrase; a cold start checks the owner marker, which is
@@ -522,19 +580,28 @@ export default function App() {
     // A replaced phrase, or a cold start the local check refuses, asks the server.
     const localOnly = (await hasLocalOnlyVault()) || (await hasUnsyncedLocalVault());
     const onlineCheck = !localOnly;
-    const belongsHere =
-      auth.status === 'authenticated'
+    // At the device limit a pending switch still has the prior account's local doors.
+    const retained = auth.status === 'device_limit_reached' && auth.priorOwner;
+    const stillRetained = async () => {
+      const owner = currentOwner();
+      if (owner !== null) return owner === retained;
+      const mirror = await readOwnerMirror();
+      return (currentOwner() ?? mirror) === retained;
+    };
+    const belongsHere = retained
+      ? await phraseSignsFor(phrase, retained, onlineCheck) && await stillRetained()
+      : auth.status === 'authenticated' || auth.status === 'device_limit_reached'
         ? phraseMatches(phrase, auth.phrase)
         : auth.status === 'phrase_replaced' && auth.pubkey !== null
           ? await phraseSignsFor(phrase, auth.pubkey, onlineCheck)
           : await phraseOwnsThisDevice(phrase, onlineCheck);
-    if (!belongsHere) return false;
+    if (!belongsHere || (startedAt && signedOutSince(startedAt))) return false;
     markAppUnlocked();
     unlockRecoverRef.current = recover;
     // The curtain was up over the screen of a replaced phrase: lift it, and
     // that screen asks for the new phrase. Opening the vault with the
     // replaced one would only meet the change again.
-    if (auth.status === 'phrase_replaced') {
+    if (auth.status === 'phrase_replaced' || auth.status === 'device_limit_reached') {
       setLocked(false);
       return true;
     }
@@ -547,7 +614,7 @@ export default function App() {
     // start has no session; render the notes already on this disk, then
     // establish the session. A revoked device is still caught by the heartbeat
     // on the first sync, the trade `tryFastBoot` makes on every normal boot.
-    if (await unlockLocally(phrase)) {
+    if (await unlockLocally(phrase, startedAt)) {
       // Before the sign-in, not after: it reads app lock's armed state to
       // decide whether to write the phrase back at rest, and after a
       // recovery the lock is off and that write is the right one.
@@ -560,7 +627,7 @@ export default function App() {
       // persist while the lock is armed, so this cannot write the phrase
       // back to disk and undo the lock. Local-only vaults stay offline.
       if (!localOnly && !isLocalOnly() && !isUnsyncedLocalVault()) {
-        void signInWithPhrase(phrase, isTrustedDevice(), false, undefined, false);
+        void signInWithPhrase(phrase, isTrustedDevice(), false, undefined, false, startedAt);
       }
       return true;
     }
@@ -570,7 +637,7 @@ export default function App() {
       // vault or strand an offline user on a network error screen. Retry
       // once after reopening Dexie.
       try { await reopenDb(); } catch { /* ignore */ }
-      if (await unlockLocally(phrase)) {
+      if (await unlockLocally(phrase, startedAt)) {
         if (recover) await applyPinRecovery(phrase);
         unlockPhraseRef.current = null;
         setUnlockSignIn('idle');
@@ -581,8 +648,8 @@ export default function App() {
     }
     // Nothing local to render (a wiped or brand-new device), so the
     // network sign-in is the only door.
-    unlockPhraseRef.current = phrase;
-    void runUnlockSignIn(phrase);
+    unlockPhraseRef.current = { phrase, startedAt };
+    void runUnlockSignIn(phrase, startedAt);
     return true;
   }
 
@@ -656,13 +723,18 @@ export default function App() {
         // lock off). The notes are already open behind it; this is the same
         // UI-only gate as the idle re-lock.
         // Over the screen of a replaced phrase too: it opens no notes.
-        onPinVerified={auth.status === 'authenticated' || auth.status === 'phrase_replaced' ? () => { markAppUnlocked(); setLocked(false); } : undefined}
+        onPinVerified={auth.status === 'authenticated' || auth.status === 'phrase_replaced' || auth.status === 'device_limit_reached' ? () => { markAppUnlocked(); setLocked(false); } : undefined}
         onWrapUpgraded={applyPinWrapUpgrade}
         onPendingPhraseChange={finishPhraseChangeWithPin}
         onDuress={() => executeDuressWipe()}
         signInState={unlockSignIn}
+        onCancelSignIn={() => {
+          unlockPhraseRef.current = null;
+          unlockRecoverRef.current = false;
+          setUnlockSignIn('idle');
+        }}
         onRetrySignIn={() => {
-          if (unlockPhraseRef.current) void runUnlockSignIn(unlockPhraseRef.current);
+          if (unlockPhraseRef.current) void runUnlockSignIn(unlockPhraseRef.current.phrase, unlockPhraseRef.current.startedAt);
         }}
       />
     );

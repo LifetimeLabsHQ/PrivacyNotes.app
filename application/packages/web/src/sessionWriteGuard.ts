@@ -3,7 +3,7 @@
  * another account. trustStorage calls assertSessionWrite before either storage
  * bucket changes. Two policies share that boundary and stay separate: a
  * pending MFA verification is bound to its UID and session id, whose token
- * rotates; a pending account adoption is bound to one exact access token. */
+ * rotates; an adoption follows its original session through token rotation. */
 
 /** AAL upgrades keep the session id, even when their tokens rotate. */
 export function mfaSessionIdentity(session: { access_token?: string; user?: { id?: string } } | null): string | null {
@@ -43,12 +43,12 @@ type Adoption = {
   previousIdentity: string | null;
   isCurrent: () => boolean;
 };
-const adoptions = new Set<Adoption>();
+const adoptions = new Map<Adoption, string | null>();
 
 /** Only a token read from the pending broker/PKCE HTTP response gets this
  * guard. Another login's response cannot inherit it, even for the same UID. */
 export function guardAccountSessionWrite(adoption: Adoption): () => void {
-  adoptions.add(adoption);
+  adoptions.set(adoption, mfaSessionIdentity({ access_token: adoption.accessToken, user: { id: adoption.userId } }));
   return () => { adoptions.delete(adoption); };
 }
 
@@ -57,21 +57,32 @@ function parse(value: string | null): { access_token?: string; user?: { id?: str
   try { return JSON.parse(value); } catch { return null; }
 }
 
+export function sameStoredSession(previous: string, next: string): boolean {
+  const id = mfaSessionIdentity(parse(previous));
+  return id !== null && id === mfaSessionIdentity(parse(next));
+}
+
 /** Read current storage at the write boundary so a sign-out or account switch
  * in another tab also wins. Throwing stops the SDK from broadcasting a stale
  * success afterward. New logins and ordinary rotations of the same session
  * remain allowed. */
-export function assertSessionWrite(key: string, currentValue: string | null, nextValue: string): void {
+export function assertSessionWrite(key: string, currentValue: string | null, nextValue: string, opaque: string | null = null): void {
   if (!pendingVerifications.size && !adoptions.size) return;
-  const current = parse(currentValue);
+  const currentIdentity = mfaSessionIdentity(parse(currentValue));
   const next = parse(nextValue);
   const nextIdentity = mfaSessionIdentity(next);
-  if (nextIdentity && pendingVerifications.has(nextIdentity) && mfaSessionIdentity(current) !== nextIdentity) {
+  if (nextIdentity && pendingVerifications.has(nextIdentity) && currentIdentity !== nextIdentity) {
     throw new MfaCancelledError();
   }
-  for (const adoption of adoptions) {
-    if (key !== adoption.storageKey || next?.access_token !== adoption.accessToken) continue;
-    if (!adoption.isCurrent() || mfaSessionIdentity(current) !== adoption.previousIdentity ||
+  for (const [adoption, identity] of adoptions) {
+    if (key !== adoption.storageKey || !next) continue;
+    const sameAdoption = identity !== null && identity === nextIdentity;
+    if (next.access_token !== adoption.accessToken && !sameAdoption) continue;
+    // The SDK can refresh on its first read after saving the adopted session
+    // while the grant is still pending.
+    const refreshing = sameAdoption && currentIdentity === identity;
+    if (opaque !== null ||
+        !adoption.isCurrent() || (!refreshing && currentIdentity !== adoption.previousIdentity) ||
         next.user?.id !== adoption.userId ||
         (adoption.pubkey !== undefined && next.user?.app_metadata?.pubkey !== adoption.pubkey)) {
       throw new MfaCancelledError();

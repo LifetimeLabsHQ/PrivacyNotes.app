@@ -69,47 +69,9 @@ struct SavePasskeyView: View {
 
         if !matchingLogins.isEmpty {
           Section(header: Text(AutofillStrings.text("forThisSite", fallback: "For this site"))) {
-            ForEach(matchingLogins, id: \.item) { entry in
-              Button {
-                selectedItemId = entry.item
-              } label: {
-                HStack {
-                  VStack(alignment: .leading, spacing: 2) {
-                    Text(entry.name.isEmpty ? rpId : entry.name)
-                      .foregroundStyle(.primary)
-                      .lineLimit(1)
-                    if !entry.username.isEmpty {
-                      Text(entry.username)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                    }
-                  }
-                  Spacer()
-                  if selectedItemId == entry.item {
-                    Image(systemName: "checkmark")
-                      .foregroundStyle(Color.accentColor)
-                      .fontWeight(.semibold)
-                  }
-                }
-              }
-            }
-
-            Button {
-              selectedItemId = nil
-            } label: {
-              HStack {
-                Text(AutofillStrings.text("createNewLogin", fallback: "Create a new login"))
-                  .foregroundStyle(.primary)
-                Spacer()
-                if selectedItemId == nil {
-                  Image(systemName: "checkmark")
-                    .foregroundStyle(Color.accentColor)
-                    .fontWeight(.semibold)
-                }
-              }
-            }
+            MatchingLoginRows(
+              matchingLogins: matchingLogins, fallbackTitle: rpId, target: rpId, selectedItemId: $selectedItemId
+            )
           }
         }
       }
@@ -279,47 +241,12 @@ struct SaveLoginView: View {
               AutofillStrings.text("updateExistingLogin", fallback: "Update an existing login")
             )
           ) {
-            ForEach(matchingLogins, id: \.item) { entry in
-              Button {
-                selectedItemId = entry.item
-              } label: {
-                HStack {
-                  VStack(alignment: .leading, spacing: 2) {
-                    Text(entry.name.isEmpty ? initialName : entry.name)
-                      .foregroundStyle(.primary)
-                      .lineLimit(1)
-                    if !entry.username.isEmpty {
-                      Text(entry.username)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                    }
-                  }
-                  Spacer()
-                  if selectedItemId == entry.item {
-                    Image(systemName: "checkmark")
-                      .foregroundStyle(Color.accentColor)
-                      .fontWeight(.semibold)
-                  }
-                }
-              }
-            }
-
-            Button {
-              selectedItemId = nil
-            } label: {
-              HStack {
-                Text(AutofillStrings.text("createNewLogin", fallback: "Create a new login"))
-                  .foregroundStyle(.primary)
-                Spacer()
-                if selectedItemId == nil {
-                  Image(systemName: "checkmark")
-                    .foregroundStyle(Color.accentColor)
-                    .fontWeight(.semibold)
-                }
-              }
-            }
+            MatchingLoginRows(
+              matchingLogins: matchingLogins,
+              fallbackTitle: initialName,
+              target: isAppService ? nil : (initialUrl.isEmpty ? serviceIdentifier : initialUrl),
+              selectedItemId: $selectedItemId
+            )
           }
         }
 
@@ -353,6 +280,69 @@ struct SaveLoginView: View {
       .toolbar {
         ToolbarItem(placement: .cancellationAction) {
           Button(AutofillStrings.text("cancel", fallback: "Cancel"), action: onCancel)
+        }
+      }
+    }
+  }
+}
+
+private struct MatchingLoginRows: View {
+  let matchingLogins: [FillLoginEntry]
+  let fallbackTitle: String
+  let target: String?
+  @Binding var selectedItemId: String?
+
+  var body: some View {
+    ForEach(matchingLogins, id: \.item) { entry in
+      let title = entry.name.isEmpty ? fallbackTitle : entry.name
+      let hostHint = SiteMatcher.nonExactSavedHost(for: entry, target: target).flatMap { host in
+        host.caseInsensitiveCompare(title) == .orderedSame ||
+          host.caseInsensitiveCompare(entry.username) == .orderedSame ? nil : host
+      }
+      Button {
+        selectedItemId = entry.item
+      } label: {
+        HStack {
+          VStack(alignment: .leading, spacing: 2) {
+            Text(title)
+              .foregroundStyle(.primary)
+              .lineLimit(1)
+            if !entry.username.isEmpty {
+              Text(entry.username)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .truncationMode(.middle)
+            }
+            if let hostHint {
+              Text(hostHint)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .truncationMode(.middle)
+            }
+          }
+          Spacer()
+          if selectedItemId == entry.item {
+            Image(systemName: "checkmark")
+              .foregroundStyle(Color.accentColor)
+              .fontWeight(.semibold)
+          }
+        }
+      }
+    }
+
+    Button {
+      selectedItemId = nil
+    } label: {
+      HStack {
+        Text(AutofillStrings.text("createNewLogin", fallback: "Create a new login"))
+          .foregroundStyle(.primary)
+        Spacer()
+        if selectedItemId == nil {
+          Image(systemName: "checkmark")
+            .foregroundStyle(Color.accentColor)
+            .fontWeight(.semibold)
         }
       }
     }

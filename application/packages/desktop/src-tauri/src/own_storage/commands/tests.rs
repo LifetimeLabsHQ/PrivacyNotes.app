@@ -5,7 +5,7 @@ use tauri::ipc::InvokeBody;
 
 use crate::own_storage::flow::{RestorePrepared, Which};
 use crate::own_storage::names::{Folder, Kind, Name};
-use crate::own_storage::request::{Cond, Depth, RestoreOp, Scope};
+use crate::own_storage::request::{build, build_restore, Cond, Depth, RestoreOp, Scope};
 
 use super::wire::MAX_REFUSAL_BODY;
 use super::*;
@@ -80,7 +80,7 @@ fn step3_calls_become_ops() {
     assert_eq!(op_of(json!({ "kind": "list", "everything": true, "maxKeys": 1000 })), Ok(Op::List { scope: Scope::Everything, start_after: None, continuation: None, max_keys: 1000 }));
     assert_eq!(op_of(json!({ "kind": "mkcol", "folder": { "kind": "history", "shard": "00" } })), Ok(Op::Mkcol { folder: Folder::Shard(Kind::History, "00".into()) }));
     assert_eq!(op_of(json!({ "kind": "propfind", "depth": 1, "folder": { "kind": "settings" } })), Ok(Op::Propfind { depth: Depth::One, folder: Folder::Kind(Kind::Settings) }));
-    assert_eq!(op_of(json!({ "kind": "deleteFolder", "folder": { "kind": "notes" } })), Ok(Op::DeleteFolder { kind: Kind::Notes }));
+    assert_eq!(op_of(json!({ "kind": "deleteFolder", "folder": { "kind": "notes" } })), Ok(Op::DeleteFolder { folder: Folder::Kind(Kind::Notes) }));
 }
 
 #[test]
@@ -240,6 +240,131 @@ fn restore_dav() -> RestoreRequest {
     RestoreRequest::Webdav { address: "https://cloud.example.net/dav/notes".into(), user: "anna".into() }
 }
 
+fn dav_part(part: u16) -> serde_json::Value {
+    json!({"kind":"davPart", "id":UUID, "generation":"ab".repeat(32), "part":part})
+}
+
+#[test]
+fn dav_part_paths_are_typed_and_confined_to_one_generation() {
+    let dav = RestorePin::parse(&restore_dav()).unwrap();
+    let s3 = RestorePin::parse(&restore_s3()).unwrap();
+    let pin = dav.for_account(ACCOUNT).unwrap();
+    let s3_pin = s3.for_account(ACCOUNT).unwrap();
+    let generation = "ab".repeat(32);
+    let folder = json!({"kind":"davParts","id":UUID,"generation":generation});
+    let path = format!("https://cloud.example.net/dav/notes/{ACCOUNT}/{UUID}.{generation}.pn2/");
+    for (call, method) in [
+        (json!({"kind":"mkcol","folder":folder}), "MKCOL"),
+        (json!({"kind":"propfind","folder":folder,"depth":1}), "PROPFIND"),
+        (json!({"kind":"deleteFolder","folder":folder}), "DELETE"),
+    ] {
+        let op = op_of(call).unwrap();
+        let built = build(&pin, &op).unwrap();
+        assert_eq!(built.url.as_str(), path);
+        assert_eq!(built.method, method);
+        if method == "PROPFIND" { assert!(built.headers.contains(&("depth".into(), "1".into()))); }
+        assert!(build(&s3_pin, &op).is_err());
+    }
+    for part in [1, 42, 600] {
+        let object = dav_part(part);
+        for (call, method) in [
+            (json!({"kind":"get","object":object}), "GET"),
+            (json!({"kind":"put","object":object,"cond":"create"}), "PUT"),
+            (json!({"kind":"delete","object":object}), "DELETE"),
+        ] {
+            let op = op_of(call).unwrap();
+            let built = build(&pin, &op).unwrap();
+            assert_eq!(built.method, method);
+            assert_eq!(built.url.as_str(), format!("{path}{part}"));
+            if method == "PUT" { assert!(built.headers.contains(&("if-none-match".into(), "*".into()))); }
+            assert!(build(&s3_pin, &op).is_err());
+        }
+        let op = restore_op_of(json!({"kind":"get","account":ACCOUNT,"object":object})).unwrap();
+        let (_, got) = build_restore(&dav, &op).unwrap();
+        assert_eq!(got.method, "GET");
+        assert_eq!(got.url.as_str(), format!("{path}{part}"));
+        assert!(build_restore(&s3, &op).is_err());
+    }
+}
+
+#[test]
+fn dav_parts_reject_malformed_paths_and_other_verbs() {
+    let dav = RestorePin::parse(&restore_dav()).unwrap();
+    let pin = dav.for_account(ACCOUNT).unwrap();
+    let accepts = |op| op_of(op).and_then(|op| build(&pin, &op)).is_ok();
+    for (field, value) in [
+        ("id", json!(UUID.to_uppercase())), ("id", json!("../other")), ("generation", json!("a".repeat(63))),
+        ("generation", json!("A".repeat(64))), ("generation", json!(format!("/{}", "a".repeat(63)))),
+        ("part", json!(0)), ("part", json!(601)), ("part", json!("01")), ("part", json!(-1)),
+        ("part", json!(1.5)), ("path", json!("other")),
+    ] {
+        let mut object = dav_part(1);
+        object[field] = value;
+        assert!(!accepts(json!({"kind":"get","object":object})), "{object}");
+        let read = restore_op_of(json!({"kind":"get","account":ACCOUNT,"object":object}));
+        assert!(read.and_then(|op| build_restore(&dav, &op)).is_err());
+    }
+    let object = dav_part(1);
+    let folder = json!({"kind":"davParts","id":UUID,"generation":"ab".repeat(32)});
+    for op in [
+        json!({"kind":"head","object":object}), json!({"kind":"get","object":object,"versionId":"v1"}),
+        json!({"kind":"get","object":object,"range":"bytes=0-1"}), json!({"kind":"get","object":object,"uuid":UUID}),
+        json!({"kind":"put","object":object,"cond":"none"}), json!({"kind":"put","object":object,"cond":{"match":"\"x\""}}),
+        json!({"kind":"delete","object":object,"match":"\"x\""}), json!({"kind":"propfind","folder":folder,"depth":0}),
+        json!({"kind":"deleteFolder","folder":{"kind":"davParts","id":UUID,"generation":".."}}),
+        json!({"kind":"deleteFolder","folder":{"kind":"davParts","id":UUID,"generation":"ab".repeat(32),"path":".."}}),
+    ] { assert!(!accepts(op.clone()), "{op}"); }
+    let s3 = RestorePin::parse(&restore_s3()).unwrap().for_account(ACCOUNT).unwrap();
+    let op = op_of(json!({"kind":"list","folder":folder,"maxKeys":1}));
+    assert!(op.and_then(|op| build(&s3, &op)).is_err());
+    for kind in ["put", "delete", "mkcol", "deleteFolder", "propfind"] {
+        assert!(restore_op_of(json!({"kind":kind,"account":ACCOUNT,"object":object})).is_err());
+    }
+    let other = restore_op_of(json!({"kind":"get","account":"../other","object":object})).unwrap();
+    assert_eq!(build_restore(&dav, &other), Err("bad-account"));
+}
+
+#[test]
+fn dav_root_delete_accepts_only_one_strong_tag() {
+    let dav = RestorePin::parse(&restore_dav()).unwrap().for_account(ACCOUNT).unwrap();
+    let s3 = RestorePin::parse(&restore_s3()).unwrap().for_account(ACCOUNT).unwrap();
+    let delete = |tag| op_of(json!({"kind":"delete","uuid":UUID,"match":tag}));
+    let op = delete(json!("\"published\"")).unwrap();
+    let built = build(&dav, &op).unwrap();
+    assert_eq!(built.method, "DELETE");
+    assert_eq!(built.url.path(), format!("/dav/notes/{ACCOUNT}/{UUID}"));
+    assert_eq!(built.headers, vec![("if-match".into(), "\"published\"".into())]);
+    assert!(build(&s3, &op).is_err());
+    for tag in [json!(null), json!("*"), json!("W/\"abc\""), json!("\"a\",\"b\""), json!("\"a\r\n\""),
+        json!(format!("\"{}\"", "x".repeat(255)))] {
+        assert!(delete(tag).and_then(|op| build(&dav, &op)).is_err());
+    }
+    let note = json!({"kind":"note","id":UUID,"nonce":NONCE});
+    let op = op_of(json!({"kind":"delete","object":note,"match":"\"v1\""}));
+    assert!(op.and_then(|op| build(&dav, &op)).is_err());
+}
+
+#[test]
+fn dav_part_payloads_have_the_same_bound_on_raw_and_android_ipc() {
+    use base64::Engine as _;
+    let call = json!({"which":"pinned","account":ACCOUNT,"op":{"kind":"put","object":dav_part(1),"cond":"create"}});
+    let cap = 8 * 1024 * 1024 + 16;
+    // A terminal part can hold only the tail of the 80-byte trailer.
+    for n in [1, 80, cap, cap + 1] {
+        let mut body = vec![0x7fu8; n];
+        body[0] = 0;
+        body[n - 1] = 0xff;
+        let b64 = base64::engine::general_purpose::STANDARD.encode(&body);
+        for (input, header) in [
+            (InvokeBody::Raw(body.clone()), Some(call.to_string())),
+            (InvokeBody::Json(json!({"call":call,"b64":b64})), None),
+        ] {
+            let parsed = parse_call(&input, header.as_deref()).map(|(_, bytes)| bytes.as_deref() == Some(body.as_slice()));
+            assert_eq!(parsed, if n <= cap { Ok(true) } else { Err("too-large") });
+        }
+    }
+}
+
 fn unframe(framed: Vec<u8>) -> (serde_json::Value, Vec<u8>) {
     let len = u32::from_be_bytes(framed[..4].try_into().unwrap()) as usize;
     (serde_json::from_slice::<serde_json::Value>(&framed[4..4 + len]).unwrap(), framed[4 + len..].to_vec())
@@ -362,12 +487,26 @@ fn a_restore_is_watched_by_one_task_that_asks_before_the_cap_through_the_gate() 
     for part in ["flow.restore_watch(Instant::now(), now_ms())", "Ok(Watch::Gone) => break", "Ok(Watch::Ask(id, ask, left)) => ask_to_go_on(&app, id, ask, left).await", "flow.restore_watch_lost()"] {
         assert!(watch.contains(part), "{part}");
     }
-    // The window that asks: only through the gate (one window at a time), marked as shown before it shows, the
-    // gate held until the window is gone, no longer waited for than the cap, and its answer handed to the flow.
+    // The blocking window owns the gate through the answer. A late answer cannot extend the session,
+    // and the watch must still expire it if the window never returns.
     let ask = body("ask_to_go_on");
-    let at = |part: &str| ask.find(part).unwrap_or_else(|| panic!("{part}"));
-    let (gate, shown, show, drop_at, wait, reply) = (at("crate::gate::open_for(app)"), at("flow.restore_asked(id)"), at("prompt::show("), at("drop(prompt)"), at("tokio::time::timeout(left, "), at("flow.restore_continue(id, reply, Instant::now(), now_ms(), env)"));
-    assert!(gate < shown && shown < show && show < drop_at && drop_at < wait && wait < reply, "{ask}");
+    let order = [
+        "crate::gate::open_for(app)",
+        "flow.restore_asked(id)",
+        "let started = Instant::now()",
+        "blocking(move ||",
+        "prompt::show(",
+        "if started.elapsed() < left",
+        "flow.restore_continue(id, reply, Instant::now(), now_ms(), env)",
+        "drop(prompt)",
+        "app.emit_to(\"main\", RESTORE_ASKING, false)",
+        "tokio::time::timeout(left, shown).await.is_err()",
+        "flow.restoring()",
+    ];
+    let mut rest = ask;
+    for part in order {
+        rest = rest.split_once(part).unwrap_or_else(|| panic!("missing or out of order: {part} in {ask}")).1;
+    }
     assert!(ask.contains("else { return };"), "a busy gate asks nothing now");
 }
 
@@ -453,4 +592,36 @@ fn the_file_is_written_whole_and_read_back() {
     assert_eq!(read_file(&path), Disk::default(), "a broken file is an empty one");
     assert!(path.with_extension("unreadable.json").exists(), "and it is kept aside, not written over");
     let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn completed_restore_reads_belong_to_their_original_session() {
+    for op in [json!({"kind":"lists", "account": ACCOUNT}), json!({"kind":"get", "account": ACCOUNT, "uuid": UUID})] {
+        let (mut flow, read) = restore_read(restore_s3(), op);
+        let reply = || Answer { status: 200, headers: vec![], body: vec![7], s3_code: None };
+        assert_eq!(restore_answer(&mut flow, &read, reply()).unwrap().body, vec![7]);
+        flow.restore_end();
+        assert_eq!(restore_answer(&mut flow, &read, reply()).err(), Some("no-session"));
+        let pin = RestorePin::parse(&restore_s3()).unwrap();
+        flow.restore_reply(pin, Reply::Secret("sample".into()), TOKEN.into(), Instant::now(), 0, &NoEnv).unwrap();
+        assert_eq!(restore_answer(&mut flow, &read, reply()).err(), Some("no-session"));
+    }
+}
+
+#[test]
+fn reload_discards_only_pending_setup_before_the_next_command() {
+    let state = State::default();
+    let (mut flow, _) = restore_read(restore_s3(), json!({ "kind": "top" }));
+    let now = Instant::now();
+    let pin = RestorePin::parse(&restore_s3()).unwrap().for_account(ACCOUNT).unwrap();
+    let ask = flow.begin_ask(&pin, now, 0).unwrap();
+    flow.begin_reply(pin, &ask, Reply::Secret("sample".into()), now, 0, &NoEnv).unwrap();
+    let old = flow.pin_generation();
+    *flow_of(&state).unwrap() = Some(flow);
+    state.page_started();
+    let mut slot = flow_of(&state).unwrap();
+    let flow = slot.as_mut().unwrap();
+    assert!(flow.status(now).pending.is_none());
+    assert!(flow.restoring());
+    assert_eq!(flow.answer(old, |_| Ok(())), Err("no-pin"));
 }

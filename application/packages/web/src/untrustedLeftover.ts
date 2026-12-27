@@ -5,23 +5,14 @@
  */
 import { isDemoMode } from './demo';
 import { LOCAL_DATA_LOCK, localDataLocks, markLeftoverWiped } from './localDataLock';
+import { clearSyncLog } from './syncLog';
 import { logAuthEvent } from './authDiag';
 import { PHRASE_STORAGE_KEY, hasPendingPhraseChange } from './authStorage';
-import { isTrustedDevice, tabSecrets, UNTRUSTED_IN_MEMORY } from './trustStorage';
+import { isTrustedDevice, readShared, tabSecrets, TRUST_KEY, UNTRUSTED_IN_MEMORY } from './trustStorage';
 import { hasLockWrap, dropBrowserKeyIfUnused } from './phraseAtRest';
 import { hasOAuthPending } from './oauthPending';
 import { beginSignOutMark, signOutMarkLeft } from './liveSignIn';
 import { finishInterruptedSignOut, signOutFinishSettled } from './signOutFinish';
-
-const TRUST_FLAG = 'privacynotes.trusted';
-
-function readLocal(key: string): string | null {
-  try {
-    return localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-}
 
 /** Whether this start may remove what an untrusted sign-in left: every
  *  condition but the lock. */
@@ -30,11 +21,11 @@ function leftoverOnly(authKey: string): boolean {
   // Exactly this version's untrusted value: the last sign-in by hand in this
   // browser kept its secrets in memory. An unset flag (never set, or an
   // evicted localStorage) and an older version's '0' never wipe.
-  if (readLocal(TRUST_FLAG) !== UNTRUSTED_IN_MEMORY) return false;
+  if (readShared(TRUST_KEY) !== UNTRUSTED_IN_MEMORY) return false;
   if (isTrustedDevice()) return false;
   // `-sealed`: the session the app lock sealed (sessionSeal.ts).
   for (const key of [PHRASE_STORAGE_KEY, authKey, `${authKey}-user`, `${authKey}-sealed`]) {
-    if (readLocal(key) !== null || tabSecrets.getItem(key) !== null) return false;
+    if (readShared(key) !== null || tabSecrets.getItem(key) !== null) return false;
   }
   if (hasLockWrap() || hasPendingPhraseChange()) return false;
   try {
@@ -59,12 +50,22 @@ export async function wipeUntrustedLeftover(authKey: string): Promise<boolean> {
   try {
     await manager.request(LOCAL_DATA_LOCK, { mode: 'exclusive', ifAvailable: true }, async (lock) => {
       if (!lock || !leftoverOnly(authKey)) return;
-      beginSignOutMark('signout');
-      finishInterruptedSignOut();
+      if (signOutMarkLeft() !== null) return;
+      let mark = beginSignOutMark('signout');
+      if (!mark) {
+        // Make room using only history this cleanup already discards.
+        clearSyncLog();
+        if (!leftoverOnly(authKey) || signOutMarkLeft() !== null) return;
+        mark = beginSignOutMark('signout');
+      }
+      let cleared = false;
+      if (!mark || signOutMarkLeft() !== mark || !finishInterruptedSignOut(() => { cleared = true; })) {
+        logAuthEvent('auth:untrusted-leftover-wipe-failed');
+        return;
+      }
       await signOutFinishSettled();
-      // The finish removes its mark only once the database is clear; a mark
-      // left means it failed, and the next start finishes it.
-      if (signOutMarkLeft() !== null) {
+      // A change of owner can retire the mark without clearing the database.
+      if (!cleared || signOutMarkLeft() !== null) {
         logAuthEvent('auth:untrusted-leftover-wipe-failed');
         return;
       }
@@ -75,7 +76,7 @@ export async function wipeUntrustedLeftover(authKey: string): Promise<boolean> {
       const waiting = typeof manager.query !== 'function'
         || (await manager.query().then((s) => (s.pending ?? []).some((l) => l.name === LOCAL_DATA_LOCK), () => true));
       try {
-        if (!waiting && localStorage.getItem(TRUST_FLAG) === UNTRUSTED_IN_MEMORY) localStorage.removeItem(TRUST_FLAG);
+        if (!waiting && localStorage.getItem(TRUST_KEY) === UNTRUSTED_IN_MEMORY) localStorage.removeItem(TRUST_KEY);
       } catch {
         /* the next start asks again */
       }

@@ -3,7 +3,7 @@
  * extractor, and Markdown exporter. No React or `@xyflow/react` imports, so
  * list rows, search and export skip xyflow on the boot path.
  */
-import { isRecord } from '../isRecord';
+import { isRecord, PROTOTYPE_KEYS } from '../isRecord';
 import { isLookColor, type LookColor } from '../itemStyles';
 import { wholeNoteLink } from '../noteLinks';
 import { HEX_COLOR_RE } from '../doodle/doodleFormat';
@@ -84,7 +84,7 @@ export function normalizeCanvasColor(raw: unknown): LookColor | undefined {
   if (typeof raw !== 'string') return undefined;
   const trimmed = raw.trim().toLowerCase();
   if (isLookColor(trimmed)) return trimmed;
-  return LEGACY_COLOR_ALIASES[trimmed];
+  return Object.hasOwn(LEGACY_COLOR_ALIASES, trimmed) ? LEGACY_COLOR_ALIASES[trimmed] : undefined;
 }
 
 export const MAX_CANVAS_NODES = 2000;
@@ -104,7 +104,6 @@ const ALLOWED_LINK_SCHEMES = new Set(['https:', 'http:', 'mailto:', 'tel:']);
 const RUNTIME_TOP_KEYS = new Set(['viewport', 'selected', 'dragging', 'measured', 'activeTool']);
 const RUNTIME_NODE_KEYS = new Set(['selected', 'dragging', 'measured', 'resizing', 'positionAbsolute', 'internals']);
 const RUNTIME_EDGE_KEYS = new Set(['selected', 'animated_internal']);
-const PROTOTYPE_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
 export interface MindTreeNode {
   id: string;

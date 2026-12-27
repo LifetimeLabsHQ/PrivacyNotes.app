@@ -10,25 +10,22 @@ import {
   Eye,
   EyeSlash,
   Lock,
-  NotePencil,
-  Paperclip,
   QrCode,
   Shield,
   Tag,
   TextAa,
   WifiHigh,
 } from './icons';
-import { hasPin } from './pin';
 import { useCopyToClipboard, type CopyFn } from './clipboard';
 import type { LocalNote } from './db';
-import { DETAIL_COLUMN, DetailCopyAction, DetailHero, DetailNotes, DetailRow, DetailTile } from './detailPane';
-import { CustomFieldRow, RevealAction } from './CustomFields';
+import { DETAIL_COLUMN, DetailCopyAction, DetailHero, DetailRow, DetailTile } from './detailPane';
+import { NotesThenFields, RevealAction } from './CustomFields';
 import { CustomFieldList } from './CustomFieldEditor';
-import { FIELD_CLASS, FieldLabel, NO_TEXT_ASSIST } from './formFields';
-import { MASKED_SECRET, PasswordField, PasswordText } from './PasswordText';
+import { FIELD_CLASS, FieldLabel, NO_TEXT_ASSIST, VAULT_MAX } from './formFields';
+import { MASKED_SECRET, PasswordField, PasswordText, usePasswordReveal } from './PasswordText';
 import { NotesField } from './NotesField';
 import { PasswordGeneratorModal } from './PasswordGenerator';
-import { VaultAddBar, type VaultAddChip } from './VaultAddBar';
+import { VaultAddBar, vaultSectionChips } from './VaultAddBar';
 import { VaultExpiryBadge } from './VaultExpiryBadge';
 import { VaultExpiryFields } from './VaultExpiryFields';
 import { effectiveDateOrder, formatDay, toLocalIso, useDateFormatKey } from './intlFormat';
@@ -47,7 +44,7 @@ import {
   type WifiData,
   type WifiSecurity,
 } from './wifiBody';
-import { Badge, Button, ButtonRow, Checkbox, DashedAddButton, Kbd, Modal, PinProtectToggle, Select } from './ui';
+import { Badge, Button, ButtonRow, Checkbox, DashedAddButton, Kbd, Modal, Select } from './ui';
 import { VaultFieldAction } from './ui/VaultFieldAction';
 import { VaultFormActions } from './ui/VaultFormActions';
 import { saveBlob, saveFailureText } from './saveFile';
@@ -64,10 +61,9 @@ interface WifiFormProps {
   title: string;
   body: string;
   locked: boolean;
-  pinProtected: boolean;
+  pinControl: ReactNode;
   onTitleChange: (id: string, title: string) => void;
   onBodyChange: (id: string, body: string) => void;
-  onPinProtectedChange: (id: string, value: boolean) => void;
   onSave: () => void;
   onCancel: () => void;
   isNew: boolean;
@@ -89,10 +85,9 @@ export function WifiForm({
   title,
   body,
   locked,
-  pinProtected,
+  pinControl,
   onTitleChange,
   onBodyChange,
-  onPinProtectedChange,
   onSave,
   onCancel,
   isNew,
@@ -113,8 +108,7 @@ export function WifiForm({
   const weekStart = useWeekStart();
   const data = parseWifiBody(body);
   const { copy, copied } = useCopyToClipboard();
-  const pinConfigured = hasPin();
-  const [showPassword, setShowPassword] = useState(false);
+  const [showPassword, setShowPassword, passwordRef] = usePasswordReveal();
   const [generatorTarget, setGeneratorTarget] = useState<
     | { kind: 'password' }
     | { kind: 'field'; id: string }
@@ -123,13 +117,11 @@ export function WifiForm({
   const [fieldRevealSignals, setFieldRevealSignals] = useState<Record<string, number>>({});
 
   // Progressive disclosure for empty optional sections; populated sections auto-open.
-  const [showFields, setShowFields] = useState(fields.length > 0);
   const [showExpiry, setShowExpiry] = useState(Boolean(expiryDay));
   const [showNotes, setShowNotes] = useState(Boolean(data.notes));
   const [showFiles, setShowFiles] = useState(() => vaultFiles(body).length > 0);
 
   useEffect(() => {
-    setShowFields(fields.length > 0);
     setShowExpiry(Boolean(expiryDay));
     setShowNotes(Boolean(parseWifiBody(body).notes));
     setShowFiles(vaultFiles(body).length > 0);
@@ -137,9 +129,6 @@ export function WifiForm({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [noteId]);
 
-  useEffect(() => {
-    if (fields.length > 0) setShowFields(true);
-  }, [fields.length]);
   useEffect(() => {
     if (expiryDay) setShowExpiry(true);
   }, [expiryDay]);
@@ -169,45 +158,15 @@ export function WifiForm({
   }, [data.ssid, title, noteId, onTitleChange]);
 
   const hasFiles = vaultFiles(body).length > 0;
-  const addChips: VaultAddChip[] = [];
-  if (onFieldsChange && !showFields && fields.length === 0) {
-    addChips.push({
-      key: 'field',
-      label: t('shell:contacts.addField'),
-      icon: <Tag />,
-      onAdd: () => {
-        setShowFields(true);
-        onFieldsChange([...fields, newLoginField('text')]);
-      },
-    });
-  }
-  if (onExpiryDayChange && !showExpiry && !expiryDay) {
-    addChips.push({
-      key: 'expiry',
-      label: t('shell:vaultItem.fieldExpires'),
-      icon: <Calendar />,
-      onAdd: () => setShowExpiry(true),
-    });
-  }
-  if (!showNotes && !data.notes) {
-    addChips.push({
-      key: 'notes',
-      label: t('common:cardForm.notes'),
-      icon: <NotePencil />,
-      onAdd: () => setShowNotes(true),
-    });
-  }
-  if (files && !showFiles && !hasFiles) {
-    addChips.push({
-      key: 'files',
-      label: t('editor:toolbar.attachFile'),
-      icon: <Paperclip />,
-      onAdd: () => setShowFiles(true),
-    });
-  }
+  const addChips = vaultSectionChips(t, {
+    field: onFieldsChange && fields.length === 0 ? () => onFieldsChange([...fields, newLoginField('text')]) : undefined,
+    expiry: onExpiryDayChange && !showExpiry && !expiryDay ? () => setShowExpiry(true) : undefined,
+    notes: !showNotes && !data.notes ? () => setShowNotes(true) : undefined,
+    files: files && !showFiles && !hasFiles ? () => setShowFiles(true) : undefined,
+  });
 
   return (
-    <div className="flex-1 overflow-y-auto p-6">
+    <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-6">
       <div className="space-y-4">
         {/* SSID + Security paired on desktop, stacked on phones */}
         <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_11rem] gap-3">
@@ -221,6 +180,7 @@ export function WifiForm({
                 onBlur={handleSsidBlur}
                 placeholder={t('common:wifiForm.ssidPlaceholder')}
                 disabled={locked}
+                maxLength={VAULT_MAX.value}
                 autoComplete="off"
                 {...NO_TEXT_ASSIST}
                 dir="auto"
@@ -262,10 +222,12 @@ export function WifiForm({
             <FieldLabel icon={<Lock />}>{t('auth:loginForm.passwordLabel')}</FieldLabel>
             <div className="flex gap-1.5">
               <PasswordField
+                inputRef={passwordRef}
                 value={data.password}
                 onChange={(e) => updateBody({ password: e.target.value })}
                 revealed={showPassword}
                 disabled={locked}
+                maxLength={VAULT_MAX.secret}
                 placeholder={t('auth:loginForm.passwordPlaceholder')}
                 fieldClass={FIELD_CLASS}
               />
@@ -273,7 +235,7 @@ export function WifiForm({
                 kind="reveal"
                 active={showPassword}
                 title={showPassword ? t('auth:loginForm.hidePassword') : t('auth:loginForm.showPassword')}
-                onClick={() => setShowPassword((v) => !v)}
+                onClick={() => setShowPassword(!showPassword)}
               />
               {!locked && (
                 <VaultFieldAction
@@ -302,40 +264,6 @@ export function WifiForm({
           disabled={locked}
         />
 
-        {/* Custom fields (shown when open or populated) */}
-        {onFieldsChange && (showFields || fields.length > 0) && (
-          <div>
-            <FieldLabel icon={<Tag />}>{t('auth:loginForm.customFieldsLabel')}</FieldLabel>
-            <CustomFieldList
-              fields={fields}
-              types={WIFI_FIELD_TYPES}
-              locked={locked}
-              noTextAssist
-              onChange={onFieldsChange}
-              onGenerate={(f) => setGeneratorTarget({ kind: 'field', id: f.id })}
-              revealSignals={fieldRevealSignals}
-              copy={copy}
-              copied={copied}
-              dateOrder={effectiveDateOrder()}
-              dateLocaleTag={intlLocale()}
-              formatDate={(d) => formatDay(d, 'date')}
-              weekStart={weekStart}
-            />
-            {!locked && (
-              <DashedAddButton
-                fullWidth
-                className="mt-2"
-                onClick={() => onFieldsChange([...fields, newLoginField('text')])}
-              >
-                {t('shell:contacts.addField')}
-              </DashedAddButton>
-            )}
-            {fields.some((f) => f.type === 'text' || f.type === 'date') && (
-              <p className="mt-1 text-meta text-pn-muted">{t('auth:loginForm.textFieldSearchable')}</p>
-            )}
-          </div>
-        )}
-
         {/* Expiration date (shown when open or populated) */}
         {onExpiryDayChange && onExpiryAlertsChange && onOpenUpgrade && (showExpiry || Boolean(expiryDay)) && (
           <VaultExpiryFields
@@ -362,18 +290,49 @@ export function WifiForm({
           />
         )}
 
+        {/* Custom fields - shown only while populated */}
+        {onFieldsChange && fields.length > 0 && (
+          <div>
+            <FieldLabel icon={<Tag />}>{t('auth:loginForm.customFieldsLabel')}</FieldLabel>
+            <CustomFieldList
+              fields={fields}
+              types={WIFI_FIELD_TYPES}
+              locked={locked}
+              noTextAssist
+              nameMax={VAULT_MAX.fieldName}
+              valueMax={VAULT_MAX.fieldValue}
+              onChange={onFieldsChange}
+              onGenerate={(f) => setGeneratorTarget({ kind: 'field', id: f.id })}
+              revealSignals={fieldRevealSignals}
+              copy={copy}
+              copied={copied}
+              dateOrder={effectiveDateOrder()}
+              dateLocaleTag={intlLocale()}
+              formatDate={(d) => formatDay(d, 'date')}
+              weekStart={weekStart}
+            />
+            {!locked && (
+              <DashedAddButton
+                fullWidth
+                className="mt-2"
+                onClick={() => onFieldsChange([...fields, newLoginField('text')])}
+              >
+                {t('shell:contacts.addField')}
+              </DashedAddButton>
+            )}
+            {fields.some((f) => f.type === 'text' || f.type === 'date') && (
+              <p className="mt-1 text-meta text-pn-muted">{t('auth:loginForm.textFieldSearchable')}</p>
+            )}
+          </div>
+        )}
+
         {/* Files (shown when open or populated) */}
         {files && (showFiles || hasFiles) && files}
 
         {/* Progressive disclosure + Add chips for remaining empty optional sections */}
         <VaultAddBar chips={addChips} disabled={locked} />
 
-        {/* PIN protection */}
-        <PinProtectToggle
-          checked={pinProtected}
-          pinConfigured={pinConfigured}
-          onChange={(v) => onPinProtectedChange(noteId, v)}
-        />
+        {pinControl}
 
         <VaultFormActions
           locked={locked}
@@ -423,13 +382,13 @@ function WifiQrCard({
   payload: string;
 }) {
   const { t } = useTranslation(['common', 'shell']);
-  const [qrVisible, setQrVisible] = useState(true);
+  const [qrVisible, setQrVisible] = useState(!hasPassword);
   const [enlarged, setEnlarged] = useState(false);
   const [saveError, setSaveError] = useState('');
   const qrWrapRef = useRef<HTMLDivElement>(null);
   const modalQrRef = useRef<HTMLDivElement>(null);
 
-  useSecretOnScreen((qrVisible || enlarged) && hasPassword);
+  useSecretOnScreen(qrVisible && hasPassword);
 
   const savePng = useCallback(async () => {
     setSaveError('');
@@ -468,11 +427,8 @@ function WifiQrCard({
               aria-label={qrVisible ? t('common:wifiForm.enlargeQr') : t('common:sshKeyForm.show')}
               className="group relative block rounded-md bg-white p-1.5 shadow-xs ring-1 ring-black/5 hover:ring-accent/60 transition cursor-pointer"
             >
-              <div
-                ref={qrWrapRef}
-                className={`inline-flex transition ${qrVisible ? '' : 'blur-md opacity-25 select-none'}`}
-              >
-                <QRCodeCanvas value={payload} size={112} level="M" marginSize={2} />
+              <div ref={qrWrapRef} className="inline-flex size-28">
+                {qrVisible && <QRCodeCanvas value={payload} size={112} level="M" marginSize={2} />}
               </div>
               {!qrVisible && (
                 <span className="absolute inset-0 flex flex-col items-center justify-center gap-1 rounded-md bg-surface-1/75 text-pn font-medium text-small">
@@ -494,6 +450,7 @@ function WifiQrCard({
               <Button
                 variant="secondary"
                 icon={<ArrowsOutSimple aria-hidden="true" />}
+                disabled={!qrVisible}
                 onClick={() => setEnlarged(true)}
                 className="whitespace-nowrap px-2.5 py-1.5 text-small"
               >
@@ -510,6 +467,7 @@ function WifiQrCard({
               <Button
                 variant="secondary"
                 icon={<Download aria-hidden="true" />}
+                disabled={!qrVisible}
                 onClick={() => void savePng()}
                 className="whitespace-nowrap px-2.5 py-1.5 text-small"
               >
@@ -521,7 +479,7 @@ function WifiQrCard({
         </div>
       </div>
 
-      {enlarged && (
+      {enlarged && qrVisible && (
         <Modal
           title={ssid || t('common:wifiForm.joinQrTitle')}
           onClose={() => setEnlarged(false)}
@@ -571,7 +529,7 @@ export function WifiViewBody({
   onLargeView,
 }: {
   note: LocalNote;
-  onEdit: () => void;
+  onEdit?: () => void;
   locked: boolean;
   copy: CopyFn;
   copied: string | null;
@@ -591,6 +549,7 @@ export function WifiViewBody({
   const expiryDay = vaultExpiryDay(note);
   const expiryStatus = expiryDay ? vaultExpiryStatus(expiryDay, toLocalIso(new Date())) : null;
   const qrPayload = buildWifiQrPayload(data);
+  const qrHasPassword = data.security !== 'none' && Boolean(data.password);
   const copyTip = (id: string) => (copied === id ? t('shell:vaultItem.copied') : t('common:actions.copy'));
   const copyAll = () => {
     const lines = [
@@ -678,25 +637,15 @@ export function WifiViewBody({
           </DetailRow>
         )}
 
-        {wifiExtrasOf(note.trackers).fields.map((f) => (
-          <CustomFieldRow
-            key={f.id}
-            field={f}
-            copy={copy}
-            copied={copied}
-            peek={peek}
-            peekKeys={peekKeys}
-            onLargeView={onLargeView}
-          />
-        ))}
       </div>
 
       {/* Join Wi-Fi QR card (works on web, desktop, and mobile) */}
       {qrPayload && (
         <WifiQrCard
+          key={`${note.id}:${note.updatedAt}:${qrHasPassword}`}
           ssid={data.ssid}
           security={data.security}
-          hasPassword={Boolean(data.password)}
+          hasPassword={qrHasPassword}
           payload={qrPayload}
         />
       )}
@@ -728,7 +677,7 @@ export function WifiViewBody({
         </ButtonRow>
       )}
 
-      {data.notes && <DetailNotes heading={t('common:cardForm.notes')} markdown>{data.notes}</DetailNotes>}
+      <NotesThenFields notes={data.notes} fields={wifiExtrasOf(note.trackers).fields} copy={copy} copied={copied} peek={peek} peekKeys={peekKeys} onLargeView={onLargeView} />
       {files}
     </div>
   );

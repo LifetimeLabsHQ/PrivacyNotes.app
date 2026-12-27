@@ -85,6 +85,7 @@ export function Button({
  */
 export function IconButton({
   label,
+  hideTooltip = false,
   tone = 'quiet',
   active = false,
   pro = false,
@@ -96,6 +97,7 @@ export function IconButton({
   ...rest
 }: ComponentProps<'button'> & {
   label: string;
+  hideTooltip?: boolean;
   /** The shortcut that does the same, shown in the tooltip. */
   keys?: string;
   /** `danger` turns the glyph red on hover (delete). */
@@ -117,7 +119,7 @@ export function IconButton({
         ? 'text-accent hover:text-accent hover:bg-pn/10'
         : 'text-pn-muted hover:text-pn hover:bg-pn/10';
   return (
-    <HoverLabel label={label} pro={pro} position={position} keys={keys}>
+    <HoverLabel label={label} pro={pro} position={position} keys={keys} disabled={hideTooltip}>
       <button
         type={type}
         aria-label={label}
@@ -142,6 +144,7 @@ export function CloseButton({
   disabled,
   label,
   keys,
+  position = 'below-end',
   className = '',
 }: {
   onClick: () => void;
@@ -149,6 +152,7 @@ export function CloseButton({
   disabled?: boolean;
   label?: string;
   keys?: string;
+  position?: 'above' | 'below' | 'above-end' | 'below-end' | 'above-start' | 'below-start' | 'start' | 'end';
   className?: string;
 }) {
   const { t } = useTranslation('common');
@@ -156,7 +160,7 @@ export function CloseButton({
     <IconButton
       label={label ?? t('actions.close')}
       keys={keys}
-      position="below-end"
+      position={position}
       onMouseDown={onMouseDown}
       onClick={onClick}
       disabled={disabled}
@@ -170,21 +174,24 @@ export function CloseButton({
 
 /**
  * @catalog ButtonRow
- * use: a full-width row of action buttons that lays out in two equal columns when every button fits on one line, and stacks below each other at full width as soon as any label would wrap or squeeze. Used by `ModalFooter` and two-button action bars across dialogs, popovers, and settings.
+ * use: a full-width row of action buttons that lays out in two equal columns when every button fits on one line, and stacks below each other at full width as soon as any label would wrap or squeeze. Used by `ModalFooter` and two-button action bars across dialogs, popovers, and settings. For a toolbar of shortcuts, `balanced` also tries a single row and three columns before pairs or a stack.
  * never: a fixed `grid-cols-2` or `flex gap-2` with `flex-1` buttons that squeezes long or localized labels onto two lines.
  */
 export function ButtonRow({
   children,
   className = '',
   gap = 'gap-2',
+  balanced = false,
   ...rest
 }: Omit<ComponentProps<'div'>, 'children'> & {
   children: ReactNode;
   /** Gap utility between buttons (`gap-2` default, `gap-1.5` for compact popovers). */
   gap?: 'gap-1.5' | 'gap-2';
+  /** A toolbar can show more than two actions on a line. */
+  balanced?: boolean;
 }) {
   const ref = useRef<HTMLDivElement | null>(null);
-  const [stacked, setStacked] = useState(false);
+  const [layout, setLayout] = useState<'row' | 'thirds' | 'pairs' | 'stack'>('pairs');
 
   useLayoutEffect(() => {
     const el = ref.current;
@@ -207,7 +214,7 @@ export function ButtonRow({
 
         // Single visible button (or none): stack so it spans full width even if hidden siblings exist.
         if (visible.length <= 1) {
-          setStacked(true);
+          setLayout('stack');
           return;
         }
 
@@ -240,18 +247,12 @@ export function ButtonRow({
           node.style.alignSelf = 'flex-start';
         }
 
-        // With an odd count (e.g. 3 buttons), the last button spans both columns in 2-col mode,
-        // so only half-width cells constrain whether two columns fit on one line.
-        const hasOddTail = visible.length % 2 === 1;
-        let fits = true;
-        for (let i = 0; i < visible.length; i++) {
-          if (hasOddTail && i === visible.length - 1) continue;
-          const needed = visible[i]!.getBoundingClientRect().width;
-          if (needed > colWidth + 0.5) {
-            fits = false;
-            break;
-          }
-        }
+        const widths = visible.map(node => node.getBoundingClientRect().width);
+        const fitsRow = balanced && widths.reduce((sum, w) => sum + w, 0) + gapPx * (widths.length - 1) <= width + 0.5;
+        const fitsThirds = balanced && widths.length % 3 === 0 && Math.max(...widths) * 3 + gapPx * 2 <= width + 0.5;
+        // An odd last button spans both columns, so only the pairs have to fit.
+        const paired = widths.length - widths.length % 2;
+        const fitsPairs = widths.every((w, i) => i >= paired || w <= colWidth + 0.5);
 
         for (const s of saved) {
           s.node.style.width = s.width;
@@ -260,8 +261,7 @@ export function ButtonRow({
           s.node.style.justifySelf = s.justifySelf;
           s.node.style.alignSelf = s.alignSelf;
         }
-
-        setStacked(!fits);
+        setLayout(fitsRow ? 'row' : fitsThirds ? 'thirds' : fitsPairs ? 'pairs' : 'stack');
       } finally {
         measuring = false;
       }
@@ -286,14 +286,15 @@ export function ButtonRow({
       ro?.disconnect();
       mo?.disconnect();
     };
-  }, []);
+  }, [balanced]);
 
-  const layout = stacked
-    ? `flex flex-col ${gap}`
-    : `grid grid-cols-2 ${gap} [&>:only-child]:col-span-2 [&>:last-child:nth-child(odd)]:col-span-2`;
+  const columns = layout === 'row' ? 'flex [&>*]:grow'
+    : layout === 'thirds' ? 'grid grid-cols-3'
+    : layout === 'stack' ? 'flex flex-col'
+    : 'grid grid-cols-2 [&>:only-child]:col-span-2 [&>:last-child:nth-child(odd)]:col-span-2';
 
   return (
-    <div {...rest} ref={ref} className={`${layout}${className ? ` ${className}` : ''}`}>
+    <div {...rest} ref={ref} className={`${columns} ${gap}${className ? ` ${className}` : ''}`}>
       {children}
     </div>
   );

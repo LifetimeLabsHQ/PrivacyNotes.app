@@ -82,7 +82,7 @@ Pulsa `/` en cualquier nota para insertar un bloque. Pulsa `⌘K` para llegar a 
 > - :icon[desktop] **Escritorio** - se abre al iniciar sesión, sigue funcionando en la bandeja y abre archivos `.md` con PrivacyNotes.
 
 > [!fold]+ Plugins en el dispositivo
-> Consigue cada uno en Ajustes > Descargas. Funciona en tu dispositivo, sin nube.
+> Consigue cada uno en Ajustes > Apps y plugins > Gestionar plugins. Funciona en tu dispositivo, sin nube.
 >
 > - **Conexiones inteligentes** (Pro) - notas relacionadas por significado, sugerencias de etiquetas y carpetas, y un buscador de notas y marcadores duplicados.
 > - **Texto en imágenes** (Pro) - OCR para fotos y PDF escaneados, en escrituras latina, CJK, cirílica, árabe, tailandesa y coreana.
@@ -105,7 +105,7 @@ Pulsa `/` en cualquier nota para insertar un bloque. Pulsa `⌘K` para llegar a 
 > - **Texto** - tus propias fuentes, tamaño de letra, interlineado y ancho del editor.
 > - **Colores** - un color y un icono para cualquier carpeta o etiqueta.
 > - **Atajos** - para escribir, dibujar y Ninja, con atajos de una sola tecla y una chuleta para imprimir.
-> - **Idioma** - la app habla el tuyo. Elígelo en Ajustes > Idioma.
+> - **Idioma** - la app habla el tuyo. Elígelo en Ajustes > Este dispositivo > Idioma.
 
 &nbsp;
 
@@ -121,12 +121,12 @@ Abre uno: [[Tokyo Trip Mind Map]] · [[How Encryption Works]] · [[Morning Ballo
 
 ## :icon[check-circle] Tareas
 
-- [ ] Escribe tu frase de recuperación, en **Ajustes > Seguridad > Frase** :p[1] :remind[{{day+1}} 09:00]
+- [ ] Escribe tu frase de recuperación, en **Ajustes > Privacidad y seguridad > Frase** :p[1] :remind[{{day+1}} 09:00]
 - [ ] Trae tus notas antiguas :p[2] :remind[{{day+2}}..{{day+4}} 09:00]
   - [ ] Pulsa Tab para crear una subtarea
 - [ ] Revisión semanal :p[3] :remind[{{day+7}} 09:00 weekly]
 - [ ] Márcame para ver una animación de la casilla
-- [ ] Márcame a mí también. Elige tus favoritas o desactívalas en Ajustes > Tareas > Casillas
+- [ ] Márcame a mí también. Elige tus favoritas o desactívalas en Ajustes > Tareas
 - [x] Abre tu espacio privado :done[{{day+0}} 09:00]
 
 > [!fold|completed]- Completadas
@@ -228,7 +228,7 @@ tar -czf "notes-$(date +%F).tar.gz" "$HOME/Notes"
 ssh-keygen -t ed25519 -C "laptop"
 ```
 
-Un bloque puede llevar un título y plegarse en una línea. Un cuadro de copia copia con un clic.
+Un bloque puede llevar un título y plegarse en una línea. Un cuadro para copiar se copia con un clic.
 
 &nbsp;
 
@@ -321,13 +321,13 @@ Escribe `[!` en una línea vacía para elegir uno. Haz clic en su icono para ple
 > > > Cada tipo tiene su propio icono.
 >
 > > [!col]+
-> > > [!box]+ Caja
+> > > [!box]+ Recuadro
 > > > Un borde sencillo y un encabezado.
 > >
 > > > [!panel]+ Panel
 > > > Una tarjeta discreta para un resumen.
 
-> [!fold]- Un pliegue oculta el resto
+> [!fold]- Un desplegable oculta el resto
 > Texto que no estorba hasta que lo abres. **Contraer todo** en la barra de herramientas pliega una página entera.
 >
 > > [!note]+ Los avisos se anidan
@@ -380,9 +380,9 @@ Haz clic al final de esta línea y escribe una palabra. La nota se guarda sola.
 
 **Negrita**, *cursiva*, ***ambas***, <u>subrayado</u>, ~~tachado~~, H<sub>2</sub>O, E = mc<sup>2</sup> y `código en línea`.
 
-<span style="font-size: 0.85em">Pequeño</span> · Normal · <span style="font-size: 1.25em">Grande</span> · <span style="font-size: 1.6em">Enorme</span> · <span style="font-family: ui-sans-serif, system-ui, sans-serif">Sans</span> · <span style="font-family: ui-serif, Georgia, Cambria, serif">Serif</span> · <span style="font-family: ui-monospace, SFMono-Regular, Menlo, monospace">Mono</span>
+<span style="font-size: 0.85em">Pequeño</span> · Normal · <span style="font-size: 1.25em">Grande</span> · <span style="font-size: 1.6em">Muy grande</span> · <span style="font-family: ui-sans-serif, system-ui, sans-serif">Sans</span> · <span style="font-family: ui-serif, Georgia, Cambria, serif">Serif</span> · <span style="font-family: ui-monospace, SFMono-Regular, Menlo, monospace">Mono</span>
 
-<span style="color: #868e96">Gris</span> · <span style="color: #e03131">Rojo</span> · <span style="color: #e8590c">Naranja</span> · <span style="color: #f08c00">Amarillo</span> · <span style="color: #66a80f">Lima</span> · <span style="color: #2f9e44">Verde</span> · <span style="color: #0c8599">Verde azulado</span> · <span style="color: #1971c2">Azul</span> · <span style="color: #4263eb">Índigo</span> · <span style="color: #7048e8">Morado</span> · <span style="color: #ae3ec9">Uva</span> · <span style="color: #c2255c">Rosa</span>
+<span style="color: #868e96">Gris</span> · <span style="color: #e03131">Rojo</span> · <span style="color: #e8590c">Naranja</span> · <span style="color: #f08c00">Amarillo</span> · <span style="color: #66a80f">Verde lima</span> · <span style="color: #2f9e44">Verde</span> · <span style="color: #0c8599">Verde azulado</span> · <span style="color: #1971c2">Azul</span> · <span style="color: #4263eb">Índigo</span> · <span style="color: #7048e8">Morado</span> · <span style="color: #ae3ec9">Violeta</span> · <span style="color: #c2255c">Rosa</span>
 
 - Una viñeta
   - Pulsa Tab para anidarla

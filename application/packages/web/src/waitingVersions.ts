@@ -50,23 +50,23 @@ export async function waitingCount(): Promise<number> {
 }
 
 /** Versions a pull could not fetch: a note already here takes the version its row names now. */
-export async function addWaiting(rows: WaitingVersion[]): Promise<void> {
+export async function addWaiting(rows: WaitingVersion[], current = () => true): Promise<void> {
   if (rows.length === 0) return;
   await db.transaction('rw', db.kv, async () => {
     const byId = new Map((await waitingList()).map((r) => [r.id, r]));
     for (const r of rows) byId.set(r.id, { id: r.id, nonce: r.nonce });
-    await write([...byId.values()]);
+    if (current()) await write([...byId.values()]);
   });
 }
 
 /** Notes whose row opened, became a tombstone, went, or turned out to be damage: they wait no more. */
-export async function dropWaiting(ids: Iterable<string>): Promise<void> {
+export async function dropWaiting(ids: Iterable<string>, current = () => true): Promise<void> {
   const gone = new Set(ids);
   if (gone.size === 0) return;
   await db.transaction('rw', db.kv, async () => {
     const list = await waitingList();
     const kept = list.filter((r) => !gone.has(r.id));
-    if (kept.length !== list.length) await write(kept);
+    if (kept.length !== list.length && current()) await write(kept);
   });
 }
 

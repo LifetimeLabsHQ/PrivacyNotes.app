@@ -1,4 +1,5 @@
 import type { LocalNote } from './db';
+import { wipeGeneration } from './lockWipe';
 import { isDemoMode } from './demo';
 import type { StaticModel } from './staticEmbed';
 import type { NotesIndexOps } from './searchIndexSync';
@@ -6,7 +7,11 @@ import { plainNoteText } from './relatedNotes';
 import { CACHE, ENABLED_KEY, MEANING_BYTES, MEANING_FILES, modelBase, setMeaningIndexReady, setMeaningState } from './onDeviceAi';
 import { fetchChecked, isQuotaError } from './plugins/pluginManager';
 import { openPluginStore } from './plugins/pluginStore';
-import { DUPLICATE_LINE, type Neighbor } from './plugins/smartSuggest';
+import { DUPLICATE_CAP, DUPLICATE_LINE, type Neighbor } from './plugins/smartSuggest';
+import * as meaningMerge from './search/meaningMerge';
+
+// Search by meaning in the list loads with the model that reads its passages.
+export const meaningSearch = meaningMerge;
 
 /**
  * The heavy half of Smart connections: the download into the plugin store, the model,
@@ -39,6 +44,7 @@ export async function turnMeaningOn(): Promise<void> {
   const total = MEANING_BYTES;
   setMeaningState({ status: 'downloading', loaded, total });
   const progress = (n: number) => {
+    if (own.signal.aborted) return;
     loaded += n;
     setMeaningState({ status: 'downloading', loaded: Math.min(loaded, total), total });
   };
@@ -52,6 +58,7 @@ export async function turnMeaningOn(): Promise<void> {
     setMeaningState({ status: 'loading' });
     // The loader itself loads only now: it stays off the boot path.
     const { loadStaticModel } = await import('./staticEmbed');
+    own.signal.throwIfAborted();
     model = loadStaticModel(new TextDecoder().decode(vocab), vectors!);
     try {
       localStorage.setItem(ENABLED_KEY, '1');
@@ -60,9 +67,11 @@ export async function turnMeaningOn(): Promise<void> {
     }
     setMeaningState({ status: 'on' });
   } catch (e) {
+    if (own.signal.aborted) return;
+    // The other file can still report progress after Promise.all rejects.
+    own.abort();
     model = null;
-    // A stopped download: whoever stopped it sets the state.
-    if (!own.signal.aborted) setMeaningState(isQuotaError(e) ? { status: 'error', reason: 'space' } : { status: 'error' });
+    setMeaningState(isQuotaError(e) ? { status: 'error', reason: 'space' } : { status: 'error' });
   } finally {
     if (download === own) download = null;
   }
@@ -71,6 +80,17 @@ export async function turnMeaningOn(): Promise<void> {
 function stopDownload(): void {
   download?.abort();
   download = null;
+}
+
+/** The storage strip includes completed files even if their sibling failed. */
+export async function meaningStorage(): Promise<number> {
+  if (isDemoMode()) return 0;
+  try {
+    const names = new Set(await (await openPluginStore(CACHE)).names());
+    return MEANING_FILES.reduce((n, f) => n + (names.delete(f.name) ? f.bytes : 0), 0);
+  } catch {
+    return 0;
+  }
 }
 
 /** Cancel: stops a download in progress. A file already complete stays in the cache. */
@@ -142,12 +162,15 @@ export async function removeMeaning(): Promise<void> {
 // The meaning index: one vector per related source, in memory only.
 let vectors = new Map<string, Float32Array>();
 let built = false;
+/** Moves at every reset, so a sliced build that started before it ends without writing. */
+let generation = 0;
 
 // The text the word index reads too: no markup, image syntax or link targets.
 const textOf = plainNoteText;
 
 /** Empties the index; the next pass of `useIndexSync` builds it again. */
 export function resetMeaningIndex() {
+  generation += 1;
   vectors = new Map();
   built = false;
   setMeaningIndexReady(false);
@@ -155,6 +178,34 @@ export function resetMeaningIndex() {
 
 const SLICE_MS = 12;
 const yieldToMain = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+
+/**
+ * The meaning vector of a text, from the one loaded model: the passages of
+ * search by meaning (`search/semanticHost.ts`) read it here, so the model is
+ * never loaded twice. Null while meaning is off.
+ */
+export function embedMeaning(text: string): Float32Array | null {
+  return model ? model.embed(text) : null;
+}
+
+/**
+ * Runs `step` over `items` in 12 ms slices, giving the page its turn between
+ * them. Stops before the next item once `alive` turns false (a reset, a lock,
+ * the model gone) and answers whether it ran to the end still alive.
+ */
+export async function inMeaningSlices<T>(items: Iterable<T>, step: (item: T) => void | Promise<void>, alive: () => boolean): Promise<boolean> {
+  let sliceStart = performance.now();
+  for (const item of items) {
+    if (!alive()) return false;
+    const pending = step(item);
+    if (pending) await pending;
+    if (performance.now() - sliceStart > SLICE_MS) {
+      await yieldToMain();
+      sliceStart = performance.now();
+    }
+  }
+  return alive();
+}
 
 /** The index as `useIndexSync` drives it. Fed no notes while the model is off. */
 export const MEANING_INDEX_OPS: NotesIndexOps = {
@@ -172,20 +223,21 @@ export const MEANING_INDEX_OPS: NotesIndexOps = {
     }
   },
   buildSliced: async (notes) => {
+    // A reset (lock, sign-out, Smart connections off) during the build ends
+    // it: the vectors it read never replace the emptied index.
+    const own = generation;
+    const wipe = wipeGeneration();
+    const alive = () => !!model && own === generation && wipe === wipeGeneration();
     const next = new Map<string, Float32Array>();
-    let sliceStart = performance.now();
-    for (const n of notes) {
-      if (!model) return;
-      const v = model.embed(textOf(n));
+    const done = await inMeaningSlices(notes, (n) => {
+      const v = model?.embed(textOf(n));
       if (v) next.set(n.id, v);
-      if (performance.now() - sliceStart > SLICE_MS) {
-        await yieldToMain();
-        sliceStart = performance.now();
-      }
-    }
+    }, alive);
+    if (!done || !alive()) return false;
     vectors = next;
     built = notes.length > 0;
     setMeaningIndexReady(built);
+    return true;
   },
 };
 
@@ -206,12 +258,16 @@ const MIN_MEANING = 0.42;
 
 /** The notes nearest in meaning to one note, with their scores, best first. Empty while meaning is off. */
 export function nearestScored(note: Pick<LocalNote, 'id' | 'title' | 'body'>, skip: (id: string) => boolean, limit: number): Neighbor[] {
+  return scoreMeaning(note, (id) => id === note.id || skip(id), limit);
+}
+
+function scoreMeaning(note: Pick<LocalNote, 'id' | 'title' | 'body'>, skip: (id: string) => boolean, limit: number): Neighbor[] {
   if (!model || !built) return [];
   const v = vectors.get(note.id) ?? model.embed(textOf(note));
   if (!v) return [];
   const out: Neighbor[] = [];
   for (const [id, w] of vectors) {
-    if (id === note.id || skip(id)) continue;
+    if (skip(id)) continue;
     const s = dot(v, w);
     if (s >= MIN_MEANING) out.push({ id, score: s });
   }
@@ -235,19 +291,21 @@ function dot4(a: Float32Array, b: Float32Array): number {
 
 /**
  * Pairs of notes at or above the duplicate line, best first. Runs in 12 ms
- * slices so a large vault never blocks the page. Unbounded by default so the
- * sheet can display the real total and load more on demand (#1179); pass
- * `cap` to bound the result. `take` leaves out notes that do not take part
- * (journal entries, D21); `hidden` leaves out pairs the user marked "Not
- * duplicates".
+ * slices. The total includes later pages, but only the requested prefix
+ * stays in memory. Equal scores keep scan order across page boundaries.
  */
 export async function findDuplicates(
   take: (id: string) => boolean,
   hidden: (a: string, b: string) => boolean,
   signal?: AbortSignal,
-  cap = Infinity,
+  cap = DUPLICATE_CAP,
+  count?: (total: number) => void,
 ): Promise<{ a: string; b: string; score: number }[]> {
-  if (!model || !built) return [];
+  if (!model || !built) {
+    count?.(0);
+    return [];
+  }
+  let total = 0;
   const list = [...vectors].filter(([id]) => take(id));
   const out: { a: string; b: string; score: number }[] = [];
   let sliceStart = performance.now();
@@ -256,7 +314,18 @@ export async function findDuplicates(
     for (let j = i + 1; j < list.length; j++) {
       const [b, vb] = list[j]!;
       const s = dot4(va, vb);
-      if (s >= DUPLICATE_LINE && !hidden(a, b)) out.push({ a, b, score: s });
+      if (!(s >= DUPLICATE_LINE) || hidden(a, b)) continue;
+      total++;
+      if (cap <= 0 || (out.length >= cap && s <= out.at(-1)!.score)) continue;
+      let lo = 0;
+      let hi = out.length;
+      while (lo < hi) {
+        const mid = (lo + hi) >>> 1;
+        if (out[mid]!.score >= s) lo = mid + 1;
+        else hi = mid;
+      }
+      if (out.length >= cap) out.pop();
+      out.splice(lo, 0, { a, b, score: s });
     }
     if (performance.now() - sliceStart > SLICE_MS) {
       await yieldToMain();
@@ -264,20 +333,11 @@ export async function findDuplicates(
       sliceStart = performance.now();
     }
   }
-  const sorted = out.sort((x, y) => y.score - x.score);
-  return Number.isFinite(cap) ? sorted.slice(0, cap) : sorted;
+  count?.(total);
+  return out;
 }
 
 /** The notes nearest in meaning to one note, best first. Empty while meaning is off. */
 export function nearestInMeaning(note: Pick<LocalNote, 'id' | 'title' | 'body'>, skip: (id: string) => boolean, limit: number): string[] {
-  if (!model || !built) return [];
-  const v = vectors.get(note.id) ?? model.embed(textOf(note));
-  if (!v) return [];
-  const out: { id: string; s: number }[] = [];
-  for (const [id, w] of vectors) {
-    if (skip(id)) continue;
-    const s = dot(v, w);
-    if (s >= MIN_MEANING) out.push({ id, s });
-  }
-  return out.sort((a, b) => b.s - a.s).slice(0, limit).map((h) => h.id);
+  return scoreMeaning(note, skip, limit).map((hit) => hit.id);
 }

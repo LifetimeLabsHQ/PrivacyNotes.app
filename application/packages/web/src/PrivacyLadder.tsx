@@ -160,21 +160,8 @@ export function PrivacyLadder({
         })}
       </div>
       <div className="border-t border-divider pt-3">
-        {/* One paragraph, the link at the end of the sentence (owner,
-            2026-10-30): a two-column footer set the link apart from the
-            sentence it explains.
-            The reassurance mark, in the 600/500 pair the folder glyphs use.
-            Not `--wl-emerald`: its light value #065F46 is 6.81:1 on cream and
-            reads as near-black rather than as green. Not emerald-500 either,
-            which is the light green it looks like but measures 2.25:1 on
-            cream. emerald-600 is 3.34:1 there and emerald-500 is 7.28:1 on
-            the dark ground, so both ends are lighter than one fixed value
-            and both clear 3:1.
-            The sentence is washi only, and this is not a styling split: it
-            names Settings as the place to change your mind, which is true on
-            the sign-in card and absurd in the settings pane, where the reader
-            is already looking at the control it points at. The link is right
-            on both surfaces, so only the sentence is gated. */}
+        {/* Only the sign-in card needs directions to Settings. In Settings,
+            the reader can already see the control. Both surfaces keep the link. */}
         <p className={`flex items-start gap-1.5 text-compact ${c.body}`}>
           {tone === 'washi' && (
             <span className="flex h-5 shrink-0 items-center">

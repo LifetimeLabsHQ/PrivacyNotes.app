@@ -1,9 +1,8 @@
-import { useCallback, useMemo, useEffect, type RefObject } from 'react';
+import { useCallback, useMemo, useEffect, useRef, type RefObject } from 'react';
+import i18n from '../i18n';
 import { createNote } from '../notesRepo';
 import { noteLinkName } from '../notesViewUtils';
-import { type WikiLinkStatusResolver, resolveWikiLinkStatus, setWikiLinkNoteTitles, setWikiLinkStatusResolver, setWikiLinkNoteContext } from '../NoteLinkSuggestion';
-import { noteLinkKey, parseNoteLinkTarget, resolveNoteLinkMatches } from '../noteLinks';
-import { shutSectionOfLink } from '../sectionLock';
+import { setWikiLinkNoteTitles, setWikiLinkStatusResolver, setWikiLinkNoteContext } from '../NoteLinkSuggestion';
 import { noteHeadingsFor } from '../noteHeadings';
 import type { EditorHandle } from '../Editor';
 import type { LocalNote } from '../db';
@@ -20,7 +19,7 @@ export function useNoteLinks(args: {
   settingsBag: ReturnType<typeof useSettingsState>;
   spacesBag: ReturnType<typeof useSpacesState>;
   noteLists: ReturnType<typeof useNoteLists>;
-  spaceFolderForNew: () => string | null;
+  spaceFolderForNew: () => string | null | false;
   refresh: () => Promise<LocalNote[]>;
   inScope: (n: LocalNote) => boolean;
   isNoteLocked: (n: LocalNote) => boolean;
@@ -35,15 +34,28 @@ export function useNoteLinks(args: {
     shell, settingsBag, spacesBag, noteLists, spaceFolderForNew, refresh, inScope, isNoteLocked, gatedIdsKey,
     navigateToNoteByTitle, editorRef, selected, sideEditorRef, sideNote,
   } = args;
-  const { setView, setSelectedTag, setSelectedFolder, search, setSearch, linkTargetRef, setSelectedId, setDrawerOpen } = shell;
-  const { userSettings, shutViews } = settingsBag;
+  const { flashToast, setView, setSelectedTag, setSelectedFolder, search, setSearch, linkTargetRef, setSelectedId, setDrawerOpen } = shell;
+  const { userSettings } = settingsBag;
   const { activeSpace, spaceName, spaceOfFolder } = spacesBag;
-  const { liveNotes, allLiveNotes } = noteLists;
-  // Confirmed via the modal: create the note for a dangling wiki-link
-  // and navigate to it.
+  const { liveNotes } = noteLists;
+  // Only the missing note-link prompt needs dismissal. Graph calls this directly.
+  const creating = useRef(false);
   const createNoteFromWikiLink = useCallback(
-    async (target: string) => {
-      const note = await createNote(target, '', undefined, false, 'note', spaceFolderForNew());
+    async (target: string, dismiss?: () => void) => {
+      if (creating.current) return;
+      const folderId = spaceFolderForNew();
+      if (folderId === false) return;
+      creating.current = true;
+      let note: LocalNote;
+      try {
+        note = await createNote(target, '', undefined, false, 'note', folderId);
+      } catch {
+        flashToast(i18n.t('shell:vaultItem.saveFailed'));
+        return;
+      } finally {
+        creating.current = false;
+      }
+      dismiss?.();
       await refresh();
       setView('all');
       // Same trap as the jump above, one click later: a note born from a link
@@ -62,7 +74,7 @@ export function useNoteLinks(args: {
       setDrawerOpen(false);
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [refresh, inScope, search, activeSpace, spaceName, spaceOfFolder, userSettings.folders]
+    [flashToast, refresh, inScope, search, activeSpace, spaceName, spaceOfFolder, userSettings.folders]
   );
 
   // Wire the navigator + autocomplete titles into the editor whenever
@@ -83,23 +95,6 @@ export function useNoteLinks(args: {
     [liveNotes, gatedIdsKey]
   );
 
-  // When a section is shut, a link into it still opens the section gate rather
-  // than offering "Create note?", so keep it looking active without revealing
-  // whether the hidden target is archived.
-  const wikiLinkStatusResolver = useMemo<WikiLinkStatusResolver | undefined>(() => {
-    if (shutViews.size === 0) return undefined;
-    const keys = new Set(noteTitles.map((e) => noteLinkKey(e.title)));
-    const hasNote = (name: string) => !!name && keys.has(noteLinkKey(name));
-    return (target: string) => {
-      const status = resolveWikiLinkStatus(noteTitles, target, hasNote);
-      if (status !== 'missing') return status;
-      const { note } = parseNoteLinkTarget(target, hasNote);
-      if (!note) return 'active';
-      const behind = shutSectionOfLink(resolveNoteLinkMatches(allLiveNotes, note, noteLinkName), shutViews);
-      return behind ? 'active' : 'missing';
-    };
-  }, [shutViews, noteTitles, allLiveNotes]);
-
   useEffect(() => {
     const headingsOf = (id: string) => {
       const n = liveNotes.find((x) => x.id === id);
@@ -109,7 +104,7 @@ export function useNoteLinks(args: {
       if (!tiptap) return;
       setWikiLinkNavigator(tiptap, navigateToNoteByTitle);
       setWikiLinkNoteTitles(tiptap, noteTitles);
-      setWikiLinkStatusResolver(tiptap, wikiLinkStatusResolver);
+      setWikiLinkStatusResolver(tiptap, undefined);
       // The open note, as a link names it, and the headings a link into any
       // other note can point at. A note behind a closed lock answers
       // 'locked': its headings are its content.

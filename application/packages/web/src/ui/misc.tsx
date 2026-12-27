@@ -22,6 +22,7 @@ const SHEET_DRAG_START_PX = 8;
  */
 export function PhoneSheet({
   onClose,
+  ownClose,
   layer = 'z-50',
   title,
   label,
@@ -29,11 +30,14 @@ export function PhoneSheet({
   panelRef,
   panelProps,
   panelClassName = '',
+  bodyKey,
   bodyClassName = '',
   footer,
   children,
 }: {
   onClose: () => void;
+  /** A custom header in the body already provides its own CloseButton. */
+  ownClose?: boolean;
   layer?: string;
   title?: ReactNode;
   label?: string;
@@ -41,6 +45,8 @@ export function PhoneSheet({
   panelRef?: Ref<HTMLDivElement>;
   panelProps?: HTMLAttributes<HTMLDivElement> & Record<string, unknown>;
   panelClassName?: string;
+  /** Start a new page at the top without remounting the sheet or its swipe handler. */
+  bodyKey?: string;
   bodyClassName?: string;
   footer?: ReactNode;
   children: ReactNode;
@@ -64,7 +70,7 @@ export function PhoneSheet({
     let tracking = false;
     let dragging = false;
     let closing = false;
-    let closeTimer = 0;
+    let transitionTimer = 0;
 
     const resetStyle = () => {
       panel.style.transition = '';
@@ -85,7 +91,8 @@ export function PhoneSheet({
       dy = 0;
       tracking = true;
       dragging = false;
-      panel.style.transition = '';
+      window.clearTimeout(transitionTimer);
+      resetStyle();
     };
 
     const onTouchMove = (e: TouchEvent) => {
@@ -127,11 +134,11 @@ export function PhoneSheet({
         closing = true;
         panel.style.transition = 'transform 140ms ease-out';
         panel.style.transform = 'translateY(100%)';
-        closeTimer = window.setTimeout(() => onCloseRef.current(), 140);
+        transitionTimer = window.setTimeout(() => onCloseRef.current(), 140);
       } else {
         panel.style.transition = 'transform 180ms cubic-bezier(0.2, 0.9, 0.3, 1)';
         panel.style.transform = 'translateY(0)';
-        window.setTimeout(resetStyle, 190);
+        transitionTimer = window.setTimeout(resetStyle, 190);
       }
     };
 
@@ -140,7 +147,7 @@ export function PhoneSheet({
     panel.addEventListener('touchend', onTouchEnd, { passive: true });
     panel.addEventListener('touchcancel', onTouchEnd, { passive: true });
     return () => {
-      window.clearTimeout(closeTimer);
+      window.clearTimeout(transitionTimer);
       panel.removeEventListener('touchstart', onTouchStart);
       panel.removeEventListener('touchmove', onTouchMove);
       panel.removeEventListener('touchend', onTouchEnd);
@@ -175,16 +182,12 @@ export function PhoneSheet({
         aria-label={label ?? (typeof title === 'string' ? title : undefined)}
         className={`w-full max-w-lg max-h-full flex flex-col overflow-hidden rounded-t-2xl border-t border-x border-divider bg-surface-2 text-pn shadow-2xl outline-none will-change-transform${panelClassName ? ` ${panelClassName}` : ''}`}
       >
-        <div className="shrink-0 flex justify-center pt-2 pb-1" aria-hidden="true">
-          <span className="h-1 w-9 rounded-full bg-pn-muted/30" />
+        <div className={`relative min-h-4 shrink-0 flex items-center justify-end gap-2 ${title ? 'px-4 pt-4 pb-2 border-b border-divider' : 'px-2'}`}>
+          <span aria-hidden="true" className="absolute top-2 inset-x-0 mx-auto h-1 w-9 rounded-full bg-pn-muted/30" />
+          {title && <p className="me-auto text-body font-semibold truncate">{title}</p>}
+          {!ownClose && <CloseButton onClick={onClose} />}
         </div>
-        {title && (
-          <div className="shrink-0 flex items-center justify-between gap-2 px-4 pb-2 border-b border-divider">
-            <p className="text-body font-semibold truncate">{title}</p>
-            <CloseButton onClick={onClose} />
-          </div>
-        )}
-        <div ref={bodyRef} className={`flex-1 min-h-0 overflow-y-auto overscroll-contain${footer ? '' : ' pb-[max(0.75rem,var(--pn-safe-bottom))]'}${bodyClassName ? ` ${bodyClassName}` : ''}`}>
+        <div key={bodyKey} ref={bodyRef} className={`flex-1 min-h-0 overflow-y-auto overscroll-contain${footer ? '' : ' pb-[max(0.75rem,var(--pn-safe-bottom))]'}${bodyClassName ? ` ${bodyClassName}` : ''}`}>
           {children}
         </div>
         {footer && (
@@ -207,6 +210,7 @@ export function Popover({
   open,
   anchorRef,
   onClose,
+  ownClose,
   title,
   label,
   align = 'start',
@@ -216,12 +220,14 @@ export function Popover({
   ignoreRefs,
   panelRef,
   matchAnchorWidth = false,
+  stickyTitle = false,
   className = 'w-72',
   children,
 }: {
   open: boolean;
   anchorRef: RefObject<HTMLElement | null>;
   onClose: () => void;
+  ownClose?: boolean;
   title?: ReactNode;
   /** Accessible dialog label when `title` is omitted. */
   label?: string;
@@ -238,6 +244,8 @@ export function Popover({
   panelRef?: RefObject<HTMLDivElement | null>;
   /** At least the trigger element's width on desktop, growing to fit its labels (dropdown pickers). */
   matchAnchorWidth?: boolean;
+  /** Keep the heading and Close button visible in a long picker. */
+  stickyTitle?: boolean;
   /** The panel's width. */
   className?: string;
   children: ReactNode;
@@ -273,6 +281,7 @@ export function Popover({
     return (
       <PhoneSheet
         onClose={onClose}
+        ownClose={ownClose}
         layer={sheetLayer}
         title={title}
         label={label}
@@ -308,9 +317,12 @@ export function Popover({
       }}
     >
       {title && (
-        <div className="mb-1 flex items-center justify-between gap-2 ps-1.5">
+        // Pinned to the top of a panel that scrolls, on the panel's own fill, so the title and its X stay in reach.
+        <div className={stickyTitle
+          ? 'sticky -top-2 z-10 -mx-2 -mt-2 mb-1 flex items-center justify-between gap-2 rounded-t-lg border-b border-divider/50 bg-surface-2 ps-3.5 pe-2 pt-2 pb-1.5'
+          : 'mb-1 flex items-center justify-between gap-2 ps-1.5'}>
           <p className="text-body font-semibold">{title}</p>
-          <CloseButton onClick={onClose} />
+          <CloseButton onClick={onClose} position="start" />
         </div>
       )}
       {children}

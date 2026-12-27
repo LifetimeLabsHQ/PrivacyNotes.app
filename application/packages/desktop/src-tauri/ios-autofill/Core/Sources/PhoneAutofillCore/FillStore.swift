@@ -71,9 +71,67 @@ public final class FillStore {
     }
   }
 
+  // Validate the opened descriptor and read only its measured length, even if a peer replaces the file.
+  func readRegular(_ url: URL, maxBytes: Int) throws -> Data? {
+    let fd = open(url.path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK)
+    guard fd >= 0 else {
+      if errno == ENOENT { return nil }
+      throw FillCryptoError.invalidEnvelope
+    }
+    let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+    defer { try? handle.close() }
+    var info = stat()
+    guard fstat(fd, &info) == 0, info.st_mode & S_IFMT == S_IFREG,
+          info.st_size >= 0, info.st_size <= maxBytes else { throw FillCryptoError.invalidEnvelope }
+    let size = Int(info.st_size)
+    var data = Data()
+    while data.count < size {
+      guard let chunk = try handle.read(upToCount: min(size - data.count, 64 * 1024)), !chunk.isEmpty else {
+        throw FillCryptoError.invalidEnvelope
+      }
+      data.append(chunk)
+    }
+    return data
+  }
+
+  private static let metadataLimit = 64 * 1024
+  private static let copyLimit = FillCrypto.maxPlaintextBytes + 5 + 12 + 16
+
+  private func loadMeta() throws -> FillMeta? {
+    guard let data = try readRegular(metaURL, maxBytes: Self.metadataLimit) else { return nil }
+    return try JSONDecoder().decode(FillMeta.self, from: data)
+  }
+
   public func readMeta() -> FillMeta? {
-    guard let data = try? Data(contentsOf: metaURL) else { return nil }
-    return try? JSONDecoder().decode(FillMeta.self, from: data)
+    try? loadMeta()
+  }
+
+  // An absent meta file can be rebuilt from the wrap. An unreadable one cannot prove ownership.
+  public func ownedAppWrap(for account: String?) -> (owner: String, json: String, meta: FillMeta)? {
+    guard let data = try? readRegular(appWrapURL, maxBytes: Self.metadataLimit),
+          let wrap = try? JSONDecoder().decode(AppWrapEnvelope.self, from: data),
+          (try? FillCrypto.appWrapParts(wrap, expectedAccount: account ?? wrap.account)) != nil,
+          let json = String(data: data, encoding: .utf8) else { return nil }
+    do {
+      if let meta = try loadMeta() {
+        guard meta.account == wrap.account else { return nil }
+        return (wrap.account, json, meta)
+      }
+    } catch {
+      return nil
+    }
+    let secret = readSecretWrap()
+    let recovered = FillMeta(
+      account: wrap.account, updatedAt: try? keychain.readLastCopyAt(account: wrap.account),
+      secretKind: secret?.account == wrap.account ? secret?.secretKind : nil,
+      biometricEnabled: keychain.hasBioFillKey(account: wrap.account),
+      quickTypeEnabled: false
+    )
+    return (wrap.account, json, recovered)
+  }
+
+  public func ownedMeta(account: String) -> FillMeta? {
+    ownedAppWrap(for: account)?.meta
   }
 
   public func writeMeta(_ meta: FillMeta) throws {
@@ -84,12 +142,12 @@ public final class FillStore {
   }
 
   public func readAppWrap() -> AppWrapEnvelope? {
-    guard let data = try? Data(contentsOf: appWrapURL) else { return nil }
+    guard let data = try? readRegular(appWrapURL, maxBytes: Self.metadataLimit) else { return nil }
     return try? JSONDecoder().decode(AppWrapEnvelope.self, from: data)
   }
 
   public func readSecretWrap() -> SecretWrapEnvelope? {
-    guard let data = try? Data(contentsOf: secretWrapURL) else { return nil }
+    guard let data = try? readRegular(secretWrapURL, maxBytes: Self.metadataLimit) else { return nil }
     return try? JSONDecoder().decode(SecretWrapEnvelope.self, from: data)
   }
 
@@ -149,7 +207,7 @@ public final class FillStore {
     defer { FillCrypto.zeroize(&deviceSecret) }
 
     do {
-      let fillKey = try FillCrypto.openSecretWrap(wrap, secret: secret, deviceSecret: deviceSecret)
+      let fillKey = try FillCrypto.openSecretWrap(wrap, expectedAccount: account, secret: secret, deviceSecret: deviceSecret)
       try? keychain.writeFailCount(0, account: account)
       return fillKey
     } catch {
@@ -174,21 +232,19 @@ public final class FillStore {
   }
 
   /// Phrase rotation suspension: keeps app.wrap and VaultInbox/.
-  public func suspendForPhraseChange(account: String) {
+  @discardableResult
+  public func suspendForPhraseChange(account: String) -> Bool {
+    guard var meta = ownedMeta(account: account) else { return false }
     for url in [copyURL, pendingURL, secretWrapURL, saveSessionsURL] {
       try? fm.removeItem(at: url)
     }
     keychain.deleteBioFillKey(account: account)
     keychain.deleteFailCount(account: account)
-    // Nothing set up for this account (never turned on, or already cleared):
-    // leave no meta.json, or Settings would show a pause that never ends.
-    let prev = readMeta()
-    guard hasAppWrap(), prev?.account.map({ $0 == account }) ?? true else { return }
-    var meta = prev ?? FillMeta(v: 1, account: account)
     meta.suspendedByPhraseChange = true
     meta.biometricEnabled = false
     meta.itemCount = 0
     try? writeMeta(meta)
+    return true
   }
 
   /// Full clear. `keepOutbox == true` preserves `VaultInbox/`.
@@ -211,17 +267,17 @@ public final class FillStore {
   }
 
   public func loadUnlockedLogins(fillKey: Data, account: String) throws -> [FillLoginEntry] {
-    guard let copyData = try? Data(contentsOf: copyURL) else {
+    guard let copyData = try? readRegular(copyURL, maxBytes: Self.copyLimit) else {
       return []
     }
     let main = try FillCrypto.openFillCopy(copyData, fillKey: fillKey, account: account, pending: false)
-    let floor = keychain.readLastCopyAt(account: account) ?? 0
+    let floor = try keychain.readLastCopyAt(account: account) ?? 0
     if main.updatedAt < floor {
       throw FillCryptoError.decryptFailed
     }
     var merged = main.items
     let pendingFloor = max(main.updatedAt, floor)
-    if let pendingData = try? Data(contentsOf: pendingURL),
+    if let pendingData = try? readRegular(pendingURL, maxBytes: Self.copyLimit),
        let pending = try? FillCrypto.openFillCopy(pendingData, fillKey: fillKey, account: account, pending: true),
        pending.updatedAt >= pendingFloor {
       let existingIds = Set(merged.map(\.item))
@@ -234,6 +290,67 @@ public final class FillStore {
       }
     }
     return merged
+  }
+
+  // App and extension run in separate processes. The inbox directory survives
+  // clear and its shared locks end even if the system terminates the extension.
+  public func beginOutboxSession() throws -> FileHandle {
+    try ensureDirectories()
+    let fd = open(inboxDir.path, O_RDONLY | O_DIRECTORY)
+    guard fd >= 0 else { throw FillCryptoError.invalidEnvelope }
+    guard flock(fd, LOCK_SH) == 0 else {
+      close(fd)
+      throw FillCryptoError.invalidEnvelope
+    }
+    return FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+  }
+
+  public func outboxWritersIdle() -> Bool {
+    let fd = open(inboxDir.path, O_RDONLY | O_DIRECTORY)
+    guard fd >= 0 else { return false }
+    defer { close(fd) }
+    return flock(fd, LOCK_EX | LOCK_NB) == 0
+  }
+
+  // The app and extension have independent executors. Hold this directory
+  // lock through Apple's async write. The outbox and edit sequence use the
+  // two child directories independently.
+  public func beginIdentityUpdate() async throws -> FileHandle {
+    let fd = open(fillDir.deletingLastPathComponent().path, O_RDONLY | O_DIRECTORY)
+    guard fd >= 0 else { throw FillCryptoError.invalidEnvelope }
+    let lease = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+    for _ in 0..<250 {
+      if flock(fd, LOCK_EX | LOCK_NB) == 0 { return lease }
+      guard errno == EWOULDBLOCK else { break }
+      try await Task.sleep(nanoseconds: 20_000_000)
+    }
+    throw FillCryptoError.ioError("identity store busy")
+  }
+
+  public func acceptsIdentityUpdate(_ expected: FillMeta) -> Bool {
+    guard let live = readMeta(), let account = expected.account, live.account == account,
+      let stamp = expected.updatedAt, live.updatedAt == stamp else { return false }
+    return live.quickTypeEnabled == true && live.suspendedByPhraseChange != true &&
+      live.wipedByLockout != true && hasAppWrap() && hasFillCopy()
+  }
+
+  /// Different provider instances can save edits within the same millisecond.
+  public func nextEditSequence(now: Int64 = Int64(Date().timeIntervalSince1970 * 1000)) throws -> Int64 {
+    try ensureDirectories()
+    let fd = open(fillDir.path, O_RDONLY | O_DIRECTORY)
+    guard fd >= 0 else { throw FillCryptoError.invalidEnvelope }
+    defer { close(fd) }
+    guard flock(fd, LOCK_EX) == 0 else { throw FillCryptoError.invalidEnvelope }
+    let url = fillDir.appendingPathComponent("edit-sequence")
+    var last: Int64 = 0
+    if fm.fileExists(atPath: url.path) {
+      guard let data = try readRegular(url, maxBytes: Self.metadataLimit), let value = Int64(String(decoding: data, as: UTF8.self)),
+            value >= 0, value < 9_007_199_254_740_991 else { throw FillCryptoError.invalidEnvelope }
+      last = value
+    }
+    let next = max(now, last + 1)
+    try writeAtomic(Data(String(next).utf8), to: url)
+    return next
   }
 
   public func writeOutboxItem(id: String, kind: String, wirePayload: String) throws {
@@ -274,7 +391,7 @@ public final class FillStore {
   public var saveSessionsURL: URL { fillDir.appendingPathComponent("save-sessions.json") }
 
   private func loadPrunedSessionsLocked(now: TimeInterval) -> [String: SaveSessionRecord] {
-    guard let data = try? Data(contentsOf: saveSessionsURL),
+    guard let data = try? readRegular(saveSessionsURL, maxBytes: Self.copyLimit),
           let decoded = try? JSONDecoder().decode([String: SaveSessionRecord].self, from: data)
     else {
       return [:]
@@ -340,22 +457,24 @@ public final class FillStore {
   /// with pending AAD) so newly saved logins or passkeys work offline immediately
   /// before the main app adopts `VaultInbox/`.
   public func upsertPendingLogin(_ entry: FillLoginEntry, fillKey: Data, account: String) throws {
-    let floor = keychain.readLastCopyAt(account: account) ?? 0
+    let copyTime = try keychain.readLastCopyAt(account: account)
+    let floor = copyTime ?? 0
     var existing: [FillLoginEntry] = []
     // Keep only entries `loadUnlockedLogins` would still accept: re-sealing an
     // older pending.bin above the floor would bring back logins a newer copy
     // changed, removed or made PIN-protected.
-    if let data = try? Data(contentsOf: pendingURL),
+    if let data = try? readRegular(pendingURL, maxBytes: Self.copyLimit),
        let opened = try? FillCrypto.openFillCopy(data, fillKey: fillKey, account: account, pending: true),
        opened.updatedAt >= floor {
       existing = opened.items.filter { $0.item != entry.item }
     }
     existing.append(entry)
-    let nowMs = Int64(Date().timeIntervalSince1970 * 1000)
+    // Bind pending edits to this copy. A fast clock could otherwise carry
+    // them past the next refresh (PhoneAutofillCoreTests).
     let payload = FillCopyPayload(
       v: 1,
       account: account,
-      updatedAt: max(nowMs, floor),
+      updatedAt: copyTime ?? Int64(Date().timeIntervalSince1970 * 1000),
       items: existing
     )
     let sealed = try FillCrypto.sealFillCopy(payload, fillKey: fillKey, pending: true)

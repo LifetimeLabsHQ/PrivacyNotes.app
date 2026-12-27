@@ -1,31 +1,12 @@
 import type { LocalNote } from './db';
+import { wipeGeneration } from './lockWipe';
 import type { NotesIndexOps } from './searchIndexSync';
 import { PLUGINS_ORIGIN } from './hosts';
 import { useSyncExternalStore } from 'react';
 import { isDemoMode, proUnlocked } from './demo';
 import { MEANING_FLAG, pluginFlagOn, pluginState, setPlanPro, setPluginState, usePluginState, type PluginState } from './plugins/pluginState';
 
-/**
- * Smart connections (Settings > Editor > Behavior, under Suggested
- * connections): a small meaning model
- * the user downloads once to this device, used by Related notes. The model is
- * public data, kept in the browser's Cache Storage so it is not downloaded
- * again. The meaning vectors of the notes live in memory only and are
- * rebuilt each session (about 10 s for 5,000 notes on a phone): a vector
- * says what a note is about, so it is never written to disk.
- *
- * This file is the light half, on the boot path: the switch, the state and
- * thin doors that load `onDeviceAiModel.ts` when needed.
- *
- * Released (owner, 2026-11-14): the model is on our plugin host and the FAQ
- * answer "no-ai" describes it. The switch stays, so one line hides it again.
- */
-
-const ON_DEVICE_AI_RELEASED = true;
-
-export function onDeviceAiShown(): boolean {
-  return ON_DEVICE_AI_RELEASED || import.meta.env.DEV;
-}
+// Only the model is cached. Keep note vectors in memory and rebuild them each session.
 
 /**
  * The one switch for everything Settings > Plugins shows a user: the rail
@@ -118,6 +99,7 @@ type MeaningModule = {
   nearest: typeof import('./onDeviceAiModel').nearestInMeaning;
   nearestScored: typeof import('./onDeviceAiModel').nearestScored;
   turnOn: typeof import('./onDeviceAiModel').turnMeaningOn;
+  search: typeof import('./onDeviceAiModel').meaningSearch;
 };
 
 let meaning: MeaningModule | null = null;
@@ -130,9 +112,13 @@ function loadMeaning(): Promise<MeaningModule> {
     nearest: m.nearestInMeaning,
     nearestScored: m.nearestScored,
     turnOn: m.turnMeaningOn,
+    search: m.meaningSearch,
   }));
   return meaningLoading;
 }
+
+/** Search by meaning in the list (search/meaningMerge.tsx), once the model has loaded. */
+export const meaningSearch = () => meaning?.search;
 
 /**
  * At boot, and whenever the plan changes: a device that turned a plugin on
@@ -144,7 +130,7 @@ function loadMeaning(): Promise<MeaningModule> {
  */
 export function restorePlugins(isPro: boolean | undefined): void {
   setPlanPro(isPro === true);
-  if (!onDeviceAiShown() || isDemoMode() || isPro === undefined || !enabledHere()) return;
+  if (isDemoMode() || isPro === undefined || !enabledHere()) return;
   const { status } = pluginState('smartConnections');
   if (!proUnlocked(isPro)) {
     if (status === 'needsPro') return;
@@ -170,7 +156,12 @@ export const MEANING_INDEX: NotesIndexOps = {
   ready: () => !!meaning && meaning.index.ready(),
   wantsFullBuild: (changed) => !meaning || meaning.index.wantsFullBuild(changed),
   update: (notes, changed) => meaning?.index.update(notes, changed),
-  buildSliced: async (notes) => (await loadMeaning()).index.buildSliced(notes),
+  async buildSliced(notes) {
+    const generation = wipeGeneration();
+    const { index } = await loadMeaning();
+    if (generation !== wipeGeneration()) return false;
+    return index.buildSliced(notes);
+  },
 };
 
 /** The notes nearest in meaning to one note, best first. Empty while meaning is off. */

@@ -1,4 +1,5 @@
 import { createContext, useSyncExternalStore } from 'react';
+import { credentialKey } from './demo';
 
 /**
  * The tracker in focus in Journals: the list shows only the entries that hold it, and Statistics opens on its
@@ -14,7 +15,7 @@ export interface TrackerFocus {
   tag?: string;
 }
 
-const KEY = 'privacynotes.journalTrackerFocus';
+const KEY = credentialKey('privacynotes.journalTrackerFocus');
 const listeners = new Set<() => void>();
 
 function readRaw(): string {

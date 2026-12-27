@@ -1,24 +1,33 @@
+import { referenceBody } from './tasks/standaloneFormat';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { SupabaseClient } from '@notes/shared';
 import type { LocalNote } from './db';
+import { TITLE_MAX_LENGTH } from './itemLimits';
+import { inSection } from './sectionLock';
+import type { View } from './views';
+import type { TrackerEdits } from './checkIn';
 import type { JournalTrackerData } from './trackerTypes';
-import { bulkRewriteBody, getNote, updateNote, updateNoteFrom } from './notesRepo';
-import { createNoteVersion, historyClearedSince, queueNoteVersion, unqueueNoteVersion } from './noteVersions';
+import { getNote, updateNote, updateNoteFrom, updateTrackersFrom } from './notesRepo';
+import { renameLinks } from './noteLinkRename';
+import { createNoteVersion, hasQueuedVersionsForNote, historyGeneration, queueNoteVersion, unqueueNoteVersion, versionContent, withHistoryWrite } from './noteVersions';
 import { isDemoMode, proUnlocked } from './demo';
 import { isLocalTruthOnly } from './localOnly';
 import { gcOnBodyChange, holdBlobsForVersion, markVersionActivity } from './imageGC';
-import { noteLinkKey, retargetNoteLinks } from './noteLinks';
 import { attachmentLinks, fileNameForTitle, requestAttachmentName, unescapeMarkdownText } from './fileNames';
 import { fileCount, hasStructuredBody, noteLinkName, pictureCount } from './notesViewUtils';
 import { sameCover } from './noteCover';
 import { sameInlineTags } from './inlineTags';
 import { changesContent, trackerContent } from './editStamp';
-import { dropPendingEdit, setEditorBaseLookup, settlePendingEdit, stashGeneration } from './flushStash';
+import { setEditorBaseLookup, settlePendingEdit, stashGeneration } from './flushStash';
 import { isBigLoss, LOSS_GAP_MS, planVersion, type VersionSession } from './versionSchedule';
 import type { ImageStore } from './imageStore';
+import type { PreparedImage } from './imageStore';
 import type { AttachmentStore } from './attachmentStore';
+import type { VimWriteResult } from './vim/vimTypes';
 import { sha256Hex } from './sha256Hex';
+import { loginPasswordEdit, vaultFormPatch, type VaultDecision } from './vaultFormSave';
 import { noteEdited } from './editorMergeGuard';
+import { registerDevBuffers } from './devInspect';
 
 interface UseNoteEditingArgs {
   auth: { isPro: boolean; pubkey: string; encryptionKey: Uint8Array };
@@ -30,6 +39,7 @@ interface UseNoteEditingArgs {
   runSync: () => Promise<void>;
   imageStoreRef: React.RefObject<ImageStore | null>;
   attachmentStoreRef: React.RefObject<AttachmentStore | null>;
+  shutViews?: ReadonlySet<View>;
   isNoteLocked?: (n: LocalNote) => boolean;
   /** Called when a snapshot insert is rejected by RLS (Pro lapsed
    *  mid-edit). Caller decides how to surface - typically a one-time
@@ -43,8 +53,10 @@ interface UseNoteEditingArgs {
   onStaleEditorWrite?: (current: LocalNote, body: string | null) => Promise<string | null>;
 }
 
+export type ContactEdit = (current: LocalNote) => { body: string; title?: string } | null;
+
 export interface UseNoteEditingReturn {
-  handleTitleChange: (id: string, title: string) => Promise<void>;
+  handleTitleChange: (id: string, title: string, expectedTitle?: string) => Promise<void>;
   /** Remember the title a note carries, so a later blur can tell whether
    *  it was renamed. Call from the title field's focus handler. */
   handleTitleFocus: (id: string) => void;
@@ -52,10 +64,12 @@ export interface UseNoteEditingReturn {
    *  new one. Resolves with the number of notes rewritten. */
   handleTitleBlur: (id: string) => Promise<number>;
   /** Save a body. An editor passes its `editorKey`, and the save is refused
-   *  when the row no longer holds the body that editor last loaded or wrote. */
-  handleBodyChange: (id: string, body: string, editorKey?: string) => Promise<void>;
-  /** Record the body an editor mount shows, when it mounts. */
-  registerEditorBody: (editorKey: string, body: string) => void;
+   *  when the row no longer holds the body that editor last loaded or wrote.
+   *  Resolves true when the row holds the body: written, or already there. */
+  handleBodyChange: (id: string, body: string | ContactEdit, editorKey?: string, image?: PreparedImage) => Promise<boolean>;
+  pendingBodySave: (id: string) => Promise<boolean> | undefined;
+  /** Mounts release their slot on unmount. Rebasing updates it without a second hold. */
+  registerEditorBody: (editorKey: string, body: string, mounted?: boolean) => void | (() => void);
   /** The open editor of this note now shows `body`: the app replaced its
    *  text in place, so its next save starts from there. */
   resetEditorBody: (noteId: string, body: string) => void;
@@ -63,10 +77,10 @@ export interface UseNoteEditingReturn {
   isEditorStale: (noteId: string) => boolean;
   handleTagsChange: (id: string, tags: string[]) => Promise<void>;
   handleTrackersChange: (id: string, trackers: JournalTrackerData) => Promise<void>;
-  handleTrackersPatch: (id: string, patch: JournalTrackerData) => Promise<boolean>;
+  handleTrackersPatch: (id: string | TrackerEdits, patch: JournalTrackerData, accepts?: (current: LocalNote) => boolean) => Promise<boolean>;
   /** Commit a vault form's Save: the body, and for a login its tracker map,
    *  in one write. Resolves false when the write was refused. */
-  handleVaultSave: (id: string, body: string, trackers?: Record<string, unknown>) => Promise<boolean>;
+  handleVaultSave: (id: string, body: string, trackers?: Record<string, unknown>, opening?: LocalNote, decision?: VaultDecision) => Promise<boolean>;
   scheduleSync: () => void;
   /** Record a note edit against the server-version cadence (versionSchedule.ts). */
   recordEdit: (id: string, before: LocalNote | undefined, bodyAfter?: string) => void;
@@ -83,21 +97,24 @@ export interface UseNoteEditingReturn {
   /** Flush any pending body edits into React state. Call on note switch
    *  and before sync so the notes array is current. */
   flushEditingBody: () => void;
-  /** Ref holding the in-flight body for the currently-editing note.
-   *  Keyed by note id → body string. Only one entry at a time. */
+  /** In-flight body per note, including both panes. */
   editingBodyRef: React.MutableRefObject<Map<string, string>>;
 }
 
 const MIN_SYNC_INTERVAL_MS = 10000;
-/** Editor instances whose loaded body is remembered. Only the open editor and
- *  the one it just replaced still save (the replaced one through its unmount
- *  flush), so a short history is enough. */
+// Keep recent mounts for late flushes, without aging out a live side pane.
 const EDITOR_KEYS_KEPT = 32;
 
+function trimEditors<T>(entries: Map<string, T>, mounted: Set<string>) {
+  if (entries.size <= EDITOR_KEYS_KEPT) return;
+  for (const key of entries.keys()) {
+    if (!mounted.has(key)) entries.delete(key);
+    if (entries.size <= EDITOR_KEYS_KEPT) break;
+  }
+}
+
 let editorMounts = 0;
-/** A key for one editor mount, passed with each of its saves. Unique per
- *  mount, so a replaced editor's late flush is never taken for the editor
- *  that replaced it, even when both show the same note. */
+// A replaced editor can still flush while its successor shows the same note.
 function newEditorKey(noteId: string): string {
   editorMounts += 1;
   return `${noteId}#${editorMounts}`;
@@ -108,7 +125,6 @@ function newEditorKey(noteId: string): string {
 const taskBoxes = (body: string) => body.match(/\[[ xX]\]/g)?.join('') ?? '';
 const noteOfKey = (editorKey: string) => editorKey.slice(0, editorKey.lastIndexOf('#'));
 const SYNC_DEBOUNCE_MS = 1500;
-const TITLE_MAX_LENGTH = 200;
 
 export function useNoteEditing({
   auth,
@@ -121,6 +137,7 @@ export function useNoteEditing({
   imageStoreRef,
   attachmentStoreRef,
   isNoteLocked,
+  shutViews,
   onSnapshotForbidden,
   onStaleEditorWrite,
 }: UseNoteEditingArgs): UseNoteEditingReturn {
@@ -131,7 +148,7 @@ export function useNoteEditing({
   /** A version that failed to save (offline, a server error), kept to try
    *  again on a later edit: it is the state before an edit, and no later
    *  version holds it. */
-  const pendingVersionRef = useRef<Map<string, { note: LocalNote; at: number }>>(new Map());
+  const pendingVersionRef = useRef<Map<string, { note: LocalNote; at: number; versionId: string; generation: string }>>(new Map());
   /** Releases the blobs the state in a note's retry slot names (imageGC.ts
    *  holdBlobsForVersion): no GC path may remove them before it is saved. */
   const pendingHoldRef = useRef<Map<string, () => void>>(new Map());
@@ -155,26 +172,28 @@ export function useNoteEditing({
    *  can predate a pull that has landed since. */
   const latestNotesRef = useRef(notes);
   latestNotesRef.current = notes;
+  const shutRef = useRef(shutViews);
+  shutRef.current = shutViews;
+  const hidden = (n: LocalNote) => !!shutRef.current && inSection(n, shutRef.current);
   const isNoteLockedRef = useRef(isNoteLocked);
   isNoteLockedRef.current = isNoteLocked;
   const locked = (n: LocalNote) => Boolean(isNoteLockedRef.current?.(n));
-  /** The body each editor instance last loaded or wrote, by editor key. */
+  const mountedEditors = useRef(new Set<string>());
   const editorBodyRef = useRef<Map<string, string>>(new Map());
   /** Editor instances found stale: where their later saves go (the copy's id,
    *  once made), and the body the instance last knew. */
   const staleEditorRef = useRef<Map<string, { copy: Promise<string | null>; known: string }>>(new Map());
+  /** The last body save of each note still running, and the body it writes. */
+  const bodySaveRef = useRef<Map<string, { body: string | ContactEdit; editorKey?: string; run: Promise<boolean> }>>(new Map());
 
   /** The latest editor mount of each note, for resetEditorBody. */
   const latestEditorKeyRef = useRef<Map<string, string>>(new Map());
 
-  // The tab-close stash seals in the body the open editor of a note was
-  // showing, so a boot replays it only onto a row that still holds that body
-  // (flushStash.ts).
+  // Replay the tab-close stash only onto the body that editor saw (flushStash.ts).
   useEffect(() => {
-    setEditorBaseLookup((noteId) => {
-      const key = latestEditorKeyRef.current.get(noteId);
+    setEditorBaseLookup((noteId, key = latestEditorKeyRef.current.get(noteId)) => {
       return key === undefined ? undefined : editorBodyRef.current.get(key);
-    });
+    }, (id) => latestEditorKeyRef.current.get(id));
     const holds = pendingHoldRef.current;
     disposedRef.current = false;
     return () => {
@@ -186,15 +205,20 @@ export function useNoteEditing({
     };
   }, []);
 
-  const registerEditorBody = useCallback((editorKey: string, body: string) => {
+  const registerEditorBody = useCallback((editorKey: string, body: string, mounted = false) => {
+    const pins = mountedEditors.current;
+    if (mounted) pins.add(editorKey);
     const map = editorBodyRef.current;
     map.delete(editorKey);
     map.set(editorKey, body);
-    while (map.size > EDITOR_KEYS_KEPT) map.delete(map.keys().next().value as string);
+    trimEditors(map, pins);
     const latest = latestEditorKeyRef.current;
     latest.delete(noteOfKey(editorKey));
     latest.set(noteOfKey(editorKey), editorKey);
-    while (latest.size > EDITOR_KEYS_KEPT) latest.delete(latest.keys().next().value as string);
+    if (latest.size > EDITOR_KEYS_KEPT) {
+      for (const [id, key] of latest) if (!map.has(key)) latest.delete(id);
+    }
+    if (mounted) return () => { pins.delete(editorKey); };
   }, []);
 
   const resetEditorBody = useCallback((noteId: string, body: string) => {
@@ -233,7 +257,7 @@ export function useNoteEditing({
           ...n,
           ...patch,
           updatedAt: nextUpdatedAt,
-          editedAt: edited ? nextUpdatedAt : (n.editedAt ?? n.updatedAt),
+          editedAt: patch.editedAt ?? (edited ? nextUpdatedAt : (n.editedAt ?? n.updatedAt)),
           dirty: 1,
         };
       })
@@ -241,34 +265,17 @@ export function useNoteEditing({
   }
 
   async function contentHash(n: LocalNote): Promise<string> {
-    // A login's custom fields and a journal entry's tracker values are part
-    // of what a version records.
-    const extra = n.type === 'login' ? [n.trackers?.login ?? null] : n.type === 'journal' ? [trackerContent(n.trackers)] : [];
-    const payload = JSON.stringify([n.title, n.body, n.tags, ...extra]);
-    return sha256Hex(new TextEncoder().encode(payload));
+    return sha256Hex(new TextEncoder().encode(versionContent(n, auth.pubkey)));
   }
 
-  /**
-   * An edit happened to `id`; `before` is the note as it stood before it.
-   * versionSchedule.ts decides whether that state becomes a version. Only an
-   * edit made on this device counts: a pull of another device's version
-   * never comes through here, and that device keeps its own history.
-   */
+  // Version scheduling applies to this device's edits. A pull already
+  // belongs to the other device's history session.
   function recordEdit(id: string, before: LocalNote | undefined, bodyAfter?: string) {
-    // proUnlocked, not isPro: the demo keeps versions too, in its own local
-    // table rather than on the server (noteVersions.ts). Local-truth vaults
-    // (local-only or never-synced) skip version history so buying Pro with
-    // Sync off never fills db.versionQueue.
+    // Demo uses local versions. Pro alone cannot queue history before sync.
     if (!before || !proUnlocked(auth.isPro) || isLocalTruthOnly()) return;
     const bigLoss = bodyAfter !== undefined && isBigLoss(before.body, bodyAfter);
     const now = Date.now();
-    let pending = pendingVersionRef.current.get(id);
-    // The History window deleted this note's whole history after the state
-    // failed to save: sending it now would bring a deleted state back.
-    if (pending && historyClearedSince(id, pending.at)) {
-      setPendingVersion(id, null);
-      pending = undefined;
-    }
+    const pending = pendingVersionRef.current.get(id);
     const plan = planVersion(versionSessionsRef.current.get(id), now, bigLoss);
     versionSessionsRef.current.set(id, plan.session);
     // A state that failed to save goes first: it is older than any new one.
@@ -278,11 +285,22 @@ export function useNoteEditing({
     versionSavesRef.current.set(id, saves);
     // The state to keep names blobs the edit may have just removed; they stay
     // until it is saved, or until the retry slot holds them in its place.
-    const release = plan.take ? holdBlobsForVersion(before.body) : () => {};
-    const saving: Promise<void> = (async () => {
-      if (retry) await saveVersion(id, retry);
-      if (plan.take) await saveVersion(id, before);
-    })()
+    const release = plan.take ? holdBlobsForVersion(referenceBody(before)) : () => {};
+    // Capture before waiting for the lock. A clear can commit while this
+    // save waits, including in another tab.
+    const started = historyGeneration(id).catch((err: unknown) => {
+      console.error('[history] could not read deletion state', err);
+      return null;
+    });
+    const saving: Promise<void> = withHistoryWrite(id, async () => {
+      const generation = await started;
+      if (generation === null || generation !== await historyGeneration(id)) return;
+      if (pending && pendingVersionRef.current.get(id) === pending) {
+        if (pending.generation !== await historyGeneration(id, pending.versionId)) setPendingVersion(id, null);
+        else if (retry) await saveVersion(id, retry, generation, pending.versionId);
+      }
+      if (plan.take) await saveVersion(id, before, generation);
+    })
       .catch((err: unknown) => console.error('[history] could not keep a version', err))
       .finally(() => {
         release();
@@ -294,12 +312,12 @@ export function useNoteEditing({
 
   /** Put a state in a note's retry slot, or empty it (null), holding the
    *  blobs the slot's state names for as long as it stays there. */
-  function setPendingVersion(id: string, entry: { note: LocalNote; at: number } | null) {
+  function setPendingVersion(id: string, entry: { note: LocalNote; at: number; versionId: string; generation: string } | null) {
     if (entry && disposedRef.current) return;
     const previous = pendingHoldRef.current.get(id);
     if (entry) {
       pendingVersionRef.current.set(id, entry);
-      pendingHoldRef.current.set(id, holdBlobsForVersion(entry.note.body));
+      pendingHoldRef.current.set(id, holdBlobsForVersion(referenceBody(entry.note)));
     } else {
       pendingVersionRef.current.delete(id);
       pendingHoldRef.current.delete(id);
@@ -339,11 +357,11 @@ export function useNoteEditing({
     await Promise.all(versionSavesRef.current.get(id) ?? []);
   }
 
-  async function saveVersion(id: string, note: LocalNote) {
+  async function saveVersion(id: string, note: LocalNote, generation: string, versionId: string = crypto.randomUUID()) {
     // Nothing to go back to: a body without a letter or a digit, such as a
     // new note, an empty task list or a journal entry's blank template, and
     // for a journal entry no tracker value either.
-    const tracked = note.type === 'journal' && Object.keys(trackerContent(note.trackers)).length > 0;
+    const tracked = (note.type === 'journal' || note.type === 'custom') && Object.keys(trackerContent(note.trackers)).length > 0;
     if (!tracked && !/[\p{L}\p{N}]/u.test(note.body)) return;
     // A version row holds a foreign key into notes, so the server must
     // already hold the note. syncedNonce is the one field that proves it:
@@ -352,7 +370,7 @@ export function useNoteEditing({
     // versions locally, so it has no parent to wait for.
     if (note.syncedNonce == null && !isDemoMode()) {
       // Kept until the note has synced; drainVersionQueue sends it then.
-      if (!auth.encryptionKey.every((b) => b === 0)) await queueNoteVersion(note, auth.encryptionKey, await contentHash(note));
+      if (!auth.encryptionKey.every((b) => b === 0)) await queueNoteVersion(note, auth.encryptionKey, await contentHash(note), versionId, generation);
       return;
     }
     // Only the kept state itself leaves the retry slot: a newer state that
@@ -364,20 +382,24 @@ export function useNoteEditing({
     // The same state already went out: a request still on its way holds its
     // blobs until it lands (below), and a failure puts it back in the slot.
     if (lastVersionHashRef.current.get(id) === h) return settle();
+    // Do not let a new session overtake this note's offline snapshots.
+    if (!isDemoMode() && await hasQueuedVersionsForNote(id).catch(() => false)
+        && await queueNoteVersion(note, auth.encryptionKey, h, versionId, generation)) return settle();
     const prevHash = lastVersionHashRef.current.get(id);
     lastVersionHashRef.current.set(id, h);
     // The state names blobs no saved version may name yet: they stay for as
     // long as its request is out.
-    const release = holdBlobsForVersion(note.body);
+    const release = holdBlobsForVersion(referenceBody(note));
     try {
-      const result = await createNoteVersion(supabase, auth.pubkey, auth.encryptionKey, note);
+      const result = await createNoteVersion(supabase, auth.pubkey, auth.encryptionKey, note, versionId, generation);
       if (result.ok) {
         markVersionActivity();
-        void unqueueNoteVersion(h);
+        await unqueueNoteVersion(h, id, versionId);
         return settle();
       }
       if (prevHash === undefined) lastVersionHashRef.current.delete(id);
       else lastVersionHashRef.current.set(id, prevHash);
+      if (result.code === 'retired') return settle();
       // RLS rejection - Pro lapsed mid-edit. Bubble to the caller
       // (NotesView), which dedupes to one banner per session. Nothing to retry.
       if (result.code === '42501') {
@@ -385,13 +407,9 @@ export function useNoteEditing({
         onSnapshotForbidden?.();
         return;
       }
-      // Every state that failed also goes into the lasting queue, which a
-      // reload does not empty; a later send of the same state removes it.
-      if (!auth.encryptionKey.every((b) => b === 0)) await queueNoteVersion(note, auth.encryptionKey, h);
-      // One slot, holding the oldest state that failed: a later version cannot
-      // stand in for it. A newer failure waits for the next edit to recur.
+      if (await queueNoteVersion(note, auth.encryptionKey, h, versionId, generation)) return settle();
       const kept = pendingVersionRef.current.get(id);
-      setPendingVersion(id, { note: kept ? kept.note : note, at: Date.now() });
+      setPendingVersion(id, { note: kept?.note ?? note, versionId: kept?.versionId ?? versionId, generation, at: Date.now() });
     } finally {
       release();
     }
@@ -404,22 +422,23 @@ export function useNoteEditing({
     return n && body !== undefined ? { ...n, body } : n;
   }
 
-  async function handleTitleChange(id: string, title: string) {
+  async function handleTitleChange(id: string, title: string, expectedTitle?: string) {
     const clamped = title.slice(0, TITLE_MAX_LENGTH);
     const before = currentNote(id);
-    if (before && locked(before)) return;
+    if (before && (locked(before) || (expectedTitle !== undefined && before.title !== expectedTitle))) return;
     const now = new Date().toISOString();
     patchLocal(id, { title: clamped }, now);
-    let gatedRow = null as LocalNote | null;
+    let unchangedRow = null as LocalNote | null;
     const written = await updateNoteFrom(id, (current) => {
-      if (locked(current)) {
-        gatedRow = current;
+      // Discard can only take back the title the form wrote.
+      if (locked(current) || (expectedTitle !== undefined && current.title !== expectedTitle)) {
+        unchangedRow = current;
         return null;
       }
       return { title: clamped };
     });
-    if (gatedRow) {
-      const restored = gatedRow;
+    if (unchangedRow) {
+      const restored = unchangedRow;
       setNotes((prev) => prev.map((n) => (n.id === id ? restored : n)));
       return;
     }
@@ -484,60 +503,10 @@ export function useNoteEditing({
     if (to && from !== to && !renamedLocked) nameSoleFile(id, to);
     if (!from || !to || from === to) return 0;
 
-    // Ambiguous rename: another live note still carries the old title, so a
-    // link naming it cannot be attributed to the note that just changed.
-    // Leaving those links alone is the only answer that cannot retarget a
-    // link at the wrong note.
-    const key = noteLinkKey(from);
-    if (latest.some((n) => n.id !== id && n.trashed === 0 && n.type !== 'template' && noteLinkKey(noteLinkName(n, locked(n))) === key)) {
-      return 0;
-    }
-
-    // Collect first, write once: patchLocal + updateNote per note in the loop would
-    // cost a full notes-array pass and a Dexie transaction EACH, growing with the
-    // library. The scan is cheap (most bodies hold no `[[`: a substring test exits).
-    // The other live notes by name, so `[[C# tips]]` is not read as a link
-    // to "C" at the heading "tips" when "C# tips" is a note of its own.
-    const others = new Set(
-      latest.filter((n) => n.id !== id && n.trashed === 0 && n.type !== 'template').map((n) => noteLinkKey(noteLinkName(n, locked(n)))),
-    );
-    const hasOtherNote = (name: string) => others.has(noteLinkKey(name));
-    // Skipped: the renamed note (the editor holds its live document and overwrites
-    // the rewrite on its next save); trashed notes (a body write bumps updatedAt,
-    // which the trash auto-purge reads); templates (blueprints, never live links);
-    // structured bodies (JSON for a form: a rewrite would corrupt a field, as in
-    // `import/linkify.ts`). Read-only notes are rewritten: a rename is the person's
-    // own change, so its links follow it there too.
-    const skipped = (n: LocalNote) => n.id === id || n.trashed !== 0 || n.type === 'template' || hasStructuredBody(n.type);
-    // The notes this view shows linking the old title are the ones read
-    // again; the rewrite is made from each row inside the write, so a body a
-    // pull stored since this view last drew it is rewritten, not replaced.
-    const candidates = latest.filter((n) => !skipped(n) && retargetNoteLinks(n.body, from, to, hasOtherNote) !== null);
-    if (candidates.length === 0) return 0;
-    let count = 0;
-    const written = await bulkRewriteBody(candidates.map((n) => n.id), (current) => {
-      if (skipped(current)) return null;
-      const next = retargetNoteLinks(current.body, from, to, hasOtherNote);
-      if (next === null) return null;
-      count += next.count;
-      return next.body;
-    });
-    if (written.length === 0) return 0;
-
-    const now = new Date().toISOString();
-    const byId = new Map(written.map((u) => [u.id, u.body]));
-    setNotes((prev) =>
-      prev.map((n) => {
-        const body = byId.get(n.id);
-        // Nobody edited these notes, so their "last edited" date stays.
-        return body === undefined
-          ? n
-          : { ...n, body, updatedAt: now, editedAt: n.editedAt ?? n.updatedAt, dirty: 1 };
-      }),
-    );
-    // No image GC pass: a retarget only rewrites link text, so it can never
-    // drop the last reference to a stored image. No version snapshot either,
-    // for the same reason plus the burst it would push at the server.
+    const result = await renameLinks(latest, id, from, to, auth.pubkey, () => !disposedRef.current, hidden, locked);
+    if (!result) return 0;
+    const { update, count } = result;
+    setNotes(update);
     scheduleSync();
     return count;
   }
@@ -569,20 +538,20 @@ export function useNoteEditing({
 
   /** Keep the text of a stale editor: the first save makes the copy, every
    *  later save of that instance goes into it. */
-  async function keepStaleText(id: string, editorKey: string, body: string): Promise<void> {
+  async function keepStaleText(id: string, editorKey: string, body: string): Promise<boolean> {
     const dead = staleEditorRef.current.get(editorKey);
-    if (!dead) return;
+    if (!dead) return false;
     const pending = dead.copy;
     const copyId = await pending.catch(() => null);
     // Another save of this instance made the copy while this one waited.
     if (dead.copy !== pending) return keepStaleText(id, editorKey, body);
-    if (copyId && (await updateNote(copyId, { body }))) return;
+    if (copyId && (await updateNote(copyId, { body }))) return true;
     // No copy yet: nothing was kept when the instance was found stale, or the
     // copy failed, or it now refuses edits. A text with something in it gets
     // a copy of its own.
-    if (body === dead.known) return;
+    if (body === dead.known) return false;
     dead.copy = getNote(id).then((current) => (current ? keepAsCopy(current, body) : null)).catch(() => null);
-    await dead.copy;
+    return (await dead.copy) !== null;
   }
 
   /** onStaleEditorWrite that never rejects: a failure leaves no copy, and
@@ -595,26 +564,44 @@ export function useNoteEditing({
     });
   }
 
-  async function handleBodyChange(id: string, body: string, editorKey?: string) {
+  /** True once the row holds `body`, false when the save was refused. */
+  function handleBodyChange(id: string, body: string | ContactEdit, editorKey?: string, image?: PreparedImage): Promise<boolean> {
+    const run = typeof body === 'function'
+      ? writeForm(id, 'contact', body, image)
+      : writeBody(id, body, editorKey, image);
+    bodySaveRef.current.set(id, { body, editorKey, run });
+    const done = () => {
+      if (bodySaveRef.current.get(id)?.run === run) bodySaveRef.current.delete(id);
+    };
+    // ContactItem handles its own retry. Editor errors still surface through finally.
+    if (typeof body === 'function') void run.then(done, done);
+    else void run.finally(done);
+    return run;
+  }
+
+  async function writeBody(id: string, body: string, editorKey?: string, image?: PreparedImage): Promise<boolean> {
+    const stashedUpTo = stashGeneration();
+    const settled = () => settlePendingEdit(id, stashedUpTo, editorKey);
     if (editorKey !== undefined && staleEditorRef.current.has(editorKey)) {
-      dropPendingEdit(id);
-      await keepStaleText(id, editorKey, body);
-      return;
+      if (await keepStaleText(id, editorKey, body)) settled();
+      return false;
     }
-    // Check against the ref first (most recent), then fall back to notes array
-    const prevBody = editingBodyRef.current.get(id)
-      ?? latestNotesRef.current.find((n) => n.id === id)?.body;
-    if (prevBody === body) return;
+    const buffered = editingBodyRef.current.get(id);
+    const prevBody = buffered ?? latestNotesRef.current.find((n) => n.id === id)?.body;
+    if (prevBody === body) {
+      // A flush can put optimistic text in the list before the write finishes.
+      const running = bodySaveRef.current.get(id);
+      const saved = running?.body === body && running.editorKey === editorKey
+        ? await running.run
+        : (await getNote(id))?.body === body;
+      if (saved) settled();
+      return saved;
+    }
     // Every editor's save (the Markdown view's text box too) holds back
     // another tab's line merge of this note for a while.
     noteEdited(id);
 
-    // Track old body for image GC (only set once per editing session)
-    if (!editingBodyOldRef.current.has(id)) {
-      const oldBody = notes.find((n) => n.id === id)?.body ?? '';
-      editingBodyOldRef.current.set(id, oldBody);
-    }
-    const gcOldBody = editingBodyOldRef.current.get(id) ?? '';
+    const gcOldBody = editingBodyOldRef.current.get(id) ?? prevBody ?? '';
 
     // The body this editor instance last showed, and from here on the one it
     // shows now. Set before the write, so a second save that starts while
@@ -628,15 +615,33 @@ export function useNoteEditing({
     // array holds a body this editor never showed. Its text stays out of the
     // buffer, because everything that reads "the freshest body" (exports,
     // the task actions of the menu) reads the buffer first, and would carry
-    // the old text out or write it back. The tab-close stash goes too.
+    // the old text out or write it back.
     const behind = unknownKey || (known !== undefined && prevBody !== known);
-    if (behind) dropPendingEdit(id);
 
     // Store in ref - does NOT trigger React re-render
-    if (!behind) editingBodyRef.current.set(id, body);
+    if (!behind) {
+      editingBodyOldRef.current.set(id, gcOldBody);
+      editingBodyRef.current.set(id, body);
+    }
 
-    // Stashes this tab wrote up to now hold typing this save carries.
-    const stashedUpTo = stashGeneration();
+    // The list may have consumed this buffer during the transaction. Undo
+    // only this optimistic edit, leaving a later save or a pull untouched.
+    const rollback = () => {
+      if (editorKey !== undefined && known !== undefined && editorBodyRef.current.get(editorKey) === body) {
+        editorBodyRef.current.set(editorKey, known);
+      }
+      if (behind) return;
+      if (editingBodyRef.current.get(id) === body) {
+        if (buffered !== undefined) editingBodyRef.current.set(id, buffered);
+        else {
+          editingBodyRef.current.delete(id);
+          editingBodyOldRef.current.delete(id);
+          editingEditedAtRef.current.delete(id);
+        }
+      } else if (!editingBodyRef.current.has(id) && prevBody !== undefined) {
+        setNotes((prev) => prev.map((n) => n.id === id && n.body === body ? { ...n, body: prevBody } : n));
+      }
+    };
     // A row that no longer holds the body this editor knew was rewritten under it,
     // by a pull of another device's version. Writing would put the editor's old text
     // over that version with the new version's nonce as its base, and the push would
@@ -667,6 +672,7 @@ export function useNoteEditing({
         return null;
       },
       {
+        stageImage: image?.stage,
         onWrite: (stored) => {
           if (editingBodyRef.current.has(id)) editingEditedAtRef.current.set(id, stored.editedAt);
           // The body was already flushed (an editor mode switch flushes while
@@ -674,9 +680,12 @@ export function useNoteEditing({
           else setNotes((prev) => prev.map((n) => (n.id === id && n.editedAt !== stored.editedAt ? { ...n, editedAt: stored.editedAt } : n)));
         },
       },
-    );
+    ).catch((error: unknown) => {
+      rollback();
+      settleCopy(null);
+      throw error;
+    });
     if (refused && editorKey !== undefined) {
-      dropPendingEdit(id);
       // Only this save's own entry leaves the buffer: a newer editor of the
       // same note may hold one by now.
       if (editingBodyRef.current.get(id) === body) {
@@ -687,31 +696,29 @@ export function useNoteEditing({
       const found = staleRow as LocalNote | null;
       if (!found) {
         // A save that started alongside the one that found the editor stale.
-        await keepStaleText(id, editorKey, body);
-        return;
+        if (await keepStaleText(id, editorKey, body)) settled();
+        return false;
       }
       const copyId = await keepAsCopy(found, body === known || body === found.body ? null : body);
       settleCopy(copyId);
-      while (staleEditorRef.current.size > EDITOR_KEYS_KEPT) {
-        staleEditorRef.current.delete(staleEditorRef.current.keys().next().value as string);
-      }
-      return;
+      if (copyId !== null || body === found.body || body === known) settled();
+      trimEditors(staleEditorRef.current, mountedEditors.current);
+      return false;
     }
-    // Not written and not stale: the row refused the edit (read-only). The
-    // editor still shows what it showed before, so its record goes back.
-    if (!written && editorKey !== undefined && known !== undefined && editorBodyRef.current.get(editorKey) === body) {
-      editorBodyRef.current.set(editorKey, known);
-      return;
+    if (!written) {
+      rollback();
+      return false;
     }
+    image?.upload();
     // Written after all: the row had caught up by the time the write ran. The
     // buffer takes the body now, as it does for every save that writes.
     if (behind && editorBodyRef.current.get(editorKey as string) === body) editingBodyRef.current.set(id, body);
     // A tab-close stash this save carries is done once it is in the row.
-    if (written) settlePendingEdit(id, stashedUpTo);
+    settled();
 
     // The state before this edit may become a version, and that version can
     // be the only thing still naming an image the edit removed.
-    if (written) recordEdit(id, rowBefore as LocalNote | undefined, body);
+    recordEdit(id, rowBefore as LocalNote | undefined, body);
     // Image GC: diff against the original body from before editing started.
     collectRemovedBlobs(id, gcOldBody, body);
     // A STRUCTURED body is not a live editor document: a bookmark, login, card or SSH
@@ -741,6 +748,7 @@ export function useNoteEditing({
       flushEditingBody();
     }
     scheduleSync();
+    return true;
   }
 
   async function handleTagsChange(id: string, tags: string[]) {
@@ -769,46 +777,83 @@ export function useNoteEditing({
    * taken when it rendered could undo a value the entry's own pills wrote later.
    * A key set to undefined is removed. A read-only entry takes nothing.
    */
-  async function handleTrackersPatch(id: string, patch: JournalTrackerData): Promise<boolean> {
-    let rowBefore: LocalNote | undefined;
-    let merged: Record<string, unknown> | undefined;
-    const written = await updateNoteFrom(id, (current) => {
-      if (current.locked === 1 || current.deleted === 1 || current.trashed === 1) return null;
-      rowBefore = current;
-      const next: Record<string, unknown> = { ...(current.trackers as Record<string, unknown> | undefined) };
-      for (const [key, value] of Object.entries(patch)) {
+  async function handleTrackersPatch(
+    id: string | TrackerEdits, patch: JournalTrackerData, accepts?: (current: LocalNote) => boolean,
+  ): Promise<boolean> {
+    const ids = typeof id === 'string' ? [id] : [...id.keys()];
+    const changes = await updateTrackersFrom(ids, (current) => {
+      if (accepts && !accepts(current)) return null;
+      const edit = typeof id === 'string' ? patch : id.get(current.id)!(current);
+      const next = { ...current.trackers };
+      for (const [key, value] of Object.entries(edit)) {
         if (value === undefined) delete next[key];
         else next[key] = value;
       }
-      merged = next;
-      return { trackers: next };
+      return next;
     });
-    if (!written || !merged) return false;
-    patchLocal(id, { trackers: merged }, new Date().toISOString());
+    if (!changes.length) return false;
+    for (const { row, trackers } of changes) {
+      patchLocal(row.id, { trackers }, new Date().toISOString());
+      if (changesContent(row, { trackers })) recordEdit(row.id, row);
+    }
     scheduleSync();
-    if (rowBefore && changesContent(rowBefore, { trackers: merged })) recordEdit(id, rowBefore);
     return true;
   }
 
-  async function handleVaultSave(id: string, body: string, trackers?: Record<string, unknown>): Promise<boolean> {
-    const patch = trackers === undefined ? { body } : { body, trackers };
-    const before = currentNote(id);
-    const ok = await updateNote(id, patch);
-    if (!ok) return false;
+  async function handleVaultSave(
+    id: string, body: string, trackers?: Record<string, unknown>, opening = currentNote(id), decision?: VaultDecision,
+  ): Promise<boolean> {
+    if (!opening || opening.id !== id) return false;
+    return writeForm(id, opening.type, (current) => {
+      return vaultFormPatch(opening, current, body, trackers, decision, TITLE_MAX_LENGTH);
+    });
+  }
+
+  async function writeForm(
+    id: string, type: LocalNote['type'], build: Parameters<typeof updateNoteFrom>[1], image?: PreparedImage,
+  ): Promise<boolean> {
+    let before: LocalNote | undefined;
+    let replacement: LocalNote | undefined;
+    const patch = await updateNoteFrom(id, (current) => {
+      if (current.type !== type || current.locked || current.deleted || current.trashed || locked(current)) return null;
+      before = current;
+      const result = build(current);
+      if (result?.body !== undefined && current.type === 'login') {
+        const edit = loginPasswordEdit(current, result.body);
+        replacement = edit.snapshot;
+        return { ...result, body: edit.body };
+      }
+      return result;
+    }, { stageImage: image?.stage });
+    if (!patch || patch.body === undefined || !before) return false;
+    image?.upload();
     editingBodyRef.current.delete(id);
     patchLocal(id, patch, new Date().toISOString());
     scheduleSync();
-    recordEdit(id, before, body);
-    // A file removed from a login, card or SSH key.
-    if (before) collectRemovedBlobs(id, before.body, body);
+    if (replacement) restartVersionSession(id);
+    recordEdit(id, replacement ?? before, patch.body);
+    collectRemovedBlobs(id, before.body, patch.body);
     return true;
   }
+
+  const readDevBuffers = () => ({
+    pro: proUnlocked(auth.isPro),
+    dirtyBufferIds: [...editingBodyRef.current.keys()],
+    getBufferedBody: (id: string) => editingBodyRef.current.get(id) ?? null,
+  });
+  const devBuffersRef = useRef(readDevBuffers);
+  devBuffersRef.current = readDevBuffers;
+  useEffect(() => {
+    if (!import.meta.env.DEV) return;
+    return registerDevBuffers(() => devBuffersRef.current());
+  }, []);
 
   return {
     handleTitleChange,
     handleTitleFocus,
     handleTitleBlur,
     handleBodyChange,
+    pendingBodySave: (id) => bodySaveRef.current.get(id)?.run,
     registerEditorBody,
     resetEditorBody,
     isEditorStale,
@@ -828,24 +873,20 @@ export function useNoteEditing({
   };
 }
 
-/**
- * The open note's editing session, as the editor pane holds it: the one owner
- * of the text the editor has, between the keystroke and the notes array.
- */
+/** Each pane owns its text between a keystroke and the notes array update. */
 export interface EditorSession {
-  /** The key this editor mount saves under. A new mount (another note, a remount,
-   *  the other editor mode, a return from the PIN gate) takes a new key and records
-   *  the body it mounted with, so a save from an editor whose row was rewritten
-   *  under it is refused. Later bodies reach the record through its own saves. */
+  /** A new key on remount keeps late saves bound to the body their editor loaded. */
   key: string;
-  /** The editor's change: saves under `key` (the keystroke buffer, `editingBodyRef`,
-   *  which the sync side reads) and keeps the text for `liveBody`. */
+  /** Sync reads the same buffered edit that drives liveBody. */
   onChange: (body: string) => void;
-  /** The text the editor shows: the last body this mount sent, else the note's own.
-   *  The word count, the Connections pill, an event's card and the "..." menu read it. */
+  /** The last body this mount sent, else the note's own. */
   liveBody: string;
   /** The keystroke buffer into the notes array (`flushEditingBody`). */
   flush: () => void;
+  /** Records an in-place synced body under `key` so stale saves stay refused. */
+  rebase: (body: string) => void;
+  /** Vim's `:w`: waits for the last in-flight save or reports autosaved/failed. */
+  write: () => Promise<VimWriteResult>;
 }
 
 /**
@@ -857,27 +898,54 @@ export function useEditorSession(
   note: LocalNote,
   mount: string,
   registers: boolean,
-  editing: Pick<UseNoteEditingReturn, 'handleBodyChange' | 'registerEditorBody' | 'flushEditingBody'>,
+  editing: Pick<UseNoteEditingReturn, 'registerEditorBody' | 'flushEditingBody'> & {
+    handleBodyChange: (id: string, body: string, editorKey?: string) => Promise<boolean | void>;
+  },
 ): EditorSession {
   const of = `${note.id}|${mount}`;
   const mountRef = useRef<{ of: string; key: string } | null>(null);
   if (mountRef.current?.of !== of) mountRef.current = { of, key: newEditorKey(note.id) };
   const key = mountRef.current.key;
   useLayoutEffect(() => {
-    if (registers) editing.registerEditorBody(key, note.body);
+    if (registers) return editing.registerEditorBody(key, note.body, true);
   // The body is read at the mount only.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
   const [live, setLive] = useState<{ key: string; body: string } | null>(null);
+  type Save = { key: string; run: Promise<boolean | void> };
+  const saving = useRef(new Map<string, Save>());
+  const lastSave = useRef<Save | null>(null);
   return {
     key,
     onChange: (body) => {
-      void editing.handleBodyChange(note.id, body, key);
+      const save = { key, run: editing.handleBodyChange(note.id, body, key) };
+      saving.current.set(note.id, save);
+      lastSave.current = save;
+      // handleBodyChange already reports a failed save; no second report.
+      const settle = () => {
+        if (saving.current.get(note.id) === save) saving.current.delete(note.id);
+      };
+      void save.run.then(settle, settle);
       setLive({ key, body });
+    },
+    // Pending writes follow the note across revisions. A settled result belongs only to its mount.
+    write: async () => {
+      const last = lastSave.current;
+      const pending = saving.current.get(note.id);
+      const save = pending ?? (last?.key === key ? last : null);
+      if (!save) return 'autosaved';
+      try {
+        return (await save.run) === false ? 'failed' : pending ? 'saved' : 'autosaved';
+      } catch {
+        return 'failed';
+      }
     },
     // An emptied note is live too: '' is its text, not a missing one.
     liveBody: live?.key === key ? live.body : note.body,
     flush: editing.flushEditingBody,
+    rebase: (body) => {
+      if (registers) editing.registerEditorBody(key, body);
+    },
   };
 }
 

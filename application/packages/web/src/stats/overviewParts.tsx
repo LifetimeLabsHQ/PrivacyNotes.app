@@ -11,11 +11,15 @@ import { SettingsSegmented, StatTile as Tile } from '../settingsUI';
 import { formatDay, weekdayDate, weekdayLabel } from '../intlFormat';
 import { editedAtOf, toLocalIso } from '../notesViewUtils';
 import { backfillLedger, firstCountedDay, firstLedgerDay, readLedger, type LedgerRow } from '../dayLedger';
+import { inSection } from '../sectionLock';
+import { loadLocalSettings } from '../userSettings';
+import { isVaultItemType } from '../vaultExpiry';
 import { intlLocale } from '../languages';
 import { PALETTE } from '../editorColors';
 import { useElementSize } from '../useElementSize';
 import { useTheme } from '../theme';
-import { formatDelta, moodColor, type WellnessModel } from './wellnessModel';
+import { formatDelta, type WellnessModel } from './wellnessModel';
+import { moodColor } from '../moodColors';
 
 export const RHYTHM_WEEKS = 26;
 /** A Home card shows as many weeks as its shape holds: a quarter in a tall
@@ -91,7 +95,7 @@ function VsLastWeek({ now, before, percent = false, withPercent = false }: {
   return (
     <span className={tone > 0 ? 'text-success' : tone < 0 ? 'text-danger' : ''}>
       {t('overview.vsLastWeek', { delta: text })}
-      {pctSuffix && <span className="opacity-75">{pctSuffix}</span>}
+      {pctSuffix}
     </span>
   );
 }
@@ -106,12 +110,30 @@ export interface Ledger {
   estimated: boolean;
 }
 
+/** Notes eligible for one-time dayLedger backfill: excludes PIN-protected, locked, section-protected, and Vault items. */
+export function ledgerBackfillNotes(
+  notes: readonly LocalNote[],
+  isNoteLocked?: (n: LocalNote) => boolean,
+): LocalNote[] {
+  const { protectedViews } = loadLocalSettings();
+  return notes.filter((n) => {
+    if (n.deleted === 1 || n.pinProtected === 1 || isVaultItemType(n.type)) return false;
+    if (isNoteLocked?.(n)) return false;
+    if (protectedViews.length > 0 && inSection(n, protectedViews)) return false;
+    return true;
+  });
+}
+
 /**
  * The last 30 days of the day ledger. An empty ledger is estimated once from
  * the notes' own stamps, so the blocks show something on the first day.
- * Null while it loads.
+ * Rewind reads the full device history and skips estimates. Null while loading.
  */
-export function useLedger(notes: LocalNote[]): Ledger | null {
+export function useLedger(
+  notes: LocalNote[],
+  mode: 'overview' | 'rewind' = 'overview',
+  isNoteLocked?: (n: LocalNote) => boolean,
+): Ledger | null {
   const today = toLocalIso(new Date());
   const [ledger, setLedger] = useState<Ledger | null>(null);
   // Read again after a save: a page that stays open (Home) shows the words
@@ -120,15 +142,16 @@ export function useLedger(notes: LocalNote[]): Ledger | null {
   const lastSave = useMemo(() => notes.reduce((m, n) => { const at = editedAtOf(n); return at > m ? at : m; }, ''), [notes]);
   useEffect(() => {
     let alive = true;
-    void backfillLedger(notes)
+    const from = mode === 'rewind' ? '0001-01-01' : shiftDay(today, -LEDGER_DAYS + 1);
+    void (mode === 'rewind' ? Promise.resolve() : backfillLedger(ledgerBackfillNotes(notes, isNoteLocked)))
       .catch(() => false)
-      .then(() => Promise.all([readLedger(shiftDay(today, -LEDGER_DAYS + 1), today), firstLedgerDay(), firstCountedDay()]))
+      .then(() => Promise.all([readLedger(from, today), firstLedgerDay(), firstCountedDay()]))
       .then(([rows, since, counted]) => { if (alive) setLedger({ rows, since, counted, estimated: rows.some((r) => r.estimated) }); })
       // A database that cannot be read leaves the ledger blocks empty.
       .catch(() => { if (alive) setLedger({ rows: [], since: null, counted: null, estimated: false }); });
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [today, notes.length, lastSave]);
+  }, [today, notes.length, lastSave, mode]);
   return ledger;
 }
 
@@ -154,13 +177,14 @@ function weekWindows(today: string) {
  * check-ins (or the tag count for a person who logs none). `live` is the
  * notes the counts read, gated ones left out by the caller.
  */
-export function WeekTiles({ stats, live, month, ledger, gridClass }: {
+export function WeekTiles({ stats, live, month, ledger, gridClass, trackersVisible = true }: {
   stats: Stats;
   live: LocalNote[];
   month: WellnessModel;
   ledger: Ledger | null;
-  /** The grid's column classes: the Overview follows the window, a Home tile its own width. */
+  /** The grid's column classes: the Overview follows its pane, a Home tile its own width. */
   gridClass: string;
+  trackersVisible?: boolean;
 }) {
   const { t } = useTranslation('stats');
   const today = toLocalIso(new Date());
@@ -177,28 +201,28 @@ export function WeekTiles({ stats, live, month, ledger, gridClass }: {
   }, [live]);
   const checkInDays = useMemo(() => new Set(month.entries.map((e) => e.date)), [month.entries]);
   const createdPerDay = (days: string[]) => days.map((d) => createdByDay.get(d) ?? 0);
-  const activePerDay = (days: string[]) => days.map((d) => ((stats.heatmap[d] ?? 0) > 0 ? 1 : 0));
+  const activePerDay = (days: string[]) => days.map((d) => (stats.writingDays.has(d) ? 1 : 0));
   const checkInPerDay = (days: string[]) => days.map((d) => (checkInDays.has(d) ? 1 : 0));
-  const tracks = month.entries.length > 0;
+  const tracks = trackersVisible && month.entries.length > 0;
   const wordsWeek = weekDays.map(wordsOn);
   const wordsPrev = prevDays.map(wordsOn);
   return (
     <div className={`grid gap-2 ${gridClass}`}>
-      <Tile label={t('overview.words')} value={ledger?.since ? fmt(sum(wordsWeek)) : '-'} sub={ledger?.since ? <VsLastWeek now={sum(wordsWeek)} before={sum(wordsPrev)} percent /> : ledgerNote}>
+      <Tile wrap label={t('overview.words')} value={ledger?.since ? fmt(sum(wordsWeek)) : '-'} sub={ledger?.since ? <VsLastWeek now={sum(wordsWeek)} before={sum(wordsPrev)} percent /> : ledgerNote}>
         {ledger?.since && <MiniBars values={wordsWeek} color="#10b981" />}
       </Tile>
-      <Tile label={t('overview.activeDays')} value={t('overview.daysLoggedOf', { logged: sum(activePerDay(weekDays)), days: 7 })} sub={<VsLastWeek now={sum(activePerDay(weekDays))} before={sum(activePerDay(prevDays))} withPercent />}>
+      <Tile wrap label={t('overview.activeDays')} value={t('overview.daysLoggedOf', { logged: sum(activePerDay(weekDays)), days: 7 })} sub={<VsLastWeek now={sum(activePerDay(weekDays))} before={sum(activePerDay(prevDays))} withPercent />}>
         <DotRow beside days={activePerDay(weekDays).map(Boolean)} color="#10b981" />
       </Tile>
-      <Tile label={t('overview.notesCreated')} value={fmt(sum(createdPerDay(weekDays)))} sub={<VsLastWeek now={sum(createdPerDay(weekDays))} before={sum(createdPerDay(prevDays))} withPercent />}>
+      <Tile wrap label={t('overview.notesCreated')} value={fmt(sum(createdPerDay(weekDays)))} sub={<VsLastWeek now={sum(createdPerDay(weekDays))} before={sum(createdPerDay(prevDays))} withPercent />}>
         <MiniBars values={createdPerDay(weekDays)} color={PALETTE.blue} />
       </Tile>
       {tracks ? (
-        <Tile label={t('overview.checkIns')} value={t('overview.daysLoggedOf', { logged: sum(checkInPerDay(weekDays)), days: 7 })} sub={<VsLastWeek now={sum(checkInPerDay(weekDays))} before={sum(checkInPerDay(prevDays))} withPercent />}>
+        <Tile wrap label={t('overview.checkIns')} value={t('overview.daysLoggedOf', { logged: sum(checkInPerDay(weekDays)), days: 7 })} sub={<VsLastWeek now={sum(checkInPerDay(weekDays))} before={sum(checkInPerDay(prevDays))} withPercent />}>
           <DotRow beside days={checkInPerDay(weekDays).map(Boolean)} color={PALETTE.blue} />
         </Tile>
       ) : (
-        <Tile label={t('writing.tags')} value={fmt(stats.uniqueTags)} />
+        <Tile wrap label={t('writing.tags')} value={fmt(stats.uniqueTags)} />
       )}
     </div>
   );
@@ -210,8 +234,8 @@ export function WritingStreakTile({ stats, bare = false }: { stats: Stats; bare?
   const today = toLocalIso(new Date());
   const { weekDays } = weekWindows(today);
   return (
-    <Tile bare={bare} label={t('overview.streak')} value={t('stats:wellness.units.days', { count: stats.currentStreak })} sub={`${(stats.heatmap[today] ?? 0) > 0 ? t('overview.streakKept') : t('overview.streakNudge')} ${t('overview.longestStreak', { count: stats.longestStreak })}`}>
-      <DotRow days={weekDays.map((d) => (stats.heatmap[d] ?? 0) > 0)} color="#10b981" />
+    <Tile bare={bare} label={t('overview.streak')} value={t('stats:wellness.units.days', { count: stats.currentStreak })} sub={`${stats.writingDays.has(today) ? t('overview.streakKept') : t('overview.streakNudge')} ${t('overview.longestStreak', { count: stats.longestStreak })}`}>
+      <DotRow days={weekDays.map((d) => stats.writingDays.has(d))} color="#10b981" />
     </Tile>
   );
 }
@@ -268,6 +292,7 @@ export function RhythmHeatmap({ heatmap, moodHeatmap, tracks, header, fit = fals
   }, [heatmap, moodHeatmap, today, weeks]);
   const [localLayer, setLocalLayer] = useState<RhythmLayer>('both');
   const layer = controlledLayer ?? localLayer;
+  const legend = t(layer === 'writing' ? 'overview.writingLegend' : 'overview.rhythmLegend');
   const maxEdits = Math.max(1, ...rhythm.cells.map((c) => c.edits));
   const layerSwitch = tracks ? (
     <SettingsSegmented
@@ -281,7 +306,7 @@ export function RhythmHeatmap({ heatmap, moodHeatmap, tracks, header, fit = fals
     <>
       {header(layerSwitch)}
       <div ref={fit ? setFitBox : undefined} dir="ltr" className={fit ? 'flex min-h-0 flex-1 items-center justify-center' : undefined}>
-        <svg viewBox={`0 0 ${weeks * 15 + 16} 112`} width="100%" height={fit ? '100%' : undefined} role="img" aria-label={t('overview.rhythmLegend')} style={{ display: 'block' }}>
+        <svg viewBox={`0 0 ${weeks * 15 + 16} 112`} width="100%" height={fit ? '100%' : undefined} role="img" aria-label={legend} style={{ display: 'block' }}>
           {/* Rows run Monday first, so rows 0, 2 and 4 are Monday, Wednesday and Friday (0 = Sunday). */}
           {[1, 3, 5].map((wd, i) => (
             <text key={wd} x={2} y={i * 30 + 6.5 + nameSize * 0.36} fontSize={nameSize} fill="currentColor" opacity={0.6}>{weekdayLabel(weekdayDate(wd), 'narrow')}</text>
@@ -306,11 +331,13 @@ export function RhythmHeatmap({ heatmap, moodHeatmap, tracks, header, fit = fals
           })}
         </svg>
       </div>
-      <div className="flex justify-between gap-2 text-meta text-pn-muted mt-1">
-        <span className="shrink-0 whitespace-nowrap">{formatDay(rhythm.first, 'dayMonth')}</span>
-        <span className="text-end">{t('overview.rhythmLegend')}</span>
+      <div className={`flex justify-between gap-2 text-meta text-pn-muted mt-1 ${fit ? '[@container_(height<5rem)]:hidden' : ''}`}>
+        {/* On Home the legend's height sets the week count. A changing start
+            date must not rewrap it and send the grid back to the previous count. */}
+        <span className={fit ? 'w-[6em] shrink-0 truncate' : 'shrink-0 whitespace-nowrap'}>{formatDay(rhythm.first, 'dayMonth')}</span>
+        <span className="text-end">{legend}</span>
       </div>
     </>
   );
-  return fit ? <div className="flex h-full flex-col">{body}</div> : body;
+  return fit ? <div className="flex h-full flex-col [container-type:size]">{body}</div> : body;
 }

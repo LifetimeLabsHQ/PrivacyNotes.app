@@ -9,8 +9,8 @@ import { hmac } from '@noble/hashes/hmac.js';
 import { pbkdf2, pbkdf2Async } from '@noble/hashes/pbkdf2.js';
 import { sha256 } from '@noble/hashes/sha2.js';
 import { randomBytes } from '@noble/hashes/utils.js';
-import { base64ToBytes, bytesToBase64, bytesToBase64url, HEX32_KEY } from './crypto.js';
-import { isAndroidAppUrl, type LoginCopyEntry } from './extension.js';
+import { base64ToBytes, base64urlToBytesStrict, bytesToBase64, bytesToBase64url, HEX32_KEY } from './crypto.js';
+import { isAndroidAppUrl, type CardCopyEntry, type IdentityCopyEntry, type LoginCopyEntry } from './extension.js';
 export { isAndroidAppUrl };
 
 const utf8 = new TextEncoder();
@@ -32,11 +32,22 @@ export const PHONE_FILL_PROOF_INFO = 'privacynotes-phone-loginedit-proof-v1';
 
 export type PhoneFillSecretKind = 'pin' | 'passcode';
 
+export interface PhoneFillAliasConfig {
+  style: 'plus' | 'catchall';
+  email: string;
+  domain: string;
+  useSite: boolean;
+  random: boolean;
+}
+
 export interface PhoneFillCopyPayload {
   v: 1;
   account: string;
   updatedAt: number;
   items: LoginCopyEntry[];
+  cards?: CardCopyEntry[];
+  identities?: IdentityCopyEntry[];
+  aliasConfig?: PhoneFillAliasConfig;
 }
 
 export interface AppWrapEnvelope {
@@ -200,7 +211,8 @@ export function sealFillCopy(
   nonce?: Uint8Array,
 ): Uint8Array {
   if (fillKey.length !== 32) throw new Error('fillKey must be 32 bytes');
-  if (payload.items.length > PHONE_FILL_MAX_ITEMS) {
+  const totalItems = payload.items.length + (payload.cards?.length ?? 0) + (payload.identities?.length ?? 0);
+  if (totalItems > PHONE_FILL_MAX_ITEMS) {
     throw new Error(`phone fill copy exceeds ${PHONE_FILL_MAX_ITEMS} items`);
   }
   const acct = normAccount(account);
@@ -398,6 +410,40 @@ export function canonicalJson(value: unknown): string {
   throw new Error(`unsupported canonical JSON value type: ${typeof value}`);
 }
 
+function editProofKey(fillKey: Uint8Array) {
+  if (fillKey.length !== 32) throw new Error('fillKey must be 32 bytes');
+  return hkdf(sha256, fillKey, undefined, utf8.encode(PHONE_FILL_PROOF_INFO), 32);
+}
+
+function editProofMessage(account: string, rowId: string, itemId: string, payload: Record<string, unknown>) {
+  const acct = normAccount(account);
+  const withoutProof: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(payload)) {
+    if (k !== 'phoneProof' && v !== undefined) withoutProof[k] = v;
+  }
+  const digest = sha256(utf8.encode(canonicalJson(withoutProof)));
+  return concatBytes(utf8.encode(`${acct}|${rowId}|${itemId}|`), digest);
+}
+
+/** Only verification survives voluntary disable. This handle cannot sign edits or open the offline copy. */
+export async function phoneEditVerifier(fillKey: Uint8Array): Promise<CryptoKey> {
+  const key = editProofKey(fillKey);
+  try {
+    return await crypto.subtle.importKey('raw', key, { name: 'HMAC', hash: 'SHA-256' }, false, ['verify']);
+  } finally {
+    key.fill(0);
+  }
+}
+
+export async function verifyPendingPhoneEdit(
+  verifier: CryptoKey, proof: string, account: string, rowId: string, itemId: string, payload: Record<string, unknown>,
+): Promise<boolean> {
+  const mac = base64urlToBytesStrict(proof, 43);
+  if (mac?.length !== 32) return false;
+  const message = editProofMessage(account, rowId, itemId, payload);
+  return crypto.subtle.verify('HMAC', verifier, new Uint8Array(mac), new Uint8Array(message));
+}
+
 /**
  * Compute the `F`-keyed `phoneProof` authenticating a local `loginedit` outbox row.
  * Prevents a compromised sibling extension sharing `group.app.privacynotes` (such as
@@ -410,16 +456,9 @@ export function phoneLoginEditProof(
   itemId: string,
   payload: Record<string, unknown>,
 ): string {
-  if (fillKey.length !== 32) throw new Error('fillKey must be 32 bytes');
-  const acct = normAccount(account);
-  const withoutProof: Record<string, unknown> = {};
-  for (const [k, v] of Object.entries(payload)) {
-    if (k !== 'phoneProof' && v !== undefined) withoutProof[k] = v;
-  }
-  const digest = sha256(utf8.encode(canonicalJson(withoutProof)));
-  const macKey = hkdf(sha256, fillKey, undefined, utf8.encode(PHONE_FILL_PROOF_INFO), 32);
+  const macKey = editProofKey(fillKey);
   try {
-    const msg = concatBytes(utf8.encode(`${acct}|${rowId}|${itemId}|`), digest);
+    const msg = editProofMessage(account, rowId, itemId, payload);
     return bytesToBase64url(hmac(sha256, macKey, msg));
   } finally {
     macKey.fill(0);

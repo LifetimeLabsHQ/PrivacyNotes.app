@@ -15,7 +15,7 @@ export const ARMED_MS = 6000;
  * use: removing one item from a row (a file, a medication, a habit, a field): a trash button that turns into a red "Delete?" (or "Remove?" with `kind="remove"`) in the same place for six seconds; a second click there deletes, Escape or the time disarms it. It always sits in the row itself. `icon` swaps the trash for another end, the same two steps (SignOut for the extension's Disconnect).
  * never: a delete or remove row in a "..." or context menu when the row has this button; a confirm that opens somewhere else (a menu, a second row, a window) for a time-limited arm; a red confirm row of your own.
  */
-export function DeleteButton({ label, onConfirm, kind = 'delete', confirmLabel, position, icon: Glyph = Trash }: {
+export function DeleteButton({ label, onConfirm, kind = 'delete', confirmLabel, position, tabIndex, icon: Glyph = Trash }: {
   /** Names the button: "Delete qa-repeat.jpg", "Remove Multivitamin". */
   label: string;
   onConfirm: () => void;
@@ -24,6 +24,8 @@ export function DeleteButton({ label, onConfirm, kind = 'delete', confirmLabel, 
   confirmLabel?: string;
   /** Where the tooltip sits, as on IconButton. */
   position?: ComponentProps<typeof IconButton>['position'];
+  /** Optional tabIndex for the idle trigger button (e.g. -1 inside Tab-ordered forms). */
+  tabIndex?: number;
   /** The glyph in both states, for an end that is not a delete (SignOut for Disconnect). */
   icon?: Icon;
 }) {
@@ -65,6 +67,7 @@ export function DeleteButton({ label, onConfirm, kind = 'delete', confirmLabel, 
       <IconButton
         label={label}
         position={position}
+        tabIndex={tabIndex}
         tone="danger"
         onClick={(e) => {
           e.stopPropagation();

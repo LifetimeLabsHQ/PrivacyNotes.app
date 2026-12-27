@@ -1,14 +1,16 @@
 import { COMMAND_PREFIX } from './commandPalette';
 import type { QuickAdd } from './quickAdd';
 import { dayNumber, shiftDay } from './schedule';
-import { stripToPlainText } from './notesViewUtils';
-import { isDelimiterRow, isTableMarker } from './tableDelimiterRow';
-import { foldForMatch, parseSearchQuery, textMatcher, textTermsMatcher } from './textMatch';
+import { bodySnippet } from './searchSnippets';
+import { foldForMatch } from './textMatch';
+
+export { bodySnippet };
 
 /**
  * What the quick switcher reads out of its query before it matches anything.
  * A prefix typed first picks one kind of row: "+" the quick add, ">" the
- * commands, "#" the tags, "/" the folders, "?" the Help center articles.
+ * commands, "#" the tags, "/" the folders, "@" the spaces, "?" offline Help,
+ * "=" a calculation.
  * The word "add" and a space is a second way into the quick add, and "help"
  * (in English or the reader's language) and a space enters Help search.
  * Anything else is a jump. The mode lives in the query, so the input always
@@ -17,9 +19,11 @@ import { foldForMatch, parseSearchQuery, textMatcher, textTermsMatcher } from '.
 export const CREATE_PREFIX = '+';
 export const TAG_PREFIX = '#';
 export const FOLDER_PREFIX = '/';
+export const CALCULATE_PREFIX = '=';
 export const HELP_PREFIX = '?';
+export const SPACE_PREFIX = '@';
 
-export type SwitcherMode = 'create' | 'commands' | 'tags' | 'folders' | 'help' | 'jump';
+export type SwitcherMode = 'create' | 'commands' | 'tags' | 'folders' | 'spaces' | 'help' | 'calculate' | 'jump';
 
 /**
  * The mode of a query and the text the rows match, its prefix taken off and
@@ -27,20 +31,24 @@ export type SwitcherMode = 'create' | 'commands' | 'tags' | 'folders' | 'help' |
  * escapes every one: " +1 ideas" finds a title that starts with "+". A word
  * prefix counts only with a space after it, so "address" and "helpful" stay
  * a jump; the words come folded, as `readWords` gives them. `filters` says
- * the switcher has the sidebar's tags and folders to list.
+ * the switcher has the sidebar's tags and folders to list, `spaces` that
+ * Spaces is on.
  */
 export function readSwitcherQuery(
   query: string,
   filters: boolean,
   addWords: readonly string[] = [],
   helpWords: readonly string[] = [],
+  spaces = false,
 ): { mode: SwitcherMode; text: string } {
   const rest = (n: number) => query.slice(n).trim();
   if (query.startsWith(CREATE_PREFIX)) return { mode: 'create', text: rest(1) };
   if (query.startsWith(COMMAND_PREFIX)) return { mode: 'commands', text: rest(1) };
+  if (query.startsWith(CALCULATE_PREFIX)) return { mode: 'calculate', text: rest(1) };
   if (query.startsWith(HELP_PREFIX)) return { mode: 'help', text: rest(1) };
   if (filters && query.startsWith(TAG_PREFIX)) return { mode: 'tags', text: rest(1) };
   if (filters && query.startsWith(FOLDER_PREFIX)) return { mode: 'folders', text: rest(1) };
+  if (spaces && query.startsWith(SPACE_PREFIX)) return { mode: 'spaces', text: rest(1) };
   const word = /^(\S+)\s/.exec(query)?.[1];
   if (word) {
     const folded = foldForMatch(word);
@@ -58,6 +66,7 @@ export function emptyMessage(mode: SwitcherMode, query: string, quickAdd: boolea
   if (mode === 'commands') return 'palette.empty';
   if (mode === 'tags') return 'quickSwitcher.emptyTags';
   if (mode === 'folders') return 'quickSwitcher.emptyFolders';
+  if (mode === 'calculate') return 'quickSwitcher.formulaHint';
   if (mode === 'help') return 'quickSwitcher.emptyHelp';
   return !query && quickAdd ? 'quickSwitcher.emptyVault' : 'quickSwitcher.empty';
 }
@@ -115,11 +124,6 @@ export function appendLines(text: string, keepQuotes = false): string[] {
     .filter(Boolean);
 }
 
-/** The marks inside a word that the pre-check of a line drops ("**bo**ld"). */
-const EMPHASIS_MARKS = /[*_~`=\\]/g;
-/** How many characters of context a snippet keeps on each side of the match. */
-const SNIPPET_SIDE = 40;
-
 /**
  * The query with one read part of a quick add in quotes, so the parser keeps
  * it as text: the part where it stands as whole words ("fri" in "Buy frisbee
@@ -136,62 +140,6 @@ export function quotePart(query: string, part: string): string {
   }
   const at = query.indexOf(part);
   return at < 0 ? query : `${query.slice(0, at)}"${part}"${query.slice(at + part.length)}`;
-}
-
-/**
- * One line of a body as the list preview shows it: through the one preview
- * stripper (`stripToPlainText`), so a snippet never shows what a list row
- * hides, a spoiler included. A table row reads as its cells; its rule row and
- * marker lines (width, cell colors) read as nothing.
- */
-function plainLine(line: string): string {
-  const t = line.trim();
-  if (!t || isDelimiterRow(t) || isTableMarker(t)) return '';
-  if (!/^\|.*\|$/.test(t)) return stripToPlainText(t).replace(/\s+/g, ' ');
-  // A table row splits on its own bars first: a bar typed in a cell is saved
-  // as "\|", so a spoiler in a cell is "\|\|word\|\|" and each cell, its bars
-  // put back, goes through the stripper on its own.
-  return t
-    // A spoiler written with bare bars ("| pin | ||4242|| |", from an import)
-    // would split into cells of its own: masked first, as the stripper masks one.
-    .replace(/(^|[^|\\])\|\|(?![\s|])[^\n]*?\S\|\|(?!\|)/g, '$1•••')
-    .slice(1, -1)
-    .split(/(?<!\\)\|/)
-    .map((c) => stripToPlainText(c.replace(/\\\|/g, '|').trim()).replace(/\s+/g, ' ').trim())
-    .filter(Boolean)
-    .join(' · ');
-}
-
-/**
- * One line of a body around the first word of the query it holds, for a hit
- * on the text and not the title: the line as plain text, cut to a window
- * around the match, with the match's offsets for a highlight. The words are
- * tried in query order; null when the body holds none of them.
- */
-export function bodySnippet(body: string, query: string): { text: string; start: number; end: number } | null {
-  const parsed = parseSearchQuery(query);
-  const preferred = parsed.filter((t) => t.raw.length > 1 || t.quoted);
-  const terms = preferred.length > 0 ? preferred : parsed;
-  for (const term of terms) {
-    const match = term.quoted ? textMatcher(term.raw) : textTermsMatcher(term.raw);
-    const bare = term.raw.replace(EMPHASIS_MARKS, '') || term.raw;
-    const could = term.quoted ? textMatcher(bare) : textTermsMatcher(bare);
-    for (const raw of body.split('\n')) {
-      // Stripping a line costs far more than matching it, and a long body
-      // has thousands: strip only a line whose raw text, its emphasis and
-      // escape marks dropped, could hold the word.
-      if (!could(raw.replace(EMPHASIS_MARKS, ''))) continue;
-      const line = plainLine(raw);
-      const m = line ? match(line) : null;
-      if (!m) continue;
-      const from = Math.max(0, m.start - SNIPPET_SIDE);
-      const to = Math.min(line.length, m.end + SNIPPET_SIDE);
-      const head = from > 0 ? '...' : '';
-      const text = `${head}${line.slice(from, to)}${to < line.length ? '...' : ''}`;
-      return { text, start: m.start - from + head.length, end: m.end - from + head.length };
-    }
-  }
-  return null;
 }
 
 /**

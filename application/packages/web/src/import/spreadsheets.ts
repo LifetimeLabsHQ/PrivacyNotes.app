@@ -6,19 +6,11 @@
  */
 import type JSZip from 'jszip';
 import i18n from '../i18n';
-import { evaluateTable } from '../tableFormula';
 import { withBareLinks } from './bareLinks';
 import { buildFolderTree, commonRootPrefix } from './folderImport';
-import {
-  cleanPath,
-  escapeScriptTags,
-  escapeTypedTags,
-  isJunkEntry,
-  stripBom,
-} from './importHelpers';
+import { cleanPath, isJunkEntry, stripBom } from './importHelpers';
 import {
   attr,
-  buildPipeTable,
   childElements,
   colorToCellFill,
   descendants,
@@ -29,6 +21,10 @@ import {
   isOle2Header,
   isZipHeader,
   localName,
+  odfCount,
+  odfRows,
+  odfValue,
+  unsupportedOdfCell,
   parseOfficeXml,
   parseOoxmlRels,
   readHeadBytes,
@@ -37,6 +33,17 @@ import {
   titleFromFileName,
   type ColAlign,
 } from './officeCommon';
+import {
+  LARGE_SHEET_ROWS,
+  type SheetCell,
+  type ParsedSheet,
+  type Stats,
+  parseCellRef,
+  shiftSharedFormula,
+  hasAnyContent,
+  renderSheetToMarkdown,
+} from './spreadsheetRender';
+import { SpreadsheetBudget, type SheetLimits } from './spreadsheetBudget';
 import { parseCsvRows } from './passwordCsv';
 import { refusePrivacyNotesBackupZip } from './privacynotes';
 import type { ImportedNote, ParsedImport } from './types';
@@ -46,34 +53,10 @@ import { openZip } from './zipOpen';
 const msg = (key: string, options: Record<string, unknown> = {}): string =>
   i18n.t(`importLog:spreadsheets.${key}`, options);
 
-/** Row threshold above which we add a gentle performance warning (no rows dropped). */
-const LARGE_SHEET_ROWS = 1_000;
-/** Max dense grid cells before collapsing huge sparse empty gaps (e.g. a stray cell at XFD1048576). */
-const MAX_DENSE_CELLS = 500_000;
 /** Cap for expanding repeated non-empty ODS cells/rows so crafted files cannot OOM. */
 const MAX_ODS_REPEAT_NONEMPTY = 500;
 /** Cap for advancing past empty ODS repeated rows/cols inside a sheet. */
 const MAX_ODS_REPEAT_EMPTY = 10_000;
-
-interface SheetCell {
-  /** Cached display value (formatted text, date, currency, number, etc.). */
-  display: string;
-  /** Raw numeric value when the cell is a number (used if a formula references a percent cell). */
-  numericRaw?: string;
-  /** Raw formula without leading `=` (OOXML or OpenFormula). */
-  formula?: string;
-  /** True when the formula came from OpenFormula (.ods). */
-  isOdsFormula?: boolean;
-  /** Lowercase palette fill name (`CELL_FILLS`), if any. */
-  fill?: string | null;
-  /** Cell horizontal alignment, if explicitly styled. */
-  align?: ColAlign;
-}
-
-interface ParsedSheet {
-  name: string;
-  cells: Map<number, Map<number, SheetCell>>;
-}
 
 interface WorkbookResult {
   sheets: ParsedSheet[];
@@ -84,193 +67,12 @@ interface WorkbookResult {
   truncated?: true;
 }
 
-interface Stats {
-  sheetCount: number;
-  keptFormulas: number;
-  formulaFallbacks: number;
-  coloredSheets: number;
-  largeSheets: number;
-  skippedEmptySheets: number;
-  skippedLegacyXls: number;
-  skippedEncrypted: number;
-  sparseCollapsed: number;
-  /** Files a cap left part of, named in the import log. */
-  leftOut: string[];
-}
-
-/* ------------------------------------------------------------------ */
-/* A1 coordinates & formula helpers                                    */
-/* ------------------------------------------------------------------ */
-
-/** Parse A1 column letters (`A` -> 0, `Z` -> 25, `AA` -> 26). */
-function colLettersToIndex(letters: string): number {
-  let n = 0;
-  for (const ch of letters.toUpperCase()) {
-    n = n * 26 + (ch.charCodeAt(0) - 64);
-  }
-  return n - 1;
-}
-
-/** Format 0-based column index to letters (`0` -> `A`, `26` -> `AA`). */
-function indexToColLetters(index: number): string {
-  let n = index + 1;
-  let out = '';
-  while (n > 0) {
-    const rem = (n - 1) % 26;
-    out = String.fromCharCode(65 + rem) + out;
-    n = Math.floor((n - 1) / 26);
-  }
-  return out;
-}
-
-/** Parse an Excel cell ref like `C12` or `$C$12` into 0-based `{ row, col }`. */
-function parseCellRef(ref: string): { row: number; col: number } | null {
-  const m = /^\$?([A-Za-z]{1,3})\$?(\d+)$/.exec(ref.trim());
-  if (!m) return null;
-  const row = Number.parseInt(m[2]!, 10) - 1;
-  const col = colLettersToIndex(m[1]!);
-  if (!Number.isSafeInteger(row) || row < 0 || col < 0) return null;
-  return { row, col };
-}
-
-/** Shift relative A1 references inside an Excel shared formula by `(dRow, dCol)`. */
-function shiftSharedFormula(formula: string, dRow: number, dCol: number): string {
-  if (dRow === 0 && dCol === 0) return formula;
-  return formula.replace(
-    /(?<![A-Za-z0-9_!.])(\$?)([A-Za-z]{1,3})(\$?)(\d+)(?![A-Za-z0-9_(])/g,
-    (match, colAbs: string, colStr: string, rowAbs: string, rowStr: string) => {
-      const col = colLettersToIndex(colStr) + (colAbs ? 0 : dCol);
-      const row = Number.parseInt(rowStr, 10) - 1 + (rowAbs ? 0 : dRow);
-      if (col < 0 || row < 0) return match;
-      return `${colAbs}${indexToColLetters(col)}${rowAbs}${row + 1}`;
-    },
-  );
-}
-
-/**
- * Normalize an OOXML or OpenFormula expression into `tableFormula.ts` syntax,
- * shifting every cell reference by `(-rowOffset, -colOffset)` when leading empty
- * rows/columns were trimmed. Returns null if the formula uses unsupported syntax
- * (cross-sheet refs, strings, comparisons, out-of-bounds shifted refs).
- */
-function normalizeFormula(
-  raw: string,
-  isOds: boolean,
-  rowOffset: number,
-  colOffset: number,
-): string | null {
-  let expr = raw.trim();
-  if (isOds) {
-    // Strip OpenFormula / legacy Calc namespace prefixes (`of:=`, `oooc:=`, `msoxl:=`).
-    expr = expr.replace(/^[A-Za-z0-9_]+:/, '').trim();
-  }
-  if (expr.startsWith('=')) expr = expr.slice(1).trim();
-  if (!expr) return null;
-
-  // Reject string literals, comparisons, array braces, and Excel cross-sheet refs.
-  if (/["'!<>=&{}]/.test(expr)) return null;
-
-  if (isOds) {
-    // Convert ODS bracket refs `[.$A$1:.$B$5]` or `[.A1]` to plain A1 refs;
-    // any non-empty sheet name before the dot (e.g. `[Sheet2.A1]`) is rejected.
-    let crossSheet = false;
-    expr = expr.replace(/\[([^\]]+)\]/g, (_m, inner: string) => {
-      const parts = inner.split(':');
-      if (parts.length > 2) {
-        crossSheet = true;
-        return '';
-      }
-      const mapped = parts.map((part) => {
-        const dot = part.indexOf('.');
-        if (dot < 0) {
-          crossSheet = true;
-          return '';
-        }
-        const sheetPart = part.slice(0, dot).trim();
-        if (sheetPart !== '' && sheetPart !== '$') {
-          crossSheet = true;
-          return '';
-        }
-        return part.slice(dot + 1).trim();
-      });
-      return mapped.join(':');
-    });
-    if (crossSheet) return null;
-    // OpenFormula uses `;` as the function argument separator.
-    expr = expr.replace(/;/g, ',');
-  }
-
-  // Strip Excel future-function prefix (`_xlfn.`).
-  expr = expr.replace(/\b_xlfn\./gi, '');
-
-  // Map exact mathematical equivalents to `tableFormula.ts` names.
-  expr = expr.replace(/\bLOG10\s*\(/gi, 'LOG(');
-  expr = expr.replace(/\bLN\s*\(([^(),]+)\)/gi, 'LOG($1, E)');
-  expr = expr.replace(/\bEXP\s*\(\s*1\s*\)/gi, 'E');
-  expr = expr.replace(/\bCEILING\.MATH\s*\(([^(),]+)\)/gi, 'CEIL($1)');
-  expr = expr.replace(/\bFLOOR\.MATH\s*\(([^(),]+)\)/gi, 'FLOOR($1)');
-  expr = expr.replace(/\bCEILING\s*\(([^(),]+)\s*,\s*1\s*\)/gi, 'CEIL($1)');
-  expr = expr.replace(/\bFLOOR\s*\(([^(),]+)\s*,\s*1\s*\)/gi, 'FLOOR($1)');
-
-  // Strip `$` anchors and shift every A1 cell reference by (-rowOffset, -colOffset).
-  let outOfBounds = false;
-  expr = expr.replace(
-    /(?<![A-Za-z0-9_])\$?([A-Za-z]{1,3})\$?(\d+)(?![A-Za-z0-9_(])/g,
-    (_m, colStr: string, rowStr: string) => {
-      const col = colLettersToIndex(colStr) - colOffset;
-      const row = Number.parseInt(rowStr, 10) - 1 - rowOffset;
-      if (col < 0 || row < 0) {
-        outOfBounds = true;
-        return '';
-      }
-      return `${indexToColLetters(col)}${row + 1}`;
-    },
-  );
-  if (outOfBounds) return null;
-
-  // Reject any remaining characters outside `tableFormula.ts`'s tokenizer alphabet.
-  if (!/^[A-Za-z0-9\s.,:()+\-*/^]+$/.test(expr)) return null;
-  return `=${expr}`;
-}
-
-/** Escape a formula string for a GFM pipe cell (matching `plainFormulaCell` in editorTables.ts). */
-function serializeFormulaCell(formula: string): string {
-  // Two or more `*` would parse as Markdown emphasis (`=A2*B2*2`), so escape `*` then.
-  const first = formula.indexOf('*');
-  if (first >= 0 && first !== formula.lastIndexOf('*')) {
-    return formula.replace(/[\\*]/g, '\\$&');
-  }
-  return formula;
-}
-
-/** Escape a non-formula spreadsheet cell so it stays literal inside a GFM pipe table. */
-function escapeSheetCell(raw: string): string {
-  const normalized = raw.replace(/\r\n?/g, '\n').trim();
-  if (!normalized) return '';
-  let text = escapeScriptTags(escapeTypedTags(normalized));
-  // Escape pipe (column delimiter), backticks, tildes, brackets, backslashes, emphasis stars,
-  // double-equals (highlight), double-pipe (spoiler), and paired/double `$` (math) while leaving
-  // single currency `$1,200` untouched so `tableFormula.ts` reads it cleanly.
-  text = text
-    .replace(/\\/g, '\\\\')
-    .replace(/\|/g, '\\|')
-    .replace(/[`~*[\]]/g, '\\$&')
-    .replace(/==/g, '=\\=')
-    .replace(/\$\$/g, '\\$\\$')
-    .replace(/(^|[^\p{L}\p{N}])_|_(?=$|[^\p{L}\p{N}])/gu, (hit) => hit.replace('_', '\\_'));
-  // If two or more `$` appear in the same cell (e.g. `$a + $b`), escape them so KaTeX does not trigger.
-  if (text.indexOf('$') !== text.lastIndexOf('$')) {
-    text = text.replace(/(?<!\\)\$/g, '\\$');
-  }
-  return text.replace(/\n/g, '<br>');
-}
-
 /* ------------------------------------------------------------------ */
 /* Excel number & date formatting                                      */
 /* ------------------------------------------------------------------ */
 
 const BUILTIN_DATE_FMT_IDS = new Set([14, 15, 16, 17, 18, 19, 20, 21, 22, 45, 46, 47]);
-const BUILTIN_TIME_ONLY_IDS = new Set([18, 19, 20, 21, 45, 46, 47]);
+const BUILTIN_TIME_ONLY_IDS = new Set([18, 19, 20, 21, 45, 47]);
 const BUILTIN_PERCENT_IDS = new Set([9, 10]);
 
 /** Common Excel indexed fill colors (indices 10..53) for legacy `.xlsx` fills. */
@@ -289,10 +91,14 @@ function stripFormatLiterals(code: string): string {
     .replace(/\[[^\]]*\]/g, '');
 }
 
+type ExcelFormat = { kind: 'date' | 'time' | 'percent' | 'currency' | 'number'; currency?: string }
+  | { kind: 'elapsed'; unit: string; width: number; minutes: boolean; seconds: boolean };
+
 function classifyNumFmt(
   numFmtId: number,
   customFormats: ReadonlyMap<number, string>,
-): { kind: 'date' | 'time' | 'percent' | 'currency' | 'number'; currency?: string } {
+): ExcelFormat {
+  if (numFmtId === 46) return { kind: 'elapsed', unit: 'h', width: 1, minutes: true, seconds: true };
   if (BUILTIN_TIME_ONLY_IDS.has(numFmtId)) return { kind: 'time' };
   if (BUILTIN_DATE_FMT_IDS.has(numFmtId)) return { kind: 'date' };
   if (BUILTIN_PERCENT_IDS.has(numFmtId)) return { kind: 'percent' };
@@ -302,6 +108,11 @@ function classifyNumFmt(
 
   const firstSection = code.split(';')[0] ?? code;
   const cleaned = stripFormatLiterals(firstSection);
+  const elapsed = /\[([hms])\1?\]/i.exec(firstSection.replace(/"[^"]*"|\\./g, ''));
+  if (elapsed) return {
+    kind: 'elapsed', unit: elapsed[1]!.toLowerCase(), width: elapsed[0].length - 2,
+    minutes: /m/i.test(cleaned), seconds: /s/i.test(cleaned),
+  };
 
   // Extract an explicit currency symbol from OOXML `[$<sym>-<lcid>]` tags
   // (ignoring locale-only `[$-409]` tags whose `$` is syntax, not USD) or from
@@ -343,21 +154,28 @@ function formatExcelDate(serial: number, date1904: boolean, timeOnly: boolean): 
   return `${yyyy}-${mm}-${dd}`;
 }
 
-function formatPlainNumber(n: number): string {
-  if (!Number.isFinite(n)) return '';
-  // Avoid IEEE-754 dust like 19.990000000000002 while keeping precision.
-  const clean = Number(n.toPrecision(12));
-  return String(clean);
+function formatElapsed(days: number, fmt: Extract<ExcelFormat, { kind: 'elapsed' }>): string {
+  const total = Math.abs(days) * 86400;
+  const seconds = fmt.seconds || fmt.unit === 's' ? Math.round(total) : Math.round(total / 60) * 60;
+  const minutes = Math.floor(seconds / 60);
+  const sign = days < 0 ? '-' : '';
+  const leading = (value: number) => String(value).padStart(fmt.width, '0');
+  if (fmt.unit === 's') return sign + leading(seconds);
+  const two = (n: number) => ':' + String(n % 60).padStart(2, '0');
+  const main = fmt.unit === 'm' ? leading(minutes) : leading(Math.floor(minutes / 60)) + (fmt.minutes ? two(minutes) : '');
+  return sign + main + (fmt.seconds ? two(seconds) : '');
 }
 
 function formatExcelNumber(
   raw: string,
-  fmt: { kind: 'date' | 'time' | 'percent' | 'currency' | 'number'; currency?: string },
+  fmt: ExcelFormat,
   date1904: boolean,
 ): { display: string; numericRaw: string } {
   const n = Number(raw);
   if (!Number.isFinite(n)) return { display: raw, numericRaw: raw };
-  const numericRaw = formatPlainNumber(n);
+  const numericRaw = raw.trim();
+
+  if (fmt.kind === 'elapsed') return { display: formatElapsed(n, fmt), numericRaw };
 
   if (fmt.kind === 'date') return { display: formatExcelDate(n, date1904, false), numericRaw };
   if (fmt.kind === 'time') return { display: formatExcelDate(n, date1904, true), numericRaw };
@@ -484,7 +302,7 @@ async function parseXlsxSharedStrings(zip: JSZip): Promise<string[]> {
   return out;
 }
 
-async function parseXlsxZip(zip: JSZip, fallbackIso: string): Promise<WorkbookResult> {
+async function parseXlsxZip(zip: JSZip, fallbackIso: string, book: SpreadsheetBudget): Promise<WorkbookResult> {
   const wbEntry = findZipEntry(zip, 'xl/workbook.xml');
   if (!wbEntry) throw new Error(msg('unsupportedFile'));
 
@@ -543,6 +361,7 @@ async function parseXlsxZip(zip: JSZip, fallbackIso: string): Promise<WorkbookRe
 
         // Read formula (including Excel shared-formula masters and followers).
         let formula: string | undefined;
+        let shifted = false;
         const fEl = firstChild(cEl, 'f');
         if (fEl) {
           const fText = (fEl.textContent ?? '').trim();
@@ -555,7 +374,8 @@ async function parseXlsxZip(zip: JSZip, fallbackIso: string): Promise<WorkbookRe
             } else {
               const master = sharedMasters.get(si);
               if (master) {
-                formula = shiftSharedFormula(master.formula, r - master.baseRow, c - master.baseCol);
+                formula = book.shift(master.formula, () => shiftSharedFormula(master.formula, r - master.baseRow, c - master.baseCol));
+                shifted = true;
               }
             }
           } else if (fText) {
@@ -591,6 +411,7 @@ async function parseXlsxZip(zip: JSZip, fallbackIso: string): Promise<WorkbookRe
         }
 
         if (!display && !formula && !style?.fill) continue;
+        book.field(display, shifted ? '' : formula);
         let rowMap = cells.get(r);
         if (!rowMap) {
           rowMap = new Map();
@@ -679,7 +500,7 @@ function readOdsCellText(cellEl: Element): string {
     const el = node as Element;
     const ln = localName(el);
     if (ln === 's') {
-      const count = Math.min(Number.parseInt(attr(el, 'c') ?? '1', 10) || 1, 64);
+      const count = Math.min(odfCount(el, 'c'), 64);
       return ' '.repeat(count);
     }
     if (ln === 'tab') return ' ';
@@ -691,7 +512,7 @@ function readOdsCellText(cellEl: Element): string {
   return paras.map((p) => walk(p)).join('\n');
 }
 
-async function parseOdsZip(zip: JSZip, fallbackIso: string): Promise<WorkbookResult> {
+async function parseOdsZip(zip: JSZip, fallbackIso: string, book: SpreadsheetBudget): Promise<WorkbookResult> {
   if (await isOdfEncrypted(zip)) {
     throw new Error(msg('encrypted'));
   }
@@ -726,19 +547,9 @@ async function parseOdsZip(zip: JSZip, fallbackIso: string): Promise<WorkbookRes
     const cells = new Map<number, Map<number, SheetCell>>();
     let rowIdx = 0;
 
-    // Collect rows (unwrapping `<table:table-header-rows>` and `<table:table-row-group>`).
-    const rowEls: Element[] = [];
-    const collectRows = (parent: Element) => {
-      for (const ch of childElements(parent)) {
-        const ln = localName(ch);
-        if (ln === 'table-row') rowEls.push(ch);
-        else if (ln === 'table-header-rows' || ln === 'table-row-group') collectRows(ch);
-      }
-    };
-    collectRows(tableEl);
-
-    for (const rowEl of rowEls) {
-      const rowRepeatRaw = Number.parseInt(attr(rowEl, 'number-rows-repeated') ?? '1', 10) || 1;
+    for (const rowEl of odfRows(tableEl)) {
+      const rowRepeatRaw = odfCount(rowEl, 'number-rows-repeated');
+      const repeatRows = Math.min(rowRepeatRaw, MAX_ODS_REPEAT_NONEMPTY);
       const rowCells = new Map<number, SheetCell>();
       let colIdx = 0;
       let rowHasData = false;
@@ -746,7 +557,7 @@ async function parseOdsZip(zip: JSZip, fallbackIso: string): Promise<WorkbookRes
       for (const cellEl of childElements(rowEl)) {
         const ln = localName(cellEl);
         if (ln !== 'table-cell' && ln !== 'covered-table-cell') continue;
-        const colRepeatRaw = Number.parseInt(attr(cellEl, 'number-columns-repeated') ?? '1', 10) || 1;
+        const colRepeatRaw = odfCount(cellEl, 'number-columns-repeated');
 
         if (ln === 'covered-table-cell') {
           colIdx += Math.min(colRepeatRaw, MAX_ODS_REPEAT_EMPTY);
@@ -762,7 +573,7 @@ async function parseOdsZip(zip: JSZip, fallbackIso: string): Promise<WorkbookRes
         const rawVal = attr(cellEl, 'value');
 
         if (valType === 'float' || valType === 'currency' || valType === 'percentage') {
-          if (rawVal) numericRaw = formatPlainNumber(Number(rawVal));
+          if (rawVal && Number.isFinite(Number(rawVal))) numericRaw = rawVal.trim();
           if (!display && numericRaw !== undefined) {
             if (valType === 'percentage') {
               display = `${Number((Number(rawVal) * 100).toPrecision(10))}%`;
@@ -770,12 +581,10 @@ async function parseOdsZip(zip: JSZip, fallbackIso: string): Promise<WorkbookRes
               display = numericRaw;
             }
           }
-        } else if (valType === 'date' && !display) {
-          display = attr(cellEl, 'date-value') ?? '';
-        } else if (valType === 'boolean' && !display) {
-          display = (attr(cellEl, 'boolean-value') ?? '').toUpperCase();
         }
+        if (!display) display = odfValue(cellEl);
 
+        if (unsupportedOdfCell(cellEl, 'ods')) book.unsupportedCells++;
         if (!display && !formulaAttr) {
           // Empty cell (possibly trailing repeated 1024+ times in LibreOffice): never materialize.
           colIdx += Math.min(colRepeatRaw, MAX_ODS_REPEAT_EMPTY);
@@ -784,6 +593,7 @@ async function parseOdsZip(zip: JSZip, fallbackIso: string): Promise<WorkbookRes
 
         rowHasData = true;
         const repeat = Math.min(colRepeatRaw, MAX_ODS_REPEAT_NONEMPTY);
+        book.field(display, formulaAttr, repeat * repeatRows);
         if (colRepeatRaw > MAX_ODS_REPEAT_NONEMPTY) truncated = true;
         for (let k = 0; k < repeat; k++) {
           rowCells.set(colIdx + k, {
@@ -802,7 +612,6 @@ async function parseOdsZip(zip: JSZip, fallbackIso: string): Promise<WorkbookRes
         continue;
       }
 
-      const repeatRows = Math.min(rowRepeatRaw, MAX_ODS_REPEAT_NONEMPTY);
       if (rowRepeatRaw > MAX_ODS_REPEAT_NONEMPTY) truncated = true;
       for (let r = 0; r < repeatRows; r++) {
         cells.set(rowIdx + r, new Map(rowCells));
@@ -830,8 +639,8 @@ async function parseOdsZip(zip: JSZip, fallbackIso: string): Promise<WorkbookRes
 /* CSV / TSV -> ParsedSheet                                            */
 /* ------------------------------------------------------------------ */
 
-function parseDelimitedText(text: string, forcedDelimiter?: string): ParsedSheet | null {
-  const rows = parseCsvRows(stripBom(text), forcedDelimiter);
+function parseDelimitedText(text: string, book: SpreadsheetBudget, forcedDelimiter?: string): ParsedSheet | null {
+  const rows = parseCsvRows(stripBom(text), forcedDelimiter, (field) => book.field(field));
   const cells = new Map<number, Map<number, SheetCell>>();
   let r = 0;
   for (const row of rows) {
@@ -848,191 +657,6 @@ function parseDelimitedText(text: string, forcedDelimiter?: string): ParsedSheet
     }
   }
   return cells.size > 0 ? { name: '', cells } : null;
-}
-
-/* ------------------------------------------------------------------ */
-/* Grid normalization, hybrid formula evaluation & Markdown output     */
-/* ------------------------------------------------------------------ */
-
-function hasAnyContent(cells: ReadonlyMap<number, ReadonlyMap<number, SheetCell>>): boolean {
-  for (const row of cells.values()) {
-    for (const cell of row.values()) {
-      if (cell.display.trim() || cell.formula) return true;
-    }
-  }
-  return false;
-}
-
-/** Convert one sparse `ParsedSheet` into a Markdown pipe table and update stats. */
-function renderSheetToMarkdown(sheet: ParsedSheet, stats: Stats): string {
-  // Determine populated bounds (ignoring fill-only cells so trailing styled empty cells don't explode the grid).
-  let minRow = Infinity;
-  let maxRow = -1;
-  let minCol = Infinity;
-  let maxCol = -1;
-  let populatedCells = 0;
-
-  for (const [r, row] of sheet.cells) {
-    for (const [c, cell] of row) {
-      if (!cell.display.trim() && !cell.formula) continue;
-      if (r < minRow) minRow = r;
-      if (r > maxRow) maxRow = r;
-      if (c < minCol) minCol = c;
-      if (c > maxCol) maxCol = c;
-      populatedCells++;
-    }
-  }
-  if (maxRow < 0 || maxCol < 0) return '';
-
-  const spanRows = maxRow - minRow + 1;
-  const spanCols = maxCol - minCol + 1;
-  const isSparseBomb =
-    spanRows * spanCols > MAX_DENSE_CELLS && populatedCells < spanRows * spanCols * 0.2;
-
-  let rowIndexes: number[];
-  let colIndexes: number[];
-  let formulasAllowed = true;
-
-  if (isSparseBomb) {
-    // Collapse empty runs so a stray cell at row 1,000,000 does not create 1,000,000 blank rows.
-    stats.sparseCollapsed++;
-    formulasAllowed = false;
-    const usedRows = [...sheet.cells.keys()]
-      .filter((r) => r >= minRow && r <= maxRow)
-      .sort((a, b) => a - b);
-    const usedColSet = new Set<number>();
-    for (const r of usedRows) {
-      const row = sheet.cells.get(r)!;
-      for (const [c, cell] of row) {
-        if (c >= minCol && c <= maxCol && (cell.display.trim() || cell.formula)) usedColSet.add(c);
-      }
-    }
-    rowIndexes = usedRows;
-    colIndexes = [...usedColSet].sort((a, b) => a - b);
-  } else {
-    rowIndexes = [];
-    for (let r = minRow; r <= maxRow; r++) rowIndexes.push(r);
-    colIndexes = [];
-    for (let c = minCol; c <= maxCol; c++) colIndexes.push(c);
-  }
-
-  const rowCount = rowIndexes.length;
-  const colCount = colIndexes.length;
-  if (rowCount > LARGE_SHEET_ROWS) stats.largeSheets++;
-
-  // Build dense cell objects, candidate text grid (for `evaluateTable`), fills, and column alignment votes.
-  const dense: (SheetCell | null)[][] = [];
-  const evalGrid: string[][] = [];
-  const activeFormula: boolean[][] = [];
-  const fills: (string | null)[][] = [];
-  const alignCounts = Array.from({ length: colCount }, () => ({ left: 0, center: 0, right: 0 }));
-
-  for (let ri = 0; ri < rowCount; ri++) {
-    const srcRow = sheet.cells.get(rowIndexes[ri]!);
-    const dRow: (SheetCell | null)[] = [];
-    const eRow: string[] = [];
-    const fRow: boolean[] = [];
-    const fillRow: (string | null)[] = [];
-
-    for (let ci = 0; ci < colCount; ci++) {
-      const cell = srcRow?.get(colIndexes[ci]!) ?? null;
-      dRow.push(cell);
-      fillRow.push(cell?.fill ?? null);
-
-      if (cell?.align && ri > 0) {
-        alignCounts[ci]![cell.align]++;
-      }
-
-      if (cell?.formula) {
-        const normalized = formulasAllowed
-          ? normalizeFormula(cell.formula, Boolean(cell.isOdsFormula), minRow, minCol)
-          : null;
-        if (normalized) {
-          eRow.push(normalized);
-          fRow.push(true);
-        } else {
-          // Unsupported formula syntax: fall back to cached display value immediately.
-          stats.formulaFallbacks++;
-          eRow.push(cell.display || `=${cell.formula}`);
-          fRow.push(false);
-        }
-      } else {
-        eRow.push(cell?.display ?? '');
-        fRow.push(false);
-      }
-    }
-
-    dense.push(dRow);
-    evalGrid.push(eRow);
-    activeFormula.push(fRow);
-    fills.push(fillRow);
-  }
-
-  // Fixed-point formula check via `tableFormula.ts`: any formula that fails evaluation
-  // or disagrees with the spreadsheet's cached numeric result (e.g. SUM/COUNT over
-  // formatted cells like "25%" that tableFormula does not parse) falls back to its
-  // cached display value, then re-checks so downstream sums stay live.
-  let anyActiveFormula = activeFormula.some((row) => row.some(Boolean));
-  if (anyActiveFormula) {
-    for (let pass = 0; pass < 10; pass++) {
-      const evaluated = evaluateTable(evalGrid);
-      let demoted = false;
-      for (let ri = 0; ri < rowCount; ri++) {
-        for (let ci = 0; ci < colCount; ci++) {
-          if (!activeFormula[ri]![ci]) continue;
-          const res = evaluated[ri]?.[ci];
-          const cell = dense[ri]![ci]!;
-          let mismatch = false;
-          if (res && !('error' in res) && cell.numericRaw !== undefined && !/\bRAND\s*\(/i.test(evalGrid[ri]![ci]!)) {
-            const cached = Number(cell.numericRaw);
-            if (Number.isFinite(cached)) {
-              const tol = Math.max(1e-6, Math.abs(cached) * 1e-4);
-              mismatch = Math.abs(res.value - cached) > tol;
-            }
-          }
-          if (!res || 'error' in res || mismatch) {
-            activeFormula[ri]![ci] = false;
-            evalGrid[ri]![ci] = cell.display || `=${cell.formula ?? ''}`;
-            stats.formulaFallbacks++;
-            demoted = true;
-          }
-        }
-      }
-      if (!demoted) break;
-    }
-  }
-
-  // Build final Markdown cell strings and count live formulas.
-  const mdRows: string[][] = [];
-  for (let ri = 0; ri < rowCount; ri++) {
-    const outRow: string[] = [];
-    for (let ci = 0; ci < colCount; ci++) {
-      if (activeFormula[ri]![ci]) {
-        stats.keptFormulas++;
-        outRow.push(serializeFormulaCell(evalGrid[ri]![ci]!));
-      } else {
-        outRow.push(escapeSheetCell(evalGrid[ri]![ci]!));
-      }
-    }
-    mdRows.push(outRow);
-  }
-
-  // Majority alignment per column (only apply center/right when styled data rows agree).
-  const alignments: ColAlign[] = alignCounts.map((counts) => {
-    const total = counts.left + counts.center + counts.right;
-    if (total === 0) return null;
-    if (counts.center / total >= 0.6) return 'center';
-    if (counts.right / total >= 0.6) return 'right';
-    return null;
-  });
-
-  const hasFills = fills.some((row) => row.some(Boolean));
-  if (hasFills) stats.coloredSheets++;
-
-  return buildPipeTable(mdRows, {
-    alignments,
-    ...(hasFills ? { fills } : {}),
-  });
 }
 
 /* ------------------------------------------------------------------ */
@@ -1089,6 +713,7 @@ function addWorkbookNotes(
 async function parseSpreadsheetsRaw(
   file: File,
   onProgress?: (msg: string) => void,
+  limits: SheetLimits = {},
 ): Promise<ParsedImport> {
   onProgress?.(i18n.t('importExport:status.readingFile'));
   const ext = spreadsheetExt(file.name);
@@ -1106,7 +731,9 @@ async function parseSpreadsheetsRaw(
   const warnings: string[] = [];
   const transforms: string[] = [];
   const dirPaths = new Set<string>();
+  const book = new SpreadsheetBudget(limits);
   const stats: Stats = {
+    book,
     sheetCount: 0,
     keptFormulas: 0,
     formulaFallbacks: 0,
@@ -1123,7 +750,7 @@ async function parseSpreadsheetsRaw(
 
   if (ext === '.csv' || ext === '.tsv') {
     const text = await file.text();
-    const sheet = parseDelimitedText(text, ext === '.tsv' ? '\t' : undefined);
+    const sheet = parseDelimitedText(text, book, ext === '.tsv' ? '\t' : undefined);
     if (!sheet) throw new Error(msg('emptyFile'));
     addWorkbookNotes(
       { sheets: [sheet], createdAt: fallbackIso, updatedAt: fallbackIso, skippedEmpty: 0 },
@@ -1136,12 +763,12 @@ async function parseSpreadsheetsRaw(
   } else if (ext === '.xlsx') {
     if (!isZipHeader(head)) throw new Error(msg('unsupportedFile'));
     const zip = await openZip(file, budget);
-    const wb = await parseXlsxZip(zip, fallbackIso);
+    const wb = await parseXlsxZip(zip, fallbackIso, book);
     addWorkbookNotes(wb, file.name, [], notes, dirPaths, stats);
   } else if (ext === '.ods') {
     if (!isZipHeader(head)) throw new Error(msg('unsupportedFile'));
     const zip = await openZip(file, budget);
-    const wb = await parseOdsZip(zip, fallbackIso);
+    const wb = await parseOdsZip(zip, fallbackIso, book);
     addWorkbookNotes(wb, file.name, [], notes, dirPaths, stats);
   } else if (ext === '.zip' || isZipHeader(head)) {
     onProgress?.(i18n.t('importLog:shared.readingZip'));
@@ -1150,10 +777,10 @@ async function parseSpreadsheetsRaw(
 
     // Check if the user renamed an .xlsx/.ods to .zip.
     if (findZipEntry(zip, 'xl/workbook.xml')) {
-      const wb = await parseXlsxZip(zip, fallbackIso);
+      const wb = await parseXlsxZip(zip, fallbackIso, book);
       addWorkbookNotes(wb, file.name, [], notes, dirPaths, stats);
     } else if (findZipEntry(zip, 'content.xml') && findZipEntry(zip, 'mimetype')) {
-      const wb = await parseOdsZip(zip, fallbackIso);
+      const wb = await parseOdsZip(zip, fallbackIso, book);
       addWorkbookNotes(wb, file.name, [], notes, dirPaths, stats);
     } else {
       const entries: { path: string; ext: SupportedExt; entry: JSZip.JSZipObject }[] = [];
@@ -1191,7 +818,7 @@ async function parseSpreadsheetsRaw(
 
         if (item.ext === '.csv' || item.ext === '.tsv') {
           const text = await zipEntryText(item.entry);
-          const sheet = parseDelimitedText(text, item.ext === '.tsv' ? '\t' : undefined);
+          const sheet = parseDelimitedText(text, book, item.ext === '.tsv' ? '\t' : undefined);
           if (sheet) {
             addWorkbookNotes(
               { sheets: [sheet], createdAt: entryIso, updatedAt: entryIso, skippedEmpty: 0 },
@@ -1215,8 +842,8 @@ async function parseSpreadsheetsRaw(
           try {
             const wb =
               item.ext === '.xlsx'
-                ? await parseXlsxZip(innerZip, entryIso)
-                : await parseOdsZip(innerZip, entryIso);
+                ? await parseXlsxZip(innerZip, entryIso, book)
+                : await parseOdsZip(innerZip, entryIso, book);
             addWorkbookNotes(wb, fileName, parentSegs, notes, dirPaths, stats);
           } catch (err) {
             if (err instanceof Error && err.message === msg('encrypted')) {
@@ -1285,6 +912,7 @@ async function parseSpreadsheetsRaw(
   if (stats.sparseCollapsed > 0) {
     warnings.push(msg('sparseGapCollapsed', { count: stats.sparseCollapsed }));
   }
+  if (book.unsupportedCells) warnings.push(i18n.t('importLog:shared.unsupportedCells', { count: book.unsupportedCells }));
   for (const name of stats.leftOut) warnings.push(i18n.t('importLog:shared.partLeftOut', { file: name }));
 
   return {

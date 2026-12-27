@@ -1,0 +1,44 @@
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:fillViewport="true" android:fitsSystemWindows="true"
+    android:importantForAutofill="noExcludeDescendants">
+    <FrameLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:padding="16dp">
+        <LinearLayout style="@style/PnWidgetCard" android:layout_height="wrap_content"
+            android:layout_gravity="center" android:padding="20dp">
+            <TextView style="@style/PnWidgetHeading" android:text="@string/widget_blind_drop"
+                android:textSize="21sp" />
+            <RadioGroup android:id="@+id/widget_target" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:orientation="horizontal"
+                android:layout_marginTop="8dp" android:checkedButton="@+id/widget_note">
+                <RadioButton android:id="@id/widget_note" android:layout_width="wrap_content"
+                    android:layout_height="48dp" android:layout_weight="1" android:text="@string/widget_note" />
+                <RadioButton android:id="@id/widget_task" android:layout_width="wrap_content"
+                    android:layout_height="48dp" android:layout_weight="1" android:text="@string/widget_task" />
+                <RadioButton android:id="@id/widget_journal" android:layout_width="wrap_content"
+                    android:layout_height="48dp" android:layout_weight="1" android:text="@string/widget_journal" />
+            </RadioGroup>
+            <EditText android:id="@+id/widget_drop_title" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:hint="@string/widget_title"
+                android:saveEnabled="false" android:inputType="textCapSentences"
+                android:imeOptions="actionNext|flagNoPersonalizedLearning" />
+            <EditText android:id="@+id/widget_drop_text" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:hint="@string/widget_text"
+                android:inputType="textCapSentences|textMultiLine" android:gravity="top|start"
+                android:saveEnabled="false" android:imeOptions="flagNoPersonalizedLearning"
+                android:minLines="3" android:maxLines="8" />
+            <TextView android:id="@+id/widget_message" style="@style/PnWidgetLabel"
+                android:accessibilityLiveRegion="polite" android:maxLines="4"
+                android:visibility="gone" android:layout_marginTop="8dp" />
+            <LinearLayout android:layout_width="match_parent" android:layout_height="48dp"
+                android:layout_marginTop="16dp" android:orientation="horizontal">
+                <Button android:id="@+id/widget_cancel" style="?attr/borderlessButtonStyle"
+                    android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
+                    android:text="@string/widget_cancel" android:textAllCaps="false" />
+                <Button android:id="@+id/widget_drop" android:background="@drawable/widget_button"
+                    android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
+                    android:text="@string/widget_drop" android:textColor="#FFFFFF" android:textAllCaps="false" />
+            </LinearLayout>
+        </LinearLayout>
+    </FrameLayout>
+</ScrollView>

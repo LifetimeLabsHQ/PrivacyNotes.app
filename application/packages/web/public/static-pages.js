@@ -72,12 +72,45 @@
   // Used by the Help entries' copy-link row and the changelog's per-release
   // permalink; both want "did that work?" answered in place.
   function copyOnClick(btn, url, done, undo) {
+    var timer;
     btn.addEventListener('click', function () {
       var text = typeof url === 'function' ? url() : url;
       navigator.clipboard.writeText(text).then(function () {
+        clearTimeout(timer);
         done();
-        setTimeout(undo, 1600);
-      });
+        timer = setTimeout(undo, 1600);
+      }, undo);
+    });
+  }
+
+  function bindCopyButton(btn, text) {
+    btn.hidden = false;
+    var label = btn.querySelector('.lbl');
+    var idle = label ? label.textContent : '';
+    var done = btn.getAttribute('data-copied') || idle;
+    copyOnClick(btn, text, function () {
+      if (label) label.textContent = done;
+      btn.classList.remove('on');
+      // Force reflow so a second click restarts the confirmation animation.
+      void btn.offsetWidth;
+      btn.classList.add('on');
+    }, function () {
+      if (label) label.textContent = idle;
+      btn.classList.remove('on');
+    });
+  }
+
+  function bindSearchKeys(input, clear) {
+    document.addEventListener('keydown', function (e) {
+      var tag = document.activeElement && document.activeElement.tagName;
+      if (e.key === '/' && tag !== 'INPUT' && tag !== 'TEXTAREA') {
+        e.preventDefault();
+        input.focus();
+      }
+      if (e.key === 'Escape' && document.activeElement === input) {
+        if (input.value) clear();
+        else input.blur();
+      }
     });
   }
 
@@ -215,7 +248,7 @@
       target = preferredLocale(Object.keys(langLocales)) || 'en';
     }
     if (target !== 'en' && langLocales[target] != null) {
-      location.replace(langLocales[target] + '/help' + location.hash);
+      location.replace(langLocales[target] + '/help' + location.search + location.hash);
     }
   }
 
@@ -241,7 +274,7 @@
 
     var currentPrefix = langLocales[pageLocale] || '';
     var rest = location.pathname.slice(currentPrefix.length);
-    var targetPath = (langLocales[suggested] || '') + rest + location.hash;
+    var targetPath = (langLocales[suggested] || '') + rest + location.search + location.hash;
 
     var banner = document.createElement('div');
     banner.className = 'lang-banner';
@@ -468,19 +501,19 @@
     }
   })();
 
+  var viewer = JSON.parse(document.body.getAttribute('data-viewer') || '{}');
+  var lightboxOpen = null;
   var page = document.body.getAttribute('data-static-page');
-  if (page && page.indexOf('help') === 0) { initAsk(); initCopyRows(); }
+  if (page && page.indexOf('help') === 0) { initHelpRail(); initAsk(); initCopyRows(); }
   if (page === 'help') initFaq();
-  if (page === 'help-leaf') initLeafSearch();
+  if (page === 'help-leaf' || page === 'help-alpine') initLeafSearch();
   if (page === 'changelog') { initChangelog(); initShots(); }
   if (page === 'brand') { initBrand(); initBrandRail(); }
-  if (page === 'themes') { initThemeMore(); initThemeShots(); }
+  if (page === 'themes') initThemeShots();
   if (page === 'landing') initLanding();
   if (page === 'cheatsheet') initCheatSheet();
   if (page === 'auth-desktop') initAuthDesktop();
 
-  // The printable hotkey cheat sheet (help-page.ts): the Print button. The
-  // key sets are initHotkeySets below.
   // ---- changelog screenshots ---------------------------------------------
   // Every picture is already a link to its file, so without JS a click opens
   // the image. With JS a thumbnail swaps the hero, and the hero or an item's
@@ -490,7 +523,7 @@
   // static-page-chrome.ts). Built once per page; returns open(shots, i, back),
   // where back is the element focus returns to on close. A shot is
   // { src, dark, alt } and, on /themes, also:
-  //   code   the theme code: the caption turns into a headline
+  //   big    use a headline caption
   //   mode   "Light" or "Dark", beside the count
   //   by     { name, href } for the credit, votes { count, href } for its thread
   //   desc   the author's description
@@ -530,7 +563,6 @@
       return was;
     };
   }
-  var lightboxOpen = null;
   function lightbox() {
     if (lightboxOpen) return lightboxOpen;
     function isDark() {
@@ -547,7 +579,7 @@
     lb.hidden = true;
     lb.setAttribute('role', 'dialog');
     lb.setAttribute('aria-modal', 'true');
-    lb.setAttribute('aria-label', 'Screenshot');
+    lb.setAttribute('aria-label', viewer.screenshot || 'Screenshot');
     lb.innerHTML =
       // The dock under the picture: the name, one meta line and the whole
       // description, then Upvote. It wraps by its own width
@@ -573,6 +605,13 @@
     var lbPrev = lb.querySelector('.lb-p');
     var lbNext = lb.querySelector('.lb-n');
     var lbClose = lb.querySelector('.lb-x');
+    if (viewer.close) {
+      lbClose.setAttribute('aria-label', viewer.close);
+      lbPrev.setAttribute('aria-label', viewer.previous);
+      lbNext.setAttribute('aria-label', viewer.next);
+      lb.querySelector('.lb-tap').textContent = viewer.zoom;
+      lbVote.querySelector('span').textContent = viewer.upvote;
+    }
     var cur = { shots: [], i: 0, back: null };
 
     function link(href, text, cls) {
@@ -609,9 +648,9 @@
       if (shot.mode) meta.push(shot.mode);
       lbBy.textContent = meta.join(' \u00b7 ');
       if (shot.by) {
-        lbBy.append((meta.length ? ' \u00b7 ' : '') + 'by ', link(shot.by.href, '@' + shot.by.name));
-      } else if (shot.code) {
-        lbBy.append((meta.length ? ' \u00b7 ' : '') + 'by the team');
+        lbBy.append((meta.length ? ' \u00b7 ' : '') + (viewer.creator || 'by') + ' ', link(shot.by.href, '@' + shot.by.name));
+      } else if (shot.hash) {
+        lbBy.append((meta.length ? ' \u00b7 ' : '') + (viewer.team || 'by the team'));
       }
       lbBy.hidden = !lbBy.textContent;
       lbDesc.textContent = shot.desc || '';
@@ -620,11 +659,11 @@
       if (shot.votes) {
         lbVote.href = shot.votes.href;
         lbVote.querySelector('.lb-vc').textContent = shot.votes.count;
-        lbVote.setAttribute('aria-label', 'Upvote on GitHub, ' + shot.votes.count + (shot.votes.count === '1' ? ' vote' : ' votes'));
+        lbVote.setAttribute('aria-label', viewer.vote ? fill(viewer.vote, { votes: shot.votes.count }) : 'Upvote on GitHub, ' + shot.votes.count + (shot.votes.count === '1' ? ' vote' : ' votes'));
       }
       // The headline caption of /themes (the theme's name). The homepage's
       // Ninja shots ask for it with `big`: their caption is the whole story.
-      lb.classList.toggle('lb-code', !!shot.code || !!shot.big);
+      lb.classList.toggle('lb-code', !!shot.big);
       lbPrev.hidden = lbNext.hidden = cur.shots.length < 2;
       if (shot.hash) setHash(shot.hash);
       fit();
@@ -732,7 +771,6 @@
     var open = lightbox();
     function shotOf(l) {
       var card = l.closest('.tc');
-      var code = card.querySelector('code.code');
       var credit = card.querySelector('.by a');
       var vote = card.querySelector('.acts .vote');
       var desc = card.querySelector('.desc');
@@ -742,9 +780,9 @@
         src: l.getAttribute('href'),
         dark: null,
         alt: l.getAttribute('data-alt') || '',
-        code: code ? code.textContent : '',
+        big: true,
         icon: icon && iconImg ? { src: iconImg.getAttribute('src'), bg: icon.style.background, border: icon.style.borderColor } : null,
-        mode: card.getAttribute('data-mode') === 'dark' ? 'Dark' : 'Light',
+        mode: card.getAttribute('data-mode') === 'dark' ? viewer.dark || 'Dark' : viewer.light || 'Light',
         // Read from the card at open, because the Worker writes the live
         // vote counts into it.
         by: credit ? { name: credit.textContent.replace(/^@/, ''), href: credit.href } : null,
@@ -755,7 +793,9 @@
       };
     }
     function openAt(a) {
-      var shown = links.filter(function (l) { return l.offsetParent !== null; });
+      var shown = links.filter(function (l) { return l.offsetParent !== null; }).sort(function (a, b) {
+        return Number(getComputedStyle(a.closest('.tc')).order) - Number(getComputedStyle(b.closest('.tc')).order);
+      });
       open(shown.map(shotOf), Math.max(0, shown.indexOf(a)), a);
     }
     links.forEach(function (a) {
@@ -764,52 +804,20 @@
         openAt(a);
       });
     });
-    // A malformed hash (#%) throws in decodeURIComponent: read it as no card.
-    var id = '';
-    try { id = decodeURIComponent(location.hash.slice(1)); } catch (_) { /* no card */ }
-    var card = id && document.getElementById(id);
-    var a = card && card.classList.contains('tc') && card.querySelector('.shot a[data-shot]');
-    if (!a) return;
-    // A card past the first page waits behind Load more.
-    var more = card.parentElement.nextElementSibling;
-    for (var n = 0; card.classList.contains('tc-more') && more && !more.hidden && n < 50; n++) more.click();
-    card.scrollIntoView({ block: 'center' });
-    openAt(a);
-  }
-
-  // /themes: each list shows its first data-page cards and a Load more button
-  // that adds as many again. The count follows what the reader sees: the Mode
-  // filter hides cards with CSS and the Order switch reorders them with CSS
-  // `order`, so a change of either starts the list over at one page.
-  function initThemeMore() {
-    var grids = Array.prototype.slice.call(document.querySelectorAll('.tgrid[data-page]'));
-    grids.forEach(function (grid) {
-      var step = Number(grid.getAttribute('data-page'));
-      var btn = grid.nextElementSibling;
-      if (!(step > 0) || !btn || !btn.hasAttribute('data-more')) return;
-      var cards = Array.prototype.slice.call(grid.querySelectorAll('.tc'));
-      var limit = step;
-      function apply() {
-        cards.forEach(function (c) { c.classList.remove('tc-more'); });
-        var seen = cards
-          .map(function (c, i) { return { c: c, i: i, o: Number(getComputedStyle(c).order) || 0 }; })
-          .filter(function (x) { return x.c.getClientRects().length > 0; })
-          .sort(function (a, b) { return a.o - b.o || a.i - b.i; });
-        seen.forEach(function (x, k) { if (k >= limit) x.c.classList.add('tc-more'); });
-        btn.hidden = seen.length <= limit;
-      }
-      btn.addEventListener('click', function () {
-        limit += step;
-        apply();
-      });
-      document.addEventListener('change', function (e) {
-        if (e.target.classList && e.target.classList.contains('tfi')) {
-          limit = step;
-          apply();
-        }
-      });
-      apply();
-    });
+    function openHash() {
+      var id;
+      try { id = decodeURIComponent(location.hash.slice(1)); } catch (_) { return; }
+      if (!id) return;
+      var card = document.getElementById(id);
+      var a = card && card.classList.contains('tc') && card.querySelector('.shot a[data-shot]');
+      if (!a) return;
+      if (!a.getClientRects().length) return;
+      card.scrollIntoView({ block: 'center' });
+      openAt(a);
+    }
+    // Resolve shared links after gallery filters have settled.
+    document.addEventListener('DOMContentLoaded', openHash);
+    window.addEventListener('hashchange', openHash);
   }
 
   function initShots() {
@@ -1056,32 +1064,13 @@
     var buttons = [].slice.call(document.querySelectorAll('.js-ask-copy'));
     if (!buttons.length || !navigator.clipboard) return;
     buttons.forEach(function (btn) {
-      btn.hidden = false;
-      var lbl = btn.querySelector('.lbl');
-      var idle = lbl ? lbl.textContent : '';
-      var done = btn.getAttribute('data-copied') || idle;
       // The compact button sits inside the <summary>, so its click would
       // toggle the disclosure as well as copying. Swallow it there.
       btn.addEventListener('click', function (ev) {
         ev.preventDefault();
         ev.stopPropagation();
       });
-      copyOnClick(
-        btn,
-        currentPrompt,
-        function () {
-          if (lbl) lbl.textContent = done;
-          btn.classList.remove('on');
-          // Reflow between removing and re-adding, or a second click inside
-          // the confirmation window never restarts the keyframe.
-          void btn.offsetWidth;
-          btn.classList.add('on');
-        },
-        function () {
-          if (lbl) lbl.textContent = idle;
-          btn.classList.remove('on');
-        }
-      );
+      bindCopyButton(btn, currentPrompt);
     });
     var copyOpen = [].slice.call(document.querySelectorAll('.js-ask-copy-open'));
     copyOpen.forEach(function (link) {
@@ -1112,24 +1101,7 @@
     [].slice.call(document.querySelectorAll('.cbx .js-cbx-copy')).forEach(function (btn) {
       var src = btn.parentNode.querySelector('code');
       if (!src) return;
-      btn.hidden = false;
-      var lbl = btn.querySelector('.lbl');
-      var idle = lbl ? lbl.textContent : '';
-      var done = btn.getAttribute('data-copied') || idle;
-      copyOnClick(
-        btn,
-        src.textContent,
-        function () {
-          if (lbl) lbl.textContent = done;
-          btn.classList.remove('on');
-          void btn.offsetWidth;
-          btn.classList.add('on');
-        },
-        function () {
-          if (lbl) lbl.textContent = idle;
-          btn.classList.remove('on');
-        }
-      );
+      bindCopyButton(btn, src.textContent);
     });
   }
 
@@ -1157,6 +1129,26 @@
     });
   }
 
+  function initHelpRail() {
+    var narrow = window.matchMedia('(max-width:860px)');
+    var groups = document.querySelectorAll('.rail-group');
+    function syncLayout() {
+      groups.forEach(function (group) { group.open = !narrow.matches; });
+    }
+    syncLayout();
+    narrow.addEventListener('change', syncLayout);
+    groups.forEach(function (group) {
+      group.addEventListener('keydown', function (e) {
+        if (e.key !== 'Escape' || !narrow.matches || !group.open) return;
+        group.open = false;
+        group.querySelector('summary').focus();
+      });
+      group.addEventListener('click', function (e) {
+        if (narrow.matches && e.target.closest('a')) group.open = false;
+      });
+    });
+  }
+
   function initFaq() {
     var search = document.getElementById('faq-search');
     var input = document.getElementById('faq-q');
@@ -1171,6 +1163,7 @@
     // are matched independently so a guide-only term still lights up.
     var railItems = rail ? Array.prototype.slice.call(rail.querySelectorAll('.ritem.rt')) : [];
     var guideItems = rail ? Array.prototype.slice.call(rail.querySelectorAll('.ritem.rg')) : [];
+    var guideHits = document.getElementById('guide-hits');
 
     // Match each topic row to its section by the #g-<key> fragment it
     // already carries rather than by position, so reordering either list
@@ -1259,20 +1252,7 @@
         setQuery('', true);
       });
 
-    // --- "/" focuses the search ------------------------------------------
-    document.addEventListener('keydown', function (e) {
-      var tag = document.activeElement && document.activeElement.tagName;
-      if (e.key === '/' && tag !== 'INPUT' && tag !== 'TEXTAREA') {
-        e.preventDefault();
-        input.focus();
-      }
-      // Escape clears first and only leaves the box on a second press, so
-      // one keystroke never both wipes the query and drops focus.
-      if (e.key === 'Escape' && document.activeElement === input) {
-        if (input.value) setQuery('', true);
-        else input.blur();
-      }
-    });
+    bindSearchKeys(input, function () { setQuery('', true); });
 
     // --- live filter --------------------------------------------------------
     var autoOpened = [];
@@ -1313,6 +1293,7 @@
         guideItems.forEach(function (r) {
           r.classList.remove('dim');
         });
+        if (guideHits) guideHits.textContent = '';
         count.textContent = '';
         if (empty) empty.hidden = true;
         return;
@@ -1331,9 +1312,13 @@
         setRail(g, hits);
       });
 
+      var matchedGuides = 0;
       guideItems.forEach(function (r) {
-        r.classList.toggle('dim', !match(r.getAttribute('data-s') || ''));
+        var hit = match(r.getAttribute('data-s') || '');
+        if (hit) matchedGuides++;
+        r.classList.toggle('dim', !hit);
       });
+      if (guideHits) guideHits.textContent = String(matchedGuides);
 
       var visible = entries.filter(function (e) {
         return !e.hidden;
@@ -1708,20 +1693,10 @@
         }
       });
 
-    document.addEventListener('keydown', function (e) {
-      var tag = document.activeElement && document.activeElement.tagName;
-      if (e.key === '/' && tag !== 'INPUT' && tag !== 'TEXTAREA') {
-        e.preventDefault();
-        input.focus();
-      }
-      // Escape clears first and only leaves the box on a second press.
-      if (e.key === 'Escape' && document.activeElement === input) {
-        if (input.value) {
-          state.q = '';
-          input.value = '';
-          apply({ resetPage: true });
-        } else input.blur();
-      }
+    bindSearchKeys(input, function () {
+      state.q = '';
+      input.value = '';
+      apply({ resetPage: true });
     });
 
     // --- boot ----------------------------------------------------------------

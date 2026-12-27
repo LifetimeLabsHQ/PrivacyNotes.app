@@ -7,10 +7,11 @@
  */
 
 import { decryptBlob, encryptBlob, type SupabaseClient } from '@notes/shared';
-import { db } from './db';
+import { db, deleteCachedAttachments } from './db';
 import { currentKeyEpoch, isRingKey, openWithRingAt } from './keyRing';
 import { isDemoMode } from './demo';
-import { ownsLocalData } from './authStorage';
+import { ownsLocalData, PUBKEY_OWNER_KEY } from './authStorage';
+import { hasLiveSignIn, signInStamp, signedOutSince, signOutMarkLeft } from './liveSignIn';
 import { logAuthEvent } from './authDiag';
 import { isServerWriteBlocked } from './syncPause';
 import { uploadsHeldForWifi } from './wifiOnly';
@@ -32,6 +33,11 @@ export const UPLOAD_REFUSED = 2;
 
 /** The dedup rows of both stores have this one shape (db.ts). */
 type DedupTable = typeof db.imageDedup;
+
+export interface RemovalChecks {
+  stillRemoved: (ids: string[]) => Promise<string[]>;
+  afterEnqueue: (ids: string[]) => Promise<void>;
+}
 
 export abstract class BlobStoreBase<Cached extends { data: Uint8Array }> {
   protected supabase: SupabaseClient;
@@ -62,7 +68,9 @@ export abstract class BlobStoreBase<Cached extends { data: Uint8Array }> {
   /** UUIDs whose object this instance already asked Storage about during a
    *  sweep, so a row that does not fit costs one probe per app start. */
   private probed = new Set<string>();
-  private ownershipLogged = false;
+  private stale = false;
+  private readonly stamp = signInStamp();
+  private claimed = false;
 
   /** Called when the day's upload limit holds this account's new uploads,
    *  with the time the hold ends. The UI says so in one line. */
@@ -75,7 +83,8 @@ export abstract class BlobStoreBase<Cached extends { data: Uint8Array }> {
   protected abstract readonly dedup: DedupTable;
   /** The cached row for a uuid. */
   protected abstract cached(uuid: string): Promise<Cached | undefined>;
-  /** The plaintext an object holds for a cached row: what the upload encrypts. */
+  /** Restored large attachments have sealed pieces instead of a whole-file row. */
+  protected retryRestored?(uuid: string): Promise<boolean>;
   /** The bytes an object holds for a cache row, with its row binding when
    *  `uuid` is a bound id (blobBind.ts). */
   protected abstract plaintextOf(cached: Cached, uuid: string): Uint8Array;
@@ -91,6 +100,8 @@ export abstract class BlobStoreBase<Cached extends { data: Uint8Array }> {
     this.backend = blobBackend(supabase, pubkey);
     this.encryptionKey = encryptionKey;
     this.pubkey = pubkey;
+    this.claimed = this.ownerPresent();
+    this.stale = !isDemoMode() && (!hasLiveSignIn() || !ownsLocalData(pubkey));
   }
 
   /**
@@ -116,28 +127,96 @@ export abstract class BlobStoreBase<Cached extends { data: Uint8Array }> {
 
   /** adjust_blob_bytes, or nothing for an account in its own storage: a refusal at our cap would remove a file from the person's storage. */
   protected async adjustBlobBytes(delta: number): Promise<{ error: { message: string; code?: string } | null; status: number }> {
-    if (await this.inOwnStorage()) return { error: null, status: 204 };
+    if (await this.inOwnStorage() || this.ownershipLost() || isServerWriteBlocked() || (delta > 0 && uploadsHeldForWifi())) return { error: null, status: 204 };
     return this.supabase.rpc('adjust_blob_bytes', { delta });
   }
 
-  /**
-   * True when this browser's local storage no longer belongs to this
-   * store's account. An account switch rebuilds the stores, but an
-   * instance captured by an in-flight upload or a scheduled sweep
-   * survives it holding the OLD pubkey beside a client whose JWT is
-   * already the NEW account's. Storage RLS refuses its uploads, but
-   * adjust_blob_bytes derives its target from the JWT alone, so a stale
-   * instance would silently move the NEW account's quota. Every server
-   * write checks this and skips; local rows need no care, the switch
-   * wipe owns them.
-   */
-  protected ownershipLost(): boolean {
-    if (ownsLocalData(this.pubkey)) return false;
-    if (!this.ownershipLogged) {
-      this.ownershipLogged = true;
-      logAuthEvent(`${this.logName}:ownership-lost`, { expectedPk: this.pubkey.slice(0, 8) });
+  get mediaOwner(): string { return this.pubkey; }
+
+  private ownerPresent(): boolean {
+    try { return localStorage.getItem(PUBKEY_OWNER_KEY) !== null; } catch { return false; }
+  }
+
+  // Boot can verify the IndexedDB mirror when the marker is unavailable.
+  // Losing a marker this live store already observed still ends its work.
+  ownershipLost(): boolean {
+    if (this.stale) return true;
+    const claimed = this.ownerPresent();
+    const current = !signedOutSince(this.stamp) && (isDemoMode() || hasLiveSignIn()) && !signOutMarkLeft();
+    // The demo database is separate even when a real vault shares the origin.
+    const owner = isDemoMode() || ((!this.claimed || claimed) && ownsLocalData(this.pubkey));
+    if (current && owner && this.encryptionKey.some((b) => b !== 0)) {
+      this.claimed = claimed;
+      return false;
     }
+    this.stale = true;
+    logAuthEvent(`${this.logName}:ownership-lost`, { expectedPk: this.pubkey.slice(0, 8) });
     return true;
+  }
+
+  /**
+   * Idempotently re-assert server-side pending rows; the sweep does it every
+   * pass, so a lost enqueue converges at the next clean pull. The table is
+   * per-account, so one store covers image and attachment entries.
+   * Spec: packages/supabase/migrations/history/0068_pending_blob_gc_server_side.sql
+   */
+  async ensurePendingGC(uuids: string[], checks?: RemovalChecks): Promise<void> {
+    if (uuids.length === 0 || this.ownershipLost()) return;
+    const { error } = await this.supabase
+      .from('pending_blob_gc')
+      .upsert(
+        uuids.map((uuid) => ({ user_pubkey: this.pubkey, uuid })),
+        { onConflict: 'user_pubkey,uuid', ignoreDuplicates: true }
+      );
+    if (error) console.warn(`[${this.logName}] pending_blob_gc enqueue failed:`, error.message);
+    else if (checks && !this.ownershipLost()) await checks.afterEnqueue(uuids);
+  }
+
+  // Undo can land while an edit waits for the dedup row. Read the note
+  // again inside the same transaction that evicts the bytes and queues
+  // the deletion. A pending or refused upload has no other copy.
+  protected async queueRemovals(
+    kind: 'image' | 'attachment',
+    ids: string[],
+    recheck?: (ids: string[]) => Promise<string[]>,
+  ) {
+    const cache = kind === 'image' ? db.imageCache : db.attachmentCache;
+    const dedup = this.dedup;
+    const enqueuedAt = new Date().toISOString();
+    const sizes = new Map<string, number>();
+    for (const uuid of ids) {
+      if (this.ownershipLost()) break;
+      const row = await dedup.where('uuid').equals(uuid).first();
+      if (this.ownershipLost()) break;
+      const pending = row?.pendingUpload === 1 || row?.pendingUpload === UPLOAD_REFUSED;
+      const size = pending ? 0 : row?.encryptedSize ?? 0;
+      await db.transaction('rw', [cache, dedup, db.attachmentTextCache, db.blobGC, db.notes, db.versionQueue], async () => {
+        if (this.ownershipLost()) return;
+        if (recheck && (!(await recheck([uuid])).length || this.ownershipLost())) return;
+        const writes = [db.blobGC.put({ uuid, kind, size, enqueuedAt })];
+        await Promise.all(pending ? writes : [
+          ...writes, kind === 'attachment' ? deleteCachedAttachments([uuid]) : cache.delete(uuid),
+          dedup.where('uuid').equals(uuid).delete(), db.attachmentTextCache.delete(uuid),
+        ]);
+        sizes.set(uuid, size);
+      });
+    }
+    const queued = [...sizes.keys()];
+    const uuids = recheck && queued.length && !this.ownershipLost() ? await recheck(queued) : queued;
+    return { uuids, totalSize: uuids.reduce((sum, id) => sum + sizes.get(id)!, 0) };
+  }
+
+  protected requireOwner(): void {
+    if (this.ownershipLost()) throw new Error('Sign-out in progress');
+  }
+
+  protected readonly uploadStopped = (): boolean =>
+    this.ownershipLost() || isServerWriteBlocked() || uploadsHeldForWifi();
+
+  protected seal(plain: Uint8Array): Uint8Array {
+    const key = this.keyCopy();
+    if (!key) throw new Error('Sign-out in progress');
+    try { return encryptBlob(plain, key); } finally { key.fill(0); }
   }
 
   /**
@@ -148,6 +227,7 @@ export abstract class BlobStoreBase<Cached extends { data: Uint8Array }> {
    * dead key. Same pattern as sync.ts.
    */
   protected keyCopy(): Uint8Array | null {
+    if (this.ownershipLost()) return null;
     const copy = new Uint8Array(this.encryptionKey);
     if (copy.every((b) => b === 0)) return null;
     return copy;
@@ -170,8 +250,11 @@ export abstract class BlobStoreBase<Cached extends { data: Uint8Array }> {
    * (_rewriteUnderCurrentKey), and stays pending while that write fails.
    */
   protected async _settleExistingObject(uuid: string, encrypted: Uint8Array | null, attemptAt: number): Promise<void> {
+    if (this.uploadStopped()) return;
     const cached = await this.cached(uuid);
+    if (this.uploadStopped()) return;
     const remote = await this._downloadWithRetry(uuid);
+    if (this.uploadStopped()) return;
     if (!remote) {
       // The object answered 409 and will not download. Nothing is proven, so
       // nothing is cleared; the next sweep asks again.
@@ -179,10 +262,11 @@ export abstract class BlobStoreBase<Cached extends { data: Uint8Array }> {
       return;
     }
     const remoteBytes = new Uint8Array(await remote.arrayBuffer());
+    if (this.uploadStopped()) return;
     // A probe has no ciphertext of its own to compare, only the plaintext.
     let matches = encrypted !== null && sameBytes(remoteBytes, encrypted);
     // Ours, and opened by a key of an earlier phrase instead of the current one.
-    let underEarlierKey = false;
+    let underEarlierKey = matches && isRingKey('sync', this.encryptionKey);
     if (!matches && cached) {
       // The retry re-encrypted with a fresh nonce, so identical plaintext
       // produces different ciphertext. Compare what the bytes mean (for a
@@ -212,11 +296,11 @@ export abstract class BlobStoreBase<Cached extends { data: Uint8Array }> {
       // them would mark the next account's row.
       if (this.ownershipLost()) return;
       const dedup = await this.dedup.where('uuid').equals(uuid).first();
-      if (dedup) await this.dedup.update(dedup.hash, { pendingUpload: UPLOAD_REFUSED });
+      if (dedup && !this.uploadStopped()) await this.dedup.update(dedup.hash, { pendingUpload: UPLOAD_REFUSED });
       console.error(`[${this.logName}] blob name holds different content, kept local cache:`, uuid);
       return;
     }
-    if (underEarlierKey && cached && !await this._rewriteUnderCurrentKey(uuid, cached)) {
+    if (underEarlierKey && (!cached || !await this._rewriteUnderCurrentKey(uuid, cached))) {
       // The probe of a row with no headroom asks once per instance. This one
       // found the object and could not finish, so it must ask again.
       this.probed.delete(uuid);
@@ -226,17 +310,20 @@ export abstract class BlobStoreBase<Cached extends { data: Uint8Array }> {
     // ask the server to recount rather than posting the same delta a second
     // time. A recount that did not run leaves the row pending.
     // An account in its own storage has nothing of ours to recount.
-    if (!(await this.inOwnStorage()) && !await recalculateQuota(this.supabase)) {
+    if (this.uploadStopped()) return;
+    const own = await this.inOwnStorage();
+    if (this.uploadStopped()) return;
+    if (!own && !await recalculateQuota(this.supabase)) {
       console.warn(`[${this.logName}] recovered blob not cleared - no server recount:`, uuid);
       return;
     }
     // Two awaits have passed since the ownership check at the top of the
     // upload, and an account switch inside that window would write this
     // account's hash-to-uuid row into the next account's database.
-    if (this.ownershipLost()) return;
+    if (this.uploadStopped()) return;
     // A removal claimed meanwhile by the instance that uploaded the object
     // leaves the row pending, and the next pass uploads again.
-    if (!await settleUnlessClaimed(this.dedup, uuid, attemptAt, { pendingUpload: 0, quotaBlocked: 0, encryptedSize: remoteBytes.length })) {
+    if (!await settleUnlessClaimed(this.dedup, uuid, attemptAt, { pendingUpload: 0, quotaBlocked: 0, encryptedSize: remoteBytes.length }, this.uploadStopped)) {
       console.warn(`[${this.logName}] recovered blob not cleared - its uploader is removing it:`, uuid);
     }
   }
@@ -316,7 +403,7 @@ export abstract class BlobStoreBase<Cached extends { data: Uint8Array }> {
     try {
       const attemptAt = Date.now();
       const stored = await this.backend.exists(uuid);
-      if (stored === null) return true;
+      if (this.uploadStopped() || stored === null) return true;
       this.probed.add(uuid);
       if (!stored) return false;
       if (this.ownershipLost()) return true;
@@ -362,9 +449,11 @@ export abstract class BlobStoreBase<Cached extends { data: Uint8Array }> {
       // isPro=true only shapes the fallback ceiling when every quota RPC
       // fails - it must never underestimate a Pro cap into false blocks.
       // An account in its own storage is never held for our room.
+      if (this.uploadStopped()) return;
       let freeBytes: number | null = null;
       if (pending.length > 0 && !(await this.inOwnStorage())) {
         try {
+          if (this.uploadStopped()) return;
           const q = await fetchQuotaUsage(this.supabase, true);
           freeBytes = Math.max(0, q.maxTotalBytes - q.totalBytes - q.imageBytes);
         } catch {
@@ -372,59 +461,52 @@ export abstract class BlobStoreBase<Cached extends { data: Uint8Array }> {
         }
       }
 
-      // One key copy for the whole retry pass. If signOut zeroes
-      // this.encryptionKey before we can take this copy, bail entirely -
-      // rows keep pendingUpload=1 for the next authenticated pass to retry.
-      const passKey = this.keyCopy();
-      if (!passKey) {
-        console.warn(`[${this.logName}] sign-out in progress - pending uploads deferred`);
-        return;
-      }
-      try {
-        for (const record of pending) {
-          // The day's upload limit met mid-sweep holds every row left.
-          if (uploadsHeldUntil(this.pubkey) !== null) break;
-          try {
-            // Already being uploaded by another in-flight call (e.g. the
-            // initial upload) - skip the pointless re-encrypt.
-            if (this.uploading.has(record.uuid)) continue;
+      for (const record of pending) {
+        // The day's upload limit met mid-sweep holds every row left.
+        if (this.uploadStopped() || uploadsHeldUntil(this.pubkey) !== null) break;
+        try {
+          // Already being uploaded by another in-flight call (e.g. the
+          // initial upload) - skip the pointless re-encrypt.
+          if (this.uploading.has(record.uuid)) continue;
 
-            const cached = await this.cached(record.uuid);
-            if (!cached) {
-              // Cache lost - remove orphan dedup record.
-              await this.dedup.delete(record.hash);
+          const cached = await this.cached(record.uuid);
+          if (this.uploadStopped()) return;
+          if (!cached) {
+            if (await this.retryRestored?.(record.uuid)) continue;
+            if (this.uploadStopped()) return;
+            // Cache lost - remove orphan dedup record.
+            await this.dedup.delete(record.hash);
+            continue;
+          }
+
+          if (freeBytes !== null) {
+            if (cached.data.length > freeBytes) {
+              // Headroom is a question for a new upload. An earlier attempt
+              // can have stored this object and lost only its answer, so
+              // each row asks Storage once per store instance and settles
+              // what is there. Once per instance rather than once ever, so
+              // a wrong "not there" heals on the next start.
+              if (!this.probed.has(record.uuid) && await this._settleIfStored(record.uuid)) continue;
+              if (this.uploadStopped()) return;
+              if (record.quotaBlocked !== 1) {
+                await markIfPending(this.dedup, record.uuid, { quotaBlocked: 1 }, this.uploadStopped);
+              }
               continue;
             }
-
-            if (freeBytes !== null) {
-              if (cached.data.length > freeBytes) {
-                // Headroom is a question for a new upload. An earlier attempt
-                // can have stored this object and lost only its answer, so
-                // each row asks Storage once per store instance and settles
-                // what is there. Once per instance rather than once ever, so
-                // a wrong "not there" heals on the next start.
-                if (!this.probed.has(record.uuid) && await this._settleIfStored(record.uuid)) continue;
-                if (record.quotaBlocked !== 1) {
-                  await markIfPending(this.dedup, record.uuid, { quotaBlocked: 1 });
-                }
-                continue;
-              }
-              if (record.quotaBlocked === 1) {
-                await this.dedup.update(record.hash, { quotaBlocked: 0 });
-              }
-              // Reserve the headroom for this attempt so one pass cannot
-              // overshoot the cap with several large blobs.
-              freeBytes -= cached.data.length;
+            if (record.quotaBlocked === 1) {
+              await this.dedup.update(record.hash, { quotaBlocked: 0 });
             }
-
-            const encrypted = encryptBlob(this.plaintextOf(cached, record.uuid), passKey);
-            await this.retryUpload(record.uuid, cached, encrypted);
-          } catch (err) {
-            console.warn(`[${this.logName}] pending retry failed:`, record.uuid, err);
+            // Reserve the headroom for this attempt so one pass cannot
+            // overshoot the cap with several large blobs.
+            freeBytes -= cached.data.length;
           }
+
+          if (this.uploadStopped()) return;
+          const encrypted = this.seal(this.plaintextOf(cached, record.uuid));
+          await this.retryUpload(record.uuid, cached, encrypted);
+        } catch (err) {
+          console.warn(`[${this.logName}] pending retry failed:`, record.uuid, err);
         }
-      } finally {
-        passKey.fill(0);
       }
     } finally {
       this.sweepRunning = false;

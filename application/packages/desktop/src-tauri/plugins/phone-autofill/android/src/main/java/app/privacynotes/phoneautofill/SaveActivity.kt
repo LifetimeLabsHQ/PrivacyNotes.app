@@ -18,7 +18,6 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.annotation.RequiresApi
-import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import org.json.JSONArray
 import org.json.JSONObject
@@ -31,7 +30,7 @@ import java.util.UUID
  * `inboxPublic` key. Zero network calls.
  */
 @RequiresApi(Build.VERSION_CODES.O)
-class SaveActivity : AppCompatActivity() {
+class SaveActivity : AutofillActivity() {
     companion object {
         /**
          * Normalizes and validates a user-entered website field for `InboxLogin`.
@@ -40,7 +39,7 @@ class SaveActivity : AppCompatActivity() {
          */
         internal fun normalizeWebUrl(raw: String): String {
             val trimmed = raw.trim()
-            if (trimmed.isEmpty()) return ""
+            if (SiteMatcher.matchableHost(trimmed) == null) return ""
             val candidate = if (
                 trimmed.startsWith("https://", ignoreCase = true) ||
                 trimmed.startsWith("http://", ignoreCase = true)
@@ -49,10 +48,6 @@ class SaveActivity : AppCompatActivity() {
             } else {
                 "https://$trimmed"
             }
-            val uri = runCatching { java.net.URI(candidate) }.getOrNull() ?: return ""
-            val scheme = uri.scheme?.lowercase() ?: return ""
-            if (scheme != "http" && scheme != "https") return ""
-            if (SiteMatcher.matchableHost(candidate) == null) return ""
             return if (candidate.length <= 4096) candidate else ""
         }
 
@@ -110,19 +105,31 @@ class SaveActivity : AppCompatActivity() {
     }
 
     private var saveToken: String? = null
+    private var passHandle: AutofillUiChrome.RevealablePasswordHandle? = null
+
+    override fun onStop() {
+        super.onStop()
+        if (shouldTearDownOnStop(isChangingConfigurations, hasUnlockedState = true, hasActiveKey = false, biometricInFlight = false)) {
+            passHandle?.input?.text?.clear()
+            AutofillRequestVault.removeSave(saveToken)
+            if (!isFinishing) {
+                setResult(Activity.RESULT_CANCELED)
+                finish()
+            }
+        }
+    }
 
     override fun onDestroy() {
         super.onDestroy()
+        passHandle?.input?.text?.clear()
+        passHandle = null
         // Back, a failed save or any other exit: the typed password leaves RAM
         // now instead of at the vault's TTL.
         if (isFinishing) AutofillRequestVault.removeSave(saveToken)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        window.setFlags(
-            WindowManager.LayoutParams.FLAG_SECURE,
-            WindowManager.LayoutParams.FLAG_SECURE,
-        )
+        applyAutofillFlagSecure(this)
         super.onCreate(savedInstanceState)
 
         val requestToken = intent.getStringExtra(AutofillRequestVault.EXTRA_REQUEST_TOKEN)
@@ -235,6 +242,7 @@ class SaveActivity : AppCompatActivity() {
             initialPassword = initialPass,
             showGeneratorButton = false,
         )
+        this.passHandle = passHandle
         card.addView(passHandle.container)
 
         val saveBtn = AutofillUiChrome.buildPrimaryButton(this, getString(R.string.pn_af_save_button), topMarginDp = 16) {

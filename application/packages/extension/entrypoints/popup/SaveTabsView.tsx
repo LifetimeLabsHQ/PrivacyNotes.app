@@ -36,7 +36,7 @@ export function SaveTabsView({ bookmarks, organize, onlyHighlighted = false, onD
   onDone: (notice: Notice | null) => void;
 }) {
   const { t } = useTranslation('extension');
-  const [snapshot, setSnapshot] = useState<WindowTabsSnapshot | null>(null);
+  const [snapshot, setSnapshot] = useState<(WindowTabsSnapshot & { omitted: number }) | null>(null);
   const [localSavedKeys, setLocalSavedKeys] = useState<Set<string>>(() => new Set());
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
   const [folderId, setFolderId] = useState<string | null>(null);
@@ -57,13 +57,15 @@ export function SaveTabsView({ bookmarks, organize, onlyHighlighted = false, onD
     void listWindowTabs(onlyHighlighted).then(async (snap) => {
       if (cancelled) return;
       const capped = snap.tabs.slice(0, INBOX_TABS_LIMITS.tabs);
-      setSnapshot({ ...snap, tabs: capped });
+      setSnapshot({ ...snap, tabs: capped, omitted: snap.tabs.length - capped.length });
       // Non-pinned tabs start checked; pinned tabs start unchecked (or checked if every tab is pinned).
       const initial = new Set(capped.filter((tab) => !tab.pinned).map((tab) => tab.key));
       if (initial.size === 0 && capped.length > 0) {
         for (const tab of capped) initial.add(tab.key);
       }
       setSelected(initial);
+      setLocalSavedKeys(new Set());
+      if (snap.incognito) return;
       const recent = await savedUrls(capped.map((tab) => tab.url));
       if (cancelled || recent.size === 0) return;
       setLocalSavedKeys(new Set(capped.filter((tab) => recent.has(tab.url)).map((tab) => tab.key)));
@@ -157,13 +159,12 @@ export function SaveTabsView({ bookmarks, organize, onlyHighlighted = false, onD
       ...(pendingNewFolder ? { newFolder: pendingNewFolder } : {}),
       ...(useGroups ? { groupFolders: true } : {}),
     };
-    const result = ((await browser.runtime.sendMessage({ type: 'saveTabs', request })) as SaveResult | null) ?? { state: 'failed' as const };
+    const result = ((await browser.runtime.sendMessage({ type: 'saveTabs', request, incognito: snapshot?.incognito }).catch(() => null)) as SaveResult | null) ?? { state: 'failed' as const };
     setBusy(false);
     if (result.state === 'sent' || result.state === 'queued') {
       const count = checkedTabs.length;
       if (closeTabs) {
-        const ids = checkedTabs.flatMap((tab) => tab.closableTabIds);
-        await closeSavedTabs(ids, snapshot?.windowId ?? null);
+        await closeSavedTabs(checkedTabs, snapshot?.windowId ?? null);
       }
       setDoneCount(count);
       const sent = result.state === 'sent';
@@ -255,6 +256,9 @@ export function SaveTabsView({ bookmarks, organize, onlyHighlighted = false, onD
               )}
             </div>
 
+            {snapshot.omitted > 0 && (
+              <p className="text-meta text-pn-muted">{t('saveTabs.omitted', { count: snapshot.omitted, limit: INBOX_TABS_LIMITS.tabs })}</p>
+            )}
             <OrganizeFields
               {...organize}
               alwaysOpen

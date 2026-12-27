@@ -338,7 +338,7 @@ export function clearSavedGraphLayout(): void {
 // Shared privacy and item helpers
 // ------------------------------------------------------------------
 
-const EXCLUDED_VAULT_TYPES = new Set<string>(['login', 'card', 'ssh-key', 'identity', 'wifi', 'persona']);
+const EXCLUDED_VAULT_TYPES = new Set<string>(['login', 'card', 'ssh-key', 'identity', 'wifi', 'persona', 'custom']);
 
 const KIND_BY_NOTE_TYPE: Record<string, GraphNodeKind> = {
   note: 'note',
@@ -429,6 +429,22 @@ function makeRealGraphNode(note: LocalNote, itemStyles: ItemStyles): GraphNode {
   };
 }
 
+function makeMissingGraphNode(id: string, title: string, createdAt: number): GraphNode {
+  return {
+    id,
+    title,
+    kind: 'missing',
+    colorKey: null,
+    tags: [],
+    createdAt,
+    degree: 0,
+    inCount: 0,
+    outCount: 0,
+    hasPlace: false,
+    snippet: '',
+  };
+}
+
 function pairHasLink(linkIndex: LinkIndex, a: string, b: string): boolean {
   const outA = linkIndex.outgoing.get(a)?.ids;
   if (outA && outA.includes(b)) return true;
@@ -497,6 +513,54 @@ function collapsedFolderFor(
 
 const MAX_INBOX_HUBS = 20;
 
+function collectGraphLinks(
+  notes: readonly LocalNote[],
+  nodes: ReadonlyMap<string, GraphNode>,
+  linkIndex: LinkIndex,
+  suggestedEdges: readonly SuggestedEdge[],
+) {
+  const linkEdges: GraphEdge[] = [];
+  const linkKeys = new Set<string>();
+  const linkedPairKeys = new Set<string>();
+  const missingMap = new Map<string, { id: string; name: string; referrers: Set<string>; createdAt: number }>();
+
+  for (const note of notes) {
+    const out = linkIndex.outgoing.get(note.id);
+    if (!out) continue;
+    for (const targetId of out.ids) {
+      if (targetId === note.id || !nodes.has(targetId)) continue;
+      const key = linkEdgeKey(note.id, targetId);
+      if (linkKeys.has(key)) continue;
+      linkKeys.add(key);
+      linkedPairKeys.add(suggestionPairKey(note.id, targetId));
+      linkEdges.push({ key, source: note.id, target: targetId, kind: 'link' });
+    }
+    const noteTs = createdAtMsOf(note);
+    for (const rawName of out.missing) {
+      const mKey = noteLinkKey(rawName);
+      if (!mKey) continue;
+      const missingId = makeMissingNodeId(mKey);
+      let entry = missingMap.get(missingId);
+      if (!entry) {
+        entry = { id: missingId, name: rawName, referrers: new Set([note.id]), createdAt: noteTs };
+        missingMap.set(missingId, entry);
+      } else {
+        entry.referrers.add(note.id);
+        if (noteTs < entry.createdAt) entry.createdAt = noteTs;
+      }
+    }
+  }
+
+  const suggestions = new Map<string, SuggestedEdge>();
+  for (const s of suggestedEdges) {
+    if (s.sourceId === s.targetId || !nodes.has(s.sourceId) || !nodes.has(s.targetId)) continue;
+    const pairKey = suggestionPairKey(s.sourceId, s.targetId);
+    if (linkedPairKeys.has(pairKey) || suggestions.has(pairKey)) continue;
+    suggestions.set(pairKey, s);
+  }
+  return { linkEdges, missingMap, suggestions };
+}
+
 /**
  * Build the filtered graph nodes, edges, time bounds, and protected-incoming
  * count from live vault state in a single pass.
@@ -517,7 +581,6 @@ export function buildGraphSnapshot(input: BuildGraphInput): GraphSnapshot {
   // Compute time bounds across kind-filtered items, then apply chronological replay cutoff.
   let timeRange: { min: number; max: number } | null = null;
   const liveNotes: LocalNote[] = [];
-  const liveById = new Map<string, LocalNote>();
   const showCheckIns = Boolean(filters.showCheckIns);
   for (const note of eligibleNotes) {
     const isJournal = note.type === 'journal';
@@ -532,7 +595,6 @@ export function buildGraphSnapshot(input: BuildGraphInput): GraphSnapshot {
     }
     if (filters.maxCreatedAt !== null && ts > filters.maxCreatedAt) continue;
     liveNotes.push(note);
-    liveById.set(note.id, note);
   }
 
   let protectedHiddenCount = 0;
@@ -542,57 +604,9 @@ export function buildGraphSnapshot(input: BuildGraphInput): GraphSnapshot {
     realNodes.set(note.id, makeRealGraphNode(note, itemStyles));
   }
 
-  // Real link edges and missing [[target]] tracking.
-  const rawLinkEdges: GraphEdge[] = [];
-  const rawLinkKeys = new Set<string>();
-  const linkedPairKeys = new Set<string>();
-  const missingMap = new Map<string, { id: string; name: string; referrers: Set<string>; createdAt: number }>();
-
-  for (const note of liveNotes) {
-    const out = linkIndex.outgoing.get(note.id);
-    if (!out) continue;
-    for (const targetId of out.ids) {
-      if (targetId === note.id || !liveById.has(targetId)) continue;
-      const key = linkEdgeKey(note.id, targetId);
-      if (rawLinkKeys.has(key)) continue;
-      rawLinkKeys.add(key);
-      linkedPairKeys.add(suggestionPairKey(note.id, targetId));
-      rawLinkEdges.push({ key, source: note.id, target: targetId, kind: 'link' });
-    }
-    const noteTs = createdAtMsOf(note);
-    for (const rawName of out.missing) {
-      const mKey = noteLinkKey(rawName);
-      if (!mKey) continue;
-      const missingId = makeMissingNodeId(mKey);
-      let entry = missingMap.get(missingId);
-      if (!entry) {
-        entry = { id: missingId, name: rawName, referrers: new Set([note.id]), createdAt: noteTs };
-        missingMap.set(missingId, entry);
-      } else {
-        entry.referrers.add(note.id);
-        if (noteTs < entry.createdAt) entry.createdAt = noteTs;
-      }
-    }
-  }
-
-  const rawSmartEdges: GraphEdge[] = [];
-  if (filters.showSuggested) {
-    const seenGraphSuggested = new Set<string>();
-    for (const s of suggestedEdges) {
-      if (s.sourceId === s.targetId) continue;
-      if (!liveById.has(s.sourceId) || !liveById.has(s.targetId)) continue;
-      const pairKey = suggestionPairKey(s.sourceId, s.targetId);
-      if (linkedPairKeys.has(pairKey) || seenGraphSuggested.has(pairKey)) continue;
-      seenGraphSuggested.add(pairKey);
-      rawSmartEdges.push({
-        key: smartEdgeKey(s.sourceId, s.targetId),
-        source: s.sourceId,
-        target: s.targetId,
-        kind: 'smart',
-        why: s.why,
-      });
-    }
-  }
+  const { linkEdges, missingMap, suggestions } = collectGraphLinks(
+    liveNotes, realNodes, linkIndex, filters.showSuggested ? suggestedEdges : [],
+  );
 
   // Assemble display nodes (with optional folder collapsing and missing targets).
   const displayNodes = new Map<string, GraphNode>();
@@ -648,19 +662,7 @@ export function buildGraphSnapshot(input: BuildGraphInput): GraphSnapshot {
 
   if (filters.showMissing) {
     for (const entry of missingMap.values()) {
-      displayNodes.set(entry.id, {
-        id: entry.id,
-        title: entry.name,
-        kind: 'missing',
-        colorKey: null,
-        tags: [],
-        createdAt: entry.createdAt,
-        degree: 0,
-        inCount: 0,
-        outCount: 0,
-        hasPlace: false,
-        snippet: '',
-      });
+      displayNodes.set(entry.id, makeMissingGraphNode(entry.id, entry.name, entry.createdAt));
     }
   }
 
@@ -670,7 +672,7 @@ export function buildGraphSnapshot(input: BuildGraphInput): GraphSnapshot {
   const emittedLinkKeys = new Set<string>();
   const emittedLinkPairs = new Set<string>();
 
-  for (const edge of rawLinkEdges) {
+  for (const edge of linkEdges) {
     const source = remap(edge.source);
     const target = remap(edge.target);
     if (source === target || !displayNodes.has(source) || !displayNodes.has(target)) continue;
@@ -698,9 +700,9 @@ export function buildGraphSnapshot(input: BuildGraphInput): GraphSnapshot {
 
   if (filters.showSuggested) {
     const emittedSmartKeys = new Set<string>();
-    for (const edge of rawSmartEdges) {
-      const source = remap(edge.source);
-      const target = remap(edge.target);
+    for (const edge of suggestions.values()) {
+      const source = remap(edge.sourceId);
+      const target = remap(edge.targetId);
       if (source === target || !displayNodes.has(source) || !displayNodes.has(target)) continue;
       const pairKey = suggestionPairKey(source, target);
       if (emittedLinkPairs.has(pairKey)) continue;
@@ -795,61 +797,18 @@ export function buildExploreInbox(input: BuildExploreInboxInput): GraphInbox {
   }
 
   const eligibleNotes: LocalNote[] = [];
-  const allEligibleById = new Map<string, LocalNote>();
   const inboxNodes = new Map<string, GraphNode>();
   for (const note of baseEligible) {
     if (isGraphHiddenCheckIn(note, linkIndex, false, null, baseEligibleIds)) continue;
     eligibleNotes.push(note);
-    allEligibleById.set(note.id, note);
     inboxNodes.set(note.id, makeRealGraphNode(note, itemStyles));
   }
 
-  const inboxEdges: GraphEdge[] = [];
-  const inboxLinkKeys = new Set<string>();
-  const inboxLinkedPairs = new Set<string>();
-  const inboxMissingMap = new Map<string, { id: string; name: string; referrers: Set<string>; createdAt: number }>();
-
-  for (const note of eligibleNotes) {
-    const out = linkIndex.outgoing.get(note.id);
-    if (!out) continue;
-    for (const targetId of out.ids) {
-      if (targetId === note.id || !allEligibleById.has(targetId)) continue;
-      const key = linkEdgeKey(note.id, targetId);
-      if (inboxLinkKeys.has(key)) continue;
-      inboxLinkKeys.add(key);
-      inboxLinkedPairs.add(suggestionPairKey(note.id, targetId));
-      inboxEdges.push({ key, source: note.id, target: targetId, kind: 'link' });
-    }
-    const noteTs = createdAtMsOf(note);
-    for (const rawName of out.missing) {
-      const mKey = noteLinkKey(rawName);
-      if (!mKey) continue;
-      const missingId = makeMissingNodeId(mKey);
-      let entry = inboxMissingMap.get(missingId);
-      if (!entry) {
-        entry = { id: missingId, name: rawName, referrers: new Set([note.id]), createdAt: noteTs };
-        inboxMissingMap.set(missingId, entry);
-      } else {
-        entry.referrers.add(note.id);
-        if (noteTs < entry.createdAt) entry.createdAt = noteTs;
-      }
-    }
-  }
-
-  for (const entry of inboxMissingMap.values()) {
-    inboxNodes.set(entry.id, {
-      id: entry.id,
-      title: entry.name,
-      kind: 'missing',
-      colorKey: null,
-      tags: [],
-      createdAt: entry.createdAt,
-      degree: 0,
-      inCount: 0,
-      outCount: 0,
-      hasPlace: false,
-      snippet: '',
-    });
+  const { linkEdges: inboxEdges, missingMap, suggestions } = collectGraphLinks(
+    eligibleNotes, inboxNodes, linkIndex, suggestedEdges,
+  );
+  for (const entry of missingMap.values()) {
+    inboxNodes.set(entry.id, makeMissingGraphNode(entry.id, entry.name, entry.createdAt));
     for (const refId of entry.referrers) {
       inboxEdges.push({ key: linkEdgeKey(refId, entry.id), source: refId, target: entry.id, kind: 'link' });
     }
@@ -857,13 +816,7 @@ export function buildExploreInbox(input: BuildExploreInboxInput): GraphInbox {
   applyLinkDegrees(inboxNodes, inboxEdges);
 
   const suggested: SuggestedPair[] = [];
-  const seenSuggested = new Set<string>();
-  for (const s of suggestedEdges) {
-    if (s.sourceId === s.targetId) continue;
-    if (!allEligibleById.has(s.sourceId) || !allEligibleById.has(s.targetId)) continue;
-    const pairKey = suggestionPairKey(s.sourceId, s.targetId);
-    if (inboxLinkedPairs.has(pairKey) || seenSuggested.has(pairKey)) continue;
-    seenSuggested.add(pairKey);
+  for (const [pairKey, s] of suggestions) {
     const srcNode = inboxNodes.get(s.sourceId)!;
     const tgtNode = inboxNodes.get(s.targetId)!;
     suggested.push({
@@ -876,7 +829,7 @@ export function buildExploreInbox(input: BuildExploreInboxInput): GraphInbox {
     });
   }
 
-  const missing: MissingTarget[] = [...inboxMissingMap.values()]
+  const missing: MissingTarget[] = [...missingMap.values()]
     .map((entry) => ({
       id: entry.id,
       name: entry.name,
@@ -1158,19 +1111,7 @@ export function buildLocalGraph(
     if (!mKey) continue;
     const missingId = makeMissingNodeId(mKey);
     if (!nodeMap.has(missingId)) {
-      nodeMap.set(missingId, {
-        id: missingId,
-        title: rawName,
-        kind: 'missing',
-        colorKey: null,
-        tags: [],
-        createdAt: centerTs,
-        degree: 0,
-        inCount: 0,
-        outCount: 0,
-        hasPlace: false,
-        snippet: '',
-      });
+      nodeMap.set(missingId, makeMissingGraphNode(missingId, rawName, centerTs));
     }
     const key = linkEdgeKey(centerId, missingId);
     if (!seenLinks.has(key)) {

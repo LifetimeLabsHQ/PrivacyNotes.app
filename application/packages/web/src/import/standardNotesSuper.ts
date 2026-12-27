@@ -1,11 +1,12 @@
+import { sanitizeColor, sanitizeFontFamily, sanitizeFontSize, stripUrlControls } from '../markdownRender/safeValues';
+import { codeTicks, escapePipeCell, isUnsafeUrl } from './importHelpers';
+import { mediaTooLarge, type ImportBudget } from './zipEntry';
+import { utf8ByteLength } from '../vaultStorage';
 import { noteLinkTarget } from '../noteLinks';
 import { linkifyLiteralText } from './linkify';
 import type { ImportBlob } from './types';
 import { escapeMarkdownText, guardMarkdownLineStart } from '../markdownEscape';
 import { escapeHtml } from '../escapeHtml';
-
-// The importers reach the two escapes through this module, as before.
-export { escapeMarkdownText, guardMarkdownLineStart };
 
 /**
  * Standard Notes "Super" note -> the markdown our editor stores. An snfile
@@ -45,18 +46,28 @@ export type SnLinkedItem =
   | { kind: 'file'; name: string };
 
 export interface SuperContext {
+  mediaBudget: ImportBudget;
   items: Map<string, SnLinkedItem>;
   /** Shared across the whole import, so every blob key is unique. */
   blobs: Map<string, ImportBlob>;
 }
 
 export interface SuperResult {
+  tooLarge: number;
   markdown: string;
   hashtags: string[];
   /** Uploaded files the note embedded, which the backup cannot carry. */
   missingFiles: number;
   /** Bare URLs and emails in the typed text that became autolinks. */
   links: number;
+}
+
+export function linkTarget(url: string): string {
+  return url.trim().replace(/ /g, '%20').replace(/\(/g, '%28').replace(/\)/g, '%29').replace(/\|/g, '%7C')
+    // Markdown refuses a control character or an angle bracket in a link
+    // destination, and the rest of the line would then read as markdown.
+    // eslint-disable-next-line no-control-regex -- percent-encode ASCII control characters in URL
+    .replace(/[\x00-\x1f\x7f<>]/g, (c) => encodeURIComponent(c));
 }
 
 // Lexical's text format bitmask.
@@ -82,10 +93,16 @@ function parseState(text: string): LexNode | null {
   }
 }
 
+/** Emphasis markers must sit inside a run's boundary whitespace. */
+export function splitMarkText(raw: string): [string, string, string] {
+  const rest = raw.trimStart();
+  const core = rest.trimEnd();
+  return [raw.slice(0, raw.length - rest.length), core, rest.slice(core.length)];
+}
+
 /** Code the user typed as one inline code span, its fence longer than any backtick run inside. */
 export function markdownCodeSpan(raw: string): string {
-  const run = Math.max(0, ...(raw.match(/`+/g) ?? []).map((r) => r.length));
-  const fence = '`'.repeat(run + 1);
+  const fence = codeTicks(raw, 1);
   const pad = raw.startsWith('`') || raw.endsWith('`') ? ' ' : '';
   return `${fence}${pad}${raw}${pad}${fence}`;
 }
@@ -93,7 +110,12 @@ export function markdownCodeSpan(raw: string): string {
 /** Returns null when the text is not a Super state; the caller keeps it verbatim. */
 export function superToMarkdown(text: string, ctx: SuperContext): SuperResult | null {
   const root = parseState(text);
-  if (!root) return null;
+  // Validate before walking any branch, so the plain-text fallback never leaves partial blobs.
+  function withinDepth(node: LexNode, depth: number): boolean {
+    return depth <= 64 && kids(node).every((child) => withinDepth(child, depth + 1));
+  }
+  if (!root || !withinDepth(root, 0)) return null;
+  let tooLarge = 0;
 
   const hashtags: string[] = [];
   let missingFiles = 0;
@@ -126,15 +148,21 @@ export function superToMarkdown(text: string, ctx: SuperContext): SuperResult | 
     let data: Uint8Array;
     try {
       if (m[2]!.includes(';base64')) {
-        const bin = atob(m[3]!.replace(/\s/g, ''));
+        const encoded = m[3]!.replace(/\s/g, '');
+        const bytes = Math.floor(encoded.replace(/={1,2}$/, '').length * 3 / 4);
+        if (mediaTooLarge(bytes)) { tooLarge++; return null; }
+        const bin = atob(encoded);
         data = new Uint8Array(bin.length);
         for (let i = 0; i < bin.length; i++) data[i] = bin.charCodeAt(i);
       } else {
-        data = new TextEncoder().encode(decodeURIComponent(m[3]!));
+        const text = decodeURIComponent(m[3]!);
+        if (mediaTooLarge(utf8ByteLength(text))) { tooLarge++; return null; }
+        data = new TextEncoder().encode(text);
       }
     } catch {
       return null;
     }
+    ctx.mediaBudget.spend(data.byteLength);
     const key = `snatt:${String(ctx.blobs.size + 1).padStart(6, '0')}`;
     const mime = mimeType || m[1] || 'application/octet-stream';
     ctx.blobs.set(key, { data, mime, name: fileName || 'attachment' });
@@ -151,20 +179,16 @@ export function superToMarkdown(text: string, ctx: SuperContext): SuperResult | 
       const i = decl.indexOf(':');
       if (i < 0) continue;
       const prop = decl.slice(0, i).trim().toLowerCase();
-      const value = decl.slice(i + 1).trim().replace(/"/g, '&quot;');
+      const raw = decl.slice(i + 1).replace(/[\r\n]+/g, ' ').trim();
+      const value = prop === 'font-size' ? sanitizeFontSize(raw) ?? (/^\d+(?:\.\d+)?pt$/i.test(raw) ? raw : null)
+        : prop === 'font-family' ? sanitizeFontFamily(raw)
+        : prop === 'color' || prop === 'background-color' ? sanitizeColor(raw) ?? (/^[a-z]+$/i.test(raw) ? raw : null)
+          : null;
       if (!value) continue;
-      if (prop === 'color' || prop === 'font-size' || prop === 'font-family') span.push(`${prop}: ${value}`);
-      else if (prop === 'background-color') mark = value;
+      if (prop === 'background-color') mark = value;
+      else span.push(`${prop}: ${escapeHtml(value)}`);
     }
     return { span: span.join('; '), mark };
-  }
-
-  function linkTarget(url: string): string {
-    return url.trim().replace(/ /g, '%20').replace(/\(/g, '%28').replace(/\)/g, '%29').replace(/\|/g, '%7C')
-      // Markdown refuses a control character or an angle bracket in a link
-      // destination, and the rest of the line would then read as markdown.
-      // eslint-disable-next-line no-control-regex -- percent-encode ASCII control characters in URL
-      .replace(/[\x00-\x1f\x7f<>]/g, (c) => encodeURIComponent(c));
   }
 
   function bubble(uuid: string | undefined): string {
@@ -180,11 +204,13 @@ export function superToMarkdown(text: string, ctx: SuperContext): SuperResult | 
     const raw = node.text ?? '';
     if (!raw) return '';
     const format = typeof node.format === 'number' ? node.format : 0;
-    if (format & CODE) return markdownCodeSpan(raw);
-    // Emphasis cannot open or close on whitespace, so it stays outside the markers.
-    const [, lead, core, trail] = /^(\s*)([\s\S]*?)(\s*)$/.exec(raw)!;
+    if (format & CODE) {
+      const span = markdownCodeSpan(raw);
+      return cellDepth > 0 ? escapePipeCell(span) : span;
+    }
+    const [lead, core, trail] = splitMarkText(raw);
     if (!core) return raw;
-    let out = literal(core!);
+    let out = literal(core);
     if (format & SUBSCRIPT) out = `<sub>${out}</sub>`;
     if (format & SUPERSCRIPT) out = `<sup>${out}</sup>`;
     if (format & UNDERLINE) out = `<u>${out}</u>`;
@@ -229,10 +255,10 @@ export function superToMarkdown(text: string, ctx: SuperContext): SuperResult | 
           out += mode === 'html' ? textHtml(n) : textMd(n);
           break;
         case 'hashtag': {
-          const t = n.text ?? '';
+          const t = (n.text ?? '').replace(/[\r\n]+/g, ' ');
           const tag = t.replace(/^#/, '');
           if (tag) hashtags.push(tag);
-          out += mode === 'html' ? escapeHtml(t) : t;
+          out += mode === 'html' ? escapeHtml(t) : escapeMarkdownText(t);
           break;
         }
         case 'linebreak':
@@ -247,7 +273,7 @@ export function superToMarkdown(text: string, ctx: SuperContext): SuperResult | 
           linkDepth++;
           const label = inline(kids(n), mode);
           linkDepth--;
-          if (!url) out += label;
+          if (!url || isUnsafeUrl(url)) out += label;
           else if (mode === 'html') out += `<a href="${escapeHtml(url)}">${label}</a>`;
           // eslint-disable-next-line no-control-regex -- reject ASCII control characters in autolink URL
           else if (label === escapeMarkdownText(url) && !/[\s<>\x00-\x1f\x7f]/.test(url)) out += autolink(url);
@@ -280,7 +306,8 @@ export function superToMarkdown(text: string, ctx: SuperContext): SuperResult | 
   function embed(n: LexNode): string {
     switch (n.type) {
       case 'unencrypted-image':
-        return n.src ? `![${(n.alt ?? '').replace(/[[\]]/g, '')}](${linkTarget(n.src)})` : '';
+        return n.src && !isUnsafeUrl(n.src) && !/^pn:/i.test(stripUrlControls(n.src).trim())
+          ? `![${escapeMarkdownText((n.alt ?? '').replace(/[\r\n]+/g, ' ').replace(/[[\]]/g, ''))}](${linkTarget(n.src)})` : '';
       case 'inline-file': {
         const name = (n.fileName ?? '').replace(/[[\]]/g, '');
         const key = n.src ? addBlob(n.src, n.mimeType, n.fileName) : null;
@@ -317,7 +344,7 @@ export function superToMarkdown(text: string, ctx: SuperContext): SuperResult | 
         const text = inline(own, 'md').replace(/\n/g, `\n${childIndent}`);
         lines.push(`${indent}${marker}${text}`.trimEnd());
       }
-      for (const sub of nested) lines.push(...list(sub, childIndent));
+      for (const sub of nested) for (const line of list(sub, childIndent)) lines.push(line);
     }
     return lines;
   }
@@ -336,7 +363,7 @@ export function superToMarkdown(text: string, ctx: SuperContext): SuperResult | 
     );
     cellDepth--;
     if (rows.length === 0) return '';
-    const width = Math.max(1, ...rows.map((r) => r.length));
+    const width = rows.reduce((max, row) => Math.max(max, row.length), 1);
     const line = (cells: string[]) =>
       `| ${Array.from({ length: width }, (_, i) => cells[i] ?? '').join(' | ')} |`;
     return [line(rows[0]!), `|${' --- |'.repeat(width)}`, ...rows.slice(1).map(line)].join('\n');
@@ -346,9 +373,10 @@ export function superToMarkdown(text: string, ctx: SuperContext): SuperResult | 
     const body = kids(node)
       .map((c) => (c.type === 'linebreak' ? '\n' : c.type === 'tab' ? '\t' : c.text ?? ''))
       .join('');
-    const run = Math.max(2, ...(body.match(/`{3,}/g) ?? []).map((r) => r.length));
-    const fence = '`'.repeat(run + 1);
-    return `${fence}${node.language ?? ''}\n${body}\n${fence}`;
+    const fence = codeTicks(body);
+    const label = typeof node.language === 'string' ? node.language.trim() : '';
+    const lang = /^[\p{L}\p{N}][\p{L}\p{M}\p{N}+#_./() -]*$/u.test(label) ? label : '';
+    return `${fence}${lang}\n${body}\n${fence}`;
   }
 
   function block(node: LexNode): string {
@@ -387,7 +415,7 @@ export function superToMarkdown(text: string, ctx: SuperContext): SuperResult | 
         const titleText = title ? inline(kids(title), 'md').replace(/\s*\\\n\s*/g, ' ') : '';
         const body = content ? blocks(kids(content)) : '';
         const lines = [`> [!fold]${node.open === false ? '-' : '+'} ${titleText}`.trimEnd()];
-        if (body) lines.push(...body.split('\n').map((l) => (l ? `> ${l}` : '>')));
+        if (body) for (const line of body.split('\n')) lines.push(line ? `> ${line}` : '>');
         return lines.join('\n');
       }
       case 'unencrypted-image':
@@ -413,5 +441,5 @@ export function superToMarkdown(text: string, ctx: SuperContext): SuperResult | 
     return out.join('\n\n');
   }
 
-  return { markdown: blocks(kids(root)), hashtags, missingFiles, links };
+  return { markdown: blocks(kids(root)), hashtags, missingFiles, links, tooLarge };
 }

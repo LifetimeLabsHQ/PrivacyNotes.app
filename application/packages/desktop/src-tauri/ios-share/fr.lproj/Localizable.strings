@@ -1,6 +1,8 @@
 "saved" = "Enregistré dans PrivacyNotes";
 "failed" = "Impossible d'enregistrer dans PrivacyNotes";
-"tooLarge" = "Trop volumineux. Maximum {{limit}} Mo par fichier.";
+"tooLarge" = "Ton forfait autorise jusqu'à {{limit}} Mo par fichier.";
+"shareLimit" = "Partage jusqu'à 5 Mo par fichier sur le forfait gratuit ou 100 Mo sur Pro. Pour un fichier plus volumineux sur Pro, ouvre Fichiers dans PrivacyNotes et vérifie ta limite d'envoi avant de toucher + (Importer).";
+"partial" = "{{saved}} sur {{total}} enregistrés. Ces éléments ont été ignorés.";
 "save" = "Enregistrer";
 "cancel" = "Annuler";
 "note" = "Note";
@@ -22,3 +24,5 @@
 "addTagPlaceholder" = "Ajouter une étiquette...";
 "photoCount" = "{{count}} photos";
 "fileCount" = "{{count}} fichiers";
+"chooseTask" = "Choisir dans PrivacyNotes";
+"pendingTask" = "Ouvre PrivacyNotes pour finir d'enregistrer cette tâche.";

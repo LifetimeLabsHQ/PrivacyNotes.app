@@ -2,7 +2,7 @@
   "page": {
     "importTitle": "Importeren in PrivacyNotes",
     "importSteps": [
-      "Open PrivacyNotes en ga naar Instellingen > Overzetten.",
+      "Open PrivacyNotes en ga naar Instellingen > Back-up & opslag > Importeren uit een andere app.",
       "Kies **{{app}}** als bron.",
       "Sleep het bestand dat je net geëxporteerd hebt erin, of klik om te bladeren.",
       "Kijk wat het voorbeeld aankondigt en start dan de import."
@@ -35,6 +35,306 @@
           "p": [
             "Elke login wordt een [login in de Kluis](/nl/help/vault) met zijn 2FA-sleutel, dus [je codes blijven werken](/nl/help/vault-totp), en de extra websites en eigen velden komen mee. Een kaart wordt een kaart, een identiteit wordt een identiteit en een draadloze router wordt een wifinetwerk. Een beveiligde notitie of elk ander item, zoals een paspoort, wordt een notitie. Tags blijven tags, geneste ook, favorieten komen vastgezet binnen en gearchiveerde items gaan naar het Archief. Bijgevoegde bestanden blijven achter: bewaar ze vanuit 1Password en voeg ze hier als bijlage toe.",
             "De export bevat je wachtwoorden in leesbare tekst. Importeer hem, controleer of alles is aangekomen en verwijder het bestand daarna."
+          ]
+        }
+      ]
+    },
+    "aliasvault": {
+      "app": "AliasVault",
+      "title": "Je wachtwoorden uit AliasVault exporteren",
+      "metaTitle": "Wachtwoorden uit AliasVault exporteren - PrivacyNotes",
+      "lead": "Exporteer vanuit de webapp van AliasVault een onversleuteld .avux-bestand om je wachtwoorden, notities, mappen en bijlagen over te zetten naar PrivacyNotes.",
+      "sections": [
+        {
+          "h": "Eén bestand opslaan vanuit de webapp",
+          "steps": [
+            "Ontgrendel AliasVault op een computer die je vertrouwt.",
+            "Open rechtsboven je accountmenu en kies **Import / Export**.",
+            "Kies onder **Export Vault** voor **Export unencrypted vault (.avux)**.",
+            "Lees de waarschuwing, kies **Confirm**, voer je hoofdwachtwoord voor AliasVault in en bevestig de export. Laat het gedownloade bestand intact."
+          ],
+          "img": {
+            "src": "/help/img/aliasvault-export.webp",
+            "alt": "De exportopties van AliasVault met in het midden Export unencrypted vault (.avux) en daaronder Export to CSV.",
+            "width": 1576,
+            "height": 501
+          },
+          "p": [
+            "Iedereen die het bestand heeft, kan je wachtwoorden lezen. Bewaar het op een plek waar alleen jij bij kunt. Heb je een versleutelde .avex-back-up? Open die dan in AliasVault en exporteer een nieuwe kopie als .avux."
+          ]
+        },
+        {
+          "h": "Als je al een CSV-bestand hebt",
+          "p": [
+            "Kies in PrivacyNotes ook voor een .csv-bestand de optie AliasVault. Elke login behoudt het huidige wachtwoord, de websites, de notities en de eerste 2FA-sleutel. Ook kaarten en notities komen mee.",
+            "Gebruik .avux voor identiteiten, wifinetwerken, passkeys, bestanden, tags en eigen velden. Ook uitzonderingen voor automatisch invullen ontbreken in de CSV-export."
+          ]
+        },
+        {
+          "h": "Controleer je items voordat je overstapt",
+          "p": [
+            "Open een login in de [Kluis](/nl/help/vault). Had de login zowel een gebruikersnaam als een e-mailalias? Zoek het adres dan in de extra velden. Het doorsturen van e-mail blijft via AliasVault lopen. Alleen de huidige waarden worden overgezet. Zorg dus dat je toegang houdt tot AliasVault als je de wachtwoordgeschiedenis nodig hebt.",
+            "Controleer in het voorbeeld of er passkeys of bestanden zijn overgeslagen. Probeer je aan te melden en vergelijk je 2FA-codes. Extra sleutels blijven in verborgen velden staan. Beveiligde notities verschijnen in Notities. Hebben ze extra velden, dan vind je ze als eigen items in de Kluis."
+          ]
+        }
+      ],
+      "importSteps": [
+        "Open in PrivacyNotes **Instellingen > Back-up & opslag > Importeren uit een andere app**.",
+        "Kies **AliasVault** en selecteer je .avux- of .csv-bestand.",
+        "Controleer het voorbeeld en eventuele waarschuwingen en start dan de import.",
+        "Controleer je items en verwijder daarna het onversleutelde exportbestand. Verwijder het ook uit de prullenbak."
+      ]
+    },
+    "aegis": {
+      "app": "Aegis Authenticator",
+      "title": "Je codes uit Aegis Authenticator exporteren",
+      "metaTitle": "Codes uit Aegis Authenticator exporteren - PrivacyNotes",
+      "lead": "Exporteer codes uit Aegis Authenticator in een gewoon JSON-bestand. PrivacyNotes maakt een nieuwe Kluislogin aan voor elke op tijd gebaseerde code.",
+      "sections": [
+        {
+          "h": "De Aegis-vault op Android opslaan",
+          "steps": [
+            "Open het menu in Aegis en tik op **Settings**. Kies **Import & Export > Export**.",
+            "Kies **Aegis (.JSON)**. Neem alle groepen mee om de hele vault over te zetten.",
+            "Zet **Encrypt the vault** uit voor deze kopie. Lees de waarschuwing, kies **I understand the risk** en daarna **OK**. Sla het bestand op je apparaat op."
+          ],
+          "p": [
+            "Iedereen met het onversleutelde bestand kan je codes genereren. Bewaar het op je apparaat en verwijder de tijdelijke kopie nadat je de import hebt gecontroleerd.",
+            "PrivacyNotes leest Aegis-vault versie 1 met databaseversie 3. Groepen worden tags. Notities en favorieten komen mee. Iconen en weergavevolgorde blijven in Aegis."
+          ]
+        }
+      ],
+      "importSteps": [
+        "Open in PrivacyNotes **Instellingen > Back-up & opslag > Importeren uit een andere app**.",
+        "Kies onder **Authenticators** voor **Aegis Authenticator**. Selecteer **Importeren** en kies het .json-bestand.",
+        "Controleer het voorbeeld en eventuele overgeslagen items. Bevestig één keer. Opnieuw importeren maakt aparte logins aan.",
+        "Open **Kluis** en wijzig het filter van **Alles** naar **2FA-codes**. Vergelijk de nieuwe codes met Aegis Authenticator. Houd de oorspronkelijke app tot je de toegang tot elk account hebt gecontroleerd, inclusief overgeslagen items."
+      ]
+    },
+    "bitwarden-authenticator": {
+      "app": "Bitwarden Authenticator",
+      "title": "Je codes uit Bitwarden Authenticator exporteren",
+      "metaTitle": "Codes uit Bitwarden Authenticator exporteren - PrivacyNotes",
+      "lead": "Exporteer codes uit Bitwarden Authenticator in een gewoon JSON-bestand. PrivacyNotes maakt een nieuwe Kluislogin aan voor elke op tijd gebaseerde code.",
+      "sections": [
+        {
+          "h": "Codes exporteren die op dit apparaat staan",
+          "steps": [
+            "Open in Bitwarden Authenticator **Settings > Export**.",
+            "Kies **.json** onder **File format**.",
+            "Selecteer **Export items**, bevestig de export en sla het bestand lokaal op."
+          ],
+          "p": [
+            "Iedereen met het onversleutelde bestand kan je codes genereren. Bewaar het op je apparaat en verwijder de tijdelijke kopie nadat je de import hebt gecontroleerd.",
+            "Gesynchroniseerde codes ontbreken in dit bestand. Gebruik de [importgids voor Bitwarden](/nl/help/import/bitwarden) om ze samen met je wachtwoorden over te zetten."
+          ]
+        }
+      ],
+      "importSteps": [
+        "Open in PrivacyNotes **Instellingen > Back-up & opslag > Importeren uit een andere app**.",
+        "Kies onder **Authenticators** voor **Bitwarden Authenticator**. Selecteer **Importeren** en kies het .json-bestand.",
+        "Controleer het voorbeeld en eventuele overgeslagen items. Bevestig één keer. Opnieuw importeren maakt aparte logins aan.",
+        "Open **Kluis** en wijzig het filter van **Alles** naar **2FA-codes**. Vergelijk de nieuwe codes met Bitwarden Authenticator. Houd de oorspronkelijke app tot je de toegang tot elk account hebt gecontroleerd, inclusief overgeslagen items."
+      ]
+    },
+    "ente-auth": {
+      "app": "Ente Auth",
+      "title": "Je codes uit Ente Auth exporteren",
+      "metaTitle": "Codes uit Ente Auth exporteren - PrivacyNotes",
+      "lead": "Exporteer codes uit Ente Auth in een gewoon TXT-bestand. PrivacyNotes maakt een nieuwe Kluislogin aan voor elke op tijd gebaseerde code.",
+      "sections": [
+        {
+          "h": "Platte tekst kiezen in Ente Auth",
+          "steps": [
+            "Open **Settings** in Ente Auth en kies **Data > Export codes**.",
+            "Selecteer **Plain text**. Lees de waarschuwing en kies **I understand**.",
+            "Selecteer **Save** en kies een lokale map."
+          ],
+          "p": [
+            "Iedereen met het onversleutelde bestand kan je codes genereren. Bewaar het op je apparaat en verwijder de tijdelijke kopie nadat je de import hebt gecontroleerd.",
+            "Gebruik het TXT-bestand. HTML en versleutelde back-ups kunnen hier niet worden gelezen. Controleer de accountlijst aan de hand van Ente Auth. Notities, tags en vastgezette items komen mee als ze in het bestand staan."
+          ]
+        }
+      ],
+      "importSteps": [
+        "Open in PrivacyNotes **Instellingen > Back-up & opslag > Importeren uit een andere app**.",
+        "Kies onder **Authenticators** voor **Ente Auth**. Selecteer **Importeren** en kies het .txt-bestand.",
+        "Controleer het voorbeeld en eventuele overgeslagen items. Bevestig één keer. Opnieuw importeren maakt aparte logins aan.",
+        "Open **Kluis** en wijzig het filter van **Alles** naar **2FA-codes**. Vergelijk de nieuwe codes met Ente Auth. Houd de oorspronkelijke app tot je de toegang tot elk account hebt gecontroleerd, inclusief overgeslagen items."
+      ]
+    },
+    "google-authenticator": {
+      "app": "Google Authenticator",
+      "title": "Je codes uit Google Authenticator exporteren",
+      "metaTitle": "Codes uit Google Authenticator exporteren - PrivacyNotes",
+      "lead": "Exporteer codes uit Google Authenticator als overdrachts-QR-codes. PrivacyNotes maakt een nieuwe Kluislogin aan voor elke op tijd gebaseerde code.",
+      "sections": [
+        {
+          "h": "De overdracht op je telefoon tonen",
+          "steps": [
+            "Open in Google Authenticator het menu > **Transfer codes > Export codes**. Ontgrendel de app als daarom wordt gevraagd.",
+            "Selecteer de accounts die je wilt verplaatsen en tik op **Next**. Houd de eerste QR-code op het scherm."
+          ],
+          "p": [
+            "Open PrivacyNotes op een ander apparaat met een camera. Iedereen die de overdracht scant kan je codes genereren. Houd het privé."
+          ]
+        }
+      ],
+      "importSteps": [
+        "Open in PrivacyNotes **Instellingen > Back-up & opslag > Importeren uit een andere app**.",
+        "Kies onder **Authenticators** voor **Google Authenticator**. Selecteer **QR-codes scannen**. Scan elke QR in deze overdracht en ga op de telefoon verder wanneer daarom wordt gevraagd. Begin je een andere overdracht, sluit dan de scanner en open hem opnieuw.",
+        "Controleer het voorbeeld en eventuele overgeslagen items. Bevestig één keer. Opnieuw importeren maakt aparte logins aan.",
+        "Open **Kluis** en wijzig het filter van **Alles** naar **2FA-codes**. Vergelijk de nieuwe codes met Google Authenticator. Houd de oorspronkelijke app tot je de toegang tot elk account hebt gecontroleerd, inclusief overgeslagen items."
+      ]
+    },
+    "proton-authenticator": {
+      "app": "Proton Authenticator",
+      "title": "Je codes uit Proton Authenticator exporteren",
+      "metaTitle": "Codes uit Proton Authenticator exporteren - PrivacyNotes",
+      "lead": "Exporteer codes uit Proton Authenticator in een gewoon JSON-bestand. PrivacyNotes maakt een nieuwe Kluislogin aan voor elke op tijd gebaseerde code.",
+      "sections": [
+        {
+          "h": "Een tijdelijke kopie opslaan op Android",
+          "steps": [
+            "Open Proton Authenticator en tik op het tandwiel voor instellingen.",
+            "Kies onder **Manage your data** voor **Export**.",
+            "Kies **Export data without password**. Sla **proton_authenticator_backup.json** op je apparaat op."
+          ],
+          "img": {
+            "src": "/help/img/proton-authenticator-export.webp",
+            "width": 1576,
+            "height": 1040,
+            "alt": "Proton Authenticator biedt Export data without password aan onder het wachtwoordveld."
+          },
+          "p": [
+            "Iedereen met het onversleutelde bestand kan je codes genereren. Bewaar het op je apparaat en verwijder de tijdelijke kopie nadat je de import hebt gecontroleerd.",
+            "Gebruik het versie 1 JSON-bestand. Notities komen mee. Houd Proton Authenticator voor Steam-codes. Zie voor wachtwoorden de [importgids voor Proton Pass](/nl/help/import/proton-pass)."
+          ]
+        }
+      ],
+      "importSteps": [
+        "Open in PrivacyNotes **Instellingen > Back-up & opslag > Importeren uit een andere app**.",
+        "Kies onder **Authenticators** voor **Proton Authenticator**. Selecteer **Importeren** en kies het .json-bestand.",
+        "Controleer het voorbeeld en eventuele overgeslagen items. Bevestig één keer. Opnieuw importeren maakt aparte logins aan.",
+        "Open **Kluis** en wijzig het filter van **Alles** naar **2FA-codes**. Vergelijk de nieuwe codes met Proton Authenticator. Houd de oorspronkelijke app tot je de toegang tot elk account hebt gecontroleerd, inclusief overgeslagen items."
+      ]
+    },
+    "authy": {
+      "app": "Authy",
+      "title": "Overstappen van Authy zonder export",
+      "metaTitle": "Overstappen van Authy zonder export",
+      "lead": "Authy heeft geen overdraagbare export voor verificatiecodes. Zet ondersteunde accounts één voor één via elke website over naar PrivacyNotes.",
+      "sections": [
+        {
+          "h": "Controleer welke accounts kunnen overstappen",
+          "p": [
+            "Back-up en synchronisatie van Authy werken binnen Authy. Een website die Authy vereist biedt mogelijk geen andere authenticator aan. Houd Authy voor die accounts.",
+            "Houd je huidige app geïnstalleerd. Controleer of je herstelcodes of een andere aanmeldmethode hebt voordat je iets wijzigt."
+          ]
+        },
+        {
+          "h": "Eén account koppelen",
+          "steps": [
+            "Meld je op de website aan met je huidige methode. Blijf aangemeld terwijl je test.",
+            "Open de beveiligingsinstellingen ervan. Kies onder tweefactorauthenticatie om een authenticator-app toe te voegen of te wijzigen.",
+            "Wanneer de site een nieuwe instel-QR-code toont, open of maak je de bijbehorende login aan in de **Kluis** van PrivacyNotes.",
+            "Kies onder **Authenticator-sleutel (2FA)** voor **QR scannen**. Scan de instel-QR en sla de login op.",
+            "Voer de wisselende code uit PrivacyNotes in op de website om het instellen af te ronden."
+          ]
+        },
+        {
+          "h": "Toegang testen voordat je overstapt",
+          "p": [
+            "Probeer je aan te melden vanuit een apart browservenster. Houd een werkende herstelmethode achter de hand. Verwijder een oude methode pas nadat de nieuwe werkt. Herhaal dit voor elk resterend account.",
+            "Bewaar een manier om je bij PrivacyNotes aan te melden buiten je Kluis, zodat je die nog steeds op een nieuw apparaat kunt ontgrendelen."
+          ]
+        }
+      ]
+    },
+    "microsoft-authenticator": {
+      "app": "Microsoft Authenticator",
+      "title": "Overstappen van Microsoft Authenticator zonder export",
+      "metaTitle": "Overstappen van Microsoft Authenticator zonder export",
+      "lead": "Microsoft Authenticator heeft geen overdraagbare export voor verificatiecodes. Zet ondersteunde accounts één voor één via elke website over naar PrivacyNotes.",
+      "sections": [
+        {
+          "h": "Controleer welke accounts kunnen overstappen",
+          "p": [
+            "De cloudback-up van Microsoft herstelt codes binnen Microsoft Authenticator. Een wachtwoordexport bevat deze codes niet.",
+            "Houd Microsoft Authenticator voor pushgoedkeuringen, nummervergelijking en aanmelden zonder wachtwoord. Als een werk- of schoolaccount het vereist, vraag dan je beheerder welke methoden zijn toegestaan.",
+            "Houd je huidige app geïnstalleerd. Controleer of je herstelcodes of een andere aanmeldmethode hebt voordat je iets wijzigt."
+          ]
+        },
+        {
+          "h": "Eén account koppelen",
+          "steps": [
+            "Meld je op de website aan met je huidige methode. Blijf aangemeld terwijl je test.",
+            "Open de beveiligingsinstellingen ervan. Kies onder tweefactorauthenticatie om een authenticator-app toe te voegen of te wijzigen. Als de optie wordt aangeboden, kies dan **Set up a different Authenticator app**.",
+            "Wanneer de site een nieuwe instel-QR-code toont, open of maak je de bijbehorende login aan in de **Kluis** van PrivacyNotes.",
+            "Kies onder **Authenticator-sleutel (2FA)** voor **QR scannen**. Scan de instel-QR en sla de login op.",
+            "Voer de wisselende code uit PrivacyNotes in op de website om het instellen af te ronden."
+          ]
+        },
+        {
+          "h": "Toegang testen voordat je overstapt",
+          "p": [
+            "Probeer je aan te melden vanuit een apart browservenster. Houd een werkende herstelmethode achter de hand. Verwijder een oude methode pas nadat de nieuwe werkt. Herhaal dit voor elk resterend account.",
+            "Bewaar een manier om je bij PrivacyNotes aan te melden buiten je Kluis, zodat je die nog steeds op een nieuw apparaat kunt ontgrendelen."
+          ]
+        }
+      ]
+    },
+    "2fas": {
+      "app": "2FAS Auth",
+      "title": "Je tokens uit 2FAS Auth exporteren",
+      "metaTitle": "Je tokens uit 2FAS Auth exporteren - PrivacyNotes",
+      "lead": "Exporteer een .2fas-back-up zonder wachtwoord. PrivacyNotes maakt een aparte login in de Kluis aan voor elke op tijd gebaseerde token. Open de login om de wisselende code te zien.",
+      "importSteps": [
+        "Ga in PrivacyNotes naar Instellingen > Back-up & opslag > Importeren uit een andere app.",
+        "Kies onder **Authenticators** voor **2FAS Auth**. Selecteer **Importeren** en kies je .2fas-bestand.",
+        "Controleer het voorbeeld op overgeslagen tokens. Laat **Elke notitie de tag #2fas geven** aan staan om de geïmporteerde logins bij elkaar terug te vinden en bevestig daarna de import.",
+        "Open **Kluis** in de zijbalk. Elke token is een aparte login. Wijzig om de lijst te verfijnen het filter van **Alles** naar **2FA-codes**.",
+        "Open de nieuwe login met de dienstnaam die je in 2FAS Auth gebruikte. Vergelijk de **2FA-code** ervan met die in 2FAS Auth. Gebruik **Code kopiëren** om je aan te melden."
+      ],
+      "sections": [
+        {
+          "h": "De export vinden in 2FAS Auth",
+          "p": [
+            "Open op een iPhone 2FAS Auth en tik op **Settings**. Open op Android het menu in 2FAS Auth."
+          ],
+          "steps": [
+            "Tik op **2FAS Backup**.",
+            "Tik onder **File Backup** op **Export**."
+          ],
+          "img": {
+            "src": "/help/img/2fas-backup.webp",
+            "alt": "Het tabblad Settings in 2FAS Auth op de iPhone toont 2FAS Backup. De sectie File Backup bevat een rij Export.",
+            "width": 1576,
+            "height": 1114
+          }
+        },
+        {
+          "h": "Een privékopie op je apparaat opslaan",
+          "p": [
+            "Iedereen met dit bestand kan je codes genereren. Bewaar het op je apparaat en verwijder de tijdelijke kopie nadat je de import hebt gecontroleerd."
+          ],
+          "steps": [
+            "Laat **Set a password for this backup file** uit staan. PrivacyNotes kan geen met een wachtwoord beveiligde 2FAS-back-up openen.",
+            "Tik op **Export to file**.",
+            "Tik op een iPhone op **Bewaar in Bestanden** en kies een map onder **Op mijn iPhone**. Sla het bestand op Android op je apparaat op."
+          ],
+          "img": {
+            "src": "/help/img/2fas-export.webp",
+            "alt": "De wachtwoordschakelaar staat uit boven Export to file. Bewaar in Bestanden verschijnt in het deelmenu van de iPhone.",
+            "width": 1576,
+            "height": 1066
+          }
+        },
+        {
+          "h": "Wat gebeurt er met bestaande logins?",
+          "p": [
+            "Bestaande logins blijven ongewijzigd. Zelfs als je al een wachtwoord hebt voor dezelfde dienst, komt de [2FA-code](/nl/help/vault-totp) in een nieuwe [Kluislogin](/nl/help/vault) met een leeg wachtwoord. Groepen worden tags. Twee keer importeren maakt duplicaten aan.",
+            "PrivacyNotes leest versie 4-back-ups. Houd 2FAS Auth voor tokens op basis van een teller (HOTP), Steam-codes en andere tokens waarvan het voorbeeld aangeeft dat ze zijn overgeslagen."
           ]
         }
       ]
@@ -97,6 +397,40 @@
           "p": [
             "Titels, notitietekst en opmaak komen intact binnen. Checklists uit Keep worden [echte takenlijsten in PrivacyNotes](/nl/help/tasks), en je Keep-labels komen binnen als tags.",
             "Sleep de hele Takeout-.zip in de importer. Heb je hem al uitgepakt, dan werkt een los .json-notitiebestand uit de map Takeout/Keep ook."
+          ]
+        }
+      ]
+    },
+    "google-maps": {
+      "app": "Google Maps",
+      "title": "Opgeslagen plaatsen uit Google Maps exporteren",
+      "metaTitle": "Zo exporteer je opgeslagen plaatsen uit Google Maps - PrivacyNotes",
+      "lead": "Exporteer je plaatsen met een ster en je opgeslagen lijsten met Google Takeout. PrivacyNotes leest het .zip-bestand rechtstreeks. Gebruik KML of KMZ voor een kaart die je in My Maps hebt gemaakt.",
+      "sections": [
+        {
+          "h": "Je lijsten en plaatsen met een ster in één keer downloaden",
+          "steps": [
+            "Meld je bij Google Takeout aan met het account dat je voor Google Maps gebruikt.",
+            "Klik op \"Deselect all\".",
+            "Selecteer \"Saved\" voor je lijsten en \"Maps (your places)\" voor je plaatsen met een ster.",
+            "Klik op \"Next step\" en kies een eenmalige export als .zip-bestand.",
+            "Klik op \"Create export\".",
+            "Download het .zip-bestand via de link die Google je per e-mail stuurt."
+          ]
+        },
+        {
+          "h": "Een eigen kaart uit My Maps exporteren",
+          "steps": [
+            "Open je kaart op een computer in Google My Maps.",
+            "Kies in het linkerpaneel Menu > Export to KML/KMZ.",
+            "Kies de hele kaart of één laag en download het .kmz- of .kml-bestand."
+          ]
+        },
+        {
+          "h": "Een plaats terugvinden in een lijst",
+          "p": [
+            "Heb je het archief al uitgepakt? Dan kun je Saved Places.json, een .geojson-bestand of één .csv-bestand uit de map Saved importeren. Elke lijst wordt een map in Notities. Zo komen de cafés uit Cafes.csv in de map Cafes terecht.",
+            "Bij elke plaats blijven het adres en je opmerkingen bewaard als die beschikbaar zijn. Bevatten de CSV-rij en de bijbehorende link geen van beide coördinaten? Dan krijg je een notitie met de link en je opmerkingen, zonder speld. Je kunt gratis afzonderlijke kaarten in notities bekijken. Met Pro zie je al je spelden bij elkaar in [Graaf > Plaatsen](/nl/help/places-map)."
           ]
         }
       ]
@@ -183,9 +517,38 @@
             "Je mapstructuur wordt opnieuw opgebouwd als echte mappen, niet platgeslagen tot tags, hoe diep hij ook genest is. Een notitie in Werk/Projecten belandt in een map Werk > Projecten. Importeer je dezelfde vault opnieuw, dan worden de eerder aangemaakte mappen hergebruikt in plaats van gedupliceerd.",
             "Op het gratis plan kun je meteen door deze mappen bladeren; [mappen aanmaken, hernoemen en verplaatsen is een Pro-functie](/nl/help/folders), dus een Obsidian-import is een mooie manier om het uit te proberen voordat je upgradet.",
             "YAML-frontmatter wordt begrepen: tags, aliassen en aanmaakdata worden overgenomen, en #tags in de tekst worden samengevoegd met het tagveld. Je kunt tijdens het importeren ook \"Notities ook taggen per map\" aanvinken om elke mapnaam ook als tag toe te voegen, handig als je graag op tag filtert.",
-            "Je [[...]]-links blijven werken: [PrivacyNotes toont ze als notitielinks](/nl/help/note-links), dus de verbindingen tussen je notities overleven de verhuizing. De configuratiemap .obsidian en .trash worden automatisch overgeslagen."
+            "Je [[...]]-links blijven werken: [PrivacyNotes toont ze als notitielinks](/nl/help/note-links), dus de verbanden tussen je notities overleven de verhuizing. De configuratiemap .obsidian en .trash worden automatisch overgeslagen."
           ]
         }
+      ]
+    },
+    "obsidian-canvas": {
+      "app": "Obsidian Canvas",
+      "title": "Je canvassen uit Obsidian exporteren",
+      "metaTitle": "Zo exporteer je bestanden uit Obsidian Canvas - PrivacyNotes",
+      "lead": "Voor Obsidian Canvas hoef je niets te exporteren. Geef PrivacyNotes één .canvas-bestand of maak een .zip-bestand van je vault om alle canvassen met hun afbeeldingen mee te nemen.",
+      "sections": [
+        {
+          "h": "Eén canvas of de hele vault kiezen",
+          "steps": [
+            "Open de map van je Obsidian-vault in Finder of Verkenner.",
+            "Zoek voor één canvas zonder afbeeldingen het bestand met de naam van het canvas en de extensie .canvas.",
+            "Wil je meerdere canvassen of één canvas met afbeeldingen importeren? Comprimeer dan de hele map van je vault tot een .zip-bestand. Laat de afbeeldingen in hun oorspronkelijke mappen staan."
+          ]
+        },
+        {
+          "h": "Afbeeldingen bij hun kaarten houden",
+          "p": [
+            "Een .canvas-bestand verwijst naar afbeeldingen elders in de vault. Als een afbeelding ontbreekt in het .zip-bestand of je alleen het .canvas-bestand importeert, zie je op de kaart de bestandsnaam in plaats van de afbeelding.",
+            "Elk canvas wordt een bewerkbare tekening. Kaarten behouden hun positie, groepen, pijlen en kleuren. Tekst verschijnt zonder opmaak. Een kaart voor een Markdown-notitie linkt op naam naar de notitie. Wil je ook de notities meenemen? Gebruik dan onder Notities de [importfunctie voor Obsidian-vaults](/nl/help/import/obsidian)."
+          ]
+        }
+      ],
+      "importSteps": [
+        "Ga in PrivacyNotes naar Instellingen > Back-up & opslag > Importeren uit een andere app.",
+        "Kies onder Canvas de optie Obsidian Canvas en selecteer het .canvas-bestand of het .zip-bestand van je vault.",
+        "Controleer in het voorbeeld of er afbeeldingen ontbreken en bevestig de import.",
+        "Open [Canvas](/nl/help/canvas) in de zijbalk en zoek de tekening op bestandsnaam."
       ]
     },
     "siyuan": {
@@ -230,7 +593,7 @@
           "p": [
             "Elk notitieboek wordt een map en geneste documenten worden geneste mappen. Een document met subdocumenten en een eigen tekst wordt een notitie in de map met dezelfde naam. Elke notitie houdt haar tags en de aanmaak- en wijzigingsdatum die SiYuan bewaarde.",
             "Koppen, lijsten, checklists, citaten, code met de taal erbij, tabellen met hun uitlijning, wiskunde, aandachtsblokken, markeringen en tekstkleuren komen mee zoals ze waren. [Blokverwijzingen worden notitielinks](/nl/help/note-links), afbeeldingen en bestanden worden in je opslag geïmporteerd en documenten met een bladwijzer komen vastgezet binnen.",
-            "Een database wordt een tabel met de zichtbare kolommen, tabbladen worden invouwbare blokken en een mindmap wordt een geneste lijst. Flashcards blijven gewone tekst en een embed-query blijft behouden als code. SiYuan heeft geen prullenbak in zijn exports, dus verwijderde documenten blijven achter in de geschiedenis van SiYuan."
+            "Een database wordt een tabel met de zichtbare kolommen, tabbladen worden inklapbare blokken en een mindmap wordt een geneste lijst. Flashcards blijven gewone tekst en een embed-query blijft behouden als code. SiYuan heeft geen prullenbak in zijn exports, dus verwijderde documenten blijven achter in de geschiedenis van SiYuan."
           ]
         }
       ]
@@ -262,6 +625,40 @@
           "p": [
             "Een versleutelde back-up van Standard Notes is cijfertekst die alleen je Standard Notes-wachtwoord kan openen, dus de importer kan hem niet lezen. Heb je de versleutelde variant geëxporteerd, exporteer dan opnieuw en kies ontsleuteld. Omdat het bestand je notities in leesbare tekst bevat, verwijder je het zodra de import klaar is.",
             "Sleep de hele .zip in de importer, of alleen het .txt-bestand als je hem al hebt uitgepakt."
+          ]
+        }
+      ]
+    },
+    "strava": {
+      "app": "Strava",
+      "title": "Je Strava-activiteiten exporteren",
+      "metaTitle": "Zo exporteer je je Strava-activiteiten - PrivacyNotes",
+      "lead": "Vraag op de website van Strava een .zip-archief aan om al je activiteiten te exporteren of kies Export GPX voor één route. PrivacyNotes leest beide bestandsindelingen.",
+      "sections": [
+        {
+          "h": "Je Strava-archief aanvragen",
+          "steps": [
+            "Meld je aan op de website van Strava en open je profielmenu.",
+            "Open Settings en daarna My Account.",
+            "Klik bij het downloaden van je accountgegevens op \"Get Started\".",
+            "Klik op \"Request download\".",
+            "Download het .zip-bestand via de link die Strava je per e-mail stuurt. Laat activities.csv en de map activities samen in het archief staan."
+          ]
+        },
+        {
+          "h": "Controleren welke activiteiten een kaart hebben",
+          "p": [
+            "Elke rij in activities.csv wordt een notitie in de map Strava. De titel, datum, beschrijving en uitrusting blijven in de notitie staan. De sport wordt een tag. PrivacyNotes koppelt elke rij aan het bijbehorende .gpx- of .gpx.gz-bestand om de route te tekenen.",
+            "Bij .fit- en .tcx-bestanden bevat de notitie het activiteitenoverzicht en de beschikbare statistieken, zonder kaart. Wil je de route toevoegen? Exporteer die activiteit dan als GPX en [sleep het bestand naar de bijbehorende notitie](/nl/help/gpx-tracks)."
+          ]
+        },
+        {
+          "h": "Eén route opslaan als GPX",
+          "steps": [
+            "Open op de website van Strava een activiteit met GPS-gegevens.",
+            "Klik op de drie puntjes om het menu More te openen.",
+            "Kies \"Export GPX\".",
+            "Sla het .gpx-bestand op. Je kunt het ook los importeren als nieuwe notitie."
           ]
         }
       ]
@@ -414,6 +811,35 @@
             "Evernote bewaart je notities op zijn eigen servers en haalt ze binnen terwijl het de export wegschrijft, dus een groot notitieboek kan blijven steken op 13%, dan op 40%, en daarna alsnog aflopen. Start dezelfde export gewoon opnieuw: elke poging bewaart er lokaal meer van en komt verder dan de vorige."
           ]
         }
+      ]
+    },
+    "excalidraw": {
+      "app": "Excalidraw",
+      "title": "Je Excalidraw-tekeningen exporteren",
+      "metaTitle": "Zo exporteer je tekeningen uit Excalidraw - PrivacyNotes",
+      "lead": "Exporteer je tekening als .excalidraw-bestand om die in PrivacyNotes te kunnen blijven bewerken. Zet voor meerdere tekeningen de bestanden samen in één .zip-bestand.",
+      "sections": [
+        {
+          "h": "De bewerkbare tekening opslaan",
+          "steps": [
+            "Open de tekening in Excalidraw op je computer.",
+            "Druk op Cmd+Shift+S op een Mac of op Ctrl+Shift+S in Windows of Linux.",
+            "Geef het bestand een naam en sla het op met de extensie .excalidraw. De importfunctie slaat PNG- en SVG-exports over."
+          ]
+        },
+        {
+          "h": "Tekeningen uit de Obsidian-plug-in controleren",
+          "p": [
+            "PrivacyNotes leest .excalidraw.md-bestanden met een gewoon JSON-blok onder de kop Drawing. Tekeningen met de aanduiding compressed-json worden overgeslagen. Zet in de instellingen van de Excalidraw-plug-in \"Compress Excalidraw JSON in Markdown\" uit. Open daarna elke overgeslagen tekening opnieuw en sla die weer op.",
+            "PrivacyNotes behoudt afbeeldingen die in de tekening zijn ingesloten. Zie je een leeg vak? Dan was de afbeelding apart opgeslagen of had die een niet-ondersteunde indeling zoals SVG. Voeg in Excalidraw een PNG of JPEG toe aan de tekening en sla de tekening op als nieuw .excalidraw-bestand."
+          ]
+        }
+      ],
+      "importSteps": [
+        "Ga in PrivacyNotes naar Instellingen > Back-up & opslag > Importeren uit een andere app.",
+        "Kies onder Canvas de optie Excalidraw en selecteer je tekening of .zip-bestand.",
+        "Controleer in het voorbeeld of er tekeningen of afbeeldingen zijn overgeslagen en start de import.",
+        "Open [Canvas](/nl/help/canvas) in de zijbalk. Elke tekening krijgt de bestandsnaam als titel en blijft in de submap uit het .zip-bestand staan."
       ]
     },
     "markdown": {
@@ -580,7 +1006,7 @@
           "h": "Waar je locaties belanden",
           "p": [
             "Dagboek legt vast waar een item plaatsvond. Een plek die het met coördinaten heeft vastgelegd, wordt een kaart in een onderdeel \"Places\" onderaan het item, en de eerste is ook de eigen locatie van het item, op de locatiechip.",
-            "Een plek die Dagboek alleen een naam gaf, heeft niets om vast te pinnen, dus wordt een link die op OpenStreetMap naar die naam zoekt. De kaarten laden van onze eigen server, maps.privacynotes.app, wanneer je het item opent. Een zoeklink verstuurt niets totdat je erop klikt."
+            "Een plek die Dagboek alleen een naam gaf, heeft niets om vast te pinnen, dus wordt het een link die op OpenStreetMap naar die naam zoekt. De kaarten laden van onze eigen server, maps.privacynotes.app, wanneer je het item opent. Een zoeklink verstuurt niets totdat je erop klikt."
           ]
         },
         {
@@ -716,6 +1142,12 @@
       "title": "Je browserbladwijzers exporteren",
       "metaTitle": "Bladwijzers uit elke browser exporteren - PrivacyNotes",
       "lead": "Elke desktopbrowser exporteert hetzelfde bladwijzerbestand (.html), en PrivacyNotes leest het met je mappen en je datums erbij. Safari verpakt dat bestand in een .zip, die je ongeopend kunt neerzetten. Geen enkele mobiele browser kan exporteren, zet daar dus de synchronisatie van je browser aan en exporteer vanaf een computer.",
+      "importSteps": [
+        "Open PrivacyNotes en ga naar Instellingen > Back-up & opslag > Importeren uit een andere app.",
+        "Kies onder **Bladwijzers** voor **Brave**, **Chrome**, **Edge**, **Firefox**, **Safari** of **Vivaldi**. Kies voor Opera-exports **Chrome**.",
+        "Kies het bestand dat je hebt geëxporteerd.",
+        "Controleer het voorbeeld en start daarna de import."
+      ],
       "sections": [
         {
           "h": "Exporteren uit Chrome, Edge, Brave, Opera of Vivaldi",
@@ -745,7 +1177,8 @@
             "Kies File > \"Export Browsing Data to File...\" in de menubalk.",
             "Zet alles uit behalve Bookmarks en klik dan op Export.",
             "Safari bewaart een .zip. Zet die .zip hier neer zoals hij is, of het Bookmarks.html erin. Beide opties werken.",
-            "Oudere Safari-versies tonen in plaats daarvan File > Export > \"Bookmarks...\" en bewaren een gewoon .html-bestand."
+            "Oudere Safari-versies tonen in plaats daarvan File > Export > \"Bookmarks...\" en bewaren een gewoon .html-bestand.",
+            "Als het bladwijzerbestand in de zip een onbekende naam heeft, controleer dan het voorbeeld en bevestig dit voordat je importeert."
           ]
         },
         {
@@ -773,7 +1206,7 @@
         {
           "h": "Ze er weer uit halen",
           "p": [
-            "Ga naar Instellingen > Overzetten > Exporteren en kies \"Bladwijzerbestand (.html)\". Je krijgt hetzelfde standaardbestand, mappen en al, dat elke browser leest. Je bladwijzers zitten hier nooit vast."
+            "Ga naar Instellingen > Back-up & opslag > Je gegevens exporteren en kies \"Bladwijzerbestand (.html)\". Je krijgt hetzelfde standaardbestand, mappen en al, dat elke browser leest. Je bladwijzers zitten hier nooit vast."
           ]
         }
       ]
@@ -783,6 +1216,12 @@
       "title": "Je browserwachtwoorden exporteren",
       "metaTitle": "Opgeslagen browserwachtwoorden exporteren - PrivacyNotes",
       "lead": "Chrome, Edge, Firefox en Safari exporteren hun bewaarde wachtwoorden allemaal als een gewoon .csv-bestand, en PrivacyNotes leest ze alle vier, één login per regel. Safari verpakt zijn .csv in een .zip, die je ongeopend kunt neerzetten.",
+      "importSteps": [
+        "Open PrivacyNotes en ga naar Instellingen > Back-up & opslag > Importeren uit een andere app.",
+        "Kies onder **Wachtwoorden** voor **Brave**, **Chrome**, **Edge**, **Firefox**, **Safari** of **Vivaldi**. Kies voor Opera-exports **Chrome**. Kies **Apple Passwords** als je vanuit de app Wachtwoorden hebt geëxporteerd.",
+        "Kies het bestand dat je hebt geëxporteerd.",
+        "Controleer het voorbeeld en start daarna de import."
+      ],
       "sections": [
         {
           "h": "Exporteren uit Chrome, Edge, Brave, Opera of Vivaldi",
@@ -1011,7 +1450,7 @@
           ]
         },
         {
-          "h": "Importeer hetzelfde bestand altijd opnieuw",
+          "h": "Hetzelfde bestand op elk moment opnieuw importeren",
           "p": [
             "Een tweede import slaat de mensen over die je al hebt. Elke kaart wordt vergeleken op zijn ID, dan op naam plus een gedeeld telefoonnummer, dan op een gedeeld e-mailadres. Contacten die je al hebt opgeslagen worden niet gewijzigd, dus je bewerkingen hier blijven veilig."
           ]
@@ -1096,7 +1535,7 @@
           "h": "Wat er meekomt",
           "p": [
             "Pagina's, notities, taken en bladwijzers worden notities met hun tags en de aanmaak- en wijzigingsdatum die Anytype bewaarde. Anytype heeft geen mappen, dus een pagina in een collectie komt in een map met de naam van de collectie terecht en elke andere pagina komt op het hoogste niveau.",
-            "Koppen, lijsten, checklists, citaten, code met de taal erbij, tabellen, wiskunde en Mermaid-diagrammen komen mee zoals ze waren. Toggles worden invouwbare blokken en callouts worden aandachtsblokken. [Links en vermeldingen tussen pagina's worden notitielinks](/nl/help/note-links), en afbeeldingen en bestanden worden in je opslag geïmporteerd.",
+            "Koppen, lijsten, checklists, citaten, code met de taal erbij, tabellen, wiskunde en Mermaid-diagrammen komen mee zoals ze waren. Toggles worden inklapbare blokken en callouts worden aandachtsblokken. [Links en vermeldingen tussen pagina's worden notitielinks](/nl/help/note-links), en afbeeldingen en bestanden worden in je opslag geïmporteerd.",
             "Een taak komt binnen als taaknotitie, afgevinkt als hij klaar was. Eigen eigenschappen worden bovenaan de notitie als korte lijst geschreven. Pagina's in de bin van Anytype gaan naar je prullenbak, zodat je ze daar kunt herstellen of verwijderen.",
             "Pagina-iconen en covers blijven achter, en het importoverzicht zegt hoeveel. Favorieten zitten niet in de export, dus zet die notities na de import opnieuw vast."
           ]
@@ -1260,27 +1699,29 @@
       "app": "Proton Pass",
       "title": "Je Proton Pass-kluis exporteren",
       "metaTitle": "Een Proton Pass-kluis exporteren - PrivacyNotes",
-      "lead": "Proton Pass exporteert je kluizen als .zip, als .csv of als PGP-versleuteld bestand. PrivacyNotes leest de .zip en de .csv, en de .zip bewaart het meest.",
+      "lead": "Proton Pass exporteert je kluizen als .zip, .csv of PGP-versleuteld bestand. PrivacyNotes leest de .zip en de .csv. In de .zip blijven eigen items, gemaskeerde velden, mappen en bijlagen behouden.",
       "sections": [
         {
           "h": "Exporteren uit Proton Pass",
           "steps": [
             "Open Proton Pass en ga naar Settings > Export.",
-            "Kies onder File format de optie ZIP.",
+            "Kies bij File format voor ZIP en zet Include file attachments aan als je ook bijlagen wilt meenemen.",
             "Klik op Export en bevestig met je Proton-wachtwoord."
           ]
         },
         {
-          "h": "Kies ZIP, niet PGP-versleuteld",
+          "h": "Kies ZIP, niet de PGP-versleutelde versie",
           "p": [
-            "Het PGP-versleutelde bestand is vergrendeld met je wachtwoordzin, dus PrivacyNotes kan het niet lezen, en de import zegt dat. De .csv werkt ook, maar bevat geen eigen velden en geen passkeys."
+            "Het PGP-versleutelde bestand is vergrendeld met je wachtwoordzin. PrivacyNotes kan het daarom niet lezen en meldt dit bij het importeren. De .csv werkt ook, maar bij een CSV-export laat Proton Pass de velden van eigen items, het sleutelmateriaal van SSH-sleutels, mappen, bijlagen en passkeys weg."
           ]
         },
         {
-          "h": "Waar alles belandt",
+          "h": "Waar je gegevens terechtkomen",
           "p": [
-            "Elke login wordt een [login in de Kluis](/nl/help/vault) met zijn extra websites, eigen velden en datums. De 2FA-sleutel komt mee, dus [je codes blijven werken](/nl/help/vault-totp), en de passkeys die je in Proton Pass hebt bewaard ook. Als een item zowel een e-mailadres als een gebruikersnaam heeft, vult de gebruikersnaam de login en wordt het e-mailadres een veld. Notities komen binnen als notities, kaarten als kaarten, identiteiten als identiteiten, SSH-sleutels als SSH-sleutels en wifinetwerken als wifinetwerken. Elke hide-my-email-alias wordt een notitie met zijn adres, zodat je de lijst houdt van welk adres je aan welke site hebt gegeven; Proton blijft de mail doorsturen zolang je Proton-account actief is. Bij meer dan één kluis wordt elke kluis een tag. Items in de prullenbak blijven achter.",
-            "De export bevat je wachtwoorden in leesbare tekst. Importeer hem, controleer of alles is aangekomen en verwijder het bestand daarna."
+            "Elke login wordt een [login in de Kluis](/nl/help/vault) met de bijbehorende extra websites, eigen velden en datums. De 2FA-sleutel komt mee, dus [je codes blijven werken](/nl/help/vault-totp). Dat geldt ook voor de passkeys die je in Proton Pass hebt opgeslagen. Heeft een item zowel een e-mailadres als een gebruikersnaam? Dan wordt de gebruikersnaam voor de login gebruikt en krijgt het e-mailadres een apart veld. Strikte regels voor URL-overeenkomsten blijven in verborgen velden staan, zodat de login niet op meer sites wordt aangeboden.",
+            "In je Kluis vind je de eigen items terug onder Eigen items. Verborgen velden blijven gemaskeerd en tekst- en datumvelden blijven behouden. Sectienamen komen vóór de veldnamen te staan. Bijlagen worden aan het item gekoppeld als ze in de ZIP zitten. De app bouwt de mappenstructuur opnieuw op, inclusief submappen. Heb je meerdere kluizen, dan wordt elke kluis een tag of een map op het hoogste niveau. Notities, kaarten, identiteiten, SSH-sleutels en wifinetwerken behouden hun type. Elke hide-my-email-alias blijft een notitie met het bijbehorende adres, of wordt een eigen item als de alias extra velden heeft. Items in de prullenbak blijven achter.",
+            "Heb je al eerder uit Proton Pass geïmporteerd? Eerdere versies importeerden eigen items als gewone notities. Je kunt de ZIP van Proton Pass opnieuw importeren om ze als gemaskeerde eigen items toe te voegen. Controleer die items voordat je de oude notities zonder veldindeling verwijdert.",
+            "De export bevat je wachtwoorden en andere geheime gegevens als platte tekst. Importeer het bestand, controleer of alles is meegekomen en verwijder daarna het bestand."
           ]
         }
       ]
@@ -1560,6 +2001,30 @@
             "Het notitieboek wordt een map, met daarin een map voor elke sectiegroep en sectie. Elke pagina wordt een notitie in de map van haar sectie, met de datum waarop OneNote haar maakte, en een subpagina staat in dezelfde map direct na haar pagina.",
             "Koppen, vet, cursief, onderstreping, kleuren, markeringen, lijsten met opsommingstekens en nummers, tabellen en codealinea's komen mee zoals ze waren. Een to-do-tag wordt een item in een takenlijst, afgevinkt als het gedaan was, en andere notitietags zoals Important of Question worden tags op de notitie. [Links tussen pagina's worden notitielinks](/nl/help/note-links), en afbeeldingen en bijgevoegde bestanden worden in je opslag geïmporteerd.",
             "Een los sectiebestand (.one) of een gezipte notitieboekmap werkt ook. Tekeningen met een pen, geluidsopnames en vergelijkingen hebben hier geen vorm, dus de importvoorvertoning telt ze, en pagina's in de prullenbak van OneNote horen niet bij het pakket."
+          ]
+        }
+      ]
+    },
+    "organic-maps": {
+      "app": "Organic Maps",
+      "title": "Je bladwijzers uit Organic Maps exporteren",
+      "metaTitle": "Bladwijzers en tracks uit Organic Maps exporteren - PrivacyNotes",
+      "lead": "Kies in Organic Maps naast een lijst de optie Export KMZ om de bladwijzers en tracks uit die lijst over te zetten naar PrivacyNotes. Kies Export GPX als je alleen een route wilt overzetten.",
+      "sections": [
+        {
+          "h": "Een lijst uit Organic Maps opslaan",
+          "steps": [
+            "Ga in Organic Maps naar Bookmarks and Tracks.",
+            "Tik op de drie puntjes naast de lijstnaam.",
+            "Kies \"Export KMZ\" of \"Export GPX\".",
+            "Sla het bestand via het deelmenu op je apparaat op."
+          ]
+        },
+        {
+          "h": "Je lijstmappen behouden",
+          "p": [
+            "Importeer het .kmz-bestand zoals het is. Een .kml-bestand werkt ook. Wil je meerdere lijsten tegelijk importeren? Zet de .kml- of .gpx-bestanden dan samen in één .zip-bestand. De importfunctie slaat .kmz-bestanden in een ander .zip-bestand over.",
+            "PrivacyNotes maakt KML-mappen met een naam opnieuw aan in Notities. Elke bladwijzer wordt een notitie met de naam, beschrijving en speld op de kaart. Een track krijgt een eigen [routekaart](/nl/help/gpx-tracks). Bevat een GPX-bestand zowel tracks als routepunten, dan komen de routepunten bij de eerste track. Bevat het alleen routepunten, dan krijgt elk routepunt een eigen notitie."
           ]
         }
       ]

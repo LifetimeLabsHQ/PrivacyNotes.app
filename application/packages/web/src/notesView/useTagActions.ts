@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
 import type { LocalNote } from '../db';
 import {
@@ -6,19 +6,21 @@ import {
   deleteTagEverywhere,
   normalizeTag,
   renameTagEverywhere,
+  tagRenameTarget,
   trashNotesWithTag,
 } from '../notesRepo';
-import { effectiveNoteTags, noteHasTag } from '../inlineTags';
+import { noteHasTag } from '../inlineTags';
 import type { UserSettings } from '../userSettings';
 import { tagAfterScopedChange } from '../spaces';
 import type { View } from '../views';
 
 export function useTagActions({
+  changeSelection,
   activeNotes,
-  liveNotes,
   inScope,
   isNoteLocked,
   onBodyBulkChange,
+  onAmbiguousRename,
   folderForNewItem,
   selectedId,
   setSelectedId,
@@ -35,10 +37,9 @@ export function useTagActions({
   refresh,
   runSync,
 }: {
+  changeSelection?: import('./useStandalone').TaskPort['selection'];
   /** The items of the open space; every count and check reads these. */
   activeNotes: LocalNote[];
-  /** Every live item, whatever the space, a shut section's items included. */
-  liveNotes: LocalNote[];
   /** The open space while Spaces is on: every tag write stays inside it. */
   inScope: ((note: LocalNote) => boolean) | undefined;
   /** Whether a note is behind a closed PIN gate; locked bodies are never read. */
@@ -46,8 +47,9 @@ export function useTagActions({
   /** Called after a bulk rename/delete that may have rewritten inline `#tags`
    *  in the currently open note's body so the editor remounts with the update. */
   onBodyBulkChange?: () => void;
+  onAmbiguousRename: () => void;
   /** The folder a new item files into, so a note made in Work stays in Work. */
-  folderForNewItem: () => string | null;
+  folderForNewItem: () => string | null | false;
   selectedId: string | null;
   setSelectedId: Dispatch<SetStateAction<string | null>>;
   selectedTag: string | null;
@@ -76,15 +78,7 @@ export function useTagActions({
     [mutateSettings]
   );
 
-  // Tag row action menu - "which tag's ⋯ menu is open right now".
-  // At most one menu is open at a time; null means none.
-  // Tag hover menu state. We store the viewport coordinates at which
-  // the popup should render because the menu is positioned `fixed` -
-  // `absolute` broke inside the scrolling tag rail (overflow clips
-  // descendants) and let a higher-stacked bottom-of-sidebar menu cover
-  // it when clicking tags near the bottom. Fixed + computed coords +
-  // z-[60] dodges both problems and lets us flip upward when there's
-  // not enough room below.
+  // The fixed menu uses viewport coordinates so the scrolling tag rail can't clip it.
   const [openTagMenu, setOpenTagMenu] = useState<
     | {
         tag: string;
@@ -122,50 +116,72 @@ export function useTagActions({
     };
   }, [openTagMenu]);
 
-  /** Whether an item outside the open space carries the tag. */
-  const usedOutside = useCallback(
-    (tag: string) => !!inScope && liveNotes.some((n) => noteHasTag(n, tag, isNoteLocked(n)) && !inScope(n)),
-    [inScope, liveNotes, isNoteLocked],
-  );
+  const currentScope = useRef(inScope);
+  currentScope.current = inScope;
+  // A confirmation can outlive both the tag list and the open section.
+  const confirmedScope = useCallback((items: LocalNote[]) => {
+    const ids = new Set(items.map((n) => n.id));
+    return (n: LocalNote) => ids.has(n.id) && (inScope?.(n) ?? true) && (currentScope.current?.(n) ?? true);
+  }, [inScope]);
+
+  const writeTagged = useCallback((rows: LocalNote[], action: import('../tasks/taskBatch').SelectionChange,
+    write: (eligible: (n: LocalNote) => boolean) => Promise<number>) => {
+    const eligible = confirmedScope(rows);
+    if (!changeSelection) return write(eligible);
+    const members = rows.filter(n => eligible(n) && (n.type !== 'taskItem' || (!n.locked && !n.archived && !isNoteLocked(n))));
+    return changeSelection(members.map(n => n.id), action, () => write(n => n.type !== 'taskItem' && eligible(n)));
+  }, [confirmedScope, changeSelection, isNoteLocked]);
+
+  const currentTag = useRef(selectedTag);
+  currentTag.current = selectedTag;
+  const clearTagSelection = useCallback((tag: string) => {
+    if (currentTag.current !== tag) return;
+    setSelectedTag((current) => current === tag ? null : current);
+    setView('all');
+  }, [setSelectedTag, setView]);
+
+  const updateTagSettings = useCallback(async (oldTag: string, newTag: string | null) => {
+    // A confirmation can leave the tag on items outside the original count.
+    const notes = await refresh();
+    const stillUsed = notes.some((n) => n.type !== 'template' && n.deleted !== 1 && n.trashed !== 1
+      && noteHasTag(n, oldTag, isNoteLocked(n)));
+    mutateSettings((prev) => tagAfterScopedChange(prev, oldTag, newTag, stillUsed));
+  }, [refresh, isNoteLocked, mutateSettings]);
 
   const commitRenameTag = useCallback(
     async (oldTag: string, rawNew: string) => {
       const normalized = normalizeTag(rawNew);
-      setRenamingTag(null);
-      // Empty / invalid / same as before → no-op cancel.
-      if (!normalized || normalized === oldTag) return;
+      if (!normalized || normalized === oldTag) {
+        setRenamingTag(null);
+        return;
+      }
 
-      // If the target already exists on other notes, make it explicit:
-      // we are MERGING the tag, not renaming. Use case-insensitive
-      // comparison but allow pure case-change renames (e.g. "work" → "Work").
-      const existingTags = new Set<string>();
-      for (const n of activeNotes) for (const t of effectiveNoteTags(n, isNoteLocked(n))) existingTags.add(t);
-      const isCaseChangeOnly = oldTag.toLowerCase() === normalized.toLowerCase();
-      const conflictsWithExisting = !isCaseChangeOnly
-        && [...existingTags].some((t) => t.toLowerCase() === normalized.toLowerCase());
+      const { target, matches } = tagRenameTarget(oldTag, normalized, activeNotes, isNoteLocked);
+      if (matches.size > 1 && !matches.has(normalized)) {
+        onAmbiguousRename();
+        return;
+      }
+      setRenamingTag(null);
+      const tagged = activeNotes.filter((n) => noteHasTag(n, oldTag, isNoteLocked(n)));
       const doRename = async () => {
-        const usedElsewhere = usedOutside(oldTag);
-        await renameTagEverywhere(oldTag, normalized, inScope, isNoteLocked);
-        // The star and the look follow the new name; a merge target keeps a
-        // look of its own, and the old name keeps both while the other
-        // space still carries it.
-        mutateSettings((prev) => tagAfterScopedChange(prev, oldTag, normalized, usedElsewhere));
-        await refresh();
+        const written = await writeTagged(tagged, { kind: 'retag', from: oldTag, target },
+          eligible => renameTagEverywhere(oldTag, { target }, eligible, isNoteLocked));
+        if (!written) {
+          await refresh();
+          return;
+        }
+        await updateTagSettings(oldTag, target);
         onBodyBulkChange?.();
-        // If the currently selected tag filter was the old slug, point
-        // it at the new one so the user keeps seeing the same notes. After
-        // the refresh: the sidebar clears a filter on a tag no item carries.
-        if (selectedTag === oldTag) setSelectedTag(normalized);
+        setSelectedTag((current) => current === oldTag ? target : current);
         void runSync();
       };
 
-      if (conflictsWithExisting) {
-        const count = activeNotes.filter((n) => noteHasTag(n, oldTag, isNoteLocked(n))).length;
+      if (matches.size) {
         setTagConfirm({
           type: 'merge',
           tag: oldTag,
-          targetTag: normalized,
-          count,
+          targetTag: target,
+          count: tagged.length,
           onConfirm: () => void doRename(),
         });
         return;
@@ -173,33 +189,29 @@ export function useTagActions({
 
       await doRename();
     },
-    [activeNotes, inScope, isNoteLocked, onBodyBulkChange, usedOutside, mutateSettings, refresh, runSync, selectedTag]
+    [activeNotes, writeTagged, isNoteLocked, onBodyBulkChange, onAmbiguousRename, updateTagSettings, refresh, setSelectedTag, runSync]
   );
 
   const handleDeleteTag = useCallback(
     (tag: string) => {
-      const count = activeNotes.filter((n) => noteHasTag(n, tag, isNoteLocked(n))).length;
+      const tagged = activeNotes.filter((n) => noteHasTag(n, tag, isNoteLocked(n)));
       setTagConfirm({
         type: 'delete',
         tag,
-        count,
+        count: tagged.length,
         onConfirm: () => {
           void (async () => {
-            const usedElsewhere = usedOutside(tag);
-            await deleteTagEverywhere(tag, inScope, isNoteLocked);
-            mutateSettings((prev) => tagAfterScopedChange(prev, tag, null, usedElsewhere));
-            if (selectedTag === tag) {
-              setSelectedTag(null);
-              setView('all');
-            }
-            await refresh();
+            if (await writeTagged(tagged, { kind: 'retag', from: tag, target: null },
+              eligible => deleteTagEverywhere(tag, eligible, isNoteLocked)) === undefined) return;
+            await updateTagSettings(tag, null);
+            clearTagSelection(tag);
             onBodyBulkChange?.();
             void runSync();
           })();
         },
       });
     },
-    [activeNotes, inScope, isNoteLocked, onBodyBulkChange, usedOutside, mutateSettings, refresh, runSync, selectedTag]
+    [activeNotes, writeTagged, isNoteLocked, onBodyBulkChange, updateTagSettings, clearTagSelection, runSync]
   );
 
   /** Trash every note that carries a given tag, plus drop the tag from
@@ -219,32 +231,19 @@ export function useTagActions({
         ids: movable.map((n) => n.id),
         onConfirm: () => {
           void (async () => {
-            const usedElsewhere = usedOutside(tag);
-            await trashNotesWithTag(tag, inScope, isNoteLocked);
-            mutateSettings((prev) => tagAfterScopedChange(prev, tag, null, usedElsewhere));
-            if (selectedTag === tag) {
-              setSelectedTag(null);
-              setView('all');
-            }
-            await refresh();
+            if (await writeTagged(movable, { kind: 'trash' },
+              eligible => trashNotesWithTag(tag, eligible, isNoteLocked)) === undefined) return;
+            await updateTagSettings(tag, null);
+            clearTagSelection(tag);
             void runSync();
           })();
         },
       });
     },
-    [activeNotes, inScope, isNoteLocked, usedOutside, mutateSettings, refresh, runSync, selectedTag]
+    [activeNotes, writeTagged, isNoteLocked, updateTagSettings, clearTagSelection, runSync]
   );
 
-  /**
-   * Create a new note pre-tagged with `rawTag`, then select it and
-   * focus the title. Tags in PrivacyNotes are just strings on notes -
-   * there's no separate "tag entity" - so "create a tag" means
-   * "create a note that carries this tag" and the sidebar picks it up
-   * automatically via tagCounts on next refresh. Normalizes the input
-   * the same way TagInput does (strip leading #, trim, lowercase).
-   * No-op on empty input. View switches to 'home' + selects the new
-   * tag so the user lands in the right filter.
-   */
+  // Tags live on notes, so creating a tag needs a note to carry it.
   async function handleCreateTag(rawTag: string) {
     // Use the shared normalizer so the sidebar honors the same rules as
     // TagInput in the note editor: lowercase, strip leading #, drop
@@ -252,14 +251,15 @@ export function useTagActions({
     // input would happily create 200-char tag strings that blow out
     // the layout.
     const tag = normalizeTag(rawTag);
+    const folderId = tag ? folderForNewItem() : null;
+    if (folderId === false) return;
     setCreatingTag(false);
     setNewTagDraft('');
     if (!tag) return;
     const previousId = selectedId;
-    const note = await createNote('', '', [tag], false, 'note', folderForNewItem());
-    const discarded = await discardIfEmpty(previousId);
-    if (discarded) await refresh();
-    else await refresh();
+    const note = await createNote('', '', [tag], false, 'note', folderId);
+    await discardIfEmpty(previousId);
+    await refresh();
     setView('home');
     setSelectedTag(tag);
     setSelectedFolder(null);

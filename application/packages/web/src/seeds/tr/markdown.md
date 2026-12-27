@@ -196,7 +196,7 @@ Bir nota **Ekle** > **Konum** ile bir yer koyun. Harita kendi sunucumuzdan gelir
 
 İkisinin de çubukta düğmesi var. Zincir web bağlantısı yapar. Köşeli parantezler not bağlantısı yapar: notlarınızı listeler, siz de kastettiğinizi seçersiniz. `[[` yazmak da aynı şeyi yapar.
 
-Bir not bağlantısının metni, notun başlığından farklı olabilir. Not başlığını, ardından dikey çizgiyi (|) ve sayfada görünmesini istediğiniz metni yazın.
+Bir not bağlantısının metni, notun başlığından farklı olabilir. Not başlığını, ardından dikey çizgiyi (|) ve sayfada görünmesini istediğiniz metni yazın: [[Notlarınız nasıl korunuyor|bu kelimeler]] o notu açar.
 
 Bir not bağlantısı, notu başlıklarından birinde de açabilir. Not başlığından sonra `#` yazın ve başlığı seçin: [[Notlarınız nasıl korunuyor#Anahtarınız kimde]] o notu anahtar bölümünde açar. Ana hattaki bir başlığın yanındaki bağlantı simgesi böyle bir bağlantıyı sizin için kopyalar.
 

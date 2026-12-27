@@ -3,16 +3,16 @@
  * chrome rather than reusing the encrypted sidebar, so nothing reachable here reads or
  * writes the encrypted store.
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MAC_DRAG_PROPS } from '../macTitlebar';
-import { ListNav } from '../notesView/ListNav';
-import { ListPrefsPopover } from '../ListPrefsPopover';
+import { ListNav, ListPrefsPopover } from '../notesView/ListNav';
 import { SearchCountStrip } from '../ListFilterChips';
+import { SearchHighlights } from '../search/Highlights';
 import MarkdownItem from './MarkdownItem';
 import { formatBytes } from '../formatBytes';
 import { useProgressiveReveal } from '../useProgressiveReveal';
-import { itemGridClass, routeItemClick, useScrollRestore } from '../itemList';
+import { itemGridClass, routeItemClick, suppressShiftTextSelection, useScrollRestore } from '../itemList';
 import { compareNotes } from '../notesViewUtils';
 import { keyText } from '../shortcutMatch';
 import { HoverLabel, IconButton, ListSearchInput, SelectionCountStrip, Spinner } from '../ui';
@@ -21,13 +21,17 @@ import { NewButton } from '../NewButton';
 import type { ListPrefs, ListPrefsStore } from '../listPrefs';
 import type { View } from '../views';
 import type { ContextMenuItem } from '../ContextMenu';
+import { findDraft } from './fileDraft';
 import { markdownSupport } from './capability';
 import { MarkdownDefaultAppPopover } from './MarkdownDefaultApp';
 import { useDefaultApp } from './defaultApp';
-import { forgetFolder, rememberFolder } from './folderMemory';
-import { adaptFile, entryToNote, isSupportedFile, isTextFile, readOpenedFile } from './adapter';
+import { signInStamp } from '../liveSignIn';
+import { scanPickedFolder } from './useFolderRestore';
+import { forgetFolder } from './folderMemory';
+import { entryToNote, isSupportedFile, isTextFile, readOpenedFile } from './adapter';
 import {
-  FileExistsError,
+  beginFolderRead,
+  createNumbered,
   hasRealPath,
   openFailedText,
   pickDirectory,
@@ -63,6 +67,7 @@ export function MarkdownListPane({
   onOpened,
   viewMode,
   onExplain,
+  cancelRestore,
   reopenName,
   onReopen,
   onContextMenu,
@@ -99,6 +104,7 @@ export function MarkdownListPane({
   onExplain: () => void;
   /** Remembered folder awaiting a click to re-grant permission or desktop scope. */
   reopenName: string | null;
+  cancelRestore?: () => (selected: boolean) => void;
   onReopen: () => void;
   /** Opens the app context menu at the pointer. */
   onContextMenu: (e: React.MouseEvent, items: ContextMenuItem[]) => void;
@@ -106,7 +112,7 @@ export function MarkdownListPane({
   onImportToNotes: (filename: string, raw: string) => void;
   onRequestDelete: (file: OpenedMarkdownFile) => void;
   /** Bulk actions over relative paths, resolved locally without exposing folder entries to the shell. */
-  onImportManyToNotes: (paths: string[]) => Promise<void>;
+  onImportManyToNotes: (paths: string[]) => Promise<void | { failed: string[]; missing: string[] }>;
   onRequestDeleteMany: (paths: string[]) => void;
 }) {
   const { t } = useTranslation('shell');
@@ -140,103 +146,105 @@ export function MarkdownListPane({
   const listPrefsButtonRef = useRef<HTMLButtonElement | null>(null);
   const defaultAppButtonRef = useRef<HTMLButtonElement | null>(null);
 
-  async function openRef(ref: OpenedFileRef) {
-    onOpened(await readOpenedFile(ref));
+  const batch = useRef(0);
+  useLayoutEffect(() => () => { batch.current++; }, [dir?.ref, dirFilter, tagFilter]);
+  const generation = useRef(0);
+  const invalidate = useCallback(() => { generation.current++; }, []);
+  useLayoutEffect(() => {
+    setError(null);
+    setBusy(false);
+    return invalidate;
+  }, [dir?.ref, opened?.ref, invalidate]);
+
+  function begin(busy = false) {
+    const request = ++generation.current;
+    const latest = beginFolderRead(dir?.ref);
+    setError(null);
+    setBusy(busy);
+    return () => request === generation.current && latest();
+  }
+
+  async function openRef(ref: OpenedFileRef, current = begin(), folder: OpenedMarkdownDir['ref'] | null = dir?.ref ?? null) {
+    try {
+      findDraft(ref, folder ?? undefined)?.pane?.flush();
+      const file = await readOpenedFile(ref);
+      if (current()) onOpened(folder ? { ...file, folder } : file);
+    } catch (err) {
+      if (current()) setError(openFailedText(t, err));
+    }
   }
 
   async function handleOpenFile() {
-    setError(null);
+    const current = begin();
     try {
-      const ref = await pickFile();
-      if (!ref) return; // canceled - not an error
-      // Validate extension explicitly because OS file pickers allow switching to "All files".
+      const finish = cancelRestore?.();
+      const ref = await pickFile().catch((err) => { finish?.(false); throw err; });
+      finish?.(!!ref);
+      if (!ref || !current()) return;
       if (!isSupportedFile(ref.name)) {
         setError(t('markdown.unsupportedFile'));
         return;
       }
-      await openRef(ref);
+      await openRef(ref, current, null);
     } catch (err) {
-      setError(openFailedText(t, err));
+      if (current()) setError(openFailedText(t, err));
     }
   }
 
-  /**
-   * Opens the OS directory picker directly; `MarkdownEmptyState` displays
-   * `MarkdownPitch` inline above the picker, and the `?` toolbar button opens
-   * the full reference card once a folder is loaded.
-   */
   async function handleOpenFolder() {
-    setError(null);
-    setBusy(true);
+    const current = begin(true);
+    const session = signInStamp();
     try {
-      const ref = await pickDirectory();
+      const finish = cancelRestore?.();
+      const ref = await pickDirectory().catch((err) => { finish?.(false); throw err; });
+      finish?.(!!ref);
       if (!ref) return;
-      if (ref.remember) void rememberFolder(ref.remember);
-      onDir({ ref, entries: await ref.scan() });
+      const next = await scanPickedFolder(ref, current, session);
+      if (!next || !current()) return;
+      onDir(next);
       onOpened(null);
       setFilter('');
       reveal.reset();
     } catch {
-      setError(t('markdown.openFailed'));
+      if (current()) setError(t('markdown.openFailed'));
     } finally {
-      setBusy(false);
+      if (current()) setBusy(false);
     }
   }
 
-  /** Creates a new untitled Markdown file in the active subfolder. */
   async function handleNew() {
     if (!dir) return;
-    setError(null);
-    setBusy(true);
+    const current = begin(true);
     const base = dirFilter ?? '';
-    const freeName = (entries: DirectoryEntry[]) => {
-      const taken = new Set(entries.map((e) => e.relPath));
-      let name = 'Untitled.md';
-      for (let i = 2; taken.has(`${base}${name}`); i++) name = `Untitled ${i}.md`;
-      return `${base}${name}`;
-    };
     try {
-      let entries = dir.entries;
-      try {
-        const ref = await dir.ref.createFile(freeName(entries), '');
-        onDir({ ref: dir.ref, entries: await dir.ref.scan() });
-        await openRef(ref);
-        return;
-      } catch (err) {
-        if (!(err instanceof FileExistsError)) throw err;
-        // Rescan once when an external file was created after the last scan snapshot.
-        entries = await dir.ref.scan();
-        onDir({ ref: dir.ref, entries });
-      }
-      const ref = await dir.ref.createFile(freeName(entries), '');
-      onDir({ ref: dir.ref, entries: await dir.ref.scan() });
-      await openRef(ref);
+      const ref = await createNumbered(
+        `${base}Untitled.md`, ' ', (path) => dir.ref.createFile(path, ''),
+        new Set(dir.entries.map((entry) => entry.relPath)),
+      );
+      const entries = await dir.ref.scan();
+      if (!current()) return;
+      onDir({ ref: dir.ref, entries });
+      await openRef(ref, current);
     } catch {
-      setError(t('markdown.createFailed'));
+      if (current()) setError(t('markdown.createFailed'));
     } finally {
-      setBusy(false);
+      if (current()) setBusy(false);
     }
   }
 
-  /**
-   * Rescans the folder while holding `busy` for at least one 600ms rotation
-   * concurrently with `scan()` so fast local scans still show visible feedback
-   * without delaying slower folders.
-   */
   async function handleRescan() {
     if (!dir) return;
-    setError(null);
-    setBusy(true);
+    const current = begin(true);
     try {
       const [entries] = await Promise.all([
         dir.ref.scan(),
         new Promise((resolve) => setTimeout(resolve, 600)),
       ]);
-      onDir({ ref: dir.ref, entries });
+      if (current()) onDir({ ref: dir.ref, entries });
     } catch {
-      setError(t('markdown.openFailed'));
+      if (current()) setError(t('markdown.openFailed'));
     } finally {
-      setBusy(false);
+      if (current()) setBusy(false);
     }
   }
 
@@ -272,9 +280,16 @@ export function MarkdownListPane({
         label: t('markdown.saveToNotes'),
         icon: <Lock />,
         onSelect: () => {
+          const request = generation.current;
           void (async () => {
-            const raw = await entry.ref.read();
-            onImportToNotes(entry.ref.name, raw);
+            try {
+              const draft = findDraft(entry.ref, dir?.ref);
+              draft?.pane?.flush();
+              const raw = draft?.raw ?? await entry.ref.read();
+              onImportToNotes(entry.ref.name, raw);
+            } catch (err) {
+              if (request === generation.current) setError(openFailedText(t, err));
+            }
           })();
         },
       },
@@ -284,15 +299,14 @@ export function MarkdownListPane({
         icon: <Trash />,
         destructive: true,
         onSelect: () => {
+          const current = begin();
           void (async () => {
-            const raw = await entry.ref.read();
-            onRequestDelete({
-              ref: entry.ref,
-              raw,
-              stamp: await entry.ref.stamp(),
-              adapted: adaptFile(entry.ref.name, raw),
-              reloadToken: 0,
-            });
+            try {
+              const file = await readOpenedFile(entry.ref);
+              if (current()) onRequestDelete({ ...file, folder: dir?.ref });
+            } catch (err) {
+              if (current()) setError(openFailedText(t, err));
+            }
           })();
         },
       },
@@ -323,6 +337,7 @@ export function MarkdownListPane({
 
   /** Toggle one path, syncing `selectionMode` when picking the first or dropping the last row. */
   function toggleSelected(relPath: string) {
+    begin();
     setSelected((prev) => {
       const next = new Set(prev);
       if (next.has(relPath)) next.delete(relPath); else next.add(relPath);
@@ -332,10 +347,15 @@ export function MarkdownListPane({
     lastPickedRef.current = relPath;
   }
 
-  /** Shift-click selects the span between the last pick and `relPath` in visible list order. */
+  /** Shift-click selects the span between the last pick (or the open file when
+   *  not yet selecting) and `relPath` in visible list order. */
   function rangeSelect(relPath: string) {
-    const anchor = lastPickedRef.current;
-    if (!anchor) { toggleSelected(relPath); return; }
+    begin();
+    const openPath = !selectionMode && opened
+      ? matches.find((m) => m.entry.ref.location === opened.ref.location)?.entry.relPath ?? null
+      : null;
+    const anchor = lastPickedRef.current ?? openPath;
+    if (!anchor || anchor === relPath) { toggleSelected(relPath); return; }
     const order = matches.map((m) => m.entry.relPath);
     const from = order.indexOf(anchor);
     const to = order.indexOf(relPath);
@@ -373,13 +393,14 @@ export function MarkdownListPane({
 
   /**
    * Changing the open folder location or rail filters clears selection so bulk
-   * actions never target hidden files; keyed on `dir?.ref.location` so rescans
+   * actions never target hidden files; keyed on `dir?.ref` so rescans
    * of the same folder preserve active selections.
    */
   useEffect(() => {
     if (selectionMode) exitSelection();
+    return cancelLongPress;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dir?.ref.location, dirFilter, tagFilter]);
+  }, [dir?.ref, dirFilter, tagFilter]);
 
   /** Formatted byte size once the background pass has stat'd the file. */
   const sizeOf = (entry: DirectoryEntry) => {
@@ -430,19 +451,19 @@ export function MarkdownListPane({
    * (`>= 768px`) in list mode, without re-selecting when filter typing hides
    * the open file.
    */
-  const autoOpenedFolderRef = useRef<string | null>(null);
+  const autoOpenedFolderRef = useRef<OpenedMarkdownDir['ref'] | null>(null);
   useEffect(() => {
     if (!dir) {
       autoOpenedFolderRef.current = null;
       return;
     }
     if (gridMode || opened) return;
-    if (autoOpenedFolderRef.current === dir.ref.location) return;
+    if (autoOpenedFolderRef.current === dir.ref) return;
     const first = matches[0];
     if (!first) return;
     if (typeof window !== 'undefined' && !window.matchMedia('(min-width: 768px)').matches) return;
-    autoOpenedFolderRef.current = dir.ref.location;
-    void openRef(first.entry.ref).catch((err) => setError(openFailedText(t, err)));
+    autoOpenedFolderRef.current = dir.ref;
+    void openRef(first.entry.ref);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dir, gridMode, opened, matches]);
 
@@ -467,7 +488,12 @@ export function MarkdownListPane({
               onClick={() => {
                 const paths = [...selected];
                 exitSelection();
-                void onImportManyToNotes(paths);
+                const request = ++batch.current;
+                void onImportManyToNotes(paths).then((result) => {
+                  if (request !== batch.current || !result?.failed.length) return;
+                  setSelected((prev) => new Set([...prev, ...result.failed]));
+                  setSelectionMode(true);
+                });
               }}
             >
               <Lock aria-hidden="true" />
@@ -541,7 +567,7 @@ export function MarkdownListPane({
             <IconButton
               label={t('markdown.closeFolder')}
               position="below"
-              onClick={() => { void forgetFolder(); onDir(null); onOpened(null); }}
+              onClick={() => { begin(); void forgetFolder(); onDir(null); onOpened(null); }}
               className="border border-divider bg-surface-2 hover:border-accent hover:!text-accent"
             >
               <X aria-hidden="true" />
@@ -653,8 +679,9 @@ export function MarkdownListPane({
             </p>
           ) : (
             // Plaintext files do not inherit vault tag colors or icons.
+            <SearchHighlights query="" title={filter}>
             <LooksContext.Provider value={NO_LOOKS}>
-            <ul className={itemGridClass(gridMode)}>
+            <ul className={itemGridClass(gridMode)} onMouseDown={suppressShiftTextSelection}>
               {matches.slice(0, reveal.visible).map(({ entry, note }) => (
                 <MarkdownItem
                   key={entry.relPath}
@@ -693,16 +720,17 @@ export function MarkdownListPane({
               ))}
             </ul>
             </LooksContext.Provider>
+            </SearchHighlights>
           )
         ) : opened ? (
-          <SingleFileCard opened={opened} onClose={() => onOpened(null)} onOpenFile={() => void handleOpenFile()} />
+          <SingleFileCard opened={opened} onClose={() => { begin(); onOpened(null); }} onOpenFile={() => void handleOpenFile()} />
         ) : (
           <MarkdownEmptyState
             support={support}
             error={error}
             busy={busy}
             reopenName={reopenName}
-            onReopen={onReopen}
+            onReopen={() => { begin(); onReopen(); }}
             onOpenFile={() => void handleOpenFile()}
             onOpenFolder={() => void handleOpenFolder()}
           />

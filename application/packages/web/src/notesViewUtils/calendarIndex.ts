@@ -1,7 +1,9 @@
+import { taskRevision } from '../tasks/standaloneProjection';
+import { currentSchedule } from '../tasks/standaloneSchedule';
 import type { LocalNote } from '../db';
 import type { SpaceId } from '../spaces';
 import type { Schedule } from '../schedule';
-import type { TaskReminder } from '../taskReminderSyntax';
+import type { TaskReminder, TaskSource } from '../taskReminderSyntax';
 import type { VaultDayAlert } from '../vaultExpiry';
 import type { DayEntry, DayIndex, DayKind } from './journalDates';
 import { traitsOf } from '../noteTypes';
@@ -29,6 +31,7 @@ function itemDayOf(n: LocalNote): string | null {
  *  inside its body, or a birthday or another labelled date on a contact its PIN
  *  does not guard. */
 export function isOnCalendar(n: LocalNote, isGated: (n: LocalNote) => boolean): boolean {
+  if (n.type === 'taskItem') return !isGated(n) && !!currentSchedule(n);
   if (n.type === 'template') return false;
   // Textless check-ins and passive Health Sync days show on Calendar through
   // the single calm wellness mark rather than spawning empty date chips.
@@ -73,6 +76,7 @@ export function calendarIndex(
   notes: readonly LocalNote[],
   opts: {
     titleOf: (n: LocalNote) => string;
+    tasksClosed?: boolean;
     isGated: (n: LocalNote) => boolean;
     /** The title of a contact date other than the birthday, from the contact's title and the row's label. */
     dateTitle?: (name: string, label: string) => string;
@@ -96,7 +100,7 @@ export function calendarIndex(
   type Placed = { n: LocalNote; s: Schedule; start: string };
   // A contact date: the label is null for the birthday, `born` its year when known.
   type Dated = { n: LocalNote; label: string | null; born?: number | null };
-  type DatedTask = { n: LocalNote; lineIdx: number; text: string; title: string; reminder: TaskReminder };
+  type DatedTask = { source?: TaskSource; n: LocalNote; lineIdx: number; text: string; title: string; reminder: TaskReminder };
   const byDay = new Map<string, Placed[]>();
   const tasksByDay = new Map<string, DatedTask[]>();
   const vaultByDay = new Map<string, LocalNote[]>();
@@ -133,10 +137,12 @@ export function calendarIndex(
       }
       continue;
     }
-    if (!hasStructuredBody(n.type) && !opts.isGated(n) && n.body && n.body.includes(':remind[')) {
-      for (const t of extractDatedOpenTasksFromBody(n.body)) {
-        const clean = stripToPlainText(t.text).trim() || opts.titleOf(n);
-        const entry: DatedTask = { n, lineIdx: t.lineIdx, text: t.text, title: clean, reminder: t.reminder };
+    if (!opts.tasksClosed && (n.type === 'taskItem' || !hasStructuredBody(n.type)) && !opts.isGated(n)) {
+      const current = currentSchedule(n);
+      const dated = current ? [current] : n.type === 'taskItem' ? [] : extractDatedOpenTasksFromBody(n.body);
+      for (const t of dated) {
+        const clean = current ? current.text : stripToPlainText(t.text).trim() || opts.titleOf(n);
+        const entry: DatedTask = { n, ...t, lineIdx: ('calendarKey' in t ? t.calendarKey : undefined) ?? t.lineIdx, title: clean };
         const start = t.reminder.start && t.reminder.start < t.reminder.day ? t.reminder.start : t.reminder.day;
         const spanDays = Math.min(366, dayNumber(t.reminder.day) - dayNumber(start));
         for (let i = 0; i <= spanDays; i++) {
@@ -147,6 +153,7 @@ export function calendarIndex(
         }
       }
     }
+    if (n.type === 'taskItem' || n.type === 'taskGroup') continue;
     const s = scheduleOfItem(n);
     if (!s) continue;
     const len = spanLength(s);
@@ -223,7 +230,7 @@ export function calendarIndex(
         if (feed) entry.feed = feed;
         return entry;
       }),
-      ...(tasksByDay.get(day) ?? []).map(({ n, lineIdx, text, title, reminder }): DayEntry & { at: string } => {
+      ...(tasksByDay.get(day) ?? []).map(({ n, lineIdx, text, title, reminder, source }): DayEntry & { at: string } => {
         const hasSpan = Boolean(reminder.start && reminder.start < reminder.day);
         const sameDayAlert = Boolean(reminder.time && (!reminder.alertDay || reminder.alertDay === day));
         return {
@@ -236,6 +243,8 @@ export function calendarIndex(
           folderId: n.folderId ?? null,
           taskLine: lineIdx,
           taskText: text,
+          ...(n.type === 'taskItem' ? { taskRevision: taskRevision(n) } : {}),
+          ...(source ? { taskSource: source } : {}),
           ...(hasSpan ? { span: { start: reminder.start!, end: reminder.day } } : {}),
           ...(reminder.time ? { alerted: true as const, ...(!hasSpan && sameDayAlert ? { time: reminder.time } : {}) } : {}),
           ...(reminder.repeat ? { repeating: true as const } : {}),
@@ -278,9 +287,11 @@ export function calendarIndex(
     cache.set(day, entries);
     return entries;
   };
+  let dated: readonly string[] | null = null;
   return {
     has: (day) => byDay.has(day) || tasksByDay.has(day) || vaultByDay.has(day) || contactDatesOn(day).length > 0 || seriesOn(day).length > 0,
     entriesOf,
+    datedDays: () => (dated ??= [...new Set([...byDay.keys(), ...tasksByDay.keys(), ...vaultByDay.keys()])]),
   };
 }
 

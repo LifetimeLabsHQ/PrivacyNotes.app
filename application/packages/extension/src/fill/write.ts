@@ -3,6 +3,9 @@
  * events, the value through the browser's own setter (intact in the isolated
  * world), then `input` and `change`. Only the value stays in the page.
  */
+import { recordTrustedInputValue } from '../saveCapture';
+import type { DestinationGuard } from './destinations';
+import { documentView } from './nativeDom';
 import { isUsable, isVisible, type Box, type FormControl } from './read';
 import { fold } from './text';
 
@@ -14,58 +17,42 @@ const turn = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0
 
 const bubbles = { bubbles: true, cancelable: true, composed: true };
 
-function setValue(el: HTMLInputElement, value: string): void {
-  const view = el.ownerDocument.defaultView;
-  const setter = view && Object.getOwnPropertyDescriptor((view as unknown as { HTMLInputElement: typeof HTMLInputElement }).HTMLInputElement.prototype, 'value')?.set;
-  if (setter) setter.call(el, value);
-  else el.value = value;
-}
-
-function setTextareaValue(el: HTMLTextAreaElement, value: string): void {
-  const view = el.ownerDocument.defaultView;
-  const setter = view && Object.getOwnPropertyDescriptor((view as unknown as { HTMLTextAreaElement: typeof HTMLTextAreaElement }).HTMLTextAreaElement.prototype, 'value')?.set;
-  if (setter) setter.call(el, value);
-  else el.value = value;
-}
-
-function setSelectValue(el: HTMLSelectElement, value: string): void {
-  const view = el.ownerDocument.defaultView;
-  const setter = view && Object.getOwnPropertyDescriptor((view as unknown as { HTMLSelectElement: typeof HTMLSelectElement }).HTMLSelectElement.prototype, 'value')?.set;
-  if (setter) setter.call(el, value);
-  else el.value = value;
-}
+const inputSetter = Object.getOwnPropertyDescriptor(globalThis.HTMLInputElement?.prototype ?? {}, 'value')?.set;
+const textareaSetter = Object.getOwnPropertyDescriptor(globalThis.HTMLTextAreaElement?.prototype ?? {}, 'value')?.set;
+const selectSetter = Object.getOwnPropertyDescriptor(globalThis.HTMLSelectElement?.prototype ?? {}, 'value')?.set;
 
 function send(el: FormControl, event: Event): void {
   el.dispatchEvent(event);
 }
 
-function typed(el: HTMLInputElement, value: string): void {
-  const key = value.length === 1 ? value : 'Unidentified';
-  const keyInit: KeyboardEventInit = value.length === 1 && /^\d$/.test(value) ? { ...bubbles, key, code: `Digit${value}` } : { ...bubbles, key };
-  send(el, new KeyboardEvent('keydown', keyInit));
-  send(el, new InputEvent('beforeinput', { ...bubbles, inputType: 'insertText', data: value }));
-  send(el, new KeyboardEvent('keypress', keyInit));
-  setValue(el, value);
+function typed(el: HTMLInputElement | HTMLTextAreaElement, value: string, type: string, guard?: DestinationGuard): WriteResult | null {
+  const single = el.localName === 'input' && value.length === 1;
+  const key = single ? value : 'Unidentified';
+  const keyInit: KeyboardEventInit = single && /^\d$/.test(value) ? { ...bubbles, key, code: `Digit${value}` } : { ...bubbles, key };
+  // A form can replace or disable controls in any of these handlers.
+  for (const event of [
+    new KeyboardEvent('keydown', keyInit),
+    new InputEvent('beforeinput', { ...bubbles, inputType: 'insertText', data: value }),
+    new KeyboardEvent('keypress', keyInit),
+  ]) {
+    const problem = recheck(el, type, value, guard);
+    if (problem) return problem;
+    send(el, event);
+  }
+  const problem = recheck(el, type, value, guard);
+  if (problem) return problem;
+  const setter = el.localName === 'input' ? inputSetter : textareaSetter;
+  setter?.call(el, value);
   send(el, new InputEvent('input', { ...bubbles, cancelable: false, inputType: 'insertText', data: value }));
   send(el, new KeyboardEvent('keyup', keyInit));
   send(el, new Event('change', { bubbles: true, composed: true }));
-}
-
-function typedTextarea(el: HTMLTextAreaElement, value: string): void {
-  const keyInit: KeyboardEventInit = { ...bubbles, key: 'Unidentified' };
-  send(el, new KeyboardEvent('keydown', keyInit));
-  send(el, new InputEvent('beforeinput', { ...bubbles, inputType: 'insertText', data: value }));
-  send(el, new KeyboardEvent('keypress', keyInit));
-  setTextareaValue(el, value);
-  send(el, new InputEvent('input', { ...bubbles, cancelable: false, inputType: 'insertText', data: value }));
-  send(el, new KeyboardEvent('keyup', keyInit));
-  send(el, new Event('change', { bubbles: true, composed: true }));
+  return null;
 }
 
 /** A soft ring for a moment, so the person sees what was filled. An
  *  animation, not a style: nothing stays on the element. */
 function mark(el: FormControl): void {
-  const view = el.ownerDocument.defaultView;
+  const view = documentView(el.ownerDocument);
   if (typeof el.animate !== 'function' || view?.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
   try {
     el.animate(
@@ -107,8 +94,8 @@ function samePhone(shown: string, phone: string): boolean {
 /** After the scroll, the centre of the field's box lies inside its window. A
  *  field still outside (`position: fixed` far to the right or below) is one
  *  nobody can see, and the probe's on-top test skipped it. */
-function centreInWindow(el: FormControl, box: Box): boolean {
-  const view = el.ownerDocument.defaultView;
+export function centreInWindow(el: Element, box: Box): boolean {
+  const view = documentView(el.ownerDocument);
   if (!view) return false;
   const x = box.x + box.width / 2;
   const y = box.y + box.height / 2;
@@ -128,15 +115,15 @@ function ensureReady(el: FormControl): boolean {
   return true;
 }
 
-export type FieldMatchMode = boolean | 'formatted' | 'phone';
-
-/** Shared isolated-world value provenance map (`element -> last trusted/filled value`).
- *  Unreachable from MAIN-world page scripts; prevents post-keystroke `.value` swaps. */
-function recordTrustedValue(el: HTMLInputElement): void {
-  const g = globalThis as { __pnTrustedValues?: WeakMap<HTMLInputElement, string> };
-  const map = (g.__pnTrustedValues ??= new WeakMap<HTMLInputElement, string>());
-  map.set(el, el.value);
+function recheck(el: FormControl, type: string, value: string, guard?: DestinationGuard): WriteResult | null {
+  if (!ensureReady(el)) return 'readonly';
+  if (guard && !guard(el)) return 'refused';
+  if (el.type !== type) return 'refused';
+  if ('maxLength' in el && el.maxLength >= 0 && el.maxLength < value.length) return 'tooLong';
+  return null;
 }
+
+export type FieldMatchMode = boolean | 'formatted' | 'phone' | 'password';
 
 /**
  * Write `value` into `el`. A password is never cut to fit, a field a person
@@ -144,36 +131,48 @@ function recordTrustedValue(el: HTMLInputElement): void {
  * value is left alone. A username and a password stand in the field letter
  * for letter; a `code` or formatted identity field may keep the page's grouping.
  */
-export async function writeField(el: HTMLInputElement, value: string, mode: FieldMatchMode = false): Promise<WriteResult> {
+export function writeField(el: HTMLInputElement, value: string, mode: FieldMatchMode = false, guard?: DestinationGuard): Promise<WriteResult> {
+  return writeText(el, value, mode, guard);
+}
+
+async function writeText(
+  el: HTMLInputElement | HTMLTextAreaElement, value: string, mode: FieldMatchMode, guard?: DestinationGuard,
+): Promise<WriteResult> {
+  const input = el.localName === 'input' ? el as HTMLInputElement : null;
   const holds = (): boolean =>
     el.value === value ||
     ((mode === true || mode === 'formatted') && sameCode(el.value, value)) ||
     (mode === 'phone' && (sameCode(el.value, value) || samePhone(el.value, value)));
   if (!ensureReady(el)) return 'readonly';
+  if (guard && !guard(el)) return 'refused';
   if (holds()) {
-    recordTrustedValue(el);
+    if (input) recordTrustedInputValue(input, mode === 'password');
     return 'same';
   }
+  const type = el.type;
   if (el.maxLength >= 0 && el.maxLength < value.length) return 'tooLong';
-  if (el.type === 'number' && !/^\d+$/.test(value)) return 'refused';
+  if (input && el.type === 'number' && !/^\d+$/.test(value)) return 'refused';
 
   el.click?.();
   focusField(el);
   // One empty turn: a page built on promises settles its focus handlers.
   await Promise.resolve();
-  typed(el, value);
+  const problem = typed(el, value, type, guard);
+  if (problem) return problem;
   if (!holds()) {
     // A field that formats what it gets on a timer.
     await turn();
     if (!holds()) {
-      setValue(el, value);
+      const retryProblem = recheck(el, type, value, guard);
+      if (retryProblem) return retryProblem;
+      (input ? inputSetter : textareaSetter)?.call(el, value);
       send(el, new InputEvent('input', { bubbles: true, composed: true, inputType: 'insertText', data: value }));
       send(el, new Event('change', { bubbles: true, composed: true }));
     }
     if (!holds()) return 'refused';
   }
   mark(el);
-  recordTrustedValue(el);
+  if (input) recordTrustedInputValue(input, mode === 'password');
   return 'written';
 }
 
@@ -182,7 +181,7 @@ export async function writeField(el: HTMLInputElement, value: string, mode: Fiel
  * whole code on the first box and spread it themselves; a box that then holds
  * the wrong digit is written on its own.
  */
-export async function writeBoxes(boxes: readonly HTMLInputElement[], code: string): Promise<WriteResult> {
+export async function writeBoxes(boxes: readonly HTMLInputElement[], code: string, guard?: DestinationGuard): Promise<WriteResult> {
   const first = boxes[0];
   if (!first || boxes.length !== code.length) return 'refused';
   if (boxes.some((b) => !b.isConnected || !isUsable(b))) return 'readonly';
@@ -196,8 +195,10 @@ export async function writeBoxes(boxes: readonly HTMLInputElement[], code: strin
   }
   if (boxes.every((b, i) => b.value === code[i])) return 'same';
 
+  const types = boxes.map((box) => box.type);
   focusField(first);
   await Promise.resolve();
+  if (boxes.some((box, i) => recheck(box, types[i]!, code[i]!, guard) !== null)) return 'readonly';
   if (typeof ClipboardEvent === 'function' && typeof DataTransfer === 'function') {
     try {
       const data = new DataTransfer();
@@ -214,7 +215,8 @@ export async function writeBoxes(boxes: readonly HTMLInputElement[], code: strin
     box.click?.();
     focusField(box);
     await Promise.resolve();
-    typed(box, digit);
+    const problem = typed(box, digit, types[i]!, guard);
+    if (problem) return problem;
     await turn();
   }
   if (!boxes.every((b, i) => b.value === code[i])) return 'refused';
@@ -223,26 +225,8 @@ export async function writeBoxes(boxes: readonly HTMLInputElement[], code: strin
 }
 
 /** Write `value` into a `<textarea>` using the browser's native setter and input events. */
-export async function writeTextarea(el: HTMLTextAreaElement, value: string): Promise<WriteResult> {
-  if (!ensureReady(el)) return 'readonly';
-  if (el.value === value) return 'same';
-  if (el.maxLength >= 0 && el.maxLength < value.length) return 'tooLong';
-
-  el.click?.();
-  focusField(el);
-  await Promise.resolve();
-  typedTextarea(el, value);
-  if (el.value !== value) {
-    await turn();
-    if (el.value !== value) {
-      setTextareaValue(el, value);
-      send(el, new InputEvent('input', { bubbles: true, composed: true, inputType: 'insertText', data: value }));
-      send(el, new Event('change', { bubbles: true, composed: true }));
-    }
-    if (el.value !== value) return 'refused';
-  }
-  mark(el);
-  return 'written';
+export function writeTextarea(el: HTMLTextAreaElement, value: string, guard?: DestinationGuard): Promise<WriteResult> {
+  return writeText(el, value, false, guard);
 }
 
 const cleanOption = (text: string): string =>
@@ -306,22 +290,32 @@ function matchSelectOption(el: HTMLSelectElement, value: string, aliases: readon
 }
 
 /** Pick the matching `<option>` of a `<select>` and notify frameworks with `input` + `change`. */
-export async function writeSelect(el: HTMLSelectElement, value: string, aliases: readonly string[] = []): Promise<WriteResult> {
+export async function writeSelect(el: HTMLSelectElement, value: string, aliases: readonly string[] = [], guard?: DestinationGuard): Promise<WriteResult> {
   if (!ensureReady(el)) return 'readonly';
-  const match = matchSelectOption(el, value, aliases);
+  if (guard && !guard(el)) return 'refused';
+  const type = el.type;
+  let match = matchSelectOption(el, value, aliases);
   if (!match) return 'refused';
   if (el.value === match.value && el.selectedIndex === match.index) return 'same';
 
   focusField(el);
   await Promise.resolve();
-  setSelectValue(el, match.value);
+  const problem = recheck(el, type, match.value, guard);
+  if (problem) return problem;
+  match = matchSelectOption(el, value, aliases);
+  if (!match) return 'refused';
+  selectSetter?.call(el, match.value);
   if (el.value !== match.value) match.selected = true;
   send(el, new Event('input', { bubbles: true, composed: true }));
   send(el, new Event('change', { bubbles: true, composed: true }));
   if (el.value !== match.value) {
     await turn();
     if (el.value !== match.value) {
-      setSelectValue(el, match.value);
+      const retryProblem = recheck(el, type, match.value, guard);
+      if (retryProblem) return retryProblem;
+      match = matchSelectOption(el, value, aliases);
+      if (!match) return 'refused';
+      selectSetter?.call(el, match.value);
       send(el, new Event('input', { bubbles: true, composed: true }));
       send(el, new Event('change', { bubbles: true, composed: true }));
     }
@@ -347,24 +341,29 @@ function formatDateForHint(isoDay: string, hint: string): string {
 }
 
 /** Write an ISO date (`YYYY-MM-DD`) into `<input type="date">` or a text date input. */
-export async function writeDate(el: HTMLInputElement, isoDay: string, hint = ''): Promise<WriteResult> {
+export async function writeDate(el: HTMLInputElement, isoDay: string, hint = '', guard?: DestinationGuard): Promise<WriteResult> {
   const clean = isoDay.trim();
   if (!/^\d{4}-\d{2}-\d{2}$/.test(clean)) return 'refused';
-  if (el.type !== 'date') return writeField(el, formatDateForHint(clean, hint), 'formatted');
+  if (el.type !== 'date') return writeField(el, formatDateForHint(clean, hint), 'formatted', guard);
 
   if (!ensureReady(el)) return 'readonly';
+  if (guard && !guard(el)) return 'refused';
   if (el.value === clean) return 'same';
 
   el.click?.();
   focusField(el);
   await Promise.resolve();
-  setValue(el, clean);
+  const problem = recheck(el, 'date', clean, guard);
+  if (problem) return problem;
+  inputSetter?.call(el, clean);
   send(el, new Event('input', { bubbles: true, composed: true }));
   send(el, new Event('change', { bubbles: true, composed: true }));
   if (el.value !== clean) {
     await turn();
     if (el.value !== clean) {
-      setValue(el, clean);
+      const retryProblem = recheck(el, 'date', clean, guard);
+      if (retryProblem) return retryProblem;
+      inputSetter?.call(el, clean);
       send(el, new Event('input', { bubbles: true, composed: true }));
       send(el, new Event('change', { bubbles: true, composed: true }));
     }

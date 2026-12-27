@@ -1,3 +1,4 @@
+import { useEventSaveGuard, type EventDestination } from './useEventSaveGuard';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useSaveHotkey } from './useSaveHotkey';
 import { useTranslation } from 'react-i18next';
@@ -31,7 +32,8 @@ import { MonthGrid } from './MonthGrid';
 import { TimeInput } from './TimeInput';
 import { AlertsView, CustomRepeat, type MenuUi } from './ScheduleView';
 import { typeGlyph } from './NoteRow';
-import { renderMarkdownSafe } from './markdownRender';
+import { NotesText } from './detailPane';
+import { noteLinkTargets } from './noteLinks';
 import { formatDay } from './intlFormat';
 import { isImeComposing } from './imeComposing';
 import { entryDayOf, journalDateOf, type DayIndex } from './notesViewUtils';
@@ -74,12 +76,13 @@ export type CalendarCreateDraft = {
   repeat?: Repeat;
   alerts: Alert[];
   folderId: string | null;
+  inheritFolder?: boolean;
   color: LookColor | null;
 };
 
 export type CalendarModalState =
-  | { mode: 'create'; day: string; time?: string; timeEnd?: string }
-  | { mode: 'edit'; id: string; occurrence?: string };
+  | { mode: 'create'; day: string; folderId?: string | null; time?: string; timeEnd?: string; onCreated?: (id: string) => void }
+  | { mode: 'edit'; id: string; occurrence?: string; wasRepeating?: boolean };
 
 type DraftSchedule = {
   day: string;
@@ -97,11 +100,13 @@ export function buildCalendarScheduleEdit(
   before: Schedule | null,
   anchorDay: string,
   after: DraftSchedule,
+  liveDay = anchorDay,
 ): ScheduleEdit | null {
   const edit: ScheduleEdit = {};
   let changed = false;
 
-  const shiftDays = dayNumber(after.day) - dayNumber(anchorDay);
+  const targetDay = after.day === anchorDay ? liveDay : after.day;
+  const shiftDays = dayNumber(targetDay) - dayNumber(liveDay);
   if (shiftDays !== 0) {
     edit.shiftDays = shiftDays;
     changed = true;
@@ -111,7 +116,7 @@ export function buildCalendarScheduleEdit(
   const shiftedPrevEnd = prevLen > 0 ? shiftDay(after.day, prevLen) : null;
   const nextEnd = after.end && after.end > after.day ? after.end : null;
   if (nextEnd !== shiftedPrevEnd) {
-    edit.end = nextEnd;
+    edit.end = nextEnd && shiftDay(targetDay, dayNumber(nextEnd) - dayNumber(after.day));
     changed = true;
   }
 
@@ -130,7 +135,7 @@ export function buildCalendarScheduleEdit(
       edit.time = after.time ?? null;
       changed = true;
     }
-    if ((after.timeEnd ?? null) !== (before?.timeEnd ?? null)) {
+    if ((after.timeEnd ?? null) !== (before?.timeEnd ?? null) || (after.timeEnd && edit.time !== undefined)) {
       edit.timeEnd = after.timeEnd ?? null;
       changed = true;
     }
@@ -163,7 +168,7 @@ export function buildCalendarScheduleEdit(
 /** True when a note body is short plain text safe to edit in the compact
  *  textarea without losing rich markdown blocks (images, tables, code, tasks). */
 export function isPlainEditableBody(body: string): boolean {
-  if (body.length > 2000) return false;
+  if (body.length > 2000 || noteLinkTargets(body).length) return false;
   if (!body.trim()) return true;
   return !/!\[|```|^\s*[-*]\s+\[[ xX]\]|^\s*\|.+\|\s*$|</m.test(body);
 }
@@ -206,11 +211,13 @@ const POPOVER_MENU_UI: MenuUi = {
 
 const GROUP_CARD = 'rounded-lg border border-divider bg-surface-1/50 divide-y divide-divider overflow-hidden';
 const DETAIL_ROW = 'w-full flex items-center gap-2.5 px-3 py-2 text-compact text-start hover:bg-pn/5 transition';
-const DATE_BOX = 'h-8 px-2.5 rounded-md border border-divider bg-track text-compact whitespace-nowrap transition hover:border-accent/60';
+const DATE_CARET = <CaretRight aria-hidden="true" className="shrink-0 text-pn-muted" />;
 // No `pe-6` here: `TimeInput` adds `pe-6` only for the desktop caret and uses
 // a native `<input type="time">` with no caret on phones.
 const TIME_BOX =
   'w-[6.75rem] h-8 rounded-md border border-divider bg-track ps-2.5 pe-2 text-compact font-medium text-pn tabular-nums focus:border-accent outline-none';
+
+type EventContent = Partial<Pick<LocalNote, 'title' | 'body' | 'folderId'>>;
 
 type Props = {
   state: CalendarModalState;
@@ -229,20 +236,18 @@ type Props = {
   onUpgrade: () => void;
   onClose: () => void;
   /** Create a new event. `openEditor` switches to the full editor. */
-  onCreate: (draft: CalendarCreateDraft, opts: { openEditor: boolean }) => Promise<void> | void;
+  onCreate: (draft: CalendarCreateDraft, opts: { openEditor: boolean }) => Promise<boolean | void> | void;
   /** Update title, plain body, and/or folder of an existing event in place. */
-  onSaveContent: (
-    id: string,
-    patch: { title?: string; body?: string; folderId?: string | null },
-  ) => Promise<void> | void;
+  onSaveContent: (id: string, patch: EventContent) => Promise<boolean>;
   /** Update the event's own calendar color. */
   onSetColor?: (id: string, color: LookColor | null) => void;
   /** Apply a schedule edit through the calendar's series-aware handler. */
-  onEditSchedule: (id: string, occurrence: string | undefined, edit: ScheduleEdit) => void;
+  onEditSchedule: (id: string, occurrence: string | undefined, edit: ScheduleEdit, content?: EventContent) => Promise<boolean | LocalNote>;
   /** Delete an event (series-aware for repeating events). */
-  onDeleteEvent: (item: LocalNote, occurrence: string | undefined) => void;
+  onDeleteEvent: (item: LocalNote, occurrence: string | undefined, wasRepeating: boolean) => void;
+  onOpenNoteLink?: (target: string, sourceNoteId: string) => void;
   /** Open the existing event in the full editor pane. */
-  onOpenFull: (id: string, occurrence?: string) => void;
+  onOpenFull: (id: string, occurrence?: string, copy?: LocalNote) => void;
 };
 
 export default function CalendarEventModal({
@@ -263,6 +268,7 @@ export default function CalendarEventModal({
   onEditSchedule,
   onDeleteEvent,
   onOpenFull,
+  onOpenNoteLink,
 }: Props) {
   if (state.mode === 'create') {
     return (
@@ -270,6 +276,7 @@ export default function CalendarEventModal({
         key={`create|${state.day}|${state.time ?? ''}|${state.timeEnd ?? ''}`}
         mode="create"
         initialDay={state.day}
+        initialFolderId={state.folderId}
         initialTime={state.time}
         initialTimeEnd={state.timeEnd}
         initialColor={null}
@@ -312,6 +319,7 @@ export default function CalendarEventModal({
       onEditSchedule={onEditSchedule}
       onDeleteEvent={onDeleteEvent}
       onOpenFull={onOpenFull}
+      onOpenNoteLink={onOpenNoteLink}
     />
   );
 }
@@ -321,6 +329,7 @@ function EventForm({
   item,
   occurrence,
   initialDay,
+  initialFolderId,
   initialTime,
   initialTimeEnd,
   initialColor,
@@ -338,28 +347,18 @@ function EventForm({
   onEditSchedule,
   onDeleteEvent,
   onOpenFull,
-}: {
+  onOpenNoteLink,
+}: Omit<Props, 'state' | 'item' | 'initialColor' | 'folders' | 'foldersUnlocked'> & {
   mode: 'create' | 'edit';
   item?: LocalNote;
   occurrence?: string;
   initialDay?: string;
+  initialFolderId?: string | null;
   initialTime?: string;
   initialTimeEnd?: string;
   initialColor: LookColor | null;
   folders: readonly CalendarFolderChoice[];
   foldersUnlocked: boolean;
-  calendarDays: DayIndex;
-  calendarDefaults: { timed: Alert[]; allDay: Alert[] };
-  isPro: boolean;
-  alertsUnlocked: boolean;
-  onUpgrade: () => void;
-  onClose: () => void;
-  onCreate: Props['onCreate'];
-  onSaveContent: Props['onSaveContent'];
-  onSetColor?: Props['onSetColor'];
-  onEditSchedule: Props['onEditSchedule'];
-  onDeleteEvent: Props['onDeleteEvent'];
-  onOpenFull: Props['onOpenFull'];
 }) {
   const { t } = useTranslation(['shell', 'notes', 'editor', 'common']);
   const sched = useMemo(
@@ -380,6 +379,8 @@ function EventForm({
   const anchorEnd = spanLen > 0 ? shiftDay(anchorDay, spanLen) : null;
   const fallback = useMemo(() => defaultEventTimes(), []);
 
+  // The keyed form keeps its draft while live props advance. Compare with the same opening revision.
+  const [opening] = useState(() => ({ item, sched, anchorDay, initialColor }));
   const [title, setTitle] = useState(item?.title ?? '');
   const bodyTextareaRef = useRef<HTMLTextAreaElement | null>(null);
   const [body, setBody] = useState(item?.body ?? '');
@@ -400,10 +401,11 @@ function EventForm({
   // Remember each mode's alerts so toggling All day ON then OFF never wipes a saved reminder.
   const stashedAlertsRef = useRef<{ timed?: Alert[]; allDay?: Alert[] }>({});
   const [color, setColor] = useState<LookColor | null>(initialColor);
-  const [folderId, setFolderId] = useState<string | null>(item?.folderId ?? null);
+  const [folderChoice, setFolderId] = useState<string | null>();
+  const folderId = folderChoice === undefined ? opening.item?.folderId ?? initialFolderId ?? null : folderChoice;
   const [saving, setSaving] = useState(false);
   // Mod+Enter saves, as in the Vault and contact forms.
-  const saveKeys = useSaveHotkey(!saving, () => void save(false), true);
+  const saveKeys = useSaveHotkey(!saving, () => void save('close'), true);
 
   const [picker, setPicker] = useState<'day' | 'end' | 'repeat' | 'alerts' | 'color' | 'folder' | null>(null);
   const [repeatCustom, setRepeatCustom] = useState(false);
@@ -414,20 +416,17 @@ function EventForm({
   const colorBtnRef = useRef<HTMLButtonElement>(null);
   const folderBtnRef = useRef<HTMLButtonElement>(null);
 
-  const plainBody = useMemo(() => (item ? isPlainEditableBody(item.body) : true), [item]);
+  const plainBody = !opening.item || isPlainEditableBody(opening.item.body);
   useLayoutEffect(() => {
     const el = bodyTextareaRef.current;
     if (!el) return;
     el.style.height = 'auto';
     el.style.height = `${Math.max(72, el.scrollHeight)}px`;
   }, [body, plainBody]);
-  const richPreviewHtml = useMemo(
-    () => (item && !plainBody && item.body.trim() ? renderMarkdownSafe(item.body) : ''),
-    [item, plainBody],
-  );
   const glyph = typeGlyph('event');
   const EventIcon = glyph.Icon;
   const showPro = !isPro;
+  const shownEnd = end ?? (!allDay && time && timeEnd && timeEnd < time ? shiftDay(day, 1) : null);
   const length = !allDay ? formatDuration(time, timeEnd) : '';
   const presets = useMemo(() => repeatPresets(day), [day]);
   const chosenFolder = folderId ? folders.find((f) => f.id === folderId) : null;
@@ -452,39 +451,32 @@ function EventForm({
       setAlerts(newEventAlerts(isPro, calendarDefaults, !nextAllDay));
       return;
     }
-    if (alerts.length > 0) {
-      if (nextAllDay) {
-        const defaultAt = calendarDefaults.allDay.find((a): a is { days: number; at: string } => 'days' in a)?.at ?? '09:00';
-        const seen = new Set<string>();
-        const converted: Alert[] = [];
-        for (const a of alerts) {
-          const next: Alert = 'before' in a
-            ? { days: Math.max(0, Math.round(a.before / 1440)), at: defaultAt }
-            : a;
-          const k = JSON.stringify(next);
-          if (!seen.has(k)) { seen.add(k); converted.push(next); }
-        }
-        setAlerts(converted);
-      } else {
-        // Keep specific-date alerts ('on') and timed alerts ('before'); convert all-day ('days') to minutes before.
-        const seen = new Set<string>();
-        const converted: Alert[] = [];
-        for (const a of alerts) {
-          const next: Alert = 'days' in a ? { before: a.days * 1440 } : a;
-          const k = JSON.stringify(next);
-          if (!seen.has(k)) { seen.add(k); converted.push(next); }
-        }
-        setAlerts(converted);
+    if (!alerts.length) return;
+    const defaultAt = nextAllDay
+      ? calendarDefaults.allDay.find((a): a is { days: number; at: string } => 'days' in a)?.at ?? '09:00'
+      : undefined;
+    const seen = new Set<string>();
+    const converted: Alert[] = [];
+    for (const a of alerts) {
+      let next: Alert = a;
+      if (defaultAt !== undefined && 'before' in a) {
+        next = { days: Math.max(0, Math.round(a.before / 1440)), at: defaultAt };
+      } else if (!nextAllDay && 'days' in a) {
+        next = { before: a.days * 1440 };
       }
+      const k = JSON.stringify(next);
+      if (!seen.has(k)) { seen.add(k); converted.push(next); }
     }
+    setAlerts(converted);
   }
 
-  async function save(openEditor: boolean) {
-    if (saving) return;
+  const { check, prompt } = useEventSaveGuard(item, sched, anchorDay, anchorEnd, initialColor, save);
+  async function save(destination: EventDestination, confirmed?: string) {
+    if (saving || !check(destination, confirmed, { title, body, folderId, color, day, end, allDay, time, timeEnd, repeat, alerts })) return;
     setSaving(true);
     try {
       if (mode === 'create') {
-        await onCreate(
+        const created = await onCreate(
           {
             title: title.trim(),
             body,
@@ -494,44 +486,47 @@ function EventForm({
             ...(repeat ? { repeat } : {}),
             alerts: alertsUnlocked ? alerts : [],
             folderId,
+            ...(folderChoice === undefined && !initialFolderId ? { inheritFolder: true } : {}),
             color,
           },
-          { openEditor },
+          { openEditor: destination === 'editor' },
         );
-        onClose();
+        if (created !== false) onClose();
         return;
       }
 
-      if (!item) return;
+      if (!item || !opening.item || (occurrence && !!opening.sched?.repeat !== !!sched?.repeat)) return;
       const nextTitle = title.trim();
-      const titleChanged = nextTitle !== item.title;
-      const bodyChanged = plainBody && body !== item.body;
-      const folderChanged = folderId !== (item.folderId ?? null);
-      if (titleChanged || bodyChanged || folderChanged) {
-        await onSaveContent(item.id, {
-          ...(titleChanged ? { title: nextTitle } : {}),
-          ...(bodyChanged ? { body } : {}),
-          ...(folderChanged ? { folderId } : {}),
-        });
-      }
-      if (onSetColor && color !== initialColor) {
-        onSetColor(item.id, color);
-      }
-      const schedEdit = buildCalendarScheduleEdit(sched, anchorDay, {
+      const titleChanged = nextTitle !== opening.item.title.trim();
+      const bodyChanged = plainBody && body !== opening.item.body;
+      if (item.locked === 1 && (titleChanged || bodyChanged)) return;
+      const folderChanged = folderId !== (opening.item.folderId ?? null);
+      const content = titleChanged || bodyChanged || folderChanged ? {
+        ...(titleChanged ? { title: nextTitle } : {}),
+        ...(bodyChanged ? { body } : {}),
+        ...(folderChanged ? { folderId } : {}),
+      } : undefined;
+      const schedEdit = buildCalendarScheduleEdit(opening.sched, opening.anchorDay, {
         day,
         end,
         allDay,
         time: allDay ? undefined : time,
         timeEnd: allDay ? undefined : timeEnd,
         repeat,
-        alerts: alertsUnlocked ? alerts : sched?.alerts ?? [],
-      });
+        alerts: alertsUnlocked ? alerts : opening.sched?.alerts ?? [],
+      }, anchorDay);
+      const result = schedEdit ? await onEditSchedule(item.id, occurrence, schedEdit, content)
+        : content ? await onSaveContent(item.id, content) : true;
+      if (result === false) return;
+      const copy = typeof result === 'object' ? result : undefined;
+      const target = copy?.id ?? item.id;
+      if (color !== opening.initialColor) onSetColor?.(target, color);
       onClose();
-      if (openEditor) {
-        if (schedEdit && !sched?.repeat) onEditSchedule(item.id, occurrence, schedEdit);
-        onOpenFull(item.id, occurrence);
-      } else if (schedEdit) {
-        onEditSchedule(item.id, occurrence, schedEdit);
+      if (typeof destination === 'object') {
+        onOpenNoteLink?.(destination.noteLink, target);
+      } else if (destination === 'editor') {
+        const moved = occurrence && schedEdit?.shiftDays ? shiftDay(occurrence, schedEdit.shiftDays) : occurrence;
+        onOpenFull(target, moved, copy);
       }
     } finally {
       setSaving(false);
@@ -556,12 +551,13 @@ function EventForm({
       <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5 space-y-3">
       <TextField
         autoFocus={mode === 'create'}
+        readOnly={item?.locked === 1}
         value={title}
         onChange={(e) => setTitle(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === 'Enter' && !isImeComposing(e)) {
             e.preventDefault();
-            void save(false);
+            void save('close');
           }
         }}
         placeholder={t('calendar.titlePlaceholder')}
@@ -585,16 +581,17 @@ function EventForm({
             <CalendarBlank aria-hidden="true" className="shrink-0 text-accent" />
             <span>{t('noteOptionsMenu.starts')}</span>
           </span>
-          <div className="ms-auto flex items-center gap-1.5">
-            <button
+          <div className="ms-auto flex max-w-full flex-wrap items-center justify-end gap-1.5">
+            <Button
               ref={dayBtnRef}
-              type="button"
+              icon={DATE_CARET}
+              iconEnd
               onClick={() => setPicker((p) => (p === 'day' ? null : 'day'))}
               aria-expanded={picker === 'day'}
-              className={`${DATE_BOX} font-medium text-pn`}
+              className="!text-pn"
             >
               {formatDay(day, 'weekdayDate')}
-            </button>
+            </Button>
             {!allDay && (
               <TimeInput
                 day={day}
@@ -602,7 +599,10 @@ function EventForm({
                 label={t('noteOptionsMenu.starts')}
                 onCommit={(next) => {
                   if (!next) handleAllDayChange(true);
-                  else setTime(next);
+                  else {
+                    setTime(next);
+                    if (next === timeEnd) setTimeEnd(undefined);
+                  }
                 }}
                 className={TIME_BOX}
                 clearable
@@ -612,32 +612,33 @@ function EventForm({
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 px-3 py-2">
-          <span className="flex items-center gap-2.5 text-compact text-pn shrink-0">
-            <ArrowRight aria-hidden="true" className="shrink-0 text-accent" />
+          <span className="grid grid-cols-[auto_1fr] items-center gap-x-2.5 text-compact text-pn shrink-0">
+            <ArrowRight aria-hidden="true" className="text-accent" />
             <span>{t('noteOptionsMenu.ends')}</span>
             {length && (
-              <span className="hidden sm:inline text-meta text-pn-muted tabular-nums whitespace-nowrap">
-                · {length}
+              <span className="hidden sm:inline col-start-2 text-meta text-pn-muted tabular-nums">
+                {length}
               </span>
             )}
           </span>
-          <div className="ms-auto flex items-center gap-1.5">
-            <button
+          <div className="ms-auto flex max-w-full flex-wrap items-center justify-end gap-1.5">
+            <Button
               ref={endBtnRef}
-              type="button"
+              icon={DATE_CARET}
+              iconEnd
               onClick={() => setPicker((p) => (p === 'end' ? null : 'end'))}
               aria-expanded={picker === 'end'}
-              className={`${DATE_BOX} ${end ? 'font-medium text-pn' : 'text-pn-muted hover:text-pn'}`}
+              className={shownEnd ? '!text-pn' : '!text-pn-muted hover:!text-pn'}
             >
-              {end ? formatDay(end, 'weekdayDate') : t('noteOptionsMenu.sameDay')}
-            </button>
+              {shownEnd ? formatDay(shownEnd, 'weekdayDate') : t('noteOptionsMenu.sameDay')}
+            </Button>
             {!allDay && (
               <TimeInput
                 day={day}
                 value={timeEnd}
                 durationFrom={time}
                 label={t('noteOptionsMenu.endsAt')}
-                onCommit={(next) => setTimeEnd(next ?? undefined)}
+                onCommit={(next) => setTimeEnd(next === time ? undefined : next ?? undefined)}
                 className={TIME_BOX}
                 clearable
               />
@@ -734,10 +735,10 @@ function EventForm({
         )}
       </div>
 
-      {/* Body: editable notes textarea when plain/empty, or safe rendered preview when rich markdown */}
       {plainBody ? (
         <textarea
           ref={bodyTextareaRef}
+          readOnly={item?.locked === 1}
           value={body}
           onChange={(e) => setBody(e.target.value)}
           rows={3}
@@ -748,23 +749,20 @@ function EventForm({
         />
       ) : (
         <div className="space-y-1.5">
-          {richPreviewHtml && (
-            <div
-              dir="auto"
-              className="prose prose-pn prose-sm max-w-none rounded-md border border-divider bg-surface-1/60 px-3 py-2 text-compact"
-              dangerouslySetInnerHTML={{ __html: richPreviewHtml }}
-            />
+          {item?.body.trim() && (
+            <div className="rounded-md border border-divider bg-surface-1/60 px-3">
+              <NotesText text={item.body} markdown onNoteLink={onOpenNoteLink && ((noteLink) => void save({ noteLink }))} />
+            </div>
           )}
           <p className="text-small text-pn-muted">{t('calendar.editBodyInFullEditor')}</p>
         </div>
       )}
 
-      {/* Subtle utility links above the canonical ModalFooter */}
       <div className="flex items-center justify-between gap-2 pt-0.5">
         <button
           type="button"
           disabled={saving}
-          onClick={() => void save(true)}
+          onClick={() => void save('editor')}
           className="inline-flex items-center gap-1.5 text-compact font-medium text-accent hover:underline disabled:opacity-45"
         >
           <ArrowsOutSimple aria-hidden="true" className="shrink-0" />
@@ -776,7 +774,7 @@ function EventForm({
             aria-label={t('calendar.deleteEvent')}
             onClick={() => {
               onClose();
-              onDeleteEvent(item, occurrence);
+              onDeleteEvent(item, occurrence, !!opening.sched?.repeat);
             }}
             className="inline-flex items-center gap-1.5 text-compact text-pn-muted hover:text-danger transition"
           >
@@ -789,7 +787,7 @@ function EventForm({
 
       <ModalFooter bar>
         <Button action="cancel" onClick={onClose} />
-        <Button action="save" disabled={saving} onClick={() => void save(false)} keys={saveKeys} />
+        <Button action="save" disabled={saving} onClick={() => void save('close')} keys={saveKeys} />
       </ModalFooter>
 
       {/* Nested date picker popover */}
@@ -822,8 +820,8 @@ function EventForm({
       >
         <MonthGrid
           marked={calendarDays}
-          selected={end ?? day}
-          range={end ? { start: day, end } : undefined}
+          selected={shownEnd ?? day}
+          range={shownEnd ? { start: day, end: shownEnd } : undefined}
           onPick={(picked) => {
             setEnd(picked > day ? picked : null);
             setPicker(null);
@@ -986,6 +984,7 @@ function EventForm({
           </div>
         </Popover>
       )}
+      {prompt}
     </Modal>
   );
 }

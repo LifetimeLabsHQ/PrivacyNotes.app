@@ -20,7 +20,8 @@ import type { Editor } from '@tiptap/core';
 import { PluginKey, type EditorState } from '@tiptap/pm/state';
 import type { LocalNote } from './db';
 import { textMatcher } from './textMatch';
-import { noteLinkKey, noteLinkTarget, parseNoteLinkTarget, resolveNoteLinkMatches } from './noteLinks';
+import { noteLinkKey, noteLinkTarget, parseNoteLinkTarget } from './noteLinks';
+import { linkResolver } from './connectionsIndex';
 import { headingsFromDoc, uniqueHeadings, type NoteHeadingsAnswer } from './noteHeadings';
 import { placeAtCaret } from './usePopoverPosition';
 import { OverflowTip } from './OverflowTip';
@@ -111,7 +112,7 @@ export function resolveWikiLinkStatus(
   const { note } = parseNoteLinkTarget(target, hasNote);
   // Same-note heading link (`[[#Heading]]`) always targets the open note.
   if (note === '') return 'active';
-  const matches = resolveNoteLinkMatches(titles, note);
+  const matches = titleResolver(titles).resolve(note);
   if (matches.length === 0) return 'missing';
   return matches.every((m) => m.archived) ? 'archived' : 'active';
 }
@@ -164,24 +165,25 @@ export function getWikiLinkCurrentNote(editor: { storage: unknown }): NoteTitleE
   return (wikiLinkStore(editor)?.[CURRENT_KEY] as NoteTitleEntry | null | undefined) ?? null;
 }
 
-const hasNoteCache = new WeakMap<NoteTitleEntry[], (name: string) => boolean>();
+const titleResolvers = new WeakMap<readonly NoteTitleEntry[], ReturnType<typeof linkResolver<NoteTitleEntry>>>();
 
-/** Whether a name is a note title, for `parseNoteLinkTarget`. */
-export function wikiLinkHasNote(editor: { storage: unknown }): (name: string) => boolean {
-  const titles = getNoteTitles(editor);
-  let fn = hasNoteCache.get(titles);
-  if (!fn) {
-    const keys = new Set(titles.map((e) => noteLinkKey(e.title)));
-    fn = (name: string) => !!name && keys.has(noteLinkKey(name));
-    hasNoteCache.set(titles, fn);
+function titleResolver(titles: readonly NoteTitleEntry[]) {
+  let resolver = titleResolvers.get(titles);
+  if (!resolver) {
+    resolver = linkResolver(titles, (entry) => entry.title);
+    titleResolvers.set(titles, resolver);
   }
-  return fn;
+  return resolver;
+}
+
+export function wikiLinkHasNote(editor: { storage: unknown }): (name: string) => boolean {
+  return titleResolver(getNoteTitles(editor)).hasNote;
 }
 
 /** The one note a link's note part names ('' is the open note), or null. */
 export function resolveWikiLinkNote(editor: { storage: unknown }, note: string): NoteTitleEntry | null {
   if (!note) return getWikiLinkCurrentNote(editor);
-  const matches = resolveNoteLinkMatches(getNoteTitles(editor), note);
+  const matches = titleResolver(getNoteTitles(editor)).resolve(note);
   return matches.length === 1 ? matches[0]! : null;
 }
 
@@ -216,7 +218,7 @@ interface SuggestionListRef {
  */
 type LinkSuggestionEntry =
   | { kind: 'note'; id: string; title: string; type?: LocalNote['type'] }
-  | { kind: 'heading'; id: string; title: string; level: number; target: string; note: string }
+  | { kind: 'heading'; id: string; title: string; level: number; target: string; note: string; filter: string }
   | { kind: 'info'; id: string; title: string; note: string };
 
 interface SuggestionListProps {
@@ -241,24 +243,28 @@ const SuggestionList = forwardRef<SuggestionListRef, SuggestionListProps>(
     }, [selectedIndex]);
 
     const headingMode = items.length > 0 && items[0]!.kind !== 'note';
+    const showCreate = !headingMode && query.trim() && !items.some(
+      (i) => i.title.toLowerCase() === query.trim().toLowerCase()
+    );
+    const lastIndex = showCreate ? items.length : Math.max(0, items.length - 1);
     const pick = (item: LinkSuggestionEntry | undefined) => {
       // A title can hold `|` or `]` ("Recipes | 2024"), which the link syntax
       // reads as its label or its end; the importers write the same target.
       if (item?.kind === 'note') command({ target: noteLinkTarget(item.title) });
       else if (item?.kind === 'heading') command({ target: item.target });
-      else if (query.trim()) command({ target: query.trim() });
+      else if (showCreate) command({ target: query.trim() });
     };
 
     useImperativeHandle(ref, () => ({
       onKeyDown: ({ event }: SuggestionKeyDownProps) => {
         if (event.key === 'ArrowUp') {
           event.preventDefault();
-          setSelectedIndex((i) => (i <= 0 ? items.length - 1 : i - 1));
+          setSelectedIndex((i) => (i <= 0 ? lastIndex : i - 1));
           return true;
         }
         if (event.key === 'ArrowDown') {
           event.preventDefault();
-          setSelectedIndex((i) => (i >= items.length - 1 ? 0 : i + 1));
+          setSelectedIndex((i) => (i >= lastIndex ? 0 : i + 1));
           return true;
         }
         if (event.key === 'Enter') {
@@ -273,10 +279,6 @@ const SuggestionList = forwardRef<SuggestionListRef, SuggestionListProps>(
       },
     }));
 
-    const showCreate = !headingMode && query.trim() && !items.some(
-      (i) => i.title.toLowerCase() === query.trim().toLowerCase()
-    );
-
     if (items.length === 0 && !showCreate) {
       return (
         <SuggestionPopup className="z-50 w-64 max-w-[calc(100vw-16px)]">
@@ -289,7 +291,6 @@ const SuggestionList = forwardRef<SuggestionListRef, SuggestionListProps>(
 
     if (headingMode) {
       const first = items[0]!;
-      const filter = query.slice(query.indexOf('#') + 1);
       const top = Math.min(...items.map((i) => (i.kind === 'heading' ? i.level : 1)));
       const headingsLabel = t('noteLinkSuggestion.headingsIn', { title: 'note' in first ? first.note : '' });
       return (
@@ -310,7 +311,7 @@ const SuggestionList = forwardRef<SuggestionListRef, SuggestionListProps>(
                   onSelect={() => pick(item)}
                   onMouseEnter={() => setSelectedIndex(index)}
                   style={{ paddingInlineStart: `${12 + (item.level - top) * 12}px` }}
-                  label={highlightMatch(item.title, filter)}
+                  label={highlightMatch(item.title, item.filter)}
                 />
               </OverflowTip>
             ) : (
@@ -586,6 +587,7 @@ function headingItems(editor: Editor, query: string): LinkSuggestionEntry[] | nu
       level: h.level,
       target: `${prefix}#${noteLinkTarget(h.text)}`,
       note,
+      filter,
     }));
   }
   return null;

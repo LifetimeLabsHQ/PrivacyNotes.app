@@ -1,10 +1,12 @@
 import { normalizeTag } from '../notesRepo';
-import { serializeLoginBody } from '../LoginForm';
-import { newLoginField, withCardExtras, withIdentityExtras, withLoginExtras, withSshExtras, withWifiExtras, type LoginField } from '../loginExtras';
-import { serializeCardBody } from '../CardForm';
+import { serializeLoginBody } from '../loginBody';
+import { newLoginField, withCardExtras, withCustomExtras, withIdentityExtras, withLoginExtras, withSshExtras, withWifiExtras, type LoginField } from '../loginExtras';
+import { serializeCardBody } from '../cardBody';
+import { serializeCustomBody } from '../customBody';
 import { serializeIdentityBody } from '../identityBody';
-import { serializeSshKeyBody } from '../SshKeyForm';
+import { serializeSshKeyBody } from '../sshKeyBody';
 import { normalizeWifiSecurity, serializeWifiBody } from '../wifiBody';
+import { isValidExpiryDay, withVaultExpiry } from '../vaultExpiry';
 import { BW_EXPORTED_BY, BW_OWN_FIELDS } from '../export';
 import { buildFolderTree } from './folderImport';
 import type { Importer, ImportBlob, ImportedNote, ParsedImport } from './types';
@@ -33,8 +35,8 @@ export const msg = (key: string, options: Record<string, unknown> = {}): string 
  * data.json does not say which items have attachments, so a folder goes to
  * the one item whose name gives it (or whose id is the folder name). A folder
  * that fits no item, or several, becomes a note of its own named after the
- * folder, so no file is lost. A login's, card's or SSH key's files go to its
- * Files section, a note's become file links at the end of its body.
+ * folder. Folders that may belong to an organization are skipped.
+ * Vault files go to the Files section, a note's files to the end of its body.
  *
  * Supported item types:
  *   1 = Login  -> PN 'login' vault item
@@ -156,23 +158,23 @@ const bitwardenImporterBase: Importer = {
     const { text, folders: fileFolders } = await readExport(file);
 
     onProgress?.(i18n.t('importLog:shared.parsingJson'));
-    let data: BwExport;
+    let data: BwExport | null;
     try {
-      data = JSON.parse(text) as BwExport;
+      data = JSON.parse(text);
     } catch {
       throw new Error(msg('invalidJson'));
     }
 
-    if (data.encrypted === true) {
+    if (data?.encrypted === true) {
       throw new Error(msg('encryptedExport'));
     }
 
-    if (!data.items || !Array.isArray(data.items)) {
+    if (!data || !Array.isArray(data.items)) {
       throw new Error(msg('missingItems'));
     }
 
     const ownExport = data.exportedBy === BW_EXPORTED_BY;
-    const { byItem: filesByItem, unmatched } = matchAttachmentFolders(fileFolders, data.items);
+    const { byItem: filesByItem, unmatched, skippedOrgFiles } = matchAttachmentFolders(fileFolders, data.items);
     const blobs = new Map<string, ImportBlob>();
     const fileCounts = { tooLarge: 0 };
 
@@ -196,6 +198,7 @@ const bitwardenImporterBase: Importer = {
     let identityCount = 0;
     let sshKeyCount = 0;
     let wifiCount = 0;
+    let customItemCount = 0;
     let totpCount = 0;
     let starredCount = 0;
     let pinProtectedCount = 0;
@@ -340,6 +343,31 @@ const bitwardenImporterBase: Importer = {
             });
             break;
           }
+          if (own.custom === '1') {
+            customItemCount++;
+            const fields = loginFields(rest, own.dateFields, own.customSlots);
+            loginFieldCount += fields.length;
+            let trackers = withCustomExtras(undefined, { fields });
+            if (own.customExpiry && isValidExpiryDay(own.customExpiry)) {
+              trackers = withVaultExpiry(trackers, { day: own.customExpiry });
+            }
+            notes.push({
+              title: item.name ?? '',
+              body: serializeCustomBody({
+                preset: own.customPreset ?? '',
+                website: own.customWebsite ?? '',
+                notes: item.notes ?? '',
+              }),
+              ...(Object.keys(trackers).length > 0 ? { trackers } : {}),
+              tags,
+              createdAt,
+              updatedAt,
+              starred,
+              pinProtected,
+              type: 'custom',
+            });
+            break;
+          }
           secureNoteCount++;
           const body = appendCustomFields(item.notes ?? '', rest);
           customFieldCount += rest.length;
@@ -434,6 +462,9 @@ const bitwardenImporterBase: Importer = {
             msg('unknownType', { name: item.name ?? '(unnamed)', type: item.type })
           );
       }
+      if (item.id && notes.length > pushedAt) {
+        notes[pushedAt]!.sourceKey = item.id;
+      }
       if (ownExport && folderPath.length > 0 && notes.length > pushedAt) {
         notes[pushedAt]!.folderPath = folderPath;
       }
@@ -444,12 +475,13 @@ const bitwardenImporterBase: Importer = {
     }
 
     // A folder that fits no item, or several, keeps its files on a note of its own.
-    for (const [folder, entries] of unmatched) {
+    for (const [folder, { entries, pinProtected }] of unmatched) {
       const keys = await attachFiles(entries, blobs, fileCounts);
       if (keys.length === 0) continue;
       unmatchedFiles += keys.length;
       const now = new Date().toISOString();
-      notes.push(withFiles({ title: folder, body: '', tags: [], createdAt: now, updatedAt: now, type: 'note' }, keys));
+      if (pinProtected) pinProtectedCount++;
+      notes.push(withFiles({ title: folder, body: '', tags: [], createdAt: now, updatedAt: now, type: 'note', ...(pinProtected ? { pinProtected } : {}) }, keys));
     }
 
     // Our own export's folders, rebuilt once across all paths so siblings
@@ -483,6 +515,9 @@ const bitwardenImporterBase: Importer = {
     }
     if (wifiCount > 0) {
       transforms.push(msg('importedWifis', { count: wifiCount }));
+    }
+    if (customItemCount > 0) {
+      transforms.push(msg('importedCustomItems', { count: customItemCount }));
     }
     if (loginFieldCount > 0) {
       transforms.push(msg('keptLoginFields', { count: loginFieldCount }));
@@ -528,6 +563,7 @@ const bitwardenImporterBase: Importer = {
     if (overLimit > 0) {
       warnings.push(i18n.t('importLog:shared.passkeysOverLimit', { count: overLimit }));
     }
+    if (skippedOrgFiles > 0) warnings.push(msg('skippedOrgFiles', { count: skippedOrgFiles }));
     if (unmatchedFiles > 0) {
       warnings.push(msg('unmatchedAttachments', { count: unmatchedFiles }));
     }
@@ -585,26 +621,48 @@ const folderNameOf = (name: string): string => name.replace(/[/\\><:"|?*]/g, '_'
 function matchAttachmentFolders(
   folders: Map<string, JSZip.JSZipObject[]>,
   items: BwItem[],
-): { byItem: Map<BwItem, JSZip.JSZipObject[]>; unmatched: Map<string, JSZip.JSZipObject[]> } {
+) {
   const byItem = new Map<BwItem, JSZip.JSZipObject[]>();
-  const unmatched = new Map<string, JSZip.JSZipObject[]>();
-  if (folders.size === 0) return { byItem, unmatched };
-  const byId = new Map<string, BwItem>();
-  const byName = new Map<string, BwItem[]>();
+  const unmatched = new Map<string, { entries: JSZip.JSZipObject[]; pinProtected: boolean }>();
+  let skippedOrgFiles = 0;
+  if (folders.size === 0) return { byItem, unmatched, skippedOrgFiles };
+
+  // Names can collide after Bitwarden substitutes punctuation. Summarize a
+  // group once, even when the ZIP also contains hundreds of numbered folders.
+  type Matches = { first: BwItem; count: number; protected: boolean; organization: boolean };
+  const names = new Map<string, Matches>();
+  const ids = new Map<string, Matches>();
+  function record(index: Map<string, Matches>, key: string, item: BwItem) {
+    if (!key) return;
+    const group = index.get(key) ?? { first: item, count: 0, protected: false, organization: false };
+    group.count++;
+    group.protected ||= item.reprompt === 1;
+    group.organization ||= !!item.organizationId;
+    index.set(key, group);
+  }
   for (const item of items) {
-    if (item.organizationId) continue;
-    if (item.id) byId.set(item.id, item);
-    // The file types `name`, and a name that is not text names no folder.
-    const key = folderNameOf(typeof item.name === 'string' ? item.name : '');
-    byName.set(key, [...(byName.get(key) ?? []), item]);
+    if (item.id) record(ids, item.id, item);
+    if (typeof item.name === 'string') record(names, folderNameOf(item.name), item);
   }
   for (const [folder, entries] of folders) {
-    const named = byName.get(folder);
-    const item = byId.get(folder) ?? (named?.length === 1 ? named[0] : undefined);
-    if (item) byItem.set(item, [...(byItem.get(item) ?? []), ...entries]);
-    else unmatched.set(folder, entries);
+    const exact = ids.get(folder);
+    const named = exact ?? names.get(folder);
+    const suffix = exact ? null : /_([1-9]\d*)$/.exec(folder);
+    const base = suffix ? names.get(folder.slice(0, suffix.index)) : undefined;
+    const numbered = suffix && base && base.count > Number(suffix[1]) ? base : undefined;
+    if (named?.organization || numbered?.organization) {
+      skippedOrgFiles += entries.length;
+      continue;
+    }
+    if (named?.count !== 1 || numbered) {
+      unmatched.set(folder, { entries, pinProtected: !!(named?.protected || numbered?.protected) });
+      continue;
+    }
+    const list = byItem.get(named.first);
+    if (list) for (const entry of entries) list.push(entry);
+    else byItem.set(named.first, entries.slice());
   }
-  return { byItem, unmatched };
+  return { byItem, unmatched, skippedOrgFiles };
 }
 
 /** Each file as a blob under a key only this import uses; returns the keys of the ones that came along. */
@@ -646,24 +704,25 @@ function takeOwnFields(
   const isWifiNote = type === BW_TYPE_SECURE_NOTE && (fields ?? []).some(
     (f) => f.name === BW_OWN_FIELDS.wifi && f.value === '1' && (f.type ?? 0) === 0,
   );
+  const isCustomNote = !isWifiNote && type === BW_TYPE_SECURE_NOTE && (fields ?? []).some(
+    (f) => f.name === BW_OWN_FIELDS.custom && f.value === '1' && (f.type ?? 0) === 0,
+  );
   const keys: (keyof typeof BW_OWN_FIELDS)[] =
     type === BW_TYPE_SSH_KEY ? ['tags', 'dateFields', 'label', 'host', 'passphrase']
       : type === BW_TYPE_CARD ? ['tags', 'dateFields', 'billingZip']
         : type === BW_TYPE_IDENTITY ? ['tags', 'dateFields', 'birthDate', 'suffix', 'jobTitle']
           : isWifiNote ? ['tags', 'dateFields', 'wifi', 'wifiSsid', 'wifiPassword', 'wifiSecurity', 'wifiHidden']
-            : type === BW_TYPE_LOGIN ? ['tags', 'dateFields']
-              : ['tags'];
+            : isCustomNote ? ['tags', 'dateFields', 'custom', 'customPreset', 'customWebsite', 'customExpiry', 'customSlots']
+              : type === BW_TYPE_LOGIN ? ['tags', 'dateFields']
+                : ['tags'];
   const own: Partial<Record<keyof typeof BW_OWN_FIELDS, string>> = {};
   const rest: BwField[] = [];
   for (const f of fields ?? []) {
-    // Only a text value has a place to go back to; a hand-made file that
-    // puts a number or a boolean under one of the names keeps it as a
-    // custom field in the notes, the way every other field is kept.
-    // Tags are public, so only a text field is read as tags: a hidden one
-    // under the same name stays a secret.
+    // A hidden value can only fill a masked slot (importManagerFields.test.ts).
     const key =
       typeof f.value === 'string'
-        ? keys.find((k) => f.name === BW_OWN_FIELDS[k] && own[k] === undefined && (k !== 'tags' || (f.type ?? 0) === 0))
+        ? keys.find((k) => f.name === BW_OWN_FIELDS[k] && own[k] === undefined
+          && ((f.type ?? 0) === 0 || k === 'passphrase' || k === 'wifiPassword'))
         : undefined;
     if (key) own[key] = f.value as string;
     else rest.push(f);
@@ -678,7 +737,7 @@ function takeOwnFields(
  * build does not know import hidden: the safe side for a value we cannot
  * classify.
  */
-function loginFields(fields: BwField[], dateFieldsRaw?: string): LoginField[] {
+function loginFields(fields: BwField[], dateFieldsRaw?: string, customSlotsRaw?: string): LoginField[] {
   const dateIdx = new Set<number>();
   if (dateFieldsRaw) {
     try {
@@ -690,6 +749,22 @@ function loginFields(fields: BwField[], dateFieldsRaw?: string): LoginField[] {
       // ignore malformed date field metadata
     }
   }
+  const slots = new Map<number, string>();
+  if (customSlotsRaw) {
+    try {
+      const parsed: unknown = JSON.parse(customSlotsRaw);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        for (const [k, v] of Object.entries(parsed as Record<string, unknown>)) {
+          const idx = Number(k);
+          if (Number.isInteger(idx) && typeof v === 'string' && v.length > 0 && v.length <= 64) {
+            slots.set(idx, v);
+          }
+        }
+      }
+    } catch {
+      // ignore malformed slot metadata
+    }
+  }
   const out: LoginField[] = [];
   let idx = 0;
   for (const f of fields) {
@@ -697,7 +772,7 @@ function loginFields(fields: BwField[], dateFieldsRaw?: string): LoginField[] {
     const value = f.value == null ? '' : String(f.value);
     const isText = f.type === 0 || f.type === 2 || f.type === undefined;
     const type = !isText ? 'hidden' : dateIdx.has(idx) ? 'date' : 'text';
-    out.push(newLoginField(type, f.name ?? '', value));
+    out.push(newLoginField(type, f.name ?? '', value, slots.get(idx)));
     idx++;
   }
   return out;
@@ -722,6 +797,7 @@ function appendCustomFields(
     const value = f.value ?? '';
     lines.push(`${name}: ${value}`);
   }
+  if (!lines.length) return notes;
   const suffix = lines.join('\n');
   if (!notes.trim()) return suffix;
   return notes + '\n\n' + suffix;

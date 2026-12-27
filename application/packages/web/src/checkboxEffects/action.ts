@@ -1,7 +1,7 @@
 import type { CheckboxEffectId } from '../checkboxEffectsCatalog';
 import {
   addP,
-  EFFECT_SCALE,
+  trace,
   rnd,
   pick,
   drawStar4,
@@ -9,9 +9,17 @@ import {
   recoilCheckbox,
   type EffectContext,
 } from './engine';
+import { accents, fitRise, smoothStep } from './motion';
+
+function shadeSmoke(g: CanvasGradient, light: boolean): void {
+  g.addColorStop(0, light ? '#64748b' : '#d1dae7');
+  if (!light) g.addColorStop(0.6, '#94a3b8');
+  g.addColorStop(1, light ? '#1e293b' : 'rgba(100, 116, 139, 0)');
+}
 
 export function playActionEffect(id: CheckboxEffectId, ctx: EffectContext): void {
-  const { x, y, rect, opts, rowWidth, light } = ctx;
+  const fx = accents(ctx);
+  const { x, y, rim, opts, rowWidth, light } = ctx;
 
   if (id === 'explosion') {
     shakeElement(opts.rowEl);
@@ -20,7 +28,7 @@ export function playActionEffect(id: CheckboxEffectId, ctx: EffectContext): void
       life: 0.24,
       draw(c, _p, t) {
         const ease = 1 - Math.pow(1 - t, 2.2);
-        c.globalAlpha = 1 - t;
+        c.globalAlpha = smoothStep(t, 0.115) * (1 - t);
         const r = 10 + 26 * ease;
         const g = c.createRadialGradient(x, y, 0, x, y, r);
         g.addColorStop(0, '#ffffff');
@@ -39,16 +47,17 @@ export function playActionEffect(id: CheckboxEffectId, ctx: EffectContext): void
         life: 0.42 + ring * 0.1,
         delay: ring * 0.05,
         draw(c, _p, t) {
-          c.globalAlpha = (1 - t) * (ring === 0 ? 0.9 : 0.55);
+          c.globalAlpha = smoothStep(t, 0.115) * smoothStep(1 - t, 1) * (ring === 0 ? 0.9 : 0.55);
           c.strokeStyle = ring === 0 ? '#ffd43b' : '#ff6b6b';
           c.lineWidth = Math.max(0.8, (3.2 - ring) * (1 - t));
           c.beginPath();
-          c.arc(x, y, 6 + (42 + ring * 10) * (1 - Math.pow(1 - t, 3)), 0, Math.PI * 2);
+          const radius = (6 + (42 + ring * 10) * (1 - (1 - t) ** 3)) * Math.min(1, ctx.maxRadius / 58);
+          c.arc(x, y, radius, 0, Math.PI * 2);
           c.stroke();
         },
       });
     }
-    // Billowing layered fireball puffs that cool from fiery orange into dark charcoal smoke
+    // Billowing layered fireball puffs that cool from fiery orange into smoke
     for (let i = 0; i < 10; i++) {
       const a = (i / 10) * Math.PI * 2 + rnd(-0.25, 0.25);
       const sp = rnd(26, 78);
@@ -68,7 +77,7 @@ export function playActionEffect(id: CheckboxEffectId, ctx: EffectContext): void
         },
         draw(c, p, t) {
           const rad = p.r0! * (0.65 + t * 1.15);
-          c.globalAlpha = (1 - t) * (t < 0.35 ? 0.88 : 0.58);
+          c.globalAlpha = smoothStep(t, 0.115) * ((1 - t) * (0.88 - 0.3 * smoothStep(t - 0.21, 0.28)));
           const g = c.createRadialGradient(p.x! - rad * 0.2, p.y! - rad * 0.2, 0.5, p.x!, p.y!, rad);
           if (t < 0.28) {
             g.addColorStop(0, '#fff3bf');
@@ -79,8 +88,7 @@ export function playActionEffect(id: CheckboxEffectId, ctx: EffectContext): void
             g.addColorStop(0.55, '#c92a2a');
             g.addColorStop(1, '#343a40');
           } else {
-            g.addColorStop(0, '#64748b');
-            g.addColorStop(1, '#1e293b');
+            shadeSmoke(g, light);
           }
           c.fillStyle = g;
           c.beginPath();
@@ -109,7 +117,7 @@ export function playActionEffect(id: CheckboxEffectId, ctx: EffectContext): void
           p.y! += p.vy! * dt;
         },
         draw(c, p, t) {
-          c.globalAlpha = 1 - t;
+          c.globalAlpha = smoothStep(t, 0.115) * (1 - t);
           c.strokeStyle = p.col!;
           c.lineWidth = 2.1 * (1 - t * 0.45);
           c.lineCap = 'round';
@@ -128,14 +136,15 @@ export function playActionEffect(id: CheckboxEffectId, ctx: EffectContext): void
   // stem, Wilson condensation collar & billowing illuminated mushroom cap!
   if (id === 'mushroomCloud') {
     shakeElement(opts.rowEl);
-    const groundY = y + (rect.height || 18) / (2 * EFFECT_SCALE) + 1.6;
+    const groundY = y + rim + 1.6;
 
+    fx.ripple('copper', 0.12, 0.58, x, groundY, 38, 6);
     addP({
       life: 1.38,
       draw(c, _p, t) {
         const rise = Math.min(1, t / 0.42);
         const riseEase = 1 - Math.pow(1 - rise, 2.3);
-        const alpha = t < 0.78 ? 1 : Math.max(0, (1 - t) / 0.22);
+        const alpha = smoothStep(1 - t, 0.22);
         const cool = Math.max(0, Math.min(1, (t - 0.14) / 0.58));
         const stemH = 26 * riseEase;
         const capY = groundY - stemH - 4;
@@ -148,7 +157,7 @@ export function playActionEffect(id: CheckboxEffectId, ctx: EffectContext): void
           const ft = t / 0.28;
           const fr = Math.max(1, 8 + 30 * (1 - Math.pow(1 - ft, 2)));
           c.save();
-          c.globalAlpha = (1 - ft) * 0.95;
+          c.globalAlpha = smoothStep(t, 0.11) * ((1 - ft) * 0.95);
           const fg = c.createRadialGradient(x, y - 4, 0.5, x, y - 4, fr);
           fg.addColorStop(0, '#ffffff');
           fg.addColorStop(0.38, '#fef08a');
@@ -337,6 +346,7 @@ export function playActionEffect(id: CheckboxEffectId, ctx: EffectContext): void
       const by = y + (b % 2 === 0 ? -1.5 : 1.5);
       const scale = 0.62 + frac * 0.52;
       const delay = b * 0.11;
+      fx.ripple('gold', delay, 0.32, bx, by, 15 + b * 2, 13 + b * 2);
 
       // Shake row on the grand finale blast!
       if (b === blasts - 1) {
@@ -384,7 +394,7 @@ export function playActionEffect(id: CheckboxEffectId, ctx: EffectContext): void
         },
       });
 
-      // Layered fireball puffs cooling to charcoal smoke per charge
+      // Layered fireball puffs cooling to smoke per charge
       const puffCount = b === blasts - 1 ? 7 : 4;
       for (let i = 0; i < puffCount; i++) {
         const a = (i / puffCount) * Math.PI * 2 + rnd(-0.3, 0.3);
@@ -405,15 +415,14 @@ export function playActionEffect(id: CheckboxEffectId, ctx: EffectContext): void
           },
           draw(c, p, t) {
             const rad = Math.max(0.8, p.r0! * (0.6 + t * 1.05));
-            c.globalAlpha = (1 - t) * (t < 0.38 ? 0.88 : 0.56);
+            c.globalAlpha = (1 - t) * (0.88 - 0.32 * smoothStep(t - 0.25, 0.26));
             const g = c.createRadialGradient(p.x! - rad * 0.2, p.y! - rad * 0.2, 0.4, p.x!, p.y!, rad);
             if (t < 0.34) {
               g.addColorStop(0, '#fef08a');
               g.addColorStop(0.55, '#f97316');
               g.addColorStop(1, '#b91c1c');
             } else {
-              g.addColorStop(0, '#64748b');
-              g.addColorStop(1, '#1e293b');
+              shadeSmoke(g, light);
             }
             c.fillStyle = g;
             c.beginPath();
@@ -463,6 +472,7 @@ export function playActionEffect(id: CheckboxEffectId, ctx: EffectContext): void
   // cyan-indigo dome & double shockwave ring, jagged radial electric arcs, and digital glitch
   // scanlines sweeping across the text!
   if (id === 'empBlast') {
+    fx.arc('indigo', 0.14, 0.51, x, y, 32, 32, -1.56, 4.9);
     shakeElement(opts.rowEl);
     const span = Math.max(36, Math.min(rowWidth, 230));
     const electricCyan = light ? '#0284c7' : '#38bdf8';
@@ -504,7 +514,7 @@ export function playActionEffect(id: CheckboxEffectId, ctx: EffectContext): void
 
         c.save();
         // Expanding glowing translucent electromagnetic dome
-        const domeR = Math.max(2, 6 + 44 * ease);
+        const domeR = (6 + 44 * ease) * Math.min(1, ctx.maxRadius / 50);
         c.globalAlpha = alpha * 0.85;
         const dg = c.createRadialGradient(x, y, domeR * 0.55, x, y, domeR);
         dg.addColorStop(0, 'rgba(56, 189, 248, 0)');
@@ -564,8 +574,8 @@ export function playActionEffect(id: CheckboxEffectId, ctx: EffectContext): void
           const gt = Math.sin((bt / 0.72) * Math.PI);
           c.globalAlpha = gt * 0.78;
           for (let g = 0; g < 5; g++) {
-            const gy = y - 6 + g * 3 + Math.sin(t * 70 + g * 4) * 1.4;
-            const gx = x + 8 + ((g * 19 + Math.floor(t * 45) * 7) % Math.max(12, Math.floor(span * 0.6)));
+            const gy = y - 6 + g * 3 + Math.sin(t * 34 + g * 4) * 1.15;
+            const gx = x + 8 + ((g * 19 + Math.floor(t * 24) * 6) % Math.max(12, Math.floor(span * 0.6)));
             const gw = Math.min(span * 0.42, 10 + (g % 3) * 8);
             c.fillStyle = g % 2 === 0 ? electricCyan : electricIndigo;
             c.fillRect(gx, gy, gw, 1.3);
@@ -580,6 +590,8 @@ export function playActionEffect(id: CheckboxEffectId, ctx: EffectContext): void
   // Plasma Blast: sticky sci-fi plasma orb pulsing faster-and-faster on the checkbox
   // (beep-beep-BEEP!) -> vacuum pinch -> blazing neon violet-cyan plasma detonation!
   if (id === 'plasmaBlast') {
+    fx.arc('iris', 0.02, 0.37, x, y, 17, 15, 2.7, -4.2);
+    fx.ripple('ice', 0.37, 0.38, x, y, 32, 32);
     // Delayed row shake right at detonation (t ~ 0.36)!
     addP({
       life: 0.38,
@@ -596,10 +608,11 @@ export function playActionEffect(id: CheckboxEffectId, ctx: EffectContext): void
         if (t < 0.36) {
           const pt = t / 0.36;
           // Accelerating warning pulse frequency!
-          const blink = 0.55 + 0.45 * Math.sin(Math.pow(pt, 1.8) * 34);
+          const blink = 0.72 + 0.28 * Math.sin(Math.pow(pt, 1.5) * 17);
           const pinch = pt > 0.8 ? 1 - ((pt - 0.8) / 0.2) * 0.55 : 1;
           const r = Math.max(1, (5.2 + 1.8 * blink) * pinch);
           c.save();
+          c.globalAlpha = smoothStep(pt, 0.18);
           const og = c.createRadialGradient(x, y, 0.4, x, y, r * 2.2);
           og.addColorStop(0, '#ffffff');
           og.addColorStop(0.38, '#38bdf8');
@@ -677,8 +690,7 @@ export function playActionEffect(id: CheckboxEffectId, ctx: EffectContext): void
           p.vy! *= Math.pow(0.08, dt);
           p.x! += p.vx! * dt;
           p.y! += p.vy! * dt;
-          p.trail!.push([p.x!, p.y!]);
-          if (p.trail!.length > 7) p.trail!.shift();
+          trace(p, p.x!, p.y!, 7);
         },
         draw(c, p, t) {
           const al = Math.max(0, 1 - Math.pow(t, 1.4));
@@ -712,6 +724,8 @@ export function playActionEffect(id: CheckboxEffectId, ctx: EffectContext): void
     const textLen = Math.max(22, (rowWidth - 9) / 1.2);
     const cx = x + 9 + textLen * 0.5;
 
+    fx.fan('gold', 0.1, cx - 31, y - 3, -2.92, 1.75, 13);
+    fx.fan('copper', 0.13, cx + 31, y - 2, -0.18, 1.83, 15);
     addP({
       life: 1.08,
       draw(c, _p, t) {
@@ -721,7 +735,7 @@ export function playActionEffect(id: CheckboxEffectId, ctx: EffectContext): void
             : t < 0.24
               ? 1.17 - 0.17 * ((t - 0.14) / 0.1)
               : 1;
-        const alpha = t < 0.76 ? 1 : Math.max(0, (1 - t) / 0.24);
+        const alpha = smoothStep(1 - t, 0.24);
 
         c.save();
         c.globalAlpha = alpha;
@@ -831,7 +845,7 @@ export function playActionEffect(id: CheckboxEffectId, ctx: EffectContext): void
     addP({
       life: 0.24,
       draw(c, _p, t) {
-        c.globalAlpha = (1 - t) * 0.85;
+        c.globalAlpha = smoothStep(t, 0.15) * ((1 - t) * 0.85);
         const r = 6 + t * 24;
         const g = c.createRadialGradient(x, y, 0.5, x, y, r);
         g.addColorStop(0, '#ffffff');
@@ -844,15 +858,15 @@ export function playActionEffect(id: CheckboxEffectId, ctx: EffectContext): void
       },
     });
     // 3 chromatic expanding pressure waves (electric cyan, neon violet, crisp white)
-    const ringCols = ['#38bdf8', '#a855f7', '#fbbf24'];
+    const ringCols = light ? ['#0284c7', '#9333ea', '#d97706'] : ['#38bdf8', '#c084fc', '#fbbf24'];
     for (let r = 0; r < 3; r++) {
       addP({
         life: 0.55 + r * 0.1,
-        delay: r * 0.065,
+        delay: r * (0.046 + r * 0.016),
         draw(c, _p, t) {
           const ease = 1 - Math.pow(1 - t, 3);
-          const rad = 7 + (36 + r * 11) * ease;
-          c.globalAlpha = (1 - t) * (0.95 - r * 0.18);
+          const rad = (7 + (36 + r * 11) * ease) * Math.min(1, ctx.maxRadius / 65);
+          c.globalAlpha = smoothStep(t, 0.15) * smoothStep(1 - t, 1) * (0.95 - r * 0.18);
           c.strokeStyle = ringCols[r]!;
           c.lineWidth = (4.2 - r * 0.8) * (1 - t * 0.55);
           c.beginPath();
@@ -878,7 +892,7 @@ export function playActionEffect(id: CheckboxEffectId, ctx: EffectContext): void
           const ease = 1 - Math.pow(1 - t, 3);
           const r1 = 10 + 30 * ease;
           const r2 = r1 + 13 * (1 - t);
-          c.globalAlpha = (1 - t) * 0.9;
+          c.globalAlpha = smoothStep(t, 0.15) * ((1 - t) * 0.9);
           c.strokeStyle = col;
           c.lineWidth = 2.2 * (1 - t * 0.4);
           c.lineCap = 'round';
@@ -893,13 +907,15 @@ export function playActionEffect(id: CheckboxEffectId, ctx: EffectContext): void
   }
 
   if (id === 'shatter') {
+    fx.shine('ice', 0.03, x - 8, y - 6, 7, 0.19);
+    fx.shine('ice', 0.16, x + 24, y + 12, 4.7, 0.28);
     shakeElement(opts.rowEl);
     // Brief spiderweb glass fracture lines flashing at impact (0..0.24)
     addP({
       life: 0.28,
       draw(c, _p, t) {
-        c.globalAlpha = (1 - t) * 0.92;
-        c.strokeStyle = '#ffffff';
+        c.globalAlpha = smoothStep(t, 0.105) * ((1 - t) * 0.92);
+        c.strokeStyle = light ? '#0284c7' : '#ffffff';
         c.lineWidth = 1.4;
         for (let k = 0; k < 7; k++) {
           const a = (k / 7) * Math.PI * 2 + 0.2;
@@ -916,6 +932,7 @@ export function playActionEffect(id: CheckboxEffectId, ctx: EffectContext): void
     for (let i = 0; i < 16; i++) {
       const a = (i / 16) * Math.PI * 2 + rnd(-0.22, 0.22);
       const sp = rnd(72, 165);
+      const spread = Math.min(1, ctx.spaceBefore / 93);
       const rad = rnd(4.5, 8.8);
       const pts: [number, number][] = [];
       const sides = i % 2 === 0 ? 3 : 4;
@@ -927,7 +944,7 @@ export function playActionEffect(id: CheckboxEffectId, ctx: EffectContext): void
         life: rnd(0.62, 0.92),
         x: x + Math.cos(a) * 3,
         y: y + Math.sin(a) * 3,
-        vx: Math.cos(a) * sp,
+        vx: Math.cos(a) * sp * (Math.cos(a) < 0 ? spread : 1),
         vy: Math.sin(a) * sp - 28,
         rot: rnd(0, 6.28),
         spin: rnd(-12, 12),
@@ -941,7 +958,7 @@ export function playActionEffect(id: CheckboxEffectId, ctx: EffectContext): void
           p.rot! += p.spin! * dt;
         },
         draw(c, p, t) {
-          c.globalAlpha = t < 0.62 ? 0.96 : (1 - t) / 0.38;
+          c.globalAlpha = smoothStep(t, 0.105) * smoothStep(1 - t, 0.38) * 0.96;
           c.translate(p.x!, p.y!);
           c.rotate(p.rot!);
           c.beginPath();
@@ -953,7 +970,9 @@ export function playActionEffect(id: CheckboxEffectId, ctx: EffectContext): void
           c.lineWidth = 0.85;
           c.stroke();
           // Specular glint flash as shard tumbles
-          if (Math.sin(t * 22 + i) > 0.65) {
+          const glint = smoothStep(Math.sin(t * 22 + i) - 0.45, 0.55);
+          if (glint > 0) {
+            c.globalAlpha *= glint;
             c.fillStyle = 'rgba(255, 255, 255, 0.9)';
             c.fill();
           }
@@ -966,6 +985,7 @@ export function playActionEffect(id: CheckboxEffectId, ctx: EffectContext): void
   if (id === 'lightning') {
     shakeElement(opts.rowEl);
     // Overhead mini thundercloud + high-voltage jagged bolt striking right into the checkbox
+    const cloudY = y - Math.min(40, Math.max(0, ctx.spaceAbove - 10));
     const mkBolt = (sx: number, sy: number, ex: number, ey: number, segs: number, jitter: number): [number, number][] => {
       const pts: [number, number][] = [[sx, sy]];
       for (let s = 1; s < segs; s++) {
@@ -977,19 +997,19 @@ export function playActionEffect(id: CheckboxEffectId, ctx: EffectContext): void
     };
     addP({
       life: 0.68,
-      pts: mkBolt(x + 4, y - 40, x, y, 6, 7),
+      pts: mkBolt(x + 4, cloudY, x, y, 6, 7),
       ls: 0,
       update(p) {
         if (p.age - p.ls! > 0.06) {
-          p.pts = mkBolt(x + 4, y - 40, x, y, 6, 7);
+          p.pts = mkBolt(x + 4, cloudY, x, y, 6, 7);
           p.ls = p.age;
         }
       },
       draw(c, p, t) {
-        const alpha = t < 0.72 ? 1 : (1 - t) / 0.28;
-        const flash = Math.sin(t * 50) > -0.35 ? 1 : 0.45;
+        const alpha = smoothStep(1 - t, 0.28);
+        const flash = 0.81 + 0.19 * Math.cos(t * 20);
         // Electric discharge corona around checkbox
-        c.globalAlpha = alpha * flash * 0.72;
+        c.globalAlpha = smoothStep(t, 0.105) * (alpha * flash * 0.72);
         const g = c.createRadialGradient(x, y, 1, x, y, 22);
         g.addColorStop(0, '#ffffff');
         g.addColorStop(0.35, 'rgba(56, 189, 248, 0.8)');
@@ -999,15 +1019,15 @@ export function playActionEffect(id: CheckboxEffectId, ctx: EffectContext): void
         c.arc(x, y, 22, 0, Math.PI * 2);
         c.fill();
         // Storm cloud silhouette hovering above
-        c.globalAlpha = alpha * 0.92;
+        c.globalAlpha = smoothStep(t, 0.105) * (alpha * 0.92);
         c.fillStyle = light ? '#475569' : '#334155';
         c.beginPath();
-        c.arc(x - 6, y - 39, 6.5, 0, Math.PI * 2);
-        c.arc(x + 2, y - 42, 8, 0, Math.PI * 2);
-        c.arc(x + 11, y - 39, 6, 0, Math.PI * 2);
+        c.arc(x - 6, cloudY + 1, 6.5, 0, Math.PI * 2);
+        c.arc(x + 2, cloudY - 2, 8, 0, Math.PI * 2);
+        c.arc(x + 11, cloudY + 1, 6, 0, Math.PI * 2);
         c.fill();
         // Outer golden-cyan plasma sheath + blazing white bolt core
-        c.globalAlpha = alpha * flash;
+        c.globalAlpha = smoothStep(t, 0.105) * (alpha * flash);
         c.lineCap = 'round';
         c.lineJoin = 'round';
         c.strokeStyle = '#38bdf8';
@@ -1049,7 +1069,7 @@ export function playActionEffect(id: CheckboxEffectId, ctx: EffectContext): void
           p.y! += p.vy! * dt;
         },
         draw(c, p, t) {
-          c.globalAlpha = 1 - t;
+          c.globalAlpha = smoothStep(t, 0.105) * (1 - t);
           c.strokeStyle = p.col!;
           c.lineWidth = 1.6;
           c.beginPath();
@@ -1065,6 +1085,7 @@ export function playActionEffect(id: CheckboxEffectId, ctx: EffectContext): void
   if (id === 'laser') {
     const span = Math.max(24, Math.min(rowWidth - 8, 280));
     // Sweeping sci-fi plasma laser beam with glowing aura, muzzle flare & scorching tip
+    fx.shine('ice', 0.21, x + span + 6, y, 7.2, 0.25);
     addP({
       life: 0.62,
       draw(c, _p, t) {
@@ -1073,8 +1094,8 @@ export function playActionEffect(id: CheckboxEffectId, ctx: EffectContext): void
         const x1 = x + 6 + span * tail;
         const x2 = x + 6 + span * (1 - Math.pow(1 - head, 2.2));
         if (x2 <= x1) return;
-        const alpha = t < 0.72 ? 1 : (1 - t) / 0.28;
-        c.globalAlpha = alpha;
+        const alpha = smoothStep(1 - t, 0.28);
+        c.globalAlpha = smoothStep(t, 0.1) * alpha;
         c.lineCap = 'round';
         // Outer electric plasma halo
         c.strokeStyle = 'rgba(14, 165, 233, 0.35)';
@@ -1183,7 +1204,7 @@ export function playActionEffect(id: CheckboxEffectId, ctx: EffectContext): void
       draw(c, _p, t) {
         const prog = Math.min(1, Math.pow(t / 0.64, 0.92));
         const bx = x + 6 + span * prog;
-        const fade = t < 0.72 ? 1 : Math.max(0, (1 - t) / 0.28);
+        const fade = smoothStep(1 - t, 0.28);
 
         c.save();
         // Smoldering dark-char + incandescent orange ember ribbon trailing behind the fire front
@@ -1273,7 +1294,7 @@ export function playActionEffect(id: CheckboxEffectId, ctx: EffectContext): void
       const kind = i % 5 === 0 ? 'smoke' : i % 3 === 0 ? 'ash' : 'spark';
       addP({
         life: kind === 'smoke' ? rnd(0.62, 0.98) : rnd(0.48, 0.88),
-        delay: f * 0.44,
+        delay: 0.92 * 0.64 * f ** (1 / 0.92),
         x: x + 6 + span * f,
         y: y + rnd(-2.5, 2.5),
         vx: kind === 'smoke' ? rnd(-10, 6) : rnd(-18, 12),
@@ -1345,12 +1366,16 @@ export function playActionEffect(id: CheckboxEffectId, ctx: EffectContext): void
       [x + span * 0.8, y - 16],
       [x + span, y + 4],
     ];
+    for (let i = 1; i < pts.length - 1; i++) {
+      const [px, py] = pts[i]!;
+      fx.fan('rose', 0.72 * i / ((pts.length - 1) * 1.9), px, py, i % 2 ? -1.5 : 1.5, 1.9, 9);
+    }
     addP({
       life: 0.72,
       draw(c, _p, t) {
         const segs = pts.length - 1;
         const prog = Math.min(segs, t * segs * 1.9);
-        const alpha = t < 0.68 ? 1 : (1 - t) / 0.32;
+        const alpha = smoothStep(1 - t, 0.32);
         c.globalAlpha = alpha;
         c.lineCap = 'round';
         c.lineJoin = 'round';
@@ -1404,6 +1429,7 @@ export function playActionEffect(id: CheckboxEffectId, ctx: EffectContext): void
 
   if (id === 'shuriken') {
     const span = Math.max(28, Math.min(rowWidth - 6, 260));
+    fx.arc('graphite', 0.015, 0.31, x + 12, y, 18, 13, 2.58, 2.23);
     addP({
       life: 0.78,
       trail: [],
@@ -1411,15 +1437,14 @@ export function playActionEffect(id: CheckboxEffectId, ctx: EffectContext): void
         const ease = 1 - Math.pow(1 - Math.min(1, t / 0.72), 1.6);
         p.x = x + span * ease;
         p.y = y - Math.sin(Math.min(1, t / 0.72) * Math.PI) * 14;
-        p.trail!.push([p.x, p.y]);
-        if (p.trail!.length > 9) p.trail!.shift();
+        trace(p, p.x, p.y, 9);
       },
       draw(c, p, t) {
-        const alpha = t < 0.78 ? 1 : (1 - t) / 0.22;
+        const alpha = smoothStep(1 - t, 0.22);
         // Razor silver wind-slice motion trail
         for (let i = 1; i < p.trail!.length; i++) {
           const f = i / p.trail!.length;
-          c.globalAlpha = f * alpha * 0.55;
+          c.globalAlpha = smoothStep(t, 0.12) * (f * alpha * 0.55);
           c.strokeStyle = light ? '#64748b' : '#cbd5e1';
           c.lineWidth = f * 3.5;
           c.lineCap = 'round';
@@ -1439,7 +1464,7 @@ export function playActionEffect(id: CheckboxEffectId, ctx: EffectContext): void
           c.restore();
         }
         // Detailed beveled steel 4-blade ninja shuriken
-        c.globalAlpha = alpha;
+        c.globalAlpha = smoothStep(t, 0.12) * alpha;
         c.translate(p.x!, p.y!);
         c.rotate(t < 0.72 ? t * 34 : 0.72 * 34 + Math.sin((t - 0.72) * 55) * 0.14);
         for (let b = 0; b < 4; b++) {
@@ -1483,17 +1508,18 @@ export function playActionEffect(id: CheckboxEffectId, ctx: EffectContext): void
   }
 
   if (id === 'parachute') {
+    const height = fitRise(ctx, 54, 22);
     addP({
       life: 1.3,
       draw(c, _p, t) {
         // Brief canopy pop-open inflation (0..0.18), then smooth pendulum descent
         const inflate = t < 0.16 ? 0.35 + 0.65 * (1 - Math.pow(1 - t / 0.16, 2)) : 1;
-        const py = y - 54 + Math.pow(t, 0.9) * 60;
-        const swing = Math.sin(t * 8.5) * (1 - t * 0.35);
+        const py = y + 2 - (1 - t) ** 1.35 * (height + 2);
+        const swing = Math.sin(t * 8.5) * (1 - t * 0.86);
         const px = x + swing * 18;
-        const rot = -Math.cos(t * 8.5) * 0.26 * (1 - t * 0.35);
-        const alpha = t < 0.78 ? 0.98 : (1 - t) / 0.22;
-        c.globalAlpha = alpha;
+        const rot = -Math.cos(t * 8.5) * 0.26 * (1 - t * 0.86);
+        const alpha = smoothStep(1 - t, 0.22) * 0.98;
+        c.globalAlpha = smoothStep(t, 0.14) * alpha;
         c.translate(px, py);
         c.rotate(rot);
 
@@ -1592,11 +1618,13 @@ export function playActionEffect(id: CheckboxEffectId, ctx: EffectContext): void
       }
       c.closePath();
     };
+    fx.sweep('indigo', 0.02, 0.34, [x, y], [cx - 12, y + 6], [cx, cy], 3);
+    fx.fan('gold', 0.16, cx + 14, cy - 9, -0.71, 1.26, 17);
     addP({
       life: 0.92,
       draw(c, _p, t) {
         const pop = t < 0.16 ? 0.2 + 1.05 * (t / 0.16) : t < 0.28 ? 1.25 - 0.25 * ((t - 0.16) / 0.12) : 1;
-        const alpha = t < 0.72 ? 1 : (1 - t) / 0.28;
+        const alpha = smoothStep(1 - t, 0.28);
         c.globalAlpha = alpha;
         c.translate(cx, cy);
         c.rotate(tilt);
@@ -1668,6 +1696,7 @@ export function playActionEffect(id: CheckboxEffectId, ctx: EffectContext): void
     const midCyan = light ? '#0284c7' : '#38bdf8';
 
     // Delayed row shake right when the Kamehameha fires!
+    fx.ripple('ice', 0.62, 0.36, endX, y, 10, 24);
     addP({
       life: 0.34,
       draw() {},
@@ -1879,12 +1908,13 @@ export function playActionEffect(id: CheckboxEffectId, ctx: EffectContext): void
     const startX = x;
     const span = Math.max(28, Math.min(rowWidth, 240));
     const impactX = startX + span;
+    const life = 1.14;
     const deepBlue = light ? '#0369a1' : '#0284c7';
     const brightSky = light ? '#0ea5e9' : '#38bdf8';
 
-    // Row impact jolt right as the Rasengan slams into the end of the text!
+    // Match the shake to the end of the dash, 60% into the scene.
     addP({
-      life: 0.6,
+      life: life * 0.6,
       draw() {},
       onEnd() {
         shakeElement(opts.rowEl);
@@ -1892,7 +1922,7 @@ export function playActionEffect(id: CheckboxEffectId, ctx: EffectContext): void
     });
 
     addP({
-      life: 1.14,
+      life,
       draw(c, _p, t) {
         const form = Math.min(1, t / 0.34);
         const dash = t < 0.34 ? 0 : Math.min(1, (t - 0.34) / 0.26);
@@ -1903,7 +1933,7 @@ export function playActionEffect(id: CheckboxEffectId, ctx: EffectContext): void
         // 1. Spiraling vortex impact detonation at end of text (0.60 -> 1.0)
         if (burst > 0) {
           const be = 1 - Math.pow(1 - burst, 2.2);
-          const alpha = Math.max(0, 1 - Math.pow(burst, 1.35));
+          const alpha = smoothStep(burst, 0.28) * smoothStep(1 - burst, 0.85);
           c.save();
           c.translate(impactX, y);
           c.globalAlpha = alpha;
@@ -1951,14 +1981,14 @@ export function playActionEffect(id: CheckboxEffectId, ctx: EffectContext): void
           c.arc(0, 0, Math.max(1, 5 + 19 * be), 0, Math.PI * 2);
           c.stroke();
           c.restore();
-          return;
+          if (burst >= 0.34) return;
         }
 
         // 2. Twin corkscrew wind-wake helices trailing behind the lunging Rasengan
         if (dash > 0.02) {
           const tailStart = Math.max(startX, rx - Math.min(span, 64));
           c.save();
-          c.globalAlpha = 0.85;
+          c.globalAlpha = 0.85 * (1 - smoothStep(burst, 0.31));
           c.lineCap = 'round';
           for (const [col, ph, w] of [[brightSky, 0, 2.1], ['#e0f2fe', Math.PI, 1.35]] as const) {
             c.strokeStyle = col;
@@ -1982,7 +2012,7 @@ export function playActionEffect(id: CheckboxEffectId, ctx: EffectContext): void
         const orbR = Math.max(1, 3.5 + 7.6 * (1 - Math.pow(1 - form, 2.2)));
         c.save();
         c.translate(rx, y);
-        c.globalAlpha = 0.98;
+        c.globalAlpha = 0.98 * (1 - smoothStep(burst, 0.34));
 
         // Luminous outer chakra aura
         const aura = c.createRadialGradient(0, 0, orbR * 0.25, 0, 0, orbR * 1.9);
@@ -2097,12 +2127,13 @@ export function playActionEffect(id: CheckboxEffectId, ctx: EffectContext): void
     const startX = x - 10;
     const endX = x + span + 18;
 
+    fx.sweep('ice', 0.48, 0.62, [x + span * 0.48, y - 1], [x + span, y + 1], [endX, y - 23]);
     addP({
       life: 1.15,
       trail: [],
       draw(c, p, t) {
         const prog = Math.min(1, t / 0.88);
-        const alpha = t < 0.78 ? 1 : Math.max(0, (1 - t) / 0.22);
+        const alpha = smoothStep(1 - t, 0.22);
         // Low swoop across the text line, then a crisp celebratory climb at the end
         const jx = startX + (endX - startX) * prog;
         const climb = prog > 0.7 ? Math.pow((prog - 0.7) / 0.3, 2) * 24 : 0;
@@ -2110,11 +2141,10 @@ export function playActionEffect(id: CheckboxEffectId, ctx: EffectContext): void
         const jy = y - 6 - swoop - climb;
         const pitch = prog > 0.7 ? -((prog - 0.7) / 0.3) * 0.58 : Math.cos(prog * Math.PI * 1.1) * -0.08;
 
-        p.trail!.push([jx, jy]);
-        if (p.trail!.length > 18) p.trail!.shift();
+        trace(p, jx, jy, 18);
 
         c.save();
-        c.globalAlpha = alpha;
+        c.globalAlpha = smoothStep(t, 0.105) * alpha;
 
         // Crisp twin wingtip white contrails
         const tr = p.trail!;
@@ -2123,7 +2153,7 @@ export function playActionEffect(id: CheckboxEffectId, ctx: EffectContext): void
           for (const dy of [-5.2, 5.2]) {
             for (let i = 1; i < tr.length; i++) {
               const f = i / tr.length;
-              c.globalAlpha = alpha * f * (light ? 0.42 : 0.55);
+              c.globalAlpha = smoothStep(t, 0.105) * (alpha * f * (light ? 0.42 : 0.55));
               c.strokeStyle = light ? '#64748b' : '#e2e8f0';
               c.lineWidth = 0.6 + f * 1.1;
               c.beginPath();
@@ -2135,7 +2165,7 @@ export function playActionEffect(id: CheckboxEffectId, ctx: EffectContext): void
         }
 
         // Comic-arcade twin-tail jet silhouette
-        c.globalAlpha = alpha;
+        c.globalAlpha = smoothStep(t, 0.105) * alpha;
         c.translate(jx, jy);
         c.rotate(pitch);
 
@@ -2268,8 +2298,8 @@ export function playActionEffect(id: CheckboxEffectId, ctx: EffectContext): void
     for (let i = 0; i < 3; i++) {
       const fx = x + span * (0.72 + i * 0.1);
       addP({
-        life: 0.58,
-        delay: 0.64 + i * 0.07,
+        life: 0.46,
+        delay: 0.64 + i * 0.055,
         x: fx,
         y: y - 10 - i * 4,
         vx: rnd(-14, 6),
@@ -2279,8 +2309,7 @@ export function playActionEffect(id: CheckboxEffectId, ctx: EffectContext): void
           p.vy! += 42 * dt;
           p.x! += p.vx! * dt;
           p.y! += p.vy! * dt;
-          p.trail!.push([p.x!, p.y!]);
-          if (p.trail!.length > 9) p.trail!.shift();
+          trace(p, p.x!, p.y!, 9);
         },
         draw(c, p, t) {
           const al = Math.max(0, 1 - t);
@@ -2313,6 +2342,8 @@ export function playActionEffect(id: CheckboxEffectId, ctx: EffectContext): void
     const span = Math.max(40, Math.min(rowWidth, 230));
     const endX = x + span * 0.75;
 
+    fx.ripple('mint', 0.08, 0.42, x, y + 6, 27, 4.5);
+    fx.ripple('mint', 0.17, 0.52, x + 5, y + 6, 32, 5.5);
     addP({
       life: 1.28,
       draw(c, _p, t) {
@@ -2328,7 +2359,7 @@ export function playActionEffect(id: CheckboxEffectId, ctx: EffectContext): void
         const noseTilt = fly > 0 && fly < 0.95 ? 0.14 : 0.03;
 
         c.save();
-        c.globalAlpha = alpha;
+        c.globalAlpha = smoothStep(t, 0.12) * alpha;
         c.translate(hx, hy);
         c.rotate(noseTilt);
 
@@ -2463,8 +2494,7 @@ export function playActionEffect(id: CheckboxEffectId, ctx: EffectContext): void
           const e = Math.pow(t, 1.25);
           p.x = sx + (tx - sx) * e;
           p.y = sy + (ty - sy) * e;
-          p.trail!.push([p.x, p.y]);
-          if (p.trail!.length > 8) p.trail!.shift();
+          trace(p, p.x, p.y, 8);
         },
         draw(c, p) {
           const tr = p.trail!;
@@ -2564,14 +2594,14 @@ export function playActionEffect(id: CheckboxEffectId, ctx: EffectContext): void
         const scan = t < 0.18 ? 0 : Math.min(1, (t - 0.18) / 0.54);
         const scanEase = scan < 0.5 ? 2 * scan * scan : 1 - Math.pow(-2 * scan + 2, 2) / 2;
         const zipOut = t > 0.78 ? Math.pow((t - 0.78) / 0.22, 1.8) : 0;
-        const alpha = t < 0.82 ? 1 : Math.max(0, (1 - t) / 0.18);
+        const alpha = smoothStep(1 - t, 0.18);
 
         const dx = x + (scanEnd - x) * scanEase + zipOut * 20;
         const dy = y - 16 * lift + Math.sin(t * 24) * 1.1 - zipOut * 24;
         const tilt = scan > 0 && scan < 0.95 ? 0.12 : zipOut > 0 ? -0.22 : 0;
 
         c.save();
-        c.globalAlpha = alpha;
+        c.globalAlpha = smoothStep(t, 0.1) * alpha;
 
         // 1. Sweeping cyan holographic scanner cone projected onto the text line
         if (t > 0.18 && t < 0.74) {
@@ -2602,7 +2632,7 @@ export function playActionEffect(id: CheckboxEffectId, ctx: EffectContext): void
         if (t > 0.56 && t < 0.96) {
           const lt = (t - 0.56) / 0.4;
           const lockPop = lt < 0.22 ? 1.18 - 0.18 * (lt / 0.22) : 1;
-          const lockAlpha = lt < 0.72 ? 1 : (1 - lt) / 0.28;
+          const lockAlpha = smoothStep(lt, 0.23) * (1 - smoothStep(lt - 0.72, 0.28));
           const hw = (textLen * 0.5 + 1.8) * lockPop;
           const hh = 5.6 * lockPop;
           const legX = Math.min(4.6, hw * 0.32);
@@ -2612,12 +2642,14 @@ export function playActionEffect(id: CheckboxEffectId, ctx: EffectContext): void
 
           // Subtle HUD target-acquired green tint pulse over the locked text
           if (lt < 0.5) {
+            c.globalAlpha = lockAlpha * (1 - smoothStep(lt - 0.26, 0.24));
             c.fillStyle = light ? 'rgba(22, 163, 74, 0.1)' : 'rgba(74, 222, 128, 0.12)';
             c.beginPath();
             c.roundRect(textMid - hw, y - hh, hw * 2, hh * 2, 2);
             c.fill();
           }
 
+          c.globalAlpha = lockAlpha;
           c.strokeStyle = light ? '#16a34a' : '#4ade80';
           c.lineWidth = 1.45;
           c.lineCap = 'round';
@@ -2756,9 +2788,9 @@ export function playActionEffect(id: CheckboxEffectId, ctx: EffectContext): void
     addP({
       life: 1.48,
       draw(c, _p, t) {
-        const alpha = t < 0.84 ? 1 : Math.max(0, (1 - t) / 0.16);
+        const alpha = smoothStep(1 - t, 0.16);
         c.save();
-        c.globalAlpha = alpha;
+        c.globalAlpha = smoothStep(t, 0.085) * alpha;
         c.lineCap = 'round';
         c.lineJoin = 'round';
 
@@ -2822,10 +2854,11 @@ export function playActionEffect(id: CheckboxEffectId, ctx: EffectContext): void
           const s2Prog = Math.min(1, (t - 0.1) / 0.4);
           const s2Ease = 1 - Math.pow(1 - s2Prog, 2.2);
           const s2X = x + 10 + textLen * 0.56 * s2Ease;
-          const stride = s2Prog < 1 ? Math.sin(t * 42) : 0;
+          const stride = Math.sin(s2Prog * Math.PI * 6);
           const hop = s2Prog < 1 ? Math.abs(stride) * 2.4 : 0;
           const sy = groundY - hop;
           c.save();
+          c.globalAlpha = alpha * smoothStep(s2Prog, 0.18);
           drawToyBase(c, s2X, groundY, 5.2);
 
           // Sculpted marching trousers & boots
@@ -2893,13 +2926,14 @@ export function playActionEffect(id: CheckboxEffectId, ctx: EffectContext): void
           const s3Prog = Math.min(1, (t - 0.16) / 0.44);
           const s3Ease = 1 - Math.pow(1 - s3Prog, 2.3);
           const s3X = x + 10 + Math.max(24, textLen - 2) * s3Ease;
-          const stride = s3Prog < 1 ? Math.sin(t * 44 + 1) : 0;
+          const stride = Math.sin(s3Prog * Math.PI * 7);
           const hop = s3Prog < 1 ? Math.abs(stride) * 2.5 : 0;
           const sy = groundY - hop;
           const planted = s3Prog >= 0.96;
           const plantPop = planted ? Math.min(1, (t - 0.58) / 0.14) : 0;
 
           c.save();
+          c.globalAlpha = alpha * smoothStep(s3Prog, 0.2);
           drawToyBase(c, s3X, groundY, 5.4);
 
           // Sculpted legs in heroic planted stance
@@ -3004,7 +3038,7 @@ export function playActionEffect(id: CheckboxEffectId, ctx: EffectContext): void
       draw(c, _p, t) {
         const roll = Math.min(1, t / 0.34);
         const rollEase = 1 - Math.pow(1 - roll, 2.2);
-        const alpha = t < 0.82 ? 1 : Math.max(0, (1 - t) / 0.18);
+        const alpha = smoothStep(1 - t, 0.18);
         // Comedic recoil kick right at t = 0.44 when firing!
         const recoil =
           t >= 0.44 && t <= 0.62 ? Math.sin(((t - 0.44) / 0.18) * Math.PI) * 3.8 : 0;
@@ -3013,7 +3047,7 @@ export function playActionEffect(id: CheckboxEffectId, ctx: EffectContext): void
         const ty = groundY + rumble;
 
         c.save();
-        c.globalAlpha = alpha;
+        c.globalAlpha = smoothStep(t, 0.1) * alpha;
         c.translate(tx, ty);
 
         // Armored tread pod with animated rolling road wheels
@@ -3109,8 +3143,7 @@ export function playActionEffect(id: CheckboxEffectId, ctx: EffectContext): void
         const sy = groundY - 12.5;
         p.x = sx + (impactX - sx) * t;
         p.y = sy + (y - sy) * t - Math.sin(t * Math.PI) * 10;
-        p.trail!.push([p.x, p.y]);
-        if (p.trail!.length > 9) p.trail!.shift();
+        trace(p, p.x, p.y, 9);
       },
       draw(c, p) {
         const tr = p.trail!;
@@ -3140,7 +3173,7 @@ export function playActionEffect(id: CheckboxEffectId, ctx: EffectContext): void
         addP({
           life: 0.44,
           draw(c, _p2, t2) {
-            const al = Math.max(0, 1 - t2);
+            const al = smoothStep(t2, 0.19) * (1 - t2);
             const pop = 1 - Math.pow(1 - Math.min(1, t2 / 0.3), 2);
             c.save();
             c.translate(impactX, y);
@@ -3174,6 +3207,8 @@ export function playActionEffect(id: CheckboxEffectId, ctx: EffectContext): void
     const waterY = y - 4.8;
     const splashX = x + Math.max(28, span - 4);
 
+    fx.ripple('ice', 0.02, 0.54, x, waterY, 23, 4.1);
+    fx.ripple('ice', 0.84, 0.42, splashX, waterY, 18, 3.4);
     addP({
       life: 1.3,
       draw(c, _p, t) {
@@ -3183,7 +3218,7 @@ export function playActionEffect(id: CheckboxEffectId, ctx: EffectContext): void
             : t < 0.78
               ? 1
               : Math.max(0, 1 - (t - 0.78) / 0.22);
-        const alpha = t < 0.88 ? 1 : (1 - t) / 0.12;
+        const alpha = smoothStep(1 - t, 0.12);
         const tubeH = 15.5 * rise;
 
         c.save();
@@ -3263,15 +3298,14 @@ export function playActionEffect(id: CheckboxEffectId, ctx: EffectContext): void
         const e = Math.pow(t, 1.2);
         p.x = x + 6 + (splashX - (x + 6)) * e;
         p.y = y + 2 + Math.sin(t * 24) * 0.9;
-        p.trail!.push([p.x, p.y]);
-        if (p.trail!.length > 14) p.trail!.shift();
+        trace(p, p.x, p.y, 14);
       },
       draw(c, p, t) {
         const tr = p.trail!;
         // Crisp bubbly torpedo wake trail
         for (let i = 0; i < tr.length; i += 2) {
           const f = i / tr.length;
-          c.globalAlpha = f * 0.85;
+          c.globalAlpha = f * 0.85 * (1 - smoothStep(t - 0.78, 0.22));
           c.strokeStyle = light ? '#0284c7' : '#bae6fd';
           c.lineWidth = 0.85;
           c.beginPath();
@@ -3280,7 +3314,7 @@ export function playActionEffect(id: CheckboxEffectId, ctx: EffectContext): void
         }
         // Cute sleek steel-and-red cartoon torpedo
         c.save();
-        c.globalAlpha = 1;
+        c.globalAlpha = smoothStep(t, 0.12) * (1 - smoothStep(t - 0.83, 0.17));
         c.translate(p.x!, p.y!);
         c.fillStyle = '#475569';
         c.strokeStyle = '#0f172a';
@@ -3320,7 +3354,7 @@ export function playActionEffect(id: CheckboxEffectId, ctx: EffectContext): void
               p2.y! += p2.vy! * dt;
             },
             draw(c, p2, t2) {
-              c.globalAlpha = (1 - t2) * 0.92;
+              c.globalAlpha = smoothStep(t2, 0.15) * (1 - t2) * 0.92;
               c.fillStyle = i % 2 === 0 ? '#38bdf8' : '#e0f2fe';
               c.beginPath();
               c.arc(p2.x!, p2.y!, Math.max(0.5, 2.4 * (1 - t2 * 0.4)), 0, Math.PI * 2);
@@ -3341,11 +3375,12 @@ export function playActionEffect(id: CheckboxEffectId, ctx: EffectContext): void
     const baseY = y + 5.6;
     const landX = x + Math.max(30, span - 6);
 
+    fx.ripple('copper', 0.88, 0.31, landX, y + 3, 17, 3);
     addP({
       life: 1.24,
       draw(c, _p, t) {
         const pop = t < 0.16 ? 1 - Math.pow(1 - t / 0.16, 2.2) : 1;
-        const alpha = t < 0.8 ? 1 : Math.max(0, (1 - t) / 0.2);
+        const alpha = smoothStep(1 - t, 0.2);
         // Pull back slightly (0.12..0.28), snap violently forward (0.28..0.38), spring wobble!
         let armAng = -2.45; // cocked back
         if (t > 0.12 && t < 0.28) {
@@ -3440,8 +3475,7 @@ export function playActionEffect(id: CheckboxEffectId, ctx: EffectContext): void
           p.x = bStart + (landX - bStart) * bf;
           p.y = y + 2 - Math.sin(bf * Math.PI) * 7.5;
         }
-        p.trail!.push([p.x, p.y]);
-        if (p.trail!.length > 10) p.trail!.shift();
+        trace(p, p.x, p.y, 10);
       },
       draw(c, p, t) {
         const tr = p.trail!;
@@ -3454,7 +3488,7 @@ export function playActionEffect(id: CheckboxEffectId, ctx: EffectContext): void
           c.fill();
         }
         c.save();
-        c.globalAlpha = t < 0.9 ? 1 : (1 - t) / 0.1;
+        c.globalAlpha = smoothStep(1 - t, 0.1);
         c.translate(p.x!, p.y!);
         c.rotate(t * 14);
         // Faceted comic cartoon boulder
@@ -3481,7 +3515,7 @@ export function playActionEffect(id: CheckboxEffectId, ctx: EffectContext): void
           addP({
             life: 0.42,
             draw(c, _p2, t2) {
-              const al = 1 - t2;
+              const al = smoothStep(t2, 0.16) * (1 - t2);
               c.globalAlpha = al * 0.9;
               if (i % 2 === 0) {
                 c.fillStyle = '#fde047';
@@ -3532,13 +3566,12 @@ export function playActionEffect(id: CheckboxEffectId, ctx: EffectContext): void
       trail: [],
       draw(c, p, t) {
         const u = Math.min(1, t / 0.88);
-        const alpha = t < 0.82 ? 1 : Math.max(0, (1 - t) / 0.18);
+        const alpha = smoothStep(1 - t, 0.18);
         const [bx, by] = pathPos(u);
         const [nx, ny] = pathPos(Math.min(1, u + 0.015));
-        const ang = Math.atan2(ny - by, nx - bx);
+        const ang = u < 1 ? Math.atan2(ny - by, nx - bx) : Math.atan2(-7, x + span + 14 - loopCenterX);
 
-        p.trail!.push([bx, by]);
-        if (p.trail!.length > 44) p.trail!.shift();
+        trace(p, bx, by, 44);
 
         c.save();
         // Curly white skywriting smoke ribbon tracing the full loop-de-loop!
@@ -3548,7 +3581,7 @@ export function playActionEffect(id: CheckboxEffectId, ctx: EffectContext): void
           c.lineJoin = 'round';
           for (let i = 1; i < tr.length; i++) {
             const f = i / tr.length;
-            c.globalAlpha = alpha * f * (light ? 0.58 : 0.72);
+            c.globalAlpha = smoothStep(t, 0.075) * (alpha * f * (light ? 0.58 : 0.72));
             c.strokeStyle = light ? '#94a3b8' : '#f8fafc';
             c.lineWidth = 1.2 + Math.sin(i * 0.9) * 0.5 + f * 1.4;
             c.beginPath();
@@ -3559,7 +3592,7 @@ export function playActionEffect(id: CheckboxEffectId, ctx: EffectContext): void
         }
 
         // Jaunty crimson cartoon biplane!
-        c.globalAlpha = alpha;
+        c.globalAlpha = smoothStep(t, 0.075) * alpha;
         c.translate(bx, by);
         c.rotate(ang);
 
@@ -3635,6 +3668,7 @@ export function playActionEffect(id: CheckboxEffectId, ctx: EffectContext): void
     const span = Math.max(24, Math.min(rowWidth - 12, 245));
     let cracked = false;
 
+    fx.fan('copper', 0.42, x + span, y, -0.2, 2.12, 15, 5);
     addP({
       life: 1.0,
       draw(c, _p, t) {
@@ -3643,12 +3677,12 @@ export function playActionEffect(id: CheckboxEffectId, ctx: EffectContext): void
           shakeElement(opts.rowEl);
         }
         const extend = t < 0.44 ? 1 - Math.pow(1 - t / 0.44, 1.8) : t < 0.72 ? 1 : Math.max(0, 1 - (t - 0.72) / 0.28);
-        const alpha = t < 0.76 ? 1 : Math.max(0, (1 - t) / 0.24);
+        const alpha = smoothStep(1 - t, 0.24);
         const len = Math.max(4, span * extend);
         const waveFront = Math.min(1, t / 0.44);
 
         c.save();
-        c.globalAlpha = alpha;
+        c.globalAlpha = smoothStep(t, 0.085) * alpha;
 
         // Traveling physical S-wave spine along the braided leather bullwhip
         const pts: [number, number][] = [];
@@ -3789,8 +3823,8 @@ export function playActionEffect(id: CheckboxEffectId, ctx: EffectContext): void
     recoilCheckbox(opts.boxEl);
     const span = Math.min(rowWidth, 240);
     const targetX = x + Math.max(18, span - 14);
-    const outlineCol = light ? 'rgba(51, 65, 85, 0.42)' : 'rgba(148, 163, 184, 0.35)';
-    const silkCol = light ? '#f8fafc' : '#ffffff';
+    const outlineCol = light ? 'rgba(30, 41, 59, 0.78)' : 'rgba(148, 163, 184, 0.35)';
+    const silkCol = light ? '#d9e5f5' : '#ffffff';
 
     const drawWebNet = (c: CanvasRenderingContext2D, cx: number, cy: number, radius: number, spokes: number, rings: number) => {
       c.save();
@@ -3798,7 +3832,7 @@ export function playActionEffect(id: CheckboxEffectId, ctx: EffectContext): void
       c.lineCap = 'round';
       // Soft shadow outline pass so crisp white silk stays razor-visible on light themes too
       for (const pass of [
-        { col: outlineCol, lw: 2.0 },
+        { col: outlineCol, lw: light ? 2.35 : 2 },
         { col: silkCol, lw: 0.95 },
       ]) {
         c.strokeStyle = pass.col;
@@ -3831,12 +3865,14 @@ export function playActionEffect(id: CheckboxEffectId, ctx: EffectContext): void
       c.restore();
     };
 
+    fx.shine('graphite', 0.26, targetX - 5, y - 7, 4);
+    fx.shine('ice', 0.41, targetX + 8, y + 4, 3.5);
     addP({
       life: 1.06,
       draw(c, _p, t) {
         const shoot = Math.min(1, t / 0.24);
         const ease = 1 - Math.pow(1 - shoot, 2.4);
-        const alpha = t < 0.76 ? 1 : Math.max(0, (1 - t) / 0.24);
+        const alpha = smoothStep(1 - t, 0.24);
         const endX = x + (targetX - x) * ease;
 
         c.save();
@@ -3844,7 +3880,7 @@ export function playActionEffect(id: CheckboxEffectId, ctx: EffectContext): void
 
         // Twin helical braided web strands zipping straight across the task text
         for (const pass of [
-          { col: outlineCol, lw: 2.7 },
+          { col: outlineCol, lw: light ? 3 : 2.7 },
           { col: silkCol, lw: 1.35 },
         ]) {
           c.strokeStyle = pass.col;

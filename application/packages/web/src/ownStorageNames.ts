@@ -4,7 +4,7 @@
  * the id's first two characters, `s/` and `i/` flat, nonce in lowercase hex. Both read the vectors
  * in src-tauri/tests/fixtures/own_storage_names.json, so the web dev build names objects like the apps.
  */
-import { UUID_SHAPE } from '@notes/shared';
+import { HEX32_KEY, UUID_SHAPE } from '@notes/shared';
 import type { StorageFolder, StorageObject } from './ownStorageNative';
 
 const NONCE = /^[0-9a-f]{48}$/;
@@ -27,6 +27,7 @@ function refuse(): never {
 
 /** The key of a step 3 object; throws `bad-name` for anything but the shapes of 8.3. */
 export function objectKey(account: string, object: StorageObject): string {
+  if (typeof account !== 'string' || !HEX32_KEY.test(account)) refuse();
   if (!isNonceHex(object.nonce)) refuse();
   switch (object.kind) {
     case 'note':
@@ -44,6 +45,7 @@ export function objectKey(account: string, object: StorageObject): string {
 
 /** The key of a step 3 folder, ending in `/`; a shard only for notes and history. */
 export function folderKey(account: string, folder: StorageFolder): string {
+  if (typeof account !== 'string' || !HEX32_KEY.test(account)) refuse();
   if (!Object.hasOwn(LETTER, folder.kind)) refuse();
   const letter = LETTER[folder.kind];
   if (!('shard' in folder) || folder.shard === undefined) return `${account}/${letter}/`;

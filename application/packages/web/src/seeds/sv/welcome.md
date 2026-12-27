@@ -82,7 +82,7 @@ Tryck `/` i valfri anteckning för att infoga ett block. Tryck `⌘K` för att n
 > - :icon[desktop] **Skrivbord** - öppna vid inloggning, fortsätt köra i systemfältet och öppna `.md`-filer med PrivacyNotes.
 
 > [!fold]+ Plugins på enheten
-> Hämta var och en under Inställningar > Nedladdningar. De körs på din enhet, utan moln.
+> Skaffa var och en under Inställningar > Appar och plugins > Hantera plugins. De körs på din enhet, utan moln.
 >
 > - **Smarta kopplingar** (Pro) - relaterade anteckningar efter innebörd, tagg- och mappförslag och en sökare för dubbletter bland anteckningar och bokmärken.
 > - **Text i bilder** (Pro) - OCR för foton och skannade PDF:er, i latinsk, CJK-, kyrillisk, arabisk, thailändsk och koreansk skrift.
@@ -93,7 +93,7 @@ Tryck `/` i valfri anteckning för att infoga ett block. Tryck `⌘K` för att n
 
 > [!fold]+ Import, export, säkerhetskopiering
 > - **Importera** från Obsidian (med Canvas), Notion, Apple Notes och Journal, Evernote, OneNote, Standard Notes, Notesnook, Joplin, Bear, Anytype, SiYuan, Capacities, Craft, UpNote, Todoist, Microsoft To Do, Day One, Daylio, Bitwarden, 1Password, KeePass, din webbläsare, Strava och GPX, Google Maps, Word (`.docx`, `.odt`) och Excel (`.xlsx`, `.ods`, `.csv`, med formler).
-> - **Exportera** som Markdown, HTML, JSON, PNG eller PDF. Kalendrar lämnar som `.ics`, kontakter som `.vcf`, bokmärken som `.html`, platser och spår som `.geojson`, data från mätvärden som CSV.
+> - **Exportera** som Markdown, HTML, JSON, PNG eller PDF. Kalendrar exporteras som `.ics`, kontakter som `.vcf`, bokmärken som `.html`, platser och spår som `.geojson`, data från mätvärden som CSV.
 > - **Automatiska säkerhetskopior** - krypterade, enligt schema, med ett skydd mot en säkerhetskopia som plötsligt krymper.
 > - **Säkerhetskopia av inställningar** - spara, återställ eller nollställ varje inställning för sig.
 > - **Egen lagring** (Beta) - förvara dina krypterade anteckningar och filer i lagring som du själv driver.
@@ -105,7 +105,7 @@ Tryck `/` i valfri anteckning för att infoga ett block. Tryck `⌘K` för att n
 > - **Text** - egna typsnitt, textstorlek, radavstånd och redigerarens bredd.
 > - **Färger** - en färg och en ikon för valfri mapp eller tagg.
 > - **Snabbtangenter** - för att skriva, rita och för Ninja, med kortkommandon på en tangent och en fusklapp att skriva ut.
-> - **Språk** - appen talar ditt. Välj det under Inställningar > Språk.
+> - **Språk** - appen talar ditt. Välj det under Inställningar > Den här enheten > Språk.
 
 &nbsp;
 
@@ -121,12 +121,12 @@ Tankekartor, tavlor, flödesscheman, teckningar och klotter. Gratis i alla plane
 
 ## :icon[check-circle] Uppgifter
 
-- [ ] Skriv ner din återställningsfras, under **Inställningar > Säkerhet > Fras** :p[1] :remind[{{day+1}} 09:00]
+- [ ] Skriv ner din återställningsfras, under **Inställningar > Integritet och säkerhet > Fras** :p[1] :remind[{{day+1}} 09:00]
 - [ ] Ta med dina gamla anteckningar :p[2] :remind[{{day+2}}..{{day+4}} 09:00]
   - [ ] Tryck Tab för att göra en deluppgift
 - [ ] Veckogenomgång :p[3] :remind[{{day+7}} 09:00 weekly]
 - [ ] Bocka av mig för en animerad kryssruta
-- [ ] Bocka av mig också. Välj dina favoriter eller stäng av dem under Inställningar > Uppgifter > Kryssrutor
+- [ ] Bocka av mig också. Välj dina favoriter eller stäng av dem under Inställningar > Uppgifter
 - [x] Öppna din privata yta :done[{{day+0}} 09:00]
 
 > [!fold|completed]- Slutförda
@@ -163,7 +163,7 @@ Se hur dina anteckningar, mappar och taggar hänger ihop.
 
 > [!fold]+ Mer i Graf
 > - **Mappglorior** grupperar varje mapp, och **Fäll ihop mappar** städar upp ett stort valv.
-> - **Smarta broar** föreslår länkar mellan anteckningar som hör ihop.
+> - **Smarta bryggor** föreslår länkar mellan anteckningar som hör ihop.
 > - **Spela upp** låter valvet växa i den ordning du skrev det.
 > - **Sparade vyer** synkar mellan dina enheter.
 > - **Utforska** hittar anteckningarna som inget länkar till.
@@ -273,7 +273,7 @@ Ett tryck om dagen. Mönstren visar sig av sig själva.
 ![Statistik och insikter om humörmönster i PrivacyNotes.](/onboarding/stats-preview.webp "Beräknas på din enhet."){width=68 align=center caption-align=center}
 
 > [!fold]+ Mer i Välmående
-> - **Statistik** - öppna den från sidfoten: svitar för skrivande och incheckningar, milstolpar, ett år av rytm i en överblick.
+> - **Statistik** - öppna den från sidfoten: sviter för skrivande och incheckningar, milstolpar, ett år av rytm i en överblick.
 > - **Året i pixlar** och **Veckan i återblick**.
 > - **Mönster** - vad som brukar höra ihop med en bra dag, samma dag och dagen efter.
 > - **Mätvärden** - humör, sömn, energi och mer, plus vanor, egna mätvärden och faktorer.
@@ -380,7 +380,7 @@ Klicka i slutet av den här raden och skriv ett ord. Anteckningen sparar sig sj�
 
 **Fet**, *kursiv*, ***båda***, <u>understruken</u>, ~~genomstruken~~, H<sub>2</sub>O, E = mc<sup>2</sup> och `inline-kod`.
 
-<span style="font-size: 0.85em">Liten</span> · Normal · <span style="font-size: 1.25em">Stor</span> · <span style="font-size: 1.6em">Jättestor</span> · <span style="font-family: ui-sans-serif, system-ui, sans-serif">Sans</span> · <span style="font-family: ui-serif, Georgia, Cambria, serif">Serif</span> · <span style="font-family: ui-monospace, SFMono-Regular, Menlo, monospace">Mono</span>
+<span style="font-size: 0.85em">Liten</span> · Normal · <span style="font-size: 1.25em">Stor</span> · <span style="font-size: 1.6em">Enorm</span> · <span style="font-family: ui-sans-serif, system-ui, sans-serif">Sans</span> · <span style="font-family: ui-serif, Georgia, Cambria, serif">Serif</span> · <span style="font-family: ui-monospace, SFMono-Regular, Menlo, monospace">Mono</span>
 
 <span style="color: #868e96">Grå</span> · <span style="color: #e03131">Röd</span> · <span style="color: #e8590c">Orange</span> · <span style="color: #f08c00">Gul</span> · <span style="color: #66a80f">Limegrön</span> · <span style="color: #2f9e44">Grön</span> · <span style="color: #0c8599">Blågrön</span> · <span style="color: #1971c2">Blå</span> · <span style="color: #4263eb">Indigo</span> · <span style="color: #7048e8">Lila</span> · <span style="color: #ae3ec9">Druvlila</span> · <span style="color: #c2255c">Rosa</span>
 

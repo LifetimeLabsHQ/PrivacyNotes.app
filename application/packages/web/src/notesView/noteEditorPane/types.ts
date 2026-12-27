@@ -1,3 +1,4 @@
+import type { UseNoteEditingReturn } from '../../useNoteEditing';
 import type { SpaceId } from '../../spaces';
 import type { TrackerSetupTab } from '../../TrackerConfig';
 import type { SpaceMove } from '../../NoteOptionsMenu';
@@ -12,16 +13,16 @@ import type { TemplateMeta } from '../../templates/templateMeta';
 import type { TagInputHandle } from '../../TagInput';
 import type { UserSettings } from '../../userSettings';
 import type { NoteColorInfo } from '../../NoteOptionsMenu';
-import type { NoteOwnColor } from '../../itemStyles';
 import type { TaskPriority } from '../../taskPrioritySyntax';
 import type { BookmarkClip } from '../../BookmarkItem';
 import type { CanvasExportFormat, CanvasExportOptions } from '../../canvas/exportCanvas';
 import type { DoodleExportFormat, DoodleExportOptions } from '../../doodle/exportDoodle';
 import type { NoteJump } from '../AppFooter';
-import type { FileUse, LinkIndex } from '../../connectionsIndex';
+import type { FileUse, LinkIndex, LinkResolverSnapshot } from '../../connectionsIndex';
 import type { View } from '../../views';
 import type { JournalTrackerData } from '../../trackerTypes';
 import type { QuickActionsTier } from '../NoteQuickActions';
+import type { useItemHistory } from '../../itemHistory';
 import type { JournalDays } from '../../notesViewUtils';
 import type { ScheduleEdit } from '../../schedule';
 import type { GraphLens } from '../../graph/GraphModal';
@@ -69,6 +70,8 @@ interface NoteEditorFullScreen {
 
 /** How much of the header row fits, and the previous/next arrows. */
 interface NoteEditorHeaderNav {
+  newTabButton?: ReactNode;
+  onNewTab?: () => void;
   /** How many quick-action groups the header row fits. Measured in NotesView. */
   quickActionsTier: QuickActionsTier;
   /** The header row is phone-narrow: previous/next and share leave it, and
@@ -77,10 +80,7 @@ interface NoteEditorHeaderNav {
   /** The header row is wide enough to show the calendar button / date pill;
    *  below this width it stays in the "..." menu. Measured in NotesView. */
   headerShowCalendar: boolean;
-  /** Browser-style Back / Forward through opened items. Hidden on a compact header. */
-  canGoBack: boolean;
-  canGoForward: boolean;
-  onHistoryStep: (direction: 1 | -1) => void;
+  history: ReturnType<typeof useItemHistory>;
 }
 
 /** The elements NotesView measures and focuses. */
@@ -102,19 +102,20 @@ interface NoteEditorPaneRefs {
 
 /** What an edit to the open item writes (useNoteEditing). */
 interface NoteEditorEditing {
-  handleTitleChange: (id: string, title: string) => Promise<void>;
+  handleTitleChange: (id: string, title: string, expectedTitle?: string) => Promise<void>;
   /** Focus/blur on the title field bracket a rename, so note-links into
    *  this note can follow it. See useNoteEditing.handleTitleBlur. */
   handleTitleFocus: (id: string) => void;
   handleTitleBlur: (id: string) => void;
-  handleBodyChange: (id: string, body: string, editorKey?: string) => Promise<void>;
+  /** Resolves false when the save was refused (useNoteEditing.handleBodyChange). */
+  handleBodyChange: (...args: Parameters<UseNoteEditingReturn['handleBodyChange']>) => Promise<boolean | void>;
   /** See useNoteEditing.registerEditorBody. */
   registerEditorBody: (editorKey: string, body: string) => void;
   handleTagsChange: (id: string, tags: string[]) => Promise<void>;
   handleTrackersChange: (id: string, trackers: JournalTrackerData) => Promise<void>;
   /** Merges keys into the stored trackers (undefined removes one); refuses a read-only note. */
-  handleTrackersPatch: (id: string, patch: JournalTrackerData) => Promise<boolean>;
-  handleVaultSave: (id: string, body: string, trackers?: Record<string, unknown>) => Promise<boolean>;
+  handleTrackersPatch: UseNoteEditingReturn['handleTrackersPatch'];
+  handleVaultSave: UseNoteEditingReturn['handleVaultSave'];
 }
 
 /** The actions of the "..." menu and the header that change the item itself. The
@@ -124,13 +125,10 @@ interface NoteEditorMenuActions {
   /** The note menu's color row: the note's own pick and the color it takes
    *  without one. */
   noteColor: NoteColorInfo | null;
-  /** Set or clear the note's own color; null takes its tag's or folder's. */
-  onSetNoteColor: (noteId: string, color: NoteOwnColor | null) => void;
-  /** Opens Settings at the "Folder and tag colors" row. */
-  onOpenColorSettings: () => void;
+  onOpenVimSettings?: () => void;
   /** Opens Settings > Offline AI. */
   onOpenOnDeviceAi: () => void;
-  /** Opens the icon picker on a note (Pro). */
+  /** Opens the color and icon picker for this item. */
   onPickNoteIcon: (noteId: string) => void;
   handleToggleStar: (id: string, starred: boolean) => Promise<void>;
   handleToggleArchive: (id: string, archived: boolean) => Promise<void>;
@@ -140,6 +138,8 @@ interface NoteEditorMenuActions {
   setNoteDate: (id: string, day: string | null) => Promise<void>;
   /** Set or clear whole-item priority (`trackers.priority`). */
   setNotePriority: (id: string, priority: TaskPriority | null) => Promise<void>;
+  /** Change an item's creation date (`createdAt`). */
+  setCreatedAt: (id: string, createdAt: string) => Promise<void>;
   /** The days that hold a journal entry, for the Entry date calendar. */
   journalDays: JournalDays;
   /** Trash the open note through the shared confirm modal. */
@@ -187,6 +187,10 @@ export interface NoteEditorPaneProps {
   liveLinkNotes: readonly LocalNote[];
   /** Which items link to which (connectionsIndex.ts), built once in NotesView. */
   linkIndex: LinkIndex;
+  /** Live gate reader for `liveLinkNotes`, O(1) when unchanged and immediate on PIN expiry. */
+  getLinkGatedKey?: (items: readonly LocalNote[], isNoteLocked?: (n: LocalNote) => boolean) => string;
+  /** Reads the latest title resolver built alongside `linkIndex`, without double-buffering old maps on fibers. */
+  getLinkResolver?: () => LinkResolverSnapshot<LocalNote> | null;
   /** Which notes use each file item, for a file's Connections panel. */
   fileUses: ReadonlyMap<string, FileUse>;
   /** Every saved bookmark URL in the account (buildLinkKeyMap), for the
@@ -232,6 +236,12 @@ export interface NoteEditorPaneProps {
 
   tagCounts: { tags: [string, number][]; untagged: number };
   isNoteLocked: (n: LocalNote) => boolean;
+  /** The PIN flag or a protected section, true even inside a PIN note's
+   *  unlock window, where `isNoteLocked` is false. Such a note never takes
+   *  vim keys. */
+  isItemProtected: (n: LocalNote) => boolean;
+  /** The protected sections, which `isItemProtected` reads. */
+  protectedViews: readonly View[];
   folderChipFor: (note: LocalNote) => ReactNode;
   /** The tag and folder suggestions of Smart connections for a note's tag row. */
   suggestChipsFor: (note: LocalNote) => ReactNode;
@@ -250,7 +260,11 @@ export interface NoteEditorPaneProps {
   focused?: boolean;
   /** Two items side by side: closes this side, the header's X. */
   onCloseSide?: () => void;
-  handleHistory: (action: 'undo' | 'redo') => void;
+  /** The open tabs, for vim's `:q`, which closes a note's tab that is not
+   *  pinned. */
+  tabs?: { open: ReadonlySet<string>; pinned: ReadonlySet<string>; close: (id: string) => void };
+  /** `pane`: the editor pane whose tag row was pressed. */
+  handleHistory: (action: 'undo' | 'redo', pane?: HTMLElement | null) => void;
   handleBurnShare: (n: LocalNote) => Promise<void>;
 
   showShareMenu: boolean;

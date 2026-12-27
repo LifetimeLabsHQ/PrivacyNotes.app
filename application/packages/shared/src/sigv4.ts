@@ -2,7 +2,7 @@
  *  the files Worker, a page and Node. It signs what a client of a person's own
  *  bucket needs: the query decoded,
  *  each name and value encoded again and sorted; any path encoded. Off the barrel:
- *  the web app loads it only by a dynamic import, off the boot path. The desktop
+ *  the storage form and transport load it off the boot path. The desktop
  *  and Android apps sign natively, against the same published examples. */
 
 import { hexOfBytes, sha256Hex } from './digest.js';
@@ -24,6 +24,27 @@ export interface S3Target {
   region: string;
   keyId: string;
   key: string;
+}
+
+export const IPV4 = /^(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}$/;
+const BUCKET = /^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/;
+const BUCKET_PREFIXES = ['xn--', 'sthree-', 'amzn-s3-demo-'];
+const BUCKET_SUFFIXES = ['-s3alias', '--ol-s3', '.mrap', '--x-s3', '--table-s3'];
+const REGION = /^[A-Za-z0-9_-]{1,64}$/;
+const KEY_ID = /^[\x21-\x7e]{3,128}$/;
+
+/** The S3 bucket naming rules, as `valid_bucket` in pin.rs. */
+export function validBucket(b: string): boolean {
+  return BUCKET.test(b) && !b.includes('..') && !IPV4.test(b)
+    && !BUCKET_PREFIXES.some((p) => b.startsWith(p)) && !BUCKET_SUFFIXES.some((s) => b.endsWith(s));
+}
+
+export function validS3Region(region: string): boolean {
+  return typeof region === 'string' && REGION.test(region);
+}
+
+export function validS3KeyId(keyId: string): boolean {
+  return typeof keyId === 'string' && KEY_ID.test(keyId) && !keyId.includes(',') && !keyId.includes('=');
 }
 
 const UNRESERVED = /[A-Za-z0-9\-_.~]/;
@@ -137,12 +158,13 @@ export async function signS3(
  *  bucket name with a dot stays on the path style (a wildcard certificate
  *  covers one label): the caller decides, and the host style refuses it. */
 export function s3Url(endpoint: string, bucket: string, style: 'path' | 'host', key = '', query = ''): URL {
+  if (!/^https:\/\/[^/?#@\\\s\p{Cc}]+\/?$/u.test(endpoint)) throw new Error('s3Url: bad endpoint');
   const base = new URL(endpoint);
-  const path = base.pathname.replace(/\/+$/, '');
+  if (typeof bucket !== 'string' || !validBucket(bucket)) throw new Error('s3Url: bad bucket');
   const tail = `${key}${query ? `?${query.replace(/^\?/, '')}` : ''}`;
-  if (style === 'path') return new URL(`${base.protocol}//${base.host}${path}/${bucket}/${tail}`);
+  if (style === 'path') return new URL(`${base.protocol}//${base.host}/${bucket}/${tail}`);
   if (bucket.includes('.')) throw new Error('s3Url: a bucket name with a dot stays on the path style');
   // An address has no host name to put the bucket in front of (the command's bad-style).
-  if (base.hostname.startsWith('[') || /^\d{1,3}(\.\d{1,3}){3}$/.test(base.hostname)) throw new Error('s3Url: an address stays on the path style');
-  return new URL(`${base.protocol}//${bucket}.${base.host}${path}/${tail}`);
+  if (base.hostname.startsWith('[') || IPV4.test(base.hostname)) throw new Error('s3Url: an address stays on the path style');
+  return new URL(`${base.protocol}//${bucket}.${base.host}/${tail}`);
 }

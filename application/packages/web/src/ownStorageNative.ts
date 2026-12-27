@@ -1,20 +1,9 @@
-/**
- * A person's own storage, through the app.
- * In the desktop and Android apps every request to the
- * person's storage goes through the app's own commands
- * (src-tauri/src/own_storage/), which build, sign and send it to the one
- * storage the person confirmed on this device. The page never holds the
- * storage secret: the system's own prompt takes it, and no command hands it
- * back. The page names an operation on an object of the account's folder;
- * the URL, the date, the signature and every header but the conditions of a
- * put are made on the native side.
- *
- * Loaded on demand only: nothing here is on the boot path.
- */
+// Native prompts keep the secret off the page. Native commands build and
+// sign requests only for the confirmed storage and the account's folder.
 import { bytesToBase64 } from '@notes/shared';
 import { inNativeShell } from './appShell';
 import { detectPlatform } from './devices';
-import { forgetOwnStorageMemory } from './ownStorageUse';
+import { drainPinnedDeletes, forgetOwnStorageMemory, loaderArrivedSince } from './ownStorageUse';
 
 /** The storage the setting asks for, as the person typed it. The secret is not part of it. */
 export type StorageRequest =
@@ -30,6 +19,10 @@ export type StorageObject = { kind: 'note' | 'history'; id: string; nonce: strin
 /** A step 3 folder: a kind's, or a shard (two lowercase hex characters) of the note or history folder. */
 export type StorageFolder = { kind: 'notes' | 'history'; shard?: string } | { kind: 'settings' | 'lists' };
 
+// The generation is the format 2 trailer's salt, never a path.
+export type DavParts = { kind: 'davParts'; id: string; generation: string };
+export type DavPart = { kind: 'davPart'; id: string; generation: string; part: number };
+
 /**
  * One operation on the account's folder. A file is named by its lowercase
  * uuid (step 2); a step 3 object by `object`, and only ever created. A list,
@@ -39,7 +32,7 @@ export type StorageOp =
   | { kind: 'get'; uuid: string; versionId?: string; range?: string }
   | { kind: 'head'; uuid: string }
   | { kind: 'put'; uuid: string; cond: 'none' | 'create' | { match: string } }
-  | { kind: 'delete'; uuid: string }
+  | { kind: 'delete'; uuid: string; match?: string }
   | { kind: 'mpCreate'; uuid: string }
   | { kind: 'mpPart'; uuid: string; uploadId: string; partNumber: number }
   | { kind: 'mpComplete'; uuid: string; uploadId: string; parts: Array<{ partNumber: number; etag: string }> }
@@ -48,6 +41,12 @@ export type StorageOp =
   | { kind: 'bucketHead' }
   | { kind: 'mkcol' }
   | { kind: 'propfind'; depth: 0 | 1 }
+  | { kind: 'get'; object: DavPart }
+  | { kind: 'put'; object: DavPart; cond: 'create' }
+  | { kind: 'delete'; object: DavPart }
+  | { kind: 'mkcol'; folder: DavParts }
+  | { kind: 'propfind'; depth: 1; folder: DavParts }
+  | { kind: 'deleteFolder'; folder: DavParts }
   | { kind: 'get'; object: StorageObject }
   | { kind: 'head'; object: StorageObject }
   | { kind: 'put'; object: StorageObject; cond: 'create' }
@@ -59,7 +58,7 @@ export type StorageOp =
   | { kind: 'deleteFolder'; folder: { kind: 'notes' | 'history' | 'settings' | 'lists' } };
 
 /** Step 2's operations: a file by its uuid, and the account's own folder. Step 2's modules and their fakes take only these. */
-export type FileOp = Exclude<StorageOp, { object: StorageObject } | { folder: unknown } | { everything: true }>;
+export type FileOp = Exclude<StorageOp, { object: unknown } | { folder: unknown } | { everything: true }>;
 
 /** Which storage a request is for: the one the setup tests, or the one in use. */
 export type StorageTarget = 'pending' | 'pinned';
@@ -88,6 +87,7 @@ export interface StorageView {
 }
 
 export interface StorageStatus {
+  pinGeneration?: number | null;
   pinned: StorageView | null;
   /** Where this device keeps the secret of the storage in use. */
   secret: 'device' | 'memory' | 'unchecked' | 'refused' | 'none';
@@ -104,8 +104,9 @@ export class StorageCommandError extends Error {
   }
 }
 
-async function command<T>(cmd: string, args?: Record<string, unknown> | Uint8Array, headers?: Record<string, string>): Promise<T> {
+async function command<T>(cmd: string, args?: Record<string, unknown> | Uint8Array, headers?: Record<string, string>, beforeSend?: () => void): Promise<T> {
   const { invoke } = await import('@tauri-apps/api/core');
+  beforeSend?.();
   try {
     return await invoke<T>(cmd, args, headers ? { headers } : undefined);
   } catch (err) {
@@ -129,14 +130,14 @@ export function unframe(framed: ArrayBuffer): StorageAnswer {
  * bytes as the raw body; Android's web view has no raw body, so there it is
  * one base64 string.
  */
-export async function storageRequest(target: StorageTarget, account: string, op: StorageOp, bytes?: Uint8Array): Promise<StorageAnswer> {
-  const call = { which: target, account, op };
-  if (op.kind !== 'put' && op.kind !== 'mpPart') return unframe(await command<ArrayBuffer>('own_storage_request', { call }));
+export async function storageRequest(target: StorageTarget, account: string, op: StorageOp, bytes?: Uint8Array, beforeSend?: () => void, pinGeneration?: number): Promise<StorageAnswer> {
+  const call = { which: target, account, op, ...(pinGeneration === undefined ? {} : { pinGeneration }) };
+  if (op.kind !== 'put' && op.kind !== 'mpPart') return unframe(await command<ArrayBuffer>('own_storage_request', { call }, undefined, beforeSend));
   if (!bytes) throw new StorageCommandError('bad-request');
   const framed =
     detectPlatform() === 'android'
-      ? await command<ArrayBuffer>('own_storage_request', { call, b64: bytesToBase64(bytes) })
-      : await command<ArrayBuffer>('own_storage_request', bytes, { 'x-own-storage': JSON.stringify(call) });
+      ? await command<ArrayBuffer>('own_storage_request', { call, b64: bytesToBase64(bytes) }, undefined, beforeSend)
+      : await command<ArrayBuffer>('own_storage_request', bytes, { 'x-own-storage': JSON.stringify(call) }, beforeSend);
   return unframe(framed);
 }
 
@@ -146,7 +147,8 @@ export function beginStorage(request: StorageRequest): Promise<void> {
 }
 
 /** Saves the pending storage and its secret, once a request with them passed. */
-export function commitStorage(): Promise<'device' | 'memory'> {
+export async function commitStorage(): Promise<'device' | 'memory'> {
+  await drainPinnedDeletes();
   return command('own_storage_commit');
 }
 
@@ -155,12 +157,14 @@ export function cancelStorage(): Promise<void> {
 }
 
 /** Another device: the prompt for the storage of the key record, then the app's own check. */
-export function adoptStorage(request: StorageRequest): Promise<'device' | 'memory' | 'unchecked'> {
+export async function adoptStorage(request: StorageRequest): Promise<'device' | 'memory' | 'unchecked'> {
+  await drainPinnedDeletes();
   return command('own_storage_adopt', { request });
 }
 
 /** The notice's button: the prompt for the secret alone, then the app's own check. */
-export function askStorageSecret(): Promise<'device' | 'memory' | 'unchecked'> {
+export async function askStorageSecret(): Promise<'device' | 'memory' | 'unchecked'> {
+  await drainPinnedDeletes();
   return command('own_storage_ask_secret');
 }
 
@@ -169,8 +173,10 @@ export function storageStatus(): Promise<StorageStatus> {
 }
 
 /** At sign-out, an account switch, and once the move back has removed the storage's copies. */
-export function removeStorage(): Promise<void> {
-  return command('own_storage_remove');
+export function removeStorage(expectedAccount: string, askedAt?: number): Promise<void> {
+  return command('own_storage_remove', { expectedAccount }, undefined, () => {
+    if (askedAt !== undefined && (loaderArrivedSince(askedAt) || restoreAt >= askedAt)) throw new StorageCommandError('cancelled');
+  });
 }
 
 /** The storage a restore reads (own-storage.md, S6): the setup's fields without an account. The secret is not part of it. */
@@ -190,7 +196,9 @@ export type RestoreOp =
   | { kind: 'top'; continuation?: string }
   | { kind: 'lists'; account: string; continuation?: string }
   | { kind: 'get'; account: string; uuid: string }
-  | { kind: 'get'; account: string; object: RestoreObject };
+  | { kind: 'get'; account: string; object: RestoreObject | DavPart };
+
+let restoreAt = -Infinity;
 
 /**
  * The app's own window for a storage to restore from: it names the storage,
@@ -198,7 +206,14 @@ export type RestoreOp =
  * session, which every read hands back. A developer build only (decision 8).
  */
 export async function restoreBegin(request: RestoreStorageRequest): Promise<string> {
-  return command<string>('own_storage_restore_begin', { request });
+  const at = performance.now();
+  restoreAt = at;
+  try {
+    return await command<string>('own_storage_restore_begin', { request });
+  } catch (error) {
+    if (restoreAt === at) restoreAt = -Infinity;
+    throw error;
+  }
 }
 
 /** One read of the storage a restore's window confirmed. A restore sends no bytes. */
@@ -221,23 +236,29 @@ export async function watchRestoreAsk(onChange: (asking: boolean) => void): Prom
 
 /** The restore ended, or the start screen opened: the app drops the storage and its secret. */
 export async function restoreEnd(): Promise<void> {
+  const at = restoreAt;
   await command<void>('own_storage_restore_end');
+  if (restoreAt === at) restoreAt = -Infinity;
 }
 
 /**
  * The storage and its secret go with the account (rule 10): at sign-out, at
  * an account switch, and when a start finishes a sign-out that did not end.
- * Nothing outside the apps. It never throws: a request names its account, so
- * what a failed removal leaves is no use to the next one.
+ * A scoped failure keeps the sign-out mark for the next start. Only an
+ * explicit device wipe can remove a pin without knowing its account.
  */
-export async function forgetStorage(askedAt?: number): Promise<void> {
+export async function forgetStorage(askedAt?: number, expectedAccount?: string | null): Promise<void> {
   // Nor anything of it in this page: the web dev build's secret, the store each account's files use (PR 2b).
   // `askedAt` (performance.now() when the sign-out asked) keeps a view of the arriving account that came since.
-  forgetOwnStorageMemory(askedAt);
+  forgetOwnStorageMemory(askedAt, expectedAccount);
   if (!inNativeShell()) return;
-  try {
-    await removeStorage();
-  } catch {
-    /* see above */
+  if (askedAt === undefined && expectedAccount === undefined) {
+    await command<void>('own_storage_remove').catch(() => {});
+  } else if (expectedAccount) {
+    try {
+      await removeStorage(expectedAccount, askedAt);
+    } catch (err) {
+      if (!(err instanceof StorageCommandError && err.code === 'cancelled')) throw err;
+    }
   }
 }

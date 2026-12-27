@@ -17,7 +17,9 @@
  * keeps this the only caller of either store.
  */
 
+import { diagnosticWriter } from './syncDiagnostics';
 import type { SupabaseClient } from '@notes/shared';
+import { accountAuthorization } from './sessionAccount';
 import { isDemoMode } from './demo';
 import { isUnsyncedLocalVault, LocalOnlyNetworkBlockedError } from './localOnly';
 import { FILES_ORIGIN, usesOfficialServer } from './hosts';
@@ -61,6 +63,81 @@ export class BlobError extends Error {
   }
 }
 
+// Spec: own_storage/send.rs
+export const MAX_WHOLE_BYTES = 110 * 1024 * 1024;
+// Spec: packages/supabase/migrations/history/0201_multipart_and_file_caps.sql
+export const MAX_SEALED_BYTES = 5_001_000_000;
+
+// A server can ignore Range and omit Content-Length. Count the actual
+// body before materializing the response (ownStorageMove.test.ts).
+export async function readRangeBody(response: Response, limit = MAX_WHOLE_BYTES, mode: 'whole' | 'prefix' = 'whole'): Promise<Uint8Array> {
+  if (!response.body) return new Uint8Array();
+  let size = 0;
+  const limited = response.body.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
+    transform(chunk, controller) {
+      if (mode === 'prefix' && size + chunk.byteLength >= limit) {
+        controller.enqueue(chunk.subarray(0, limit - size));
+        controller.terminate();
+        return;
+      }
+      size += chunk.byteLength;
+      if (size > limit) throw new BlobError('too_large', 'too_large');
+      controller.enqueue(chunk);
+    },
+  }));
+  return new Uint8Array(await new Response(limited).arrayBuffer());
+}
+
+const PART_RETRIES = 3;
+const BACKOFF_MS = [500, 1500, 3500];
+
+async function waitMs(ms: number, signal?: AbortSignal): Promise<void> {
+  if (ms <= 0) return;
+  await new Promise<void>((resolve, reject) => {
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(new DOMException('Upload aborted', 'AbortError'));
+    };
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    if (signal) {
+      if (signal.aborted) {
+        onAbort();
+        return;
+      }
+      signal.addEventListener('abort', onAbort, { once: true });
+    }
+  });
+}
+
+function isRetryableBlobError(err: unknown): boolean {
+  if (!(err instanceof BlobError) || err.message.startsWith('own storage:')) return false;
+  if (err.kind === 'rate_limited') return true;
+  return err.kind === 'transient' && (!err.status || err.status === 408 || err.status >= 500);
+}
+
+export async function retryBlobRequest<T>(
+  run: () => Promise<T>,
+  opts: { retries?: number; backoffMs?: readonly number[]; signal?: AbortSignal } = {},
+): Promise<T> {
+  const retries = opts.retries ?? PART_RETRIES;
+  const delays = opts.backoffMs ?? BACKOFF_MS;
+  let lastErr: unknown;
+  for (let attempt = 0; attempt < retries; attempt++) {
+    if (opts.signal?.aborted) throw new DOMException('Operation aborted', 'AbortError');
+    try {
+      return await run();
+    } catch (err) {
+      lastErr = err;
+      if (!isRetryableBlobError(err) || attempt === retries - 1) throw err;
+      await waitMs(delays[Math.min(attempt, delays.length - 1)]!, opts.signal);
+    }
+  }
+  throw lastErr;
+}
+
 export interface BlobEntry {
   uuid: string;
   /** The sealed size, or 0 when the store did not say. */
@@ -98,33 +175,64 @@ export interface MultipartCompletePart {
 }
 
 export interface MultipartBackend {
-  create(uuid: string, size: number, parts: number, opts?: { overwrite?: boolean; signal?: AbortSignal }): Promise<MultipartCreateResult>;
-  uploadPart(uuid: string, uploadId: string, partNumber: number, body: Uint8Array, sha256: string, signal?: AbortSignal): Promise<MultipartPartResult>;
-  complete(uuid: string, uploadId: string, parts: MultipartCompletePart[], signal?: AbortSignal): Promise<void>;
-  abort(uuid: string, uploadId: string): Promise<void>;
+  /** The reader rollout permits rotating published markers, never creating new ones. */
+  overwriteOnly?: boolean;
+  /** WebDAV sends one sealed chunk at a time through the native bridge. */
+  partChunks?(): Promise<number | undefined>;
+  /** Confirm earlier bytes on a provider without server-side multipart receipts. */
+  verifyPart?(uuid: string, uploadId: string, part: number, sha: string, beforeSend?: () => void): Promise<boolean>;
+  create(uuid: string, size: number, parts: number, opts?: { overwrite?: boolean; trailer?: Uint8Array; previousTrailer?: Uint8Array; signal?: AbortSignal; beforeSend?: () => void }): Promise<MultipartCreateResult>;
+  uploadPart(uuid: string, uploadId: string, partNumber: number, body: Uint8Array, sha256: string, signal?: AbortSignal, beforeSend?: () => void): Promise<MultipartPartResult>;
+  complete(uuid: string, uploadId: string, parts: MultipartCompletePart[], signal?: AbortSignal, beforeSend?: () => void): Promise<void>;
+  abort(uuid: string, uploadId: string, beforeSend?: () => void): Promise<void>;
 }
 
 export interface BlobBackend {
   /** Create-only: BlobError('exists') when the name is taken. */
-  put(uuid: string, sealed: Uint8Array): Promise<void>;
+  put(uuid: string, sealed: Uint8Array, beforeSend?: () => void): Promise<void>;
   /** Over an object of the same name and the same size, never a delete and a put. */
   overwrite(uuid: string, sealed: Uint8Array): Promise<void>;
   /** Null when the store has no such object. */
   get(uuid: string): Promise<Blob | null>;
   /** Optional byte-range read (`bytes=start-end` or suffix `bytes=-80`).
    *  Null when missing (404); undefined when the underlying store has no range support. */
-  getRange?(uuid: string, range: string): Promise<BlobRangeResult | null | undefined>;
-  /** Optional format 2 streaming multipart upload (Worker R2 and Own Storage S3). */
+  getRange?(uuid: string, range: string, trailer?: Uint8Array): Promise<BlobRangeResult | null | undefined>;
+  /** Optional format 2 streaming upload (Worker, S3 or native WebDAV). */
   multipart?: MultipartBackend;
+  /** Account emptying needs only the UUIDs, even when an attachment is incomplete. */
+  listForEmpty?(): Promise<BlobEntry[] | null>;
+  /** Remove unreferenced WebDAV generations. Null means the pass could not be verified. */
+  cleanupParts?(mode: 'expired' | 'empty', beforeSend: () => void, now: number): Promise<number | null>;
+  /** Older readers may only understand whole files. */
+  moveFormat1Only?: boolean;
+  /** Managed copies can use multipart only for the chunked format. */
+  moveLimits?: { single: number; multipart: number };
   /** Optional async check for wrappers (ownStorageBackend) whose target is resolved at call time. */
   canMultipart?(): Promise<boolean>;
   /** The store answers for the batch as a whole: every uuid is in one list. */
-  remove(uuids: string[]): Promise<{ removed: string[]; failed: string[] }>;
+  remove(uuids: string[], beforeSend?: () => void): Promise<{ removed: string[]; failed: string[] }>;
   /** Null when the store did not answer. */
   exists(uuid: string): Promise<boolean | null>;
   /** One page in name order after `after` (null for the first), full unless
    *  it is the last. Null when the page failed. */
   list(after: string | null, limit: number): Promise<BlobEntry[] | null>;
+}
+
+/** An older server can answer a range request with the whole file. Scope
+ *  subsequent reads to that response, keeping the original overwrite guard. */
+export function wholeFileRanges(backend: BlobBackend, uuid: string, source: Blob | Uint8Array, total: number): BlobBackend {
+  return {
+    ...backend,
+    async getRange(id, range) {
+      const match = /^bytes=(\d+)-(\d+)$/.exec(range);
+      if (id !== uuid || !match || total !== (source instanceof Blob ? source.size : source.length)) return null;
+      const start = Number(match[1]);
+      const end = Number(match[2]) + 1;
+      if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || end <= start || end > total) return null;
+      const bytes = source instanceof Blob ? new Uint8Array(await source.slice(start, end).arrayBuffer()) : source.subarray(start, end);
+      return { bytes, total, format: 2 };
+    },
+  };
 }
 
 /** Whether `backend` supports format 2 multipart uploads right now. */
@@ -158,6 +266,7 @@ const refusal = (error: StoreError): BlobError =>
 type Listed = { id?: string | null; name: string; created_at?: string | null; updated_at?: string | null; metadata?: Record<string, unknown> | null };
 
 function supabaseBackend(supabase: SupabaseClient, pubkey: string): BlobBackend {
+  const reportFault = diagnosticWriter(recordStorageFault, pubkey);
   const path = (uuid: string) => `${pubkey}/${uuid}`;
   // Storage pages by offset, not by name. A listing is read in order from its
   // first page, so the offset behind the last row of each page is what
@@ -165,16 +274,17 @@ function supabaseBackend(supabase: SupabaseClient, pubkey: string): BlobBackend 
   const offsetAfter = new Map<string, number>();
 
   return {
-    async put(uuid, sealed) {
+    async put(uuid, sealed, beforeSend) {
       if (isDemoMode()) return;
       if (isUnsyncedLocalVault()) throw new LocalOnlyNetworkBlockedError();
+      beforeSend?.();
       const name = path(uuid);
       const { error } = await supabase.storage
         .from(BUCKET)
         .upload(name, sealed, { contentType: 'application/octet-stream', upsert: false });
       if (!error) return;
       // A taken name is an earlier attempt that landed, not a fault.
-      if (!isAlreadyExists(error)) recordStorageFault('file-up', error, uuid);
+      if (!isAlreadyExists(error)) reportFault('file-up', error, uuid);
       throw refusal(error);
     },
 
@@ -193,7 +303,10 @@ function supabaseBackend(supabase: SupabaseClient, pubkey: string): BlobBackend 
     async get(uuid) {
       if (isDemoMode()) return null;
       if (isUnsyncedLocalVault()) throw new LocalOnlyNetworkBlockedError();
-      const { data, error } = await supabase.storage.from(BUCKET).download(path(uuid));
+      // A phrase change replaces the bytes at the same path. Storage can serve
+      // the prior ciphertext from its cache even on a no-store request.
+      const download = () => supabase.storage.from(BUCKET).download(path(uuid), { cacheNonce: crypto.randomUUID() });
+      const { data, error } = await download();
       if (!error) return data ?? null;
 
       // "Bucket not found" is what Storage answers for a private bucket when
@@ -202,31 +315,32 @@ function supabaseBackend(supabase: SupabaseClient, pubkey: string): BlobBackend 
       if (error.message?.includes('Bucket not found')) {
         const { error: refreshErr } = await supabase.auth.refreshSession();
         if (refreshErr) {
-          recordStorageFault('file-down', refreshErr, uuid);
+          reportFault('file-down', refreshErr, uuid);
           throw new BlobError('transient', `session refresh failed: ${refreshErr.message}`, undefined, refreshErr);
         }
-        const retry = await supabase.storage.from(BUCKET).download(path(uuid));
+        const retry = await download();
         if (!retry.error) return retry.data ?? null;
-        recordStorageFault('file-down', retry.error, uuid);
+        reportFault('file-down', retry.error, uuid);
         if (isNotFound(retry.error.message ?? '')) return null;
         throw refusal(retry.error);
       }
 
-      recordStorageFault('file-down', error, uuid);
+      reportFault('file-down', error, uuid);
       if (isNotFound(error.message ?? '')) return null;
       throw refusal(error);
     },
 
-    async remove(uuids) {
+    async remove(uuids, beforeSend) {
       if (uuids.length === 0 || isDemoMode()) return { removed: [], failed: [] };
       if (isUnsyncedLocalVault()) throw new LocalOnlyNetworkBlockedError();
+      beforeSend?.();
       const { error } = await supabase.storage.from(BUCKET).remove(uuids.map(path));
       // Storage reports one error for the batch, not one per name. A "not
       // found" answer means the objects are gone already, which is the wanted
       // end state; any other error fails every uuid, so the caller retries
       // the batch.
       if (!error || isNotFound(error.message ?? '')) return { removed: uuids, failed: [] };
-      recordStorageFault('file-delete', error);
+      reportFault('file-delete', error);
       console.warn('[blobStore] remote removal failed:', error.message);
       return { removed: [], failed: uuids };
     },
@@ -321,7 +435,7 @@ export interface WorkerIo {
 
 const WORKER_IO: WorkerIo = {
   send: (path, init) => filesWorkerFetch(path, init),
-  wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+  wait: waitMs,
   now: () => Date.now(),
 };
 
@@ -394,12 +508,13 @@ const NO_ANSWER = (err: unknown): WorkerRefusal => ({ status: 0, error: 'unavail
  * whether the file ends up in Storage or in R2.
  */
 export function workerBackend(supabase: SupabaseClient, pubkey: string, io: WorkerIo = WORKER_IO): BlobBackend {
+  const reportFault = diagnosticWriter(recordStorageFault, pubkey);
   /**
    * One Worker request: the token of the session at each call, one session
    * refresh on a 401 and the request once more, and the account's rate
    * limit waited out. Answers the response of a success, or the refusal.
    */
-  async function call(path: string, init: RequestInit): Promise<Response | WorkerRefusal> {
+  async function call(path: string, init: RequestInit, beforeSend?: () => void): Promise<Response | WorkerRefusal> {
     let refreshed = false;
     for (let tries = 1; ; tries++) {
       // Clamped: a device clock set back during a pause must not stretch it.
@@ -415,6 +530,7 @@ export function workerBackend(supabase: SupabaseClient, pubkey: string, io: Work
         // account, kept past a switch, must not write or read in this one.
         if (data.session?.user?.app_metadata?.pubkey !== pubkey) return { status: 0, error: 'unauthorized', message: 'session of another account' };
         if (init.signal?.aborted) throw new DOMException('Request aborted', 'AbortError');
+        beforeSend?.();
         res = await io.send(path, { ...init, headers: { ...(init.headers as Record<string, string> | undefined), Authorization: `Bearer ${token}` } });
       } catch (err) {
         if (init.signal?.aborted || (err instanceof DOMException && err.name === 'AbortError')) throw err;
@@ -451,12 +567,12 @@ export function workerBackend(supabase: SupabaseClient, pubkey: string, io: Work
 
   const fault = (refusal: WorkerRefusal) => ({ status: refusal.status || undefined, code: refusal.error });
 
-  async function write(uuid: string, sealed: Uint8Array, overwrite: boolean): Promise<WorkerRefusal | null> {
+  async function write(uuid: string, sealed: Uint8Array, overwrite: boolean, beforeSend?: () => void): Promise<WorkerRefusal | null> {
     const res = await call(`/o/${uuid}${overwrite ? '?overwrite=1' : ''}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/octet-stream', 'X-PN-SHA256': await sha256Hex(sealed) },
       body: sealed as Uint8Array<ArrayBuffer>,
-    });
+    }, beforeSend);
     if (res instanceof Response) {
       await res.body?.cancel().catch(() => {});
       return null;
@@ -465,16 +581,18 @@ export function workerBackend(supabase: SupabaseClient, pubkey: string, io: Work
   }
 
   return {
-    async put(uuid, sealed) {
+    // Spec: packages/files-worker/src/r2.ts (MAX_SINGLE_PUT), migration 0201
+    moveLimits: { single: 100_000_040, multipart: MAX_SEALED_BYTES },
+    async put(uuid, sealed, beforeSend) {
       if (isDemoMode()) return;
       if (isUnsyncedLocalVault()) throw new LocalOnlyNetworkBlockedError();
       const held = uploadsHeldUntil(pubkey, io.now());
       if (held !== null) throw new BlobError('upload_limit', 'upload limit');
-      const refusal = await write(uuid, sealed, false);
+      const refusal = await write(uuid, sealed, false, beforeSend);
       if (!refusal) return;
       if (refusal.error === 'upload_limit') uploadsHeld.set(pubkey, nextUtcDay(io.now()));
       // A taken name is an earlier attempt that landed, not a fault.
-      if (refusal.error !== 'exists') recordStorageFault('file-up', fault(refusal), uuid);
+      if (refusal.error !== 'exists') reportFault('file-up', fault(refusal), uuid);
       throw workerError(refusal);
     },
 
@@ -497,7 +615,7 @@ export function workerBackend(supabase: SupabaseClient, pubkey: string, io: Work
           res = NO_ANSWER(err);
         }
       }
-      recordStorageFault('file-down', fault(res), uuid);
+      reportFault('file-down', fault(res), uuid);
       // Only the Worker's own "not found": a ledger row whose object is
       // missing answers 503, never this, so a null is a file that is gone.
       if (res.error === 'not_found') return null;
@@ -510,7 +628,7 @@ export function workerBackend(supabase: SupabaseClient, pubkey: string, io: Work
       let res = await call(`/o/${uuid}`, { method: 'GET', headers: { Range: range } });
       if (res instanceof Response) {
         try {
-          const bytes = new Uint8Array(await res.arrayBuffer());
+          const bytes = await readRangeBody(res);
           const fmt: 1 | 2 = res.headers.get('X-PN-Format') === '2' ? 2 : 1;
           let total = bytes.byteLength;
           if (res.status === 206) {
@@ -525,7 +643,7 @@ export function workerBackend(supabase: SupabaseClient, pubkey: string, io: Work
           res = NO_ANSWER(err);
         }
       }
-      recordStorageFault('file-down', fault(res), uuid);
+      reportFault('file-down', fault(res), uuid);
       if (res.error === 'not_found') return null;
       throw workerError(res);
     },
@@ -541,12 +659,12 @@ export function workerBackend(supabase: SupabaseClient, pubkey: string, io: Work
         const res = await call(`/mp/${uuid}`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ size, parts, ...(overwrite ? { overwrite: true } : {}) }),
+          body: JSON.stringify({ size, parts, ...(overwrite ? { overwrite: true } : { recover: true }) }),
           ...(opts?.signal ? { signal: opts.signal } : {}),
-        });
+        }, opts?.beforeSend);
         if (!(res instanceof Response)) {
           if (!overwrite && res.error === 'upload_limit') uploadsHeld.set(pubkey, nextUtcDay(io.now()));
-          if (res.error !== 'exists') recordStorageFault('file-up', fault(res), uuid);
+          if (res.error !== 'exists') reportFault('file-up', fault(res), uuid);
           throw workerError(res);
         }
         const body = (await res.json().catch(() => null)) as Record<string, unknown> | null;
@@ -556,7 +674,7 @@ export function workerBackend(supabase: SupabaseClient, pubkey: string, io: Work
         return { uploadId: body.uploadId, partSize: body.partSize };
       },
 
-      async uploadPart(uuid, uploadId, partNumber, body, sha256, signal) {
+      async uploadPart(uuid, uploadId, partNumber, body, sha256, signal, beforeSend) {
         if (isDemoMode()) return { etag: 'demo', receipt: '' };
         if (isUnsyncedLocalVault()) throw new LocalOnlyNetworkBlockedError();
         const res = await call(`/mp/${uuid}/${encodeURIComponent(uploadId)}/${partNumber}`, {
@@ -564,9 +682,9 @@ export function workerBackend(supabase: SupabaseClient, pubkey: string, io: Work
           headers: { 'Content-Type': 'application/octet-stream', 'X-PN-SHA256': sha256 },
           body: body as Uint8Array<ArrayBuffer>,
           ...(signal ? { signal } : {}),
-        });
+        }, beforeSend);
         if (!(res instanceof Response)) {
-          recordStorageFault('file-up', fault(res), uuid);
+          reportFault('file-up', fault(res), uuid);
           throw workerError(res);
         }
         const json = (await res.json().catch(() => null)) as Record<string, unknown> | null;
@@ -576,7 +694,7 @@ export function workerBackend(supabase: SupabaseClient, pubkey: string, io: Work
         return { etag: json.etag, receipt: json.receipt };
       },
 
-      async complete(uuid, uploadId, parts, signal) {
+      async complete(uuid, uploadId, parts, signal, beforeSend) {
         if (isDemoMode()) return;
         if (isUnsyncedLocalVault()) throw new LocalOnlyNetworkBlockedError();
         const res = await call(`/mp/${uuid}/${encodeURIComponent(uploadId)}/complete`, {
@@ -584,19 +702,19 @@ export function workerBackend(supabase: SupabaseClient, pubkey: string, io: Work
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ parts }),
           ...(signal ? { signal } : {}),
-        });
+        }, beforeSend);
         if (res instanceof Response) {
           await res.body?.cancel().catch(() => {});
           return;
         }
-        if (res.error !== 'exists') recordStorageFault('file-up', fault(res), uuid);
+        if (res.error !== 'exists') reportFault('file-up', fault(res), uuid);
         throw workerError(res);
       },
 
-      async abort(uuid, uploadId) {
+      async abort(uuid, uploadId, beforeSend) {
         if (isDemoMode()) return;
         if (isUnsyncedLocalVault()) throw new LocalOnlyNetworkBlockedError();
-        const res = await call(`/mp/${uuid}/${encodeURIComponent(uploadId)}`, { method: 'DELETE' });
+        const res = await call(`/mp/${uuid}/${encodeURIComponent(uploadId)}`, { method: 'DELETE' }, beforeSend);
         if (res instanceof Response) {
           await res.body?.cancel().catch(() => {});
           return;
@@ -606,7 +724,7 @@ export function workerBackend(supabase: SupabaseClient, pubkey: string, io: Work
       },
     },
 
-    async remove(uuids) {
+    async remove(uuids, beforeSend) {
       if (uuids.length === 0 || isDemoMode()) return { removed: [], failed: [] };
       if (isUnsyncedLocalVault()) throw new LocalOnlyNetworkBlockedError();
       const removed: string[] = [];
@@ -614,12 +732,12 @@ export function workerBackend(supabase: SupabaseClient, pubkey: string, io: Work
       // One request a name, and the Worker answers each: 204 also when
       // nothing was there.
       for (const uuid of uuids) {
-        const res = await call(`/o/${uuid}`, { method: 'DELETE' });
+        const res = await call(`/o/${uuid}`, { method: 'DELETE' }, beforeSend);
         if (res instanceof Response || res.error === 'not_found') {
           removed.push(uuid);
           continue;
         }
-        recordStorageFault('file-delete', fault(res));
+        reportFault('file-delete', fault(res));
         failed.push(uuid);
       }
       if (failed.length > 0) console.warn('[blobStore] remote removal failed for', failed.length, 'of', uuids.length);
@@ -630,8 +748,10 @@ export function workerBackend(supabase: SupabaseClient, pubkey: string, io: Work
       if (isDemoMode()) return null;
       if (isUnsyncedLocalVault()) throw new LocalOnlyNetworkBlockedError();
       try {
-        const { data, error } = await supabase.rpc('blob_exists', { p_uuid: uuid });
-        if (error || !data || typeof data !== 'object') return null;
+        const authorization = await accountAuthorization(supabase, pubkey);
+        if (!authorization) return null;
+        const { data, error } = await supabase.rpc('blob_exists', { p_uuid: uuid }).setHeader('Authorization', authorization);
+        if (error || !data || typeof data !== 'object' || !(await accountAuthorization(supabase, pubkey))) return null;
         const row = data as { in_r2?: unknown; in_supabase?: unknown };
         return row.in_r2 === true || row.in_supabase === true;
       } catch {
@@ -649,11 +769,14 @@ export function workerBackend(supabase: SupabaseClient, pubkey: string, io: Work
       // never cuts a listing short.
       for (;;) {
         const want = Math.min(limit - out.length, 1000);
-        const { data, error } = await supabase.rpc('blob_list', { p_after: from, p_limit: want });
+        const authorization = await accountAuthorization(supabase, pubkey).catch(() => null);
+        if (!authorization) return null;
+        const { data, error } = await supabase.rpc('blob_list', { p_after: from, p_limit: want }).setHeader('Authorization', authorization);
         if (error || !Array.isArray(data)) {
           if (error) console.warn('[blobStore] listing failed:', error.message);
           return null;
         }
+        if (!(await accountAuthorization(supabase, pubkey).catch(() => null))) return null;
         const rows = data as Array<{ uuid: string; size: number | null; created_at: string | null; updated_at: string | null }>;
         if (rows.length === 0) return out;
         for (const r of rows) {

@@ -91,6 +91,14 @@ export function pxStr(n: number): string {
   return `${Number(n.toFixed(2))}px`;
 }
 
+export function findTouch(list: TouchList, id: number): Touch | undefined {
+  for (let i = 0; i < list.length; i++) {
+    const c = list[i];
+    if (c && c.identifier === id) return c;
+  }
+  return undefined;
+}
+
 interface TouchDragState {
   id: number;
   startX: number;
@@ -404,7 +412,7 @@ export function usePhoneNoteTransition({
         : t.clientX <= BACK_SWIPE_EDGE_PX;
       if (!inEdge) return;
       const target = t.target instanceof Element ? t.target : null;
-      if (target?.closest('[role="slider"], [data-swipe-step]')) return;
+      if (target?.closest('[role="slider"], [data-swipe-step], .pn-cover--positioning')) return;
       if (hasScrolledHorizontalAncestor(target, rtl)) return;
 
       drag = {
@@ -423,14 +431,6 @@ export function usePhoneNoteTransition({
       window.addEventListener('touchmove', onTouchMove, { passive: false });
       window.addEventListener('touchend', onTouchEnd, { passive: true });
       window.addEventListener('touchcancel', onTouchCancel, { passive: true });
-    }
-
-    function findTouch(list: TouchList, id: number): Touch | undefined {
-      for (let i = 0; i < list.length; i++) {
-        const c = list[i];
-        if (c && c.identifier === id) return c;
-      }
-      return undefined;
     }
 
     function onTouchMove(e: TouchEvent) {

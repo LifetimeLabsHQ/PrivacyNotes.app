@@ -27,7 +27,7 @@ Bifana, Portekiz usulü bir domuz sandviçidir. İnce dilimlenmiş domuz eti sar
 | Defne yaprağı | 3 |
 | Acı biber | cesaretiniz kadar |
 
-Tavaya yağ: nötr yağ, zeytinyağı ya da sığır iç yağı. Elinizde açık olan hangisiyse.
+Tavaya yağ: nötr yağ, zeytinyağı, domuz yağı ya da sığır iç yağı. Elinizde hangisi varsa.
 
 Bu tarif çok bağışlayıcıdır. Elinizde olmayanı atlayın. Daha çok sevdiğinizle değiştirin. Yine de olur.
 
@@ -54,7 +54,7 @@ Bu tarif çok bağışlayıcıdır. Elinizde olmayanı atlayın. Daha çok sevdi
 > [!tip] Sarımsak neden geç girer
 > Yarım saat kaynayan sarımsağın tadı düzleşir. Ezilip sona doğru eklendiğinde keskinliğini korur. İnsanların yanlış yaptığı adım budur.
 
-Sosun küçük bir tekmesi olmalı. Yakıcı değil. Sadece fark edilecek kadar.
+Sosun hafif bir acılığı olmalı. Yakıcı değil. Sadece fark edilecek kadar.
 
 ## Tabakta
 
@@ -63,7 +63,7 @@ Sosun küçük bir tekmesi olmalı. Yakıcı değil. Sadece fark edilecek kadar.
 Pilav olur. Makarna olur. Bir kâse ve çatalla, ayakta, gece on birde de olur.
 
 > [!info] Domuz etsiz ya da alkolsüz
-> Tavuk, dana ve kuzu da aynı işlemi kaldırır. Alkolü çıkarmak için biranın ve şarabın yerine et suyu kullanın, üzerine bir tutam sirke ekleyin.
+> Tavuk, dana ve kuzu da aynı işlemi kaldırır. Alkolü çıkarmak için biranın ve şarabın yerine et suyu kullanın, üzerine biraz sirke ekleyin.
 
 ---
 

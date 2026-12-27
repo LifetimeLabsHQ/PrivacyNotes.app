@@ -33,6 +33,9 @@ import {
 } from '../itemStyles';
 import { customIconDataUrl, isCustomIconId, type CustomIcons } from '../customIcons';
 import { useLookPaths, type LookArt } from './lookIconsLoader';
+import { PathGlyph } from './PathGlyph';
+
+export { PathGlyph };
 
 /** True for any non-custom icon id, or a custom icon that still exists. */
 export function isLiveLookIcon(id: string, customIcons: CustomIcons | undefined): boolean {
@@ -74,7 +77,7 @@ export function useNoteLook(noteId: string, tags: readonly string[], folderId: s
 }
 
 /** A folder followed by its parents, nearest first; a loop ends the walk. */
-function folderChain(folderId: string | null, parents: ReadonlyMap<string, string | null> | undefined): string[] {
+export function folderChain(folderId: string | null, parents: ReadonlyMap<string, string | null> | undefined): string[] {
   const chain: string[] = [];
   for (let id = folderId; id && !chain.includes(id); id = parents?.get(id) ?? null) chain.push(id);
   return chain;
@@ -122,16 +125,15 @@ export function sidebarRowTint(
 }
 
 /**
- * A note row's or tile's color at its strength. Both strengths set two
- * variables that index.css hands to the item's icon (`[data-color-style]`),
- * so the icon wears the color as the tab and the settings example show it;
- * a background adds the tint (tintStyle) on the whole row.
+ * A note row's or tile's color at its strength. Both strengths set
+ * `--pn-accent-ink` for `[data-color-style]` in `editor-core.css`, so the
+ * glyph wears the ink as the tab shows it; a background adds the tint on
+ * the whole row.
  */
 function noteLookStyle(look: NoteLook | null): CSSProperties | undefined {
   if (!look) return undefined;
   const icon = {
     '--pn-accent-ink': `var(--pn-label-${look.color}-ink)`,
-    '--pn-accent-tint': `var(--pn-label-${look.color}-tint)`,
   } as CSSProperties;
   return look.style === 'background' ? { ...icon, ...tintStyle(look.color) } : icon;
 }
@@ -140,7 +142,7 @@ function noteLookStyle(look: NoteLook | null): CSSProperties | undefined {
  * How one item draws its color: the one answer for every place that shows an
  * item (list row, grid tile, calendar, quick switcher, connections). The icon
  * wears the ink at both strengths; `row` adds the tint for a background look
- * and carries the variables index.css hands to a `[data-slot='icon']` box.
+ * and carries `--pn-accent-ink` for `[data-color-style]`.
  */
 export type ItemLookDraw = {
   look: NoteLook | null;
@@ -169,12 +171,12 @@ export function useItemLook(noteId: string, tags: readonly string[], folderId: s
 export function useFeedLook(feedId: string | null): (ItemLookDraw & { iconPaths: LookArt | null }) | null {
   const { styles, customIcons } = useContext(LooksContext);
   const look = feedId ? lookOf(styles, feedLookKey(feedId)) : null;
+  const hasFeed = !!look;
   const iconPaths = useLookPaths(look?.icon, customIcons) ?? null;
   const color = isLookColor(look?.color) ? look.color : null;
   return useMemo(
-    () => (look ? { ...itemLookDraw(color ? { color, style: 'background' } : null), iconPaths } : null),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [!!look, color, iconPaths],
+    () => (hasFeed ? { ...itemLookDraw(color ? { color, style: 'background' } : null), iconPaths } : null),
+    [hasFeed, color, iconPaths],
   );
 }
 
@@ -193,76 +195,6 @@ export function noteTintVars(color: LookColor | null): CSSProperties | undefined
 
 export function inkStyle(color: LookColor | null): CSSProperties | undefined {
   return color ? { color: `var(--pn-label-${color}-ink)` } : undefined;
-}
-
-/**
- * A look icon, logo or emoji: SVG paths in Phosphor's 256 box (filled with the
- * current color like every Phosphor icon), or a native Unicode emoji sized to
- * match the same square box.
- */
-export function PathGlyph({
-  paths,
-  size,
-  className,
-  style,
-}: {
-  paths: LookArt;
-  size?: number;
-  className?: string;
-  style?: CSSProperties;
-}) {
-  if (typeof paths === 'object' && !Array.isArray(paths) && 'img' in paths) {
-    const sized =
-      size !== undefined
-        ? { width: size, height: size }
-        : { width: 'var(--icon-size)', height: 'var(--icon-size)' };
-    return (
-      <img
-        src={paths.img}
-        alt=""
-        draggable={false}
-        className={className ? `pn-custom-icon ${className}` : 'pn-custom-icon'}
-        style={{ ...sized, ...style }}
-        aria-hidden="true"
-      />
-    );
-  }
-  if (typeof paths === 'string') {
-    const sized =
-      size !== undefined
-        ? { width: size, height: size, fontSize: Math.round(size * 0.92) }
-        : {
-            width: 'var(--icon-size)',
-            height: 'var(--icon-size)',
-            ...(style?.width ? {} : { fontSize: 'calc(var(--icon-size) * 0.92)' }),
-          };
-    return (
-      <span
-        className={className ? `pn-emoji ${className}` : 'pn-emoji'}
-        style={{ ...sized, ...style }}
-        aria-hidden="true"
-      >
-        {paths}
-      </span>
-    );
-  }
-  return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      data-pn-icon=""
-      width={size}
-      height={size}
-      viewBox="0 0 256 256"
-      fill="currentColor"
-      className={className}
-      style={style}
-      aria-hidden="true"
-    >
-      {paths.map((d, i) => (
-        <path key={i} d={d} />
-      ))}
-    </svg>
-  );
 }
 
 /** A folder's glyph: its own icon and its own color. */
@@ -329,7 +261,7 @@ export function TagMark({ tag, size, keepHash = false }: { tag: string; size?: n
       <>
         <PathGlyph paths={paths} size={size} className="shrink-0 self-center me-0.5" style={style} />
         {keepHash && (
-          <span style={style} className="opacity-70" aria-hidden="true">
+          <span style={style} aria-hidden="true">
             #
           </span>
         )}

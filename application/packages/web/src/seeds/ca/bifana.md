@@ -29,7 +29,7 @@ Una bifana és un entrepà portuguès de porc. Porc a talls fins, cuit a foc len
 
 Greix per a la paella: oli neutre, oli d'oliva, llard o greix de vedella. El que tinguis obert.
 
-Aquesta recepta perdona molt. Salta el que no tinguis. Canvia-ho pel que t’agradi més. Continua sortint bé.
+Aquesta recepta perdona molt. Salta't el que no tinguis. Canvia-ho pel que t’agradi més. Continua sortint bé.
 
 ## Abans de començar
 
@@ -44,7 +44,7 @@ Aquesta recepta perdona molt. Salta el que no tinguis. Canvia-ho pel que t’agr
 ## Com cuinar-la
 
 1. Escalfa el greix en una paella ampla fins que estigui **molt calent**.
-2. Posa el porc en una sola capa. Marca'l fort, però atura't abans no es daurí del tot.
+2. Posa el porc en una sola capa. Marca'l fort, però atura't abans no es dauri del tot.
 3. Afegeix les cebes, el concentrat de tomàquet, el pebre vermell, la sal, el pebre i el glutamat. Cou-ho tot junt uns dos minuts.
 4. Aboca la **cervesa** i tira-hi les fulles de llorer. Rasca el fons de la paella mentre bull.
 5. Abaixa el foc. Deixa-ho coure **10 minuts**.

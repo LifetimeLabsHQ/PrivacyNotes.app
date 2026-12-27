@@ -6,7 +6,7 @@
  */
 
 import { useSyncExternalStore } from 'react';
-import { InputRule, mergeAttributes, Node } from '@tiptap/core';
+import { InputRule, mergeAttributes, Node, type NodeViewProps } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer } from '@tiptap/react';
 import { Fragment, Slice, type Node as PMNode } from '@tiptap/pm/model';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
@@ -35,6 +35,10 @@ type WikiLinkNavigator = (target: string) => void;
 
 const NAVIGATE_KEY = '__wikiLinkNavigate';
 
+function navigationStore(editor: { storage: unknown }) {
+  return (editor.storage as { wikiLink?: { [NAVIGATE_KEY]?: WikiLinkNavigator } }).wikiLink;
+}
+
 /** Call from NotesView to wire up the navigation callback. */
 export function setWikiLinkNavigator(
   // `storage: unknown` rather than a Record: TipTap 3 types editor.storage as
@@ -44,7 +48,7 @@ export function setWikiLinkNavigator(
   fn: WikiLinkNavigator
 ) {
   if (!editor) return;
-  const store = (editor.storage as Record<string, Record<string, unknown>>).wikiLink;
+  const store = navigationStore(editor);
   if (store) store[NAVIGATE_KEY] = fn;
 }
 
@@ -63,12 +67,7 @@ function WikiLinkView({
   editor,
   deleteNode,
   updateAttributes,
-}: {
-  node: { attrs: { target: string; label: string | null; suggested?: boolean } };
-  editor: Parameters<typeof wikiLinkHeadings>[0] & { storage: Record<string, Record<string, unknown>>; isEditable: boolean };
-  deleteNode: () => void;
-  updateAttributes: (attrs: { target: string }) => void;
-}) {
+}: NodeViewProps) {
   const { target, label, suggested } = node.attrs;
   // Subscribe to host title/status updates so archived and deleted targets
   // update live without re-rendering links whose own status did not change.
@@ -88,13 +87,13 @@ function WikiLinkView({
   const display = label || readable;
   const { t } = useTranslation(['editor', 'notes']);
   const menu = useContextMenu();
-  const wlStore = editor.storage.wikiLink as Record<string, unknown> | undefined;
+  const wlStore = navigationStore(editor);
   // Read the navigator out of the storage box AT CLICK TIME, never at render
   // time: NotesView rewrites the box every render, and a node view renders once,
   // so a captured copy is stale, or `null` for a node drawn before the box was
   // wired, whose click then does nothing.
   const go = () => {
-    const navigate = wlStore?.[NAVIGATE_KEY] as WikiLinkNavigator | undefined;
+    const navigate = wlStore?.[NAVIGATE_KEY];
     if (navigate) navigate(target);
   };
 
@@ -324,7 +323,7 @@ export const WikiLink = Node.create({
   },
 
   addNodeView() {
-    return ReactNodeViewRenderer(WikiLinkView as never);
+    return ReactNodeViewRenderer(WikiLinkView);
   },
 
   addKeyboardShortcuts() {
@@ -352,6 +351,7 @@ export const WikiLink = Node.create({
 
   addProseMirrorPlugins() {
     const type = this.type;
+    let plainText = false;
     return [
       // Autocomplete dropdown when user types [[
       wikiLinkSuggestion(this.editor),
@@ -361,8 +361,14 @@ export const WikiLink = Node.create({
       new Plugin({
         key: new PluginKey('wikiLinkPaste'),
         props: {
-          transformPasted(slice, view) {
-            if (view.state.selection.$from.parent.type.spec.code) return slice;
+          // asText includes ordinary Markdown. Only the text hook knows
+          // whether the reader explicitly asked for literal text.
+          transformPastedText(text, plain) {
+            plainText = plain;
+            return text;
+          },
+          transformPasted(slice, view, asText) {
+            if ((asText && plainText) || view.state.selection.$from.parent.type.spec.code) return slice;
             const wikiRe = /\[\[([^\]|]+?)(?:\|([^\]]+?))?\]\](<!--suggested-->)?/g;
 
             function walkFragment(fragment: Fragment): Fragment {

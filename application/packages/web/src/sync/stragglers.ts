@@ -3,22 +3,20 @@ import { db } from '../db';
 import { MfaRequiredError, isMfaRefusal } from '../mfaStep';
 import { keyEpochColumn } from '../keyRing';
 import { isPhraseReplacedRefusal, phraseReplacedStop } from '../phraseReplaced';
-import { ownsLocalData } from '../authStorage';
 import { buildSyncBase, fieldsOfLocal, laterStamp, serverStamp } from '../noteMerge';
 import { nextStamp } from '../notesRepo';
-// Static on purpose: a list in this device's own database, every use behind
-// the literal `import.meta.env.DEV`, so a release build keeps none of it.
 import { addWaiting, dropWaiting, waitingCount, waitingList } from '../waitingVersions';
 import { clearLastNotesSyncMode, clearVersionListState, versionListDb } from '../ownStorageVersionListState';
 import { SessionExpiredError, isAuthError } from './errors';
-import { clientBindColumn, isClientBindMissing, rememberSent, syncState, type PassCtx } from './state';
+import { clientBindColumn, isClientBindMissing, rememberSent, type PassCtx } from './state';
 import { archiveUnknownOf, NOTE_MAX_STORED_BYTES, unchangedSince } from './types';
-import { pushOwnershipLost } from './pushGuard';
+import { canRecordPush, pushOwnershipLost } from './pushGuard';
 
 /** Step 3 (m4): the straggler heal at the start of the push, and the end of
  *  the left-storage scan once every straggler it met is accounted for. */
 export async function healStragglers(ctx: PassCtx): Promise<void> {
-  const { supabase, pubkey, encryptionKey, generation } = ctx.inputs;
+  const { supabase, pubkey, encryptionKey } = ctx.inputs;
+  const ownsNow = () => canRecordPush(ctx);
   // Step 3 (m4): in confirmed 'server' mode (left or post-record-removal),
   // self-heal missing-ciphertext straggler rows whose exact clean version this
   // device holds locally under a fresh 24-byte nonce.
@@ -27,6 +25,7 @@ export async function healStragglers(ctx: PassCtx): Promise<void> {
       if (await pushOwnershipLost(ctx)) break;
       const local = await db.notes.get(h.id);
       if (!local || local.dirty !== 0 || local.deleted !== 0 || local.syncedNonce !== h.nonce) continue;
+      if (await pushOwnershipLost(ctx)) return;
       const nextUpdatedAt = bindStamp(serverStamp(nextStamp(laterStamp(local.updatedAt, h.updatedAt))));
       const editedAt = local.editedAt ?? local.updatedAt;
       const payload = { ...fieldsOfLocal(local), ...(archiveUnknownOf(local) ? { archived: undefined } : {}), editedAt };
@@ -34,7 +33,7 @@ export async function healStragglers(ctx: PassCtx): Promise<void> {
       const newNonce = bytesToBase64(healNonceBytes);
       const healB64 = bytesToBase64(healCt);
       if (healB64.length > NOTE_MAX_STORED_BYTES) {
-        await addWaiting([{ id: h.id, nonce: h.nonce }]);
+        await addWaiting([{ id: h.id, nonce: h.nonce }], ownsNow);
         ctx.state.serverWaitingAdded = true;
         ctx.state.pullOk = false;
         continue;
@@ -47,7 +46,7 @@ export async function healStragglers(ctx: PassCtx): Promise<void> {
           nonce: newNonce,
           updated_at: nextUpdatedAt,
           in_storage: false,
-          ...keyEpochColumn(),
+          ...keyEpochColumn(ctx.inputs.passEpoch),
           ...clientBindColumn(),
         })
         .eq('id', local.id)
@@ -57,15 +56,19 @@ export async function healStragglers(ctx: PassCtx): Promise<void> {
         .is('deleted_at', null)
         .select('id');
       let { data: healed, error: healErr } = await sendHeal();
-      if (isClientBindMissing(healErr)) ({ data: healed, error: healErr } = await sendHeal());
+      if (isClientBindMissing(healErr)) {
+        if (await pushOwnershipLost(ctx)) return;
+        ({ data: healed, error: healErr } = await sendHeal());
+      }
       if (isMfaRefusal(healErr)) throw new MfaRequiredError();
       if (isPhraseReplacedRefusal(healErr)) throw phraseReplacedStop('write');
       if (isAuthError(healErr)) throw new SessionExpiredError();
+      if (!ownsNow()) return;
       if (!healErr && healed && healed.length > 0) {
-        const base = buildSyncBase(fieldsOfLocal(local), newNonce, nextUpdatedAt);
+        const base = buildSyncBase(fieldsOfLocal(local), newNonce, nextUpdatedAt, local.createdAt);
         await db.transaction('rw', db.notes, async () => {
           const cur = await db.notes.get(local.id);
-          if (cur && unchangedSince(cur, local)) {
+          if (ownsNow() && cur && unchangedSince(cur, local)) {
             await db.notes.update(local.id, {
               editedAt,
               updatedAt: nextUpdatedAt,
@@ -74,11 +77,12 @@ export async function healStragglers(ctx: PassCtx): Promise<void> {
             });
           }
         });
-        await dropWaiting([local.id]);
+        await dropWaiting([local.id], ownsNow);
+        if (!ownsNow()) return;
         ctx.state.healedStragglerIds.add(local.id);
         ctx.state.pushedCount += 1;
       } else {
-        await addWaiting([{ id: h.id, nonce: h.nonce }]);
+        await addWaiting([{ id: h.id, nonce: h.nonce }], ownsNow);
         ctx.state.healMissedIds.add(h.id);
         ctx.state.serverWaitingAdded = true;
         ctx.state.pullOk = false;
@@ -88,7 +92,7 @@ export async function healStragglers(ctx: PassCtx): Promise<void> {
       ctx.state.pullOk = true;
     }
   }
-  if (ctx.state.leftStorageScanDone && !ctx.state.leftStorageScanFailed && ctx.state.serverMismatch.current?.where === 'server' && generation === syncState.syncGeneration && ownsLocalData(pubkey)) {
+  if (ctx.state.leftStorageScanDone && !ctx.state.leftStorageScanFailed && ctx.state.serverMismatch.current?.where === 'server' && ownsNow()) {
     // Every straggler the scan met is healed here, or waits (refetched by id at every pass) because this
     // device holds no clean copy of it: that one is another device's to send again, and must not keep the
     // scan running for good. A heal this device tried and missed keeps it running.
@@ -100,9 +104,9 @@ export async function healStragglers(ctx: PassCtx): Promise<void> {
         break;
       }
     }
-    if (allAccounted) {
+    if (allAccounted && ownsNow()) {
       await clearLastNotesSyncMode().catch(() => {});
-      await clearVersionListState(versionListDb).catch(() => {});
+      if (ownsNow()) await clearVersionListState(versionListDb).catch(() => {});
     }
   }
 }

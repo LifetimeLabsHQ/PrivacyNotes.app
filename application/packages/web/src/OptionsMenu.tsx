@@ -20,6 +20,8 @@ export function OptionsMenu({
   anchorRef,
   label,
   view,
+  picker,
+  ownClose,
   onClose,
   onEscape,
   align = 'end',
@@ -31,6 +33,8 @@ export function OptionsMenu({
   label: string;
   /** The open view; focus moves into the menu each time it changes. */
   view: string;
+  picker?: string;
+  ownClose?: boolean;
   onClose: () => void;
   /** Escape: steps back from a second view, or closes. Defaults to close. */
   onEscape?: () => void;
@@ -73,12 +77,13 @@ export function OptionsMenu({
   useEffect(() => {
     if (ref.current) ref.current.scrollTop = 0;
     ref.current?.focus({ preventScroll: true });
-  }, [view]);
+  }, [view, isPhone]);
 
   function onKeyDown(e: React.KeyboardEvent) {
+    if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement) return;
     if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
     const items = Array.from(
-      ref.current?.querySelectorAll<HTMLButtonElement>('button:not([disabled])') ?? [],
+      ref.current?.querySelectorAll<HTMLButtonElement>('button:not([disabled], [data-close-button])') ?? [],
     );
     if (items.length === 0) return;
     e.preventDefault();
@@ -96,9 +101,12 @@ export function OptionsMenu({
     return (
       <PhoneSheet
         onClose={onClose}
+        ownClose={ownClose}
         label={label}
+        title={picker && view !== 'quick' ? label : undefined}
         panelRef={ref}
-        panelProps={{ 'data-pn-options-menu': '', tabIndex: -1, onKeyDown }}
+        panelProps={{ 'data-pn-options-menu': '', 'data-tasks-picker': picker, tabIndex: -1, onKeyDown }}
+        bodyKey={view}
         bodyClassName="divide-y divide-divider"
         footer={footer}
       >
@@ -112,6 +120,7 @@ export function OptionsMenu({
       ref={ref}
       role="dialog"
       data-pn-options-menu=""
+      data-tasks-picker={picker}
       tabIndex={-1}
       aria-label={label}
       onKeyDown={onKeyDown}
@@ -125,7 +134,7 @@ export function OptionsMenu({
     >
       {footer ? (
         <>
-          <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain divide-y divide-divider">
+          <div key={view} className="flex-1 min-h-0 overflow-y-auto overscroll-contain divide-y divide-divider">
             {children}
           </div>
           <div className="shrink-0 border-t border-divider">
@@ -149,7 +158,7 @@ export type Tone = 'accent' | 'burn' | 'danger' | 'success' | 'muted';
 
 export const TONE_TEXT: Record<Tone, string> = {
   accent: 'text-accent',
-  burn: 'text-orange-800 dark:text-orange-400',
+  burn: 'text-orange-800 dark:text-orange-300',
   danger: 'text-danger',
   success: 'text-success',
   muted: 'text-pn-muted',
@@ -172,12 +181,12 @@ export function Group({ children }: { children: React.ReactNode }) {
 }
 
 /** The compact switch pill drawn at the end of a `ToggleItem` or menu toggle card. */
-export function ToggleTrack({ checked }: { checked: boolean }) {
+export function ToggleTrack({ checked, tone = 'accent' }: { checked: boolean; tone?: 'accent' | 'success' }) {
   return (
     <span
       aria-hidden
       className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors duration-100 ${
-        checked ? 'bg-accent-fill' : 'bg-pn-muted/35'
+        checked ? (tone === 'success' ? 'bg-success' : 'bg-accent-fill') : 'bg-pn-muted/35'
       }`}
     >
       <span
@@ -219,6 +228,7 @@ export function ActionItem({
   onClick,
   pro,
   shortcut,
+  taskChoice,
   disabled,
   value,
   chevron,
@@ -230,6 +240,7 @@ export function ActionItem({
   pro?: boolean;
   /** Keyboard shortcut shown at the end of the row on devices with a keyboard. */
   shortcut?: string;
+  taskChoice?: string;
   disabled?: boolean;
   /** A short value at the end of the row: a size, a color. */
   value?: React.ReactNode;
@@ -241,22 +252,21 @@ export function ActionItem({
     <button
       type="button"
       onClick={onClick}
+      data-tasks-choice={taskChoice}
       disabled={disabled}
       className={`${ROW} ${ROW_TEXT[tone]} disabled:opacity-50 disabled:cursor-not-allowed`}
     >
-      <span className={`shrink-0 ${TONE_TEXT[tone]}`}>{icon}</span>
-      <span className="flex-1 min-w-0 truncate">{label}</span>
-      {pro && <ProBadge />}
-      {shortcut && !isTouchOnly() && (
-        <span dir="ltr" className="shrink-0 inline-flex"> {/* rtl-ok: modifier-key sequence never reorders */}
-          <Kbd>{shortcut}</Kbd>
-        </span>
-      )}
-      {value !== undefined && (
-        <span className="shrink min-w-0 max-w-[45%] text-compact text-pn-muted">
-          {value}
-        </span>
-      )}
+      {icon && <span className={`shrink-0 ${TONE_TEXT[tone]}`}>{icon}</span>}
+      <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 [overflow-wrap:anywhere]">
+        <span className="min-w-0 flex-auto">{label}</span>
+        {pro && <ProBadge />}
+        {shortcut && !isTouchOnly() && (
+          <span dir="ltr" className="shrink-0 inline-flex"> {/* rtl-ok: modifier-key sequence never reorders */}
+            <Kbd>{shortcut}</Kbd>
+          </span>
+        )}
+        {value !== undefined && <span className="min-w-0 text-compact text-pn-muted">{value}</span>}
+      </span>
       {chevron && <CaretRight aria-hidden="true" className="shrink-0 text-pn-muted" />}
     </button>
   );

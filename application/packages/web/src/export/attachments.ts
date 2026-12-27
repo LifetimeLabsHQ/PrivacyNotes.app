@@ -48,10 +48,18 @@ export function attachmentFolder(mime: string): 'audio' | 'video' | 'docs' | 'fi
   return 'files';
 }
 
+// Keep existing MIME suffixes such as octet-stream without accepting path syntax.
+const EXTENSION = /^[a-z0-9]+(?:-[a-z0-9]+)*$/i;
+
 /** Get file extension from a filename, or guess from MIME. */
 export function extensionFromName(name: string, mime?: string): string {
   const dot = name.lastIndexOf('.');
-  if (dot >= 0) return name.slice(dot + 1).toLowerCase();
+  if (dot >= 0) {
+    const suffix = name.slice(dot + 1);
+    if (EXTENSION.test(suffix)) return suffix.toLowerCase();
+    // Keep a localized suffix in the cleaned name without appending it twice.
+    if (!/[/\\]/.test(suffix)) return '';
+  }
   // Fallback: guess from MIME
   if (mime) {
     const sub = mime.split('/')[1];
@@ -59,7 +67,8 @@ export function extensionFromName(name: string, mime?: string): string {
     if (sub === 'mp4') return 'mp4';
     if (sub === 'pdf') return 'pdf';
     if (sub === 'plain') return 'txt';
-    if (sub) return sub.split('+')[0]!.split(';')[0]!;
+    const ext = sub?.split(/[+;]/)[0];
+    if (ext && EXTENSION.test(ext)) return ext;
   }
   return 'bin';
 }
@@ -74,15 +83,13 @@ export function safeAttachmentName(name: string, ext: string): string {
     // eslint-disable-next-line no-control-regex
     .replace(/[\x00-\x1f<>:"|?*]+/g, '')
     .replace(/\s+/g, ' ')
-    .trim()
-    .replace(/^\.+/, '')
     .trim();
-  safe = windowsSafeFileName(safe);
+  safe = windowsSafeFileName(safe).replace(/^[.\s]+/, '').replace(/\.{2,}/g, '.');
   if (!safe) safe = 'file';
-  if (ext && !safe.toLowerCase().endsWith(`.${ext.toLowerCase()}`)) {
+  if (EXTENSION.test(ext) && !safe.toLowerCase().endsWith(`.${ext.toLowerCase()}`)) {
     safe = `${safe}.${ext}`;
   }
-  return safe;
+  return windowsSafeFileName(safe);
 }
 
 /** Per-export-unique filename for an attachment. On collision within the

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Lock, LockKeyOpen } from '../icons';
-import { clearPinFailures, getPinLockoutState, holdPinSurface, markPinUnlocked, pinCredentialStamp, pinIsPasscode, recordPinFailure, shouldPromptForPin, verifyPin, verifyWithDuress } from '../pin';
+import { clearPinFailures, getPinLockoutState, holdPinSurface, markPinUnlocked, pinCredentialStamp, pinIsPasscode, recordPinFailure, shouldPromptForPin, verifyPin, verifyWithDuress, watchPinWindow } from '../pin';
 import type { PinInputHandle } from '../PinInput';
 import { SecretInput } from '../PasscodeInput';
 import { secretReady, type SecretKind } from '../secretKind';
@@ -42,11 +42,26 @@ export function PhrasePinGate(props: Props) {
 function GateForOwner({ hasPin, pinTimeoutMinutes, onCancel, prompt = 'phraseGate.enterToView', recovery, children }: Props) {
   const [locked, setLocked] = useState(() => hasPin && shouldPromptForPin(pinTimeoutMinutes));
   useEffect(() => {
+    if (!hasPin || locked) return;
+    const clear = () => setLocked(true);
+    const stop = watchPinWindow(pinTimeoutMinutes, clear);
+    window.addEventListener('pn-security-clear', clear);
+    return () => {
+      window.removeEventListener('pn-security-clear', clear);
+      stop();
+    };
+  }, [hasPin, locked, pinTimeoutMinutes]);
+  useEffect(() => {
     if (!hasPin || locked || pinTimeoutMinutes <= 0) return;
     const check = () => { if (shouldPromptForPin(pinTimeoutMinutes)) setLocked(true); };
     const timer = setInterval(check, 1000);
     window.addEventListener('focus', check);
-    return () => { clearInterval(timer); window.removeEventListener('focus', check); };
+    document.addEventListener('visibilitychange', check);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('focus', check);
+      document.removeEventListener('visibilitychange', check);
+    };
   }, [hasPin, locked, pinTimeoutMinutes]);
   if (locked) return <InlinePinGate onSuccess={() => setLocked(false)} onCancel={onCancel} prompt={prompt} recovery={recovery} />;
   return <>{children}</>;
@@ -58,34 +73,24 @@ const PASSCODE_PROMPTS: Record<string, string> = {
   'phraseGate.enterToChangeCustody': 'phraseGate.enterToChangeCustodyPasscode',
 };
 
-/**
- * Chromeless PIN entry embedded in the tab body. Draws the field of the secret
- * the account holds, read from the cached hash (`pinIsPasscode`). Reuses verifyPin +
- * markPinUnlocked directly rather than wrapping the full-screen
- * PinPrompt - that would double-stack modals.
- */
-function InlinePinGate({
-  onSuccess,
-  onCancel,
-  prompt,
-  recovery,
-}: {
-  onSuccess: () => void;
-  onCancel: () => void;
-  prompt: string;
-  recovery?: PinGateRecovery;
-}) {
+export function usePinVerification(
+  kind: SecretKind,
+  done: () => void,
+  surface: 'protected' | 'inline',
+  onDuress?: () => Promise<boolean | void>,
+) {
   const { t } = useTranslation('security');
-  const [kind] = useState<SecretKind>(() => (pinIsPasscode() ? 'passcode' : 'pin'));
-  const [recovering, setRecovering] = useState(false);
+  const working = useRef(false);
   const [value, setValue] = useState('');
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [lockout, setLockout] = useState(() => getPinLockoutState());
   const inputRef = useRef<PinInputHandle>(null);
-  const alive = useRef(false);
-  const working = useRef(false);
-  useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
+  const alive = useRef(surface === 'protected');
+  useEffect(() => {
+    alive.current = true;
+    return () => { alive.current = false; };
+  }, []);
 
   useEffect(() => {
     if (!lockout.locked) return;
@@ -100,7 +105,7 @@ function InlinePinGate({
   async function submit(candidate: string) {
     if (!secretReady(kind, candidate) || working.current) return;
     // The counter is shared by every PIN surface, so it is read at submit and
-    // not only from the state this gate mounted with.
+    // not only from the state this screen mounted with.
     const current = getPinLockoutState();
     if (current.locked) {
       setLockout(current);
@@ -110,12 +115,15 @@ function InlinePinGate({
     working.current = true;
     setBusy(true);
     setErr(null);
+    let completed = false;
     try {
       const stamp = pinCredentialStamp();
       const checked = await verifyWithDuress(candidate, () => verifyPin(candidate));
       if (checked.duress) {
-        if (await executeDuressWipe()) {
+        const wiped = onDuress ? (await onDuress()) !== false : await executeDuressWipe();
+        if (wiped) {
           clearPinFailures();
+          completed = true;
           return;
         }
       } else {
@@ -131,8 +139,8 @@ function InlinePinGate({
         if (checked.main.valid) {
           if (!alive.current) return;
           clearPinFailures();
-          markPinUnlocked();
-          onSuccess();
+          done();
+          completed = true;
           return;
         }
       }
@@ -149,10 +157,37 @@ function InlinePinGate({
     } catch {
       if (alive.current) setErr(kind === 'passcode' ? t('phraseGate.checkFailedPasscode') : t('phraseGate.checkFailed'));
     } finally {
-      if (alive.current) { working.current = false; setBusy(false); }
+      // A protected action can stay mounted while it finishes. Keep it
+      // disabled after success so a second Enter cannot run it twice.
+      if (alive.current && (!completed || surface === 'inline')) {
+        working.current = false;
+        setBusy(false);
+      }
     }
   }
 
+  return { value, setValue, err, setErr, busy, lockout, inputRef, submit };
+}
+
+/** Embedded in the tab body so a PIN prompt never stacks a second modal. */
+export function InlinePinGate({
+  onSuccess,
+  onCancel,
+  prompt,
+  recovery,
+}: {
+  onSuccess: () => void;
+  onCancel: () => void;
+  prompt: string;
+  recovery?: PinGateRecovery;
+}) {
+  const { t } = useTranslation('security');
+  const [kind] = useState<SecretKind>(() => (pinIsPasscode() ? 'passcode' : 'pin'));
+  const [recovering, setRecovering] = useState(false);
+  const { value, setValue, err, setErr, busy, lockout, inputRef, submit } = usePinVerification(kind, () => {
+    markPinUnlocked();
+    onSuccess();
+  }, 'inline');
   const disabled = busy || lockout.locked;
 
   // The gate guards the phrase, so typing the phrase is proof enough to

@@ -1,13 +1,15 @@
 /**
  * The body of a login item: one JSON object in the note body.
  */
-import { parseSitePasskey, type SitePasskey } from '@notes/shared';
+import { parseSitePasskey, parseTotpInput, type SitePasskey } from '@notes/shared';
+import { loginExtrasOf, loginHealth, loginProviderOf } from './loginExtras';
 import { storedVaultKeys } from './vaultBody';
 import type { VaultFilter } from './views';
 import { isReusedLogin, isWeakLogin, type LoginToRate } from './passwordStrength';
 import { isLeakedLogin } from './passwordLeaks';
 import { toLocalIso } from './localDate';
-import { vaultExpiryDay, vaultExpiryStatus } from './vaultExpiry';
+import { vaultExpiryDay, vaultExpiryFilter, type VaultItemType } from './vaultExpiry';
+import { isSoftwareLicenseNote } from './customBody';
 
 /* ────────────────────────────────────────────────────────────────
  * LoginData - the JSON blob in the body of login-type notes: url, username,
@@ -109,34 +111,44 @@ export function loginHasPasskey(note: { type?: string; body: string }): boolean 
 
 /** What the Vault's filter reads of a note: `id` and `updatedAt` find its
  *  password rating, `trackers` a login's or key's expiration day. */
-type VaultNote = { id?: string; updatedAt?: string; type?: string; body: string; trackers?: Record<string, unknown> };
+type VaultNote = { id?: string; updatedAt?: string; type?: string; body: string; trackers?: Record<string, unknown>; deleted?: number; trashed?: number };
 
-/** A vault item whose expiration day has passed (not today's), as its row's
- *  Expired chip says. */
-function isExpiredItem(note: VaultNote): boolean {
+function expiryOf(note: VaultNote, today: string) {
   const day = note.type ? vaultExpiryDay({ type: note.type, body: note.body, trackers: note.trackers }) : null;
-  return !!day && vaultExpiryStatus(day, toLocalIso(new Date())).state === 'expired';
+  return vaultExpiryFilter(day, today);
+}
+
+function loginChecks(note: VaultNote) {
+  const login = parseLoginBody(note.body);
+  const { signIn, extraUrls } = loginExtrasOf(note.trackers);
+  return loginHealth({ ...login, signIn, urls: [login.url, ...extraUrls] });
 }
 
 /** The note types the Vault lists. */
-const VAULT_TYPES = new Set(['login', 'card', 'ssh-key', 'identity', 'wifi', 'persona']);
+const VAULT_TYPES = new Set(['login', 'card', 'ssh-key', 'identity', 'wifi', 'persona', 'custom']);
 
 /**
  * Whether a vault item passes the kind filter. `passkey` is a login that
  * holds one, so every place that compares the filter with a note asks here
  * and the filter never resets to All for a login with a passkey.
  */
-export function matchesVaultFilter(filter: VaultFilter, note: VaultNote, gated = false): boolean {
-  if (!VAULT_TYPES.has(note.type ?? '')) return false;
+export function matchesVaultFilter(filter: VaultFilter, note: VaultNote, gated = false, today?: string): boolean {
+  if (note.deleted || note.trashed || !VAULT_TYPES.has(note.type ?? '')) return false;
   if (filter === 'all') return true;
   // A login behind the PIN keeps its body to itself, the passkey included.
   if (filter === 'passkey') return !gated && loginHasPasskey(note);
+  if (filter === 'software-license') return !gated && isSoftwareLicenseNote(note);
+  if (filter === 'oauth') return !gated && note.type === 'login' && !!loginProviderOf(note.trackers?.login);
+  if (filter === 'totp') {
+    if (gated || note.type !== 'login' || !note.body.includes('"totp"') || note.body.includes('"totp":""')) return false;
+    return Boolean(parseTotpInput(parseLoginBody(note.body).totp));
+  }
   // Rated ahead by `rateVaultLogins`; a gated login is never rated.
   if (filter === 'weak') return !gated && note.type === 'login' && isWeakLogin(note);
   if (filter === 'leaked') return !gated && note.type === 'login' && isLeakedLogin(note);
   if (filter === 'reused') return !gated && note.type === 'login' && isReusedLogin(note);
-  // A row behind the PIN hides its Expired chip, so the filter leaves it out too.
-  if (filter === 'expired') return !gated && isExpiredItem(note);
+  if (filter === 'expired' || filter === 'expiring') return !gated && expiryOf(note, today ?? toLocalIso(new Date())) === filter;
+  if (filter === 'http' || filter === 'noCode') return !gated && note.type === 'login' && loginChecks(note)[filter];
   return note.type === filter;
 }
 
@@ -145,29 +157,43 @@ export function matchesVaultFilter(filter: VaultFilter, note: VaultNote, gated =
 export function vaultKindCounts<N extends VaultNote>(
   notes: readonly N[],
   gated: (n: N) => boolean = () => false,
+  today = toLocalIso(new Date()),
 ): Record<VaultFilter, number> {
-  const out: Record<VaultFilter, number> = { all: 0, login: 0, passkey: 0, card: 0, identity: 0, 'ssh-key': 0, wifi: 0, persona: 0, weak: 0, leaked: 0, reused: 0, expired: 0 };
+  const out: Record<VaultFilter, number> = { all: 0, login: 0, passkey: 0, totp: 0, oauth: 0, card: 0, identity: 0, 'ssh-key': 0, wifi: 0, persona: 0, custom: 0, 'software-license': 0, weak: 0, leaked: 0, reused: 0, expired: 0, expiring: 0, http: 0, noCode: 0 };
   for (const n of notes) {
-    if (!VAULT_TYPES.has(n.type ?? '')) continue;
+    if (!matchesVaultFilter('all', n)) continue;
     out.all += 1;
-    out[n.type as 'login' | 'card' | 'identity' | 'ssh-key' | 'wifi' | 'persona'] += 1;
-    if (matchesVaultFilter('passkey', n, gated(n))) out.passkey += 1;
-    if (matchesVaultFilter('weak', n, gated(n))) out.weak += 1;
-    if (matchesVaultFilter('leaked', n, gated(n))) out.leaked += 1;
-    if (matchesVaultFilter('reused', n, gated(n))) out.reused += 1;
-    if (matchesVaultFilter('expired', n, gated(n))) out.expired += 1;
+    out[n.type as VaultItemType] += 1;
+    if (gated(n)) continue;
+    if (matchesVaultFilter('software-license', n)) out['software-license'] += 1;
+    if (matchesVaultFilter('oauth', n)) out.oauth += 1;
+    if (matchesVaultFilter('totp', n)) out.totp += 1;
+    if (matchesVaultFilter('passkey', n)) out.passkey += 1;
+    if (matchesVaultFilter('weak', n)) out.weak += 1;
+    if (matchesVaultFilter('leaked', n)) out.leaked += 1;
+    if (matchesVaultFilter('reused', n)) out.reused += 1;
+    const expiry = expiryOf(n, today);
+    if (expiry) out[expiry] += 1;
+    if (n.type === 'login') {
+      const checks = loginChecks(n);
+      if (checks.http) out.http += 1;
+      if (checks.noCode) out.noCode += 1;
+    }
   }
   return out;
 }
 
 /** The logins to rate for the Weak passwords filter and the Vault score:
  *  each login with a password, never one `gated` names (behind the PIN). */
-export function loginsToRate(notes: readonly { id: string; updatedAt: string; type?: string; body: string }[], gated: (id: string) => boolean): LoginToRate[] {
+export function loginsToRate(notes: readonly (VaultNote & { id: string; updatedAt: string })[], gated: (id: string) => boolean): LoginToRate[] {
   const out: LoginToRate[] = [];
   for (const n of notes) {
-    if (n.type !== 'login' || gated(n.id)) continue;
+    if (n.type !== 'login' || n.deleted || n.trashed || gated(n.id)) continue;
     const d = parseLoginBody(n.body);
-    if (d.password) out.push({ id: n.id, updatedAt: n.updatedAt, password: d.password, username: d.username, url: d.url });
+    if (!d.password) continue;
+    // The extension copy omits empty addresses, keeping the first saved URL first.
+    const url = d.url || loginExtrasOf(n.trackers).extraUrls.find(Boolean) || '';
+    out.push({ id: n.id, updatedAt: n.updatedAt, password: d.password, username: d.username, url });
   }
   return out;
 }

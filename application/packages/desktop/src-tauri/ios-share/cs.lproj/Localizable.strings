@@ -1,6 +1,8 @@
 "saved" = "Uloženo do PrivacyNotes";
 "failed" = "Do PrivacyNotes se nepodařilo uložit";
-"tooLarge" = "Příliš velké. Maximum je {{limit}} MB na soubor.";
+"tooLarge" = "Tvůj tarif umožňuje až {{limit}} MB na soubor.";
+"shareLimit" = "V bezplatném tarifu můžeš sdílet až 5 MB na soubor, s Pro až 100 MB. Pro větší soubor v Pro otevři v PrivacyNotes Soubory a před klepnutím na + (Nahrát) zkontroluj svůj limit nahrávání.";
+"partial" = "Uloženo {{saved}} z {{total}}. Tyto položky byly přeskočeny.";
 "save" = "Uložit";
 "cancel" = "Zrušit";
 "note" = "Poznámka";
@@ -16,9 +18,11 @@
 "taskList" = "Seznam úkolů";
 "quickTasks" = "Quick Tasks";
 "titlePlaceholder" = "Název (nepovinné)";
-"notePlaceholder" = "Přidejte poznámku...";
+"notePlaceholder" = "Přidej poznámku...";
 "taskPlaceholder" = "Úkol...";
 "journalHint" = "Přidá se k dnešnímu záznamu v deníku.";
 "addTagPlaceholder" = "Přidat značku...";
 "photoCount" = "Fotky: {{count}}";
-"fileCount" = "{{count}} souborů";
+"fileCount" = "Soubory: {{count}}";
+"chooseTask" = "Vybrat v PrivacyNotes";
+"pendingTask" = "Otevři PrivacyNotes a dokonči uložení tohoto úkolu.";

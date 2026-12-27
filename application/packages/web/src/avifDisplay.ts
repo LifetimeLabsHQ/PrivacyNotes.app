@@ -5,6 +5,9 @@
  */
 import { isLinuxNative } from './devices';
 
+// The native command would refuse these bytes after copying them through IPC.
+const MAX_AVIF_INPUT_BYTES = 64 * 1024 * 1024;
+
 /** An ISO-BMFF file whose ftyp box names an AVIF brand, major or compatible. */
 export function isAvifBytes(bytes: Uint8Array): boolean {
   if (bytes.length < 16) return false;
@@ -24,7 +27,7 @@ export function isAvifBytes(bytes: Uint8Array): boolean {
  * native side cannot decode: it stays the broken picture it was.
  */
 export async function drawablePicture(bytes: Uint8Array): Promise<{ bytes: Uint8Array; mime?: string }> {
-  if (!isLinuxNative() || !isAvifBytes(bytes)) return { bytes };
+  if (!isLinuxNative() || bytes.byteLength > MAX_AVIF_INPUT_BYTES || !isAvifBytes(bytes)) return { bytes };
   try {
     const { invoke } = await import('@tauri-apps/api/core');
     const png = await invoke<ArrayBuffer>('decode_avif', bytes);

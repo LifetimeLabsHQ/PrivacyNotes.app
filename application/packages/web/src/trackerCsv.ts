@@ -32,7 +32,7 @@ function raw(s: string): string {
  * because a negative one opens with a minus.
  */
 function text(s: string): string {
-  return raw(/^[=+\-@\t\r]/.test(s) ? `'${s}` : s);
+  return raw(/^[\t\r\n]|^\s*[=+\-@]/.test(s) ? `'${s}` : s);
 }
 
 interface Column {

@@ -1,8 +1,9 @@
-import { useEffect, useId, useMemo, useRef } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { LocalNote } from '../db';
 import type { ListPrefs } from '../listPrefs';
-import { PushPin, X, XSquare } from '../icons';
+import { BarePlus, DotsThreeOutlineVertical, PushPin, X, XSquare } from '../icons';
+import { ActionItem, OptionsMenu } from '../OptionsMenu';
 import { ItemList, useItemList } from '../itemList';
 import NoteCard from '../NoteCard';
 import { deriveDisplayTitle } from '../notesViewUtils';
@@ -50,7 +51,7 @@ export function MobileTabsSheet({
   onCloseTab: (id: string) => void;
   onCloseAll: () => void;
   onTogglePin: (id: string) => void;
-  /** Creates a fresh note in its own new tab without replacing the current tab. */
+  /** Opens the item picker without replacing the current tab. */
   onNewTab: () => void;
   /** Opens Ninja (QuickSwitcher) in new-tab mode to pick an existing note into a tab. */
   onFindNote: () => void;
@@ -62,11 +63,13 @@ export function MobileTabsSheet({
   const onTop = useEscapeToClose(onClose, open);
   useWindowFocus(panelRef, open);
 
-  // Always show a compact 2-line preview on tab cards so notes are recognizable
-  // at a glance, like mobile browser tiles, while keeping user sort/tag prefs
-  // and omitting cover images so tab tiles stay compact and uniform.
+  // A note's own pin is unrelated to the tab pin. Keep the preview and
+  // warnings, without the list's metadata or cover images.
   const tabCardPrefs = useMemo<ListPrefs>(
-    () => ({ ...listPrefs, showPreview: true, longPreview: false, showCover: false, largeCover: false }),
+    () => ({
+      ...listPrefs, showPreview: true, longPreview: false, showCover: false, largeCover: false,
+      showTags: false, showDate: false, showTime: false, showStatus: false,
+    }),
     [listPrefs],
   );
 
@@ -76,6 +79,25 @@ export function MobileTabsSheet({
   }, [open, tabs.length, onClose]);
 
   const list = useItemList(['mobile-tabs', open], tabs.length);
+  const menuRef = useRef<HTMLButtonElement>(null);
+  const [menu, setMenu] = useState(false);
+  const positioned = useRef(false);
+  useLayoutEffect(() => {
+    if (!open) {
+      positioned.current = false;
+      if (menu) setMenu(false);
+      return;
+    }
+    // Center once on entry. Closing or pinning a card must not yank the grid.
+    if (positioned.current) return;
+    const index = tabs.findIndex(n => n.id === activeId);
+    if (index >= list.reveal.visible) {
+      list.reveal.ensure(index);
+      return;
+    }
+    list.ref.current?.querySelector('[aria-current="true"]')?.scrollIntoView?.({ block: 'center' });
+    positioned.current = true;
+  }, [open, tabs, activeId, list, menu]);
 
   useSwipeDownDismiss({
     enabled: open,
@@ -87,7 +109,8 @@ export function MobileTabsSheet({
 
   if (!open) return null;
 
-  const hasClosable = tabs.some((n) => !pinnedIds.has(n.id));
+  const canBulkClose = tabs.filter(n => !pinnedIds.has(n.id)).length > 1;
+  const optionsLabel = t('noteOptionsMenu.noteOptions');
   const shownTabs = tabs.slice(0, list.reveal.visible);
 
   return (
@@ -113,15 +136,23 @@ export function MobileTabsSheet({
           <Badge><span className="tabular-nums">{tabs.length}</span></Badge>
         </div>
         <div className="flex items-center gap-1 shrink-0">
-          {hasClosable && (
+          {canBulkClose && (
             <IconButton
-              label={t('contextMenu.closeAllTabs')}
+              ref={menuRef}
+              label={optionsLabel}
               position="below-end"
-              onClick={onCloseAll}
+              aria-expanded={menu}
+              aria-haspopup="dialog"
+              onClick={() => setMenu(!menu)}
               className={TOUCH_TARGET}
             >
-              <XSquare aria-hidden="true" />
+              <DotsThreeOutlineVertical aria-hidden="true" />
             </IconButton>
+          )}
+          {canBulkClose && menu && (
+            <OptionsMenu anchorRef={menuRef} label={optionsLabel} view="tabs" onClose={() => setMenu(false)}>
+              <ActionItem label={t('contextMenu.closeAllTabs')} icon={<XSquare />} onClick={() => { setMenu(false); onCloseAll(); }} />
+            </OptionsMenu>
           )}
           <CloseButton onClick={onClose} className={TOUCH_TARGET} />
         </div>
@@ -212,7 +243,7 @@ export function MobileTabsSheet({
             {t('tabStrip.findNote')}
           </Button>
           <Button
-            action="add"
+            icon={<BarePlus aria-hidden="true" />}
             onClick={() => {
               onClose();
               onNewTab();

@@ -4,13 +4,12 @@
  */
 import i18n, { activeLocale } from './i18n';
 import { intlLocale } from './languages';
-import { formatDay } from './intlFormat';
+import { effectiveDateOrder } from './intlFormat';
 import { engineWords, readWords, type EngineWords, type QuickAddWords } from './quickAdd';
 
 export function quickAddContext(): { words: QuickAddWords; engine: EngineWords } {
   const locale = intlLocale();
-  const sample = formatDay('2026-10-06', 'numeric');
-  const order: 'dmy' | 'mdy' | 'ymd' = sample.startsWith('2026') ? 'ymd' : sample.indexOf('6') < sample.indexOf('10') ? 'dmy' : 'mdy';
+  const order = effectiveDateOrder();
   const bundle = (lng: string) => (i18n.getResourceBundle(lng, 'quickAdd') as { words?: Record<string, string> } | undefined)?.words;
   return { words: readWords(bundle(activeLocale()), bundle('en') ?? {}), engine: engineWords(locale, order) };
 }

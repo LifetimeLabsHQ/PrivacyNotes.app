@@ -1,23 +1,29 @@
+import { readingNote } from '../tasks/readableTask';
+import { isStandaloneType } from '../tasks/standaloneType';
 // jszip is ~95 KB minified and only needed when the user actually
 // exports a zip, so it is imported dynamically inside the two zip
 // functions instead of statically here.
+import type { View } from '../views';
 import type { CarriedSettings, RawCarriedSettings } from '../backupRestore';
-import { saveStreamToDisk } from '../saveFile';
+import { saveStreamToDisk, type SaveSignal } from '../saveFile';
 import { parseSizeToBytes } from '../formatBytes';
 import { db, type LocalNote } from '../db';
 import { noteToMarkdown } from '../noteMarkdown';
 import { toLocalIso } from '../notesViewUtils';
 import { attachmentLinks, cleanMimeType, unescapeMarkdownText } from '../fileNames';
 import { replaceMatches } from '../linkScan';
-import { extractImageIds } from '../imageProcessing';
-import { hasVaultFiles, noteFileLinks } from '../vaultBody';
-import { folderNamePath, type FolderDef } from '../folders';
+import { mapOutsideCode } from '../import/codeSegments';
+import { formNotesText, hasVaultFiles, noteFileLinks } from '../vaultBody';
+import { ancestorIds, folderNamePath, type FolderDef } from '../folders';
 import { zipEntryStems } from '../exportNames';
-import { IMAGE_REF_RE } from '../mediaRefs';
-import { type ImageStore, type AttachmentStore, type MissingBlob, readForExport, sniffImageExt, filePictures } from './blobs';
+import { mapPictures, pictureIds } from '../pictureTargets';
+import { type ImageStore, type AttachmentStore, type MissingBlob, readForExport, sniffImageExt } from './blobs';
 import { extractHtmlAttachmentLinks, attachmentFolder, extensionFromName, safeAttachmentName, uniqueAttachmentName, mdLinkTarget } from './attachments';
 import { saveBulkBlob, type ExportStep, type BulkExportResult } from './save';
 import { calendarFileForBackup } from './formats';
+
+// Section locks govern the companion calendar only. They never enter the manifest.
+export type BackupSettings = CarriedSettings & { protectedViews?: readonly View[] };
 
 /**
  * The full backup zip and the Notes only zip, both plain. The sealed forms
@@ -64,26 +70,25 @@ function rewriteBodyForExport(
    *  (the Notes only zip); empty for a note at the top of the zip. */
   up = '',
 ): string {
-  // Rewrite images: pn:img/<uuid> → images/<uuid>.<ext> (jpg or png)
-  let result = body.replace(IMAGE_REF_RE, (match, uuid: string) => {
-    const ext = resolvedImageExts.get(uuid);
-    if (!ext) return match;
-    return `${up}images/${uuid}.${ext}`;
-  });
-  // Pictures placed from Files point at the upload's file in the zip, and
-  // the restore maps that path back (import/privacynotes.ts).
-  result = replaceMatches(result, filePictures(result), ({ alt, uuid, rawTitle }) => {
-    const info = attachmentMap.get(uuid);
-    return info ? `![${alt}](${mdLinkTarget(up + info.path)}${rawTitle})` : null;
+  const result = mapPictures(body, (ref, kind) => {
+    if (ref.startsWith('pn:img/')) {
+      const id = ref.slice(7);
+      const ext = resolvedImageExts.get(id);
+      return ext ? up + 'images/' + id + '.' + ext : null;
+    }
+    const info = ref.startsWith('pn:file/') && attachmentMap.get(ref.slice(8));
+    if (!info) return null;
+    return kind === 'markdown' ? mdLinkTarget(up + info.path) : up + info.path;
   });
   // Rewrite attachments: [name|size|mime](pn:file/<uuid>) → [name](<folder/original name.ext>)
-  return replaceMatches(result, attachmentLinks(result), (link) => {
+  if (!result.includes('pn:file/')) return result;
+  return mapOutsideCode(result, (text) => replaceMatches(text, attachmentLinks(text), (link) => {
     const info = attachmentMap.get(link.uuid);
     // Each reference keeps its OWN label. One file can be referenced from
     // two notes under two names, so collapsing them onto the first-seen
     // name would throw one of them away.
     return info ? `[${link.name || info.name}](${mdLinkTarget(up + info.path)})` : null;
-  });
+  }), 'links');
 }
 
 /**
@@ -113,24 +118,29 @@ function collectBackupMedia(notes: LocalNote[]): {
   const allImageIds = new Set<string>();
   const allAttLinks = new Map<string, { name: string; size: string; mime: string }>();
 
+  const pictures = new Set<string>();
   for (const note of notes) {
-    for (const id of extractImageIds(note.body)) allImageIds.add(id);
-    for (const { uuid, name, size, mime } of noteFileLinks(note)) {
+    if (note.type === 'taskGroup') continue;
+    const body = note.type === 'taskItem' ? formNotesText(note) : note.body;
+    const { images, files } = pictureIds(body);
+    for (const id of images) allImageIds.add(id);
+    for (const id of files) pictures.add(id);
+    for (const { uuid, name, size, mime } of noteFileLinks({ type: note.type, body })) {
       if (!allAttLinks.has(uuid)) allAttLinks.set(uuid, { name, size, mime });
     }
   }
   for (const note of notes) {
-    for (const [uuid, meta] of extractHtmlAttachmentLinks(note.body)) {
+    if (note.type === 'taskGroup') continue;
+    const body = note.type === 'taskItem' ? formNotesText(note) : note.body;
+    for (const [uuid, meta] of extractHtmlAttachmentLinks(body)) {
       if (!allAttLinks.has(uuid)) allAttLinks.set(uuid, meta);
     }
   }
   // A picture placed from Files carries the upload's blob too. Collected
   // after every chip, so a chip's name wins over the picture's empty one and
   // the blob is still exported when no chip in this export names it.
-  for (const note of notes) {
-    for (const { uuid } of filePictures(note.body)) {
-      if (!allAttLinks.has(uuid)) allAttLinks.set(uuid, { name: '', size: '', mime: '' });
-    }
+  for (const uuid of pictures) {
+    if (!allAttLinks.has(uuid)) allAttLinks.set(uuid, { name: '', size: '', mime: '' });
   }
   return { allImageIds, allAttLinks };
 }
@@ -180,6 +190,21 @@ function buildBackupManifest(
   return manifest;
 }
 
+// Both writers emit attachments first. Reserve the notes before those files
+// claim the same paths in a reading copy.
+function backupPaths(notes: LocalNote[], folders: FolderDef[], reading: boolean) {
+  const taken = new Set<string>(reading ? [] : ['manifest.json', 'calendar.ics']);
+  const stems = zipEntryStems(notes);
+  const paths = notes.map((note, i) => {
+    const folderPath = folderNamePath(folders, note.folderId);
+    const dirs = reading ? folderPath.map((name) => safeAttachmentName(name, '')) : [];
+    const name = [...dirs, stems[i]! + '.md'].join('/');
+    taken.add(name.toLowerCase());
+    return { folderPath, name, up: '../'.repeat(dirs.length) };
+  });
+  return { taken, paths };
+}
+
 /**
  * True when a ZIP export should stream straight to disk via `client-zip` (ZIP64)
  * instead of buffering the entire archive in JSZip RAM: whenever the attachment
@@ -221,21 +246,22 @@ async function streamFullBackupZip(
   attachmentStore?: AttachmentStore | null,
   onProgress?: (at: ExportStep) => void,
   folders: FolderDef[] = [],
-  settings: CarriedSettings = {},
-  signal?: AbortSignal,
+  settings: BackupSettings = {},
+  signal?: SaveSignal,
   reading = false,
 ): Promise<BulkExportResult> {
   const progress = (at: ExportStep) => {
     signal?.throwIfAborted();
     onProgress?.(at);
   };
+  if (reading) notes = notes.map(readingNote);
   const { makeZip } = await import('client-zip');
   const { allImageIds, allAttLinks } = collectBackupMedia(notes);
   const resolvedImageExts = new Map<string, string>();
   const manifestImages: BackupManifest['images'] = {};
   const attachmentMap = new Map<string, { path: string; name: string }>();
   const manifestAttachments: BackupManifest['attachments'] = {};
-  const takenAttPaths = new Set<string>();
+  const { taken, paths } = backupPaths(notes, folders, reading);
   const missing: MissingBlob[] = [];
 
   // The file stream the zip reads now. client-zip never passes a cancel on to
@@ -305,7 +331,7 @@ async function streamFullBackupZip(
         const attMime = cleanMimeType(opened.meta.mime, 'application/octet-stream');
         const folder = attachmentFolder(attMime);
         const ext = extensionFromName(shownName, attMime);
-        const entryFile = uniqueAttachmentName(shownName, ext, folder, takenAttPaths);
+        const entryFile = uniqueAttachmentName(shownName, ext, folder, taken);
         const path = `${folder}/${entryFile}`;
         attachmentMap.set(uuid, { path, name: shownName });
         manifestAttachments[uuid] = {
@@ -320,21 +346,19 @@ async function streamFullBackupZip(
     }
 
     progress({ step: 'notes' });
-    const stems = zipEntryStems(notes);
     for (const [i, note] of notes.entries()) {
-      const stem = stems[i]!;
-      const folderPath = folderNamePath(folders, note.folderId);
-      const dirs = reading ? folderPath.map((name) => safeAttachmentName(name, '')) : [];
-      const up = '../'.repeat(dirs.length);
-      const body = hasVaultFiles(note.type) ? note.body : rewriteBodyForExport(note.body, resolvedImageExts, attachmentMap, up);
+      const { folderPath, name, up } = paths[i]!;
+      const body = hasVaultFiles(note.type) || isStandaloneType(note.type)
+        ? note.body
+        : rewriteBodyForExport(note.body, resolvedImageExts, attachmentMap, up);
       yield {
-        name: [...dirs, `${stem}.md`].join('/'),
+        name,
         input: singleChunkStream(utf8.encode(noteToMarkdown({ ...note, body }, true, folderPath))),
       };
     }
 
     if (!reading) {
-      const calendar = await calendarFileForBackup(notes);
+      const calendar = await calendarFileForBackup(notes, settings.protectedViews);
       if (calendar) yield { name: 'calendar.ics', input: singleChunkStream(utf8.encode(calendar)) };
       const manifest = buildBackupManifest(notes.length, manifestImages, manifestAttachments, folders, missing, settings);
       yield { name: 'manifest.json', input: singleChunkStream(utf8.encode(JSON.stringify(manifest, null, 2))) };
@@ -342,6 +366,7 @@ async function streamFullBackupZip(
     progress({ step: 'zip' });
   }
 
+  signal?.throwIfAborted();
   const saved = await saveStreamToDisk(
     filename,
     async (sink) => {
@@ -351,6 +376,7 @@ async function streamFullBackupZip(
         for (;;) {
           signal?.throwIfAborted();
           const { done, value } = await reader.read();
+          signal?.throwIfAborted();
           if (done) break;
           if (value && value.byteLength > 0) await sink.write(value);
         }
@@ -361,7 +387,7 @@ async function streamFullBackupZip(
         reader.releaseLock();
       }
     },
-    { mime: 'application/zip' },
+    { mime: 'application/zip', signal },
   );
   signal?.throwIfAborted();
   if (!saved.ok && saved.reason === 'failed') throw saved.error;
@@ -374,8 +400,8 @@ export async function buildFullBackupZip(
   attachmentStore?: AttachmentStore | null,
   onProgress?: (at: ExportStep) => void,
   folders: FolderDef[] = [],
-  settings: CarriedSettings = {},
-  signal?: AbortSignal,
+  settings: BackupSettings = {},
+  signal?: SaveSignal,
   /** The Notes only zip (#682): each note in its folder's directory, and no
    *  manifest.json or calendar.ics. The Restore tab reads only top-level
    *  files, so this zip is for reading; Import > Markdown reads it back. */
@@ -383,6 +409,7 @@ export async function buildFullBackupZip(
   /** When true, rethrow Format2TooLargeError so the caller can switch to `streamFullBackupZip`. */
   allowStreamFallback = false,
 ): Promise<{ blob: Blob; missing: MissingBlob[] }> {
+  if (reading) notes = notes.map(readingNote);
   // A cancelled export stops at its next step. A read that hangs cannot be
   // interrupted, but the window has already closed and nothing gets saved.
   const progress = (at: ExportStep) => {
@@ -427,23 +454,14 @@ export async function buildFullBackupZip(
   const manifestAttachments: BackupManifest['attachments'] = {};
   // Lowercased folder/name paths already written, so two attachments sharing
   // a name get -2, -3 suffixes instead of overwriting each other.
-  const takenAttPaths = new Set<string>();
+  const { taken, paths } = backupPaths(notes, folders, reading);
 
   if (allAttLinks.size > 0) {
     let done = 0;
     for (const [uuid] of allAttLinks) {
       progress({ step: 'files', done: ++done, total: allAttLinks.size });
       const att = await readForExport(
-        attachmentStore && (async () => {
-          try {
-            return await attachmentStore.getAttachment(uuid);
-          } catch (err) {
-            if (allowStreamFallback && err instanceof Error && err.name === 'Format2TooLargeError') {
-              throw err;
-            }
-            throw err;
-          }
-        }),
+        attachmentStore && (() => attachmentStore.getAttachment(uuid)),
         { id: uuid, kind: 'file' },
         missing,
         allowStreamFallback,
@@ -458,7 +476,7 @@ export async function buildFullBackupZip(
       const attMime = cleanMimeType(att.meta.mime, 'application/octet-stream');
       const folder = attachmentFolder(attMime);
       const ext = extensionFromName(shownName, attMime);
-      const filename = uniqueAttachmentName(shownName, ext, folder, takenAttPaths);
+      const filename = uniqueAttachmentName(shownName, ext, folder, taken);
       const path = `${folder}/${filename}`;
       zip.file(path, att.data);
       attachmentMap.set(uuid, { path, name: shownName });
@@ -478,21 +496,13 @@ export async function buildFullBackupZip(
 
   progress({ step: 'notes' });
 
-  const stems = zipEntryStems(notes);
   for (const [i, note] of notes.entries()) {
-    const stem = stems[i]!;
-
-    // A vault item keeps its pn:file links: its body is JSON, which the text
-    // rewrite would break, and the restore puts each file back under the
-    // same uuid (manifest.attachments), so the links still resolve.
-    const folderPath = folderNamePath(folders, note.folderId);
-    // A folder name becomes a safe directory name: no separators, no
-    // characters Windows refuses, no leading dot. The note keeps its real
-    // folder names in its `folder:` line.
-    const dirs = reading ? folderPath.map((name) => safeAttachmentName(name, '')) : [];
-    const up = '../'.repeat(dirs.length);
-    const body = hasVaultFiles(note.type) ? note.body : rewriteBodyForExport(note.body, resolvedImageExts, attachmentMap, up);
-    zip.file([...dirs, `${stem}.md`].join('/'), noteToMarkdown({ ...note, body }, true, folderPath));
+    const { folderPath, name, up } = paths[i]!;
+    // Vault and standalone task bodies are JSON. Their attachment IDs stay intact on restore.
+    const body = hasVaultFiles(note.type) || isStandaloneType(note.type)
+      ? note.body
+      : rewriteBodyForExport(note.body, resolvedImageExts, attachmentMap, up);
+    zip.file(name, noteToMarkdown({ ...note, body }, true, folderPath));
   }
   if (reading) {
     progress({ step: 'zip' });
@@ -503,7 +513,7 @@ export async function buildFullBackupZip(
 
   // The calendar as one .ics for other apps. A restore reads only the
   // root .md files, so it never brings an event back twice.
-  const calendar = await calendarFileForBackup(notes);
+  const calendar = await calendarFileForBackup(notes, settings.protectedViews);
   if (calendar) zip.file('calendar.ics', calendar);
 
   // ── 5. Add manifest.json ────────────────────────────────────────────
@@ -528,23 +538,40 @@ export async function exportAllMarkdownZip(
   attachmentStore?: AttachmentStore | null,
   onProgress?: (at: ExportStep) => void,
   folders: FolderDef[] = [],
-  settings: CarriedSettings = {},
-  signal?: AbortSignal,
+  settings: BackupSettings = {},
+  signal?: SaveSignal,
   /** `privacynotes-selection` for a picked set, so it never passes for a
    *  full backup (#682). */
-  fileStem = 'privacynotes-backup',
+  fileStem?: string,
 ): Promise<BulkExportResult> {
   const stamp = toLocalIso(new Date());
-  const filename = `${fileStem}-${stamp}.zip`;
+  const filename = `${fileStem ?? 'privacynotes-backup'}-${stamp}.zip`;
+  // Only a full backup carries account settings. Scope both ZIP writers
+  // together so streaming a large attachment cannot widen a selection.
+  if (fileStem !== undefined) {
+    const selected = new Set<string>();
+    for (const { folderId } of notes) {
+      if (!folderId || selected.has(folderId)) continue;
+      selected.add(folderId);
+      for (const parent of ancestorIds(folders, folderId)) selected.add(parent);
+    }
+    folders = folders.filter((f) => selected.has(f.id));
+    settings = { protectedViews: settings.protectedViews };
+  }
+  return saveMarkdownZip(filename, notes, imageStore, attachmentStore, onProgress, folders, settings, signal, false);
+}
+
+async function saveMarkdownZip(...args: Parameters<typeof streamFullBackupZip>): Promise<BulkExportResult> {
+  const [filename, notes, imageStore, attachmentStore, onProgress, folders, settings, signal, reading] = args;
   if (await shouldStreamBackupZip(notes, attachmentStore)) {
-    return streamFullBackupZip(filename, notes, imageStore, attachmentStore, onProgress, folders, settings, signal, false);
+    return streamFullBackupZip(...args);
   }
   try {
-    const { blob, missing } = await buildFullBackupZip(notes, imageStore, attachmentStore, onProgress, folders, settings, signal, false, Boolean(attachmentStore?.openAttachmentStream));
-    return { missing, ...(await saveBulkBlob(blob, filename)) };
+    const { blob, missing } = await buildFullBackupZip(notes, imageStore, attachmentStore, onProgress, folders, settings, signal, reading, Boolean(attachmentStore?.openAttachmentStream));
+    return { missing, ...(await saveBulkBlob(blob, filename, signal)) };
   } catch (err) {
     if (err instanceof Error && err.name === 'Format2TooLargeError' && attachmentStore?.openAttachmentStream) {
-      return streamFullBackupZip(filename, notes, imageStore, attachmentStore, onProgress, folders, settings, signal, false);
+      return streamFullBackupZip(...args);
     }
     throw err;
   }
@@ -564,21 +591,10 @@ export async function exportNotesMarkdownZip(
   attachmentStore?: AttachmentStore | null,
   onProgress?: (at: ExportStep) => void,
   folders: FolderDef[] = [],
-  signal?: AbortSignal,
+  signal?: SaveSignal,
 ): Promise<BulkExportResult> {
   const only = notes.filter((n) => n.type === 'note' && n.deleted !== 1 && n.trashed !== 1);
   const stamp = toLocalIso(new Date());
   const filename = `privacynotes-notes-${stamp}.zip`;
-  if (await shouldStreamBackupZip(only, attachmentStore)) {
-    return streamFullBackupZip(filename, only, imageStore, attachmentStore, onProgress, folders, {}, signal, true);
-  }
-  try {
-    const { blob, missing } = await buildFullBackupZip(only, imageStore, attachmentStore, onProgress, folders, {}, signal, true, Boolean(attachmentStore?.openAttachmentStream));
-    return { missing, ...(await saveBulkBlob(blob, filename)) };
-  } catch (err) {
-    if (err instanceof Error && err.name === 'Format2TooLargeError' && attachmentStore?.openAttachmentStream) {
-      return streamFullBackupZip(filename, only, imageStore, attachmentStore, onProgress, folders, {}, signal, true);
-    }
-    throw err;
-  }
+  return saveMarkdownZip(filename, only, imageStore, attachmentStore, onProgress, folders, {}, signal, true);
 }

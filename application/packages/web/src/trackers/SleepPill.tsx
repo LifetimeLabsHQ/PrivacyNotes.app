@@ -10,27 +10,16 @@ import { Button } from '../ui';
 
 /** The hours the quick picks offer; the usual nights. */
 const QUICK_HOURS = [6, 7, 8, 9] as const;
-const DEFAULT_HOURS = 7.5;
 const MIN_HOURS_ONLY = joinHours(0, 5);
 
 type SleepValue = { quality?: SleepQuality; hours?: number };
 
-/**
- * Sleep pill - the night as two steppers side by side, hours (0 to 24) and
- * minutes (0 to 59, clamped to 0 at 24h), then the quality as one choice.
- * Supports hours-only values populated by Health Sync (preserving absent
- * quality when editing hours, and offering a Clear button when no quality tile
- * is active to tap-toggle). When `skipDefaultHours` is true (Health Sync for
- * sleep is on), tapping a quality before hours sync writes `{ quality }` only
- * so the watch's hours can fill in later without being blocked by a 7.5h stub.
- */
 export function SleepPill({
   value,
   expanded,
   onToggle,
   onChange,
   readOnly,
-  skipDefaultHours = false,
 }: {
   value?: SleepValue;
   expanded: boolean;
@@ -38,7 +27,6 @@ export function SleepPill({
   /** `undefined` removes the night. */
   onChange: (v: SleepValue | undefined) => void;
   readOnly?: boolean;
-  skipDefaultHours?: boolean;
 }) {
   const { t } = useTranslation('trackers');
   const lastHours = useLastLogged((d) => d.sleep?.hours);
@@ -55,13 +43,10 @@ export function SleepPill({
   const latest = useRef<SleepValue | undefined>(value);
   useEffect(() => { latest.current = value; }, [value]);
   const write = (v: SleepValue) => { latest.current = v; onChange(v); };
-  const hintHours = splitHours(lastHours ?? DEFAULT_HOURS).h;
+  const hintHours = lastHours != null ? splitHours(lastHours).h : 7;
   const night = value?.hours != null ? splitHours(value.hours) : null;
-  const defaulted = useRef(false);
-  useEffect(() => { if (expanded) defaulted.current = false; }, [expanded]);
   const writeTime = (part: Partial<HoursMinutes>) => {
-    const held = latest.current?.hours != null && !defaulted.current ? splitHours(latest.current.hours) : { h: hintHours, m: 0 };
-    defaulted.current = false;
+    const held = latest.current?.hours != null ? splitHours(latest.current.hours) : { h: hintHours, m: 0 };
     const { h: rawH, m: rawM } = joinTimePart(part, held);
     const hadHoursOnly = latest.current != null && latest.current.quality == null;
     const nextQuality = hadHoursOnly ? undefined : (latest.current?.quality ?? 'okay');
@@ -98,11 +83,7 @@ export function SleepPill({
             options={qualities}
             value={value?.quality}
             onPick={(q) => {
-              const hasHours = latest.current?.hours != null;
-              defaulted.current = !hasHours && !skipDefaultHours;
-              if (hasHours) write({ quality: q, hours: latest.current!.hours });
-              else if (skipDefaultHours) write({ quality: q });
-              else write({ quality: q, hours: DEFAULT_HOURS });
+              write({ ...latest.current, quality: q });
               onToggle();
             }}
             onClear={() => { latest.current = undefined; onChange(undefined); }}

@@ -3,7 +3,9 @@ import { classifyFocusedField } from '../fill/rules';
 import {
   extractCapturedCredentials,
   extractStageUsername,
+  isTrustedInputValue,
   recordTrustedInputValue,
+  wasPasswordInput,
 } from '../saveCapture';
 import { currentTheme, eventTarget, trySend } from './dom';
 
@@ -36,7 +38,6 @@ export function createFormCaptureController(
   let submittedRecently = false;
   let coalesceTimer: ReturnType<typeof setTimeout> | undefined;
   let pendingCoalesced: (() => void) | null = null;
-  const seenPasswordInputs = new WeakSet<HTMLInputElement>();
 
   function isSubmitControl(el: Element | null): HTMLElement | null {
     const btn = el?.closest?.('button, input[type="submit"], input[type="image"], [role="button"]');
@@ -120,18 +121,15 @@ export function createFormCaptureController(
   }
 
   function onKeydown(e: KeyboardEvent): void {
-    if (!e.isTrusted) return;
+    if (!e.isTrusted || (e.key !== 'Enter' && e.key !== ' ')) return;
     const target = eventTarget(e);
-    if (e.key === 'Enter' && target instanceof HTMLInputElement && !isOwned(target)) {
-      const form = target.form;
-      if (target.type === 'password' || lastCapturedPasswordEl) {
-        scheduleCaptureSnapshot('keydown', { form });
-      } else if (target.type === 'text' || target.type === 'email') {
-        scheduleCaptureSnapshot('keydown', { form });
-      }
-    } else if ((e.key === 'Enter' || e.key === ' ') && target instanceof Element) {
-      const ctrl = isSubmitControl(target);
-      if (ctrl) scheduleCaptureSnapshot('keydown', { submitControl: ctrl });
+    if (!(target instanceof Element)) return;
+    const ctrl = isSubmitControl(target);
+    if (ctrl) {
+      scheduleCaptureSnapshot('keydown', { submitControl: ctrl });
+    } else if (e.key === 'Enter' && target instanceof HTMLInputElement && !isOwned(target) &&
+        (target.type === 'password' || target.type === 'text' || target.type === 'email' || lastCapturedPasswordEl)) {
+      scheduleCaptureSnapshot('keydown', { form: target.form });
     }
   }
 
@@ -143,6 +141,7 @@ export function createFormCaptureController(
   }
 
   function onSubmit(e: SubmitEvent): void {
+    if (!e.isTrusted) return;
     const target = eventTarget(e);
     const form = target instanceof HTMLFormElement ? target : null;
     flushCaptureNow('submit', { form });
@@ -152,27 +151,21 @@ export function createFormCaptureController(
     const target = eventTarget(e);
     if (!e.isTrusted || !(target instanceof HTMLInputElement) || isOwned(target)) return;
     const input = target;
-    recordTrustedInputValue(input);
-    if (input.type === 'password' || seenPasswordInputs.has(input)) {
-      seenPasswordInputs.add(input);
+    const text = input.type === 'email' || input.type === 'text';
+    const kind = text ? classifyFocusedField(document, input)?.kind : undefined;
+    // A trusted input can update a revealed password, while change alone
+    // only confirms the recorded value.
+    const revealedEdit = input.type === 'text' && e.type === 'input' && wasPasswordInput(input);
+    const password = revealedEdit || input.type === 'password' || kind === 'currentPassword' || kind === 'newPassword';
+    if (!password && input.type === 'text' && e.type === 'change' && isTrustedInputValue(input, true)) return;
+    recordTrustedInputValue(input, password);
+    if (password) {
       lastCapturedPasswordEl = input;
       lastPasswordEditedAt = Date.now();
       submittedRecently = false;
-      return;
-    }
-    if (input.type === 'email' || input.type === 'text') {
-      const kind = classifyFocusedField(document, input);
-      if (kind?.kind === 'currentPassword' || kind?.kind === 'newPassword') {
-        seenPasswordInputs.add(input);
-        lastCapturedPasswordEl = input;
-        lastPasswordEditedAt = Date.now();
-        submittedRecently = false;
-        return;
-      }
-      if (kind?.kind === 'username') {
-        const v = input.value.trim();
-        if (v) lastTypedUsername = v;
-      }
+    } else if (kind === 'username') {
+      const value = input.value.trim();
+      if (value) lastTypedUsername = value;
     }
   };
 

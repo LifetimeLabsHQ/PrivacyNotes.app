@@ -1,14 +1,12 @@
 // Keeps the app's data out of iCloud and computer backups of the phone, as
 // Android does (`android:allowBackup="false"` and data_extraction_rules.xml).
-// Two folders hold it: Library/WebKit, where the web view keeps IndexedDB and
-// local storage (the sealed notes and the key material beside them), and the
-// app group's ShareInbox, where the share extension leaves what it was given.
+// WebKit and the app group hold the local vault and extension data.
 // Library/Caches and tmp are never backed up, so they need no mark.
 //
 // The mark is set when this class loads, before main, and again each time
 // the app becomes active: WebKit creates its folder only when the web view
 // first opens, so on a first launch the folder appears after the first pass.
-// Neither folder is created here. The share extension creates ShareInbox
+// No folder is created here. The share extension creates ShareInbox
 // with complete data protection and marks it too (ios-share/ShareViewController.swift).
 #import <Foundation/Foundation.h>
 #import <UIKit/UIKit.h>
@@ -41,6 +39,8 @@
     [folders addObject:[group URLByAppendingPathComponent:@"ShareMeta" isDirectory:YES]];
     [folders addObject:[group URLByAppendingPathComponent:@"VaultFill" isDirectory:YES]];
     [folders addObject:[group URLByAppendingPathComponent:@"VaultInbox" isDirectory:YES]];
+    [folders addObject:[group URLByAppendingPathComponent:@"WidgetMeta" isDirectory:YES]];
+    [folders addObject:[group URLByAppendingPathComponent:@"WidgetOutbox" isDirectory:YES]];
   }
 
   for (NSURL *folder in folders) {

@@ -1,5 +1,5 @@
 /**
- * Where a link goes, shown while the pointer rests on it.
+ * Show the destination on hover or, with touch confirmation on, before opening it.
  *
  * A reader should be able to see the address before they commit to it, which
  * is the habit a browser teaches with the bar in its bottom corner, and the
@@ -31,6 +31,13 @@
  */
 
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { useTranslation } from 'react-i18next';
+import { LONG_PRESS_MS } from './ContextMenu';
+import { ConfirmModal } from './ConfirmModal';
+import { ArrowSquareOut } from './icons';
+import { editorTapAddress, openExternal } from './openExternal';
+import { readLinkModifier } from './theme';
+import { isTouchPointer } from './useIsMobile';
 import { createPortal } from 'react-dom';
 import { TIP_SKIN, placeFixedTip, visibleBox } from './HoverLabel';
 
@@ -79,6 +86,8 @@ type HoverTip = { text: string; keys?: string; line: Box; x: number; box: Box; r
 type Shown = { href: string | null; left: number; right: number; bottom: number; rtl: boolean; tip: HoverTip | null };
 
 export function LinkAddressPill({ rootRef }: { rootRef: RefObject<HTMLDivElement | null> }) {
+  const { t } = useTranslation('editor');
+  const [tapAddress, setTapAddress] = useState<string | null>(null);
   const [shown, setShown] = useState<Shown | null>(null);
 
   useEffect(() => {
@@ -89,45 +98,46 @@ export function LinkAddressPill({ rootRef }: { rootRef: RefObject<HTMLDivElement
     // plain text is null. Leaving the editor enters no element here, so
     // that one case needs its own listener.
     const onOver = (e: MouseEvent) => {
-      const hit = linkOf(e.target);
-      if (hit) {
-        // Read once per link: the pointer rests on the link, so the pane does
-        // not move under it. A scroll hides both (below).
-        const box = visibleBox(root);
-        const rtl = getComputedStyle(root).direction === 'rtl';
-        const title = hit.el.getAttribute('data-title');
-        setShown({
-          href: hit.href,
-          left: box.left,
-          right: window.innerWidth - box.right,
-          bottom: window.innerHeight - box.bottom,
-          rtl,
-          tip: title ? { text: title, line: lineUnder(hit.el, e.clientX, e.clientY), x: e.clientX, box, rtl } : null,
-        });
-        return;
-      }
-      const tagTip = inlineTagTipOf(e.target);
-      if (tagTip) {
-        const box = visibleBox(root);
-        const rtl = getComputedStyle(root).direction === 'rtl';
-        setShown({
-          href: null,
-          left: box.left,
-          right: window.innerWidth - box.right,
-          bottom: window.innerHeight - box.bottom,
-          rtl,
-          tip: { text: tagTip.text, keys: tagTip.keys, line: lineUnder(tagTip.el, e.clientX, e.clientY), x: e.clientX, box, rtl },
-        });
-        return;
-      }
-      setShown(null);
+      const hit = linkOf(e.target) ?? inlineTagTipOf(e.target);
+      if (!hit) return setShown(null);
+      // A scroll hides the tip, so the box only needs measuring on entry.
+      const box = visibleBox(root);
+      const rtl = getComputedStyle(root).direction === 'rtl';
+      const text = 'href' in hit ? hit.el.getAttribute('data-title') : hit.text;
+      setShown({
+        href: 'href' in hit ? hit.href : null,
+        left: box.left,
+        right: window.innerWidth - box.right,
+        bottom: window.innerHeight - box.bottom,
+        rtl,
+        tip: text ? { text, keys: 'keys' in hit ? hit.keys : undefined, line: lineUnder(hit.el, e.clientX, e.clientY), x: e.clientX, box, rtl } : null,
+      });
     };
     const onLeave = () => setShown(null);
+    // Some touch browsers send a click after a hold. Leave that gesture to the link menu.
+    let touchStart: number | undefined;
+    const onDown = (event: PointerEvent) => {
+      touchStart = event.pointerType === 'touch' ? event.timeStamp : undefined;
+    };
+    const onTap = (event: MouseEvent) => {
+      if (event.button !== 0 || !(event.target instanceof Element)) return;
+      const anchor = event.target.closest('a[href]');
+      if (!anchor || anchor.closest('.ProseMirror.pn-format-painter') || !readLinkModifier() || !isTouchPointer()) return;
+      const address = editorTapAddress(anchor);
+      if (!address) return;
+      event.preventDefault();
+      if (event.detail && touchStart !== undefined && event.timeStamp - touchStart >= LONG_PRESS_MS) return;
+      setTapAddress(address);
+    };
+    root.addEventListener('pointerdown', onDown, true);
+    root.addEventListener('click', onTap, true);
     root.addEventListener('mouseover', onOver);
     root.addEventListener('mouseleave', onLeave);
     root.addEventListener('mousedown', onLeave);
     window.addEventListener('scroll', onLeave, true);
     return () => {
+      root.removeEventListener('pointerdown', onDown, true);
+      root.removeEventListener('click', onTap, true);
       root.removeEventListener('mouseover', onOver);
       root.removeEventListener('mouseleave', onLeave);
       root.removeEventListener('mousedown', onLeave);
@@ -135,6 +145,16 @@ export function LinkAddressPill({ rootRef }: { rootRef: RefObject<HTMLDivElement
     };
   }, [rootRef]);
 
+  if (tapAddress) return (
+    <ConfirmModal
+      variant="info" title={t('link.menuOpen')} titleIcon={ArrowSquareOut}
+      confirmLabel={t('shell:contacts.open')} confirmIcon={ArrowSquareOut}
+      onConfirm={() => openExternal(tapAddress, { browser: true })}
+      onClose={() => setTapAddress(null)}
+    >
+      <bdi dir="ltr" className="block max-h-[30dvh] overflow-y-auto [overflow-wrap:anywhere]">{tapAddress}</bdi>
+    </ConfirmModal>
+  );
   if (!shown) return null;
   const width = window.innerWidth - shown.left - shown.right;
   return createPortal(

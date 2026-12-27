@@ -1,3 +1,6 @@
+import { alpinePage, breadcrumbJsonLd, metadata, originalSite, siteCopy, siteRoutes, template } from './alpine/shell.ts';
+import { escapeHtml as esc } from './src/escapeHtml.ts';
+import { VERSION } from './src/version.ts';
 import type { Plugin } from 'vite';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -61,10 +64,6 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 type Pkg = { name: string; version: string; license: string; url: string; text: string };
 type Font = { family: string; copyright: string; license: string; url: string };
 type Crate = { name: string; version: string };
-
-function esc(s: string): string {
-  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-}
 
 function repoUrl(pkg: Record<string, unknown>, name: string): string {
   const repo = pkg.repository;
@@ -316,7 +315,7 @@ ${crates.length ? `<a class="ritem" href="#crates"><span class="rlbl">Rust crate
 function renderPackages(groups: Array<{ license: string; pkgs: Pkg[] }>): string {
   return groups
     .map(
-      (g) => `<section class="lic" id="${slug(g.license)}">
+      (g) => `<section class="lic" id="${slug(g.license)}" lang="en" dir="ltr" translate="no">
 <h2 class="eyebrow">// ${esc(g.license)}</h2>
 ${g.pkgs
   .map((p) => {
@@ -333,16 +332,13 @@ ${g.pkgs
 }
 
 function renderFonts(fonts: Font[]): string {
-  return `<section class="lic" id="fonts">
-<h2 class="eyebrow">// Fonts</h2>
-${fonts
-  .map(
-    (f) => `<details class="lp"><summary><span class="lp-name">${esc(f.family)}</span></summary>${
-      f.url ? `<a class="lp-link" href="${esc(f.url)}" target="_blank" rel="noopener noreferrer">${esc(f.url.replace(/^https?:\/\//, ''))}</a>` : ''
-    }<pre>${esc([f.copyright, f.license].filter(Boolean).join('\n\n'))}</pre></details>`
-  )
-  .join('\n')}
-</section>`;
+  return fonts
+    .map(
+      (f) => `<details class="lp"><summary><span class="lp-name">${esc(f.family)}</span></summary>${
+        f.url ? `<a class="lp-link" href="${esc(f.url)}" target="_blank" rel="noopener noreferrer">${esc(f.url.replace(/^https?:\/\//, ''))}</a>` : ''
+      }<pre>${esc([f.copyright, f.license].filter(Boolean).join('\n\n'))}</pre></details>`
+    )
+    .join('\n');
 }
 
 /**
@@ -370,7 +366,7 @@ const MAP_DATA: Array<{ name: string; url: string; text: string }> = [
 ];
 
 /**
- * Settings > Plugins: the files on the plugin host and the vendored Bergamot
+ * Settings > Apps & plugins lists files on the plugin host and the vendored Bergamot
  * glue, which the bundle scan cannot see.
  */
 const PLUGIN_CREDITS: Array<{ name: string; url: string; text: string }> = [
@@ -401,46 +397,32 @@ const PLUGIN_CREDITS: Array<{ name: string; url: string; text: string }> = [
   },
 ];
 
-function renderPluginCredits(): string {
-  return `<section class="lic" id="plugins">
-<h2 class="eyebrow">// Plugins</h2>
-${PLUGIN_CREDITS.map(
-  (d) => `<details class="lp"><summary><span class="lp-name">${esc(d.name)}</span></summary><a class="lp-link" href="${esc(d.url)}" target="_blank" rel="noopener noreferrer">${esc(d.url.replace(/^https?:\/\//, ''))}</a><pre>${esc(d.text)}</pre></details>`
-).join('\n')}
-</section>`;
+function renderCredits(credits: Array<{ name: string; license?: string; url: string; text: string }>): string {
+  return credits.map(({ name, license, url, text }) => {
+    const badge = license ? `<span class="lp-ver">${esc(license)}</span>` : '';
+    return `<details class="lp"><summary><span class="lp-name">${esc(name)}</span>${badge}</summary><a class="lp-link" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(url.replace(/^https?:\/\//, ''))}</a><pre>${esc(text)}</pre></details>`;
+  }).join('\n');
 }
 
-function renderMapData(): string {
-  return `<section class="lic" id="map-data">
-<h2 class="eyebrow">// Map data</h2>
-${MAP_DATA.map(
-  (d) => `<details class="lp"><summary><span class="lp-name">${esc(d.name)}</span></summary><a class="lp-link" href="${esc(d.url)}" target="_blank" rel="noopener noreferrer">${esc(d.url.replace(/^https?:\/\//, ''))}</a><pre>${esc(d.text)}</pre></details>`
-).join('\n')}
-</section>`;
-}
-
-/**
- * The browser extension ships its own bundle; its fill-script word lists
- * (packages/extension/src/fill/wordsChromium.ts) are listed by hand.
- */
 /** The card network logos the Vault shows beside a card number, vendored
  *  outside npm with their Apache-2.0 LICENSE (`src/cardBrands/`). */
 function renderIcons(): string {
   const url = 'https://github.com/aaronfagan/svg-credit-card-payment-icons';
   const text = fs.readFileSync(CARD_LOGOS_LICENSE, 'utf8').trim();
-  return `<section class="lic" id="icons">
-<h2 class="eyebrow">// Icons</h2>
-<details class="lp"><summary><span class="lp-name">SVG Credit Card &amp; Payment Icons</span><span class="lp-ver">Apache-2.0</span></summary><a class="lp-link" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(url.replace(/^https:\/\//, ''))}</a><pre>${esc(`By Aaron Fagan. The card network logos the Vault shows beside a card number, from the flat-rounded set, renamed to the network ids of credit-card-type.\n\n${text}`)}</pre></details>
-</section>`;
+  return renderCredits([{
+    name: 'SVG Credit Card & Payment Icons', license: 'Apache-2.0', url,
+    text: `By Aaron Fagan. The card network logos the Vault shows beside a card number, from the flat-rounded set, renamed to the network ids of credit-card-type.\n\n${text}`,
+  }]);
 }
 
+/** The browser extension's fill-script word lists ship outside the web bundle. */
 function renderExtension(): string {
   const url = 'https://chromium.googlesource.com/chromium/src/+/main/components/autofill/content/renderer/html_based_username_detector_vocabulary.h';
   const text = fs.readFileSync(CHROMIUM_WORDS_LICENSE, 'utf8').trim();
-  return `<section class="lic" id="extension">
-<h2 class="eyebrow">// Browser extension</h2>
-<details class="lp"><summary><span class="lp-name">Chromium word lists</span><span class="lp-ver">BSD-3-Clause</span></summary><a class="lp-link" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(url.replace(/^https:\/\//, ''))}</a><pre>${esc(`The words for "password", "username" and "user" in many languages, which the extension uses to find the fields of a login form.\n\n${text}`)}</pre></details>
-</section>`;
+  return renderCredits([{
+    name: 'Chromium word lists', license: 'BSD-3-Clause', url,
+    text: `The words for "password", "username" and "user" in many languages, which the extension uses to find the fields of a login form.\n\n${text}`,
+  }]);
 }
 
 /**
@@ -468,24 +450,10 @@ const MOBILE_CREDITS: Array<{ name: string; license: string; url: string; text: 
   },
 ];
 
-function renderMobileCredits(): string {
-  return `<section class="lic" id="mobile-apps">
-<h2 class="eyebrow">// Mobile apps</h2>
-${MOBILE_CREDITS.map(
-  (d) => `<details class="lp"><summary><span class="lp-name">${esc(d.name)}</span><span class="lp-ver">${esc(d.license)}</span></summary><a class="lp-link" href="${esc(d.url)}" target="_blank" rel="noopener noreferrer">${esc(d.url.replace(/^https?:\/\//, ''))}</a><pre>${esc(d.text)}</pre></details>`
-).join('\n')}
-</section>`;
-}
-
 function renderCrates(crates: Crate[]): string {
-  if (!crates.length) return '';
-  return `<section class="lic" id="crates">
-<h2 class="eyebrow">// Rust crates</h2>
-<p class="lic-note">The desktop and mobile apps are built with these Rust crates, for every platform together. Each one links to its page on crates.io, which shows its license.</p>
-<ul class="crates">
+  return `<ul class="crates">
 ${crates.map((c) => `<li><a href="https://crates.io/crates/${esc(c.name)}/${esc(c.version)}" target="_blank" rel="noopener noreferrer">${esc(c.name)}</a> <span class="lp-ver">${esc(c.version)}</span></li>`).join('\n')}
-</ul>
-</section>`;
+</ul>`;
 }
 
 const PAGE_CSS = `.rail-more,.rail-extra{margin-top:24px;padding-top:18px;border-top:1px solid var(--line)}
@@ -509,19 +477,63 @@ const PAGE_CSS = `.rail-more,.rail-extra{margin-top:24px;padding-top:18px;border
 .crates a:hover{color:var(--accent);text-decoration:underline}
 @media(max-width:860px){.rail-more,.rail-extra{margin-top:14px;padding-top:0;border-top:0}}`;
 
-function renderHtml(pkgs: Pkg[], fonts: Font[], crates: Crate[]): string {
+function alpineFonts() {
+  const dir = path.join(__dirname, 'public/marketing/alpine/fonts');
+  return fs.readdirSync(dir).filter(name => name.endsWith('-OFL.txt')).map(name => {
+    const id = name.slice(0, -'-OFL.txt'.length);
+    const family = { courierprime: 'Courier Prime', inter: 'Inter Wordmark', newsreader: 'Newsreader', schibstedgrotesk: 'Schibsted Grotesk' }[id];
+    const [copyright, ...license] = fs.readFileSync(path.join(dir, name), 'utf8').split('\n');
+    return { family: family ?? id, copyright, license: license.join('\n').trim(), url: '/marketing/alpine/fonts/' + name };
+  });
+}
+
+// Build the large, verbatim notice blocks once, outside the locale loop.
+function prepareNotices(pkgs: Pkg[], fonts: Font[], crates: Crate[]) {
   const groups = groupByLicense(pkgs);
-  const description = 'The open source software PrivacyNotes includes, with the license of each package, font and crate.';
+  fonts = [...fonts, ...alpineFonts()].sort((a, b) => a.family.localeCompare(b.family));
+  const sections = [
+    { id: 'fonts', key: 'alpineLicenses.fonts', count: fonts.length, html: renderFonts(fonts) },
+    { id: 'map-data', key: 'alpineLicenses.mapData', count: MAP_DATA.length, html: renderCredits(MAP_DATA) },
+    { id: 'plugins', key: 'notes:settings.pluginsLabel', count: PLUGIN_CREDITS.length, html: renderCredits(PLUGIN_CREDITS) },
+    { id: 'icons', key: 'common:personaForm.avatarStyles.icons', count: 1, html: renderIcons() },
+    { id: 'extension', key: 'shell:apps.title', count: 1, html: renderExtension() },
+    { id: 'mobile-apps', key: 'alpineLicenses.mobileApps', count: MOBILE_CREDITS.length, html: renderCredits(MOBILE_CREDITS) },
+  ];
+  if (crates.length) sections.push({ id: 'crates', key: 'alpineLicenses.crates', count: crates.length, html: renderCrates(crates) });
+  return { groups, fonts, crates, packages: renderPackages(groups), sections };
+}
+
+function renderHtml(data: ReturnType<typeof prepareNotices>, locale: string, original = false): string {
+  const { groups, fonts, crates, packages, sections } = data;
+  const copy = siteCopy(locale);
+  const title = copy.t('alpineLicenses.title');
+  const description = copy.t('alpineLicenses.description');
+  const rail = groups.map(g => `<a href="#${slug(g.license)}"><bdi translate="no">${esc(g.license)}</bdi><span>${g.pkgs.length}</span></a>`);
+  const notices = [packages];
+  for (const { id, key, count, html } of sections) {
+    const name = esc(copy.t(key));
+    rail.push(`<a href="#${id}">${name}<span>${count}</span></a>`);
+    const note = id === 'crates' ? `<p class="lic-note">${esc(copy.t('alpineLicenses.cratesNote'))}</p>` : '';
+    notices.push(`<section class="lic" id="${id}">
+<h2 class="eyebrow">// ${name}</h2>
+${note}<div lang="en" dir="ltr" translate="no">${html}</div>
+</section>`);
+  }
+  if (!original) {
+    const head = metadata('/licenses', `${title} - PrivacyNotes`, description, locale) + breadcrumbJsonLd(title, '/licenses', locale);
+    const body = template('licenses', { version: VERSION, rail: rail.join(''), notices: notices.join('\n') }, copy);
+    return alpinePage('/licenses', 'library', head, body, '', copy);
+  }
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Third-party licenses - PrivacyNotes</title>
-<meta name="description" content="${description}">
+<meta name="description" content="${esc(description)}">
 <link rel="canonical" href="${ORIGIN}/licenses">
 <meta property="og:title" content="Third-party licenses - PrivacyNotes">
-<meta property="og:description" content="${description}">
+<meta property="og:description" content="${esc(description)}">
 <meta property="og:type" content="website">
 <meta property="og:url" content="${ORIGIN}/licenses">
 <meta property="og:site_name" content="PrivacyNotes">
@@ -547,14 +559,7 @@ ${renderRail(groups, fonts, crates)}
 <p class="sub">${brandMark()} is open source and built on other open source software. These are the packages, fonts, map data and crates it includes, each with its license. Select a package to read its license.</p>
 </div>
 <div class="col-body">
-${renderPackages(groups)}
-${renderFonts(fonts)}
-${renderMapData()}
-${renderPluginCredits()}
-${renderIcons()}
-${renderExtension()}
-${renderMobileCredits()}
-${renderCrates(crates)}
+${notices.join('\n')}
 </div>
 </div>
 </div>
@@ -581,6 +586,7 @@ export function licensesWorkerModules(): Plugin {
 }
 
 export function licensesPagePlugin(): Plugin {
+  const routes = new Map(siteRoutes('/licenses'));
   return {
     name: 'emit-licenses-page',
     generateBundle(_options, bundle) {
@@ -595,20 +601,20 @@ export function licensesPagePlugin(): Plugin {
       }
       const pkgs = collectPackages(moduleIds);
       for (const p of pkgs) if (!p.text) this.warn(`licenses page: ${p.name}@${p.version} ships no license text; the page links its repository only`);
-      this.emitFile({
-        type: 'asset',
-        fileName: 'licenses/index.html',
-        // Every font in the bundle, the Excalidraw files included: their
-        // plugin emits them earlier in vite.config.ts's list.
-        source: renderHtml(pkgs, collectFonts(woff2), collectCrates()),
-      });
+      // Excalidraw fonts are emitted earlier in vite.config.ts's plugin list.
+      const data = prepareNotices(pkgs, collectFonts(woff2), collectCrates());
+      for (const [route, locale] of routes) {
+        this.emitFile({ type: 'asset', fileName: route.slice(1) + '/index.html', source: renderHtml(data, locale) });
+      }
     },
     configureServer(server) {
       // The dev server has no bundle to read, so /licenses there lists the
       // whole production dependency tree instead: a superset of the built
       // page (Mermaid and other stubbed or tree-shaken packages show up).
-      server.middlewares.use('/licenses', (req, res, next) => {
-        if ((req.url ?? '/').split('?')[0] !== '/') return next();
+      server.middlewares.use((req, res, next) => {
+        const [pathname = ''] = (req.url ?? '').split('?');
+        const locale = routes.get(pathname.replace(/\/$/, ''));
+        if (!locale) return next();
         try {
           const ids = devPackageDirs().map((d) => `${d}/package.json`);
           const katexFonts = path.join(path.dirname(fs.realpathSync(path.resolve(__dirname, 'node_modules/katex/package.json'))), 'dist/fonts');
@@ -616,8 +622,10 @@ export function licensesPagePlugin(): Plugin {
             .readdirSync(katexFonts)
             .filter((f) => f.endsWith('.woff2'))
             .map((f) => ({ file: f, source: fs.readFileSync(path.join(katexFonts, f)) }));
+          const fonts = collectFonts([...woff2, ...excalidrawFontFiles(), ...bundledFontFiles()]);
+          const data = prepareNotices(collectPackages(ids), fonts, collectCrates());
           res.setHeader('Content-Type', 'text/html; charset=utf-8');
-          res.end(renderHtml(collectPackages(ids), collectFonts([...woff2, ...excalidrawFontFiles(), ...bundledFontFiles()]), collectCrates()));
+          res.end(renderHtml(data, locale, originalSite(req)));
         } catch (err) {
           next(err);
         }

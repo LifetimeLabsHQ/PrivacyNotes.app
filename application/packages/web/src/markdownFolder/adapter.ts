@@ -3,9 +3,11 @@
  * not conversion: `preprocessObsidianMarkdown` must never run here (it rewrites a vault on
  * save), and front matter is kept as raw bytes in `frontMatterRaw`, never re-serialized.
  */
+import { nextStop } from '../linkScan';
+import { currentDrafts } from './fileExit';
 import { extractInlineTags, parseYamlTags } from '../notesRepo';
 import type { LocalNote } from '../db';
-import type { OpenedFileRef } from './fileAccess';
+import type { FileStamp, OpenedFileRef } from './fileAccess';
 import type { OpenedMarkdownFile } from './types';
 
 /** Extensions we open in the rich editor. All are plain markdown. */
@@ -36,11 +38,10 @@ export const SUPPORTED_EXTENSIONS = SUPPORTED_EXTENSIONS_RAW;
 
 /**
  * Front-matter fence, capturing the block and the body separately, shared with the importers
- * under `import/` so the copies cannot drift. `\r?\n?` after the closing fence is
- * load-bearing: front matter ending at EOF with no newline is still front matter, and a
- * copy that demands the newline treats the whole file as body.
+ * under `import/`. The opening newline can also introduce the closing fence.
+ * A fence must occupy its own line, including at EOF.
  */
-export const FRONT_MATTER = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/;
+export const FRONT_MATTER = /^---\r?\n([\s\S]*?)(?:\r?\n|(?<=\n))---[ \t]*(?:\r?\n|$)([\s\S]*)$/;
 
 type MarkdownEditorMode = 'rich' | 'source';
 
@@ -114,7 +115,7 @@ function headingTitle(body: string): string | null {
  * the input; A test pins that, including CRLF and trailing
  * whitespace that carries meaning. Rich saves put `frontMatterRaw` back (`scheduleSave`).
  */
-export function adaptFile(filename: string, raw: string): AdaptedFile {
+export function fileContents(raw: string) {
   const match = raw.match(FRONT_MATTER);
   const frontMatter = match ? (match[1] ?? '') : null;
   const body = match ? (match[2] ?? '') : raw;
@@ -128,12 +129,19 @@ export function adaptFile(filename: string, raw: string): AdaptedFile {
   ];
 
   return {
-    title: headingTitle(body) ?? titleFromFilename(filename),
     body,
     frontMatter,
     frontMatterRaw,
     tags: [...new Set(tags)],
-    editorMode: TEXT_EXT.test(filename) || needsSourceMode(body) ? 'source' : 'rich',
+  };
+}
+
+export function adaptFile(filename: string, raw: string): AdaptedFile {
+  const parts = fileContents(raw);
+  return {
+    ...parts,
+    title: headingTitle(parts.body) ?? titleFromFilename(filename),
+    editorMode: TEXT_EXT.test(filename) || needsSourceMode(parts.body) ? 'source' : 'rich',
   };
 }
 
@@ -141,18 +149,72 @@ export function adaptFile(filename: string, raw: string): AdaptedFile {
  *  rewrites them: an HTML comment, an Obsidian embed or comment, raw HTML it
  *  does not draw, a reference-style link definition. Code is left out of the
  *  test, because there they are text. */
-const LOST_IN_RICH = /<!--|!\[\[|%%|<(?:kbd|iframe|video|audio|details|summary|abbr|object|embed|script|style|template|dialog)\b|^ {0,3}\[(?!\^)[^\]\n]+\]:[ \t]/im;
+const LOST_IN_RICH = /<!--|!\[\[|%%|<(?:kbd|iframe|video|audio|details|summary|abbr|object|embed|script|style|template|dialog|svg|ruby|rt|rp|input)\b|^ {0,3}\[(?!\^)[^\]\n]+\]:[ \t]/im;
 
-/**
- * Whether a file opens in the source editor because the rich one would lose part of it on
- * the first keystroke. Its files default to source mode, silently; rich is one switch away.
- */
+// A fence uses the longest opening prefix with an exact closing line.
+// Looking backward indexes the nearest closer of each width, so a shorter
+// fallback or an unclosed example costs only the opening line's length.
+function outsideFences(body: string): string {
+  const ticks = new Map<number, number>();
+  const tildes = new Map<number, number>();
+  const spans: [number, number][] = [];
+  // Multiline anchors accept all four line boundaries. Only LF finishes
+  // the opening info string, so defer closer candidates until that boundary.
+  const pending: [Map<number, number>, number, number][] = [];
+  for (let end = body.length; end >= 0;) {
+    let start = end;
+    while (start && !/[\n\r\u2028\u2029]/.test(body[start - 1]!)) start--;
+    const line = body.slice(start, end);
+    const match = /^ {0,3}(`{3,}|~{3,})/.exec(line);
+    if (match) {
+      const marker = match[1]!;
+      const closers = marker[0] === '~' ? tildes : ticks;
+      for (let width = marker.length; width >= 3; width--) {
+        const close = closers.get(width);
+        if (close !== undefined) { spans.push([start, close]); break; }
+      }
+      if (/^[ \t]*$/.test(line.slice(match[0].length))) pending.push([closers, marker.length, end]);
+    }
+    end = start - 1;
+    if (body[end] === '\n') {
+      for (const [map, width, close] of pending) map.set(width, close);
+      pending.length = 0;
+    }
+  }
+  let from = 0;
+  let out = '';
+  for (let i = spans.length - 1; i >= 0; i--) {
+    const [start, end] = spans[i]!;
+    if (start < from) continue;
+    out += body.slice(from, start);
+    from = end;
+  }
+  return out + body.slice(from);
+}
+
+function hasPictureTitle(body: string) {
+  const stop = nextStop(body, /[\]\n]/);
+  const space = nextStop(body, /\s/);
+  const nonspace = nextStop(body, /\S/);
+  for (let i = body.indexOf('!['); i >= 0;) {
+    const end = stop(i + 1);
+    if (body.startsWith('](', end)) {
+      const at = space(end + 1);
+      if (at > end + 2 && at < body.length && /["'(]/.test(body[nonspace(at)] ?? '')) return true;
+    }
+    i = body.indexOf('![', end + 1);
+  }
+  return false;
+}
+
 function needsSourceMode(body: string): boolean {
-  const prose = body
-    .replace(/^ {0,3}(`{3,}|~{3,})[^\n]*\n[\s\S]*?^ {0,3}\1[ \t]*$/gm, '')
+  const prose = outsideFences(body)
     .replace(/`[^`\n]*`/g, '')
     .replace(/<!--suggested-->/g, '');
-  return LOST_IN_RICH.test(prose);
+  return LOST_IN_RICH.test(prose)
+    || /<https?:\/\/[^<>\s]*(?:[_~]|==)[^<>\s]*>/i.test(prose)
+    || /<a\b(?:[^<>"']|"[^"]*"|'[^']*')*>\s*<\/a\s*>|<[a-z](?:[^<>"']|"[^"]*"|'[^']*')*\stitle\s*=/i.test(prose)
+    || hasPictureTitle(prose);
 }
 
 /**
@@ -161,10 +223,21 @@ function needsSourceMode(body: string): boolean {
  * a junk line, and the serializer drops the final newline. `body` decides both.
  */
 export function tidyRichSave(serialized: string, body: string): string {
-  let out = serialized;
-  if (!/&nbsp;\s*$/.test(body)) out = out.replace(/(?:\s*&nbsp;)+\s*$/, '');
-  const eol = body.match(/\r?\n$/)?.[0] ?? '';
-  return out.replace(/(?:\r?\n)+$/, '') + eol;
+  let end = serialized.length;
+  if (!body.trimEnd().endsWith('&nbsp;')) {
+    let i = end;
+    while (i && /\s/.test(serialized[i - 1]!)) i--;
+    while (serialized.endsWith('&nbsp;', i)) {
+      i -= 6;
+      while (i && /\s/.test(serialized[i - 1]!)) i--;
+      end = i;
+    }
+  }
+  while (serialized[end - 1] === '\n') {
+    end--;
+    if (serialized[end - 1] === '\r') end--;
+  }
+  return serialized.slice(0, end) + (body.match(/\r?\n$/)?.[0] ?? '');
 }
 
 /**
@@ -196,12 +269,40 @@ export function entryToNote(
   };
 }
 
+/** True when the two fingerprints describe the same file contents.
+ *
+ *  A null on either side means "cannot tell", and cannot-tell is treated as
+ *  CHANGED. That is the safe direction: refusing to write costs the user a
+ *  click, writing over an edit we failed to notice costs them their work. */
+export function stampsMatch(a: FileStamp | null, b: FileStamp | null): boolean {
+  if (!a || !b) return false;
+  return a.size === b.size && a.mtime === b.mtime;
+}
+
+async function readBetweenStamps(ref: OpenedFileRef) {
+  const before = await ref.stamp();
+  const raw = await ref.read(true);
+  const stamp = await ref.stamp();
+  if ((before || stamp) && !stampsMatch(before, stamp)) throw new Error('file_changed');
+  return { raw, stamp };
+}
+
 /**
  * Read a file from disk into the shape the file pane opens. The list pane's
  * rows, the operating system's "Open with" and the quick switcher all open a
  * file this one way.
  */
-export async function readOpenedFile(ref: OpenedFileRef): Promise<OpenedMarkdownFile> {
-  const raw = await ref.read();
-  return { ref, raw, stamp: await ref.stamp(), adapted: adaptFile(ref.name, raw), reloadToken: 0 };
+export async function readOpenedFile(ref: OpenedFileRef, options?: { reload: true }): Promise<OpenedMarkdownFile> {
+  // A picker may return the same entry after an external editor changed its
+  // encoding. Only an explicit reload needs to discard the recoverable text.
+  if (!options?.reload) {
+    for (const draft of currentDrafts()) {
+      if (draft.file.ref === ref && draft.busy) return draft.file;
+    }
+  }
+  const desktopId = !ref.resolveAsset && ref.trashIdentity ? await ref.trashIdentity() : undefined;
+  const { raw: decoded, stamp } = await (ref.snapshot?.(true) ?? readBetweenStamps(ref));
+  const utf8Bom = decoded.startsWith('\uFEFF');
+  const raw = utf8Bom ? decoded.slice(1) : decoded;
+  return { ref, raw, stamp, desktopId, utf8Bom, adapted: adaptFile(ref.name, raw), reloadToken: 0 };
 }

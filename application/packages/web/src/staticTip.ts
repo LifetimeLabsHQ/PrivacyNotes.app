@@ -10,7 +10,7 @@ export const STATIC_TIP_CSS = `.tip{position:relative}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]) .tip::after{background:#262626;border-color:#404040}}
 .tip-start::after{right:100%;top:50%;margin-right:8px;transform:translate(2px,-50%)}
 .tip-start:is(:hover,:focus-visible,.done)::after{opacity:1;transform:translate(0,-50%)}
-.tip-above-end::after{right:0;bottom:100%;margin-bottom:8px;transform:translateY(2px)}
+.tip-above-end::after{inset-inline-end:0;bottom:100%;margin-bottom:8px;transform:translateY(2px)}
 .tip-above-end:is(:hover,:focus-visible,.done)::after{opacity:1;transform:none}
 @media (hover:none){.tip:hover:not(.done)::after{opacity:0}}
 @media (prefers-reduced-motion:reduce){.tip::after{transition:none}}`;

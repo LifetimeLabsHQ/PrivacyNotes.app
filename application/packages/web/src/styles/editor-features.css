@@ -296,16 +296,6 @@
     color: rgb(74 222 128) !important; /* theme-ok: the green of a done check, on the dark code toolbar */
     animation: pn-copied-pop 260ms ease-out;
   }
-  /* A done check that pops once in place of an icon (the theme builder's
-     Save). */
-  .pn-pop {
-    animation: pn-copied-pop 260ms ease-out;
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .pn-pop {
-      animation: none;
-    }
-  }
   /* The popover's four-in-a-row theme cards sit in a scrolling box, which
      clips a centered tip under the first and the last column: those two
      align the tip with the card's outer edge instead. */
@@ -560,6 +550,12 @@
     .ProseMirror & {
       animation: pn-file-flash 1.6s ease-out;
       border-radius: 8px;
+
+      @media (prefers-reduced-motion: reduce) {
+        animation: none;
+        outline: 2px solid var(--color-accent);
+        outline-offset: -2px;
+      }
     }
   }
 }

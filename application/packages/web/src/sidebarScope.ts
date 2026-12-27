@@ -25,12 +25,12 @@ export function sectionNotes(
     case 'journal': return listedNotes.filter((n) => n.type === 'journal');
     // Every vault type, whatever the Logins / Cards sub-filter says, so the
     // rail holds still while the user flips it.
-    case 'vault': return listedNotes.filter((n) => n.type === 'login' || n.type === 'card' || n.type === 'identity' || n.type === 'ssh-key' || n.type === 'wifi' || n.type === 'persona');
+    case 'vault': return listedNotes.filter((n) => n.type === 'login' || n.type === 'card' || n.type === 'identity' || n.type === 'ssh-key' || n.type === 'wifi' || n.type === 'persona' || n.type === 'custom');
     case 'bookmarks': return listedNotes.filter((n) => n.type === 'link');
     case 'contacts': return listedNotes.filter((n) => n.type === 'contact');
     case 'drawings': return listedNotes.filter((n) => n.type === 'drawing' || n.type === 'canvas' || n.type === 'doodle');
     case 'tasks': return listedNotes.filter((n) =>
-      n.type === 'task' || (showNoteTasks && taskNoteIds.has(n.id)));
+      n.type === 'task' || ((showNoteTasks || n.type === 'taskItem') && taskNoteIds.has(n.id)));
     case 'files': return listedNotes.filter((n) => n.type === 'file' || fileNoteIds.has(n.id));
     default: return null;
   }
@@ -66,25 +66,31 @@ export function countTags(
   for (const n of notes) {
     for (const t of n.tags) manualTags.add(t);
   }
-  let untagged = 0;
-  for (const n of notes) {
-    if (isUntagged(n, manualTags, isLocked ? isLocked(n) : false)) untagged++;
-  }
-  if (manualTags.size === 0) return { tags: [], untagged };
+  if (manualTags.size === 0) return { tags: [], untagged: notes.length };
 
   const counts = new Map<string, number>();
   // Numeric ms timestamps: local notes use "...Z" and server-synced notes may
-  // use "...+00:00", so comparing the strings orders them wrongly.
-  const lastModified = new Map<string, number>();
+  // use "...+00:00", so comparing the strings orders them wrongly. Only parsed
+  // when sorting by last modified.
+  const wantModified = field === 'modified';
+  const lastModified = wantModified ? new Map<string, number>() : null;
+  let untagged = 0;
   for (const n of notes) {
-    const tags = effectiveNoteTags(n, isLocked ? isLocked(n) : false);
-    if (tags.length === 0) continue;
-    const modTs = Date.parse(editedAtOf(n)) || 0;
+    const locked = isLocked ? isLocked(n) : false;
+    const tags = effectiveNoteTags(n, locked);
+    if (tags.length === 0) {
+      untagged++;
+      continue;
+    }
+    let matchedListed = n.tags.length > 0;
+    const modTs = wantModified ? (Date.parse(editedAtOf(n)) || 0) : 0;
     for (const t of tags) {
       if (!manualTags.has(t)) continue;
+      matchedListed = true;
       counts.set(t, (counts.get(t) ?? 0) + 1);
-      if (modTs > (lastModified.get(t) ?? 0)) lastModified.set(t, modTs);
+      if (lastModified && modTs > (lastModified.get(t) ?? 0)) lastModified.set(t, modTs);
     }
+    if (!matchedListed) untagged++;
   }
   const entries = [...counts.entries()];
   entries.sort((a, b) => {
@@ -93,7 +99,7 @@ export function countTags(
       cmp = compareTagNames(a[0], b[0]);
     } else {
       cmp = field === 'modified'
-        ? (lastModified.get(a[0]) ?? 0) - (lastModified.get(b[0]) ?? 0)
+        ? (lastModified!.get(a[0]) ?? 0) - (lastModified!.get(b[0]) ?? 0)
         : a[1] - b[1];
       if (cmp === 0) cmp = compareTagNames(a[0], b[0]);
     }

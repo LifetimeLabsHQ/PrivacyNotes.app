@@ -1,14 +1,15 @@
 import type { SupabaseClient } from '@notes/shared';
 import { ourBlobBackend, type BlobBackend } from '../blobStore';
-import { db } from '../db';
+import { db, notesWriteCount } from '../db';
 import { recalculateQuota } from '../devices';
 import type { ImageStore } from '../imageStore';
 import { hasQueuedVersions } from '../noteVersions';
 import { hasAnyStoredRows, retireLeftNotesCopies, retireOurNotesCopies } from '../ownStorageCleanup';
 import { clearCleanupState, dropNotesCopyWeek } from '../ownStorageCleanupState';
 import type { StorageRecord } from '../ownStorageRecord';
+import { canInspectNoteRefs } from '../unopenedRows';
 import { waitingCount } from '../waitingVersions';
-import { BLOB_GC_GRACE_MS, bucketSeenKey, currentVersionActivity, dropLocalCopies, findRefsAnywhere, firstSeen, heldForVersion, HISTORY_BLOB_RETENTION_MS, LIST_PAGE, RETIRE_AFTER_MS, type PassStore } from './shared';
+import { BLOB_GC_GRACE_MS, bucketSeenKey, currentVersionActivity, dropLocalCopies, findRefsAnywhere, incompleteMirror, firstSeen, heldForVersion, HISTORY_BLOB_RETENTION_MS, LIST_PAGE, RETIRE_AFTER_MS, type PassStore } from './shared';
 import { collectVersionBlobRefs } from './versionRefs';
 
 /** Age before the orphan reconcile takes an unreferenced object, by the
@@ -59,7 +60,7 @@ async function readRecordHere(supabase: SupabaseClient, pubkey: string, encrypti
  * earlier stay, a record saved again since) or one ahead of our server's time
  * starts again now, which only waits longer.
  */
-async function weekFrom(key: string, nonce: string, serverNow: number): Promise<number> {
+async function weekFrom(key: string, nonce: string, serverNow: number, moved: () => boolean): Promise<number> {
   let at = NaN;
   try {
     const v: unknown = JSON.parse(String((await db.kv.get(key))?.value ?? 'null'));
@@ -68,15 +69,13 @@ async function weekFrom(key: string, nonce: string, serverNow: number): Promise<
     // Unreadable: the week starts now.
   }
   if (Number.isFinite(at) && at <= serverNow) return at;
-  await db.kv.put({ key, value: JSON.stringify({ at: serverNow, nonce }) });
+  if (!moved()) await db.kv.put({ key, value: JSON.stringify({ at: serverNow, nonce }) });
   return serverNow;
 }
 
 /**
- * Own storage's part of the reconcile
- * : the device purge and the retire of copies a move left behind. Both
- * need the record's state and the store in use to agree, else the pass stops
- * (false) and the choice is looked up again. `leaving` retires nothing.
+ * Recheck the store before purging device data or retiring leftover copies.
+ * Only an active record supplies a sweep nonce.
  */
 export async function ownStorageUpkeep(
   supabase: SupabaseClient,
@@ -86,21 +85,30 @@ export async function ownStorageUpkeep(
   pass: PassStore,
   serverNow: number,
   sessionMoved: () => boolean,
-): Promise<boolean> {
+): Promise<boolean | string> {
+  if (sessionMoved()) return false;
   if (!pass.own) await db.kv.delete(bucketSeenKey(pubkey));
   const here = await readRecordHere(supabase, pubkey, encryptionKey);
+  if (sessionMoved()) return false;
   if (here === 'failed' || here === 'unreadable') return !pass.own;
   if (here === null) {
     await dropKeys([ourCopiesKey(pubkey), theirCopiesKey(pubkey), behindSeenKey(pubkey, true), behindSeenKey(pubkey, false)]);
-    await dropNotesCopyWeek();
+    if (!sessionMoved()) await clearCleanupState();
     return pass.own ? notCaughtUp(pubkey) : true;
   }
+  if (here.record.state === 'moving' || here.record.state === 'leaving') await clearCleanupState();
   const inBucket = here.record.state === 'active' || here.record.state === 'leaving';
   if (inBucket !== pass.own) return notCaughtUp(pubkey);
+  if (pass.own && (pass.recordNonce || pass.notes === 'storage') && pass.recordNonce !== here.nonce) return notCaughtUp(pubkey);
   // The server purge leaves an account with a record out (migration 0186).
   if (!(await purgeDuePending(supabase, pubkey, encryptionKey, imageStore, pass, serverNow, sessionMoved))) return false;
+  if (pass.own && here.record.state === 'active' && pass.backend.cleanupParts && await pass.same()) {
+    await pass.backend.cleanupParts('expired', () => {
+      if (sessionMoved()) throw new Error('Storage changed');
+    }, serverNow).catch(() => null);
+  }
   await retireCopies(supabase, pubkey, encryptionKey, here, pass, serverNow, sessionMoved);
-  return true;
+  return here.record.state === 'active' && pass.recordNonce ? pass.recordNonce : true;
 }
 
 /**
@@ -118,16 +126,18 @@ async function retireCopies(
   serverNow: number,
   sessionMoved: () => boolean,
 ): Promise<void> {
+  if (sessionMoved()) return;
   const state = here.record.state;
   if (state !== 'active' && state !== 'left') {
     await dropKeys([ourCopiesKey(pubkey), theirCopiesKey(pubkey), behindSeenKey(pubkey, true), behindSeenKey(pubkey, false)]);
-    await dropNotesCopyWeek();
     return;
   }
   const active = state === 'active';
   await dropKeys(active ? [theirCopiesKey(pubkey), behindSeenKey(pubkey, false)] : [ourCopiesKey(pubkey), behindSeenKey(pubkey, true)]);
+  if (sessionMoved()) return;
   if (!active) await dropNotesCopyWeek();
-  const since = await weekFrom(active ? ourCopiesKey(pubkey) : theirCopiesKey(pubkey), here.nonce, serverNow);
+  const since = await weekFrom(active ? ourCopiesKey(pubkey) : theirCopiesKey(pubkey), here.nonce, serverNow, sessionMoved);
+  if (sessionMoved()) return;
   const [{ bucketFor, resetOwnStorage }, { listAll, moveRun, removeHeld }, { readRecordRow, removeRecord }] = await Promise.all([
         import('../ownStorageUse'), import('../ownStorageMove'), import('../ownStorageRecord'),
       ]);
@@ -135,8 +145,7 @@ async function retireCopies(
   const step3Notes = here.record.notes === 'storage';
   const canDeleteStep3 = async () =>
     !(await hasQueuedVersions()) &&
-    (await db.notes.where('dirty').anyOf(1, 2).count()) === 0 &&
-    (((await waitingCount()) === 0));
+    (await waitingCount()) === 0 && canInspectNoteRefs(pubkey);
   let behind: BlobBackend;
   let leftNotesEmpty = false;
   if (active) {
@@ -172,6 +181,7 @@ async function retireCopies(
           pubkey,
           encryptionKey,
           objects: choice.objects,
+          recordNonce: here.nonce,
           serverNow,
           graceMs: RECONCILE_GRACE_MS,
           retireAfterMs: RETIRE_AFTER_MS,
@@ -189,7 +199,7 @@ async function retireCopies(
 
   const [behindList, inUseList] = await Promise.all([listAll(behind), listAll(inUse)]);
   if (!behindList || !inUseList || sessionMoved()) return;
-  const seen = await firstSeen(behindSeenKey(pubkey, active), behindList.map((e) => e.uuid), serverNow);
+  const seen = await firstSeen(behindSeenKey(pubkey, active), behindList.map((e) => e.uuid), serverNow, sessionMoved);
   const held = new Set(inUseList.map((e) => e.uuid));
   const queued = new Set((await db.blobGC.toArray()).map((e) => e.uuid));
   const cutoff = serverNow - RECONCILE_GRACE_MS;
@@ -222,7 +232,7 @@ async function retireCopies(
   if (unnamed.size > 0) for (const uuid of await findRefsAnywhere([...unnamed])) unnamed.delete(uuid);
   if (currentVersionActivity() !== activity) return;
   for (const uuid of unnamed) if (heldForVersion(uuid)) unnamed.delete(uuid);
-  const removed = await removeHeld(behind, inUse, unnamed, sessionMoved, sameRecord);
+  const removed = await removeHeld(behind, inUse, unnamed, sessionMoved, async () => (await sameRecord()) && canInspectNoteRefs(pubkey));
   if (removed === null) return;
   if (active) {
     // Our server counts the account's usage again.
@@ -231,6 +241,13 @@ async function retireCopies(
   }
   const rest = await listAll(behind);
   if (!rest || rest.length > 0 || sessionMoved()) return;
+  if (behind.cleanupParts) {
+    if (!(await sameRecord())) return;
+    const left = await behind.cleanupParts('expired', () => {
+      if (sessionMoved()) throw new Error('Storage changed');
+    }, serverNow).catch(() => null);
+    if (left !== 0 || sessionMoved()) return;
+  }
   if (step3Notes) {
     if (!leftNotesEmpty) return;
     if ((await hasAnyStoredRows(supabase, pubkey, encryptionKey)) !== false) return;
@@ -243,7 +260,7 @@ async function retireCopies(
     } catch {
       /* best effort */
     }
-    await clearCleanupState();
+    if (!sessionMoved()) await clearCleanupState();
   }
   // The next lookup finds no record and drops this device's pin and secret (rule 10, dropStalePin).
   resetOwnStorage(pubkey);
@@ -292,8 +309,13 @@ async function purgeDuePending(
   });
   if (!versionRefs || currentVersionActivity() !== activity || sessionMoved()) return false;
   candidates = candidates.filter((uuid) => !versionRefs.has(uuid) && !heldForVersion(uuid));
+  if (await incompleteMirror() || await hasQueuedVersions()) return false;
+  const writes = notesWriteCount();
+  const restored = await findRefsAnywhere(candidates);
+  if (writes !== notesWriteCount() || currentVersionActivity() !== activity || sessionMoved()) return false;
+  candidates = candidates.filter((uuid) => !restored.has(uuid) && !heldForVersion(uuid));
   if (candidates.length === 0) return true;
-  if (!(await pass.same())) return false;
+  if (!(await pass.same()) || !(await canInspectNoteRefs(pubkey)) || sessionMoved()) return false;
   const { removed } = await pass.backend.remove(candidates);
   if (removed.length > 0) {
     await dropLocalCopies(removed);

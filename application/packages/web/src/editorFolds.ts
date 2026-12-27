@@ -42,12 +42,6 @@ function keyText(node: PMNode): string {
 /** Every place in the document that can fold, in document order. */
 export function foldablesOf(doc: PMNode): Foldable[] {
   const out: Foldable[] = [];
-  const seen = new Map<string, number>();
-  const keyOf = (base: string) => {
-    const n = seen.get(base) ?? 0;
-    seen.set(base, n + 1);
-    return `${base}#${n}`;
-  };
   const walkList = (list: PMNode, listPos: number) => {
     list.forEach((item, offset) => {
       const itemPos = listPos + 1 + offset;
@@ -65,7 +59,7 @@ export function foldablesOf(doc: PMNode): Foldable[] {
           pos: itemPos,
           line: { from: lineFrom, to: lineFrom + first.nodeSize },
           hidden: { from: lineFrom + first.nodeSize, to: itemPos + item.nodeSize - 1 },
-          key: keyOf(`l:${keyText(first)}`),
+          key: `l:${keyText(first)}`,
         });
       }
     });
@@ -89,14 +83,14 @@ export function foldablesOf(doc: PMNode): Foldable[] {
           pos,
           line: { from: pos, to: pos + node.nodeSize },
           hidden: { from: pos + node.nodeSize, to: last.pos + last.node.nodeSize },
-          key: keyOf(`h${level}:${keyText(node)}`),
+          key: `h${level}:${keyText(node)}`,
         });
       }
     } else if (LIST_TYPES.has(node.type.name)) {
       walkList(node, pos);
     }
   });
-  return out.sort((a, b) => a.pos - b.pos);
+  return assignFoldKeys(out);
 }
 
 type FoldMeta = { toggle?: number; open?: number[]; all?: boolean };
@@ -560,25 +554,27 @@ function stateFor(doc: PMNode, folded: number[], rev: number, structRev: number)
   return { foldables, folded: live, decorations: buildDecorations(doc, foldables, live), rev, structRev };
 }
 
-/** Recomputes `key` for already-mapped foldables after an inline edit renamed
- *  a heading or list header line, without walking the document or rebuilding
- *  decorations. */
-function refreshFoldableKeys(doc: PMNode, foldables: Foldable[]): Foldable[] {
+// Stored keys count nested items before their parents. Hidden ranges end
+// in that order even after an inline edit maps the document positions.
+function assignFoldKeys(foldables: Foldable[]): Foldable[] {
   const seen = new Map<string, number>();
-  const keyOf = (base: string) => {
-    const n = seen.get(base) ?? 0;
-    seen.set(base, n + 1);
-    return `${base}#${n}`;
-  };
-  return foldables.map((f) => {
-    const node = doc.nodeAt(f.line.from);
-    if (!node) return f;
-    const base = node.type.name === 'heading'
+  foldables.sort((a, b) => a.hidden.to - b.hidden.to);
+  for (const f of foldables) {
+    const n = seen.get(f.key) ?? 0;
+    seen.set(f.key, n + 1);
+    f.key += '#' + n;
+  }
+  return foldables.sort((a, b) => a.pos - b.pos);
+}
+
+function refreshFoldableKeys(doc: PMNode, mapped: Foldable[]): Foldable[] {
+  for (const f of mapped) {
+    const node = doc.nodeAt(f.line.from)!;
+    f.key = node.type.name === 'heading'
       ? `h${node.attrs['level'] as number}:${keyText(node)}`
       : `l:${keyText(node)}`;
-    const key = keyOf(base);
-    return key === f.key ? f : { ...f, key };
-  });
+  }
+  return assignFoldKeys(mapped);
 }
 
 /** Result of checking whether a transaction is strictly an inline edit inside a
@@ -589,7 +585,7 @@ type InlineEditKind = 'none' | 'plain' | 'header';
  *  splitting, merging, changing block types/levels, or toggling a heading or
  *  list-item header line between empty and non-empty. Returns `'plain'` when
  *  no foldable key changed, `'header'` when a heading or list header text
- *  changed (keys refresh in O(foldables) with zero doc walk or decoration
+ *  changed (keys refresh without a full doc walk or decoration
  *  rebuild), or `'none'` when a full structural pass is needed. */
 function classifyInlineEdit(tr: Transaction, oldDoc: PMNode, nextDoc: PMNode): InlineEditKind {
   if (oldDoc.childCount !== nextDoc.childCount || tr.steps.length === 0) return 'none';
@@ -712,10 +708,6 @@ function nothingBetween(doc: PMNode, a: number, b: number): boolean {
   return a <= b && doc.textBetween(a, b, '', 'x') === '';
 }
 
-function folded(state: EditorState, f: Foldable): boolean {
-  return !!foldsKey.getState(state)?.folded.includes(f.pos);
-}
-
 /** Opaque disk key: noteId + fold key hashed with FNV-1a so no heading or
  *  list text lands in localStorage in the clear while app lock is closed. */
 function diskFoldKey(noteId: string, key: string): string {
@@ -740,17 +732,10 @@ export const Folds = Extension.create<{ noteId?: string }>({
   },
 
   addKeyboardShortcuts() {
-    // The caret as the page has it. A key can arrive before the browser's
-    // selectionchange has told the editor where Home or a click put it; the
-    // editor then still holds the old place, its own keys pass on, and the
-    // browser's Backspace deletes hidden text it cannot see. So the editor
-    // takes the page's caret first.
     const atFold = (view: EditorView) => {
-      if (!foldsKey.getState(view.state)?.folded.length) return null;
-      syncSelection(view);
-      const st = foldsKey.getState(view.state)!;
+      const st = foldsKey.getState(view.state);
       const { selection } = view.state;
-      if (!selection.empty) return null;
+      if (!st?.folded.length || !selection.empty) return null;
       return { st, $head: selection.$head };
     };
     return {
@@ -795,7 +780,7 @@ export const Folds = Extension.create<{ noteId?: string }>({
         const at = atFold(editor.view);
         if (!at || at.$head.parentOffset !== at.$head.parent.content.size) return false;
         const { st, $head } = at;
-        const f = st.foldables.find((x) => x.line.to - 1 === $head.pos && folded(editor.state, x));
+        const f = st.foldables.find((x) => x.line.to - 1 === $head.pos && st.folded.includes(x.pos));
         if (!f) return false;
         editor.view.dispatch(editor.state.tr.setMeta(foldsKey, { open: [f.pos] } satisfies FoldMeta).setMeta('addToHistory', false));
         return true;
@@ -855,6 +840,16 @@ export const Folds = Extension.create<{ noteId?: string }>({
           },
         },
         props: {
+          handleDOMEvents: {
+            keydown(view, event) {
+              // Home or a click can beat selectionchange. Only read the caret on
+              // the original keydown: ProseMirror also replays keys after a DOM
+              // edit, when the page's caret is already in the new document.
+              if (!event.isComposing && (event.key === 'Backspace' || event.key === 'Delete' || event.key === 'Enter')
+                && foldsKey.getState(view.state)?.folded.length) syncSelection(view);
+              return false;
+            },
+          },
           decorations: (state) => foldsKey.getState(state)?.decorations ?? DecorationSet.empty,
         },
         // The caret or the find bar's current match inside a fold opens it.

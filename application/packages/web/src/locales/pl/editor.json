@@ -19,7 +19,7 @@
     "pickColor": "Wybierz kolor tekstu",
     "table": "Tabela",
     "quote": "Cytat",
-    "callout": "Ramka",
+    "callout": "Ramki i odznaki",
     "inlineCode": "Kod w tekście",
     "strikethrough": "Przekreślenie",
     "codeBlock": "Blok kodu",
@@ -47,6 +47,8 @@
     "footnote": "Przypis",
     "spoiler": "Spoiler",
     "copyBox": "Pole do kopiowania",
+    "formatPainter": "Malarz formatów",
+    "formatPainterLocked": "Malarz formatów (zablokowany)",
     "customize": "Dostosuj pasek formatowania"
   },
   "align": {
@@ -72,15 +74,30 @@
   },
   "heading": {
     "normalText": "Zwykły tekst",
-    "level": "Nagłówek {{level}}"
+    "level": "Nagłówek {{level}}",
+    "size": "Rozmiar H{{level}}",
+    "sizeScope": "Wszystkie nagłówki H{{level}} w tej notatce"
+  },
+  "badge": {
+    "tab": "Odznaki",
+    "edit": "Edytuj odznakę",
+    "text": "Tekst odznaki",
+    "defaultIcon": "Domyślna ikona",
+    "remove": "Usuń odznakę",
+    "noIcon": "Bez ikony",
+    "select": "Ustaw kursor w tekście albo zaznacz etykietę o jednolitym formatowaniu."
   },
   "callout": {
+    "label": "Ramka",
+    "tab": "Ramki",
     "pickerLabel": "Wstaw ramkę",
+    "customIcon": "Własna ikona",
     "remove": "Usuń ramkę",
     "collapse": "Zwiń ramkę",
     "expand": "Rozwiń ramkę",
     "dragGrip": "Przeciągnij",
     "types": {
+      "danger_picker": "Zagrożenie",
       "info": "Informacja",
       "success": "Sukces",
       "warning": "Ostrzeżenie",
@@ -145,7 +162,7 @@
     "addRowBelow": "Dodaj wiersz poniżej",
     "addColumnLeft": "Dodaj kolumnę z lewej",
     "addColumnRight": "Dodaj kolumnę z prawej",
-    "toggleHeaderRow": "Włącz lub wyłącz wiersz nagłówka",
+    "toggleHeaderRow": "Przełącz wiersz nagłówka",
     "equalColumnWidths": "Wyrównaj szerokość kolumn",
     "cellColor": "Kolor komórki",
     "sortAscending": "Sortuj od A do Z",
@@ -198,6 +215,46 @@
     "replacedCount_few": "Zamieniono {{count}}",
     "replacedCount_many": "Zamieniono {{count}}",
     "replacedCount_other": "Zamieniono {{count}}"
+  },
+  "vim": {
+    "settings": {
+      "title": "Klawisze Vim w widoku Markdown",
+      "configTitle": "Konfiguracja Vim (vimrc)",
+      "tabIntro": "Edycja modalna z myślą o klawiaturze: nawiguj, zaznaczaj, edytuj i uruchamiaj polecenia bez dotykania myszy. Zaczynasz z Vimem? Naciśnij <kbd>i</kbd>, aby pisać, i <kbd>Esc</kbd>, aby nawigować.",
+      "toggleFrom": "Przełączaj z:",
+      "doorNoteMenu": "... Menu notatki",
+      "doorFooter": "Stopka Markdown",
+      "doorNinja": "Ninja ({{key}})",
+      "useExample": "Użyj przykładu",
+      "proTeaser": "Tryb Vim i własny vimrc są częścią Pro.",
+      "help": "Odmapowanie wbudowanego klawisza wyłącza go.",
+      "browserKeys": "Przeglądarki rezerwują <kbd>Ctrl+W</kbd>, <kbd>Ctrl+N</kbd> oraz <kbd>Ctrl+T</kbd>.",
+      "vimrc": "vimrc",
+      "line": "Wiersz {{line}}: {{message}}",
+      "more": "Tab wstawia cztery spacje (set noexpandtab dla tabulatorów). :normal nie odczytuje schowka. xmap działa jak vmap: nie ma trybu select. compatible, syntax i filetype nic nie robią.",
+      "refBasics": "Podstawy (zacznij tutaj)",
+      "refPower": "Zaawansowane ruchy",
+      "ref": {
+        "insert": "Pisanie tekstu (tryb Insert)",
+        "normal": "Powrót do trybu Normal",
+        "move": "Poruszanie kursorem",
+        "deleteUndo": "Usuń wiersz / Cofnij / Ponów",
+        "saveClose": "Zapisz notatkę / Zamknij notatkę",
+        "textObjects": "Zmień słowo / usuń cudzysłowy",
+        "visual": "Zaznaczenie wizualne / wierszowe / blokowe",
+        "macros": "Nagrywanie i odtwarzanie makra",
+        "searchReplace": "Szukaj / Zamień wszystko",
+        "markdown": "Skok między nagłówkami / Przełamanie wierszy",
+        "formatted": "Przełącz na widok sformatowany"
+      }
+    },
+    "door": {
+      "label": "Vim",
+      "on": "WŁ.",
+      "toggleOn": "Włącz klawisze Vim",
+      "toggleOff": "Wyłącz klawisze Vim",
+      "ninjaDetail": "Edycja modalna i vimrc w widoku Markdown"
+    }
   },
   "outline": {
     "show": "Pokaż konspekt",
@@ -311,6 +368,9 @@
     "filter": "Filtruj według tagu"
   },
   "codeBlock": {
+    "diagramAlt": "Diagram Mermaid",
+    "diagramFailed": "Nie można wyświetlić podglądu. Sprawdź składnię lub wypróbuj mniejszy schemat blokowy, diagram sekwencji albo diagram ER.",
+    "diagramUnavailable": "Nie udało się wczytać podglądu Mermaid. Sprawdź połączenie i spróbuj ponownie.",
     "copyFailed": "Błąd",
     "wrap": "Zawijaj długie wiersze",
     "showAll_one": "Pokaż {{count}} wiersz",
@@ -366,6 +426,7 @@
     "back": "Wróć do tekstu",
     "unused": "Nieużyty w tekście",
     "remove": "Usuń przypis",
+    "pasteTooLarge": "Zbyt dużo tekstu przypisu do wklejenia. Skopiuj mniejszy fragment i spróbuj ponownie.",
     "missing": "Przypis nie ma treści. Kliknij, aby ją dodać.",
     "ariaRef": "Przypis {{n}}",
     "ariaSection": "Przypisy"
@@ -430,8 +491,8 @@
     "columnCount_one": "{{count}} kolumna",
     "cardCount_one": "{{count}} karta",
     "addColumn": "Dodaj kolumnę",
-    "syncDone": "Przenieś zaznaczone do Gotowe",
-    "doneColumn": "Kolumna Gotowe",
+    "syncDone": "Przenieś zaznaczone do Ukończone",
+    "doneColumn": "Kolumna Ukończone",
     "removeBoard": "Usuń tablicę",
     "moveTo": "Przenieś do",
     "cardCount_few": "{{count}} karty",
@@ -454,7 +515,7 @@
     "borderThin": "Cienka",
     "borderMedium": "Średnia",
     "borderColorDefault": "Domyślny kolor",
-    "borderTint": "Delikatne podbarwienie kolumn"
+    "borderTint": "Subtelny kolor kolumn"
   },
   "doodle": {
     "title": "Szkic odręczny",

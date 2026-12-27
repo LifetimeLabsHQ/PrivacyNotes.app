@@ -1,3 +1,6 @@
+import { isStandaloneType } from '../tasks/standaloneType';
+import { taskTextOf } from '../tasks/standaloneProjection';
+import { clipGraphemes } from '../clipText';
 import type { LocalNote } from '../db';
 import { isMarkdownEditorType } from '../noteTypes';
 import i18n from '../i18n';
@@ -11,7 +14,9 @@ import { withoutDoodleData } from '../doodle/doodleFence';
 import { identitySubtitle, parseIdentityBody } from '../identityBody';
 import { parseWifiBody } from '../wifiBody';
 import { parsePersonaBody, personaSubtitle } from '../personaBody';
-import { FENCE_LINE, fileCount, firstBodyLine, imageExcerpt, stripToPlainText } from './previewText';
+import { parseCustomBody, vendorHost } from '../customBody';
+import { customPresetBadgeKey } from '../customPresets';
+import { FENCE_LINE, fileCount, firstBodyLine, imageExcerpt, previewLines, stripToPlainText } from './previewText';
 
 /**
  * The title a note's own content spells, or '' when it spells none.
@@ -28,7 +33,7 @@ export function deriveTitleFromContent(n: LocalNote): string {
   if (t) return t;
   // Templates carry an explicit name (or render "Untitled template") and must
   // not commit a first metadata/token line like "Date: {{date}}" as their title.
-  if (n.type === 'template') return '';
+  if (n.type === 'template' || isStandaloneType(n.type)) return '';
   // Bookmarks: the domain IS the default name.
   if (n.type === 'link') return linkDomain(parseLinkBody(n.body).url);
   // Contacts: the name the fields spell, else the company, else an address.
@@ -37,7 +42,7 @@ export function deriveTitleFromContent(n: LocalNote): string {
   // type this build does not know holds a body it cannot read; the first line
   // of either is not a title in any language.
   if (hasStructuredBody(n.type)) return '';
-  return firstBodyLine(n.body).slice(0, 80);
+  return clipGraphemes(firstBodyLine(n.body), 80);
 }
 
 // Title shown in the notes-list row: what the content spells, else the
@@ -56,6 +61,7 @@ export function deriveDisplayTitle(n: LocalNote, gated = false): string {
   if (n.type === 'identity') return i18n.t('shell:vaultItem.untitledIdentity');
   if (n.type === 'wifi') return i18n.t('shell:vaultItem.untitledWifi');
   if (n.type === 'persona') return i18n.t('shell:vaultItem.untitledPersona');
+  if (n.type === 'custom') return i18n.t('shell:vaultItem.untitledCustom');
   if (n.type === 'template') return i18n.t('notes:templates.untitled');
   return i18n.t('common:state.untitled');
 }
@@ -70,9 +76,10 @@ export function deriveDisplayTitle(n: LocalNote, gated = false): string {
  */
 export function emptyExcerptLabel(n: LocalNote): string {
   if (n.type === 'file') return i18n.t('shell:fileTypes.file');
-  if (n.type === 'login' || n.type === 'card' || n.type === 'ssh-key' || n.type === 'identity' || n.type === 'wifi' || n.type === 'persona' || n.type === 'link') return i18n.t('notes:noteRow.empty');
-  // Visual items (drawing, canvas, doodle) have non-text graphical content.
-  if (n.type === 'contact' || n.type === 'drawing' || n.type === 'canvas' || n.type === 'doodle') return '';
+  if (n.type === 'login' || n.type === 'card' || n.type === 'ssh-key' || n.type === 'identity' || n.type === 'wifi' || n.type === 'persona' || n.type === 'custom' || n.type === 'link') return i18n.t('notes:noteRow.empty');
+  // Visual items (drawing, canvas, doodle) have non-text graphical content;
+  // standalone tasks and lists are complete with a title alone.
+  if (n.type === 'contact' || n.type === 'drawing' || n.type === 'canvas' || n.type === 'doodle' || isStandaloneType(n.type)) return '';
   return i18n.t('notes:noteRow.noContent');
 }
 
@@ -110,7 +117,11 @@ export function hasStructuredBody(type: string | undefined): boolean {
 export function isPlaceholderTitle(n: LocalNote): boolean {
   const t = (n.title ?? '').trim();
   if (!t) return false;
-  if (n.type === 'link') return t === linkDomain(parseLinkBody(n.body).url);
+  if (n.type === 'link') {
+    // A bookmark domain never contains whitespace and always contains a dot (or localhost).
+    if (/\s/.test(t) || (!t.includes('.') && t !== 'localhost')) return false;
+    return t === linkDomain(parseLinkBody(n.body).url);
+  }
   if (n.type === 'contact') return t === 'Unnamed contact';
   if (n.type === 'login') return t === 'Untitled login';
   if (n.type === 'card') return t === 'Untitled card';
@@ -118,6 +129,7 @@ export function isPlaceholderTitle(n: LocalNote): boolean {
   if (n.type === 'identity') return t === 'Untitled identity';
   if (n.type === 'wifi') return t === 'Untitled Wi-Fi';
   if (n.type === 'persona') return t === 'Untitled persona';
+  if (n.type === 'custom') return t === 'Untitled custom item';
   return false;
 }
 
@@ -145,16 +157,14 @@ export function isPlaceholderTitle(n: LocalNote): boolean {
  * A bookmark behind a closed gate (`gated`) offers its stored title alone:
  * its domain is content the gate keeps.
  */
-export function noteLinkName(n: LocalNote, gated = false): string {
+export function noteLinkName(n: LocalNote, gated: boolean): string {
+  if (isStandaloneType(n.type)) return '';
   const t = (n.title ?? '').trim();
   if (t) return t;
   if (n.type === 'link' && !gated) return linkDomain(parseLinkBody(n.body).url);
   return '';
 }
 
-// Excerpt shown beneath the title. If the title came from the first line
-// of the body (no explicit title), skip that line so we don't repeat it.
-// Login notes show the username instead of body text.
 /**
  * Map a file's MIME type to a short, friendly type word (PDF, Image,
  * Audio, ...). Single source of truth for the file type word, shared by the
@@ -169,7 +179,7 @@ export function mimeToLabel(mime: string): string {
   if (m.includes('pdf')) return i18n.t('shell:fileTypes.pdf');
   if (m === 'message/rfc822') return i18n.t('shell:fileTypes.email');
   if (m.includes('zip') || m.includes('compress') || m.includes('archive')) return i18n.t('shell:fileTypes.archive');
-  if (m.includes('document') || m.includes('word')) return i18n.t('shell:fileTypes.document');
+  if (m.includes('document') || m.includes('word') || m === 'text/rtf' || m === 'application/rtf') return i18n.t('shell:fileTypes.document');
   if (m.includes('sheet') || m.includes('excel')) return i18n.t('shell:fileTypes.spreadsheet');
   return i18n.t('shell:fileTypes.file');
 }
@@ -185,9 +195,11 @@ const LONG_EXCERPT_CHARS = 400;
  * breaks, instead of one line cut at 80 characters. Other types have one
  * natural second line (a username, a URL) and ignore it.
  */
-export function deriveExcerpt(n: LocalNote, long = false): string {
+export function deriveExcerpt(n: LocalNote & { sharedFileMime?: string }, long = false): string {
+  if (isStandaloneType(n.type)) return stripToPlainText(taskTextOf(n)).slice(0, long ? 400 : 140);
   // File-type notes - show file count + friendly type.
   if (n.type === 'file') {
+    if (n.sharedFileMime) return mimeToLabel(n.sharedFileMime);
     const count = fileCount(n.body);
     if (count === 1) {
       // Type only. The size used to be appended here ("Image, 429.6 KB"), which
@@ -245,17 +257,23 @@ export function deriveExcerpt(n: LocalNote, long = false): string {
   if (n.type === 'persona') {
     return personaSubtitle(parsePersonaBody(n.body), n.title ?? '');
   }
+  if (n.type === 'custom') {
+    const c = parseCustomBody(n.body);
+    const badge = i18n.t(customPresetBadgeKey(c.preset));
+    const host = vendorHost(c.website);
+    return host ? `${badge} · ${host}` : badge;
+  }
   // Drawings: the words of its text boxes, never the scene JSON.
   if (n.type === 'drawing') {
     const scene = parseScene(n.body);
     const lines = scene ? sceneText(scene).split('\n') : [];
-    return long ? lines.slice(0, LONG_EXCERPT_LINES).join('\n').slice(0, LONG_EXCERPT_CHARS) : (lines[0] ?? '').slice(0, 80);
+    return long ? clipGraphemes(lines.slice(0, LONG_EXCERPT_LINES).join('\n'), LONG_EXCERPT_CHARS) : clipGraphemes((lines[0] ?? ''), 80);
   }
   if (n.type === 'canvas') {
     const lines = canvasText(n.body).split('\n').filter(Boolean);
-    return long ? lines.slice(0, LONG_EXCERPT_LINES).join('\n').slice(0, LONG_EXCERPT_CHARS) : (lines[0] ?? '').slice(0, 80);
+    return long ? clipGraphemes(lines.slice(0, LONG_EXCERPT_LINES).join('\n'), LONG_EXCERPT_CHARS) : clipGraphemes((lines[0] ?? ''), 80);
   }
-  if (n.type === 'doodle') return '';
+  if (hasStructuredBody(n.type)) return '';
   const explicitTitle = (n.title ?? '').trim();
   // The literal stays English on purpose: it matches a title an IMPORTER wrote
   // (the Evernote one names an untitled note that), not a stand-in this file
@@ -268,7 +286,7 @@ export function deriveExcerpt(n: LocalNote, long = false): string {
   // note, as `deriveTitleFromContent` cuts it) skips that line too (#1262).
   let echo = skipped ? explicitTitle : '';
   const lines: string[] = [];
-  for (const line of withoutDoodleData(n.body).split(/\r?\n/)) {
+  for (const line of previewLines(withoutDoodleData(n.body))) {
     const t = line.trim();
     // A table's dash row and its marker lines say nothing, and with column
     // widths the dash row can run to dozens of dashes.
@@ -280,14 +298,14 @@ export function deriveExcerpt(n: LocalNote, long = false): string {
     const c = stripToPlainText(t);
     if (!c) continue;
     if (echo) {
-      const same = c.slice(0, 80).trim() === echo;
+      const same = clipGraphemes(c, 80).trim() === echo;
       echo = '';
       if (same) continue;
     }
-    if (!long) return c.slice(0, 80);
+    if (!long) return clipGraphemes(c, 80);
     lines.push(c);
     if (lines.length >= LONG_EXCERPT_LINES) break;
   }
-  if (lines.length) return lines.join('\n').slice(0, LONG_EXCERPT_CHARS);
+  if (lines.length) return clipGraphemes(lines.join('\n'), LONG_EXCERPT_CHARS);
   return imageExcerpt(n.body);
 }

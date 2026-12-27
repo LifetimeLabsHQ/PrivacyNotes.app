@@ -179,7 +179,8 @@ export function OrganizeFields({
   };
 
   const title = canFolder ? t('organize.title') : t('shell:tagsRail.tags');
-  const folderSummary = activeNewFolder ? activeNewFolder.name : activeFolder ? activeFolder.name : null;
+  const selectedFolder = activeNewFolder ?? activeFolder;
+  const folderSummary = selectedFolder?.name;
   const tagSummary = effectiveTags.length === 0
     ? null
     : effectiveTags.length <= 2
@@ -238,19 +239,12 @@ export function OrganizeFields({
                   ? <FolderPlus aria-hidden="true" className="shrink-0 text-accent" />
                   : <Folder aria-hidden="true" className="shrink-0 text-label" />}
                 <span className="flex-1 min-w-0 truncate text-start" dir="auto">
-                  {activeNewFolder ? (
+                  {selectedFolder ? (
                     <>
-                      {activeNewFolder.ancestors.length > 0 && (
-                        <span className="text-pn-muted">{activeNewFolder.ancestors.join(' / ')} / </span>
+                      {selectedFolder.ancestors.length > 0 && (
+                        <span className="text-pn-muted">{selectedFolder.ancestors.join(' / ')} / </span>
                       )}
-                      <span className="text-pn">{activeNewFolder.name}</span>
-                    </>
-                  ) : activeFolder ? (
-                    <>
-                      {activeFolder.ancestors.length > 0 && (
-                        <span className="text-pn-muted">{activeFolder.ancestors.join(' / ')} / </span>
-                      )}
-                      <span className="text-pn">{activeFolder.name}</span>
+                      <span className="text-pn">{selectedFolder.name}</span>
                     </>
                   ) : (
                     <span className="text-pn-muted">{t('shell:folders.unfiled')}</span>

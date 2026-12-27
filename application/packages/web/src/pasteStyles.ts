@@ -37,7 +37,8 @@ export function keepPaletteStyles(html: string): string {
     if (el.tagName === 'MARK' && style.backgroundColor && !highlightColors.has(canonicalColor(style.backgroundColor, probe))) {
       style.removeProperty('background-color');
     }
-    if (!style.length) el.removeAttribute('style');
+    if (style.length) el.setAttribute('style', style.cssText);
+    else el.removeAttribute('style');
   });
   return doc.body.innerHTML;
 }

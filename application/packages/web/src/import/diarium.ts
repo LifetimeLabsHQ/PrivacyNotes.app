@@ -9,9 +9,9 @@ import { mediaTooLargeWarning, zipEntryMedia, zipEntryText } from './zipEntry';
 import { openZip } from './zipOpen';
 import { mimeFromExtOrBytes } from './blobImport';
 import { htmlNoteToMarkdown } from './notesnook';
-import { ImportedFactors, blobKey, isoDay, untitledEntryTitle } from './journalImport';
+import { ImportedFactors, blobKey, isoDay, journalFileLabel, untitledEntryTitle } from './journalImport';
 import type { ImportBlob, ImportedNote, ParsedImport } from './types';
-import { cleanPath, escapePipeCell, needsInlineBoundarySpace, noteLink } from './importHelpers';
+import { cleanPath, noteLink } from './importHelpers';
 
 const msg = (key: string, options: Record<string, unknown> = {}): string => i18n.t(`importLog:diarium.${key}`, options);
 
@@ -27,9 +27,7 @@ const STAR_MOOD: Record<number, number> = { 1: 1, 2: 3, 3: 5, 4: 7, 5: 10 };
 /** .NET ticks at the Unix epoch. */
 const EPOCH_TICKS = 621355968000000000n;
 
-// Bounded runs, so a body of opening tags with no end is not scanned to the
-// end once per tag.
-const ENTRY_LINK_RE = /<a\b[^>]{0,2000}?\bhref\s*=\s*["']diarium:\/\/view\?entryId=(\d{1,20})["'][^>]{0,2000}>([\s\S]{0,5000}?)<\/a>/gi;
+const ENTRY_LINK_RE = /^diarium:\/\/view\?entryId=(\d{1,20})$/i;
 
 type Json = Record<string, unknown>;
 const isObj = (v: unknown): v is Json => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -136,41 +134,21 @@ async function readDiarium(file: File, onProgress?: (msg: string) => void): Prom
     const { e, when } = valid[i]!;
     if (i % 25 === 0) onProgress?.(i18n.t('importLog:appleJournal.readingEntry', { current: i + 1, total: valid.length }));
 
-    // Entry links become placeholders the converter keeps, then note-links.
-    const links: string[] = [];
-    const html = str(e.html).replace(ENTRY_LINK_RE, (_all, ticks: string, label: string) => {
-      // The label as text: an inert document drops every tag, then no
-      // decoded `<` or `>` is left to start one in the note Markdown.
-      const text = new DOMParser().parseFromString(label, 'text/html').body.textContent ?? '';
-      links.push(`${ticks}\u0000${text.replace(/[<>]/g, '').trim()}`);
-      return `zzdiariumlink${links.length - 1}zz`;
-    });
-    let body = html.trim() ? htmlNoteToMarkdown(html) : '';
-    body = body.replace(/zzdiariumlink(\d+)zz/g, (_m, n: string, offset: number, src: string) => {
-      const [ticks = '', label = ''] = (links[Number(n)] ?? '').split('\u0000');
+    const html = str(e.html);
+    const body = html.trim() ? htmlNoteToMarkdown(html, (href, text) => {
+      const ticks = ENTRY_LINK_RE.exec(href)?.[1];
+      if (!ticks) return null;
       const target = byTicks.get(ticks);
-      const t = target ? noteLinkTarget(target) : '';
-      const lineStart = src.lastIndexOf('\n', offset - 1) + 1;
-      const lineBefore = src.slice(lineStart, offset);
-      let rep: string;
-      if (!t) {
+      const label = text.replace(/[<>]/g, '').replace(/[\r\n]+/g, ' ').trim();
+      // Removing angle brackets could silently point at a different entry.
+      if (target && /[<>]/.test(target)) return guardMarkdownLineStart(escapeMarkdownText(label || target));
+      if (!target || !noteLinkTarget(target)) {
         c.brokenLinks++;
-        rep = escapeMarkdownText(label);
-        if (/^(?:[ \t>]|[-+*] |\d+[.)] )*$/.test(lineBefore)) {
-          rep = guardMarkdownLineStart(rep);
-        }
-      } else {
-        c.links++;
-        rep = noteLink(target!, label.replace(/\|/g, ' '));
+        return guardMarkdownLineStart(escapeMarkdownText(label));
       }
-      if (/^[ \t>]*\|/.test(lineBefore)) {
-        rep = !t ? rep.replace(/\\\|/g, '\\\\|') : escapePipeCell(rep);
-      }
-      if (rep && needsInlineBoundarySpace(lineBefore, rep)) {
-        rep = ` ${rep}`;
-      }
-      return rep;
-    });
+      c.links++;
+      return noteLink(target, label.replace(/\|/g, ' '));
+    }) : '';
 
     const cleanMeta = (s: string): string => escapeMarkdownText(s.replace(/[\r\n]+/g, ' ').trim());
     const info = [str(e.weather), str(e.sun), str(e.lunar)].map(cleanMeta).filter(Boolean);
@@ -198,8 +176,7 @@ async function readDiarium(file: File, onProgress?: (msg: string) => void): Prom
         mediaLines.push(`![](${key})`);
         c.photos++;
       } else {
-        // No brackets in the label, or blobImport never finds the file.
-        mediaLines.push(`[${name.replace(/[[\]]/g, '')}](${key})`);
+        mediaLines.push(`[${journalFileLabel(name)}](${key})`);
         c.files++;
       }
     }

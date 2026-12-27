@@ -10,39 +10,32 @@
  */
 
 import { inNativeShell } from './appShell';
-import { formatBytes } from './formatBytes';
+import { isDemoMode } from './demo';
+import { isUnsyncedLocalVault } from './localOnly';
+import { liveAccount } from './liveSignIn';
+import { ownStorageNow } from './ownStorageUse';
+import { formatBytes as formatFileSize } from './formatBytes';
 import i18n from './i18n';
-
-/** Per-file size limits in bytes (decimal SI, matching formatBytes and server caps). */
-const FILE_SIZE_LIMIT_FREE = 5 * 1000 * 1000;            // 5 MB
-const FILE_SIZE_LIMIT_PRO_WEB = 2 * 1000 * 1000 * 1000;  // 2 GB
-export const FILE_SIZE_LIMIT_PRO_APP = 5 * 1000 * 1000 * 1000; // 5 GB
-/** WebDAV has no S3 multipart upload, so Own Storage over WebDAV stays capped at 100 MB. */
-export const FILE_SIZE_LIMIT_WEBDAV = 100 * 1000 * 1000;       // 100 MB
+import { FILE_SIZE_LIMIT_FREE, FILE_SIZE_LIMIT_PRO_WEB, FILE_SIZE_LIMIT_PRO_APP, FILE_SIZE_LIMIT_WHOLE, formatFileLimit } from './attachmentLimits';
+export { FILE_SIZE_LIMIT_PRO_APP, formatFileLimit } from './attachmentLimits';
+export { formatFileSize };
 
 export interface PerFileLimitOptions {
   /** Override platform detection (defaults to `inNativeShell()`). */
   native?: boolean;
-  /** True when the active Own Storage target is WebDAV (single-PUT only). */
-  webdav?: boolean;
 }
 
-/** Resolve the per-file size limit for a user's tier and platform.
- *  Pro (with or without a storage add-on, and Own Storage on S3) gets 5 GB in
- *  desktop/mobile apps and 2 GB in browsers; Free stays at 5 MB. Total vault
- *  storage still caps any upload to the remaining quota. */
+/** Display only a limit that the current backend can accept. Add-ons
+ * increase total space, while the per-file limit stays the same. */
 export function perFileLimit(isPro: boolean, _hasStorageSub = false, opts: PerFileLimitOptions = {}): number {
   if (!isPro) return FILE_SIZE_LIMIT_FREE;
-  if (opts.webdav) return FILE_SIZE_LIMIT_WEBDAV;
+  if (isDemoMode() || isUnsyncedLocalVault()) return FILE_SIZE_LIMIT_WHOLE;
+  const account = liveAccount();
+  const storage = account && ownStorageNow(account);
+  if (storage && (storage.use === 'closed' ||
+    (storage.use === 'bucket' && (!storage.backend.multipart || storage.backend.multipart.overwriteOnly)))) return FILE_SIZE_LIMIT_WHOLE;
   const isNative = opts.native ?? inNativeShell();
   return isNative ? FILE_SIZE_LIMIT_PRO_APP : FILE_SIZE_LIMIT_PRO_WEB;
-}
-
-/** Clean whole-unit label for size limits ("5 MB", "100 MB", "2 GB", "5 GB"). */
-export function formatFileLimit(bytes: number): string {
-  if (bytes >= 1000 * 1000 * 1000 && bytes % (1000 * 1000 * 1000) === 0) return `${bytes / (1000 * 1000 * 1000)} GB`;
-  if (bytes >= 1000 * 1000 && bytes % (1000 * 1000) === 0) return `${bytes / (1000 * 1000)} MB`;
-  return formatBytes(bytes);
 }
 
 export type ValidationResult =
@@ -57,6 +50,9 @@ export function validateAttachment(
 ): ValidationResult {
   const limit = perFileLimit(isPro, hasStorageSub, opts);
   if (file.size > limit) {
+    if (formatFileSize(file.size) === formatFileSize(limit)) {
+      return { ok: false, error: i18n.t('importExport:upload.errorOverLimit', { limit: formatFileLimit(limit) }) };
+    }
     if (!isPro) {
       return {
         ok: false,
@@ -86,10 +82,3 @@ export function validateAttachment(
 export function isImageFile(file: File): boolean {
   return file.type.startsWith('image/');
 }
-
-/**
- * Alias of formatBytes. One decimal formatter is the single source of truth
- * for every size the user sees, so per-file sizes and the storage quota can
- * never drift apart. Kept as a named export for existing call sites.
- */
-export const formatFileSize = formatBytes;

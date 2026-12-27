@@ -1,3 +1,4 @@
+import { credentialKey } from '../demo';
 import { useRef, useSyncExternalStore } from 'react';
 
 /**
@@ -103,7 +104,7 @@ export const MEANING_FLAG = 'privacynotes.onDeviceAi.meaning';
 
 /** The per-device "on" flag of a plugin or a Translate language. */
 function pluginFlagKey(key: PluginKey): string {
-  return key === 'smartConnections' ? MEANING_FLAG : `privacynotes.plugin.${key}`;
+  return credentialKey(key === 'smartConnections' ? MEANING_FLAG : `privacynotes.plugin.${key}`);
 }
 
 export function pluginFlagOn(key: PluginKey): boolean {
@@ -129,7 +130,7 @@ const suggestListeners = new Set<() => void>();
 
 function suggestionsOn(): boolean {
   try {
-    return localStorage.getItem(SUGGEST_KEY) !== '0';
+    return localStorage.getItem(credentialKey(SUGGEST_KEY)) !== '0';
   } catch {
     return true;
   }
@@ -137,8 +138,8 @@ function suggestionsOn(): boolean {
 
 export function setSuggestionsOn(on: boolean): void {
   try {
-    if (on) localStorage.removeItem(SUGGEST_KEY);
-    else localStorage.setItem(SUGGEST_KEY, '0');
+    if (on) localStorage.removeItem(credentialKey(SUGGEST_KEY));
+    else localStorage.setItem(credentialKey(SUGGEST_KEY), '0');
   } catch {
     // A private window: for this session only.
   }

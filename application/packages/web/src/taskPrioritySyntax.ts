@@ -1,3 +1,5 @@
+import { mapOutsideInlineCode, splitInlineCode } from './markdownEscape';
+
 /**
  * Inline syntax `:p[1]` High, `:p[2]` Medium, `:p[3]` Low on a checkbox line.
  * Whole items (task lists, notes, events) store the same level under
@@ -56,17 +58,21 @@ export function taskPriorityToneClass(p: TaskPriority): string {
 
 /** Extract the first valid `:p[1..3]` priority from a task line's text. */
 export function extractTaskPriority(text: string): TaskPriority | null {
+  if (!text.includes(':p[')) return null;
   TASK_PRIORITY_RE.lastIndex = 0;
-  const m = TASK_PRIORITY_RE.exec(text);
-  return m ? parseTaskPriority(m[1]) : null;
+  for (const segment of splitInlineCode(text)) {
+    if (segment.code) continue;
+    const match = TASK_PRIORITY_RE.exec(segment.text);
+    if (match) return parseTaskPriority(match[1]);
+  }
+  return null;
 }
 
 /** Strip every valid `:p[1..3]` token from text. */
 export function stripTaskPriority(text: string): string {
-  return text
-    .replace(TASK_PRIORITY_RE, '')
-    .replace(/[ \t]{2,}/g, ' ')
-    .trim();
+  return mapOutsideInlineCode(text, (prose) =>
+    prose.replace(TASK_PRIORITY_RE, '').replace(/[ \t]{2,}/g, ' '),
+  ).trim();
 }
 
 /**
@@ -76,16 +82,13 @@ export function stripTaskPriority(text: string): string {
  */
 export function replaceTaskPriorityInText(text: string, next: TaskPriority | null): string {
   let replaced = false;
-  const out = text.replace(TASK_PRIORITY_RE, () => {
+  const out = mapOutsideInlineCode(text, (prose) => prose.replace(TASK_PRIORITY_RE, () => {
     if (!next || replaced) return '';
     replaced = true;
     return taskPriorityMarkdown(next);
-  });
-  if (!next) {
-    return out.replace(/[ \t]{2,}/g, ' ').trim();
-  }
-  if (replaced) {
-    return out.replace(/[ \t]{2,}/g, ' ').trim();
+  }));
+  if (!next || replaced) {
+    return mapOutsideInlineCode(out, (prose) => prose.replace(/[ \t]{2,}/g, ' ')).trim();
   }
   const trimmed = out.trimEnd();
   return trimmed ? `${trimmed} ${taskPriorityMarkdown(next)}` : taskPriorityMarkdown(next);

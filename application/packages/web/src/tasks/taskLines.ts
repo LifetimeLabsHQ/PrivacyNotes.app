@@ -32,18 +32,60 @@ export type TaskNode = { head: string; rest: string[]; checked: boolean; line: n
  * this, so the Tasks pane, the footer count and the rewrites agree. Fences
  * inside a list item are indented, so any indent opens one here.
  */
-export function outsideFences(lines: readonly string[]): boolean[] {
+export function outsideFences(lines: readonly string[], scope: 'body' | 'level' = 'body'): boolean[] {
   let fence: Fence | null = null;
+  let depth = 0;
   return lines.map((quoted) => {
-    // A fence inside a quote or a callout is a fence too.
-    const line = quoted.slice(quoted.match(QUOTE_PREFIX)![0].length);
-    const step = nextFence(fence, line, Infinity);
+    // A block walker descends one quote at a time. Its outer scan must
+    // keep a quote together even when a task inside it owns a code block.
+    const prefix = scope === 'level' ? '' : quoted.match(QUOTE_PREFIX)![0];
+    const level = prefix.replace(/[ \t]/g, '').length;
+    if (level < depth) fence = null;
+    if (fence && level > depth) return false;
+    const step = nextFence(fence, quoted.slice(prefix.length), Infinity);
     fence = step.fence;
+    depth = level;
     return !step.isFence && fence === null;
   });
 }
 
 export const indentOf = (line: string) => line.length - line.trimStart().length;
+
+// Start at a known task head. Gaps belong to positions so they stay put when siblings move.
+export function readTaskRun(lines: string[], i: number, offset: number, prose: boolean[]) {
+  const base = indentOf(lines[i]!);
+  const items: TaskNode[] = [];
+  const gaps: string[][] = [];
+  while (i < lines.length) {
+    const head = lines[i]!;
+    const match = prose[i] && head.match(TASK_LINE);
+    if (!match || indentOf(head) !== base) break;
+    const start = i;
+    i++;
+    let end = i;
+    while (i < lines.length) {
+      const next = lines[i]!;
+      if (next.trim() === '') {
+        // Blanks before deeper content belong to this item. Blanks before prose end the list.
+        let j = i + 1;
+        while (j < lines.length && lines[j]!.trim() === '') j++;
+        const after = lines[j];
+        const continues =
+          after != null &&
+          (indentOf(after) > base || (TASK_LINE.test(after) && indentOf(after) === base));
+        if (!continues) break;
+        i = j;
+        continue;
+      }
+      if (indentOf(next) <= base) break;
+      i++;
+      end = i;
+    }
+    items.push({ head, rest: lines.slice(start + 1, end), checked: match[3] !== ' ', line: offset + start });
+    gaps.push(lines.slice(end, i));
+  }
+  return { items, gaps, next: i };
+}
 
 /**
  * Rewrite every task list, at every depth, through `fn`. A list is a run of task
@@ -55,18 +97,22 @@ export function mapTaskLists(body: string, fn: (items: TaskNode[]) => TaskNode[]
   return mapBlock(body.split(/\r?\n/), 0, fn).join('\n');
 }
 
-export function mapBlock(lines: string[], offset: number, fn: (items: TaskNode[]) => TaskNode[]): string[] {
+export function mapBlock(
+  lines: string[],
+  offset: number,
+  fn: (items: TaskNode[]) => TaskNode[],
+  prose = outsideFences(lines, 'level'),
+): string[] {
   const out: string[] = [];
-  const prose = outsideFences(lines);
   let i = 0;
   while (i < lines.length) {
     const line = lines[i]!;
     // A quote, a callout or a Kanban board: its lines without one level of
     // `>` are a body of their own, with their own task lists. Line numbers
     // stay one to one, so `offset` still names each line.
-    if (line.startsWith('>')) {
+    if (prose[i] && line.startsWith('>')) {
       let j = i;
-      while (j < lines.length && lines[j]!.startsWith('>')) j++;
+      while (prose[j] && lines[j]!.startsWith('>')) j++;
       const inner = lines.slice(i, j).map((l) => l.replace(/^>[ \t]?/, ''));
       for (const l of mapBlock(inner, offset + i, fn)) out.push(l === '' ? '>' : `> ${l}`);
       i = j;
@@ -77,47 +123,13 @@ export function mapBlock(lines: string[], offset: number, fn: (items: TaskNode[]
       i++;
       continue;
     }
-    const base = indentOf(line);
-    const items: TaskNode[] = [];
-    // The blank lines between two items of a loose list, by position, so a
-    // reorder keeps the list exactly as loose as it was.
-    const gaps: string[][] = [];
-    while (i < lines.length) {
-      const head = lines[i]!;
-      if (!TASK_LINE.test(head) || indentOf(head) !== base) break;
-      const m = head.match(TASK_LINE)!;
-      const item: TaskNode = { head, rest: [], checked: m[3] !== ' ', line: offset + i };
-      i++;
-      while (i < lines.length) {
-        const next = lines[i]!;
-        if (next.trim() === '') {
-          // A blank line stays inside the list only when the list goes on
-          // after it; otherwise it is the gap after the list.
-          let j = i + 1;
-          while (j < lines.length && lines[j]!.trim() === '') j++;
-          const after = lines[j];
-          const continues =
-            after != null &&
-            (indentOf(after) > base || (TASK_LINE.test(after) && indentOf(after) === base));
-          if (!continues) break;
-          item.rest.push(...lines.slice(i, j));
-          i = j;
-          continue;
-        }
-        if (indentOf(next) <= base) break;
-        item.rest.push(next);
-        i++;
-      }
-      items.push(item);
+    const { items, gaps, next } = readTaskRun(lines, i, offset, prose);
+    i = next;
+    for (const it of items) {
+      const start = it.line - offset + 1;
+      it.rest = mapBlock(it.rest, it.line + 1, fn, prose.slice(start, start + it.rest.length));
     }
-    const mapped = fn(
-      items.map((it) => {
-        let end = it.rest.length;
-        while (end > 0 && it.rest[end - 1]!.trim() === '') end--;
-        gaps.push(it.rest.slice(end));
-        return { ...it, rest: mapBlock(it.rest.slice(0, end), it.line + 1, fn) };
-      }),
-    );
+    const mapped = fn(items);
     mapped.forEach((it, k) => {
       out.push(it.head, ...it.rest);
       if (k < mapped.length - 1) out.push(...(gaps[k] ?? []));

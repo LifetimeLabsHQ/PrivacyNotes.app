@@ -1,3 +1,5 @@
+import { splitInlineCode } from '../markdownEscape';
+import { BADGE_RE, badgeColor, readBadge } from '../badgeSyntax';
 /**
  * One line of note text to HTML: renderInline and its two scanners. Text is
  * escaped first; a tag comes back only through a pass that rebuilds it from
@@ -8,22 +10,40 @@ import { attachmentLinks, unescapeMarkdownText } from '../fileNames';
 import { RENDER_LINK, RENDER_PICTURE, markdownLinks, replaceMatches } from '../linkScan';
 import { getFavicons } from '../theme';
 import { noteLinkDisplayText } from '../noteLinks';
-import { allowedImageSource } from '../markdownFolder/assetSource';
-import { INLINE_ICON_RE, inlineIconId } from '../editorIconSyntax';
+import { embeddedIconUrl, INLINE_ICON_RE, inlineIconId } from '../editorIconSyntax';
 import { parseTaskReminderSpec, TASK_REMINDER_RE } from '../taskReminderSyntax';
 import { parseTaskPriority, TASK_PRIORITY_RE } from '../taskPrioritySyntax';
 import { parseTaskDoneSpec, TASK_DONE_RE } from '../taskDoneSyntax';
 import { escapeHtml } from '../escapeHtml';
 import { findInlineTagSpansInText } from '../inlineTags';
 import { sanitizeColor, sanitizeFontSize, sanitizeFontFamily, sanitizeAlign, sanitizeLinkHref, sanitizeImageSrc, domainFromHref } from './safeValues';
-import { katexRender, renderTex, inlineIconPaths } from './prepare';
+import { katexRender, renderTex, calloutIconPaths, inlineIconPaths } from './prepare';
 import { PAPERCLIP_ICON_PATH, inlineSvg } from './icons';
 import { taskPriorityPillHtml, taskReminderPillHtml, taskDonePillHtml } from './tasks';
 
 /** Set by `renderMarkdownWithNoteLinks`: note-links render as links, not as plain text. */
 let noteLinkAnchors = false;
 
-/** The one way renderMarkdownWithNoteLinks (./wrappers) turns it on and off again. */
+function embeddedGlyph(id: string): string {
+  const url = embeddedIconUrl(id);
+  return url ? `<img alt="" src="${url}" style="display:inline-block;width:1.1em;height:1.1em;vertical-align:-0.18em">` : '';
+}
+
+let allowFavicons = true;
+export function setLinkIcons(on: boolean): boolean {
+  const previous = allowFavicons;
+  allowFavicons = on;
+  return previous;
+}
+
+function faviconHtml(href: string): string {
+  const domain = domainFromHref(href);
+  const fav = domain && allowFavicons && getFavicons() ? faviconUrl(domain) : '';
+  return fav
+    ? `<img class="pn-favicon" src="${fav}" width="14" height="14" style="display:inline-block;vertical-align:middle;margin-inline:0 3px;border-radius:2px;max-width:none" onerror="this.style.display='none'" />`
+    : '';
+}
+
 export function setNoteLinkAnchors(on: boolean): void { noteLinkAnchors = on; }
 
 /**
@@ -41,30 +61,10 @@ function extractInlineMath(raw: string, keep: (html: string, source: string) => 
   if (!katexRender || !raw.includes('$')) return raw;
   let out = '';
   let i = 0;
-  let tick = raw.indexOf('`');
   let close = -1;
   while (i < raw.length) {
     const open = raw.indexOf('$', i);
     if (open < 0) { out += raw.slice(i); break; }
-
-    // A code span outranks a math delimiter, the same way markdown-it's own
-    // code rule outranks the editor's math rule. Without this, `echo $HOME`
-    // and `$var = 1` on one line pair their two dollars across the backticks
-    // and render a formula inside the code - shell variables in inline code
-    // being about the most ordinary thing a note can contain. Backtick runs
-    // are matched the same single-backtick way the code-span pass below does,
-    // so the two agree on what a code span is.
-    if (tick >= 0 && tick < i) tick = raw.indexOf('`', i);
-    if (tick >= 0 && tick < open) {
-      const closeTick = raw.indexOf('`', tick + 1);
-      if (closeTick > tick) {
-        out += raw.slice(i, closeTick + 1);
-        i = closeTick + 1;
-        tick = raw.indexOf('`', i);
-        continue;
-      }
-      tick = -1;
-    }
 
     out += raw.slice(i, open);
     // An escaped `\$` is text: markdown-it's escape rule takes it before the
@@ -112,6 +112,11 @@ function extractInlineMath(raw: string, keep: (html: string, source: string) => 
   }
   return out;
 }
+
+const EXPLICIT_MATH = /<span data-type="inline-math" data-latex="([^"<>]*)"><\/span>/g;
+const MATH_ENTITIES: Record<string, string> = {
+  amp: '&', quot: '"', lt: '<', gt: '>', '#10': '\n', '#13': '\r', '#36': '$', '#96': '`',
+};
 
 /**
  * Replace `&lt;tag style=&quot;...&quot;&gt;...&lt;/tag&gt;` (ASCII
@@ -165,37 +170,38 @@ const SAVED_REF = /&amp;(amp|lt|gt|quot|apos);/g;
 const SAVED_CHAR: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
 
 export function renderInline(raw: string, opts?: { inlineTags?: boolean }): string {
-  // Inline math comes out FIRST: its LaTeX is made of the very characters
-  // the backslash-escape pass below consumes, and its rendered MathML is
-  // made of the tags escapeHtml would turn into visible text. Held behind a
-  // sentinel until every pass has run, then restored raw.
+  // Keep literal spans out of both the math parser and task marker passes.
+  // In attributes restore the original spelling, including the delimiters.
   const mathHtml: string[] = [];
   const mathSource: string[] = [];
-  raw = extractInlineMath(raw, (html: string, source: string) => {
-    const idx = mathHtml.length;
-    mathHtml.push(html);
-    mathSource.push(source);
-    return `\x01M${idx}\x01`;
-  });
-
-  // Inline code and backslash escapes in one pass over the source, left to
-  // right: a code span is taken whole, so a backslash inside it stays
-  // literal (`\d+\.txt` lost its `\.` while the escapes ran first), and an
-  // escaped backtick is an escape, not the start of a span. Both go behind
-  // sentinels that survive every pass below; the code is HTML-escaped as it
-  // is taken, the escapes when they come back.
   const codeSpans: string[] = [];
+  const codeSource: string[] = [];
   const bsEscapes: string[] = [];
-  const preprocessed = raw.replace(/`([^`]+)`|\\([\\`*_{}[\]()#+\-.!|~<>$=])/g, (_m: string, code: string | undefined, c: string | undefined) => {
-    if (code !== undefined) {
+  const preprocessed = splitInlineCode(raw).map(({ text, code }) => {
+    if (code) {
+      const width = /^`+/.exec(text)![0].length;
       const idx = codeSpans.length;
-      codeSpans.push(escapeHtml(code));
+      codeSpans.push(escapeHtml(text.slice(width, -width)));
+      codeSource.push(escapeHtml(text));
       return `\x01C${idx}\x01`;
     }
-    const idx = bsEscapes.length;
-    bsEscapes.push(c ?? '');
-    return `\x01E${idx}\x01`;
-  });
+    const keepMath = (html: string, source: string) => {
+      const idx = mathHtml.length;
+      mathHtml.push(html);
+      mathSource.push(source);
+      return `\x01M${idx}\x01`;
+    };
+    const withExplicitMath = text.replace(EXPLICIT_MATH, (_match, value: string) => {
+      const latex = value.replace(/&(amp|quot|lt|gt|#10|#13|#36|#96);/g, (_entity, key: string) => MATH_ENTITIES[key]!);
+      const source = `$${latex}$`;
+      return keepMath(renderTex(latex, false) ?? escapeHtml(source), source);
+    });
+    return extractInlineMath(withExplicitMath, keepMath).replace(/\\([\\`*_{}[\]()#+\-.!|~<>$=])/g, (_m: string, c: string) => {
+      const idx = bsEscapes.length;
+      bsEscapes.push(c);
+      return `\x01E${idx}\x01`;
+    });
+  }).join('');
 
   let t = escapeHtml(preprocessed);
 
@@ -210,10 +216,13 @@ export function renderInline(raw: string, opts?: { inlineTags?: boolean }): stri
   // source there, because the MathML or <code> restored at the end would
   // close the attribute early (GitHub #659).
   const attrText = (s: string): string => s
+    // eslint-disable-next-line no-control-regex -- restore code-span placeholder sentinel
+    .replace(/\x01C(\d+)\x01/g, (_m: string, i: string) => codeSource[Number(i)] ?? '')
     // eslint-disable-next-line no-control-regex -- restore math placeholder sentinel
     .replace(/\x01M(\d+)\x01/g, (_m: string, i: string) => escapeHtml(mathSource[Number(i)] ?? ''))
-    // eslint-disable-next-line no-control-regex -- restore code-span placeholder sentinel
-    .replace(/\x01C(\d+)\x01/g, (_m: string, i: string) => `\`${codeSpans[Number(i)] ?? ''}\``);
+    // eslint-disable-next-line no-control-regex -- restore backslash-escape sentinel
+    .replace(/\x01E(\d+)\x01/g, (_m: string, i: string) => escapeHtml(bsEscapes[Number(i)] ?? ''))
+    .replaceAll('\x01', '').replaceAll('\x02', '');
 
   // The editor saves a typed `&`, `<` or `>` as an entity reference, which a
   // markdown reader decodes outside code. Escaped once above, a reference
@@ -236,6 +245,15 @@ export function renderInline(raw: string, opts?: { inlineTags?: boolean }): stri
     return `\x01T${idx}\x01`;
   };
 
+  t = t.replace(BADGE_RE, (run) => {
+    const badge = readBadge(run.replace(/&(amp|lt|gt|quot);/g, (_, ref: string) => SAVED_CHAR[ref]!));
+    if (!badge) return run;
+    const { type, label, icon } = badge;
+    const paths = icon ? inlineIconPaths.get(icon) : calloutIconPaths?.[type];
+    const glyph = icon.startsWith('emoji:') ? escapeHtml(icon.slice(6)) : paths ? inlineSvg(paths, '1.1em') : embeddedGlyph(icon);
+    return stash(`<span class="pn-badge" dir="auto" style="--badge-color:${badgeColor(badge)}">${glyph ? glyph + '&nbsp;' : ''}${escapeHtml(label)}</span>`);
+  });
+
   // Extract CommonMark quoted titles on pictures and links (`![alt](src "caption")`
   // and `[text](url "hover text")`, GitHub #702, #969) before RENDER_PICTURE and
   // RENDER_LINK run: both shapes read the target to the first space, so the title
@@ -248,14 +266,32 @@ export function renderInline(raw: string, opts?: { inlineTags?: boolean }): stri
       return `](${href}\x01L${linkTitles.length - 1}\x01)`;
     });
 
+  const readTarget = (rawTarget: string) => {
+    // eslint-disable-next-line no-control-regex -- match stashed link-title sentinel
+    const titled = /\x01L(\d+)\x01$/.exec(rawTarget);
+    const rawHref = titled ? rawTarget.slice(0, titled.index) : rawTarget;
+    const title = titled ? attrText(linkTitles[Number(titled[1])] ?? '') : null;
+    return {
+      href: attrText(rawHref),
+      titleAttr: title === null ? '' : ` title="${title}"`,
+      caption: title?.trim() ?? '',
+    };
+  };
+
   // Remember stashed image descriptors so a linked image (`[![alt](src)](href){width=50}`, #970)
   // can attach its outer `{width=N align=X caption-align=Y}` suffix and wrap the `<img>` in `<a>` without a favicon.
   type CaptionAlign = 'left' | 'center' | 'right';
-  const parseCaptionAlign = (attrs: string | undefined): CaptionAlign | null => {
-    const m = attrs?.match(/(?:^|\s)caption-align=["']?(left|center|right)["']?/i)?.[1]?.toLowerCase();
-    return m === 'left' || m === 'center' || m === 'right' ? m : null;
-  };
   type PictureDesc = { clean: string; alt: string; caption: string; width?: string; align: string | null; captionAlign: CaptionAlign };
+  const pictureAttrs = (attrs: string | undefined, pic?: PictureDesc) => {
+    // A bare width is a percentage of the container. Pixels would collapse
+    // the editor's preset sizes to thumbnails in HTML and PDF. Spec: GitHub #103.
+    const widthMatch = attrs?.match(/width=["']?(\d+%?)["']?/);
+    const width = widthMatch?.[1] ?? pic?.width;
+    const align = sanitizeAlign(attrs?.match(/(?:^|\s)align=["']?([a-z]+)["']?/)?.[1] ?? '') ?? pic?.align ?? null;
+    const m = attrs?.match(/(?:^|\s)caption-align=["']?(left|center|right)["']?/i)?.[1]?.toLowerCase();
+    const captionAlign: CaptionAlign = m === 'left' || m === 'center' || m === 'right' ? m : pic?.captionAlign ?? 'left';
+    return { ...(width ? { width } : {}), align, captionAlign };
+  };
   const pictureTags = new Map<number, PictureDesc>();
   const buildPictureHtml = (pic: PictureDesc, link?: { href: string; titleAttr: string }): string => {
     const w = pic.width;
@@ -292,30 +328,11 @@ export function renderInline(raw: string, opts?: { inlineTags?: boolean }): stri
   // tiptap-markdown is captured and applied as an inline style.
   t = replaceMatches(t, markdownLinks(t, RENDER_PICTURE),
     ({ text: rawAlt, target: rawTarget, suffix: attrs }) => {
-      // eslint-disable-next-line no-control-regex -- match stashed link-title sentinel
-      const titled = /\x01L(\d+)\x01$/.exec(rawTarget);
-      const src = titled ? rawTarget.slice(0, titled.index) : rawTarget;
-      const caption = titled ? attrText(linkTitles[Number(titled[1])] ?? '').trim() : '';
+      const { href: src, caption } = readTarget(rawTarget);
       const alt = attrText(rawAlt);
-      const clean = sanitizeImageSrc(attrText(src));
+      const clean = sanitizeImageSrc(src);
       if (clean === null) return null; // leave raw - safer than emitting a broken <img>
-      // The escapes come back after this pass, so `\\\\asset.localhost\\x.png`
-      // reaches the page as `\\asset.localhost\x.png`, which the web view reads
-      // as `//asset.localhost/x.png`. Ask again of what the page will get.
-      // eslint-disable-next-line no-control-regex -- restore backslash-escape sentinel
-      if (!allowedImageSource(clean.replace(/\x01E(\d+)\x01/g, (_m: string, i: string) => bsEscapes[Number(i)] ?? ''))) return null;
-      // Parse width from {width=N} attribute block if present. The editor
-      // stores image width as a percentage of the container (any whole
-      // percent from 10 to 100, imageWidth.ts) and serializes it as a bare
-      // number, e.g. {width=50}.
-      // A unit-less value is therefore a percentage, not pixels - emitting
-      // px here made XS/S/M collapse to 25/50/75px (near-identical thumbs)
-      // in HTML/PDF export. Spec: GitHub #103.
-      const widthMatch = attrs?.match(/width=["']?(\d+%?)["']?/);
-      const width = widthMatch?.[1];
-      const align = sanitizeAlign(attrs?.match(/(?:^|\s)align=["']?([a-z]+)["']?/)?.[1] ?? '');
-      const captionAlign = parseCaptionAlign(attrs) ?? 'left';
-      const desc: PictureDesc = { clean, alt, caption, ...(width ? { width } : {}), align, captionAlign };
+      const desc: PictureDesc = { clean, alt, caption, ...pictureAttrs(attrs) };
       const idx = tagBuf.length;
       pictureTags.set(idx, desc);
       return stash(buildPictureHtml(desc));
@@ -340,8 +357,11 @@ export function renderInline(raw: string, opts?: { inlineTags?: boolean }): stri
   // `svg { display: block }` in the Burn viewer so inline icons stay on the
   // line with surrounding text.
   t = t.replace(INLINE_ICON_RE, (_run: string, kind: string, name: string) => {
-    const paths = inlineIconPaths.get(inlineIconId(kind, name));
-    if (!paths) return '';
+    const id = inlineIconId(kind, name);
+    const embedded = embeddedGlyph(id);
+    if (embedded) return stash(embedded);
+    const paths = inlineIconPaths.get(id);
+    if (!Array.isArray(paths)) return '';
     const d = paths.map((p) => `<path d="${escapeHtml(p)}"/>`).join('');
     return stash(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="1.1em" height="1.1em" fill="currentColor" style="display:inline-block;vertical-align:-0.18em" aria-hidden="true">${d}</svg>`);
   });
@@ -375,7 +395,7 @@ export function renderInline(raw: string, opts?: { inlineTags?: boolean }): stri
   // In the app (`renderMarkdownWithNoteLinks`) each one is a link the caller
   // follows by its `data-note-link` target, which arrives HTML-escaped.
   const noteLink = (target: string, label: string) => (noteLinkAnchors
-    ? stash(`<a href="#" data-note-link="${target}">`) + label + stash('</a>')
+    ? stash(`<a href="#" data-note-link="${attrText(target)}">`) + label + stash('</a>')
     : stash('<span class="pn-note-link">') + label + stash('</span>'));
   t = t.replace(/\[\[([^\]|]+)\|([^\]]+)\]\](?:&lt;!--suggested--&gt;)?|\[\[[^\]|]*/g, (run: string, target?: string, label?: string) =>
     label === undefined ? run : noteLink(target!, label));
@@ -403,18 +423,9 @@ export function renderInline(raw: string, opts?: { inlineTags?: boolean }): stri
     t = t.replace(/\[\x01T(\d+)\x01\]\(([^\s)]+)\)(?:\{([^}]*)\})?/g, (whole: string, picId: string, rawTarget: string, attrs?: string) => {
       const pic = pictureTags.get(Number(picId));
       if (!pic) return whole;
-      // eslint-disable-next-line no-control-regex -- match stashed link-title sentinel
-      const titled = /\x01L(\d+)\x01$/.exec(rawTarget);
-      const rawHref = titled ? rawTarget.slice(0, titled.index) : rawTarget;
-      const titleAttr = titled ? ` title="${attrText(linkTitles[Number(titled[1])] ?? '')}"` : '';
-      // eslint-disable-next-line no-control-regex -- restore backslash-escape sentinel
-      const href = attrText(rawHref).replace(/\x01E(\d+)\x01/g, (_m: string, i: string) => escapeHtml(bsEscapes[Number(i)] ?? ''));
+      const { href, titleAttr } = readTarget(rawTarget);
       const safe = sanitizeLinkHref(href);
-      const widthMatch = attrs?.match(/width=["']?(\d+%?)["']?/);
-      const width = widthMatch?.[1] ?? pic.width;
-      const align = sanitizeAlign(attrs?.match(/(?:^|\s)align=["']?([a-z]+)["']?/)?.[1] ?? '') || pic.align;
-      const captionAlign = parseCaptionAlign(attrs) ?? pic.captionAlign;
-      const nextPic: PictureDesc = { ...pic, ...(width ? { width } : {}), align, captionAlign };
+      const nextPic: PictureDesc = { ...pic, ...pictureAttrs(attrs, pic) };
       if (safe === null) return stash(buildPictureHtml(nextPic));
       return stash(buildPictureHtml(nextPic, { href: safe, titleAttr }));
     });
@@ -423,20 +434,8 @@ export function renderInline(raw: string, opts?: { inlineTags?: boolean }): stri
   // Links [text](url) with optional title already extracted into `linkTitles` above.
   t = replaceMatches(t, markdownLinks(t, RENDER_LINK),
     ({ text: label, target: rawTarget }) => {
-      // eslint-disable-next-line no-control-regex -- match stashed link-title sentinel
-      const titled = /\x01L(\d+)\x01$/.exec(rawTarget);
-      const rawHref = titled ? rawTarget.slice(0, titled.index) : rawTarget;
-      const titleAttr = titled ? ` title="${attrText(linkTitles[Number(titled[1])] ?? '')}"` : '';
-      // The escapes go back into the address first: `sanitizeLinkHref` drops
-      // control characters, which would leave a marker's letters in it
-      // (`Mercury_\(planet\)` became `Mercury_E0planetE1`, beta #216 item 3).
-      // eslint-disable-next-line no-control-regex -- restore backslash-escape sentinel
-      const href = attrText(rawHref).replace(/\x01E(\d+)\x01/g, (_m: string, i: string) => escapeHtml(bsEscapes[Number(i)] ?? ''));
-      const domain = domainFromHref(href);
-      const fav = domain && getFavicons() ? faviconUrl(domain) : '';
-      const favicon = fav
-        ? `<img class="pn-favicon" src="${fav}" width="14" height="14" style="display:inline-block;vertical-align:middle;margin-inline:0 3px;border-radius:2px;max-width:none" onerror="this.style.display='none'" />`
-        : '';
+      const { href, titleAttr } = readTarget(rawTarget);
+      const favicon = faviconHtml(href);
       const safe = sanitizeLinkHref(href);
       if (safe === null) return label;
       return (
@@ -459,11 +458,7 @@ export function renderInline(raw: string, opts?: { inlineTags?: boolean }): stri
     /&lt;(https?:\/\/(?:[^&\s]|&amp;)+)&gt;/g,
     (_m: string, url: string) => {
       const href = attrText(url);
-      const domain = domainFromHref(href);
-      const fav = domain && getFavicons() ? faviconUrl(domain) : '';
-      const favicon = fav
-        ? `<img class="pn-favicon" src="${fav}" width="14" height="14" style="display:inline-block;vertical-align:middle;margin-inline:0 3px;border-radius:2px;max-width:none" onerror="this.style.display='none'" />`
-        : '';
+      const favicon = faviconHtml(href);
       // The icon is a box of its own, and CSS offers a line break right
       // after one. The text here is a whole URL, which is a single word, so
       // a column too narrow to hold it takes that break and strands the icon
@@ -505,7 +500,8 @@ export function renderInline(raw: string, opts?: { inlineTags?: boolean }): stri
   // and family never rendered in an export at all.
   t = replaceEscapedStyledTag(t, 'span', (style: string, inner: string) => {
     const decls: string[] = [];
-    for (const part of style.split(';')) {
+    const css = attrText(style).replaceAll('&quot;', '"');
+    for (const part of css.split(';')) {
       const [rawProp, ...rest] = part.split(':');
       const prop = (rawProp ?? '').trim().toLowerCase();
       const value = rest.join(':');
@@ -515,17 +511,15 @@ export function renderInline(raw: string, opts?: { inlineTags?: boolean }): stri
         : prop === 'font-size' ? sanitizeFontSize(value)
         : prop === 'font-family' ? sanitizeFontFamily(value)
         : null;
-      if (safe) decls.push(`${prop}:${safe}`);
+      if (safe) decls.push(`${prop}:${escapeHtml(safe)}`);
     }
     if (decls.length === 0) return inner;
     return stash(`<span style="${decls.join(';')}">`) + inner + stash('</span>');
   });
 
-  // Marks the editor writes as bare inline HTML: underline, superscript
-  // and subscript. No attributes to sanitize - the tag name IS the whole
-  // meaning - so they are simply let back through the escaper. Without
-  // this an underlined word exported as the literal text `<u>word</u>`.
-  t = t.replace(/&lt;(\/?)(u|sup|sub)&gt;/gi, (_m: string, slash: string, tag: string) =>
+  // Keep bare formatting tags from stored notes behind the escaper until all
+  // syntax replacements finish. A tag with attributes stays escaped.
+  t = t.replace(/&lt;(\/?)(u|strong|em|s|sup|sub)&gt;/gi, (_m: string, slash: string, tag: string) =>
     stash(`<${slash}${tag.toLowerCase()}>`),
   );
   // A line break inside a table cell, a heading or a callout title: the
@@ -541,9 +535,12 @@ export function renderInline(raw: string, opts?: { inlineTags?: boolean }): stri
   // tag we let past the escaper. Runs before the `==` pass below, which
   // would otherwise never see these, and before the emphasis passes.
   t = replaceEscapedStyledTag(t, 'mark', (style: string, inner: string) => {
-    const [rawProp, ...rest] = style.split(':');
-    const prop = (rawProp ?? '').trim().toLowerCase();
-    const safe = prop === 'background-color' ? sanitizeColor(rest.join(':')) : null;
+    let safe: string | null = null;
+    for (const part of style.split(';')) {
+      const colon = part.indexOf(':');
+      if (colon < 0 || part.slice(0, colon).trim().toLowerCase() !== 'background-color') continue;
+      safe = sanitizeColor(part.slice(colon + 1)) ?? safe;
+    }
     if (!safe) return stash('<mark>') + inner + stash('</mark>');
     return stash(`<mark style="background-color:${safe}">`) + inner + stash('</mark>');
   });
@@ -662,7 +659,8 @@ export function renderInline(raw: string, opts?: { inlineTags?: boolean }): stri
   t = t.replace(/\x01C(\d+)\x01/g, (_m: string, i: string) => {
     const span = codeSpans[Number(i)] ?? '';
     // Content was escaped when the span was taken from the source.
-    return `<code>${span}</code>`;
+    const spaces = /[ \t]{2}/.test(span) ? ' style="white-space:break-spaces"' : '';
+    return `<code${spaces}>${span}</code>`;
   });
 
   // Restore backslash-escaped characters very last - they're literal

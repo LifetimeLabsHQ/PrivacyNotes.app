@@ -10,7 +10,7 @@ import { TOUCH_ROW, TOUCH_TARGET } from './touchTarget';
  */
 
 export const FIELD_CLASS =
-  `w-full rounded-md border border-divider bg-surface-1 px-3 py-2 ${TOUCH_ROW} text-body focus:outline-none focus:ring-1 focus:ring-accent disabled:opacity-60`;
+  `w-full rounded-md border border-divider bg-track px-3 py-2 ${TOUCH_ROW} text-body focus:outline-none focus:ring-1 focus:ring-accent disabled:opacity-60`;
 
 /** A button that sits beside a field, outside it, so nothing covers the value. */
 export const FIELD_BUTTON =
@@ -26,6 +26,21 @@ export const NO_TEXT_ASSIST = {
   autoCorrect: 'off',
   autoCapitalize: 'none',
   spellCheck: false,
+} as const;
+
+/**
+ * Length caps for vault and bookmark form inputs (length only, never format
+ * rules). Stops a runaway paste from crossing the 1 MB row sync limit; parsers
+ * and imports never truncate.
+ */
+export const VAULT_MAX = {
+  value: 300,
+  url: 2_000,
+  secret: 1_000,
+  key: 32_000,
+  note: 50_000,
+  fieldName: 200,
+  fieldValue: 1_000,
 } as const;
 
 /**

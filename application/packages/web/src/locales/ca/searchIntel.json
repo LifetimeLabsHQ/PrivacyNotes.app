@@ -1,0 +1,52 @@
+{
+  "filter": {
+    "status": "Estat",
+    "overdue": "Endarrerida",
+    "codeBlocks": "Blocs de codi",
+    "last7": "Últims 7 dies",
+    "thisMonth": "Aquest mes",
+    "thisYear": "Aquest any",
+    "since": "Des de"
+  },
+  "editor": {
+    "titleNew": "Vista intel·ligent nova",
+    "titleEdit": "Edita la vista intel·ligent",
+    "opensIn": "S'obre a",
+    "limit": "Pots tenir fins a {{max}} Vistes intel·ligents.",
+    "tooLong": "Aquesta Vista intel·ligent és massa llarga per desar-la. Escurça'n el nom o la cerca."
+  },
+  "replace": {
+    "find": "Cerca",
+    "scope": "Només notes que coincideixin amb",
+    "scopeHint": "Inclou les notes arxivades en aquest espai. Filtra amb tag:work o una altra cerca.",
+    "resultsHint": "Només aquests resultats. Acota'ls amb un filtre com tag:work.",
+    "wholeWord": "Paraula sencera",
+    "regex": "Expressió regular",
+    "errorTooLong": "Mantén el patró dins de {{max}} caràcters.",
+    "errorInvalid": "Aquesta no és una expressió regular vàlida.",
+    "errorUnsafe": "Aquest patró podria trigar massa a executar-se. Evita repeticions dins de repeticions i referències enrere.",
+    "errorSlow": "Aquesta cerca ha trigat massa. Fes el patró més senzill o acota les notes.",
+    "matches": "Coincidències: {{n}}",
+    "notes": "Notes: {{n}}",
+    "capped": "Es mostren les primeres {{max}} coincidències. Acota la cerca per substituir-les.",
+    "leftAlone": "S'ha omès {{list}}",
+    "skipLocked": "{{n}} només de lectura",
+    "skipGated": "{{n}} protegides amb PIN",
+    "skipOther_other": "{{n}} altres elements",
+    "skipTrashed": "{{n}} a la paperera",
+    "errorWorker": "Les expressions regulars no estan disponibles. Prova una cerca de text pla.",
+    "errorWrite": "No s'ha pogut verificar el canvi. Comprova les teves notes abans de tornar-ho a provar.",
+    "omitted": "Omeses pel límit de mida de la nota o per una referència d'adjunt: {{n}}",
+    "confirm_other": "Vols substituir les coincidències seleccionades a {{formatted}} notes?",
+    "confirmRemoval_other": "La substitució és buida. Vols eliminar el text seleccionat de {{formatted}} notes?",
+    "replaced": "Notes modificades: {{n}}",
+    "restored": "Notes restaurades: {{n}}",
+    "changedSince": "Modificades des de la previsualització, deixades intactes: {{n}}",
+    "undoHint_other": "Pots desfer els darrers canvis a {{formatted}} notes fins que l'app es bloquegi.",
+    "undoUntilLock": "Pots desfer això fins que l'app es bloquegi.",
+    "undoHint_one": "Pots desfer el darrer canvi a una nota fins que l'app es bloquegi.",
+    "confirmRemoval_one": "La substitució és buida. Vols eliminar el text seleccionat d'una nota?",
+    "confirm_one": "Vols substituir les coincidències seleccionades en una nota?",
+    "skipOther_one": "un altre element"
+  }
+}

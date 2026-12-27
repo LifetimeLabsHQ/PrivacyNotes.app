@@ -5,12 +5,13 @@ import { useEscapeToClose } from './useEscapeToClose';
 import { useIsSmallScreen } from './useIsMobile';
 import { HoverLabel } from './HoverLabel';
 import { HelpTip, ToggleChip } from './settingsUI';
-import { TOUCH_ROW } from './touchTarget';
 import { Switch } from './Switch';
 import { ViewModeContext } from './viewMode';
 import { ViewModeToggle } from './ViewModeToggle';
+import { useSpaces } from './SpacesContext';
+import { useSharedSpacesContext } from './collab/SharedSpacesContext';
 import { setJournalCalendarMood, setJournalCalendarShown, useJournalCalendarMood, useJournalCalendarShown } from './JournalCalendar';
-import { ArrowsOutSimple, CheckSquare, Folder, LinkSimple, Minus, Panorama, Paperclip, Pulse, Pill, Article, Calendar, Rows, Clock, Smiley, HardDrive, PencilSimpleSlash, PushPin, Shapes, Shield, SortAscending, SortDescending, Tag, TextAlignJustify } from './icons';
+import { ArrowsOutSimple, CheckSquare, Folder, LinkSimple, Minus, Panorama, Pulse, Pill, Article, Calendar, Rows, Clock, Smiley, HardDrive, PencilSimpleSlash, PushPin, Shapes, Shield, SortAscending, SortDescending, Tag, TextAlignJustify } from './icons';
 import { CloseButton, Select } from './ui';
 import { PhoneSheet } from './ui/misc';
 import {
@@ -74,6 +75,7 @@ type Props = {
   className?: string;
   /** Hide the VIEW toggles section (preview, date, tags). */
   hideViewSection?: boolean;
+  singleTypeList?: boolean;
   /**
    * Add "Show file size" to the VIEW section. Only the lists that print a size
    * on every row pass it, so the other pillars do not offer a switch for
@@ -96,11 +98,10 @@ type Props = {
 
 /** What a pillar also finds inside other items, and the switch that shows it. */
 const IN_OTHER_ITEMS: Partial<Record<Pillar, {
-  key: 'showAttachedNotes' | 'showNoteTasks' | 'showNoteLinks';
-  label: 'filesList.inOtherItems' | 'tasksList.tasksFromOtherItems' | 'bookmarks.fromNotesHeading';
+  key: 'showNoteTasks' | 'showNoteLinks';
+  label: 'tasksList.tasksFromOtherItems' | 'bookmarks.fromNotesHeading';
   icon: React.ReactNode;
 }>> = {
-  files: { key: 'showAttachedNotes', label: 'filesList.inOtherItems', icon: <Paperclip aria-hidden="true" className="shrink-0" /> },
   tasks: { key: 'showNoteTasks', label: 'tasksList.tasksFromOtherItems', icon: <CheckSquare aria-hidden="true" className="shrink-0" /> },
   bookmarks: { key: 'showNoteLinks', label: 'bookmarks.fromNotesHeading', icon: <LinkSimple aria-hidden="true" className="shrink-0" /> },
 };
@@ -131,6 +132,7 @@ export function ListPrefsPopover({
   anchorRef,
   className = '',
   hideViewSection = false,
+  singleTypeList = false,
   hideOtherSection = false,
   showSizeToggle = false,
   groupOptions,
@@ -146,6 +148,9 @@ export function ListPrefsPopover({
   medicationCard,
 }: Props) {
   const { t } = useTranslation('shell');
+  const { trackersVisible: spaceTrackersVisible } = useSpaces();
+  const { activeSpace } = useSharedSpacesContext();
+  const trackersVisible = spaceTrackersVisible && activeSpace === null;
   // Read and write the SAME copy the pane's list renders from.
   const scoped = scopedPrefs(scopeStore, prefsScope);
   const prefs: ListPrefs = scoped?.prefs ?? resolvePrefs(store, pillar);
@@ -272,12 +277,18 @@ export function ListPrefsPopover({
             saves, so it sits above the controls it scopes. */}
         {prefsScope && onScopeChange && (
           <div className="mb-2">
-            <ToggleRow
+            <Switch
               label={t(scopeIsTag ? 'listPrefs.rememberForTag' : 'listPrefs.rememberForFolder')}
-              icon={scopeIsTag ? <Tag aria-hidden="true" className="shrink-0" /> : <Folder aria-hidden="true" className="shrink-0" />}
+              icon={
+                <span className="inline-flex text-accent">
+                  {scopeIsTag ? <Tag aria-hidden="true" className="shrink-0" /> : <Folder aria-hidden="true" className="shrink-0" />}
+                </span>
+              }
               hint={<HelpTip text={t('listPrefs.rememberHint')} />}
               checked={scoped !== null}
               onChange={rememberForScope}
+              className="gap-2 py-1 select-none"
+              labelClassName="flex items-center gap-1.5 text-body text-pn"
             />
           </div>
         )}
@@ -345,7 +356,9 @@ export function ListPrefsPopover({
       {/* ── A ROW SHOWS: every part of a row is one chip ─────────── */}
       {!hideViewSection && (
       <ChipSection title={t('listPrefs.rowShows')}>
-        <ToggleChip check={false} on={prefs.showIcon} label={t('listPrefs.chipIcon')} icon={<Shapes />} onToggle={() => update('showIcon', !prefs.showIcon)} />
+        {!singleTypeList && (
+          <ToggleChip check={false} on={prefs.showIcon} label={t('listPrefs.chipIcon')} icon={<Shapes />} onToggle={() => update('showIcon', !prefs.showIcon)} />
+        )}
         <ToggleChip check={false} on={prefs.showPreview} label={t('trackers:config.preview')} icon={<Article />} onToggle={() => update('showPreview', !prefs.showPreview)} />
         {prefs.showPreview && (
           <ToggleChip check={false} on={prefs.longPreview} label={t('listPrefs.chipLongPreview')} icon={<TextAlignJustify />} onToggle={() => update('longPreview', !prefs.longPreview)} />
@@ -364,23 +377,26 @@ export function ListPrefsPopover({
           <ToggleChip check={false} on={prefs.largeCover} label={t('listPrefs.chipLargeCover')} icon={<ArrowsOutSimple />} onToggle={() => update('largeCover', !prefs.largeCover)} />
         )}
         <ToggleChip check={false} on={prefs.showDividers} label={t('editor:toolbar.divider')} icon={<Minus />} onToggle={() => update('showDividers', !prefs.showDividers)} />
+        {pillar === 'journal' && trackersVisible && (
+          <ToggleChip check={false} on={prefs.showMood} label={t('trackers:labels.mood')} icon={<Smiley />} onToggle={() => update('showMood', !prefs.showMood)} />
+        )}
       </ChipSection>
       )}
 
       {/* ── ABOVE THE LIST: the cards over the rows, in the order they
           stand, all device-local like the layout ─────────────────── */}
-      {layout && (checkInCard || medicationCard || calendarRows) && (
+      {layout && ((trackersVisible && (checkInCard || medicationCard)) || calendarRows) && (
       <ChipSection title={t('listPrefs.aboveList')}>
-        {checkInCard && (
+        {trackersVisible && checkInCard && (
           <ToggleChip check={false} on={checkInCard.checked} label={t('dashboard.w.checkIn.name')} icon={<Pulse />} onToggle={() => checkInCard.onChange(!checkInCard.checked)} />
         )}
-        {medicationCard && (
+        {trackersVisible && medicationCard && (
           <ToggleChip check={false} on={medicationCard.checked} label={t('trackers:labels.medication')} icon={<Pill />} onToggle={() => medicationCard.onChange(!medicationCard.checked)} />
         )}
         {calendarRows && (
           <ToggleChip check={false} on={calendarShown} label={t('tagsRail.calendar')} icon={<Calendar />} onToggle={() => setJournalCalendarShown(!calendarShown)} />
         )}
-        {calendarRows && calendarShown && moodRow && (
+        {calendarRows && calendarShown && moodRow && trackersVisible && (
           <ToggleChip check={false} on={moodLook} label={t('listPrefs.chipMoods')} icon={<Smiley />} onToggle={() => setJournalCalendarMood(!moodLook)} />
         )}
       </ChipSection>
@@ -435,111 +451,6 @@ export function ListPrefsPopover({
 /* ────────────────────────────────────────────────────────────────
  * Sub-components
  * ──────────────────────────────────────────────────────────────── */
-
-export function SortRow({
-  label,
-  hint,
-  active,
-  dir,
-  onSelect,
-  onToggleDir,
-}: {
-  label: string;
-  /**
-   * One line under the label, shown only while the row is selected. The
-   * folder tree's Custom order needs it: no single word says "drag the
-   * folders around", and a label long enough to say it does not fit
-   * beside two one-word siblings.
-   */
-  hint?: string;
-  active: boolean;
-  dir: 'asc' | 'desc' | null;
-  onSelect: () => void;
-  onToggleDir: () => void;
-}) {
-  const { t } = useTranslation('shell');
-  return (
-    <>
-    <div className="flex items-center gap-2 py-1">
-      <button
-        type="button"
-        onClick={onSelect}
-        className={`flex items-center gap-1.5 flex-1 ${TOUCH_ROW} text-start group`}
-      >
-        <span
-          // 14 px, the size of the switch rows' icons, so both columns of labels start at one edge.
-          className={`shrink-0 w-3.5 h-3.5 rounded-full border-[1.5px] flex items-center justify-center transition ${
-            active
-              ? 'border-accent'
-              : 'border-pn-muted/50 group-hover:border-pn-muted'
-          }`}
-        >
-          {active && (
-            <span className="w-1.5 h-1.5 rounded-full bg-accent-fill" aria-hidden />
-          )}
-        </span>
-        <span className="text-body text-pn">
-          {label}
-        </span>
-      </button>
-      {active && dir && (
-        <HoverLabel label={dir === 'asc' ? t('listPrefs.ascending') : t('listPrefs.descending')} position="above">
-        <button
-          type="button"
-          onClick={onToggleDir}
-          aria-label={dir === 'asc' ? t('listPrefs.switchToDescending') : t('listPrefs.switchToAscending')}
-          // -my-1: the button keeps its 28 px target without making its row taller than a switch row.
-          className={`shrink-0 flex items-center gap-1 px-1.5 h-7 ${TOUCH_ROW} -my-1 rounded hover:bg-pn/5 transition`}
-        >
-          <span className="text-meta font-medium text-accent uppercase">{dir === 'asc' ? t('listPrefs.asc') : t('listPrefs.desc')}</span>
-          {dir === 'asc' ? (
-            <SortAscending className="text-accent" />
-          ) : (
-            <SortDescending className="text-accent" />
-          )}
-        </button>
-        </HoverLabel>
-      )}
-    </div>
-    {active && hint && (
-      <div className="ps-5 pb-1 -mt-0.5 text-small text-pn-muted">{hint}</div>
-    )}
-    </>
-  );
-}
-
-function ToggleRow({
-  label,
-  icon,
-  checked,
-  disabled,
-  description,
-  hint,
-  onChange,
-}: {
-  label: React.ReactNode;
-  icon?: React.ReactNode;
-  checked: boolean;
-  disabled?: boolean;
-  description?: string;
-  hint?: React.ReactNode;
-  onChange: (v: boolean) => void;
-}) {
-  return (
-    <Switch
-      label={label}
-      hint={hint}
-      icon={icon && <span className="inline-flex text-accent">{icon}</span>}
-      checked={checked}
-      disabled={disabled}
-      // Indented past the icon, so the hint lines up with the label it explains.
-      description={description && <span className="block ps-5">{description}</span>}
-      onChange={onChange}
-      className="gap-2 py-1 select-none"
-      labelClassName="flex items-center gap-1.5 text-body text-pn"
-    />
-  );
-}
 
 /** The heading of a section of this menu. */
 const EYEBROW = 'text-meta font-semibold tracking-wider text-pn-muted uppercase mb-1.5 mt-1';

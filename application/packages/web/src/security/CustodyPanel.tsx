@@ -280,110 +280,94 @@ export function CustodyPanel({ phrase, onReleaseCheckChange, onOpenConnectedAcco
         </p>
       )}
 
-      <>
-          {/* Always open. This setting existed but was unreachable,
-              which is the whole reason for #112; putting it behind a
-              disclosure click would reproduce that in miniature. */}
-          <CompareTiles
-            label={t('security:accountTabs.keyCustody')}
-            value={pick}
-            disabled={busy}
-            columnsAt="xl"
-            onChange={(mode) => {
-              setSelected(mode);
-              setDone(null);
-              resetRelease();
-              setError(null);
-            }}
-            tiles={(['custodial', 'self-custody'] as const).map((mode) => ({
-              value: mode,
-              title: mode === 'custodial' ? tAuth('custody.simpleTitle') : tAuth('custody.maxSecurityTitle'),
-              badge: current === mode ? { label: t('custody.current'), tone: 'neutral' } : undefined,
-              disabled: mode === 'custodial' && adoptionBlocked,
-              rows: ROWS.map((row) => ({
-                label: row.label,
-                text: mode === 'custodial' ? row.custodial : row.self,
-              })),
-            }))}
-          />
+      <CompareTiles
+        label={t('security:accountTabs.keyCustody')}
+        value={pick}
+        disabled={busy}
+        columnsAt="xl"
+        onChange={(mode) => {
+          setSelected(mode);
+          setDone(null);
+          resetRelease();
+          setError(null);
+        }}
+        tiles={(['custodial', 'self-custody'] as const).map((mode) => ({
+          value: mode,
+          title: mode === 'custodial' ? tAuth('custody.simpleTitle') : tAuth('custody.maxSecurityTitle'),
+          badge: current === mode ? { label: t('custody.current'), tone: 'neutral' } : undefined,
+          disabled: mode === 'custodial' && adoptionBlocked,
+          rows: ROWS.map((row) => ({
+            label: row.label,
+            text: mode === 'custodial' ? row.custodial : row.self,
+          })),
+        }))}
+      />
 
-          {changing && pick === 'self-custody' && (
+      {changing && pick === 'self-custody' && (
+        <>
+          <Callout tone="warning">
+            {t('custody.releaseWarning')}
+          </Callout>
+          {!releaseCheck ? (
+            <Button
+              icon={<Vault aria-hidden="true" />}
+              disabled={busy || !phraseReady}
+              onClick={() => { setReleaseCheck(true); onReleaseCheckChange(true); check.reset(); }}
+            >
+              {t('custody.checkSavedPhrase')}
+            </Button>
+          ) : (
             <>
-              <Callout tone="warning">
-                {t('custody.releaseWarning')}
-              </Callout>
-              {!releaseCheck ? (
-                <Button
-                  icon={<Vault aria-hidden="true" />}
-                  disabled={busy || !phraseReady}
-                  onClick={() => { setReleaseCheck(true); onReleaseCheckChange(true); check.reset(); }}
-                >
-                  {t('custody.checkSavedPhrase')}
-                </Button>
-              ) : (
-                <>
-                <p className={`${SETTINGS_HELP} leading-relaxed`}>{t('custody.hiddenChallengePrompt')}</p>
-                <PhraseWordCheck check={check} disabled={busy} onEdit={() => setError(null)} />
-                <button type="button" disabled={busy} className="text-body text-accent" onClick={resetRelease}>{t('common:actions.cancel')}</button>
-                </>
-              )}
+              <p className={`${SETTINGS_HELP} leading-relaxed`}>{t('custody.hiddenChallengePrompt')}</p>
+              <PhraseWordCheck check={check} disabled={busy} onEdit={() => setError(null)} />
+              <button type="button" disabled={busy} className="text-body text-accent" onClick={resetRelease}>{t('common:actions.cancel')}</button>
             </>
           )}
+        </>
+      )}
 
-          {error && (
-            <Callout tone="danger">
-              {error}
-            </Callout>
-          )}
+      {error && (
+        <Callout tone="danger">
+          {error}
+        </Callout>
+      )}
 
-          {/* No Cancel. With the section always open there is nothing
-              to cancel back to: re-picking the card marked Current
-              undoes the selection and disables this again.
+      <ButtonRow>
+        <Button
+          action="save"
+          variant="primary"
+          onClick={() => void handleConfirm()}
+          disabled={!canConfirm || busy}
+        >
+          {/* Neutral label until a different option is actually
+              picked. Naming the destructive direction while the
+              button is disabled and nothing is pending reads as a
+              threat rather than a description. The disk stays put
+              through all three: it marks the control, the label says
+              which way the save goes. */}
+          {busy
+            ? t('common:state.saving')
+            : !changing
+              ? t('common:actions.save')
+              : pick === 'custodial'
+                ? t('custody.adoptConfirm')
+                : t('custody.releaseConfirm')}
+        </Button>
+        <Button
+          icon={<Scales aria-hidden="true" />}
+          onClick={() => setLadderOpen((v) => !v)}
+          aria-expanded={ladderOpen}
+          aria-controls="pn-custody-ladder"
+        >
+          {tAuth('chooseMode.compareOptions')}
+          <CaretDown
+            aria-hidden="true"
+            className={`transition-transform ${ladderOpen ? 'rotate-180' : ''}`}
+          />
+        </Button>
+      </ButtonRow>
 
-              Two columns, and the second one is why: the sign-in card
-              offers this comparison before signup and nothing offered it
-              afterwards, so the one screen where a signed-in user can
-              actually act on it could not show it. Same component, same
-              strings - see PrivacyLadder.tsx. The row is @xl like the
-              cards above it, so the pane's width decides, not the
-              viewport's. */}
-          <ButtonRow>
-            <Button
-              action="save"
-              variant="primary"
-              onClick={() => void handleConfirm()}
-              disabled={!canConfirm || busy}
-            >
-              {/* Neutral label until a different option is actually
-                  picked. Naming the destructive direction while the
-                  button is disabled and nothing is pending reads as a
-                  threat rather than a description. The disk stays put
-                  through all three: it marks the control, the label says
-                  which way the save goes. */}
-              {busy
-                ? t('common:state.saving')
-                : !changing
-                  ? t('common:actions.save')
-                  : pick === 'custodial'
-                    ? t('custody.adoptConfirm')
-                    : t('custody.releaseConfirm')}
-            </Button>
-            <Button
-              icon={<Scales aria-hidden="true" />}
-              onClick={() => setLadderOpen((v) => !v)}
-              aria-expanded={ladderOpen}
-              aria-controls="pn-custody-ladder"
-            >
-              {tAuth('chooseMode.compareOptions')}
-              <CaretDown
-                aria-hidden="true"
-                className={`transition-transform ${ladderOpen ? 'rotate-180' : ''}`}
-              />
-            </Button>
-          </ButtonRow>
-
-          {ladderOpen && <PrivacyLadder id="pn-custody-ladder" />}
-      </>
+      {ladderOpen && <PrivacyLadder id="pn-custody-ladder" />}
     </div>
   );
 }

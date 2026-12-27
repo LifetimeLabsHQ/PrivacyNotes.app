@@ -23,6 +23,8 @@
  * exact document, and a copy inside the app must paste back unchanged.
  *
  */
+import { editorChannel } from './editorMergeGuard';
+import { createSha256HexHasher } from '@notes/shared/chunked-blob';
 import { Extension, type Editor } from '@tiptap/core';
 import { DOMSerializer, Fragment, Slice, type Node as ProseMirrorNode, type ResolvedPos, type Schema } from '@tiptap/pm/model';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
@@ -545,12 +547,49 @@ function copyPlainLinesAsText(view: EditorView, event: ClipboardEvent, cut: bool
  */
 const COPY_ATTR = 'data-pn-copy';
 
+// Compare the HTML ProseMirror receives, ignoring the browser's clipboard
+// envelope. A window shares only a fingerprint, never the copied note.
+function copyFingerprint(html: string): string {
+  const hash = createSha256HexHasher();
+  hash.update(new TextEncoder().encode(html.replace(/<!--(?:Start|End)Fragment-->/g, '').trim()));
+  return hash.digestHex();
+}
+
+function sendCopyFingerprint(channel: BroadcastChannel | null, fingerprint: string) {
+  try {
+    channel?.postMessage(fingerprint);
+  } catch {
+    // A closing channel cannot share the copy. Local paste still works.
+  }
+}
+
+let lastFormattedCopy: string | undefined;
+const copyChannel = editorChannel('privacynotes-formatted-copy');
+if (copyChannel) {
+  copyChannel.onmessage = ({ data }) => {
+    if (data === 'current') {
+      if (lastFormattedCopy) sendCopyFingerprint(copyChannel, lastFormattedCopy);
+    } else if (typeof data === 'string' && /^[a-f0-9]{64}$/.test(data)) lastFormattedCopy = data;
+  };
+  sendCopyFingerprint(copyChannel, 'current');
+}
+
+function ownsFormattedCopy(html: string): boolean {
+  if (!lastFormattedCopy || !html.includes(COPY_ATTR)) return false;
+  const body = new DOMParser().parseFromString(html, 'text/html').body;
+  // ProseMirror adds its slice metadata after the clipboard serializer runs.
+  body.querySelector('[data-pm-slice]')?.removeAttribute('data-pm-slice');
+  return copyFingerprint(body.innerHTML) === lastFormattedCopy;
+}
+
 /**
  * The views in which Pasted text: Plain text is handing its text to
  * ProseMirror, so the paste is placed by `placePlainPaste` and TipTap's paste
  * rules never read it.
  */
 const plainPasteRunning = new WeakMap<EditorView, boolean>();
+// The note-link transform rebuilds the slice before handlePaste runs.
+const plainPlacement = new WeakSet<EditorView>();
 
 /**
  * Settings > Editor > Pasted text: Plain text. Every paste from another app
@@ -589,7 +628,7 @@ function pasteAsPlainText(view: EditorView, event: ClipboardEvent): boolean {
  * over selected cells and a link pasted over a selection still take theirs.
  */
 function placePlainPaste(view: EditorView, slice: Slice): boolean {
-  if (!plainPasteRunning.get(view)) return false;
+  if (!plainPlacement.delete(view) && !plainPasteRunning.get(view)) return false;
   const single = slice.openStart === 0 && slice.openEnd === 0 && slice.content.childCount === 1 ? slice.content.firstChild : null;
   const tr = single ? view.state.tr.replaceSelectionWith(single, true) : view.state.tr.replaceSelection(slice);
   view.dispatch(tr.scrollIntoView().setMeta('paste', true));
@@ -616,6 +655,10 @@ function spacedClipboardSerializer(schema: Schema): DOMSerializer {
     if (spacing !== 'normal') joinParagraphLines(out as HTMLElement | DocumentFragment, true);
     styleCopiedParagraphs(out as HTMLElement | DocumentFragment, paragraphGapCss(spacing));
     for (const el of Array.from((out as HTMLElement | DocumentFragment).children)) el.setAttribute(COPY_ATTR, '');
+    const wrapper = out.ownerDocument!.createElement('div');
+    if (out.nodeType === Node.DOCUMENT_FRAGMENT_NODE) wrapper.append(out.cloneNode(true));
+    lastFormattedCopy = copyFingerprint(out.nodeType === Node.ELEMENT_NODE ? (out as HTMLElement).innerHTML : wrapper.innerHTML);
+    sendCopyFingerprint(copyChannel, lastFormattedCopy);
     return out;
   };
   return serializer;
@@ -649,7 +692,9 @@ export function copySelectionAs(ed: Editor, format: CopyFormat): void {
   const { from, to } = view.state.selection;
   let text = '';
   withCopyFormat(format, () => {
-    text = view.someProp('clipboardTextSerializer', (f) => f(view.state.selection.content(), view)) || '';
+    let slice = view.state.selection.content();
+    view.someProp('transformCopied', (transform) => { slice = transform(slice, view); });
+    text = view.someProp('clipboardTextSerializer', (f) => f(slice, view)) || '';
   });
   if (!text) text = view.state.doc.textBetween(from, to, '\n\n');
   // Ahead of the editor's own copy handler, which would add the HTML.
@@ -732,7 +777,7 @@ export const ClipboardSpacing = Extension.create({
   addProseMirrorPlugins() {
     // Which text path the paste in progress took. ProseMirror names it in
     // transformPastedText and forgets it by transformPasted.
-    let textPath: 'markdown' | 'lines' | null = null;
+    let textPath: 'markdown' | 'lines' | 'plain' | null = null;
     // Whether the paste is ProseMirror's own copy, which is the exact document
     // and keeps every break its author typed.
     let fromEditor = false;
@@ -773,14 +818,14 @@ export const ClipboardSpacing = Extension.create({
             textPath = null;
             fromEditor = html.includes('data-pm-slice');
             // Another app's colours, fonts and sizes go unless they are ours.
-            if (!fromEditor) html = keepPaletteStyles(html);
+            if (!ownsFormattedCopy(html)) html = keepPaletteStyles(html);
             const breaks = html.replace(/\u2029/g, '<br><br>').replace(/\u2028/g, '<br>');
             const text = pastedText;
             pastedText = undefined;
             return blankLinesInPastedHtml(splitCopiedLines(copiedParagraphsBack(breaks)), gapsWanted(view.state.selection.$from), text);
           },
           transformPastedText(raw, plain, view) {
-            textPath = plain ? null : 'markdown';
+            textPath = !plain ? 'markdown' : view.state.selection.$from.parent.type.spec.code ? null : 'plain';
             fromEditor = false;
             const text = appleSeparatorsAsNewlines(raw);
             if (plain) return text;
@@ -810,6 +855,8 @@ export const ClipboardSpacing = Extension.create({
               content = gapsAsBlankLines(content, view.state.schema);
             }
             const out = content === slice.content ? slice : new Slice(content, slice.openStart, slice.openEnd);
+            if (path === 'plain' || path === 'lines') plainPlacement.add(view);
+            else plainPlacement.delete(view);
             return !own && gapsWanted(view.state.selection.$from) ? breaksAsParagraphs(out, view.state.schema) : out;
           },
         },

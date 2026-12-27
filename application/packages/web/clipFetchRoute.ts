@@ -171,14 +171,15 @@ async function answer(request: Request, url: URL, env: ClipEnv): Promise<Respons
     subject = `account:${user}`;
   }
 
-  const raw = await readBody(request);
-  if (raw === null) return refuse(413, 'too-large');
-  let body: { url?: unknown; kind?: unknown };
+  let body: { url?: unknown; kind?: unknown } | null;
   try {
-    body = JSON.parse(raw);
-  } catch {
-    return refuse(400, 'bad-request');
+    body = JSON.parse(new TextDecoder().decode(await readCapped(request, MAX_REQUEST_BYTES)));
+  } catch (err) {
+    if (err instanceof ClipRefusal) return refuse(err.status, err.code, err.headers);
+    if (err instanceof SyntaxError) return refuse(400, 'bad-request');
+    throw err;
   }
+  if (body === null || typeof body !== 'object') return refuse(400, 'bad-request');
   const kind = body.kind === 'page' || body.kind === 'image' || body.kind === 'calendar' ? (body.kind as Kind) : null;
   if (!kind || typeof body.url !== 'string' || body.url.length > 4096) return refuse(400, 'bad-request');
 
@@ -215,32 +216,6 @@ async function answer(request: Request, url: URL, env: ClipEnv): Promise<Respons
 /** The request body is one small JSON object; anything larger is refused
  *  before it is read whole. */
 const MAX_REQUEST_BYTES = 8 * 1024;
-
-async function readBody(request: Request): Promise<string | null> {
-  const declared = Number(request.headers.get('Content-Length'));
-  if (Number.isFinite(declared) && declared > MAX_REQUEST_BYTES) return null;
-  const reader = request.body?.getReader();
-  if (!reader) return '';
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    size += value.byteLength;
-    if (size > MAX_REQUEST_BYTES) {
-      await reader.cancel();
-      return null;
-    }
-    chunks.push(value);
-  }
-  const all = new Uint8Array(size);
-  let at = 0;
-  for (const c of chunks) {
-    all.set(c, at);
-    at += c.byteLength;
-  }
-  return new TextDecoder().decode(all);
-}
 
 class ClipRefusal extends Error {
   constructor(
@@ -380,7 +355,7 @@ function accepts(kind: Kind, contentType: string): boolean {
   return kind === 'page' ? essence === 'text/html' || essence === 'application/xhtml+xml' : essence.startsWith('image/');
 }
 
-export async function readCapped(res: Response, limit: number): Promise<Uint8Array<ArrayBuffer>> {
+export async function readCapped(res: Request | Response, limit: number): Promise<Uint8Array<ArrayBuffer>> {
   const declared = Number(res.headers.get('Content-Length'));
   if (Number.isFinite(declared) && declared > limit) {
     await res.body?.cancel();
@@ -462,10 +437,11 @@ const KEY_RETRY_MS = 30_000;
 let keyFailedAt = 0;
 
 async function signingKey(base: string, kid: string): Promise<CryptoKey | null> {
-  const age = keyCache && keyCache.base === base ? Date.now() - keyCache.at : Infinity;
+  const cache = keyCache?.base === base ? keyCache : null;
+  const age = cache ? Date.now() - cache.at : Infinity;
   // An unknown key id fetches the keys again, at most once a minute, so a
   // made-up id cannot cost a download per request.
-  if ((age >= KEY_TTL_MS || (!keyCache!.keys.has(kid) && age >= 60_000)) && Date.now() - keyFailedAt >= KEY_RETRY_MS) {
+  if ((age >= KEY_TTL_MS || (age >= 60_000 && !cache?.keys.has(kid))) && Date.now() - keyFailedAt >= KEY_RETRY_MS) {
     let keys: Jwk[] | undefined;
     try {
       const res = await fetch(`${base}/auth/v1/.well-known/jwks.json`, { signal: AbortSignal.timeout(KEY_FETCH_MS) });
@@ -482,8 +458,9 @@ async function signingKey(base: string, kid: string): Promise<CryptoKey | null> 
       map.set(jwk.kid, await crypto.subtle.importKey('jwk', { kty, crv, x, y }, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']));
     }
     keyCache = { at: Date.now(), base, keys: map };
+    return map.get(kid) ?? null;
   }
-  return keyCache!.keys.get(kid) ?? null;
+  return cache?.keys.get(kid) ?? null;
 }
 
 function base64url(text: string): Uint8Array<ArrayBuffer> {

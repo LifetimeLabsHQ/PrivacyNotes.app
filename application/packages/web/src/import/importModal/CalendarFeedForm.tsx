@@ -6,7 +6,7 @@ import { CalendarPlus, FileArrowDown } from '../../icons';
 import { Button, Spinner, TextField } from '../../ui';
 import { calendarFeedUrl, downloadCalendarFeed } from '../calendarFeed';
 import { ClipError } from '../../clipDownload';
-import { sessionTokenOf } from '../../sessionToken';
+import { useDownloadToken } from '../../sessionToken';
 import { FEED_ERROR, SubscribedFeeds, useFeedSubscribe, type FeedsControl } from '../../calendarFeedUI';
 
 /** The Webcal form: a calendar address, either downloaded once and handed
@@ -16,7 +16,8 @@ import { FEED_ERROR, SubscribedFeeds, useFeedSubscribe, type FeedsControl } from
  *  address is never shown back in a message. */
 export function CalendarFeedForm({ onFile, feeds }: { onFile: (file: File) => void; feeds?: FeedsControl }) {
   const { t } = useTranslation('importExport');
-  const { supabase } = useAuth();
+  const { supabase, auth } = useAuth();
+  const token = useDownloadToken(supabase, auth.status === 'authenticated' ? auth.pubkey : '');
   const [address, setAddress] = useState('');
   const [importing, setImporting] = useState(false);
   const sub = useFeedSubscribe(feeds);
@@ -32,10 +33,11 @@ export function CalendarFeedForm({ onFile, feeds }: { onFile: (file: File) => vo
     setImporting(true);
     sub.setError(null);
     try {
-      const file = await downloadCalendarFeed(url, sessionTokenOf(supabase));
-      onFile(file);
+      const file = await downloadCalendarFeed(url, token);
+      if (token.current()) onFile(file);
     } catch (err) {
       sub.setError(t(FEED_ERROR[err instanceof ClipError ? err.reason : 'failed']));
+    } finally {
       setImporting(false);
     }
   }

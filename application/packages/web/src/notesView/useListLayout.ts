@@ -31,21 +31,21 @@ export function useListLayout(args: {
   }, []);
   // The layout choice is per device (viewMode.ts); the synced value is only
   // the start value for a device that never picked.
-  const [deviceViewMode, setDeviceViewMode] = useViewMode(userSettings.viewMode);
+  const [viewMode, setViewMode] = useViewMode(userSettings.viewMode);
   // A folder with its own settings has its own layout too, synced with them.
-  const viewMode = scopeEntry?.layout ?? deviceViewMode;
+  const scopedMode = scopeEntry?.layout ?? viewMode;
   const scopeRemembers = scopeEntry !== null;
-  const setViewMode = useCallback((next: typeof deviceViewMode) => {
-    if (!prefsScope || !scopeRemembers) { setDeviceViewMode(next); return; }
+  const setScopedMode = useCallback((next: typeof viewMode) => {
+    if (!prefsScope || !scopeRemembers) { setViewMode(next); return; }
     mutateSettings((prev) => {
       const entry = scopedPrefs(prev.scopedListPrefs, prefsScope);
       return entry ? { ...prev, scopedListPrefs: setScopedPrefs(prev.scopedListPrefs, prefsScope, { ...entry, layout: next }) } : prev;
     });
-  }, [prefsScope, scopeRemembers, setDeviceViewMode, mutateSettings]);
-  const viewModeCtx = useMemo(() => ({ mode: viewMode, set: setViewMode }), [viewMode, setViewMode]);
+  }, [prefsScope, scopeRemembers, setViewMode, mutateSettings]);
+  const viewModeCtx = useMemo(() => ({ mode: scopedMode, set: setScopedMode }), [scopedMode, setScopedMode]);
   const effectiveViewMode: 'list' | 'grid' =
-    viewMode === 'list' || viewMode === 'grid'
-      ? viewMode
+    scopedMode === 'list' || scopedMode === 'grid'
+      ? scopedMode
       : wideScreen
         ? 'grid'
         : 'list';
@@ -55,5 +55,6 @@ export function useListLayout(args: {
   // The Calendar agenda has no tile layout, so it always takes the list panes.
   // Home is always a grid of widgets.
   const gridMode = (effectiveViewMode === 'grid' || view === 'dashboard') && view !== 'calendar';
+  // General Settings edits the device even while the menu edits a remembered folder or tag.
   return { viewMode, setViewMode, viewModeCtx, effectiveViewMode, gridMode };
 }

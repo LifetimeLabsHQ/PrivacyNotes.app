@@ -4,6 +4,7 @@
  * older client hide the suffix. List rows read this half: no editor code.
  */
 import { FILE_REF_PREFIX, IMAGE_REF_PREFIX } from './mediaRefs';
+import { allowedImageSource } from './markdownFolder/assetSource';
 import { isSameOriginPath } from './sameOriginPath';
 
 /** A new cover shows its middle. */
@@ -51,6 +52,6 @@ export function coverOfBody(body: string): NoteCover | null {
   const y = coverYOfSuffix(m[2] ?? '');
   if (y === null) return null;
   const src = m[1]!.replace(/\\([!-/:-@[-`{-~])/g, '$1');
-  if (!src.startsWith(IMAGE_REF_PREFIX) && !src.startsWith(FILE_REF_PREFIX) && !isSameOriginPath(src)) return null;
+  if (!src.startsWith(IMAGE_REF_PREFIX) && !src.startsWith(FILE_REF_PREFIX) && (!isSameOriginPath(src) || !allowedImageSource(src))) return null;
   return { src, y };
 }

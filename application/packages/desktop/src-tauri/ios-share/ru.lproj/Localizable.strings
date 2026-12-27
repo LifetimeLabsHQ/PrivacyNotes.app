@@ -1,6 +1,8 @@
 "saved" = "Сохранено в PrivacyNotes";
 "failed" = "Не удалось сохранить в PrivacyNotes";
-"tooLarge" = "Слишком большой. Максимум {{limit}} МБ на файл.";
+"tooLarge" = "На вашем тарифе доступно до {{limit}} МБ на файл.";
+"shareLimit" = "Отправляйте до 5 МБ на файл на бесплатном тарифе или до 100 МБ в Pro. Для более крупного файла в Pro откройте «Файлы» в PrivacyNotes и проверьте лимит загрузки перед нажатием «+» (Загрузить).";
+"partial" = "Сохранено {{saved}} из {{total}}. Эти элементы пропущены.";
 "save" = "Сохранить";
 "cancel" = "Отмена";
 "note" = "Заметка";
@@ -16,9 +18,11 @@
 "taskList" = "Список задач";
 "quickTasks" = "Quick Tasks";
 "titlePlaceholder" = "Заголовок (необязательно)";
-"notePlaceholder" = "Добавить заметку...";
+"notePlaceholder" = "Добавьте заметку...";
 "taskPlaceholder" = "Задача...";
 "journalHint" = "Добавляется в сегодняшнюю запись в дневнике.";
 "addTagPlaceholder" = "Добавьте тег…";
 "photoCount" = "Фото: {{count}}";
-"fileCount" = "{{count}} файла";
+"fileCount" = "Файлов: {{count}}";
+"chooseTask" = "Выбрать в PrivacyNotes";
+"pendingTask" = "Откройте PrivacyNotes, чтобы завершить сохранение этой задачи.";

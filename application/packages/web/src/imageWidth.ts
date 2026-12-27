@@ -11,7 +11,7 @@ export const IMAGE_WIDTH_MAX = 100;
  * it is not a number. Every reader of a stored or typed width goes through
  * here, so no path keeps a value the bar cannot show.
  */
-export function clampImageWidth(raw: number): number | null {
-  if (!Number.isFinite(raw)) return null;
+export function clampImageWidth(raw: number | null | undefined): number | null {
+  if (typeof raw !== 'number' || !Number.isFinite(raw)) return null;
   return Math.min(IMAGE_WIDTH_MAX, Math.max(IMAGE_WIDTH_MIN, Math.round(raw)));
 }

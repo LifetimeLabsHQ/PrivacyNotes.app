@@ -8,19 +8,22 @@ import {
   recoilCheckbox,
   type EffectContext,
 } from './engine';
+import { accents, fitRise, smoothStep } from './motion';
 
 export function playMusicAudioEffect(id: CheckboxEffectId, ctx: EffectContext): void {
+  const fx = accents(ctx);
   const { x, y, opts, rowWidth, maxSpan, light } = ctx;
 
   if (id === 'music') {
+    const lift = fitRise(ctx, 18, 28);
     const span = Math.max(28, Math.min(rowWidth - 8, 220));
     // Flowing curved 5-line musical staff ribbon unfurling from the checkbox
     addP({
-      life: 1.05,
+      life: 1.21,
       draw(c, _p, t) {
         const unfurl = Math.min(1, t / 0.36);
-        const alpha = t < 0.72 ? 0.55 : (1 - t) / 0.28 * 0.55;
-        c.globalAlpha = alpha;
+        const alpha = smoothStep(1 - t, 0.28) * 0.55;
+        c.globalAlpha = smoothStep(t, 0.15) * alpha;
         c.strokeStyle = light ? '#4f46e5' : '#a5b4fc';
         c.lineWidth = 0.75;
         for (let line = -2; line <= 2; line++) {
@@ -38,7 +41,9 @@ export function playMusicAudioEffect(id: CheckboxEffectId, ctx: EffectContext): 
       },
     });
     // Colorful beamed & flagged notes dancing along the melody wave
-    const noteCols = ['#e03131', '#f08c00', '#2b8a3e', '#1971c2', '#7048e8', '#d6336c'];
+    const noteCols = light
+      ? ['#d12b43', '#c56b03', '#238256', '#1971c2', '#7048e8', '#d6336c']
+      : ['#ff8193', '#ffd277', '#71e3ac', '#78cdff', '#b7a2ff', '#ff91c7'];
     for (let i = 0; i < 6; i++) {
       const col = noteCols[i % noteCols.length]!;
       const targetX = 14 + (i / 5.5) * (span - 8);
@@ -51,11 +56,11 @@ export function playMusicAudioEffect(id: CheckboxEffectId, ctx: EffectContext): 
         update(p, _dt, t) {
           const ease = 1 - Math.pow(1 - Math.min(1, t * 1.45), 2.2);
           p.x = x + targetX * ease + Math.sin(ph + t * 5) * 3;
-          p.y = y - 10 + Math.sin((targetX / span) * Math.PI * 1.6 - t * 3) * 6 - t * 18;
+          p.y = y - 10 + Math.sin((targetX / span) * Math.PI * 1.6 - t * 3) * 6 - t * lift;
         },
         draw(c, p, t) {
-          const pop = t < 0.16 ? 0.4 + 0.6 * (t / 0.16) : 1;
-          c.globalAlpha = t < 0.7 ? 0.96 : (1 - t) / 0.3;
+          const pop = smoothStep(t, 0.15) * (1 + 0.13 * Math.sin(t * 12) * (1 - t));
+          c.globalAlpha = smoothStep(1 - t, 0.3) * 0.96;
           c.translate(p.x!, p.y!);
           c.scale(pop, pop);
           c.rotate(Math.sin(t * 9 + ph) * 0.14);
@@ -93,6 +98,7 @@ export function playMusicAudioEffect(id: CheckboxEffectId, ctx: EffectContext): 
   }
 
   if (id === 'vinyl') {
+    fx.arc('graphite', 0.28, 0.56, x, y - 8, 16, 16, 2.3, 3.1);
     const lc = pick(['#e03131', '#f59f00', '#3b82f6', '#d6336c']);
     addP({
       life: 1.02,
@@ -100,13 +106,13 @@ export function playMusicAudioEffect(id: CheckboxEffectId, ctx: EffectContext): 
         const pop = Math.min(1, t / 0.18);
         const r = 18.5 * pop;
         const cy = y - 10 * Math.sin(Math.min(1, t * 1.4) * Math.PI * 0.5);
-        c.globalAlpha = t < 0.76 ? 0.98 : (1 - t) / 0.24;
+        c.globalAlpha = smoothStep(1 - t, 0.24) * 0.98;
         c.save();
         c.translate(x, cy);
 
         // Spinning vinyl disc
         c.save();
-        c.rotate(t * Math.PI * 6);
+        c.rotate((t - 0.15 * t * t) * Math.PI * 6);
         const dg = c.createRadialGradient(0, 0, r * 0.25, 0, 0, r);
         dg.addColorStop(0, '#27272a');
         dg.addColorStop(0.6, '#18181b');
@@ -181,10 +187,10 @@ export function playMusicAudioEffect(id: CheckboxEffectId, ctx: EffectContext): 
     addP({
       life: 0.92,
       draw(c, _p, t) {
-        const damp = Math.sin(t * Math.PI);
+        const damp = Math.sin(t * Math.PI) * (0.86 + 0.14 * Math.cos(t * Math.PI * 8));
         c.globalAlpha = Math.min(1, damp * 1.35);
         // Subtle glowing equalizer bars pulsing underneath
-        const bars = 14;
+        const bars = Math.max(5, Math.min(26, Math.round(span / 6)));
         for (let b = 0; b < bars; b++) {
           const f = (b + 0.5) / bars;
           const bx = x + 10 + span * f;
@@ -196,8 +202,8 @@ export function playMusicAudioEffect(id: CheckboxEffectId, ctx: EffectContext): 
         }
         // Dual phase-shifted vibrant harmonic oscilloscope waves
         const layers = [
-          { col: '#a855f7', lw: 3.0, amp: 11, freq: 20, speed: 24, phase: 0.8 },
-          { col: '#38bdf8', lw: 2.2, amp: 9.5, freq: 24, speed: 30, phase: 0 },
+          { col: light ? '#8633cb' : '#c084fc', lw: 3.0, amp: 11, freq: 20, speed: 24, phase: 0.8 },
+          { col: light ? '#007fae' : '#38bdf8', lw: 2.5, amp: 9.5, freq: 24, speed: 30, phase: 0 },
           { col: '#ffffff', lw: 0.9, amp: 9.5, freq: 24, speed: 30, phase: 0 },
         ] as const;
         for (const l of layers) {
@@ -205,8 +211,8 @@ export function playMusicAudioEffect(id: CheckboxEffectId, ctx: EffectContext): 
           c.lineWidth = l.lw;
           c.lineCap = 'round';
           c.beginPath();
-          for (let i = 0; i <= 44; i++) {
-            const f = i / 44;
+          for (let i = 0; i <= 72; i++) {
+            const f = i / 72;
             const wx = x + 10 + span * f;
             const wy = y + Math.sin(f * l.freq - t * l.speed + l.phase) * l.amp * Math.sin(f * Math.PI) * damp;
             if (i === 0) c.moveTo(wx, wy);
@@ -220,14 +226,16 @@ export function playMusicAudioEffect(id: CheckboxEffectId, ctx: EffectContext): 
   }
 
   if (id === 'chime') {
-    const bellY = y - 14;
+    const bellY = y - ctx.rim - 13;
+    const aboveArcs = Math.max(0, ctx.spaceAbove - ctx.rim - 10);
+    const fit = Math.min(1, ctx.maxRadius / 45, aboveArcs / (45 * Math.sin(0.65)));
     // Swinging gleaming golden brass bell ringing over the checkbox!
     addP({
       life: 0.96,
       draw(c, _p, t) {
         const pop = Math.min(1, t / 0.16);
-        const swing = Math.sin(t * 28) * 0.36 * (1 - t * 0.72);
-        const alpha = t < 0.74 ? 1 : (1 - t) / 0.26;
+        const swing = Math.sin(t * 28) * 0.46 * Math.exp(-2.2 * t);
+        const alpha = smoothStep(1 - t, 0.26);
         c.globalAlpha = alpha;
         c.save();
         c.translate(x, bellY);
@@ -275,10 +283,10 @@ export function playMusicAudioEffect(id: CheckboxEffectId, ctx: EffectContext): 
     for (let r = 0; r < 3; r++) {
       addP({
         life: 0.62 + r * 0.1,
-        delay: r * 0.1,
+        delay: 0.05 + r * 0.108,
         draw(c, _p, t) {
-          const rad = 11 + (18 + r * 8) * (1 - Math.pow(1 - t, 2.5));
-          c.globalAlpha = (1 - t) * 0.88;
+          const rad = (11 + (18 + r * 8) * (1 - Math.pow(1 - t, 2.5))) * fit;
+          c.globalAlpha = smoothStep(t, 0.1) * ((1 - t) * 0.88);
           c.strokeStyle = light ? '#f59f00' : '#ffe066';
           c.lineWidth = 2.1 * (1 - t * 0.5);
           c.lineCap = 'round';
@@ -300,10 +308,10 @@ export function playMusicAudioEffect(id: CheckboxEffectId, ctx: EffectContext): 
     addP({
       life: 0.82,
       draw(c, _p, t) {
-        const thump = Math.abs(Math.sin(t * 22)) * (1 - t * 0.6);
+        const thump = Math.sin(t * 16) ** 2 * (1 - t * 0.6);
         const r = 12.5 + thump * 3.8;
-        const alpha = t < 0.72 ? 0.96 : (1 - t) / 0.28;
-        c.globalAlpha = alpha;
+        const alpha = smoothStep(1 - t, 0.28) * 0.96;
+        c.globalAlpha = smoothStep(t, 0.09) * alpha;
         c.save();
         c.translate(x, y);
         // Speaker outer chassis + rubber surround
@@ -332,14 +340,15 @@ export function playMusicAudioEffect(id: CheckboxEffectId, ctx: EffectContext): 
     });
     for (let r = 0; r < 3; r++) {
       addP({
-        life: 0.56,
-        delay: r * 0.09,
+        life: 0.46,
+        delay: 0.035 + r * 0.16,
         draw(c, _p, t) {
-          c.globalAlpha = (1 - t) * (0.92 - r * 0.18);
+          c.globalAlpha = smoothStep(t, 0.09) * ((1 - t) * (0.92 - r * 0.18));
           c.strokeStyle = r === 0 ? '#ec4899' : r === 1 ? '#a855f7' : '#38bdf8';
           c.lineWidth = (4.6 - r * 1.1) * (1 - t * 0.65);
           c.beginPath();
-          c.arc(x, y, 12 + (38 + r * 10) * (1 - Math.pow(1 - t, 2.5)), 0, Math.PI * 2);
+          const radius = 12 + (38 + r * 10) * (1 - (1 - t) ** 2.5);
+          c.arc(x, y, radius * Math.min(1, ctx.maxRadius / 70), 0, Math.PI * 2);
           c.stroke();
         },
       });
@@ -350,19 +359,24 @@ export function playMusicAudioEffect(id: CheckboxEffectId, ctx: EffectContext): 
   // Neon equalizer: live multi-band glowing LED spectrum analyzer dancing across the entire task text with floating peak-hold caps!
   if (id === 'neonEqualizer') {
     recoilCheckbox(opts.boxEl);
-    const span = Math.max(48, Math.min(rowWidth, 240));
-    const bands = Math.max(8, Math.min(18, Math.round(span / 11)));
+    const start = x + ctx.textStart;
+    const span = Math.max(28, Math.min(rowWidth - ctx.textStart, 240));
+    const bands = Math.max(5, Math.min(18, Math.round(span / 10)));
     const phases = Array.from({ length: bands }, (_, i) => i * 0.73 + rnd(0, 1.2));
     const freqs = Array.from({ length: bands }, (_, i) => 11 + (i % 5) * 3.4);
     const peaks = Array.from({ length: bands }, () => 0);
+    const holdUntil = peaks.slice();
+    let lastAge = 0;
 
     addP({
       life: 1.08,
-      draw(c, _p, t) {
-        const env = t < 0.14 ? t / 0.14 : t < 0.78 ? 1 : Math.max(0, (1 - t) / 0.22);
+      draw(c, p, t) {
+        const env = smoothStep(t, 0.14) * smoothStep(1 - t, 0.22);
+        const decay = (p.age - lastAge) * 9.6;
+        lastAge = p.age;
         const baseY = y + 8;
         const barStep = span / bands;
-        const barW = Math.max(3.6, barStep - 2.4);
+        const barW = barStep - Math.min(2.4, barStep * 0.24);
         const maxSegs = 8;
         const segH = 2.3;
         const segGap = 1.15;
@@ -373,20 +387,24 @@ export function playMusicAudioEffect(id: CheckboxEffectId, ctx: EffectContext): 
         // Subtle dark reflective equalizer rail along the base so neon pops cleanly in light & dark themes
         c.fillStyle = light ? 'rgba(15, 23, 42, 0.16)' : 'rgba(15, 23, 42, 0.45)';
         c.beginPath();
-        c.roundRect(x + 4, baseY - 1.2, span + 2, 3.0, 1.4);
+        c.roundRect(start - 2, baseY - 1.2, span + 2, 3.0, 1.4);
         c.fill();
 
         for (let b = 0; b < bands; b++) {
           const f = (b + 0.5) / bands;
-          const bx = x + 6 + b * barStep;
+          const bx = start + b * barStep;
           const bell = 0.52 + 0.48 * Math.sin(f * Math.PI);
           const wave = 0.5 + 0.5 * Math.sin(t * freqs[b]! + phases[b]!);
           const beat = 0.65 + 0.35 * Math.abs(Math.sin(t * 16 - f * 4));
-          const level = Math.max(0.12, Math.min(1, wave * beat * bell * (t < 0.8 ? 1 : env)));
+          const level = Math.max(0.12, Math.min(1, wave * beat * bell * smoothStep(t - f * 0.09, 0.11) * env));
           const lit = Math.max(1, Math.round(level * maxSegs));
 
-          if (lit > peaks[b]!) peaks[b] = lit;
-          else peaks[b] = Math.max(lit, peaks[b]! - 0.08);
+          if (lit >= peaks[b]!) {
+            peaks[b] = lit;
+            holdUntil[b] = p.age + 0.065;
+          } else if (p.age > holdUntil[b]!) {
+            peaks[b] = Math.max(lit, peaks[b]! - decay);
+          }
 
           for (let s = 0; s < lit; s++) {
             const sy = baseY - (s + 1) * (segH + segGap);
@@ -418,6 +436,7 @@ export function playMusicAudioEffect(id: CheckboxEffectId, ctx: EffectContext): 
 
   // Electric guitar shred: 6 metallic strings stretching across the task text plucked into vibrating standing waves with electric lightning arcs!
   if (id === 'guitarShred') {
+    fx.sweep('gold', 0.02, 0.32, [x + 16, y - 13], [x + 32, y], [x + 16, y + 13], 2.3);
     recoilCheckbox(opts.boxEl);
     shakeElement(opts.rowEl);
     const span = Math.max(54, Math.min(rowWidth, 240));
@@ -427,7 +446,7 @@ export function playMusicAudioEffect(id: CheckboxEffectId, ctx: EffectContext): 
     addP({
       life: 1.06,
       draw(c, _p, t) {
-        const env = t < 0.12 ? t / 0.12 : t < 0.78 ? 1 : Math.max(0, (1 - t) / 0.22);
+        const env = smoothStep(t, 0.12) * smoothStep(1 - t, 0.22);
         const startX = x + 4;
         const endX = x + span;
 
@@ -461,23 +480,6 @@ export function playMusicAudioEffect(id: CheckboxEffectId, ctx: EffectContext): 
           const amp = (4.2 - s * 0.25) * damp;
           const lw = 0.75 + s * 0.16;
 
-          // Subtle electric cyan vibration aura on freshly struck strings
-          if (damp > 0.22) {
-            c.strokeStyle = s % 2 === 0 ? 'rgba(56, 189, 248, 0.55)' : 'rgba(236, 72, 153, 0.5)';
-            c.lineWidth = lw + 2.4;
-            c.beginPath();
-            for (let i = 0; i <= 26; i++) {
-              const f = i / 26;
-              const sx = startX + (endX - startX) * f;
-              const wy = sy0 + Math.sin(f * Math.PI * (1 + (s % 2))) * Math.sin(st * freq) * amp;
-              if (i === 0) c.moveTo(sx, wy);
-              else c.lineTo(sx, wy);
-            }
-            c.stroke();
-          }
-
-          c.strokeStyle = light && s < 3 ? '#475569' : stringCols[s]!;
-          c.lineWidth = lw;
           c.beginPath();
           for (let i = 0; i <= 26; i++) {
             const f = i / 26;
@@ -486,6 +488,16 @@ export function playMusicAudioEffect(id: CheckboxEffectId, ctx: EffectContext): 
             if (i === 0) c.moveTo(sx, wy);
             else c.lineTo(sx, wy);
           }
+
+          // Subtle electric cyan vibration aura on freshly struck strings
+          if (damp > 0.22) {
+            c.strokeStyle = s % 2 === 0 ? 'rgba(56, 189, 248, 0.55)' : 'rgba(236, 72, 153, 0.5)';
+            c.lineWidth = lw + 2.4;
+            c.stroke();
+          }
+
+          c.strokeStyle = light && s < 3 ? '#475569' : stringCols[s]!;
+          c.lineWidth = lw;
           c.stroke();
         }
 
@@ -513,7 +525,7 @@ export function playMusicAudioEffect(id: CheckboxEffectId, ctx: EffectContext): 
         // Jagged branching electric power-chord lightning crackle arcing organically along the vibrating strings
         if (t > 0.12 && t < 0.74) {
           const lt = (t - 0.12) / 0.62;
-          const boltAlpha = Math.sin(lt * Math.PI) * (0.68 + 0.32 * Math.sin(t * 68));
+          const boltAlpha = Math.sin(lt * Math.PI) * (0.81 + 0.19 * Math.sin(t * 32));
           const seed = Math.floor(t * 16);
           const jitterPts: [number, number][] = [];
           const bolts = 14;
@@ -574,10 +586,10 @@ export function playMusicAudioEffect(id: CheckboxEffectId, ctx: EffectContext): 
       draw(c, _p, t) {
         const pop = Math.min(1, t / 0.16);
         const unspool = Math.min(1, t / 0.42);
-        const alpha = t < 0.78 ? 1 : Math.max(0, (1 - t) / 0.22);
+        const alpha = smoothStep(1 - t, 0.22);
 
         c.save();
-        c.globalAlpha = alpha;
+        c.globalAlpha = smoothStep(t, 0.1) * alpha;
 
         // Glossy unspooling dark magnetic tape ribbon billowing gracefully across the task text
         const tapeLen = Math.max(6, span * (1 - Math.pow(1 - unspool, 2.2)));
@@ -590,7 +602,7 @@ export function playMusicAudioEffect(id: CheckboxEffectId, ctx: EffectContext): 
           const f = i / steps;
           const tx = x + 10 + f * tapeLen;
           const loop = Math.sin(f * Math.PI * 2.6 - t * 6.5) * (6.5 + Math.sin(f * Math.PI) * 5.5);
-          const ty = y + 3 + loop;
+          const ty = y + 3 + loop * smoothStep(f, 0.25) * smoothStep(t, 0.18);
           if (i === 0) c.moveTo(tx, ty);
           else c.lineTo(tx, ty);
         }
@@ -632,11 +644,11 @@ export function playMusicAudioEffect(id: CheckboxEffectId, ctx: EffectContext): 
         c.fill();
 
         // Twin rotating 6-tooth white cassette spools!
-        const spin = t * Math.PI * 7;
+        const spin = (1 - (1 - t) ** 2) * Math.PI * 5;
         for (const sx of [-5.6, 5.6]) {
           c.save();
           c.translate(sx, 0.2);
-          c.rotate(spin);
+          c.rotate(spin * (sx < 0 ? 0.86 + t * 0.18 : 1.09 - t * 0.14));
           c.fillStyle = '#f8fafc';
           c.beginPath();
           c.arc(0, 0, 2.3, 0, Math.PI * 2);
@@ -699,12 +711,14 @@ export function playMusicAudioEffect(id: CheckboxEffectId, ctx: EffectContext): 
     // Sit cleanly after the text end when room allows, and clamp inside the viewport on edge-hugging narrow lines.
     const boxX = x + Math.min(span + 10, Math.max(24, maxSpan - 12));
 
+    fx.fan('rose', 0.48, x - 4, y, Math.PI, 1.8, 16);
+    fx.fan('ice', 0.66, x - 4, y, Math.PI, 1.4, 12);
     addP({
       life: 1.08,
       draw(c, _p, t) {
         const pop = Math.min(1, t / 0.14);
         const thump = Math.pow(Math.abs(Math.sin(t * 19)), 2.2) * (1 - t * 0.45);
-        const alpha = t < 0.78 ? 1 : Math.max(0, (1 - t) / 0.22);
+        const alpha = smoothStep(1 - t, 0.22);
 
         c.save();
         c.globalAlpha = alpha;
@@ -712,7 +726,8 @@ export function playMusicAudioEffect(id: CheckboxEffectId, ctx: EffectContext): 
         // Rhythmic neon soundwave arcs sweeping backward from the boombox across the task text toward the checkbox
         const travel = Math.max(20, boxX - 16 - x);
         for (let w = 0; w < 4; w++) {
-          const wt = (t * 2.4 + w * 0.25) % 1;
+          const wt = (t - 0.08 - w * Math.PI / 19) / 0.42;
+          if (wt <= 0 || wt >= 1) continue;
           const wx = boxX - 16 - wt * travel;
           c.save();
           c.globalAlpha = alpha * Math.sin(wt * Math.PI) * 0.86;

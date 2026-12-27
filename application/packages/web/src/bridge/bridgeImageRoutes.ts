@@ -5,6 +5,7 @@ import {
   asString,
   BLOB_SCHEME_RE,
   BridgeError,
+  finishNoteAccess,
   CONTROL_CHARS_RE,
   utf8Bytes,
   writeBridgeNoteBody,
@@ -18,7 +19,6 @@ import {
   BRIDGE_MAX_IMAGE_PIXELS,
 } from './bridgeLimits';
 import { allowedFolderIds, usableNote, type BridgeRoute } from './bridgePolicy';
-import { appendBridgeLog } from './bridgeStore';
 
 const isImageUuid = (s: string): boolean => UUID_SHAPE.test(s.toLowerCase());
 const IMAGE_PREFIX = 'pn:img/';
@@ -61,6 +61,16 @@ function buildAttachBody(existingBody: string, imgMd: string): string {
   return existingBody.trim().length === 0 ? imgMd : `${existingBody.replace(/\s+$/, '')}\n\n${imgMd}`;
 }
 
+async function currentImageNote(
+  ctx: CallCtx, noteId: string, imageId: string, extract: typeof import('@notes/clipper').extractLiveImages,
+): Promise<LocalNote> {
+  const row = await db.notes.get(noteId);
+  const { settings, app } = await ctx.host.livePolicy(ctx.req);
+  if (!row || !usableNote(row, settings, app.folders, app.protectedViews ?? []) ||
+    !extract(row.body).some((img) => img.id === imageId)) throw new BridgeError('not_found');
+  return row;
+}
+
 export const BRIDGE_IMAGE_ROUTES: readonly BridgeRoute<CallCtx>[] = [
   {
     method: 'notes.readImage',
@@ -97,7 +107,13 @@ export const BRIDGE_IMAGE_ROUTES: readonly BridgeRoute<CallCtx>[] = [
       if (!mimeType) throw new BridgeError('not_found');
 
       const data = encodeBase64Chunked(bytes);
-      await ctx.host.logAction(ctx, 'notes.readImage', [row.id], 'ok', 1);
+      await db.transaction('rw', db.notes, db.kv, async () => {
+        const current = await currentImageNote(ctx, noteId, normalizedImageId, extractLiveImages);
+        await finishNoteAccess(ctx, [current]);
+      });
+      ctx.host.cb.onActivity?.();
+      await db.transaction('r', db.notes, db.kv, () =>
+        currentImageNote(ctx, noteId, normalizedImageId, extractLiveImages));
       return {
         noteId: row.id,
         imageId: normalizedImageId,
@@ -109,7 +125,7 @@ export const BRIDGE_IMAGE_ROUTES: readonly BridgeRoute<CallCtx>[] = [
   },
   {
     method: 'notes.attachImage',
-    needs: 'pictures',
+    needs: 'attach',
     handler: async (params, ctx) => {
       ctx.host.checkWriteRate(ctx.now, 1);
       ctx.host.checkImageRate(ctx.now, 1);
@@ -150,7 +166,7 @@ export const BRIDGE_IMAGE_ROUTES: readonly BridgeRoute<CallCtx>[] = [
       }
       if (preRow.locked === 1) throw new BridgeError('read_only');
 
-      const { attachKeeps } = await import('@notes/clipper');
+      const { attachKeeps, extractLiveImages } = await import('@notes/clipper');
       const placeholderMd = `![${safeAlt}](${PLACEHOLDER_IMAGE_REF})`;
       const candidateBody = buildAttachBody(preRow.body, placeholderMd);
       if (utf8Bytes(candidateBody) > BRIDGE_MAX_BODY_BYTES) throw new BridgeError('too_large');
@@ -212,7 +228,8 @@ export const BRIDGE_IMAGE_ROUTES: readonly BridgeRoute<CallCtx>[] = [
 
       await db.transaction('rw', db.notes, db.replacedCopies, db.kv, async () => {
         const row = await db.notes.get(noteId);
-        if (!row || !usableNote(row, ctx.settings, ctx.app.folders, protectedViews, allowed)) {
+        const { settings, app } = await ctx.host.livePolicy(ctx.req);
+        if (!row || !usableNote(row, settings, app.folders, app.protectedViews ?? [])) {
           throw new BridgeError('not_found');
         }
         if (ctx.host.cb.openNoteIds().has(noteId) || ctx.host.cb.hasBufferedTyping(noteId)) {
@@ -226,18 +243,14 @@ export const BRIDGE_IMAGE_ROUTES: readonly BridgeRoute<CallCtx>[] = [
 
         beforeRow = { ...row };
         nextRev = await writeBridgeNoteBody(ctx.host.cb.account, row, nextBody, ctx.now);
-        await appendBridgeLog(ctx.host.cb.account, {
-          at: new Date(ctx.now).toISOString(),
-          method: 'notes.attachImage',
-          ids: [noteId],
-          outcome: 'ok',
-          client: ctx.req.client,
-        });
+        await finishNoteAccess(ctx, [row]);
       });
 
-      ctx.host.recordWriteRate(ctx.now, 1);
+      ctx.host.recordCommittedWrite(ctx);
       ctx.host.cb.recordEdit(noteId, beforeRow, nextBody);
       await ctx.host.afterWrite();
+      await db.transaction('r', db.notes, db.kv, () =>
+        currentImageNote(ctx, noteId, normalizedUuid, extractLiveImages));
       return {
         noteId,
         imageId: normalizedUuid,

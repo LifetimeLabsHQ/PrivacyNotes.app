@@ -5,7 +5,7 @@
  */
 import { VaultFormActions } from './ui/VaultFormActions';
 import { Callout } from './ui/feedback';
-import { DashedAddButton, MenuSelect, PinProtectToggle, type MenuSelectOption } from './ui';
+import { DashedAddButton, MenuSelect, type MenuSelectOption } from './ui';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { VaultExpiryFields } from './VaultExpiryFields';
 import { VaultAddBar, type VaultAddChip } from './VaultAddBar';
@@ -15,11 +15,10 @@ import { intlLocale } from './languages';
 import { useWeekStart } from './MonthGrid';
 import { type VaultDayAlert } from './vaultExpiry';
 import { useTranslation } from 'react-i18next';
-import { hasPin } from './pin';
 import { ArrowUUpLeft, Briefcase, GenderIntersex, Heart, NotePencil, Palette, Paperclip, PencilSimple, Question, Buildings, Calendar, Envelope, Globe, MapPin, Password, Phone, Quotes, Tag, User, UserCircle } from './icons';
 import { HoverLabel } from './HoverLabel';
 import { useCopyToClipboard } from './clipboard';
-import { FIELD_CLASS, FieldLabel, GroupHeading, NO_TEXT_ASSIST } from './formFields';
+import { FIELD_CLASS, FieldLabel, GroupHeading, NO_TEXT_ASSIST, VAULT_MAX } from './formFields';
 import { NotesField } from './NotesField';
 import { PasswordGeneratorModal } from './PasswordGenerator';
 import { CustomFieldList } from './CustomFieldEditor';
@@ -47,12 +46,17 @@ import { MENU_MAX_HEIGHT } from './ui/MenuSelect';
 import { CountryFlag } from './persona/flags';
 import { writtenRecent } from './persona/recentWritten';
 import { usePersonaLinks } from './personaLinksContext';
+import { useSharedSpacesContext } from './collab/SharedSpacesContext';
+import { neutralSharedPwGen } from './passwordGen';
 
 /** What a roll reads: the generator settings as they are now (an alias set
- *  from the hint counts at once), the word list, and today. */
-function rollContext(country = 'US'): RollContext {
+ *  from the hint counts at once), the word list, and today. Shared Spaces
+ *  strip personal email aliases so generated Personas stay neutral. */
+function rollContext(country = 'US', shared = false): RollContext {
   const code = (country || 'US').toUpperCase();
-  return { pwGen: loadLocalSettings().pwGen, words: BIP39_WORDS, today: new Date(), towns: loadedTowns(), countryCode: code, country: code === 'US' ? null : loadedCountry(code) };
+  const rawPwGen = loadLocalSettings().pwGen;
+  const pwGen = shared ? neutralSharedPwGen(rawPwGen) : rawPwGen;
+  return { pwGen, words: BIP39_WORDS, today: new Date(), towns: loadedTowns(), countryCode: code, country: code === 'US' ? null : loadedCountry(code) };
 }
 
 /** The countries offered, by name in the app's language (Recent above the list holds the last and the current one). */
@@ -106,10 +110,9 @@ interface PersonaFormProps {
   title: string;
   body: string;
   locked: boolean;
-  pinProtected: boolean;
+  pinControl: ReactNode;
   onTitleChange: (id: string, title: string) => void;
   onBodyChange: (id: string, body: string) => void;
-  onPinProtectedChange: (id: string, value: boolean) => void;
   onSave: () => void;
   onCancel: () => void;
   isNew: boolean;
@@ -128,15 +131,16 @@ interface PersonaFormProps {
   onExpiryAlertsChange?: (alerts: VaultDayAlert[] | undefined) => void;
   /** The body the first roll of a new persona wrote: where its draft starts, so leaving it untouched loses nothing. */
   onBaseline?: (body: string) => void;
+  /** True inside a Shared Space: keeps personal aliases and remembered countries out. */
+  shared?: boolean;
 }
 
 export function PersonaForm({
   noteId,
   body,
   locked,
-  pinProtected,
+  pinControl,
   onBodyChange,
-  onPinProtectedChange,
   onSave,
   onCancel,
   isNew,
@@ -152,8 +156,11 @@ export function PersonaForm({
   onExpiryDayChange,
   onExpiryAlertsChange,
   onBaseline,
+  shared = false,
 }: PersonaFormProps) {
   const { t } = useTranslation('common');
+  const { activeSpace } = useSharedSpacesContext();
+  const isShared = Boolean(shared || activeSpace !== null);
   const data = parsePersonaBody(body);
   // Everyone can open a new persona and roll freely; saving a new persona is Pro
   // (spec decision 2). VaultItem gates handleSave via proUnlocked; Save shows
@@ -162,7 +169,6 @@ export function PersonaForm({
   const { copy, copied } = useCopyToClipboard();
   // The Vault's persona index: the values written on saved personas, for Recent (16.5). Absent outside the Vault.
   const choices = usePersonaLinks()?.index.choices;
-  const pinConfigured = hasPin();
   const [showPin, setShowPin] = useState(false);
   const [genFieldId, setGenFieldId] = useState<string | null>(null);
   const [fieldRevealSignals, setFieldRevealSignals] = useState<Record<string, number>>({});
@@ -189,7 +195,7 @@ export function PersonaForm({
   const questionMenu = useContextMenu();
   const fieldsBox = useRef<HTMLDivElement>(null);
   const addQuestion = (label: string) => {
-    onFieldsChange?.([...fields, newLoginField('question', label, rollAnswer(rollContext()))]);
+    onFieldsChange?.([...fields, newLoginField('question', label, rollAnswer(rollContext('US', isShared)))]);
     // Your own question: the cursor goes into its empty question box.
     if (!label) setTimeout(() => {
       const boxes = fieldsBox.current?.querySelectorAll<HTMLTextAreaElement>('textarea');
@@ -219,7 +225,7 @@ export function PersonaForm({
     const prev = fields.find((x) => x.id === id);
     if (!prev) return;
     setUndoStack((st) => pushUndo<UndoEntry>(st, { field: { id, value: prev.value } }));
-    onFieldsChange?.(fields.map((x) => (x.id === id ? { ...x, value: rollAnswer(rollContext()) } : x)));
+    onFieldsChange?.(fields.map((x) => (x.id === id ? { ...x, value: rollAnswer(rollContext('US', isShared)) } : x)));
     setFieldRevealSignals((p) => ({ ...p, [id]: (p[id] ?? 0) + 1 }));
   };
   const applyRoll = useCallback((patch: Partial<PersonaData>, undoable = true) => {
@@ -233,15 +239,15 @@ export function PersonaForm({
     onBodyChange(noteId, next);
     return next;
   }, [body, data, noteId, onBodyChange]);
-  const rollOne = (f: RollField) => applyRoll(rollField(f, data, rollContext(data.country)));
-  const rollSect = (s: RollSection) => applyRoll(rollSection(s, data, rollContext(data.country)));
+  const rollOne = (f: RollField) => applyRoll(rollField(f, data, rollContext(data.country, isShared)));
+  const rollSect = (s: RollSection) => applyRoll(rollSection(s, data, rollContext(data.country, isShared)));
   const undo = () => {
     const { stack, body: entry } = popUndo(undoStack);
     if (entry === null) return;
     setUndoStack(stack);
     if (entry.body) {
       onBodyChange(noteId, serializePersonaBody(entry.body, body));
-      if (isNew && entry.body.country) rememberPersonaCountry(entry.body.country);
+      if (!isShared && isNew && entry.body.country) rememberPersonaCountry(entry.body.country);
     }
     if (entry.field) {
       const { id, value } = entry.field;
@@ -251,6 +257,7 @@ export function PersonaForm({
   // An alias set from the hint turns a bare handle into a full address.
   const closeAlias = () => {
     setAliasOpen(false);
+    if (isShared) return;
     const patch = emailAfterAlias(data, loadLocalSettings().pwGen);
     if (patch) applyRoll(patch);
   };
@@ -272,7 +279,7 @@ export function PersonaForm({
   const country = (data.country || 'US').toUpperCase();
   // The remembered country (16.6) reads the settings: once per country shown, not on every keystroke.
   // eslint-disable-next-line react-hooks/exhaustive-deps -- a choice, its Undo and its load all change these two.
-  const lastCountry = useMemo(() => lastPersonaCountry(), [country, choosing]);
+  const lastCountry = useMemo(() => (isShared ? 'US' : lastPersonaCountry()), [country, choosing, isShared]);
   useEffect(() => {
     if (locked || country === 'US' || !countryOffered(country)) return;
     let live = true;
@@ -293,9 +300,9 @@ export function PersonaForm({
       if (seq !== chooseSeq.current) return;
       setChoosing(null);
       if (code !== 'US' && !loaded) { setCountryFailed({ code, choice: true }); return; }
-      rememberPersonaCountry(code);
+      if (!isShared) rememberPersonaCountry(code);
       const now = parsePersonaBody(latestBody.current);
-      latestApplyRoll.current(rollPersona({ ...now, country: code }, rollContext(code)));
+      latestApplyRoll.current(rollPersona({ ...now, country: code }, rollContext(code, isShared)));
     });
   };
   const firstRolled = useRef<string | null>(null);
@@ -322,8 +329,9 @@ export function PersonaForm({
     if (personaHasContent(parsePersonaBody(body))) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let cancelled = false;
-    // The country the last new persona was made in (section 16.6).
-    const start = lastPersonaCountry();
+    // The country the last new persona was made in (section 16.6). Shared Spaces
+    // start neutral instead of reading private history.
+    const start = isShared ? 'US' : lastPersonaCountry();
     const roll = () => {
       if (cancelled || firstRolled.current === noteId) return;
       firstRolled.current = noteId;
@@ -333,7 +341,7 @@ export function PersonaForm({
       // A country that did not load in time: the US, and a line saying so.
       const country = start === 'US' || loadedCountry(start) ? start : 'US';
       if (country !== start) setCountryFailed({ code: start, choice: false });
-      const rolled = latestApplyRoll.current(rollPersona({ ...now, country }, rollContext(country), { pickStyle: true }), false);
+      const rolled = latestApplyRoll.current(rollPersona({ ...now, country }, rollContext(country, isShared), { pickStyle: true }), false);
       // Nothing typed yet: the rolled person is where the draft starts, not a change to ask about on leaving.
       if (rolled !== undefined) latestBaseline.current?.(rolled);
     };
@@ -380,42 +388,38 @@ export function PersonaForm({
   );
   // Empty optional sections wait behind + Add chips, as the other vault forms keep them (VaultAddBar).
   const hasFiles = vaultFiles(body).length > 0;
-  const [showFields, setShowFields] = useState(fields.length > 0);
   const [showExpiry, setShowExpiry] = useState(Boolean(expiryDay));
   const [showNotes, setShowNotes] = useState(Boolean(data.notes));
   const [showFiles, setShowFiles] = useState(hasFiles);
   useEffect(() => {
-    setShowFields(fields.length > 0);
     setShowExpiry(Boolean(expiryDay));
     setShowNotes(Boolean(parsePersonaBody(body).notes));
     setShowFiles(vaultFiles(body).length > 0);
     // Once per persona opened, as IdentityForm does.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [noteId]);
-  useEffect(() => { if (fields.length > 0) setShowFields(true); }, [fields.length]);
   useEffect(() => { if (expiryDay) setShowExpiry(true); }, [expiryDay]);
   const weekStart = useWeekStart();
   const addChips: VaultAddChip[] = [];
-  if (onFieldsChange && !showFields && fields.length === 0) {
-    addChips.push({ key: 'field', label: t('shell:contacts.addField'), icon: <Tag />, onAdd: () => { setShowFields(true); onFieldsChange([...fields, newLoginField('text')]); } });
-    // VaultAddBar hands the chip's click on (DashedAddButton's onClick is onAdd), so the question menu opens at the
-    // chip; the section shows once a question is picked (the fields list is no longer empty).
-    addChips.push({ key: 'question', label: t('personaForm.addQuestion'), icon: <Question />, onAdd: ((e: React.MouseEvent<HTMLButtonElement>) => openQuestions(e)) as () => void });
+  if (onFieldsChange && fields.length === 0) {
+    addChips.push({ key: 'field', label: t('shell:repeat.custom'), icon: <Tag />, onAdd: () => onFieldsChange([...fields, newLoginField('text')]) });
+    addChips.push({ key: 'question', label: t('personaForm.addQuestion'), icon: <Question />, onAdd: openQuestions });
   }
   if (onExpiryDayChange && onExpiryAlertsChange && onOpenUpgrade && !showExpiry && !expiryDay) {
     addChips.push({ key: 'expiry', label: t('shell:vaultItem.fieldExpires'), icon: <Calendar />, onAdd: () => setShowExpiry(true) });
   }
-  if (!showNotes && !data.notes) addChips.push({ key: 'notes', label: t('cardForm.notes'), icon: <NotePencil />, onAdd: () => setShowNotes(true) });
-  if (files && !showFiles && !hasFiles) addChips.push({ key: 'files', label: t('editor:toolbar.attachFile'), icon: <Paperclip />, onAdd: () => setShowFiles(true) });
+  if (!showNotes && !data.notes) addChips.push({ key: 'notes', label: t('notes:newMenu.note'), icon: <NotePencil />, onAdd: () => setShowNotes(true) });
+  if (files && !showFiles && !hasFiles) addChips.push({ key: 'files', label: t('shell:fileTypes.file'), icon: <Paperclip />, onAdd: () => setShowFiles(true) });
   // Read once per render: an alias set elsewhere shows at the next one.
-  const aliasMissing = !hasAliasForStyle(loadLocalSettings().pwGen);
+  // Never prompt to configure personal email aliases inside a Shared Space.
+  const aliasMissing = !isShared && !hasAliasForStyle(loadLocalSettings().pwGen);
   // Two columns by the form's own width (its @container), not the window's: a narrow pane on a wide window
   // would otherwise squeeze each input to a third of a phone number.
   const grid2 = 'grid grid-cols-1 @lg:grid-cols-2 gap-3';
 
   return (
     /* Width comes from VAULT_COLUMN on the VaultItem wrapper. */
-    <div ref={formRoot} className="flex-1 overflow-y-auto p-6">
+    <div ref={formRoot} className="flex-1 overflow-y-auto px-4 sm:px-6 py-6">
       <div className="@container space-y-4">
         {/* Two-band identity card: full-width Picture band above full-width Person band, both using ButtonRow so button widths stay equal and self-stack cleanly for long translations (spec section 7.3). */}
         <div className="rounded-lg border border-divider bg-pn/[0.03] divide-y divide-divider">
@@ -464,7 +468,7 @@ export function PersonaForm({
                 />
               )}
               <ButtonRow>
-                <Button action="regenerate" variant="primary" className="w-full justify-center" onClick={() => applyRoll(rollPersona(data, rollContext(data.country)))}>
+                <Button action="regenerate" variant="primary" className="w-full justify-center" onClick={() => applyRoll(rollPersona(data, rollContext(data.country, isShared)))}>
                   {t('personaForm.newPerson')}
                 </Button>
                 <Button icon={<ArrowUUpLeft aria-hidden="true" />} className="w-full justify-center" onClick={undo} disabled={undoStack.length === 0}>
@@ -524,6 +528,7 @@ export function PersonaForm({
                     value={data.pin}
                     onChange={(e) => update({ pin: e.target.value })}
                     disabled={locked}
+                    maxLength={VAULT_MAX.value}
                     autoComplete="off"
                     inputMode="numeric"
                     {...NO_TEXT_ASSIST}
@@ -609,6 +614,7 @@ export function PersonaForm({
                   value={data.bio}
                   onChange={(e) => update({ bio: e.target.value })}
                   disabled={locked}
+                  maxLength={VAULT_MAX.secret}
                   rows={3}
                   {...NO_TEXT_ASSIST}
                   className={`${FIELD_CLASS} h-auto py-2`}
@@ -623,58 +629,6 @@ export function PersonaForm({
             </div>
           </section>
         </div>
-
-        {/* Custom fields, security questions among them */}
-        {onFieldsChange && (showFields || fields.length > 0) && (
-          <div>
-            <FieldLabel icon={<Tag />}>{t('auth:loginForm.customFieldsLabel')}</FieldLabel>
-            <div ref={fieldsBox}>
-              <CustomFieldList
-                fields={fields}
-                types={PERSONA_FIELD_TYPES}
-                locked={locked}
-                noTextAssist
-                onChange={onFieldsChange}
-                // A security answer rolls three new words with the die; any other field opens the generator.
-                onGenerate={(f) => (f.type === 'question' ? rollAnswerOf(f.id) : setGenFieldId(f.id))}
-                generateLook={(f) => (f.type === 'question' ? { label: t('personaForm.rollAnswer'), kind: 'roll', rocket: false } : {})}
-                revealSignals={fieldRevealSignals}
-                copy={copy}
-                copied={copied}
-                dateOrder={effectiveDateOrder()}
-                dateLocaleTag={intlLocale()}
-                formatDate={(d) => formatDay(d, 'date')}
-                weekStart={weekStart}
-              />
-            </div>
-            {genFieldId && onOpenUpgrade && (
-              <PasswordGeneratorModal
-                isPro={isPro}
-                initialMode="password"
-                onOpenUpgrade={() => onOpenUpgrade('passphrase')}
-                onGenerate={(value) => {
-                  onFieldsChange(fields.map((x) => (x.id === genFieldId ? { ...x, value } : x)));
-                  setFieldRevealSignals((prev) => ({ ...prev, [genFieldId]: (prev[genFieldId] ?? 0) + 1 }));
-                  setGenFieldId(null);
-                }}
-                onClose={() => setGenFieldId(null)}
-              />
-            )}
-            {!locked && (
-              <div className="mt-2 grid grid-cols-1 gap-2 @lg:grid-cols-2">
-                <DashedAddButton fullWidth onClick={() => onFieldsChange([...fields, newLoginField('text')])}>
-                  {t('shell:contacts.addField')}
-                </DashedAddButton>
-                <DashedAddButton fullWidth onClick={openQuestions}>
-                  {t('personaForm.addQuestion')}
-                </DashedAddButton>
-              </div>
-            )}
-            {fields.some((f) => f.type === 'text' || f.type === 'date') && (
-              <p className="mt-1 text-meta text-pn-muted">{t('auth:loginForm.textFieldSearchable')}</p>
-            )}
-          </div>
-        )}
 
         {/* Optional expiration date and reminder, as on an Identity, before Notes and files as the chips are. */}
         {onExpiryDayChange && onExpiryAlertsChange && onOpenUpgrade && (showExpiry || Boolean(expiryDay)) && (
@@ -701,11 +655,67 @@ export function PersonaForm({
           />
         )}
 
+        {/* Custom fields - shown only while populated */}
+        {onFieldsChange && fields.length > 0 && (
+          <div>
+            <FieldLabel icon={<Tag />}>{t('auth:loginForm.customFieldsLabel')}</FieldLabel>
+            <div ref={fieldsBox}>
+              <CustomFieldList
+                fields={fields}
+                types={PERSONA_FIELD_TYPES}
+                locked={locked}
+                noTextAssist
+                nameMax={VAULT_MAX.fieldName}
+                valueMax={VAULT_MAX.fieldValue}
+                onChange={onFieldsChange}
+                // A security answer rolls three new words with the die; any other field opens the generator.
+                onGenerate={(f) => (f.type === 'question' ? rollAnswerOf(f.id) : setGenFieldId(f.id))}
+                generateLook={(f) => (f.type === 'question' ? { label: t('personaForm.rollAnswer'), kind: 'roll', rocket: false } : {})}
+                revealSignals={fieldRevealSignals}
+                copy={copy}
+                copied={copied}
+                dateOrder={effectiveDateOrder()}
+                dateLocaleTag={intlLocale()}
+                formatDate={(d) => formatDay(d, 'date')}
+                weekStart={weekStart}
+              />
+            </div>
+            {genFieldId && onOpenUpgrade && (
+              <PasswordGeneratorModal
+                isPro={isPro}
+                shared={isShared}
+                initialMode="password"
+                onOpenUpgrade={() => onOpenUpgrade('passphrase')}
+                onGenerate={(value) => {
+                  onFieldsChange(fields.map((x) => (x.id === genFieldId ? { ...x, value } : x)));
+                  setFieldRevealSignals((prev) => ({ ...prev, [genFieldId]: (prev[genFieldId] ?? 0) + 1 }));
+                  setGenFieldId(null);
+                }}
+                onClose={() => setGenFieldId(null)}
+              />
+            )}
+            {!locked && (
+              <div className="mt-2 grid grid-cols-1 gap-2 @lg:grid-cols-2">
+                <DashedAddButton fullWidth onClick={() => onFieldsChange([...fields, newLoginField('text')])}>
+                  {t('shell:contacts.addField')}
+                </DashedAddButton>
+                <DashedAddButton fullWidth onClick={openQuestions}>
+                  {t('personaForm.addQuestion')}
+                </DashedAddButton>
+              </div>
+            )}
+            {fields.some((f) => f.type === 'text' || f.type === 'date') && (
+              <p className="mt-1 text-meta text-pn-muted">{t('auth:loginForm.textFieldSearchable')}</p>
+            )}
+          </div>
+        )}
+
         {files && (showFiles || hasFiles) && files}
 
-        {aliasOpen && (
+        {aliasOpen && !isShared && (
           <PasswordGeneratorModal
             isPro={isPro}
+            shared={false}
             initialMode="alias"
             onOpenUpgrade={() => onOpenUpgrade?.('passphrase')}
             onClose={closeAlias}
@@ -717,7 +727,7 @@ export function PersonaForm({
         {/* The question menu, from Add question in the section or from its chip. */}
         <ContextMenu state={questionMenu.state} onClose={questionMenu.close} />
 
-        <PinProtectToggle checked={pinProtected} pinConfigured={pinConfigured} onChange={(next) => onPinProtectedChange(noteId, next)} />
+        {pinControl}
 
         <VaultFormActions locked={locked} isNew={isNew} savePro={savePro} saveError={saveError} onSave={onSave} onCancel={onCancel} />
         <Callout tone="info">{t('personaForm.madeUpWarning')}</Callout>

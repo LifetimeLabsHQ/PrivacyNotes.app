@@ -7,7 +7,7 @@ title: A mudança
 
 Podes trazer quatro tipos de coisas: notas, entradas de diário, marcadores e palavras-passe.
 
-Começam todas no mesmo sítio: **Definições > Transferência**.
+Abre **Definições > Backup e armazenamento** e escolhe **Importar de outra app**.
 
 ## O que podes trazer
 
@@ -16,7 +16,7 @@ Começam todas no mesmo sítio: **Definições > Transferência**.
 | Notas de outra aplicação | Notas | Etiquetas, pastas, ligações entre notas, anexos |
 | Uma exportação do Apple Journal | Entradas de diário | Fotos, vídeos, memos de voz, locais |
 | Marcadores do navegador | Marcadores | Títulos e ícones dos sites |
-| Uma exportação de palavras-passe | Itens do cofre | Contas, cartões, chaves, códigos 2FA |
+| Uma exportação de palavras-passe | Itens do cofre | Logins, cartões, chaves, códigos 2FA |
 
 ## Notas
 
@@ -41,7 +41,7 @@ Uma entrada de diário guarda mais do que texto. Por cima da área de escrita es
 ## Marcadores
 
 - [ ] Exporta os marcadores do teu navegador como ficheiro `.html`
-- [ ] Importa esse ficheiro: **Definições > Transferência > Importar > Marcadores do navegador**
+- [ ] Importa esse ficheiro: **Definições > Backup e armazenamento > Importar de outra app > Marcadores do navegador**
 
 Também podes colar uma ligação numa nota vazia. O título e o ícone do site chegam sozinhos: [privacynotes.app/pt/help/import/browser-bookmarks](https://privacynotes.app/pt/help/import/browser-bookmarks)
 
@@ -55,4 +55,4 @@ Como importar as palavras-passe do navegador: [privacynotes.app/pt/help/import/b
 > [!warning] Uma exportação de palavras-passe é texto simples
 > Quem abrir esse ficheiro lê todas as palavras-passe lá dentro. Importa-o, confere o **Cofre**, e depois apaga o ficheiro e esvazia a reciclagem.
 
-O cofre guarda contas, cartões, chaves SSH e códigos 2FA. Usa a mesma fechadura das tuas notas, que [[Como as tuas notas estão protegidas]] descreve.
+O Cofre guarda logins, cartões, chaves SSH e códigos 2FA. Usa a mesma fechadura das tuas notas, que [[Como as tuas notas estão protegidas]] descreve.

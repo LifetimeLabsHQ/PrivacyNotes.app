@@ -1,4 +1,7 @@
+import { diagnosticWriter } from './syncDiagnostics';
 import type { SupabaseClient } from '@notes/shared';
+import { accountAuthorization } from './sessionAccount';
+import { onLocalDataKeyCleared, onLocalDataKeyReplaced } from './localKey';
 import { isDemoMode } from './demo';
 import { db } from './db';
 import { isMfaRefusal, MfaRequiredError } from './mfaStep';
@@ -68,6 +71,23 @@ function hold(wipe: DmsWipe | null): void {
   notify();
 }
 
+let generation = 0;
+function resetSwitch(): void {
+  generation++;
+  if (pendingWipe) hold(null);
+}
+onLocalDataKeyCleared(resetSwitch);
+onLocalDataKeyReplaced(resetSwitch);
+
+function checkAccount(supabase: SupabaseClient, pubkey: string) {
+  const start = generation;
+  return async () => {
+    const authorization = !isDemoMode() && await accountAuthorization(supabase, pubkey);
+    if (!authorization || start !== generation) throw new Error('Switch account unavailable');
+    return authorization;
+  };
+}
+
 /** Drops a hold found for another account. Asked first by every sync and
  *  settings pass, before the write gate it would otherwise close for the
  *  wrong account. */
@@ -100,10 +120,13 @@ function parseStatus(data: unknown): DmsStatus | null {
  * Every dms_check caller goes through it, so no path (the settings tab, a toggle
  * while sync is paused) can store a fresh answer over an unasked wipe.
  */
-async function takeAnswer(pubkey: string, answer: DmsStatus): Promise<'run' | 'held'> {
+async function takeAnswer(pubkey: string, answer: DmsStatus, check: () => Promise<string>): Promise<'run' | 'held' | 'skip'> {
   const local = readLocal(pubkey);
   if (answer.wipeGen > local.dmsGen) {
-    if (!(await nothingToLose())) {
+    const empty = await nothingToLose(local);
+    await check();
+    if (empty === 'again') return 'skip';
+    if (!empty) {
       hold({ pubkey, wipeGen: answer.wipeGen, wipedAt: answer.wipedAt });
       return 'held';
     }
@@ -119,6 +142,7 @@ async function takeAnswer(pubkey: string, answer: DmsStatus): Promise<'run' | 'h
  * this account answers false: an old wipe must never empty a storage set up since.
  */
 export async function dmsFiredHere(supabase: SupabaseClient, pubkey: string): Promise<boolean> {
+  await checkAccount(supabase, pubkey)();
   const local = readLocal(pubkey);
   if (local.checkedAt === 0) return false;
   if (pendingWipe?.pubkey === pubkey) return true;
@@ -128,18 +152,24 @@ export async function dmsFiredHere(supabase: SupabaseClient, pubkey: string): Pr
 
 /** dms_check, for the settings tab. Throws on any failure. */
 export async function fetchDmsStatus(supabase: SupabaseClient, pubkey: string): Promise<DmsStatus> {
-  const { data, error } = await supabase.rpc('dms_check');
+  const check = checkAccount(supabase, pubkey);
+  const authorization = await check();
+  const { data, error } = await supabase.rpc('dms_check').setHeader('Authorization', authorization);
+  await check();
   if (error) throw error;
   const status = parseStatus(data);
   if (!status) throw new Error('dms_check: unexpected answer');
-  await takeAnswer(pubkey, status);
+  if (await takeAnswer(pubkey, status, check) === 'skip') throw new Error('Storage status unavailable');
   return status;
 }
 
 /** dms_set: a period turns the switch on (and restarts the timer), null
  *  turns it off. Answers the new status. */
 export async function setDms(supabase: SupabaseClient, pubkey: string, months: DmsPeriod | null): Promise<DmsStatus> {
-  const { error } = await supabase.rpc('dms_set', { p_months: months });
+  const check = checkAccount(supabase, pubkey);
+  const authorization = await check();
+  const { error } = await supabase.rpc('dms_set', { p_months: months }).setHeader('Authorization', authorization);
+  await check();
   if (error) throw error;
   return fetchDmsStatus(supabase, pubkey);
 }
@@ -157,20 +187,25 @@ function isMissingFunction(error: { code?: string } | null, status: number): boo
  * session check, whose forced refresh is the only repair (a skip never gets there).
  */
 export async function dmsGate(supabase: SupabaseClient, pubkey: string): Promise<'run' | 'skip' | 'held' | 'refused'> {
+  const reportFault = diagnosticWriter(recordSyncFault, pubkey);
   if (isDemoMode()) return 'run';
+  const check = checkAccount(supabase, pubkey);
+  const authorization = await check();
   dropForeignDmsHold(pubkey);
   if (pendingWipe) return 'held';
   const local = readLocal(pubkey);
   if (!local.armed && Date.now() - local.checkedAt < UNARMED_CHECK_MS) return 'run';
 
-  const { data, error, status } = await supabase.rpc('dms_check');
-  const answer = error ? null : parseStatus(data);
+  const { data, error, status } = await supabase.rpc('dms_check').setHeader('Authorization', authorization);
+  // The session may have expired. Let the caller refresh it before any further lookup.
+  if (status !== 401) await check();
+  const answer = error || status === 401 ? null : parseStatus(data);
   if (!answer) {
     if (error && isMfaRefusal(error)) throw new MfaRequiredError();
     // Asked before the heartbeat, so a quiet skip here would hide the refusal
     // from every pass: the pass stops and its catch registers again.
     if (error && isSessionUnboundRefusal(error)) throw new SessionUnboundError();
-    recordSyncFault({ step: 'device', status, code: 'dms_check' });
+    reportFault({ step: 'device', status, code: 'dms_check' });
     if (status === 401) return 'refused';
     if (isMissingFunction(error, status)) {
       // No switch on this server, so no wipe: an answer like any other, kept
@@ -182,17 +217,25 @@ export async function dmsGate(supabase: SupabaseClient, pubkey: string): Promise
     // missed a wipe: one that knows of no switch and asked recently.
     return local.armed || Date.now() - local.checkedAt > RECENT_ANSWER_MS ? 'skip' : 'run';
   }
-  return takeAnswer(pubkey, answer);
+  return takeAnswer(pubkey, answer, check);
 }
 
 /** No live note and no file that exists only here: a fresh device, or one
  *  that already answered. */
-async function nothingToLose(): Promise<boolean> {
+async function nothingToLose(local: LocalState): Promise<boolean | 'again'> {
   const live = await db.notes.filter((n) => n.deleted !== 1).count();
   if (live > 0) return false;
   // At call time: the counter's module carries UI, and sync.ts imports this one.
   const { countOnlyOnThisDevice } = await import('./neverBackedUp');
-  return (await countOnlyOnThisDevice()).files === 0;
+  if ((await countOnlyOnThisDevice()).files !== 0) return false;
+  // A fresh install cannot tell a past wipe from a new one. Only a known storage target can hold this generation.
+  if (import.meta.env.DEV && local.checkedAt !== 0) {
+    const { armedTarget } = await import('./ownStorageUse');
+    const target = await armedTarget(local.pubkey);
+    if (target === 'again') return 'again';
+    if (target) return false;
+  }
+  return true;
 }
 
 /** How many notes the held device still has, for the dialog. */

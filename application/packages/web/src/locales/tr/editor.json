@@ -19,7 +19,7 @@
     "pickColor": "Metin rengi seç",
     "table": "Tablo",
     "quote": "Alıntı",
-    "callout": "Bilgi kutusu",
+    "callout": "Bilgi kutuları ve rozetler",
     "inlineCode": "Satır içi kod",
     "strikethrough": "Üstü çizili",
     "codeBlock": "Kod bloğu",
@@ -47,6 +47,8 @@
     "footnote": "Dipnot",
     "spoiler": "Sürprizbozan",
     "copyBox": "Kopyalama kutusu",
+    "formatPainter": "Biçim boyacısı",
+    "formatPainterLocked": "Biçim boyacısı (kilitli)",
     "customize": "Araç çubuğunu özelleştir"
   },
   "align": {
@@ -72,10 +74,24 @@
   },
   "heading": {
     "normalText": "Normal metin",
-    "level": "Başlık {{level}}"
+    "level": "Başlık {{level}}",
+    "size": "H{{level}} boyutu",
+    "sizeScope": "Bu nottaki tüm H{{level}} başlıkları"
+  },
+  "badge": {
+    "tab": "Rozetler",
+    "edit": "Rozeti düzenle",
+    "text": "Rozet metni",
+    "defaultIcon": "Varsayılan simge",
+    "remove": "Rozeti kaldır",
+    "noIcon": "Simge yok",
+    "select": "İmleci metnin içine yerleştirin veya tek biçimlendirmeli bir metin seçin."
   },
   "callout": {
+    "label": "Bilgi kutusu",
+    "tab": "Bilgi kutuları",
     "pickerLabel": "Bilgi kutusu ekle",
+    "customIcon": "Özel simge",
     "remove": "Bilgi kutusunu kaldır",
     "collapse": "Bilgi kutusunu daralt",
     "expand": "Bilgi kutusunu genişlet",
@@ -138,7 +154,7 @@
   },
   "insertMenu": {
     "filterPlaceholder": "Filtreleyin veya hızlı işlemler için / ya da Ninja'yı ({{shortcut}}) kullanın",
-    "filterPlaceholderShort": "Filtrele, hızlı işlemler için / veya Ninja"
+    "filterPlaceholderShort": "Filtreleyin, hızlı işlemler için / veya Ninja"
   },
   "table": {
     "addRowAbove": "Üste satır ekle",
@@ -196,6 +212,46 @@
     "hideReplace": "Değiştirmeyi gizle",
     "replacedCount_one": "{{count}} değiştirildi",
     "replacedCount_other": "{{count}} değiştirildi"
+  },
+  "vim": {
+    "settings": {
+      "title": "Markdown görünümünde Vim tuşları",
+      "configTitle": "Vim yapılandırması (vimrc)",
+      "tabIntro": "Klavye odaklı kipli düzenleme: fareye dokunmadan gezinin, seçin, düzenleyin ve komut çalıştırın. Vim'de yeni misiniz? Yazmak için <kbd>i</kbd>, gezinmek için <kbd>Esc</kbd> tuşuna basın.",
+      "toggleFrom": "Şuradan açıp kapatın:",
+      "doorNoteMenu": "... Not menüsü",
+      "doorFooter": "Markdown alt bilgisi",
+      "doorNinja": "Ninja ({{key}})",
+      "useExample": "Örneği kullan",
+      "proTeaser": "Vim modu ve özel vimrc Pro'ya dahildir.",
+      "help": "Yerleşik bir tuşun eşlemesini kaldırmak onu kapatır.",
+      "browserKeys": "Tarayıcılar <kbd>Ctrl+W</kbd>, <kbd>Ctrl+N</kbd> ve <kbd>Ctrl+T</kbd> tuşlarını kendileri tutar.",
+      "vimrc": "vimrc",
+      "line": "Satır {{line}}: {{message}}",
+      "more": "Tab dört boşluk yazar (sekmeler için set noexpandtab kullanın). :normal panoyu okuyamaz. xmap, vmap ile aynıdır: seçim modu yoktur. compatible, syntax ve filetype hiçbir şey yapmaz.",
+      "refBasics": "Temeller (buradan başlayın)",
+      "refPower": "İleri hareketler",
+      "ref": {
+        "insert": "Metin yaz (Ekleme modu)",
+        "normal": "Normal moda dön",
+        "move": "İmleci taşı",
+        "deleteUndo": "Satırı sil / Geri al / Yinele",
+        "saveClose": "Notu kaydet / Notu kapat",
+        "textObjects": "Sözcüğü değiştir / tırnakları sil",
+        "visual": "Görsel / Satır / Blok seçimi",
+        "macros": "Makro kaydet ve oynat",
+        "searchReplace": "Ara / Tümünü değiştir",
+        "markdown": "Başlıklara atla / Satırları yeniden akıt",
+        "formatted": "Biçimlendirilmiş görünüme geç"
+      }
+    },
+    "door": {
+      "label": "Vim",
+      "on": "AÇIK",
+      "toggleOn": "Vim tuşlarını aç",
+      "toggleOff": "Vim tuşlarını kapat",
+      "ninjaDetail": "Markdown görünümünde kipli düzenleme ve vimrc"
+    }
   },
   "outline": {
     "show": "Ana hattı göster",
@@ -260,12 +316,12 @@
     "characters_other": "{{formatted}} karakter",
     "lines_one": "{{formatted}} satır",
     "lines_other": "{{formatted}} satır",
-    "selectedWords_other": "{{formatted}} sözcükten {{selected}}",
-    "selectedCharacters_other": "{{formatted}} karakterden {{selected}}",
-    "selectedLines_other": "{{formatted}} satırdan {{selected}}",
-    "selectedLines_one": "{{formatted}} satırdan {{selected}}",
-    "selectedCharacters_one": "{{formatted}} karakterden {{selected}}",
-    "selectedWords_one": "{{formatted}} sözcükten {{selected}}",
+    "selectedWords_other": "{{selected}} / {{formatted}} kelime",
+    "selectedCharacters_other": "{{selected}} / {{formatted}} karakter",
+    "selectedLines_other": "{{selected}} / {{formatted}} satır",
+    "selectedLines_one": "{{selected}} / {{formatted}} satır",
+    "selectedCharacters_one": "{{selected}} / {{formatted}} karakter",
+    "selectedWords_one": "{{selected}} / {{formatted}} kelime",
     "tasksChecked_one": "{{formatted}} öğeden {{done}} tanesi işaretli",
     "tasksChecked_other": "{{formatted}} öğeden {{done}} tanesi işaretli",
     "syncLimit": " · 1 MB eşitleme sınırının {{share}} kadarı",
@@ -299,6 +355,9 @@
     "filter": "Etikete göre filtrele"
   },
   "codeBlock": {
+    "diagramAlt": "Mermaid diyagramı",
+    "diagramFailed": "Bu diyagram önizlenemiyor. Söz dizimini kontrol edin veya daha küçük bir akış şeması, sıralama diyagramı ya da ER diyagramı deneyin.",
+    "diagramUnavailable": "Mermaid önizlemesi yüklenemedi. Bağlantınızı kontrol edip tekrar deneyin.",
     "copyFailed": "Başarısız",
     "wrap": "Uzun satırları kaydır",
     "showAll_one": "{{count}} satırın tümünü göster",
@@ -352,6 +411,7 @@
     "back": "Metne dön",
     "unused": "Metinde kullanılmıyor",
     "remove": "Dipnotu kaldır",
+    "pasteTooLarge": "Yapıştırılacak dipnot metni çok uzun. Daha küçük bir seçim kopyalayıp tekrar deneyin.",
     "missing": "Dipnot metni yok. Eklemek için tıklayın.",
     "ariaRef": "Dipnot {{n}}",
     "ariaSection": "Dipnotlar"
@@ -391,7 +451,7 @@
     "showsRecording": "kaydı gösterir",
     "refuse": {
       "menuNotAllowed": "{{item}} çubukta veya gizli olabilir, + menüsünde olamaz.",
-      "attachNotAllowed": "Ekle menüsüne yalnızca görsel, dosya ve kayıt düğmeleri sığar.",
+      "attachNotAllowed": "Ekle menüsünde yalnızca görsel, dosya ve kayıt düğmeleri yer alabilir.",
       "lastOnBar": "Çubukta en az bir düğme bırakın."
     },
     "items": {
@@ -454,10 +514,10 @@
     "start": "Başlangıç",
     "end": "Bitiş",
     "taperStart": "Başlangıçta sivrilme",
-    "capStart": "Başlangıçta yuvarlak uç",
+    "capStart": "Yuvarlak başlangıç",
     "easingStart": "Başlangıç geçiş eğrisi",
     "taperEnd": "Bitişte sivrilme",
-    "capEnd": "Bitişte yuvarlak uç",
+    "capEnd": "Yuvarlak bitiş",
     "easingEnd": "Bitiş geçiş eğrisi",
     "fill": "Dolgu",
     "outline": "Kontur",

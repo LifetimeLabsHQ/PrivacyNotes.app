@@ -1,20 +1,25 @@
-import { useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useSyncExternalStore } from 'react';
 import type { LocalNote } from '../db';
 import { suggestionPairKey } from '../relatedLoader';
-import type { DuplicatePair } from './smartSuggest';
+import { DUPLICATE_CAP, type DuplicatePair } from './smartSuggest';
 
 /**
  * In-memory session for "Find duplicate notes and bookmarks" (#1179, #1181).
  *
  * Kept outside Settings so tapping "Open both" can close Settings, show a
- * quick return bar while comparing the two notes, and pop straight back to
- * the cached list (without re-scanning) when one note is trashed or the user
- * taps "Back to duplicates". Cleared when closed, dismissed, locked, or
- * signed out (`closePluginSheet` calls `clearDuplicatesSession`).
+ * quick return bar while comparing the two notes and reuse the page until
+ * its inputs change. Cleared when closed, dismissed, locked or signed out.
  */
 
 /** Initial and incremental chunk size rendered in DuplicatesSheet (#1179). */
-export const DUPLICATE_PAGE_SIZE = 50;
+export const DUPLICATE_PAGE_SIZE = DUPLICATE_CAP;
+
+export interface DuplicatePage {
+  pairs: DuplicatePair[];
+  total: number;
+  eligible: ReadonlySet<string>;
+  hidden: ReadonlySet<string>;
+}
 
 export interface DuplicatesSession {
   /** True while DuplicatesSheet is open. */
@@ -22,7 +27,7 @@ export interface DuplicatesSession {
   /** The pair `[a, b]` opened via "Open both" while comparing outside the sheet. */
   comparing: readonly [string, string] | null;
   /** Cached note duplicate pairs from the last scan (`null` means scan needed). */
-  notePairs: DuplicatePair[] | null;
+  notePairs: DuplicatePage | null;
   /** How many pairs are currently rendered in the list. */
   visibleCount: number;
   /** Monotonic counter bumped on each fresh open from Settings. */
@@ -57,7 +62,7 @@ export function openDuplicatesFresh(): void {
 }
 
 /** Store the result of the active scan so returning to the list is instant. */
-export function cacheDuplicateNotePairs(scanId: number, pairs: DuplicatePair[]): void {
+export function cacheDuplicateNotePairs(scanId: number, pairs: DuplicatePage): void {
   if (state.scanId !== scanId) return;
   setState({ ...state, notePairs: pairs });
 }
@@ -108,4 +113,50 @@ export function filterLiveDuplicatePairs(
   return pairs.filter(
     ({ a, b }) => isLiveDuplicateNote(byId.get(a)) && isLiveDuplicateNote(byId.get(b)) && !hidden.has(suggestionPairKey(a, b)),
   );
+}
+
+function isSubset(a: ReadonlySet<string>, b: ReadonlySet<string>): boolean {
+  if (a.size > b.size) return false;
+  for (const key of a) if (!b.has(key)) return false;
+  return true;
+}
+
+/** A partial page cannot tell how many off-screen pairs a dismissal or trash removed. */
+export function useDuplicateScan(
+  notes: readonly LocalNote[],
+  hidden: ReadonlySet<string> | null,
+  notePairs: DuplicatePage | null,
+  effectiveVisible: number,
+  scanId: number,
+  onScanned?: (page: DuplicatePage) => void,
+): void {
+  const active = hidden !== null;
+  const eligible = useMemo(() => !active ? null : new Set(notes.filter((n) =>
+    isLiveDuplicateNote(n) && n.type !== 'journal' && n.type !== 'link').map((n) => n.id)), [notes, active]);
+  const needsScan = useMemo(() => {
+    if (!eligible || !hidden) return false;
+    if (!notePairs) return true;
+    // A complete result can filter removals locally, but cannot restore a pair it never saw.
+    if (!isSubset(eligible, notePairs.eligible) || !isSubset(notePairs.hidden, hidden)) return true;
+    if (notePairs.total === notePairs.pairs.length) return false;
+    return effectiveVisible > notePairs.pairs.length ||
+      notePairs.eligible.size !== eligible.size || notePairs.hidden.size !== hidden.size;
+  }, [notePairs, eligible, hidden, effectiveVisible]);
+
+  useEffect(() => {
+    if (!needsScan || !hidden || !eligible) return;
+    const stop = new AbortController();
+    let total = 0;
+    const save = (page: DuplicatePage) => {
+      if (stop.signal.aborted) return;
+      if (onScanned) onScanned(page);
+      else cacheDuplicateNotePairs(scanId, page);
+    };
+    void import('../onDeviceAiModel')
+      .then((m) => m.findDuplicates((id) => eligible.has(id), (a, b) => hidden.has(suggestionPairKey(a, b)),
+        stop.signal, effectiveVisible, (n) => { total = n; }))
+      .then((found) => save({ pairs: found.map((p) => ({ ...p, kind: 'note' })), total, eligible, hidden }))
+      .catch(() => save({ pairs: [], total: 0, eligible, hidden }));
+    return () => stop.abort();
+  }, [scanId, needsScan, eligible, hidden, effectiveVisible, onScanned]);
 }

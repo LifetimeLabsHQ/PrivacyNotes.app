@@ -67,11 +67,6 @@ const RENDER_TRANSLATED: Record<string, readonly string[]> = {
   // stays translated at Taggar + Mappar (6+6), between de (10) and cs (12).
   'shell:browseToggle.tags': allBut('fr', 'es', 'ca', 'tr'),
   'shell:browseToggle.folders': allBut('fr', 'es', 'ca', 'tr'),
-
-  // The footer Settings word and the sync-status words were English in every
-  // Latin locale for the width of the footer slot (2026-07-21). Since
-  // 2026-11-21 the footer shows icons only and the words live in tips and
-  // labels, which have room, so they translate (#791, ui-patterns.md 205).
 };
 
 function fits(allow: readonly string[]): boolean {

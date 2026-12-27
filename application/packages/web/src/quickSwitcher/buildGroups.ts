@@ -1,9 +1,10 @@
 import type { LocalNote } from '../db';
 import type { PaletteEntry } from '../commandPalette';
 import type { CommonT, Group, QuickSwitcherProps, Row, ShellT } from './types';
-import { COMMAND_PREFIX, groupOrderFor } from '../commandPalette';
+import { COMMAND_PREFIX, GROUP_ORDER, matchEntries } from '../commandPalette';
 import { FOLDER_PREFIX, TAG_PREFIX } from '../switcherQuery';
 import { foldForMatch } from '../textMatch';
+import { rowScore } from './commandRows';
 import { webSearchQuery } from '../webSearch';
 
 export function buildGroups(args: {
@@ -30,7 +31,7 @@ export function buildGroups(args: {
   exampleRows: Row[];
   syntaxRows: Row[];
   creating: boolean;
-  actionsFor: { n: LocalNote; query: string; row: number } | null;
+  actionsFor: { n: LocalNote; submenu?: string } | null;
   actionRows: Row[];
   titleOf: QuickSwitcherProps['titleOf'];
   dayRows: Row[];
@@ -38,6 +39,9 @@ export function buildGroups(args: {
   loremRows: Row[];
   appendRows: Row[];
   textRows: Row[];
+  otherRows: Row[];
+  /** The space the Create rows file into, named in their header. */
+  landing: { name: string; named: boolean } | undefined;
   makeRows: Row[];
   webAddress: string | null;
   append: { text: string; target: string } | null;
@@ -47,30 +51,38 @@ export function buildGroups(args: {
     commandMode, helpMode, helpRows, scope, creatingFilter, q, items, tagRows, folderRows, newFilterRows,
     commandRows, themeRows, themesAsked, recentRows, topRows, entries, settings, t, tShell, createRows,
     exampleRows, syntaxRows, creating, actionsFor, actionRows, titleOf, dayRows, countRows, loremRows,
-    appendRows, textRows, makeRows, webAddress, append, createText,
+    appendRows, textRows, otherRows, landing, makeRows, webAddress, append, createText,
   } = args;
   if (helpMode) {
     return helpRows.length ? [{ header: t('notes:settings.helpLabel'), rows: helpRows }] : [];
+  }
+  if (commandMode && q) {
+    // Keep the ranking across groups. A weak hit must not jump the queue
+    // just because it belongs to the same group as the first result.
+    const named = new Set(commandRows.flatMap((r) => r.kind === 'command' ? [foldForMatch(r.entry.label)] : []));
+    const rows = [...commandRows, ...actionRows, ...settings.filter((r) => r.kind === 'setting' && !named.has(foldForMatch(r.hit.label)))];
+    rows.sort((a, b) => rowScore(b) - rowScore(a));
+    return rows.length ? [{ rows }] : [];
   }
   if (commandMode) {
     const recent = new Set(recentRows.map((r) => (r.kind === 'command' ? r.entry.id : '')));
     return [
       { header: t('quickSwitcher.recent'), rows: recentRows },
-      ...groupOrderFor(commandRows.flatMap((r) => (r.kind === 'command' ? [r.entry] : []))).map((g) => ({
+      ...GROUP_ORDER.map((g) => ({
         header: t(`palette.groups.${g}`),
         rows: commandRows.filter((r) => r.kind === 'command' && r.entry.group === g && !recent.has(r.entry.id)),
       })),
-      { header: t('shell:contextMenu.settings'), rows: settings.filter((r) => !(r.kind === 'setting' && commandRows.some((c) => c.kind === 'command' && foldForMatch(c.entry.label) === foldForMatch(r.hit.label)))) },
     ].filter((g) => g.rows.length);
   }
-  const tagGroup: Group = { header: t('shell:tagsRail.tags'), rows: tagRows, only: { prefix: TAG_PREFIX, label: t('quickSwitcher.showOnlyTags') } };
-  const folderGroup: Group = { header: t('quickSwitcher.folders'), rows: folderRows, only: { prefix: FOLDER_PREFIX, label: t('quickSwitcher.showOnlyFolders') } };
+  const top = new Set(topRows);
+  const tagGroup: Group = { header: t('shell:tagsRail.tags'), rows: tagRows.filter((r) => !top.has(r)), only: { prefix: TAG_PREFIX, label: t('quickSwitcher.showOnlyTags') } };
+  const folderGroup: Group = { header: t('quickSwitcher.folders'), rows: folderRows.filter((r) => !top.has(r)), only: { prefix: FOLDER_PREFIX, label: t('quickSwitcher.showOnlyFolders') } };
   if (scope) {
     const found = { ...(scope === 'tags' ? tagGroup : folderGroup), only: undefined };
     const make = { header: tShell('quickAdd.group'), rows: newFilterRows };
     return (creatingFilter ? [make, found] : [found, make]).filter((g) => g.rows.length);
   }
-  if (actionsFor) return [{ header: titleOf(actionsFor.n), rows: actionRows }];
+  if (actionsFor) return [{ header: [actionsFor.submenu, titleOf(actionsFor.n)].filter(Boolean).join(' · '), rows: actionRows }];
   // A web address gets a group of its own above Create, which says what
   // the two rows are for; each row says what it keeps.
   // A login saves a site's address too, so it joins them, after the two
@@ -84,23 +96,26 @@ export function buildGroups(args: {
   // The way to ">>" where it is needed: typed text in the quick add, with
   // no ">>" yet, ends with a row that types it.
   const hint: Row[] = creating && q && !append && !webAddress ? [{ kind: 'appendHint', text: createText }] : [];
-  // The doors that make something outside the items (a medication, a
-  // tracker) close the Create group of "+".
+  // These rows open empty forms, so keep only matching forms once the user types.
   const doors: Row[] = creating && !append && !webAddress
-    ? entries.filter((e) => e.inCreate).map((entry): Row => ({ kind: 'command', entry, m: null }))
+    ? matchEntries(entries.filter((e) => e.inCreate), q).map((entry): Row => ({ kind: 'command', entry, m: null }))
     : [];
-  const create = {
-    header: tShell('quickAdd.group'),
-    rows: [...createRows, ...makeRows.filter((r) => !linkRows.includes(r)), ...doors, ...hint],
-  };
-  const top = new Set(topRows);
+  const made = [...makeRows.filter((r) => !linkRows.includes(r)), ...doors, ...hint];
+  const correction = textRows[0]?.kind === 'text' && textRows[0].correction;
+  const header = landing ? `${tShell('quickAdd.group')} · ${landing.name}` : tShell('quickAdd.group');
+  // Words that name a space file only the rows that read them: the New menu's
+  // kinds take the text as a name and stay in the open space, under a rule of their own.
+  const create: Group[] = landing?.named ? [{ header, rows: createRows }, { rows: made }] : [{ header, rows: [...createRows, ...made] }];
   // Asked for by the word ("theme"), the themes come right after the best match.
   const themeGroup: Group = { header: t('palette.groups.themes'), rows: themeRows.filter((r) => !top.has(r)), only: { prefix: COMMAND_PREFIX, label: t('ninja.allThemes') } };
   // A Features row and its settings section share a name: the row shows once.
   const commandNames = new Set([...topRows, ...commandRows, ...themeRows].flatMap((r) => (r.kind === 'command' ? [foldForMatch(r.entry.label)] : [])));
   const settingRows = settings.filter((r) => !top.has(r) && !(r.kind === 'setting' && commandNames.has(foldForMatch(r.hit.label))));
   return [
-    { header: t('ninja.topHit'), rows: topRows },
+    {
+      header: t('ninja.topHit'), rows: topRows,
+      only: topRows[0]?.kind === 'folder' ? folderGroup.only : topRows[0]?.kind === 'tag' ? tagGroup.only : undefined,
+    },
     ...(themesAsked ? [themeGroup] : []),
     { header: t('ninja.features.lorem.label'), rows: loremRows },
     // A date alone: the day first, before any title that holds the word.
@@ -110,10 +125,11 @@ export function buildGroups(args: {
     { header: tShell('quickAdd.addTo'), rows: appendRows },
     // Under an empty quick add: Create, then what it reads, then the recent items.
     ...(creating
-      ? [{ header: tShell('quickAdd.linkGroup'), rows: linkRows }, create, { header: tShell('quickAdd.examplesGroup'), rows: exampleRows }, { header: tShell('quickAdd.syntax.group'), rows: syntaxRows }]
+      ? [{ header: tShell('quickAdd.linkGroup'), rows: linkRows }, ...create, { header: tShell('quickAdd.examplesGroup'), rows: exampleRows }, { header: tShell('quickAdd.syntax.group'), rows: syntaxRows }]
       : []),
     { header: q ? (creating || dayRows.length || countRows.length || loremRows.length ? tShell('quickAdd.items') : undefined) : t('quickSwitcher.recent'), rows: items },
-    { header: t('quickSwitcher.inText'), rows: textRows },
+    { header: correction ? t('notes:search.closeMatches', { words: correction }) : t('quickSwitcher.inText'), rows: textRows },
+    { header: t('quickSwitcher.otherSpaces'), rows: otherRows },
     tagGroup,
     folderGroup,
     { header: t('palette.label'), rows: commandRows.filter((r) => !top.has(r)), only: { prefix: COMMAND_PREFIX, label: t('quickSwitcher.showOnlyCommands') } },
@@ -121,7 +137,7 @@ export function buildGroups(args: {
     // Found by a name, the themes follow the settings ("dark" finds Mode first).
     ...(themesAsked ? [] : [themeGroup]),
     // Explicit under the hits: Enter on a hit still opens the hit.
-    ...(creating ? [] : [create]),
+    ...(creating ? [] : create),
     // Quiet door into offline Help search under everything personal.
     { header: t('notes:settings.helpLabel'), rows: !creating && !append && q ? [{ kind: 'helpSwitch' as const, query: q }] : [] },
     // The typed words in the browser's search, last, as Alfred offers it.

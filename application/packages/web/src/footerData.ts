@@ -49,6 +49,9 @@ export type FooterColumn = {
   links: FooterLink[];
 };
 
+export const COMPANY_URL = 'https://lifetimelabs.dev';
+export const CONTACT_URL = COMPANY_URL + '/contact';
+
 // The first column also carries the brand wordmark + version pill, added by
 // each renderer above the heading.
 export const FOOTER_COLUMNS: FooterColumn[] = [
@@ -58,11 +61,7 @@ export const FOOTER_COLUMNS: FooterColumn[] = [
     // way to get the software - the binary, the source, and the proof.
     heading: 'Download',
     links: [
-      // Order is what the reader wants in order of how many want it: the
-      // binary, then the source it was built from, then the proof. The href
-      // is a placeholder: both renderers re-point 'download' at the active
-      // locale's homepage (/de#downloads), like they do for 'faq'.
-      { label: 'All platforms', href: '/en#downloads', icon: 'download' },
+      { label: 'All platforms', href: '/downloads', icon: 'download' },
       // "Open source on GitHub" wrapped to two lines in the 151px mobile
       // column; the GitHub mark already says where the link goes.
       { label: 'Open source', href: 'https://github.com/LifetimeLabsHQ/PrivacyNotes.app', icon: 'github', external: true },
@@ -110,9 +109,9 @@ export const FOOTER_COLUMNS: FooterColumn[] = [
       // The brand kit carries the rules for using the logo, so it sits with
       // the legal pages and is not a header section.
       { label: 'Brand kit', href: '/brand', icon: 'brand' },
-      { label: 'Privacy Policy', href: 'https://lifetimelabs.dev/privacy/', icon: 'lock', external: true },
-      { label: 'Terms of Service', href: 'https://lifetimelabs.dev/terms/', icon: 'file', external: true },
-      { label: 'Refund Policy', href: 'https://lifetimelabs.dev/terms/#refunds', icon: 'refund', external: true },
+      { label: 'Privacy Policy', href: COMPANY_URL + '/privacy', icon: 'lock', external: true },
+      { label: 'Terms of Service', href: COMPANY_URL + '/terms', icon: 'file', external: true },
+      { label: 'Refund Policy', href: COMPANY_URL + '/terms#refunds', icon: 'refund', external: true },
       // The third-party licenses page (licenses-page.ts). Our own license
       // is on GitHub, linked from that page's Source code row.
       { label: 'Licenses', href: '/licenses', icon: 'scales' },

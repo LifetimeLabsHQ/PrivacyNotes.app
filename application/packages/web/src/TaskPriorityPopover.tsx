@@ -57,6 +57,7 @@ export default function TaskPriorityPopover({
       anchorRef={anchorRef}
       label={t('quickAdd.syntax.priority.label')}
       view="main"
+      picker="priority"
       onClose={onClose}
       className="w-56"
     >
@@ -70,6 +71,7 @@ export default function TaskPriorityPopover({
           return (
             <ActionItem
               key={level}
+              taskChoice={'p' + level}
               label={t(`taskPriority.level.${level}`)}
               icon={<Flag weight="fill" className={color} aria-hidden="true" />}
               value={active ? <Check className="text-accent" aria-hidden="true" /> : taskPriorityLabel(level)}

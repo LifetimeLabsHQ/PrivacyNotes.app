@@ -3,6 +3,35 @@ package app.privacynotes
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
+class PrintResourceTest {
+  @Test
+  fun printCompletionChecksThePromptAtHandoffAndRunsOnce() {
+    val submitted = mutableListOf<String>()
+    val discarded = mutableListOf<String>()
+    for (name in listOf("note", "prompt opened during load", "superseded")) {
+      val pending = PrintCompletion()
+      repeat(2) {
+        pending.finish(
+          promptOpen = name == "prompt opened during load",
+          current = name != "superseded",
+          submit = { submitted.add(name) },
+          discard = { discarded.add(name) },
+        )
+      }
+    }
+    assertEquals(listOf("note"), submitted)
+    assertEquals(listOf("prompt opened during load", "superseded"), discarded)
+  }
+
+  @Test
+  fun onlyEmbeddedPrintResourcesAreReadable() {
+    assertEquals(true, printResourceAllowed("data"))
+    for (scheme in listOf(null, "https", "file", "content", "about")) {
+      assertEquals(false, printResourceAllowed(scheme))
+    }
+  }
+}
+
 // The timed clear of a copied vault secret (MainActivity.clearClipboardIfUnchanged).
 // A null generation means the clip description could not be read: Android 10 and
 // later hide it from an app without input focus (clipGenOf).

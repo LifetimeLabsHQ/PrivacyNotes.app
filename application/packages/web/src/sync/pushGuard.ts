@@ -1,31 +1,32 @@
 import { logAuthEvent } from '../authDiag';
+import { signedOutSince } from '../liveSignIn';
 import { ownsLocalData } from '../authStorage';
 import { currentKeyEpoch } from '../keyRing';
 import { isServerWriteBlocked } from '../syncPause';
-import { syncState, type PassCtx } from './state';
+import { isImportWriting, syncState, type PassCtx } from './state';
 
-// ── 2. PUSH (batched) ───────────────────────────────────────────
-// An account switch can land mid-pass, after the claim gate ran. A push that
-// keeps going then writes one account's rows against another account's token,
-// and server RLS refusing each row is the only backstop. So every write
-// boundary re-checks all three ownership signals and the release floor and
-// pause, and ends the push phase quietly: no error, rows stay dirty.
+// A pause stops new sends, but an accepted write still belongs to this
+// vault until its owner, generation or key changes (scenarios-quota-pass).
+export function canRecordPush(ctx: PassCtx): boolean {
+  const { pubkey, generation, passEpoch, signedInAt, opts } = ctx.inputs;
+  return !syncState.deletingAccount && generation === syncState.syncGeneration &&
+    ownsLocalData(pubkey) && currentKeyEpoch() === passEpoch &&
+    opts?.stillCurrent?.() !== false && !signedOutSince(signedInAt);
+}
+
+// A session refresh can outlive a pause or a change of owner. Check on
+// both sides of the await (scenarios-pull-guards.test.ts).
+export function pushStopped(ctx: PassCtx): boolean {
+  if (isImportWriting()) ctx.state.importDeferred = true;
+  if (isServerWriteBlocked()) ctx.state.blockedMidPass = true;
+  return ctx.state.pushEnded || !!ctx.state.importDeferred || ctx.state.blockedMidPass || !canRecordPush(ctx);
+}
+
 export const pushOwnershipLost = async (ctx: PassCtx): Promise<boolean> => {
-  const { supabase, pubkey, generation, passEpoch } = ctx.inputs;
-  if (isServerWriteBlocked()) {
-    ctx.state.blockedMidPass = true;
-    return true;
-  }
-  if (generation !== syncState.syncGeneration) return true;
-  if (!ownsLocalData(pubkey)) return true;
-  const { data: liveSession } = await supabase.auth.getSession();
-  const liveClaim = liveSession.session?.user?.app_metadata?.pubkey as
-    | string
-    | undefined;
-  // A phrase change landed mid-pass: this pass's key is the earlier
-  // epoch's, and buildRow would label its rows with the new one. Read
-  // after the await, so nothing moves between this and the write.
-  return liveClaim !== pubkey || currentKeyEpoch() !== passEpoch;
+  if (pushStopped(ctx)) return true;
+  const { supabase, pubkey } = ctx.inputs;
+  const { data } = await supabase.auth.getSession();
+  return pushStopped(ctx) || data.session?.user?.app_metadata?.pubkey !== pubkey;
 };
 
 /** End the push phase: the first stop names the reason, every stop adds the

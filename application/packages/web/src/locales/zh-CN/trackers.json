@@ -313,7 +313,7 @@
     "configureTrackers": "设置追踪项目",
     "tabCustom": "自定义",
     "factorsTitle": "你的因素",
-    "factorsHelp": "在“因素”追踪项目中点选的当天事项。",
+    "factorsHelp": "在“因素”追踪项目中点选的当天事项。已移除的因素仍会在包含它的日子里保留名称。",
     "factorsOff": "因素追踪已关闭。打开后会显示“因素”追踪项目。",
     "renameFactor": "重命名 {{name}}",
     "addFactor": "添加因素",
@@ -463,7 +463,7 @@
     "titleAndroid": "Health Connect",
     "searchLabel": "Apple 健康与 Health Connect",
     "toggleLabel": "自动同步健康数据",
-    "toggleHelp": "在此设备上读取并加密保存在你的日记中。手动记录的内容绝不会被覆盖。在健康 App 中删除一条读数不会清除日记中的记录；请改为清除当天对应的追踪项目。",
+    "toggleHelp": "在此设备上读取并加密保存在你的日记中。如果你重新输入上次同步的数值，同步可以再次更新它。不同的数值和已清除的字段会按你留下的状态保留。要移除一条读数，也要在日记中清除当天对应的追踪项目。",
     "metricsHelp": "选择要从手机读取的项目。开启某项指标时，也会启用对应的追踪项目。",
     "importHeading": "导入过往天数",
     "preset90d": "90 天",
@@ -475,13 +475,13 @@
     "progressLabel": "健康历史记录导入进度",
     "lastSynced": "上次同步：{{time}}",
     "neverSynced": "尚未同步",
-    "updatedSummary_other": "已更新 {{count}} 天。手动记录的内容已保留。",
+    "updatedSummary_other": "已更新 {{count}} 天。",
     "upToDate": "健康数据已是最新。",
     "noNewData": "此范围内未找到新的健康数据。",
     "noDataIos": "没有返回健康数据。如果你在 Apple 健康中有记录，请检查是否已允许 PrivacyNotes 读取这些数据。",
     "keptSummary": "找到了健康数据，但你的日记保持不变。",
     "takeOverLabel": "更新由另一台设备或之前的安装同步的日期",
-    "takeOverBody_other": "有 {{count}} 天仍显示另一台设备或之前的安装同步的数值，而 {{source}} 现在有不同的数值。此设备将接管这些日期并保持更新。你输入或清除的数值不受影响。只有在另一台设备不再同步健康数据时才这样做。",
+    "takeOverBody_other": "有 {{count}} 天仍显示另一台设备或之前的安装同步的数值，而 {{source}} 现在有不同的数值。此设备将接管这些日期并保持更新。重新输入上次同步的数值后，此设备即可更新它。不同的数值和已清除的字段会按你留下的状态保留。只有在另一台设备不再同步健康数据时才这样做。",
     "quotaStopped": "已停止创建更早的日期，以便在笔记上限内保留余量。",
     "pausedBackground": "导入已在后台暂停。轻点“导入历史记录”继续。",
     "pausedRateLimit": "因速率限制，同步已暂停。稍后再试。",
@@ -500,6 +500,6 @@
     "errorDenied": "未授予权限。打开健康设置以允许访问。",
     "errorGeneric": "暂时无法读取健康数据。稍后再试。",
     "rationaleTitle": "Health Connect 与 PrivacyNotes",
-    "rationaleBody": "PrivacyNotes 只读取你明确开启的健康指标（例如步数、睡眠、静息心率、血压、体重、饮水、咖啡因或锻炼），用于填充你的每日日记追踪项目。\n\n你的健康数据在你的设备上读取并加密。PrivacyNotes 绝不向 Health Connect 写入数据，绝不出售或分享健康数据，也绝不将其用于广告。"
+    "rationaleBody": "PrivacyNotes 只读取你明确开启的健康指标（例如步数、睡眠、静息心率、HRV、血压、血氧、呼吸频率、血糖、体重、体脂、饮水、咖啡因、正念或锻炼），用于填充你的每日日记追踪项目。\n\n你的健康数据在你的设备上读取并加密。PrivacyNotes 绝不向 Health Connect 写入数据，绝不出售或分享健康数据，也绝不将其用于广告。"
   }
 }

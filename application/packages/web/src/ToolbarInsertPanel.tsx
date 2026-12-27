@@ -298,6 +298,7 @@ export function ToolbarInsertPanel({
   return createPortal(
     <div
       ref={menuRef}
+      data-pn-insert-menu=""
       className={`fixed z-50 bg-surface-2 border border-divider rounded-xl shadow-lg p-2.5 overflow-y-auto overscroll-contain max-w-[calc(100vw-16px)] ${
         useTwoColumns ? 'w-[27.5rem]' : 'w-64'
       }`}

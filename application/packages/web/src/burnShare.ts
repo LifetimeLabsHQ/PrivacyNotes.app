@@ -16,6 +16,7 @@
 
 import { encryptJson, bytesToHex, bytesToBase64, createSupabaseClient } from '@notes/shared';
 import type { LocalNote } from './db';
+import { projectedTask } from './tasks/readableTask';
 import { vaultContent, type VaultField } from './vaultFields';
 import { linkExportMarkdown } from './linkBody';
 import { hasMedia, stripMediaReferences } from './imageProcessing';
@@ -193,6 +194,11 @@ export function prepareBurnPayload(
   if (note.type === 'drawing' || note.type === 'canvas' || note.type === 'doodle' || note.type === 'template') return null;
   // A vault item's body is the JSON blob its form reads, so send the
   // labelled rows instead and let the item's own notes be the body.
+  if (note.type === 'taskGroup') return null;
+  if (note.type === 'taskItem') {
+    try { note = projectedTask(note, false); }
+    catch { return null; }
+  }
   const vault = vaultContent(note);
   // Bookmarks burn as the bare clickable link, never a fields table.
   let body = linkExportMarkdown(note) ?? (vault ? vault.notes : note.body);

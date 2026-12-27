@@ -1,5 +1,6 @@
 import type { LocalNote } from './db';
 import { hasCJK } from './cjkSegment';
+import { onLockWipe } from './lockWipe';
 import { perfSpan } from './perf';
 import { effectiveNoteTags } from './inlineTags';
 import { cosine, fuseRankings, sharedTerms, termCounts, termVector, type TermVector } from './relatedCore';
@@ -136,11 +137,13 @@ export function wantsFullRelatedBuild(changed: { added: string[]; updated: strin
   return !ready || changed.added.length + changed.updated.length > size / 2 || drift > Math.max(20, size / 10);
 }
 
+let buildGeneration = 0;
 const SLICE_MS = 12;
 const yieldToMain = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
 /** The full build, in slices of about SLICE_MS so a large vault never blocks input. */
-export async function buildRelatedIndexSliced(notes: LocalNote[]): Promise<void> {
+export async function buildRelatedIndexSliced(notes: LocalNote[]): Promise<boolean> {
+  const generation = ++buildGeneration;
   const end = perfSpan('buildRelatedIndex');
   const nextTfs = new Map<string, Map<string, number>>();
   const nextTags = new Map<string, Set<string>>();
@@ -159,6 +162,7 @@ export async function buildRelatedIndexSliced(notes: LocalNote[]): Promise<void>
       else nextTags.set(tag, new Set([n.id]));
     }
     await breathe();
+    if (generation !== buildGeneration) { end(); return false; }
   }
   const nextDf = new Map<string, number>();
   for (const tf of nextTfs.values()) for (const term of tf.keys()) nextDf.set(term, (nextDf.get(term) ?? 0) + 1);
@@ -173,6 +177,7 @@ export async function buildRelatedIndexSliced(notes: LocalNote[]): Promise<void>
       else nextPostings.set(term, new Set([id]));
     }
     await breathe();
+    if (generation !== buildGeneration) { end(); return false; }
   }
   tfs = nextTfs;
   df = nextDf;
@@ -182,6 +187,7 @@ export async function buildRelatedIndexSliced(notes: LocalNote[]): Promise<void>
   drift = 0;
   ready = true;
   end();
+  return true;
 }
 
 /** Applies a few changed notes. The other notes keep their vectors until the next full build. */
@@ -189,6 +195,7 @@ export function updateRelatedIndex(
   notes: LocalNote[],
   changed: { added: string[]; updated: string[]; removed: string[] },
 ): void {
+  buildGeneration++;
   const byId = new Map(notes.map((n) => [n.id, n]));
   for (const id of [...changed.removed, ...changed.updated]) dropNote(id);
   const fresh: string[] = [];
@@ -355,8 +362,10 @@ export const RELATED_INDEX: NotesIndexOps = {
   buildSliced: buildRelatedIndexSliced,
 };
 
-/** Clears the index. For the tests. */
+onLockWipe(resetRelatedIndex);
+
 export function resetRelatedIndex(): void {
+  buildGeneration++;
   tfs = new Map();
   df = new Map();
   vectors = new Map();

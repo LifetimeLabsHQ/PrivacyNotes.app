@@ -1,4 +1,7 @@
+import { useMediaRevision } from './mediaWipe';
 import { parsePersonaBody, personaFullName } from './personaBody';
+import { parseCustomBody } from './customBody';
+import { customPresetGlyph } from './customPresetIcons';
 import { usePersonaOf, type PersonaChip } from './personaLinksContext';
 import React, { lazy, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
@@ -8,6 +11,7 @@ import type { LocalNote } from './db';
 import type { ListPrefs } from './listPrefs';
 import { deriveDisplayTitle, deriveExcerpt, editedAtOf, emptyExcerptLabel, entryDayOf, rowSizeLabel, fileCount, pictureCount, isCheckIn, noteLinkName, type DayKind } from './notesViewUtils';
 import { CheckInUnitsContext, checkInSummary } from './checkIn';
+import { useSpaces } from './SpacesContext';
 import { CheckInGlyph } from './moodMark';
 import type { JournalTrackerData } from './trackerTypes';
 import { formatDay, formatInstant, toLocalIso, useDateFormatKey } from './intlFormat';
@@ -22,7 +26,7 @@ import { domainFromUrlString } from './favicon';
 import { parseLinkBody, linkDomain } from './linkBody';
 import { contactHue, contactInitials, parseContactBody } from './contactBody';
 import { loadEncryptedImageUrl } from './EncryptedImage';
-import { Book, CalendarDots, CheckSquare, ClipboardText, File, Flag, IdentificationCard, Image, MusicNotes, Key, CreditCard, Lock, Globe, BookmarkSimple, Terminal, User, WifiHigh, Scribble, Shapes, NEW_GLYPHS, type Icon, UserCircleDashed } from './icons';
+import { Book, CalendarDots, CheckSquare, ClipboardText, File, Flag, IdentificationCard, Image, MusicNotes, Key, CreditCard, Lock, Globe, BookmarkSimple, Terminal, User, WifiHigh, Scribble, Shapes, SquaresFour, NEW_GLYPHS, type Icon, UserCircleDashed } from './icons';
 import { CANVAS_KIND_META, canvasItemKindOf, canvasSubtitle } from './canvas/meta';
 import { priorityOfTrackers, taskPriorityLabel, taskPriorityToneClass, type TaskPriority } from './taskPrioritySyntax';
 import { useFolderName } from './folderNames';
@@ -31,14 +35,19 @@ import { sortTags } from './notesRepo';
 import { usePushFailure } from './pushFailures';
 import { FolderGlyph, PathGlyph, TagMark, itemLookDraw, useNoteIconPaths, useNoteLook } from './looks/LookGlyph';
 import type { LookArt } from './looks/lookIconsLoader';
-import { ChipsOneLineContext, ItemRow, ValueBadge, shownFlags, type ItemFlag, type ItemRootProps, type ItemState, type ListItem } from './listItem';
+import { ChipsOneLineContext, ItemRow, ValueBadge, shownFlags, visiblePreview, type ItemFlag, type ItemRootProps, type ItemState, type ListItem } from './listItem';
 import type { PillTone } from './trackerTone';
+import { allowedImageSource } from './markdownFolder/assetSource';
 import { isSameOriginPath } from './sameOriginPath';
 import { attachmentLinks } from './fileNames';
 import { scheduleOf } from './schedule';
 import { coverOfBody } from './noteCover';
 import { useIsTouchDevice } from './useIsMobile';
 import { SwipeRowActionsContext } from './swipeRow';
+import { ResultText, SearchHighlightContext } from './search/Highlights';
+import { highlightedSnippet, noteSearchSnippet } from './searchSnippets';
+import { meaningSearch } from './onDeviceAi';
+import { attachmentSearch } from './search/attachmentSearch';
 
 // The persona picture's drawing code loads only when a persona row shows.
 const PersonaAvatar = lazy(() => import('./PersonaAvatar').then((m) => ({ default: m.PersonaAvatar })));
@@ -73,9 +82,8 @@ export interface NoteRowProps {
   isContextTarget?: boolean;
   /** Show starred / note-type icons. Default false. */
   showTypeIcons?: boolean;
-  /** The list holds one type only, so the type icon only repeats it and
-   *  goes. An icon set on the note stays. Spec: issue #618. */
-  hideTypeIcon?: boolean;
+  /** Notes and Journals keep assigned icons regardless of the shared Icon switch. */
+  singleTypeList?: boolean;
   /** The row sits under the Pinned header or in the Pinned view, where a pin
    *  on it only repeats the list. */
   underPinned?: boolean;
@@ -133,7 +141,7 @@ export function useNoteItem(p: NoteRowProps): ListItem {
     entryDays = false,
     trashTint = false,
     showArchived = false,
-    hideTypeIcon = false,
+    singleTypeList = false,
     underPinned = false,
   } = p;
   const { t } = useTranslation('notes');
@@ -147,19 +155,38 @@ export function useNoteItem(p: NoteRowProps): ListItem {
   // photo, in every layout; the trash keeps its amber type icons.
   const iconPaths = useNoteIconPaths(n.id, n);
   const ownIcon = trashTint ? null : iconPaths;
-  const isVault = n.type === 'login' || n.type === 'card' || n.type === 'ssh-key' || n.type === 'identity' || n.type === 'wifi' || n.type === 'persona';
+  const isVault = n.type === 'login' || n.type === 'card' || n.type === 'ssh-key' || n.type === 'identity' || n.type === 'wifi' || n.type === 'persona' || n.type === 'custom';
   // A linked login names its persona, unless the login is gated (the index never reads a gated login).
   const linkedPersona = usePersonaOf(n, locked || n.type !== 'login');
   const locale = activeLocale();
   const displayTitle = useMemo(() => deriveDisplayTitle(n, locked), [n, locked, locale]);
   const excerpt = useMemo(() => deriveExcerpt(n, listPrefs.longPreview), [n, listPrefs.longPreview, locale]);
-  // A check-in (values, no text) shows its mood face and what was logged,
-  // never behind the PIN.
+  // While the list is searched, the body line that holds the words, marked:
+  // worked out here, so only for the rows the list draws, and never behind a
+  // lock or for a body that is data (a vault item, a contact).
+  const highlight = useContext(SearchHighlightContext)?.query;
+  const snippet = useMemo(() => {
+    const s = highlight && listPrefs.showPreview ? noteSearchSnippet(n, highlight, locked) : null;
+    return s ? highlightedSnippet(s) : null;
+  }, [n, highlight, locked, listPrefs.showPreview]);
+  // A note smart search found by meaning alone shows the passage that matched
+  // (search/meaningMerge.tsx). Such a row mounts when its reply lands: a newer
+  // query, gate or pool takes it out of the list until its own reply.
+  const meaningLine = highlight ? meaningSearch()?.lineOf(n.id) : undefined;
+  // A note found by the text of its files shows the file and the words, only in the searched list.
+  const fileLine = highlight ? attachmentSearch()?.lineOf(n.id) : undefined;
+  // Written entries keep their own preview. Only a check-in needs tracker text.
+  const { trackersVisible } = useSpaces();
   const units = useContext(CheckInUnitsContext);
   const checkIn = useMemo(() => {
-    if (locked || trashTint || !isCheckIn(n)) return null;
+    if (!trackersVisible || locked || trashTint || !isCheckIn(n)) return null;
     return checkInSummary((n.trackers ?? {}) as JournalTrackerData, units);
-  }, [n, locked, trashTint, locale, units]);
+  }, [trackersVisible, n, locked, trashTint, locale, units]);
+  const mood = !trackersVisible
+    ? null
+    : singleTypeList
+      ? (listPrefs.showMood && !locked && !trashTint && n.type === 'journal' ? n.trackers?.mood : null)
+      : checkIn?.mood;
   /** One rule for when a size appears. `noteSizeBytes` memoizes per note, so
    *  this is a map lookup after the first call. */
   const sizeText = rowSizeLabel(n, listPrefs.sortField) || null;
@@ -232,26 +259,27 @@ export function useNoteItem(p: NoteRowProps): ListItem {
   // kind, a file's (picture, sound, document). Behind the PIN it reads neither.
   const cardOverride = canvasKind && n.type === 'canvas'
     ? CANVAS_KIND_META[canvasKind].Glyph
+    : n.type === 'custom' && !locked
+    ? customPresetGlyph(parseCustomBody(n.body).preset)
     : n.type === 'file' && !locked
     ? fileGlyph(fileMimeFromBody(n.body))
     : undefined;
 
   return {
     id: n.id,
-    // The icon set on the note wins, then the mood face of a check-in, then a
-    // contact's photo. A list of one type shows no type glyph (issue #618).
-    glyph: !listPrefs.showIcon
+    glyph: !singleTypeList && !listPrefs.showIcon
       ? null
-      : ownIcon
-      ? <CardGlyph type={n.type} paths={ownIcon} />
-      : checkIn?.mood != null
-      ? <CheckInGlyph mood={checkIn.mood} />
+      : ownIcon || typeof mood === 'number'
+      ? <>
+          {ownIcon && <CardGlyph type={n.type} paths={ownIcon} />}
+          {typeof mood === 'number' && <CheckInGlyph mood={mood} />}
+        </>
       : contactPhoto(n, trashTint || locked)
       ?? personaPicture(n, trashTint || locked)
-      ?? (hideTypeIcon ? null : <CardGlyph type={n.type} domain={faviconDomain} override={cardOverride} trash={trashTint} />),
+      ?? (singleTypeList ? null : <CardGlyph type={n.type} domain={faviconDomain} override={cardOverride} trash={trashTint} />),
     title: displayTitle,
     preview: listPrefs.showPreview && !locked
-      ? { text: checkIn?.text || canvasLine || excerpt || emptyExcerptLabel(n), long: listPrefs.longPreview, dir: 'auto' }
+      ? visiblePreview({ text: meaningLine ?? snippet ?? fileLine ?? (checkIn?.text || canvasLine || excerpt || emptyExcerptLabel(n)), long: listPrefs.longPreview, dir: 'auto' })
       : null,
     date: listPrefs.showDate || listPrefs.showTime ? { label: dateLabel, ...dates, long: !showDay && listPrefs.showDate && listPrefs.showTime } : null,
     size: sizeText,
@@ -483,7 +511,7 @@ const CONTACT_HUE_CLASSES = [
  * book shares, and it is what lets the eye pick people out of the All list.
  * The circle is CSS over the stored image, which is never cropped in storage.
  */
-export function ContactChip({ name, initials: given, photo, size, trashTint = false, tile = false }: {
+export function ContactChip({ name, initials: given, photo, preview, size, trashTint = false, tile = false }: {
   /** The display name; it picks the hue. */
   name: string;
   /** The letters to draw; derived from the name when absent. */
@@ -491,6 +519,7 @@ export function ContactChip({ name, initials: given, photo, size, trashTint = fa
   /** The stored `pn:img/<uuid>` reference, a static path for the seeded
    *  contact, or ''. */
   photo: string;
+  preview?: string;
   /** Diameter in px. */
   size: number;
   trashTint?: boolean;
@@ -501,7 +530,8 @@ export function ContactChip({ name, initials: given, photo, size, trashTint = fa
   // A path rather than a uuid is the seeded contact's picture: a static
   // asset every install already ships, so it needs no blob, no quota and
   // no sync, and it draws on a second device that never ran the seeding.
-  const staticSrc = isSameOriginPath(photo) ? photo : '';
+  const staticSrc = preview ?? (isSameOriginPath(photo) && allowedImageSource(photo) ? photo : '');
+  const revision = useMediaRevision();
   const uuid = photo.startsWith('pn:img/') ? photo.slice('pn:img/'.length) : '';
   const [url, setUrl] = useState<string | null>(null);
   useEffect(() => {
@@ -509,7 +539,7 @@ export function ContactChip({ name, initials: given, photo, size, trashTint = fa
     let alive = true;
     void loadEncryptedImageUrl(uuid).then((u) => { if (alive) setUrl(u); });
     return () => { alive = false; };
-  }, [uuid]);
+  }, [uuid, revision]);
   const initials = given ?? contactInitials(name);
   const tone = trashTint
     ? 'bg-amber-100/80 text-amber-600 dark:bg-amber-900/30 dark:text-amber-400'
@@ -529,34 +559,6 @@ export function ContactChip({ name, initials: given, photo, size, trashTint = fa
   );
 }
 
-/**
- * The chip row under a list row or a grid tile: the item's folder first,
- * then up to four tags. Shared by `NoteRow`, `NoteCard` and `FilesList` so
- * the three cannot draw the same metadata three ways.
- *
- * The folder chip is AMBER and the tag chips are accent, which is the
- * split the whole app uses: amber means folder in the tree, the picker and
- * here, and accent means tag. Neither is a raw Tailwind neutral any more -
- * the tags used neutral-200, a COOL grey, so on the warm-cream and slate
- * themes they sat on a warm or blue surface at almost the same lightness and
- * read as disabled chrome. The same pair in the editor tag row.
- *
- * The folder chip is omitted entirely for an unfiled item rather than drawn
- * empty, which also means a free account (no folders) sees the row exactly
- * as before. Renders nothing at all when there is neither a folder nor a
- * tag.
- *
- * The tags are sorted by name, exactly as the editor's tag row sorts them,
- * which also decides WHICH four survive the slice below: an insertion-ordered
- * list showed a different four per note for no reason a reader could see.
- * Spec: issue #259.
- *
- * A click on a chip filters the list by it (`chipFilter.ts`). The element
- * stays a span whether or not the filter is on: a long press turns
- * selection mode on mid-touch, and swapping the element then would drop
- * the click that follows it. A modifier click is a selection gesture, so it
- * passes through to the row.
- */
 /** The tag chips a row shows before the "+N more" chip. */
 const TAG_CHIP_CAP = 4;
 
@@ -589,11 +591,14 @@ const clipWatch = typeof ResizeObserver === 'undefined'
         const widths: number[] = [];
         let total = 0;
         for (let i = 0; i < kids.length; i++) {
-          const w = (kids[i] as HTMLElement).scrollWidth;
+          // A label can be shortened by the space reserved for "+N". Count its full width on resize.
+          const chip = kids[i] as HTMLElement;
+          const label = chip.lastElementChild;
+          const w = chip.scrollWidth + (label?.classList.contains('truncate') ? label.scrollWidth - label.clientWidth : 0);
           widths.push(w);
           total += w + (i > 0 ? gap : 0);
         }
-        if (total <= hostW) {
+        if (kids.length === 1 || total <= hostW) {
           updates.push(() => set(0));
           continue;
         }
@@ -659,6 +664,8 @@ export function TagChips({ tags, folderId, priority = null, expiry = null, perso
   const clipped = useClippedChips(lineRef, oneLine, `${visible.join('\n')}\n${folderName ?? ''}\n${persona?.title ?? ''}`);
   const hidden = Math.max(0, visible.length - TAG_CHIP_CAP) + clipped;
   if (visible.length === 0 && !folderName && !persona && priority === null && expiry === null) return null;
+  // Keep chips as spans when a long press enters selection mode mid-touch.
+  // Replacing the element would lose the next click. Modifier clicks select the row.
   const onPick = (run: (f: NonNullable<typeof filter>) => void) =>
     filter
       ? (e: React.MouseEvent) => {
@@ -698,7 +705,7 @@ export function TagChips({ tags, folderId, priority = null, expiry = null, perso
         <span
           data-slot="folder"
           onClick={onPick((f) => f.folder(folderId))}
-          className={`inline-flex items-center gap-1 max-w-[12rem] text-meta px-1.5 py-0.5 rounded pn-chip text-accent-strong${pickable}`}
+          className={`inline-flex items-center gap-1 max-w-[min(100%,12rem)] text-meta px-1.5 py-0.5 rounded pn-chip text-accent-strong${pickable}`}
         >
           <FolderGlyph folderId={folderId} size={14} className="shrink-0 text-label" />
           <span className="truncate" dir="auto">{folderName}</span>
@@ -709,10 +716,10 @@ export function TagChips({ tags, folderId, priority = null, expiry = null, perso
           key={tag}
           dir="auto"
           onClick={onPick((f) => f.tag(tag))}
-          className={`inline-flex items-center text-meta px-1.5 py-0.5 rounded-full pn-chip text-accent-strong${pickable}`}
+          className={`inline-flex max-w-full items-center text-meta px-1.5 py-0.5 rounded-full pn-chip text-accent-strong${pickable}`}
         >
           <TagMark tag={tag} size={14} keepHash />
-          {tag}
+          <span className="truncate"><ResultText field="tag" text={tag} /></span>
         </span>
       ))}
     </>
@@ -837,13 +844,13 @@ export function typeGlyph(type: LocalNote['type'] | DayKind): { Icon: Icon; colo
   } else if (type === 'journal') {
     Icon = Book;
     color = 'text-purple-600 dark:text-purple-400';
-  } else if (type === 'task') {
+  } else if (type === 'task' || type === 'taskItem' || type === 'taskGroup') {
     Icon = CheckSquare;
     color = 'text-success';
   } else if (type === 'event') {
     // theme-ok: a fixed hue like the journal purple, the same in every theme.
     Icon = CalendarDots;
-    color = 'text-teal-600 dark:text-teal-400';
+    color = 'text-teal-700 dark:text-teal-400';
   } else if (type === 'card') {
     Icon = CreditCard;
     color = 'text-warning';
@@ -858,6 +865,9 @@ export function typeGlyph(type: LocalNote['type'] | DayKind): { Icon: Icon; colo
     color = 'text-accent';
   } else if (type === 'persona') {
     Icon = UserCircleDashed;
+    color = 'text-accent';
+  } else if (type === 'custom') {
+    Icon = SquaresFour;
     color = 'text-accent';
   } else if (type === 'login') {
     Icon = Key;

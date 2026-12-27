@@ -1,0 +1,91 @@
+{
+  "write": {
+    "saved": "Saved.",
+    "autosaved": "Already saved automatically.",
+    "changedOnDisk": "Not saved: the file changed on disk.",
+    "failed": "Not saved. Your text is still here."
+  },
+  "clipboard": {
+    "readFailed": "Vim could not read the clipboard. Paste as usual instead.",
+    "reading": "Vim is waiting to read the clipboard. Esc cancels.",
+    "pasteDropped": "The clipboard was not pasted: the text where it was going was changed meanwhile.",
+    "writeFailed": "Vim could not write to the clipboard. The text is still in the register.",
+    "inNormal": "Vim does not read the clipboard in :normal."
+  },
+  "map": {
+    "invalid": "Invalid mapping: {{input}}",
+    "none": "No such mapping: {{input}}",
+    "empty": "No mapping found",
+    "noKey": "Not added, no key here sends {{input}}"
+  },
+  "unsupported": "Not supported: {{input}}",
+  "noFormatted": "No Formatted view here",
+  "nestedGlobal": "Not run: a :g or :v inside another :g or :v.",
+  "interrupted": "Interrupted",
+  "err": {
+    "address": "E14: Invalid address",
+    "expr": "E15: Invalid expression",
+    "range": "E16: Invalid range",
+    "noInsert": "E29: No inserted text yet",
+    "noPrevSub": "E33: No previous substitute regular expression",
+    "noPrevRe": "E35: No previous regular expression",
+    "moveIntoSelf": "E134: Cannot move a range of lines into itself",
+    "markName": "E191: Argument must be a letter or forward/backward quote",
+    "hitTop": "E384: Search hit TOP without match for: {{pattern}}",
+    "hitBottom": "E385: Search hit BOTTOM without match for: {{pattern}}",
+    "argRequired": "E471: Argument required",
+    "positive": "E487: Argument must be positive",
+    "noBang": "E477: No ! allowed",
+    "noRange": "E481: No range allowed",
+    "trailing": "E488: Trailing characters: {{input}}",
+    "markNotSet": "Error: Mark not set",
+    "delmarksArg": "Argument required"
+  },
+  "substituted_one": "{{subs}} substitutions on {{count}} line",
+  "substituted_other": "{{subs}} substitutions on {{count}} lines",
+  "matchedOne": "1 match on 1 line",
+  "matched_one": "{{subs}} matches on {{count}} line",
+  "matched_other": "{{subs}} matches on {{count}} lines",
+  "patternNotFound": "E486: Pattern not found: {{pattern}}",
+  "regex": {
+    "unmatched": "{{code}}: Unmatched {{atom}}",
+    "brace": "E554: Syntax error in \\{...}",
+    "backref": "E65: Illegal back reference",
+    "multi": "E871: (NFA regexp) Can't have a multi follow a multi",
+    "misplaced": "E866: (NFA regexp) Misplaced {{char}}",
+    "invalid": "E383: Invalid search string: {{pattern}}"
+  },
+  "nothingIn": "E353: Nothing in register {{name}}",
+  "wrapBottom": "search hit BOTTOM, continuing at TOP",
+  "wrapTop": "search hit TOP, continuing at BOTTOM",
+  "yanked": "{{n}} lines yanked{{into}}",
+  "yankedBlock": "block of {{n}} lines yanked{{into}}",
+  "yankedInto": " into \"{{name}}",
+  "moreLines": "{{n}} more lines",
+  "fewerLines": "{{n}} fewer lines",
+  "shifted_one": "{{n}} lines {{dir}}ed {{count}} time",
+  "shifted_other": "{{n}} lines {{dir}}ed {{count}} times",
+  "registersHeader": "Type Name Content",
+  "mode": {
+    "insert": "-- INSERT --",
+    "insertOne": "-- (insert) --",
+    "replace": "-- REPLACE --",
+    "visual": "-- VISUAL --",
+    "visualLine": "-- VISUAL LINE --",
+    "visualBlock": "-- VISUAL BLOCK --"
+  },
+  "recording": "recording @{{name}}",
+  "set": {
+    "unknown": "Unknown option: {{input}}",
+    "value": "Invalid argument: {{input}}",
+    "number": "Number required after =: {{input}}",
+    "positive": "Argument must be positive: {{input}}",
+    "trailing": "Trailing characters: {{input}}",
+    "character": "Illegal character <{{character}}>: {{input}}",
+    "noEffect": "No effect here: {{input}}"
+  },
+  "vimrc": {
+    "unknown": "Unknown command: {{input}}",
+    "tooBig": "The vimrc is over 64 KB, so none of it was applied."
+  }
+}

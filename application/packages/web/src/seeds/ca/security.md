@@ -27,9 +27,9 @@ Totes les opcions mantenen les teves notes xifrades al teu dispositiu. Es difere
 | **Inici de sessió, clau al teu dispositiu** | Amb tu, enlloc més | Entra amb Google, Apple o GitHub i conserva la clau |
 | **Només la frase, sense inici de sessió** | Amb tu, enlloc més | Sense correu, sense nom, sense cap compte |
 
-Les dues últimes són de coneixement zero: al nostre servidor no hi ha cap clau de les teves notes, així que una ordre judicial no les pot obrir. La primera ho canvia per comoditat: la teva frase és al nostre servidor sota una clau nostra, així que un dispositiu nou no necessita res més que el teu compte. Si algun dia atacaven el nostre servidor, aquesta clau podria quedar exposada.
+Les dues últimes són de coneixement zero: al nostre servidor no hi ha cap clau de les teves notes, així que una ordre judicial no les pot obrir. La primera ho canvia per comoditat: la teva frase és al nostre servidor sota una clau nostra, així que un dispositiu nou no necessita res més que el teu compte. Si algun dia vulneressin el nostre servidor, aquesta clau podria quedar exposada.
 
-Has iniciat la sessió amb Google, Apple o GitHub? Més endavant pots canviar entre les dues primeres, a **Configuració > Compte > Custòdia de la clau**. Amb un compte només amb frase, la frase sempre es queda amb tu.
+Has iniciat la sessió amb Google, Apple o GitHub? Més endavant pots canviar entre les dues primeres, a **Configuració > Compte i sincronització > Custòdia de la clau**. Amb un compte només amb frase, la frase sempre es queda amb tu.
 
 > [!warning] Guarda la teva pròpia còpia de la frase
 > La teva frase obre les teves notes. Amb autocustòdia, ningú no pot recuperar una frase perduda. <span style="color: #e03131">Escriu-la en paper avui.</span>
@@ -38,7 +38,7 @@ Has iniciat la sessió amb Google, Apple o GitHub? Més endavant pots canviar en
 
 [Instruccions detallades de verificació a GitHub](https://github.com/LifetimeLabsHQ/PrivacyNotes.app/blob/main/VERIFY.md)
 
-- [ ] Obre la pestanya de xarxa del navegador i després edita una nota. Mira què ens arriba: un bloc de text illegible.
+- [ ] Obre la pestanya de xarxa del navegador i després edita una nota. Mira què ens arriba: un bloc de text il·legible.
 - [ ] Llegeix el codi del xifratge. És públic i prou curt per acabar-lo d'una tirada.
 
 | Què | On |

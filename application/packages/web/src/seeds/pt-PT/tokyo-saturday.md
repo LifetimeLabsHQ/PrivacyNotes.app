@@ -22,7 +22,7 @@ As cerejeiras estavam em flor à beira do lago. O Fuji ficou por trás, sem uma 
 
 > Está em todos os postais do país. Depois ficas à frente dele, e continua a resultar.
 
-Andei à volta do lago quase o dia todo. Tonkatsu na volta, e uma cerveja. Adormeci antes das onze, o que nunca acontece.
+Andei à volta do lago quase o dia todo. Tonkatsu na volta, e uma cerveja. Adormeci antes das onze, o que nunca acontece em casa.
 
 Pontuação de sono ==82== esta noite, depois de ==41== ontem. [[Sexta-feira: aterrei]] foi duro.
 

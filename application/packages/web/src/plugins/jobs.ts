@@ -50,6 +50,12 @@ const readyListeners = new Set<(job: Job) => void>();
 const goneListeners = new Set<(id: string) => void>();
 let snapshot: readonly Job[] = [];
 let seq = 0;
+let session = 0;
+
+// A pending import can outlive the jobs and lock that preceded it (pluginSheetLock.test.ts).
+export function jobSession(): number {
+  return session;
+}
 
 function emit() {
   snapshot = [...entries.values()].map((e) => e.job);
@@ -82,6 +88,10 @@ function startNext(pluginId: PluginId) {
   const running = next.run({ signal: next.abort.signal, progress: (p) => !next.abort.signal.aborted && patch(id, { progress: p }) });
   next.running = running;
   running
+    .finally(() => {
+      // End the WASM heap before another note can use this worker (pluginJobs.test.ts).
+      if (!next.abort.signal.aborted && (pluginId === 'voice' || pluginId === 'translate')) stoppers.get(pluginId)?.();
+    })
     .then(
       (result) => {
         if (next.abort.signal.aborted) return;
@@ -155,6 +165,7 @@ export function stopJobsForPlugin(pluginId: PluginId): void {
  * past a lock. Apple's native calls still go one at a time (`appleEngines.ts`).
  */
 export function stopAllJobs(): void {
+  session++;
   stop(() => true, true);
   settling.clear();
 }

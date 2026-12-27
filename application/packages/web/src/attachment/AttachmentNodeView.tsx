@@ -1,3 +1,4 @@
+import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import type { Editor as TipTapEditor } from '@tiptap/core';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -6,16 +7,18 @@ import { isBlobDamaged } from '../blobDamaged';
 import { useContextMenu } from '../ContextMenu';
 import type { ContextMenuItem } from '../ContextMenu';
 import { cleanFileName, escapeMarkdownText, joinFileName, splitFileName, subscribeToAttachmentNames } from '../fileNames';
+import { intlLocale } from '../languages';
 import { formatBytes } from '../formatBytes';
 import { TextAlignLeft, TextT } from '../icons';
-import { isMail, isPdf, isPictureMime, isText, openMediaViewerInDoc } from '../mediaRefs';
+import { isMail, isPdf, isPictureMime, isRichDoc, isText, openMediaViewerInDoc } from '../mediaRefs';
+import { mediaWipeSignal, useMediaRevision } from '../mediaWipe';
 import { mimeToLabel } from '../notesViewUtils';
 import { pluginsShown } from '../onDeviceAi';
 import { openPdfEditor } from '../pdf/pdfEditorBridge';
 import { insertTextAfter } from '../plugins/insertText';
 import { dropJob, useJobs } from '../plugins/jobs';
-import { canAddText, cleanupShown, cleanupSubjects, editorNote, openPluginSheet, voiceShown } from '../plugins/pluginDoors';
-import type { AudioAttrs } from '../plugins/pluginDoors';
+import { canAddText, cleanupShown, cleanupSubjects, editorNote, openPluginSheet, useEditorNote, voiceShown } from '../plugins/pluginDoors';
+import type { AudioAttrs, CleanupRequest } from '../plugins/pluginDoors';
 import { planIsPro } from '../plugins/pluginState';
 import type { SaveResult } from '../saveFile';
 import { Callout, FeedbackButton } from '../ui/feedback';
@@ -23,15 +26,43 @@ import { useNearScreen } from '../useNearScreen';
 import { useBlobQuotaBlocked } from '../usePendingUploads';
 import { renderAttachmentChip, useFitsRow } from './chipParts';
 import { BUTTON_CONTENT, showsFileCard } from './FilePreview';
-import { cachedPdfCover, claimPendingRename, FILE_URI_PREFIX, getAttachmentStore, loadAttachmentData, loadAttachmentHead, loadAttachmentUrl, loadPdfCover, readAttachmentUrl, readError, resolveDuration, subscribeToRenameRequests } from './store';
+import { cachedPdfCover, claimPendingRename, FILE_URI_PREFIX, getAttachmentStore, loadAttachmentData, loadAttachmentHead, loadAttachmentUrl, loadPdfCover, onVideoWipe, readAttachmentUrl, readError, subscribeToRenameRequests } from './store';
 import type { AttachmentOptions, PdfCoverImage } from './store';
-import { storeAttachment, storeAttachmentFile } from './upload';
+import { storeAttachment, storeAttachmentFile, trackAttachment, uniqueNodePosition } from './upload';
+import { useAttachmentPlayback } from './useAttachmentPlayback';
 
 /** The narrowest the chip menu draws (ContextMenu's floor), so a menu opened
  *  from the chip's end lines its end edge up with the button. */
 const MENU_MIN_WIDTH_PX = 160;
 /** How long Undo stays after Remove noise swapped a recording; the note's history keeps the original after that. */
 const CLEAN_UNDO_MS = 10_000;
+
+function uniqueRecording(doc: ProseMirrorNode, src: string): ProseMirrorNode | undefined {
+  let recording: ProseMirrorNode | undefined;
+  let copies = 0;
+  doc.descendants((child) => {
+    if (child.type.name === 'attachment' && child.attrs.src === src) {
+      recording = child;
+      copies++;
+    }
+  });
+  return copies === 1 ? recording : undefined;
+}
+
+function cleanupSubject(editor: TipTapEditor, uuid: string, current: ProseMirrorNode): CleanupRequest['subject'] {
+  const subject = { uuid, occurrence: new WeakMap([[editor, current]]), canRemount: false };
+  const src = current.attrs.src;
+  if (uniqueRecording(editor.state.doc, src) === current) {
+    // A copy can become unique by deletion. Only the original leaving with its editor can rebind.
+    const pending = new WeakRef(subject);
+    editor.once('destroy', () => {
+      const job = pending.deref();
+      const last = job && uniqueRecording(editor.state.doc, src);
+      if (job && last && job.occurrence.get(editor) === last) job.canRemount = true;
+    });
+  }
+  return subject;
+}
 
 // ------------------------------------------------------------------
 // React NodeView - renders attachment chip with download
@@ -60,6 +91,8 @@ export function EncryptedAttachmentView({
   const { t } = useTranslation('media');
   const { src, filename, filesize, mimetype } = node.attrs;
   const [downloading, setDownloading] = useState(false);
+  const [downloadProgress, setDownloadProgress] = useState<number>();
+  const download = useRef<AbortController | null>(null);
   const [error, setError] = useState<string | null>(null);
   // The blob is referenced by the note but absent from the server: it
   // never uploaded from its origin device (usually a full vault there).
@@ -70,7 +103,6 @@ export function EncryptedAttachmentView({
   const [damaged, setDamaged] = useState(false);
   const markDamaged = useCallback(() => setDamaged(true), []);
   const [copied, setCopied] = useState(false);
-  const [playing, setPlaying] = useState(false);
   /**
    * Whether this note can be edited, tracked rather than read once.
    * `readOnly` toggles WITHOUT remounting the editor - it is keyed by note
@@ -94,20 +126,7 @@ export function EncryptedAttachmentView({
   const canRename = editable || allowRename;
   const [renaming, setRenaming] = useState(false);
   const [renameValue, setRenameValue] = useState('');
-  // Playback position and length, both in seconds. `duration` stays 0 until
-  // a real length is known, which is what disables the slider - see
-  // resolveDuration for why a recording does not report one at first.
-  const [position, setPosition] = useState(0);
-  const [duration, setDuration] = useState(0);
-  const [formatUnsupported, setFormatUnsupported] = useState(false);
   const [thumbnailUrl, setThumbnailUrl] = useState<string | null>(null);
-  const audioRef = useRef<HTMLAudioElement | null>(null);
-  const audioUrlRef = useRef<string | null>(null);
-  // One load at a time, and none that outlives the chip: a second tap on
-  // Play while the file was still on its way started a second player over
-  // the first (Pause then stopped only one), and leaving the note during
-  // the load started a player nothing could reach.
-  const loadingRef = useRef(false);
   const mountedRef = useRef(true);
 
   const uuid = src?.startsWith(FILE_URI_PREFIX)
@@ -120,6 +139,8 @@ export function EncryptedAttachmentView({
   const localOnly = useBlobQuotaBlocked(uuid);
 
   const isAudio = mimetype?.startsWith('audio/') ?? false;
+  const isVideo = mimetype?.startsWith('video/')
+    || ((!mimetype || mimetype === 'application/octet-stream') && /\.(mp4|mov|mkv|webm|avi|m4v)$/i.test(filename));
   const isImage = mimetype?.startsWith('image/') ?? false;
   // What the shared viewer can open. A HEIC stored before the upload pipeline
   // re-encoded pictures keeps its thumbnail attempt but opens nothing.
@@ -127,7 +148,8 @@ export function EncryptedAttachmentView({
   const isPdfFile = Boolean(uuid) && isPdf(mimetype || '', filename || '');
   const isMailFile = Boolean(uuid) && isMail(mimetype || '', filename || '');
   const isTextFile = Boolean(uuid) && isText(mimetype || '', filename || '');
-  const viewable = isPicture || isPdfFile || isMailFile || isTextFile;
+  const isRichDocFile = Boolean(uuid) && isRichDoc(mimetype || '', filename || '');
+  const viewable = isPicture || isPdfFile || isMailFile || isTextFile || isRichDocFile;
   // A Files note that holds one file shows that file, not only its name, and
   // reads as a list once it holds a second. The count follows every edit, so
   // a file dropped into the note turns the card back into a row at once.
@@ -144,12 +166,13 @@ export function EncryptedAttachmentView({
 
   const openViewer = useCallback(() => {
     const pos = getPos();
-    if (typeof pos === 'number') openMediaViewerInDoc(editor.state.doc, pos, pdfEditRef.current ?? undefined);
+    if (typeof pos === 'number') openMediaViewerInDoc(editor.state.doc, pos, pdfEditRef.current ?? undefined, editorNote(editor));
   }, [editor, getPos]);
   const pdfEditRef = useRef<(() => void) | null>(null);
 
   // A PDF's tile shows its first page, drawn once the chip comes near the
   // screen, so a note of many PDFs reads only the ones somebody scrolls to.
+  const mediaRevision = useMediaRevision();
   const tileRef = useRef<HTMLDivElement>(null);
   const [pdfCover, setPdfCover] = useState<PdfCoverImage | null>(() =>
     isPdfFile && uuid ? cachedPdfCover(uuid) : null,
@@ -157,7 +180,7 @@ export function EncryptedAttachmentView({
   // Reset cover & page count when Replace/Undo swaps this chip to a new PDF uuid.
   useEffect(() => {
     setPdfCover(isPdfFile && uuid ? cachedPdfCover(uuid) : null);
-  }, [isPdfFile, uuid]);
+  }, [isPdfFile, uuid, mediaRevision]);
   // On the file card too: the card's preview draws the same cover (one
   // shared draw), and the meta line takes its page count.
   const pdfNear = useNearScreen(tileRef, isPdfFile && !pdfCover);
@@ -167,7 +190,7 @@ export function EncryptedAttachmentView({
     // A PDF that cannot be drawn keeps the file glyph.
     loadPdfCover(uuid).then((cover) => { if (alive) setPdfCover(cover); }, () => {});
     return () => { alive = false; };
-  }, [pdfNear, uuid, pdfCover]);
+  }, [pdfNear, uuid, pdfCover, mediaRevision]);
 
   const menu = useContextMenu();
   const toolRowRef = useRef<HTMLDivElement>(null);
@@ -184,50 +207,59 @@ export function EncryptedAttachmentView({
       if (!cancelled && isBlobDamaged(err)) setDamaged(true);
     });
     return () => { cancelled = true; };
-  }, [isImage, uuid]);
+  }, [isImage, uuid, mediaRevision]);
 
-  // Stop audio and free its blob URL on unmount (e.g. navigating to another note)
   useEffect(() => {
     mountedRef.current = true;
-    return () => {
-      mountedRef.current = false;
-      if (audioRef.current) {
-        audioRef.current.pause();
-        audioRef.current.src = '';
-        audioRef.current = null;
-      }
-      if (audioUrlRef.current) {
-        URL.revokeObjectURL(audioUrlRef.current);
-        audioUrlRef.current = null;
-      }
-    };
+    return () => { mountedRef.current = false; };
   }, []);
 
-  // Pause audio when app is backgrounded (home button, browser minimized)
-  useEffect(() => {
-    const onVisibilityChange = () => {
-      if (document.hidden && audioRef.current && playing) {
-        audioRef.current.pause();
-        setPlaying(false);
-      }
-    };
-    document.addEventListener('visibilitychange', onVisibilityChange);
-    return () => document.removeEventListener('visibilitychange', onVisibilityChange);
-  }, [playing]);
+  const {
+    playing,
+    position,
+    setPosition,
+    duration,
+    audioRef,
+    formatUnsupported,
+    setFormatUnsupported,
+    openVideo,
+    setOpenVideo,
+    resetPlayer,
+    pauseOnBackground,
+    mountVideo,
+    handlePlayPause,
+  } = useAttachmentPlayback({
+    uuid,
+    mountedRef,
+    playbackFailedMessage: t('attachment.playbackFailed'),
+    setError,
+    setMissingRemote,
+    setDamaged,
+  });
 
-  const fetchBlobUrl = useCallback(async (): Promise<string | null> => {
-    if (!uuid) return null;
-    const store = getAttachmentStore();
-    if (!store) return null;
-    const attachment = await store.getAttachment(uuid);
-    if (!attachment) return null;
-    const mime = attachment.meta.mime || 'application/octet-stream';
-    const blob = new Blob([attachment.data as BlobPart], { type: mime });
-    return URL.createObjectURL(blob);
-  }, [uuid]);
+  useEffect(() => {
+    const unsubscribe = isAudio ? onVideoWipe(resetPlayer) : undefined;
+    return () => {
+      unsubscribe?.();
+      resetPlayer();
+    };
+  }, [isAudio, uuid, resetPlayer]);
+
+  // Pause audio when app is backgrounded (home button, browser minimized).
+  useEffect(() => {
+    document.addEventListener('visibilitychange', pauseOnBackground);
+    return () => document.removeEventListener('visibilitychange', pauseOnBackground);
+  }, [pauseOnBackground]);
 
   const handleDownload = useCallback(async () => {
-    if (!uuid || downloading) return;
+    if (!uuid) return;
+    if (download.current) {
+      download.current.abort();
+      setDownloadProgress(undefined);
+      return;
+    }
+    const controller = new AbortController();
+    download.current = controller;
     setDownloading(true);
     setError(null);
     try {
@@ -235,9 +267,12 @@ export function EncryptedAttachmentView({
       if (!store) { setError(t('attachment.fileNotFound')); return; }
       let saved: SaveResult | null;
       try {
-        saved = await store.saveAttachmentToDisk(uuid, filename || 'download');
+        saved = await store.saveAttachmentToDisk(uuid, filename || 'download', {
+          signal: controller.signal,
+          onProgress: fraction => { if (!controller.signal.aborted) setDownloadProgress(fraction); },
+        });
       } catch (err) {
-        if (isBlobDamaged(err)) throw err;
+        if (controller.signal.aborted || isBlobDamaged(err)) throw err;
         setError(readError(err));
         return;
       }
@@ -250,12 +285,15 @@ export function EncryptedAttachmentView({
       // is not a failure.
       if (!saved.ok && saved.reason === 'failed') throw saved.error;
     } catch (err) {
-      if (isBlobDamaged(err)) setDamaged(true);
+      if (controller.signal.aborted) setError(t('attachment.downloadStopped'));
+      else if (isBlobDamaged(err)) setDamaged(true);
       else setError(err instanceof Error ? err.message : t('attachment.downloadFailed'));
     } finally {
+      download.current = null;
+      setDownloadProgress(undefined);
       setDownloading(false);
     }
-  }, [uuid, filename, downloading, t]);
+  }, [uuid, filename, t]);
 
   const handleCopy = useCallback(() => {
     // Copy the markdown link so it can be pasted into another note. The name
@@ -346,69 +384,10 @@ export function EncryptedAttachmentView({
     if (requested === uuid && editable) updateAttributes({ filename: name });
   }), [uuid, editable, updateAttributes]);
 
-  const handlePlayPause = useCallback(async () => {
-    if (playing && audioRef.current) {
-      audioRef.current.pause();
-      setPlaying(false);
-      return;
-    }
-    if (audioRef.current && audioUrlRef.current) {
-      void audioRef.current.play();
-      setPlaying(true);
-      return;
-    }
-    if (loadingRef.current) return;
-    loadingRef.current = true;
-    setError(null);
-    try {
-      // A read that failed says so in words (fig 9), as Download does; a player that fails says it below.
-      const url = await fetchBlobUrl().catch((err: unknown) => { throw isBlobDamaged(err) ? err : new Error(readError(err)); });
-      if (!url) { setMissingRemote(true); return; }
-      // The chip is gone (the note was left while the file loaded): the
-      // unmount cleanup ran before there was a player to stop.
-      if (!mountedRef.current) { URL.revokeObjectURL(url); return; }
-      setMissingRemote(false);
-      audioUrlRef.current = url;
-      const audio = document.createElement('audio');
-      audio.preload = 'auto';
-      audioRef.current = audio;
-      audio.onended = () => { setPlaying(false); setPosition(0); };
-      // A recording's own header can understate its length - a three-second
-      // one made here reported 1.52 - and the browser only corrects that as
-      // it plays. Take every correction, and never let the thumb sit past
-      // the end of its own track.
-      audio.ondurationchange = () => {
-        if (Number.isFinite(audio.duration) && audio.duration > 0) setDuration(audio.duration);
-      };
-      audio.ontimeupdate = () => {
-        setPosition(audio.currentTime);
-        setDuration((known) => (audio.currentTime > known ? audio.currentTime : known));
-      };
-      await new Promise<void>((resolve, reject) => {
-        audio.oncanplaythrough = () => resolve();
-        audio.onerror = () => reject(new Error('format'));
-        audio.src = url;
-        audio.load();
-      });
-      const known = await resolveDuration(audio);
-      setDuration(known);
-      await audio.play();
-      setPlaying(true);
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : '';
-      if (isBlobDamaged(err)) setDamaged(true);
-      else if (msg === 'format') { setFormatUnsupported(true); setError(null); }
-      else { setError(msg || t('attachment.playbackFailed')); }
-      setPlaying(false);
-    } finally {
-      loadingRef.current = false;
-    }
-  }, [playing, mimetype, fetchBlobUrl, t]);
-
   const sizeStr = filesize || '';
   // The type, then a PDF's page count once its first page is drawn, then the size.
   const metaStr = [
-    mimeToLabel(isPdfFile ? 'application/pdf' : isMailFile ? 'message/rfc822' : mimetype || ''),
+    mimeToLabel(isPdfFile ? 'application/pdf' : isMailFile ? 'message/rfc822' : isRichDocFile ? (mimetype || 'application/rtf') : mimetype || ''),
     pdfCover ? t('viewer.pageCount', { count: pdfCover.pages }) : '',
     sizeStr,
   ].filter(Boolean).join(' · ');
@@ -419,16 +398,51 @@ export function EncryptedAttachmentView({
 
   // A plugin's text has a place only where the note can be edited and has
   // paragraphs (`canAddText`); `editable` is tracked, so the rows follow it.
+  const noteId = useEditorNote(editor);
   const addHere = editable && canAddText(editor);
   const addText = addHere
     ? {
         insert: (text: string) => {
           const pos = getPos();
-          if (typeof pos !== 'number') throw new Error('gone');
+          if (typeof pos !== 'number' || !isCurrent(node.attrs)) throw new Error('gone');
           insertTextAfter(editor, pos, text);
         },
       }
     : {};
+  const revision = useRef(0);
+  function isCurrent(expected: AudioAttrs) {
+    if (!mountedRef.current || editor.isDestroyed || !editor.isEditable || editorNote(editor) !== noteId) return false;
+    const pos = getPos();
+    const current = typeof pos === 'number' ? editor.state.doc.nodeAt(pos) : null;
+    return current?.type.name === 'attachment' && current.attrs.src === expected.src
+      && current.attrs.filename === expected.filename && current.attrs.filesize === expected.filesize
+      && current.attrs.mimetype === expected.mimetype;
+  }
+
+  function replaceFile(
+    attrs: AudioAttrs, uploaded: Promise<void>, setUndo: (undo: AudioAttrs | null) => void,
+  ) {
+    const before = { src, filename, filesize, mimetype };
+    void uploaded.catch(() => {});
+    if (!isCurrent(before)) return false;
+    updateAttributes(attrs);
+    if (!isCurrent(attrs)) return false;
+    const token = ++revision.current;
+    setUndo(before);
+    // Retryable bytes stay local. A permanent refusal belongs only to this exact swap.
+    void uploaded.catch((error: unknown) => {
+      if ((error as { refusedForGood?: boolean } | null)?.refusedForGood !== true || token !== revision.current) return;
+      try {
+        if (!isCurrent(attrs)) return;
+        updateAttributes(before);
+        setUndo(null);
+      } catch {
+        // A detached node view can no longer resolve its position.
+      }
+    });
+    return true;
+  }
+
   const [pdfUndo, setPdfUndo] = useState<AudioAttrs | null>(null);
   useEffect(() => {
     if (!pdfUndo) return;
@@ -437,15 +451,16 @@ export function EncryptedAttachmentView({
   }, [pdfUndo]);
   const undoPdfEdit = () => {
     if (!pdfUndo) return;
+    revision.current++;
     if (editable) updateAttributes(pdfUndo);
     setPdfUndo(null);
   };
 
-  // Edit PDF (Pro): opens the lazy Edit PDF modal (organize, split, compress,
-  // merge, export to images). Replace swaps the chip in place with 10s Undo;
-  // Save copy inserts the new PDF right below this chip when editable.
+  const insertedPages = useRef(new WeakMap<File, ProseMirrorNode>());
   const pdfEdit = isPdfFile && uuid
-    ? () => openPdfEditor({
+    ? () => {
+      const session = mediaWipeSignal();
+      openPdfEditor({
         kind: 'edit',
         uuid,
         filename: filename || 'document.pdf',
@@ -454,27 +469,27 @@ export function EncryptedAttachmentView({
         ...(editable
           ? {
               onReplace: async (file: File) => {
-                const stored = await storeAttachmentFile(file);
-                if (!stored) return { ok: false as const, error: t('pdfEdit.saveFailed') };
-                const before: AudioAttrs = { src, filename, filesize, mimetype };
-                updateAttributes(stored.attrs);
-                setPdfUndo(before);
-                stored.uploaded.catch(() => {
-                  try {
-                    updateAttributes(before);
-                  } catch {
-                    // The chip is gone; the note keeps what it saved.
-                  }
-                });
+                if (session.aborted) return { ok: false as const, error: '' };
+                const started = revision.current;
+                const stored = await storeAttachmentFile(file, session);
+                if (!stored || session.aborted) return { ok: false as const, error: session.aborted ? '' : t('pdfEdit.saveFailed') };
+                if (started !== revision.current || !replaceFile(stored.attrs, stored.uploaded, setPdfUndo)) {
+                  void stored.uploaded.catch(() => {});
+                  return { ok: false as const, error: t('pdfEdit.saveFailed') };
+                }
                 return { ok: true as const };
               },
-              onSaveCopy: async (file: File) => {
-                const stored = await storeAttachment(file);
+              onSaveCopy: async (file: File, saveInFiles) => {
+                if (session.aborted) return { ok: false as const, error: '' };
+                if (!isCurrent(node.attrs)) return saveInFiles?.(file) ?? { ok: false as const, error: t('pdfEdit.saveFailed') };
+                const stored = await storeAttachment(file, { signal: session });
                 if (!stored) return { ok: false as const, error: t('pdfEdit.saveFailed') };
+                void stored.uploaded.catch(() => {});
+                if (session.aborted) return { ok: false as const, error: '' };
+                if (!isCurrent(node.attrs)) return saveInFiles?.(file) ?? { ok: false as const, error: t('pdfEdit.saveFailed') };
                 const pos = getPos();
                 const attachmentNode = editor.state.schema.nodes['attachment'];
                 if (typeof pos !== 'number' || !attachmentNode || !editor.view.editable || editor.view.isDestroyed) {
-                  stored.uploaded.catch(() => {});
                   return { ok: false as const, error: t('pdfEdit.saveFailed') };
                 }
                 const current = editor.state.doc.nodeAt(pos);
@@ -487,40 +502,45 @@ export function EncryptedAttachmentView({
                   mimetype: stored.meta.mime,
                 });
                 editor.view.dispatch(editor.state.tr.insert(insertPos, nextNode).scrollIntoView());
-                stored.uploaded.catch(() => {
-                  if (editor.view.isDestroyed) return;
-                  const { doc, tr } = editor.view.state;
-                  let found = false;
-                  doc.descendants((n, p) => {
-                    if (found) return false;
-                    if (n.type.name === 'attachment' && n.attrs.src === attachmentSrc) {
-                      tr.delete(p, p + n.nodeSize);
-                      found = true;
-                      return false;
-                    }
-                  });
-                  if (found) editor.view.dispatch(tr);
-                });
-                return { ok: true as const };
+                return trackAttachment(editor.view, nextNode, stored.uploaded)
+                  ? { ok: true as const }
+                  : { ok: false as const, error: t('pdfEdit.saveFailed') };
               },
               onInsertImages: async (files: File[]) => {
                 const { triggerImageUpload } = await import('../EncryptedImage');
-                let pos = getPos();
-                if (typeof pos !== 'number' || !editor.view.editable || editor.view.isDestroyed) {
-                  return { ok: false as const, error: t('pdfEdit.saveFailed') };
-                }
-                const current = editor.view.state.doc.nodeAt(pos);
-                let insertPos = pos + (current?.nodeSize ?? 1);
+                let count = 0;
+                let last: ProseMirrorNode | undefined;
+                const target = () => {
+                  if (!isCurrent(node.attrs)) return undefined;
+                  const pos = last ? uniqueNodePosition(editor.state.doc, last) : getPos();
+                  return pos === undefined ? undefined : pos + (last?.nodeSize ?? 1);
+                };
                 for (const file of files) {
-                  if (editor.view.isDestroyed || !editor.view.editable) break;
-                  const placed = await triggerImageUpload(file, editor.view, Math.min(insertPos, editor.view.state.doc.content.size));
-                  if (placed) insertPos = Math.min(insertPos + 1, editor.view.state.doc.content.size);
+                  const pos = target();
+                  if (pos === undefined) break;
+                  const previous = insertedPages.current.get(file);
+                  if (previous && uniqueNodePosition(editor.state.doc, previous) !== undefined) {
+                    last = previous;
+                    count++;
+                    continue;
+                  }
+                  const placed = await triggerImageUpload(file, editor.view, pos, {
+                    position: target,
+                    placed: (page) => insertedPages.current.set(file, page),
+                  });
+                  const page = insertedPages.current.get(file);
+                  if (!placed || !page || !isCurrent(node.attrs) || uniqueNodePosition(editor.state.doc, page) === undefined) break;
+                  last = page;
+                  count++;
                 }
-                return { ok: true as const };
+                return count > 0 && count === files.length
+                  ? { ok: true as const, count }
+                  : { ok: false as const, count, error: t('pdfEdit.saveFailed') };
               },
             }
           : {}),
-      })
+      });
+    }
     : null;
   pdfEditRef.current = pdfEdit;
 
@@ -532,6 +552,8 @@ export function EncryptedAttachmentView({
         source: 'pdf',
         primary,
         noteId: editorNote(editor),
+        blobId: uuid,
+        filename: filename || '',
         load: async () => (await loadAttachmentData(uuid))?.data ?? null,
         ...addText,
       })
@@ -544,32 +566,74 @@ export function EncryptedAttachmentView({
     const timer = setTimeout(() => setTextNotice(null), 3000);
     return () => clearTimeout(timer);
   }, [textNotice]);
-  const plainTextAction = isTextFile && uuid
+  const plainTextAction = (isTextFile || isRichDocFile) && uuid
     ? async (mode: 'copy' | 'add') => {
         setError(null);
         try {
-          const { decodeTextBytes, TEXT_INSERT_MAX_BYTES, TEXT_VIEW_MAX_BYTES } = await import('../textDecode');
-          const cap = mode === 'add' ? TEXT_INSERT_MAX_BYTES : TEXT_VIEW_MAX_BYTES;
-          const head = await loadAttachmentHead(uuid, cap);
-          if (!head) { setMissingRemote(true); return; }
-          setMissingRemote(false);
-          setDamaged(false);
-          const decoded = decodeTextBytes(head.data, head.totalBytes, cap);
-          if (decoded.binary) { setError(t('textView.binary')); return; }
-          if (!decoded.text.trim()) { setError(t('textView.empty')); return; }
+          let extractedText = '';
+          let truncated = false;
+          let shownBytes: number | undefined;
+          let totalBytes = 0;
+          if (isRichDocFile) {
+            const {
+              DOC_INSERT_MAX_CHARS,
+              DOC_VIEW_MAX_BYTES,
+              DOC_VIEW_MAX_CHARS,
+              RTF_READ_MAX_BYTES,
+              extractDocumentText,
+              looksLikeRtf,
+            } = await import('../docExtract');
+            const cap = looksLikeRtf(mimetype || '', filename || '') ? RTF_READ_MAX_BYTES : DOC_VIEW_MAX_BYTES + 1;
+            const head = await loadAttachmentHead(uuid, cap);
+            if (!head) { setMissingRemote(true); return; }
+            setMissingRemote(false);
+            setDamaged(false);
+            const maxChars = mode === 'add' ? DOC_INSERT_MAX_CHARS : DOC_VIEW_MAX_CHARS;
+            const res = await extractDocumentText(head.data, filename || head.meta.name || '', head.totalBytes, maxChars);
+            if (res.kind === 'encrypted') { setError(t('textView.encrypted')); return; }
+            if (res.kind === 'tooLarge') { setError(t('attachment.previewTooLarge')); return; }
+            if (res.kind === 'unsupported') { setError(t('textView.failed')); return; }
+            extractedText = res.text;
+            truncated = res.truncated;
+            totalBytes = res.totalBytes;
+          } else {
+            const { decodeTextBytes, TEXT_INSERT_MAX_BYTES, TEXT_VIEW_MAX_BYTES } = await import('../textDecode');
+            const cap = mode === 'add' ? TEXT_INSERT_MAX_BYTES : TEXT_VIEW_MAX_BYTES;
+            const head = await loadAttachmentHead(uuid, cap);
+            if (!head) { setMissingRemote(true); return; }
+            setMissingRemote(false);
+            setDamaged(false);
+            const decoded = decodeTextBytes(head.data, head.totalBytes, cap);
+            if (decoded.binary) { setError(t('textView.binary')); return; }
+            extractedText = decoded.text;
+            truncated = decoded.truncated;
+            shownBytes = decoded.shownBytes;
+            totalBytes = decoded.totalBytes;
+          }
+          if (!extractedText.trim()) { setError(t('textView.empty')); return; }
           if (mode === 'copy') {
-            await navigator.clipboard.writeText(decoded.text);
-            setTextNotice(t('textView.copied'));
+            await navigator.clipboard.writeText(extractedText);
+            if (truncated) {
+              let length = 0;
+              for (const _char of extractedText) length++;
+              setTextNotice(t('textView.copiedTruncated', { shown: length.toLocaleString(intlLocale()) }));
+            } else {
+              setTextNotice(t('textView.copied'));
+            }
             return;
           }
           const pos = getPos();
-          if (typeof pos !== 'number' || !editor.isEditable) return;
-          insertTextAfter(editor, pos, decoded.text);
-          if (decoded.truncated) {
-            setTextNotice(t('textView.addedTruncated', {
-              shown: formatBytes(decoded.shownBytes),
-              total: formatBytes(decoded.totalBytes),
-            }));
+          if (typeof pos !== 'number' || !isCurrent(node.attrs)) return;
+          insertTextAfter(editor, pos, extractedText);
+          if (truncated) {
+            setTextNotice(
+              shownBytes !== undefined
+                ? t('textView.addedTruncated', {
+                    shown: formatBytes(shownBytes),
+                    total: formatBytes(totalBytes),
+                  })
+                : t('textView.addedTruncatedDoc'),
+            );
           }
         } catch (err) {
           if (isBlobDamaged(err)) setDamaged(true);
@@ -583,6 +647,8 @@ export function EncryptedAttachmentView({
     ? () => openPluginSheet({
         kind: 'voice',
         noteId: editorNote(editor),
+        blobId: uuid,
+        filename: filename || 'recording.m4a',
         load: async () => (await loadAttachmentData(uuid))?.data ?? null,
         mimetype: mimetype || '',
         ...addText,
@@ -591,50 +657,62 @@ export function EncryptedAttachmentView({
   // Remove noise (Pro): one tap cleans the recording and swaps it in, with
   // Undo; no sheet and no preview (SE3). The job outlives the chip, so a
   // chip that mounts again takes a result that ended while it was gone.
-  const cleanJob = useJobs().find((j) => j.pluginId === 'cleanup' && uuid !== null && cleanupSubjects.get(j.id) === uuid);
+  function recording() {
+    if (!uuid || editor.isDestroyed) return null;
+    const at = getPos();
+    if (at === undefined) return null;
+    const current = editor.state.doc.nodeAt(at);
+    if (current?.type.name !== 'attachment' || current.attrs.src !== src) return null;
+    return current;
+  }
+  function ownsCleanup(id: string) {
+    const subject = cleanupSubjects.get(id);
+    if (!subject || subject.uuid !== uuid) return false;
+    const live = recording();
+    if (!live) return false;
+    const pinned = subject.occurrence.get(editor);
+    return pinned
+      ? live === pinned && uniqueNodePosition(editor.state.doc, live) !== undefined
+      : subject.canRemount && uniqueRecording(editor.state.doc, src) === live;
+  }
+  const cleanJob = useJobs().find((j) => j.pluginId === 'cleanup' && j.noteId === noteId
+    && isAudio && uuid && ownsCleanup(j.id));
   const [cleanUndo, setCleanUndo] = useState<AudioAttrs | null>(null);
-  // A swap of the file stops the player first: it holds the old file's address.
-  const resetPlayer = () => {
-    audioRef.current?.pause();
-    audioRef.current = null;
-    if (audioUrlRef.current) URL.revokeObjectURL(audioUrlRef.current);
-    audioUrlRef.current = null;
-    setPlaying(false);
-    setPosition(0);
-    setDuration(0);
-  };
   const cleanStarted = useRef<{ at: number; done: number } | null>(null);
   const audioClean = isAudio && uuid && editable && !cleanJob && cleanupShown()
-    ? () => openPluginSheet({
+    ? () => {
+      const live = recording();
+      if (!live || !isCurrent(node.attrs)) return;
+      openPluginSheet({
         kind: 'cleanup',
-        noteId: editorNote(editor),
-        subject: uuid,
+        noteId,
+        subject: cleanupSubject(editor, uuid, live),
         filename: filename || 'recording.m4a',
         load: async () => (await loadAttachmentData(uuid))?.data ?? null,
         store: storeAttachmentFile,
-      })
+      });
+    }
     : null;
   useEffect(() => {
-    if (!cleanJob || cleanJob.status !== 'done' || !editable) return;
+    if (!cleanJob || !uuid || !ownsCleanup(cleanJob.id)) return;
+    const subject = cleanupSubjects.get(cleanJob.id);
+    if (subject?.canRemount && !subject.occurrence.has(editor)) {
+      const live = recording();
+      if (!live) return;
+      // A filtered write must leave the result available on a different mount.
+      if (cleanJob.status === 'done' && editable) subject.occurrence.set(editor, live);
+      else cleanupSubjects.set(cleanJob.id, cleanupSubject(editor, uuid, live));
+    }
+    if (cleanJob.status !== 'done' || !editable) return;
     const { attrs, uploaded } = cleanJob.result as { attrs: AudioAttrs; uploaded: Promise<void> };
-    const before = { src, filename, filesize, mimetype };
+    if (!replaceFile(attrs, uploaded, setCleanUndo)) return;
     dropJob(cleanJob.id);
     cleanupSubjects.delete(cleanJob.id);
     cleanStarted.current = null;
     resetPlayer();
-    updateAttributes(attrs);
-    setCleanUndo(before);
-    // A cleaned file that never reaches the server must not stay in the note.
-    uploaded.catch(() => {
-      try {
-        updateAttributes(before);
-      } catch {
-        // The chip is gone; the note keeps what it saved.
-      }
-    });
     // The result once, when it arrives.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cleanJob?.status, editable]);
+  }, [cleanJob?.id, cleanJob?.status, editable]);
   useEffect(() => {
     if (!cleanUndo) return;
     const timer = setTimeout(() => setCleanUndo(null), CLEAN_UNDO_MS);
@@ -643,6 +721,7 @@ export function EncryptedAttachmentView({
   const undoClean = () => {
     if (!cleanUndo) return;
     resetPlayer();
+    revision.current++;
     if (editable) updateAttributes(cleanUndo);
     setCleanUndo(null);
   };
@@ -664,6 +743,7 @@ export function EncryptedAttachmentView({
               e.stopPropagation();
               dropJob(cleanJob.id);
               cleanupSubjects.delete(cleanJob.id);
+              cleanStarted.current = null;
             }}
             className={BUTTON_CONTENT}
           />
@@ -707,12 +787,17 @@ export function EncryptedAttachmentView({
     );
   }
 
-
+  const video = isVideo && uuid && !formatUnsupported ? {
+    open: openVideo === uuid,
+    mount: mountVideo,
+    reject: () => { setOpenVideo(null); setFormatUnsupported(true); },
+    toggle: () => { setError(null); setOpenVideo(openVideo === uuid ? null : uuid); },
+  } : null;
   const primaryDownload = !viewable && !playable;
   const proMark = !planIsPro();
   const cleaning = !!cleanJob && (cleanJob.status === 'waiting' || cleanJob.status === 'running');
-  const toolSignature = [viewable, pdfEdit, hasTextTool, primaryDownload, audioText, audioClean, cleaning, editable].map((v) => (v ? 1 : 0)).join('');
-  const labelCount = [viewable, pdfEdit, hasTextTool, primaryDownload, audioText, cleaning || audioClean].filter(Boolean).length;
+  const toolSignature = [viewable, pdfEdit, hasTextTool, video, video?.open, primaryDownload, audioText, audioClean, cleaning, editable].map((v) => (v ? 1 : 0)).join('');
+  const labelCount = [viewable, pdfEdit, hasTextTool, video, primaryDownload, audioText, cleaning || audioClean].filter(Boolean).length;
   const dropped = useFitsRow(toolRowRef, toolSignature, labelCount);
   return renderAttachmentChip({
     t,
@@ -725,6 +810,7 @@ export function EncryptedAttachmentView({
     editable,
     canRename,
     downloading,
+    downloadProgress,
     error,
     localOnly,
     missingRemote,
@@ -743,13 +829,15 @@ export function EncryptedAttachmentView({
     setPosition,
     duration,
     audioRef,
-    formatUnsupported,
+    formatUnsupported: formatUnsupported ? t(isVideo ? 'attachment.cantPlayVideo' : 'attachment.cantPlay') : null,
+    video,
     thumbnailUrl,
     isImage,
     isPicture,
     isPdfFile,
     isMailFile,
     isTextFile,
+    isRichDocFile,
     viewable,
     showPreview,
     tileOpens,

@@ -43,7 +43,7 @@ mod restore_tests;
 #[cfg(test)]
 mod tests;
 
-pub use self::restore::{RestorePrepared, Watch};
+pub use self::restore::{RestorePrepared, Watch, Zeroing};
 
 /// How long the setup has for its test once the person said Yes.
 pub const PENDING_FOR: Duration = Duration::from_secs(10 * 60);
@@ -151,10 +151,12 @@ struct Pending {
     pin: Pin,
     secret: Held,
     since: Instant,
+    since_ms: u64,
     passed: bool,
 }
 
 struct Pinned {
+    generation: u64,
     pin: Pin,
     /// The pin is in the file.
     saved: bool,
@@ -183,6 +185,7 @@ pub struct Prepared {
 #[derive(Debug, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Status {
+    pub pin_generation: Option<u64>,
     pub pinned: Option<View>,
     /// `device`, `memory`, `unchecked` (typed, no request has passed yet),
     /// `refused`, or `none`.
@@ -257,6 +260,7 @@ pub struct Flow {
     last: Option<Last>,
     pause_until: Option<u64>,
     next_id: u64,
+    pin_generation: u64,
 }
 
 /// An S3 secret access key as it is used: the typed text without the spaces around it, when it is one.
@@ -267,8 +271,8 @@ fn s3_secret(text: &str) -> Option<&str> {
 
 impl Flow {
     pub fn load(disk: Disk) -> Flow {
-        let pinned = disk.pin.map(|pin| Pinned { pin, saved: true, sealed: disk.sealed, sealed_stopped: disk.stopped, secret: None, replaced: None, open_tried: false });
-        Flow { restore: None, restore_capped: None, restore_watched: false, pending: None, pinned, prior: None, last: disk.last, pause_until: disk.pause_until, next_id: 0 }
+        let pinned = disk.pin.map(|pin| Pinned { generation: 0, pin, saved: true, sealed: disk.sealed, sealed_stopped: disk.stopped, secret: None, replaced: None, open_tried: false });
+        Flow { restore: None, restore_capped: None, restore_watched: false, pending: None, pinned, prior: None, last: disk.last, pause_until: disk.pause_until, next_id: 0, pin_generation: 0 }
     }
 
     pub fn disk(&self) -> Disk {
@@ -280,6 +284,18 @@ impl Flow {
             last: self.last.clone(),
             pause_until: self.pause_until,
         }
+    }
+
+    pub fn pin_generation(&self) -> u64 {
+        self.pin_generation
+    }
+
+    // Removal can race a window even if there is no pin to compare.
+    pub fn answer<T>(&mut self, generation: u64, apply: impl FnOnce(&mut Self) -> Result<T, &'static str>) -> Result<T, &'static str> {
+        if generation != self.pin_generation {
+            return Err("no-pin");
+        }
+        apply(self)
     }
 
     fn next(&mut self) -> u64 {

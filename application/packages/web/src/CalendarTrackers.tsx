@@ -144,7 +144,7 @@ export function DayMarks({
           aria-hidden="true"
           weight={summary.hasManual ? 'fill' : 'regular'}
           className={`shrink-0 ${summary.mood !== null ? '' : summary.hasManual ? 'text-accent' : 'text-pn-muted'}`}
-          style={summary.mood !== null ? { color: moodColor(summary.mood) } : undefined}
+          style={summary.mood !== null ? { color: `color-mix(in srgb, ${moodColor(summary.mood)} 48%, var(--color-pn))` } : undefined}
         />
       ) : one ? (
         <>

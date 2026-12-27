@@ -10,9 +10,10 @@ import { toLocalIso } from '../notesViewUtils';
 import { addDays } from '../MonthGrid';
 import { backfillLedger, readLedger, type LedgerRow } from '../dayLedger';
 import { milestoneLabel, milestoneProgress } from '../milestones';
-import { countWords } from '../wordCountUtils';
+import { countWords, READ_WPM } from '../wordCountUtils';
 import { intlLocale } from '../languages';
 import { TrackerChart } from '../TrackerChart';
+import { ledgerBackfillNotes } from './overviewParts';
 import { StatPill } from './statsParts';
 
 /** The ranges of the Writing tab, in days; "all" spans the account. */
@@ -20,8 +21,6 @@ const RANGES = [['7d', 7], ['30d', 30], ['3mo', 91], ['12mo', 365], ['all', 0]] 
 type WritingRange = (typeof RANGES)[number][0];
 /** Ranges longer than this draw one bar per week. */
 const WEEKLY_AFTER_DAYS = 92;
-/** Words a minute of reading, and words in a typical novel, for the two fun facts. */
-const READ_WPM = 230;
 const NOVEL_WORDS = 80_000;
 const YEAR_WEEKS = 52;
 const TAGS_MAX = 5;
@@ -46,8 +45,10 @@ export function WritingTab({ notes, stats, isNoteLocked, notesCreated, firstSeen
   const fmt = (n: number) => Math.round(n).toLocaleString(intlLocale());
   const today = toLocalIso(new Date());
   const [rangeId, setRangeId] = useState<WritingRange>('30d');
-  // "All" counts calendar days from the first note's own day, so a note written late yesterday keeps yesterday.
-  const firstDay = stats.firstNoteDate ? toLocalIso(new Date(stats.firstNoteDate)) : today;
+  // "All" includes writing days that outlive their notes.
+  const firstNote = stats.firstNoteDate ? toLocalIso(new Date(stats.firstNoteDate)) : today;
+  const firstWritten = stats.writingDays.values().next().value;
+  const firstDay = firstWritten && firstWritten < firstNote ? firstWritten : firstNote;
   const allDays = Math.max(1, Math.round((Date.parse(`${today}T12:00:00`) - Date.parse(`${firstDay}T12:00:00`)) / 86_400_000) + 1);
   const span = RANGES.find(([id]) => id === rangeId)![1] || allDays;
   const from = addDays(today, -(span - 1));
@@ -57,7 +58,7 @@ export function WritingTab({ notes, stats, isNoteLocked, notesCreated, firstSeen
   const [ledger, setLedger] = useState<LedgerRow[] | null>(null);
   useEffect(() => {
     let alive = true;
-    void backfillLedger(notes)
+    void backfillLedger(ledgerBackfillNotes(notes, isNoteLocked))
       .catch(() => false)
       .then(() => readLedger(prevFrom, today))
       .then((rows) => { if (alive) setLedger(rows); })
@@ -77,9 +78,9 @@ export function WritingTab({ notes, stats, isNoteLocked, notesCreated, firstSeen
   // Templates stay out, as in stats.ts, so the tags used never outnumber the tags.
   const live = useMemo(() => notes.filter((n) => n.deleted === 0 && n.trashed === 0 && n.type !== 'template' && !isNoteLocked(n)), [notes, isNoteLocked]);
   const dayOf = (iso: string) => toLocalIso(new Date(iso));
-  // A day with writing is a day the ledger saw an edit or a new note; the heatmap keeps only each note's first and last day.
-  const ledgerActive = useMemo(() => new Set((ledger ?? []).filter((r) => r.edits + r.creates > 0).map((r) => r.date)), [ledger]);
-  const writtenDays = ledger ? days.filter((d) => ledgerActive.has(d)).length : days.filter((d) => (stats.heatmap[d] ?? 0) > 0).length;
+  const writtenDays = days.filter((d) => stats.writingDays.has(d)).length;
+  // Word counts are local. Only show an average when the device covers the same days.
+  const hasAverage = writtenDays > 0 && days.every((d) => wordsByDay.has(d) === stats.writingDays.has(d));
   const started = live.filter((n) => n.type !== 'journal' && dayOf(n.createdAt) >= from).length;
   const startedBefore = live.filter((n) => n.type !== 'journal' && dayOf(n.createdAt) >= prevFrom && dayOf(n.createdAt) < from).length;
   const change = (now: number, before: number, percent: boolean) => {
@@ -169,6 +170,7 @@ export function WritingTab({ notes, stats, isNoteLocked, notesCreated, firstSeen
     <>
       <SettingsSegmented
         label={t('writing.timeRangeAria')}
+        className="@max-sm/stats:min-w-full @max-sm/stats:[&>button]:grow @max-sm/stats:[&>button]:px-2"
         value={rangeId}
         onChange={setRangeId}
         options={RANGES.map(([id]) => ({ value: id, label: t(`range.${id}`) }))}
@@ -176,12 +178,12 @@ export function WritingTab({ notes, stats, isNoteLocked, notesCreated, firstSeen
 
       <div data-setting="stats.writing">
         <SectionEyebrow className="mb-2" icon={PencilSimple}>{t('writingTab.inOneLook')}</SectionEyebrow>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-          <Tile label={<span className="inline-flex items-center gap-1"><TextAa aria-hidden="true" />{t('stats:overview.words')}</span>} value={ledger ? fmt(words) : '-'} sub={change(words, wordsBefore, true)} />
-          <Tile label={<span className="inline-flex items-center gap-1"><CalendarBlank aria-hidden="true" />{t('writingTab.daysWrote')}</span>} value={t('overview.daysLoggedOf', { logged: writtenDays, days: span })} sub={writtenDays > 0 ? t('writingTab.perDay', { words: fmt(words / writtenDays) }) : undefined} />
-          <Tile label={<span className="inline-flex items-center gap-1"><FileText aria-hidden="true" />{t('writingTab.notesStarted')}</span>} value={fmt(started)} sub={change(started, startedBefore, false)} />
-          <div data-setting="stats.streak" className="min-w-0">
-            <Tile label={<span className="inline-flex items-center gap-1"><Fire aria-hidden="true" />{t('writing.currentStreak')}</span>} value={t('stats:wellness.units.days', { count: stats.currentStreak })} sub={t('overview.longestStreak', { count: stats.longestStreak })} />
+        <div className="grid grid-cols-2 @[38rem]/stats:grid-cols-4 gap-2">
+          <Tile wrap label={<span className="flex items-start gap-1"><TextAa aria-hidden="true" className="mt-0.5 shrink-0" />{t('stats:overview.words')}</span>} value={ledger ? fmt(words) : '-'} sub={change(words, wordsBefore, true)} />
+          <Tile wrap label={<span className="flex items-start gap-1"><CalendarBlank aria-hidden="true" className="mt-0.5 shrink-0" />{t('writingTab.daysWrote')}</span>} value={t('overview.daysLoggedOf', { logged: writtenDays, days: span })} sub={hasAverage ? t('writingTab.perDay', { words: fmt(words / writtenDays) }) : undefined} />
+          <Tile wrap label={<span className="flex items-start gap-1"><FileText aria-hidden="true" className="mt-0.5 shrink-0" />{t('writingTab.notesStarted')}</span>} value={fmt(started)} sub={change(started, startedBefore, false)} />
+          <div data-setting="stats.streak" className="min-w-0 grid">
+            <Tile wrap label={<span className="flex items-start gap-1"><Fire aria-hidden="true" className="mt-0.5 shrink-0" />{t('writing.currentStreak')}</span>} value={t('stats:wellness.units.days', { count: stats.currentStreak })} sub={t('overview.longestStreak', { count: stats.longestStreak })} />
           </div>
         </div>
         <div className="flex flex-wrap gap-1.5 mt-2">
@@ -195,7 +197,7 @@ export function WritingTab({ notes, stats, isNoteLocked, notesCreated, firstSeen
         <div>
           <div className="flex items-center justify-between gap-2 mb-2">
             <SectionEyebrow icon={ChartLineUp}>{t(weekly ? 'writingTab.wordsPerWeek' : 'writingTab.wordsPerDay')}</SectionEyebrow>
-            {!weekly && <span className="hidden sm:inline text-small text-pn-muted">{t('home.moodLegend')}</span>}
+            {!weekly && <span className="hidden @lg/stats:inline text-small text-pn-muted">{t('home.moodLegend')}</span>}
           </div>
           <div className="rounded-lg border border-divider bg-surface-2 p-3 space-y-2">
             <TrackerChart spec={{ form: 'bars', series, color: WRITING_GREEN, min: 0 }} height={96} average={!weekly} ariaLabel={t('writingTab.wordsPerDay')} />
@@ -255,7 +257,7 @@ export function WritingTab({ notes, stats, isNoteLocked, notesCreated, firstSeen
         </div>
       )}
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 @lg/stats:grid-cols-2 gap-4">
         {tags.length > 0 && (
           <div>
             <SectionEyebrow className="mb-2" icon={Hash}>{t('writingTab.topTags')}</SectionEyebrow>

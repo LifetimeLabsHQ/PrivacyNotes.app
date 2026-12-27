@@ -4,7 +4,8 @@
  * own computer or network (`fetchPublic`). One over the row limit is scaled.
  */
 import { CLIP_MAX_PICTURE_BYTES, CLIP_MAX_PICTURES } from '@notes/clipper';
-import { fetchPublic } from './publicFetch';
+import { base64ToBytes } from '@notes/shared';
+import { fetchPublic, readBytesCapped } from './publicFetch';
 
 const TYPES = /^image\/(png|jpeg|gif|webp|avif|bmp)$/;
 // A sealed row carries at most 1.5 MiB of base64, so a picture's bytes stay
@@ -17,6 +18,20 @@ export interface Picture {
   type: string;
 }
 
+/** A confirmed canvas crop travels through the popup's JSON message only.
+ *  The inbox gets ordinary picture bytes under the same limits as a download. */
+export async function cropPicture(data: string): Promise<Picture | null> {
+  const prefix = 'data:image/png;base64,';
+  if (typeof data !== 'string' || !data.startsWith(prefix + 'iVBORw0KGgo')) return null;
+  if (data.length > prefix.length + 4 * Math.ceil(CLIP_MAX_PICTURE_BYTES / 3)) return null;
+  try {
+    const bytes = base64ToBytes(data.slice(prefix.length));
+    return bytes.length > CLIP_MAX_PICTURE_BYTES ? null : fitRow({ type: 'image/png', bytes });
+  } catch {
+    return null;
+  }
+}
+
 async function fetchOne(src: string): Promise<Picture | null> {
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), FETCH_MS);
@@ -25,8 +40,8 @@ async function fetchOne(src: string): Promise<Picture | null> {
     if (!res?.ok) return null;
     const type = (res.headers.get('content-type') ?? '').split(';')[0]!.trim().toLowerCase();
     if (!TYPES.test(type)) return null;
-    const bytes = new Uint8Array(await res.arrayBuffer());
-    return bytes.length > 0 && bytes.length <= CLIP_MAX_PICTURE_BYTES ? { bytes, type } : null;
+    const bytes = await readBytesCapped(res, CLIP_MAX_PICTURE_BYTES);
+    return bytes?.length ? { bytes, type } : null;
   } catch {
     return null;
   } finally {

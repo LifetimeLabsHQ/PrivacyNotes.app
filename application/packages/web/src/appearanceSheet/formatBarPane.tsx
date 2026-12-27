@@ -32,10 +32,10 @@ export function formatBarPane({ t, isPro, formatBar, barTab, setBarTab }: {
       {formatBar?.drawing && (
         <SettingsTabStrip role="tablist" aria-label={t('notes:settings.formatBarLabel')} className="shrink-0 px-4 sm:px-6">
           {([
-            ['typing', t('appearance.toolbarTabTyping'), <TextT key="i" aria-hidden="true" />],
-            ['drawing', t('notes:newMenu.drawing'), <Scribble key="i" aria-hidden="true" />],
-          ] as const).map(([id, label, icon]) => (
-            <button key={id} type="button" data-setting={`formatBar.${id}`} role="tab" aria-selected={barTab === id}
+            { id: 'typing', label: t('appearance.toolbarTabTyping'), icon: <TextT aria-hidden="true" />, setting: 'formatBar.typing' },
+            { id: 'drawing', label: t('notes:newMenu.drawing'), icon: <Scribble aria-hidden="true" />, setting: 'formatBar.drawing' },
+          ] as const).map(({ id, label, icon, setting }) => (
+            <button key={id} type="button" data-setting={setting} role="tab" aria-selected={barTab === id}
               onClick={() => setBarTab(id)} className={settingsTabClass(barTab === id)}>
               {icon}
               <span>{label}</span>

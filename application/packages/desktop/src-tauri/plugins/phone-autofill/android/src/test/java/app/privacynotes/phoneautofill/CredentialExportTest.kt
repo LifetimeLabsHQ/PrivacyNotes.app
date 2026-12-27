@@ -26,6 +26,130 @@ class CredentialExportTest {
     private val importer = "com.example.importer"
     private val cert = "ab".repeat(32)
     private val gmsCert = CxpExportGuard.GMS_CERT_SHA256
+    @Test
+    fun sensitiveWindowsFilterTouchesAndHideOverlaysWhenSupported() {
+        for (sdk in listOf(26, 30, 31, 35)) {
+            var filtered = false
+            var hidden = false
+            protectPrompt(sdk, { filtered = true }, { hidden = true })
+            assertTrue(filtered)
+            assertEquals(sdk >= 31, hidden)
+        }
+    }
+
+
+    @Test
+    fun transferAvailabilityRequiresVersionAndReleaseSigner() {
+        val min = CredentialExportRegistry.MIN_GMS_VERSION
+        assertTrue(CredentialExportRegistry.supportedBuild(min, gmsCert.uppercase()))
+        assertFalse(CredentialExportRegistry.supportedBuild(min - 1, gmsCert))
+        assertFalse(CredentialExportRegistry.supportedBuild(min, null))
+        assertFalse(CredentialExportRegistry.supportedBuild(min, cert))
+    }
+
+    @Test
+    fun obscuredTouchFlagsAreCheckedBeforeDispatch() {
+        val full = android.view.MotionEvent.FLAG_WINDOW_IS_OBSCURED
+        val partial = android.view.MotionEvent.FLAG_WINDOW_IS_PARTIALLY_OBSCURED
+        assertFalse(obscuredTouch(0, 29))
+        assertTrue(obscuredTouch(full, 26))
+        assertFalse(obscuredTouch(partial, 28))
+        assertTrue(obscuredTouch(partial, 29))
+        assertTrue(obscuredTouch(full or partial, 35))
+    }
+
+    @Test
+    fun privateKeyboardRetainsActionAndTextVariation() {
+        val go = android.view.inputmethod.EditorInfo.IME_ACTION_GO
+        val options = privateImeOptions(go)
+        assertEquals(go, options and android.view.inputmethod.EditorInfo.IME_MASK_ACTION)
+        assertTrue(options and android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0)
+        assertTrue(options and android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI != 0)
+        val uri = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
+        assertEquals(uri or android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS, privateTextType(uri))
+    }
+
+    @Test
+    fun refreshDuringCompletionReceivesTheSettledWarning() {
+        val warning = listOf("com.android.chrome")
+        val replies = java.util.concurrent.CopyOnWriteArrayList<List<String>>()
+        val done = CountDownLatch(1)
+        BrowserProbe.run(query = { warning }) { first ->
+            replies.add(first)
+            BrowserProbe.run(query = { emptyList() }) { second ->
+                replies.add(second)
+                done.countDown()
+            }
+        }
+        assertTrue(done.await(2, TimeUnit.SECONDS))
+        assertEquals(listOf(warning, warning), replies)
+    }
+
+    @Test
+    fun overlappingSettingsRefreshesShareTheBrowserWarning() {
+        val started = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val done = CountDownLatch(2)
+        val warning = listOf("com.android.chrome")
+        val replies = java.util.concurrent.CopyOnWriteArrayList<List<String>>()
+        fun reply(result: List<String>) {
+            replies.add(result)
+            done.countDown()
+        }
+        try {
+            BrowserProbe.run(query = {
+                started.countDown()
+                release.await(2, TimeUnit.SECONDS)
+                warning
+            }, reply = ::reply)
+            assertTrue(started.await(2, TimeUnit.SECONDS))
+            BrowserProbe.run(query = { emptyList() }, reply = ::reply)
+        } finally {
+            release.countDown()
+        }
+        assertTrue(done.await(2, TimeUnit.SECONDS))
+        assertEquals(listOf(warning, warning), replies)
+    }
+
+    @Test
+    fun browserChecksRequireTheProviderOwnerAndTimeOutIndependently() {
+        val chrome = "com.android.chrome"
+        assertTrue(BrowserProbe.trusted(chrome, gmsCert, chrome))
+        assertFalse(BrowserProbe.trusted(chrome, cert, chrome))
+        assertFalse(BrowserProbe.trusted(chrome, gmsCert, null))
+        assertFalse(BrowserProbe.trusted(chrome, gmsCert, importer))
+        val done = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val cancelled = CountDownLatch(1)
+        val started = CountDownLatch(1)
+        val replies = java.util.concurrent.CopyOnWriteArrayList<List<String>>()
+        try {
+            BrowserProbe.run(300, cancel = cancelled::countDown, query = {
+                started.countDown()
+                while (release.count > 0) runCatching { release.await(2, TimeUnit.SECONDS) }
+                listOf(chrome)
+            }) { replies.add(it); done.countDown() }
+            assertTrue(started.await(2, TimeUnit.SECONDS))
+            val second = CountDownLatch(1)
+            BrowserProbe.run(query = { listOf(chrome) }) { if (it.isEmpty()) second.countDown() }
+            assertTrue(second.await(2, TimeUnit.SECONDS))
+            assertTrue(done.await(2, TimeUnit.SECONDS))
+            assertTrue(cancelled.await(2, TimeUnit.SECONDS))
+            assertEquals(listOf(emptyList<String>()), replies)
+        } finally {
+            release.countDown()
+        }
+    }
+
+    @Test
+    fun playServicesMustBePinnedEvenWhenItIsTheImporter() {
+        val pkg = CredentialExportRegistry.GMS_PACKAGE
+        fun trusted(caller: String?, live: String) = CxpExportGuard.isTrustedCaller(pkg, caller, pkg, live, live, own)
+        assertFalse(trusted(cert, cert))
+        assertFalse(trusted(null, gmsCert))
+        assertFalse(trusted(gmsCert, cert))
+        assertTrue(trusted(gmsCert, gmsCert))
+    }
 
     @Test
     fun callerIsPlayServicesWithItsCertificateOrTheImporterItself() {

@@ -1,5 +1,6 @@
 import { useState, useRef, useCallback, useEffect } from 'react';
 import type { LocalNote } from './db';
+import i18n from './i18n';
 import type { View } from './views';
 import type { ImageStore } from './imageStore';
 import type { AttachmentStore } from './attachmentStore';
@@ -17,7 +18,8 @@ import {
   duplicateNote,
 } from './notesRepo';
 import { gcOnNotesDelete } from './imageGC';
-import { routeItemClick } from './itemList';
+import { routeItemClick, suppressShiftTextSelection } from './itemList';
+export { suppressShiftTextSelection };
 import { gateExportAll } from './notesViewUtils';
 import type { PinGatePurpose } from './ProtectedNoteGate';
 
@@ -25,6 +27,8 @@ import type { PinGatePurpose } from './ProtectedNoteGate';
 const SELECTION_FILE_STEM = 'privacynotes-selection';
 
 interface UseMultiSelectArgs {
+  taskPort?: import('./notesView/useStandalone').TaskPort;
+  flushBeforeLock: (ids: string[]) => Promise<boolean>;
   notes: LocalNote[];
   selectedId: string | null;
   setSelectedId: (id: string | null) => void;
@@ -71,7 +75,7 @@ interface UseMultiSelectArgs {
  *  and how many of the requested items are read-only and stay where they
  *  are. Empty ids with a non-zero skipped count is the refusal case, where
  *  the modal explains rather than asks. */
-type TrashRequest = { ids: string[]; skipped: number };
+type TrashRequest = { ids: string[]; skipped: number; hidden?: number; checked?: boolean };
 
 interface UseMultiSelectReturn {
   selectionMode: boolean;
@@ -88,11 +92,12 @@ interface UseMultiSelectReturn {
   toggleSelected: (id: string) => void;
   rangeSelect: (id: string, order?: readonly string[]) => void;
   selectAllVisible: () => void;
+  setTaskOrder: (ids: string[] | null) => void;
   handleRowClick: (e: React.MouseEvent, id: string) => void;
   beginLongPress: (id: string) => void;
   cancelLongPress: () => void;
   bulkTrashPending: TrashRequest | null;
-  requestBulkTrash: () => void;
+  requestBulkTrash: (checked?: boolean) => void;
   requestTrash: (ids: string[], ask?: boolean) => void;
   executeBulkTrash: () => Promise<void>;
   executeBulkDeleteForever: () => Promise<void>;
@@ -111,21 +116,14 @@ interface UseMultiSelectReturn {
   handleBulkSetLocked: (locked: boolean) => Promise<void>;
   handleBulkSetPinProtected: (pinProtected: boolean) => Promise<void>;
   requestBulkUnprotect: () => void;
-  handleBulkDuplicate: () => Promise<void>;
+  handleBulkDuplicate: (ids?: string[]) => Promise<void>;
   handleBulkExportHtml: () => Promise<void>;
   handleBulkExportDocx: () => Promise<void>;
 }
 
-/** Shift-click is the range-select gesture, so the browser must not also drag a
- *  text selection across the rows. MOUSEDOWN is the only place to stop it: the
- *  selection is painted as that event's default action, before the click handler's
- *  `preventDefault()` runs. Attach to a list's scroll container; it fires only
- *  while shift is held. */
-export function suppressShiftTextSelection(e: React.MouseEvent) {
-  if (e.shiftKey) e.preventDefault();
-}
-
 export function useMultiSelect({
+  taskPort,
+  flushBeforeLock,
   notes,
   selectedId,
   setSelectedId,
@@ -150,6 +148,7 @@ export function useMultiSelect({
   canAddTemplates,
   onBodyBulkChange,
 }: UseMultiSelectArgs): UseMultiSelectReturn {
+  const change: import('./notesView/useStandalone').TaskPort['selection'] = taskPort?.selection ?? ((ids, _action, documents) => documents(ids));
   const [selectionMode, setSelectionMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
   const [lastSelectedId, setLastSelectedId] = useState<string | null>(null);
@@ -184,6 +183,8 @@ export function useMultiSelect({
   // We read it via a ref so the memoized callbacks below always see the
   // current filtered list without refiring their effect deps.
   const displayNotesRef = useRef<LocalNote[]>([]);
+  const taskOrder = useRef<string[] | null>(null);
+  const setTaskOrder = useCallback((ids: string[] | null) => { taskOrder.current = ids; }, []);
 
   // Keep a stable ref to handleSelectNote so handleRowClick's useCallback
   // doesn't go stale when selectedId changes. Without this, clicking
@@ -193,19 +194,20 @@ export function useMultiSelect({
   const handleSelectNoteRef = useRef(handleSelectNote);
   handleSelectNoteRef.current = handleSelectNote;
 
-  /** Shift-click: select every row from the last-toggled id up to `id`,
-   *  inclusive, additive. No-op (falls back to toggle) if there's no
-   *  anchor yet. `order` is the row order of a pane that draws the items in
-   *  an order of its own (the Calendar's agenda, by day); the list's
-   *  order otherwise. */
+  /** Shift-click: select every row from the last-toggled id (or the open item
+   *  when not yet selecting) up to `id`, inclusive, additive. Falls back to
+   *  toggle when there is no usable anchor in the current order. `order` is the
+   *  row order of a pane that draws the items in an order of its own (the
+   *  Calendar's agenda, by day); the list's order otherwise. */
   const rangeSelect = useCallback(
     (id: string, order?: readonly string[]) => {
-      if (!lastSelectedId || lastSelectedId === id) {
+      const anchor = lastSelectedId ?? (!selectionMode ? selectedId : null);
+      if (!anchor || anchor === id) {
         toggleSelected(id);
         return;
       }
-      const ids = order ?? displayNotesRef.current.map((n) => n.id);
-      const a = ids.indexOf(lastSelectedId);
+      const ids = order ?? taskOrder.current ?? displayNotesRef.current.map((n) => n.id);
+      const a = ids.indexOf(anchor);
       const b = ids.indexOf(id);
       if (a < 0 || b < 0) {
         toggleSelected(id);
@@ -223,16 +225,19 @@ export function useMultiSelect({
       });
       setLastSelectedId(id);
     },
-    [lastSelectedId, toggleSelected]
+    [lastSelectedId, selectionMode, selectedId, toggleSelected]
   );
 
   const selectAllVisible = useCallback(() => {
-    const ids = displayNotesRef.current.map((n) => n.id);
-    if (ids.length === 0) return;
+    const ids = taskOrder.current ?? displayNotesRef.current.map((n) => n.id);
+    if (ids.length === 0) {
+      if (taskOrder.current) deselectAll();
+      return;
+    }
     setSelectedIds(new Set(ids));
     setSelectionMode(true);
     setLastSelectedId(ids[ids.length - 1] ?? null);
-  }, []);
+  }, [deselectAll]);
 
   /** Touch long-press - enters selection mode on mobile. 500ms is the
    *  iOS standard; shorter feels twitchy, longer feels broken. After a hold
@@ -304,9 +309,17 @@ export function useMultiSelect({
     else setBulkTrashPending(request);
   }
 
-  function requestBulkTrash() {
+  function requestBulkTrash(checked = false) {
     const ids = Array.from(selectedIds);
     if (ids.length === 0) return;
+    const filter = new Set(taskOrder.current ?? displayNotesRef.current.map((n) => n.id));
+    const request = splitTrashable(ids);
+    if (!request.ids.length && !request.skipped) return;
+    const hidden = request.ids.filter((id) => !filter.has(id)).length;
+    if (checked === true || hidden) {
+      setBulkTrashPending({ ...request, checked: true, hidden });
+      return;
+    }
     askOrTrash(ids);
   }
 
@@ -331,21 +344,15 @@ export function useMultiSelect({
   async function trashNow(ids: string[]) {
     // If any selected notes are protected and currently locked, require PIN first.
     const hasLockedProtected = notes.some((n) => ids.includes(n.id) && n.pinProtected === 1 && isNoteLocked(n));
-    if (hasLockedProtected) {
-      requestPinGate(async () => {
-        await bulkTrash(ids);
-        if (selectedId && ids.includes(selectedId)) setSelectedId(null);
-        clearSelection();
-        await refresh();
-        void runSync();
-      }, 'delete');
-      return;
-    }
-    await bulkTrash(ids);
-    if (selectedId && ids.includes(selectedId)) setSelectedId(null);
-    clearSelection();
-    await refresh();
-    void runSync();
+    const run = async () => {
+      if (await change(ids, { kind: 'trash' }, bulkTrash) === undefined) return;
+      if (selectedId && ids.includes(selectedId)) setSelectedId(null);
+      clearSelection();
+      await refresh();
+      void runSync();
+    };
+    if (hasLockedProtected) requestPinGate(run, 'delete');
+    else await run();
   }
 
   /** The Delete window's "Delete forever": the items skip the Trash. They
@@ -356,7 +363,7 @@ export function useMultiSelect({
     setBulkTrashPending(null);
     if (!ids || ids.length === 0) return;
     const run = async () => {
-      await bulkTrash(ids);
+      if (await change(ids, { kind: 'trash' }, bulkTrash) === undefined) return;
       await deleteNow(ids);
     };
     const hasLockedProtected = notes.some((n) => ids.includes(n.id) && n.pinProtected === 1 && isNoteLocked(n));
@@ -376,7 +383,7 @@ export function useMultiSelect({
       const templateCount = notes.filter((n) => idSet.has(n.id) && n.type === 'template').length;
       if (templateCount > 0 && !canAddTemplates(templateCount)) return;
     }
-    await bulkRestore(ids);
+    if (await change(ids, { kind: 'restore' }, bulkRestore) === undefined) return;
     clearSelection();
     await refresh();
     void runSync();
@@ -402,7 +409,8 @@ export function useMultiSelect({
 
   async function deleteNow(ids: string[]) {
     const deleted = await bulkPermanentlyDelete(ids);
-    if (selectedId && ids.includes(selectedId)) setSelectedId(null);
+    if (deleted.length < ids.length) taskPort?.toast(i18n.t('shell:standalone.changedSource'));
+    if (selectedId && deleted.some(n => n.id === selectedId)) setSelectedId(null);
     clearSelection();
     await refresh();
     // GC after the write and only over the rows it tombstoned: a selected
@@ -427,7 +435,7 @@ export function useMultiSelect({
     // a consistent outcome.
     const picked = notes.filter((n) => selectedIds.has(n.id));
     const allStarred = picked.length > 0 && picked.every((n) => n.starred === 1);
-    await bulkSetStarred(ids, !allStarred);
+    await change(ids, { kind: 'star', on: !allStarred }, rest => bulkSetStarred(rest, !allStarred));
     await refresh();
     void runSync();
   }
@@ -439,7 +447,7 @@ export function useMultiSelect({
     if (ids.length === 0) return;
     const picked = notes.filter((n) => selectedIds.has(n.id));
     const allArchived = picked.length > 0 && picked.every((n) => n.archived === 1);
-    await bulkSetArchived(ids, !allArchived);
+    if (await change(ids, { kind: allArchived ? 'unarchive' : 'archive' }, rest => bulkSetArchived(rest, !allArchived)) === undefined) return;
     clearSelection();
     await refresh();
     void runSync();
@@ -469,7 +477,7 @@ export function useMultiSelect({
 
   async function handleAddTagTo(ids: string[], tag: string): Promise<number> {
     if (ids.length === 0) return 0;
-    const count = await bulkAddTag(ids, tag);
+    const count = await change(ids, { kind: 'tag', tag, add: true }, rest => bulkAddTag(rest, tag)) ?? 0;
     await refresh();
     void runSync();
     return count;
@@ -480,7 +488,13 @@ export function useMultiSelect({
     tag: string,
   ): Promise<{ count: number; bodyChanged: boolean }> {
     if (ids.length === 0) return { count: 0, bodyChanged: false };
-    const res = await bulkRemoveTag(ids, tag, isNoteLocked);
+    let bodyChanged = false;
+    const count = await change(ids, { kind: 'tag', tag, add: false }, async rest => {
+      const result = await bulkRemoveTag(rest, tag, isNoteLocked);
+      bodyChanged = result.bodyChanged;
+      return result.count;
+    });
+    const res = { bodyChanged, count: count ?? 0 };
     await refresh();
     if (res.bodyChanged) onBodyBulkChange?.();
     void runSync();
@@ -494,7 +508,8 @@ export function useMultiSelect({
   async function handleBulkSetLocked(locked: boolean) {
     const ids = Array.from(selectedIds);
     if (ids.length === 0) return;
-    await bulkSetLocked(ids, locked);
+    if (locked && !(await flushBeforeLock(ids))) return;
+    await change(ids, { kind: 'lock', on: locked }, rest => bulkSetLocked(rest, locked));
     await refresh();
     void runSync();
   }
@@ -504,7 +519,7 @@ export function useMultiSelect({
     if (ids.length === 0) return;
     // A fresh protect gates at once, as the single-note switch does.
     if (pinProtected) for (const id of ids) gateCopy(id);
-    await bulkSetPinProtected(ids, pinProtected);
+    await change(ids, { kind: 'protect', on: pinProtected }, rest => bulkSetPinProtected(rest, pinProtected));
     await refresh();
     void runSync();
   }
@@ -515,7 +530,7 @@ export function useMultiSelect({
     const ids = Array.from(selectedIds);
     if (ids.length === 0) return;
     requestPinGate(async () => {
-      await bulkSetPinProtected(ids, false);
+      await change(ids, { kind: 'protect', on: false }, rest => bulkSetPinProtected(rest, false));
       await refresh();
       void runSync();
     }, 'unlock');
@@ -523,15 +538,21 @@ export function useMultiSelect({
 
   /** A copy of a note the PIN guards right now is made one at a time, so it
    *  can be gated the way the single-note Duplicate gates its copy. */
-  async function handleBulkDuplicate() {
-    const ids = Array.from(selectedIds);
-    if (ids.length === 0) return;
-    const gated = new Set(notes.filter((n) => selectedIds.has(n.id) && isNoteLocked(n)).map((n) => n.id));
-    await bulkDuplicate(ids.filter((id) => !gated.has(id)));
-    for (const id of gated) {
-      const copy = await duplicateNote(id);
-      if (copy) gateCopy(copy.id);
+  async function handleBulkDuplicate(ids = Array.from(selectedIds)) {
+    if (ids.length === 0 || !(await flushBeforeLock(ids))) return;
+    const requested = new Set(ids);
+    const gated = new Set(notes.filter((n) => requested.has(n.id) && isNoteLocked(n)).map((n) => n.id));
+    async function copyDocuments(rest: string[]) {
+      await bulkDuplicate(rest.filter((id) => !gated.has(id)));
+      for (const id of rest) {
+        if (!gated.has(id)) continue;
+        const copy = await duplicateNote(id);
+        if (copy) gateCopy(copy.id);
+      }
     }
+    if (taskPort) {
+      if (await taskPort.duplicate(ids, copyDocuments) === null) return;
+    } else await copyDocuments(ids);
     clearSelection();
     await refresh();
     void runSync();
@@ -600,7 +621,7 @@ export function useMultiSelect({
     deselectAll,
     toggleSelected,
     rangeSelect,
-    selectAllVisible,
+    selectAllVisible, setTaskOrder,
     handleRowClick,
     beginLongPress,
     cancelLongPress,

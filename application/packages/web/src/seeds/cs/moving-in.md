@@ -5,18 +5,18 @@ title: Stěhování
 
 ![Tichá ulice v noci. Jeden osvětlený výklad, u dveří papírová lucerna.](/onboarding/moving-in.webp){width=100 cover=50}
 
-Přenést sem můžeš čtyři druhy věcí: poznámky, deníkové zápisy, záložky a hesla.
+Přenést sem můžeš čtyři druhy věcí: poznámky, záznamy v deníku, záložky a hesla.
 
-Všechny začínají na stejném místě: **Nastavení > Přenos**.
+Otevři **Nastavení > Záloha a úložiště** a zvol **Importovat z jiné aplikace**.
 
 ## Co můžeš přenést
 
 | Máš | Dorazí jako | Zachová se |
 | --- | --- | --- |
-| Poznámky z jiné aplikace | Poznámky | Štítky, složky, odkazy na poznámky, přílohy |
-| Export z Apple Journal | Deníkové zápisy | Fotky, videa, hlasové poznámky, místa |
+| Poznámky z jiné aplikace | Poznámky | Značky, složky, odkazy na poznámky, přílohy |
+| Export z Apple Journal | Záznamy v deníku | Fotky, videa, hlasové poznámky, místa |
 | Záložky prohlížeče | Záložky | Názvy a ikony stránek |
-| Export hesel | Položky trezoru | Přihlášení, karty, klíče, kódy 2FA |
+| Export hesel | Položky trezoru | Přihlašovací údaje, karty, klíče, kódy 2FA |
 
 ## Poznámky
 
@@ -41,7 +41,7 @@ Záznam v deníku obsahuje víc než text. Nad psacím polem sedí sledované ho
 ## Záložky
 
 - [ ] Vyexportuj záložky z prohlížeče jako soubor `.html`
-- [ ] Naimportuj ten soubor: **Nastavení > Přenos > Import > Záložky prohlížeče**
+- [ ] Naimportuj ten soubor: **Nastavení > Záloha a úložiště > Importovat z jiné aplikace > Záložky prohlížeče**
 
 Můžeš taky vložit odkaz do prázdné poznámky. Název a ikona stránky dorazí samy: [privacynotes.app/cs/help/import/browser-bookmarks](https://privacynotes.app/cs/help/import/browser-bookmarks)
 
@@ -55,4 +55,4 @@ Jak naimportovat hesla z prohlížeče: [privacynotes.app/cs/help/import/browser
 > [!warning] Export hesel je čitelný text
 > Kdo ten soubor otevře, přečte v něm každé heslo. Naimportuj ho, zkontroluj **Trezor**, pak soubor smaž a vysyp koš.
 
-Trezor drží přihlášení, karty, SSH klíče a kódy 2FA. Používá stejný zámek jako tvoje poznámky, což popisuje [[Jak jsou tvoje poznámky chráněné]].
+Trezor drží přihlašovací údaje, karty, SSH klíče a kódy 2FA. Používá stejný zámek jako tvoje poznámky, což popisuje [[Jak jsou tvoje poznámky chráněné]].

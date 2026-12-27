@@ -1,6 +1,7 @@
-import { Suspense, useEffect, useMemo, type Dispatch, type MouseEvent, type RefObject, type SetStateAction } from 'react';
+import { Suspense, useEffect, useMemo, useRef, type Dispatch, type MouseEvent, type RefObject, type SetStateAction } from 'react';
 import type { TFunction } from 'i18next';
 import type { AttachmentStore } from '../attachmentStore';
+import { uploadFailure } from '../uploadFailure';
 import { formatFileSize, validateAttachment } from '../attachmentValidation';
 import { checkInEntry } from '../checkIn';
 import { CheckInCard } from '../CheckInCard';
@@ -8,24 +9,24 @@ import { lazyPart } from '../chunkLoad';
 import type { LinkIndex } from '../connectionsIndex';
 import type { ContextMenuItem, useContextMenu } from '../ContextMenu';
 import { clearOwnHome, dashboardWidgets, hasOwnHome, homeKeyFor, writeDashboardSetting } from '../dashboard/dashboardLayout';
-import { DashboardEnvContext, type DashboardEnv } from '../dashboard/env';
+import { DashboardEnvContext, homeTaskTarget, type DashboardEnv } from '../dashboard/env';
 import type { LocalNote } from '../db';
 import { isDemoMode, proUnlocked } from '../demo';
 import type { EditorHandle } from '../Editor';
 import { attachmentLine } from '../fileNames';
-import { extractFileItems } from '../FilesList';
+import { extractFileItems } from '../filesListModel';
 import { formatInstant } from '../intlFormat';
 import { JournalCalendarCard, type CalendarCardExtras } from '../JournalCalendar';
 import { MedicationCard } from '../MedicationCard';
 import { createNote, updateNote } from '../notesRepo';
-import { deriveDisplayTitle, toLocalIso, type DayIndex } from '../notesViewUtils';
+import { deriveDisplayTitle, isCheckIn, isHealthOnlyJournal, toLocalIso, type DayIndex } from '../notesViewUtils';
 import { newJournalTitle } from '../newItem';
 import { PRO_BASE_STORAGE_BYTES } from '../pricing';
 import { birthdayIn } from '../reminders';
 import { fromLockedRead } from '../settingsSeal';
 import { isFixedSpace } from '../spaces';
 import { SwipeRowActionsContext } from '../swipeRow';
-import { appendQuickTask, appendToNote, extractAllTasks, relocateTask } from '../tasks';
+import { appendToNote, type TaskItem } from '../tasks';
 import type { BindSetting, UserSettings } from '../userSettings';
 import type { View } from '../views';
 import type { Authed } from './shellTypes';
@@ -56,6 +57,7 @@ export function useHome(args: {
   checkInBag: ReturnType<typeof useCheckIn>;
   calendarItems: ReturnType<typeof useCalendarItems>;
   quickAddBag: ReturnType<typeof useQuickAdd>;
+  openTasks: TaskItem[];
   taskActions: ReturnType<typeof useTaskActions>;
   editorRef: RefObject<EditorHandle | null>;
   flushEditingBody: () => void;
@@ -67,7 +69,7 @@ export function useHome(args: {
   ctxMenu: ReturnType<typeof useContextMenu>;
   calendarDays: DayIndex;
   calendarExtras: CalendarCardExtras;
-  spaceFolderForNew: () => string | null;
+  spaceFolderForNew: () => string | null | false;
   refresh: () => Promise<LocalNote[]>;
   setEditorRevision: Dispatch<SetStateAction<number>>;
   scheduleSync: () => void;
@@ -97,7 +99,7 @@ export function useHome(args: {
 }) {
   const {
     shell, settingsBag, spacesBag, storageQuota, noteLists, storageSizes, checkInBag, calendarItems, quickAddBag,
-    taskActions, editorRef, flushEditingBody, checkInCardList, checkInEntryOn, isNoteLocked, bind, auth, ctxMenu,
+    taskActions, openTasks, editorRef, flushEditingBody, checkInCardList, checkInEntryOn, isNoteLocked, bind, auth, ctxMenu,
     calendarDays, calendarExtras, spaceFolderForNew, refresh, setEditorRevision, scheduleSync, withFreshestBody,
     attachmentStoreRef, quotaRef, t, gatedIdsKey, handleSelectNote, openRowMenu, buildNoteMenu, zenMode, zenUnlocked,
     setZenMode, sidebarCollapsed, chooseSidebarCollapsed, resetPaneWidths, handleSelectView, handleSelectTag,
@@ -105,13 +107,13 @@ export function useHome(args: {
   } = args;
   const { view, search, setView, setShowUpgrade, selectedId, flashToast, setShowSettings, setShowStats, allNotes } = shell;
   const { userSettings, listPrefs } = settingsBag;
-  const { filterSpace, spaceName } = spacesBag;
+  const { filterSpace, spaceName, trackersVisible } = spacesBag;
   const { refreshStorage, viewQuota } = storageQuota;
   const { listedNotes, liveNotes } = noteLists;
   const { displayStorageUsedBytes, fileItems } = storageSizes;
   const { saveCheckIn, openCheckInDay, openCheckInSettings, openTrackerSettings, checkInNotesRef } = checkInBag;
   const { openCalendarItem, handleBackfillDate, openCalendarCreate } = calendarItems;
-  const { formatQuickTask, openQuickAdd } = quickAddBag;
+  const { openQuickAdd } = quickAddBag;
   const { handleToggleTask, handleOpenTaskSource } = taskActions;
   // Home: the widgets, the two cards it draws as they are, and what every
   // widget reads.
@@ -126,10 +128,13 @@ export function useHome(args: {
     if (view === 'dashboard' && search.trim()) setView('home');
   }, [view, search]);
   const onHome = view === 'dashboard';
-  const homePool = useMemo(
-    () => listedNotes.filter((n) => (listPrefs.showLocked || n.locked !== 1) && (listPrefs.showProtected || n.pinProtected !== 1)),
-    [listedNotes, listPrefs.showLocked, listPrefs.showProtected],
-  );
+  const isNoteLockedRef = useRef(isNoteLocked);
+  isNoteLockedRef.current = isNoteLocked;
+  const homePool = useMemo(() => {
+    void gatedIdsKey;
+    return listedNotes.filter((n) => (listPrefs.showLocked || n.locked !== 1) && (listPrefs.showProtected || n.pinProtected !== 1)
+      && (trackersVisible || isNoteLockedRef.current(n) || (!isCheckIn(n) && !isHealthOnlyJournal(n))));
+  }, [listedNotes, listPrefs.showLocked, listPrefs.showProtected, trackersVisible, gatedIdsKey]);
   // The widgets read the notes array, which takes the editor's typing only on
   // a flush: move it in when Home comes up, so a task ticked in the note is gone.
   useEffect(() => {
@@ -137,8 +142,8 @@ export function useHome(args: {
     editorRef.current?.flushPendingSave();
     flushEditingBody();
   }, [onHome, flushEditingBody]);
-  const homeHasMedication = onHome && homeWidgets.some((w) => w.k === 'medication');
-  const homeCheckIn = onHome && homeWidgets.some((w) => w.k === 'checkIn') ? (
+  const homeHasMedication = trackersVisible && onHome && homeWidgets.some((w) => w.k === 'medication');
+  const homeCheckIn = trackersVisible && onHome && homeWidgets.some((w) => w.k === 'checkIn') ? (
     <CheckInCard
       grid
       home
@@ -189,16 +194,13 @@ export function useHome(args: {
     />
   ) : null;
 
-  /** Append a task to Quick Tasks from Home without navigating away from Home. */
+  async function homeTask(input: string) {
+    try { return await quickAddBag.taskPort.text(input); }
+    catch { shell.flashToast(t('shell:standalone.keepDraft')); return null; }
+  }
   async function handleHomeQuickTask(text: string): Promise<boolean> {
     editorRef.current?.flushPendingSave();
-    const formatted = await formatQuickTask(text);
-    const id = await appendQuickTask(formatted, listedNotes, isNoteLocked, spaceFolderForNew);
-    if (!id) return false;
-    await refresh();
-    if (id === selectedId) setEditorRevision((r) => r + 1);
-    scheduleSync();
-    return true;
+    return !!await homeTask(text);
   }
 
   /** Ensure today's journal entry exists and return it (or null if locked/gated). */
@@ -210,7 +212,9 @@ export function useHome(args: {
       return existing;
     }
     const date = new Date(today + 'T12:00:00');
-    const created = await createNote(newJournalTitle(date, userSettings), '', undefined, undefined, 'journal', spaceFolderForNew());
+    const folderId = spaceFolderForNew();
+    if (folderId === false) return null;
+    const created = await createNote(newJournalTitle(date, userSettings), '', undefined, undefined, 'journal', folderId);
     await updateNote(created.id, {
       trackers: { ...(created.trackers as Record<string, unknown> | undefined), journalDate: today },
     }, created.updatedAt);
@@ -223,13 +227,7 @@ export function useHome(args: {
     if (!clean) return null;
     editorRef.current?.flushPendingSave();
     if (mode === 'task') {
-      const formatted = await formatQuickTask(clean);
-      const id = await appendQuickTask(formatted, listedNotes, isNoteLocked, spaceFolderForNew);
-      if (!id) return null;
-      await refresh();
-      if (id === selectedId) setEditorRevision((r) => r + 1);
-      scheduleSync();
-      return { id, title: 'Quick Tasks' };
+      return homeTask(clean);
     }
     if (mode === 'journal') {
       const entry = await ensureTodayJournal();
@@ -245,7 +243,9 @@ export function useHome(args: {
     const lines = clean.split(/\r?\n/);
     const title = lines[0]?.trim() || '';
     const body = lines.length > 1 ? lines.slice(1).join('\n').trim() : '';
-    const created = await createNote(title, body, [], false, 'note', spaceFolderForNew());
+    const folderId = spaceFolderForNew();
+    if (folderId === false) return null;
+    const created = await createNote(title, body, [], false, 'note', folderId);
     await refresh();
     scheduleSync();
     return { id: created.id, title: deriveDisplayTitle(created, false) };
@@ -263,6 +263,7 @@ export function useHome(args: {
     editorRef.current?.flushPendingSave();
     try {
       const { uuid, meta, uploaded } = await store.uploadAttachment(file);
+      void uploaded.catch(() => {});
       const line = attachmentLine(meta.name, formatFileSize(meta.size), meta.mime, uuid);
       let targetId: string;
       let targetTitle: string;
@@ -277,7 +278,9 @@ export function useHome(args: {
       } else {
         const stamp = formatInstant(new Date(), 'time');
         const title = `${t('shell:dashboard.quickCapture.voiceNoteTitle')} · ${stamp}`;
-        const created = await createNote(title, `${line}\n`, [], false, 'note', spaceFolderForNew());
+        const folderId = spaceFolderForNew();
+        if (folderId === false) return null;
+        const created = await createNote(title, `${line}\n`, [], false, 'note', folderId);
         targetId = created.id;
         targetTitle = deriveDisplayTitle(created, false);
       }
@@ -286,7 +289,8 @@ export function useHome(args: {
       scheduleSync();
       void uploaded.then(() => { void refreshStorage(); }).catch(() => {});
       return { id: targetId, title: targetTitle };
-    } catch {
+    } catch (err) {
+      if (store === attachmentStoreRef.current) flashToast(uploadFailure(err, store.inOwnStorageNow()).error);
       return null;
     }
   }
@@ -302,7 +306,8 @@ export function useHome(args: {
     gatedKey: gatedIdsKey,
     isNoteLocked,
     fileItemsOf: extractFileItems,
-    tasksOf: extractAllTasks,
+    openTasks,
+    taskOwners: noteLists.taskOwners, taskPort: quickAddBag.taskPort,
     birthdayIn,
     listPrefs,
     selectedId,
@@ -326,15 +331,13 @@ export function useHome(args: {
     checkInCard: homeCheckIn,
     medicationCard: homeMedication,
     toggleTask: (task, checked) => {
-      const n = homePool.find((x) => x.id === task.noteId);
+      const n = noteLists.taskOwners.find((x) => x.id === task.noteId);
       if (!n) return;
       if (n.locked === 1) {
         flashToast(t('shell:dashboard.taskReadOnly'));
         return;
       }
-      // The widget's lines come from the notes array, which lags the editor:
-      // find the line again in the body the editor holds.
-      return handleToggleTask(relocateTask(task, withFreshestBody(n)) ?? task, checked);
+      return handleToggleTask(homeTaskTarget(task, withFreshestBody(n)), checked);
     },
     openTaskSource: (task) => void handleOpenTaskSource(task),
     addQuickTask: handleHomeQuickTask,
@@ -352,6 +355,7 @@ export function useHome(args: {
     openTag: (tag) => void handleSelectTag(tag),
     openFolder: (id) => void handleSelectFolder(id),
     openStats: () => setShowStats(true),
+    openRewind: () => shell.setShowRewind(true),
     openGraph: (lens) => openGraphWorkspace({ lens }),
     openStorage: openStorageUsage,
     refreshStorage,
@@ -368,7 +372,9 @@ export function useHome(args: {
     trackerSettings: userSettings.trackerSettings,
     medications: userSettings.medications,
     factors: userSettings.factors,
+    trackersVisible,
     notesCreated: userSettings.notesCreated,
+    writingDays: userSettings.writingDays?.dates,
     firstSeenAt: userSettings.firstSeenAt ?? null,
     isPro: auth.isPro,
     unlocked: proUnlocked(auth.isPro),

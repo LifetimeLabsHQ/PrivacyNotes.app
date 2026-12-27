@@ -4,7 +4,7 @@
  * price ID, so a sandbox-built app can't push a sandbox ID into live Paddle.
  */
 
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { Brand } from './Brand';
 import {
@@ -19,14 +19,21 @@ import {
 } from './checkoutParts';
 import {
   openProCheckout,
+  openSeatCheckout,
   openStorageCheckout,
   getStoragePackages,
   initPaddleForTransaction,
   isBetaPricing,
+  isSeatPaddleConfigured,
 } from './paddle';
-import { EARLY_PRICE, PRO_PRICE } from './pricing';
+import { futureQuote, webOffer, offerRegion } from './proOffer';
+import { useOfferClock } from './useProOffer';
+import { EARLY_PRICE_ENDS_AT, PRO_PRICE } from './pricing';
+import { raceBounded } from './raceBounded';
 
-type State = 'confirm' | 'opening' | 'done' | 'error';
+const REPRICE_DELAY_MS = 650;
+
+type State = 'invoice' | 'confirm' | 'opening' | 'done' | 'error';
 
 /** Query parameters an auth server's answer can carry. The page reads none of them. */
 const AUTH_RESPONSE_PARAMS = [
@@ -62,17 +69,25 @@ export function scrubbedCheckoutUrl(href: string): string | null {
 
 /** What the link asks to buy, once the URL has been read and checked. */
 type Purchase =
-  | { kind: 'pro'; pubkey: string; price: number }
+  | { kind: 'pro'; pubkey: string; current: string; amount: number; currency: string; future: string | null }
+  | { kind: 'seat'; pubkey: string; qty: number; unitPrice: number; totalPrice: number }
   | { kind: 'storage'; pubkey: string; gb: number; price: number; priceId: string };
 
 export default function CheckoutLauncher() {
   const { t } = useTranslation('billing');
   const [state, setState] = useState<State>('opening');
+  const started = useRef(false);
   const [purchase, setPurchase] = useState<Purchase | null>(null);
+  const [reviewing, setReviewing] = useState(false);
+  const repriceReadyAtRef = useRef(0);
+  const previousTotal = useRef<string | null>(null);
+  const total = purchase?.kind === 'pro' ? `${purchase.currency} ${purchase.amount}` : null;
 
+  const january = useOfferClock() >= EARLY_PRICE_ENDS_AT;
   const onDone = () => setState('done');
 
   useEffect(() => {
+    if (started.current) return;
     // First, before any branch below can load Paddle.
     const scrubbed = scrubbedCheckoutUrl(window.location.href);
     if (scrubbed) window.history.replaceState(null, '', scrubbed);
@@ -81,19 +96,19 @@ export default function CheckoutLauncher() {
     const product = params.get('product');
     const pubkey = params.get('pubkey') ?? '';
 
-    // Paddle-sent payment links land here with `?_ptxn=<transaction id>` and
-    // no product or pubkey; Paddle.js opens that checkout once initialized.
-    // No confirm step here: the person is answering their own dunning email
-    // about a subscription they already hold, and the transaction names the
-    // account rather than the URL.
-    if (params.get('_ptxn')) {
-      initPaddleForTransaction(onDone).catch(() => setState('error'));
+    // Paddle opens the transaction as soon as its SDK initializes. An
+    // invoice URL cannot prove which account benefits.
+    if (params.has('_ptxn')) {
+      const invoices = params.getAll('_ptxn');
+      const valid = invoices.length === 1 && /^txn_[0-9a-zA-Z]+$/.test(invoices[0]!)
+        && !['product', 'pubkey', 'gb', 'qty', 'priceId'].some((key) => params.has(key));
+      setState(valid ? 'invoice' : 'error');
       return;
     }
 
     // The webhook grants only to a 64-hex Account ID, so any other value
     // would take the money and grant nothing: refuse it before Paddle opens.
-    if (!/^[0-9a-f]{64}$/.test(pubkey) || (product !== 'pro' && product !== 'storage')) {
+    if (!/^[0-9a-f]{64}$/.test(pubkey) || (product !== 'pro' && product !== 'storage' && product !== 'seat')) {
       setState('error');
       return;
     }
@@ -104,7 +119,24 @@ export default function CheckoutLauncher() {
     // being bought, at what price, and which account it lands on, and
     // waits for a click before any payment window opens.
     if (product === 'pro') {
-      setPurchase({ kind: 'pro', pubkey, price: isBetaPricing() ? EARLY_PRICE : PRO_PRICE });
+      let active = true;
+      const update = (country: string) => {
+        if (!active || started.current) return;
+        setPurchase({ kind: 'pro', pubkey, ...webOffer(country, isBetaPricing()) });
+        setState('confirm');
+      };
+      if (january) void offerRegion().then(update);
+      else update('');
+      return () => { active = false; };
+    }
+
+    if (product === 'seat') {
+      const qty = Number(params.get('qty') ?? '1');
+      if (!Number.isInteger(qty) || qty < 1 || qty > 25 || !isSeatPaddleConfigured()) {
+        setState('error');
+        return;
+      }
+      setPurchase({ kind: 'seat', pubkey, qty, unitPrice: PRO_PRICE, totalPrice: qty * PRO_PRICE });
       setState('confirm');
       return;
     }
@@ -123,15 +155,43 @@ export default function CheckoutLauncher() {
       priceId: pkg.priceId,
     });
     setState('confirm');
-  }, []);
+  }, [january]);
 
-  function start(): void {
+  // Two taps can both arrive as single clicks. Start the wait when the revised total renders.
+  useLayoutEffect(() => {
+    const previous = previousTotal.current;
+    previousTotal.current = total;
+    if (!previous || !total || previous === total) return;
+    repriceReadyAtRef.current = Date.now() + REPRICE_DELAY_MS;
+    setReviewing(true);
+    let cancel!: () => void;
+    const reset = new Promise<void>(resolve => { cancel = resolve; });
+    void raceBounded(reset, REPRICE_DELAY_MS, undefined).then(({ timedOut }) => {
+      if (timedOut) setReviewing(false);
+    });
+    return () => { cancel(); repriceReadyAtRef.current = 0; };
+  }, [total]);
+
+  function start(event: MouseEvent<HTMLButtonElement>): void {
+    if (purchase?.kind === 'pro' && (event.detail > 1 || Date.now() < repriceReadyAtRef.current)) return;
+    started.current = true;
+    if (state === 'invoice') {
+      setState('opening');
+      initPaddleForTransaction(onDone).catch(() => setState('error'));
+      return;
+    }
     if (!purchase) return;
     setState('opening');
     const opened =
       purchase.kind === 'pro'
-        ? openProCheckout(purchase.pubkey, onDone)
-        : openStorageCheckout(purchase.pubkey, purchase.priceId, onDone);
+        ? openProCheckout(purchase.pubkey, onDone, purchase, (quote) => {
+          const future = futureQuote('paddle', { ...quote, formatted: quote.current });
+          setPurchase({ ...purchase, ...quote, future });
+          setState('confirm');
+        })
+        : purchase.kind === 'seat'
+          ? openSeatCheckout(purchase.pubkey, purchase.qty, onDone)
+          : openStorageCheckout(purchase.pubkey, purchase.priceId, onDone);
     opened.catch(() => setState('error'));
   }
 
@@ -139,7 +199,18 @@ export default function CheckoutLauncher() {
   // theme; they live in checkoutParts.tsx, shared with the crypto checkout.
   return (
     <CheckoutPaper>
-      {state === 'confirm' && purchase ? (
+      {state === 'invoice' ? (
+        <CheckoutCard>
+          <CheckoutHeader title={t('checkout.title')} />
+          <div className="px-4 py-4">
+            <p className="text-body">{t('checkout.invoiceWarning')}</p>
+            <p className="mt-1 text-small text-[#6A6152]">{t('checkout.invoiceStorageNote')}</p>
+          </div>
+          <div className="bg-[#1E40AF] px-4 pt-4 pb-3">
+            <CheckoutButton onClick={start}>{t('checkout.confirmButton')}</CheckoutButton>
+          </div>
+        </CheckoutCard>
+      ) : state === 'confirm' && purchase ? (
         <CheckoutCard>
           <CheckoutHeader title={t('checkout.title')} />
 
@@ -147,15 +218,26 @@ export default function CheckoutLauncher() {
             <p className="text-body">
               <Trans
                 t={t}
-                i18nKey={purchase.kind === 'pro' ? 'checkout.proLine' : 'checkout.storageLine'}
+                i18nKey={
+                  purchase.kind === 'pro'
+                    ? 'checkout.proLine'
+                    : purchase.kind === 'seat'
+                      ? 'checkout.seatLine'
+                      : 'checkout.storageLine'
+                }
                 values={
                   purchase.kind === 'pro'
-                    ? { price: purchase.price }
-                    : { gb: purchase.gb, price: purchase.price.toFixed(2) }
+                    ? { price: purchase.current }
+                    : purchase.kind === 'seat'
+                      ? { count: purchase.qty, price: purchase.totalPrice, unit: purchase.unitPrice }
+                      : { gb: purchase.gb, price: purchase.price.toFixed(2) }
                 }
                 components={{ brand: <Brand /> }}
               />
             </p>
+            {purchase.kind === 'pro' && purchase.future && (
+              <p className="mt-1 text-small">{t('upgrade.futurePrice', { price: purchase.future })}</p>
+            )}
             {/* An upgrade from the app charges this card the difference,
                 and the person paying may not be the account owner (beta #185). */}
             {purchase.kind === 'storage' && (
@@ -165,6 +247,12 @@ export default function CheckoutLauncher() {
             <ul className="mt-3 inline-flex flex-col gap-2 text-start">
               {purchase.kind === 'pro' ? (
                 <ProBenefits />
+              ) : purchase.kind === 'seat' ? (
+                <>
+                  <Benefit title={t('checkout.benefitSeatReusable')} sub={t('checkout.benefitSeatReusableSub')} />
+                  <Benefit title={t('checkout.benefitSeatPrivate')} sub={t('checkout.benefitSeatPrivateSub')} />
+                  <Benefit title={t('checkout.benefitSeatRefund')} sub={t('checkout.benefitSeatRefundSub')} />
+                </>
               ) : (
                 <>
                   <Benefit title={t('checkout.benefitRoom', { gb: purchase.gb })} sub={t('checkout.benefitRoomSub')} />
@@ -178,7 +266,7 @@ export default function CheckoutLauncher() {
           </div>
 
           <div className="bg-[#1E40AF] px-4 pt-4 pb-3">
-            <CheckoutButton onClick={start}>{t('checkout.confirmButton')}</CheckoutButton>
+            <CheckoutButton onClick={start} disabled={reviewing}>{t('checkout.confirmButton')}</CheckoutButton>
             <CheckoutSteps />
           </div>
         </CheckoutCard>

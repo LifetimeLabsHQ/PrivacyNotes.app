@@ -1,6 +1,6 @@
 /**
- * Pure GPS track helpers; heavy math and the GPX/GeoJSON exporters live in
- * `geoTrackIO.ts`, off the editor boot path. A `track: {...}` line in a ` ```map `
+ * Pure GPS track helpers. The lazy `geoTrackIO.ts` and `geoTrackExport.ts`
+ * handle route calculations and exports. A `track: {...}` line in a ` ```map `
  * fence keeps lines 1-2 readable as a normal map block for older clients and other apps.
  */
 import { clipGraphemes } from './clipText';
@@ -40,11 +40,27 @@ export interface TrackWaypoint {
  * Compact track stored in a ` ```map ` fence (`track: {...}`) and read by
  * `PlaceMapNode`, `NoteLocationMap`, and `GraphPlacesMap`.
  */
-export interface GeoTrack {
+export interface GeoTrack extends TrackSummary {
   /** Simplified coordinates: `[lat, lng]` or `[lat, lng, eleMeters]`. */
   points: Array<[number, number] | [number, number, number]>;
+  /** First point after each recording gap. */
+  breaks?: number[];
   /** Optional named waypoints along or near the route. */
   waypoints?: TrackWaypoint[];
+  /** Only complete, ordered sets of marked fences represent one recording. */
+  part?: [index: number, count: number];
+  totals?: TrackSummary;
+  /** Per-point elapsed seconds from `startedAt`, or -1 for an untimed sample. */
+  ptDt?: number[];
+  /** Per-point smoothed speed in m/s (1:1 with `points`, optional). */
+  ptSpd?: number[];
+  /** Per-point heart rate in bpm (1:1 with `points`, 0 = missing, optional). */
+  ptHr?: number[];
+  /** Per-point power in watts (1:1 with `points`, 0 = missing, optional). */
+  ptPwr?: number[];
+}
+
+interface TrackSummary {
   /** Total horizontal distance in meters. */
   distanceM?: number;
   /** Cumulative ascent in meters. */
@@ -81,14 +97,21 @@ export interface GeoTrack {
   startedAt?: string;
   /** Optional original filename (for download naming). */
   fileName?: string;
-  /** Per-point elapsed seconds from `startedAt` (1:1 with `points`, optional). */
-  ptDt?: number[];
-  /** Per-point smoothed speed in m/s (1:1 with `points`, optional). */
-  ptSpd?: number[];
-  /** Per-point heart rate in bpm (1:1 with `points`, 0 = missing, optional). */
-  ptHr?: number[];
-  /** Per-point power in watts (1:1 with `points`, 0 = missing, optional). */
-  ptPwr?: number[];
+}
+
+export function trackGeometry(track: GeoTrack, elevation = false) {
+  const coords = track.points.map(([lat, lng, ele]) =>
+    elevation && ele !== undefined ? [lng, lat, ele] : [lng, lat]);
+  if (!track.breaks?.length) return { type: 'LineString' as const, coordinates: coords };
+  const ends = [...track.breaks, coords.length];
+  // A GeoJSON line needs two positions. A zero-length line keeps an isolated
+  // sample inside the original route without connecting it to the next one.
+  const lines = ends.map((end, i) => {
+    const line = coords.slice(ends[i - 1] ?? 0, end);
+    if (line.length === 1) line.push(line[0]!);
+    return line;
+  });
+  return { type: 'MultiLineString' as const, coordinates: lines };
 }
 
 export interface ParsedMapBlock {
@@ -223,7 +246,7 @@ function decodeVlqInts(raw: unknown, maxCount: number): number[] | undefined {
 }
 
 function decodeDeltaVlq(raw: unknown, expectedLen: number, scale = 1): number[] | undefined {
-  if (expectedLen < 2) return undefined;
+  if (expectedLen < 1) return undefined;
   const deltas = decodeVlqInts(raw, expectedLen);
   if (!deltas || deltas.length !== expectedLen) return undefined;
   const out = Array.from<number>({ length: expectedLen });
@@ -258,6 +281,9 @@ interface WireTrack {
   cal?: number;
   s?: string;
   n?: string;
+  part?: [number, number];
+  totals?: WireTrack;
+  sparseDt?: string;
   dt?: number[];
   sp?: number[];
   hr?: number[];
@@ -285,56 +311,23 @@ function parseChannel(
   max: number,
   round: (n: number) => number,
 ): number[] | undefined {
-  if (!Array.isArray(raw) || raw.length !== len || len < 2) return undefined;
+  if (!Array.isArray(raw) || raw.length !== len || len < (min < 0 ? 1 : 2)) return undefined;
   const out: number[] = [];
-  let nonZero = 0;
+  let observed = false;
   for (let i = 0; i < len; i++) {
     const v = raw[i];
     if (typeof v !== 'number' || !Number.isFinite(v) || v < min || v > max) {
-      out.push(0);
+      out.push(min);
     } else {
       const r = round(v);
-      if (r > 0) nonZero++;
+      if (r > min) observed = true;
       out.push(r);
     }
   }
-  return nonZero > 0 ? out : undefined;
+  return observed ? out : undefined;
 }
 
-/** Serialize a `GeoTrack` into a single compact JSON string (safe for Markdown fence lines). */
-export function serializeMapTrack(track: GeoTrack): string {
-  const fullLen = track.points.length;
-  const pts = fullLen > MAX_STORED_TRACK_POINTS ? track.points.slice(0, MAX_STORED_TRACK_POINTS) : track.points;
-  const useCompact = pts.length > COMPACT_ENCODE_THRESHOLD;
-  const wire: WireTrack = useCompact ? { pe: encodeCoordsVlq(pts) } : { p: pts };
-
-  if (useCompact) {
-    let hasEle = false;
-    for (let i = 0; i < pts.length; i++) {
-      const pt = pts[i]!;
-      if (pt.length === 3 && pt[2] !== undefined && Number.isFinite(pt[2]) && pt[2] > -12000 && pt[2] < 20000) {
-        hasEle = true;
-        break;
-      }
-    }
-    if (hasEle) {
-      const eleDm = pts.map((pt) =>
-        pt.length === 3 && pt[2] !== undefined && Number.isFinite(pt[2]) && pt[2] > -12000 && pt[2] < 20000
-          ? Math.round(roundTrackEle(pt[2]) * 10)
-          : NO_ELE_DM,
-      );
-      wire.ee = encodeDeltaVlq(eleDm);
-    }
-  }
-
-  if (track.waypoints && track.waypoints.length > 0) {
-    wire.w = track.waypoints.slice(0, MAX_STORED_WAYPOINTS).map((w) => {
-      const row: [number, number, string?, number?] = [round5(w.lat), round5(w.lng)];
-      if (w.name || w.ele !== undefined) row.push(w.name ?? '');
-      if (w.ele !== undefined) row.push(roundTrackEle(w.ele));
-      return row;
-    });
-  }
+function writeSummary(wire: WireTrack, track: TrackSummary): void {
   if (typeof track.distanceM === 'number' && Number.isFinite(track.distanceM) && track.distanceM >= 0) {
     wire.d = Math.round(track.distanceM);
   }
@@ -381,10 +374,76 @@ export function serializeMapTrack(track: GeoTrack): string {
   }
   if (track.startedAt) wire.s = track.startedAt;
   if (track.fileName) wire.n = track.fileName;
+}
 
-  if (track.ptDt && track.ptDt.length === fullLen && pts.length >= 2) {
-    const vals = track.ptDt.slice(0, pts.length).map((v) => Math.max(0, Math.round(v)));
-    if (useCompact) wire.de = encodeDeltaVlq(vals);
+function readSummary(rec: Record<string, unknown>, track: TrackSummary): void {
+  if (typeof rec.d === 'number' && Number.isFinite(rec.d) && rec.d >= 0) track.distanceM = Math.round(rec.d);
+  if (typeof rec.g === 'number' && Number.isFinite(rec.g) && rec.g >= 0) track.elevationGainM = Math.round(rec.g);
+  if (typeof rec.l === 'number' && Number.isFinite(rec.l) && rec.l >= 0) track.elevationLossM = Math.round(rec.l);
+  if (typeof rec.mn === 'number' && Number.isFinite(rec.mn)) track.minEleM = Math.round(rec.mn);
+  if (typeof rec.mx === 'number' && Number.isFinite(rec.mx)) track.maxEleM = Math.round(rec.mx);
+  if (typeof rec.t === 'number' && Number.isFinite(rec.t) && rec.t > 0) track.durationSec = Math.round(rec.t);
+  if (typeof rec.mt === 'number' && Number.isFinite(rec.mt) && rec.mt > 0) track.movingSec = Math.round(rec.mt);
+  if (typeof rec.as === 'number' && Number.isFinite(rec.as) && rec.as > 0 && rec.as <= 150) track.avgSpeedMs = round2(rec.as);
+  if (typeof rec.ms === 'number' && Number.isFinite(rec.ms) && rec.ms > 0 && rec.ms <= 150) track.maxSpeedMs = round2(rec.ms);
+  if (typeof rec.ah === 'number' && Number.isFinite(rec.ah) && rec.ah >= 20 && rec.ah <= 260) track.avgHr = Math.round(rec.ah);
+  if (typeof rec.mh === 'number' && Number.isFinite(rec.mh) && rec.mh >= 20 && rec.mh <= 260) track.maxHr = Math.round(rec.mh);
+  if (typeof rec.ac === 'number' && Number.isFinite(rec.ac) && rec.ac > 0 && rec.ac <= 350) track.avgCadence = Math.round(rec.ac);
+  if (typeof rec.ap === 'number' && Number.isFinite(rec.ap) && rec.ap > 0 && rec.ap <= 3000) track.avgPowerW = Math.round(rec.ap);
+  if (typeof rec.mp === 'number' && Number.isFinite(rec.mp) && rec.mp > 0 && rec.mp <= 3000) track.maxPowerW = Math.round(rec.mp);
+  if (typeof rec.at === 'number' && Number.isFinite(rec.at) && rec.at >= -60 && rec.at <= 75) track.avgTempC = round1(rec.at);
+  if (typeof rec.cal === 'number' && Number.isFinite(rec.cal) && rec.cal > 0 && rec.cal <= 50000) track.calories = Math.round(rec.cal);
+  if (typeof rec.s === 'string' && !Number.isNaN(Date.parse(rec.s))) track.startedAt = rec.s;
+  const fileName = cleanTrackLabel(rec.n);
+  if (fileName) track.fileName = fileName;
+}
+
+/** Serialize a `GeoTrack` into a single compact JSON string (safe for Markdown fence lines). */
+export function serializeMapTrack(track: GeoTrack): string {
+  const fullLen = track.points.length;
+  const pts = fullLen > MAX_STORED_TRACK_POINTS ? track.points.slice(0, MAX_STORED_TRACK_POINTS) : track.points;
+  const useCompact = pts.length > COMPACT_ENCODE_THRESHOLD;
+  const wire: WireTrack = useCompact ? { pe: encodeCoordsVlq(pts) } : { p: pts };
+
+  if (useCompact) {
+    let hasEle = false;
+    for (let i = 0; i < pts.length; i++) {
+      const pt = pts[i]!;
+      if (pt.length === 3 && pt[2] !== undefined && Number.isFinite(pt[2]) && pt[2] > -12000 && pt[2] < 20000) {
+        hasEle = true;
+        break;
+      }
+    }
+    if (hasEle) {
+      const eleDm = pts.map((pt) =>
+        pt.length === 3 && pt[2] !== undefined && Number.isFinite(pt[2]) && pt[2] > -12000 && pt[2] < 20000
+          ? Math.round(roundTrackEle(pt[2]) * 10)
+          : NO_ELE_DM,
+      );
+      wire.ee = encodeDeltaVlq(eleDm);
+    }
+  }
+
+  if (track.waypoints && track.waypoints.length > 0) {
+    wire.w = track.waypoints.slice(0, MAX_STORED_WAYPOINTS).map((w) => {
+      const row: [number, number, string?, number?] = [round5(w.lat), round5(w.lng)];
+      if (w.name || w.ele !== undefined) row.push(w.name ?? '');
+      if (w.ele !== undefined) row.push(roundTrackEle(w.ele));
+      return row;
+    });
+  }
+  writeSummary(wire, track);
+  if (track.part) wire.part = track.part;
+  if (track.totals) {
+    wire.totals = {};
+    writeSummary(wire.totals, track.totals);
+  }
+
+  if (track.ptDt && track.ptDt.length === fullLen && pts.length > 0) {
+    const vals = track.ptDt.slice(0, pts.length).map((v) => Math.max(-1, Math.round(v)));
+    // Legacy readers coerce unknown samples to zero in both dt and de.
+    if (vals.length === 1 || vals.includes(-1)) wire.sparseDt = encodeDeltaVlq(vals);
+    else if (useCompact) wire.de = encodeDeltaVlq(vals);
     else wire.dt = vals;
   }
   if (track.ptSpd && track.ptSpd.length === fullLen && pts.length >= 2) {
@@ -478,28 +537,23 @@ export function parseMapTrack(raw: string): GeoTrack | undefined {
 
   const track: GeoTrack = { points };
   if (waypoints.length > 0) track.waypoints = waypoints;
-  if (typeof rec.d === 'number' && Number.isFinite(rec.d) && rec.d >= 0) track.distanceM = Math.round(rec.d);
-  if (typeof rec.g === 'number' && Number.isFinite(rec.g) && rec.g >= 0) track.elevationGainM = Math.round(rec.g);
-  if (typeof rec.l === 'number' && Number.isFinite(rec.l) && rec.l >= 0) track.elevationLossM = Math.round(rec.l);
-  if (typeof rec.mn === 'number' && Number.isFinite(rec.mn)) track.minEleM = Math.round(rec.mn);
-  if (typeof rec.mx === 'number' && Number.isFinite(rec.mx)) track.maxEleM = Math.round(rec.mx);
-  if (typeof rec.t === 'number' && Number.isFinite(rec.t) && rec.t > 0) track.durationSec = Math.round(rec.t);
-  if (typeof rec.mt === 'number' && Number.isFinite(rec.mt) && rec.mt > 0) track.movingSec = Math.round(rec.mt);
-  if (typeof rec.as === 'number' && Number.isFinite(rec.as) && rec.as > 0 && rec.as <= 150) track.avgSpeedMs = round2(rec.as);
-  if (typeof rec.ms === 'number' && Number.isFinite(rec.ms) && rec.ms > 0 && rec.ms <= 150) track.maxSpeedMs = round2(rec.ms);
-  if (typeof rec.ah === 'number' && Number.isFinite(rec.ah) && rec.ah >= 20 && rec.ah <= 260) track.avgHr = Math.round(rec.ah);
-  if (typeof rec.mh === 'number' && Number.isFinite(rec.mh) && rec.mh >= 20 && rec.mh <= 260) track.maxHr = Math.round(rec.mh);
-  if (typeof rec.ac === 'number' && Number.isFinite(rec.ac) && rec.ac > 0 && rec.ac <= 350) track.avgCadence = Math.round(rec.ac);
-  if (typeof rec.ap === 'number' && Number.isFinite(rec.ap) && rec.ap > 0 && rec.ap <= 3000) track.avgPowerW = Math.round(rec.ap);
-  if (typeof rec.mp === 'number' && Number.isFinite(rec.mp) && rec.mp > 0 && rec.mp <= 3000) track.maxPowerW = Math.round(rec.mp);
-  if (typeof rec.at === 'number' && Number.isFinite(rec.at) && rec.at >= -60 && rec.at <= 75) track.avgTempC = round1(rec.at);
-  if (typeof rec.cal === 'number' && Number.isFinite(rec.cal) && rec.cal > 0 && rec.cal <= 50000) track.calories = Math.round(rec.cal);
-  if (typeof rec.s === 'string' && !Number.isNaN(Date.parse(rec.s))) track.startedAt = rec.s;
-  const fileName = cleanTrackLabel(rec.n);
-  if (fileName) track.fileName = fileName;
+  readSummary(rec, track);
+  if (Array.isArray(rec.part)) {
+    const [index, count] = rec.part;
+    if (Number.isInteger(index) && Number.isInteger(count) && count > 1 && count <= MAX_STORED_TRACK_POINTS + 1 &&
+        index >= 0 && index < count) {
+      track.part = [index, count];
+      if (index === 0 && rec.totals && typeof rec.totals === 'object') {
+        track.totals = {};
+        readSummary(rec.totals as Record<string, unknown>, track.totals);
+      }
+    }
+  }
 
   const rawDt = typeof rec.de === 'string' ? decodeDeltaVlq(rec.de, points.length) : rec.dt;
-  const ptDt = parseChannel(rawDt, points.length, 0, 31_536_000, Math.round);
+  const ptDt = typeof rec.sparseDt === 'string'
+    ? parseChannel(decodeDeltaVlq(rec.sparseDt, points.length), points.length, -1, 31_536_000, Math.round)
+    : parseChannel(rawDt, points.length, 0, 31_536_000, Math.round);
   if (ptDt) track.ptDt = ptDt;
   const rawSpd = typeof rec.se === 'string' ? decodeDeltaVlq(rec.se, points.length, 10) : rec.sp;
   const ptSpd = parseChannel(rawSpd, points.length, 0, 150, round1);
@@ -551,35 +605,79 @@ export function parseMapFenceWithTrack(text: string): ParsedMapBlock | undefined
  */
 export function extractFirstTrackFromBody(body: string): GeoTrack | undefined {
   if (!body || !body.includes(`${TRACK_LINE_PREFIX}{`)) return undefined;
-  const lines = body.split('\n');
-  let inMapFence = false;
-  let fenceChar = '';
-  let fenceLen = 0;
+  for (const block of recordingBlocks(mapBlocksFromBody(body))) if (block.track) return block.track;
+  return undefined;
+}
 
-  for (const rawLine of lines) {
-    const trimmed = rawLine.trim();
-    if (!inMapFence) {
-      const m = /^(`{3,}|~{3,})\s*(\S*)/.exec(trimmed);
-      if (m) {
-        const lang = (m[2] ?? '').toLowerCase();
-        if (lang === MAP_FENCE) {
-          inMapFence = true;
-          fenceChar = m[1]![0]!;
-          fenceLen = m[1]!.length;
-        }
+// Unmarked fences are independent trips, even when they have the same name.
+// If someone deletes or reorders parts, fall back to the surviving blocks.
+function* recordingBlocks(blocks: Iterable<ParsedMapBlock>): Generator<ParsedMapBlock> {
+  const pending: ParsedMapBlock[] = [];
+  for (const block of blocks) {
+    const part = block.track?.part;
+    if (pending.length && (!part || part[0] !== pending.length || part[1] !== pending[0]!.track!.part![1])) {
+      yield* pending;
+      pending.length = 0;
+    }
+    if (!part || part[0] !== pending.length) {
+      yield block;
+      continue;
+    }
+    pending.push(block);
+    if (pending.length !== part[1]) continue;
+    const tracks = pending.map((b) => b.track!);
+    if (tracks.reduce((n, t) => n + t.points.length, 0) > MAX_STORED_TRACK_POINTS) yield* pending;
+    else yield { place: pending[0]!.place, track: joinRecording(tracks) };
+    pending.length = 0;
+  }
+  yield* pending;
+}
+
+function joinRecording(parts: GeoTrack[]): GeoTrack {
+  const points: GeoTrack['points'] = [];
+  const breaks: number[] = [];
+  const track: GeoTrack = { ...parts[0]!.totals, points, breaks };
+  const epoch = Date.parse(track.startedAt ?? '');
+  for (const part of parts) {
+    // A single-point block carries a duplicate waypoint for older readers.
+    if (part.points.length !== 1 && part.waypoints) (track.waypoints ??= []).push(...part.waypoints);
+    if (!part.points.length) continue;
+    if (points.length) breaks.push(points.length);
+    points.push(...part.points);
+  }
+  for (const key of ['ptDt', 'ptSpd', 'ptHr', 'ptPwr'] as const) {
+    if (!parts.some((part) => part[key])) continue;
+    track[key] = parts.flatMap((part) => {
+      const offset = (Date.parse(part.startedAt ?? '') - epoch) / 1000;
+      return part.points.map((_, i) => {
+        const value = part[key]?.[i];
+        if (key !== 'ptDt') return value ?? 0;
+        return value === undefined || value < 0 || !Number.isFinite(offset) ? -1 : Math.round(offset + value);
+      });
+    });
+  }
+  return track;
+}
+
+export function* mapBlocksFromBody(body: string): Generator<ParsedMapBlock> {
+  const lines = body.split('\n');
+  let fence: RegExp | undefined;
+  let start = -1;
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]!.trim();
+    if (!fence) {
+      const open = /^(`{3,}|~{3,})\s*(\S*)/.exec(line);
+      if (!open) continue;
+      fence = new RegExp(`^${open[1]![0]}{${open[1]!.length},}$`);
+      start = open[2]?.toLowerCase() === MAP_FENCE ? i + 1 : -1;
+    } else if (fence.test(line)) {
+      if (start >= 0) {
+        const block = parseMapFenceWithTrack(lines.slice(start, i).join('\n'));
+        if (block) yield block;
       }
-      continue;
-    }
-    if (trimmed.length >= fenceLen && trimmed[0] === fenceChar && new RegExp(`^\\${fenceChar}{${fenceLen},}$`).test(trimmed)) {
-      inMapFence = false;
-      continue;
-    }
-    if (rawLine.startsWith(TRACK_LINE_PREFIX)) {
-      const parsed = parseMapTrack(rawLine.slice(TRACK_LINE_PREFIX.length).trim());
-      if (parsed) return parsed;
+      fence = undefined;
     }
   }
-  return undefined;
 }
 
 // ------------------------------------------------------------------

@@ -1,6 +1,8 @@
 "saved" = "In PrivacyNotes gespeichert";
 "failed" = "Speichern in PrivacyNotes fehlgeschlagen";
-"tooLarge" = "Zu groß. Maximal {{limit}} MB pro Datei.";
+"tooLarge" = "Dein Tarif erlaubt bis zu {{limit}} MB pro Datei.";
+"shareLimit" = "Teile bis zu 5 MB pro Datei im kostenlosen Tarif oder 100 MB mit Pro. Öffne für eine größere Datei mit Pro „Dateien“ in PrivacyNotes und prüfe dein Upload-Limit, bevor du auf + (Hochladen) tippst.";
+"partial" = "{{saved}} von {{total}} gespeichert. Diese Einträge wurden übersprungen.";
 "save" = "Speichern";
 "cancel" = "Abbrechen";
 "note" = "Notiz";
@@ -22,3 +24,5 @@
 "addTagPlaceholder" = "Tag hinzufügen...";
 "photoCount" = "{{count}} Fotos";
 "fileCount" = "{{count}} Dateien";
+"chooseTask" = "In PrivacyNotes auswählen";
+"pendingTask" = "Öffne PrivacyNotes, um das Speichern dieser Aufgabe abzuschließen.";

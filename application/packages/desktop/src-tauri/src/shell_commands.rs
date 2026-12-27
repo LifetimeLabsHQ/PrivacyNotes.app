@@ -17,18 +17,23 @@ pub fn markdown_assoc_claim(app: tauri::AppHandle) -> Result<(), String> {
     crate::file_assoc::claim(&app)
 }
 
-/// Who opens `.txt` files, or nothing on Linux, where the row is not offered.
+// Omitting kind preserves the plain-text command on older web bundles.
 #[cfg(desktop)]
 #[tauri::command(async)]
-pub fn text_assoc_status(app: tauri::AppHandle) -> Option<crate::file_assoc::AssocStatus> {
-    crate::file_assoc::text_status(&app)
+pub fn text_assoc_status(
+    app: tauri::AppHandle,
+    kind: Option<crate::file_assoc::ViewerKind>,
+) -> Option<crate::file_assoc::AssocStatus> {
+    crate::file_assoc::text_status(&app, kind)
 }
 
-/// Make us the default `.txt` app. macOS only, and only from an explicit click.
 #[cfg(desktop)]
 #[tauri::command(async)]
-pub fn text_assoc_claim(app: tauri::AppHandle) -> Result<(), String> {
-    crate::file_assoc::text_claim(&app)
+pub fn text_assoc_claim(
+    app: tauri::AppHandle,
+    kind: Option<crate::file_assoc::ViewerKind>,
+) -> Result<(), String> {
+    crate::file_assoc::text_claim(&app, kind)
 }
 
 /// Open the OS screen where the user sets this themselves. Windows only, where
@@ -53,6 +58,7 @@ pub struct PrintPageNumbers {
 
 #[tauri::command]
 pub async fn print_html(
+    window: tauri::WebviewWindow,
     app: tauri::AppHandle,
     html: String,
     job_name: String,
@@ -61,11 +67,13 @@ pub async fn print_html(
 ) -> Result<(), String> {
     #[cfg(any(target_os = "macos", target_os = "ios"))]
     {
-        crate::print::print(&app, html, job_name, page_numbers, page_bg)
+        crate::backup_dest::main_only(&window)?;
+        let held = crate::backup_dest::blocking(|| Ok(crate::gate::dialog())).await?;
+        crate::print::print(&app, html, job_name, page_numbers, page_bg, held)
     }
     #[cfg(not(any(target_os = "macos", target_os = "ios")))]
     {
-        let _ = (app, html, job_name, page_numbers, page_bg);
+        let _ = (window, app, html, job_name, page_numbers, page_bg);
         Err("Native printing is only needed on macOS and iOS.".to_owned())
     }
 }

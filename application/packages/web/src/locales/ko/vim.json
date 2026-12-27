@@ -1,0 +1,88 @@
+{
+  "write": {
+    "saved": "저장했어요.",
+    "autosaved": "이미 자동으로 저장됐어요.",
+    "changedOnDisk": "저장하지 못했어요: 디스크의 파일이 바뀌었어요.",
+    "failed": "저장하지 못했어요. 입력한 텍스트는 그대로 있어요."
+  },
+  "clipboard": {
+    "readFailed": "Vim이 클립보드를 읽지 못했어요. 평소처럼 붙여넣으세요.",
+    "reading": "Vim이 클립보드를 읽기를 기다리고 있어요. Esc 키로 취소해요.",
+    "pasteDropped": "클립보드를 붙여넣지 않았어요: 붙여넣을 위치의 텍스트가 그사이에 바뀌었어요.",
+    "writeFailed": "Vim이 클립보드에 쓰지 못했어요. 텍스트는 레지스터에 그대로 남아 있어요.",
+    "inNormal": "Vim은 :normal에서 클립보드를 읽지 않아요."
+  },
+  "map": {
+    "invalid": "올바르지 않은 매핑: {{input}}",
+    "none": "해당 매핑 없음: {{input}}",
+    "empty": "매핑을 찾을 수 없어요",
+    "noKey": "추가되지 않았어요. 여기에는 {{input}}을(를) 보내는 키가 없어요"
+  },
+  "unsupported": "지원하지 않음: {{input}}",
+  "noFormatted": "여기에는 서식 보기가 없어요",
+  "nestedGlobal": "실행되지 않았어요: :g 또는 :v 안에 또 다른 :g 또는 :v가 있어요.",
+  "interrupted": "중단됨",
+  "err": {
+    "address": "E14: 올바르지 않은 주소",
+    "expr": "E15: 올바르지 않은 표현식",
+    "range": "E16: 올바르지 않은 범위",
+    "noInsert": "E29: 아직 삽입된 텍스트가 없음",
+    "noPrevSub": "E33: 이전 치환 정규 표현식이 없음",
+    "noPrevRe": "E35: 이전 정규 표현식이 없음",
+    "moveIntoSelf": "E134: 줄 범위를 자기 자신 안으로 이동할 수 없음",
+    "markName": "E191: 인수는 영문자 또는 앞/뒤 따옴표여야 함",
+    "hitTop": "E384: 맨 위까지 검색했지만 일치 항목 없음: {{pattern}}",
+    "hitBottom": "E385: 맨 아래까지 검색했지만 일치 항목 없음: {{pattern}}",
+    "argRequired": "E471: 인수가 필요함",
+    "positive": "E487: 인수는 양수여야 함",
+    "noBang": "E477: !는 사용할 수 없음",
+    "noRange": "E481: 범위는 지정할 수 없음",
+    "trailing": "E488: 뒤에 불필요한 문자가 있음: {{input}}",
+    "markNotSet": "오류: 마크가 설정되지 않음",
+    "delmarksArg": "인수가 필요함"
+  },
+  "substituted_other": "{{count}}줄에서 {{subs}}건 치환함",
+  "matchedOne": "1줄에서 1건 일치",
+  "matched_other": "{{count}}줄에서 {{subs}}건 일치",
+  "patternNotFound": "E486: 패턴을 찾을 수 없음: {{pattern}}",
+  "regex": {
+    "unmatched": "{{code}}: 짝이 맞지 않는 {{atom}}",
+    "brace": "E554: \\{...} 구문 오류",
+    "backref": "E65: 올바르지 않은 역참조",
+    "multi": "E871: (NFA regexp) 수량자 뒤에 수량자가 올 수 없음",
+    "misplaced": "E866: (NFA regexp) 잘못된 위치의 {{char}}",
+    "invalid": "E383: 올바르지 않은 검색 문자열: {{pattern}}"
+  },
+  "nothingIn": "E353: 레지스터 {{name}}이(가) 비어 있음",
+  "wrapBottom": "맨 아래까지 검색함, 맨 위에서 계속",
+  "wrapTop": "맨 위까지 검색함, 맨 아래에서 계속",
+  "yanked": "{{n}}줄{{into}} 복사함",
+  "yankedBlock": "{{n}}줄 블록{{into}} 복사함",
+  "yankedInto": " \"{{name}} 레지스터로",
+  "moreLines": "{{n}}줄 추가됨",
+  "fewerLines": "{{n}}줄 줄어듦",
+  "shifted_other": "{{n}}줄 ({{dir}}) {{count}}회 시프트함",
+  "registersHeader": "유형 이름 내용",
+  "mode": {
+    "insert": "-- 입력 --",
+    "insertOne": "-- (입력) --",
+    "replace": "-- 바꾸기 --",
+    "visual": "-- 비주얼 --",
+    "visualLine": "-- 비주얼 줄 --",
+    "visualBlock": "-- 비주얼 블록 --"
+  },
+  "recording": "기록 중 @{{name}}",
+  "set": {
+    "unknown": "알 수 없는 옵션: {{input}}",
+    "value": "올바르지 않은 인수: {{input}}",
+    "number": "= 뒤에 숫자가 필요해요: {{input}}",
+    "positive": "인수는 양수여야 해요: {{input}}",
+    "trailing": "뒤에 불필요한 문자가 있어요: {{input}}",
+    "character": "허용되지 않는 문자 <{{character}}>: {{input}}",
+    "noEffect": "여기서는 적용되지 않음: {{input}}"
+  },
+  "vimrc": {
+    "unknown": "알 수 없는 명령: {{input}}",
+    "tooBig": "vimrc가 64 KB를 넘어 아무것도 적용되지 않았어요."
+  }
+}

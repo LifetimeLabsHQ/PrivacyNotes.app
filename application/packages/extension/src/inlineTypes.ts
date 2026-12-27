@@ -4,7 +4,7 @@
  * payloads, only display metadata, short-lived codes, or a fresh candidate password.
  */
 
-export type InlineFieldRole = 'login' | 'totp' | 'newPassword';
+export type InlineFieldRole = 'login' | 'totp' | 'newPassword' | 'card' | 'identity' | 'alias' | 'custom';
 export type InlineTheme = 'light' | 'dark';
 type InlineDir = 'ltr' | 'rtl';
 
@@ -32,10 +32,25 @@ export interface InlineButtonRender {
   title: string;
 }
 
+export interface InlinePasskeyItem {
+  requestId: string;
+  credentialId: string;
+  itemId: string;
+  rpId: string;
+  name: string;
+  username: string;
+  faviconUrl: string | null;
+  letter: string;
+}
+
 export interface InlineLoginItem {
   itemId: string;
   name: string;
   username: string;
+  usernames?: string[];
+  fields?: { label: string; index: number }[];
+  customIndex?: number;
+  provider?: { id: import('@notes/shared').SignInProvider; label: string };
   faviconUrl: string | null;
   letter: string;
   tier: number;
@@ -56,12 +71,34 @@ export interface InlineTotpItem {
   period: number;
 }
 
+export interface InlineCardItem {
+  itemId: string;
+  name: string;
+  /** Masked display only (e.g. "Visa •••• 4242"), never the raw card number or CVV. */
+  summary: string;
+  expiry: string;
+}
+
+export interface InlineIdentityItem {
+  itemId: string;
+  name: string;
+  /** Non-sensitive secondary line (person name, email, or city). Never SSN/passport/license. */
+  subtitle: string;
+}
+
 export interface PasswordSegment {
   text: string;
   cls: 'plain' | 'upper' | 'digit' | 'symbol';
 }
 
 export interface InlineListLabels {
+  usernameLabel: string;
+  aliasLabel: string;
+  useAlias: string;
+  newAlias: string;
+  openGenerator: string;
+  moreFields: string;
+  copyField: string;
   listLabel: string;
   lockedTitle: string;
   unlockAction: string;
@@ -73,6 +110,8 @@ export interface InlineListLabels {
   regenerate: string;
   saveGenerated: string;
   httpWarning: string;
+  excludeSite: string;
+  passkeyBadge: string;
 }
 
 export interface InlineNotifyCandidate {
@@ -82,7 +121,9 @@ export interface InlineNotifyCandidate {
 }
 
 export interface InlineNotifyLabels {
+  cancel: string;
   saveTitle: string;
+  chooseLogin: string;
   updateTitle: string;
   unlockTitle: string;
   saveButton: string;
@@ -102,7 +143,30 @@ export interface InlineNotifyLabels {
   siteLabel: string;
 }
 
+interface InlineWarning {
+  mode: 'warning';
+  theme: InlineTheme;
+  dir: InlineDir;
+  guardUntilMs: number;
+  insecureHttp: boolean;
+  title: string;
+  body: string;
+  cancel: string;
+}
+
+export function siteWarningText(warning: import('./lookalike').SiteWarning, t: typeof import('./i18n').t) {
+  const { host, savedHost, step, challenge } = warning;
+  return {
+    requestId: challenge,
+    title: t('fill.lookalikeTitle'),
+    body: t('fill.lookalikeBody', { host, savedHost }),
+    confirm: step === 1 ? t('fill.trustSite', { host }) : t('fill.trustConfirm', { host }),
+    cancel: t('common:actions.cancel'),
+  };
+}
+
 export type InlineNotifyRender =
+  | (InlineWarning & { labels: InlineNotifyLabels; host: string; requestId: string; confirm: string })
   | {
       mode: 'add' | 'unlock';
       theme: InlineTheme;
@@ -117,12 +181,14 @@ export type InlineNotifyRender =
     }
   | {
       mode: 'update';
+      guided?: boolean;
       theme: InlineTheme;
       dir: InlineDir;
       insecureHttp: boolean;
       host: string;
       username: string;
       candidates: InlineNotifyCandidate[];
+      requestId: string;
       chosenItemId: string;
       labels: InlineNotifyLabels;
       guardUntilMs: number;
@@ -138,6 +204,17 @@ export type InlineNotifyRender =
     };
 
 export type InlineListRender =
+  | (InlineWarning & { labels: InlineListLabels; hosts?: string[]; requestId: string | null; confirm?: string })
+  | {
+      mode: 'alias';
+      alias: string;
+      requestId: string;
+      theme: InlineTheme;
+      dir: InlineDir;
+      insecureHttp: boolean;
+      labels: InlineListLabels;
+      guardUntilMs: number;
+    }
   | {
       mode: 'locked';
       theme: InlineTheme;
@@ -148,10 +225,13 @@ export type InlineListRender =
     }
   | {
       mode: 'logins';
+      requestId: string;
+      customLabel?: string;
       theme: InlineTheme;
       dir: InlineDir;
       insecureHttp: boolean;
       items: InlineLoginItem[];
+      passkeys?: InlinePasskeyItem[];
       labels: InlineListLabels;
       guardUntilMs: number;
       fillKeys?: string;
@@ -159,6 +239,7 @@ export type InlineListRender =
     }
   | {
       mode: 'totp';
+      requestId: string;
       theme: InlineTheme;
       dir: InlineDir;
       insecureHttp: boolean;
@@ -168,6 +249,7 @@ export type InlineListRender =
     }
   | {
       mode: 'generate';
+      requestId: string;
       theme: InlineTheme;
       dir: InlineDir;
       insecureHttp: boolean;
@@ -176,26 +258,60 @@ export type InlineListRender =
       labels: InlineListLabels;
       guardUntilMs: number;
       addLoginKeys?: string;
+    }
+  | {
+      mode: 'cards';
+      requestId: string;
+      theme: InlineTheme;
+      dir: InlineDir;
+      insecureHttp: boolean;
+      items: InlineCardItem[];
+      labels: InlineListLabels;
+      guardUntilMs: number;
+    }
+  | {
+      mode: 'identities';
+      requestId: string;
+      theme: InlineTheme;
+      dir: InlineDir;
+      insecureHttp: boolean;
+      items: InlineIdentityItem[];
+      labels: InlineListLabels;
+      guardUntilMs: number;
     };
 
 /** Role-specific command allowlists enforced by `inline-shell`. */
 export const ALLOWED_BUTTON_COMMANDS: ReadonlySet<string> = new Set(['buttonClick', 'pointerState']);
 export const ALLOWED_LIST_COMMANDS: ReadonlySet<string> = new Set([
+  'trustSite',
+  'confirmDestination',
   'fillLogin',
+  'fillCustom',
+  'copyField',
+  'usePasskey',
   'fillTotp',
   'fillGenerated',
+  'fillAlias',
+  'newAlias',
+  'openGenerator',
+  'fillCard',
+  'fillIdentity',
   'regeneratePassword',
+  'excludeSite',
   'openViewItem',
   'openAddLogin',
   'openUnlock',
   'closeList',
   'resizeList',
+  'listNavigation',
   'redirectFocus',
   'pointerState',
 ]);
 export const ALLOWED_NOTIFY_COMMANDS: ReadonlySet<string> = new Set([
+  'notifyTrust',
   'notifySave',
   'notifyUpdate',
+  'notifyConfirmChange',
   'notifySaveAsNew',
   'notifyEdit',
   'notifyUnlock',
@@ -209,24 +325,58 @@ export const ALLOWED_INNER_TO_BG: ReadonlySet<string> = new Set([
   ...ALLOWED_LIST_COMMANDS,
   ...ALLOWED_NOTIFY_COMMANDS,
 ]);
+/** Sensitive actions that require the overlay frame to be unobscured before forwarding. */
+export const VISIBILITY_GUARDED_COMMANDS: ReadonlySet<string> = new Set([
+  'trustSite',
+  'confirmDestination',
+  'notifyTrust',
+  'fillLogin',
+  'fillCustom',
+  'copyField',
+  'usePasskey',
+  'fillTotp',
+  'fillGenerated',
+  'fillAlias',
+  'newAlias',
+  'openGenerator',
+  'fillCard',
+  'fillIdentity',
+  'excludeSite',
+  'openAddLogin',
+  'openViewItem',
+  'regeneratePassword',
+  'notifySave',
+  'notifyUpdate',
+  'notifyConfirmChange',
+  'notifySaveAsNew',
+  'notifyNever',
+  'notifyEdit',
+]);
 
 export type InnerCommand =
+  | { cmd: 'trustSite' | 'notifyTrust' | 'confirmDestination'; requestId: string }
   | { cmd: 'buttonClick' }
-  | { cmd: 'fillLogin'; itemId: string }
-  | { cmd: 'fillTotp'; itemId: string }
-  | { cmd: 'fillGenerated' }
+  | { cmd: 'fillLogin' | 'fillCustom' | 'copyField'; itemId: string; requestId: string; index: number }
+  | { cmd: 'usePasskey'; requestId: string; credentialId: string }
+  | { cmd: 'fillTotp'; itemId: string; requestId: string }
+  | { cmd: 'fillGenerated'; requestId: string }
+  | { cmd: 'fillAlias' | 'newAlias' | 'openGenerator'; requestId: string }
+  | { cmd: 'fillCard'; itemId: string; requestId: string }
+  | { cmd: 'fillIdentity'; itemId: string; requestId: string }
   | { cmd: 'regeneratePassword' }
+  | { cmd: 'excludeSite' }
   | { cmd: 'openViewItem'; itemId: string }
   | { cmd: 'openAddLogin'; saveGenerated?: boolean }
   | { cmd: 'openUnlock' }
   | { cmd: 'closeList'; refocus?: boolean }
   | { cmd: 'resizeList'; height: number }
+  | { cmd: 'listNavigation'; guardUntilMs: number }
   | { cmd: 'redirectFocus'; direction: 'next' | 'prev' }
   | { cmd: 'pointerState'; over: boolean; down?: boolean }
   | { cmd: 'notifySave' }
-  | { cmd: 'notifyUpdate'; itemId?: string }
+  | { cmd: 'notifyUpdate' | 'notifyConfirmChange'; itemId: string; requestId: string }
   | { cmd: 'notifySaveAsNew' }
-  | { cmd: 'notifyEdit'; itemId?: string }
+  | { cmd: 'notifyEdit'; itemId?: string; requestId?: string }
   | { cmd: 'notifyUnlock' }
   | { cmd: 'notifyNever' }
   | { cmd: 'notifyClose' }
@@ -236,6 +386,9 @@ export type InnerCommand =
 export type InlineFieldMessage =
   | {
       type: 'inline:focus';
+      targetId?: string;
+      customLabel?: string;
+      userActivated?: boolean;
       fieldKind: InlineFieldRole;
       onlyPassword?: boolean;
       candidateEmailOnly?: boolean;
@@ -263,15 +416,7 @@ export type InlineFieldMessage =
       viewport: InlineViewport;
       rtl: boolean;
     }
-  | {
-      type: 'inline:subframeRect';
-      nonce: string;
-      rect: InlineRect;
-      buttonRect: InlineRect | null;
-      viewport: InlineViewport;
-      rtl: boolean;
-    }
-  | { type: 'inline:filter'; query: string }
+  | { type: 'inline:filter'; query: string; targetId?: string }
   | { type: 'inline:blur' }
   | { type: 'inline:closeList'; refocus?: boolean }
   | { type: 'inline:openFromInput'; highlightFirst?: boolean; highlightLast?: boolean }
@@ -288,9 +433,8 @@ export type InlineHostCommand =
       listRect: InlineRect | null;
       showButton: boolean;
       showList: boolean;
-      /** Set when background lost the existing port (e.g. MV3 worker restart) so host refreshes the iframe. */
-      remountButton?: boolean;
-      remountList?: boolean;
+      buttonNonce: string;
+      listNonce: string;
     }
   | { type: 'inline:hideList' }
   | { type: 'inline:teardown' }
@@ -298,8 +442,7 @@ export type InlineHostCommand =
   | { type: 'inline:redirectFocus'; direction: 'next' | 'prev' }
   | { type: 'inline:verifyObscured' }
   | { type: 'inline:requestRefresh' }
-  | { type: 'inline:subframeState'; showButton: boolean; listOpen: boolean }
-  | { type: 'inline:subframeNonce'; nonce: string };
+  | { type: 'inline:subframeState'; showButton: boolean; listOpen: boolean };
 
 export type NotifyFormKind = 'login' | 'signup' | 'change';
 export type NotifyTrigger = 'submit' | 'click' | 'keydown' | 'pagehide';
@@ -312,6 +455,7 @@ export interface NotifyCapturedCredentials {
   isSignup: boolean;
   formKind: NotifyFormKind;
   passwordTrusted: boolean;
+  currentPasswordTrusted?: boolean;
   trigger: NotifyTrigger;
   theme?: InlineTheme;
 }
@@ -324,7 +468,7 @@ export type NotifyFieldMessage =
 
 /** Messages from background -> `inline-field.content.ts` for the decoupled top-right save/update bar. */
 export type NotifyHostCommand =
-  | { type: 'notify:mount'; nonce: string; expectedOrigin: string; remount?: boolean }
+  | { type: 'notify:mount'; dir?: InlineDir; nonce: string; expectedOrigin: string; remount?: boolean }
   | { type: 'notify:resize'; height: number }
   | { type: 'notify:teardown' }
   | { type: 'notify:verifyVisible' }

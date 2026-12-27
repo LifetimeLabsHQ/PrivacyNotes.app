@@ -22,7 +22,7 @@ import {
   formatTaskRepeatLabel,
   isTaskReminderOverdue,
 } from './taskReminderText';
-import { paragraphWithTaskDone } from './editorTaskDone';
+import { childrenWithoutTaskAtom, paragraphWithTaskDone, type TaskParseState } from './editorTaskDone';
 import { taskDoneNow, type TaskDone } from './taskDoneSyntax';
 
 /**
@@ -31,14 +31,7 @@ import { taskDoneNow, type TaskDone } from './taskDoneSyntax';
  * copy/paste, sync and Markdown export, and renders as a clickable reminder pill.
  */
 
-interface ReminderParseState {
-  src: string;
-  pos: number;
-  posMax: number;
-  push: (type: string, tag: string, nesting: number) => { content: string };
-}
-
-function taskReminderRule(state: ReminderParseState, silent: boolean): boolean {
+function taskReminderRule(state: TaskParseState, silent: boolean): boolean {
   if (state.src.charCodeAt(state.pos) !== 0x3a) return false;
   const slice = state.src.slice(state.pos, Math.min(state.posMax, state.pos + 112));
   const m = TASK_REMINDER_HEAD_RE.exec(slice);
@@ -252,9 +245,13 @@ export function setTaskItemReminder(
     const nodePos = paraContentStart + existing.offsetInPara;
     tr.setNodeMarkup(nodePos, undefined, { spec });
   } else {
-    const insertAt = paraContentStart + para.content.size;
-    const needsSpace =
-      para.content.size > 0 && !/\s$/.test(para.textBetween(Math.max(0, para.content.size - 1), para.content.size));
+    // Markdown readers expect the chip on the checkbox line, before any hard break.
+    let end = para.content.size;
+    para.forEach((child, offset) => {
+      if (child.type.name === 'hardBreak' && offset < end) end = offset;
+    });
+    const insertAt = paraContentStart + end;
+    const needsSpace = end > 0 && !/\s$/.test(para.textBetween(end - 1, end));
     const chip = nodeType.create({ spec });
     // Use an explicit unmarked text node for the separator space so trailing
     // inline code/link/highlight marks do not swallow the space before the chip.
@@ -280,25 +277,6 @@ function uncheckNestedTasks(fragment: Fragment): ProseMirrorNode[] {
     }
   });
   return children;
-}
-
-/** Build a paragraph with its `taskReminder` node removed (and one leading space trimmed). */
-function stripReminderFromParagraph(para: ProseMirrorNode): ProseMirrorNode {
-  const kept: ProseMirrorNode[] = [];
-  para.forEach((child) => {
-    if (child.type.name === 'taskReminder') {
-      // Trim trailing space on the preceding text node so no double/trailing space remains.
-      const prev = kept[kept.length - 1];
-      if (prev?.isText && prev.text && prev.text.endsWith(' ')) {
-        const trimmed = prev.text.slice(0, -1);
-        if (trimmed) kept[kept.length - 1] = prev.type.schema.text(trimmed, prev.marks);
-        else kept.pop();
-      }
-      return;
-    }
-    kept.push(child);
-  });
-  return para.type.create(para.attrs, kept, para.marks);
 }
 
 /** Build a paragraph with its `taskReminder` node's `spec` replaced. */
@@ -342,7 +320,9 @@ export function completeRepeatingTaskItem(
   );
   const nextItem = item.type.create({ ...item.attrs, checked: false }, [nextPara, ...nextRest], item.marks);
 
-  const donePara = paragraphWithTaskDone(stripReminderFromParagraph(item.firstChild), done);
+  const para = item.firstChild;
+  const stripped = para.type.create(para.attrs, childrenWithoutTaskAtom(para, 'taskReminder'), para.marks);
+  const donePara = paragraphWithTaskDone(stripped, done);
   const doneItem = item.type.create({ ...item.attrs, checked: true }, [donePara, ...restChildren], item.marks);
 
   tr.replaceWith(pos, pos + item.nodeSize, [nextItem, doneItem]);

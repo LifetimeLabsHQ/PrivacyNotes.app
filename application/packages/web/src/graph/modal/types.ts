@@ -11,6 +11,13 @@ import type { GraphViews } from '../../graphViews';
 
 export type GraphLens = 'graph' | 'places' | 'inbox';
 
+type UnlinkSnapshot = { before: string; after: string; updatedAt: string };
+
+export interface UnlinkOptions {
+  offerUndo?: (snapshot: UnlinkSnapshot) => void;
+  restore?: UnlinkSnapshot;
+}
+
 export interface GraphModalProps {
   notes: readonly LocalNote[];
   linkIndex: LinkIndex;
@@ -38,7 +45,7 @@ export interface GraphModalProps {
   onAddTag?: (noteId: string) => void;
   onOpenNote: (noteId: string, opts?: { newTab?: boolean; sideBySide?: boolean; keepOpen?: boolean }) => void;
   onLinkNotes: (sourceId: string, targetId: string, suggested?: boolean) => Promise<boolean>;
-  onUnlinkNotes?: (sourceId: string, targetId: string) => Promise<boolean>;
+  onUnlinkNotes?: (sourceId: string, targetId: string, options?: UnlinkOptions) => Promise<boolean>;
   onCreateMissingNote: (title: string, opts?: { keepOpen?: boolean }) => Promise<void>;
   onDismissSuggestion: (sourceId: string, targetId: string) => void;
   onUndismissSuggestion?: (sourceId: string, targetId: string) => void;
@@ -48,7 +55,7 @@ export interface GraphModalProps {
 
 export interface GraphToast {
   message: string;
-  undo?: () => void;
+  undo?: (unlink: GraphModalProps['onUnlinkNotes']) => void;
 }
 
 export interface PlacesLoadState {

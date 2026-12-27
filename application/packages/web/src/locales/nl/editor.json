@@ -19,7 +19,7 @@
     "pickColor": "Tekstkleur kiezen",
     "table": "Tabel",
     "quote": "Citaat",
-    "callout": "Aandachtsblok",
+    "callout": "Aandachtsblokken en badges",
     "inlineCode": "Inline code",
     "strikethrough": "Doorhalen",
     "codeBlock": "Codeblok",
@@ -47,6 +47,8 @@
     "footnote": "Voetnoot",
     "spoiler": "Spoiler",
     "copyBox": "Kopieervak",
+    "formatPainter": "Opmaak kopiëren",
+    "formatPainterLocked": "Opmaak kopiëren (vastgezet)",
     "customize": "Opmaakbalk aanpassen"
   },
   "align": {
@@ -72,10 +74,24 @@
   },
   "heading": {
     "normalText": "Normale tekst",
-    "level": "Kop {{level}}"
+    "level": "Kop {{level}}",
+    "size": "Grootte H{{level}}",
+    "sizeScope": "Alle H{{level}}-koppen in deze notitie"
+  },
+  "badge": {
+    "tab": "Badges",
+    "edit": "Badge bewerken",
+    "text": "Badgetekst",
+    "defaultIcon": "Standaardicoon",
+    "remove": "Badge verwijderen",
+    "noIcon": "Geen icoon",
+    "select": "Zet de cursor in de tekst of selecteer een label met dezelfde opmaak."
   },
   "callout": {
+    "label": "Aandachtsblok",
+    "tab": "Aandachtsblokken",
     "pickerLabel": "Aandachtsblok invoegen",
+    "customIcon": "Eigen icoon",
     "remove": "Aandachtsblok verwijderen",
     "collapse": "Aandachtsblok inklappen",
     "expand": "Aandachtsblok uitklappen",
@@ -197,6 +213,46 @@
     "replacedCount_one": "{{count}} vervangen",
     "replacedCount_other": "{{count}} vervangen"
   },
+  "vim": {
+    "settings": {
+      "title": "Vim-toetsen in de Markdown-weergave",
+      "configTitle": "Vim-configuratie (vimrc)",
+      "tabIntro": "Modaal bewerken met het toetsenbord: navigeer, selecteer, bewerk en voer opdrachten uit zonder de muis aan te raken. Nieuw met Vim? Druk op <kbd>i</kbd> om te typen, <kbd>Esc</kbd> om te navigeren.",
+      "toggleFrom": "Aan- of uitzetten via:",
+      "doorNoteMenu": "... Notitiemenu",
+      "doorFooter": "Markdown-voettekst",
+      "doorNinja": "Ninja ({{key}})",
+      "useExample": "Voorbeeld gebruiken",
+      "proTeaser": "Vim-modus en een eigen vimrc zijn bij Pro inbegrepen.",
+      "help": "Als je een ingebouwde toets ontkoppelt, wordt die uitgeschakeld.",
+      "browserKeys": "Browsers houden <kbd>Ctrl+W</kbd>, <kbd>Ctrl+N</kbd> en <kbd>Ctrl+T</kbd> voor zichzelf.",
+      "vimrc": "vimrc",
+      "line": "Regel {{line}}: {{message}}",
+      "more": "Tab typt vier spaties (set noexpandtab voor tabs). :normal kan het klembord niet lezen. xmap is vmap: er is geen selectiemodus. compatible, syntax en filetype doen niets.",
+      "refBasics": "Basis (begin hier)",
+      "refPower": "Snelle acties",
+      "ref": {
+        "insert": "Tekst typen (invoegmodus)",
+        "normal": "Terug naar normale modus",
+        "move": "Cursor verplaatsen",
+        "deleteUndo": "Regel verwijderen / Ongedaan maken / Opnieuw",
+        "saveClose": "Notitie opslaan / Notitie sluiten",
+        "textObjects": "Woord wijzigen / aanhalingstekens verwijderen",
+        "visual": "Visueel / Regel / Blok selecteren",
+        "macros": "Macro opnemen en afspelen",
+        "searchReplace": "Zoeken / Alles vervangen",
+        "markdown": "Naar koppen springen / Opnieuw formatteren",
+        "formatted": "Overschakelen naar de opgemaakte weergave"
+      }
+    },
+    "door": {
+      "label": "Vim",
+      "on": "AAN",
+      "toggleOn": "Vim-toetsen aanzetten",
+      "toggleOff": "Vim-toetsen uitzetten",
+      "ninjaDetail": "Modaal bewerken en vimrc in de Markdown-weergave"
+    }
+  },
   "outline": {
     "show": "Overzicht tonen",
     "showTitle": "Overzicht (Cmd/Ctrl+Shift+O)",
@@ -217,8 +273,8 @@
     "pasteWithFormatting": "Plakken met opmaak",
     "searchWeb": "Op het web zoeken",
     "clearFormatting": "Opmaak wissen",
-    "sortAsc": "Regels sorteren van A tot Z",
-    "sortDesc": "Regels sorteren van Z tot A"
+    "sortAsc": "Regels sorteren (A-Z)",
+    "sortDesc": "Regels sorteren (Z-A)"
   },
   "topRow": {
     "add": "Regel bovenaan toevoegen"
@@ -299,6 +355,9 @@
     "filter": "Filteren op tag"
   },
   "codeBlock": {
+    "diagramAlt": "Mermaid-diagram",
+    "diagramFailed": "Geen voorbeeld beschikbaar. Controleer de syntaxis of probeer een kleiner stroomdiagram, sequentiediagram of ER-diagram.",
+    "diagramUnavailable": "Het Mermaid-voorbeeld kon niet worden geladen. Controleer je verbinding en probeer het opnieuw.",
     "copyFailed": "Mislukt",
     "wrap": "Lange regels afbreken",
     "showAll_one": "{{count}} regel tonen",
@@ -352,6 +411,7 @@
     "back": "Terug naar de tekst",
     "unused": "Niet gebruikt in de tekst",
     "remove": "Voetnoot verwijderen",
+    "pasteTooLarge": "Te veel voetnoottekst om te plakken. Kopieer een kleinere selectie en probeer het opnieuw.",
     "missing": "Geen voetnoottekst. Klik om die toe te voegen.",
     "ariaRef": "Voetnoot {{n}}",
     "ariaSection": "Voetnoten"

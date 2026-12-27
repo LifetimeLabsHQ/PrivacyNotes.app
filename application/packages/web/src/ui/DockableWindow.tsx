@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type RefObject } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { detectPlatform } from '../devices';
 import { isAndroidViewport } from '../useKeyboardOpen';
@@ -18,9 +18,6 @@ export type WindowSize = 'normal' | 'full' | 'side';
 
 /** The edge a docked panel sits at (device-local): end (right in LTR) by default. */
 export type DockEdge = 'start' | 'end';
-
-/** The docked panel's width, in px (matches `w-[480px]`). */
-const DOCK_WIDTH = 480;
 
 /** The iOS and Android apps show large windows full-screen already. */
 export const NATIVE_PHONE = detectPlatform() === 'ios' || detectPlatform() === 'android';
@@ -54,31 +51,6 @@ export function readDockEdge(
   }
 }
 
-/**
- * Where the docked panel starts and ends so it covers neither the app's header
- * row nor its footer. The top is the lowest `data-pn-dock-header` row under the
- * panel's span, else the 3.5rem row every column draws. The bottom is the top
- * of the `data-pn-dock-footer` row.
- */
-function dockInsets(edge: DockEdge, widthPx = DOCK_WIDTH): { top: number; bottom: number } {
-  const rtl = document.documentElement.dir === 'rtl';
-  const atRight = (edge === 'end') !== rtl;
-  const x0 = atRight ? window.innerWidth - widthPx : 0;
-  const x1 = x0 + widthPx;
-  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-  let top = 3.5 * rem;
-  for (const el of document.querySelectorAll('[data-pn-dock-header]')) {
-    const r = el.getBoundingClientRect();
-    if (r.height > 0 && r.right > x0 && r.left < x1) top = Math.max(top, r.bottom);
-  }
-  let bottom = 0;
-  for (const el of document.querySelectorAll('[data-pn-dock-footer]')) {
-    const r = el.getBoundingClientRect();
-    if (r.height > 0) bottom = Math.max(bottom, window.innerHeight - r.top);
-  }
-  return { top: Math.round(top), bottom: Math.round(bottom) };
-}
-
 export interface WindowDockState {
   size: WindowSize;
   edge: DockEdge;
@@ -92,7 +64,6 @@ export interface WindowDockState {
   canFull: boolean;
   /** True below the `lg` breakpoint. */
   isMobile: boolean;
-  insets: { top: number; bottom: number };
   mountReady: boolean;
   dockRef: RefObject<HTMLDivElement | null>;
   /** Docked: the layer's position, its place in the panel order, and the
@@ -114,13 +85,11 @@ export function useWindowDock({
   legacyWideKey,
   onEscape,
   escapeEnabled = true,
-  dockWidth = DOCK_WIDTH,
 }: {
   storagePrefix: string;
   legacyWideKey?: string;
   onEscape: () => void;
   escapeEnabled?: boolean;
-  dockWidth?: number;
 }): WindowDockState {
   const [size, setSize] = useState<WindowSize>(() => {
     try {
@@ -197,30 +166,6 @@ export function useWindowDock({
     }
   }, [docked]);
 
-  const [insets, setInsets] = useState({ top: 0, bottom: 0 });
-  useLayoutEffect(() => {
-    if (!docked) return;
-    const apply = () => {
-      const next = dockInsets(edge, dockWidth);
-      setInsets((prev) => (prev.top === next.top && prev.bottom === next.bottom ? prev : next));
-    };
-    apply();
-    let frame = 0;
-    const measure = () => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(apply);
-    };
-    window.addEventListener('resize', measure);
-    document.addEventListener('pointerup', measure, true);
-    document.addEventListener('keyup', measure, true);
-    return () => {
-      cancelAnimationFrame(frame);
-      window.removeEventListener('resize', measure);
-      document.removeEventListener('pointerup', measure, true);
-      document.removeEventListener('keyup', measure, true);
-    };
-  }, [docked, edge, dockWidth]);
-
   // A panel that docks (opens docked, or is docked) comes to the front.
   const front = useSyncExternalStore(subscribeDockFront, () => isDockFront(storagePrefix), () => false);
   const raise = useCallback(() => raiseDockedWindow(storagePrefix), [storagePrefix]);
@@ -231,7 +176,7 @@ export function useWindowDock({
   }, [docked, raise, storagePrefix]);
   const layerProps = docked
     ? {
-        style: { top: insets.top, bottom: insets.bottom, ...(front ? { zIndex: DOCK_FRONT_Z } : {}) },
+        style: front ? { zIndex: DOCK_FRONT_Z } : undefined,
         onPointerDownCapture: raise,
         onFocusCapture: raise,
       }
@@ -245,7 +190,6 @@ export function useWindowDock({
     canDock,
     canFull,
     isMobile,
-    insets,
     mountReady,
     dockRef,
     layerProps,
@@ -355,8 +299,8 @@ export interface DockableWindowRenderState {
 
 /**
  * @catalog DockableWindow
- * use: (import from `./ui/DockableWindow` directly, not from `ui`) every desktop window that can switch between normal size, full window, and a live side panel docked between the app's header and footer (Settings, Graph and Places, and future workspace windows). Owns the device-local `.size` and `.edge` keys, the header controls (`WindowSizeButtons` + `CloseButton`), Escape and focus behavior in both modal and docked modes, and `[data-pn-dock-header]`/`[data-pn-dock-footer]` measurement. Windows with a custom multi-pane header (Settings) share `useWindowDock` and `WindowSizeButtons` from this file.
- * never: a second copy of `dockInsets`, `readWindowSize`, `readDockEdge`, or hand-drawn dock/fullscreen buttons in a window.
+ * use: (import from `./ui/DockableWindow` directly, not from `ui`) every desktop window that can switch between normal size, full window, and a full-height side panel (Settings, Graph and Places, and future workspace windows). Owns the device-local `.size` and `.edge` keys, the header controls (`WindowSizeButtons` + `CloseButton`), and Escape and focus behavior in both modal and docked modes. Windows with a custom multi-pane header (Settings) share `useWindowDock` and `WindowSizeButtons` from this file.
+ * never: a second copy of `readWindowSize`, `readDockEdge`, or hand-drawn dock/fullscreen buttons in a window.
  */
 export function DockableWindow({
   storagePrefix,
@@ -440,14 +384,14 @@ export function DockableWindow({
         className={panelClass}
       >
         <div
-          {...(dock.wide || (!dock.docked && dock.isMobile) ? MAC_DRAG_PROPS : {})}
-          className={`flex shrink-0 items-center justify-between gap-3 border-b border-divider px-5 py-3${dock.wide ? ' pn-mac-full-head' : !dock.docked ? ' pn-mac-narrow-head' : ''}`}
+          {...(dock.wide || dock.docked || dock.isMobile ? MAC_DRAG_PROPS : {})}
+          className={`flex shrink-0 items-center justify-between gap-3 border-b border-divider px-5 py-3${dock.wide ? ' pn-mac-full-head' : dock.docked ? ` pn-mac-dock-${dock.edge}` : ' pn-mac-narrow-head'}`}
         >
           <h2 id={titleId} className="flex min-w-0 items-center gap-2 text-heading font-semibold text-pn">
             {icon && <span className="shrink-0 text-accent" aria-hidden="true">{icon}</span>}
-            <span className="min-w-0 truncate">{title}</span>
+            <span className={dock.docked && typeof title === 'string' ? 'min-w-0 leading-tight hyphens-auto [overflow-wrap:anywhere]' : 'min-w-0 truncate'}>{title}</span>
           </h2>
-          <div className="ms-auto flex shrink-0 items-center gap-1.5">
+          <div className={`ms-auto flex shrink-0 items-center gap-1.5${dock.docked ? ' max-w-[max(60%,11rem)]' : ''}`}>
             {headerExtra}
             <WindowSizeButtons
               docked={dock.docked}

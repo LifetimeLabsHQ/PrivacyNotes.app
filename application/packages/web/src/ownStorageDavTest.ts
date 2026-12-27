@@ -103,8 +103,8 @@ export async function runDavTest(transport: S3Transport, opts: DavTestOptions): 
       if (a.status !== 207) return failWith(a, 'list');
       const entries = parseMultistatus(new TextDecoder().decode(a.body));
       const files = entries ? filesOf(entries, opts.account) : null;
-      // The orphan sweep reads this very listing: a file it lacks is a file clean-up cannot see.
-      return files?.some((f) => f.uuid === name) ? { state: 'pass' } : { state: 'fail', message: MESSAGES.davNotListed };
+      // The move and orphan sweep read this listing with each file's size: a missing name or size fails here.
+      return files?.some((f) => f.uuid === name && f.size === first.length) ? { state: 'pass' } : { state: 'fail', message: MESSAGES.davNotListed };
     }))) return false;
     if (!(await step('again', async () => {
       const a = await send({ kind: 'put', uuid: name, cond: 'create' }, second);

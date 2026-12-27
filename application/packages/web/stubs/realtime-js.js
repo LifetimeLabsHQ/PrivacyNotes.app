@@ -13,9 +13,6 @@
 // a future feature that needs it fails immediately rather than going
 // quietly dead.
 //
-// Storage-js was stubbed the
-// same way in 0.264.0 and broke every attachment upload (#202) - before
-// stubbing another client, grep its call surface, not its import name.
 
 const UNAVAILABLE =
   'Realtime is stubbed out of this build (packages/web/stubs/realtime-js.js). ' +

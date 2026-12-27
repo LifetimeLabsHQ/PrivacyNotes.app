@@ -1,13 +1,15 @@
-import { useCallback, useMemo, useRef, useState, type RefObject } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import type { LocalNote } from '../db';
 import type { EditorHandle } from '../Editor';
 import type { PinGatePurpose } from '../ProtectedNoteGate';
 import { hasPin, isNoteRelocked, shouldPromptForPin } from '../pin';
-import { inSection } from '../sectionLock';
+import { isViewShut } from '../useShutViews';
+import { inSection, sectionOf } from '../sectionLock';
 import { usePinExpiryPoll } from '../usePinExpiryPoll';
+import { clearTextMatches } from '../textMatch';
 import { gatedSearchCopy } from '../search';
 import { useSearchIndexSync } from '../searchIndexSync';
-import { parseLinkBody } from '../linkBody';
+import { bookmarkHttpUrl, parseLinkBody } from '../linkBody';
 import { openExternal } from '../openExternal';
 import { conflictShownWhileGated, gateExportAll, runBehindGate, type GateExport } from '../notesViewUtils';
 import type { NoteConflict } from '../sync';
@@ -38,6 +40,12 @@ export function useLockGateCore(args: {
     // An item of a shut section, met by a whole-store path (an export, a
     // backup): behind the gate like a protected note.
     if (shutViews.size && inSection(n, shutViews)) return true;
+    if (protectedViews.length) {
+      const section = sectionOf(n);
+      const timeout = userSettings.pinTimeoutMinutes;
+      if (section && protectedViews.includes(section) && isViewShut(section, timeout)) return true;
+      if (n.trashed === 1 && protectedViews.includes('trash') && isViewShut('trash', timeout)) return true;
+    }
     if (n.pinProtected !== 1) return false;
     if (isNoteRelocked(n.id)) return true;
     // No PIN set yet? Still gate the note. The bootstrap branch of
@@ -70,14 +78,22 @@ export function useLockGateCore(args: {
   // goes back in whole once its gate opens, which changes the key below. The
   // version feeds the displayNotes memo so a search recomputes after the index catches up.
   const gatedIdsKey = notes.filter(isNoteLocked).map((n) => n.id).join(' ');
+  // A shut section leaves the notes array entirely, so its IDs need not change.
+  useLayoutEffect(clearTextMatches, [gatedIdsKey, shutViews]);
   const searchInput = useMemo(() => {
     const searchable = notes.filter((n) => n.type !== 'template');
     if (!gatedIdsKey) return searchable;
     const gated = new Set(gatedIdsKey.split(' '));
     return searchable.map((n) => (gated.has(n.id) ? gatedSearchCopy(n) : n));
   }, [notes, gatedIdsKey]);
-  const searchIndexVersion = useSearchIndexSync(searchInput);
-  return { isNoteLocked, isItemProtected, isNoteLockedRef, graphIsNoteLocked, historyNote, gatedIdsKey, searchIndexVersion };
+  const { version: searchIndexVersion, indexedNotes: indexedInput } = useSearchIndexSync(searchInput);
+  // List eligibility still reads the original rows, such as health-only journals.
+  const sourceBySearchInput = useRef(new WeakMap<readonly LocalNote[], { notes: readonly LocalNote[]; gatedIdsKey: string }>());
+  sourceBySearchInput.current.set(searchInput, { notes, gatedIdsKey });
+  const source = sourceBySearchInput.current.get(indexedInput);
+  const indexedNotes = source?.notes ?? indexedInput;
+  const indexedGatedIdsKey = source?.gatedIdsKey ?? '';
+  return { isNoteLocked, isItemProtected, isNoteLockedRef, graphIsNoteLocked, historyNote, gatedIdsKey, searchIndexVersion, indexedNotes, indexedGatedIdsKey };
 }
 
 /**
@@ -170,7 +186,7 @@ export function useLockGateWrappers(args: {
    * the notes array only on a flush; flushPendingSave writes the editor's
    * delayed text to editingBodyRef.
    */
-  const withFreshestBody = (n: LocalNote): LocalNote => {
+  const withFreshestBody = (n: LocalNote, batch?: { byId?: Map<string, LocalNote> }): LocalNote => {
     if (n.id === selectedId) {
       editorRef.current?.flushPendingSave();
       drawingFlushRef.current?.();
@@ -178,8 +194,9 @@ export function useLockGateWrappers(args: {
       sideEditorRef.current?.flushPendingSave();
       sideDrawingFlushRef.current?.();
     }
+    const byId = batch && (batch.byId ??= new Map(latestNotesRef.current.map((row) => [row.id, row])));
     const body = editingBodyRef.current.get(n.id)
-      ?? latestNotesRef.current.find((x) => x.id === n.id)?.body
+      ?? (byId ? byId.get(n.id) : latestNotesRef.current.find((x) => x.id === n.id))?.body
       ?? n.body;
     return body === n.body ? n : { ...n, body };
   };
@@ -199,7 +216,10 @@ export function useLockGateWrappers(args: {
   // unlock window; encrypted backups pass.
   /** Every note an export carries, with the body the editor holds (the list
    *  copy of the open note lags its editor until a flush). */
-  const freshAll = <R,>(run: (ns: LocalNote[]) => R) => (ns: LocalNote[]): R => run(ns.map(withFreshestBody));
+  const freshAll = <R,>(run: (ns: LocalNote[]) => R) => (ns: LocalNote[]): R => {
+    const batch = {};
+    return run(ns.map((n) => withFreshestBody(n, batch)));
+  };
   const gatedExportAll = {
     exportAllMarkdownZip: gateExportAll(freshAll(exportAllMarkdownZip), isItemProtected, requestPinGate),
     exportAllHtmlZip: gateExportAll(freshAll(exportAllHtmlZip), isItemProtected, requestPinGate),
@@ -226,7 +246,10 @@ export function useLockGateWrappers(args: {
   }
   // Single PIN-gated opener for bookmark rows and menus.
   const openBookmark = (n: LocalNote) =>
-    behindGate(n, () => openExternal(parseLinkBody(n.body).url, { browser: true }));
+    behindGate(n, () => {
+      const target = bookmarkHttpUrl(parseLinkBody(n.body).url);
+      if (target) openExternal(target, { browser: true });
+    });
   return {
     behindGate, latestNotesRef, withFreshestBody, gatedExports, gatedExportAll, gateTransferExport, freshEncryptedBackup,
     freshEncryptedFullBackup, conflictShownTo, openBookmark,

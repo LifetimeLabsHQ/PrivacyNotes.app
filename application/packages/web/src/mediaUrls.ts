@@ -4,6 +4,7 @@
  * Files picture picker. Both stores keep their own session cache of decrypted
  * object URLs, so a picture opened from any of them is decrypted once.
  */
+import type { AttachmentSaveOptions } from './attachmentStore';
 import { fetchLocalPicture, loadEncryptedImageUrl, readEncryptedImageUrl, saveStoredImage } from './EncryptedImage';
 import { loadAttachmentUrl, readAttachmentUrl, saveStoredAttachment } from './EncryptedAttachment';
 import { FILE_REF_PREFIX, IMAGE_REF_PREFIX, type MediaRef } from './mediaRefs';
@@ -42,14 +43,14 @@ export function canSaveMedia(ref: MediaRef): boolean {
  * saves too; a picture the app ships keeps its file name. Null when the
  * bytes cannot be read.
  */
-export async function saveMedia(ref: MediaRef): Promise<SaveResult | null> {
+export async function saveMedia(ref: MediaRef, opts?: AttachmentSaveOptions): Promise<SaveResult | null> {
   if (ref.src.startsWith(IMAGE_REF_PREFIX)) {
-    return saveStoredImage(ref.src.slice(IMAGE_REF_PREFIX.length), ref.name);
+    return saveStoredImage(ref.src.slice(IMAGE_REF_PREFIX.length), ref.downloadName || ref.name);
   }
   if (isSameOriginPath(ref.src)) {
     const file = await fetchLocalPicture(ref.src);
     return file ? saveBlob(file, file.name) : null;
   }
   if (!ref.src.startsWith(FILE_REF_PREFIX)) return null;
-  return saveStoredAttachment(ref.src.slice(FILE_REF_PREFIX.length), ref.name);
+  return saveStoredAttachment(ref.src.slice(FILE_REF_PREFIX.length), ref.name, opts);
 }

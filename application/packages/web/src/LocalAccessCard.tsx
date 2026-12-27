@@ -248,7 +248,7 @@ export function LocalAccessCard({
   const recentLog = capBridgeLog(log, BRIDGE_UI_LOG_LIMIT, BRIDGE_UI_LOG_WRITE_SHARE);
 
   return (
-    <section className="mx-auto min-w-0 max-w-3xl space-y-4 rounded-xl border border-divider bg-surface-2 p-4">
+    <section data-setting="commandLine.local" className="mx-auto min-w-0 max-w-3xl space-y-4 rounded-xl border border-divider bg-surface-2 p-4">
       <div className="flex flex-wrap items-start gap-3">
         <IconTile><Laptop /></IconTile>
         <div className="min-w-0 flex-1 space-y-1">

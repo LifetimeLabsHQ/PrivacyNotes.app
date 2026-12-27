@@ -3,6 +3,7 @@
  * down by NotesView; absent outside the notes view.
  */
 import { createContext, useContext, useSyncExternalStore, useRef } from 'react';
+import type { LocalNote } from './db';
 import type { AvatarStyle } from './personaBody';
 import type { PersonaIndex } from './personaLinks';
 
@@ -69,11 +70,11 @@ export interface PersonaChip {
 
 /** The persona a login links to, as its row shows it, or null (gated login, none, gone). The same object comes back
  *  while what the row shows is the same, so a new index with the same persona draws the row again only when it changed. */
-export function usePersonaOf(login: { id: string; type?: string | null; body: string }, skip: boolean): PersonaChip | null {
+export function usePersonaOf(login: Pick<LocalNote, 'id' | 'type'>, skip: boolean): PersonaChip | null {
   const names = useContext(PersonaNamesContext);
   const last = useRef<PersonaChip | null>(null);
   const read = () => {
-    const s = skip || !names ? null : names.index()?.personaOf(login as never) ?? null;
+    const s = skip || !names ? null : names.index()?.personaOf(login) ?? null;
     const next: PersonaChip | null = s && s.title ? { title: s.title, gated: s.gated, name: s.name, style: s.avatar.style, n: s.avatar.n, ...(s.avatar.icon ? { icon: s.avatar.icon } : {}) } : null;
     const prev = last.current;
     if (prev && next && prev.title === next.title && prev.gated === next.gated && prev.name === next.name && prev.style === next.style && prev.n === next.n && prev.icon === next.icon) return prev;

@@ -1,3 +1,4 @@
+import { createListeners } from '../listeners';
 import { isDemoMode } from '../demo';
 import { PLUGINS_ORIGIN } from '../hosts';
 import { sha256Hex } from '../sha256Hex';
@@ -31,6 +32,10 @@ function pluginBase(): string {
 
 /** The device refused to store the bytes. */
 export const isQuotaError = (e: unknown): boolean => e instanceof DOMException && e.name === 'QuotaExceededError';
+
+// The pane can have counted storage on Cancel or error while a write was still in flight.
+const lateWrites = createListeners();
+export const onLatePluginWrite = lateWrites.subscribe;
 
 /**
  * One file: from the cache, else downloaded into it with progress. The bytes
@@ -83,7 +88,9 @@ export async function fetchChecked(
     at += p.byteLength;
   }
   if ((await sha256Hex(buf.buffer)) !== pin.sha256) throw new Error('plugin file does not match its hash');
+  signal.throwIfAborted();
   await store.write(name, buf);
+  if (signal.aborted) lateWrites.notify();
   return buf.buffer;
 }
 
@@ -214,6 +221,7 @@ export function setPluginOn(key: PluginKey, on: boolean): void {
  * plugin that needs it, and the Translate engine with the last language.
  */
 export async function removePlugin(key: PluginKey): Promise<void> {
+  if (isDemoMode()) return;
   downloads.get(key)?.abort();
   downloads.delete(key);
   stopJobsForPlugin(key.startsWith('translate.') ? 'translate' : (key as PluginId));
@@ -236,6 +244,7 @@ export async function removePlugin(key: PluginKey): Promise<void> {
 
 /** "Remove all": every plugin file, the runtime and every flag of `pn-plugins`. */
 export async function removeAllPlugins(): Promise<void> {
+  if (isDemoMode()) return;
   for (const key of pluginKeys()) {
     downloads.get(key)?.abort();
     setPluginFlag(key, false);
@@ -254,7 +263,7 @@ export async function removeAllPlugins(): Promise<void> {
 
 /**
  * The bytes on this device, per key that holds files, and the runtime, for
- * the storage strip. A key counts only when every file is there.
+ * the storage strip. Count a file once, including interrupted downloads.
  */
 export async function pluginStorage(): Promise<{ key: PluginKey; bytes: number }[]> {
   if (isDemoMode()) return [];
@@ -262,7 +271,8 @@ export async function pluginStorage(): Promise<{ key: PluginKey; bytes: number }
   const out: { key: PluginKey; bytes: number }[] = [];
   for (const key of pluginKeys()) {
     const own = key.startsWith('translate.') ? translateFiles(key.slice('translate.'.length)) : filesOf(key);
-    if (hasAll(names, filesOf(key))) out.push({ key, bytes: own.reduce((s, f) => s + f.bytes, 0) });
+    const bytes = own.reduce((sum, f) => sum + (names.delete(fileNameOf(f.path)) ? f.bytes : 0), 0);
+    if (bytes) out.push({ key, bytes });
   }
   return out;
 }
@@ -271,7 +281,7 @@ export async function pluginStorage(): Promise<{ key: PluginKey; bytes: number }
 export async function engineStorage(): Promise<number> {
   if (isDemoMode()) return 0;
   const names = await cachedNames();
-  return [...RUNTIME_FILES, ...pluginEntry('translate').files].filter((f) => names.has(fileNameOf(f.path))).reduce((s, f) => s + f.bytes, 0);
+  return [...RUNTIME_FILES, ...pluginEntry('translate').files].filter((f) => names.delete(fileNameOf(f.path))).reduce((s, f) => s + f.bytes, 0);
 }
 
 /**

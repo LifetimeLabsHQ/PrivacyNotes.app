@@ -7,14 +7,14 @@ title: De verhuizing
 
 Je kunt vier soorten dingen meenemen: notities, dagboeknotities, bladwijzers en wachtwoorden.
 
-Ze beginnen allemaal op dezelfde plek: **Instellingen > Overzetten**.
+Open **Instellingen > Back-up & opslag** en kies **Importeren uit een andere app**.
 
 ## Wat je mee kunt nemen
 
 | Je hebt | Het komt aan als | Het houdt |
 | --- | --- | --- |
 | Notities uit een andere app | Notities | Tags, mappen, notitielinks, bijlagen |
-| Een export uit Apple Journal | Dagboekstukken | Foto's, video's, spraakmemo's, plekken |
+| Een export uit Apple Journal | Dagboeknotities | Foto's, video's, spraakmemo's, plekken |
 | Browserbladwijzers | Bladwijzers | Titels en site-iconen |
 | Een wachtwoordexport | Kluisitems | Logins, kaarten, sleutels, 2FA-codes |
 
@@ -36,12 +36,12 @@ Onze importgidsen vind je hier: [privacynotes.app/nl/help](https://privacynotes.
 
 Een dagboeknotitie bevat meer dan tekst. Boven het schrijfvak staan de trackers: stemming, slaap, energie, stappen en meer. Vul in wat je interesseert en laat de rest. Na twee weken begint de app je patronen te laten zien.
 
-[[Zaterdag: de Fuji]] is een afgemaakt stuk, met alle trackers erbij.
+[[Zaterdag: de Fuji]] is een complete dagboeknotitie, met alle trackers erbij.
 
 ## Bladwijzers
 
 - [ ] Exporteer de bladwijzers van je browser als `.html`-bestand
-- [ ] Importeer dat bestand: **Instellingen > Overzetten > Importeren > Browserbladwijzers**
+- [ ] Importeer dat bestand: **Instellingen > Back-up & opslag > Importeren uit een andere app > Browserbladwijzers**
 
 Je kunt ook een link in een lege notitie plakken. De titel en het site-icoon komen vanzelf: [privacynotes.app/nl/help/import/browser-bookmarks](https://privacynotes.app/nl/help/import/browser-bookmarks)
 

@@ -43,7 +43,6 @@ export function parseColumnWidth(raw: string | null | undefined): number | null 
 
 /** Parse a de-prefixed `[!col]` or `[!col|33]` callout header line. */
 export function parseColCalloutHeader(line: string): { width: number | null; lead: string } | null {
-  if (typeof line !== 'string') return null;
   const m = COL_CALLOUT_HEADER_RE.exec(line);
   if (!m) return null;
   return {

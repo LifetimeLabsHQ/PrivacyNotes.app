@@ -1,5 +1,8 @@
-import { type TaskItem, toggleTaskInNote, setTaskReminderInNote, rescheduleTasksInNote, uncheckAllTasksInNote, countTasks, deleteCheckedTasksInBody, setTaskPriorityInNote, appendQuickTask } from '../tasks';
-import type { TaskReminder } from '../taskReminderSyntax';
+import { type TaskItem, toggleTaskInNote, setTaskReminderInNote, rescheduleTasksInNote, uncheckAllTasksInNote, countTasks, deleteCheckedTasksInBody, setTaskPriorityInNote } from '../tasks';
+import { openEditorBody } from '../flushStash';
+import { standaloneOf } from '../tasks/standaloneProjection';
+import type { TaskAction } from '../tasks/taskChanges';
+import { moveTaskReminderToDay, type TaskReminder } from '../taskReminderSyntax';
 import type { LocalNote } from '../db';
 import type { TaskPriority } from '../taskPrioritySyntax';
 import type { RefObject, Dispatch, SetStateAction } from 'react';
@@ -10,9 +13,10 @@ import type { useShellState } from './useShellState';
 
 /**
  * Handlers for tasks: tick, reminder, reschedule, uncheck all, delete checked, priority, quick task, open the source,
- * and the one writer they share (`applyTaskRewrite`).
+ * and the one writer they share (`writeTask`).
  */
 export function useTaskActions(args: {
+  taskPort: import('./useStandalone').TaskPort;
   shell: ReturnType<typeof useShellState>;
   editorRef: RefObject<EditorHandle | null>;
   isNoteLocked: (n: LocalNote) => boolean;
@@ -27,76 +31,88 @@ export function useTaskActions(args: {
   scheduleSync: () => void;
   withFreshestBody: (n: LocalNote) => LocalNote;
   setDeleteCheckedPending: Dispatch<SetStateAction<{ note: LocalNote; count: number; } | null>>;
-  formatQuickTask: (line: string) => Promise<string>;
-  listedNotes: LocalNote[];
-  spaceFolderForNew: () => string | null;
 }) {
   const {
-    shell, editorRef, isNoteLocked, userSettings, t, refresh, patchLocal, isEditorStale, resetEditorBody, editingBodyRef,
-    setEditorRevision, scheduleSync, withFreshestBody, setDeleteCheckedPending, formatQuickTask, listedNotes, spaceFolderForNew,
+    taskPort, shell, editorRef, isNoteLocked, userSettings, t, refresh, patchLocal, isEditorStale, resetEditorBody, editingBodyRef,
+    setEditorRevision, scheduleSync, withFreshestBody, setDeleteCheckedPending,
   } = args;
   const { latestSelectedIdRef, selectedId, setSelectedId, setDrawerOpen } = shell;
-  /**
-   * Flip a single task's checkbox by rewriting the parent note body. The
-   * write refuses a read-only note and one the PIN guards (toggleTaskInNote).
-   */
-  async function handleToggleTask(task: TaskItem, checked: boolean) {
-    // The write starts from the open editor's pending keystrokes.
-    const openEditor = editorRef.current;
-    openEditor?.flushPendingSave();
-    const nextBody = await toggleTaskInNote(
-      task,
-      checked,
-      isNoteLocked,
-      userSettings.sinkCheckedTasks,
-      userSettings.groupCheckedTasks,
-      t('editor:completedTasks.title', { defaultValue: 'Completed' }),
-      userSettings.taskDoneStamp,
-    );
-    if (nextBody == null) {
-      // Nothing written: the line shifted out from under us (parallel
-      // edit), or the note takes no edits. Rebuild and bail.
-      await refresh();
-      return;
-    }
-    patchLocal(task.noteId, { body: nextBody }, new Date().toISOString());
-    // Keep the formatted editor and its history when it is still the one
-    // that initiated the write. Navigation during the write must not replace
-    // another note's document; a stale editor belongs to its conflict copy.
-    if (latestSelectedIdRef.current === task.noteId) {
-      if (editorRef.current === openEditor && !isEditorStale(task.noteId) && openEditor?.replaceBody(nextBody)) {
-        resetEditorBody(task.noteId, nextBody);
-      } else {
-        editingBodyRef.current.delete(task.noteId);
-        setEditorRevision((r) => r + 1);
-      }
-    }
+  // Only a matching editor can take a whole-document Undo step. A peer edit
+  // in the transaction's starting body would otherwise disappear on Undo.
+  async function writeTask(
+    id: string,
+    write: (remember: (body: string) => void) => Promise<string | null>,
+  ): Promise<boolean> {
+    const open = selectedId === id && latestSelectedIdRef.current === id;
+    const editor = open ? editorRef.current : null;
+    editor?.flushPendingSave();
+    const doc = editor?.getEditor()?.state.doc;
+    const shown = open ? openEditorBody(id) : undefined;
+    const draft = editingBodyRef.current.get(id);
+    let before: string | undefined;
+    const nextBody = await write((body) => { before = body; });
+    if (nextBody == null) return false;
     scheduleSync();
+    if (editingBodyRef.current.get(id) !== draft || (open && openEditorBody(id) !== shown)) {
+      await refresh();
+      return true;
+    }
+    patchLocal(id, { body: nextBody }, new Date().toISOString());
+    if (latestSelectedIdRef.current !== id) {
+      if (draft !== undefined && draft === before) editingBodyRef.current.delete(id);
+      return true;
+    }
+    if (!open || editorRef.current !== editor || editor?.getEditor()?.state.doc !== doc || isEditorStale(id)) return true;
+    if (shown === before && editor?.replaceBody(nextBody)) {
+      resetEditorBody(id, nextBody);
+    } else {
+      editingBodyRef.current.delete(id);
+      setEditorRevision((r) => r + 1);
+    }
+    return true;
   }
 
-  /**
-   * Set, reschedule, or remove a per-checkbox reminder from the Tasks list.
-   * Mirrors `handleToggleTask`: flushes pending editor keystrokes first and
-   * updates the open editor in place so Undo and caret stay intact.
-   */
-  async function handleSetTaskReminder(task: TaskItem, reminder: TaskReminder | null) {
-    const openEditor = editorRef.current;
-    openEditor?.flushPendingSave();
-    const nextBody = await setTaskReminderInNote(task, reminder, isNoteLocked);
-    if (nextBody == null) {
-      await refresh();
-      return;
-    }
-    patchLocal(task.noteId, { body: nextBody }, new Date().toISOString());
-    if (latestSelectedIdRef.current === task.noteId) {
-      if (editorRef.current === openEditor && !isEditorStale(task.noteId) && openEditor?.replaceBody(nextBody)) {
-        resetEditorBody(task.noteId, nextBody);
-      } else {
-        editingBodyRef.current.delete(task.noteId);
-        setEditorRevision((r) => r + 1);
+  async function writeItem(task: TaskItem, action: TaskAction) {
+    const row = shell.allNotes.find(n => n.id === task.noteId);
+    const snapshot = task.standalone;
+    if (row && snapshot && !isNoteLocked(row) && !snapshot.history &&
+        snapshot.revision === row.updatedAt) {
+      const d = standaloneOf(row);
+      if (d.kind === 'task' && d.value.occurrence === snapshot.occurrence) {
+        if (action.kind === 'complete' && d.value.steps?.some(s => !s.checked)) {
+          taskPort.inspect(row, true);
+          return false;
+        }
+        try {
+          await taskPort.change([row], action);
+          return true;
+        } catch { /* Reload before offering the current revision. */ }
       }
     }
-    scheduleSync();
+    await refresh();
+    shell.flashToast(t('shell:standalone.changed'));
+    return false;
+  }
+
+  async function handleToggleTask(task: TaskItem, checked: boolean) {
+    if (task.standalone) {
+      await writeItem(task, { kind: checked ? 'complete' : 'reopen' });
+      return;
+    }
+    const written = await writeTask(task.noteId, (remember) => toggleTaskInNote(
+      task, checked, isNoteLocked, userSettings.sinkCheckedTasks, userSettings.groupCheckedTasks,
+      t('editor:completedTasks.title', { defaultValue: 'Completed' }), userSettings.taskDoneStamp, remember,
+    ));
+    if (!written) await refresh();
+  }
+
+  async function handleSetTaskReminder(task: TaskItem, reminder: TaskReminder | null) {
+    if (task.standalone) {
+      await writeItem(task, { kind: 'edit', reminder });
+      return;
+    }
+    const written = await writeTask(task.noteId, (remember) => setTaskReminderInNote(task, reminder, isNoteLocked, remember));
+    if (!written) await refresh();
   }
 
   /**
@@ -106,76 +122,42 @@ export function useTaskActions(args: {
    */
   async function handleRescheduleTasksToDay(tasks: readonly TaskItem[], targetDay: string, opts?: Parameters<typeof rescheduleTasksInNote>[4]): Promise<number> {
     if (tasks.length === 0) return 0;
-    const openEditor = editorRef.current;
-    openEditor?.flushPendingSave();
     const byNote = new Map<string, TaskItem[]>();
     for (const task of tasks) {
       const list = byNote.get(task.noteId);
       if (list) list.push(task);
       else byNote.set(task.noteId, [task]);
     }
-    const nowIso = new Date().toISOString();
-    let updatedNotes = 0;
     let movedCount = 0;
     for (const [noteId, noteTasks] of byNote) {
-      const nextBody = await rescheduleTasksInNote(noteId, noteTasks, targetDay, isNoteLocked, opts);
-      if (nextBody == null) continue;
-      updatedNotes++;
-      movedCount += noteTasks.length;
-      patchLocal(noteId, { body: nextBody }, nowIso);
-      if (latestSelectedIdRef.current === noteId) {
-        if (editorRef.current === openEditor && !isEditorStale(noteId) && openEditor?.replaceBody(nextBody)) {
-          resetEditorBody(noteId, nextBody);
-        } else {
-          editingBodyRef.current.delete(noteId);
-          setEditorRevision((r) => r + 1);
-        }
+      const task = noteTasks[0]!;
+      if (task.standalone) {
+        if (task.checked || !task.reminder || (opts?.anyDay ? task.reminder.day === targetDay : task.reminder.day >= targetDay)) continue;
+        const reminder = moveTaskReminderToDay(task.reminder, targetDay, null);
+        if (await writeItem(task, { kind: 'edit', reminder })) movedCount++;
+        continue;
       }
+      const written = await writeTask(noteId, (remember) =>
+        rescheduleTasksInNote(noteId, noteTasks, targetDay, isNoteLocked, opts, remember));
+      if (written) movedCount += noteTasks.length;
     }
-    if (updatedNotes === 0) {
-      await refresh();
-      return 0;
-    }
-    scheduleSync();
+    if (movedCount === 0) await refresh();
     return movedCount;
   }
 
-  /**
-   * Uncheck every task in the open note, for a checklist that is reused, from
-   * the "..." menu. It starts from the editor's body, so typing still in the
-   * save delay is kept, then remounts the editor the way a single toggle does.
-   */
   async function handleUncheckAllTasks(n: LocalNote) {
     await applyTaskRewrite(n, uncheckAllTasksInNote);
   }
 
-  /**
-   * The whole-note task actions of the "..." menu share one write: start from the editor's
-   * body so typing still in the save delay is kept. The open note takes the new body as one
-   * editor history step (Undo brings the old one back); any other note, or an editor that
-   * cannot take it, is remounted the way a single toggle does.
-   */
   async function applyTaskRewrite(
     n: LocalNote,
     rewrite: (id: string, body: string, isGated: (n: LocalNote) => boolean) => Promise<string | null>,
   ) {
-    const nextBody = await rewrite(n.id, withFreshestBody(n).body, isNoteLocked);
-    if (nextBody == null) return;
-    patchLocal(n.id, { body: nextBody }, new Date().toISOString());
-    // A stale editor's text belongs to its "(conflict)" copy: replacing it in
-    // place would send the rewritten body into that copy instead.
-    if (n.id === selectedId && !isEditorStale(n.id) && editorRef.current?.replaceBody(nextBody)) {
-      // The editor now shows the new body, so its next save starts from it.
-      resetEditorBody(n.id, nextBody);
-      scheduleSync();
-      return;
-    }
-    editingBodyRef.current.delete(n.id);
-    // Only the open note's editor reads the new body by remounting. Another
-    // note's rewrite (a Ninja ">>" from inside a note) leaves the open editor,
-    // its caret and its Undo alone.
-    if (n.id === selectedId) setEditorRevision((r) => r + 1);
-    scheduleSync();
+    const body = withFreshestBody(n).body;
+    await writeTask(n.id, (remember) => {
+      remember(body);
+      return rewrite(n.id, body, isNoteLocked);
+    });
   }
 
   /** Ask before deleting the checked tasks, naming how many tasks go,
@@ -191,23 +173,12 @@ export function useTaskActions(args: {
    * Mirrors `handleSetTaskReminder`.
    */
   async function handleSetTaskPriority(task: TaskItem, priority: TaskPriority | null) {
-    const openEditor = editorRef.current;
-    openEditor?.flushPendingSave();
-    const nextBody = await setTaskPriorityInNote(task, priority, isNoteLocked);
-    if (nextBody == null) {
-      await refresh();
+    if (task.standalone) {
+      await writeItem(task, { kind: 'edit', priority });
       return;
     }
-    patchLocal(task.noteId, { body: nextBody }, new Date().toISOString());
-    if (latestSelectedIdRef.current === task.noteId) {
-      if (editorRef.current === openEditor && !isEditorStale(task.noteId) && openEditor?.replaceBody(nextBody)) {
-        resetEditorBody(task.noteId, nextBody);
-      } else {
-        editingBodyRef.current.delete(task.noteId);
-        setEditorRevision((r) => r + 1);
-      }
-    }
-    scheduleSync();
+    const written = await writeTask(task.noteId, (remember) => setTaskPriorityInNote(task, priority, isNoteLocked, remember));
+    if (!written) await refresh();
   }
 
   /**
@@ -217,26 +188,14 @@ export function useTaskActions(args: {
    */
   async function handleAddQuickTask(text: string) {
     editorRef.current?.flushPendingSave();
-    const formatted = await formatQuickTask(text);
-    const id = await appendQuickTask(formatted, listedNotes, isNoteLocked, spaceFolderForNew);
-    if (!id) return;
-    await refresh();
-    setSelectedId(id);
-    setEditorRevision((r) => r + 1);
-    scheduleSync();
+    try { await taskPort.text(text); return; }
+    catch { shell.flashToast(t('shell:standalone.keepDraft')); return false; }
   }
 
-  /**
-   * Jump from a task row to the source line inside its parent note.
-   * We don't have line-level selection in the editor yet, so this
-   * just selects the note and switches to the All view - good enough
-   * to show the user "here's where this task lives".
-   */
   async function handleOpenTaskSource(task: TaskItem) {
-    // Stay in the Tasks view - middle column keeps showing the task
-    // list, editor pane opens the source note on the right. Previous
-    // behaviour kicked users back to the All-Notes view, which felt
-    // jarring because their context (the task list) disappeared.
+    // Stay in Tasks so the list remains visible beside the source note.
+    const row = shell.allNotes.find(n => n.id === task.noteId);
+    if (row && task.standalone) return taskPort.inspect(row);
     setSelectedId(task.noteId);
     setDrawerOpen(false);
   }

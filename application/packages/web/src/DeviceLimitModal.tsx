@@ -5,13 +5,14 @@ import { withBackendNetworkAllowed } from './localOnly';
 import type { DeviceRow } from './devices';
 import { shortDeviceId } from './deviceSlots';
 import { formatRelative } from './intlFormat';
-import { isPaddleConfigured, isBetaPricing } from './paddle';
-import { startProCheckout } from './billing';
-import { PRO_PRICE, EARLY_PRICE } from './pricing';
+import { isPaddleConfigured } from './paddle';
+import { isNativeStoreBuild, startProCheckout } from './billing';
+import { useProOffer } from './useProOffer';
+import { StorePriceRetry, useStorePrices } from './storePrices';
 import { PhraseView } from './security/PhraseView';
 import { Devices, SignOut } from './icons';
 import { DeviceIcon } from './DeviceIcon';
-import { Badge, Button, Callout, IconUpgrade, Modal, ModalFooter, SectionEyebrow } from './ui';
+import { Button, Callout, IconUpgrade, Modal, ModalFooter, SectionEyebrow } from './ui';
 
 /**
  * Blocking modal after sign-in when the free-tier active-device cap is hit:
@@ -26,7 +27,10 @@ export function DeviceLimitModal() {
   const [error, setError] = useState<string | null>(null);
   const [checkoutLoading, setCheckoutLoading] = useState(false);
   const [showPhrase, setShowPhrase] = useState(false);
+  const native = isNativeStoreBuild();
   const configured = isPaddleConfigured();
+  const quotes = useStorePrices({ disabled: auth.status !== 'device_limit_reached' });
+  const { price, future } = useProOffer(native, quotes, auth.status !== 'device_limit_reached' || !!auth.localOnly);
 
   // No Escape binding on purpose: signOut erases the stored phrase, the
   // wrapped blobs and the local database, so a user who never wrote the
@@ -98,7 +102,6 @@ export function DeviceLimitModal() {
               <DeviceRowView
                 key={d.device_id}
                 device={d}
-                isCurrent={false}
                 busy={busy === d.device_id}
                 disabled={busy !== null}
                 onRevoke={() => handleRevoke(d.device_id)}
@@ -151,10 +154,11 @@ export function DeviceLimitModal() {
               variant="upgrade"
               icon={<IconUpgrade size={16} />}
               className="w-full"
-              disabled={checkoutLoading || activationPending}
+              disabled={!price || checkoutLoading || activationPending}
               onClick={async () => {
                 setCheckoutLoading(true);
                 try {
+                  if (native && quotes?.confirmPro && !(await quotes.confirmPro())) return;
                   const runCheckout = () =>
                     startProCheckout(
                       auth.pubkey,
@@ -177,8 +181,10 @@ export function DeviceLimitModal() {
                 }
               }}
             >
-              {checkoutLoading ? t('billing:upgrade.ctaOpening') : t('deviceLimit.upgradeCta', { price: isBetaPricing() ? EARLY_PRICE : PRO_PRICE })}
+              {checkoutLoading ? t('billing:upgrade.ctaOpening') : price ? t('deviceLimit.upgradeCta', { price }) : t(quotes?.pending.inapp ? 'billing:storePrice.loading' : 'billing:storePrice.unavailable')}
             </Button>
+            {future && <p className="text-small text-pn-muted">{t('billing:upgrade.futurePrice', { price: future })}</p>}
+            {!price && <StorePriceRetry quotes={quotes} kind="inapp" />}
           </div>
         )}
 
@@ -233,13 +239,11 @@ export function DeviceLimitModal() {
 
 function DeviceRowView({
   device,
-  isCurrent,
   busy,
   disabled,
   onRevoke,
 }: {
   device: DeviceRow;
-  isCurrent: boolean;
   busy: boolean;
   disabled: boolean;
   onRevoke: () => void;
@@ -253,9 +257,6 @@ function DeviceRowView({
           <div className="flex items-center gap-2 text-body font-medium truncate">
             <span className="truncate">{device.device_name}</span>
             <span className="font-mono text-meta font-normal text-pn-muted shrink-0">{shortDeviceId(device.device_id)}</span>
-            {isCurrent && (
-              <Badge tone="info">{t('settings:devices.thisDevice')}</Badge>
-            )}
           </div>
           <div className="text-meta text-pn-muted">
             {t('deviceLimit.lastActive', { platform: device.platform, when: formatRelative(device.last_seen_at) })}

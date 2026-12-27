@@ -3,6 +3,7 @@
  * LTR/RTL, avoiding site-owned icons (show-password eye, clear button), split-TOTP box
  * union, flip-above, ancestor overflow clipping, and sub-frame rects without `webNavigation`.
  */
+import { documentView, hitStack } from './fill/nativeDom';
 import type { InlineRect, InlineViewport } from './inlineTypes';
 
 const MIN_ICON_SIZE = 18;
@@ -15,6 +16,23 @@ const LIST_MAX_HEIGHT = 260;
 const LIST_MIN_SPACE = 64;
 const LIST_GAP = 4;
 const VIEWPORT_MARGIN = 8;
+
+// Coordinates from toRect are rounded independently to a tenth of a pixel.
+export function validGeometry({ rect, buttonRect, viewport }: {
+  rect: InlineRect; buttonRect: InlineRect | null; viewport: InlineViewport;
+}): boolean {
+  if (!viewport || !Number.isFinite(viewport.width) || !Number.isFinite(viewport.height) || viewport.width <= 0 || viewport.height <= 0) return false;
+  const consistent = (r: InlineRect) => !!r && [r.left, r.top, r.right, r.bottom, r.width, r.height].every(Number.isFinite) &&
+    r.width > 0 && r.height > 0 && r.left < r.right && r.top < r.bottom &&
+    Math.abs(r.right - r.left - r.width) < 0.2 && Math.abs(r.bottom - r.top - r.height) < 0.2;
+  const visible = (r: InlineRect) => r.left < viewport.width && r.top < viewport.height && r.right > 0 && r.bottom > 0;
+  if (!consistent(rect) || !visible(rect)) return false;
+  if (buttonRect === null) return true;
+  if (!consistent(buttonRect)) return false;
+  // A wide field can keep its list visible while the icon scrolls out of view.
+  return visible(buttonRect) || (buttonRect.left >= rect.left && buttonRect.right <= rect.right &&
+    buttonRect.top >= rect.top && buttonRect.bottom <= rect.bottom);
+}
 
 export function toRect(r: Pick<DOMRectReadOnly, 'left' | 'top' | 'right' | 'bottom' | 'width' | 'height'>): InlineRect {
   return {
@@ -112,13 +130,13 @@ export function measureSiteIconShift(
   rtl: boolean,
   ownedCheck?: (el: Element) => boolean,
 ): number {
-  if (typeof doc.elementsFromPoint !== 'function') return 0;
   let shift = 0;
   const maxShift = Math.round(input.getBoundingClientRect().width * 0.45);
   for (let pass = 0; pass < 2; pass++) {
     const cx = rtl ? initialBtn.left + shift + initialBtn.width / 2 : initialBtn.right - shift - initialBtn.width / 2;
     const cy = initialBtn.top + initialBtn.height / 2;
-    const hits = doc.elementsFromPoint(cx, cy);
+    const hits = hitStack(doc, cx, cy);
+    if (!hits) return 0;
     const blocker = hits.find((hit) => {
       if (hit === input) return false;
       if (ownedCheck?.(hit)) return false;
@@ -232,7 +250,7 @@ export function accumulateSubframeRect(
 
 /** True when an input is scrolled out of view inside an overflow clipping ancestor. */
 export function isClippedByAncestors(el: Element, rect: InlineRect): boolean {
-  const view = el.ownerDocument?.defaultView;
+  const view = documentView(el.ownerDocument);
   if (!view) return false;
   let cur: Element | null = el;
   while (cur) {

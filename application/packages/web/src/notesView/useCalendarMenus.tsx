@@ -1,4 +1,7 @@
-import { useState } from 'react';
+import { documentScheduleKey } from '../scheduleText';
+import { sameTaskRevision, taskRevision } from '../tasks/standaloneProjection';
+import { lazy, Suspense, useEffect, useState } from 'react';
+import type { TaskPort } from './useStandalone';
 import type { ContextMenuAnchorEvent, ContextMenuItem, useContextMenu } from '../ContextMenu';
 import { iconOpenInTab, iconSideBySide, PILLAR_GLYPHS, ArrowRight as ArrowRightIcon, Calendar as CalendarIcon, Copy, iconTrash, CalendarX, CalendarPlus, Ruler, iconCheckbox } from '../icons';
 import { type DayEntry, entryDayOf, toLocalIso, deriveDisplayTitle } from '../notesViewUtils';
@@ -10,7 +13,7 @@ import { formatDay } from '../intlFormat';
 import { NinjaIcon } from '../ui';
 import { startCount } from '../dayCount';
 import { extractAllTasks, type TaskItem } from '../tasks';
-import { setTaskReminderEnd, type TaskReminder } from '../taskReminderSyntax';
+import { moveTaskReminderToDay, sameTaskSource, setTaskReminderEnd, type TaskReminder } from '../taskReminderSyntax';
 import { taskOfEntry, type CalendarMove, type CalendarTask } from '../calendarDrag';
 import { useCalendarActions } from './useCalendarActions';
 import type { TFunction } from 'i18next';
@@ -23,6 +26,9 @@ import type { useShellState, useSettingsState } from './useShellState';
 import type { useSideBySide } from './useSideBySide';
 import type { useCalendarItems } from './useCalendarItems';
 import type { useTaskActions } from './useTaskActions';
+
+const TaskSchedule = lazy(() => import('../TaskReminderPopover'));
+type DatedTask = TaskItem & { reminder: TaskReminder };
 
 /**
  * The right-click menus of a calendar row and of an empty day, and the schedule writes behind them.
@@ -42,6 +48,10 @@ export function useCalendarMenus(args: {
   spaceMove: ReturnType<typeof useSpaceMoves>['spaceMove'];
   auth: Authed;
   handleDuplicate: (id: string) => Promise<void>;
+  selectedIds: ReadonlySet<string>;
+  toggleSelected: (id: string) => void;
+  notesListCollapsed: boolean;
+  toggleCalendarAgenda: () => void;
   requestTrash: (ids: string[], ask?: boolean) => void;
   openQuickAdd: (at?: { defaultDay?: string; time?: string; timeEnd?: string; }) => void;
   calendar: ReturnType<typeof useCalendarPillar>;
@@ -51,11 +61,13 @@ export function useCalendarMenus(args: {
   refresh: () => Promise<LocalNote[]>;
   requestPinGate: (action: () => Promise<void>, purpose: PinGatePurpose) => void;
   /** The Tasks pillar's writes, which a dated checkbox's move, end day, tick and Remove date go through. */
+  taskPort: TaskPort;
   taskActions: Pick<ReturnType<typeof useTaskActions>, 'handleRescheduleTasksToDay' | 'handleSetTaskReminder' | 'handleToggleTask'>;
 }) {
   const {
     shell, settingsBag, sidePane, calendarItems, tShell, openInTab, tabsShown, liveNotes, ctxMenu, spacesOn, spaceMove, auth,
-    handleDuplicate, requestTrash, openQuickAdd, calendar, isNoteLocked, patchLocal, scheduleSync, refresh, requestPinGate, taskActions,
+    handleDuplicate, selectedIds, toggleSelected, notesListCollapsed, toggleCalendarAgenda, requestTrash, openQuickAdd, calendar,
+    isNoteLocked, patchLocal, scheduleSync, refresh, requestPinGate, taskActions, taskPort,
   } = args;
   const { selectedId, view, setSelectedId, gateCopy } = shell;
   const { notes, userSettings } = settingsBag;
@@ -99,13 +111,38 @@ export function useCalendarMenus(args: {
   // refuse a read-only or PIN-guarded note and a line that no longer holds
   // the text the calendar drew. A repeating one shows only its next due day,
   // so that day moves and the rule runs on from there.
-  const openTaskOf = (id: string, ref: CalendarTask): (TaskItem & { reminder: TaskReminder }) | null => {
+  const openTaskOf = (id: string, ref: CalendarTask): DatedTask | null => {
     const n = liveNotes.find((x) => x.id === id);
-    const task = n ? extractAllTasks([n]).find((t) => t.lineIdx === ref.line && t.text === ref.text) : undefined;
+    if (!n || isNoteLocked(n) || settingsBag.shutViews?.has('tasks') ||
+        (n.type === 'taskItem' ? !ref.revision || ref.revision !== taskRevision(n) : !!ref.revision)) return null;
+    const task = extractAllTasks([n]).find(t => t.lineIdx === ref.line && t.text === ref.text && sameTaskSource(t.source, ref.source));
     return task && !task.checked && task.reminder ? { ...task, reminder: task.reminder } : null;
   };
-  const moveTask = (task: TaskItem & { reminder: TaskReminder }, day: string) => {
+  const [proposed, propose] = useState<{ owner: LocalNote; task: DatedTask; next: TaskReminder | null }>();
+  function review(task: DatedTask, next: TaskReminder | null) {
+    if (!task.standalone || !(task.reminder.time || (!next && (task.reminder.start || task.reminder.repeat)))) return false;
+    const owner = liveNotes.find(n => n.id === task.noteId);
+    if (owner && taskPort.writable && !owner.locked) propose({ owner, task, next });
+    return true;
+  }
+  const live = proposed && liveNotes.find(n => n.id === proposed.owner.id);
+  const eligible = proposed && live && taskPort.writable && !isNoteLocked(live) && !live.locked &&
+    sameTaskRevision(proposed.owner, live);
+  useEffect(() => { if (proposed && !eligible) propose(undefined); }, [proposed, eligible]);
+  const taskSchedule = proposed && eligible && (
+    <Suspense fallback={null}>
+      <TaskSchedule open singleSave calendarTask={{ title: proposed.owner.title, previous: proposed.task.reminder }}
+        current={proposed.next} alertsUnlocked={!!taskPort.scope.access()?.paid} showPro={taskPort.showPro}
+        onClose={() => propose(undefined)} onUpgrade={taskPort.upgrade}
+        onSave={next => void taskActions.handleSetTaskReminder(proposed.task, next)} />
+    </Suspense>
+  );
+  function resizeOrClear(task: DatedTask, next: TaskReminder | null) {
+    if (!review(task, next)) void taskActions.handleSetTaskReminder(task, next);
+  }
+  const moveTask = (task: DatedTask, day: string) => {
     if (day === task.reminder.day) return;
+    if (task.standalone && review(task, moveTaskReminderToDay(task.reminder, day, null))) return;
     void taskActions.handleRescheduleTasksToDay([task], day, { anyDay: true, today: toLocalIso(new Date()) });
   };
   /** A chip, a bar or an agenda row dropped on a day. */
@@ -127,7 +164,7 @@ export function useCalendarMenus(args: {
     const task = openTaskOf(id, ref);
     if (!task) return;
     const next = setTaskReminderEnd(task.reminder, end);
-    if (next.day !== task.reminder.day || next.start !== task.reminder.start) void taskActions.handleSetTaskReminder(task, next);
+    if (next.day !== task.reminder.day || next.start !== task.reminder.start) resizeOrClear(task, next);
   };
   const calendarTaskMenu = (e: ContextMenuAnchorEvent, n: LocalNote, ref: CalendarTask) => {
     const task = openTaskOf(n.id, ref);
@@ -137,7 +174,7 @@ export function useCalendarMenus(args: {
       ...moveRows(task.reminder.day, (day) => moveTask(task, day)),
       { type: 'separator' },
       { label: tShell('tasksList.markComplete'), icon: iconCheckbox(), onSelect: () => void taskActions.handleToggleTask(task, true) },
-      { label: tShell('taskReminder.remove'), icon: <CalendarX />, onSelect: () => void taskActions.handleSetTaskReminder(task, null) },
+      { label: tShell('taskReminder.remove'), icon: <CalendarX />, onSelect: () => resizeOrClear(task, null) },
     ];
     const open = calendarOpenRows(n.id);
     ctxMenu.open(e, edits.length ? [...open, ...edits] : open.slice(0, -1), false, e.clear);
@@ -169,7 +206,7 @@ export function useCalendarMenus(args: {
       ...(occurrence ? [{ type: 'header' as const, label: formatDay(occurrence, 'weekdayDate') }] : []),
       ...calendarOpenRows(n.id),
       {
-        label: tShell(n.type === 'journal' ? 'noteOptionsMenu.entryDate' : 'noteOptionsMenu.schedule'),
+        label: tShell(documentScheduleKey(n.type)),
         icon: <CalendarIcon />,
         onSelect: () => {
           openCalendarItem(n.id, occurrence ?? entry.span?.start);
@@ -189,6 +226,14 @@ export function useCalendarMenus(args: {
     if (n.type === 'event') {
       items.push(
         { type: 'separator' },
+        {
+          label: tShell(selectedIds.has(n.id) ? 'contextMenu.deselect' : 'contextMenu.select'),
+          icon: iconCheckbox(),
+          onSelect: () => {
+            if (notesListCollapsed) toggleCalendarAgenda();
+            toggleSelected(n.id);
+          },
+        },
         { label: tShell('contextMenu.duplicate'), icon: <Copy />, onSelect: () => void handleDuplicate(n.id) },
         { type: 'separator' },
         {
@@ -243,5 +288,5 @@ export function useCalendarMenus(args: {
     gateCopy,
     requestPinGate,
   });
-  return { scheduleAsk, calendarItemMenu, calendarDayMenu, calendarActions, calendarMove, calendarResize };
+  return { taskSchedule, scheduleAsk, calendarItemMenu, calendarDayMenu, calendarActions, calendarMove, calendarResize };
 }

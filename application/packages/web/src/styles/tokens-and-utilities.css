@@ -1,51 +1,11 @@
-/* Shared per-checkbox reminder pill (editor node view + TasksList rows). */
-.pn-task-reminder-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3em;
-  padding: 0.12em 0.55em;
-  border-radius: 999px;
-  border: 1px solid rgb(var(--pn-accent) / 0.28);
-  background: rgb(var(--pn-accent) / 0.1);
-  color: rgb(var(--pn-accent));
-  font-size: 0.8em;
-  font-weight: 500;
-  line-height: 1.35;
-  white-space: nowrap;
-  cursor: pointer;
-  user-select: none;
-}
-.pn-task-reminder-chip:hover:not(:disabled) {
-  border-color: rgb(var(--pn-accent) / 0.6);
-  background: rgb(var(--pn-accent) / 0.16);
-}
-.pn-task-reminder-chip:disabled {
-  cursor: default;
-}
-.pn-task-reminder-chip.pn-task-reminder-overdue {
-  border-color: rgb(var(--pn-danger) / 0.35);
-  background: rgb(var(--pn-danger) / 0.1);
-  color: rgb(var(--pn-danger));
-}
-.pn-task-reminder-chip.pn-task-reminder-overdue:hover:not(:disabled) {
-  border-color: rgb(var(--pn-danger) / 0.65);
-}
-.pn-task-reminder-chip.pn-task-reminder-done {
-  border-color: rgb(var(--pn-divider));
-  background: rgb(var(--pn-surface-1));
-  color: rgb(var(--pn-text-muted));
-  text-decoration: line-through;
-  opacity: 0.72;
-}
+/* The editor node view and TasksList share these date and reminder pills. */
+.pn-task-reminder-chip,
 .pn-task-date-chip {
   display: inline-flex;
   align-items: center;
   gap: 0.3em;
   padding: 0.12em 0.55em;
   border-radius: 999px;
-  border: 1px solid rgb(var(--pn-divider));
-  background: rgb(var(--pn-surface-2));
-  color: rgb(var(--pn-text-soft));
   font-size: 0.8em;
   font-weight: 500;
   line-height: 1.35;
@@ -53,21 +13,39 @@
   cursor: pointer;
   user-select: none;
 }
+.pn-task-reminder-chip {
+  border: 1px solid rgb(var(--pn-accent) / 0.28);
+  background: rgb(var(--pn-accent) / 0.1);
+  color: rgb(var(--pn-accent));
+}
+.pn-task-reminder-chip:hover:not(:disabled) {
+  border-color: rgb(var(--pn-accent) / 0.6);
+  background: rgb(var(--pn-accent) / 0.16);
+}
+.pn-task-date-chip {
+  border: 1px solid rgb(var(--pn-divider));
+  background: rgb(var(--pn-surface-2));
+  color: rgb(var(--pn-text-soft));
+}
 .pn-task-date-chip:hover:not(:disabled) {
   border-color: rgb(var(--pn-accent) / 0.5);
   color: rgb(var(--pn-accent));
 }
+.pn-task-reminder-chip:disabled,
 .pn-task-date-chip:disabled {
   cursor: default;
 }
+.pn-task-reminder-chip.pn-task-reminder-overdue,
 .pn-task-date-chip.pn-task-reminder-overdue {
   border-color: rgb(var(--pn-danger) / 0.35);
   background: rgb(var(--pn-danger) / 0.1);
   color: rgb(var(--pn-danger));
 }
+.pn-task-reminder-chip.pn-task-reminder-overdue:hover:not(:disabled),
 .pn-task-date-chip.pn-task-reminder-overdue:hover:not(:disabled) {
   border-color: rgb(var(--pn-danger) / 0.65);
 }
+.pn-task-reminder-chip.pn-task-reminder-done,
 .pn-task-date-chip.pn-task-reminder-done {
   border-color: rgb(var(--pn-divider));
   background: rgb(var(--pn-surface-1));
@@ -169,6 +147,11 @@
   --color-danger: rgb(var(--pn-danger));
   --color-warning: rgb(var(--pn-warning));
   --color-success: rgb(var(--pn-success));
+  /* A status tint shifts the background toward its own ink. Strengthen
+     labels on these tints without changing the theme's actual colors. */
+  --color-danger-strong: color-mix(in srgb, rgb(var(--pn-danger)) 65%, rgb(var(--pn-text)));
+  --color-warning-strong: color-mix(in srgb, rgb(var(--pn-warning)) 65%, rgb(var(--pn-text)));
+  --color-success-strong: color-mix(in srgb, rgb(var(--pn-success)) 65%, rgb(var(--pn-text)));
   --color-accent-fill-hover: rgb(var(--pn-accent-fill-hover));
 
   /* The Pro mark (the rocket). Keyed to MODE: burnt amber on every light
@@ -316,6 +299,11 @@
   still wins.
 */
 @layer base {
+  :where(input, textarea)::placeholder {
+    color: var(--color-pn-muted);
+    opacity: 1;
+  }
+
   input:not(:disabled),
   textarea:not(:disabled) {
     user-select: text;
@@ -324,6 +312,13 @@
 }
 
 @layer base {
+  /* WebKit's UA stylesheet sets `align-items: flex-start` on <button>, which
+     stops children of `flex flex-col` buttons from stretching to the button's
+     width and breaks truncation. Any `items-*` utility still overrides this. */
+  button {
+    align-items: normal;
+  }
+
   :where(svg[data-pn-icon]:not([width])) {
     width: var(--icon-size);
     height: var(--icon-size);
@@ -375,8 +370,8 @@ select.pn-select {
    `.prose` block below, so they ride the same knob. A rem or px step
    would stay put while body copy grew.
 
-   Adding a size means adding a data-text-size block here and an entry
-   to TEXT_SIZES in theme.ts, nothing else.
+   The named steps below preserve existing preferences. Numeric values
+   set --pn-text-step directly on the root.
    ------------------------------------------------------------------ */
 @layer base {
   :root {

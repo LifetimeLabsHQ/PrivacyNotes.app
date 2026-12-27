@@ -93,13 +93,12 @@ private struct FillStatusResult: Encodable {
   let itemCount: UInt32
   let updatedAt: UInt64
   let systemEnabled: Bool
-  let chromeThirdPartyMode: Bool?
-  let blockedBrowserPackage: String?
   let quickTypeEnabled: Bool
   let biometryType: String?
   let secretKind: String?
   let account: String?
   let appWrapJson: String?
+  let outboxWritersIdle: Bool
 }
 
 private struct DeviceDeriveResult: Encodable {
@@ -112,6 +111,7 @@ private struct DeviceDeriveResult: Encodable {
 /// or `fillAppSubkey`.
 class PhoneAutofillPlugin: Plugin {
   private let queue = DispatchQueue(label: "app.privacynotes.phoneautofill")
+  private lazy var identities = IdentityUpdates(queue: queue)
 
   private func openStore() throws -> FillStore {
     guard
@@ -136,47 +136,47 @@ class PhoneAutofillPlugin: Plugin {
   }
 
   private func buildStatus(store: FillStore, expectedAccount: String?, systemEnabled: Bool) -> FillStatusResult {
-    let meta = store.readMeta()
-    let storedAccount = meta?.account
-    let accountMatch = expectedAccount == nil || storedAccount == nil || storedAccount == expectedAccount
-    let activeAccount = storedAccount ?? expectedAccount
-
-    let hasCopy = accountMatch && store.hasFillCopy()
-    let hasAppWrap = accountMatch && store.hasAppWrap()
-    let hasSecret = accountMatch && store.hasSecretWrap()
-    let hasBio = (accountMatch && activeAccount != nil) ? store.keychain.hasBioFillKey(account: activeAccount!) : false
-    let appWrapStr = (hasAppWrap ? (try? String(contentsOf: store.appWrapURL, encoding: .utf8)) : nil)
+    let wrap = store.ownedAppWrap(for: expectedAccount)
+    let meta = wrap?.meta ?? store.readMeta()
+    let storedAccount = meta?.account ?? wrap?.owner ?? store.readAppWrap()?.account
+    let hasCopy = wrap != nil && store.hasFillCopy()
+    let hasSecret = wrap != nil && store.hasSecretWrap()
+    let hasBio = wrap.map { store.keychain.hasBioFillKey(account: $0.owner) } ?? false
 
     let wiped = meta?.wipedByLockout ?? false
     let suspended = meta?.suspendedByPhraseChange ?? false
-    let enabled = hasCopy && hasAppWrap && !wiped && !suspended
+    let enabled = hasCopy && !wiped && !suspended
 
+    // A pause or lockout can remove the copy while the account's floor survives.
+    // A write checks the Keychain again before publishing, even if this hint failed.
+    let floor = (expectedAccount ?? storedAccount).flatMap { try? store.keychain.readLastCopyAt(account: $0) }
     return FillStatusResult(
       enabled: enabled,
       hasSecretWrap: hasSecret,
       hasBiometricWrap: hasBio,
       wipedByLockout: wiped,
       suspendedByPhraseChange: suspended,
-      itemCount: enabled ? UInt32(max(0, meta?.itemCount ?? 0)) : 0,
-      updatedAt: enabled ? UInt64(max(0, meta?.updatedAt ?? 0)) : 0,
+      itemCount: enabled ? UInt32(clamping: meta?.itemCount ?? 0) : 0,
+      updatedAt: UInt64(max(0, floor ?? (wrap != nil ? meta?.updatedAt : nil) ?? 0)),
       systemEnabled: systemEnabled,
-      chromeThirdPartyMode: nil,
-      blockedBrowserPackage: nil,
-      quickTypeEnabled: meta?.quickTypeEnabled ?? true,
+      quickTypeEnabled: meta?.quickTypeEnabled ?? (storedAccount == nil),
       biometryType: detectBiometryType(),
       secretKind: meta?.secretKind,
       account: storedAccount,
-      appWrapJson: appWrapStr
+      appWrapJson: wrap?.json,
+      outboxWritersIdle: store.outboxWritersIdle()
     )
   }
 
-  private func updateCredentialStore(enabled: Bool, identities: [QuickTypeIdentityArg]) async {
+  private func updateCredentialStore(
+    enabled: Bool, identities: [QuickTypeIdentityArg], current: () -> Bool
+  ) async throws {
     let store = ASCredentialIdentityStore.shared
     let state = await store.state()
     guard state.isEnabled else { return }
 
     if !enabled || identities.isEmpty {
-      try? await store.removeAllCredentialIdentities()
+      try await clearCredentialStore(current: current)
       return
     }
 
@@ -227,16 +227,21 @@ class PhoneAutofillPlugin: Plugin {
       }
     }
 
-    try? await store.replaceCredentialIdentities(built)
+    let lease = try await openStore().beginIdentityUpdate()
+    defer { try? lease.close() }
+    guard current() else { return }
+    do {
+      try await store.replaceCredentialIdentities(built)
+    } catch let error as ASCredentialIdentityStoreError where error.code == .storeDisabled {
+      return
+    }
   }
 
-  private func clearCredentialStore() async throws {
-    let store = ASCredentialIdentityStore.shared
-    do {
-      try await store.removeAllCredentialIdentities()
-    } catch let err as ASCredentialIdentityStoreError where err.code == .storeDisabled {
-      // Safe to ignore when the AutoFill extension is not enabled in iOS Settings.
-      return
+  private func clearCredentialStore(current: () -> Bool) async throws {
+    let lease = try await openStore().beginIdentityUpdate()
+    defer { try? lease.close() }
+    try await IdentityUpdates.remove(ifCurrent: current) {
+      try await ASCredentialIdentityStore.shared.removeAllCredentialIdentities()
     }
   }
 
@@ -344,6 +349,7 @@ class PhoneAutofillPlugin: Plugin {
           FillCrypto.isValidAccount(account),
           var fillKey = Data(base64Encoded: args.fillKeyB64), fillKey.count == 32,
           let inboxPub = Data(base64Encoded: args.inboxPublicB64), inboxPub.count == 32,
+          let updatedAt = Int64(exactly: args.updatedAt),
           let copyBin = Data(base64Encoded: args.copyBinB64),
           args.secretKind == "pin" || args.secretKind == "passcode"
         else {
@@ -375,12 +381,12 @@ class PhoneAutofillPlugin: Plugin {
 
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.withoutEscapingSlashes]
+        try store.keychain.writeLastCopyAt(updatedAt, account: account)
         try store.writeAtomic(try encoder.encode(secretWrap), to: store.secretWrapURL)
         try store.writeAtomic(Data(args.appWrapJson.utf8), to: store.appWrapURL)
         try store.writeAtomic(copyBin, to: store.copyURL)
         try store.keychain.saveInboxPublic(inboxPub, account: account)
         try store.keychain.writeFailCount(0, account: account)
-        try store.keychain.writeLastCopyAt(Int64(args.updatedAt), account: account)
 
         var bioStored = false
         if args.useBiometric {
@@ -398,7 +404,7 @@ class PhoneAutofillPlugin: Plugin {
         let meta = FillMeta(
           v: 1,
           account: account,
-          updatedAt: Int64(args.updatedAt),
+          updatedAt: updatedAt,
           itemCount: Int(args.itemCount),
           secretKind: args.secretKind,
           biometricEnabled: bioStored,
@@ -409,8 +415,14 @@ class PhoneAutofillPlugin: Plugin {
         )
         try store.writeMeta(meta)
 
-        Task {
-          await self.updateCredentialStore(enabled: args.quickTypeEnabled, identities: args.identities)
+        self.identities.enqueue { current in
+          do {
+            try await self.updateCredentialStore(enabled: args.quickTypeEnabled, identities: args.identities) {
+              current { store.ownedMeta(account: account) != nil }
+            }
+          } catch {
+            return invoke.reject("io", code: "io")
+          }
           let state = await ASCredentialIdentityStore.shared.state()
           self.queue.async {
             invoke.resolve(self.buildStatus(store: store, expectedAccount: account, systemEnabled: state.isEnabled))
@@ -435,17 +447,17 @@ class PhoneAutofillPlugin: Plugin {
         let account = args.account.lowercased()
         guard
           FillCrypto.isValidAccount(account),
+          let updatedAt = Int64(exactly: args.updatedAt),
           let copyBin = Data(base64Encoded: args.copyBinB64)
         else {
           return invoke.reject("bad-arg", code: "bad-arg")
         }
         let store = try self.openStore()
-        // Refuse late writes after fill_clear / lockout removed app.wrap.
-        guard store.hasAppWrap() else {
+        guard var meta = store.ownedMeta(account: account) else {
           return invoke.reject("gone", code: "gone")
         }
+        try store.keychain.writeLastCopyAt(updatedAt, account: account)
         try store.writeAtomic(copyBin, to: store.copyURL)
-        try store.keychain.writeLastCopyAt(Int64(args.updatedAt), account: account)
         if args.clearPending == true {
           store.removePendingCopy()
         }
@@ -453,12 +465,11 @@ class PhoneAutofillPlugin: Plugin {
           try store.keychain.saveInboxPublic(pub, account: account)
         }
         let hasUnlockWrap = store.hasSecretWrap() || store.keychain.hasBioFillKey(account: account)
-        var meta = store.readMeta() ?? FillMeta(v: 1, account: account)
         let prevSuspended = meta.suspendedByPhraseChange == true
         let suspended = prevSuspended && !hasUnlockWrap
         meta.account = account
         meta.itemCount = Int(args.itemCount)
-        meta.updatedAt = Int64(args.updatedAt)
+        meta.updatedAt = updatedAt
         meta.isPro = args.isPro
         meta.quickTypeEnabled = args.quickTypeEnabled
         // Preserve phrase-change suspension until an unlock wrap exists, without turning
@@ -466,8 +477,14 @@ class PhoneAutofillPlugin: Plugin {
         meta.suspendedByPhraseChange = suspended
         try store.writeMeta(meta)
 
-        Task {
-          await self.updateCredentialStore(enabled: args.quickTypeEnabled && !suspended, identities: args.identities)
+        self.identities.enqueue { current in
+          do {
+            try await self.updateCredentialStore(enabled: args.quickTypeEnabled && !suspended, identities: args.identities) {
+              current { store.ownedMeta(account: account) != nil }
+            }
+          } catch {
+            return invoke.reject("io", code: "io")
+          }
           invoke.resolve()
         }
       } catch {
@@ -491,10 +508,14 @@ class PhoneAutofillPlugin: Plugin {
           return invoke.reject("bad-arg", code: "bad-arg")
         }
         let store = try self.openStore()
-        guard store.hasAppWrap() else {
+        guard store.ownedMeta(account: account) != nil else {
           return invoke.reject("gone", code: "gone")
         }
-        try store.writeAtomic(Data(args.appWrapJson.utf8), to: store.appWrapURL)
+        let data = Data(args.appWrapJson.utf8)
+        guard (try? JSONDecoder().decode(AppWrapEnvelope.self, from: data))?.account == account else {
+          return invoke.reject("bad-arg", code: "bad-arg")
+        }
+        try store.writeAtomic(data, to: store.appWrapURL)
         if let pubStr = args.inboxPublicB64, let pub = Data(base64Encoded: pubStr), pub.count == 32 {
           try store.keychain.saveInboxPublic(pub, account: account)
         }
@@ -528,7 +549,7 @@ class PhoneAutofillPlugin: Plugin {
         let store = try self.openStore()
         // Refuse a late re-wrap after fill_clear / lockout removed app.wrap, or
         // for another account, so it cannot put a door back on wiped files.
-        guard store.hasAppWrap(), store.readMeta()?.account.map({ $0 == account }) ?? true else {
+        guard var meta = store.ownedMeta(account: account) else {
           return invoke.reject("gone", code: "gone")
         }
         try store.keychain.ensureDeviceKey(account: account)
@@ -553,7 +574,6 @@ class PhoneAutofillPlugin: Plugin {
         try store.writeAtomic(try encoder.encode(secretWrap), to: store.secretWrapURL)
         try store.keychain.writeFailCount(0, account: account)
 
-        var meta = store.readMeta() ?? FillMeta(v: 1, account: account)
         meta.account = account
         meta.secretKind = args.secretKind
         meta.wipedByLockout = false
@@ -588,11 +608,11 @@ class PhoneAutofillPlugin: Plugin {
         defer { FillCrypto.zeroize(&fillKey) }
 
         let store = try self.openStore()
+        guard var meta = store.ownedMeta(account: account) else {
+          return invoke.reject("gone", code: "gone")
+        }
         var stored = false
         if args.enabled {
-          guard store.hasAppWrap(), store.readMeta()?.account.map({ $0 == account }) ?? true else {
-            return invoke.reject("gone", code: "gone")
-          }
           let la = LAContext()
           guard la.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil) else {
             return invoke.reject("unsupported", code: "unsupported")
@@ -602,10 +622,8 @@ class PhoneAutofillPlugin: Plugin {
         } else {
           store.keychain.deleteBioFillKey(account: account)
         }
-        if var meta = store.readMeta() {
-          meta.biometricEnabled = stored
-          try? store.writeMeta(meta)
-        }
+        meta.biometricEnabled = stored
+        try? store.writeMeta(meta)
         invoke.resolve(["value": stored])
       } catch {
         let code = self.mapError(error)
@@ -625,6 +643,9 @@ class PhoneAutofillPlugin: Plugin {
       do {
         let account = args.account.lowercased()
         let store = try self.openStore()
+        guard store.ownedMeta(account: account) != nil else {
+          return invoke.reject("gone", code: "gone")
+        }
         try? FileManager.default.removeItem(at: store.secretWrapURL)
         store.keychain.deleteFailCount(account: account)
         invoke.resolve()
@@ -645,10 +666,13 @@ class PhoneAutofillPlugin: Plugin {
     queue.async {
       do {
         let store = try self.openStore()
-        store.suspendForPhraseChange(account: args.account.lowercased())
-        Task {
+        let account = args.account.lowercased()
+        guard store.suspendForPhraseChange(account: account) else {
+          return invoke.resolve()
+        }
+        self.identities.enqueue { current in
           do {
-            try await self.clearCredentialStore()
+            try await self.clearCredentialStore { current { store.ownedMeta(account: account) != nil } }
             invoke.resolve()
           } catch {
             invoke.reject("io", code: "io")
@@ -668,9 +692,9 @@ class PhoneAutofillPlugin: Plugin {
       do {
         let store = try self.openStore()
         store.clear(keepOutbox: keepOutbox)
-        Task {
+        self.identities.enqueue { current in
           do {
-            try await self.clearCredentialStore()
+            try await self.clearCredentialStore { current { !store.hasAppWrap() } }
             invoke.resolve()
           } catch {
             invoke.reject("io", code: "io")

@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, type HTMLAttributes, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Check, ClockClockwise, Devices, Question, type Icon } from './icons';
-import { observeTip, positionClasses, TIP_SKIN } from './HoverLabel';
+import { IconUpgrade } from './proMark';
+import { observeTip, positionClasses, ProTip, TIP_SKIN } from './HoverLabel';
 import { TOUCH_CHIP, TOUCH_ROW, TOUCH_SEG } from './touchTarget';
 import { ARMED_MS } from './ui/DeleteButton';
 
@@ -73,7 +74,7 @@ export function SettingsSegmented<T extends string>({
   className = '',
 }: {
   value: T;
-  options: readonly { value: T; label: ReactNode; title?: string }[];
+  options: readonly { value: T; label: ReactNode; title?: string; pro?: boolean }[];
   onChange: (value: T) => void;
   /** The group's accessible name. */
   label: string;
@@ -91,18 +92,23 @@ export function SettingsSegmented<T extends string>({
       aria-label={label}
       className={`${stretched ? 'flex w-full' : 'inline-flex flex-wrap'} gap-1 rounded-md ${compact ? 'p-0.5' : 'p-1'} bg-track ${className}`}
     >
-      {options.map((o) => (
-        <button
-          key={o.value}
-          type="button"
-          aria-pressed={o.value === value}
-          title={o.title}
-          onClick={() => onChange(o.value)}
-          className={`inline-flex items-center justify-center ${stretched ? 'min-w-0 flex-auto truncate text-center px-2' : compact ? 'px-2.5' : 'px-3'} text-small ${compact ? 'py-1 [@media(hover:none)]:min-h-[30px]' : `py-1.5 ${TOUCH_SEG}`} rounded transition ${o.value === value ? 'bg-surface-2 shadow-sm text-pn font-semibold' : 'text-pn-soft hover:text-pn font-medium'}`}
-        >
-          {o.label}
-        </button>
-      ))}
+      {options.map((o) => {
+        const button = (
+          <button
+            key={o.value}
+            type="button"
+            aria-pressed={o.value === value}
+            title={o.title}
+            onClick={() => onChange(o.value)}
+            className={`${o.pro ? 'w-full gap-1' : ''} inline-flex items-center justify-center ${stretched ? 'min-w-0 flex-auto truncate text-center px-2' : compact ? 'px-2.5' : 'px-3'} text-small ${compact ? 'py-1 [@media(hover:none)]:min-h-[30px]' : `py-1.5 ${TOUCH_SEG}`} rounded transition ${o.value === value ? 'bg-surface-2 shadow-sm text-pn font-semibold' : 'text-pn-soft hover:text-pn font-medium'}`}
+          >
+            {o.label}{o.pro && <IconUpgrade size={12} />}
+          </button>
+        );
+        return o.pro ? (
+          <ProTip key={o.value} pro className={stretched ? 'flex min-w-0 flex-auto' : 'inline-flex'}>{button}</ProTip>
+        ) : button;
+      })}
     </div>
   );
 }
@@ -113,10 +119,10 @@ export function SettingsSegmented<T extends string>({
  *  window read as one action. */
 const BTN_BASE = `inline-flex items-center justify-center gap-1.5 rounded-md px-3 py-1.5 ${TOUCH_ROW} text-body transition disabled:opacity-40 disabled:cursor-not-allowed`;
 export const PRIMARY_BTN_SKIN = 'border border-accent/35 bg-accent/12 text-accent-strong hover:border-accent/60 hover:bg-surface-2';
-const SUCCESS_BTN_SKIN = 'border border-success/35 bg-success/12 text-success hover:border-success/60 hover:bg-surface-2';
-export const DANGER_BTN_SKIN = 'border border-danger/35 bg-danger/12 text-danger hover:border-danger/60 hover:bg-surface-2';
-export const WARNING_BTN_SKIN = 'border border-warning/38 bg-warning/12 text-warning hover:border-warning/60 hover:bg-surface-2';
-const UPGRADE_BTN_SKIN = 'border border-warning/38 bg-warning/12 text-warning dark:border-pro/38 dark:bg-pro/14 dark:text-pro hover:border-warning/60 dark:hover:border-pro/60 hover:bg-surface-2';
+const SUCCESS_BTN_SKIN = 'border border-success/35 bg-success/12 text-success-strong hover:border-success/60 hover:bg-surface-2';
+export const DANGER_BTN_SKIN = 'border border-danger/35 bg-danger/12 text-danger-strong hover:border-danger/60 hover:bg-surface-2';
+export const WARNING_BTN_SKIN = 'border border-warning/38 bg-warning/12 text-warning-strong hover:border-warning/60 hover:bg-surface-2';
+const UPGRADE_BTN_SKIN = 'border border-warning/38 bg-warning/12 text-warning-strong dark:border-pro/38 dark:bg-pro/14 dark:text-pro hover:border-warning/60 dark:hover:border-pro/60 hover:bg-surface-2';
 export const SETTINGS_BTN = `${BTN_BASE} border border-divider font-medium text-pn-soft hover:text-pn hover:bg-surface-1`;
 export const SETTINGS_BTN_PRIMARY = `${BTN_BASE} ${PRIMARY_BTN_SKIN} font-semibold`;
 export const SETTINGS_BTN_SUCCESS = `${BTN_BASE} ${SUCCESS_BTN_SKIN} font-semibold`;
@@ -129,11 +135,19 @@ export const SETTINGS_SELECT = `rounded-md bg-track border border-divider ps-2.5
 /** One number with its label, as the Statistics tabs show a summary: a card,
  *  the label above, the value below, an optional line under it. `bare` drops
  *  the card for a tile that is already one (a Home widget). */
-export function StatTile({ label, value, sub, children, bare = false }: { label: ReactNode; value: ReactNode; sub?: ReactNode; children?: ReactNode; bare?: boolean }) {
+export function StatTile({ label, value, sub, children, bare = false, wrap = false }: {
+  label: ReactNode;
+  value: ReactNode;
+  sub?: ReactNode;
+  children?: ReactNode;
+  bare?: boolean;
+  wrap?: boolean;
+}) {
+  const line = wrap ? 'hyphens-auto [overflow-wrap:anywhere]' : 'truncate';
   return (
-    <div className={bare ? 'min-w-0' : 'flex min-w-0 flex-col justify-center rounded-lg border border-divider bg-surface-2 px-3 py-2.5'}>
-      <div className="text-meta text-pn-muted truncate">{label}</div>
-      <div className="text-display font-semibold tabular-nums mt-0.5 truncate">{value}</div>
+    <div className={bare ? 'min-w-0' : `flex min-w-0 flex-col rounded-lg border border-divider bg-surface-2 px-3 py-2.5 ${wrap ? '' : 'justify-center'}`}>
+      <div className={`text-meta text-pn-muted ${line}`}>{label}</div>
+      <div className={`text-display font-semibold tabular-nums mt-0.5 ${line}`}>{value}</div>
       {children}
       {sub && <div className="text-small text-pn-soft mt-1">{sub}</div>}
     </div>
@@ -337,7 +351,7 @@ export function SettingsCardIcon({ src, glyph, invertDark = false }: { src?: str
 export const SETTINGS_CARD_GRID = 'grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] grid-flow-dense gap-1.5';
 export const SETTINGS_CARD = 'min-w-0 rounded-lg border px-2 py-2 flex items-center gap-2.5 text-start transition';
 export const SETTINGS_CARD_REST = 'border-divider hover:border-accent hover:bg-accent/5 cursor-pointer';
-export const SETTINGS_CARD_ON = 'border-accent bg-accent/5';
+export const SETTINGS_CARD_ON = 'pn-on-tint border-accent bg-accent/5';
 
 /** A framed group of rows with a line between them (the import check step,
  *  Settings > Extension). */
@@ -417,7 +431,7 @@ export function ToggleChip({ on, label, color, icon, check = true, onToggle }: {
   return (
     <button type="button" aria-pressed={on} onClick={onToggle} className={`${settingsChipClass(on)} gap-1.5`}>
       {check && on && <Check aria-hidden="true" />}
-      {icon && <span aria-hidden="true" className="inline-flex shrink-0" style={color ? { color } : undefined}>{icon}</span>}
+      {icon && <span aria-hidden="true" className="inline-flex shrink-0" style={color ? { color: `color-mix(in srgb, ${color} 48%, var(--color-pn))` } : undefined}>{icon}</span>}
       {label}
     </button>
   );

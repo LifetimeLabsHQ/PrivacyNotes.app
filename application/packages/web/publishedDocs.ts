@@ -48,6 +48,8 @@ export type PublishedDoc = {
   about: string;
 };
 
+export const HELP_ENCRYPTION_SUMMARY = 'Notes, tasks, journal entries, and vault items are encrypted on your device. With self-custody, the server holds nothing that opens your notes. When you sign up with a provider, you can choose self-custody or custodial mode. Custodial mode is preselected. For custodial accounts, the server stores the recovery phrase encrypted with a key it holds and can decrypt those accounts.';
+
 /**
  * Order is the order a reader needs them: what the server sees, then why
  * that is true, then how to check it.
@@ -188,7 +190,7 @@ export function docsIndexMd(): string {
   }).join('\n\n');
   return `# PrivacyNotes published documentation - index
 
-> How PrivacyNotes is built: what the server can read, how the keys are derived, how to check any of it yourself, and how sync works. PrivacyNotes is an end-to-end encrypted notes, tasks, journal and vault app.
+> How PrivacyNotes is built: what the server can read, how the keys are derived, how to check any of it yourself, and how sync works. ${HELP_ENCRYPTION_SUMMARY}
 
 Every document below is published in full at ${REPO_URL},
 together with the web, desktop and mobile clients and the encryption code.

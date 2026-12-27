@@ -1,20 +1,24 @@
-import { normalizeTag, listNotes, updateNoteFrom, createNote, updateNote, getNote } from '../notesRepo';
+import { commitShare, shareSources, type ShareSource } from '../shareReceipts';
+import { normalizeTag, listNotes, updateNoteFrom, createNote, getNote } from '../notesRepo';
 import { toLocalIso, estimateBlobBytes } from '../notesViewUtils';
 import { newJournalTitle } from '../newItem';
 import { checkInEntry } from '../checkIn';
-import { useShareInbox, type ShareOrg } from '../useShareInbox';
+import { useShareInbox, type ShareOrg, type ShareApproval, type SharedItem } from '../useShareInbox';
 import { hasLiveSignIn, isLivePhrase } from '../liveSignIn';
-import { duplicateBookmarkId, buildLinkKeyMap, buildLinkBody, updateLinkBody } from '../linkBody';
+import { duplicateBookmarkId, buildLinkKeyMap, buildLinkBody, parseLinkBody, updateLinkBody } from '../linkBody';
 import { readClipPictures, clipLabels, resultText } from '../clipMessages';
 import { clipTrackers } from '../clipLink';
-import { formatSharedTaskLine, appendTaskToListOrQuickTasks } from '../tasks';
+import { appendTaskToListOrQuickTasks } from '../tasks';
+import { formatSharedTaskLine } from '../tasks/bodyEdits';
 import { currentImageOptions } from '../imageProcessing';
 import { storePictureWithOutcome } from '../EncryptedImage';
 import { IMAGE_REF_PREFIX } from '../mediaRefs';
 import { PRO_BASE_STORAGE_BYTES } from '../pricing';
+import { uploadFailure } from '../uploadFailure';
 import { validateAttachment, formatFileSize } from '../attachmentValidation';
 import { proUnlocked } from '../demo';
 import { attachmentLine } from '../fileNames';
+import type { TaskPort } from './useStandalone';
 import { detectPlatform } from '../devices';
 import type { UserSettings } from '../userSettings';
 import type { LocalNote } from '../db';
@@ -25,20 +29,22 @@ import type { RefObject } from 'react';
 import type { ImageStore } from '../imageStore';
 import type { AttachmentStore } from '../attachmentStore';
 import type { useFilesUpload } from './useFilesUpload';
+import type { useNoteLists } from './useNoteLists';
 import type { useShellState } from './useShellState';
 import type { useStorageQuota } from './useStorageUsage';
 
-/**
- * What other apps share into the phone app: the handlers that turn a shared link, text, photo or file into an
- * item. Every write checks canWrite() first, so nothing lands after a sign-out or under another account.
- * Moved out of NotesView.tsx as one unbroken run of statements; NotesView calls it where the run was, so hook and effect order hold.
- */
-export function useShareInboxHandlers(args: {
-  shell: ReturnType<typeof useShellState>;
-  storageQuota: ReturnType<typeof useStorageQuota>;
+export type ShareAsk = { items: SharedItem[]; resolve: (choice: ShareApproval) => void };
+
+// Every write checks canWrite() so nothing lands under another account.
+export function useShareInboxHandlers(props: Pick<ReturnType<typeof useShellState>,
+  'flashToast' | 'setSelectedFolder' | 'setSelectedTag' | 'setView'
+> & Pick<ReturnType<typeof useNoteLists>, 'spaceScope'> &
+Pick<ReturnType<typeof useStorageQuota>, 'refreshStorage' | 'viewQuota'> & {
+  taskPort: TaskPort;
+  setShareAsk: (request: ShareAsk) => void;
   foldersUnlocked: boolean;
   userSettings: UserSettings;
-  spaceFolderForNew: () => string | null;
+  spaceFolderForNew: () => string | null | false;
   isNoteLocked: (n: LocalNote) => boolean;
   refresh: () => Promise<LocalNote[]>;
   runSync: () => Promise<void>;
@@ -53,12 +59,11 @@ export function useShareInboxHandlers(args: {
   selectBookmarkForEdit: (id: string) => Promise<void>;
 }) {
   const {
-    shell, storageQuota, foldersUnlocked, userSettings, spaceFolderForNew, isNoteLocked, refresh, runSync, auth, clipper, t,
+    taskPort, foldersUnlocked, userSettings, spaceFolderForNew, refresh, runSync, auth, clipper, t,
+    flashToast, setShareAsk, setSelectedFolder, setSelectedTag, setView, refreshStorage, viewQuota, spaceScope,
     imageStoreRef, attachmentStoreRef, handleAttachFromFiles, firstSyncDone, revealNote, selectBookmarkForEdit,
-  } = args;
-  const { flashToast, setShareAsk, setSelectedFolder, setSelectedTag, setView } = shell;
-  const { refreshStorage, viewQuota } = storageQuota;
-  const resolveShareFolder = (folderId?: string): string | null => {
+  } = props;
+  const resolveShareFolder = (folderId?: string): string | null | false => {
     if (folderId && foldersUnlocked && userSettings.folders.some((f) => f.id === folderId)) {
       return folderId;
     }
@@ -80,85 +85,111 @@ export function useShareInboxHandlers(args: {
     return out;
   };
 
-  const appendToTodayJournal = async (
+  const refreshAfterSave = async (canWrite: () => boolean) => {
+    if (!canWrite()) return;
+    await refresh().catch(() => {});
+    if (canWrite()) void runSync();
+  };
+
+  const appendToJournal = async (
     chunk: string,
     tags: string[],
     canWrite: () => boolean,
+    sources: ShareSource[],
+    day = toLocalIso(new Date()),
+    photos?: { lines: string[]; pending: ShareSource[] },
   ): Promise<string | null> => {
     const clean = chunk.trim();
     if (!clean || !canWrite()) return null;
-    const today = toLocalIso(new Date());
     const fresh = await listNotes();
     if (!canWrite()) return null;
-    const active = fresh.filter((n) => n.trashed === 0 && n.archived !== 1 && !isNoteLocked(n));
-    const existing = checkInEntry(active, today);
-    if (existing && existing.locked !== 1 && !isNoteLocked(existing)) {
-      const written = await updateNoteFrom(existing.id, (current) => {
-        if (current.trashed === 1 || current.archived === 1 || current.locked === 1 || isNoteLocked(current)) {
-          return null;
-        }
-        const trimmedBody = current.body.trimEnd();
-        const nextBody = trimmedBody ? `${trimmedBody}\n\n${clean}` : clean;
-        const mergedTags = tags.length
-          ? Array.from(new Set([...(current.tags ?? []), ...tags]))
-          : current.tags;
-        return { body: nextBody, ...(tags.length ? { tags: mergedTags } : {}) };
-      });
-      if (written) {
-        if (!canWrite()) return existing.id;
-        await refresh();
-        if (canWrite()) void runSync();
-        return existing.id;
+    const active = fresh.filter((n) => n.trashed === 0 && n.archived !== 1 && !props.isNoteLocked(n) && (!spaceScope || spaceScope(n)));
+    const existing = checkInEntry(active, day);
+    const id = await commitShare(sources, async (destination) => {
+      if (!canWrite()) return null;
+      if (destination && photos) {
+        if (!photos.lines.length) return destination;
+        const written = await updateNoteFrom(destination, (current) => {
+          if (!canWrite() || current.deleted || current.trashed || current.archived || current.locked
+            || current.type !== 'journal' || props.isNoteLocked(current) || (spaceScope && !spaceScope(current))) return null;
+          return { body: [current.body.trimEnd(), ...photos.lines].filter(Boolean).join('\n\n') };
+        });
+        return written ? destination : null;
       }
-    }
-    const date = new Date(`${today}T12:00:00`);
-    const created = await createNote(
-      newJournalTitle(date, userSettings),
-      clean,
-      tags,
-      false,
-      'journal',
-      spaceFolderForNew(),
-      { counted: false },
-    );
-    await updateNote(created.id, { trackers: { journalDate: today } }, created.updatedAt);
-    if (!canWrite()) return created.id;
-    await refresh();
-    if (canWrite()) void runSync();
-    return created.id;
+      if (existing && existing.locked !== 1) {
+        const written = await updateNoteFrom(existing.id, (current) => {
+          if (!canWrite() || current.archived === 1 || current.locked === 1 || props.isNoteLocked(current)
+            || (spaceScope && !spaceScope(current)) || !checkInEntry([current], day)) return null;
+          const body = [current.body.trimEnd(), clean].filter(Boolean).join('\n\n');
+          return { body, ...(tags.length ? { tags: [...new Set([...(current.tags ?? []), ...tags])] } : {}) };
+        });
+        if (written) return existing.id;
+      }
+      if (!canWrite()) return null;
+      const folderId = spaceFolderForNew();
+      if (folderId === false) return null;
+      const date = new Date(`${day}T12:00:00`);
+      return (await createNote(newJournalTitle(date, userSettings), clean, tags, false, 'journal', folderId,
+        { counted: false, trackers: { journalDate: day } })).id;
+    }, photos?.pending);
+    if (id) await refreshAfterSave(canWrite);
+    return id;
   };
 
   // What other apps shared into the phone app through the share sheet.
-  useShareInbox((stillLive) => {
+  useShareInbox((stillLive, sourceId, acknowledge) => {
     const canWrite = () => stillLive() && hasLiveSignIn() && isLivePhrase(auth.phrase);
+    let warned = false;
+    const warnOnce = (message: string) => {
+      if (!warned) flashToast(message);
+      warned = true;
+    };
+    const sources = sourceId ? [{ id: sourceId, account: auth.pubkey, acknowledge }] : [];
+    const save = async (write: () => Promise<string | null>) => {
+      const id = await commitShare(sources, () => canWrite() ? write() : Promise.resolve(null));
+      if (id) await refreshAfterSave(canWrite);
+      return id;
+    };
+    const addBookmark = async (url: string, title: string, org?: ShareOrg & { text?: string }, fallback = false) => {
+      if (!canWrite()) return null;
+      // Match fresh, ungated bookmarks only.
+      const existing = duplicateBookmarkId(buildLinkKeyMap((await listNotes()).filter((n) => !props.isNoteLocked(n))), url);
+      if (!canWrite()) return null;
+      const caption = org?.text?.trim();
+      if (existing && !caption) return existing;
+      const id = await save(async () => {
+        if (existing && caption) {
+          let kept = false;
+          const written = await updateNoteFrom(existing, (current) => {
+            if (!canWrite() || current.deleted || props.isNoteLocked(current) ||
+              duplicateBookmarkId(buildLinkKeyMap([current]), url) !== existing) return null;
+            const notes = parseLinkBody(current.body).notes ?? '';
+            // A retry can follow a successful write if the refresh failed.
+            if (notes === caption || notes.endsWith(`\n\n${caption}`)) {
+              kept = true;
+              return null;
+            }
+            if (current.locked) return null;
+            return { body: updateLinkBody(current.body, { notes: notes ? `${notes}\n\n${caption}` : caption }) };
+          });
+          return written || kept ? existing : null;
+        }
+        const folderId = resolveShareFolder(org?.folderId);
+        if (folderId === false) return null;
+        const base = buildLinkBody(url);
+        const body = caption ? updateLinkBody(base, { notes: caption }) : base;
+        return (await createNote(title, body, resolveShareTags(org?.tags), false,
+          'link', folderId, { counted: false })).id;
+      });
+      if (fallback && id && canWrite()) flashToast(t('shell:shareInbox.clipFallbackToast'));
+      return id;
+    };
     return {
-      addBookmark: async (url, title, org) => {
-        // Read fresh, not from the last render: one drain can carry the same link
-        // twice, and the list on screen has not caught up with the first. A
-        // bookmark behind its PIN gate is not matched: opening it would tell the
-        // sender's link that a gated bookmark holds the address.
-        if (!canWrite()) return null;
-        const existing = duplicateBookmarkId(buildLinkKeyMap((await listNotes()).filter((n) => !isNoteLocked(n))), url);
-        if (!canWrite()) return null;
-        if (existing) return existing;
-        const baseBody = buildLinkBody(url);
-        const body = org?.text?.trim() ? updateLinkBody(baseBody, { notes: org.text.trim() }) : baseBody;
-        const created = await createNote(
-          title,
-          body,
-          resolveShareTags(org?.tags),
-          false,
-          'link',
-          resolveShareFolder(org?.folderId),
-          { counted: false },
-        );
-        if (!canWrite()) return created.id;
-        await refresh();
-        if (canWrite()) void runSync();
-        return created.id;
-      },
+      shareAccount: auth.pubkey,
+      addBookmark,
       addClip: async (url, title, org) => {
         if (!canWrite()) return null;
+        let saved;
         try {
           const clip = await import('../clipPage');
           if (!canWrite()) return null;
@@ -169,54 +200,19 @@ export function useShareInboxHandlers(args: {
           const includePictures = org?.clipPictures ?? readClipPictures();
           const draft = await clip.downloadPictures(found, source, clipper.token, undefined, includePictures);
           if (!canWrite()) return null;
-          const saved = await clip.finishClip(draft, clipLabels());
-          if (!canWrite()) return null;
-          const finalTitle = title.trim() || saved.title;
-          const prefix = org?.text?.trim();
-          const finalBody = prefix ? `${prefix}\n\n${saved.body}` : saved.body;
-          const created = await createNote(
-            finalTitle,
-            finalBody,
-            resolveShareTags(org?.tags),
-            false,
-            'note',
-            resolveShareFolder(org?.folderId),
-            { counted: false },
-          );
-          await updateNote(created.id, { trackers: clipTrackers(url) }, undefined, { edit: false });
-          if (!canWrite()) return created.id;
-          await refresh();
-          if (canWrite()) {
-            void runSync();
-            flashToast(resultText(saved));
-          }
-          return created.id;
+          saved = await clip.finishClip(draft, clipLabels());
         } catch {
-          if (!canWrite()) return null;
-          // Page could not be clipped (offline, paywall, private address, or too large):
-          // fall back to saving the bookmark so the shared link is never lost.
-          const existing = duplicateBookmarkId(buildLinkKeyMap((await listNotes()).filter((n) => !isNoteLocked(n))), url);
-          if (!canWrite()) return null;
-          if (existing) return existing;
-          const baseBody = buildLinkBody(url);
-          const body = org?.text?.trim() ? updateLinkBody(baseBody, { notes: org.text.trim() }) : baseBody;
-          const created = await createNote(
-            title,
-            body,
-            resolveShareTags(org?.tags),
-            false,
-            'link',
-            resolveShareFolder(org?.folderId),
-            { counted: false },
-          );
-          if (!canWrite()) return created.id;
-          await refresh();
-          if (canWrite()) {
-            void runSync();
-            flashToast(t('shell:shareInbox.clipFallbackToast'));
-          }
-          return created.id;
+          return addBookmark(url, title, org, true);
         }
+        if (!canWrite()) return null;
+        const prefix = org?.text?.trim();
+        const body = prefix ? `${prefix}\n\n${saved.body}` : saved.body;
+        const folderId = resolveShareFolder(org?.folderId);
+        if (folderId === false) return null;
+        const id = await save(async () => (await createNote(title.trim() || saved.title, body, resolveShareTags(org?.tags),
+          false, 'note', folderId, { counted: false, trackers: clipTrackers(url) })).id);
+        if (id && canWrite()) flashToast(resultText(saved));
+        return id;
       },
       addNote: async (text, org) => {
         if (!canWrite()) return null;
@@ -224,38 +220,37 @@ export function useShareInboxHandlers(args: {
         const trimmedText = text.trim();
         const urlPart = org?.url ? (trimmedTitle ? `[${trimmedTitle.replace(/[\\[\]]/g, '\\$&')}](${org.url})` : org.url) : '';
         const body = urlPart && trimmedText ? `${urlPart}\n\n${trimmedText}` : (trimmedText || urlPart);
-        const created = await createNote(
-          trimmedTitle,
-          body,
-          resolveShareTags(org?.tags),
-          false,
-          'note',
-          resolveShareFolder(org?.folderId),
-          { counted: false },
-        );
-        if (!canWrite()) return created.id;
-        await refresh();
-        if (canWrite()) void runSync();
-        return created.id;
+        const folderId = resolveShareFolder(org?.folderId);
+        if (folderId === false) return null;
+        return save(async () => (await createNote(trimmedTitle, body, resolveShareTags(org?.tags), false,
+          'note', folderId, { counted: false })).id);
       },
       addTask: async (input) => {
-        if (!canWrite()) return null;
-        const line = formatSharedTaskLine(input);
-        if (!line) return null;
-        const fresh = await listNotes();
-        if (!canWrite()) return null;
-        const active = fresh.filter((n) => n.trashed === 0 && n.archived !== 1);
-        const id = await appendTaskToListOrQuickTasks(
-          line,
-          input.taskListId,
-          active,
-          isNoteLocked,
-          spaceFolderForNew,
-        );
-        if (!id || !canWrite()) return id;
-        await refresh();
-        if (canWrite()) void runSync();
-        return id;
+        if (!canWrite() || !sources[0]) return null;
+        if (!input.taskDestination || !taskPort) {
+          const line = formatSharedTaskLine(input);
+          if (!line) return null;
+          const fresh = await listNotes();
+          if (!canWrite()) return null;
+          const active = fresh.filter((n) => n.trashed === 0 && n.archived !== 1 && (!spaceScope || spaceScope(n)));
+          return save(() => appendTaskToListOrQuickTasks(line, input.taskListId, active, props.isNoteLocked, spaceFolderForNew));
+        }
+        const pending = (e?: unknown) => {
+          if (!canWrite()) return;
+          const quota = e && typeof e === 'object' && 'reason' in e && e.reason === 'quota';
+          warnOnce(t(quota ? 'shell:standalone.shareCapacity' : 'shell:standalone.pendingShare'));
+        };
+        try {
+          const { adoptTaskShare } = await import('../tasks/adoptTaskShare');
+          const id = await adoptTaskShare(taskPort, sources[0], { ...input, tags: resolveShareTags(input.tags) },
+            canWrite, t('notes:newMenu.task'));
+          if (id) await refreshAfterSave(canWrite);
+          else pending();
+          return id;
+        } catch (err) {
+          pending(err);
+          return null;
+        }
       },
       addJournal: async (input) => {
         if (!canWrite()) return null;
@@ -267,7 +262,7 @@ export function useShareInboxHandlers(args: {
         }
         if (input.text?.trim()) parts.push(input.text.trim());
         const chunk = parts.join('\n\n');
-        return appendToTodayJournal(chunk, resolveShareTags(input.tags), canWrite);
+        return appendToJournal(chunk, resolveShareTags(input.tags), canWrite, sources, input.journalDay);
       },
       addPhotoNote: async (title, text, files, org) => {
         if (!canWrite()) return { noteId: null, handled: [] };
@@ -283,6 +278,7 @@ export function useShareInboxHandlers(args: {
             file = await source.read();
           } catch {
             if (!canWrite()) return { noteId: null, handled: [] };
+            warnOnce(t('shell:shareInbox.readRetry'));
             continue;
           }
           if (!canWrite()) return { noteId: null, handled: [] };
@@ -310,22 +306,25 @@ export function useShareInboxHandlers(args: {
         parts.push(...imageLines);
         const noteTags = org?.tags?.length ? resolveShareTags(org.tags) : [];
         const noteFolder = org?.folderId ? resolveShareFolder(org.folderId) : spaceFolderForNew();
-        const created = await createNote(
-          trimmedTitle,
-          parts.join('\n\n'),
-          noteTags,
-          false,
-          'note',
-          noteFolder,
-          { counted: false },
-        );
-        if (!canWrite()) return { noteId: created.id, handled };
-        await refresh();
-        if (canWrite()) {
-          void runSync();
-          if (imageLines.length > 0) refreshStorage();
-        }
-        return { noteId: created.id, handled };
+        if (noteFolder === false) return { noteId: null, handled: [] };
+        const pending = files.filter((file) => !handled.includes(file));
+        const noteId = await commitShare(shareSources(handled), async (destination) => {
+          if (!canWrite()) return null;
+          if (destination) {
+            if (!imageLines.length) return destination;
+            const written = await updateNoteFrom(destination, (current) => {
+              if (!canWrite() || current.deleted || current.trashed || current.archived || current.locked
+                || current.type !== 'note' || props.isNoteLocked(current)) return null;
+              return { body: [current.body.trimEnd(), ...imageLines].filter(Boolean).join('\n\n') };
+            });
+            return written ? destination : null;
+          }
+          return (await createNote(trimmedTitle, parts.join('\n\n'), noteTags, false, 'note', noteFolder, { counted: false })).id;
+        }, shareSources(pending));
+        if (!noteId) return { noteId: null, handled: [] };
+        await refreshAfterSave(canWrite);
+        if (canWrite() && imageLines.length > 0) refreshStorage();
+        return { noteId, handled };
       },
       addPhotoJournal: async (text, files, org) => {
         if (!canWrite()) return { noteId: null, handled: [] };
@@ -341,6 +340,7 @@ export function useShareInboxHandlers(args: {
             file = await source.read();
           } catch {
             if (!canWrite()) return { noteId: null, handled: [] };
+            warnOnce(t('shell:shareInbox.readRetry'));
             continue;
           }
           if (!canWrite()) return { noteId: null, handled: [] };
@@ -363,8 +363,11 @@ export function useShareInboxHandlers(args: {
         const parts: string[] = [];
         if (trimmedText) parts.push(trimmedText);
         parts.push(...imageLines);
-        const noteId = await appendToTodayJournal(parts.join('\n\n'), resolveShareTags(org?.tags), canWrite);
-        if (noteId && imageLines.length > 0 && canWrite()) refreshStorage();
+        const pending = shareSources(files.filter((file) => !handled.includes(file)));
+        const noteId = await appendToJournal(parts.join('\n\n'), resolveShareTags(org?.tags), canWrite,
+          shareSources(handled), org?.journalDay, { lines: imageLines, pending });
+        if (!noteId) return { noteId: null, handled: [] };
+        if (imageLines.length > 0 && canWrite()) refreshStorage();
         return { noteId, handled };
       },
       addFileNote: async (title, text, files, org) => {
@@ -380,7 +383,10 @@ export function useShareInboxHandlers(args: {
           if (!canWrite()) return { noteId: null, handled: [] };
           const v = validateAttachment(source, proUnlocked(auth.isPro), hasStorageSub);
           if (!v.ok) {
-            if (viewQuota !== null) handled.push(source);
+            if (viewQuota !== null) {
+              warnOnce(v.error);
+              handled.push(source);
+            }
             continue;
           }
           let file: File;
@@ -388,6 +394,7 @@ export function useShareInboxHandlers(args: {
             file = await source.read();
           } catch {
             if (!canWrite()) return { noteId: null, handled: [] };
+            warnOnce(t('shell:shareInbox.readRetry'));
             continue;
           }
           if (!canWrite()) return { noteId: null, handled: [] };
@@ -398,8 +405,10 @@ export function useShareInboxHandlers(args: {
             lines.push(attachmentLine(meta.name, formatFileSize(meta.size), meta.mime, uuid));
             serverUploads.push(uploaded);
             await uploaded.catch(() => {});
-          } catch {
-            // Keep in inbox on transient failure.
+          } catch (error) {
+            if (canWrite()) warnOnce(store.inOwnStorageNow?.()
+              ? uploadFailure(error, true).error
+              : t('shell:shareInbox.uploadRetry'));
           }
         }
         if (!canWrite()) return { noteId: null, handled: [] };
@@ -411,43 +420,39 @@ export function useShareInboxHandlers(args: {
         const parts: string[] = [];
         if (trimmedText) parts.push(trimmedText);
         parts.push(...lines);
-        const created = await createNote(
-          trimmedTitle,
-          parts.join('\n\n'),
-          resolveShareTags(org?.tags),
-          false,
-          'note',
-          resolveShareFolder(org?.folderId),
-          { counted: false },
-        );
-        if (!canWrite()) return { noteId: created.id, handled };
-        await refresh();
-        if (canWrite()) {
-          void runSync();
-          if (serverUploads.length > 0) void Promise.allSettled(serverUploads).then(() => { if (canWrite()) refreshStorage(); });
-        }
-        return { noteId: created.id, handled };
+        const folderId = resolveShareFolder(org?.folderId);
+        if (folderId === false) return { noteId: null, handled: [] };
+        const noteId = await commitShare(shareSources(handled), async () => canWrite()
+          ? (await createNote(trimmedTitle, parts.join('\n\n'), resolveShareTags(org?.tags), false,
+              'note', folderId, { counted: false })).id
+          : null);
+        if (!noteId) return { noteId: null, handled: [] };
+        await refreshAfterSave(canWrite);
+        if (canWrite() && serverUploads.length) refreshStorage();
+        return { noteId, handled };
       },
       // The upload answers which files the inbox may let go; a store that is
       // gone (the shell is closing) keeps them all.
       addFiles: async (files, org?: ShareOrg) => {
         if (!canWrite()) return [];
         if (!attachmentStoreRef.current) throw new Error('no attachment store');
+        const folderId = org?.folderId ? resolveShareFolder(org.folderId) : org?.folderId;
+        if (folderId === false) return [];
         const override = org
           ? {
-              ...(org.folderId ? { folderId: resolveShareFolder(org.folderId) } : {}),
-              ...(org.tags?.length ? { tags: resolveShareTags(org.tags) } : {}),
+              ...(folderId !== undefined ? { folderId: folderId || null } : {}),
+              ...(org.tags ? { tags: resolveShareTags(org.tags) } : {}),
             }
           : undefined;
         return handleAttachFromFiles(files, canWrite, override);
       },
       ready: firstSyncDone,
       scopeKey: `${auth.pubkey}:${auth.phrase}`,
-      // Android only: any installed app can send a share there with no step by
-      // the person, so the drain waits for this question (ShareApprovalModal).
-      approve: detectPlatform() === 'android'
-        ? (items) => new Promise((resolve) => setShareAsk({ items, resolve }))
-        : undefined,
+      // Android requires approval for every incoming share. A typed iOS
+      // task also confirms its destination and the literal title/notes split.
+      approve: (items) => detectPlatform() !== 'android' && !items.some(i => i.target === 'task')
+        ? Promise.resolve('save')
+        : new Promise((resolve) => setShareAsk({ items, resolve })),
       reveal: (id) => {
         if (!canWrite()) return;
         void (async () => {

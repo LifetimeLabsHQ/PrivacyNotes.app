@@ -5,6 +5,8 @@
  */
 
 import { stripToPlainText } from './notesViewUtils';
+import { sourceSurfaceIn } from './sourceSurface/registry';
+import type { SourceSurface } from './sourceSurface/types';
 
 /** What a switch carries from one view to the other. `part` is how much of
  *  the anchor's own height was above the reading line (0 to 1): a long
@@ -28,8 +30,17 @@ export function anchorWords(text: string, count = 6): string {
 }
 
 /** A line that draws no text of its own in the formatted view: a code
- *  fence, a callout header, a table rule, a divider. */
-const STRUCTURAL = /^\s*(?:(?:>\s?)*\[![\w-]+(?:\|[\w-]+)?\][+-]?.*|`{3,}.*|~{3,}.*|\|?[\s:|-]*-{3,}[\s:|-]*|[-*_]{3,}\s*)$/;
+ *  fence, a callout header, a divider. */
+const STRUCTURAL = /^(?:(?:>\s?)*\[![\w-]+(?:\|[\w-]+)?\][+-]?.*|`{3,}.*|~{3,}.*|[-*_]{3,}\s*)$/;
+/** Of these a table rule is made, with three dashes in a row somewhere. */
+const RULE = /^[\s:|-]*$/;
+
+/** The indent is cut off first and the dashes are looked for apart: one
+ *  pattern for all of it takes the square of a long run of blanks. */
+function isStructural(line: string): boolean {
+  const text = line.trimStart();
+  return STRUCTURAL.test(text) || (text.includes('---') && RULE.test(text));
+}
 
 /** One Markdown line as the formatted view shows its text; empty for a
  *  line that shows none. The reading is the preview stripper's, so the two
@@ -37,7 +48,7 @@ const STRUCTURAL = /^\s*(?:(?:>\s?)*\[![\w-]+(?:\|[\w-]+)?\][+-]?.*|`{3,}.*|~{3,
  *  row's cells. A spoiler reads as the preview mask, so a line that starts
  *  with one matches on fewer words or falls back to the scroll percent. */
 export function stripMarkdownLine(line: string): string {
-  if (STRUCTURAL.test(line)) return '';
+  if (isStructural(line)) return '';
   return normalizeText(stripToPlainText(line.trimStart()).replace(/\|/g, ' '));
 }
 
@@ -88,7 +99,7 @@ function scrollRatio(pane: HTMLElement): number {
 
 /** The top of each line of a textarea, from its own top, measured on a copy
  *  with the same font, width and wrapping. */
-function lineTops(area: HTMLTextAreaElement, lines: readonly string[]): number[] {
+export function lineTops(area: HTMLTextAreaElement, lines: readonly string[]): number[] {
   const cs = getComputedStyle(area);
   const mirror = document.createElement('div');
   for (const p of ['fontFamily', 'fontSize', 'fontWeight', 'lineHeight', 'letterSpacing', 'tabSize', 'paddingTop', 'paddingLeft', 'paddingRight'] as const) {
@@ -115,17 +126,17 @@ export function captureAnchor(pane: HTMLElement): ViewAnchor | null {
   if (pane.scrollTop < 2) return null;
   const line = readingLine(pane);
   const ratio = scrollRatio(pane);
-  const area = pane.querySelector<HTMLTextAreaElement>('textarea[data-pn-source]');
-  if (area) {
-    const lines = area.value.split('\n');
-    const tops = lineTops(area, lines);
-    const areaTop = area.getBoundingClientRect().top;
-    let i = tops.findIndex((t, n) => areaTop + (tops[n + 1] ?? t + 1) > line + 2);
+  const source = sourceSurfaceIn(pane);
+  if (source) {
+    const lines = source.getValue().split('\n');
+    let i = source.lineAtY(line + 2);
+    // The last line counts only down to its first pixel, so a reading line
+    // inside it or below it falls back to the scroll percent.
+    if (i === lines.length - 1 && !((source.lineRect(i)?.top ?? -Infinity) + 1 > line + 2)) i = -1;
     while (i !== -1 && i < lines.length && !stripMarkdownLine(lines[i]!)) i++;
-    if (i === -1 || i >= lines.length) return { words: '', offset: 0, ratio };
-    const top = areaTop + tops[i]!;
-    const height = (tops[i + 1] ?? tops[i]! + (parseFloat(getComputedStyle(area).lineHeight) || 0)) - tops[i]!;
-    return { words: anchorWords(stripMarkdownLine(lines[i]!)), offset: top - line, ratio, part: partAbove(top, height, line) };
+    const box = i === -1 || i >= lines.length ? null : source.lineRect(i);
+    if (!box) return { words: '', offset: 0, ratio };
+    return { words: anchorWords(stripMarkdownLine(lines[i]!)), offset: box.top - line, ratio, part: partAbove(box.top, box.bottom - box.top, line) };
   }
   const body = pane.querySelector<HTMLElement>('.ProseMirror');
   if (!body) return null;
@@ -138,10 +149,9 @@ export function captureAnchor(pane: HTMLElement): ViewAnchor | null {
 
 /** Scrolls the view now on screen so the anchor sits where it was. False
  *  while that view has not drawn its text yet. */
-function restoreAnchor(pane: HTMLElement, anchor: ViewAnchor): boolean {
-  const area = pane.querySelector<HTMLTextAreaElement>('textarea[data-pn-source]');
-  const body = area ? null : pane.querySelector<HTMLElement>('.ProseMirror');
-  if (!area && !body?.firstElementChild) return false;
+function restoreAnchor(pane: HTMLElement, anchor: ViewAnchor, source: SourceSurface | null): boolean {
+  const body = source ? null : pane.querySelector<HTMLElement>('.ProseMirror');
+  if (!source && !body?.firstElementChild) return false;
   const max = pane.scrollHeight - pane.clientHeight;
   const line = readingLine(pane);
   let gap = Math.min(anchor.offset, MAX_GAP);
@@ -150,13 +160,13 @@ function restoreAnchor(pane: HTMLElement, anchor: ViewAnchor): boolean {
     if (anchor.offset < 0 && anchor.part !== undefined) gap = -anchor.part * height;
   };
   let top: number | null = null;
-  if (anchor.words && area) {
-    const lines = area.value.split('\n');
+  if (anchor.words && source) {
+    const lines = source.getValue().split('\n');
     const at = findNearest(lines.map(stripMarkdownLine), anchor.words, anchor.ratio * lines.length);
-    if (at !== -1) {
-      const tops = lineTops(area, lines);
-      top = area.getBoundingClientRect().top + tops[at]!;
-      keepPart((tops[at + 1] ?? tops[at]! + (parseFloat(getComputedStyle(area).lineHeight) || 0)) - tops[at]!);
+    const box = at === -1 ? null : source.lineRect(at);
+    if (box) {
+      top = box.top;
+      keepPart(box.bottom - box.top);
     }
   } else if (anchor.words && body) {
     const blocks = Array.from(body.querySelectorAll<HTMLElement>(RICH_BLOCKS));
@@ -176,6 +186,32 @@ function restoreAnchor(pane: HTMLElement, anchor: ViewAnchor): boolean {
   return true;
 }
 
+/** The source surfaces whose `ready` has settled. */
+const readySources = new WeakSet<SourceSurface>();
+const awaitedSources = new WeakSet<SourceSurface>();
+
+/** True once `source.ready` has settled; the first ask starts the wait. */
+function isReady(source: SourceSurface): boolean {
+  if (readySources.has(source)) return true;
+  if (!awaitedSources.has(source)) {
+    awaitedSources.add(source);
+    void source.ready.then(() => {
+      readySources.add(source);
+    });
+  }
+  return false;
+}
+
+/** A number for each surface, so a measurement kept for one is never read
+ *  for another that took its place. */
+const surfaceIds = new WeakMap<SourceSurface, number>();
+let lastSurfaceId = 0;
+function surfaceId(source: SourceSurface): number {
+  let id = surfaceIds.get(source);
+  if (id === undefined) surfaceIds.set(source, (id = ++lastSurfaceId));
+  return id;
+}
+
 /**
  * Puts the anchor back once the view has drawn its text, and once more a
  * frame later, when its height has settled. A scroll from anything else
@@ -187,9 +223,20 @@ export function followAnchor(pane: HTMLElement, anchor: ViewAnchor): () => void 
   let tries = 0;
   let placed = false;
   let last: number | null = null;
+  let stopped = false;
   const step = () => {
     if (last !== null && Math.abs(pane.scrollTop - last) > 2) return;
-    if (restoreAnchor(pane, anchor)) {
+    const source = sourceSurfaceIn(pane);
+    // The Markdown view's text measures once its surface is ready. A ready
+    // one goes on in the same frame, before it is drawn.
+    if (source && !readySources.has(source)) {
+      void source.ready.then(() => {
+        readySources.add(source);
+        if (!stopped) step();
+      });
+      return;
+    }
+    if (restoreAnchor(pane, anchor, source)) {
       if (placed) return;
       placed = true;
     } else if (++tries > 30) {
@@ -199,7 +246,10 @@ export function followAnchor(pane: HTMLElement, anchor: ViewAnchor): () => void 
     frame = requestAnimationFrame(step);
   };
   frame = requestAnimationFrame(step);
-  return () => cancelAnimationFrame(frame);
+  return () => {
+    stopped = true;
+    cancelAnimationFrame(frame);
+  };
 }
 
 // ------------------------------------------------------------------
@@ -300,9 +350,12 @@ export function createPreviewFollow(pane: HTMLElement, preview: HTMLElement): Pr
   let key = '';
   let points: Array<[number, number]> = [];
 
-  const measure = (area: HTMLTextAreaElement, body: HTMLElement) => {
-    const lines = area.value.split('\n');
-    const tops = lineTops(area, lines);
+  /** Each line's top from the top of the text. The surface keeps its
+   *  measurement for the task, so reading line by line measures once. */
+  const measure = (source: SourceSurface, body: HTMLElement) => {
+    const lines = source.getValue().split('\n');
+    const origin = source.root.getBoundingClientRect().top;
+    const tops = lines.map((_, n) => (source.lineRect(n)?.top ?? origin) - origin);
     const blocks = previewBlocks(body);
     const base = preview.getBoundingClientRect().top - preview.scrollTop;
     points = [];
@@ -318,26 +371,28 @@ export function createPreviewFollow(pane: HTMLElement, preview: HTMLElement): Pr
     // The pane's top is the preview's top: the reading line's place on the
     // text when the pane is not scrolled (the column under the bars does
     // not move) maps to 0, ahead of the first block's own top gap.
-    const startAt = preview.getBoundingClientRect().top - area.getBoundingClientRect().top - pane.scrollTop;
+    const startAt = preview.getBoundingClientRect().top - origin - pane.scrollTop;
     if (points[0] && startAt < points[0][0]) points.unshift([startAt, 0]);
     const last = points[points.length - 1];
-    const textEnd = (tops[tops.length - 1] ?? 0) + (parseFloat(getComputedStyle(area).lineHeight) || 0);
+    const lastBox = source.lineRect(lines.length - 1);
+    const textEnd = lastBox ? lastBox.bottom - origin : 0;
     const previewEnd = body.getBoundingClientRect().bottom - base;
     if (last && textEnd > last[0] && previewEnd >= last[1]) points.push([textEnd, previewEnd]);
   };
 
-  /** The text field once the pairs are current; null while either side
-   *  has not drawn. */
-  const measured = (): HTMLTextAreaElement | null => {
-    const area = pane.querySelector<HTMLTextAreaElement>('textarea[data-pn-source]');
+  /** The text's root once the pairs are current; null while either side
+   *  has not drawn. The pairs are kept per surface, and only once it is
+   *  ready: until then each call measures again. */
+  const measured = (): HTMLElement | null => {
+    const source = sourceSurfaceIn(pane);
     const body = preview.querySelector<HTMLElement>('.ProseMirror');
-    if (!area || !body) return null;
-    const now = `${version}|${area.clientWidth}|${preview.clientWidth}|${preview.scrollHeight}`;
+    if (!source || !body) return null;
+    const now = `${surfaceId(source)}|${version}|${source.root.clientWidth}|${preview.clientWidth}|${preview.scrollHeight}`;
     if (now !== key) {
-      key = now;
-      measure(area, body);
+      key = isReady(source) ? now : '';
+      measure(source, body);
     }
-    return area;
+    return source.root;
   };
 
   const align = () => {

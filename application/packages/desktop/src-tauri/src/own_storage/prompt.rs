@@ -70,6 +70,14 @@ impl Ask {
     }
 }
 
+#[cfg(any(target_os = "macos", target_os = "ios"))]
+fn informative_text(ask: &Ask) -> String {
+    match ask.kind {
+        Kind::Secret => format!("{}\n\n{}", ask.text(), ask.note.unwrap_or(NOTE)),
+        Kind::Confirm => ask.text(),
+    }
+}
+
 // No Debug: a reply can hold the secret.
 #[derive(PartialEq, Eq)]
 pub enum Reply {

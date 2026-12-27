@@ -2,12 +2,14 @@ import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ConfirmModal } from './ConfirmModal';
 import { formatFileSize } from './attachmentValidation';
-import { iconBookmark, iconFile, iconNote, Image as ImageIcon } from './icons';
+import { NEW_GLYPHS, Image as ImageIcon } from './icons';
 import { TagInput } from './TagInput';
 import { Button, FIELD_CLASS, ProMark, ROW_TITLE, Select, SettingsSegmented, Switch, TextField } from './ui';
+import { shareKey, splitTaskShare, type ShareTaskOption } from './tasks/shareTask';
 import { readClipPictures } from './clipMessages';
 import {
   isSharedImage,
+  isShareNotice,
   loneWebUrl,
   readLastShareTaskList,
   type ShareApproval,
@@ -29,12 +31,10 @@ function stripBidiControls(text: string | undefined): string {
   return (text ?? '').replace(/[\u202A-\u202E\u2066-\u2069\u200E\u200F]/g, '');
 }
 
-export interface ShareTaskListOption {
-  id: string;
-  title: string;
-}
+export type ShareTaskListOption = ShareTaskOption;
 
 export interface ShareFolderOption {
+  spaceId?: string;
   id: string;
   name: string;
 }
@@ -46,8 +46,8 @@ function classifyBatch(items: SharedItem[]): BatchKind {
   if (items.length === 1) {
     const only = items[0]!;
     if (only.kind === 'url' && only.url) return 'url';
-    if (only.kind === 'text' && only.text) {
-      return loneWebUrl(only.text) ? 'url' : 'text';
+    if (only.kind === 'text' && (only.text || only.target === 'note')) {
+      return loneWebUrl(only.text ?? '') ? 'url' : 'text';
     }
   }
   if (items.every(isSharedImage)) return 'photos';
@@ -66,7 +66,7 @@ function targetsFor(kind: BatchKind): ShareTarget[] {
 }
 
 export function ShareApprovalModal({
-  items,
+  items: waiting,
   onChoice,
   taskLists = [],
   folders = [],
@@ -83,6 +83,8 @@ export function ShareApprovalModal({
   onOpenFoldersUpgrade?: () => void;
 }) {
   const { t } = useTranslation(['importExport', 'common', 'notes', 'shell', 'editor']);
+  const items = useMemo(() => waiting.filter((item) => !isShareNotice(item)), [waiting]);
+  const skipped = waiting.filter((item) => isShareNotice(item) || item.skippedName);
   const batchKind = useMemo(() => classifyBatch(items), [items]);
   const targets = useMemo(() => targetsFor(batchKind), [batchKind]);
   const isUnified = batchKind !== 'mixed';
@@ -93,7 +95,9 @@ export function ShareApprovalModal({
     return only.kind === 'url' ? (only.url ?? '') : (loneWebUrl(only.text ?? '') ?? '');
   }, [batchKind, items]);
 
+  const retry = items[0]?.target && targets.includes(items[0].target) ? items[0] : undefined;
   const initialTitle = useMemo(() => {
+    if (retry) return stripBidiControls(retry.title);
     if (batchKind === 'url') {
       const raw = stripBidiControls(items[0]?.title).trim();
       if (raw) return raw;
@@ -103,27 +107,38 @@ export function ShareApprovalModal({
         return '';
       }
     }
+    if (batchKind === 'text' && items[0]?.title) return stripBidiControls(items[0].title);
     if (batchKind === 'files' && items.length === 1) {
       return stripBidiControls(items[0]?.name).trim();
     }
     return '';
-  }, [batchKind, items, initialUrl]);
+  }, [batchKind, items, initialUrl, retry]);
 
   const initialBody = useMemo(() => {
-    if (batchKind === 'text') return stripBidiControls(items[0]?.text);
+    if (retry && batchKind === 'url' && retry.kind === 'text') return stripBidiControls(retry.annotation);
+    if (retry || batchKind === 'text' || items[0]?.kind === 'url') return stripBidiControls(items[0]?.text);
     return '';
-  }, [batchKind, items]);
+  }, [batchKind, items, retry]);
 
-  const [target, setTarget] = useState<ShareTarget>(() => targets[0] ?? 'note');
+  const [target, setTarget] = useState<ShareTarget>(() => retry?.target ?? targets[0] ?? 'note');
   const [title, setTitle] = useState(initialTitle);
   const [noteText, setNoteText] = useState(initialBody);
   const [taskListId, setTaskListId] = useState<string>(() => {
+    if (retry?.target === 'task') {
+      if (retry.taskDestination) return shareKey({ taskDestination: retry.taskDestination });
+      const document = taskLists.find(o => o.taskDestination?.kind === 'document' && o.taskDestination.id === retry.taskListId);
+      return document ? shareKey(document) : '';
+    }
     const remembered = readLastShareTaskList();
-    return remembered && taskLists.some((l) => l.id === remembered) ? remembered : '';
+    if (remembered && taskLists.some(o => shareKey(o) === remembered)) return remembered;
+    const first = taskLists.find(o => o.taskDestination?.kind === 'inbox');
+    return first ? shareKey(first) : '';
   });
-  const [folderId, setFolderId] = useState<string>('');
-  const [tags, setTags] = useState<string[]>([]);
-  const [clipPictures, setClipPictures] = useState<boolean>(readClipPictures);
+  const [folderId, setFolderId] = useState<string>(() => retry?.target === 'task' ? retry.folderId ?? '' : folders.find((f) => f.id === retry?.folderId)?.id ?? '');
+  const [unfiled, setUnfiled] = useState(retry?.folderId === '');
+  const [tagsCleared, setTagsCleared] = useState(retry?.tags?.length === 0);
+  const [tags, setTags] = useState<string[]>(retry?.tags ?? []);
+  const [clipPictures, setClipPictures] = useState<boolean>(() => retry?.clipPictures ?? readClipPictures());
   const decidedRef = useRef(false);
 
   function decide(choice: ShareApproval) {
@@ -144,8 +159,16 @@ export function ShareApprovalModal({
   }
 
   function handleConfirm() {
+    if (!items.length) return decide('discard');
     if (!isUnified) {
       decide('save');
+      return;
+    }
+    if (isTask) {
+      if (!destination || wrongFolder) return;
+      decide({ action: 'save', choice: { target, taskDestination: destination,
+        title: title.trim() || undefined, text: noteText,
+        ...(isItem && folderId && { folderId }), ...(isItem && tags.length ? { tags } : {}) } });
       return;
     }
     const cleanTitle = title.trim();
@@ -154,44 +177,61 @@ export function ShareApprovalModal({
       action: 'save',
       choice: {
         target,
-        ...(cleanTitle ? { title: cleanTitle } : {}),
-        ...(cleanText ? { text: cleanText } : {}),
-        ...(target === 'task' ? { taskListId: taskListId || null } : {}),
+        ...(showTitle && (cleanTitle || initialTitle) ? { title: cleanTitle } : {}),
+        ...(showNoteArea && (cleanText || batchKind === 'text') ? { text: cleanText } : {}),
         ...(target === 'clip' ? { clipPictures } : {}),
-        ...(target !== 'task' && target !== 'journal' && foldersUnlocked && folderId ? { folderId } : {}),
-        ...(target !== 'task' && tags.length > 0 ? { tags } : {}),
+        ...(target !== 'journal' && foldersUnlocked && folderId ? { folderId } : {}),
+        ...(tags.length > 0 ? { tags } : {}),
+        ...(isFiles && unfiled ? { folderId: null } : {}),
+        ...(isFiles && tagsCleared ? { tags } : {}),
       },
     });
   }
 
   const isTask = target === 'task';
+  const destination = isTask ? taskLists.find(o => shareKey(o) === taskListId)?.taskDestination : undefined;
+  const isItem = destination && destination.kind !== 'document';
+  const availableFolders = isItem ? folders.filter(f => f.spaceId === destination.spaceId) : folders;
+  const wrongFolder = !!(isItem && folderId && !availableFolders.some(f => f.id === folderId));
+  const preview = isItem && splitTaskShare({ title, text: noteText, url: initialUrl }, t('notes:newMenu.task'));
   const isJournal = target === 'journal';
   const isFiles = target === 'files';
   const isClip = batchKind === 'url' && target === 'clip';
   const showTitle =
     (batchKind === 'url') ||
-    (batchKind === 'text' && target === 'note') ||
+    (batchKind === 'text' && (target === 'note' || isTask)) ||
     (batchKind === 'photos' && target === 'note') ||
     (batchKind === 'files' && target === 'note');
   const showNoteArea =
-    (batchKind === 'url' && !isTask) ||
+    (batchKind === 'url') ||
     (batchKind === 'text') ||
     (batchKind === 'photos' && !isFiles) ||
     (batchKind === 'files' && target === 'note');
-  const showFolderControl = isUnified && !isTask && !isJournal && (foldersUnlocked ? folders.length > 0 : Boolean(onOpenFoldersUpgrade));
-  const showTagsControl = isUnified && !isTask;
+  const showFolderControl = isUnified && (!isTask || isItem) && !isJournal && (foldersUnlocked ? availableFolders.length > 0 || wrongFolder : Boolean(onOpenFoldersUpgrade));
+  const showTagsControl = isUnified && (!isTask || isItem);
 
   return (
     <ConfirmModal
-      title={t('importExport:shareSheet.title', { count: items.length })}
-      confirmLabel={isUnified ? t('common:actions.save') : t('importExport:shareSheet.saveAll')}
+      title={t('importExport:shareSheet.title', { count: waiting.length })}
+      confirmDisabled={(isTask && (!destination || wrongFolder)) || batchKind === 'text' && !noteText.trim() && (target !== 'note' || !title.trim())}
+      confirmLabel={!items.length ? t('common:actions.done') : isUnified ? t('common:actions.save') : t('importExport:shareSheet.saveAll')}
       variant="info"
-      cancelLabel={t('importExport:upload.discard')}
+      cancelLabel={items.length ? t('importExport:upload.discard') : null}
       onConfirm={handleConfirm}
       onCancel={() => decide('discard')}
       onClose={() => decide('later')}
     >
-      <p className="text-compact text-pn-muted mb-3">{t('importExport:shareSheet.line')}</p>
+      {skipped.map((item) => (
+        <p key={item.id} className="text-compact text-pn mb-3 break-words" dir="auto">
+          {item.kind === 'unreadable' || item.skippedUnreadable
+            ? t('shell:shareInbox.readFailed', { name: stripBidiControls(item.skippedName ?? item.name) })
+            : t('shell:shareInbox.skippedFile', { name: stripBidiControls(item.skippedName ?? item.name) })}
+        </p>
+      ))}
+      {skipped.some((item) => item.kind === 'oversize' || (item.skippedName && !item.skippedUnreadable)) && (
+        <p className="text-compact text-pn mb-3">{t('shell:shareInbox.shareLimit')}</p>
+      )}
+      {items.length > 0 && <p className="text-compact text-pn-muted mb-3">{t('importExport:shareSheet.line')}</p>}
       {isUnified && (
         <div className="space-y-2.5 mb-3">
           <SettingsSegmented
@@ -262,19 +302,26 @@ export function ShareApprovalModal({
               </label>
               <Select
                 id="pn-share-task-list"
-                value={taskListId}
+                value={!destination ? '' : taskListId}
                 onChange={(e) => setTaskListId(e.target.value)}
                 className="w-full"
               >
-                <option value="">{t('shell:shareInbox.quickTasks')}</option>
+                {!destination && (
+                  <option value="">{t('shell:standalone.chooseList')}</option>
+                )}
                 {taskLists.map((list) => (
-                  <option key={list.id} value={list.id}>
+                  <option key={shareKey(list)} value={shareKey(list)}>
                     {list.title}
                   </option>
                 ))}
               </Select>
             </div>
           )}
+          {isTask && !destination && <p role="status" className="text-small text-pn-muted">{t('shell:standalone.chooseShare')}</p>}
+          {preview && <p data-task-share-preview="" className="text-small text-pn-muted break-words" dir="auto">
+            {preview.text ? t('shell:standalone.shareSplit', { title: preview.title }) : preview.title}
+          </p>}
+          {wrongFolder && <p role="status" className="text-small text-pn-muted">{t('shell:standalone.shareFolder')}</p>}
           {showFolderControl && (
             <div className="space-y-1">
               <div className="flex items-center gap-1.5 text-small text-pn-muted">
@@ -284,12 +331,17 @@ export function ShareApprovalModal({
               {foldersUnlocked ? (
                 <Select
                   id="pn-share-folder"
-                  value={folderId}
-                  onChange={(e) => setFolderId(e.target.value)}
+                  value={isFiles && !folderId && !unfiled ? ':default' : folderId}
+                  onChange={(e) => {
+                    setFolderId(e.target.value === ':default' ? '' : e.target.value);
+                    setUnfiled(e.target.value === '');
+                  }}
                   className="w-full"
                 >
+                  {isFiles && <option value=":default">{t('shell:folders.colorUseDefault')}</option>}
                   <option value="">{t('shell:folders.unfiled')}</option>
-                  {folders.map((folder) => (
+                  {wrongFolder && <option value={folderId} disabled>{t('shell:standalone.shareFolder')}</option>}
+                  {availableFolders.map((folder) => (
                     <option key={folder.id} value={folder.id}>
                       {folder.name}
                     </option>
@@ -311,7 +363,7 @@ export function ShareApprovalModal({
             <div className="rounded-lg border border-divider bg-surface-2 px-2 py-1">
               <TagInput
                 tags={tags}
-                onChange={setTags}
+                onChange={(next) => { setTags(next); setTagsCleared(!next.length); }}
                 allTags={allTags}
               />
             </div>
@@ -323,7 +375,7 @@ export function ShareApprovalModal({
           {items.map((item) => (
             <li key={item.id} className="flex items-center gap-2 py-1.5 text-compact text-pn min-w-0">
               <span className="shrink-0 text-pn-muted" aria-hidden="true">
-                {item.kind === 'url' ? iconBookmark() : item.kind === 'file' ? iconFile() : iconNote()}
+                {item.kind === 'url' ? <NEW_GLYPHS.bookmark /> : item.kind === 'file' ? <NEW_GLYPHS.file /> : <NEW_GLYPHS.note />}
               </span>
               <span className="truncate flex-1" dir="auto">
                 {stripBidiControls(item.kind === 'url' ? item.url : item.kind === 'file' ? item.name : item.text)}

@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>UTImportedTypeDeclarations</key>
+  <array>
+    <dict>
+      <key>UTTypeIdentifier</key>
+      <string>com.excalidraw.excalidraw</string>
+      <key>UTTypeDescription</key>
+      <string>Excalidraw drawing</string>
+      <key>UTTypeConformsTo</key>
+      <array><string>public.json</string></array>
+      <key>UTTypeTagSpecification</key>
+      <dict>
+        <key>public.filename-extension</key>
+        <string>excalidraw</string>
+        <key>public.mime-type</key>
+        <string>application/vnd.excalidraw+json</string>
+      </dict>
+    </dict>
+    <dict>
+      <key>UTTypeIdentifier</key>
+      <string>org.jsoncanvas.canvas</string>
+      <key>UTTypeDescription</key>
+      <string>JSON Canvas document</string>
+      <key>UTTypeConformsTo</key>
+      <array><string>public.json</string></array>
+      <key>UTTypeTagSpecification</key>
+      <dict>
+        <key>public.filename-extension</key>
+        <string>canvas</string>
+        <key>public.mime-type</key>
+        <string>application/x-json-canvas</string>
+      </dict>
+    </dict>
+  </array>
+</dict>
+</plist>

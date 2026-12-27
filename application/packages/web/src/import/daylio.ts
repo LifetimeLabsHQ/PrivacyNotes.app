@@ -1,13 +1,15 @@
 import type JSZip from 'jszip';
 import i18n from '../i18n';
+import { escapeMarkdownText, guardMarkdownLineStart } from '../markdownEscape';
 import { withBareLinks } from './bareLinks';
 import { mediaTooLargeWarning, zipEntryMedia, zipEntryText } from './zipEntry';
 import { openZip } from './zipOpen';
 import { mimeFromExtOrBytes } from './blobImport';
 import { htmlNoteToMarkdown } from './notesnook';
 import { readCsvTable } from './passwordCsv';
-import { ImportedFactors, blobKey, isoDay, untitledEntryTitle } from './journalImport';
+import { ImportedFactors, blobKey, isoDay, journalFileLabel, untitledEntryTitle } from './journalImport';
 import type { ImportBlob, ImportedNote, ParsedImport } from './types';
+import { FACTORS_MAX } from '../trackerTypes';
 import { cleanPath, num, str } from './importHelpers';
 
 const msg = (key: string, options: Record<string, unknown> = {}): string => i18n.t(`importLog:daylio.${key}`, options);
@@ -69,9 +71,10 @@ function newCounters(): Counters {
 /** The body: a named mood first, then the note, the scales and the media. */
 function assemble(moodName: string, note: string, scales: string[], media: string[]): string {
   const blocks: string[] = [];
-  if (moodName) blocks.push(moodName);
+  const literal = (s: string) => guardMarkdownLineStart(escapeMarkdownText(s.replace(/[\r\n]+/g, ' ')));
+  if (moodName) blocks.push(literal(moodName));
   if (note.trim()) blocks.push(note.trim());
-  if (scales.length > 0) blocks.push(scales.map((s) => `- ${s}`).join('\n'));
+  if (scales.length > 0) blocks.push(scales.map((s) => `- ${literal(s)}`).join('\n'));
   if (media.length > 0) blocks.push(media.join('\n\n'));
   return blocks.join('\n\n');
 }
@@ -79,44 +82,39 @@ function assemble(moodName: string, note: string, scales: string[], media: strin
 const MARK_TAGS = 'b,strong,i,em,u,s,strike,del';
 const BLOCK_TAGS = 'div,p,ul,ol,li,blockquote,pre,table,h1,h2,h3,h4,h5,h6';
 
-/** Wrap every run of inline children of `parent` in a copy of `mark`, and go
- *  into each block child to do the same there. */
-function wrapRuns(parent: Node, mark: Element): void {
-  let run: Node[] = [];
-  const flush = () => {
-    if (run.length === 0) return;
-    const wrap = mark.cloneNode(false);
-    run[0]!.parentNode!.insertBefore(wrap, run[0]!);
-    for (const n of run) wrap.appendChild(n);
-    run = [];
-  };
-  for (const child of Array.from(parent.childNodes)) {
-    if (child instanceof Element && child.matches(BLOCK_TAGS)) {
-      flush();
-      wrapRuns(child, mark);
-    } else if (child instanceof Element && child.tagName === 'BR') {
-      // A line break ends a run, so each line carries its own mark.
-      flush();
-    } else {
-      run.push(child);
-    }
-  }
-  flush();
-}
-
-/**
- * Daylio's editor can leave a mark open across lists and lines
- * (`<u>text<ul>...</ul><div>...</div></u>`), which no Markdown can say. The
- * mark moves down into each block it covers, so every line keeps it.
- */
+// A single spanning mark can cover many blocks. Fall back to the original
+// HTML if lifting would create too many wrappers or descend too far.
 function liftMarks(html: string): string {
   if (!/<(b|strong|i|em|u|s|strike|del)\b/i.test(html)) return html;
   const doc = new DOMParser().parseFromString(html, 'text/html');
-  const spanning = Array.from(doc.body.querySelectorAll(MARK_TAGS)).filter((el) => el.querySelector(BLOCK_TAGS));
-  for (const el of spanning.reverse()) {
-    const template = el.cloneNode(false) as Element;
-    wrapRuns(el, template);
-    el.replaceWith(...Array.from(el.childNodes));
+  let remaining = 4_096;
+
+  function wrapRuns(parent: Element, tag: string, depth: number): boolean {
+    if (depth > 64) return false;
+    let wrap: Element | undefined;
+    for (const child of Array.from(parent.childNodes)) {
+      if (child instanceof Element && child.matches(BLOCK_TAGS)) {
+        if (!wrapRuns(child, tag, depth + 1)) return false;
+        wrap = undefined;
+      } else if (child instanceof Element && child.tagName === 'BR') {
+        wrap = undefined;
+      } else {
+        if (!wrap) {
+          if (--remaining < 0) return false;
+          wrap = doc.createElement(tag);
+          parent.insertBefore(wrap, child);
+        }
+        wrap.appendChild(child);
+      }
+    }
+    return true;
+  }
+
+  for (const el of Array.from(doc.body.querySelectorAll(MARK_TAGS)).reverse()) {
+    if (!el.querySelector(BLOCK_TAGS)) continue;
+    if (!el.parentElement?.closest(el.localName) && !wrapRuns(el, el.localName, 0)) return html;
+    while (el.firstChild) el.before(el.firstChild);
+    el.remove();
   }
   return doc.body.innerHTML;
 }
@@ -198,6 +196,7 @@ async function parseBackup(zip: JSZip, onProgress?: (msg: string) => void): Prom
 
   const counters = newCounters();
   const factors = new ImportedFactors();
+  let overflow = false;
   const blobs = new Map<string, ImportBlob>();
   const notes: ImportedNote[] = [];
   const entries = doc.dayEntries.filter(isObj);
@@ -230,13 +229,16 @@ async function parseBackup(zip: JSZip, onProgress?: (msg: string) => void): Prom
     }
 
     const factorIds: string[] = [];
+    const extra: string[] = [];
     for (const tid of arr(e.tags)) {
       const tag = typeof tid === 'number' ? tags.get(tid) : undefined;
       if (!tag) continue;
       const fid = factors.id(tag.name, tag.group);
+      if (!fid && tag.name.trim()) extra.push(tag.name.trim());
       if (fid && !factorIds.includes(fid)) factorIds.push(fid);
     }
     if (factorIds.length > 0) counters.factors++;
+    if (extra.length) overflow = true;
 
     const scaleLines: string[] = [];
     for (const v of arr(e.scaleValues).filter(isObj)) {
@@ -271,8 +273,7 @@ async function parseBackup(zip: JSZip, onProgress?: (msg: string) => void): Prom
       const key = blobKey('dlblob', blobs.size);
       if (audio) {
         blobs.set(key, { data, mime: 'audio/mp4', name });
-        // No brackets in the label, or blobImport never finds the file.
-        media.push(`[${name.replace(/[[\]]/g, '')}](${key})`);
+        media.push(`[${journalFileLabel(name)}](${key})`);
         counters.audio++;
       } else {
         blobs.set(key, { data, mime: mimeFromExtOrBytes(name, data), name });
@@ -289,7 +290,7 @@ async function parseBackup(zip: JSZip, onProgress?: (msg: string) => void): Prom
 
     notes.push({
       title,
-      body: assemble(moodName, noteToMarkdown(str(e.note)), scaleLines, media),
+      body: assemble(moodName, noteToMarkdown(str(e.note)), [...scaleLines, ...extra], media),
       tags: [],
       createdAt: when.toISOString(),
       updatedAt: when.toISOString(),
@@ -314,6 +315,7 @@ async function parseBackup(zip: JSZip, onProgress?: (msg: string) => void): Prom
   const days = arr(doc.milestones).length;
   if (days > 0) warnings.push(msg('skippedImportantDays', { count: days }));
 
+  if (overflow) warnings.push(msg('factorOverflow', { limit: FACTORS_MAX }));
   const added = factors.added();
   const transforms = summary(notes.length, counters, added.length);
   return result(notes, warnings, transforms, blobs, added);
@@ -358,7 +360,28 @@ function csvTime(raw: string): [number, number] | null {
 }
 
 async function parseCsvExport(file: File): Promise<ParsedImport> {
-  const { header, rows, col } = await readCsvTable(file);
+  const uncertain: number[] = [];
+  let width = 0;
+  let standard = false;
+  const { header, rows, col } = await readCsvTable(file, (row, record, quoted, delimiter) => {
+    if (record === 1) {
+      width = row.length;
+      standard = row.join(',').toLowerCase() === 'full_date,date,weekday,time,mood,activities,scales,note_title,note';
+      return;
+    }
+    if (row.length === width || !row.some((field) => field.trim())) return;
+    // Daylio quotes all four fields after the mood. Their boundary and the
+    // time immediately before the mood distinguish a split name from other shifts.
+    const tail = row.length - 4;
+    if (
+      standard && delimiter === ',' && row.length > width && csvTime(row[3]!) &&
+      quoted.length === 4 && quoted[0] === tail
+    ) {
+      row.splice(4, tail - 4, row.slice(4, tail).join(','));
+    } else {
+      uncertain.push(record);
+    }
+  });
   if (!header.includes('full_date') || !header.includes('mood')) throw new Error(msg('notCsv'));
   const at = (row: string[], name: string) => {
     const i = col(name);
@@ -367,6 +390,7 @@ async function parseCsvExport(file: File): Promise<ParsedImport> {
 
   const counters = newCounters();
   const factors = new ImportedFactors();
+  let overflow = false;
   const notes: ImportedNote[] = [];
   for (const row of rows) {
     const dm = /^(\d{4})-(\d{2})-(\d{2})$/.exec(at(row, 'full_date').trim());
@@ -386,11 +410,16 @@ async function parseCsvExport(file: File): Promise<ParsedImport> {
     else if (moodName) counters.namedMoods++;
 
     const factorIds: string[] = [];
+    const extra: string[] = [];
     for (const name of at(row, 'activities').split(' | ')) {
-      const fid = name.replace(/ /g, ' ').trim() ? factors.id(name.replace(/ /g, ' ')) : null;
+      const clean = name.replace(/ /g, ' ').trim();
+      if (!clean) continue;
+      const fid = factors.id(clean);
+      if (!fid) extra.push(clean);
       if (fid && !factorIds.includes(fid)) factorIds.push(fid);
     }
     if (factorIds.length > 0) counters.factors++;
+    if (extra.length) overflow = true;
 
     const scaleLines = at(row, 'scales').split(' | ').map((s) => s.trim()).filter(Boolean);
     if (scaleLines.length > 0) counters.scales++;
@@ -402,7 +431,7 @@ async function parseCsvExport(file: File): Promise<ParsedImport> {
     }
     notes.push({
       title,
-      body: assemble(mood === undefined ? moodName : '', noteToMarkdown(at(row, 'note')), scaleLines, []),
+      body: assemble(mood === undefined ? moodName : '', noteToMarkdown(at(row, 'note')), [...scaleLines, ...extra], []),
       tags: [],
       createdAt: wall.toISOString(),
       updatedAt: wall.toISOString(),
@@ -419,7 +448,9 @@ async function parseCsvExport(file: File): Promise<ParsedImport> {
   notes.reverse();
 
   const warnings = [msg('csvLimits')];
+  if (uncertain.length) warnings.push(msg('checkRecords', { records: uncertain.join(', ') }));
   if (counters.skippedEntries > 0) warnings.push(msg('badDates', { count: counters.skippedEntries }));
+  if (overflow) warnings.push(msg('factorOverflow', { limit: FACTORS_MAX }));
   const added = factors.added();
   return result(notes, warnings, summary(notes.length, counters, added.length), new Map(), added);
 }

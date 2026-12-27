@@ -5,19 +5,17 @@ import { hasManualTrackers } from './trackerTypes';
 import { healthSyncSourceOf, type HealthSyncSource } from './healthSyncTypes';
 import type { RangeId, TrackerDescriptor, TrackerValue } from './wellnessTypes';
 import { buildWellnessModel, formatNumber, formatValue, levelLabel, trackerName, type WellnessModel } from './stats/wellnessModel';
+import { extractEntries } from './trackerStats';
 import { dayTone, formatPoint, learnedDirection } from './stats/statsParts';
 import { visibleInUi } from './trackerRegistry';
 import { daysApart } from './localDate';
 import { entryDayOf } from './notesViewUtils';
 import { tonePaint, type PillTone } from './trackerTone';
 import type { TrackerFocus } from './trackerFocusStore';
-import { readWellnessRange } from './stats/wellnessRange';
 import { counterText, counterTotal } from './customCounter';
 
 /** The Statistics range on this device, which the tones are measured against (D6). */
-export function readRange(): RangeId {
-  return readWellnessRange();
-}
+export { readWellnessRange as readRange } from './stats/wellnessRange';
 
 /**
  * One tracker in focus, read from the same registry, merge and tone rule as Statistics: which journal entries hold
@@ -114,8 +112,9 @@ export interface FocusEngine {
   dayWellness: (day: string) => DayWellnessSummary | null;
 }
 
-export function buildFocusEngine({ notes, isGated, trackerSettings, medications, factors, rangeId, t }: {
+export function buildFocusEngine({ notes, calendarNotes = notes, isGated, trackerSettings, medications, factors, rangeId, t }: {
   notes: LocalNote[];
+  calendarNotes?: LocalNote[];
   isGated: (n: LocalNote) => boolean;
   trackerSettings: TrackerSettings;
   medications: MedicationTemplate[];
@@ -124,6 +123,9 @@ export function buildFocusEngine({ notes, isGated, trackerSettings, medications,
   t: TFunction;
 }): FocusEngine {
   const model = buildWellnessModel(notes, isGated, trackerSettings, medications, rangeId, factors);
+  // Choices and tones follow Statistics. Only Calendar values and their
+  // opening targets follow the active Space and archive filter.
+  const entries = calendarNotes === notes ? model.entries : extractEntries(calendarNotes, isGated);
   const byId = model.byId;
   // Directions learned from mood, once per tracker that has no known one.
   const dirs = new Map<string, 1 | -1 | 0>();
@@ -150,15 +152,18 @@ export function buildFocusEngine({ notes, isGated, trackerSettings, medications,
   // number's id is the template id and "~1" or "~2".
   const templateOf = (id: string) => trackerSettings.customTrackers.find((c) => c.id === id.replace(/~[12]$/, ''));
   // The journal days newest first, as the counter math reads them.
-  const history: JournalTrackerData[] = model.entries.map((e) => ({ ...e.data, journalDate: e.date })).reverse();
+  const history: JournalTrackerData[] = entries.map((e) => ({ ...e.data, journalDate: e.date })).reverse();
+
+  // Blood pressure has one focus even when only the second number was logged.
+  const focusValue = (d: TrackerDescriptor, data: JournalTrackerData) =>
+    d.read(data) ?? (d.id === 'bpSystolic' ? byId('bpDiastolic')?.read(data) : undefined);
 
   // The value as the entry's own pill writes it.
   const text = (d: TrackerDescriptor, v: TrackerValue, data: JournalTrackerData, day: string, focus?: TrackerFocus): string => {
     const pair = partnerOf(d.id);
     const other = pair ? byId(pair.other) : undefined;
     if (pair && other && typeof v === 'number') {
-      const w = other.read(data);
-      const [a, b] = pair.first ? [v, w] : [w, v];
+      const [a, b] = pair.first ? [d.read(data), other.read(data)] : [other.read(data), d.read(data)];
       const second = pair.first ? other : d;
       // A missing number reads "-", as the pill writes "130/-". Blood
       // pressure is whole numbers in mmHg; a custom pair keeps its decimals
@@ -179,15 +184,15 @@ export function buildFocusEngine({ notes, isGated, trackerSettings, medications,
 
   const entryValue = (n: LocalNote, d: TrackerDescriptor) => {
     const data = n.trackers as JournalTrackerData | undefined;
-    return data ? d.read(data) : undefined;
+    return data ? focusValue(d, data) : undefined;
   };
 
-  const entryOn = new Map(model.entries.map((e) => [e.date, e] as const));
+  const entryOn = new Map(entries.map((e) => [e.date, e] as const));
   // The entry a Calendar day's marks open: the newest one of the day that
   // holds tracker values, behind no PIN.
   const entryIdOn = new Map<string, { id: string; at: string }>();
   const writtenDays = new Set<string>();
-  for (const n of notes) {
+  for (const n of calendarNotes) {
     if (n.type !== 'journal' || n.deleted === 1 || n.trashed === 1 || isGated(n)) continue;
     const day = entryDayOf(n);
     const tData = n.trackers as Record<string, unknown> | undefined;
@@ -203,7 +208,7 @@ export function buildFocusEngine({ notes, isGated, trackerSettings, medications,
     let last: string | null = null;
     for (let i = model.entries.length - 1; i >= 0; i--) {
       const e = model.entries[i]!;
-      if (matchesValue(d.read(e.data), { id: d.id, answer: 'any' })) {
+      if (matchesValue(focusValue(d, e.data), { id: d.id, answer: 'any' })) {
         last = e.date;
         break;
       }
@@ -221,7 +226,7 @@ export function buildFocusEngine({ notes, isGated, trackerSettings, medications,
     for (const id of ids) {
       const d = byId(id);
       if (!d) continue;
-      const v = d.read(e.data);
+      const v = focusValue(d, e.data);
       if (!matchesValue(v, { id, answer: 'yes' })) continue;
       const tone = toneOf(d, v);
       out.push({
@@ -231,7 +236,15 @@ export function buildFocusEngine({ notes, isGated, trackerSettings, medications,
     }
     return out;
   };
+  // Another Space can clear the only global reading for a tracker. Keep
+  // the picker's order, then let the scoped day supply any missing marks.
   const allChoiceIds = choices.map((c) => c.d.id);
+  if (calendarNotes !== notes) {
+    const offered = new Set(allChoiceIds);
+    for (const { id } of model.registry) {
+      if (!offered.has(id) && partnerOf(id)?.first !== false) allChoiceIds.push(id);
+    }
+  }
 
   return {
     model,
@@ -257,7 +270,7 @@ export function buildFocusEngine({ notes, isGated, trackerSettings, medications,
       const out: FocusDay[] = [];
       for (let i = model.entries.length - 1; i >= 0; i--) {
         const e = model.entries[i]!;
-        const v = d.read(e.data);
+        const v = focusValue(d, e.data);
         if (!matchesValue(v, focus)) continue;
         const tone = toneOf(d, v);
         out.push({ date: e.date, tone, paint: tonePaint(tone, d.color) });

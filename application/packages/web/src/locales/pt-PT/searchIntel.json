@@ -1,0 +1,52 @@
+{
+  "filter": {
+    "status": "Estado",
+    "overdue": "Em atraso",
+    "codeBlocks": "Blocos de código",
+    "last7": "Últimos 7 dias",
+    "thisMonth": "Este mês",
+    "thisYear": "Este ano",
+    "since": "Desde"
+  },
+  "editor": {
+    "titleNew": "Nova Vista inteligente",
+    "titleEdit": "Editar Vista inteligente",
+    "opensIn": "Abre em",
+    "limit": "Podes manter até {{max}} Vistas inteligentes.",
+    "tooLong": "Esta Vista inteligente é demasiado longa para guardar. Encurta o nome ou a pesquisa."
+  },
+  "replace": {
+    "find": "Procurar",
+    "scope": "Apenas notas correspondentes a",
+    "scopeHint": "Inclui notas arquivadas neste espaço. Filtra com tag:trabalho ou outra pesquisa.",
+    "resultsHint": "Apenas estes resultados. Reduz a lista com um filtro como tag:trabalho.",
+    "wholeWord": "Palavra inteira",
+    "regex": "Expressão regular",
+    "errorTooLong": "Mantém o padrão até {{max}} caracteres.",
+    "errorInvalid": "Esta não é uma expressão regular válida.",
+    "errorUnsafe": "Este padrão pode demorar demasiado tempo a correr. Evita repetições dentro de repetições e referências anteriores.",
+    "errorSlow": "Esta pesquisa demorou demasiado tempo. Simplifica o padrão ou reduz o conjunto de notas.",
+    "matches": "Correspondências: {{n}}",
+    "notes": "Notas: {{n}}",
+    "capped": "A mostrar as primeiras {{max}} correspondências. Reduz a tua pesquisa para as substituir.",
+    "leftAlone": "Ignorados: {{list}}",
+    "skipLocked": "{{n}} de apenas leitura",
+    "skipGated": "{{n}} protegidos por PIN",
+    "skipOther_other": "{{n}} outros itens",
+    "skipTrashed": "{{n}} no lixo",
+    "errorWorker": "As expressões regulares não estão disponíveis. Experimenta uma pesquisa de texto simples.",
+    "errorWrite": "Não foi possível verificar a alteração. Verifica as tuas notas antes de tentares novamente.",
+    "omitted": "Ignoradas devido ao limite de tamanho da nota ou a uma referência de anexo: {{n}}",
+    "confirm_other": "Substituir as correspondências selecionadas em {{formatted}} notas?",
+    "confirmRemoval_other": "A substituição está vazia. Remover o texto selecionado de {{formatted}} notas?",
+    "replaced": "Notas alteradas: {{n}}",
+    "restored": "Notas restauradas: {{n}}",
+    "changedSince": "Alteradas desde a pré-visualização, mantidas como estavam: {{n}}",
+    "undoHint_other": "Podes anular as últimas alterações em {{formatted}} notas até a app bloquear.",
+    "undoUntilLock": "Podes anular isto até a app bloquear.",
+    "undoHint_one": "Podes anular a última alteração numa nota até a app bloquear.",
+    "confirmRemoval_one": "A substituição está vazia. Remover o texto selecionado de uma nota?",
+    "confirm_one": "Substituir as correspondências selecionadas numa nota?",
+    "skipOther_one": "um outro item"
+  }
+}

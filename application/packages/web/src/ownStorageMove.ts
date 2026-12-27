@@ -1,17 +1,5 @@
-/**
- * The move of an account's files from one store to another
- * : a one-time
- * copy on one device. Each encrypted object goes over unchanged, under the
- * same name, and is checked by its size in a listing of the store it went
- * to. The move keeps no state of its own: each run lists both stores and
- * copies what the target lacks or holds at another size, so a restart, a lost
- * connection or a storage error resumes where it stopped. The switch is the
- * caller's, once a run ends with nothing left to copy.
- *
- * Imported by the setting's own chunk (OwnStorageTab.tsx) and, for the
- * retire, by the orphan sweep behind the literal flag (imageGC.ts); a release
- * build holds neither (decision 8).
- */
+// Listing both stores on each run lets a move resume without a saved cursor.
+import { copyParts, fileReader, verifyFile, moveMode } from './ownStorageMoveFiles';
 import { BlobError, type BlobBackend, type BlobEntry } from './blobStore';
 
 /** One page of a listing, as the stores' own callers ask (imageGC.ts). */
@@ -33,14 +21,20 @@ export type MoveCounts = {
 /** Why a run stopped short: the store it leaves, the store it goes to, no connection, or the caller. */
 export type MoveStop = 'from' | 'to' | 'offline' | 'stopped';
 
-export type MoveEnd = { done: true; counts: MoveCounts } | { done: false; why: MoveStop; counts: MoveCounts };
+export type MoveEnd = { done: true; counts: MoveCounts } | { done: false; why: MoveStop; code?: string; counts: MoveCounts };
+
+/** Short, safe storage status/code for the paused screen (never a host, path or internal message). */
+const SAFE_CODE = /^(HTTP \d{3}|[A-Za-z0-9._-]{2,64})$/;
+export const storageCodeOf = (err: unknown): string | undefined =>
+  err instanceof BlobError && SAFE_CODE.test(err.message) ? err.message : undefined;
 
 /** Every name and size of a store, or null when a page failed (never short: a failed page is not the end). */
-export async function listAll(store: BlobBackend): Promise<BlobEntry[] | null> {
+export async function listAll(store: BlobBackend, stopped?: () => boolean): Promise<BlobEntry[] | null> {
   const out: BlobEntry[] = [];
   for (let after: string | null = null; ; ) {
+    if (stopped?.()) return null;
     const page = await store.list(after, PAGE);
-    if (!page) return null;
+    if (!page || stopped?.()) return null;
     out.push(...page);
     if (page.length < PAGE) return out;
     after = page[page.length - 1]!.uuid;
@@ -49,37 +43,33 @@ export async function listAll(store: BlobBackend): Promise<BlobEntry[] | null> {
 
 const offline = () => typeof navigator !== 'undefined' && navigator.onLine === false;
 
-/**
- * One run of the move: list both stores, copy each name the target lacks or
- * holds at another size, then list the target again and count only what it
- * holds at the same size. Done when every name of the store it leaves (as
- * listed at the start) is there; anything else stops with why. `only` keeps
- * the names a run moves (the retire leaves out what nothing names); the move
- * itself takes them all. `replace` off (the retire): a name the target lists
- * at any size is left as it is and counts as there, since the target is then
- * the store in use, whose copy is the one the notes have been reading; the
- * move replaces a copy at another size, which only a run cut short leaves.
- * The move back keeps it off too: our store never holds a cut-short copy, so
- * a name it lists is the good one, whatever size the storage lists. Either
- * way a file is written to the target only when the bytes read have the size
- * the store it leaves listed.
- */
+export function moveFailureFor(counts: MoveCounts) {
+  return (why: MoveStop, code?: string) => ({
+    done: false,
+    why: why === 'stopped' ? 'stopped' : offline() ? 'offline' : why,
+    ...(code ? { code } : {}),
+    counts: { ...counts, copying: 0 },
+  } as const);
+}
+
+// Retirement preserves the active store's copy. Move Back can also trust
+// a managed copy because interrupted uploads leave no partial file there.
 export async function moveRun(
   from: BlobBackend,
   to: BlobBackend,
   onCounts: (c: MoveCounts) => void,
   stopped: () => boolean,
-  opts: { only?: (e: BlobEntry) => boolean; replace?: boolean } = {},
+  opts: { only?: (e: BlobEntry) => boolean; replace?: boolean; sessionEnded?: () => boolean } = {},
 ): Promise<MoveEnd> {
   const { only = () => true, replace = true } = opts;
   const counts: MoveCounts = { total: 0, totalBytes: 0, copied: 0, copiedBytes: 0, copying: 0 };
-  const end = (why: MoveStop): MoveEnd => ({ done: false, why: offline() ? 'offline' : why, counts: { ...counts, copying: 0 } });
-  const source = (await listAll(from))?.filter(only);
-  if (!source) return end('from');
+  const end = moveFailureFor(counts);
+  const source = (await listAll(from, stopped))?.filter(only);
+  if (!source) return end(stopped() ? 'stopped' : 'from');
   counts.total = source.length;
   counts.totalBytes = source.reduce((n, e) => n + e.size, 0);
-  const there = await listAll(to);
-  if (!there) return end('to');
+  const there = await listAll(to, stopped);
+  if (!there) return end(stopped() ? 'stopped' : 'to');
   const held = new Map(there.map((e) => [e.uuid, e.size]));
   /** Whether a listing holds a name as this run wants it: at the same size, or with `replace` off at all. */
   const holds = (m: Map<string, number>, e: BlobEntry) => (replace ? m.get(e.uuid) === e.size : m.has(e.uuid));
@@ -89,7 +79,10 @@ export async function moveRun(
   onCounts({ ...counts });
 
   let failed: MoveStop | null = null;
+  let failedCode: string | undefined;
   const queue = [...todo];
+  const verified = new Set<string>();
+  const beforeSend = () => { if (stopped()) throw new DOMException('Stopped', 'AbortError'); };
   const worker = async () => {
     for (let e = queue.shift(); e && !failed; e = queue.shift()) {
       if (stopped()) {
@@ -101,34 +94,48 @@ export async function moveRun(
       // The store a failure names: the one it leaves until the file is read, then the one it goes to.
       let side: MoveStop = 'from';
       try {
-        const blob = await from.get(e.uuid);
+        const reader = fileReader(from, e);
+        const mode = await moveMode(reader, to, e);
+        if (stopped()) { failed = 'stopped'; return; }
+        if (e.size > mode.limit) throw new BlobError('too_large', 'too_large');
+        const bytes = mode.parts ? null : await reader.single();
         // Gone from the store it leaves since the listing (deleted for good): nothing to move.
-        if (blob) {
-          const bytes = new Uint8Array(await blob.arrayBuffer());
-          // Bytes other than the store being left listed (a cut-short read, a listing without a size) never
-          // reach the target, held or not: the run stops on that store, and the target keeps what it had.
-          if (bytes.length !== e.size) throw new Error('not as listed');
+        if (mode.parts || bytes) {
+          if (to.moveFormat1Only && await reader.trailer()) { failed = 'to'; return; }
+          if (!bytes && held.has(e.uuid) && !(await verifyFile(reader, null, e, stopped))) throw new Error('incomplete source');
+          if (stopped()) {
+            failed = 'stopped';
+            return;
+          }
           side = 'to';
           // A copy at another size, from a run cut short, goes first: the
           // store being left still holds the whole object. Never the
           // adapter's overwrite, which is for an object of the same size
           // only (7.2) and has its own two callers.
           if (held.has(e.uuid)) {
-            const r = await to.remove([e.uuid]);
+            const r = await to.remove([e.uuid], beforeSend);
             if (r.failed.length > 0) throw new Error('not removed');
           }
           try {
-            await to.put(e.uuid, bytes);
+            if (stopped()) { failed = 'stopped'; return; }
+            if (bytes) await to.put(e.uuid, bytes, beforeSend);
+            else await copyParts(reader, to, e, stopped, opts.sessionEnded ?? stopped, mode.davTrailer);
           } catch (err) {
             // Taken since the listing (another run, a device uploading it): the check below decides.
             if (!(err instanceof BlobError && err.kind === 'exists')) throw err;
           }
-          // Counted as it lands, so the numbers move; the check below counts again.
+          // Read back before releasing this file's staged response. A retry
+          // still verifies a copy it found in the initial listing.
+          if (!(await verifyFile(reader, to, e, stopped))) throw new Error('incomplete copy');
+          verified.add(e.uuid);
           counts.copied++;
           counts.copiedBytes += e.size;
         }
-      } catch {
-        failed ??= side;
+      } catch (err) {
+        if (!failed) {
+          failed = stopped() ? 'stopped' : side;
+          failedCode = storageCodeOf(err);
+        }
       } finally {
         counts.copying--;
         onCounts({ ...counts });
@@ -136,7 +143,7 @@ export async function moveRun(
     }
   };
   await Promise.all(Array.from({ length: Math.min(AT_ONCE, todo.length) }, worker));
-  if (failed) return end(failed);
+  if (failed) return end(failed, failedCode);
 
   // The check: what the target lists now, at the size the store it leaves listed.
   const after = await listAll(to);
@@ -154,23 +161,27 @@ export async function moveRun(
     const left = new Set(still.map((e) => e.uuid));
     if (missing.some((e) => left.has(e.uuid))) return end('to');
   }
+  // An earlier run can have stopped after the put but before verification.
+  // Preserve the managed copy even if its size differs (ownStorageMove.test.ts).
+  for (const file of source) {
+    const size = now.get(file.uuid);
+    if (size === undefined || (size === file.size && verified.has(file.uuid))) continue;
+    if (!replace && size !== file.size) {
+      const managed = { ...file, size };
+      if (!(await verifyFile(fileReader(to, managed), null, managed, stopped))) return end(stopped() ? 'stopped' : 'to');
+      continue;
+    }
+    if (!(await verifyFile(fileReader(from, file), to, file, stopped))) return end(stopped() ? 'stopped' : 'to');
+  }
+  if (stopped()) return end('stopped');
   return { done: true, counts };
 }
 
 /** Names removed from a store per request. */
 const REMOVE_AT_ONCE = 100;
 
-/**
- * The removal half of a retire (4.5), a week after the switch, once the copy
- * runs are done (imageGC.ts): each name of the store left behind that the
- * store in use lists at the same size goes from the store left behind only,
- * and so does each name of `unnamed` (nothing names it, by the reconcile's own
- * checks) the store in use does not hold. Never a pending_blob_gc row: such a
- * row names an object in the store in use. `same` (the record on our server
- * still the version the week was counted from) and `stop` are asked right
- * before each batch. Answers how many went, or null when a listing failed or
- * it stopped.
- */
+// Delete directly from the old store. A pending_blob_gc entry would
+// delete the copy in the active store instead.
 export async function removeHeld(
   behind: BlobBackend,
   inUse: BlobBackend,
@@ -181,13 +192,26 @@ export async function removeHeld(
   const [inBehind, there] = await Promise.all([listAll(behind), listAll(inUse)]);
   if (!inBehind || !there || stop()) return null;
   const held = new Map(there.map((e) => [e.uuid, e.size]));
-  const go = inBehind.filter((e) => held.get(e.uuid) === e.size || (unnamed.has(e.uuid) && !held.has(e.uuid))).map((e) => e.uuid);
+  const go = inBehind.filter((e) => held.get(e.uuid) === e.size || (unnamed.has(e.uuid) && !held.has(e.uuid)));
   if (go.length === 0) return 0;
   let removed = 0;
   for (let i = 0; i < go.length; i += REMOVE_AT_ONCE) {
+    if (stop()) return null;
+    const batch = go.slice(i, i + REMOVE_AT_ONCE);
+    for (const file of batch) {
+      if (held.has(file.uuid) && !(await verifyFile(fileReader(behind, file), inUse, file, stop))) return null;
+    }
     if (stop() || !(await same()) || stop()) return null;
-    const r = await behind.remove(go.slice(i, i + REMOVE_AT_ONCE));
-    removed += r.removed.length;
+    try {
+      const r = await behind.remove(batch.map(e => e.uuid), () => {
+        if (stop()) throw new DOMException('Stopped', 'AbortError');
+      });
+      if (stop()) return null;
+      removed += r.removed.length;
+    } catch (err) {
+      if (stop()) return null;
+      throw err;
+    }
   }
   return removed;
 }
@@ -195,27 +219,25 @@ export async function removeHeld(
 /** One of O1's checks: what the move back brings, against what the plan holds. */
 export type Fit = { used: number; limit: number; fits: boolean };
 
-/**
- * The three fits of O1, the
- * way our storage counts (`blob_room`): every file after the move back (the
- * person's and ours, a name counted once) with the uploads still waiting on
- * this device under the plan's files cap; those and the notes under the
- * plan's total; and the largest file under the most one file may be.
- */
+// A file in both stores consumes only its managed size on return.
 export function fitsBack(
   theirs: readonly BlobEntry[],
   ours: readonly BlobEntry[],
   waiting: number,
-  plan: { notesBytes: number; historyBytes?: number; maxFileBytes: number; maxImageBytes: number; maxTotalBytes: number },
+  plan: { notesBytes: number; historyBytes?: number; maxFileBytes: number; transfer?: Fit; maxImageBytes: number; maxTotalBytes: number },
 ): { files: Fit; all: Fit; largest: Fit; history?: Fit; fits: boolean } {
   const sizes = new Map<string, number>();
   for (const e of ours) sizes.set(e.uuid, e.size);
-  for (const e of theirs) sizes.set(e.uuid, e.size);
+  let largestBytes = 0;
+  for (const e of theirs) {
+    if (sizes.has(e.uuid)) continue;
+    sizes.set(e.uuid, e.size);
+    largestBytes = Math.max(largestBytes, e.size);
+  }
   const fileBytes = [...sizes.values()].reduce((n, b) => n + b, 0) + waiting;
-  const largestBytes = theirs.reduce((m, e) => Math.max(m, e.size), 0);
   const files = { used: fileBytes, limit: plan.maxImageBytes, fits: fileBytes <= plan.maxImageBytes };
   const all = { used: fileBytes + plan.notesBytes, limit: plan.maxTotalBytes, fits: fileBytes + plan.notesBytes <= plan.maxTotalBytes };
-  const largest = { used: largestBytes, limit: plan.maxFileBytes, fits: largestBytes <= plan.maxFileBytes };
+  const largest = plan.transfer ?? { used: largestBytes, limit: plan.maxFileBytes, fits: largestBytes <= plan.maxFileBytes };
   if (plan.historyBytes !== undefined) {
     const history: Fit = { used: plan.historyBytes, limit: plan.maxTotalBytes, fits: plan.historyBytes <= plan.maxTotalBytes };
     return { files, all, largest, history, fits: files.fits && all.fits && largest.fits && history.fits };
@@ -229,12 +251,18 @@ export function fitsBack(
  * backend only ever names objects under the account. Answers how many went,
  * or null when the listing failed.
  */
-export async function emptyRun(store: BlobBackend): Promise<number | null> {
-  const names = await listAll(store);
+export async function emptyRun(store: BlobBackend, stopped?: () => boolean): Promise<number | null> {
+  const names = store.listForEmpty ? await store.listForEmpty() : await listAll(store, stopped);
   if (!names) return null;
   let removed = 0;
-  for (let i = 0; i < names.length; i += REMOVE_AT_ONCE) {
-    const r = await store.remove(names.slice(i, i + REMOVE_AT_ONCE).map((e) => e.uuid));
+  // The adapters issue one DELETE per name, resolving the current pin on each call.
+  const beforeSend = () => { if (stopped?.()) throw new Error('Emptying stopped'); };
+  const batch = stopped ? 1 : REMOVE_AT_ONCE;
+  for (let i = 0; i < names.length; i += batch) {
+    if (stopped?.()) return null;
+    const ids = names.slice(i, i + batch).map((e) => e.uuid);
+    const r = stopped ? await store.remove(ids, beforeSend) : await store.remove(ids);
+    if (stopped?.()) return null;
     removed += r.removed.length;
   }
   return removed;

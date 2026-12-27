@@ -32,13 +32,15 @@ fn new_context() -> Option<Retained<AnyObject>> {
 /// biometry is locked out after too many failed attempts (the OS then wants a
 /// passcode unlock first).
 pub fn available(_app: &tauri::AppHandle) -> bool {
-    let Some(context) = new_context() else {
-        return false;
-    };
-    // SAFETY: context is a valid LAContext and canEvaluatePolicy:error: matches Apple's LocalAuthentication signature.
-    let can: Result<(), Retained<NSError>> =
-        unsafe { msg_send![&*context, canEvaluatePolicy: LA_POLICY_BIOMETRICS, error: _] };
-    can.is_ok()
+    objc2::rc::autoreleasepool(|_| {
+        let Some(context) = new_context() else {
+            return false;
+        };
+        // SAFETY: context is a valid LAContext and canEvaluatePolicy:error: matches Apple's LocalAuthentication signature.
+        let can: Result<(), Retained<NSError>> =
+            unsafe { msg_send![&*context, canEvaluatePolicy: LA_POLICY_BIOMETRICS, error: _] };
+        can.is_ok()
+    })
 }
 
 /// The cancel label is unused here: LocalAuthentication draws the button and

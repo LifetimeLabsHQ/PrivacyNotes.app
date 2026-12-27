@@ -2,6 +2,7 @@ import { TOUCH_TARGET } from '../touchTarget';
 import { useRef, useState, type ReactNode, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { LocalNote } from '../db';
+import { MAX_DRAWING_PNG_SIDE } from '../drawing/sceneGuards';
 import type { DrawingExportFormat, DrawingExportOptions } from '../drawing/exportDrawing';
 import { canvasKindOf } from '../canvas/doc';
 import type { CanvasExportFormat, CanvasExportOptions } from '../canvas/exportCanvas';
@@ -90,7 +91,7 @@ export function ShareMenu({
   exportSingleImage?: (n: LocalNote, format: NoteImageExportFormat, titleOnly?: boolean) => Promise<void> | void;
   exportSingleDocx?: (n: LocalNote, titleOnly?: boolean) => Promise<void> | void;
   printNote: (n: LocalNote, titleOnly?: boolean) => Promise<void> | void;
-  handleBurnShare: (n: LocalNote) => Promise<void> | void;
+  handleBurnShare?: (n: LocalNote) => Promise<void> | void;
   /** A drawing's ways out, in place of the text formats and burn. */
   exportDrawing: (n: LocalNote, format: DrawingExportFormat, options?: DrawingExportOptions) => Promise<void> | void;
   exportCanvas?: (n: LocalNote, format: CanvasExportFormat, options?: CanvasExportOptions) => Promise<void> | void;
@@ -99,7 +100,7 @@ export function ShareMenu({
    *  for the drawing export dark-colors switch. */
   isDark?: boolean;
   /** Copy the shortcut that opens this item from other apps. */
-  onCopyShortcut: (n: LocalNote) => void;
+  onCopyShortcut?: (n: LocalNote) => void;
   /** Copy the note-link to this item, for a link inside the notes; null
    *  when it has no name a note-link can carry. */
   onCopyNoteLink: ((n: LocalNote) => void) | null;
@@ -118,8 +119,12 @@ export function ShareMenu({
   const [includeDetails, setIncludeDetails] = useState(true);
   const titleOnly = !includeDetails;
 
-  const hasShortcut = isUuid(selected.id);
+  const hasShortcut = Boolean(onCopyShortcut) && isUuid(selected.id);
   const hasCopySection = hasShortcut || Boolean(onCopyNoteLink);
+
+  const exportCanvasOrDoodle =
+    selected.type === 'canvas' ? exportCanvas : selected.type === 'doodle' ? exportDoodle : undefined;
+  const exportGraphic = selected.type === 'drawing' ? exportDrawing : exportCanvasOrDoodle;
 
   return (
     <>
@@ -179,7 +184,7 @@ export function ShareMenu({
                   </span>
                 </button>
               )}
-              {hasShortcut && (
+              {hasShortcut && onCopyShortcut && (
                 <button
                   type="button"
                   onClick={() => {
@@ -206,7 +211,7 @@ export function ShareMenu({
 
         {/* A drawing has no text to print or burn: it leaves as a PNG, SVG,
             or Excalidraw file (the orphaned 3rd tile stretches full width). */}
-        {selected.type === 'drawing' ? (
+        {exportGraphic ? (
           <>
             <div className="p-2">
               <SectionEyebrow className="px-2 pt-0.5 pb-1.5">{t('shell:selectionToolbar.export')}</SectionEyebrow>
@@ -217,7 +222,7 @@ export function ShareMenu({
                   ext=".png"
                   onClick={() => {
                     onClose();
-                    void exportDrawing(selected, 'png', { background: drawingExportBg, darkMode: drawingExportDark });
+                    void exportGraphic(selected, 'png', { background: drawingExportBg, darkMode: drawingExportDark });
                   }}
                 />
                 <FormatTile
@@ -226,69 +231,31 @@ export function ShareMenu({
                   ext=".svg"
                   onClick={() => {
                     onClose();
-                    void exportDrawing(selected, 'svg', { background: drawingExportBg, darkMode: drawingExportDark });
+                    void exportGraphic(selected, 'svg', { background: drawingExportBg, darkMode: drawingExportDark });
                   }}
                 />
-                <FormatTile
-                  icon={<EXPORT_GLYPHS.drawing aria-hidden="true" />}
-                  label={t('newMenu.drawing')}
-                  ext=".excalidraw"
-                  onClick={() => {
-                    onClose();
-                    void exportDrawing(selected, 'excalidraw');
-                  }}
-                />
-              </div>
-            </div>
-            <Divider />
-            <div className="px-3 py-2.5 flex flex-col gap-2">
-              <Switch
-                label={t('share.drawingExportBackground')}
-                checked={drawingExportBg}
-                onChange={setDrawingExportBg}
-                labelClassName="text-small text-pn-muted"
-              />
-              <Switch
-                label={t('share.drawingExportDarkMode')}
-                checked={drawingExportDark}
-                onChange={setDrawingExportDarkOverride}
-                labelClassName="text-small text-pn-muted"
-              />
-            </div>
-          </>
-        ) : selected.type === 'canvas' && exportCanvas ? (
-          <>
-            <div className="p-2">
-              <SectionEyebrow className="px-2 pt-0.5 pb-1.5">{t('shell:selectionToolbar.export')}</SectionEyebrow>
-              <div className="grid grid-cols-2 gap-1.5 px-1">
-                <FormatTile
-                  icon={<EXPORT_GLYPHS.png aria-hidden="true" />}
-                  label={t('share.formatPicture')}
-                  ext=".png"
-                  onClick={() => {
-                    onClose();
-                    void exportCanvas(selected, 'png', { background: drawingExportBg, darkMode: drawingExportDark });
-                  }}
-                />
-                <FormatTile
-                  icon={<EXPORT_GLYPHS.svg aria-hidden="true" />}
-                  label={t('share.formatVector')}
-                  ext=".svg"
-                  onClick={() => {
-                    onClose();
-                    void exportCanvas(selected, 'svg', { background: drawingExportBg, darkMode: drawingExportDark });
-                  }}
-                />
-                <FormatTile
-                  icon={<EXPORT_GLYPHS.json aria-hidden="true" />}
-                  label={t('share.formatJson')}
-                  ext=".json"
-                  onClick={() => {
-                    onClose();
-                    void exportCanvas(selected, 'json');
-                  }}
-                />
-                {canvasKindOf(selected.body) === 'mindmap' && (
+                {exportCanvasOrDoodle ? (
+                  <FormatTile
+                    icon={<EXPORT_GLYPHS.json aria-hidden="true" />}
+                    label={t('share.formatJson')}
+                    ext=".json"
+                    onClick={() => {
+                      onClose();
+                      void exportCanvasOrDoodle(selected, 'json');
+                    }}
+                  />
+                ) : (
+                  <FormatTile
+                    icon={<EXPORT_GLYPHS.drawing aria-hidden="true" />}
+                    label={t('newMenu.drawing')}
+                    ext=".excalidraw"
+                    onClick={() => {
+                      onClose();
+                      void exportDrawing(selected, 'excalidraw');
+                    }}
+                  />
+                )}
+                {selected.type === 'canvas' && exportCanvas && canvasKindOf(selected.body) === 'mindmap' && (
                   <FormatTile
                     icon={<EXPORT_GLYPHS.markdown aria-hidden="true" />}
                     label={t('shell:tagsRail.markdown')}
@@ -300,56 +267,11 @@ export function ShareMenu({
                   />
                 )}
               </div>
-            </div>
-            <Divider />
-            <div className="px-3 py-2.5 flex flex-col gap-2">
-              <Switch
-                label={t('share.drawingExportBackground')}
-                checked={drawingExportBg}
-                onChange={setDrawingExportBg}
-                labelClassName="text-small text-pn-muted"
-              />
-              <Switch
-                label={t('share.drawingExportDarkMode')}
-                checked={drawingExportDark}
-                onChange={setDrawingExportDarkOverride}
-                labelClassName="text-small text-pn-muted"
-              />
-            </div>
-          </>
-        ) : selected.type === 'doodle' && exportDoodle ? (
-          <>
-            <div className="p-2">
-              <SectionEyebrow className="px-2 pt-0.5 pb-1.5">{t('shell:selectionToolbar.export')}</SectionEyebrow>
-              <div className="grid grid-cols-2 gap-1.5 px-1">
-                <FormatTile
-                  icon={<EXPORT_GLYPHS.png aria-hidden="true" />}
-                  label={t('share.formatPicture')}
-                  ext=".png"
-                  onClick={() => {
-                    onClose();
-                    void exportDoodle(selected, 'png', { background: drawingExportBg, darkMode: drawingExportDark });
-                  }}
-                />
-                <FormatTile
-                  icon={<EXPORT_GLYPHS.svg aria-hidden="true" />}
-                  label={t('share.formatVector')}
-                  ext=".svg"
-                  onClick={() => {
-                    onClose();
-                    void exportDoodle(selected, 'svg', { background: drawingExportBg, darkMode: drawingExportDark });
-                  }}
-                />
-                <FormatTile
-                  icon={<EXPORT_GLYPHS.json aria-hidden="true" />}
-                  label={t('share.formatJson')}
-                  ext=".json"
-                  onClick={() => {
-                    onClose();
-                    void exportDoodle(selected, 'json');
-                  }}
-                />
-              </div>
+              {selected.type === 'drawing' && (
+                <p className="px-2 pt-1.5 text-small text-pn-muted">
+                  {t('share.drawingPngLimit', { size: MAX_DRAWING_PNG_SIDE.toLocaleString() })}
+                </p>
+              )}
             </div>
             <Divider />
             <div className="px-3 py-2.5 flex flex-col gap-2">
@@ -434,31 +356,35 @@ export function ShareMenu({
                 />
               </div>
             </div>
-            <Divider />
-            <div className="p-2">
-              {/* Burn keeps its orange, because color in this header means
-                  burn or destructive and never decoration. */}
-              <button
-                type="button"
-                onClick={() => {
-                  onClose();
-                  void handleBurnShare(selected);
-                }}
-                className="w-full text-start px-2 py-1.5 rounded-md flex items-start gap-2.5 hover:bg-track/70 transition"
-              >
-                <span className="shrink-0 mt-0.5 text-orange-800 dark:text-orange-400">
-                  <EXPORT_GLYPHS.burn aria-hidden="true" />
-                </span>
-                <span className="min-w-0">
-                  <span className="block font-medium text-orange-800 dark:text-orange-400">
-                    {t('share.burnTitle')}
-                  </span>
-                  <span className="block text-small text-pn-muted">
-                    {t('share.burnDesc')}
-                  </span>
-                </span>
-              </button>
-            </div>
+            {handleBurnShare && (
+              <>
+                <Divider />
+                <div className="p-2">
+                  {/* Burn keeps its orange, because color in this header means
+                      burn or destructive and never decoration. */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      void handleBurnShare(selected);
+                    }}
+                    className="w-full text-start px-2 py-1.5 rounded-md flex items-start gap-2.5 hover:bg-track/70 transition"
+                  >
+                    <span className="shrink-0 mt-0.5 text-orange-800 dark:text-orange-300">
+                      <EXPORT_GLYPHS.burn aria-hidden="true" />
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block font-medium text-orange-800 dark:text-orange-300">
+                        {t('share.burnTitle')}
+                      </span>
+                      <span className="block text-small text-pn-muted">
+                        {t('share.burnDesc')}
+                      </span>
+                    </span>
+                  </button>
+                </div>
+              </>
+            )}
             <Divider />
             <div className="px-3 py-2.5 flex flex-col gap-2">
               <Switch

@@ -9,5 +9,5 @@
     // Vite's native config loader can resolve it.
     "allowImportingTsExtensions": true
   },
-  "include": ["src/**/*", "../clipper/src/gfm.d.ts"]
+  "include": ["src/**/*", "alpine/client.ts", "alpine/explore.ts", "alpine/widgets.ts", "alpine/widgets/*.ts", "alpine/note.ts", "../clipper/src/gfm.d.ts"]
 }

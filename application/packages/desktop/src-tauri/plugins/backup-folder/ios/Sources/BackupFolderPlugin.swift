@@ -34,7 +34,7 @@ struct Failure: Error {
 ///
 /// Reached from Rust only; the web view holds no permission for this plugin.
 /// Rejections carry one code: `no-destination`, `bad-name`, `gone`,
-/// `denied`, `full` or `io`.
+/// `denied`, `occupied`, `full` or `io`.
 class BackupFolderPlugin: Plugin, UIDocumentPickerDelegate {
   private static let bookmarkKey = "backup-folder.bookmark"
   private static let labelKey = "backup-folder.label"
@@ -42,8 +42,9 @@ class BackupFolderPlugin: Plugin, UIDocumentPickerDelegate {
   private let queue = DispatchQueue(label: "app.privacynotes.backupfolder")
   private let monitor = NWPathMonitor()
   private let defaults = UserDefaults.standard
-  /// The pick that waits for the picker. Main thread only.
-  private var pending: Invoke?
+  // Only the folder queue reads the generation. UIKit owns pending on main.
+  private var generation = 0
+  private var pending: (picker: UIDocumentPickerViewController, invoke: Invoke, generation: Int)?
 
   override init() {
     super.init()
@@ -52,48 +53,62 @@ class BackupFolderPlugin: Plugin, UIDocumentPickerDelegate {
   }
 
   @objc public func pick(_ invoke: Invoke) {
-    DispatchQueue.main.async {
-      // A picker that went away without a word must not hold the next one.
-      self.answerPick(picked: false, label: "")
-      guard let presenter = sheetPresenter(self.manager) else {
-        invoke.reject("No view to present from", code: "io")
-        return
+    queue.async {
+      let ticket = self.generation
+      DispatchQueue.main.async {
+        guard self.pending == nil, let presenter = sheetPresenter(self.manager),
+          presenter.viewIfLoaded?.window != nil, !presenter.isBeingDismissed,
+          presenter.presentedViewController == nil
+        else {
+          invoke.reject("No view to present from", code: "io")
+          return
+        }
+        let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.folder])
+        picker.delegate = self
+        picker.allowsMultipleSelection = false
+        self.pending = (picker, invoke, ticket)
+        presenter.present(picker, animated: true)
+        // UIKit can decline presentation without calling either delegate.
+        DispatchQueue.main.async {
+          guard self.pending?.picker === picker, picker.presentingViewController == nil else { return }
+          self.pending = nil
+          picker.delegate = nil
+          invoke.reject("No view to present from", code: "io")
+        }
       }
-      let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.folder])
-      picker.delegate = self
-      picker.allowsMultipleSelection = false
-      self.pending = invoke
-      presenter.present(picker, animated: true)
     }
-  }
-
-  private func answerPick(picked: Bool, label: String) {
-    guard let invoke = pending else { return }
-    pending = nil
-    invoke.resolve(["picked": picked, "label": label])
   }
 
   public func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+    guard let pick = pending, pick.picker === controller else { return }
     guard let url = urls.first else {
-      answerPick(picked: false, label: "")
+      documentPickerWasCancelled(controller)
       return
     }
+    pending = nil
     let scoped = url.startAccessingSecurityScopedResource()
     defer { if scoped { url.stopAccessingSecurityScopedResource() } }
     guard let bookmark = try? url.bookmarkData(options: [], includingResourceValuesForKeys: nil, relativeTo: nil)
     else {
-      guard let invoke = pending else { return }
-      pending = nil
-      invoke.reject("The folder cannot be kept", code: "denied")
+      pick.invoke.reject("The folder cannot be kept", code: "denied")
       return
     }
-    defaults.set(bookmark, forKey: Self.bookmarkKey)
-    defaults.set(url.lastPathComponent, forKey: Self.labelKey)
-    answerPick(picked: true, label: url.lastPathComponent)
+    let (invoke, ticket) = (pick.invoke, pick.generation)
+    queue.async {
+      guard ticket == self.generation else {
+        invoke.resolve(["picked": false, "label": ""])
+        return
+      }
+      self.defaults.set(bookmark, forKey: Self.bookmarkKey)
+      self.defaults.set(url.lastPathComponent, forKey: Self.labelKey)
+      invoke.resolve(["picked": true, "label": url.lastPathComponent])
+    }
   }
 
   public func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
-    answerPick(picked: false, label: "")
+    guard let pick = pending, pick.picker === controller else { return }
+    pending = nil
+    pick.invoke.resolve(["picked": false, "label": ""])
   }
 
   @objc public func status(_ invoke: Invoke) {
@@ -128,24 +143,21 @@ class BackupFolderPlugin: Plugin, UIDocumentPickerDelegate {
       do {
         guard Self.validName(args.name) else { throw Failure(code: "bad-name") }
         // Only the staging file of src/backup_dest.rs is ever copied out.
-        let staging = URL(fileURLWithPath: args.stagingPath).standardizedFileURL
-        let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].standardizedFileURL
-        guard staging.path.hasPrefix(caches.path + "/") else { throw Failure(code: "io") }
+        let source = URL(fileURLWithPath: args.stagingPath)
+        let staging = source.resolvingSymlinksInPath()
+        let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].resolvingSymlinksInPath()
+        guard staging.path.hasPrefix(caches.path + "/"), try Self.isRegularFile(source) == true else { throw Failure(code: "io") }
         let stored: (Int, String) = try self.withFolder { folder in
           let target = folder.appendingPathComponent(args.name, isDirectory: false)
-          try self.coordinate(writing: target, options: .forReplacing) { actual in
-            let files = FileManager.default
-            if files.fileExists(atPath: actual.path) {
-              try files.removeItem(at: actual)
-            }
-            try files.copyItem(at: staging, to: actual)
+          try self.coordinate(writing: target, options: []) { actual in
+            try FileManager.default.copyItem(at: staging, to: actual)
           }
           do {
             // What the folder holds now, not what was sent to it.
             return try self.hash(target)
           } catch {
             try? self.coordinate(writing: target, options: .forDeleting) { actual in
-              try FileManager.default.removeItem(at: actual)
+              try Self.unlinkBackup(actual)
             }
             throw error
           }
@@ -168,7 +180,7 @@ class BackupFolderPlugin: Plugin, UIDocumentPickerDelegate {
       do {
         guard Self.validName(args.ref) else { throw Failure(code: "bad-name") }
         let found = try self.withFolder { folder in
-          Self.isRegularFile(folder.appendingPathComponent(args.ref, isDirectory: false))
+          try Self.isRegularFile(folder.appendingPathComponent(args.ref, isDirectory: false))
         }
         invoke.resolve(["value": found == true])
       } catch {
@@ -184,7 +196,7 @@ class BackupFolderPlugin: Plugin, UIDocumentPickerDelegate {
         guard Self.validName(args.ref) else { throw Failure(code: "bad-name") }
         let deleted: Bool = try self.withFolder { folder in
           let target = folder.appendingPathComponent(args.ref, isDirectory: false)
-          switch Self.isRegularFile(target) {
+          switch try Self.isRegularFile(target) {
           case nil:
             return false
           case false?:
@@ -192,7 +204,7 @@ class BackupFolderPlugin: Plugin, UIDocumentPickerDelegate {
             throw Failure(code: "denied")
           default:
             try self.coordinate(writing: target, options: .forDeleting) { actual in
-              try FileManager.default.removeItem(at: actual)
+              try Self.unlinkBackup(actual)
             }
             return true
           }
@@ -205,9 +217,19 @@ class BackupFolderPlugin: Plugin, UIDocumentPickerDelegate {
   }
 
   @objc public func clear(_ invoke: Invoke) {
-    defaults.removeObject(forKey: Self.bookmarkKey)
-    defaults.removeObject(forKey: Self.labelKey)
-    invoke.resolve()
+    queue.async {
+      self.generation += 1
+      self.defaults.removeObject(forKey: Self.bookmarkKey)
+      self.defaults.removeObject(forKey: Self.labelKey)
+      DispatchQueue.main.async {
+        if let picker = self.pending?.picker {
+          picker.delegate = nil
+          picker.dismiss(animated: false)
+          self.documentPickerWasCancelled(picker)
+        }
+        invoke.resolve()
+      }
+    }
   }
 
   @objc public func metered(_ invoke: Invoke) {
@@ -221,6 +243,7 @@ class BackupFolderPlugin: Plugin, UIDocumentPickerDelegate {
     guard let bookmark = defaults.data(forKey: Self.bookmarkKey) else {
       throw Failure(code: "no-destination")
     }
+    let ticket = generation
     var stale = false
     guard
       let folder = try? URL(
@@ -231,16 +254,39 @@ class BackupFolderPlugin: Plugin, UIDocumentPickerDelegate {
     // False for a folder that needs no scope; the reach check below decides.
     let scoped = folder.startAccessingSecurityScopedResource()
     defer { if scoped { folder.stopAccessingSecurityScopedResource() } }
+    guard try Self.isDirectory(folder) else { throw Failure(code: "gone") }
     if stale,
-      let fresh = try? folder.bookmarkData(options: [], includingResourceValuesForKeys: nil, relativeTo: nil)
+      let fresh = try? folder.bookmarkData(options: [], includingResourceValuesForKeys: nil, relativeTo: nil),
+      ticket == generation
     {
       defaults.set(fresh, forKey: Self.bookmarkKey)
     }
-    var isFolder: ObjCBool = false
-    guard FileManager.default.fileExists(atPath: folder.path, isDirectory: &isFolder), isFolder.boolValue else {
-      throw Failure(code: "gone")
-    }
     return try body(folder)
+  }
+
+  private static func isDirectory(_ folder: URL) throws -> Bool {
+    let attributes = try FileManager.default.attributesOfItem(atPath: folder.path)
+    return (attributes[.type] as? FileAttributeType) == .typeDirectory
+  }
+
+  // A provider can move the item while coordination waits. Check the URL it
+  // grants inside the accessor, including cleanup (iosBackupFolder.test.ts).
+  private static func check(_ actual: URL, requested: URL, creating: Bool = false) throws {
+    let folder = requested.deletingLastPathComponent()
+    guard actual.lastPathComponent == requested.lastPathComponent, validName(actual.lastPathComponent),
+      try isDirectory(folder),
+      actual.deletingLastPathComponent().resolvingSymlinksInPath().path == folder.resolvingSymlinksInPath().path
+    else { throw Failure(code: "denied") }
+    switch try isRegularFile(actual) {
+    case false?: throw Failure(code: "denied")
+    case nil where !creating: throw Failure(code: "gone")
+    default: break
+    }
+  }
+
+  // unlink cannot recurse even if the file becomes a directory after the check.
+  private static func unlinkBackup(_ url: URL) throws {
+    if unlink(url.path) != 0 { throw NSError(domain: NSPOSIXErrorDomain, code: Int(errno)) }
   }
 
   private func coordinate(
@@ -251,6 +297,7 @@ class BackupFolderPlugin: Plugin, UIDocumentPickerDelegate {
     NSFileCoordinator(filePresenter: nil).coordinate(writingItemAt: url, options: options, error: &coordination) {
       actual in
       do {
+        try Self.check(actual, requested: url, creating: !options.contains(.forDeleting))
         try body(actual)
       } catch {
         failure = error
@@ -268,6 +315,7 @@ class BackupFolderPlugin: Plugin, UIDocumentPickerDelegate {
     NSFileCoordinator(filePresenter: nil).coordinate(readingItemAt: url, options: [], error: &coordination) {
       actual in
       do {
+        try Self.check(actual, requested: url)
         let handle = try FileHandle(forReadingFrom: actual)
         defer { try? handle.close() }
         var hasher = SHA256()
@@ -289,11 +337,13 @@ class BackupFolderPlugin: Plugin, UIDocumentPickerDelegate {
 
   /// nil when nothing is at the path; false for a link, a folder or
   /// anything else that is not a regular file. A link is not followed.
-  private static func isRegularFile(_ url: URL) -> Bool? {
-    guard let attributes = try? FileManager.default.attributesOfItem(atPath: url.path) else {
+  private static func isRegularFile(_ url: URL) throws -> Bool? {
+    do {
+      let attributes = try FileManager.default.attributesOfItem(atPath: url.path)
+      return (attributes[.type] as? FileAttributeType) == .typeRegular
+    } catch CocoaError.fileReadNoSuchFile, CocoaError.fileNoSuchFile {
       return nil
     }
-    return (attributes[.type] as? FileAttributeType) == .typeRegular
   }
 
   /// The same check as `device_of` in src/backup_dest.rs:
@@ -322,6 +372,7 @@ class BackupFolderPlugin: Plugin, UIDocumentPickerDelegate {
     while let current = next {
       if current.domain == NSPOSIXErrorDomain {
         switch Int32(current.code) {
+        case EEXIST: return "occupied"
         case ENOSPC, EDQUOT: return "full"
         case EACCES, EPERM, EROFS: return "denied"
         case ENOENT, ENOTDIR: return "gone"
@@ -330,6 +381,7 @@ class BackupFolderPlugin: Plugin, UIDocumentPickerDelegate {
       }
       if current.domain == NSCocoaErrorDomain {
         switch current.code {
+        case NSFileWriteFileExistsError: return "occupied"
         case NSFileWriteOutOfSpaceError: return "full"
         case NSFileReadNoPermissionError, NSFileWriteNoPermissionError, NSFileWriteVolumeReadOnlyError: return "denied"
         case NSFileNoSuchFileError, NSFileReadNoSuchFileError: return "gone"

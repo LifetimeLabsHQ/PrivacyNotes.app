@@ -1,4 +1,5 @@
 import { parseDay, toLocalIso } from './localDate';
+import { RANGE_IDS } from './stats/wellnessRange';
 import type { JournalEntry } from './trackerStats';
 import type {
   DayPoint,
@@ -42,12 +43,10 @@ export function resolveRange(id: RangeId, firstDay: string | null, today = toLoc
 
 /** The shortest preset that holds the whole journal; never 'all'. */
 export function adaptiveRange(firstDay: string | null, today = toLocalIso(new Date())): RangeId {
-  const age = firstDay ? dayDiff(firstDay, today) : 0;
-  if (age <= 7) return '7d';
-  if (age <= 14) return '14d';
-  if (age <= 30) return '30d';
-  if (age <= 91) return '3mo';
-  if (age <= 182) return '6mo';
+  const days = firstDay ? dayDiff(firstDay, today) + 1 : 0;
+  for (const id of RANGE_IDS) {
+    if (id !== 'all' && days <= RANGE_DAYS[id]) return id;
+  }
   return '12mo';
 }
 

@@ -95,13 +95,15 @@ export const FORMAT_BAR_ITEMS: readonly FormatBarItem[] = [
   // screen has no key for them, and a person who has the keys can hide or
   // move them.
   row('undo'), row('redo'),
-  row('bold'), row('italic'), row('underline'), row('heading', false), row('tasks', true, false, true),
+  row('bold'), row('italic'), row('underline'), row('strike'),
+  row('heading', false),
+  row('tasks', true, false, true), { ...row('bullets', true, true, true), group: 'insert' },
   row('link', false, false, true), row('notelink', true, false, true),
-  row('color', false), row('align', false), row('font', false),
-  row('highlight', false), row('callout', false, true, true),
-  // Collapse all / Expand all: on the bar by stock, with the blocks it folds when moved to the menu.
-  { ...row('foldAll', true, true), group: 'blocks' }, row('strike'),
-  menu('table', 'insert'), menu('hr', 'insert'), menu('bullets', 'insert'), menu('numbered', 'insert'),
+  row('color', false), row('highlight', false), row('font', false), row('align', false),
+  row('callout', false, true, true),
+  // Collapse all / Expand all: at the tail of the row, with the blocks it folds when moved to the menu.
+  { ...row('foldAll', true, true), group: 'blocks' },
+  menu('table', 'insert'), menu('hr', 'insert'), menu('numbered', 'insert'),
   menu('indent', 'insert', false, false, false), menu('outdent', 'insert', false, false, false),
   menu('date', 'insert', false, false, true), menu('dateTime', 'insert', false, false, true), menu('time', 'insert'), menu('template', 'insert', false, false, true), menu('icon', 'insert'), menu('cover', 'insert'), menu('location', 'insert'), menu('doodle', 'insert'), menu('lorem', 'insert', false, false, true),
   menu('quote', 'blocks'), menu('codeblock', 'blocks'), menu('copybox', 'blocks'), menu('kanban', 'blocks'), menu('columns', 'blocks'),
@@ -117,7 +119,8 @@ export const FORMAT_BAR_ITEMS: readonly FormatBarItem[] = [
   // Split view (the Markdown view with its preview) stands right before
   // the way between the views, where both bars draw it.
   end('attachMenu', false), end('customize'), end('splitView', true, true), end('markdownView'),
-  offered('copyAsPlain', 'notation'), offered('copyAsMarkdown', 'notation'), offered('clearFormatting', 'format'),
+  offered('copyAsPlain', 'notation'), offered('copyAsMarkdown', 'notation'),
+  offered('formatPainter', 'format'), offered('clearFormatting', 'format'),
 ];
 
 /** Format bar items automatically published into Ninja while an editor is open. */

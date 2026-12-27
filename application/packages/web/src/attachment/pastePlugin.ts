@@ -1,6 +1,8 @@
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
 import { isImageFile } from '../attachmentValidation';
+import { pasteImageFiles } from '../image/pastePlugin';
+import { imageUploadPluginKey, looksLikeImage } from '../image/upload';
 import { handleAttachmentUpload } from './upload';
 
 // ------------------------------------------------------------------
@@ -25,22 +27,17 @@ export function registerGeoDropPlaceHandler(
 async function handleGeoFileDrop(file: File, view: EditorView): Promise<boolean> {
   if (!view.editable || view.isDestroyed) return false;
   try {
-    const [{ parseSingleGeoFileForEditor }, { serializeMapTrack }] = await Promise.all([
+    const [{ parseSingleGeoFileForEditor }, { trackMapAttrs }] = await Promise.all([
       import('../import/geoParse'),
-      import('../geoTrack'),
+      import('../geoTrackIO'),
     ]);
     const parsed = await parseSingleGeoFileForEditor(file);
     if (!parsed || view.isDestroyed || !view.editable) return false;
     const nodeType = view.state.schema.nodes['placeMap'];
     if (!nodeType) return false;
-    const node = nodeType.create({
-      lat: parsed.location.lat,
-      lng: parsed.location.lng,
-      label: parsed.location.label ?? null,
-      track: serializeMapTrack(parsed.track),
-    });
+    const nodes = trackMapAttrs(parsed.location, parsed.track).map((attrs) => nodeType.create(attrs));
     const pos = view.state.selection.to;
-    const tr = view.state.tr.insert(pos, node);
+    const tr = view.state.tr.insert(pos, nodes);
     view.dispatch(tr);
     geoDropPlaceHandlers.get(view)?.(parsed.location);
     return true;
@@ -53,15 +50,15 @@ export function createAttachmentUploadPlugin() {
   return new Plugin({
     key: attachmentUploadPluginKey,
     props: {
-      handleDrop(view, event) {
+      handleDrop(view, event, slice, moved) {
         if (!event.dataTransfer?.files?.length) return false;
-        // Only handle non-image files. Images are handled by the
-        // EncryptedImage plugin.
-        const files = Array.from(event.dataTransfer.files).filter(
-          (f) => !isImageFile(f),
-        );
+        const all = Array.from(event.dataTransfer.files);
+        const images = all.some(isImageFile) && imageUploadPluginKey.get(view.state);
+        const files = all.filter((file) => !(images ? looksLikeImage(file) : isImageFile(file)));
         if (files.length === 0) return false;
 
+        // ProseMirror stops at the first handler that accepts the event.
+        if (images && files.length < all.length) images.props.handleDrop?.call(images, view, event, slice, moved);
         event.preventDefault();
         for (const file of files) {
           if (GEO_DROP_EXT_RE.test(file.name.trim())) {
@@ -80,14 +77,18 @@ export function createAttachmentUploadPlugin() {
         if (!items) return false;
 
         const files: File[] = [];
+        const pictures: File[] = [];
         for (const item of Array.from(items)) {
           if (item.kind === 'file') {
             const file = item.getAsFile();
-            if (file && !isImageFile(file)) files.push(file);
+            if (!file) continue;
+            if (isImageFile(file)) pictures.push(file);
+            else files.push(file);
           }
         }
 
         if (files.length === 0) return false;
+        if (pictures.length && imageUploadPluginKey.get(view.state)) pasteImageFiles(view, pictures);
         event.preventDefault();
         for (const file of files) {
           void handleAttachmentUpload(file, view);

@@ -123,6 +123,8 @@ export interface NewItem {
   folderId: string | null;
   /** An id chosen before the write (a template resolves `{{id}}` first). */
   id?: string;
+  /** A template resolves the creation token before the row exists. */
+  createdAt?: string;
   /** Trackers set in the create write itself. */
   trackers?: Record<string, unknown>;
 }
@@ -134,7 +136,9 @@ export async function makeNewItem(
   then?: { patch: Parameters<typeof updateNote>[1]; mark: NewItemMark },
 ): Promise<LocalNote> {
   const note = await createNote(item.title, item.body, item.tags, item.starred, item.type, item.folderId, {
+    wroteText: then?.mark === 'asked' && !!(item.title.trim() || item.body.trim()),
     ...(item.id ? { id: item.id } : {}),
+    ...(item.createdAt ? { createdAt: item.createdAt } : {}),
     ...(item.trackers ? { trackers: item.trackers } : {}),
   });
   if (then) {

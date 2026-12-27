@@ -55,11 +55,6 @@ export function getStoredThemeMode(space: SpaceView = effectiveThemeSpace()): Th
   return 'auto';
 }
 
-/** Effective mode ('auto' | 'light' | 'dark') for one space, for Settings > Design space cards. */
-export function spaceThemeMode(space: SpaceView): ThemeMode {
-  return getStoredThemeMode(space);
-}
-
 /** The stored mode resolved to something paintable. */
 export function getStoredTheme(space: SpaceView = effectiveThemeSpace()): Theme {
   const mode = getStoredThemeMode(space);
@@ -71,7 +66,7 @@ export function getStoredTheme(space: SpaceView = effectiveThemeSpace()): Theme 
  * Safari / installed-PWA status bar, the Android task switcher card.
  * Values mirror the two metas in index.html.
  */
-const THEME_COLOR: Record<Theme, string> = { light: '#F5F5F5', dark: '#171514' };
+const THEME_COLOR: Record<Theme, string> = { light: '#F1F6FE', dark: '#171514' };
 
 /**
  * Keep `theme-color` in step with the painted theme.
@@ -238,9 +233,7 @@ export function applyThemeModeForSpace(mode: ThemeMode, space: SpaceView): Theme
 }
 
 /** Repaint from the stored preference. Views call this on entry and exit
- *  so a stale paint from a previous view never survives a transition.
- *  (This used to release the marketing page's forced-light pin; the pin
- *  was retired when the landing shipped its washi dark palette.) */
+ *  so a stale paint from a previous view never survives a transition. */
 export function applyStoredTheme(): Theme {
   const resolved = getStoredTheme();
   paintTheme(resolved);

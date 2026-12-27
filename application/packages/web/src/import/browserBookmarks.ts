@@ -44,7 +44,7 @@
  * the local DB is in reach.
  */
 
-import { buildLinkBody, linkDomain, updateLinkBody } from '../linkBody';
+import { bookmarkHttpUrl, buildLinkBody, linkDomain, updateLinkBody } from '../linkBody';
 import { normalizeTag } from '../notesRepo';
 import i18n from '../i18n';
 import { buildFolderTree } from './folderImport';
@@ -148,8 +148,13 @@ export function withBrowserTags(notes: ImportedNote[], keep: boolean): ImportedN
 }
 
 export async function parseBrowserBookmarks(file: File): Promise<ParsedImport> {
+  let confirmBookmarkArchive = false;
   const text = /\.zip$/i.test(file.name)
-    ? await readArchiveEntry(file, 'Bookmarks.html', /\.html?$/i)
+    ? await readArchiveEntry(file, 'Bookmarks.html', /\.html?$/i, {
+      exclude: /^(?:history|reading list|extensions|credit cards|passwords)\.html?$/i,
+      alternateName: 'Bookmarks.htm',
+      onFallback: () => { confirmBookmarkArchive = true; },
+    })
     : await file.text();
   if (!/<A\s[^>]*HREF\s*=/i.test(text) && !/<DL/i.test(text)) {
     throw new Error(msg('notBookmarks'));
@@ -210,15 +215,8 @@ export async function parseBrowserBookmarks(file: File): Promise<ParsedImport> {
     pending = null;
     const attrs = m[3]!;
     const href = attr(attrs, 'HREF') ?? '';
-    if (!/^https?:\/\//i.test(href)) {
-      skippedSchemes++;
-      continue;
-    }
-    try {
-      // Keep the browser's URL as-is (it was reachable there); this parse
-      // only proves it is a URL at all.
-      void new URL(href);
-    } catch {
+    const url = /^https?:\/\//i.test(href) ? bookmarkHttpUrl(href) : null;
+    if (!url) {
       skippedSchemes++;
       continue;
     }
@@ -233,7 +231,7 @@ export async function parseBrowserBookmarks(file: File): Promise<ParsedImport> {
     const keywordTag = !!keyword && (attr(attrs, 'TAGS') ?? '').split(',').some((t) => normalizeTag(t) === normalizeTag(keyword));
     described = {
       title: name,
-      body: buildLinkBody(href, keyword || undefined, keywordTag),
+      body: buildLinkBody(url, keyword || undefined, keywordTag),
       tags: [],
       createdAt: created ?? now,
       updatedAt: created ?? now,
@@ -270,5 +268,6 @@ export async function parseBrowserBookmarks(file: File): Promise<ParsedImport> {
     transforms: [],
     source: 'browser-bookmarks',
     folders,
+    ...(confirmBookmarkArchive ? { confirmBookmarkArchive: true } : {}),
   };
 }

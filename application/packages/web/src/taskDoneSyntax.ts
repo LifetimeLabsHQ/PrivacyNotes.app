@@ -41,7 +41,7 @@ export function taskDoneMarkdown(d: TaskDone): string {
 }
 
 /** The stamp for a task ticked off at `now`, in the device's local time. */
-export function taskDoneNow(now = new Date()): TaskDone {
+export function taskDoneNow(now = new Date()): Required<TaskDone> {
   const hh = String(now.getHours()).padStart(2, '0');
   const mm = String(now.getMinutes()).padStart(2, '0');
   return { day: toLocalIso(now), time: `${hh}:${mm}` };

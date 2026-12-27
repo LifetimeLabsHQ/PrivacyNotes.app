@@ -1,3 +1,4 @@
+import { alpinePage, metadata, originalSite, template, plus } from './alpine/shell.ts';
 import { transformWithOxc, type Plugin } from 'vite';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -54,9 +55,10 @@ const MD_PATH = '/changelog.md';
 /** How many releases are visible before the reader asks for more. */
 const PAGE_SIZE = 25;
 
-type ChangelogItem = { type: 'new' | 'improved' | 'fixed'; text: string; shot?: string | string[]; link?: { phrase: string; href: string } };
+type ChangelogItem = { type: 'new' | 'improved' | 'fixed'; text: string; issues?: number[]; shot?: string | string[]; link?: { phrase: string; href: string } };
 type ChangelogRelease = {
   version: string;
+  slug?: string;
   date: string;
   title: string;
   items: ChangelogItem[];
@@ -93,18 +95,12 @@ function esc(s: string): string {
 }
 
 /**
- * An item's text as HTML, with each "Settings > ..." path drawn as a
- * breadcrumb like the help pages (UI pattern 170). The page is English only.
- * Built once per render; a path that names a label the app no longer has
- * stops there, and stays prose when its first label is gone.
- */
-/**
  * Labels that old items name and the app no longer shows: the changelog
  * tells the past, so a path stays drawn after its label is renamed. Add one
  * when a rename leaves an old item's path as prose.
  */
 const PAST_LABELS = {
-  categories: ['Appearance', 'Journals', 'Date & Language', 'Extension', 'Plugins', 'Date & Time'],
+  categories: ['Images', 'Account', 'Backup', 'CLI', 'Design', 'Downloads', 'Hotkeys', 'ID & Sync', 'Language', 'Phone autofill', 'Security', 'Storage', 'System', 'Transfer', 'Appearance', 'Journals', 'Date & Language', 'Extension', 'Plugins', 'Date & Time'],
   ui: ['Your Phrase', 'Text and layout'],
 };
 
@@ -193,11 +189,11 @@ type ShotMap = Map<string, Shot[]>;
  *  swapped in by CSS so it follows the page's theme toggle as well as the
  *  system setting. Both are lazy, because a hidden lazy image is never
  *  fetched: an eager one would download the copy the reader cannot see. */
-function shotImgs(s: Shot, alt: string): string {
+function shotImgs(s: Shot, alt: string, lightClass = 'sl', darkClass = 'sd'): string {
   const attrs = ' loading="lazy" decoding="async"';
-  const light = `<img class="${s.dark ? 'sl' : ''}" src="${s.src}" width="${css(s.w)}" height="${css(s.h)}" alt="${esc(alt)}"${attrs}>`;
+  const light = `<img class="${s.dark ? lightClass : ''}" src="${s.src}" width="${css(s.w)}" height="${css(s.h)}" alt="${esc(alt)}"${attrs}>`;
   if (!s.dark) return light;
-  return `${light}<img class="sd" src="${s.dark.src}" width="${css(s.dark.w)}" height="${css(s.dark.h)}" alt="${esc(alt)}"${attrs}>`;
+  return `${light}<img class="${darkClass}" src="${s.dark.src}" width="${css(s.dark.w)}" height="${css(s.dark.h)}" alt="${esc(alt)}"${attrs}>`;
 }
 
 /** Shots are captured at 2x, so a picture's CSS size is half its pixels.
@@ -250,7 +246,8 @@ function renderReleases(releases: ChangelogRelease[], shotMap: ShotMap): string 
   let prevMonth: string | null = null;
   return releases
     .map((r, index) => {
-      const shots = shotMap.get(r.version) ?? [];
+      const id = r.slug ?? r.version;
+      const shots = shotMap.get(id) ?? [];
       const items = r.items
         .map((it, i) => {
           const n = shots.findIndex((s) => s.item === i);
@@ -273,9 +270,9 @@ function renderReleases(releases: ChangelogRelease[], shotMap: ShotMap): string 
           : '';
       prevMonth = month;
       const latest = index === 0 ? '<span class="latest">Latest</span>' : '';
-      return `${monthHead}<article class="release" id="v${esc(r.version)}" data-m="${key}" data-s="${esc(haystack(r))}">
+      return `${monthHead}<article class="release" id="v${esc(id)}" data-m="${key}" data-s="${esc(haystack(r))}">
 <div class="meta"><span class="vpill">v${esc(r.version)}</span><div class="date">${fmtDate(r.date)}</div>${latest}</div>
-<div class="body"><div class="rhead"><h3>${esc(r.title)}</h3><button type="button" class="perma tip tip-start" data-v="v${esc(r.version)}" aria-label="Copy link to v${esc(r.version)}" data-tip="Copy link" hidden>${LINK_ICON}</button></div>${gallery}<ul class="items">${items}</ul></div>
+<div class="body"><div class="rhead"><h3>${esc(r.title)}</h3><button type="button" class="perma tip tip-start" data-v="v${esc(id)}" aria-label="Copy link to v${esc(r.version)}" data-tip="Copy link" hidden>${LINK_ICON}</button></div>${gallery}<ul class="items">${items}</ul></div>
 </article>`;
     })
     .join('\n');
@@ -533,7 +530,7 @@ export function renderMd(releases: ChangelogRelease[], shotMap: ShotMap = new Ma
   const oldest = releases[releases.length - 1];
   const body = releases
     .map((r) => {
-      const shots = shotMap.get(r.version) ?? [];
+      const shots = shotMap.get(r.slug ?? r.version) ?? [];
       const items = r.items
         .map((i, n) => {
           const s = shots.find((x) => x.item === n);
@@ -587,8 +584,9 @@ export function renderFeed(releases: ChangelogRelease[], shotMap: ShotMap = new 
     .map((r) => {
       // The page, never a per-release anchor; the guid below keeps each item
       // distinct for feed readers.
+      const id = r.slug ?? r.version;
       const url = `${ORIGIN}/changelog`;
-      const hero = shotMap.get(r.version)?.[0];
+      const hero = shotMap.get(id)?.[0];
       const img = hero ? `<p><img src="${ORIGIN}${hero.src}" width="${css(hero.w)}" height="${css(hero.h)}" alt="${esc(hero.alt)}"></p>` : '';
       const body = `<h3>${esc(r.title)}</h3>${img}<ul>${r.items
         .map((i) => `<li><strong>${LABEL[i.type]}</strong> ${withLink(esc(i.text), i)}</li>`)
@@ -596,7 +594,7 @@ export function renderFeed(releases: ChangelogRelease[], shotMap: ShotMap = new 
       return `<item>
 <title>${esc(`v${r.version} - ${r.title}`)}</title>
 <link>${url}</link>
-<guid isPermaLink="false">privacynotes-v${esc(r.version)}</guid>
+<guid isPermaLink="false">privacynotes-v${esc(id)}</guid>
 <pubDate>${rfc822(r.date)}</pubDate>
 <description>${esc(body)}</description>
 </item>`;
@@ -616,6 +614,53 @@ ${items}
 </rss>`;
 }
 
+function alpineChangelog(releases: ChangelogRelease[], shots: ShotMap) {
+  const vocab = loadPathVocab(path.resolve(__dirname, 'src'), 'en', PAST_LABELS);
+  const months: string[] = [];
+  const rail: string[] = [];
+  const timeline: string[] = [];
+  const calendar = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>';
+  const zoom = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5M9 20H4v-5"/></svg>';
+  const groups = new Map<string, ChangelogRelease[]>();
+  for (const release of releases) {
+    const key = monthKey(release.date);
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key)!.push(release);
+  }
+  for (const [key, group] of groups) {
+    const label = fmtMonth(group[0].date);
+    months.push(`<option value="m-${key}">${label}</option>`);
+    rail.push(`<a href="#m-${key}">${calendar}${label}<span>${group.length}</span></a>`);
+    const entries = group.map(release => {
+      const { version, date, title, items } = release;
+      const id = release.slug ?? version;
+      const when = fmtDate(date);
+      const latest = release === releases[0] ? '<span class="latest">Latest</span>' : '';
+      const changes = items.map((item, index) => {
+        const issues = (item.issues ?? []).map(n => ` <a class="issue" href="${ISSUES_URL}/${n}" target="_blank" rel="noopener noreferrer">#${n}</a>`).join('');
+        const pictures = (shots.get(id) ?? []).filter(s => s.item === index);
+        const images = pictures.map(s => `<a href="${s.src}" data-zoom="v${version} · ${esc(title)}">${shotImgs(s, s.alt, 'app-light', 'app-dark')}${zoom}</a>`);
+        const gallery = images.length ? `<div class="screens">${images.join('')}</div>` : '';
+        const query = esc([item.text, title, 'v' + version, when, ...(item.issues ?? []).map(n => '#' + n)].join(' '));
+        return `<li data-q="${query}" data-k="${item.type}${images.length ? ' shots' : ''}">
+          <span class="kind ${item.type}">${LABEL[item.type]}</span><div>${itemHtml(item, vocab)}${issues}${gallery}</div></li>`;
+      }).join('');
+      return `<article class="release" id="v${esc(id)}" data-group><div class="when">
+        <a class="version" href="#v${esc(id)}">v${version}</a><time datetime="${date}">${when}</time>${latest}
+        <button type="button" class="copybtn" data-copy="${ORIGIN}/changelog#v${esc(id)}" hidden>${LINK_ICON}<span aria-live="polite">Copy link</span></button></div>
+        <h2>${esc(title)}</h2><ul class="items">${changes}</ul></article>`;
+    }).join('\n');
+    timeline.push(timeline.length
+      ? `<details class="month" data-month data-group id="m-${key}"><summary>${label}<span>${group.length} releases</span>${plus}</summary>${entries}</details>`
+      : `<div id="m-${key}" data-group>${entries}</div>`);
+  }
+  const head = metadata('/changelog', 'Changelog - PrivacyNotes', `Browse ${releases.length} releases with screenshots, new features, improvements and fixes.`);
+  return alpinePage('/changelog', 'library', head + `
+    <link rel="alternate" type="application/rss+xml" title="PrivacyNotes changelog" href="${FEED_PATH}">
+    <link rel="alternate" type="text/markdown" href="${ORIGIN}${MD_PATH}">`,
+    template('changelog', { months: months.join(''), rail: rail.join(''), timeline: timeline.join('\n') }), MENU_PATH_CSS);
+}
+
 export function changelogPagePlugin(): Plugin {
   return {
     name: 'emit-changelog-page',
@@ -626,7 +671,7 @@ export function changelogPagePlugin(): Plugin {
       this.emitFile({
         type: 'asset',
         fileName: 'changelog/index.html',
-        source: renderHtml(releases, byVersion),
+        source: alpineChangelog(releases, byVersion),
       });
       this.emitFile({
         type: 'asset',
@@ -667,7 +712,7 @@ export function changelogPagePlugin(): Plugin {
             return;
           }
           res.setHeader('Content-Type', 'text/html; charset=utf-8');
-          res.end(renderHtml(releases, shots));
+          res.end(originalSite(req) ? renderHtml(releases, shots) : alpineChangelog(releases, shots));
         } catch (err) {
           next(err);
         }

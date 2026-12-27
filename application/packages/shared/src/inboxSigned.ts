@@ -10,7 +10,7 @@ import { sha256 } from '@noble/hashes/sha2.js';
 import { concatBytes as concat, randomBytes } from '@noble/hashes/utils.js';
 import { xchacha20poly1305 } from '@noble/ciphers/chacha.js';
 import { ml_kem768 } from '@noble/post-quantum/ml-kem.js';
-import { base64ToBytes, bytesToBase64, bytesToHex } from './crypto.js';
+import { base64ToBytes, bytesToBase64, bytesToHex, hexToBytes } from './crypto.js';
 import { SIGNED_INBOX_VERSION, type InboxContext } from './extension.js';
 
 const utf8 = new TextEncoder();
@@ -153,9 +153,7 @@ export function sealInboxSigned(
 
 function hexId(keyId: string): Uint8Array {
   if (!/^[0-9a-f]{32}$/.test(keyId)) throw new Error('a sender key id is 32 hex characters');
-  const out = new Uint8Array(KEY_ID_BYTES);
-  for (let i = 0; i < KEY_ID_BYTES; i++) out[i] = parseInt(keyId.slice(i * 2, i * 2 + 2), 16);
-  return out;
+  return hexToBytes(keyId);
 }
 
 /** The reader's secret keys of one epoch. */

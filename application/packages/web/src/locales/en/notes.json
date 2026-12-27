@@ -45,6 +45,7 @@
   "vaultNew": {
     "ariaLabel": "New vault item",
     "sshKey": "SSH key",
+    "custom": "Custom",
     "generator": "Generator"
   },
   "totpAttach": {
@@ -89,18 +90,31 @@
     "bookmark": "Bookmark",
     "clipPage": "Clip page",
     "contact": "Contact",
-    "event": "Event"
+    "event": "Event",
+    "moreVaultItems": "More Vault items",
+    "moreCanvases": "More canvases",
+    "vaultItemsTitle": "Vault items",
+    "canvasesTitle": "Canvases"
   },
   "vaultFilter": {
+    "ratingFailed": "Some passwords could not be checked.",
+    "ratingPending": "Checking password strength",
+    "expiring": "Expiring soon",
+    "http": "HTTP websites",
+    "noCode": "No code or passkey saved here",
     "label": "Filter Vault by type",
     "all": "All",
     "logins": "Logins",
     "passkeys": "Passkeys",
+    "totp": "2FA codes",
     "cards": "Cards",
     "personas": "Personas",
     "identities": "Identities",
     "keys": "Keys",
     "wifi": "Wi-Fi networks",
+    "custom": "Custom items",
+    "softwareLicenses": "Software licenses",
+    "healthChecks": "Health checks",
     "weak": "Weak passwords",
     "leaked": "Leaked passwords",
     "reused": "Reused passwords"
@@ -117,6 +131,9 @@
     "autoDelete": "Auto-delete after 30 days",
     "replacedTitle": "Copies of deleted notes"
   },
+  "smartViews": {
+    "title": "Smart Views"
+  },
   "search": {
     "sortOptions": "Sort and view options",
     "placeholderAll": "Search everything…",
@@ -129,7 +146,31 @@
     "placeholderEvents": "Search events…",
     "placeholderDrawings": "Search canvas…",
     "resultCount_one": "{{formatted}} result",
-    "resultCount_other": "{{formatted}} results"
+    "resultCount_other": "{{formatted}} results",
+    "clearFilter": "Clear the {{filter}} filter",
+    "closeMatches": "Showing close matches for “{{words}}”",
+    "modeLabel": "Search mode",
+    "modeSmart": "Smart",
+    "modeExact": "Exact",
+    "matchedByMeaning": "Matched by meaning",
+    "filters": "Filters",
+    "saveView": "Save view",
+    "editView": "Edit view",
+    "replaceAcross": "Replace across notes",
+    "files": {
+      "title": "Search inside files",
+      "saveFailed": "Could not save your file search preference. Try again.",
+      "clearFailed": "Could not delete the file index. Turn file search on and off to try again.",
+      "desc": "Search PDFs stored on this device and text you extract from pictures and recordings while this is on. The search index is encrypted on this device. It skips Vault items, PIN-protected notes and protected sections. Turning this off deletes the index.",
+      "reading": "Reading PDF {{current}} of {{total}}",
+      "searchable_one": "{{count}} file searchable",
+      "searchable_other": "{{count}} files searchable",
+      "none": "No searchable files on this device yet",
+      "pdfPage": "PDF · p. {{page}}",
+      "ocr": "OCR · {{name}}",
+      "ocrPicture": "OCR · picture",
+      "transcript": "Transcript · {{name}}"
+    }
   },
   "selection": {
     "countOf": "{{selected}} of {{total}} selected",
@@ -187,6 +228,7 @@
     "lists_other": "Lists",
     "tasks_one": "Task",
     "tasks_other": "Tasks",
+    "openTotal": "open in total",
     "today": "Today"
   },
   "toast": {
@@ -194,8 +236,8 @@
     "imageError": "Image error: {{error}}",
     "uploadFailedFor": "Upload failed for \"{{filename}}\": {{error}}",
     "uploadsHeld": "You reached today's upload limit. Your pictures and files are safe on this device and upload after {{time}}.",
-    "importedSyncing_one": "Imported {{count}} note. Syncing…",
-    "importedSyncing_other": "Imported {{count}} notes. Syncing…",
+    "importedSyncing_one": "Imported {{count}} item.",
+    "importedSyncing_other": "Imported {{count}} items.",
     "addedTag_one": "Added #{{tag}} to {{count}} item",
     "addedTag_other": "Added #{{tag}} to {{count}} items",
     "restoreSummary": "Restored. {{added}} added, {{updated}} updated, {{unchanged}} already up to date."
@@ -217,12 +259,14 @@
       "partial": "Part of your crypto payment arrived. Send the rest on the payment page before the link expires.",
       "ended": "Your crypto payment link expired before a full payment arrived.",
       "paid": "Your crypto payment is confirmed. Pro is on.",
+      "seatWaiting": "Waiting for your crypto seat payment. Your seats activate when it confirms.",
+      "seatSeen": "Crypto seat payment seen. Your seats activate when the network confirms it, usually within an hour for Bitcoin.",
+      "seatPaid": "Your crypto seat payment is confirmed. Your new seats are ready in Settings > Account & sync.",
       "openPayment": "Payment page"
     },
     "snapshotPaused": "Note history is paused. Your Pro plan looks inactive. New edits won't be snapshotted until Pro is restored.",
     "restorePro": "Restore Pro",
-    "storagePastDue": "Your storage subscription payment failed. Update your card in Paddle to avoid losing extra capacity.",
-    "updateCard": "Update card"
+    "storagePastDue": "Your storage payment is past due. Update your payment method to keep the extra space."
   },
   "sidebar": {
     "collapse": "Collapse sidebar"
@@ -247,6 +291,7 @@
     "selectFile": "Select a file to preview",
     "uploadFiles": "Or upload new files to your encrypted vault.",
     "selectNote": "Select a note or create a new one.",
+    "selectVaultItem": "Select an item or choose {{action}} to add a login, card, or key.",
     "selectMarkdown": "Open a Markdown file to read it here."
   },
   "zen": {
@@ -265,6 +310,8 @@
   },
   "editor": {
     "backToList": "Back to notes list",
+    "navigationHistory": "Navigation history",
+    "removeVisit": "Remove this visit",
     "pageNumber": "Page {{value}}",
     "backToGrid": "Back to grid",
     "closeSide": "Close side",
@@ -274,6 +321,7 @@
     "titlePlaceholderIdentity": "e.g. Personal",
     "titlePlaceholderWifi": "e.g. Home Wi-Fi",
     "titlePlaceholderPersona": "e.g. Shopping",
+    "titlePlaceholderLicense": "App or software name",
     "unlocked": "Unlocked",
     "lock": "Lock",
     "lockNow": "Lock now",
@@ -295,7 +343,9 @@
     "footerMore": "View options",
     "footerDivider": "Divider line",
     "footerAlwaysShow": "Always show",
+    "listTotals": "List totals",
     "charCount": "Character count",
+    "taskProgress": "Task progress",
     "undo": "Undo",
     "redo": "Redo",
     "hide": "Hide",
@@ -326,6 +376,7 @@
     "printTitle": "Print / Save as PDF",
     "burnTitle": "Share & Burn After Reading",
     "burnDesc": "One-time link that self-destructs.",
+    "drawingPngLimit": "PNG allows up to {{size}} px per side. Choose SVG for full size.",
     "drawingExportBackground": "Include background",
     "drawingExportDarkMode": "Dark colors",
     "formatJson": "JSON"
@@ -406,6 +457,10 @@
   "personaTrash_other": "{{name}} is used by {{count}} logins: {{logins}}. They keep all their details; only the links are removed. Restore {{name}} from Trash and the links come back.",
   "personaTrashMore": "{{count}} more",
   "bulkTrash": {
+    "checked_one": "Delete <highlight>{{count}} checked item</highlight>? Move it to the trash to restore it later, or delete it forever.",
+    "checked_other": "Delete <highlight>{{count}} checked items</highlight>? Move them to the trash to restore them later, or delete them forever.",
+    "hidden_one": "{{count}} checked item is outside the current filter.",
+    "hidden_other": "{{count}} checked items are outside the current filter.",
     "body_one": "Delete <highlight>{{count}} item</highlight>? Move it to the trash to restore it later, or delete it forever.",
     "body_other": "Delete <highlight>{{count}} items</highlight>? Move them to the trash to restore them later, or delete them forever.",
     "confirm": "Move to Trash",
@@ -424,6 +479,7 @@
   },
   "tagConfirm": {
     "mergeTitle": "Merge tags",
+    "exactSpelling": "Several tags match. Type the tag exactly as it appears in the sidebar.",
     "mergeConfirm": "Merge",
     "mergeBody_one": "Tag <highlight>“{{targetTag}}”</highlight> already exists. Merge <highlight>{{count}} note</highlight> currently tagged “{{tag}}” into it?",
     "mergeBody_other": "Tag <highlight>“{{targetTag}}”</highlight> already exists. Merge <highlight>{{count}} notes</highlight> currently tagged “{{tag}}” into it?",
@@ -464,7 +520,7 @@
     "relatedMention": "Mentions {{name}}",
     "meaningDoor": "Smart connections: find notes with the same meaning, with offline AI",
     "meaningDoorNo": "Don't show again",
-    "meaningDoorHidden": "Hidden in all notes. Smart connections stays in Settings > Downloads > Plugins.",
+    "meaningDoorHidden": "Hidden in all notes. Smart connections stays in Settings > Apps & plugins > Manage plugins.",
     "hideSuggestions": "Hide suggested connections",
     "notRelated": "Not related",
     "notRelatedDone": "Not suggested anymore",
@@ -594,7 +650,7 @@
     "to": "To",
     "saveAsNote": "Save as new note",
     "needPair": "Download {{language}} · {{size}}",
-    "noModel": "This language cannot be translated yet.",
+    "noModel": "Translation is not available for this language.",
     "nothing": "This note has no words to translate.",
     "turnOn": "Turn on {{language}}",
     "failed": "Could not translate this note. Try again.",
@@ -699,6 +755,7 @@
     "dismissedToast": "Hidden suggestion between “{{source}}” and “{{target}}”",
     "showMoreRows": "Show {{count}} more",
     "townsLoadFailed": "Could not load offline town list.",
+    "placesMapFailed": "Could not load the map. Check your connection and try again.",
     "lockLayout": "Lock layout",
     "unlockLayout": "Unlock layout",
     "layoutLocked": "Locked",

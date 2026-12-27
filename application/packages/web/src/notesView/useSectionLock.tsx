@@ -1,7 +1,8 @@
 import type { View } from '../views';
-import { useState, useEffect, type RefObject } from 'react';
+import { useCallback, useState, useEffect, type RefObject } from 'react';
 import { type SectionState, inSection, type SectionLockControls, isProtectableView } from '../sectionLock';
 import { relockView, hasPin, clearViewRelock } from '../pin';
+import { wipeVim } from '../vim/vimWipe';
 import { viewRows } from '../viewRows';
 import type { ContextMenuItem, useContextMenu } from '../ContextMenu';
 import { Shield, LockSimple, LockSimpleOpen, Trash } from '../icons';
@@ -43,8 +44,10 @@ export function useSectionLock(args: {
   /** The section whose protection is coming off: its pane shows the gate in
    *  its remove form until the PIN passes or the person backs out. */
   const [sectionRemove, setSectionRemove] = useState<View | null>(null);
-  const sectionState = (v: View): SectionState =>
-    !protectedViews.includes(v) ? 'none' : shutViews.has(v) ? 'shut' : 'open';
+  const sectionState = useCallback(
+    (v: View): SectionState => (!protectedViews.includes(v) ? 'none' : shutViews.has(v) ? 'shut' : 'open'),
+    [protectedViews, shutViews],
+  );
   /** Shut one section now, the twin of Lock on a protected note. */
   const lockSection = (v: View) => {
     flushEditingBodyRef.current();
@@ -52,6 +55,7 @@ export function useSectionLock(args: {
     const open = selectedId ? allNotes.find((n) => n.id === selectedId) : undefined;
     if (open && inSection(open, [v])) setSelectedId(null);
     relockView(v);
+    wipeVim();
     setPinUnlockVersion((n) => n + 1);
   };
   const protectSection = (v: View) => {

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import { EDGE_START_PX, OPEN_DISTANCE_PX, SWIPE_DOMINANCE } from './useEdgeSwipe';
 import { hasOpenOverlay } from './useEscapeToClose';
 import { swallowNextTouchClick } from './usePopoverPosition';
@@ -8,6 +8,24 @@ import { swallowNextTouchClick } from './usePopoverPosition';
  * its arrows: the wheel and a finger's swipe. Both go through the host's own
  * step, so the title and Show today follow as for an arrow.
  */
+
+/** Only a new Today press should move a month the user can scroll by hand. */
+export function useMonthToday(gridRef: React.RefObject<HTMLElement | null>, todaySignal?: number) {
+  const lastTodaySignal = useRef(todaySignal);
+  useLayoutEffect(() => {
+    if (lastTodaySignal.current === todaySignal) return;
+    lastTodaySignal.current = todaySignal;
+    const grid = gridRef.current;
+    const cell = grid?.querySelector('[data-cell][aria-current="date"]');
+    if (!grid || !cell) return;
+    // The sticky weekday row covers the top of a scrolled month.
+    const top = grid.firstElementChild!.getBoundingClientRect().bottom;
+    const bottom = grid.getBoundingClientRect().bottom;
+    const row = cell.getBoundingClientRect();
+    if (row.top < top || row.height > bottom - top) grid.scrollTop += row.top - top;
+    else if (row.bottom > bottom) grid.scrollTop += row.bottom - bottom;
+  }, [gridRef, todaySignal]);
+}
 
 // One wheel turn is one step. A trackpad flick sends a long run of small
 // deltas; the run must add up to a step, and after a step the rest of the run

@@ -1,6 +1,8 @@
+import { timeLabel } from './timeLabel';
 import { TOUCH_TARGET } from './touchTarget';
 import { useEffect, useRef, useState, useSyncExternalStore, type ComponentProps, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { ResultText } from './search/Highlights';
 import { useTranslation } from 'react-i18next';
 import { ArrowsOutSimple, BellSimple, Calendar, Gift, Globe, Heartbeat, Repeat } from './icons';
 import { MoodMark } from './moodMark';
@@ -137,12 +139,7 @@ function DayPanel({ day, handlers, wellness, onDone, onFold, inline = false }: {
   );
 }
 
-/** A time of day ("15:00") as the clock setting writes it. */
-export function timeLabel(day: string, time: string): string {
-  const d = dayAtNoon(day);
-  d.setHours(Number(time.slice(0, 2)), Number(time.slice(3, 5)), 0, 0);
-  return formatInstant(d, 'time');
-}
+export { timeLabel };
 
 /** The single clock time a multi-day timed event shows on its first or last
  *  day, or null on middle / all-day spans. */
@@ -273,7 +270,7 @@ export function CalendarItemRow({ entry, day, mixed, onOpen, onMenu, onKeyDown, 
               <span data-slot="icon" className="shrink-0 inline-flex mt-[3px]">
                 {icon}
               </span>
-              <span data-slot="title" dir="auto" className="min-w-0 line-clamp-2 break-words font-medium">{title}</span>
+              <span data-slot="title" dir="auto" className="min-w-0 line-clamp-2 break-words font-medium"><ResultText text={title} /></span>
               {marks && <span className="hidden @min-[270px]/agenda:inline-flex ms-0.5 mt-[3px]">{marks}</span>}
             </span>
             {(entry.span || entry.time || marks) && (
@@ -350,14 +347,15 @@ export function DayChooser({ day, entries, onOpen, onFold, bare = false, inline 
 }
 
 const SIZE_KEY = 'privacynotes.journalCalendar';
-/** A device-local switch, on by default: its key holds '0' while it is off. */
-function deviceSwitch(key: string): [() => boolean, (on: boolean) => void, () => boolean] {
+/** Store only the non-default choice so resetting the device restores the default. */
+function deviceSwitch(key: string, defaultOn = true): [() => boolean, (on: boolean) => void, () => boolean] {
   const listeners = new Set<() => void>();
   const read = (): boolean => {
     try {
-      return localStorage.getItem(key) !== '0';
+      const value = localStorage.getItem(key);
+      return defaultOn ? value !== '0' : value === '1';
     } catch {
-      return true;
+      return defaultOn;
     }
   };
   const subscribe = (l: () => void) => {
@@ -366,8 +364,8 @@ function deviceSwitch(key: string): [() => boolean, (on: boolean) => void, () =>
   };
   const set = (on: boolean): void => {
     try {
-      if (on) localStorage.removeItem(key);
-      else localStorage.setItem(key, '0');
+      if (on === defaultOn) localStorage.removeItem(key);
+      else localStorage.setItem(key, on ? '1' : '0');
     } catch {
       // Storage refused (a private window): the switch keeps its default.
     }
@@ -383,34 +381,7 @@ export const [useJournalCalendarShown, setJournalCalendarShown, getJournalCalend
 /** Whether the Journals calendar shows moods instead of dots. Off by default,
  *  device-local like the calendar switch above it; nothing turns it on by
  *  itself. The key holds '1' while it is on. */
-const moodLook = (() => {
-  const key = 'privacynotes.journalCalendarMood';
-  const listeners = new Set<() => void>();
-  const read = (): boolean => {
-    try {
-      return localStorage.getItem(key) === '1';
-    } catch {
-      return false;
-    }
-  };
-  const subscribe = (l: () => void) => {
-    listeners.add(l);
-    return () => { listeners.delete(l); };
-  };
-  const set = (on: boolean): void => {
-    try {
-      if (on) localStorage.setItem(key, '1');
-      else localStorage.removeItem(key);
-    } catch {
-      // Storage refused (a private window): the switch keeps its default.
-    }
-    listeners.forEach((l) => l());
-  };
-  return { use: () => useSyncExternalStore(subscribe, read), set, read };
-})();
-export const useJournalCalendarMood = moodLook.use;
-export const setJournalCalendarMood = moodLook.set;
-export const getJournalCalendarMood = moodLook.read;
+export const [useJournalCalendarMood, setJournalCalendarMood, getJournalCalendarMood] = deviceSwitch('privacynotes.journalCalendarMood', false);
 
 /** Week or month, as this device last chose. Every screen starts on the
  *  week, so the list keeps its room. Device-local, like the screen it is about. */

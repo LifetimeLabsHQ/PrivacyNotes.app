@@ -7,7 +7,7 @@ import { base64ToBytes, bytesToBase64, decryptJsonAad, encryptJsonAad } from '@n
 import { db } from '../db';
 import { isDemoMode } from '../demo';
 import { localDataKeyCopy } from '../localKey';
-import { currentKeyEpoch, epochMarker, epochOf, openWithRing } from '../keyRing';
+import { currentKeyEpoch, epochMarker, epochOf, openWithRingAt } from '../keyRing';
 import { PUBKEY_OWNER_KEY } from '../authStorage';
 import { BRIDGE_LOG_WRITE_SHARE, BRIDGE_MAX_LOG_ENTRIES, BRIDGE_REV_RETENTION_MS } from './bridgeLimits';
 import { BRIDGE_LOG_KEY, BRIDGE_REVS_KEY, BRIDGE_SETTINGS_KEY } from './bridgeKeys';
@@ -76,9 +76,7 @@ function openEnvelope<T>(kvKey: BridgeKvKey, account: string, raw: unknown): { v
     const ct = base64ToBytes(parsed.ct);
     const n = base64ToBytes(parsed.n);
     const aad = bridgeAad(kvKey, account);
-    const recordEpoch = epochOf(parsed);
-    const value = openWithRing('local', key, (k) => decryptJsonAad<T>(ct, n, k, aad), recordEpoch);
-    return { value, epoch: recordEpoch };
+    return openWithRingAt('local', key, (k) => decryptJsonAad<T>(ct, n, k, aad), epochOf(parsed.e));
   } catch {
     return null;
   } finally {

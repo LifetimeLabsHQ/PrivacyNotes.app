@@ -13,8 +13,7 @@ pub const RESTORE_MAX_FOR: Duration = Duration::from_secs(2 * 60 * 60);
 /// How long before that cap the app asks, in the restore's own window, whether to go on.
 pub const RESTORE_ASK_BEFORE: Duration = Duration::from_secs(5 * 60);
 
-/// A restore's secret: written over with zeros when it goes, and never
-/// printed, copied to the file or sealed.
+/// Temporary restore and request buffers share the same wipe on drop.
 pub struct Zeroing(pub(super) Vec<u8>);
 
 #[cfg(test)]
@@ -26,6 +25,14 @@ thread_local! {
 impl Zeroing {
     pub fn new(text: String) -> Zeroing {
         Zeroing(text.into_bytes())
+    }
+
+    pub fn bytes(bytes: Vec<u8>) -> Self {
+        Self(bytes)
+    }
+
+    pub fn as_bytes(&self) -> &[u8] {
+        &self.0
     }
 
     pub fn as_str(&self) -> &str {
@@ -115,7 +122,7 @@ fn checked_restore_secret(target: &Target, typed: Zeroing) -> Result<Zeroing, &'
 
 /// How long ago a moment was, by the clock that says more: the monotonic one, or the wall clock, which
 /// also counts the time a machine slept. A wall clock that was set back counts nothing.
-fn elapsed(now: Instant, now_ms: u64, then: Instant, then_ms: u64) -> Duration {
+pub(super) fn elapsed(now: Instant, now_ms: u64, then: Instant, then_ms: u64) -> Duration {
     now.saturating_duration_since(then).max(Duration::from_millis(now_ms.saturating_sub(then_ms)))
 }
 
@@ -248,12 +255,17 @@ impl Flow {
     /// first, whatever the command is, so its secret never waits for a read of the restore to go.
     pub fn at<T>(&mut self, now: Instant, now_ms: u64, work: impl FnOnce(&mut Flow) -> T) -> T {
         self.restore_expire(now, now_ms);
+        self.live_pending(now, now_ms);
         work(self)
     }
 
     /// Whether a restore's session is held.
     pub fn restoring(&self) -> bool {
         self.restore.is_some()
+    }
+
+    pub fn restore_active(&self, prepared: &RestorePrepared) -> bool {
+        self.restore.as_ref().is_some_and(|r| r.id == prepared.id)
     }
 
     /// The top level named a next page in its answer to `prepared`: the handle the page gets for it.
@@ -272,11 +284,10 @@ impl Flow {
     /// One read of the restore that holds `token`. `time-up` for the page whose restore ran to its cap.
     pub fn restore_prepare(&mut self, token: &str, op: &RestoreOp, now: Instant, now_ms: u64) -> Result<RestorePrepared, &'static str> {
         self.restore_expire(now, now_ms);
-        if !self.restore.as_ref().is_some_and(|r| same_token(&r.token, token)) {
+        let Some(session) = self.restore.as_mut().filter(|r| same_token(&r.token, token)) else {
             // The page whose restore ran to its two hours is told so; every other page holds no session.
             return Err(if self.restore_capped.as_deref().is_some_and(|t| same_token(t, token)) { "time-up" } else { "no-session" });
-        }
-        let session = self.restore.as_mut().filter(|r| same_token(&r.token, token)).ok_or("no-session")?;
+        };
         // A next page of the top level is asked for by the session's own handle, never by a token of the page's.
         let mapped;
         let op = match op {
@@ -299,7 +310,7 @@ impl Flow {
     pub fn restore_settle(&mut self, prepared: &RestorePrepared, verdict: Verdict) {
         // A secret the storage refused goes out with no second request (rule 15's stop): the session ends,
         // and the person types it again in a new window. Nothing is saved on a pass.
-        if verdict == Verdict::Refused && self.restore.as_ref().is_some_and(|r| r.id == prepared.id) {
+        if verdict == Verdict::Refused && self.restore_active(prepared) {
             self.restore = None;
         }
     }

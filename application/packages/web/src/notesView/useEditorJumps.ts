@@ -1,7 +1,13 @@
 import { useState, useEffect, useRef, type RefObject } from 'react';
 import { searchSeedCandidates, searchBodyTerms } from '../search';
+import { positiveSearchText, useLazySearchVersion } from '../search/lazySearch';
+import { meaningSearch } from '../onDeviceAi';
+import { attachmentSearch } from '../search/attachmentSearch';
+import { jumpSource } from '../search/searchMode';
 import { hasStructuredBody } from '../notesViewUtils';
+import type { SourceTask } from '../tasks/extract';
 import type { EditorHandle } from '../Editor';
+import type { MarkdownSourceHandle } from '../MarkdownSourceEditor';
 import type { TFunction } from 'i18next';
 import type { LocalNote } from '../db';
 import type { useShellState } from './useShellState';
@@ -20,6 +26,18 @@ export function useEditorJumps(args: {
 }) {
   const { shell, editorRef, t, notes, isNoteLockedRef, gatedIdsKey } = args;
   const { selectedId, flashToast, pinUnlockVersion, deferredSearch, selectedTag } = shell;
+  const [pendingTask, setPendingTask] = useState<SourceTask | null>(null);
+  useEffect(() => {
+    if (!pendingTask) return;
+    if (selectedId === pendingTask.owner.id) {
+      if (isNoteLockedRef.current(pendingTask.owner)) return;
+      const handle = editorRef.current ?? jumpSource.current;
+      if (!handle) return;
+      handle.scrollToTask(pendingTask);
+    }
+    setPendingTask(null);
+  }, [pendingTask, selectedId, pinUnlockVersion, editorRef, isNoteLockedRef]);
+
   // Jump-to-file: set when a file row is clicked in the Files pillar; once
   // the target note's editor is mounted, scroll to the attachment/image and
   // flash it. State (not a ref) so the effect below re-runs when a new target
@@ -69,14 +87,37 @@ export function useEditorJumps(args: {
   // opens on "growth"). A title-only or tag-only hit seeds nothing. An emptied
   // query closes the bar the search opened and no other.
   const [searchJumpNudge, setSearchJumpNudge] = useState(0);
-  const [pendingSearchTerm, setPendingSearchTerm] = useState<{ noteId: string; candidates: string[]; exactTag?: boolean } | null>(null);
+  const [pendingSearchTerm, setPendingSearchTerm] = useState<{ noteId: string; candidates: string[]; exactTag?: boolean; jump?: (to: EditorHandle | MarkdownSourceHandle) => void } | null>(null);
   const latestNotesForJumpRef = useRef(notes);
   latestNotesForJumpRef.current = notes;
+  // A structured query seeds only its words to find ("tag:work encryption"
+  // seeds "encryption"), never an operator or a negated word, and none until
+  // its engine has loaded. A misspelled word holds nothing, so seeds nothing.
+  const lazySearchVersion = useLazySearchVersion();
+  // The Markdown source view has no rich editor, and a passage jump opens its bar too.
+  const clearSearchHighlights = () => {
+    editorRef.current?.clearSearchHighlight();
+    jumpSource.current?.clearSearchHighlight();
+  };
   useEffect(() => {
     if (deferredSearch.trim()) {
+      const words = positiveSearchText(deferredSearch);
       if (!selectedId) return;
-      const candidates = searchSeedCandidates(deferredSearch, searchBodyTerms(deferredSearch, selectedId));
-      if (candidates.length > 0) setPendingSearchTerm({ noteId: selectedId, candidates });
+      const uuid = attachmentSearch()?.fileTarget(selectedId, deferredSearch);
+      if (uuid) {
+        clearSearchHighlights();
+        setPendingFileScroll({ noteId: selectedId, uuid });
+        return;
+      }
+      // No words to find in this note (an operator-only query, or none it
+      // holds): an earlier query's highlight closes rather than lingers.
+      const candidates = words.trim() ? searchSeedCandidates(words, searchBodyTerms(words, selectedId)) : [];
+      // A note smart search found by meaning alone holds none of the words (a
+      // word match never has a jump): it opens at the passage that matched
+      // (search/meaningMerge.tsx).
+      const jump = meaningSearch()?.jumpOf(selectedId);
+      if (candidates.length > 0 || jump) setPendingSearchTerm({ noteId: selectedId, candidates, jump });
+      else clearSearchHighlights();
       return;
     }
     if (selectedTag && selectedTag !== '__untagged__' && selectedId) {
@@ -89,8 +130,8 @@ export function useEditorJumps(args: {
         return;
       }
     }
-    editorRef.current?.clearSearchHighlight();
-  }, [deferredSearch, selectedTag, selectedId, searchJumpNudge, gatedIdsKey]);
+    clearSearchHighlights();
+  }, [deferredSearch, selectedTag, selectedId, searchJumpNudge, gatedIdsKey, lazySearchVersion]);
   // The hand-off waits for the editor the way the file jump does: state, not
   // a ref, so a PIN gate or a mid-switch re-runs it once the editor exists.
   // Both clears are guarded: when a query moves the selection, the effect
@@ -103,10 +144,13 @@ export function useEditorJumps(args: {
       retire();
       return;
     }
-    const handle = editorRef.current;
+    // A passage jump lands in the Markdown source view too, which has no rich editor.
+    const { jump } = pendingSearchTerm;
+    const handle = editorRef.current ?? (jump && jumpSource.current);
     if (!handle) return;
-    handle.highlightSearch(pendingSearchTerm.candidates, pendingSearchTerm.exactTag ? { exactTag: true } : undefined);
+    if (jump) jump(handle);
+    else handle.highlightSearch(pendingSearchTerm.candidates, pendingSearchTerm.exactTag ? { exactTag: true } : undefined);
     retire();
   }, [pendingSearchTerm, selectedId, pinUnlockVersion]);
-  return { setPendingFileScroll, setPendingHeading, setSearchJumpNudge };
+  return { setPendingFileScroll, setPendingHeading, setPendingTask, setSearchJumpNudge };
 }

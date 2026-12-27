@@ -4,6 +4,7 @@
  * row here, unsealed (ids and nonces are server-known); a forced sign-out keeps it.
  */
 import { db } from './db';
+import { heldTombstones } from './massDelete';
 
 /** The `db.kv` key of the list. */
 export const UNOPENED_ROWS_KEY = 'unopenedRows';
@@ -45,6 +46,15 @@ export async function listUnopenedRows(): Promise<UnopenedRow[]> {
   return parse((await db.kv.get(UNOPENED_ROWS_KEY))?.value);
 }
 
+// Pull skips dirty rows. Only a sweep that verifies their server versions
+// can reclaim unrelated files while a write is waiting for space.
+// Tests: scenarios-blobgc.test.ts and ownStorageCleanup.test.ts.
+export async function canInspectNoteRefs(pubkey: string, checkDirty?: () => Promise<boolean>): Promise<boolean> {
+  if ((await listUnopenedRows()).length || heldTombstones(pubkey).length) return false;
+  if (!(await db.notes.where('dirty').anyOf(1, 2).limit(1).count())) return true;
+  return checkDirty ? checkDirty() : false;
+}
+
 /** The note ids on the list. Reads no sealed value, so a forced sign-out can
  *  call it after the local key is gone. */
 export async function unopenedRowIds(): Promise<string[]> {
@@ -73,12 +83,14 @@ export async function forgetUnopenedRows(ids: Iterable<string>): Promise<void> {
 export async function recordUnopenedRows(
   update: { failed: Array<{ id: string; nonce: string }>; settled: Iterable<string> },
   now: Date = new Date(),
+  current = () => true,
 ): Promise<void> {
   const settled = new Set(update.settled);
   if (update.failed.length === 0 && settled.size === 0) return;
   const held = update.failed.length > 0 ? await db.notes.bulkGet(update.failed.map((r) => r.id)) : [];
   await db.transaction('rw', db.kv, async () => {
     const list = await listUnopenedRows();
+    if (!current()) return;
     if (update.failed.length === 0 && !list.some((r) => settled.has(r.id))) return;
     const byId = new Map(list.filter((r) => !settled.has(r.id)).map((r) => [r.id, r]));
     update.failed.forEach((row, i) => {

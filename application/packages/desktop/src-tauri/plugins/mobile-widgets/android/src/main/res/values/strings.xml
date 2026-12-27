@@ -1,0 +1,29 @@
+<resources>
+    <string name="widget_capture_bar">Capture Bar</string>
+    <string name="widget_quick_pad">Quick Pad</string>
+    <string name="widget_search">Search or capture...</string>
+    <string name="widget_note">Note</string>
+    <string name="widget_task">Task</string>
+    <string name="widget_journal">Journal</string>
+    <string name="widget_voice">Voice</string>
+    <string name="widget_streak_mood">Streak &amp; Mood</string>
+    <string name="widget_streak_one">%1$d day</string>
+    <string name="widget_streak">%1$d days</string>
+    <string name="widget_tasks">Today’s Tasks</string>
+    <string name="widget_no_tasks">No tasks due today</string>
+    <string name="widget_pinned_note">Pinned Note</string>
+    <string name="widget_choose_note">Choose a note in Settings &gt; This device &gt; System</string>
+    <string name="widget_sign_in">Sign in to PrivacyNotes</string>
+    <string name="widget_enable">Enable in Settings &gt; This device &gt; System</string>
+    <string name="widget_locked">Vault locked</string>
+    <string name="widget_blind_drop">Blind Drop</string>
+    <string name="widget_title">Title (optional)</string>
+    <string name="widget_text">What’s on your mind?</string>
+    <string name="widget_drop">Save</string>
+    <string name="widget_cancel">Cancel</string>
+    <string name="widget_drop_sign_in">Sign in to PrivacyNotes to use Blind Drop.</string>
+    <string name="widget_full">Open PrivacyNotes to sync queued items</string>
+    <string name="widget_title_limit">Shorten the title or text and try again.</string>
+    <string name="widget_text_limit">Shorten the title or text and try again.</string>
+    <string name="widget_failed">Could not save to PrivacyNotes</string>
+</resources>

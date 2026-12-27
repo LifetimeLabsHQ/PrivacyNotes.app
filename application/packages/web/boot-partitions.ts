@@ -1,9 +1,35 @@
-import { normalizePath, type Plugin } from 'vite';
+import { normalizePath, parseSync, type Plugin } from 'vite';
 
 // Keep the shared package whole in one chunk; excluded subpaths load behind
 // dynamic imports so heavy curves/KDF/extension code never join the boot path.
 export const SHARED_CHUNK_TEST =
-  /[\\/](?:packages|node_modules)[\\/]shared[\\/]dist[\\/](?!chunkedBlob\.js|extension\.js|extension[\\/]|inboxSigned\.js|minisign\.js|passkeyAuthenticator\.js|passkeyImport\.js|passkeyKdf\.js|phoneFill\.js|sigv4\.js)/;
+  /[\\/](?:packages|node_modules)[\\/]shared[\\/]dist[\\/](?!chunkedBlob\.js|collab\.js|extension\.js|extension[\\/]|inboxSigned\.js|minisign\.js|passkeyAuthenticator\.js|passkeyImport\.js|passkeyKdf\.js|phoneFill\.js|sigv4\.js)/;
+
+// Rolldown sees the star re-export in icons.tsx as an edge to every glyph,
+// including those used only inside lazy dialogs. Read the named bindings
+// after TS/JSX transforms. Unknown forms keep the original partition.
+function iconBindings(code: string, barrel: boolean): Set<string> | null {
+  const { module, errors } = parseSync('icons.js', code);
+  if (errors.length) return null;
+  const matches = (source: string) => barrel ? source === '@phosphor-icons/react' : /\/icons(?:\.tsx)?$/.test(source);
+  const names = new Set<string>();
+  for (const { entries, moduleRequest } of module.staticImports) {
+    if (!matches(moduleRequest.value)) continue;
+    for (const { importName } of entries) {
+      if (!importName.name) return null;
+      names.add(importName.name);
+    }
+  }
+  for (const { entries } of module.staticExports) {
+    for (const { importName, moduleRequest } of entries) {
+      if (!moduleRequest || !matches(moduleRequest.value)) continue;
+      if (barrel && importName.kind === 'AllButDefault') continue;
+      if (!importName.name) return null;
+      names.add(importName.name);
+    }
+  }
+  return names.size ? names : null;
+}
 
 /**
  * Collect static-import closures at `buildEnd` so Rolldown's `codeSplitting`
@@ -38,7 +64,10 @@ export function createBootPartitions() {
       if (error) return;
       const allIds = [...this.getModuleIds()];
       const findId = (suffix: string) => allIds.find((id) => normalizePath(id).endsWith(suffix));
-      const walkStatic = (roots: (string | undefined)[]): Set<string> => {
+      const walkStatic = (
+        roots: (string | undefined)[],
+        edges: 'importedIds' | 'importers' = 'importedIds',
+      ): Set<string> => {
         const seen = new Set<string>();
         const stack = roots.filter((r): r is string => Boolean(r));
         while (stack.length) {
@@ -47,7 +76,7 @@ export function createBootPartitions() {
           seen.add(id);
           const info = this.getModuleInfo(id);
           if (!info) continue;
-          for (const dep of info.importedIds) stack.push(dep);
+          for (const next of info[edges]) stack.push(next);
         }
         return seen;
       };
@@ -59,14 +88,15 @@ export function createBootPartitions() {
       const dbClosure = walkStatic(allIds.filter((id) => VENDOR_DB_RE.test(id)));
       const entryClosure = walkStatic([mainId]);
       // Only group eager English catalogs reached from entry; keep lazy
-      // namespaces (looks, settingsSearch, importLog, ownStorage) lazy.
+      // namespaces (looks, settingsSearch, importLog, ownStorage, searchIntel) lazy.
       for (const id of entryClosure) {
         if (I18N_EN_RE.test(id)) i18nEn.add(id);
       }
       const leafExclusions = new Set([...sharedClosure, ...reactClosure, ...dbClosure, ...i18nEn]);
 
       const notesClosure = walkStatic([notesViewId]);
-      const onboardingClosure = walkStatic([findId('/src/Onboarding.tsx')]);
+      const onboardingId = findId('/src/Onboarding.tsx');
+      const onboardingClosure = walkStatic([onboardingId]);
       const otherRouteClosure = walkStatic([
         findId('/src/BurnNote.tsx'),
         findId('/src/CheckoutLauncher.tsx'),
@@ -105,6 +135,51 @@ export function createBootPartitions() {
         } else {
           notesCore.add(id);
         }
+      }
+
+      // A lazy consumer can share a glyph through route-shared only if it
+      // already imports that layer. Otherwise it would fetch unrelated code.
+      const icons = findId('/src/icons.tsx');
+      if (!icons) return;
+      const entryGlyphs = new Set<string>();
+      const notesGlyphs = new Set<string>();
+      const onboardingGlyphs = new Set<string>();
+      const routeUsers = walkStatic([...routeShared], 'importers');
+      // An onboarding helper can also supply icons to a lazy screen.
+      const sharedOnboarding = walkStatic([...onboardingClosure].filter(id => {
+        if (id === onboardingId) return false;
+        const info = this.getModuleInfo(id);
+        return info?.dynamicImporters?.length || info?.importers.some(parent => !onboardingClosure.has(parent));
+      }));
+      const lazyGlyphs = new Set<string>();
+      const lazyWithoutRoute = new Set<string>();
+      for (const id of [icons, ...(this.getModuleInfo(icons)?.importers ?? [])]) {
+        const names = iconBindings(this.getModuleInfo(id)?.code ?? '', id === icons);
+        if (!names) return;
+        const groups = [];
+        if (entryClosure.has(id) || otherRouteClosure.has(id) || sharedOnboarding.has(id)) groups.push(entryGlyphs);
+        if (notesClosure.has(id)) groups.push(notesGlyphs);
+        if (onboardingClosure.has(id)) groups.push(onboardingGlyphs);
+        if (!groups.length) {
+          groups.push(lazyGlyphs);
+          if (!routeUsers.has(id)) groups.push(lazyWithoutRoute);
+        }
+        for (const glyphs of groups) {
+          for (const name of names) {
+            glyphs.add(name);
+            if (name.endsWith('Icon')) glyphs.add(name.slice(0, -4));
+          }
+        }
+      }
+      for (const id of entryCore) {
+        const glyph = /\/@phosphor-icons\/react\/dist\/(?:csr|defs)\/([^/]+)\.es\.js$/.exec(normalizePath(id))?.[1];
+        if (!glyph || entryGlyphs.has(glyph)) continue;
+        const notes = notesGlyphs.has(glyph);
+        const lazy = lazyGlyphs.has(glyph);
+        if (onboardingGlyphs.has(glyph) && (notes || lazy)) continue;
+        if (notes && lazyWithoutRoute.has(glyph)) continue;
+        entryCore.delete(id);
+        if (notes) (lazy ? routeShared : notesCore).add(id);
       }
     },
   };

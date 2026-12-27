@@ -7,7 +7,7 @@ title: Einzug
 
 Du kannst vier Arten von Dingen mitbringen: Notizen, Tagebucheinträge, Lesezeichen und Passwörter.
 
-Alle beginnen an derselben Stelle: **Einstellungen > Transfer**.
+Öffne **Einstellungen > Backup & Speicher** und wähle **Aus anderer App importieren**.
 
 ## Was du mitbringen kannst
 
@@ -34,14 +34,14 @@ Unsere Import-Anleitungen findest du hier: [privacynotes.app/de/help](https://pr
 - [ ] Pack deinen Ordner `AppleJournalEntries` in eine Zip-Datei und zieh sie herein
 - [ ] Öffne die Ansicht **Tagebuch** und schreib über heute
 
-Ein Tagebucheintrag hält mehr als Text. Über dem Schreibfeld sitzen die Tracker: Stimmung, Schlaf, Energie, Schritte und andere. Füll die aus, die dich interessieren, und ignorier den Rest. Nach zwei Wochen zeigt dir die App Muster.
+Ein Tagebucheintrag enthält mehr als Text. Über dem Schreibfeld sitzen die Tracker: Stimmung, Schlaf, Energie, Schritte und andere. Füll die aus, die dich interessieren, und ignorier den Rest. Nach zwei Wochen zeigt dir die App Muster.
 
 [[Samstag: Fuji]] ist ein fertiger Eintrag, mit allen Trackern.
 
 ## Lesezeichen
 
 - [ ] Exportier die Lesezeichen deines Browsers als `.html`-Datei
-- [ ] Importier diese Datei: **Einstellungen > Transfer > Import > Browser-Lesezeichen**
+- [ ] Importier diese Datei: **Einstellungen > Backup & Speicher > Aus anderer App importieren > Browser-Lesezeichen**
 
 Du kannst auch einen Link in eine leere Notiz einfügen. Titel und Website-Symbol kommen von allein: [privacynotes.app/de/help/import/browser-bookmarks](https://privacynotes.app/de/help/import/browser-bookmarks)
 
@@ -55,4 +55,4 @@ So importierst du Browser-Passwörter: [privacynotes.app/de/help/import/browser-
 > [!warning] Ein Passwort-Export ist Klartext
 > Wer diese Datei öffnet, liest jedes Passwort darin. Importier sie, sieh im **Tresor** nach, lösch dann die Datei und leer den Papierkorb.
 
-Der Tresor hält Logins, Karten, SSH-Schlüssel und 2FA-Codes. Er nutzt dasselbe Schloss wie deine Notizen, das [[Wie deine Notizen geschützt sind]] beschreibt.
+Der Tresor enthält Logins, Karten, SSH-Schlüssel und 2FA-Codes. Er nutzt dasselbe Schloss wie deine Notizen, das [[Wie deine Notizen geschützt sind]] beschreibt.

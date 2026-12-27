@@ -5,6 +5,7 @@ import { newItemTags, newEventAlerts, newItemBody, newDateTitle, newJournalTitle
 import { defaultEventTimes, withSchedule, type Alert } from '../schedule';
 import { dayAtNoon } from '../MonthGrid';
 import { withPriority } from '../taskPrioritySyntax';
+import { extractTaskReminder } from '../taskReminderSyntax';
 import { askForRemindersOnce } from './useReminders';
 import { CREATE_PREFIX } from '../switcherQuery';
 import { proUnlocked } from '../demo';
@@ -26,11 +27,12 @@ import type { useSpacesState } from './useSpacesState';
  * `calendarDefaults` is declared further down, so it comes as `getCalendarDefaults()`.
  */
 export function useQuickAdd(args: {
+  taskPort: import('./useStandalone').TaskPort;
   shell: ReturnType<typeof useShellState>;
   spacesBag: ReturnType<typeof useSpacesState>;
   userSettings: UserSettings;
   handleCreateFolder: (name: string, parentId: string | null, space?: SpaceId) => string | null;
-  inheritedFolderId: () => string | null;
+  inheritedFolderId: () => string | null | false;
   inheritedTags: () => string[];
   auth: Authed;
   getCalendarDefaults: () => { timed: Alert[]; allDay: Alert[]; };
@@ -49,29 +51,42 @@ export function useQuickAdd(args: {
   scheduleSync: () => void;
 }) {
   const {
-    shell, spacesBag, userSettings, handleCreateFolder, inheritedFolderId, inheritedTags, auth, getCalendarDefaults, templates,
+    taskPort, shell, spacesBag, userSettings, handleCreateFolder, inheritedFolderId, inheritedTags, auth, getCalendarDefaults, templates,
     refresh, pendingFocus, calendar, revealNote, setQuickAddAt, setQuickSwitcherQuery, setQuickSwitcherMount, editorRef,
     isNoteLocked, applyTaskRewrite, t, scheduleSync,
   } = args;
   const { view, setDrawerOpen, flashToast } = shell;
-  const { spaceOfFolder, spaceName } = spacesBag;
+  const { spaceOfFolder, spaceName, activeSpace } = spacesBag;
+  // Previewing the destination must never create a space's first folder.
+  function destination(q: QuickAdd) {
+    if (q.folderId) return { space: spaceOfFolder.get(q.folderId) ?? activeSpace, folder: () => q.folderId };
+    const space = q.space;
+    if (space) return {
+      space,
+      folder: (): string | null | false => space === 'personal' ? null
+        : firstRootIn(userSettings.folders, spaceOfFolder, space) ?? handleCreateFolder(spaceName(space), null, space) ?? false,
+    };
+    const selected = shell.selectedFolder;
+    return { space: (selected && spaceOfFolder.get(selected)) || activeSpace, folder: inheritedFolderId };
+  }
+
+  // Ninja must know synchronously whether to close and discard the query.
+  function createFromQuickAdd(q: QuickAdd, type: QuickAddType) {
+    const folderId = destination(q).folder();
+    if (folderId === false) return false;
+    return createInFolder(q, type, folderId);
+  }
+
   /**
    * Create what the quick add read (an event by default, or a note, task list or journal
    * entry). It takes the open folder and tag where the words name none, and a new event the
    * default alert where alerts are open. It opens in place of the calendar there, and in its own pillar elsewhere.
    */
-  async function createFromQuickAdd(q: QuickAdd, type: QuickAddType, skipDefaultTemplate = false) {
+  async function createInFolder(q: QuickAdd, type: QuickAddType, folderId: string | null, skipDefaultTemplate = false) {
     // An event and a journal entry live on a day; a note or a task list gets
     // one only when the words gave it, so it is not on the calendar unasked.
     const dated = type === 'event' || type === 'journal' || !!q.day;
     const day = q.day ?? toLocalIso(new Date());
-    // "@work" with no Work folder yet makes one, put in Work: a new top
-    // folder lands in the space that is open, which may be Personal.
-    const folderId = q.folderId
-      ?? (q.space === 'personal' ? null
-        : q.space
-          ? (firstRootIn(userSettings.folders, spaceOfFolder, q.space) ?? handleCreateFolder(spaceName(q.space), null, q.space))
-          : inheritedFolderId());
     const tags = newItemTags(inheritedTags(), q.tags);
     const eventFallback = type === 'event' && !q.time && !q.end ? defaultEventTimes() : null;
     const startTime = q.time ?? eventFallback?.time;
@@ -98,7 +113,7 @@ export function useQuickAdd(args: {
         referenceDate: dayAtNoon(day),
         trackers,
         openInCalendar: view === 'calendar',
-        onBlankFallback: () => createFromQuickAdd(q, type, true),
+        onBlankFallback: () => createInFolder(q, type, folderId, true),
       });
       if (applied.handled) {
         if (alerts.length) askForRemindersOnce();
@@ -139,29 +154,42 @@ export function useQuickAdd(args: {
    * the user is. Written through the same path as the "..." menu's task
    * rewrites, so the open note takes it as one Undo step.
    */
-  async function handleAppendFromQuickAdd(n: LocalNote, lines: string[], asTasks: boolean) {
+  async function handleAppendFromQuickAdd(n: LocalNote, lines: string[], asTasks: boolean, prepared?: string[]) {
     editorRef.current?.flushPendingSave();
     const title = deriveDisplayTitle(n, isNoteLocked(n));
-    const formatted = asTasks ? await Promise.all(lines.map((l) => formatQuickTask(l))) : lines;
+    const formatted = prepared ?? (asTasks ? await Promise.all(lines.map((l) => formatQuickTask(l))) : lines);
     let written = false;
     await applyTaskRewrite(n, async (id, body, isGated) => {
-      const next = await appendToNote(id, body, formatted, asTasks, isGated, asTasks ? { rawMarkdown: true } : undefined);
+      const next = await appendToNote(id, body, formatted, asTasks, isGated, { rawMarkdown: asTasks, expected: n,
+        current: asTasks && prepared ? () => {
+          const gate = taskPort.scope.access();
+          return !!gate && gate.paid === proUnlocked(auth.isPro) && gate.canRead(n);
+        } : undefined });
       written = next != null;
       return next;
     });
+    if (written && asTasks && formatted.some((l) => extractTaskReminder(l)?.time)) askForRemindersOnce();
     flashToast(t(written ? 'shell:quickAdd.added' : 'shell:quickAdd.notAdded', { title }));
+    return written;
   }
 
   /** "milk, eggs >> groceries" with no item of that name: a task list of
    *  that name with the lines as its tasks, filed where a quick add files,
    *  and the user stays where they are. */
-  async function handleNewListFromQuickAdd(title: string, lines: string[]) {
+  function handleNewListFromQuickAdd(title: string, lines: string[]) {
+    const folderId = inheritedFolderId();
+    if (folderId === false) return false;
+    return createList(title, lines, folderId);
+  }
+
+  async function createList(title: string, lines: string[], folderId: string | null) {
     const empty = newItemBody('task', userSettings.editorMode);
     const formatted = await Promise.all(lines.map((l) => formatQuickTask(l)));
-    await createNote(title, appendLinesToBody(empty, formatted, true, { rawMarkdown: true }), inheritedTags(), false, 'task', inheritedFolderId());
+    await createNote(title, appendLinesToBody(empty, formatted, true, { rawMarkdown: true }), inheritedTags(), false, 'task', folderId);
+    if (formatted.some((l) => extractTaskReminder(l)?.time)) askForRemindersOnce();
     await refresh();
     scheduleSync();
     flashToast(t('shell:quickAdd.added', { title }));
   }
-  return { createFromQuickAdd, openQuickAdd, formatQuickTask, handleAppendFromQuickAdd, handleNewListFromQuickAdd };
+  return { taskPort, destination, createFromQuickAdd, openQuickAdd, handleAppendFromQuickAdd, handleNewListFromQuickAdd };
 }

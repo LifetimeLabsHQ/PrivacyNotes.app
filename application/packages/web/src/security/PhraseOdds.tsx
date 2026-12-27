@@ -28,7 +28,7 @@ export function PhraseOdds({ words }: { words: number }) {
         <div className="min-w-0">
           <h3 className="text-title font-semibold text-pn">{t('phraseOdds.title')}</h3>
           <p className="text-help text-pn-soft">
-            <span className="font-semibold text-success">{t('phraseOdds.answerNo')}</span>{' '}
+            <span className="font-semibold text-success-strong">{t('phraseOdds.answerNo')}</span>{' '}
             {t('phraseOdds.answerRest')}
           </p>
         </div>

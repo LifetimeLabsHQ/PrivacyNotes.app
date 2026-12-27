@@ -18,12 +18,15 @@ type Props = {
   children: ReactNode;
   /** Label for the primary action button. */
   confirmLabel: string;
+  confirmDisabled?: boolean;
   /** Optional label for the cancel button. Defaults to "Cancel".
    *  Pass null to hide the cancel button entirely (notice-style modals
    *  with a single acknowledge action). */
   cancelLabel?: string | null;
   variant?: ConfirmVariant;
   onConfirm: () => void;
+  /** False when the caller must save a destination before dismissing the prompt. */
+  closeOnConfirm?: boolean;
   /** Fires on backdrop click, X button, or Escape - true dismiss. */
   onClose: () => void;
   /** If provided, the cancel *button* calls this instead of onClose.
@@ -105,9 +108,11 @@ export function ConfirmModal({
   title,
   children,
   confirmLabel,
+  confirmDisabled = false,
   cancelLabel,
   variant = 'danger',
   onConfirm,
+  closeOnConfirm = true,
   onClose,
   onCancel,
   enterConfirms = false,
@@ -123,7 +128,7 @@ export function ConfirmModal({
   const { t } = useTranslation('common');
   const cancelRef = useRef<HTMLButtonElement>(null);
   const confirm = useRef(() => {});
-  confirm.current = () => { onConfirm(); onClose(); };
+  confirm.current = () => { if (!confirmDisabled) { onConfirm(); if (closeOnConfirm) onClose(); } };
   const runExtra = useRef<(() => void) | null>(null);
   runExtra.current = extra ? () => { extra.onSelect(); onClose(); } : null;
   useEffect(() => {
@@ -160,7 +165,8 @@ export function ConfirmModal({
   );
   const confirmButton = (
     <button
-      onClick={() => { onConfirm(); onClose(); }}
+      disabled={confirmDisabled}
+      onClick={() => confirm.current()}
       className={`${BTN_ROW} rounded-md px-4 py-2 ${TOUCH_ROW} text-body font-medium transition ${confirmBtnClass[variant]}`}
     >
       <ConfirmGlyph aria-hidden="true" className="shrink-0" />

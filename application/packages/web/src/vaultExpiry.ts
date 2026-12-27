@@ -8,7 +8,7 @@
 import { cardExpiryYear, parseCardBody } from './cardBody';
 import { dayNumber, isTime, MAX_ALERTS } from './schedule';
 
-export type VaultItemType = 'login' | 'card' | 'ssh-key' | 'identity' | 'wifi' | 'persona';
+export type VaultItemType = 'login' | 'card' | 'ssh-key' | 'identity' | 'wifi' | 'persona' | 'custom';
 
 export const VAULT_EXPIRY_KEY = 'vaultExpiry';
 export const VAULT_EXPIRY_ALERTS_KEY = 'vaultExpiryAlerts';
@@ -31,7 +31,7 @@ export type VaultExpiryStatus = {
 };
 
 export function isVaultItemType(type: string): type is VaultItemType {
-  return type === 'login' || type === 'card' || type === 'ssh-key' || type === 'identity' || type === 'wifi' || type === 'persona';
+  return type === 'login' || type === 'card' || type === 'ssh-key' || type === 'identity' || type === 'wifi' || type === 'persona' || type === 'custom';
 }
 
 /** Validate a calendar ISO day `YYYY-MM-DD` (rejects impossible dates like Feb 30). */
@@ -74,7 +74,7 @@ export function vaultExpiryDay(note: {
   trackers?: Record<string, unknown>;
 }): string | null {
   if (note.type === 'card') return cardExpiryDay(note.body);
-  if (note.type === 'login' || note.type === 'ssh-key' || note.type === 'identity' || note.type === 'wifi' || note.type === 'persona') return storedVaultExpiryDay(note.trackers);
+  if (note.type === 'login' || note.type === 'ssh-key' || note.type === 'identity' || note.type === 'wifi' || note.type === 'persona' || note.type === 'custom') return storedVaultExpiryDay(note.trackers);
   return null;
 }
 
@@ -85,6 +85,12 @@ export function vaultExpiryStatus(day: string, today: string): VaultExpiryStatus
   if (daysDiff === 0) return { state: 'today', daysDiff: 0 };
   if (daysDiff <= EXPIRING_SOON_DAYS) return { state: 'soon', daysDiff };
   return { state: 'future', daysDiff };
+}
+
+export function vaultExpiryFilter(day: string | null | undefined, today: string): 'expired' | 'expiring' | null {
+  if (!isValidExpiryDay(day)) return null;
+  const { state } = vaultExpiryStatus(day, today);
+  return state === 'expired' ? 'expired' : state === 'future' ? null : 'expiring';
 }
 
 /** Validate a single vault day-alert `{ days, at }`. */

@@ -1,5 +1,6 @@
 import type { NoteType } from '@notes/shared';
 import type { ContextMenuAnchorEvent } from './ContextMenu';
+import type { VaultItemType } from './vaultExpiry';
 import { VIEW_NOTE_TYPES, type View } from './views';
 
 /**
@@ -57,7 +58,7 @@ const NEW_OWN_TYPE: Partial<Record<View, NoteType>> = {
 
 /** The type a "New" from `view` creates: a vault item of `vaultType` (a
  *  login by default), the view's own type, or a plain note. */
-export function newItemType(view: View, vaultType?: 'login' | 'card' | 'ssh-key' | 'identity' | 'wifi' | 'persona'): NoteType {
+export function newItemType(view: View, vaultType?: VaultItemType): NoteType {
   if (view === 'vault') return vaultType ?? 'login';
   return NEW_OWN_TYPE[view] ?? 'note';
 }

@@ -16,7 +16,7 @@ export function moodAnchor(mood: number): (typeof MOOD_ANCHOR_VALUES)[number] {
   return best;
 }
 
-const DARK_INK = '#1f2937';
+const DARK_INK = '#000000';
 const LIGHT_INK = '#ffffff';
 
 function luminance(hex: string): number {
@@ -64,7 +64,7 @@ export function CheckInRowIcon({ mood }: { mood: number }) {
   return <MoodMark mood={mood} size={28} className="mt-px" />;
 }
 
-/** A check-in tile's small glyph, in the slot and size of the type glyph. */
+/** The journal mood fits alongside an assigned icon in a row or tile. */
 export function CheckInGlyph({ mood }: { mood: number }) {
-  return <MoodMark mood={mood} size={16} className="pn-card-glyph" />;
+  return <MoodMark mood={mood} size={16} className="pn-card-glyph pn-card-mood" />;
 }

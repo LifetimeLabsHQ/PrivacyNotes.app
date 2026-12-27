@@ -1,22 +1,25 @@
 import Dexie from 'dexie';
 import { db, openRawDb, reopenDb, requestPersistence, type LocalNote, type ReplacedCopy } from '../db';
+import { isStandaloneType } from '../tasks/standaloneType';
+import { localSealLifetime, trackNotePage } from '../localSeal';
+import { wipeGenerationNow } from '../pullState';
+import { signedOutSince, signInStamp, signOutMarkLeft, isWipeSignOutActive } from '../liveSignIn';
+import { readLocation } from '../noteLocation';
 import { startAutoLocation } from '../autoLocation';
 import { bumpNotesCreated } from '../notesCreated';
 import { perfSpan } from '../perf';
+import { nextTask } from '../nextTask';
 import { changesContent } from '../editStamp';
+import { canEditCreatedAt, isTextMergeableType } from '../noteTypes';
+import { inSection, protectedSections } from '../sectionLock';
+import { settingsLocalKey } from '../settingsLocalKey';
+import { readSealedSettings, settingsSealOn } from '../settingsSeal';
+import { isVaultItemType } from '../vaultExpiry';
+import type { View } from '../views';
 import { recordLedgerWrite, type LedgerWrite } from '../dayLedger';
 import { withoutSourceIdentity } from '../schedule';
 import { withHealthClearMarks } from '../healthSyncTypes';
 
-/**
- * Stamp for an edit to an EXISTING row: the wall clock, unless that would not
- * be strictly newer than the row's current stamp (a second edit in the same
- * millisecond, a clock that stepped back, a pulled server stamp from a skewed
- * peer) - then one millisecond past the current stamp. Strictly monotonic
- * per-row generations mean the pull-apply skip never sees two of THIS
- * device's generations carrying an equal stamp (#156), and the merge's
- * later-stamp rule for a detail both devices changed reads a true order.
- */
 /** `stamp`, or the row's current one when `stamp` reads earlier. */
 function notBefore(stamp: string, current: string): string {
   const at = Date.parse(stamp);
@@ -24,6 +27,8 @@ function notBefore(stamp: string, current: string): string {
   return Number.isFinite(at) && Number.isFinite(cur) && at < cur ? current : stamp;
 }
 
+// Pull and merge need strictly ordered edits to the same row, even when
+// two edits share a millisecond or the clock moves backward.
 export function nextStamp(current: string | undefined): string {
   const now = Date.now();
   const cur = current ? Date.parse(current) : NaN;
@@ -45,6 +50,7 @@ export async function touchNote(
   await db.transaction('rw', db.notes, async () => {
     const current = await db.notes.get(id);
     if (!current) return;
+    if (isStandaloneType(current.type) || isStandaloneType(patch.type)) throw new Error('Use a task command');
     await db.notes.update(id, {
       ...patch,
       updatedAt: nextStamp(current.updatedAt),
@@ -54,23 +60,80 @@ export async function touchNote(
   });
 }
 
+const LIST_CHUNK_ROWS = 10_000;
+
 /**
- * Return all notes that still exist locally (not hard-deleted tombstones).
- * Callers can filter for trashed / starred views themselves - it's cheap
- * enough to do in JS and keeps this function simple.
+ * Return all notes that still exist locally (not hard-deleted tombstones),
+ * ordered newest `updatedAt` first. Reads in bounded keyset pages so a 200k+
+ * sealed vault never holds all raw ciphertexts and all unsealed rows in RAM
+ * simultaneously and never blocks the main thread for a multi-second pass.
  */
-export async function listNotes(): Promise<LocalNote[]> {
+export async function listNotes({ snapshot = false, onSnapshot }: {
+  snapshot?: boolean;
+  onSnapshot?: (rows: LocalNote[]) => void;
+} = {}): Promise<LocalNote[]> {
   const end = perfSpan('listNotes');
-  const read = () =>
-    db.notes.where('deleted').equals(0).reverse().sortBy('updatedAt');
+  const signedInAt = signInStamp();
+  const wipe = wipeGenerationNow();
+  const lifetime = localSealLifetime();
+  const current = () => wipe === wipeGenerationNow() && lifetime === localSealLifetime() && !signedOutSince(signedInAt);
+  const check = () => {
+    if (!current()) throw new DOMException('Note list interrupted', 'AbortError');
+  };
+  // Resolve projection before opening the IndexedDB read transaction.
+  const tasks = await Dexie.waitFor(import('../tasks/standaloneProjection'));
+  const read = async (): Promise<LocalNote[]> => {
+    const out: LocalNote[] = [];
+    const scan = { failures: 0, sealed: 0, size: 0, lastId: '' };
+    let lastId: string | null = null;
+
+    for (;;) {
+      check();
+      const page: LocalNote[] = await db.transaction('r', db.notes, (tx) => {
+        trackNotePage(tx.idbtrans, scan);
+        const rows = lastId === null ? db.notes.orderBy(':id') : db.notes.where(':id').above(lastId);
+        return rows.limit(LIST_CHUNK_ROWS).toArray();
+      });
+      check();
+      if (page.length === 0) break;
+      lastId = scan.lastId || page[page.length - 1]!.id;
+      for (let i = 0; i < page.length; i++) {
+        const row = page[i]!;
+        if (row.deleted !== 0) continue;
+        out.push(isStandaloneType(row.type) ? tasks.projectRecord(row) : row);
+      }
+      if ((scan.size || page.length) < LIST_CHUNK_ROWS) break;
+      // A task boundary closes IndexedDB's read transaction between pages.
+      if (!snapshot) await nextTask();
+    }
+    out.sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : a.updatedAt > b.updatedAt ? -1 : 0));
+    return out;
+  };
+  let visited = false;
+  const run = () => snapshot ? db.transaction('r', db.notes, async () => {
+    const rows = await read();
+    check();
+    // Keep writers behind the read until the synchronous checkpoint finishes.
+    visited = true;
+    onSnapshot?.(rows);
+    return rows;
+  }) : read();
   try {
-    return await read();
-  } catch {
+    const rows = await run();
+    check();
+    return rows;
+  } catch (err) {
+    const name = (err as { name?: string } | null)?.name;
+    if (visited || (name !== 'InvalidStateError' && name !== 'DatabaseClosedError') ||
+        !current() || db.hasBeenClosed() || signOutMarkLeft() || isWipeSignOutActive()) throw err;
     // iOS standalone: the IndexedDB connection may have been severed
     // while the app was backgrounded. Reopen and retry once before
     // surfacing the failure to the caller. (#112)
     await reopenDb();
-    return await read();
+    check();
+    const rows = await run();
+    check();
+    return rows;
   } finally {
     end();
   }
@@ -113,11 +176,18 @@ export async function createNote(
    *  here, so neither the day ledger nor the created-item counter moves. */
   {
     counted = true,
+    wroteText,
+    createdAt,
     id,
     pinProtected = false,
     trackers,
+    owner,
   }: {
+    owner?: { pubkey: string; current: () => boolean };
     counted?: boolean;
+    /** Drafts and templates can contain generated text before anyone writes. */
+    wroteText?: boolean;
+    createdAt?: string;
     /** A derived id, for an item every device must create under the same
      *  id (an extension clip). The caller checks that none exists. */
     id?: string;
@@ -130,8 +200,27 @@ export async function createNote(
   // First real write is the contextual moment to ask for persistent
   // storage (no-op after the first call / in demo). See db.ts.
   void requestPersistence();
-  const now = new Date().toISOString();
-  const note: LocalNote = {
+  const note = newRow(title, body, tags, starred, type, folderId, id, pinProtected, trackers, createdAt);
+  if (owner) {
+    // A clip can finish while another vault is opening. Roll back even a
+    // cancellation during the put (accountDownloads.test.ts).
+    await db.transaction('rw', db.notes, db.kv, async () => {
+      const mirror = (await db.kv.get('ownerPubkey'))?.value;
+      if (!owner.current() || (mirror && mirror !== owner.pubkey)) throw new Error('cancelled');
+      await db.notes.put(note);
+      if (!owner.current()) throw new Error('cancelled');
+    });
+  } else await db.notes.put(note);
+  if (counted && (!owner || owner.current())) recordCreation(note, true, wroteText);
+  return note;
+}
+
+export function newRow(
+  title: string, body: string, tags: string[] | undefined, starred: boolean, type: LocalNote['type'],
+  folderId: string | null, id?: string, pinProtected = false, trackers?: Record<string, unknown>,
+  now = new Date().toISOString(),
+): LocalNote {
+  return {
     id: id ?? crypto.randomUUID(),
     title,
     body,
@@ -149,18 +238,44 @@ export async function createNote(
     folderId,
     ...(trackers ? { trackers } : {}),
   };
-  await db.notes.put(note);
-  // Count the create for milestones and the ledger. The importer writes rows
-  // directly, and the callers that bring content in pass `counted: false`.
-  // Templates never count toward writing stats or auto-location.
-  if (counted && type !== 'template') {
-    createdHereIds.add(note.id);
-    bumpNotesCreated();
-    recordLedgerWrite({ kind: 'create', body });
-    // The person's own new note or journal entry, on a phone with the switch on.
-    startAutoLocation(note.id, type);
+}
+
+/** Read protectedViews without pulling userSettings.ts browser-only globals into Node tests (notesCreated.ts).
+ *  Returns null when a sealed settings cache is locked so ledger recording fails closed. */
+function readProtectedViewsForLedger(): View[] | null {
+  try {
+    if (typeof localStorage === 'undefined') return [];
+    const raw = localStorage.getItem(settingsLocalKey());
+    const parsed = raw ? (JSON.parse(raw) as { settings?: { protectedViews?: unknown }; split?: unknown } | null) : null;
+    if (parsed?.split || settingsSealOn()) {
+      const sealed = readSealedSettings();
+      if (sealed.state === 'locked') return null;
+      if (sealed.state === 'open') {
+        const list = sealed.fields.protectedViews;
+        return Array.isArray(list) ? protectedSections(list.filter((v): v is View => typeof v === 'string')) : [];
+      }
+    }
+    const list = parsed?.settings?.protectedViews;
+    return Array.isArray(list) ? protectedSections(list.filter((v): v is View => typeof v === 'string')) : [];
+  } catch {
+    return [];
   }
-  return note;
+}
+
+// Side effects must wait for the entire split to commit.
+export function recordCreation(note: LocalNote, captureLocation = true, wroteText?: boolean) {
+  if (note.type === 'template') return;
+  createdHereIds.add(note.id);
+  bumpNotesCreated();
+  const protectedViews = readProtectedViewsForLedger();
+  const inProtectedSection = protectedViews === null || (protectedViews.length > 0 && inSection(note, protectedViews));
+  // Keep PIN-protected, section-protected, and Vault items out of persistent writing stats and Rewind (dayLedger.test.ts).
+  if (!isStandaloneType(note.type) && note.pinProtected !== 1 && !isVaultItemType(note.type) && !inProtectedSection) {
+    // One-line captures are title-only. A new journal's date title is automatic.
+    const text = wroteText ?? (!!note.body.trim() || (note.type === 'note' && !!note.title.trim()));
+    recordLedgerWrite({ kind: 'create', body: note.body, wroteText: isTextMergeableType(note.type) && text });
+  }
+  if (captureLocation) startAutoLocation(note.id, note.type);
 }
 
 /**
@@ -200,10 +315,11 @@ export async function updateNote(
   return written;
 }
 
-type NotePatch = Partial<Pick<LocalNote, 'title' | 'body' | 'tags' | 'type' | 'trackers' | 'folderId' | 'starred' | 'pinProtected'>>;
+type NotePatch = Partial<Pick<LocalNote, 'title' | 'body' | 'tags' | 'type' | 'trackers' | 'folderId' | 'starred' | 'pinProtected' | 'createdAt'>>;
 
 type UpdateOpts = {
   edit?: false;
+  automaticRefresh?: true;
   editedAt?: string;
   /** When false, skip recording writing stats in dayLedger (e.g. agent edits). */
   counted?: boolean;
@@ -222,23 +338,69 @@ type UpdateOpts = {
 export async function updateNoteFrom(
   id: string,
   build: (current: LocalNote) => NotePatch | null,
-  opts?: UpdateOpts,
+  opts?: UpdateOpts & { stageImage?: () => Promise<void> },
 ): Promise<NotePatch | null> {
   void requestPersistence();
   const ledger: LedgerSlot = {};
   // With the replaced copies: a patch that turns the PIN flag on (an
   // extension edit, extensionSync.ts) marks the note's copies in the same write.
-  const written = await db.transaction('rw', db.notes, db.replacedCopies, async () => {
+  const tables = opts?.stageImage ? [db.notes, db.replacedCopies, db.imageCache, db.imageDedup] : [db.notes, db.replacedCopies];
+  const written = await db.transaction('rw', tables, async () => {
     const current = await db.notes.get(id);
     if (!current) return null;
     const patch = build(current);
     if (!patch) return null;
     if (!(await writePatch(current, patch, undefined, opts, ledger))) return null;
+    // The retry sweep must never see a picture without its contact.
+    await opts?.stageImage?.();
     if (patch.pinProtected === 1) await markCopiesPinProtected([id]);
     return patch;
   });
   if (ledger.write) recordLedgerWrite(ledger.write);
   return written;
+}
+
+// The medication card can edit several journals with one tap. Validate
+// every owner before writing, and publish the edits only after commit.
+export async function updateTrackersFrom(
+  ids: string[],
+  build: (row: LocalNote) => Record<string, unknown> | null,
+) {
+  void requestPersistence();
+  return db.transaction('rw', db.notes, async () => {
+    const changes: { row: LocalNote; trackers: Record<string, unknown> }[] = [];
+    for (const row of await db.notes.bulkGet(ids)) {
+      if (!row || row.locked || row.deleted || row.trashed) return [];
+      const trackers = build(row);
+      if (!trackers) return [];
+      changes.push({ row, trackers });
+    }
+    for (const { row, trackers } of changes) {
+      await writePatch(row, { trackers }, undefined, undefined, {});
+    }
+    return changes;
+  });
+}
+
+export async function splitNote(
+  source: LocalNote, head: string, title: string, tail: string, stillCurrent: (current: LocalNote) => boolean,
+): Promise<LocalNote | null> {
+  const ledger: LedgerSlot = {};
+  const child = await db.transaction('rw', db.notes, async () => {
+    const row = await db.notes.get(source.id);
+    if (!row || row.deleted || row.updatedAt !== source.updatedAt || row.body !== source.body || !stillCurrent(row)) return null;
+    if (!(await writePatch(row, { body: head }, undefined, undefined, ledger))) return null;
+    const copy = newRow(title, tail, row.tags, false, 'note', row.folderId ?? null);
+    const location = readLocation(row.trackers);
+    if (location) copy.trackers = { location };
+    await db.notes.add(copy);
+    return copy;
+  });
+  if (child) {
+    recordCreation(child, false);
+    if (ledger.write) recordLedgerWrite(ledger.write);
+  }
+  return child;
 }
 
 /** Restore a split and remove its child in one transaction, only while both
@@ -278,40 +440,77 @@ export type LedgerSlot = { write?: LedgerWrite };
 
 /** The write behind updateNote and updateNoteFrom, inside their transaction. */
 export async function writePatch(current: LocalNote, patch: NotePatch, updatedAt: string | undefined, opts: UpdateOpts | undefined, ledger: LedgerSlot): Promise<boolean> {
+  if (isStandaloneType(current.type) || isStandaloneType(patch.type)) throw new Error('Use a task command');
+  if (patch.createdAt !== undefined) {
+    if (!canEditCreatedAt(current.type)) return false;
+    const ms = Date.parse(patch.createdAt);
+    if (!Number.isFinite(ms)) return false;
+    const year = new Date(ms).getUTCFullYear();
+    if (year < 1 || year > 9999) return false;
+    patch = { ...patch, createdAt: new Date(ms).toISOString() };
+  }
   // A synced Health Sync value the person removes gets its clear mark here,
   // so the phone never writes it again (healthSyncTypes.ts withHealthClearMarks).
   if (patch.trackers !== undefined) patch = { ...patch, trackers: withHealthClearMarks(current.trackers, patch.trackers) };
   const changesText =
     (patch.title !== undefined && patch.title !== current.title) ||
     (patch.body !== undefined && patch.body !== current.body) ||
+    (patch.createdAt !== undefined && patch.createdAt !== current.createdAt) ||
     // A vault item's custom fields (and extra websites) are content, not metadata.
     (patch.trackers !== undefined && (
       (current.type === 'login' && JSON.stringify(patch.trackers?.login) !== JSON.stringify(current.trackers?.login)) ||
       (current.type === 'card' && JSON.stringify(patch.trackers?.card) !== JSON.stringify(current.trackers?.card)) ||
       (current.type === 'ssh-key' && JSON.stringify(patch.trackers?.ssh) !== JSON.stringify(current.trackers?.ssh)) ||
       (current.type === 'identity' && JSON.stringify(patch.trackers?.identity) !== JSON.stringify(current.trackers?.identity)) ||
+      (current.type === 'wifi' && JSON.stringify(patch.trackers?.wifi) !== JSON.stringify(current.trackers?.wifi)) ||
       (current.type === 'persona' && JSON.stringify(patch.trackers?.persona) !== JSON.stringify(current.trackers?.persona))
     ));
   if (current.locked === 1 && changesText) return false;
   // A write that keeps a stamp it read earlier (a derived title, a title
   // repair from React state) never sends one older than the row's own: the
   // row's stamp never goes backward, which a reader's rollback check needs.
-  const stamp = updatedAt === undefined ? nextStamp(current.updatedAt) : notBefore(updatedAt, current.updatedAt);
+  let stamp = updatedAt === undefined ? nextStamp(current.updatedAt) : notBefore(updatedAt, current.updatedAt);
+  // Keep createdAt distinct from updatedAt so editing creation date never trips the untouched-draft check.
+  if (patch.createdAt !== undefined && stamp === patch.createdAt) stamp = nextStamp(stamp);
   const edited = updatedAt === undefined && opts?.edit !== false && changesContent(current, patch);
-  const editedAt = edited ? (opts?.editedAt ?? stamp) : (current.editedAt ?? current.updatedAt);
-  await db.notes.update(current.id, { ...patch, updatedAt: stamp, editedAt, dirty: 1 });
+  let editedAt = edited ? (opts?.editedAt ?? stamp) : (current.editedAt ?? current.updatedAt);
+  // Moving Created past an older Last modified keeps the timeline consistent.
+  if (patch.createdAt !== undefined) {
+    const cMs = Date.parse(patch.createdAt);
+    const eMs = Date.parse(editedAt);
+    if (Number.isFinite(cMs) && Number.isFinite(eMs) && cMs > eMs) editedAt = patch.createdAt;
+  }
+  // A manual write breaks the chain, even if a later refresh sees only
+  // default flags again.
+  const automatic = opts?.automaticRefresh && current.dirty === 1
+    && current.syncedNonce === undefined && current.syncBase === undefined
+    && (current.autoUpdatedAt ?? current.createdAt) === current.updatedAt;
+  await db.notes.update(current.id, {
+    ...patch, updatedAt: stamp, editedAt, dirty: 1,
+    ...(automatic ? { autoUpdatedAt: stamp } : {}),
+  });
   opts?.onWrite?.({ updatedAt: stamp, editedAt });
   // The day ledger counts writing: a changed title, body or tag set, by the
   // person. A tracker, folder or type change alone is not writing (a pill tap
   // is not), and neither is the app's bookkeeping (an explicit stamp or
   // `edit: false`).
-  const writing =
-    updatedAt === undefined && opts?.edit !== false &&
-    ((patch.title !== undefined && patch.title !== current.title) ||
-      (patch.body !== undefined && patch.body !== current.body) ||
-      (patch.tags !== undefined && JSON.stringify(patch.tags) !== JSON.stringify(current.tags)));
-  if (writing && opts?.counted !== false && current.type !== 'template' && (patch.type ?? current.type) !== 'template') {
-    ledger.write = { kind: 'edit', prevBody: current.body, nextBody: patch.body ?? current.body };
+  const textChanged = (patch.title !== undefined && patch.title !== current.title) ||
+    (patch.body !== undefined && patch.body !== current.body);
+  const writing = updatedAt === undefined && opts?.edit !== false &&
+    (textChanged || (patch.tags !== undefined && JSON.stringify(patch.tags) !== JSON.stringify(current.tags)));
+  const nextType = patch.type ?? current.type;
+  const protectedViews = readProtectedViewsForLedger();
+  const inProtectedSection =
+    protectedViews === null ||
+    (protectedViews.length > 0 &&
+      (inSection(current, protectedViews) || inSection({ ...current, type: nextType }, protectedViews)));
+  const protectedOrVault =
+    current.pinProtected === 1 || patch.pinProtected === 1 ||
+    isVaultItemType(current.type) || isVaultItemType(nextType) ||
+    inProtectedSection;
+  if (writing && opts?.counted !== false && !protectedOrVault && current.type !== 'template' && nextType !== 'template') {
+    const wroteText = textChanged && isTextMergeableType(nextType);
+    ledger.write = { kind: 'edit', prevBody: current.body, nextBody: patch.body ?? current.body, wroteText };
   }
   return true;
 }
@@ -334,8 +533,8 @@ export async function duplicateNote(id: string): Promise<LocalNote | null> {
     body: src.body,
     tags: [...src.tags],
     createdAt: now,
-    updatedAt: now,
-    // A new note: its last edit is its creation.
+    // Deliberate copies of empty lists and journals are never untouched drafts.
+    updatedAt: src.type === 'task' || src.type === 'journal' ? nextStamp(now) : now,
     editedAt: now,
     dirty: 1,
     deleted: 0,
@@ -370,21 +569,24 @@ export async function duplicateNote(id: string): Promise<LocalNote | null> {
 export async function splitOffCopy(
   id: string,
   build: (src: LocalNote) => { copy: Record<string, unknown>; series: Record<string, unknown> } | null,
+  content?: Partial<Pick<LocalNote, 'title' | 'body' | 'folderId'>>,
 ): Promise<{ copy: LocalNote; series: NotePatch } | null> {
   const ledger: LedgerSlot = {};
   const done = await db.transaction('rw', db.notes, async () => {
     const src = await db.notes.get(id);
     if (!src || src.deleted === 1) return null;
+    if (src.locked && (content?.title !== undefined || content?.body !== undefined)) return null;
     const built = build(src);
     if (!built) return null;
     const series: NotePatch = { trackers: built.series };
     if (!(await writePatch(src, series, undefined, { edit: false }, ledger))) return null;
     const now = new Date().toISOString();
     const copy: LocalNote = {
-      id: crypto.randomUUID(), title: src.title, body: src.body, tags: [...src.tags],
+      id: crypto.randomUUID(), title: content?.title ?? src.title, body: content?.body ?? src.body, tags: [...src.tags],
       createdAt: now, updatedAt: now, editedAt: now, dirty: 1, deleted: 0, trashed: 0,
       starred: src.starred, locked: 0, pinProtected: src.pinProtected, type: src.type ?? 'note',
-      folderId: src.folderId ?? null, trackers: structuredClone(withoutSourceIdentity(built.copy)),
+      folderId: content?.folderId === undefined ? src.folderId ?? null : content.folderId,
+      trackers: structuredClone(withoutSourceIdentity(built.copy)),
     };
     await db.notes.put(copy);
     return { copy, series };

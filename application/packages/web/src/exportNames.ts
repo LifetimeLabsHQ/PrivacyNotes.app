@@ -13,15 +13,15 @@ import type { LocalNote } from './db';
 
 /** The names Windows keeps for devices: a file called `con.md` cannot be
  *  made there, whatever its extension. */
-const WINDOWS_DEVICE = /^(?:con|prn|aux|nul|com[0-9]|lpt[0-9])$/;
+const WINDOWS_DEVICE = /^(?:con|conin\$|conout\$|prn|aux|nul|(?:com|lpt)[0-9¹²³])$/;
 
 /** A file name Windows can make: a device name before the first dot gets a
  *  `_` after it, and trailing dots and spaces go, as Windows drops them. */
 export function windowsSafeFileName(name: string): string {
-  const trimmed = name.replace(/[. ]+$/, '');
+  const trimmed = name.replace(/[\u202A-\u202E\u2066-\u2069]/g, '').replaceAll('\x7f', '').replace(/[. ]+$/, '');
   const dot = trimmed.indexOf('.');
-  const stem = dot < 0 ? trimmed : trimmed.slice(0, dot);
-  return WINDOWS_DEVICE.test(stem.toLowerCase()) ? `${stem}_${trimmed.slice(stem.length)}` : trimmed;
+  const stem = dot < 0 ? trimmed : trimmed.slice(0, dot).trimEnd();
+  return WINDOWS_DEVICE.test(stem.toLowerCase()) ? `${stem}_${dot < 0 ? '' : trimmed.slice(dot)}` : trimmed;
 }
 
 /** A filesystem-safe stem from a note title. Empty titles get a fixed name,

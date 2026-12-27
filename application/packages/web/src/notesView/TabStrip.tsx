@@ -1,4 +1,4 @@
-import { useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { createElement, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { LocalNote } from '../db';
 import type { ContextMenuItem } from '../ContextMenu';
@@ -6,8 +6,11 @@ import { ArrowsInLineHorizontal, CaretDown, Columns, PushPin, X, XSquare } from 
 import { LooksContext, PathGlyph, useNoteIconPaths } from '../looks/LookGlyph';
 import { resolveNoteLook, type NoteLook } from '../itemStyles';
 import { noteFaviconDomain, typeGlyph } from '../NoteRow';
+import { parseCustomBody } from '../customBody';
+import { customPresetGlyph } from '../customPresetIcons';
 import { Favicon } from '../vaultItem/Favicon';
 import { OverflowTip } from '../OverflowTip';
+import { TOUCH_ROW, TOUCH_TARGET } from '../touchTarget';
 import { HoverLabel } from '../HoverLabel';
 import { isItemDrag, readItemDrag } from '../itemDrag';
 import { MAC_DRAG_PROPS } from '../macTitlebar';
@@ -36,6 +39,7 @@ export default function TabStrip({
   onMove,
   onOpenItems,
   onContextMenu,
+  newTabButton,
   zen = false,
 }: {
   tabs: LocalNote[];
@@ -58,6 +62,7 @@ export default function TabStrip({
    *  taken, as a link dragged onto a browser's tab bar. */
   onOpenItems: (ids: string[], beforeId: string | null) => void;
   onContextMenu: (e: React.MouseEvent, items: ContextMenuItem[]) => void;
+  newTabButton?: ReactNode;
   /** The zen look: no icons, pin marks, dividers, tints or raised card. */
   zen?: boolean;
 }) {
@@ -117,17 +122,6 @@ export default function TabStrip({
   };
   const dropAt = drag ? drag.target : itemAt;
 
-  useEffect(() => {
-    const strip = stripRef.current;
-    if (!activeId || !strip) return;
-    strip
-      .querySelector<HTMLElement>(`[data-tab-id="${CSS.escape(activeId)}"]`)
-      ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-    // The active tab's extra pixel (-mb-px) makes block 'nearest' lift the
-    // strip by 1 px; a strip only scrolls sideways.
-    strip.scrollTop = 0;
-  }, [activeId, tabs.length]);
-
   // A pinned tab offers no way to close it; the bulk rows appear only while
   // there is an unpinned tab for them to close.
   const menuFor = (id: string): ContextMenuItem[] => {
@@ -176,16 +170,26 @@ export default function TabStrip({
   useEffect(() => {
     const el = stripRef.current;
     if (!el) return;
-    measure();
-    const ro = new ResizeObserver(measure);
+    // The overflow button can take space after the first measurement. Keep
+    // the active tab visible on resize, but let manual scrolling move past it.
+    const fit = () => {
+      if (activeId) {
+        el.querySelector<HTMLElement>(`[data-tab-id="${CSS.escape(activeId)}"]`)
+          ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        el.scrollTop = 0;
+      }
+      measure();
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
     ro.observe(el);
     el.addEventListener('scroll', measure, { passive: true });
     return () => { ro.disconnect(); el.removeEventListener('scroll', measure); };
   }, [measure, tabs.length, pinnedCount, activeId, zen]);
 
   const moreTabs = (): ContextMenuItem[] => tabs.filter((n) => hidden.includes(n.id)).map((n) => {
-    const { Icon } = typeGlyph(n.type);
-    return { label: titleOf(n), icon: <Icon />, onSelect: () => onActivate(n.id) };
+    const Glyph = n.type === 'custom' && !isGated(n) ? customPresetGlyph(parseCustomBody(n.body).preset) : typeGlyph(n.type).Icon;
+    return { label: titleOf(n), icon: createElement(Glyph), onSelect: () => onActivate(n.id) };
   });
 
   const activeAt = tabs.findIndex((n) => n.id === activeId);
@@ -220,6 +224,8 @@ export default function TabStrip({
         />
   );
 
+  const curve = zen ? 0 : 8;
+  const pinnedWidth = pinnedCount ? pinnedCount * PINNED_WIDTH + curve : 0;
   // A tab cut by an edge of the view fades out there instead of ending in
   // the middle of a letter. Overlays in the strip's own color rather than a
   // mask, because a mask would also hide the title tips below the strip.
@@ -228,26 +234,14 @@ export default function TabStrip({
       aria-hidden="true"
       className={`absolute top-0 bottom-0 w-6 z-30 pointer-events-none ${side === 'start' ? '' : 'end-0'}`}
       style={{
-        ...(side === 'start' ? { insetInlineStart: pinnedCount * PINNED_WIDTH } : {}),
-        background: `linear-gradient(to ${(side === 'start') !== cut.rtl ? 'right' : 'left'}, rgb(var(${zen ? '--pn-surface-2' : '--pn-surface-1'})), transparent)`,
+        ...(side === 'start' ? { insetInlineStart: pinnedWidth } : {}),
+        background: `linear-gradient(to ${(side === 'start') !== cut.rtl ? 'right' : 'left'}, var(--pn-tab-rail), transparent)`,
       }}
     />
   );
 
   return (
-    <div {...MAC_DRAG_PROPS} data-zen={zen ? 'on' : undefined} className={`pn-mac-editor-tabs flex items-end shrink-0 select-none border-b border-divider ps-2 ${zen ? '' : 'bg-surface-1'}`}>
-    <div className="relative flex-1 min-w-0 flex">
-    {cut.start && fade('start')}
-    {cut.end && fade('end')}
-    <div
-      ref={stripRef}
-      role="tablist"
-      aria-label={t('tabStrip.label')}
-      // overflow-y stays hidden: overflow-x-auto alone makes it auto too, and
-      // the active tab's extra pixel (-mb-px) then scrolls the strip by 1 px.
-      className="flex-1 min-w-0 flex items-end overflow-x-auto overflow-y-hidden scrollbar-none pt-1"
-      // A tab scrolled into view stops beside the pinned group, not under it.
-      style={pinnedCount > 0 ? { scrollPaddingInlineStart: pinnedCount * PINNED_WIDTH } : undefined}
+    <div {...MAC_DRAG_PROPS} data-zen={zen ? 'on' : undefined} className={`pn-mac-editor-tabs flex items-end shrink-0 select-none ${zen ? 'border-b border-divider ps-2' : 'bg-(--pn-tab-rail)'}`}
       onDragOver={takeItems}
       // Taken on entry too: a quick drop can come before the first dragover.
       onDragEnter={takeItems}
@@ -264,27 +258,40 @@ export default function TabStrip({
         setItemAt(null);
       }}
     >
+    <div className="relative flex-initial min-w-0 flex">
+    {cut.start && fade('start')}
+    {cut.end && fade('end')}
+    <div
+      ref={stripRef}
+      role="tablist"
+      aria-label={t('tabStrip.label')}
+      // Leave space inside the scroller for the active tab's curved ends.
+      className={`flex-auto min-w-0 flex items-end overflow-x-auto overflow-y-hidden scrollbar-none ${zen ? 'pt-1' : 'pt-1.5 pe-2 scroll-pe-2'} ${!zen && !pinnedCount ? 'ps-2' : ''}`}
+      style={{ scrollPaddingInlineStart: pinnedWidth + curve }}
+    >
       {pinnedCount > 0 && (
         // The pinned tabs stay at the start while the rest scroll, as in a
         // browser. The group is opaque, on the strip's own surface, so a tab
         // scrolling under it does not show through.
-        <div ref={pinnedRef} className={`sticky start-0 z-20 flex items-end shrink-0 ${zen ? 'bg-surface-2' : 'bg-surface-1'}`}>
+        <div ref={pinnedRef} className={`sticky start-0 z-20 flex items-end shrink-0 bg-(--pn-tab-rail) ${zen ? '' : 'ps-2 me-2'}`}>
           {tabs.slice(0, pinnedCount).map((n, i) => renderTab(n, i))}
         </div>
       )}
       {tabs.slice(pinnedCount).map((n, i) => renderTab(n, i + pinnedCount))}
     </div>
     </div>
+    {newTabButton}
     {hidden.length > 0 && (
       <HoverLabel label={t('tabStrip.moreTabs')} position="below" className="shrink-0">
         <button
           type="button"
           aria-label={t('tabStrip.moreTabs')}
           onClick={(e) => onContextMenu(e, moreTabs())}
-          className={`flex items-center gap-0.5 h-7 mb-0.5 mx-1 px-2 rounded-md text-small tabular-nums text-pn-muted hover:text-pn ${zen ? '' : 'hover:bg-pn/5'}`}
+          className={`flex items-center gap-0.5 h-7 ${TOUCH_TARGET} [@media(hover:hover)]:mb-0.5 mx-1 px-2 rounded-md text-small tabular-nums text-pn-muted hover:text-pn ${zen ? '' : 'hover:bg-pn/5'}`}
         >
           <CaretDown aria-hidden="true" />
-          {hidden.length}
+          {/* A count changing from 9 to 10 during a scroll must not resize the strip. */}
+          <span className="flex-none" style={{ width: `${String(tabs.length).length}ch` }}>{hidden.length}</span>
         </button>
       </HoverLabel>
     )}
@@ -328,7 +335,9 @@ function Tab({
   /** The press that starts a reorder drag (ui/reorder.tsx). */
   press: Record<string, unknown>;
 }) {
-  const { Icon, color: glyphColor } = typeGlyph(n.type);
+  const baseGlyph = typeGlyph(n.type);
+  const Glyph = n.type === 'custom' && !gated ? customPresetGlyph(parseCustomBody(n.body).preset) : baseGlyph.Icon;
+  const glyphColor = baseGlyph.color;
   // The note's own icon wins over its site icon, so a pinned tab can be told
   // apart from the next one.
   const iconPaths = useNoteIconPaths(n.id, n);
@@ -342,7 +351,13 @@ function Tab({
   // Only a background look tints the tab; an accent keeps it plain and
   // colors the icon alone.
   const tint = look?.style === 'background' ? `var(--pn-label-${look.color}-tint)` : null;
-  const ink = color ? `var(--pn-label-${color}-ink)` : 'var(--color-accent)';
+  const ink = color ? `var(--pn-label-${color}-ink)` : undefined;
+  const width = zen ? 'w-[220px] ps-3 gap-2' : active ? 'w-[232px]' : 'w-[210px]';
+  const layout = pinned ? 'w-10 flex-none justify-center'
+    : `${width} min-w-[110px] pe-1.5 ${zen ? '' : 'ps-2.5 gap-1.5 tracking-[-0.01em]'}`;
+  const surface = zen ? ''
+    : active ? 'pn-connected-tab bg-surface-2 rounded-t-[10px] z-10'
+    : 'rounded-[9px] border-y-2 border-transparent bg-clip-padding hover:bg-pn/5';
 
   // In zen the icon only marks a pinned tab, so it drops the item color.
   const plainGlyph = zen;
@@ -365,13 +380,11 @@ function Tab({
           className={`shrink-0 ${plainGlyph ? '' : color ? '' : active ? glyphColor : 'opacity-80'}`}
           style={!plainGlyph && color ? { color: ink } : undefined}
         />
-      ) : (!domain || noIcon) && (
-        <Icon
-          aria-hidden="true"
-          className={`shrink-0 ${plainGlyph ? '' : color ? '' : active ? glyphColor : 'opacity-80'}`}
-          style={!plainGlyph && color ? { color: ink } : undefined}
-        />
-      )}
+      ) : (!domain || noIcon) && createElement(Glyph, {
+        'aria-hidden': 'true',
+        className: `shrink-0 ${plainGlyph ? '' : color ? '' : active ? glyphColor : 'opacity-80'}`,
+        style: !plainGlyph && color ? { color: ink } : undefined,
+      })}
     </>
   );
 
@@ -393,27 +406,16 @@ function Tab({
       onMouseDown={(e) => { if (e.button === 1) e.preventDefault(); }}
       onAuxClick={(e) => { if (e.button === 1 && !pinned) { e.preventDefault(); onClose(); } }}
       onContextMenu={onContextMenu}
-      style={zen ? undefined : {
-        // The tint is drawn as an image, so the surface underneath (active,
-        // hover) still shows through it, the way a colored list row does.
-        ...(tint ? { backgroundImage: `linear-gradient(${tint}, ${tint})` } : {}),
-        // One soft line for every active tab, colored or not.
-        ...(active ? { boxShadow: `inset 0 2px 0 color-mix(in srgb, ${ink} 55%, transparent)` } : {}),
-      }}
-      className={`group relative flex items-center gap-2 h-8 ${pinned ? 'w-10 flex-none justify-center' : 'min-w-[110px] max-w-[220px] flex-[0_1_220px] ps-3 pe-1.5'} rounded-t-[9px] text-compact cursor-pointer select-none transition-colors ${
-        zen
-          ? active ? 'text-pn' : 'text-pn-muted hover:text-pn'
-          : active
-            ? 'bg-surface-2 border border-b-0 border-divider text-pn -mb-px h-[calc(2rem+1px)] z-10'
-            : 'border border-transparent border-b-0 text-pn-muted hover:bg-pn/5 hover:text-pn'
+      // Keep the hover and editor surfaces visible beneath a note's tint.
+      style={!zen && tint ? { backgroundImage: `linear-gradient(${tint}, ${tint})` } : undefined}
+      className={`group relative flex items-center h-8 ${TOUCH_ROW} ${layout} ${surface} text-compact cursor-pointer select-none transition-colors ${
+        active ? 'text-pn' : 'text-pn-muted hover:text-pn'
       } ${dragging ? DRAG_SOURCE : ''}`}
     >
       {pinned ? (
         // A pinned tab is its icon alone, as in a browser, in zen too, so
         // both looks share one width; its title shows in the tip every time.
-        // The wrapper covers the tab's 1 px border, so the tip lines up with
-        // the tab's outer edge.
-        <OverflowTip text={title} always className="flex items-center justify-center -mx-px w-[calc(100%+2px)] h-full">
+        <OverflowTip text={title} always className="flex items-center justify-center w-full h-full">
           {glyph}
         </OverflowTip>
       ) : (
@@ -430,11 +432,12 @@ function Tab({
             aria-label={closeLabel}
             data-no-drag
             onClick={(e) => { e.stopPropagation(); onClose(); }}
-            className={`flex items-center justify-center w-5 h-5 rounded-md hover:bg-pn/10 ${
-              active ? 'shrink-0' : 'absolute end-1.5 top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 focus-visible:opacity-100'
+            className={`flex items-center justify-center w-5 h-5 rounded-md text-pn-muted hover:text-pn hover:bg-pn/10 ${
+              active ? `shrink-0 ${TOUCH_TARGET} [@media(hover:none)]:-mx-1.5`
+                : 'absolute end-1.5 top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:pointer-events-none'
             }`}
           >
-            <X size={11} />
+            <X size={13} />
           </button>}
         </>
       )}

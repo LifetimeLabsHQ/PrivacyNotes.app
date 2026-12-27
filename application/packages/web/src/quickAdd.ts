@@ -1,8 +1,9 @@
 import { foldForMatch } from './textMatch';
 import { shiftDay, weekdayOf, dayNumber, parseTimeText, minutesOf, timeFromMinutes, nextOccurrence, scheduleOf, MAX_ALERTS, type Alert, type Repeat } from './schedule';
 import type { TaskPriority } from './taskPrioritySyntax';
+import type { SpaceId } from './spaces';
 import { apos, lower, rawRelCache, rawWordsCache, strip, type EngineWords, type QuickAddWords } from './quickAddWords';
-import { joinTokens, NO_SPACE, prepare, tokenize } from './quickAddTokens';
+import { joinTokens, NO_SPACE, parseClockH, parseCompactDuration, parseShorthandDuration, prepare, tokenize } from './quickAddTokens';
 
 /**
  * Quick add: day, span, time, duration, repeat, alerts, priority, folder, tag, space and type read out
@@ -34,7 +35,7 @@ export type QuickAdd = {
   priority?: TaskPriority;
   tags: string[];
   folderId: string | null;
-  space: 'work' | 'personal' | null;
+  space: SpaceId | null;
   /** What was read, in the order typed, with the text it came from. */
   parts: QuickAddPart[];
   /** The day is a date typed with no year ("oct 1", "10/1"), read as the next
@@ -84,6 +85,8 @@ type QuickAddCtx = {
   today: string;
   defaultDay?: string;
   folders?: readonly { id: string; name: string }[];
+  /** The live spaces while Spaces is on: "@Recipes" names one, as "/Travel" names a folder. */
+  spaces?: readonly { id: SpaceId; name: string }[];
   /** The local clock, "HH:MM": "in 2 hours", and a time already gone today
    *  ("fri 3pm" typed on a Friday at 16:00) moving on. Without it neither reads. */
   now?: string;
@@ -287,12 +290,15 @@ function readOnce(input: string, ctx: QuickAddCtx, literal: ReadonlySet<number>)
     // "24.12" with no closing dot: the clock read "10.30" before a date can.
     const dots = /^(\d{1,2})\.(\d{1,2})(?:\.(\d{2,4})?)?$/.exec(raw);
     const slash = /^(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?$/.exec(raw);
-    const m = dots ?? slash;
+    const dash = /^(\d{1,2})-(\d{1,2})-(\d{4})$/.exec(raw);
+    const m = dots ?? slash ?? dash;
     if (!m) return null;
     let d = Number(m[1]);
     let mo = Number(m[2]);
     // Month first wherever the year is not last: "10/20" is October 20 in mdy and ymd.
-    if (slash && E.order !== 'dmy') [d, mo] = [mo, d];
+    if ((slash || dash) && E.order !== 'dmy') [d, mo] = [mo, d];
+    // Unambiguous swapped slash/dash date: "25/06/2027" under mdy or "06/25/2027" under dmy.
+    if ((slash || dash) && mo > 12 && d >= 1 && d <= 12) [d, mo] = [mo, d];
     if (mo < 1 || mo > 12 || d < 1 || d > 31) return null;
     if (m[3]) {
       const y = m[3].length === 2 ? 2000 + Number(m[3]) : Number(m[3]);
@@ -420,12 +426,12 @@ function readOnce(input: string, ctx: QuickAddCtx, literal: ReadonlySet<number>)
   };
 
   // ── Times ──
-  const timeToken = (raw: string, strict: boolean): string | null => {
+  const timeToken = (raw: string): string | null => {
     const f = foldForMatch(raw);
     // A bare number is a time only after "at" or before "o'clock", four
     // digits too ("2027" is a year, "1500" an amount; "at 1530" is a time); a
     // date in digits with a closing dot ("16.10.") is a date.
-    if (strict && /^(\d{1,2}\.?|\d{4})$/.test(f)) return null;
+    if (/^(\d{1,2}\.?|\d{4})$/.test(f)) return null;
     if (/^\d{1,2}\.\d{1,2}\./.test(f)) return null;
     return parseTimeText(f.replace(/\.$/, ''));
   };
@@ -460,19 +466,19 @@ function readOnce(input: string, ctx: QuickAddCtx, literal: ReadonlySet<number>)
     // "오후 3시", "3 م"), and an hour with its clock word glued ("3時").
     {
       const period = (k: number) => (!free(k) ? null : E.dayPeriods.pm.includes(t[k]!.f) ? 'pm' : E.dayPeriods.am.includes(t[k]!.f) ? 'am' : null);
-      const hourAt = (k: number, bare: boolean): { len: number; h: number; time: string } | null => {
+      const hourAt = (k: number): { len: number; time: string } | null => {
         if (!free(k)) return null;
         const f = t[k]!.f;
         const glued = /^(\d{1,2})(\D+)$/.exec(f);
         const word = glued && (W.oclock.includes(glued[2]!) || E.dayPeriods.pm.includes(glued[2]!) || E.dayPeriods.am.includes(glued[2]!)) ? glued : null;
         if (word) {
           const time = parseTimeText(word[1]!);
-          return time ? { len: 1, h: Number(word[1]), time } : null;
+          return time ? { len: 1, time } : null;
         }
         if (/^\d{1,2}([:.]\d{2})?$/.test(f)) {
           const time = parseTimeText(f);
           const len = W.oclock.includes(t[k + 1]?.f ?? '') && free(k + 1) ? 2 : 1;
-          return time && (bare || len === 2) ? { len, h: Number(time.slice(0, 2)), time } : null;
+          return time ? { len, time } : null;
         }
         return null;
       };
@@ -481,9 +487,9 @@ function readOnce(input: string, ctx: QuickAddCtx, literal: ReadonlySet<number>)
         return p === 'pm' && h < 12 ? timeFromMinutes(minutesOf(time) + 720) : p === 'am' && h === 12 ? timeFromMinutes(minutesOf(time) - 720) : time;
       };
       const before = period(i);
-      const h1 = before ? hourAt(i + 1, true) : null;
+      const h1 = before ? hourAt(i + 1) : null;
       if (before && h1) return { len: 1 + h1.len, time: shift(h1.time, before) };
-      const h2 = hourAt(i, true);
+      const h2 = hourAt(i);
       const glued = h2 && /\D/.test(t[i]!.f) ? /^\d{1,2}(\D+)$/.exec(t[i]!.f)?.[1] : null;
       const after = h2 ? period(i + h2.len) : null;
       if (h2 && after) return { len: h2.len + 1, time: shift(h2.time, after) };
@@ -501,7 +507,7 @@ function readOnce(input: string, ctx: QuickAddCtx, literal: ReadonlySet<number>)
       if (is(i, list)) return { len: 1, time };
       if (is(i, W.on) && is(i + 1, list)) return { len: 2, time };
     }
-    const single = timeToken(t[i]!.raw, true);
+    const single = timeToken(t[i]!.raw);
     return single ? { len: 1, time: single } : null;
   };
   /** "11-1pm": the pm of the end applies to a start with none when that keeps
@@ -615,6 +621,28 @@ function readOnce(input: string, ctx: QuickAddCtx, literal: ReadonlySet<number>)
   let weekdayDay = false;
   /** Where the date read last ends: a part of the day may follow it. */
   let dateEnd = -1;
+
+  const takeShorthandDuration = (i: number, allowBare: boolean): boolean => {
+    if (out.durationMin) return false;
+    const raw = t[i]!.raw;
+    const duration = parseShorthandDuration(raw, allowBare);
+    if (!duration) return false;
+    let { minutes, canonical } = duration;
+    let len = 1;
+    const hours = allowBare ? /^\d{1,2}h$/i : /^[t=~]\d{1,2}h$/i;
+    if (hours.test(raw) && free(i + 1) && /^\d{1,2}m$/i.test(t[i + 1]!.raw)) {
+      const extra = parseCompactDuration(t[i + 1]!.raw);
+      if (extra && minutes + extra.minutes <= 1440) {
+        minutes += extra.minutes;
+        canonical += extra.canonical;
+        len = 2;
+      }
+    }
+    out.durationMin = minutes;
+    durationPart = take(i, len, 'duration', { shorthand: true, plain: `${plainWord('for', 'for')} ${canonical}` });
+    return true;
+  };
+
   /** Temporarily swap token `idx` with an unprefixed view, always restoring `raw` and `f`. */
   const withToken = <T>(idx: number, nextRaw: string, fn: () => T): T => {
     const prevRaw = t[idx]!.raw;
@@ -625,73 +653,15 @@ function readOnce(input: string, ctx: QuickAddCtx, literal: ReadonlySet<number>)
     finally { t[idx]!.raw = prevRaw; t[idx]!.f = prevF; }
   };
 
-  /** Match a folder by folded name (or space-collapsed name for `+ImportantProject`). */
-  const matchFolder = (name: string) => {
-    if (!ctx.folders || !name) return undefined;
+  /** Match a folder or a space by folded name (or space-collapsed name for `+ImportantProject`). */
+  const matchNamed = <T extends { name: string }>(list: readonly T[] | undefined, name: string): T | undefined => {
+    if (!list || !name) return undefined;
     const want = foldForMatch(name);
     const compact = want.replace(/\s+/g, '');
-    return ctx.folders.find((x) => foldForMatch(x.name) === want)
-      ?? ctx.folders.find((x) => foldForMatch(x.name).replace(/\s+/g, '') === compact);
+    return list.find((x) => foldForMatch(x.name) === want)
+      ?? list.find((x) => foldForMatch(x.name).replace(/\s+/g, '') === compact);
   };
-
-  /** Parse a compact duration token: `1h30m`, `1.5h`, `60m`, `2h`. */
-  const parseCompactDuration = (word: string): { minutes: number; canonical: string } | null => {
-    const w = word.toLowerCase();
-    const hm = /^(\d{1,2})h(\d{1,2})m$/.exec(w);
-    if (hm) {
-      const minutes = Number(hm[1]) * 60 + Number(hm[2]);
-      return minutes >= 1 && minutes <= 1440 ? { minutes, canonical: `${hm[1]}h${hm[2]}m` } : null;
-    }
-    const dec = /^(\d{1,2}\.\d{1,2})h$/.exec(w);
-    if (dec) {
-      const minutes = Math.round(Number(dec[1]) * 60);
-      return minutes >= 1 && minutes <= 1440 ? { minutes, canonical: `${dec[1]}h` } : null;
-    }
-    const simple = /^(\d{1,4})(m|h)$/.exec(w);
-    if (simple) {
-      const n = Number(simple[1]);
-      const minutes = simple[2] === 'h' ? n * 60 : n;
-      return minutes >= 1 && minutes <= 1440 ? { minutes, canonical: `${n}${simple[2]}` } : null;
-    }
-    return null;
-  };
-
-  /** Parse an explicit shorthand duration: `t60m`, `t60m/t25m`, `30m/1h`, `=30m`, `~30m`, `1h30m`, `1.5h`.
-   *  Bare `15h` / `60m` is handled AFTER `timeAt` (or when `allowBare` is true), so French/Portuguese
-   *  clock times like `15h` always win as times before being considered a bare duration. */
-  const parseShorthandDuration = (rawWord: string, allowBare: boolean): { minutes: number; canonical: string } | null => {
-    // Super Productivity spent/estimate pair: `t60m/t25m`, `30m/1h`, `30m/`.
-    if (rawWord.includes('/')) {
-      const parts = rawWord.split('/');
-      if (parts.length !== 2) return null;
-      const stripT = (s: string) => s.replace(/^t(?=\d)/i, '');
-      const left = parts[0] ? parseCompactDuration(stripT(parts[0])) : null;
-      const right = parts[1] ? parseCompactDuration(stripT(parts[1])) : null;
-      // Reject non-duration slashes like `3/1` or `12/24`.
-      if ((parts[0] && !left) || (parts[1] && !right)) return null;
-      return right ?? left;
-    }
-    const prefixed = /^[t=~](.+)$/i.exec(rawWord);
-    if (prefixed) {
-      const hit = parseCompactDuration(prefixed[1]!);
-      if (hit) return hit;
-    }
-    // Compound `1h30m` and decimal `1.5h` are never clock times.
-    if (/^\d{1,2}h\d{1,2}m$/i.test(rawWord) || /^\d{1,2}\.\d{1,2}h$/i.test(rawWord)) {
-      return parseCompactDuration(rawWord);
-    }
-    return allowBare ? parseCompactDuration(rawWord) : null;
-  };
-
-  /** `@14h`, `@09h`, `@14h30`, `!09h`: Super Productivity / French clock hour right after `@` or `!`. */
-  const parseClockH = (word: string): string | null => {
-    const m = /^(\d{1,2})h(\d{2})?$/i.exec(word);
-    if (!m) return null;
-    const h = Number(m[1]);
-    const min = m[2] ? Number(m[2]) : 0;
-    if (h > 23 || min > 59) return null;
-    return `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
-  };
+  const matchFolder = (name: string) => matchNamed(ctx.folders, name);
 
   const PRIORITY_KEYS = ['priorityHigh', 'priorityMedium', 'priorityLow'] as const;
   /** Priority 1 to 3 in the catalog's plain words. */
@@ -715,8 +685,8 @@ function readOnce(input: string, ctx: QuickAddCtx, literal: ReadonlySet<number>)
   };
 
   /** Read an `every ...` (or Todoist `ev ...`) repeat phrase starting at `idx`. */
-  const matchEveryRepeat = (idx: number, allowEv = false): { len: number; repeat: Repeat; day?: string; usedEv: boolean } | null => {
-    const usedEv = allowEv && free(idx) && t[idx]!.f === 'ev';
+  const matchEveryRepeat = (idx: number): { len: number; repeat: Repeat; day?: string; usedEv: boolean } | null => {
+    const usedEv = free(idx) && t[idx]!.f === 'ev';
     if (!usedEv && !is(idx, W.every)) return null;
     const self = !usedEv && W.other.includes(t[idx]!.f);
     const nth = self ? null : /^(\d{1,2})(\D+)$/.exec(free(idx + 1) ? t[idx + 1]!.f : '');
@@ -783,6 +753,31 @@ function readOnce(input: string, ctx: QuickAddCtx, literal: ReadonlySet<number>)
     return { len, repeat, day, usedEv };
   };
 
+  /** Minutes before an item for one alert unit at `k`: `1h`, `2 days`, `1h30m`, `1.5h`, or `1h 30m`. */
+  const alertAmountAt = (k: number, allowUnitOnly = false): { len: number; before: number } | null => {
+    if (!free(k)) return null;
+    const f = t[k]!.f;
+    if (/^\d{1,2}h\d{1,2}m$/i.test(f) || /^\d{1,2}\.\d{1,2}h$/i.test(f)) {
+      const compact = parseCompactDuration(f);
+      if (compact && scheduleOf({ journalDate: today, alerts: [{ before: compact.minutes }] }, 'event')?.alerts) {
+        return { len: 1, before: compact.minutes };
+      }
+    }
+    if (/^\d{1,2}h$/i.test(f) && !t[k]!.raw.endsWith(',') && free(k + 1) && /^\d{1,2}m$/i.test(t[k + 1]!.f)) {
+      const h = parseCompactDuration(f);
+      const m = parseCompactDuration(t[k + 1]!.f);
+      if (h && m) {
+        const before = h.minutes + m.minutes;
+        if (scheduleOf({ journalDate: today, alerts: [{ before }] }, 'event')?.alerts) {
+          return { len: 2, before };
+        }
+      }
+    }
+    const a = amountAt(k) ?? (allowUnitOnly ? unitOnly(k) : null);
+    const before = alertOf(a);
+    return a && before !== null ? { len: a.len, before } : null;
+  };
+
   /** Apply an unprefixed repeat/time/date match at `idx` (for `@`, `!`, `^`, `<`, `due:`, `t:`, Obsidian emojis). */
   const tryPrefixedAt = (idx: number, inner: string, allowClockH: boolean): boolean => {
     if (!inner) return false;
@@ -821,7 +816,7 @@ function readOnce(input: string, ctx: QuickAddCtx, literal: ReadonlySet<number>)
       if (enHit) {
         return { kind: 'repeat' as const, len: 1, repeat: { every: enHit.every, interval: 1 }, plain: plainWord(enHit.key, enHit.key) };
       }
-      const ev = matchEveryRepeat(idx, true);
+      const ev = matchEveryRepeat(idx);
       if (ev) {
         const tail = ev.len > 1 ? ` ${textOf(idx + 1, ev.len - 1)}` : '';
         return { kind: 'repeat' as const, len: ev.len, repeat: ev.repeat, day: ev.day, plain: ev.usedEv ? `${plainWord('every', 'every')}${tail}` : textOf(idx, ev.len) };
@@ -886,7 +881,8 @@ function readOnce(input: string, ctx: QuickAddCtx, literal: ReadonlySet<number>)
     }
     if (/^@\S+$/.test(raw)) {
       const w = strip(raw.slice(1));
-      const space = W.work.includes(w) ? 'work' : W.personal.includes(w) ? 'personal' : null;
+      // A space's own name wins over the two fixed words: "@home" is the space named Home.
+      const space = matchNamed(ctx.spaces, raw.slice(1))?.id ?? (W.work.includes(w) ? 'work' : W.personal.includes(w) ? 'personal' : null);
       if (space) {
         res.space = space;
         take(i, 1, 'space');
@@ -993,7 +989,7 @@ function readOnce(input: string, ctx: QuickAddCtx, literal: ReadonlySet<number>)
         take(i, 1 + freq.len, 'repeat', { shorthand: true, plain: textOf(i + 1, freq.len) });
         continue;
       }
-      const ev = matchEveryRepeat(i + 1, true);
+      const ev = matchEveryRepeat(i + 1);
       if (ev) {
         res.repeat = ev.repeat;
         if (ev.day) out.day ??= ev.day;
@@ -1010,17 +1006,16 @@ function readOnce(input: string, ctx: QuickAddCtx, literal: ReadonlySet<number>)
       const found: number[] = [];
       for (;;) {
         // A unit word with no number is one of it: "за час", "قبل يوم".
-        const a = amountAt(k) ?? (found.length === 0 ? unitOnly(k) : null);
-        const before = alertOf(a);
-        if (before === null || res.alerts.length + found.length >= MAX_ALERTS) break;
-        found.push(before);
-        k += a!.len;
+        const a = alertAmountAt(k, found.length === 0);
+        if (!a || res.alerts.length + found.length >= MAX_ALERTS) break;
+        found.push(a.before);
+        k += a.len;
         if (is(k, W.before)) k++;
         const sep = is(k, W.and) || (free(k) && t[k]!.f === ',') ? 1 : 0;
         // "1d, 1h": the comma came with the word before it.
         const glued = !sep && t[k - 1]!.raw.endsWith(',');
-        const next = sep || glued ? alertOf(amountAt(k + sep)) : null;
-        if (next === null || res.alerts.length + found.length >= MAX_ALERTS) break;
+        const next = sep || glued ? alertAmountAt(k + sep) : null;
+        if (!next || res.alerts.length + found.length >= MAX_ALERTS) break;
         k += sep;
       }
       if (found.length) {
@@ -1034,12 +1029,11 @@ function readOnce(input: string, ctx: QuickAddCtx, literal: ReadonlySet<number>)
       const found: number[] = [];
       let k = i;
       for (;;) {
-        const a = amountAt(k);
-        const before = alertOf(a);
-        if (before === null || res.alerts.length + found.length >= MAX_ALERTS) break;
-        found.push(before);
-        k += a!.len;
-        if (!(is(k, W.and) || (free(k) && t[k]!.f === ',')) || alertOf(amountAt(k + 1)) === null) break;
+        const a = alertAmountAt(k);
+        if (!a || res.alerts.length + found.length >= MAX_ALERTS) break;
+        found.push(a.before);
+        k += a.len;
+        if (!(is(k, W.and) || (free(k) && t[k]!.f === ',')) || !alertAmountAt(k + 1)) break;
         k++;
       }
       if (found.length && is(k, W.before)) {
@@ -1076,28 +1070,7 @@ function readOnce(input: string, ctx: QuickAddCtx, literal: ReadonlySet<number>)
         continue;
       }
     }
-    // Explicit shorthand durations: `t60m`, `t60m/t25m`, `=30m`, `~30m`, `1h30m`, `1.5h`.
-    // Bare `30m` / `2h` runs after `timeAt` below so French/Portuguese `15h` stays a clock time.
-    if (!out.durationMin) {
-      const sd = parseShorthandDuration(raw, false);
-      if (sd) {
-        let mins = sd.minutes;
-        let canonical = sd.canonical;
-        let len = 1;
-        // "t1h 30m" / "=1h 30m" / "~1h 30m" cluster.
-        if (/^[t=~]\d{1,2}h$/i.test(raw) && free(i + 1) && /^\d{1,2}m$/i.test(t[i + 1]!.raw)) {
-          const extra = parseCompactDuration(t[i + 1]!.raw);
-          if (extra && mins + extra.minutes <= 1440) {
-            mins += extra.minutes;
-            canonical = `${canonical}${extra.canonical}`;
-            len = 2;
-          }
-        }
-        out.durationMin = mins;
-        durationPart = take(i, len, 'duration', { shorthand: true, plain: `${plainWord('for', 'for')} ${canonical}` });
-        continue;
-      }
-    }
+    if (takeShorthandDuration(i, false)) continue;
     // Folder aliases: `+Folder` (Super Productivity, Vikunja, todo.txt) and `~Folder` (TickTick).
     // Checked after `~30m` so Sunsama durations win over folder names.
     if (/^[+~]\S+$/.test(raw) && !res.folderId) {
@@ -1129,7 +1102,7 @@ function readOnce(input: string, ctx: QuickAddCtx, literal: ReadonlySet<number>)
       }
     }
     {
-      const ev = matchEveryRepeat(i, true);
+      const ev = matchEveryRepeat(i);
       if (ev) {
         res.repeat = ev.repeat;
         if (ev.day) out.day ??= ev.day;
@@ -1170,7 +1143,8 @@ function readOnce(input: string, ctx: QuickAddCtx, literal: ReadonlySet<number>)
     }
     // "last friday of every month", "2nd tuesday of the month, monthly".
     {
-      const nth = is(i, W.last) ? -1 : ordinalDay(i);
+      const ordinal = free(i) ? ['first', 'second', 'third', 'fourth'].indexOf(t[i]!.f) + 1 : 0;
+      const nth = is(i, W.last) ? -1 : ordinal || ordinalDay(i);
       const wd = nth !== null && (nth === -1 || nth <= 4) ? weekdayAt(i + 1) : null;
       if (nth !== null && wd !== null) {
         let j = i + 2;
@@ -1190,7 +1164,8 @@ function readOnce(input: string, ctx: QuickAddCtx, literal: ReadonlySet<number>)
     {
       if (is(i, W.tonight)) {
         out.tonight = true;
-        take(i, 1, 'date');
+        // A date-only reader must also keep this word and its implied clock literal.
+        take(i, 1, ctx.only && !ctx.only.includes('time') ? 'time' : 'date');
         continue;
       }
     }
@@ -1272,27 +1247,8 @@ function readOnce(input: string, ctx: QuickAddCtx, literal: ReadonlySet<number>)
       take(i, tm.len, 'time');
       continue;
     }
-    // Bare duration (`30m`, `60m`, `2h`, `1h 30m`) after `timeAt`, so French/Portuguese
-    // `15h` is always read as 15:00 first. Dropped back into the title when no start time exists.
-    if (!out.durationMin) {
-      const bare = parseShorthandDuration(raw, true);
-      if (bare) {
-        let mins = bare.minutes;
-        let canonical = bare.canonical;
-        let len = 1;
-        if (/^\d{1,2}h$/i.test(raw) && free(i + 1) && /^\d{1,2}m$/i.test(t[i + 1]!.raw)) {
-          const extra = parseCompactDuration(t[i + 1]!.raw);
-          if (extra && mins + extra.minutes <= 1440) {
-            mins += extra.minutes;
-            canonical = `${canonical}${extra.canonical}`;
-            len = 2;
-          }
-        }
-        out.durationMin = mins;
-        durationPart = take(i, len, 'duration', { shorthand: true, plain: `${plainWord('for', 'for')} ${canonical}` });
-        continue;
-      }
-    }
+    // French and Portuguese '15h' must get a chance to match a clock before a bare duration.
+    if (takeShorthandDuration(i, true)) continue;
     // Dates, and a span "16.10. to 18.10.".
     // "from" before a span is part of it: "from oct 20 to oct 25".
     const lead = is(i, W.from) ? 1 : 0;

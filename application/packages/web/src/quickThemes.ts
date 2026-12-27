@@ -49,13 +49,17 @@ let marks: Marks = read();
 export function toggleQuickTheme(mode: Theme, choice: ThemeChoice): { dropped: ThemeChoice | null; before: ThemeChoice[] } {
   const before = marks[mode];
   if (before.includes(choice)) {
-    write({ ...marks, [mode]: before.filter((c) => c !== choice) });
+    removeQuickTheme(mode, choice);
     return { dropped: null, before };
   }
   const next = [...before, choice];
   const dropped = next.length > QUICK_THEMES_MAX ? next[0]! : null;
   write({ ...marks, [mode]: next.slice(-QUICK_THEMES_MAX) });
   return { dropped, before };
+}
+
+export function removeQuickTheme(mode: Theme, choice: ThemeChoice): void {
+  if (marks[mode].includes(choice)) write({ ...marks, [mode]: marks[mode].filter((c) => c !== choice) });
 }
 
 /** Put a mode's marks back, for Undo. */

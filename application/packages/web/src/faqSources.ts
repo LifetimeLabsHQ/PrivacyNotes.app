@@ -58,6 +58,7 @@ export const FAQ_SOURCES: Readonly<Record<string, readonly FaqSource[]>> = {
     { doc: 'security', heading: 'What the server sees' },
     { doc: 'verify', heading: 'Tier 1: one minute, no tools' },
   ],
+  'app-privacy-label': [{ doc: 'security', heading: 'What we measure' }],
   'phrase-vs-password': [{ doc: 'threatModel', heading: 'Key derivation' }],
   // The download path of a subscribed calendar, and its residual.
   'calendar-subscribe': [{ doc: 'threatModel', heading: 'System overview' }],
@@ -86,7 +87,13 @@ export const FAQ_SOURCES: Readonly<Record<string, readonly FaqSource[]>> = {
   ],
   'burn-notes': [{ doc: 'threatModel', heading: 'Burn notes (one-time shares)' }],
   'share-with-someone': [{ doc: 'threatModel', heading: 'Burn notes (one-time shares)' }],
+  'app-lock': [
+    { doc: 'threatModel', heading: 'PIN protection' },
+    { doc: 'threatModel', heading: 'Local phrase-at-rest: biometric and PIN wrapping' },
+  ],
   'locked-vs-protected': [{ doc: 'threatModel', heading: 'Lock / PIN-protect notes' }],
+  'protect-section': [{ doc: 'threatModel', heading: 'PIN protection' }],
+  'duress-pin': [{ doc: 'threatModel', heading: 'PIN protection' }],
   'lock-reload': [{ doc: 'threatModel', heading: 'Local storage at rest' }],
   'biometric-unlock': [
     { doc: 'threatModel', heading: 'Local phrase-at-rest: biometric and PIN wrapping' },
@@ -102,18 +109,27 @@ export const FAQ_SOURCES: Readonly<Record<string, readonly FaqSource[]>> = {
   'vault-passkeys': [{ doc: 'threatModel', heading: 'System overview' }],
   'open-source': [{ doc: 'verify' }, { doc: 'crypto' }],
   'report-vulnerability': [{ doc: 'security', heading: 'Reporting a vulnerability' }],
+  'browser-extension-security': [{ doc: 'threatModel', heading: 'Browser extension' }],
+  'extension-warnings': [{ doc: 'threatModel', heading: 'Browser extension' }],
+  'cli-security': [{ doc: 'threatModel', heading: 'Command line and quick notes' }],
 
   // Account & recovery
   'oauth-recovery': [{ doc: 'threatModel', heading: 'OAuth users' }],
   'lost-device': [{ doc: 'threatModel', heading: 'Devices and fingerprint hashes' }],
   'forgot-pin': [{ doc: 'threatModel', heading: 'PIN protection' }],
   'pin-lockout': [{ doc: 'threatModel', heading: 'PIN protection' }],
+  'phrase-compromised': [{ doc: 'threatModel', heading: 'Phrase change' }],
 
   // Getting started
   'signup-options': [{ doc: 'threatModel', heading: 'OAuth users' }],
 
   // Writing
   'ocr': [{ doc: 'threatModel', heading: 'Plugins' }],
+  'voice-notes': [{ doc: 'threatModel', heading: 'Plugins' }],
+  'remove-noise': [{ doc: 'threatModel', heading: 'Plugins' }],
+
+  // Vault & bookmarks
+  'phone-autofill': [{ doc: 'threatModel', heading: 'Phone autofill' }],
 
   // Sync & devices
   'add-second-device': [{ doc: 'threatModel', heading: 'QR sign-in and phrase handoff' }],
@@ -122,6 +138,9 @@ export const FAQ_SOURCES: Readonly<Record<string, readonly FaqSource[]>> = {
   'sync-conflicts': [{ doc: 'threatModel', heading: 'Sync, conflicts, and deletion' }],
   'remove-device': [{ doc: 'threatModel', heading: 'Devices and fingerprint hashes' }],
   'over-quota': [{ doc: 'security', heading: 'Quotas' }],
+  'attachment-limits': [{ doc: 'threatModel', heading: 'Encrypted attachments' }],
+  'own-storage': [{ doc: 'threatModel', heading: 'Own storage' }],
+  'own-storage-what-moves': [{ doc: 'threatModel', heading: 'Own storage' }],
 
   // Your data
   'data-location': [
@@ -138,4 +157,9 @@ export const FAQ_SOURCES: Readonly<Record<string, readonly FaqSource[]>> = {
 
   // Apps & platforms
   'verify-download': [{ doc: 'verify', heading: 'Tier 3: a weekend, building it' }],
+
+  // Plugins
+  plugins: [{ doc: 'threatModel', heading: 'Plugins' }],
+  'smart-connections': [{ doc: 'threatModel', heading: 'Plugins' }],
+  'translate-notes': [{ doc: 'threatModel', heading: 'Plugins' }],
 };

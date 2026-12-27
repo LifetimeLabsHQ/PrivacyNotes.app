@@ -18,7 +18,11 @@ import {
 } from 'docx';
 import { htmlToContent, type HtmlImage } from 'docx/html';
 import type { PageNumbersSetting } from './pageNumbers';
+import { mix } from './themeCode';
 import { textDirection } from './textDirection';
+import { base64ToBytes } from '@notes/shared';
+import { sniffImageFormat } from './imageMetadata';
+import { escapeHtml } from './escapeHtml';
 
 export const DOCX_MIME =
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
@@ -400,16 +404,33 @@ async function prepareDocxAssets(doc: Document): Promise<Record<string, HtmlImag
   const images: Record<string, HtmlImage> = {};
   let assetIndex = 0;
 
-  // 1. Convert unsupported raster data URIs (WebP, AVIF, etc.) to JPEG/PNG concurrently.
-  const imgs = Array.from(doc.querySelectorAll('img[src^="data:"]')).filter((img) =>
-    /^data:image\/(webp|avif|heic|heif|svg\+xml)/i.test(img.getAttribute('src') ?? ''),
-  );
+  // Word reads the bytes regardless of the label. Only pass through known
+  // raster formats. A failed conversion must not fall back to the original.
+  const imgs = Array.from(doc.querySelectorAll('img[src]'));
   await Promise.all(
     imgs.map(async (img) => {
-      const src = img.getAttribute('src') ?? '';
+      const src = (img.getAttribute('src') ?? '').trim().replace(/^data:/i, 'data:');
+      if (!src.startsWith('data:')) return;
+      const comma = src.indexOf(',');
+      if (comma >= 0 && /;base64$/i.test(src.slice(0, comma))) {
+        try {
+          const bytes = base64ToBytes(src.slice(comma + 1));
+          if (['png', 'jpeg', 'gif', 'bmp'].includes(sniffImageFormat(bytes))) {
+            const key = 'pn-docx-img://' + ++assetIndex;
+            images[key] = bytes;
+            img.setAttribute('src', key);
+            return;
+          }
+        } catch {
+          // The browser may still decode an escaped data URI.
+        }
+      }
       const isSvgData = /^data:image\/svg\+xml/i.test(src);
-      const raster = await rasterizeDataUri(src, undefined, undefined, isSvgData ? 2 : 1, !isSvgData);
-      if (!raster) return;
+      const raster = await rasterizeDataUri(src, undefined, undefined, isSvgData ? 2 : 1, !isSvgData).catch(() => null);
+      if (!raster) {
+        img.remove();
+        return;
+      }
       const key = `pn-docx-img://${++assetIndex}`;
       images[key] = raster.bytes;
       img.setAttribute('src', key);
@@ -434,7 +455,7 @@ async function prepareDocxAssets(doc: Document): Promise<Record<string, HtmlImag
       clone.setAttribute('width', String(width));
       clone.setAttribute('height', String(height));
       let svgMarkup = serializer ? serializer.serializeToString(clone) : clone.outerHTML;
-      svgMarkup = svgMarkup.replace(/currentColor/gi, color);
+      svgMarkup = svgMarkup.replace(/currentColor/gi, () => escapeHtml(color).replaceAll("'", '&apos;'));
 
       let pending = svgCache.get(svgMarkup);
       if (!pending) {
@@ -473,6 +494,13 @@ async function prepareDocxAssets(doc: Document): Promise<Record<string, HtmlImag
 function normalizeDomForDocx(doc: Document): void {
   for (const caret of Array.from(doc.querySelectorAll('.pn-callout-caret'))) {
     caret.remove();
+  }
+  // Word needs concrete run colors. Match inline-badge.css on white paper.
+  for (const badge of doc.querySelectorAll<HTMLElement>('.pn-badge')) {
+    const hex = normalizeHexColor(badge.style.getPropertyValue('--badge-color'));
+    if (!hex) continue;
+    badge.style.color = mix('#404040', '#' + hex, 0.45);
+    badge.style.backgroundColor = mix('#ffffff', '#' + hex, 0.15);
   }
   convertColumnsToTables(doc);
   convertKanbanToTables(doc);

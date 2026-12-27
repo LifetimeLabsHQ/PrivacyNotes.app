@@ -3,7 +3,7 @@
  * view, bounding the initial work apart from item windowing. It is NOT a cap: every
  * row stays reachable, and the list's own `length` still drives empty states and totals.
  */
-import { useCallback, useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 
 const INITIAL = 100;
 const STEP = 100;
@@ -14,6 +14,8 @@ const MARGIN_PX = 1200;
 export interface ProgressiveReveal {
   /** How many rows to render. Slice the list with this. */
   visible: number;
+  /** Pixels reserved by one spacer for the unrevealed rows. */
+  reserved: number;
   /** Attach to the scroll container's `onScroll`. */
   onScroll: (el: HTMLElement, total: number) => void;
   /** Call when the list becomes a DIFFERENT list - a new view, search or
@@ -27,20 +29,33 @@ export interface ProgressiveReveal {
   ensure: (index: number) => void;
 }
 
-export function useProgressiveReveal(initialCount?: () => number | undefined): ProgressiveReveal {
+export function useProgressiveReveal(initialCount?: () => number | undefined, tailHeights?: Float64Array): ProgressiveReveal {
   const [visible, setVisible] = useState(() => Math.max(INITIAL, initialCount?.() ?? INITIAL));
 
+  // Keep a thumb dragged to the end there when measured rows replace their estimates.
+  const end = useRef<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    if (end.current) end.current.scrollTop = end.current.scrollHeight - end.current.clientHeight;
+    end.current = null;
+  }, [visible]);
+  const reserved = tailHeights?.[visible] ?? 0;
   const onScroll = useCallback((el: HTMLElement, total: number) => {
-    if (el.scrollHeight - el.scrollTop - el.clientHeight >= MARGIN_PX) return;
-    // The functional updater returns the same value once everything is
-    // committed, so React bails out without re-rendering.
-    setVisible((c) => (c < total ? c + STEP : c));
-  }, []);
+    const distance = el.scrollHeight - el.scrollTop - el.clientHeight;
+    end.current = reserved > 0 && distance <= 1 ? el : null;
+    if (distance >= reserved + MARGIN_PX) return;
+    // A thumb drag can cross several slices without another scroll event.
+    setVisible((c) => {
+      if (c >= total) return c;
+      let next = c + STEP;
+      while (tailHeights && next < total && distance < tailHeights[next]! + MARGIN_PX) next += STEP;
+      return next;
+    });
+  }, [reserved, tailHeights]);
 
   const reset = useCallback((count = INITIAL) => setVisible(Math.max(INITIAL, count)), []);
   const ensure = useCallback((index: number) => {
     setVisible((c) => (index >= c ? index + STEP : c));
   }, []);
 
-  return { visible, onScroll, reset, ensure };
+  return { visible, reserved, onScroll, reset, ensure };
 }

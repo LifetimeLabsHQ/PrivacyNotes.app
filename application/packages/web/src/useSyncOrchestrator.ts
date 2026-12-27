@@ -1,3 +1,5 @@
+import { wipeGeneration } from './lockWipe';
+import { diagnosticWriter } from './syncDiagnostics';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 import { invalidateDeviceRegistration } from './authStorage';
@@ -12,10 +14,11 @@ import { manualLockArmed } from './appReLock';
 import { hasLiveExtensionKeys } from './extensionKeys';
 import { cachedPinCredential, syncPinCache } from './pin';
 import { saveHeldPinRehash, syncPinWrap } from './pinRecovery';
-import { hasLiveSignIn, isLivePhrase, signInStamp, signedOutSince } from './liveSignIn';
+import { hasLiveSignIn, isLivePhrase, signInStamp, signedOutSince, type SignInStamp } from './liveSignIn';
+import { mfaChangeChallengeId } from './mfaStep';
 import { isDemoMode } from './demo';
 import { clearNeverSynced, isLocalOnly, isLocalTruthOnly } from './localOnly';
-import { isSyncPaused } from './syncPause';
+import { isServerWriteBlocked } from './syncPause';
 import { ninjaKeySupported, QUICK_NOTES_ADDED_EVENT } from './ninjaShortcut';
 import { sweepLocalOnlyBlobGC } from './imageGC';
 import { pullOpensTrashPurge } from './trashPurge';
@@ -30,8 +33,9 @@ import { forkStaleEditorCopy, resolveQueuedConflict } from './syncOrchestrator/c
 import { seedWelcomeNoteIfNeeded, syncRemotePinAutofill } from './syncOrchestrator/postSettingsPass';
 import { runPostPullMaintenance } from './syncOrchestrator/postPullMaintenance';
 import { refreshPostSyncAccountState } from './syncOrchestrator/accountReads';
-import { handleSyncPassError } from './syncOrchestrator/syncErrorHandler';
+import { handleSyncPassError, syncMfaSession } from './syncOrchestrator/syncErrorHandler';
 import type { SyncOrchestratorProps } from './syncOrchestrator/types';
+import { registerDevSync } from './devInspect';
 
 export { HIDDEN_TRAY_IDLE_MS, HIDDEN_TRAY_PAUSE_AFTER_MS, HIDDEN_TRAY_SLOW_AFTER_MS, HIDDEN_TRAY_SYNC_MS, OWN_STORAGE_RETRY_MS, pendingBlobRetryMs, shouldRunHiddenTraySync } from './syncOrchestrator/cadence';
 export { forkConflictCopy } from './syncOrchestrator/conflicts';
@@ -130,7 +134,9 @@ export function useSyncOrchestrator({
   const lastSyncAtRef = useRef(0);
   const hasPairedExtensionRef = useRef<{ pubkey: string; paired: boolean } | null>(null);
   const lastTrayActivityAtRef = useRef(Date.now());
-  const hiddenPulseRef = useRef(false);
+  const pulseRef = useRef<'visible' | 'hidden' | null>(null);
+  const dismissedMfaRef = useRef<{ identity: string; pubkey: string; deviceId: string; stamp: SignInStamp; deferTimer: boolean } | null>(null);
+  const retriedChallengeRef = useRef(0);
   const runSyncRef = useRef<() => Promise<void>>(() => Promise.resolve());
   const mountedRef = useRef(true);
   useEffect(() => {
@@ -161,6 +167,57 @@ export function useSyncOrchestrator({
     end();
     return all;
   }, []);
+
+  /**
+   * Incremental post-sync state update for small passes (<= 500 touched ids):
+   * reads and unseals only those rows via `bulkGet` instead of re-reading and
+   * unsealing all 200k rows from IndexedDB after a 1-note edit or pull.
+   */
+  const patchNotes = useCallback(async (ids: readonly string[]): Promise<LocalNote[]> => {
+    const uniqueIds = Array.from(new Set(ids));
+    const freshRows = await db.notes.bulkGet(uniqueIds);
+    const byId = new Map<string, LocalNote | null>();
+    const liveFresh: LocalNote[] = [];
+    for (let i = 0; i < uniqueIds.length; i++) {
+      const row = freshRows[i];
+      if (row && row.deleted === 0) {
+        byId.set(uniqueIds[i]!, row);
+        liveFresh.push(row);
+      } else {
+        byId.set(uniqueIds[i]!, null);
+      }
+    }
+    setNotes((prev) => {
+      const seen = new Set<string>();
+      const next: LocalNote[] = [];
+      let orderDirty = false;
+      for (let i = 0; i < prev.length; i++) {
+        const cur = prev[i]!;
+        if (byId.has(cur.id)) {
+          seen.add(cur.id);
+          const updated = byId.get(cur.id);
+          if (updated) {
+            if (updated.updatedAt !== cur.updatedAt) orderDirty = true;
+            next.push(updated);
+          }
+        } else {
+          next.push(cur);
+        }
+      }
+      for (const [id, row] of byId) {
+        if (row && !seen.has(id)) {
+          next.push(row);
+          orderDirty = true;
+        }
+      }
+      if (orderDirty) {
+        next.sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : a.updatedAt > b.updatedAt ? -1 : 0));
+      }
+      onNotesLoadedRef.current?.(next);
+      return next;
+    });
+    return liveFresh;
+  }, [setNotes]);
 
   // The Ninja box's quick notes (#694 request 2): at every unlock keep the
   // inbox public key for the next lock, then add the notes the box sealed
@@ -210,32 +267,37 @@ export function useSyncOrchestrator({
     return { copy, remounted: true };
   }, [refresh, isNoteLocked, gateCopy, editingBodyRef, setEditorRevision]);
 
-  /** Notes a line merge rewrote while this tab's editor held typing: shown
-   *  after the next pass instead. And the notes being shown right now, so two
-   *  calls for one note never remount it twice. */
+  // Typing defers a remount to the next pass. Concurrent refreshes of the same
+  // note must not remount it twice.
   const showLaterRef = useRef(new Set<string>());
   const showingRef = useRef(new Set<string>());
-  /** Show a note a line merge rewrote (in this tab or another): the list and
-   *  a side pane take the row, and the open editor remounts on it when idle.
-   *  Otherwise the next keystroke saves over a row the editor no longer shows
-   *  and becomes a "(conflict)" copy. Never while typing is held. */
-  const showRowIfIdle = useCallback(async (noteId: string) => {
+  // A line merge needs a list refresh. A completed pass already has the row.
+  const showRowIfIdle = useCallback(async (noteId: string, refreshed?: LocalNote) => {
     const busy = () => editingBodyRef.current.has(noteId) || hasPendingEditorSave(noteId);
     if (busy()) {
-      showLaterRef.current.add(noteId);
+      // A merge notification still needs to update other panes. A pass
+      // that already published this editor's own save needs no retry.
+      if (!refreshed || refreshed.body !== openEditorBody(noteId)) showLaterRef.current.add(noteId);
       return;
     }
     if (showingRef.current.has(noteId)) return;
     showingRef.current.add(noteId);
     showLaterRef.current.delete(noteId);
     try {
-      const all = await refresh();
+      let after = refreshed;
+      if (!after) {
+        const signedInAt = signInStamp();
+        const rows = await refresh();
+        if (signedOutSince(signedInAt)) return;
+        after = rows.find((n) => n.id === noteId);
+      }
       if (busy()) {
         showLaterRef.current.add(noteId);
         return;
       }
       if (noteId !== selectedIdRef.current) return;
-      const after = all.find((n) => n.id === noteId);
+      // A drawing can save while unfocused. Remounting on its own save
+      // would interrupt the next stroke.
       const shown = openEditorBody(noteId);
       if (!after || shown === undefined || after.body === shown) return;
       keepFocusOnRemount();
@@ -257,8 +319,9 @@ export function useSyncOrchestrator({
   useEffect(() => onBodyMergedElsewhere((noteId) => void showRowIfIdleRef.current(noteId)), []);
 
   const runSync = useCallback(async () => {
-    const hiddenPulse = hiddenPulseRef.current;
-    hiddenPulseRef.current = false;
+    const pulse = pulseRef.current;
+    pulseRef.current = null;
+    const hiddenPulse = pulse === 'hidden';
     if (isDemoMode() || isLocalOnly()) return;
     if (!navigator.onLine) return;
     // A pass belongs to the live sign-in. One that would start after a
@@ -274,22 +337,20 @@ export function useSyncOrchestrator({
     syncQueuedRef.current = false;
     const signedInAt = signInStamp();
     const tickPhrase = auth.phrase;
+    const locks = wipeGeneration();
+    const reportFailures = diagnosticWriter(recordPassPushFailures, auth.pubkey);
+    const reportPass = diagnosticWriter(recordSyncPass, auth.pubkey);
     const liveNow = () => hasLiveSignIn() && !signedOutSince(signedInAt) && isLivePhrase(tickPhrase);
     // Defense-in-depth: if a registered never-synced vault (e.g. Pro without
     // Sync) reaches an active sync pass, flush any 24h-queued local-only blob
     // deletions and clear neverSynced before pushing anything to our servers.
-    if (!isSyncPaused() && isLocalTruthOnly()) {
+    if (!isServerWriteBlocked() && isLocalTruthOnly()) {
       await sweepLocalOnlyBlobGC(Date.now(), 0).catch(() => {});
       await clearNeverSynced();
     }
     // Flush any in-flight body edits into React state so the sync
     // picks up the latest content and dirty flags are correct.
     flushEditingBodyRef.current();
-    // Snapshot the OPEN note's row as of pass start (after the flush, so
-    // it includes the user's latest keystrokes). Compared post-pass to
-    // detect a pull that rewrote the note under the mounted editor (#142).
-    const openNoteId = selectedIdRef.current;
-    const openNoteBefore = openNoteId ? await db.notes.get(openNoteId) : undefined;
     const endPass = perfSpan('syncPass');
     const endSyncing = beginSyncPass();
     // Per-pass error accumulator for the banner. The callback below feeds
@@ -326,13 +387,8 @@ export function useSyncOrchestrator({
     // the guard into thinking the user has synced before.
     const hadSyncedBefore = (localStorage.getItem('privacynotes.lastSync') ?? '1970') > '1970';
     try {
-      // Progressive mid-pull rendering (sync's onBatch after phase 1) only
-      // earns its keep when the screen would otherwise be EMPTY - a fresh
-      // device's first full pull, or the #73 wiped-DB recovery. On a warm
-      // boot the list is already painted from the mount refresh, so the
-      // mid-pass refresh was a redundant full listNotes + index rebuild
-      // that contended with the pull's own decrypt work (555 ms listNotes
-      // spikes, #140); the post-pass refresh below covers the delta.
+      // Show batches while the list is empty. Otherwise a mid-pull index
+      // rebuild competes with decryption and the final refresh covers the changes.
       const localCount = await db.notes.count();
       const onBatch = localCount === 0 ? refresh : undefined;
       const passStartedAt = Date.now();
@@ -361,7 +417,7 @@ export function useSyncOrchestrator({
         emitProTick({
           pubkey: auth.pubkey,
           isPro: tick.data.is_pro,
-          amountCents: tick.data.pro_amount_cents,
+          early: tick.data.pro_early,
         });
         if (tick.wantCustodial) {
           emitCustodialTick({
@@ -377,7 +433,7 @@ export function useSyncOrchestrator({
         // `pushed` counts the rows the server accepted. A note that failed
         // with a reason of its own reads as failed; the rows a halted push
         // left behind travel in `halted`, so neither ever reads as "up".
-        recordSyncPass({
+        reportPass({
           at: passStartedAt,
           ms: Date.now() - passStartedAt,
           ok: syncResult.pullOk,
@@ -399,7 +455,7 @@ export function useSyncOrchestrator({
       // notes first so the user's newest edits land fastest, settings
       // second so a favorites toggle doesn't block a note upload.
       const settingsGen = settingsGenRef.current;
-      const settingsPass = { readServer: false };
+      const settingsPass = { readServer: false, serverRow: false };
       // A sign-out during the notes pull ends the pass here, before the
       // settings sync could write the cache back; one during the settings
       // sync is caught by the stamp it is handed.
@@ -418,6 +474,15 @@ export function useSyncOrchestrator({
       // credentials back, so a pass that outlives its session stops here.
       if (signedOutSince(signedInAt)) return;
       if (!liveNow()) return;
+      // Clear the dismissal only after settings finish and an MFA-enforced
+      // server path accepted this session (not a quiet fallback with zero rows).
+      if (
+        syncResult.ran &&
+        syncResult.pullOk &&
+        (tick !== null || (syncResult.pulled ?? 0) > 0 || (syncResult.pushed ?? 0) > 0 || settingsPass.serverRow)
+      ) {
+        dismissedMfaRef.current = null;
+      }
       syncPinCache(merged);
 
       syncRemotePinAutofill({ auth, settingsPass, signedInAt, beforePin, merged });
@@ -434,27 +499,23 @@ export function useSyncOrchestrator({
         auth, supabase, syncResult, merged, hadSyncedBefore, signedInAt,
         onPushError, mayMergeBody, onBodyMerged, setFreshVaultNotice,
       });
-      // First run on this account: start the rating clock (ratingPrompt.ts).
-      // The stamp waits for a settings pass that has actually SEEN the
-      // server (hasSettingsPulled): it used to be minted by NotesView at
-      // mount, BEFORE the first pull, and that write armed the dirty flag
-      // that made a fresh device push its default blob over the account's
-      // real settings - the folder-wipe bug. Post-pull, a null stamp means
-      // the account genuinely has none yet, so this device mints it. The
-      // dirty flag it sets rides the next pass. The settingsGen check is
-      // the same stale-pass rule as the setUserSettings below: `effective`
-      // is a snapshot from when syncUserSettings returned, and writing it
-      // over a mutation that landed mid-pass would revert that mutation's
-      // scalars (saveLocalSettings merge-protects only the monotonic
-      // fields). Skipping just defers the mint to the next pass.
+      // Stamping before the first settings pull could push device defaults
+      // over the account's folders. If a local edit changed the generation
+      // during sync, defer the stamps until the next pass.
       if (
-        !effective.firstSeenAt &&
+        (!effective.firstSeenAt || !effective.launchFirstSeenAt) &&
         settingsGenRef.current === settingsGen &&
         hasSettingsPulled()
       ) {
         const stampedAt = new Date().toISOString();
         effective = updateLocalSettings((prev) =>
-          prev.firstSeenAt ? prev : { ...prev, firstSeenAt: stampedAt },
+          prev.firstSeenAt && prev.launchFirstSeenAt
+            ? prev
+            : {
+                ...prev,
+                firstSeenAt: prev.firstSeenAt ?? stampedAt,
+                launchFirstSeenAt: prev.launchFirstSeenAt ?? stampedAt,
+              },
         );
       }
       // Only apply the sync result if no local settings mutation happened
@@ -482,7 +543,10 @@ export function useSyncOrchestrator({
       // A mutex-skipped pass (ran: false) proves nothing and skips too.
       if (syncResult.ran && syncResult.changed) {
         lastTrayActivityAtRef.current = Date.now();
-        const all = await refresh();
+        const all =
+          !syncResult.touchedOverflow && syncResult.touchedIds && syncResult.touchedIds.length > 0
+            ? await patchNotes(syncResult.touchedIds)
+            : await refresh();
         // A queued conflict whose note moved on since (a later pass merged
         // it, it synced, it was deleted) asks about a version that is gone:
         // it leaves the queue. One being answered right now stays.
@@ -500,43 +564,29 @@ export function useSyncOrchestrator({
             setConflictQueue((q) => q.filter((c) => !gone.has(c) || resolvingConflictsRef.current.has(c.noteId)));
           }
         }
-        // A pull that rewrote the OPEN note leaves the mounted editor
-        // showing pre-pull content: Editor reads `value` at construction
-        // only, so editing the stale view forks from the newer server
-        // body and manufactures avoidable conflicts (#142). Remount it
-        // via the revision key, but never while editingBodyRef holds
-        // buffered keystrokes (an actively-edited note is dirty, the pull
-        // leaves its row alone, and the conflict path is the one that must
-        // engage - same contract as resolveConflict above). Focus alone is
-        // no reason to wait: a desktop window keeps the editor's focus
-        // while the person types on a phone, so the other device's text
-        // never showed until another note was opened (#760). The remount
-        // gives a focused editor its caret back.
-        if (
-          openNoteId &&
-          openNoteId === selectedIdRef.current &&
-          openNoteBefore &&
-          !editingBodyRef.current.has(openNoteId) &&
-          !hasPendingEditorSave(openNoteId)
-        ) {
-          // A body the editor wrote itself during the pass is no reason:
-          // a drawing's canvas saves with no editor focus, and a remount
-          // under it left the new canvas one save behind its row, so its
-          // next save was refused and became a "(conflict)" copy.
-          const after = all.find((n) => n.id === openNoteId);
-          const shown = openEditorBody(openNoteId);
-          if (after && after.body !== openNoteBefore.body && after.body !== shown) {
-            keepFocusOnRemount();
-            setEditorRevision((r) => r + 1);
-          }
-        }
+        // The editor reads its initial body only on mount. A note opened during
+        // the pull can still show the old body and fork a copy on the next edit.
+        const openId = selectedIdRef.current;
+        const openRow = openId && all.find((n) => n.id === openId);
+        if (openRow && liveNow()) await showRowIfIdleRef.current(openRow.id, openRow);
       }
-      // A line merge that met typing in this tab: the pass flushed the
-      // buffer, so the note can be shown now unless typing goes on.
-      for (const id of Array.from(showLaterRef.current)) void showRowIfIdleRef.current(id);
+      // A sign-out between pages rejects the list read. Keep it inside the
+      // pass so its error handler can distinguish an ended session.
+      for (const id of Array.from(showLaterRef.current)) {
+        if (!liveNow()) return;
+        await showRowIfIdleRef.current(id);
+      }
+      if (!liveNow()) return;
       // Signal image components to retry any downloads that failed earlier
-      // (e.g. images uploaded from another device whose blobs arrived mid-sync).
-      window.dispatchEvent(new Event('privacynotes:sync-complete'));
+      // (e.g. images uploaded from another device whose blobs arrived mid-sync),
+      // carrying sync_tick's own_storage_nonce so idle devices skip a separate read.
+      const ownStorageDetail = tick && 'own_storage_nonce' in tick.data
+        ? { pubkey: auth.pubkey, ownStorageNonce: tick.data.own_storage_nonce }
+        : undefined;
+      const syncCompleteEvent = typeof window.CustomEvent === 'function'
+        ? new window.CustomEvent('privacynotes:sync-complete', { detail: ownStorageDetail })
+        : new Event('privacynotes:sync-complete');
+      window.dispatchEvent(syncCompleteEvent);
       await runPostPullMaintenance({
         auth, supabase, syncResult, tick, hiddenPulse, signedInAt, liveNow, settingsPass,
         refusedOnQuota, passHalt, imageStoreRef, attachmentStoreRef, lastPendingBlobRetryRef,
@@ -549,8 +599,29 @@ export function useSyncOrchestrator({
         setQuotaExceeded, setQuotaRefusedReason, setQuotaExceededSince, setStoragePastDue, setStoragePastDueDismissed,
       });
     } catch (err) {
+      const dismissed = dismissedMfaRef.current;
+      const activeDismissal = dismissed && dismissed.pubkey === auth.pubkey &&
+        dismissed.deviceId === auth.deviceId && !signedOutSince(dismissed.stamp) ? dismissed : null;
+      if (dismissed && !activeDismissal) dismissedMfaRef.current = null;
       await handleSyncPassError({
-        err, auth, supabase, tickPhrase, liveNow, runSync: () => runSync(), forceSignOut, setSessionExpired,
+        err, auth, supabase, reportPass, tickPhrase, liveNow, forceSignOut, setSessionExpired,
+        runSync: async (challengeId?: number) => {
+          // A pass can join a challenge. Its completion and the factor-change
+          // event share one retry without clearing the dismissal record early.
+          if (challengeId !== undefined) {
+            if (challengeId <= retriedChallengeRef.current) return;
+            retriedChallengeRef.current = challengeId;
+          }
+          await runSyncRef.current();
+        },
+        timerDismissal: pulse === 'visible' && activeDismissal?.deferTimer ? activeDismissal.identity : undefined,
+        onMfaDismissed: (identity) => {
+          if (identity === null) {
+            if (dismissedMfaRef.current === activeDismissal) dismissedMfaRef.current = null;
+            return;
+          }
+          dismissedMfaRef.current = { identity, pubkey: auth.pubkey, deviceId: auth.deviceId, stamp: signedInAt, deferTimer: true };
+        },
       });
     } finally {
       lastSyncAtRef.current = Date.now();
@@ -569,7 +640,7 @@ export function useSyncOrchestrator({
       setPushErrors((prev) =>
         prev && pe && prev.count === pe.count && prev.lastMessage === pe.lastMessage ? prev : passErrors,
       );
-      if (passRan) recordPassPushFailures(passFailures, Date.now(), passHalt);
+      if (passRan && liveNow() && locks === wipeGeneration()) reportFailures(passFailures, Date.now(), passHalt);
       if (
         syncQueuedRef.current &&
         mountedRef.current &&
@@ -590,7 +661,7 @@ export function useSyncOrchestrator({
   const resolveConflict = useCallback(
     (conflict: NoteConflict, resolution: 'local' | 'server' | 'both') =>
       resolveQueuedConflict(
-        { supabase, pubkey: auth.pubkey, encryptionKey: auth.encryptionKey, resolvingConflictsRef, editingBodyRef, selectedId, isNoteLocked, gateCopy, refresh, setEditorRevision, setConflictQueue },
+        { supabase, pubkey: auth.pubkey, encryptionKey: auth.encryptionKey, resolvingConflictsRef, editingBodyRef, selectedId, isNoteLocked, gateCopy, refresh, setEditorRevision, setConflictQueue, retryConflict: () => void runSyncRef.current() },
         conflict,
         resolution,
       ),
@@ -620,6 +691,32 @@ export function useSyncOrchestrator({
       void runSync();
     };
     window.addEventListener('online', onOnline);
+    // Keep the recovery record across inconclusive retries; only dedupe
+    // callbacks that belong to the same completed challenge.
+    const onMfaChanged = async () => {
+      const challengeId = mfaChangeChallengeId();
+      const dismissed = dismissedMfaRef.current;
+      if (!dismissed) return;
+      if (dismissed.pubkey !== auth.pubkey || dismissed.deviceId !== auth.deviceId || signedOutSince(dismissed.stamp)) {
+        dismissedMfaRef.current = null;
+        return;
+      }
+      if (challengeId !== null && challengeId <= retriedChallengeRef.current) return;
+      const current = await syncMfaSession(supabase, auth.pubkey);
+      if (!mountedRef.current || dismissedMfaRef.current !== dismissed || signedOutSince(dismissed.stamp)) return;
+      if (!current) return;
+      if (current.identity !== dismissed.identity) {
+        dismissedMfaRef.current = null;
+        return;
+      }
+      if (challengeId !== null) {
+        if (challengeId <= retriedChallengeRef.current) return;
+        retriedChallengeRef.current = challengeId;
+      }
+      dismissed.deferTimer = false;
+      void runSyncRef.current();
+    };
+    window.addEventListener('privacynotes:mfa-changed', onMfaChanged);
 
     // "Files on wifi only": the moment wifi returns, drain the held
     // upload queues instead of waiting out the post-sync retry cooldown.
@@ -643,10 +740,11 @@ export function useSyncOrchestrator({
       if (sessionExpiredRef.current) return;
       if (!document.hidden) {
         lastTrayActivityAtRef.current = Date.now();
+        pulseRef.current = 'visible';
         void runSync();
         return;
       }
-      if (isSyncPaused()) return;
+      if (isServerWriteBlocked()) return;
       const pairedRecord = hasPairedExtensionRef.current;
       const hasPairedExtension =
         pairedRecord && pairedRecord.pubkey === auth.pubkey
@@ -664,7 +762,7 @@ export function useSyncOrchestrator({
           lastActivityAt: lastTrayActivityAtRef.current,
         })
       ) {
-        hiddenPulseRef.current = true;
+        pulseRef.current = 'hidden';
         void runSync();
       }
     };
@@ -691,12 +789,29 @@ export function useSyncOrchestrator({
 
     return () => {
       window.removeEventListener('online', onOnline);
+      window.removeEventListener('privacynotes:mfa-changed', onMfaChanged);
       window.removeEventListener('privacynotes:wifi-restored', onWifiRestored);
       clearInterval(interval);
       document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('focus', onFocus);
     };
-  }, [runSync, auth.pubkey]);
+  }, [runSync, supabase, auth.pubkey, auth.deviceId]);
+
+  const readDevSync = () => ({
+    quotaExceeded,
+    quotaRefusedReason,
+    sessionExpired,
+    conflictCount: conflictQueue.length,
+    pushErrorCount: pushErrors?.count ?? 0,
+    lastPushError: pushErrors?.lastMessage ?? null,
+    storagePastDue,
+  });
+  const devSyncRef = useRef(readDevSync);
+  devSyncRef.current = readDevSync;
+  useEffect(() => {
+    if (!import.meta.env.DEV) return;
+    return registerDevSync(() => devSyncRef.current());
+  }, []);
 
   return {
     refresh,

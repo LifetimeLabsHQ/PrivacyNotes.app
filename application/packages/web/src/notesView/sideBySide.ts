@@ -89,7 +89,7 @@ export function useSideHistory(opts: {
   sideView: { pair: SidePair; focusAt: Side; otherId: string } | null;
   hasPair: boolean;
   focusAt: Side;
-  open: (side: Side, id: string) => boolean;
+  open: (side: Side, id: string, retry: () => void) => boolean | 'pending';
   canOpen: (side: Side, id: string) => boolean;
 }) {
   const { selectedId, sideView, hasPair, focusAt, open, canOpen } = opts;
@@ -109,12 +109,12 @@ export function useSideHistory(opts: {
 
   const left = useItemHistory(
     slots.left,
-    (id) => (id === blocked('left') ? false : open('left', id)),
+    (id, retry) => (id === blocked('left') ? false : open('left', id, retry)),
     (id) => id !== blocked('left') && canOpen('left', id),
   );
   const right = useItemHistory(
     slots.right,
-    (id) => (id === blocked('right') ? false : open('right', id)),
+    (id, retry) => (id === blocked('right') ? false : open('right', id, retry)),
     (id) => id !== blocked('right') && canOpen('right', id),
   );
 

@@ -17,7 +17,7 @@ import { FOLLOW_LINKS, GITHUB_ISSUES } from './followLinks';
 import { HelpChip } from './HelpChip';
 import { usesOfficialServer } from './hosts';
 import { LinksList } from './LinksList';
-import { RateOutro, TellAFriend, useRateLinks } from './rateLinks';
+import { nativeStoreChannel, RateOutro, StoreRateHero, TellAFriend, useRateLinks } from './rateLinks';
 import { siteHref } from './siteLinks';
 import { EYEBROW_ICON_ROW, EyebrowGlyph, SETTINGS_EYEBROW, SETTINGS_HELP, SettingsTabStrip, settingsTabClass } from './settingsUI';
 import { Button, Callout, CopyButton, FeedbackButton, Modal, ProgressBar, StatusLine } from './ui';
@@ -36,20 +36,14 @@ type Props = {
   initialTab?: Tab;
   /** Render inline as a settings pane (no overlay, no own header/footer/escape). */
   embedded?: boolean;
+  isPro?: boolean;
+  onRated?: () => void;
 };
 
 const ALL_TABS: { id: Tab; setting: string; labelKey: string; icon: ReactNode }[] = [
   { id: 'about', setting: 'about.about', labelKey: 'about.tabs.about', icon: <Info aria-hidden="true" /> },
   { id: 'rating', setting: 'about.rating', labelKey: 'about.tabs.rating', icon: <Star weight="fill" aria-hidden="true" /> },
 ];
-
-/* ------------------------------------------------------------------ */
-/*  Icons                                                             */
-/* ------------------------------------------------------------------ */
-
-function ExternalLinkIcon() {
-  return <ArrowSquareOut />;
-}
 
 /* ------------------------------------------------------------------ */
 /*  Tab content                                                       */
@@ -64,7 +58,7 @@ function DesktopUpdateControl() {
     const { update } = state;
     const isStaged = update.mode === 'restart';
     const isScoop = update.mode === 'scoop';
-    const required = update.mode === 'download' && !!update.required;
+    const required = !!update.required;
     const scoopCopied = copied === 'scoop';
     return (
       <Callout
@@ -92,10 +86,10 @@ function DesktopUpdateControl() {
           )
         }
       >
-        <span className="font-mono">v{update.version}</span>
+        {update.version && <span className="font-mono">v{update.version}</span>}
         {!required && (
           <>
-            {' · '}
+            {update.version && ' · '}
             <button
               type="button"
               onClick={() => void openDesktopChangelog()}
@@ -198,7 +192,7 @@ function AboutTab() {
         <p className="mt-2 text-body font-medium text-pn">{LATEST_RELEASE.title}</p>
         <span className="mt-2 inline-flex items-center gap-1.5 text-small text-accent group-hover:underline">
           {t('about.seeWhatsNew')}
-          <ExternalLinkIcon />
+          <ArrowSquareOut />
         </span>
       </a>
 
@@ -229,7 +223,7 @@ function AboutTab() {
               className="text-accent hover:underline transition inline-flex items-center gap-1.5"
             >
               privacynotes.app
-              <ExternalLinkIcon />
+              <ArrowSquareOut />
             </a>
           </div>
         </div>
@@ -357,14 +351,16 @@ function AboutTab() {
 }
 
 /** The share block and the review platforms, shared with the Rate modal. */
-function RatingTab() {
+function RatingTab({ isPro = false, onRated }: { isPro?: boolean; onRated?: () => void }) {
   const { t } = useTranslation('landing');
   const links = useRateLinks();
+  const hasStoreHero = nativeStoreChannel() !== null;
   return (
     <div>
-      <p className={`${SETTINGS_HELP} mb-3`}>{t('rate.intro')}</p>
-      <TellAFriend />
-      <LinksList links={links} grid />
+      <p className={`${SETTINGS_HELP} mb-3`}>{t(isPro ? 'rate.introPro' : 'rate.intro')}</p>
+      <StoreRateHero onRated={onRated} />
+      <TellAFriend onShared={onRated} secondary={hasStoreHero} />
+      <LinksList links={links} onLinkClick={onRated} grid />
       <p className="mt-3 pt-3 border-t border-divider text-small leading-relaxed text-pn-muted">
         <RateOutro />
       </p>
@@ -376,7 +372,7 @@ function RatingTab() {
 /*  Modal shell                                                       */
 /* ------------------------------------------------------------------ */
 
-export function AboutModal({ onClose, initialTab, embedded = false }: Props) {
+export function AboutModal({ onClose, initialTab, embedded = false, isPro = false, onRated }: Props) {
   const { t } = useTranslation('landing');
   const safeInitial = initialTab ?? 'about';
   const [tab, setTab] = usePaneTab<Tab>('about', safeInitial);
@@ -411,7 +407,7 @@ export function AboutModal({ onClose, initialTab, embedded = false }: Props) {
         {/* Tab content */}
         <div className="flex-1 overflow-y-auto p-6 text-body">
           {tab === 'about' && <AboutTab />}
-          {tab === 'rating' && <RatingTab />}
+          {tab === 'rating' && <RatingTab isPro={isPro} onRated={onRated} />}
         </div>
 
     </Modal>

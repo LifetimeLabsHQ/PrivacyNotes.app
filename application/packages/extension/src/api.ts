@@ -18,16 +18,17 @@ export async function call<T = Record<string, unknown>>(fn: 'extension-pair' | '
   try {
     res = await fetch(`${FUNCTIONS_URL}/${fn}`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json; pn-clock=1' },
       body: JSON.stringify(body),
       credentials: 'omit',
+      redirect: 'error',
       cache: 'no-store',
       ...(signal ? { signal } : {}),
     });
   } catch {
     return { ok: false, status: 0, error: 'offline', body: {} };
   }
-  let parsed: Record<string, unknown> = {};
+  let parsed: Record<string, unknown> | undefined;
   try {
     // Only an object is an answer. JSON `null`, a list or a bare value (from a
     // network in front of the server) reads as the bare status too.
@@ -36,6 +37,7 @@ export async function call<T = Record<string, unknown>>(fn: 'extension-pair' | '
   } catch {
     // An answer with no JSON body reads as the bare status.
   }
+  if (!parsed) return { ok: false, status: res.status, error: 'internal', body: {} };
   const date = Date.parse(res.headers.get('date') ?? '');
   if (res.ok && Number.isFinite(date)) await keepServerTime(date);
   if (res.ok) return { ok: true, status: res.status, body: parsed as T, ...(Number.isFinite(date) ? { serverTime: date } : {}) };
@@ -43,26 +45,34 @@ export async function call<T = Record<string, unknown>>(fn: 'extension-pair' | '
 }
 
 const SERVER_CLOCK_KEY = 'serverClock';
+const RECEIVED_KEY = 'serverClockReceivedAt';
 
 /** The newest server time of any answer, kept across restarts. */
 async function keepServerTime(at: number): Promise<void> {
   try {
     const kept = (await browser.storage.local.get(SERVER_CLOCK_KEY))[SERVER_CLOCK_KEY];
-    if (typeof kept !== 'number' || at > kept) await browser.storage.local.set({ [SERVER_CLOCK_KEY]: at });
+    if (typeof kept !== 'number' || at > kept) await browser.storage.local.set({ [SERVER_CLOCK_KEY]: at, [RECEIVED_KEY]: Date.now() });
   } catch {
     // No storage: the next answer tries again.
   }
 }
 
-/** The newest time the server answered with, on its clock: a time it had
- *  passed before anything queued after it (queue.ts `since`). Any answer
- *  counts (unlock, pull, a post), so it is fresh even when the last
- *  completed pull is old (passkeys.md section 6). */
-export async function serverClock(): Promise<number | undefined> {
+// A clock sample can itself be older than the server's queue limit. Age
+// it by local elapsed time so a constant device clock offset cancels out.
+// Existing queued rows keep their original stamp (extensionLogineditServerClock.test.ts).
+export async function serverClock(lastPull: number | undefined, maxAge: number): Promise<number | undefined> {
+  let at = lastPull ?? 0;
+  let received = at;
   try {
-    const kept = (await browser.storage.local.get(SERVER_CLOCK_KEY))[SERVER_CLOCK_KEY];
-    return typeof kept === 'number' ? kept : undefined;
+    const values = await browser.storage.local.get([SERVER_CLOCK_KEY, RECEIVED_KEY]);
+    const kept = values[SERVER_CLOCK_KEY];
+    if (typeof kept === 'number' && kept >= at) {
+      at = kept;
+      const local = values[RECEIVED_KEY];
+      received = typeof local === 'number' ? local : at;
+    }
   } catch {
-    return undefined;
+    // A completed pull may still provide the time.
   }
+  return at > 0 && Date.now() - received < maxAge ? at : undefined;
 }

@@ -63,7 +63,8 @@ export const LOCALE_TO_SLUG: Record<string, string> = {
 };
 
 /** The locale named by the first path segment (/de, /pt, /br), or null at apex. */
-export function localeFromPath(pathname: string = location.pathname): string | null {
+export function localeFromPath(pathname: string = typeof location === 'undefined' ? '/' : location.pathname): string | null {
+  if ((import.meta as { env?: { DEV: boolean } }).env?.DEV && pathname === '/old') return 'en';
   const seg = pathname.split('/')[1]?.toLowerCase();
   return seg ? (SLUG_TO_LOCALE[seg] ?? null) : null;
 }
@@ -82,3 +83,5 @@ export const RTL_LOCALES = ['ar'] as const;
 export function helpPath(locale: string): string {
   return locale === 'en' ? '/help' : `${LOCALE_TO_SLUG[locale] ?? ''}/help`;
 }
+
+export const LOCALIZED_PAGES = ['/features', '/downloads', '/cli', '/themes', '/brand', '/licenses'];

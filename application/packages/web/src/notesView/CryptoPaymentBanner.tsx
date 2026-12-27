@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '../auth';
 import {
   CRYPTO_ORDER_EVENT,
+  CRYPTO_SEATS_PAID_EVENT,
   cryptoCheckoutLink,
   cryptoCheckoutStatus,
   cryptoWaitGoesOn,
@@ -15,6 +16,7 @@ import {
   noteCryptoOrder,
   pendingCryptoOrder,
   registerCryptoOrder,
+  type CryptoProduct,
   type CryptoState,
   type CryptoStatus,
 } from '../cryptoCheckout';
@@ -31,6 +33,8 @@ const FAST_FOR_MS = 10 * 60 * 1000;
 // on the next tick.
 const FINAL_REFUSALS = new Set([
   'already_pro',
+  'pro_required',
+  'seat_limit_reached',
   'refused',
   'order_taken',
   'too_many_orders',
@@ -40,7 +44,15 @@ const FINAL_REFUSALS = new Set([
   'bad_request',
 ]);
 
-type Shown = { order: string; secret: string | null; state: CryptoState | 'ended'; paymentUrl: string | null };
+type Shown = {
+  pubkey: string;
+  order: string;
+  secret: string | null;
+  product: CryptoProduct;
+  quantity: number;
+  state: CryptoState | 'ended';
+  paymentUrl: string | null;
+};
 
 export function CryptoPaymentBanner({
   pubkey,
@@ -67,12 +79,18 @@ export function CryptoPaymentBanner({
   }, []);
 
   useEffect(() => {
+    // A paid receipt stays readable. Discard pending Pro actions on an
+    // account change or a Pro grant through another checkout; keep seat orders.
+    setShown((last) =>
+      last && last.pubkey === pubkey && (last.product === 'seat' || !isPro || last.state === 'paid') ? last : null,
+    );
     // Release switch off or local-only vault: no order can start, so nothing to wait for.
     if (!cryptoCheckoutReleased() || isLocalOnly()) return;
     const pending = pendingCryptoOrder(pubkey);
     if (!pending) return;
-    // Pro from another route meanwhile: nothing left to wait for.
-    if (isPro) {
+    const isSeat = pending.product === 'seat';
+    // Pro from another route meanwhile: nothing left to wait for on a Pro order.
+    if (!isSeat && isPro) {
       forgetCryptoOrder();
       return;
     }
@@ -80,7 +98,11 @@ export function CryptoPaymentBanner({
     let stopped = false;
 
     const schedule = () => {
-      if (stopped || document.hidden) return;
+      if (stopped) return;
+      if (document.hidden) {
+        document.addEventListener('visibilitychange', onVisibility);
+        return;
+      }
       const fast = Date.now() - pending.startedAt < FAST_FOR_MS;
       timer = window.setTimeout(() => void tick(), fast ? FAST_MS : SLOW_MS);
     };
@@ -88,8 +110,13 @@ export function CryptoPaymentBanner({
     const tick = async () => {
       timer = null;
       if (!pending.registered) {
-        const token = (await supabase.auth.getSession()).data.session?.access_token;
-        const reg = token ? await registerCryptoOrder(pending.order, pending.secret, token) : ({ ok: false, code: 'missing_token' } as const);
+        const session = await supabase.auth.getSession().catch(() => null);
+        if (stopped) return;
+        if (!session) return schedule();
+        const token = session.data.session?.access_token;
+        const reg = token
+          ? await registerCryptoOrder(pending.order, pending.secret, token, pending.product, pending.quantity)
+          : ({ ok: false, code: 'missing_token' } as const);
         if (stopped) return;
         if (!reg.ok) {
           if (!FINAL_REFUSALS.has(reg.code)) return schedule();
@@ -109,23 +136,49 @@ export function CryptoPaymentBanner({
       noteCryptoOrder(pending.order, status.expires_at);
       if (status.state === 'paid') {
         forgetCryptoOrder();
-        setShown({ order: pending.order, secret: pending.secret, state: 'paid', paymentUrl: null });
+        setShown({
+          pubkey: pending.pubkey,
+          order: pending.order,
+          secret: pending.secret,
+          product: pending.product,
+          quantity: pending.quantity,
+          state: 'paid',
+          paymentUrl: null,
+        });
+        if (isSeat) window.dispatchEvent(new Event(CRYPTO_SEATS_PAID_EVENT));
         onPaidRef.current();
         return;
       }
       if (!cryptoWaitGoesOn(status)) {
         forgetCryptoOrder();
-        setShown({ order: pending.order, secret: pending.secret, state: 'ended', paymentUrl: null });
+        setShown({
+          pubkey: pending.pubkey,
+          order: pending.order,
+          secret: pending.secret,
+          product: pending.product,
+          quantity: pending.quantity,
+          state: 'ended',
+          paymentUrl: null,
+        });
         return;
       }
-      setShown({ order: pending.order, secret: pending.secret, state: status.state, paymentUrl: status.payment_url ?? null });
+      setShown({
+        pubkey: pending.pubkey,
+        order: pending.order,
+        secret: pending.secret,
+        product: pending.product,
+        quantity: pending.quantity,
+        state: status.state,
+        paymentUrl: status.payment_url ?? null,
+      });
       schedule();
     };
 
     const onVisibility = () => {
-      if (!document.hidden && timer === null) void tick();
+      if (document.hidden) return;
+      document.removeEventListener('visibilitychange', onVisibility);
+      void tick();
     };
-    document.addEventListener('visibilitychange', onVisibility);
     void tick();
     return () => {
       stopped = true;
@@ -134,27 +187,37 @@ export function CryptoPaymentBanner({
     };
   }, [pubkey, isPro, generation, supabase]);
 
-  if (!shown) return null;
+  if (!shown || shown.pubkey !== pubkey || (shown.product !== 'seat' && isPro && shown.state !== 'paid')) return null;
   const key = `${shown.order}:${shown.state}`;
   if (dismissed === key) return null;
 
+  const isSeat = shown.product === 'seat';
   const tone = shown.state === 'paid' ? 'success' : shown.state === 'partial' || shown.state === 'ended' ? 'warning' : 'info';
   const text =
     shown.state === 'paid'
-      ? t('banner.crypto.paid')
+      ? t(isSeat ? 'banner.crypto.seatPaid' : 'banner.crypto.paid')
       : shown.state === 'seen'
-        ? t('banner.crypto.seen')
+        ? t(isSeat ? 'banner.crypto.seatSeen' : 'banner.crypto.seen')
         : shown.state === 'partial'
           ? t('banner.crypto.partial')
           : shown.state === 'ended' || shown.state === 'expired'
             ? t('banner.crypto.ended')
-            : t('banner.crypto.waiting');
+            : t(isSeat ? 'banner.crypto.seatWaiting' : 'banner.crypto.waiting');
 
   const action =
     shown.state === 'paid' ? (
       <FeedbackButton
         action="open"
-        onClick={() => openExternal(cryptoCheckoutLink(shown.order, pubkey ?? '', shown.secret))}
+        onClick={() =>
+          openExternal(
+            cryptoCheckoutLink(
+              shown.order,
+              pubkey ?? '',
+              shown.secret,
+              isSeat ? { product: 'seat', qty: shown.quantity } : undefined,
+            ),
+          )
+        }
       >
         {t('billing:cryptoCheckout.receipt.heading')}
       </FeedbackButton>

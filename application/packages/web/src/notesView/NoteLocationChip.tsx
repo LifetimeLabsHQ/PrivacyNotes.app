@@ -10,6 +10,7 @@ import { ArrowsInSimple, ArrowsOutSimple, Crosshair, MapPin, Path, PencilSimple,
 import { Button, ButtonRow, Callout, CopyButton, DeleteButton, FeedbackButton, IconButton, Modal, Popover, RowChip, SETTINGS_HELP, SETTINGS_TRACK, StatusLine, TextField, settingsSegClass } from '../ui';
 import { lazyPart } from '../chunkLoad';
 import { useTheme } from '../theme';
+import { useNearScreen } from '../useNearScreen';
 import { activeLocale } from '../i18n';
 import { openExternal } from '../openExternal';
 import {
@@ -539,11 +540,17 @@ export function ShownMap({ place, track, scrubPoint, highlightSegment, scrollZoo
 }) {
   const { t } = useTranslation('notes');
   const fill = height === '100%';
+  const placeholder = useRef<HTMLDivElement>(null);
+  // An offscreen track in the welcome note must not contact the map host
+  // during startup. The full-size place window still opens immediately.
+  const defer = !fill && !scrollZoom && typeof IntersectionObserver !== 'undefined';
+  const near = useNearScreen(placeholder, defer);
   // A failed map says so and offers one more try: a fresh map, a new attempt
   // at the host (offline for a moment, a slow first draw).
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const { theme } = useTheme();
+  if (defer && !near) return <div ref={placeholder} style={{ height }} aria-hidden="true" />;
   const text = place.label ?? formatCoordinates(place, 2);
   const credit = (href: string, name: string) => (
     <a href={href} draggable={false} className="underline" onClick={(e) => { if (e.defaultPrevented) return; e.preventDefault(); openExternal(href); }}>{name}</a>

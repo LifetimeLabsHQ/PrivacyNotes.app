@@ -50,7 +50,7 @@ const enpassImporterBase: Importer = {
     } catch {
       throw new Error(msg('notEnpass'));
     }
-    if (!data || !Array.isArray(data.items)) throw new Error(msg('notEnpass'));
+    if (!data || !Array.isArray(data.items) || !isEnpassBatch(data.items)) throw new Error(msg('notEnpass'));
     const folders = new Map((data.folders ?? []).map((f) => [f.uuid ?? '', f]));
     const pathOf = (uuid: string): string[] => {
       const out: string[] = [];
@@ -91,6 +91,25 @@ const enpassImporterBase: Importer = {
 /** The importer with the bare-link pass after its parse (bareLinks.ts). */
 export const enpassImporter: Importer = { ...enpassImporterBase, parse: withBareLinks(enpassImporterBase.parse) };
 
+// A custom fields array also occurs in other exports. Recognize the format
+// across the batch so sparse notes in an Enpass vault still import.
+function isEnpassBatch(rows: EnItem[]): boolean {
+  let recognized = false;
+  let onlyNotes = rows.length > 0;
+  for (const row of rows) {
+    if (!row || typeof row !== 'object' || Array.isArray(row)) return false;
+    const { category, title, note, fields } = row;
+    if (fields != null && (!Array.isArray(fields) || fields.some((field) => !field || typeof field !== 'object'))) return false;
+    const text = (typeof title === 'string' && title.trim()) || (typeof note === 'string' && note.trim());
+    if (fields?.length || !text || 'login' in row || 'type' in row) onlyNotes = false;
+    const categoryPresent = typeof category === 'string' && !!category.trim();
+    const enpassField = fields?.some((field) => typeof field?.type === 'string' && typeof field.uid === 'number');
+    if (categoryPresent || enpassField) recognized = true;
+    else if (typeof title !== 'string' && typeof note !== 'string' && !fields?.length) return false;
+  }
+  return recognized || onlyNotes;
+}
+
 function addLogin(items: ManagerItems, common: ItemCommon, fields: EnField[]): void {
   const first = (type: string) => fields.find((f) => f.type === type && f.value);
   const user = first('username');
@@ -116,7 +135,8 @@ function addCard(items: ManagerItems, common: ItemCommon, fields: EnField[]): vo
   const byType = (type: string) => fields.find((f) => f.type === type);
   const [month = '', year = ''] = (byType('ccExpiry')?.value ?? '').split('/');
   const placed = new Set([byType('ccName'), byType('ccNumber'), byType('ccCvc'), byType('ccExpiry')].filter((f): f is EnField => !!f));
-  const lines = rest(fields, placed).map((f) => `${f.label}: ${f.value}`);
+  const extras = rest(fields, placed);
+  const lines = extras.filter((f) => !f.hidden).map((f) => `${f.label}: ${f.value}`);
   items.card({
     ...common,
     holder: byType('ccName')?.value ?? '',
@@ -124,6 +144,7 @@ function addCard(items: ManagerItems, common: ItemCommon, fields: EnField[]): vo
     cvv: byType('ccCvc')?.value ?? '',
     expMonth: month,
     expYear: year.trim().length === 2 ? `20${year.trim()}` : year.trim(),
+    fields: extras.filter((f) => f.hidden),
     notes: [common.notes ?? '', lines.join('\n')].filter(Boolean).join('\n\n'),
   });
 }
@@ -156,5 +177,9 @@ function addIdentity(items: ManagerItems, common: ItemCommon, fields: EnField[])
 
 /** Every filled field not placed elsewhere, a sensitive one hidden. */
 function rest(fields: EnField[], placed: Set<EnField>): Field[] {
-  return fields.filter((f) => f.value && !placed.has(f)).map((f) => ({ label: f.label ?? '', value: f.value ?? '', hidden: f.sensitive === 1 }));
+  return fields.filter((f) => f.value && !placed.has(f)).map((f) => ({
+    label: f.label ?? '',
+    value: f.value ?? '',
+    hidden: f.sensitive === 1 || (f.sensitive === undefined && (f.type === 'password' || f.type === 'pin' || f.type === 'totp')),
+  }));
 }

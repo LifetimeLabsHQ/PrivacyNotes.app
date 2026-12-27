@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "PrivacyNotes",
-  "version": "0.991.1",
+  "version": "1.0.1",
   "identifier": "app.privacynotes",
   "build": {
     "beforeDevCommand": "pnpm --filter desktop sync-version && pnpm --filter shared build && pnpm --filter @notes/cli build && pnpm --filter web dev",
@@ -28,9 +28,9 @@
     "security": {
       "assetProtocol": {
         "enable": true,
-        "scope": { "allow": [], "deny": ["$APPDATA/**", "$APPLOCALDATA/**", "$APPCONFIG/**", "$APPCACHE/**", "$HOME/AppData/**", "$HOME/Library/WebKit/**", "$HOME/Library/Application Support/app.privacynotes/**", "$HOME/.ssh/**", "$HOME/.gnupg/**", "$HOME/.aws/**", "$HOME/.kube/**", "$HOME/.docker/**", "$HOME/.config/gh/**", "$HOME/.local/share/keyrings/**"] }
+        "scope": { "requireLiteralLeadingDot": true, "allow": [], "deny": ["$APPDATA/**", "$APPLOCALDATA/**", "$APPCONFIG/**", "$APPCACHE/**", "$HOME/AppData/**", "$HOME/Library/WebKit/**", "$HOME/Library/Application Support/app.privacynotes/**", "$HOME/.ssh/**", "$HOME/.gnupg/**", "$HOME/.aws/**", "$HOME/.kube/**", "$HOME/.docker/**", "$HOME/.config/gh/**", "$HOME/.local/share/keyrings/**"] }
       },
-      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' data: blob: ipc://localhost http://ipc.localhost https://privacynotes.app https://sync.privacynotes.app https://files.privacynotes.app https://releases.privacynotes.app https://maps.privacynotes.app https://plugins.privacynotes.app https://api.pwnedpasswords.com; img-src 'self' data: blob: asset: http://asset.localhost https://privacynotes.app; font-src 'self' data:; media-src 'self' blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'"
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' data: blob: ipc://localhost http://ipc.localhost https://privacynotes.app https://sync.privacynotes.app https://files.privacynotes.app https://collab.privacynotes.app wss://collab.privacynotes.app https://releases.privacynotes.app https://maps.privacynotes.app https://plugins.privacynotes.app https://api.pwnedpasswords.com; img-src 'self' data: blob: asset: http://asset.localhost https://privacynotes.app; font-src 'self' data:; media-src 'self' blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'"
     }
   },
   "bundle": {
@@ -70,16 +70,156 @@
         "role": "Editor",
         "rank": "Alternate",
         "contentTypes": ["public.plain-text"]
+      },
+      {
+        "ext": ["pdf"],
+        "name": "PDF document",
+        "description": "PDF document",
+        "mimeType": "application/pdf",
+        "role": "Viewer",
+        "rank": "Alternate",
+        "contentTypes": ["com.adobe.pdf"]
+      },
+      {
+        "ext": ["docx"],
+        "name": "Word document",
+        "mimeType": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "role": "Viewer",
+        "rank": "Alternate",
+        "contentTypes": ["org.openxmlformats.wordprocessingml.document"]
+      },
+      {
+        "ext": ["odt"],
+        "name": "OpenDocument text",
+        "mimeType": "application/vnd.oasis.opendocument.text",
+        "role": "Viewer",
+        "rank": "Alternate",
+        "contentTypes": ["org.oasis-open.opendocument.text"]
+      },
+      {
+        "ext": ["rtf"],
+        "name": "Rich text document",
+        "mimeType": "application/rtf",
+        "role": "Viewer",
+        "rank": "Alternate",
+        "contentTypes": ["public.rtf"]
+      },
+      {
+        "ext": ["eml"],
+        "name": "Email message",
+        "mimeType": "message/rfc822",
+        "role": "Viewer",
+        "rank": "Alternate",
+        "contentTypes": ["com.apple.mail.email"]
+      },
+      {
+        "ext": ["csv"],
+        "name": "Comma-separated values",
+        "mimeType": "text/csv",
+        "role": "Viewer",
+        "rank": "Alternate",
+        "contentTypes": ["public.comma-separated-values-text"]
+      },
+      {
+        "ext": ["tsv"],
+        "name": "Tab-separated values",
+        "mimeType": "text/tab-separated-values",
+        "role": "Viewer",
+        "rank": "Alternate",
+        "contentTypes": ["public.tab-separated-values-text"]
+      },
+      {
+        "ext": ["log"],
+        "name": "Log file",
+        "mimeType": "text/x-log",
+        "role": "Viewer",
+        "rank": "Alternate",
+        "contentTypes": ["com.apple.log"]
+      },
+      {
+        "ext": ["json"],
+        "name": "JSON document",
+        "mimeType": "application/json",
+        "role": "Viewer",
+        "rank": "Alternate",
+        "contentTypes": ["public.json"]
+      },
+      {
+        "ext": ["yaml", "yml"],
+        "name": "YAML document",
+        "mimeType": "application/yaml",
+        "role": "Viewer",
+        "rank": "Alternate",
+        "contentTypes": ["public.yaml"]
+      },
+      {
+        "ext": ["xml"],
+        "name": "XML document",
+        "mimeType": "application/xml",
+        "role": "Viewer",
+        "rank": "Alternate",
+        "contentTypes": ["public.xml"]
+      },
+      {
+        "ext": ["excalidraw"],
+        "name": "Excalidraw drawing",
+        "mimeType": "application/vnd.excalidraw+json",
+        "role": "Viewer",
+        "rank": "Alternate",
+        "contentTypes": ["com.excalidraw.excalidraw"]
+      },
+      {
+        "ext": ["canvas"],
+        "name": "JSON Canvas document",
+        "mimeType": "application/x-json-canvas",
+        "role": "Viewer",
+        "rank": "Alternate",
+        "contentTypes": ["org.jsoncanvas.canvas"]
+      },
+      {
+        "ext": ["ics"],
+        "name": "Calendar file",
+        "mimeType": "text/calendar",
+        "role": "Viewer",
+        "rank": "Alternate",
+        "contentTypes": ["com.apple.ical.ics"]
+      },
+      {
+        "ext": ["vcf"],
+        "name": "Contact card",
+        "mimeType": "text/vcard",
+        "role": "Viewer",
+        "rank": "Alternate",
+        "contentTypes": ["public.vcard"]
+      },
+      {
+        "ext": ["pnbackup"],
+        "name": "PrivacyNotes backup",
+        "mimeType": "application/x-privacynotes-backup",
+        "role": "Viewer",
+        "rank": "Alternate",
+        "contentTypes": ["app.privacynotes.pnbackup"],
+        "exportedType": { "identifier": "app.privacynotes.pnbackup", "conformsTo": ["public.data"] }
+      },
+      {
+        "ext": ["pnbackupz"],
+        "name": "PrivacyNotes compressed backup",
+        "mimeType": "application/x-privacynotes-backupz",
+        "role": "Viewer",
+        "rank": "Alternate",
+        "contentTypes": ["app.privacynotes.pnbackupz"],
+        "exportedType": { "identifier": "app.privacynotes.pnbackupz", "conformsTo": ["public.data"] }
       }
     ],
     "shortDescription": "Private notes, encrypted on your device.",
-    "longDescription": "PrivacyNotes is a zero-knowledge workspace for your notes, tasks, files and vault, encrypted on your device and on the way to the server. Your 12-word recovery phrase derives the key on your device. Under self-custody, which a phrase sign-up gives you, not even we can read your notes.",
+    "longDescription": "With self-custody, PrivacyNotes is a zero-knowledge workspace for your notes, tasks, files and vault. Your notes are encrypted on your device. Your device derives the key from a recovery phrase of 12 or 24 words.",
     "iOS": {
       "developmentTeam": "PV88JJL329",
       "minimumSystemVersion": "17.4"
     },
     "macOS": {
       "minimumSystemVersion": "13.0",
+      "infoPlist": "./Info.macos.plist",
       "entitlements": "./Entitlements.plist",
       "dmg": {
         "background": "./dmg/background.png",
@@ -102,6 +242,7 @@
         "depends": ["gstreamer1.0-plugins-bad | gstreamer1.0-libav"],
         "recommends": ["gstreamer1.0-plugins-good"],
         "files": {
+          "/usr/share/mime/packages/app.privacynotes.xml": "linux/app.privacynotes.xml",
           "/usr/share/metainfo/app.privacynotes.metainfo.xml": "metainfo/app.privacynotes.metainfo.xml"
         }
       }
@@ -121,6 +262,10 @@
           "host": "use.privacynotes.app",
           "pathPrefix": ["/auth/callback", "/note"],
           "appLink": true
+        },
+        {
+          "scheme": ["otpauth"],
+          "host": "totp"
         }
       ]
     },

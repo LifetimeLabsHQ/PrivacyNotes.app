@@ -592,7 +592,7 @@ export function LocalGraphCard({
 
   const neighbors = useMemo(() => placed.filter((p) => p.hop > 0), [placed]);
   const selectableNodes = useMemo(
-    () => (canSelectCenter ? placed.filter((p) => p.node.kind !== 'missing') : neighbors),
+    () => (canSelectCenter ? placed : neighbors).filter((p) => p.node.kind !== 'missing'),
     [canSelectCenter, placed, neighbors],
   );
   const hoveredPlaced = hoveredId ? placedById.get(hoveredId) : null;

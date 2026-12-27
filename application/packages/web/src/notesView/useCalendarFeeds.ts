@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { liveOccurrence } from '../schedule';
 import type { LocalNote } from '../db';
 import type { TokenSource } from '../sessionToken';
 import type { FeedState } from '../calendarFeedStore';
-import { feedPaused, liveCalendarFeeds, type CalendarFeeds } from '../calendarFeeds';
+import { customFeedName, feedPaused, liveCalendarFeeds, type CalendarFeeds } from '../calendarFeeds';
 import type { ItemStyles } from '../itemStyles';
 
 type Store = Pick<typeof import('../calendarFeedStore'), 'watchFeeds' | 'subscribeFeeds' | 'feedStates' | 'clearFeedStore'>;
@@ -22,7 +23,7 @@ export function useCalendarFeeds(
   styles: ItemStyles = {},
 ): { items: readonly LocalNote[]; feedOf: (n: LocalNote) => string | null } {
   const entries = useMemo(
-    () => liveCalendarFeeds(feeds).map((f) => ({ ...f, paused: feedPaused(styles, f.id) })),
+    () => liveCalendarFeeds(feeds).map((f) => ({ ...f, paused: feedPaused(styles, f.id), name: customFeedName(styles, f.id) })),
     [feeds, styles],
   );
   const activeCount = entries.reduce((n, f) => n + (f.paused ? 0 : 1), 0);
@@ -46,8 +47,8 @@ export function useCalendarFeeds(
 
   // `key` stands for `entries`; the token reads the session when it runs.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => (store ? store.watchFeeds(entries, token) : undefined), [store, key]);
-  useEffect(() => (store ? store.clearFeedStore : undefined), [store]);
+  useEffect(() => (store ? store.watchFeeds(entries, token) : undefined), [store, key, token]);
+  useEffect(() => (store ? store.clearFeedStore : undefined), [store, token]);
 
   const all = useSyncExternalStore(store ? store.subscribeFeeds : noSubscribe, store ? store.feedStates : noStates, noStates);
 
@@ -59,10 +60,24 @@ export function useCalendarFeeds(
       const s = all.get(f.id);
       if (!s) continue;
       for (const item of s.items) {
-        names.set(item.id, s.name);
+        names.set(item.id, f.name ?? s.name);
         items.push(item);
       }
     }
     return { items, feedOf: (n: LocalNote) => names.get(n.id) ?? null };
   }, [entries, all]);
+}
+
+/** Drop a lost selection so a later refresh cannot reopen the modal. */
+export function useOpenFeedEvent(
+  items: readonly LocalNote[],
+  selection: { id: string; occurrence?: string } | null,
+  setSelection: (value: null) => void,
+) {
+  const item = selection && items.find((n) => n.id === selection.id);
+  const open = item && (!selection.occurrence || liveOccurrence(item.trackers, item.type, selection.occurrence)) ? item : null;
+  useEffect(() => {
+    if (selection && !open) setSelection(null);
+  }, [selection, open, setSelection]);
+  return open;
 }

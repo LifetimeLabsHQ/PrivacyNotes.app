@@ -11,10 +11,9 @@ const RELOADED_KEY = 'pn:reloaded-for-preload-error';
 let prefetches = 0;
 
 /**
- * The `vite:preloadError` handler. Reloads once per tab session; a second
- * failure falls through to the caller, since a reload will not help. Never
- * offline (the reload would land on the browser's error page; `pn:chunk-offline`
- * lets the app say why) and never for a prefetch (nobody asked for it yet).
+ * `vite:preloadError` handler: reloads once per tab session; a second failure
+ * falls through to the caller. Never offline (`pn:chunk-offline` says why),
+ * never for a prefetch, and never during `loadChunkNoReload` (reports its own).
  */
 export function onPreloadError(event: Event): void {
   if (prefetches > 0) return;
@@ -34,9 +33,44 @@ export function onPreloadError(event: Event): void {
 }
 
 /** Fetch a chunk ahead of need, so it works offline later. */
-export function prefetchChunk(load: () => Promise<unknown>): void {
+export function prefetchChunk<T>(load: () => Promise<T>): Promise<T | null> {
   prefetches++;
-  load().catch(() => {}).finally(() => { prefetches--; });
+  return load().catch(() => null).finally(() => { prefetches--; });
+}
+
+// Cold calls may land after the user has gone offline. Wait for a
+// connection without keeping work alive after the owning view closes.
+export function prefetchWhenOnline(load: () => Promise<unknown>, delay: number) {
+  const prepare = () => prefetchChunk(load);
+  const timer = window.setTimeout(() => {
+    if (navigator.onLine) prepare();
+    else window.addEventListener('online', prepare, { once: true });
+  }, delay);
+  return () => {
+    window.clearTimeout(timer);
+    window.removeEventListener('online', prepare);
+  };
+}
+
+/**
+ * Load a chunk mid-edit without reloading: holds the prefetch guard so
+ * `onPreloadError` stands aside, dispatches `pn:chunk-failed`/`offline` on
+ * chunk fetch errors, logs non-chunk bugs, and resolves null on failure.
+ */
+export async function loadChunkNoReload<T>(load: () => Promise<T>): Promise<T | null> {
+  prefetches++;
+  try {
+    return await load();
+  } catch (err) {
+    if (isChunkLoadError(err)) {
+      window.dispatchEvent(new Event(navigator.onLine ? 'pn:chunk-failed' : 'pn:chunk-offline'));
+    } else {
+      console.error(err);
+    }
+    return null;
+  } finally {
+    prefetches--;
+  }
 }
 
 /** The error a dynamic import throws when its chunk cannot be fetched. */
@@ -72,9 +106,7 @@ class ChunkBoundary extends Component<{ onError: () => void; children: ReactNode
 /** A lazy component that loads again after a failed load: React keeps a
  *  failed lazy load for good, so a fresh one replaces it. */
 function retryingLazy<P extends object>(load: () => Promise<ComponentType<P>>) {
-  const make = () => lazy(async () => ({
-    default: (await load()) as ComponentType<unknown>,
-  })) as unknown as ComponentType<P>;
+  const make = () => lazy(async () => ({ default: await load() }));
   let Inner = make();
   return {
     Inner: () => Inner,

@@ -3,6 +3,8 @@
 // calls buildSignOut on every render and hands in its state, refs, setters and the one auth
 // client, so each function closes over that render. No state, no hook and no client is created here.
 // Imported only by auth.tsx and the modules split out of it.
+import { setSyncPaused } from './syncPause';
+import { wipeMedia } from './mediaWipe';
 import type { Dispatch, SetStateAction } from 'react';
 import type { SupabaseClient } from '@notes/shared';
 import { clearLocalDataKey } from './localKey';
@@ -12,14 +14,14 @@ import { abortOpenUploads, clearLocalDatabase, countUnsyncedNotes, dropReference
 import { sync, suspendSync, resumeSync } from './sync';
 import { clearLocalSettings, clearTabPinWrapCopy, hasUnpushedSettings, syncUserSettings } from './userSettings';
 import { dismissMfaPrompt } from './mfaStep';
-import { trustAwareStorage } from './trustStorage';
+import { isTrustedDevice, trustAwareStorage } from './trustStorage';
 import { dropSessionSeal, openSessionWith, sealedName, sessionSealKeyFor } from './sessionSeal';
 import { clearEverRegistered, revokeDevice } from './devices';
 import { clearPanelCache } from './accountPanelCache';
 import { removeBiometricCredential, removePinWrappedPhrase } from './biometric';
 import { isWrappedEnvelope, unwrapStoredEnvelope } from './phraseAtRest';
 import { removeMatchingCopies, storedAccessToken } from './credentialCopies';
-import { clearCxpPendingImport, clearPhoneShareInbox, markPhoneShareInboxPending } from './signOutFinish';
+import { clearCxpPendingImport, clearPhoneShareInbox, forgetAccountStorage, markPhoneShareInboxPending } from './signOutFinish';
 import {
   announceSignOut,
   beginSignOutMark,
@@ -29,11 +31,14 @@ import {
   signInStamp,
 } from './liveSignIn';
 import { clearPinCache } from './pin';
+import { wipeVim } from './vim/vimWipe';
 import {
   PHRASE_STORAGE_KEY,
   OAUTH_FLAG_KEY,
   ownsLocalData,
+  clearFlushStashKeys,
   clearAccountScopedUiState,
+  clearAccountTabState,
   clearCachedAccountFlags,
   clearRegistrationMarker,
   jwtPayloadPubkey,
@@ -80,7 +85,17 @@ export function buildSignOut(deps: {
     // Stop the desktop local bridge listener as the very first step:
     // NotesView stays mounted briefly while a sign-out flushes (5.2).
     void stopBridge();
+    const shortcutCutoff = Date.now();
     const curAuth = authStateRef?.current ?? auth;
+    const tabPubkey =
+      curAuth.status === 'authenticated' || curAuth.status === 'device_limit_reached' || curAuth.status === 'phrase_replaced'
+        ? curAuth.pubkey
+        : null;
+    const parkedSwitch = curAuth.status === 'device_limit_reached' && pendingSwitchWipe.current?.pubkey === curAuth.pubkey;
+    // Vim's memory first, on every path below (spec 6.5, "Wiping"). Pass ''
+    // on untrusted or stale-tab exits so tab vimrc mappings do not linger in RAM.
+    const wipeVimrc = !isTrustedDevice() || tabPubkey === null || parkedSwitch || !ownsLocalData(tabPubkey);
+    wipeVim(wipeVimrc ? '' : undefined);
     if (curAuth.status === 'device_limit_reached' && curAuth.localOnly) {
       cancelLocalOnlyGraduation();
       return;
@@ -96,17 +111,14 @@ export function buildSignOut(deps: {
     // put the vault back on screen (liveSignIn.ts). The stale-tab exit
     // needs it too, so this tab's old account never writes over the new one.
     endLiveSignIn();
+    wipeMedia();
     // Stale tab: another tab signed a different account in, so the shared
     // database and localStorage are theirs. The final sync would push their rows
     // to our account and the wipe would delete their notes, settings and phrase;
     // a revoked device reaches this with no user intent. Keys are not zeroed: an
     // in-flight sync would push garbage ciphertext. Every status reaches the
     // wipe, so the pubkey is read off any status that carries one.
-    const tabPubkey =
-      auth.status === 'authenticated' || auth.status === 'device_limit_reached' || auth.status === 'phrase_replaced'
-        ? auth.pubkey
-        : null;
-    if (tabPubkey === null || !ownsLocalData(tabPubkey)) {
+    if (tabPubkey === null || parkedSwitch || !ownsLocalData(tabPubkey)) {
       // A pass from OUR account may still be in flight in this tab; the
       // shared cursor now belongs to the other account, so that pass
       // must not persist into it. resumeSync() runs on the next
@@ -118,17 +130,17 @@ export function buildSignOut(deps: {
       // the same screen. Ask the authority whether the live session is
       // still the one this status hydrated, so a tab whose account
       // another tab replaced cannot sign that account out.
-      if (auth.status === 'oauth_custody_choice') {
+      if (curAuth.status === 'oauth_custody_choice') {
         const { data } = await supabase.auth.getSession();
-        if (data.session?.user.id === auth.authUid) {
+        if (data.session?.user.id === curAuth.authUid) {
           await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
           clearSupabaseAuthKeys();
         }
       }
       // A replaced phrase whose notes are not here: its stored copy would bring
       // the screen back at the next start. Only while that copy is still this phrase.
-      if (auth.status === 'phrase_replaced') {
-        const { phrase } = auth;
+      if (curAuth.status === 'phrase_replaced') {
+        const { phrase } = curAuth;
         await removeMatchingCopies(PHRASE_STORAGE_KEY, async (value) =>
           (isWrappedEnvelope(value) ? await unwrapStoredEnvelope(value).catch(() => null) : value) === phrase);
       }
@@ -137,9 +149,15 @@ export function buildSignOut(deps: {
       // the next start signs it back in. Each copy goes only while it is still
       // that account's. The session is found by its stored token: getSession
       // answers null for an expired session it cannot refresh but leaves on disk.
-      if (auth.status === 'device_limit_reached' && pendingSwitchWipe.current?.pubkey === auth.pubkey) {
+      if (parkedSwitch) {
         pendingSwitchWipe.current = null;
-        const { phrase, pubkey } = auth;
+        // This switch never opened the incoming vault, so it has no flush (authInvariants.test.ts).
+        curAuth.encryptionKey.fill(0);
+        curAuth.signingPrivateKey.fill(0);
+        curAuth.fpPepper.fill(0);
+        clearLocalDataKey();
+        dropSessionSeal();
+        const { phrase, pubkey } = curAuth;
         await removeMatchingCopies(PHRASE_STORAGE_KEY, async (value) =>
           (isWrappedEnvelope(value) ? await unwrapStoredEnvelope(value).catch(() => null) : value) === phrase);
         const sessions = await removeMatchingCopies(AUTH_STORAGE_KEY, (value) => {
@@ -162,6 +180,7 @@ export function buildSignOut(deps: {
       }
       // The PIN wrap an untrusted tab keeps in its own sessionStorage is this
       // tab's account's, whoever owns the shared storage now.
+      clearAccountTabState();
       clearTabPinWrapCopy();
       sessionRef.current = null;
       // This return shows the sign-in screen without clearing the phrase, one of
@@ -169,7 +188,7 @@ export function buildSignOut(deps: {
       // reason says which half of the test sent us here.
       logAuthEvent('auth:signout-early-return', {
         reason: tabPubkey === null ? 'no-pubkey' : 'not-owner',
-        status: auth.status,
+        status: curAuth.status,
       });
       setAuth({ status: 'onboarding' });
       return;
@@ -185,7 +204,8 @@ export function buildSignOut(deps: {
     // leaves it, and the next start finishes the job (signOutFinish.ts). A
     // sign-in that goes live meanwhile removes it, which the checks below read.
     const signOutMark = beginSignOutMark('signout', { chosen: !opts?.keepUnsyncedNotes });
-    markPhoneShareInboxPending();
+    const forgetMarkdown = !!opts?.keepUnsyncedNotes || !isTrustedDevice();
+    markPhoneShareInboxPending('device');
     // The credentials go now, not after the flush, which can run for ten
     // seconds: a tab that loads in that span must find no phrase to boot
     // from. The flush below reads the keys in memory, never these. Leaving
@@ -210,6 +230,8 @@ export function buildSignOut(deps: {
     // settings sync takes this stamp, which the notice at the end of the
     // sign-out makes stale, so a late answer writes nothing back.
     const flushStamp = signInStamp();
+    let flushing = true;
+    const mayFlush = () => flushing && ownsLocalData(tabPubkey) && holdsSignOutMark(signOutMark);
 
     // Best-effort final flush, so notes since the last sync survive the wipe.
     // flushOnly skips the heartbeat gate, which a revoked device fails before
@@ -220,12 +242,13 @@ export function buildSignOut(deps: {
     const localOnlySession =
       (curAuth.status === 'authenticated' && curAuth.localOnly) || isLocalOnly() || isUnsyncedLocalVault();
     let flushSettled = true;
+    let importDeferred = false;
     let revokeSettled = true;
     let keepFillOutbox = Boolean(opts?.keepUnsyncedNotes);
     if (!keepFillOutbox && curAuth.status !== 'authenticated') {
       keepFillOutbox = true;
     }
-    if (!localOnlySession && (auth.status === 'authenticated' || auth.status === 'device_limit_reached')) {
+    if (!localOnlySession && (curAuth.status === 'authenticated' || curAuth.status === 'device_limit_reached')) {
       // Time-boxed so a slow server cannot stall the sign-out: 10 s for the
       // flush, then 6 s of its own for the revoke. Its two round trips (nonce,
       // signed revoke) must both land before `/logout` deletes the session row,
@@ -280,20 +303,29 @@ export function buildSignOut(deps: {
               // push phase flushes the same rows, but don't rely on its
               // timing; wait for a slot and flush deterministically.
               for (let attempt = 0; attempt < 20; attempt++) {
-                const r = await sync(supabase, auth.pubkey, auth.encryptionKey, auth.deviceId, undefined, undefined, undefined, { flushOnly: true });
-                if (r.ran) break;
+                if (!mayFlush()) return;
+                const r = await sync(supabase, curAuth.pubkey, curAuth.encryptionKey, curAuth.deviceId, undefined, undefined, undefined, { flushOnly: true, stillCurrent: mayFlush });
+                if (r.ran) { importDeferred = false; break; }
+                if (r.importDeferred) importDeferred = true;
                 await timeout(250);
               }
             }
-            if (settingsDirty) await syncUserSettings(supabase, auth.pubkey, auth.encryptionKey, undefined, flushStamp);
-            if (versionListPending) await flushVersionListHere(supabase, auth, () => ownsLocalData(tabPubkey));
+            if (settingsDirty && mayFlush()) await syncUserSettings(supabase, curAuth.pubkey, curAuth.encryptionKey, undefined, flushStamp, mayFlush);
+            if (versionListPending) await flushVersionListHere(supabase, curAuth, mayFlush);
           } catch {
             // Dead session or offline - nothing more this side can do;
             // the wipe below decides what survives.
           }
+          // The retries can finish without saving the notes. Only a running flush still needs its keys.
           flushSettled = true;
         })();
         await raceWithDeadline(flushWork, 10000);
+        flushing = false;
+        // A deferred flush never got a chance to rescue the edits.
+        if (importDeferred) {
+          opts = { ...opts, keepUnsyncedNotes: true };
+          keepFillOutbox = true;
+        }
       }
       if (flushSettled && curAuth.status === 'authenticated') {
         revokeSettled = false;
@@ -307,9 +339,9 @@ export function buildSignOut(deps: {
                 supabase,
                 accessToken: token,
                 authUid: uid,
-                account: auth.pubkey,
-                signingPrivateKey: auth.signingPrivateKey,
-                targetDeviceId: auth.deviceId,
+                account: curAuth.pubkey,
+                signingPrivateKey: curAuth.signingPrivateKey,
+                targetDeviceId: curAuth.deviceId,
               });
             }
           } catch {
@@ -327,14 +359,18 @@ export function buildSignOut(deps: {
     // and settings, or wipe notes it just pulled. So ask again: the owner marker
     // for another account, the mark for any sign-in that went live. If either
     // fails this tab only leaves, keys untouched as in the stale-tab exit.
-    if (!ownsLocalData(tabPubkey) || !holdsSignOutMark(signOutMark)) {
+    const takenOver = () => !ownsLocalData(tabPubkey) || !holdsSignOutMark(signOutMark);
+    const leaveTab = () => {
       endSignOutMark(signOutMark);
+      clearAccountTabState();
       clearTabPinWrapCopy();
+      wipeVim('');
       sessionRef.current = null;
-      logAuthEvent('auth:signout-early-return', { reason: 'taken-during-flush', status: auth.status });
+      logAuthEvent('auth:signout-early-return', { reason: 'taken-during-flush', status: curAuth.status });
       setAuth({ status: 'onboarding' });
       return;
-    }
+    };
+    if (takenOver()) return leaveTab();
 
     // A large upload this device began and did not finish keeps its parts
     // in the storage until it is aborted, and the wipe below forgets its
@@ -342,23 +378,26 @@ export function buildSignOut(deps: {
     // known and its record still opens (before the keys go and the storage
     // is forgotten below). A local-only vault reaches no storage. Best
     // effort, at most 3 s.
-    if (!localOnlySession) await abortOpenUploads(supabase, tabPubkey, 3000);
+    if (!localOnlySession) {
+      await abortOpenUploads(supabase, tabPubkey, 3000);
+      if (takenOver()) return leaveTab();
+    }
 
     // Invariant: no key is zeroed while a timed-out flush runs; it would push undecryptable ciphertext over a
     // good server copy. Zeroing at all narrows the window for heap dumps.
     // A sign-out that keeps unsynced notes keeps an unpushed settings change
     // too: it exists nowhere else. Read before the local data key goes.
     const keepSettings = !!opts?.keepUnsyncedNotes && hasUnpushedSettings();
-    if (flushSettled && (auth.status === 'authenticated' || auth.status === 'device_limit_reached')) {
-      auth.encryptionKey.fill(0);
-      if (revokeSettled) auth.signingPrivateKey.fill(0);
+    if (flushSettled && (curAuth.status === 'authenticated' || curAuth.status === 'device_limit_reached')) {
+      curAuth.encryptionKey.fill(0);
+      if (revokeSettled) curAuth.signingPrivateKey.fill(0);
       // Same guard: a still-running flush updates note rows, and under
       // sealed writes those updates need the local data key.
       clearLocalDataKey();
     }
     // A replaced phrase flushes nothing: the server takes no write from it.
-    if (auth.status === 'phrase_replaced') {
-      auth.encryptionKey?.fill(0);
+    if (curAuth.status === 'phrase_replaced') {
+      curAuth.encryptionKey?.fill(0);
       clearLocalDataKey();
     }
 
@@ -390,28 +429,37 @@ export function buildSignOut(deps: {
       // but leaving it would keep a signed-out account's numbers on
       // disk for no reason. See accountPanelCache.ts.
       clearPanelCache();
-      clearAccountScopedUiState();
+      const downloads = clearAccountScopedUiState(shortcutCutoff);
       // The own storage of the account that leaves, and its secret, on every
       // sign-out, a forced one too (own-storage.md, PR 4, rule 10).
-      { const asked = performance.now(); void import('./ownStorageNative').then((m) => m.forgetStorage(asked)).catch(() => {}); }
+      const forgotten = forgetAccountStorage(tabPubkey, forgetMarkdown);
       // The mass delete guard's hold names notes a forced sign-out keeps
       // (clearLocalDatabase below), so it stays with them; any other
       // sign-out wipes the notes and the hold together.
-      if (!opts?.keepUnsyncedNotes) clearMassDeleteState();
+      if (!opts?.keepUnsyncedNotes) {
+        clearMassDeleteState();
+        clearFlushStashKeys();
+      }
       // The PIN hash and salt cache, lockout counters and unlock marker are
       // account-scoped: the next account signing in on this browser must not
       // inherit them.
       clearPinCache();
+      const [, storageCleared] = await Promise.all([downloads, forgotten]);
+      if (takenOver()) return leaveTab();
       // Wipe notes and blob caches: they are the prior account's data and would
       // feed processPendingUploads on the next sign-in. PUBKEY_OWNER_KEY survives
       // so a same-user sign-in skips the mismatch wipe; forced sign-outs keep the
       // dirty rows the flush could not save until then. A refused clear must not
       // stop the rest, or the tab stays on a vault whose sign-in ended
       // (liveSignIn.ts); what it leaves is sealed under a key nobody holds.
+      let cleared = true;
       await clearLocalDatabase({ keepUnsyncedNotes: opts?.keepUnsyncedNotes }).catch((err: unknown) => {
+        cleared = false;
         logAuthEvent('auth:signout-wipe-failed', { name: (err as Error | null)?.name });
       });
-      await clearPhoneShareInbox();
+      await clearPhoneShareInbox('device');
+      await import('./collab/collabStore').then((m) => m.clearCollabStore()).catch(() => {});
+      await import('./collab/sharedSpacesIndex').then((m) => m.clearSharedSpaceList()).catch(() => {});
       if (!localOnlySession && !flushSettled) {
         keepFillOutbox = true;
       }
@@ -430,48 +478,40 @@ export function buildSignOut(deps: {
       // cache loses its PIN fields, and the tab's copy of them goes either way.
       clearLocalSettings(keepSettings);
       sessionRef.current = null;
-      // scope must be 'local': the supabase-js default 'global' revokes the
-      // sessions on every device, so each SessionExpiredModal recovery would
-      // sign every other device out in a loop. A deadline, so a request that
-      // never answers cannot hold the sweep below. The mark stays until the
-      // request settles, and its late end sweeps again: the library can write
-      // a refreshed session back before it gives up.
-      if (localOnlySession) {
-        // Local-only vaults hold no server session: skip the remote /logout
-        // call and 4s deadline wait so sign-out stays instant and offline.
-        clearSupabaseAuthKeys();
-        announceSignOut();
-        trustAwareStorage.removeItem(PHRASE_STORAGE_KEY);
-        removeBiometricCredential('signout');
-        removePinWrappedPhrase();
-        removePendingPhraseChange();
-        clearLocalSettings(keepSettings);
-        endSignOutMark(signOutMark);
-        dropSessionSeal();
-        setAuth({ status: 'onboarding' });
-        return;
-      }
-      const remote = supabase.auth.signOut({ scope: 'local' });
-      let remoteDeadline: ReturnType<typeof setTimeout> | undefined;
-      const remoteAnswer = await Promise.race([
-        remote.then((answer) => answer, () => ({ error: { name: 'AuthUnknownError' } })),
-        new Promise<null>((resolve) => { remoteDeadline = setTimeout(() => resolve(null), 4000); }),
-      ]);
-      clearTimeout(remoteDeadline);
-      const signOutError = remoteAnswer === null ? { name: 'deadline' } : remoteAnswer.error;
-      // The call can fail and leave the session on disk: an expired token whose
-      // refresh cannot reach the network errors before auth-js removes it. With
-      // the phrase gone the next boot would hydrate that session, so the sweep
-      // below removes it whatever the network says.
-      if (signOutError) logAuthEvent('auth:signout-remote-failed', { name: signOutError.name });
-      // The same question as after the flush, for the wait on the auth
-      // server: a sign-in that went live meanwhile keeps its session,
-      // phrase and settings, and no notice signs its tabs out.
-      if (!ownsLocalData(tabPubkey) || !holdsSignOutMark(signOutMark)) {
-        endSignOutMark(signOutMark);
-        logAuthEvent('auth:signout-early-return', { reason: 'taken-during-remote', status: auth.status });
-        setAuth({ status: 'onboarding' });
-        return;
+      // Local-only vaults hold no server session and sign out offline.
+      let pendingRemote: Promise<unknown> | undefined;
+      if (!localOnlySession) {
+        // scope must be 'local': the supabase-js default 'global' revokes the
+        // sessions on every device, so each SessionExpiredModal recovery would
+        // sign every other device out in a loop. A deadline, so a request that
+        // never answers cannot hold the sweep below. The mark stays until the
+        // request settles, and its late end sweeps again: the library can write
+        // a refreshed session back before it gives up.
+        const remote = supabase.auth.signOut({ scope: 'local' });
+        let remoteDeadline: ReturnType<typeof setTimeout> | undefined;
+        const remoteAnswer = await Promise.race([
+          remote.then((answer) => answer, () => ({ error: { name: 'AuthUnknownError' } })),
+          new Promise<null>((resolve) => { remoteDeadline = setTimeout(() => resolve(null), 4000); }),
+        ]);
+        clearTimeout(remoteDeadline);
+        if (remoteAnswer === null) pendingRemote = remote;
+        const signOutError = remoteAnswer === null ? { name: 'deadline' } : remoteAnswer.error;
+        // The call can fail and leave the session on disk: an expired token whose
+        // refresh cannot reach the network errors before auth-js removes it. With
+        // the phrase gone the next boot would hydrate that session, so the sweep
+        // below removes it whatever the network says.
+        if (signOutError) logAuthEvent('auth:signout-remote-failed', { name: signOutError.name });
+        // The same question as after the flush, for the wait on the auth
+        // server: a sign-in that went live meanwhile keeps its session,
+        // phrase and settings, and no notice signs its tabs out.
+        if (!ownsLocalData(tabPubkey) || !holdsSignOutMark(signOutMark)) {
+          endSignOutMark(signOutMark);
+          clearAccountTabState();
+          wipeVim('');
+          logAuthEvent('auth:signout-early-return', { reason: 'taken-during-remote', status: curAuth.status });
+          setAuth({ status: 'onboarding' });
+          return;
+        }
       }
       clearSupabaseAuthKeys();
       // The end, told and cleaned again. Work that began after the first
@@ -486,15 +526,16 @@ export function buildSignOut(deps: {
       removePinWrappedPhrase();
       removePendingPhraseChange();
       clearLocalSettings(keepSettings);
-      if (remoteAnswer !== null) {
-        endSignOutMark(signOutMark);
+      if (localOnlySession && cleared && !opts?.keepUnsyncedNotes && holdsSignOutMark(signOutMark) && ownsLocalData(tabPubkey)) setSyncPaused(false);
+      if (!pendingRemote) {
+        if (storageCleared) endSignOutMark(signOutMark);
         // Only now: auth-js read the session through the seal for /logout.
         dropSessionSeal();
       } else {
-        void remote.then(() => {
+        void pendingRemote.then(() => {
           if (!holdsSignOutMark(signOutMark)) return;
           clearSupabaseAuthKeys();
-          endSignOutMark(signOutMark);
+          if (storageCleared) endSignOutMark(signOutMark);
           dropSessionSeal();
         }, () => {});
       }

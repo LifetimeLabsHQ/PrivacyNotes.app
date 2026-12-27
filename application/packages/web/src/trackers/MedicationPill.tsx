@@ -1,4 +1,4 @@
-import { useRef, useState, type CSSProperties, type RefObject } from 'react';
+import { Fragment, useRef, useState, type CSSProperties, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   SKIP_REASONS,
@@ -268,16 +268,14 @@ export function MedicationRows({
             const when = dose.time ? timeLabel(entryDay, dose.time) : total > 1 ? t('medication.doseN', { n: index + 1 }) : '';
             const afterOverdue = !taken && !!afterTaken && afterTaken.overdueDays > 0;
             const afterNext = taken && !!afterTaken && afterTaken.takenOnDay && afterTaken.nextDay && index === 0;
-            const sub = [
-              strength,
-              taken && log?.at
-                ? t('medication.takenAt', { time: timeLabel(entryDay, log.at) })
-                : [
-                    afterOverdue ? t('medication.dueDate', { date: formatDay(afterTaken.dueDay, 'tile') }) : '',
-                    when,
-                    !taken && afterTaken ? t('medication.resetsTimer', { count: afterTaken.interval }) : '',
-                  ].filter(Boolean).join(' · '),
-            ].filter(Boolean).join(' · ');
+            const sub = taken && log?.at
+              ? doseDetails(strength, t('medication.takenAt', { time: timeLabel(entryDay, log.at) }))
+              : doseDetails(
+                  strength,
+                  afterOverdue ? t('medication.dueDate', { date: formatDay(afterTaken.dueDay, 'tile') }) : '',
+                  when,
+                  !taken && afterTaken ? t('medication.resetsTimer', { count: afterTaken.interval }) : '',
+                );
             const low = !shownLow.has(med.id) ? lowByMed.get(med.id) : undefined;
             if (low) shownLow.add(med.id);
             const doseAria = when ? `${med.name}, ${when}` : med.name;
@@ -298,7 +296,7 @@ export function MedicationRows({
                     style={circleStyle}
                     className={`w-[22px] h-[22px] shrink-0 rounded-full border-[1.75px] inline-flex items-center justify-center transition ${
                       taken
-                        ? 'border-success bg-success text-white'
+                        ? 'border-success bg-success text-surface-2'
                         : skipped
                           ? 'border-warning bg-warning/15 text-warning'
                           : med.color
@@ -311,7 +309,7 @@ export function MedicationRows({
                     ) : skipped ? (
                       <SkipForward size={11} aria-hidden="true" />
                     ) : !readOnly ? (
-                      <Check weight="bold" size={11} aria-hidden="true" className="opacity-0 group-hover/med:opacity-45 transition-opacity" />
+                      <Check weight="bold" size={11} aria-hidden="true" className="opacity-0 group-hover/med:opacity-100 transition-opacity" />
                     ) : null}
                   </button>
                   <div className="min-w-0 flex-1">
@@ -347,7 +345,7 @@ export function MedicationRows({
                       <div className="flex items-center gap-1 min-w-0 text-meta text-pn-muted">
                         {strength && (
                           <>
-                            <span className="min-w-0 truncate">{strength}</span>
+                            <bdi className="min-w-0 truncate">{strength}</bdi>
                             <span aria-hidden="true" className="shrink-0">·</span>
                           </>
                         )}
@@ -391,7 +389,7 @@ export function MedicationRows({
                         className={`shrink-0 inline-flex items-center justify-center gap-1 h-7 px-1.5 ${compactWide ? '@[18rem]/meds:px-2 @[28rem]/meds:px-1.5' : '@[18rem]/meds:px-2'} rounded-md text-meta font-medium transition ${
                           skipped
                             ? 'bg-warning/15 text-warning'
-                            : 'text-pn-muted opacity-65 group-hover/med:opacity-100 [@media(hover:none)]:opacity-90 hover:bg-pn/10 hover:text-pn'
+                            : 'text-pn-muted hover:bg-pn/10 hover:text-pn'
                         }`}
                       >
                         <SkipForward aria-hidden="true" />
@@ -457,7 +455,7 @@ export function MedicationRows({
             {prnRows.map(({ med }, idx) => {
               const logged = logsOf(value, med.id).filter((l) => l.status === 'taken');
               const max = med.maxPerDay;
-              const sub = [strengthOn(med, entryDay), max ? t('medication.todayCount', { count: logged.length, max }) : t('medication.asNeeded')].filter(Boolean).join(' · ');
+              const sub = doseDetails(strengthOn(med, entryDay), max ? t('medication.todayCount', { count: logged.length, max }) : t('medication.asNeeded'));
               const glyphStyle: CSSProperties | undefined = med.color
                 ? { backgroundColor: `color-mix(in srgb, ${med.color} 14%, transparent)`, color: med.color }
                 : undefined;
@@ -663,6 +661,7 @@ function MedicationTimeMenu({
       align="start"
       label={t('medication.timeTaken')}
       view="time"
+      ownClose
       onClose={handleOutsideClose}
       onEscape={onClose}
       className="w-64"
@@ -733,6 +732,16 @@ function MedicationTimeMenu({
       )}
     </OptionsMenu>
   );
+}
+
+function doseDetails(...parts: string[]) {
+  const labels = parts.filter(Boolean);
+  return labels.length ? labels.map((label, i) => (
+    <Fragment key={i}>
+      {i > 0 && ' · '}
+      <bdi>{label}</bdi>
+    </Fragment>
+  )) : null;
 }
 
 /** The strength a day was taken at: the last dose change on or before it,

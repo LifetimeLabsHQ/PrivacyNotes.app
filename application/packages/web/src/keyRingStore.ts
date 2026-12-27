@@ -11,7 +11,7 @@ import {
   type SupabaseClient,
 } from '@notes/shared';
 import { db, KEY_RING_CACHE_KEY } from './db';
-import { installKeyRing, noteKeyRingRotatedAt, type EpochKeys, type KeyKind } from './keyRing';
+import { installKeyRing, type EpochKeys, type KeyKind } from './keyRing';
 import { registerLocalDataKey } from './localKey';
 import { isPhraseReplacedRefusal, PhraseReplacedError } from './phraseReplaced';
 
@@ -85,13 +85,13 @@ export async function fetchKeyRing(supabase: SupabaseClient): Promise<{ epoch: n
   return { epoch, ring: answer.key_ring, rotatedAt: rotatedAtOf(answer.rotated_at) };
 }
 
-/** When the epoch this device keeps the ring of began, as cached, or null. */
-async function readCachedRotatedAt(account: string, epoch: number): Promise<number | null> {
+async function readCachedRing(account: string, epoch: number) {
   try {
     const raw = (await db.kv.get(KEY_RING_CACHE_KEY))?.value;
     if (typeof raw !== 'string') return null;
-    const rec = JSON.parse(raw) as { account?: unknown; epoch?: unknown; rotatedAt?: unknown };
-    return rec.account === account && rec.epoch === epoch && typeof rec.rotatedAt === 'number' ? rec.rotatedAt : null;
+    const rec = JSON.parse(raw) as { account?: unknown; epoch?: unknown; ring?: unknown; rotatedAt?: unknown };
+    if (rec.account !== account || rec.epoch !== epoch || typeof rec.ring !== 'string') return null;
+    return { text: rec.ring, rotatedAt: typeof rec.rotatedAt === 'number' ? rec.rotatedAt : null };
   } catch {
     return null;
   }
@@ -99,14 +99,7 @@ async function readCachedRotatedAt(account: string, epoch: number): Promise<numb
 
 /** The ring this device keeps for this account and epoch, or null. */
 export async function readCachedKeyRing(account: string, epoch: number): Promise<string | null> {
-  try {
-    const raw = (await db.kv.get(KEY_RING_CACHE_KEY))?.value;
-    if (typeof raw !== 'string') return null;
-    const rec = JSON.parse(raw) as { account?: unknown; epoch?: unknown; ring?: unknown };
-    return rec.account === account && rec.epoch === epoch && typeof rec.ring === 'string' ? rec.ring : null;
-  } catch {
-    return null;
-  }
+  return (await readCachedRing(account, epoch))?.text ?? null;
 }
 
 async function cacheKeyRing(account: string, epoch: number, ring: string, rotatedAt: number | null): Promise<void> {
@@ -123,32 +116,46 @@ export function zeroKeyRing(entries: Map<number, EpochKeys>): void {
 }
 
 /** Register the new local key and install the ring, with nothing in between. */
-function swapTo(epoch: number, entries: Map<number, EpochKeys>, localKey: Uint8Array, rotatedAt: number | null): void {
+function swapTo(account: string, epoch: number, entries: Map<number, EpochKeys>, localKey: Uint8Array, rotatedAt: number | null): void {
   try {
     registerLocalDataKey(localKey);
-    installKeyRing(epoch, entries, rotatedAt);
+    installKeyRing(epoch, entries, rotatedAt, account);
   } finally {
     zeroKeyRing(entries);
   }
 }
 
 type Take = {
+  signal?: AbortSignal;
   account: string;
   /** The epoch the phrase signs for (the identity of identity.ts). */
   epoch: number;
   /** The sync key of that phrase: the ring is sealed under it. */
   syncKey: Uint8Array;
-  /** The local key of that phrase, registered once the ring is open. */
-  localKey: Uint8Array;
-};
+} & ({ localKey: Uint8Array; stage?: never } | {
+  stage: (install: (localKey: Uint8Array) => Promise<void> | void) => void;
+});
+
+// While registration can still fail, keep only the sealed ring. A canceled
+// switch must leave the export key and cache intact (ringAfterPhraseChange.test.ts).
+function stageRing(opts: Take, text: string, rotatedAt: number | null, entries: Map<number, EpochKeys>, cache: boolean): void {
+  zeroKeyRing(entries);
+  const { account, epoch, syncKey } = opts;
+  opts.stage?.(localKey => {
+    swapTo(account, epoch, openKeyRing(text, syncKey, account, epoch), localKey, rotatedAt);
+    if (cache) return cacheKeyRing(account, epoch, text, rotatedAt);
+  });
+}
 
 /**
- * Boot without the network: the cached ring, opened and installed. False,
+ * Boot without the network: the cached ring, opened and staged or installed. False,
  * with nothing swapped, when there is none or it does not open.
  */
 export async function takeCachedKeyRing(opts: Take): Promise<boolean> {
-  const text = await readCachedKeyRing(opts.account, opts.epoch);
-  if (text === null) return false;
+  const cached = await readCachedRing(opts.account, opts.epoch);
+  if (!cached) return false;
+  const { text, rotatedAt } = cached;
+  opts.signal?.throwIfAborted();
   let entries: Map<number, EpochKeys>;
   try {
     entries = openKeyRing(text, opts.syncKey, opts.account, opts.epoch);
@@ -157,7 +164,8 @@ export async function takeCachedKeyRing(opts: Take): Promise<boolean> {
   }
   // A cache from before the time was kept has none: the next background
   // pass reads it from the server (reencryptPass.ts).
-  swapTo(opts.epoch, entries, opts.localKey, await readCachedRotatedAt(opts.account, opts.epoch));
+  if (opts.stage) stageRing(opts, text, rotatedAt, entries, false);
+  else swapTo(opts.account, opts.epoch, entries, opts.localKey, rotatedAt);
   return true;
 }
 
@@ -169,10 +177,13 @@ export async function takeCachedKeyRing(opts: Take): Promise<boolean> {
  */
 export async function takeKeyRing(opts: Take & { supabase: SupabaseClient }): Promise<void> {
   if (await takeCachedKeyRing(opts)) return;
+  opts.signal?.throwIfAborted();
   const fetched = await fetchKeyRing(opts.supabase);
+  opts.signal?.throwIfAborted();
   if (fetched.epoch !== opts.epoch || fetched.ring === null) throw new Error('key ring of another epoch');
   const entries = openKeyRing(fetched.ring, opts.syncKey, opts.account, opts.epoch);
-  swapTo(opts.epoch, entries, opts.localKey, fetched.rotatedAt);
+  if (opts.stage) return stageRing(opts, fetched.ring, fetched.rotatedAt, entries, true);
+  swapTo(opts.account, opts.epoch, entries, opts.localKey, fetched.rotatedAt);
   await cacheKeyRing(opts.account, opts.epoch, fetched.ring, fetched.rotatedAt);
-  noteKeyRingRotatedAt(fetched.rotatedAt);
+  opts.signal?.throwIfAborted();
 }

@@ -112,7 +112,7 @@ export async function syncPinWrap(settings: UserSettings, phrase: string | undef
   // Below the account's key epoch, nothing: an old wrap opens a replaced
   // phrase. Fails closed: an epoch that is no number does nothing too.
   if (!(epochOf(settingsEpoch) >= accountKeyEpoch())) return;
-  if (settings.pinWrapSalt && settings.pinWrapIV && settings.pinWrapCiphertext) {
+  if (settings.pinHash && settings.pinSalt && settings.pinWrapSalt && settings.pinWrapIV && settings.pinWrapCiphertext) {
     const blob = {
       pinWrapSalt: settings.pinWrapSalt,
       pinWrapIV: settings.pinWrapIV,

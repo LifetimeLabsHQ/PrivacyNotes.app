@@ -4,10 +4,12 @@
  * names, the removal queue (one write a pass), bounded parallel reads, which refusals of our
  * server are certain. Callers load it behind the literal `import.meta.env.DEV` (decision 8).
  */
+import { diagnosticWriter } from './syncDiagnostics';
 import { base64ToBytes, bytesToHex, UUID_SHAPE, type SupabaseClient } from '@notes/shared';
 import type { StorageObject } from './ownStorageNative';
 import type { ObjectStore } from './ownStorageObjects';
-import { objectKey, parseObjectName } from './ownStorageNames';
+import { storageSighting } from './ownStorageUse';
+import { objectKey } from './ownStorageNames';
 import { recordSyncFault } from './syncFaults';
 
 export { sameBytes } from './blobUploadRecovery';
@@ -15,7 +17,7 @@ export { sameBytes } from './blobUploadRecovery';
 /** 1 MB base64 cap matching `notes` and `note_versions` (migration 0187) so move-back always fits. */
 export const HISTORY_MAX_STORED_BYTES = 1_048_576;
 
-function nonceHex(nonceB64: string): string | null {
+export function nonceHex(nonceB64: string): string | null {
   let nonce: Uint8Array;
   try {
     nonce = base64ToBytes(nonceB64);
@@ -36,6 +38,7 @@ function relativeName(account: string, object: StorageObject | null): string | n
 
 /** The object a note's version is under (8.3): its id and the row's nonce as hex; null for a nonce of another length. */
 export function versionObject(id: string, nonceB64: string): StorageObject | null {
+  if (!UUID_SHAPE.test(id)) return null;
   const nonce = nonceHex(nonceB64);
   return nonce ? { kind: 'note', id, nonce } : null;
 }
@@ -114,41 +117,38 @@ export function refusedForSure(err: { code?: string } | null | undefined): boole
   return typeof err?.code === 'string' && err.code.length > 0;
 }
 
-/**
- * The names a pass leaves for removal, in one write (8.6): objects it uploaded
- * that no row names, and versions a landed write superseded. A name queued
- * already keeps its time. A write that fails leaves them to the folder sweep.
- */
 /** Our server refused a write because the account is deleted (migration 0136: `account_deleted`, PT403). */
 export function accountGone(error: { code?: string; message?: string } | null | undefined): boolean {
   return !!error && error.code === 'PT403' && /account_deleted/.test(error.message ?? '');
 }
 
-/**
- * Names for the removal queue (8.6). Answers 'gone' when our server refused
- * them because the account is deleted: nobody would ever remove them, so with
- * `objects` they are removed from the storage at once (a device still open
- * after an account deletion emptied the storage, PR 7a's web run).
- */
+// A queue refusal cannot authorize a deletion in the person's storage.
+// Leave unqueued objects to the folder sweep (ownStorageNotes.test.ts).
 export async function queueNames(
   supabase: SupabaseClient,
   account: string,
   names: string[],
   step: 'push' | 'settings' = 'push',
   objects?: ObjectStore,
+  stillCurrent?: () => boolean,
 ): Promise<'queued' | 'gone' | 'failed'> {
+  const reportFault = diagnosticWriter(recordSyncFault, account);
   if (names.length === 0) return 'queued';
+  if (stillCurrent?.() === false) return 'failed';
+  const sighting = objects && storageSighting(account, objects);
   const { error, status } = await supabase
     .from('pending_storage_gc')
     .upsert(names.map((name) => ({ user_pubkey: account, name })), { onConflict: 'user_pubkey,name', ignoreDuplicates: true });
-  if (!error) return 'queued';
-  if (accountGone(error)) {
-    for (const name of names) {
-      const object = parseObjectName(name);
-      if (objects && object) await objects.remove(object).catch(() => {});
+  if (!error) {
+    if (sighting) {
+      const current = () => sighting.current() && stillCurrent?.() !== false;
+      await import('./ownStorageCleanupState')
+        .then(({ mergeSweepFirstSeen }) => mergeSweepFirstSeen(account, [{ orphanNames: names }], Date.now(), current, sighting.nonce))
+        .catch(() => {});
     }
-    return 'gone';
+    return 'queued';
   }
-  recordSyncFault({ step, status, code: error.code || 'storage-queue' });
+  if (accountGone(error)) return 'gone';
+  reportFault({ step, status, code: error.code || 'storage-queue' });
   return 'failed';
 }

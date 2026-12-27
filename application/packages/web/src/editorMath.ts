@@ -1,5 +1,7 @@
+import { MATH_RENDER_OPTIONS, withinMathRenderBudget } from './mathRenderBudget';
 import type { KatexOptions } from 'katex';
 import type { NodeViewRendererProps } from '@tiptap/core';
+import { Plugin, PluginKey } from '@tiptap/pm/state';
 import type { NodeView } from '@tiptap/pm/view';
 import i18n from './i18n';
 import { isImeComposing } from './imeComposing';
@@ -23,12 +25,32 @@ function loadKatex(): Promise<KatexRender> {
   return katexPromise;
 }
 
+type MathViews = Set<(editable: boolean) => void>;
+
+// Silent setEditable calls still update the ProseMirror view. A lock can
+// come and go before blur, so the open draft must close synchronously.
+export function mathEditability(views: MathViews) {
+  return new Plugin({
+    key: new PluginKey('mathEditability'),
+    view(view) {
+      let editable = view.editable;
+      return {
+        update(current) {
+          if (current.editable === editable) return;
+          editable = current.editable;
+          for (const sync of views) sync(editable);
+        },
+      };
+    },
+  });
+}
+
 /**
  * Math node view: KaTeX output that swaps to its LaTeX source in place. It stays
  * a NODE: as text, prosemirror-markdown's `esc` doubles every backslash per save.
  * Commit on blur turns it back: no keystroke ever completes the `$$...$$` rule.
  */
-export function mathNodeView(config: { block: boolean; katexOptions?: KatexOptions }) {
+export function mathNodeView(views: MathViews, config: { block: boolean; katexOptions?: KatexOptions }) {
   const { block, katexOptions } = config;
 
   return ({ node, getPos, editor }: NodeViewRendererProps): NodeView => {
@@ -44,7 +66,8 @@ export function mathNodeView(config: { block: boolean; katexOptions?: KatexOptio
     // its own rather than the wrapper - the source input is the wrapper's
     // other child and has to survive every re-render.
     const rendered = document.createElement(block ? 'div' : 'span');
-    if (block) rendered.className = 'block-math-inner';
+    rendered.classList.add('pn-math-rendered');
+    if (block) rendered.classList.add('block-math-inner');
 
     const input = document.createElement('textarea');
     input.className = 'pn-math-source';
@@ -62,6 +85,11 @@ export function mathNodeView(config: { block: boolean; katexOptions?: KatexOptio
 
     function renderLatex(latex: string): void {
       latestLatex = latex;
+      if (!withinMathRenderBudget(latex)) {
+        rendered.textContent = latex;
+        dom.classList.add('math-error');
+        return;
+      }
       if (!katexRender) {
         rendered.textContent = latex;
         dom.classList.remove('math-error');
@@ -74,7 +102,7 @@ export function mathNodeView(config: { block: boolean; katexOptions?: KatexOptio
         return;
       }
       try {
-        katexRender(latex, rendered, katexOptions);
+        katexRender(latex, rendered, { ...katexOptions, ...MATH_RENDER_OPTIONS });
         dom.classList.remove('math-error');
       } catch {
         rendered.textContent = latex;
@@ -114,6 +142,10 @@ export function mathNodeView(config: { block: boolean; katexOptions?: KatexOptio
       dom.classList.remove('pn-math-editing');
       input.style.display = 'none';
       paint();
+      if (!editor.isEditable) {
+        input.value = '';
+        return;
+      }
       const pos = getPos();
       const latex = input.value.trim();
       if (!commit || pos == null || latex === ((current.attrs['latex'] as string) ?? '')) {
@@ -166,6 +198,11 @@ export function mathNodeView(config: { block: boolean; katexOptions?: KatexOptio
       renderLatex(input.value);
     };
 
+    const syncEditable = (editable: boolean) => {
+      dom.classList.toggle('tiptap-mathematics-render--editable', editable);
+      if (!editable) close(false, false);
+    };
+    views.add(syncEditable);
     dom.addEventListener('mousedown', onMouseDown);
     input.addEventListener('keydown', onKeyDown);
     input.addEventListener('input', onInput);
@@ -186,6 +223,7 @@ export function mathNodeView(config: { block: boolean; katexOptions?: KatexOptio
       ignoreMutation: () => true,
       destroy() {
         destroyed = true;
+        views.delete(syncEditable);
         dom.removeEventListener('mousedown', onMouseDown);
         input.removeEventListener('keydown', onKeyDown);
         input.removeEventListener('input', onInput);

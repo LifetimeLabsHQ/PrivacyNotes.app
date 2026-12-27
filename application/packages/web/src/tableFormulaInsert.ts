@@ -2,7 +2,7 @@ import type { EditorState } from '@tiptap/pm/state';
 import { TableMap } from '@tiptap/pm/tables';
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { FORMULA_NAMES, cellNumber, evaluateTable } from './tableFormula';
-import { tableCells } from './tableCells';
+import { formulaCellText, fitsTableGrid, tableCells } from './tableCells';
 
 /**
  * What the insert menu writes: picking SUM in an empty cell writes `=SUM(B2:B4)`
@@ -39,7 +39,8 @@ function gridOf(table: ProseMirrorNode): string[][] {
     const cells: string[] = [];
     for (let col = 0; col < map.width; col++) {
       const pos = map.map[row * map.width + col];
-      cells.push(pos === undefined ? '' : (byPos.get(pos)?.textContent ?? ''));
+      const cell = pos === undefined ? null : byPos.get(pos);
+      cells.push(cell ? formulaCellText(cell) : '');
     }
     grid.push(cells);
   }
@@ -52,6 +53,7 @@ export function caretCell(state: EditorState): { grid: string[][]; at: CellAddre
   for (let depth = $anchor.depth; depth > 0; depth--) {
     if ($anchor.node(depth).type.name !== 'table') continue;
     const table = $anchor.node(depth);
+    if (!fitsTableGrid(table)) return null;
     const map = TableMap.get(table);
     // The cell is two levels below the table: the row, then the cell.
     if ($anchor.depth < depth + 2) return null;

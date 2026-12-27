@@ -5,6 +5,8 @@
  * so the caller signs out). The token is passed explicitly to avoid an auth race.
  */
 
+import { accountAuthorization } from './sessionAccount';
+import { diagnosticWriter } from './syncDiagnostics';
 import {
   bytesToHex,
   deriveDeviceId,
@@ -220,6 +222,7 @@ export function clearEverRegistered(): void {
  * that asked without `reactivate` gets { status: 'revoked' }.
  */
 export async function registerDevice(args: RegisterDeviceArgs): Promise<RegisterResult> {
+  const reportFault = diagnosticWriter(recordSyncFault, args.pubkey);
   const { supabase, accessToken, authUid, pubkey, signingPrivateKey, fpPepper, reactivate } = args;
   const deviceId = getDeviceId(pubkey);
   // Left out for an automatic start of a device that never registered. The
@@ -242,7 +245,7 @@ export async function registerDevice(args: RegisterDeviceArgs): Promise<Register
         stamp = await fetchChallengeStamp(supabase, 'register-device', accessToken, true);
       } catch (err) {
         const { status, code } = err as { status?: number; code?: string };
-        recordSyncFault({ step: 'device', status, code: code ?? 'stamp' });
+        reportFault({ step: 'device', status, code: code ?? 'stamp' });
         throw err;
       }
     }
@@ -286,7 +289,7 @@ export async function registerDevice(args: RegisterDeviceArgs): Promise<Register
       };
     }
     if (body?.error === 'device_revoked') return { status: 'revoked' };
-    recordSyncFault({ step: 'device', status: (error as FnError).context?.status, code: body?.error ?? error.name });
+    reportFault({ step: 'device', status: (error as FnError).context?.status, code: body?.error ?? error.name });
     throw new Error(
       `register-device failed: ${body?.error ?? (error as Error).message}`,
     );
@@ -343,9 +346,18 @@ export async function listDevicesWithDistribution(supabase: SupabaseClient, pubk
  * would move `last_seen_at`, which the dead man's switch counts; lockRemovalCheck.ts).
  * Only an explicit `false` is a removal; an error reads as registered.
  */
-export async function deviceRegistered(supabase: SupabaseClient, deviceId: string): Promise<boolean> {
+export async function deviceRegistered(
+  supabase: SupabaseClient, deviceId: string, account?: string, report?: { error?: unknown },
+): Promise<boolean> {
   if (isDemoMode()) return true;
-  const { data, error } = await supabase.rpc('device_registered', { p_device_id: deviceId });
+  const authorization = account === undefined ? null : await accountAuthorization(supabase, account).catch(() => null);
+  if (account !== undefined && !authorization) return true;
+  const request = supabase.rpc('device_registered', { p_device_id: deviceId });
+  const { data, error } = await (authorization ? request.setHeader('Authorization', authorization) : request);
+  // The sync timer can skip a repeated status read only on a fresh factor
+  // refusal. An inconclusive result still needs that read (scenarios-mfa.test.ts).
+  if (report) report.error = error;
   if (error) return true;
+  if (data === false && account !== undefined && !(await accountAuthorization(supabase, account).catch(() => null))) return true;
   return data !== false;
 }

@@ -8,9 +8,6 @@
  * make. So desktop hands checkout to the system browser; iOS and Android use
  * native in-app purchase (Apple/Google require it for digital goods).
  *
- * Every call site goes through the two dispatchers below, so wiring native IAP
- * later means filling in the stub functions and touching nothing else.
- *
  * Native checkout: desktop opens the system browser, iOS/Android use IAP.
  */
 
@@ -21,7 +18,7 @@ import { pinFunctionRegion } from '@notes/shared';
 import { isDemoMode } from './demo';
 import { isBackendNetworkAllowed, isLocalOnly, LocalOnlyNetworkBlockedError } from './localOnly';
 import { PAY_ORIGIN } from './hosts';
-import { cryptoCheckoutLink, newCryptoOrderId, rememberCryptoOrder, reusableCryptoOrder } from './cryptoCheckout';
+import { cryptoCheckoutLink, newCryptoOrderId, rememberCryptoOrder, reusableCryptoOrder, type CryptoProduct } from './cryptoCheckout';
 import { cryptoCheckoutReleased } from './cryptoRelease';
 import { openExternal, openExternalAsync } from './openExternal';
 
@@ -32,8 +29,10 @@ import { openExternal, openExternalAsync } from './openExternal';
 const WEB_CHECKOUT_ORIGIN = PAY_ORIGIN;
 
 // Native store product IDs (App Store + Google Play, mirrored). Pro is a
-// non-consumable one-time unlock; storage tiers are auto-renewable subs.
+// non-consumable one-time unlock; seats are repeatable consumables; storage
+// tiers are auto-renewable subs.
 export const PRO_PRODUCT_ID = 'app.privacynotes.pro';
+export const SEAT_PRODUCT_ID = 'app.privacynotes.seat';
 export const storageProductId = (gb: number): string => `app.privacynotes.storage.${gb}gb`;
 
 // Deterministic UUID derived from the pubkey for StoreKit's appAccountToken.
@@ -116,18 +115,26 @@ function refreshOnReturn(onComplete: () => void): void {
   document.addEventListener('visibilitychange', onVisibility);
 }
 
-/**
- * How a native store purchase failed. `store` = the checkout never completed
- * (store error, product unavailable, plugin failure) and the user was NOT
- * charged. `validate` = the store charged the user but our server could not
- * confirm the purchase - the entitlement did not flip. On Google Play the
- * purchase stays unacknowledged and Google auto-refunds it within 3 days;
- * Apple has no such rule.
- * `alreadyOwned` = the store refused to sell because the account already owns
- * the item AND the automatic restore that follows could not apply it to this
- * account - the usual cause is a purchase bound to a different recovery phrase.
- */
+// A store exception or an unavailable validator cannot establish charge
+// status. Only a specific account mismatch identifies another owner.
 export type NativePurchaseError = 'store' | 'validate' | 'alreadyOwned';
+
+function dispatchCheckout(
+  pubkey: string,
+  productQuery: string,
+  onReturn: () => void,
+  purchase: (validator: NativeValidateFn) => Promise<void>,
+): void | Promise<void> {
+  const platform = detectPlatform();
+  if (platform === 'ios') return purchase('appstore-validate');
+  // Only Play builds use Play Billing. The direct APK buys on the web like desktop.
+  if (platform === 'android' && import.meta.env.VITE_ANDROID_DIST !== 'direct') return purchase('playstore-validate');
+
+  // Checkout completes on another origin, so refresh when the buyer comes back.
+  refreshOnReturn(onReturn);
+  const query = `${productQuery}&pubkey=${encodeURIComponent(pubkey)}`;
+  return platform === 'web' ? openBrowserCheckout(query) : openWebCheckout(query);
+}
 
 /**
  * Start the Pro one-time purchase on the current platform.
@@ -150,27 +157,8 @@ export async function startProCheckout(
   onReturn?: () => void,
   onError?: (reason: NativePurchaseError) => void,
 ): Promise<void> {
-  switch (detectPlatform()) {
-    case 'web':
-      // Same shape as desktop below: the purchase completes on another origin,
-      // so Paddle's success callback never reaches us and the refresh runs when
-      // the user comes back to this tab.
-      refreshOnReturn(onReturn ?? onComplete);
-      return openBrowserCheckout(`product=pro&pubkey=${encodeURIComponent(pubkey)}`);
-    case 'desktop':
-      refreshOnReturn(onReturn ?? onComplete);
-      return openWebCheckout(`product=pro&pubkey=${encodeURIComponent(pubkey)}`);
-    case 'ios':
-      return startAppleProPurchase(pubkey, onComplete, onError);
-    case 'android':
-      // The sideloaded direct APK is a free client (Pro bought on the web, like
-      // desktop); only the Play build uses Play Billing.
-      if (import.meta.env.VITE_ANDROID_DIST === 'direct') {
-        refreshOnReturn(onReturn ?? onComplete);
-        return openWebCheckout(`product=pro&pubkey=${encodeURIComponent(pubkey)}`);
-      }
-      return startGooglePlayProPurchase(pubkey, onComplete, onError);
-  }
+  return dispatchCheckout(pubkey, 'product=pro', onReturn ?? onComplete, (validator) =>
+    runNativePurchase(validator, PRO_PRODUCT_ID, 'inapp', pubkey, onComplete, onError));
 }
 
 /**
@@ -197,14 +185,47 @@ export function cryptoCheckoutOffered(): boolean {
  * the tab.
  */
 export function startCryptoProCheckout(pubkey: string): void {
+  startCryptoCheckout(pubkey, 'pro', 1);
+}
+
+function seatQuantity(quantity: number): number {
+  return Math.max(1, Math.min(25, Math.trunc(quantity)));
+}
+
+function startCryptoCheckout(pubkey: string, product: CryptoProduct, quantity: number): void {
   if (isDemoMode() || !cryptoCheckoutOffered()) return;
-  const reused = reusableCryptoOrder(pubkey);
+  const qty = product === 'seat' ? seatQuantity(quantity) : 1;
+  const reused = reusableCryptoOrder(pubkey, product, qty);
   const order = reused?.order ?? newCryptoOrderId();
   // The secret has the order id's shape; an order an older app remembered has none.
   const secret = reused ? reused.secret : newCryptoOrderId();
-  if (!reused) rememberCryptoOrder(order, secret, pubkey);
-  const url = cryptoCheckoutLink(order, pubkey, secret);
+  if (!reused) rememberCryptoOrder(order, secret, pubkey, product, qty);
+  const url = cryptoCheckoutLink(order, pubkey, secret, { product, qty });
   openExternal(url, { browser: true });
+}
+
+/**
+ * Start a reusable organizer seat purchase on the current platform.
+ * Web, desktop and direct APK open Paddle /checkout with quantity; iOS and
+ * Google Play buy one repeatable consumable seat per store sheet.
+ */
+export async function startSeatCheckout(
+  pubkey: string,
+  quantity: number,
+  onComplete: () => void,
+  onReturn?: () => void,
+  onError?: (reason: NativePurchaseError) => void,
+): Promise<void> {
+  return dispatchCheckout(pubkey, `product=seat&qty=${seatQuantity(quantity)}`, onReturn ?? onComplete, (validator) =>
+    runNativePurchase(validator, SEAT_PRODUCT_ID, 'inapp', pubkey, onComplete, onError, undefined, true));
+}
+
+/**
+ * Start a crypto purchase of reusable organizer seats on /crypto-checkout.
+ * Must stay synchronous on the web, inside the click, or a popup blocker eats the tab.
+ */
+export function startCryptoSeatCheckout(pubkey: string, quantity: number): void {
+  startCryptoCheckout(pubkey, 'seat', quantity);
 }
 
 /**
@@ -223,27 +244,8 @@ export async function startStorageCheckout(
   onSuccess: () => void,
   onError?: (reason: NativePurchaseError) => void,
 ): Promise<void> {
-  switch (detectPlatform()) {
-    case 'web':
-      refreshOnReturn(onSuccess);
-      return openBrowserCheckout(
-        `product=storage&gb=${gb}&pubkey=${encodeURIComponent(pubkey)}`,
-      );
-    case 'desktop':
-      refreshOnReturn(onSuccess);
-      return openWebCheckout(
-        `product=storage&gb=${gb}&pubkey=${encodeURIComponent(pubkey)}`,
-      );
-    case 'ios':
-      return startAppleStoragePurchase(pubkey, gb, onSuccess, onError);
-    case 'android':
-      // Direct APK = free client, web checkout like desktop; Play build = Play Billing.
-      if (import.meta.env.VITE_ANDROID_DIST === 'direct') {
-        refreshOnReturn(onSuccess);
-        return openWebCheckout(`product=storage&gb=${gb}&pubkey=${encodeURIComponent(pubkey)}`);
-      }
-      return startGooglePlayStoragePurchase(pubkey, gb, onSuccess, onError);
-  }
+  return dispatchCheckout(pubkey, `product=storage&gb=${gb}`, onSuccess, (validator) =>
+    runNativePurchase(validator, storageProductId(gb), 'subs', pubkey, onSuccess, onError));
 }
 
 /* ──────────────────────────────────────────────────────────────────
@@ -254,18 +256,13 @@ export async function startStorageCheckout(
  * billing for digital goods, so these cannot route to Paddle. Flow: buy
  * through the plugin, hand the purchase token to a server validator that flips
  * the SAME `pro_pubkeys` / storage entitlement the Paddle webhook does, then
- * refresh. The macOS App Store build reuses the `Apple*` functions (MAS routes
- * `desktop + isMasBuild()` to them).
+ * refresh.
  *
  * Validator flips the same entitlement the Paddle webhook sets.
  * ────────────────────────────────────────────────────────────────── */
 
 type NativeValidateFn = 'playstore-validate' | 'appstore-validate';
 
-// Validate a native purchase server-side. The edge function verifies the token
-// with Apple/Google and flips the account entitlement. Uses the raw-fetch edge
-// pattern (apikey header) because billing.ts has no Supabase client in scope.
-// Returns true only on confirm.
 /**
  * Delays before re-attempting a validation that failed for a reason that
  * could succeed on a second try. Deliberately more patient than the
@@ -280,9 +277,9 @@ const VALIDATE_RETRY_DELAYS_MS = [500, 1200, 2500, 5000];
  * Outcome of a server-side validation. `mismatch` is its own case: the
  * store sold a purchase that belongs to a DIFFERENT PrivacyNotes account,
  * which is not an error the user can retry their way out of - they need
- * the recovery phrase they owned it with. Everything else is 'failed'.
+ * the recovery phrase they owned it with. Outages are retryable.
  */
-type ValidateOutcome = 'ok' | 'mismatch' | 'failed';
+type ValidateOutcome = 'ok' | 'mismatch' | 'failed' | 'unavailable';
 
 async function validateNativePurchase(
   fn: NativeValidateFn,
@@ -323,6 +320,7 @@ async function validateNativePurchase(
         // bound to another account. The server names it so the user gets
         // "sign in with the phrase you bought it with" instead of a
         // generic activation failure that retries forever.
+        if (retryable) return 'unavailable';
         let code: string | undefined;
         try { code = (await res.json())?.error; } catch { /* no body */ }
         return code === 'account_mismatch' ? 'mismatch' : 'failed';
@@ -332,7 +330,7 @@ async function validateNativePurchase(
       // nothing was decided and another attempt is free of side effects.
       if (attempt >= VALIDATE_RETRY_DELAYS_MS.length) {
         console.error(`[billing] ${fn} request failed`, err);
-        return 'failed';
+        return 'unavailable';
       }
     }
     await new Promise((resolve) => setTimeout(resolve, VALIDATE_RETRY_DELAYS_MS[attempt]));
@@ -356,6 +354,10 @@ function isAlreadyOwned(err: unknown): boolean {
   return /already[ _]?own/i.test(msg);
 }
 
+export function matchesStore(source: string): boolean {
+  return isNativeStoreBuild() && (source === 'apple' ? detectPlatform() === 'ios' : source === 'play' && detectPlatform() === 'android');
+}
+
 // Buy a product through the native store, validate it, then refresh on success.
 // Android-only steps (subscription offer token, obfuscated account id, the
 // 3-day acknowledge) are gated on platform; acknowledgePurchase is a no-op on
@@ -374,8 +376,15 @@ async function runNativePurchase(
   // Android subscription replacement (upgrade): merged into the purchase
   // options so Play swaps the old sub instead of selling a parallel one.
   androidReplaceOptions?: { oldPurchaseToken: string; subscriptionReplacementMode: number },
+  // Consumable IAP (e.g. reusable organizer seat): call consumePurchase on
+  // Android instead of acknowledgePurchase so the buyer can purchase again.
+  consumable = false,
 ): Promise<void> {
   const isAndroid = detectPlatform() === 'android';
+  if (!matchesStore(validateFn === 'playstore-validate' ? 'play' : 'apple')) {
+    onError?.('store');
+    return;
+  }
   try {
     const iap = await import('@choochmeque/tauri-plugin-iap-api');
 
@@ -407,24 +416,29 @@ async function runNativePurchase(
     // rejected as invalid_purchase). iOS validation needs the JWS, not the numeric purchaseToken.
     const validationToken = isAndroid ? result?.purchaseToken : result?.jwsRepresentation;
     if (!result?.purchaseToken || !validationToken) {
-      // A resolved purchase without a token is a store/plugin failure, not a
-      // user cancel: cancels reject and are filtered by isUserCancel below.
+      // A missing token cannot prove that the store declined the purchase.
       onError?.('store');
       return;
     }
 
     const outcome = await validateNativePurchase(validateFn, pubkey, productId, validationToken);
     if (outcome !== 'ok') {
-      // The user paid but the entitlement did not flip. Unacknowledged
-      // purchases auto-refund within 3 days, but the user must be told NOW.
-      // A cross-account purchase gets the accurate message instead: it is
-      // not a failure to retry, it needs the phrase that bought it.
+      // A mismatch needs a different account. A transport failure
+      // establishes neither ownership nor payment status.
       onError?.(outcome === 'mismatch' ? 'alreadyOwned' : 'validate');
       return;
     }
 
-    // Android: acknowledge within 3 days or Google auto-refunds. No-op iOS/macOS.
-    await iap.acknowledgePurchase(result.purchaseToken);
+    // Android: consumables MUST call consumePurchase (which acknowledges and
+    // clears ownership for repeat purchases); non-consumables/subs call
+    // acknowledgePurchase. Both are no-ops on iOS/macOS.
+    try {
+      if (consumable) await iap.consumePurchase(result.purchaseToken);
+      else await iap.acknowledgePurchase(result.purchaseToken);
+    } catch {
+      // The server already granted this purchase and also consumes/acknowledges Play.
+      console.error('[billing] local purchase finalization failed');
+    }
 
     onSuccess();
   } catch (err) {
@@ -433,15 +447,13 @@ async function runNativePurchase(
     // completed purchase. Only when that also fails does the user see an
     // error, and it names the real cause instead of a generic failure.
     if (isAlreadyOwned(err)) {
-      const outcome = await restoreNativePurchases(pubkey);
+      const outcome = await restoreNativePurchases(pubkey, productId);
       if (outcome === 'restored') {
         onSuccess();
         return;
       }
-      // 'notApplied' = the validator refused what the store holds, which
-      // after an already-owned refusal means the purchase is bound to a
-      // different account. Anything else is a plain store/plugin failure.
-      onError?.(outcome === 'notApplied' ? 'alreadyOwned' : 'store');
+      // 'notApplied' = the validator refused what the store holds, with an explicit mismatch.
+      onError?.(outcome === 'notApplied' ? 'alreadyOwned' : 'validate');
       return;
     }
     console.error('[billing] native purchase failed', err);
@@ -449,53 +461,16 @@ async function runNativePurchase(
   }
 }
 
-async function startAppleProPurchase(
+export type RestoreOutcome = 'restored' | 'none' | 'notApplied' | 'error' | 'partialStorage' | 'partialPro' | 'unverified';
+type ProductResult = { productId: string; outcome: ValidateOutcome };
+
+// The store queries can fail independently. Keep successful entitlements
+// and allow the failed category or the exact checkout SKU to retry alone.
+export async function restoreNativePurchases(
   pubkey: string,
-  onSuccess: () => void,
-  onError?: (reason: NativePurchaseError) => void,
-): Promise<void> {
-  return runNativePurchase('appstore-validate', PRO_PRODUCT_ID, 'inapp', pubkey, onSuccess, onError);
-}
-
-async function startGooglePlayProPurchase(
-  pubkey: string,
-  onSuccess: () => void,
-  onError?: (reason: NativePurchaseError) => void,
-): Promise<void> {
-  return runNativePurchase('playstore-validate', PRO_PRODUCT_ID, 'inapp', pubkey, onSuccess, onError);
-}
-
-async function startAppleStoragePurchase(
-  pubkey: string,
-  gb: number,
-  onSuccess: () => void,
-  onError?: (reason: NativePurchaseError) => void,
-): Promise<void> {
-  return runNativePurchase('appstore-validate', storageProductId(gb), 'subs', pubkey, onSuccess, onError);
-}
-
-/**
- * Outcome of a restore pass.
- * `restored` - at least one store purchase validated; entitlements are back
- *   server-side (caller still refreshes Pro/subs state).
- * `none` - the store account owns nothing.
- * `notApplied` - the store returned purchases but none validated. The
- *   expected cause is account binding: the purchase is bound to a different
- *   pubkey and the validator refuses it by design, so the fix is signing in
- *   with the recovery phrase that bought it, not retrying.
- * `error` - the store/plugin call itself failed.
- */
-export type RestoreOutcome = 'restored' | 'none' | 'notApplied' | 'error';
-
-/**
- * Re-validate every purchase the store account holds, rebuilding the
- * store-account-to-pubkey bridge that is otherwise only built at purchase
- * time. Both validators are idempotent (an already-recorded purchase is an
- * `ok` no-op), so this is safe to call repeatedly - it runs from the manual
- * Settings button, the background Pro recheck, and the already-owned
- * purchase failure. Never throws.
- */
-export async function restoreNativePurchases(pubkey: string): Promise<RestoreOutcome> {
+  requested?: string,
+  report?: (products: ProductResult[]) => void,
+): Promise<RestoreOutcome> {
   // Demo promises zero server calls; web/desktop/direct-APK have no store
   // account to restore from.
   if (isDemoMode() || !isNativeStoreBuild()) return 'none';
@@ -503,17 +478,22 @@ export async function restoreNativePurchases(pubkey: string): Promise<RestoreOut
   const validateFn: NativeValidateFn = isAndroid ? 'playstore-validate' : 'appstore-validate';
   try {
     const iap = await import('@choochmeque/tauri-plugin-iap-api');
-    // Pro is a non-consumable ('inapp'); storage tiers are subscriptions.
-    // Both must run or a reinstall restores Pro and silently loses paid
-    // capacity.
-    const [inapp, subs] = await Promise.all([
-      iap.restorePurchases('inapp'),
-      iap.restorePurchases('subs'),
-    ]);
-    const purchases = [...(inapp?.purchases ?? []), ...(subs?.purchases ?? [])].filter(
-      (p) => p.purchaseState === iap.PurchaseState.PURCHASED,
-    );
-    if (purchases.length === 0) return 'none';
+    const kinds = (['inapp', 'subs'] as const).filter((kind) =>
+      !requested || kind === (requested === PRO_PRODUCT_ID || requested === SEAT_PRODUCT_ID || requested === 'inapp' ? 'inapp' : 'subs'));
+    const replies = await Promise.allSettled(kinds.map((kind) => iap.restorePurchases(kind)));
+    const results: ProductResult[] = [];
+    const purchases = replies.flatMap((reply, i) => {
+      if (reply.status === 'fulfilled') return reply.value?.purchases ?? [];
+      results.push({ productId: kinds[i] === 'inapp' ? PRO_PRODUCT_ID : 'subs', outcome: 'unavailable' });
+      return [];
+    }).filter((p) => p.purchaseState === iap.PurchaseState.PURCHASED
+      && (!requested || requested === p.productId
+        || (requested === 'inapp' && p.productId === PRO_PRODUCT_ID)
+        || (requested === 'subs' && /^app\.privacynotes\.storage\.\d+gb$/.test(p.productId))));
+    if (purchases.length === 0) {
+      report?.(results);
+      return results.length ? 'error' : 'none';
+    }
     // A freshly generated unregistered local-only vault can never own a prior
     // store purchase (upgrading registers the vault before StoreKit/Play opens,
     // and returning users sign in online via Phrase login). Returning
@@ -522,37 +502,40 @@ export async function restoreNativePurchases(pubkey: string): Promise<RestoreOut
     // and sending nothing to our backend.
     if (isLocalOnly() && !isBackendNetworkAllowed()) return 'notApplied';
 
-    let restored = 0;
     for (const p of purchases) {
       // Same token rule as the purchase path: Google's opaque purchaseToken
       // on Android, the signed JWS on iOS/macOS (appstore-validate rejects
       // the numeric purchaseToken as invalid_purchase).
       const token = isAndroid ? p.purchaseToken : p.jwsRepresentation;
-      if (!token) continue;
-      if ((await validateNativePurchase(validateFn, pubkey, p.productId, token)) !== 'ok') continue;
-      restored++;
-      // Android: a restored-but-unacknowledged purchase still auto-refunds
-      // after 3 days. Best-effort - already-acknowledged is the common case.
-      if (isAndroid && !p.isAcknowledged) {
-        await iap
-          .acknowledgePurchase(p.purchaseToken)
-          .catch((err) => console.error('[billing] restore acknowledge failed', err));
+      const outcome = token ? await validateNativePurchase(validateFn, pubkey, p.productId, token) : 'unavailable';
+      results.push({ productId: p.productId, outcome });
+      if (outcome !== 'ok') continue;
+      // Android: an unconsumed seat or unacknowledged durable purchase would
+      // otherwise block re-purchase or auto-refund after 3 days.
+      if (isAndroid) {
+        if (p.productId === SEAT_PRODUCT_ID) {
+          await iap
+            .consumePurchase(p.purchaseToken)
+            .catch((err) => console.error('[billing] restore consume failed', err));
+        } else if (!p.isAcknowledged) {
+          await iap
+            .acknowledgePurchase(p.purchaseToken)
+            .catch((err) => console.error('[billing] restore acknowledge failed', err));
+        }
       }
     }
-    return restored > 0 ? 'restored' : 'notApplied';
+    report?.(results);
+    const failures = results.filter((item) => item.outcome !== 'ok');
+    if (!failures.length || results.some((item) => item.productId === requested && item.outcome === 'ok')) return 'restored';
+    if (failures.length < results.length) {
+      return failures.some((item) => item.productId === PRO_PRODUCT_ID) ? 'partialPro' : 'partialStorage';
+    }
+    if (failures.some((item) => item.outcome === 'unavailable')) return 'error';
+    return failures.every((item) => item.outcome === 'mismatch') ? 'notApplied' : 'unverified';
   } catch (err) {
     console.error('[billing] restore purchases failed', err);
     return 'error';
   }
-}
-
-async function startGooglePlayStoragePurchase(
-  pubkey: string,
-  gb: number,
-  onSuccess: () => void,
-  onError?: (reason: NativePurchaseError) => void,
-): Promise<void> {
-  return runNativePurchase('playstore-validate', storageProductId(gb), 'subs', pubkey, onSuccess, onError);
 }
 
 /* ──────────────────────────────────────────────────────────────────
@@ -591,6 +574,10 @@ export async function startStorageUpgrade(
   onSuccess: () => void,
   onError?: (reason: NativePurchaseError) => void,
 ): Promise<void> {
+  if (!matchesStore(sub.source)) {
+    onError?.('store');
+    return;
+  }
   if (sub.source === 'apple') {
     return runNativePurchase('appstore-validate', storageProductId(gb), 'subs', pubkey, onSuccess, onError);
   }
@@ -616,6 +603,9 @@ export async function openNativeSubscriptionManagement(
   productId: string,
 ): Promise<void> {
   if (source === 'apple') {
+    if (detectPlatform() !== 'ios') {
+      return openExternalAsync('https://apps.apple.com/account/subscriptions', { browser: true });
+    }
     // itms-apps opens the App Store app's subscription page directly, no
     // Safari hop. The scheme needs its own opener scope entry - it is not
     // in the plugin's default http/https allowlist - which lives in

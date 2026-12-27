@@ -1,0 +1,29 @@
+<resources>
+    <string name="widget_capture_bar">Lišta zápisu</string>
+    <string name="widget_quick_pad">Rychlé volby</string>
+    <string name="widget_search">Hledat nebo zapsat...</string>
+    <string name="widget_note">Poznámka</string>
+    <string name="widget_task">Úkol</string>
+    <string name="widget_journal">Deník</string>
+    <string name="widget_voice">Hlas</string>
+    <string name="widget_streak_mood">Série a nálada</string>
+    <string name="widget_streak_one">%1$d den</string>
+    <string name="widget_streak">%1$d dní</string>
+    <string name="widget_tasks">Dnešní úkoly</string>
+    <string name="widget_no_tasks">Na dnešek nejsou žádné úkoly</string>
+    <string name="widget_pinned_note">Připnutá poznámka</string>
+    <string name="widget_choose_note">Vyber poznámku v Nastavení &gt; Toto zařízení &gt; Systém</string>
+    <string name="widget_sign_in">Přihlas se do PrivacyNotes</string>
+    <string name="widget_enable">Zapni v Nastavení &gt; Toto zařízení &gt; Systém</string>
+    <string name="widget_locked">Trezor je zamčený</string>
+    <string name="widget_blind_drop">Zápis bez odemknutí</string>
+    <string name="widget_title">Název (nepovinné)</string>
+    <string name="widget_text">Co ti běží hlavou?</string>
+    <string name="widget_drop">Uložit</string>
+    <string name="widget_cancel">Zrušit</string>
+    <string name="widget_drop_sign_in">Pro zápis bez odemknutí se přihlas do PrivacyNotes.</string>
+    <string name="widget_full">Otevři PrivacyNotes a synchronizuj položky ve frontě</string>
+    <string name="widget_title_limit">Zkrať název nebo text a zkus to znovu.</string>
+    <string name="widget_text_limit">Zkrať název nebo text a zkus to znovu.</string>
+    <string name="widget_failed">Do PrivacyNotes se nepodařilo uložit</string>
+</resources>

@@ -7,6 +7,7 @@ import {
   useCallback,
   useEffect,
   useImperativeHandle,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -103,7 +104,6 @@ export const TagInput = forwardRef<TagInputHandle, Props>(function TagInput(
   const [highlightIndex, setHighlightIndex] = useState(-1);
   const [dropdownPos, setDropdownPos] = useState<{ top: number; left: number; width: number } | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
-  const containerRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const blurTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isMobile = useIsMobile();
@@ -327,11 +327,15 @@ export const TagInput = forwardRef<TagInputHandle, Props>(function TagInput(
     if (draft.length > 0) openSuggestions();
   }
 
+  // A chip can change the tags before the blur timer fires.
+  const commitRef = useRef(commit);
+  useLayoutEffect(() => { commitRef.current = commit; });
+
   function handleBlur() {
     // Delay so click on dropdown suggestion fires before we close.
     const delay = isMobile ? 200 : 150;
     blurTimeoutRef.current = setTimeout(() => {
-      commit();
+      commitRef.current();
     }, delay);
   }
 
@@ -370,7 +374,6 @@ export const TagInput = forwardRef<TagInputHandle, Props>(function TagInput(
 
   return (
     <div
-      ref={containerRef}
       className="pn-tag-row flex items-center gap-1.5 px-4 sm:px-6 py-2 [@media(hover:none)]:py-0 border-b border-divider shrink-0 min-w-0 select-none"
     >
       {/* Single-line chip strip - scrolls horizontally, never wraps. The
@@ -422,6 +425,7 @@ export const TagInput = forwardRef<TagInputHandle, Props>(function TagInput(
         ))}
         {!readOnly && offers}
         {!readOnly && <input
+          dir="auto"
           ref={inputRef}
           tabIndex={isMobile ? -1 : undefined}
           value={draft}

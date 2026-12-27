@@ -23,7 +23,7 @@ import { useEscapeToClose } from './useEscapeToClose';
 import type { DayEntry, DayIndex } from './notesViewUtils';
 import type { CalendarPillar } from './notesView/useCalendarPillar';
 import { dayNumber } from './schedule';
-import { CALENDAR_KINDS, filterDayIndex, setHiddenKinds, useHiddenKinds } from './calendarLegend';
+import { CALENDAR_KINDS, calendarKindLabel, filterDayIndex, setHiddenKinds, useHiddenKinds } from './calendarLegend';
 import { DayMarks, TrackersMenu, type CalendarTrackers } from './CalendarTrackers';
 import { SubscribedFeedsMenu, type FeedsControl } from './calendarFeedUI';
 
@@ -67,8 +67,6 @@ function RepeatGlyph({ entry }: { entry: DayEntry }) {
   return <Repeat size={10} aria-hidden="true" className={`shrink-0 ${dayKindColor(entry.kind)}`} style={ink} />;
 }
 
-/** One item in a cell: its type's icon, the time in front of a timed one,
- *  the title, then a bell, the repeat glyph and the briefcase of Work. */
 /** The views, each with the icon its switch shows. */
 const VIEW_MODES = [
   { mode: 'day', Icon: Calendar, key: 'calendarDay' },
@@ -360,8 +358,6 @@ export default function CalendarPane({ index, pillar, onOpen, onItemMenu, onDayM
     </div>
   );
 
-  // The kinds on the left; the space switch at the end of the row, under the
-  // view switch, since it is a view setting too.
   const legend = (
     <div className="w-full flex flex-wrap items-center gap-x-4 gap-y-1">
     <div role="group" aria-label={t('calendar.legendLabel')} className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -370,17 +366,17 @@ export default function CalendarPane({ index, pillar, onOpen, onItemMenu, onDayM
         const { Icon } = typeGlyph(kind);
         const Glyph = kind === 'contact' ? Gift : Icon;
         return (
-          <HoverLabel key={kind} label={t(`calendar.kinds.${kind}`)} position="below" className="@min-[560px]/calhead:[&>:last-child]:hidden">
+          <HoverLabel key={kind} label={t(calendarKindLabel(kind))} position="below" className="@min-[560px]/calhead:[&>:last-child]:hidden">
             <button
               type="button"
               aria-pressed={!off}
-              aria-label={t(`calendar.kinds.${kind}`)}
+              aria-label={t(calendarKindLabel(kind))}
               onClick={() => setHiddenKinds(off ? [...hiddenKinds].filter((k) => k !== kind) : [...hiddenKinds, kind])}
               className={`inline-flex items-center gap-1 min-h-6 text-small text-pn-muted hover:text-pn transition ${off ? 'opacity-45 line-through' : ''}`}
             >
               <Glyph aria-hidden="true" className={dayKindColor(kind)} />
               {/* A narrow header keeps the glyphs and names them on hover. */}
-              <span aria-hidden="true" className="hidden @min-[560px]/calhead:inline">{t(`calendar.kinds.${kind}`)}</span>
+              <span aria-hidden="true" className="hidden @min-[560px]/calhead:inline">{t(calendarKindLabel(kind))}</span>
             </button>
           </HoverLabel>
         );
@@ -513,6 +509,7 @@ export default function CalendarPane({ index, pillar, onOpen, onItemMenu, onDayM
         onFocusChange={setFocus}
         onPick={(day) => { setFocus(day); setMode('day'); }}
         onToday={goToday}
+        todaySignal={pillar.todaySignal}
         onAdd={(day) => onAdd(day)}
         onQuickAdd={onQuickAdd}
         headerEnd={headerEnd}

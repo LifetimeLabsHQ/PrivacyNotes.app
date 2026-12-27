@@ -28,6 +28,48 @@ const ALL_SLUGS: [&str; 12] = [
     "camera",
 ];
 
+#[cfg(desktop)]
+#[test]
+fn launcher_paths_round_trip_through_both_escaping_layers() {
+    for path in [r#"/Apps/One\Two "Notes" $a % `b`\"#, r#"/Apps/\\"A"#, "/Apps/One\tTwo"] {
+        let escaped = crate::file_assoc::escape_exec_arg(path).unwrap();
+        assert!(!escaped.contains('\t'));
+        assert_eq!(parse_exec_executable(&format!("\"{escaped}\" %F")).as_deref(), Some(path));
+    }
+    assert!(crate::file_assoc::escape_exec_arg("a\0b").is_none());
+}
+
+#[test]
+fn icons_are_one_string_value_even_on_reset() {
+    let entry = "[Desktop Entry]\nIcon=old\n";
+    for bad in ["a\nb", "a\rb", "a\0b"] {
+        assert_eq!(desktop_entry_with_icon(entry, bad), entry);
+        assert_eq!(replace_desktop_icon_only(entry, bad), entry);
+    }
+    assert!(desktop_entry_with_icon(entry, r"/a\b").contains("Icon=/a\\\\b\n"));
+}
+
+#[cfg(desktop)]
+#[test]
+fn only_a_missing_generated_markdown_target_needs_repair() {
+    use super::desktop_entry::{launcher_entry, needs_repair};
+    let entry = crate::file_assoc::markdown_entry("/Apps/Old").unwrap();
+    let updated = desktop_entry_with_icon(&entry, "/Icons/Notes.png");
+    let launcher = launcher_entry("\"/Apps/Old\" %F", "/Icons/Notes.png");
+    for source in [&entry, &updated, &launcher, &entry.replace("markdown;\n", "markdown\n")] {
+        assert!(needs_repair(source, "/Apps/New", |p| p == "/Apps/Old"));
+        assert!(!needs_repair(source, "/Apps/New", |_| false));
+        assert!(!needs_repair(source, "/Apps/Old", |_| true));
+    }
+    assert!(!needs_repair(&launcher.replace(DESKTOP_ICON_MARKER, ""), "/Apps/New", |_| true));
+    let legacy = entry.replace("/Apps/Old", r"/Apps/Old\\Notes");
+    assert!(!needs_repair(&legacy, r"/Apps/Old\Notes", |_| true));
+    assert!(desktop_targets_appimage(&legacy, r"/Apps/Old\Notes"));
+    for other in ["[Desktop Entry]\nExec=privacynotes %F", &entry.replace("Name=PrivacyNotes", "Name=Other")] {
+        assert!(!needs_repair(other, "/Apps/New", |_| true));
+    }
+}
+
 #[test]
 fn parses_exact_allowlist_and_refuses_unknown_or_paths() {
     for slug in ALL_SLUGS {
@@ -235,9 +277,16 @@ fn prunes_stale_theme_icons_without_touching_presets_or_active_theme() {
         "theme-koipond00000.png",
         "theme-koipond00000-mac.png",
         "theme-koipond00000.ico",
+        "theme-v2-koipond00000.png",
+        "theme-v2-koipond00000-mac.png",
+        "theme-v2-koipond00000.ico",
     ] {
         std::fs::write(dir.join(name), b"x").unwrap();
     }
+    assert_ne!(
+        super::theme_tile_cache_path(&dir, "koipond00000"),
+        dir.join("theme-koipond00000.png")
+    );
     prune_stale_theme_icons(&dir, Some("koipond00000"));
     let mut names: Vec<_> = std::fs::read_dir(&dir)
         .unwrap()
@@ -249,9 +298,9 @@ fn prunes_stale_theme_icons_without_touching_presets_or_active_theme() {
         names,
         vec![
             "dark.ico",
-            "theme-koipond00000-mac.png",
-            "theme-koipond00000.ico",
-            "theme-koipond00000.png",
+            "theme-v2-koipond00000-mac.png",
+            "theme-v2-koipond00000.ico",
+            "theme-v2-koipond00000.png",
         ]
     );
     std::fs::remove_dir_all(&dir).unwrap();
@@ -281,5 +330,28 @@ fn maps_every_preset_to_and_from_its_ios_asset_name() {
         let asset = id.ios_asset_name().expect("non-default preset needs iOS asset");
         assert_eq!(asset, format!("AppIcon-{}", id.slug()));
         assert_eq!(IconId::from_ios_asset_name(asset), Some(id));
+    }
+}
+
+#[test]
+fn icon_dimensions_are_checked_before_reading_pixels() {
+    use super::codec::validate_and_reencode_png_bytes as validate;
+    let png = encode_rgba_png(&[0; 24], 3, 2).unwrap();
+    let header = &png[..33];
+    assert_eq!(validate(header, 256).unwrap_err(), "Icon image has unexpected dimensions.");
+    assert!(validate(b"plain text", 256).is_err());
+    for color in [png::ColorType::Rgb, png::ColorType::Grayscale, png::ColorType::GrayscaleAlpha] {
+        let mut input = Vec::new();
+        let mut encoder = png::Encoder::new(&mut input, 256, 256);
+        encoder.set_color(color);
+        encoder.write_header().unwrap().write_image_data(&vec![42; 256 * 256 * color.samples()]).unwrap();
+        let clean = validate(&input, 256).unwrap();
+        assert_eq!(Image::from_bytes(&clean).unwrap().rgba(), Image::from_bytes(&input).unwrap().rgba());
+    }
+    for side in [256, 512] {
+        let rgba = vec![127; (side * side * 4) as usize];
+        let encoded = encode_rgba_png(&rgba, side, side).unwrap();
+        let clean = validate(&encoded, side).unwrap();
+        assert_eq!(Image::from_bytes(&clean).unwrap().rgba(), &rgba);
     }
 }

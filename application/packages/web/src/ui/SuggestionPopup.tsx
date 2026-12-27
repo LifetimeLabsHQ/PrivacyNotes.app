@@ -22,6 +22,7 @@ export const SuggestionPopup = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDiv
 
 export function SuggestionItem({
   active,
+  optionId,
   icon,
   label,
   hint,
@@ -33,6 +34,8 @@ export function SuggestionItem({
   className = '',
 }: {
   active: boolean;
+  /** A combobox keeps focus on its field and points to this option via aria-activedescendant. */
+  optionId?: string;
   icon?: ReactNode;
   label: ReactNode;
   hint?: ReactNode;
@@ -46,6 +49,7 @@ export function SuggestionItem({
   return (
     <button
       type="button"
+      {...(optionId && { id: optionId, role: 'option', 'aria-selected': active, tabIndex: -1 })}
       data-selected={active}
       style={style}
       onMouseDown={(e) => e.preventDefault()}

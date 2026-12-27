@@ -2,17 +2,20 @@ import type { LocalNote } from '../db';
 import type { QuickAdd, QuickAddType } from '../quickAdd';
 import type { SwitcherMode } from '../switcherQuery';
 import type { AppendTaskPreviews, BlockReason, QuickAddReadCtx, QuickSwitcherProps, Row, ShellT } from './types';
-import { APPEND_LIMIT, EXAMPLES, KANBAN_BODY, MAKERS, SYNTAX } from './types';
+import { APPEND_LIMIT, EXAMPLES, MAKERS, SYNTAX } from './types';
+import { KANBAN_BODY } from '../tasks/kanbanSync';
 import { editedAtOf, journalOn } from '../notesViewUtils';
 import { appendLines, splitAppend } from '../switcherQuery';
 import i18n, { activeLocale } from '../i18n';
-import { intlLocale } from '../languages';
-import { engineWords, parseQuickAdd, readWords } from '../quickAdd';
-import { previewQuickTaskWithCtx } from '../quickTaskLine';
+import { parseQuickAdd, readWords } from '../quickAdd';
+import { quickAddContext } from '../quickAddContext';
+import { parseTaskInput, previewQuickTaskWithCtx, taskPreviewOf, type TaskReading } from '../quickTaskLine';
 import { foldForMatch, textTermsMatcher } from '../textMatch';
-import { formatDay, toLocalIso } from '../intlFormat';
+import { toLocalIso } from '../intlFormat';
 import { defaultEventTimes } from '../schedule';
+import { defaultAllDayAlertAt } from '../scheduleText';
 import { hhmm } from '../localDate';
+import { loadLocalSettings } from '../userSettings';
 
 // The words that open the quick add as "+" does: English everywhere, and
 // the reader's own from the quick add catalog.
@@ -43,13 +46,11 @@ export function resolveAppend(args: {
   return notes.some((n) => n.trashed !== 1 && foldForMatch(titleOf(n).trim()) === whole) ? null : split;
 }
 
-export function buildQuickAddReadCtx(quickAdd: QuickSwitcherProps['quickAdd']): QuickAddReadCtx | null {
-  if (!quickAdd) return null;
-  const locale = intlLocale();
-  const sample = formatDay('2026-10-06', 'numeric');
-  const order: 'dmy' | 'mdy' | 'ymd' = sample.startsWith('2026') ? 'ymd' : sample.indexOf('6') < sample.indexOf('10') ? 'dmy' : 'mdy';
-  const bundle = (lng: string) => (i18n.getResourceBundle(lng, 'quickAdd') as { words?: Record<string, string> } | undefined)?.words;
-  return { words: readWords(bundle(activeLocale()), bundle('en') ?? {}), engine: engineWords(locale, order) };
+export function buildQuickAddReadCtx(
+  quickAdd: QuickSwitcherProps['quickAdd'],
+  spaces?: QuickAddReadCtx['spaces'],
+): QuickAddReadCtx | null {
+  return quickAdd ? { ...quickAddContext(), spaces } : null;
 }
 
 // In the quick add, the items that hold the title the words leave: "+Dentist
@@ -105,21 +106,30 @@ export function buildCreateRows(args: {
     return parsed;
   };
   const plain = read('event');
+  // A bare, unquoted task command opens capture. Search and the other
+  // creation rows still treat the same single word as a literal title.
+  const taskCommand = creating && quickAdd.tasks?.enabled && q === createText &&
+    ctx.words.task.includes(foldForMatch(q.trim()));
+  const reading = quickAdd.tasks?.enabled ? parseTaskInput(taskCommand ? '' : createText,
+    { ...ctx, defaultAlertTime: defaultAllDayAlertAt(loadLocalSettings().calendar) },
+    !!quickAdd.alertsUnlocked, 'ninja', quickAdd) : undefined;
   // A word of a day or a time (or a calendar cell's day) makes an event
   // first. Plain words make a note first, with or without "+", unless
   // this device mostly makes something else from plain words: then that leads,
   // as Alfred learns. The note starts one pick ahead, so a single other pick
   // does not turn the habit. Priority alone points to a task list first.
   const dated = plain.parts.some((p) => p.kind !== 'tag' && p.kind !== 'folder' && p.kind !== 'space' && p.kind !== 'priority');
-  const learn = !plain.type && !plain.priority && !dated && !defaultDay;
+  const learn = !taskCommand && !plain.type && !plain.priority && !dated && !defaultDay;
   const habit = (['note', 'event', 'task', 'journal'] as const)
     .map((type, i) => ({ type, i, w: (learned?.(type) ?? 0) + (type === 'note' ? 1 : 0) }))
     .sort((a, b) => b.w - a.w || a.i - b.i)
     .map((x) => x.type);
-  const first: QuickAddType = plain.type ?? (plain.priority && !dated && !defaultDay ? 'task' : dated || defaultDay ? 'event' : habit[0]!);
+  const first: QuickAddType = taskCommand ? 'task' : plain.type ?? (plain.priority && !dated && !defaultDay ? 'task' : dated || defaultDay ? 'event' : habit[0]!);
   const order = learn ? habit : [first, ...(['event', 'note', 'task', 'journal'] as const).filter((x) => x !== first)];
   return order
-    .map((type, k): Row => ({ kind: 'create', type, parsed: type === 'event' ? plain : read(type), lead: k === 0, ...(learn ? { learn } : {}) }));
+    .map((type, k): Row => ({ kind: 'create', type,
+      parsed: type === 'event' ? plain : type === 'task' && reading ? reading.parsed : read(type),
+      ...(type === 'task' && reading ? { reading } : {}), lead: k === 0, ...(learn ? { learn } : {}) }));
 }
 
 export function buildMakeRows(
@@ -140,6 +150,7 @@ export function buildMakeRows(
 // "text >> name": the items the text can go into, best match first. With no
 // name yet, the day's journal entry and the task lists opened last.
 export function buildAppendRows(args: {
+  readCtx?: QuickAddReadCtx | null;
   append: { text: string; target: string } | null;
   quickAdd: QuickSwitcherProps['quickAdd'];
   notes: LocalNote[];
@@ -163,12 +174,27 @@ export function buildAppendRows(args: {
     if (n.trashed === 1) return 'trash';
     const body = bodyOf(n);
     if (body === null) return 'pin';
+    if (n.type === 'taskGroup' && !quickAdd.tasks?.enabled) return 'readOnly';
     if (n.locked === 1) return 'readOnly';
     if (KANBAN_BODY.test(body)) return 'board';
     if (n.archived === 1) return 'archived';
     return null;
   };
-  const kinds = notes.flatMap((n) => (n.type === 'note' || n.type === 'task' || n.type === 'journal' ? [{ n, why: blockedWhy(n) }] : []));
+  const sources = quickAdd.tasks ? [...notes.filter(n => n.type !== 'taskGroup'), ...quickAdd.tasks.groups] : notes;
+  const kinds = sources.flatMap((n) => (n.type === 'note' || n.type === 'task' || n.type === 'journal' ||
+    (quickAdd.tasks && n.type === 'taskGroup') ? [{ n, why: blockedWhy(n) }] : []));
+  const now = new Date();
+  const ctx = quickAdd.tasks ? { ...(args.readCtx ?? quickAddContext()), folders: quickAdd.folders, today: toLocalIso(now), now: hhmm(now),
+    defaultAlertTime: defaultAllDayAlertAt(loadLocalSettings().calendar) } : null;
+  const cache = new Map<boolean, TaskReading[]>();
+  function readings(list: boolean) {
+    if (!ctx) return;
+    const cached = cache.get(list);
+    if (cached) return cached;
+    const result = lines.map(line => parseTaskInput(line, ctx, !!quickAdd?.alertsUnlocked, list ? 'item' : 'line'));
+    cache.set(list, result);
+    return result;
+  }
   const open = kinds.flatMap((k) => (k.why ? [] : [k.n]));
   let targets: { n: LocalNote; why: BlockReason | null; exact?: boolean }[];
   if (append.target) {
@@ -187,18 +213,20 @@ export function buildAppendRows(args: {
     // A name no item has: the list it names, made with the lines in it, so
     // the ">>" never ends in nothing.
     if (!targets.some((h) => !h.why || h.exact)) {
-      return [{ kind: 'appendNew', title: append.target, lines }, ...targets.slice(0, APPEND_LIMIT - 1).map((h): Row => ({ kind: 'appendBlocked', n: h.n, why: h.why! }))];
+      return [{ kind: 'appendNew', title: append.target, lines, ...(ctx && { readings: readings(true) }) }, ...targets.slice(0, APPEND_LIMIT - 1).map((h): Row => ({ kind: 'appendBlocked', n: h.n, why: h.why! }))];
     }
   } else {
     const today = journalOn(open, toLocalIso(new Date()));
-    targets = [...(today ? [today] : []), ...open.filter((n) => n.type === 'task').sort(byRecency)].map((n) => ({ n, why: null }));
+    targets = [...(today ? [today] : []), ...open.filter((n) => n.type === 'task' || n.type === 'taskGroup').sort(byRecency)].map((n) => ({ n, why: null }));
   }
   // No name, and nothing that takes text: say so, and how a list is made.
   if (!targets.length) return [{ kind: 'appendNone' }];
-  return targets.slice(0, APPEND_LIMIT).map(({ n, why }): Row => {
+  const ambiguous = ctx && append.target && targets.filter(target => target.exact).length > 1;
+  return targets.slice(0, APPEND_LIMIT).map(({ n, why, exact }): Row => {
     if (why) return { kind: 'appendBlocked', n, why };
-    const asTasks = n.type === 'task';
-    return { kind: 'append', n, lines: asTasks ? lines : [append.text], asTasks };
+    const asTasks = n.type === 'task' || n.type === 'taskGroup';
+    return { kind: 'append', n, lines: asTasks ? lines : [append.text], asTasks,
+      ...(ambiguous && exact && { clarify: true }), ...(ctx && asTasks && { readings: readings(n.type === 'taskGroup') }) };
   });
 }
 
@@ -207,6 +235,7 @@ export function buildAppendTaskPreviews(
   append: { text: string; target: string } | null,
   quickAdd: QuickSwitcherProps['quickAdd'],
   readCtx: QuickAddReadCtx | null,
+  rows?: Row[],
 ): AppendTaskPreviews | null {
   if (!append || !quickAdd || !readCtx) return null;
   const rawLines = appendLines(append.text, true);
@@ -214,10 +243,13 @@ export function buildAppendTaskPreviews(
   const plainLines = appendLines(append.text);
   const nowDate = new Date();
   const today = toLocalIso(nowDate);
-  const ctx = { ...readCtx, today, now: hhmm(nowDate) };
+  const ctx = { ...readCtx, today, now: hhmm(nowDate), defaultAlertTime: defaultAllDayAlertAt(loadLocalSettings().calendar) };
   const allowReminder = quickAdd.alertsUnlocked ?? true;
+  const source = rows?.find(row => row.kind === 'append' && row.n.type === 'task' && row.readings);
+  const readings = source?.kind === 'append' && source.readings;
   const items = rawLines.map((raw, idx) => {
-    const preview = previewQuickTaskWithCtx(raw, ctx, allowReminder);
+    const saved = readings && readings[idx];
+    const preview = saved ? taskPreviewOf(saved, today) : previewQuickTaskWithCtx(raw, ctx, allowReminder);
     const fullReminder = !allowReminder ? (previewQuickTaskWithCtx(raw, ctx, true)?.reminder ?? null) : null;
     const lockedReminder = fullReminder?.time ? fullReminder : null;
     return { raw, plain: plainLines[idx] ?? raw, preview, lockedReminder };

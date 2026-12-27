@@ -5,6 +5,8 @@
  * The host is in the three content security policies.
  */
 import { bytesToHex } from '@notes/shared';
+import { isDemoMode } from './demo';
+import { onLockWipe } from './lockWipe';
 import { createListeners } from './listeners';
 import { vaultRatingsChanged, type LoginToRate } from './passwordStrength';
 import type { LeakResults } from './userSettingsShape';
@@ -13,9 +15,13 @@ const RANGE_URL = 'https://api.pwnedpasswords.com/range/';
 
 /** How many times the password was seen in known data breaches (0: never). */
 export async function pwnedCount(password: string, fetchRange: typeof fetch = fetch): Promise<number> {
+  if (isDemoMode()) throw new Error('Leak checks disabled');
+  const { signal } = lifetime;
   const digest = new Uint8Array(await crypto.subtle.digest('SHA-1', new TextEncoder().encode(password)));
   const hash = bytesToHex(digest).toUpperCase();
+  signal.throwIfAborted();
   const res = await fetchRange(RANGE_URL + hash.slice(0, 5), {
+    signal,
     headers: { 'Add-Padding': 'true' },
     credentials: 'omit',
     referrerPolicy: 'no-referrer',
@@ -23,7 +29,9 @@ export async function pwnedCount(password: string, fetchRange: typeof fetch = fe
   });
   if (!res.ok) throw new Error(`range lookup failed: ${res.status}`);
   const suffix = hash.slice(5);
-  for (const line of (await res.text()).split('\n')) {
+  const body = await res.text();
+  signal.throwIfAborted();
+  for (const line of body.split('\n')) {
     const [rest, count] = line.trim().split(':');
     if (rest === suffix) return Number(count) || 0;
   }
@@ -91,11 +99,28 @@ function publish(): void {
 }
 
 let adopted: LeakResults | null | undefined;
+let lifetime = new AbortController();
+
+export function resetPasswordLeaks(): void {
+  lifetime.abort();
+  lifetime = new AbortController();
+  leaks.clear();
+  run = null;
+  lastRun = null;
+  lastFailedAll = false;
+  adopted = undefined;
+  publish();
+  vaultRatingsChanged();
+}
+onLockWipe(resetPasswordLeaks);
+// The sign-out flush can keep NotesView mounted for several seconds.
+globalThis.window?.addEventListener?.('pn-sign-in-ended', resetPasswordLeaks);
 
 /** Load the saved results (the `leakResults` setting) unless a run is going.
  *  Only leaked logins are saved, so the clean results this device found stay
  *  (each holds for its login's version alone) unless the saved ones say leaked. */
 export function adoptLeakResults(saved: LeakResults | null): void {
+  if (saved === null) return resetPasswordLeaks();
   if (run || saved === adopted) return;
   adopted = saved;
   for (const [id, e] of leaks) if (e.count > 0) leaks.delete(id);
@@ -116,7 +141,8 @@ function resultsToSave(): LeakResults {
  *  results to save, or null when nothing ran or no lookup got an answer
  *  (then the last run's totals stay, and `failedAll` says so). */
 export async function checkVaultLeaks(logins: readonly LoginToRate[], fetchRange: typeof fetch = fetch): Promise<LeakResults | null> {
-  if (run || !logins.length) return null;
+  if (isDemoMode() || run || !logins.length) return null;
+  const { signal } = lifetime;
   const byPassword = new Map<string, LoginToRate[]>();
   for (const l of logins) byPassword.set(l.password, [...(byPassword.get(l.password) ?? []), l]);
   const work = [...byPassword.entries()];
@@ -126,12 +152,14 @@ export async function checkVaultLeaks(logins: readonly LoginToRate[], fetchRange
   publish();
   let next = 0;
   const worker = async () => {
-    while (next < work.length) {
+    while (!signal.aborted && next < work.length) {
       const [password, group] = work[next++]!;
       try {
         const count = await pwnedCount(password, fetchRange);
+        if (signal.aborted) return;
         for (const l of group) leaks.set(l.id, { at: l.updatedAt, count, on });
       } catch {
+        if (signal.aborted) return;
         run!.failed += group.length;
       }
       run!.done += group.length;
@@ -141,11 +169,12 @@ export async function checkVaultLeaks(logins: readonly LoginToRate[], fetchRange
   // The range API has no rate limit and each device asks from its own address
   // (haveibeenpwned.com/API/v3); four at a time is courtesy, not a quota.
   await Promise.all([worker(), worker(), worker(), worker()]);
+  if (signal.aborted) return null;
   lastFailedAll = run.failed === run.total;
   if (!lastFailedAll) lastRun = { at: new Date().toISOString(), checked: run.done - run.failed, failed: run.failed };
   run = null;
   publish();
-  if (lastFailedAll) return null;
+  if (signal.aborted || lastFailedAll) return null;
   vaultRatingsChanged();
   return resultsToSave();
 }

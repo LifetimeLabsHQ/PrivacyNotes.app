@@ -6,6 +6,9 @@
 import { detectPlatform } from './devices';
 import { cleanFileName } from './fileNames';
 import i18n from './i18n';
+import { isDemoMode } from './demo';
+import { signedOutSince, signInStamp } from './liveSignIn';
+import { onLockWipe } from './lockWipe';
 import { localDataLocks } from './localDataLock';
 
 /**
@@ -89,10 +92,19 @@ class BlockedFolderError extends Error {
   }
 }
 
-export async function saveBlob(blob: Blob, filename: string): Promise<SaveResult> {
+// Manual backups check both the cancel button and ownership at each handoff.
+export type SaveSignal = Pick<AbortSignal, 'throwIfAborted'>;
+
+// A suggestion can come from a note. Only the picker chooses the folder.
+function saveName(raw: string): string {
+  const name = cleanFileName(raw, 'download').replace(/^\.{1,2}(?=[/\\])/, '').replace(/[/\\:]/g, '_');
+  return name === '.' || name === '..' ? 'download' : name;
+}
+
+export async function saveBlob(blob: Blob, filename: string, signal?: SaveSignal): Promise<SaveResult> {
   // Every caller's name, an attachment's from a note included, reaches the
   // browser's download and the native Save dialog in the same clean form.
-  filename = cleanFileName(filename, 'download');
+  filename = saveName(filename);
   if (detectPlatform() === 'web') {
     const url = URL.createObjectURL(blob);
     try {
@@ -111,7 +123,7 @@ export async function saveBlob(blob: Blob, filename: string): Promise<SaveResult
   }
 
   try {
-    const path = await saveNative(blob, filename);
+    const path = await saveNative(blob, filename, signal);
     return path ? { ok: true, path } : { ok: false, reason: 'cancelled' };
   } catch (error) {
     if (error instanceof BlockedFolderError) {
@@ -123,63 +135,8 @@ export async function saveBlob(blob: Blob, filename: string): Promise<SaveResult
 
 /** The saved path, or null when the reader dismisses the dialog; throws when
  *  the bytes did not all land. */
-async function saveNative(blob: Blob, filename: string): Promise<string | null> {
-  // Native: the webview cannot download, so prompt for a location and write the
-  // bytes ourselves. `save` returns null when the user cancels the dialog.
-  const [{ save }, fs] = await Promise.all([
-    import('./nativeShell'),
-    import('@tauri-apps/plugin-fs'),
-  ]);
-  const path = await save({ defaultPath: filename });
-  if (!path) return null;
-  // The fs plugin would refuse the write with a scope error that names no
-  // reason, so the reader hears which folder and why before anything is written.
-  if (detectPlatform() === 'desktop') {
-    const { homeDir } = await import('@tauri-apps/api/path');
-    const folder = protectedFolder(path, await homeDir());
-    if (folder) throw new BlockedFolderError(folder);
-  }
-  const bytes = new Uint8Array(await blob.arrayBuffer());
-
-  try {
-    await writeAndCheck(fs, path, bytes);
-  } catch (err) {
-    // A failed save must not leave part of the file under its final name;
-    // emptied, not removed, as in saveStreamNative.
-    await fs.writeFile(path, new Uint8Array(0)).catch(() => {});
-    throw err;
-  }
-  return path;
-}
-
-/** Writes `bytes` to the file the dialog made, and throws unless they all landed. */
-async function writeAndCheck(
-  fs: typeof import('@tauri-apps/plugin-fs'),
-  path: string,
-  bytes: Uint8Array,
-): Promise<void> {
-  try {
-    await fs.writeFile(path, bytes);
-  } catch (err) {
-    // plugin-fs opens the target in "wt" (truncate) mode, which an Android DocumentsProvider may not
-    // implement. The document the picker just created is empty, so appending is equivalent: retry
-    // without truncate, only when the target is confirmed still empty, never after a write died halfway.
-    if ((await fileSize(fs, path)) !== 0) throw err;
-    await fs.writeFile(path, bytes, { append: true });
-  }
-
-  // Confirm the bytes are really there. `fileSize` returns null when the
-  // platform cannot answer, and an unanswerable check must not fail a save
-  // that probably worked - only a definite mismatch throws.
-  const written = await fileSize(fs, path);
-  if (written !== null && written !== bytes.length) {
-    throw new Error(
-      i18n.t('importExport:saveErrors.shortWrite', {
-        written,
-        expected: bytes.length,
-      }),
-    );
-  }
+async function saveNative(blob: Blob, filename: string, signal?: SaveSignal): Promise<string | null> {
+  return saveStreamNative(filename, async (sink) => sink.write(new Uint8Array(await blob.arrayBuffer())), signal);
 }
 
 /** Bytes currently on disk at `path`, or null when the size cannot be read
@@ -218,13 +175,13 @@ interface FilePickerWindow extends Window {
 export async function saveStreamToDisk(
   filename: string,
   produce: (sink: StreamSaveSink) => Promise<void>,
-  opts: { mime?: string } = {},
+  opts: { mime?: string; signal?: SaveSignal } = {},
 ): Promise<SaveResult> {
-  filename = cleanFileName(filename, 'download');
+  filename = saveName(filename);
 
   if (detectPlatform() !== 'web') {
     try {
-      const path = await saveStreamNative(filename, produce);
+      const path = await saveStreamNative(filename, produce, opts.signal);
       return path ? { ok: true, path } : { ok: false, reason: 'cancelled' };
     } catch (error) {
       if (error instanceof BlockedFolderError) {
@@ -234,6 +191,13 @@ export async function saveStreamToDisk(
     }
   }
 
+  const { signal } = downloads;
+  const stamp = signInStamp();
+  const cancelled = () => signal.aborted || signedOutSince(stamp);
+  const checkDownload = () => {
+    opts.signal?.throwIfAborted();
+    if (cancelled()) throw new DOMException('Download cancelled', 'AbortError');
+  };
   // Web path 1: Chromium File System Access API (true direct-to-disk stream).
   const picker = typeof window !== 'undefined' ? (window as FilePickerWindow).showSaveFilePicker : undefined;
   if (typeof picker === 'function') {
@@ -248,19 +212,27 @@ export async function saveStreamToDisk(
       handle = null;
     }
     if (handle) {
+      if (cancelled()) return { ok: false, reason: 'cancelled' };
       const writable = await handle.createWritable();
+      const stop = () => { void writable.abort().catch(() => {}); };
+      signal.addEventListener('abort', stop, { once: true });
       try {
+        checkDownload();
         await produce({
           async write(chunk) {
             if (chunk.byteLength === 0) return;
+            checkDownload();
             await writable.write(chunk as Uint8Array<ArrayBuffer>);
           },
         });
+        checkDownload();
         await writable.close();
         return { ok: true };
       } catch (error) {
         await writable.abort().catch(() => {});
-        return { ok: false, reason: 'failed', error };
+        return cancelled() ? { ok: false, reason: 'cancelled' } : { ok: false, reason: 'failed', error };
+      } finally {
+        signal.removeEventListener('abort', stop);
       }
     }
   }
@@ -268,64 +240,103 @@ export async function saveStreamToDisk(
   // Web path 2: OPFS temporary file (keeps multi-GB downloads off JS heap in
   // Firefox / Safari), falling back to Blob parts if OPFS writable is absent.
   try {
-    const opfs = await tryOpenOpfsTemp();
+    checkDownload();
+    const opening = tryOpenOpfsTemp();
+    let closing: Promise<void> | undefined;
+    let cleanup: Promise<void> | undefined;
+    const done = () => cleanup ??= opening.then(async (temp) => {
+      if (!temp) return;
+      // A close in progress can still publish its file after an abort.
+      try {
+        if (closing) await closing;
+        else await temp.writable.abort();
+      } catch {
+        // A writer can already be closed or in an error state.
+      } finally {
+        await temp.cleanup();
+      }
+    }).finally(() => activeDownloads.delete(done));
+    activeDownloads.add(done);
+    const opfs = await opening;
     if (opfs) {
       try {
+        checkDownload();
         await produce({
           async write(chunk) {
-            if (chunk.byteLength === 0) return;
-            await opfs.writable.write(chunk as Uint8Array<ArrayBuffer>);
+            checkDownload();
+            if (chunk.byteLength) await opfs.writable.write(chunk as Uint8Array<ArrayBuffer>);
           },
         });
-        await opfs.writable.close();
-        // Closed: from here a sign-out removes it, even before the download
-        // starts. A sign-out during the close itself still passes it by (the
-        // lock is held, and an open writable may refuse the removal); the
-        // timer, or the next start sweep, removes that one.
-        const done = () => (handedOff.delete(opfs.name) ? opfs.cleanup() : Promise.resolve());
-        handedOff.set(opfs.name, done);
+        checkDownload();
+        closing = opfs.writable.close();
+        await closing;
+        checkDownload();
         const file = await opfs.handle.getFile();
+        checkDownload();
         const blob = opts.mime ? file.slice(0, file.size, opts.mime) : file;
-        triggerAnchorDownload(blob, filename, () => {
-          void done();
-        });
+        triggerAnchorDownload(blob, filename, done);
         return { ok: true };
       } catch (error) {
-        await opfs.writable.abort().catch(() => {});
-        handedOff.delete(opfs.name);
-        await opfs.cleanup();
-        return { ok: false, reason: 'failed', error };
+        await done();
+        return cancelled() ? { ok: false, reason: 'cancelled' } : { ok: false, reason: 'failed', error };
       }
     }
-
+    activeDownloads.delete(done);
+    checkDownload();
     const parts: BlobPart[] = [];
     await produce({
       async write(chunk) {
         if (chunk.byteLength === 0) return;
+        checkDownload();
         parts.push(new Uint8Array(chunk));
       },
     });
+    checkDownload();
     triggerAnchorDownload(new Blob(parts, { type: opts.mime || 'application/octet-stream' }), filename);
     return { ok: true };
   } catch (error) {
-    return { ok: false, reason: 'failed', error };
+    return cancelled() ? { ok: false, reason: 'cancelled' } : { ok: false, reason: 'failed', error };
   }
 }
 
 async function saveStreamNative(
   filename: string,
   produce: (sink: StreamSaveSink) => Promise<void>,
+  signal?: SaveSignal,
 ): Promise<string | null> {
   const [{ save }, fs] = await Promise.all([
     import('./nativeShell'),
     import('@tauri-apps/plugin-fs'),
   ]);
+  signal?.throwIfAborted();
   const path = await save({ defaultPath: filename });
   if (!path) return null;
+  signal?.throwIfAborted();
   if (detectPlatform() === 'desktop') {
     const { homeDir } = await import('@tauri-apps/api/path');
     const folder = protectedFolder(path, await homeDir());
     if (folder) throw new BlockedFolderError(folder);
+    // Only Rust owns the private sibling. Until the producer finishes and
+    // the length matches, the selected file must stay intact.
+    const { invoke } = await import('@tauri-apps/api/core');
+    const id = await invoke<number>('save_export', { path });
+    let bytes = 0;
+    try {
+      await produce({
+        async write(chunk) {
+          signal?.throwIfAborted();
+          if (!chunk.byteLength) return;
+          await invoke('save_export', chunk, { headers: { 'x-export-id': String(id) } });
+          bytes += chunk.byteLength;
+        },
+      });
+      signal?.throwIfAborted();
+      await invoke('save_export', { id, bytes });
+      return path;
+    } catch (err) {
+      await invoke('save_export', { id }).catch(() => {});
+      throw err;
+    }
   }
 
   let totalWritten = 0;
@@ -334,6 +345,7 @@ async function saveStreamNative(
   let touched = false;
 
   const writeFirst = async (chunk: Uint8Array) => {
+    signal?.throwIfAborted();
     touched = true;
     try {
       await fs.writeFile(path, chunk);
@@ -341,6 +353,7 @@ async function saveStreamNative(
       // Android SAF DocumentsProviders can refuse truncate mode ("wt") on a
       // newly created empty URI; retry with append only when confirmed empty.
       if ((await fileSize(fs, path)) !== 0) throw err;
+      signal?.throwIfAborted();
       await fs.writeFile(path, chunk, { append: true });
     }
     wroteFirst = true;
@@ -355,6 +368,7 @@ async function saveStreamNative(
           return;
         }
         if (chunk.byteLength === 0) return;
+        signal?.throwIfAborted();
         await fs.writeFile(path, chunk, { append: true });
         totalWritten += chunk.byteLength;
       },
@@ -365,6 +379,7 @@ async function saveStreamNative(
     }
 
     const written = await fileSize(fs, path);
+    signal?.throwIfAborted();
     if (written !== null && written !== totalWritten) {
       throw new Error(
         i18n.t('importExport:saveErrors.shortWrite', {
@@ -385,29 +400,40 @@ async function saveStreamNative(
   return path;
 }
 
-function triggerAnchorDownload(blob: Blob, filename: string, afterRevoke?: () => void): void {
+let downloads = new AbortController();
+const activeDownloads = new Set<() => Promise<void>>();
+const handedOff = new Set<() => Promise<void>>();
+
+function triggerAnchorDownload(blob: Blob, filename: string, cleanup?: () => Promise<void>): void {
   const url = URL.createObjectURL(blob);
+  const release = async () => {
+    if (!handedOff.delete(release)) return;
+    clearTimeout(timer);
+    URL.revokeObjectURL(url);
+    await cleanup?.();
+  };
+  const timer = setTimeout(() => void release(), 30_000);
+  handedOff.add(release);
+  const a = document.createElement('a');
   try {
-    const a = document.createElement('a');
     a.href = url;
     a.download = filename;
     document.body.appendChild(a);
     a.click();
-    a.remove();
+  } catch (error) {
+    void release();
+    throw error;
   } finally {
-    setTimeout(() => {
-      URL.revokeObjectURL(url);
-      afterRevoke?.();
-    }, 30_000);
+    a.remove();
   }
 }
 
-/**
- * This tab's temp files written and closed (handed to the browser and
- * waiting for their 30 second timer), each with its removal. This tab holds their locks, so a sweep
- * that leaves a locked file alone (`keepRunning`) would pass them by.
- */
-const handedOff = new Map<string, () => Promise<void>>();
+export function cancelDownloads(): Promise<void> {
+  return removeDownloadTemps({ keepRunning: isDemoMode(), cancelHere: true });
+}
+
+// A tab lock must leave downloads in other signed-in tabs running.
+onLockWipe(() => { void removeDownloadTemps({ keepRunning: true, cancelHere: true }); });
 
 /** Name prefix of the temp file a browser save writes through (`tryOpenOpfsTemp`). */
 const OPFS_TEMP_PREFIX = 'pn-dl-';
@@ -435,7 +461,6 @@ async function holdTempLock(name: string): Promise<() => void> {
 }
 
 async function tryOpenOpfsTemp(): Promise<{
-  name: string;
   handle: FileSystemFileHandle;
   writable: { write(data: Uint8Array<ArrayBuffer>): Promise<void>; close(): Promise<void>; abort(): Promise<void> };
   cleanup: () => Promise<void>;
@@ -455,9 +480,11 @@ async function tryOpenOpfsTemp(): Promise<{
     }
     const writable = await (handle as unknown as {
       createWritable(): Promise<{ write(data: Uint8Array<ArrayBuffer>): Promise<void>; close(): Promise<void>; abort(): Promise<void> }>;
-    }).createWritable();
+    }).createWritable().catch(async (error) => {
+      await root.removeEntry(tmpName).catch(() => {});
+      throw error;
+    });
     return {
-      name: tmpName,
       handle,
       writable,
       cleanup: async () => {
@@ -474,12 +501,18 @@ async function tryOpenOpfsTemp(): Promise<{
 /**
  * Remove the temp files of browser saves (`pn-dl-*`) from the origin private file system: a page
  * that ended before its 30 second timer left one, decrypted. A wipe and a sign-out remove every one;
- * `keepRunning` (start sweep, demo) keeps a save still running in some tab (lock held, or younger than a
+ * `keepRunning` (start sweep, tab lock, demo) keeps a save still running in some tab (lock held, or younger than a
  * day without Web Locks). This tab's started downloads always go. Never throws.
  */
-export async function removeDownloadTemps(opts: { keepRunning?: boolean } = {}): Promise<void> {
+export async function removeDownloadTemps(opts: { keepRunning?: boolean; cancelHere?: boolean } = {}): Promise<void> {
   try {
-    await Promise.all([...handedOff.values()].map((done) => done()));
+    const pending = [...handedOff];
+    if (!opts.keepRunning || opts.cancelHere) {
+      downloads.abort();
+      downloads = new AbortController();
+      pending.push(...activeDownloads);
+    }
+    await Promise.all(pending.map((done) => done()));
     if (typeof navigator === 'undefined' || !navigator.storage?.getDirectory) return;
     const root = await navigator.storage.getDirectory();
     const names: string[] = [];

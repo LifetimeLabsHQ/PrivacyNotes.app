@@ -14,15 +14,16 @@
  *
  */
 import type { TFunction } from 'i18next';
+import { sameBytes } from '../blobUploadRecovery';
 import { detectPlatform } from '../devices';
 import { formatBytes } from '../formatBytes';
 import { SUPPORTED_EXTENSIONS, isSupportedFile } from './adapter';
-import { issueAssetUrl } from './assetSource';
-import type { StoredFolder } from './folderMemory';
+import { currentDrafts } from './fileExit';
+import { canRememberFolder, type StoredFolder } from './folderMemory';
 
-/** What we compare to decide whether a file changed under us. Deliberately not
- *  a hash: hashing a large file on every save costs more than it protects, and
- *  size plus mtime catches every case a human or another editor can produce. */
+export { stampsMatch } from './adapter';
+
+/** Cheap change detection. Equal-size edits within a timestamp tick can pass. */
 export interface FileStamp {
   size: number;
   mtime: number;
@@ -34,7 +35,12 @@ export interface OpenedFileRef {
   /** Shown to the user. A full path on desktop, a relative one inside a chosen
    *  folder, or just the name on the web, where the API withholds the location. */
   location: string;
-  read(): Promise<string>;
+  /** A folder row and an OS open use different display locations. */
+  desktopPath?: string;
+  trashIdentity?(): Promise<string | null | undefined>;
+  browserHandle?: FileSystemFileHandle;
+  snapshot?(preserveBom?: boolean): Promise<{ raw: string; stamp: FileStamp }>;
+  read(preserveBom?: boolean): Promise<string>;
   write(text: string): Promise<void>;
   /** Current on-disk fingerprint, or null when the platform cannot answer.
    *  A null must never be treated as "unchanged" - see `stampsMatch`. */
@@ -58,6 +64,15 @@ export interface DirectoryEntry {
   ref: OpenedFileRef;
 }
 
+// A linked file and a list click compete for the same editor.
+const requests = new WeakMap<OpenedDirectoryRef, object>();
+
+export function beginFolderRead(dir?: OpenedDirectoryRef) {
+  const token = {};
+  if (dir) requests.set(dir, token);
+  return () => !dir || requests.get(dir) === token;
+}
+
 export interface OpenedDirectoryRef {
   name: string;
   location: string;
@@ -74,8 +89,8 @@ export interface OpenedDirectoryRef {
   /** Move a file into `.trash/` inside the folder. Never an unlink - a delete
    *  the user regrets has to be recoverable in their own file manager, which is
    *  what every editor in this space does and what our spec commits to. */
-  trashFile(relPath: string): Promise<void>;
-  /** Write a binary asset (a pasted image) at `relPath`. */
+  trashFile(relPath: string, expected?: FileSystemFileHandle, desktopId?: string): Promise<void>;
+  /** Create an asset at `relPath`, rejecting a collision with `FileExistsError`. */
   writeAsset(relPath: string, bytes: Uint8Array<ArrayBuffer>): Promise<void>;
   /**
    * A displayable URL for a non-note file inside this folder, by path from the
@@ -88,20 +103,32 @@ export interface OpenedDirectoryRef {
   resolveAsset(relPath: string): Promise<string | null>;
 }
 
-/**
- * Something is already at that path, so `createFile` refused to write.
- *
- * Its own class because the caller CAN act on it - the name it picked from the
- * last scan was taken in the meantime, so the answer is to rescan and pick
- * another - where a generic failure only leaves it a message to show. Neither
- * backend renames behind the user's back: choosing the name is the caller's
- * job, and quietly writing to a different file than the one asked for is how a
- * new note ends up somewhere nobody looks.
- */
+// Only a confirmed collision is safe to retry under another name.
 export class FileExistsError extends Error {
   constructor(relPath: string) {
     super(`file_exists: ${relPath}`);
     this.name = 'FileExistsError';
+  }
+}
+
+// Names from a scan are a shortcut only. The filesystem has the final say,
+// including when another writer wins between the scan and the create.
+export async function createNumbered<T>(
+  path: string,
+  separator: ' ' | '-',
+  create: (candidate: string) => Promise<T>,
+  taken?: ReadonlySet<string>,
+): Promise<T> {
+  const dot = path.lastIndexOf('.');
+  const split = dot > path.lastIndexOf('/') + 1 ? dot : path.length;
+  for (let i = 1; ; i++) {
+    const candidate = i === 1 ? path : `${path.slice(0, split)}${separator}${i}${path.slice(split)}`;
+    if (taken?.has(candidate)) continue;
+    try {
+      return await create(candidate);
+    } catch (err) {
+      if (!(err instanceof FileExistsError)) throw err;
+    }
   }
 }
 
@@ -114,7 +141,7 @@ export class FileExistsError extends Error {
  * write into it. Not descending is how that stays true by construction rather
  * than by remembering.
  */
-function isSkippedDir(name: string): boolean {
+export function isSkippedDir(name: string): boolean {
   return name.startsWith('.') || name === 'node_modules';
 }
 
@@ -163,9 +190,10 @@ export function isScannableFile(entry: {
  */
 export async function pickFile(): Promise<OpenedFileRef | null> {
   if (detectPlatform() === 'desktop') {
-    const [{ open }, fs] = await Promise.all([
+    const [{ open }, fs, { loneTauriFileRef }] = await Promise.all([
       import('../nativeShell'),
       import('@tauri-apps/plugin-fs'),
+      import('./desktopFolder'),
     ]);
     const picked = await open({
       directory: false,
@@ -186,7 +214,15 @@ export async function pickFile(): Promise<OpenedFileRef | null> {
     });
     // The API gives no path by design, and inventing one would be a lie in the
     // UI. The name is what the user picked and what they will recognise.
-    return handle ? handleFileRef(handle, handle.name) : null;
+    if (!handle) return null;
+    for (const draft of currentDrafts()) {
+      const prior = draft.file.ref;
+      if (!draft.busy || !prior.browserHandle) continue;
+      try {
+        if (await handle.isSameEntry(prior.browserHandle)) return prior;
+      } catch { /* A name alone cannot identify a browser file. */ }
+    }
+    return handleFileRef(handle, handle.name);
   } catch {
     // The picker throws AbortError when the user cancels. Every other failure
     // here (a blocked permission, a detached user gesture) is equally "no file
@@ -204,14 +240,8 @@ export async function pickFile(): Promise<OpenedFileRef | null> {
  */
 export async function openPath(path: string): Promise<OpenedFileRef | null> {
   if (detectPlatform() !== 'desktop') return null;
-  const fs = await import('@tauri-apps/plugin-fs');
+  const [fs, { loneTauriFileRef }] = await Promise.all([import('@tauri-apps/plugin-fs'), import('./desktopFolder')]);
   return loneTauriFileRef(fs, path);
-}
-
-/** A desktop file opened without its folder. Its fs grant is the file alone,
- *  so a picture beside it is granted one at a time by the native check. */
-function loneTauriFileRef(fs: TauriFs, path: string): OpenedFileRef {
-  return { ...tauriFileRef(fs, path, path), resolveAsset: (rel) => resolveLoneTauriAsset(path, rel) };
 }
 
 /* ── Folder ───────────────────────────────────────────────────────── */
@@ -220,17 +250,8 @@ function loneTauriFileRef(fs: TauriFs, path: string): OpenedFileRef {
  *  the user already chose it and the saved fs scope holds it. When the scope
  *  does not, its scan is refused (`isScopeRefusal`). */
 export async function directoryFromPath(path: string): Promise<OpenedDirectoryRef> {
-  const fs = await import('@tauri-apps/plugin-fs');
-  const name = path.slice(Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\')) + 1);
-  return {
-    name,
-    location: path,
-    scan: () => scanTauri(fs, path),
-    resolveAsset: (rel) => resolveTauriAsset(fs, path, rel),
-    createFile: (rel, contents) => createTauriFile(fs, path, rel, contents),
-    trashFile: (rel) => trashTauriFile(path, rel),
-    writeAsset: (rel, bytes) => writeTauriAsset(fs, path, rel, bytes),
-  };
+  const [fs, { desktopDirectory }] = await Promise.all([import('@tauri-apps/plugin-fs'), import('./desktopFolder')]);
+  return desktopDirectory(fs, path);
 }
 
 /** Rebuild a directory ref from a remembered browser handle. The caller is
@@ -241,9 +262,9 @@ export function directoryFromHandle(dir: FileSystemDirectoryHandle): OpenedDirec
     location: dir.name,
     scan: () => scanHandles(dir, ''),
     resolveAsset: (rel) => resolveHandleAsset(dir, rel),
-    createFile: (rel, contents) => createHandleFile(dir, rel, contents),
-    trashFile: (rel) => trashHandleFile(dir, rel),
-    writeAsset: (rel, bytes) => writeHandleAsset(dir, rel, bytes),
+    createFile: (rel, contents) => withFolderLock(() => createHandleFile(dir, rel, contents)),
+    trashFile: (rel, expected) => withFolderLock(() => trashHandleFile(dir, rel, expected)),
+    writeAsset: (rel, bytes) => withFolderLock(async () => { await writeHandleFile(dir, rel, bytes); }),
   };
 }
 
@@ -262,9 +283,11 @@ export async function pickDirectory(defaultPath?: string): Promise<OpenedDirecto
     // difference between granting `<picked>/*` and `<picked>/**`. Without it a
     // vault scans its top level and then fails on every subfolder, because the
     // static capability grants carry no allow at all.
-    const picked = await open({ directory: true, recursive: true, defaultPath });
+    const remember = canRememberFolder();
+    const picked = await open({ directory: true, recursive: true, defaultPath, ...(!remember && { sessionOnly: true }) });
     if (typeof picked !== 'string') return null;
-    return { ...await directoryFromPath(picked), remember: { kind: 'path', path: picked } };
+    const ref = await directoryFromPath(picked);
+    return remember ? { ...ref, remember: { kind: 'path', path: picked } } : ref;
   }
 
   const picker = (window as unknown as {
@@ -303,27 +326,6 @@ async function scanHandles(
   return sortByPath(found);
 }
 
-type TauriFs = typeof import('@tauri-apps/plugin-fs');
-
-async function scanTauri(fs: TauriFs, root: string, prefix = ''): Promise<DirectoryEntry[]> {
-  const found: DirectoryEntry[] = [];
-  const base = prefix ? `${root}/${prefix.slice(0, -1)}` : root;
-  for (const entry of await fs.readDir(base)) {
-    // A proven directory, then a proven file. Anything else - a link, a
-    // socket, an entry the plugin could not stat - is not descended into and
-    // not listed.
-    if (entry.isDirectory === true) {
-      if (isSkippedDir(entry.name)) continue;
-      found.push(...await scanTauri(fs, root, `${prefix}${entry.name}/`));
-      continue;
-    }
-    if (!isScannableFile(entry)) continue;
-    const relPath = `${prefix}${entry.name}`;
-    found.push({ relPath, dir: prefix, ref: tauriFileRef(fs, `${root}/${relPath}`, relPath) });
-  }
-  return sortByPath(found);
-}
-
 /**
  * Alphabetical by path.
  *
@@ -333,19 +335,10 @@ async function scanTauri(fs: TauriFs, root: string, prefix = ''): Promise<Direct
  * folder opening instantly and a folder crawling. Ordering by recency belongs
  * with a lazily-populated mtime, not with a scan that blocks the first paint.
  */
-function sortByPath(entries: DirectoryEntry[]): DirectoryEntry[] {
+export function sortByPath(entries: DirectoryEntry[]): DirectoryEntry[] {
   return entries.sort((a, b) => a.relPath.localeCompare(b.relPath));
 }
 
-/**
- * Walk a relative path to a file and hand back something an `<img>` can load.
- *
- * The browser has no path lookup, so every segment is a `getDirectoryHandle`
- * hop. A missing segment throws, which is the normal "the note points at an
- * image that is not there" case and resolves to null rather than an error.
- *
- * The URL is a blob, which the caller owns and must revoke - see `useAssets`.
- */
 /**
  * True when a note-supplied relative path stays inside the opened folder.
  *
@@ -385,66 +378,6 @@ async function resolveHandleAsset(
   }
 }
 
-/** Desktop resolves through the asset protocol, which needs no read into JS -
- *  the webview streams the file itself. Requires `assetProtocol` in
- *  tauri.conf.json and the `protocol-asset` crate feature; without both, the
- *  URL resolves to nothing. */
-async function resolveTauriAsset(
-  fs: TauriFs,
-  root: string,
-  relPath: string,
-): Promise<string | null> {
-  if (!isContainedRelPath(relPath)) return null;
-  const full = `${root}/${relPath}`;
-  try {
-    if (!(await fs.exists(full))) return null;
-    if (await crossesLink(fs, root, relPath)) return null;
-  } catch {
-    return null;
-  }
-  const { convertFileSrc } = await import('@tauri-apps/api/core');
-  // One of the two places an asset address is made (the other is
-  // `resolveLoneTauriAsset`); the picture renderers load no other.
-  return issueAssetUrl(convertFileSrc(full));
-}
-
-/** A picture of a lone desktop file. `grant_file_picture` refuses all but a
- *  picture at or under the file's folder with no link on the way, and grants
- *  the asset scope that one file; the string test here only saves the call. */
-async function resolveLoneTauriAsset(file: string, relPath: string): Promise<string | null> {
-  if (!isContainedRelPath(relPath)) return null;
-  const { convertFileSrc, invoke } = await import('@tauri-apps/api/core');
-  let granted: string | null;
-  try {
-    granted = await invoke<string | null>('grant_file_picture', { path: file, picture: relPath });
-  } catch {
-    return null;
-  }
-  return granted ? issueAssetUrl(convertFileSrc(granted)) : null;
-}
-
-/**
- * Whether a path under `root` passes through a symbolic link. The string test
- * above refuses `..`, but a link needs no `..`: a folder holding
- * `assets -> /somewhere` showed whatever lay there, and the asset scope's deny
- * list sees the link's own path, not its target. `lstat` never follows the
- * last link, so each part of the path is asked on its own, as the scan asks
- * each entry (`isScannableFile`).
- */
-async function crossesLink(fs: TauriFs, root: string, relPath: string): Promise<boolean> {
-  let at = root;
-  for (const part of relPath.split(/[/\\]/).filter((p) => p && p !== '.')) {
-    at = `${at}/${part}`;
-    if (await isLink(fs, at)) return true;
-  }
-  return false;
-}
-
-/** Whether `path` itself is a symbolic link; `lstat` does not follow it. */
-async function isLink(fs: TauriFs, path: string): Promise<boolean> {
-  return (await fs.lstat(path)).isSymlink;
-}
-
 /** Where a deleted file goes. Matches what Obsidian does, so a vault shared
  *  between the two apps has one recycle bin rather than two. */
 const TRASH_DIR = '.trash';
@@ -456,47 +389,96 @@ async function ensureDir(root: FileSystemDirectoryHandle, parts: string[]): Prom
   return dir;
 }
 
-/** Whether `name` is taken in `dir`. Asking is the only way: the API has no
- *  existence check, so a `getFileHandle` that does NOT create is the probe and
- *  its NotFoundError is the answer. */
-async function handleExists(dir: FileSystemDirectoryHandle, name: string): Promise<boolean> {
+// Browser handles have no path or exclusive create. Use one origin-wide lock
+// even when different tabs got different handles for the same directory.
+let pendingChange = Promise.resolve();
+function withFolderLock<T>(change: () => Promise<T>): Promise<T> {
+  if (typeof navigator !== 'undefined' && navigator.locks) {
+    return navigator.locks.request('privacynotes-markdown-folder', change);
+  }
+  const run = pendingChange.then(change);
+  pendingChange = run.then(() => {}, () => {});
+  return run;
+}
+
+async function requireMissing(dir: FileSystemDirectoryHandle, name: string): Promise<void> {
   try {
     await dir.getFileHandle(name);
-    return true;
-  } catch {
-    return false;
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'NotFoundError') return;
+    throw err;
+  }
+  throw new FileExistsError(name);
+}
+
+// A browser create also opens existing files. Check again after grabbing the
+// writer, and never open a writer at all for an empty new note.
+async function createHandleEntry(
+  dir: FileSystemDirectoryHandle,
+  name: string,
+  payload: string | Uint8Array<ArrayBuffer>,
+): Promise<FileSystemFileHandle> {
+  await requireMissing(dir, name);
+  const handle = await dir.getFileHandle(name, { create: true });
+  await writeEmptyEntry(handle, payload);
+  return handle;
+}
+
+async function writeEmptyEntry(handle: FileSystemFileHandle, payload: string | Uint8Array<ArrayBuffer>) {
+  const name = handle.name;
+  if ((await handle.getFile()).size !== 0) throw new FileExistsError(name);
+  if (payload.length === 0) return;
+  const options = { keepExistingData: false, mode: 'exclusive' };
+  const writer = await handle.createWritable(options);
+  try {
+    await writer.write(payload);
+    if ((await handle.getFile()).size !== 0) throw new FileExistsError(name);
+    await writer.close();
+  } catch (err) {
+    await writer.abort().catch(() => {});
+    throw err;
   }
 }
 
-/**
- * Walk to `relPath`, creating missing directories, and write the payload.
- *
- * The single write body on this backend. A note is a string and an asset is
- * bytes, and that is the ONLY difference between the two - `createWritable`
- * takes either - so they share the walk, the mkdir and the swap-on-close
- * rather than being two copies that drift in how a directory gets created.
- *
- * `exclusive` refuses to touch an existing file. It is not the default because
- * an asset write is a write, but `createFile` promises create-or-fail and
- * `getFileHandle(name, { create: true })` OPENS an existing file rather than
- * failing, so the probe below is the only thing standing between a new note and
- * a truncated old one.
- */
+// A download does not tell us whether the copy was saved. Only a completed
+// write to a separate destination can release a conflicting draft.
+export async function saveMarkdownCopy(ref: OpenedFileRef, raw: string): Promise<boolean> {
+  const suggestedName = ref.name.replace(/(\.[^.]+)$/, ' 2$1');
+  if (detectPlatform() === 'desktop') {
+    const { saveDesktopCopy } = await import('./desktopFolder');
+    return saveDesktopCopy(ref, raw, suggestedName);
+  }
+  const picker = (window as unknown as {
+    showSaveFilePicker(opts: { suggestedName: string }): Promise<FileSystemFileHandle>;
+  }).showSaveFilePicker;
+  let copy: FileSystemFileHandle;
+  try {
+    copy = await picker.call(window, { suggestedName });
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'AbortError') return false;
+    throw err;
+  }
+  if (!ref.browserHandle || await copy.isSameEntry(ref.browserHandle)) throw new FileExistsError(copy.name);
+  await writeEmptyEntry(copy, raw);
+  return true;
+}
+
+export function requireVisiblePath(path: string) {
+  if (!isContainedRelPath(path) || path.split(/[/\\]/).some((part) => !part || part.startsWith('.'))) {
+    throw new Error('Invalid file path');
+  }
+}
+
 async function writeHandleFile(
   root: FileSystemDirectoryHandle,
   relPath: string,
   payload: string | Uint8Array<ArrayBuffer>,
-  { exclusive = false } = {},
 ): Promise<FileSystemFileHandle> {
+  requireVisiblePath(relPath);
   const parts = relPath.split('/').filter(Boolean);
   const name = parts.pop()!;
   const dir = await ensureDir(root, parts);
-  if (exclusive && await handleExists(dir, name)) throw new FileExistsError(relPath);
-  const handle = await dir.getFileHandle(name, { create: true });
-  const w = await handle.createWritable();
-  await w.write(payload);
-  await w.close();
-  return handle;
+  return createHandleEntry(dir, name, payload);
 }
 
 async function createHandleFile(
@@ -504,166 +486,45 @@ async function createHandleFile(
   relPath: string,
   contents: string,
 ): Promise<OpenedFileRef> {
-  return handleFileRef(await writeHandleFile(root, relPath, contents, { exclusive: true }), relPath);
+  return handleFileRef(await writeHandleFile(root, relPath, contents), relPath);
 }
 
-async function trashHandleFile(root: FileSystemDirectoryHandle, relPath: string): Promise<void> {
+async function trashHandleFile(root: FileSystemDirectoryHandle, relPath: string, expected?: FileSystemFileHandle): Promise<void> {
   const parts = relPath.split('/').filter(Boolean);
   const name = parts.pop()!;
   let dir = root;
   for (const part of parts) dir = await dir.getDirectoryHandle(part);
-  const original = await (await dir.getFileHandle(name)).getFile();
-  // Copy into .trash BEFORE removing the original, so a failure anywhere in
-  // here leaves the file where it was rather than nowhere at all.
+  const source = await dir.getFileHandle(name) as FileSystemFileHandle & {
+    move?(to: FileSystemDirectoryHandle, name: string): Promise<void>;
+  };
+  if (expected && !(await expected.isSameEntry(source))) throw new Error('file_changed');
   const trash = await ensureDir(root, [TRASH_DIR]);
-  const dest = await trash.getFileHandle(await freeName(trash, name), { create: true });
-  const w = await dest.createWritable();
-  await w.write(await original.arrayBuffer());
-  await w.close();
-  await dir.removeEntry(name);
-}
-
-/** A name not already taken in `dir`, suffixing ` 2`, ` 3`, ... before the
- *  extension, so trashing the same filename twice cannot overwrite the first
- *  one. Trashing only: a NEW note's name is the caller's to choose, which is
- *  why `createFile` rejects a taken one instead of renaming it. */
-async function freeName(dir: FileSystemDirectoryHandle, name: string): Promise<string> {
-  const dot = name.lastIndexOf('.');
-  const stem = dot > 0 ? name.slice(0, dot) : name;
-  const ext = dot > 0 ? name.slice(dot) : '';
-  for (let i = 1; i < 1000; i++) {
-    const candidate = i === 1 ? name : `${stem} ${i}${ext}`;
-    if (!await handleExists(dir, candidate)) return candidate;
-  }
-  return `${stem} ${Date.now()}${ext}`;
-}
-
-async function writeHandleAsset(
-  root: FileSystemDirectoryHandle,
-  relPath: string,
-  bytes: Uint8Array<ArrayBuffer>,
-): Promise<void> {
-  await writeHandleFile(root, relPath, bytes);
-}
-
-/**
- * Where a desktop write is staged: beside its target, so the rename never
- * crosses a file system. Never dot-prefixed, although that would hide it:
- * with `requireLiteralLeadingDot` on, the `<root>/**` a picked folder is
- * granted does not reach a name starting with a dot, so the write would be
- * refused. A double-clicked file is granted this name beside it
- * (`take_pending_opens` in src-tauri/src/opened_file.rs). The scan skips it because `pn-tmp` is no extension it
- * opens. One fixed name per target, because nothing here may delete a file:
- * a copy a crash leaves behind is overwritten and renamed away by that file's
- * next save.
- */
-function stagingPath(path: string): string {
-  return `${path}.pn-tmp`;
-}
-
-/** One desktop write per path at a time. Saves of a file share its staging
- *  path, and two writers in it at once would rename a mix of both over it. */
-const writesInFlight = new Map<string, Promise<void>>();
-
-/**
- * Replace a file's contents so that no failure leaves it cut short.
- *
- * The plugin's own write truncates its target and then writes, so a crash, a
- * kill or a full disk in between empties the person's file, which has no
- * server copy and no history. Staged and renamed over, the file holds its old
- * contents or its new ones and nothing between: a failed write or a failed
- * rename rejects with the target untouched. A rename replaces the file rather
- * than writing into it, so the permission bits are carried across by hand,
- * and a read-only file is refused the way an overwrite would have been.
- * A symbolic link is refused too: the rename would put a plain file where the
- * link was and leave its target unsaved. The scan never lists a link
- * (`isScannableFile`), so only a file opened by its path can be one.
- *
- * A file whose neighbours the scope does not cover is written in place, the
- * one write the ACL allows it. A file picked on its own (`pickFile`) is
- * granted as that single path, and the capability grants carry no static
- * allow, so its staging path is refused; a double-clicked file is
- * granted both, unless a dot-name on its path keeps the staging path out.
- * `exists` answers under the same scope, which makes it the probe.
- */
-function replaceTauriFile(
-  fs: TauriFs,
-  path: string,
-  payload: string | Uint8Array<ArrayBuffer>,
-): Promise<void> {
-  const run = (writesInFlight.get(path) ?? Promise.resolve()).then(async () => {
-    const info = await fs.stat(path).catch(() => null);
-    if (info?.readonly) throw new Error(`read_only: ${path}`);
-    if (await isLink(fs, path).catch(() => false)) throw new Error(`symlink: ${path}`);
-    const staging = stagingPath(path);
-    const beside = await fs.exists(staging).then(() => true, () => false);
-    const dest = beside ? staging : path;
-    const options = info?.mode == null ? undefined : { mode: info.mode & 0o777 };
-    if (typeof payload === 'string') await fs.writeTextFile(dest, payload, options);
-    else await fs.writeFile(dest, payload, options);
-    if (beside) await fs.rename(staging, path);
+  let canMove = typeof source.move === 'function';
+  await createNumbered(name, ' ', async (candidate) => {
+    await requireMissing(trash, candidate);
+    if (canMove) {
+      try {
+        await source.move!(trash, candidate);
+        return;
+      } catch (err) {
+        // Some browsers only implement move for origin-private storage.
+        if (!(err instanceof DOMException && err.name === 'NotSupportedError')) throw err;
+        canMove = false;
+      }
+    }
+    const original = new Uint8Array(await (await source.getFile()).arrayBuffer());
+    await createHandleEntry(trash, candidate, original);
+    // Reopen by name so an intervening replacement is visible even if the
+    // original handle still points at the detached file.
+    for (const [parent, leaf] of [[trash, candidate], [dir, name]] as const) {
+      const file = await (await parent.getFileHandle(leaf)).getFile();
+      if (file.size !== original.length || !sameBytes(original, new Uint8Array(await file.arrayBuffer()))) {
+        throw new Error('file_changed');
+      }
+    }
+    if (expected && !(await expected.isSameEntry(await dir.getFileHandle(name)))) throw new Error('file_changed');
+    await dir.removeEntry(name);
   });
-  const settled = run.then(() => {}, () => {});
-  writesInFlight.set(path, settled);
-  void settled.then(() => {
-    if (writesInFlight.get(path) === settled) writesInFlight.delete(path);
-  });
-  return run;
-}
-
-/**
- * The same single write body for the desktop backend, and the same reason: text
- * and bytes differ by one call, so they share the path join, the mkdir and the
- * staged replace.
- *
- * `exclusive` is `createFile`'s create-or-fail contract, checked against the
- * final path, because the write replaces whatever is there: without the check
- * a new note silently eats an existing file. An `exists` that cannot answer
- * rejects rather than writing: refusing costs the user a second attempt,
- * guessing costs them a file.
- */
-async function writeTauriFile(
-  fs: TauriFs,
-  root: string,
-  relPath: string,
-  payload: string | Uint8Array<ArrayBuffer>,
-  { exclusive = false } = {},
-): Promise<string> {
-  const full = `${root}/${relPath}`;
-  if (exclusive && await fs.exists(full)) throw new FileExistsError(relPath);
-  const dir = full.slice(0, full.lastIndexOf('/'));
-  await fs.mkdir(dir, { recursive: true }).catch(() => {});
-  await replaceTauriFile(fs, full, payload);
-  return full;
-}
-
-async function createTauriFile(
-  fs: TauriFs,
-  root: string,
-  relPath: string,
-  contents: string,
-): Promise<OpenedFileRef> {
-  const full = await writeTauriFile(fs, root, relPath, contents, { exclusive: true });
-  return tauriFileRef(fs, full, relPath);
-}
-
-async function trashTauriFile(root: string, relPath: string): Promise<void> {
-  // Moving a file into `<root>/.trash/` runs natively (markdown_trash.rs)
-  // rather than through `plugin-fs`: with `requireLiteralLeadingDot` on, the
-  // picked folder's `<root>/**` scope intentionally does not reach any dot-path
-  // inside it (keeping `.obsidian`, `.git`, etc. out of reach), so `fs.mkdir`
-  // and `fs.rename` to `.trash` are refused on Unix.
-  const { invoke } = await import('@tauri-apps/api/core');
-  await invoke('trash_markdown_file', { root, relPath });
-}
-
-async function writeTauriAsset(
-  fs: TauriFs,
-  root: string,
-  relPath: string,
-  bytes: Uint8Array<ArrayBuffer>,
-): Promise<void> {
-  await writeTauriFile(fs, root, relPath, bytes);
 }
 
 /* ── Backends ─────────────────────────────────────────────────────── */
@@ -681,10 +542,10 @@ const TEXT_READ_MAX_BYTES = 8 * 1024 * 1024;
  * over the original bytes (bug report 35). A file that throws here stays
  * listed and cannot be opened, so it is never written.
  */
-function decodeText(bytes: Uint8Array): string {
+export function decodeText(bytes: Uint8Array, preserveBom = false): string {
   if (bytes.byteLength > TEXT_READ_MAX_BYTES) throw new FileOpenError('tooLarge');
   try {
-    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+    return new TextDecoder('utf-8', { fatal: true, ignoreBOM: preserveBom }).decode(bytes);
   } catch {
     throw new FileOpenError('notText');
   }
@@ -699,9 +560,14 @@ export function isScopeRefusal(err: unknown): boolean {
 
 /** A refusal of our own, so the message can say which one. */
 class FileOpenError extends Error {
-  constructor(readonly reason: 'tooLarge' | 'notText') {
+  constructor(readonly reason: 'tooLarge' | 'notText' | 'backupTooLarge', readonly limit = TEXT_READ_MAX_BYTES) {
     super(reason);
   }
+}
+
+export function isMissingFile(err: unknown): boolean {
+  const message = err instanceof Error ? err.message : String(err ?? '');
+  return (err instanceof DOMException && err.name === 'NotFoundError') || /os error (2|3)\b|no such file/i.test(message);
 }
 
 /**
@@ -712,13 +578,14 @@ class FileOpenError extends Error {
  */
 export function openFailedText(t: TFunction, err: unknown): string {
   if (err instanceof FileOpenError) {
+    if (err.reason === 'backupTooLarge') return t('shell:markdown.openFailedBackupTooLarge', { limit: formatBytes(err.limit) });
     return err.reason === 'tooLarge'
-      ? t('shell:markdown.openFailedTooLarge', { limit: formatBytes(TEXT_READ_MAX_BYTES) })
+      ? t('shell:markdown.openFailedTooLarge', { limit: formatBytes(err.limit) })
       : t('shell:markdown.openFailedNotText');
   }
   const name = err instanceof DOMException ? err.name : '';
   const message = err instanceof Error ? err.message : String(err ?? '');
-  if (name === 'NotFoundError' || /os error 2\b|no such file/i.test(message)) {
+  if (isMissingFile(err)) {
     return t('shell:markdown.openFailedMissing');
   }
   if (
@@ -731,14 +598,18 @@ export function openFailedText(t: TFunction, err: unknown): string {
 }
 
 function handleFileRef(handle: FileSystemFileHandle, location: string): OpenedFileRef {
+  async function snapshot(preserveBom?: boolean) {
+    const file = await handle.getFile();
+    if (file.size > TEXT_READ_MAX_BYTES) throw new FileOpenError('tooLarge');
+    const raw = decodeText(new Uint8Array(await file.arrayBuffer()), preserveBom);
+    return { raw, stamp: { size: file.size, mtime: file.lastModified } };
+  }
   return {
     name: handle.name,
     location,
-    read: async () => {
-      const file = await handle.getFile();
-      if (file.size > TEXT_READ_MAX_BYTES) throw new FileOpenError('tooLarge');
-      return decodeText(new Uint8Array(await file.arrayBuffer()));
-    },
+    browserHandle: handle,
+    snapshot,
+    read: async (preserveBom) => (await snapshot(preserveBom)).raw,
     write: async (text) => {
       // `createWritable` writes to a swap file and swaps it in on close, so a
       // crash mid-write leaves the original intact rather than truncated.
@@ -757,42 +628,22 @@ function handleFileRef(handle: FileSystemFileHandle, location: string): OpenedFi
   };
 }
 
-function tauriFileRef(fs: TauriFs, path: string, location: string): OpenedFileRef {
-  const name = path.slice(Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\')) + 1);
-  return {
-    name,
-    location,
-    read: async () => {
-      // One native read checks the opened handle is a regular file and stops
-      // one byte past the limit (opened_file.rs). A stat and then a read let
-      // a link to `/dev/zero`, a pipe or a Linux `/proc` file (regular, size
-      // 0) read without end, and the file could change between the two
-      // (beta issue 168). A link to an ordinary file still opens.
-      const { invoke } = await import('@tauri-apps/api/core');
-      let bytes: ArrayBuffer;
-      try {
-        bytes = await invoke<ArrayBuffer>('read_opened_file', { path, max: TEXT_READ_MAX_BYTES });
-      } catch (err) {
-        if (err === 'notText' || err === 'tooLarge') throw new FileOpenError(err);
-        throw err;
-      }
-      return decodeText(new Uint8Array(bytes));
-    },
-    write: (text) => replaceTauriFile(fs, path, text),
-    stamp: async () => {
-      try {
-        const s = await fs.stat(path);
-        // `mtime` is a Date or null depending on what the platform reports.
-        // Falling back to 0 would make every stamp compare equal, silently
-        // disabling the clobber guard, so an unknown mtime returns null and
-        // lets the caller decide.
-        const mtime = s.mtime ? s.mtime.getTime() : null;
-        return mtime === null ? null : { size: s.size, mtime };
-      } catch {
-        return null;
-      }
-    },
-  };
+export function desktopName(path: string): string {
+  return path.slice(Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\')) + 1);
+}
+
+// One native read checks the opened handle and caps the bytes even if
+// the file grows or reports a false size between stat and read.
+export async function readDesktopBytes(path: string, kind: 'text' | number): Promise<ArrayBuffer> {
+  const max = kind === 'text' ? TEXT_READ_MAX_BYTES : kind;
+  const { invoke } = await import('@tauri-apps/api/core');
+  try {
+    return await invoke<ArrayBuffer>('read_opened_file', { path, max });
+  } catch (err) {
+    if (err === 'tooLarge' && /\.pnbackupz?$/i.test(path)) throw new FileOpenError('backupTooLarge', max);
+    if (err === 'tooLarge' || (err === 'notText' && kind === 'text')) throw new FileOpenError(err, max);
+    throw err;
+  }
 }
 
 /**
@@ -811,14 +662,4 @@ function tauriFileRef(fs: TauriFs, path: string, location: string): OpenedFileRe
  */
 export function hasRealPath(): boolean {
   return detectPlatform() === 'desktop';
-}
-
-/** True when the two fingerprints describe the same file contents.
- *
- *  A null on either side means "cannot tell", and cannot-tell is treated as
- *  CHANGED. That is the safe direction: refusing to write costs the user a
- *  click, writing over an edit we failed to notice costs them their work. */
-export function stampsMatch(a: FileStamp | null, b: FileStamp | null): boolean {
-  if (!a || !b) return false;
-  return a.size === b.size && a.mtime === b.mtime;
 }

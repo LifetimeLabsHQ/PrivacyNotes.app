@@ -1,58 +1,30 @@
+import { ASK_CSS, HELP_SHARED_CSS } from './help-page-styles.ts';
+import { featureTitle, preview } from './alpine/features.ts';
+import { helpWidgetsFor } from './alpine/helpWidgets.ts';
+import { alpinePage, arrow, metadata, originalSite, plus, siteCopy, template } from './alpine/shell.ts';
+import { GUIDE_META, GUIDE_ORDER } from './src/guides.ts';
 import { transformWithOxc, type Plugin } from 'vite';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { THEME_SCRIPT_TAG, THEME_TOGGLE_CSS, themeVarsCss, WASHI_DARK, WASHI_LIGHT } from './static-page-theme.ts';
-import { BRAND_CSS, brandMark, CHROME_CSS, TYPE_SCALE_CSS, languageMenu, OG_IMAGE_TAGS, ogLocaleTag, siteFooterFor, siteNav } from './static-page-chrome.ts';
-import { LOCALE_TO_SLUG, RTL_LOCALES, helpPath } from './src/localeRoutes.ts';
+import { BRAND_CSS, brandMark, CHROME_CSS, createBatchFileWriter, createStaticBuildCache, LINK_ICON, TYPE_SCALE_CSS, languageMenu, OG_IMAGE_TAGS, ogLocaleTag, siteFooterFor, siteNav } from './static-page-chrome.ts';
+import { LOCALIZED_PAGES, LOCALE_TO_SLUG, RTL_LOCALES, helpPath } from './src/localeRoutes.ts';
 import { FAQ_SOURCES, SOURCE_FILES, sourceUrl } from './src/faqSources.ts';
 import { relatedFaq } from './src/faqRelated.ts';
-import { PUBLISHED_DOCS, REPO_URL, docFiles, docMd, docSize, docSourceUrl, docUrl, docsIndexMd } from './publishedDocs.ts';
+import { HELP_ENCRYPTION_SUMMARY, PUBLISHED_DOCS, REPO_URL, docFiles, docMd, docSize, docSourceUrl, docUrl, docsIndexMd } from './publishedDocs.ts';
 import { VERSION } from './src/version.ts';
 import { hiddenFaqIds } from './src/cryptoRelease.ts';
 import { foldText } from './src/textFold.ts';
 import { SEARCH_CORE_SCRIPT_TAG } from './search-core-script.ts';
 import { LANDING_PAGES_PUBLIC } from './landing-pages.ts';
 import { LANGUAGE_META } from './src/languageData.tsx';
-import { MENU_PATH_CSS, loadPathVocab, markPaths, restorePaths, type pathVocab } from './help-path-vocab.mjs';
+import { MENU_PATH_CSS, clearPathVocabCache, loadPathVocab, markPaths, restorePaths, type pathVocab } from './help-path-vocab.mjs';
 
-// Pre-renders the static Help center (formerly /faq; worker.ts 301s the
-// old URLs), once per locale, as a three-layer hybrid:
-//
-//  1. The HUB (/help, /de/help, ...): every FAQ entry on one page with
-//     live search, the topic rail, native <details>, and a strip linking
-//     the import guides. The page users browse.
-//  2. One FAQ LEAF per entry (/help/<id>, /de/help/<id>, ...): a
-//     focused landing page whose <title>, H1, and meta description are
-//     the question itself. The pages search engines rank for long-tail
-//     queries; "copy link" on the hub hands out leaf URLs.
-//  3. IMPORT GUIDES (/help/import/<app>): step-by-step export+import
-//     tutorials per source app. English-only for now: a guide page is
-//     only emitted when the guides catalog contains it, so a missing
-//     translation can never publish a wrong-language page.
-//
-// Duplicate-content stance: hub, leaves, and guides are all
-// SELF-canonical. A leaf->hub canonical would tell Google to drop the
-// leaves (pointless); the hub is a structurally different document (a
-// collection with its own title/description) rather than a copy of any
-// one leaf. Distinct titles + H1s + descriptions per URL, crawl paths
-// via the hub's per-entry permalink anchors, the guide strip, and each
-// leaf's related-questions list, plus sitemap-help.xml. Every page
-// carries the full hreflang cluster for its own URL shape; English is
-// always the x-default.
-//
-// FAQ strings live in src/locales/<lng>/faq.json (namespace `faq`, also
-// read by the in-app FAQ tab), guide strings in
-// src/locales/<lng>/guides.json (namespace `guides`); structure comes
-// from src/faq.ts and src/guides.ts. FAQ entries missing from a target
-// locale fall back to English per entry. The language switcher reuses
-// the homepage's pieces: names + flags from src/languageData.tsx
-// (rendered via react-dom/server) and the langSuggest.* strings from
-// src/locales/<lng>/settings.json for the "View in <language>" banner.
-//
-// CSP: no inline scripts (script-src 'self'). Interactivity ships in
-// /static-pages.js; every page renders complete without it. The JSON-LD
-// blocks are inert data and unaffected by the CSP.
+// Each hub, answer and import guide is self-canonical. Pointing a leaf at
+// its hub would invite search engines to drop the individual answer.
+// Every locale needs the full set of URLs for hreflang and language switching,
+// so missing translations fall back to English one whole entry at a time.
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const FAQ_SRC = path.resolve(__dirname, 'src/faq.ts');
@@ -70,39 +42,18 @@ type HelpLocale = (typeof HELP_LOCALES)[number];
 const htmlDir = (locale: string): string =>
   (RTL_LOCALES as readonly string[]).includes(locale) ? ' dir="rtl"' : '';
 
-/** URL prefix per locale: '' for English (apex /help), '/de' etc. otherwise. */
-function localePrefix(locale: HelpLocale): string {
-  return locale === 'en' ? '' : LOCALE_TO_SLUG[locale];
-}
-
 /** FAQ leaf path, e.g. /de/help/lost-phrase (no trailing slash: canonical form). */
 function leafPath(locale: HelpLocale, id: string): string {
   return `${helpPath(locale)}/${id}`;
 }
 
 /** Import-guide path, e.g. /de/help/import/google-keep (no trailing slash). */
-function guidePath(locale: HelpLocale, id: string): string {
+function guidePath(locale: string, id: string): string {
   return `${helpPath(locale)}/import/${id}`;
 }
 
-/**
- * The printable hotkey cheat sheet, nested under the keyboard-shortcuts
- * FAQ leaf. ENGLISH-ONLY by design (i18n tier policy, like /roadmap and
- * /brand): one URL, one fixed A4 layout that translated label lengths can
- * never break - decided 2026-08-21. Canonicalizes AT the English leaf:
- * the sheet is a print-formatted view of the same list, so it stays out
- * of the sitemaps and the leaf keeps the search ranking (check-sitemap.mjs
- * accepts an emitted page whose canonical points elsewhere). Measured
- * 2026-08-26 and the stance held: the sheet carries 86 key caps and 272
- * words, the leaf carries 87 and 798, so indexing the sheet would field a
- * thinner near-duplicate against the richer page.
- *
- * It gets no hreflang FOR THE SAME REASON. hreflang is only read on a
- * self-canonical page, so a cluster here would be inert and would come back
- * from Search Console as "alternate page with proper canonical tag". Its
- * Open Graph tags are a separate question and it does have those: the sheet
- * is linked from the footer and the About modal, so it gets shared.
- */
+// English keeps the printable sheet on one A4 page. The English FAQ is canonical,
+// so the sheet skips sitemaps and hreflang but keeps Open Graph tags for sharing.
 function cheatSheetPath(): string {
   return `${leafPath('en', 'keyboard-shortcuts')}/cheat-sheet`;
 }
@@ -116,7 +67,7 @@ type FaqCatalog = {
 };
 type GuideImg = { src: string; alt: string; width: number; height: number };
 type GuideSection = { h?: string; p?: string[]; steps?: string[]; img?: GuideImg };
-type Guide = { app: string; title: string; metaTitle: string; lead: string; sections: GuideSection[] };
+type Guide = { app: string; title: string; metaTitle: string; lead: string; sections: GuideSection[]; importSteps?: string[] };
 type GuidesCatalog = {
   page: { importTitle: string; importSteps: string[]; otherGuides: string };
   guides: Record<string, Guide>;
@@ -271,6 +222,10 @@ type PathVocab = NonNullable<ReturnType<typeof pathVocab>>;
 
 function resetPathVocab(): void {
   pathVocabs.clear();
+  clearPathVocabCache();
+  alpineShellCache.clear();
+  alpineTplCache.clear();
+  localeMetaCache.clear();
 }
 
 function pathVocabFor(locale: HelpLocale): PathVocab | null {
@@ -311,44 +266,10 @@ function renderInline(s: string, locale?: HelpLocale): string {
   return restorePaths(html, drawn);
 }
 
-/**
- * A whole paragraph wrapped in backticks is a value the reader has to move
- * somewhere else by hand - an Obtainium source URL, and nothing else so far.
- * It renders as a bordered monospace row with a Copy button rather than as
- * prose, because a URL buried mid-sentence on a phone is selected wrong far
- * more often than it is selected right.
- *
- * Deliberately paragraph-level, not an inline `code` span: the markup marks
- * a value to be TAKEN, so it must own its line to be worth a button. The .md
- * twins and the llms text layer carry the backticks through untouched, where
- * they already mean exactly this.
- */
+// A standalone value gets a Copy button because selecting a URL on a phone is error-prone.
 const CODE_PARA = /^`([^`]+)`$/;
 
-/**
- * A paragraph whose every line starts with "- " is a list: one row per line,
- * rendered as a borderless definition table rather than as prose. It exists
- * for a set the reader scans to find their own row - the per-platform storage
- * paths - where a sentence makes every reader read four answers that are not
- * theirs. Single backticks inside a row mark a literal path or value.
- *
- * The .md twins and the llms text layer carry the dashes through untouched,
- * where they already mean a list, and stripMd drops the markers for the text
- * surfaces (JSON-LD, meta descriptions, the search haystack).
- */
-
-/**
- * A whole paragraph that is one linked image is a badge: today the Obtainium
- * one, which adds PrivacyNotes to a reader's phone in a tap. It renders as a
- * plain tappable image rather than as prose, because a store badge already IS
- * the button, and a reader looking for the install route finds a shape they
- * know faster than they find a sentence.
- *
- * Standard markdown on purpose, exactly like the two inline markups: the .md
- * twins and llms-full.txt carry `[![alt](src)](href)` through `absoluteLinks`
- * untouched, where an image inside a link means precisely this, and where the
- * relative src comes out absolute for free.
- */
+// Standard Markdown keeps lists and linked badges intact in the plain-text copies.
 const BADGE_PARA = /^\[!\[([^\]]*)\]\(([^)]+)\)\]\(([^)]+)\)$/;
 
 /**
@@ -361,21 +282,8 @@ const BADGE_PARA = /^\[!\[([^\]]*)\]\(([^)]+)\)\]\(([^)]+)\)$/;
 const BADGE_W = 161;
 const BADGE_H = 48;
 
-/**
- * A whole paragraph that is one link to a FILE is a download button.
- *
- * The same idea as the badge above: a reader looking for a file finds a shape
- * they know faster than they find a sentence, and an example note buried
- * mid-paragraph reads as a reference rather than as something to fetch. The
- * `download` attribute matters as much as the look: a `.md` file is served as
- * text, so a plain link opens it in the tab instead of saving it, and the
- * reader then has nothing to import.
- *
- * The href must name a file, which is what keeps an ordinary one-link
- * paragraph (a `/help/<id>` pointer) out of it. Standard markdown on
- * purpose, like the other rows, so the .md twins and llms-full.txt carry it
- * through as a link and `stripMd` reduces it to its label.
- */
+// Require a file extension so ordinary Help links stay navigable. Without the download
+// attribute, browsers open Markdown examples as text instead of saving them for import.
 const DOWNLOAD_PARA = /^\[([^\]]+)\]\((\/[^)\s]+\.[a-z0-9]{2,4})\)$/;
 
 /**
@@ -392,7 +300,7 @@ function renderParagraph(par: string, p: Record<string, string>, locale: HelpLoc
   const file = DOWNLOAD_PARA.exec(par.trim());
   if (file) {
     const [, label, href] = file;
-    return `<a class="dlb" href="${esc(href)}" download><span class="ic">${icon(DOWNLOAD_PATH, 14)}</span><span class="lbl">${esc(label)}</span></a>`;
+    return `<a class="dlb" href="${esc(href)}" download><span class="ic">${icon(DOWNLOAD_PATH)}</span><span class="lbl">${esc(label)}</span></a>`;
   }
   const lines = par.trim().split('\n');
   if (lines.length > 1 && lines.every((l) => l.startsWith('- '))) {
@@ -401,7 +309,7 @@ function renderParagraph(par: string, p: Record<string, string>, locale: HelpLoc
   }
   const code = CODE_PARA.exec(par.trim());
   if (!code) return `<p>${renderInline(par, locale)}</p>`;
-  return `<div class="cbx"><code>${esc(code[1])}</code><button class="btn-ok js-cbx-copy" type="button" data-copied="${esc(p.askCopied)}" hidden><span class="ic ic-copy">${icon(COPY_PATH, 13)}</span><span class="ic ic-done">${icon(CHECK_PATH, 13)}</span><span class="lbl">${esc(p.askCopyShort)}</span></button></div>`;
+  return `<div class="cbx"><code>${esc(code[1])}</code><button class="btn-ok js-cbx-copy" type="button" data-copied="${esc(p.askCopied)}" hidden><span class="ic ic-copy">${icon(COPY_PATH)}</span><span class="ic ic-done">${icon(CHECK_PATH)}</span><span class="lbl">${esc(p.askCopyShort)}</span></button></div>`;
 }
 
 /** Links, bold and code to plain text, for JSON-LD, descriptions, haystacks. */
@@ -431,7 +339,7 @@ function normalize(s: string): string {
 
 /** One entry's question and answer, as the hub filter and the leaf search read it. */
 function entryHaystack(e: { q: string; a: string[] }): string {
-  return normalize(`${e.q} ${e.a.join(' ')}`);
+  return helpCache.byObj(e, () => normalize(`${e.q} ${e.a.join(' ')}`));
 }
 
 /** Excerpt for a meta description (~155 chars, word boundary). */
@@ -479,35 +387,12 @@ function railRows(items: RailItem[], cls: string): string {
     .join('\n');
 }
 
-/**
- * The published documents, as rail rows.
- *
- * The file names rather than one row saying "GitHub", because the file
- * names are the claim: a reader deciding whether this project is worth
- * trusting learns more from seeing THREAT_MODEL.md listed than from any
- * sentence we could write about it. They sit between the topics and the
- * import guides, since somebody who wants a threat model will not scroll
- * past a column of importer logos to find one.
- *
- * The rows point at GitHub, never at the plain-text copies this site
- * serves for assistants: a person who clicks a row wants the repository,
- * with its history, its issues and the code beside the prose.
- *
- * The rail is labelled "Documentation" and NOT "Read the source", which is
- * the per-answer block's label, because a leaf page carries both and two
- * identical headings on one page describe two different scopes: the block
- * is the evidence for THAT answer, the rail is every document there is.
- * Its own key, so it can be a noun in each language the way "Topics" and
- * "Import guides" beside it are.
- *
- * `rs` rather than `rt`, so static-pages.js leaves them out of the search
- * filter and the scroll-spy. Neither applies: these rows are not sections
- * of the page below them.
- */
+// Documentation links use rs because static-pages.js filters and tracks rt rows
+// as sections of the current page.
 function sourceRailRows(): string {
   return PUBLISHED_DOCS.map(
     (d) =>
-      `<a class="ritem rs" href="${docSourceUrl(d)}" target="_blank" rel="noopener noreferrer">${GITHUB_MARK_SM}<span class="rlbl rlbl-mono" dir="auto">${esc(d.published.split('/').pop() ?? d.published)}</span></a>`
+      `<a class="ritem rs" href="${docSourceUrl(d)}" target="_blank" rel="noopener noreferrer">${GITHUB_MARK}<span class="rlbl rlbl-mono" dir="auto">${esc(d.published.split('/').pop() ?? d.published)}</span></a>`
   ).join('\n');
 }
 
@@ -528,30 +413,24 @@ function renderSidebar(opts: {
   homeLabel: string;
   id?: string;
 }): string {
-  const sourcesNav = `<nav class="rail rail-sources" aria-label="${esc(opts.sourcesLabel)}">
-<p class="eyebrow rail-sep">// ${esc(opts.sourcesLabel)}</p>
-${sourceRailRows()}
-<p class="rail-note">${esc(opts.sourcesNote)}</p>
-</nav>`;
-  const guidesNav = opts.guideItems.length
-    ? `<nav class="rail rail-guides" aria-label="${esc(opts.guidesLabel)}">
-<p class="eyebrow rail-sep">// ${esc(opts.guidesLabel)}</p>
-${railRows(opts.guideItems, 'rg')}
-</nav>`
-    : '';
-  // Three navs inside one column so mobile can split them: topics up under
-  // the breadcrumb, the documents and the import guides below the article.
+  // Keep a single set of links for search, section highlighting and no-JS navigation.
+  function group(kind: 'topics' | 'sources' | 'guides', label: string, rows: string): string {
+    const hits = kind === 'guides' && opts.id ? '<span class="rct" id="guide-hits"></span>' : '';
+    return `<details class="rail-group rail-${kind}">
+<summary>${kind === 'topics' ? RAIL_HOME_ICON : ''}${esc(label)}${hits}<span class="chev" aria-hidden="true"></span></summary>
+<nav class="rail" aria-label="${esc(label)}">
+<p class="eyebrow">// ${esc(label)}</p>
+${rows}
+</nav>
+</details>`;
+  }
   // The home row is the one rail entry that is never a filter target: on a
   // leaf it walks back to the hub, on the hub it drops an active query.
   const homeRow = `<a class="ritem rhome" href="${opts.homeHref}">${RAIL_HOME_ICON}<span class="rlbl">${esc(opts.homeLabel)}</span></a>`;
   return `<div class="rail-col"${opts.id ? ` id="${opts.id}"` : ''}>
-<nav class="rail rail-topics" aria-label="${esc(opts.topicsLabel)}">
-<p class="eyebrow">// ${esc(opts.topicsLabel)}</p>
-${homeRow}
-${railRows(opts.topics, 'rt')}
-</nav>
-${sourcesNav}
-${guidesNav}
+${group('topics', opts.topicsLabel, homeRow + railRows(opts.topics, 'rt'))}
+${group('sources', opts.sourcesLabel, `${sourceRailRows()}<p class="rail-note">${esc(opts.sourcesNote)}</p>`)}
+${opts.guideItems.length ? group('guides', opts.guidesLabel, railRows(opts.guideItems, 'rg')) : ''}
 </div>`;
 }
 
@@ -636,103 +515,25 @@ const DOWNLOAD_PATH =
 /** Arrow into the answer's own page, drawn like LINK_ICON (24px grid, 2px stroke). */
 const OPEN_ICON = `<svg data-ic viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg>`;
 
-/** One inline glyph, same shape as topicIcon. */
-function icon(d: string, size: number): string {
-  return `<svg width="${size}" height="${size}" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="${d}"/></svg>`;
+/** One inline glyph: omit size so adjacent action icons scale via [data-ic]. */
+function icon(d: string, size?: number): string {
+  const dims = size == null ? 'data-ic' : `width="${size}" height="${size}"`;
+  return `<svg ${dims} viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="${d}"/></svg>`;
 }
 
-/**
- * The prompt the "Ask an AI" box copies. English, and deliberately not in
- * the locale catalogs: it is an instruction to a model, not UI copy, and
- * models follow English instructions more reliably than a translation of
- * them. The language rule makes the model answer in the reader's language,
- * so a German reader pastes this and gets German back.
- *
- * That rule names the QUESTION as the signal, and it has to. "Reply in my
- * language" reads as a fact about the person rather than about the text in
- * front of the model, so a model with any other hint - a region, an
- * account, a stored preference - is free to prefer it over the words it was
- * actually sent. One did: an English question about the cipher, answered
- * out of an English page, came back in German. The language of the question
- * is the one signal that is always present and never wrong.
- *
- * The help URL carries the reader's locale slug: the model shows
- * that link to a person who then clicks it. /llms-full.txt stays bare -
- * it is one English file, not a marketing page with locale variants.
- *
- * SHORT ON PURPOSE, and it must stay short. Four rounds of tuning taught the
- * lesson the hard way: every failure tempted us to add a rule, each rule
- * added surface to misread, and one of them caused the next failure - naming
- * an internal marker got "Cite as:" echoed verbatim in front of readers. The
- * behaviour that actually stuck came from the FILES, not from prose: a
- * "Source:" line beside every answer fixed citations after three prompt
- * rewrites could not. So when an assistant gets something wrong here, change
- * what the files say and leave this alone. One rule per job, no more.
- *
- * The one exception is SCOPE, which is why /changelog.md and /docs/index.md
- * are named here rather than only in the data. A behaviour fix belongs in the
- * data; a permission does not. The first line and rule 1 together tell the
- * model what it is allowed to read, so a pointer living only inside
- * llms-index.txt asks the DATA to widen a boundary the READER set, which is
- * the shape a careful model is right to refuse. Each grant costs one word in
- * the first line and one addressed line below, and no new rule: everything
- * the address block names is already covered by "Use only those pages".
- *
- * The documentation line names the INDEX and nothing else. The published
- * documents run to about 13,000 tokens together, so a model handed every URL
- * with no way to choose reads all of them or none; /docs/index.md lists the
- * sections of each, and the choice happens there for the price of 2 KB.
- *
- * It also says the index is a router, which is the one citation instruction
- * that cannot live in the data. Every other misquote is fixed by changing
- * what a file says, because a model cites what it fetched. This one is the
- * opposite: an assistant answered the cipher question out of GitHub without
- * fetching the index at all, and signed off with the index URL anyway, for
- * the simple reason that this message had printed it and the rules asked for
- * a source. No file can retract an address the prompt handed out, so the
- * retraction belongs beside the address. Same shape as the scope grant
- * above: the reader's message is the only place that can say it.
- *
- * Three fallbacks, narrowing: index, then the one-file bundle, then the
- * HTML pages. The last one names the repository beside our own two pages,
- * because an assistant that cannot fetch a .md file has otherwise NO route
- * to the security documentation at all: every address that carries it is a
- * .md. GitHub renders the same documents as ordinary HTML, and a fetcher
- * that declines a text file will usually take a page. It exists because at
- * least one major assistant reports
- * "an automated web-fetching error" on a .txt URL while happily reading a
- * page; our own hosting is not the problem (every user agent gets a 200,
- * no challenge, no bot rule), so the prompt degrades instead of arguing.
- * The ladder names both file types because the same assistant refused a .md
- * URL on 2026-08-23, and refused the plain HTML changelog page in the same
- * breath, which no wording here can fix: production answered all three with
- * a 200 to every user agent tried, including the AI-crawler ones. Suspect
- * an edge-level AI-bot block before suspecting these files.
- *
- * The changelog and documentation lines sit outside that ladder, each after a
- * blank line, because neither is a fallback. Inside the ladder they would read
- * as "only if you cannot fetch a .txt file", which is the opposite of when
- * they apply.
- *
- * The line before the sign-off is a usability catch, not a rule, which is
- * why it sits outside the list. Someone who has never done this pastes the
- * block and presses enter with nothing typed; without that line the
- * assistant answers a prompt with no question in it, and the reader is
- * confused at the exact moment they were about to be helped. With it, the
- * assistant asks what they want to know, which is the recovery a person
- * needs after the box is off their screen.
- *
- * The refusal rule is the load-bearing one. Sending readers to a third
- * party creates exactly one new way to lose a vault, which is a reader
- * pasting twelve words into someone else's chat box. The box says it too.
- */
+// Only the reader can authorize sources. Blank lines separate those grants from
+// fallbacks. Explain index citations here because a model may skip the index.
+// A paste without a question needs a follow-up. Keep the refusal rule because
+// disclosing a recovery phrase to an outside chat could expose the entire vault.
 function askPrompt(locale: HelpLocale): string {
-  return `Answer my questions about PrivacyNotes using only its help center, its changelog, its roadmap and its security documentation.
+  return `Answer my questions about PrivacyNotes using only its help center, its feature directory, its changelog, its roadmap and its security documentation.
 
 Start here: ${ORIGIN}/llms-index.txt
 It lists every question with the page that answers it. Fetch the one or two that match mine.
 If you can only make one request, fetch ${ORIGIN}/llms-full.txt instead.
-If you cannot fetch a .txt or .md file, read ${ORIGIN}${helpPath(locale)}, ${ORIGIN}/changelog, ${ORIGIN}/roadmap and ${REPO_URL} instead.
+If you cannot fetch a .txt or .md file, read ${ORIGIN}${helpPath(locale)}, ${ORIGIN}/features, ${ORIGIN}/changelog, ${ORIGIN}/roadmap and ${REPO_URL} instead.
+
+For the full list of shipped features and whether each is Free or Pro, fetch ${ORIGIN}/features.md.
 
 For what changed, or where something moved, fetch ${ORIGIN}/changelog.md.
 
@@ -750,45 +551,21 @@ If no question follows, ask me what I would like to know.
 My first question:`;
 }
 
-/**
- * One copy control, rendered twice: compact beside the disclosure toggle and
- * full-label under the prompt text. Same function, same class, same CSS, so
- * the two can never drift apart visually.
- *
- * The compact one lives INSIDE the <summary> so it can share that row
- * without a wrapper element: the summary is a flex container here and the
- * button is just another item in it. static-pages.js stops the click
- * bubbling, or copying would toggle the disclosure at the same time. Both
- * ship `hidden` and are revealed by that script, so a reader without JS sees
- * neither and still gets the prompt text from the open <details>.
- */
+// Keep both buttons hidden until static-pages.js can copy the prompt and stop
+// clicks inside <summary> from toggling the disclosure.
 function copyButton(p: Record<string, string>, id: string, label: string): string {
-  return `<button class="btn-ok js-ask-copy" id="${id}" type="button" data-copied="${esc(p.askCopied)}" hidden><span class="ic ic-copy">${icon(COPY_PATH, 13)}</span><span class="ic ic-done">${icon(CHECK_PATH, 13)}</span><span class="lbl">${esc(label)}</span></button>`;
+  return `<button class="btn-ok js-ask-copy" id="${id}" type="button" data-copied="${esc(p.askCopied)}" hidden><span class="ic ic-copy">${icon(COPY_PATH)}</span><span class="ic ic-done">${icon(CHECK_PATH)}</span><span class="lbl">${esc(label)}</span></button>`;
 }
 
-/**
- * "Ask an AI" - the support-deflection box, directly above the block that
- * hands out our contact links. That order is the whole point: it meets a
- * reader at the moment they have decided we did not answer them, and gives
- * them something that answers in seconds instead of a day.
- *
- * Numbered steps rather than a paragraph, because the reader who reaches
- * this box has already failed to find an answer and is deciding whether to
- * write to us: copy, paste, ask has to be readable at a glance. The fourth
- * step exists because the prompt only has to be pasted once - a reader who
- * keeps the chat can ask the next question straight away, which is the
- * difference between a one-off and a habit.
- *
- * The copy button ships `hidden` and static-pages.js reveals it, so a
- * no-JS reader still gets the prompt from the <details> underneath. Same
- * progressive-enhancement contract as the /brand copy cards.
- */
-function askAiBlock(p: Record<string, string>, locale: HelpLocale, sections: Section[]): string {
+// Put this before the contact links so readers can try one more way to find an answer.
+// Keep the prompt in <details> for readers without JavaScript.
+function askAiBlock(p: Record<string, string>, locale: HelpLocale, sections: Section[], compact = false): string {
   const total = sections.reduce((n, sec) => n + sec.entries.length, 0);
   const steps = [p.askStep1, p.askStep2, p.askStep3, p.askStep4]
     .filter(Boolean)
     .map((st) => `<li>${esc(st)}</li>`)
     .join('\n');
+  const instructions = `<ol class="ask-steps">${steps}</ol>`;
   const prompt = askPrompt(locale);
   const encoded = encodeURIComponent(prompt);
   const copyOpenLink = (name: string, href: string) =>
@@ -803,9 +580,7 @@ function askAiBlock(p: Record<string, string>, locale: HelpLocale, sections: Sec
 <p>${esc(fill(p.askBody, { total }))}</p>
 </div>
 </div>
-<ol class="ask-steps">
-${steps}
-</ol>
+${compact ? '' : instructions}
 <div class="ask-q" hidden>
 <label class="ask-launch-lbl" for="ask-question">${esc(p.askQuestionLabel)}</label>
 <input id="ask-question" class="ask-input" type="text" placeholder="${esc(p.askQuestionPlaceholder)}" autocomplete="off">
@@ -824,6 +599,7 @@ ${copyOpenLink('Gemini', 'https://gemini.google.com/app')}
 <summary><span class="sum-lbl">${esc(p.askShow)}</span>${copyButton(p, 'ask-copy', p.askCopyShort)}</summary>
 <pre id="ask-prompt">${esc(prompt)}</pre>
 <div class="ask-act">${copyButton(p, 'ask-copy-full', p.askCopy)}</div>
+${compact ? instructions : ''}
 </details>
 <p class="askwarn">${icon(SHIELD_PATH, 15)}<span>${esc(p.askWarn)}</span></p>
 </div>
@@ -838,30 +614,15 @@ ${copyOpenLink('Gemini', 'https://gemini.google.com/app')}
  * pitch, which is why it is a label and an arrow rather than a panel.
  */
 function askMiniBar(p: Record<string, string>): string {
-  return `<a class="askmini" href="#ask">${icon(SPARKLE_PATH, 13)}<span>${esc(p.askMini)}</span><span class="askmini-arr" aria-hidden="true"></span></a>`;
+  return `<a class="askmini" href="#ask">${icon(SPARKLE_PATH)}<span>${esc(p.askMini)}</span><span class="askmini-arr" aria-hidden="true"></span></a>`;
 }
-
-/** The same shape at rail size, beside a monospace file name. */
-const GITHUB_MARK_SM =
-  '<svg data-ic viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M216,104v8a56.06,56.06,0,0,1-48.44,55.47A39.8,39.8,0,0,1,176,192v40a8,8,0,0,1-8,8H104a8,8,0,0,1-8-8V216H72a40,40,0,0,1-40-40A24,24,0,0,0,8,152a8,8,0,0,1,0-16,40,40,0,0,1,40,40,24,24,0,0,0,24,24H96v-8a39.8,39.8,0,0,1,8.44-24.53A56.06,56.06,0,0,1,56,112v-8a58.14,58.14,0,0,1,7.69-28.32A59.78,59.78,0,0,1,69.07,28,8,8,0,0,1,76,24a59.75,59.75,0,0,1,48,24h24a59.75,59.75,0,0,1,48-24,8,8,0,0,1,6.93,4,59.74,59.74,0,0,1,5.37,47.68A58,58,0,0,1,216,104Z"/></svg>';
 
 /** @phosphor-icons "github-logo" (fill), the shape the feedback row uses. */
 const GITHUB_MARK =
-  '<svg data-ic viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M216,104v8a56.06,56.06,0,0,1-48.44,55.47A39.8,39.8,0,0,1,176,192v40a8,8,0,0,1-8,8H104a8,8,0,0,1-8-8V216H72a40,40,0,0,1-40-40A24,24,0,0,0,8,152a8,8,0,0,1,0-16,40,40,0,0,1,40,40,24,24,0,0,0,24,24H96v-8a39.8,39.8,0,0,1,8.44-24.53A56.06,56.06,0,0,1,56,112v-8a58.14,58.14,0,0,1,7.69-28.32A59.78,59.78,0,0,1,69.07,28,8,8,0,0,1,76,24a59.75,59.75,0,0,1,48,24h24a59.75,59.75,0,0,1,48-24,8,8,0,0,1,6.93,4,59.74,59.74,0,0,1,5.37,47.68A58,58,0,0,1,216,104Z"/></svg>';
+  '<svg data-ic width="18" height="18" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M216,104v8a56.06,56.06,0,0,1-48.44,55.47A39.8,39.8,0,0,1,176,192v40a8,8,0,0,1-8,8H104a8,8,0,0,1-8-8V216H72a40,40,0,0,1-40-40A24,24,0,0,0,8,152a8,8,0,0,1,0-16,40,40,0,0,1,40,40,24,24,0,0,0,24,24H96v-8a39.8,39.8,0,0,1,8.44-24.53A56.06,56.06,0,0,1,56,112v-8a58.14,58.14,0,0,1,7.69-28.32A59.78,59.78,0,0,1,69.07,28,8,8,0,0,1,76,24a59.75,59.75,0,0,1,48,24h24a59.75,59.75,0,0,1,48-24,8,8,0,0,1,6.93,4,59.74,59.74,0,0,1,5.37,47.68A58,58,0,0,1,216,104Z"/></svg>';
 
-/**
- * The published source that backs one answer, as a row per document.
- *
- * A row carries the file name and the exact heading it jumps to, both
- * quoted from the document, so the block needs no translated prose: the
- * only strings around it are its title and the line saying the documents
- * are in English. `FAQ_SOURCES` decides which entries get one.
- *
- * No trailing arrow on a row. The GitHub mark and the monospace file
- * name already read as a link off this site, and a second glyph is the
- * chrome the help chip lost for the same reason.
- */
-function sourcesBlock(p: Record<string, string>, id: string): string {
+// File names and headings quote the linked documents verbatim across locales.
+function sourcesBlock(p: Record<string, string>, id: string, prefix = '// '): string {
   const rows = FAQ_SOURCES[id];
   if (!rows?.length) return '';
   const items = rows
@@ -871,7 +632,7 @@ function sourcesBlock(p: Record<string, string>, id: string): string {
     )
     .join('\n');
   return `<div class="srcs">
-<p class="eyebrow">// ${esc(p.sourcesTitle)}</p>
+<p class="eyebrow">${prefix}${esc(p.sourcesTitle)}</p>
 ${items}
 <p class="src-note">${esc(p.sourcesNote)}</p>
 </div>`;
@@ -916,144 +677,25 @@ function feedbackBlock(prompt: string): string {
 </div>`;
 }
 
-/**
- * Help-center freshness, as ISO days, emitted as `dateModified` on the hub,
- * on every FAQ leaf and on every guide. Nothing here carried a date before
- * 2026-08-26, so neither search nor an AI reader could tell a page written
- * last week from one written last year.
- *
- * CONTENT_BASELINE is the day the whole centre was last reviewed end to end.
- * CONTENT_UPDATED overrides it per page, and that is how the tracking works
- * from here on: a turn that rewrites one answer or one guide adds that id
- * with the day it changed, and only that page's date moves. Review the whole
- * centre again and the baseline moves instead, and the overrides empty out.
- *
- * Keys are FAQ entry ids and guide ids. They share one map because no id
- * appears in both catalogs. Never write a future date and never bump one for
- * a typo: the whole value of the signal is that it is true.
- */
+// Only substantive edits warrant a dateModified override between full reviews.
 const CONTENT_BASELINE = '2026-08-26';
 const CONTENT_UPDATED: Record<string, string> = {
+  'daily-check-in': '2026-12-23', 'log-missed-day': '2026-12-25',
+  'browser-bookmarks': '2026-12-12', '2fas': '2026-12-15', 'leak-check': '2026-12-12', 'ai-prompt': '2026-12-12', 'tracker-json-csv': '2026-12-12', 'doctor-pdf': '2026-12-12', 'gpx-tracks': '2026-12-12', 'table-formulas': '2026-12-12', 'note-font': '2026-12-12', 'own-storage-secret': '2026-12-12', 'own-storage': '2026-12-19', 'pro-after-leak': '2026-12-12', 'ios-backup': '2026-12-12', 'pro-not-active': '2026-12-12', 'data-rights': '2026-12-12', 'own-storage-dead-mans-switch': '2026-12-12', 'dead-mans-switch': '2026-12-12', 'storage-usage': '2026-12-12', 'restore-own-storage': '2026-12-12', 'backup-no-changes': '2026-12-12', 'backup-checked': '2026-12-12', 'backup-unencrypted': '2026-12-12', 'own-storage-backup': '2026-12-19', 'backup-app-closed': '2026-12-12', 'automatic-backups': '2026-12-19', 'over-quota': '2026-12-12', 'own-storage-lost-device': '2026-12-12', 'biometric-unlock': '2026-12-12', 'passkey-sign-in': '2026-12-12', 'passkey-unlock': '2026-12-12', 'contacts': '2026-12-25', 'cli-security': '2026-12-12', 'mcp': '2026-12-25', 'command-line': '2026-12-25', 'storage-addons': '2026-12-12', 'delete-account': '2026-12-15', 'forgot-pin': '2026-12-12', 'oauth-recovery': '2026-12-12', 'website-icons': '2026-12-12',
   'date-format': '2026-12-11',
-  'templates': '2026-12-11', 'connections': '2026-12-11', 'copy-paste-format': '2026-12-11', 'spell-check': '2026-12-11', 'canvas': '2026-12-11', 'image-toolbar': '2026-12-11', 'edit-pdf': '2026-12-11', 'home-widgets': '2026-12-11', 'search-notes': '2026-12-11', 'sort-and-group': '2026-12-11', 'tabs': '2026-12-11', 'graph-view': '2026-12-11', 'restore-from-trash': '2026-12-11', 'app-icon': '2026-12-11', 'task-due-dates': '2026-12-11', 'repeating-tasks': '2026-12-11', 'kanban': '2026-12-11', 'reminder-not-ringing': '2026-12-11', 'credential-exchange': '2026-12-11', 'phone-autofill': '2026-12-11', 'autofill-chrome-android': '2026-12-11', 'save-new-logins': '2026-12-11', 'password-generator': '2026-12-11', 'clear-clipboard': '2026-12-11', 'sync-status': '2026-12-11', 'app-lock': '2026-12-11', 'duress-pin': '2026-12-11',
-  'sign-out': '2026-12-11', 'pro-price': '2026-12-11', 'import-documents': '2026-12-11', 'import-spreadsheets': '2026-12-11', 'contact-support': '2026-12-11', 'print': '2026-12-11', 'protect-section': '2026-12-11', 'markdown-support': '2026-12-11', 'spaces': '2026-12-11', 'reminders': '2026-12-11', 'calendar-subscribe': '2026-12-11', 'restore-new-device': '2026-12-11', 'lost-2fa': '2026-12-11', 'backup-without-phrase': '2026-12-11', 'backup-lost-phrase': '2026-12-11', 'clear-browser-data': '2026-12-11', 'shared-computer': '2026-12-11', 'obtainium': '2026-12-11', 'discounts': '2026-12-11', '1password': '2026-12-11', 'enpass': '2026-12-11', 'msecure': '2026-12-11', 'nordpass': '2026-12-11', 'proton-pass': '2026-12-11', 'dashlane': '2026-12-11', 'lastpass': '2026-12-11',
-  'scan-documents': '2026-12-10', 'ocr': '2026-12-11', 'health-sync': '2026-12-09', 'tracker-privacy': '2026-12-09', 'journal': '2026-12-09', 'pro-offline': '2026-12-09', 'shutdown': '2026-12-09', 'pause-sync': '2026-12-09',
-  'export': '2026-12-11',
-  'post-quantum': '2026-12-03',
-  'pin-lockout': '2026-12-11',
-  'ninja-dates': '2026-12-11',
-  'ninja-short-syntax': '2026-12-11',
-  'ninja-add-to-list': '2026-12-11',
-  'ninja-quick-add': '2026-11-27',
-  'tasks': '2026-12-11',
-  'slash-commands': '2026-12-11',
-  'paste-screenshots': '2026-11-25',
-  'image-quality': '2026-11-24',
-  'local-only': '2026-11-24',
-  'lock-reload': '2026-12-11',
-  'phrase-not-saved': '2026-11-19',
-  'session-expired': '2026-11-19',
-  'add-second-device': '2026-11-19',
-  'replace-password-manager': '2026-12-11',
-  'how-we-build': '2026-11-15',
-  'feature-requests': '2026-12-11',
-  'backup-strategy': '2026-12-11',
-  'trackers-in-backup': '2026-11-11',
-  'ninja': '2026-12-11',
-  'no-ai': '2026-12-11',
-  'search-local': '2026-10-23',
-  'offline': '2026-10-23',
-  'calendar': '2026-12-11',
-  'bookmarks': '2026-10-31',
-  'save-page-as-note': '2026-10-31',
-  'browser-extension': '2026-12-11',
-  'quick-note-shortcut': '2026-11-10',
-  'browser-extension-security': '2026-12-11',
-  'custom-themes': '2026-12-11',
-  'keyboard-shortcuts': '2026-10-23',
-  'us-company': '2026-10-23',
-  'app-privacy-label': '2026-12-09',
-  'appearance': '2026-12-11',
-  'spoiler-text': '2026-10-08',
-  'copy-box': '2026-10-08',
-  'footnotes': '2026-10-08',
-  'statistics': '2026-10-08',
-  'drag-to-folder': '2026-10-08',
-  'format-bar': '2026-12-11',
-  'window-zoom': '2026-12-11',
-  'zen-mode': '2026-10-08',
-  'checklists': '2026-10-08',
-  'find-in-note': '2026-12-11',
-  'screen-capture': '2026-10-08',
-  'connected-logins': '2026-10-08',
-  'archive': '2026-10-09',
-  'share-into-app': '2026-10-08',
-  'desktop-updates': '2026-10-08',
-  'note-links': '2026-12-11',
-  'guess-phrase': '2026-09-26',
-  'need-email': '2026-09-25',
-  'phrase-vs-password': '2026-09-25',
-  'lost-phrase': '2026-09-25',
-  'vault': '2026-12-11',
-  'free-vs-pro': '2026-12-11',
-  'one-time-pricing': '2026-09-25',
-  'paddle-privacy': '2026-09-25',
-  'buy-pro-anonymously': '2026-09-25',
-  'platforms': '2026-09-25',
-  'markdown-syntax': '2026-12-11',
-  'trash-auto-delete': '2026-12-11',
-  'referral-links': '2026-09-25',
-  'signup-options': '2026-09-27',
-  'sync-conflicts': '2026-09-25',
-  'what-can-you-see': '2026-09-27',
-  'data-location': '2026-09-24',
-  'attachment-limits': '2026-09-23',
-  'languages': '2026-09-23',
-  'hotkey-cheat-sheet': '2026-10-06',
-  'store-purchases': '2026-09-23',
-  'markdown-folder-mobile': '2026-09-14',
-  'data-on-disk': '2026-09-25',
-  'open-source': '2026-08-30',
-  'report-vulnerability': '2026-08-31',
-  'bip39-wordlist': '2026-08-30',
-  'leaving': '2026-12-11',
-  'android-backup': '2026-09-25',
-  'try-before-signup': '2026-08-31',
-  'threat-model-levels': '2026-09-27',
-  'twelve-word-phrase': '2026-08-31',
-  'enable-2fa': '2026-09-27',
-  'remove-device': '2026-08-31',
-  'note-size-limit': '2026-12-11',
-  'android-updates': '2026-12-11',
-  'translation-quality': '2026-09-25',
-  'ask-an-ai': '2026-08-31',
-  'locked-vs-protected': '2026-09-25',
-  'phrase-compromised': '2026-08-31',
-  'lost-device': '2026-12-11',
-  'device-limit': '2026-08-31',
-  'restore-backup': '2026-12-11',
-  'upload-failed': '2026-09-25',
-  'manage-storage-addon': '2026-09-24',
-  'play-vs-apk': '2026-12-11',
-  'markdown-folder': '2026-08-31',
-  'share-with-someone': '2026-08-31',
-  'wifi-only': '2026-08-31',
-  'note-history': '2026-08-31',
-  'vault-totp': '2026-08-31',
-  'verify-download': '2026-08-31',
-  'family-sharing': '2026-08-31',
-  'business-use': '2026-08-31',
-  'samsung-notes': '2026-08-31',
-  'bitwarden': '2026-12-11',
-  'upnote': '2026-08-31',
-  'browser-passwords': '2026-08-31',
-  'nextcloud-notes': '2026-08-31',
-  'standard-notes': '2026-10-16',
-  'joplin': '2026-10-16',
-  'bear': '2026-10-16',
-  'import-from-other-apps': '2026-12-11',
-  'import-bear': '2026-10-16',
-  'import-joplin': '2026-10-16',
+  'templates': '2026-12-11', 'connections': '2026-12-11', 'copy-paste-format': '2026-12-11', 'spell-check': '2026-12-12', 'canvas': '2026-12-11', 'image-toolbar': '2026-12-11', 'edit-pdf': '2026-12-11', 'home-widgets': '2026-12-11', 'search-notes': '2026-12-11', 'sort-and-group': '2026-12-11', 'tabs': '2026-12-11', 'graph-view': '2026-12-11', 'restore-from-trash': '2026-12-11', 'app-icon': '2026-12-12', 'task-due-dates': '2026-12-11', 'repeating-tasks': '2026-12-11', 'kanban': '2026-12-11', 'reminder-not-ringing': '2026-12-11', 'credential-exchange': '2026-12-25', 'phone-autofill': '2026-12-13', 'autofill-chrome-android': '2026-12-13', 'save-new-logins': '2026-12-11', 'password-generator': '2026-12-11', 'email-alias': '2026-12-13', 'phone-saved-logins': '2026-12-13', 'clear-clipboard': '2026-12-12', 'sync-status': '2026-12-12', 'app-lock': '2026-12-12', 'duress-pin': '2026-12-12',
+  'sign-out': '2026-12-12', 'pro-price': '2026-12-25', 'import-documents': '2026-12-12', 'import-spreadsheets': '2026-12-12', 'contact-support': '2026-12-12', 'print': '2026-12-11', 'protect-section': '2026-12-12', 'markdown-support': '2026-12-11', 'spaces': '2026-12-11', 'reminders': '2026-12-11', 'calendar-subscribe': '2026-12-12', 'restore-new-device': '2026-12-12', 'lost-2fa': '2026-12-12', 'backup-without-phrase': '2026-12-12', 'backup-lost-phrase': '2026-12-11', 'clear-browser-data': '2026-12-11', 'shared-computer': '2026-12-11', 'obtainium': '2026-12-11', 'discounts': '2026-12-11', '1password': '2026-12-11', 'enpass': '2026-12-11', 'msecure': '2026-12-11', 'nordpass': '2026-12-11', 'proton-pass': '2026-12-11', 'dashlane': '2026-12-11', 'lastpass': '2026-12-11',
+  'scan-documents': '2026-12-10', 'ocr': '2026-12-12', 'health-sync': '2026-12-09', 'tracker-privacy': '2026-12-12', 'journal': '2026-12-25', 'pro-offline': '2026-12-09', 'shutdown': '2026-12-09', 'pause-sync': '2026-12-12',
+  'export': '2026-12-19',
+  'post-quantum': '2026-12-12', 'stored-phrase': '2026-12-12', 'vim-mode': '2026-12-12', 'pin-lockout': '2026-12-11', 'ninja-dates': '2026-12-11', 'ninja-short-syntax': '2026-12-11', 'ninja-add-to-list': '2026-12-25', 'ninja-quick-add': '2026-12-25', 'tasks': '2026-12-25', 'slash-commands': '2026-12-11', 'paste-screenshots': '2026-12-12', 'image-quality': '2026-12-12', 'local-only': '2026-12-15', 'lock-reload': '2026-12-12', 'phrase-not-saved': '2026-12-12', 'session-expired': '2026-11-19', 'add-second-device': '2026-12-12', 'replace-password-manager': '2026-12-12', 'how-we-build': '2026-11-15', 'feature-requests': '2026-12-11',
+  'backup-strategy': '2026-12-19', 'trackers-in-backup': '2026-12-12', 'ninja': '2026-12-11', 'no-ai': '2026-12-12', 'search-local': '2026-10-23', 'offline': '2026-10-23', 'calendar': '2026-12-11', 'bookmarks': '2026-12-25', 'save-page-as-note': '2026-10-31', 'browser-extension': '2026-12-12', 'quick-note-shortcut': '2026-12-12', 'browser-extension-security': '2026-12-11', 'custom-themes': '2026-12-12', 'keyboard-shortcuts': '2026-12-12', 'us-company': '2026-12-12', 'app-privacy-label': '2026-12-12', 'appearance': '2026-12-12', 'spoiler-text': '2026-10-08', 'copy-box': '2026-10-08', 'footnotes': '2026-10-08',
+  'statistics': '2026-10-08', 'drag-to-folder': '2026-10-08', 'format-bar': '2026-12-11', 'window-zoom': '2026-12-12', 'zen-mode': '2026-10-08', 'checklists': '2026-10-08', 'find-in-note': '2026-12-11', 'screen-capture': '2026-12-12', 'connected-logins': '2026-12-25', 'archive': '2026-10-09', 'share-into-app': '2026-12-19', 'desktop-updates': '2026-10-08', 'note-links': '2026-12-11', 'guess-phrase': '2026-09-26', 'need-email': '2026-09-25', 'phrase-vs-password': '2026-12-15', 'lost-phrase': '2026-12-15', 'vault': '2026-12-11', 'free-vs-pro': '2026-12-25', 'one-time-pricing': '2026-09-25',
+  'paddle-privacy': '2026-09-25', 'buy-pro-anonymously': '2026-09-25', 'platforms': '2026-09-25', 'markdown-syntax': '2026-12-11', 'trash-auto-delete': '2026-12-11', 'referral-links': '2026-09-25', 'signup-options': '2026-12-25', 'sync-conflicts': '2026-09-25', 'what-can-you-see': '2026-12-12', 'data-location': '2026-09-24', 'attachment-limits': '2026-12-19', 'own-storage-supported': '2026-12-19', 'languages': '2026-12-25', 'hotkey-cheat-sheet': '2026-12-12', 'store-purchases': '2026-12-12', 'markdown-folder-mobile': '2026-12-12', 'data-on-disk': '2026-12-12', 'open-source': '2026-08-30', 'report-vulnerability': '2026-08-31', 'bip39-wordlist': '2026-08-30',
+  'leaving': '2026-12-15', 'android-backup': '2026-12-12', 'try-before-signup': '2026-08-31', 'threat-model-levels': '2026-12-15', 'twelve-word-phrase': '2026-12-12', 'enable-2fa': '2026-12-12', 'remove-device': '2026-12-12', 'note-size-limit': '2026-12-11', 'android-updates': '2026-12-11', 'translation-quality': '2026-09-25', 'ask-an-ai': '2026-08-31', 'locked-vs-protected': '2026-12-12', 'phrase-compromised': '2026-12-12', 'lost-device': '2026-12-12', 'device-limit': '2026-12-12', 'restore-backup': '2026-12-19', 'upload-failed': '2026-12-19', 'manage-storage-addon': '2026-12-12', 'play-vs-apk': '2026-12-11', 'markdown-folder': '2026-08-31',
+  'share-with-someone': '2026-12-25', 'shared-spaces': '2026-12-25', 'what-syncs': '2026-12-25', 'wifi-only': '2026-12-12', 'note-history': '2026-08-31', 'vault-totp': '2026-12-25', 'verify-download': '2026-08-31', 'family-sharing': '2026-12-25', 'business-use': '2026-12-25',
+  'plugins': '2026-12-25', 'smart-connections': '2026-12-25', 'translate-notes': '2026-12-25', 'voice-notes': '2026-12-25', 'remove-noise': '2026-12-25', 'duplicate-finder': '2026-12-25', 'vault-health': '2026-12-25', 'personas': '2026-12-25', 'custom-vault-items': '2026-12-25', 'ssh-keys': '2026-12-25', 'wifi-sharing': '2026-12-25', 'smart-views': '2026-12-25', 'replace-across-notes': '2026-12-25', 'places-map': '2026-12-25', 'side-by-side': '2026-12-25',
+  'music-notation': '2026-12-25', 'multi-column': '2026-12-25', 'files': '2026-12-25', 'desktop-file-viewer': '2026-12-25', 'video-playback': '2026-12-25', 'note-covers': '2026-12-25', 'unexpected-deletions': '2026-12-25', 'extension-warnings': '2026-12-25', 'settings-backup': '2026-12-25', 'shared-space-seats': '2026-12-25', 'shared-space-devices': '2026-12-25', 'excalidraw': '2026-12-25', 'google-maps': '2026-12-25', 'obsidian-canvas': '2026-12-25', 'organic-maps': '2026-12-25', 'strava': '2026-12-25',
+  'samsung-notes': '2026-08-31', 'bitwarden': '2026-12-11', 'upnote': '2026-08-31', 'browser-passwords': '2026-08-31', 'nextcloud-notes': '2026-08-31', 'standard-notes': '2026-10-16', 'joplin': '2026-10-16', 'bear': '2026-10-16', 'import-from-other-apps': '2026-12-12', 'import-bear': '2026-12-12', 'import-joplin': '2026-12-12',
 };
 
 /** The day one page last changed, or the baseline when it has not since. */
@@ -1140,19 +782,23 @@ function textAlternate(locale: HelpLocale, href: string): string {
 
 /** hreflang cluster for the hub, or for one FAQ leaf when `id` is given. */
 function hreflangCluster(id?: string): string {
-  const href = (l: HelpLocale) => (id ? `${ORIGIN}${leafPath(l, id)}` : `${ORIGIN}${helpPath(l)}`);
-  const links = HELP_LOCALES.map((l) => `<link rel="alternate" hreflang="${l}" href="${href(l)}">`);
-  links.push(`<link rel="alternate" hreflang="x-default" href="${href('en')}">`);
-  return links.join('\n');
+  return helpCache.byId(`hl:${id ?? ''}`, () => {
+    const href = (l: HelpLocale) => (id ? `${ORIGIN}${leafPath(l, id)}` : `${ORIGIN}${helpPath(l)}`);
+    const links = HELP_LOCALES.map((l) => `<link rel="alternate" hreflang="${l}" href="${href(l)}">`);
+    links.push(`<link rel="alternate" hreflang="x-default" href="${href('en')}">`);
+    return links.join('\n');
+  });
 }
 
 /** Full hreflang cluster for one guide across every locale. */
 function guideHreflang(id: string): string {
-  const links = HELP_LOCALES.map(
-    (l) => `<link rel="alternate" hreflang="${l}" href="${ORIGIN}${guidePath(l, id)}">`
-  );
-  links.push(`<link rel="alternate" hreflang="x-default" href="${ORIGIN}${guidePath('en', id)}">`);
-  return links.join('\n');
+  return helpCache.byId(`ghl:${id}`, () => {
+    const links = HELP_LOCALES.map(
+      (l) => `<link rel="alternate" hreflang="${l}" href="${ORIGIN}${guidePath(l, id)}">`
+    );
+    links.push(`<link rel="alternate" hreflang="x-default" href="${ORIGIN}${guidePath('en', id)}">`);
+    return links.join('\n');
+  });
 }
 
 // Phosphor "bold" path data (viewBox 0 0 256 256), extracted from the
@@ -1202,7 +848,7 @@ const TOPIC_ICON: Record<string, string> = {
   yourData:
     'M196,35.52C177.62,25.51,153.48,20,128,20S78.38,25.51,60,35.52C39.37,46.79,28,62.58,28,80v96c0,17.42,11.37,33.21,32,44.48,18.35,10,42.49,15.52,68,15.52s49.62-5.51,68-15.52c20.66-11.27,32-27.06,32-44.48V80C228,62.58,216.63,46.79,196,35.52ZM204,128c0,17-31.21,36-76,36s-76-19-76-36v-8.46a88.9,88.9,0,0,0,8,4.94c18.35,10,42.49,15.52,68,15.52s49.62-5.51,68-15.52a88.9,88.9,0,0,0,8-4.94ZM128,44c44.79,0,76,19,76,36s-31.21,36-76,36S52,97,52,80,83.21,44,128,44Zm0,168c-44.79,0-76-19-76-36v-8.46a88.9,88.9,0,0,0,8,4.94c18.35,10,42.49,15.52,68,15.52s49.62-5.51,68-15.52a88.9,88.9,0,0,0,8-4.94V176C204,193,172.79,212,128,212Z',
   /** Phosphor ClockCounterClockwise, bold: the Backup & restore topic, the
-   *  icon of Settings > Backup > Automatic in the app. */
+   *  icon of Settings > Backup & storage > Automatic backups in the app. */
   backupRestore:
     'M140,80v41.21l34.17,20.5a12,12,0,1,1-12.34,20.58l-40-24A12,12,0,0,1,116,128V80a12,12,0,0,1,24,0ZM128,28A99.38,99.38,0,0,0,57.24,57.34c-4.69,4.74-9,9.37-13.24,14V64a12,12,0,0,0-24,0v40a12,12,0,0,0,12,12H72a12,12,0,0,0,0-24H57.77C63,86,68.37,80.22,74.26,74.26a76,76,0,1,1,1.58,109,12,12,0,0,0-16.48,17.46A100,100,0,1,0,128,28Z',
   pricingPro:
@@ -1244,11 +890,12 @@ const ICONS_DIR = path.resolve(__dirname, 'public/help/icons');
  * App icon for a guide, if an asset exists in public/help/icons/ (SVG
  * preferred, .webp fallback for the raster ones). Returns the public URL.
  */
+const helpCache = createStaticBuildCache();
 function guideIconHref(id: string): string | null {
-  for (const ext of ['svg', 'webp', 'png']) {
-    if (fs.existsSync(path.join(ICONS_DIR, `${id}.${ext}`))) return `/help/icons/${id}.${ext}`;
-  }
-  return null;
+  return helpCache.byId(`icon:${id}`, () => {
+    const ext = ['svg', 'webp', 'png'].find((e) => fs.existsSync(path.join(ICONS_DIR, `${id}.${e}`)));
+    return ext ? `/help/icons/${id}.${ext}` : null;
+  });
 }
 
 /** The shared language menu over the Help locales; System lands on the x-default hub. */
@@ -1320,158 +967,6 @@ const PAGE_VARS = themeVarsCss(
   `${WASHI_LIGHT};--accent:#1E40AF;--mark-fg:#1E40AF;--on-accent:#fff;--ok:#3b6d11;--ok-bg:#f1f7e8;--ok-line:#d3e3bc`,
   `${WASHI_DARK};--accent:#4A90D9;--mark-fg:#7FB0E4;--on-accent:#03203E;--ok:#a7cf6f;--ok-bg:#161d0e;--ok-line:#2e3d1d`
 );
-
-/** Styles shared by hub, leaves, and guides. */
-const HELP_SHARED_CSS = `
-.entry{border-top:1px solid var(--line)}
-.eyebrow + .entry{border-top:0}
-.entry[hidden]{display:none}
-summary{display:flex;align-items:center;gap:12px;padding:18px 0;cursor:pointer;list-style:none}
-summary::-webkit-details-marker{display:none}
-summary .q{flex:1;font-size:var(--fs-title);font-weight:600;letter-spacing:-.01em}
-summary:hover .q{color:var(--accent)}
-.chev{flex:0 0 auto;width:10px;height:10px;border-right:2px solid var(--faint);border-bottom:2px solid var(--faint);transform:rotate(45deg);transition:transform .15s ease;margin-top:-4px}
-details[open] .chev{transform:rotate(-135deg);margin-top:4px}
-.a{padding:0 0 22px}
-.a p{margin:0 0 12px;font-size:var(--fs-row);color:var(--muted)}\n.cbx{display:flex;flex-wrap:wrap;align-items:center;gap:9px 10px;margin:0 0 12px;padding:9px 10px 9px 13px;border:1px solid var(--line);border-radius:9px;background:var(--rail)}\n.cbx code{flex:1 1 210px;min-width:0;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:var(--fs-compact);line-height:1.5;color:var(--fg);word-break:break-all}\n.cbx .btn-ok{flex:none;margin-inline-start:auto}\n.lst{margin:0 0 14px;padding-inline-start:19px;list-style:disc}\n.lst li{margin:0 0 7px;font-size:var(--fs-row);color:var(--muted);line-height:1.65}\n.lst strong{color:var(--fg)}\n.lst code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:var(--fs-compact);color:var(--fg);overflow-wrap:anywhere;direction:ltr;unicode-bidi:isolate}\n.bdg{display:block;width:max-content;max-width:100%;margin:0 0 14px;transition:opacity .15s ease}\n.bdg:hover{opacity:.82}\n.bdg img{display:block;height:48px;width:auto}\n.dlb{display:inline-flex;align-items:center;gap:8px;width:max-content;max-width:100%;margin:0 0 14px;padding:9px 14px;border:1px solid var(--line);border-radius:9px;background:var(--rail);color:var(--fg);font-size:var(--fs-body);font-weight:500;text-decoration:none;transition:border-color .15s ease}\n.dlb:hover{border-color:var(--accent);text-decoration:none}\n.dlb .ic{display:flex;flex:none;color:var(--accent)}
-.a p:last-child{margin-bottom:0}
-/* Inline code and menu paths inside prose. Code is a literal the reader
-   types or pastes, so it reads as a monospace chip; a menu path is a place
-   to click, so it reads as the app's own labels in a breadcrumb, never as
-   code (help-center.md rule 12). Both clone their box across a line break. */
-:is(.a,.leaf-body,.guide-body) :is(p,li) code:not([class]){font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.86em;color:var(--fg);background:var(--chip);border-radius:5px;padding:.12em .4em;overflow-wrap:anywhere;-webkit-box-decoration-break:clone;box-decoration-break:clone;direction:ltr;unicode-bidi:isolate}
-${MENU_PATH_CSS}
-/* The answer's own page and its link, always visible under an open answer.
-   Until 2026-10-23 the page link was a chain icon in the question row that
-   only appeared on hover, so most readers never found the leaf pages. */
-.a-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
-.a-act{display:inline-flex;align-items:center;gap:7px;padding:6px 12px;border:1px solid var(--line);border-radius:999px;background:none;color:var(--muted);font:inherit;font-size:var(--fs-compact);font-weight:500;line-height:1.3;text-decoration:none;cursor:pointer;transition:border-color .15s ease,color .15s ease}
-.a-act:hover{border-color:var(--accent);color:var(--accent);text-decoration:none}
-.a-act svg{flex:0 0 auto;color:var(--accent)}
-/* .langmenu / .langlist moved to CHROME_CSS (static-page-chrome.ts): the
-   footer renders one too, and the footer is that module's. Only the
-   suggest banner below is Help-specific. */
-.lang-banner{display:flex;align-items:center;gap:6px;width:max-content;max-width:100%;margin:0 0 14px;padding:5px 6px 5px 12px;border:1px solid var(--line);border-radius:99px;background:var(--imp-bg)}
-.lang-banner a{display:inline-flex;align-items:center;gap:8px;font-size:var(--fs-body);font-weight:600;color:var(--accent);text-decoration:none}
-.lang-banner a svg{width:20px;height:14px;border-radius:2px}
-.lang-banner button{border:0;background:none;cursor:pointer;color:var(--faint);font-size:var(--fs-body);line-height:1;padding:5px 7px;border-radius:99px}
-.lang-banner button:hover{color:var(--fg)}
-/* flow-root + a FLOATED tile, not a flex row: as a flex item the tile reserved
-   its column for the whole head, so on a phone every line of the lead wrapped
-   short against an icon that had ended several lines earlier. Floated, the
-   text runs full width the moment it clears the tile. flow-root contains the
-   float, so a tile taller than its text still cannot ride over the pill below.
-   The tile is emitted BEFORE .head-txt in the markup because a float only
-   wraps the content that follows it. */
-.head-row{display:flow-root}
-.head-txt{min-width:0}
-/* float:right plus a dir=rtl mirror, rather than the logical float:inline-end:
-   that value is recent enough that a browser which ignores it drops the float
-   altogether, and the pair below costs one line. */
-.app-tile{float:right;margin-inline-start:24px;margin-block-end:12px;width:96px;height:96px;background:var(--chip);border-radius:22px;display:flex;align-items:center;justify-content:center}
-[dir=rtl] .app-tile{float:left}
-.app-tile img{width:72px;height:72px;object-fit:contain}
-.feedback{margin:22px 0 0}
-.feedback p{margin:0 0 10px;color:var(--muted);font-size:var(--fs-body)}
-.ask{margin:30px 0 0;padding:18px 20px;border:1px solid var(--ok-line);background:var(--ok-bg);border-radius:12px}
-.ask-head{display:flex;gap:13px;align-items:flex-start}
-.ask-ico{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:9px;background:var(--ok);color:var(--ok-bg)}
-.ask h2{margin:0 0 4px;font-size:var(--fs-title);font-weight:700;color:var(--ok);letter-spacing:-.01em}
-.ask-head p{margin:0;color:var(--muted);font-size:var(--fs-body);line-height:1.6}
-.ask-steps{margin:15px 0 0;padding:0;list-style:none;counter-reset:askstep}
-.ask-steps li{counter-increment:askstep;position:relative;padding-inline-start:31px;margin:0 0 8px;font-size:var(--fs-body);line-height:1.5;color:var(--fg)}
-.ask-steps li:last-child{margin-bottom:0}
-.ask-steps li::before{content:counter(askstep);position:absolute;inset-inline-start:0;top:0;width:20px;height:20px;border-radius:99px;background:var(--ok);color:var(--ok-bg);font-size:var(--fs-small);font-weight:700;display:flex;align-items:center;justify-content:center}
-.ask-q{display:flex;flex-direction:column;gap:6px;margin:15px 0 0}
-.ask-q[hidden]{display:none}
-.ask-input{width:100%;padding:9px 12px;border:1px solid var(--ok-line);border-radius:8px;background:var(--bg);color:var(--fg);font-family:inherit;font-size:var(--fs-body);line-height:1.4;outline:none;transition:border-color .13s ease}
-.ask-input::placeholder{color:var(--faint)}
-.ask-input:focus{border-color:var(--ok)}
-.ask-launch{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:13px 0 0}
-.ask-launch-lbl{flex:0 0 100%;font-size:var(--fs-compact);font-weight:600;color:var(--muted)}
-.btn-ok-ghost{display:inline-flex;align-items:center;gap:5px;height:32px;padding:0 12px;border:1px solid var(--ok-line);border-radius:8px;background:var(--bg);color:var(--ok);font-size:var(--fs-compact);font-weight:600;line-height:1;white-space:nowrap;text-decoration:none;transition:border-color .13s ease}
-.btn-ok-ghost:hover{border-color:var(--ok);text-decoration:none}
-.ask-more{margin:14px 0 0}
-.ask-more summary{display:inline-flex;align-items:center;gap:10px;cursor:pointer;list-style:none}
-.ask-more summary::-webkit-details-marker{display:none}
-.sum-lbl{display:inline-flex;align-items:center;gap:8px;padding:0 14px;height:32px;border:1px solid var(--ok);border-radius:8px;font-size:var(--fs-compact);font-weight:600;color:var(--ok)}
-.sum-lbl:hover{background:var(--bg)}
-.sum-lbl::after{content:'';width:6px;height:6px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);margin-block-start:-4px}
-/* The chevrons here use PHYSICAL borders while every other rule in this block is logical, on purpose: a down-pointing arrow means the same thing in both directions, and border-inline-end turns it sideways under dir=rtl. */
-.ask-more[open] .sum-lbl::after{transform:rotate(-135deg);margin-block-start:2px}
-.ask-act{margin:13px 0 0}
-/* One rule for both copy buttons, the compact one on the summary row and the
-   long one under the prompt. Matching the 32px height to .sum-lbl is what
-   makes the pair read as one control rather than two stacked things. */
-.btn-ok{display:inline-flex;align-items:center;gap:7px;height:32px;padding:0 14px;border:0;border-radius:8px;background:var(--ok);color:var(--ok-bg);font-family:inherit;font-size:var(--fs-compact);font-weight:600;line-height:1;white-space:nowrap;cursor:pointer;transition:filter .13s ease,transform .13s ease}
-.btn-ok:hover{filter:brightness(1.09)}
-.btn-ok:active{transform:scale(.95)}
-.btn-ok .ic{display:inline-flex}
-.btn-ok .ic-done{display:none}
-.btn-ok.on{animation:ask-pop .34s ease}
-.btn-ok.on .ic-copy{display:none}
-.btn-ok.on .ic-done{display:inline-flex}
-@keyframes ask-pop{0%{transform:scale(1)}35%{transform:scale(1.09)}70%{transform:scale(.98)}100%{transform:scale(1)}}
-@media (prefers-reduced-motion:reduce){.btn-ok{transition:none}.btn-ok.on{animation:none}.btn-ok:active{transform:none}}
-.ask pre{margin:13px 0 0;padding:13px 15px;border:1px solid var(--ok-line);border-radius:9px;background:var(--bg);color:var(--fg);font-size:var(--fs-compact);line-height:1.55;white-space:pre-wrap;overflow-x:auto}
-/* display:flex + width:fit-content, NOT inline-flex: an inline-level box has its vertical margins ignored for line-box height, so margin-block-end here did nothing and the gap below the pill was whatever the grid happened to give - which differs between the wide layout and the reordered narrow one. Block-level shrink-wrap keeps the pill hugging its text and makes both margins real. */
-.askmini{display:flex;width:fit-content;align-items:center;gap:8px;margin:18px 0 22px;padding:7px 14px;border:1px solid var(--ok-line);background:var(--ok-bg);border-radius:99px;font-size:var(--fs-compact);font-weight:600;color:var(--ok);text-decoration:none}
-.askmini:hover{text-decoration:none;border-color:var(--ok)}
-.askmini-arr{width:6px;height:6px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);margin-block-start:-4px}
-.ask .askwarn{display:flex;gap:9px;align-items:flex-start;margin:17px 0 0;padding-block-start:14px;border-block-start:1px solid var(--ok-line);font-size:var(--fs-compact);font-weight:600;line-height:1.5;color:var(--fg)}
-.ask .askwarn svg{flex:0 0 auto;color:var(--ok);margin-block-start:1px}
-.fb-links{display:flex;gap:8px;flex-wrap:wrap}
-/* The published-document rows. A monospace file name is the whole point of the block, so it takes the weight the topic labels take and drops a step in size to stay on one line inside the 208px rail: THREAT_MODEL.md is the longest name we ship and it fits at 12.5px. It carries dir="auto" like every other file name the app renders, and therefore must NOT stretch the way a topic label does: a stretched box under dir=rtl aligns its LTR name to the far edge and leaves a hole beside the icon. Shrink-wrapping puts the name against its mark in both directions. */
-.rlbl-mono{flex:0 1 auto;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:var(--fs-compact);font-weight:600}
-/* A topic label wraps to a second line rather than losing its end: a translation runs longer than the English, and a cut topic name is a topic nobody can read. The icon and the count stay on the first line. */
-.ritem.rt{align-items:flex-start}
-.ritem.rt svg,.ritem.rt .rct{margin-block-start:2px}
-.ritem.rt .rlbl{white-space:normal;overflow:visible;line-height:1.3;overflow-wrap:anywhere}
-.rail-note{margin:8px 10px 0;font-size:var(--fs-small);line-height:1.5;color:var(--faint)}
-/* The page shell (.wrap width, .pcols grid, .rail-col, .ritem, .search,
-   .count, mark) lives in CHROME_CSS - every static page uses it now, not
-   just Help. Only the Help-specific pieces are below. */
-.crumb{grid-area:crumb;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:var(--fs-meta);font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--faint);margin:4px 0 14px}
-.crumb a{color:var(--accent);text-decoration:none}
-.crumb a:hover{text-decoration:underline}
-.crumb .sep{margin:0 7px;color:var(--faint)}
-.sresults{display:flex;flex-direction:column;gap:2px;margin:10px 0 0}
-.sresults[hidden]{display:none}
-.sr-item{padding:9px 12px;border-radius:9px;font-size:var(--fs-row);line-height:1.4;color:var(--muted);text-decoration:none}
-.sr-item:hover,.sr-item.on{background:var(--imp-bg);color:var(--accent);text-decoration:none}
-.sr-all{color:var(--accent);font-weight:600}
-.leaf-hub{margin-top:38px;padding-top:26px;border-top:1px solid var(--line)}
-.lh-title{margin:0 0 6px;font-size:var(--fs-display);font-weight:800;letter-spacing:-.02em;color:var(--fg)}
-.leaf-hub .sub{margin:0;font-size:var(--fs-body);color:var(--muted)}
-.leaf-hub .search{margin-top:14px}
-/* The generic single-column collapse (and the rail-row-to-pill switch) is
-   in CHROME_CSS; these are the per-view area maps only. */
-@media(max-width:860px){
-/* Hub: topics + guides stay one block between the head and the FAQ list.
-   The un-sticking and the separator are in CHROME_CSS now - every page's
-   rail needs them, not just this one. */
-body[data-static-page="help"] .rail-guides{margin-top:12px}
-body[data-static-page="help"] .rail-sources{margin-top:12px}
-/* Leaf & guide: topics under the breadcrumb, the documents and the guides below the article. The documents go under rather than over it, unlike on the desktop rail: a sticky column is scanned whole, and a phone reads top to bottom, so anything above the answer is something the reader has to get past. */
-body[data-static-page="help-leaf"] .pcols,
-body[data-static-page="help-guide"] .pcols{grid-template-areas:'crumb' 'topics' 'head' 'body' 'sources' 'guides'}
-body[data-static-page="help-leaf"] .rail-col,
-body[data-static-page="help-guide"] .rail-col{display:contents}
-.rail-topics{grid-area:topics}
-.rail-sources{grid-area:sources}
-.rail-guides{grid-area:guides}
-.rail-note{flex:1 1 100%;margin:2px 2px 0}
-body[data-static-page="help-leaf"] .rail-topics,
-body[data-static-page="help-guide"] .rail-topics{margin:0;padding-bottom:18px;border-bottom:1px solid var(--line)}
-body[data-static-page="help-leaf"] .col-head,
-body[data-static-page="help-guide"] .col-head{margin:26px 0 20px}
-body[data-static-page="help-leaf"] .rail-guides,
-body[data-static-page="help-guide"] .rail-guides,
-body[data-static-page="help-leaf"] .rail-sources,
-body[data-static-page="help-guide"] .rail-sources{margin-top:28px;padding-top:20px;border-top:1px solid var(--line)}
-.app-tile{width:72px;height:72px;border-radius:18px}
-.app-tile img{width:54px;height:54px}
-}`;
 
 // ---------------------------------------------------------------------------
 // Leaf showcases. Two FAQ leaves get a rendered demo section beneath their
@@ -1555,66 +1050,92 @@ function mdDemo(cap: string, src: string, out: string): string {
 <div class="md-demo"><div class="md-src"><pre>${src}</pre></div><div class="md-out">${out}</div></div>`;
 }
 
-function renderMarkdownShowcase(label: string, p: Record<string, string>): string {
+function renderMarkdownShowcase(p: Record<string, string>, locale?: HelpLocale): string {
+  const copy = siteCopy(locale ?? 'en');
+  const text = (key: string) => esc(copy.t(key));
+  const sample = (key: string) => text('alpineHelp.sample.' + key);
+  const planning = text('alpineFeatures.group.planning');
+  const week = text('stats:overview.thisWeek');
+  const monday = new Date('2024-01-01').toLocaleDateString(copy.language, { weekday: 'long', timeZone: 'UTC' });
+  const bold = text('editor:toolbar.bold');
+  const italic = text('editor:toolbar.italic');
+  const done = text('common:actions.done');
+  const marked = sample('marked');
+  const inline = text('editor:toolbar.inlineCode');
+  const derive = sample('derive');
+  const trust = sample('trust');
+  const write = sample('write');
+  const store = sample('store');
+  const paper = sample('paper');
+  const copies = sample('copies');
+  const pin = text('shell:tagsRail.pinned');
+  const pinned = sample('pinned');
+  const backup = sample('backup');
+  const phrase = sample('phrase');
+  const item = esc(copy.t('notes:footerStats.items', { count: 1 }));
+  const count = sample('count');
+  const notes = text('shell:tagsRail.notes');
+  const tasks = text('shell:tagsRail.tasks');
+  const comment = sample('comment');
+  const underline = text('editor:toolbar.underline');
+  const quote = sample('quote');
+  const ideas = sample('ideas');
+  const capture = text('shell:dashboard.w.quickCapture.name');
+  const later = sample('later');
   const demos = [
-    mdDemo(
-      p.mdDemoHeadings ?? 'Headings',
-      '# Planning\n## This week\n### Monday',
-      '<p class="d-h1">Planning</p><p class="d-h2">This week</p><p class="d-h3">Monday</p>'
+    mdDemo(p.mdDemoHeadings,
+      `# ${planning}\n## ${week}\n### ${monday}`,
+      `<p class="d-h1">${planning}</p><p class="d-h2">${week}</p><p class="d-h3">${monday}</p>`
     ),
-    mdDemo(
-      p.mdDemoInline ?? 'Inline formatting',
+    !locale ? mdDemo(p.mdDemoInline,
       '**bold**, *italic*, ~~done~~,\n==marked== and `inline code`',
       '<p class="d-p"><strong>bold</strong>, <em>italic</em>, <s>done</s>, <span class="d-mark">marked</span> and <code class="d-code">inline code</code></p>'
+    ) : mdDemo(p.mdDemoInline,
+      `**${bold}**, *${italic}*, ~~${done}~~,\n==${marked}==, \`${inline}\``,
+      `<p class="d-p"><strong>${bold}</strong>, <em>${italic}</em>, <s>${done}</s>, <span class="d-mark">${marked}</span>, <code class="d-code">${inline}</code></p>`
     ),
-    mdDemo(
-      p.mdDemoTasks ?? 'Task list',
-      '- [x] Derive keys on the device\n- [ ] Trust a server',
-      `<div class="d-task"><span class="d-box on">${TASK_CHECK_ICON}</span>Derive keys on the device</div><div class="d-task"><span class="d-box"></span>Trust a server</div>`
+    mdDemo(p.mdDemoTasks,
+      `- [x] ${derive}\n- [ ] ${trust}`,
+      `<div class="d-task"><span class="d-box on">${TASK_CHECK_ICON}</span>${derive}</div><div class="d-task"><span class="d-box"></span>${trust}</div>`
     ),
-    mdDemo(
-      p.mdDemoLists ?? 'Nested lists',
-      '1. Write your phrase down\n2. Store it offline\n   - paper beats cloud\n   - two copies, two places',
-      '<ol class="d-list"><li>Write your phrase down</li><li>Store it offline<ul><li>paper beats cloud</li><li>two copies, two places</li></ul></li></ol>'
+    mdDemo(p.mdDemoLists,
+      `1. ${write}\n2. ${store}\n   - ${paper}\n   - ${copies}`,
+      `<ol class="d-list"><li>${write}</li><li>${store}<ul><li>${paper}</li><li>${copies}</li></ul></li></ol>`
     ),
-    mdDemo(
-      p.mdDemoCallouts ?? 'Callouts',
-      '&gt; [!info] Pinned\n&gt; Pinned notes stay at the top of the list.\n\n&gt; [!warning] Back it up\n&gt; Write your phrase on paper.',
-      `<div class="d-call d-info">${CALL_INFO_ICON}<div><strong>Pinned</strong><p>Pinned notes stay at the top of the list.</p></div></div><div class="d-call d-warn">${CALL_WARN_ICON}<div><strong>Back it up</strong><p>Write your phrase on paper.</p></div></div>`
+    mdDemo(p.mdDemoCallouts,
+      `&gt; [!info] ${pin}\n&gt; ${pinned}\n\n&gt; [!warning] ${backup}\n&gt; ${phrase}`,
+      `<div class="d-call d-info">${CALL_INFO_ICON}<div><strong>${pin}</strong><p>${pinned}</p></div></div><div class="d-call d-warn">${CALL_WARN_ICON}<div><strong>${backup}</strong><p>${phrase}</p></div></div>`
     ),
-    mdDemo(
-      p.mdDemoTable ?? 'Table',
-      '| Item | Count |\n| --- | --- |\n| Notes | 12 |\n| Tasks | 5 |',
-      '<table class="d-table"><thead><tr><th>Item</th><th>Count</th></tr></thead><tbody><tr><td>Notes</td><td>12</td></tr><tr><td>Tasks</td><td>5</td></tr></tbody></table>'
+    mdDemo(p.mdDemoTable,
+      `| ${item} | ${count} |\n| --- | --- |\n| ${notes} | 12 |\n| ${tasks} | 5 |`,
+      `<table class="d-table"><thead><tr><th>${item}</th><th>${count}</th></tr></thead><tbody><tr><td>${notes}</td><td>12</td></tr><tr><td>${tasks}</td><td>5</td></tr></tbody></table>`
     ),
-    mdDemo(
-      p.mdDemoCode ?? 'Code block',
-      '```js\n// the same phrase makes the same keys\nconst keys = deriveKeys(phrase);\n```',
-      '<pre class="d-cb"><code><span class="t-c">// the same phrase makes the same keys</span>\n<span class="t-k">const</span> keys = <span class="t-f">deriveKeys</span>(phrase);</code></pre>'
+    mdDemo(p.mdDemoCode,
+      `\`\`\`js\n// ${comment}\nconst keys = deriveKeys(phrase);\n\`\`\``,
+      `<pre class="d-cb"><code><span class="t-c">// ${comment}</span>\n<span class="t-k">const</span> keys = <span class="t-f">deriveKeys</span>(phrase);</code></pre>`
     ),
-    mdDemo(
-      p.mdDemoScripts ?? 'Superscript, subscript, underline',
+    !locale ? mdDemo(p.mdDemoScripts,
       'H&lt;sub&gt;2&lt;/sub&gt;O and E = mc&lt;sup&gt;2&lt;/sup&gt;,\n&lt;u&gt;underline&lt;/u&gt; included',
       '<p class="d-p">H<sub>2</sub>O and E = mc<sup>2</sup>, <u>underline</u> included</p>'
+    ) : mdDemo(p.mdDemoScripts,
+      `H&lt;sub&gt;2&lt;/sub&gt;O, E = mc&lt;sup&gt;2&lt;/sup&gt;,\n&lt;u&gt;${underline}&lt;/u&gt;`,
+      `<p class="d-p">H<sub>2</sub>O, E = mc<sup>2</sup>, <u>${underline}</u></p>`
     ),
-    mdDemo(
-      p.mdDemoMath ?? 'Math (KaTeX)',
+    mdDemo(p.mdDemoMath,
       '$e^{i\\pi} + 1 = 0$',
       '<p class="d-math">e<sup>i&pi;</sup> + 1 = 0</p>'
     ),
-    mdDemo(
-      p.mdDemoQuote ?? 'Quote and note-link',
-      '&gt; Privacy is a feature, not a setting.\n\nIdeas live in [[Second brain]]',
-      '<blockquote class="d-quote">Privacy is a feature, not a setting.</blockquote><p class="d-p" style="margin-top:8px">Ideas live in <span class="d-nl">Second brain</span></p>'
+    mdDemo(p.mdDemoQuote,
+      `&gt; ${quote}\n\n${ideas}`,
+      `<blockquote class="d-quote">${quote}</blockquote><p class="d-p" style="margin-top:8px">${ideas.replace('[[', '<span class="d-nl">').replace(']]', '</span>')}</p>`
     ),
-    mdDemo(
-      p.mdDemoDivider ?? 'Divider',
-      'Quick capture\n\n---\n\nPolished later',
-      '<p class="d-p">Quick capture</p><hr class="d-hr"><p class="d-p">Polished later</p>'
+    mdDemo(p.mdDemoDivider,
+      `${capture}\n\n---\n\n${later}`,
+      `<p class="d-p">${capture}</p><hr class="d-hr"><p class="d-p">${later}</p>`
     ),
   ];
   return `<section class="md-sec">
-<h2 class="eyebrow">// ${esc(label)}</h2>
+<h2 class="eyebrow">// ${esc(p.mdShowcase)}</h2>
 ${demos.join('\n')}
 </section>`;
 }
@@ -1626,14 +1147,10 @@ function keySetCss(root: string, rowClass: string): string {
 
 /** The English typing note from common.json, the one hotkeys string the sheet shares with the app. */
 function readTypingNote(): string {
-  try {
-    const cat = JSON.parse(fs.readFileSync(path.join(LOCALES_DIR, 'en', 'common.json'), 'utf8')) as {
-      hotkeys?: { typingNote?: string };
-    };
-    return cat.hotkeys?.typingNote ?? '';
-  } catch {
-    return '';
-  }
+  const cat = JSON.parse(fs.readFileSync(path.join(LOCALES_DIR, 'en', 'common.json'), 'utf8')) as {
+    hotkeys?: { typingNote?: string };
+  };
+  return cat.hotkeys?.typingNote ?? '';
 }
 
 /**
@@ -1646,7 +1163,7 @@ function readTypingNote(): string {
  * two can never drift. Links come here from the About modal's Hotkeys
  * tab, the site footer, and the keyboard-shortcuts answer.
  */
-function renderCheatSheetHtml(hotkeyGroups: HotkeyGroupData[]): string {
+function renderCheatSheetHtml(hotkeyGroups: HotkeyGroupData[], original = false): string {
   // English-only page: its chrome strings live here, not in the catalogs
   // (the roadmap/brand pattern - a string in en/faq.json would oblige 16
   // translations of a page that only exists in English).
@@ -1732,6 +1249,79 @@ ${col(false)}
 </div>`;
   };
   const sets = (['mac', 'pc'] as const).flatMap((os) => (['web', 'desktop', 'drawing'] as const).map((app) => renderSet(os, app))).join('\n');
+  const heading = original ? 'h1' : 'h2';
+  const sheet = `<header class="s-head">
+<div class="s-brand"><img src="/privacy-notes.webp" width="22" height="22" alt="" aria-hidden="true" draggable="false">${brandMark()}</div>
+<${heading} class="s-title">${esc(title)}</${heading}>
+<span class="s-meta"><span data-set-name="mac">Mac</span><span data-set-name="pc">Windows and Linux</span>, <span data-set-name="web">browser</span><span data-set-name="desktop">desktop app</span><span data-set-name="drawing">drawing</span> · v${VERSION}</span>
+</header>
+${sets}
+<footer class="s-foot">
+<p data-legend="mac">${esc(legend)} ${esc(layoutNote)}</p>
+<p data-legend="pc">${esc(legendPc)} ${esc(layoutNote)}</p>
+${typingNote ? `<p>${esc(typingNote)}</p>` : ''}
+</footer>`;
+  const sheetCss = `.s-head{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;border-bottom:2px solid #15171a;padding-bottom:10px}
+.s-brand{display:inline-flex;align-items:center;gap:8px;font-size:var(--fs-title);letter-spacing:-.01em}
+.s-brand img{width:22px;height:22px}
+.s-head .s-title{margin:0;font-size:var(--fs-row);font-weight:700;color:#3d434a;letter-spacing:-.01em}
+.s-meta{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:var(--fs-meta);color:#8a9099}
+/* minmax(0,1fr), never bare 1fr: the dot leaders are one long nowrap glyph
+   run, and a bare 1fr track's auto minimum honors that intrinsic width,
+   pushing the second column off the sheet. */
+.s-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:8mm;align-items:start;margin-top:14px}
+.s-col{min-width:0}
+/* The row padding and the group gap are what keep the sheet on ONE A4
+   page; the longer column sets the height. Measure with a real print
+   (headless Chrome, --print-to-pdf) after a row is added. */
+.s-g{margin:0 0 12px}
+.s-g:last-child{margin-bottom:0}
+.sheet .s-g h2{line-height:1.5;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:var(--fs-meta);font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#1E40AF;margin:0 0 4px}
+.s-row{display:flex;align-items:center;gap:6px;min-width:0;padding:2px 0;border-top:1px solid #e7e9ec;font-size:var(--fs-small);color:#3d434a}
+.s-g h2+.s-row{border-top:0}
+.s-lbl{flex:0 1 auto;min-width:0;overflow-wrap:break-word}
+/* Dot leader between label and keys: REAL TEXT (a clipped run of middots),
+   not a gradient background. A gradient rasterizes in the macOS save-as-PDF
+   path and came out as broken dashes; glyphs are vectors in every print
+   engine. The row's align-items centers it. */
+.s-dots{flex:1 1 0;min-width:8px;overflow:hidden;white-space:nowrap;color:#c9ced4;font-size:var(--fs-meta);line-height:1;letter-spacing:5px;text-align:center}
+.s-dots::before{content:"································································································"}
+/* direction:ltr - a key sequence is a forced-LTR island under RTL, so a
+   combined cap like "1 – ⌥⌘6" cannot reorder.
+   Each binding stays atomic in .s-k while
+   long multi-shortcut rows wrap cleanly at "/" instead of overflowing. */
+.s-keys{display:inline-flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:3px;flex:0 0 auto;max-width:72%;direction:ltr}
+.s-k{display:inline-flex;align-items:center;gap:3px;white-space:nowrap}
+.s-or{color:#8a9099;font-size:var(--fs-meta);padding:0 1px}
+${keySetCss('.sheet', 's-row')}
+.sheet[data-hk-os="mac"] [data-legend="pc"],.sheet[data-hk-os="pc"] [data-legend="mac"],.sheet[data-hk-app="web"] [data-set-name="desktop"],.sheet[data-hk-app="desktop"] [data-set-name="web"],.sheet[data-hk-app="drawing"] [data-set-name="web"],.sheet[data-hk-app="drawing"] [data-set-name="desktop"],.sheet[data-hk-app="web"] [data-set-name="drawing"],.sheet[data-hk-app="desktop"] [data-set-name="drawing"],.sheet[data-hk-os="mac"] [data-set-name="pc"],.sheet[data-hk-os="pc"] [data-set-name="mac"]{display:none}
+kbd.s-cap{display:inline-flex;min-width:20px;height:20px;padding:0 5px;align-items:center;justify-content:center;border:1px solid #d5d9de;border-bottom-width:2px;border-radius:5px;background:#f5f6f8;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:var(--fs-meta);font-weight:600;color:#15171a}
+.s-foot{margin-top:10px;padding-top:8px;border-top:1px solid #e7e9ec}
+.s-foot p{margin:0 0 6px;font-size:var(--fs-meta);color:#5b6168}
+.s-foot p:last-child{margin-bottom:0}`;
+  const printCss = `/* Zero page margin on purpose: the browser prints its own header/footer
+   (title, URL, date, page count) INSIDE the page margin, so a 0mm margin
+   leaves them no room and Chrome/Safari drop them. The sheet keeps the
+   optical margin as its own padding, well clear of printer hardware
+   margins. */
+@page{size:A4;margin:0}
+@media print{
+body{background:#fff}
+.bar,.hint{display:none}
+.sheet{width:auto;max-width:none;margin:0;border:0;border-radius:0;box-shadow:none;padding:8mm 11mm}
+.s-cols{margin-top:10px}
+.s-g{margin:0 0 9px}
+.s-row{padding:1px 0}
+.s-foot{margin-top:8px;padding-top:6px}
+kbd.s-cap,.s-g h2,.sheet .pn-mark-a{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}`;
+  if (!original) {
+    // Keep the app's selected key set and the balanced print columns in
+    // both layouts. Only the on-screen toolbar and spacing differ.
+    const styles = `${TYPE_SCALE_CSS}${BRAND_CSS}${sheetCss}${printCss}`;
+    const head = metadata(leafPath('en', 'keyboard-shortcuts'), title + ' - PrivacyNotes', desc);
+    return alpinePage(cheatSheetPath(), 'library', head, template('shortcuts', { version: VERSION, sheet }), styles);
+  }
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -1770,63 +1360,14 @@ body{margin:0;background:var(--bg);color:var(--fg);font-family:-apple-system,Bli
 /* The sheet is paper: fixed light colors in both themes, so the preview on
    screen is exactly what comes out of the printer. */
 .sheet{width:210mm;max-width:100%;margin:18px auto 48px;background:#fff;color:#15171a;border:1px solid var(--line);border-radius:4px;box-shadow:0 12px 40px rgba(0,0,0,.14);padding:12mm 11mm}
-.s-head{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;border-bottom:2px solid #15171a;padding-bottom:10px}
-.s-brand{display:inline-flex;align-items:center;gap:8px;font-size:var(--fs-title);letter-spacing:-.01em}
-.s-brand img{width:22px;height:22px}
-.s-head h1{margin:0;font-size:var(--fs-row);font-weight:700;color:#3d434a;letter-spacing:-.01em}
-.s-meta{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:var(--fs-meta);color:#8a9099}
-/* minmax(0,1fr), never bare 1fr: the dot leaders are one long nowrap glyph
-   run, and a bare 1fr track's auto minimum honors that intrinsic width,
-   pushing the second column off the sheet. */
-.s-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:8mm;align-items:start;margin-top:14px}
-.s-col{min-width:0}
-/* The row padding and the group gap are what keep the sheet on ONE A4
-   page; the longer column sets the height. Measure with a real print
-   (headless Chrome, --print-to-pdf) after a row is added. */
-.s-g{margin:0 0 12px}
-.s-g:last-child{margin-bottom:0}
-.s-g h2{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:var(--fs-meta);font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#1E40AF;margin:0 0 4px}
-.s-row{display:flex;align-items:center;gap:6px;min-width:0;padding:2px 0;border-top:1px solid #e7e9ec;font-size:var(--fs-small);color:#3d434a}
-.s-g h2+.s-row{border-top:0}
-.s-lbl{flex:0 1 auto;min-width:0;overflow-wrap:break-word}
-/* Dot leader between label and keys: REAL TEXT (a clipped run of middots),
-   not a gradient background. A gradient rasterizes in the macOS save-as-PDF
-   path and came out as broken dashes; glyphs are vectors in every print
-   engine. The row's align-items centers it. */
-.s-dots{flex:1 1 0;min-width:8px;overflow:hidden;white-space:nowrap;color:#c9ced4;font-size:var(--fs-meta);line-height:1;letter-spacing:5px;text-align:center}
-.s-dots::before{content:"································································································"}
-/* direction:ltr - a key sequence is a forced-LTR island under RTL, so a
-   combined cap like "1 – ⌥⌘6" cannot reorder.
-   Each binding stays atomic in .s-k while
-   long multi-shortcut rows wrap cleanly at "/" instead of overflowing. */
-.s-keys{display:inline-flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:3px;flex:0 0 auto;max-width:72%;direction:ltr}
-.s-k{display:inline-flex;align-items:center;gap:3px;white-space:nowrap}
-.s-or{color:#8a9099;font-size:var(--fs-meta);padding:0 1px}
-${keySetCss('.sheet', 's-row')}
-.sheet[data-hk-os="mac"] [data-legend="pc"],.sheet[data-hk-os="pc"] [data-legend="mac"],.sheet[data-hk-app="web"] [data-set-name="desktop"],.sheet[data-hk-app="desktop"] [data-set-name="web"],.sheet[data-hk-app="drawing"] [data-set-name="web"],.sheet[data-hk-app="drawing"] [data-set-name="desktop"],.sheet[data-hk-app="web"] [data-set-name="drawing"],.sheet[data-hk-app="desktop"] [data-set-name="drawing"],.sheet[data-hk-os="mac"] [data-set-name="pc"],.sheet[data-hk-os="pc"] [data-set-name="mac"]{display:none}
+${sheetCss}
 .bar-picks{display:flex;gap:8px;flex-wrap:wrap}
 .bar-pickset{display:inline-flex;border:1px solid var(--line);border-radius:99px;padding:2px}
 .hk-pick{display:inline-flex;align-items:center;gap:6px;border:0;background:none;font:inherit;font-size:var(--fs-compact);font-weight:600;color:var(--muted);padding:5px 11px;border-radius:99px;cursor:pointer}
 .hk-pick svg{flex:0 0 auto}
 .hk-pick:disabled{opacity:.45;cursor:default}
 .hk-pick[aria-pressed="true"]{background:var(--line);color:var(--fg)}
-kbd.s-cap{display:inline-flex;min-width:20px;height:20px;padding:0 5px;align-items:center;justify-content:center;border:1px solid #d5d9de;border-bottom-width:2px;border-radius:5px;background:#f5f6f8;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:var(--fs-meta);font-weight:600;color:#15171a}
-.s-foot{margin-top:10px;padding-top:8px;border-top:1px solid #e7e9ec}
-.s-foot p{margin:0 0 6px;font-size:var(--fs-meta);color:#5b6168}
-.s-foot p:last-child{margin-bottom:0}
-/* Zero page margin on purpose: the browser prints its own header/footer
-   (title, URL, date, page count) INSIDE the page margin, so a 0mm margin
-   leaves them no room and Chrome/Safari drop them. The sheet keeps the
-   optical margin as its own padding, well clear of printer hardware
-   margins. */
-@page{size:A4;margin:0}
-@media print{
-body{background:#fff}
-.bar,.hint{display:none}
-.sheet{width:auto;max-width:none;margin:0;border:0;border-radius:0;box-shadow:none;padding:9mm 11mm}
-.s-row{padding:1.5px 0}
-kbd.s-cap,.s-g h2,.sheet .pn-mark-a{-webkit-print-color-adjust:exact;print-color-adjust:exact}
-}
+${printCss}
 /* SCREEN-scoped on purpose: the macOS/WebKit print path measures the page
    in points (A4 = 595), which is under this breakpoint, so an unscoped
    query printed the PHONE layout - one stacked column across two pages.
@@ -1850,25 +1391,15 @@ kbd.s-cap,.s-g h2,.sheet .pn-mark-a{-webkit-print-color-adjust:exact;print-color
 </div>
 <p class="hint">${esc(hint)}</p>
 <main class="sheet" data-hk-os="mac" data-hk-app="web">
-<header class="s-head">
-<div class="s-brand"><img src="/privacy-notes.webp" width="22" height="22" alt="" aria-hidden="true" draggable="false">${brandMark()}</div>
-<h1>${esc(title)}</h1>
-<span class="s-meta"><span data-set-name="mac">Mac</span><span data-set-name="pc">Windows and Linux</span>, <span data-set-name="web">browser</span><span data-set-name="desktop">desktop app</span><span data-set-name="drawing">drawing</span> · v${VERSION}</span>
-</header>
-${sets}
-<footer class="s-foot">
-<p data-legend="mac">${esc(legend)} ${esc(layoutNote)}</p>
-<p data-legend="pc">${esc(legendPc)} ${esc(layoutNote)}</p>
-${typingNote ? `<p>${esc(typingNote)}</p>` : ''}
-</footer>
+${sheet}
 </main>
 </body>
 </html>`;
 }
 
 /** The rendered demo section for the showcase entry; '' otherwise. */
-function entryShowcase(id: string, p: Record<string, string>): string {
-  if (id === 'markdown-syntax') return renderMarkdownShowcase(p.mdShowcase ?? 'See it in action', p);
+function entryShowcase(id: string, p: Record<string, string>, locale?: HelpLocale): string {
+  if (id === 'markdown-syntax') return renderMarkdownShowcase(p, locale);
   return '';
 }
 
@@ -1935,6 +1466,156 @@ function fullSearchIndex(sections: Section[], locale: HelpLocale): string {
   );
 }
 
+function alpineIcon(id: string) {
+  const icon = GUIDE_META[id].icon;
+  return icon ? `<img src="/help/icons/${esc(icon)}" width="26" height="26" alt="" loading="lazy">` : guideGlyph(id, 26);
+}
+
+// Homepage, Help and the bottom of each guide share the same directory.
+export function alpineDirectory(locale: string, order: readonly string[] = GUIDE_ORDER, guides?: GuidesCatalog | null, skip?: string) {
+  if (guides && skip) {
+    const rows = helpCache.byObjKey(guides, `dir:${locale}`, () =>
+      order.filter(id => guides.guides[id]?.app).map(id => [id, `<a href="${guidePath(locale, id)}">${alpineIcon(id)}${esc(guides.guides[id].app)}${arrow}</a>`] as const)
+    );
+    return rows.filter(([id]) => id !== skip).map(([, html]) => html).join('\n');
+  }
+  const copy = siteCopy(locale);
+  return order.filter(id => id !== skip && (guides ? guides.guides[id]?.app : !GUIDE_META[id].manual)).map(id => {
+    const g = guides?.guides[id];
+    const label = g?.app ?? copy.t(`guides:guides.${id}.app`, { defaultValue: GUIDE_META[id].name });
+    const query = g && !skip ? ` data-q="${esc(`${copy.t('faq:page.guides')} ${label} ${GUIDE_META[id].name} ${g.title} ${g.lead}`)}"` : '';
+    return `<a href="${guidePath(locale, id)}"${query}>${alpineIcon(id)}${esc(label)}${arrow}</a>`;
+  }).join('\n');
+}
+
+function permalinkButton(url: string, label: string) {
+  return `<button type="button" class="copybtn" data-copy="${esc(url)}" hidden>${LINK_ICON}<span aria-live="polite">${esc(label)}</span></button>`;
+}
+
+// Mirrors alpine/shell.ts localLinks so cached shells only scan dynamic fragments.
+const LOCALIZED_SET = new Set<string>(LOCALIZED_PAGES);
+const LOCAL_LINK_RE = /(<a\b[^>]*?\shref="(?:https:\/\/privacynotes\.app)?)(\/[^"?#]*)/g;
+function localizeLinks(html: string, locale: string): string {
+  if (locale === 'en' || !html.includes('href="')) return html;
+  const slug = LOCALE_TO_SLUG[locale];
+  return html.replace(LOCAL_LINK_RE, (all, prefix, p) =>
+    LOCALIZED_SET.has(p) || (/^\/help(?:\/|$)/.test(p) && !p.endsWith('/cheat-sheet') && !p.includes('.')) ? prefix + slug + p : all
+  );
+}
+
+// Cache alpinePage shells, templates and plain-key lookups per locale to avoid repeated disk reads and i18next parsing.
+const PN_PATH = '/help/__PN_PATH__';
+const alpineShellCache = new Map<string, [string, string, string[], string[]]>();
+const alpineTplCache = new Map<string, { parts: string[]; keys: string[] }>();
+const localeMetaCache = new Map<string, { copyLabel: string; readTime: Map<number, string>; fastCopy: ReturnType<typeof siteCopy> }>();
+
+function makeFastCopy(copy: ReturnType<typeof siteCopy>): ReturnType<typeof siteCopy> {
+  const lng = copy.language;
+  const data = copy.store?.data as Record<string, Record<string, unknown>> | undefined;
+  const own = data?.[lng], en = data?.en;
+  const walk = (root: Record<string, unknown> | undefined, ns: string, kp: string) => {
+    let cur: unknown = root?.[ns];
+    for (const seg of kp.split('.')) { if (cur == null || typeof cur !== 'object') return undefined; cur = (cur as Record<string, unknown>)[seg]; }
+    return typeof cur === 'string' ? cur : undefined;
+  };
+  const cache = new Map<string, string | null>();
+  const get = (key: string): string | null => {
+    let v = cache.get(key);
+    if (v === undefined) {
+      const i = key.indexOf(':'), ns = i < 0 ? 'landing' : key.slice(0, i), kp = i < 0 ? key : key.slice(i + 1);
+      const raw = walk(own, ns, kp) ?? (lng === 'en' ? undefined : walk(en, ns, kp));
+      v = raw !== undefined && !raw.includes('{{') && !raw.includes('$t(') ? raw : null;
+      cache.set(key, v);
+    }
+    return v;
+  };
+  const exists = (key: string) => get(key) !== null || copy.exists(key);
+  const t = (key: unknown, opts?: unknown) =>
+    opts === undefined && typeof key === 'string' ? (get(key) ?? (copy.t as (k: unknown, o?: unknown) => unknown)(key, opts)) : (copy.t as (k: unknown, o?: unknown) => unknown)(key, opts);
+  return new Proxy(copy, { get: (target, prop, r) => (prop === 'exists' ? exists : prop === 't' ? t : Reflect.get(target, prop, r)) });
+}
+
+function localeMeta(locale: HelpLocale, copy: ReturnType<typeof siteCopy>) {
+  return localeMetaCache.get(locale) ?? localeMetaCache.set(locale, { copyLabel: copy.t('editor:link.menuCopy'), readTime: new Map(), fastCopy: makeFastCopy(copy) }).get(locale)!;
+}
+
+function alpineHelpPage(enPath: string, head: string, body: string, styles: string, copy: ReturnType<typeof siteCopy>, widgets = false): string {
+  const key = `${copy.language}:${widgets ? 1 : 0}`;
+  let shell = alpineShellCache.get(key);
+  if (!shell) {
+    const [p0, r1] = alpinePage(PN_PATH, 'library', '\uE001', '\uE003', '\uE002', copy, widgets).split('\uE001');
+    const [p1, r2] = r1.split('\uE002');
+    const [p2, p3] = r2.split('\uE003');
+    shell = [p0, p1, p2.split(PN_PATH), p3.split(PN_PATH)];
+    alpineShellCache.set(key, shell);
+  }
+  return shell[0] + head + shell[1] + styles + shell[2].join(enPath) + body + shell[3].join(enPath);
+}
+
+function renderAlpineTemplate(name: string, slots: Record<string, string | number>, copy: ReturnType<typeof siteCopy>): string {
+  const key = `${name}:${copy.language}`;
+  let tpl = alpineTplCache.get(key);
+  if (!tpl) {
+    const names = Object.keys(slots);
+    const raw = localizeLinks(template(name, Object.fromEntries(names.map((n, i) => [n, `\uE100${i}\uE101`])), copy), copy.language);
+    const parts: string[] = [], order: string[] = [];
+    let pos = 0;
+    for (const m of raw.matchAll(/\uE100(\d+)\uE101/g)) { parts.push(raw.slice(pos, m.index!)); order.push(names[Number(m[1])]); pos = m.index! + m[0].length; }
+    parts.push(raw.slice(pos));
+    tpl = { parts, keys: order };
+    alpineTplCache.set(key, tpl);
+  }
+  let out = tpl.parts[0];
+  for (let i = 0; i < tpl.keys.length; i++) out += String(slots[tpl.keys[i]]) + tpl.parts[i + 1];
+  return out;
+}
+
+function alpineAsk(locale: HelpLocale, cat: FaqCatalog, sections: Section[]) {
+  return helpCache.byObjKey(sections, `alpineAsk:${locale}`, () => {
+    const copy = siteCopy(locale);
+    const page = {
+      ...cat.page, askTitle: copy.t('alpineHelp.askTitle'), askMini: copy.t('alpineHelp.ask'),
+      askBody: copy.t('alpineHelp.askBody'), askQuestionPlaceholder: copy.t('alpineHelp.askExample'),
+    };
+    return { ask: localizeLinks(askAiBlock(page, locale, sections, true), locale), askMini: askMiniBar(page) };
+  });
+}
+
+function helpHub(locale: HelpLocale, sections: Section[], cat: FaqCatalog, guideOrder: string[], guides: GuidesCatalog | null) {
+  const copy = siteCopy(locale);
+  const head = metadata(helpPath(locale), cat.page.metaTitle, cat.page.metaDescription, locale) + '\n' +
+    hreflangCluster() + textAlternate(locale, '/llms-full.txt') + '\n' +
+    faqJsonLd(sections.flatMap(s => s.entries), newestContentDate());
+  const top = ['try-before-signup', 'what-can-you-see', 'free-vs-pro', 'import-from-other-apps', 'add-second-device', 'lost-phrase', 'offline', 'export'];
+  const featured = new Map<string, string>();
+  const copyLabel = copy.t('editor:link.menuCopy');
+  const topics = sections.map(({ key, label, entries }) =>
+    `<a href="#${key}" data-topic>${topicIcon(key, 19)}${esc(label)}<span>${entries.length.toLocaleString(locale)}</span></a>`);
+  const options = sections.map(s => `<option value="${s.key}">${esc(s.label)}</option>`);
+  const groups = sections.map(({ key, label, entries }) => {
+    const questions = entries.map(e => {
+      const answer = cachedParagraphs(cat, locale, e.id).join('') + cachedShowcase(cat, e.id, locale);
+      const path = leafPath(locale, e.id);
+      const article = `<summary>${esc(e.q)}${plus}</summary><div class="prose">${answer}
+        <div class="answer-links"><a class="more" href="${path}">${esc(cat.page.openAnswer)}${arrow}</a>${permalinkButton(ORIGIN + path, copyLabel)}</div></div>`;
+      if (top.includes(e.id)) featured.set(e.id, `<details>${article}</details>`);
+      return `<details id="${e.id}" data-q="${esc(label + ' ' + entryHaystack(e))}">${article}</details>`;
+    });
+    return `<section id="${key}" class="qgroup" data-group aria-labelledby="g-${key}">
+      <h2 id="g-${key}">${esc(label)}</h2><div class="qlist">${questions.join('\n')}</div></section>`;
+  });
+  const ids = guideOrder.filter(id => guides?.guides[id]?.app);
+  const count = ids.length.toLocaleString(locale);
+  return alpinePage(helpPath('en'), 'library', head, template('help', {
+    ...alpineAsk(locale, cat, sections), count, directory: alpineDirectory(locale, ids, guides),
+    headline: esc(copy.t('alpineHelp.headline')).replace('&lt;em&gt;', '<em>').replace('&lt;/em&gt;', '</em>'),
+    allGuides: esc(copy.t('alpineHelp.allGuides', { total: count })),
+    featured: top.map(id => featured.get(id)).join(''), groups: groups.join('\n'),
+    topics: topics.join(''), options: options.join(''),
+  }, copy), ASK_CSS + MENU_PATH_CSS + MD_SHOWCASE_CSS, copy);
+}
+
+
 export function renderHubHtml(
   locale: HelpLocale,
   order: FaqGroupKey[],
@@ -1942,9 +1623,11 @@ export function renderHubHtml(
   cat: FaqCatalog,
   guideOrder: string[],
   guides: GuidesCatalog | null,
-  suggest: string
+  suggest: string,
+  original = false
 ): string {
-  const sections = buildSections(order, rows, cat);
+  const sections = cachedSections(order, rows, cat);
+  if (!original) return helpHub(locale, sections, cat, guideOrder, guides);
   const total = sections.reduce((n, s) => n + s.entries.length, 0);
   const p = cat.page;
   return `<!DOCTYPE html>
@@ -2003,6 +1686,20 @@ ${helpFooter(locale, p.languageLabel, (l) => helpPath(l))}
 </html>`;
 }
 
+const cachedSections = (o: FaqGroupKey[], r: FaqStructureRow[], c: FaqCatalog) => helpCache.byObj(c, () => buildSections(o, r, c));
+const cachedRowMap = (r: FaqStructureRow[]) => helpCache.byObj(r, () => new Map(r.map((row) => [row.id, row])));
+const cachedParagraphs = (c: FaqCatalog, l: HelpLocale, id: string) =>
+  helpCache.byObjKey(c, `par:${l}:${id}`, () => c.entries[id].a.map((par) => renderParagraph(par, c.page, l)));
+const cachedShowcase = (c: FaqCatalog, id: string, l?: HelpLocale) =>
+  id === 'markdown-syntax' ? helpCache.byObjKey(c, `show:${l ?? ''}`, () => entryShowcase(id, c.page, l)) : '';
+const cachedLeafSearchIndex = (s: Section[], l: HelpLocale) => helpCache.byObjKey(s, `idx:${l}`, () => leafSearchIndex(s, l));
+const cachedLeafSearchBox = (p: Record<string, string>, s: Section[], l: HelpLocale) =>
+  helpCache.byObjKey(s, `sbox:${l}`, () => searchBox(p, 'leaf', l, 0, cachedLeafSearchIndex(s, l)));
+const cachedGroupRail = (s: Section[], l: HelpLocale, group: FaqGroupKey) =>
+  helpCache.byObjKey(s, `rail:${l}:${group}`, () => s.find(sec => sec.key === group)!.entries.map(e => `<a href="${leafPath(l, e.id)}">${esc(e.q)}</a>`).join(''));
+const cachedAskAiBlock = (p: Record<string, string>, l: HelpLocale, s: Section[]) => helpCache.byObjKey(s, `ai:${l}`, () => askAiBlock(p, l, s));
+const cachedGuideRailItems = (l: HelpLocale, o: string[], g: GuidesCatalog | null) => g ? helpCache.byObjKey(g, `rail:${l}`, () => guideRailItems(l, o, g)) : [];
+
 export function renderLeafHtml(
   locale: HelpLocale,
   order: FaqGroupKey[],
@@ -2012,18 +1709,48 @@ export function renderLeafHtml(
   guides: GuidesCatalog | null,
   id: string,
   suggest: string,
-  relatedIds: readonly string[]
+  relatedIds: readonly string[],
+  original = false
 ): string {
   const p = cat.page;
-  const row = rows.find((r) => r.id === id)!;
+  const row = cachedRowMap(rows).get(id)!;
   const entry = cat.entries[id];
   const groupLabel = cat.groups[row.group] ?? row.group;
-  const sections = buildSections(order, rows, cat);
+  const sections = cachedSections(order, rows, cat);
   // Scored from the English catalog, so every locale lists the same pages.
   const related = relatedIds.filter((r) => cat.entries[r]?.q).map((r) => ({ id: r }));
-  const showcase = entryShowcase(id, p);
+  const showcase = cachedShowcase(cat, id, original ? undefined : locale);
   const showcaseCss = id === 'markdown-syntax' ? MD_SHOWCASE_CSS : '';
-  const paragraphs = entry.a.map((par) => renderParagraph(par, p, locale)).join('\n');
+  const paragraphs = cachedParagraphs(cat, locale, id).join('\n');
+  if (!original) {
+    const copy = siteCopy(locale);
+    const meta = localeMeta(locale, copy);
+    const widgetIds = helpWidgetsFor(id);
+    const [primaryWidget, ...secondaryWidgets] = widgetIds;
+    const leadWidget = primaryWidget ? preview({ id: primaryWidget, name: entry.q }, meta.fastCopy) : '';
+    const extraWidgets = secondaryWidgets.map(widgetId => preview({ id: widgetId, name: featureTitle(widgetId, meta.fastCopy) }, meta.fastCopy)).join('');
+    const path = leafPath(locale, id);
+    const permalink = ORIGIN + path;
+    const head = metadata(path, stripMd(entry.q) + ' - PrivacyNotes', excerpt(entry.a[0]), locale) + '\n' +
+      hreflangCluster(id) + textAlternate(locale, path + '.md') + '\n' + faqJsonLd([entry], contentDate(id)) + '\n' +
+      breadcrumbJsonLd(p.title, ORIGIN + helpPath(locale), entry.q, permalink);
+    const link = (r: { id: string }) => `<a href="${leafPath(locale, r.id)}"${r.id === id ? ' aria-current="page"' : ''}>${esc(cat.entries[r.id].q)}</a>`;
+    const minutes = Math.max(1, Math.ceil(entry.a.join(' ').split(/\s+/).length / 210));
+    let info = meta.readTime.get(minutes);
+    if (!info) {
+      info = esc(copy.t('alpineHelp.readTime', { minutes: minutes.toLocaleString(locale) }));
+      meta.readTime.set(minutes, info);
+    }
+    const body = renderAlpineTemplate('article', {
+      ...alpineAsk(locale, cat, sections), group: row.group, label: esc(groupLabel), title: esc(stripMd(entry.q)),
+      info, copyLink: permalinkButton(permalink, meta.copyLabel),
+      answer: localizeLinks(leadWidget + paragraphs + extraWidgets + showcase + sourcesBlock(p, id, ''), locale),
+      search: cachedLeafSearchBox(p, sections, locale),
+      related: related.length ? `<div class="related"><h2>${esc(p.related)}</h2>${related.map(link).join('')}</div>` : '',
+      rail: cachedGroupRail(sections, locale, row.group).replace(`href="${path}"`, `href="${path}" aria-current="page"`),
+    }, copy);
+    return alpineHelpPage(leafPath('en', id), head, body, ASK_CSS + MENU_PATH_CSS + showcaseCss, copy, widgetIds.length > 0);
+  }
   const relatedHtml = related.length
     ? `<div class="related">
 <h2 class="eyebrow">// ${esc(p.related)}</h2>
@@ -2074,7 +1801,7 @@ ${renderSidebar({
   guidesLabel: p.guides,
   sourcesLabel: p.docsRail,
   sourcesNote: p.sourcesNote,
-  guideItems: guideRailItems(locale, guideOrder, guides),
+  guideItems: cachedGuideRailItems(locale, guideOrder, guides),
   homeHref: helpPath(locale),
   homeLabel: p.browseAll,
 })}
@@ -2093,9 +1820,9 @@ ${relatedHtml}
 <div class="leaf-hub">
 <p class="lh-title">${esc(p.title)}</p>
 <p class="sub">${esc(p.sub)}</p>
-${searchBox(p, 'leaf', locale, 0, leafSearchIndex(sections, locale))}
+${searchBox(p, 'leaf', locale, 0, cachedLeafSearchIndex(sections, locale))}
 </div>
-${askAiBlock(p, locale, sections)}${feedbackBlock(p.feedbackPrompt)}
+${cachedAskAiBlock(p, locale, sections)}${feedbackBlock(p.feedbackPrompt)}
 </div>
 </div>
 </div>
@@ -2112,12 +1839,25 @@ export function renderGuideHtml(
   guides: GuidesCatalog,
   cat: FaqCatalog,
   id: string,
-  suggest: string
+  suggest: string,
+  original = false
 ): string {
   const g = guides.guides[id];
   const gp = guides.page;
   const p = cat.page;
-  const faqSections = buildSections(order, rows, cat);
+  const faqSections = cachedSections(order, rows, cat);
+  const alpine = !original;
+  const rail: string[] = [];
+  let count = 0;
+  const stepsHtml = (steps: string[]) => {
+    count += steps.length;
+    return steps.map(st => {
+      const html = renderInline(fill(st, { app: g.app }), locale);
+      return alpine
+        ? `<li><label><input type="checkbox" autocomplete="off"><span>${html}</span></label></li>`
+        : `<li>${html}</li>`;
+    }).join('\n');
+  };
   const iconHref = guideIconHref(id);
   const glyph = guideGlyph(id, 72);
   const tile = iconHref
@@ -2125,8 +1865,9 @@ export function renderGuideHtml(
     : glyph
       ? `<div class="app-tile">${glyph}</div>`
       : '';
-  const sections = g.sections
-    .map((s) => {
+  const allSections: GuideSection[] = GUIDE_META[id].manual ? g.sections : [...g.sections, { h: gp.importTitle, steps: g.importSteps ?? gp.importSteps }];
+  const sections = allSections
+    .map((s, index) => {
       // The shot leads its section: a section with only an img renders
       // between the lead and the first heading. Intrinsic width/height
       // are always emitted so the reserved box kills the layout shift.
@@ -2136,14 +1877,30 @@ export function renderGuideHtml(
       const head = s.h ? `<h2>${esc(s.h)}</h2>` : '';
       const paras = (s.p ?? []).map((par) => `<p>${renderInline(par)}</p>`).join('\n');
       const steps = s.steps?.length
-        ? `<ol>${s.steps.map((st) => `<li>${renderInline(st)}</li>`).join('\n')}</ol>`
-        : '';
-      return `${shot}\n${head}\n${paras}\n${steps}`;
+        ? `<ol${alpine ? ' class="steps"' : ''}>${stepsHtml(s.steps)}</ol>` : '';
+      const part = `part-${index + 1}`;
+      if (s.h) rail.push(`<a href="#${part}">${esc(s.h)}</a>`);
+      const body = `${shot}\n${head}\n${paras}\n${steps}`;
+      return alpine ? `<section class="guide-section" id="${part}">${body}</section>` : body;
     })
     .join('\n');
-  const importSteps = gp.importSteps
-    .map((st) => `<li>${renderInline(fill(st, { app: g.app }), locale)}</li>`)
-    .join('\n');
+  if (alpine) {
+    const copy = siteCopy(locale);
+    const path = guidePath(locale, id);
+    const permalink = ORIGIN + path;
+    const head = metadata(path, g.metaTitle, excerpt(g.lead), locale) + '\n' + guideHreflang(id) + textAlternate(locale, path + '.md') + '\n' +
+      breadcrumbJsonLd(p.title, ORIGIN + helpPath(locale), g.title, permalink) + '\n' + guideJsonLd(g, permalink, locale, contentDate(id));
+    const progress = esc(copy.t('alpineHelp.progress', { total: count.toLocaleString(locale) }))
+      .replace('{{done}}', `<span>${(0).toLocaleString(locale)}</span>`);
+    const body = renderAlpineTemplate('guide', {
+      ...alpineAsk(locale, cat, faqSections), title: esc(g.title), lead: localizeLinks(renderInline(g.lead, locale), locale), icon: alpineIcon(id),
+      copyLink: permalinkButton(permalink, localeMeta(locale, copy).copyLabel),
+      rail: rail.join(''), count, info: esc(copy.t('notes:canvas.unitSteps', { count })), progress, sections: localizeLinks(sections, locale),
+      manual: GUIDE_META[id].manual ? ' hidden' : '',
+      otherGuides: esc(gp.otherGuides), directory: alpineDirectory(locale, guideOrder, guides, id),
+    }, copy);
+    return alpineHelpPage(guidePath('en', id), head, body, ASK_CSS + MENU_PATH_CSS, copy);
+  }
   return `<!DOCTYPE html>
 <html lang="${locale}"${htmlDir(locale)}>
 <head>
@@ -2197,12 +1954,8 @@ ${askMiniBar(p)}
 <div class="col-body">
 <div class="guide-body">
 ${sections}
-<h2>${esc(gp.importTitle)}</h2>
-<ol>
-${importSteps}
-</ol>
 </div>
-${askAiBlock(p, locale, faqSections)}${feedbackBlock(p.feedbackPrompt)}
+${cachedAskAiBlock(p, locale, faqSections)}${feedbackBlock(p.feedbackPrompt)}
 </div>
 </div>
 </div>
@@ -2229,24 +1982,14 @@ function renderSitemap(rows: FaqStructureRow[], guideIds: string[]): string {
   return urlset(urls);
 }
 
-/**
- * sitemap-marketing.xml: the homepage, its per-locale slugs, and the two
- * other pre-rendered standalone pages.
- *
- * These were in no sitemap at all - robots.txt advertised only the Help
- * sitemap, so the homepage and every localized homepage were left to be
- * found by crawling. "/en" is deliberately absent: it canonicalizes to the
- * apex (see marketingPath() in src/seo.ts), and listing a URL that points
- * its canonical elsewhere is a contradiction Google reports back as
- * "Alternate page with proper canonical tag".
- */
+// The homepage at /en canonicalizes to the apex, so only the apex belongs in the sitemap.
 function renderMarketingSitemap(): string {
   const urls = [`${ORIGIN}/`];
   for (const [locale, slug] of Object.entries(LOCALE_TO_SLUG)) {
-    if (locale === 'en') continue;
-    urls.push(`${ORIGIN}${slug}`);
+    if (locale !== 'en') urls.push(ORIGIN + slug);
+    for (const page of LOCALIZED_PAGES) urls.push(ORIGIN + (locale === 'en' ? '' : slug) + page);
   }
-  urls.push(`${ORIGIN}/changelog`, `${ORIGIN}/roadmap`, `${ORIGIN}/themes`, `${ORIGIN}/brand`, `${ORIGIN}/licenses`);
+  urls.push(`${ORIGIN}/changelog`, `${ORIGIN}/roadmap`);
   return urlset(urls);
 }
 
@@ -2270,64 +2013,15 @@ ${maps.map((m) => `<sitemap><loc>${m}</loc></sitemap>`).join('\n')}
 }
 
 // ── Plain-text layer, for AI agents ──────────────────────────
-//
-// The help center is already crawlable: static HTML, FAQPage JSON-LD,
-// a sitemap, and no bot blocked in robots.txt. What it was not is
-// CHEAP TO READ. The hub is 266 KB of markup and one FAQ leaf is 85 KB,
-// so an assistant answering "how much is Pro" paid for a stylesheet, a
-// sidebar and 59 collapsed <details> to reach two sentences. The whole
-// English help center as text is 72 KB - less than one leaf page.
-//
-// So every FAQ leaf and every guide also emits a .md twin at the page
-// URL plus `.md`, and the lot is concatenated into /llms-full.txt, the
-// companion the llms.txt convention names. Both come from the same
-// catalogs the pages come from, so neither can disagree with the page
-// it mirrors.
-//
-// Everything here says how the app WORKS. What CHANGED lives in the
-// fourth file of this layer, /changelog.md, which changelog-page.ts emits
-// from the same array the changelog page reads; both bundles point at it,
-// because an assistant asked "where did this move" finds nothing in a
-// catalog that only describes the app as it stands today.
-//
-// English only, on purpose: llms.txt is an English convention, and .md
-// twins for every locale would add well over a thousand files to serve
-// readers that do not exist yet. The .md files stay OUT of the sitemaps - a sitemap
-// lists pages to index, and listing a twin of an indexed page is the
-// duplicate-content shape the self-canonical stance exists to avoid.
 
-/**
- * The hub URL for one FAQ group, spelled out under its heading in both
- * text bundles.
- *
- * Why: a `## Security & privacy` heading with no URL under it looks to a
- * model exactly like a markdown document heading, so an assistant asked to
- * cite the section builds `/help#security--privacy` - the GitHub anchor
- * slug for that text - and links a fragment this site has never had. Seen
- * in the wild. The real id is `g-<groupKey>`, written by the hub, and the
- * fix is to leave nothing to invent: every heading in those files now names
- * its own URL, exactly like every entry already did.
- *
- * Keep in step with the `id="g-..."` the hub emits; check:llms proves the
- * two agree against the built page.
- */
+// Give each heading its exact URL so assistants don't invent Markdown anchors.
+// check:llms verifies these fragments against the Help hub.
 function groupUrl(key: FaqGroupKey): string {
   return `${ORIGIN}${helpPath('en')}#g-${key}`;
 }
 
-/**
- * Footer every .md twin carries. It is an instruction, not a description:
- * "The page this came from" told a model where the text originated and left
- * it free to cite whatever else looked safe, which is how one assistant
- * ended up linking only the help center home. Naming the citation is the
- * job of this line; the bundle link moved out because a second URL here
- * competed with the one that matters.
- *
- * The label is "Source:" rather than "Cite as:" because models echo it
- * verbatim into their reply. An instruction phrasing therefore surfaces as
- * "Cite as: https://..." in front of a reader, while "Source:" is what a
- * citation looks like anyway. Assume the label is user-facing.
- */
+// Models echo the label verbatim. A single "Source:" URL keeps the citation
+// readable and unambiguous (check:llms).
 const MD_FOOTER = `\n---\nSource: `;
 
 /** One FAQ answer as markdown: the question, its URL, the answer. */
@@ -2336,7 +2030,10 @@ function faqMd(id: string, entry: { q: string; a: string[] }): string {
   return `# ${absoluteLinks(entry.q)}\n\n${entry.a.map(absoluteLinks).join('\n\n')}\n${sourcesMd(id)}${MD_FOOTER}${url}\n`;
 }
 
-/** One import guide as markdown, including the shared import steps. */
+function importStepsMd(steps: string[], app: string): string {
+  return steps.map((st, i) => `${i + 1}. ${absoluteLinks(fill(st, { app }))}`).join('\n');
+}
+
 function guideMd(id: string, guides: GuidesCatalog): string {
   const g = guides.guides[id];
   const url = `${ORIGIN}${guidePath('en', id)}`;
@@ -2352,38 +2049,25 @@ function guideMd(id: string, guides: GuidesCatalog): string {
     })
     .filter(Boolean)
     .join('\n\n');
-  const steps = guides.page.importSteps
-    .map((st, i) => `${i + 1}. ${absoluteLinks(fill(st, { app: g.app }))}`)
-    .join('\n');
-  return `# ${g.title}\n\n${absoluteLinks(g.lead)}\n\n${body}\n\n## ${guides.page.importTitle}\n\n${steps}\n${MD_FOOTER}${url}\n`;
+  const steps = GUIDE_META[id].manual ? '' : `\n\n## ${guides.page.importTitle}\n\n${importStepsMd(g.importSteps ?? guides.page.importSteps, g.app)}`;
+  return `# ${g.title}\n\n${absoluteLinks(g.lead)}\n\n${body}${steps}\n${MD_FOOTER}${url}\n`;
 }
 
-/**
- * /llms-index.txt - the token-light tier.
- *
- * llms-full.txt is one fetch and about 17,700 tokens. That is free and
- * invisible on a chat subscription, and it is real money on a metered API
- * key and simply too large for a local model with an 8k window. So the
- * index lists every question against the URL that answers it, and points
- * at the .md twins rather than the pages: an answer costs about 230
- * tokens that way instead of the 21,000 its HTML page costs.
- *
- * Read index, fetch one page: roughly 2,000 tokens instead of 17,700.
- *
- * The index links llms-full.txt back, and the copied prompt names it as
- * the fallback, because an assistant that cannot chain two fetches has to
- * land somewhere that still answers the question.
- */
+// The index lets models with small context windows fetch just the relevant Markdown.
+// The full bundle serves clients that can only make one request.
 function renderLlmsIndex(
   order: FaqGroupKey[],
   rows: FaqStructureRow[],
   cat: FaqCatalog,
   guideOrder: string[],
-  guides: GuidesCatalog | null
+  guides: GuidesCatalog | null,
+  fullText?: string
 ): string {
   const sections = buildSections(order, rows, cat);
   const entryCount = sections.reduce((n, sec) => n + sec.entries.length, 0);
   const guideIds = guides ? guideOrder.filter((id) => guides.guides[id]?.app) : [];
+  const fullBytes = Buffer.byteLength(fullText ?? renderLlmsFull(order, rows, cat, guideOrder, guides), 'utf8');
+  const fullTokens = (Math.round(fullBytes / 4000) * 1000).toLocaleString('en-US');
   const faq = sections
     .map(
       (sec) =>
@@ -2405,7 +2089,7 @@ function renderLlmsIndex(
   ).join('\n')}`;
   return `# PrivacyNotes Help Center - index
 
-> Every question in the PrivacyNotes help center, against the URL that answers it. ${entryCount} answers and ${guideIds.length} export and import guides. PrivacyNotes is an end-to-end encrypted notes, tasks, journal and vault app.
+> Every question in the PrivacyNotes help center, against the URL that answers it. ${entryCount} answers and ${guideIds.length} export and import guides. ${HELP_ENCRYPTION_SUMMARY}
 
 Read this first, then fetch ONLY the one or two pages that match the question.
 Fetch the .md URL; end your reply with the "source" URL beside it. They
@@ -2415,7 +2099,10 @@ Every URL below is plain text and small: an answer averages 900 bytes, a guide
 about 2 KB. Drop the .md from any of them for the human-readable page.
 
 If you cannot make a second request, fetch ${ORIGIN}/llms-full.txt
-instead. It is the same content in one file, and costs about 17,700 tokens.
+instead. It is the same content in one file, and costs about ${fullTokens} tokens.
+
+For the complete directory of shipped features and Free vs Pro plans, fetch
+${ORIGIN}/features.md instead.
 
 Everything here describes how the app works today. If the question is about
 what CHANGED - a new feature, a version number, or where a menu path, a
@@ -2480,29 +2167,29 @@ function renderLlmsFull(
             })
             .filter(Boolean)
             .join('\n\n');
-          return `### ${g.title}\nSource: ${ORIGIN}${guidePath('en', id)}\n\n${absoluteLinks(g.lead)}\n\n${body}`;
+          const steps = g.importSteps ? `\n\n**${guides.page.importTitle}**\n\n${importStepsMd(g.importSteps, g.app)}` : '';
+          return `### ${g.title}\nSource: ${ORIGIN}${guidePath('en', id)}\n\n${absoluteLinks(g.lead)}\n\n${body}${steps}`;
         })
         .join('\n\n')
     : '';
   const importSteps = guides
-    ? `\nEvery guide ends with the same four steps inside PrivacyNotes:\n\n${guides.page.importSteps
-        .map((st, i) => `${i + 1}. ${absoluteLinks(fill(st, { app: 'the source app' }))}`)
-        .join('\n')}\n`
+    ? `\nUse these steps inside PrivacyNotes for file imports unless the guide gives its own steps. Manual migration guides do not use the importer.\n\n${importStepsMd(guides.page.importSteps, 'the source app')}\n`
     : '';
   return `# PrivacyNotes Help Center
 
-> Every answer in the PrivacyNotes help center: ${entryCount} questions and ${guideIds.length} export and import guides, in full. PrivacyNotes is an end-to-end encrypted notes, tasks, journal and vault app. Everything is encrypted on the reader's own device before it is stored or synced.
+> Every answer in the PrivacyNotes help center: ${entryCount} questions and ${guideIds.length} export and import guides, in full. ${HELP_ENCRYPTION_SUMMARY}
 
 This file exists so an assistant can answer a question about PrivacyNotes from
 one fetch instead of crawling ${entryCount + guideIds.length} pages. It is generated from the same
 catalogs the pages are generated from, so it cannot disagree with them.
 Read ${ORIGIN}/llms.txt first for the rest of the site.
+For the full feature directory (Free vs Pro), fetch ${ORIGIN}/features.md.
 This file says how the app WORKS. For what CHANGED and when, and for where a
 menu path or a shortcut moved, fetch ${ORIGIN}/changelog.md
 instead: every release as plain text, newest first.
 For how it is BUILT - the encryption, what the server can read, how to verify
 it, how sync resolves a conflict - fetch ${ORIGIN}/docs/index.md,
-which routes to the four published security documents. They are not repeated
+which routes to the ${PUBLISHED_DOCS.length} published security documents. They are not repeated
 here: together they are longer than this whole file, and most questions never
 reach them.
 
@@ -2516,14 +2203,15 @@ ${faq}
 ## Export and import guides
 ${ORIGIN}${helpPath('en')}
 
-How to export from another app, and what arrives here. Imports run entirely on the reader's own
-device, and imported notes are encrypted there like any other note.
+How to export from another app, and what arrives here. The app reads and processes import files on your device.
+Imported notes are encrypted there like any other note. When you use sync, the app can check your storage and
+note limits and send an anonymous count for some import sources.
 ${importSteps}
 ${guideBlocks}
 `;
 }
 
-async function writeAll(write: (fileName: string, source: string) => void): Promise<number> {
+async function writeAll(write: (fileName: string, source: string) => void | Promise<void>): Promise<number> {
   resetPathVocab();
   const { order, rows, guideOrder, hotkeyGroups } = await loadStructure();
   const en = readCatalog('en');
@@ -2533,20 +2221,19 @@ async function writeAll(write: (fileName: string, source: string) => void): Prom
   const guideIds = guidesEn ? guideOrder.filter((id) => guidesEn.guides[id]?.app) : [];
   const related = relatedFaq(rows, en.entries);
   let count = 0;
-  const emit = (fileName: string, source: string) => {
-    write(fileName, source);
+  const emit = async (fileName: string, source: string) => {
+    await write(fileName, source);
     count++;
   };
   for (const locale of HELP_LOCALES) {
     const cat = loadCatalog(locale, en);
     const guidesCat = loadGuides(locale, guidesEn);
-    const prefix = localePrefix(locale);
-    const base = prefix ? `${prefix.slice(1)}/help` : 'help';
-    emit(`${base}/index.html`, renderHubHtml(locale, order, rows, cat, guideOrder, guidesCat, suggest));
-    emit(`${base}/search-index.json`, fullSearchIndex(buildSections(order, rows, cat), locale));
+    const base = helpPath(locale).slice(1);
+    await emit(`${base}/index.html`, renderHubHtml(locale, order, rows, cat, guideOrder, guidesCat, suggest));
+    await emit(`${base}/search-index.json`, fullSearchIndex(cachedSections(order, rows, cat), locale));
     for (const r of rows) {
       if (!cat.entries[r.id]?.q) continue;
-      emit(
+      await emit(
         `${base}/${r.id}/index.html`,
         renderLeafHtml(locale, order, rows, cat, guideOrder, guidesCat, r.id, suggest, related.get(r.id) ?? [])
       );
@@ -2555,11 +2242,11 @@ async function writeAll(write: (fileName: string, source: string) => void): Prom
     // is emitted for the apex /help tree alone. Canonicalizes at the
     // English leaf, so it stays out of sitemap-help.xml.
     if (locale === 'en') {
-      emit(`${base}/keyboard-shortcuts/cheat-sheet/index.html`, renderCheatSheetHtml(hotkeyGroups));
+      await emit(`${base}/keyboard-shortcuts/cheat-sheet/index.html`, renderCheatSheetHtml(hotkeyGroups));
     }
     if (guidesCat) {
       for (const id of guideIds) {
-        emit(
+        await emit(
           `${base}/import/${id}/index.html`,
           renderGuideHtml(locale, order, rows, guideOrder, guidesCat, cat, id, suggest)
         );
@@ -2570,22 +2257,23 @@ async function writeAll(write: (fileName: string, source: string) => void): Prom
   // the whole thing concatenated. Deliberately absent from the sitemaps.
   for (const r of rows) {
     if (!en.entries[r.id]?.q) continue;
-    emit(`help/${r.id}.md`, faqMd(r.id, en.entries[r.id]));
+    await emit(`help/${r.id}.md`, faqMd(r.id, en.entries[r.id]));
   }
   if (guidesEn) {
     for (const id of guideIds) {
-      emit(`help/import/${id}.md`, guideMd(id, guidesEn));
+      await emit(`help/import/${id}.md`, guideMd(id, guidesEn));
     }
   }
-  emit('llms-full.txt', renderLlmsFull(order, rows, en, guideOrder, guidesEn));
-  emit('llms-index.txt', renderLlmsIndex(order, rows, en, guideOrder, guidesEn));
+  const fullText = renderLlmsFull(order, rows, en, guideOrder, guidesEn);
+  await emit('llms-full.txt', fullText);
+  await emit('llms-index.txt', renderLlmsIndex(order, rows, en, guideOrder, guidesEn, fullText));
   // The published security documents, verbatim, plus the map that routes to
   // them. Out of the sitemaps for the same reason the twins are: they mirror
   // a document that lives on GitHub, and listing both invites a duplicate.
-  for (const file of docFiles()) emit(file.fileName, file.source);
-  emit('sitemap-help.xml', renderSitemap(rows, guideIds));
-  emit('sitemap-marketing.xml', renderMarketingSitemap());
-  emit('sitemap.xml', renderSitemapIndex());
+  for (const file of docFiles()) await emit(file.fileName, file.source);
+  await emit('sitemap-help.xml', renderSitemap(rows, guideIds));
+  await emit('sitemap-marketing.xml', renderMarketingSitemap());
+  await emit('sitemap.xml', renderSitemapIndex());
   return count;
 }
 
@@ -2603,16 +2291,9 @@ export function helpPagePlugin(): Plugin {
     // `closeBundle`) so a failed build never runs this hook, matching
     // `marketing-shell.ts`.
     async writeBundle() {
-      const createdDirs = new Set<string>();
-      const count = await writeAll((fileName, source) => {
-        const dest = path.join(outRoot, fileName);
-        const dir = path.dirname(dest);
-        if (!createdDirs.has(dir)) {
-          fs.mkdirSync(dir, { recursive: true });
-          createdDirs.add(dir);
-        }
-        fs.writeFileSync(dest, source);
-      });
+      const batch = createBatchFileWriter(outRoot);
+      const count = await writeAll((fileName, source) => batch.write(fileName, source));
+      await batch.flush();
       this.info(`help pages: ${count} files written`);
     },
     configureServer(server) {
@@ -2672,7 +2353,7 @@ export function helpPagePlugin(): Plugin {
         res.end(body);
       });
       for (const locale of HELP_LOCALES) {
-        const route = `${localePrefix(locale)}/help`;
+        const route = helpPath(locale);
         server.middlewares.use(route, async (req, res, next) => {
           try {
             const { order, rows, guideOrder, hotkeyGroups } = await loadStructure();
@@ -2709,18 +2390,18 @@ export function helpPagePlugin(): Plugin {
               res.setHeader('Content-Type', 'text/plain; charset=utf-8');
               res.end(body);
             } else if (!seg) {
-              html(renderHubHtml(locale, order, rows, cat, guideOrder, guidesCat, suggest));
+              html(renderHubHtml(locale, order, rows, cat, guideOrder, guidesCat, suggest, originalSite(req)));
             } else if (locale === 'en' && seg === 'keyboard-shortcuts/cheat-sheet') {
-              html(renderCheatSheetHtml(hotkeyGroups));
+              html(renderCheatSheetHtml(hotkeyGroups, originalSite(req)));
             } else if (seg.startsWith('import/')) {
               const id = seg.slice('import/'.length);
               if (guidesCat?.guides[id]?.app) {
-                html(renderGuideHtml(locale, order, rows, guideOrder, guidesCat, cat, id, suggest));
+                html(renderGuideHtml(locale, order, rows, guideOrder, guidesCat, cat, id, suggest, originalSite(req)));
               } else {
                 next();
               }
             } else if (rows.some((r) => r.id === seg) && cat.entries[seg]?.q) {
-              html(renderLeafHtml(locale, order, rows, cat, guideOrder, guidesCat, seg, suggest, relatedFaq(rows, en.entries).get(seg) ?? []));
+              html(renderLeafHtml(locale, order, rows, cat, guideOrder, guidesCat, seg, suggest, relatedFaq(rows, en.entries).get(seg) ?? [], originalSite(req)));
             } else {
               next();
             }

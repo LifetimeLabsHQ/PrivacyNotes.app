@@ -3,7 +3,7 @@
  * and Obsidian, git, agents and Finder write to it while this app is behind.
  * One scan at a time.
  */
-import { useEffect, useRef } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import type { DirectoryEntry } from './fileAccess';
 import type { OpenedMarkdownDir } from './types';
 
@@ -24,41 +24,35 @@ export function useFolderRefresh(
   dir: OpenedMarkdownDir | null,
   onDir: (next: OpenedMarkdownDir) => void,
 ) {
-  // Both through refs so the listeners are bound once for the life of the view
-  // rather than being torn down and re-added on every render of a component
-  // this size.
-  const dirRef = useRef(dir);
-  dirRef.current = dir;
+  const lastRun = useRef<{ root: OpenedMarkdownDir['ref']; time: number } | null>(null);
   const onDirRef = useRef(onDir);
   onDirRef.current = onDir;
-  const lastRunRef = useRef(0);
-  const runningRef = useRef(false);
-
-  useEffect(() => {
+  useLayoutEffect(() => {
+    let active = true;
+    let running = false;
     async function refresh() {
-      const current = dirRef.current;
-      if (!current || runningRef.current) return;
+      const current = dir;
+      if (!current || running) return;
       // A background tab can fire `focus` on the window inside it. Nothing there
       // is visible to refresh, and the user has not come back yet.
       if (document.visibilityState !== 'visible') return;
       const now = Date.now();
-      if (now - lastRunRef.current < MIN_INTERVAL_MS) return;
-      lastRunRef.current = now;
-      runningRef.current = true;
+      if (lastRun.current?.root === current.ref && now - lastRun.current.time < MIN_INTERVAL_MS) return;
+      lastRun.current = { root: current.ref, time: now };
+      running = true;
       try {
         const entries = await current.ref.scan();
-        const latest = dirRef.current;
         // The user may have closed or swapped the folder mid-scan. Publishing
         // now would put one folder's files under another folder's path.
-        if (!latest || latest.ref.location !== current.ref.location) return;
-        if (samePaths(latest.entries, entries)) return;
+        if (!active) return;
+        if (samePaths(current.entries, entries)) return;
         onDirRef.current({ ref: current.ref, entries });
       } catch {
         // Nobody asked for this scan, so nobody should be told it failed. A
         // revoked permission or a folder that went away surfaces the moment the
         // user does ask for something, with the context to make sense of it.
       } finally {
-        runningRef.current = false;
+        running = false;
       }
     }
 
@@ -69,8 +63,9 @@ export function useFolderRefresh(
     window.addEventListener('focus', onFocus);
     document.addEventListener('visibilitychange', onVisibility);
     return () => {
+      active = false;
       window.removeEventListener('focus', onFocus);
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, []);
+  }, [dir]);
 }

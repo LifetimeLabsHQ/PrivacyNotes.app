@@ -37,6 +37,7 @@ object FillCrypto {
     }
 
     fun aesGcmEncrypt(key: ByteArray, nonce: ByteArray, plaintext: ByteArray, aad: ByteArray): ByteArray {
+        require(key.size == 32 && nonce.size == 12) { "invalid AES-GCM parameters" }
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(128, nonce))
         cipher.updateAAD(aad)
@@ -44,6 +45,7 @@ object FillCrypto {
     }
 
     fun aesGcmDecrypt(key: ByteArray, nonce: ByteArray, ctAndTag: ByteArray, aad: ByteArray): ByteArray {
+        require(key.size == 32 && nonce.size == 12) { "invalid AES-GCM parameters" }
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.DECRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(128, nonce))
         cipher.updateAAD(aad)

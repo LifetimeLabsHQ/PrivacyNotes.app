@@ -1,17 +1,16 @@
-/**
- * The background's passkey door: the one entry for a page's passkey request. It
- * trusts the browser's sender, never the page, and answers `fallback` at once if it
- * should not offer a passkey; the popup answers the tab, safe from worker idle stop.
- */
+// Bind each request to the browser sender and check the top origin for
+// embedded frames. Page-supplied identity cannot authorize a passkey.
+// The popup answers the tab directly to survive worker suspension.
 import { browser, type Browser } from 'wxt/browser';
 import { getDomain, parse } from 'tldts';
-import { isPrivateHost } from '@notes/clipper';
 import type { SitePasskey } from '@notes/shared/extension';
 import {
   COOLDOWN_MS,
   ES256,
+  ES384,
   fromB64url,
   isOurOrigin,
+  PASSKEY_SKIPS,
   PASSKEY_TRACE_KEY,
   REQUEST_MAX_CHARS,
   REQUEST_MAX_MS,
@@ -20,59 +19,48 @@ import {
   type PasskeyKind,
   type PasskeyRequestMessage,
   type PasskeyResult,
+  type PasskeySkipMessage,
+  type PasskeyTraceReason,
   type WireCreateOptions,
   type WireGetOptions,
 } from './passkeyWire';
-import { parseWellKnownOrigins } from './wellKnownOrigins';
+import { recordPasskeyTrace } from './passkeyDiag';
+import {
+  ABORTED_CREATE_KEY,
+  ABORTED_KEY,
+  checkHolds,
+  clearHoldsPatch,
+  clearRetriesFor,
+  clearSiteHoldsInner,
+  COOLDOWN_KEY,
+  hold,
+  MAX_DISMISS_RETRIES,
+  NO_MATCH_KEY,
+  PASSIVE_CREATE_KEY,
+  pruneRetriesFor,
+  readHeld,
+  readRetries,
+  requestFingerprint,
+  RETRY_KEY,
+  retryKeyOf,
+  ROR_TRANSIENT_KEY,
+  SIGN_IN_KEY,
+  siteNames,
+  strike,
+  strikeTo,
+} from './passkeyHolds';
+import { clearWellKnownCache, fetchRelatedOrigins, fetchRelatedOriginsDetail } from './passkeyWellKnown';
+
+export { clearWellKnownCache, fetchRelatedOrigins, PASSKEY_TRACE_KEY, recordPasskeyTrace };
 
 export const REQUESTS_KEY = 'passkeyRequests';
-const COOLDOWN_KEY = 'passkeyCooldown';
-/** The sites whose page ended a prompt itself, each until a time. */
-const ABORTED_KEY = 'passkeyAborted';
-/** The sites whose sign-in found no passkey of theirs, each until a time.
- *  It holds sign-ins only: a create there can still help. */
-const NO_MATCH_KEY = 'passkeyNoMatch';
-/** The sites a sign-in prompt opened for, each until a time: held when the
- *  prompt opens, not when it ends, so a page that loads again after each
- *  matched prompt (and so never dismisses or aborts it) still gets one
- *  answer a minute. */
-const SIGN_IN_KEY = 'passkeySignIn';
-/** Sites where the user closed our visible popup without picking an action:
- *  allows bounded retries of the exact same request (0 new bits leaked to the
- *  site) so an accidental click outside a toolbar popup does not lock the user
- *  out for 60 seconds. */
-const RETRY_KEY = 'passkeyRetry';
-/** Sites where a top-frame `create` ran after its 5 s transient activation
- *  expired: at most one such prompt per minute per site. */
-const PASSIVE_CREATE_KEY = 'passkeyPassiveCreate';
-const MAX_DISMISS_RETRIES = 3;
-const WELL_KNOWN_TIMEOUT_MS = 8_000;
-const WELL_KNOWN_MAX_BYTES = 16_384;
-const WELL_KNOWN_HIT_TTL_MS = 5 * 60_000;
-const WELL_KNOWN_MISS_TTL_MS = 30_000;
-const WELL_KNOWN_MAX_CACHE = 64;
-const PASSKEY_TRACE_MAX = 20;
 
-interface PasskeyTraceEntry {
-  at: number;
-  kind: PasskeyKind;
-  host: string;
-  outcome: 'prompt' | 'fallback';
-  reason: string;
-}
-
-/** Secret-free ring buffer in `storage.session` so cross-browser fallbacks are
- *  diagnosable from the extension console without ever storing credentials. */
-async function recordTrace(kind: PasskeyKind, origin: string, outcome: 'prompt' | 'fallback', reason: string, at: number): Promise<void> {
-  try {
-    let host = '';
-    try { host = new URL(origin).host; } catch { host = 'invalid'; }
-    const prev = ((await browser.storage.session.get(PASSKEY_TRACE_KEY))[PASSKEY_TRACE_KEY] as PasskeyTraceEntry[] | undefined) ?? [];
-    const next = [...prev.slice(-(PASSKEY_TRACE_MAX - 1)), { at, kind, host, outcome, reason }];
-    await browser.storage.session.set({ [PASSKEY_TRACE_KEY]: next });
-  } catch {
-    // Diagnostic trace must never affect passkey decisions.
-  }
+/** A diagnostic never enters the prompt queue or affects a site's holds. */
+export async function onPasskeySkip(msg: PasskeySkipMessage, sender: Browser.runtime.MessageSender, deps: DoorDeps): Promise<void> {
+  if ((msg.kind !== 'create' && msg.kind !== 'get') || !PASSKEY_SKIPS.includes(msg.reason)) return;
+  const ctx = senderContext(sender, deps.chrome);
+  if (!ctx || !(await deps.logins()) || !(await deps.offer()) || await deps.excluded?.(ctx.origin, ctx.topOrigin)) return;
+  await recordPasskeyTrace(msg.kind, ctx.topOrigin, 'fallback', msg.reason, deps.now());
 }
 
 /** True when every listed credential explicitly requires a non-platform
@@ -91,6 +79,8 @@ export const PASSKEY_COUNT_KEY = 'passkeyCount';
 export interface StoredRequest {
   id: string;
   tabId: number;
+  /** Owning window id so fallback from a standalone popup refocuses the site's window. */
+  windowId?: number;
   /** Chrome's id of the asking document; the answer goes to it alone. */
   documentId?: string;
   /** Asking frame id when non-zero, for browsers without `documentId` (Firefox). */
@@ -103,6 +93,9 @@ export interface StoredRequest {
   rpId: string;
   /** True when `rpId` is cross-origin and authorized via `https://<rpId>/.well-known/webauthn`. */
   relatedOrigin?: boolean;
+  /** Verified related origins from `/.well-known/webauthn` (for hold cleanup when uncached). */
+  relatedOrigins?: string[];
+  passiveCreate?: boolean;
   kind: PasskeyKind;
   options: WireCreateOptions | WireGetOptions;
   at: number;
@@ -124,7 +117,7 @@ interface SenderContext {
   sameSite: boolean;
 }
 
-function parseAllowedOrigin(rawUrl: string | undefined): { url: URL; origin: string } | null {
+export function parseAllowedOrigin(rawUrl: string | undefined): { url: URL; origin: string } | null {
   if (!rawUrl) return null;
   let url: URL;
   try {
@@ -135,6 +128,18 @@ function parseAllowedOrigin(rawUrl: string | undefined): { url: URL; origin: str
   if (url.protocol !== 'https:' && !(url.protocol === 'http:' && url.hostname === 'localhost')) return null;
   if (isOurOrigin(url.origin)) return null;
   return { url, origin: url.origin };
+}
+
+// A different origin may still belong to the same site. Only confirmed
+// intermediate sites qualify for the sign-in grace (extensionPasskeyParity.test.ts).
+export function sameSiteChain(ctx: SenderContext, mixed: boolean, intermediate?: string[]): boolean {
+  if (!ctx.sameSite || !mixed) return ctx.sameSite;
+  if (!intermediate || (!intermediate.length && !ctx.crossOrigin)) return false;
+  const host = new URL(ctx.origin).hostname;
+  return intermediate.every((origin) => {
+    const frame = parseAllowedOrigin(origin);
+    return frame !== null && sameRegistrableDomain(host, frame.url.hostname);
+  });
 }
 
 function sameRegistrableDomain(aHost: string, bHost: string): boolean {
@@ -150,7 +155,7 @@ function sameRegistrableDomain(aHost: string, bHost: string): boolean {
  * document's URL still looks normal) and equals its URL's; both https or
  * http://localhost and not ours; on Chrome an active document (not prerendered or cached).
  */
-function senderContext(sender: Browser.runtime.MessageSender, chrome: boolean): SenderContext | null {
+export function senderContext(sender: Browser.runtime.MessageSender, chrome: boolean): SenderContext | null {
   const s = sender as Browser.runtime.MessageSender & { documentLifecycle?: string };
   if (!s.tab || s.tab.id == null || typeof s.frameId !== 'number' || s.frameId < 0 || s.id !== browser.runtime.id || !s.url) return null;
   if (chrome && s.documentLifecycle !== 'active') return null;
@@ -203,7 +208,7 @@ export function requestRpId(kind: PasskeyKind, options: WireCreateOptions | Wire
 }
 
 /** The explicit RP ID string a request asked for (lowercased), or null when omitted/invalid. */
-function explicitRpId(kind: PasskeyKind, options: WireCreateOptions | WireGetOptions): string | null {
+export function explicitRpId(kind: PasskeyKind, options: WireCreateOptions | WireGetOptions): string | null {
   const asked = kind === 'create' ? (options as WireCreateOptions).rp?.id : (options as WireGetOptions).rpId;
   if (typeof asked !== 'string' || asked.length === 0) return null;
   const rpId = asked.toLowerCase();
@@ -215,80 +220,7 @@ function explicitRpId(kind: PasskeyKind, options: WireCreateOptions | WireGetOpt
   return rpId;
 }
 
-const wellKnownCache = new Map<string, { origins: Set<string>; until: number }>();
-
-/** Clear the in-memory `/.well-known/webauthn` cache (for tests). */
-export function clearWellKnownCache(): void {
-  wellKnownCache.clear();
-}
-
-async function defaultFetchWellKnown(rpId: string): Promise<unknown> {
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), WELL_KNOWN_TIMEOUT_MS);
-  try {
-    const res = await fetch(`https://${rpId}/.well-known/webauthn`, {
-      method: 'GET',
-      credentials: 'omit',
-      redirect: 'error',
-      headers: { accept: 'application/json' },
-      signal: ctrl.signal,
-    });
-    // Server errors are transient: throw so callers do not cache a 30 s miss.
-    if (res.status >= 500) throw new Error('well-known server error');
-    if (!res.ok) return null;
-    const text = await res.text();
-    if (text.length > WELL_KNOWN_MAX_BYTES) return null;
-    try {
-      return JSON.parse(text) as unknown;
-    } catch {
-      return null;
-    }
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-/**
- * Fetch and parse W3C WebAuthn Level 3 Related Origin Requests for `rpId`.
- * Transient network/timeout/5xx errors are not cached as 30 s misses so an
- * immediate user retry can succeed.
- */
-async function fetchRelatedOrigins(
-  rpId: string,
-  fetchJson?: (rpId: string) => Promise<unknown>,
-  now = Date.now(),
-): Promise<Set<string>> {
-  const empty = new Set<string>();
-  if (!rpId || rpId !== rpId.toLowerCase() || rpId.endsWith('.') || parse(rpId).isIp) return empty;
-  if (getDomain(rpId, { allowPrivateDomains: true }) === null) return empty;
-  // The well-known fetch leaves from the background with every host
-  // allowed, so a name on the person's own network is never asked, as
-  // `publicFetch.ts` refuses it for a clip.
-  if (!/^[a-z0-9.-]+$/.test(rpId) || isPrivateHost(new URL(`https://${rpId}/`))) return empty;
-  if (!fetchJson) {
-    const cached = wellKnownCache.get(rpId);
-    if (cached && cached.until > now) return cached.origins;
-  }
-  let raw: unknown;
-  let transportFailed = false;
-  try {
-    raw = await (fetchJson ?? defaultFetchWellKnown)(rpId);
-  } catch {
-    raw = null;
-    transportFailed = true;
-  }
-  const origins = parseWellKnownOrigins(raw);
-  if (!fetchJson && !transportFailed) {
-    if (wellKnownCache.size >= WELL_KNOWN_MAX_CACHE) {
-      const oldest = wellKnownCache.keys().next().value;
-      if (oldest !== undefined) wellKnownCache.delete(oldest);
-    }
-    wellKnownCache.set(rpId, { origins, until: now + (raw ? WELL_KNOWN_HIT_TTL_MS : WELL_KNOWN_MISS_TTL_MS) });
-  }
-  return origins;
-}
-
-function isHttpsNonIpOrigin(origin: string): boolean {
+export function isHttpsNonIpOrigin(origin: string): boolean {
   try {
     const u = new URL(origin);
     return u.protocol === 'https:' && u.origin === origin && !parse(u.hostname).isIp;
@@ -310,17 +242,18 @@ export function excluded(stored: readonly Pick<SitePasskey, 'rpId' | 'credential
   return stored.some((p) => p.rpId === rpId && ids.has(p.credentialId));
 }
 
-function wellFormed(msg: PasskeyRequestMessage): boolean {
-  if (typeof msg.id !== 'string' || !/^[0-9a-f-]{36}$/.test(msg.id)) return false;
+function validateOptions(msg: PasskeyRequestMessage): 'ok' | 'malformed_options' | 'bad_user_id' {
+  if (typeof msg.id !== 'string' || !/^[0-9a-f-]{36}$/.test(msg.id)) return 'malformed_options';
   const o = msg.options as Partial<WireCreateOptions & WireGetOptions> | null;
-  if (!o || typeof o !== 'object' || typeof o.challenge !== 'string') return false;
-  // The options (including long challenges such as Google's >2 KB protobuf
-  // tokens) go into session storage as they came: a page cannot fill it.
-  if (JSON.stringify(o).length > REQUEST_MAX_CHARS) return false;
-  if (msg.kind === 'get') return Array.isArray(o.allowCredentials);
+  if (!o || typeof o !== 'object' || typeof o.challenge !== 'string') return 'malformed_options';
+  if (JSON.stringify(o).length > REQUEST_MAX_CHARS) return 'malformed_options';
+  if (msg.kind === 'get') return Array.isArray(o.allowCredentials) ? 'ok' : 'malformed_options';
+  if (msg.kind !== 'create' || !o.rp || !Array.isArray(o.pubKeyCredParams) || !Array.isArray(o.excludeCredentials)) {
+    return 'malformed_options';
+  }
   // A user id the authenticator cannot hold (WebAuthn: 1 to 64 bytes) goes to the browser before any prompt.
   const userId = fromB64url(o.user?.id);
-  return msg.kind === 'create' && !!o.rp && !!userId && userId.length >= 1 && userId.length <= 64 && Array.isArray(o.pubKeyCredParams) && Array.isArray(o.excludeCredentials);
+  return userId && userId.length >= 1 && userId.length <= 64 ? 'ok' : 'bad_user_id';
 }
 
 // ── Session storage ──────────────────────────────────────────────────
@@ -337,94 +270,13 @@ export async function hasActivePasskeyRequest(tabId: number, now = Date.now()): 
   return Object.values(all).some((r) => r.tabId === tabId);
 }
 
+/** Count of unexpired active passkey requests (for secret-free diagnostics). */
+export async function activePasskeyRequestCount(now = Date.now()): Promise<number> {
+  return Object.keys(await readRequests(now)).length;
+}
+
 async function writeRequests(all: Record<string, StoredRequest>): Promise<void> {
   await browser.storage.session.set({ [REQUESTS_KEY]: all });
-}
-
-/** The names a hold is kept under: the origin, any distinct top-level origin,
- *  and the RP ID it asked for (an origin always has a scheme, an RP ID never),
- *  so another host or frame of the same site shares one budget. */
-function siteNames(req: Pick<StoredRequest, 'origin' | 'rpId' | 'topOrigin'>): string[] {
-  return req.topOrigin && req.topOrigin !== req.origin ? [req.origin, req.topOrigin, req.rpId] : [req.origin, req.rpId];
-}
-
-/** The names under `key` whose time has not passed. */
-async function readHeld(key: string, now: number): Promise<Record<string, number>> {
-  const all = ((await browser.storage.session.get(key))[key] as Record<string, number> | undefined) ?? {};
-  return Object.fromEntries(Object.entries(all).filter(([, until]) => until > now));
-}
-
-async function isHeld(key: string, names: readonly string[], now: number): Promise<boolean> {
-  const held = await readHeld(key, now);
-  return names.some((n) => held[n] !== undefined);
-}
-
-async function hold(key: string, names: readonly string[], now: number): Promise<void> {
-  const held = await readHeld(key, now);
-  for (const n of names) held[n] = now + COOLDOWN_MS;
-  await browser.storage.session.set({ [key]: held });
-}
-
-/** One abort is free; a second within the cooldown time holds the site as a
- *  dismissal does. */
-async function strike(key: string, names: readonly string[], now: number): Promise<void> {
-  await hold((await isHeld(key, names, now)) ? COOLDOWN_KEY : key, names, now);
-}
-
-interface RetryEntry {
-  until: number;
-  count: number;
-  fingerprint: string;
-}
-
-function retryKeyOf(origin: string, rpId: string): string {
-  return `${origin}\0${rpId}`;
-}
-
-/** The exact credential query of a request, so a dismiss-retry only matches
- *  the same query (0 new bits leaked). The sorted id list itself, not a hash
- *  of it: a short hash can be matched by a different list made for it. */
-function requestFingerprint(kind: PasskeyKind, options: WireCreateOptions | WireGetOptions): string {
-  if (kind === 'create') return 'create';
-  return `get:${JSON.stringify((options as WireGetOptions).allowCredentials.map((c) => c.id).sort())}`;
-}
-
-async function readRetries(now: number): Promise<Record<string, RetryEntry>> {
-  const all = ((await browser.storage.session.get(RETRY_KEY))[RETRY_KEY] as Record<string, RetryEntry> | undefined) ?? {};
-  return Object.fromEntries(Object.entries(all).filter(([, e]) => e && e.until > now));
-}
-
-async function clearRetriesFor(names: readonly string[], now: number): Promise<void> {
-  const all = await readRetries(now);
-  let changed = false;
-  for (const key of Object.keys(all)) {
-    const [origin, rpId] = key.split('\0');
-    if ((origin && names.includes(origin)) || (rpId && names.includes(rpId))) {
-      delete all[key];
-      changed = true;
-    }
-  }
-  if (changed) await browser.storage.session.set({ [RETRY_KEY]: all });
-}
-
-/** Remove `names` from each hold map: after the person approves a save or
- *  sign-in in our own popup, they are never locked out of that site on their
- *  next try. */
-async function clearHolds(keys: readonly string[], names: readonly string[], now: number): Promise<void> {
-  const patch: Record<string, Record<string, number>> = {};
-  for (const key of keys) {
-    const held = await readHeld(key, now);
-    let changed = false;
-    for (const n of names) {
-      if (n in held) {
-        delete held[n];
-        changed = true;
-      }
-    }
-    if (changed) patch[key] = held;
-  }
-  if (Object.keys(patch).length) await browser.storage.session.set(patch);
-  await clearRetriesFor(names, now);
 }
 
 /** Drop every no-match hold after a fresh unlock so newly pulled passkeys
@@ -435,64 +287,14 @@ export function clearNoMatchHolds(): Promise<void> {
   });
 }
 
-/**
- * Clear passkey holds for a tab's site when the user explicitly opens our
- * extension popup on that tab (a page cannot open the normal popup), so a
- * person who dismissed or fell back by mistake is never locked out for 60 s.
- */
+/** Clear passkey holds for a tab's site when the user explicitly opens our popup. */
 export function clearSiteHoldsForOrigin(origin: string, now = Date.now()): Promise<void> {
-  let u: URL;
-  try {
-    u = new URL(origin);
-  } catch {
-    return Promise.resolve();
-  }
-  if (u.protocol !== 'https:' && !(u.protocol === 'http:' && u.hostname === 'localhost')) return Promise.resolve();
-  const host = u.hostname.toLowerCase();
-  const domain = getDomain(host, { allowPrivateDomains: true });
-  const names = new Set<string>([u.origin, host]);
-  if (domain) names.add(domain);
-  for (const [rpId, entry] of wellKnownCache) {
-    if (entry.origins.has(u.origin)) names.add(rpId);
-    // Drop cached misses for this site so a manual popup open lets the next try re-fetch.
-    if (entry.origins.size === 0 && (names.has(rpId) || (domain && (rpId === domain || rpId.endsWith(`.${domain}`))))) {
-      wellKnownCache.delete(rpId);
-    }
-  }
-  return serial(async () => {
-    const keys = [COOLDOWN_KEY, ABORTED_KEY, NO_MATCH_KEY, SIGN_IN_KEY, PASSIVE_CREATE_KEY];
-    const patch: Record<string, Record<string, number>> = {};
-    for (const key of keys) {
-      const held = await readHeld(key, now);
-      let changed = false;
-      for (const name of Object.keys(held)) {
-        if (names.has(name) || (domain && (name === domain || name.endsWith(`.${domain}`)))) {
-          delete held[name];
-          changed = true;
-        }
-      }
-      if (changed) patch[key] = held;
-    }
-    if (Object.keys(patch).length) await browser.storage.session.set(patch);
-    const retries = await readRetries(now);
-    let rChanged = false;
-    for (const key of Object.keys(retries)) {
-      const [rOrigin, rRpId] = key.split('\0');
-      if (
-        (rOrigin && names.has(rOrigin)) ||
-        (rRpId && (names.has(rRpId) || (domain && rRpId.endsWith(`.${domain}`))))
-      ) {
-        delete retries[key];
-        rChanged = true;
-      }
-    }
-    if (rChanged) await browser.storage.session.set({ [RETRY_KEY]: retries });
-  });
+  return serial(() => clearSiteHoldsInner(origin, now));
 }
 
 /** One change to the stored requests at a time, in this context. */
 let chain: Promise<unknown> = Promise.resolve();
-function serial<T>(task: () => Promise<T>): Promise<T> {
+export function serial<T>(task: () => Promise<T>): Promise<T> {
   const next = chain.then(task);
   chain = next.catch(() => undefined);
   return next;
@@ -523,11 +325,16 @@ async function finishRequestInner(id: string, dismissed: FinishDismiss, now: num
   const req = all[id] ?? null;
   if (!req || (dismissed && req.saving)) return null;
   delete all[id];
-  await restorePopup(req.tabId);
-  await writeRequests(all);
+  const patch: Record<string, unknown> = { [REQUESTS_KEY]: all };
+  let traceReason: PasskeyTraceReason | null = null;
+  let traceOutcome: 'fallback' | 'done' = 'fallback';
   if (dismissed === true) {
-    await hold(COOLDOWN_KEY, siteNames(req), now);
-    await clearRetriesFor(siteNames(req), now);
+    const held = await readHeld(COOLDOWN_KEY, now);
+    for (const n of siteNames(req)) held[n] = now + COOLDOWN_MS;
+    patch[COOLDOWN_KEY] = held;
+    const retries = await readRetries(now);
+    if (pruneRetriesFor(retries, siteNames(req))) patch[RETRY_KEY] = retries;
+    traceReason = 'prompt_dismissed';
   } else if (dismissed === 'close') {
     const retries = await readRetries(now);
     const rk = retryKeyOf(req.origin, req.rpId);
@@ -536,26 +343,43 @@ async function finishRequestInner(id: string, dismissed: FinishDismiss, now: num
     const nextCount = prev && prev.fingerprint === fp ? prev.count + 1 : 1;
     if (nextCount > MAX_DISMISS_RETRIES) {
       delete retries[rk];
-      await browser.storage.session.set({ [RETRY_KEY]: retries });
-      await hold(COOLDOWN_KEY, siteNames(req), now);
+      patch[RETRY_KEY] = retries;
+      const held = await readHeld(COOLDOWN_KEY, now);
+      for (const n of siteNames(req)) held[n] = now + COOLDOWN_MS;
+      patch[COOLDOWN_KEY] = held;
+      traceReason = 'prompt_closed_cooldown';
     } else {
       retries[rk] = { until: now + COOLDOWN_MS, count: nextCount, fingerprint: fp };
-      await browser.storage.session.set({ [RETRY_KEY]: retries });
+      patch[RETRY_KEY] = retries;
+      traceReason = 'prompt_closed';
     }
   } else if (dismissed === 'unmounted') {
-    // The prompt never mounted: let the user immediately retry the exact same
-    // sign-in query (0 new bits leaked) without starting any cooldown.
+    if (req.passiveCreate) {
+      const held = await readHeld(PASSIVE_CREATE_KEY, now);
+      for (const name of siteNames(req)) {
+        if (held[name] === req.at + COOLDOWN_MS) delete held[name];
+      }
+      patch[PASSIVE_CREATE_KEY] = held;
+    }
     if (req.kind === 'get') {
       const retries = await readRetries(now);
       const rk = retryKeyOf(req.origin, req.rpId);
       const fp = requestFingerprint(req.kind, req.options);
       const prev = retries[rk];
       retries[rk] = { until: now + COOLDOWN_MS, count: prev && prev.fingerprint === fp ? prev.count : 0, fingerprint: fp };
-      await browser.storage.session.set({ [RETRY_KEY]: retries });
+      patch[RETRY_KEY] = retries;
     }
   } else if (approved) {
-    await clearHolds([COOLDOWN_KEY, ABORTED_KEY, NO_MATCH_KEY, SIGN_IN_KEY, PASSIVE_CREATE_KEY], siteNames(req), now);
+    Object.assign(patch, await clearHoldsPatch(siteNames(req), now, req.kind === 'create' ? req.rpId : undefined, req.relatedOrigins));
+    if (req.kind === 'get') {
+      traceReason = 'use_asserted';
+      traceOutcome = 'done';
+    }
   }
+  // Single atomic session write so popup teardown cannot drop RETRY_KEY after deleting REQUESTS_KEY.
+  await browser.storage.session.set(patch);
+  await restorePopup(req.tabId);
+  if (traceReason) void recordPasskeyTrace(req.kind, req.topOrigin ?? req.origin, traceOutcome, traceReason, now);
   return req;
 }
 
@@ -569,28 +393,75 @@ export function finishRequest(id: string, dismissed: FinishDismiss, now = Date.n
   return serial(() => finishRequestInner(id, dismissed, now, approved));
 }
 
+/** Single-owner popup completion: finish the request, refocus the asking tab on
+ *  fallback, and deliver the answer from the background so popup teardown or
+ *  toolbar focus shifts can never strand the page. */
+export async function finishPasskeyPrompt(
+  id: string,
+  dismissed: FinishDismiss,
+  approved: boolean,
+  refocus: boolean,
+  result?: PasskeyResult,
+  now = Date.now(),
+): Promise<boolean> {
+  const done = await finishRequest(id, dismissed, now, approved);
+  if (!done) return false;
+  if (refocus) await refocusRequestTab(done);
+  if (result) await answerTab(done, result);
+  return true;
+}
+
+/** Return focus to the asking tab and window before native browser fallback runs
+ *  so Firefox/Chrome do not reject `credentials.create`/`get` for lacking focus. */
+export async function refocusRequestTab(req: Pick<StoredRequest, 'tabId' | 'windowId'>): Promise<void> {
+  try {
+    let windowId = req.windowId;
+    if (windowId == null && browser.tabs?.get) {
+      windowId = (await browser.tabs.get(req.tabId).catch(() => null))?.windowId;
+    }
+    if (windowId != null) await browser.windows?.update?.(windowId, { focused: true }).catch(() => undefined);
+    await browser.tabs?.update?.(req.tabId, { active: true }).catch(() => undefined);
+  } catch {
+    // Best effort: tab or window may already be gone.
+  }
+}
+
 /** Forget every request of a tab: its page went away. */
 export function dropTabRequests(tabId: number): Promise<void> {
+  for (const entry of inFlight.values()) {
+    if (entry.tabId === tabId) cancelInFlight(entry, 'closed');
+  }
   return serial(async () => {
-    const all = await readRequests(Date.now());
-    const kept = Object.fromEntries(Object.entries(all).filter(([, r]) => r.tabId !== tabId));
-    if (Object.keys(kept).length === Object.keys(all).length) return;
+    const now = Date.now();
+    const all = await readRequests(now);
+    const dropped: StoredRequest[] = [];
+    const kept: Record<string, StoredRequest> = {};
+    for (const [k, r] of Object.entries(all)) {
+      if (r.tabId === tabId) dropped.push(r);
+      else kept[k] = r;
+    }
+    if (!dropped.length) return;
     await writeRequests(kept);
     await restorePopup(tabId);
+    for (const r of dropped) void recordPasskeyTrace(r.kind, r.topOrigin ?? r.origin, 'fallback', 'tab_closed', now);
   });
 }
 
-/** On Firefox (no `documentId`), drop a tab's requests only when the tab's top
- *  URL actually navigates to a different origin, so SPA route/loading updates
- *  (e.g. `accounts.google.com`) never kill a live passkey prompt mid-open. */
+/** Drop a tab's non-saving requests when its top URL navigates to another origin,
+ *  so SPA updates never kill a live prompt while cross-origin OOPIF nav clears stale slots. */
 export function dropTabRequestsForOriginChange(tabId: number, newUrl: string, now = Date.now()): Promise<void> {
   const next = parseAllowedOrigin(newUrl);
+  for (const entry of inFlight.values()) {
+    if (entry.tabId === tabId && (!next || next.origin !== entry.topOrigin)) {
+      cancelInFlight(entry, 'navigated');
+    }
+  }
   return serial(async () => {
     const all = await readRequests(now);
     const dropped: StoredRequest[] = [];
     const kept: Record<string, StoredRequest> = {};
     for (const [key, req] of Object.entries(all)) {
-      if (req.tabId === tabId) {
+      if (req.tabId === tabId && !req.saving) {
         const expectedTop = req.topOrigin ?? req.origin;
         if (!next || next.origin !== expectedTop) {
           dropped.push(req);
@@ -601,7 +472,10 @@ export function dropTabRequestsForOriginChange(tabId: number, newUrl: string, no
     }
     if (!dropped.length) return;
     await writeRequests(kept);
-    for (const req of dropped) await clearRetriesFor(siteNames(req), now);
+    for (const req of dropped) {
+      await clearRetriesFor(siteNames(req), now);
+      void recordPasskeyTrace(req.kind, req.topOrigin ?? req.origin, 'fallback', 'tab_navigated', now);
+    }
     await restorePopup(tabId);
   });
 }
@@ -611,7 +485,9 @@ export function dropTabRequestsForOriginChange(tabId: number, newUrl: string, no
 export async function answerTab(req: StoredRequest, result: PasskeyResult): Promise<void> {
   const msg: PasskeyAnswerMessage = { type: 'passkey-answer', id: req.id, result };
   const target = req.documentId ? { documentId: req.documentId } : { frameId: req.frameId ?? 0 };
-  await browser.tabs.sendMessage(req.tabId, msg, target as never).catch(() => undefined);
+  await browser.tabs.sendMessage(req.tabId, msg, target as never).catch(() => {
+    void recordPasskeyTrace(req.kind, req.topOrigin ?? req.origin, 'error', 'answer_tab_failed');
+  });
 }
 
 // ── The door ─────────────────────────────────────────────────────────
@@ -623,8 +499,12 @@ export interface DoorDeps {
   logins: () => Promise<boolean>;
   /** The "Offer passkeys" setting (P29). */
   offer: () => Promise<boolean>;
+  /** True when the caller or top-level origin is in the user's excluded-sites list. */
+  excluded?: (origin: string, topOrigin?: string) => Promise<boolean>;
+  /** Firefox needs confirmation from each embedding frame. */
+  checkFrameAllow?: (tabId: number, frameOrigin: string, kind: PasskeyKind, frameId: number, parentFrameId: number | undefined, topOrigin: string, intermediate?: string[]) => Promise<boolean | null>;
   /** The tab is the active one of a focused window. */
-  inFront: (tab: Browser.tabs.Tab) => Promise<boolean>;
+  inFront: (tab: Browser.tabs.Tab, msg?: PasskeyRequestMessage) => Promise<boolean>;
   /** Every site passkey the extension holds (copy and pending store), or
    *  null while locked. */
   passkeys: () => Promise<Pick<SitePasskey, 'rpId' | 'credentialId'>[] | null>;
@@ -639,93 +519,179 @@ export interface DoorDeps {
   now: () => number;
 }
 
-/** Aborts that arrived while `onPasskeyRequest` was still awaiting (for
- *  example during an unlocked miss refresh), so the request never opens a
- *  prompt after the page already ended its call. */
-const abortedInFlight = new Map<string, { tabId: number; at: number }>();
+/** Aborts and unloads that arrived before `onPasskeyRequest` registered, plus
+ *  live in-flight requests awaiting frame-policy IPC, vault refresh, or ROR. */
+type InFlightCancel = 'abort' | 'unload' | 'navigated' | 'closed';
+interface InFlightEntry {
+  ctrl: AbortController;
+  tabId: number;
+  frameId: number;
+  documentId?: string;
+  topOrigin: string;
+  cancelReason?: InFlightCancel;
+  abortReason?: 'ack_timeout';
+}
+const abortedInFlight = new Map<string, { tabId: number; at: number; reason?: 'ack_timeout' }>();
+const unloadedInFlight = new Map<string, { tabId: number; frameId: number; documentId?: string; at: number }>();
+const inFlight = new Map<string, InFlightEntry>();
 
-function pruneAbortedInFlight(now: number): void {
+function cancelInFlight(entry: InFlightEntry, reason: InFlightCancel, abortReason?: 'ack_timeout'): void {
+  if (!entry.cancelReason) entry.cancelReason = reason;
+  if (abortReason) entry.abortReason = abortReason;
+  entry.ctrl.abort();
+}
+
+function pruneEarlyCancels(now: number): void {
   for (const [key, entry] of abortedInFlight) {
     if (now - entry.at >= REQUEST_MAX_MS) abortedInFlight.delete(key);
   }
+  for (const [key, entry] of unloadedInFlight) {
+    if (now - entry.at >= REQUEST_MAX_MS) unloadedInFlight.delete(key);
+  }
 }
 
-function consumeAbortedInFlight(id: string, tabId: number, now: number): boolean {
-  pruneAbortedInFlight(now);
+function consumeAbortedInFlight(id: string, tabId: number, now: number): { reason?: 'ack_timeout' } | null {
+  pruneEarlyCancels(now);
   const entry = abortedInFlight.get(id);
-  if (!entry || entry.tabId !== tabId) return false;
+  if (!entry || entry.tabId !== tabId) return null;
   abortedInFlight.delete(id);
+  return { reason: entry.reason };
+}
+
+function consumeUnloadedInFlight(id: string, tabId: number, frameId: number, documentId: string | undefined, now: number): boolean {
+  pruneEarlyCancels(now);
+  const entry = unloadedInFlight.get(id);
+  if (!entry || entry.tabId !== tabId || entry.frameId !== frameId) return false;
+  if (entry.documentId && documentId && entry.documentId !== documentId) return false;
+  unloadedInFlight.delete(id);
   return true;
+}
+
+function evictStaleForTab(
+  requests: Record<string, StoredRequest>,
+  tabId: number,
+  frameId: number,
+  topOrigin: string,
+  documentId: string | undefined,
+): StoredRequest[] {
+  const evicted: StoredRequest[] = [];
+  for (const [key, r] of Object.entries(requests)) {
+    if (r.tabId !== tabId || r.saving) continue;
+    const sameFrameStaleDoc = (r.frameId ?? 0) === frameId && documentId && r.documentId && r.documentId !== documentId;
+    const differentTopOrigin = (r.topOrigin ?? r.origin) !== topOrigin;
+    if (sameFrameStaleDoc || differentTopOrigin) {
+      evicted.push(r);
+      delete requests[key];
+    }
+  }
+  return evicted;
 }
 
 /**
  * A request from the relay. `fallback` sends the page to the browser's own
  * prompt at once; `prompt` means the popup will answer.
  */
-export function onPasskeyRequest(msg: PasskeyRequestMessage, sender: Browser.runtime.MessageSender, deps: DoorDeps): Promise<DoorReply> {
+export async function onPasskeyRequest(msg: PasskeyRequestMessage, sender: Browser.runtime.MessageSender, deps: DoorDeps): Promise<DoorReply> {
   const fallback: DoorReply = { kind: 'fallback' };
+  const earlyFail = (reason: PasskeyTraceReason, origin = sender.tab?.url ?? sender.url ?? ''): DoorReply => {
+    if (sender.id === browser.runtime.id && (msg.kind === 'create' || msg.kind === 'get')) {
+      void recordPasskeyTrace(msg.kind, origin, 'fallback', reason, deps.now());
+    }
+    return fallback;
+  };
   const ctx = senderContext(sender, deps.chrome);
   const tab = sender.tab;
-  if (!ctx || !tab || tab.id == null || !wellFormed(msg)) return Promise.resolve(fallback);
-  // Before the queue: subframes always require a live user click; top-frame
-  // requests without transient activation only proceed from an active tab
-  // whose document is visible and focused (and for create, had prior user
-  // interaction), so background, hidden and framed pages never fill the queue.
-  if (ctx.frameId > 0 && msg.active !== true) return Promise.resolve(fallback);
-  if (msg.kind === 'create' && msg.active !== true && (msg.hasBeenActive !== true || tab.active !== true || msg.visible !== true || msg.focused !== true)) {
-    return Promise.resolve(fallback);
+  if (!ctx || !tab || tab.id == null) return earlyFail('bad_sender');
+  const valid = validateOptions(msg);
+  if (valid !== 'ok') return earlyFail(valid, ctx.topOrigin);
+  const { origin, topOrigin, frameId } = ctx;
+  const crossOrigin = ctx.crossOrigin || msg.sameOriginWithAncestors === false;
+  if (frameId > 0 && msg.active !== true && (!ctx.sameSite || msg.hasBeenActive !== true)) {
+    return earlyFail('inactive_subframe', topOrigin);
+  }
+  if (msg.kind === 'create' && msg.active !== true && (crossOrigin || msg.hasBeenActive !== true || tab.active !== true || msg.visible !== true || msg.focused !== true)) {
+    return earlyFail('inactive_create', topOrigin);
   }
   if (msg.kind === 'get' && msg.active !== true && (tab.active !== true || msg.visible !== true || msg.focused !== true)) {
-    return Promise.resolve(fallback);
+    return earlyFail('inactive_get', ctx.topOrigin);
   }
-  const { origin, topOrigin, frameId, sameSite } = ctx;
-  const crossOrigin = ctx.crossOrigin || msg.sameOriginWithAncestors === false;
   const tabId = tab.id;
-  return serial(async () => {
-    const now = deps.now();
-    const fail = async (reason: string): Promise<DoorReply> => {
-      await recordTrace(msg.kind, topOrigin, 'fallback', reason, now);
-      return fallback;
-    };
-    if (consumeAbortedInFlight(msg.id, tabId, now)) return fail('aborted_before_start');
-    if (!(await deps.logins()) || !(await deps.offer())) return fail('disabled');
-    if (!(await deps.inFront(tab))) return fail('not_in_front');
-    const documentId = deps.chrome ? (sender as { documentId?: string }).documentId : undefined;
-    const requests = await readRequests(now);
-    // One request per tab. Evict only a stale non-saving request from the SAME
-    // frame whose document navigated away (`documentId` changed); never let one
-    // frame evict a live prompt or in-flight save in a sibling frame.
-    for (const [key, r] of Object.entries(requests)) {
-      if (r.tabId === tabId && !r.saving && (r.frameId ?? 0) === frameId && documentId && r.documentId && r.documentId !== documentId) {
-        delete requests[key];
-        await clearRetriesFor(siteNames(r), now);
+  const documentId = deps.chrome ? (sender as { documentId?: string }).documentId : undefined;
+  const fail = async (reason: PasskeyTraceReason): Promise<DoorReply> => {
+    await recordPasskeyTrace(msg.kind, topOrigin, 'fallback', reason, deps.now());
+    return fallback;
+  };
+  if (inFlight.has(msg.id)) return fail('tab_busy');
+  const abortCtrl = new AbortController();
+  const entry: InFlightEntry = { ctrl: abortCtrl, tabId, frameId, documentId, topOrigin };
+  inFlight.set(msg.id, entry);
+  const checkCancelled = async (strikeNames: readonly string[] | null, insideSerial: boolean, stage: 'start' | 'refresh' | 'late'): Promise<DoorReply | null> => {
+    const t = deps.now();
+    let cancelReason = entry.cancelReason;
+    let abortReason = entry.abortReason;
+    if (!cancelReason) {
+      const earlyAbort = consumeAbortedInFlight(msg.id, tabId, t);
+      if (earlyAbort) { cancelReason = 'abort'; abortReason = earlyAbort.reason; }
+      else if (consumeUnloadedInFlight(msg.id, tabId, frameId, documentId, t)) cancelReason = 'unload';
+    }
+    if (!cancelReason) return null;
+    if (cancelReason === 'abort') {
+      if (strikeNames) {
+        const key = msg.kind === 'get' ? ABORTED_KEY : ABORTED_CREATE_KEY;
+        if (insideSerial) await strike(key, strikeNames, t);
+        else await serial(() => strike(key, strikeNames, t));
+      }
+      return fail(abortReason === 'ack_timeout' ? 'ack_timeout' : stage === 'start' ? 'aborted_before_start' : stage === 'refresh' ? 'aborted_refresh' : 'aborted_late');
+    }
+    return fail(cancelReason === 'unload' ? 'page_unloaded' : cancelReason === 'navigated' ? 'tab_navigated' : 'tab_closed');
+  };
+  let waitedAsync = false;
+  try {
+    let cancelled = await checkCancelled(null, false, 'start');
+    if (cancelled) return cancelled;
+    if (!(await deps.logins())) return fail('disabled_disconnected');
+    if (!(await deps.offer())) return fail('disabled_pref');
+    if (deps.excluded && (await deps.excluded(origin, topOrigin))) return fail('excluded_domain');
+    const intermediate = deps.chrome ? msg.intermediateOrigins : [];
+    // Run Firefox frame-policy IPC on every subframe (including same-origin `allow="... 'none'"`).
+    if (!deps.chrome && frameId > 0) {
+      waitedAsync = true;
+      if ((await deps.checkFrameAllow?.(tabId, origin, msg.kind, frameId, msg.parentFrameId, topOrigin, intermediate)) !== true) {
+        return (await checkCancelled(null, false, 'late')) ?? fail('policy_denied');
       }
     }
-    if (Object.values(requests).some((r) => r.tabId === tabId)) return fail('tab_busy');
+    if ((cancelled = await checkCancelled(null, false, 'late'))) return cancelled;
+    const sameSite = sameSiteChain(ctx, msg.sameOriginWithAncestors === false, intermediate);
+    if (!sameSite && msg.active !== true) return fail('inactive_subframe');
+    if (!(await deps.inFront(tab, msg))) return fail('not_in_front');
+    if ((cancelled = await checkCancelled(null, false, 'late'))) return cancelled;
+
+    // Fast pre-check inside `serial()` before any network or vault work.
+    const preBusy = await serial(async () => {
+      const t = deps.now();
+      const requests = await readRequests(t);
+      const evicted = evictStaleForTab(requests, tabId, frameId, topOrigin, documentId);
+      if (evicted.length) {
+        await writeRequests(requests);
+        for (const r of evicted) await clearRetriesFor(siteNames(r), t);
+      }
+      return Object.values(requests).some((r) => r.tabId === tabId);
+    });
+    if (preBusy) return fail('tab_busy');
+
     let rpId = requestRpId(msg.kind, msg.options, origin);
     let relatedOrigin = false;
     let wellKnownOrigins: Set<string> | null = null;
     let preloadedPasskeys: Pick<SitePasskey, 'rpId' | 'credentialId'>[] | null | undefined;
-    // Until the RP's well-known file authorizes the caller, a hold or strike lands
-    // on the caller alone (the top origin for a cross-site frame), never on an RP
-    // ID the page merely named.
-    const unverifiedCallerNames = ctx.crossOrigin && !sameSite ? [topOrigin] : [origin];
+    const unverifiedCallerNames = crossOrigin && !sameSite ? [topOrigin] : [origin];
+
     if (!rpId) {
       const candidate = explicitRpId(msg.kind, msg.options);
       if (!candidate || !isHttpsNonIpOrigin(origin)) return fail('rp_denied');
       const candidateNames = siteNames({ origin, topOrigin, rpId: candidate });
-      if (await isHeld(COOLDOWN_KEY, candidateNames, now)) return fail('held_cooldown');
-      if (msg.kind === 'create' && msg.active !== true && (await isHeld(PASSIVE_CREATE_KEY, candidateNames, now))) return fail('held_passive_create');
+      const heldReason = await serial(() => checkHolds(msg.kind, origin, candidate, candidateNames, msg.active === true, msg.options, deps.now()));
+      if (heldReason) return fail(heldReason);
       if (msg.kind === 'get') {
-        if (await isHeld(NO_MATCH_KEY, candidateNames, now)) return fail('held_no_match');
-        if (await isHeld(ABORTED_KEY, candidateNames, now)) return fail('held_aborted');
-        if (await isHeld(SIGN_IN_KEY, candidateNames, now)) {
-          const retries = await readRetries(now);
-          const entry = retries[retryKeyOf(origin, candidate)];
-          if (!entry || entry.fingerprint !== requestFingerprint(msg.kind, msg.options)) return fail('held_sign_in');
-        }
-        // Only contact `/.well-known/webauthn` on sign-in when we could actually
-        // have a passkey for `candidate`, avoiding pings to unrelated domains.
         preloadedPasskeys = await deps.passkeys();
         const allow = (msg.options as WireGetOptions).allowCredentials;
         if (preloadedPasskeys === null) {
@@ -733,51 +699,46 @@ export function onPasskeyRequest(msg: PasskeyRequestMessage, sender: Browser.run
           if (isHardwareOnlyAllow(allow)) return fail('hardware_only_locked');
         } else if (candidates(preloadedPasskeys, candidate, allow).length === 0) {
           if (deps.refresh) {
+            waitedAsync = true;
             await deps.refresh().catch(() => undefined);
-            if (consumeAbortedInFlight(msg.id, tabId, deps.now())) {
-              await strike(ABORTED_KEY, unverifiedCallerNames, deps.now());
-              return fail('aborted_refresh');
-            }
+            const cancelledRef = await checkCancelled(unverifiedCallerNames, false, 'refresh');
+            if (cancelledRef) return cancelledRef;
             preloadedPasskeys = await deps.passkeys();
           }
           if (preloadedPasskeys === null || candidates(preloadedPasskeys, candidate, allow).length === 0) {
-            await hold(NO_MATCH_KEY, unverifiedCallerNames, now);
+            await serial(() => hold(NO_MATCH_KEY, unverifiedCallerNames, deps.now()));
             return fail('no_match');
           }
         }
       }
-      wellKnownOrigins = await fetchRelatedOrigins(candidate, deps.fetchWellKnown, now);
-      if (!wellKnownOrigins.has(origin)) {
-        // Hold the caller origin on unauthorized `get` too so match vs no-match
-        // cannot be probed repeatedly across arbitrary unverified RP IDs.
-        if (msg.kind === 'get') await hold(NO_MATCH_KEY, unverifiedCallerNames, now);
-        return fail('ror_denied');
+      // Run ROR network fetch outside `serial()` with abort support.
+      waitedAsync = true;
+      const ror = await fetchRelatedOriginsDetail(candidate, deps.fetchWellKnown, deps.now(), abortCtrl.signal);
+      const cancelledRor = await checkCancelled(unverifiedCallerNames, false, 'late');
+      if (cancelledRor) return cancelledRor;
+      if (!ror.origins.has(origin)) {
+        if (msg.kind === 'get') {
+          // 1st transient fetch failure records ROR_TRANSIENT_KEY (1 immediate retry); 2nd escalates to NO_MATCH_KEY.
+          await serial(() => (ror.transientError
+            ? strikeTo(ROR_TRANSIENT_KEY, NO_MATCH_KEY, unverifiedCallerNames, deps.now())
+            : hold(NO_MATCH_KEY, unverifiedCallerNames, deps.now())));
+        }
+        return fail(ror.transientError ? 'ror_fetch_failed' : 'ror_denied');
       }
+      wellKnownOrigins = ror.origins;
       rpId = candidate;
       relatedOrigin = true;
     }
+
     const names = siteNames({ origin, topOrigin, rpId });
-    if (await isHeld(COOLDOWN_KEY, names, now)) return fail('held_cooldown');
+    const heldReason = await serial(() => checkHolds(msg.kind, origin, rpId!, names, msg.active === true, msg.options, deps.now()));
+    if (heldReason) return fail(heldReason);
+
     if (msg.kind === 'create') {
-      if (msg.active !== true && (await isHeld(PASSIVE_CREATE_KEY, names, now))) return fail('held_passive_create');
-      // WebAuthn Level 3: an empty pubKeyCredParams defaults to ES256 and RS256.
       const params = (msg.options as WireCreateOptions).pubKeyCredParams;
-      if (params.length > 0 && !params.some((p) => p?.type === 'public-key' && p.alg === ES256)) return fail('alg_unsupported');
+      if (params.length > 0 && !params.some((p) => p?.type === 'public-key' && (p.alg === ES256 || p.alg === ES384))) return fail('alg_unsupported');
     }
     if (msg.kind === 'get') {
-      // A page can post to the relay without calling the browser, and reads
-      // a prompt it then aborts as a match. So a site gets one answer a
-      // minute of either kind: after a "none of these" or an abort, a
-      // sign-in there answers the same for a match, before the Vault is read.
-      // An accidental popup close allows bounded retries of the exact same
-      // query (0 new bits leaked).
-      if (await isHeld(NO_MATCH_KEY, names, now)) return fail('held_no_match');
-      if (await isHeld(ABORTED_KEY, names, now)) return fail('held_aborted');
-      if (await isHeld(SIGN_IN_KEY, names, now)) {
-        const retries = await readRetries(now);
-        const entry = retries[retryKeyOf(origin, rpId)];
-        if (!entry || entry.fingerprint !== requestFingerprint(msg.kind, msg.options)) return fail('held_sign_in');
-      }
       const allow = (msg.options as WireGetOptions).allowCredentials;
       let stored = preloadedPasskeys !== undefined ? preloadedPasskeys : await deps.passkeys();
       if (stored === null) {
@@ -785,97 +746,135 @@ export function onPasskeyRequest(msg: PasskeyRequestMessage, sender: Browser.run
         if (isHardwareOnlyAllow(allow)) return fail('hardware_only_locked');
       } else if (candidates(stored, rpId, allow).length === 0) {
         if (deps.refresh) {
+          waitedAsync = true;
           await deps.refresh().catch(() => undefined);
-          if (consumeAbortedInFlight(msg.id, tabId, deps.now())) {
-            await strike(ABORTED_KEY, names, deps.now());
-            return fail('aborted_refresh');
-          }
+          const cancelledRef = await checkCancelled(names, false, 'refresh');
+          if (cancelledRef) return cancelledRef;
           stored = await deps.passkeys();
         }
         if (stored === null || candidates(stored, rpId, allow).length === 0) {
-          await hold(NO_MATCH_KEY, ctx.crossOrigin && !sameSite ? [topOrigin] : names, now);
+          await serial(() => hold(NO_MATCH_KEY, crossOrigin && !sameSite ? [topOrigin] : names, deps.now()));
           return fail('no_match');
         }
       }
     }
-    // A cross-site iframe (e.g. thinkorswim embedding Schwab) is allowed only
-    // when the RP's own `/.well-known/webauthn` explicitly authorizes the top
-    // origin too, so an untrusted site can never frame a bank's login widget.
-    if (ctx.crossOrigin && !sameSite) {
+
+    if (crossOrigin && !sameSite) {
       if (!isHttpsNonIpOrigin(topOrigin)) {
-        if (msg.kind === 'get') await hold(NO_MATCH_KEY, [topOrigin], now);
+        if (msg.kind === 'get') await serial(() => hold(NO_MATCH_KEY, [topOrigin], deps.now()));
         return fail('untrusted_frame');
       }
-      const origins = wellKnownOrigins ?? (await fetchRelatedOrigins(rpId, deps.fetchWellKnown, now));
-      if (!origins.has(topOrigin)) {
-        if (msg.kind === 'get') await hold(NO_MATCH_KEY, [topOrigin], now);
-        return fail('untrusted_frame');
+      if (!wellKnownOrigins) waitedAsync = true;
+      const ror = wellKnownOrigins
+        ? { origins: wellKnownOrigins, transientError: false }
+        : await fetchRelatedOriginsDetail(rpId, deps.fetchWellKnown, deps.now(), abortCtrl.signal);
+      const cancelledFrameRor = await checkCancelled([topOrigin], false, 'late');
+      if (cancelledFrameRor) return cancelledFrameRor;
+      if (!ror.origins.has(topOrigin)) {
+        if (msg.kind === 'get') {
+          await serial(() => (ror.transientError
+            ? strikeTo(ROR_TRANSIENT_KEY, NO_MATCH_KEY, [topOrigin], deps.now())
+            : hold(NO_MATCH_KEY, [topOrigin], deps.now())));
+        }
+        return fail(ror.transientError ? 'frame_ror_fetch_failed' : 'untrusted_frame');
       }
+      if (!wellKnownOrigins) wellKnownOrigins = ror.origins;
     }
-    if (consumeAbortedInFlight(msg.id, tabId, deps.now())) {
-      await strike(ABORTED_KEY, names, deps.now());
-      return fail('aborted_late');
-    }
-    // Re-read requests after any async refresh so we never overwrite a
-    // concurrent finishRequest from another popup.
-    const latest = await readRequests(deps.now());
-    for (const [key, r] of Object.entries(latest)) {
-      if (r.tabId === tabId && !r.saving && (r.frameId ?? 0) === frameId && documentId && r.documentId && r.documentId !== documentId) {
-        delete latest[key];
-        await clearRetriesFor(siteNames(r), deps.now());
+
+    // Atomic commit inside `serial()`: re-verify cancellation, live prefs/tab, holds, and occupancy.
+    return serial(async () => {
+      const cancelledCommit = await checkCancelled(names, true, 'late');
+      if (cancelledCommit) return cancelledCommit;
+      if (waitedAsync) {
+        if (!(await deps.logins())) return fail('disabled_disconnected');
+        if (!(await deps.offer())) return fail('disabled_pref');
+        if (deps.excluded && (await deps.excluded(origin, topOrigin))) return fail('excluded_domain');
       }
-    }
-    if (Object.values(latest).some((r) => r.tabId === tabId)) return fail('tab_busy');
-    const req: StoredRequest = {
-      id: msg.id,
-      tabId,
-      ...(documentId ? { documentId } : {}),
-      ...(frameId > 0 ? { frameId } : {}),
-      origin,
-      ...(crossOrigin ? { crossOrigin: true, topOrigin } : {}),
-      rpId,
-      ...(relatedOrigin ? { relatedOrigin: true } : {}),
-      kind: msg.kind,
-      options: msg.options,
-      at: now,
-    };
-    await writeRequests({ ...latest, [req.id]: req });
-    // The answer of a sign-in is given here, however the prompt ends: the
-    // site's next sign-in within the minute goes to the browser's prompt
-    // unless the user simply closed our visible popup and retries the exact
-    // same request.
-    if (msg.kind === 'get') await hold(SIGN_IN_KEY, names, now);
-    if (msg.kind === 'create' && msg.active !== true) await hold(PASSIVE_CREATE_KEY, names, now);
-    await recordTrace(msg.kind, topOrigin, 'prompt', 'prompt_opened', now);
-    deps.openPrompt(req, tab);
-    return { kind: 'prompt' } satisfies DoorReply;
-  });
+      let liveTab: Browser.tabs.Tab = tab;
+      if (typeof browser.tabs?.get === 'function') {
+        const currentTab = await browser.tabs.get(tabId).catch(() => null);
+        if (currentTab === null) return fail('tab_closed');
+        if (currentTab.url && parseAllowedOrigin(currentTab.url)?.origin !== topOrigin) return fail('tab_navigated');
+        if (currentTab.active === false) return fail('not_in_front');
+        liveTab = { ...tab, ...currentTab };
+      }
+      if (waitedAsync && !(await deps.inFront(liveTab, msg))) return fail('not_in_front');
+      const t = deps.now();
+      const latestHold = await checkHolds(msg.kind, origin, rpId!, names, msg.active === true, msg.options, t);
+      if (latestHold) return fail(latestHold);
+      const latest = await readRequests(t);
+      const evicted = evictStaleForTab(latest, tabId, frameId, topOrigin, documentId);
+      for (const r of evicted) await clearRetriesFor(siteNames(r), t);
+      if (Object.values(latest).some((r) => r.tabId === tabId)) return fail('tab_busy');
+      const req: StoredRequest = {
+        id: msg.id,
+        tabId,
+        ...(liveTab.windowId != null ? { windowId: liveTab.windowId } : {}),
+        ...(documentId ? { documentId } : {}),
+        ...(frameId > 0 ? { frameId } : {}),
+        origin,
+        ...(crossOrigin ? { crossOrigin: true, topOrigin } : {}),
+        rpId: rpId!,
+        ...(relatedOrigin ? { relatedOrigin: true } : {}),
+        ...(wellKnownOrigins?.size ? { relatedOrigins: [...wellKnownOrigins] } : {}),
+        ...(msg.kind === 'create' && msg.active !== true ? { passiveCreate: true } : {}),
+        kind: msg.kind,
+        options: msg.options,
+        at: t,
+      };
+      const patch: Record<string, unknown> = { [REQUESTS_KEY]: { ...latest, [req.id]: req } };
+      if (msg.kind === 'get') {
+        const held = await readHeld(SIGN_IN_KEY, t);
+        for (const n of names) held[n] = t + COOLDOWN_MS;
+        patch[SIGN_IN_KEY] = held;
+      }
+      if (req.passiveCreate) {
+        const held = await readHeld(PASSIVE_CREATE_KEY, t);
+        for (const n of names) held[n] = t + COOLDOWN_MS;
+        patch[PASSIVE_CREATE_KEY] = held;
+      }
+      await browser.storage.session.set(patch);
+      await recordPasskeyTrace(msg.kind, topOrigin, 'prompt', 'prompt_opened', t);
+      deps.openPrompt(req, liveTab);
+      return { kind: 'prompt' } satisfies DoorReply;
+    });
+  } finally {
+    if (inFlight.get(msg.id)?.ctrl === abortCtrl) inFlight.delete(msg.id);
+  }
 }
 
-const ABORT_ID_RE = /^[0-9a-f-]{36}$/i;
+export const ABORT_ID_RE = /^[0-9a-f-]{36}$/i;
 
 /**
  * The page aborted its call: the request goes, the popup closes, and the site's
- * sign-ins are held for the cooldown. A create stays free after one abort (pages
- * end calls for their own reasons); a second abort within the cooldown holds it
- * too, so a page cannot open the prompt again and again.
+ * sign-ins are held for the cooldown. A create abort tracks separately so one
+ * aborted create never locks out sign-in, while a second create abort within the
+ * cooldown holds the site.
  */
-export async function onPasskeyAbort(id: unknown, sender: Browser.runtime.MessageSender, now = Date.now()): Promise<void> {
+export async function onPasskeyAbort(
+  id: unknown,
+  sender: Browser.runtime.MessageSender,
+  now = Date.now(),
+  reason?: 'ack_timeout',
+): Promise<void> {
   if (typeof id !== 'string' || !ABORT_ID_RE.test(id) || sender.id !== browser.runtime.id || sender.tab?.id == null) return;
   const tabId = sender.tab.id;
-  pruneAbortedInFlight(now);
-  abortedInFlight.set(id, { tabId, at: now });
+  pruneEarlyCancels(now);
+  const live = inFlight.get(id);
+  if (live) {
+    if (live.tabId === tabId) cancelInFlight(live, 'abort', reason);
+  } else {
+    abortedInFlight.set(id, { tabId, at: now, reason });
+  }
   await serial(async () => {
-    // Runs strictly after any in-flight onPasskeyRequest (including writeRequests):
-    // either onPasskeyRequest already consumed the abort and returned fallback,
-    // or the request was stored and we remove it and record the strike here.
-    abortedInFlight.delete(id);
     const all = await readRequests(now);
     const req = all[id] ?? null;
     if (!req || req.tabId !== tabId) return;
+    abortedInFlight.delete(id);
     if (!(await finishRequestInner(id, false, now, false))) return;
     await clearRetriesFor(siteNames(req), now);
-    await strike(ABORTED_KEY, siteNames(req), now);
+    await strike(req.kind === 'get' ? ABORTED_KEY : ABORTED_CREATE_KEY, siteNames(req), now);
+    void recordPasskeyTrace(req.kind, req.topOrigin ?? req.origin, 'fallback', reason === 'ack_timeout' ? 'ack_timeout' : 'page_aborted', now);
   });
 }
 
@@ -887,21 +886,33 @@ export async function onPasskeyUnload(id: unknown, sender: Browser.runtime.Messa
   const tabId = sender.tab.id;
   const frameId = sender.frameId ?? 0;
   const documentId = (sender as { documentId?: string }).documentId;
+  pruneEarlyCancels(now);
+  const live = inFlight.get(id);
+  if (live) {
+    if (live.tabId === tabId && live.frameId === frameId && (!live.documentId || !documentId || live.documentId === documentId)) {
+      cancelInFlight(live, 'unload');
+    }
+  } else {
+    unloadedInFlight.set(id, { tabId, frameId, documentId, at: now });
+  }
   await serial(async () => {
     const all = await readRequests(now);
     const req = all[id] ?? null;
     if (!req || req.tabId !== tabId || (req.frameId ?? 0) !== frameId) return;
     if (req.documentId && documentId && req.documentId !== documentId) return;
+    unloadedInFlight.delete(id);
     await finishRequestInner(id, false, now, false);
     await clearRetriesFor(siteNames(req), now);
+    void recordPasskeyTrace(req.kind, req.topOrigin ?? req.origin, 'fallback', 'page_unloaded', now);
   });
 }
 
 /** The page asks whether a platform passkey can be made: yes while this
  *  extension would offer one there, never to a cross-site frame. */
-export async function onUvpaQuery(sender: Browser.runtime.MessageSender, deps: Pick<DoorDeps, 'chrome' | 'logins' | 'offer'>): Promise<{ available: boolean }> {
+export async function onUvpaQuery(sender: Browser.runtime.MessageSender, deps: Pick<DoorDeps, 'chrome' | 'logins' | 'offer' | 'excluded'>): Promise<{ available: boolean }> {
   const ctx = senderContext(sender, deps.chrome);
   if (!ctx || !ctx.sameSite) return { available: false };
+  if (deps.excluded && (await deps.excluded(ctx.origin, ctx.topOrigin))) return { available: false };
   return { available: (await deps.logins()) && (await deps.offer()) };
 }
 
@@ -913,7 +924,7 @@ export async function onUvpaQuery(sender: Browser.runtime.MessageSender, deps: P
 export async function onPromptGone(id: string, dismissed = true, now = Date.now()): Promise<void> {
   const req = await finishRequest(id, dismissed ? 'close' : 'unmounted', now);
   if (req) {
-    if (!dismissed) await recordTrace(req.kind, req.topOrigin ?? req.origin, 'fallback', 'prompt_unmounted', now);
+    if (!dismissed) await recordPasskeyTrace(req.kind, req.topOrigin ?? req.origin, 'fallback', 'prompt_unmounted', now);
     await answerTab(req, dismissed ? { kind: 'error', name: 'NotAllowedError' } : { kind: 'fallback', waitFocus: false });
   }
 }
@@ -945,6 +956,15 @@ function claimForSave(id: string, now = Date.now()): Promise<StoredRequest | nul
   });
 }
 
+function saveTraceReason(state: string): PasskeyTraceReason {
+  if (state === 'sent') return 'save_sent';
+  if (state === 'unknown') return 'save_unknown';
+  if (state === 'revoked') return 'save_revoked';
+  if (state === 'invalid') return 'save_invalid';
+  if (state === 'notConnected' || state === 'notAllowed') return 'save_disconnected';
+  return 'save_failed';
+}
+
 /**
  * The popup's Save, run in the background so a popup that closes (a toolbar
  * popup closes when it loses focus) changes nothing: the row is posted, and
@@ -953,15 +973,20 @@ function claimForSave(id: string, now = Date.now()): Promise<StoredRequest | nul
  */
 export async function savePasskeyFor<R extends { state: string }>(id: string, credential: PasskeyResult, save: () => Promise<R>, failed: R): Promise<R> {
   const req = await claimForSave(id);
-  if (!req) return failed;
+  if (!req) {
+    void recordPasskeyTrace('create', '', 'error', 'save_claim_lost');
+    return failed;
+  }
   let result = failed;
   try {
     result = await save();
   } finally {
     const sent = result.state === 'sent';
+    void recordPasskeyTrace('create', req.topOrigin ?? req.origin, sent ? 'done' : 'fallback', saveTraceReason(result.state));
     // Clear the request and site holds before answering the page so a site
     // that immediately authenticates or navigates never races with cleanup.
     await finishRequest(id, false, Date.now(), sent).catch(() => undefined);
+    if (!sent) await refocusRequestTab(req);
     await answerTab(req, sent ? credential : { kind: 'fallback' });
   }
   return result;
@@ -969,7 +994,3 @@ export async function savePasskeyFor<R extends { state: string }>(id: string, cr
 
 /** The port name the popup opens for a request. */
 export const PROMPT_PORT = 'passkey-prompt:';
-
-// ── The two content scripts ──────────────────────────────────────────
-
-export { injectPasskeyScriptsIntoOpenTabs, passkeyScriptsWanted, syncPasskeyScripts } from './passkeyScripts';

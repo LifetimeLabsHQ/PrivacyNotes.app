@@ -6,7 +6,7 @@ import { formatInstant } from '../intlFormat';
 import { useAuth } from '../auth';
 import { isDemoMode } from '../demo';
 import { AppWindow, Check, Copy, DeviceMobile, Download, Key, ShieldCheck, ShieldPlus, ShieldSlash } from '../icons';
-import { Badge, Button, ButtonRow, Callout, Checkbox, IconTile, StatusLine, TextField } from '../ui';
+import { Badge, Button, ButtonRow, Callout, Checkbox, Disclosure, IconTile, StatusLine, TextField } from '../ui';
 import { MfaRecoveryHelp } from '../MfaPrompt';
 import { ensureLevel2, fetchMfaStatus, MfaCancelledError, notifyMfaChanged, verifyMfaCodeForSession, type MfaStatus } from '../mfaStep';
 import { mfaSessionIdentity } from '../sessionWriteGuard';
@@ -45,6 +45,7 @@ export function TwoFactorTab() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [step, setStep] = useState<typeof STEPS[number]>('scan');
+  const [showKey, setShowKey] = useState(false);
   const [exported, setExported] = useState<'copied' | 'saved' | null>(null);
   const [backupSaved, setBackupSaved] = useState(false);
   const [backupAnswer, setBackupAnswer] = useState('');
@@ -59,6 +60,7 @@ export function TwoFactorTab() {
   const clearSetup = useCallback(() => {
     setSetup(null);
     setStep('scan');
+    setShowKey(false);
     setExported(null);
     setBackupSaved(false);
     setBackupAnswer('');
@@ -184,6 +186,7 @@ export function TwoFactorTab() {
       // is rebuilt here and every parameter the code depends on is kept.
       const account = t('twoFactor.authenticatorAccount', { id: auth.status === 'authenticated' ? auth.pubkey.slice(0, 8) : '' });
       setSetup({ id: enrolled.data.id, secret, uri: labelTotpUri(uri, account), identity: at });
+      setShowKey(false);
       setBackupSaved(false);
       setBackupAnswer('');
       setCode('');
@@ -268,6 +271,7 @@ export function TwoFactorTab() {
   }
 
   if (isDemoMode()) return null;
+  const formattedSecret = setup ? (setup.secret.match(/.{1,4}/g)?.join(' ') ?? setup.secret) : '';
   const verified = factors.filter((factor) => factor.status === 'verified');
   const removable = verified.find((factor) => factor.factor_type === 'totp');
   return (
@@ -302,6 +306,30 @@ export function TwoFactorTab() {
                 <QRCodeCanvas value={setup.uri} size={176} level="M" />
               </div>
               <a href={setup.uri} className="block text-center text-body text-accent hover:underline">{t('twoFactor.openAuthenticator')}</a>
+              <Disclosure label={t('twoFactor.cantScan')} open={showKey} onOpenChange={setShowKey} panelClassName="mt-2 space-y-2">
+                <div className="flex items-end gap-1.5">
+                  <div className="min-w-0 flex-1">
+                    <TextField
+                      id={`${ids}-setup-key`}
+                      label={t('twoFactor.setupKey')}
+                      readOnly
+                      value={formattedSecret}
+                      dir="ltr"
+                      className="font-mono text-center"
+                      autoComplete="off"
+                      spellCheck={false}
+                    />
+                  </div>
+                  <Button
+                    variant={exported === 'copied' ? 'primary' : 'secondary'}
+                    icon={exported === 'copied' ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
+                    onClick={() => void copyKey()}
+                    disabled={busy}
+                  >
+                    {t(exported === 'copied' ? 'twoFactor.copied' : 'twoFactor.copy')}
+                  </Button>
+                </div>
+              </Disclosure>
               <ButtonRow>
                 <Button action="cancel" onClick={cancelSetup} disabled={busy}>{t('twoFactor.cancelSetup')}</Button>
                 <Button action="next" variant="primary" onClick={() => setStep('key')} disabled={busy} />
@@ -313,7 +341,7 @@ export function TwoFactorTab() {
                 id={`${ids}-secret`}
                 label={t('twoFactor.backupKey')}
                 readOnly
-                value={setup.secret.match(/.{1,4}/g)?.join(' ') ?? setup.secret}
+                value={formattedSecret}
                 dir="ltr"
                 className="font-mono text-center"
                 autoComplete="off"

@@ -1,3 +1,4 @@
+import { isTouchPointer } from '../useIsMobile';
 import { textMatcher, type TextMatch } from '../textMatch';
 import { keywordKey, SETTING_ENTRIES, type SectionId, type SettingEntry } from './registry';
 
@@ -20,8 +21,8 @@ export type SettingHit = {
   english: boolean;
   /** The text that matched when it is not the name, for "Matched:". */
   why: string | null;
-  /** The range of the name to highlight, when the name matched. */
-  mark: { start: number; end: number } | null;
+  /** Offsets in the matching text: why when present, otherwise the label. */
+  mark: TextMatch;
 };
 
 // Trans tags (`<sb>Sidebar</sb>`) are markup, not words.
@@ -33,6 +34,7 @@ function text(resolve: Resolve, lng: string, key: string): string | undefined {
 }
 
 function labelOf(entry: SettingEntry, resolve: Resolve, lng: string): string | undefined {
+  if (entry.id === 'appearance.linkModifier' && isTouchPointer()) return text(resolve, lng, 'settings:appearance.linkTapTitle');
   return entry.brand ? entry.label : text(resolve, lng, entry.label);
 }
 
@@ -57,7 +59,7 @@ function findIn(entry: SettingEntry, match: (t: string) => TextMatch | null, res
       rank: m.rank,
       exact,
       why: tier === 3 ? null : value,
-      mark: tier === 3 ? { start: m.start, end: m.end } : null,
+      mark: m,
     };
     if (better(best, found)) best = found;
   };
@@ -71,8 +73,15 @@ function findIn(entry: SettingEntry, match: (t: string) => TextMatch | null, res
   return best;
 }
 
+// Generic words like "password" also appear in importer names. A transfer
+// comes first for its own name, after everyday settings for a partial match.
+function incidentalTransfer(hit: SettingHit) {
+  return hit.entry.section === 'import' && !(hit.tier === 3 && hit.exact);
+}
+
 function order(a: SettingHit, b: SettingHit): number {
   if (a.english !== b.english) return a.english ? 1 : -1;
+  if (incidentalTransfer(a) !== incidentalTransfer(b)) return incidentalTransfer(a) ? 1 : -1;
   if (a.tier !== b.tier) return b.tier - a.tier;
   if (a.rank !== b.rank) return b.rank - a.rank;
   if (a.exact !== b.exact) return a.exact ? -1 : 1;
@@ -103,7 +112,7 @@ export function searchSettings(
       found = findIn(entry, match, resolve, 'en');
       english = found !== null;
       // The English name is what matched, so it is what "Matched in English" names.
-      if (found && found.tier === 3) found = { ...found, why: labelOf(entry, resolve, 'en') ?? null, mark: null };
+      if (found && found.tier === 3) found = { ...found, why: labelOf(entry, resolve, 'en') ?? null };
     }
     if (!found) continue;
     const label = labelOf(entry, resolve, lng) ?? labelOf(entry, resolve, 'en') ?? entry.id;

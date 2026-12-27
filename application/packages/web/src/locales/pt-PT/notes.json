@@ -45,6 +45,7 @@
   "vaultNew": {
     "ariaLabel": "Novo item do cofre",
     "sshKey": "Chave SSH",
+    "custom": "Personalizado",
     "generator": "Gerador"
   },
   "totpAttach": {
@@ -89,18 +90,31 @@
     "bookmark": "Marcador",
     "clipPage": "Recortar página",
     "contact": "Contacto",
-    "event": "Evento"
+    "event": "Evento",
+    "moreVaultItems": "Mais itens do Cofre",
+    "moreCanvases": "Mais canvas",
+    "vaultItemsTitle": "Itens do Cofre",
+    "canvasesTitle": "Canvas"
   },
   "vaultFilter": {
+    "ratingFailed": "Não foi possível verificar algumas palavras-passe.",
+    "ratingPending": "A verificar a robustez das palavras-passe",
+    "expiring": "A expirar em breve",
+    "http": "Sites HTTP",
+    "noCode": "Sem código nem passkey aqui",
     "label": "Filtrar os itens do Cofre por tipo",
     "all": "Todos",
     "logins": "Logins",
     "passkeys": "Passkeys",
+    "totp": "Códigos 2FA",
     "cards": "Cartões",
     "personas": "Personas",
     "identities": "Identidades",
     "keys": "Chaves",
     "wifi": "Redes Wi-Fi",
+    "custom": "Itens personalizados",
+    "softwareLicenses": "Licenças de software",
+    "healthChecks": "Verificações de segurança",
     "weak": "Palavras-passe fracas",
     "leaked": "Palavras-passe expostas",
     "reused": "Palavras-passe reutilizadas"
@@ -117,6 +131,9 @@
     "autoDelete": "Eliminar após 30 dias",
     "replacedTitle": "Cópias de notas eliminadas"
   },
+  "smartViews": {
+    "title": "Vistas inteligentes"
+  },
   "search": {
     "sortOptions": "Opções de ordenação e vista",
     "placeholderAll": "Procurar em tudo…",
@@ -129,6 +146,30 @@
     "placeholderEvents": "Procurar eventos…",
     "placeholderDrawings": "Procurar nas canvas…",
     "resultCount_other": "{{formatted}} resultados",
+    "clearFilter": "Limpar o filtro {{filter}}",
+    "closeMatches": "A mostrar correspondências aproximadas para “{{words}}”",
+    "modeLabel": "Modo de pesquisa",
+    "modeSmart": "Inteligente",
+    "modeExact": "Exata",
+    "matchedByMeaning": "Correspondência por significado",
+    "filters": "Filtros",
+    "saveView": "Guardar vista",
+    "editView": "Editar vista",
+    "replaceAcross": "Substituir entre notas",
+    "files": {
+      "title": "Procurar dentro de ficheiros",
+      "saveFailed": "Não foi possível guardar a tua preferência de pesquisa de ficheiros. Tenta novamente.",
+      "clearFailed": "Não foi possível eliminar o índice de ficheiros. Ativa e desativa a pesquisa de ficheiros para tentar novamente.",
+      "desc": "Procura em PDFs guardados neste dispositivo e em texto extraído de imagens e gravações enquanto esta opção estiver ativa. O índice de pesquisa é encriptado neste dispositivo. Ignora itens do Cofre, notas protegidas por PIN e secções protegidas. Desativar esta opção elimina o índice.",
+      "reading": "A ler o PDF {{current}} de {{total}}",
+      "searchable_other": "{{count}} ficheiros pesquisáveis",
+      "none": "Ainda não há ficheiros pesquisáveis neste dispositivo",
+      "pdfPage": "PDF · p. {{page}}",
+      "ocr": "OCR · {{name}}",
+      "ocrPicture": "OCR · imagem",
+      "transcript": "Transcrição · {{name}}",
+      "searchable_one": "{{count}} ficheiro pesquisável"
+    },
     "resultCount_one": "{{formatted}} resultado"
   },
   "selection": {
@@ -183,6 +224,7 @@
     "files_other": "Ficheiros",
     "lists_other": "Listas",
     "tasks_other": "Tarefas",
+    "openTotal": "em aberto no total",
     "today": "Hoje",
     "tasks_one": "Tarefa",
     "lists_one": "Lista",
@@ -194,8 +236,8 @@
     "imageError": "Erro de imagem: {{error}}",
     "uploadFailedFor": "Falha ao enviar \"{{filename}}\": {{error}}",
     "uploadsHeld": "Atingiste o limite de carregamentos de hoje. As tuas imagens e ficheiros estão seguros neste dispositivo e serão carregados depois de {{time}}.",
-    "importedSyncing_one": "{{count}} nota importada. A sincronizar…",
-    "importedSyncing_other": "{{count}} notas importadas. A sincronizar…",
+    "importedSyncing_one": "{{count}} item importado.",
+    "importedSyncing_other": "{{count}} itens importados.",
     "addedTag_one": "#{{tag}} adicionada a {{count}} item",
     "addedTag_other": "#{{tag}} adicionada a {{count}} itens",
     "restoreSummary": "Restaurado. {{added}} adicionadas, {{updated}} atualizadas, {{unchanged}} já atualizadas."
@@ -217,12 +259,14 @@
       "partial": "Chegou parte do teu pagamento em cripto. Envia o resto na página de pagamento antes de o link expirar.",
       "ended": "O teu link de pagamento em cripto expirou antes de chegar o pagamento completo.",
       "paid": "O teu pagamento em cripto está confirmado. O Pro está ativo.",
+      "seatWaiting": "À espera do teu pagamento em cripto dos lugares. Os teus lugares são ativados quando for confirmado.",
+      "seatSeen": "Pagamento em cripto dos lugares detetado. Os teus lugares são ativados quando a rede o confirmar, normalmente em menos de uma hora para a Bitcoin.",
+      "seatPaid": "O teu pagamento em cripto dos lugares está confirmado. Os teus novos lugares estão prontos em Definições > Conta e sincronização.",
       "openPayment": "Página de pagamento"
     },
     "snapshotPaused": "O histórico de notas está em pausa. O teu plano Pro parece inativo. As novas edições não serão registadas até o Pro ser restaurado.",
     "restorePro": "Restaurar o Pro",
-    "storagePastDue": "O pagamento da tua subscrição de armazenamento falhou. Atualiza o teu cartão no Paddle para não perderes a capacidade extra.",
-    "updateCard": "Atualizar cartão"
+    "storagePastDue": "O pagamento do teu armazenamento está em atraso. Atualiza o teu método de pagamento para manteres o espaço extra."
   },
   "sidebar": {
     "collapse": "Recolher a barra lateral"
@@ -247,6 +291,7 @@
     "selectFile": "Seleciona um ficheiro para pré-visualizar",
     "uploadFiles": "Ou carrega novos ficheiros para o teu cofre encriptado.",
     "selectNote": "Seleciona uma nota ou cria uma nova.",
+    "selectVaultItem": "Seleciona um item ou escolhe {{action}} para adicionares um login, cartão ou chave.",
     "selectMarkdown": "Abre um ficheiro Markdown para o leres aqui."
   },
   "zen": {
@@ -265,6 +310,8 @@
   },
   "editor": {
     "backToList": "Voltar à lista de notas",
+    "navigationHistory": "Histórico de navegação",
+    "removeVisit": "Remover esta visita",
     "pageNumber": "Página {{value}}",
     "backToGrid": "Voltar à grelha",
     "closeSide": "Fechar este painel",
@@ -274,6 +321,7 @@
     "titlePlaceholderIdentity": "p. ex. Pessoal",
     "titlePlaceholderWifi": "p. ex. Wi-Fi de casa",
     "titlePlaceholderPersona": "p. ex. Compras",
+    "titlePlaceholderLicense": "Nome da app ou do software",
     "unlocked": "Desbloqueada",
     "lock": "Bloquear",
     "lockNow": "Bloquear agora",
@@ -295,7 +343,9 @@
     "footerMore": "Opções de vista",
     "footerDivider": "Linha divisória",
     "footerAlwaysShow": "Mostrar sempre",
+    "listTotals": "Totais da lista",
     "charCount": "Contagem de caracteres",
+    "taskProgress": "Progresso das tarefas",
     "undo": "Anular",
     "redo": "Refazer",
     "hide": "Ocultar",
@@ -318,7 +368,7 @@
     "shortcutDesc": "Abre isto a partir de outras apps.",
     "noteLinkDesc": "Cria uma ligação para isto noutra nota.",
     "formatWebPage": "Página web",
-    "formatWord": "Documento Word",
+    "formatWord": "Word",
     "formatPrint": "Imprimir",
     "formatPicture": "Imagem",
     "formatVector": "Vetorial",
@@ -326,6 +376,7 @@
     "printTitle": "Imprimir / Guardar como PDF",
     "burnTitle": "Partilhar e Queimar Após Ler",
     "burnDesc": "Link de visualização única que se autodestrói.",
+    "drawingPngLimit": "O PNG permite até {{size}} px por lado. Escolhe SVG para o tamanho completo.",
     "drawingExportBackground": "Incluir fundo",
     "drawingExportDarkMode": "Cores escuras",
     "formatJson": "JSON"
@@ -392,7 +443,7 @@
     "backupBody": "<strong>{{filename}}</strong> é um backup do PrivacyNotes. Restaurar os teus dados a partir dele, ou guardá-lo como anexo de ficheiro encriptado?"
   },
   "archiveConfirm": {
-    "body_one": "Arquivar <highlight>{{count}} item</highlight>? Sai das tuas listas e fica à espera na vista Arquivo. Desarquivar traz-o de volta.",
+    "body_one": "Arquivar <highlight>{{count}} item</highlight>? Sai das tuas listas e fica à espera na vista Arquivo. Desarquivar trá-lo de volta.",
     "body_other": "Arquivar <highlight>{{count}} itens</highlight>? Saem das tuas listas e ficam à espera na vista Arquivo. Desarquivar trá-los de volta."
   },
   "duplicateConfirm": {
@@ -406,6 +457,10 @@
   "personaTrashMore": "mais {{count}}",
   "personaTrash_one": "{{name}} é usada pelo login {{logins}}. Mantém todos os seus dados; só a ligação é removida. Restaura {{name}} a partir do Lixo e a ligação volta.",
   "bulkTrash": {
+    "checked_other": "Eliminar <highlight>{{count}} itens marcados</highlight>? Move-os para o lixo para os restaurares mais tarde, ou elimina-os para sempre.",
+    "hidden_other": "{{count}} itens marcados estão fora do filtro atual.",
+    "hidden_one": "{{count}} item marcado está fora do filtro atual.",
+    "checked_one": "Eliminar <highlight>{{count}} item marcado</highlight>? Move-o para o lixo para o restaurares mais tarde, ou elimina-o para sempre.",
     "body_one": "Eliminar <highlight>{{count}} item</highlight>? Move-o para o lixo para o restaurares mais tarde, ou elimina-o para sempre.",
     "body_other": "Eliminar <highlight>{{count}} itens</highlight>? Move-os para o lixo para os restaurares mais tarde, ou elimina-os para sempre.",
     "confirm": "Mover para o Lixo",
@@ -424,6 +479,7 @@
   },
   "tagConfirm": {
     "mergeTitle": "Unir Etiquetas",
+    "exactSpelling": "Várias etiquetas correspondem. Escreve a etiqueta exatamente como aparece na barra lateral.",
     "mergeConfirm": "Unir",
     "mergeBody_one": "A etiqueta <highlight>“{{targetTag}}”</highlight> já existe. Unir a essa <highlight>{{count}} nota</highlight> atualmente etiquetada com “{{tag}}”?",
     "mergeBody_other": "A etiqueta <highlight>“{{targetTag}}”</highlight> já existe. Unir a essa as <highlight>{{count}} notas</highlight> atualmente etiquetadas com “{{tag}}”?",
@@ -464,7 +520,7 @@
     "relatedMention": "Menciona {{name}}",
     "meaningDoor": "Conexões inteligentes: encontra notas com o mesmo significado, com IA offline",
     "meaningDoorNo": "Não mostrar novamente",
-    "meaningDoorHidden": "Oculto em todas as notas. As conexões inteligentes continuam em Definições > Transferências > Plugins.",
+    "meaningDoorHidden": "Oculto em todas as notas. As conexões inteligentes continuam em Definições > Apps e plugins > Gerir plugins.",
     "hideSuggestions": "Ocultar conexões sugeridas",
     "notRelated": "Não relacionada",
     "notRelatedDone": "Já não é sugerida",
@@ -594,7 +650,7 @@
     "to": "Para",
     "saveAsNote": "Guardar como nova nota",
     "needPair": "Transferir {{language}} · {{size}}",
-    "noModel": "Este idioma ainda não pode ser traduzido.",
+    "noModel": "A tradução não está disponível para este idioma.",
     "nothing": "Esta nota não tem palavras para traduzir.",
     "turnOn": "Ativar {{language}}",
     "failed": "Não foi possível traduzir esta nota. Tenta novamente.",
@@ -694,6 +750,7 @@
     "dismissedToast": "Sugestão ocultada entre “{{source}}” e “{{target}}”",
     "showMoreRows": "Mostrar mais {{count}}",
     "townsLoadFailed": "Não foi possível carregar a lista offline de localidades.",
+    "placesMapFailed": "Não foi possível carregar o mapa. Verifica a tua ligação e tenta novamente.",
     "lockLayout": "Bloquear disposição",
     "unlockLayout": "Desbloquear disposição",
     "layoutLocked": "Bloqueada",
@@ -741,8 +798,8 @@
     "searchPlaceholder": "Filtrar modelos…",
     "freeUsage": "{{used}} de {{limit}} gratuitos",
     "createsLabel": "Cria",
-    "defaultForType": "Predefinido para {{type}} novos",
-    "setAsDefault": "Definir como predefinido para {{type}}",
+    "defaultForType": "Predefinido para novos itens: {{type}}",
+    "setAsDefault": "Predefinir para {{type}}",
     "removeDefault": "Deixar de ser predefinido",
     "defaultTitleLabel": "Título do novo item",
     "defaultTitlePlaceholder": "Padrão de título opcional, p. ex. Reunião - {{date}}",
@@ -751,7 +808,7 @@
     "duplicateTemplate": "Duplicar modelo",
     "deleteTemplate": "Eliminar modelo",
     "moreActions": "Mais ações do modelo",
-    "bannerHint": "Oculto em Tudo, Tarefas e Pesquisa",
+    "bannerHint": "Oculto em Todos, Tarefas e Pesquisa",
     "emptyTitle": "Ainda não há modelos",
     "emptyHint": "Guarda uma vez as estruturas de nota que repetes e depois cria novos itens ou insere-as com / em qualquer sítio.",
     "emptySearchTitle": "Nenhum modelo corresponde",
@@ -794,7 +851,7 @@
     },
     "tokenPreview": {
       "title": "Título da nota",
-      "tags": "#tag1, #tag2",
+      "tags": "#etiqueta1, #etiqueta2",
       "noteId": "UUID do item",
       "ask": "Pedido de texto",
       "pick": "Seletor de opções",
@@ -831,8 +888,8 @@
     "convertToBoard": "Converter em quadro",
     "convertTitle": "Converter o mapa mental em quadro livre?",
     "convertBody": "Isto passa do esquema automático do mapa mental para o posicionamento livre dos cartões. Anular volta atrás.",
-    "hotkeysTitle": "Atalhos de teclado da canvas",
-    "doodleHotkeysTitle": "Atalhos de teclado do rabisco",
+    "hotkeysTitle": "Atalhos da canvas",
+    "doodleHotkeysTitle": "Atalhos do rabisco",
     "tools": {
       "label": "Ferramentas da canvas",
       "addChild": "Adicionar nó filho",
@@ -854,7 +911,7 @@
       "paste": "Colar cartões",
       "pill": "Pílula de início ou fim",
       "decisionNode": "Losango de decisão",
-      "groupBox": "Grupo de raia",
+      "groupBox": "Grupo de pista",
       "panTool": "Deslocar a canvas",
       "lassoTool": "Selecionar vários cartões",
       "snapGrid": "Ajustar à grelha",
@@ -863,7 +920,7 @@
       "bgLines": "Linhas de grelha",
       "bgCross": "Cruzes",
       "bgNone": "Em branco",
-      "minimap": "Mostrar ou ocultar o minimapa",
+      "minimap": "Alternar minimapa",
       "fitView": "Ajustar a canvas",
       "editSelected": "Editar a seleção",
       "lockDrag": "Bloquear a posição",

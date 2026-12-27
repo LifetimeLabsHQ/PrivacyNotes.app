@@ -1,4 +1,6 @@
 import type { LocalNote } from './db';
+import { inSection } from './sectionLock';
+import type { View } from './views';
 import i18n from './i18n';
 import { escapeText, foldLine } from './icsLines';
 import { repeatToRrule } from './icsRepeat';
@@ -102,15 +104,15 @@ function scheduleLines(s: Schedule): string[] {
 }
 
 /** One VEVENT, or null when the item does not go into a calendar file. */
-function eventOf(n: LocalNote, usedUids: Set<string>, now: Date): string | null {
+function eventOf(n: LocalNote, usedUids: Set<string>, now: Date, protectedViews: readonly View[]): string | null {
   if (!goesToCalendarFile(n)) return null;
   const s = scheduleOf(n.trackers, n.type);
   if (!s) return null;
-  const hidden = n.pinProtected === 1;
+  const hidden = n.pinProtected === 1 || inSection(n, protectedViews);
 
   const source = n.trackers?.[SOURCE_IDENTITY_KEY] as { uid?: unknown; rid?: unknown } | undefined;
   let uid = typeof source?.uid === 'string' && source.uid && source.rid === undefined ? source.uid : '';
-  if (!uid || usedUids.has(uid)) uid = `${n.id}@privacynotes.app`;
+  if (hidden || !uid || usedUids.has(uid)) uid = `${n.id}@privacynotes.app`;
   usedUids.add(uid);
 
   const summary = hidden ? i18n.t('importExport:export.calendarPrivate') : deriveDisplayTitle(n);
@@ -143,14 +145,14 @@ function eventOf(n: LocalNote, usedUids: Set<string>, now: Date): string | null 
  * that alone passes the limit gets a part of its own. Empty when no item
  * goes into a calendar file.
  */
-export function buildCalendarFiles(notes: LocalNote[], opts: { split: boolean; now?: Date } = { split: false }): string[] {
+export function buildCalendarFiles(notes: LocalNote[], opts: { split: boolean; now?: Date; protectedViews?: readonly View[] } = { split: false }): string[] {
   const now = opts.now ?? new Date();
   const used = new Set<string>();
   const dated = notes
     .filter(goesToCalendarFile)
     .map((n) => ({ n, day: scheduleOf(n.trackers, n.type)!.day }))
     .sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
-  const events = dated.map(({ n }) => eventOf(n, used, now)).filter((e): e is string => e !== null);
+  const events = dated.map(({ n }) => eventOf(n, used, now, opts.protectedViews ?? [])).filter((e): e is string => e !== null);
   if (events.length === 0) return [];
   if (!opts.split) return [HEADER + events.join('') + FOOTER];
 

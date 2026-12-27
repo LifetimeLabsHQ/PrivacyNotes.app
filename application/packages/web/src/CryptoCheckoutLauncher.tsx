@@ -3,6 +3,7 @@
  * with its own CSP (worker.ts). The order secret never goes to BlockBee; calls
  * naming the Account ID carry it, so an order id alone cannot test a guessed one.
  */
+import { PRO_PRICE, FUTURE_PRO_PRICE } from './pricing';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { Brand } from './Brand';
@@ -13,6 +14,7 @@ import {
   describeCoin,
   isCryptoOrderId,
   quoteCryptoPrice,
+  type CryptoProduct,
   type CryptoStatus,
 } from './cryptoCheckout';
 import { HEX32_KEY } from '@notes/shared';
@@ -33,16 +35,19 @@ const TERMS_URL = 'https://lifetimelabs.dev/terms/';
 const POLL_MS = 10_000;
 
 /** The Account ID the page vouches for, and the order's secret (null on a link from an older app). */
-type Account = { pubkey: string; secret: string | null };
+type Account = { pubkey: string; secret: string | null; product?: CryptoProduct; qty?: number };
 
 type View =
   | { kind: 'loading' }
-  | { kind: 'confirm'; order: string; account: Account; priceCents: number | null }
+  | { kind: 'confirm'; order: string; account: Account; priceCents: number | null; product: CryptoProduct; qty: number }
   | { kind: 'opening' }
   | { kind: 'waiting'; order: string; status: CryptoStatus; pubkey: string | null }
-  | { kind: 'paid'; status: CryptoStatus; pubkey: string | null }
+  | { kind: 'paid'; status: CryptoStatus; pubkey: string | null; product: CryptoProduct; qty: number }
   | { kind: 'expired' }
   | { kind: 'alreadyPro' }
+  | { kind: 'otherCheckout' }
+  | { kind: 'proRequired' }
+  | { kind: 'seatLimit' }
   | { kind: 'demo' }
   | { kind: 'invalid' }
   | { kind: 'error'; retry: () => void };
@@ -70,20 +75,26 @@ export default function CryptoCheckoutLauncher() {
       if (res.code === 'order_taken') return setView({ kind: 'invalid' });
       return setView({ kind: 'error', retry: () => void follow(order, account) });
     }
-    if (account) keepAccount(order, account);
+    if (account && keepAccount(order, account)) scrubAccountFromAddress(order);
     const pubkey = account?.pubkey ?? null;
     const status = res.data;
+    const product: CryptoProduct = status.product_type === 'seat' ? 'seat' : account?.product === 'seat' ? 'seat' : 'pro';
+    const qty = product === 'seat' ? (status.quantity ?? account?.qty ?? 1) : 1;
     // 'none': the app's registration may still be on its way; the server
     // refuses the create step until it has landed.
     if (status.state === 'none' || status.state === 'new') {
       if (!account) return setView({ kind: 'invalid' });
-      setView({ kind: 'confirm', order, account, priceCents: null });
-      const quote = await quoteCryptoPrice();
-      if (quote.ok) setView({ kind: 'confirm', order, account, priceCents: quote.data.amount_cents });
+      if (status.state === 'new' && typeof status.amount_cents === 'number') {
+        setView({ kind: 'confirm', order, account, priceCents: status.amount_cents, product, qty });
+        return;
+      }
+      setView({ kind: 'confirm', order, account, priceCents: null, product, qty });
+      const quote = await quoteCryptoPrice(product, qty);
+      if (quote.ok) setView({ kind: 'confirm', order, account, priceCents: quote.data.amount_cents, product, qty });
       else setView({ kind: 'error', retry: () => void follow(order, account) });
       return;
     }
-    if (status.state === 'paid') return setView({ kind: 'paid', status, pubkey });
+    if (status.state === 'paid') return setView({ kind: 'paid', status, pubkey, product, qty });
     if (status.state === 'expired') return setView({ kind: 'expired' });
     setView({ kind: 'waiting', order, status, pubkey });
     poll.current = window.setTimeout(() => void follow(order, account), POLL_MS);
@@ -98,18 +109,38 @@ export default function CryptoCheckoutLauncher() {
     const order = params.get('order');
     const pubkey = params.get('pubkey');
     const secret = params.get('secret');
-    if (!isCryptoOrderId(order) || (pubkey !== null && !HEX32_KEY.test(pubkey)) || (secret !== null && !isCryptoOrderId(secret))) {
+    const rawProduct = params.get('product');
+    const rawQty = params.get('qty');
+    const product: CryptoProduct | null =
+      rawProduct === null || rawProduct === 'pro' ? 'pro' : rawProduct === 'seat' ? 'seat' : null;
+    const qty = product === 'seat' ? Number(rawQty ?? '1') : 1;
+    const badQty = !Number.isInteger(qty) || qty < 1 || qty > 25 || (product === 'pro' && rawQty !== null);
+    if (
+      !isCryptoOrderId(order) ||
+      (pubkey !== null && !HEX32_KEY.test(pubkey)) ||
+      (secret !== null && !isCryptoOrderId(secret)) ||
+      !product ||
+      badQty
+    ) {
       setView({ kind: 'invalid' });
       return;
     }
-    void follow(order, pubkey ? { pubkey, secret } : keptAccount(order));
+    void follow(
+      order,
+      pubkey ? { pubkey, secret, ...(product === 'seat' ? { product, qty } : {}) } : keptAccount(order),
+    );
     return stopPolling;
   }, [follow]);
 
-  async function pay(order: string, account: Account): Promise<void> {
+  async function pay(order: string, account: Account, confirmed: number | null): Promise<void> {
+    if (confirmed === null) return;
     setView({ kind: 'opening' });
-    const res = await createCryptoCheckout(order, account.pubkey, account.secret);
+    const res = await createCryptoCheckout(order, account.pubkey, account.secret, confirmed);
     if (res.ok) {
+      if ('amount_cents' in res.data && view.kind === 'confirm') {
+        return setView({ ...view, order: res.data.order, priceCents: res.data.amount_cents });
+      }
+      if (!('payment_url' in res.data)) return setView({ kind: 'invalid' });
       // Leaves for BlockBee's page. The answer can name this account's other
       // order, the one whose checkout is open; BlockBee returns to that one.
       // Back on this page, the status read shows where the payment stands;
@@ -118,7 +149,11 @@ export default function CryptoCheckoutLauncher() {
       window.location.assign(res.data.payment_url);
       return;
     }
+    if (res.code === 'other_checkout') return setView({ kind: 'otherCheckout' });
+    if (res.code === 'quote_changed') return follow(order, account);
     if (res.code === 'already_pro') return setView({ kind: 'alreadyPro' });
+    if (res.code === 'pro_required') return setView({ kind: 'proRequired' });
+    if (res.code === 'seat_limit_reached') return setView({ kind: 'seatLimit' });
     if (res.code === 'expired') return setView({ kind: 'expired' });
     // `unknown_order`: an order this account did not register, often another
     // account's, which the status read answered as `none`. A
@@ -131,9 +166,9 @@ export default function CryptoCheckoutLauncher() {
   return (
     <CheckoutPaper>
       {view.kind === 'confirm' ? (
-        <ConfirmStep view={view} onPay={() => void pay(view.order, view.account)} />
+        <ConfirmStep view={view} onPay={() => void pay(view.order, view.account, view.priceCents)} />
       ) : view.kind === 'paid' ? (
-        <Confirmation status={view.status} pubkey={view.pubkey} />
+        <Confirmation status={view.status} pubkey={view.pubkey} product={view.product} qty={view.qty} />
       ) : view.kind === 'waiting' ? (
         <Waiting status={view.status} pubkey={view.pubkey} />
       ) : (
@@ -141,7 +176,10 @@ export default function CryptoCheckoutLauncher() {
           {view.kind === 'loading' && <Message title={t('cryptoCheckout.loadingTitle')} />}
           {view.kind === 'opening' && <Message title={t('cryptoCheckout.openingTitle')} body={t('cryptoCheckout.openingBody')} />}
           {view.kind === 'expired' && <Message title={t('cryptoCheckout.expiredTitle')} body={t('cryptoCheckout.expiredBody')} />}
+          {view.kind === 'otherCheckout' && <Message title={t('cryptoCheckout.otherCheckout')} />}
           {view.kind === 'alreadyPro' && <Message title={t('cryptoCheckout.alreadyProTitle')} body={t('cryptoCheckout.alreadyProBody')} />}
+          {view.kind === 'proRequired' && <Message title={t('cryptoCheckout.proRequiredTitle')} body={t('cryptoCheckout.proRequiredBody')} />}
+          {view.kind === 'seatLimit' && <Message title={t('cryptoCheckout.seatLimitTitle')} body={t('cryptoCheckout.seatLimitBody')} />}
           {view.kind === 'invalid' && <Message title={t('checkout.invalidTitle')} body={t('checkout.invalidBody')} />}
           {view.kind === 'demo' && (
             <>
@@ -178,6 +216,9 @@ function ConfirmStep({ view, onPay }: { view: Extract<View, { kind: 'confirm' }>
   const { t } = useTranslation('billing');
   const [agreed, setAgreed] = useState(false);
   const price = view.priceCents === null ? null : (view.priceCents / 100).toFixed(view.priceCents % 100 === 0 ? 0 : 2);
+  const unitCents = view.priceCents === null ? null : Math.round(view.priceCents / Math.max(1, view.qty));
+  const unit = unitCents === null ? null : (unitCents / 100).toFixed(unitCents % 100 === 0 ? 0 : 2);
+  const isSeat = view.product === 'seat';
   return (
     <CheckoutCard>
       <CheckoutHeader title={t('upgrade.payWithCrypto')} />
@@ -185,10 +226,20 @@ function ConfirmStep({ view, onPay }: { view: Extract<View, { kind: 'confirm' }>
         <p className="text-body">
           {price === null ? (
             t('cryptoCheckout.loadingTitle')
+          ) : isSeat ? (
+            <Trans
+              t={t}
+              i18nKey="checkout.seatLine"
+              values={{ count: view.qty, price, unit }}
+              components={{ brand: <Brand /> }}
+            />
           ) : (
-            <Trans t={t} i18nKey="checkout.proLine" values={{ price }} components={{ brand: <Brand /> }} />
+            <Trans t={t} i18nKey="checkout.proLine" values={{ price: `$${price}` }} components={{ brand: <Brand /> }} />
           )}
         </p>
+        {!isSeat && view.priceCents === PRO_PRICE * 100 && (
+          <p className="mt-1 text-small">{t('upgrade.futurePrice', { price: '$' + FUTURE_PRO_PRICE })}</p>
+        )}
         {/* No feature list here: the buyer comes from the Upgrade window,
             which just showed it. "Final" is said once, in the consent below. */}
         <p className="mt-3 text-start text-small leading-relaxed text-[#3F3A33]">{t('cryptoCheckout.coins')}</p>
@@ -198,7 +249,11 @@ function ConfirmStep({ view, onPay }: { view: Extract<View, { kind: 'confirm' }>
           <Checkbox
             checked={agreed}
             onChange={(e) => setAgreed(e.target.checked)}
-            label={<span className="text-small leading-relaxed">{t('cryptoCheckout.consent')}</span>}
+            label={
+              <span className="text-small leading-relaxed">
+                {t(isSeat ? 'cryptoCheckout.consentSeat' : 'cryptoCheckout.consent')}
+              </span>
+            }
           />
         </div>
       </div>
@@ -224,27 +279,57 @@ const format = {
     cents === undefined ? '' : new Intl.NumberFormat(activeLocale(), { style: 'currency', currency: 'USD' }).format(cents / 100),
 };
 
-/**
- * The Account ID and order secret this tab opened an order with, kept across
- * the visit to BlockBee, whose return address names the order only. Per tab,
- * and only the last order. Storage blocked: the page shows the state without
- * the account.
- */
+// BlockBee returns with just the order ID. Each scrubbed history entry needs
+// its own account context when the buyer goes Back or reloads.
 const ACCOUNT_KEY = 'privacynotes.cryptoCheckoutAccount';
 
-function keepAccount(order: string, account: Account): void {
+function keepAccount(order: string, account: Account): boolean {
   try {
-    sessionStorage.setItem(ACCOUNT_KEY, JSON.stringify({ order, pubkey: account.pubkey, secret: account.secret }));
+    sessionStorage.setItem(
+      `${ACCOUNT_KEY}.${order}`,
+      JSON.stringify({
+        order,
+        pubkey: account.pubkey,
+        secret: account.secret,
+        ...(account.product === 'seat' ? { product: 'seat', qty: account.qty ?? 1 } : {}),
+      }),
+    );
+    return true;
   } catch {
-    // See above.
+    return false;
+  }
+}
+
+function scrubAccountFromAddress(order: string): void {
+  const url = new URL(window.location.href);
+  if (url.searchParams.get('order') !== order || !url.searchParams.has('pubkey')) return;
+  url.searchParams.delete('pubkey');
+  url.searchParams.delete('secret');
+  try {
+    window.history.replaceState(window.history.state, '', url);
+  } catch {
+    // A browser may rate-limit history changes while the status poll runs.
   }
 }
 
 function keptAccount(order: string): Account | null {
   try {
-    const kept = JSON.parse(sessionStorage.getItem(ACCOUNT_KEY) ?? 'null') as { order?: unknown; pubkey?: unknown; secret?: unknown } | null;
+    const saved = sessionStorage.getItem(`${ACCOUNT_KEY}.${order}`) ?? sessionStorage.getItem(ACCOUNT_KEY);
+    const kept = JSON.parse(saved ?? 'null') as {
+      order?: unknown;
+      pubkey?: unknown;
+      secret?: unknown;
+      product?: unknown;
+      qty?: unknown;
+    } | null;
     if (kept?.order !== order || typeof kept.pubkey !== 'string' || !HEX32_KEY.test(kept.pubkey)) return null;
-    return { pubkey: kept.pubkey, secret: typeof kept.secret === 'string' && isCryptoOrderId(kept.secret) ? kept.secret : null };
+    const product: CryptoProduct | undefined = kept.product === 'seat' ? 'seat' : undefined;
+    const qty = typeof kept.qty === 'number' && Number.isInteger(kept.qty) && kept.qty >= 1 && kept.qty <= 25 ? kept.qty : undefined;
+    return {
+      pubkey: kept.pubkey,
+      secret: typeof kept.secret === 'string' && isCryptoOrderId(kept.secret) ? kept.secret : null,
+      ...(product ? { product, qty: qty ?? 1 } : {}),
+    };
   } catch {
     return null;
   }
@@ -284,9 +369,20 @@ function Waiting({ status, pubkey }: { status: CryptoStatus; pubkey: string | nu
  * as a PDF, is the only copy they get. No transaction hash and no paying
  * address: a lost file then ties no wallet to the account.
  */
-function Confirmation({ status, pubkey }: { status: CryptoStatus; pubkey: string | null }) {
+function Confirmation({
+  status,
+  pubkey,
+  product,
+  qty,
+}: {
+  status: CryptoStatus;
+  pubkey: string | null;
+  product: CryptoProduct;
+  qty: number;
+}) {
   const { t } = useTranslation('billing');
   const f = format;
+  const isSeat = product === 'seat';
   const coin = status.paid_coin ? describeCoin(status.paid_coin) : null;
   const paidWith =
     coin && status.paid_amount
@@ -295,7 +391,11 @@ function Confirmation({ status, pubkey }: { status: CryptoStatus; pubkey: string
         : `${status.paid_amount} ${coin.token}`
       : null;
   const rows: Array<[string, string, boolean]> = [
-    [t('cryptoCheckout.receipt.product'), t('cryptoCheckout.receipt.productValue'), false],
+    [
+      t('cryptoCheckout.receipt.product'),
+      isSeat ? t('cryptoCheckout.receipt.productSeatValue', { count: qty }) : t('cryptoCheckout.receipt.productValue'),
+      false,
+    ],
     [t('landing:header.price'), `${f.usd(status.amount_cents)} USD`, false],
     ...(paidWith ? ([[t('cryptoCheckout.receipt.paidWith'), paidWith, false]] as Array<[string, string, boolean]>) : []),
     ...(pubkey ? ([[t('settings:accountId.heading'), pubkey, true]] as Array<[string, string, boolean]>) : []),
@@ -320,7 +420,7 @@ function Confirmation({ status, pubkey }: { status: CryptoStatus; pubkey: string
         ))}
       </dl>
       <div className="mt-4 space-y-1.5 text-small">
-        <p>{t('cryptoCheckout.receipt.proOn')}</p>
+        <p>{isSeat ? t('cryptoCheckout.receipt.seatsOn', { count: qty }) : t('cryptoCheckout.receipt.proOn')}</p>
         <p>{t('cryptoCheckout.receipt.final')}</p>
         <p>{t('cryptoCheckout.receipt.withdrawal')}</p>
         <p className="text-[#6A6152]">

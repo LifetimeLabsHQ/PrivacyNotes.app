@@ -12,7 +12,9 @@ import {
   cleanTrackLabel,
   isValidTrackLatLng,
   roundTrackEle,
+  serializeMapTrack,
   type GeoTrack,
+  type ParsedMapBlock,
   type TrackWaypoint,
 } from './geoTrack';
 
@@ -55,6 +57,7 @@ function medianOf(values: number[]): number {
 }
 
 export interface RawTrackPoint {
+  segment?: number;
   lat: number;
   lng: number;
   ele?: number;
@@ -96,14 +99,7 @@ export interface TrackSplit {
   segmentPoints: Array<[number, number]>;
 }
 
-export interface GeoJsonExportItem {
-  title: string;
-  kind: string;
-  location: NoteLocation;
-  tags?: readonly string[];
-  createdAt?: string;
-  track?: GeoTrack;
-}
+export { placesToGeoJson, trackToGpx, type GeoJsonExportItem } from './geoTrackExport';
 
 /** Great-circle distance between two WGS84 coordinates in meters. */
 export function haversineMeters(lat1: number, lng1: number, lat2: number, lng2: number): number {
@@ -286,6 +282,16 @@ function simplifyTrackIndices(
       pins.push(maxEleIdx);
     }
   }
+  // Simplification must not draw a chord across a recording gap.
+  for (let i = 1; i < n && keptCount < maxPoints; i++) {
+    if (points[i]!.segment === points[i - 1]!.segment) continue;
+    for (const idx of [i - 1, i]) {
+      if (keep[idx] || keptCount >= maxPoints) continue;
+      keep[idx] = 1;
+      keptCount++;
+      pins.push(idx);
+    }
+  }
   pins.sort((a, b) => a - b);
 
   const heap: DpSpan[] = [];
@@ -310,7 +316,9 @@ function simplifyTrackIndices(
   if (hasTelemetry && keptCount < maxPoints) {
     const cumDist = new Float64Array(n);
     for (let i = 1; i < n; i++) {
-      cumDist[i] = cumDist[i - 1]! + haversineMeters(points[i - 1]!.lat, points[i - 1]!.lng, points[i]!.lat, points[i]!.lng);
+      const a = points[i - 1]!;
+      const b = points[i]!;
+      cumDist[i] = cumDist[i - 1]! + (a.segment === b.segment ? haversineMeters(a.lat, a.lng, b.lat, b.lng) : 0);
     }
     const totalDist = cumDist[n - 1]!;
     if (totalDist > TELEMETRY_MAX_GAP_FLOOR_M) {
@@ -364,7 +372,7 @@ function removeSinglePointTeleports(points: readonly RawTrackPoint[]): RawTrackP
     if (i > 0 && i + 1 < points.length && curr.speedMs === undefined) {
       const prev = out[out.length - 1];
       const next = points[i + 1]!;
-      if (prev && prev.timeMs !== undefined && curr.timeMs !== undefined && next.timeMs !== undefined) {
+      if (prev && prev.segment === curr.segment && next.segment === curr.segment && prev.timeMs !== undefined && curr.timeMs !== undefined && next.timeMs !== undefined) {
         const dt1 = (curr.timeMs - prev.timeMs) / 1000;
         const dt2 = (next.timeMs - curr.timeMs) / 1000;
         const dtSpan = (next.timeMs - prev.timeMs) / 1000;
@@ -399,6 +407,7 @@ export function buildGeoTrack(
     const powerW = typeof p.powerW === 'number' && Number.isFinite(p.powerW) && p.powerW >= 0 && p.powerW <= 3000 ? p.powerW : undefined;
     const tempC = typeof p.tempC === 'number' && Number.isFinite(p.tempC) && p.tempC >= -60 && p.tempC <= 70 ? p.tempC : undefined;
     rawValid.push({
+      segment: p.segment,
       lat: p.lat,
       lng: p.lng,
       ...(ele !== undefined ? { ele } : {}),
@@ -461,7 +470,9 @@ export function buildGeoTrack(
 
   for (let i = 0; i < valid.length; i++) {
     const p = valid[i]!;
-    if (i > 0) {
+    const startsSegment = i > 0 && p.segment !== valid[i - 1]!.segment;
+    if (startsSegment) refEle = null;
+    if (i > 0 && !startsSegment) {
       const prev = valid[i - 1]!;
       const segDist = haversineMeters(prev.lat, prev.lng, p.lat, p.lng);
       let isTeleport = false;
@@ -493,7 +504,7 @@ export function buildGeoTrack(
       }
       if (!isTeleport) distanceM += segDist;
     } else if (p.speedMs !== undefined) {
-      rawSpd[0] = p.speedMs;
+      rawSpd[i] = p.speedMs;
     }
 
     if (p.speedMs !== undefined && p.speedMs > 0) {
@@ -667,6 +678,9 @@ export function buildGeoTrack(
   });
 
   const track: GeoTrack = { points: packedPoints };
+  const breaks = keptIndices.flatMap((idx, i) =>
+    i > 0 && valid[idx]!.segment !== valid[keptIndices[i - 1]!]!.segment ? [i] : []);
+  if (breaks.length) track.breaks = breaks;
   if (waypoints.length > 0) track.waypoints = waypoints;
   if (valid.length >= 2 && distanceM > 0) track.distanceM = Math.round(distanceM);
   if (Number.isFinite(minEleM) && Number.isFinite(maxEleM)) {
@@ -723,14 +737,12 @@ export function buildGeoTrack(
   // Per-point compact telemetry channels aligned 1:1 with `points`
   if (keptIndices.length >= 2) {
     if (firstTimeMs !== null) {
-      let timePts = 0;
       const dtArr = keptIndices.map((idx) => {
         const tm = valid[idx]!.timeMs;
-        if (tm === undefined) return 0;
-        timePts++;
+        if (tm === undefined) return -1;
         return Math.max(0, Math.round((tm - firstTimeMs!) / 1000));
       });
-      if (timePts >= 2 && dtArr[dtArr.length - 1]! > 0) track.ptDt = dtArr;
+      if (dtArr.some((dt) => dt > 0) || (dtArr.includes(-1) && dtArr.includes(0))) track.ptDt = dtArr;
     }
 
     let spdPts = 0;
@@ -779,7 +791,25 @@ export function computeTrackSplits(track: GeoTrack, units: MeasurementUnits): Tr
 
   const bucketM = units === 'imperial' ? METERS_PER_MILE : 1000;
   let totalM = 0;
-  for (let i = 1; i < pts.length; i++) totalM += haversineMeters(pts[i - 1]![0], pts[i - 1]![1], pts[i]![0], pts[i]![1]);
+  const breaks = new Set(track.breaks);
+  const distances = new Float64Array(pts.length);
+  const times = ptDt.slice();
+  let last = times[0]! >= 0 ? 0 : -1;
+  for (let i = 1; i < pts.length; i++) {
+    if (breaks.has(i)) last = -1;
+    else totalM += haversineMeters(pts[i - 1]![0], pts[i - 1]![1], pts[i]![0], pts[i]![1]);
+    distances[i] = totalM;
+    if (times[i]! < 0) continue;
+    // Interpolate for splits only, between actual observations in the same segment.
+    if (last >= 0 && i > last + 1) {
+      const span = totalM - distances[last]!;
+      for (let j = last + 1; j < i; j++) {
+        const fraction = span > 0 ? (distances[j]! - distances[last]!) / span : 0;
+        times[j] = times[last]! + fraction * (times[i]! - times[last]!);
+      }
+    }
+    last = i;
+  }
   if (totalM / bucketM > MAX_TRACK_SPLITS) return [];
   const unitSuffix = units === 'imperial' ? 'mi' : 'km';
   const ptHr = track.ptHr && track.ptHr.length === pts.length ? track.ptHr : undefined;
@@ -801,9 +831,8 @@ export function computeTrackSplits(track: GeoTrack, units: MeasurementUnits): Tr
 
   const minSplitM = bucketM * 0.05;
   const flushSplit = (isFinal: boolean) => {
-    if (splitDist < minSplitM) return;
     const dur = splitMovingDt > 0 ? splitMovingDt : splitRawDt;
-    if (dur > 0) pushSplit(isFinal, dur);
+    if (splitDist >= minSplitM && dur > 0) pushSplit(isFinal, dur);
     // A full split with no elapsed time (an untimed part, times past the
     // decoder's one-year range, or points joined out of order) gets no row,
     // but it is still emptied, so the loop below always moves on.
@@ -842,13 +871,20 @@ export function computeTrackSplits(track: GeoTrack, units: MeasurementUnits): Tr
   for (let i = 1; i < pts.length; i++) {
     const a = pts[i - 1]!;
     const b = pts[i]!;
-    let segDist = haversineMeters(a[0], a[1], b[0], b[1]);
-    let segRawDt = Math.max(0, ptDt[i]! - ptDt[i - 1]!);
+    const time = times[i]!;
+    const observed = times[i - 1]!;
+    if (breaks.has(i)) {
+      flushSplit(true);
+      segCoords = [[b[0], b[1]]];
+      continue;
+    }
+    const segDist = distances[i]! - distances[i - 1]!;
+    const segRawDt = time < 0 || observed < 0 ? 0 : Math.max(0, time - observed);
     if (segDist <= 0 && segRawDt <= 0) continue;
 
     // Exclude long stationary pauses (> 45s at < 0.35 m/s) from moving split time.
     const isPause = segRawDt > 45 && (segDist / Math.max(1, segRawDt)) < MOVING_MIN_SPEED_MS;
-    let segMoveDt = isPause ? 0 : segRawDt;
+    const segMoveDt = isPause ? 0 : segRawDt;
     const aEle = a.length === 3 ? a[2] : undefined;
     const bEle = b.length === 3 ? b[2] : undefined;
     const dEle = aEle !== undefined && bEle !== undefined ? bEle - aEle : 0;
@@ -912,141 +948,44 @@ export function computeTrackSplits(track: GeoTrack, units: MeasurementUnits): Tr
   return splits;
 }
 
-function escapeXml(text: string): string {
-  return text
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&apos;');
+// A reader that only knows continuous lines must see separate fences.
+// The note summary still describes the full recording.
+export function trackMapBlocks(place: NoteLocation, track: GeoTrack): ParsedMapBlock[] {
+  const { points: samples, breaks, waypoints: pins, ptDt, ptHr, ptSpd, ptPwr, ...totals } = track;
+  if (!breaks?.length) return [{ place, track }];
+  const epoch = track.startedAt ? Date.parse(track.startedAt) : undefined;
+  const blocks: ParsedMapBlock[] = [];
+  let pending = pins;
+  let first = 0;
+  for (const end of [...breaks, samples.length]) {
+    const points = samples.slice(first, end).map(([lat, lng, ele], offset) => {
+      const i = first + offset;
+      const dt = ptDt?.[i];
+      return {
+        lat, lng, ele, hr: ptHr?.[i], powerW: ptPwr?.[i], speedMs: ptSpd?.[i],
+        timeMs: epoch !== undefined && dt !== undefined && dt >= 0 ? epoch + dt * 1000 : undefined,
+      };
+    });
+    const { lat, lng, ele } = points[0]!;
+    const waypoints = points.length === 1 ? [{ lat, lng, ele }] : pending;
+    if (points.length > 1) pending = undefined;
+    const part = buildGeoTrack(points, { waypoints, fileName: track.fileName })!;
+    if (points.length === 1 && part.startedAt) part.ptDt = [0];
+    for (const key of ['ptHr', 'ptSpd', 'ptPwr'] as const) {
+      if (track[key]) part[key] = track[key].slice(first, end);
+    }
+    blocks.push({ place: { ...place, lat, lng }, track: part });
+    first = end;
+  }
+  if (pending?.length) blocks.push({ place, track: { points: [], waypoints: pending } });
+  blocks.forEach((block, i) => { block.track!.part = [i, blocks.length]; });
+  // Retain totals from the original samples, before simplification and rounding.
+  blocks[0]!.track!.totals = totals;
+  return blocks;
 }
 
-/** Export a `GeoTrack` as a clean, valid GPX 1.1 document (with timestamps & sensor extensions when present). */
-export function trackToGpx(track: GeoTrack, title?: string): string {
-  const safeName = title ? escapeXml(title) : 'Track';
-  const hasHr = Boolean(track.ptHr && track.ptHr.length === track.points.length);
-  const hasPwr = Boolean(track.ptPwr && track.ptPwr.length === track.points.length);
-  const hasDt = Boolean(track.startedAt && track.ptDt && track.ptDt.length === track.points.length);
-  const startMs = hasDt && track.startedAt ? Date.parse(track.startedAt) : NaN;
-  const gpxAttrs = hasHr
-    ? 'version="1.1" creator="PrivacyNotes" xmlns="http://www.topografix.com/GPX/1/1" xmlns:gpxtpx="http://www.garmin.com/xmlschemas/TrackPointExtension/v1"'
-    : 'version="1.1" creator="PrivacyNotes" xmlns="http://www.topografix.com/GPX/1/1"';
-
-  const lines: string[] = [
-    '<?xml version="1.0" encoding="UTF-8"?>',
-    `<gpx ${gpxAttrs}>`,
-    '  <metadata>',
-    `    <name>${safeName}</name>`,
-  ];
-  if (track.startedAt) lines.push(`    <time>${escapeXml(track.startedAt)}</time>`);
-  lines.push('  </metadata>');
-
-  for (const w of track.waypoints ?? []) {
-    lines.push(`  <wpt lat="${w.lat}" lon="${w.lng}">`);
-    if (w.ele !== undefined) lines.push(`    <ele>${w.ele}</ele>`);
-    if (w.name) lines.push(`    <name>${escapeXml(w.name)}</name>`);
-    lines.push('  </wpt>');
-  }
-
-  if (track.points.length > 0) {
-    lines.push('  <trk>');
-    lines.push(`    <name>${safeName}</name>`);
-    if (track.calories !== undefined && track.calories > 0) {
-      lines.push(`    <extensions><calories>${Math.round(track.calories)}</calories></extensions>`);
-    }
-    lines.push('    <trkseg>');
-    for (let i = 0; i < track.points.length; i++) {
-      const pt = track.points[i]!;
-      const inner: string[] = [];
-      if (pt.length === 3 && pt[2] !== undefined) inner.push(`<ele>${pt[2]}</ele>`);
-      if (hasDt && Number.isFinite(startMs)) {
-        inner.push(`<time>${new Date(startMs + track.ptDt![i]! * 1000).toISOString()}</time>`);
-      }
-      const hr = hasHr ? track.ptHr![i]! : 0;
-      const pwr = hasPwr ? track.ptPwr![i]! : 0;
-      if (hr > 0 || pwr > 0) {
-        const extParts: string[] = [];
-        if (pwr > 0) extParts.push(`<power>${pwr}</power>`);
-        if (hr > 0) extParts.push(`<gpxtpx:TrackPointExtension><gpxtpx:hr>${hr}</gpxtpx:hr></gpxtpx:TrackPointExtension>`);
-        inner.push(`<extensions>${extParts.join('')}</extensions>`);
-      }
-      if (inner.length > 0) {
-        lines.push(`      <trkpt lat="${pt[0]}" lon="${pt[1]}">${inner.join('')}</trkpt>`);
-      } else {
-        lines.push(`      <trkpt lat="${pt[0]}" lon="${pt[1]}"/>`);
-      }
-    }
-    lines.push('    </trkseg>');
-    lines.push('  </trk>');
-  }
-
-  lines.push('</gpx>');
-  return lines.join('\n') + '\n';
-}
-
-/** Export placed notes and tracks as a standard RFC 7946 GeoJSON FeatureCollection. */
-export function placesToGeoJson(items: readonly GeoJsonExportItem[]): string {
-  const features: Array<Record<string, unknown>> = [];
-  for (const item of items) {
-    const baseProps: Record<string, unknown> = {
-      name: item.title || item.location.label || 'Untitled',
-      kind: item.kind,
-      ...(item.location.label ? { place: item.location.label } : {}),
-      ...(item.tags && item.tags.length > 0 ? { tags: [...item.tags] } : {}),
-      ...(item.createdAt ? { createdAt: item.createdAt } : {}),
-    };
-    if (item.track && item.track.points.length >= 2) {
-      features.push({
-        type: 'Feature',
-        geometry: {
-          type: 'LineString',
-          coordinates: item.track.points.map((pt) =>
-            pt.length === 3 && pt[2] !== undefined ? [pt[1], pt[0], pt[2]] : [pt[1], pt[0]],
-          ),
-        },
-        properties: {
-          ...baseProps,
-          ...(item.track.distanceM !== undefined ? { distanceMeters: item.track.distanceM } : {}),
-          ...(item.track.elevationGainM !== undefined ? { elevationGainMeters: item.track.elevationGainM } : {}),
-          ...(item.track.elevationLossM !== undefined ? { elevationLossMeters: item.track.elevationLossM } : {}),
-          ...(item.track.durationSec !== undefined ? { durationSeconds: item.track.durationSec } : {}),
-          ...(item.track.movingSec !== undefined ? { movingSeconds: item.track.movingSec } : {}),
-          ...(item.track.avgSpeedMs !== undefined ? { avgSpeedMs: item.track.avgSpeedMs } : {}),
-          ...(item.track.maxSpeedMs !== undefined ? { maxSpeedMs: item.track.maxSpeedMs } : {}),
-          ...(item.track.avgHr !== undefined ? { avgHr: item.track.avgHr } : {}),
-          ...(item.track.maxHr !== undefined ? { maxHr: item.track.maxHr } : {}),
-          ...(item.track.avgCadence !== undefined ? { avgCadence: item.track.avgCadence } : {}),
-          ...(item.track.avgPowerW !== undefined ? { avgPowerW: item.track.avgPowerW } : {}),
-          ...(item.track.maxPowerW !== undefined ? { maxPowerW: item.track.maxPowerW } : {}),
-          ...(item.track.avgTempC !== undefined ? { avgTempC: item.track.avgTempC } : {}),
-          ...(item.track.calories !== undefined ? { calories: item.track.calories } : {}),
-          ...(item.track.startedAt ? { startedAt: item.track.startedAt } : {}),
-        },
-      });
-      for (const w of item.track.waypoints ?? []) {
-        features.push({
-          type: 'Feature',
-          geometry: {
-            type: 'Point',
-            coordinates: w.ele !== undefined ? [w.lng, w.lat, w.ele] : [w.lng, w.lat],
-          },
-          properties: {
-            name: w.name ?? item.title,
-            kind: 'waypoint',
-            parentTrack: item.title,
-          },
-        });
-      }
-    } else {
-      features.push({
-        type: 'Feature',
-        geometry: {
-          type: 'Point',
-          coordinates: [item.location.lng, item.location.lat],
-        },
-        properties: baseProps,
-      });
-    }
-  }
-  return JSON.stringify({ type: 'FeatureCollection', features }, null, 2) + '\n';
+export function trackMapAttrs(place: NoteLocation, track: GeoTrack) {
+  return trackMapBlocks(place, track).map(({ place: pin, track: part }) => ({
+    lat: pin.lat, lng: pin.lng, label: pin.label ?? null, track: part ? serializeMapTrack(part) : null,
+  }));
 }

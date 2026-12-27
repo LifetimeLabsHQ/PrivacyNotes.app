@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Node } from '@tiptap/core';
 import Text from '@tiptap/extension-text';
@@ -14,6 +14,7 @@ import { proUnlocked } from './demo';
 import { isTouchOnly } from './touchOnly';
 import type { UpgradeTrigger } from './UpgradeModal';
 import { vaultFiles, withVaultFiles, type VaultFile } from './vaultBody';
+import { setEditorNote } from './plugins/pluginDoors';
 import type { LocalNote } from './db';
 
 /** A document that holds file chips and nothing else. */
@@ -102,6 +103,12 @@ export default function VaultFiles({ note, body, variant = 'detail', readOnly, c
       if (!sameFiles(next, vaultFiles(bodyRef.current))) void saveRef.current(withVaultFiles(bodyRef.current, next));
     },
   }, [note.id]);
+
+  useLayoutEffect(() => {
+    if (!editor) return;
+    setEditorNote(editor, note.id);
+    if (!editor.isDestroyed) setEditorNote(editor.view, note.id);
+  }, [editor, note.id]);
 
   // Another device's change, or a restore from history, arrives as a new body.
   useEffect(() => {

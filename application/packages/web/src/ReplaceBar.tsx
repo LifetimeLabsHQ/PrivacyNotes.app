@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Editor as TipTapEditor } from '@tiptap/react';
-import { MagnifyingGlass, ArrowsLeftRight, TextAa, X } from './icons';
+import { MagnifyingGlass, TextAa, X } from './icons';
 import { HoverLabel } from './HoverLabel';
 import { isImeComposing } from './imeComposing';
-import { BAR_BTN, BAR_INPUT, MatchNav, ReplaceToggle, TEXT_BTN } from './MatchNav';
+import { ReplaceRow } from './SourceSearchBar';
+import { BAR_BTN, BAR_INPUT, MatchNav, ReplaceToggle } from './MatchNav';
 import { NO_TEXT_ASSIST } from './formFields';
-import { bindingKeyText, keyText } from './shortcutMatch';
+import { keyText } from './shortcutMatch';
 import {
   setSearchQuery,
   setActiveMatch,
@@ -121,24 +122,26 @@ export function ReplaceBar({ editor, focusTick, startQuery, onSwap, swapPro = fa
   // way a find-and-replace bar reads; the buttons between the two fields
   // have the Enter keys and the shortcut instead.
   const onSearchKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (isImeComposing(e)) return;
     if (e.key === 'Tab' && !e.shiftKey && replaceRef.current) {
       e.preventDefault();
       replaceRef.current.focus();
       return;
     }
-    if (e.key === 'Enter' && !isImeComposing(e)) {
+    if (e.key === 'Enter') {
       e.preventDefault();
       go(e.shiftKey ? -1 : 1);
     }
   };
 
   const onReplaceKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (isImeComposing(e)) return;
     if (e.key === 'Tab' && e.shiftKey) {
       e.preventDefault();
       searchRef.current?.focus();
       return;
     }
-    if (e.key === 'Enter' && !isImeComposing(e)) {
+    if (e.key === 'Enter') {
       e.preventDefault();
       replaceOne();
     }
@@ -162,6 +165,7 @@ export function ReplaceBar({ editor, focusTick, startQuery, onSwap, swapPro = fa
       <div className="flex items-center gap-0.5">
         <MagnifyingGlass className={iconCls} />
         <input
+          dir="auto"
           ref={searchRef}
           type="text"
           value={query}
@@ -200,43 +204,11 @@ export function ReplaceBar({ editor, focusTick, startQuery, onSwap, swapPro = fa
           </button>
         </HoverLabel>
       </div>
-      <div className="flex items-center gap-0.5">
-        <ArrowsLeftRight className={iconCls} />
-        <input
-          type="text"
-          value={replacement}
-          ref={replaceRef}
-          onChange={(e) => setReplacement(e.target.value)}
-          onKeyDown={onReplaceKeyDown}
-          placeholder={t('find.replacePlaceholder')}
-          aria-label={t('find.replaceLabel')}
-          {...NO_TEXT_ASSIST}
-          autoComplete="off"
-          className={BAR_INPUT}
-        />
-        <HoverLabel label={t('find.replaceTitle')} keys={bindingKeyText({ key: 'Enter' })} position="below">
-          <button
-            type="button"
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={replaceOne}
-            disabled={!canReplace}
-            className={TEXT_BTN}
-          >
-            {t('find.replace')}
-          </button>
-        </HoverLabel>
-        <HoverLabel label={t('find.replaceAllTitle')} position="below-end">
-          <button
-            type="button"
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={replaceEvery}
-            disabled={info.total === 0}
-            className={TEXT_BTN}
-          >
-            {t('find.replaceAll')}
-          </button>
-        </HoverLabel>
-      </div>
+      <ReplaceRow
+        replaceRef={replaceRef} replacement={replacement} setReplacement={setReplacement}
+        onKeyDown={onReplaceKeyDown} replaceOne={replaceOne} replaceEvery={replaceEvery}
+        total={info.total} canReplace={canReplace} dir="auto"
+      />
     </div>
   );
 }

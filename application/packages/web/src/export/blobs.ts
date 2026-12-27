@@ -3,9 +3,7 @@ import i18n from '../i18n';
 import type { ImageStore as BlobImageStore } from '../imageStore';
 import type { AttachmentStore as BlobAttachmentStore } from '../attachmentStore';
 import { cleanMimeType } from '../fileNames';
-import { FILE_PICTURE, markdownLinks, replaceMatches } from '../linkScan';
-import { extractImageIds } from '../imageProcessing';
-import { IMAGE_REF_RE } from '../mediaRefs';
+import { mapPictures, pictureIds } from '../pictureTargets';
 
 /**
  * Reading the pictures and files a note refers to for an export, and saying
@@ -106,26 +104,6 @@ export function describeMissing(missing: readonly MissingBlob[]): string {
   return lines.join(' ');
 }
 
-/** Read every pn:img/ picture in a body, keyed by uuid. */
-async function resolveImages(
-  body: string,
-  imageStore: ImageStore | null | undefined,
-  missing: MissingBlob[],
-): Promise<Map<string, Uint8Array>> {
-  const resolved = new Map<string, Uint8Array>();
-  await Promise.all(
-    [...extractImageIds(body)].map(async (uuid) => {
-      const data = await readForExport(
-        imageStore && (() => imageStore.getImage(uuid)),
-        { id: uuid, kind: 'image' },
-        missing,
-      );
-      if (data) resolved.set(uuid, data);
-    }),
-  );
-  return resolved;
-}
-
 /** Sniff image MIME from magic bytes. A stored image is JPEG, PNG when the
  *  source carried transparency, or the source's own format when the space
  *  saver was off (see imageProcessing.ts). Defaults to JPEG for any
@@ -146,33 +124,6 @@ export function sniffImageExt(bytes: Uint8Array): string {
   return mime === 'image/jpeg' ? 'jpg' : mime.slice('image/'.length);
 }
 
-/** Replace pn:img/<uuid> refs with data URIs in a body string. */
-function replaceWithDataUris(
-  body: string,
-  images: Map<string, Uint8Array>,
-): string {
-  return body.replace(IMAGE_REF_RE, (match, uuid: string) => {
-    const data = images.get(uuid);
-    if (!data) return match; // leave as-is if unresolved
-    return `data:${sniffImageMime(data)};base64,${bytesToBase64(data)}`;
-  });
-}
-
-/**
- * Pictures placed from the Files pillar: `![alt](pn:file/<uuid>)`. One shows
- * an upload's attachment blob instead of a copy in the picture store, so
- * every export that resolves `pn:img/` refs has to resolve these too. The alt
- * text excludes newlines, like the attachment link. `uuid` is the blob's id.
- */
-export function filePictures(body: string): { index: number; end: number; alt: string; uuid: string; rawTitle: string }[] {
-  return markdownLinks(body, FILE_PICTURE).map((p) => ({
-    ...p,
-    alt: p.text,
-    uuid: p.target.slice('pn:file/'.length),
-    rawTitle: p.rawTitle ?? '',
-  }));
-}
-
 /** Resolve all picture references in a body to inline data URIs: `pn:img/`
  *  through the picture store, pictures placed from Files through the
  *  attachment store. A picture it cannot read stays a reference and is
@@ -183,25 +134,18 @@ export async function resolveBodyImages(
   attachmentStore?: AttachmentStore | null,
 ): Promise<{ body: string; missing: MissingBlob[] }> {
   const missing: MissingBlob[] = [];
-  let body = source;
-  if (extractImageIds(body).size > 0) {
-    body = replaceWithDataUris(body, await resolveImages(body, imageStore, missing));
-  }
-  body = await resolveFilePictures(body, attachmentStore, missing);
-  return { body, missing };
-}
-
-/** Replace pictures placed from Files with data URIs. Unresolved ones stay. */
-async function resolveFilePictures(
-  body: string,
-  attachmentStore: AttachmentStore | null | undefined,
-  missing: MissingBlob[],
-): Promise<string> {
-  const ids = new Set<string>();
-  for (const { uuid } of filePictures(body)) ids.add(uuid);
-  if (ids.size === 0) return body;
+  const { images, files } = pictureIds(source);
+  if (!images.size && !files.size) return { body: source, missing };
   const uris = new Map<string, string>();
-  for (const uuid of ids) {
+  await Promise.all([...images].map(async (uuid) => {
+    const data = await readForExport(
+      imageStore && (() => imageStore.getImage(uuid)),
+      { id: uuid, kind: 'image' },
+      missing,
+    );
+    if (data) uris.set('pn:img/' + uuid, 'data:' + sniffImageMime(data) + ';base64,' + bytesToBase64(data));
+  }));
+  for (const uuid of files) {
     const att = await readForExport(
       attachmentStore && (() => attachmentStore.getAttachment(uuid)),
       { id: uuid, kind: 'file' },
@@ -210,10 +154,7 @@ async function resolveFilePictures(
     if (!att) continue;
     const validMime = cleanMimeType(att.meta.mime);
     const mime = validMime.startsWith('image/') ? validMime : sniffImageMime(att.data);
-    uris.set(uuid, `data:${mime};base64,${bytesToBase64(att.data)}`);
+    uris.set('pn:file/' + uuid, `data:${mime};base64,${bytesToBase64(att.data)}`);
   }
-  return replaceMatches(body, filePictures(body), ({ alt, uuid, rawTitle }) => {
-    const uri = uris.get(uuid);
-    return uri ? `![${alt}](${uri}${rawTitle})` : null;
-  });
+  return { body: mapPictures(source, (ref) => uris.get(ref) ?? null), missing };
 }

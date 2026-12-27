@@ -501,7 +501,7 @@
       "drugs": "Narkotyki",
       "porn": "Porno",
       "gambling": "Hazard",
-      "impulseBuy": "Zakupy pod wpływem impulsu",
+      "impulseBuy": "Impulsywne zakupy",
       "gaming": "Granie",
       "doomscroll": "Doomscrolling"
     }
@@ -522,7 +522,7 @@
     "titleAndroid": "Health Connect",
     "searchLabel": "Apple Health i Health Connect",
     "toggleLabel": "Synchronizuj dane zdrowotne automatycznie",
-    "toggleHelp": "Odczytywane na tym urządzeniu i szyfrowane w Twoim dzienniku. Ręczne wpisy nigdy nie są nadpisywane. Usunięcie pomiaru w aplikacji zdrowotnej nie czyści dziennika; zamiast tego wyczyść przycisk tego dnia.",
+    "toggleHelp": "Odczytywane na tym urządzeniu i szyfrowane w Twoim dzienniku. Jeśli ponownie wpiszesz ostatnią zsynchronizowaną wartość, synchronizacja może ją znowu zaktualizować. Inne wartości i wyczyszczone pola pozostają bez zmian. Aby usunąć odczyt, wyczyść też przycisk z tego dnia w swoim dzienniku.",
     "metricsHelp": "Wybierz, co odczytywać z telefonu. Włączenie parametru włącza też jego przycisk trackera.",
     "importHeading": "Importuj wcześniejsze dni",
     "preset90d": "90 dni",
@@ -534,16 +534,16 @@
     "progressLabel": "Postęp importu historii zdrowia",
     "lastSynced": "Ostatnia synchronizacja {{time}}",
     "neverSynced": "Jeszcze nie zsynchronizowano",
-    "updatedSummary_many": "Zaktualizowano {{count}} dni. Ręczne wpisy zostały zachowane.",
-    "updatedSummary_one": "Zaktualizowano 1 dzień. Ręczne wpisy zostały zachowane.",
+    "updatedSummary_many": "Zaktualizowano {{count}} dni.",
+    "updatedSummary_one": "Zaktualizowano 1 dzień.",
     "upToDate": "Dane zdrowotne są już aktualne.",
     "noNewData": "Nie znaleziono nowych danych zdrowotnych w tym zakresie.",
     "noDataIos": "Nie zwrócono żadnych danych zdrowotnych. Jeśli masz odczyty w Apple Health, sprawdź, czy PrivacyNotes ma pozwolenie na ich odczyt.",
     "keptSummary": "Znaleziono dane zdrowotne, ale Twój dziennik został bez zmian.",
     "takeOverLabel": "Aktualizuj dni zsynchronizowane przez inne urządzenie lub wcześniejszą instalację",
-    "takeOverBody_many": "{{count}} dni nadal pokazuje wartości zsynchronizowane przez inne urządzenie lub wcześniejszą instalację, a {{source}} ma teraz inne. To urządzenie je przejmie i będzie je aktualizować. Wartości wpisane lub wyczyszczone przez Ciebie pozostaną nietknięte. Zrób to tylko wtedy, gdy inne urządzenie nie synchronizuje już danych zdrowotnych.",
-    "takeOverBody_one": "{{count}} dzień nadal pokazuje wartość zsynchronizowaną przez inne urządzenie lub wcześniejszą instalację, a {{source}} ma teraz inną. To urządzenie ją przejmie i będzie ją aktualizować. Wartości wpisane lub wyczyszczone przez Ciebie pozostaną nietknięte. Zrób to tylko wtedy, gdy inne urządzenie nie synchronizuje już danych zdrowotnych.",
-    "takeOverBody_few": "{{count}} dni nadal pokazują wartości zsynchronizowane przez inne urządzenie lub wcześniejszą instalację, a {{source}} ma teraz inne. To urządzenie je przejmie i będzie je aktualizować. Wartości wpisane lub wyczyszczone przez Ciebie pozostaną nietknięte. Zrób to tylko wtedy, gdy inne urządzenie nie synchronizuje już danych zdrowotnych.",
+    "takeOverBody_many": "{{count}} dni nadal pokazuje wartości zsynchronizowane przez inne urządzenie lub wcześniejszą instalację, a {{source}} ma teraz inne. To urządzenie je przejmie i będzie je aktualizować. Ponowne wpisanie ostatniej zsynchronizowanej wartości pozwala temu urządzeniu ją zaktualizować. Inne wartości i wyczyszczone pola pozostają bez zmian. Zrób to tylko wtedy, gdy inne urządzenie nie synchronizuje już danych zdrowotnych.",
+    "takeOverBody_one": "{{count}} dzień nadal pokazuje wartość zsynchronizowaną przez inne urządzenie lub wcześniejszą instalację, a {{source}} ma teraz inną. To urządzenie ją przejmie i będzie ją aktualizować. Ponowne wpisanie ostatniej zsynchronizowanej wartości pozwala temu urządzeniu ją zaktualizować. Inne wartości i wyczyszczone pola pozostają bez zmian. Zrób to tylko wtedy, gdy inne urządzenie nie synchronizuje już danych zdrowotnych.",
+    "takeOverBody_few": "{{count}} dni nadal pokazują wartości zsynchronizowane przez inne urządzenie lub wcześniejszą instalację, a {{source}} ma teraz inne. To urządzenie je przejmie i będzie je aktualizować. Ponowne wpisanie ostatniej zsynchronizowanej wartości pozwala temu urządzeniu ją zaktualizować. Inne wartości i wyczyszczone pola pozostają bez zmian. Zrób to tylko wtedy, gdy inne urządzenie nie synchronizuje już danych zdrowotnych.",
     "quotaStopped": "Zatrzymano tworzenie starszych dni, aby zostawić zapas poniżej limitu notatek.",
     "pausedBackground": "Import wstrzymany w tle. Dotknij Importuj historię, aby kontynuować.",
     "pausedRateLimit": "Synchronizacja wstrzymana z powodu limitów zapytań. Spróbuj ponownie za chwilę.",
@@ -562,7 +562,7 @@
     "errorDenied": "Nie przyznano uprawnień. Otwórz ustawienia zdrowia, aby zezwolić na dostęp.",
     "errorGeneric": "Nie udało się teraz odczytać danych zdrowotnych. Spróbuj ponownie za chwilę.",
     "rationaleTitle": "Health Connect i PrivacyNotes",
-    "rationaleBody": "PrivacyNotes odczytuje tylko parametry zdrowotne, które wyraźnie włączysz (takie jak kroki, sen, tętno spoczynkowe, ciśnienie krwi, waga, woda, kofeina lub ćwiczenia), aby uzupełniać Twoje codzienne trackery w dzienniku.\n\nTwoje dane zdrowotne są odczytywane i szyfrowane na Twoim urządzeniu. PrivacyNotes nigdy nie zapisuje danych w Health Connect, nigdy nie sprzedaje ani nie udostępnia danych zdrowotnych i nigdy nie wykorzystuje ich do reklam.",
-    "updatedSummary_few": "Zaktualizowano {{count}} dni. Ręczne wpisy zostały zachowane."
+    "rationaleBody": "PrivacyNotes odczytuje tylko parametry zdrowotne, które wyraźnie włączysz (takie jak kroki, sen, tętno spoczynkowe, HRV, ciśnienie krwi, tlen we krwi, częstość oddechów, glukoza we krwi, waga, tkanka tłuszczowa, woda, kofeina, uważność lub ćwiczenia), aby uzupełniać Twoje codzienne trackery w dzienniku.\n\nTwoje dane zdrowotne są odczytywane i szyfrowane na Twoim urządzeniu. PrivacyNotes nigdy nie zapisuje danych w Health Connect, nigdy nie sprzedaje ani nie udostępnia danych zdrowotnych i nigdy nie wykorzystuje ich do reklam.",
+    "updatedSummary_few": "Zaktualizowano {{count}} dni."
   }
 }

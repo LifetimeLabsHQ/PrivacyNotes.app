@@ -7,22 +7,24 @@
  * is not part of the app's boot path.
  */
 import { Readability } from '@mozilla/readability';
-import { baseOf, cleanPage, httpAddress, parsePage } from './clean';
-import { readMetadata } from './metadata';
-import { IMAGE_TOKEN_SCHEME, escapeAlt, toMarkdown, type ClipImage } from './markdown';
+import { baseOf, cleanClipText, cleanPage, httpAddress, parsePage } from './clean';
+import { readSite } from './readers';
+import { readMetadata, type ArticleFields } from './metadata';
+import { IMAGE_TOKEN_SCHEME, escapeAlt, escapeText, replacePictureTokens, toMarkdown, type ClipImage } from './markdown';
 import { isSafeInboxMarkdown, isSafeMarkdown, plainMarkdown } from './safety';
 import { CLIP_MAX_BODY_BYTES, bodyFits, fencedText, utf8Length as utf8 } from './noteBody';
 
+export { checkedClipText } from './markdown';
 export type { ClipImage } from './markdown';
-export { countFailures, placePictures, savePictures, CLIP_MAX_PICTURES, CLIP_MAX_PICTURE_BYTES } from './pictures';
-export { isSafeMarkdown, isSafeInboxMarkdown, plainMarkdown, editKeeps, appendKeeps, attachKeeps, extractLiveImages } from './safety';
+export { clipboardPictures, countFailures, filterClipPictures, linkFailedClipPictures, placePictures, savePictures, CLIP_MAX_PICTURES, CLIP_MAX_PICTURE_BYTES } from './pictures';
+export { clipSections, isSafeMarkdown, isSafeInboxMarkdown, plainMarkdown, editKeeps, appendKeeps, attachKeeps, extractLiveImages } from './safety';
 export { CLIP_MAX_BODY_BYTES, bodyFits, inboxNoteFits } from './noteBody';
 export { isBlockedIp, isPrivateHost, parseIp } from './address';
 export type { PictureOutcome, PictureDeps, PictureFailure } from './pictures';
 
 /** `main`: the main text of the page (Readability). `page`: the whole
- *  cleaned body. */
-export type ClipMode = 'main' | 'page';
+ *  cleaned body. `selection`: just the chosen fragment, without page context. */
+export type ClipMode = 'main' | 'page' | 'selection';
 
 export interface Clip {
   title: string;
@@ -41,11 +43,21 @@ export interface Clip {
  * Returns null in `main` mode when no main text is found. `drawsAsText`,
  * when given, is asked of the Markdown after `isSafeMarkdown`.
  */
-export function clipHtml(html: string, finalUrl: string, mode: ClipMode, drawsAsText?: (markdown: string) => boolean): Clip | null {
+export function clipHtml(html: string, finalUrl: string, mode: ClipMode, drawsAsText?: (markdown: string) => boolean, article?: ArticleFields): Clip | null {
+  try {
+    return convertPage(html, finalUrl, mode, drawsAsText, article);
+  } catch {
+    // A parser or Readability failure leaves the normal whole-page fallback available.
+    return null;
+  }
+}
+
+function convertPage(html: string, finalUrl: string, mode: ClipMode, drawsAsText?: (markdown: string) => boolean, article?: ArticleFields): Clip | null {
   const doc = parsePage(html, finalUrl);
-  const meta = readMetadata(doc);
+  const meta = readMetadata(doc, article);
   cleanPage(doc);
   const base = baseOf(doc);
+  const site = mode === 'selection' ? null : readSite(doc, finalUrl);
 
   let root: Node | null = doc.body;
   let readable: ReturnType<Readability<Node>['parse']> = null;
@@ -67,10 +79,17 @@ export function clipHtml(html: string, finalUrl: string, mode: ClipMode, drawsAs
     markdown = plainMarkdown(textOf(root));
     images = [];
   }
+  if (site) {
+    const quote = site.quote && !markdown.includes(site.quote) ? '> ' + site.quote : '';
+    const enriched = [site.context, quote, markdown].filter(Boolean).join('\n\n');
+    if (!enriched.includes('pn:img/') && clipFits(enriched, images) && isSafeMarkdown(enriched, 'tokens') && (!drawsAsText || drawsAsText(enriched))) {
+      markdown = enriched;
+    }
+  }
   if (!markdown.trim()) return null;
   // Readability takes these from the page text, line breaks included; the
   // note's source line must stay one line.
-  const line = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, ' ').trim().slice(0, 300);
+  const line = (s: string | null | undefined) => cleanClipText(s ?? '').replace(/\s+/g, ' ').trim().slice(0, 300);
   return {
     title: meta.title || line(readable?.title),
     byline: meta.byline || line(readable?.byline),
@@ -103,14 +122,23 @@ const STORED_GROWTH = 64;
  *  text link a picture that was not stored becomes. The longest label any
  *  language uses for that link is far under the 32 bytes allowed for it. */
 export function clipFits(markdown: string, images: readonly ClipImage[]): boolean {
+  return clipBytesLeft(markdown, images) >= 0;
+}
+
+/** The inbox keeps a base clip when adding failed-picture links would
+ *  overflow. Its final body still needs the source line and a 36-character
+ *  UUID for every occurrence of a stored picture. */
+export function clipBytesLeft(markdown: string, images: readonly ClipImage[], source = ''): number {
   let size = utf8(markdown);
-  const token = new RegExp(`${IMAGE_TOKEN_SCHEME}(\\d+)(?=[ \\t)])`, 'g');
-  for (const m of markdown.matchAll(token)) {
-    const image = images[Number(m[1])];
+  let stored = size + utf8(source);
+  replacePictureTokens(markdown, (whole, _alt, index) => {
+    const image = images[Number(index)];
     const link = image ? utf8(escapeAlt(image.alt || image.caption || '')) + utf8(image.src.replace(/[()]/g, '\\$&')) + 32 : 0;
     size += Math.max(STORED_GROWTH, link);
-  }
-  return size <= CLIP_MAX_BODY_BYTES;
+    stored += 'pn:img/'.length + 36 - IMAGE_TOKEN_SCHEME.length - index.length;
+    return whole;
+  });
+  return CLIP_MAX_BODY_BYTES - Math.max(size, stored);
 }
 
 /** Below this much text, a clip is often a sign-in, cookie or check page
@@ -151,7 +179,7 @@ export function inboxNoteBody(markdown: string): string | null {
   if (isSafeInboxMarkdown(markdown)) return bodyFits(markdown) ? markdown : null;
   const plain = plainMarkdown(markdown);
   if (bodyFits(plain)) return plain;
-  const fenced = fencedText(markdown);
+  const fenced = fencedText(markdown.replace(/pn:(?:img|file)\//gi, 'pn-ref/'));
   return bodyFits(fenced) ? fenced : null;
 }
 
@@ -259,13 +287,7 @@ function samePicture(a: string, b: string): boolean {
 function withLeadPicture(markdown: string, images: ClipImage[], lead: string, base: string): { markdown: string; images: ClipImage[] } {
   const src = lead ? httpAddress(lead, base) : null;
   if (!src || images.some((i) => samePicture(i.src, src))) return { markdown, images };
-  const shifted = markdown.replace(new RegExp(`${IMAGE_TOKEN_SCHEME}(\\d+)(?=[ \\t)])`, 'g'), (_m, n: string) => `${IMAGE_TOKEN_SCHEME}${Number(n) + 1}`);
+  const shifted = replacePictureTokens(markdown, (_token, alt, index, title) =>
+    `![${alt}](${IMAGE_TOKEN_SCHEME}${Number(index) + 1}${title ?? ''})`);
   return { markdown: `![](${IMAGE_TOKEN_SCHEME}0)\n\n${shifted}`, images: [{ src, alt: '' }, ...images] };
 }
-
-/** Plain text that Markdown must read as text: its control characters and
- *  `<` escaped. */
-function escapeText(text: string): string {
-  return text.replace(/[\\`*_[\]<>#|~$=]/g, (c) => `\\${c}`);
-}
-

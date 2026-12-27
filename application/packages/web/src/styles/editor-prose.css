@@ -63,33 +63,33 @@
       font-weight: 650;
     }
     & :where(h1):not(:where([class~='not-prose'] *)) {
-      font-size: calc(var(--pn-editor-body) * 1.452);
+      font-size: calc(var(--pn-editor-body) * var(--pn-h1-scale, 1.452));
       font-weight: 650;
       line-height: 1.24;
       letter-spacing: -0.024em;
     }
     & :where(h2):not(:where([class~='not-prose'] *)) {
-      font-size: calc(var(--pn-editor-body) * 1.258);
+      font-size: calc(var(--pn-editor-body) * var(--pn-h2-scale, 1.258));
       line-height: 1.28;
       letter-spacing: -0.018em;
     }
     & :where(h3):not(:where([class~='not-prose'] *)) {
-      font-size: calc(var(--pn-editor-body) * 1.129);
+      font-size: calc(var(--pn-editor-body) * var(--pn-h3-scale, 1.129));
       line-height: 1.34;
       letter-spacing: -0.012em;
     }
     & :where(h4):not(:where([class~='not-prose'] *)) {
-      font-size: calc(var(--pn-editor-body) * 1.065);
+      font-size: calc(var(--pn-editor-body) * var(--pn-h4-scale, 1.065));
       line-height: 1.38;
       letter-spacing: -0.008em;
     }
     & :where(h5):not(:where([class~='not-prose'] *)) {
-      font-size: calc(var(--pn-editor-body) * 1.032);
+      font-size: calc(var(--pn-editor-body) * var(--pn-h5-scale, 1.032));
       line-height: 1.42;
       letter-spacing: -0.004em;
     }
     & :where(h6):not(:where([class~='not-prose'] *)) {
-      font-size: var(--pn-editor-body);
+      font-size: calc(var(--pn-editor-body) * var(--pn-h6-scale, 1));
       line-height: 1.44;
       letter-spacing: 0.02em;
     }
@@ -119,6 +119,17 @@
        this layer) is a visual override on top and keeps winning unchanged. */
     & :where(p, pn-p, h1, h2, h3, h4, h5, h6, li):not(:where([class~='not-prose'] *)) {
       unicode-bidi: plaintext;
+    }
+    /* An empty, zero-width inline box keeps WebKit from moving a terminal
+       run of spaces to the opposite edge. Keep plaintext so a new line
+       after Shift+Enter can choose its own direction. Leave ProseMirror's
+       trailing break alone or the box can add a blank line. */
+    @supports (-webkit-hyphens: none) {
+      & :where(p, pn-p, h1, h2, h3, h4, h5, h6):is([dir='rtl'], :has(> br)):not(:has(> br.ProseMirror-trailingBreak)):not(:where([class~='not-prose'] *))::after {
+        content: '';
+        display: inline-block;
+        pointer-events: none;
+      }
     }
     & :where(ul, ol):not(:where([class~='not-prose'] *)) {
       margin-top: 0.5em;
@@ -197,12 +208,8 @@
     & :where(blockquote :is(p, pn-p):last-of-type):not(:where([class~='not-prose'] *))::after {
       content: none;
     }
-    /* Inline code as a quiet chip, the HTML export's look: Typography's
-       default dresses it with literal backtick pseudo-elements and bold
-       weight, which read as raw syntax next to prose (removed 2026-08-19 -
-       the export never had them and looks better without). The wash is a
-       neutral overlay so it sits on every theme surface; fenced code is
-       excluded - the chip must never restyle a pre's contents. */
+    /* Drop Typography's backticks and bold weight to match the export.
+       Keep the neutral background off fenced code blocks. */
     & :where(code):not(:where(pre code)):not(:where([class~='not-prose'] *))::before,
     & :where(code):not(:where(pre code)):not(:where([class~='not-prose'] *))::after {
       content: none;
@@ -283,6 +290,38 @@
       opacity: 0;
       transition: opacity 0.12s ease;
     }
+    & .pn-mermaid-panel,
+    & .pn-codeblock-closed .pn-mermaid-toggle {
+      display: none;
+    }
+    @media screen {
+      & .pn-mermaid-preview .pn-codeblock-scroll,
+      & .pn-mermaid-preview .pn-codeblock-fold,
+      & .pn-mermaid-preview .pn-codeblock-wrap {
+        display: none;
+      }
+      & .pn-mermaid-panel:not(:empty) {
+        display: block;
+        padding: 0 1.1428571em 0.8571429em;
+        overflow-x: auto;
+        white-space: normal;
+        font-family: var(--font-sans);
+        user-select: none;
+      }
+      & .pn-mermaid-preview .pn-mermaid-panel {
+        padding-top: var(--pn-code-band);
+      }
+      & .pn-mermaid-panel img {
+        display: block;
+        margin: 0 auto;
+        max-width: none;
+        border-radius: 0.25rem;
+        background: white; /* theme-ok: Pele's image palette assumes white */
+      }
+      :root.dark & .pn-mermaid-panel img {
+        filter: invert(1) hue-rotate(180deg);
+      }
+    }
     /* The title band (#679): the chevron lines up with the code's left
        edge, the title field runs up to the head, and a rule closes the band
        off from the code. The band grows by the field's own height. */
@@ -319,6 +358,41 @@
     }
     & .pn-codeblock-titled .pn-codeblock-head {
       top: calc((var(--pn-code-band) - 0.5rem - 1.25rem) / 2);
+    }
+    /* Long translations of Preview must leave the language picker reachable. */
+    & .pn-codeblock-head:has(.pn-mermaid-toggle) {
+      max-width: calc(100% - 9rem);
+    }
+    & .pn-mermaid-toggle {
+      display: block;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+    /* Give the tools their own line when a title wouldn't fit beside them. */
+    & .pn-codeblock-titled:has(.pn-mermaid-toggle):not(.pn-codeblock-closed) {
+      container: pn-mermaid / inline-size;
+      & .pn-codeblock-head {
+        max-width: min(20rem, 100% - 1rem);
+      }
+    }
+    @container pn-mermaid (width >= 30rem) {
+      & .pn-codeblock-title {
+        padding-right: 20.5rem; /* rtl-ok: the pre is an LTR island */
+      }
+    }
+    @container pn-mermaid (width < 30rem) {
+      & .pn-codeblock-title {
+        padding-right: 1rem; /* rtl-ok: the pre is an LTR island */
+      }
+      & .pn-codeblock-titled .pn-codeblock-head {
+        top: var(--pn-code-band);
+      }
+      & .pn-codeblock-scroll,
+      & .pn-mermaid-panel,
+      & .pn-codeblock.is-empty::after {
+        --pn-code-band: 5.25rem;
+      }
     }
     & .pn-codeblock-chevron svg {
       transition: transform 0.12s ease;

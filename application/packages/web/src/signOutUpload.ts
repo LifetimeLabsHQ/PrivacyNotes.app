@@ -1,5 +1,8 @@
 import type { SupabaseClient } from '@notes/shared';
+import { ownsLocalData } from './authStorage';
+import { hasLiveSignIn, signInStamp, signedOutSince } from './liveSignIn';
 import { sync } from './sync';
+import { syncState } from './sync/state';
 import { countUnsyncedNotes } from './notesRepo';
 import { hasUnpushedSettings, syncUserSettings } from './userSettings';
 import { isServerWriteBlocked } from './syncPause';
@@ -25,17 +28,20 @@ import { flushVersionListHere, strandedVersionsHere } from './authOwnStorage';
  */
 export type SignOutUploadResult = 'done' | 'failed' | 'cancelled';
 
+type Pass = { ran: boolean; busy?: boolean; pullOk?: boolean; pushSkipped?: boolean; importDeferred?: boolean };
+
 export interface SignOutUploadDeps {
+  stillCurrent?: () => boolean;
   countUnsentNotes: () => Promise<number>;
   hasUnsentSettings: () => boolean;
-  /** One push-only pass. `ran` is false while another pass holds the slot. */
-  pushNotes: () => Promise<{ ran: boolean }>;
-  pushSettings: () => Promise<unknown>;
+  /** Only contention and deferred imports warrant waiting for another pass. */
+  pushNotes: (signal: AbortSignal) => Promise<Pass>;
+  pushSettings: (signal: AbortSignal) => Promise<unknown>;
   /** False when offline or while server writes are paused (syncPause.ts). */
   canReachServer: () => boolean;
   wait: (ms: number) => Promise<void>;
   /** Step 3 (DEV only): publish any pending own-storage version list before wipe. */
-  flushVersionList?: () => Promise<void>;
+  flushVersionList?: (signal: AbortSignal) => Promise<void>;
   /**
    * Step 3 (DEV only; authOwnStorage.ts, `strandedVersionsHere`): this device
    * may hold the only clean copy of versions it saved into the account's
@@ -44,7 +50,7 @@ export interface SignOutUploadDeps {
    */
   strandedVersions?: () => Promise<boolean>;
   /** One whole pass, pull and push, which writes such versions back to our server. */
-  wholePass?: () => Promise<{ ran: boolean }>;
+  wholePass?: (signal: AbortSignal) => Promise<Pass>;
 }
 
 export async function uploadBeforeSignOut(
@@ -58,58 +64,64 @@ export async function uploadBeforeSignOut(
     if (!started) onStart?.();
     started = true;
   };
-  // Step 3: versions this device left in a storage the account moved back from. A whole pass copies them back
-  // before anything is wiped; if it cannot, or one is still not accounted for, the caller asks, as for unsent work.
-  // A check that fails is not a clean one.
+  const stale = () => deps.stillCurrent?.() === false;
+  const cancelled = () => signal.aborted || stale();
+  const run = async (pass: (signal: AbortSignal) => Promise<Pass>, whole: boolean): Promise<SignOutUploadResult> => {
+    while (!cancelled()) {
+      if (!deps.canReachServer()) return 'failed';
+      const result = await pass(signal);
+      if (cancelled()) return 'cancelled';
+      if (result.ran) return result.pushSkipped || (whole && result.pullOk === false) ? 'failed' : 'done';
+      // Busy imports and sync passes can finish. A refused pass cannot (signOutUpload.test.ts).
+      if (!result.importDeferred && !result.busy) return 'failed';
+      await deps.wait(250);
+    }
+    return 'cancelled';
+  };
+  if (stale()) return 'cancelled';
   if (deps.strandedVersions && deps.wholePass && (await deps.strandedVersions().catch(() => true))) {
-    if (signal.aborted) return 'cancelled';
+    if (cancelled()) return 'cancelled';
     if (!deps.canReachServer()) return 'failed';
     start();
     try {
-      while (!(await deps.wholePass()).ran) {
-        if (signal.aborted) return 'cancelled';
-        if (!deps.canReachServer()) return 'failed';
-        await deps.wait(250);
-      }
+      const result = await run(deps.wholePass, true);
+      if (result !== 'done') return result;
     } catch {
-      return signal.aborted ? 'cancelled' : 'failed';
+      return cancelled() ? 'cancelled' : 'failed';
     }
-    if (signal.aborted) return 'cancelled';
-    if (await deps.strandedVersions().catch(() => true)) return 'failed';
+    if (await deps.strandedVersions().catch(() => true)) return cancelled() ? 'cancelled' : 'failed';
   }
+  if (stale()) return 'cancelled';
   // A failed count is not an empty one.
   const unsent = await deps.countUnsentNotes().catch(() => 1);
+  if (stale()) return 'cancelled';
   if (unsent === 0 && !deps.hasUnsentSettings()) {
     if (!signal.aborted && deps.canReachServer()) {
-      await deps.flushVersionList?.().catch(() => {});
+      await deps.flushVersionList?.(signal).catch(() => {});
     }
-    return 'done';
+    return stale() ? 'cancelled' : 'done';
   }
-  if (signal.aborted) return 'cancelled';
+  if (cancelled()) return 'cancelled';
   if (!deps.canReachServer()) return 'failed';
   start();
   try {
     if (unsent > 0) {
-      // A pass that holds the slot pushes the same rows; wait for a slot
-      // and push once more. No fixed limit: Cancel ends the wait.
-      while (!(await deps.pushNotes()).ran) {
-        if (signal.aborted) return 'cancelled';
-        if (!deps.canReachServer()) return 'failed';
-        await deps.wait(250);
-      }
+      const result = await run(deps.pushNotes, false);
+      if (result !== 'done') return result;
     }
-    if (signal.aborted) return 'cancelled';
-    if (deps.hasUnsentSettings()) await deps.pushSettings();
+    if (cancelled()) return 'cancelled';
+    if (deps.hasUnsentSettings()) await deps.pushSettings(signal);
   } catch {
-    return signal.aborted ? 'cancelled' : 'failed';
+    return cancelled() ? 'cancelled' : 'failed';
   }
-  if (signal.aborted) return 'cancelled';
+  if (cancelled()) return 'cancelled';
   const left = await deps.countUnsentNotes().catch(() => 1);
+  if (cancelled()) return 'cancelled';
   if (left !== 0 || deps.hasUnsentSettings()) return 'failed';
   if (deps.canReachServer()) {
-    await deps.flushVersionList?.().catch(() => {});
+    await deps.flushVersionList?.(signal).catch(() => {});
   }
-  return signal.aborted ? 'cancelled' : 'done';
+  return cancelled() ? 'cancelled' : 'done';
 }
 
 /** The live dependencies for a signed-in vault. */
@@ -117,16 +129,22 @@ export function liveSignOutUploadDeps(
   supabase: SupabaseClient,
   auth: { pubkey: string; encryptionKey: Uint8Array; deviceId: string },
 ): SignOutUploadDeps {
+  const since = signInStamp();
+  const stillCurrent = () => !syncState.syncSuspended && hasLiveSignIn() && !signedOutSince(since) && ownsLocalData(auth.pubkey);
+  const current = (signal: AbortSignal) => () => !signal.aborted && stillCurrent();
+  const pass = (signal: AbortSignal, flushOnly: boolean) =>
+    signal.aborted || !stillCurrent() ? Promise.resolve({ ran: false }) : sync(supabase, auth.pubkey, auth.encryptionKey, auth.deviceId, undefined, undefined, undefined,
+      { flushOnly, stillCurrent: current(signal) });
   return {
+    stillCurrent,
     countUnsentNotes: countUnsyncedNotes,
     hasUnsentSettings: hasUnpushedSettings,
-    pushNotes: () =>
-      sync(supabase, auth.pubkey, auth.encryptionKey, auth.deviceId, undefined, undefined, undefined, { flushOnly: true }),
-    pushSettings: () => syncUserSettings(supabase, auth.pubkey, auth.encryptionKey),
+    pushNotes: (signal) => pass(signal, true),
+    pushSettings: (signal) => syncUserSettings(supabase, auth.pubkey, auth.encryptionKey, undefined, since, current(signal)),
     canReachServer: () => navigator.onLine && !isServerWriteBlocked(),
     wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
-    flushVersionList: () => flushVersionListHere(supabase, auth),
+    flushVersionList: (signal) => flushVersionListHere(supabase, auth, current(signal)),
     strandedVersions: () => strandedVersionsHere(supabase, auth),
-    wholePass: () => sync(supabase, auth.pubkey, auth.encryptionKey, auth.deviceId),
+    wholePass: (signal) => pass(signal, false),
   };
 }

@@ -75,14 +75,14 @@ Premi `/` in qualsiasi nota per inserire un blocco. Premi `⌘K` per raggiungere
 > - **Home** - widget che disponi tu, e spazi che hanno ciascuno le proprie cartelle e il proprio tema.
 
 > [!fold]+ Raggiungila da ovunque
-> - :icon[lightning] **Ninja** (`⌘K`) - vai ovunque, esegui un comando o scrivi parole normali: `Dentist fri 3pm 1h before` o `milk, eggs >> groceries`. Legge la sintassi di Todoist, TickTick, Things, Obsidian e todo.txt. Una scorciatoia globale lo apre da qualsiasi app desktop, anche dall'area di notifica.
+> - :icon[lightning] **Ninja** (`⌘K`) - vai ovunque, esegui un comando o scrivi parole normali: `Dentista ven 15:00 1h prima` o `latte, uova >> Spesa`. Legge la sintassi di Todoist, TickTick, Things, Obsidian e todo.txt. Una scorciatoia globale lo apre da qualsiasi app desktop, anche dall'area di notifica.
 > - :icon[globe] **Estensione del browser** (Chrome, Edge, Firefox) - salva una pagina web, salva le schede aperte con i loro gruppi di schede come cartelle, compila accessi, identità, codici 2FA e passkey con un clic, genera password e aggiungi note veloci e segnalibri. Non tiene mai la tua chiave dei contenuti.
 > - :icon[key] **Compilazione automatica sul telefono** (iOS, Android) - password, codici 2FA e passkey in Safari, Chrome e nelle app, protetti da Face ID, Touch ID o dalla tua impronta.
 > - :icon[terminal-window] **CLI e MCP** (Pro) - salva piani da un agente di programmazione, script, riepiloghi git e chat con l'IA da un terminale o da un'app di IA. Per impostazione predefinita solo in aggiunta, nella tua cartella Agent cifrata. L'accesso locale al desktop è facoltativo, con un interruttore per cartella e azione, e un registro delle attività.
 > - :icon[desktop] **Desktop** - apri all'accesso, resta attiva nell'area di notifica e apri i file `.md` con PrivacyNotes.
 
 > [!fold]+ Plugin sul dispositivo
-> Scarica ciascuno in Impostazioni > Download. Funziona sul tuo dispositivo, senza cloud.
+> Scarica ciascuno in Impostazioni > App e plugin > Gestisci i plugin. Funziona sul tuo dispositivo, senza cloud.
 >
 > - **Collegamenti intelligenti** (Pro) - note correlate per significato, suggerimenti di tag e cartella, e un cercatore di note e segnalibri duplicati.
 > - **Testo nelle immagini** (Pro) - OCR per foto e PDF scansionati, negli alfabeti latino, CJK, cirillico, arabo, thai e coreano.
@@ -105,7 +105,7 @@ Premi `/` in qualsiasi nota per inserire un blocco. Premi `⌘K` per raggiungere
 > - **Testo** - i tuoi caratteri, dimensione del testo, interlinea e larghezza dell'editor.
 > - **Colori** - un colore e un'icona per qualsiasi cartella o tag.
 > - **Scorciatoie** - per scrivere, disegnare e Ninja, con scorciatoie a un solo tasto e un riepilogo da stampare.
-> - **Lingua** - l'app parla la tua. Sceglila in Impostazioni > Lingua.
+> - **Lingua** - l'app parla la tua. Sceglila in Impostazioni > Questo dispositivo > Lingua.
 
 &nbsp;
 
@@ -121,12 +121,12 @@ Aprine uno: [[Tokyo Trip Mind Map]] · [[How Encryption Works]] · [[Morning Bal
 
 ## :icon[check-circle] Attività
 
-- [ ] Annota la tua frase di recupero, in **Impostazioni > Sicurezza > Frase** :p[1] :remind[{{day+1}} 09:00]
+- [ ] Annota la tua frase di recupero, in **Impostazioni > Privacy e sicurezza > Frase** :p[1] :remind[{{day+1}} 09:00]
 - [ ] Porta qui le tue vecchie note :p[2] :remind[{{day+2}}..{{day+4}} 09:00]
   - [ ] Premi Tab per creare una sottoattività
 - [ ] Revisione settimanale :p[3] :remind[{{day+7}} 09:00 weekly]
 - [ ] Spuntami per vedere un'animazione della casella
-- [ ] Spunta anche me. Scegli le tue preferite o disattivale in Impostazioni > Attività > Caselle di controllo
+- [ ] Spunta anche me. Scegli le tue preferite o disattivale in Impostazioni > Attività
 - [x] Apri il tuo spazio privato :done[{{day+0}} 09:00]
 
 > [!fold|completed]- Completate
@@ -151,7 +151,7 @@ Aprine uno: [[Tokyo Trip Mind Map]] · [[How Encryption Works]] · [[Morning Bal
 > - **Titoli dei promemoria privati** - tieni le parole sensibili lontane dalla schermata di blocco, in Impostazioni > Calendario.
 > - **Trascina** un'attività dalla sua maniglia, tra sezioni e bacheche.
 > - **Le voci spuntate** restano al loro posto, scendono in fondo o si raccolgono sotto Completate, ciascuna con la sua data di completamento.
-> - **Ninja** aggiunge un'attività da ovunque: `Call mom tomorrow 5pm`.
+> - **Ninja** aggiunge un'attività da ovunque: `Chiama la mamma domani 17:00`.
 
 &nbsp;
 
@@ -163,7 +163,7 @@ Guarda come si collegano le tue note, cartelle e tag.
 
 > [!fold]+ Altro nel Grafo
 > - **Gli aloni delle cartelle** raggruppano ogni cartella, e **Comprimi cartelle** mette in ordine una cassaforte grande.
-> - **I ponti intelligenti** suggeriscono collegamenti tra note che stanno bene insieme.
+> - **I ponti intelligenti** suggeriscono collegamenti fra note che stanno bene insieme.
 > - **Riproduci** fa crescere la tua cassaforte nell'ordine in cui l'hai scritta.
 > - **Le viste salvate** si sincronizzano su tutti i tuoi dispositivi.
 > - **Esplora** trova le note a cui niente rimanda.
@@ -228,7 +228,7 @@ tar -czf "notes-$(date +%F).tar.gz" "$HOME/Notes"
 ssh-keygen -t ed25519 -C "laptop"
 ```
 
-Un blocco può avere un titolo e ridursi a una riga. Un riquadro di copia copia con un clic.
+Un blocco può avere un titolo e ridursi a una riga. Un riquadro da copiare si copia con un clic.
 
 &nbsp;
 
@@ -321,7 +321,7 @@ Digita `[!` su una riga vuota per sceglierne uno. Fai clic sulla sua icona per c
 > > > Ogni tipo ha la sua icona.
 >
 > > [!col]+
-> > > [!box]+ Box
+> > > [!box]+ Cornice
 > > > Un bordo semplice e un'intestazione.
 > >
 > > > [!panel]+ Pannello
@@ -341,7 +341,7 @@ Colonne come queste possono avere un divisore, un bordo o una tinta leggera. Tra
 
 [![Il monte Fuji dietro i ciliegi in fiore.](/onboarding/fuji.webp "Fai clic su un'immagine per ridimensionarla, allinearla, aggiungere una didascalia o un link.")](https://example.com "Un'immagine può essere un link, con il suo testo al passaggio del mouse"){width=60 align=center caption-align=center}
 
-> Le buone note sono serene da aprire e facili di cui fidarsi.
+> Le buone note sono serene da aprire e ispirano fiducia senza sforzo.
 
 &nbsp;
 
@@ -354,7 +354,7 @@ Le tue note sono cifrate sul tuo dispositivo. Scegli tu chi tiene la chiave.
 > [!fold]+ Sotto il cofano
 > - Cifratura `XChaCha20-Poly1305`, sul tuo dispositivo.
 > - Una frase di recupero di 12 o 24 parole che puoi sostituire.
-> - Un sigillo ibrido post-quantistico per la posta in arrivo, `X25519 + ML-KEM-768`.
+> - Un sigillo ibrido post-quantistico per la casella in entrata, `X25519 + ML-KEM-768`.
 > - Il nostro database è a Zurigo.
 > - Open source. Leggi il codice su GitHub.
 > - App firmate per Web, macOS, Windows, Linux, iOS e Android.
@@ -380,9 +380,9 @@ Fai clic alla fine di questa riga e scrivi una parola. La nota si salva da sola.
 
 **Grassetto**, *corsivo*, ***entrambi***, <u>sottolineato</u>, ~~barrato~~, H<sub>2</sub>O, E = mc<sup>2</sup> e `codice in linea`.
 
-<span style="font-size: 0.85em">Piccolo</span> · Normale · <span style="font-size: 1.25em">Grande</span> · <span style="font-size: 1.6em">Enorme</span> · <span style="font-family: ui-sans-serif, system-ui, sans-serif">Sans</span> · <span style="font-family: ui-serif, Georgia, Cambria, serif">Serif</span> · <span style="font-family: ui-monospace, SFMono-Regular, Menlo, monospace">Mono</span>
+<span style="font-size: 0.85em">Piccolo</span> · Normale · <span style="font-size: 1.25em">Grande</span> · <span style="font-size: 1.6em">Molto grande</span> · <span style="font-family: ui-sans-serif, system-ui, sans-serif">Sans</span> · <span style="font-family: ui-serif, Georgia, Cambria, serif">Serif</span> · <span style="font-family: ui-monospace, SFMono-Regular, Menlo, monospace">Mono</span>
 
-<span style="color: #868e96">Grigio</span> · <span style="color: #e03131">Rosso</span> · <span style="color: #e8590c">Arancione</span> · <span style="color: #f08c00">Giallo</span> · <span style="color: #66a80f">Lime</span> · <span style="color: #2f9e44">Verde</span> · <span style="color: #0c8599">Verde acqua</span> · <span style="color: #1971c2">Blu</span> · <span style="color: #4263eb">Indaco</span> · <span style="color: #7048e8">Viola</span> · <span style="color: #ae3ec9">Uva</span> · <span style="color: #c2255c">Rosa</span>
+<span style="color: #868e96">Grigio</span> · <span style="color: #e03131">Rosso</span> · <span style="color: #e8590c">Arancione</span> · <span style="color: #f08c00">Giallo</span> · <span style="color: #66a80f">Verde lime</span> · <span style="color: #2f9e44">Verde</span> · <span style="color: #0c8599">Verde acqua</span> · <span style="color: #1971c2">Blu</span> · <span style="color: #4263eb">Indaco</span> · <span style="color: #7048e8">Viola</span> · <span style="color: #ae3ec9">Vinaccia</span> · <span style="color: #c2255c">Rosa</span>
 
 - Un punto elenco
   - Premi Tab per annidarlo

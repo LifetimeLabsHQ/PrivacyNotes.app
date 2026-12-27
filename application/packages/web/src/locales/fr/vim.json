@@ -1,0 +1,91 @@
+{
+  "write": {
+    "saved": "Enregistré.",
+    "autosaved": "Déjà enregistré automatiquement.",
+    "changedOnDisk": "Non enregistré : le fichier a été modifié sur le disque.",
+    "failed": "Non enregistré. Ton texte est toujours là."
+  },
+  "clipboard": {
+    "readFailed": "Vim n'a pas pu lire le presse-papiers. Colle comme d'habitude à la place.",
+    "reading": "Vim attend la lecture du presse-papiers. Échap pour annuler.",
+    "pasteDropped": "Le presse-papiers n'a pas été collé : le texte de destination a changé entre-temps.",
+    "writeFailed": "Vim n'a pas pu écrire dans le presse-papiers. Le texte est toujours dans le registre.",
+    "inNormal": "Vim ne lit pas le presse-papiers dans :normal."
+  },
+  "map": {
+    "invalid": "Mappage invalide : {{input}}",
+    "none": "Aucun mappage de ce nom : {{input}}",
+    "empty": "Aucun mappage trouvé",
+    "noKey": "Non ajouté, aucune touche ici n'envoie {{input}}"
+  },
+  "unsupported": "Non pris en charge : {{input}}",
+  "noFormatted": "Pas de vue mise en forme ici",
+  "nestedGlobal": "Non exécuté : un :g ou :v dans un autre :g ou :v.",
+  "interrupted": "Interrompu",
+  "err": {
+    "address": "E14 : Adresse invalide",
+    "expr": "E15 : Expression invalide",
+    "range": "E16 : Plage invalide",
+    "noInsert": "E29 : Aucun texte inséré pour le moment",
+    "noPrevSub": "E33 : Aucune expression régulière de substitution précédente",
+    "noPrevRe": "E35 : Aucune expression régulière précédente",
+    "moveIntoSelf": "E134 : Impossible de déplacer une plage de lignes dans elle-même",
+    "markName": "E191 : L'argument doit être une lettre ou un guillemet simple/inversé",
+    "hitTop": "E384 : La recherche a atteint le HAUT sans trouver : {{pattern}}",
+    "hitBottom": "E385 : La recherche a atteint le BAS sans trouver : {{pattern}}",
+    "argRequired": "E471 : Argument requis",
+    "positive": "E487 : L'argument doit être positif",
+    "noBang": "E477 : Pas de ! autorisé",
+    "noRange": "E481 : Aucune plage autorisée",
+    "trailing": "E488 : Caractères en trop : {{input}}",
+    "markNotSet": "Erreur : Marque non définie",
+    "delmarksArg": "Argument requis"
+  },
+  "substituted_one": "{{subs}} substitutions sur {{count}} ligne",
+  "substituted_other": "{{subs}} substitutions sur {{count}} lignes",
+  "matchedOne": "1 correspondance sur 1 ligne",
+  "matched_one": "{{subs}} correspondances sur {{count}} ligne",
+  "matched_other": "{{subs}} correspondances sur {{count}} lignes",
+  "patternNotFound": "E486 : Motif introuvable : {{pattern}}",
+  "regex": {
+    "unmatched": "{{code}} : {{atom}} non apparié",
+    "brace": "E554 : Erreur de syntaxe dans \\{...}",
+    "backref": "E65 : Référence arrière illégale",
+    "multi": "E871 : (NFA regexp) Impossible de faire suivre un quantificateur d'un autre",
+    "misplaced": "E866 : (NFA regexp) {{char}} mal placé",
+    "invalid": "E383 : Chaîne de recherche invalide : {{pattern}}"
+  },
+  "nothingIn": "E353 : Rien dans le registre {{name}}",
+  "wrapBottom": "la recherche a atteint le BAS, poursuite en HAUT",
+  "wrapTop": "la recherche a atteint le HAUT, poursuite en BAS",
+  "yanked": "{{n}} lignes copiées{{into}}",
+  "yankedBlock": "bloc de {{n}} lignes copié{{into}}",
+  "yankedInto": " dans \"{{name}}",
+  "moreLines": "{{n}} lignes en plus",
+  "fewerLines": "{{n}} lignes en moins",
+  "shifted_one": "{{n}} lignes décalées ({{dir}}) {{count}} fois",
+  "shifted_other": "{{n}} lignes décalées ({{dir}}) {{count}} fois",
+  "registersHeader": "Type Nom Contenu",
+  "mode": {
+    "insert": "-- INSERTION --",
+    "insertOne": "-- (insertion) --",
+    "replace": "-- REMPLACEMENT --",
+    "visual": "-- VISUEL --",
+    "visualLine": "-- VISUEL LIGNE --",
+    "visualBlock": "-- VISUEL BLOC --"
+  },
+  "recording": "enregistrement @{{name}}",
+  "set": {
+    "unknown": "Option inconnue : {{input}}",
+    "value": "Argument invalide : {{input}}",
+    "number": "Nombre requis après = : {{input}}",
+    "positive": "L'argument doit être positif : {{input}}",
+    "trailing": "Caractères en trop à la fin : {{input}}",
+    "character": "Caractère interdit <{{character}}> : {{input}}",
+    "noEffect": "Aucun effet ici : {{input}}"
+  },
+  "vimrc": {
+    "unknown": "Commande inconnue : {{input}}",
+    "tooBig": "Le vimrc dépasse 64 Ko, rien n'a donc été appliqué."
+  }
+}

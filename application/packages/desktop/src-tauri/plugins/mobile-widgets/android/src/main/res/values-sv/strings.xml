@@ -1,0 +1,29 @@
+<resources>
+    <string name="widget_capture_bar">Snabbfält</string>
+    <string name="widget_quick_pad">Snabbpanel</string>
+    <string name="widget_search">Sök eller skriv…</string>
+    <string name="widget_note">Anteckning</string>
+    <string name="widget_task">Uppgift</string>
+    <string name="widget_journal">Dagbok</string>
+    <string name="widget_voice">Röst</string>
+    <string name="widget_streak_mood">Svit och humör</string>
+    <string name="widget_streak_one">%1$d dag</string>
+    <string name="widget_streak">%1$d dagar</string>
+    <string name="widget_tasks">Dagens uppgifter</string>
+    <string name="widget_no_tasks">Inga uppgifter att göra i dag</string>
+    <string name="widget_pinned_note">Fäst anteckning</string>
+    <string name="widget_choose_note">Välj en anteckning under Inställningar &gt; Den här enheten &gt; System</string>
+    <string name="widget_sign_in">Logga in i PrivacyNotes</string>
+    <string name="widget_enable">Aktivera under Inställningar &gt; Den här enheten &gt; System</string>
+    <string name="widget_locked">Valvet är låst</string>
+    <string name="widget_blind_drop">Diskret inmatning</string>
+    <string name="widget_title">Titel (valfritt)</string>
+    <string name="widget_text">Vad tänker du på?</string>
+    <string name="widget_drop">Spara</string>
+    <string name="widget_cancel">Avbryt</string>
+    <string name="widget_drop_sign_in">Logga in i PrivacyNotes för att använda Diskret inmatning.</string>
+    <string name="widget_full">Öppna PrivacyNotes för att synka objekten i kön</string>
+    <string name="widget_title_limit">Korta ner rubriken eller texten och försök igen.</string>
+    <string name="widget_text_limit">Korta ner rubriken eller texten och försök igen.</string>
+    <string name="widget_failed">Det gick inte att spara i PrivacyNotes</string>
+</resources>

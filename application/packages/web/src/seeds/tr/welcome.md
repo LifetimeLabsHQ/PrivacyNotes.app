@@ -82,7 +82,7 @@ Bir blok eklemek için herhangi bir notta `/` tuşuna basın. Ninja ile her şey
 > - :icon[desktop] **Masaüstü** - oturum açıldığında açın, sistem tepsisinde çalışmaya devam ettirin ve `.md` dosyalarını PrivacyNotes ile açın.
 
 > [!fold]+ Cihaz üzerindeki eklentiler
-> Her birini Ayarlar > İndirmeler bölümünden edinin. Bulut olmadan, cihazınızda çalışır.
+> Her birini Ayarlar > Uygulamalar ve eklentiler > Eklentileri yönet bölümünden edinin. Bulut olmadan, cihazınızda çalışır.
 >
 > - **Akıllı bağlantılar** (Pro) - anlama göre ilgili notlar, etiket ve klasör önerileri, yinelenen notları ve yer imlerini bulan bir araç.
 > - **Görsellerdeki metin** (Pro) - fotoğraflar ve taranmış PDF'ler için OCR; Latin, CJK, Kiril, Arap, Tay ve Kore yazılarında.
@@ -104,8 +104,8 @@ Bir blok eklemek için herhangi bir notta `/` tuşuna basın. Ninja ile her şey
 > - **Araç çubukları** - biçim çubuğunu ve çizim araç çubuğunu düzenleyin.
 > - **Yazı** - kendi yazı tipleriniz, metin boyutu, satır aralığı ve düzenleyici genişliği.
 > - **Renkler** - her klasör veya etiket için bir renk ve bir simge.
-> - **Kısayol tuşları** - yazma, çizim ve Ninja için; tek tuşlu kısayollar ve yazdırılabilir bir kopya kâğıdıyla.
-> - **Dil** - uygulama sizin dilinizi konuşur. Ayarlar > Dil bölümünden seçin.
+> - **Kısayol tuşları** - yazma, çizim ve Ninja için; tek tuşlu kısayollar ve yazdırılabilir bir kısayol kartıyla.
+> - **Dil** - uygulama sizin dilinizi konuşur. Ayarlar > Bu cihaz > Dil bölümünden seçin.
 
 &nbsp;
 
@@ -121,12 +121,12 @@ Birini açın: [[Tokyo Trip Mind Map]] · [[How Encryption Works]] · [[Morning 
 
 ## :icon[check-circle] Görevler
 
-- [ ] Kurtarma ifadenizi **Ayarlar > Güvenlik > İfade** bölümünden yazın :p[1] :remind[{{day+1}} 09:00]
+- [ ] Kurtarma ifadenizi **Ayarlar > Gizlilik ve güvenlik > İfade** bölümünden yazın :p[1] :remind[{{day+1}} 09:00]
 - [ ] Eski notlarınızı getirin :p[2] :remind[{{day+2}}..{{day+4}} 09:00]
   - [ ] Alt görev yapmak için Tab tuşuna basın
 - [ ] Haftalık gözden geçirme :p[3] :remind[{{day+7}} 09:00 weekly]
 - [ ] Onay kutusu animasyonu için beni işaretleyin
-- [ ] Beni de işaretleyin. Favorilerinizi seçin ya da Ayarlar > Görevler > Onay kutuları bölümünden kapatın
+- [ ] Beni de işaretleyin. Favorilerinizi seçin ya da Ayarlar > Görevler bölümünden kapatın
 - [x] Özel alanınızı açın :done[{{day+0}} 09:00]
 
 > [!fold|completed]- Tamamlananlar
@@ -361,7 +361,7 @@ Notlarınız cihazınızda şifrelidir. Anahtarı kimin tutacağını siz seçer
 > - Masaüstü ve telefon uygulamalarında yerel bir kasa hiç hesap gerektirmez.
 > - Sonsuza kadar ücretsiz. Pro tek seferlik bir satın almadır; kartla veya kriptoyla.
 
-> [!fold]+ Kilitler ve acil durum anahtarları
+> [!fold]+ Kilitler ve acil durum düğmeleri
 > - **Uygulama kilidi** - bir PIN, bir geçiş kodu veya biyometri: Face ID, Touch ID, Windows Hello.
 > - **Geçiş anahtarı** ile giriş.
 > - **Kilitli notlar** - tek bir notta veya bütün bir bölümde PIN.
@@ -380,9 +380,9 @@ Bu satırın sonuna tıklayın ve bir kelime yazın. Not kendini kaydeder.
 
 **Kalın**, *italik*, ***ikisi birden***, <u>altı çizili</u>, ~~üstü çizili~~, H<sub>2</sub>O, E = mc<sup>2</sup> ve `satır içi kod`.
 
-<span style="font-size: 0.85em">Küçük</span> · Normal · <span style="font-size: 1.25em">Büyük</span> · <span style="font-size: 1.6em">Kocaman</span> · <span style="font-family: ui-sans-serif, system-ui, sans-serif">Sans</span> · <span style="font-family: ui-serif, Georgia, Cambria, serif">Serif</span> · <span style="font-family: ui-monospace, SFMono-Regular, Menlo, monospace">Mono</span>
+<span style="font-size: 0.85em">Küçük</span> · Normal · <span style="font-size: 1.25em">Büyük</span> · <span style="font-size: 1.6em">Çok büyük</span> · <span style="font-family: ui-sans-serif, system-ui, sans-serif">Sans</span> · <span style="font-family: ui-serif, Georgia, Cambria, serif">Serif</span> · <span style="font-family: ui-monospace, SFMono-Regular, Menlo, monospace">Mono</span>
 
-<span style="color: #868e96">Gri</span> · <span style="color: #e03131">Kırmızı</span> · <span style="color: #e8590c">Turuncu</span> · <span style="color: #f08c00">Sarı</span> · <span style="color: #66a80f">Limon yeşili</span> · <span style="color: #2f9e44">Yeşil</span> · <span style="color: #0c8599">Camgöbeği</span> · <span style="color: #1971c2">Mavi</span> · <span style="color: #4263eb">Çivit</span> · <span style="color: #7048e8">Mor</span> · <span style="color: #ae3ec9">Üzüm</span> · <span style="color: #c2255c">Pembe</span>
+<span style="color: #868e96">Gri</span> · <span style="color: #e03131">Kırmızı</span> · <span style="color: #e8590c">Turuncu</span> · <span style="color: #f08c00">Sarı</span> · <span style="color: #66a80f">Limon yeşili</span> · <span style="color: #2f9e44">Yeşil</span> · <span style="color: #0c8599">Turkuaz</span> · <span style="color: #1971c2">Mavi</span> · <span style="color: #4263eb">Çivit mavisi</span> · <span style="color: #7048e8">Mor</span> · <span style="color: #ae3ec9">Üzüm moru</span> · <span style="color: #c2255c">Pembe</span>
 
 - Bir madde
   - İç içe koymak için Tab tuşuna basın
@@ -391,11 +391,11 @@ Bu satırın sonuna tıklayın ve bir kelime yazın. Not kendini kaydeder.
 1. Numaralı bir adım
 2. Herhangi bir yere bir tane ekleyin, numaralar kendini ayarlar
 
-==Sarı== · <mark style="background-color: rgba(255, 107, 107, 0.35)">Kırmızı</mark> · <mark style="background-color: rgba(255, 146, 43, 0.35)">Turuncu</mark> · <mark style="background-color: rgba(64, 192, 87, 0.35)">Yeşil</mark> · <mark style="background-color: rgba(18, 184, 134, 0.35)">Camgöbeği</mark> · <mark style="background-color: rgba(51, 154, 240, 0.35)">Mavi</mark> · <mark style="background-color: rgba(151, 117, 250, 0.35)">Mor</mark> · <mark style="background-color: rgba(240, 101, 149, 0.35)">Pembe</mark>
+==Sarı== · <mark style="background-color: rgba(255, 107, 107, 0.35)">Kırmızı</mark> · <mark style="background-color: rgba(255, 146, 43, 0.35)">Turuncu</mark> · <mark style="background-color: rgba(64, 192, 87, 0.35)">Yeşil</mark> · <mark style="background-color: rgba(18, 184, 134, 0.35)">Turkuaz</mark> · <mark style="background-color: rgba(51, 154, 240, 0.35)">Mavi</mark> · <mark style="background-color: rgba(151, 117, 250, 0.35)">Mor</mark> · <mark style="background-color: rgba(240, 101, 149, 0.35)">Pembe</mark>
 
 Simgeler ve logolar: :icon[rocket-launch] :icon[coffee] :icon[heart] :icon[campfire] :logo[privacynotes] :logo[github] :logo[obsidian] :logo[markdown]
 
-Bir spoiler, siz tıklayana kadar gizli kalır: ||notlarınız cihazınızda şifrelidir||
+Bir sürprizbozan, siz tıklayana kadar gizli kalır: ||notlarınız cihazınızda şifrelidir||
 
 Bir etiket, #welcome gibi, satırın içinde durur ve kenar çubuğunda görünür.
 

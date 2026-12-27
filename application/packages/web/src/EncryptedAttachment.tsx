@@ -14,7 +14,7 @@ import { cleanFileName } from './fileNames';
 
 export { holdsOneFile, showsFileCard } from './attachment/FilePreview';
 export { registerGeoDropPlaceHandler } from './attachment/pastePlugin';
-export { attachmentIdForUrl, cachedAttachmentUrl, cachedPdfCover, cachedPdfStrip, loadAttachmentData, loadAttachmentHead, loadAttachmentUrl, loadPdfCover, loadPdfStrip, ownPictureMiss, readAttachmentUrl, requestAttachmentRename, resolveDuration, saveStoredAttachment, setAttachmentStore } from './attachment/store';
+export { attachmentIdForUrl, audioDurationFromBytes, cachedAttachmentUrl, cachedPdfCover, cachedPdfStrip, loadAttachmentData, loadAttachmentHead, loadAttachmentUrl, loadPdfCover, loadPdfStrip, ownPictureMiss, readAttachmentUrl, requestAttachmentRename, resolveDuration, saveStoredAttachment, setAttachmentStore } from './attachment/store';
 export type { PdfCoverImage } from './attachment/store';
 export { setAttachmentUploadContext, triggerAttachmentUpload } from './attachment/upload';
 
@@ -97,11 +97,18 @@ export const EncryptedAttachment = Node.create<AttachmentOptions>({
   },
 
   addNodeView() {
+    // Keep the Markdown node and its metadata without mounting vault media.
+    if (this.options.plaintextOnly) return ({ node }) => {
+      const dom = document.createElement('div');
+      dom.textContent = node.attrs.filename;
+      dom.contentEditable = 'false';
+      return { dom };
+    };
     return ReactNodeViewRenderer(EncryptedAttachmentView as never);
   },
 
   addProseMirrorPlugins() {
-    return [createAttachmentUploadPlugin()];
+    return this.options.plaintextOnly ? [] : [createAttachmentUploadPlugin()];
   },
 
   addStorage() {
@@ -129,11 +136,6 @@ export const EncryptedAttachment = Node.create<AttachmentOptions>({
           // chips into a two-line-tall <br>-only paragraph that returns on every
           // reload, and glues the paragraph after a chip onto the chip's line.
           state.closeBlock(node);
-        },
-        parse: {
-          // markdown-it parses [text](href) → <a href="...">text</a>
-          // We need a custom rule to detect pn:file/ links and convert
-          // them into our attachment node.
         },
       },
     };

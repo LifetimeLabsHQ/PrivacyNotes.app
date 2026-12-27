@@ -8,7 +8,8 @@ import {
   BLOOD_GLUCOSE_UNITS, CAFFEINE_UNITS, defaultTrackerSettings, readCustomTrackerTemplates, readFactors, readHabits, readMedicationTemplates,
   WATER_UNITS, WEIGHT_UNITS, type CustomTrackerTemplate, type FactorDef, type MedicationTemplate, type TrackerSettings,
 } from './trackerTypes';
-import { CALENDAR_FEED_MAX, liveCalendarFeeds, mergeCalendarFeeds, validateCalendarFeeds, type CalendarFeeds } from './calendarFeeds';
+import { isUnsyncedLocalVault } from './localOnly';
+import { CALENDAR_FEED_MAX, calendarFeedsEqual, feedPaused, setFeedsPaused, liveCalendarFeeds, mergeCalendarFeeds, validateCalendarFeeds, type CalendarFeeds } from './calendarFeeds';
 import { clampFutureStamps, type RegisterMap } from './registers';
 import { mergeSpaceSlotsRestore, validateSpaceSlots } from './spaces';
 import { hasAnyOwnHome, mergeDashboardSettings, readDashboardSetting, validateDashboardSetting, type DashboardSetting } from './dashboard/dashboardLayout';
@@ -41,7 +42,8 @@ export interface CarriedSettings {
   trackerSetup?: TrackerSetup;
 }
 
-export type RawCarriedSettings = { [K in keyof CarriedSettings]?: unknown };
+// Set by the reader, never taken from a manifest or written by the exporter.
+export type RawCarriedSettings = { [K in keyof CarriedSettings]?: unknown } & { pauseRestoredFeeds?: boolean };
 
 /** What a backup made now carries, from the settings as they stand. One
  *  function, so the manual export and the automatic backup write the same. */
@@ -139,15 +141,39 @@ function restoredSetup(
     if (add.length > 0) out.favoriteTags = [...prev.favoriteTags, ...new Set(add)];
   }
   if (backup.calendarFeeds !== undefined) {
-    // The account's limit holds for a file too: its calendars come in, in
-    // the order they were added, only while there is room.
-    const incoming = validateCalendarFeeds(backup.calendarFeeds);
-    const own = new Set(liveCalendarFeeds(prev.calendarFeeds).map((f) => f.id));
-    let room = CALENDAR_FEED_MAX - own.size;
-    const fits = new Set(liveCalendarFeeds(incoming).filter((f) => own.has(f.id) || room-- > 0).map((f) => f.id));
-    const kept = Object.fromEntries(Object.entries(incoming).filter(([id, reg]) => reg.v === null || fits.has(id)));
-    const merged = mergeCalendarFeeds(prev.calendarFeeds, kept);
-    if (!same(merged, prev.calendarFeeds)) out.calendarFeeds = merged;
+    // Resolve tombstones and losing writes before counting available slots.
+    const merged = mergeCalendarFeeds(prev.calendarFeeds, validateCalendarFeeds(backup.calendarFeeds));
+    const survivors = liveCalendarFeeds(prev.calendarFeeds).filter(({ id }) => merged[id]?.v != null);
+    // Moves can free each other's addresses, even in a cycle. Only a
+    // stationary owner blocks a move. A rejected move restores its old
+    // address, which can in turn block another move.
+    const urls = new Set<string>();
+    let rejected: boolean;
+    do {
+      rejected = false;
+      urls.clear();
+      for (const { id, url } of survivors) {
+        if (merged[id]!.v === url) urls.add(url);
+      }
+      for (const { id, url } of survivors) {
+        const next = merged[id]!.v!;
+        if (next === url) continue;
+        if (urls.has(next)) {
+          merged[id] = prev.calendarFeeds[id]!;
+          rejected = true;
+        } else urls.add(next);
+      }
+    } while (rejected);
+    let room = CALENDAR_FEED_MAX - survivors.length;
+    for (const { id, url } of liveCalendarFeeds(merged)) {
+      if (prev.calendarFeeds[id]?.v != null) continue;
+      if (room > 0 && !urls.has(url)) {
+        room--;
+        urls.add(url);
+      } else if (prev.calendarFeeds[id]) merged[id] = prev.calendarFeeds[id]!;
+      else delete merged[id];
+    }
+    if (!calendarFeedsEqual(merged, prev.calendarFeeds)) out.calendarFeeds = merged;
   }
   if (backup.dashboard !== undefined) {
     const merged = mergeDashboardSettings(prev.dashboard, validateDashboardSetting(backup.dashboard));
@@ -181,6 +207,30 @@ function restoredSetup(
   return out;
 }
 
+// Only in-memory remaps can identify an earlier restore of the same register.
+// The normal tie-breaker can otherwise put the stale ID back on the next sync.
+const savedValue = Symbol('savedValue');
+type RemappedRegister = RegisterMap[string] & { [savedValue]?: string };
+
+function remapReference(entry: RemappedRegister, value: string): void {
+  if (!entry.v || entry.v === value) return;
+  entry[savedValue] = entry.v;
+  entry.v = value;
+}
+
+function repairReferences(current: RegisterMap, raw: unknown, incoming: unknown): void {
+  if (!raw || !incoming) return;
+  for (const [key, local] of Object.entries(current)) {
+    const saved = (raw as Record<string, RemappedRegister>)[key];
+    if (!saved?.[savedValue] || local.v !== saved[savedValue]) continue;
+    const at = Date.parse(local.at);
+    if (at !== Date.parse(saved.at) || at > Date.now()) continue;
+    // Advance only one tick so a subsequent choice on another device still wins.
+    const next = (incoming as RegisterMap)[key];
+    if (next) next.at = new Date(at + 1).toISOString();
+  }
+}
+
 /**
  * The settings an encrypted text backup restore leaves, merged as sync does.
  * Folders are additive by id; a deleted one stays deleted (final tombstone).
@@ -194,6 +244,8 @@ export function settingsAfterRestore(
   // A file's stamps are never later than now, or its entries would win
   // every later merge and the person could no longer change them.
   const backup = clampFutureStamps(raw, Date.now()) as typeof raw;
+  repairReferences(prev.defaultTemplates, raw.defaultTemplates, backup.defaultTemplates);
+  repairReferences(prev.dashboard, raw.dashboard, backup.dashboard);
   const folders = validateFolders(backup.folders);
   const looks = validateItemStyles(backup.itemStyles);
   const themes = validateCustomThemes(backup.customThemes);
@@ -216,7 +268,13 @@ export function settingsAfterRestore(
   const setup = restoredSetup(prev, backup, result.tree.folders);
   const nothingNew = newFactors.length === 0 && newHabits.length === 0 && newMeds.length === 0 && newTrackers.length === 0 && Object.keys(setup).length === 0;
   if (folders.length === 0 && Object.keys(looks).length === 0 && Object.keys(themes).length === 0 && Object.keys(icons).length === 0 && Object.keys(restoredThemeIcons).length === 0 && nothingNew) return prev;
-  const itemStyles = mergeItemStyles(prev.itemStyles, looks, deletedFolderIds(result.tree.deleted));
+  let itemStyles = mergeItemStyles(prev.itemStyles, looks, deletedFolderIds(result.tree.deleted));
+  if (raw.pauseRestoredFeeds || isUnsyncedLocalVault()) {
+    const pause = liveCalendarFeeds(setup.calendarFeeds ?? prev.calendarFeeds)
+      .filter(({ id, url }) => prev.calendarFeeds[id]?.v !== url || feedPaused(prev.itemStyles, id))
+      .filter(({ id }) => !feedPaused(itemStyles, id));
+    itemStyles = setFeedsPaused(itemStyles, pause.map(({ id }) => id), true);
+  }
   const customThemes = mergeCustomThemes(prev.customThemes, themes);
   const customIcons = mergeCustomIcons(prev.customIcons, icons);
   const themeIcons = mergeCustomIcons(prev.themeIcons, restoredThemeIcons);
@@ -243,6 +301,49 @@ export function settingsAfterRestore(
       ? { trackerSettings: { ...trackerBase, customTrackers: [...trackerBase.customTrackers, ...newTrackers] } }
       : {}),
   };
+}
+
+// A restore can create new IDs even on the first device. Move references
+// before the normal register merge, keeping each original stamp.
+export function remapRestoredNotes(raw: RawCarriedSettings, ids?: ReadonlyMap<string, string>): RawCarriedSettings {
+  if (!ids?.size) return raw;
+  const out = { ...raw };
+  if (raw.defaultTemplates) {
+    const templates = validateDefaultTemplates(raw.defaultTemplates);
+    for (const entry of Object.values(templates)) {
+      const id = entry.v && ids.get(entry.v);
+      if (id) remapReference(entry, id);
+    }
+    out.defaultTemplates = templates;
+  }
+  if (raw.itemStyles && typeof raw.itemStyles === 'object') {
+    out.itemStyles = Object.fromEntries(Object.entries(raw.itemStyles).map(([key, look]) => {
+      const id = key.startsWith('n:') && ids.get(key.slice(2));
+      return [id ? 'n:' + id : key, look];
+    }));
+  }
+  if (raw.dashboard) {
+    const dashboard = validateDashboardSetting(raw.dashboard);
+    for (const entry of Object.values(dashboard)) {
+      if (!entry.v) continue;
+      try {
+        // Preserve unknown fields from newer clients and leave other targets alone.
+        const layout = JSON.parse(entry.v);
+        if (!Array.isArray(layout?.w)) continue;
+        let changed = false;
+        for (const widget of layout.w) {
+          if (widget?.k !== 'note' || !ids.has(widget.r)) continue;
+          widget.r = ids.get(widget.r);
+          changed = true;
+        }
+        if (changed) remapReference(entry, JSON.stringify(layout));
+      } catch {
+        // An unreadable Home layout keeps the reader's normal fallback.
+      }
+    }
+    out.dashboard = dashboard;
+  }
+  return out;
 }
 
 /**

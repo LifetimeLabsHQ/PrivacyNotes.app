@@ -3,10 +3,11 @@ import type { LocalNote } from '../db';
 import { folderNamePath, type FolderDef } from '../folders';
 import { updateNoteFrom } from '../notesRepo';
 import { keepCurrentText } from '../replacedCopies';
+import { inSection } from '../sectionLock';
 import type { UserSettings } from '../userSettingsShape';
 import type { BridgePendingRequest } from './bridgeNative';
-import { folderInScope, type BridgeSettings } from './bridgePolicy';
-import { readBridgeRevs, writeBridgeRevs } from './bridgeStore';
+import { allowedFolderIds, folderInScope, visibleNote, type BridgeSettings } from './bridgePolicy';
+import { appendBridgeLog, readBridgeRevs, writeBridgeRevs } from './bridgeStore';
 
 const utf8 = new TextEncoder();
 export const utf8Bytes = (s: string): number => utf8.encode(s).length;
@@ -30,6 +31,7 @@ type BridgeAppSettings = Pick<UserSettings, 'folders' | 'protectedViews'> &
   Partial<Pick<UserSettings, 'foldersDeleted' | 'itemStyles'>>;
 
 export interface BridgeHostCallbacks {
+  taskScope?: () => import('../tasks/taskCommands').TaskScope;
   account: string;
   isPro: () => boolean;
   /** True once the first local read finished and the search index is built (5.2). */
@@ -73,8 +75,9 @@ export interface BridgeHostCallbacks {
 export interface BridgeRouteHost {
   readonly cb: BridgeHostCallbacks;
   assertAlive(req: BridgePendingRequest): void;
+  livePolicy(req: BridgePendingRequest): Promise<Pick<CallCtx, 'app' | 'settings'>>;
   checkWriteRate(now: number, count: number): void;
-  recordWriteRate(now: number, count: number): void;
+  recordCommittedWrite(ctx: CallCtx): void;
   checkTrashRate(now: number, count: number): void;
   recordTrashRate(now: number, count: number): void;
   checkFolderCreateRate(now: number, count: number): void;
@@ -86,6 +89,7 @@ export interface BridgeRouteHost {
 }
 
 export interface CallCtx {
+  committed?: boolean;
   host: BridgeRouteHost;
   req: BridgePendingRequest;
   app: BridgeAppSettings;
@@ -147,6 +151,35 @@ export function wireFolder(folderId: string | null, folders: readonly FolderDef[
 // eslint-disable-next-line no-control-regex -- strip C0/C1/zero-width/bidi control characters
 export const CONTROL_CHARS_RE = /[\u0000-\u001f\u007f-\u009f\u061c\u200b-\u200f\u2028\u2029\u202a-\u202e\u2066-\u2069\ufeff]/g;
 export const BLOB_SCHEME_RE = /pn:(?:img|file)\//gi;
+
+// The folder tree and section locks can change outside IndexedDB during a write.
+// Check again after the log so a refusal rolls back both (bridgeProtectedWrites.test.ts).
+export async function finishNoteAccess(ctx: CallCtx, rows: LocalNote[], destination?: string | null): Promise<void> {
+  const { method, client } = ctx.req;
+  await appendBridgeLog(ctx.host.cb.account, {
+    at: new Date(ctx.now).toISOString(),
+    method,
+    ids: rows.map((row) => row.id),
+    ...(method === 'notes.readImage' ? { count: 1 } : {}),
+    outcome: 'ok',
+    client,
+  });
+  const { app, settings } = await ctx.host.livePolicy(ctx.req);
+  if (method === 'notes.create' && ctx.req.params.folder == null && destination !== settings.home) {
+    throw new BridgeError('not_found');
+  }
+  const allowed = allowedFolderIds(settings, app.folders);
+  const views = app.protectedViews ?? [];
+  if (destination !== undefined && !folderInScope(destination, settings, app.folders, allowed)) {
+    throw new BridgeError('not_found');
+  }
+  for (const row of rows) {
+    if (!visibleNote(row, settings, app.folders, views, allowed) ||
+      (method === 'notes.trash' && inSection({ type: row.type, trashed: 1 }, views))) {
+      throw new BridgeError('not_found');
+    }
+  }
+}
 
 export async function writeBridgeNoteBody(
   account: string,

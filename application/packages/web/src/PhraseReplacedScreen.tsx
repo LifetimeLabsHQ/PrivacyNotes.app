@@ -1,15 +1,18 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuth, type OAuthProvider } from './auth';
 import { NO_TEXT_ASSIST } from './formFields';
 import { ConfirmModal } from './ConfirmModal';
 import { db } from './db';
+import { signInStamp, signedOutSince } from './liveSignIn';
 import { BoxArrowUp, Key, QrCode, SignOut, UserCircle } from './icons';
 import { listNotes } from './notesRepo';
 import { PROVIDER_CONTINUE_KEY, PROVIDER_ICON, PROVIDER_ORDER } from './providerIcons';
 import { QrScannerModal } from './QrScannerModal';
 import { isTrustedDevice } from './trustStorage';
 import { Button, ButtonRow, Callout, Divider, FieldLabel, Modal, PhraseInput, RowTitle, SETTINGS_HELP, SETTINGS_ROW, TextField } from './ui';
+import { hasPin } from './pin';
+import { InlinePinGate } from './security/PhrasePinGate';
 import { loadLocalSettings } from './userSettings';
 
 /**
@@ -24,25 +27,29 @@ export function PhraseReplacedScreen() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [scanning, setScanning] = useState(false);
-  // The phrase waiting for the account-switch answer.
-  const [switchFor, setSwitchFor] = useState<string | null>(null);
+  // The input owns the only phrase and its idle clock. A late answer belongs to the edit that requested it.
+  const edit = useRef(0);
+  const idleCheck = useRef<((activity?: 'scan') => boolean) | null>(null);
+  const [switchFor, setSwitchFor] = useState<{ confirm: () => boolean } | null>(null);
   // Non-null once a desktop provider sign-in waits for the code the browser shows.
   const [pastedCode, setPastedCode] = useState<string | null>(null);
-  const [exported, setExported] = useState<'idle' | 'busy' | 'done' | 'failed'>('idle');
+  const [confirmExport, setConfirmExport] = useState(false);
+  const [exported, setExported] = useState<'idle' | 'busy' | 'done' | 'incomplete' | 'failed'>('idle');
   const [askSignOut, setAskSignOut] = useState(false);
   if (auth.status !== 'phrase_replaced') return null;
   const { pubkey, encryptionKey, isCustodial } = auth;
 
-  async function enter(value: string, switchConfirmed = false) {
+  async function enter(value: string, switchConfirmed?: () => boolean) {
     if (busy) return;
     setBusy(true);
     setError(null);
+    const submitted = edit.current;
     const result = await adoptNewPhrase(value, isTrustedDevice(), { switchConfirmed });
     setBusy(false);
     // A success replaces this screen with the vault.
     if (result.ok) return;
     if (result.reason === 'switch') {
-      setSwitchFor(value);
+      if (edit.current === submitted && !idleCheck.current?.()) setSwitchFor({ confirm: result.confirmSwitch });
       return;
     }
     setError(
@@ -79,17 +86,18 @@ export function PhraseReplacedScreen() {
     if (!pubkey || !encryptionKey || exported === 'busy') return;
     setExported('busy');
     try {
+      const since = signInStamp();
       const { exportEncryptedFullBackup } = await import('./export');
       // What this device holds, opened by its own local key.
       const images = { getImage: async (uuid: string) => (await db.imageCache.get(uuid))?.data ?? null };
       const files = {
         getAttachment: async (uuid: string) => {
-          const cached = await db.attachmentCache.get(uuid);
-          return cached ? { meta: cached.meta, data: cached.data } : null;
+          const { readCachedAttachment } = await import('./attachmentStore');
+          return readCachedAttachment(uuid, () => signedOutSince(since));
         },
       };
       const res = await exportEncryptedFullBackup(await listNotes(), images, files, encryptionKey, undefined, loadLocalSettings().folders);
-      setExported(res.cancelled ? 'idle' : 'done');
+      setExported(res.cancelled ? 'idle' : res.missing.length ? 'incomplete' : 'done');
     } catch {
       setExported('failed');
     }
@@ -106,14 +114,17 @@ export function PhraseReplacedScreen() {
         className="space-y-3"
         onSubmit={(e) => {
           e.preventDefault();
-          void enter(phrase);
+          if (!idleCheck.current?.()) void enter(phrase);
         }}
       >
         <div className="space-y-1.5">
           <FieldLabel icon={<Key aria-hidden="true" />}>{t('phraseReplaced.phraseLabel')}</FieldLabel>
           <PhraseInput
             value={phrase}
+            idleCheck={idleCheck}
             onChange={(next) => {
+              edit.current++;
+              setSwitchFor(null);
               setPhrase(next);
               setError(null);
             }}
@@ -183,10 +194,19 @@ export function PhraseReplacedScreen() {
                 <RowTitle icon={BoxArrowUp}>{t('phraseReplaced.exportTitle')}</RowTitle>
                 <p className={SETTINGS_HELP}>{t('phraseReplaced.exportBody')}</p>
               </div>
-              <Button action="export" className="self-start lg:self-auto" disabled={exported === 'busy'} onClick={() => void exportNotes()}>
+              <Button action="export" className="self-start lg:self-auto" disabled={exported === 'busy'} onClick={() => hasPin() ? setConfirmExport(true) : void exportNotes()}>
                 {t('phraseReplaced.exportAction')}
               </Button>
+              {confirmExport && (
+                <InlinePinGate
+                  key={pubkey}
+                  prompt="protectedGate.exportTitle"
+                  onCancel={() => setConfirmExport(false)}
+                  onSuccess={() => { setConfirmExport(false); void exportNotes(); }}
+                />
+              )}
               {exported === 'done' && <div className="basis-full"><Callout tone="success">{t('phraseReplaced.exportDone')}</Callout></div>}
+              {exported === 'incomplete' && <div className="basis-full"><Callout tone="warning">{t('phraseReplaced.exportIncomplete')}</Callout></div>}
               {exported === 'failed' && <div className="basis-full"><Callout tone="danger">{t('phraseReplaced.exportFailed')}</Callout></div>}
             </div>
           )}
@@ -206,6 +226,8 @@ export function PhraseReplacedScreen() {
         <QrScannerModal
           onScanned={(scanned) => {
             setScanning(false);
+            edit.current++;
+            idleCheck.current?.('scan');
             setPhrase(scanned);
             void enter(scanned);
           }}
@@ -218,9 +240,8 @@ export function PhraseReplacedScreen() {
           confirmLabel={t('signIn.switchConfirm')}
           variant="info"
           onConfirm={() => {
-            const value = switchFor;
             setSwitchFor(null);
-            void enter(value, true);
+            if (idleCheck.current?.() === false) void enter(phrase, switchFor.confirm);
           }}
           onClose={() => setSwitchFor(null)}
         >

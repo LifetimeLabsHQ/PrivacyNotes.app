@@ -16,7 +16,9 @@ import { hasCJK } from './cjkSegment';
  * nothing.
  */
 
-const WORD = /[\p{L}\p{N}]+/gu;
+// Marks that survive the search fold can be vowels or tones. Dropping
+// them makes different names match and cuts Indic words at their vowels.
+const WORD = /[\p{L}\p{N}][\p{L}\p{N}\p{M}]*/gu;
 const MIN_NAME = 3;
 const MIN_ONE_WORD = 5;
 

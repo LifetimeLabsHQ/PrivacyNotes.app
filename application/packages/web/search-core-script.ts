@@ -8,7 +8,8 @@ import { build, type Plugin } from 'vite';
 // before /static-pages.js. It is a file, not inline, because pages run under `script-src 'self'`.
 // Web build only, like the pages.
 
-const ENTRY = path.join(path.dirname(fileURLToPath(import.meta.url)), 'src/textMatch.ts');
+const WEB_ROOT = path.dirname(fileURLToPath(import.meta.url));
+const ENTRY = path.join(WEB_ROOT, 'src/textMatch.ts');
 
 export const SEARCH_CORE_SCRIPT_TAG = '<script src="/search-core.js" defer></script>';
 
@@ -16,6 +17,7 @@ export const SEARCH_CORE_SCRIPT_TAG = '<script src="/search-core.js" defer></scr
 export async function buildClassicScript(entry: string, name: string, fileName: string): Promise<string> {
   const result = await build({
     configFile: false,
+    envDir: WEB_ROOT,
     logLevel: 'silent',
     publicDir: false,
     build: {
@@ -30,6 +32,41 @@ export async function buildClassicScript(entry: string, name: string, fileName: 
     if (chunk?.type === 'chunk') return chunk.code;
   }
   throw new Error(`pn-classic-script: the build of ${fileName} produced no script`);
+}
+
+/** One entry module plus its code-split ESM chunks, keyed by site-relative path under `prefix`. */
+export async function buildModuleScripts(entry: string, prefix: string, entryFileName: string, chunkDir: string): Promise<Map<string, string>> {
+  const result = await build({
+    configFile: false,
+    envDir: WEB_ROOT,
+    logLevel: 'silent',
+    publicDir: false,
+    base: prefix,
+    build: {
+      write: false,
+      minify: true,
+      modulePreload: false,
+      rollupOptions: {
+        input: entry,
+        output: {
+          format: 'es',
+          entryFileNames: entryFileName,
+          chunkFileNames: `${chunkDir}/[name]-[hash].js`,
+        },
+      },
+    },
+  });
+  const files = new Map<string, string>();
+  for (const out of Array.isArray(result) ? result : [result]) {
+    if (!('output' in out)) continue;
+    for (const item of out.output) {
+      if (item.type === 'chunk') files.set(prefix + item.fileName, item.code);
+    }
+  }
+  if (!files.has(prefix + entryFileName)) {
+    throw new Error(`pn-module-scripts: the build of ${entryFileName} produced no entry`);
+  }
+  return files;
 }
 
 /** The matcher as a classic script that defines the global `pnSearch`. */

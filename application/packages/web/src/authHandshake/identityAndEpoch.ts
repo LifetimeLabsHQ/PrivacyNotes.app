@@ -1,7 +1,6 @@
-// Identity derivation, local-data key registration and key-epoch session binding for authHandshake.ts.
+// Identity derivation, key ring staging and key-epoch session binding for authHandshake.ts.
 // No state, no hook and no client is created here. Imported only by authHandshake.ts.
-import { deriveSigningKey, deriveEncryptionKey, deriveLocalDataKey, deriveFpPepper, bytesToHex } from '@notes/shared';
-import { registerLocalDataKey } from '../localKey';
+import { deriveSigningKey, deriveEncryptionKey, deriveFpPepper, bytesToHex } from '@notes/shared';
 import {
   bindSessionEpoch,
   BindRefusedError,
@@ -21,6 +20,7 @@ import {
   wasReplacedAccount,
   clearReplacedAccount,
 } from '../authStorage';
+import { signedOutSince } from '../liveSignIn';
 import { logAuthEvent } from '../authDiag';
 import { restoredSignInEnds } from '../authOwnStorage';
 import { takeCachedKeyRing, takeKeyRing } from '../authLoaders';
@@ -57,6 +57,7 @@ export async function resolveHandshakeIdentity(
   // syncing meanwhile, so reports are held from the first mint until the bind lands or the
   // pass ends; a phrase really replaced is still reported by the next sync or a refused bind.
   const holdOwnRefusals = () => {
+    since.bootSignal?.throwIfAborted();
     if (identity.epoch >= 2 && !ownRefusalHold.current) ownRefusalHold.current = holdPhraseReplacedReports();
   };
   // A vault restored from the person's own storage for an account that changed its phrase
@@ -69,16 +70,17 @@ export async function resolveHandshakeIdentity(
     if (ends) throw new Error(i18n.t(ends === 'gone' ? 'auth:signIn.accountGone' : 'auth:signIn.failedUnexpectedly'));
   }
   const pubkey = identity.accountId;
+  since.bootSignal?.throwIfAborted();
+  if (since.expectedOwner && (since.expectedOwner !== pubkey || signedOutSince(since))) {
+    throw new Error(i18n.t('auth:signIn.failedUnexpectedly'));
+  }
   authenticatingRef.current = { stamp: since, pubkey };
-  // The local-data key is registered here, before any local read or write, not at setAuth:
-  // the fresh-vault seed writes notes before the auth state exists, and they must be sealable.
-  // A changed account's key comes with its key ring in one step (keyRingStore.ts). Until
-  // then the held key stays, so a failed sign-in leaves every local row readable, and exportable,
-  // under it.
-  const localKey = deriveLocalDataKey(seed);
-  let ringTaken = identity.epoch === 1;
-  if (ringTaken) registerLocalDataKey(localKey);
-  else ringTaken = await takeCachedKeyRing({ account: pubkey, epoch: identity.epoch, syncKey: encryptionKey, localKey });
+  // The first epoch needs no ring. Keep the export key until the switch succeeds (authHandlers.accountSwitch.test.ts).
+  const ring: ResolvedHandshakeIdentity['ring'] = {};
+  if (identity.epoch > 1) await takeCachedKeyRing({
+    signal: since.bootSignal, account: pubkey, epoch: identity.epoch, syncKey: encryptionKey,
+    stage: install => { ring.install = install; },
+  });
 
   return {
     signingPrivateKey,
@@ -89,8 +91,7 @@ export async function resolveHandshakeIdentity(
     identity,
     holdOwnRefusals,
     pubkey,
-    localKey,
-    ringTaken,
+    ring,
   };
 }
 
@@ -102,9 +103,8 @@ export async function bindHandshakeKeyEpoch(args: BindHandshakeKeyEpochArgs): Pr
     pubkey,
     signingPrivateKey,
     encryptionKey,
-    localKey,
+    ring,
     identity,
-    ringTaken,
     wipePrior,
     ownerHint,
     ownRefusalHold,
@@ -119,14 +119,17 @@ export async function bindHandshakeKeyEpoch(args: BindHandshakeKeyEpochArgs): Pr
     try {
       if (!sessionId) throw new Error('bind-session failed: the session carries no id');
       await bindSessionEpoch(supabase, { accessToken, authUid, sessionId, accountId: pubkey }, signingPrivateKey, identity.epoch);
+      args.requireHandover();
       ownRefusalHold.current?.();
       ownRefusalHold.current = null;
     } catch (err) {
+      args.requireHandover();
       // A record the server no longer stands behind goes, and so does any
       // remembered answer, so the next sign-in asks again instead of trusting either.
       if (err instanceof BindRefusedError) {
         forgetResolveAnswers();
         if (identity.source === 'record') await clearIdentityBinding();
+        args.requireHandover();
         // The account moved past this phrase while the pass ran. The hold
         // above dropped the refusals that would have told an open vault, and
         // the session goes with the failed pass, so tell it here (a vault
@@ -140,11 +143,15 @@ export async function bindHandshakeKeyEpoch(args: BindHandshakeKeyEpochArgs): Pr
       return failHandshake(err as Error);
     }
   }
+  args.requireHandover();
   // The ring the server gives a bound session, when this device keeps none.
   // A ring that does not open fails the handshake with nothing swapped.
-  if (!ringTaken) {
+  if (identity.epoch > 1 && !ring.install) {
     try {
-      await takeKeyRing({ supabase, account: pubkey, epoch: identity.epoch, syncKey: encryptionKey, localKey });
+      await takeKeyRing({
+        signal: args.signal, supabase, account: pubkey, epoch: identity.epoch, syncKey: encryptionKey,
+        stage: install => { ring.install = install; },
+      });
     } catch (err) {
       return failHandshake(err as Error);
     }
@@ -154,6 +161,7 @@ export async function bindHandshakeKeyEpoch(args: BindHandshakeKeyEpochArgs): Pr
   // so both go; the account's PIN wrap arrives with the settings row (syncPinWrap).
   // Only where it met the change: a lost record also gives a server identity, and its biometric
   // record can wrap the current phrase. Getting here proved the phrase, so the mark always goes.
+  args.requireHandover();
   if (wasReplacedAccount(pubkey)) {
     if (identity.source === 'server' && !wipePrior && ownerHint === pubkey) {
       logAuthEvent('auth:phrase-adopted', { epoch: identity.epoch });

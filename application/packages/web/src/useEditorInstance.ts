@@ -1,8 +1,10 @@
 // The TipTap instance of a note editor: the one `useEditor` call of `Editor.tsx`, whole. It holds
 // the extensions in their order, the load half of the Markdown sandwich (`content`), the DOM
 // event handlers (`beforeinput`, Tab) and the first keyboard layer (`handleKeyDown`).
-import type { RefObject } from 'react';
+import { useContext, useLayoutEffect, useRef, type RefObject } from 'react';
+import { ShowLinksContext } from './showLinksContext';
 import type { CommandPaletteContextValue } from './commandPalette';
+import { Extension } from '@tiptap/core';
 import { useEditor, type Editor as TipTapEditor, type JSONContent } from '@tiptap/react';
 import { writeDocCache, DOC_CACHE_MIN_BYTES } from './editorDocCache';
 import { perfSpan } from './perf';
@@ -14,15 +16,14 @@ import TableCell from '@tiptap/extension-table-cell';
 import TableHeader from '@tiptap/extension-table-header';
 import Superscript from '@tiptap/extension-superscript';
 import Subscript from '@tiptap/extension-subscript';
-import { Color } from '@tiptap/extension-color';
-import { FontSize } from '@tiptap/extension-text-style/font-size';
-import { FontFamily } from '@tiptap/extension-text-style/font-family';
 import { Fragment } from '@tiptap/pm/model';
+import { Plugin, PluginKey, TextSelection } from '@tiptap/pm/state';
 import type { MarkdownStorage } from 'tiptap-markdown';
 import { MarkdownByBlock } from './markdownByBlock';
 import { invisibleCharacterBuilders, LazyInvisibleCharacters } from './editorInvisibles';
 import { FaviconChips } from './editorFavicons';
 import { BlockDirection } from './editorDirection';
+import { NativeDelete } from './editorNativeDelete';
 import { EncryptedImage, sanitizePastedHtml } from './EncryptedImage';
 import { ClipboardSpacing } from './clipboardSpacing';
 import { EncryptedAttachment, holdsOneFile } from './EncryptedAttachment';
@@ -47,11 +48,14 @@ import {
   LINK_ATTRIBUTE_FROM_SETTINGS,
   LINK_MARKDOWN,
   LINK_TITLE_ATTRIBUTE,
+  setLinkVisibility,
+  shouldAutoLink,
   LinkModifierOpen,
   MarkdownLinkTyping,
   SelfLinkTyping,
 } from './editorLinks';
-import { isSoftKeyboardDevice, type createLongPressGuard } from './softKeyboard';
+import { isSoftKeyboardDevice, isSoftKeyboardUp, type createLongPressGuard } from './softKeyboard';
+import { scrollKeyboardCaret } from './useKeyboardOpen';
 import { readCopyFormat } from './theme';
 import { SearchHighlight } from './editorSearch';
 import { NodeViewMount } from './editorNodeViewMount';
@@ -60,6 +64,9 @@ import type { useDebouncedMarkdownSave } from './useDebouncedMarkdownSave';
 import type { TaskReminder } from './taskReminderSyntax';
 import type { TaskPriority } from './taskPrioritySyntax';
 import {
+  TextStyleColor,
+  TextStyleFontFamily,
+  TextStyleFontSize,
   TextStyleMarkdown,
   TaskListInputRule,
   TypedSymbols,
@@ -96,10 +103,12 @@ import {
   MixedListSplitter,
   clipboardRenderer,
   markdownForClipboard,
+  InlineBadge,
   InlineIcon,
   TaskReminderNode,
   TaskPriorityNode,
   TaskDoneNode,
+  FormatPainter,
 } from './editorExtensions';
 import { FocusClickCaret, readDomSelection } from './editorFocusCaret';
 import type { TFunction } from 'i18next';
@@ -120,6 +129,27 @@ declare module '@tiptap/core' {
 // One editor has focus at a time, so module scope is enough.
 let lastKeydown: KeyboardEvent | null = null;
 const ENTER_ECHO_MS = 500;
+
+// ProseMirror measures the full scroll box, including the sticky rows.
+// While typing above the keyboard, use the same bounds as viewport changes.
+// Registered as a plugin prop so direct view.setProps overrides stay intact.
+const KeyboardCaretScroll = Extension.create({
+  name: 'keyboardCaretScroll',
+  addProseMirrorPlugins() {
+    return [
+      new Plugin({
+        key: new PluginKey('keyboardCaretScroll'),
+        props: {
+          handleScrollToSelection(view) {
+            if (!isSoftKeyboardUp() || !view.hasFocus() || !(view.state.selection instanceof TextSelection)) return false;
+            scrollKeyboardCaret(view.dom, view.coordsAtPos(view.state.selection.head));
+            return true;
+          },
+        },
+      }),
+    ];
+  },
+});
 
 /**
  * Builds the editor on first render and returns it. Every argument is the value `EditorInner`
@@ -158,6 +188,7 @@ export function useEditorInstance({
   longPress,
   onUpdate,
   onFocusChange,
+  collab,
 }: {
   t: TFunction<'editor'>;
   placeholderRef: RefObject<EditorProps['placeholder']>;
@@ -191,7 +222,11 @@ export function useEditorInstance({
   longPress: ReturnType<typeof createLongPressGuard>;
   onUpdate: ReturnType<typeof useDebouncedMarkdownSave>['onUpdate'];
   onFocusChange: EditorProps['onFocusChange'];
+  collab?: EditorProps['collab'];
 }) {
+  const showLinks = useContext(ShowLinksContext)?.value ?? true;
+  const showLinksRef = useRef(showLinks);
+  showLinksRef.current = showLinks;
   // VITE_PERF span over editor creation - the markdown parse happens
   // synchronously inside the first useEditor render; later renders
   // reuse the instance and the span reads ~0.
@@ -233,6 +268,8 @@ export function useEditorInstance({
         orderedList: false,
         // Footnotes brings a document with room for its section after the body.
         document: false,
+        // Live Yjs Collaboration owns collaborative undo/redo in Shared Spaces.
+        ...(collab ? { undoRedo: false } : {}),
         // Drop indicator for dragged text and files. The library default is a
         // 1px BLACK bar, which is the same "where is it going to land" problem
         // the gap cursor had in dark and sepia - invisible against the surface
@@ -250,11 +287,11 @@ export function useEditorInstance({
       // TextStyleMarkdown must come before Color: Color sets the `color`
       // attribute on the textStyle mark, so that mark has to exist first.
       TextStyleMarkdown,
-      Color.configure({ types: ['textStyle'] }),
+      TextStyleColor,
       // Both hang off the textStyle mark above and are serialized by
       // textStyleCss - see the warning there before adding a third.
-      FontSize,
-      FontFamily,
+      TextStyleFontSize,
+      TextStyleFontFamily,
       Placeholder.configure({
         placeholder: ({ node }) =>
           node.type.name !== 'codeBlock'
@@ -291,6 +328,7 @@ export function useEditorInstance({
         // app with the web page (WKWebView merely swallows the call).
         openOnClick: false,
         autolink: true,
+        shouldAutoLink,
         linkOnPaste: true,
         // protocols omitted - http, https, mailto are defaults.
         // Passing them explicitly triggers linkifyjs "already initialized"
@@ -301,6 +339,8 @@ export function useEditorInstance({
           class: 'text-accent hover:text-accent-hover cursor-pointer',
         },
       }),
+      // Before LinkModifierOpen so clicking a link while armed paints it instead of opening it.
+      FormatPainter,
       LinkModifierOpen,
       SelfLinkTyping,
       MarkdownLinkTyping,
@@ -340,6 +380,7 @@ export function useEditorInstance({
       // The paste guard on the upload itself rides on the same flag:
       EncryptedImage.configure({ plaintextOnly: !!hideEncryptedMedia, getNoteTitle: () => noteTitleRef.current, onEditLink: askForLink }),
       EncryptedAttachment.configure({
+        plaintextOnly: !!hideEncryptedMedia,
         onRename: (name: string) => {
           // A note whose name lives in its title as well holds exactly one
           // file: that is how the Files pillar creates it. A note holding
@@ -367,6 +408,7 @@ export function useEditorInstance({
         onPickTemplate: (templateId, range) => onPickSlashTemplateRef.current?.(templateId, range),
       })]),
       // :icon[name] / :logo[slug] - an icon or logo in the text (Insert > Icons & logos).
+      InlineBadge,
       InlineIcon,
       // :remind[YYYY-MM-DD HH:MM ...] - per-checkbox reminder and repeat chip.
       TaskReminderNode.configure({
@@ -389,6 +431,8 @@ export function useEditorInstance({
       TrailingParagraph,
       PlainEscape,
       FocusClickCaret,
+      KeyboardCaretScroll,
+      NativeDelete,
       MediaGapCleaner,
       NbspParagraphCleaner,
       MixedListSplitter,
@@ -445,7 +489,7 @@ export function useEditorInstance({
       LazyInvisibleCharacters.configure({ visible: invisibles, builders: invisibleCharacterBuilders(), injectCSS: false }),
       // Website icons on links. Decorations only, and only for icons that
       // actually downloaded - see editorFavicons.
-      FaviconChips,
+      FaviconChips.configure({ linksVisible: () => showLinksRef.current }),
       // A list, quote, callout or the footnotes read the way their own text
       // does, so the bullets, numbers and checkboxes sit on that side.
       // Decorations only - see editorDirection.
@@ -459,17 +503,19 @@ export function useEditorInstance({
         transformPastedText: true,
         transformCopiedText: true,
       }),
+      ...(collab ? collab.extensions : []),
     ],
     // A cached parsed doc skips the markdown parse entirely - the
     // JSON was produced from THIS exact body string by a previous mount,
     // so the two forms are interchangeable. The markdown branch keeps the
     // load half of the round-trip sandwich (collapseMediaGaps +
-    // fixEmptyTaskItems) byte-identical to before.
-    content: cachedDoc ?? collapseMediaGaps(fixEmptyTaskItems(value)),
+    // fixEmptyTaskItems) byte-identical to before. In Shared Spaces, Yjs
+    // Collaboration owns the document state so `content` stays omitted.
+    content: collab ? undefined : (cachedDoc ?? collapseMediaGaps(fixEmptyTaskItems(value))),
     onCreate: ({ editor: created }) => {
       // Populate the cache on a miss so the NEXT open of this big note
       // mounts from JSON. On a hit there is nothing new to write.
-      if (!cachedDoc && noteId && value.length >= DOC_CACHE_MIN_BYTES) {
+      if (!collab && !cachedDoc && noteId && value.length >= DOC_CACHE_MIN_BYTES) {
         void writeDocCache(noteId, value, created.getJSON());
       }
     },
@@ -655,5 +701,9 @@ export function useEditorInstance({
     onBlur: () => onFocusChange?.(false),
   });
   endEditorCreate();
+  useLayoutEffect(() => {
+    if (!editor || editor.isDestroyed) return;
+    setLinkVisibility(editor, showLinks);
+  }, [editor, showLinks]);
   return editor;
 }

@@ -19,6 +19,7 @@ import {
   Globe,
   Highlighter,
   Link as LinkGlyph,
+  PaintRoller,
   Scissors,
   SortAscending,
   SortDescending,
@@ -38,7 +39,8 @@ import { readColorPref } from './editorPrefs';
 import { DEFAULT_HIGHLIGHT, HIGHLIGHT_COLORS } from './editorColors';
 import { readPasteFormat } from './theme';
 import { inNativeShell } from './appShell';
-import { bindingKeyText } from './shortcutMatch';
+import { bindingKeyText, keyText } from './shortcutMatch';
+import { formatPainterMode, triggerFormatPainter } from './editor/formatPainter';
 import type { TFunction } from 'i18next';
 
 /** Room under a touch selection for the drag handles Android hangs below it. */
@@ -133,6 +135,13 @@ export function useEditorBodyMenu({
       { label: t('toolbar.highlight'), icon: <Highlighter />, checked: ed.isActive('highlight'), onSelect: toggleHighlight },
       { label: t('toolbar.inlineCode'), icon: <Code />, checked: ed.isActive('code'), onSelect: () => ed.chain().focus().toggleCode().run() },
       { label: t('editor:toolbar.addLink'), icon: <LinkGlyph />, onSelect: askForLink },
+      {
+        label: t('toolbar.formatPainter'),
+        icon: <PaintRoller />,
+        shortcut: keyText('formatPainter'),
+        checked: formatPainterMode(ed.state) !== 'off',
+        onSelect: () => { triggerFormatPainter(ed, { fromKeyboard: true }); },
+      },
       { label: t('bodyMenu.clearFormatting'), icon: <TextTSlash />, onSelect: () => { void import('./editorClearFormatting').then((m) => m.clearFormatting(ed)); } },
     ];
     const sort = planLineSort(ed.state, activeLocale(), sinkCheckedRef.current);
@@ -183,7 +192,7 @@ export function useEditorBodyMenu({
     const touch = isTouchContextMenu(e);
     const at = ed.view.posAtCoords({ left: e.clientX, top: e.clientY });
     if (!at) return;
-    const href = linkHrefAt(ed.state, at.pos);
+    const href = e.target instanceof Element && e.target.closest('a[href]') ? linkHrefAt(ed.state, at.pos) : null;
     if (touch && !href) return;
     if (!href) {
       // Only a click inside a selection that existed before it gets the app

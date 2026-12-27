@@ -1,67 +1,19 @@
 /**
- * The background pass of a phrase change: data written before the change,
- * encrypted again under the current keys.
- *
- * After a change, data written under an earlier phrase stays under its keys
- * until something rewrites it, and until then it is protected by access
- * only. Any device that holds the current phrase runs this pass after a
- * clean sync pull, in pages, in the background:
- *
- * 1. Local data. The at-rest sweep re-seals every local row, stash slot and
- *    the sealed settings cache of an earlier epoch (localSweep.ts), and a
- *    read that needed a ring key starts it (lazy on read).
- * 2. Notes. Raw server rows of the account below the current epoch, read
- *    from the server and not from the local cache, live rows only: a
- *    tombstone holds no ciphertext and the server drops every write to it.
- *    Each row's plaintext bytes go under the current key with a fresh nonce,
- *    so the content and its length stay the same, and the row is written
- *    back only over the nonce and epoch this pass read (a compare-and-swap).
- *    A miss means another device wrote the row first: it is skipped, never
- *    overwritten. `updated_at` is not sent, so it stays; the server's
- *    `changed_at` trigger brings the row to every device's pull, where a
- *    clean copy takes the new generation like any other write (sync.ts,
- *    processBatch: an equal stamp under another nonce).
- *    A note in the person's own storage (step 3, S12) is written to a new
- *    object under the current key, create-only, before its row moves over
- *    the nonce it read (`in_storage`, no ciphertext); the old object is
- *    queued for removal, and a row the move did not land on queues the new
- *    one. A storage this device cannot reach leaves the notes for later.
- * 3. History. The same rewrite through `reencrypt_note_version` (migration
- *    0124), because note_versions has no UPDATE grant.
- * 4. Files. Storage objects last written before the change (its time plus a
- *    margin) and not overwritten since are downloaded and opened by trial,
- *    because a blob names no
- *    epoch. One that an earlier key opens is overwritten at the same path by
- *    an upsert of the same size, which the owner UPDATE policy of 0124
- *    allows. Never a delete and an insert: a crash between the two would
- *    lose the file. The pass deletes nothing: an upsert of a file deleted
- *    meanwhile creates it again, and the orphan reconcile (imageGC.ts), which
- *    checks every reference first, takes it; a removal here could take a
- *    file another device had just restored at that path. The files this
- *    device found current or rewrote are remembered for the epoch, so a
- *    later pass downloads none of them again.
- *
- * Inbox rows are not rewritten; the apps adopt and delete them through the
- * ring. The server holds the progress: a rewritten row leaves the query, so
- * a pass cut short anywhere resumes where it stopped. A miss (another
- * device edited the row) is skipped; the row is current already or comes
- * back in the next pass. The pass yields to every sync pass, stops when the
- * sign-in ends, the epoch moves or server writes pause, and waits on a
- * data-saver or low-battery hint. A server without migration 0124 (its
- * history function answers a probe as missing) gets the notes only, and the
- * account waits an hour before the next try. Once a recount finds nothing
- * left the pass records that for the account and epoch and asks no more.
+ * Old keys still open data until the background pass rewrites it.
+ * Conditional writes protect concurrent edits. Replacing files in place
+ * prevents data loss if the app crashes during upload.
  */
-import { NOTE_BIND_REQUIRED_FROM, base64ToBytes, bindStamp, bytesToBase64, checkNoteBind, decryptBlob, decryptJson, encryptBlob, encryptJson, type SupabaseClient } from '@notes/shared';
+import { base64ToBytes, bytesToBase64, decryptBlob, decryptJson, encryptBlob, encryptJson, type SupabaseClient } from '@notes/shared';
 import { db } from './db';
 import { isDemoMode } from './demo';
 import { currentKeyEpoch, epochOf, holdsEpoch, holdsEveryEpoch, isRingKey, noteKeyRingRotatedAt, openWithRingAt } from './keyRing';
 import { runAtRestSweep } from './localSweep';
-import { BlobError, blobBackend } from './blobStore';
+import { BlobError, blobBackend, wholeFileRanges } from './blobStore';
 import { isBlobDamaged } from './blobDamaged';
 import { isPhraseReplacedRefusal, reportPhraseReplaced } from './phraseReplaced';
 import { setReencryptProgress } from './reencryptProgress';
-import { NOTE_MAX_STORED_BYTES, clientBindColumn, isClientBindMissing, isNoteTooLargeError, isQuotaError } from './sync';
+import { clientBindColumn, isClientBindMissing, isNoteTooLargeError, isQuotaError } from './sync';
+import { rewrite, type ServerRow, type Table } from './reencryptRow';
 import { isSyncing } from './syncingStore';
 import { isServerWriteBlocked } from './syncPause';
 import { uploadsHeldForWifi } from './wifiOnly';
@@ -198,10 +150,14 @@ async function lowBattery(): Promise<boolean> {
   }
 }
 
+function checkPass(opts: ReencryptOptions, epoch: number) {
+  if (!opts.isCurrent() || currentKeyEpoch() !== epoch || isServerWriteBlocked() || savingData()) throw new Stop();
+}
+
 /** Wait while a sync pass runs; stop when the pass may not go on. */
 async function waitTurn(opts: ReencryptOptions, epoch: number): Promise<void> {
   for (;;) {
-    if (!opts.isCurrent() || currentKeyEpoch() !== epoch || isServerWriteBlocked() || savingData()) throw new Stop();
+    checkPass(opts, epoch);
     if (!isSyncing()) return;
     await new Promise((resolve) => setTimeout(resolve, 500));
   }
@@ -223,91 +179,6 @@ async function inTurns<T>(items: T[], work: (item: T) => Promise<void>): Promise
   };
   await Promise.all(Array.from({ length: Math.min(WRITERS, items.length) }, worker));
   if (stop !== null) throw stop;
-}
-
-/** The plaintext bytes of a server ciphertext (no associated data, as
- *  encryptNote and encryptJson write it), and the epoch whose key opened
- *  them. The same bytes under the current key have the same length. */
-function reopenRow(ciphertext: string | Uint8Array, nonce: string, key: Uint8Array, declared: number, writtenAt?: number): { value: Uint8Array; epoch: number } {
-  const n = base64ToBytes(nonce);
-  const ct = typeof ciphertext === 'string' ? base64ToBytes(ciphertext) : ciphertext;
-  const combined = new Uint8Array(n.length + ct.length);
-  combined.set(n, 0);
-  combined.set(ct, n.length);
-  return openWithRingAt('sync', key, (k) => decryptBlob(combined, k), declared, writtenAt);
-}
-
-function sealRow(plain: Uint8Array, key: Uint8Array): { ciphertext: string; nonce: string } {
-  const combined = encryptBlob(plain, key);
-  return { nonce: bytesToBase64(combined.slice(0, 24)), ciphertext: bytesToBase64(combined.slice(24)) };
-}
-
-type Table = 'notes' | 'note_versions';
-/** `changed_at`: a note's server change time. A replaced key's note changed
- *  after the phrase change is never written again under the current key,
- *  which would make it every device's (beta #205 item 2). */
-type ServerRow = {
-  id: string;
-  /** Null for a note in the person's own storage (0187), whose version is the object its nonce names. */
-  ciphertext: string | null;
-  nonce: string;
-  key_epoch?: number;
-  changed_at?: string;
-  updated_at?: string;
-  in_storage?: boolean;
-};
-
-const utf8In = new TextDecoder();
-const utf8Out = new TextEncoder();
-
-/**
- * A live note's payload with no row binding gets one as it is written again:
- * the write moves the row's server change time, and past the switch a row
- * changed with no binding is refused (`NOTE_BIND_REQUIRED_FROM`). The stamp is
- * the row's own `updated_at`, which the write keeps (the update is guarded on
- * it). A payload that has one, or a row already past the switch, is left as
- * it is.
- */
-/** A legacy note the binding would take over the ceiling, past the switch. */
-class TooLargeToBind extends Error {}
-
-function withNoteBind(plain: Uint8Array, row: ServerRow): Uint8Array {
-  if (row.updated_at === undefined) return plain;
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(utf8In.decode(plain));
-  } catch {
-    return plain;
-  }
-  if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed) || 'bind' in parsed) return plain;
-  if (checkNoteBind(undefined, { id: row.id, kind: 'note' }, row.changed_at) !== 'legacy') return plain;
-  const bind = { id: row.id.toLowerCase(), kind: 'note', at: bindStamp(row.updated_at) };
-  const bound = utf8Out.encode(JSON.stringify({ ...(parsed as Record<string, unknown>), bind }));
-  // A note the binding would take over the server's 1 MB ceiling stays as it
-  // is (a residual: payload-row-binding.md, section 13), and past the switch
-  // it is not written at all: written unbound, its new change time would
-  // have every device refuse it.
-  if (4 * Math.ceil((bound.length + 16) / 3) <= NOTE_MAX_STORED_BYTES) return bound;
-  if (NOTE_BIND_REQUIRED_FROM !== null) throw new TooLargeToBind();
-  return plain;
-}
-
-/**
- * One row, encrypted again, or why not: 'left' (its epoch's key has not
- * arrived, or no key opens it while one may still arrive) or 'damaged' (no
- * key opens it and this device holds every epoch's, so nothing can).
- */
-function rewrite(row: ServerRow, key: Uint8Array, table: Table, stored?: Uint8Array): { ciphertext: string; nonce: string } | 'left' | 'damaged' {
-  const declared = epochOf(row.key_epoch);
-  if (!holdsEpoch(declared)) return 'left';
-  try {
-    const writtenAt = row.changed_at ? Date.parse(row.changed_at) : undefined;
-    const plain = reopenRow(stored ?? row.ciphertext ?? '', row.nonce, key, declared, writtenAt).value;
-    return sealRow(table === 'notes' ? withNoteBind(plain, row) : plain, key);
-  } catch (err) {
-    if (err instanceof TooLargeToBind) return 'left';
-    return holdsEveryEpoch() ? 'damaged' : 'left';
-  }
 }
 
 async function countBelow(opts: ReencryptOptions, table: Table, epoch: number): Promise<number> {
@@ -390,12 +261,42 @@ function notWritten(t: Tally, table: Table, why: 'left' | 'damaged'): void {
   else t.damaged[table]++;
 }
 
+// The server can point at the new version only after a create-only put (S12).
+async function rewriteStored(
+  row: ServerRow,
+  key: Uint8Array,
+  table: Table,
+  objects: import('./ownStorageObjects').ObjectStore | null,
+  step3: typeof import('./ownStorageNotes') | null,
+  breaker: StorageBreaker,
+): Promise<ReturnType<typeof rewrite>> {
+  if (breaker.down && !row.ciphertext) return 'left';
+  const objectOf = table === 'notes' ? step3?.versionObject : step3?.historyObject;
+  const object = objectOf?.(row.id, row.nonce);
+  const readStored = object && objects && !breaker.down
+    ? await breaker.call(() => objects.get(object)).catch(() => null)
+    : null;
+  // During the copy week the row still holds the same version (S8).
+  const bytes = readStored ?? (row.ciphertext ? base64ToBytes(row.ciphertext) : null);
+  if (!bytes) return 'left';
+  const next = rewrite(row, key, table, bytes);
+  if (next === 'left' || next === 'damaged') return next;
+  if (objectOf && objects) {
+    const target = objectOf(row.id, next.nonce);
+    const put = target && !breaker.down
+      ? await breaker.call(() => objects.put(target, base64ToBytes(next.ciphertext))).catch(() => null)
+      : null;
+    if (put !== 'created') return 'left';
+  }
+  return next;
+}
+
 async function rewriteNotes(
   opts: ReencryptOptions,
   epoch: number,
   t: Tally,
   at: import('./ownStorageUse').NotesStore | null,
-  breaker: StorageBreaker | null,
+  breaker: StorageBreaker,
 ): Promise<void> {
   if (at?.where === 'unreachable') {
     t.left++;
@@ -419,7 +320,7 @@ async function rewritePages(
   objects: import('./ownStorageObjects').ObjectStore | null,
   step3: typeof import('./ownStorageNotes') | null,
   unnamed: string[],
-  breaker: StorageBreaker | null,
+  breaker: StorageBreaker,
 ): Promise<void> {
   let after: { changedAt: string; id: string } | null = null;
   for (;;) {
@@ -436,39 +337,11 @@ async function rewritePages(
       const key = liveKey(opts.syncKey);
       if (!key) throw new Stop();
       try {
-        // Step 3: a stored version is read from the storage, and its next one
-        // put there first under its own name (S12); one the storage does not
-        // hold or take waits for a later pass.
-        let stored: Uint8Array | undefined;
-        if (row.in_storage === true) {
-          if (breaker?.down && !row.ciphertext) {
-            t.left++;
-            return;
-          }
-          const object = step3?.versionObject(row.id, row.nonce) ?? null;
-          // In our copy's week, our ciphertext of the same version stands in.
-          const readStored = object && objects && !breaker?.down
-            ? await (breaker ? breaker.call(() => objects.get(object)) : objects.get(object)).catch(() => null)
-            : null;
-          const bytes = readStored ?? (row.ciphertext ? base64ToBytes(row.ciphertext) : null);
-          if (!bytes) {
-            t.left++;
-            return;
-          }
-          stored = bytes;
-        }
-        const next = rewrite(row, key, 'notes', stored);
+        const stored = row.in_storage === true;
+        const next = stored
+          ? await rewriteStored(row, key, 'notes', objects, step3, breaker)
+          : rewrite(row, key, 'notes');
         if (next === 'left' || next === 'damaged') return notWritten(t, 'notes', next);
-        if (stored && step3 && objects) {
-          const object = step3.versionObject(row.id, next.nonce);
-          const put = object && !breaker?.down
-            ? await (breaker ? breaker.call(() => objects.put(object, base64ToBytes(next.ciphertext))) : objects.put(object, base64ToBytes(next.ciphertext))).catch(() => null)
-            : null;
-          if (put !== 'created') {
-            t.left++;
-            return;
-          }
-        }
         let write = opts.supabase
           .from('notes')
           .update({ ...(stored ? { nonce: next.nonce, in_storage: true } : next), key_epoch: epoch, ...clientBindColumn() })
@@ -531,7 +404,7 @@ async function rewriteVersions(
   epoch: number,
   t: Tally,
   at: import('./ownStorageUse').NotesStore | null,
-  breaker: StorageBreaker | null,
+  breaker: StorageBreaker,
 ): Promise<boolean> {
   // Step 3: unreachable storage leaves stored history for a later pass without
   // returning false (which would trigger the 1-hour doorsMissing backoff).
@@ -555,36 +428,11 @@ async function rewriteVersions(
         const key = liveKey(opts.syncKey);
         if (!key) throw new Stop();
         try {
-          let stored: Uint8Array | undefined;
-          if (row.in_storage === true) {
-            if (breaker?.down && !row.ciphertext) {
-              t.left++;
-              return;
-            }
-            const object = step3?.historyObject(row.id, row.nonce) ?? null;
-            // S8 copy-week fallback: read row.ciphertext when h/ object is missing.
-            const readStored = object && objects && !breaker?.down
-              ? await (breaker ? breaker.call(() => objects.get(object)) : objects.get(object)).catch(() => null)
-              : null;
-            const bytes = readStored ?? (row.ciphertext ? base64ToBytes(row.ciphertext) : null);
-            if (!bytes) {
-              t.left++;
-              return;
-            }
-            stored = bytes;
-          }
-          const next = rewrite(row, key, 'note_versions', stored);
+          const stored = row.in_storage === true;
+          const next = stored
+            ? await rewriteStored(row, key, 'note_versions', objects, step3, breaker)
+            : rewrite(row, key, 'note_versions');
           if (next === 'left' || next === 'damaged') return notWritten(t, 'note_versions', next);
-          if (stored && step3 && objects) {
-            const object = step3.historyObject(row.id, next.nonce);
-            const put = object && !breaker?.down
-              ? await (breaker ? breaker.call(() => objects.put(object, base64ToBytes(next.ciphertext))) : objects.put(object, base64ToBytes(next.ciphertext))).catch(() => null)
-              : null;
-            if (put !== 'created') {
-              t.left++;
-              return;
-            }
-          }
           const { data, error, status } = await opts.supabase.rpc('reencrypt_note_version', {
             p_id: row.id,
             p_expected_nonce: row.nonce,
@@ -716,7 +564,10 @@ async function rewriteFiles(opts: ReencryptOptions, epoch: number, files: Candid
               const trailer = tryParseChunkedTrailer(last80, tail.total);
               if (trailer) {
                 try {
-                  const res = await reencryptFormat2Object(file.name, trailer, new Uint8Array(last80), key, backend);
+                  const source = tail.whole ? wholeFileRanges(backend, file.name, tail.bytes, tail.total) : backend;
+                  const res = await reencryptFormat2Object(file.name, trailer, new Uint8Array(last80), key, source, {
+                    beforeSend: () => checkPass(opts, epoch),
+                  });
                   if (res === 'rewritten') {
                     t.tried++;
                     t.files++;
@@ -809,7 +660,7 @@ async function rewriteSettings(
   epoch: number,
   t: Tally,
   at: import('./ownStorageUse').NotesStore | null,
-  breaker: StorageBreaker | null,
+  breaker: StorageBreaker,
 ): Promise<void> {
   if (at?.where === 'storage') {
     await waitTurn(opts, epoch);
@@ -859,8 +710,8 @@ async function rewriteSettings(
       }
       const step3 = await import('./ownStorageNotes');
       const oldObj = step3.settingsObject(ptr.nonce);
-      const bytes = oldObj && !breaker?.down
-        ? await (breaker ? breaker.call(() => at.objects.get(oldObj)) : at.objects.get(oldObj)).catch(() => null)
+      const bytes = oldObj && !breaker.down
+        ? await breaker.call(() => at.objects.get(oldObj)).catch(() => null)
         : null;
       if (!bytes) {
         t.left++;
@@ -876,8 +727,8 @@ async function rewriteSettings(
       const nextObjEnc = encryptJson(objPlain, key);
       const nextObjNonce = bytesToBase64(nextObjEnc.nonce);
       const nextObj = step3.settingsObject(nextObjNonce);
-      const put = nextObj && !breaker?.down
-        ? await (breaker ? breaker.call(() => at.objects.put(nextObj, nextObjEnc.ciphertext)) : at.objects.put(nextObj, nextObjEnc.ciphertext)).catch(() => null)
+      const put = nextObj && !breaker.down
+        ? await breaker.call(() => at.objects.put(nextObj, nextObjEnc.ciphertext)).catch(() => null)
         : null;
       if (put !== 'created') {
         t.left++;

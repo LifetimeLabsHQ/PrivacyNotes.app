@@ -5,7 +5,7 @@
 import { useTranslation } from 'react-i18next';
 import { Download, SlidersHorizontal, FileText, FolderOpen } from '../icons';
 import { Button, ButtonRow, SETTINGS_BTN_PRIMARY, TerminalBlock } from '../ui';
-import { marketingHomeHref } from '../siteLinks';
+import { downloadsHref } from '../siteLinks';
 import { detectPlatform } from '../devices';
 import { MarkdownPitch } from './MarkdownExplainer';
 import { BRAVE_FLAG_NAME, BRAVE_FLAG_URL, type markdownSupport } from './capability';
@@ -57,7 +57,7 @@ export function MarkdownEmptyState({
             {t('markdown.braveSteps', { flag: BRAVE_FLAG_NAME })}
           </p>
           <a
-            href={`${marketingHomeHref()}#downloads`}
+            href={downloadsHref()}
             target="_blank"
             rel="noreferrer"
             className="text-compact text-pn-muted underline underline-offset-2 hover:text-pn transition mt-1"
@@ -85,7 +85,7 @@ export function MarkdownEmptyState({
           {/* Uses `marketingHomeHref()` so the link carries the active locale slug
               rather than hitting the bare apex (which boots the app when signed in). */}
           <a
-            href={`${marketingHomeHref()}#downloads`}
+            href={downloadsHref()}
             target="_blank"
             rel="noreferrer"
             className={`${SETTINGS_BTN_PRIMARY} mt-1`}

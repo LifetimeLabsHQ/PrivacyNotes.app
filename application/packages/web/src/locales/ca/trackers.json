@@ -198,7 +198,7 @@
     "addTakenTime": "Afegeix l'hora de la presa de {{name}}",
     "skipWhy": "Per què?",
     "reasons": {
-      "forgot": "M'he oblidat",
+      "forgot": "Me n'he oblidat",
       "ranOut": "Se m'ha acabat",
       "sideEffects": "Efectes secundaris",
       "doctor": "Consell del metge",
@@ -312,8 +312,8 @@
     },
     "supplyRunsOut_one": "En queda {{count}}, s'acabarà cap al {{date}}. Introdueix una xifra nova després de reposar.",
     "supplyLeft_one": "En queda {{count}}. Introdueix una xifra nova després de reposar.",
-    "lowSupplyOn_one": "{{name}}: queda uns {{count}} dia, s'acabarà cap al {{date}}",
-    "lowSupply_one": "{{name}}: queda uns {{count}} dia"
+    "lowSupplyOn_one": "{{name}}: queda aproximadament {{count}} dia, s'acabarà cap al {{date}}",
+    "lowSupply_one": "{{name}}: queda aproximadament {{count}} dia"
   },
   "custom": {
     "yes": "Sí",
@@ -490,7 +490,7 @@
     "titleAndroid": "Health Connect",
     "searchLabel": "Apple Health i Health Connect",
     "toggleLabel": "Sincronitza les dades de salut automàticament",
-    "toggleHelp": "Es llegeix en aquest dispositiu i es xifra al teu diari. Les entrades manuals no se sobreescriuen mai. Suprimir una lectura a l'app de salut no l'esborra del diari; esborra el valor d'aquell dia al seguiment.",
+    "toggleHelp": "Es llegeix en aquest dispositiu i es xifra al teu diari. Si tornes a escriure l'últim valor sincronitzat, la sincronització el pot tornar a actualitzar. Els valors diferents i els camps esborrats es queden tal com els vas deixar. Per eliminar una lectura, esborra també el seguiment d'aquell dia al teu diari.",
     "metricsHelp": "Tria què vols llegir del telèfon. Activar una mètrica també n'activa el seguiment.",
     "importHeading": "Importa dies anteriors",
     "preset90d": "90 dies",
@@ -502,14 +502,14 @@
     "progressLabel": "Progrés de la importació de l'historial de salut",
     "lastSynced": "Última sincronització {{time}}",
     "neverSynced": "Encara sense sincronitzar",
-    "updatedSummary_other": "S'han actualitzat {{count}} dies. Les entrades manuals s'han conservat.",
+    "updatedSummary_other": "S'han actualitzat {{count}} dies.",
     "upToDate": "Les dades de salut ja estan al dia.",
     "noNewData": "No s'han trobat dades de salut noves en aquest interval.",
     "noDataIos": "No s'ha retornat cap dada de salut. Si tens lectures a Apple Health, comprova que PrivacyNotes tingui permís per llegir-les.",
     "keptSummary": "S'han trobat dades de salut, però el diari s'ha deixat tal com estava.",
     "takeOverLabel": "Actualitza els dies sincronitzats per un altre dispositiu o una instal·lació anterior",
-    "takeOverBody_other": "{{count}} dies encara mostren valors que va sincronitzar un altre dispositiu o una instal·lació anterior, i ara {{source}} en té de diferents. Aquest dispositiu se'n farà càrrec i els mantindrà al dia. Els valors que vas escriure o esborrar no es toquen. Fes-ho només quan l'altre dispositiu ja no sincronitzi dades de salut.",
-    "takeOverBody_one": "{{count}} dia encara mostra un valor que va sincronitzar un altre dispositiu o una instal·lació anterior, i ara {{source}} en té un de diferent. Aquest dispositiu se'n farà càrrec i el mantindrà al dia. Els valors que vas escriure o esborrar no es toquen. Fes-ho només quan l'altre dispositiu ja no sincronitzi dades de salut.",
+    "takeOverBody_other": "{{count}} dies encara mostren valors que va sincronitzar un altre dispositiu o una instal·lació anterior, i ara {{source}} en té de diferents. Aquest dispositiu se'n farà càrrec i els mantindrà al dia. Tornar a escriure l'últim valor sincronitzat permet que aquest dispositiu l'actualitzi. Els valors diferents i els camps esborrats es queden tal com els vas deixar. Fes-ho només quan l'altre dispositiu ja no sincronitzi dades de salut.",
+    "takeOverBody_one": "{{count}} dia encara mostra un valor que va sincronitzar un altre dispositiu o una instal·lació anterior, i ara {{source}} en té un de diferent. Aquest dispositiu se'n farà càrrec i el mantindrà al dia. Tornar a escriure l'últim valor sincronitzat permet que aquest dispositiu l'actualitzi. Els valors diferents i els camps esborrats es queden tal com els vas deixar. Fes-ho només quan l'altre dispositiu ja no sincronitzi dades de salut.",
     "quotaStopped": "S'han deixat de crear dies antics per deixar marge sota el límit de notes.",
     "pausedBackground": "Importació en pausa en segon pla. Toca Importa l'historial per continuar.",
     "pausedRateLimit": "Sincronització en pausa pel límit de peticions. Torna-ho a provar d'aquí a un moment.",
@@ -528,7 +528,7 @@
     "errorDenied": "No s'ha concedit el permís. Obre la configuració de salut per permetre l'accés.",
     "errorGeneric": "Ara mateix no s'han pogut llegir les dades de salut. Torna-ho a provar d'aquí a un moment.",
     "rationaleTitle": "Health Connect i PrivacyNotes",
-    "rationaleBody": "PrivacyNotes només llegeix les mètriques de salut que actives explícitament (com ara passos, son, freqüència cardíaca en repòs, pressió arterial, pes, aigua, cafeïna o exercici) per omplir els seguiments del teu diari.\n\nLes teves dades de salut es llegeixen i es xifren al teu dispositiu. PrivacyNotes no escriu mai a Health Connect, no ven ni comparteix mai dades de salut i no les fa servir mai per a publicitat.",
-    "updatedSummary_one": "S'ha actualitzat 1 dia. Les entrades manuals s'han conservat."
+    "rationaleBody": "PrivacyNotes només llegeix les mètriques de salut que actives explícitament (com ara passos, son, freqüència cardíaca en repòs, VFC, pressió arterial, oxigen en sang, freqüència respiratòria, glucosa en sang, pes, greix corporal, aigua, cafeïna, atenció plena o exercici) per omplir els seguiments del teu diari.\n\nLes teves dades de salut es llegeixen i es xifren al teu dispositiu. PrivacyNotes no escriu mai a Health Connect, no ven ni comparteix mai dades de salut i no les fa servir mai per a publicitat.",
+    "updatedSummary_one": "S'ha actualitzat 1 dia."
   }
 }

@@ -22,11 +22,12 @@ import {
   PAIRING_SECRET_BYTES,
   splitLoginsKey,
 } from '@notes/shared/extension';
-import { createPairingRow, loadExtensionState, rekeyLogins, ExtensionCallError } from './extensionApi';
+import { pairingActor, createPairingRow, loadExtensionState, rekeyLogins, ExtensionCallError } from './extensionApi';
 import { withoutEntries, type ExtensionKeys } from './extensionKeys';
 import { loginsKeyFor, withBrowserHalf, withLoginsKey, withSender } from './extensionKeyring';
 import { resetExtensionSync } from './extensionSync';
 import { currentKeyEpoch } from './keyRing';
+import { isServerWriteBlocked } from './syncPause';
 import { settingsKeyEpoch } from './userSettings';
 
 export interface PairingInput {
@@ -87,6 +88,8 @@ async function orForget<T>(input: PairingInput, signed: SignedPart | null, work:
 /** The code to show, valid once and for 10 minutes. Throws an
  *  ExtensionCallError with the server's code when the server refused. */
 export async function makePairingCode(input: PairingInput): Promise<string> {
+  // Refuse all pairing writes (including clips-only and CLI) while blocked (extensionPairing.test.ts).
+  if (isServerWriteBlocked()) throw new ExtensionCallError('blocked');
   // If this device just adopted a newer phrase and has not run its first
   // settings pass yet, finish adoption before writing any new extension keys
   // so syncUserSettings does not strip them alongside the old epoch's keys.
@@ -101,6 +104,7 @@ export async function makePairingCode(input: PairingInput): Promise<string> {
 
 async function makeCode(input: PairingInput, tokenId: string, signed: SignedPart | null): Promise<string> {
   const { supabase, pubkey, contentKey } = input;
+  const actor = pairingActor(pubkey, input.phrase);
   const inboxPublic = deriveInboxKeyPair(phraseToSeed(input.phrase)).publicKey;
   const secret = crypto.getRandomValues(new Uint8Array(PAIRING_SECRET_BYTES));
 
@@ -116,7 +120,7 @@ async function makeCode(input: PairingInput, tokenId: string, signed: SignedPart
       secretHash: hashHex(secret), tokenId, clips: input.client === 'cli' ? true : input.clips, logins: false,
       ...(input.client === 'cli' ? { client: 'cli' as const } : {}),
       ...(signed ? { kem: signed.kem } : {}),
-    });
+    }, actor);
     resetExtensionSync();
     return encodePairingCode({ secret, inboxPublic, kext: null, ...(signed ? { signed: signed.code } : {}) });
   }
@@ -135,7 +139,7 @@ async function makeCode(input: PairingInput, tokenId: string, signed: SignedPart
     // device that never sent its settings. With no extension left on it,
     // the key is released and a new one made; otherwise its owner has it.
     if (state.extensions.some((e) => e.logins)) throw new ExtensionCallError('key_elsewhere');
-    await rekeyLogins(supabase, tag, null, {});
+    await rekeyLogins(supabase, tag, null, {}, actor);
     tag = null;
   }
   if (!tag || !p) {
@@ -160,7 +164,7 @@ async function makeCode(input: PairingInput, tokenId: string, signed: SignedPart
   await createPairingRow(supabase, {
     secretHash: hashHex(secret), tokenId, clips: input.clips, logins: true, ksrv: bytesToBase64(ksrv), keyTag,
     ...(signed ? { kem: signed.kem } : {}),
-  });
+  }, actor);
   resetExtensionSync();
   return encodePairingCode({ secret, inboxPublic, kext, ...(signed ? { signed: signed.code } : {}) });
 }

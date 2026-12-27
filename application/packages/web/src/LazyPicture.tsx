@@ -1,3 +1,4 @@
+import { useMediaRevision } from './mediaWipe';
 import { useEffect, useRef, useState } from 'react';
 import { cachedPdfCover, loadPdfCover } from './EncryptedAttachment';
 import { loadPictureUrl } from './mediaUrls';
@@ -10,6 +11,7 @@ import { useNearScreen } from './useNearScreen';
  * `object-position`; `bare` drops the gray placeholder (a note's cover in a list row).
  */
 export function LazyPicture({ src, position, bare = false }: { src: string; position?: string; bare?: boolean }) {
+  const revision = useMediaRevision();
   const [url, setUrl] = useState<string | null>(null);
   const ref = useRef<HTMLSpanElement>(null);
   const near = useNearScreen(ref);
@@ -21,7 +23,7 @@ export function LazyPicture({ src, position, bare = false }: { src: string; posi
       if (!cancelled) setUrl(u);
     });
     return () => { cancelled = true; };
-  }, [near, src]);
+  }, [near, src, revision]);
 
   return (
     <span ref={ref} className={`absolute inset-0 block${bare ? '' : ' bg-pn/10'}`}>
@@ -38,16 +40,17 @@ export function LazyPicture({ src, position, bare = false }: { src: string; posi
  * screen. A PDF that cannot be drawn leaves the tile blank under its name.
  */
 export function LazyPdfCover({ uuid }: { uuid: string }) {
+  const revision = useMediaRevision();
   const [url, setUrl] = useState<string | null>(() => cachedPdfCover(uuid)?.url ?? null);
   const ref = useRef<HTMLSpanElement>(null);
-  const near = useNearScreen(ref, url === null);
+  const near = useNearScreen(ref, !url || cachedPdfCover(uuid)?.url !== url);
 
   useEffect(() => {
-    if (!near || url) return;
+    if (!near || (url && cachedPdfCover(uuid)?.url === url)) return;
     let cancelled = false;
     loadPdfCover(uuid).then((cover) => { if (!cancelled) setUrl(cover.url); }, () => {});
     return () => { cancelled = true; };
-  }, [near, url, uuid]);
+  }, [near, url, uuid, revision]);
 
   return (
     <span ref={ref} className="absolute inset-0 block bg-pn/10">

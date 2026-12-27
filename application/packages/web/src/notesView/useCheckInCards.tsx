@@ -36,10 +36,11 @@ export function useCheckInCards(args: {
   gatedIdsKey: string;
   listedNotes: LocalNote[];
   checkInUnits: { weightUnit: "kg" | "lb"; waterUnit: "glasses" | "l" | "oz"; caffeineUnit: "cups" | "mg"; bloodGlucoseUnit: "mgdL" | "mmolL"; };
+  trackersVisible: boolean;
 }) {
   const {
     shell, focusList, checkInBag, userSettings, selectionMode, gridMode, checkInCardList, isNoteLocked, auth, ctxMenu,
-    checkInEntryOn, bind, openStatistics, openCalendarItem, gatedIdsKey, listedNotes, checkInUnits,
+    checkInEntryOn, bind, openStatistics, openCalendarItem, gatedIdsKey, listedNotes, checkInUnits, trackersVisible,
   } = args;
   const { view, search, selectedTag, selectedFolder, setShowUpgrade, calendarTrackers, calendarWellness } = shell;
   const { listFocus, focusEngine } = focusList;
@@ -52,7 +53,7 @@ export function useCheckInCards(args: {
   // The check-in card: Journals, and All while Journals is shown there (the
   // one switch is the card's; All follows its Journals row), never over a
   // search, a selection, a tag or folder filter, or Trash.
-  const cardPlace = view === 'journal' || (view === 'home' && isShownInAll(userSettings, 'journal'));
+  const cardPlace = trackersVisible && (view === 'journal' || (view === 'home' && isShownInAll(userSettings, 'journal')));
   // A tracker in focus narrows Journals like a tag does, so the cards step aside.
   const listPlain = !search.trim() && !selectionMode && !selectedTag && !selectedFolder && !listFocus;
   const cardsFit = cardPlace && listPlain;
@@ -60,7 +61,7 @@ export function useCheckInCards(args: {
   // only while the medication tracker is on and a medication is set up. The
   // card itself stays away on a day that asks about none. A reminder, not an
   // entry: All shows it even while Journals is hidden from All.
-  const medicationPlace = view === 'journal' || view === 'home';
+  const medicationPlace = trackersVisible && (view === 'journal' || view === 'home');
   const medicationCardOn = useMedicationCardShown();
   const medicationSetUp = userSettings.trackerSettings.activeBuiltins.includes('medication')
     && activeMedications(userSettings.medications).length > 0;
@@ -107,7 +108,7 @@ export function useCheckInCards(args: {
   /** The trackers and single calm wellness mark Calendar shows on its days,
    *  plus inline day editing directly inside the day popover. */
   const calendarTrackersProp = useMemo(() => {
-    if (!focusEngine || view !== 'calendar') return null;
+    if (!trackersVisible || !focusEngine || view !== 'calendar') return null;
     const shownIds = calendarTrackers.filter((id) => focusEngine.byId(id));
     return {
       choices: focusEngine.choices.map((c) => ({ id: c.d.id, d: c.d, name: focusEngine.name(c.d), stopped: c.stopped })),
@@ -138,10 +139,11 @@ export function useCheckInCards(args: {
       },
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- handlers read refs/latest state
-  }, [focusEngine, view, calendarTrackers, calendarWellness, checkInEntryOn, gatedIdsKey, userSettings.trackerSettings, userSettings.medications, userSettings.factors, auth.isPro]);
+  }, [trackersVisible, focusEngine, view, calendarTrackers, calendarWellness, checkInEntryOn, gatedIdsKey, userSettings.trackerSettings, userSettings.medications, userSettings.factors, auth.isPro]);
 
   /** One-line wellness summary for a tapped day in the Journals mini-calendar. */
   const journalDayWellness = useCallback((day: string) => {
+    if (!trackersVisible) return null;
     const entry = checkInEntry(listedNotes, day);
     if (!entry || isNoteLocked(entry)) return null;
     const data = entry.trackers as JournalTrackerData | undefined;
@@ -149,7 +151,7 @@ export function useCheckInCards(args: {
     const summary = checkInSummary(data ?? {}, checkInUnits);
     return summary.text ? { ...summary, entryId: entry.id } : null;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- gatedIdsKey tracks lock state
-  }, [listedNotes, gatedIdsKey, checkInUnits]);
+  }, [trackersVisible, listedNotes, gatedIdsKey, checkInUnits]);
   return {
     checkInCardOn, cardPlace, medicationPlace, medicationCardOn, medicationSetUp, medicationCard, checkInCard, calendarTrackersProp,
     journalDayWellness,

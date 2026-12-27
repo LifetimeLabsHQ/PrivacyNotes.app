@@ -1,11 +1,15 @@
+import { documentScheduleKey } from '../../scheduleText';
 import { canSaveIdentityAsContact } from '../../identityBody';
-import type { Dispatch, RefObject, SetStateAction } from 'react';
+import { useLayoutEffect, type Dispatch, type RefObject, type SetStateAction } from 'react';
+import { useIsPhoneLayout } from '../../useIsMobile';
 import { X, ArrowLeft, ArrowRight, ArrowCounterClockwise, Trash, DotsThreeOutlineVertical, MarkdownLogo, Hash, FrameCorners, CalendarDots, Repeat } from '../../icons';
 import { NoteOptionsMenu, type NoteOptionsView } from '../../NoteOptionsMenu';
-import type { traitsOf } from '../../noteTypes';
-import type { NoteOwnColor } from '../../itemStyles';
+import { canEditCreatedAt, type traitsOf } from '../../noteTypes';
 import type { TaskPriority } from '../../taskPrioritySyntax';
 import { parseLinkBody, linkDomain } from '../../linkBody';
+import { storedVaultKeys } from '../../vaultBody';
+import { customPresetById } from '../../customPresets';
+import { parseCustomBody } from '../../customBody';
 import { HoverLabel } from '../../HoverLabel';
 import { setNoteSpellcheck, type useTheme } from '../../theme';
 import { TITLE_MAX_LENGTH, type useEditorSession } from '../../useNoteEditing';
@@ -34,6 +38,32 @@ import type { useTagRow } from './useTagRow';
 import type { usePaneActions } from './usePaneActions';
 import type { TFunction } from 'i18next';
 
+export function useTitleWrap(args: Pick<NoteEditorPaneProps, 'selected' | 'titleFocused'>
+  & Pick<NoteEditorPaneProps['paneRefs'], 'titleInputRef'>) {
+  const { titleInputRef, titleFocused, selected } = args;
+  const title = selected.title;
+  const phoneLayout = useIsPhoneLayout();
+  const wrapTitle = phoneLayout && titleFocused && !!title;
+  useLayoutEffect(() => {
+    const field = titleInputRef.current;
+    if (!field || !wrapTitle) return;
+    const fit = () => {
+      const top = field.scrollTop;
+      field.style.height = 'auto';
+      field.style.height = `${field.scrollHeight}px`;
+      // WebKit can leave the last line off screen after a paste or a resize.
+      field.scrollTop = field.selectionStart === field.value.length ? field.scrollHeight : top;
+    };
+    fit();
+    window.addEventListener('resize', fit);
+    return () => {
+      window.removeEventListener('resize', fit);
+      field.style.height = '';
+    };
+  }, [wrapTitle, titleInputRef, title]);
+  return { wrapTitle, phoneLayout };
+}
+
 /**
  * The editor header: back and close, the title field, the quick actions, Share, the calendar door, the zen
  * controls and the "..." menu. What a locked item shows here is decided by the names the pane hands over
@@ -54,7 +84,7 @@ export function renderPaneHeader(args: Pick<NoteEditorPaneProps['paneRefs'],
   >
   & Pick<NoteEditorPaneProps['layout'], 'gridMode' | 'mobileTabIndex' | 'isMobile'>
   & Pick<NoteEditorPaneProps['headerNav'],
-    'headerCompact' | 'onHistoryStep' | 'canGoBack' | 'canGoForward' | 'quickActionsTier' | 'headerShowCalendar'
+    'headerCompact' | 'history' | 'quickActionsTier' | 'headerShowCalendar'
   >
   & Pick<NoteEditorPaneProps['editing'], 'handleTitleChange' | 'handleTitleFocus' | 'handleTitleBlur' | 'handleTrackersPatch'>
   & Pick<ReturnType<typeof useTagRow>,
@@ -68,7 +98,7 @@ export function renderPaneHeader(args: Pick<NoteEditorPaneProps['paneRefs'],
   & Pick<NoteEditorPaneProps['noteMenu'],
     'handleDuplicate' | 'handleRestore' | 'onCopyShortcut' | 'onCopyNoteLink' | 'schedule' | 'spaceMove' | 'translateNote' |
     'saveIdentityAsContact' | 'handleToggleStar' | 'handleToggleArchive' | 'requestTrash' | 'setJournalDate' | 'journalDays' |
-    'setNoteDate' | 'setNotePriority' | 'noteColor' | 'onSetNoteColor' | 'onOpenColorSettings' | 'onPickNoteIcon' |
+    'setNoteDate' | 'setNotePriority' | 'setCreatedAt' | 'noteColor' | 'onPickNoteIcon' |
     'canUncheckAllTasks' | 'handleUncheckAllTasks' | 'canDeleteCheckedTasks' | 'handleDeleteCheckedTasks' | 'canSortTasksByStatus' |
     'handleSortTasksByStatus'
   >
@@ -77,51 +107,55 @@ export function renderPaneHeader(args: Pick<NoteEditorPaneProps['paneRefs'],
     inFullScreen: boolean;
     t: TFunction<'notes', undefined>;
     props: NoteEditorPaneProps;
+    wrapTitle: boolean;
     titleLocked: boolean;
-    /** Read-only without the locked look: a Vault item in View mode. */
-    titleReadOnly: boolean;
     traits: ReturnType<typeof traitsOf>;
     contactDraftName: string;
     personaDraftName: string;
+    customDraftPreset?: string;
+    presetSlot: HTMLSpanElement | null;
     isTemplate: boolean;
     setOptionsStartView: Dispatch<SetStateAction<NoteOptionsView>>;
+    setHistoryAnchor: Dispatch<SetStateAction<HTMLButtonElement | null>>;
     share: ReturnType<typeof shareSurface>;
     pageNumbers: ReturnType<typeof readPageNumbers>;
     isCanvasLike: boolean;
     hasPhoneBar: boolean;
     drawingFullScreen: RefObject<(() => void) | null>;
+    column: string;
     markdownBody: boolean;
     session: ReturnType<typeof useEditorSession>;
     optionsStartView: NoteOptionsView;
     readOnlyText: boolean;
     canFullScreen: boolean;
+    vimMenuDoor?: { on: boolean; onToggle: () => void };
   }) {
   const {
-    inFullScreen, setHeaderRow, split, handleCloseEditor, t, gridMode, props, headerCompact, view, mobileTabIndex, onHistoryStep,
-    canGoBack, canGoForward, titleInputRef, selected, titleLocked, titleReadOnly, titleSymbolRef, userSettings, handleTitleChange, tagInputRef,
+    wrapTitle, column, inFullScreen, setHeaderRow, split, handleCloseEditor, t, gridMode, props, headerCompact, view, mobileTabIndex, history,
+    setHistoryAnchor, titleInputRef, selected, titleLocked, titleSymbolRef, userSettings, handleTitleChange, tagInputRef,
     canToggleTagRow, openTagRow, focusBody, setTitleFocused, handleTitleFocus, handleTitleBlur, handleTrackersPatch, titleLongPress, titleSpellcheck,
-    isNoteLocked, traits, contactDraftName, personaDraftName, titleFocused, zenMode, isTemplate, auth, quickActionsTier, noteGuards, handleDuplicate,
+    isNoteLocked, traits, contactDraftName, personaDraftName, customDraftPreset, presetSlot, titleFocused, zenMode, isTemplate, auth, quickActionsTier, noteGuards, handleDuplicate,
     setOptionsStartView, setShowNoteOptions, toggleTagRow, tagRowShown, handleRestore, setDeleteConfirm, share, showShareMenu,
     setShowShareMenu, noteOptionsButtonRef, exportSingleMarkdown, exportSingleHtml, exportSingleImage, exportSingleDocx, printNote, handleBurnShare,
     exportDrawing, exportCanvas, exportDoodle, theme, onCopyShortcut, onCopyNoteLink, pageNumbers, mutateSettings,
     headerShowCalendar, schedule, openScheduleAt, isCanvasLike, hasPhoneBar, drawingFullScreen, markdownBody, zenToolbar,
     setZenToolbar, contentWidth, cycleContentWidth, toolbarSwitch, toolbarVisible, isMobile, toggleToolbar, setScheduleSub,
     showNoteOptions, session, spaceMove, translateNote, saveIdentityAsContact, handleToggleStar, unarchive, handleToggleArchive,
-    onLockProtected, requestTrash, optionsStartView, convertNoteType, setJournalDate, journalDays, setNoteDate, setNotePriority,
-    scheduleSub, noteColor, onSetNoteColor, onOpenColorSettings, onPickNoteIcon, readOnlyText, addLocation, canSwitchEditorMode,
+    onLockProtected, requestTrash, optionsStartView, convertNoteType, setJournalDate, journalDays, setNoteDate, setNotePriority, setCreatedAt,
+    scheduleSub, noteColor, onPickNoteIcon, readOnlyText, addLocation, canSwitchEditorMode,
     selectedEditorMode, toggleEditorMode, canFullScreen, enterFullScreen, spellcheck, noteSpellOff, editorRef, canUncheckAllTasks,
     handleUncheckAllTasks, canDeleteCheckedTasks, handleDeleteCheckedTasks, canSortTasksByStatus, handleSortTasksByStatus,
-    setZenMode,
+    setZenMode, vimMenuDoor,
   } = args;
   return !inFullScreen && (
-    <div {...MAC_DRAG_PROPS} data-pn-dock-header className={`pn-mac-editor-head flex justify-center min-h-11 sm:min-h-14 py-1.5 [@media(hover:none)]:py-0 sm:py-0 sm:h-14 border-b border-divider shrink-0 select-none`}>
+    <div {...MAC_DRAG_PROPS} data-pn-editor-header className={`pn-mac-editor-head flex justify-center min-h-11 sm:min-h-14 py-1.5 [@media(hover:none)]:py-0 sm:py-0 md:h-14 border-b border-divider shrink-0 select-none`}>
       <div
         ref={setHeaderRow}
         // min-w-0 is load-bearing: a flex item floors at its min-content
         // width, and every icon here is shrink-0, so the row overflowed a
         // narrow pane at both ends (it is centered) and the width NotesView
         // measures was the row's own minimum, so no group ever dropped.
-        className="flex items-center gap-0.5 px-2 sm:px-6 pn-content-col min-w-0"
+        className={`flex items-center gap-0.5 px-2 sm:px-6 min-w-0 ${column}`}
         data-split={split ? '' : undefined}
       >
       <button
@@ -164,30 +198,41 @@ export function renderPaneHeader(args: Pick<NoteEditorPaneProps['paneRefs'],
           Mirrored in RTL so Back still points startward. */}
       {!headerCompact && view !== 'calendar' && (
         <div className={`shrink-0 flex items-center ${!gridMode && !props.onCloseSide ? 'md:-ms-2' : ''}`}>
-          <HoverLabel label={t('common:palette.commands.historyBack')} keys={keyText('historyBack')} position="below-start">
-            <button
-              type="button"
-              tabIndex={mobileTabIndex}
-              onClick={() => onHistoryStep(-1)}
-              disabled={!canGoBack}
-              aria-label={t('common:palette.commands.historyBack')}
-              className={HEADER_BTN_NARROW}
-            >
-              <ArrowLeft size={HEADER_ICON} className="rtl:-scale-x-100" />
-            </button>
-          </HoverLabel>
-          <HoverLabel label={t('common:palette.commands.historyForward')} keys={keyText('historyForward')} position="below-start">
-            <button
-              type="button"
-              tabIndex={mobileTabIndex}
-              onClick={() => onHistoryStep(1)}
-              disabled={!canGoForward}
-              aria-label={t('common:palette.commands.historyForward')}
-              className={HEADER_BTN_NARROW}
-            >
-              <ArrowRight size={HEADER_ICON} className="rtl:-scale-x-100" />
-            </button>
-          </HoverLabel>
+          {([-1, 1] as const).map(direction => {
+            const command = direction === -1 ? 'historyBack' : 'historyForward';
+            const enabled = direction === -1 ? history.canGoBack : history.canGoForward;
+            const label = t(`common:palette.commands.${command}`);
+            return (
+              <HoverLabel key={command} label={label} keys={keyText(command)} position="below-start">
+                <button
+                  type="button"
+                  tabIndex={mobileTabIndex}
+                  aria-label={label}
+                  aria-disabled={!enabled}
+                  aria-haspopup="dialog"
+                  onClick={() => {
+                    setHistoryAnchor(null);
+                    if (enabled) history.step(direction);
+                  }}
+                  onContextMenu={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setHistoryAnchor(e.currentTarget);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key !== 'ContextMenu' && !(e.shiftKey && e.key === 'F10')) return;
+                    e.preventDefault();
+                    setHistoryAnchor(e.currentTarget);
+                  }}
+                  className={`${HEADER_BTN_NARROW} aria-disabled:opacity-30`}
+                >
+                  {direction === -1
+                    ? <ArrowLeft size={HEADER_ICON} className="rtl:-scale-x-100" />
+                    : <ArrowRight size={HEADER_ICON} className="rtl:-scale-x-100" />}
+                </button>
+              </HoverLabel>
+            );
+          })}
           <HeaderDivider className="ms-1 me-0.5" />
         </div>
       )}
@@ -197,7 +242,7 @@ export function renderPaneHeader(args: Pick<NoteEditorPaneProps['paneRefs'],
         tabIndex={mobileTabIndex}
         value={selected.title}
         onChange={(e) => {
-          if (view === 'trash' || titleLocked || titleReadOnly) return; // Strip newlines - title is single-concept, just visually wrapping.
+          if (view === 'trash' || titleLocked) return; // Strip newlines - title is single-concept, just visually wrapping.
           let clean = e.target.value.replace(/\n/g, '');
           titleSymbolRef.current = null;
           // A typed pair such as "->" turns into its symbol. The
@@ -236,12 +281,11 @@ export function renderPaneHeader(args: Pick<NoteEditorPaneProps['paneRefs'],
           // Block plain Enter (no newlines in titles), but let Ctrl/Cmd+Enter
           // pass through so Vault forms can save from the title row.
           if (e.key === 'Enter' && !e.metaKey && !e.ctrlKey) { e.preventDefault(); return; }
-          // Tab from title → tag input (skipping the star/trash
-          // buttons so the flow is title → tags → body).
-          // A row that is not drawn opens for it, so the flow is the same
-          // on a note with nothing in its row.
+          // Skip the title actions and enter the tag row, starting at the preset when present.
           if (e.key === 'Tab' && !e.shiftKey) {
-            if (tagInputRef.current) tagInputRef.current.focus();
+            const preset = presetSlot?.querySelector('button');
+            if (preset) preset.focus();
+            else if (tagInputRef.current) tagInputRef.current.focus();
             else if (canToggleTagRow) openTagRow();
             else if (!focusBody()) return;
             e.preventDefault();
@@ -249,9 +293,8 @@ export function renderPaneHeader(args: Pick<NoteEditorPaneProps['paneRefs'],
         }}
         onFocus={() => { setTitleFocused(true); handleTitleFocus(selected.id); }}
         onBlur={(e) => {
-          // Reset horizontal scroll back to the start so long titles never stay
-          // stranded at their trailing end after typing.
           e.currentTarget.scrollLeft = 0;
+          e.currentTarget.scrollTop = 0;
           setTitleFocused(false);
           handleTitleBlur(selected.id);
         }}
@@ -261,37 +304,24 @@ export function renderPaneHeader(args: Pick<NoteEditorPaneProps['paneRefs'],
         onTouchCancel={titleLongPress.cancel}
         maxLength={TITLE_MAX_LENGTH}
         rows={1}
-        wrap="off"
+        wrap={wrapTitle ? 'soft' : 'off'}
         spellCheck={titleSpellcheck ? undefined : false}
         placeholder={
           selected.type === 'link' ? ((!isNoteLocked(selected) && linkDomain(parseLinkBody(selected.body).url)) || t(traits.titleKey))
           : selected.type === 'contact' ? ((!isNoteLocked(selected) && contactDraftName) || t(traits.titleKey))
           : selected.type === 'persona' ? ((!isNoteLocked(selected) && personaDraftName) || t(traits.titleKey))
+          : selected.type === 'custom' && !isNoteLocked(selected)
+            ? t(customPresetById(customDraftPreset ?? parseCustomBody(selected.body).preset)?.titlePlaceholderKey ?? traits.titleKey)
           : headerCompact && traits.titleKey === 'editor.titlePlaceholder' ? t('common:state.untitled')
           : t(traits.titleKey)
         }
         disabled={view === 'trash' || titleLocked}
-        readOnly={titleLocked || titleReadOnly}
-        // Single line (wrap="off"): the header stays a fixed height so
-        // the column dividers line up. A too-long title scrolls and is
-        // softly faded at the right edge (not hard-clipped) as a "more
-        // text" cue; the fade is dropped while editing so typing at the
-        // end stays legible.
-        style={
-          !titleFocused
-            ? {
-                maskImage:
-                  'linear-gradient(to right, #000 calc(100% - 14px), transparent)',
-                WebkitMaskImage:
-                  'linear-gradient(to right, #000 calc(100% - 14px), transparent)',
-              }
-            : undefined
-        }
+        readOnly={titleLocked}
         // Placeholder inherits the title's font-size/line-height on purpose:
         // under Tailwind 4, placeholder:text-* sets both on ::placeholder,
         // and a smaller line box top-anchors inside the title's taller strut
         // instead of centering. font-normal + muted color keep it quiet.
-        className={`pn-note-title flex-1 min-w-0 me-1.5 bg-transparent text-heading sm:text-display lg:text-display-2 font-semibold tracking-tight focus:outline-none placeholder:text-pn-muted placeholder:font-normal disabled:opacity-60 resize-none overflow-x-auto overflow-y-hidden leading-tight whitespace-nowrap [scrollbar-width:none] [&::-webkit-scrollbar]:hidden${view === 'trash' || titleLocked ? ' select-none' : ''}`}
+        className={`pn-note-title${titleFocused ? '' : ' pn-title-fade'} flex-1 min-w-0 me-1.5 bg-transparent text-heading sm:text-display lg:text-display-2 font-semibold tracking-tight focus:outline-none placeholder:text-pn-muted placeholder:font-normal disabled:opacity-60 resize-none leading-tight ${wrapTitle ? 'max-h-[3lh] overflow-x-hidden overflow-y-auto whitespace-pre-wrap [overflow-wrap:anywhere]' : 'overflow-x-auto overflow-y-hidden whitespace-nowrap'} [scrollbar-width:none] [&::-webkit-scrollbar]:hidden${view === 'trash' || titleLocked ? ' select-none' : ''}`}
       />
       {/* Shortcuts into the "..." menu, which keeps every one of these
           rows at every width. They appear only on a header row wide
@@ -413,7 +443,7 @@ export function renderPaneHeader(args: Pick<NoteEditorPaneProps['paneRefs'],
         const label = [dayText, s?.time ? timeLabel(day, s.time) : ''].filter(Boolean).join(' · ');
         const openSchedule = () => openScheduleAt('main');
         // One name per type wherever the view opens: a journal entry's date is the entry's own.
-        const scheduleName = t(traits.dated === 'entry' ? 'shell:noteOptionsMenu.entryDate' : 'shell:noteOptionsMenu.schedule');
+        const scheduleName = t('shell:' + documentScheduleKey(selected.type));
         return !headerCompact ? (
           <HoverLabel label={scheduleName} position="below">
             <button type="button" onClick={openSchedule} aria-label={`${scheduleName}: ${label}`} className={`${HEADER_BTN_BASE} gap-1.5 px-2 ${HEADER_BTN_REST} text-compact tabular-nums whitespace-nowrap`}>
@@ -462,21 +492,6 @@ export function renderPaneHeader(args: Pick<NoteEditorPaneProps['paneRefs'],
       {zenMode && (
         <ContentWidthButton contentWidth={contentWidth} onCycle={cycleContentWidth} />
       )}
-      {/* Note options - the complete per-note surface, and the only
-          control that never hides. Burn, pin and trash live in its strip
-          and nowhere else; it adds the Pro toggles, folders, history and
-          the note-info block. It renders in the trash view too, where it
-          carries Restore and Delete forever, and in zen, where the
-          vertical three-dot glyph is narrow enough not to compete with
-          the page.
-
-          Last in the row after the zen controls, so in zen it sits beside
-          Exit Zen rather than in front of the pair of toggles: the two
-          that end the row are the two that leave the note, and a menu
-          wedged before them splits controls that belong together. Outside
-          zen those three render nothing, so this is still the row's last
-          item there. Anchored relative so the popover opens under the
-          button. */}
       {/* The formatting-bar toggle, in both views: the Markdown view has a
           bar of its own, and the way between the two views sits at the end
           of each bar. The slot never changes its control (GitHub #493). */}
@@ -498,6 +513,7 @@ export function renderPaneHeader(args: Pick<NoteEditorPaneProps['paneRefs'],
           </button>
         </HoverLabel>
       )}
+      {props.headerNav.newTabButton}
       <div className="relative shrink-0">
         <HoverLabel label={t('shell:noteOptionsMenu.noteOptions')} position="below-end">
           <button
@@ -518,6 +534,8 @@ export function renderPaneHeader(args: Pick<NoteEditorPaneProps['paneRefs'],
         {showNoteOptions && (
           <NoteOptionsMenu
             {...noteGuards}
+            onNewTab={props.headerNav.onNewTab}
+            onNavigationHistory={() => setHistoryAnchor(noteOptionsButtonRef.current)}
             note={session.liveBody === selected.body ? selected : { ...selected, body: session.liveBody }}
             spaceMove={spaceMove}
             isTrash={view === 'trash'}
@@ -539,6 +557,10 @@ export function renderPaneHeader(args: Pick<NoteEditorPaneProps['paneRefs'],
             {...(selected.pinProtected === 1 && view !== 'trash' && !isNoteLocked(selected)
               ? { onLockProtected: () => onLockProtected(selected.id) }
               : {})}
+            {...(selected.type === 'login' && !isNoteLocked(selected) ? (() => {
+              const at = storedVaultKeys(selected.body).passwordChangedAt;
+              return typeof at === 'string' && Number.isFinite(Date.parse(at)) ? { passwordChangedAt: at } : {};
+            })() : {})}
             // Share is the one strip cell that comes and goes, because it
             // is the one action still in the header: two copies at one
             // width would read as the same control drawn twice. Zen and a
@@ -557,6 +579,9 @@ export function renderPaneHeader(args: Pick<NoteEditorPaneProps['paneRefs'],
             {...(view !== 'trash' && !isTemplate && selected.locked !== 1 && !isNoteLocked(selected)
               ? { onSetPriority: (priority: TaskPriority | null) => void setNotePriority(selected.id, priority) }
               : {})}
+            {...(view !== 'trash' && canEditCreatedAt(selected.type) && selected.locked !== 1 && !isNoteLocked(selected)
+              ? { onSetCreatedAt: (iso: string) => void setCreatedAt(selected.id, iso) }
+              : {})}
             schedule={{
               occurrence: schedule.occurrence,
               onEdit: (edit) => schedule.edit(selected.id, schedule.occurrence, edit),
@@ -565,8 +590,6 @@ export function renderPaneHeader(args: Pick<NoteEditorPaneProps['paneRefs'],
             {...(noteColor
               ? {
                   color: noteColor,
-                  onSetColor: (c: NoteOwnColor | null) => onSetNoteColor(selected.id, c),
-                  onOpenColorSettings,
                   onPickIcon: () => onPickNoteIcon(selected.id),
                 }
               : {})}
@@ -592,6 +615,7 @@ export function renderPaneHeader(args: Pick<NoteEditorPaneProps['paneRefs'],
             {...(canSwitchEditorMode && spellcheck
               ? { spellcheck: { on: !noteSpellOff, onToggle: () => setNoteSpellcheck(selected.id, noteSpellOff) } }
               : {})}
+            {...(vimMenuDoor ? { vim: vimMenuDoor } : {})}
             // Each view has its own replace bar, and the Pro gate sits
             // inside each toggle, shared with the shortcut.
             {...(canSwitchEditorMode

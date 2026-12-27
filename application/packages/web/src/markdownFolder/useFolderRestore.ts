@@ -3,8 +3,9 @@
  * there before anyone visits the pillar. Runs once per session at shell level;
  * on the web it scans only when `queryPermission` already answers `granted`.
  */
-import { useEffect, useState } from 'react';
-import { checkHandle, forgetFolder, recallFolder, rememberFolder, requestHandle } from './folderMemory';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { signedOutSince, signInStamp, type SignInStamp } from '../liveSignIn';
+import { canRememberFolder, checkHandle, forgetFolder, recallFolder, releaseUnusedPick, rememberFolder, requestHandle } from './folderMemory';
 import { directoryFromHandle, directoryFromPath, isScopeRefusal, pickDirectory } from './fileAccess';
 import type { OpenedMarkdownDir } from './types';
 
@@ -22,63 +23,119 @@ export interface FolderRestore {
   /** Call from a click. Resolves the handle, or picks the folder again on
    *  desktop, and opens the folder. */
   acceptReopen: () => Promise<void>;
+  cancelRestore: () => (selected: boolean) => void;
+}
+
+export async function scanPickedFolder(
+  ref: OpenedMarkdownDir['ref'],
+  current: () => boolean,
+  session: SignInStamp,
+) {
+  let accepted = false;
+  const pick = ref.remember;
+  const remember = pick && canRememberFolder();
+  if (pick && !remember) await releaseUnusedPick(pick);
+  try {
+    if (!current() || signedOutSince(session)) return null;
+    const entries = await ref.scan();
+    if (!current() || signedOutSince(session)) return null;
+    if (remember) void rememberFolder(pick);
+    accepted = true;
+    return { ref, entries };
+  } finally {
+    if (!accepted && remember && pick.kind === 'path') await releaseUnusedPick(pick);
+  }
 }
 
 export function useFolderRestore(
   dir: OpenedMarkdownDir | null,
   onDir: (next: OpenedMarkdownDir | null) => void,
+  fileOpen = false,
 ): FolderRestore {
   const [reopen, setReopen] = useState<FileSystemDirectoryHandle | null>(null);
   const [repick, setRepick] = useState<{ path: string; name: string } | null>(null);
 
+  const generation = useRef(0);
+  const picker = useRef<{ wait: Promise<void>; resume: () => void } | null>(null);
+  const invalidate = useCallback(() => {
+    generation.current++;
+    picker.current?.resume();
+    picker.current = null;
+  }, []);
+  useLayoutEffect(() => {
+    if (dir || fileOpen) {
+      setReopen(null);
+      setRepick(null);
+    }
+    return invalidate;
+  }, [dir, fileOpen, invalidate]);
+
   useEffect(() => {
-    if (dir) return;
-    let cancelled = false;
+    if (dir || fileOpen) return;
+    const request = generation.current;
+    async function cancelled() {
+      while (picker.current) await picker.current.wait;
+      return generation.current !== request;
+    }
     void (async () => {
       const stored = await recallFolder();
-      if (!stored || cancelled) return;
+      if (!stored || await cancelled()) return;
 
       if (stored.kind === 'path') {
         const ref = await directoryFromPath(stored.path);
+        if (await cancelled()) return;
         const entries = await ref.scan().catch((err: unknown) => (isScopeRefusal(err) ? 'refused' as const : null));
-        if (cancelled) return;
+        if (await cancelled()) return;
         // Kept: the folder is likely still there, the scope just lost it.
         if (entries === 'refused') { setRepick({ path: stored.path, name: ref.name }); return; }
         // A folder since moved or deleted should not haunt the UI forever.
         if (entries === null) { void forgetFolder(); return; }
-        if (!cancelled) onDir({ ref, entries });
+        onDir({ ref, entries });
         return;
       }
 
       const state = await checkHandle(stored.handle);
-      if (cancelled) return;
+      if (await cancelled()) return;
       if (state === 'lost') { void forgetFolder(); return; }
       if (state === 'needs-click') { setReopen(stored.handle); return; }
       const ref = directoryFromHandle(stored.handle);
       const entries = await ref.scan().catch(() => null);
-      if (entries !== null && !cancelled) onDir({ ref, entries });
+      if (entries !== null && !await cancelled()) onDir({ ref, entries });
     })();
-    return () => { cancelled = true; };
     // Mount-only: restoring once is the point, and re-running on every `dir`
     // change would fight the user closing the folder.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   async function acceptReopen() {
-    if (repick) {
-      const ref = await pickDirectory(repick.path);
+    const request = ++generation.current;
+    const session = signInStamp();
+    try {
+      const ref = repick ? await pickDirectory(repick.path)
+        : reopen && await requestHandle(reopen) ? directoryFromHandle(reopen) : null;
       if (!ref) return;
-      if (ref.remember) await rememberFolder(ref.remember);
-      onDir({ ref, entries: await ref.scan() });
+      const next = await scanPickedFolder(ref, () => generation.current === request, session);
+      if (!next || generation.current !== request) return;
+      onDir(next);
       setRepick(null);
-      return;
+      setReopen(null);
+    } catch (err) {
+      if (generation.current === request) throw err;
     }
-    if (!reopen) return;
-    if (!(await requestHandle(reopen))) return;
-    const ref = directoryFromHandle(reopen);
-    onDir({ ref, entries: await ref.scan() });
-    setReopen(null);
   }
 
-  return { reopen, reopenName: repick?.name ?? reopen?.name ?? null, acceptReopen };
+  // Canceling the picker leaves the original permission check and scan valid.
+  function cancelRestore() {
+    picker.current?.resume();
+    let resume!: () => void;
+    const wait = new Promise<void>((resolve) => { resume = resolve; });
+    picker.current = { wait, resume };
+    return (selected: boolean) => {
+      if (picker.current?.wait !== wait) return;
+      if (selected) generation.current++;
+      picker.current = null;
+      resume();
+    };
+  }
+  return { cancelRestore, reopen, reopenName: repick?.name ?? reopen?.name ?? null, acceptReopen };
 }

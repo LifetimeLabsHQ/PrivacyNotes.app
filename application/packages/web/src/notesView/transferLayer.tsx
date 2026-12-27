@@ -1,14 +1,14 @@
+import { usesOwnStorageNow } from '../ownStorageUse';
 import { lazyModal } from '../chunkLoad';
 import { Suspense, type Dispatch, type SetStateAction } from 'react';
 import { PRO_BASE_STORAGE_BYTES } from '../pricing';
 import { ConfirmModal } from '../ConfirmModal';
 import { Trans } from 'react-i18next';
-import { ClipPageModal, ImportModal } from './settingsCategories';
+import { ClipPageModal, ImportModal, importCompletion } from './settingsCategories';
 import type { FileUploadEntry } from '../UploadProgressModal';
 import type { Authed } from './shellTypes';
 import type { QuotaUsage } from '../devices';
 import type { useFilesUpload, PendingFilesPrompt } from './useFilesUpload';
-import type { TagCounts } from '../sidebarScope';
 import type { TFunction } from 'i18next';
 import type { useClipper } from './useClipper';
 import type { LocalNote } from '../db';
@@ -20,17 +20,19 @@ import type { FeedsControl } from '../calendarFeedUI';
 import type { FolderDef } from '../folders';
 import type { SpaceId } from '../spaces';
 import type { ImportTarget } from '../import/destination';
-import type { RawCarriedSettings } from '../backupRestore';
+import type { ImportResultTarget } from '../import/importModal/types';
+import type { MergeRestoredSettings } from './useExports';
 import type { useLockGateWrappers } from './useLockGate';
 import type { useShellState } from './useShellState';
 
-const ShareApprovalModalLazy = lazyModal(() => import('../ShareApprovalModal').then((m) => m.ShareApprovalModal));
 
 const UploadProgressModalLazy = lazyModal(() => import('../UploadProgressModal').then((m) => m.UploadProgressModal));
 
-/**
- * The upload progress dialog.
- */
+function leaveUploadWindow(entries: FileUploadEntry[], setMinimized: (minimized: boolean) => void, close: () => void) {
+  if (entries.some((e) => e.status === 'uploading' || e.status === 'paused' || e.status === 'pending')) setMinimized(true);
+  else close();
+}
+
 export function renderUploadProgress(args: {
   shell: ReturnType<typeof useShellState>;
   uploadEntries: FileUploadEntry[] | null;
@@ -41,19 +43,20 @@ export function renderUploadProgress(args: {
   uploadMinimized: boolean;
   setUploadMinimized: Dispatch<SetStateAction<boolean>>;
   handleFilesUpload: () => void;
-  handleAttachFromFiles: ReturnType<typeof useFilesUpload>['handleAttachFromFiles'];
+  handleFilesDropped: ReturnType<typeof useFilesUpload>['handleFilesDropped'];
   pauseUpload: (entryId: string) => void;
   resumeUpload: (entryId: string) => Promise<void>;
   cancelUpload: (entryId: string) => void;
   pauseAllUploads: () => void;
   resumeAllUploads: () => void;
   closeUploadWindow: () => void;
+  openNoteById?: (noteId: string) => void;
 }) {
   const {
-    shell, uploadEntries, auth, viewQuota, displayStorageUsedBytes, uploadMinimized, setUploadMinimized, handleFilesUpload, handleAttachFromFiles,
-    pauseUpload, resumeUpload, cancelUpload, pauseAllUploads, resumeAllUploads, closeUploadWindow,
+    shell, uploadEntries, auth, viewQuota, displayStorageUsedBytes, uploadMinimized, setUploadMinimized, handleFilesUpload, handleFilesDropped,
+    pauseUpload, resumeUpload, cancelUpload, pauseAllUploads, resumeAllUploads, closeUploadWindow, openNoteById,
   } = args;
-  const { setSelectedId, setView, setShowUpgrade, setSettingsCategory, setShowSettings } = shell;
+  const { allNotes, setSelectedId, setView, setShowUpgrade, setSettingsCategory, setShowSettings } = shell;
   return uploadEntries && (
     <Suspense fallback={null}>
       <UploadProgressModalLazy
@@ -61,13 +64,13 @@ export function renderUploadProgress(args: {
         isPro={auth.isPro ?? false}
         hasStorageSub={(viewQuota?.maxTotalBytes ?? 0) > PRO_BASE_STORAGE_BYTES}
         // The same figure as the footer ring, not the server read alone, which stays at 0 B in the demo.
-        storageUsedBytes={viewQuota ? displayStorageUsedBytes : undefined}
-        storageMaxBytes={viewQuota?.maxTotalBytes}
+        storageUsedBytes={viewQuota && !usesOwnStorageNow(auth.pubkey) ? displayStorageUsedBytes : undefined}
+        storageMaxBytes={usesOwnStorageNow(auth.pubkey) ? undefined : viewQuota?.maxTotalBytes}
         minimized={uploadMinimized}
         onMinimize={() => setUploadMinimized(true)}
         onRestore={() => setUploadMinimized(false)}
         onAddFiles={handleFilesUpload}
-        onDropFiles={(files) => { void handleAttachFromFiles(files); }}
+        onDropFiles={(files) => { void handleFilesDropped(files); }}
         onPause={pauseUpload}
         onResume={resumeUpload}
         onRetry={resumeUpload}
@@ -75,22 +78,20 @@ export function renderUploadProgress(args: {
         onPauseAll={pauseAllUploads}
         onResumeAll={resumeAllUploads}
         onOpenNote={(noteId) => {
-          setSelectedId(noteId);
-          setView('files');
-          const active = uploadEntries.some((e) => e.status === 'uploading' || e.status === 'paused' || e.status === 'pending');
-          if (active) setUploadMinimized(true);
-          else closeUploadWindow();
+          if (openNoteById && allNotes.some((n) => n.id === noteId)) {
+            openNoteById(noteId);
+          } else {
+            setSelectedId(noteId);
+            setView('files');
+          }
+          leaveUploadWindow(uploadEntries, setUploadMinimized, closeUploadWindow);
         }}
         onOpenUpgrade={() => {
-          const active = uploadEntries.some((e) => e.status === 'uploading' || e.status === 'paused' || e.status === 'pending');
-          if (active) setUploadMinimized(true);
-          else closeUploadWindow();
+          leaveUploadWindow(uploadEntries, setUploadMinimized, closeUploadWindow);
           setShowUpgrade({ trigger: 'fileSize' });
         }}
         onManageStorage={() => {
-          const active = uploadEntries.some((e) => e.status === 'uploading' || e.status === 'paused' || e.status === 'pending');
-          if (active) setUploadMinimized(true);
-          else closeUploadWindow();
+          leaveUploadWindow(uploadEntries, setUploadMinimized, closeUploadWindow);
           setSettingsCategory('storage');
           setShowSettings(true);
         }}
@@ -100,44 +101,6 @@ export function renderUploadProgress(args: {
   );
 }
 
-/**
- * The share approval dialog.
- */
-export function renderShareApproval(args: {
-  shell: ReturnType<typeof useShellState>;
-  shareTaskListOptions: { id: string; title: string; }[];
-  shareFolderOptions: { id: string; name: string; }[];
-  tagCounts: TagCounts;
-  foldersUnlocked: boolean;
-  openFoldersUpsell: () => void;
-}) {
-  const { shell, shareTaskListOptions, shareFolderOptions, tagCounts, foldersUnlocked, openFoldersUpsell } = args;
-  const { shareAsk, setShareAsk } = shell;
-  return shareAsk && (
-    <Suspense fallback={null}>
-      <ShareApprovalModalLazy
-        items={shareAsk.items}
-        taskLists={shareTaskListOptions}
-        folders={shareFolderOptions}
-        allTags={tagCounts.tags}
-        foldersUnlocked={foldersUnlocked}
-        onOpenFoldersUpgrade={() => {
-          shareAsk.resolve('later');
-          setShareAsk(null);
-          openFoldersUpsell();
-        }}
-        onChoice={(choice) => {
-          shareAsk.resolve(choice);
-          setShareAsk(null);
-        }}
-      />
-    </Suspense>
-  );
-}
-
-/**
- * The prompt for dropped files that can be imported.
- */
 export function renderImportPrompt(args: {
   pendingImportableFiles: PendingFilesPrompt | null;
   t: TFunction<"notes", undefined>;
@@ -164,7 +127,7 @@ export function renderImportPrompt(args: {
             setPendingImportableFiles(null);
             setImportExportModal({ open: true, tab: 'restore', file });
           }}
-          onCancel={() => void handleAttachFromFiles([file])}
+          onCancel={() => void handleAttachFromFiles([file], undefined, undefined, pending.onCreated)}
           onClose={() => setPendingImportableFiles(null)}
         >
           <Trans i18nKey="notes:importStore.backupBody" values={{ filename: file.name }} components={{ strong: <strong /> }} />
@@ -179,7 +142,7 @@ export function renderImportPrompt(args: {
         cancelLabel={t('importStore.cancel')}
         variant="info"
         onConfirm={() => void handleImportFromFiles(files)}
-        onCancel={() => void handleAttachFromFiles(files)}
+        onCancel={() => void handleAttachFromFiles(files, undefined, undefined, pending.onCreated)}
         onClose={() => setPendingImportableFiles(null)}
       >
         {files.length === 1
@@ -191,9 +154,6 @@ export function renderImportPrompt(args: {
   })();
 }
 
-/**
- * The clip page dialog.
- */
 export function renderClipper(args: {
   shell: ReturnType<typeof useShellState>;
   clipper: ReturnType<typeof useClipper>;
@@ -207,12 +167,14 @@ export function renderClipper(args: {
   return clipper.windowOpen && (
     <ClipPageModal
       token={clipper.token}
+      imageStore={clipper.imageStoreRef.current}
       onSave={clipper.saveFromWindow}
       onKeepBookmark={clipper.keepBookmark}
       existingClip={clipper.clipNoteForUrl}
       onOpenNote={(note) => {
         clipper.closeClipWindow();
-        revealNote(note);
+        if (clipper.onCreated) clipper.onCreated(note.id);
+        else revealNote(note);
       }}
       onOpenImageSettings={() => {
         clipper.closeClipWindow();
@@ -234,9 +196,6 @@ export function renderClipper(args: {
   );
 }
 
-/**
- * The standalone Import / Export / Restore dialog.
- */
 export function renderImportModal(args: {
   shell: ReturnType<typeof useShellState>;
   openTrackerSettings: (tab: TrackerSetupTab, metric?: HealthMetricId) => void;
@@ -252,7 +211,7 @@ export function renderImportModal(args: {
   importTarget: ImportTarget | undefined;
   createImportFolder: (name: string, space?: SpaceId) => { id: string; created: boolean } | null;
   undoImportedFolders: (ids: readonly string[]) => void;
-  mergeRestoredSettings: (settings: RawCarriedSettings, savedToFinal: ReadonlyMap<string, string>) => void;
+  mergeRestoredSettings: MergeRestoredSettings;
   applyImportedTagColors: (colors: Map<string, string>) => void;
   gatedExportAll: ReturnType<typeof useLockGateWrappers>['gatedExportAll'];
   freshEncryptedBackup: (ns: LocalNote[]) => Promise<void>;
@@ -264,17 +223,19 @@ export function renderImportModal(args: {
   mutateSettings: (updater: (prev: UserSettings) => UserSettings) => void;
   refresh: () => Promise<LocalNote[]>;
   runSync: () => Promise<void>;
+  openImportResult?: (target: ImportResultTarget) => void;
 }) {
   const {
     shell, openTrackerSettings, graphIsNoteLocked, gateTransferExport, feedsControl, mergeImportedFolders, importTarget,
     createImportFolder, undoImportedFolders, mergeRestoredSettings, applyImportedTagColors, gatedExportAll,
     freshEncryptedBackup, freshEncryptedFullBackup, decryptFullBackup, importEncryptedBackup, handleBlobsRestored, t,
-    mutateSettings, refresh, runSync,
+    mutateSettings, refresh, runSync, openImportResult,
   } = args;
   const { importExportModal, setImportExportModal, allNotes, setImportToast } = shell;
   return importExportModal.open && (
     <ImportModal
       onClose={() => setImportExportModal({ open: false })}
+      onOpenImportResult={openImportResult}
       section={importExportModal.tab === 'restore' ? 'backup' : 'transfer'}
       initialTab={importExportModal.tab}
       initialRestoreFile={importExportModal.file}
@@ -307,28 +268,7 @@ export function renderImportModal(args: {
       onExportNotesMdZip={(ns) => void gatedExportAll.exportNotesMarkdownZip(ns)}
       onImportEncrypted={importEncryptedBackup}
       onBlobsRestored={handleBlobsRestored}
-      onImported={async (count, skippedDuplicates, repaired) => {
-        // A restore of our own backup mostly matches what the vault
-        // already holds, so "imported N" would be true and useless. Say
-        // what it did to the notes it recognised.
-        setImportToast(
-          repaired && (repaired.updated > 0 || repaired.unchanged > 0)
-            ? t('toast.restoreSummary', { added: count, updated: repaired.updated, unchanged: repaired.unchanged })
-            : skippedDuplicates
-              ? [count > 0 ? t('toast.importedSyncing', { count }) : '', t('shell:bookmarks.importSkipped', { count: skippedDuplicates })].filter(Boolean).join(' ')
-              : t('toast.importedSyncing', { count })
-        );
-        // Mission accomplished - kill the sidenav hint so it doesn't
-        // keep nagging a user who already used the import feature.
-        mutateSettings((prev) =>
-          prev.importHintDismissed ? prev : { ...prev, importHintDismissed: true }
-        );
-        await refresh();
-        void runSync();
-        // Clear the toast after a few seconds - the sync success is
-        // already communicated by the header's "Synced" indicator.
-        window.setTimeout(() => setImportToast(null), 4000);
-      }}
+      onImported={importCompletion({ t, setImportToast, mutateSettings, refresh, runSync })}
     />
   );
 }
